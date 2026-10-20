@@ -1,0 +1,54 @@
+# §43 -- sealed remesh to LOD tiers
+
+A generated mesh (Runware TRELLIS, see §27) arrives as a dense, leaky surface with baked colour and metal/rough maps. `tools/mesh/remesh.py` turns it into closed, evenly triangulated tiers at fixed triangle counts, and re-bakes every map from the dense original. `tools/mesh/remesh.mjs <id>` runs it in Blender and files the tiers as `meshes/<stem>-lod<k>.glb`, so the bench LOD ladder lists them. `scripts/check-remesh.mjs` re-reads every filed tier and asserts it is sealed and on target.
+
+**This is the decimator to reuse.** On the first six creatures it held up at every tier. Several look as good or better at 500 triangles than the source does, and none gains holes or bridges. Generated props (§29) and reconstructed solid flora should go through this same pipeline rather than growing their own. Card foliage is the exception (§20): the seal would fill a crown of leaf cards into a blob.
+
+Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls off. The shipping ladder will be LOD0, LOD1 and the impostor card; there is no LOD2.
+
+## Requirements
+
+- **Sealed.** Every edge borders exactly two triangles. `main()` raises before writing a tier that has open or non-manifold edges.
+- **Topology-preserving.** A tier may not cut a hole that the source lacks (a slice through a thin wing), nor bridge two surfaces that were apart (fused arms).
+- **Volume-respecting.** Triangles stay roughly even in size.
+- **Exact budget.** Each tier lands within 2% of its target.
+- **Full maps.** Colour, ORM (G = roughness, B = metallic) and a tangent-space normal map, baked from the dense mesh at `--tex` (default 1024) and packed as WEBP.
+
+## Pipeline
+
+1. **Import.** Join all parts and apply transforms.
+2. **Raster seal** (`seal`, at each `--seal-res`, default 128, 96, 64 cells on the longest axis, built lazily).
+   - `solid_grid` samples the surface at half-cell spacing and rasterises it into a numpy shell grid.
+   - *tight* = everything the outside flood from the grid border cannot reach.
+   - *closed* = the same after a morphological close of `--close` voxels (default 2).
+   - Of what the close adds, keep only the part that survives an opening of the same radius (*fat*). Solid = tight | fat.
+   - `grid_mesh` emits the boundary quads of the solid. Blender's VOXEL remesh at twice the raster resolution smooths the steps. `drop_small_parts` removes fragments under 0.2% of the area. Finally, triangulate.
+3. **Collapse each tier** (`remesh_tier`). Quadric COLLAPSE straight to the target, then shade smooth and smart-project UVs.
+4. **Pick the seal per tier.** Try the seals finest first. Take the first whose collapse lands on target with no more than `--max-crossings` (2%) of its triangles in crossing face pairs. If none does, raise.
+5. **Bake.** Cycles selected-to-active from the dense mesh: EMIT passes for colour, roughness and metallic, plus a NORMAL pass.
+
+Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. Run it under the 4 GB RSS watchdog anyway, one creature per process.
+
+## Why each step
+
+- **The seal must be a raster, not a level set.** OpenVDB re-samples the surface. At a coarse voxel size, it drops a diagonal sheet thinner than a voxel wherever the sheet falls between samples (the horizontal stairstep slices through bladewing's wings), and it fuses limbs closer than a voxel (gravelfist's arms). A rasterised shell marks every voxel the surface passes through, so it cannot open a hole. OpenVDB runs only after that, at twice the raster resolution, where it has nothing thin left to lose.
+- **Fat-cavity close.** Many TRELLIS bodies are a thick hollow shell whose cavity leaks to the outside. The outside flood fills the cavity, so the body stays hollow. A plain close shuts the leak, but it also webs every slit under 2×close voxels. A cavity is fat and survives an opening; a slit between limbs is thin and does not. On bladewing the close added 381k voxels and kept 367k (the body cavity). On gravelfist it added 24k and kept 766 (the arm slits stay open).
+- **Collapse straight from the seal.** Collapse merges only vertices that an edge already joins, so it can neither bridge two surfaces nor open a hole. A second voxel pass at the tier's scale did both.
+- **Why a ladder of seal resolutions.** Collapse must preserve every tunnel the seal has, real or not. Fine fur, spines and flowers rasterise at 128 as dozens of tiny tunnels: thistlehog's seal has genus 93 at 128, 36 at 96 and 3 at 64. Keeping them, collapse either stalls above target (618 triangles for a 500 target) or folds surfaces through each other. A coarser raster closes the noise tunnels, and also gaps narrower than its cell. So each tier takes the finest seal that collapses cleanly. Gravelfist (genus 6 at 128, against 5 real arm loops in a 256 seal) and bladewing stay at 128 for every tier. Thistlehog takes 64. Tuskbeetle takes 128 at 2000 triangles and 96 below.
+- **Crossing face pairs** (`self_intersections`) count the BVH-overlapping triangles that share no vertex. This is a fold, which the sealed check cannot see. Clean tiers report 0–6.
+
+## Rejected
+
+- **QuadriFlow.** It rejects TRELLIS edges under 1e-4. With those dissolved it returns garbage (58 triangles, open edges). On voxel input it undershoots by about 2× and leaves open edges. It went past 4 GB on a 38k-face input, and a 558k-face attempt pushed the machine deep into swap.
+- **Voxel remesh per tier (shape res 40–90), then collapse.** It cut the wing stairsteps and fused gravelfist's arms; see above.
+- **Pure voxel remesh solved to the triangle target.** At 2000 triangles the resolution falls to about 18, and legs vanish.
+- **Collapse on the unsealed or hollow mesh.** It stalls on the double wall and bridges gaps.
+- **Inside test by ray parity or signed winding.** Hollow-shell walls alternate orientation, so both votes fail. The vote code was correct on a sphere.
+- **Mesh-side hole fill** (`remove_doubles` + `holes_fill`). It leaves bladewing with 240 open and 457 non-manifold edges.
+- **Separating tunnels from slits by voxel component size.** Thistlehog's coat region is one 65k-voxel component; gravelfist's largest slit is 2.9k. The sizes overlap with real anatomy.
+- **Decimate vertex-group protection** around thin regions. Blender's collapse never touches unweighted vertices, so the tier stalls. Graded weights did not help.
+- **An untangle pass** that pushes crossing faces apart along their normals. It diverged: crossings increased.
+
+## Source density
+
+Remesh from the dense TRELLIS output (`decimationTarget` 300k–500k), not the 20k variant. TRELLIS decimates before anything seals the mesh, and its 20k meshes have pits that bake as black speckles (gravelfist, tuskbeetle). The dense request costs about $0.01 more per creature. Thin feather gaps that the seal bridges bake as light streaks (bladewing); a denser source narrows them but does not remove them.

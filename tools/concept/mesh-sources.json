@@ -1,11 +1,661 @@
 {
-  "style": "Painterly realistic fantasy creature concept art, believable anatomy, rich grounded palette. One single creature, whole body in frame and centred, three-quarter view from the front, standing on nothing, on a plain seamless light grey studio backdrop with soft even light.",
+  "style": "Painterly realistic fantasy creature concept art, believable anatomy, rich grounded palette. One single creature with exactly the anatomy described and nothing added, whole body in frame and centred, seen from slightly to the front-left. Neutral symmetrical rigging pose: still and square, head held level and pointing straight forward along the line of its body, gazing straight ahead, not turned or tilted toward the viewer; body uncurled; every limb clearly separated from the body and from the other limbs. It will be built as a solid 3D model, so it is one solid, self-contained body: no smoke, mist, steam, loose flames, sparks, dust, spray, dripping or flowing liquid, floating particles or light beams; any glow is only on its skin, eyes or markings. No other creatures, objects, ground or scenery. Plain seamless white studio backdrop with soft even light.",
   "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image-klein",
   "images": [
-    { "id": "ochrelynx", "prompt": "A 2 m cougar with ochre-red fur the colour of desert rock, a ram's curling stone horns and a long tufted tail." },
-    { "id": "thistlehog", "prompt": "A 0.5 m round hedgehog whose spines are purple thistle flowers with silver down, a pointed black snout and tiny bright eyes." },
-    { "id": "bladewing", "prompt": "A 1.4 m hawk perched with wings half raised, blade-edged steel-grey flight feathers, a rust-red face mask, a crest of swept-back spikes and long hooked talons." },
-    { "id": "gravelfist", "prompt": "A 2.5 m four-armed silverback ape with jagged grey stone plates on its shoulders and forearms, boulder fists and a crest of stone spikes." },
-    { "id": "tuskbeetle", "prompt": "A 3 m beetle with a mossy stone-plated shell, three huge jagged forked horns, a ridge of green crystals and rows of spiked legs." }
+    {
+      "id": "sproutfawn",
+      "prompt": "A round dappled fawn with soft green moss fur and two tiny seedlings for antlers."
+    },
+    {
+      "id": "bowerstag",
+      "prompt": "A 1.8 m six-legged elk whose antlers are a small leafy tree in blossom, songbirds nesting in it, moss hanging from its belly."
+    },
+    {
+      "id": "thornking",
+      "prompt": "A towering 2.8 m six-legged elk with jagged black thorn-tree antlers spreading 3 m wide, bark armour on its chest and legs, dark red thorns down its spine and glowing amber eyes."
+    },
+    {
+      "id": "puffcap",
+      "prompt": "A round 0.3 m pill-shaped beetle wearing one plump pale-brown mushroom cap, stubby legs."
+    },
+    {
+      "id": "capstalker",
+      "prompt": "A 1 m long-legged beetle with a cluster of tall speckled red-and-white toadstools growing from its shell and long feathered antennae."
+    },
+    {
+      "id": "rotcrown",
+      "prompt": "A 3 m beetle with a jagged black spiked carapace, a forest of tall glowing violet toadstools erupting from its back and huge pincer forelimbs.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "bristlet",
+      "prompt": "A round striped piglet 0.4 m long with soft cream stripes and a tuft of bristles on its brow."
+    },
+    {
+      "id": "ironhide",
+      "prompt": "A hulking 2.2 m boar armoured in jagged grey stone plates, four long chipped tusks curving up past its eyes, its bristle crest grown into a ridge of stone spikes."
+    },
+    {
+      "id": "greypup",
+      "prompt": "A round fluffy grey wolf pup with oversized paws, floppy ears and a dark smoky stripe on its back."
+    },
+    {
+      "id": "duskmane",
+      "prompt": "A massive 2.2 m wolf with a ragged sooty black coat, a mane of long jagged black quills along a smoky grey stripe down its back, pale glowing eyes and a scarred muzzle.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "downling",
+      "prompt": "A round white downy hawk chick with a huge yellow beak and a rust-red face mask."
+    },
+    {
+      "id": "bladewing",
+      "prompt": "A 1.4 m hawk standing with wings spread wide, blade-edged steel-grey flight feathers, a rust-red face mask, a crest of swept-back spikes and long hooked talons."
+    },
+    {
+      "id": "foxmoth",
+      "prompt": "A 0.4 m fluffy moth with the round face of a fox kit, soft orange fur and stubby feathered antennae.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "nightvane",
+      "prompt": "A 2.5 m moth with a lean fox-skull face, six tattered black-and-crimson wings with glowing eye spots, a long barbed fox tail and hooked forelegs."
+    },
+    {
+      "id": "brookrunner",
+      "prompt": "A sleek 1 m otter whose back is covered in small smooth river pebbles, webbed paws."
+    },
+    {
+      "id": "weirwright",
+      "prompt": "A stocky 1.8 m beaver with a back of overlapping slate plates, a broad paddle tail of flat stone, huge orange chisel teeth and river weed trailing from its plates."
+    },
+    {
+      "id": "emberwick",
+      "prompt": "A 0.5 m firefly beetle with a glowing ember-orange abdomen, antler-like stag beetle mandibles and four amber wings held open.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "stumpowl",
+      "prompt": "An owl whose body is a hollow mossy stump of bark with two glowing eyes deep inside, wings of layered dry brown leaves and talons of gnarled roots."
+    },
+    {
+      "id": "sapweaver",
+      "prompt": "A 2 m spider with a glowing honey-amber resin bulb for a body and long legs like peeled birch twigs, beaded with golden sap.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "rootcrawler",
+      "prompt": "A 6 m centipede with the head of a stag crowned in mossy antlers, hundreds of legs like gnarled roots and a long body of bark plates overgrown with fern."
+    },
+    {
+      "id": "thistlehog",
+      "prompt": "A 0.5 m round hedgehog whose spines are purple thistle flowers with silver down, a pointed black snout and tiny bright eyes."
+    },
+    {
+      "id": "grovebearer",
+      "prompt": "An enormous 8 m armour-plated ground-sloth covered in overlapping stone-grey armour plates, walking on its knuckles with long hooked claws, a small forest of young trees, moss and flowers growing on its broad back, and an uncanny alien face: long, narrow and hairless, with small calm deep-set eyes and no snout."
+    },
+    {
+      "id": "mudnip",
+      "prompt": "A round 0.3 m mud-brown crab with a soft pebble shell and big stalk eyes."
+    },
+    {
+      "id": "mirebastion",
+      "prompt": "A 3.5 m crab carrying a ruined stone tower on its back, jagged stone-spiked claws, barnacles and reeds on its legs, glowing eyes in the tower windows."
+    },
+    {
+      "id": "pitcherjaw",
+      "prompt": "A 1 m walking pitcher plant on a cluster of root legs, one veined green and red pitcher mouth with a little lid."
+    },
+    {
+      "id": "gulletbloom",
+      "prompt": "A 2.5 m walking plant with three red-veined pitcher mouths lined with teeth and long vine whips."
+    },
+    {
+      "id": "mawgarden",
+      "prompt": "A 4 m hulking plant beast of dark purple pitchers ringed with thorn teeth, a great flower-shaped central mouth, grasping root arms and hanging tendrils of glowing nectar."
+    },
+    {
+      "id": "fenlure",
+      "prompt": "A round 0.3 m black salamander hatchling with big eyes and one tiny glowing bulb on a head stalk."
+    },
+    {
+      "id": "wispmother",
+      "prompt": "A 3 m salamander with a crown of six glowing lantern lures on long stalks, fins like torn black sails, skin dark as wet stone and a wide needle-toothed mouth.",
+      "model": "black-forest-labs/flux-3-image"
+    },
+    {
+      "id": "bogpip",
+      "prompt": "A round 0.15 m mottled green froglet with huge glossy eyes and a tiny glowing throat."
+    },
+    {
+      "id": "dirgetoad",
+      "prompt": "A 2 m squat three-eyed toad with a back of jagged black stone spires slick with venom, a huge glowing green throat sac and a wide fanged mouth.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "mirenymph",
+      "prompt": "A round 0.2 m chubby dragonfly nymph with big round eyes and stubby gill legs."
+    },
+    {
+      "id": "fevercloud",
+      "prompt": "A 3 m dragonfly-serpent with six jagged iridescent wings, a scorpion stinger tail, barbed forelegs and a sickly green glow along its body."
+    },
+    {
+      "id": "murkling",
+      "prompt": "A round 0.4 m black tadpole-eel with milky eyes and soft frilled fins.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "gravemaw",
+      "prompt": "A 6 m legless eel with jagged plates of black rock, a crown of stone spikes around its head, a jaw that splits into four, ink vents along its body, laid flat in a loose S-curve.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "sedgecalf",
+      "prompt": "A 0.8 m round reddish capybara with a small shallow pool on its flat back where a frog sits."
+    },
+    {
+      "id": "sedgeback",
+      "prompt": "A 2.5 m broad capybara-like rodent whose back is a living garden of reeds, rushes and water lilies rooted in a thick mossy mat, with wide webbed feet.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "reedpiper",
+      "prompt": "A 1.5 m wading bird standing on two long legs, whose long neck is a hollow green reed pipe with finger holes, wings of fanned cattail leaves held out from its body and a bill like a split reed.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "skimmerstrider",
+      "prompt": "A 1.2 m water strider insect on six hair-thin legs 3 m long, with a beaked turtle-like head and a shell of overlapping lily pads."
+    },
+    {
+      "id": "peatling",
+      "prompt": "A 0.8 m round creature made of a clump of wet green peat moss, a turtle's beaked face, tiny cranberry-red eyes and stubby legs of roots."
+    },
+    {
+      "id": "fogwing",
+      "prompt": "A moth with 4 m pale grey wings spread wide, fringed with soft wispy scales, the white heart-shaped face of a barn owl, feathered antennae and dark eye spots on the wings.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "cinderbog",
+      "prompt": "A 2 m black newt whose back is a crust of peat glowing with embers in its cracks, its skin wet and glossy.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "morrowmaw",
+      "prompt": "An immense 10 m alligator snapping turtle with a ridged shell like a mossy island, a hooked beak, reeds growing on its back."
+    },
+    {
+      "id": "coilet",
+      "prompt": "A 0.6 m bright green legless snake hatchling with leaf-shaped scales and a tiny flower bud on its head."
+    },
+    {
+      "id": "vinecoil",
+      "prompt": "A 5 m legless constrictor with overlapping leaf-shaped scales in deep greens and bark browns, a pair of frilled fans of green petals behind its head and orchids blooming along its spine, its whole body laid out in a long open S-curve.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "greatcoil",
+      "prompt": "A colossal 25 m legless serpent overgrown with moss and vines, a hood of giant orchid petals, a mane of hanging roots and amber eyes, its long body laid out in a loose S-curve."
+    },
+    {
+      "id": "dapplekit",
+      "prompt": "A round 0.5 m spotted jaguar cub with oversized paws, leaf-green dapples among its rosettes and two long feathered tendrils sweeping back from its brow.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "nightpelt",
+      "prompt": "A 3 m lean black jaguar with faintly glowing green rosettes, six long bladed whip tendrils fanned out from its shoulders, sabre fangs and pale green eyes.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "chitter",
+      "prompt": "A round 0.4 m monkey with big eyes, a long tail held straight out behind it, grey stone nubs studding its knuckles, elbows and shoulders, and a small stony crest on its head.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "gravelfist",
+      "prompt": "A 2.5 m four-armed silverback ape with jagged grey stone plates on its shoulders and forearms, boulder fists and a crest of stone spikes.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "dartlet",
+      "prompt": "A tiny round brilliant blue poison frog.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "gemtyrant",
+      "prompt": "A 2 m frog-beetle with an armoured shell of faceted jewel-blue and orange gemstone, buzzing beetle wings, venom spikes along its back and a long barbed tongue."
+    },
+    {
+      "id": "grubling",
+      "prompt": "A round pale fat beetle grub with dark little mandibles."
+    },
+    {
+      "id": "tuskbeetle",
+      "prompt": "A 3 m beetle with a mossy stone-plated shell, three huge jagged forked horns, a ridge of green crystals and rows of spiked legs."
+    },
+    {
+      "id": "glintbeak",
+      "prompt": "A 0.2 m round iridescent green hummingbird with a stubby beak and a pink throat."
+    },
+    {
+      "id": "petalwyrm",
+      "prompt": "A 3 m serpentine bird-wyrm with a lance beak, six blade-edged petal wings in pink and violet, a long tail of flower streamers and thorned talons."
+    },
+    {
+      "id": "rivermaw",
+      "prompt": "A 1.5 m round-snouted caiman whose back is a row of smooth river pebbles.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "gorgemaw",
+      "prompt": "A 6 m crocodilian whose back is a ridge of mossy river boulders, a jaw of stone tooth plates and clumps of waterweed rooted between its scutes.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "cutterswarm",
+      "prompt": "A column of thousands of red-brown leafcutter ants carrying green leaf pieces, together forming a moving shape 2 m long.",
+      "model": "black-forest-labs/flux-3-image"
+    },
+    {
+      "id": "bloomsloth",
+      "prompt": "A 1.5 m three-toed sloth walking on all fours on long hooked claws, its fur a hanging garden of orchids and bromeliads, with a pale round owl-like face."
+    },
+    {
+      "id": "kitefrog",
+      "prompt": "A 0.6 m scarlet and black frog gliding between trees on wide webbed skin flaps stretched between its legs, a long ribboned kite tail behind it."
+    },
+    {
+      "id": "fallback",
+      "prompt": "A 3 m tapir-turtle with a long flexible trunk snout and a mossy stone basin for a shell, ferns and moss rooted around its rim.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "strangler",
+      "prompt": "A 4 m long-limbed beast made of twisted strangler fig roots, dark hollows for eyes."
+    },
+    {
+      "id": "sandfry",
+      "prompt": "A round 0.5 m pale grub-worm with stubby legs and a soft ring of tiny teeth."
+    },
+    {
+      "id": "siftworm",
+      "prompt": "A 4 m segmented sandworm with armoured rings, four digging claws and a round bristle-fringed mouth, lying stretched out flat along the ground.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "dunemaw",
+      "prompt": "A 15 m legless armoured sandworm, its long body laid out in a loose S-curve, jagged rock plates along its back, a mouth opening in five petals ringed with tooth plates."
+    },
+    {
+      "id": "ashwing",
+      "prompt": "A 1 m scruffy vulture with dusty grey-black plumage and a red bare head."
+    },
+    {
+      "id": "sunwake",
+      "prompt": "A 2 m two-headed vulture with burnished gold and black plumage and a ruff of iridescent heat-coloured feathers.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "solarch",
+      "prompt": "A two-headed firebird with gold and crimson wings spread 6 m wide, each feather glowing like hot metal, a crown of flame-shaped feathers, iron-dark talons and long trailing tail plumes of gold and red.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "stinglet",
+      "prompt": "A round 0.2 m pale scorpion with a soft curled tail and big black eyes."
+    },
+    {
+      "id": "glassclaw",
+      "prompt": "A 3 m scorpion with a shell of jagged translucent amber glass, three barbed tails, molten orange light shining through its body."
+    },
+    {
+      "id": "thornlet",
+      "prompt": "A tiny round horned lizard hatchling with a crown of soft nubs."
+    },
+    {
+      "id": "gilamaw",
+      "prompt": "A 3.5 m heavy lizard covered in black and orange bead-like scales, a frilled crown of jagged horns and a double row of venom-wet fangs.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "kindlekit",
+      "prompt": "A round 0.4 m fennec kit with enormous ears and ember-orange ear tips.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "pyrefox",
+      "prompt": "A 2 m nine-tailed fox of black ash fur cracked with glowing embers, flame-tipped tails fanned like a crown, jagged ears and burning eyes."
+    },
+    {
+      "id": "sunmite",
+      "prompt": "A round 0.2 m copper beetle larva with a warm glowing pebble set into its back."
+    },
+    {
+      "id": "sunscarab",
+      "prompt": "A 1.5 m scarab with a gold sun-disc crest on its shell glowing like a furnace, jagged copper horns, six hooked legs."
+    },
+    {
+      "id": "dromling",
+      "prompt": "A 1.2 m leggy shaggy six-legged camel calf with a small salt crystal on its brow."
+    },
+    {
+      "id": "saltdromad",
+      "prompt": "A 3.5 m six-legged camel-beast with three humps crusted in white salt crystals, broad padded feet and a long spiralling horn of salt."
+    },
+    {
+      "id": "sandray",
+      "prompt": "A 1.2 m manta ray with sand-coloured scaled skin and a long whip tail, fins spread flat, floating in empty space.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "pitmaw",
+      "prompt": "A 0.8 m round antlion larva with huge sickle jaws and a crown of tiny horns."
+    },
+    {
+      "id": "wellshell",
+      "prompt": "A 2 m tortoise whose high domed shell is clear glass full of water, small fish swimming inside it."
+    },
+    {
+      "id": "mirajack",
+      "prompt": "A 1.5 m lean jackal with four long ears, a glowing third eye on its brow and sand-pale fur rippled with faint shimmering bands.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "kilnback",
+      "prompt": "An enormous 12 m monitor lizard with a back of overlapping stone plates glowing with heat at the seams.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "stridekit",
+      "prompt": "A round fluffy 0.6 m chick with huge clawed feet and a tuft of soft quills."
+    },
+    {
+      "id": "strider",
+      "prompt": "A tall lean 2.5 m bipedal predator built like a cassowary crossed with a raptor, long powerful legs, short feathered forelimbs, a crest of stiff quills, scarred hide."
+    },
+    {
+      "id": "flickerdraco",
+      "prompt": "A 0.4 m slender lizard with orange rib-supported gliding flaps."
+    },
+    {
+      "id": "emberkite",
+      "prompt": "A 3 m gliding lizard with four ember-red membranes spread wide on its ribs, glowing faintly at their edges, and a long whip tail.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "cinderwyrm",
+      "prompt": "A 6 m jagged lizard-wyvern with black basalt scales cracked with molten light, tattered membranes glowing ember-red at their torn edges, a spiked tail and a horned crest.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "cragkid",
+      "prompt": "A round woolly lamb with clusters of large pale crystal horns sprouting from its brow and all along its back through the wool.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "ironhorn",
+      "prompt": "A 2.5 m ram with four massive jagged stone horns curling forward into a battering crown, a mane of rust-red stone spikes and cracks glowing molten orange."
+    },
+    {
+      "id": "rattle",
+      "prompt": "A 0.4 m chubby legless diamond-patterned baby snake with a tiny rattle, its whole body from head to rattle-tipped tail laid out flat in a long open S-curve and fully visible, head slightly raised, nothing coiled or hidden.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "sandhydra",
+      "prompt": "A 6 m legless serpent whose one long body forks into three heads on long necks, with jagged rock-scaled hides, frilled hoods, rattles of bone crystal and amber venom glands; the whole body from heads to tail laid out flat in an open S-curve, fully visible.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "slotbat",
+      "prompt": "A round 0.2 m fuzzy bat with enormous ears, its leathery wings spread wide open to either side.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "echowing",
+      "prompt": "A 4 m bat-wyrm with jagged membrane wings, a head of great ridged ears and fangs, a spined tail ending in a fan and a throat that glows when it screams."
+    },
+    {
+      "id": "geodlet",
+      "prompt": "A round 0.3 m tortoise-like creature with a smooth round stone shell split by a web of many glowing purple cracks."
+    },
+    {
+      "id": "amethrone",
+      "prompt": "A 4 m beast with towering jagged amethyst spires erupting from its split stone shell, crystal tusks and legs like stone pillars."
+    },
+    {
+      "id": "pebblekin",
+      "prompt": "A 0.6 m round pebble-shaped creature of red rock with two pale glowing eyes and short stony legs.",
+      "model": "black-forest-labs/flux-3-image"
+    },
+    {
+      "id": "hoodoo",
+      "prompt": "A 2.5 m creature whose body is a lichen-crusted red rock pillar topped by a balanced capstone, standing on six long thin jointed legs spread evenly around its base, with a single glowing eye in the capstone.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "cliffscuttle",
+      "prompt": "A 1 m crab-gecko standing on six legs with sticky toe pads, a flat red sandstone shell and eyes on long stalks.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "dustdevil",
+      "prompt": "A slender long-tailed lizard with dusty red scales, standing on four legs.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "ochrelynx",
+      "prompt": "A 2 m cougar with ochre-red fur the colour of desert rock, a ram's curling stone horns and a long tufted tail."
+    },
+    {
+      "id": "cinderhound",
+      "prompt": "A 2 m two-headed wild dog with a black coat cracked with glowing orange and a jagged ash-grey mane on each neck.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "gyreking",
+      "prompt": "A colossal condor-eagle with a 14 m wingspan, slate and rust plumage and a crown of stone-hard feathers, standing with wings spread wide."
+    },
+    {
+      "id": "rimefinch",
+      "prompt": "A 0.15 m round white-and-grey finch with a blue-tipped crest."
+    },
+    {
+      "id": "galecrest",
+      "prompt": "A 1.2 m bird of prey with frost-white plumage and a tall crest of ice-blue feathers."
+    },
+    {
+      "id": "aurorawing",
+      "prompt": "A four-winged ice raptor with a 4 m wingspan, jagged crystal-edged feathers, a tall crest of icicles and a tail of streaming aurora-green plumes."
+    },
+    {
+      "id": "pebblepup",
+      "prompt": "A 0.4 m pangolin pup with soft grey scales, standing on all four legs with its tail stretched out straight behind it."
+    },
+    {
+      "id": "avalanche",
+      "prompt": "A 4 m armoured pangolin-beast with jagged blade scales of slate and ice, a stone tail club and a back of rock spikes, rolling down a slope."
+    },
+    {
+      "id": "rimeling",
+      "prompt": "A round 0.3 m larva with a shell of blue-white ice crystals and stubby legs."
+    },
+    {
+      "id": "shardreaper",
+      "prompt": "A 3 m mantis of jagged glacier ice glowing blue inside, with four scythe arms and a crest of icicle blades."
+    },
+    {
+      "id": "snowcub",
+      "prompt": "A round fluffy white snow leopard cub with huge paws, small ice-crystal nubs budding along its spine and two short frost-tipped tails.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "peakstalker",
+      "prompt": "A 3 m snow leopard with ice-crystal spines down its back, sabre fangs of ice, two frost-rimed tails and pale blue glowing eyes.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "floepup",
+      "prompt": "A round white fluffy seal pup with huge black eyes and a tiny ice nub on its nose."
+    },
+    {
+      "id": "bergtusk",
+      "prompt": "A 5 m walrus-beast with an iceberg grown on its back, four jagged ice tusks and stony grey hide."
+    },
+    {
+      "id": "shagcalf",
+      "prompt": "A round 1 m shaggy yak calf with frosted cheeks, tiny ice horn buds, broad clawed feline paws instead of hooves and a row of small glacier-blue ice plates budding on its back.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "rimehorn",
+      "prompt": "A 4 m musk-ox beast with a crown of six jagged ice horns, a curtain of icicled hair and glacier-blue ice plates on its back.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "pallid",
+      "prompt": "A 1 m gaunt white hare-like creature with long thin legs, a narrow skull-like face with dark empty eyes, and long ragged white fur.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "whiteout",
+      "prompt": "A tall gaunt 3 m elk-wolf creature, white on white, with antlers of ice, a pale shape in falling snow with dark eyes."
+    },
+    {
+      "id": "drifthare",
+      "prompt": "A plump 0.8 m snow hare with soft blue-grey and white fur, four long ears shaped like white feathers, small branching antlers of clear ice and broad, heavily furred hind feet.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "icewisp",
+      "prompt": "A 0.6 m jellyfish of clear ice etched with snowflake patterns, hovering, with long frost tendrils hanging below it, glowing faint blue.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "rimeworm",
+      "prompt": "A 1.5 m translucent blue segmented legless ice worm with frost-crystal bristles and a glowing red heart visible inside."
+    },
+    {
+      "id": "rimebear",
+      "prompt": "A 3.5 m white four-armed bear with a hide of glacier-ice plates, a horned skull-like face and frost-rimed jaws.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "hoarfather",
+      "prompt": "A colossal 7 m woolly mammoth with tusks curving into ice, a coat of snow and frost, rime grown like small trees on its back."
+    },
+    {
+      "id": "glimmergrub",
+      "prompt": "A round 0.2 m soft grub with glowing blue-green spots."
+    },
+    {
+      "id": "lumenmoth",
+      "prompt": "A 0.8 m moth with soft glowing blue-green wing spots and feathery antennae."
+    },
+    {
+      "id": "lumenbell",
+      "prompt": "A 3 m drifting jellyfish-moth with a translucent glowing bell body, long hanging glowing tendrils and four sheer wings with blue-green spots."
+    },
+    {
+      "id": "quartzling",
+      "prompt": "A 0.6 m round creature of clustered clear quartz crystals on stubby legs."
+    },
+    {
+      "id": "prismwalker",
+      "prompt": "A 2 m four-legged animal like a long-legged deer built of frosted crystal prisms, with a ridge of crystal spines along its back and a narrow faceted head.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "lightdrinker",
+      "prompt": "A 3 m creature of jagged dark smoky crystal spires on four thick legs.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "blindclaw",
+      "prompt": "A round 0.3 m white blind crayfish with soft pale claws."
+    },
+    {
+      "id": "geodeclaw",
+      "prompt": "A 3 m crayfish with a shell of jagged crystal geode, claws like split boulders lined with amethyst and frost on its legs."
+    },
+    {
+      "id": "murmur",
+      "prompt": "A round 0.4 m eyeless four-legged pup with frost-white skin, four huge soft ears, a stubby tail and a small mouth split in three.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "hollowstalker",
+      "prompt": "A 3 m gaunt eyeless four-legged hunter, low-slung like a hyena, with long jagged legs, four huge ears like sails, frost-white hide and a mouth that opens wide in three parts.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "olmling",
+      "prompt": "A round 0.2 m pale pink blind salamander with feathery gills."
+    },
+    {
+      "id": "deepolm",
+      "prompt": "A 5 m serpentine salamander with a back of jagged quartz crystal, crimson feather-gills fanned like a crown and an eyeless head."
+    },
+    {
+      "id": "silkling",
+      "prompt": "A round 0.1 m pale fuzzy spiderling with big black eyes."
+    },
+    {
+      "id": "abyssweaver",
+      "prompt": "An eyeless spider with a 4 m leg span, black with silver bands, eight jagged blade legs, a second pair of grasping arms."
+    },
+    {
+      "id": "tunnelkit",
+      "prompt": "A 0.4 m round velvet mole with huge pink claws and a star-shaped nose."
+    },
+    {
+      "id": "deepdelver",
+      "prompt": "A 2.5 m eyeless mole-badger with four massive digging claws, a star-shaped nose of writhing tendrils and a back of stone plates."
+    },
+    {
+      "id": "dripfang",
+      "prompt": "A 1.5 m creature whose body is a long tapering stalactite of wet grey stone carried level on six thin spidery legs, with a wide mouth of long glistening fangs at its thick end.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "chimeworm",
+      "prompt": "A 1 m legless worm whose body is a string of hollow glowing crystal beads, a small frilled crystal head, its body lying flat on the ground in a gentle open S-curve, never looped or coiled.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "mycelid",
+      "prompt": "A 2 m four-legged stag-like animal built of woven white fungal threads, grey mushroom caps sprouting along its back and branching antlers of shelf fungus.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "undertow",
+      "prompt": "A 6 m eyeless pale anglerfish-whale with a jaw of stone teeth, a back of stalagmites and a faint glowing lure."
+    },
+    {
+      "id": "rimecap",
+      "prompt": "A 2 m snail whose shell is a towering cluster of frost-white glowing mushrooms, ice crystals on its pale grey body and long feeler eyes."
+    },
+    {
+      "id": "glintshoal",
+      "prompt": "One thumb-sized silver fish with bright blue fin tips; a plain fish body with fins and a tail, no legs.",
+      "model": "google/gemini-nano-banana-2.1"
+    },
+    {
+      "id": "pebblefin",
+      "prompt": "A round 0.2 m fish with scales patterned like speckled river pebbles and big golden eyes."
+    },
+    {
+      "id": "weirpike",
+      "prompt": "A 2.5 m armoured pike with a long underslung jaw of hooked teeth, a dorsal sail of torn olive fins and a flank of moss-green plates scarred by fights."
+    },
+    {
+      "id": "paddlebill",
+      "prompt": "A 0.6 m round furry duck-platypus with a broad soft bill, webbed feet and a fan of blue crest feathers."
+    }
   ]
 }

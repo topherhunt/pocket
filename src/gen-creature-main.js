@@ -1555,7 +1555,7 @@ function renderLodTable() {
   const fresh = lodTiers.length > 0
   const rows = fresh
     ? lodTiers.map((tier) => ({ tier, level: tier.level, target: tier.targetTris, tris: tier.tris, uvMode: tier.uvMode, reason: tier.reason }))
-    : saved.map((l) => ({ lod: l, level: l.level, target: l.targetTris, tris: l.tris, uvMode: l.uvMode, reason: l.kind === 'cards' ? 'card cross' : 'on disk' }))
+    : saved.map((l) => ({ lod: l, level: l.level, target: l.targetTris, tris: l.tris, uvMode: l.uvMode, reason: l.kind === 'cards' ? 'card cross' : l.kind === 'remesh' ? 'sealed voxel remesh' : 'on disk' }))
 
   if (!rows.length) {
     t.innerHTML = ''
@@ -1568,6 +1568,7 @@ function renderLodTable() {
   for (const r of rows) {
     const tr = document.createElement('tr')
     const texture = r.uvMode === 'cards' ? `2 x ${TEX_SIZE}px cards` : r.uvMode === 'drop' ? 'baked colours'
+      : r.uvMode === 'baked' ? 'baked colour, ORM, normal'
       : r.uvMode === 'preserve' ? 'atlas' : r.uvMode === 'stretch' ? 'atlas, stretched' : 'unrecorded'
     tr.innerHTML =
       `<td>lod${r.level}</td><td>${r.target ?? '--'}</td><td>${r.tris ?? '--'}</td>` +

@@ -1,0 +1,63 @@
+/**
+ * Seal, remesh and re-bake one creature mesh candidate into LOD tiers, filed
+ * as `meshes/<stem>-lod<k>.glb` so the bench ladder lists them.
+ *
+ *   node tools/mesh/remesh.mjs <id> [--mesh 1.glb] [--tiers 2000,1000,500] [--tex 1024]
+ *
+ * --mesh defaults to the picked candidate; remesh from the densest one there
+ * is, since every tier's maps are baked from it. Design: design/43-remesh.md.
+ */
+
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { blenderBinary } from '../creatures/blend-rig.mjs'
+import { readState, saveLod, workDir } from '../creatures/workspace.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+
+export function remeshCreature(id, { mesh = null, tiers = [2000, 1000, 500], tex = 1024 } = {}) {
+  const from = mesh ?? readState(id).pickedMesh
+  if (!from) throw new Error(`no picked mesh for "${id}" -- pass --mesh`)
+  const src = path.join(workDir(id), 'meshes', from)
+  if (!fs.existsSync(src)) throw new Error(`no mesh candidate ${src}`)
+
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), `remesh-${id}-`))
+  try {
+    const log = execFileSync(blenderBinary(), [
+      '--background', '--factory-startup',
+      '--python', path.join(ROOT, 'tools/mesh/remesh.py'),
+      '--', '--in', src, '--out-prefix', path.join(out, 't'), '--tiers', tiers.join(','), '--tex', String(tex),
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 })
+    const stages = log.split('\n').filter((l) => l.startsWith('remesh: ')).map((l) => JSON.parse(l.slice(8)))
+    const tierStats = stages.filter((s) => s.stage === 'tier')
+    if (tierStats.length !== tiers.length) throw new Error(`Blender finished ${tierStats.length} of ${tiers.length} tiers:\n${log.slice(-2000)}`)
+    const saved = tierStats.map((s, i) => saveLod(id, i + 1, fs.readFileSync(s.file),
+      { mesh: from, stats: { tris: s.tris, targetTris: s.targetTris, uvMode: 'baked', kind: 'remesh' } }))
+    return { id, from, seals: stages.filter((s) => s.stage === 'seal'), tiers: tierStats, saved }
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true })
+  }
+}
+
+function main() {
+  const args = process.argv.slice(2)
+  const flag = (name) => {
+    const i = args.indexOf(name)
+    return i < 0 ? null : args[i + 1]
+  }
+  const id = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'))
+  if (!id) throw new Error('usage: remesh.mjs <id> [--mesh 1.glb] [--tiers 2000,1000,500] [--tex 1024]')
+  const r = remeshCreature(id, {
+    mesh: flag('--mesh'),
+    tiers: flag('--tiers')?.split(',').map(Number),
+    tex: flag('--tex') ? Number(flag('--tex')) : undefined,
+  })
+  console.log(`${id} <- ${r.from}`)
+  for (const s of r.seals) console.log(`  seal ${s.res}  ${s.sealedFaces} faces, genus ${s.genus}  ${s.seconds}s`)
+  for (const [i, t] of r.tiers.entries()) console.log(`  lod${i + 1}  ${t.tris} tris (target ${t.targetTris}) from seal ${t.sealRes}, ${t.selfIntersections} crossing face pairs  ${r.saved[i].bytes} bytes  ${t.seconds}s`)
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main()

@@ -1,6 +1,7 @@
 // Parses design/pocket/creatures/roster.md, prints the tallies bible §6 sets
 // quotas for, and writes tools/concept/creatures.json: one concept image per
-// family, its stages side by side. Spends nothing; generate.mjs does that.
+// family, its stages side by side, and tools/concept/mesh-sources.json: one
+// image per form. Spends nothing; generate.mjs does that.
 //
 // Usage: node tools/concept/roster-manifest.mjs [--check]   (--check: tallies only)
 
@@ -80,4 +81,16 @@ if (!process.argv.includes('--check')) {
   }))
   writeFileSync(resolve(ROOT, 'tools/concept/creatures.json'), JSON.stringify({ style: STYLE, images }, null, 2) + '\n')
   console.log(`\nwrote tools/concept/creatures.json: ${images.length} images`)
+
+  // One image per form for image-to-3D. An id already in mesh-sources.json keeps its entry (prompt,
+  // model), so a hand-tuned reroll survives regeneration; a roster look edit reaches it only if the entry is deleted.
+  const meshPath = resolve(ROOT, 'tools/concept/mesh-sources.json')
+  const mesh = JSON.parse(readFileSync(meshPath, 'utf8'))
+  const tuned = new Map(mesh.images.map((img) => [img.id, img]))
+  mesh.images = families.flatMap((f) => f.looks.map((look, i) => {
+    const id = f.stages[i].name.toLowerCase()
+    return tuned.get(id) || { id, prompt: `${look[0].toUpperCase()}${look.slice(1)}.` }
+  }))
+  writeFileSync(meshPath, JSON.stringify(mesh, null, 2) + '\n')
+  console.log(`wrote tools/concept/mesh-sources.json: ${mesh.images.length} forms`)
 }

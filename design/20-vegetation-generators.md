@@ -154,7 +154,7 @@ This is HALF the fix; the other half is in `src/material.js`, which undoes three
 
 ### LOD1 is the same tree with cheaper wood
 
-**Not a decimation, and it cannot be one.** A collapse decimator does not fail on card foliage, it succeeds by flattening it -- see §9 bugs 10-11, where a grass tuft decimated to 95 cm2 of surface while every texture-based gate scored it 89% healthy, and a 1,703-triangle hero oak collapsed to 1,794 twig cards, five trunk polygons and no leaves, because cards are boundary edges a collapse cannot touch while the solid trunk collapses freely. So a tier is a re-run of the generator with different numbers, the way the fern bank's three tiers are 6, 4 and 2 segments per frond.
+**Not a decimation, and it cannot be one.** A collapse decimator does not fail on card foliage, it succeeds by flattening it -- see §9 bugs 10-11, where a grass tuft decimated to 95 cm2 of surface while every texture-based gate scored it 89% healthy, and a 1,703-triangle hero oak collapsed to 1,794 twig cards, five trunk polygons and no leaves, because cards are boundary edges a collapse cannot touch while the solid trunk collapses freely. So a tier is a re-run of the generator with different numbers, the way the fern bank's three tiers are 6, 4 and 2 segments per frond. A reconstructed solid plant (no cards) is different: it takes §43's sealed remesh.
 
 **Three numbers move and nothing else does.** The tier covers 8-22.5 m (`LOD_BANDS` in `v2/render/trees.js`) -- close enough that the tree is still a tree and not a picture of one -- so the only cuts it can afford are ones that take triangles out of the parts you are not looking at. That is the wood, and only the wood:
 

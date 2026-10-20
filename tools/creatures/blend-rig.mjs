@@ -29,7 +29,7 @@ export function rigSource(dir) {
   return null
 }
 
-function blenderBinary() {
+export function blenderBinary() {
   const guesses = [process.env.BLENDER, '/Applications/Blender.app/Contents/MacOS/Blender', 'blender'].filter(Boolean)
   for (const b of guesses) {
     if (b === 'blender' || fs.existsSync(b)) return b

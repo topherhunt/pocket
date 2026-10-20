@@ -1,0 +1,106 @@
+{
+  "style": "Painterly realistic fantasy creature concept art, believable anatomy, rich grounded palette. One single creature, whole body in frame and centred, three-quarter view from the front, standing on nothing, on a plain seamless white studio backdrop with soft even light.",
+  "aspect": "1:1",
+  "images": [
+    {
+      "id": "pebblepup",
+      "prompt": "A round 0.4 m pangolin pup with soft grey scales, curled half into a ball.",
+      "lineup": "snow-shardback"
+    },
+    {
+      "id": "pebblekin",
+      "prompt": "A 0.6 m round pebble-shaped creature of red rock with two pale glowing eyes and short stony legs.",
+      "lineup": "canyon-hoodoo"
+    },
+    {
+      "id": "thornking",
+      "prompt": "A towering 2.8 m six-legged elk with jagged black thorn-tree antlers spreading 3 m wide, bark armour on its chest and legs, dark red thorns down its spine and glowing amber eyes.",
+      "lineup": "forest-bowerstag"
+    },
+    {
+      "id": "pallid",
+      "prompt": "A 1 m thin white hare-like creature with long legs, dark empty eyes and wisps of snow trailing from its fur.",
+      "lineup": "snow-whiteout"
+    },
+    {
+      "id": "foxmoth",
+      "prompt": "A 0.4 m fluffy moth with the round face of a fox kit, soft orange fur and stubby feathered antennae.",
+      "lineup": "forest-foxmoth"
+    },
+    {
+      "id": "wispmother",
+      "prompt": "A 3 m salamander with a crown of six glowing lantern lures on long stalks, fins like torn black sails, skin dark as wet stone and a wide needle-toothed mouth.",
+      "lineup": "swamp-lanternmaw"
+    },
+    {
+      "id": "sedgecalf",
+      "prompt": "A 0.8 m round reddish capybara with a small shallow pool on its flat back where a frog sits.",
+      "lineup": "swamp-sedgeback"
+    },
+    {
+      "id": "gravelfist",
+      "prompt": "A 2.5 m four-armed silverback ape with jagged grey stone plates on its shoulders and forearms, boulder fists and a crest of stone spikes.",
+      "lineup": "jungle-gravelfist"
+    },
+    {
+      "id": "peakstalker",
+      "prompt": "A 3 m snow leopard with ice-crystal spines down its back, sabre fangs of ice, two frost-rimed tails and pale blue glowing eyes.",
+      "lineup": "snow-peakstalker"
+    },
+    {
+      "id": "rimeling",
+      "prompt": "A round 0.3 m larva with a shell of blue-white ice crystals and stubby legs.",
+      "lineup": "snow-glacite"
+    },
+    {
+      "id": "cutterswarm",
+      "prompt": "A column of thousands of red-brown leafcutter ants carrying green leaf pieces, together forming a moving shape 2 m long.",
+      "lineup": "jungle-cutterswarm"
+    },
+    {
+      "id": "rimecap",
+      "prompt": "A 2 m snail whose shell is a towering cluster of frost-white glowing mushrooms, ice crystals on its pale grey body and long feeler eyes.",
+      "lineup": "caverns-rimecap"
+    },
+    {
+      "id": "grovebearer",
+      "prompt": "An enormous armoured ground-sloth 8 m tall at the shoulder, towering over a tiny deer at its feet, walking on its knuckles, a small forest of young trees, moss and flowers growing on its broad back, a calm ancient face.",
+      "lineup": "forest-grovebearer"
+    },
+    {
+      "id": "lumenmoth",
+      "prompt": "A 0.8 m moth with soft glowing blue-green wing spots and feathery antennae.",
+      "lineup": "caverns-lumenmoth"
+    },
+    {
+      "id": "rattle",
+      "prompt": "A round 0.4 m chubby diamond-patterned snakelet with a tiny rattle.",
+      "lineup": "canyon-dustcoil"
+    },
+    {
+      "id": "cragkid",
+      "prompt": "A round woolly lamb with small crystal horn nubs.",
+      "lineup": "canyon-ironhorn"
+    },
+    {
+      "id": "murkling",
+      "prompt": "A round 0.4 m black tadpole-eel with milky eyes and soft frilled fins.",
+      "lineup": "swamp-murkeel"
+    },
+    {
+      "id": "rivermaw",
+      "prompt": "A 1.5 m round-snouted caiman whose back is a row of smooth river pebbles.",
+      "lineup": "jungle-gorgemaw"
+    },
+    {
+      "id": "capstalker",
+      "prompt": "A 1 m long-legged beetle with a cluster of tall speckled red-and-white toadstools growing from its shell and long feathered antennae.",
+      "lineup": "forest-puffcap"
+    },
+    {
+      "id": "geodlet",
+      "prompt": "A round 0.3 m tortoise-like creature with a smooth round stone shell and a purple glint in a crack.",
+      "lineup": "canyon-geodeback"
+    }
+  ]
+}

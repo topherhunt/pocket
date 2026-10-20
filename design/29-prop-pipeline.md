@@ -2,6 +2,8 @@
 
 A stump, a log, a mushroom, a skeleton or a cave mouth, made from a sentence. One bench, `/gen-prop`, runs the chain: a candidate image, a mesh reconstructed from it, our own LOD ladder, a card cross for the far rung. It is §27's pipeline stopped at stage 3b -- nothing here has a skeleton, so there is no rig stage, no animation stage, no clip solver -- and it reuses §27's vendor client (`tools/creatures/tripo.mjs`), decimator (`src/mesh/decimate.js`), card bake (`src/props/impostor.js` helpers) and spend model wholesale. What it adds is a prompt for scenery, a roster of props, and a workspace that does not know what a rig is.
 
+The ladder should move to §43's sealed remesh (`tools/mesh/remesh.mjs`), which keeps the topology at every tier where the browser decimator does not, and already files creature tiers.
+
 ## Why this exists: the procedural deadwood and mushrooms have no personality
 
 §21's deadwood is one swept surface and §24's mushrooms are a two-knob cap family. Both are cheap and both are correct and neither has a face: every stump is the same stump with a different seed, its rim a clean sweep rather than a crown of torn splinters, and the world is a place where a hollow log with a shelf-fungus underside and a knuckled root flare would be a landmark rather than a tile. §27 showed that a reconstruction model given a detailed concept image hands back a mesh that keeps the detail in its silhouette and its atlas. That is exactly the knob the procedural generators lack, so the plan is to author a small library of prop *characters* this way -- the rotting stump, the fallen log, the fly agaric, the deer skeleton, the cave mouth -- and scatter those, while §21 and §24 stay as the generic fill.
