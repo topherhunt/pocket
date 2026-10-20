@@ -15,8 +15,11 @@ import { smoothstep } from '../sim/mathx.js'
 // ---------------------------------------------------------------------------
 
 export const MACRO = {
-  coastRadius: 2500,      // R0, metres: the mean distance from the centre to the shore
-  summit: 450,            // H, metres, before the summit rounding
+  coastRadius: 3000,      // R0, metres: the mean distance from the centre to the shore
+  // R(theta) is soft-capped here (shoulder `coastMaxSoft`), so a big peninsula flattens against the cap rather than running off the 8192 m box. With the warp and the offshore jitter on top, the farthest land stands about 3.5 km out: 560-690 m of sea to the box edge over four seeds.
+  coastMax: 3250,
+  coastMaxSoft: 200,
+  summit: 540,            // H, metres, before the summit rounding. Scales with R0: a 450 m cone under a 3 km radius is gentle enough for the jitter to carry the summit 2 km off centre
   profileExp: 1.2,        // (1 - d)^p: 1 is a straight cone, above it the skirt is gentler and the massif steeper
   summitRound: 0.08,      // fraction of H over which the cone's point is rounded into a massif
   apron: 0.12,            // fraction of H under which the profile bends toward lowland
@@ -28,7 +31,7 @@ export const MACRO = {
   // [wavelength, amplitude] in metres. Three sizes of bay and headland. Amplitude under a tenth of the wavelength, or the warp folds the plane over itself and the fold is a crease running inland.
   warp: [[1600, 150], [520, 45], [170, 15]],
   // Angular harmonics of the coast radius: `k` is the noise radius on the unit circle (about 2*pi*k features around the coast), `amp` the fraction of R0.
-  coastLow: { k: 0.7, amp: 0.32 },
+  coastLow: { k: 0.7, amp: 0.25 },
   // Because height is a function of r / R(theta), every bay and headland runs inward as a valley or ridge, and the small ones would converge on the summit as creases. So the high harmonic is skin-deep: full at `fade[1]` R0 from the centre, gone by `fade[0]` R0.
   coastHigh: { k: 2.8, amp: 0.09, fade: [0.35, 0.9] },
 }
@@ -42,8 +45,8 @@ export const JITTER = {
   amps: [256, 128, 64, 32, 16, 8, 2, 1, 0.5, 0.25, 0.25],
   interp: 'smooth',       // 'smooth' (a smoothstep between nodes) or 'linear' (a straight lerp, which shows the lattice as creases)
   rotate: true,           // turn each octave's lattice by the golden angle so no two share axes
-  // The jitter is full inland and eases over the last `band` of the radius to `floor` of itself at the waterline, holding there over the sea. Full jitter at the shore is hundreds of metres on a 54 m apron: islets.
-  shore: { band: 0.2, floor: 0.3 },
+  // The jitter is full inland and eases over the last `band` of the radius to `floor` of itself at the waterline, then fades to nothing over `out` metres of sea. Full jitter at the shore is hundreds of metres on a 54 m apron: islets. Held at `floor` all the way out, it breaks the surface of the shallow sea up to 850 m past the coast line, which is what sets how close land comes to the box edge.
+  shore: { band: 0.2, floor: 0.3, out: 400 },
 }
 
 /** Softplus with a shoulder of `eps`: max(0, v) without the crease at zero. */
@@ -145,7 +148,8 @@ export class Island {
     const low = this.coastLow.simplex2(cx * m.coastLow.k, sz * m.coastLow.k)
     const high = this.coastHigh.simplex2(cx * m.coastHigh.k + 5.1, sz * m.coastHigh.k + 2.3)
     const reach = smoothstep(m.coastHigh.fade[0] * m.coastRadius, m.coastHigh.fade[1] * m.coastRadius, r)
-    const R = m.coastRadius * (1 + m.coastLow.amp * low + reach * m.coastHigh.amp * high)
+    const free = m.coastRadius * (1 + m.coastLow.amp * low + reach * m.coastHigh.amp * high)
+    const R = free - soft(free - m.coastMax, m.coastMaxSoft)
     return { wx, wz, r, R, d: r / R }
   }
 
@@ -188,10 +192,11 @@ export class Island {
     return h
   }
 
-  /** How much of the jitter survives here: full inland, eased to `shore.floor` over the last `shore.band` of the radius. The read-time rungs use this too, through `shoreScaleAt`. */
+  /** How much of the jitter survives here: full inland, eased to `shore.floor` over the last `shore.band` of the radius, gone `shore.out` metres past the coast line. */
   shoreIn(f) {
     const j = this.jitter
-    return 1 - (1 - j.shore.floor) * smoothstep(1 - j.shore.band, 1, f.d)
+    const coast = 1 - (1 - j.shore.floor) * smoothstep(1 - j.shore.band, 1, f.d)
+    return f.d <= 1 ? coast : coast * (1 - smoothstep(0, j.shore.out, (f.d - 1) * f.R))
   }
 
   /** Step B: this grid's own rungs of the jitter ladder, given the position's frame. */

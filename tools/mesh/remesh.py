@@ -1,7 +1,7 @@
 # Seal, remesh and re-bake a dense generated mesh into low-poly tiers.
 #
 #   blender --background --factory-startup --python tools/mesh/remesh.py -- \
-#     --in dense.glb --out-prefix out/x --tiers 2000,1000,500 [--tex 512] [--seal-res 128,96,64]
+#     --in dense.glb --out-prefix out/x --tiers 2000,1000,500 [--tex 512] [--seal-res 128,96,64,48]
 #
 # Writes <out-prefix>-<tris>.glb per tier and prints one `remesh: {json}` line
 # per tier. Design: design/43-remesh.md.
@@ -31,7 +31,7 @@ def args():
     p.add_argument('--tiers', required=True)
     p.add_argument('--tex', type=int, default=512)
     p.add_argument('--padding', type=int, default=4, help='texels between UV charts at --tex')
-    p.add_argument('--seal-res', default='128,96,64', help='raster seal resolutions, finest first')
+    p.add_argument('--seal-res', default='128,96,64,48', help='raster seal resolutions, finest first')
     p.add_argument('--max-crossings', type=float, default=0.02, help='fraction of tier tris')
     p.add_argument('--min-part', type=float, default=0.002)
     p.add_argument('--close', type=int, default=2, help='voxels; leaks up to twice this are shut')

@@ -304,15 +304,16 @@ export async function runMesh(id, opts = {}) {
 /**
  * The same step through Runware's TRELLIS.2 instead of Tripo. Runware reports
  * dollars; they are charged as Tripo-equivalent credits ($0.01 each) so
- * `creditsSpent` stays one wallet.
+ * `creditsSpent` stays one wallet. `resume` collects a task that was already
+ * submitted (one that timed out) instead of paying for a new one.
  */
-export async function runTrellis(id, settings = {}) {
+export async function runTrellis(id, settings = {}, { resume = null, timeoutMs } = {}) {
   const source = path.join(workDir(id), 'source.png')
   if (!fs.existsSync(source)) throw new Error(`no source.png for "${id}" -- pick a candidate image first`)
   const params = { vendor: 'runware', model: TRELLIS, resolution: 1024, textureSize: 1024, decimationTarget: 20000, ...settings }
   const { vendor, model, ...trellisSettings } = params
-  const taskId = await createTrellisTask(fs.readFileSync(source), trellisSettings)
-  const item = await waitForTrellis(taskId)
+  const taskId = resume ?? await createTrellisTask(fs.readFileSync(source), trellisSettings)
+  const item = await waitForTrellis(taskId, { timeoutMs })
   const url = item.outputs?.files?.[0]?.url
   if (!url) throw new Error(`Runware task ${taskId} succeeded with no file: ${JSON.stringify(item).slice(0, 300)}`)
   if (typeof item.cost !== 'number') throw new Error(`Runware task ${taskId} reported no cost: ${JSON.stringify(item).slice(0, 300)}`)

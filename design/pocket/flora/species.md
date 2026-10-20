@@ -1,0 +1,136 @@
+# Pocket flora: species per biome
+
+**Status: draft for Topher's review.** No mesh-source image is paid for until this list is signed off (flora brief, deliverable 2), except the oak trial he asked for.
+
+## The budget: geometries, not species
+
+An instanced layer pays one draw call per mesh tier per geometry, and the Quest allows about 40-50 (DESIGN §5). The forest alone spends 16 today on four tree species at four tiers each. The far cards are free by comparison: every scatter's cards share one `LitterCards` mesh, so a card is a picture in that pool, not a draw.
+
+So variety comes from two places:
+
+- **Paid: a new geometry.** Each one costs a draw per mesh tier while any of it is in view.
+- **Free: a new picture, tint or size on a geometry already drawn.** Per-instance scale, yaw and tint are free today. A per-instance texture layer is also possible: §5 says the prop shader takes it with no shader change, though no mesh bed uses it yet. A flower is a picture on the grass bed, and a krummholz is a small pine.
+
+**The cap per biome:**
+
+| Slot | Max geometries | Mesh tiers | Draws |
+|---|---|---|---|
+| Canopy | 2 | LOD0, LOD1, then the card | 4 |
+| Small (understory and ground) | 2 | LOD0, then the card | 2 |
+
+That makes at most 6 draws per biome, on top of the beds every biome shares (grass, fern, litter, the card pool). You see two biomes at a border, so the worst case is about 12. A geometry shared by two biomes (the pine, the palm, the hanging strands) is counted once.
+
+**Canopy scale is liberal.** There is no hero slot: a landmark tree is the same mesh at the top of a wide scale range, roughly 0.5x to 3x, rarest at the top. A towering pine, an elder oak, a lone spire juniper and a mangrove whose roots you walk into are all just big instances. Two things follow: a big instance must hold its tiers out to a farther distance (LOD by bounding radius, not a fixed range), and a mesh painted with tiling textures must take its texture scale from world space, or a 3x tree has 3x bark.
+
+The smalls lean to the invented plants (marked ✦), which have a fantasy twist. Glow is an emissive term on a plant's own material. Lichen is a rock material, not flora.
+
+## Routes
+
+- **gen** -- an existing generator, maybe with a new preset or layer.
+- **new** -- a new card generator (deliverable 5), for blades and strands TRELLIS can't reconstruct.
+- **mesh** -- image → TRELLIS → §43 remesh. Over about 3 m it is painted with the world's tiling textures (`src/mesh/paint.js`, §28); under that it keeps TRELLIS's own map. **Proposal, pending the oak trial:** tree crowns as solid faceted masses (§28) rather than leaf cards.
+- **free** -- a picture, tint or size on a geometry already drawn.
+
+## Forest
+
+| Slot | Species | Route | Used by |
+|---|---|---|---|
+| Canopy | Pine, up to towering | gen: `tree-bank.js` | |
+| Canopy | Oak, up to an elder oak in a clearing | mesh: the trial (the generated oaks are being replaced) | Bristleback roots under oaks; elder oaks are Grovebearer country |
+| Small | ✦ **Antlerbush**: a woody shrub growing in paired antler forks, budding leaves at the tines; it roots where a Bowerstag sheds | mesh | Bowerstag browses and sheds here |
+| Small | Fly agaric | gen: `mushroom-bank.js` | **Leafkin** gather them (§30) |
+| Free | Saplings: pine and oak at small scale | free | Bowerstag browses thicket |
+| Free | Thistle; ✦ **moonbell**, pale bells that glow faintly at night | free: grass bed pictures, moonbell emissive | Thistlehog; Foxmoth feeds on moonbells |
+
+Ferns are the shared fern bed. Birch, aspen and the other four mushroom species stay in the code but leave the Pocket forest. Deadwood (stump, log) is its own existing layer and isn't counted here.
+
+## Swamp
+
+| Slot | Species | Route | Used by |
+|---|---|---|---|
+| Canopy | **Mangrove**: a tangled stilt-root mass under a low spreading crown, hung with grey moss. The towering ones have root arches you walk into | mesh (moss rides on the same geometry) | Mirefolk stilt towns; Morrowmaw's pool beside a towering one |
+| Canopy | **Drowned tree**: bleached grey dead trunk standing in water | mesh | What the Corruption leaves standing |
+| Small | ✦ **Gulletwort**: a man-high pitcher plant, veined pitchers on a leaf rosette | mesh | Pitcherjaw passes for one |
+| Small | ✦ **Mistpuff**: grey puffballs on the hummocks that burst into a spore cloud when trodden on | mesh, one puffball (the scatter clusters them) | **Proposal:** the swamp's spore-cloud hazard (bible §2) |
+| Free | Reeds and cattails along every channel | free: the grass bed at reed height, a cattail picture | Reedpiper wades them |
+| Free | **Mire sedge**: tall coarse grass on the hummocks | free: grass bed tint and height | **Mirefolk paddock fodder**: Sedgeback herds graze it |
+
+**Walk-in mangroves need other streams.** Walking into the roots needs a collider shaped to the arches, not the trunk cylinder trees get now. Hollows or dwellings tucked in the roots are architecture's and peoples' to place; flora supplies the tree and the clear space under it.
+
+Cut by the cap: bog lily and lantern lotus (Mirenymph and Skimmerstrider used the pads). A lily pad is the first candidate for a slot if mistpuff isn't the hazard. Peat moss is the hummocks' ground material.
+
+## Jungle
+
+| Slot | Species | Route | Used by |
+|---|---|---|---|
+| Canopy | **Strangler fig**: a lattice of roots round a dead host trunk, a broad crown, lianas hanging off it; the largest wrap a ruin pillar | mesh (lianas ride on the same geometry; the pillar is architecture's) | **The Strangler** is a tree by day; every fig in the jungle is cover for one |
+| Canopy | **Palm**: fan and feather palms | mesh trial, or a new palm generator (shared with the date palm) | |
+| Small | ✦ **Snapjaw**: a waist-high flytrap with toothed lobes a metre across, snapping at whatever brushes it | mesh | The jungle's venomous-ambush hazard |
+| Small | ✦ **Lanternfruit**: a low tree hung with glowing orange fruit | mesh | Blossomlance pollinates it; Bloomsloth's garden fruits |
+| Free | Giant ground fern | free: the fern bed at 3-4x | |
+| Free | Orchids | free: on the strangler's texture | Bloomsloth, Greatcoil |
+
+Cut by the cap: tree fern and bromeliad. Jewelback lived in the bromeliad pools and needs another home.
+
+## Desert
+
+| Slot | Species | Route | Used by |
+|---|---|---|---|
+| Canopy | **Candelabra cactus**: tall ribbed column with upturned arms, 2-6 m, towering ones to 12 m | mesh | |
+| Canopy | **Date palm**, only at oases | the jungle palm with a date picture | Caravan towns at the oases |
+| Small | ✦ **Saltspire**: finger-thick succulent spires crusted in white salt, on the salt flats | mesh | |
+| Small | ✦ **Wellbarrel**: a bulbous water-storing barrel cactus taller than a person. Tapping one restores thirst and worsens the mirage hallucinations | mesh | Vitals (DESIGN §33) |
+| Free | Reeds at the oases | free: the swamp's reed picture | Wellshell knows every oasis |
+| Free | Dry grass tufts | free: grass bed, straw tint | |
+
+Cut by the cap: prickly pear and thornscrub (Cinderfox set thornscrub alight; dry grass can burn instead).
+
+## Canyon
+
+| Slot | Species | Route | Used by |
+|---|---|---|---|
+| Canopy | **Juniper**: a twisted silver deadwood trunk with dark tufted foliage on the live side; the largest stand alone on pinnacles | mesh | Windsworn aeries; Gyreking's spire |
+| Small | ✦ **Stonecup**: a squat succulent with a red-rock rind that passes for a pebble by day and opens a scarlet flower at dusk | mesh: the open flower is a second picture, or a second geometry if it must change shape | Mimicry, like Hoodoo |
+| Small | ✦ **Ladder vine**: woody ropes hanging tens of metres down sheer faces | new: hanging-strand generator | **Proposal:** climbable |
+| Free | Dry bunch grass | free: grass bed, straw tint | |
+
+One canopy slot is open. Cut by the cap: sage and cliff rosette.
+
+## Snow
+
+| Slot | Species | Route | Used by |
+|---|---|---|---|
+| Canopy | **Snow-laden pine** | the forest pine with its snow layer (`setLeafSnowVary`), so the forest border shares it | |
+| Canopy | **Bristlecone**: a contorted silver trunk, mostly dead, a few tufts of live needles; ancient ones at the top of its range | mesh | |
+| Small | ✦ **Snowcandle**: a 2-3 m spire of white woolly rosettes up a single stem | mesh | Bonewardens light shrines beside them |
+| Free | Krummholz: dwarf pines at the treeline | free: the pine, small | |
+| Free | ✦ **Frostbell** (blue, frost-edged) and yellow cushion flowers | free: grass bed pictures | **Bonewarden flowers**, planted on their terraces |
+
+One small slot is open.
+
+## Caverns
+
+| Slot | Species | Route | Used by |
+|---|---|---|---|
+| Small | ✦ **Glowcap**: tall pale-stemmed mushrooms with a glowing blue-green underside, in troops; colonies 2-3 m tall on rock mounds | gen: `mushroom-bank.js` new species, emissive | Lumenmoth feeds on them; Mycelid spreads them; Rememberer cities light by them |
+| Small | **Pale roots** from the ceiling | new: hanging-strand generator (shared with the canyon); caves (§39) places them | |
+| Free | ✦ **Rimecap**: the frost-white glowcap of the cold caves | free: glowcap picture | Rimecap's shell |
+| Free | Pale fern under light shafts | free: the fern bed, pale tint | |
+
+Cave moss is the cave floor's material (§39).
+
+## What this asks for
+
+**New card generators** (deliverable 5): hanging strands (canyon, caverns) and, only if the mesh trial fails, a palm. Plus grass bed pictures (thistle, moonbell, reeds and cattails, frostbell, cushion flowers) and the glowcap mushroom.
+
+**Mesh sources** (deliverable 3):
+
+| Batch | Species | Meshes |
+|---|---|---|
+| 0, trial | oak | 1 |
+| 1, trial | mangrove, palm, candelabra cactus | 3 |
+| 2, swamp and desert | drowned tree, gulletwort, mistpuff, saltspire, wellbarrel | 5 |
+| 3, jungle and canyon | strangler fig, snapjaw, lanternfruit, juniper, stonecup | 5 |
+| 4, the rest | antlerbush, bristlecone, snowcandle | 3 |
+
+17 meshes. At two images each, about $0.10 a species for FLUX plus $0.01-0.03 for TRELLIS. Each batch is priced against the ledger when asked for.

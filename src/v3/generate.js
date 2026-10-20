@@ -11,7 +11,7 @@ import { runHydrology, noHydrology } from './hydrology.js'
 // VERSION is the cache key's other half: bump it whenever a change to any stage would produce a different field for the same seed, or every client keeps drawing the island it generated last week.
 // ---------------------------------------------------------------------------
 
-export const VERSION = 'f8'
+export const VERSION = 'f10'
 // 4097 texels over the 8192 m box is 2 m a texel, which is the resolution the whole design turns on: the image carries the ladder down to 8 m (four samples to a node, island.js) and the read-time half carries it from there to a quarter of a metre (fine.js). The drain's rim dish is in METRES and does not care which grid it lands on -- 40 to 320 m across at any cell -- but the image has to hold the saddle it leaves, and a 40 m dish is 20 texels here against 5 at 8 m.
 export const TEXELS = 4097
 
@@ -129,10 +129,17 @@ function measure(H, n, cell, island) {
   let lo = Infinity
   let hi = -Infinity
   let hiAt = 0
+  // Texels from the nearest land texel to the box edge: the terrain mesh ends there, so this is the open sea the island keeps on its tightest side.
+  let edgeTexels = n
   for (let c = 0; c < size; c++) {
     const h = H[c]
     if (!Number.isFinite(h)) throw new Error(`generate: texel ${c} is ${h}`)
-    if (h > 0) land++
+    if (h > 0) {
+      land++
+      const i = c % n
+      const j = (c / n) | 0
+      edgeTexels = Math.min(edgeTexels, i, j, n - 1 - i, n - 1 - j)
+    }
     if (h < lo) lo = h
     if (h > hi) {
       hi = h
@@ -168,6 +175,7 @@ function measure(H, n, cell, island) {
     min: lo,
     max: hi,
     summit,
+    edgeMargin: edgeTexels * cell,
     snowLine,
     seaFloor: { offshore1km: offshore, boxEdge: edgeSum / edgeN },
     coast: coastIrregularity(H, n, cell, land),

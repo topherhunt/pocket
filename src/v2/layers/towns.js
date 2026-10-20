@@ -11,7 +11,7 @@ import { townBearings } from './town-links.js'
 
 export const TOWN = {
   // About one town per `tile`, the best-scoring site in each, then the best remaining below the snow up to `target`. A site above the snow is kept with chance `snowKeep`. Score: water within `water` metres (times `waterWeight`: flat sites by water are rare on this map), a cliff (ground ramping through the `cliff.slope` range) within `cliff.r`, a sunk valley, less unevenness.
-  site: { grid: 40, slope: 0.2, flatR: 50, flatMax: 12, valleyR: 400, disc: 45, spacing: 512, tile: 1000, target: 64, snowKeep: 0.35, edge: 300, keepClear: 150, water: [30, 60, 100, 150, 220], waterWeight: 1.5, cliff: { r: [60, 120, 180], slope: [1.2, 2.4] } },
+  site: { grid: 40, slope: 0.2, flatR: 50, flatMax: 12, valleyR: 400, disc: 45, spacing: 512, tile: 1000, target: 64, snowKeep: 0.35, edge: 300, keepClear: 150, water: [30, 60, 100, 150, 220], waterWeight: 1.5, cliff: { r: [60, 120, 180], slope: [1.2, 2.4] }, coastMax: 1000 },
   // The import mirror-extends the source past |z| = 3492 (config.js), so towns keep to the real map.
   realZ: 3492,
   count: [8, 25],
@@ -49,8 +49,8 @@ const RING_FEATHER = 8
 export const TREAD = 0.3
 export const RISER = 0.19
 
-// Siting candidates, best first: dry, on ground flat across flatR, clear of rivers and roads across disc, scored as TOWN.site says. `snow` marks one above the snow line.
-function candidates(ground, layers, keepClear) {
+// Siting candidates, best first: dry, on ground flat across flatR, clear of rivers and roads across disc, within coastMax of the sea when `coast` is given (bible §2), scored as TOWN.site says. `snow` marks one above the snow line.
+function candidates(ground, layers, keepClear, coast) {
   const S = TOWN.site
   const snowBase = layers.snow.base
   const wetAt = (x, z, h) => {
@@ -67,6 +67,7 @@ function candidates(ground, layers, keepClear) {
   const xMax = WORLD_HALF - S.edge
   for (let z = -zMax; z <= zMax; z += S.grid) {
     for (let x = -xMax; x <= xMax; x += S.grid) {
+      if (coast && coast(x, z) > S.coastMax) continue
       const h0 = ground(x, z)
       if (!dry(x, z, h0)) continue
       if (Math.hypot(ground(x + 8, z) - ground(x - 8, z), ground(x, z + 8) - ground(x, z - 8)) / 16 > S.slope) continue
@@ -720,10 +721,10 @@ export function townsOccupyAt(towns, x, z, pad) {
   return false
 }
 
-// `ground` is the raw heightmap (Heightmap.sample), which the siting reads; `surface` is the live field before the towns' own roads (V2Height.heightAt with the authored layers), which the layout seats buildings and ways on. Both are the same on every client. `keepClear` is [{x, z, r}] the towns stay TOWN.site.keepClear metres further from (the spawn). Returns { towns, records }, the records ready for Layers.addGenerated.
-export function planTowns({ ground, surface, layers, seed, keepClear = [] }) {
+// `ground` is the raw heightmap (Heightmap.sample), which the siting reads; `surface` is the live field before the towns' own roads (V2Height.heightAt with the authored layers), which the layout seats buildings and ways on. Both are the same on every client. `keepClear` is [{x, z, r}] the towns stay TOWN.site.keepClear metres further from (the spawn). `coast` is the island's signed coast distance (src/v3/coast.js `CoastDistance.at`), or null on the v2 map, which has no coast query. Returns { towns, records }, the records ready for Layers.addGenerated.
+export function planTowns({ ground, surface, layers, seed, keepClear = [], coast = null }) {
   const S = TOWN.site
-  const cands = candidates(ground, layers, keepClear)
+  const cands = candidates(ground, layers, keepClear, coast)
   const sites = []
   const spaced = (c) => sites.every((s) => Math.hypot(s.x - c.x, s.z - c.z) >= S.spacing)
   // Each tile's best, in score order (the candidates come sorted, so a tile's first is its best).

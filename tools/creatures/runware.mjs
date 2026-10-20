@@ -45,11 +45,22 @@ export async function createTrellisTask(png, settings = {}) {
   return taskUUID
 }
 
-/** Polls until the task succeeds and returns its result item: `outputs.files[].url`, `cost`. */
+/**
+ * Polls until the task succeeds and returns its result item: `outputs.files[].url`, `cost`.
+ * A poll that drops at the network level is retried: the task is already paid for,
+ * and polling is free.
+ */
 export async function waitForTask(taskUUID, { intervalMs = 4000, timeoutMs = 5 * 60 * 1000 } = {}) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    const [item] = await post([{ taskType: 'getResponse', taskUUID }])
+    let item
+    try {
+      [item] = await post([{ taskType: 'getResponse', taskUUID }])
+    } catch (e) {
+      if (e.message !== 'fetch failed') throw e
+      await new Promise((r) => setTimeout(r, intervalMs))
+      continue
+    }
     if (item?.status === 'success') return item
     if (item && item.status !== 'processing') throw new Error(`Runware task ${taskUUID} ended "${item.status}": ${JSON.stringify(item).slice(0, 400)}`)
     await new Promise((r) => setTimeout(r, intervalMs))

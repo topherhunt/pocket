@@ -11,7 +11,8 @@ import { MIN_TRI_DEG, selectNodes } from '../src/v2/terrain/quadtree-v2.js'
 import { JITTER, TEXELS_PER_NODE, octaveTable, splitOctaves, octaveAt } from '../src/v3/island.js'
 import { FineJitter } from '../src/v3/fine.js'
 import { BIOMES, deserialise, rasterise } from '../src/v3/biomes.js'
-import { LAKES, RIVERS } from '../src/v3/hydrology.js'
+import { LAKES, RIVERS, seaMask } from '../src/v3/hydrology.js'
+import { COAST, CoastDistance } from '../src/v3/coast.js'
 import { BASINS } from '../src/v3/basins.js'
 import { CLIFFS, table } from '../src/v3/cliffs.js'
 import { NB_DI, NB_DJ } from '../src/sim/world-grid.js'
@@ -55,7 +56,8 @@ export async function run() {
   const s = a.stats
   check(s.min > MIN_Y && s.max < MAX_Y, `extremes ${s.min.toFixed(0)}..${s.max.toFixed(0)} m inside the rg16 range ${MIN_Y}..${MAX_Y}`)
   check(s.landFraction > 0.22 && s.landFraction < 0.5, `land ${(s.landFraction * 100).toFixed(1)}% of the box (${s.landKm2.toFixed(1)} km2)`)
-  check(s.summit.h > 350 && s.summit.offset < 700, `summit ${s.summit.h.toFixed(0)} m, ${s.summit.offset.toFixed(0)} m off centre`)
+  check(s.edgeMargin > 500, `${s.edgeMargin.toFixed(0)} m of open sea between the nearest land and the box edge, where the terrain mesh ends`)
+  check(s.summit.h > 350 && s.summit.offset < 700,`summit ${s.summit.h.toFixed(0)} m, ${s.summit.offset.toFixed(0)} m off centre`)
   check(s.seaFloor.offshore1km < -30 && s.seaFloor.boxEdge < s.seaFloor.offshore1km - 50, `sea floor ${s.seaFloor.offshore1km.toFixed(0)} m a kilometre out, ${s.seaFloor.boxEdge.toFixed(0)} m at the box edge`)
   check(s.coast.irregularity > 1.6, `coast ${s.coast.lengthKm.toFixed(1)} km long, x${s.coast.irregularity.toFixed(2)} the circle of the same area`)
   check(s.bowls.count >= 6 && s.bowls.km2 > 0.2, `${s.bowls.count} closed bowls over 2 ha, ${s.bowls.km2.toFixed(2)} km2 ponded, largest ${s.bowls.largest ? s.bowls.largest.km2.toFixed(3) : 0} km2`)
@@ -103,10 +105,10 @@ export async function run() {
   // THE DRAIN IS JUDGED ON DEPTH AND NOTHING ELSE. The jitter leaves hundreds of closed dips a flood would pond, so every basin over `pond` metres has its lowest rim cut with a broad dish until its water is under a metre -- all but the `keep` deepest, which are held to `keepDepth` instead. Like the carve it only ever lowers a texel, so `raised` is a count and not a tolerance. `stuck` is a basin the round cap gave up on, and it must be none of them: a basin left with water in it is water the doc does not draw.
   check(ba.raised === 0, `the drain never raised a texel (${ba.raised} did)`)
   check(ba.stuck === 0 && ba.drainedDeepest <= BASINS.pond + 1e-3, `${ba.drained} of ${ba.basins} basins drained to ${ba.drainedDeepest.toFixed(2)} m of the ${BASINS.pond} m asked, none stuck at the ${BASINS.rounds}-round cap`)
-  // A kept basin can still be emptied by a dish cut for one of its neighbours -- erosion has collateral effects and the drain does not protect a lake from them -- so `lost` is allowed. `perched` is the other way a deep basin leaves the set: the land within `keepRim` of its water falls `keepDrop` below that water, so it is a pit on a hillside rather than a lake, and it is drained with nothing promoted in its place. What is asserted is that no kept basin went untracked: a lake the sweeps stopped following would be water the doc draws at a level the ground no longer holds.
+  // A kept basin can still be emptied by a dish cut for one of its neighbours -- erosion has collateral effects and the drain does not protect a lake from them -- so `lost` is allowed. `perched` is the other way a deep basin leaves the set: the land within `keepRim` of its water falls `keepDrop` below that water, so it is a pit on a hillside rather than a lake, and it is drained with nothing promoted in its place. `joined` is the third: a kept basin a cut ran into another kept lake or out to the sea. What is asserted is that no kept basin went untracked: a lake the sweeps stopped following would be water the doc draws at a level the ground no longer holds.
   //
   // `lost` COUNTS RECORDS AND NOT BASINS, which is why this is a range and not an equality. A kept basin that falls into lobes as its level drops is drained lobe by lobe and each lobe still over `pond` deep is recorded, so a dish can empty one of them without the basin losing its water: on seed 20260824 at 4097 the drop is a three-texel puddle 2.07 m deep and its basin comes back as a lake regardless. Each kept basin holding one body is the normal case and the upper bound here.
-  check(ba.kept === Math.min(BASINS.keep, ba.basins) && ba.bodies <= ba.kept && ba.bodies + ba.lost + ba.perched >= ba.kept && ba.lost <= 2 && ba.keptDeepest <= BASINS.keepDepth + 1e-3, `the ${ba.kept} deepest kept as ${ba.bodies} bodies over ${ba.keptKm2.toFixed(2)} km2 (${ba.lost} records emptied by a neighbour's dish, ${ba.perched} drained as perched), ${ba.keptDeepest.toFixed(1)} m deep of the ${BASINS.keepDepth} m they are held to`)
+  check(ba.kept === Math.min(BASINS.keep, ba.basins) && ba.bodies <= ba.kept && ba.bodies + ba.lost + ba.perched + ba.joined >= ba.kept && ba.lost <= 2 && ba.keptDeepest <= BASINS.keepDepth + 1e-3, `the ${ba.kept} deepest kept as ${ba.bodies} bodies over ${ba.keptKm2.toFixed(2)} km2 (${ba.lost} records emptied by a neighbour's dish, ${ba.perched} drained as perched, ${ba.joined} joined to another lake or the sea), ${ba.keptDeepest.toFixed(1)} m deep of the ${BASINS.keepDepth} m they are held to`)
   // The dish is half the pond's width and never under `minBrush`, because a narrow one cuts a slot down the rim where a broad one takes a saddle out of it. So the drain's footprint is wide and shallow -- a couple of km2 at a few metres mean -- and the one deep figure is the rim of the deepest basin it emptied, which is that basin's own depth and cannot be less.
   check(ba.cutMean > 1 && ba.cutMean < 15 && ba.cutKm2 > 0.5 && ba.cutKm2 < s.landKm2 * 0.3 && ba.brushMean > BASINS.minBrush * 0.5, `the drain cut ${ba.cutMean.toFixed(1)} m mean over ${ba.cutKm2.toFixed(2)} km2 with a ${ba.brushMean.toFixed(0)} m mean dish (widest ${ba.brushMax.toFixed(0)} m), ${ba.deepest.toFixed(0)} m at the deepest`)
   // WHAT THE DRAIN LEAVES IS LEFT LYING WHERE IT IS. No step of the hydrology raises a texel, so water the drain stopped short of still stands in its hollow with nothing drawn in it. On ordinary ground that is the drain's own threshold and the sweeps are what hold it there: a dish digs dips outside the pond it was cutting for, so the field is re-flooded and swept until an enumeration comes up empty, and anything deeper than `pond` left standing means a sweep ran out.
@@ -333,6 +335,35 @@ export async function run() {
   let land = 0
   for (let i = 0; i < a.height.length; i++) if (a.height[i] > 0) { land++; if (a.height[i] > a.doc.snow.base) above++ }
   check(Math.abs(above / land - 1 / 7) < 0.01, `snow line ${a.doc.snow.base.toFixed(0)} m, ${((above / land) * 100).toFixed(1)}% of the land above it`)
+
+  console.log('\n[v3] the coast')
+  const coast = new CoastDistance(a.height, a.n, a.cell)
+  const seaAt = seaMask(a.height, a.n)
+  const ch = coast.h
+  // Off the grid's nodes, so the bilinear read is what is judged; inside one spacing of the coast the sign is the grid's to get wrong.
+  let wrongSide = 0
+  let judged = 0
+  for (let c = 0; c < seaAt.length; c += 7919) {
+    const d = coast.at((c % a.n) * a.cell - coast.half, ((c / a.n) | 0) * a.cell - coast.half)
+    if (Math.abs(d) <= ch) continue
+    judged++
+    if (d > 0 === Boolean(seaAt[c])) wrongSide++
+  }
+  check(ch === COAST.spacing && judged > 1000 && wrongSide === 0, `coast distance on a ${coast.m}^2 grid at ${ch} m: ${wrongSide} of ${judged} texels over ${ch} m from the coast read the wrong side of it`)
+  // Brute force at a few nodes: the nearest node of the other side, less the half step the zero sits at.
+  const side = (k) => (coast.d[k] > 0 ? 1 : 0)
+  let worstNode = 0
+  for (let t = 0; t < 12; t++) {
+    const k = Math.floor(((t + 0.5) / 12) * coast.m * coast.m)
+    let best = Infinity
+    for (let q = 0; q < coast.d.length; q++) if (side(q) !== side(k)) best = Math.min(best, ((q % coast.m) - (k % coast.m)) ** 2 + (((q / coast.m) | 0) - ((k / coast.m) | 0)) ** 2)
+    worstNode = Math.max(worstNode, Math.abs(Math.abs(coast.d[k]) - (Math.sqrt(best) * ch - ch / 2)))
+  }
+  check(worstNode < 0.01, `the transform is exact: 12 nodes against brute force, ${worstNode.toFixed(4)} m worst`)
+  let edgeMost = -Infinity
+  for (let q = 0; q < coast.m; q++) for (const k of [q, (coast.m - 1) * coast.m + q, q * coast.m, q * coast.m + coast.m - 1]) edgeMost = Math.max(edgeMost, coast.d[k])
+  const atSummit = coast.at(s.summit.x, s.summit.z)
+  check(Math.abs(-edgeMost - s.edgeMargin) < ch && atSummit > 1000, `the summit reads ${atSummit.toFixed(0)} m inland, and the box edge ${(-edgeMost).toFixed(0)} m out at its nearest to land, against the ${s.edgeMargin.toFixed(0)} m the field measures`)
 
   console.log('\n[v3] the biomes')
   const polygons = deserialise(a.biomes)

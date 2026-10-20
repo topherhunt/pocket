@@ -8,7 +8,7 @@
  * is, since every tier's maps are baked from it. Design: design/43-remesh.md.
  */
 
-import { execFileSync } from 'node:child_process'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -26,14 +26,16 @@ export function remeshCreature(id, { mesh = null, tiers = [2000, 1000, 500], tex
 
   const out = fs.mkdtempSync(path.join(os.tmpdir(), `remesh-${id}-`))
   try {
-    const log = execFileSync(blenderBinary(), [
+    // Blender exits 0 after a Python exception and prints the traceback on stderr.
+    const run = spawnSync(blenderBinary(), [
       '--background', '--factory-startup',
       '--python', path.join(ROOT, 'tools/mesh/remesh.py'),
       '--', '--in', src, '--out-prefix', path.join(out, 't'), '--tiers', tiers.join(','), '--tex', String(tex),
     ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 })
-    const stages = log.split('\n').filter((l) => l.startsWith('remesh: ')).map((l) => JSON.parse(l.slice(8)))
+    if (run.error) throw run.error
+    const stages = run.stdout.split('\n').filter((l) => l.startsWith('remesh: ')).map((l) => JSON.parse(l.slice(8)))
     const tierStats = stages.filter((s) => s.stage === 'tier')
-    if (tierStats.length !== tiers.length) throw new Error(`Blender finished ${tierStats.length} of ${tiers.length} tiers:\n${log.slice(-2000)}`)
+    if (tierStats.length !== tiers.length) throw new Error(`Blender finished ${tierStats.length} of ${tiers.length} tiers:\n${run.stderr.slice(-1500)}`)
     const saved = tierStats.map((s, i) => saveLod(id, i + 1, fs.readFileSync(s.file),
       { mesh: from, stats: { tris: s.tris, targetTris: s.targetTris, uvMode: 'baked', kind: 'remesh' } }))
     return { id, from, seals: stages.filter((s) => s.stage === 'seal'), tiers: tierStats, saved }

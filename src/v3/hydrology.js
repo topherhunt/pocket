@@ -50,6 +50,7 @@ export const RIVERS = {
   joinWall: 3,         // metres the ground between the two may stand above the higher of them. Over this they are two valleys and not two channels of one, however close they run
   joinBend: 2.5,       // how many times the gap between two cells the water's own way from one to the other may be before they stop being the same channel round a bend and count as two rivers side by side
   tolerance: 5,        // Douglas-Peucker on the cell centres, metres
+  apexSpan: 25,        // metres of arc either side over which a bend's apex must be the largest offset to be pinned. Against its two neighbours alone the noisy offset has a 'top' every few cells, the pins leave nodes 4 m apart, and a sideways pull of a few metres from `descend` then folds a step that short back on the one before it
   pinDrop: 3,          // metres of fall between one cell and the next that keeps both as nodes through it, so a cliff's lip and foot survive in plan
 }
 
@@ -380,7 +381,7 @@ function ringLake(body, elev, n, cell, half, pins) {
 }
 
 /** The sea: every texel at or under the waterline reachable from the box edge through such texels. */
-function seaMask(height, n) {
+export function seaMask(height, n) {
   const size = n * n
   const sea = new Uint8Array(size)
   const stack = new Int32Array(size)
@@ -559,7 +560,13 @@ function traceRivers(river, recv, acc, wet, elev, n, cell, half, seed) {
     const off = new Float64Array(cells.length)
     for (let k = 0; k < cells.length; k++) off[k] = Math.hypot(offs[k * 2], offs[k * 2 + 1])
     // The TOP OF EACH BEND is a node the simplification may not drop. It reads the line in plan against a tolerance of several metres, and a meander whose amplitude is of that order is exactly what it is built to delete -- so the bends would be computed and then straightened back out. Only an apex worth a vertex is pinned: under the tolerance there is nothing to preserve.
-    for (let k = 1; k + 1 < cells.length; k++) if (off[k] > RIVERS.tolerance && off[k] >= off[k - 1] && off[k] > off[k + 1]) apex[k] = 1
+    for (let k = 1; k + 1 < cells.length; k++) {
+      if (off[k] <= RIVERS.tolerance) continue
+      let top = true
+      for (let j = k - 1; top && j >= 0 && arc[k] - arc[j] <= RIVERS.apexSpan; j--) if (off[j] > off[k]) top = false
+      for (let j = k + 1; top && j < cells.length && arc[j] - arc[k] <= RIVERS.apexSpan; j++) if (off[j] >= off[k]) top = false
+      if (top) apex[k] = 1
+    }
     const pts = []
     const pinned = []
     // The channel cell each point was drawn off, so the descent pass below knows where to pull a node back to.

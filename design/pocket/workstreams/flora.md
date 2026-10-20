@@ -1,17 +1,25 @@
 # Workstream: flora
 
-**Goal:** each biome's plant life, so a biome reads at a glance from its silhouettes: canopy, understory, ground cover and the few hero plants that make landmarks.
+**Goal:** each biome's plant life, so a biome reads at a glance from its silhouettes: canopy, understory, ground cover and the towering trees that make landmarks.
 
-**Read first:** bible §2 (biome table: Flora column), §1 (majesty is a budget item); DESIGN §20 (vegetation generators), §28 (tree v9), §24 (mushrooms), §26 (voxel foliage), §22 (ground litter), §29 (generated props).
+**Read first:** bible §2 (biome table: Flora column), §1 (majesty is a budget item); DESIGN §20 (vegetation generators), §28 (tree v9), §24 (mushrooms), §29 (generated props: prompt rules), §43 (sealed remesh), §05 (the per-class LOD table); `_notes/TASKS.md` "Biome-sensitive placement rules" (read, don't edit).
 
-**Owns:** `design/pocket/art/flora/`, `tools/concept/flora.json`. In engine: new species extend `src/props/` and `tools/trees/`; coordinate with whoever holds them.
+**Owns:** `design/pocket/art/flora/`, `tools/concept/flora.json`, `tools/concept/flora-mesh.json`, `design/pocket/art/flora-mesh/`, `design/pocket/flora/`. In engine: new species in `src/props/` and `tools/trees/`, and the species tables and biome reads in the v2 scatters (`src/v2/render/trees.js`, `ferns.js`, `grass.js`, `mushrooms.js`, a new `bushes.js`).
+
+## Two ways to make a plant
+
+- **Procedural, for anything made of leaf cards** (canopies, fronds, needles, grass, palms). The seal in §43 fills a crown of cards into a blob, so these stay on the generators: tree v9, ferns, grass, the bush preset.
+- **Generated solid mesh, for anything that is one closed body**: cacti, succulents, drowned and dead trunks, mangrove root masses, bristlecone trunks, glowcaps, stumps. Image → TRELLIS → §43 remesh, then the §29 LOD ladder and card. A plant can be both: a generated trunk wearing procedural foliage.
 
 ## Deliverables, in order
 
-1. **Concept art per biome** (manifest `flora`): a vista of each biome's plant life, plus hero plants (strangler fig, mangrove, saguaro, bristlecone, glowcap colony).
-2. **Species list per biome**, three layers each (canopy, understory, ground), with which existing generator can make it and which needs a new one. The forest is the engine's current world: keep pine, oak, birch, aspen, ferns and mushrooms.
-3. **Generators for the new silhouettes**, in order of how much a biome depends on them: swamp (mangrove, drowned tree, reeds), desert (cactus, date palm, scrub), jungle (giant fern, palm, strangler fig), canyon (juniper, cliff succulents), snow (snow-laden pine), caverns (glowcaps, pale roots; §24 already has the mushroom family).
-4. **Biome blending** at borders, where forest grades into swamp, jungle into desert (bible §2 neighbours).
+1. **Concept art per biome:** done, in `../art/flora/` (seven vistas and the hero plants).
+2. **Species list per biome** (`design/pocket/flora/species.md`): drafted, awaiting Topher's review. Canopy, understory and ground for each surface biome plus caverns, each species routed to an existing generator, a new generator, or a generated mesh. Variety is capped by draw calls: each biome gets at most two canopy geometries and two small ones, the smalls leaning to invented plants, and everything else is a picture, tint or size on a geometry already drawn (`species.md`, the budget). There is no hero slot: landmark trees are canopy meshes at the top of a wide scale range. The forest keeps pine, a new mesh oak, ferns and one mushroom species. Name the plants creatures and peoples use (leafkin mushrooms, Bonewarden flowers, Mirefolk paddock fodder). Topher reviews this before any images are paid for.
+3. **Mesh-source images** for the generated-mesh species (`flora-mesh.json`), swamp and desert first since their silhouettes differ most from the forest. Ask Topher for each batch's budget.
+4. **Meshes and tiers** through TRELLIS and the remesh, judged in `/gen-prop` at the tier and texture size they ship at.
+5. **New generators for the card silhouettes**, only for what TRELLIS can't reconstruct: hanging strands (canyon ladder vine, cavern roots), plus a palm if the mesh trial fails.
+6. **Biome-driven scatter:** species weights, density and height range read from terrain's biome query. Biome reinterprets each candidate's existing random draws and never adds one, so a tree's identity doesn't change when a neighbour is rejected (the `_fill` invariant in `trees.js`). Start with the species-weight vector and a density multiplier only. Also the missing bush scatter (`BUSH_OVERRIDES` already exists) and keeping trees off roads.
+7. **Biome blending** at borders, where forest grades into swamp and jungle into desert (bible §2 neighbours).
 
 ## Done when
 
@@ -19,9 +27,5 @@ A screenshot of any surface biome is recognisable without its terrain colour, an
 
 ## Depends on / feeds
 
-- Depends on terrain (biome map).
+- Depends on terrain (the biome query) for deliverable 6 onward; 2-5 can run before it.
 - Feeds creatures (habitats, egg sites), corruption (what the goo kills looks like).
-
-## Open questions
-
-- Which plants the creatures and peoples use (leafkin mushrooms, Bonewarden flowers, Mirefolk paddock fodder); the flora list should name them.

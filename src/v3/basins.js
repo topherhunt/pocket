@@ -71,6 +71,8 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
   let drowned = 0
   let absorbed = 0
   let perched = 0
+  // Kept basins that became part of another body -- a kept lake, or the sea once a cut took their outlet under the waterline -- and so left the set without being lost or perched.
+  let joined = 0
   let drainedDeepest = 0
   let late = 0
 
@@ -222,7 +224,7 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
   /**
    * The kept lakes as the field holds them NOW, read off the flood and nothing else: the level at each lake's deepest cell, the body walked out from it, `spare` and `surface` rebuilt from scratch. It runs once per sweep, because a dish cut for some other basin lowers whatever rim it lands on, a kept lake's included -- erosion has collateral effects, so a lake is what the ground leaves it and never what was written down before the cut.
    *
-   * A lake a neighbour's dish emptied is dropped (`lost`), two a cut joined come back as one body at one level, an arm that stopped being part of it becomes ordinary ground the same sweep will drain, one a dish dug deeper than `keepDepth` is returned to be drained again, and one the land does not hold is dropped for this sweep to drain (`perched`). Nothing here moves the field.
+   * A lake a neighbour's dish emptied is dropped (`lost`), two a cut joined come back as one body at one level (`joined`), an arm that stopped being part of it becomes ordinary ground the same sweep will drain, one a dish dug deeper than `keepDepth` is returned to be drained again, and one the land does not hold is dropped for this sweep to drain (`perched`). Nothing here moves the field.
    */
   function refreshLakes(filled) {
     spare.fill(0)
@@ -231,7 +233,10 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
     // A body the land does not hold stays marked while the rest are read, so a second lake's seed inside it is not walked again, and is unmarked at the end for the sweep to find and drain.
     const shelf = []
     for (const lake of lakes) {
-      if (spare[lake.seed]) continue
+      if (spare[lake.seed]) {
+        joined++
+        continue
+      }
       const level = filled[lake.seed]
       if (level - elev[lake.seed] <= O.pond) {
         lost++
@@ -304,6 +309,7 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
             for (const c of p.wet) sea[c] = 1
             done[s] = 1
             drowned++
+            if (b.keep) joined++
             break
           }
           // The pond has run into a kept lake: its rim point is water the drain has already settled, so there is nothing to cut (the dish skips spare cells) and nothing to drain -- whatever lies under that surface is the lake's bottom. Two basins the flood read as separate can end up one body, because a cut made for a third basin joined them.
@@ -319,6 +325,7 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
             }
             done[s] = 1
             absorbed++
+            if (b.keep) joined++
             break
           }
           if (deep <= stop + TOL || round >= O.rounds) {
@@ -415,6 +422,7 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
       drowned,
       absorbed,
       perched,
+      joined,
       cuts,
       roundMean: ponds ? roundSum / ponds : 0,
       roundMax,

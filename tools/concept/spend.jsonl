@@ -580,3 +580,11 @@
 {"at":"2026-10-20T15:24:33.609Z","manifest":"mesh-sources","id":"chimeworm","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-20T15:24:40.902Z","manifest":"mesh-sources","id":"sandhydra","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-20T15:25:24.218Z","manifest":"mesh-sources","id":"rimebear","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T15:54:14.496Z","manifest":"peoples-mesh","id":"human-woman-a","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T15:54:14.589Z","manifest":"peoples-mesh","id":"human-man-c","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T15:54:16.035Z","manifest":"peoples-mesh","id":"human-man-b","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T15:54:18.676Z","manifest":"peoples-mesh","id":"human-man-a","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T15:54:38.401Z","manifest":"peoples-mesh","id":"human-woman-c","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T15:54:43.773Z","manifest":"peoples-mesh","id":"human-woman-b","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T16:52:42.056Z","manifest":"flora-mesh","id":"oak","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-20T16:52:48.559Z","manifest":"flora-mesh","id":"oak-b","model":"black-forest-labs/flux-3-image","cost":0.048}
