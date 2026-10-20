@@ -106,7 +106,9 @@
     "flyer/glide",
     "flyer/fly",
     "flyer/hover",
-    "fish/idle"
+    "fish/idle",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 85,

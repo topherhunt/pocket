@@ -1,0 +1,12 @@
+{
+  "kind": "pose",
+  "note": "Generic battle flinch: struck, the body ducks and jerks back over planted feet, the head and arms snap up, the abdomen drops, and it settles. Starts and ends at rest.",
+  "samples": 24,
+  "crouch": 0.02,
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.1, "pose": { "root": { "lift": -0.045, "fore": -0.02, "pitch": -0.025, "roll": 0.025 }, "spine": { "pitch": 0.05 }, "head": { "pitch": -0.35, "yaw": 0.3 }, "tail": { "pitch": 0.25 }, "arms": { "pitch": -0.5, "spread": 0.4 } } },
+    { "t": 0.3, "pose": { "root": { "lift": -0.025, "fore": -0.01 }, "head": { "pitch": -0.1, "yaw": 0.12 }, "tail": { "pitch": 0.1 }, "arms": { "pitch": -0.15, "spread": 0.15 } } },
+    { "t": 0.65, "pose": {} }
+  ]
+}

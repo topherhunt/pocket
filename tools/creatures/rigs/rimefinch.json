@@ -143,7 +143,9 @@
     "peck",
     "fidget",
     "sleep",
-    "wyvern/fly"
+    "wyvern/fly",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 4,

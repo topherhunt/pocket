@@ -106,7 +106,9 @@
   "clips": [
     "idle",
     "slither",
-    "strike"
+    "strike",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 96,

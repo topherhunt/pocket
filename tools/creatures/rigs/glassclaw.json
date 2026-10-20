@@ -360,7 +360,9 @@
     "walk",
     "run",
     "alert",
-    "rest"
+    "rest",
+    "attack",
+    "flinch"
   ],
   "extraClips": {
     "rest": {

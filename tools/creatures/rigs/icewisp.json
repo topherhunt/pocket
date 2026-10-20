@@ -95,7 +95,9 @@
   ],
   "clips": [
     "drift",
-    "pulse"
+    "pulse",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 112.5,

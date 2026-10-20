@@ -10,7 +10,7 @@ import { Heightmap } from '../src/v2/height/heightmap.js'
 import { V2Height } from '../src/v2/height/field.js'
 import { RELIEF_SHIPPED } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
-import { planTowns } from '../src/v2/layers/towns.js'
+import { planTownsAndRoads } from '../src/v2/layers/world-plan.js'
 import { TRAITS, VOICE, castMinds, villageMinds } from '../src/v2/talk/mind.js'
 import { LORE, TOPICS, TRUST } from '../src/v2/talk/lore.js'
 import { DialogGrid } from '../src/v2/talk/grid.js'
@@ -33,7 +33,7 @@ const hm = await Heightmap.read({ path: new URL('height.png', root), metaPath: n
 const layers = Layers.deserialize(JSON.parse(readFileSync(new URL('layers.json', root), 'utf8')))
 const field = new V2Height({ heightmap: hm, layers: new Layers(), seed: SEED, relief: RELIEF_SHIPPED })
 field.setLayers(layers)
-const { towns } = planTowns({ ground: (x, z) => hm.sample(x, z), surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, keepClear: [{ x: -320, z: 1367, r: 0 }] })
+const { townPlan: { towns } } = planTownsAndRoads({ ground: (x, z) => hm.sample(x, z), surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, keepClear: [{ x: -320, z: 1367, r: 0 }] })
 
 const world = new TalkWorld(SEED, towns)
 const EPOCH = 7

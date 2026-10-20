@@ -1,9 +1,9 @@
 // The overworld's towns, names, roads, cave mouths, labyrinths and their trails as one plan, which scripts/bake-world-plan.mjs lays at build time and the client lays live only when the baked one was laid against other inputs. Three-free.
 import { planBuilding } from '../../buildings/plan.js'
-import { TOWN, planTowns, townsOccupyAt } from './towns.js'
+import { TOWN, planTowns, layoutTowns, regionPlan, townsOccupyAt } from './towns.js'
 import { nameTowns } from './names.js'
 import { ROAD, planRoads } from './roads.js'
-import { routeTrails } from './trails.js'
+import { TRAIL, routeTrails } from './trails.js'
 import { Labyrinths } from './labyrinths.js'
 import { WORLD_HALF } from '../config.js'
 import { siteMouths } from '../caves/sites.js'
@@ -14,23 +14,31 @@ import { fieldRecord } from './trades.js'
 
 /** Lays towns, names, roads, cave trails and labyrinth trails into `layers` (adding their records), as the overworld boot needs them. `ground` samples the raw `heightmap`, `field` is the live V2Height over `layers` and `surface` its heightAt. `coast` and `biome` are the island's coast distance and biome id at a point (planTowns), both null on the v2 map; with a coast the roads may climb on stairs and ladders and the trails on ladders. The mouths are sited on the roads' ground and the labyrinths on the cave trails', each before their own trails, which would move them. */
 export function planWorld({ heightmap, ground, field, surface, layers, seed, spawn, coast = null, biome = null }) {
-  const townPlan = planTowns({ ground, surface, layers, seed, keepClear: [{ ...spawn, r: 0 }], coast, biome })
-  layers.addGenerated(townPlan.records)
-  nameTowns(townPlan.towns, { ground, layers, seed })
-  const roadPlan = planRoads({ towns: townPlan.towns, ground, surface, layers, seed, climbs: coast !== null })
-  layers.addGenerated(roadPlan.records)
+  const { townPlan, roadPlan } = planTownsAndRoads({ ground, surface, layers, seed, keepClear: [{ ...spawn, r: 0 }], coast, biome })
   const wet = (x, z) => {
     const level = layers.waterLevelAt(x, z)
     return level !== null && surface(x, z) < level + 0.3
   }
   const route = routeTrails({ towns: townPlan.towns, roadPlan, surface, layers, climbs: coast !== null })
-  // Off the mirrored strip past the real map, as the roads keep (roads.js buildGrid), and only where a trail can reach.
-  const mouths = siteMouths({ heightmap, field: { heightAt: surface }, wet, keepOut: (x, z, r) => Math.abs(z) > TOWN.realZ - 60 || townsOccupyAt(townPlan.towns, x, z, r), reaches: (m) => route.start(m) >= 0 })
+  // Off the mirrored strip past the real map, as the roads keep (roads.js buildGrid), and only where a trail can reach over dry ground straight out of it.
+  const dryOut = (m) => { for (let s = 0; s <= TRAIL.straight; s += 2) if (wet(m.x + m.nx * s, m.z + m.nz * s)) return false; return true }
+  const mouths = siteMouths({ heightmap, field: { heightAt: surface }, wet, keepOut: (x, z, r) => Math.abs(z) > TOWN.realZ - 60 || townsOccupyAt(townPlan.towns, x, z, r), reaches: (m) => dryOut(m) && route.start(m) >= 0 })
   const trailPlan = route.lay(mouths)
   layers.addGenerated(trailPlan.records)
   const labyrinthPlan = planLabyrinths({ towns: townPlan.towns, roadPlan, field, surface, layers, seed, climbs: coast !== null })
   layers.addGenerated(labyrinthPlan.records)
   return { townPlan, roadPlan, mouths, trailPlan, labyrinthPlan }
+}
+
+/** The towns sited, the roads routed between their clearings, then each town laid out round the roads that reach it and named, all added to `layers`. planTowns' arguments; returns { townPlan: { towns, records }, roadPlan }. */
+export function planTownsAndRoads({ ground, surface, layers, seed, keepClear = [], coast = null, biome = null }) {
+  const sites = planTowns({ ground, surface, layers, seed, keepClear, coast, biome })
+  const roadPlan = planRoads({ towns: sites, ground, surface, layers, seed, climbs: coast !== null })
+  layers.addGenerated(roadPlan.records)
+  const townPlan = layoutTowns({ sites, roadPlan, surface, layers, seed })
+  layers.addGenerated(townPlan.records)
+  nameTowns(townPlan.towns, { ground, layers, seed })
+  return { townPlan, roadPlan }
 }
 
 // Every labyrinth's footprint, and a trail (trails.js, ids `lane<k>`) from the gate between its torches to the roads, which keeps a half cell off every labyrinth's ground. A labyrinth no trail reaches stands with none.
@@ -52,7 +60,7 @@ export function worldPlanKey({ doc, relief, seed, spawn }) {
   return cyrb53(JSON.stringify([doc, RELIEF_KNOBS.map((k) => relief[k.key]), seed, spawn.x, spawn.z]))
 }
 
-// Each building plan travels as the planBuilding inputs plus the two fields layoutTown seats it with, since the full plan is half the file and regenerates in ~20 ms for the lot. A post's `gate` is its first tether's `reach` and townPlan.records is every town's records: both are shared objects that JSON would split, so they are dropped here and rejoined in unpack.
+// Each building plan travels as the planBuilding inputs plus the two fields layoutTown seats it with, its region's options coming back from the town's biome, since the full plan is half the file and regenerates in ~20 ms for the lot. A post's `gate` is its first tether's `reach` and townPlan.records is every town's records: both are shared objects that JSON would split, so they are dropped here and rejoined in unpack.
 export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan }) {
   const towns = townPlan.towns.map((t) => ({
     ...t,
@@ -67,9 +75,10 @@ export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinth
 
 export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthPlan }) {
   for (const t of towns) {
+    if (t.biome === undefined) throw new Error('unpackWorldPlan: a town carries no biome; re-bake it')
     for (const b of t.buildings) {
       const p = b.plan
-      b.plan = planBuilding({ seed: p.seed, kind: b.kind, style: p.style, roof: p.roof })
+      b.plan = planBuilding({ ...regionPlan(t.biome), seed: p.seed, kind: b.kind, style: p.style, roof: p.roof })
       b.plan.plinthBottom = p.plinthBottom
       b.plan.wealth = b.wealth
       if (b.plan.steps) b.plan.steps.groundY = p.groundY

@@ -130,6 +130,8 @@
     "idle",
     "slither",
     "strike",
-    "spider/eat"
+    "spider/eat",
+    "attack",
+    "flinch"
   ]
 }

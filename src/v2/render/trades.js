@@ -1,9 +1,10 @@
-// The towns' works and shop signs (DESIGN.md §32 Trades), laid out by layers/towns.js and layers/trades.js: the smithy, the farms' fields and sheds, the woodpiles, and the emblem boards over the shops' doors. Prop arrays in the town's frame, merged into the town's mesh as one more part.
+// The towns' works and shop signs (DESIGN.md §32 Trades), laid out by layers/towns.js and layers/trades.js: the smithy, the farms' fields and sheds, the woodpiles, the emblem boards over the shops' doors, and a swamp town's boardwalks (boardwalks.js). Prop arrays in the town's frame, merged into the town's mesh as one more part.
 import THREE from '../../three-instance.js'
 import { LAYER } from '../../textures.js'
 import { addGeometry, propArrays } from './signposts.js'
 import { TRADES, smithyLayout, fenceRuns } from '../layers/trades.js'
 import { mulberry32 } from '../../sim/mathx.js'
+import { boardwalkArrays, boardwalkSolids } from './boardwalks.js'
 
 const WHITE = [1, 1, 1]
 const DARK = [0.06, 0.05, 0.05]
@@ -97,11 +98,8 @@ function smithy(out, town, w, detail) {
   const T = L.tub
   put(out, f, UNIT.cyl, T.x, 0.28, T.z, T.r * 2, 0.56, T.r * 2, LAYER.TIMBER_PLANK, WHITE)
   put(out, f, UNIT.cyl, T.x, 0.565, T.z, T.r * 1.8, 0.01, T.r * 1.8, LAYER.PLASTER, [0.08, 0.12, 0.14])
-  // The sign: a post at the front corner, its board hanging toward the clearing.
-  const px = -S.w / 2 - 0.5
-  const pz = S.d / 2 + 0.2
-  put(out, f, UNIT.box, px, 1.4, pz, 0.14, 2.8, 0.14, LAYER.TIMBER_BEAM, WHITE)
-  sign(out, new THREE.Matrix4().makeTranslation(px, 2.55, pz + 0.07).premultiply(f), w.sign, detail)
+  // The sign's post at the front corner; its board hangs at the town's sign slot (layers/towns.js).
+  put(out, f, UNIT.box, -S.w / 2 - 0.5, 1.4, S.d / 2 + 0.2, 0.14, 2.8, 0.14, LAYER.TIMBER_BEAM, WHITE)
 }
 
 // An emblem board in frame m: the arm runs out along +z from the origin and the board hangs under it in the yz plane, its emblem on both faces.
@@ -226,7 +224,7 @@ function woodpile(out, town, w) {
   put(out, f, UNIT.cyl, 0, 0.22, W.stump, 0.55, 0.45, 0.55, LAYER.BARK, WHITE)
 }
 
-/** Prop arrays for a town's works and shop signs at `detail`, in the town's frame (placedArrays' shape). `ground(x, z)` is the live ground the fields follow. */
+/** Prop arrays for a town's works and shop signs at `detail`, in the town's frame (placedArrays' shape). `ground(x, z)` is the live ground the fields and boardwalks follow. */
 export function tradeArrays(town, detail, ground) {
   const out = propArrays()
   for (const w of town.works) {
@@ -234,23 +232,16 @@ export function tradeArrays(town, detail, ground) {
     else if (w.kind === 'field') field(out, town, w, ground)
     else if (w.kind === 'shed') shed(out, town, w, detail)
     else if (w.kind === 'woodpile') woodpile(out, town, w)
-    else throw new Error(`unknown work ${w.kind}`)
+    else if (w.kind !== 'pen') throw new Error(`unknown work ${w.kind}`)
   }
-  // A shop's board hangs off its front wall beside the door, above head height.
-  for (const b of town.buildings) {
-    if (b.sign === undefined) continue
-    const d = b.plan.door
-    const front = b.plan.masses.reduce((z, m) => Math.max(z, m.cz + m.d / 2), -Infinity)
-    const side = d.x > 0 ? -1 : 1
-    const m = frameOf(town, b.x, b.y, b.z, b.yaw).multiply(new THREE.Matrix4().makeTranslation(d.x + side * (d.width / 2 + 0.7), d.y0 + d.height + 0.6, front))
-    sign(out, m, b.sign, detail)
-  }
+  for (const s of town.slots) if (s.kind === 'sign') sign(out, frameOf(town, s.x, s.y, s.z, s.yaw), s.sign, detail)
+  boardwalkArrays(out, town, ground)
   const n = out.position.length / 3
   return { position: Float32Array.from(out.position), normal: Float32Array.from(out.normal), uvProj: Float32Array.from(out.uvProj), texLayer: Float32Array.from(out.texLayer), color: Float32Array.from(out.color), index: Uint32Array.from(out.index), tris: out.index.length / 3, verts: n }
 }
 
-/** The works' solids for the walker, oriented boxes with a floor and top: smithy floor, forge, anvils and tub; shed floor and contents; woodpile. Fields are open ground. */
-export function tradeSolids(town) {
+/** The works' solids for the walker, oriented boxes with a floor and top: smithy floor, forge, anvils and tub; shed floor and contents; woodpile; boardwalk. Fields are open ground. `ground(x, z)` is the live ground the boardwalks follow. */
+export function tradeSolids(town, ground) {
   const out = []
   const add = (w, lx, lz, hx, hz, y0, y1) => {
     const c = Math.cos(w.yaw)
@@ -270,5 +261,6 @@ export function tradeSolids(town) {
       add(w, 0, 0, TRADES.woodpile.w / 2, TRADES.woodpile.d / 2, -0.3, 0.7)
     }
   }
+  out.push(...boardwalkSolids(town, ground))
   return out
 }

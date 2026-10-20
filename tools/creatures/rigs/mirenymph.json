@@ -18,7 +18,7 @@
     { "name": "L3Knee.L", "parent": "L3Upper.L", "at": [-0.28, 0.16, -0.25], "mirror": true },
     { "name": "L3Foot.L", "parent": "L3Knee.L", "at": [-0.31, 0.03, -0.28], "tip": [-0.33, 0, -0.3], "mirror": true }
   ],
-  "clips": ["idle", "walk", "run", "eat"],
+  "clips": ["idle", "walk", "run", "eat", "attack", "flinch"],
   "frame": {
     "yaw": 180,
     "shift": [-0.0003, 0.366, -0.0032]

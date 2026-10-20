@@ -211,7 +211,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
       const block = [[u - HEARTH.w / 2 - 0.3, u + HEARTH.w / 2 + 0.3]]
       if (js.some((j) => freeAlong(j.lo, j.hi, DOORWAY.w / 2 + 0.3, block, u) === null)) continue
       const fire = pt(L, u, 0.42), wall = pt(L, u, 0)
-      hearth = { line: name, axis: L.axis, at: L.at, ix: L.ix, iz: L.iz, u, x: wall.x, z: wall.z, w: HEARTH.w, d: HEARTH.d, yaw: L.yaw, fire: { x: fire.x, y: 0.24, z: fire.z }, body, keep, cook: pt(L, u, HEARTH.d + 0.85) }
+      hearth = { pad: !!plan.stilts, line: name, axis: L.axis, at: L.at, ix: L.ix, iz: L.iz, u, x: wall.x, z: wall.z, w: HEARTH.w, d: HEARTH.d, yaw: L.yaw, fire: { x: fire.x, y: 0.24, z: fire.z }, body, keep, cook: pt(L, u, HEARTH.d + 0.85) }
       break
     }
     if (hearth) break
@@ -759,13 +759,13 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
     for (const c of cands.slice(0, 8)) if (tx(rm.level, () => put(rm, { kind: 'tools', x: c.x, z: c.z, yaw: c.yaw, hx: 0.45, hz: 0.12, top: 1.75, set, hue: rng() }, c.r, 1.75, { keep: c.front, band: c.band }))) return true
     return false
   }
-  /** A bunch of onions, herbs or garlic hung from the ceiling, wherever it is high enough to walk under. */
+  /** A bunch of onions, herbs or garlic hung from the ceiling, wherever it is high enough to walk under; a stilt house's is fish, herbs or reeds. */
   const hang = (rm) => {
     const R = rm.rect
     for (let t = 0; t < 20; t++) {
       const x = range(R.x0 + 0.4, R.x1 - 0.4), z = range(R.z0 + 0.4, R.z1 - 0.4), ceil = levelCeilingAt(room, rm.level, x, z)
       if (ceil - rm.floor < 2.6) continue
-      items.push({ kind: 'hanging', x, y: ceil, z, drop: Math.min(0.7, ceil - rm.floor - 2.0), load: pick(['onions', 'herbs', 'garlic']), yaw: range(0, 2 * Math.PI), hue: rng(), room: rm.id })
+      items.push({ kind: 'hanging', x, y: ceil, z, drop: Math.min(0.7, ceil - rm.floor - 2.0), load: pick(plan.stilts ? ['fish', 'herbs', 'reeds'] : ['onions', 'herbs', 'garlic']), yaw: range(0, 2 * Math.PI), hue: rng(), room: rm.id })
       return true
     }
     return false

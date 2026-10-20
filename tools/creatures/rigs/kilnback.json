@@ -262,7 +262,9 @@
     "walk",
     "alert",
     "lie",
-    "run"
+    "run",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "run": {

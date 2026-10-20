@@ -199,7 +199,9 @@
     "idle",
     "walk",
     "alert",
-    "lie"
+    "lie",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 91,

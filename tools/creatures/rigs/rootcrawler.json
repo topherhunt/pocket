@@ -29,7 +29,7 @@
     { "id": "leg2Left", "chain": ["Hip2.L", "Knee2.L", "Foot2.L"], "mirror": "leg2Right" },
     { "id": "leg3Left", "chain": ["Hip3.L", "Knee3.L", "Foot3.L"], "mirror": "leg3Right" }
   ],
-  "clips": ["idle", "walk", "run", "eat", "lie"],
+  "clips": ["idle", "walk", "run", "eat", "lie", "attack", "flinch"],
   "extraClips": {
     "lie": {
       "kind": "pose",

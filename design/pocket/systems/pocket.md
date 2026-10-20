@@ -8,13 +8,14 @@ Status: decided with Topher, 2026-10-20.
 
 A Pocket is a talisman an enchanter makes from Builder relic-lore (bible §4). It opens a narrow way into the Fold, where tamed creatures rest. **The Pocket takes only a creature that has chosen to go in**: a tamed creature, by its own consent (taming, [respect.md](respect.md)). An egg can't choose, so it can't be sealed; you carry it by hand or in your pack (bible §6).
 
-The Fold is outside time. A sealed creature doesn't heal, age or grow there; only its Respect drifts ([respect.md](respect.md), Rotation).
+The Fold is outside time. A sealed creature doesn't age, grow or gain experience there. Two things drift: its Respect down ([respect.md](respect.md), Rotation) and its health up, by **2% of its maximum per in-game hour**.
 
 ## Slots
 
 - **Every tamed creature takes a slot**, and with no free slot you can't tame (the creature refuses before the roll).
 - **A new Pocket has one slot**, which the starter fills (bible §7).
-- **The goal needs 150 held at once** (bible §7): each biome's archive wing opens when its full set is held together, and stays open; the central archive needs all 150 at once. A full game buys 149 slots.
+- **The goal needs all 150 forms held at once** (bible §7): each biome's archive wing opens when its full set is held together, and stays open; the central archive needs all 150 at once.
+- **What counts as held:** a tamed creature counts for every form it has been while yours. One you raised from a Sproutfawn into a Thornking holds all three forms of its family; a Thornking tamed wild holds only Thornking. A full game needs between 90 creatures (every family raised from its first form) and 150 (every form tamed as it is).
 - **You can release a creature** to free its slot. It goes back to its home ground and remembers you, like one that left at 0 Respect: find it and you can tame it again, from 10.
 
 ## Buying slots
@@ -28,7 +29,7 @@ Only enchanters add slots, and enchanters are human, in human towns.
 
 - **The Pocket is tuned to at most six** of your tamed creatures, and only those six can come out. The rest stay sealed in the Fold.
 - **A newly tamed creature joins your six** if there's room; otherwise it's sealed, untuned, until you retune.
-- **Retuning needs a town's enchanter.** At the enchanter's table you step into the Fold itself, a terrarium of the biomes your creatures come from (TASKS), and walk among them choosing your six. Retuning is free; the enchanter charges for slots, not tuning.
+- **Retuning needs a town's enchanter.** At the enchanter's table you step into the Fold itself, a terrarium of the biomes your creatures come from (TASKS), and walk among them choosing your six. Half the island's enchanters, fixed per enchanter by the world seed, apologetically ask **5-10 coin** for each retune (each one's price fixed too); the rest retune for nothing.
 - **The six together:** a fight starting with a creature that hasn't been in one for three in-game days raises every creature's Respect ([respect.md](respect.md), Rotation). Some quests read the six's average Respect.
 
 ## Out in the world

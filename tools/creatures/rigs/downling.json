@@ -24,7 +24,7 @@
   "wings": [
     { "id": "wingLeft", "side": 1, "chain": ["WingUpper.L", "WingMid.L", "WingTip.L"], "mirror": "wingRight" }
   ],
-  "clips": ["idle", "walk", "peck", "attack", "wyvern/fly"],
+  "clips": ["idle", "walk", "peck", "attack", "wyvern/fly", "flinch"],
   "clipTweaks": {
     "walk": { "stride": 0.2, "crouch": 0.05 }
   },

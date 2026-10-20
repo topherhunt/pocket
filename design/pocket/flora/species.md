@@ -36,7 +36,7 @@ The smalls lean to the invented plants (marked ✦), which have a fantasy twist.
 | Slot | Species | Route | Used by |
 |---|---|---|---|
 | Canopy | Pine, up to towering | gen: `tree-bank.js` | |
-| Canopy | Oak, up to an elder oak in a clearing | mesh: the trial (the generated oaks are being replaced) | Bristleback roots under oaks; elder oaks are Grovebearer country |
+| Canopy | Oak, up to an elder oak in a clearing | mesh | Bristleback roots under oaks; elder oaks are Grovebearer country |
 | Small | ✦ **Antlerbush**: a woody shrub growing in paired antler forks, budding leaves at the tines; it roots where a Bowerstag sheds | mesh | Bowerstag browses and sheds here |
 | Small | Fly agaric | gen: `mushroom-bank.js` | **Leafkin** gather them (§30) |
 | Free | Saplings: pine and oak at small scale | free | Bowerstag browses thicket |
@@ -123,14 +123,8 @@ Cave moss is the cave floor's material (§39).
 
 **New card generators** (deliverable 5): hanging strands (canyon, caverns) and, only if the mesh trial fails, a palm. Plus grass bed pictures (thistle, moonbell, reeds and cattails, frostbell, cushion flowers) and the glowcap mushroom.
 
-**Mesh sources** (deliverable 3):
+**Mesh sources** (deliverable 3): all 17 species, two images each, in `flora-mesh.json` as `<species>-1`/`-2` (the oak has two prompts, `oak-1..4`). One pick per species is meshed (two for the oak), and its twin is the fallback. The picks and their tiers are reviewed in `tmp/flora-review.html` on the dev server. Asked-for glow mostly didn't render in the images; it becomes an emissive term on the material instead.
 
-| Batch | Species | Meshes |
-|---|---|---|
-| 0, trial | oak | 1 |
-| 1, trial | mangrove, palm, candelabra cactus | 3 |
-| 2, swamp and desert | drowned tree, gulletwort, mistpuff, saltspire, wellbarrel | 5 |
-| 3, jungle and canyon | strangler fig, snapjaw, lanternfruit, juniper, stonecup | 5 |
-| 4, the rest | antlerbush, bristlecone, snowcandle | 3 |
+**First mesh pass.** TRELLIS reconstructs every pick well, crowns, root lattices and spines included; only the stonecup lost its red rind (re-roll or retint). The §43 sealed remesh melts crowns into smooth blobs and fills dense root lattices into a solid skirt, and it misbakes the wellbarrel's texture. Solid bodies come through intact: drowned tree, candelabra, gulletwort, mistpuff, snowcandle and antlerbush.
 
-17 meshes. At two images each, about $0.10 a species for FLUX plus $0.01-0.03 for TRELLIS. Each batch is priced against the ledger when asked for.
+So the wood is meshed and the leaves are not. **Oak** is a bare trunk and limbs sawn off at thick stubs (`oak-trunk-2`, clean at all three tiers), and its foliage is to be procedural: warped, chaotic folds placed over the stubs. **Mangrove** asks for five or six spider-leg stilt roots, not a lattice (`mangrove-6`), and those arches survive the remesh as open roots; its crown wants the same procedural foliage. **Gulletwort** stands its pitchers in a ring (`gulletwort-3`), so it reads from every side. A source whose parts stand in a row reconstructs as a flat fan.

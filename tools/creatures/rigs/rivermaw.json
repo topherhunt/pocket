@@ -209,7 +209,9 @@
     "walk",
     "alert",
     "lie",
-    "run"
+    "run",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 109,
@@ -258,14 +260,14 @@
       "crouch": 0.06
     },
     "run": {
-      "stride": 0.08,
-      "crouch": 0.06
+      "stride": 0.07,
+      "crouch": 0.08
     }
   },
   "extraClips": {
     "lie": {
       "kind": "pose",
-      "note": "Rivermaw lies flat on its belly in the pool, scaled from the quadruped lie to its low hip height.",
+      "note": "Lying down at rivermaw scale: snowcub's lie with root lifts and foot offsets scaled to a 0.25 m hip, so the belly meets the ground. No root pitch and the hind feet stay where they stand, because the right hind leg is nearly straight and the left splays sideways. The front paws lift before they fold under, or the toe digs in.",
       "samples": 52,
       "limits": {
         "hipLimit": 1.6,
@@ -282,11 +284,31 @@
           }
         },
         {
+          "t": 0.25,
+          "pose": {
+            "root": {
+              "lift": -0.011
+            },
+            "tail": {
+              "pitch": 0.95
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 0.1,
+                "lift": 0.017
+              },
+              "frontRight": {
+                "under": 0.1,
+                "lift": 0.017
+              }
+            }
+          }
+        },
+        {
           "t": 0.8,
           "pose": {
             "root": {
-              "lift": -0.072,
-              "pitch": 0.05
+              "lift": -0.036
             },
             "head": {
               "pitch": 0.25
@@ -297,22 +319,22 @@
             "legs": {
               "frontLeft": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.057,
+                "lift": 0.028
               },
               "frontRight": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.057,
+                "lift": 0.028
               },
               "hindLeft": {
-                "fore": 0.08,
-                "lift": 0.02,
+                "fore": 0,
+                "lift": 0.011,
                 "ground": 0.3
               },
               "hindRight": {
-                "fore": 0.08,
-                "lift": 0.02,
+                "fore": 0,
+                "lift": 0.011,
                 "ground": 0.3
               }
             }
@@ -322,7 +344,7 @@
           "t": 1.8,
           "pose": {
             "root": {
-              "lift": -0.189
+              "lift": -0.096
             },
             "spine": {
               "pitch": 0.05
@@ -337,22 +359,22 @@
             "legs": {
               "frontLeft": {
                 "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "fore": -0.103,
+                "lift": 0.006
               },
               "frontRight": {
                 "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "fore": -0.103,
+                "lift": 0.006
               },
               "hindLeft": {
-                "fore": 0.3,
-                "lat": 0.12,
+                "fore": 0.03,
+                "lat": 0.02,
                 "ground": 1
               },
               "hindRight": {
-                "fore": 0.3,
-                "lat": -0.12,
+                "fore": 0.03,
+                "lat": -0.02,
                 "ground": 1
               }
             }
@@ -362,7 +384,7 @@
           "t": 3.6,
           "pose": {
             "root": {
-              "lift": -0.189
+              "lift": -0.096
             },
             "spine": {
               "pitch": 0.05
@@ -377,22 +399,22 @@
             "legs": {
               "frontLeft": {
                 "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "fore": -0.103,
+                "lift": 0.006
               },
               "frontRight": {
                 "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "fore": -0.103,
+                "lift": 0.006
               },
               "hindLeft": {
-                "fore": 0.3,
-                "lat": 0.12,
+                "fore": 0.03,
+                "lat": 0.02,
                 "ground": 1
               },
               "hindRight": {
-                "fore": 0.3,
-                "lat": -0.12,
+                "fore": 0.03,
+                "lat": -0.02,
                 "ground": 1
               }
             }
@@ -402,8 +424,7 @@
           "t": 4.5,
           "pose": {
             "root": {
-              "lift": -0.072,
-              "pitch": 0.05
+              "lift": -0.036
             },
             "head": {
               "pitch": 0.25
@@ -414,23 +435,44 @@
             "legs": {
               "frontLeft": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.057,
+                "lift": 0.028
               },
               "frontRight": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.057,
+                "lift": 0.028
               },
               "hindLeft": {
-                "fore": 0.08,
-                "lift": 0.02,
+                "fore": 0,
+                "lift": 0.011,
                 "ground": 0.3
               },
               "hindRight": {
-                "fore": 0.08,
-                "lift": 0.02,
+                "fore": 0,
+                "lift": 0.011,
                 "ground": 0.3
+              }
+            }
+          }
+        },
+        {
+          "t": 4.95,
+          "pose": {
+            "root": {
+              "lift": -0.011
+            },
+            "tail": {
+              "pitch": 0.95
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 0.1,
+                "lift": 0.017
+              },
+              "frontRight": {
+                "under": 0.1,
+                "lift": 0.017
               }
             }
           }

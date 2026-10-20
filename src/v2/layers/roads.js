@@ -1,4 +1,4 @@
-// The roads between the towns (DESIGN.md §35): an A* over the heightmap's 8 m grid links the towns' road stubs into one web, sharing road where it can, bridging rivers square across, and a signpost at every fork. Three-free and a pure function of the towns, the heightmap, the layers and the seed, like the towns themselves.
+// The roads between the towns (DESIGN.md §35): an A* over the heightmap's 8 m grid links the towns' clearings into one web, sharing road where it can, bridging rivers square across, and a signpost at every fork. Three-free and a pure function of the towns, the heightmap, the layers and the seed, like the towns themselves.
 import { mulberry32, smoothstep } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { WORLD_HALF, WORLD_SIZE } from '../config.js'
@@ -31,6 +31,8 @@ export const ROAD = {
   detour: 1.6,
   gain: 0.25,
   near: LINK.near,
+  // A group of towns the pairs leave off the biggest web tries its `mend` nearest pairs to towns outside it, until one road joins it; one whose pairs all fail stays cut off.
+  mend: 6,
   // A pair's route winding past `over` times their distance apart, or back along the way round, is raced by one that climbs costed at `grade`, feels no valley pull and takes road already laid at `reuse`; the shorter is laid.
   direct: { over: 2, grade: 0.14, reuse: 0.8 },
   // Every `step` cells along the roads, a link of at most `reach` m is tried to web `min` m or more away that is `detour` times further round by road and `save` m further, the biggest saving first. A way still longer than `every` gets waymark posts evenly along it.
@@ -81,8 +83,8 @@ const cellOf = (x, z) => {
 // The grid and its cells for the cave trails (trails.js), which route on the same costs.
 export { buildGrid, N as GRID_N, cx as cellX, cz as cellZ, cellOf }
 
-// Heights, blocked cells and cost multipliers over the whole grid.
-function buildGrid(ground, surface, layers, towns) {
+// Heights, blocked cells and cost multipliers over the whole grid. Each town blocks the disc of `discR(t)` m round it.
+function buildGrid(ground, surface, layers, towns, discR = (t) => t.radius) {
   const lakeLevel = lakeLevelOf(layers)
   const H = new Float32Array(N * N)
   const blocked = new Uint8Array(N * N)
@@ -121,11 +123,12 @@ function buildGrid(ground, surface, layers, towns) {
     }
   }
   for (const t of towns) {
-    const n = Math.ceil(t.radius / ROAD.cell) + 1
+    const r = discR(t)
+    const n = Math.ceil(r / ROAD.cell) + 1
     const c0 = cellOf(t.x, t.z)
     for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
       const c = c0 + dj * N + di
-      if (Math.hypot(cx(c) - t.x, cz(c) - t.z) < t.radius) blocked[c] = 1
+      if (Math.hypot(cx(c) - t.x, cz(c) - t.z) < r) blocked[c] = 1
     }
   }
   // The mean height within valley.r, from a summed-area table.
@@ -319,10 +322,12 @@ function findLakeCrossings(layers, surface, blocked) {
 }
 
 /**
- * The road network. `ground` is the raw heightmap (the route's grid), `surface` the live field with the towns' roads in it (the laid roads' heights). `climbs` lets roads climb past ROAD.steep on stair and ladder ways. Returns { records, ways, nodes, bridges, signs } -- the records ready for Layers.addGenerated.
+ * The road network between planTowns' sites (`towns`, each { id, x, z, y }). `ground` is the raw heightmap (the route's grid), `surface` the live field (the laid roads' heights). `climbs` lets roads climb past ROAD.steep on stair and ladder ways. Returns { records, ways, nodes, bridges, signs, crossings, failed } -- the records ready for Layers.addGenerated. A port node's `port.end` is where its first way meets the town's clearing.
  */
 export function planRoads({ towns, ground, surface, layers, seed, climbs = false }) {
-  const { H, blocked, mul, val } = buildGrid(ground, surface, layers, towns)
+  // A road reaches a town at any open cell of the ring TOWN.road.port m round it, inside which nothing is routed.
+  const ringR = TOWN.road.port
+  const { H, blocked, mul, val } = buildGrid(ground, surface, layers, towns, () => ringR - ROAD.cell / 2)
   const crossings = [...findCrossings(layers, surface, blocked), ...findLakeCrossings(layers, surface, blocked)]
   const crossAt = new Map()
   const crossCell = new Uint8Array(N * N)
@@ -384,7 +389,8 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     const id = newNode(c, {})
     const tail = w.cells.slice(i)
     w.cells = w.cells.slice(0, i + 1)
-    const w2 = { id: ways.length, cells: tail, a: id, b: w.b, crossing: -1, climb: w.climb }
+    const w2 = { id: ways.length, cells: tail, a: id, b: w.b, crossing: -1 }
+    if (w.climb) w2.climb = w.climb
     ways.push(w2)
     const far = nodes[w.b].ways
     far[far.indexOf(w.id)] = w2.id
@@ -410,7 +416,7 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     }
     return false
   }
-  // Whether a road may leave road cell m heading (vx, vz) as read r cells out: at least fork.angle off every road already leaving m, read as far along it, and m not so near a way's end that the fork would crowd another.
+  // Whether a road may leave road cell m heading (vx, vz) as read r cells out: at least fork.angle off every road already leaving m, read as far along it, m not so near a way's end that the fork would crowd another, and the way through m not bent sharper there, which a split would make a fork.
   const cosFork = Math.cos(ROAD.fork.angle)
   const K = ROAD.fork.cells
   const openAt = (m, vx, vz, r = K) => {
@@ -422,13 +428,15 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
         const w = ways[id]
         if (w.crossing >= 0) { const o = nodes[w.a === node.id ? w.b : w.a]; out.push([o.x - node.x, o.z - node.z]) } else along(w, w.a === node.id ? 0 : w.cells.length - 1, w.a === node.id ? r : -r)
       }
-      if (node.port) { const stub = towns[node.town].roads[node.port.stub]; const p = stub.at(-3) ?? stub[0]; out.push([p[0] - node.x, p[2] - node.z]) }
+      if (node.port) out.push([towns[node.town].x - node.x, towns[node.town].z - node.z])
     } else {
       const w = ways[owner[m]]
       const k = ownerIdx[m]
       if (Math.min(k, w.cells.length - 1 - k) < K) return false
       along(w, k, r)
       along(w, k, -r)
+      const [[px, pz], [qx, qz]] = out
+      if ((px * qx + pz * qz) / (Math.hypot(px, pz) * Math.hypot(qx, qz)) > cosFork) return false
     }
     const l = Math.hypot(vx, vz)
     return out.every(([ox, oz]) => (ox * vx + oz * vz) / (Math.hypot(ox, oz) * l) <= cosFork)
@@ -443,29 +451,26 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     return id
   }
 
-  // Ports: each town stub's end, and the first open cell within 5 cells on along it. A stub ending within fork.cells of another of its town's ports gets none: their roads would leave side by side. A stub left without a port (it ends deep in its disc, where the town grew out along another stub) searches on until it clears the disc; skipping it would silently take a way out from its town, so one that finds no open cell even then is failed.
+  // Ports: the cells of each town's ring, made port nodes as a route first leaves or reaches one. A port's first way runs on in to `end`, on the clearing's edge, and is the town's street (layoutTowns); any other stops at the port.
   const failed = []
   const ports = []
-  for (const wide of [false, true]) towns.forEach((t, ti) => {
-    t.roads.forEach((pts, pi) => {
-      if (wide && ports.some((o) => nodes[o].town === ti && nodes[o].port.stub === pi)) return
-      const e = pts.at(-1)
-      const p = pts.at(-2)
-      const len = Math.hypot(e[0] - p[0], e[2] - p[2]) || 1
-      const hx = (e[0] - p[0]) / len
-      const hz = (e[2] - p[2]) / len
-      const reach = wide ? t.radius - Math.hypot(e[0] - t.x, e[2] - t.z) + 3 * ROAD.cell : 5 * ROAD.cell
-      let cell = -1
-      for (let d = ROAD.cell; d <= reach && cell < 0; d += ROAD.cell / 2) {
-        const c = cellOf(e[0] + hx * d, e[2] + hz * d)
-        if (c >= 0 && !blocked[c] && !nodeAt.has(c)) cell = c
-      }
-      if (cell < 0 && wide) failed.push(`${t.id} stub ${pi} unported`)
-      if (cell < 0 || ports.some((o) => nodes[o].town === ti && Math.hypot(nodes[o].x - e[0], nodes[o].z - e[2]) < ROAD.fork.cells * ROAD.cell)) return
-      const id = newNode(cell, { town: ti, port: { stub: pi, end: [e[0], e[1], e[2]] }, x: e[0] + hx * ROAD.cell, z: e[2] + hz * ROAD.cell })
-      ports.push(id)
-    })
+  const rings = towns.map((t) => {
+    const out = []
+    const n = Math.ceil(ringR / ROAD.cell) + 1
+    const c0 = cellOf(t.x, t.z)
+    for (let dj = -n; dj <= n; dj++) for (let di = -n; di <= n; di++) {
+      const c = c0 + dj * N + di
+      if (Math.abs(Math.hypot(cx(c) - t.x, cz(c) - t.z) - ringR) < ROAD.cell / 2 && !blocked[c]) out.push(c)
+    }
+    return out
   })
+  const edge = TOWN.clearing.rings.at(-1) + TOWN.clearing.width / 2
+  const portAt = (ti, c) => {
+    if (nodeAt.has(c)) return
+    const t = towns[ti]
+    const d = Math.hypot(cx(c) - t.x, cz(c) - t.z)
+    ports.push(newNode(c, { town: ti, port: { end: [t.x + ((cx(c) - t.x) / d) * edge, t.y, t.z + ((cz(c) - t.z) / d) * edge] } }))
+  }
 
   // --- A* ------------------------------------------------------------------
   const g = new Float64Array(N * N)
@@ -644,6 +649,12 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
   }
 
   const portsOf = (ti) => ports.filter((id) => nodes[id].town === ti)
+  // The cells a route to or from town ti may end on: its ports, and while it has fewer than TOWN.road.ports, its ring's cells off the network and not within fork.cells of a port.
+  const endsOf = (ti) => {
+    const own = portsOf(ti).map((id) => nodes[id])
+    if (own.length >= TOWN.road.ports) return own.map((n) => n.cell)
+    return [...own.map((n) => n.cell), ...rings[ti].filter((c) => !onNet(c) && own.every((n) => Math.hypot(n.x - cx(c), n.z - cz(c)) >= K * ROAD.cell))]
+  }
   const wayLen = (w) => (w.crossing >= 0 ? 2 * crossings[w.crossing].endD : (w.cells.length - 1) * ROAD.cell * 1.1)
   // A node's neighbours over the network as [node, metres, way]: along each way, and from a port through its town's centre to the town's other ports (way -1).
   const toCentre = (n) => Math.hypot(n.x - towns[n.town].x, n.z - towns[n.town].z)
@@ -672,18 +683,21 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     }
     return Infinity
   }
-  for (const { a, b, len } of neighbourPairs(towns)) {
-    const pa = portsOf(a)
-    const pb = portsOf(b)
-    if (pa.length === 0 || pb.length === 0) continue
-    const known = netDist(pa, pb)
-    if (known < ROAD.detour * len) continue
-    const goals = new Set(pb.map((id) => nodes[id].cell))
-    const goalPts = pb.map((id) => [cx(nodes[id].cell), cz(nodes[id].cell)])
-    const ends = [...pa, ...pb].map((id) => [cx(nodes[id].cell), cz(nodes[id].cell)])
+  // Routes a road between towns a and b unless the network already joins them closely enough; whether one was laid.
+  const tried = new Set()
+  const tryLink = ({ a, b, len }) => {
+    tried.add(Math.min(a, b) * towns.length + Math.max(a, b))
+    const known = netDist(portsOf(a), portsOf(b))
+    if (known < ROAD.detour * len) return false
+    const ea = endsOf(a)
+    const eb = endsOf(b)
+    if (ea.length === 0 || eb.length === 0) { failed.push(`${towns[a].id}-${towns[b].id} unported`); return false }
+    const goals = new Set(eb)
+    const goalPts = eb.map((c) => [cx(c), cz(c)])
+    const ends = [[towns[a].x, towns[a].z], [towns[b].x, towns[b].z]]
     const find = (direct) => {
       for (const pad of [Math.max(300, len * 0.5), Math.max(900, len * 1.2)]) {
-        const found = search(pa.map((id) => nodes[id].cell), (c) => goals.has(c), goalPts, boxAround(ends, pad), false, direct)
+        const found = search(ea, (c) => goals.has(c), goalPts, boxAround(ends, pad), false, direct)
         if (found !== null) return found
       }
       return null
@@ -691,25 +705,48 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     let found = find(false)
     if (found === null) {
       if (known === Infinity) failed.push(`${towns[a].id}-${towns[b].id}`)
-      continue
+      return false
     }
     // A route that winds far round, or back along the long way already laid, races a direct one.
     if (walkOf(found.path) > ROAD.direct.over * len || walkOf(found.path) >= (1 - ROAD.gain) * known) {
       const direct = find(true)
       if (direct !== null && walkOf(direct.path) < walkOf(found.path)) found = direct
     }
-    if (walkOf(found.path) < (1 - ROAD.gain) * known) commit(found)
+    if (walkOf(found.path) >= (1 - ROAD.gain) * known) return false
+    portAt(a, found.path[0])
+    portAt(b, found.path.at(-1))
+    commit(found)
+    return true
   }
-  // A stub nothing used yet runs to the nearest road more than 200 m past its own town, or to another town.
-  for (const id of ports) {
-    const port = nodes[id]
-    if (port.ways.length > 0) continue
-    const t = towns[port.town]
-    const others = new Set(ports.filter((o) => nodes[o].town !== port.town).map((o) => nodes[o].cell))
-    const far = (c) => Math.hypot(cx(c) - t.x, cz(c) - t.z) > t.radius + 200
-    const found = search([port.cell], (c) => others.has(c) || (onNet(c) && far(c)), [], boxAround([[t.x, t.z]], 1500))
-    if (found === null) failed.push(`${t.id} stub ${port.port.stub}`)
-    else commit(found)
+  for (const pair of neighbourPairs(towns)) tryLink(pair)
+  // Each town's group on the network: the ways join their nodes and a town its ports. A town with no port is its own group.
+  const townGroups = () => {
+    const up = nodes.map((_, i) => i)
+    const root = (i) => (up[i] === i ? i : (up[i] = root(up[i])))
+    for (const w of ways) up[root(w.a)] = root(w.b)
+    const first = towns.map(() => -1)
+    for (const id of ports) {
+      const t = nodes[id].town
+      if (first[t] < 0) first[t] = id
+      else up[root(id)] = root(first[t])
+    }
+    return first.map((id, t) => (id < 0 ? -1 - t : root(id)))
+  }
+  // Mending: a hinge town the pairs could not reach leaves the towns past it off the web, so each group off the biggest tries the nearest pairs out of it it has not tried.
+  const hopeless = new Set()
+  for (;;) {
+    const group = townGroups()
+    const size = new Map()
+    for (const k of group) size.set(k, (size.get(k) ?? 0) + 1)
+    const main = [...size].sort((p, q) => q[1] - p[1])[0][0]
+    const k = group.find((k) => k !== main && !hopeless.has(k))
+    if (k === undefined) break
+    const pairs = []
+    group.forEach((ka, a) => {
+      if (ka === k) group.forEach((kb, b) => { if (kb !== k && !tried.has(Math.min(a, b) * towns.length + Math.max(a, b))) pairs.push({ a, b, len: Math.hypot(towns[a].x - towns[b].x, towns[a].z - towns[b].z) }) })
+    })
+    pairs.sort((p, q) => p.len - q.len)
+    if (!pairs.slice(0, ROAD.mend).some(tryLink)) hopeless.add(k)
   }
   const cellM = ROAD.cell * 1.1
   const distFrom = (seeds, skip = null) => {
@@ -812,6 +849,7 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     }
   }
   const live = ways.filter((w) => !w.dead)
+  const runsIn = (node, w) => node.port !== null && node.ways[0] === w.id
 
   // --- geometry ---------------------------------------------------------------
   const cellBlocked = (x, z) => {
@@ -819,7 +857,7 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     return c < 0 || blocked[c] !== 0
   }
   // A fork takes the ground's height, then gives way until no road from it averages steeper than 0.8 maxGrade over its cells (the smoothed road runs shorter), which the relax below could not flatten between pinned ends. Ports and banks hold.
-  const nodeYs = nodes.map((n) => (n.port ? n.port.end[1] : surface(n.x, n.z)))
+  const nodeYs = nodes.map((n) => surface(n.x, n.z))
   const free = (n) => (n.port || n.bank !== null ? 0 : 1)
   for (let it = 0; it < 500; it++) {
     let moved = false
@@ -850,7 +888,7 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     if (w.crossing >= 0 || w.climb) continue
     const A = nodes[w.a]
     const B = nodes[w.b]
-    // Plan points and which of them are pinned: the ends, a port's stub end, and a point out along a bank's normal so the road meets its bridge square on.
+    // Plan points and which of them are pinned: the ends, a port's end at its clearing, and a point out along a bank's normal so the road meets its bridge square on.
     let pts = w.cells.map((c) => [cx(c), cz(c), false])
     pts[0] = [A.x, A.z, true]
     pts[pts.length - 1] = [B.x, B.z, true]
@@ -870,8 +908,8 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
       if (atStart) pts.splice(1, 0, q)
       else pts.splice(pts.length - 1, 0, q)
     }
-    if (A.port) pts.unshift([A.port.end[0], A.port.end[2], true])
-    if (B.port) pts.push([B.port.end[0], B.port.end[2], true])
+    if (runsIn(A, w)) pts.unshift([A.port.end[0], A.port.end[2], true])
+    if (runsIn(B, w)) pts.push([B.port.end[0], B.port.end[2], true])
     // Densify to half a cell, then relax toward the neighbours' mean with the pins held.
     const dense = [pts[0]]
     for (let k = 1; k < pts.length; k++) {
@@ -969,8 +1007,8 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     const s = [0]
     for (let k = 1; k < laid.length; k++) s.push(s[k - 1] + Math.hypot(laid[k][0] - laid[k - 1][0], laid[k][1] - laid[k - 1][1]))
     const raw = laid.map(([x, z]) => surface(x, z))
-    raw[0] = A.port ? A.port.end[1] : nodeY(A)
-    raw[raw.length - 1] = B.port ? B.port.end[1] : nodeY(B)
+    raw[0] = runsIn(A, w) ? A.port.end[1] : nodeY(A)
+    raw[raw.length - 1] = runsIn(B, w) ? B.port.end[1] : nodeY(B)
     const ys = raw.map((y, k) => {
       if (k === 0 || k === raw.length - 1) return y
       let sum = 0
@@ -1028,8 +1066,8 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     const A = nodes[w.a]
     const B = nodes[w.b]
     w.pts = w.cells.map((c, k) => (k === 0 ? [A.x, nodeY(A), A.z] : k === w.cells.length - 1 ? [B.x, nodeY(B), B.z] : [cx(c), surface(cx(c), cz(c)), cz(c)]))
-    if (A.port) w.pts.unshift([...A.port.end])
-    if (B.port) w.pts.push([...B.port.end])
+    if (runsIn(A, w)) w.pts.unshift([...A.port.end])
+    if (runsIn(B, w)) w.pts.push([...B.port.end])
     w.length = 0
     for (let k = 1; k < w.pts.length; k++) w.length += Math.hypot(w.pts[k][0] - w.pts[k - 1][0], w.pts[k][2] - w.pts[k - 1][2])
     w.record = roadId()
@@ -1104,11 +1142,7 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
   const signs = []
   for (const node of nodes) {
     const dirs = node.ways.map((wid) => ({ way: wid, a: leave(node, ways[wid]) }))
-    if (node.port) {
-      const stub = towns[node.town].roads[node.port.stub]
-      const p = stub.at(-3) ?? stub[0]
-      dirs.push({ way: -1, a: Math.atan2(p[2] - node.z, p[0] - node.x) })
-    }
+    if (node.port) dirs.push({ way: -1, a: Math.atan2(towns[node.town].z - node.z, towns[node.town].x - node.x) })
     if (dirs.length < 3) continue
     const r = mulberry32(hash32(seed, 3571, node.cell))
     const want = ROAD.sign.boards[0] + Math.floor(r() * (ROAD.sign.boards[1] - ROAD.sign.boards[0] + 1))

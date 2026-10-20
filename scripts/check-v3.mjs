@@ -12,6 +12,8 @@ import { JITTER, TEXELS_PER_NODE, octaveTable, splitOctaves, octaveAt } from '..
 import { FineJitter } from '../src/v3/fine.js'
 import { BIOMES, deserialise, rasterise } from '../src/v3/biomes.js'
 import { LAKES, RIVERS, seaMask } from '../src/v3/hydrology.js'
+import { DELTA, TRUNKS } from '../src/v3/trunks.js'
+import { SHORE } from '../src/v3/shore.js'
 import { COAST, CoastDistance } from '../src/v3/coast.js'
 import { BIOME_QUERY, BiomeQuery } from '../src/v3/query.js'
 import { BASINS } from '../src/v3/basins.js'
@@ -228,8 +230,8 @@ export async function run() {
   check(hs.rivers.intoSea + hs.rivers.intoLake + hs.rivers.fromLake > 0 && hs.rivers.intoSea >= 5 && hs.rivers.fromLake <= hs.lakes.count, `${hs.rivers.intoSea} reach the sea, ${hs.rivers.intoLake} a lake, ${hs.rivers.fromLake} leave one`)
   // TWO CHANNELS A FEW TEXELS APART ARE ONE RIVER. D8 gives every cell one receiver, so without the join a tributary runs a hundred metres beside its own trunk over a divide no higher than the water, and v2 cuts a bed under each polyline: two trenches with a wall between them. The gap is what says the pass is doing that and not reaching across country -- it is a mean over the edges it drew and cannot exceed `joinReach`.
   check(hs.joins.joined > 0 && hs.joins.gapMean <= RIVERS.joinReach, `${hs.joins.joined} river cells drain into a bigger channel within ${RIVERS.joinReach} m instead of running beside it, over a ${hs.joins.gapMean.toFixed(1)} m mean gap`)
-  // A RIVER GROWS DOWNSTREAM, which is `tip` and not the catchment exponent: a chain is walked up its largest donor and so keeps a median 0.84 of its mouth's catchment nearly to its head, and no width law honest enough to keep its exponent near a half can flare on that alone. So the taper carries it, and `flare` -- a mouth over that river's own mean width, averaged over the trunks that reach the sea -- is the number that says whether it did.
-  check(hs.rivers.flare >= 1.5 && hs.rivers.flare <= 2 && hs.rivers.widthMean > 4 && hs.rivers.widthMax <= RIVERS.maxHalf * 2 + 1e-6, `water ${hs.rivers.widthMean.toFixed(1)} m wide mean (widest ${hs.rivers.widthMax.toFixed(0)} m), mouths x${hs.rivers.flare.toFixed(2)} their own river's mean`)
+  // A RIVER GROWS DOWNSTREAM, which is `tip` and not the catchment exponent: a chain is walked up its largest donor and so keeps a median 0.84 of its mouth's catchment nearly to its head, and no width law honest enough to keep its exponent near a half can flare on that alone. So the taper carries it, and `flare` -- a mouth over that river's own mean width, averaged over the trunks that reach the sea -- is the number that says whether it did. The landforms take it from 1.86 to 2.1: a jungle river runs narrow down its gorge and spreads on the coast strip the landforms leave alone, its mouth x2.6 its mean against the other wedges' 1.8-2.0.
+  check(hs.rivers.flare >= 1.5 && hs.rivers.flare <= 2.3 && hs.rivers.widthMean > 4 && hs.rivers.widthMax <= RIVERS.maxHalf * 2 + 1e-6, `water ${hs.rivers.widthMean.toFixed(1)} m wide mean (widest ${hs.rivers.widthMax.toFixed(0)} m), mouths x${hs.rivers.flare.toFixed(2)} their own river's mean`)
   // A RIVER FALLS FROM SOURCE TO MOUTH ON THE FIELD ITSELF, EXCEPT ACROSS WATER THAT IS STANDING IN IT. The route is D8 on the FLOODED surface, so over a hollow the drain left the surface is level while the ground under it rises, and the path climbs by at most what is standing there -- `BASINS.pond`, which is the drain's whole contract. Nothing carves that hollow out afterwards (v2 cuts the bed at render time from the polyline), so the bound is the assertion: a climb past it is a river running uphill on dry ground. A source in a lake sits under its own outlet, so that first step is free.
   //
   // THE MEANDERS MAKE THIS A TEST OF THE PAIR AND NOT OF THE ROUTE. The drawn line stands off the channel, so a bound on how far each node may stand above its own channel cell says nothing about two neighbours pushed opposite ways; the pair-wise pass `descend` runs over the simplified line is what holds this. The one node it lets go is a tributary's last, which IS the trunk's own node and carries the trunk's offset so the two lines meet -- v2 pins that node to the trunk's water, so the ground under it is nobody's bed. It is bounded separately, by the relief a bend is allowed to stand off its channel in the first place.
@@ -244,6 +246,9 @@ export async function run() {
   let spouts = 0
   let flareSum = 0
   let flared = 0
+  let onWash = 0
+  const desert = BIOMES.findIndex((b) => b.id === 'desert')
+  const classAt = (x, z) => a.ground[Math.round((z + half) / a.cell) * a.n + Math.round((x + half) / a.cell)]
   const lakes = a.doc.lakes.filter((l) => l.y > 0)
   // Walking from one end of a polyline inward, the first node more than `flareLen` of arc from it.
   const pastFlare = (pts, from) => {
@@ -278,7 +283,9 @@ export async function run() {
     // IN A LAKE MEANS INSIDE ITS BAKED SHORE, OR ON IT. The ring is the waterline itself, so there is no fit to leave a margin for; what is left is the half-texel the contour stands off the cell centres it was traced from and the `tolerance` the simplification may move it by. A mouth inside the ring is in the water; one within a texel of the ring standing under the lake's level is on the shore the ring rounded off. A mouth on dry ground stands ABOVE every lake's level and still fails.
     const inLake = lakes.some((l) => inLakeRing(l, mx, mz) || (l.y - groundAt(mx, mz) > 0 && ringGap(l, mx, mz) <= a.cell))
     const onRiver = a.doc.rivers.some((o) => o !== r && o.pts.some(([x, z]) => Math.hypot(x - mx, z - mz) < a.cell))
-    if (!(inSea || inLake || onRiver)) mouths++
+    const inWash = !inSea && !inLake && !onRiver && classAt(mx, mz) === desert
+    if (inWash) onWash++
+    else if (!(inSea || inLake || onRiver)) mouths++
     const onTrunk = !inSea && !inLake && onRiver
     for (let k = 2; k < r.pts.length - (onTrunk ? 1 : 0); k++) {
       const rise = groundAt(r.pts[k][0], r.pts[k][1]) - groundAt(r.pts[k - 1][0], r.pts[k - 1][1])
@@ -310,11 +317,11 @@ export async function run() {
   }
   check(worstClimb <= BASINS.pond + 1e-3 && worstJoin <= RIVERS.meanderClimb + 1e-3, `no river climbs past the ${BASINS.pond} m the drain leaves standing: ${climbs} of its nodes climb at all, the worst by ${worstClimb.toFixed(2)} m, and a tributary meets its trunk ${worstJoin.toFixed(2)} m up of the ${RIVERS.meanderClimb} m a bend may stand off its channel`)
   check(widths === 0, `every river node carries a half-width in ${RIVERS.minHalf}..${RIVERS.maxHalf} m (${widths} outside)`)
-  check(mouths === 0, `every mouth is in the sea, in a lake or on another river (${mouths} are not)`)
+  check(mouths === 0 && onWash === hs.rivers.intoWash, `every mouth is in the sea, in a lake, on another river or on the desert's washes (${onWash} on a wash of the ${hs.rivers.intoWash} that end on one, ${mouths} elsewhere)`)
   // BOTH ENDS OPEN OUT WHERE THEY MEET STANDING WATER, and the two need different shares because the taper runs with the mouth and against the source: `tip` makes a source the narrowest point of its river, so `spout` has to overcome that before the outlet of a lake reads as water leaving a lake. Read off the shipped record, where the decimetre rounding is already in. The mean is the assertion and not the worst of them: a source with a tributary joining thirty metres below it is legitimately narrower than that reach whatever its flare.
   check(spouts === hs.rivers.fromLake && spoutSum / spouts > 1.1 && flareSum / flared > 1.15, `a source out of a lake stands x${(spoutSum / spouts).toFixed(2)} the reach ${RIVERS.flareLen} m below it (${spouts} of them) and a mouth x${(flareSum / flared).toFixed(2)} the reach above it (${flared})`)
-  // THE WIDTH WAVERS AND THE LINE WANDERS. `waverMax` is the wobble at its bound -- the share of its own width a reach may vary by along the line, measured off the term that did it rather than off the profile, where the catchment's trend and the flares would swamp it. `sinuosity` is the drawn length over the chord and `bend` is how far the line was moved off the steepest descent D8 actually walked; the apex of every bend is pinned against the simplification, or `tolerance` would straighten out exactly the bends this adds. Each number falls to nothing with its own knob at zero: at 1025 meander=0 takes sinuosity from 1.165 to 1.145 and bend to 0, wobble=0 takes waverMax to 0. The sinuosity floor sits just under what the meanders now give, and honestly so: a line that doubles back on itself counts the doubling as its own length, so before `limitBends` this read 1.188 with cusps in it (see the ribbon check below) and 1.152 without them.
-  check(hs.rivers.waverMax <= RIVERS.wobble + 1e-6 && hs.rivers.waver > RIVERS.wobble * 0.2 && hs.rivers.sinuosity > 1.15 && hs.rivers.bend > RIVERS.tolerance * 0.5, `banks waver ${(hs.rivers.waver * 100).toFixed(1)}% of their width and up to ${(hs.rivers.waverMax * 100).toFixed(0)}% of the ${(RIVERS.wobble * 100).toFixed(0)}% allowed; the line runs x${hs.rivers.sinuosity.toFixed(3)} its chord, ${hs.rivers.bend.toFixed(1)} m off the descent at the mean and ${hs.rivers.bendMax.toFixed(0)} m at the most`)
+  // THE WIDTH WAVERS AND THE LINE WANDERS. `waverMax` is the wobble at its bound -- the share of its own width a reach may vary by along the line, measured off the term that did it rather than off the profile, where the catchment's trend and the flares would swamp it. `sinuosity` is the drawn length over the chord and `bend` is how far the line was moved off the steepest descent D8 actually walked; the apex of every bend is pinned against the simplification, or `tolerance` would straighten out exactly the bends this adds. Each number falls to nothing with its own knob at zero: at 1025 meander=0 takes sinuosity from 1.165 to 1.145 and bend to 0, wobble=0 takes waverMax to 0. The sinuosity floor sits just under what the meanders now give, and honestly so: a line that doubles back on itself counts the doubling as its own length, so before `limitBends` this read 1.188 with cusps in it (see the ribbon check below) and 1.152 without them. The bend floor allows for the gorges and slot canyons, whose walls hold a bend to their floor: the landforms take the mean from 2.7 m to 2.5.
+  check(hs.rivers.waverMax <= RIVERS.wobble + 1e-6 && hs.rivers.waver > RIVERS.wobble * 0.2 && hs.rivers.sinuosity > 1.15 && hs.rivers.bend > RIVERS.tolerance * 0.4, `banks waver ${(hs.rivers.waver * 100).toFixed(1)}% of their width and up to ${(hs.rivers.waverMax * 100).toFixed(0)}% of the ${(RIVERS.wobble * 100).toFixed(0)}% allowed; the line runs x${hs.rivers.sinuosity.toFixed(3)} its chord, ${hs.rivers.bend.toFixed(1)} m off the descent at the mean and ${hs.rivers.bendMax.toFixed(0)} m at the most`)
   // AND A SOURCE OUT OF A LAKE IS INSIDE THE WATER THE DOC DRAWS, AT THE SURFACE IT DRAWS IT AT. The ring is the sheet, so being inside it is being on the water however the ground lies -- and the level is the other half of it: the source is the cell the lake spills over, which stands EXACTLY at the surface, and one chosen deeper in the water would have v2 gouge a channel down through the lake bed to reach it, since paths.js cuts a bed under every node it is handed. No tolerance on either count: the outlet is a cell the flood named and there is always one.
   let onWater = 0
   let sunk = 0
@@ -329,7 +336,7 @@ export async function run() {
 
   console.log('\n[v3] the document')
   const layers = Layers.deserialize(a.doc)
-  check(layers.lakes.lakes.size === 1 + hs.lakes.records && layers.paths.paths.size === hs.rivers.count, `${layers.lakes.lakes.size} lake records (${hs.lakes.count} bodies) and ${layers.paths.paths.size} rivers deserialise`)
+  check(layers.lakes.lakes.size === 1 + hs.lakes.records && layers.paths.paths.size === hs.rivers.count + s.trunks.delta.arms - s.trunks.delta.dropped, `${layers.lakes.lakes.size} lake records (${hs.lakes.count} bodies) and ${layers.paths.paths.size} rivers (the drain's ${hs.rivers.count} and ${s.trunks.delta.arms} delta arms, ${s.trunks.delta.dropped} dropped under them) deserialise`)
   const sea = layers.lakes.lakes.get('l1')
   check(sea.y === 0 && sea.carve === false && sea.rx >= 8192, `the sea is an uncarved rectangle at y 0, ${sea.rx * 2} m across`)
   let above = 0
@@ -364,7 +371,8 @@ export async function run() {
   let edgeMost = -Infinity
   for (let q = 0; q < coast.m; q++) for (const k of [q, (coast.m - 1) * coast.m + q, q * coast.m, q * coast.m + coast.m - 1]) edgeMost = Math.max(edgeMost, coast.d[k])
   const atSummit = coast.at(s.summit.x, s.summit.z)
-  check(Math.abs(-edgeMost - s.edgeMargin) < ch && atSummit > 1000, `the summit reads ${atSummit.toFixed(0)} m inland, and the box edge ${(-edgeMost).toFixed(0)} m out at its nearest to land, against the ${s.edgeMargin.toFixed(0)} m the field measures`)
+  // A boulder on the shelf is land the 8 m grid can miss, so the two may differ by its width as well as a step.
+  check(Math.abs(-edgeMost - s.edgeMargin) < ch + 2 * SHORE.boulder.radius[1] && atSummit > 1000, `the summit reads ${atSummit.toFixed(0)} m inland, and the box edge ${(-edgeMost).toFixed(0)} m out at its nearest to land, against the ${s.edgeMargin.toFixed(0)} m the field measures`)
 
   console.log('\n[v3] the biomes')
   const polygons = deserialise(a.biomes)
@@ -453,6 +461,131 @@ export async function run() {
   }
   check(outside, 'and a point outside the box throws rather than reading an edge')
 
+  console.log('\n[v3] the landforms')
+  // EVERY BIOME READS FROM ITS HEIGHTFIELD ALONE, measured against the same island with step C2 off. Slopes are central differences over 2 m, every other texel.
+  const plain = generate({ seed: SEED, tune: { steps: { landforms: false } } })
+  const form = (H) => {
+    const sl = Array.from({ length: K }, () => [])
+    const hs = Array.from({ length: K }, () => [])
+    for (let j = 1; j < a.n - 1; j += 2) {
+      for (let i = 1; i < a.n - 1; i += 2) {
+        const c = j * a.n + i
+        if (a.height[c] <= 0 || plain.height[c] <= 0) continue
+        const g = a.ground[c]
+        sl[g].push((Math.atan(Math.hypot(H[c + 1] - H[c - 1], H[c + a.n] - H[c - a.n]) / (2 * a.cell)) * 180) / Math.PI)
+        hs[g].push(H[c])
+      }
+    }
+    return sl.map((v, k) => {
+      const h = hs[k].sort((p, q) => p - q)
+      v.sort((p, q) => p - q)
+      return { p50: v[v.length >> 1], flat: v.filter((d) => d < 5).length / v.length, steep: v.filter((d) => d > 45).length / v.length, h50: h[h.length >> 1] }
+    })
+  }
+  const shaped = form(a.height)
+  const unshaped = form(plain.height)
+  for (let k = 0; k < K; k++) console.log(`       ${BIOMES[k].id.padEnd(7)} slope p50 ${unshaped[k].p50.toFixed(1)} -> ${shaped[k].p50.toFixed(1)}, <5 deg ${(unshaped[k].flat * 100).toFixed(1)} -> ${(shaped[k].flat * 100).toFixed(1)}%, >45 deg ${(unshaped[k].steep * 100).toFixed(1)} -> ${(shaped[k].steep * 100).toFixed(1)}%, height p50 ${unshaped[k].h50.toFixed(0)} -> ${shaped[k].h50.toFixed(0)} m`)
+  let dug = 0
+  let canyonLand = 0
+  for (let c = 0; c < a.height.length; c++) {
+    if (a.ground[c] !== id.canyon || a.height[c] <= 0 || plain.height[c] <= 0) continue
+    canyonLand++
+    if (a.height[c] < plain.height[c] - 5) dug++
+  }
+  const sw = [unshaped[id.swamp], shaped[id.swamp]]
+  check(sw[1].flat > 0.25 && sw[1].flat > 3 * sw[0].flat && sw[1].h50 < 0.6 * sw[0].h50, `the swamp lies flat and low: ${(sw[1].flat * 100).toFixed(0)}% of it under 5 degrees, half of it under ${sw[1].h50.toFixed(0)} m`)
+  check(dug / canyonLand > 0.2 && shaped[id.canyon].steep > unshaped[id.canyon].steep, `the canyon country is floor and wall: ${((dug / canyonLand) * 100).toFixed(0)}% of it cut 5 m or more below the mesa`)
+  check(shaped.every((f, k) => k === id.jungle || f.p50 < shaped[id.jungle].p50) && shaped[id.jungle].steep > 0.4, `the jungle is the steepest ground on the island: ${(shaped[id.jungle].steep * 100).toFixed(0)}% of it over 45 degrees`)
+  check(shaped[id.snow].steep > 3 * unshaped[id.snow].steep, `the snow is broken rock: ${(shaped[id.snow].steep * 100).toFixed(0)}% of it over 45 degrees against ${(unshaped[id.snow].steep * 100).toFixed(0)}% bare`)
+  check([id.forest, id.desert].every((k) => Math.abs(shaped[k].p50 - unshaped[k].p50) < 3 && Math.abs(shaped[k].h50 - unshaped[k].h50) < 15), 'forest and desert keep the ground they were raised with')
+  const settled = s.landforms.settledKm2
+  check(settled > 0 && settled < 2, `the settle pass fills ${settled.toFixed(2)} km2 of the hollows the landforms dug`)
+
+  console.log('\n[v3] the trunk rivers')
+  // A FEW RIVERS RUN FROM THE MASSIF TO THE SEA (§31 Step C3). Wet is within 40 m of a river node, inside a kept lake's shore or in the sea, and a trunk's line is wet from the first wet node below its head: the head itself is the dry upper valley the drain's channels have not yet gathered in.
+  const TR = s.trunks
+  check(TR.trunks.length === TRUNKS.count && TR.trunks.every((t) => classAt(...t.pts[0]) === BIOMES.findIndex((b) => b.id === 'snow') && t.length > 1500), `${TR.trunks.length} trunks run to the sea from heads on the massif's snow: ${TR.trunks.map((t) => `${(t.length / 1000).toFixed(1)} km from ${t.top.toFixed(0)} m`).join(', ')}, under a ${s.summit.h.toFixed(0)} m summit`)
+  const G = 40
+  const nodes = new Map()
+  const gkey = (x, z) => `${Math.floor(x / G)},${Math.floor(z / G)}`
+  for (const r of a.doc.rivers) for (const p of r.pts) nodes.set(gkey(p[0], p[1]), [...(nodes.get(gkey(p[0], p[1])) ?? []), p])
+  const nearNode = (x, z) => {
+    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const p of nodes.get(`${Math.floor(x / G) + di},${Math.floor(z / G) + dj}`) ?? []) if (Math.hypot(p[0] - x, p[1] - z) < G) return true
+    return false
+  }
+  const wetAt = (x, z) => groundAt(x, z) <= 0 || nearNode(x, z) || lakes.some((l) => inLakeRing(l, x, z))
+  const cover = TR.trunks.map((t) => {
+    const w = t.pts.map(([x, z]) => wetAt(x, z))
+    const first = w.indexOf(true)
+    let gap = 0
+    let run = 0
+    let dry = 0
+    for (let k = first; k < w.length; k++) {
+      run = w[k] ? 0 : run + 1
+      if (!w[k]) dry++
+      gap = Math.max(gap, run)
+    }
+    return { share: 1 - dry / (w.length - first), gap: gap * TRUNKS.step }
+  })
+  check(cover.every((c) => c.share > 0.9 && c.gap <= 200), `and water runs down each of them: ${cover.map((c) => `${(c.share * 100).toFixed(1)}%`).join(', ')} of the line below its dry head, ${Math.max(...cover.map((c) => c.gap))} m the longest dry run`)
+  // The delta: a swamp trunk's arms each reach the sea, and their records are the last `arms` of the doc's rivers, which the climb check above already walked. A merged arm is one the trunk's own river runs down, and the mouth check above walked that.
+  const armRecs = a.doc.rivers.slice(a.doc.rivers.length - TR.delta.arms)
+  check(TR.arms.length >= 1 && TR.arms.length <= DELTA.arms && TR.arms.length === TR.delta.arms + TR.delta.merged && armRecs.every((r) => r.pts.length >= 2 && groundAt(...r.pts[r.pts.length - 1]) <= 0), `the swamp trunk splits into a delta of ${TR.arms.length} arms (${TR.arms.map((x) => `${(x.length / 1000).toFixed(2)} km`).join(', ')}, ${TR.delta.merged} of them the trunk's own river), every one reaching the sea, ${TR.delta.trimmed} drain rivers ending on an arm instead of running down its bed`)
+  // THE DESERT'S WATER IS A WASH AND NOT A RIVER: no node of a drawn river stands on desert ground but the last of one that ends on its wash.
+  let desertNodes = 0
+  for (const r of a.doc.rivers) for (let k = 0; k < r.pts.length - 1; k++) if (classAt(r.pts[k][0], r.pts[k][1]) === desert) desertNodes++
+  check(hs.washes.km > 1 && hs.washes.depth > 0.5 && hs.rivers.intoWash > 0 && desertNodes === 0, `the desert carries ${hs.washes.km.toFixed(1)} km of dry wash ${hs.washes.depth.toFixed(2)} m deep mean, ${hs.rivers.intoWash} rivers ending on it, and ${desertNodes} drawn river nodes on desert ground`)
+  // THE TRUNKS CUT VALLEYS, NOT SLOTS, read at COARSE against the same island with them off: the worst step between 4-neighbours on ground the trunks lowered is no steeper than the worst the island already has.
+  const noTrunks = generate({ seed: SEED, n: COARSE, tune: { steps: { trunks: false } } })
+  const stepAt = (H, c) => Math.max(Math.abs(H[c + 1] - H[c]), Math.abs(H[c - 1] - H[c]), Math.abs(H[c + b.n] - H[c]), Math.abs(H[c - b.n] - H[c]))
+  let cutStep = 0
+  let rawStep = 0
+  for (let j = 1; j < b.n - 1; j++) {
+    for (let i = 1; i < b.n - 1; i++) {
+      const c = j * b.n + i
+      if (noTrunks.height[c] <= 0) continue
+      rawStep = Math.max(rawStep, stepAt(noTrunks.height, c))
+      if (b.height[c] < noTrunks.height[c] - 1) cutStep = Math.max(cutStep, stepAt(b.height, c))
+    }
+  }
+  check(cutStep <= rawStep, `the trunks cut valleys and not slots: ${cutStep.toFixed(1)} m the worst step on ground they lowered at ${COARSE}^2, against ${rawStep.toFixed(1)} m on the island without them`)
+
+  console.log('\n[v3] the rocky coast')
+  // THE COAST IS ROCK (bible §2, §31 Step C4), read off the shipped field by the coast query: the ground 14 m in from each shore texel stands as a cliff outside the swamp, a little of it is a cove's sand, the swamp's shore stays its low mud, and the cliff foot is a shelf under the waterline.
+  const shoreQ = new CoastDistance(a.height, a.n, a.cell)
+  const swampK = BIOMES.findIndex((x) => x.name === 'swamp')
+  const canyonK = BIOMES.findIndex((x) => x.name === 'canyon')
+  const inland = { rock: [], canyon: [], swamp: [] }
+  let shelfSea = 0
+  let shelfShallow = 0
+  for (let j = 1; j < a.n - 1; j++) {
+    for (let i = 1; i < a.n - 1; i++) {
+      const c = j * a.n + i
+      const h = a.height[c]
+      const d = shoreQ.at(i * a.cell - half, j * a.cell - half)
+      if (h > 0 && Math.abs(d - 14) < a.cell / 2) (a.ground[c] === swampK ? inland.swamp : inland.rock).push(h)
+      if (h > 0 && Math.abs(d - 14) < a.cell / 2 && a.ground[c] === canyonK) inland.canyon.push(h)
+      if (h <= 0 && d > -12 && d < -2 && a.ground[c] !== swampK) {
+        shelfSea++
+        if (h > -2.5) shelfShallow++
+      }
+    }
+  }
+  const median = (v) => v.sort((p, q) => p - q)[v.length >> 1]
+  const sandy = inland.rock.filter((h) => h < 2.5).length / inland.rock.length
+  check(median(inland.rock) > 10 && median(inland.canyon) > 20, `cliffs: the ground 14 m inland stands ${median(inland.rock).toFixed(1)} m median outside the swamp and ${median(inland.canyon).toFixed(1)} m on the canyon's coast`)
+  check(sandy > 0.02 && sandy < 0.2, `a little sand: ${(sandy * 100).toFixed(1)}% of the rocky shore is under 2.5 m 14 m inland, the coves and the river mouths`)
+  check(median(inland.swamp) < 8 && s.shore.flatsKm2 > 0.5, `the swamp's shore stays low, ${median(inland.swamp).toFixed(1)} m median 14 m inland, over ${s.shore.flatsKm2.toFixed(2)} km2 of mud flats`)
+  check(shelfShallow / shelfSea > 0.4, `a shelf at the cliff foot: ${((shelfShallow / shelfSea) * 100).toFixed(0)}% of the rocky coast's sea 2-12 m out is under 2.5 m deep`)
+  // A stack stands apart: its centre is rock and most of a ring just outside its radius is water.
+  const apart = s.shore.stacks.filter(([x, z, r]) => {
+    let wet = 0
+    for (let t = 0; t < 16; t++) if (groundAt(x + (r + 4) * Math.cos((t * Math.PI) / 8), z + (r + 4) * Math.sin((t * Math.PI) / 8)) <= 0) wet++
+    return groundAt(x, z) > 4 && wet >= 12
+  }).length
+  check(s.shore.stacks.length >= 20 && s.shore.stacks.length <= 150 && apart >= 0.8 * s.shore.stacks.length, `${s.shore.stacks.length} sea stacks, ${apart} of them standing in water`)
+  check(s.shore.cutKm2 < 2, `the sea took ${s.shore.cutKm2.toFixed(2)} km2 of land`)
+
   console.log('\n[v3] into v2')
   const hm = Heightmap.fromRaw({ width: a.n, height: a.n, data: a.height, meta: a.meta })
   check(hm.min === s.min && hm.max === s.max, 'Heightmap.fromRaw carries the extremes')
@@ -468,7 +601,6 @@ export async function run() {
   // WHAT THE BARE FIELD IS FOR: calibrateRough extrapolates the curvature at lags of 4 and 8 m down to a quarter metre and throws if the image already carries more than that, because an import that does is carrying resampling noise and not terrain. It is a NOISE DETECTOR, and it is the one instrument that reads the drain's dishes for smoothness from outside the drain. The field is a terrain by this test: the raw cone and its octaves come to 38% of the extrapolation, and a dish that stood a step at its edge instead of easing into the ground would push the drained field's share up toward it.
   //
   // IT READS AN ISLAND WITHOUT THE LANDFORMS. A canyon wall is no power law, and a few hundred of them swing the fit both ways: 5% of the extrapolation with walls 8 m thick, 230% with walls 20 m thick. Nothing boots the v3 field bare (main.js and the worker hand it FineJitter), so the detector is kept for the drain it was built to read.
-  const plain = generate({ seed: SEED, tune: { steps: { landforms: false } } })
   const bare = new V2Height({ heightmap: Heightmap.fromRaw({ width: plain.n, height: plain.n, data: plain.height, meta: plain.meta }), layers: Layers.deserialize(plain.doc), seed: SEED, relief: RELIEF_DEFAULTS })
   check(bare.calibration !== null && bare.calibration.imageShare > 0.2 && bare.calibration.imageShare < 1, `and the bare 2 m import is a terrain, not resampling noise: it carries ${(bare.calibration.imageShare * 100).toFixed(0)}% of the sub-texel roughness the power law extrapolates`)
   const at = height.heightAt(s.summit.x, s.summit.z)

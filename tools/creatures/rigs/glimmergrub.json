@@ -23,12 +23,11 @@
     { "id": "leg2Left", "chain": ["L2Upper.L", "L2Knee.L", "L2Foot.L"], "mirror": "leg2Right" },
     { "id": "leg3Left", "chain": ["L3Upper.L", "L3Knee.L", "L3Foot.L"], "mirror": "leg3Right" }
   ],
-  "clips": ["idle", "walk", "eat"],
+  "clips": ["idle", "walk", "eat", "attack", "flinch"],
   "clipTweaks": {
-    "walk": { "stride": 0.08, "crouch": 0.03 }
-  },
-  "frame": {
-    "yaw": 90,
-    "shift": [0.001, 0.3665, -0.0016]
+    "walk": {
+      "stride": 0.08,
+      "crouch": 0.05
+    }
   }
 }

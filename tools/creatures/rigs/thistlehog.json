@@ -19,7 +19,7 @@
     { "id": "frontLeft", "chain": ["FrontHip.L", "FrontKnee.L", "FrontFoot.L"], "mirror": "frontRight" },
     { "id": "hindLeft", "chain": ["HindHip.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
   ],
-  "clips": ["idle", "walk", "eat-down", "eat-loop", "eat-up", "alert"],
+  "clips": ["idle", "walk", "eat-down", "eat-loop", "eat-up", "alert", "attack", "flinch"],
   "clipTweaks": { "walk": { "stride": 0.3, "crouch": 0.07 } },
   "frame": {
     "yaw": 91.5,
@@ -28,5 +28,339 @@
       0.3936,
       0.0081
     ]
+  },
+  "extraClips": {
+    "eat-down": {
+      "kind": "pose",
+      "note": "eat-down at thistlehog scale: the library browse with its root lift scaled to this low body. The three clips carry identical tweaks so they still chain.",
+      "loops": false,
+      "samples": 20,
+      "duration": 0.85,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.1
+            }
+          }
+        },
+        {
+          "t": 0.45,
+          "pose": {
+            "root": {
+              "lift": -0.024
+            },
+            "spine": {
+              "pitch": 0.1
+            },
+            "head": {
+              "pitch": 0.95
+            },
+            "tail": {
+              "pitch": 0.12
+            }
+          }
+        },
+        {
+          "t": 0.85,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        }
+      ]
+    },
+    "eat-loop": {
+      "kind": "pose",
+      "note": "eat-loop at thistlehog scale: the library browse with its root lift scaled to this low body. The three clips carry identical tweaks so they still chain.",
+      "samples": 44,
+      "duration": 3.6,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.3,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.6,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 0.9,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 1.2,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 1.5,
+          "pose": {
+            "root": {
+              "lift": -0.04,
+              "fore": -0.02
+            },
+            "spine": {
+              "pitch": 0.18
+            },
+            "head": {
+              "pitch": 0.92,
+              "yaw": -0.02
+            },
+            "tail": {
+              "pitch": 0.24
+            }
+          }
+        },
+        {
+          "t": 1.95,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.38
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 2.25,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 2.55,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 2.85,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 3.15,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        }
+      ]
+    },
+    "eat-up": {
+      "kind": "pose",
+      "note": "eat-up at thistlehog scale: the library browse with its root lift scaled to this low body. The three clips carry identical tweaks so they still chain.",
+      "loops": false,
+      "samples": 18,
+      "duration": 0.7,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.06
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.35,
+          "pose": {
+            "root": {
+              "lift": -0.03
+            },
+            "spine": {
+              "pitch": 0.12
+            },
+            "head": {
+              "pitch": 0.45
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.7,
+          "pose": {
+            "tail": {
+              "pitch": 0.1
+            }
+          }
+        }
+      ]
+    }
   }
 }

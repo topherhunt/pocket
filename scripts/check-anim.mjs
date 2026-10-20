@@ -51,7 +51,7 @@ import { readGlb, writeGlb } from '../tools/creatures/apply-rig-edit.mjs'
 import { bakeClip, readClip } from '../tools/creatures/anim/bake.mjs'
 import { bend, diagnose, footAt, limbSetup, poser, solveClip, solveLimb } from '../tools/creatures/anim/gait.mjs'
 import { poseClip } from '../tools/creatures/anim/pose.mjs'
-import { baseName, buildClip, clipList, clipNames, plans, readSpec, tunedSpec } from '../tools/creatures/anim/build.mjs'
+import { baseName, buildClip, clipList, clipNames, footFaults, plans, readSpec, tunedSpec } from '../tools/creatures/anim/build.mjs'
 import { loadSkeleton, dot, len, sub } from '../tools/creatures/anim/skeleton.mjs'
 import { buildRigMap, readRigMap, workDir } from '../tools/creatures/anim/rig-map.mjs'
 
@@ -695,7 +695,7 @@ for (const plan of plans()) {
     if (spec.kind === 'pose') {
       if (!Array.isArray(spec.keys) || spec.keys.length < 2) bad.push('needs at least two keys')
       for (const k of spec.keys ?? []) {
-        for (const id of Object.keys(k.pose?.legs ?? {})) if (!legIds.has(id)) bad.push(`unknown leg ${id}`)
+        for (const id of Object.keys(k.pose?.legs ?? {})) if (id !== 'all' && !legIds.has(id)) bad.push(`unknown leg ${id}`)
       }
       // Both of these are looked up by name at solve time, so a misspelling is
       // silent: the clip builds, the handle simply never moves.
@@ -782,15 +782,7 @@ console.log('\nrigged creatures on disk')
 
     for (const name of names) {
       const { spec, stats } = buildClip(id, name)
-      // A pose clip may deliberately reposition a foot -- a sit scoots the hind
-      // paws forward as the animal folds -- so its feet are allowed to travel.
-      // A gait's are not.
-      const bad = []
-      if (stats.stanceSlide > (spec.kind === 'pose' ? 0.015 : 0.003)) bad.push(`slide ${mm(stats.stanceSlide)}`)
-      if (stats.ikStance > 0.003) bad.push(`stance ik ${mm(stats.ikStance)}`)
-      if (floored(spec) && stats.penetration > 0.002) bad.push(`sink ${mm(stats.penetration)}`)
-      if (stats.stanceFloat > 0.006) bad.push(`float ${mm(stats.stanceFloat)}`)
-      if (loops(spec) && stats.loopGap > 1e-3) bad.push(`loop ${deg(stats.loopGap)}`)
+      const bad = footFaults(spec, stats)
       check(bad.length === 0, `${id} ${name} holds its feet`, bad.join('  '))
     }
   }

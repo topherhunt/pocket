@@ -317,7 +317,9 @@
     "idle",
     "walk",
     "run",
-    "eat"
+    "eat",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "walk": {

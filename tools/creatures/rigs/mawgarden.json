@@ -158,7 +158,9 @@
     "idle",
     "walk",
     "alert",
-    "eat"
+    "eat",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "walk": {

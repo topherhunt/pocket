@@ -326,6 +326,8 @@
     "walk",
     "eat",
     "flyer/hover",
-    "flyer/fly"
+    "flyer/fly",
+    "attack",
+    "flinch"
   ]
 }

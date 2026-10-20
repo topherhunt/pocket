@@ -12,7 +12,8 @@ import { V2Height } from '../src/v2/height/field.js'
 import { RELIEF_SHIPPED } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
 import { serialize } from '../src/v2/layers/doc.js'
-import { TOWN, TREAD, planTowns, boxesOverlap } from '../src/v2/layers/towns.js'
+import { TOWN, TREAD, boxesOverlap } from '../src/v2/layers/towns.js'
+import { planTownsAndRoads } from '../src/v2/layers/world-plan.js'
 import { TOWN_BANDS, Towns } from '../src/v2/render/towns.js'
 import { buildTextureArray } from '../src/textures.js'
 import { buildRockBank } from '../src/props/rock-bank.js'
@@ -20,7 +21,6 @@ import { Hearth, hearthKit } from '../src/v2/render/hearth.js'
 import { CLIPS, TOWNSFOLK, TownLife, stoopY, townGraph } from '../src/v2/render/townsfolk.js'
 import { TRADES } from '../src/v2/layers/trades.js'
 import { Journeys } from '../src/v2/render/journeys.js'
-import { planRoads } from '../src/v2/layers/roads.js'
 import { SEAT_M } from '../src/v2/render/villagers.js'
 import { rollTownInterior } from '../src/v2/rooms/town-interior.js'
 import { siteCellars } from '../src/v2/caves/sites.js'
@@ -44,12 +44,11 @@ const keepClear = [{ ...SPAWN, r: 0 }]
 
 const t0 = performance.now()
 const surface = (x, z) => field.heightAt(x, z)
-const { towns, records } = planTowns({ ground, surface, layers, seed: SEED, keepClear })
+const { townPlan: { towns, records }, roadPlan } = planTownsAndRoads({ ground, surface, layers, seed: SEED, keepClear })
 const ms = performance.now() - t0
 check(towns.length >= 48, 'the map holds about a town per square kilometre', `${towns.length} in ${ms.toFixed(0)} ms`)
 const snowy = towns.filter((t) => t.y > layers.snow.base).length
 check(snowy < towns.length / 4, 'fewer towns stand above the snow than below', `${snowy} of ${towns.length}`)
-check(ms < 3000, 'planning costs under 3 s of boot', `${ms.toFixed(0)} ms`)
 
 // --- siting ---
 let closest = Infinity
@@ -135,33 +134,33 @@ for (const t of towns) {
 }
 check(pathBad === 0, 'every door stands just off the front of its box, with a path from it ending on the network', `${pathBad} bad`)
 
-// Roads: at least one per town, each leaving the clearing and stopping near the outskirts.
+// Roads: each leaving the clearing and stopping near the outskirts, and none only where the road plan cut the town off (check-roads allows two).
 let roadBad = []
+const roadless = towns.filter((t) => t.roads.length === 0).map((t) => t.id)
+if (roadless.length > 2) roadBad.push(`no road: ${roadless.join(' ')}`)
 for (const t of towns) {
-  if (t.roads.length < 1) roadBad.push(`${t.id} has ${t.roads.length}`)
   for (const pts of t.roads) {
     const end = Math.hypot(pts.at(-1)[0] - t.x, pts.at(-1)[2] - t.z)
     if (end > t.radius + TOWN.road.past + TOWN.road.step + 2) roadBad.push(`${t.id} road ends ${end.toFixed(0)} m out`)
     if (Math.hypot(pts[0][0] - t.x, pts[0][2] - t.z) > t.clearingR) roadBad.push(`${t.id} road starts outside the clearing`)
   }
 }
-check(roadBad.length === 0, 'every town has a road from the clearing to the outskirts', roadBad.slice(0, 3).join(', '))
+check(roadBad.length === 0, 'every town but two cut off has a road from the clearing to the outskirts', roadBad.slice(0, 3).join(', ') || `cut off: ${roadless.join(' ') || 'none'}`)
 
 // --- determinism and persistence ---
 const again = (() => {
   const l = loadLayers()
   const f = new V2Height({ heightmap: hm, layers: new Layers(), seed: SEED, relief: RELIEF_SHIPPED })
   f.setLayers(l)
-  return planTowns({ ground, surface: (x, z) => f.heightAt(x, z), layers: l, seed: SEED, keepClear })
+  return planTownsAndRoads({ ground, surface: (x, z) => f.heightAt(x, z), layers: l, seed: SEED, keepClear }).townPlan
 })()
 check(JSON.stringify(again.records) === JSON.stringify(records), 'a second plan is identical to the bit')
 
 check(records.every((r) => /^town\d/.test(r.id)), 'every generated record carries a town id')
-layers.addGenerated(records)
 const roadsLive = serialize(layers).roads
 const roadsSaved = layers.serialize({ authored: true }).roads
 check(roadsLive.filter((r) => /^town\d/.test(r.id)).length === records.length, 'the live document carries every generated road')
-check(roadsSaved.every((r) => !/^town\d/.test(r.id)) && roadsSaved.length === roadsLive.length - records.length, 'a save drops exactly the generated roads')
+check(roadsSaved.every((r) => !/^town\d/.test(r.id)) && roadsSaved.length === roadsLive.length - records.length - roadPlan.records.length, 'a save drops exactly the generated roads')
 let threw = false
 try { layers.addGenerated([{ id: 'd99', pts: [[0, 0, 0, 1]] }]) } catch { threw = true }
 check(threw, 'addGenerated refuses a non-generated id')
@@ -440,7 +439,6 @@ check(small.about > 0 && dusk.inside > 0, 'and neither is a curfew: someone is s
 
 // --- the striders at the rails, and the travellers leaving and arriving ---
 check(towns.every((town) => town.posts.length >= 3 && town.posts.every((p) => p.tethers.length > 0)), 'every town has at least 3 hitching posts, each with a tether')
-const roadPlan = planRoads({ towns, ground, surface, layers, seed: SEED })
 const journeys = new Journeys(towns, roadPlan, { seed: SEED, bodies: TOWNSFOLK.bodies })
 const strider = { walk: 1.06, fidget: 2 }
 const tally = { departs: 0, late: 0, worstLate: 0, walkouts: 0, arrivals: 0, stuck: [], leads: 0, fidgets: 0, maxTied: 0, errors: [], twins: [], full: 0, rounds: { smithy: 0, field: 0, woodpile: 0 }, strikes: 0 }
@@ -473,7 +471,7 @@ for (let ti = 0; ti < towns.length; ti++) {
           const over = L.tick / 20 - job.j.t0
           tally[job.kind === 'depart' ? 'departs' : 'walkouts']++
           // Sampled each second, so up to a second over is on time.
-          if (over > 1.5) { tally.late++; tally.worstLate = Math.max(tally.worstLate, over) }
+          if (over > 1.5) { tally.late++; if (over > tally.worstLate) { tally.worstLate = over; tally.worstAt = `${town.id} ${job.kind} stub ${job.j.route.stub}` } }
         } else if (job.kind === 'ridein' || job.kind === 'walkin') tally.arrivals++
       }
       tally.maxTied = Math.max(tally.maxTied, L.stats.mounts.tied / L.tethers.length)
@@ -483,7 +481,7 @@ for (let ti = 0; ti < towns.length; ti++) {
 }
 check(tally.errors.length === 0, 'every town runs two chapters of striders and travellers without an invariant breaking', tally.errors.slice(0, 2).join(' | '))
 check(tally.departs > 0 && tally.walkouts > 0 && tally.arrivals > 0 && tally.leads > 0, 'townsfolk ride and walk out, arrive, and lead striders between the rails', JSON.stringify({ departs: tally.departs, walkouts: tally.walkouts, arrivals: tally.arrivals, leads: tally.leads }))
-check(tally.late === 0, 'every traveller leaving reaches the port end by its journey\'s t0', `${tally.late} late, worst ${tally.worstLate.toFixed(1)} s`)
+check(tally.late === 0, 'every traveller leaving reaches the port end by its journey\'s t0', `${tally.late} late, worst ${tally.worstLate.toFixed(1)} s${tally.late ? ` (${tally.worstAt})` : ''}`)
 check(tally.stuck.length === 0, 'every job is done by the chapter\'s turn', tally.stuck.slice(0, 4).join(', '))
 const withJ = () => new TownLife(t, { index: 0, seed: SEED, bodies, seats, heightAt, journeys, strider })
 const watched = withJ(), jumped = withJ()

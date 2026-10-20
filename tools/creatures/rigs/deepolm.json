@@ -23,7 +23,7 @@
     { "id": "frontLeft", "chain": ["FrontUpper.L", "FrontKnee.L", "FrontFoot.L"], "mirror": "frontRight" },
     { "id": "hindLeft", "chain": ["HindUpper.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
   ],
-  "clips": ["idle", "walk", "alert", "run", "eat-loop"],
+  "clips": ["idle", "walk", "alert", "run", "eat-loop", "attack", "flinch"],
   "clipTweaks": {
     "walk": { "stride": 0.2, "crouch": 0.06 },
     "run": { "stride": 0.16, "crouch": 0.06 }

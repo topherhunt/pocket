@@ -36,7 +36,7 @@
     { "id": "leg3Left", "chain": ["Coxa3.L", "Femur3.L", "Tibia3.L", "Foot3.L"], "mirror": "leg3Right" },
     { "id": "leg4Left", "chain": ["Coxa4.L", "Femur4.L", "Tibia4.L", "Foot4.L"], "mirror": "leg4Right" }
   ],
-  "clips": ["idle", "walk", "run", "alert", "eat"],
+  "clips": ["idle", "walk", "run", "alert", "eat", "attack", "flinch"],
   "frame": {
     "yaw": 90,
     "shift": [0.0067, 0.2094, 0.0008]

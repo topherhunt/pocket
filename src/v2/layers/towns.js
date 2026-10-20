@@ -1,13 +1,12 @@
 // The overworld's human towns (DESIGN.md §32): where they stand and how each is laid out. Three-free, and a pure function of the heightmap, the authored layers and the seed, so every netplay client builds the same towns and the node gate can hold them to their rules.
 //
-// Everything on the ground is a generated road (doc.js isGenerated): the clearing is concentric rings, each door has a winding path, and 1-2 main roads run out from the clearing. The road machinery then flattens, paints and keeps the scatters off all of it with no town-specific code. Buildings stand on the unflattened ground: the plan's floor goes at the highest corner and its plinth down past the lowest.
+// Everything on the ground is a generated road (doc.js isGenerated): the clearing is concentric rings and each door has a winding path. The towns are sited first, the roads (roads.js) routed to their clearings' edges, and each town then laid out round the roads that reach it, which are its streets. The road machinery then flattens, paints and keeps the scatters off all of it with no town-specific code. Buildings stand on the unflattened ground: the plan's floor goes at the highest corner and its plinth down past the lowest.
 import { planBuilding, KINDS } from '../../buildings/plan.js'
 import { mulberry32, smoothstep } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { WORLD_HALF } from '../config.js'
 import { TRADES, fieldOutline, fieldRows, castFolk } from './trades.js'
-import { DEFAULT_ROAD_FEATHER } from './paths.js'
-import { townBearings } from './town-links.js'
+import { lakeLevelOf } from './water-bodies.js'
 
 export const TOWN = {
   // About one town per `tile`, the best-scoring site in each, then the best remaining below the snow up to `target`. A site above the snow is kept with chance `snowKeep`. On the island (`island`) each biome takes `perBiome` [least, most] towns instead, `inland` biomes are exempt from `coastMax`, a biome short of its least at the first of the `flatMax` caps takes rougher sites under the next, its flat ground being too scarce at the v2 cap, and a town of `hamlet` buildings stands where TOWN.count[0] will not fit. Score: water within `water` metres (times `waterWeight`: flat sites by water are rare on this map), a cliff (ground ramping through the `cliff.slope` range) within `cliff.r`, a sunk valley, less unevenness.
@@ -16,8 +15,9 @@ export const TOWN = {
   realZ: 3492,
   count: [8, 25],
   clearing: { r: 5, rings: [1.5, 4], width: 3 },
+  // The roads leave a town from at most `ports` cells about `port` m from its centre (roads.js ports), so the clearing's edge keeps room for the smithy. Any road within `reach` m is a street its buildings keep clear of and its door paths may end on; a street from one of its ports is kept as `t.roads` to `past` m beyond its last building, in points about `step` m apart.
+  road: { width: 2, step: 12, port: 24, ports: 3, reach: 170, past: 12 },
   // `waves`: the meander's sines as [shortest, longest wavelength, amplitude per wavelength squared, amplitude cap]; the square keeps every bend's radius over about 1 / (4 pi^2 k).
-  road: { width: 2, step: 6, reach: 170, grade: 0.22, past: 12, apart: 60, waves: [[40, 80, 0.0008, 5], [90, 180, 0.0008, 8]] },
   // A building's rank is its radius plus `cost` per metre of door path, so a door near an existing path beats one nearer the centre with a long walk to it.
   path: { width: 0.8, max: 24, step: 2, cost: 1.5, waves: [[8, 16, 0.002, 0.5], [18, 36, 0.002, 1.8]] },
   // Metres between building footprints: base plus per-metre growth past the clearing edge, so the centre packs and the outskirts spread.
@@ -48,6 +48,12 @@ const REGIONS = {
   swamp: { walls: ['log', 'stave'], roofs: ['thatch'], longhouses: 0.12, plan: { stilts: true } },
   jungle: FOREST, canyon: FOREST, desert: FOREST,
 }
+/** What planBuilding is told for every house of a town in `biome`; unpackWorldPlan replans with it. */
+export function regionPlan(biome) {
+  const region = REGIONS[biome]
+  if (!region) throw new Error(`regionPlan: no style for biome ${biome}`)
+  return region.plan
+}
 // The road swell (paths.js SWELL) can narrow a way to 0.8 of its width.
 const SWELL_MIN = 0.8
 // paths.js DEFAULT_ROAD_FEATHER, which the clearing's rings take.
@@ -55,16 +61,26 @@ const RING_FEATHER = 8
 export const TREAD = 0.3
 export const RISER = 0.19
 
+// The water level drawn over (x, z), as the roads read it (roads.js buildGrid): the highest lake whose footprint covers it, not Layers.waterLevelAt's deepest one, which inside a ringed lake can be the sea's far below its plane.
+function drawnWater(layers) {
+  const lake = lakeLevelOf(layers)
+  return (x, z) => {
+    const l = lake(x, z), r = layers.paths.riverLevelAt(x, z)
+    return l === null ? r : r === null ? l : Math.max(l, r)
+  }
+}
+
 // Siting candidates, best first: dry, on ground flat across flatR, clear of rivers and roads across disc, within coastMax of the sea when `coast` is given unless its `biome` is inland (bible §2), scored as TOWN.site says. `snow` marks one above the snow line.
 function candidates(ground, layers, keepClear, coast, biome) {
   const S = TOWN.site
   const snowBase = layers.snow.base
+  const waterAt = drawnWater(layers)
   const wetAt = (x, z, h) => {
-    const level = layers.waterLevelAt(x, z)
+    const level = waterAt(x, z)
     return level !== null && h < level
   }
   const dry = (x, z, h) => {
-    const level = layers.waterLevelAt(x, z)
+    const level = waterAt(x, z)
     return level === null || h > level + 3
   }
   const slopeAt = (x, z) => Math.hypot(ground(x + 4, z) - ground(x - 4, z), ground(x, z + 4) - ground(x, z - 4)) / 8
@@ -297,7 +313,19 @@ function planBox(plan) {
   return [x0 - o, x1 + o, z0 - o, front]
 }
 
-function layoutTown(site, index, all, ctx) {
+// The clearing's height: the mean live ground round the inside of its inner ring.
+export function clearingY(surface, x, z) {
+  const C = TOWN.clearing
+  let y = 0
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2
+    y += surface(x + Math.cos(a) * C.r * 0.7, z + Math.sin(a) * C.r * 0.7)
+  }
+  return y / 16
+}
+
+// `site` as planTowns gives it. `streets` is the road plan's polylines near the town, `{ ports, passing }`: each of its ports' as [x, y, z] points out from the port's end at the clearing, and every other run of road within TOWN.road.reach. planTowns' trial lays it out with none.
+function layoutTown(site, index, streets, ctx) {
   // Heights come from the live surface, so a building's plinth and the ways meet the ground as drawn.
   const { surface: ground, layers, seed } = ctx
   const region = REGIONS[site.biome ?? 'forest']
@@ -308,67 +336,31 @@ function layoutTown(site, index, all, ctx) {
   const cz = site.z
   const C = TOWN.clearing
   const ringEdge = C.rings.at(-1) + C.width / 2 / SWELL_MIN
-  let yC = 0
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2
-    yC += ground(cx + Math.cos(a) * C.r * 0.7, cz + Math.sin(a) * C.r * 0.7)
-  }
-  yC /= 16
+  const yC = site.y
 
+  const waterAt = drawnWater(layers)
   const wet = (x, z, h) => {
-    const level = layers.waterLevelAt(x, z)
+    const level = waterAt(x, z)
     if (level !== null && h < level + 1.5) return true
     const river = layers.paths.nearest(x, z, 'river')
     return river !== null && river.dist < river.halfWidth * 3 + 4
   }
 
-  // Main roads: one along each bearing the town's links leave on (town-links.js townBearings), else one toward the nearest other town, else a random one.
+  // Each port's street runs in from a point inside the clearing; `ways` is every street, which the buildings keep clear of.
   const R = TOWN.road
-  const nearest = all.filter((o) => o !== site).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0]
-  const bearings = site.bearings.length > 0 ? site.bearings : [nearest ? Math.atan2(nearest.z - cz, nearest.x - cx) : rand() * Math.PI * 2]
-  // A road runs out until the ground turns wet, steep or meets an authored road; the bearing swings up to 60 degrees either way to find one that gets clear of the town.
-  const growRoad = (bearing) => {
-    const wave = meander(rand, R.waves)
-    const pts = [[cx + Math.cos(bearing) * C.r * 0.6, yC, cz + Math.sin(bearing) * C.r * 0.6], [cx + Math.cos(bearing) * (C.r + 2), yC, cz + Math.sin(bearing) * (C.r + 2)]]
-    let heading = bearing
-    let px = pts[1][0]
-    let pz = pts[1][2]
-    let py = yC
-    for (let d = C.r + 2 + R.step; d <= R.reach; d += R.step) {
-      heading += (rand() - 0.5) * 0.18
-      const nx = px + Math.cos(heading) * R.step
-      const nz = pz + Math.sin(heading) * R.step
-      const side = wave(d) * Math.min(1, (d - C.r) / 30)
-      const wx = nx - Math.sin(heading) * side
-      const wz = nz + Math.cos(heading) * side
-      const wy = ground(wx, wz)
-      if (wet(wx, wz, wy) || Math.abs(wy - py) / R.step > R.grade) break
-      const authored = layers.paths.nearest(wx, wz, 'road')
-      if (authored !== null && authored.dist < authored.halfWidth + R.width + 4) break
-      pts.push([wx, wy, wz])
-      px = nx
-      pz = nz
-      py = wy
-    }
-    return pts
-  }
-  const roads = []
-  for (const bearing of bearings) {
-    let best = null
-    for (const swing of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
-      const pts = growRoad(bearing + swing)
-      if (best === null || pts.length > best.length) best = pts
-      if (pts.length * R.step >= R.reach * 0.6) break
-    }
-    roads.push(best)
-  }
+  const roads = streets.ports.map((pts) => {
+    const [ex, , ez] = pts[0]
+    const d = Math.hypot(ex - cx, ez - cz)
+    return [[cx + ((ex - cx) / d) * C.r * 0.6, yC, cz + ((ez - cz) / d) * C.r * 0.6], ...pts]
+  })
+  const ways = [...roads.map((pts) => pts.slice()), ...streets.passing]
 
   // The network a door's path may end on: the clearing's edge, the roads, and the paths laid so far (away from their own door end).
   const paths = []
   const nearestNetwork = (x, z) => {
     const dc = Math.hypot(x - cx, z - cz)
     let best = { x: cx + ((x - cx) / dc) * C.r, z: cz + ((z - cz) / dc) * C.r, y: yC, dist: Math.max(0, dc - C.r) }
-    for (const pts of roads) {
+    for (const pts of ways) {
       for (let i = 1; i < pts.length; i++) {
         const [nx, nz, t, d] = nearestOnSegment(pts[i - 1][0], pts[i - 1][2], pts[i][0], pts[i][2], x, z)
         if (d < best.dist) best = { x: nx, z: nz, y: pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t, dist: d }
@@ -401,7 +393,7 @@ function layoutTown(site, index, all, ctx) {
   }
   // Clearance from every road and path to a box: sampled every 2 m along each.
   const clearOfWays = (box) => {
-    for (const pts of roads) {
+    for (const pts of ways) {
       for (let i = 1; i < pts.length; i++) {
         if (segmentHitsBox(box, pts[i - 1][0], pts[i - 1][2], pts[i][0], pts[i][2], R.width / 2 / SWELL_MIN + 1.5)) return false
       }
@@ -430,11 +422,10 @@ function layoutTown(site, index, all, ctx) {
     }
     return { top, fall: top - low, wet: isWet }
   }
-  // The highest and lowest ground under the same rectangle once seated. The ground's detail moves tens of centimetres between the 3 x 3 the candidates read, so the seat is read every metre; the clearing's rings and the main roads will blend the ground toward their own height over their feather (paths.js smoothRoads), at the widest swell. A road climbing past a house lifts the ground under its wall otherwise.
+  // The highest and lowest ground under the same rectangle once seated. The ground's detail moves tens of centimetres between the 3 x 3 the candidates read, so the seat is read every metre; the clearing's rings will blend the ground toward their own height over their feather (paths.js smoothRoads), at the widest swell. The streets are in `ground` already.
   const seat = (x, z, yaw, x0, x1, z0, z1) => {
     let hi = -Infinity
     let lo = Infinity
-    const hw = R.width / 2 / SWELL_MIN
     for (let lx = x0; lx <= x1 + 0.01; lx += (x1 - x0) / Math.ceil(x1 - x0)) {
       for (let lz = z0; lz <= z1 + 0.01; lz += (z1 - z0) / Math.ceil(z1 - z0)) {
         const [wx, wz] = toWorld(x, z, yaw, lx, lz)
@@ -442,16 +433,6 @@ function layoutTown(site, index, all, ctx) {
         const g = yC + (h - yC) * smoothstep(0, 1, (Math.hypot(wx - cx, wz - cz) - ringEdge) / RING_FEATHER)
         hi = Math.max(hi, h, g)
         lo = Math.min(lo, h, g)
-        for (const pts of roads) {
-          for (let i = 1; i < pts.length; i++) {
-            const [, , t, d] = nearestOnSegment(pts[i - 1][0], pts[i - 1][2], pts[i][0], pts[i][2], wx, wz)
-            if (d >= hw + DEFAULT_ROAD_FEATHER) continue
-            const y = pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t
-            const r = y + (h - y) * smoothstep(0, 1, (d - hw) / DEFAULT_ROAD_FEATHER)
-            hi = Math.max(hi, r)
-            lo = Math.min(lo, r)
-          }
-        }
       }
     }
     return [hi, lo]
@@ -649,7 +630,7 @@ function layoutTown(site, index, all, ctx) {
     farms.push({ home, field: wi })
   }
 
-  // Signs and shop trades: the inns hang their tankards (a town whose inn found no room makes its grandest house the inn), the potion master keeps the grandest cottage left.
+  // Signs and shop trades: the inns hang their tankards (a town whose inn found no room makes its grandest house the inn), the potion master and then the enchanter keep the grandest cottages left (the enchanter a longhouse if none is), and the creature handler the grandest free house with a pen's yard beside it. The enchanter and handler are not cast as folk: their houses stand empty until they have bodies.
   if (smithHome !== null) buildings[smithHome].trade = 'smith'
   for (const f of farms) buildings[f.home].trade = 'farm'
   const inns = buildings.filter((b) => b.kind === 'inn')
@@ -658,8 +639,28 @@ function layoutTown(site, index, all, ctx) {
     if (grand.length > 0) inns.push(grand[0])
   }
   for (const b of inns) Object.assign(b, { trade: 'inn', sign: 'tankard' })
-  const potions = buildings.findIndex((b) => b.kind === 'cottage' && b.trade === undefined)
+  const freeOf = (kind) => buildings.findIndex((b) => b.kind === kind && b.trade === undefined)
+  const potions = freeOf('cottage')
   if (potions >= 0) Object.assign(buildings[potions], { trade: 'potions', sign: 'flask' })
+  const enchanter = freeOf('cottage') >= 0 ? freeOf('cottage') : freeOf('longhouse')
+  if (enchanter >= 0) Object.assign(buildings[enchanter], { trade: 'enchanter', sign: 'crystal' })
+  const PN = TRADES.pen
+  for (const [i, b] of buildings.entries()) {
+    if (b.trade !== undefined) continue
+    const [x0, x1, z0] = planBox(b.plan)
+    const yard = [[x1 + PN.gap + PN.w / 2, 0], [x0 - PN.gap - PN.w / 2, 0], [0, z0 - PN.gap - PN.d / 2]].map(([lx, lz]) => {
+      const [x, z] = toWorld(b.x, b.z, b.yaw, lx, lz)
+      return { x, z, box: frameBox(x, z, b.yaw, -PN.w / 2, PN.w / 2, -PN.d / 2, PN.d / 2) }
+    }).find(({ x, z, box }) => {
+      if (pointBoxDist(box, cx, cz) < C.r + 1.5 || taken().some((o) => boxesOverlap(box, o.box, o === b ? 0 : PN.gap)) || !clearOfWays(box)) return false
+      const f = footing(x, z, b.yaw, -PN.w / 2, PN.w / 2, -PN.d / 2, PN.d / 2)
+      return !f.wet && f.fall <= PN.range
+    })
+    if (yard === undefined) continue
+    Object.assign(b, { trade: 'handler', sign: 'creature' })
+    works.push({ kind: 'pen', id: `${id}-pen`, x: yard.x, z: yard.z, y: ground(yard.x, yard.z), yaw: b.yaw, box: yard.box, home: i })
+    break
+  }
   const folk = castFolk(rand, {
     smithy: smithy === null ? null : { home: smithHome === null ? -1 : smithHome, work: works.indexOf(smithy) },
     potions,
@@ -691,7 +692,7 @@ function layoutTown(site, index, all, ctx) {
     }
   }
 
-  // Each road stops at the outskirts: past its last point within the town's building radius plus road.past.
+  // Each port's street is kept to the outskirts: to its first point past the town's building radius plus road.past.
   const reach = rMax + R.past
   for (const pts of roads) {
     let keep = 2
@@ -699,7 +700,7 @@ function layoutTown(site, index, all, ctx) {
     pts.length = Math.min(pts.length, keep + 1)
   }
 
-  const posts = planPosts({ cx, cz, clearingR: C.r, buildings, works, roads, paths, ground, wet })
+  const posts = planPosts({ cx, cz, clearingR: C.r, buildings, works, roads: ways, paths, ground, wet })
 
   const records = []
   C.rings.forEach((rr, j) => {
@@ -711,10 +712,25 @@ function layoutTown(site, index, all, ctx) {
     }
     records.push({ id: `${id}-ring${j}`, pts })
   })
-  roads.forEach((pts, j) => records.push({ id: `${id}-road${j}`, pts: pts.map(([x, y, z]) => [x, y, z, R.width]) }))
   paths.forEach((p) => records.push({ id: p.id, feather: 3, pts: p.pts.map(([x, y, z]) => [x, y, z, TOWN.path.width]) }))
 
-  return { id, x: cx, z: cz, y: yC, clearingR: C.r, radius: rMax + 10, buildings, works, folk, roads, paths, posts, records }
+  // Where the props stand (design/pocket/workstreams/props.md), world x, y, z and the yaw they face: each sign's arm root (on a shop's front wall beside its door, above head height; on the smithy's front corner post), and the pen's yard centre.
+  const slots = []
+  for (const [i, b] of buildings.entries()) {
+    if (b.sign === undefined) continue
+    const d = b.plan.door
+    const front = b.plan.masses.reduce((z, m) => Math.max(z, m.cz + m.d / 2), -Infinity)
+    const [x, z] = toWorld(b.x, b.z, b.yaw, d.x + (d.x > 0 ? -1 : 1) * (d.width / 2 + 0.7), front)
+    slots.push({ kind: 'sign', trade: b.trade, sign: b.sign, x, y: b.y + d.y0 + d.height + 0.6, z, yaw: b.yaw, building: i })
+  }
+  if (smithy !== null) {
+    const [x, z] = toWorld(smithy.x, smithy.z, smithy.yaw, -SM.w / 2 - 0.5, SM.d / 2 + 0.27)
+    slots.push({ kind: 'sign', trade: 'smith', sign: smithy.sign, x, y: smithy.y + 2.55, z, yaw: smithy.yaw, building: null })
+  }
+  const pen = works.find((w) => w.kind === 'pen')
+  if (pen !== undefined) slots.push({ kind: 'pen', x: pen.x, y: pen.y, z: pen.z, yaw: pen.yaw, w: PN.w, d: PN.d, building: pen.home })
+
+  return { id, biome: site.biome ?? 'forest', x: cx, z: cz, y: yC, clearingR: C.r, radius: rMax + 10, buildings, works, folk, roads, paths, posts, slots, records }
 }
 
 // Whether (x, z) is within `pad` (plus a metre) of a building's, work's or hitching post's box: what keeps the trees and rocks out of them. The clearing and paths are roads, which they keep off already.
@@ -769,27 +785,58 @@ function siteByBiome(cands, sites, spaced) {
   }
 }
 
-// `ground` is the raw heightmap (Heightmap.sample), which the siting reads; `surface` is the live field before the towns' own roads (V2Height.heightAt with the authored layers), which the layout seats buildings and ways on. Both are the same on every client. `keepClear` is [{x, z, r}] the towns stay TOWN.site.keepClear metres further from (the spawn). `coast` is the island's signed coast distance (src/v3/coast.js `CoastDistance.at`) and `biome` its biome id at a point (src/v3/query.js), both null on the v2 map. Returns { towns, records }, the records ready for Layers.addGenerated.
+// `ground` is the raw heightmap (Heightmap.sample), which the siting reads; `surface` is the live field with the authored layers, which the trial layout seats buildings on. Both are the same on every client. `keepClear` is [{x, z, r}] the towns stay TOWN.site.keepClear metres further from (the spawn). `coast` is the island's signed coast distance (src/v3/coast.js `CoastDistance.at`) and `biome` its biome id at a point (src/v3/query.js), both null on the v2 map. Returns the sites as [{ id, x, z, y, biome }], for planRoads and then layoutTowns.
 export function planTowns({ ground, surface, layers, seed, keepClear = [], coast = null, biome = null }) {
   const S = TOWN.site
   let cands = candidates(ground, layers, keepClear, coast, biome)
-  // A site whose layout holds under TOWN.count[0] buildings (the island's hamlet) is dropped; on the island it leaves the candidates and the siting reruns, so its biome takes its next site instead.
+  // A site whose trial layout, with no streets yet, holds under TOWN.count[0] buildings (the island's hamlet) is dropped; on the island it leaves the candidates and the siting reruns, so its biome takes its next site instead.
   const least = biome ? S.island.hamlet : TOWN.count[0]
   for (;;) {
+    const picked = []
+    const spaced = (c) => picked.every((s) => Math.hypot(s.x - c.x, s.z - c.z) >= S.spacing)
+    if (biome) siteByBiome(cands, picked, spaced)
+    else siteByTile(cands, picked, spaced, seed)
     const sites = []
-    const spaced = (c) => sites.every((s) => Math.hypot(s.x - c.x, s.z - c.z) >= S.spacing)
-    if (biome) siteByBiome(cands, sites, spaced)
-    else siteByTile(cands, sites, spaced, seed)
-    const bearings = townBearings({ sites, ground, surface, layers, zMax: TOWN.realZ - 60, apart: (TOWN.road.apart * Math.PI) / 180, climbs: coast !== null })
-    sites.forEach((s, i) => (s.bearings = bearings[i]))
-    const towns = []
     const short = new Set()
-    for (let i = 0; i < sites.length; i++) {
-      const t = layoutTown(sites[i], towns.length, sites, { surface, layers, seed })
-      if (t.buildings.length >= least) towns.push(t)
-      else short.add(sites[i])
+    for (const c of picked) {
+      const site = { id: `town${sites.length}`, x: c.x, z: c.z, y: clearingY(surface, c.x, c.z), biome: c.biome }
+      if (layoutTown(site, sites.length, NO_STREETS, { surface, layers, seed }).buildings.length >= least) sites.push(site)
+      else short.add(c)
     }
-    if (!biome || short.size === 0) return { towns, records: towns.flatMap((t) => t.records) }
+    if (!biome || short.size === 0) return sites
     cands = cands.filter((c) => !short.has(c))
   }
+}
+
+const NO_STREETS = { ports: [], passing: [] }
+
+// Lays out each of planTowns' `sites` round `roadPlan` (planRoads over those sites), whose records `layers` and so `surface` already hold, and numbers each port of the plan that a way leaves by its street in its town's `roads` (`port.stub`). Returns { towns, records }, the records ready for Layers.addGenerated.
+export function layoutTowns({ sites, roadPlan, surface, layers, seed }) {
+  const R = TOWN.road
+  const towns = sites.map((site, i) => {
+    const ports = []
+    const own = new Set()
+    for (const n of roadPlan.nodes) {
+      if (n.town !== i || n.ways.length === 0) continue
+      const w = roadPlan.ways.find((w) => w.id === n.ways[0])
+      if (!w.pts) throw new Error(`layoutTowns: ${site.id}'s port ${n.id} leaves on a bridge`)
+      n.port.stub = ports.length
+      own.add(w.id)
+      const pts = w.a === n.id ? w.pts : [...w.pts].reverse()
+      const out = pts.findIndex((p) => Math.hypot(p[0] - site.x, p[2] - site.z) > R.reach)
+      ports.push((out < 0 ? pts : pts.slice(0, out + 1)).map((p) => p.slice()))
+    }
+    const passing = []
+    for (const w of roadPlan.ways) {
+      if (own.has(w.id) || !w.pts) continue
+      let run = null
+      for (const p of w.pts) {
+        if (Math.hypot(p[0] - site.x, p[2] - site.z) > R.reach) { run = null; continue }
+        if (run === null) passing.push((run = []))
+        run.push(p.slice())
+      }
+    }
+    return layoutTown(site, i, { ports, passing: passing.filter((pts) => pts.length > 1) }, { surface, layers, seed })
+  })
+  return { towns, records: towns.flatMap((t) => t.records) }
 }

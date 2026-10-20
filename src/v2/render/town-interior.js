@@ -434,7 +434,7 @@ function firelog(m, p0, p1, r, tint, sides) {
     for (let i = 0; i < sides; i++) s > 0 ? m.tri(mid, ring[i], ring[(i + 1) % sides]) : m.tri(mid, ring[(i + 1) % sides], ring[i])
   }
 }
-/** The hearth: a stone chimney breast to the roof with a fire in its mouth, a beam for a mantel, a hearthstone, logs and a pot on a crane. */
+/** The hearth: a stone chimney breast to the roof with a fire in its mouth, a beam for a mantel, a hearthstone (on boards, a clay pad wide of the breast), logs and a pot on a crane. */
 function hearthAt(M, K, room, timber) {
   const h = room.hearth, L = { axis: h.axis, at: h.at, ix: h.ix, iz: h.iz }
   const n = inward(L), uax = h.axis === 'x' ? [1, 0, 0] : [0, 0, 1]
@@ -449,7 +449,8 @@ function hearthAt(M, K, room, timber) {
   slab(M.stone, F, [mouth.w / 2, 0, 0], [h.w / 2, top, h.d], stone, sUV)
   slab(M.stone, F, [-mouth.w / 2, mouth.h, 0], [mouth.w / 2, top, h.d], stone, sUV)
   slab(M.stone, F, [-mouth.w / 2, 0, 0], [mouth.w / 2, mouth.h, mouth.back], sootT, sUV)
-  slab(M.stone, F, [-mouth.w / 2 - 0.25, -0.02, h.d], [mouth.w / 2 + 0.25, 0.04, h.d + 0.45], rgb(0.08, 0.06, 0.4), sUV)
+  if (h.pad) slab(M.stone, F, [-h.w / 2 - 0.35, 0, -0.01], [h.w / 2 + 0.35, 0.05, h.d + 0.7], rgb(0.07, 0.38, 0.42), sUV)
+  else slab(M.stone, F, [-mouth.w / 2 - 0.25, -0.02, h.d], [mouth.w / 2 + 0.25, 0.04, h.d + 0.45], rgb(0.08, 0.06, 0.4), sUV)
   hewn(M.grain, K, F, [-h.w / 2 - 0.08, mouth.h, h.d - 0.05], [h.w / 2 + 0.08, mouth.h + 0.2, h.d + 0.1], timber, 0.006)
   // Firedogs and logs.
   for (const s of [-1, 1]) {
@@ -961,12 +962,17 @@ const ITEMS = {
     for (const t of [0.2, 0.8]) { const rr = r * (0.82 + 0.18 * t) + 0.004; K.lathe(M.grain, F, [[rr, h * t - 0.012], [rr + 0.003, h * t], [rr, h * t + 0.012]], IRON, { segs: 16, flat: true }) }
     K.tube(M.grain, Array.from({ length: 7 }, (_, k) => { const q = (k / 6) * Math.PI; return put(F, Math.cos(q) * r, h + Math.sin(q) * r * 0.9, 0) }), Array(7).fill(0.005), IRON, { segs: 4 })
   },
-  // Onions or garlic plaited on a cord, or a bunch of herbs, from a hook in the ceiling.
+  // Onions or garlic plaited on a cord, a bunch of herbs or reeds, or dried fish strung by the tail, from a hook in the ceiling.
   hanging(it, M, K, room, rng) {
     const F = F0(it, it.y - it.drop)
     K.rod(M.linen, [it.x, it.y, it.z], [it.x, it.y - it.drop, it.z], 0.004, 0.004, CORD, { segs: 4, flat: true })
-    if (it.load === 'herbs') {
-      for (let s = 0; s < 9; s++) { const q = rng() * TAU, spread = 0.2 + rng() * 0.3; K.leaf(M.linen, [it.x, it.y - it.drop, it.z], norm([Math.cos(q) * spread, -1, Math.sin(q) * spread]), 0.2 + rng() * 0.08, 0.02, [Math.sin(q), 0, -Math.cos(q)], rgb(0.24 + rng() * 0.06, 0.3, 0.3)) }
+    if (it.load === 'herbs' || it.load === 'reeds') {
+      const reed = it.load === 'reeds'
+      for (let s = 0; s < 9; s++) { const q = rng() * TAU, spread = (reed ? 0.06 : 0.2) + rng() * (reed ? 0.08 : 0.3); K.leaf(M.linen, [it.x, it.y - it.drop, it.z], norm([Math.cos(q) * spread, -1, Math.sin(q) * spread]), (reed ? 0.5 : 0.2) + rng() * 0.08, reed ? 0.012 : 0.02, [Math.sin(q), 0, -Math.cos(q)], reed ? rgb(0.11 + rng() * 0.02, 0.4, 0.55) : rgb(0.24 + rng() * 0.06, 0.3, 0.3)) }
+      return
+    }
+    if (it.load === 'fish') {
+      for (let k = 0; k < 3; k++) { const q = it.yaw + k * 2.1; K.blob(M.linen, F, [Math.cos(q) * 0.05, -0.16, Math.sin(q) * 0.05], 0.025, 0.15, 0.045, rgb(0.09, 0.3 + k * 0.05, 0.42), { segs: 8, rows: 6, rough: 0.04 }) }
       return
     }
     const bulb = it.load === 'onions' ? rgb(0.08, 0.55, 0.42) : rgb(0.12, 0.15, 0.72), r = it.load === 'onions' ? 0.04 : 0.03

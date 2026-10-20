@@ -39,6 +39,13 @@ for (let s = 1; s <= SEEDS; s++) {
   const plan = planBuilding({ seed: s * 7919 + 2, kind: s % 3 === 0 ? 'longhouse' : 'inn' })
   try { houses.push(rollTownInterior({ seed: 4242, index: 2000 + s, plan, wealth: W(s), shop: 'inn' })) } catch (e) { threw++; console.log(`  inn ${s}: ${e.message}`) }
 }
+// A swamp town's houses stand on stilts (layers/towns.js REGIONS).
+for (const kind of Object.keys(KINDS)) {
+  for (let s = 1; s <= SEEDS / 4; s++) {
+    const plan = planBuilding({ seed: s * 7919, kind, stilts: true })
+    try { houses.push(rollTownInterior({ seed: 4242, index: 3000 + s, plan, wealth: W(s) })) } catch (e) { threw++; console.log(`  stilts ${kind} ${s}: ${e.message}`) }
+  }
+}
 console.log(`Town interiors: ${houses.length} houses over ${Object.keys(KINDS).length} kinds`)
 check(threw === 0, `every building rolls (${threw} threw)`)
 const every = (what, pred) => {
@@ -55,6 +62,14 @@ every(`the main room is the outside's main mass at ${S} times the size`, (r) => 
   return Math.abs(r.M.x1 - r.M.x0 - (S * m.w - 0.3)) < 0.01 && Math.abs(r.M.z1 - r.M.z0 - (S * m.d - 0.3)) < 0.01
 })
 every('the hall and any kitchen downstairs', (r) => r.rooms.filter((rm) => rm.kind === 'hall' || rm.kind === 'kitchen').every((rm) => rm.level === 0) && r.rooms.some((rm) => rm.kind === 'hall'))
+{
+  const hangs = (r) => r.items.filter((it) => it.kind === 'hanging').map((it) => it.load)
+  every('a stilt house has plank floors, its hearth on a clay pad and fish, herbs or reeds hung; a grounded one neither pad nor fish nor reeds', (r) => (r.plan.stilts
+    ? r.floor.kind === 'plank' && r.hearth.pad && hangs(r).every((l) => ['fish', 'herbs', 'reeds'].includes(l))
+    : !r.hearth.pad && hangs(r).every((l) => ['onions', 'herbs', 'garlic'].includes(l))))
+  const stilted = houses.filter((r) => r.plan.stilts).flatMap(hangs)
+  check(stilted.includes('fish') && stilted.includes('reeds'), `stilt houses hang both fish and reeds (${stilted.length} hangings)`)
+}
 every('a light in every room', (r) => r.rooms.every((rm) => r.candles.some((c) => c.room === rm.id)))
 every('a bed to sleep in', (r) => r.spots.some((s) => s.kind === 'bed'))
 {
@@ -91,7 +106,9 @@ every('a table with seats, and a hearth to cook at', (r) => r.items.some((it) =>
 {
   // design/40 House wealth: the household's means furnish the inside.
   every('a log house has log walls inside', (r) => r.plan.style !== 'log' || r.wall.kind === 'logs')
-  const poor = houses.filter((r) => r.shop === null && r.wealth < 0.3), rich = houses.filter((r) => r.shop === null && r.wealth > 0.7)
+  // Over the grounded houses, the population these shares were set on; a stilt house is boarded whatever its means.
+  const grounded = houses.filter((r) => r.shop === null && !r.plan.stilts)
+  const poor = grounded.filter((r) => r.wealth < 0.3), rich = grounded.filter((r) => r.wealth > 0.7)
   const per = (list, f) => list.reduce((n, r) => n + f(r), 0) / list.length
   const sticks = (r) => r.items.filter((it) => it.kind === 'candle' && it.holder === 'stick').length
   const cushions = (r) => r.items.filter((it) => it.kind === 'chair' && it.cushion !== null).length

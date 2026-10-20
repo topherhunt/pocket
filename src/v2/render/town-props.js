@@ -1,18 +1,21 @@
 // The towns' props (design/pocket/props/list.md): the shipped remesh ladders
 // (tools/props/gen/ship.mjs) set by the doors, round the clearing and beside
-// the hitching rails of every layers/towns.js town, as one InstancedMesh per
-// prop per drawn tier. `townPropSlots` reads the spots off today's layout and
-// stands in for the slot list layoutTown will carry (list.md Placement).
+// the hitching rails of every layers/towns.js town. `townPropSlots` reads the
+// spots off today's layout and stands in for the slot list layoutTown will
+// carry (list.md Placement).
 //
 // Each prop is stone to the walker (v2/walk.js addStone): a box of HIT times
 // its footprint from the ground to its top, so she squeezes past a corner but
 // not through the middle, and steps up onto anything under WALK.reach.
-// The ladder pops between its two drawn tiers; there is no card past them.
 
 import THREE from '../../three-instance.js'
+import { PROP_FADE_SECONDS, dissolvesOn, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '../../material.js'
+import { TRADES, toWorld } from '../layers/trades.js'
 import { boxesOverlap, TOWN } from '../layers/towns.js'
-import { loadCritterGlb } from './critters.js'
-import { createGenPropMaterial, ladderGeometries, propCull, propReach } from './gen-props.js'
+import { LOD_DEG, distAt, ladderTier, loadCritterGlb } from './critters.js'
+import { PROP_RUNGS, PROP_STEPS, createGenPropMaterial, ladderBounds, ladderGeometries } from './gen-props.js'
+import { LitterCards, cardPicture } from './litter-cards.js'
+import { PropArena } from './prop-arena.js'
 import { TOWN_BANDS } from './towns.js'
 
 // Each prop's longest side in metres (list.md Size) and how many tiers shipped: a remesh drops a tier no seal holds.
@@ -29,8 +32,47 @@ export const TOWN_PROPS = {
   'lantern-post': { size: 2.6, tiers: 3 },
   'forest-well': { size: 2.5, tiers: 2 },
   'forest-stall': { size: 3.0, tiers: 3 },
+  'swamp-stall': { size: 3.0, tiers: 2 },
+  'swamp-mooring-post': { size: 2.5, tiers: 3 },
+  'swamp-reeds': { size: 1.6, tiers: 3 },
+  'swamp-cistern': { size: 2.0, tiers: 3 },
+  'jungle-stall': { size: 3.0, tiers: 3 },
+  'jungle-torch': { size: 2.0, tiers: 3 },
+  'jungle-coconuts': { size: 1.0, tiers: 2 },
+  'jungle-hammock': { size: 3.0, tiers: 3 },
+  'desert-well': { size: 2.5, tiers: 1 },
+  'desert-stall': { size: 4.0, tiers: 3 },
+  'desert-ramada': { size: 4.0, tiers: 3 },
+  'desert-lantern': { size: 2.4, tiers: 3 },
+  'desert-rugs': { size: 1.5, tiers: 3 },
+  'desert-oxcart': { size: 3.5, tiers: 3 },
+  'canyon-horno': { size: 2.0, tiers: 1 },
+  'canyon-brazier': { size: 2.5, tiers: 3 },
+  'snow-cauldron': { size: 1.5, tiers: 3 },
+  'snow-sled': { size: 2.2, tiers: 3 },
+  'snow-hide-frame': { size: 2.5, tiers: 2 },
+  'snow-ski-rack': { size: 2.0, tiers: 3 },
+  // The trade signs take no card (the 32 pictures are the kits'): past the coarse rung they hold the coarse mesh to the town's cull.
+  'sign-tankard': { size: 2.6, tiers: 3, card: false },
+  'sign-flask': { size: 2.6, tiers: 3, card: false },
+  'sign-anvil': { size: 2.6, tiers: 3, card: false },
+  'sign-crystal': { size: 2.6, tiers: 3, card: false },
+  'sign-creature': { size: 2.6, tiers: 3, card: false },
+  // The shop benches stand indoors, drawn by render/town-interior.js through loadLadder; local +z is the side the keeper works from at the bar, the customer's at the tables.
+  'bench-inn-bar': { size: 3.0, tiers: 3, card: false },
+  'bench-alchemist': { size: 2.0, tiers: 3, card: false },
+  'bench-enchanter': { size: 1.8, tiers: 3, card: false },
+  'bench-handler-pen': { size: 4.0, tiers: 3, card: false },
 }
-const CLUTTER = ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar']
+// Each biome's kit (list.md per coast): doorstep clutter, the door piece a house may take in place of its bench, and the market's [id, count]s round the clearing.
+const KITS = {
+  forest: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'], door: null, trough: true, market: [['forest-well', 1], ['forest-stall', 1], ['lantern-post', 3], ['bench', 2], ['handcart', 1]] },
+  swamp: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]] },
+  jungle: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]] },
+  desert: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]] },
+  canyon: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['desert-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]] },
+  snow: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket'], door: 'snow-ski-rack', trough: false, market: [['snow-cauldron', 1], ['forest-stall', 1], ['lantern-post', 3], ['snow-hide-frame', 1], ['bench', 2], ['snow-sled', 1]] },
+}
 // The market ring outside the clearing's road, centre to slot: [nearest, farthest] metres.
 const MARKET = [7, 13]
 // towns.js's own SWELL_MIN, unexported: a way's drawn half-width over its nominal one at its narrowest.
@@ -39,6 +81,8 @@ const SWELL_MIN = 0.8
 const HIT = 0.65
 // Metres per side of the solids' lookup grid.
 const CELL = 8
+// Spare instances for the tier a dissolving prop is leaving; past these a change pops.
+const GHOSTS = 64
 
 function hash(...ns) {
   let h = 2166136261
@@ -63,6 +107,8 @@ function segDist(ax, az, bx, bz, x, z) {
  * work, rail, way and prop already set, on dry ground that falls little across it.
  */
 export function townPropSlots(town, { foot, ground, wet }) {
+  const kit = KITS[town.biome]
+  if (!kit) throw new Error(`townPropSlots: no kit for biome ${town.biome}`)
   const rand = hash(town.x, town.z, 4049)
   const taken = []
   const solids = [...town.buildings, ...town.works, ...town.posts].map((o) => o.box)
@@ -93,20 +139,39 @@ export function townPropSlots(town, { foot, ground, wet }) {
     return true
   }
 
-  // Doorsteps: a little cluster against the front wall to one side of the door, both sides at an inn.
+  // The smithy's sign on the ground at its front corner, where render/trades.js hangs its board.
+  for (const w of town.works) {
+    if (w.sign === undefined) continue
+    const id = `sign-${w.sign}`
+    const S = TRADES.smithy
+    const [x, z] = toWorld(w.x, w.z, w.yaw, -S.w / 2 - 0.3 - foot[id].hx, S.d / 2 + foot[id].hz + 0.2)
+    tryPut(id, x, z, w.yaw, w.box)
+  }
+
+  // Doorsteps: a shop's sign at the door's wider side, then a little cluster against the front wall to one side of the door, both sides at an inn.
+  // A stilt house's deck runs DECK_OUT past its walls a metre up, so its doorstep starts at the deck's edge.
   for (const b of town.buildings) {
     const d = b.plan.door
-    const { porch, steps } = b.plan
+    const { porch, steps, stilts } = b.plan
     const hw = Math.max(d.width, porch ? porch.width : 0, steps ? steps.width : 0) / 2
-    const front = b.plan.masses.reduce((z, m) => Math.max(z, m.cz + m.d / 2), -Infinity)
+    const front = b.plan.masses.reduce((z, m) => Math.max(z, m.cz + m.d / 2), -Infinity) + (stilts ? stilts.out : 0)
     const c = Math.cos(b.yaw), s = Math.sin(b.yaw)
     const at = (lx, lz) => [b.x + lx * c + lz * s, b.z - lx * s + lz * c]
+    // Each side's first free offset out from the door.
+    const start = { [1]: hw + 0.4, [-1]: hw + 0.4 }
+    if (b.sign !== undefined) {
+      const id = `sign-${b.sign}`
+      const side = d.x > 0 ? -1 : 1
+      const { hx, hz } = foot[id]
+      const [x, z] = at(d.x + side * (hw + 0.3 + hx), front + hz + 0.3)
+      if (tryPut(id, x, z, b.yaw, b.box)) start[side] += 2 * hx + 0.2
+    }
     const sides = b.kind === 'inn' ? [1, -1] : [rand() < 0.5 ? 1 : -1]
     for (const side of sides) {
-      let lx = d.x + side * (hw + 0.4)
+      let lx = d.x + side * start[side]
       const n = b.kind === 'inn' ? 3 : 1 + Math.floor(rand() * 3)
       for (let k = 0; k < n; k++) {
-        const id = b.kind === 'inn' && k < 2 ? 'barrel' : CLUTTER[Math.floor(rand() * CLUTTER.length)]
+        const id = b.kind === 'inn' && k < 2 ? 'barrel' : kit.clutter[Math.floor(rand() * kit.clutter.length)]
         const { hx, hz } = foot[id]
         const yaw = b.yaw + (rand() - 0.5) * 1.2
         const half = Math.max(hx, hz)
@@ -116,15 +181,16 @@ export function townPropSlots(town, { foot, ground, wet }) {
     }
     if (b.kind !== 'hut' && rand() < 0.5) {
       const side = -sides[0]
-      const { hx } = foot.bench
-      const [x, z] = at(d.x + side * (hw + 0.5 + hx), front + foot.bench.hz + 0.15)
-      tryPut('bench', x, z, b.yaw, b.box)
+      const id = kit.door && rand() < 0.5 ? kit.door : 'bench'
+      const { hx, hz } = foot[id]
+      const [x, z] = at(d.x + side * (start[side] + 0.1 + hx), front + hz + 0.15)
+      tryPut(id, x, z, b.yaw, b.box)
     }
   }
 
-  // The market: a well, a stall or two, benches and lantern posts round the clearing, each facing the hearth.
-  const market = [['forest-well', 1], ['forest-stall', 1 + (town.buildings.length > 12 ? 1 : 0)], ['lantern-post', 3], ['bench', 2], ['handcart', 1]]
-  for (const [id, n] of market) {
+  // The market round the clearing, each piece facing the hearth; a big town takes a second stall.
+  const big = town.buildings.length > 12
+  for (const [id, n] of kit.market.map(([id, n]) => [id, n + (big && id.endsWith('-stall') ? 1 : 0)])) {
     let placed = 0
     for (let tries = 0; tries < 40 && placed < n; tries++) {
       const a = rand() * Math.PI * 2
@@ -136,7 +202,7 @@ export function townPropSlots(town, { foot, ground, wet }) {
   }
 
   // A trough at one end of each hitching rail, along it.
-  for (const p of town.posts) {
+  for (const p of kit.trough ? town.posts : []) {
     const [[ax, az], [bx, bz]] = p.rail
     const len = Math.hypot(bx - ax, bz - az)
     const ux = (bx - ax) / len, uz = (bz - az) / len
@@ -148,8 +214,8 @@ export function townPropSlots(town, { foot, ground, wet }) {
   return out
 }
 
-/** One prop's drawn ladder: its finest tier and its coarsest, each on its own map, scaled so the longest side is `size`. */
-async function loadLadder(id, { size, tiers }) {
+/** One prop's mesh tiers (its finest shipped and its coarsest, each on its own map), scaled so the longest side is `size`. */
+export async function loadLadder(id, { size, tiers } = TOWN_PROPS[id]) {
   const url = (k) => `gen-props/${id}-lod${k}.glb`
   const fine = await loadCritterGlb(url(1))
   const coarse = await loadCritterGlb(url(tiers), { origin: fine.origin })
@@ -165,15 +231,26 @@ async function loadLadder(id, { size, tiers }) {
   return {
     geometries,
     maps: [fine.map, coarse.map],
+    bounds: ladderBounds(geometries[0]),
     // The slot box is centred on the origin, which loadCritterGlb set at the box centre.
     foot: { hx: Math.max(-box.min.x, box.max.x), hz: Math.max(-box.min.z, box.max.z), h: box.max.y },
   }
 }
 
+/**
+ * Every town's props as one PropArena over the prop rungs (gen-props.js
+ * PROP_STEPS): fine mesh, coarse mesh, then a spun card on a LitterCards of
+ * the towns' own (the shared one's 32 pictures are mostly spoken for). A tier
+ * change dithers the two tiers past each other, and a prop crossing its cull
+ * dithers in or out alone: bones.js `_crossFade`, the same fade slot.
+ */
 export class TownProps {
   /** `towns` is planTowns' list, `field.heightAt` the live ground, `layers` the authored layers (water and rivers). */
   static async create(scene, { towns, field, layers }) {
-    const ids = Object.keys(TOWN_PROPS)
+    const kits = [...new Set(towns.map((t) => t.biome))].map((b) => KITS[b])
+    const signs = towns.flatMap((t) => [...t.buildings, ...t.works]).filter((o) => o.sign !== undefined).map((o) => `sign-${o.sign}`)
+    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough']), ...signs])
+    const ids = Object.keys(TOWN_PROPS).filter((id) => used.has(id))
     const ladders = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadLadder(id, TOWN_PROPS[id])])))
     return new TownProps(scene, { towns, field, layers, ladders })
   }
@@ -187,16 +264,16 @@ export class TownProps {
       const river = layers.paths.nearest(x, z, 'river')
       return river !== null && river.dist < river.halfWidth * 3 + 4
     }
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1)
-    this.towns = towns.map((t) => ({
-      x: t.x, z: t.z, radius: t.radius,
-      slots: townPropSlots(t, { foot, ground, wet }).map((s) => ({
-        ...s,
-        matrix: m.compose(new THREE.Vector3(s.x, s.y, s.z), q.setFromAxisAngle(up, s.yaw), one).clone(),
-      })),
-    }))
+    this.ids = Object.keys(ladders)
+    const picks = this.ids.map((id) => ladders[id])
+    const variantOf = Object.fromEntries(this.ids.map((id, v) => [id, v]))
+    this.towns = towns.map((t) => ({ x: t.x, z: t.z, radius: t.radius, live: false, slots: townPropSlots(t, { foot, ground, wet }) }))
+    const slots = this.towns.flatMap((t) => t.slots)
+    const counts = new Array(this.ids.length).fill(0)
+    for (const s of slots) counts[variantOf[s.id]]++
+
     this.grid = new Map()
-    for (const t of this.towns) for (const s of t.slots) {
+    for (const s of slots) {
       const { hx, hz, h } = foot[s.id]
       const solid = { x: s.x, z: s.z, c: Math.cos(s.yaw), s: Math.sin(s.yaw), hx: hx * HIT, hz: hz * HIT, y0: s.y, y1: s.y + h }
       const r = Math.hypot(solid.hx, solid.hz)
@@ -209,37 +286,61 @@ export class TownProps {
       }
     }
     this._span = new Float64Array(2)
-    const counts = {}
-    for (const t of this.towns) for (const s of t.slots) counts[s.id] = (counts[s.id] ?? 0) + 1
+
+    const pool = slots.length + GHOSTS
+    this.cards = new LitterCards(pool)
+    this.carded = this.ids.map((id) => TOWN_PROPS[id].card !== false)
+    // A card-less kind's picture is never drawn; 0 fills its layer shift.
+    this.picture = picks.map((l, v) => (this.carded[v] ? this.cards.addPicture(cardPicture('spun', l.bounds)) : 0))
+    this.bounds = picks.map((l) => l.bounds)
+    this.fineMaps = picks.map((l) => l.maps[0])
+    const nv = this.ids.length
+    this.cardTier = 2
+    // Any one kind may be all near at once; the ghosts may all be one kind too.
+    const cap = Math.max(...counts) + GHOSTS
+    this.arena = new PropArena(
+      pool,
+      [0, 1].map((t) => ({ geometries: picks.map((l) => l.geometries[t]) })),
+      [cap, cap],
+      (t, v) => {
+        const m = createGenPropMaterial()
+        m.map = picks[v].maps[t]
+        return m
+      },
+      'v2-town-props',
+      { cards: this.cards.meshes, cardBase: this.cardTier * nv }
+    )
+    this.tierIds = [0, 1, 2].map((t) => this.ids.map((_id, v) => (t < this.cardTier ? t * nv + v : this.cardTier * nv)))
+    this.materials = [...new Set(this.arena.meshes.map((m) => m.material))]
+
+    // Slot i of `this.slots` is arena instance i; the ghosts follow.
+    this.slots = slots
+    this.variant = Uint16Array.from(slots, (s) => variantOf[s.id])
+    this.size = Float32Array.from(slots, (s) => TOWN_PROPS[s.id].size)
+    this.tierAt = new Int8Array(pool).fill(-1)
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3()
+    slots.forEach((s, i) => {
+      this.arena.addInstance(this.tierIds[0][this.variant[i]])
+      this.arena.setMatrixAt(i, m.compose(p.set(s.x, s.y, s.z), q.setFromAxisAngle(up, s.yaw), one))
+      this.arena.setLayerShiftAt(i, this.picture[this.variant[i]])
+    })
+    this.free = []
+    for (let k = 0; k < GHOSTS; k++) this.free.push(this.arena.addInstance(this.tierIds[0][0]))
+    // Dissolves in flight: { i, ghost, start, out } -- a ghost holding the tier `i` left, or (`out`) `i` itself dithering away before it hides. `fadeAt[i]` is its index.
+    this.fades = []
+    this.fadeAt = new Int32Array(pool).fill(-1)
+    this._m = new THREE.Matrix4()
+
     this.group = new THREE.Group()
     this.group.name = 'town-props'
-    this.kinds = {}
-    for (const [id, l] of Object.entries(ladders)) {
-      // A town's worth at most can be near at once; every town's is the safe cap.
-      const cap = Math.max(1, counts[id] ?? 0)
-      const size = TOWN_PROPS[id].size
-      const meshes = l.geometries.map((g, k) => {
-        const material = createGenPropMaterial()
-        material.map = l.maps[k]
-        const mesh = new THREE.InstancedMesh(g, material, cap)
-        g.setAttribute('aPropFade', new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(1), 1))
-        mesh.count = 0
-        mesh.frustumCulled = false
-        mesh.name = `town-prop-${id}-${k === 0 ? 'fine' : 'coarse'}`
-        this.group.add(mesh)
-        return mesh
-      })
-      this.kinds[id] = { meshes, near: Math.max(propReach(size, 1), 12), cull: Math.min(propCull(size), TOWN_BANDS.mid) }
-    }
+    this.group.add(this.arena, this.cards.group)
     scene.add(this.group)
-    this.last = null
   }
 
   get stats() {
-    let slots = 0, drawn = 0
-    for (const t of this.towns) slots += t.slots.length
-    for (const k of Object.values(this.kinds)) for (const mesh of k.meshes) drawn += mesh.count
-    return { slots, drawn }
+    let drawn = 0
+    for (let i = 0; i < this.slots.length; i++) if (this.tierAt[i] >= 0) drawn++
+    return { slots: this.slots.length, drawn, fading: this.fades.length, cards: this.cards.stats.used }
   }
 
   setShown(on) {
@@ -268,31 +369,112 @@ export class TownProps {
     return n ? this._span[1] : -Infinity
   }
 
-  /** Re-seats the instances when the head has moved a metre since the last time. */
+  /** Each prop of every town near (x, z) to its rung by distance, dissolving across each change. Every frame. */
   update(x, z) {
-    if (this.last && Math.hypot(x - this.last[0], z - this.last[1]) < 1) return
-    this.last = [x, z]
-    for (const k of Object.values(this.kinds)) for (const mesh of k.meshes) mesh.count = 0
+    const now = getPropClock()
+    this._sweep(now)
+    let i = 0
     for (const t of this.towns) {
-      if (Math.hypot(t.x - x, t.z - z) > t.radius + TOWN_BANDS.mid) continue
-      for (const s of t.slots) {
-        const kind = this.kinds[s.id]
-        const d = Math.hypot(s.x - x, s.z - z)
-        if (d > kind.cull) continue
-        const mesh = kind.meshes[d < kind.near ? 0 : 1]
-        mesh.setMatrixAt(mesh.count++, s.matrix)
+      const n = t.slots.length
+      const near = Math.hypot(t.x - x, t.z - z) <= t.radius + TOWN_BANDS.mid
+      if (!near) {
+        if (t.live) for (let k = i; k < i + n; k++) if (this.tierAt[k] >= 0) this._retire(k, now)
+        t.live = false
+        i += n
+        continue
       }
+      t.live = true
+      for (let k = i; k < i + n; k++) {
+        const s = this.slots[k]
+        const d = Math.hypot(s.x - x, s.z - z)
+        const cur = this.tierAt[k]
+        let tier = ladderTier(distAt(this.size[k], LOD_DEG), PROP_STEPS, PROP_RUNGS, d, cur)
+        if (d > TOWN_BANDS.mid) tier = PROP_RUNGS
+        else if (tier >= this.cardTier && !this.carded[this.variant[k]]) tier = this.cardTier - 1
+        if (tier === cur || (tier === PROP_RUNGS && cur < 0)) continue
+        if (tier === PROP_RUNGS) this._retire(k, now)
+        else this._enter(k, cur, tier, now)
+      }
+      i += n
     }
-    for (const k of Object.values(this.kinds)) for (const mesh of k.meshes) mesh.instanceMatrix.needsUpdate = true
+  }
+
+  // Instance k to `tier` from `cur` (-1 hidden): a ghost dissolves out of the old tier, or k dissolves in from nothing.
+  _enter(k, cur, tier, now) {
+    const running = this.fadeAt[k]
+    if (running >= 0) this._end(running)
+    const v = this.variant[k]
+    this.tierAt[k] = tier
+    this.arena.setGeometryIdAt(k, this.tierIds[tier][v])
+    this.arena.setVisibleAt(k, true)
+    if (!dissolvesOn()) return
+    if (cur >= 0) {
+      if (!this.free.length) return
+      const ghost = this.free.pop()
+      this.arena.setMatrixAt(ghost, this.arena.getMatrixAt(k, this._m))
+      this.arena.setLayerShiftAt(ghost, this.picture[v])
+      this.arena.setGeometryIdAt(ghost, this.tierIds[cur][v])
+      this.arena.setVisibleAt(ghost, true)
+      setPropFadeTimerAt(this.arena, ghost, now, false)
+      this._push({ i: k, ghost, start: now, out: false })
+    } else this._push({ i: k, ghost: -1, start: now, out: false })
+    setPropFadeTimerAt(this.arena, k, now, true)
+  }
+
+  // Instance k past its cull: dissolved out, then hidden by the sweep.
+  _retire(k, now) {
+    const running = this.fadeAt[k]
+    if (running >= 0) this._end(running)
+    this.tierAt[k] = -1
+    if (!dissolvesOn()) return this.arena.setVisibleAt(k, false)
+    setPropFadeTimerAt(this.arena, k, now, false)
+    this._push({ i: k, ghost: -1, start: now, out: true })
+  }
+
+  _push(f) {
+    this.fadeAt[f.i] = this.fades.length
+    this.fades.push(f)
+  }
+
+  // Finish fade j: its ghost back to the pool, its instance solid or (faded out) hidden.
+  _end(j) {
+    const f = this.fades[j]
+    if (f.ghost >= 0) {
+      this.arena.setVisibleAt(f.ghost, false)
+      this.free.push(f.ghost)
+    }
+    if (f.out) this.arena.setVisibleAt(f.i, false)
+    setPropSolidAt(this.arena, f.i)
+    this.fadeAt[f.i] = -1
+    const last = this.fades.pop()
+    if (j < this.fades.length) {
+      this.fades[j] = last
+      this.fadeAt[last.i] = j
+    }
+  }
+
+  // Every fade whose window is up, a wrapped clock's included.
+  _sweep(now) {
+    let j = 0
+    while (j < this.fades.length) {
+      const age = now - this.fades[j].start
+      if (age >= PROP_FADE_SECONDS || age < 0) this._end(j)
+      else j++
+    }
+  }
+
+  /** Photographs each prop's fine tier for its card. Once, with the renderer, at boot; until then a far prop draws nothing. */
+  bakeCards(renderer) {
+    this.ids.forEach((_id, v) => this.carded[v] && this.cards.bake(renderer, this.picture[v], this.arena.meshes[v].geometry, this.fineMaps[v], this.bounds[v], 'spun'))
   }
 
   dispose() {
     this.group.removeFromParent()
-    for (const k of Object.values(this.kinds)) for (const mesh of k.meshes) {
-      mesh.geometry.dispose()
-      mesh.material.map.dispose()
-      mesh.material.dispose()
-      mesh.dispose()
+    this.arena.dispose()
+    for (const m of this.materials) {
+      m.map.dispose()
+      m.dispose()
     }
+    this.cards.dispose()
   }
 }

@@ -283,6 +283,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
-    "lie"
+    "lie",
+    "attack",
+    "flinch"
   ]
 }

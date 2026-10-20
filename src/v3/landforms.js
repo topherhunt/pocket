@@ -128,18 +128,18 @@ function steepest(f, n, rise) {
   }
 }
 
-/** Each class's share of the ground, tent-blurred over `blend` metres on an 8 m grid and read bilinearly at a texel. */
-function shares(ground, n, cell, blend) {
+/** Each of `classes`' ([name, k]) share of the ground, tent-blurred over `blend` metres on an 8 m grid and read bilinearly at a texel. */
+export function shares(ground, n, cell, blend, classes = SHAPED()) {
   const step = Math.max(1, Math.round(8 / cell))
   if ((n - 1) % step !== 0) throw new Error(`landforms: a ${n}^2 grid does not divide into steps of ${step} texels`)
   const m = (n - 1) / step + 1
   const r = Math.max(1, Math.round(blend / (2 * step * cell)))
-  const grids = SHAPED().map(([, k]) => {
+  const grids = classes.map(([, k]) => {
     const g = new Float32Array(m * m)
     for (let J = 0; J < m; J++) for (let I = 0; I < m; I++) g[J * m + I] = ground[J * step * n + I * step] === k ? 1 : 0
     return boxBlur(boxBlur(g, m, r), m, r)
   })
-  const byClass = new Map(SHAPED().map(([, k], s) => [k, grids[s]]))
+  const byClass = new Map(classes.map(([, k], s) => [k, grids[s]]))
   return {
     at(k, i, j) {
       const g = byClass.get(k)
@@ -317,7 +317,7 @@ function jungleOp(H, n, cell, seed, S, valley, half) {
 }
 
 /** A jittered grid of `spacing` metres: `scatter(...)(x, z, each)` calls each(px, pz, r1, r2) for the point in the cell under (x, z) and its eight neighbours, two uniform draws riding with each point. */
-function scatter(salt, spacing, half) {
+export function scatter(salt, spacing, half) {
   const g = Math.ceil((2 * half) / spacing) + 2
   const pts = new Float32Array(g * g * 4)
   for (let k = 0; k < g * g; k++) {

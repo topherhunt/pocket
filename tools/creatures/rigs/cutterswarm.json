@@ -52,7 +52,9 @@
   "clips": [
     "drift",
     "pulse",
-    "stalk/sway"
+    "stalk/sway",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 91,

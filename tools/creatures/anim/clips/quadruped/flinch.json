@@ -1,0 +1,12 @@
+{
+  "kind": "pose",
+  "note": "Generic battle flinch: struck, the body ducks and jerks back over planted feet, the head snaps up and aside, and it settles. Ducking first is what buys the recoil its reach: many rigs stand on near-straight legs, and any rise, nose-up pitch or roll without it floats a foot. Starts and ends at rest.",
+  "samples": 24,
+  "crouch": 0.03,
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.1, "pose": { "root": { "lift": -0.045, "fore": -0.02, "pitch": -0.025, "roll": 0.025 }, "spine": { "pitch": 0.05 }, "head": { "pitch": -0.4, "yaw": 0.35 }, "tail": { "pitch": 0.3 } } },
+    { "t": 0.3, "pose": { "root": { "lift": -0.025, "fore": -0.01 }, "head": { "pitch": -0.12, "yaw": 0.15 }, "tail": { "pitch": 0.15 } } },
+    { "t": 0.65, "pose": {} }
+  ]
+}

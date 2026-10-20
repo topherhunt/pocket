@@ -12,9 +12,8 @@ import { Heightmap } from '../src/v2/height/heightmap.js'
 import { V2Height } from '../src/v2/height/field.js'
 import { RELIEF_SHIPPED } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
-import { planTowns } from '../src/v2/layers/towns.js'
-import { nameTowns } from '../src/v2/layers/names.js'
-import { ROAD, STONE_BRIDGE, planRoads } from '../src/v2/layers/roads.js'
+import { planTownsAndRoads } from '../src/v2/layers/world-plan.js'
+import { ROAD, STONE_BRIDGE } from '../src/v2/layers/roads.js'
 import { Heap } from '../src/v2/layers/route.js'
 import { footprint } from '../src/v2/layers/water-bodies.js'
 import { BRIDGE_BANDS, Bridges } from '../src/v2/render/bridges.js'
@@ -37,11 +36,12 @@ const field = new V2Height({ heightmap: hm, layers: new Layers(), seed: SEED, re
 field.setLayers(layers)
 const ground = (x, z) => hm.sample(x, z)
 const surface = (x, z) => field.heightAt(x, z)
-const { towns, records: townRecords } = planTowns({ ground, surface, layers, seed: SEED, keepClear: [{ x: -320, z: 1367, r: 0 }] })
-layers.addGenerated(townRecords)
+const keepClear = [{ x: -320, z: 1367, r: 0 }]
+const t0 = performance.now()
+const { townPlan: { towns }, roadPlan: plan } = planTownsAndRoads({ ground, surface, layers, seed: SEED, keepClear })
+const ms = performance.now() - t0
 
 // --- names ---
-nameTowns(towns, { ground, layers, seed: SEED })
 const names = towns.map((t) => t.name)
 check(new Set(names).size === names.length, 'every town has a unique name', `${names.length} names`)
 check(names.every((n) => /^[A-ZÅÄÖØÆ][a-zåäöøæ]{3,}$/.test(n)), 'every name is one capitalised word', names.filter((n) => !/^[A-ZÅÄÖØÆ][a-zåäöøæ]{3,}$/.test(n)).join(', '))
@@ -49,11 +49,13 @@ const featured = towns.filter((t) => t.features[0] !== 'plain').length
 check(featured > towns.length / 2, 'most names draw on a nearby feature', `${featured} of ${towns.length}`)
 
 // --- plan ---
-const t0 = performance.now()
-const plan = planRoads({ towns, ground, surface, layers, seed: SEED })
-const ms = performance.now() - t0
-check(ms < 2500, 'planning costs under 2.5 s of boot', `${ms.toFixed(0)} ms`)
-const again = planRoads({ towns, ground, surface, layers, seed: SEED })
+check(ms < 5500, 'planning towns and roads costs under 5.5 s of boot', `${ms.toFixed(0)} ms`)
+const again = (() => {
+  const l = Layers.deserialize(doc)
+  const f = new V2Height({ heightmap: hm, layers: new Layers(), seed: SEED, relief: RELIEF_SHIPPED })
+  f.setLayers(l)
+  return planTownsAndRoads({ ground, surface: (x, z) => f.heightAt(x, z), layers: l, seed: SEED, keepClear }).roadPlan
+})()
 check(JSON.stringify(again.records) === JSON.stringify(plan.records), 'a second plan is identical to the bit')
 const { records, ways, nodes, bridges, signs, failed } = plan
 
@@ -116,8 +118,8 @@ check(worst <= 0.25, 'no stretch of road climbs steeper than 1 in 4', `worst seg
 check(wet === 0, 'no road point stands in a river or lake', `${wet} wet`)
 check(drowned === 0, 'no road centre stands under or within 0.3 m of lake water, read every 2 m against the highest lake plane over it', `${drowned} samples${drowned ? `, first at ${drownAt}` : ''}`)
 check(straightest >= 6, 'no road 150 m or longer runs straight', `least wander ${straightest.toFixed(1)} m (${straightId})`)
-check(deepest <= 2, 'no road centre sinks more than 2 m under the ground, read every 2 m, but within 30 m of a town stub it meets', `deepest ${deepest.toFixed(2)} m at ${deepAt}`)
-// Forks: the directions each road leaves a node in, read 20 m out, and a port's stub.
+check(deepest <= 2, 'no road centre sinks more than 2 m under the ground, read every 2 m, but within 30 m of a clearing it meets', `deepest ${deepest.toFixed(2)} m at ${deepAt}`)
+// Forks: the directions each road leaves a node in, read 20 m out, and a port's way in to its town.
 const wayById = new Map(ways.map((w) => [w.id, w]))
 const leaving = (n, w) => {
   if (!w.pts) { const o = nodes[w.a === n.id ? w.b : w.a]; return Math.atan2(o.z - n.z, o.x - n.x) }
@@ -130,7 +132,7 @@ let sharpest = Math.PI
 let sharpAt = ''
 for (const n of nodes) {
   const dirs = n.ways.map((id) => leaving(n, wayById.get(id)))
-  if (n.port) { const stub = towns[n.town].roads[n.port.stub]; const p = stub.at(-3) ?? stub[0]; dirs.push(Math.atan2(p[2] - n.z, p[0] - n.x)) }
+  if (n.port) dirs.push(Math.atan2(towns[n.town].z - n.z, towns[n.town].x - n.x))
   for (let i = 0; i < dirs.length; i++) for (let j = i + 1; j < dirs.length; j++) {
     const a = Math.abs(((dirs[i] - dirs[j] + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)
     if (a < sharpest) { sharpest = a; sharpAt = `(${n.x.toFixed(0)}, ${n.z.toFixed(0)})` }
@@ -218,7 +220,6 @@ const forkNodes = nodes.filter((n) => !n.port && n.town < 0 && n.bank === null &
 const crowded = forkNodes.filter((f) => forkNodes.some((g) => g !== f && Math.hypot(g.x - f.x, g.z - f.z) < 60)).length
 check(crowded < forkNodes.length / 4, 'under a quarter of forks stand within 60 m of another', `${crowded} of ${forkNodes.length}`)
 check(records.every((r) => /^road\d/.test(r.id)) && new Set(records.map((r) => r.id)).size === records.length, 'every road record carries a unique generated id')
-layers.addGenerated(records)
 check(layers.serialize({ authored: true }).roads.length === 0, 'a save drops every generated road')
 
 // --- bridges ---

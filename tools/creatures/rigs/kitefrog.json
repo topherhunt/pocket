@@ -18,7 +18,7 @@
     { "name": "WingMid.L", "parent": "WingUpper.L", "at": [-0.12, 0.2, -0.38], "mirror": true },
     { "name": "WingTip.L", "parent": "WingMid.L", "at": [-0.2, 0.1, -0.5], "tip": [-0.22, 0.05, -0.52], "mirror": true }
   ],
-  "clips": ["idle", "walk", "alert", "wyvern/fly", "flyer/glide"],
+  "clips": ["idle", "walk", "alert", "wyvern/fly", "flyer/glide", "attack", "flinch"],
   "frame": {
     "yaw": 90,
     "shift": [0.0014, 0.2112, -0.0189]
@@ -36,6 +36,9 @@
     { "id": "wingLeft", "side": 1, "chain": ["WingUpper.L", "WingMid.L", "WingTip.L"], "mirror": "wingRight" }
   ],
   "clipTweaks": {
-    "walk": { "crouch": 0.08, "stride": 0.4 }
+    "walk": {
+      "crouch": 0.1,
+      "stride": 0.35
+    }
   }
 }

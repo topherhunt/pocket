@@ -264,11 +264,14 @@
     "walk",
     "run",
     "alert",
-    "lie"
+    "lie",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "idle": {
-      "crouch": 0
+      "crouch": 0,
+      "bodyBob": 0.002
     },
     "alert": {
       "crouch": 0
@@ -279,13 +282,13 @@
     },
     "run": {
       "stride": 0.4,
-      "crouch": 0.08
+      "crouch": 0.1
     }
   },
   "extraClips": {
     "lie": {
       "kind": "pose",
-      "note": "Brookrunner lies low: root lift scaled to its 0.36 m hip height from the quadruped library lie, raised 8 mm to clear the belly.",
+      "note": "Brookrunner lies low: root lift scaled to its 0.36 m hip, front legs tucked under with lift 0.25, hind legs folded short.",
       "samples": 52,
       "limits": {
         "hipLimit": 1.6,
@@ -305,8 +308,8 @@
           "t": 0.8,
           "pose": {
             "root": {
-              "lift": -0.094,
-              "pitch": 0.15
+              "lift": -0.065,
+              "pitch": 0
             },
             "head": {
               "pitch": 0.25
@@ -316,22 +319,22 @@
             },
             "legs": {
               "frontLeft": {
-                "under": 1,
+                "under": 0,
                 "fore": -0.1,
-                "lift": 0.05
+                "lift": 0.25
               },
               "frontRight": {
-                "under": 1,
+                "under": 0,
                 "fore": -0.1,
-                "lift": 0.05
+                "lift": 0.25
               },
               "hindLeft": {
-                "fore": 0.08,
+                "fore": 0.1,
                 "lift": 0.02,
                 "ground": 0.3
               },
               "hindRight": {
-                "fore": 0.08,
+                "fore": 0.1,
                 "lift": 0.02,
                 "ground": 0.3
               }
@@ -342,7 +345,7 @@
           "t": 1.8,
           "pose": {
             "root": {
-              "lift": -0.261
+              "lift": -0.251
             },
             "spine": {
               "pitch": 0.05
@@ -356,24 +359,24 @@
             },
             "legs": {
               "frontLeft": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "under": 0,
+                "fore": -0.1,
+                "lift": 0.25
               },
               "frontRight": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "under": 0,
+                "fore": -0.1,
+                "lift": 0.25
               },
               "hindLeft": {
-                "fore": 0.3,
-                "lat": 0.12,
-                "ground": 1
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 0.8
               },
               "hindRight": {
-                "fore": 0.3,
-                "lat": -0.12,
-                "ground": 1
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 0.8
               }
             }
           }
@@ -382,7 +385,7 @@
           "t": 3.6,
           "pose": {
             "root": {
-              "lift": -0.261
+              "lift": -0.251
             },
             "spine": {
               "pitch": 0.05
@@ -396,24 +399,24 @@
             },
             "legs": {
               "frontLeft": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "under": 0,
+                "fore": -0.1,
+                "lift": 0.25
               },
               "frontRight": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
+                "under": 0,
+                "fore": -0.1,
+                "lift": 0.25
               },
               "hindLeft": {
-                "fore": 0.3,
-                "lat": 0.12,
-                "ground": 1
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 0.8
               },
               "hindRight": {
-                "fore": 0.3,
-                "lat": -0.12,
-                "ground": 1
+                "fore": 0.1,
+                "lat": 0.06,
+                "ground": 0.8
               }
             }
           }
@@ -422,8 +425,8 @@
           "t": 4.5,
           "pose": {
             "root": {
-              "lift": -0.094,
-              "pitch": 0.15
+              "lift": -0.065,
+              "pitch": 0
             },
             "head": {
               "pitch": 0.25
@@ -433,22 +436,22 @@
             },
             "legs": {
               "frontLeft": {
-                "under": 1,
+                "under": 0,
                 "fore": -0.1,
-                "lift": 0.05
+                "lift": 0.25
               },
               "frontRight": {
-                "under": 1,
+                "under": 0,
                 "fore": -0.1,
-                "lift": 0.05
+                "lift": 0.25
               },
               "hindLeft": {
-                "fore": 0.08,
+                "fore": 0.1,
                 "lift": 0.02,
                 "ground": 0.3
               },
               "hindRight": {
-                "fore": 0.08,
+                "fore": 0.1,
                 "lift": 0.02,
                 "ground": 0.3
               }

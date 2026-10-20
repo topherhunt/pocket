@@ -209,7 +209,9 @@
     "walk",
     "run",
     "alert",
-    "dig"
+    "dig",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 91.5,

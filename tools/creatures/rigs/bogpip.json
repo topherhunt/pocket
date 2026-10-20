@@ -15,7 +15,7 @@
     { "name": "HindHock.L", "parent": "HindKnee.L", "at": [-0.1, 0.04, -0.32], "mirror": true },
     { "name": "HindFoot.L", "parent": "HindHock.L", "at": [-0.04, 0.02, -0.34], "tip": [0.02, 0, -0.34], "mirror": true }
   ],
-  "clips": ["idle", "sit", "hop", "alert"],
+  "clips": ["idle", "sit", "hop", "alert", "attack", "flinch"],
   "frame": {
     "yaw": 0.5,
     "shift": [

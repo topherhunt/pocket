@@ -1,7 +1,7 @@
 /**
  * A flora mesh-source image (design/pocket/art/flora-mesh/<id>.jpg) to remeshed LOD tiers.
  *
- *   node --env-file=.env tools/trees/flora-mesh.mjs trellis <ids...>   (paid, ~$0.04 each)
+ *   node --env-file=.env tools/trees/flora-mesh.mjs trellis <ids...>   (paid, ~$0.02 each)
  *   node tools/trees/flora-mesh.mjs remesh <ids...>                    (local, one Blender at a time)
  *
  * Works in the creature workspace as tools/creatures/work/flora-<id>/, so the bench and its LOD
@@ -20,6 +20,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const MANIFEST = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/concept/flora-mesh.json'), 'utf8'))
 // Dense source, per design/43-remesh.md "Source density".
 const TRELLIS_SETTINGS = { decimationTarget: 300000, textureSize: 2048 }
+// Per manifest `slot`, the budgets in design/pocket/flora/species.md "Routes".
+const SLOTS = { canopy: { tiers: [4000, 2000, 1000], tex: 1024 }, small: { tiers: [2000, 1000, 500], tex: 512 } }
 
 /** The manifest image as the picked candidate; found again by its prompt on a rerun. */
 function stageSource(img, work) {
@@ -42,10 +44,12 @@ async function trellis(img, work) {
 
 function remesh(img, work) {
   // A tier no seal can collapse cleanly is dropped, keeping the coarser-budget tiers above it.
-  let tiers = [2000, 1000, 500]
+  const slot = SLOTS[img.slot]
+  if (!slot) throw new Error(`${img.id}: slot must be one of ${Object.keys(SLOTS)}, got ${img.slot}`)
+  let tiers = slot.tiers
   for (;;) {
     try {
-      const r = remeshCreature(work, { tiers })
+      const r = remeshCreature(work, { tiers, tex: slot.tex })
       console.log(`ok   ${img.id}  ${r.tiers.map((t, i) => `${t.tris}@${t.sealRes}/x${t.selfIntersections} ${r.saved[i].file}`).join('  ')}`)
       return
     } catch (e) {

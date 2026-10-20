@@ -107,6 +107,19 @@ export function buildClip(id, name) {
   return { ...baked, stats: diagnose(solved), spec, map }
 }
 
+/** The foot faults check-anim fails a rigged creature's clip on; `rig-kit clips` prints the same list. */
+export function footFaults(spec, stats) {
+  const mm = (v) => `${(v * 1000).toFixed(1)}mm`
+  const bad = []
+  // A pose may scoot a foot on purpose (a sit draws the hind paws forward); a gait may not.
+  if (stats.stanceSlide > (spec.kind === 'pose' ? 0.015 : 0.003)) bad.push(`SLIDE ${mm(stats.stanceSlide)}`)
+  if (stats.ikStance > 0.003) bad.push(`IK ${mm(stats.ikStance)}`)
+  if (spec.floor !== false && stats.penetration > 0.002) bad.push(`SINK ${mm(stats.penetration)}`)
+  if (stats.stanceFloat > 0.006) bad.push(`FLOAT ${mm(stats.stanceFloat)}`)
+  if (spec.loops !== false && stats.loopGap > 1e-3) bad.push(`NO-LOOP ${(stats.loopGap * 180 / Math.PI).toFixed(2)}deg`)
+  return bad
+}
+
 /** Render a contact sheet beside the clip, for judging it by eye. */
 export function renderSheet(id, name, view = 'side', frames = 8) {
   const dir = workDir(id)

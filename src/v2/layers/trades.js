@@ -26,6 +26,8 @@ export const TRADES = {
   shed: { w: 3.2, d: 2.4, range: 0.8 },
   // The chopping stump `stump` m out from the pile's middle, the woodcutter `stand` m further out.
   woodpile: { w: 2.6, d: 1.0, stump: 1.4, stand: 0.65 },
+  // The creature handler's pen yard: clear ground `gap` m off a side or the back of their house, falling at most `range`. Its fence and pen are props' (gen-props bench-handler-pen).
+  pen: { w: 4, d: 4, gap: 0.8, range: 0.8 },
 }
 
 export const SMITHY_ANVILS = [[[-1.3, 0.6]], [[-1.6, 0.6], [1.5, 0.9]]]

@@ -25,7 +25,7 @@
   "wings": [
     { "id": "wingLeft", "side": 1, "chain": ["WingUpper.L", "WingMid.L", "WingTip.L"], "mirror": "wingRight" }
   ],
-  "clips": ["idle", "eat", "flyer/hover", "flyer/fly"],
+  "clips": ["idle", "eat", "flyer/hover", "flyer/fly", "attack", "flinch"],
   "frame": {
     "yaw": 90,
     "shift": [-0.0017, 0.3661, 0.0011]

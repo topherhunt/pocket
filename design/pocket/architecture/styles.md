@@ -1,6 +1,6 @@
 # Regional styles: the kit's growth plan
 
-Status: **direction agreed with Topher**; forest and snow are built, snow awaiting review (`snow-review.png`: near, mid and far mesh). Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
+Status: **direction agreed with Topher**; forest, snow and swamp are built, snow and swamp awaiting review (`snow-review.png`, `swamp-review.png`: near, mid and far mesh). Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
 
 Six human styles, one per biome (bible §2, §5). **A town's biome sets its style**, so every house in a town shares it: forest timber planks, jungle thatch-hut walls with glassless openings, adobe in desert and canyon. **Every biome holds two or three human villages, each 0-1 km from the coast**, desert included; **snow is the exception**, inland, since snow is the island's centre. Each biome also holds two or three settlements of its nonhuman people, often further inland. Siting is world-map's. Every style stays on the building kit (DESIGN §19), because every town building is enterable and §38 rolls its inside from the plan.
 
@@ -17,9 +17,10 @@ Charm, coziness and liveliness come from nothing being a straight line, and a bu
 | Wall styles | `src/buildings/plan.js` `WALL_STYLES` | log, stave, halfTimber, stoneBase, masonry | a new entry, and each `KINDS[k].styles` whitelist |
 | Roof coverings | `plan.js` `ROOF_KINDS` | thatch, shake, slate, pantile | a new entry, and each `KINDS[k].roofs` |
 | Roof forms | `plan.js` roofs | `gable` and `lean` only | flat and dome are new forms, not new coverings |
-| Foundation | `plan.js` | a rubble plinth from the highest footprint corner down to the lowest | stilts are a second foundation |
-| Town ladder | `src/v2/layers/towns.js` `REGIONS` | forest and snow; the other four take forest's | an entry: wall and roof ladders, longhouse share, plan options |
-| Far cards | `src/buildings/v2/card.js` `CARD_COMBOS` | 20 cards, every style x roof, 64 KB each; asserted at load | each new style x covering pair is one more card |
+| Foundation | `plan.js` | a rubble plinth from the highest footprint corner down to the lowest, or stilts (`planBuilding({ stilts })`) | |
+| Town ladder | `src/v2/layers/towns.js` `REGIONS` | forest, snow and swamp; the other three take forest's | an entry: wall and roof ladders, longhouse share, plan options |
+| Far tier | `src/v2/render/towns.js` | past 140 m every mass is a 14-triangle box-and-gable in one shared InstancedMesh, one draw call for every town; its PLASTER tile multiplied by `WALL_TINT` and `ROOF_TINT` | a tint entry per new wall style and covering; a new form (flat, dome) needs a second box shape |
+| Preview cards | `src/buildings/v2/card.js` `CARD_COMBOS` | 20 cards, every style x roof, 64 KB each; `gen-building.html` only, not the shipped world | one more card per style x covering pair, for the previewer |
 | Inside walls | `src/v2/rooms/town-interior.js` `wallKind` | throws on an unknown style | a row per new style (DESIGN §40 table) |
 | Texture layers | `src/textures.js` | 111 of 256 slices used; appended, never renumbered | a new layer must earn itself (DESIGN §19, "Thirteen layers") |
 
@@ -42,16 +43,18 @@ Two traps any new style meets:
 - **Roof:** `shake`, pitch x1.25 (`tweak.pitchScale`), under snow.
 - **Finials** (`planBuilding({ finials })`): two crossed boards over each free gable apex, each a doubled quad. No `RUNE` decal yet.
 - **Roof snow** (`planBuilding({ snowRoof })`): each sheet becomes a slab, the shake underside where the walls meet it, a `LAYER.SNOW` top lifted `SNOW_LIFT` (7 cm), and a rim along the eaves and verges. `uSnow` was not usable: it compiles only with `createPropMaterial({ seasons: true })`, which the shipped world never uses. Cost on a mid-tier inn: about +24 triangles for snow and +24 for finials, inside every cap (`check-buildings-v2` builds the snow variant too).
-- **Gap:** the far impostor cards (`CARD_COMBOS`) have no snowed shake, so a snow village's roofs turn brown past the card distance. Fix: a snowed card per snow style.
+- **Far tier:** a snowed roof's box takes `ROOF_TINT.snow`, the SNOW tile's mean over PLASTER's (above 1, which the float instance colour carries): no extra draw call, texture or triangle. Checked by derivation, the way the other tints were, not yet by eye at range.
 - **Interior:** log houses already take `logs` walls (`wallKind`). Still to do: a longhouse hearth moved from the gable to the middle of the hall (a new §38 hearth seat).
 
-### Swamp (stilt houses over the water)
+### Swamp (stilt houses): built, on dry ground
 
-- **Walls:** `stave` and weathered `log`. **Roof:** reed `thatch`, a tint of `THATCH`.
-- **New foundation:** **stilts**, posts down to the ground or the water bed instead of a plinth, with a deck round the house (a porch on every side). Shared with jungle.
-- **New layout, the big part:** houses stand over shallow water joined by plank walkways. Today `planTowns` rejects any wet site and `layoutTown` lays ways on the ground; both need a swamp mode. That is towns.js work, not kit work.
-- **Layers:** none new (the three timbers and `THATCH`).
-- **Interior:** plank floors always (an earth or flag floor over water is wrong); `boards` walls; the hearth on a clay pad.
+- **Walls:** `log`, `stave` for the inn. **Roof:** `thatch`. Not yet a reed tint of it.
+- **Stilts** (`planBuilding({ stilts })`, shared with jungle): the floor `STILT_LIFT` (1 m) over the highest ground, a plank deck `DECK_OUT` (0.9 m) round every mass in place of the plinth, and posts down to the plinth bottom at each deck corner and at most 6.5 m apart, none under another mass's deck. Detail 1 keeps only the main deck's four corner posts; the porch keeps its canopy and drops its own deck; the steps are timber. Seating allows the extra treads (`treadsMax` in towns.js). Cost: +48-64 triangles at detail 1, inside every cap (`check-buildings-v2` builds the swamp variant).
+- **Far tier:** the box still runs down to the plinth bottom, so past 140 m a stilt house is a box on the ground. Accepted for now: posts are one or two pixels there.
+- **Boardwalks** (`src/v2/render/boardwalks.js`, merged into the town mesh with its works, so no extra draw call): every door path, the roads inside the town's radius and the clearing's rings are decked in rough boards 18 cm over the live ground, pieces of at most 2 m laid across the way, end faces only at a way's open ends. Walker solids at most 1 m long, topped at their higher end. Cost: about 650-1850 triangles a town at both near and mid tier. Props at doors and in the clearing still stand on the ground, 18 cm under the boards.
+- **Not built, the big part:** houses over shallow water. `planTowns` and `layoutTown` still reject wet sites; that is towns.js and world-map's siting.
+- **Layers:** none new.
+- **Interior** (keyed on `plan.stilts`, so jungle inherits it): plank floors always (rolled either way so the stream is unchanged); walls by `wallKind`, so `logs` or stave `boards`; the hearth on a clay pad wide of the breast in place of the hearthstone (`hearth.pad`); ceiling hangings are fish, herbs or reeds in place of onions and garlic; no cellar (`caves/sites.js`). `check-town-interiors` rolls stilt houses of every kind.
 
 ### Jungle coast (raised timber and palm thatch)
 
@@ -81,19 +84,19 @@ Two traps any new style meets:
 | New work | Styles | Kind |
 |---|---|---|
 | Per-region ladders and kind shares | all | towns.js |
-| Stilt foundation | swamp, jungle | plan.js + parts |
+| Stilt foundation (built) | swamp, jungle | plan.js + parts |
 | Over-water siting and walkways | swamp | towns.js |
 | Flat roof with parapet, its chimney rule | canyon, desert | plan.js + parts |
 | Outside stairs and ladders to the roof | canyon, desert | parts |
 | Dome | desert | plan.js + parts |
 | Central hearth | snow | §38 |
 | Terraced siting | canyon | towns.js |
-| Snowed far cards | snow | `card.js` |
+| Reed tint on thatch | swamp | building.js + `ROOF_TINT` |
 | Glassless openings | jungle | parts |
 
 **Order: snow, swamp, jungle, canyon, desert**, each at today's character strength. Each step reuses the one before it: snow is nearly all existing kit and proves the per-region ladder; swamp builds the stilts jungle reuses; canyon builds the adobe and flat roof desert reuses, and desert adds the dome last.
 
-**Far-card cost:** roughly ten new style x covering pairs, 640 KB more texture in the impostor bank (DESIGN §19, "LOD by re-generation"). `card.js` keys on the cottage kind, so every new style must be legal for cottages.
+**Far-tier cost:** a tint entry per new wall style or covering, free. Flat roofs and domes change the box's shape, which is a second instanced geometry and one more draw call. The previewer's cards cost 64 KB per style x covering pair and key on the cottage kind.
 
 ## Open
 

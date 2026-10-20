@@ -16,7 +16,7 @@
     { "name": "PecRearMid.L", "parent": "PecRear.L", "at": [-0.32, 0.2, -0.36], "mirror": true },
     { "name": "PecRearTip.L", "parent": "PecRearMid.L", "at": [-0.32, 0.02, -0.4], "tip": [-0.32, 0, -0.42], "mirror": true }
   ],
-  "clips": ["idle", "swim", "dart"],
+  "clips": ["idle", "swim", "dart", "attack", "flinch"],
   "frame": {
     "yaw": 359.5,
     "shift": [0.0013, 0.4093, 0.0051]

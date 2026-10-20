@@ -245,7 +245,9 @@
     "walk",
     "eat-down",
     "eat-loop",
-    "eat-up"
+    "eat-up",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 91,

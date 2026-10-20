@@ -1,0 +1,21 @@
+{
+  "kind": "pose",
+  "note": "Generic battle attack: crouches, leaps forward with the front legs reared and the arms cocked, lands driving the front legs and arms down onto the target with the fangs, and scuttles back a step. Feet travel through `legs.all`; a lifted foot is airborne, a landed one holds still. Starts and ends at rest.",
+  "samples": 42,
+  "crouch": 0.02,
+  "limits": { "fold": 2.6 },
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.28, "pose": { "root": { "lift": -0.06, "fore": -0.04 }, "spine": { "pitch": -0.1 }, "head": { "pitch": -0.1 }, "arms": { "pitch": -0.3, "spread": 0.3 } } },
+    { "t": 0.46, "pose": { "root": { "lift": 0.2, "fore": 0.3, "pitch": -0.15 }, "spine": { "pitch": -0.15 }, "head": { "pitch": -0.2 }, "tail": { "pitch": -0.15 }, "arms": { "pitch": -0.6, "spread": 0.5 },
+      "legs": { "all": { "fore": 0.3, "lift": 0.15 }, "leg1Left": { "lift": 0.5, "fore": 0.05 }, "leg1Right": { "lift": 0.5, "fore": 0.05 } } } },
+    { "t": 0.62, "pose": { "root": { "lift": -0.03, "fore": 0.45, "pitch": 0.1 }, "spine": { "pitch": 0.1 }, "head": { "pitch": 0.3 }, "arms": { "pitch": 0.5, "spread": 0.1 },
+      "legs": { "all": { "fore": 0.45 }, "leg1Left": { "fore": 0.1 }, "leg1Right": { "fore": 0.1 } } } },
+    { "t": 0.82, "pose": { "root": { "lift": -0.02, "fore": 0.45, "pitch": 0.08 }, "spine": { "pitch": 0.08 }, "head": { "pitch": 0.2, "roll": 0.12 }, "arms": { "pitch": 0.35, "spread": 0.15 },
+      "legs": { "all": { "fore": 0.45 }, "leg1Left": { "fore": 0.1 }, "leg1Right": { "fore": 0.1 } } } },
+    { "t": 1.02, "pose": { "root": { "lift": 0.06, "fore": 0.22 }, "arms": { "pitch": -0.1, "spread": 0.2 },
+      "legs": { "all": { "fore": 0.22, "lift": 0.06 } } } },
+    { "t": 1.2, "pose": { "root": { "lift": -0.02 } } },
+    { "t": 1.4, "pose": {} }
+  ]
+}

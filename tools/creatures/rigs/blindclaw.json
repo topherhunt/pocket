@@ -46,5 +46,5 @@
   "arms": [
     { "id": "chelLeft", "side": 1, "chain": ["Chel1.L", "Chel2.L"], "mirror": "chelRight" }
   ],
-  "clips": ["idle", "walk", "run", "eat"]
+  "clips": ["idle", "walk", "run", "eat", "attack", "flinch"]
 }

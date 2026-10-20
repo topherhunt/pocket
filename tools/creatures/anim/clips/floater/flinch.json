@@ -1,0 +1,11 @@
+{
+  "kind": "pose",
+  "note": "Generic battle flinch for a drifting body: struck, it is knocked back and up, the bell squeezes, the trailing parts whip forward, and it drifts level.",
+  "samples": 24,
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.1, "pose": { "root": { "lift": 0.06, "fore": -0.12, "pitch": -0.25, "roll": 0.15 }, "head": { "pitch": -0.3, "yaw": 0.25 }, "tail": { "pitch": -0.5, "curl": 0.3 }, "wings": { "spread": -0.3 } } },
+    { "t": 0.3, "pose": { "root": { "lift": 0.02, "fore": -0.05 }, "head": { "pitch": -0.1 }, "tail": { "pitch": 0.2 }, "wings": { "spread": 0.2 } } },
+    { "t": 0.65, "pose": {} }
+  ]
+}

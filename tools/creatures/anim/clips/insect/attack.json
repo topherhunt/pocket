@@ -1,0 +1,20 @@
+{
+  "kind": "pose",
+  "note": "Generic battle attack: crouches, springs forward with the wings flared, lands nose-down with a bite, and skitters back a step. Feet travel through `legs.all`; a lifted foot is airborne, a landed one holds still. Starts and ends at rest.",
+  "samples": 40,
+  "crouch": 0.02,
+  "limits": { "fold": 2.6 },
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.26, "pose": { "root": { "lift": -0.06, "fore": -0.04, "pitch": 0.03 }, "head": { "pitch": -0.1 }, "tail": { "pitch": -0.1 }, "wings": { "spread": 0.2 } } },
+    { "t": 0.42, "pose": { "root": { "lift": 0.18, "fore": 0.28, "pitch": -0.12 }, "spine": { "pitch": -0.05 }, "head": { "pitch": -0.2 }, "tail": { "pitch": -0.15 }, "wings": { "spread": 0.7, "sweep": -0.2 },
+      "legs": { "all": { "fore": 0.28, "lift": 0.15 } } } },
+    { "t": 0.58, "pose": { "root": { "lift": -0.03, "fore": 0.42, "pitch": 0.08 }, "spine": { "pitch": 0.05 }, "head": { "pitch": 0.35 }, "wings": { "spread": 0.3 },
+      "legs": { "all": { "fore": 0.42 } } } },
+    { "t": 0.78, "pose": { "root": { "lift": -0.02, "fore": 0.42, "pitch": 0.06 }, "head": { "pitch": 0.2, "yaw": 0.15 }, "wings": { "spread": 0.15 },
+      "legs": { "all": { "fore": 0.42 } } } },
+    { "t": 0.96, "pose": { "root": { "lift": 0.05, "fore": 0.2 }, "legs": { "all": { "fore": 0.2, "lift": 0.06 } } } },
+    { "t": 1.12, "pose": { "root": { "lift": -0.02 } } },
+    { "t": 1.3, "pose": {} }
+  ]
+}

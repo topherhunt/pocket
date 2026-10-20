@@ -35,7 +35,7 @@
   "arms": [
     { "id": "chelLeft", "side": 1, "chain": ["Chel1.L", "Chel2.L"], "mirror": "chelRight" }
   ],
-  "clips": ["idle", "walk", "alert", "eat", "rest"],
+  "clips": ["idle", "walk", "alert", "eat", "rest", "attack", "flinch"],
   "frame": {
     "yaw": 270.5,
     "shift": [

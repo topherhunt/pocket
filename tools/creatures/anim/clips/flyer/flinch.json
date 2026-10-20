@@ -1,0 +1,12 @@
+{
+  "kind": "pose",
+  "note": "Generic battle flinch on the wing: struck, the body is knocked back and tips nose-up, the wings fling wide, and it rights itself. `crouch` matches hover.",
+  "samples": 24,
+  "crouch": -0.05,
+  "keys": [
+    { "t": 0, "pose": { "spine": { "pitch": -0.15 }, "wings": { "spread": 0.2 } } },
+    { "t": 0.1, "pose": { "root": { "lift": 0.05, "fore": -0.12, "pitch": -0.35, "roll": 0.15 }, "spine": { "pitch": -0.25 }, "head": { "pitch": -0.35, "yaw": 0.3 }, "tail": { "pitch": 0.3 }, "wings": { "spread": 0.8 } } },
+    { "t": 0.3, "pose": { "root": { "fore": -0.05, "pitch": -0.1 }, "spine": { "pitch": -0.18 }, "head": { "pitch": -0.1 }, "wings": { "spread": -0.1 } } },
+    { "t": 0.65, "pose": { "spine": { "pitch": -0.15 }, "wings": { "spread": 0.2 } } }
+  ]
+}

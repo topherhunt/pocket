@@ -162,7 +162,9 @@
     "idle",
     "walk",
     "run",
-    "quadruped/alert"
+    "quadruped/alert",
+    "attack",
+    "flinch"
   ],
   "spine": [
     "Hips",
@@ -215,6 +217,9 @@
     "run": {
       "stride": 0.12,
       "crouch": 0.07
+    },
+    "walk": {
+      "crouch": 0.05
     }
   }
 }

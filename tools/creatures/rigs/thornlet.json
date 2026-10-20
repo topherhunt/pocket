@@ -192,7 +192,9 @@
     "walk",
     "alert",
     "sit",
-    "lie"
+    "lie",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "walk": {

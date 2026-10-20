@@ -241,7 +241,9 @@
     "idle",
     "walk",
     "flyer/hover",
-    "flyer/fly"
+    "flyer/fly",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 90,

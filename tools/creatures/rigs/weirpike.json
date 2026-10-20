@@ -22,7 +22,7 @@
     { "name": "HindKnee.R", "parent": "HindUpper.R", "at": [-0.12, 0.22, 0.14] },
     { "name": "HindFoot.R", "parent": "HindKnee.R", "at": [-0.09, 0.03, 0.15], "tip": [-0.05, 0.0, 0.15] }
   ],
-  "clips": ["idle", "walk", "run", "alert"],
+  "clips": ["idle", "walk", "run", "alert", "attack", "flinch"],
   "clipTweaks": {
     "walk": { "stride": 0.3, "crouch": 0.07 },
     "run": { "stride": 0.4, "crouch": 0.08 }

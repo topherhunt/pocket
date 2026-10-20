@@ -162,7 +162,9 @@
     "idle",
     "walk",
     "eat",
-    "quadruped/alert"
+    "quadruped/alert",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 90,
@@ -213,8 +215,15 @@
   ],
   "clipTweaks": {
     "walk": {
-      "stride": 0.08,
-      "crouch": 0.06
+      "stride": 0.06,
+      "crouch": 0.09
+    },
+    "attack": {
+      "scale": {
+        "root": 0.65,
+        "spine": 0.65,
+        "legs": 0.65
+      }
     }
   }
 }

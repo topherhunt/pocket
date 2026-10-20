@@ -33,7 +33,7 @@
     { "id": "leg2Left", "chain": ["L2Upper.L", "L2Knee.L", "L2Foot.L"], "mirror": "leg2Right" },
     { "id": "leg3Left", "chain": ["L3Upper.L", "L3Knee.L", "L3Foot.L"], "mirror": "leg3Right" }
   ],
-  "clips": ["idle", "walk", "run", "quadruped/alert"],
+  "clips": ["idle", "walk", "run", "quadruped/alert", "attack", "flinch"],
   "frame": {
     "yaw": 90,
     "shift": [0.003, 0.4418, 0.0007]

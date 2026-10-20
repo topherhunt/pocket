@@ -162,7 +162,9 @@
     "idle",
     "walk",
     "run",
-    "eat"
+    "eat",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 90.5,
@@ -217,8 +219,8 @@
       "crouch": 0.06
     },
     "run": {
-      "stride": 0.08,
-      "crouch": 0.06
+      "stride": 0.07,
+      "crouch": 0.08
     }
   }
 }

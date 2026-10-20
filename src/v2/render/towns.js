@@ -290,7 +290,7 @@ export class Towns {
 
     // The buildings and the works' solids (render/trades.js tradeSolids, which carry y0 and y1) by cell.
     this.grid = new Map()
-    for (const b of [...this.buildings, ...towns.flatMap((t) => tradeSolids(t).map((box) => ({ box, solid: box })))]) {
+    for (const b of [...this.buildings, ...towns.flatMap((t) => tradeSolids(t, this.ground).map((box) => ({ box, solid: box })))]) {
       const r = Math.hypot(b.box.hx, b.box.hz)
       for (let gx = Math.floor((b.box.x - r) / CELL); gx <= Math.floor((b.box.x + r) / CELL); gx++) {
         for (let gz = Math.floor((b.box.z - r) / CELL); gz <= Math.floor((b.box.z + r) / CELL); gz++) {

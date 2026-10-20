@@ -364,6 +364,15 @@ export function bend(pose, chain, axis, total) {
 }
 
 /**
+ * A mesh modelled with its head turned keeps that turn in every clip unless the
+ * rig's `faceYaw` (degrees, + toward the creature's left) swings the neck back.
+ * Applied before any other head turn, so pitch then lowers a straight neck.
+ */
+export function faceForward(pose, head, up, map) {
+  bend(pose, head, up, ((map.faceYaw ?? 0) * Math.PI) / 180)
+}
+
+/**
  * Give every joint a clip drives an entry for this frame, even one the frame
  * leaves at its rest rotation. Without it a keyframe that happens to be zero --
  * the first key of a sit, say -- writes no rotation, and the track comes out a
@@ -524,6 +533,7 @@ export function solveClip(rigFile, map, rawSpec) {
       })
     }
     bend(pose, spine, lat, spec.spinePitch)
+    faceForward(pose, head, up, map)
     bend(pose, head, lat, spec.headPitch)
     bend(pose, tail, lat, spec.tailPitch)
     wave(spine, spec.spineYaw, up, 1, spec.spineLag)

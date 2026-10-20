@@ -126,7 +126,7 @@ export const TOWNSFOLK = {
   inside: [20, 90],
   stand: [4, 12],
   sit: [25, 70],
-  homing: 60,
+  homing: 150,
   // `mouth` is where a talker's voice comes from, of its height.
   talk: { m: 2.2, s: [8, 20], cool: 45, chatter: [1.5, 3], everyTicks: 10, mouth: 0.9 },
   // Each class's errands (TRADES.roles): a guard patrols the ways, a traveller sits at the fire and minds the striders, a child runs between the doors. A child's pace is `childPace` times its own.
@@ -222,7 +222,7 @@ export function stoopY(sill, x, z) {
  * the plan laid them, every path's far end spliced into the nearest edge laid
  * before it. `doors` is each building's door node, at its path's foot with
  * the `sill` (doorSill) up the steps past it, in `town.buildings` order;
- * `ports` each road's last node, at its port end; `posts` each hitching rail's
+ * `ports` each road's first node past the ring, by its port end; `posts` each hitching rail's
  * gate, spliced in after them; `works` each work's way in, -1 for those
  * reached from their keeper's door instead.
  */
@@ -256,15 +256,16 @@ export function townGraph(town) {
   const ring = Array.from({ length: R.nodes }, (_, k) => add(town.x + Math.cos((2 * Math.PI * k) / R.nodes) * R.r, town.z + Math.sin((2 * Math.PI * k) / R.nodes) * R.r, 'ring'))
   ring.forEach((n, k) => link(n, ring[(k + 1) % ring.length]))
   const ports = town.roads.map((pts) => {
-    let prev = -1
+    let first = -1, prev = -1
     for (const [x, , z] of pts) {
       if (Math.hypot(x - town.x, z - town.z) <= R.r + N) continue
       const onto = prev < 0 ? attach(x, z) : prev
       prev = add(x, z, 'road')
+      if (first < 0) first = prev
       link(onto, prev)
     }
-    if (prev < 0) throw new Error(`townGraph: ${town.id}'s road ${pts} never leaves the clearing`)
-    return prev
+    if (first < 0) throw new Error(`townGraph: ${town.id}'s road ${pts} never leaves the clearing`)
+    return first
   })
   if (town.paths.length !== town.buildings.length) throw new Error(`townGraph: ${town.id} has ${town.paths.length} paths for ${town.buildings.length} buildings`)
   const doors = town.paths.map(({ pts }, i) => {

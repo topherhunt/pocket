@@ -22,7 +22,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readAccessor, readGlb, writeAccessor, writeGlb } from './apply-rig-edit.mjs'
-import { buildClip, clipList } from './anim/build.mjs'
+import { buildClip, clipList, footFaults } from './anim/build.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WORK = path.join(HERE, 'work')
@@ -285,9 +285,13 @@ export function expandRig(rig) {
   const mirrored = (v) => (typeof v === 'string' ? R(v)
     : Array.isArray(v) ? v.map(mirrored)
       : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [R(k), mirrored(x)])) : v)
-  const pairs = (list = []) => list.flatMap(({ mirror, ...g }) => (mirror
-    ? [g, { ...mirrored(g), id: mirror, ...(g.side ? { side: -g.side } : {}), ...(g.hingeAxis ? { hingeAxis: g.hingeAxis } : {}) }]
-    : [g]))
+  const pairs = (list = []) => list.flatMap(({ mirror, ...g }) => {
+    if (!mirror) return [g]
+    // A chain name without .L maps to itself, so the right copy would silently drive the left joints.
+    const unpaired = g.chain.filter((n) => !n.endsWith('.L'))
+    if (unpaired.length) throw new Error(`${g.id} mirrors to ${mirror} but ${unpaired.join(', ')} do not end in .L`)
+    return [g, { ...mirrored(g), id: mirror, ...(g.side ? { side: -g.side } : {}), ...(g.hingeAxis ? { hingeAxis: g.hingeAxis } : {}) }]
+  })
   const out = { ...rig, joints, legs: pairs(rig.legs), wings: pairs(rig.wings), arms: pairs(rig.arms) }
   for (const g of ['spine', 'head', 'tail']) for (const n of out[g] ?? []) if (!names.has(n)) throw new Error(`${g} names ${n}, which is not a joint`)
   for (const g of ['legs', 'wings', 'arms']) {
@@ -440,6 +444,8 @@ export function rigMap(rig) {
     legs,
     ...(rig.wings?.length ? { wings: rig.wings.map(({ id, side, chain }) => ({ id, side, chain })) } : {}),
     ...(rig.arms?.length ? { arms: rig.arms.map(({ mirror, ...a }) => a) } : {}),
+    ...(rig.faceYaw ? { faceYaw: rig.faceYaw } : {}),
+    ...(rig.styles ? { styles: rig.styles } : {}),
     clips: rig.clips ?? [],
     ...(rig.clipTweaks ? { clipTweaks: rig.clipTweaks } : {}),
     ...(rig.extraClips ? { extraClips: rig.extraClips } : {}),
@@ -483,8 +489,7 @@ function clips(id, { sheets, only, view = 'side' }) {
   let bad = 0
   for (const name of names) {
     const { stats, spec, name: base } = buildClip(id, name)
-    const slideCap = spec.kind === 'pose' ? 0.015 : 0.004
-    const warn = [stats.stanceSlide > slideCap && 'SLIDE', stats.penetration > 0.004 && 'SINK', stats.loopGap > 1e-3 && spec.loops !== false && 'NO-LOOP'].filter(Boolean)
+    const warn = footFaults(spec, stats)
     if (warn.length) bad++
     console.log(`${base.padEnd(12)} slide ${mm(stats.stanceSlide)}  sink ${mm(stats.penetration)}  float ${mm(stats.stanceFloat)}  ik ${mm(stats.ikStance)}/${mm(stats.ikSwing)}  loop ${(stats.loopGap * 180 / Math.PI).toFixed(2)}deg ${warn.join(' ')}`)
     if (sheets) console.log(`             sheet ${sheet(id, base, view)}`)

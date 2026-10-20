@@ -94,7 +94,9 @@
   "clips": [
     "idle",
     "swim",
-    "dart"
+    "dart",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 180.5,

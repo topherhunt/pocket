@@ -186,7 +186,9 @@
     "walk",
     "wyvern/fly",
     "wyvern/sit",
-    "wyvern/lie"
+    "wyvern/lie",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 89.5,

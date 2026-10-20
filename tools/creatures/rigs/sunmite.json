@@ -367,7 +367,9 @@
     "idle",
     "walk",
     "alert",
-    "rest"
+    "rest",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 89.5,

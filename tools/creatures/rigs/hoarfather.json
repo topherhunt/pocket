@@ -79,7 +79,7 @@
       ]
     }
   },
-  "clips": ["idle", "walk", "eat-down", "eat-loop", "eat-up", "lie"],
+  "clips": ["idle", "walk", "eat-down", "eat-loop", "eat-up", "lie", "attack", "flinch"],
   "frame": {
     "yaw": 1,
     "shift": [0.0007, 0.4041, 0.0058]

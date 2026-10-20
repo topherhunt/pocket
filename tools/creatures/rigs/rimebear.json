@@ -73,7 +73,7 @@
       ]
     }
   },
-  "clips": ["idle", "walk", "run", "alert", "sit", "lie", "eat"],
+  "clips": ["idle", "walk", "run", "alert", "sit", "lie", "eat", "attack", "flinch"],
   "frame": {
     "yaw": 90,
     "shift": [0, 0.4053, -0.0062]

@@ -209,7 +209,9 @@
     "walk",
     "alert",
     "lie",
-    "run"
+    "run",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 120,
@@ -259,7 +261,191 @@
     },
     "run": {
       "stride": 0.05,
-      "crouch": 0.1
+      "crouch": 0.13
+    }
+  },
+  "extraClips": {
+    "lie": {
+      "kind": "pose",
+      "note": "Lie scaled to the gorgemaw's low hips (0.30 m): root lift at 0.7 of the library, and the leg fore and lateral offsets at half, so the folded forelegs reach the floor.",
+      "samples": 52,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.9
+            }
+          }
+        },
+        {
+          "t": 0.8,
+          "pose": {
+            "root": {
+              "lift": -0.112,
+              "pitch": 0.15
+            },
+            "head": {
+              "pitch": 0.25
+            },
+            "tail": {
+              "pitch": 1.1
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.05,
+                "lift": 0.05
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.05,
+                "lift": 0.05
+              },
+              "hindLeft": {
+                "fore": 0.04,
+                "lift": 0.02,
+                "ground": 0.3
+              },
+              "hindRight": {
+                "fore": 0.04,
+                "lift": 0.02,
+                "ground": 0.3
+              }
+            }
+          }
+        },
+        {
+          "t": 1.8,
+          "pose": {
+            "root": {
+              "lift": -0.294
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.09,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.09,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.15,
+                "lat": 0.06,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.15,
+                "lat": -0.06,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.294
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.09,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.09,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.15,
+                "lat": 0.06,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.15,
+                "lat": -0.06,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
+          "t": 4.5,
+          "pose": {
+            "root": {
+              "lift": -0.112,
+              "pitch": 0.15
+            },
+            "head": {
+              "pitch": 0.25
+            },
+            "tail": {
+              "pitch": 1.1
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.05,
+                "lift": 0.05
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.05,
+                "lift": 0.05
+              },
+              "hindLeft": {
+                "fore": 0.04,
+                "lift": 0.02,
+                "ground": 0.3
+              },
+              "hindRight": {
+                "fore": 0.04,
+                "lift": 0.02,
+                "ground": 0.3
+              }
+            }
+          }
+        },
+        {
+          "t": 5.2,
+          "pose": {
+            "tail": {
+              "pitch": 0.9
+            }
+          }
+        }
+      ]
     }
   }
 }

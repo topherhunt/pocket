@@ -184,6 +184,7 @@
     "idle",
     "sleep",
     "attack",
-    "wyvern/fly"
+    "wyvern/fly",
+    "flinch"
   ]
 }

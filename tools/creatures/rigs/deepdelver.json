@@ -176,7 +176,9 @@
     "idle",
     "walk",
     "dig",
-    "alert"
+    "alert",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "walk": {

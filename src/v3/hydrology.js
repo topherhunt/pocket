@@ -4,24 +4,36 @@ import { drainBasins, BASINS } from './basins.js'
 import { table, CLIFFS, CLIFFS_OFF } from './cliffs.js'
 import { Noise } from '../sim/noise.js'
 import { ringArea, inRing, simplifyRing, spaced, ringBox } from '../sim/rings.js'
+import { BIOMES } from './biomes.js'
+import { smoothstep } from '../sim/mathx.js'
 
 // ---------------------------------------------------------------------------
 // Step D -- the island drains. Every basin the jitter left is emptied with a broad rim dish except the deepest handful (basins.js); what still ponds is then read, the kept basins become lakes, the water is routed, and the rivers come off the flow network as polylines for the v2 doc. Three-free and DOM-free like the rest of src/v3: the gate runs it in node.
 //
-// ONE STEP MOVES THE FIELD AND IT ONLY EVER LOWERS IT: the drain's rim dish. Nothing here raises ground and nothing else here cuts any, so a texel's height is the jitter's own unless the drain took a rim off it. What the drain leaves standing under a metre is left standing -- a puddle the doc does not draw, measured in `stats.puddles` and otherwise untouched. `stats.stranded` is the other thing the drain leaves: water it had counted as a kept lake's that the finished field ponds on its own, below that lake's level, which the lake walk cannot admit either.
+// TWO STEPS MOVE THE FIELD AND THEY ONLY EVER LOWER IT: the drain's rim dish and, after the rivers are traced, the desert's washes. Nothing here raises ground, so a texel's height is the one it came in with unless the drain took a rim off it or a wash runs through it. What the drain leaves standing under a metre is left standing -- a puddle the doc does not draw, measured in `stats.puddles` and otherwise untouched. `stats.stranded` is the other thing the drain leaves: water it had counted as a kept lake's that the finished field ponds on its own, below that lake's level, which the lake walk cannot admit either.
 //
 //   1. BASINS. Every enclosed dip more than a metre deep, ranked on depth alone. The deepest BASINS.keep hold their water down to BASINS.keepDepth; the rest are drained by cutting their lowest rim point with a dish half the pond's width across, over and over, each round on the new rim point.
 //   2. CLIFFS. Bands of the steep ground are snapped onto a ladder of benches, standing their slope up into risers (cliffs.js). Off by default (generate.js STEPS), and the one thing in step D that lifts a texel when it is on. It runs before everything else so the lakes, the route and the rivers are all solved on the shape that will be drawn. The field after this is the island's ground.
 //   3. LAKES. The basins the drain kept, grown from their deepest cell to the level the flood now stands them at. A lake has no dam: its shore is wherever the ground meets its level, which is why no two of them are the same shape.
 //   4. ROUTE. Priority flood, D8 steepest descent, accumulation in cells. What ponds outside the lakes is measured on the way past and left where it is.
 //   5. THE LAKES AS RINGS. Each lake goes to the doc as one uncarved record carrying its own shore: the contour round the texels its water covers, simplified to LAKES.tolerance and cut into segments of at most LAKES.spacing. v2 triangulates that ring and reads no ground of its own, so what is drawn is exactly what flooded -- a dip beside the lake that the water does not reach is not drawn, and a bay is not left dry.
-//   6. RIVERS. A cell with RIVERS.minCatchment of catchment, above the sea and outside a lake, is a river cell. Where two of them come within RIVERS.joinReach with no wall between, the one carrying less water drains into the one carrying more, so two channels a few texels apart become one river at the point they first came near. The network is walked from every mouth up its largest donor to a source, the other donors becoming tributaries whose last point is the trunk cell they join; a source fed by a lake starts inside it. Cell centres are simplified to RIVERS.tolerance and written with a half-width off the catchment, the valley's flatness and a noise, source to mouth. The polyline and its widths are all that go to the doc: v2 cuts the bed at render time (§2 paths.js carveRivers), so the valley a river runs in is v2's and not this file's.
+//   6. RIVERS. A cell with RIVERS.minCatchment of catchment, above the sea and outside a lake, is a river cell -- except in the desert, where it is a wash (7). Where two of them come within RIVERS.joinReach with no wall between, the one carrying less water drains into the one carrying more, so two channels a few texels apart become one river at the point they first came near. The network is walked from every mouth up its largest donor to a source, the other donors becoming tributaries whose last point is the trunk cell they join; a source fed by a lake starts inside it. Cell centres are simplified to RIVERS.tolerance and written with a half-width off the catchment, the valley's flatness and a noise, source to mouth. The polyline and its widths are all that go to the doc: v2 cuts the bed at render time (§2 paths.js carveRivers), so the valley a river runs in is v2's and not this file's.
+//   7. WASHES. The desert's river cells carry no water to the doc: each is cut as a dry flat-bottomed bed (WASHES), and a river coming down into the desert ends on its wash.
 // ---------------------------------------------------------------------------
 
 export const LAKES = {
   minDepth: 1.5,      // metres a kept basin must still pond after the drain to be drawn as a lake
   spacing: 10,        // metres between shore vertices at the most. A straight bank is a run of 10 m segments and a crooked one is cut finer by the simplification below, which is what 'finer where the shore is complicated' means in practice
   tolerance: 1.5,     // metres a simplified shore may move off the traced waterline. It never goes under three quarters of a texel: the contour round a grid of cells is a staircase half a texel tall, and a tolerance finer than that keeps every stair as a vertex
+}
+
+// The desert's dry beds: no water is drawn in them, so the cut here is all there is of one.
+export const WASHES = {
+  half: 2,            // a wash's half-width as a multiple of a river's at the same catchment (RIVERS.halfAtMin, widthExp)
+  depth: [1.2, 2],    // metres its flat bed lies under the channel, at RIVERS.minCatchment and at `full` times it
+  full: 20,
+  bank: 0.5,          // rise per metre of run up its banks
+  ease: 40,           // metres over which a wash ending on land (a river past the desert, a lake) eases to nothing, so it ends on that water's ground and not in a pit
 }
 
 // The drawn water: how wide the sheet in the v2 doc is at every node of every river. The bed under it is not cut here -- v2 solves the river's level and cuts the channel to it at render time -- so these are the only widths on the island and nothing has to be kept in step with them.
@@ -171,8 +183,20 @@ export function runHydrology(height, n, cell, ground, seed, cliffs = true) {
   markRivers()
   stats.joins = joinRivers(river, recv, acc, flood.order, wet, sea, elev, n, cell)
   if (stats.joins.joined) acc = flowAccumulation(recv, flood.order, size)
-  const riverCells = markRivers()
-  const rivers = traceRivers(river, recv, acc, wet, elev, n, cell, half, seed)
+  markRivers()
+  const desert = BIOMES.findIndex((b) => b.name === 'desert')
+  if (desert < 0) throw new Error('runHydrology: no biome named desert')
+  const dry = new Uint8Array(size)
+  let riverCells = 0
+  for (let c = 0; c < size; c++) {
+    if (river[c] && ground[c] === desert) {
+      dry[c] = 1
+      river[c] = 0
+    }
+    riverCells += river[c]
+  }
+  const rivers = traceRivers(river, recv, acc, wet, dry, elev, n, cell, half, seed)
+  stats.washes = cutWashes(elev, dry, recv, acc, flood.order, sea, wet, n, cell)
   let km = 0
   let longest = 0
   let wSum = 0
@@ -212,7 +236,7 @@ export function runHydrology(height, n, cell, ground, seed, cliffs = true) {
       }
     }
   }
-  stats.rivers = { count: rivers.length, cells: riverCells, km, longestKm: longest, intoSea: rivers.filter((r) => r.into === 'sea').length, intoLake: rivers.filter((r) => r.into === 'lake').length, fromLake: rivers.filter((r) => r.fromLake).length, widthMean: wCells ? wSum / wCells : 0, widthMax: wMax, flare: flares ? flareSum / flares : 0, waver: wavCells ? wavSum / wavCells : 0, waverMax: wavMax, sinuosity: rivers.length ? sinSum / rivers.length : 0, bend: rivers.length ? bendSum / rivers.length : 0, bendMax }
+  stats.rivers = { count: rivers.length, cells: riverCells, km, longestKm: longest, intoSea: rivers.filter((r) => r.into === 'sea').length, intoLake: rivers.filter((r) => r.into === 'lake').length, intoWash: rivers.filter((r) => r.into === 'wash').length, fromLake: rivers.filter((r) => r.fromLake).length, widthMean: wCells ? wSum / wCells : 0, widthMax: wMax, flare: flares ? flareSum / flares : 0, waver: wavCells ? wavSum / wavCells : 0, waverMax: wavMax, sinuosity: rivers.length ? sinSum / rivers.length : 0, bend: rivers.length ? bendSum / rivers.length : 0, bendMax }
 
   return { height: elev, lakes: lakeRecs, rivers: rivers.map((r) => r.rec), stats }
 }
@@ -232,7 +256,8 @@ export function noHydrology(height) {
       stranded: { cells: 0, km2: 0, deepest: 0 },
       lakes: { candidates: 0, spared: 0, drained: 0, count: 0, records: 0, km2: 0, vertices: 0, islands: 0, spanMax: 0, offKm2: 0, bodies: [] },
       joins: { joined: 0, gapMean: 0 },
-      rivers: { count: 0, cells: 0, km: 0, longestKm: 0, intoSea: 0, intoLake: 0, fromLake: 0, widthMean: 0, widthMax: 0, flare: 0, waver: 0, waverMax: 0, sinuosity: 0, bend: 0, bendMax: 0 },
+      rivers: { count: 0, cells: 0, km: 0, longestKm: 0, intoSea: 0, intoLake: 0, intoWash: 0, fromLake: 0, widthMean: 0, widthMax: 0, flare: 0, waver: 0, waverMax: 0, sinuosity: 0, bend: 0, bendMax: 0 },
+      washes: { cells: 0, km: 0, km2: 0, depth: 0, meanCut: 0 },
     },
   }
 }
@@ -504,7 +529,7 @@ function outletOf(src, recv, acc, wet, n) {
  *
  * Trunks are traced before their own tributaries, and `bends` carries every offset already given to a cell, so the cell a tributary joins at keeps the trunk's offset and the tributary's last point lands on the trunk's line.
  */
-function traceRivers(river, recv, acc, wet, elev, n, cell, half, seed) {
+function traceRivers(river, recv, acc, wet, dry, elev, n, cell, half, seed) {
   const size = n * n
   const wobN = new Noise((seed * 7 + 971) | 0)
   const bendN = new Noise((seed * 13 + 4409) | 0)
@@ -530,7 +555,7 @@ function traceRivers(river, recv, acc, wet, elev, n, cell, half, seed) {
     if (!river[c]) continue
     const r = recv[c]
     if (r >= 0 && river[r]) continue
-    heads.push({ mouth: c, tail: r, into: r < 0 ? 'edge' : wet[r] ? 'lake' : 'sea' })
+    heads.push({ mouth: c, tail: r, into: r < 0 ? 'edge' : wet[r] ? 'lake' : dry[r] ? 'wash' : 'sea' })
   }
   while (heads.length) {
     const head = heads.pop()
@@ -609,6 +634,60 @@ function traceRivers(river, recv, acc, wet, elev, n, cell, half, seed) {
   return out
 }
 
+/**
+ * Cut the washes into `elev`: each texel within reach of a dry cell takes the section of the NEAREST one -- its flat bed `depth` under that cell, then the bank -- since the lowest over every cell in reach would be a cone off each one downstream. Returns what was cut.
+ */
+function cutWashes(elev, dry, recv, acc, order, sea, wet, n, cell) {
+  const size = n * n
+  const W = WASHES
+  // Metres of wash below each dry cell before it ends, on the flood's order so a receiver is done first; one running out to the sea never eases.
+  const left = new Float32Array(size)
+  for (let k = 0; k < size; k++) {
+    const c = order[k]
+    if (!dry[c]) continue
+    const r = recv[c]
+    const step = r < 0 ? 0 : Math.hypot((c % n) - (r % n), ((c / n) | 0) - ((r / n) | 0)) * cell
+    left[c] = r >= 0 && dry[r] ? left[r] + step : r >= 0 && sea[r] ? Infinity : 0
+  }
+  const nearD = new Float32Array(size).fill(Infinity)
+  const nearT = new Float32Array(size)
+  let cells = 0
+  let depthSum = 0
+  for (let c = 0; c < size; c++) {
+    if (!dry[c]) continue
+    cells++
+    const ratio = Math.max(1, (acc[c] * cell * cell) / RIVERS.minCatchment)
+    const depth = (W.depth[0] + (W.depth[1] - W.depth[0]) * Math.min(1, (ratio - 1) / (W.full - 1))) * smoothstep(0, W.ease, left[c])
+    depthSum += depth
+    const w = W.half * RIVERS.halfAtMin * Math.pow(ratio, RIVERS.widthExp)
+    const reach = w + depth / W.bank
+    const ci = c % n
+    const cj = (c / n) | 0
+    const R = Math.ceil(reach / cell)
+    for (let j = Math.max(0, cj - R); j <= Math.min(n - 1, cj + R); j++) {
+      for (let i = Math.max(0, ci - R); i <= Math.min(n - 1, ci + R); i++) {
+        const t = j * n + i
+        const d = Math.hypot(i - ci, j - cj) * cell
+        if (d > reach || d >= nearD[t] || sea[t] || wet[t]) continue
+        nearD[t] = d
+        nearT[t] = elev[c] - depth + W.bank * Math.max(0, d - w)
+      }
+    }
+  }
+  let cut = 0
+  let sum = 0
+  for (let t = 0; t < size; t++) {
+    if (nearD[t] === Infinity) continue
+    // Never below the waterline, so a wash running out to the sea does not move the coast.
+    const v = Math.max(nearT[t], Math.min(elev[t], 0.5))
+    if (v >= elev[t]) continue
+    sum += elev[t] - v
+    elev[t] = v
+    cut++
+  }
+  return { cells, km: (cells * cell * 1.1) / 1000, km2: (cut * cell * cell) / 1e6, depth: cells ? depthSum / cells : 0, meanCut: cut ? sum / cut : 0 }
+}
+
 /** Arc length along a cell chain, in metres, from its source. */
 function arcOf(cells, n, cell) {
   const s = new Float64Array(cells.length)
@@ -622,7 +701,7 @@ function arcOf(cells, n, cell) {
  * The line the route gives is a D8 walk -- eight headings, and the simplification straightens most of what is left -- so on its own a river is a chain of long diagonals with only the valley's own macro curve in it. The offset here is perpendicular to the local heading, two octaves of noise over RIVERS.meanderScale, and as many as RIVERS.meander channel widths at full amplitude, which makes the small bends proportional to the water rather than a fixed wobble on a creek and a trickle alike.
  *
  * Three things hold it down:
- * - THE VALLEY. The offset is cut back by whatever fraction keeps the ground under it within RIVERS.meanderClimb of the channel it came from, so a floodplain lets the bend run and a gorge wall stops it dead. This is the whole of 'more curvature on flat terrain': no flatness term, just the ground refusing to be climbed. Water is refused outright -- a bend does not reach into a lake.
+ * - THE VALLEY. The offset is cut back by whatever fraction keeps the ground under it within RIVERS.meanderClimb of the channel it came from, so a floodplain lets the bend run and a gorge wall stops it dead. This is the whole of 'more curvature on flat terrain': no flatness term, just the ground refusing to be climbed. Water is refused outright -- a bend does not reach into a lake or the sea.
  * - THE ENDS. The offset eases to nothing over RIVERS.meanderEnds at the source, so a river still leaves its lake at the outlet, and at a mouth in standing water; at a mouth on a trunk it eases to the offset that trunk cell already has instead, so the tributary meets the line the trunk is actually drawn along.
  * - THE RATE (`limitBends`). The line may leave its channel no faster than it runs down it, which is what keeps it from folding back on itself.
  * - THE NOISE IS SAMPLED IN WORLD SPACE, not along the arc. Two chains crossing the same cell then want the same offset, which is what keeps a junction from kinking; `bends` pins it exactly, first chain to claim a cell winning.
@@ -674,7 +753,7 @@ function bendsOf(cells, arc, widths, elev, wet, n, cell, half, bendN, bends, tai
       // Two passes: the first reads the ground at the full offset and scales by how much of the relief allowance it overspends, the second checks what is left. Smooth in the excess, so the amplitude has no steps in it. The allowance is SYMMETRIC: a bend that drops into a side gully has left the valley floor exactly as one that climbs the wall has, and a node drawn into a hollow is a node the next one has to climb out of.
       for (let pass = 0; pass < 2 && amp !== 0; pass++) {
         const q = at(x - tz * amp, z + tx * amp)
-        if (q === null || wet[q]) {
+        if (q === null || wet[q] || elev[q] <= 0) {
           amp = 0
           break
         }
@@ -747,7 +826,9 @@ function descend(pts, idx, pcell, elev, n, cell, half, bends, junctions) {
   for (let k = 2; k < idx.length - 1; k++) {
     const i = idx[k]
     const c = pcell[i]
-    const cap = prevG + Math.max(0, elev[c] - elev[pcell[idx[k - 1]]])
+    // A junction is also held to its own channel: the tributary that ends on it climbs whatever it stands above that.
+    const climb = prevG + Math.max(0, elev[c] - elev[pcell[idx[k - 1]]])
+    const cap = junctions.has(c) ? Math.min(climb, elev[c] + BASINS.pond) : climb
     const cx = (c % n) * cell - half
     const cz = ((c / n) | 0) * cell - half
     for (let t = 0; t < 6 && ground(i) > cap; t++) {
@@ -758,17 +839,37 @@ function descend(pts, idx, pcell, elev, n, cell, half, bends, junctions) {
     bends.set(c, [pts[i][0] - cx, pts[i][1] - cz])
     prevG = ground(i)
   }
-  // A node pulled back while its neighbours keep their bends can fold the line where the nodes stand a few metres apart -- a cascade, every cell pinned -- and v2's ribbon cannot miter a fold. Such a node is dropped, or the one after it where a tributary joins at the fold and has to meet it: the chord is a few metres long and stays in the notch.
-  const free = (k) => k >= 1 && k < idx.length - 1 && !junctions.has(pcell[idx[k]])
+  // A node pulled back while its neighbours keep their bends can fold the line where the nodes stand a few metres apart -- a cascade, every cell pinned -- and v2's ribbon cannot miter a fold. Such a node is dropped, or the one after it where a tributary joins at the fold and has to meet it, when it stands within RIVERS.tolerance of the chord left over it, so the line stays in the notch; one standing further off is put back on its own channel cell with its two neighbours, once each, and tried again.
+  const off = (k) => {
+    const [a, b, c] = [pts[idx[k - 1]], pts[idx[k]], pts[idx[k + 1]]]
+    const dx = c[0] - a[0]
+    const dz = c[1] - a[1]
+    const t = Math.max(0, Math.min(1, ((b[0] - a[0]) * dx + (b[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)))
+    return Math.hypot(b[0] - a[0] - t * dx, b[1] - a[1] - t * dz)
+  }
+  const free = (k) => k >= 1 && k < idx.length - 1 && !junctions.has(pcell[idx[k]]) && off(k) <= RIVERS.tolerance
   for (let dropped = true; dropped; ) {
     dropped = false
     for (let k = idx.length - 2; k >= 1; k--) {
       const [a, b, c] = [pts[idx[k - 1]], pts[idx[k]], pts[idx[k + 1]]]
       if ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) >= 0) continue
       const drop = free(k) ? k : free(k + 1) ? k + 1 : -1
-      if (drop < 0) continue
-      idx.splice(drop, 1)
-      dropped = true
+      if (drop >= 0) {
+        idx.splice(drop, 1)
+        dropped = true
+        continue
+      }
+      for (let q = Math.max(1, k - 1); q <= Math.min(idx.length - 2, k + 1); q++) {
+        const p = pts[idx[q]]
+        const ch = pcell[idx[q]]
+        const cx = (ch % n) * cell - half
+        const cz = ((ch / n) | 0) * cell - half
+        if (junctions.has(ch) || (p[0] === cx && p[1] === cz)) continue
+        p[0] = cx
+        p[1] = cz
+        bends.set(ch, [0, 0])
+        dropped = true
+      }
     }
   }
 }

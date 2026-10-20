@@ -200,7 +200,9 @@
     "walk",
     "peck",
     "flyer/glide",
-    "flyer/fly"
+    "flyer/fly",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 92.5,

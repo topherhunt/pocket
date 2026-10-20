@@ -1,0 +1,19 @@
+{
+  "kind": "pose",
+  "note": "Generic battle attack: crouches with the arms drawn back and the wings half open, hops forward off both feet, lands raking the arms down and biting, and hops back a step. Arm pitch negative is raised. Feet travel through `legs.all`; a lifted foot is airborne, a landed one holds still. Starts and ends at rest.",
+  "samples": 42,
+  "crouch": 0.025,
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.3, "pose": { "root": { "lift": -0.06, "fore": -0.05, "pitch": 0.04 }, "spine": { "pitch": -0.08 }, "head": { "pitch": -0.1 }, "tail": { "pitch": 0.3 }, "arms": { "pitch": -0.7, "spread": 0.3 }, "wings": { "spread": 0.3 } } },
+    { "t": 0.48, "pose": { "root": { "lift": 0.2, "fore": 0.28, "pitch": -0.12 }, "spine": { "pitch": -0.06 }, "head": { "pitch": -0.15 }, "tail": { "pitch": 0.45 }, "arms": { "pitch": -0.8, "spread": 0.4 }, "wings": { "spread": 0.7, "sweep": -0.2 },
+      "legs": { "all": { "fore": 0.28, "lift": 0.16 } } } },
+    { "t": 0.64, "pose": { "root": { "lift": -0.03, "fore": 0.45, "pitch": 0.12 }, "spine": { "pitch": 0.1 }, "head": { "pitch": 0.35 }, "tail": { "pitch": 0.3 }, "arms": { "pitch": 0.5, "spread": 0.05 }, "wings": { "spread": 0.35 },
+      "legs": { "all": { "fore": 0.45 } } } },
+    { "t": 0.84, "pose": { "root": { "lift": -0.02, "fore": 0.45, "pitch": 0.1 }, "spine": { "pitch": 0.08 }, "head": { "pitch": 0.2, "roll": 0.15 }, "tail": { "pitch": 0.3 }, "arms": { "pitch": 0.35, "spread": 0.1 }, "wings": { "spread": 0.2 },
+      "legs": { "all": { "fore": 0.45 } } } },
+    { "t": 1.04, "pose": { "root": { "lift": 0.06, "fore": 0.22 }, "tail": { "pitch": 0.2 }, "arms": { "pitch": -0.1 }, "legs": { "all": { "fore": 0.22, "lift": 0.07 } } } },
+    { "t": 1.22, "pose": { "root": { "lift": -0.02 } } },
+    { "t": 1.45, "pose": {} }
+  ]
+}

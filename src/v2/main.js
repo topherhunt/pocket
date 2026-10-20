@@ -4803,6 +4803,9 @@ async function buildRoom(room, at) {
     towns.update(spawn.x, spawn.z)
     window.v2towns = towns // console: `v2towns.stats`, `v2towns.towns`
     townProps = await TownProps.create(scene, { towns: townPlan.towns, field: height, layers })
+    for (const m of townProps.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
+    lighting.patch(townProps.cards.material, { mode: 'vertex', cacheKey: 'v2-litter-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' } })
+    townProps.bakeCards(renderer)
     townProps.update(spawn.x, spawn.z)
     window.v2townprops = townProps // console: `v2townprops.stats`
   }
@@ -5448,6 +5451,7 @@ async function buildRoom(room, at) {
       fireflies, spiders, wildlife, snowmen, giants, leafkin, villagers, hobs, dragons, roosts, townsfolk, townsfolk?.striders,
     ].filter(Boolean).map((l) => l.batch),
     litterCards.group,
+    ...(townProps ? [townProps.group] : []),
     ...ferns.meshes.slice(0, ferns.ringCount)
   )
   // THE EDITOR OVERLAY, drawn only where there is an editor. Markers is three

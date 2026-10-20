@@ -71,7 +71,7 @@ Same mechanism for each nonhuman people, adapted from shadow-game §3:
 
 - Each language renders unknown words as glyph strings in its own script and hue. **A word you understand reveals itself in place**, in the same cells, so dialogue never reflows.
 - Every word in the dialogue lexicon is tagged **Basic, Advanced or Fluent**.
-- **Phrasebooks:** holding a phrasebook of tier T translates every word of tier ≤ T while you hold it. Basic phrasebooks are sold in the nearest human village. Advanced ones are rare (a trader, a ruin, a quest reward). Fluent understanding comes only from a person: a hermit, a stranded stranger, a scholar.
+- **Phrasebooks:** holding a phrasebook of tier T translates every word of tier ≤ T while you hold it. Basic phrasebooks are sold by wandering pedlars who are hard to find: you ask around, get pointed to the next village, and hope the pedlar is still there. Advanced ones are rare (a trader, a ruin, a quest reward). Fluent understanding comes only from a person: a hermit, a stranded stranger, a scholar.
 - **Learning by use:** a word you've seen translated enough times (proposal: 5 exposures in conversation) becomes permanently known, phrasebook or not. So you work through Basic by talking, not by grinding.
 - **Stranded strangers:** individuals of one people living among another. They teach you their language and, by how they're treated, show how xenophobic their hosts are.
 

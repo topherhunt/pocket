@@ -24,7 +24,7 @@
   "arms": [
     { "id": "armLeft", "side": 1, "chain": ["Arm1.L", "Arm2.L", "Paw.L"], "mirror": "armRight" }
   ],
-  "clips": ["idle", "walk", "run", "alert", "eat"],
+  "clips": ["idle", "walk", "run", "alert", "eat", "attack", "flinch"],
   "frame": {
     "yaw": 91.5,
     "shift": [-0.006, 0.5018, -0.0048]

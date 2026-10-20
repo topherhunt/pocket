@@ -65,7 +65,7 @@ damage = max(1, round(K × power × Might / Guard × element × own-element × s
 - Might and Guard grow with level, so level counts through the stats, with no separate term.
 - `K` is the one tuning constant, set so that **a neutral basic hit between level-matched creatures takes about 1/6 of the target's HP**: a ruthless one-on-one lasts roughly four to six rounds, a noble one twice that. Stat curves per tier come from the creatures workstream's roster stats.
 
-A creature at 0 HP is **spent**, not dead (bible §1): a wild one flees, and a tamed one goes back to the Fold to rest and can't fight again until it's healed at an inn or by an item.
+A creature at 0 HP is **spent**, not dead (bible §1): a wild one flees, and a tamed one goes back to the Fold and can't come out again until it's healed to half: slowly in the Fold ([pocket.md](pocket.md)), at once at an inn or by an item.
 
 ## How wild creatures choose
 

@@ -185,7 +185,9 @@
     "walk",
     "alert",
     "eat",
-    "sit"
+    "sit",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "walk": {

@@ -54,16 +54,18 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
 
 | plan | chains it reads | library clips |
 |---|---|---|
-| quadruped | spine, head, tail, legs frontLeft/hindLeft (+ mirrors) | idle walk trot run bound hop alert sit lie dig eat-down eat-loop eat-up dead |
-| wyvern | as quadruped but only hind legs, plus `arms` and `wings` | idle walk run alert sit lie eat fly |
-| bird | hind legs and wings | idle walk run peck fidget sit lie sleep curl uncurl attack |
-| insect | legs leg1Left..leg3Left (+ mirrors), spine, head; tail optional | idle walk run eat |
-| spider | legs leg1..leg4, `arms` as chelicerae/pincers | idle walk run alert eat rest |
-| serpent | head forward of the root, body as `tail` | idle slither strike |
-| fish | as serpent, fins as `wings` | idle swim dart |
-| flyer | spine/head/tail, wings, no legs | hover fly glide |
-| floater | root bell, `tail`, side chains as `wings` | drift pulse |
+| quadruped | spine, head, tail, legs frontLeft/hindLeft (+ mirrors) | idle walk trot run bound hop alert sit lie dig eat-down eat-loop eat-up dead attack flinch |
+| wyvern | as quadruped but only hind legs, plus `arms` and `wings` | idle walk run alert sit lie eat fly attack flinch |
+| bird | hind legs and wings | idle walk run peck fidget sit lie sleep curl uncurl attack flinch |
+| insect | legs leg1Left..leg3Left (+ mirrors), spine, head; tail optional | idle walk run eat attack flinch |
+| spider | legs leg1..leg4, `arms` as chelicerae/pincers | idle walk run alert eat rest attack flinch |
+| serpent | head forward of the root, body as `tail` | idle slither strike attack flinch |
+| fish | as serpent, fins as `wings` | idle swim dart attack flinch |
+| flyer | spine/head/tail, wings, no legs | hover fly glide attack flinch |
+| floater | root bell, `tail`, side chains as `wings` | drift pulse attack flinch |
 | stalk | a rooted plant or polyp: `spine` up from the base, head, optional wings as fronds | sway lunge |
+
+Every plan but stalk has the battle pair, listed on every rigged creature. `attack` pounces or lunges forward, hits, and comes back a step to where it started; `flinch` recoils. Both start and end at rest and stand at the plan's idle crouch so they cut from idle, and a legged pounce moves the feet with `legs.all`. The bird attack lunges over planted feet rather than hopping. Coiled serpents (coilet, greatcoil, vinecoil) carry both in `extraClips` without root or tail pitch.
 
 The `human` plan is reserved for the peoples' A-pose skeleton; do not use it for creatures.
 
@@ -78,7 +80,7 @@ The `human` plan is reserved for the peoples' A-pose skeleton; do not use it for
 
 ## Tuning
 
-`all` prints per clip: `slide` (planted-foot skating), `sink`, `float`, `ik` stance/swing residual and `loop`, and flags SLIDE, SINK or NO-LOOP (`eat-down`, `eat-up` and other one-shot clips report a loop gap by design). A flagged gait almost always means the legs are too short for the library stride: add `clipTweaks: { walk: { stride: <smaller> , crouch: <bigger> } }` and rerun that clip. A crouch of 0.03-0.08 gives the IK room; try the crouch before shrinking the stride further.
+`all` prints per clip: `slide` (planted-foot skating), `sink`, `float`, `ik` stance/swing residual and `loop`, and flags the faults `scripts/check-anim.mjs` fails on (`footFaults` in `anim/build.mjs`): SLIDE over 3 mm (15 mm in a pose), IK over 3 mm, SINK over 2 mm, FLOAT over 6 mm, NO-LOOP. A clean rig prints no flags. A flagged gait almost always means the legs are too short for the library stride: add `clipTweaks: { walk: { stride: <smaller> , crouch: <bigger> } }` and rerun that clip. A crouch of 0.03-0.08 gives the IK room; try the crouch before shrinking the stride further.
 
 Pose clips (`kind: "pose"`) use absolute offsets in metres, sized for big creatures. When one sinks a small creature, copy the library spec into `extraClips` under the same name, scale every `root.lift` to the creature's hip height, drop `chainsTo`, and rewrite its `note`.
 

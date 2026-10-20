@@ -202,7 +202,9 @@
     "walk",
     "run",
     "alert",
-    "lie"
+    "lie",
+    "attack",
+    "flinch"
   ],
   "clipTweaks": {
     "walk": {
@@ -220,7 +222,7 @@
   "extraClips": {
     "lie": {
       "kind": "pose",
-      "note": "Root lift scaled to 0.9 of the library so the belly clears the ground at greypup's hip height.",
+      "note": "Lie scaled to greypup's hip height: root lift at 0.3 of the library, so the belly sits on the ground without sinking the feet.",
       "samples": 52,
       "limits": {
         "hipLimit": 1.6,
@@ -240,7 +242,7 @@
           "t": 0.8,
           "pose": {
             "root": {
-              "lift": -0.096,
+              "lift": -0.048,
               "pitch": 0.15
             },
             "head": {
@@ -277,7 +279,7 @@
           "t": 1.8,
           "pose": {
             "root": {
-              "lift": -0.252
+              "lift": -0.126
             },
             "spine": {
               "pitch": 0.05
@@ -317,7 +319,7 @@
           "t": 3.6,
           "pose": {
             "root": {
-              "lift": -0.252
+              "lift": -0.126
             },
             "spine": {
               "pitch": 0.05
@@ -357,7 +359,7 @@
           "t": 4.5,
           "pose": {
             "root": {
-              "lift": -0.096,
+              "lift": -0.048,
               "pitch": 0.15
             },
             "head": {

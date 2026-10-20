@@ -142,7 +142,8 @@
     "walk",
     "run",
     "attack",
-    "peck"
+    "peck",
+    "flinch"
   ],
   "frame": {
     "yaw": 90,

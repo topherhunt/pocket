@@ -1,0 +1,13 @@
+{
+  "kind": "pose",
+  "note": "Generic battle attack: the tail cocks to one side, one hard beat drives the body forward into a snapping bite with the pectorals (`wings`) slapped flat, and it backs off on small sculls.",
+  "samples": 30,
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.2, "pose": { "root": { "fore": -0.08 }, "head": { "yaw": 0.25, "pitch": -0.15 }, "tail": { "yaw": 1.0 }, "wings": { "spread": 0.4 } } },
+    { "t": 0.38, "pose": { "root": { "fore": 0.5 }, "head": { "yaw": -0.15, "pitch": 0.25 }, "tail": { "yaw": -0.9 }, "wings": { "sweep": -0.8 } } },
+    { "t": 0.55, "pose": { "root": { "fore": 0.52 }, "head": { "pitch": 0.1, "roll": 0.15 }, "tail": { "yaw": 0.4 }, "wings": { "sweep": -0.5 } } },
+    { "t": 0.85, "pose": { "root": { "fore": 0.15 }, "tail": { "yaw": -0.25 }, "wings": { "spread": 0.3 } } },
+    { "t": 1.1, "pose": {} }
+  ]
+}

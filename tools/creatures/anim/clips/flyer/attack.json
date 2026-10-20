@@ -1,0 +1,15 @@
+{
+  "kind": "pose",
+  "note": "Generic battle attack for a creature on the wing: rises and draws back with the wings raised, dives nose-down onto the target with the wings swept back, and beats back up to where it started. `crouch` matches hover's raised body so the clip cuts from it.",
+  "samples": 36,
+  "crouch": -0.05,
+  "keys": [
+    { "t": 0, "pose": { "spine": { "pitch": -0.15 }, "wings": { "spread": 0.2 } } },
+    { "t": 0.3, "pose": { "root": { "lift": 0.12, "fore": -0.1, "pitch": -0.3 }, "spine": { "pitch": -0.2 }, "head": { "pitch": -0.2 }, "tail": { "pitch": -0.2 }, "wings": { "spread": 0.9 } } },
+    { "t": 0.5, "pose": { "root": { "lift": -0.05, "fore": 0.5, "pitch": 0.4 }, "spine": { "pitch": 0.1 }, "head": { "pitch": 0.35 }, "tail": { "pitch": 0.2 }, "wings": { "spread": -0.2, "sweep": 0.7 } } },
+    { "t": 0.66, "pose": { "root": { "lift": -0.04, "fore": 0.5, "pitch": 0.3 }, "head": { "pitch": 0.2, "roll": 0.15 }, "wings": { "spread": -0.4, "sweep": 0.5 } } },
+    { "t": 0.86, "pose": { "root": { "lift": 0.06, "fore": 0.2, "pitch": -0.1 }, "spine": { "pitch": -0.1 }, "wings": { "spread": 0.8 } } },
+    { "t": 1.0, "pose": { "root": { "lift": 0.02, "fore": 0.08 }, "spine": { "pitch": -0.12 }, "wings": { "spread": -0.3 } } },
+    { "t": 1.2, "pose": { "spine": { "pitch": -0.15 }, "wings": { "spread": 0.2 } } }
+  ]
+}

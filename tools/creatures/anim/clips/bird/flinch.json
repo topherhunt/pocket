@@ -1,0 +1,13 @@
+{
+  "kind": "pose",
+  "note": "Generic battle flinch: struck, the body ducks and jerks back over planted feet, the head snaps up and aside, the folded wings jolt half open, and it settles. Wings hold the folded sweep and tuck of the bird idle at both ends.",
+  "samples": 24,
+  "crouch": 0.03,
+  "limits": { "hipLimit": 1.3, "fold": 2.2 },
+  "keys": [
+    { "t": 0, "pose": { "wings": { "sweep": 1.5, "tuck": -0.9 } } },
+    { "t": 0.1, "pose": { "root": { "lift": -0.04, "fore": -0.03, "pitch": -0.05 }, "head": { "pitch": -0.4, "yaw": 0.35 }, "tail": { "pitch": 0.25 }, "wings": { "spread": 0.35, "sweep": 0.6, "tuck": -0.3 } } },
+    { "t": 0.3, "pose": { "root": { "lift": -0.02, "fore": -0.01 }, "head": { "pitch": -0.12, "yaw": 0.15 }, "tail": { "pitch": 0.1 }, "wings": { "spread": 0.1, "sweep": 1.2, "tuck": -0.7 } } },
+    { "t": 0.65, "pose": { "wings": { "sweep": 1.5, "tuck": -0.9 } } }
+  ]
+}

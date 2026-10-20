@@ -162,7 +162,9 @@
     "alert",
     "eat-down",
     "eat-loop",
-    "eat-up"
+    "eat-up",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 90,

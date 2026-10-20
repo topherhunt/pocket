@@ -128,7 +128,9 @@
     "walk",
     "eat-down",
     "eat-up",
-    "lie"
+    "lie",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 90,

@@ -22,20 +22,15 @@
     { "name": "HindKnee.R", "parent": "HindUpper.R", "at": [-0.36, 0.14, 0.18] },
     { "name": "HindFoot.R", "parent": "HindKnee.R", "at": [-0.38, 0.03, 0.22], "tip": [-0.42, 0.0, 0.22] }
   ],
-  "clips": ["idle", "walk", "run", "alert", "eat-loop"],
+  "clips": ["idle", "walk", "run", "alert", "eat-loop", "attack", "flinch"],
   "clipTweaks": {
-    "walk": { "stride": 0.12, "crouch": 0.06 },
-    "run": { "stride": 0.16, "crouch": 0.07 }
-  },
-  "frame": {
-    "yaw": 59,
-    "shift": [-0.1244, 0.4103, -0.0658]
-  },
-  "spine": ["Hips", "Back", "Chest"],
-  "head": ["Neck", "Head"],
-  "tail": ["Tail1", "Tail2"],
-  "legs": [
-    { "id": "frontLeft", "chain": ["FrontUpper.L", "FrontKnee.L", "FrontFoot.L"], "mirror": "frontRight" },
-    { "id": "hindLeft", "chain": ["HindUpper.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
-  ]
+    "walk": {
+      "stride": 0.12,
+      "crouch": 0.06
+    },
+    "run": {
+      "stride": 0.16,
+      "crouch": 0.09
+    }
+  }
 }

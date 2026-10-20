@@ -195,7 +195,9 @@
     "walk",
     "run",
     "alert",
-    "hop"
+    "hop",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 271,

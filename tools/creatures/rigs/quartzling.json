@@ -129,7 +129,9 @@
     "eat-down",
     "eat-loop",
     "eat-up",
-    "lie"
+    "lie",
+    "attack",
+    "flinch"
   ],
   "frame": {
     "yaw": 87.5,

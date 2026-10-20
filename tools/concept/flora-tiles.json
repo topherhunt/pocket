@@ -1,0 +1,11 @@
+{
+  "style": "Seamless tileable texture photograph seen straight down from directly above, filling the whole frame edge to edge with an even density of detail and no single focal point, no vignette, no horizon, no perspective, no shadows cast across it from outside the frame. Flat even overcast light, true natural colour, sharp focus everywhere. No text, no border, no objects other than the surface itself.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image",
+  "images": [
+    { "id": "mangrove-bark-1", "prompt": "Mangrove tree bark: smooth-to-scaly grey-brown bark with fine vertical fissures, small pale lenticel pores, patches of thin grey-green lichen and a few short flat hanks of dried grey moss pressed against it." },
+    { "id": "mangrove-bark-2", "prompt": "Mangrove tree bark: smooth-to-scaly grey-brown bark with fine vertical fissures, small pale lenticel pores, patches of thin grey-green lichen and a few short flat hanks of dried grey moss pressed against it." },
+    { "id": "mangrove-leaf-1", "prompt": "A dense packed mass of mangrove leaves seen from above: thick leathery oval dark-green leaves with glossy upper faces and paler undersides, overlapping in many layers in every direction with deep dark gaps between clumps, no sky or ground visible." },
+    { "id": "mangrove-leaf-2", "prompt": "A dense packed mass of mangrove leaves seen from above: thick leathery oval dark-green leaves with glossy upper faces and paler undersides, overlapping in many layers in every direction with deep dark gaps between clumps, no sky or ground visible." }
+  ]
+}

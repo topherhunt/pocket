@@ -141,7 +141,8 @@
     "idle",
     "peck",
     "attack",
-    "wyvern/fly"
+    "wyvern/fly",
+    "flinch"
   ],
   "frame": {
     "yaw": 178,

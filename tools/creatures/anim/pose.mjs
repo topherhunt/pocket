@@ -34,6 +34,8 @@
  *          ground             0..1, unscaled: lowers that base to the rig's ground.
  *                             A no-op where the foot joint is a hoof; a hare's
  *                             hind foot joint is its ankle, 16cm up
+ *          all: { ... }       added to every leg, so one spec carries a pounce
+ *                             across rigs whatever they name their legs
  *
  * `crouch` drops the body by a fraction of height on every key, as a gait's
  * does, so a pose clip stands at the same height as the idle it cuts from.
@@ -53,7 +55,7 @@
  */
 
 import { add, dot, loadSkeleton, qAxisAngle, qMul, qRotate, scale, sub } from './skeleton.mjs'
-import { armsOf, bend, contactOf, limbSetup, pairsOf, poser, seed, solveLimb } from './gait.mjs'
+import { armsOf, bend, contactOf, faceForward, limbSetup, pairsOf, poser, seed, solveLimb } from './gait.mjs'
 import { ARM_HANDLES, poseArm } from './arm.mjs'
 
 const ZERO = { lift: 0, fore: 0, lat: 0, pitch: 0, yaw: 0, roll: 0, curl: 0 }
@@ -114,7 +116,8 @@ export function poseClip(rigFile, map, rawSpec) {
   // key that omits a group simply reads zero.
   const scaleOf = spec.scale ?? {}
   const at = (t, group, field) => sample(keys, t, (k) => (k.pose[group] ?? ZERO)[field] ?? 0) * (scaleOf[group] ?? 1)
-  const legAt = (t, id, field) => sample(keys, t, (k) => ((k.pose.legs ?? {})[id] ?? ZERO)[field] ?? 0) * (scaleOf.legs ?? 1)
+  const legRaw = (t, id, field) => sample(keys, t, (k) => (((k.pose.legs ?? {})[id] ?? ZERO)[field] ?? 0) + (((k.pose.legs ?? {}).all ?? ZERO)[field] ?? 0))
+  const legAt = (t, id, field) => legRaw(t, id, field) * (scaleOf.legs ?? 1)
   const armAt = (t, which, field) => sample(keys, t, (k) => ((k.pose.arms ?? {})[which] ?? ZERO)[field] ?? 0) * (scaleOf.arms ?? 1)
   // Feet this clip declares are not carrying the animal. A digging forepaw rakes
   // backwards through the dirt at its own rest height, so by geometry it is
@@ -158,6 +161,7 @@ export function poseClip(rigFile, map, rawSpec) {
     bend(pose, spine, lat, at(t, 'spine', 'pitch'))
     bend(pose, spine, up, at(t, 'spine', 'yaw'))
     bend(pose, spine, fwd, at(t, 'spine', 'roll'))
+    faceForward(pose, head, up, map)
     bend(pose, head, lat, at(t, 'head', 'pitch'))
     bend(pose, head, up, at(t, 'head', 'yaw'))
     bend(pose, head, fwd, at(t, 'head', 'roll'))
@@ -183,8 +187,8 @@ export function poseClip(rigFile, map, rawSpec) {
 
     const feet = []
     for (const leg of legs) {
-      const under = sample(keys, t, (k) => ((k.pose.legs ?? {})[leg.id] ?? ZERO).under ?? 0)
-      const drop = sample(keys, t, (k) => ((k.pose.legs ?? {})[leg.id] ?? ZERO).ground ?? 0) * (map.ground - leg.restFoot[1])
+      const under = legRaw(t, leg.id, 'under')
+      const drop = legRaw(t, leg.id, 'ground') * (map.ground - leg.restFoot[1])
       const base = add(add(leg.restFoot, scale(fwd, under * dot(sub(skel.pos(leg.hip), leg.restFoot), fwd))), scale(up, drop))
       const target = add(add(add(base,
         scale(fwd, legAt(t, leg.id, 'fore') * map.wheelbase)),

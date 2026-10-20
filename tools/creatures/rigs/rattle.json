@@ -23,7 +23,7 @@
     { "name": "Tail1", "parent": "Body8", "at": [0.294, 0.044, -0.245] },
     { "name": "Tail2", "parent": "Tail1", "at": [0.432, 0.022, -0.176] }
   ],
-  "clips": ["idle", "slither", "strike"],
+  "clips": ["idle", "slither", "strike", "attack", "flinch"],
   "spine": [],
   "head": ["Head"],
   "tail": ["Body1", "Body2", "Body3", "Body4", "Body5", "Body6", "Body7", "Body8", "Tail1", "Tail2"],
