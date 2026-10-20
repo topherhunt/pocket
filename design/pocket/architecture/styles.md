@@ -1,8 +1,14 @@
 # Regional styles: the kit's growth plan
 
-Status: **proposal, awaiting Topher's review** (architecture deliverable 3). Nothing here is built. Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
+Status: **direction agreed with Topher**; nothing beyond the forest kit is built. Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
 
-Six human styles, one per biome coast (bible §2, §5: "alpine log halls by the snow side, stucco domes on the desert coast, stilt houses at the swamp shore ... but share one human culture"). Every one stays on the building kit (DESIGN §19), because every town building is enterable and §38 rolls its inside from the plan.
+Six human styles, one per biome coast (bible §2, §5). **A town's biome sets its style**, so every house in a town shares it: forest timber planks, jungle thatch-hut walls with glassless openings, adobe in desert and canyon. **Every human village stands 0-1 km from the coast**, desert included. Every style stays on the building kit (DESIGN §19), because every town building is enterable and §38 rolls its inside from the plan.
+
+## The principle: lopsided, ramshackle, flared
+
+Charm, coziness and liveliness come from nothing being a straight line, and a building should get them **under 500 triangles**. The kit's warp (`src/buildings/v2/warp.js`: lean, batter, roof sag, swayback ridge, eave reach and sway) is the tool. Today it is too timid, and the detail-2 tier spends 750-2,300 triangles mostly on carpentry that barely shows.
+
+`ramshackle-review.png` (rendered 2026-10-20) compares four columns. A is today's near tier, B today's mid tier (detail 1), both at character strength 1. C is detail 1 at strength 2.5 with a 2x2 roof grid and gable walls split at the roof's folds. D is detail 2 at strength 2.5. C has most of D's charm at 184-472 triangles. That is +40-140 over B, so it breaks `check-buildings-v2`'s detail-1 cap (460; worst 580) and its mean ratio (0.209 vs 0.18). Without the gable splits it costs +45 and passes but for one inn, but past strength ~1.5 the gable wall then stabs through the sagged roof. Strength above 1 also needs re-proving against the batter ceiling (0.045, `makeCharacter`) and the daylight probe. The detail-1 porch canopy draws through the main roof on longhouses and inns; it predates C and sag makes it worse.
 
 ## Where the kit is today
 
@@ -26,8 +32,8 @@ Two traps any new style meets:
 
 ### Forest coast (Nordic): exists
 
-- **Walls, roofs:** today's kit unchanged. The concept shows log cabins under thatch and turf, smoke from every roof.
-- **Proposed change:** drop `pantile` from the forest ladder (a red Mediterranean tile on a fishing village under conifers), keeping slate as the rich roof. Turf is a moss-green multiply on `THATCH`, which DESIGN §19 already allows for moss; no new layer.
+- **Walls, roofs:** today's kit, timber planks leading. The concept shows log cabins under thatch and turf, smoke from every roof.
+- **One change, agreed:** `pantile` leaves the forest ladder (a red Mediterranean tile under conifers); slate is the rich roof. Turf is a moss-green multiply on `THATCH`, which DESIGN §19 already allows for moss; no new layer.
 - **Interior:** unchanged.
 
 ### Snow (alpine log halls): mostly exists
@@ -48,7 +54,7 @@ Two traps any new style meets:
 
 ### Jungle coast (raised timber and palm thatch)
 
-- **Walls:** timber frame with woven panels between, open-sided verandas. **Roof:** steep palm `thatch` with a deep overhang.
+- **Walls:** thatch-hut walls (woven panels in a timber frame), open-sided verandas, **glassless openings** (a window is a hole with a frame, maybe a mat blind). **Roof:** steep palm `thatch` with a deep overhang.
 - **New foundation:** stilts, shared with swamp, here on dry ground.
 - **Layers, to test before adding:** a woven wall panel (is `TIMBER_PLANK` at a straw tint enough?) and palm thatch (fronds lap in a different shape from straw, which is the `ROOF_TILE` argument for a layer; test `THATCH` first).
 - **Interior:** plank floors, woven or `boards` walls, no chimney: smoke through the roof, the hearth a clay fire box.
@@ -61,13 +67,13 @@ Two traps any new style meets:
 - **New layout:** buildings stepping up a slope on stone terraces, a roof serving as the yard of the house above. That loosens `TOWN.site.slope` and `flatMax` for this region, and the plinth becomes a retaining wall.
 - **Interior:** plaster walls at the same tint, earth or flag floors, a corner beehive fireplace in place of the gable hearth; no upper floor under a flat roof, the roof is an outdoor terrace.
 
-### Desert (whitewashed stucco and domes)
+### Desert (adobe and domes)
 
-- **Walls:** a new `stucco` style on `PLASTER`. **Whitewash is brighter than the shipped plaster**, so it is not a tint: either the plaster tile is graded brighter with headroom kept, or a second plaster layer.
+- **Walls:** canyon's `adobe` style at a paler sand tint. A whitewashed house would be brighter than the shipped plaster, so it is not a tint: if one is wanted, the plaster tile is graded brighter with headroom kept, or a second plaster layer.
 - **Roofs:** flat with a parapet (shared with canyon) and **domes** (a new roof form) on the richer houses.
 - **New parts:** arched doorways, outside stairs to the roof (shared). Canvas awnings, wells and stalls are props.
 - **Interior:** plaster walls, flag or earth floors, no upper floor under a flat roof; a dome room is one tall space. Cooking is an oven niche, not a hearth with a chimney.
-- **Siting:** the oasis towns are inland (bible §5 proposal, bible open question 1), the one exception to the 1 km coast rule; they need terrain's water query rather than its coast query.
+- **Siting:** on the coast like every human village; no inland oasis towns.
 
 ## Shared work, and the proposed order
 
@@ -81,15 +87,14 @@ Two traps any new style meets:
 | Dome | desert | plan.js + parts |
 | Gable finials, central hearth | snow | parts, §38 |
 | Terraced siting | canyon | towns.js |
-| Roof snow (`SNOW_LAYERS`), whitewash | snow, desert | layers, material |
+| Roof snow (`SNOW_LAYERS`) | snow | layers, material |
+| Glassless openings | jungle | parts |
 
-The brief's order is swamp, desert, canyon, snow, jungle. **Proposed instead: snow, swamp, jungle, canyon, desert**, because each step reuses the one before it: snow is nearly all existing kit and proves the per-region ladder; swamp builds the stilts jungle reuses; canyon builds the flat roof desert reuses and adds the dome last.
+**Order: ramshackle pass first, then snow, swamp, jungle, canyon, desert.** Each step reuses the one before it: the ramshackle pass sets how every style bends; snow is nearly all existing kit and proves the per-region ladder; swamp builds the stilts jungle reuses; canyon builds the adobe and flat roof desert reuses, and desert adds the dome last.
 
 **Far-card cost:** roughly ten new style x covering pairs, 640 KB more texture in the impostor bank (DESIGN §19, "LOD by re-generation"). `card.js` keys on the cottage kind, so every new style must be legal for cottages.
 
-## Questions for Topher
+## Open, for Topher's review of `ramshackle-review.png`
 
-1. Is the region a town's biome (from terrain's biome query), so every house in a town shares one style?
-2. Pantile out of the forest coast: yes or no?
-3. The proposed order (snow first) instead of the brief's (swamp first)?
-4. Desert oasis towns inland, as the bible's open question 1 proposes?
+- Is column C the right amount of lopsided, more, or less?
+- The tier budget. C costs about +100 triangles a mid-tier building over today. Paying for it means raising `check-buildings-v2`'s detail-1 cap to ~600 and its mean ratio to ~0.22. Or the near tier is rebuilt toward the 500 line, spending its triangles on silhouette (sag, flare, crooked chimneys and posts) instead of carpentry, which frees budget for every tier.

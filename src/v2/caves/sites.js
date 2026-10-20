@@ -1,6 +1,6 @@
 // Cave mouths on the overworld and the systems they open onto (design/39-caves.md §2). Pure: no three, runs under node.
 //
-// A mouth stands at a cliff foot: level ground she can stand on, a face rising hard behind it. Candidates are scanned on the raw 8 m texels (integer taps, no bicubic), then each survivor is refined against the exact field the walker reads, so the hole's floor is the ground her feet are on. Every peer runs this on the same heightmap and gets the same list.
+// A mouth stands at a cliff foot: level ground she can stand on, a face rising hard behind it. Candidates are scanned on an 8 m lattice of raw texels (integer taps, no bicubic), then each survivor is refined against the exact field the walker reads, so the hole's floor is the ground her feet are on. Every peer runs this on the same heightmap and gets the same list.
 
 import { mulberry32 } from '../../sim/mathx.js'
 // The mouth's own shape: the arch (render/cave-mouths.js), the notch it stands in (layers/clefts.js) and the portal all read these.
@@ -20,11 +20,13 @@ import { hash32 } from '../../sim/score.js'
 import { WORLD_HALF } from '../config.js'
 import { rollTownInterior } from '../rooms/town-interior.js'
 
-// The eight scan directions as texel offsets, two texels out (16 m, 22.6 m on the diagonals).
+// Metres between the scan's taps, whatever the heightmap's texel: the v2 map's texel and four of the island's.
+const TAP = 8
+// The eight scan directions as tap offsets, two taps out (16 m, 22.6 m on the diagonals).
 const DIRS = [[2, 0], [2, 2], [0, 2], [-2, 2], [-2, 0], [-2, -2], [0, -2], [2, -2]]
-// Metres the face must rise over its two texels, scaled by the diagonal's length.
+// Metres the face must rise over its two taps, scaled by the diagonal's length.
 const RISE_MIN = 11
-// Metres the apron two texels out the other way may differ from the foot.
+// Metres the apron two taps out the other way may differ from the foot.
 const APRON_MAX = 3
 export const MOUTH_SPACING = 160
 export const MOUTH_CAP = 160
@@ -44,13 +46,14 @@ export const CELLAR_LINK_M = 250
 export function siteMouths({ heightmap, field, wet, keepOut, reaches = () => true }) {
   const { width: W, height: H, field: t } = heightmap
   const step = heightmap.texelSize
+  const k = Math.max(1, Math.round(TAP / step))
   const cands = []
-  for (let j = 4; j < H - 4; j++) {
-    for (let i = 4; i < W - 4; i++) {
+  for (let j = 4 * k; j < H - 4 * k; j += k) {
+    for (let i = 4 * k; i < W - 4 * k; i += k) {
       const h0 = t[j * W + i]
       let best = 0, bd = -1
       for (let d = 0; d < 8; d++) {
-        const [di, dj] = DIRS[d]
+        const di = DIRS[d][0] * k, dj = DIRS[d][1] * k
         const scale = di !== 0 && dj !== 0 ? Math.SQRT2 : 1
         const rise = (t[(j + dj) * W + i + di] - h0) / scale
         if (rise < RISE_MIN || Math.abs(t[(j - dj) * W + i - di] - h0) > APRON_MAX) continue

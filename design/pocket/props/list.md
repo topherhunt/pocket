@@ -8,7 +8,9 @@ Every prop is a single object resting flat on the ground (§29). Clusters such a
 
 **Style: lopsided, ramshackle, flared.** Charm comes from silhouette, not polygon count: posts lean, roofs and awnings sag and flare at the eaves, planks run uneven, nothing is square or straight. A prop that reads as cosy and alive at a few hundred triangles is the goal, and a boring straight-edged one fails review however clean it is. Every mesh-source prompt states this in positive terms (§29 forbids negations).
 
-**Fantasy element.** The common kit stays mundane. The twist lives in the shop benches and signs: a cut crystal on the enchanter's sign, element sigils on the enchanter's table.
+**Fantasy element.** Every prop belongs to people living beside dangerous, unfamiliar creatures and a little costly magic (bible §1 grounded fantasy, §4 the Pocket as everyday tool). So the kit shows that life: wells grilled against what climbs out, troughs gouged by tamed beasts, carts yoked for them, traps and fences hung with bone charms, lanterns lit by glowing fungus, prows carved as sea serpents. Magic proper (glowing trinkets, the enchanter's instruments, Pocket talismans for sale) is rarer and concentrates at the shops and stalls. Livestock are tamed creatures (the creature roster), not props.
+
+**Boundary with architecture.** Anything that makes a path is architecture: docks, jetties, walkways, ladders, stairs. Props are decor and interaction, even when a player can climb one.
 
 **Placement.** Props go into the live towns (§32). Architecture owns the town layout (`src/v2/layers/towns.js`, `render/towns.js`) and will add a slot list to `layoutTown` when props asks for it: each slot carries a kind, position, facing, footprint radius, regional style, and for doorstep slots the owning building. Props places and instances the meshes in its own file under `src/v2/render/`. Town siting will change with the move to the new world map, so placement code should key on slots rather than on today's layout. Docks, jetties and plank walkways are architecture; this stream supplies what stands on them.
 
@@ -100,7 +102,6 @@ Reference: `village-canyon.jpg`.
 | Prop | Size | Where | Mesh | Notes |
 |---|---|---|---|---|
 | Beehive bread oven (horno) | 2.0 | doorstep, market | own | |
-| Timber ladder | 3.5 | against walls and terraces | own | Very common in the concept art. Prop or architecture: see Open questions. |
 | Stone well ring | 2.5 | market | tint (desert well) | Red stone. |
 | Shade stall of juniper poles and brush | 3.5 | market | tint (desert ramada) | |
 | Brazier on a stone base | 2.5 | dock (harbour wall) | own | |
@@ -134,12 +135,10 @@ Reference: `village-snow.jpg`.
 
 ## Count and cost
 
-That comes to 13 shared, 8 forest, 7 swamp, 8 jungle, 8 desert, 4 canyon, 4 snow and 4 shop benches: **56 meshes**. Counting the shared kit and the tinted reuses, each coast has about 15 to 20 props. Most of that is the shared kit, so this is a little over the brief's "roughly ten per biome", but it costs very little more.
+That comes to 13 shared, 8 forest, 7 swamp, 8 jungle, 8 desert, 3 canyon, 4 snow and 4 shop benches: **55 meshes**. Counting the shared kit and the tinted reuses, each coast has about 15 to 20 props. Most of that is the shared kit, so this is a little over the brief's "roughly ten per biome", but it costs very little more.
 
 Each attempt costs about $0.05 for a FLUX 3 image plus $0.01 to $0.03 for TRELLIS. With one reroll in three, the whole list comes to roughly $4 to $5. The first batch is the shared kit plus the forest coast: 21 images, about $1.05, plus about $0.50 of TRELLIS. Each batch gets asked for before it runs.
 
-## Open questions for Topher
+## Open
 
-1. **Ladders and the canyon's terrace stairs:** props or architecture? They lean on buildings and terraces, so my guess is architecture, like the walkways.
-2. **The fantasy element** as proposed under Style: mundane kit, twist in the shop benches and signs.
-3. **Livestock** (the sheep, cows, goats and chickens in v1) are creatures, not props, so they are left out.
+- Lore props to add to the list as the fantasy kit grows: a stall rack of Pocket talismans, a ward-charm string, a glowcap lantern for the swamp and caverns' edge, the enchanter's instruments.

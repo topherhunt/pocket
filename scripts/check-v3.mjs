@@ -13,6 +13,7 @@ import { FineJitter } from '../src/v3/fine.js'
 import { BIOMES, deserialise, rasterise } from '../src/v3/biomes.js'
 import { LAKES, RIVERS, seaMask } from '../src/v3/hydrology.js'
 import { COAST, CoastDistance } from '../src/v3/coast.js'
+import { BIOME_QUERY, BiomeQuery } from '../src/v3/query.js'
 import { BASINS } from '../src/v3/basins.js'
 import { CLIFFS, table } from '../src/v3/cliffs.js'
 import { NB_DI, NB_DJ } from '../src/sim/world-grid.js'
@@ -334,7 +335,7 @@ export async function run() {
   let above = 0
   let land = 0
   for (let i = 0; i < a.height.length; i++) if (a.height[i] > 0) { land++; if (a.height[i] > a.doc.snow.base) above++ }
-  check(Math.abs(above / land - 1 / 7) < 0.01, `snow line ${a.doc.snow.base.toFixed(0)} m, ${((above / land) * 100).toFixed(1)}% of the land above it`)
+  check(Math.abs(above / land - s.biomes.landShare[0]) < 0.01, `snow line ${a.doc.snow.base.toFixed(0)} m, ${((above / land) * 100).toFixed(1)}% of the land above it against the snow class's ${(s.biomes.landShare[0] * 100).toFixed(1)}%`)
 
   console.log('\n[v3] the coast')
   const coast = new CoastDistance(a.height, a.n, a.cell)
@@ -375,10 +376,82 @@ export async function run() {
   check(agree === rebuilt.length, 'the grid rasterised from the cached polygons is the cached grid')
   check(s.biomes.agree > 0.98, `the polygons carry the traced classes on ${(s.biomes.agree * 100).toFixed(2)}% of texels`)
   const shares = s.biomes.landShare.map((f, k) => `${BIOMES[k].id} ${(f * 100).toFixed(1)}%`).join(', ')
-  check(s.biomes.landShare.every((f) => f > 0.1 && f < 0.19), `every class holds about a seventh of the land: ${shares}`)
+  // The shares follow the climate, so these are bands and not targets: wide enough for the seeds to differ (snow ran 6-19% and the wedges 10-32% over four of them at 1025), narrow enough that a class swallowed or starved fails.
+  check(s.biomes.landShare[0] > 0.04 && s.biomes.landShare[0] < 0.25 && s.biomes.landShare.slice(1).every((f) => f > 0.08 && f < 0.36), `every class holds its share of the land: ${shares}`)
   const si = Math.round((s.summit.x + half) / a.cell)
   const sj = Math.round((s.summit.z + half) / a.cell)
   check(a.ground[sj * a.n + si] === 0, `the summit texel is ${BIOMES[a.ground[sj * a.n + si]].id}`)
+  // THE LAYOUT IS BIBLE §2's DIAGRAM: wet wedges to windward (-x), dry to leeward, the warm ends (+z) jungle and desert and the cool ends swamp and canyon, every wedge on the sea and every wedge but the lowland swamp climbing to the snow.
+  const id = Object.fromEntries(BIOMES.map((b, k) => [b.id, k]))
+  const K = BIOMES.length
+  const mass = new Float64Array(K)
+  const cx = new Float64Array(K)
+  const cz = new Float64Array(K)
+  const onSea = new Float64Array(K)
+  const onSnow = new Float64Array(K)
+  for (let j = 1; j < a.n - 1; j++) {
+    for (let i = 1; i < a.n - 1; i++) {
+      const c = j * a.n + i
+      if (a.height[c] <= 0) continue
+      const g = a.ground[c]
+      mass[g]++
+      cx[g] += i * a.cell - half
+      cz[g] += j * a.cell - half
+      for (const d of [1, -1, a.n, -a.n]) {
+        if (a.height[c + d] <= 0) onSea[g] += a.cell
+        else if (a.ground[c + d] === 0 && g !== 0) onSnow[g] += a.cell
+      }
+    }
+  }
+  for (let k = 0; k < K; k++) {
+    cx[k] /= mass[k]
+    cz[k] /= mass[k]
+  }
+  const where = (k) => `${BIOMES[k].id} (${cx[k].toFixed(0)}, ${cz[k].toFixed(0)})`
+  const wet = [id.forest, id.jungle, id.swamp]
+  const dry = [id.canyon, id.desert]
+  check(Math.max(...wet.map((k) => cx[k])) < Math.min(...dry.map((k) => cx[k])) && cz[id.jungle] > cz[id.forest] && cz[id.forest] > cz[id.swamp] && cz[id.desert] > cz[id.canyon], `the wedges lie as the diagram draws them, by centroid: ${[...wet, ...dry].map(where).join(', ')}`)
+  check([...wet, ...dry].every((k) => onSea[k] > 2000) && [id.forest, id.jungle, id.canyon, id.desert].every((k) => onSnow[k] > 300), `every wedge has a coast (${[...wet, ...dry].map((k) => `${BIOMES[k].id} ${(onSea[k] / 1000).toFixed(1)} km`).join(', ')}) and all but the swamp meet the snow (${[id.forest, id.jungle, id.canyon, id.desert].map((k) => `${BIOMES[k].id} ${(onSnow[k] / 1000).toFixed(1)} km`).join(', ')})`)
+
+  console.log('\n[v3] the biome query')
+  const query = new BiomeQuery(a.ground, a.n, a.cell)
+  const weights = new Float32Array(K)
+  let worstSum = 0
+  let unowned = 0
+  let argmaxOff = 0
+  let blended = 0
+  let asked = 0
+  const tally = new Float64Array(K)
+  for (let c = 0; c < a.ground.length; c += 997) {
+    if (a.height[c] <= 0) continue
+    // Off the texel centres, so the bilinear read and the nearest pick are both exercised.
+    const x = (c % a.n) * a.cell - half + 0.37 * a.cell
+    const z = ((c / a.n) | 0) * a.cell - half - 0.21 * a.cell
+    const cls = query.at(x, z, weights)
+    asked++
+    tally[cls]++
+    let sum = 0
+    let best = 0
+    for (let k = 0; k < K; k++) {
+      sum += weights[k]
+      if (weights[k] > weights[best]) best = k
+    }
+    worstSum = Math.max(worstSum, Math.abs(sum - 1))
+    if (!(weights[cls] > 0)) unowned++
+    if (best !== cls) argmaxOff++
+    if (weights[cls] < 0.99) blended++
+  }
+  check(worstSum < 1e-5 && unowned === 0, `at ${asked} land points the weights sum to 1 (worst off by ${worstSum.toExponential(1)}) and the class's own weight is never 0 (${unowned} are)`)
+  check(argmaxOff / asked < 0.03 && blended / asked > 0.03 && blended / asked < 0.3, `the heaviest weight is the class at ${(100 - (argmaxOff / asked) * 100).toFixed(1)}% of them, and ${((blended / asked) * 100).toFixed(1)}% sit within the ${BIOME_QUERY.blend} m blend of a border`)
+  const queried = Array.from(tally, (t) => t / asked)
+  check(queried.every((f, k) => Math.abs(f - s.biomes.landShare[k]) < 0.01), `the query's classes hold the land's shares: ${queried.map((f, k) => `${BIOMES[k].id} ${(f * 100).toFixed(1)}%`).join(', ')}`)
+  let outside = false
+  try {
+    query.at(WORLD_HALF + 1, 0)
+  } catch {
+    outside = true
+  }
+  check(outside, 'and a point outside the box throws rather than reading an edge')
 
   console.log('\n[v3] into v2')
   const hm = Heightmap.fromRaw({ width: a.n, height: a.n, data: a.height, meta: a.meta })

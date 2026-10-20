@@ -30,16 +30,15 @@ export const CLIFFS = {
   phaseScale: 1100,   // metres over which the ladder's offset drifts, so neighbouring massifs bench at different heights
   rollScale: 240,     // metres of the fast octave on that offset: the scale a shelf tilts and rolls over
   roll: 0.25,         // that octave's amplitude as a fraction of a step, so a face's height wanders along its run
-  minSlope: 26,       // degrees: under this the ground is flat enough to leave alone, or plains terrace into paddies
+  minSlope: 26,       // degrees: under this the ground is flat enough to leave alone
   slopeFeather: 6,    // degrees over which that gate opens. Narrow on purpose: it is there to spare the flats, not to scale the effect with steepness, and a wide one leaves the 30-degree ground -- which is most of the steep ground there is -- tabled at a fifth strength and no cliff anywhere.
   minHeight: 6,       // metres above the waterline under which nothing tables, so the coast keeps its beaches
   // Per class, by BIOMES id. `share` is the fraction of that class's steep ground the band gate lets through, `strength` how far toward the fully tabled profile it goes, `step` the rung of the ladder in metres -- about a third of the height from one face to the next, since about one rung in three carries one -- and `riser` the fraction of each band the face occupies.
   // `snap` is the span the fraction of a band's fall taken by the face is drawn from, one draw per rung: what the face does not take stays behind as the shelf's downhill grade, so the top of `snap` is a mesa and the bottom of it a ramp, and a class whose span is wide gets both. The canyon's sits high because a mesa top is the point of it; the forest's low, because a shelf there should still fall away under the walker. Its floor must stay above `riser` or the ramp would cut.
   // Reading `riser`: a face is `riser * step / tan(slope)` metres of ground, so at the 30 degrees most steep ground sits at, `riser * step * 1.73`. Under 8 m it lands inside one texel and the whole of `snap * step` falls between two of them -- the most the grid can hold, and a wall. Over 8 m it is shared out over two or three texels and comes back a firm bank. Canyon and desert sit under the line; the rest sit over it, which is the "45 degrees is fine here" half of the ask.
   byBiome: {
-    arctic: { share: 0.38, strength: 0.75, step: 26, riser: 0.30, snap: [0.50, 0.90] },
+    snow: { share: 0.38, strength: 0.75, step: 26, riser: 0.30, snap: [0.50, 0.90] },
     forest: { share: 0.30, strength: 0.70, step: 21, riser: 0.34, snap: [0.45, 0.85] },
-    plains: { share: 0.16, strength: 0.60, step: 17, riser: 0.42, snap: [0.50, 0.85] },
     jungle: { share: 0.24, strength: 0.70, step: 21, riser: 0.34, snap: [0.45, 0.85] },
     swamp: { share: 0, strength: 0, step: 17, riser: 0.42, snap: [0.50, 0.85] },
     canyon: { share: 0.85, strength: 1, step: 34, riser: 0.11, snap: [0.80, 1] },

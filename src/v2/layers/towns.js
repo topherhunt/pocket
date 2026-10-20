@@ -41,7 +41,8 @@ function meander(rand, waves) {
 }
 
 const WALLS_BY_PRESTIGE = ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry']
-const ROOFS_BY_PRESTIGE = ['thatch', 'shake', 'pantile', 'slate']
+// No pantile: a red Mediterranean tile does not belong on the forest coast (pocket/architecture/styles.md).
+const ROOFS_BY_PRESTIGE = ['thatch', 'shake', 'slate']
 // The road swell (paths.js SWELL) can narrow a way to 0.8 of its width.
 const SWELL_MIN = 0.8
 // paths.js DEFAULT_ROAD_FEATHER, which the clearing's rings take.

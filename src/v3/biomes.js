@@ -5,135 +5,90 @@ import { boxBlur } from './generate.js'
 // ---------------------------------------------------------------------------
 // CLIMATE AND BIOMES -- §31 step C.
 //
-// Temperature from elevation and a north-south gradient across the box, moisture from a westerly that rains out as it climbs (the rain shadow falls out of the march, nothing draws it) plus the sea's own humidity near the coast; the seven classes by thresholds on the pair set at the land's own quantiles so each holds a seventh of it, their borders warped by noise; specks under a threshold given to their neighbours; the classes TRACED as polygons and the polygons rasterised back, so that what the mesher tints is what the document says and an edited polygon is all an editor will ever need to move.
+// The rain shadow and the warmth decide the class, and the climate decides how much land each class gets (bible §2): a westerly marched across the island leaves the windward side wet and the lee of the massif dry, warmth swings with the bearing from the massif so the wet side splits into swamp, forest and jungle wedges and the dry side into canyon and desert, and the cold of altitude caps the centre with snow. The borders are warped by noise, specks are given to their neighbours, and the classes are TRACED as polygons and the polygons rasterised back, so that what the mesher tints is what the document says and an edited polygon is all an editor will ever need to move.
 //
-// Three-free and DOM-free. The grid is 0..6 by BIOMES' order; the polygons are in world metres.
+// Three-free and DOM-free. The grid is 0..5 by BIOMES' order; the polygons are in world metres.
 // ---------------------------------------------------------------------------
 
 export const BIOMES = [
   // Linear RGB on the scale chunk-mesh-v2's palette uses (its grass is 0.048, 0.088, 0.03): the flat ground colour of each class until its props exist to tell it apart.
-  { id: 'arctic', name: 'arctic', colour: [0.150, 0.160, 0.170], map: [196, 206, 214] },
-  { id: 'forest', name: 'temperate forest', colour: [0.038, 0.084, 0.026], map: [56, 112, 48] },
-  { id: 'plains', name: 'temperate plains', colour: [0.092, 0.108, 0.038], map: [150, 170, 70] },
-  { id: 'jungle', name: 'humid jungle', colour: [0.018, 0.072, 0.020], map: [20, 90, 40] },
+  { id: 'snow', name: 'snow', colour: [0.150, 0.160, 0.170], map: [196, 206, 214] },
+  { id: 'forest', name: 'forest', colour: [0.038, 0.084, 0.026], map: [56, 112, 48] },
+  { id: 'jungle', name: 'jungle', colour: [0.018, 0.072, 0.020], map: [20, 90, 40] },
   { id: 'swamp', name: 'swamp', colour: [0.048, 0.062, 0.032], map: [86, 96, 56] },
-  { id: 'canyon', name: 'dry canyon', colour: [0.140, 0.068, 0.034], map: [176, 96, 52] },
+  { id: 'canyon', name: 'canyon', colour: [0.140, 0.068, 0.034], map: [176, 96, 52] },
   { id: 'desert', name: 'desert', colour: [0.195, 0.165, 0.098], map: [222, 198, 130] },
 ]
-const ARCTIC = 0
+const SNOW = 0
 const FOREST = 1
-const PLAINS = 2
-const JUNGLE = 3
-const SWAMP = 4
-const CANYON = 5
-const DESERT = 6
+const JUNGLE = 2
+const SWAMP = 3
+const CANYON = 4
+const DESERT = 5
 
 export const CLIMATE = {
-  // Temperature, 0 cold .. 1 hot: `base` at sea level mid-box, `latitude` the swing from the north edge to the south, `lapse` metres of climb per unit lost, `noise` the amplitude at `noiseScale` metres.
-  base: 0.56, latitude: 0.36, lapse: 1300, noise: 0.07, noiseScale: 1400,
-  // The westerly: air arrives at the west edge holding `air`; over the sea it takes on `evap` of what it lacks per texel, over land it drops a share per metre of climb, `dry` per texel regardless. A texel's rain is what falls on it; its moisture is a blend of rain (smoothed over `rainBlur` metres) and the humidity of the air above it, plus `coast` of the sea's own damp within `coastBlur` metres of it.
-  air: 1.0, evap: 0.012, uplift: 0.0025, dry: 0.0004, rainBlur: 300, coastBlur: 500, coast: 0.2, rainWeight: 40, humidWeight: 0.55,
+  // Warmth, 0 cold .. 1 hot, picks the wedge: `base` plus `bearing` of swing from due north of the centre (-z) to due south, flattened within `core` metres of it, plus `noise` at `noiseScale` metres. Temperature picks snow: `base` plus only `latitude` of swing from the north edge of the box to the south, the same noise, less a unit per `lapse` metres of climb.
+  base: 0.56, latitude: 0.1, bearing: 0.36, core: 300, lapse: 1300, noise: 0.03, noiseScale: 1400,
+  // The rain shadow. A westerly marches each row from the west edge carrying the highest ground it has crossed, which ebbs by e every `landEbb` metres over land and `seaEbb` over water; a texel's shadow is how far it stands under that, and its moisture exp(-shadow / `shadow`), smoothed over `blur` metres.
+  landEbb: 4000, seaEbb: 1200, shadow: 120, blur: 400,
+  // The classes. Under `snow` of temperature is snow. Wet (moisture over `wet`) is swamp under `swampWarm` of warmth, jungle over `jungleWarm` and forest between, with swamp only under `swampTop` metres and forest over it; dry is canyon under `desertWarm` and desert over it.
+  snow: 0.23, wet: 0.62, swampWarm: 0.47, jungleWarm: 0.65, swampTop: 140, desertWarm: 0.56,
   // The border warp: metres of displacement at this wavelength, read when a texel looks up its class.
   warp: 70, warpScale: 260,
   // Patches smaller than this many hectares are given to the class around them.
-  speck: 6,
+  speck: 30,
   // Douglas-Peucker tolerance for the traced polygons, metres.
   simplify: 10,
 }
 
-/** Temperature and moisture grids, each n x n in 0..1, from the height grid. */
+/** Warmth, temperature and moisture grids, each n x n in 0..1, from the height grid. */
 export function climate(H, n, cell, seed, C = CLIMATE) {
   const half = ((n - 1) * cell) / 2
   const noise = new Noise(seed * 7 + 503)
+  const W = new Float32Array(n * n)
   const T = new Float32Array(n * n)
   for (let j = 0; j < n; j++) {
     const z = j * cell - half
     for (let i = 0; i < n; i++) {
       const x = i * cell - half
-      const h = Math.max(0, H[j * n + i])
-      const lat = z / half
-      T[j * n + i] = clamp01(C.base + 0.5 * C.latitude * lat - h / C.lapse + C.noise * noise.simplex2(x / C.noiseScale, z / C.noiseScale))
+      const c = j * n + i
+      const wobble = C.noise * noise.simplex2(x / C.noiseScale, z / C.noiseScale)
+      W[c] = clamp01(C.base + 0.5 * C.bearing * (z / Math.hypot(x, z, C.core)) + wobble)
+      T[c] = clamp01(C.base + 0.5 * C.latitude * (z / half) + wobble - Math.max(0, H[c]) / C.lapse)
     }
   }
-
-  // The march, one row at a time from the west edge. `air` is the parcel's water; what it drops on a climb is this texel's rain.
-  const rain = new Float32Array(n * n)
-  const humid = new Float32Array(n * n)
+  const landKeep = Math.exp(-cell / C.landEbb)
+  const seaKeep = Math.exp(-cell / C.seaEbb)
+  const shade = new Float32Array(n * n)
   for (let j = 0; j < n; j++) {
-    let air = C.air
-    let prev = 0
+    let ridge = 0
     for (let i = 0; i < n; i++) {
       const c = j * n + i
       const h = Math.max(0, H[c])
-      let fall = 0
-      if (H[c] <= 0) {
-        air += C.evap * (1 - air)
-      } else {
-        const up = Math.max(0, h - prev)
-        fall = air * Math.min(0.6, C.uplift * up + C.dry)
-        air -= fall
-      }
-      rain[c] = fall
-      humid[c] = air
-      prev = h
+      ridge *= H[c] > 0 ? landKeep : seaKeep
+      if (h > ridge) ridge = h
+      shade[c] = Math.exp(-(ridge - h) / C.shadow)
     }
   }
-  const rainS = boxBlur(rain, n, Math.round(C.rainBlur / cell))
-  const sea = new Float32Array(n * n)
-  for (let c = 0; c < n * n; c++) sea[c] = H[c] <= 0 ? 1 : 0
-  const coast = boxBlur(sea, n, Math.round(C.coastBlur / cell))
-
-  const M = new Float32Array(n * n)
-  for (let c = 0; c < n * n; c++) M[c] = clamp01(C.humidWeight * humid[c] + C.rainWeight * rainS[c] + C.coast * coast[c])
-  return { T, M }
+  const M = boxBlur(shade, n, Math.round(C.blur / cell))
+  return { W, T, M }
 }
 
-/** The value `share` of the way up a sorted copy of `values`. */
-function quantile(values, share) {
-  if (values.length === 0) throw new Error('biomes.quantile: no values')
-  const sorted = Float32Array.from(values).sort()
-  return sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))]
-}
-
-/**
- * The thresholds that give every class a seventh of the land: the coldest seventh is arctic, the next two sevenths temperate and split at their median moisture into plains and forest, the warmest four sevenths hot and split at their moisture quartiles into desert, canyon, jungle and swamp. Read off the land texels only -- the sea floor would otherwise be most of the field.
- */
-export function thresholds(H, T, M) {
-  const land = []
-  for (let c = 0; c < H.length; c++) if (H[c] > 0) land.push(c)
-  const tLand = land.map((c) => T[c])
-  const tArctic = quantile(tLand, 1 / 7)
-  const tHot = quantile(tLand, 3 / 7)
-  const mTemperate = []
-  const mHot = []
-  for (const c of land) {
-    if (T[c] < tArctic) continue
-    if (T[c] < tHot) mTemperate.push(M[c])
-    else mHot.push(M[c])
+/** One texel's class from its warmth, temperature, moisture and height. */
+export function classify(w, t, m, h, C = CLIMATE) {
+  if (t < C.snow) return SNOW
+  if (m >= C.wet) {
+    if (w >= C.jungleWarm) return JUNGLE
+    return w < C.swampWarm && h < C.swampTop ? SWAMP : FOREST
   }
-  return {
-    tArctic,
-    tHot,
-    mForest: quantile(mTemperate, 0.5),
-    mHot: [quantile(mHot, 0.25), quantile(mHot, 0.5), quantile(mHot, 0.75)],
-  }
-}
-
-/** One texel's class from its temperature and moisture against the island's thresholds. */
-export function classify(t, m, q) {
-  if (t < q.tArctic) return ARCTIC
-  if (t < q.tHot) return m < q.mForest ? PLAINS : FOREST
-  if (m < q.mHot[0]) return DESERT
-  if (m < q.mHot[1]) return CANYON
-  return m < q.mHot[2] ? JUNGLE : SWAMP
+  return w < C.desertWarm ? CANYON : DESERT
 }
 
 /** The class grid: every texel classified at a noise-warped position, then specks given to their surroundings. */
-export function classGrid(H, T, M, n, cell, seed, C = CLIMATE) {
+export function classGrid(H, W, T, M, n, cell, seed, C = CLIMATE) {
   const half = ((n - 1) * cell) / 2
   const wx = new Noise(seed * 7 + 509)
   const wz = new Noise(seed * 7 + 511)
-  const q = thresholds(H, T, M)
   const grid = new Uint8Array(n * n)
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
@@ -144,7 +99,7 @@ export function classGrid(H, T, M, n, cell, seed, C = CLIMATE) {
       const si = Math.max(0, Math.min(n - 1, Math.round(i + dx)))
       const sj = Math.max(0, Math.min(n - 1, Math.round(j + dz)))
       const s = sj * n + si
-      grid[j * n + i] = classify(T[s], M[s], q)
+      grid[j * n + i] = classify(W[s], T[s], M[s], H[s], C)
     }
   }
   despeckle(grid, n, Math.round((C.speck * 1e4) / (cell * cell)))
@@ -386,8 +341,8 @@ export function rasterise(polygons, n, cell) {
 
 /** The whole of step C: climate, classes, polygons and the grid rebuilt from them. `agree` is the share of texels the rebuilt grid gives the same class the traced one had. */
 export function buildBiomes(H, n, cell, seed, C = CLIMATE) {
-  const { T, M } = climate(H, n, cell, seed, C)
-  const traced = classGrid(H, T, M, n, cell, seed, C)
+  const { W, T, M } = climate(H, n, cell, seed, C)
+  const traced = classGrid(H, W, T, M, n, cell, seed, C)
   const polygons = trace(traced, n, cell, C.simplify)
   const grid = rasterise(polygons, n, cell)
   let same = 0

@@ -244,7 +244,7 @@ export function eachTile(field, n, cell, fn) {
 
 /**
  * The class grid at the base pitch. NEAREST, not filtered: a class is a label and
- * the mean of `arctic` and `desert` is not a biome. Registration is the same
+ * the mean of `snow` and `desert` is not a biome. Registration is the same
  * argument as `decimate`'s -- coarse texel c takes fine texel c * factor.
  *
  * Coarsening this is not a compromise. `GroundTint` reads the grid bilinearly over

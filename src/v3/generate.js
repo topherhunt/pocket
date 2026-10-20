@@ -11,7 +11,7 @@ import { runHydrology, noHydrology } from './hydrology.js'
 // VERSION is the cache key's other half: bump it whenever a change to any stage would produce a different field for the same seed, or every client keeps drawing the island it generated last week.
 // ---------------------------------------------------------------------------
 
-export const VERSION = 'f10'
+export const VERSION = 'f11'
 // 4097 texels over the 8192 m box is 2 m a texel, which is the resolution the whole design turns on: the image carries the ladder down to 8 m (four samples to a node, island.js) and the read-time half carries it from there to a quarter of a metre (fine.js). The drain's rim dish is in METRES and does not care which grid it lands on -- 40 to 320 m across at any cell -- but the image has to hold the saddle it leaves, and a 40 m dish is 20 texels here against 5 at 8 m.
 export const TEXELS = 4097
 
@@ -34,7 +34,7 @@ export const BLUR_RADII = [32, 128, 512, 2048]
  *
  * `height` is the field in metres, row-major, `n` x `n` over the WORLD_SIZE box centred on the origin, after the hydrology has drained it; `meta` is what Heightmap.fromRaw wants beside it. `log` gets one line per stage. `jitter` overrides keys of JITTER for an experiment from the PNG script; the cache never sees an overridden field. `tune` is what the pages choose: `{ warp: metres per warp octave, jitter: metres per jitter octave, steps: which of STEPS run }`, any subset; what was used comes back as `tune`, and a tuned island IS cached under its own key (store.js), since the map page is where the numbers are chosen and /terrain-v3 is where they are judged.
  *
- * The biomes are classed on the raw field and are not reclassed after the drain, since the classes are quantiles of the whole land and the drain moves a twentieth of it.
+ * The biomes are classed on the raw field and are not reclassed after the drain, which moves a twentieth of the land by a few metres and would only shift their borders.
  */
 export function generate({ seed, n = TEXELS, log = () => {}, jitter = null, tune = null }) {
   if (!Number.isInteger(seed)) throw new Error(`generate: seed must be an integer, got ${seed}`)
@@ -61,7 +61,7 @@ export function generate({ seed, n = TEXELS, log = () => {}, jitter = null, tune
   const ba = hs.basins
   log(`hydrology      ${ms(tHydro - tBiomes)}  drained ${ba.drained} of ${ba.basins} basins in ${ms(ba.ms)} (kept ${ba.kept}, ${ba.lost} emptied by a dish, deepest kept ${ba.keptDeepest.toFixed(0)} m), ${ba.cuts} rim cuts over ${ba.roundMean.toFixed(1)} rounds mean (most ${ba.roundMax}, ${ba.stuck} stuck), ${ba.cutMean.toFixed(1)} m mean off ${ba.cutKm2.toFixed(2)} km2 (deepest ${ba.deepest.toFixed(0)} m), raised ${ba.raised}, ${ba.sweeps} sweeps re-draining ${ba.late} dug dips (left ${ba.left.toFixed(2)} m); tabled ${cl.km2.toFixed(2)} km2 in ${ms(cl.ms)}, ${cl.meanMove.toFixed(1)} m mean lift (most ${cl.maxMove.toFixed(0)} m); ${hs.puddles.km2.toFixed(2)} km2 left ponding ${hs.puddles.mean.toFixed(2)} m mean (deepest ${hs.puddles.deepest.toFixed(2)} m); ${hs.lakes.count} lakes of ${hs.lakes.candidates} (${hs.lakes.km2.toFixed(2)} km2, ${hs.lakes.vertices} shore vertices round ${hs.lakes.islands} islands, longest segment ${hs.lakes.spanMax.toFixed(1)} m, disagreeing with the flood over ${hs.lakes.offKm2.toFixed(4)} km2), ${hs.rivers.count} rivers ${hs.rivers.km.toFixed(1)} km, water ${hs.rivers.widthMean.toFixed(1)} m mean (widest ${hs.rivers.widthMax.toFixed(0)} m, mouth x${hs.rivers.flare.toFixed(2)} its own mean, banks wavering ${(hs.rivers.waver * 100).toFixed(1)}% up to ${(hs.rivers.waverMax * 100).toFixed(0)}%, sinuosity ${hs.rivers.sinuosity.toFixed(2)}, bends ${hs.rivers.bend.toFixed(1)} m mean off the descent line and ${hs.rivers.bendMax.toFixed(0)} m at the most)`)
 
-  const stats = measure(height, n, cell, island)
+  const stats = measure(height, n, cell, island, biomes.stats.landShare[0])
   // The bowls are the raw field's: what the hydrology had to choose its lakes from and drain.
   stats.bowls = bowls(raw, n, cell)
   stats.biomes = biomes.stats
@@ -123,7 +123,7 @@ const ms = (t) => `${t.toFixed(0)} ms`.padStart(8)
 
 // --- instruments -------------------------------------------------------------
 
-function measure(H, n, cell, island) {
+function measure(H, n, cell, island, snowShare) {
   const size = n * n
   let land = 0
   let lo = Infinity
@@ -150,11 +150,11 @@ function measure(H, n, cell, island) {
   const summit = { h: hi, x: (hiAt % n) * cell - half, z: Math.floor(hiAt / n) * cell - half }
   summit.offset = Math.hypot(summit.x, summit.z)
 
-  // The height a seventh of the land lies above: where the snow line goes so v2's snow and the arctic class (the coldest seventh) roughly agree.
+  // The height the snow class's share of the land lies above: where the snow line goes so v2's snow and the snow class roughly agree.
   const landHeights = new Float32Array(land)
   for (let c = 0, k = 0; c < size; c++) if (H[c] > 0) landHeights[k++] = H[c]
   landHeights.sort()
-  const snowLine = landHeights[Math.floor((land * 6) / 7)]
+  const snowLine = landHeights[Math.min(land - 1, Math.floor(land * (1 - snowShare)))]
 
   // The sea floor at the box edge (the outermost ring of texels) and one kilometre past the mean coast, so "keeps falling" is two numbers.
   let edgeSum = 0

@@ -12,9 +12,9 @@ import { earlyFetch } from '../early-fetch.js'
 import { traceShore, shoreKey } from '../render/shoreline.js'
 import { fieldRecord } from './trades.js'
 
-/** Lays towns, names, roads, cave trails and labyrinth trails into `layers` (adding their records), as the overworld boot needs them. `ground` samples the raw `heightmap`, `field` is the live V2Height over `layers` and `surface` its heightAt. The mouths are sited on the roads' ground and the labyrinths on the cave trails', each before their own trails, which would move them. */
-export function planWorld({ heightmap, ground, field, surface, layers, seed, spawn }) {
-  const townPlan = planTowns({ ground, surface, layers, seed, keepClear: [{ ...spawn, r: 0 }] })
+/** Lays towns, names, roads, cave trails and labyrinth trails into `layers` (adding their records), as the overworld boot needs them. `ground` samples the raw `heightmap`, `field` is the live V2Height over `layers` and `surface` its heightAt. `coast` is the island's signed coast distance (src/v3/coast.js), or null on the v2 map. The mouths are sited on the roads' ground and the labyrinths on the cave trails', each before their own trails, which would move them. */
+export function planWorld({ heightmap, ground, field, surface, layers, seed, spawn, coast = null }) {
+  const townPlan = planTowns({ ground, surface, layers, seed, keepClear: [{ ...spawn, r: 0 }], coast })
   layers.addGenerated(townPlan.records)
   nameTowns(townPlan.towns, { ground, layers, seed })
   const roadPlan = planRoads({ towns: townPlan.towns, ground, surface, layers, seed })
