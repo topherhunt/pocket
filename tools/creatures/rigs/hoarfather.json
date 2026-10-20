@@ -1,6 +1,7 @@
 {
   "id": "hoarfather",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "joints": [
     { "name": "Hips", "parent": null, "at": [-0.25, 0.58, 0] },
     { "name": "Back", "parent": "Hips", "at": [-0.08, 0.62, 0] },

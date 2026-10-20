@@ -1,6 +1,7 @@
 {
   "id": "mycelid",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "joints": [
     {
       "name": "Hips",

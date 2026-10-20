@@ -172,7 +172,7 @@ const toWorld = (x, z, yaw, lx, lz) => {
   return [x + lx * c + lz * s, z - lx * s + lz * c]
 }
 
-function pointBoxDist(b, x, z) {
+export function pointBoxDist(b, x, z) {
   const [lx, lz] = toLocal(b, x, z)
   return Math.hypot(Math.max(Math.abs(lx) - b.hx, 0), Math.max(Math.abs(lz) - b.hz, 0))
 }
@@ -630,7 +630,9 @@ function layoutTown(site, index, streets, ctx) {
     farms.push({ home, field: wi })
   }
 
-  // Signs and shop trades: the inns hang their tankards (a town whose inn found no room makes its grandest house the inn), the potion master and then the enchanter keep the grandest cottages left (the enchanter a longhouse if none is), and the creature handler the grandest free house with a pen's yard beside it. The enchanter and handler are not cast as folk: their houses stand empty until they have bodies.
+  // Signs and shop trades: every town has an inn, which hangs its tankard (a town whose inn found no room makes its grandest house the inn); each of the other shops opens with chance TRADES.shops, rolled off the town alone so the roll moves nothing else. The potion master and then the enchanter keep the grandest cottages left (the enchanter a longhouse if none is), and the creature handler the grandest free house with a pen's yard beside it. The enchanter and handler are not cast as folk: their houses stand empty until they have bodies.
+  const shopRand = mulberry32(hash32(seed, 8893, index))
+  const opens = Object.fromEntries(['potions', 'enchanter', 'handler'].map((k) => [k, shopRand() < TRADES.shops[k]]))
   if (smithHome !== null) buildings[smithHome].trade = 'smith'
   for (const f of farms) buildings[f.home].trade = 'farm'
   const inns = buildings.filter((b) => b.kind === 'inn')
@@ -640,12 +642,12 @@ function layoutTown(site, index, streets, ctx) {
   }
   for (const b of inns) Object.assign(b, { trade: 'inn', sign: 'tankard' })
   const freeOf = (kind) => buildings.findIndex((b) => b.kind === kind && b.trade === undefined)
-  const potions = freeOf('cottage')
+  const potions = opens.potions ? freeOf('cottage') : -1
   if (potions >= 0) Object.assign(buildings[potions], { trade: 'potions', sign: 'flask' })
-  const enchanter = freeOf('cottage') >= 0 ? freeOf('cottage') : freeOf('longhouse')
+  const enchanter = !opens.enchanter ? -1 : freeOf('cottage') >= 0 ? freeOf('cottage') : freeOf('longhouse')
   if (enchanter >= 0) Object.assign(buildings[enchanter], { trade: 'enchanter', sign: 'crystal' })
   const PN = TRADES.pen
-  for (const [i, b] of buildings.entries()) {
+  for (const [i, b] of opens.handler ? buildings.entries() : []) {
     if (b.trade !== undefined) continue
     const [x0, x1, z0] = planBox(b.plan)
     const yard = [[x1 + PN.gap + PN.w / 2, 0], [x0 - PN.gap - PN.w / 2, 0], [0, z0 - PN.gap - PN.d / 2]].map(([lx, lz]) => {
@@ -714,19 +716,8 @@ function layoutTown(site, index, streets, ctx) {
   })
   paths.forEach((p) => records.push({ id: p.id, feather: 3, pts: p.pts.map(([x, y, z]) => [x, y, z, TOWN.path.width]) }))
 
-  // Where the props stand (design/pocket/workstreams/props.md), world x, y, z and the yaw they face: each sign's arm root (on a shop's front wall beside its door, above head height; on the smithy's front corner post), and the pen's yard centre.
+  // Where layoutTown places a prop (render/town-props.js), world x, y, z and the yaw it faces: the pen at its yard's centre. The signs stand off their doors, placed by town-props.js.
   const slots = []
-  for (const [i, b] of buildings.entries()) {
-    if (b.sign === undefined) continue
-    const d = b.plan.door
-    const front = b.plan.masses.reduce((z, m) => Math.max(z, m.cz + m.d / 2), -Infinity)
-    const [x, z] = toWorld(b.x, b.z, b.yaw, d.x + (d.x > 0 ? -1 : 1) * (d.width / 2 + 0.7), front)
-    slots.push({ kind: 'sign', trade: b.trade, sign: b.sign, x, y: b.y + d.y0 + d.height + 0.6, z, yaw: b.yaw, building: i })
-  }
-  if (smithy !== null) {
-    const [x, z] = toWorld(smithy.x, smithy.z, smithy.yaw, -SM.w / 2 - 0.5, SM.d / 2 + 0.27)
-    slots.push({ kind: 'sign', trade: 'smith', sign: smithy.sign, x, y: smithy.y + 2.55, z, yaw: smithy.yaw, building: null })
-  }
   const pen = works.find((w) => w.kind === 'pen')
   if (pen !== undefined) slots.push({ kind: 'pen', x: pen.x, y: pen.y, z: pen.z, yaw: pen.yaw, w: PN.w, d: PN.d, building: pen.home })
 

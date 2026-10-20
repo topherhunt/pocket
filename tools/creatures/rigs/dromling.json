@@ -1,6 +1,7 @@
 {
   "id": "dromling",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "joints": [
     {
       "name": "Hips",

@@ -1,13 +1,14 @@
 {
   "kind": "pose",
-  "note": "Generic battle attack: the tail cocks to one side, one hard beat drives the body forward into a snapping bite with the pectorals (`wings`) slapped flat, and it backs off on small sculls.",
+  "note": "Battle attack, in place: the body coils into a deep C with the head drawn back, one hard tail beat snaps it forward into a lunging bite with the pectorals (`wings`) slapped flat, it shakes the bite, and backs off on small sculls to where it started. The world closes the distance; the lunge is a reach, not travel.",
   "samples": 30,
   "keys": [
     { "t": 0, "pose": {} },
-    { "t": 0.2, "pose": { "root": { "fore": -0.08 }, "head": { "yaw": 0.25, "pitch": -0.15 }, "tail": { "yaw": 1.0 }, "wings": { "spread": 0.4 } } },
-    { "t": 0.38, "pose": { "root": { "fore": 0.5 }, "head": { "yaw": -0.15, "pitch": 0.25 }, "tail": { "yaw": -0.9 }, "wings": { "sweep": -0.8 } } },
-    { "t": 0.55, "pose": { "root": { "fore": 0.52 }, "head": { "pitch": 0.1, "roll": 0.15 }, "tail": { "yaw": 0.4 }, "wings": { "sweep": -0.5 } } },
-    { "t": 0.85, "pose": { "root": { "fore": 0.15 }, "tail": { "yaw": -0.25 }, "wings": { "spread": 0.3 } } },
+    { "t": 0.22, "pose": { "root": { "fore": -0.1, "pitch": -0.1 }, "head": { "yaw": 0.45, "pitch": -0.3 }, "tail": { "yaw": 1.3 }, "wings": { "spread": 0.6 } } },
+    { "t": 0.38, "pose": { "root": { "fore": 0.18, "pitch": 0.15 }, "head": { "yaw": -0.2, "pitch": 0.45 }, "tail": { "yaw": -1.2 }, "wings": { "sweep": -0.9 } } },
+    { "t": 0.5, "pose": { "root": { "fore": 0.18, "roll": 0.25 }, "head": { "pitch": 0.3, "yaw": 0.3, "roll": 0.25 }, "tail": { "yaw": 0.6 }, "wings": { "sweep": -0.6 } } },
+    { "t": 0.62, "pose": { "root": { "fore": 0.16, "roll": -0.25 }, "head": { "pitch": 0.3, "yaw": -0.3, "roll": -0.25 }, "tail": { "yaw": -0.6 }, "wings": { "sweep": -0.5 } } },
+    { "t": 0.85, "pose": { "root": { "fore": 0.05 }, "tail": { "yaw": 0.3 }, "wings": { "spread": 0.35 } } },
     { "t": 1.1, "pose": {} }
   ]
 }

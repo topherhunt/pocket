@@ -1,6 +1,8 @@
 {
   "id": "sproutfawn",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
+  "faceYaw": -38,
   "frame": {
     "yaw": 96,
     "shift": [

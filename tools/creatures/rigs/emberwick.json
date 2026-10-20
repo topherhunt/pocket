@@ -1,6 +1,7 @@
 {
   "id": "emberwick",
   "plan": "insect",
+  "styles": { "attack": "ram" },
   "frame": {
     "yaw": 90,
     "shift": [

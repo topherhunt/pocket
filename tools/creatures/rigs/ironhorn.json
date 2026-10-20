@@ -1,6 +1,7 @@
 {
   "id": "ironhorn",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "frame": {
     "yaw": 92.5,
     "shift": [

@@ -1,21 +1,22 @@
 {
   "kind": "pose",
-  "note": "Generic battle attack: crouches, leaps forward with the front legs reared and the arms cocked, lands driving the front legs and arms down onto the target with the fangs, and scuttles back a step. Feet travel through `legs.all`; a lifted foot is airborne, a landed one holds still. Starts and ends at rest.",
-  "samples": 42,
+  "note": "Battle attack, in place: the threat-rear -- the front of the body tips up on the back legs, the front pair flung high and the second pair pawing, arms cocked wide -- then it strikes down and forward over the planted back feet, fangs and arms driving into the target, worries it, and settles. The world closes the distance; the root ends where it began.",
+  "samples": 44,
   "crouch": 0.02,
   "limits": { "fold": 2.6 },
   "keys": [
     { "t": 0, "pose": {} },
-    { "t": 0.28, "pose": { "root": { "lift": -0.06, "fore": -0.04 }, "spine": { "pitch": -0.1 }, "head": { "pitch": -0.1 }, "arms": { "pitch": -0.3, "spread": 0.3 } } },
-    { "t": 0.46, "pose": { "root": { "lift": 0.2, "fore": 0.3, "pitch": -0.15 }, "spine": { "pitch": -0.15 }, "head": { "pitch": -0.2 }, "tail": { "pitch": -0.15 }, "arms": { "pitch": -0.6, "spread": 0.5 },
-      "legs": { "all": { "fore": 0.3, "lift": 0.15 }, "leg1Left": { "lift": 0.5, "fore": 0.05 }, "leg1Right": { "lift": 0.5, "fore": 0.05 } } } },
-    { "t": 0.62, "pose": { "root": { "lift": -0.03, "fore": 0.45, "pitch": 0.1 }, "spine": { "pitch": 0.1 }, "head": { "pitch": 0.3 }, "arms": { "pitch": 0.5, "spread": 0.1 },
-      "legs": { "all": { "fore": 0.45 }, "leg1Left": { "fore": 0.1 }, "leg1Right": { "fore": 0.1 } } } },
-    { "t": 0.82, "pose": { "root": { "lift": -0.02, "fore": 0.45, "pitch": 0.08 }, "spine": { "pitch": 0.08 }, "head": { "pitch": 0.2, "roll": 0.12 }, "arms": { "pitch": 0.35, "spread": 0.15 },
-      "legs": { "all": { "fore": 0.45 }, "leg1Left": { "fore": 0.1 }, "leg1Right": { "fore": 0.1 } } } },
-    { "t": 1.02, "pose": { "root": { "lift": 0.06, "fore": 0.22 }, "arms": { "pitch": -0.1, "spread": 0.2 },
-      "legs": { "all": { "fore": 0.22, "lift": 0.06 } } } },
-    { "t": 1.2, "pose": { "root": { "lift": -0.02 } } },
-    { "t": 1.4, "pose": {} }
+    { "t": 0.18, "pose": { "root": { "lift": -0.1, "fore": -0.04 }, "head": { "pitch": 0.1 }, "arms": { "pitch": -0.2, "spread": 0.2 } } },
+    { "t": 0.4, "pose": { "root": { "lift": 0.02, "fore": -0.02, "pitch": -0.2 }, "spine": { "pitch": -0.3 }, "head": { "pitch": -0.25 }, "tail": { "pitch": 0.2 }, "arms": { "pitch": -0.8, "spread": 0.6 },
+      "legs": { "leg1Left": { "lift": 0.7, "fore": 0.12, "lat": -0.04 }, "leg1Right": { "lift": 0.6, "fore": 0.08, "lat": 0.04 },
+        "leg2Left": { "lift": 0.2, "fore": 0.04 }, "leg2Right": { "lift": 0.28, "fore": 0.06 } } } },
+    { "t": 0.5, "pose": { "root": { "lift": 0.02, "fore": 0, "pitch": -0.2 }, "spine": { "pitch": -0.3 }, "head": { "pitch": -0.3, "yaw": 0.1 }, "tail": { "pitch": 0.2 }, "arms": { "pitch": -0.85, "spread": 0.65 },
+      "legs": { "leg1Left": { "lift": 0.6, "fore": 0.06, "lat": 0.04 }, "leg1Right": { "lift": 0.72, "fore": 0.14, "lat": -0.04 },
+        "leg2Left": { "lift": 0.28, "fore": 0.06 }, "leg2Right": { "lift": 0.2, "fore": 0.04 } } } },
+    { "t": 0.64, "pose": { "root": { "lift": -0.13, "fore": 0.08, "pitch": 0.08 }, "spine": { "pitch": 0.12 }, "head": { "pitch": 0.5 }, "tail": { "pitch": -0.1 }, "arms": { "pitch": 0.25, "spread": 0.05 } } },
+    { "t": 0.74, "pose": { "root": { "lift": -0.12, "fore": 0.07, "pitch": 0.07 }, "spine": { "pitch": 0.1 }, "head": { "pitch": 0.42, "yaw": 0.2, "roll": 0.2 }, "arms": { "pitch": 0.15, "spread": 0.12 } } },
+    { "t": 0.84, "pose": { "root": { "lift": -0.11, "fore": 0.06, "pitch": 0.06 }, "spine": { "pitch": 0.1 }, "head": { "pitch": 0.42, "yaw": -0.2, "roll": -0.2 }, "arms": { "pitch": 0.2, "spread": 0.08 } } },
+    { "t": 1.05, "pose": { "root": { "lift": -0.04, "fore": -0.02 }, "head": { "pitch": 0.05 }, "arms": { "pitch": -0.05, "spread": 0.05 } } },
+    { "t": 1.3, "pose": {} }
   ]
 }

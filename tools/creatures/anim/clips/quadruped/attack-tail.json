@@ -1,0 +1,15 @@
+{
+  "kind": "pose",
+  "note": "Battle tail-club, in place (`styles: { attack: \"tail\" }`): crouches and winds the tail round to one side with the body twisting against it, then whips the hindquarters and tail across to the other side with the head looking back over the shoulder at the target, and unwinds. Feet stay planted.",
+  "samples": 40,
+  "crouch": 0.03,
+  "limits": { "fold": 2.6 },
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.32, "pose": { "root": { "lift": -0.15, "yaw": 0.04, "roll": 0.03 }, "spine": { "yaw": 0.25 }, "head": { "yaw": -0.4, "pitch": 0.2 }, "tail": { "yaw": 1.1, "pitch": -0.25 } } },
+    { "t": 0.5, "pose": { "root": { "lift": -0.17, "yaw": -0.05, "roll": -0.04 }, "spine": { "yaw": -0.3 }, "head": { "yaw": 0.5, "pitch": 0.1 }, "tail": { "yaw": -1.5, "pitch": -0.35 } } },
+    { "t": 0.62, "pose": { "root": { "lift": -0.16, "yaw": -0.04, "roll": -0.03 }, "spine": { "yaw": -0.25 }, "head": { "yaw": 0.45 }, "tail": { "yaw": -1.2, "pitch": -0.2 } } },
+    { "t": 0.9, "pose": { "root": { "lift": -0.06, "yaw": 0.04 }, "spine": { "yaw": 0.05 }, "head": { "yaw": -0.1 }, "tail": { "yaw": 0.3 } } },
+    { "t": 1.2, "pose": {} }
+  ]
+}

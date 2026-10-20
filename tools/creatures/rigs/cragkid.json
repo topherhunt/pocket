@@ -1,6 +1,7 @@
 {
   "id": "cragkid",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "frame": {
     "yaw": 1,
     "shift": [

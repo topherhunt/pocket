@@ -1,6 +1,7 @@
 {
   "id": "prismwalker",
   "plan": "quadruped",
+  "styles": { "attack": "stomp" },
   "joints": [
     {
       "name": "Hips",

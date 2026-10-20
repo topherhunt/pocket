@@ -5,30 +5,43 @@ import { seaMask } from './hydrology.js'
 // It is an exact Euclidean distance transform (Felzenszwalb-Huttenlocher) on a grid COAST.spacing metres apart, read bilinearly. A node's distance runs to the nearest node of the other side, so half a step is taken off each side to put the zero between them, where the coast is.
 export const COAST = { spacing: 8 }
 
+/** The nodes the query is built on, 1 land and 0 sea, `m`^2 of them `h` metres apart, read at single texels of the drained field. The bake ships this rather than the client rebuilding it from the 8 m base, whose texels are averages and move the coast by up to 112 m round stacks and islets. */
+export function coastMask(height, n, cell) {
+  const step = Math.max(1, Math.round(COAST.spacing / cell))
+  if ((n - 1) % step !== 0) throw new Error(`coast: a ${n}^2 field does not divide into steps of ${step} texels`)
+  const m = (n - 1) / step + 1
+  const sea = seaMask(height, n)
+  const land = new Uint8Array(m * m)
+  for (let J = 0; J < m; J++) for (let I = 0; I < m; I++) land[J * m + I] = sea[J * step * n + I * step] ? 0 : 1
+  return { land, m, h: step * cell }
+}
+
 export class CoastDistance {
   /** `height` is the drained field `generate` returns, `n` its side and `cell` its spacing in metres. */
   constructor(height, n, cell) {
-    const step = Math.max(1, Math.round(COAST.spacing / cell))
-    if ((n - 1) % step !== 0) throw new Error(`coast: a ${n}^2 field does not divide into steps of ${step} texels`)
-    const m = (n - 1) / step + 1
-    const sea = seaMask(height, n)
+    this.#build(coastMask(height, n, cell))
+  }
+
+  /** The query over a `coastMask` result, as the bake ships it. */
+  static fromMask(mask) {
+    const q = Object.create(CoastDistance.prototype)
+    q.#build(mask)
+    return q
+  }
+
+  #build({ land, m, h }) {
+    if (land.length !== m * m) throw new Error(`coast: mask has ${land.length} nodes, ${m}^2 needs ${m * m}`)
     const toSea = new Float64Array(m * m)
     const toLand = new Float64Array(m * m)
-    const land = new Uint8Array(m * m)
-    for (let J = 0; J < m; J++) {
-      for (let I = 0; I < m; I++) {
-        const k = J * m + I
-        land[k] = sea[J * step * n + I * step] ? 0 : 1
-        toSea[k] = land[k] ? FAR : 0
-        toLand[k] = land[k] ? 0 : FAR
-      }
+    for (let k = 0; k < m * m; k++) {
+      toSea[k] = land[k] ? FAR : 0
+      toLand[k] = land[k] ? 0 : FAR
     }
     edt(toSea, m)
     edt(toLand, m)
-    const h = step * cell
     this.m = m
     this.h = h
-    this.half = ((n - 1) * cell) / 2
+    this.half = ((m - 1) * h) / 2
     this.d = new Float32Array(m * m)
     for (let k = 0; k < m * m; k++) this.d[k] = land[k] ? Math.sqrt(toSea[k]) * h - h / 2 : h / 2 - Math.sqrt(toLand[k]) * h
   }

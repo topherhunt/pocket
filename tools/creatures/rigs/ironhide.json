@@ -1,6 +1,7 @@
 {
   "id": "ironhide",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "frame": {
     "yaw": 89.5,
     "shift": [

@@ -43,7 +43,7 @@ The bands overlap, so a high-level common can outfight a low seasoned. A stage e
 
 **Hints, never a list.** No menu names a family's condition. You learn it from:
 
-- **People**, mentioning it in passing: some reliably, some as tall tales (TASKS, ambient hints).
+- **People**, mentioning it in passing: some reliably, some as tall tales (TASKS, ambient hints). Towns need plenty of these, so the player learns that some creatures change only when something particular happens, without any line putting it in those terms.
 - **The creature itself**, once it's at its level: restless near the right place, pulling toward it, watching the sky before the weather it needs.
 - **The Vault archive**, whose family lore confirms it once you've opened that biome's wing.
 

@@ -1,6 +1,7 @@
 {
   "id": "bloomsloth",
   "plan": "quadruped",
+  "styles": { "attack": "maul" },
   "joints": [
     {
       "name": "Hips",

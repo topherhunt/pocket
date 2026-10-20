@@ -1,6 +1,7 @@
 tmp/
 node_modules/
 dist/
+public/world-v3/
 tools/characters/sheets/
 tools/fauna/sheets/
 tools/creatures/work/

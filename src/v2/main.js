@@ -98,9 +98,9 @@ import { HOUSE_BOUNDS, RoomProps } from './render/room-props.js'
 import { InteriorView, loadInteriorTextures } from './render/interior.js'
 import { Residents } from './render/residents.js'
 import { InteriorStone, flatField, rAt, rollInterior } from './rooms/interior.js'
-import { TownInteriorView } from './render/town-interior.js'
+import { TownInteriorView, loadTownBenches } from './render/town-interior.js'
 import { TownResidents } from './render/town-residents.js'
-import { CELLAR, TownInteriorStone, rollTownInterior, townFloorAt, within } from './rooms/town-interior.js'
+import { CELLAR, TownInteriorStone, rollTownInterior, shopOf, townFloorAt, within } from './rooms/town-interior.js'
 import { LAMP, Lamps, loadLampBank } from './render/lamps.js'
 import { Hearth } from './render/hearth.js'
 import { Stools } from './render/stools.js'
@@ -4043,9 +4043,9 @@ function townInside(t, i) {
 async function openTownHouse(t, i) {
   const b = townPlan.towns[t].buildings[i]
   const cellar = caveSites.cellarOf.has(t * 256 + i) ? caveSites.cellarOf.get(t * 256 + i) : null
-  const room = rollTownInterior({ seed: SEED, index: t * 256 + i, plan: b.plan, wealth: b.wealth, shop: b.trade === 'potions' || b.trade === 'inn' ? b.trade : null, cellar: cellar !== null })
+  const room = rollTownInterior({ seed: SEED, index: t * 256 + i, plan: b.plan, wealth: b.wealth, shop: shopOf(b), cellar: cellar !== null })
   const ox = b.x, oy = b.y + 250, oz = b.z
-  const view = new TownInteriorView(room, await loadInteriorTextures(), ox, oy, oz, lighting.uniforms.uTorch)
+  const view = new TownInteriorView(room, await loadInteriorTextures(), await loadTownBenches(room), ox, oy, oz, lighting.uniforms.uTorch)
   scene.add(view.group)
   const inner = new WalkSurface({ heightAt: (x, z) => oy + townFloorAt(room, x - ox, z - oz) }, new TownInteriorStone(room, ox, oy, oz), { trunkAt: () => null }, { scale: herScale() })
   inner.flyThrough = true

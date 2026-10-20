@@ -1,7 +1,7 @@
 import { WORLD_SIZE } from '../v2/config.js'
 import { generate } from './generate.js'
 import { cacheKey, writeTiles } from './store.js'
-import { DECIMATE, TILE_M, baseTexelsFor, decimate, eachTile, subsampleClasses, tileCount } from './tiles.js'
+import { TILE_M, eachTile, pyramid } from './tiles.js'
 
 // ---------------------------------------------------------------------------
 // The generator off the main thread -- §31. One message in ({ seed, n, tune }), log
@@ -27,36 +27,16 @@ self.onmessage = async (e) => {
     const r = generate({ seed, n, tune, log })
 
     const t0 = performance.now()
-    const baseN = baseTexelsFor(r.n)
-    const base = decimate(r.height, r.n, DECIMATE)
-    if (base.n !== baseN) throw new Error(`v3 worker: decimate made ${base.n}^2, expected ${baseN}^2`)
-    const classes = subsampleClasses(r.ground, r.n, DECIMATE)
-    const baseCell = WORLD_SIZE / (baseN - 1)
-    log(`pyramid        base ${baseN}^2 at ${baseCell.toFixed(1)} m (${(base.data.byteLength / 1048576).toFixed(2)} MB), classes ${(classes.byteLength / 1048576).toFixed(2)} MB`)
+    const result = pyramid(r)
+    log(`pyramid        base ${result.n}^2 at ${result.cell.toFixed(1)} m (${(result.height.byteLength / 1048576).toFixed(2)} MB), classes ${(result.ground.byteLength / 1048576).toFixed(2)} MB`)
 
     let written = 0
     await writeTiles(cacheKey(seed, tune), (put) => {
       written = eachTile(r.height, r.n, r.cell, (t) => put(t.key, t.data))
     })
-    const want = tileCount() ** 2
-    if (written !== want) throw new Error(`v3 worker: cut ${written} tiles, the ${TILE_M} m grid over ${WORLD_SIZE} m needs ${want}`)
+    if (written !== result.tiles.count) throw new Error(`v3 worker: cut ${written} tiles, the ${TILE_M} m grid over ${WORLD_SIZE} m needs ${result.tiles.count}`)
     log(`tiles          ${((performance.now() - t0) / 1000).toFixed(1)} s  ${written} tiles of ${TILE_M} m at ${r.cell.toFixed(1)} m, cached`)
 
-    // The fine field and the fine class grid do NOT go in the result: that is the
-    // whole point. `fineN`/`fineCell` record the pitch the tiles are at, because
-    // FineJitter's octave split was made against the FINE cell and handing it the
-    // base cell would have it re-add rungs the tiles already carry.
-    const result = {
-      ...r,
-      n: baseN,
-      cell: baseCell,
-      height: base.data,
-      ground: classes,
-      meta: { ...r.meta, size: baseN },
-      fineN: r.n,
-      fineCell: r.cell,
-      tiles: { count: written, metres: TILE_M, cell: r.cell, decimate: DECIMATE },
-    }
     const transfer = [result.height.buffer, result.ground.buffer]
     // THE ONE CALLER THAT WANTS THE WHOLE 2 M FIELD is /terrain-v3-map, which paints
     // every texel of it and is the instrument the 2 m pitch exists to be judged on.

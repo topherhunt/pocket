@@ -9,7 +9,7 @@ Status: shape decided with Topher, 2026-10-20. Amounts are starting points for t
 - **A wild creature** starts each encounter at **20**. Its Respect lasts for that encounter only: a creature that flees forgets you.
 - **The starter**, a dead shipmate's creature, starts at **10** (bible §7, quests/opening.md).
 - **A creature that left you** (below) remembers you and starts at **10** when you meet it again.
-- **A hatchling** starts high or low by who it imprinted on (bible §6); the eggs doc sets the values.
+- **A hatchling** comes to you at **50** ([eggs.md](eggs.md)).
 
 ## Wild creatures, in a fight
 

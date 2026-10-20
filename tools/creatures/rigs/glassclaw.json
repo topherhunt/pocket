@@ -1,6 +1,7 @@
 {
   "id": "glassclaw",
   "plan": "spider",
+  "styles": { "attack": "sting" },
   "frame": {
     "yaw": 90,
     "shift": [

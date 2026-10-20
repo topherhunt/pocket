@@ -12,7 +12,7 @@ import { V2Height } from '../src/v2/height/field.js'
 import { RELIEF_SHIPPED } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
 import { serialize } from '../src/v2/layers/doc.js'
-import { TOWN, TREAD, boxesOverlap } from '../src/v2/layers/towns.js'
+import { TOWN, TREAD, boxesOverlap, pointBoxDist } from '../src/v2/layers/towns.js'
 import { planTownsAndRoads } from '../src/v2/layers/world-plan.js'
 import { TOWN_BANDS, Towns } from '../src/v2/render/towns.js'
 import { buildTextureArray } from '../src/textures.js'
@@ -22,7 +22,7 @@ import { CLIPS, TOWNSFOLK, TownLife, stoopY, townGraph } from '../src/v2/render/
 import { TRADES } from '../src/v2/layers/trades.js'
 import { Journeys } from '../src/v2/render/journeys.js'
 import { SEAT_M } from '../src/v2/render/villagers.js'
-import { rollTownInterior } from '../src/v2/rooms/town-interior.js'
+import { rollTownInterior, shopOf } from '../src/v2/rooms/town-interior.js'
 import { siteCellars } from '../src/v2/caves/sites.js'
 
 let failures = 0
@@ -338,16 +338,26 @@ check(crowded.length === 0, 'no work overlaps a building or another work', crowd
 const farms = towns.flatMap((town) => town.works.filter((w) => w.kind === 'field').map((w) => ({ town, w, home: town.buildings[w.home] })))
 const inner = farms.filter(({ town, home }) => Math.hypot(home.x - town.x, home.z - town.z) < 0.6 * Math.max(...town.buildings.map((b) => Math.hypot(b.x - town.x, b.z - town.z))))
 check(farms.length >= towns.length && inner.length === 0 && farms.every(({ w }) => w.rows.length >= 4), 'farms stand on the outskirts, each field with its carrot rows', `${farms.length} fields, ${inner.length} inward`)
-check(towns.every((town) => town.buildings.some((b) => b.sign === 'flask')), 'every town hangs a potion master\'s sign')
 {
-  // The shop main.js rolls a building's inside as.
-  const shopOf = (b) => (b.trade === 'potions' || b.trade === 'inn' ? b.trade : null)
+  const SIGN = { potions: 'flask', enchanter: 'crystal', handler: 'creature' }
+  const share = Object.keys(SIGN).map((k) => towns.filter((town) => town.buildings.some((b) => b.trade === k && b.sign === SIGN[k])).length / towns.length)
+  check(share.every((s) => s > 0.5 && s < 0.85), 'most towns but not all hang a potion master\'s, enchanter\'s and creature handler\'s sign', share.map((s) => s.toFixed(2)).join(' '))
+  const badPen = towns.filter((town) => {
+    const pens = town.works.filter((w) => w.kind === 'pen')
+    const handler = town.buildings.findIndex((b) => b.trade === 'handler')
+    if (handler < 0) return pens.length > 0
+    const h = town.buildings[handler]
+    return pens.length !== 1 || pens[0].home !== handler || pointBoxDist(h.box, pens[0].x, pens[0].z) > TRADES.pen.gap + TRADES.pen.w / 2 + 0.5 || !town.slots.some((s) => s.kind === 'pen' && s.building === handler)
+  })
+  check(badPen.length === 0, 'every creature handler has one pen yard beside their house, slotted for its prop', badPen.map((town) => town.id).slice(0, 4).join(', '))
+}
+{
   const shops = towns.flatMap((town, t) => town.buildings.map((b, i) => ({ b, index: t * 256 + i })).filter(({ b }) => shopOf(b) !== null))
   // A house that will not roll even as a plain house is check-town-interiors' to answer for.
   const rolls = (b, index, shop) => { try { return rollTownInterior({ seed: SEED, index, plan: b.plan, wealth: b.wealth, shop }) } catch { return null } }
   const fine = shops.filter(({ b, index }) => rolls(b, index, null))
   const bare = fine.filter(({ b, index }) => { const r = rolls(b, index, shopOf(b)); return !r || !r.spots.some((s) => s.kind === 'shop') })
-  check(bare.length === 0, `every potion master and innkeeper keeps a counter inside (${fine.length} of ${shops.length} shops roll as houses${bare.length ? `; none in ${bare.slice(0, 4).map((x) => `${x.b.trade} ${x.index}`).join(', ')}` : ''})`)
+  check(bare.length === 0, `every potion master, enchanter and innkeeper keeps a counter inside (${fine.length} of ${shops.length} shops roll as houses${bare.length ? `; none in ${bare.slice(0, 4).map((x) => `${x.b.trade} ${x.index}`).join(', ')}` : ''})`)
   // design/39-caves.md §2: main.js does not roll a cellar house until she goes in, so every one sited on this map is rolled here.
   const cellars = siteCellars(towns, SEED).map((c) => ({ b: towns[c.t].buildings[c.i], index: c.t * 256 + c.i }))
   const plain = cellars.filter(({ b, index }) => rolls(b, index, shopOf(b)))

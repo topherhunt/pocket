@@ -1,13 +1,14 @@
 {
   "kind": "pose",
-  "note": "Rooting in leaf litter. The body settles a little and tips forward, the head pitches nose-down (positive) until the snout is at the ground, then works it: two nudges down and forward, swinging the snout to one side and then the other. All six feet stay planted. The last key repeats the first so the clip cycles.",
+  "note": "Feeding on the ground in front: the body sinks and leans well forward over the planted front legs, the head pitches nose-down (positive) to the ground, then works it: two nudges down and forward, swinging to one side and then the other. All six feet stay planted. The last key repeats the first so the clip cycles.",
   "samples": 48,
+  "limits": { "fold": 2.6 },
   "keys": [
-    { "t": 0, "pose": { "root": { "lift": -0.08, "fore": 0.01 }, "spine": { "pitch": 0.05 }, "head": { "pitch": 0.44, "yaw": 0 } } },
-    { "t": 0.35, "pose": { "root": { "lift": -0.09, "fore": 0.02 }, "spine": { "pitch": 0.07 }, "head": { "pitch": 0.54, "yaw": 0.14 } } },
-    { "t": 0.7, "pose": { "root": { "lift": -0.08, "fore": 0.01 }, "spine": { "pitch": 0.05 }, "head": { "pitch": 0.4, "yaw": 0.05 } } },
-    { "t": 1.05, "pose": { "root": { "lift": -0.09, "fore": 0.02 }, "spine": { "pitch": 0.07 }, "head": { "pitch": 0.54, "yaw": -0.14 } } },
-    { "t": 1.4, "pose": { "root": { "lift": -0.08, "fore": 0.01 }, "spine": { "pitch": 0.05 }, "head": { "pitch": 0.4, "yaw": -0.05 } } },
-    { "t": 1.8, "pose": { "root": { "lift": -0.08, "fore": 0.01 }, "spine": { "pitch": 0.05 }, "head": { "pitch": 0.44, "yaw": 0 } } }
+    { "t": 0, "pose": { "root": { "lift": -0.14, "fore": 0.05, "pitch": 0.1 }, "spine": { "pitch": 0.2 }, "head": { "pitch": 0.7, "yaw": 0 } } },
+    { "t": 0.35, "pose": { "root": { "lift": -0.15, "fore": 0.06, "pitch": 0.11 }, "spine": { "pitch": 0.22 }, "head": { "pitch": 0.82, "yaw": 0.16 } } },
+    { "t": 0.7, "pose": { "root": { "lift": -0.14, "fore": 0.05, "pitch": 0.1 }, "spine": { "pitch": 0.2 }, "head": { "pitch": 0.65, "yaw": 0.05 } } },
+    { "t": 1.05, "pose": { "root": { "lift": -0.15, "fore": 0.06, "pitch": 0.11 }, "spine": { "pitch": 0.22 }, "head": { "pitch": 0.82, "yaw": -0.16 } } },
+    { "t": 1.4, "pose": { "root": { "lift": -0.14, "fore": 0.05, "pitch": 0.1 }, "spine": { "pitch": 0.2 }, "head": { "pitch": 0.65, "yaw": -0.05 } } },
+    { "t": 1.8, "pose": { "root": { "lift": -0.14, "fore": 0.05, "pitch": 0.1 }, "spine": { "pitch": 0.2 }, "head": { "pitch": 0.7, "yaw": 0 } } }
   ]
 }

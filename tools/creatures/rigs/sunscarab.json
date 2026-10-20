@@ -1,6 +1,7 @@
 {
   "id": "sunscarab",
   "plan": "insect",
+  "styles": { "attack": "ram" },
   "joints": [
     {
       "name": "Hips",

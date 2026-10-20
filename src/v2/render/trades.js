@@ -1,4 +1,4 @@
-// The towns' works and shop signs (DESIGN.md §32 Trades), laid out by layers/towns.js and layers/trades.js: the smithy, the farms' fields and sheds, the woodpiles, the emblem boards over the shops' doors, and a swamp town's boardwalks (boardwalks.js). Prop arrays in the town's frame, merged into the town's mesh as one more part.
+// The towns' works (DESIGN.md §32 Trades), laid out by layers/towns.js and layers/trades.js: the smithy, the farms' fields and sheds, the woodpiles, and a swamp town's boardwalks (boardwalks.js). Prop arrays in the town's frame, merged into the town's mesh as one more part.
 import THREE from '../../three-instance.js'
 import { LAYER } from '../../textures.js'
 import { addGeometry, propArrays } from './signposts.js'
@@ -12,7 +12,6 @@ const SOOT = [0.28, 0.27, 0.27]
 const EMBER = [2.6, 0.9, 0.2]
 const IRONISH = [0.22, 0.22, 0.24]
 const BURLAP = [0.72, 0.6, 0.42]
-const EMBLEM = { anvil: [[0.2, 0.2, 0.22]], flask: [[0.45, 1.2, 0.55], [0.9, 0.85, 0.75]], tankard: [[0.75, 0.55, 0.32], [1.2, 1.2, 1.15]] }
 
 // Shared unit primitives, scaled per use.
 const UNIT = {
@@ -98,37 +97,6 @@ function smithy(out, town, w, detail) {
   const T = L.tub
   put(out, f, UNIT.cyl, T.x, 0.28, T.z, T.r * 2, 0.56, T.r * 2, LAYER.TIMBER_PLANK, WHITE)
   put(out, f, UNIT.cyl, T.x, 0.565, T.z, T.r * 1.8, 0.01, T.r * 1.8, LAYER.PLASTER, [0.08, 0.12, 0.14])
-  // The sign's post at the front corner; its board hangs at the town's sign slot (layers/towns.js).
-  put(out, f, UNIT.box, -S.w / 2 - 0.5, 1.4, S.d / 2 + 0.2, 0.14, 2.8, 0.14, LAYER.TIMBER_BEAM, WHITE)
-}
-
-// An emblem board in frame m: the arm runs out along +z from the origin and the board hangs under it in the yz plane, its emblem on both faces.
-function sign(out, m, emblem, detail) {
-  put(out, m, UNIT.box, 0, 0, 0.42, 0.05, 0.05, 0.84, LAYER.STONE, IRONISH)
-  for (const z of [0.18, 0.72]) put(out, m, UNIT.box, 0, -0.08, z, 0.02, 0.14, 0.02, LAYER.STONE, IRONISH)
-  put(out, m, UNIT.box, 0, -0.42, 0.45, 0.06, 0.52, 0.66, LAYER.TIMBER_PLANK, WHITE)
-  const [a, b] = EMBLEM[emblem]
-  for (const sx of [1, -1]) {
-    const x = sx * 0.04
-    const t = 0.03
-    if (emblem === 'anvil') {
-      put(out, m, UNIT.box, x, -0.36, 0.47, t, 0.08, 0.36, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.36, 0.25, t, 0.05, 0.12, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.45, 0.48, t, 0.1, 0.12, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.53, 0.48, t, 0.06, 0.26, LAYER.PLASTER, a)
-    } else if (emblem === 'flask') {
-      put(out, m, UNIT.ball, x, -0.5, 0.45, t, 0.26, 0.26, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.3, 0.45, t, 0.16, 0.08, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.21, 0.45, t * 1.2, 0.05, 0.07, LAYER.TIMBER_BEAM, WHITE)
-      if (detail === 2) put(out, m, UNIT.box, x * 1.15, -0.53, 0.45, t, 0.08, 0.2, LAYER.PLASTER, b)
-    } else {
-      put(out, m, UNIT.box, x, -0.45, 0.42, t, 0.26, 0.2, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.3, 0.42, t * 1.2, 0.06, 0.22, LAYER.PLASTER, b)
-      put(out, m, UNIT.box, x, -0.45, 0.57, t, 0.16, 0.04, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.39, 0.54, t, 0.04, 0.08, LAYER.PLASTER, a)
-      put(out, m, UNIT.box, x, -0.51, 0.54, t, 0.04, 0.08, LAYER.PLASTER, a)
-    }
-  }
 }
 
 // A hand-split post standing on `p`: 4 to 6 sides of uneven width, every vertex jittered, the top a ragged cap. Off its own spot, so a post keeps its shape.
@@ -224,7 +192,7 @@ function woodpile(out, town, w) {
   put(out, f, UNIT.cyl, 0, 0.22, W.stump, 0.55, 0.45, 0.55, LAYER.BARK, WHITE)
 }
 
-/** Prop arrays for a town's works and shop signs at `detail`, in the town's frame (placedArrays' shape). `ground(x, z)` is the live ground the fields and boardwalks follow. */
+/** Prop arrays for a town's works at `detail`, in the town's frame (placedArrays' shape). `ground(x, z)` is the live ground the fields and boardwalks follow. */
 export function tradeArrays(town, detail, ground) {
   const out = propArrays()
   for (const w of town.works) {
@@ -234,7 +202,6 @@ export function tradeArrays(town, detail, ground) {
     else if (w.kind === 'woodpile') woodpile(out, town, w)
     else if (w.kind !== 'pen') throw new Error(`unknown work ${w.kind}`)
   }
-  for (const s of town.slots) if (s.kind === 'sign') sign(out, frameOf(town, s.x, s.y, s.z, s.yaw), s.sign, detail)
   boardwalkArrays(out, town, ground)
   const n = out.position.length / 3
   return { position: Float32Array.from(out.position), normal: Float32Array.from(out.normal), uvProj: Float32Array.from(out.uvProj), texLayer: Float32Array.from(out.texLayer), color: Float32Array.from(out.color), index: Uint32Array.from(out.index), tris: out.index.length / 3, verts: n }

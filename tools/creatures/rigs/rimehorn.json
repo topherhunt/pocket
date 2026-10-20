@@ -1,6 +1,7 @@
 {
   "id": "rimehorn",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "joints": [
     { "name": "Hips", "parent": null, "at": [-0.3, 0.5, 0] },
     { "name": "Back", "parent": "Hips", "at": [-0.08, 0.53, 0] },

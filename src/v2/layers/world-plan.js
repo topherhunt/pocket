@@ -76,6 +76,7 @@ export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinth
 export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthPlan }) {
   for (const t of towns) {
     if (t.biome === undefined) throw new Error('unpackWorldPlan: a town carries no biome; re-bake it')
+    if (t.slots === undefined) throw new Error('unpackWorldPlan: a town carries no prop slots; re-bake it')
     for (const b of t.buildings) {
       const p = b.plan
       b.plan = planBuilding({ ...regionPlan(t.biome), seed: p.seed, kind: b.kind, style: p.style, roof: p.roof })

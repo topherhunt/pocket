@@ -48,10 +48,16 @@ const writeRig = (id, rig) => fs.writeFileSync(rigFileOf(id), `${JSON.stringify(
 
 // --- the mesh, in the canonical frame ---------------------------------------
 
+/** A creature's tiers from batch-mesh's index; a person, meshed by tools/peoples/mesh.mjs, records them in its state.json instead. */
 function tierFiles(id) {
   const remesh = JSON.parse(fs.readFileSync(path.join(WORK, 'batch-remesh.json'), 'utf8'))[id]
-  if (!remesh?.tiers?.length) throw new Error(`${id} has no remeshed tiers in work/batch-remesh.json`)
-  return remesh.tiers.map((t) => ({ tris: t.tris, file: path.join(WORK, id, 'meshes', t.file) }))
+  if (remesh?.tiers?.length) return remesh.tiers.map((t) => ({ tris: t.tris, file: path.join(WORK, id, 'meshes', t.file) }))
+  const stateFile = path.join(WORK, id, 'state.json')
+  const state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : null
+  const mesh = state?.meshes?.find((m) => m.file === state.pickedMesh)
+  if (!mesh?.lods?.length) throw new Error(`${id} has no remeshed tiers in work/batch-remesh.json or work/${id}/state.json`)
+  const stem = mesh.file.replace(/\.glb$/, '')
+  return mesh.lods.map((l) => ({ tris: l.targetTris, file: path.join(WORK, id, 'meshes', `${stem}-lod${l.level}.glb`) }))
 }
 
 function loadPositions(file) {
@@ -316,6 +322,17 @@ function boneTails(rig) {
   })
 }
 
+/**
+ * `rigid: [{ bone, min, max, soft? }]`: every vertex inside the box (canonical frame) is bound wholly
+ * to `bone`, fading to its heat weights over `soft` metres outside. Heat weighting hands a shell, a
+ * horn or a growth that overhangs the legs to whichever bone it can see, so it folds with a stride.
+ */
+function rigidOf(rig) {
+  const names = new Set(rig.joints.map((j) => j.name))
+  for (const r of rig.rigid ?? []) if (!names.has(r.bone)) throw new Error(`rigid box names bone ${r.bone}, which is not a joint`)
+  return (rig.rigid ?? []).map(({ bone, min, max, soft = 0 }) => ({ bone, min, max, soft }))
+}
+
 // --- Blender ----------------------------------------------------------------
 
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
@@ -402,7 +419,8 @@ function view(id, { bones, views }) {
 
 // --- bind and the rig map ---------------------------------------------------
 
-function glossOf(id) {
+function glossOf(id, rig) {
+  if (rig.gloss !== undefined) return GLOSS_ROUGHNESS[rig.gloss]
   const g = JSON.parse(fs.readFileSync(path.join(HERE, 'gloss.json'), 'utf8')).gloss[id]
   if (g === undefined) throw new Error(`${id} has no entry in tools/creatures/gloss.json`)
   return GLOSS_ROUGHNESS[g]
@@ -460,8 +478,12 @@ function bind(id) {
   const dir = path.join(WORK, id)
   const jf = path.join(dir, 'rigkit', 'bones.json')
   fs.writeFileSync(jf, JSON.stringify(boneTails(rig)))
-  const out = runBlender(KIT_PY, ['bind', '--tiers', tiers.map((t) => `${t.tris}=${t.file}`).join(','), '--bones', jf,
-    '--roughness', String(glossOf(id)), '--out', path.join(dir, 'rig-fixed.glb')])
+  const rf = path.join(dir, 'rigkit', 'rigid.json')
+  fs.writeFileSync(rf, JSON.stringify(rigidOf(rig)))
+  const out = runBlender(KIT_PY, ['bind', '--tiers', tiers.map((t) => `${t.tris}=${t.file}`).join(','), '--bones', jf, '--rigid', rf,
+    '--roughness', String(glossOf(id, rig)), '--out', path.join(dir, 'rig-fixed.glb'),
+    // A crowd crosses LOD lines mid-gesture, so a person's lower tiers copy the top tier's weights instead of their own heat bind.
+    ...(rig.plan === 'human' ? ['--weights', 'transfer'] : [])])
   fs.writeFileSync(path.join(dir, 'rig-map.json'), JSON.stringify(map, null, 2))
   for (const l of out.split('\n').filter((x) => x.startsWith('rig-kit:'))) console.log(l)
   return map
@@ -476,6 +498,8 @@ function refreshMap(id) {
   const rig = expandRig(readRig(id))
   const bound = fs.readFileSync(path.join(WORK, id, 'rigkit', 'bones.json'), 'utf8')
   if (JSON.stringify(boneTails(rig)) !== bound) throw new Error(`rigs/${id}.json joints changed since the last bind -- run: rig-kit.mjs all ${id}`)
+  const rf = path.join(WORK, id, 'rigkit', 'rigid.json')
+  if (JSON.stringify(rigidOf(rig)) !== (fs.existsSync(rf) ? fs.readFileSync(rf, 'utf8') : '[]')) throw new Error(`rigs/${id}.json rigid changed since the last bind -- run: rig-kit.mjs all ${id}`)
   const map = rigMap(rig)
   fs.writeFileSync(path.join(WORK, id, 'rig-map.json'), JSON.stringify(map, null, 2))
   return map

@@ -1,6 +1,7 @@
 {
   "id": "fallback",
   "plan": "quadruped",
+  "styles": { "attack": "stomp" },
   "joints": [
     {
       "name": "Hips",

@@ -427,5 +427,6 @@
       ],
       "mirror": "leg4Right"
     }
-  ]
+  ],
+  "clipTweaks": { "attack": { "scale": { "root": 0.6 } } }
 }

@@ -14,7 +14,7 @@ Deliverables 1-5 are design worked through with Topher: propose the options with
 2. **Respect** (0-100 per creature): what raises and lowers it, what it gates (taming, obedience in battle, bonded evolution). **Decided:** [../systems/respect.md](../systems/respect.md); rules in `src/pocket/respect.js` (gate `scripts/check-pocket-respect.mjs`).
 3. **The Pocket and the Fold** (§6 The Pocket's room): sealing; slots that cap taming, starting at one; the enchanter's rising price per slot; tuning to six and retuning in town. **Decided:** [../systems/pocket.md](../systems/pocket.md); rules in `src/pocket/pocket.js` (gate `scripts/check-pocket-pocket.mjs`).
 4. **Evolution:** level plus one world condition (§6 proposal). **Decided:** [../systems/evolution.md](../systems/evolution.md); rules in `src/pocket/evolution.js` (gate `scripts/check-pocket-evolution.mjs`).
-5. **Eggs:** parent reactions (Hunt, Shadow, Rage, Siege, Grief, Indifference), caretakers and their tendencies, swaps, imprinting (§6). The caretaker choice needs trust-languages' event log.
+5. **Eggs:** parent reactions (Hunt, Shadow, Rage, Siege, Grief, Indifference), caretakers and their tendencies, swaps, imprinting (§6). The caretaker choice needs trust-languages' event log. **Decided:** [../systems/eggs.md](../systems/eggs.md), without imprinting; rules in `src/pocket/eggs.js` (gate `scripts/check-pocket-eggs.mjs`).
 6. **Netplay:** fights between two players, and what a player sees of another's fight.
 
 ## Done when

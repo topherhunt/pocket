@@ -1,11 +1,12 @@
 {
   "kind": "pose",
-  "note": "Generic battle flinch: struck, the body kinks into a sharp C and is knocked back, the pectorals (`wings`) flare, and it straightens.",
-  "samples": 24,
+  "note": "Battle flinch: struck, the body kinks into a sharp C, is knocked back and rolls, the pectorals (`wings`) flare, and it straightens back to where it started.",
+  "samples": 30,
   "keys": [
     { "t": 0, "pose": {} },
-    { "t": 0.1, "pose": { "root": { "fore": -0.1, "roll": 0.15 }, "head": { "yaw": -0.35, "pitch": -0.2 }, "tail": { "yaw": -0.7 }, "wings": { "spread": 0.5 } } },
-    { "t": 0.3, "pose": { "root": { "fore": -0.05 }, "head": { "yaw": 0.1 }, "tail": { "yaw": 0.3 }, "wings": { "spread": 0.2 } } },
-    { "t": 0.65, "pose": {} }
+    { "t": 0.1, "pose": { "root": { "fore": -0.16, "roll": 0.35, "pitch": -0.15 }, "head": { "yaw": -0.6, "pitch": -0.35 }, "tail": { "yaw": -1.1 }, "wings": { "spread": 0.8 } } },
+    { "t": 0.34, "pose": { "root": { "fore": -0.12, "roll": 0.15 }, "head": { "yaw": 0.2 }, "tail": { "yaw": 0.5 }, "wings": { "spread": 0.3 } } },
+    { "t": 0.6, "pose": { "root": { "fore": -0.04 }, "tail": { "yaw": -0.2 } } },
+    { "t": 0.85, "pose": {} }
   ]
 }

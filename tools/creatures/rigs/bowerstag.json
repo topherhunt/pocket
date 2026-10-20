@@ -1,6 +1,8 @@
 {
   "id": "bowerstag",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
+  "faceYaw": -35,
   "joints": [
     { "name": "Hips", "parent": null, "at": [-0.28, 0.46, 0] },
     { "name": "Back", "parent": "Hips", "at": [-0.08, 0.5, 0] },

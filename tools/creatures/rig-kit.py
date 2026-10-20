@@ -1,7 +1,7 @@
 """Blender half of rig-kit.mjs: orthographic views of a creature, and the skin bind.
 
     blender --background --factory-startup --python rig-kit.py -- view --mesh <glb> --out <prefix> --views side,top,front [--bones <json>]
-    blender --background --factory-startup --python rig-kit.py -- bind --tiers 2000=<glb>,... --bones <json> --roughness <r> --out <glb>
+    blender --background --factory-startup --python rig-kit.py -- bind --tiers 2000=<glb>,... --bones <json> --rigid <json> --roughness <r> --out <glb> [--weights transfer]
 
 Inputs are already in rig-kit's canonical frame (forward +X, up +Y, left -Z, in
 glTF terms). The importer turns glTF (x, y, z) into Blender (x, -z, y), so bone
@@ -239,7 +239,7 @@ def seg_dist(p, a, b):
     return (p - (a + ab * t)).length
 
 
-def bind_tier(mesh, rig):
+def bind_tier(mesh, rig, rigid):
     # The GLB splits every vertex on a UV seam, and heat weighting finds no
     # solution on a surface in pieces: weld first (UVs live on face corners, so
     # the seams survive the export).
@@ -273,6 +273,20 @@ def bind_tier(mesh, rig):
         near = min(segs, key=lambda s: seg_dist(v.co, s[1], s[2]))[0]
         mesh.vertex_groups[near].add([v.index], 1.0, "REPLACE")
 
+    for box in rigid:
+        lo, hi, soft = box["min"], box["max"], box["soft"]
+        for v in mesh.data.vertices:
+            p = (v.co.x, v.co.z, -v.co.y)  # back to the canonical frame the boxes are written in
+            d = sum(max(lo[k] - p[k], 0.0, p[k] - hi[k]) ** 2 for k in range(3)) ** 0.5
+            w = 1.0 if d == 0 else (1.0 - d / soft if d < soft else 0.0)
+            if w <= 0:
+                continue
+            held = [(gi[g.group], g.weight) for g in v.groups if gi.get(g.group) in names]
+            total = sum(x for _, x in held) or 1.0
+            for n, x in held:
+                mesh.vertex_groups[n].add([v.index], x * (1.0 - w) / total, "REPLACE")
+            mesh.vertex_groups[box["bone"]].add([v.index], w + (dict(held).get(box["bone"], 0.0) * (1.0 - w) / total), "REPLACE")
+
     bpy.context.view_layer.objects.active = mesh
     bpy.ops.object.select_all(action="DESELECT")
     mesh.select_set(True)
@@ -280,6 +294,34 @@ def bind_tier(mesh, rig):
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
     used = {gi[g.group] for v in mesh.data.vertices for g in v.groups if g.weight > 0.05}
     return empty, len(mesh.data.vertices), [n for n in names if n not in used]
+
+
+def transfer_tier(mesh, src, rig):
+    """Weight mesh from the nearest point of src's surface, so an LOD switch keeps each vertex on the same bones."""
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = mesh
+    mesh.select_set(True)
+    for g in src.vertex_groups:
+        mesh.vertex_groups.new(name=g.name)
+    mod = mesh.modifiers.new("weights", "DATA_TRANSFER")
+    mod.object = src
+    mod.use_vert_data = True
+    mod.data_types_verts = {"VGROUP_WEIGHTS"}
+    mod.vert_mapping = "POLYINTERP_NEAREST"
+    mod.layers_vgroup_select_src = "ALL"
+    mod.layers_vgroup_select_dst = "NAME"
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.parent_set(type="ARMATURE")
+    bpy.context.view_layer.objects.active = mesh
+    bpy.ops.object.select_all(action="DESELECT")
+    mesh.select_set(True)
+    bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+    bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+    gi = {g.index: g.name for g in mesh.vertex_groups}
+    used = {gi[g.group] for v in mesh.data.vertices for g in v.groups if g.weight > 0.05}
+    return [b.name for b in rig.data.bones if b.name not in used]
 
 
 def flat_gloss(mesh, roughness):
@@ -313,11 +355,17 @@ def bind(o):
         m.name = m.data.name = f"tier{tris}"
         meshes.append(m)
     rig = build_armature(bones)
-    for m in meshes:
-        empty, total, unused = bind_tier(m, rig)
+    rigid = load_bones(o["rigid"])
+    top = max(meshes, key=lambda m: len(m.data.polygons))
+    for m in [top] + [m for m in meshes if m is not top]:
+        if o.get("weights") == "transfer" and m is not top:
+            unused = transfer_tier(m, top, rig)
+            said = f"weights from {top.name}"
+        else:
+            empty, total, unused = bind_tier(m, rig, rigid)
+            said = f"{empty} had no heat weight ({100 * empty / total:.1f}%) and went to the nearest bone"
         flat_gloss(m, float(o["roughness"]))
-        print(f"rig-kit: {m.name}: {total} verts, {empty} had no heat weight ({100 * empty / total:.1f}%) and went to the nearest bone"
-              + (f"; bones with no vertices: {' '.join(unused)}" if unused else ""))
+        print(f"rig-kit: {m.name}: {len(m.data.vertices)} verts, {said}" + (f"; bones with no vertices: {' '.join(unused)}" if unused else ""))
     for img in [i for i in bpy.data.images if i.users == 0]:
         bpy.data.images.remove(img)
     bpy.ops.object.select_all(action="DESELECT")

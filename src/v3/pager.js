@@ -1,5 +1,4 @@
 import { LOD } from '../v2/terrain/quadtree-v2.js'
-import { readTile } from './store.js'
 import { TileStore, pageRadius, tileBox, tilesWithin } from './tiles.js'
 
 // ---------------------------------------------------------------------------
@@ -7,7 +6,7 @@ import { TileStore, pageRadius, tileBox, tilesWithin } from './tiles.js'
 //
 // The policy half of the pyramid. `tiles.js` says what a tile is and how far fine
 // texels can be read; this walks that disc as the eye moves, reads what is newly
-// inside it out of IndexedDB, and hands it to the THREE holders of the field at
+// inside it from the island's source (IndexedDB or the bake), and hands it to the THREE holders of the field at
 // once: this page's collision heightmap and the two mesh workers (TerrainV2.putTile).
 // One owner for the set, three copies of it, because those three do not share memory
 // and a surface that reaches one and not the others is the failure relief.js exists
@@ -28,14 +27,16 @@ import { TileStore, pageRadius, tileBox, tilesWithin } from './tiles.js'
 
 export class TilePager {
   /**
-   * @param key       the island's cache key (store.js cacheKey), which the tile records are filed under.
+   * @param key       the island's key, for the log.
+   * @param read      `(tileKey) => Promise<Float32Array | null>`, load()'s `readTile`: IndexedDB or the bake.
    * @param store     the TileStore already attached to the page's heightmap. The PAGE owns it, because it has to be attached before the V2Height is built (a reconstruction takes a view of the heightmap and carries the tiles forward) and this object is built after the mesh workers exist.
    * @param baseTexel the resident base pitch, in metres. The radius is derived from it and it is the normal stencil's width.
    * @param terrain   the TerrainV2 whose workers hold the other two copies.
    * @param log       one line when something is wrong; nothing per tile.
    */
-  constructor({ key, store, baseTexel, terrain, log = () => {} }) {
+  constructor({ key, read, store, baseTexel, terrain, log = () => {} }) {
     if (typeof key !== 'string' || key.length === 0) throw new Error(`TilePager: key must be the island's cache key, got ${key}`)
+    if (typeof read !== 'function') throw new Error('TilePager: read must be the island loader\'s readTile')
     if (!(store instanceof TileStore)) throw new Error('TilePager: store must be the TileStore attached to the page heightmap')
     if (!(baseTexel > 0)) throw new Error(`TilePager: baseTexel must be positive metres, got ${baseTexel}`)
     // Null would page tiles into this page's collision field and not into the
@@ -43,14 +44,15 @@ export class TilePager {
     // stub with putTile/dropTile, not nothing.
     if (!terrain) throw new Error('TilePager: terrain is required -- a pager that feeds only the collision field makes two surfaces')
     this.key = key
+    this.read = read
     this.baseTexel = baseTexel
     this.terrain = terrain
     this.log = log
     this.store = store
     this._loading = new Set()
-    // Tiles the store says are there and IndexedDB does not. Zero unless storage was
-    // evicted under a live tab -- load() verifies the count before standing a cached
-    // island up -- and surfaced rather than swallowed, because the symptom is ground
+    // Tiles the island should have and its source does not: storage evicted under a
+    // live tab (load() verifies the count before standing a cached island up) or a
+    // bake missing a file. Surfaced rather than swallowed, because the symptom is ground
     // that is quietly 8 m in one 256 m square.
     this.missing = 0
     this.radius = 0
@@ -100,21 +102,21 @@ export class TilePager {
     }
   }
 
-  // Not awaited and not capped. IndexedDB serialises the reads itself, and the
-  // handful outstanding at a teleport are 69.1 kB each; a queue here would be
-  // bookkeeping in front of a queue that already exists.
+  // Not awaited and not capped. IndexedDB and the browser's fetch queue serialise
+  // the reads themselves, and the handful outstanding at a teleport are 35-69 kB
+  // each; a queue here would be bookkeeping in front of one that already exists.
   async _fetch(key) {
     let data = null
     try {
-      data = await readTile(this.key, key)
+      data = await this.read(key)
     } finally {
       this._loading.delete(key)
     }
     if (this._dead) return
     if (data === null) {
       this.missing++
-      this.log(`tile ${key} is not in the cache -- that square draws the 8 m base`)
-      console.error(`[terrain-v3] tile ${key} missing from IndexedDB for island ${this.key}`)
+      this.log(`tile ${key} is missing -- that square draws the 8 m base`)
+      console.error(`[terrain-v3] tile ${key} missing for island ${this.key}`)
       return
     }
     // Wanted when the read was issued, maybe not now: a teleport can move the disc

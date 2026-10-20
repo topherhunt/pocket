@@ -1,11 +1,12 @@
 {
   "kind": "pose",
-  "note": "Generic battle flinch: struck, the front jerks up and back, the head snaps aside, the tail lashes, and it settles.",
-  "samples": 24,
+  "note": "Battle flinch: struck, the body is knocked back, the front jerks up and away, the head snaps aside, the tail lashes into a coil, and it settles back to where it started.",
+  "samples": 30,
   "keys": [
     { "t": 0, "pose": {} },
-    { "t": 0.1, "pose": { "root": { "pitch": -0.25, "lift": 0.02, "fore": -0.06 }, "tail": { "pitch": 0.25, "yaw": -0.5 }, "head": { "pitch": -0.35, "yaw": 0.4 } } },
-    { "t": 0.3, "pose": { "root": { "pitch": -0.1, "fore": -0.03 }, "tail": { "pitch": 0.1, "yaw": 0.25 }, "head": { "pitch": -0.1, "yaw": 0.15 } } },
-    { "t": 0.65, "pose": {} }
+    { "t": 0.1, "pose": { "root": { "pitch": -0.45, "lift": 0.04, "fore": -0.14, "roll": 0.1 }, "tail": { "pitch": 0.45, "yaw": -0.8 }, "head": { "pitch": -0.6, "yaw": 0.6 } } },
+    { "t": 0.36, "pose": { "root": { "pitch": -0.3, "lift": 0.02, "fore": -0.12, "roll": 0.05 }, "tail": { "pitch": 0.3, "yaw": 0.4 }, "head": { "pitch": -0.25, "yaw": 0.3 } } },
+    { "t": 0.6, "pose": { "root": { "pitch": -0.1, "fore": -0.05 }, "tail": { "pitch": 0.1, "yaw": -0.15 }, "head": { "pitch": -0.05, "yaw": 0.1 } } },
+    { "t": 0.85, "pose": {} }
   ]
 }

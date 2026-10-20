@@ -6,7 +6,7 @@
 
 import { generate, MIN_Y, MAX_Y, TEXELS, CELL } from '../src/v3/generate.js'
 import { WORLD_SIZE, WORLD_HALF, CHUNK_RES } from '../src/v2/config.js'
-import { APRON, DECIMATE, TILE_M, TileStore, baseTexelsFor, cutTile, decimate, pageRadius, storedTexels, subsampleClasses, tileKey, tileTexels, tilesForRadius, tilesWithin } from '../src/v3/tiles.js'
+import { APRON, DECIMATE, TILE_M, TileStore, baseTexelsFor, cutTile, decimate, eachTile, pageRadius, pyramid, storedTexels, subsampleClasses, tileKey, tileTexels, tilesForRadius, tilesWithin } from '../src/v3/tiles.js'
 import { MIN_TRI_DEG, selectNodes } from '../src/v2/terrain/quadtree-v2.js'
 import { JITTER, TEXELS_PER_NODE, octaveTable, splitOctaves, octaveAt } from '../src/v3/island.js'
 import { FineJitter } from '../src/v3/fine.js'
@@ -14,6 +14,7 @@ import { BIOMES, deserialise, rasterise } from '../src/v3/biomes.js'
 import { LAKES, RIVERS, seaMask } from '../src/v3/hydrology.js'
 import { DELTA, TRUNKS } from '../src/v3/trunks.js'
 import { SHORE } from '../src/v3/shore.js'
+import { bakeFiles, openBaked, tileFile } from '../src/v3/bake.js'
 import { COAST, CoastDistance } from '../src/v3/coast.js'
 import { BIOME_QUERY, BiomeQuery } from '../src/v3/query.js'
 import { BASINS } from '../src/v3/basins.js'
@@ -781,6 +782,55 @@ export async function run() {
   check(peak <= tilesForRadius(radius3), `the disc never asks for more than the ${tilesForRadius(radius3)}-tile bound: worst of 1089 eye offsets is ${peak}, ${((peak * perTile) / 1024).toFixed(0)} kB`)
   const mid = tilesWithin(-WORLD_HALF + TILE_M * 6.5, -WORLD_HALF + TILE_M * 6.5, radius3)
   check(mid.length < peak, `and standing mid-tile wants ${mid.length}, ${((mid.length * perTile) / 1024).toFixed(0)} kB`)
+
+  console.log('\n[v3] the bake (step E)')
+  const record = pyramid(a)
+  const files = new Map()
+  let bakedBytes = 0
+  const manifest = bakeFiles(record, (fn) => eachTile(a.height, a.n, a.cell, fn), (path, data) => {
+    files.set(path, data)
+    bakedBytes += typeof data === 'string' ? data.length : data.byteLength
+  })
+  // fetch over the files map, the one surface openBaked reads through.
+  const served = (map) => async (url) => {
+    const data = map.get(url.slice('bake/'.length))
+    if (data === undefined) return { ok: false, status: 404, headers: { get: () => 'text/plain' } }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => (typeof data === 'string' ? 'application/json' : 'application/octet-stream') },
+      json: async () => JSON.parse(data),
+      arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength),
+    }
+  }
+  const baked = await openBaked({ seed: SEED, tune: null, get: served(files), root: 'bake' })
+  check(baked !== null && baked.from === 'baked', `the island bakes to ${files.size} files, ${(bakedBytes / 1048576).toFixed(1)} MB, and boots back from them`)
+  const tol = manifest.bake.scale.step / 2 + 1e-3
+  let baseErr = 0
+  for (let k = 0; k < record.height.length; k++) baseErr = Math.max(baseErr, Math.abs(baked.result.height[k] - record.height[k]))
+  check(baseErr <= tol, `the base comes back within half a 16-bit step: ${(baseErr * 100).toFixed(2)} cm of ${(tol * 100).toFixed(2)}`)
+  check(baked.result.ground.every((v, k) => v === record.ground[k]), 'and the class grid exactly')
+  check(JSON.stringify(baked.result.doc) === JSON.stringify(record.doc) && JSON.stringify(baked.result.meta) === JSON.stringify(record.meta) && baked.result.fineCell === record.fineCell && baked.result.n === record.n, 'and the doc, the meta and the pitches as generated')
+  let tileErr = 0
+  let tilesRead = 0
+  for (let tz = 0; tz < 32; tz += 3) {
+    for (let tx = 0; tx < 32; tx += 3) {
+      const want = cutTile(a.height, a.n, a.cell, tx, tz)
+      const got = await baked.readTile(tileKey(tx, tz))
+      for (let k = 0; k < want.length; k++) tileErr = Math.max(tileErr, Math.abs(got[k] - want[k]))
+      tilesRead++
+    }
+  }
+  check(tileErr <= tol, `${tilesRead} tiles come back within half a step of the field they were cut from: ${(tileErr * 100).toFixed(2)} cm`)
+  const gone = new Map(files)
+  gone.delete(tileFile(tileKey(5, 5)))
+  const holed = await openBaked({ seed: SEED, tune: null, get: served(gone), root: 'bake' })
+  check((await holed.readTile(tileKey(5, 5))) === null, 'a tile the bake lacks reads as missing, not as ground')
+  const stale = new Map(files)
+  stale.set('island.json', JSON.stringify({ ...JSON.parse(files.get('island.json')), v: 'f0' }))
+  check((await openBaked({ seed: SEED, tune: null, get: served(stale), root: 'bake' })) === null, 'a bake from another VERSION is refused')
+  check((await openBaked({ seed: SEED, tune: { steps: { shore: false } }, get: served(files), root: 'bake' })) === null, 'and so is one from another tune')
+  check((await openBaked({ seed: SEED, tune: null, get: served(new Map()), root: 'bake' })) === null, 'and no bake at all is a miss')
 
   if (failures) throw new Error(`check-v3: ${failures} failure${failures === 1 ? '' : 's'}`)
 }

@@ -52,17 +52,17 @@ export const TOWN_PROPS = {
   'snow-sled': { size: 2.2, tiers: 3 },
   'snow-hide-frame': { size: 2.5, tiers: 2 },
   'snow-ski-rack': { size: 2.0, tiers: 3 },
-  // The trade signs take no card (the 32 pictures are the kits'): past the coarse rung they hold the coarse mesh to the town's cull.
+  // The trade signs and the pen take no card (the 32 pictures are the kits'): past the coarse rung they hold the coarse mesh to the town's cull.
   'sign-tankard': { size: 2.6, tiers: 3, card: false },
   'sign-flask': { size: 2.6, tiers: 3, card: false },
   'sign-anvil': { size: 2.6, tiers: 3, card: false },
   'sign-crystal': { size: 2.6, tiers: 3, card: false },
   'sign-creature': { size: 2.6, tiers: 3, card: false },
-  // The shop benches stand indoors, drawn by render/town-interior.js through loadLadder; local +z is the side the keeper works from at the bar, the customer's at the tables.
+  'bench-handler-pen': { size: 4.0, tiers: 3, card: false },
+  // The shop benches stand indoors, for render/town-interior.js to load through loadLadder; local +z is the side the keeper works from at the bar, the customer's at the tables.
   'bench-inn-bar': { size: 3.0, tiers: 3, card: false },
   'bench-alchemist': { size: 2.0, tiers: 3, card: false },
   'bench-enchanter': { size: 1.8, tiers: 3, card: false },
-  'bench-handler-pen': { size: 4.0, tiers: 3, card: false },
 }
 // Each biome's kit (list.md per coast): doorstep clutter, the door piece a house may take in place of its bench, and the market's [id, count]s round the clearing.
 const KITS = {
@@ -117,27 +117,32 @@ export function townPropSlots(town, { foot, ground, wet }) {
     ...town.paths.map((p) => ({ pts: p.pts, half: TOWN.path.width / 2 / SWELL_MIN })),
   ]
   const out = []
-  // `own` is a building whose box the spot may stand in: a doorstep sits on the box's porch margin.
-  const tryPut = (id, x, z, yaw, own = null) => {
+  // `own` is a building whose box the spot may stand in: a doorstep sits on the box's porch margin. An `authored` spot is layoutTown's own (a slot), already clear and dry.
+  const tryPut = (id, x, z, yaw, own = null, authored = false) => {
     const { hx, hz } = foot[id]
     const box = { x, z, c: Math.cos(yaw), s: Math.sin(yaw), hx, hz }
     const r = Math.hypot(hx, hz)
-    if (Math.hypot(x - town.x, z - town.z) < TOWN.clearing.r + r) return false
-    if (solids.some((b) => b !== own && boxesOverlap(box, b, 0.3))) return false
-    if (taken.some((b) => boxesOverlap(box, b, 0.1))) return false
-    for (const { pts, half } of ways) {
-      for (let k = 1; k < pts.length; k++) if (segDist(pts[k - 1][0], pts[k - 1][2], pts[k][0], pts[k][2], x, z) < half + r + 0.2) return false
+    if (!authored) {
+      if (Math.hypot(x - town.x, z - town.z) < TOWN.clearing.r + r) return false
+      if (solids.some((b) => b !== own && boxesOverlap(box, b, 0.3))) return false
+      if (taken.some((b) => boxesOverlap(box, b, 0.1))) return false
+      for (const { pts, half } of ways) {
+        for (let k = 1; k < pts.length; k++) if (segDist(pts[k - 1][0], pts[k - 1][2], pts[k][0], pts[k][2], x, z) < half + r + 0.2) return false
+      }
     }
     const hs = [[0, 0], [hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz]].map(([lx, lz]) => {
       const wx = x + lx * box.c + lz * box.s, wz = z - lx * box.s + lz * box.c
       const h = ground(wx, wz)
-      return wet(wx, wz, h) ? NaN : h
+      return !authored && wet(wx, wz, h) ? NaN : h
     })
-    if (hs.some(Number.isNaN) || Math.max(...hs) - Math.min(...hs) > 0.35) return false
+    if (hs.some(Number.isNaN) || (!authored && Math.max(...hs) - Math.min(...hs) > 0.35)) return false
     taken.push(box)
     out.push({ id, x, y: Math.min(...hs), z, yaw })
     return true
   }
+
+  // The creature handler's pen on its yard slot.
+  for (const p of town.slots) if (p.kind === 'pen') tryPut('bench-handler-pen', p.x, p.z, p.yaw, null, true)
 
   // The smithy's sign on the ground at its front corner, where render/trades.js hangs its board.
   for (const w of town.works) {
@@ -249,7 +254,8 @@ export class TownProps {
   static async create(scene, { towns, field, layers }) {
     const kits = [...new Set(towns.map((t) => t.biome))].map((b) => KITS[b])
     const signs = towns.flatMap((t) => [...t.buildings, ...t.works]).filter((o) => o.sign !== undefined).map((o) => `sign-${o.sign}`)
-    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough']), ...signs])
+    const pens = towns.some((t) => t.slots.some((p) => p.kind === 'pen')) ? ['bench-handler-pen'] : []
+    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough']), ...signs, ...pens])
     const ids = Object.keys(TOWN_PROPS).filter((id) => used.has(id))
     const ladders = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadLadder(id, TOWN_PROPS[id])])))
     return new TownProps(scene, { towns, field, layers, ladders })

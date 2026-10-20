@@ -1,0 +1,60 @@
+# Eggs
+
+Where eggs come from, what taking one costs, and who you trust to hatch it. Builds on bible §6 (Eggs); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). The rules live in `src/pocket/eggs.js`, held to this doc by `scripts/check-pocket-eggs.mjs`.
+
+Status: shape decided with Topher, 2026-10-20. Amounts are starting points for tuning.
+
+## Finding one
+
+Most eggs are stumbled on in the wilderness; a few are given.
+
+- **A guarded nest.** A parent sits on it. It fights you as a wild creature of its family (packs, [combat.md](combat.md)), and once it's spent, fled or tamed you can take the egg. Taming the parent settles that parent, but the rest of its family still reacts.
+- **An unguarded nest.** The parents are away. You take the egg, and the family's reaction rolls: they may hunt you down, or may not.
+- **Given or traded.** Mirefolk trade eggs, a quest may reward one, and a wreck rarely holds one (bible §2). A given egg was already taken from its parents by someone else, so it provokes nothing.
+
+The family's reaction (Hunt, Shadow, Rage, Siege, Grief, Indifference) is the roster's Egg column, with some randomness per egg (bible §6). It lasts while you carry the egg, and Hunt and Siege follow it to the caretaker's village.
+
+## Carrying it
+
+An egg can't be sealed ([pocket.md](pocket.md)). You carry it by hand or in your pack, where anyone who sees you sees it. **It never hatches with you**: an egg hatches only after sitting with a keeper long enough.
+
+## Leaving it with a caretaker
+
+You learn caretaking exists from people in town: some mention that a found egg can be taken care of, and warn you to watch who you leave it with. Nothing else teaches it, so towns need these hints (the quests and peoples streams' ambient lines).
+
+**The caretaker is a question of trust**, not of how they raise it. When you come back, one of four things has happened:
+
+| Outcome | What you find |
+|---|---|
+| **Hatched** | Your hatchling, waiting |
+| **Swapped** | A hatchling from a less valuable egg, handed over as if it were yours. Never announced |
+| **Kept** | They won't give it back, or they've gone and taken it with them |
+| **Failed** | It never hatched: they didn't know what it needed |
+
+A swap puts in an egg whose family's first form is no higher a tier than yours, from the same biome where one exists, so it's plausible. Clues stay for the player who paid attention: the shell you remember, what the egg needed, what the parents were (bible §6). A creature parent can't swap an egg; only a caretaker has your things in reach.
+
+### Who to trust
+
+Each kind of caretaker has its own tendencies, and each individual varies around them (from 0.5x to 1.5x the risk, fixed per caretaker). Their **trust in you** (bible §5, trust-languages' event log) scales the two dishonest outcomes: swap and keep chances are multiplied by `(100 - trust) / 50`, so a caretaker at 50 trust is typical, one at 100 never cheats you, and one at 0 is twice as likely to. Failing is skill, not honesty, and trust doesn't change it.
+
+| Keeper | Fee | Swap | Keep | Fail | Reads the egg |
+|---|---|---|---|---|---|
+| villager | 0 | 0.05 | 0.25 | 0.15 | no |
+| alchemist | 15-30 | 0.05 | 0.05 | 0.02 | yes |
+| breeder | 20-40 | 0.30 | 0.05 | 0 | yes |
+| leafkin | 0 | 0.25 | 0.10 | 0.05 | yes |
+
+- **A villager** does it for nothing, doesn't know eggs, gets attached and may not give it back.
+- **An alchemist** identifies the egg and keeps it well, for coin.
+- **A Mirefolk breeder** is the expert, and the likeliest to skim.
+- **Leafkin** keep it beautifully, or swap in a changeling as a joke that isn't one.
+
+A keeper who reads the egg tells you what it is and what it needs. The peoples stream adds the Windsworn, Bonewardens and Rememberers when it sets their tendencies.
+
+## Hatching
+
+An egg hatches after it has sat with its keeper long enough, by the tier of its family's first form: hatchling 1 in-game day, common 2, seasoned 3, formidable 4, apex 7. The outcome is fixed when you leave the egg (seeded by the caretaker and the egg) and found when you come back.
+
+- **It hatches as its family's first form**, at the foot of that tier's band ([evolution.md](evolution.md)): a hatchling at level 1.
+- **It comes to you at 50 Respect** ([respect.md](respect.md)), the highest start in the game: raised away from the wild, it obeys you from its first fight, and bonded evolution at 90 is still earned.
+- **Collecting it needs a free slot.** A hatchling chooses to go into your Pocket when it's handed over; with no slot free, the keeper holds it until you come back with one.

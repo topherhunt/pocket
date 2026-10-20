@@ -266,6 +266,26 @@ export function subsampleClasses(classes, n, factor) {
 }
 
 /**
+ * The generator result `r` as the page holds it: the 8 m base and class grid in place of the 2 m ones, which go out as tiles (`eachTile` over `r.height`). `fineN`/`fineCell` record the pitch the tiles are at, because FineJitter's octave split was made against the FINE cell and handing it the base cell would have it re-add rungs the tiles already carry.
+ */
+export function pyramid(r) {
+  const baseN = baseTexelsFor(r.n)
+  const base = decimate(r.height, r.n, DECIMATE)
+  if (base.n !== baseN) throw new Error(`pyramid: decimate made ${base.n}^2, expected ${baseN}^2`)
+  return {
+    ...r,
+    n: baseN,
+    cell: WORLD_SIZE / (baseN - 1),
+    height: base.data,
+    ground: subsampleClasses(r.ground, r.n, DECIMATE),
+    meta: { ...r.meta, size: baseN },
+    fineN: r.n,
+    fineCell: r.cell,
+    tiles: { count: tileCount() ** 2, metres: TILE_M, cell: r.cell, decimate: DECIMATE },
+  }
+}
+
+/**
  * The resident fine tiles, and the sampler over them.
  *
  * Attached to a `Heightmap` through `attachTiles`, which is the one choke point

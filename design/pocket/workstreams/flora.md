@@ -4,7 +4,7 @@
 
 **Read first:** bible §2 (biome table: Flora column), §1 (majesty is a budget item); DESIGN §20 (vegetation generators), §28 (tree v9), §24 (mushrooms), §29 (generated props: prompt rules), §43 (sealed remesh), §05 (the per-class LOD table); `_notes/TASKS.md` "Biome-sensitive placement rules" (read, don't edit).
 
-**Owns:** `design/pocket/art/flora/`, `tools/concept/flora.json`, `tools/concept/flora-mesh.json`, `design/pocket/art/flora-mesh/`, `design/pocket/flora/`. In engine: new species in `src/props/` and `tools/trees/`, and the species tables and biome reads in the v2 scatters (`src/v2/render/trees.js`, `ferns.js`, `grass.js`, `mushrooms.js`, a new `bushes.js`).
+**Owns:** `design/pocket/art/flora/`, `tools/concept/flora.json`, `tools/concept/flora-mesh.json`, `tools/concept/flora-tiles.json`, `design/pocket/art/flora-mesh/`, `design/pocket/art/flora-tiles/`, `design/pocket/flora/`. In engine: new species in `src/props/` and `tools/trees/`, and the species tables and biome reads in the v2 scatters (`src/v2/render/trees.js`, `ferns.js`, `grass.js`, `mushrooms.js`, a new `bushes.js`).
 
 ## Two ways to make a plant
 
@@ -16,7 +16,7 @@
 1. **Concept art per biome:** done, in `../art/flora/` (seven vistas and the hero plants).
 2. **Species list per biome** (`design/pocket/flora/species.md`): signed off. Canopy, understory and ground for each surface biome plus caverns, each species routed to an existing generator, a new generator, or a generated mesh. Variety is capped by draw calls: each biome gets at most two canopy geometries and two small ones, the smalls leaning to invented plants, and everything else is a picture, tint or size on a geometry already drawn (`species.md`, the budget). There is no hero slot: landmark trees are canopy meshes at the top of a wide scale range. The forest keeps pine, a new mesh oak, ferns and one mushroom species. Name the plants creatures and peoples use (leafkin mushrooms, Bonewarden flowers, Mirefolk paddock fodder). Topher reviews this before any images are paid for.
 3. **Mesh-source images** for the generated-mesh species (`flora-mesh.json`): done, realistic style, two per species.
-4. **Meshes and tiers** through TRELLIS and the remesh (`tools/trees/flora-mesh.mjs`, tiers per `slot`): first pass done. Solid plants pass; trees mesh their wood only and take procedural foliage or tiled textures (`species.md`, "First mesh pass").
+4. **Meshes and tiers** through TRELLIS and the remesh (`tools/trees/flora-mesh.mjs`, tiers per `slot`): first pass done. Solid plants pass; trees keep their meshed wood and take procedural foliage, tiled textures or fruit cards (`species.md`, "First mesh pass"), reviewed in `tmp/flora-review.html`.
 5. **New generators for the card silhouettes**, only for what TRELLIS can't reconstruct: hanging strands (canyon ladder vine, cavern roots), plus a palm if the mesh trial fails.
 6. **Biome-driven scatter:** species weights, density and height range read from terrain's biome query. Biome reinterprets each candidate's existing random draws and never adds one, so a tree's identity doesn't change when a neighbour is rejected (the `_fill` invariant in `trees.js`). Start with the species-weight vector and a density multiplier only. Also the missing bush scatter (`BUSH_OVERRIDES` already exists) and keeping trees off roads.
 7. **Biome blending** at borders, where forest grades into swamp and jungle into desert (bible §2 neighbours).

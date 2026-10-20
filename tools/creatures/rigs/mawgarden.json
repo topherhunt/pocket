@@ -166,6 +166,7 @@
     "walk": {
       "stride": 0.18,
       "crouch": 0.06
-    }
+    },
+    "attack": { "scale": { "root": 0.7 } }
   }
 }

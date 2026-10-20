@@ -1,12 +1,14 @@
 /**
  * Repaints a remeshed flora tier with tiling bark and leaf textures (design/pocket/flora/species.md,
- * "Tiled trees"). Faces split by the hue of the TRELLIS bake, UVs come from src/mesh/paint.js
- * projection, and the bake's luminance survives as a vertex colour that darkens the shadowed bark.
- * Runs in the browser on a loaded glTF scene; the review page is tmp/flora-review.html.
+ * "First mesh pass"). Faces split by the hue of the TRELLIS bake; bark wraps its local limb axis so
+ * the grain follows every root and branch, leaves take src/mesh/paint.js planar projection, and the
+ * bake's luminance and an occlusion pass survive as vertex colour. Runs in the browser on a loaded
+ * glTF scene; the review page is tmp/flora-review.html.
  */
 
 import * as THREE from 'three'
-import { buildFaceAdjacency, projectUvs, unweld } from '../../src/mesh/paint.js'
+import { buildFaceAdjacency, faceFrames, projectUvs, unweld } from '../../src/mesh/paint.js'
+import { foliageBlob } from './flora-foliage.js'
 
 export const BARK = 0
 export const LEAF = 1
@@ -43,26 +45,188 @@ function bakePixels(image, size = 256, blurPx = 2) {
   }
 }
 
+/**
+ * Per-corner ambient occlusion: the fraction of short rays off each corner that escape a voxelised
+ * copy of the surface. Reaches `reach` of the bounding size, so it finds the hollows between roots,
+ * not the whole crown's shadow. Rays start two voxels out, past the corner's own surface voxel.
+ */
+function cornerOcclusion(positions, normals, { res = 72, reach = 0.18, rays = 24 } = {}) {
+  const n = positions.length / 3
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
+    min[k] = Math.min(min[k], positions[i * 3 + k])
+    max[k] = Math.max(max[k], positions[i * 3 + k])
+  }
+  const cell = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / res
+  const grid = new Uint8Array(res ** 3)
+  const at = (x, y, z) => {
+    const i = Math.floor((x - min[0]) / cell), j = Math.floor((y - min[1]) / cell), k = Math.floor((z - min[2]) / cell)
+    return i < 0 || j < 0 || k < 0 || i >= res || j >= res || k >= res ? -1 : (k * res + j) * res + i
+  }
+  // Rasterise each face by barycentric samples spaced under a voxel apart.
+  for (let f = 0; f < n / 3; f++) {
+    const a = f * 9
+    const e = Math.max(...[0, 3, 6].map((o) => Math.hypot(positions[a + (o + 3) % 9] - positions[a + o], positions[a + (o + 4) % 9] - positions[a + o + 1], positions[a + (o + 5) % 9] - positions[a + o + 2])))
+    const steps = Math.max(1, Math.ceil((e / cell) * 2))
+    for (let u = 0; u <= steps; u++) for (let v = 0; v <= steps - u; v++) {
+      const bu = u / steps, bv = v / steps, bw = 1 - bu - bv
+      const c = at(...[0, 1, 2].map((k) => positions[a + k] * bw + positions[a + 3 + k] * bu + positions[a + 6 + k] * bv))
+      if (c >= 0) grid[c] = 1
+    }
+  }
+  // Fixed spiral of directions on the sphere; each corner keeps those in its normal's hemisphere.
+  const dirs = Array.from({ length: rays * 2 }, (_, i) => {
+    const y = 1 - (2 * (i + 0.5)) / (rays * 2), r = Math.sqrt(1 - y * y), t = i * 2.39996
+    return [Math.cos(t) * r, y, Math.sin(t) * r]
+  })
+  const maxSteps = Math.ceil((reach * res) / 0.75)
+  const out = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const p = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]
+    const nn = [normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]]
+    let open = 0, cast = 0
+    for (const d of dirs) {
+      const cos = d[0] * nn[0] + d[1] * nn[1] + d[2] * nn[2]
+      if (cos <= 0) continue
+      cast += cos
+      let hit = false
+      for (let s = 0; s < maxSteps && !hit; s++) {
+        const t = (2 + s * 0.75) * cell
+        hit = grid[at(p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t)] === 1
+      }
+      if (!hit) open += cos
+    }
+    out[i] = cast ? open / cast : 1
+  }
+  return out
+}
+
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l] }
+
+/**
+ * Bark UVs that run along each limb: v along the local axis, u round it. The axis of a face is the
+ * direction its neighbourhood's normals are all perpendicular to (smallest eigenvector of the
+ * area-weighted sum of n n^T), signed to point up and out from the trunk foot; the radius comes
+ * from how fast the normals turn across that neighbourhood. Faces of one limb share an axis and
+ * centre to within smoothing, so the seams left are one per limb where the angle wraps, plus small
+ * steps where the axis bends. Writes into `uv` (per corner) for the faces in `slot`.
+ */
+function axialUvs(positions, faceSlot, slot, tileMetres, uv, { reach = 0.8, maxFaces = 80 } = {}) {
+  const n = positions.length / 9
+  const { normals, centroids } = faceFrames(positions)
+  const { neighbours } = buildFaceAdjacency(positions)
+  const fN = (f) => [normals[f * 3], normals[f * 3 + 1], normals[f * 3 + 2]]
+  const fC = (f) => [centroids[f * 3], centroids[f * 3 + 1], centroids[f * 3 + 2]]
+  const area = (f) => {
+    const a = f * 9, e1 = [0, 1, 2].map((k) => positions[a + 3 + k] - positions[a + k]), e2 = [0, 1, 2].map((k) => positions[a + 6 + k] - positions[a + k])
+    return Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2
+  }
+  const faces = [...Array(n).keys()].filter((f) => faceSlot[f] === slot)
+  if (!faces.length) return
+  let foot = [0, Infinity, 0]
+  for (const f of faces) if (centroids[f * 3 + 1] < foot[1]) foot = fC(f)
+
+  const near = (f) => {
+    const c = fC(f), out = [f], seen = new Set(out)
+    for (let ring = 0, front = [f]; front.length && out.length < maxFaces; ring++) {
+      const next = []
+      for (const g of front) for (let j = 0; j < 3; j++) {
+        const h = neighbours[g * 3 + j]
+        if (h < 0 || seen.has(h) || faceSlot[h] !== slot) continue
+        seen.add(h)
+        const ch = fC(h)
+        if (ring >= 2 && Math.hypot(ch[0] - c[0], ch[1] - c[1], ch[2] - c[2]) > reach) continue
+        out.push(h)
+        next.push(h)
+      }
+      front = next
+    }
+    return out
+  }
+  const hood = new Map(faces.map((f) => [f, near(f)]))
+
+  // Axis: power iteration on tr(M) I - M, whose top eigenvector is M's bottom one.
+  const axis = new Map()
+  for (const f of faces) {
+    const M = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    for (const g of hood.get(f)) {
+      const w = area(g), m = fN(g)
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) M[r * 3 + c] += w * m[r] * m[c]
+    }
+    const tr = M[0] + M[4] + M[8]
+    let a = [0.1, 1, 0.07]
+    for (let it = 0; it < 24; it++) a = norm([0, 1, 2].map((r) => tr * a[r] - (M[r * 3] * a[0] + M[r * 3 + 1] * a[1] + M[r * 3 + 2] * a[2])))
+    axis.set(f, a)
+  }
+  const signed = (f, a) => {
+    const c = fC(f), out = norm([c[0] - foot[0], 0, c[2] - foot[2]])
+    return a[1] + 0.5 * dot(a, out) < 0 ? [-a[0], -a[1], -a[2]] : a
+  }
+  for (const f of faces) axis.set(f, signed(f, axis.get(f)))
+  for (let pass = 0; pass < 2; pass++) {
+    const prev = new Map(axis)
+    for (const f of faces) {
+      const a = prev.get(f), sum = [...a]
+      for (const g of hood.get(f)) { const b = prev.get(g), s = Math.sign(dot(a, b)) || 1; for (let k = 0; k < 3; k++) sum[k] += s * b[k] }
+      axis.set(f, signed(f, norm(sum)))
+    }
+  }
+
+  // Radius: |dp| / |dn| across the neighbourhood, both taken across the axis.
+  const across = (v, a) => { const d = dot(v, a); return [v[0] - d * a[0], v[1] - d * a[1], v[2] - d * a[2]] }
+  let radius = new Map()
+  for (const f of faces) {
+    const a = axis.get(f), c = fC(f), m = fN(f), rs = []
+    for (const g of hood.get(f)) {
+      if (g === f) continue
+      const cg = fC(g), mg = fN(g)
+      const dn = Math.hypot(...across([mg[0] - m[0], mg[1] - m[1], mg[2] - m[2]], a))
+      if (dn > 0.05) rs.push(Math.hypot(...across([cg[0] - c[0], cg[1] - c[1], cg[2] - c[2]], a)) / dn)
+    }
+    rs.sort((x, y) => x - y)
+    radius.set(f, Math.min(3, Math.max(0.05, rs.length ? rs[rs.length >> 1] : 0.3)))
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    const prev = radius
+    radius = new Map(faces.map((f) => { const h = hood.get(f); return [f, h.reduce((s, g) => s + prev.get(g), 0) / h.length] }))
+  }
+
+  for (const f of faces) {
+    const a = axis.get(f), r = radius.get(f), m = norm(across(fN(f), a)), c0 = fC(f)
+    const centre = [c0[0] - r * m[0], c0[1] - r * m[1], c0[2] - r * m[2]]
+    // e1 is X carried by the smallest rotation taking Y to the axis, so neighbours agree on theta = 0.
+    const k = [a[2], 0, -a[0]], cy = a[1]
+    const e1 = norm([1 - (k[2] * k[2]) / (1 + cy), -a[0], (k[0] * k[2]) / (1 + cy)])
+    const e2 = [a[1] * e1[2] - a[2] * e1[1], a[2] * e1[0] - a[0] * e1[2], a[0] * e1[1] - a[1] * e1[0]]
+    let first = null
+    for (let j = 0; j < 3; j++) {
+      const i = f * 3 + j, p = [positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]]
+      const d = [p[0] - centre[0], p[1] - centre[1], p[2] - centre[2]]
+      let t = Math.atan2(dot(d, e2), dot(d, e1))
+      if (first === null) first = t
+      else { while (t - first > Math.PI) t -= 2 * Math.PI; while (t - first < -Math.PI) t += 2 * Math.PI }
+      uv[i * 2] = (t * r) / tileMetres
+      uv[i * 2 + 1] = dot(p, a) / tileMetres
+    }
+  }
+}
+
 const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
 // Leaf is a green that clearly beats red and blue; the grey-green moss on the bark does not.
 const isLeaf = ([r, g, b]) => g > r * 1.12 && g > b * 1.08 && g - Math.min(r, b) > 0.05
 
 /**
- * @param scene     a loaded remesh tier (gltf.scene)
- * @param heightM   the plant's true height, so tile sizes are metres on any model scale
- * @param bark/leaf { map: THREE.Texture, tileMetres }
- * @param contrast  exponent on the bake's relative luminance: 0 keeps the bark flat, higher deepens hollows
- * @param tone      multiplier on all bark, matching the pale tile to the bake's darker wood
+ * A remesh tier unwelded in model space, each face classed BARK or LEAF by the bake's hue, and
+ * each corner's bake luminance.
  */
-export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0.8, floor = 0.15, smoothPasses = 2 }) {
+export function classifyTier(scene, { smoothPasses = 2 } = {}) {
   const { geometry, image } = readTier(scene)
   geometry.computeBoundingBox()
-  const toMetres = heightM / (geometry.boundingBox.max.y - geometry.boundingBox.min.y)
-
+  const height = geometry.boundingBox.max.y - geometry.boundingBox.min.y
   const idx = geometry.index ? geometry.index.array : null
-  const pos = geometry.attributes.position.array
   const uvIn = geometry.attributes.uv.array
-  const welded = unweld({ positions: pos, normals: geometry.attributes.normal?.array, indices: idx })
+  const welded = unweld({ positions: geometry.attributes.position.array, normals: geometry.attributes.normal?.array, indices: idx })
   const n = welded.positions.length / 9
   const corner = (f, j) => (idx ? idx[f * 3 + j] : f * 3 + j)
   const sample = bakePixels(image)
@@ -95,8 +259,50 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
       else if (barkVotes >= 2) faceSlot[f] = BARK
     }
   }
+  return { positions: welded.positions, normals: welded.normals, faceSlot, lum, height, count: n }
+}
 
-  // Shade is luminance relative to a bright-but-not-highlight bark texel, so only hollows darken.
+/**
+ * @param scene     a loaded remesh tier (gltf.scene)
+ * @param heightM   the plant's true height, so tile sizes are metres on any model scale
+ * @param bark/leaf { map: THREE.Texture, tileMetres }
+ * @param contrast  exponent on the bake's relative luminance: 0 keeps the bark flat, higher deepens hollows
+ * @param tone      multiplier on all bark, matching the pale tile to the bake's darker wood
+ * @param depth     exponent on the corner occlusion, darkening the nooks between roots and the folds of a blob
+ * @param foliage   foliageBlob options: the tier is all wood, and a generated crown in the leaf slot wraps it
+ *                  (wood faces wholly inside the crown are dropped); `tris` caps wood plus crown
+ */
+export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0.8, depth = 1.5, floor = 0.12, smoothPasses = 2, foliage = null }) {
+  const tier = classifyTier(scene, { smoothPasses })
+  const { height } = tier
+  const toMetres = heightM / height
+  let { positions, normals, faceSlot, lum, count: n } = tier
+  const blobLeaf = foliage !== null
+  if (blobLeaf) {
+    faceSlot.fill(BARK)
+    const blob = foliageBlob(positions.map((x) => x * toMetres), { ...foliage, tris: foliage.tris - n })
+    const keep = [...Array(n).keys()].filter((f) => ![0, 1, 2].every((j) => blob.inside(...[0, 1, 2].map((k) => positions[(f * 3 + j) * 3 + k] * toMetres))))
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(blob.positions.map((x) => x / toMetres), 3))
+    g.setIndex(new THREE.BufferAttribute(blob.indices, 1))
+    g.computeVertexNormals()
+    const crown = unweld({ positions: g.attributes.position.array, normals: g.attributes.normal.array, indices: g.index.array })
+    const m = keep.length + blob.tris
+    const cut = (src, w, extra) => {
+      const dst = new Float32Array(m * 3 * w)
+      keep.forEach((f, i) => dst.set(src.subarray(f * 3 * w, (f + 1) * 3 * w), i * 3 * w))
+      if (extra) dst.set(extra, keep.length * 3 * w)
+      return dst
+    }
+    positions = cut(positions, 3, crown.positions)
+    normals = cut(normals, 3, crown.normals)
+    lum = cut(lum, 1, null)
+    faceSlot = new Int32Array(m).fill(LEAF, keep.length)
+    n = m
+  }
+
+  // Shade is the bake's luminance relative to a bright-but-not-highlight bark texel, times occlusion.
+  const ao = cornerOcclusion(positions, normals)
   const barkLum = []
   for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) for (let j = 0; j < 3; j++) barkLum.push(lum[f * 3 + j])
   if (!barkLum.length) throw new Error('no bark faces: the leaf test took the whole tier')
@@ -104,18 +310,18 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   const ref = barkLum[Math.floor(barkLum.length * 0.8)]
   const colors = new Float32Array(n * 9).fill(1)
   for (let f = 0; f < n; f++) {
-    if (faceSlot[f] !== BARK) continue
+    // A generated crown has no bake, so only occlusion shades it; a TRELLIS crown keeps the tile's own colour.
+    if (faceSlot[f] === LEAF && !blobLeaf) continue
     for (let j = 0; j < 3; j++) {
-      const s = tone * Math.max(floor, Math.min(1, lum[f * 3 + j] / ref) ** contrast)
+      const shade = faceSlot[f] === BARK ? Math.min(1, lum[f * 3 + j] / ref) ** contrast : 1
+      const s = (faceSlot[f] === BARK ? tone : 1) * Math.max(floor, shade * ao[f * 3 + j] ** depth)
       colors.fill(s, (f * 3 + j) * 3, (f * 3 + j) * 3 + 3)
     }
   }
 
-  const metresPos = welded.positions.map((x) => x * toMetres)
-  const { uvProj } = projectUvs(metresPos, faceSlot, [
-    { projection: 'planar', tileMetres: bark.tileMetres },
-    { projection: 'planar', tileMetres: leaf.tileMetres },
-  ])
+  const metresPos = positions.map((x) => x * toMetres)
+  const { uvProj } = projectUvs(metresPos, faceSlot.map((x) => (x === LEAF ? 0 : -1)), [{ projection: 'planar', tileMetres: leaf.tileMetres }])
+  axialUvs(metresPos, faceSlot, BARK, bark.tileMetres, uvProj)
 
   // Faces sorted into one group per slot, so each material draws a contiguous range.
   const order = [...Array(n).keys()].sort((a, b) => faceSlot[a] - faceSlot[b])
@@ -125,8 +331,8 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
     order.forEach((f, i) => dst.set(src.subarray(f * 3 * w, (f + 1) * 3 * w), i * 3 * w))
     return dst
   }
-  out.setAttribute('position', new THREE.BufferAttribute(pick(welded.positions, 3), 3))
-  out.setAttribute('normal', new THREE.BufferAttribute(pick(welded.normals, 3), 3))
+  out.setAttribute('position', new THREE.BufferAttribute(pick(positions, 3), 3))
+  out.setAttribute('normal', new THREE.BufferAttribute(pick(normals, 3), 3))
   out.setAttribute('uv', new THREE.BufferAttribute(pick(uvProj, 2), 2))
   out.setAttribute('color', new THREE.BufferAttribute(pick(colors, 3), 3))
   const barkFaces = order.findIndex((f) => faceSlot[f] === LEAF)

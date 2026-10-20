@@ -1,6 +1,7 @@
 {
   "id": "tunnelkit",
   "plan": "quadruped",
+  "styles": { "attack": "maul" },
   "frame": {
     "yaw": 90,
     "shift": [

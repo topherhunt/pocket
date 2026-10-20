@@ -36,6 +36,7 @@
     "check-bridge": "node scripts/check-bridge.mjs",
     "check-roads": "node scripts/check-roads.mjs",
     "bridge:bake": "node scripts/bake-bridge.mjs",
+    "bake:v3": "node scripts/bake-v3.mjs",
     "props": "BLENDER=${BLENDER:-$(command -v blender || echo /Applications/Blender.app/Contents/MacOS/Blender)} && \"$BLENDER\" --background --factory-startup --python tools/props/build.py -- --manifest tools/props/manifest.json --out public/props --clean",
     "props:manifest": "node tools/props/make-manifest.mjs",
     "props:ship": "node tools/props/gen/ship.mjs",

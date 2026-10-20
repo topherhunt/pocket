@@ -1,6 +1,11 @@
 {
   "id": "shardreaper",
   "plan": "insect",
+  "styles": { "attack": "scythe" },
+  "arms": [
+    { "id": "scythe1Left", "side": 1, "chain": ["Scythe1Upper.L", "Scythe1Elbow.L", "Scythe1Blade.L"], "mirror": "scythe1Right" },
+    { "id": "scythe2Left", "side": 1, "chain": ["Scythe2Upper.L", "Scythe2Elbow.L", "Scythe2Blade.L"], "mirror": "scythe2Right" }
+  ],
   "joints": [
     { "name": "Hips", "parent": null, "at": [-0.1, 0.4, 0] },
     { "name": "Back", "parent": "Hips", "at": [0.05, 0.46, 0] },

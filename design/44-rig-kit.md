@@ -38,7 +38,8 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
   spine: [...], head: [...], tail: [...],              -- joint-name chains, root end first
   legs:  [{ id, chain: [3+ joints, hip to foot], mirror?: "<right leg id>" }],
   wings: [{ id, side: 1, chain: [...], mirror: "<right id>" }],
-  arms:  [{ id, side: 1, chain: [...], mirror: "<right id>" }],
+  arms:  [{ id, side: 1, chain: [...], mirror: "<right id>", neutral?: { <arm handle>: radians } }],
+  gloss?: 0 | 0.5 | 1,                                 -- else tools/creatures/gloss.json
   clips: ["idle", "walk", "wyvern/fly", ...],
   clipTweaks?: { <clip>: { <spec key>: value } },
   extraClips?: { <clip>: <full spec> } }
@@ -67,7 +68,7 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
 
 Every plan but stalk has the battle pair, listed on every rigged creature. `attack` pounces or lunges forward, hits, and comes back a step to where it started; `flinch` recoils. Both start and end at rest and stand at the plan's idle crouch so they cut from idle, and a legged pounce moves the feet with `legs.all`. The bird attack lunges over planted feet rather than hopping. Coiled serpents (coilet, greatcoil, vinecoil) carry both in `extraClips` without root or tail pitch.
 
-The `human` plan is reserved for the peoples' A-pose skeleton; do not use it for creatures.
+The `human` plan is the peoples' A-pose skeleton (`rigs/human-man-b.json`, `rigs/human-woman-a.json`; workstream `design/pocket/workstreams/peoples.md`); do not use it for creatures. Its library (idle, walk, run, talk-*, sit, lie, ride...) is tuned on Tripo's arm rest, an elbow 40° bent and the upper arm 30° out, so a straight-armed rest gives each arm a `neutral` handle set added under every frame. Its lower tiers take their weights from the top tier by nearest-surface transfer instead of their own heat bind, so an LOD switch doesn't pop. A person's tiers come from `work/<id>/state.json` when `work/batch-remesh.json` doesn't list the id.
 
 **Choosing a plan** follows the roster's look (`design/pocket/creatures/roster.md`), not the name:
 - Six legs: insect (bowerstag, thornking, saltdromad and dromling are six-legged). A six-legged grazer or hunter can borrow `quadruped/alert`, `quadruped/eat-down`/`eat-loop`/`eat-up` and `quadruped/lie`; those poses build on an insect rig.

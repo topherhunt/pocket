@@ -1,6 +1,7 @@
 {
   "id": "quartzling",
   "plan": "quadruped",
+  "styles": { "attack": "stomp" },
   "joints": [
     {
       "name": "Hips",

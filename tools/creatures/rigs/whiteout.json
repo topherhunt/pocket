@@ -1,6 +1,7 @@
 {
   "id": "whiteout",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "joints": [
     {
       "name": "Hips",

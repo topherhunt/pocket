@@ -2,7 +2,7 @@
 
 export const MAX = 100
 
-export const START = { wild: 20, starter: 10, returned: 10 }
+export const START = { wild: 20, starter: 10, returned: 10, hatchling: 50 }
 
 export const WILD = { noble: 5, ruthless: -5, hold: 5, gift: 10 }
 

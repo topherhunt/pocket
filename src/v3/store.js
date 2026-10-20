@@ -1,10 +1,11 @@
 import { VERSION, tuneKey } from './generate.js'
 import { tileCount } from './tiles.js'
+import { openBaked } from './bake.js'
 
 // ---------------------------------------------------------------------------
 // The island's cache and the road to it -- §31.
 //
-// `load({ seed, regen, tune, log })` answers with a generator result, from IndexedDB when one is there for this seed, this VERSION of the algorithm and this tune, and from the worker otherwise, storing what the worker made. The key carries the algorithm version so that a change to any stage invalidates every client's copy the next time it boots: nothing else does, and a stale island would look exactly like a real one. It carries the tune's signature too, so /terrain-v3's layer switches flip back to an island already generated instead of overwriting the one they were compared against.
+// `load({ seed, regen, tune, log })` answers with a generator result: from the bake under public/world-v3/ when it was made by this VERSION and tune (step E, bake.js), else from IndexedDB when one is there for this seed, VERSION and tune, and from the worker otherwise, storing what the worker made. The key carries the algorithm version so that a change to any stage invalidates every client's copy the next time it boots: nothing else does, and a stale island would look exactly like a real one. It carries the tune's signature too, so /terrain-v3's layer switches flip back to an island already generated instead of overwriting the one they were compared against.
 // ---------------------------------------------------------------------------
 
 const DB = 'aurora-v3'
@@ -144,13 +145,18 @@ function runWorker(seed, tune, log, fine) {
 }
 
 /**
- * The island for `seed` and `tune`: cached, or generated in the worker and then cached. `from` says which. `regen` skips the read but still writes, so `?regen` is how a client is made to take a new algorithm before its VERSION is bumped. `tune` (the amplitudes and step switches, see generate) goes to the worker and is cached with the result under its own signature, so /terrain-v3 flies the island the map page last made at those settings and a switched-off layer can be switched back on without waiting for the worker again.
+ * The island for `seed` and `tune`: baked, cached, or generated in the worker and then cached. `from` says which, and `readTile(key)` reads a fine tile from wherever the island came from. `regen` skips the read but still writes, so `?regen` is how a client is made to take a new algorithm before its VERSION is bumped. `tune` (the amplitudes and step switches, see generate) goes to the worker and is cached with the result under its own signature, so /terrain-v3 flies the island the map page last made at those settings and a switched-off layer can be switched back on without waiting for the worker again.
  *
  * `fine` asks for the whole 2 m field and its class grid as well, as `result.fineHeight` and `result.fineGround`. Only /terrain-v3-map wants them -- it paints every texel -- and they are NOT part of the cached record: 84 MB per cache slot that only one page reads, and a record the 3D route could then accidentally hold. It forces the worker for the same reason, since the cache is the one place the fine field deliberately is not.
  */
 export async function load({ seed, regen = false, tune = null, fine = false, log = () => {} }) {
   if (fine && !regen) throw new Error('v3 load: fine needs regen -- the whole 2 m field is not in the cache, only its tiles')
+  if (!regen && !fine) {
+    const baked = await openBaked({ seed, tune, get: (url) => fetch(url), log })
+    if (baked) return baked
+  }
   const key = cacheKey(seed, tune)
+  const fromDb = (tk) => readTile(key, tk)
   if (!regen) {
     const hit = await read(seed, tune)
     if (hit) {
@@ -164,7 +170,7 @@ export async function load({ seed, regen = false, tune = null, fine = false, log
       const have = await countTiles(key)
       if (have === want) {
         log(`island ${seed} from IndexedDB (${hit.v}), ${have} tiles`)
-        return { result: hit, from: 'cache', key }
+        return { result: hit, from: 'cache', key, readTile: fromDb }
       }
       log(`island ${seed} is cached but ${have} of ${want} tiles are missing -- regenerating`)
     }
@@ -178,7 +184,7 @@ export async function load({ seed, regen = false, tune = null, fine = false, log
   record.fineGround = undefined
   await write(seed, tune, record)
   log(`island ${seed} generated in ${result.ms.toFixed(0)} ms and cached`)
-  return { result, from: 'worker', key }
+  return { result, from: 'worker', key, readTile: fromDb }
 }
 
 /** The seed and the regen flag off the page's query string: `?seed=N&regen`. */

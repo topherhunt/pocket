@@ -1,6 +1,7 @@
 {
   "id": "avalanche",
   "plan": "quadruped",
+  "styles": { "attack": "tail" },
   "joints": [
     {
       "name": "Hips",

@@ -40,7 +40,7 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 
 ## Eggs
 
-Most families lay eggs: in nests, burrows, hives, or buried in sand. An egg you find doesn't say what it is. You learn by asking (Mirefolk and alchemists can identify eggs), by guessing from the nest site, by what it needs (below), or by hatching it. Carrying one **provokes its family**, and the reaction is rolled per family with some randomness per egg:
+Most families lay eggs: in nests, burrows, hives, or buried in sand. You mostly stumble on them: a guarded nest is yours once you've beaten the parent, and an unguarded one you can simply take. An egg you find doesn't say what it is. You learn by asking (Mirefolk and alchemists can identify eggs), by guessing from the nest site, by what it needs (below), or by hatching it. Carrying one **provokes its family**, and the reaction is rolled per family with some randomness per egg:
 
 | Reaction | What happens |
 | --- | --- |
@@ -56,12 +56,12 @@ Most families lay eggs: in nests, burrows, hives, or buried in sand. An egg you 
 **An egg can't go in a Pocket.** The Pocket takes only a creature that has chosen to go in, and an egg can't choose. You carry it by hand or in your pack, where it can break and anyone who sees you can see it. To hatch it you **leave it with a caretaker**, go about your business, and come back for it.
 
 - **The egg's needs hint at its element.** One wants hearth warmth, one hot sand, one to sit in running water, one darkness, one to be turned in the wind. A caretaker who reads the egg tells you what it needs; one who doesn't may let it fail.
-- **Choosing the caretaker is the decision**, and it trades **what you can pay** against **how far you've judged you can trust them**. Each people has its own tendencies, and individuals vary within them. A Mirefolk breeder is expert, charges a fee, and may skim (swap your egg for a lesser one of the same family). An alchemist identifies the egg and keeps it well, for coin or a favour. A lonely villager does it for nothing, gets attached, and may not give it back. Leafkin might keep it beautifully, or swap it for a changeling egg as a joke that isn't one.
+- **Choosing the caretaker is the decision**, and it trades **what you can pay** against **how far you've judged you can trust them**. Each people has its own tendencies, and individuals vary within them. A Mirefolk breeder is expert, charges a fee, and may skim (swap your egg for a less valuable one). An alchemist identifies the egg and keeps it well, for coin or a favour. A lonely villager does it for nothing, gets attached, and may not give it back. Leafkin might keep it beautifully, or swap it for a changeling egg as a joke that isn't one.
 - **A swap isn't announced.** Since you may never have known what the egg was, you can come home with a different creature than the one you left and not realise it. Clues exist (the shell you remember, what the egg needed, what the parents were) for the player who paid attention.
-- **The hatchling bonds with whoever is there.** Visit during the incubation and it hatches knowing you, with high Respect. Stay away and it imprints on the caretaker: it starts with low Respect for you, and the caretaker may be reluctant to part with it.
+- **It never hatches with you.** An egg hatches only after sitting with its keeper long enough, and the hatchling waits there for you.
 - **The parents may follow the egg.** A Hunt or Siege family that tracks the egg to the caretaker's village lands its anger there, and that village's people remember who brought it (§5 trust).
 
-A hatchling raised well is the surest high-Respect creature in the game, which keeps egg-taking a real temptation with a real cost.
+A hatchling comes to you with the highest Respect of any new creature, which keeps egg-taking a real temptation with a real cost.
 
 ## Wild behaviour
 

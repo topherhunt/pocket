@@ -1,6 +1,7 @@
 {
   "id": "bristlet",
   "plan": "quadruped",
+  "styles": { "attack": "ram" },
   "frame": {
     "yaw": 90,
     "shift": [

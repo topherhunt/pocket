@@ -4,7 +4,8 @@ import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { TriFlames, TRI_FIRE } from './fire-tris.js'
 import { Mesher, kit, frame, put, turn, tip, rgb, FLAT, WOOD_M, VERT, FRAG, speckleTexture, buildFlames, slab, bookAt, candleOn, sackAt, binding, shiny, SHINE, CLAY, CREAM, WAX, IRON, PEWTER, CORD, WICKER, BURLAP, MUTED, add, sub, norm, cross, LEVELS, DARK_FILL, glaze, houseUniforms, skyThroughGlass } from './interior.js'
-import { CELLAR, S, DOOR, DOORWAY, PART, SLAB, footprint, grow, lines, minus, pt, rect, townCeilingAt, townRoomAt, within } from '../rooms/town-interior.js'
+import { BENCHES, CELLAR, S, DOOR, DOORWAY, PART, SLAB, footprint, grow, lines, minus, pt, rect, townCeilingAt, townRoomAt, within } from '../rooms/town-interior.js'
+import { loadLadder } from './town-props.js'
 
 const TAU = 2 * Math.PI
 // The outer wall's depth, as the roller insets it.
@@ -748,8 +749,9 @@ const ITEMS = {
   },
   jar(it, M, K) { jarAt(M, K, F0(it), CLAY(it.hue)) },
   potion(it, M, K) { potionAt(M, K, F0(it), it.hue) },
-  // Closed toward the room (+Z), open behind to a shelf for the keeper.
+  // Closed toward the room (+Z), open behind to a shelf for the keeper. A shop's meshed bench is drawn by benchMesh instead.
   counter(it, M, K) {
+    if (it.bench !== null) return
     const F = F0(it), tint = WOOD(it.hue, -0.04), T = it.top, hx = it.hx, hz = it.hz
     hewn(M.grain, K, F, [-hx - 0.03, T - 0.05, -hz - 0.03], [hx + 0.03, T, hz + 0.04], tint, 0.004)
     const n = Math.round((2 * hx) / 0.2)
@@ -1102,11 +1104,39 @@ export function townLight(room) {
   }
 }
 
+const ladders = new Map()
+/** The fine tier of each shop bench town house `room` stands, by bench id, loaded once a session and held to the size the roll gave it. */
+export async function loadTownBenches(room) {
+  const out = new Map()
+  for (const it of room.items) {
+    if (it.kind !== 'counter' || it.bench === null) continue
+    const id = `bench-${it.bench}`
+    if (!ladders.has(id)) ladders.set(id, loadLadder(id))
+    const L = await ladders.get(id)
+    if (Math.abs(L.foot.hx - it.hx) > 0.05 || Math.abs(L.foot.hz - it.hz) > 0.05) throw new Error(`loadTownBenches: ${id} loads ${L.foot.hx.toFixed(2)} x ${L.foot.hz.toFixed(2)}, BENCHES has ${it.hx} x ${it.hz}`)
+    out.set(it.bench, L)
+  }
+  return out
+}
+
+/** Counter `it`'s bench from its loaded ladder `L`, in room metres, as a Mesher's arrays the bake can light. */
+function benchMesh(it, L) {
+  const flip = Object.values(BENCHES).find((b) => b.bench === it.bench).flip
+  const g = L.geometries[0], P = g.getAttribute('position').array, N = g.getAttribute('normal').array, n = P.length / 3
+  const F = F0({ ...it, yaw: it.yaw + (flip ? Math.PI : 0) })
+  const m = { count: n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), uv: g.getAttribute('uv').array, tint: new Float32Array(n * 3).fill(1), speck: new Float32Array(n), shine: new Float32Array(n), idx: Array.from(g.index.array) }
+  for (let i = 0; i < n; i++) {
+    m.pos.set(put(F, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * 3)
+    m.nrm.set(put({ x: 0, y: 0, z: 0, ax: F.ax, ay: F.ay, az: F.az }, N[i * 3], N[i * 3 + 1], N[i * 3 + 2]), i * 3)
+  }
+  return m
+}
+
 /**
- * The meshes for town house `room`, set at (ox, oy, oz), lit too by the torches in `uTorch` (lighting.uniforms'). `tex` is loadInteriorTextures()'s. `update(t, dayness, eye)` flickers the candles and the hearth and brings the windows up with the day.
+ * The meshes for town house `room`, set at (ox, oy, oz), lit too by the torches in `uTorch` (lighting.uniforms'). `tex` is loadInteriorTextures()'s and `benches` loadTownBenches(room)'s. `update(t, dayness, eye)` flickers the candles and the hearth and brings the windows up with the day.
  */
 export class TownInteriorView {
-  constructor(room, tex, ox, oy, oz, uTorch) {
+  constructor(room, tex, benches, ox, oy, oz, uTorch) {
     if (!room.town) throw new Error('TownInteriorView: needs a rollTownInterior room')
     this.room = room
     this.group = new THREE.Group()
@@ -1125,8 +1155,9 @@ export class TownInteriorView {
     const speckMap = speckleTexture()
     const maps = { floor: { plank: T2.plank, flag: T2.flag, earth: speckMap }[room.floor.kind], plank: T2.plank, wall: { logs: T2.boards, boards: T2.boards, panel: T2.panel, plaster: T2.plaster, timbered: T2.timbered }[room.wall.kind], stone: T2.flag, grain: T2.grain, linen: T2.linen, pages: T2.pages, window: T2.leaded }
     const plan = lightPlan(room)
-    for (const id of MESHES) {
-      const m = M[id]
+    const meshes = MESHES.map((id) => [id, M[id], maps[id]])
+    for (const it of room.items) if (it.kind === 'counter' && it.bench !== null) meshes.push([`bench-${it.bench}`, benchMesh(it, benches.get(it.bench)), benches.get(it.bench).maps[0]])
+    for (const [id, m, map] of meshes) {
       if (m.count === 0) continue
       bake(room, m, plan)
       if (id === 'window') glaze(m)
@@ -1142,7 +1173,7 @@ export class TownInteriorView {
       g.setAttribute('light', new THREE.Float32BufferAttribute(m.lit, 3))
       g.setIndex(m.idx)
       g.computeBoundingSphere()
-      const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: maps[id] }, speckMap: { value: speckMap }, ...this.uniforms }, fog: false })
+      const mat = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { map: { value: map }, speckMap: { value: speckMap }, ...this.uniforms }, fog: false })
       const mesh = new THREE.Mesh(g, mat)
       mesh.name = `town-interior-${id}`
       mesh.frustumCulled = false

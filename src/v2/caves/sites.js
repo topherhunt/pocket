@@ -18,7 +18,7 @@ export const MOUTH = {
 }
 import { hash32 } from '../../sim/score.js'
 import { WORLD_HALF } from '../config.js'
-import { rollTownInterior } from '../rooms/town-interior.js'
+import { rollTownInterior, shopOf } from '../rooms/town-interior.js'
 
 // Metres between the scan's taps, whatever the heightmap's texel: the v2 map's texel and four of the island's.
 const TAP = 8
@@ -106,7 +106,7 @@ export function siteCellars(towns, seed) {
     if (b.kind === 'hut' || b.plan.stilts) return
     const rng = mulberry32(hash32(seed, t, i, 0xce11))
     if (rng() >= CELLAR_ODDS || cellars.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < CELLAR_SPACING)) return
-    if (rollTownInterior({ seed, index: t * 256 + i, plan: b.plan, wealth: b.wealth, shop: b.trade === 'potions' || b.trade === 'inn' ? b.trade : null, cellar: true, probe: true }).cellar === null) return
+    if (rollTownInterior({ seed, index: t * 256 + i, plan: b.plan, wealth: b.wealth, shop: shopOf(b), cellar: true, probe: true }).cellar === null) return
     const a = rng() * Math.PI * 2
     cellars.push({ id: cellars.length, t, i, x: b.x, z: b.z, dx: Math.cos(a), dz: Math.sin(a) })
   }))

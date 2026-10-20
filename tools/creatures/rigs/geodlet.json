@@ -1,6 +1,7 @@
 {
   "id": "geodlet",
   "plan": "quadruped",
+  "styles": { "attack": "stomp" },
   "joints": [
     {
       "name": "Hips",

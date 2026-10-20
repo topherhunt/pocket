@@ -27,7 +27,8 @@
   "clips": ["idle", "walk", "run", "alert", "eat", "attack", "flinch"],
   "clipTweaks": {
     "walk": { "stride": 0.18, "crouch": 0.06 },
-    "run": { "stride": 0.18, "crouch": 0.06 }
+    "run": { "stride": 0.18, "crouch": 0.06 },
+    "attack": { "scale": { "root": 0.7 } }
   },
   "frame": {
     "yaw": 90,

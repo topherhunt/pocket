@@ -84,8 +84,13 @@ export const baseName = (name) => name.split('/').at(-1)
  */
 export function tunedSpec(name, map) {
   const base = baseName(name)
-  const spec = map.extraClips?.[name]
-    ?? (name.includes('/') ? readSpec(base, name.split('/')[0]) : readSpec(name, planOf(map)))
+  // `styles: { attack: "ram" }` builds the clip `attack` from the library spec `attack-ram`,
+  // so a body plan carries several attacks and the game still plays one name.
+  const style = map.styles?.[base]
+  const [plan, file] = style
+    ? (style.includes('/') ? [style.split('/')[0], `${base}-${baseName(style)}`] : [planOf(map), `${base}-${style}`])
+    : name.includes('/') ? [name.split('/')[0], base] : [planOf(map), name]
+  const spec = map.extraClips?.[name] ?? readSpec(file, plan)
   return { ...spec, ...((map.clipTweaks ?? {})[base] ?? {}) }
 }
 
@@ -112,7 +117,8 @@ export function footFaults(spec, stats) {
   const mm = (v) => `${(v * 1000).toFixed(1)}mm`
   const bad = []
   // A pose may scoot a foot on purpose (a sit draws the hind paws forward); a gait may not.
-  if (stats.stanceSlide > (spec.kind === 'pose' ? 0.015 : 0.003)) bad.push(`SLIDE ${mm(stats.stanceSlide)}`)
+  // A `skids` pose (a knock-back) slides its planted feet by design.
+  if (!spec.skids && stats.stanceSlide > (spec.kind === 'pose' ? 0.015 : 0.003)) bad.push(`SLIDE ${mm(stats.stanceSlide)}`)
   if (stats.ikStance > 0.003) bad.push(`IK ${mm(stats.ikStance)}`)
   if (spec.floor !== false && stats.penetration > 0.002) bad.push(`SINK ${mm(stats.penetration)}`)
   if (stats.stanceFloat > 0.006) bad.push(`FLOAT ${mm(stats.stanceFloat)}`)

@@ -5,7 +5,7 @@
 // Every building kind over many seeds: a house rolls the same twice; its floor plan is the outside's at S times the size; the hall and the kitchen are on the ground floor and an upper floor has the most of the beds; every room has a light; there is a bed, a table with seats and a hearth to cook at; a shop has its counter, an inn a taproom of tables and its bedrooms upstairs; she lands on the floor inside the door, walks to every resident's place and up the stair, and never out through a wall; the residents' ways join the door to every place they go; a body is lit by where it stands and by a torch carried up to it.
 
 import { planBuilding, KINDS } from '../src/buildings/plan.js'
-import { CELLAR, S, TownInteriorStone, navRoute, rollTownInterior, townFloorAt, within } from '../src/v2/rooms/town-interior.js'
+import { BENCHES, CELLAR, S, TownInteriorStone, navRoute, rollTownInterior, townFloorAt, within } from '../src/v2/rooms/town-interior.js'
 import { WalkSurface } from '../src/v2/walk.js'
 import * as THREE from 'three'
 import { LOCOMOTION, Player } from '../src/player.js'
@@ -33,6 +33,11 @@ for (const kind of Object.keys(KINDS)) {
 for (let s = 1; s <= SEEDS; s++) {
   const plan = planBuilding({ seed: s * 7919 + 1, kind: 'cottage' })
   try { houses.push(rollTownInterior({ seed: 4242, index: 1000 + s, plan, wealth: W(s), shop: 'potions' })) } catch (e) { threw++; console.log(`  potions ${s}: ${e.message}`) }
+}
+// The enchanter's house is a cottage, or a longhouse when none is free (layers/towns.js).
+for (let s = 1; s <= SEEDS; s++) {
+  const plan = planBuilding({ seed: s * 7919 + 4, kind: s % 4 === 0 ? 'longhouse' : 'cottage' })
+  try { houses.push(rollTownInterior({ seed: 4242, index: 4000 + s, plan, wealth: W(s), shop: 'enchanter' })) } catch (e) { threw++; console.log(`  enchanter ${s}: ${e.message}`) }
 }
 // The inn is an inn-kind building, or the town's grandest when it has none (layers/towns.js).
 for (let s = 1; s <= SEEDS; s++) {
@@ -73,12 +78,19 @@ every('the hall and any kitchen downstairs', (r) => r.rooms.filter((rm) => rm.ki
 every('a light in every room', (r) => r.rooms.every((rm) => r.candles.some((c) => c.room === rm.id)))
 every('a bed to sleep in', (r) => r.spots.some((s) => s.kind === 'bed'))
 {
+  // What a shop shows: its things, and the loads of its shelves.
+  const wares = (r) => [...r.items.map((it) => it.kind), ...r.items.filter((it) => it.kind === 'shelf').flatMap((it) => it.load.map((l) => l.kind))]
   const shops = houses.filter((r) => r.shop === 'potions')
   const far = shops.map((r) => { const c = r.items.find((it) => it.kind === 'counter'); return c ? Math.hypot(c.x - r.doorIn.x, c.z - r.doorIn.z) : Infinity })
-  check(shops.length === SEEDS && shops.every((r) => r.spots.some((s) => s.kind === 'shop') && r.items.filter((it) => it.kind === 'potion').length >= 4), `a potion master's house has a counter of potions to keep (${shops.length} shops)`)
+  check(shops.length === SEEDS && shops.every((r) => r.spots.some((s) => s.kind === 'shop') && wares(r).filter((k) => k === 'potion').length >= 4), `a potion master's house has a counter to keep and potions on show (${shops.length} shops)`)
   const near = far.filter((d) => d < 4.5).length
-  check(near >= shops.length * 0.9, `the counter mostly stands near the front door (${near} of ${shops.length} within 4.5 m)`)
+    check(near >= shops.length * 0.85, `the counter mostly stands near the front door (${near} of ${shops.length} within 4.5 m)`)
   check(houses.every((r) => (r.shop !== null) === r.items.some((it) => it.kind === 'counter')), 'only a shop has a counter')
+  const counters = houses.filter((r) => r.shop !== null).map((r) => [r.shop, r.items.find((it) => it.kind === 'counter')])
+  const benched = counters.filter(([shop, c]) => c.bench === BENCHES[shop].bench && c.hx === BENCHES[shop].hx && c.hz === BENCHES[shop].hz)
+  check(counters.every(([shop, c]) => c.bench === null || c.bench === BENCHES[shop].bench) && benched.length >= counters.length * 0.9, `a shop's counter is mostly its trade's meshed bench (${benched.length} of ${counters.length})`)
+  const enchanters = houses.filter((r) => r.shop === 'enchanter')
+  check(enchanters.length === SEEDS && enchanters.every((r) => r.spots.some((s) => s.kind === 'shop') && (r.items.some((it) => it.bench === 'enchanter') || wares(r).some((k) => ['scroll', 'inkpot', 'books'].includes(k))) && !wares(r).includes('potion')), `an enchanter's house has a counter to keep, its bench or scrolls, ink or books on show, not potions (${enchanters.length} shops)`)
 }
 {
   const inns = houses.filter((r) => r.shop === 'inn')

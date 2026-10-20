@@ -1,6 +1,7 @@
 {
   "id": "kilnback",
   "plan": "quadruped",
+  "styles": { "attack": "tail" },
   "frame": {
     "yaw": 323.5,
     "shift": [

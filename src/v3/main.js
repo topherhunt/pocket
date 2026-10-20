@@ -40,7 +40,7 @@ import { BIOMES } from './biomes.js'
 //
 // THE FIELD IS THE IMAGE PLUS THE LAST RUNGS, and this page is where the two halves are put back together. The island arrives as a 2 m grid carrying the ladder down to 8 m between nodes; `FineJitter` adds the 4, 2 and 1 m rungs per sample. It goes to V2Height as `detail`, where v2's own fitted roughness would otherwise stand, and to the mesh workers as a `{ seed, cell }` descriptor they rebuild it from -- so the ground she is drawn on and the ground she collides with are the same surface. It also puts the coarse read on BILINEAR: a bicubic over a lattice sampled four texels to a node rounds off the very rungs the 2 m image was widened to carry.
 //
-// THE IMAGE ITSELF ARRIVES IN TWO PITCHES, which is the memory design (§31 the elevation pyramid, src/v3/tiles.js). What the worker posts is the 8 m base, 4.0 MB, and the class grid coarsened to match, 1.0 MB; the 2 m texels the base was decimated from stay in IndexedDB as 256 m tiles, and `TilePager` holds the 16 within reach of the eye. Three objects read the field and none of them share memory -- this module for collision and the two mesh workers -- so the whole point is that what is multiplied by three is 6.1 MB and not 80 MB. `island.fineCell` and not `island.cell` is what the read-time rungs are built against: the split was made against the 2 m pitch and handing it the base pitch would re-add the 8 m and 16 m rungs the tiles already carry.
+// THE IMAGE ITSELF ARRIVES IN TWO PITCHES, which is the memory design (§31 the elevation pyramid, src/v3/tiles.js). What the worker posts is the 8 m base, 4.0 MB, and the class grid coarsened to match, 1.0 MB; the 2 m texels the base was decimated from stay in IndexedDB or the bake (bake.js) as 256 m tiles, and `TilePager` holds the 16 within reach of the eye. Three objects read the field and none of them share memory -- this module for collision and the two mesh workers -- so the whole point is that what is multiplied by three is 6.1 MB and not 80 MB. `island.fineCell` and not `island.cell` is what the read-time rungs are built against: the split was made against the 2 m pitch and handing it the base pitch would re-add the 8 m and 16 m rungs the tiles already carry.
 //
 // THE SUN DOES NOT MOVE. The clock is built at noon and never advanced: a terrain read changes with the light, and a light that is changing under you is a variable nobody asked for. Everything else on the page reads the clock as usual, so the day-night stack is exercised, just held.
 // ---------------------------------------------------------------------------
@@ -111,6 +111,7 @@ let pines = null
 let island = null
 let from = ''
 let islandKey = ''
+let readTile = null
 let pager = null
 
 // What the switches are set to. `octaveOn` shadows JITTER.amps rather than
@@ -134,8 +135,9 @@ async function fetchIsland(regen) {
   const loaded = await load({ seed: opts.seed, regen, tune: tuneNow(), log: bootSay })
   island = loaded.result
   from = loaded.from
-  // The key the fine tiles are filed under, so the pager can read them back.
+  // The island's key, and where the pager reads its fine tiles from.
   islandKey = loaded.key
+  readTile = loaded.readTile
 }
 
 /** The field and everything standing on it. Everything it makes is thrown away by `dropWorld` before it is called again. */
@@ -157,7 +159,7 @@ function buildWorld() {
     ground: { size: island.n, world: WORLD_SIZE, classes: island.ground, palette: Float32Array.from(BIOMES.flatMap((b) => b.colour)) },
   })
   // After the workers exist, because it feeds all three copies of the field at once.
-  pager = new TilePager({ key: islandKey, store: tileStore, baseTexel: heightmap.texelSize, terrain, log: bootSay })
+  pager = new TilePager({ key: islandKey, read: readTile, store: tileStore, baseTexel: heightmap.texelSize, terrain, log: bootSay })
   lighting.patch(terrain.material, {
     mode: 'fragment', cacheKey: 'v2-terrain-shadow-axis', worldPosVarying: 'vWorldPos',
   })
@@ -414,7 +416,7 @@ renderer.setAnimationLoop(() => {
   sky.update(_head, state)
   // BEFORE the terrain chooses its render set, so a tile that crossed into reach this
   // frame is resident in all three copies of the field before anything is meshed
-  // against it. The read from IndexedDB is asynchronous either way -- see
+  // against it. The tile read is asynchronous either way -- see
   // TerrainV2.putTile for what covers the gap -- but the disc is wide enough that in
   // steady walking the tile lands long before a chunk over it refines past 8 m.
   pager.update(_head.x, _head.z)
@@ -453,7 +455,7 @@ function refreshPanel() {
   const s = island.stats
   const { h, tan } = height.heightAndSlopeAt(rig.position.x, rig.position.z)
   rows(islandEl, [
-    ['seed', `${island.seed} (${island.v}) &middot; ${from}`, from === 'cache' ? 'ok' : 'warn'],
+    ['seed', `${island.seed} (${island.v}) &middot; ${from}`, from === 'worker' ? 'warn' : 'ok'],
     ['generated', `${(island.ms / 1000).toFixed(1)} s`],
     ['land / summit', `${(s.landFraction * 100).toFixed(1)}% &middot; ${s.summit.h.toFixed(0)} m`],
     ['sea at edge', `${s.seaFloor.boxEdge.toFixed(0)} m`],

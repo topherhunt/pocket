@@ -1,11 +1,12 @@
 {
   "kind": "pose",
-  "note": "Generic battle flinch for a drifting body: struck, it is knocked back and up, the bell squeezes, the trailing parts whip forward, and it drifts level.",
-  "samples": 24,
+  "note": "Battle flinch for a drifting body: struck, it is knocked back and up and spun, the bell squeezes tight, the trailing parts whip forward, and it drifts level back to where it started.",
+  "samples": 30,
   "keys": [
     { "t": 0, "pose": {} },
-    { "t": 0.1, "pose": { "root": { "lift": 0.06, "fore": -0.12, "pitch": -0.25, "roll": 0.15 }, "head": { "pitch": -0.3, "yaw": 0.25 }, "tail": { "pitch": -0.5, "curl": 0.3 }, "wings": { "spread": -0.3 } } },
-    { "t": 0.3, "pose": { "root": { "lift": 0.02, "fore": -0.05 }, "head": { "pitch": -0.1 }, "tail": { "pitch": 0.2 }, "wings": { "spread": 0.2 } } },
-    { "t": 0.65, "pose": {} }
+    { "t": 0.1, "pose": { "root": { "lift": 0.1, "fore": -0.18, "pitch": -0.45, "roll": 0.3 }, "head": { "pitch": -0.5, "yaw": 0.4 }, "tail": { "pitch": -0.8, "curl": 0.5 }, "wings": { "spread": -0.6 } } },
+    { "t": 0.34, "pose": { "root": { "lift": 0.06, "fore": -0.12, "pitch": -0.2, "roll": 0.1 }, "head": { "pitch": -0.2 }, "tail": { "pitch": 0.4 }, "wings": { "spread": 0.4 } } },
+    { "t": 0.6, "pose": { "root": { "lift": 0.02, "fore": -0.04 }, "tail": { "pitch": -0.1 }, "wings": { "spread": 0.1 } } },
+    { "t": 0.85, "pose": {} }
   ]
 }

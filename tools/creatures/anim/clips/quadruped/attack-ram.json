@@ -1,0 +1,16 @@
+{
+  "kind": "pose",
+  "note": "Battle ram, in place, for antlers, horns and tusks (`styles: { attack: \"ram\" }`): drops the head so the weapon points forward, drives the body forward over planted feet into a headbutt, then tosses the head up and back to hook with it, and settles. Feet never leave their rest spots; the world closes the distance.",
+  "samples": 40,
+  "crouch": 0.03,
+  "limits": { "fold": 2.6 },
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.3, "pose": { "root": { "lift": -0.15, "fore": -0.1, "pitch": 0.1 }, "spine": { "pitch": 0.2 }, "head": { "pitch": 1.1 }, "tail": { "pitch": -0.2 } } },
+    { "t": 0.48, "pose": { "root": { "lift": -0.17, "fore": 0.22, "pitch": 0.16 }, "spine": { "pitch": 0.22 }, "head": { "pitch": 1.0 }, "tail": { "pitch": -0.35 } } },
+    { "t": 0.62, "pose": { "root": { "lift": -0.1, "fore": 0.16, "pitch": -0.06 }, "spine": { "pitch": -0.1 }, "head": { "pitch": -0.55, "roll": 0.2 }, "tail": { "pitch": -0.3 } } },
+    { "t": 0.78, "pose": { "root": { "lift": -0.08, "fore": 0.08, "pitch": -0.03 }, "spine": { "pitch": -0.05 }, "head": { "pitch": -0.3, "yaw": 0.15 }, "tail": { "pitch": -0.15 } } },
+    { "t": 1.0, "pose": { "root": { "lift": -0.04, "fore": -0.02 }, "head": { "pitch": 0.1 } } },
+    { "t": 1.25, "pose": {} }
+  ]
+}

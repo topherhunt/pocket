@@ -1,7 +1,20 @@
 # Maybe ideas
 
-Parked ideas. **Not canon.** A workstream may not build on anything here without Topher moving it into the bible.
+**Not canon.** A workstream may not build on anything here until Topher moves it into the bible.
+
+## Queued
+
+Ideas Topher wants in the game, waiting to be worked into the bible and the briefs. Each says where it would land.
+
+- **Message boxes.** Every town has a message box, at the inn or at a trading post. People you've met elsewhere write to you there, and every box shows the same mail, so it doesn't matter which town you check from. You find out only by going to a box and looking, so checking every day or so becomes a habit. Uses:
+  - An egg's caretaker writes now and then, and tells you when it hatches. Today `systems/eggs.md` has you find out only when you come back to the keeper.
+  - Quests built on correspondence: someone goes off to do their part and promises to write when they're ready to meet. Their message is how the quest advances and tells you where to go next.
+
+  Lands in: quests (a correspondence block in `quests/blocks.md`), combat-taming (`systems/eggs.md`), trust-languages (who knows you well enough to write; whether a letter travels at bible §5's walking speed of news), architecture and props (the box and the building it's in). Open: is the trading post its own building or part of the inn; does a letter written in a people's own tongue need the phrasebook to read; can you write back. Source: Topher, 2026-10-20.
+
+## Parked
 
 - **The skeleton's stab (alternate opening).** A ceremonial circle in a dark nighttime forest, ringed by torch-lamps. A cloaked figure, mid-conversation, says the dragons are returning, that you're one of the few who could stop them, and that he's the only one who can stop you. He turns: a skeleton with glowing electric-blue eyes. He stabs you; red, then black. Drums and chanting fade in. Parked because it's Skyrim-shaped, not Pokemoid. Source: TASKS "Vision for a mainline quest".
 - **The leafkin altar (alternate opening).** You wake on a ceremonial table in a leafkin glade to drumming and chanting. When you move, they shriek and scatter, and the leafkin hide from you as you find your way out. Parked because it centres on the player's reincarnation, which isn't Pocket's theme. Could survive as a mid-game scene. Source: TASKS.
 - **Dragons.** Aurora's dragon and its roost-and-egg questline (TASKS). Out of the roster for now; the egg mechanics live on in §6.
+- **Caretakers shape temperament.** A hatchling takes on something of whoever kept its egg: a Mirefolk breeder's hatchling comes out hard, a leafkin one playful. For now a caretaker decides only whether you get your egg back (systems/eggs.md). Source: Topher, 2026-10-20.

@@ -1,6 +1,7 @@
 {
   "id": "wellshell",
   "plan": "quadruped",
+  "styles": { "attack": "stomp" },
   "frame": {
     "yaw": 90.5,
     "shift": [
