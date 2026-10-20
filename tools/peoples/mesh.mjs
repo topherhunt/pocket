@@ -2,7 +2,8 @@
  * One peoples-mesh source image to remeshed LOD tiers, one id per process.
  *
  *   node --env-file=.env tools/peoples/mesh.mjs trellis <id> [--resume <taskId>]   (paid, ~$0.02)
- *   node tools/peoples/mesh.mjs remesh <id>                                         (local Blender, run under a 4 GB watchdog)
+ *   node tools/peoples/mesh.mjs remesh <id> [--seal-res 192,128] [--ray m] [--cage m] [--focus z>0.85:4]
+ *     (local Blender, run under a 4 GB watchdog; flags per design/43-remesh.md)
  *
  * Reuses the creature workspace (tools/creatures/work/<id>/), so state.json records the
  * candidate, the paid mesh and the tiers. tools/creatures/batch-mesh.mjs is the reference.
@@ -44,8 +45,14 @@ if (phase === 'trellis') {
   const r = await runTrellis(id, TRELLIS_SETTINGS, { resume: ri < 0 ? null : rest[ri + 1], timeoutMs: 15 * 60 * 1000 })
   console.log(`ok ${id} -> ${r.path}  $${(r.credits / 100).toFixed(3)}`)
 } else if (phase === 'remesh') {
-  const r = remeshCreature(id)
-  console.log(`ok ${id} <- ${r.from}  ${r.tiers.map((t) => `${t.tris}@${t.sealRes}/x${t.selfIntersections}`).join(' ')}`)
+  const flag = (name) => { const i = rest.indexOf(name); return i < 0 ? null : rest[i + 1] }
+  const r = remeshCreature(id, {
+    sealRes: flag('--seal-res')?.split(',').map(Number),
+    ray: flag('--ray') == null ? null : Number(flag('--ray')),
+    cage: flag('--cage') == null ? null : Number(flag('--cage')),
+    focus: flag('--focus'),
+  })
+  console.log(`ok ${id} <- ${r.from}  ${r.tiers.map((t) => `${t.tris}@${t.sealRes}/x${t.selfIntersections}${t.focusGain ? ` focus x${t.focusGain}` : ''}`).join(' ')}`)
   for (const s of r.saved) console.log(`   ${s.file}  ${s.bytes} B`)
 } else {
   throw new Error('usage: mesh.mjs trellis|remesh <id>')

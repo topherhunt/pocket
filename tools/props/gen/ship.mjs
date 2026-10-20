@@ -10,7 +10,8 @@
 // only the bufferViews the accessors read, one material pointing at
 // <id>.webp -- the pick's colour map boxed to the roster's `texPx` -- as an
 // external EXT_texture_webp image, so the world never decodes Tripo's 2048 JPEG
-// or the ladder's embedded PNGs. A roster entry flagged `delight` ships its map
+// or the ladder's embedded PNGs. A §43 remesh ladder ships its tiers alone,
+// each on its own map (shipRemesh). A roster entry flagged `delight` ships its map
 // with Tripo's baked top-down light taken out first (delight.mjs). An entry's
 // `cut` pieces are dropped from the mesh and its `glass` pieces have their red
 // texels painted dark glass (pieces.mjs). NOT public/props/: `npm run props` wipes that
@@ -50,7 +51,7 @@ function meshNode(id, json) {
   return node
 }
 
-/** The pick's GLB, then each decimated tier of its ladder, packed onto one WebP. */
+/** The pick's GLB, then each decimated tier of its ladder, packed onto one WebP; or a remesh ladder (§43) alone. */
 function ship(id) {
   const meta = readMeta(id)
   const state = readState(id)
@@ -59,6 +60,8 @@ function ship(id) {
   const src = path.join(workDir(id), 'meshes', pickedMesh)
   const entry = (state.meshes ?? []).find((m) => m.file === pickedMesh)
   if (!entry) throw new Error(`${id}: picked mesh ${pickedMesh} is not in state.json`)
+  const remeshed = (entry.lods ?? []).filter((l) => l.kind === 'remesh')
+  if (remeshed.length) return shipRemesh(id, meta, pickedMesh, remeshed)
   const lods = (entry.lods ?? []).filter((l) => l.kind === 'decimated')
   // A decimated tier's pieces are not the pick's, so its points would name other parts or none.
   if (meta.cut && lods.length) throw new Error(`${id}: a roster \`cut\` and a ladder together, which this shipper does not carry`)
@@ -90,9 +93,31 @@ function ship(id) {
   return lods.length
 }
 
+/**
+ * A remesh ladder: each tier has its own UVs and baked maps, so each ships as
+ * <id>-lod<k>.glb on its own <id>-lod<k>.webp colour map, its normal and ORM
+ * maps dropped (§43 ships colour only). The dense TRELLIS pick does not ship.
+ */
+function shipRemesh(id, meta, pickedMesh, tiers) {
+  if (meta.cut || meta.glass || meta.delight) throw new Error(`${id}: cut, glass or delight on a remesh ladder, which this shipper does not carry`)
+  const texPx = shipTexPx(meta)
+  for (const lod of tiers) {
+    const tier = path.join(workDir(id), 'meshes', `${pickedMesh.replace(/\.glb$/, '')}-lod${lod.level}.glb`)
+    const glb = readGlbChunks(tier)
+    const slot = glb.json.materials[0].pbrMetallicRoughness?.baseColorTexture
+    if (!slot) throw new Error(`${id}: ${tier} has no base colour map`)
+    const texture = `${id}-lod${lod.level}.webp`
+    const tex = glb.json.textures[slot.index]
+    packTexture(viewOf(glb.json, glb.bin, glb.json.images[tex.source ?? tex.extensions.EXT_texture_webp.source].bufferView), path.join(OUT, texture), texPx)
+    pack(id, tier, glb, `${id}-lod${lod.level}.glb`, texture, `${lod.tris} tris, texture ${texPx}px ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`)
+  }
+  return tiers.length
+}
+
 /** One GLB (`src`'s chunks, `{ json, bin }`) with only the bufferViews its accessors read, its images replaced by `texture` as an external EXT_texture_webp image, its mesh node under the identity. */
 function pack(id, src, { json, bin }, outName, texture, note) {
-  if (json.extensionsRequired?.length) throw new Error(`${id}: ${src} requires ${json.extensionsRequired.join(', ')}, which this shipper does not carry`)
+  const required = (json.extensionsRequired ?? []).filter((e) => e !== 'EXT_texture_webp')
+  if (required.length) throw new Error(`${id}: ${src} requires ${required.join(', ')}, which this shipper does not carry`)
   if (json.materials.length !== 1 || json.meshes.length !== 1) throw new Error(`${id}: ${json.materials.length} materials and ${json.meshes.length} meshes in ${src}, expected one of each`)
   const node = meshNode(id, json)
   const views = [], parts = [], index = new Map()

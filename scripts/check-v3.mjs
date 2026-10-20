@@ -466,7 +466,10 @@ export async function run() {
   const height = new V2Height({ heightmap: hm, layers, seed: SEED, relief: RELIEF_DEFAULTS, detail: new FineJitter({ seed: SEED, cell: a.cell }) })
   check(height.detail instanceof FineJitter && height.calibration === null, 'V2Height stands on the supplied rungs and fits no amplitude of its own')
   // WHAT THE BARE FIELD IS FOR: calibrateRough extrapolates the curvature at lags of 4 and 8 m down to a quarter metre and throws if the image already carries more than that, because an import that does is carrying resampling noise and not terrain. It is a NOISE DETECTOR, and it is the one instrument that reads the drain's dishes for smoothness from outside the drain. The field is a terrain by this test: the raw cone and its octaves come to 38% of the extrapolation, and a dish that stood a step at its edge instead of easing into the ground would push the drained field's share up toward it.
-  const bare = new V2Height({ heightmap: hm, layers, seed: SEED, relief: RELIEF_DEFAULTS })
+  //
+  // IT READS AN ISLAND WITHOUT THE LANDFORMS. A canyon wall is no power law, and a few hundred of them swing the fit both ways: 5% of the extrapolation with walls 8 m thick, 230% with walls 20 m thick. Nothing boots the v3 field bare (main.js and the worker hand it FineJitter), so the detector is kept for the drain it was built to read.
+  const plain = generate({ seed: SEED, tune: { steps: { landforms: false } } })
+  const bare = new V2Height({ heightmap: Heightmap.fromRaw({ width: plain.n, height: plain.n, data: plain.height, meta: plain.meta }), layers: Layers.deserialize(plain.doc), seed: SEED, relief: RELIEF_DEFAULTS })
   check(bare.calibration !== null && bare.calibration.imageShare > 0.2 && bare.calibration.imageShare < 1, `and the bare 2 m import is a terrain, not resampling noise: it carries ${(bare.calibration.imageShare * 100).toFixed(0)}% of the sub-texel roughness the power law extrapolates`)
   const at = height.heightAt(s.summit.x, s.summit.z)
   check(Math.abs(at - s.summit.h) < 5, `V2Height at the summit reads ${at.toFixed(1)} m`)

@@ -289,14 +289,14 @@ def remesh_tier(sealed, tris, focus):
     mod.decimate_type = 'COLLAPSE'
     mod.ratio = min(1.0, tris / len(low.data.polygons))
     if focus:
-        # Blender penalises collapse at LOW weight, so the slab goes in inverted.
-        # Strength scales that penalty; it is not a density ratio, so the tier
-        # reports the density it actually reached.
+        # Collapse never moves a weight-0 vertex and penalises low weights, so
+        # every vertex is in the group: 1 outside the slab, 1/strength inside.
+        # That is not a density ratio; the tier reports the gain it reached.
         group = low.vertex_groups.new(name='focus')
-        group.add([int(i) for i in np.flatnonzero(in_focus(low, focus))], 1.0, 'REPLACE')
+        inside = in_focus(low, focus)
+        group.add([int(i) for i in np.flatnonzero(~inside)], 1.0, 'REPLACE')
+        group.add([int(i) for i in np.flatnonzero(inside)], 1.0 / focus['strength'], 'REPLACE')
         mod.vertex_group = group.name
-        mod.invert_vertex_group = True
-        mod.vertex_group_factor = focus['strength']
     bpy.ops.object.modifier_apply(modifier=mod.name)
     for p in low.data.polygons:
         p.use_smooth = True

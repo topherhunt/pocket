@@ -44,7 +44,7 @@ function meander(rand, waves) {
 const FOREST = { walls: ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry'], roofs: ['thatch', 'shake', 'slate'], longhouses: 0.12, plan: {} }
 const REGIONS = {
   forest: FOREST,
-  snow: { walls: ['log', 'stave'], roofs: ['shake'], longhouses: 0.25, plan: { tweak: { pitchScale: 1.25 }, finials: true } },
+  snow: { walls: ['log', 'stave'], roofs: ['shake'], longhouses: 0.25, plan: { tweak: { pitchScale: 1.25 }, finials: true, snowRoof: true } },
   swamp: FOREST, jungle: FOREST, canyon: FOREST, desert: FOREST,
 }
 // The road swell (paths.js SWELL) can narrow a way to 0.8 of its width.

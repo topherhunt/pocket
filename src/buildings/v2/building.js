@@ -168,7 +168,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
         [m.cx + m.w / 2, m.eaveY, m.cz + m.d / 2],
         { layer: LAYER.TIMBER_BEAM, color: TINT.timber }
       )
-      drawRoof(b, roofs.get(m.id))
+      drawRoof(b, roofs.get(m.id), plan.snowRoof)
       // The one place gableEnd()/leanEnd() survive. Above detail 0 the wall
       // itself climbs to the apex, but this tier's mass is a box with a flat top,
       // so the triangle between it and the ridge is still a hole to be closed --
@@ -326,7 +326,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   //
   // After the walls, on purpose: the covering oversails the joint on all four
   // sides, so drawing it last is what hides the 4 cm the walls stop short by.
-  for (const m of plan.masses) drawRoof(b, roofs.get(m.id))
+  for (const m of plan.masses) drawRoof(b, roofs.get(m.id), plan.snowRoof)
   if (plan.finials) finials(b, plan, roofs)
 
   // --- dormers -------------------------------------------------------------

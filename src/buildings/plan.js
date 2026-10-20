@@ -191,6 +191,8 @@ export function planBuilding(opts = {}) {
     shape: shapeOverride = null,
     // Crossed carved boards over each free gable apex: the snow coast's silhouette cue (pocket/architecture/styles.md).
     finials = false,
+    // Every roof sheet's upper face in LAYER.SNOW, its underside left in the covering.
+    snowRoof = false,
     // Sliders from the previewer. Applied AFTER every random draw rather than
     // instead of one, so a seed keeps producing the same building as you drag
     // -- otherwise every slider would also reroll the shape and there would be
@@ -617,7 +619,7 @@ export function planBuilding(opts = {}) {
   const rooms = Math.max(1, Math.round(masses.reduce((s, m) => s + m.w * m.d, 0) / 17))
 
   return {
-    seed, kind, shape, style, roofKind, finials,
+    seed, kind, shape, style, roofKind, finials, snowRoof,
     masses, walls, footprint, overhang,
     door, windows,
     chimney, porch, steps: stepsPlan,

@@ -477,14 +477,47 @@ function slopeSurface(o) {
     }
   }
 
-  const draw = (b, color) => {
+  // Snow cannot be a tint (it is brighter than any covering), so a snowed sheet
+  // is a slab: the covering's underside where the walls meet it, an untinted
+  // LAYER.SNOW top lifted SNOW_LIFT clear of it, and a rim closing the edges.
+  // Laid straight on the sheet, the wall tops millimetres under it print through
+  // the white as dark lines. Which face is up depends on dirSign, so it is asked
+  // of the winding.
+  const draw = (b, color, snow = false) => {
+    const lift = (p) => [p[0], p[1] + SNOW_LIFT, p[2]]
+    const L = snow ? P.map((row) => row.map(lift)) : null
+    const up = (() => {
+      const [a, c, d] = [P[0][0], P[0][1], P[1][0]]
+      return (c[2] - a[2]) * (d[0] - a[0]) - (c[0] - a[0]) * (d[2] - a[2]) > 0
+    })()
     for (let j = 0; j < nv; j++) {
       for (let i = 0; i < nu; i++) {
-        b.quad(P[j][i], P[j][i + 1], P[j + 1][i + 1], P[j + 1][i], {
-          layer, color, double: true,
-          uvs: [UV[j][i], UV[j][i + 1], UV[j + 1][i + 1], UV[j + 1][i]],
-        })
+        const q = [[j, i], [j, i + 1], [j + 1, i + 1], [j + 1, i]]
+        const uvs = q.map(([r, s]) => UV[r][s])
+        if (!snow) {
+          b.quad(...q.map(([r, s]) => P[r][s]), { layer, color, double: true, uvs })
+          continue
+        }
+        // Wound so the covering faces down and the snow faces up.
+        const w = up ? [0, 3, 2, 1] : [0, 1, 2, 3]
+        b.quad(...w.map((k) => P[q[k][0]][q[k][1]]), { layer, color, uvs: w.map((k) => uvs[k]) })
+        const t = up ? [0, 1, 2, 3] : [0, 3, 2, 1]
+        b.quad(...t.map((k) => L[q[k][0]][q[k][1]]), { layer: LAYER.SNOW, uvs: t.map((k) => uvs[k]) })
       }
+    }
+    if (!snow) return
+    // The rim, walked round the sheet's boundary in one direction so every face
+    // turns outward.
+    const ring = []
+    for (let i = 0; i < nu; i++) ring.push([0, i])
+    for (let j = 0; j < nv; j++) ring.push([j, nu])
+    for (let i = nu; i > 0; i--) ring.push([nv, i])
+    for (let j = nv; j > 0; j--) ring.push([j, 0])
+    for (let k = 0; k < ring.length; k++) {
+      const [r0, s0] = ring[k]
+      const [r1, s1] = ring[(k + 1) % ring.length]
+      const [p, p1, l1, l] = [P[r0][s0], P[r1][s1], L[r1][s1], L[r0][s0]]
+      b.quad(...(up ? [p, p1, l1, l] : [p, l, l1, p1]), { layer: LAYER.SNOW })
     }
   }
 
@@ -726,8 +759,8 @@ export function planLeanRoof(o) {
  * of the building that is already a hard silhouette against the sky is the most
  * expensive place in the kit to buy an edge that is legible without it.
  */
-export function drawRoof(b, R) {
-  for (const s of R.slopes) s.draw(b, R.color)
+export function drawRoof(b, R, snow = false) {
+  for (const s of R.slopes) s.draw(b, R.color, snow)
   // The fringe is kept at detail 1, unlike every other ornament, precisely
   // BECAUSE it is silhouette: dropping it at the LOD1 boundary would pop the
   // outline of the roof at 60 m.

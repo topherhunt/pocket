@@ -1,0 +1,14 @@
+{
+  "id": "mirebastion",
+  "plan": null,
+  "joints": [],
+  "clips": [],
+  "frame": {
+    "yaw": 91,
+    "shift": [
+      0.0057,
+      0.4579,
+      -0.0086
+    ]
+  }
+}

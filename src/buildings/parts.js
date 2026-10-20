@@ -164,16 +164,18 @@ export class Builder {
       }
     }
 
-    const tint = typeof o.color === 'function' ? o.color : () => o.color ?? WHITE
-    const emit = (p, q, r, s, nrm) => {
-      const i0 = this.vertex(p, nrm, uvAt(p), layer, tint(p))
-      const i1 = this.vertex(q, nrm, uvAt(q), layer, tint(q))
-      const i2 = this.vertex(r, nrm, uvAt(r), layer, tint(r))
-      const i3 = this.vertex(s, nrm, uvAt(s), layer, tint(s))
+    const tintOf = (color) => (typeof color === 'function' ? color : () => color ?? WHITE)
+    const emit = (p, q, r, s, nrm, L, tint) => {
+      const i0 = this.vertex(p, nrm, uvAt(p), L, tint(p))
+      const i1 = this.vertex(q, nrm, uvAt(q), L, tint(q))
+      const i2 = this.vertex(r, nrm, uvAt(r), L, tint(r))
+      const i3 = this.vertex(s, nrm, uvAt(s), L, tint(s))
       this.idx.push(i0, i1, i2, i0, i2, i3)
     }
-    emit(a, b, c, d, n)
-    if (o.double) emit(a, d, c, b, [-n[0], -n[1], -n[2]])
+    emit(a, b, c, d, n, layer, tintOf(o.color))
+    // `back` ({ layer, color }) dresses the back face differently: a snowed roof's underside.
+    const back = o.back ?? { layer, color: o.color }
+    if (o.double) emit(a, d, c, b, [-n[0], -n[1], -n[2]], back.layer, tintOf(back.color))
     return this
   }
 

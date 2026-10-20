@@ -1,0 +1,36 @@
+# Rememberers
+
+The Kept, the Deep; everyone else calls them the Unlit (bible §5). Descendants of the Builders, they grieve the Pocket, and light, fire most of all, is an assault to them. Concept: `../art/peoples/rememberers.jpg`.
+
+## Body and scale
+
+About 2.1 m when upright, but they stoop, so you meet them at 1.6 m. **Pure black that reflects nothing**, so what you see is a silhouette (bible §5): a swollen domed head, a curtain of tentacles where the mouth would be, long thin limbs, long-fingered hands that rest on the ground as they lean, clawed feet. The ribs and spine show through. **Only the eyes show**, glowing a cold pale violet, and the glow lights nothing.
+
+## Dress
+
+Caverns under the massif. Rope belts and sashes, a loincloth with a ragged hide skirt, pouches, and metal rings at the wrists. Scholars wear a harness for carrying tablets. Their cloth is undyed and dark; nothing they wear shines.
+
+## What they carry
+
+Stone tablets carved with their script, held in both hands and read by touch; knotted cords with tassels hung from hooks, which are maps or records (proposal); pouches. Never a lamp.
+
+## Movement and gesture
+
+Slow, low and listening. They lean forward on one long hand, tilt the head, and go still to hear; the tentacle curtain drifts all the time, even when they don't. They walk stooped and fast, close to the wall, and freeze if light touches them.
+
+## Anger, welcome, grief
+
+Since only the eyes can be read, the eyes carry every expression (bible §5). Two eyes, as in the concept. **Proposal**, open in `../workstreams/peoples.md`:
+
+- **Anger:** the eyes narrow to slits and burn brighter; the body rises to full height and the tentacles splay. Light in their hall is anger at once.
+- **Welcome:** the eyes dim and widen, and the head tilts toward you; a long hand opens, palm up.
+- **Grief:** the eyes close, or dim to near nothing, and the tentacles hang still. This is how they look at the Pocket.
+- **Blinking:** slow blinks when calm, none when afraid or angry.
+
+## Script (proposal)
+
+Concentric grooves made to be read by touch, cut into stone tablets and walls, in the pale violet of their eyes. Readable in the dark, which is the point; the player sees it only by the glyphs' own light. No phrasebook is sold: the hermit teaches it (bible §5).
+
+## Engine
+
+The human skeleton, tinted black, with only the eyes emissive. Eye state (brightness, a slit or open shape, blink) is a per-instance channel, not a clip, so one bake serves all three moods. Tentacle arms and the mouth curtain are open: extra bones off the arm and head chains, or a vertex-shader sway over plain limbs.

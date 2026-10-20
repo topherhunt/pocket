@@ -23,10 +23,10 @@ Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls o
    - *closed* = the same after a morphological close of `--close` voxels (default 2).
    - Of what the close adds, keep only the part that survives an opening of the same radius (*fat*). Solid = tight | fat.
    - `grid_mesh` emits the boundary quads of the solid. Blender's VOXEL remesh at twice the raster resolution smooths the steps. `drop_small_parts` removes fragments under 0.2% of the area. Finally, triangulate.
-3. **Collapse each tier** (`remesh_tier`). Quadric COLLAPSE straight to the target, then shade smooth.
+3. **Collapse each tier** (`remesh_tier`). Quadric COLLAPSE straight to the target, then shade smooth. `--focus z>0.85:4` spares a slab of the bbox (a person's head) by weighting its vertices 1/strength and the rest 1. Collapse never moves a weight-0 vertex, so the slab can't simply be left out of the group. Strength is not a density ratio. On human-man-b at 2000 tris, strengths 1.5, 2, 4 and 10 gave the top 15% 2.0, 2.6, 3.5 and 3.9 times its share of faces, and the tier reports the gain it reached as `focusGain`.
 4. **Pick the seal per tier.** Try the seals finest first. Take the first whose collapse lands on target with no more than `--max-crossings` (2%) of its triangles in crossing face pairs. If none does, raise.
 5. **Unwrap** (`unwrap`) with xatlas at `--tex`, with `--padding` 4 texels between charts. Install it once with `npm run mesh:pydeps`; this puts the wheel for Blender's Python 3.13 into the gitignored `tools/mesh/.pydeps`.
-6. **Bake.** Cycles selected-to-active from the dense mesh: one EMIT pass of the base colour.
+6. **Bake.** Cycles selected-to-active from the dense mesh: one EMIT pass of the base colour. Cage extrusion and max ray distance default to 0.03 and 0.08 of the longest side. `--cage` and `--ray` set them in metres. A ray longer than the gap between two dense surfaces bakes the far one's colour: on a 1.8 m person the default reaches from the chin into the throat.
 
 Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. Run it under the 4 GB RSS watchdog anyway, one creature per process.
 

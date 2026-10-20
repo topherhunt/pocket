@@ -18,10 +18,10 @@ export const LANDFORMS = {
   grain: 16,          // metres: the relief under this scale survives the swamp's and the canyon's flattening
   // Low broad plateaus a few metres proud of a squashed trend, cut by braided channels along the drainage.
   swamp: { trend: 300, squash: 0.3, plateau: 5, plateauScale: 420, plateauEdge: 0.06, channel: 2.5, width: 6, widthGain: 10, braid: 40, braidMax: 60, braidScale: 160 },
-  // Tablelands cut by canyons: the floor is the trend dug `dig` metres down, the cap the trend lifted about `rise` metres, and a canyon down every channel, a slot `slot` metres wide at its head widening `widen` metres per sqrt(km2) of catchment to `widthMax`, its walls ragged by `rag` of its width so the wide ones leave buttes and pinnacles.
-  canyon: { trend: 250, dig: 20, rise: 45, drift: 1500, keep: 0.3, slot: 10, widen: 140, widthMax: 240, rag: 0.8, ragScale: 70, wall: 10, pin: 30, pinCut: 0.8, pinReach: 0.5 },
+  // Tablelands cut by canyons: the floor is the trend dug `dig` metres down, the cap the trend lifted about `rise` metres, and a canyon down every channel, a slot at its head widening `widen` metres per sqrt(km2) of catchment, to `widthMax`, its walls ragged by `rag` of that so the wide ones leave bays, spurs and pinnacles.
+  canyon: { trend: 250, dig: 20, rise: 45, drift: 1500, keep: 0.3, slot: 8, widen: 140, widthMax: 240, rag: 0.8, ragScale: 70, wall: 10, pin: 30, pinCut: 0.8, pinReach: 0.5 },
   // Tower hills: haystacks on a jittered grid standing on the trend, cut by a gorge down every channel.
-  jungle: { trend: 220, gain: 0.8, hill: 120, hillSpacing: 230, hillRadius: [0.35, 0.65], hillShape: 0.6, hillLump: 0.35, hillLumpScale: 90, gorge: 60, gorgeBase: 0.3, gorgeMax: 120, gorgeFloor: 5, wall: 2.5, rim: 12 },
+  jungle: { trend: 220, gain: 0.8, hill: 120, hillSpacing: 230, hillRadius: [0.35, 0.65], hillShape: 0.6, hillLump: 0.35, hillLumpScale: 90, gorge: 60, gorgeBase: 0.3, gorgeMax: 120, gorgeFloor: 10, wall: 2.5, rim: 12 },
   // Ridged arêtes rising with altitude, and cirques bitten out of the flanks on a jittered grid: a bowl floored at the height its mouth stands at downhill, so it opens down the slope it sits on.
   snow: { peak: 140, peakScale: 700, ramp: 150, cirque: 520, cirqueRadius: 150, cirqueOpen: 1.8, cirqueTilt: 0.12, cirqueWall: 200, cirqueShare: 0.4 },
 }
@@ -236,9 +236,9 @@ function canyonOp(H, n, cell, seed, S, valley, fine) {
     // The floor is cut from the nearest channel's bed, which never rises downstream, so a canyon drains: any more of the field's relief on it is a string of closed pits down the canyon. The cap is the trend lifted, its height drifting so neighbouring mesas do not top out alike. Both keep the texel-scale grain.
     const floor = Math.min(t0, v[1]) - S.dig + grain
     const cap = Math.max(floor + S.rise / 2, t0 + S.rise * (1 + 0.4 * drift.simplex2(x / S.drift, z / S.drift)) + S.keep * (fine[c] - t0) + grain)
-    // Floor inside the canyon's ragged width, cap outside, the wall `wall` metres thick. The rag scales with the width, so a slot stays a clean crack and a wide canyon's walls are bitten back into bays and spurs.
-    const width = Math.min(S.widthMax, S.slot + S.widen * Math.sqrt(v[2] / 1e6))
-    const e = (v[0] - width * (1 + S.rag * mesa.fbm(v[3] / S.ragScale, v[4] / S.ragScale, 4))) / S.wall
+    // Floor inside the canyon's ragged half-width, cap outside, the wall `wall` metres either side of the edge. The floor is `slot` metres either side of the channel before any widening, so the river the drain routes down it stays on it; the rag scales the widening alone, so a slot stays a clean crack and a wide canyon's walls are bitten back into bays and spurs.
+    const width = S.slot + S.wall + Math.min(S.widthMax, S.widen * Math.sqrt(v[2] / 1e6)) * (1 + S.rag * mesa.fbm(v[3] / S.ragScale, v[4] / S.ragScale, 4))
+    const e = (v[0] - width) / S.wall
     let m = smoothstep(-1, 1, e)
     // Pinnacles: spots of cap standing in the floor off a wall.
     const near = 1 - smoothstep(0, S.pinReach * width, -e * S.wall)
