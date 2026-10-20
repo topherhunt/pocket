@@ -16,7 +16,7 @@ Exit       { condition (a verb's outcome, or the world moving first), next segme
 ```
 
 - **Truths are rolled at the hook's birth**, from SEED plus world state (who lives nearby, which creatures nest where, which seeds are uncleared, what the player has already done). Every client rolls the same truths, so netplay players share one quest.
-- **Evidence is how you learn the truth**, and it lies the way §4's testimony does: most of it is chaff, some is stale (true when it was said, news travels at walking speed), some is a lie with a motive. Evidence lives in the world as NPC facts, physical clues and creature behaviour, never in a journal entry.
+- **Evidence is how you learn the truth**, and it lies the way §4's testimony does: most of it is chaff, some is stale (true when it was said, news travels at walking speed), some is a lie with a motive. Evidence lives in the world as NPC facts, physical clues and creature behaviour. The menu's **Quests tab** lists each open hook in one line (`{town}: {name} is missing`) so you remember it exists, and never says what to do next.
 - **Exits fan out.** Each truth leads somewhere else: a person missing in the forest can turn into a Mirefolk paddock, a cave, a wreck or a seed. A segment can also end because **the world got there first**: someone else found them, the news arrived, the egg hatched, the corruption spread.
 - **Every outcome is an event in the trust log** (bible §5): who saw what you did decides what the quest cost or earned you, and with whom. A quest done unseen is a quest only you know you did.
 
@@ -26,7 +26,7 @@ A hook is a situation the world is in, not an offer. Nobody says "help me and I'
 
 | Hook | What you notice | Example truths behind it |
 |---|---|---|
-| **Someone is gone** | A searcher, an empty house, a parent at the shore | Lost, taken, ran away on purpose, hiding from someone, dead, never existed, happily somewhere and unwilling to come back (shadow-game §8 The Search) |
+| **Someone is gone** | A searcher, an empty house, a parent at the shore | Lost, taken, ran away on purpose, hiding from someone, changed past returning (How dark, below), never existed, happily somewhere and unwilling to come back (shadow-game §8 The Search) |
 | **Someone wants a thing** | A stated need (shadow-game §8 The Need) | It's for what they say; it's for something they won't say; it's to hurt someone; they already have it and want a second |
 | **A thing with no story** | An object that raises a question: a sealed Pocket from a wreck, an egg, a key with no door (shadow-game §8), a Builder relic, a letter in a language you can't read | Its owner is alive and looking; its owner is dead and others want it; it's bait; it's sacred to a people who'll see you with it |
 | **Something is wrong with a creature** | Parents keening at a nest, a herd where it shouldn't be, a creature acting rabid, a beast on a road | Its egg was taken; it's fleeing a seed's spread; it's being driven by a tamer; it's sick; it's guarding something new |
@@ -100,8 +100,10 @@ A fisher on the windward forest coast says her son went berrying yesterday and d
 
 Same hook, same baker, same child. Nothing in the first segment told you whether this was an egg quest, a leafkin quest, or a tragedy.
 
-## Open questions for Topher
+## Authored and generated
 
-1. **What the game tracks for you.** shadow-game has no journal, no markers and no objectives list, and the testimony puzzle (bible §4) is the same problem at game scale. Options: nothing at all (your own notes); a journal that records only what you were told, verbatim and unsorted; or that plus who said it and when. The brief's open question, and it decides how hard every Ask around is.
-2. **Authored or generated.** The composition model works either way. Proposal: author the spine and apex quests by hand from these blocks, and generate side quests from them, starting with three hooks (someone is gone, a thing with no story, something wrong with a creature) because those touch the most systems.
-3. **How dark.** TASKS allows finding the missing child's remains. Proposal: allowed, rare, never shown graphically (bible §1, epic not gory), and never the outcome of a quest you didn't choose to start.
+The spine and the apex quests are authored by hand from these blocks; side quests are generated from them. Generation starts with three hooks (someone is gone, a thing with no story, something wrong with a creature), because those touch the most systems.
+
+## How dark
+
+Majora's Mask dark: loss without corpses. You never find a body. The worst endings are the ones where the person is still there and gone anyway: the boy lost in the caves has become one of the Unlit, remembers nothing of his old life, and doesn't want to go back. Changed, unwilling, forgotten, or out of reach are the outcomes a "someone is gone" roll can land on, alongside the happy ones.

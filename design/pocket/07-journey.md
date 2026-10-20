@@ -10,7 +10,7 @@
 4. **The creature belonged to someone else, and it's grieving.** Its Respect for you starts low. Your first relationship is earning the trust of a creature that didn't choose you. This teaches Respect before any battle does, and answers "why is my starter mine?" honestly.
 5. **The survivor sets out whatever you answer.** Follow them for added safety (they know a little, their own creature fights beside yours, and they lead you along the shore to the first human village), or go your own way for added adventure. The wreck stays there to pick over (§2), and the shore is strewn with older ones.
 6. **Something wild comes out of the treeline** at the smell of the wreck. Your first fight is defensive and awkward, with a creature that won't fully listen to you yet.
-7. **The first human village** is a fishing village used to finding wreck survivors. Here you learn the inn, the alchemist (who cheaply adds your second slot, so you can tame at all), the enchanter and the creature handler. The survivor turns up again here, or later, wherever their own story takes them.
+7. **The first human village** is a fishing village used to finding wreck survivors. Here you learn the inn, the enchanter (who cheaply adds your second slot, so you can tame at all), the alchemist and the creature handler. The survivor turns up again here, or later, wherever their own story takes them.
 
 ## The three goals (from TASKS)
 

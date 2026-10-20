@@ -1,0 +1,18 @@
+{
+  "note": "For a swimmer: the rig roots at the gills and names body and tail fin as `tail`. Holding station: a slow small tail beat, the body bobbing as if on a current, and pectorals (as `wings`, when the map names them) sculling.",
+  "duration": 2.4,
+  "samples": 32,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "bodyBob": 0.015,
+  "bobFreq": 1,
+  "tailSway": 0.35,
+  "tailLag": 0.7,
+  "headYaw": 0.05,
+  "wingBeat": 0.35,
+  "wingFreq": 2
+}

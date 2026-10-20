@@ -1,0 +1,178 @@
+{
+  "id": "coilet",
+  "plan": "serpent",
+  "joints": [
+    {
+      "name": "Neck",
+      "parent": null,
+      "at": [
+        0.33,
+        0.34,
+        0.3
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.39,
+        0.4,
+        0.3
+      ],
+      "tip": [
+        0.48,
+        0.4,
+        0.3
+      ]
+    },
+    {
+      "name": "Body1",
+      "parent": "Neck",
+      "at": [
+        0.29,
+        0.22,
+        0.31
+      ]
+    },
+    {
+      "name": "Body2",
+      "parent": "Body1",
+      "at": [
+        0.117,
+        0.124,
+        0.358
+      ]
+    },
+    {
+      "name": "Body3",
+      "parent": "Body2",
+      "at": [
+        -0.103,
+        0.13,
+        0.311
+      ]
+    },
+    {
+      "name": "Body4",
+      "parent": "Body3",
+      "at": [
+        -0.253,
+        0.124,
+        0.16
+      ]
+    },
+    {
+      "name": "Body5",
+      "parent": "Body4",
+      "at": [
+        -0.265,
+        0.135,
+        0.017
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Body5",
+      "at": [
+        -0.217,
+        0.096,
+        -0.125
+      ],
+      "tip": [
+        0.0,
+        0.07,
+        -0.37
+      ]
+    }
+  ],
+  "clips": [
+    "idle",
+    "slither",
+    "strike"
+  ],
+  "frame": {
+    "yaw": 103.5,
+    "shift": [
+      -0.0112,
+      0.3435,
+      0.009
+    ]
+  },
+  "spine": [],
+  "head": [
+    "Head"
+  ],
+  "tail": [
+    "Body1",
+    "Body2",
+    "Body3",
+    "Body4",
+    "Body5",
+    "Tail1"
+  ],
+  "legs": [],
+  "extraClips": {
+    "strike": {
+      "kind": "pose",
+      "note": "Coilet strikes from its coil: any root pitch swings the coil (which lies behind and below the root) through the ground, so the strike is a head cock and a forward lunge.",
+      "samples": 40,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {}
+        },
+        {
+          "t": 0.5,
+          "pose": {
+            "root": {
+              "lift": 0.03,
+              "fore": -0.04
+            },
+            "head": {
+              "pitch": -0.35
+            }
+          }
+        },
+        {
+          "t": 0.75,
+          "pose": {
+            "root": {
+              "lift": 0.04,
+              "fore": -0.06
+            },
+            "head": {
+              "pitch": -0.45
+            }
+          }
+        },
+        {
+          "t": 0.9,
+          "pose": {
+            "root": {
+              "fore": 0.1,
+              "lift": 0.01
+            },
+            "head": {
+              "pitch": 0.4
+            }
+          }
+        },
+        {
+          "t": 1.4,
+          "pose": {
+            "root": {
+              "lift": 0.02
+            },
+            "head": {
+              "pitch": 0.1
+            }
+          }
+        },
+        {
+          "t": 2.0,
+          "pose": {}
+        }
+      ]
+    }
+  }
+}

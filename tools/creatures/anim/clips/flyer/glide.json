@@ -1,0 +1,20 @@
+{
+  "note": "Gliding: wings held spread and a little swept, a slow shallow rock and the tail steering, no beat.",
+  "duration": 3.0,
+  "samples": 30,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": -0.05,
+  "bodyBob": 0.01,
+  "bobFreq": 1,
+  "spineRoll": 0.08,
+  "tailSway": 0.15,
+  "headYaw": 0.1,
+  "wingSpread": 0.15,
+  "wingSweep": -0.15,
+  "wingBeat": 0.08,
+  "wingFreq": 1
+}

@@ -1,11 +1,14 @@
 // creature-review.html: each roster form's mesh-source image beside its remeshed
-// tiers, with a comment box per creature. Data comes from tools/creatures/batch-mesh.mjs.
+// tiers, with a comment box per creature. Data comes from tools/creatures/batch-mesh.mjs;
+// rigged creatures (tools/creatures/rig-kit.mjs pack) add `rig <tris>` tiers and a clip menu.
 //
 // One WebGL renderer draws every card and copies its frame into that card's 2D
 // canvas. A canvas per card would hit the browser's ~16 live WebGL context limit
 // and silently blank the oldest viewers.
 //
-// ?ids=a,b filters the page; window.__shot goes true once every card has drawn.
+// ?ids=a,b filters the page; window.__shot goes true once every card has drawn;
+// window.__reviewCards is for tmp/review-test.mjs.
+// Only rigged cards on screen with a clip playing redraw each frame.
 
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -18,10 +21,12 @@ const fetchJson = async (url) => {
   if (!res.ok) throw new Error(`${url}: ${res.status}`)
   return res.json()
 }
-const [manifest, trellis, remesh] = await Promise.all([
+const [manifest, trellis, remesh, rigs, { gloss }] = await Promise.all([
   fetchJson('/tools/concept/mesh-sources.json'),
   fetchJson('/tools/creatures/work/batch-trellis.json'),
   fetchJson('/tools/creatures/work/batch-remesh.json'),
+  fetchJson('/tools/creatures/work/batch-rig.json'),
+  fetchJson('/tools/creatures/gloss.json'),
 ])
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -36,20 +41,21 @@ let matte = false
 const only = new URLSearchParams(location.search).get('ids')?.split(',')
 const images = manifest.images.filter((img) => !only || only.includes(img.id))
 const cards = images.map(makeCard)
+window.__reviewCards = cards
 $('#grid').append(...cards.map((c) => c.el))
 
 function makeCard(img) {
-  const t = trellis[img.id], r = remesh[img.id]
+  const t = trellis[img.id], r = remesh[img.id], rig = rigs[img.id]
   const el = document.createElement('div')
   el.className = `card qa-card qa-card-${img.id}`
   el.innerHTML = `
-    <h3>${img.id}<span class="n">${t?.file ? `mesh ${t.file}` : ''}</span></h3>
+    <h3>${img.id}<span class="n">${t?.file ? `mesh ${t.file}` : ''}</span><span class="n">gloss ${gloss[img.id] ?? '?'}</span></h3>
     <div class="pair"><img class="qa-source" loading="lazy" src="/design/pocket/art/mesh-sources/${img.id}.jpg"><canvas class="qa-viewer" width="${SIZE}" height="${SIZE}"></canvas></div>
     <div class="tiers"></div>
     <div class="err"></div>
     <textarea class="qa-comment" placeholder="comments on ${img.id}"></textarea>`
   el.querySelector('img').title = img.prompt
-  const card = { id: img.id, el, canvas: el.querySelector('canvas'), tiers: [], models: new Map(), shown: null, drawn: false }
+  const card = { id: img.id, el, canvas: el.querySelector('canvas'), tiers: [], models: new Map(), shown: null, drawn: false, onScreen: false }
   const err = el.querySelector('.err')
   if (t?.error) err.textContent = `TRELLIS failed: ${t.error}`
   else if (r?.error) err.textContent = `remesh failed: ${r.error}`
@@ -60,6 +66,7 @@ function makeCard(img) {
   if (t?.file) {
     const stem = t.file.replace(/\.glb$/, '')
     card.tiers = [
+      ...(rig?.tiers ?? []).map((tris) => ({ label: `rig ${tris}`, mesh: `tier${tris}`, url: `/tools/creatures/work/${img.id}/rigged.glb`, stat: `rigged, ${rig.clips.length} clips` })),
       ...(r?.tiers ?? []).map((tier) => ({ label: `${tier.tris}`, url: `/tools/creatures/work/${img.id}/meshes/${tier.file}`, stat: `seal ${tier.sealRes}, ${tier.crossings} crossings, ${Math.round(tier.fill * 100)}% uv, ${Math.round(tier.bytes / 1024)} KB` })),
       { label: 'source', url: `/tools/creatures/work/${img.id}/meshes/${stem}.glb`, stat: 'raw TRELLIS output (large)' },
     ]
@@ -67,12 +74,21 @@ function makeCard(img) {
     stat.className = 'stat'
     card.buttons = card.tiers.map((tier, i) => {
       const b = document.createElement('button')
-      b.className = `qa-tier qa-tier-${tier.label === 'source' ? 'source' : i + 1}`
+      b.className = `qa-tier qa-tier-${tier.label === 'source' ? 'source' : tier.mesh ? `rig-${i + 1}` : i + 1 - (rig?.tiers.length ?? 0)}`
       b.textContent = tier.label
       b.onclick = () => show(card, tier).then(() => { stat.textContent = tier.stat })
       row.append(b)
       return b
     })
+    if (rig) {
+      const pick = document.createElement('select')
+      pick.className = 'qa-clip'
+      pick.innerHTML = rig.clips.map((c) => `<option>${c}</option>`).join('')
+      pick.value = rig.clips.includes('idle') ? 'idle' : rig.clips[0]
+      pick.onchange = () => play(card, pick.value)
+      row.append(pick)
+      card.pick = pick
+    }
     row.append(stat)
     card.stat = stat
   }
@@ -112,15 +128,40 @@ function setupView(card, object) {
 
 async function show(card, tier) {
   card.buttons.forEach((b, i) => b.classList.toggle('on', card.tiers[i] === tier))
-  if (!card.models.has(tier.url)) card.models.set(tier.url, loader.loadAsync(tier.url).then((g) => g.scene))
-  const object = await card.models.get(tier.url)
+  if (!card.models.has(tier.url)) card.models.set(tier.url, loader.loadAsync(tier.url))
+  const gltf = await card.models.get(tier.url)
+  const object = gltf.scene
   if (!card.scene) setupView(card, object)
   if (card.shown) card.scene.remove(card.shown)
   card.shown = object
   card.scene.add(object)
   applyLook(object)
+  if (tier.mesh) {
+    object.traverse((o) => { if (o.isMesh) o.visible = o.name === tier.mesh })
+    if (!card.mixer) {
+      card.mixer = new THREE.AnimationMixer(object)
+      card.clips = gltf.animations
+      play(card, card.pick.value)
+    }
+  }
+  card.playing = Boolean(tier.mesh)
   draw(card)
 }
+
+function play(card, name) {
+  const clip = card.clips?.find((c) => c.name === name)
+  if (!clip) return
+  card.mixer.stopAllAction()
+  card.mixer.clipAction(clip).play()
+}
+
+const clock = new THREE.Clock()
+function tick() {
+  const dt = clock.getDelta()
+  for (const card of cards) if (card.playing && card.onScreen) { card.mixer.update(dt); draw(card) }
+  requestAnimationFrame(tick)
+}
+requestAnimationFrame(tick)
 
 function draw(card) {
   renderer.render(card.scene, card.camera)
@@ -150,7 +191,8 @@ const seen = new IntersectionObserver((entries) => {
     show(card, card.tiers[0]).then(() => { card.stat.textContent = card.tiers[0].stat })
   }
 }, { rootMargin: '800px' })
-for (const card of cards) if (card.tiers.length) seen.observe(card.el)
+const onScreen = new IntersectionObserver((entries) => { for (const e of entries) cards.find((c) => c.el === e.target).onScreen = e.isIntersecting })
+for (const card of cards) if (card.tiers.length) { seen.observe(card.el); onScreen.observe(card.el) }
 
 function applyFilter() {
   const q = $('.qa-filter').value.trim().toLowerCase(), commentedOnly = $('.qa-only-commented').checked
@@ -158,8 +200,8 @@ function applyFilter() {
 }
 
 function updateCount() {
-  const meshed = cards.filter((c) => remesh[c.id]?.tiers).length
-  $('.qa-count').textContent = `${cards.length} forms, ${meshed} remeshed, ${Object.keys(comments).length} commented`
+  const meshed = cards.filter((c) => remesh[c.id]?.tiers).length, rigged = cards.filter((c) => rigs[c.id]).length
+  $('.qa-count').textContent = `${cards.length} forms, ${meshed} remeshed, ${rigged} rigged, ${Object.keys(comments).length} commented`
 }
 
 $('.qa-filter').oninput = applyFilter

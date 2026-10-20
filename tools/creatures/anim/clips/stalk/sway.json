@@ -1,0 +1,18 @@
+{
+  "note": "For a rooted thing: a mushroom, a flower, a pitcher, a crystal growth. The rig roots at the base and names the stem as `spine` up to the cap or bloom as `head`; fronds or leaves may be `wings`. At rest it sways as if in a breeze, the top lagging the base.",
+  "duration": 4.0,
+  "samples": 40,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "spineYaw": 0.12,
+  "spineLag": 0.5,
+  "spineFlex": 0.1,
+  "headBob": 0.06,
+  "headYaw": 0.1,
+  "tailSway": 0.2,
+  "wingBeat": 0.12,
+  "wingFreq": 1
+}

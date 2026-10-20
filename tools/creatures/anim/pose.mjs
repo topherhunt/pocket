@@ -105,8 +105,10 @@ export function poseClip(rigFile, map, rawSpec) {
     ...arms.jointed.flatMap((a) => a.chain)]
   // The whole body turns about the hips, not about the root joint: Tripo puts a
   // human's root on the ground between the feet, and a lie-down pivoted there
-  // would swing the torso through the floor.
-  const pivot = scale(legs.reduce((s, l) => add(s, skel.pos(l.hip)), [0, 0, 0]), 1 / Math.max(1, legs.length))
+  // would swing the torso through the floor. A legless body turns about its root.
+  const pivot = legs.length
+    ? scale(legs.reduce((s, l) => add(s, skel.pos(l.hip)), [0, 0, 0]), 1 / legs.length)
+    : skel.pos(skel.joints.find((j) => !skel.isJoint.has(skel.parent.get(j))))
 
   // One getter per handle, so `sample` never has to know the spec's shape and a
   // key that omits a group simply reads zero.

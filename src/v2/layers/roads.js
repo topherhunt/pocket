@@ -14,6 +14,8 @@ export const ROAD = {
   // A step's cost per metre is its cells' multiplier times 1 + (grade / grade)^2; a step steeper than `steep` is refused.
   grade: 0.07,
   steep: 0.28,
+  // With stairs on (the island), a step past `steep` up to `max` (45°, inside the walker's 50°) is a stair step costing `cost` per metre, above the steepest road step's ~30, so the road takes any grade it can and winds round unless that is several times longer. A run of them is its own way, flagged `stair`, laid on the ground.
+  stair: { max: 1, cost: 40 },
   // A cell's multiplier: 1 + (slope / slope)^2 + valley.k * (height over the mean within valley.r, per valley.depth, clamped to -0.5..1). Ground below its surroundings is cheap, so the roads keep to the valleys.
   slope: 0.3,
   valley: { r: 200, depth: 40, k: 0.7 },
@@ -316,9 +318,9 @@ function findLakeCrossings(layers, surface, blocked) {
 }
 
 /**
- * The road network. `ground` is the raw heightmap (the route's grid), `surface` the live field with the towns' roads in it (the laid roads' heights). Returns { records, ways, nodes, bridges, signs } -- the records ready for Layers.addGenerated.
+ * The road network. `ground` is the raw heightmap (the route's grid), `surface` the live field with the towns' roads in it (the laid roads' heights). `stairs` lets roads climb past ROAD.steep on stair ways. Returns { records, ways, nodes, bridges, signs } -- the records ready for Layers.addGenerated.
  */
-export function planRoads({ towns, ground, surface, layers, seed }) {
+export function planRoads({ towns, ground, surface, layers, seed, stairs = false }) {
   const { H, blocked, mul, val } = buildGrid(ground, surface, layers, towns)
   const crossings = [...findCrossings(layers, surface, blocked), ...findLakeCrossings(layers, surface, blocked)]
   const crossAt = new Map()
@@ -381,7 +383,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
     const id = newNode(c, {})
     const tail = w.cells.slice(i)
     w.cells = w.cells.slice(0, i + 1)
-    const w2 = { id: ways.length, cells: tail, a: id, b: w.b, crossing: -1 }
+    const w2 = { id: ways.length, cells: tail, a: id, b: w.b, crossing: -1, stair: w.stair }
     ways.push(w2)
     const far = nodes[w.b].ways
     far[far.indexOf(w.id)] = w2.id
@@ -465,7 +467,9 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
   // --- A* ------------------------------------------------------------------
   const g = new Float64Array(N * N)
   const came = new Int32Array(N * N)
+  // The crossing a cell was reached over, -1 for a road step, STAIR for a stair step.
   const jump = new Int32Array(N * N)
+  const STAIR = -2
   const stamp = new Int32Array(N * N)
   const done = new Int32Array(N * N)
   // Along the path to each cell: how many cells it has run off the network (fork.cells after a bridge), and the road cell it left.
@@ -527,12 +531,13 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
           if (blocked[n] || done[n] === sid) continue
           const d = di !== 0 && dj !== 0 ? ROAD.cell * SQRT2 : ROAD.cell
           const grade = Math.abs(H[n] - H[c]) / d
-          if (grade > ROAD.steep) continue
+          const stair = grade > ROAD.steep
+          if (stair && !(stairs && grade <= ROAD.stair.max)) continue
           const cOn = net[c] === 1
           const nOn = net[n] === 1
           if (di !== 0 && dj !== 0 && !(cOn && nOn) && net[c + di] === 1 && net[c + dj * N] === 1) continue
           const m = direct ? mul[c] + mul[n] - val[c] - val[n] : mul[c] + mul[n]
-          let cost = d * 0.5 * m * (1 + (grade / gradeK) ** 2)
+          let cost = stair ? d * ROAD.stair.cost : d * 0.5 * m * (1 + (grade / gradeK) ** 2)
           let o = 0
           let l = -1
           if (cOn && nOn) {
@@ -554,7 +559,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
               if (!openAt(n, cx(back) - cx(n), cz(back) - cz(n), 2 * K)) continue
             }
           }
-          relax(c, n, cost, -1, o, l)
+          relax(c, n, cost, stair ? STAIR : -1, o, l)
         }
       }
       if (crossCell[c] === 1) {
@@ -589,7 +594,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
     return { i0: toI(x0 - pad), i1: toI(x1 + pad), j0: toI(z0 - pad), j1: toI(z1 + pad) }
   }
 
-  // Lays a found path into the network: the stretches off the network become ways, joined by nodes where they leave and meet it, and a crossing becomes a bridge way between its bank nodes.
+  // Lays a found path into the network: the stretches off the network become ways, joined by nodes where they leave and meet it, a crossing becomes a bridge way between its bank nodes, and a flight of stair steps off the network a stair way between nodes at its foot and top.
   const commit = ({ path, jumps }) => {
     let run = [path[0]]
     const close = (cells, endId) => {
@@ -597,8 +602,21 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
       if (a === endId && cells.length < 3) return
       addWay(cells, a, endId)
     }
+    const nodeOn = (c) => (nodeAt.has(c) ? nodeAt.get(c) : onNet(c) ? nodeAtOrSplit(c) : newNode(c, {}))
+    const was = path.map(onNet)
     for (let k = 1; k < path.length; k++) {
       const c = path[k]
+      if (jumps[k] === STAIR && !(was[k - 1] && was[k])) {
+        let e = k
+        while (e + 1 < path.length && jumps[e + 1] === STAIR && !was[e]) e++
+        const from = nodeOn(path[k - 1])
+        if (run.length > 1) close(run, from)
+        const to = nodeOn(path[e])
+        ways[addWay(path.slice(k - 1, e + 1), from, to)].stair = true
+        run = [path[e]]
+        k = e
+        continue
+      }
       if (jumps[k] >= 0) {
         const X = crossings[jumps[k]]
         const s = X.cells[0] === path[k - 1] ? 0 : 1
@@ -781,7 +799,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
       const [w1, w2] = n.ways.map((id) => ways[id])
       const o1 = w1.a === n.id ? w1.b : w1.a
       const o2 = w2.a === n.id ? w2.b : w2.a
-      if (w1.crossing >= 0 || w2.crossing >= 0 || o1 === o2) continue
+      if (w1.crossing >= 0 || w2.crossing >= 0 || o1 === o2 || !w1.stair !== !w2.stair) continue
       w1.cells = [...(w1.b === n.id ? w1.cells : w1.cells.reverse()), ...(w2.a === n.id ? w2.cells : w2.cells.reverse()).slice(1)]
       w1.a = o1
       w1.b = o2
@@ -806,7 +824,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
     for (const w of live) {
       const fa = free(nodes[w.a])
       const fb = free(nodes[w.b])
-      if (w.crossing >= 0 || fa + fb === 0) continue
+      if (w.crossing >= 0 || w.stair || fa + fb === 0) continue
       const lim = 0.8 * ROAD.maxGrade * walkOf(w.cells)
       const d = nodeYs[w.b] - nodeYs[w.a]
       if (Math.abs(d) <= lim + 1e-3) continue
@@ -827,7 +845,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
   const records = []
   const roadId = () => `road${records.length}`
   for (const w of live) {
-    if (w.crossing >= 0) continue
+    if (w.crossing >= 0 || w.stair) continue
     const A = nodes[w.a]
     const B = nodes[w.b]
     // Plan points and which of them are pinned: the ends, a port's stub end, and a point out along a bank's normal so the road meets its bridge square on.
@@ -914,7 +932,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
   // Then a fork rises to no more than ROAD.cut under the ground at it, nor under the top of its laid roads less ROAD.climb a metre out to the near end of each top's span, so the lift below meets it without steepening.
   nodes.forEach((n, i) => { if (free(n)) nodeYs[i] = Math.max(surface(n.x, n.z) - ROAD.cut, nodeYs[i]) })
   for (const w of live) {
-    if (w.crossing >= 0) continue
+    if (w.crossing >= 0 || w.stair) continue
     for (const [id, dir] of [[w.a, 1], [w.b, -1]]) {
       if (!free(nodes[id])) continue
       let d = 0
@@ -929,7 +947,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
   for (let it = 0, moved = true; moved && it < 500; it++) {
     moved = false
     for (const w of live) {
-      if (w.crossing >= 0 || !free(nodes[w.a]) || !free(nodes[w.b])) continue
+      if (w.crossing >= 0 || w.stair || !free(nodes[w.a]) || !free(nodes[w.b])) continue
       let len = 0
       for (let k = 1; k < w.laid.length; k++) len += Math.hypot(w.laid[k][0] - w.laid[k - 1][0], w.laid[k][1] - w.laid[k - 1][1])
       const [lo, hi] = nodeYs[w.a] < nodeYs[w.b] ? [w.a, w.b] : [w.b, w.a]
@@ -939,7 +957,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
     }
   }
   for (const w of live) {
-    if (w.crossing >= 0) continue
+    if (w.crossing >= 0 || w.stair) continue
     const A = nodes[w.a]
     const B = nodes[w.b]
     const { laid, top } = w
@@ -999,6 +1017,19 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
     }
     w.pts = laid.map(([x, z], k) => [x, ys[k], z])
     w.length = s.at(-1)
+    w.record = roadId()
+    records.push({ id: w.record, pts: w.pts.map(([x, y, z]) => [x, y, z, ROAD.width]) })
+  }
+  // A stair way runs straight over its cells on the ground, from its ends' heights.
+  for (const w of live) {
+    if (!w.stair) continue
+    const A = nodes[w.a]
+    const B = nodes[w.b]
+    w.pts = w.cells.map((c, k) => (k === 0 ? [A.x, nodeY(A), A.z] : k === w.cells.length - 1 ? [B.x, nodeY(B), B.z] : [cx(c), surface(cx(c), cz(c)), cz(c)]))
+    if (A.port) w.pts.unshift([...A.port.end])
+    if (B.port) w.pts.push([...B.port.end])
+    w.length = 0
+    for (let k = 1; k < w.pts.length; k++) w.length += Math.hypot(w.pts[k][0] - w.pts[k - 1][0], w.pts[k][2] - w.pts[k - 1][2])
     w.record = roadId()
     records.push({ id: w.record, pts: w.pts.map(([x, y, z]) => [x, y, z, ROAD.width]) })
   }
@@ -1113,7 +1144,7 @@ export function planRoads({ towns, ground, surface, layers, seed }) {
   }
   // Waymarks: a way longer than link.every gets posts evenly along it, on alternating verges, naming the nearest town each way and then the nearest overall.
   for (const w of live) {
-    if (!w.pts || w.length <= ROAD.link.every) continue
+    if (!w.pts || w.stair || w.length <= ROAD.link.every) continue
     const count = Math.ceil(w.length / ROAD.link.every) - 1
     const ra = reach(nodes[w.a], true)
     const rb = reach(nodes[w.b], true)

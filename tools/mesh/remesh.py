@@ -2,6 +2,7 @@
 #
 #   blender --background --factory-startup --python tools/mesh/remesh.py -- \
 #     --in dense.glb --out-prefix out/x --tiers 2000,1000,500 [--tex 512] [--seal-res 128,96,64,48]
+#     [--ray m] [--cage m] [--focus z>0.85:4]
 #
 # Writes <out-prefix>-<tris>.glb per tier and prints one `remesh: {json}` line
 # per tier. Design: design/43-remesh.md.
@@ -9,6 +10,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import time
 
@@ -35,7 +37,25 @@ def args():
     p.add_argument('--max-crossings', type=float, default=0.02, help='fraction of tier tris')
     p.add_argument('--min-part', type=float, default=0.002)
     p.add_argument('--close', type=int, default=2, help='voxels; leaks up to twice this are shut')
+    p.add_argument('--ray', type=float, help='bake max ray distance in metres; default 0.08 x the longest side')
+    p.add_argument('--cage', type=float, help='bake cage extrusion in metres; default 0.03 x the longest side')
+    p.add_argument('--focus', help='<axis><op><fraction>:<strength>, e.g. z>0.85:4 -- collapse spares that slab of the bbox')
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
+
+
+def parse_focus(spec):
+    m = re.fullmatch(r'([xyz])([<>])([0-9.]+):([0-9.]+)', spec)
+    if not m:
+        raise SystemExit(f'remesh: bad --focus "{spec}"; want e.g. z>0.85:4')
+    return {'axis': 'xyz'.index(m[1]), 'above': m[2] == '>', 'at': float(m[3]), 'strength': float(m[4])}
+
+
+def in_focus(obj, focus):
+    co = np.empty(len(obj.data.vertices) * 3, np.float32)
+    obj.data.vertices.foreach_get('co', co)
+    v = co.reshape(-1, 3)[:, focus['axis']]
+    cut = v.min() + focus['at'] * (v.max() - v.min())
+    return v > cut if focus['above'] else v < cut
 
 
 def activate(obj):
@@ -250,7 +270,16 @@ def self_intersections(obj):
     return sum(1 for a, b in tree.overlap(tree) if a < b and not set(polys[a].vertices) & set(polys[b].vertices))
 
 
-def remesh_tier(sealed, tris):
+def focus_share(obj, focus):
+    c = np.empty(len(obj.data.polygons) * 3, np.float32)
+    obj.data.polygons.foreach_get('center', c)
+    v = c.reshape(-1, 3)[:, focus['axis']]
+    lo, hi = obj.bound_box[0][focus['axis']], obj.bound_box[6][focus['axis']]
+    cut = lo + focus['at'] * (hi - lo)
+    return float(np.mean(v > cut if focus['above'] else v < cut))
+
+
+def remesh_tier(sealed, tris, focus):
     # Quadric collapse straight from the sealed voxel surface: it only merges
     # vertices an edge already joins, so it can neither bridge two surfaces nor
     # cut a hole, and the even voxel input keeps triangles even. Voxelizing
@@ -259,6 +288,15 @@ def remesh_tier(sealed, tris):
     mod = low.modifiers.new('collapse', 'DECIMATE')
     mod.decimate_type = 'COLLAPSE'
     mod.ratio = min(1.0, tris / len(low.data.polygons))
+    if focus:
+        # Blender penalises collapse at LOW weight, so the slab goes in inverted.
+        # Strength scales that penalty; it is not a density ratio, so the tier
+        # reports the density it actually reached.
+        group = low.vertex_groups.new(name='focus')
+        group.add([int(i) for i in np.flatnonzero(in_focus(low, focus))], 1.0, 'REPLACE')
+        mod.vertex_group = group.name
+        mod.invert_vertex_group = True
+        mod.vertex_group_factor = focus['strength']
     bpy.ops.object.modifier_apply(modifier=mod.name)
     for p in low.data.polygons:
         p.use_smooth = True
@@ -336,7 +374,7 @@ def unroute(restore):
             nt.links.new(old, out.inputs['Surface'])
 
 
-def bake(dense, low, kind, image, size):
+def bake(dense, low, image, cage, ray):
     mat = low.data.materials[0]
     nt = mat.node_tree
     for n in nt.nodes:
@@ -351,15 +389,11 @@ def bake(dense, low, kind, image, size):
     bpy.context.view_layer.objects.active = low
     b = bpy.context.scene.render.bake
     b.use_selected_to_active = True
-    b.cage_extrusion = 0.03 * size
-    b.max_ray_distance = 0.08 * size
+    b.cage_extrusion = cage
+    b.max_ray_distance = ray
     b.margin = 8
     b.margin_type = 'EXTEND'
-    if kind == 'NORMAL':
-        b.normal_space = 'TANGENT'
-        bpy.ops.object.bake(type='NORMAL')
-    else:
-        bpy.ops.object.bake(type='EMIT')
+    bpy.ops.object.bake(type='EMIT')
     nt.nodes.remove(tex)
 
 
@@ -369,52 +403,30 @@ def new_image(name, px, color):
     return img
 
 
-def bake_tier(dense, low, px):
+def bake_tier(dense, low, px, cage, ray):
+    # A ray longer than the gap between two dense surfaces (chin and throat)
+    # bakes the far one's colour onto the near one.
     size = max(dense.dimensions)
+    cage = 0.03 * size if cage is None else cage
+    ray = 0.08 * size if ray is None else ray
     mat = bpy.data.materials.new(f'{low.name}-mat')
     mat.use_nodes = True
     low.data.materials.clear()
     low.data.materials.append(mat)
-    imgs = {}
-    for name, socket, color in (('color', 'Base Color', True), ('rough', 'Roughness', False), ('metal', 'Metallic', False)):
-        imgs[name] = new_image(f'{low.name}-{name}', px, color)
-        restore = emit_pass(dense, socket)
-        try:
-            bake(dense, low, 'EMIT', imgs[name], size)
-        finally:
-            unroute(restore)
-    imgs['normal'] = new_image(f'{low.name}-normal', px, False)
-    bake(dense, low, 'NORMAL', imgs['normal'], size)
-
-    # glTF wants roughness in G and metalness in B of one image.
-    orm = new_image(f'{low.name}-orm', px, False)
-    r = np.empty(px * px * 4, dtype=np.float32)
-    m = np.empty(px * px * 4, dtype=np.float32)
-    imgs['rough'].pixels.foreach_get(r)
-    imgs['metal'].pixels.foreach_get(m)
-    o = np.ones(px * px * 4, dtype=np.float32)
-    o[1::4] = r[0::4]
-    o[2::4] = m[0::4]
-    orm.pixels.foreach_set(o)
-
-    nt = mat.node_tree
+    # Colour only: a creature's gloss is one flat roughness (tools/creatures/gloss.json), set at rig time.
+    color = new_image(f'{low.name}-color', px, True)
+    restore = emit_pass(dense, 'Base Color')
+    try:
+        bake(dense, low, color, cage, ray)
+    finally:
+        unroute(restore)
     bsdf = principled(mat)
-    col = nt.nodes.new('ShaderNodeTexImage')
-    col.image = imgs['color']
-    nt.links.new(col.outputs['Color'], bsdf.inputs['Base Color'])
-    ormn = nt.nodes.new('ShaderNodeTexImage')
-    ormn.image = orm
-    sep = nt.nodes.new('ShaderNodeSeparateColor')
-    nt.links.new(ormn.outputs['Color'], sep.inputs['Color'])
-    nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
-    nt.links.new(sep.outputs['Blue'], bsdf.inputs['Metallic'])
-    nrm = nt.nodes.new('ShaderNodeTexImage')
-    nrm.image = imgs['normal']
-    nmap = nt.nodes.new('ShaderNodeNormalMap')
-    nt.links.new(nrm.outputs['Color'], nmap.inputs['Color'])
-    nt.links.new(nmap.outputs['Normal'], bsdf.inputs['Normal'])
-    for img in (imgs['color'], orm, imgs['normal']):
-        img.pack()
+    col = mat.node_tree.nodes.new('ShaderNodeTexImage')
+    col.image = color
+    mat.node_tree.links.new(col.outputs['Color'], bsdf.inputs['Base Color'])
+    bsdf.inputs['Metallic'].default_value = 0.0
+    bsdf.inputs['Roughness'].default_value = 1.0
+    color.pack()
 
 
 def export(low, path):
@@ -425,6 +437,7 @@ def export(low, path):
 
 def main():
     a = args()
+    focus = parse_focus(a.focus) if a.focus else None
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
@@ -455,7 +468,7 @@ def main():
         t1 = time.time()
         tried = []
         for res in [int(r) for r in a.seal_res.split(',')]:
-            low = remesh_tier(sealed_at(res), tris)
+            low = remesh_tier(sealed_at(res), tris, focus)
             open_edges, nonman = topology(low)
             if open_edges or nonman:
                 raise RuntimeError(f'{tris}-tri tier from the {res} seal is not sealed: {open_edges} open, {nonman} non-manifold edges')
@@ -466,12 +479,15 @@ def main():
             bpy.data.meshes.remove(low.data)
         else:
             raise RuntimeError(f'no seal resolution gives a clean {tris}-tri tier: {tried}')
+        # Collapse barely moves the bbox, so the share of faces in the slab over
+        # the sealed surface's even-sized faces' share is the density gain there.
+        gain = {'focusGain': round(focus_share(low, focus) / focus_share(sealed_at(res), focus), 2)} if focus else {}
         uv = unwrap(low, a.tex, a.padding)
-        bake_tier(dense, low, a.tex)
+        bake_tier(dense, low, a.tex, a.cage, a.ray)
         out = f'{a.out_prefix}-{tris}.glb'
         export(low, out)
         print('remesh: ' + json.dumps({'stage': 'tier', 'targetTris': tris, 'tris': got, 'sealRes': res, 'selfIntersections': crossings,
-                                        'tried': tried, 'tex': a.tex, **uv, 'file': out, 'seconds': round(time.time() - t1, 1)}), flush=True)
+                                        'tried': tried, **gain, 'tex': a.tex, **uv, 'file': out, 'seconds': round(time.time() - t1, 1)}), flush=True)
     print('remesh: ' + json.dumps({'stage': 'done', 'seconds': round(time.time() - t0, 1)}), flush=True)
 
 

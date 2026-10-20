@@ -26,7 +26,7 @@ The camera does nothing clever: you're given control lying down, and standing up
 
 ### 2. The survivor, salvaging
 
-Another survivor is already up, dragging a crate out of the surf with their creature hauling beside them. They're practical and short with you: shock, not unkindness. They show you salvage by doing it (open the crate, take rope and food) and tell you three things: the ship is done for, there's a village somewhere along the coast because there always is, and the shipmate under the sailcloth didn't make it.
+Another survivor is already up, dragging a crate out of the surf with their creature hauling beside them. They're practical and short with you: shock, not unkindness. They show you salvage by doing it (open the crate, take rope and food) and tell you three things: the ship is done for, there's a village somewhere along the coast because there always is, and the shipmate under the sailcloth didn't make it. They knew him a little: his first name, that he was an islander, and that he talked about going home. That's the first thread of [shipmate.md](shipmate.md).
 
 **Needs:**
 - **Peoples:** the survivor (peoples deliverable 6): one human designed as a character, with their own creature. A name, a reason they were on the ship, and a story of their own that carries on after the opening (bible §7 beat 7).
@@ -39,7 +39,7 @@ They hand you the dead shipmate's Pocket, still on its cord: one slot, filled, s
 
 **Needs:**
 - **Combat-taming:** a Pocket with one slot holding a sealed creature; opening it calls the creature out.
-- **Creatures:** the starter. Proposal: one fixed starter, a forest hatchling or common that can win a defensive fight against beat 6's creature with help but not easily alone. One fixed starter keeps beat 4 authored; a choice of three would make it a menu.
+- **Creatures:** the starter is **rolled at random from a pool of 20 likeable basics**: not fixed, not a choice. Hatchlings and commons from any biome (the shipmate carried it from home), each able to win beat 6's fight with help but not easily alone. The starter's elements follow you into every people's judgment (bible §3), so a Fire starter makes the Rememberers harder later, and that's part of the roll.
 - **Trust-languages:** the dialogue system for a two-option answer (come / don't), recorded as an event.
 
 ### 4. A creature that didn't choose you
@@ -50,7 +50,7 @@ This beat has no fail state and no timer. It's where you learn Respect exists, b
 
 **Needs:**
 - **Combat-taming:** Respect visible in behaviour outside battle (follow distance, hesitation), and low Respect giving partial obedience in battle.
-- **Creatures:** authored idle and grief clips for the starter (bible decided list: authored, never retargeted).
+- **Creatures:** authored idle and grief clips for each of the 20 starters (bible decided list: authored, never retargeted). The grief reads mostly through behaviour every starter shares (where it goes, how far it keeps from you), so each starter needs only one short grief clip of its own.
 - **Props:** the covered shipmate. Sailcloth over a shape, a boot showing, a hat in the surf. No body visible (bible §1).
 
 ### 5. The survivor sets out
@@ -76,7 +76,7 @@ Resolutions (Face a beast, blocks.md): **fight it off** (it flees when beaten, b
 If you fought well and kept your creature alive, its Respect rises noticeably. This is the first time it looks at you instead of at the sailcloth.
 
 **Needs:**
-- **Creatures:** the treeline creature: a forest species strong enough to frighten, with a believable reason to come for spilled food.
+- **Creatures:** the treeline creature: a forest species strong enough to frighten, with a believable reason to come for spilled food, balanced against all 20 starters (no starter's element should make it trivial or hopeless).
 - **Combat-taming:** a fight with one allied NPC creature (follow branch) and a solo version (stay branch); partial obedience at low Respect; fleeing; a "no free slot" refusal on taming; a Respect gain for a won defensive fight.
 
 ### 7. The first village
@@ -90,7 +90,7 @@ Here you meet the four trades:
 - **The enchanter:** reads Builder relics and makes Pockets; recognises a shipmate's Pocket for what it is.
 - **The creature handler:** looks at your starter and tells you, without being asked, that it's grieving and what helps.
 
-The survivor is here if they made it, or turns up later, wherever their own story goes.
+The survivor is here if they made it, or turns up later. After the opening they recur across the human villages as a tamer making their own way, a familiar face whose standing rises or falls with yours; their larger role is left to the spine (deliverable 4).
 
 **Needs:**
 - **Architecture:** the first village, forest-coast human style, with the four trades as buildings or stalls you can walk into.
@@ -103,12 +103,6 @@ The survivor is here if they made it, or turns up later, wherever their own stor
 
 The opening leaves three threads, each a hook from blocks.md, none of them required:
 
-- **A thing with no story:** the shipmate's Pocket. Someone in this village or another may know whose it was, and the starter may know them.
+- **The shipmate's Pocket:** the enchanter finds a maker's mark on it. The start of [shipmate.md](shipmate.md).
 - **Someone is gone:** the survivor, if they didn't reach the village.
 - **Salvage:** the older wrecks along the shore, one of which rolls something precious.
-
-## Open questions for Topher
-
-1. **One fixed starter, or a choice?** Proposal above: fixed, for beat 4's sake.
-2. **The survivor's story.** Do they become a recurring character (a rival tamer, a companion, a sponsor somewhere), or is the opening their whole part?
-3. **Whose Pocket was it?** Whether the dead shipmate's identity is a thread the spine picks up later.

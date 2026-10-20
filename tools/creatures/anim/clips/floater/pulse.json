@@ -1,0 +1,19 @@
+{
+  "note": "Swimming by pulses: the bell (head chain, or the root alone) contracts while the trailing parts sweep in, then everything relaxes outward. Two pulses per loop.",
+  "duration": 2.0,
+  "samples": 40,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "bodyBob": 0.05,
+  "bobFreq": 2,
+  "tailLift": 0.6,
+  "tailLag": 0.9,
+  "headBob": 0.12,
+  "wingSpread": 0.2,
+  "wingBeat": 0.5,
+  "wingFreq": 2
+}

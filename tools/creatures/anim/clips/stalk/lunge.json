@@ -1,0 +1,12 @@
+{
+  "kind": "pose",
+  "note": "A rooted ambush: the stem coils back, the head snaps forward and down at the prey, and it settles back upright. Spine pitch positive is forward and down.",
+  "samples": 40,
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.5, "pose": { "spine": { "pitch": -0.4 }, "head": { "pitch": -0.3 }, "wings": { "spread": 0.3 } } },
+    { "t": 0.7, "pose": { "spine": { "pitch": 0.7 }, "head": { "pitch": 0.4 }, "wings": { "spread": -0.2 } } },
+    { "t": 1.0, "pose": { "spine": { "pitch": 0.6 }, "head": { "pitch": 0.3 } } },
+    { "t": 1.8, "pose": {} }
+  ]
+}

@@ -4,6 +4,7 @@ import { priorityFlood } from '../sim/hydrology.js'
 import { Island, MACRO, JITTER, octaveTable, splitOctaves, rasterise } from './island.js'
 import { buildBiomes, serialise } from './biomes.js'
 import { runHydrology, noHydrology } from './hydrology.js'
+import { shapeLandforms } from './landforms.js'
 
 // ---------------------------------------------------------------------------
 // The v3 pipeline -- §31. Seed in, the coarse field and its layers document out, with the numbers the map page and the gate read off it.
@@ -11,12 +12,13 @@ import { runHydrology, noHydrology } from './hydrology.js'
 // VERSION is the cache key's other half: bump it whenever a change to any stage would produce a different field for the same seed, or every client keeps drawing the island it generated last week.
 // ---------------------------------------------------------------------------
 
-export const VERSION = 'f11'
+export const VERSION = 'f12'
 // 4097 texels over the 8192 m box is 2 m a texel, which is the resolution the whole design turns on: the image carries the ladder down to 8 m (four samples to a node, island.js) and the read-time half carries it from there to a quarter of a metre (fine.js). The drain's rim dish is in METRES and does not care which grid it lands on -- 40 to 320 m across at any cell -- but the image has to hold the saddle it leaves, and a 40 m dish is 20 texels here against 5 at 8 m.
 export const TEXELS = 4097
 
 // The layers of the algorithm a page can switch off, so what each one contributes can be seen by its absence (/terrain-v3's sidebar, `tune.steps`). An octave of jitter is not here: an octave is switched off by setting its amplitude to zero, which `tune.jitter` already does.
 export const STEPS = Object.freeze({
+  landforms: true,    // step C2: each biome's own landform (landforms.js)
   hydrology: true,    // the whole of step D: the drain, the lakes, the route and the rivers
   cliffs: false,      // the tabled ladder inside step D (cliffs.js). Off by default: a ladder of constant rise reads as striation from the air, and its benches -- 18.9% of canyon land under 10 degrees against the forest's 11.8 -- read as rounded domes where the peaks should be sharp
 })
@@ -34,7 +36,7 @@ export const BLUR_RADII = [32, 128, 512, 2048]
  *
  * `height` is the field in metres, row-major, `n` x `n` over the WORLD_SIZE box centred on the origin, after the hydrology has drained it; `meta` is what Heightmap.fromRaw wants beside it. `log` gets one line per stage. `jitter` overrides keys of JITTER for an experiment from the PNG script; the cache never sees an overridden field. `tune` is what the pages choose: `{ warp: metres per warp octave, jitter: metres per jitter octave, steps: which of STEPS run }`, any subset; what was used comes back as `tune`, and a tuned island IS cached under its own key (store.js), since the map page is where the numbers are chosen and /terrain-v3 is where they are judged.
  *
- * The biomes are classed on the raw field and are not reclassed after the drain, which moves a twentieth of the land by a few metres and would only shift their borders.
+ * The biomes are classed on the raw field and are not reclassed after the landforms and the drain reshape it: the landforms are the classes' own, and reclassing would only shift their borders.
  */
 export function generate({ seed, n = TEXELS, log = () => {}, jitter = null, tune = null }) {
   if (!Number.isInteger(seed)) throw new Error(`generate: seed must be an integer, got ${seed}`)
@@ -53,19 +55,24 @@ export function generate({ seed, n = TEXELS, log = () => {}, jitter = null, tune
   const tBiomes = now()
   log(`biomes         ${ms(tBiomes - tMacro)}  ${biomes.stats.polygons} polygons, ${biomes.stats.vertices} vertices, rebuilt grid agrees ${(biomes.stats.agree * 100).toFixed(2)}%`)
 
-  const hydro = steps.hydrology ? runHydrology(raw, n, cell, biomes.grid, seed, steps.cliffs) : noHydrology(raw)
+  const shaped = steps.landforms ? shapeLandforms(raw, n, cell, biomes.grid, seed) : { height: raw, stats: null }
+  const tShaped = now()
+  if (shaped.stats) log(`landforms      ${ms(tShaped - tBiomes)}  mean move ${shaped.stats.meanMove.map((m) => m.toFixed(1)).join('/')} m by class, ${shaped.stats.settledKm2.toFixed(2)} km2 of their hollows settled`)
+
+  const hydro = steps.hydrology ? runHydrology(shaped.height, n, cell, biomes.grid, seed, steps.cliffs) : noHydrology(shaped.height)
   const height = hydro.height
   const tHydro = now()
   const hs = hydro.stats
   const cl = hs.cliffs
   const ba = hs.basins
-  log(`hydrology      ${ms(tHydro - tBiomes)}  drained ${ba.drained} of ${ba.basins} basins in ${ms(ba.ms)} (kept ${ba.kept}, ${ba.lost} emptied by a dish, deepest kept ${ba.keptDeepest.toFixed(0)} m), ${ba.cuts} rim cuts over ${ba.roundMean.toFixed(1)} rounds mean (most ${ba.roundMax}, ${ba.stuck} stuck), ${ba.cutMean.toFixed(1)} m mean off ${ba.cutKm2.toFixed(2)} km2 (deepest ${ba.deepest.toFixed(0)} m), raised ${ba.raised}, ${ba.sweeps} sweeps re-draining ${ba.late} dug dips (left ${ba.left.toFixed(2)} m); tabled ${cl.km2.toFixed(2)} km2 in ${ms(cl.ms)}, ${cl.meanMove.toFixed(1)} m mean lift (most ${cl.maxMove.toFixed(0)} m); ${hs.puddles.km2.toFixed(2)} km2 left ponding ${hs.puddles.mean.toFixed(2)} m mean (deepest ${hs.puddles.deepest.toFixed(2)} m); ${hs.lakes.count} lakes of ${hs.lakes.candidates} (${hs.lakes.km2.toFixed(2)} km2, ${hs.lakes.vertices} shore vertices round ${hs.lakes.islands} islands, longest segment ${hs.lakes.spanMax.toFixed(1)} m, disagreeing with the flood over ${hs.lakes.offKm2.toFixed(4)} km2), ${hs.rivers.count} rivers ${hs.rivers.km.toFixed(1)} km, water ${hs.rivers.widthMean.toFixed(1)} m mean (widest ${hs.rivers.widthMax.toFixed(0)} m, mouth x${hs.rivers.flare.toFixed(2)} its own mean, banks wavering ${(hs.rivers.waver * 100).toFixed(1)}% up to ${(hs.rivers.waverMax * 100).toFixed(0)}%, sinuosity ${hs.rivers.sinuosity.toFixed(2)}, bends ${hs.rivers.bend.toFixed(1)} m mean off the descent line and ${hs.rivers.bendMax.toFixed(0)} m at the most)`)
+  log(`hydrology      ${ms(tHydro - tShaped)}  drained ${ba.drained} of ${ba.basins} basins in ${ms(ba.ms)} (kept ${ba.kept}, ${ba.lost} emptied by a dish, deepest kept ${ba.keptDeepest.toFixed(0)} m), ${ba.cuts} rim cuts over ${ba.roundMean.toFixed(1)} rounds mean (most ${ba.roundMax}, ${ba.stuck} stuck), ${ba.cutMean.toFixed(1)} m mean off ${ba.cutKm2.toFixed(2)} km2 (deepest ${ba.deepest.toFixed(0)} m), raised ${ba.raised}, ${ba.sweeps} sweeps re-draining ${ba.late} dug dips (left ${ba.left.toFixed(2)} m); tabled ${cl.km2.toFixed(2)} km2 in ${ms(cl.ms)}, ${cl.meanMove.toFixed(1)} m mean lift (most ${cl.maxMove.toFixed(0)} m); ${hs.puddles.km2.toFixed(2)} km2 left ponding ${hs.puddles.mean.toFixed(2)} m mean (deepest ${hs.puddles.deepest.toFixed(2)} m); ${hs.lakes.count} lakes of ${hs.lakes.candidates} (${hs.lakes.km2.toFixed(2)} km2, ${hs.lakes.vertices} shore vertices round ${hs.lakes.islands} islands, longest segment ${hs.lakes.spanMax.toFixed(1)} m, disagreeing with the flood over ${hs.lakes.offKm2.toFixed(4)} km2), ${hs.rivers.count} rivers ${hs.rivers.km.toFixed(1)} km, water ${hs.rivers.widthMean.toFixed(1)} m mean (widest ${hs.rivers.widthMax.toFixed(0)} m, mouth x${hs.rivers.flare.toFixed(2)} its own mean, banks wavering ${(hs.rivers.waver * 100).toFixed(1)}% up to ${(hs.rivers.waverMax * 100).toFixed(0)}%, sinuosity ${hs.rivers.sinuosity.toFixed(2)}, bends ${hs.rivers.bend.toFixed(1)} m mean off the descent line and ${hs.rivers.bendMax.toFixed(0)} m at the most)`)
 
   const stats = measure(height, n, cell, island, biomes.stats.landShare[0])
-  // The bowls are the raw field's: what the hydrology had to choose its lakes from and drain.
-  stats.bowls = bowls(raw, n, cell)
+  // The bowls are the shaped field's: what the hydrology had to choose its lakes from and drain.
+  stats.bowls = bowls(shaped.height, n, cell)
   stats.biomes = biomes.stats
   stats.hydrology = hs
+  stats.landforms = shaped.stats
   const tStats = now()
   log(`instruments    ${ms(tStats - tHydro)}  land ${(stats.landFraction * 100).toFixed(1)}%, summit ${stats.summit.h.toFixed(0)} m, ${stats.bowls.count} bowls`)
 

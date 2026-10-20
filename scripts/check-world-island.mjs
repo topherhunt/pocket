@@ -14,6 +14,8 @@ import { planWorld } from '../src/v2/layers/world-plan.js'
 import { generate } from '../src/v3/generate.js'
 import { FineJitter } from '../src/v3/fine.js'
 import { CoastDistance } from '../src/v3/coast.js'
+import { BiomeQuery } from '../src/v3/query.js'
+import { BIOMES } from '../src/v3/biomes.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -29,15 +31,19 @@ const field = new V2Height({ heightmap: hm, layers: new Layers(), seed: SEED, re
 field.setLayers(layers)
 const coast = new CoastDistance(a.height, a.n, a.cell)
 const ground = (x, z) => hm.sample(x, z)
+const biomes = new BiomeQuery(a.ground, a.n, a.cell)
+const biome = (x, z) => BIOMES[biomes.at(x, z)].id
 
 const t0 = performance.now()
-const { townPlan: { towns }, roadPlan, mouths, trailPlan, labyrinthPlan } = planWorld({ heightmap: hm, ground, field, surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, spawn: SPAWN, coast: (x, z) => coast.at(x, z) })
+const { townPlan: { towns }, roadPlan, mouths, trailPlan, labyrinthPlan } = planWorld({ heightmap: hm, ground, field, surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, spawn: SPAWN, coast: (x, z) => coast.at(x, z), biome })
 check(performance.now() - t0 < 6000, 'the plan lays in under 6 s', `${(performance.now() - t0).toFixed(0)} ms`)
 
-// --- towns (bible §2: villages within 1 km of the sea) ---
-check(towns.length >= 6, 'the island holds a ring of coastal towns', `${towns.length}`)
-const off = towns.map((t) => coast.at(t.x, t.z))
-check(off.every((d) => d <= TOWN.site.coastMax), `every town centre within ${TOWN.site.coastMax} m of the sea`, `furthest ${Math.max(...off).toFixed(0)} m`)
+// --- towns (bible §2: villages within 1 km of the sea, but the snow's) ---
+const [least, most] = TOWN.site.island.perBiome
+const perBiome = BIOMES.map((b) => [b.id, towns.filter((t) => biome(t.x, t.z) === b.id).length])
+check(perBiome.every(([, k]) => k >= least && k <= most), `every biome holds ${least} to ${most} towns`, perBiome.map(([id, k]) => `${id} ${k}`).join(', '))
+const off = towns.filter((t) => !TOWN.site.island.inland.includes(biome(t.x, t.z))).map((t) => coast.at(t.x, t.z))
+check(off.every((d) => d <= TOWN.site.coastMax), `every town centre but the inland biomes' within ${TOWN.site.coastMax} m of the sea`, `furthest ${Math.max(...off).toFixed(0)} m`)
 const quads = new Set(towns.map((t) => Math.floor(((Math.atan2(t.z, t.x) + Math.PI) / (2 * Math.PI)) * 4) % 4))
 check(quads.size === 4, 'towns stand on every side of the island', `${quads.size} of 4 quadrants`)
 

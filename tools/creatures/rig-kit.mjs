@@ -8,7 +8,7 @@
  *   trace  <id> --from x,y,z --to x,y,z [--n 5]   joint positions along the body tube between two surface points
  *   view   <id> [--bones] [--views side,top,front]  Blender renders with a grid, and the skeleton when --bones
  *   bind   <id>                      Blender: skin all three tiers to the skeleton -> work/<id>/rig-fixed.glb + rig-map.json
- *   clips  <id> [--sheet] [clip ...] build the clip list, print foot diagnostics, optional contact sheets
+ *   clips  <id> [--sheet [--view side|front|quarter|right]] [clip ...]  build the clip list, print foot diagnostics, optional contact sheets
  *   pack   <id>                      merge every anim-*.glb into work/<id>/rigged.glb for the review page
  *   all    <id> [--sheet]            bind + clips + pack
  *
@@ -22,7 +22,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readAccessor, readGlb, writeAccessor, writeGlb } from './apply-rig-edit.mjs'
-import { buildClip, clipList, renderSheet } from './anim/build.mjs'
+import { buildClip, clipList } from './anim/build.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const WORK = path.join(HERE, 'work')
@@ -30,7 +30,7 @@ const RIGS = path.join(HERE, 'rigs')
 const BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender'
 /** Concurrent Blender processes across every rig-kit caller; each binds in ~300-600 MB. */
 const BLENDER_SLOTS = 3
-const BLENDER_MB = 1400
+const BLENDER_MB = 1000
 /** Roughness for each gloss level in tools/creatures/gloss.json. */
 const GLOSS_ROUGHNESS = { 0: 1.0, 0.5: 0.55, 1: 0.3 }
 
@@ -98,11 +98,11 @@ function canonicalMesh(id, rig, tier = 0) {
 
 // --- frame ------------------------------------------------------------------
 
-/** Mean distance from each mirrored point to its nearest original point, on a hash grid. */
-function mirrorScore(pts, cell) {
+/** Mean distance from each mirrored sample point to its nearest mesh vertex, on a hash grid. */
+function mirrorScore(pts, all, cell) {
   const grid = new Map()
   const k = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`
-  for (const p of pts) { const kk = k(...p); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(p) }
+  for (const p of all) { const kk = k(...p); if (!grid.has(kk)) grid.set(kk, []); grid.get(kk).push(p) }
   let total = 0
   for (const [x, y, z] of pts) {
     const m = [x, y, -z]
@@ -119,17 +119,21 @@ function mirrorScore(pts, cell) {
 /** The yaw and shift that best put the mesh's mirror plane on z=0 with its long axis on x. Which end is the head is the caller's call. */
 function findFrame(id) {
   const { P, I } = loadPositions(tierFiles(id)[0].file)
-  const { V } = weld(P, I)
+  const { V, T } = weld(P, I)
   const pts = V.filter((_, i) => i % Math.max(1, Math.floor(V.length / 1500)) === 0)
+  // Mirrored vertices land between the mirror side's vertices on a 2000-triangle
+  // mesh, so they are scored against points spread over its surface instead.
+  const surface = T.flatMap(([a, b, c]) => [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5],
+    [2 / 3, 1 / 6, 1 / 6], [1 / 6, 2 / 3, 1 / 6], [1 / 6, 1 / 6, 2 / 3]].map(([u, v, w]) => [0, 1, 2].map((k) => V[a][k] * u + V[b][k] * v + V[c][k] * w)))
   const size = Math.max(...[0, 1, 2].map((k) => Math.max(...V.map((p) => p[k])) - Math.min(...V.map((p) => p[k]))))
-  const placed = (yaw, dz = 0) => {
+  const placed = (list, yaw, dz) => {
     const turn = rotY(yaw)
-    const q = pts.map((p) => { const [x, z] = turn(p[0], p[2]); return [x, p[1], z] })
-    const zs = q.map((p) => p[2])
+    const q = list.map((p) => { const [x, z] = turn(p[0], p[2]); return [x, p[1], z] })
+    const zs = V.map((p) => turn(p[0], p[2])[1])
     const mid = (Math.min(...zs) + Math.max(...zs)) / 2 + dz
-    return { q: q.map((p) => [p[0], p[1], p[2] - mid]), mid }
+    return q.map((p) => [p[0], p[1], p[2] - mid])
   }
-  const score = (yaw, dz = 0) => mirrorScore(placed(yaw, dz).q, size / 25)
+  const score = (yaw, dz = 0) => mirrorScore(placed(pts, yaw, dz), placed(surface, yaw, dz), size / 25)
   let best = { yaw: 0, s: Infinity, dz: 0 }
   for (let yaw = 0; yaw < 180; yaw += 4) { const s = score(yaw); if (s < best.s) best = { yaw, s, dz: 0 } }
   for (let yaw = best.yaw - 4; yaw <= best.yaw + 4; yaw += 0.5) {
@@ -274,8 +278,11 @@ export function expandRig(rig) {
   }
   for (const j of joints) if (j.parent && !names.has(j.parent)) throw new Error(`joint ${j.name} has parent ${j.parent}, which is not a joint`)
   if (joints.filter((j) => !j.parent).length !== 1) throw new Error('a rig needs exactly one root joint (parent null)')
-  const pairs = (list = [], rightId) => list.flatMap((g) => (g.mirror
-    ? [g, { ...g, id: g.mirror, mirror: undefined, chain: g.chain.map(R), ...(g.side ? { side: -g.side } : {}), ...(g.toe ? { toe: R(g.toe) } : {}), ...(g.give ? { give: Object.fromEntries(Object.entries(g.give).map(([k, v]) => [R(k), v])) } : {}) }]
+  const mirrored = (v) => (typeof v === 'string' ? R(v)
+    : Array.isArray(v) ? v.map(mirrored)
+      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [R(k), mirrored(x)])) : v)
+  const pairs = (list = []) => list.flatMap(({ mirror, ...g }) => (mirror
+    ? [g, { ...mirrored(g), id: mirror, ...(g.side ? { side: -g.side } : {}), ...(g.hingeAxis ? { hingeAxis: g.hingeAxis } : {}) }]
     : [g]))
   const out = { ...rig, joints, legs: pairs(rig.legs), wings: pairs(rig.wings), arms: pairs(rig.arms) }
   for (const g of ['spine', 'head', 'tail']) for (const n of out[g] ?? []) if (!names.has(n)) throw new Error(`${g} names ${n}, which is not a joint`)
@@ -306,11 +313,11 @@ function boneTails(rig) {
 const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
 
 /**
- * Run Blender under a machine-wide slot: at most BLENDER_SLOTS at once across
- * every rig-kit process, and each one killed if it passes BLENDER_MB. Fanned-out
+ * Run a Blender script under a machine-wide slot: at most BLENDER_SLOTS at once
+ * across every rig-kit process, each killed if it passes BLENDER_MB. Fanned-out
  * agents each call this, and nothing else keeps their total under the memory cap.
  */
-function runBlender(args) {
+export function runBlender(script, args) {
   const lockRoot = path.join(WORK, '.blender-slots')
   fs.mkdirSync(lockRoot, { recursive: true })
   let slot = null
@@ -319,8 +326,9 @@ function runBlender(args) {
     for (let i = 0; i < BLENDER_SLOTS && slot === null; i++) {
       const dir = path.join(lockRoot, `slot-${i}`)
       try { fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'pid'), String(process.pid)); slot = dir } catch {
-        const pid = Number(fs.existsSync(path.join(dir, 'pid')) ? fs.readFileSync(path.join(dir, 'pid'), 'utf8') : 0)
-        const age = Date.now() - fs.statSync(dir).mtimeMs
+        const pidFile = path.join(dir, 'pid')
+        const pid = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0
+        const age = fs.existsSync(dir) ? Date.now() - fs.statSync(dir).mtimeMs : 0
         if ((pid && !alive(pid)) || (!pid && age > 10000)) fs.rmSync(dir, { recursive: true, force: true })
       }
     }
@@ -329,17 +337,20 @@ function runBlender(args) {
       execFileSync('sleep', ['1'])
     }
   }
+  const watch = `"$0" "$@" & p=$!
+    while kill -0 $p 2>/dev/null; do r=$(ps -o rss= -p $p | awk '{print int($1/1024)}'); if [ -n "$r" ] && [ "$r" -gt ${BLENDER_MB} ]; then kill -9 $p; echo "rig-kit: Blender passed ${BLENDER_MB} MB, killed" >&2; exit 9; fi; sleep 0.3; done; wait $p`
   try {
-    const script = `ulimit -v ${BLENDER_MB * 1024 * 4}; "$0" "$@" & p=$!; peak=0
-      while kill -0 $p 2>/dev/null; do r=$(ps -o rss= -p $p | awk '{print int($1/1024)}'); [ -n "$r" ] && [ "$r" -gt ${BLENDER_MB} ] && { kill -9 $p; echo "rig-kit: Blender passed ${BLENDER_MB} MB, killed" >&2; exit 9; }; sleep 0.3; done; wait $p`
-    return execFileSync('/bin/sh', ['-c', script, BLENDER, '--background', '--factory-startup', '--python', path.join(HERE, 'rig-kit.py'), '--', ...args],
+    return execFileSync('/bin/sh', ['-c', watch, BLENDER, '--background', '--factory-startup', '--python', script, '--', ...args],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 })
   } catch (e) {
-    throw new Error(`Blender failed: ${(e.stderr || '').split('\n').filter((l) => /Error|error|rig-kit/.test(l)).slice(-8).join('\n') || e.message}`)
+    const said = `${e.stdout ?? ''}\n${e.stderr ?? ''}`.split('\n').filter((l) => /Error|error|rig-kit|Traceback|line \d+/.test(l))
+    throw new Error(`Blender failed: ${said.slice(-10).join('\n') || e.message}`)
   } finally {
     fs.rmSync(slot, { recursive: true, force: true })
   }
 }
+const KIT_PY = path.join(HERE, 'rig-kit.py')
+const SHEET_PY = path.join(HERE, 'anim', 'sheet.py')
 
 /** Write each tier, moved into the canonical frame, to work/<id>/rigkit/tier-<tris>.glb. */
 function canonicalTiers(id, rig) {
@@ -376,7 +387,8 @@ function view(id, { bones, views }) {
     fs.writeFileSync(jf, JSON.stringify(boneTails(expandRig(rig))))
     args.push('--bones', jf)
   }
-  runBlender(args)
+  const out = runBlender(KIT_PY, args)
+  for (const l of out.split('\n').filter((x) => x.startsWith('rig-kit: view'))) console.log(l.replace('rig-kit: view ', ''))
   for (const v of views.split(',')) console.log(path.join(dir, `view-${v}.png`))
 }
 
@@ -438,7 +450,7 @@ function bind(id) {
   const dir = path.join(WORK, id)
   const jf = path.join(dir, 'rigkit', 'bones.json')
   fs.writeFileSync(jf, JSON.stringify(boneTails(rig)))
-  const out = runBlender(['bind', '--tiers', tiers.map((t) => `${t.tris}=${t.file}`).join(','), '--bones', jf,
+  const out = runBlender(KIT_PY, ['bind', '--tiers', tiers.map((t) => `${t.tris}=${t.file}`).join(','), '--bones', jf,
     '--roughness', String(glossOf(id)), '--out', path.join(dir, 'rig-fixed.glb')])
   fs.writeFileSync(path.join(dir, 'rig-map.json'), JSON.stringify(map, null, 2))
   for (const l of out.split('\n').filter((x) => x.startsWith('rig-kit:'))) console.log(l)
@@ -449,9 +461,20 @@ function bind(id) {
 
 const mm = (v) => `${(v * 1000).toFixed(1)}mm`
 
-function clips(id, { sheet, only }) {
-  const map = JSON.parse(fs.readFileSync(path.join(WORK, id, 'rig-map.json'), 'utf8'))
-  const names = only.length ? only : clipList(map)
+/** Rewrite rig-map.json from rigs/<id>.json so clip edits apply without a rebind; joint edits still need one. */
+function refreshMap(id) {
+  const rig = expandRig(readRig(id))
+  const bound = fs.readFileSync(path.join(WORK, id, 'rigkit', 'bones.json'), 'utf8')
+  if (JSON.stringify(boneTails(rig)) !== bound) throw new Error(`rigs/${id}.json joints changed since the last bind -- run: rig-kit.mjs all ${id}`)
+  const map = rigMap(rig)
+  fs.writeFileSync(path.join(WORK, id, 'rig-map.json'), JSON.stringify(map, null, 2))
+  return map
+}
+
+function clips(id, { sheets, only, view = 'side' }) {
+  const map = refreshMap(id)
+  const listed = clipList(map)
+  const names = only.length ? only.map((n) => listed.find((l) => l.split('/').at(-1) === n) ?? n) : listed
   if (!names.length) throw new Error(`rigs/${id}.json lists no clips`)
   let bad = 0
   for (const name of names) {
@@ -460,18 +483,19 @@ function clips(id, { sheet, only }) {
     const warn = [stats.stanceSlide > slideCap && 'SLIDE', stats.penetration > 0.004 && 'SINK', stats.loopGap > 1e-3 && spec.loops !== false && 'NO-LOOP'].filter(Boolean)
     if (warn.length) bad++
     console.log(`${base.padEnd(12)} slide ${mm(stats.stanceSlide)}  sink ${mm(stats.penetration)}  float ${mm(stats.stanceFloat)}  ik ${mm(stats.ikStance)}/${mm(stats.ikSwing)}  loop ${(stats.loopGap * 180 / Math.PI).toFixed(2)}deg ${warn.join(' ')}`)
-    if (sheet) console.log(`             sheet ${renderSheet(id, base, 'side', 8, runBlenderSheet)}`)
+    if (sheets) console.log(`             sheet ${sheet(id, base, view)}`)
   }
   return bad
 }
 
-/** Contact sheets go through the same slot and memory cap as every other Blender run. */
-function runBlenderSheet(args) {
-  const lockRoot = path.join(WORK, '.blender-slots')
-  fs.mkdirSync(lockRoot, { recursive: true })
-  return runBlenderRaw(args)
+/** A contact sheet per clip, through the same slot and memory cap as every Blender run. */
+function sheet(id, name, view) {
+  const dir = path.join(WORK, id)
+  const out = path.join(dir, 'sheets', `${name}-${view}.png`)
+  fs.mkdirSync(path.dirname(out), { recursive: true })
+  runBlender(SHEET_PY, ['--in', path.join(dir, `anim-${name}.glb`), '--out', out, '--forward', '1', '0', '--ground', '0', '--frames', '8', '--view', view])
+  return out
 }
-let runBlenderRaw = null
 
 /** One GLB with the rig and every built clip, for the review page. */
 function pack(id) {
@@ -515,6 +539,21 @@ function pack(id) {
   json.buffers[0].byteLength = out.length
   writeGlb(path.join(dir, 'rigged.glb'), json, out)
   console.log(`rigged.glb: ${names.length} clips (${names.join(', ')}), ${Math.round(out.length / 1024)} KB`)
+  writeIndex()
+}
+
+/** work/batch-rig.json, what the review page reads: every packed creature's tiers and clips. Rebuilt whole by each pack, so concurrent packs cannot drop each other's entries. */
+function writeIndex() {
+  const index = {}
+  for (const id of fs.readdirSync(WORK).sort()) {
+    const file = path.join(WORK, id, 'rigged.glb')
+    if (!fs.existsSync(file)) continue
+    const { json } = readGlb(file)
+    index[id] = { tiers: json.meshes.map((m) => Number(m.name.replace('tier', ''))).sort((a, b) => b - a), clips: json.animations.map((a) => a.name) }
+  }
+  const tmp = path.join(WORK, `.batch-rig-${process.pid}.json`)
+  fs.writeFileSync(tmp, `${JSON.stringify(index, null, 1)}\n`)
+  fs.renameSync(tmp, path.join(WORK, 'batch-rig.json'))
 }
 
 // --- main -------------------------------------------------------------------
@@ -525,11 +564,10 @@ function main() {
   const val = (n, d) => (rest.includes(`--${n}`) ? rest[rest.indexOf(`--${n}`) + 1] : d)
   const vec = (n) => val(n).split(',').map(Number)
   if (!cmd || !id) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]); process.exit(1) }
-  runBlenderRaw = runBlender
   if (cmd === 'frame') {
     const found = findFrame(id)
     if (flag('flip')) { found.yaw = r4((found.yaw + 180) % 360); found.shift = [-found.shift[0], found.shift[1], -found.shift[2]] }
-    console.log(`${id}: yaw ${found.yaw}, shift ${found.shift.join(',')}, mirror misfit ${found.symmetry} (0 is perfectly symmetric; above ~0.02 the plane is a guess)`)
+    console.log(`${id}: yaw ${found.yaw}, shift ${found.shift.join(',')}, mirror misfit ${found.symmetry} (mean mirror gap as a fraction of size: ~0.03 is a normal lumpy mesh, above ~0.06 suspect the plane)`)
     if (flag('write')) {
       const rig = fs.existsSync(rigFileOf(id)) ? readRig(id) : { id, plan: null, joints: [], clips: [] }
       rig.frame = { yaw: found.yaw, shift: found.shift }
@@ -540,11 +578,14 @@ function main() {
   else if (cmd === 'trace') trace(id, vec('from'), vec('to'), Number(val('n', 5)))
   else if (cmd === 'view') view(id, { bones: flag('bones'), views: val('views', 'side,top,front') })
   else if (cmd === 'bind') bind(id)
-  else if (cmd === 'clips') process.exitCode = clips(id, { sheet: flag('sheet'), only: rest.filter((a) => !a.startsWith('--')) }) ? 1 : 0
+  else if (cmd === 'clips') {
+    const view = val('view', 'side')
+    process.exitCode = clips(id, { sheets: flag('sheet'), view, only: rest.filter((a) => !a.startsWith('--') && a !== view) }) ? 1 : 0
+  }
   else if (cmd === 'pack') pack(id)
   else if (cmd === 'all') {
     bind(id)
-    const bad = clips(id, { sheet: flag('sheet'), only: [] })
+    const bad = clips(id, { sheets: flag('sheet'), only: [] })
     pack(id)
     if (bad) { console.log(`${bad} clip(s) flagged above`); process.exitCode = 1 }
   } else throw new Error(`unknown command ${cmd}`)

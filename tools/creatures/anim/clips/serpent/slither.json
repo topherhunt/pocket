@@ -1,0 +1,15 @@
+{
+  "note": "Lateral undulation in place: a full travelling wave down the body (tailLag times the body's joint count should come to about one cycle, so a 6-joint body wants ~1.0). The head yaws against the wave's first bend so it holds its heading while the body swings behind it.",
+  "duration": 1.4,
+  "samples": 32,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "tailSway": 1.6,
+  "tailLag": 1.0,
+  "headPitch": -0.06,
+  "headYaw": 0.3,
+  "headYawPhase": 3.1416
+}

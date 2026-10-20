@@ -1,0 +1,19 @@
+{
+  "note": "Cruising: a carangiform beat, the head nearly still and the swing growing toward the tail, which a constant per-joint bend with a lag gives by itself because each joint carries the bends ahead of it. The head yaws against the beat.",
+  "duration": 0.9,
+  "samples": 30,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "bodySway": 0.01,
+  "tailSway": 0.9,
+  "tailLag": 0.6,
+  "headYaw": 0.12,
+  "headYawPhase": 3.1416,
+  "wingSweep": -0.4,
+  "wingBeat": 0.15,
+  "wingFreq": 2
+}

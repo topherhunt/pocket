@@ -539,7 +539,11 @@ JITTER.amps.forEach((amp, k) => {
       rebuild()
     }, elRungs)
 })
-addSwitch('hydrology', 'hydrology', 'The whole of step D: the drain, the cliffs, the lakes, the route and the rivers. Off, the field is the cone and its octaves as rasterised, and the document holds nothing but the sea.', steps.hydrology, (on) => {
+addSwitch('landforms', 'landforms', 'Step C2 (landforms.js): swamp flats and braids, canyon mesas and slots, jungle tower hills and gorges, snow aretes and cirques. Off, every biome keeps the rasterised field.', steps.landforms, (on) => {
+  steps.landforms = on
+  rebuild()
+})
+addSwitch('hydrology', 'hydrology', 'The whole of step D: the drain, the cliffs, the lakes, the route and the rivers. Off, the field is the cone and its octaves as rasterised (and shaped, if landforms is on), and the document holds nothing but the sea.', steps.hydrology, (on) => {
   steps.hydrology = on
   rebuild()
 })

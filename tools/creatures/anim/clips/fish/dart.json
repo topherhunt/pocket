@@ -1,0 +1,12 @@
+{
+  "kind": "pose",
+  "note": "A startle: the body snaps into a C, flicks back the other way hard, and settles. Pectorals (`wings`) slap flat against the flanks for the burst.",
+  "samples": 30,
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.12, "pose": { "head": { "yaw": 0.35 }, "tail": { "yaw": 1.3 }, "wings": { "sweep": -0.8 } } },
+    { "t": 0.28, "pose": { "head": { "yaw": -0.25 }, "tail": { "yaw": -1.1 }, "root": { "fore": 0.15 }, "wings": { "sweep": -0.8 } } },
+    { "t": 0.45, "pose": { "tail": { "yaw": 0.5 }, "root": { "fore": 0.1 } } },
+    { "t": 0.9, "pose": {} }
+  ]
+}

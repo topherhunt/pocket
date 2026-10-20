@@ -51,7 +51,7 @@ import { readGlb, writeGlb } from '../tools/creatures/apply-rig-edit.mjs'
 import { bakeClip, readClip } from '../tools/creatures/anim/bake.mjs'
 import { bend, diagnose, footAt, limbSetup, poser, solveClip, solveLimb } from '../tools/creatures/anim/gait.mjs'
 import { poseClip } from '../tools/creatures/anim/pose.mjs'
-import { buildClip, clipNames, planOf, plans, readSpec } from '../tools/creatures/anim/build.mjs'
+import { baseName, buildClip, clipList, clipNames, plans, readSpec, tunedSpec } from '../tools/creatures/anim/build.mjs'
 import { loadSkeleton, dot, len, sub } from '../tools/creatures/anim/skeleton.mjs'
 import { buildRigMap, readRigMap, workDir } from '../tools/creatures/anim/rig-map.mjs'
 
@@ -228,7 +228,20 @@ const HUMAN_MAP = {
   ],
 }
 
-const FIXTURES = { quadruped: MAP, wyvern: WYVERN_MAP, spider: SPIDER_MAP, insect: INSECT_MAP, human: HUMAN_MAP, bird: BIRD_MAP }
+// The legless plans read the same skeleton with no legs named, so its legs hang
+// inert: a serpent or fish roots behind the head and swims its tail chain, a
+// flyer beats the wings, a floater trails the tail, a stalk sways its spine.
+const LEGLESS = { ...MAP, legs: [], spine: [] }
+const SERPENT_MAP = { ...LEGLESS, plan: 'serpent' }
+const FISH_MAP = { ...LEGLESS, plan: 'fish', wings: WYVERN_MAP.wings }
+const FLYER_MAP = { ...LEGLESS, plan: 'flyer', wings: WYVERN_MAP.wings }
+const FLOATER_MAP = { ...LEGLESS, plan: 'floater', wings: WYVERN_MAP.wings }
+const STALK_MAP = { ...LEGLESS, plan: 'stalk', spine: MAP.spine, tail: [], wings: WYVERN_MAP.wings }
+
+const FIXTURES = {
+  quadruped: MAP, wyvern: WYVERN_MAP, spider: SPIDER_MAP, insect: INSECT_MAP, human: HUMAN_MAP, bird: BIRD_MAP,
+  serpent: SERPENT_MAP, fish: FISH_MAP, flyer: FLYER_MAP, floater: FLOATER_MAP, stalk: STALK_MAP,
+}
 
 /** The handle groups a pose key may name -- and so the ones `scale` may dial. */
 const GROUPS = new Set(['root', 'spine', 'head', 'tail', 'wings', 'arms', 'legs'])
@@ -748,7 +761,8 @@ console.log('\nrigged creatures on disk')
     // does not exist -- or at a handle group that does not -- changes nothing
     // and says nothing. The animal reads as untuned and the map looks tuned.
     const map = readRigMap(id)
-    const known = new Set(clipNames(planOf(map)))
+    const names = clipList(map)
+    const known = new Set(names.map(baseName))
     const stray = Object.entries(map.clipTweaks ?? {}).flatMap(([clip, tweak]) => [
       ...(known.has(clip) ? [] : [`no clip "${clip}"`]),
       ...Object.keys(tweak.scale ?? {}).filter((g) => !GROUPS.has(g)).map((g) => `${clip}.scale has no group "${g}"`),
@@ -759,14 +773,14 @@ console.log('\nrigged creatures on disk')
     // agree on the hand-off pose, but a `scale` or `limits` tweak on one and not
     // the other moves that pose on this body alone, and the seam pops on the
     // animal while every shared spec still checks out.
-    const drift = clipNames(planOf(map)).flatMap((name) => {
-      const to = readSpec(name, planOf(map)).chainsTo
-      const mine = (map.clipTweaks ?? {})[name], theirs = (map.clipTweaks ?? {})[to]
+    const drift = names.flatMap((name) => {
+      const to = tunedSpec(name, map).chainsTo
+      const mine = (map.clipTweaks ?? {})[baseName(name)], theirs = (map.clipTweaks ?? {})[to]
       return !to || samePose(mine, theirs) ? [] : [`${name} ${stable(mine)} but ${to} ${stable(theirs)}`]
     })
     check(drift.length === 0, `${id} tunes chained clips alike`, drift.join('; '))
 
-    for (const name of clipNames(planOf(map))) {
+    for (const name of names) {
       const { spec, stats } = buildClip(id, name)
       // A pose clip may deliberately reposition a foot -- a sit scoots the hind
       // paws forward as the animal folds -- so its feet are allowed to travel.

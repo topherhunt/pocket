@@ -10,8 +10,8 @@ import { DEFAULT_ROAD_FEATHER } from './paths.js'
 import { townBearings } from './town-links.js'
 
 export const TOWN = {
-  // About one town per `tile`, the best-scoring site in each, then the best remaining below the snow up to `target`. A site above the snow is kept with chance `snowKeep`. Score: water within `water` metres (times `waterWeight`: flat sites by water are rare on this map), a cliff (ground ramping through the `cliff.slope` range) within `cliff.r`, a sunk valley, less unevenness.
-  site: { grid: 40, slope: 0.2, flatR: 50, flatMax: 12, valleyR: 400, disc: 45, spacing: 512, tile: 1000, target: 64, snowKeep: 0.35, edge: 300, keepClear: 150, water: [30, 60, 100, 150, 220], waterWeight: 1.5, cliff: { r: [60, 120, 180], slope: [1.2, 2.4] }, coastMax: 1000 },
+  // About one town per `tile`, the best-scoring site in each, then the best remaining below the snow up to `target`. A site above the snow is kept with chance `snowKeep`. On the island (`island`) each biome takes `perBiome` [least, most] towns instead, `inland` biomes are exempt from `coastMax`, a biome short of its least at the first of the `flatMax` caps takes rougher sites under the next, its flat ground being too scarce at the v2 cap, and a town of `hamlet` buildings stands where TOWN.count[0] will not fit. Score: water within `water` metres (times `waterWeight`: flat sites by water are rare on this map), a cliff (ground ramping through the `cliff.slope` range) within `cliff.r`, a sunk valley, less unevenness.
+  site: { grid: 40, slope: 0.2, flatR: 50, flatMax: 12, valleyR: 400, disc: 45, spacing: 512, tile: 1000, target: 64, snowKeep: 0.35, edge: 300, keepClear: 150, water: [30, 60, 100, 150, 220], waterWeight: 1.5, cliff: { r: [60, 120, 180], slope: [1.2, 2.4] }, coastMax: 1000, island: { perBiome: [2, 3], inland: ['snow'], flatMax: [18, 24, 30], hamlet: 5 } },
   // The import mirror-extends the source past |z| = 3492 (config.js), so towns keep to the real map.
   realZ: 3492,
   count: [8, 25],
@@ -40,9 +40,13 @@ function meander(rand, waves) {
   return (s) => parts.reduce((o, p) => o + p.a * Math.sin(p.w * s + p.ph), 0)
 }
 
-const WALLS_BY_PRESTIGE = ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry']
-// No pantile: a red Mediterranean tile does not belong on the forest coast (pocket/architecture/styles.md).
-const ROOFS_BY_PRESTIGE = ['thatch', 'shake', 'slate']
+// A town's biome sets its houses' style (pocket/architecture/styles.md): wall and roof ladders humblest first, the roster's longhouse share, and what planBuilding is told. No pantile anywhere yet: a red Mediterranean tile does not belong on the forest coast. Snow's inn is stave, an inn never being log. Biomes whose style is not built yet take the forest's.
+const FOREST = { walls: ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry'], roofs: ['thatch', 'shake', 'slate'], longhouses: 0.12, plan: {} }
+const REGIONS = {
+  forest: FOREST,
+  snow: { walls: ['log', 'stave'], roofs: ['shake'], longhouses: 0.25, plan: { tweak: { pitchScale: 1.25 }, finials: true } },
+  swamp: FOREST, jungle: FOREST, canyon: FOREST, desert: FOREST,
+}
 // The road swell (paths.js SWELL) can narrow a way to 0.8 of its width.
 const SWELL_MIN = 0.8
 // paths.js DEFAULT_ROAD_FEATHER, which the clearing's rings take.
@@ -50,8 +54,8 @@ const RING_FEATHER = 8
 export const TREAD = 0.3
 export const RISER = 0.19
 
-// Siting candidates, best first: dry, on ground flat across flatR, clear of rivers and roads across disc, within coastMax of the sea when `coast` is given (bible §2), scored as TOWN.site says. `snow` marks one above the snow line.
-function candidates(ground, layers, keepClear, coast) {
+// Siting candidates, best first: dry, on ground flat across flatR, clear of rivers and roads across disc, within coastMax of the sea when `coast` is given unless its `biome` is inland (bible §2), scored as TOWN.site says. `snow` marks one above the snow line.
+function candidates(ground, layers, keepClear, coast, biome) {
   const S = TOWN.site
   const snowBase = layers.snow.base
   const wetAt = (x, z, h) => {
@@ -63,12 +67,14 @@ function candidates(ground, layers, keepClear, coast) {
     return level === null || h > level + 3
   }
   const slopeAt = (x, z) => Math.hypot(ground(x + 4, z) - ground(x - 4, z), ground(x, z + 4) - ground(x, z - 4)) / 8
+  const flatMax = biome ? S.island.flatMax.at(-1) : S.flatMax
   const out = []
   const zMax = TOWN.realZ - S.edge
   const xMax = WORLD_HALF - S.edge
   for (let z = -zMax; z <= zMax; z += S.grid) {
     for (let x = -xMax; x <= xMax; x += S.grid) {
-      if (coast && coast(x, z) > S.coastMax) continue
+      const b = biome ? biome(x, z) : null
+      if (coast && coast(x, z) > S.coastMax && !S.island.inland.includes(b)) continue
       const h0 = ground(x, z)
       if (!dry(x, z, h0)) continue
       if (Math.hypot(ground(x + 8, z) - ground(x - 8, z), ground(x, z + 8) - ground(x, z - 8)) / 16 > S.slope) continue
@@ -83,7 +89,7 @@ function candidates(ground, layers, keepClear, coast) {
           if (h > hi) hi = h
         }
       }
-      if (hi - lo > S.flatMax) continue
+      if (hi - lo > flatMax) continue
       // The grid barely touches the rim, where a valley's walls start.
       for (let k = 0; k < 24; k++) {
         const h = ground(x + Math.cos((k / 24) * Math.PI * 2) * S.flatR, z + Math.sin((k / 24) * Math.PI * 2) * S.flatR)
@@ -91,7 +97,7 @@ function candidates(ground, layers, keepClear, coast) {
         if (h > hi) hi = h
       }
       const range = hi - lo
-      if (range > S.flatMax) continue
+      if (range > flatMax) continue
       let clear = true
       for (let k = 0; k < 12 && clear; k++) {
         const a = (k / 12) * Math.PI * 2
@@ -128,7 +134,7 @@ function candidates(ground, layers, keepClear, coast) {
         for (let k = 0; k < 12; k++) steep = Math.max(steep, slopeAt(x + Math.cos((k / 12) * Math.PI * 2) * r, z + Math.sin((k / 12) * Math.PI * 2) * r))
       }
       const cliff = Math.min(1, Math.max(0, (steep - S.cliff.slope[0]) / (S.cliff.slope[1] - S.cliff.slope[0])))
-      out.push({ x, z, snow: h0 > snowBase, score: water * S.waterWeight + cliff + valley * 0.5 - range / 8 })
+      out.push({ x, z, biome: b, range, snow: h0 > snowBase, score: water * S.waterWeight + cliff + valley * 0.5 - range / 8 })
     }
   }
   return out.sort((a, b) => b.score - a.score || a.x - b.x || a.z - b.z)
@@ -254,9 +260,9 @@ function planPosts({ cx, cz, clearingR, buildings, works, roads, paths, ground, 
 const GRANDEUR = ['inn', 'longhouse', 'cottage', 'hut']
 
 // The kinds a town of n buildings holds, most prestigious first.
-function roster(n) {
+function roster(n, share) {
   const inns = n >= 22 ? 2 : n >= 10 ? 1 : 0
-  const longhouses = Math.round(n * 0.12)
+  const longhouses = Math.round(n * share)
   const cottages = Math.round(n * 0.45)
   const huts = n - inns - longhouses - cottages
   return [...Array(inns).fill('inn'), ...Array(longhouses).fill('longhouse'), ...Array(cottages).fill('cottage'), ...Array(huts).fill('hut')]
@@ -290,7 +296,9 @@ function planBox(plan) {
 function layoutTown(site, index, all, ctx) {
   // Heights come from the live surface, so a building's plinth and the ways meet the ground as drawn.
   const { surface: ground, layers, seed } = ctx
-  const rand = mulberry32(hash32(seed, 7717, Math.round(site.x), Math.round(site.z)))
+  const region = REGIONS[site.biome ?? 'forest']
+  if (!region) throw new Error(`layoutTown: no style for biome ${site.biome}`)
+  const rand =mulberry32(hash32(seed, 7717, Math.round(site.x), Math.round(site.z)))
   const id = `town${index}`
   const cx = site.x
   const cz = site.z
@@ -452,7 +460,7 @@ function layoutTown(site, index, all, ctx) {
   const hitsWay = (way, box, pad) => way.some((p, i) => i > 0 && segmentHitsBox(box, way[i - 1][0], way[i - 1][1], p[0], p[1], pad))
 
   const n = TOWN.count[0] + Math.floor(rand() * (TOWN.count[1] - TOWN.count[0] + 1))
-  const kinds = roster(n)
+  const kinds = roster(n, region.longhouses)
   const buildings = []
   // Every work's footprint (TRADES): the smithy, fields, sheds and woodpiles, kept clear like the buildings'.
   const works = []
@@ -541,8 +549,8 @@ function layoutTown(site, index, all, ctx) {
   }
   const planFor = (kind, k, roof = null) => {
     const p = 1 - k / Math.max(1, kinds.length - 1) + (rand() - 0.5) * 0.3
-    const style = byPrestige(KINDS[kind].styles, WALLS_BY_PRESTIGE, p)
-    const plan = planBuilding({ seed: hash32(seed, index, k, 31), kind, style, roof: roof ?? byPrestige(KINDS[kind].roofs, ROOFS_BY_PRESTIGE, p) })
+    const style = byPrestige(KINDS[kind].styles, region.walls, p)
+    const plan = planBuilding({ ...region.plan, seed: hash32(seed, index, k, 31), kind, style, roof: roof ?? byPrestige(KINDS[kind].roofs, region.roofs, p) })
     // The household's means, 0 poorest to 1 richest, that furnishes its inside (design/40-house-wealth.md).
     plan.wealth = Math.min(1, Math.max(0, p))
     return plan
@@ -609,7 +617,7 @@ function layoutTown(site, index, all, ctx) {
   }
   const farms = []
   for (const k of farmKs) {
-    const plan = planFor('hut', k, 'thatch')
+    const plan = planFor('hut', k, region.roofs[0])
     const outline = fieldOutline(rand)
     const side = rand() < 0.5 ? 1 : -1
     const ring = rMax + FM.out
@@ -722,13 +730,9 @@ export function townsOccupyAt(towns, x, z, pad) {
   return false
 }
 
-// `ground` is the raw heightmap (Heightmap.sample), which the siting reads; `surface` is the live field before the towns' own roads (V2Height.heightAt with the authored layers), which the layout seats buildings and ways on. Both are the same on every client. `keepClear` is [{x, z, r}] the towns stay TOWN.site.keepClear metres further from (the spawn). `coast` is the island's signed coast distance (src/v3/coast.js `CoastDistance.at`), or null on the v2 map, which has no coast query. Returns { towns, records }, the records ready for Layers.addGenerated.
-export function planTowns({ ground, surface, layers, seed, keepClear = [], coast = null }) {
+// Each tile's best, in score order (the candidates come sorted, so a tile's first is its best), then the best remaining below the snow up to TOWN.site.target.
+function siteByTile(cands, sites, spaced, seed) {
   const S = TOWN.site
-  const cands = candidates(ground, layers, keepClear, coast)
-  const sites = []
-  const spaced = (c) => sites.every((s) => Math.hypot(s.x - c.x, s.z - c.z) >= S.spacing)
-  // Each tile's best, in score order (the candidates come sorted, so a tile's first is its best).
   const tiles = new Map()
   for (const c of cands) {
     const key = `${Math.floor(c.x / S.tile)},${Math.floor(c.z / S.tile)}`
@@ -742,12 +746,46 @@ export function planTowns({ ground, surface, layers, seed, keepClear = [], coast
     if (sites.length >= S.target) break
     if (!c.snow && spaced(c)) sites.push(c)
   }
-  const bearings = townBearings({ sites, ground, surface, layers, zMax: TOWN.realZ - 60, apart: (TOWN.road.apart * Math.PI) / 180 })
-  sites.forEach((s, i) => (s.bearings = bearings[i]))
-  const towns = []
-  for (let i = 0; i < sites.length; i++) {
-    const t = layoutTown(sites[i], towns.length, sites, { surface, layers, seed })
-    if (t.buildings.length >= TOWN.count[0]) towns.push(t)
+}
+
+// Each biome's best up to its least, under each flatMax cap in turn, then each tile's best under the first cap while its biome is under its most, so the towns spread over the island and not only its best biome.
+function siteByBiome(cands, sites, spaced) {
+  const S = TOWN.site
+  const { perBiome: [least, most], flatMax } = S.island
+  const count = new Map()
+  const take = (c) => { sites.push(c); count.set(c.biome, (count.get(c.biome) ?? 0) + 1) }
+  for (const cap of flatMax) for (const c of cands) if (c.range <= cap && (count.get(c.biome) ?? 0) < least && spaced(c)) take(c)
+  const tiles = new Set()
+  for (const c of cands) {
+    if (c.range > flatMax[0]) continue
+    const key = `${Math.floor(c.x / S.tile)},${Math.floor(c.z / S.tile)}`
+    if (tiles.has(key)) continue
+    tiles.add(key)
+    if ((count.get(c.biome) ?? 0) < most && spaced(c)) take(c)
   }
-  return { towns, records: towns.flatMap((t) => t.records) }
+}
+
+// `ground` is the raw heightmap (Heightmap.sample), which the siting reads; `surface` is the live field before the towns' own roads (V2Height.heightAt with the authored layers), which the layout seats buildings and ways on. Both are the same on every client. `keepClear` is [{x, z, r}] the towns stay TOWN.site.keepClear metres further from (the spawn). `coast` is the island's signed coast distance (src/v3/coast.js `CoastDistance.at`) and `biome` its biome id at a point (src/v3/query.js), both null on the v2 map. Returns { towns, records }, the records ready for Layers.addGenerated.
+export function planTowns({ ground, surface, layers, seed, keepClear = [], coast = null, biome = null }) {
+  const S = TOWN.site
+  let cands = candidates(ground, layers, keepClear, coast, biome)
+  // A site whose layout holds under TOWN.count[0] buildings (the island's hamlet) is dropped; on the island it leaves the candidates and the siting reruns, so its biome takes its next site instead.
+  const least = biome ? S.island.hamlet : TOWN.count[0]
+  for (;;) {
+    const sites = []
+    const spaced = (c) => sites.every((s) => Math.hypot(s.x - c.x, s.z - c.z) >= S.spacing)
+    if (biome) siteByBiome(cands, sites, spaced)
+    else siteByTile(cands, sites, spaced, seed)
+    const bearings = townBearings({ sites, ground, surface, layers, zMax: TOWN.realZ - 60, apart: (TOWN.road.apart * Math.PI) / 180 })
+    sites.forEach((s, i) => (s.bearings = bearings[i]))
+    const towns = []
+    const short = new Set()
+    for (let i = 0; i < sites.length; i++) {
+      const t = layoutTown(sites[i], towns.length, sites, { surface, layers, seed })
+      if (t.buildings.length >= least) towns.push(t)
+      else short.add(sites[i])
+    }
+    if (!biome || short.size === 0) return { towns, records: towns.flatMap((t) => t.records) }
+    cands = cands.filter((c) => !short.has(c))
+  }
 }

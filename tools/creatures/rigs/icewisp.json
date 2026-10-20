@@ -1,0 +1,130 @@
+{
+  "id": "icewisp",
+  "plan": "floater",
+  "joints": [
+    {
+      "name": "Bell",
+      "parent": null,
+      "at": [
+        0,
+        0.82,
+        0
+      ]
+    },
+    {
+      "name": "BellTop",
+      "parent": "Bell",
+      "at": [
+        0,
+        0.92,
+        0
+      ],
+      "tip": [
+        0,
+        0.99,
+        0
+      ]
+    },
+    {
+      "name": "Tent1",
+      "parent": "Bell",
+      "at": [
+        0,
+        0.62,
+        0
+      ]
+    },
+    {
+      "name": "Tent2",
+      "parent": "Tent1",
+      "at": [
+        0,
+        0.42,
+        0
+      ]
+    },
+    {
+      "name": "Tent3",
+      "parent": "Tent2",
+      "at": [
+        0,
+        0.22,
+        0
+      ],
+      "tip": [
+        0,
+        0.02,
+        0
+      ]
+    },
+    {
+      "name": "Frill1.L",
+      "parent": "Bell",
+      "at": [
+        0,
+        0.7,
+        -0.14
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Frill2.L",
+      "parent": "Frill1.L",
+      "at": [
+        0,
+        0.45,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Frill3.L",
+      "parent": "Frill2.L",
+      "at": [
+        0,
+        0.22,
+        -0.14
+      ],
+      "tip": [
+        0,
+        0.06,
+        -0.13
+      ],
+      "mirror": true
+    }
+  ],
+  "clips": [
+    "drift",
+    "pulse"
+  ],
+  "frame": {
+    "yaw": 112.5,
+    "shift": [
+      0.0008,
+      0.4908,
+      -0.0007
+    ]
+  },
+  "spine": [],
+  "head": [
+    "BellTop"
+  ],
+  "tail": [
+    "Tent1",
+    "Tent2",
+    "Tent3"
+  ],
+  "legs": [],
+  "wings": [
+    {
+      "id": "frillLeft",
+      "side": 1,
+      "chain": [
+        "Frill1.L",
+        "Frill2.L",
+        "Frill3.L"
+      ],
+      "mirror": "frillRight"
+    }
+  ]
+}

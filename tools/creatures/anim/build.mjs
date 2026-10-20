@@ -61,6 +61,16 @@ export function rigFile(id) {
 }
 
 /**
+ * The clips this creature gets: the map's own `clips` list when it has one --
+ * entries are `<name>` from its plan's library, `<plan>/<name>` borrowed from
+ * another plan's, or a key of `extraClips` -- else the whole plan library.
+ */
+export const clipList = (map) => (map.clips?.length ? map.clips : clipNames(planOf(map)))
+
+/** The file-safe name a clip is built and played under: `wyvern/fly` builds `anim-fly.glb`. */
+export const baseName = (name) => name.split('/').at(-1)
+
+/**
  * A clip spec, with this creature's own tuning laid over it.
  *
  * The library is shared, and a spec's numbers are relative so they mostly carry
@@ -70,11 +80,13 @@ export function rigFile(id) {
  * every other creature along with it, so the fix belongs to the animal: the rig
  * map may carry `clipTweaks: { <clip>: { <key>: value } }`, laid over the top
  * level of the spec. Shallow on purpose -- a tweak that had to reach inside a
- * pose's keyframes is a spec of its own, not a tweak.
+ * pose's keyframes is a spec of its own, and goes in the map's `extraClips`.
  */
 export function tunedSpec(name, map) {
-  const spec = readSpec(name, planOf(map))
-  return { ...spec, ...((map.clipTweaks ?? {})[name] ?? {}) }
+  const base = baseName(name)
+  const spec = map.extraClips?.[name]
+    ?? (name.includes('/') ? readSpec(base, name.split('/')[0]) : readSpec(name, planOf(map)))
+  return { ...spec, ...((map.clipTweaks ?? {})[base] ?? {}) }
 }
 
 export function buildClip(id, name) {
@@ -84,9 +96,9 @@ export function buildClip(id, name) {
   // A gait spec places feet and solves IK; a pose spec interpolates hand-authored
   // keyframes. Sitting has no footfall cycle, so it cannot come from a gait.
   const solved = spec.kind === 'pose' ? poseClip(source, map, spec) : solveClip(source, map, spec)
-  const out = path.join(workDir(id), `anim-${name}.glb`)
+  const out = path.join(workDir(id), `anim-${baseName(name)}.glb`)
   const baked = bakeClip({
-    source, out, name,
+    source, out, name: baseName(name),
     times: solved.times,
     tracks: solved.tracks,
     root: solved.root,
@@ -125,17 +137,17 @@ function main() {
   const view = args.includes('--view') ? args[args.indexOf('--view') + 1] : 'side'
   const wanted = args.filter((a) => !a.startsWith('--') && a !== id && a !== view)
   const plan = planOf(readRigMap(id))
-  const names = wanted.length ? wanted : clipNames(plan)
+  const names = wanted.length ? wanted : clipList(readRigMap(id))
   console.log(`${id}  body plan: ${plan}`)
 
   for (const name of names) {
     const { out, channels, duration, samples, stats } = buildClip(id, name)
-    console.log(`${name.padEnd(8)} ${channels} channels, ${samples} samples, ${duration.toFixed(2)}s`
+    console.log(`${baseName(name).padEnd(8)} ${channels} channels, ${samples} samples, ${duration.toFixed(2)}s`
       + `  -> ${path.relative(ROOT, out)}`)
     console.log(`         slide ${mm(stats.stanceSlide)}  ik ${mm(stats.ikStance)}/${mm(stats.ikSwing)}`
       + `  float ${mm(stats.stanceFloat)}  sink ${mm(stats.penetration)}`
       + `  loop ${(stats.loopGap * 180 / Math.PI).toFixed(2)} deg  speed ${stats.speed.toFixed(2)} m/s`)
-    if (args.includes('--sheet')) console.log(`         sheet ${path.relative(ROOT, renderSheet(id, name, view))}`)
+    if (args.includes('--sheet')) console.log(`         sheet ${path.relative(ROOT, renderSheet(id, baseName(name), view))}`)
   }
 }
 

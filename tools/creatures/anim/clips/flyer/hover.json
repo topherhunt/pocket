@@ -1,0 +1,22 @@
+{
+  "note": "For a creature that lives on the wing and has no legs it stands on: a moth, a bat-thing, a wisp with wings. The map names `wings` (and may name several pairs, each a mirrored pair). Hovering: fast shallow beats with the body hanging slightly nose-up and bobbing on each downstroke.",
+  "duration": 0.6,
+  "samples": 30,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": -0.05,
+  "bodyBob": 0.025,
+  "bobFreq": 2,
+  "bobPhase": 1.5708,
+  "spinePitch": -0.15,
+  "tailSway": 0.15,
+  "tailLift": 0.1,
+  "headBob": 0.02,
+  "wingSpread": 0.2,
+  "wingBeat": 0.9,
+  "wingTwist": 0.25,
+  "wingFreq": 2
+}

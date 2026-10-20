@@ -1,0 +1,94 @@
+# 44 -- Rig kit: a hand-placed skeleton per roster creature
+
+`tools/creatures/rig-kit.mjs` turns a remeshed creature (§43) into a skinned, animated GLB from one authored file, `tools/creatures/rigs/<id>.json`. There is no vendor rigging and no library retargeting: the skeleton is placed by hand, every tier is heat-weighted to it in Blender, and every clip comes from the procedural specs in `tools/creatures/anim/clips/<plan>/`, baked per creature. The review page (`/creature-review`) plays the result from `work/<id>/rigged.glb`, listed in `work/batch-rig.json`.
+
+Worked examples, one per body plan:
+
+| plan | example | what it shows |
+|---|---|---|
+| quadruped | `rigs/sproutfawn.json` | four 3-4 joint legs, joints authored per side because the mesh stands mid-stride |
+| bird | `rigs/rimefinch.json` | two legs, folded wings, a borrowed `wyvern/fly`, a pose clip rescaled through `extraClips` |
+| insect | `rigs/puffcap.json` | six 3-joint legs, `clipTweaks` shortening the stride for stubby legs |
+| insect + wings | `rigs/lumenmoth.json` | a walking flyer: insect legs plus wings, borrowing `flyer/hover` and `flyer/fly` |
+| serpent | `rigs/coilet.json` | rooted behind the head, the whole body as `tail`; a coiled body needs a strike without root pitch |
+| fish | `rigs/pebblefin.json` | the same rooting, pectoral fins as `wings` |
+| floater | `rigs/icewisp.json` | a jelly: bell root, centre tentacles as `tail`, side tentacles as `wings` |
+
+## Workflow
+
+Run from `tools/creatures/`. Every Blender call takes one of three machine-wide slots and is killed past 1000 MB.
+
+1. `node rig-kit.mjs frame <id> --write` finds the mirror plane and writes `rigs/<id>.json`. A misfit above about 0.06 means the plane is wrong; ask rather than guess.
+2. `node rig-kit.mjs view <id>` renders side, top and front PNGs (paths printed) with a 0.1 grid. **The flip check:** in the side view the head must be on the right (+x). If it is on the left, run `frame <id> --write --flip`.
+3. `node rig-kit.mjs probe <id>` prints the bbox, a side profile and horizontal slices. Feet show as small separate loops in the lowest slices; their centres are where foot joints go.
+4. `node rig-kit.mjs trace <id> --from x,y,z --to x,y,z --n 6` walks the surface between two points and returns joint positions down the middle of the body tube. Use it for necks, tails and serpent bodies. "Disconnected parts" means an endpoint landed on a floating piece (a flower, an antenna); move it onto the main body.
+5. Write the joints into `rigs/<id>.json`, then `node rig-kit.mjs view <id> --bones` and check that every bone sits inside the mesh in all three views.
+6. `node rig-kit.mjs all <id> --sheet` binds all tiers, builds every clip, prints diagnostics and renders an 8-frame side sheet per clip into `work/<id>/sheets/`. Add `clips <id> --sheet --view front <clip>` to see wings and side-to-side motion.
+7. After clip-only edits (`clips`, `clipTweaks`, `extraClips`), run `clips <id> --sheet` and then `pack <id>`. Joint edits need `all` again.
+
+## The canonical frame
+
++X forward, +Y up, feet on y=0, the mirror plane at z=0, **the creature's LEFT at -Z**. Units are metres at the mesh's normalised size (about 1 m long or tall), not the creature's lore size.
+
+## The rig file
+
+```
+{ id, plan, frame: {yaw, shift},                      -- frame is written by `frame --write`; leave it alone
+  joints: [{ name, parent, at: [x,y,z], tip?: [x,y,z], mirror?: true }],
+  spine: [...], head: [...], tail: [...],              -- joint-name chains, root end first
+  legs:  [{ id, chain: [3+ joints, hip to foot], mirror?: "<right leg id>" }],
+  wings: [{ id, side: 1, chain: [...], mirror: "<right id>" }],
+  arms:  [{ id, side: 1, chain: [...], mirror: "<right id>" }],
+  clips: ["idle", "walk", "wyvern/fly", ...],
+  clipTweaks?: { <clip>: { <spec key>: value } },
+  extraClips?: { <clip>: <full spec> } }
+```
+
+- Exactly one joint has `parent: null`; it is the root that clips translate and pitch.
+- `mirror: true` on a `.L` joint generates its `.R` twin at -z. A `.L` joint must have z < 0. When the mesh is asymmetric (mid-stride), write both `.L` and `.R` joints without `mirror: true`, and still give the leg its `mirror` id.
+- `tip` sets where a chain-end bone points; without it the bone continues its parent's direction for 3 cm.
+- A clip name `plan/name` borrows from another plan's library; the creature's own `plan` is used otherwise.
+- Do not add a second root, and give every joint a distinct name.
+
+## Plans and their libraries
+
+| plan | chains it reads | library clips |
+|---|---|---|
+| quadruped | spine, head, tail, legs frontLeft/hindLeft (+ mirrors) | idle walk trot run bound hop alert sit lie dig eat-down eat-loop eat-up dead |
+| wyvern | as quadruped but only hind legs, plus `arms` and `wings` | idle walk run alert sit lie eat fly |
+| bird | hind legs and wings | idle walk run peck fidget sit lie sleep curl uncurl attack |
+| insect | legs leg1Left..leg3Left (+ mirrors), spine, head; tail optional | idle walk run eat |
+| spider | legs leg1..leg4, `arms` as chelicerae/pincers | idle walk run alert eat rest |
+| serpent | head forward of the root, body as `tail` | idle slither strike |
+| fish | as serpent, fins as `wings` | idle swim dart |
+| flyer | spine/head/tail, wings, no legs | hover fly glide |
+| floater | root bell, `tail`, side chains as `wings` | drift pulse |
+| stalk | a rooted plant or polyp: `spine` up from the base, head, optional wings as fronds | sway lunge |
+
+The `human` plan is reserved for the peoples' A-pose skeleton; do not use it for creatures.
+
+**Choosing a plan** follows the roster's look (`design/pocket/creatures/roster.md`), not the name:
+- Six legs: insect (bowerstag, thornking, saltdromad and dromling are six-legged). A six-legged grazer or hunter can borrow `quadruped/alert`, `quadruped/eat-down`/`eat-loop`/`eat-up` and `quadruped/lie`; those poses build on an insect rig.
+- Eight legs or pincer-and-leg crabs: spider, with claws as `arms`.
+- Two legs plus forelimbs, and four-armed bodies (gravelfist, rimebear): wyvern, with the extra arm pair bound to the chest. Without wings, leave `fly` out.
+- Root-legged walking plants (pitcherjaw, gulletbloom): insect or quadruped on their root clusters. Rooted ones that never walk: stalk.
+- Extra heads (sandhydra three, cinderhound two, Sunwake/Solarch two): the main head in `head`; each extra neck is a chain hung off the chest and listed nowhere, so it rides the spine. Six wings (nightvane, fevercloud, petalwyrm): the biggest pair in `wings`, the others parented to the chest.
+- A swarm or school forming one shape (cutterswarm, glintshoal): one root plus a short tail chain and the floater library; nothing finer.
+- Knuckle-walkers (grovebearer) are quadrupeds; dripfang hangs, so stalk with its spine pointing down; dustdevil is a lizard (quadruped) inside its column.
+
+## Tuning
+
+`all` prints per clip: `slide` (planted-foot skating), `sink`, `float`, `ik` stance/swing residual and `loop`, and flags SLIDE, SINK or NO-LOOP (`eat-down`, `eat-up` and other one-shot clips report a loop gap by design). A flagged gait almost always means the legs are too short for the library stride: add `clipTweaks: { walk: { stride: <smaller> , crouch: <bigger> } }` and rerun that clip. A crouch of 0.03-0.08 gives the IK room; try the crouch before shrinking the stride further.
+
+Pose clips (`kind: "pose"`) use absolute offsets in metres, sized for big creatures. When one sinks a small creature, copy the library spec into `extraClips` under the same name, scale every `root.lift` to the creature's hip height, drop `chainsTo`, and rewrite its `note`.
+
+**The diagnostics only measure feet.** A legless rig always reads 0.0; look at its sheets for the body dipping through the ground line. Root pitch swings everything behind the root, so a coiled or folded body needs small root angles.
+
+A warning that a bone has no vertices at the 500 tier is harmless.
+
+## Rules for parallel rigging
+
+- Edit only `tools/creatures/rigs/<id>.json` for your own ids. Never edit the clip libraries, the kit, or another creature's file. Report a kit problem instead of working around it in code.
+- No git commands.
+- Wrap each `all` or `view` in the memory watchdog (the wrapper path comes with the assignment).
+- Report per creature in one line: plan, clips, and anything that is off.

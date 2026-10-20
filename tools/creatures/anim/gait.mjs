@@ -391,6 +391,9 @@ const DEFAULTS = {
   // the gather, a bound's at the hinds' landing, and where that falls in the
   // cycle is the spec's footfall order, not the solver's.
   spineYaw: 0, spineRoll: 0, spineFlex: 0, spineFlexPhase: 0,
+  // Radians of phase each joint trails the one before: a body wave on a long
+  // chain (a serpent, a fish) needs nearer a full cycle across it than 0.4 gives.
+  spineLag: 0.4, tailLag: 0.8,
   tailSway: 0, tailLift: 0, headBob: 0, headYaw: 0, headYawPhase: 0,
   // Wings and forelimbs, on a rig whose map names them. Each is a MIRRORED PAIR
   // taking one amplitude, because an animator thinks "beat the wings", not
@@ -523,11 +526,11 @@ export function solveClip(rigFile, map, rawSpec) {
     bend(pose, spine, lat, spec.spinePitch)
     bend(pose, head, lat, spec.headPitch)
     bend(pose, tail, lat, spec.tailPitch)
-    wave(spine, spec.spineYaw, up, 1, 0.4)
+    wave(spine, spec.spineYaw, up, 1, spec.spineLag)
     wave(spine, spec.spineRoll, fwd, 2, 0.3)
     // Back flexion: negligible at a walk, and the whole engine of a gallop.
     wave(spine, spec.spineFlex, lat, 1, 0.25, spec.spineFlexPhase)
-    wave(tail, spec.tailSway, up, 1, 0.8, Math.PI)
+    wave(tail, spec.tailSway, up, 1, spec.tailLag, Math.PI)
     wave(tail, spec.tailLift, lat, 2, 0.6)
     wave(head, spec.headBob, lat, 2, 0.5)
     wave(head, spec.headYaw, up, 1, 0.5, spec.headYawPhase)

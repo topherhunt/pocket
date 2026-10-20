@@ -1,6 +1,6 @@
 # §43 -- sealed remesh to LOD tiers
 
-A generated mesh (Runware TRELLIS, see §27) arrives as a dense, leaky surface with baked colour and metal/rough maps. `tools/mesh/remesh.py` turns it into closed, evenly triangulated tiers at fixed triangle counts, and re-bakes every map from the dense original. `tools/mesh/remesh.mjs <id>` runs it in Blender and files the tiers as `meshes/<stem>-lod<k>.glb`, so the bench LOD ladder lists them. `scripts/check-remesh.mjs` re-reads every filed tier and asserts it is sealed and on target.
+A generated mesh (Runware TRELLIS, see §27) arrives as a dense, leaky surface with baked colour and metal/rough maps. `tools/mesh/remesh.py` turns it into closed, evenly triangulated tiers at fixed triangle counts, and re-bakes the colour map from the dense original. `tools/mesh/remesh.mjs <id>` runs it in Blender and files the tiers as `meshes/<stem>-lod<k>.glb`, so the bench LOD ladder lists them. `scripts/check-remesh.mjs` re-reads every filed tier and asserts it is sealed and on target.
 
 **This is the decimator to reuse.** On the first six creatures it held up at every tier. Several look as good or better at 500 triangles than the source does, and none gains holes or bridges. Generated props (§29) and reconstructed solid flora should go through this same pipeline rather than growing their own. Card foliage is the exception (§20): the seal would fill a crown of leaf cards into a blob.
 
@@ -12,7 +12,7 @@ Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls o
 - **Topology-preserving.** A tier may not cut a hole that the source lacks (a slice through a thin wing), nor bridge two surfaces that were apart (fused arms).
 - **Volume-respecting.** Triangles stay roughly even in size.
 - **Exact budget.** Each tier lands within 2% of its target.
-- **Full maps.** Colour, ORM (G = roughness, B = metallic) and a tangent-space normal map, baked from the dense mesh at `--tex` (default 512) and packed as WEBP.
+- **Colour map only.** Baked from the dense mesh at `--tex` (default 512) and packed as WEBP. A normal map costs per-pixel shader work on Quest, so there is none; gloss is one flat roughness per creature (`tools/creatures/gloss.json`, applied by the rig kit, §44), and the tiers ship at roughness 1, metalness 0.
 
 ## Pipeline
 
@@ -26,7 +26,7 @@ Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls o
 3. **Collapse each tier** (`remesh_tier`). Quadric COLLAPSE straight to the target, then shade smooth.
 4. **Pick the seal per tier.** Try the seals finest first. Take the first whose collapse lands on target with no more than `--max-crossings` (2%) of its triangles in crossing face pairs. If none does, raise.
 5. **Unwrap** (`unwrap`) with xatlas at `--tex`, with `--padding` 4 texels between charts. Install it once with `npm run mesh:pydeps`; this puts the wheel for Blender's Python 3.13 into the gitignored `tools/mesh/.pydeps`.
-6. **Bake.** Cycles selected-to-active from the dense mesh: EMIT passes for colour, roughness and metallic, plus a NORMAL pass.
+6. **Bake.** Cycles selected-to-active from the dense mesh: one EMIT pass of the base colour.
 
 Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. Run it under the 4 GB RSS watchdog anyway, one creature per process.
 

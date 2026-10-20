@@ -327,6 +327,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   // After the walls, on purpose: the covering oversails the joint on all four
   // sides, so drawing it last is what hides the 4 cm the walls stop short by.
   for (const m of plan.masses) drawRoof(b, roofs.get(m.id))
+  if (plan.finials) finials(b, plan, roofs)
 
   // --- dormers -------------------------------------------------------------
   //
@@ -485,6 +486,36 @@ function gableEnds(b, m, style, detail, seed = 0) {
   ends.forEach((e, i) => {
     gableEnd(b, { p0: e.p0, p1: e.p1, y0: m.eaveY, apexY: apex, style, seed: seed * 3 + i, detail })
   })
+}
+
+/** Two boards crossed over each gable apex that stands free, each lying on its rake and carried on past the ridge. An apex inside another mass (a wing's inner end, the main range's end a wing runs into) gets none. Plain members: they are silhouette, read against the sky. */
+function finials(b, plan, roofs) {
+  const out = 0.15
+  const down = 0.7
+  const up = 0.45
+  for (const m of plan.masses) {
+    if (m.roof.kind !== 'gable') continue
+    const R = roofs.get(m.id)
+    const alongX = m.ridgeAxis === 'x'
+    const alongHalf = (alongX ? m.w : m.d) / 2
+    for (const e of [-1, 1]) {
+      const a = e * (alongHalf + out)
+      const at = (c) => (alongX ? [m.cx + a, m.cz + c] : [m.cx + c, m.cz + a])
+      const [ax, az] = at(0)
+      if (plan.masses.some((o) => o !== m && Math.abs(ax - o.cx) < o.w / 2 + 0.3 && Math.abs(az - o.cz) < o.d / 2 + 0.3)) continue
+      const apex = R.heightAt(ax, az)
+      for (const s of [-1, 1]) {
+        const [x0, z0] = at(s * down)
+        const [x1, z1] = at(-s * up)
+        const y0 = R.heightAt(x0, z0)
+        const y1 = apex + ((apex - y0) / down) * up
+        member2(b, [x0, y0 + 0.05, z0], [x1, y1 + 0.05, z1], {
+          hu: 0.035, hv: 0.1, sides: 4, seed: plan.seed * 89 + m.id * 5 + e + s * 2, round: 0, jitter: 0.05,
+          layer: LAYER.TIMBER_BEAM, color: TINT.timberDark,
+        })
+      }
+    }
+  }
 }
 
 /** The two triangles of wall between a lean-to's own eave and the slope that

@@ -1,0 +1,21 @@
+{
+  "note": "For a bodiless drifter: a jelly, a wisp, a spore cloud. The rig roots at the bell or core; trailing tentacles or veils are `tail` (one chain, or several mirrored as `wings`). Drifting: a slow bob and roll, the trailing parts waving behind with a long lag.",
+  "duration": 4.0,
+  "samples": 40,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "bodyBob": 0.03,
+  "bobFreq": 1,
+  "bodySway": 0.01,
+  "spineRoll": 0.06,
+  "tailSway": 0.4,
+  "tailLift": 0.25,
+  "tailLag": 1.0,
+  "headBob": 0.04,
+  "wingBeat": 0.25,
+  "wingFreq": 1
+}

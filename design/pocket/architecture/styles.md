@@ -2,13 +2,13 @@
 
 Status: **direction agreed with Topher**; nothing beyond the forest kit is built. Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
 
-Six human styles, one per biome coast (bible §2, §5). **A town's biome sets its style**, so every house in a town shares it: forest timber planks, jungle thatch-hut walls with glassless openings, adobe in desert and canyon. **Every human village stands 0-1 km from the coast**, desert included. Every style stays on the building kit (DESIGN §19), because every town building is enterable and §38 rolls its inside from the plan.
+Six human styles, one per biome (bible §2, §5). **A town's biome sets its style**, so every house in a town shares it: forest timber planks, jungle thatch-hut walls with glassless openings, adobe in desert and canyon. **Every biome holds two or three human villages, each 0-1 km from the coast**, desert included; **snow is the exception**, inland, since snow is the island's centre. Each biome also holds two or three settlements of its nonhuman people, often further inland. Siting is world-map's. Every style stays on the building kit (DESIGN §19), because every town building is enterable and §38 rolls its inside from the plan.
 
 ## The principle: lopsided, ramshackle, flared
 
-Charm, coziness and liveliness come from nothing being a straight line, and a building should get them **under 500 triangles**. The kit's warp (`src/buildings/v2/warp.js`: lean, batter, roof sag, swayback ridge, eave reach and sway) is the tool. Today it is too timid, and the detail-2 tier spends 750-2,300 triangles mostly on carpentry that barely shows.
+Charm, coziness and liveliness come from nothing being a straight line, and a building should get them **under 500 triangles**. The kit's warp (`src/buildings/v2/warp.js`: lean, batter, roof sag, swayback ridge, eave reach and sway) is the tool, and every new style inherits it.
 
-`ramshackle-review.png` (rendered 2026-10-20) compares four columns. A is today's near tier, B today's mid tier (detail 1), both at character strength 1. C is detail 1 at strength 2.5 with a 2x2 roof grid and gable walls split at the roof's folds. D is detail 2 at strength 2.5. C has most of D's charm at 184-472 triangles. That is +40-140 over B, so it breaks `check-buildings-v2`'s detail-1 cap (460; worst 580) and its mean ratio (0.209 vs 0.18). Without the gable splits it costs +45 and passes but for one inn, but past strength ~1.5 the gable wall then stabs through the sagged roof. Strength above 1 also needs re-proving against the batter ceiling (0.045, `makeCharacter`) and the daylight probe. The detail-1 porch canopy draws through the main roof on longhouses and inns; it predates C and sag makes it worse.
+`ramshackle-review.png` (rendered 2026-10-20) compares four columns. A is today's near tier, B today's mid tier (detail 1), both at character strength 1. C is detail 1 at strength 2.5 with a 2x2 roof grid and gable walls split at the roof's folds. D is detail 2 at strength 2.5. **Topher's call: A is close to what we want; keep today's kit and strength for now.** C, if it returns, costs +40-140 triangles over B and breaks `check-buildings-v2`'s detail-1 cap (460; worst 580) and mean ratio (0.209 vs 0.18); past strength ~1.5 the gable wall stabs through the sagged roof, and strength above 1 needs re-proving against the batter ceiling (0.045, `makeCharacter`) and the daylight probe. The detail-1 porch canopy draws through the main roof on longhouses and inns (open bug).
 
 ## Where the kit is today
 
@@ -90,12 +90,10 @@ Two traps any new style meets:
 | Roof snow (`SNOW_LAYERS`) | snow | layers, material |
 | Glassless openings | jungle | parts |
 
-**Order: ramshackle pass first, then snow, swamp, jungle, canyon, desert.** Each step reuses the one before it: the ramshackle pass sets how every style bends; snow is nearly all existing kit and proves the per-region ladder; swamp builds the stilts jungle reuses; canyon builds the adobe and flat roof desert reuses, and desert adds the dome last.
+**Order: snow, swamp, jungle, canyon, desert**, each at today's character strength. Each step reuses the one before it: snow is nearly all existing kit and proves the per-region ladder; swamp builds the stilts jungle reuses; canyon builds the adobe and flat roof desert reuses, and desert adds the dome last.
 
 **Far-card cost:** roughly ten new style x covering pairs, 640 KB more texture in the impostor bank (DESIGN §19, "LOD by re-generation"). `card.js` keys on the cottage kind, so every new style must be legal for cottages.
 
-## Open, for Topher's review of `ramshackle-review.png`
+## Open
 
-- Is column C the right amount of lopsided, more, or less?
-- Snow has no coast: it is the island's centre (terrain's layout), so under the 1 km rule today's siting puts 0 of 12 towns there (swamp 6, forest 3, one each jungle, canyon, desert; `check-towns-island`). Snow log halls need a snow coast, an exception to the rule, or a lower place in the order.
-- The tier budget. C costs about +100 triangles a mid-tier building over today. Paying for it means raising `check-buildings-v2`'s detail-1 cap to ~600 and its mean ratio to ~0.22. Or the near tier is rebuilt toward the 500 line, spending its triangles on silhouette (sag, flare, crooked chimneys and posts) instead of carpentry, which frees budget for every tier.
+- The 500 line. The near tier A runs 1,000-2,300 triangles, mostly carpentry; it stays for now, and is the place to cut if the triangle budget tightens.
