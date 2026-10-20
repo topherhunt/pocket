@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Provision Aurora's tenant only. Run host-setup.sh once per VPS first.
+# Provision Pocket's tenant only. Run host-setup.sh once per VPS first.
 . "$(cd "$(dirname "$0")" && pwd)/config.sh"
 require_host
 echo "==> Provisioning ${SERVICE_NAME}: ${DOMAIN} -> ${REMOTE_DIR} (relay port ${APP_PORT})"

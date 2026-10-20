@@ -1,6 +1,6 @@
 # VPS deployment
 
-Aurora is a Vite client plus a small Node WebSocket relay. The root route (`/`) is the current v2
+Pocket is a Vite client plus a small Node WebSocket relay. The root route (`/`) is the current v2
 world; the legacy prototype remains available at `/v1`. The VPS uses one Caddy site and one
 systemd service per tenant.
 
@@ -14,7 +14,7 @@ systemd service per tenant.
    ./devops/host-setup.sh
    ```
 
-4. Provision Aurora's isolated user, directory, registry entry, and Caddy site:
+4. Provision Pocket's isolated user, directory, registry entry, and Caddy site:
 
    ```sh
    ./devops/provision.sh
@@ -31,7 +31,7 @@ firewall policy untouched, and ensures Caddy imports `/etc/caddy/sites/*.caddy`.
 existing UFW rules, tenant site files, or tenant services. `provision.sh` refuses a domain or port already
 registered to another app. `deploy.sh` uses rsync only inside this app's `REMOTE_DIR/dist` and
 `REMOTE_DIR/server`, installs the relay's production dependencies as `SERVICE_USER`, then restarts
-only Aurora's unit.
+only Pocket's unit.
 
 ## Perf traces from the headset
 
@@ -39,7 +39,7 @@ The in-VR perf trace (debug panel `perf trace`, a 70 s battery) and the `record 
 
 ## Later netplay work
 
-The relay logs each client's join and leave (address, id's head, user agent) and its diag lines (creature pops, the clock offset) to the unit's journal: `ssh racknerd1 journalctl -u aurora --since today | grep -E 'join|leave|diag'`.
+The relay logs each client's join and leave (address, id's head, user agent) and its diag lines (creature pops, the clock offset) to the unit's journal: `ssh racknerd1 journalctl -u pocket --since today | grep -E 'join|leave|diag'`.
 
 The relay carries pose, hand presence and the avatar id each client wears, nothing else. Its versioned
 message envelope leaves room for later ordered world events; it deliberately has no persistence. `APP_PORT` is bound to localhost and

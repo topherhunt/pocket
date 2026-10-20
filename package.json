@@ -1,11 +1,11 @@
 {
-  "name": "aurora-game",
+  "name": "pocket-game",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "start": "AURORA_HTTP=1 vite --host",
+    "start": "POCKET_HTTP=1 vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
     "relay": "npm start --prefix server",

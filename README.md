@@ -1,6 +1,8 @@
-# Aurora
+# Pocket
 
-![Aurora at night](screenshots/screenshot-night.jpg)
+An open-world creature-taming RPG for WebXR, built on the Aurora engine. The game design lives in `_notes/TASKS.md`; everything below describes the world as it stands today.
+
+![Northern lights at night](screenshots/screenshot-night.jpg)
 
 ![Sunset over the mountains](screenshots/screenshot-sunset.jpg)
 
@@ -27,7 +29,7 @@ You need Node.js (the relay requires >= 22; the client has been run on current N
 
 ```sh
 git clone <this repo>
-cd aurora-game
+cd pocket-game
 npm install
 npm start
 ```

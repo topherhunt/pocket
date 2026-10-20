@@ -1,6 +1,6 @@
 # Netplay: two people hiking the same world
 
-**Goal.** Topher and a friend each put on a Quest 2, open `https://aurora.topherhunt.com/`, and walk the current v2 world together, seeing each other's head and hands. No voice chat -- the Quest's own party system covers that. No shared world editing, no gameplay, no persistence. Just presence.
+**Goal.** Topher and a friend each put on a Quest 2, open `https://pocket.topherhunt.com/`, and walk the current v2 world together, seeing each other's head and hands. No voice chat -- the Quest's own party system covers that. No shared world editing, no gameplay, no persistence. Just presence.
 
 ## Verdict on feasibility
 

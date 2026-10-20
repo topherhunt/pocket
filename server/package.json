@@ -1,5 +1,5 @@
 {
-  "name": "aurora-relay",
+  "name": "pocket-relay",
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },

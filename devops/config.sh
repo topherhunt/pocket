@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared configuration for Aurora's VPS scripts.
+# Shared configuration for Pocket's VPS scripts.
 set -euo pipefail
 _config_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ -f "${_config_dir}/deploy.env" ]; then . "${_config_dir}/deploy.env"; fi
@@ -7,9 +7,9 @@ if [ -f "${_config_dir}/deploy.env" ]; then . "${_config_dir}/deploy.env"; fi
 DEPLOY_HOST="${DEPLOY_HOST:-}"
 DEPLOY_USER="${DEPLOY_USER:-root}"
 SSH_PORT="${SSH_PORT:-22}"
-SERVICE_NAME="${SERVICE_NAME:-aurora}"
-SERVICE_USER="${SERVICE_USER:-aurora}"
-DOMAIN="${DOMAIN:-aurora.topherhunt.com}"
+SERVICE_NAME="${SERVICE_NAME:-pocket}"
+SERVICE_USER="${SERVICE_USER:-pocket}"
+DOMAIN="${DOMAIN:-pocket.topherhunt.com}"
 # Reserved now for the future netplay relay.
 APP_PORT="${APP_PORT:-3004}"
 REMOTE_DIR="${REMOTE_DIR:-/srv/${SERVICE_NAME}}"

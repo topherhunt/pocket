@@ -1693,8 +1693,8 @@ function threeIsTheInstance() {
 
 // HTTPS by default: WebXR on the Quest over LAN needs a secure context, and
 // gate scripts that spawn vite navigate to https://. `npm start` sets
-// AURORA_HTTP=1 for plain http://localhost on desktop (no cert warning).
-const useHttps = process.env.AURORA_HTTP !== '1'
+// POCKET_HTTP=1 for plain http://localhost on desktop (no cert warning).
+const useHttps = process.env.POCKET_HTTP !== '1'
 
 // index.html is the world; every other root .html file is a bench, and the
 // catalogue of what each one answers is DESIGN.md §17.

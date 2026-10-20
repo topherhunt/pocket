@@ -32,7 +32,7 @@ export class XRControls {
     const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 360
     const c = canvas.getContext('2d'); c.fillStyle = 'rgba(7,17,34,.97)'; c.fillRect(0, 0, 900, 360)
     c.strokeStyle = '#2b8dcc'; c.lineWidth = 5; c.strokeRect(3, 3, 894, 354)
-    c.fillStyle = '#bcecff'; c.font = 'bold 44px monospace'; c.fillText('AURORA', 42, 68)
+    c.fillStyle = '#bcecff'; c.font = 'bold 44px monospace'; c.fillText('POCKET', 42, 68)
     c.font = '26px monospace'; c.fillStyle = '#7897b9'; c.fillText('MAIN MENU', 45, 105)
     c.fillStyle = '#123a62'; c.fillRect(42, 145, 360, 110); c.strokeStyle = '#42caff'; c.strokeRect(42, 145, 360, 110)
     c.fillStyle = '#dff7ff'; c.font = 'bold 30px monospace'; c.fillText('NEW GAME', 112, 212)

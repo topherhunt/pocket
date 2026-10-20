@@ -525,7 +525,7 @@ function send(client, message) {
 const httpServer = http.createServer((req, res) => {
   if (req.url === '/health') {
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-    res.end(JSON.stringify({ ok: true, service: 'aurora-relay', rooms: rooms.size }))
+    res.end(JSON.stringify({ ok: true, service: 'pocket-relay', rooms: rooms.size }))
     return
   }
   if (req.url === '/trace' && req.method === 'POST') {
@@ -731,4 +731,4 @@ setInterval(() => {
   }
 }, 25_000)
 
-httpServer.listen(PORT, HOST, () => console.log(`aurora relay listening on ${HOST}:${PORT}`))
+httpServer.listen(PORT, HOST, () => console.log(`pocket relay listening on ${HOST}:${PORT}`))
