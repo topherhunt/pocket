@@ -19,31 +19,14 @@ export function coastMask(height, n, cell) {
 export class CoastDistance {
   /** `height` is the drained field `generate` returns, `n` its side and `cell` its spacing in metres. */
   constructor(height, n, cell) {
-    this.#build(coastMask(height, n, cell))
+    build(this, coastMask(height, n, cell))
   }
 
   /** The query over a `coastMask` result, as the bake ships it. */
   static fromMask(mask) {
     const q = Object.create(CoastDistance.prototype)
-    q.#build(mask)
+    build(q, mask)
     return q
-  }
-
-  #build({ land, m, h }) {
-    if (land.length !== m * m) throw new Error(`coast: mask has ${land.length} nodes, ${m}^2 needs ${m * m}`)
-    const toSea = new Float64Array(m * m)
-    const toLand = new Float64Array(m * m)
-    for (let k = 0; k < m * m; k++) {
-      toSea[k] = land[k] ? FAR : 0
-      toLand[k] = land[k] ? 0 : FAR
-    }
-    edt(toSea, m)
-    edt(toLand, m)
-    this.m = m
-    this.h = h
-    this.half = ((m - 1) * h) / 2
-    this.d = new Float32Array(m * m)
-    for (let k = 0; k < m * m; k++) this.d[k] = land[k] ? Math.sqrt(toSea[k]) * h - h / 2 : h / 2 - Math.sqrt(toLand[k]) * h
   }
 
   /** Signed metres to the coast at a world point inside the box. */
@@ -62,6 +45,23 @@ export class CoastDistance {
     const b = d[k + this.m] + (d[k + this.m + 1] - d[k + this.m]) * fu
     return a + (b - a) * fv
   }
+}
+
+function build(q, { land, m, h }) {
+  if (land.length !== m * m) throw new Error(`coast: mask has ${land.length} nodes, ${m}^2 needs ${m * m}`)
+  const toSea = new Float64Array(m * m)
+  const toLand = new Float64Array(m * m)
+  for (let k = 0; k < m * m; k++) {
+    toSea[k] = land[k] ? FAR : 0
+    toLand[k] = land[k] ? 0 : FAR
+  }
+  edt(toSea, m)
+  edt(toLand, m)
+  q.m = m
+  q.h = h
+  q.half = ((m - 1) * h) / 2
+  q.d = new Float32Array(m * m)
+  for (let k = 0; k < m * m; k++) q.d[k] = land[k] ? Math.sqrt(toSea[k]) * h - h / 2 : h / 2 - Math.sqrt(toLand[k]) * h
 }
 
 // Finite because the lower envelope subtracts one parabola from another, and Infinity minus Infinity is NaN.

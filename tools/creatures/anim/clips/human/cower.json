@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Cower in fear: knees buckle, the torso curls forward over them, the head ducks and both hands come up and in to cover the top of the head, then a flinch inside the hold before the body straightens back up. hipLimit and fold are widened for the deep crouch.",
   "samples": 40,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "limits": { "hipLimit": 1.6, "fold": 2.6 },
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },

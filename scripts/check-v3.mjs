@@ -822,6 +822,10 @@ export async function run() {
     }
   }
   check(tileErr <= tol, `${tilesRead} tiles come back within half a step of the field they were cut from: ${(tileErr * 100).toFixed(2)} cm`)
+  const bakedCoast = CoastDistance.fromMask(baked.result.coast)
+  let coastErr = 0
+  for (let z = -3600; z <= 3600; z += 37) for (let x = -3600; x <= 3600; x += 37) coastErr = Math.max(coastErr, Math.abs(bakedCoast.at(x, z) - coast.at(x, z)))
+  check(coastErr === 0, `the coast query built from the baked mask is the generated one: ${coastErr.toFixed(3)} m apart at most`)
   const gone = new Map(files)
   gone.delete(tileFile(tileKey(5, 5)))
   const holed = await openBaked({ seed: SEED, tune: null, get: served(gone), root: 'bake' })

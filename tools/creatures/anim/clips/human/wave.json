@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Greeting wave with the right arm: the whole arm reaches up past the head and swings from the shoulder, the elbow folding as the hand comes in over the head and opening as it goes out, with the wrist flapping a beat behind. The body is not held rigid under it: the weight shifts onto the left foot, the chest turns and rolls a few hundredths with each swing and the head bobs as in idle. Starts and ends at the idle stance so it loops and cuts cleanly.",
   "samples": 40,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },
     { "t": 0.5, "pose": {

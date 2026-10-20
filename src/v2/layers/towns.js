@@ -40,13 +40,14 @@ function meander(rand, waves) {
   return (s) => parts.reduce((o, p) => o + p.a * Math.sin(p.w * s + p.ph), 0)
 }
 
-// A town's biome sets its houses' style (pocket/architecture/styles.md): wall and roof ladders humblest first, the roster's longhouse share, and what planBuilding is told. No pantile anywhere yet: a red Mediterranean tile does not belong on the forest coast. Snow's and swamp's inns are stave, an inn never being log. Biomes whose style is not built yet take the forest's.
+// A town's biome sets its houses' style (pocket/architecture/styles.md): wall and roof ladders humblest first, the roster's longhouse share, and what planBuilding is told. No pantile anywhere yet: a red Mediterranean tile does not belong on the forest coast. Snow's and swamp's inns are stave, an inn never being log. `style` names a wall no kind in plan.js whitelists outright, for every kind. Biomes whose style is not built yet take the forest's.
 const FOREST = { walls: ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry'], roofs: ['thatch', 'shake', 'slate'], longhouses: 0.12, plan: {} }
 const REGIONS = {
   forest: FOREST,
   snow: { walls: ['log', 'stave'], roofs: ['shake'], longhouses: 0.25, plan: { tweak: { pitchScale: 1.25 }, finials: true, snowRoof: true } },
   swamp: { walls: ['log', 'stave'], roofs: ['thatch'], longhouses: 0.12, plan: { stilts: true } },
-  jungle: FOREST, canyon: FOREST, desert: FOREST,
+  jungle: { style: 'woven', roofs: ['thatch'], longhouses: 0.12, plan: { stilts: true, unglazed: true, smokeHole: true, finials: true, tweak: { pitchScale: 1.3, overhang: 0.7 } } },
+  canyon: FOREST, desert: FOREST,
 }
 /** What planBuilding is told for every house of a town in `biome`; unpackWorldPlan replans with it. */
 export function regionPlan(biome) {
@@ -534,7 +535,7 @@ function layoutTown(site, index, streets, ctx) {
   }
   const planFor = (kind, k, roof = null) => {
     const p = 1 - k / Math.max(1, kinds.length - 1) + (rand() - 0.5) * 0.3
-    const style = byPrestige(KINDS[kind].styles, region.walls, p)
+    const style = region.style ?? byPrestige(KINDS[kind].styles, region.walls, p)
     const plan = planBuilding({ ...region.plan, seed: hash32(seed, index, k, 31), kind, style, roof: roof ?? byPrestige(KINDS[kind].roofs, region.roofs, p) })
     // The household's means, 0 poorest to 1 richest, that furnishes its inside (design/40-house-wealth.md).
     plan.wealth = Math.min(1, Math.max(0, p))

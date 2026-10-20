@@ -59,7 +59,7 @@ export const TOWN_PROPS = {
   'sign-crystal': { size: 2.6, tiers: 3, card: false },
   'sign-creature': { size: 2.6, tiers: 3, card: false },
   'bench-handler-pen': { size: 4.0, tiers: 3, card: false },
-  // The shop benches stand indoors, for render/town-interior.js to load through loadLadder; local +z is the side the keeper works from at the bar, the customer's at the tables.
+  // The shop benches stand indoors, for render/town-interior.js to load through loadLadder; the keeper works from local -z.
   'bench-inn-bar': { size: 3.0, tiers: 3, card: false },
   'bench-alchemist': { size: 2.0, tiers: 3, card: false },
   'bench-enchanter': { size: 1.8, tiers: 3, card: false },

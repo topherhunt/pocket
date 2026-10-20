@@ -138,12 +138,13 @@ function ringsOf(R) {
 }
 
 export class Labyrinths {
-  /** `ground` is the world's V2Height; its `scatterAt` and `layers` are read. */
-  constructor({ seed, ground }) {
+  /** `ground` is the world's V2Height; its `scatterAt` and `layers` are read. `keepOut(x, z, r)` refuses a site whose disc with its wood meets ground already taken (layers/site-registry.js). */
+  constructor({ seed, ground, keepOut = null }) {
     if (typeof seed !== 'number' || !Number.isFinite(seed)) throw new Error(`Labyrinths: seed must be a finite number, got ${seed}`)
     if (typeof ground?.scatterAt !== 'function') throw new Error('Labyrinths: ground must be the height field (scatterAt), which the labyrinths are sited on')
     this.seed = seed
     this.ground = ground
+    this.keepOut = keepOut
     this._g = { h: 0, tan: 0 }
     this._sites = new Map()
     this._baked = null
@@ -190,10 +191,11 @@ export class Labyrinths {
     return { rx: TYPICAL, rz: TYPICAL, cx: 0, cz: 0, ...ringsOf((LABYRINTH.radius[0] + LABYRINTH.radius[1]) / 2), p3: 1, p5: 2, phase: 0.5, a0: 0 }
   }
 
-  /** Whether a disc `reach` across at (cx, cz) is inside the world with its wood, and every sample of it gentle, a shore rise over any water and clear of roads. */
+  /** Whether a disc `reach` across at (cx, cz) is inside the world with its wood and clear of `keepOut`, and every sample of it gentle, a shore rise over any water and clear of roads. */
   _fits(cx, cz, reach) {
     const margin = reach + LABYRINTH.wood + LABYRINTH.fray
     if (cx - margin < -WORLD_HALF || cz - margin < -WORLD_HALF || cx + margin > WORLD_HALF || cz + margin > WORLD_HALF) return false
+    if (this.keepOut !== null && this.keepOut(cx, cz, reach + LABYRINTH.wood)) return false
     const { lakes, paths } = this.ground.layers
     for (let r = 0; r <= reach; r += SITE_STEP) {
       const n = Math.max(1, Math.ceil((TAU * r) / SITE_STEP))

@@ -815,6 +815,7 @@ const DORMER_WALL_LAYER = {
   [WALL_STYLE.HALF_TIMBER]: LAYER.PLASTER,
   [WALL_STYLE.STONE_BASE]: LAYER.TIMBER_PLANK,
   [WALL_STYLE.MASONRY]: LAYER.STONE,
+  [WALL_STYLE.WOVEN]: LAYER.TIMBER_PLANK,
 }
 
 /**
@@ -1002,7 +1003,7 @@ export function dormer2(b, {
 
   windowUnit2(b, {
     x, z, y0: faceY + SILL, nx, nz, width: winW, height: winH,
-    shutters: false, seed: seed * 29 + 7, detail, k,
+    shutters: false, open: style === WALL_STYLE.WOVEN, seed: seed * 29 + 7, detail, k,
   })
   return { x, z, nx, nz, faceY, depth, apexH, eaveH, hw, sink: SINK, lift: LIFT }
 }
@@ -1424,6 +1425,31 @@ export function wall2(b, {
     return info
   }
 
+  if (style === WALL_STYLE.WOVEN) {
+    // THATCH stood on end: the straw runs up the wall and its bands read as the lashing courses.
+    face(base, TOP, LAYER.THATCH, TINT.reed)
+    if (!furniture) return info
+    // Round poles: a sill and a plate rail, a post at the start corner and one every 1.2 m clear of the openings (the half-timber rule).
+    const pole = { sides: 5, round: 0.8, jitter: 0.15, layer: LAYER.TIMBER_BEAM, color: TINT.timber }
+    const hu = 0.06
+    const rail = (y, kk) => member(b, [p0[0] - ux * 0.06, y, p0[1] - uz * 0.06], [p1[0] + ux * 0.06, y, p1[1] + uz * 0.06], { hu: 0.05, hv: 0.05, seed: rough * 19 + kk, ...pole })
+    rail(y0 + 0.05, 1)
+    rail(topMin - 0.07, 2)
+    info.plateY = topMin - 0.12
+    const bays = Math.max(1, Math.round(len / 1.2))
+    for (let i = 0; i < bays; i++) {
+      const a = i === 0 ? 0 : dodge(len * i / bays, hu + 0.06, hu + 0.02, 0.08)
+      if (a === null) continue
+      const px = p0[0] + dx * a / len
+      const pz = p0[1] + dz * a / len
+      member2(b, [px, y0, pz], [px, i === 0 ? postTop(px, pz, hu) : topMin - 0.07, pz], {
+        hu, sides: 5, seed: rough * 19 + 10 + i, round: 0.8, segments: 2, bow: k.bow * 0.6,
+        layer: LAYER.TIMBER_BEAM, color: TINT.timber, vWorldY: true,
+      })
+    }
+    return info
+  }
+
   if (style === WALL_STYLE.STAVE) {
     face(base, TOP, LAYER.TIMBER_PLANK, tint)
     if (!furniture) return info
@@ -1702,7 +1728,7 @@ function fitUV(layer, w, h) {
 export function windowUnit2(
   b,
   {
-    x, z, y0, nx, nz, width = 0.7, height = 0.85, shutters = false,
+    x, z, y0, nx, nz, width = 0.7, height = 0.85, shutters = false, open = false,
     seed = 0, detail = 2, k = FLAT, topAt = null, lowAt = null, capY = Infinity,
     warp = null,
   }
@@ -1746,6 +1772,8 @@ export function windowUnit2(
 
   const ow = hw + frame
   const leafW = width * 0.52
+  // An unglazed opening is the room's dark where the glass would be; it takes no window glow after dark.
+  const pane = open ? { layer: LAYER.TIMBER_PLANK, color: TINT.hole } : { layer: LAYER.GLASS, color: TINT.glass }
 
   // WHERE A LEAF IS HUNG. The hinged edge is BURIED IN THE SURROUND: it laps
   // `LAP` onto the ring in plan and hangs `HANG` out, which is inside the
@@ -1876,8 +1904,8 @@ export function windowUnit2(
     const q = [[-ow, -frame], [ow, -frame], [ow, height + frame], [-ow, height + frame]]
       .map(([a, v]) => { const [wa, wv] = W(a, v); return p(wa, wv, 0.02) })
     b.quad(q[0], q[1], q[2], q[3], {
-      layer: LAYER.GLASS, color: TINT.glass, double: true,
-      uvs: fitUV(LAYER.GLASS, 2 * ow, height + 2 * frame),
+      ...pane, double: true,
+      uvs: fitUV(pane.layer, 2 * ow, height + 2 * frame),
     })
     return
   }
@@ -1899,7 +1927,7 @@ export function windowUnit2(
         { layer, color, double: true, uvs: fitUV(layer, a1 - a0, v1 - v0) })
     }
     rect(-ow, ow, -frame, height + frame, 0.012, LAYER.TIMBER_PLANK, TINT.timberDark)
-    rect(-hw, hw, 0, height, 0.026, LAYER.GLASS, TINT.glass)
+    rect(-hw, hw, 0, height, 0.026, pane.layer, pane.color)
     if (shutters) {
       for (const s of [-1, 1]) {
         const a = s < 0 ? -ow - leafW : ow
@@ -1918,8 +1946,19 @@ export function windowUnit2(
   b.quad(
     p(C[0][0], C[0][1], glassAt), p(C[1][0], C[1][1], glassAt),
     p(C[2][0], C[2][1], glassAt), p(C[3][0], C[3][1], glassAt),
-    { layer: LAYER.GLASS, color: TINT.glass, double: true, uvs: fitUV(LAYER.GLASS, width, height) }
+    { ...pane, double: true, uvs: fitUV(pane.layer, width, height) }
   )
+  if (open) {
+    // A reed mat rolled up from the sill, hanging part-way down in front of the dark, its roll at its foot.
+    const v = height * (1 - hash(seed * 43, 5) * 0.45)
+    const at = glassAt + 0.03
+    const ra = W(-hw - 0.02, v)
+    const rb = W(hw + 0.02, v)
+    b.quad(p(...ra, at), p(...rb, at), p(C[2][0], C[2][1], at), p(C[3][0], C[3][1], at),
+      { layer: LAYER.THATCH, color: TINT.reed, double: true, uvs: fitUV(LAYER.THATCH, width, height - v) })
+    member(b, p(...ra, at + 0.03), p(...rb, at + 0.03),
+      { hu: 0.035, hv: 0.035, sides: 5, round: 1, seed: seed * 43 + 1, layer: LAYER.THATCH, color: TINT.reed })
+  }
 
   frameRing2(b, {
     p,

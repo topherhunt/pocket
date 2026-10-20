@@ -1,6 +1,7 @@
 {
   "id": "ochrelynx",
   "plan": "quadruped",
+  "faceYaw": -30,
   "joints": [
     {
       "name": "Hips",

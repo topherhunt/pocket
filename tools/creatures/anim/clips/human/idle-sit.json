@@ -3,7 +3,7 @@
   "chainsTo": "lie",
   "note": "Seated idle at sit's hold pose: breathing, a glance to one side and back. Every key keeps sit's root, leg and limit numbers so the two cut together.",
   "samples": 32,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "limits": { "hipLimit": 1.7, "fold": 2.4 },
   "keys": [
     { "t": 0.0, "pose": {

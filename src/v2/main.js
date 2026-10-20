@@ -4187,13 +4187,13 @@ function siteCaves(mouths, townPlan) {
   return { mouths, cellars, systems, cellarOf: new Map(cellars.map((c) => [c.t * 256 + c.i, c])) }
 }
 
-/** System `sys` planned here and meshed on the worker, its door `door`'s chunks first; the build under way when it is already this system's. */
+/** System `sys` planned here and meshed on the worker, its door `door`'s chunks first; the build under way when it is already this system's. `sys.ground` (v3 caverns.js, unset on the old map) goes to both, which must plan the same cave. */
 function buildCave(sys, door) {
   if (caveBuild !== null && caveBuild.sys === sys) return caveBuild
   dropCaveBuild()
   const t0 = performance.now()
   const entries = caveEntries(sys, caveSites.mouths, caveSites.cellars)
-  const plan = planCave({ seed: sys.seed, entries })
+  const plan = planCave({ seed: sys.seed, entries, ground: sys.ground })
   const room = new CaveRoom(plan, CAVE_OY, lighting, caveStone, caveGrain, propTextures, sky.uniforms)
   chalkStones.setRoom(room)
   chalkShown = -1
@@ -4209,7 +4209,7 @@ function buildCave(sys, door) {
     else console.log(`[v2] cave ${sys.id}: ${room.chunks.size} of ${d.chunks} chunks meshed in ${(performance.now() - t0).toFixed(0)} ms`)
   }
   const at = plan.doors[door]
-  caveWorker.postMessage({ id, seed: sys.seed, entries, from: { x: at.x, y: at.y, z: at.z } })
+  caveWorker.postMessage({ id, seed: sys.seed, entries, ground: sys.ground, from: { x: at.x, y: at.y, z: at.z } })
   return caveBuild
 }
 

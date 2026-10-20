@@ -297,6 +297,7 @@
     "flinch"
   ],
   "clipTweaks": {
+    "attack": { "scale": { "root": 0.8 } },
     "walk": {
       "stride": 0.08,
       "crouch": 0.06

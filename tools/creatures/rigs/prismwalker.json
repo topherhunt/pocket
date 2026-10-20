@@ -1,6 +1,7 @@
 {
   "id": "prismwalker",
   "plan": "quadruped",
+  "faceYaw": -25,
   "styles": { "attack": "stomp" },
   "joints": [
     {

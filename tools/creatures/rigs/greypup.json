@@ -1,6 +1,7 @@
 {
   "id": "greypup",
   "plan": "quadruped",
+  "faceYaw": -15,
   "frame": {
     "yaw": 94,
     "shift": [

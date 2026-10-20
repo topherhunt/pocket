@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Seated on a standing mount, looping over 6.4 s: the ride clip's straddle breathing and settling, a look off to the left, the right hand reaching down to pat the mount's neck twice, a look to the right, and a small shift of the weight before it comes round. Starts and ends at ride's first frame so the two cut together.",
   "samples": 64,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "unweighted": [
     "legLeft",
     "legRight"

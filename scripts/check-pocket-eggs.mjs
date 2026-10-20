@@ -4,7 +4,7 @@
 
 import { readFileSync } from 'node:fs'
 
-import { HATCH_DAYS, KEEPERS, caretaker, leaveEgg } from '../src/pocket/eggs.js'
+import { HATCH_DAYS, KEEPERS, LENGTH_CM, SPOTS, caretaker, leaveEgg } from '../src/pocket/eggs.js'
 import { START } from '../src/pocket/respect.js'
 
 let failures = 0
@@ -27,6 +27,9 @@ for (const [, kind, fee, swap, keep, fail, reads] of rows) {
 }
 const days = Object.entries(HATCH_DAYS).map(([t, d]) => `${t}${d}`).join()
 check(days === 'H1,C2,S3,F4,A7' && doc.includes('hatchling 1 in-game day, common 2, seasoned 3, formidable 4, apex 7'), 'hatch time by tier matches the doc', days)
+const spots = [...doc.matchAll(/^\| ([a-z]+) \| ([^|]+) \|$/gm)]
+check(spots.length === Object.keys(SPOTS).length && spots.every(([, c, kind]) => SPOTS[c] === kind.trim()), 'the spot colours match the doc', `${spots.length}`)
+check(doc.includes(`hatchling ${LENGTH_CM.H} cm, common ${LENGTH_CM.C}, seasoned ${LENGTH_CM.S}, formidable ${LENGTH_CM.F}, apex ${LENGTH_CM.A}`), 'egg length by tier matches the doc')
 check(START.hatchling === 50 && doc.includes('50 Respect'), 'a hatchling comes to you at 50 Respect')
 
 // Outcome rates over many caretakers and eggs.

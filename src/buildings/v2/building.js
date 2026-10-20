@@ -44,6 +44,7 @@ const STYLE_OF = {
   halfTimber: WALL_STYLE.HALF_TIMBER,
   stoneBase: WALL_STYLE.STONE_BASE,
   masonry: WALL_STYLE.MASONRY,
+  woven: WALL_STYLE.WOVEN,
 }
 
 /** Roof kind -> the layer and tint that render it, as v1. `slate` is SHINGLE
@@ -425,7 +426,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   }
 
   // --- attachments ---------------------------------------------------------
-  chimney2(b, { ...plan.chimney, seed: plan.seed * 53 + 5, detail, k })
+  if (!plan.smokeHole) chimney2(b, { ...plan.chimney, seed: plan.seed * 53 + 5, detail, k })
   // The porch keeps its roof at detail 1 (it changes the outline against the
   // sky) and loses its posts and rails, which do not.
   //

@@ -1,6 +1,7 @@
 {
   "id": "rimehorn",
   "plan": "quadruped",
+  "faceYaw": -45,
   "styles": { "attack": "ram" },
   "joints": [
     { "name": "Hips", "parent": null, "at": [-0.3, 0.5, 0] },
@@ -24,6 +25,7 @@
   ],
   "clips": ["idle", "walk", "alert", "eat-down", "eat-loop", "eat-up", "attack", "flinch"],
   "clipTweaks": {
+    "flinch": { "scale": { "root": 0.8 } },
     "walk": { "stride": 0.4, "crouch": 0.05 }
   },
   "frame": {

@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Seated astride a mount, looping: hips dropped to the saddle, knees splayed round the barrel and bent with the feet hanging a little forward, hands low in front on the rein, the hips and shoulders rolling against each other with the mount's step and the head glancing about. The world hangs the rider by the posed hips (render/striders.js), so the feet float wherever the straddle leaves them.",
   "samples": 32,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "unweighted": [
     "legLeft",
     "legRight"

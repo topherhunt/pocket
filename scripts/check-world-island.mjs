@@ -4,13 +4,15 @@
 //
 // About 32 s, most of it generate(); 1.3 GB peak.
 
-import { SEED, SPAWN } from '../src/v2/config.js'
+import { SEED } from '../src/v2/config.js'
 import { Heightmap } from '../src/v2/height/heightmap.js'
 import { V2Height } from '../src/v2/height/field.js'
 import { RELIEF_DEFAULTS } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
-import { TOWN } from '../src/v2/layers/towns.js'
-import { planWorld } from '../src/v2/layers/world-plan.js'
+import { TOWN, townsOccupyAt } from '../src/v2/layers/towns.js'
+import { SiteRegistry } from '../src/v2/layers/site-registry.js'
+import { TRAIL } from '../src/v2/layers/trails.js'
+import { OPENING, planWorld } from '../src/v2/layers/world-plan.js'
 import { generate } from '../src/v3/generate.js'
 import { FineJitter } from '../src/v3/fine.js'
 import { CoastDistance } from '../src/v3/coast.js'
@@ -35,7 +37,7 @@ const biomes = new BiomeQuery(a.ground, a.n, a.cell)
 const biome = (x, z) => BIOMES[biomes.at(x, z)].id
 
 const t0 = performance.now()
-const { townPlan: { towns }, roadPlan, mouths, trailPlan, labyrinthPlan } = planWorld({ heightmap: hm, ground, field, surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, spawn: SPAWN, coast: (x, z) => coast.at(x, z), biome })
+const { townPlan: { towns }, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, sites } = planWorld({ heightmap: hm, ground, field, surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, coast: (x, z) => coast.at(x, z), biome })
 check(performance.now() - t0 < 6000, 'the plan lays in under 6 s', `${(performance.now() - t0).toFixed(0)} ms`)
 
 // --- towns (bible §2: villages within 1 km of the sea, but the snow's) ---
@@ -59,9 +61,23 @@ atSea('labyrinth', labyrinthPlan.sites.map((s) => [s.cx, s.cz]))
 check(mouths.length >= 40, 'the island has cave mouths at its cliff feet', `${mouths.length}`)
 check(labyrinthPlan.sites.length >= 10, 'the island has labyrinths', `${labyrinthPlan.sites.length}`)
 
+// --- the site registry: every place listed once, none on another's footprint ---
+{
+  const again = new SiteRegistry()
+  const over = []
+  for (const s of sites) {
+    if (again.occupied(s.x, s.z, s.r)) over.push(`${s.kind} ${s.id}`)
+    const t = s.kind === 'town' ? towns.find((q) => q.id === s.id) : null
+    again.add(s.kind, s.id, s.x, s.z, s.r, t && ((x, z, pad) => townsOccupyAt([t], x, z, pad)))
+  }
+  const count = (kind) => sites.filter((s) => s.kind === kind).length
+  check(count('town') === towns.length && count('opening') === 1 && count('mouth') === mouths.length && count('labyrinth') === labyrinthPlan.sites.length && new Set(sites.map((s) => `${s.kind}:${s.id}`)).size === sites.length, 'the registry lists every town, cave mouth and labyrinth and the opening once each', `${sites.length} sites`)
+  check(over.length === 0, 'no site stands on the footprint of one sited before it', `${over.length}${over.length ? `: ${over.slice(0, 4).join(', ')}` : ''}`)
+}
+
 // --- every river crossing bridged: no road or trail point stands in water ---
 const roadPts = roadPlan.ways.filter((w) => w.pts).flatMap((w) => w.pts)
-const trailPts = [...trailPlan.records, ...labyrinthPlan.records].flatMap((r) => r.pts)
+const trailPts = [...trailPlan.records, ...labyrinthPlan.records, ...shorePlan.records].flatMap((r) => r.pts)
 for (const [label, pts] of [['road', roadPts], ['trail', trailPts]]) {
   const wet = pts.filter(([x, , z]) => {
     const l = layers.waterLevelAt(x, z)
@@ -73,7 +89,7 @@ for (const [label, pts] of [['road', roadPts], ['trail', trailPts]]) {
 // --- one web: every town, mouth and labyrinth on it by road or trail ---
 // Union-find over road nodes, then towns through their ports, then each trail onto the way (or earlier trail) its end lands on.
 const { ways, nodes } = roadPlan
-const trails = [...trailPlan.trails.map((t, k) => ({ ...t, rec: trailPlan.records[k] })), ...labyrinthPlan.trails.map((t, k) => ({ ...t, rec: labyrinthPlan.records[k] }))]
+const trails = [trailPlan, labyrinthPlan, shorePlan].flatMap((p) => p.trails.map((t, k) => ({ ...t, rec: p.records[k] })))
 const T0 = nodes.length, R0 = T0 + towns.length
 const up = Array.from({ length: R0 + trails.length }, (_, i) => i)
 const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])))
@@ -112,8 +128,25 @@ check(lostMouths.length === 0, 'every cave mouth is on the web by its trail', `$
 const laned = labyrinthPlan.sites.filter((s) => !labyrinthPlan.failed.includes(`${s.rx},${s.rz}`))
 const lostLabs = onWeb(laned, (s) => `lane:${s.rx},${s.rz}`)
 check(lostLabs.length === 0, 'every labyrinth with a trail is on the web by it', `${laned.length - lostLabs.length} of ${laned.length}; ${labyrinthPlan.sites.length - laned.length} of ${labyrinthPlan.sites.length} out of reach`)
-const ladders = [...trailPlan.trails, ...labyrinthPlan.trails].flatMap((t) => t.ladders)
-console.log(`         ${ladders.length} trail ladders on ${[...trailPlan.trails, ...labyrinthPlan.trails].filter((t) => t.ladders.length).length} trails`)
+// --- the opening cove (bible §7): dry shingle on the windward forest coast, a shore walk from its forest village, on the web ---
+const first = towns.reduce((a, b) => (Math.hypot(a.x - spawn.x, a.z - spawn.z) < Math.hypot(b.x - spawn.x, b.z - spawn.z) ? a : b))
+const walk = Math.hypot(first.x - spawn.x, first.z - spawn.z)
+const shore = coast.at(spawn.x, spawn.z)
+check(shore >= OPENING.coast[0] && shore <= OPENING.coast[1] && biome(spawn.x, spawn.z) === OPENING.biome && spawn.nx >= OPENING.windward, 'the spawn stands on dry shingle of the windward forest coast', `(${spawn.x.toFixed(0)}, ${spawn.z.toFixed(0)}), ${shore.toFixed(0)} m inland, facing ${spawn.nx.toFixed(2)} east`)
+check(biome(first.x, first.z) === OPENING.biome && walk >= OPENING.village[0] && walk <= OPENING.village[1], 'the spawn\'s nearest town is a forest village a shore walk away', `${first.name}, ${walk.toFixed(0)} m`)
+const shoreTrail = trails.findIndex((t) => t.mouth === 'opening')
+check(shoreTrail >= 0 && find(R0 + shoreTrail) === web && towns.every((t) => Math.hypot(t.x - spawn.x, t.z - spawn.z) > t.radius + OPENING.clear) && mouths.every((m) => Math.hypot(m.x - spawn.x, m.z - spawn.z) >= OPENING.clear), 'the spawn is on the web by its trail and clear of towns and cave mouths', shoreTrail >= 0 ? `${trails[shoreTrail].length.toFixed(0)} m of trail` : 'no trail')
+// --- trail climbs: rail ties where a walker could still climb, a ladder only where it could not ---
+const allTrails = trails.map((t) => [t, t.rec])
+const gradeOf = (pts, [i, j]) => {
+  let run = 0, rise = 0
+  for (let k = i + 1; k <= j; k++) { run += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][2] - pts[k - 1][2]); rise += Math.abs(pts[k][1] - pts[k - 1][1]) }
+  return rise / run
+}
+const climbs = (key) => allTrails.flatMap(([t, rec]) => t[key].map((r) => ({ grade: gradeOf(rec.pts, r), rise: Math.abs(rec.pts[r[1]][1] - rec.pts[r[0]][1]) })))
+const ties = climbs('ties'), ladders = climbs('ladders')
+const fmt = (list) => list.length ? `grade ${Math.min(...list.map((c) => c.grade)).toFixed(2)}..${Math.max(...list.map((c) => c.grade)).toFixed(2)}, rise up to ${Math.max(...list.map((c) => c.rise)).toFixed(0)} m` : 'none'
+check(ties.every((c) => c.grade <= TRAIL.ties.max + 1e-9) && ladders.every((c) => c.grade >= TRAIL.ties.max - 1e-9), `trails climb walkable grades on rail ties and only steeper ones on ladders (${TRAIL.ties.max})`, `${ties.length} tie runs, ${fmt(ties)}; ${ladders.length} ladders, ${fmt(ladders)}`)
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall island world-plan checks pass')
 process.exit(failures ? 1 : 0)

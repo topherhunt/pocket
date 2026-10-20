@@ -97,11 +97,11 @@ export const townRoomAt = (room, level, x, z) => room.rooms.find((r) => r.level 
 const SHOPS = ['potions', 'enchanter', 'inn']
 /** The shop a town building's inside rolls as: its trade if that keeps a counter, else null. */
 export const shopOf = (b) => (SHOPS.includes(b.trade) ? b.trade : null)
-/** Each shop's meshed counter (render/town-props.js 'bench-<id>'): its half-extents and work-top height as loaded, which the renderer holds it to. `flip` turns the inn's bar, whose keeper works from its local +z, to keep the counter frame's keeper at -z by the wall. */
+/** Each shop's meshed counter (render/town-props.js 'bench-<id>'), its keeper's side at local -z like the hewn counter's: its half-extents and work-top height as loaded, which the renderer holds it to. */
 export const BENCHES = {
-  inn: { bench: 'inn-bar', hx: 1.5, hz: 0.46, top: 0.85, flip: true },
-  potions: { bench: 'alchemist', hx: 1.0, hz: 0.5, top: 0.88, flip: false },
-  enchanter: { bench: 'enchanter', hx: 0.9, hz: 0.44, top: 0.78, flip: false },
+  inn: { bench: 'inn-bar', hx: 1.5, hz: 0.46, top: 0.85 },
+  potions: { bench: 'alchemist', hx: 1.0, hz: 0.5, top: 0.88 },
+  enchanter: { bench: 'enchanter', hx: 0.9, hz: 0.44, top: 0.78 },
 }
 
 /**
@@ -1049,7 +1049,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
     }
   }
 
-  /** The shop's counter (the potion master's, the enchanter's, or an inn's bar): its trade's meshed bench (BENCHES), standing free along a wall, as near the front door as it goes, in the hall, or with `anywhere` failing that another room downstairs or a short hewn counter; the keeper's lane behind it open at one end, shelves of its wares behind, and on a hewn counter's top its wares (bottles, scrolls and ink, or mugs and jugs), which a bench carries in its mesh. Only the counter itself must miss the doors' keep-clear lanes, which fill a small hall. */
+  /** The shop's counter (the potion master's, the enchanter's, or an inn's bar): its trade's meshed bench (BENCHES), standing free along a wall, as near the front door as it goes, in the hall, or with `anywhere` failing that another room downstairs or a short hewn counter, returning false if none fits; the keeper's lane behind it open at one end, shelves of its wares behind, and on a hewn counter's top its wares (bottles, scrolls and ink, or mugs and jugs), which a bench carries in its mesh. Only the counter itself must miss the doors' keep-clear lanes, which fill a small hall. */
   const counter = (hall, anywhere) => {
     const lane = 0.85, full = { ...BENCHES[shop] }, short = { hx: shop === 'inn' ? 0.7 : 0.45, hz: 0.28, top: 1.0, bench: null }
     const cands = []
@@ -1083,8 +1083,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
       if (shop === 'inn') for (let i = 0; i < 2; i++) tucked(rm, 'barrel', 0.3, 0.9)
       return true
     }
-    if (!anywhere) return false
-    throw new Error(`rollTownInterior: house ${index} has no room downstairs for its ${shop} counter`)
+    return false
   }
 
   const furnish = {
@@ -1098,9 +1097,9 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
         if (!rm.sleeps || !(tx(0, () => dine() && bed(rm, 1)) || tx(0, () => bed(rm, 1) && dine()) || tx(0, () => bed(rm, 1) && board(rm)))) dine()
         return items.some((it) => it.kind === 'table')
       }
-      // The counter takes the hall first unless that leaves the house no table.
+      // The counter takes the hall first unless that leaves the house no table; else the meals go first, else the counter anywhere.
       if (shop === null) meals()
-      else if (!tx(0, () => counter(rm, false) && meals())) { meals(); counter(rm, true) }
+      else if (!tx(0, () => counter(rm, false) && meals()) && !tx(0, () => meals() && counter(rm, true)) && !tx(0, () => counter(rm, true) && meals())) throw new Error(`rollTownInterior: house ${index} has no room downstairs for its ${shop} counter`)
       // An inn's taproom takes tables until its floor is full: a table tries only a dozen spots, so one miss is not yet full.
       if (shop === 'inn') { for (let n = 0, miss = 0; n < 8 && miss < 4;) if (table(rm, 0.12)) n++; else miss++ }
       else if (many) { table(rm, 0.13); if (chance(0.5)) table(rm, 0.12) }

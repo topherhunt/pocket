@@ -1,6 +1,7 @@
 {
   "id": "kindlekit",
   "plan": "quadruped",
+  "faceYaw": -45,
   "joints": [
     {
       "name": "Hips",

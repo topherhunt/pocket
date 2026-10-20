@@ -14,9 +14,9 @@ const DAY_STEP = 2.5
 export const ARRIVE_IN = 3.5
 export const EXIT_R = 1.6
 
-/** `entries` as buildGraph takes them. Returns { graph, field, props, lights, waters, doors }, doors[e] being { x, y, z, dx, dz } at mouth e's arrival spot facing in, `cellar`, and (mx, my, mz) where she leaves: the mouth node, or a cellar's door face. */
-export function planCave({ seed, entries }) {
-  const graph = buildGraph({ seed, entries })
+/** `entries` as buildGraph takes them, and `ground` its `{ deep, palettes }` for the ground above (v3 caverns.js), or null for the plain cave. Returns { graph, field, props, lights, waters, doors }, doors[e] being { x, y, z, dx, dz } at mouth e's arrival spot facing in, `cellar`, and (mx, my, mz) where she leaves: the mouth node, or a cellar's door face. */
+export function planCave({ seed, entries, ground = null }) {
+  const graph = buildGraph({ seed, entries, deep: ground?.deep ?? 0, palettes: ground?.palettes ?? null })
   const field = new CaveField(graph, seed)
   settleWaters(graph, field)
   const props = placeProps(graph, field, seed)

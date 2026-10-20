@@ -1,4 +1,5 @@
 import { WORLD_SIZE, WORLD_HALF, CHUNK_RES } from '../v2/config.js'
+import { coastMask } from './coast.js'
 
 // ---------------------------------------------------------------------------
 // The elevation pyramid: one resident coarse base, fine detail paged as tiles -- §31.
@@ -266,7 +267,7 @@ export function subsampleClasses(classes, n, factor) {
 }
 
 /**
- * The generator result `r` as the page holds it: the 8 m base and class grid in place of the 2 m ones, which go out as tiles (`eachTile` over `r.height`). `fineN`/`fineCell` record the pitch the tiles are at, because FineJitter's octave split was made against the FINE cell and handing it the base cell would have it re-add rungs the tiles already carry.
+ * The generator result `r` as the page holds it: the 8 m base and class grid in place of the 2 m ones, which go out as tiles (`eachTile` over `r.height`), and the coast query's node mask, which must be read off the 2 m field (coast.js `coastMask`). `fineN`/`fineCell` record the pitch the tiles are at, because FineJitter's octave split was made against the FINE cell and handing it the base cell would have it re-add rungs the tiles already carry.
  */
 export function pyramid(r) {
   const baseN = baseTexelsFor(r.n)
@@ -278,6 +279,7 @@ export function pyramid(r) {
     cell: WORLD_SIZE / (baseN - 1),
     height: base.data,
     ground: subsampleClasses(r.ground, r.n, DECIMATE),
+    coast: coastMask(r.height, r.n, r.cell),
     meta: { ...r.meta, size: baseN },
     fineN: r.n,
     fineCell: r.cell,

@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "A shrug: the elbows tuck to the waist and both forearms swing out and up to chest height, palms up, as the shoulders lift on the clavicles and the head cocks to one side, held a beat, then dropped. See talk-nod for the shared talk-* conventions.",
   "samples": 30,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },
     { "t": 0.6, "pose": {

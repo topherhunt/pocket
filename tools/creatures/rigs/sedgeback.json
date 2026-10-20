@@ -35,6 +35,9 @@
   ],
   "clips": ["idle", "walk", "alert", "eat-down", "eat-loop", "eat-up", "attack", "flinch"],
   "clipTweaks": {
+    "eat-down": { "scale": { "root": 0.7, "spine": 0.7 } },
+    "eat-loop": { "scale": { "root": 0.7, "spine": 0.7 } },
+    "eat-up": { "scale": { "root": 0.7, "spine": 0.7 } },
     "walk": { "stride": 0.35, "crouch": 0.07 }
   }
 }

@@ -1,12 +1,12 @@
 {
-  "note": "Standing at rest. Zero stride with duty 1 keeps both feet planted for the whole cycle while the body breathes over them. crouch 0.045 is the plan's standing height: every human gait and pose clip drops the hips by the same fraction so they cut together.",
+  "note": "Standing at rest. Zero stride with duty 1 keeps both feet planted for the whole cycle while the body breathes over them. crouch 0.012 is the plan's standing height, shared by every standing and pose clip so they cut together; walk (0.03) and the runs (0.085) bend the knees further to give the stride IK room.",
   "duration": 3.2,
   "samples": 32,
   "stride": 0,
   "duty": 1,
   "stepHeight": 0,
   "toeOff": 0,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "phases": {
     "legLeft": 0,
     "legRight": 0

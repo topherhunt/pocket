@@ -10,12 +10,12 @@
 
 Deliverables 1-5 are design worked through with Topher: propose the options with their consequences, let him decide, and write down what he decided. Roster v0 (`../creatures/roster.md`) is enough to test the rules against; they don't wait for v1.
 
-1. **Rules doc:** turn order, moves (each creature's world-use move doubles as a battle move or doesn't), the element chart from §3 as data, damage, fleeing, the 50 HP cap when wild creatures attack you directly. **Decided:** [../systems/combat.md](../systems/combat.md), including packs and the wild AI; the chart is `src/pocket/elements.js` (gate `scripts/check-pocket-elements.mjs`).
+1. **Rules doc:** turn order, moves (each creature's world-use move doubles as a battle move or doesn't), the element chart from §3 as data, damage, fleeing, the 50 HP cap when wild creatures attack you directly. **Decided:** [../systems/combat.md](../systems/combat.md), including packs and the wild AI; the chart is `src/pocket/elements.js` (gate `scripts/check-pocket-elements.mjs`), and the fight engine is `src/pocket/combat.js` (gate `scripts/check-pocket-combat.mjs`), headless, on placeholder stats until the roster has them.
 2. **Respect** (0-100 per creature): what raises and lowers it, what it gates (taming, obedience in battle, bonded evolution). **Decided:** [../systems/respect.md](../systems/respect.md); rules in `src/pocket/respect.js` (gate `scripts/check-pocket-respect.mjs`).
 3. **The Pocket and the Fold** (§6 The Pocket's room): sealing; slots that cap taming, starting at one; the enchanter's rising price per slot; tuning to six and retuning in town. **Decided:** [../systems/pocket.md](../systems/pocket.md); rules in `src/pocket/pocket.js` (gate `scripts/check-pocket-pocket.mjs`).
 4. **Evolution:** level plus one world condition (§6 proposal). **Decided:** [../systems/evolution.md](../systems/evolution.md); rules in `src/pocket/evolution.js` (gate `scripts/check-pocket-evolution.mjs`).
 5. **Eggs:** parent reactions (Hunt, Shadow, Rage, Siege, Grief, Indifference), caretakers and their tendencies, swaps, imprinting (§6). The caretaker choice needs trust-languages' event log. **Decided:** [../systems/eggs.md](../systems/eggs.md), without imprinting; rules in `src/pocket/eggs.js` (gate `scripts/check-pocket-eggs.mjs`).
-6. **Netplay:** fights between two players, and what a player sees of another's fight.
+6. **Netplay:** fights between two players, joining another's fight, and what a player sees of another's fight. **Drafted:** [../systems/netplay.md](../systems/netplay.md), joining decided; rules in `src/pocket/netplay.js` (gate `scripts/check-pocket-netplay.mjs`). The relay's fight messages wait on `server/src/main.js`.
 
 ## Done when
 

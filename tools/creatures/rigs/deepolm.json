@@ -23,8 +23,11 @@
     { "id": "frontLeft", "chain": ["FrontUpper.L", "FrontKnee.L", "FrontFoot.L"], "mirror": "frontRight" },
     { "id": "hindLeft", "chain": ["HindUpper.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
   ],
-  "clips": ["idle", "walk", "alert", "run", "eat-loop", "attack", "flinch"],
+  "clips": ["idle", "walk", "alert", "run", "eat-down", "eat-loop", "eat-up", "attack", "flinch"],
   "clipTweaks": {
+    "eat-down": { "scale": { "root": 0.7, "spine": 0.7 } },
+    "eat-loop": { "scale": { "root": 0.7, "spine": 0.7 } },
+    "eat-up": { "scale": { "root": 0.7, "spine": 0.7 } },
     "walk": { "stride": 0.2, "crouch": 0.06 },
     "run": { "stride": 0.16, "crouch": 0.06 }
   },

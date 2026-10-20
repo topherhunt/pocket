@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Making a point: the right arm comes up and points ahead at the listener, jabs twice on the beat, then a nod and back down. See talk-nod for the shared talk-* conventions.",
   "samples": 36,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },
     { "t": 0.5, "pose": {

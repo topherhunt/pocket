@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Recoil in shock: the right foot steps back as the body snaps aft over it, the head tilts forward to keep looking straight ahead and turns a little away, both hands fly up in front of the face, then the foot comes back under and everything settles to the stance. The lean-back is the root sliding aft over the feet.",
   "samples": 40,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },
     { "t": 0.12, "pose": {

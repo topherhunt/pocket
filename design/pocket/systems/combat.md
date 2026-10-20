@@ -1,6 +1,6 @@
 # Combat rules
 
-The rules for a fight: who acts when, what a move is, how damage is figured, how wild creatures choose, and how a fight ends. Builds on bible §1 (structured, no gore), §3 (elements) and §6 (wild behaviour); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). Respect, the Pocket's slots, evolution and eggs get their own docs here as they're decided.
+The rules for a fight: who acts when, what a move is, how damage is figured, how wild creatures choose, and how a fight ends. Builds on bible §1 (structured, no gore), §3 (elements) and §6 (wild behaviour); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). Respect, the Pocket's slots, evolution and eggs have their own docs here. The rules live in `src/pocket/combat.js`, held to this doc by `scripts/check-pocket-combat.mjs`.
 
 Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning, not balance.
 
@@ -24,8 +24,8 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 | **Swap** | Recall your creature and send out another from your six |
 | **Item** | Use an item on your creature, or on a wild one (a potion given to a foe raises its Respect, TASKS) |
 | **Hold** | Do nothing. Recovers 20 Stamina and raises the foes' Respect |
-| **Tame** | Kneel and set the Pocket before a worn-down foe whose packmates are gone ([respect.md](respect.md), Taming) |
-| **Flee** | Recall every creature and run (below) |
+| **Tame** | Kneel and set the Pocket before a worn-down foe whose packmates are gone ([respect.md](respect.md), Taming). Your creatures still act as you picked |
+| **Flee** | Recall every creature and run (below). Your creatures don't act that round |
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
@@ -33,7 +33,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 **Targets:** a move hits one foe, one ally, itself, or all foes. An all-foes move does 0.75x to each. When a move's foe is spent before the move lands, it goes to another standing foe on the seeded roll; an ally-targeted move with its ally gone fails.
 
-Every pick from both sides plus one seed per fight determines the whole round. Netplay sends one message per side per round, holding all of that side's picks, and every client resolves the same outcome (deliverable 6).
+Every pick from both sides plus one seed per fight determines the whole round. Netplay sends one message per player per round, holding all of that player's picks, and every client resolves the same outcome ([netplay.md](netplay.md)).
 
 ## Moves
 
@@ -44,7 +44,7 @@ A creature knows at most **four** moves and forgets one to learn another (TASKS)
 - **Stamina cost**: 0 for basic moves, 10-40 for advanced ones. Stamina starts every fight at 100 and recovers only by Hold. A move costing more than what's left can't be chosen.
 - **Slow** or not. Slow moves resolve after everything else in the round, the price of the heaviest hits.
 - **Target**: one foe, one ally, self, or all foes.
-- **Battle effect** beyond damage, if any: blind (the target's next move misses half the time), mark, root, fear, shield, heal.
+- **Battle effect** beyond damage, if any: **blind** (the target's next move misses half the time), **mark** (the next hit on it does 1.5x), **root** (it can't Swap or Flee), **shield** (the next hit on it is halved), **heal** (a quarter of its maximum HP), **fear** (below). Blind, mark, root and shield last until used or through the next round.
 - **World effect**, if the move is the creature's world use. **Every world use is one of the four moves** and has a battle effect drawn from what it does in the world: Spore Puff blinds, Night Sight reveals a hidden foe, Lights a Path also scorches, Sap roots (the target can't Swap or Flee next round).
 
 Because world uses take move slots, choosing four moves trades exploring against fighting: a creature taught only fight moves can't burn the vines.
@@ -58,11 +58,12 @@ The chart is data in `src/pocket/elements.js`, held to bible §3 by `scripts/che
 Every creature has five stats: **HP, Stamina, Might, Guard, Speed**. There's no physical/special split.
 
 ```
-damage = max(1, round(K × power × Might / Guard × element × own-element × spread × stance × roll))
+damage = max(1, round(K × power × Might × (Might / Guard) × element × own-element × spread × stance × roll))
 ```
 
 - `element` from `matchup()`; `own-element` 1.25 or 1; `spread` 0.75 for an all-foes move, else 1; `stance` 1 ruthless, 0.5 noble; `roll` uniform 0.85-1.0.
-- Might and Guard grow with level, so level counts through the stats, with no separate term.
+- Level counts through the stats, with no separate term. **Might counts twice**, once as the attacker's strength and once against Guard, because HP grows with level too: with Might / Guard alone, two level-90 creatures would trade the same hits as two level-10s and fight nine times as long.
+- Until the roster has stats, every stat is a placeholder `10 + level`, HP three times that, scaled by a form's profile.
 - `K` is the one tuning constant, set so that **a neutral basic hit between level-matched creatures takes about 1/6 of the target's HP**: a ruthless one-on-one lasts roughly four to six rounds, a noble one twice that. Stat curves per tier come from the creatures workstream's roster stats.
 
 A creature at 0 HP is **spent**, not dead (bible §1): a wild one flees, and a tamed one goes back to the Fold and can't come out again until it's healed to half: slowly in the Fold ([pocket.md](pocket.md)), at once at an inn or by an item.

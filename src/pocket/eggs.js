@@ -1,6 +1,17 @@
 // Eggs and caretakers, design/pocket/systems/eggs.md. scripts/check-pocket-eggs.mjs holds them to the doc.
 
 export const HATCH_DAYS = { H: 1, C: 2, S: 3, F: 4, A: 7 }
+export const LENGTH_CM = { H: 8, C: 12, S: 18, F: 25, A: 35 }
+export const SPOTS = {
+  rust: 'canids and cats',
+  moss: 'hoofed beasts and other grazers',
+  sky: 'birds and other fliers',
+  black: 'serpents and lizards',
+  amber: 'insects and other many-legged things',
+  teal: 'swimmers: fish, frogs, eels',
+  violet: 'fungi and plant-bodied creatures',
+  slate: 'stone, ice and mineral-bodied creatures',
+}
 export const OUTCOMES = ['hatched', 'swapped', 'kept', 'failed']
 
 export const KEEPERS = {

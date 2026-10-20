@@ -1,0 +1,151 @@
+// Holds src/pocket/combat.js to design/pocket/systems/combat.md and respect.md, with placeholder forest creatures.
+//
+//   node scripts/check-pocket-combat.mjs
+
+import { BASIC, PLAYER_CAP, choose, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { tameChance } from '../src/pocket/respect.js'
+
+let failures = 0
+const check = (ok, label, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? `   ${detail}` : ''}`)
+}
+const throws = (fn) => {
+  try { fn() } catch { return true }
+  return false
+}
+
+const MOVES = {
+  bite: { name: 'bite', element: 'Sinew', power: BASIC, cost: 0, target: 'foe' },
+  ember: { name: 'ember', element: 'Fire', power: BASIC, cost: 0, target: 'foe' },
+  maul: { name: 'maul', element: 'Sinew', power: 110, cost: 30, slow: true, target: 'foe' },
+  spores: { name: 'spores', element: 'Flora', power: 0, cost: 10, target: 'foe', effect: 'blind' },
+  howl: { name: 'howl', element: 'Gloom', power: 20, cost: 10, target: 'foe', effect: 'fear' },
+  mend: { name: 'mend', element: 'Flora', power: 0, cost: 15, target: 'ally', effect: 'heal' },
+}
+const creature = (id, { level = 20, elements = ['Sinew'], moves = ['bite'], tier = 'C', respect = 60, speed = 1, temperament = 'cunning' } = {}) => {
+  const s = statsAt(level, { hp: 1, might: 1, guard: 1, speed })
+  return { id, form: id, tier, elements, level, hp: s.maxHp, ...s, moves: moves.map((m) => MOVES[m]), respect, wildness: 0, temperament }
+}
+const solo = (seed, me, wild, opts = {}) => startFight({ seed, players: [{ id: 'p', side: 'A', stance: opts.stance ?? 'ruthless', freeSlot: true, six: me, out: [me[0].id] }], wild })
+// An order for `id` while it's out; once it's spent the player has nothing to order.
+const order = (id, a, f) => new Map([['p', { actions: f && !f.creatures.get(id).out ? {} : { [id]: a } }]])
+const bite = (target) => ({ kind: 'move', move: 'bite', target })
+
+// Damage
+const lv = (l) => creature('x', { level: l, elements: ['Wind'] })
+const fractions = [10, 50, 90].map((l) => damage(lv(l), lv(l), MOVES.bite, { roll: 0.925 }) / lv(l).maxHp)
+check(fractions.every((f) => Math.abs(f - 1 / 6) < 0.02), 'a neutral basic hit between level-matched creatures takes about 1/6 of HP, at 10, 50 and 90', fractions.map((f) => f.toFixed(3)).join(' '))
+check(damage(lv(40), lv(30), MOVES.bite, { roll: 1 }) > damage(lv(30), lv(30), MOVES.bite, { roll: 1 }), 'a higher level hits harder')
+const plant = creature('plant', { elements: ['Flora'] })
+const fireling = creature('fire', { elements: ['Fire'], moves: ['ember'] })
+const plain = creature('plain', { elements: ['Stone'] })
+check(Math.abs(damage(fireling, plant, MOVES.ember, { roll: 1 }) / damage(fireling, plain, MOVES.ember, { roll: 1 }) - 2) < 0.05, 'a strong element does 2x')
+check(Math.abs(damage(fireling, plain, MOVES.ember, { roll: 1 }) / damage(plain, plain, MOVES.ember, { roll: 1 }) - 1.25) < 0.03, 'a move of its own element does 1.25x')
+check(Math.abs(damage(plain, plant, MOVES.bite, { stance: 'noble', roll: 1 }) / damage(plain, plant, MOVES.bite, { roll: 1 }) - 0.5) < 0.05, 'noble halves damage')
+
+// The round
+const det = () => {
+  const f = solo(7, [creature('a', { moves: ['bite', 'maul'] })], [creature('w', { temperament: 'fierce', moves: ['bite', 'maul'] })])
+  for (let r = 0; r < 4 && !f.over; r++) resolveRound(f, order('a', bite('w'), f))
+  return JSON.stringify(f.log)
+}
+check(det() === det(), 'the same fight and picks resolve the same rounds')
+
+const race = solo(1, [creature('fast', { speed: 2 })], [creature('w', { speed: 0.5, temperament: 'fierce' })])
+const ev = resolveRound(race, order('fast', bite('w'))).filter((e) => e.type === 'hit')
+check(ev[0].id === 'fast', 'the faster creature acts first', ev.map((e) => e.id).join())
+const slowF = solo(2, [creature('a', { speed: 2, moves: ['maul'] })], [creature('w', { speed: 0.5, temperament: 'fierce' })])
+const slowEv = resolveRound(slowF, order('a', { kind: 'move', move: 'maul', target: 'w' })).filter((e) => e.type === 'hit')
+check(slowEv.at(-1).id === 'a', 'a slow move lands after everything else, however fast its user')
+
+const pack = solo(3, [creature('a')], [creature('w1'), creature('w2')])
+check(throws(() => resolveRound(pack, new Map([['p', { tame: 'w1', actions: { a: bite('w2') } }]]))), 'a creature with a packmate still standing can\'t be tamed')
+check(throws(() => resolveRound(solo(3, [creature('a')], [creature('w')]), new Map([['p', { actions: {} }]]))), 'a creature out with no order throws')
+
+// Retarget: two players' creatures both bite the one weak wolf of two; the second bite goes to the other.
+const weak = creature('w1')
+weak.hp = 1
+const re = startFight({ seed: 4, players: [{ id: 'p', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('a', { speed: 2 }), creature('b', { speed: 1.5 })], out: ['a', 'b'] }], wild: [weak, creature('w2', { speed: 0.5, temperament: 'fierce' })] })
+const reEv = resolveRound(re, new Map([['p', { actions: { a: bite('w1'), b: bite('w1') } }]])).filter((e) => e.type === 'hit')
+check(reEv[0].target === 'w1' && reEv[1].target === 'w2', 'a move whose foe is already spent goes to another standing foe', reEv.map((e) => `${e.id}>${e.target}`).join())
+
+// Respect and taming: the tamer bites it below half health, Holds until its Respect tops out, bites again if it's still
+// too healthy, and swaps in a fresh creature when the first is worn. It tries once the odds pass 40%.
+const tameRun = (stance, seed) => {
+  const f = startFight({ seed, players: [{ id: 'p', side: 'A', stance, freeSlot: true, six: [creature('a', { level: 30 }), creature('b', { level: 30 })], out: ['a'] }], wild: [creature('w', { temperament: 'fierce' })] })
+  for (let r = 0; r < 30 && !f.over; r++) {
+    const w = f.creatures.get('w')
+    const R = f.wildRespect.get('w').get('p')
+    const tryIt = tameChance(R, w.hp, w.maxHp, 0) > 0.4
+    const [mine] = ['a', 'b'].map((id) => f.creatures.get(id)).filter((c) => c.out)
+    const fresh = f.creatures.get('b')
+    const a = !mine ? {} : mine.id === 'a' && mine.hp < 0.3 * mine.maxHp ? { a: { kind: 'swap', in: 'b' } }
+      : { [mine.id]: tryIt || (w.hp < 0.45 * w.maxHp && R < 100) ? { kind: 'hold' } : bite('w') }
+    if (!mine && !fresh.out && !fresh.fought) a.a = { kind: 'swap', in: 'b' }
+    resolveRound(f, new Map([['p', tryIt ? { tame: 'w', actions: a } : { actions: a }]]))
+  }
+  return f
+}
+const nobles = Array.from({ length: 40 }, (_, i) => tameRun('noble', 100 + i))
+const ruthless = Array.from({ length: 40 }, (_, i) => tameRun('ruthless', 100 + i))
+const tries = nobles.map((f) => f.log.find((e) => e.type === 'tamed' || e.type === 'tame-failed'))
+const tamedN = tries.filter((e) => e && e.type === 'tamed').length
+const odds = tries.reduce((sum, e) => sum + (e ? e.chance : 0), 0)
+check(tries.every((e) => e && e.chance > 0.4), 'fighting noble from ten levels up with one to swap in, the tamer always gets better than a 40% try')
+check(Math.abs(tamedN - odds) < 7, 'and succeeds about as often as its odds', `${tamedN} of 40, odds ${odds.toFixed(1)}`)
+check(ruthless.every((f) => f.creatures.get('w').gone !== 'tamed'), 'fighting ruthless, it never can')
+
+const coop = startFight({ seed: 5, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six: [creature('a')], out: ['a'] }, { id: 'q', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('b')], out: ['b'] }], wild: [creature('w', { level: 60, temperament: 'fierce' }), creature('w2', { level: 60, temperament: 'fierce' })] })
+resolveRound(coop, new Map([['p', { actions: { a: bite('w') } }], ['q', { actions: { b: bite('w') } }]]))
+const r = coop.wildRespect.get('w')
+check(r.get('p') === 25 && r.get('q') === 15, 'a wild creature\'s Respect is per player: noble raises it for one, ruthless lowers it for the other', `${r.get('p')} ${r.get('q')}`)
+
+const refused = solo(6, [creature('a')], [creature('w')])
+refused.players.get('p').freeSlot = false
+check(resolveRound(refused, new Map([['p', { tame: 'w', actions: { a: { kind: 'hold' } } }]])).some((e) => e.type === 'tame-refused'), 'with no free slot, taming is refused before the roll')
+
+// Obedience: at the starter's 10 Respect about half its orders are its own.
+let disobeyed = 0
+for (let s = 0; s < 400; s++) {
+  const f = solo(1000 + s, [creature('a', { respect: 10 })], [creature('w', { level: 60, temperament: 'fierce' })])
+  if (resolveRound(f, order('a', bite('w'))).some((e) => e.type === 'disobey')) disobeyed++
+}
+check(Math.abs(disobeyed / 400 - 0.48) < 0.07, 'at 10 Respect it disobeys about 48% of orders', `${disobeyed} of 400`)
+
+// The scorer
+const chooser = solo(8, [creature('a', { elements: ['Flora'] })], [creature('w', { elements: ['Fire'], moves: ['bite', 'ember'], temperament: 'fierce' })])
+check(choose(chooser, chooser.creatures.get('w')).move === 'ember', 'the wild scorer picks the strong-element move over a neutral one')
+const tired = solo(9, [creature('a')], [creature('w', { moves: ['maul'], temperament: 'fierce' })])
+tired.creatures.get('w').stamina = 10
+check(choose(tired, tired.creatures.get('w')).kind === 'hold', 'with nothing it can afford, it Holds')
+
+// You as the target, and fleeing
+const bare = startFight({ seed: 10, players: [{ id: 'p', side: 'A', stance: 'ruthless', freeSlot: true, six: [], out: [] }], wild: [creature('w', { tier: 'A', level: 90, temperament: 'fierce' })] })
+const hits = []
+for (let i = 0; i < 4 && !bare.over; i++) hits.push(...resolveRound(bare, new Map([['p', { actions: {} }]])).filter((e) => e.type === 'hit-player'))
+check(hits.length > 0 && hits.every((h) => h.damage <= PLAYER_CAP), 'with nothing out, the wild creature hits you, never more than 50 a blow', hits.map((h) => h.damage).join())
+const run = solo(11, [creature('a')], [creature('w', { temperament: 'fierce' })])
+resolveRound(run, new Map([['p', { flee: true, actions: {} }]]))
+check(run.over && run.winner === 'wild' && !run.creatures.get('a').out, 'fleeing recalls your creatures and ends a lone player\'s fight')
+
+// Length: between level-matched creatures with no own-element bonus, a ruthless player spends the wild one in about
+// four to six rounds, a noble one in about twice that. Its HP is padded so it outlasts the count.
+const length = (stance) => {
+  let total = 0
+  for (let s = 0; s < 60; s++) {
+    const me = creature('a', { elements: ['Wind'] })
+    me.hp = me.maxHp = 10000
+    const f = solo(2000 + s, [me], [creature('w', { elements: ['Wind'], temperament: 'fierce' })], { stance })
+    while (!f.over && f.round < 60) resolveRound(f, order('a', bite('w'), f))
+    total += f.round
+  }
+  return total / 60
+}
+const lr = length('ruthless')
+const ln = length('noble')
+check(lr >= 4 && lr <= 7, 'a ruthless level-matched fight lasts about four to six rounds', lr.toFixed(1))
+check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
+
+console.log(failures ? `\n${failures} FAIL` : '\nall ok')
+process.exit(failures ? 1 : 0)

@@ -4,7 +4,7 @@ import { TileStore, tileCount } from './tiles.js'
 // Step E -- the baked island (§31): the worker's record as static files under `public/world-v3/<seed>/`, written by `scripts/bake-v3.mjs` and read back by fetch, a tile at a time. Heights are 16-bit over the field's `minY..maxY` (2.4 cm a step), the base and the tiles on the same scale so they still agree where they share a texel.
 
 export const BAKE_DIR = 'world-v3'
-const FILE = { record: 'island.json', base: 'base.u16', classes: 'classes.u8' }
+const FILE = { record: 'island.json', base: 'base.u16', classes: 'classes.u8', coast: 'coast.u8' }
 export const tileFile = (key) => `tiles/${key.replace(',', '_')}.u16`
 
 /** The 16-bit scale for a field whose extremes are `lo..hi` metres. */
@@ -31,18 +31,19 @@ export function decodeHeights(u16, { lo, step }) {
 }
 
 /**
- * The files of one bake, as [path, bytes or string] pairs for the caller to write. `record` is the pyramid record (tiles.js `pyramid`) and `eachFine(fn)` hands every fine tile to `fn` as `{ key, data }`, so the tiles are written one at a time rather than held. A record carrying a typed array anywhere but the two grids throws: JSON would write it as an object of indices.
+ * The files of one bake, as [path, bytes or string] pairs for the caller to write. `record` is the pyramid record (tiles.js `pyramid`) and `eachFine(fn)` hands every fine tile to `fn` as `{ key, data }`, so the tiles are written one at a time rather than held. A record carrying a typed array anywhere but the two grids and the coast mask throws: JSON would write it as an object of indices.
  */
 export function bakeFiles(record, eachFine, write) {
   const scale = heightScale(record.meta.minY, record.meta.maxY)
-  const { height, ground, ...rest } = record
-  const manifest = { ...rest, bake: { tuneKey: tuneKey(record.tune), scale, files: FILE, tiles: tileCount() ** 2 } }
+  const { height, ground, coast, ...rest } = record
+  const manifest = { ...rest, bake: { tuneKey: tuneKey(record.tune), scale, files: FILE, tiles: tileCount() ** 2, coast: { m: coast.m, h: coast.h } } }
   const json = JSON.stringify(manifest, (k, v) => {
     if (ArrayBuffer.isView(v)) throw new Error(`bake: record field ${k} is a typed array`)
     return v
   })
   write(FILE.base, encodeHeights(height, scale))
   write(FILE.classes, ground)
+  write(FILE.coast, coast.land)
   let tiles = 0
   eachFine(({ key, data }) => {
     write(tileFile(key), encodeHeights(data, scale))
@@ -75,11 +76,13 @@ export async function openBaked({ seed, tune, get, root = `${BAKE_DIR}/${seed}`,
     if (!r.ok) throw new Error(`v3 bake: ${root}/${path} answered ${r.status}`)
     return r.arrayBuffer()
   }
-  const [base, classes] = await Promise.all([bytes(files.base), bytes(files.classes)])
+  const [base, classes, land] = await Promise.all([bytes(files.base), bytes(files.classes), bytes(files.coast)])
   const height = decodeHeights(new Uint16Array(base), scale)
   if (height.length !== manifest.n * manifest.n) throw new Error(`v3 bake: base has ${height.length} texels, the record says ${manifest.n}^2`)
   const S = new TileStore({ cell: manifest.fineCell }).S
-  const result = { ...manifest, height, ground: new Uint8Array(classes) }
+  const coast = { ...manifest.bake.coast, land: new Uint8Array(land) }
+  if (coast.land.length !== coast.m * coast.m) throw new Error(`v3 bake: coast mask has ${coast.land.length} nodes, the record says ${coast.m}^2`)
+  const result = { ...manifest, height, ground: new Uint8Array(classes), coast }
   delete result.bake
   // A tile the bake does not have is a 404 and reads as missing, the pager's own failure row.
   const readTile = async (key) => {

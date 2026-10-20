@@ -34,10 +34,9 @@ function valueNoise(x, y, z, seed) {
  * @param fold       metres the noise pushes the surface in and out; under `radius - cover` keeps it whole
  * @param foldScale  metres across one fold
  * @param cover      metres round the wood always inside, so every tip is covered
- * @param tris       triangle budget of the result
- * @returns { positions, indices, inside(x, y, z), tris }
+ * @returns { inside(x, y, z), rawTris, mesh(tris) } -- mesh decimates the surface to a triangle budget
  */
-export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldScale = 2.4, cover = 0.9, cell = 0.3, seed = 7, tris = 3000 } = {}) {
+export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldScale = 2.4, cover = 0.9, cell = 0.3, seed = 7 } = {}) {
   let minY = Infinity, maxY = -Infinity
   for (let i = 1; i < wood.length; i += 3) { minY = Math.min(minY, wood[i]); maxY = Math.max(maxY, wood[i]) }
   const cutY = minY + from * (maxY - minY)
@@ -160,10 +159,13 @@ export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldS
     }
   }
 
-  const dec = decimate({ positions: Float32Array.from(verts), indices: Uint32Array.from(idx) }, tris, { uvMode: 'drop' })
   const inside = (x, y, z) => {
     const i = Math.round((x - lo[0]) / cell), j = Math.round((y - lo[1]) / cell), k = Math.round((z - lo[2]) / cell)
     return i >= 0 && j >= 0 && k >= 0 && i < nx && j < ny && k < nz && s[at(i, j, k)] > 0
   }
-  return { positions: dec.positions, indices: dec.indices, inside, tris: dec.indices.length / 3, rawTris: idx.length / 3 }
+  const mesh = (tris) => {
+    const dec = decimate({ positions: Float32Array.from(verts), indices: Uint32Array.from(idx) }, tris, { uvMode: 'drop' })
+    return { positions: dec.positions, indices: dec.indices, tris: dec.indices.length / 3 }
+  }
+  return { inside, rawTris: idx.length / 3, mesh }
 }

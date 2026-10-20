@@ -204,8 +204,8 @@ export function validate(json) {
   return json
 }
 
-// A road the world generates at boot (the towns, layers/towns.js, the roads between them, layers/roads.js, and the cave and labyrinth trails, layers/trails.js) rather than one authored in the editor. It rides every document the terrain workers and the undo stack see, and never one that is saved: the generator puts it back on the next boot, and a saved copy would stack a second one under it.
-export const GENERATED_ID = /^(town|road|trail|lane)\d/
+// A road the world generates at boot (the towns, layers/towns.js, the roads between them, layers/roads.js, and the cave, labyrinth and opening-cove trails, layers/trails.js) rather than one authored in the editor. It rides every document the terrain workers and the undo stack see, and never one that is saved: the generator puts it back on the next boot, and a saved copy would stack a second one under it.
+export const GENERATED_ID = /^(town|road|trail|lane|shore)\d/
 export const isGenerated = (id) => GENERATED_ID.test(id)
 
 // Build the document from a live Layers. Each sub-layer knows its own compact form; this only assembles them, so there is exactly one place that decides what a lake looks like on disk. `authored` drops the generated roads, clefts, fields and labyrinth footprints -- what a save writes.

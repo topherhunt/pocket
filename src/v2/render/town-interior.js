@@ -4,7 +4,7 @@ import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { TriFlames, TRI_FIRE } from './fire-tris.js'
 import { Mesher, kit, frame, put, turn, tip, rgb, FLAT, WOOD_M, VERT, FRAG, speckleTexture, buildFlames, slab, bookAt, candleOn, sackAt, binding, shiny, SHINE, CLAY, CREAM, WAX, IRON, PEWTER, CORD, WICKER, BURLAP, MUTED, add, sub, norm, cross, LEVELS, DARK_FILL, glaze, houseUniforms, skyThroughGlass } from './interior.js'
-import { BENCHES, CELLAR, S, DOOR, DOORWAY, PART, SLAB, footprint, grow, lines, minus, pt, rect, townCeilingAt, townRoomAt, within } from '../rooms/town-interior.js'
+import { CELLAR, S, DOOR, DOORWAY, PART, SLAB, footprint, grow, lines, minus, pt, rect, townCeilingAt, townRoomAt, within } from '../rooms/town-interior.js'
 import { loadLadder } from './town-props.js'
 
 const TAU = 2 * Math.PI
@@ -1121,9 +1121,8 @@ export async function loadTownBenches(room) {
 
 /** Counter `it`'s bench from its loaded ladder `L`, in room metres, as a Mesher's arrays the bake can light. */
 function benchMesh(it, L) {
-  const flip = Object.values(BENCHES).find((b) => b.bench === it.bench).flip
   const g = L.geometries[0], P = g.getAttribute('position').array, N = g.getAttribute('normal').array, n = P.length / 3
-  const F = F0({ ...it, yaw: it.yaw + (flip ? Math.PI : 0) })
+  const F = F0(it)
   const m = { count: n, pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), uv: g.getAttribute('uv').array, tint: new Float32Array(n * 3).fill(1), speck: new Float32Array(n), shine: new Float32Array(n), idx: Array.from(g.index.array) }
   for (let i = 0; i < n; i++) {
     m.pos.set(put(F, P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), i * 3)

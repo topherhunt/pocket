@@ -24,7 +24,7 @@
     { "id": "hindLeft", "chain": ["HindUpper.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
   ],
   "clips": ["idle", "walk", "alert", "lie", "attack", "flinch"],
-  "clipTweaks": { "walk": { "stride": 0.08, "crouch": 0.06 } },
+  "clipTweaks": { "attack": { "scale": { "root": 0.7 } }, "walk": { "stride": 0.08, "crouch": 0.06 } },
   "frame": {
     "yaw": 91.5,
     "shift": [0, 0.3336, -0.0136]

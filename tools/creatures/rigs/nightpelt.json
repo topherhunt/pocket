@@ -1,6 +1,7 @@
 {
   "id": "nightpelt",
   "plan": "quadruped",
+  "faceYaw": -15,
   "joints": [
     { "name": "Hips", "parent": null, "at": [-0.24, 0.47, 0.0] },
     { "name": "Back", "parent": "Hips", "at": [-0.06, 0.47, 0.0] },

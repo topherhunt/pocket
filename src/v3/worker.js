@@ -37,7 +37,7 @@ self.onmessage = async (e) => {
     if (written !== result.tiles.count) throw new Error(`v3 worker: cut ${written} tiles, the ${TILE_M} m grid over ${WORLD_SIZE} m needs ${result.tiles.count}`)
     log(`tiles          ${((performance.now() - t0) / 1000).toFixed(1)} s  ${written} tiles of ${TILE_M} m at ${r.cell.toFixed(1)} m, cached`)
 
-    const transfer = [result.height.buffer, result.ground.buffer]
+    const transfer = [result.height.buffer, result.ground.buffer, result.coast.land.buffer]
     // THE ONE CALLER THAT WANTS THE WHOLE 2 M FIELD is /terrain-v3-map, which paints
     // every texel of it and is the instrument the 2 m pitch exists to be judged on.
     // It is handed over rather than stored: store.js strips these two before the

@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Beckon to follow: the right arm comes up in front, palm in, then the forearm sweeps in to the chest twice, the hand curling on each pull and stopping in front of the breastbone, with a nod on each pull. Loops back to the stance.",
   "samples": 40,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },
     { "t": 0.5, "pose": {

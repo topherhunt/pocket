@@ -1,6 +1,7 @@
 {
   "id": "mirajack",
   "plan": "quadruped",
+  "faceYaw": -45,
   "frame": {
     "yaw": 99.5,
     "shift": [

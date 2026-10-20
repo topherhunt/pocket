@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Talking with the hands: the right forearm comes up in front of the chest and opens toward the listener on each phrase, the left joins for the second, the shoulders shrug against each other on every beat and the chest turns a few degrees with them, the head tilting with the point being made. See talk-nod for the shared talk-* conventions.",
   "samples": 36,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },
     { "t": 0.5, "pose": {

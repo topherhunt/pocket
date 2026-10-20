@@ -3,7 +3,7 @@
   "chainsTo": "idle-sit",
   "note": "Eating while seated at sit's hold pose: the right hand holds food in front of the belly, lifts it to the mouth with the head dipping to meet it, stays there while the head bobs on each chew, drops back to the belly still chewing, and goes up again. The left hand rests on the thigh as a plate-holder. Every key keeps sit's root, leg and limit numbers so the two cut together.",
   "samples": 88,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "limits": { "hipLimit": 1.7, "fold": 2.4 },
   "keys": [
     { "t": 0, "pose": {

@@ -57,6 +57,8 @@ const SYSTEMS = [
   { seed: 16, entries: [{ x: 0, z: 0, dx: 0, dz: -1 }, { x: 100, z: 0, dx: 0, dz: -1 }, { x: 200, z: 0, dx: 0, dz: -1 }, { x: 100, z: -180, dx: 0, dz: 1 }] },
   // A cliff mouth and a cellar under a house.
   { seed: 17, entries: [{ x: 0, z: 0, dx: 1, dz: 0 }, { x: 140, z: 70, dx: 0.6, dz: -0.8, cellar: true }] },
+  // Under the massif (v3 caverns.js): falling as hard as a system can, in the snow's three looks.
+  { seed: 18, entries: [{ x: 0, z: 0, dx: 1, dz: 0 }, { x: 120, z: 60, dx: -1, dz: 0 }], ground: { deep: 1, palettes: [0, 2, 3] } },
 ]
 
 {
@@ -66,6 +68,20 @@ const SYSTEMS = [
     for (const n of g.nodes.filter((q) => q.great)) if (g.edges.filter((e) => e.a === n.i || e.b === n.i).length < 2) dead.push(`seed ${seed} node ${n.i}`)
   }
   check(dead.length === 0, 'over 60 seeds, every great cavern has at least two passages', dead.slice(0, 3).join('; '))
+}
+
+{
+  const floor = (deep) => {
+    const ys = []
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = buildGraph({ seed, entries: [{ x: 0, z: 0, dx: 1, dz: 0 }].concat(seed % 3 ? [{ x: 120, z: 60, dx: -1, dz: 0 }] : []), deep, palettes: deep > 0 ? [1, 5] : null })
+      if (deep > 0 && g.regions.some((r) => r.palette !== 1 && r.palette !== 5)) throw new Error(`check-caves: seed ${seed} wears a look outside its palettes`)
+      ys.push(Math.min(...g.nodes.map((n) => n.y)))
+    }
+    return ys.sort((a, b) => a - b)[ys.length >> 1]
+  }
+  const plain = floor(0), deep = floor(1)
+  check(deep < plain * 1.8, 'over 60 seeds, a system under the massif (deep 1) falls well past a plain one, in only the looks it is given', `median deepest node ${deep.toFixed(1)} m against ${plain.toFixed(1)} m`)
 }
 
 for (const sys of SYSTEMS) {

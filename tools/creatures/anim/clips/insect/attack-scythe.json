@@ -1,0 +1,17 @@
+{
+  "kind": "pose",
+  "note": "Battle attack for a mantis (`styles: { attack: \"scythe\" }`), in place: draws up tall with the scythe arms cocked high and wide, slashes them down and forward through the target as the head drives in, cocks and slashes again, and settles. The body barely moves -- the walking legs hang off the chest, so spine pitch would drag their feet -- and the scythes carry the strike. Arm pitch negative is raised. No foot moves.",
+  "samples": 44,
+  "crouch": 0.02,
+  "limits": { "fold": 2.6 },
+  "keys": [
+    { "t": 0, "pose": {} },
+    { "t": 0.16, "pose": { "root": { "lift": -0.04 }, "head": { "pitch": 0.1 }, "arms": { "pitch": -0.4, "spread": 0.2 } } },
+    { "t": 0.36, "pose": { "root": { "lift": 0.01, "pitch": -0.04 }, "spine": { "pitch": -0.06 }, "head": { "pitch": -0.2 }, "tail": { "pitch": 0.2 }, "arms": { "pitch": -1.4, "spread": 0.5 }, "wings": { "spread": 0.5 } } },
+    { "t": 0.5, "pose": { "root": { "lift": -0.04, "pitch": 0.04 }, "spine": { "pitch": 0.06 }, "head": { "pitch": 0.45 }, "tail": { "pitch": -0.1 }, "arms": { "pitch": 0.6, "spread": -0.1 }, "wings": { "spread": 0.2 } } },
+    { "t": 0.62, "pose": { "root": { "lift": -0.01, "pitch": -0.02 }, "spine": { "pitch": -0.04 }, "head": { "pitch": -0.1, "yaw": 0.15 }, "arms": { "pitch": -1.2, "spread": 0.4 } } },
+    { "t": 0.74, "pose": { "root": { "lift": -0.04, "pitch": 0.04 }, "spine": { "pitch": 0.06 }, "head": { "pitch": 0.45, "yaw": -0.15 }, "arms": { "pitch": 0.6, "spread": -0.1 } } },
+    { "t": 1.0, "pose": { "root": { "lift": -0.02 }, "arms": { "pitch": 0.1 } } },
+    { "t": 1.25, "pose": {} }
+  ]
+}

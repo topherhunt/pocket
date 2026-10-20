@@ -1,6 +1,7 @@
 {
   "id": "drifthare",
   "plan": "quadruped",
+  "faceYaw": -38,
   "joints": [
     {
       "name": "Hips",

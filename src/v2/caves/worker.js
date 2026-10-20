@@ -7,10 +7,11 @@ const NEAR_M = 28
 let job = 0
 
 self.onmessage = (ev) => {
-  const { id, seed, entries, from, cancel } = ev.data
+  // `ground` must be the one main.js planned with, or the mesh and the walk are two different caves.
+  const { id, seed, entries, ground = null, from, cancel } = ev.data
   job = id
   if (cancel) return
-  const cave = planCave({ seed, entries })
+  const cave = planCave({ seed, entries, ground })
   const list = chunkList(cave.field)
   const dist = ([i, j, k]) => Math.hypot((i + 0.5) * CHUNK - from.x, (j + 0.5) * CHUNK - from.y, (k + 0.5) * CHUNK - from.z)
   list.sort((a, b) => dist(a) - dist(b))

@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Threaten: steps forward onto the right foot and leans in, the right arm pointing straight at the listener and jabbing three times on the beat while the left hand clenches at the side, then the foot comes back and the arm drops to the stance.",
   "samples": 40,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "keys": [
     { "t": 0.0, "pose": { "arms": { "both": { "elbow": 0.15, "spread": 0.05 } } } },
     { "t": 0.3, "pose": {

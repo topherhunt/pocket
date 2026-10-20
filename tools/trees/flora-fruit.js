@@ -1,6 +1,6 @@
 /**
- * Hanging fruit as cards that turn about their vertical axis to face the camera, dotted over the
- * outside of a crown's leaf faces. Each card is an opaque ellipse, so the silhouette is geometry
+ * Hanging fruit as cards that turn about their vertical axis to face the camera, dotted over a
+ * crown's leaf faces and weighted to hang mostly from its underside. Each card is an opaque ellipse, so the silhouette is geometry
  * and the crown pays no alpha test. The picture is drawn in code, unlit, so the fruit glows.
  */
 
@@ -54,22 +54,21 @@ export function addFruit(scene, { heightM, count = 40, sizeM = [0.16, 0.22], see
   const toModel = height / heightM
   const [w, h] = sizeM.map((m) => m * toModel)
 
-  // Outer leaf faces, by area, minus the underside: a fruit under the crown is never seen.
+  // Leaf faces by area, the underside three times over and the top a quarter: fruit hangs, it doesn't perch.
   const faces = [], weights = []
   let total = 0
   for (let f = 0; f < n; f++) {
     if (faceSlot[f] !== LEAF) continue
-    const ny = normals[f * 9 + 1] + normals[f * 9 + 4] + normals[f * 9 + 7]
-    if (ny / 3 < -0.3) continue
+    const ny = (normals[f * 9 + 1] + normals[f * 9 + 4] + normals[f * 9 + 7]) / 3
     const a = f * 9
     const e1 = [0, 1, 2].map((k) => positions[a + 3 + k] - positions[a + k])
     const e2 = [0, 1, 2].map((k) => positions[a + 6 + k] - positions[a + k])
     const area = Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2
-    total += area
+    total += area * (ny < -0.2 ? 3 : ny > 0.4 ? 0.25 : 1)
     faces.push(f)
     weights.push(total)
   }
-  if (!faces.length) throw new Error('no outward leaf faces to hang fruit on')
+  if (!faces.length) throw new Error('no leaf faces to hang fruit on')
 
   const rand = mulberry32(seed)
   const geometry = new THREE.CircleGeometry(0.5, 10).scale(w, h, 1).translate(0, -h / 2, 0)

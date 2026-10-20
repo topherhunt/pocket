@@ -175,6 +175,9 @@
     "flinch"
   ],
   "clipTweaks": {
+    "eat-down": { "scale": { "root": 0, "spine": 0 } },
+    "eat-loop": { "scale": { "root": 0, "spine": 0 } },
+    "eat-up": { "scale": { "root": 0, "spine": 0 } },
     "walk": {
       "stride": 0.05,
       "crouch": 0.06

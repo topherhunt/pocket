@@ -1,0 +1,391 @@
+// A fight's rules, design/pocket/systems/combat.md: the round, damage, the wild scorer and how a fight ends.
+// Pure and seeded: every client that holds the same fight and the same picks resolves the same round (netplay.md).
+// scripts/check-pocket-combat.mjs holds it to the doc.
+
+import { matchup } from './elements.js'
+import { OBEY, OWN, START, WILD, bound, obeyChance, tameChance } from './respect.js'
+
+export const STAMINA = 100
+export const HOLD_STAMINA = 20
+export const OWN_ELEMENT = 1.25
+export const SPREAD = 0.75
+export const NOBLE = 0.5
+export const ROLL = [0.85, 1]
+export const BLIND_MISS = 0.5
+export const MARK_X = 1.5
+export const SHIELD_X = 0.5
+export const HEAL = 0.25 // of max HP
+export const FEAR_BELOW = 0.25
+export const NEAR_BEST = 0.1
+export const TEMPERAMENT_FLEE = { cautious: 1.2, cunning: 0.7, fierce: 0.3 }
+export const PLAYER_HP = 100 // src/v2/vitals.js MAX_HP
+export const PLAYER_HIT = { H: 5, C: 10, S: 20, F: 35, A: 50 }
+export const PLAYER_CAP = 50
+export const PLAYER_SPREAD = 0.2
+// A neutral basic hit (power 40, mean roll) between level-matched creatures takes 1/6 of the target's HP.
+export const BASIC = 40
+const MEAN_ROLL = (ROLL[0] + ROLL[1]) / 2
+export const HP_PER_STAT = 3
+export const K = HP_PER_STAT / 6 / (BASIC * MEAN_ROLL)
+
+/** Placeholder stat curves until the roster has stats: every stat grows with level, scaled by the form's profile. */
+export function statsAt(level, profile = { hp: 1, might: 1, guard: 1, speed: 1 }) {
+  if (!(Number.isInteger(level) && level >= 1 && level <= 100)) throw new Error(`statsAt: level ${level}`)
+  const base = 10 + level
+  return {
+    maxHp: Math.round(HP_PER_STAT * base * profile.hp),
+    might: base * profile.might,
+    guard: base * profile.guard,
+    speed: base * profile.speed,
+  }
+}
+
+/**
+ * Might counts twice, once against Guard and once as the attacker's strength, because HP grows with level: with Might
+ * alone over Guard, two level-90 creatures would trade the same hits as two level-10s and fight nine times as long.
+ */
+export function damage(attacker, defender, move, { stance = 'ruthless', spread = 1, roll }) {
+  const element = matchup(move.element, defender.elements)
+  const own = attacker.elements.includes(move.element) ? OWN_ELEMENT : 1
+  const st = stance === 'noble' ? NOBLE : 1
+  return Math.max(1, Math.round(K * move.power * attacker.might * (attacker.might / defender.guard) * element * own * spread * st * roll))
+}
+
+// Counter-based seeded draws: the n-th draw of a fight is a pure function of its seed and n.
+function draw(fight) {
+  const n = fight.draws++
+  let h = Math.imul((fight.seed ^ Math.imul(n + 1, 0x9e3779b9)) >>> 0, 0x85ebca6b) >>> 0
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32
+}
+const pick = (fight, list) => list[Math.floor(draw(fight) * list.length)]
+
+/**
+ * A fight. `players`: [{ id, side, stance, freeSlot, six: [fighter], out: [fighter ids] }]; `wild`: [fighter]. A
+ * fighter is { id, form, tier, elements, level, maxHp, hp, might, guard, speed, moves, respect?, wildness?, temperament? }.
+ */
+export function startFight({ seed, kind = 'wild', players, wild = [] }) {
+  for (const c of [...players.flatMap((p) => p.six), ...wild]) if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
+  if (!Number.isInteger(seed) || seed < 0) throw new Error(`startFight: seed ${seed}`)
+  if (kind === 'wild' && wild.length === 0) throw new Error('startFight: a wild fight with no wild creatures')
+  const fight = { seed, kind, draws: 0, round: 0, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
+  const add = (c, side, owner, out) => {
+    if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
+    fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, fought: out, gone: null })
+  }
+  for (const p of players) {
+    fight.players.set(p.id, { id: p.id, side: p.side, stance: p.stance, freeSlot: p.freeSlot, hp: PLAYER_HP, fled: false, present: true })
+    for (const c of p.six) {
+      if (!Number.isFinite(c.respect)) throw new Error(`startFight: ${c.id} needs its Respect`)
+      add(c, p.side, p.id, p.out.includes(c.id))
+    }
+    for (const id of p.out) if (!p.six.some((c) => c.id === id)) throw new Error(`startFight: ${id} isn't in ${p.id}'s six`)
+  }
+  for (const c of wild) {
+    if (!Number.isFinite(c.wildness) || !(c.temperament in TEMPERAMENT_FLEE)) throw new Error(`startFight: wild ${c.id} needs its wildness and temperament`)
+    add(c, 'wild', null, true)
+    fight.wildRespect.set(c.id, new Map(players.map((p) => [p.id, START.wild])))
+  }
+  return fight
+}
+
+const field = (fight) => [...fight.creatures.values()].filter((c) => c.out)
+const foesOf = (fight, c) => field(fight).filter((f) => f.side !== c.side)
+const alliesOf = (fight, c) => field(fight).filter((f) => f.side === c.side && f !== c)
+const standing = (fight, side) => field(fight).filter((c) => c.side === side)
+// A player with nothing out in a wild fight is the wild creatures' target.
+const exposed = (fight) => (fight.kind === 'wild' ? [...fight.players.values()].filter((p) => p.present && !field(fight).some((c) => c.owner === p.id)) : [])
+
+function legalMoves(c) {
+  return c.moves.filter((m) => m.cost <= c.stamina)
+}
+
+function targetsFor(fight, c, move) {
+  if (move.target === 'self') return [c.id]
+  if (move.target === 'ally') return alliesOf(fight, c).map((a) => a.id)
+  if (move.target === 'foes') return ['foes']
+  const foes = foesOf(fight, c).map((f) => f.id)
+  if (c.side === 'wild' && move.power > 0) for (const p of exposed(fight)) foes.push(`player:${p.id}`)
+  return foes
+}
+
+function expected(fight, c, f, move) {
+  const spread = move.target === 'foes' ? SPREAD : 1
+  const mark = f.status.mark ? MARK_X : 1
+  const shield = f.status.shield ? SHIELD_X : 1
+  const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
+  return damage(c, f, move, { stance, spread, roll: MEAN_ROLL }) * mark * shield * (c.status.blind ? 1 - BLIND_MISS : 1)
+}
+
+// The most damage `f` could do to `c`'s side next round: what makes a target worth hurting, or worth blinding.
+function threat(fight, f, side) {
+  let worst = 0
+  for (const m of legalMoves(f)) if (m.power > 0) for (const t of field(fight)) if (t.side === side) worst = Math.max(worst, expected(fight, f, t, m) / t.hp)
+  return Math.min(1, worst)
+}
+
+/** The scorer's best picks for creature `c`, each { action, score }: as well as it cheaply can (combat.md). */
+export function score(fight, c) {
+  const out = []
+  const foes = foesOf(fight, c)
+  const threats = new Map(foes.map((f) => [f.id, threat(fight, f, c.side)]))
+  const worstThreat = Math.max(0, ...threats.values())
+  for (const move of legalMoves(c)) {
+    const left = c.stamina - move.cost
+    const cost = (move.cost / STAMINA) * (1 + (STAMINA - left) / STAMINA) * 0.3
+    for (const target of targetsFor(fight, c, move)) {
+      let v = 0
+      if (target.startsWith('player:')) v = 0.6
+      else if (target === 'foes') for (const f of foes) v += hitValue(fight, c, f, move, threats.get(f.id))
+      else {
+        const t = fight.creatures.get(target)
+        if (t.side !== c.side) v = hitValue(fight, c, t, move, threats.get(t.id))
+        else if (move.effect === 'heal') v = (Math.min(HEAL * t.maxHp, t.maxHp - t.hp) / t.maxHp) * (0.5 + worstThreat)
+        else if (move.effect === 'shield') v = t.status.shield ? 0 : SHIELD_X * worstThreat
+      }
+      out.push({ action: { kind: 'move', move: move.name, target }, score: v - cost })
+    }
+  }
+  out.push({ action: { kind: 'hold' }, score: (Math.min(HOLD_STAMINA, STAMINA - c.stamina) / STAMINA) * (legalMoves(c).some((m) => m.power > 0) ? 0.5 : 3) })
+  if (c.side === 'wild') {
+    const mine = standing(fight, 'wild').reduce((s, f) => s + f.hp / f.maxHp, 0) / standing(fight, 'wild').length
+    const theirs = foes.length ? foes.reduce((s, f) => s + f.hp / f.maxHp, 0) / foes.length : 0
+    if (mine < theirs && !c.status.root) out.push({ action: { kind: 'flee' }, score: (1 - c.hp / c.maxHp) * TEMPERAMENT_FLEE[c.temperament] - 0.3 })
+  }
+  return out
+}
+
+function hitValue(fight, c, f, move, threatOf) {
+  let v = 0
+  if (move.power > 0) {
+    const e = expected(fight, c, f, move)
+    v += Math.min(1, e / f.hp) + (e >= f.hp ? 0.5 : 0)
+  }
+  if (move.effect === 'blind' && !f.status.blind) v += BLIND_MISS * threatOf
+  if (move.effect === 'mark' && !f.status.mark) v += 0.2
+  if (move.effect === 'root' && !f.status.root) v += f.side === 'wild' || fight.kind === 'challenge' ? 0.1 : 0.3
+  if (move.effect === 'fear' && f.hp - (move.power > 0 ? expected(fight, c, f, move) : 0) < FEAR_BELOW * f.maxHp) v += 0.5 + threatOf
+  return v * (0.5 + threatOf)
+}
+
+/** What the scorer plays: the best pick, or one within NEAR_BEST of it on the seeded roll. */
+export function choose(fight, c) {
+  const scored = score(fight, c)
+  const best = Math.max(...scored.map((s) => s.score))
+  return pick(fight, scored.filter((s) => s.score >= best - NEAR_BEST * Math.abs(best))).action
+}
+
+/**
+ * Resolve one round. `picks` maps player id to { stance?, flee?, tame?, actions: { [creatureId]: action } }, an action
+ * being { kind: 'move', move, target } | { kind: 'hold' } | { kind: 'swap', in } | { kind: 'item', item, target }.
+ * A creature slot left empty by a spent one is filled by a swap from it. Returns the round's events.
+ */
+export function resolveRound(fight, picks) {
+  if (fight.over) throw new Error('resolveRound: the fight is over')
+  fight.round++
+  const events = []
+  const say = (e) => { events.push(e); fight.log.push({ round: fight.round, ...e }) }
+  const acts = []
+  const players = [...fight.players.values()].filter((p) => p.present)
+
+  for (const p of players) {
+    const pk = picks.get(p.id)
+    if (!pk) throw new Error(`resolveRound: no picks from ${p.id}`)
+    if (pk.stance) p.stance = pk.stance
+    p.flee = !!pk.flee
+    p.tame = pk.tame || null
+    if (p.flee && field(fight).some((c) => c.owner === p.id && c.status.root)) throw new Error(`resolveRound: ${p.id} can't flee with a rooted creature`)
+    if (p.flee) continue
+    for (const [id, a] of Object.entries(pk.actions)) {
+      const c = fight.creatures.get(id)
+      if (!c || c.owner !== p.id) throw new Error(`resolveRound: ${p.id} doesn't own ${id}`)
+      if (a.kind === 'swap') {
+        if (c.out && c.status.root) throw new Error(`resolveRound: ${id} is rooted`)
+        // From an empty slot: only the one a spent or feared creature left, and only once.
+        if (!c.out && (!c.gone || c.refilled)) throw new Error(`resolveRound: ${id} left no slot to fill`)
+        const into = fight.creatures.get(a.in)
+        if (!into || into.owner !== p.id || into.out || into.hp < 1) throw new Error(`resolveRound: ${p.id} can't send ${a.in}`)
+        acts.push({ c, a, phase: 0 })
+        continue
+      }
+      if (!c.out) throw new Error(`resolveRound: ${id} isn't out`)
+      if (a.kind === 'item') { acts.push({ c, a, phase: 0 }); continue }
+      // Obedience: an order not obeyed is the creature's own pick, or below OBEY.holdBelow half the time a Hold.
+      let act = a
+      if (draw(fight) >= obeyChance(c.respect)) {
+        act = c.respect < OBEY.holdBelow && draw(fight) < 0.5 ? { kind: 'hold' } : choose(fight, c)
+        if (act.kind === 'flee') act = { kind: 'hold' }
+        say({ type: 'disobey', id, did: act })
+      }
+      acts.push({ c, a: act, phase: phaseOf(c, act) })
+    }
+    for (const c of field(fight)) if (c.owner === p.id && !(c.id in pk.actions)) throw new Error(`resolveRound: no action for ${c.id}`)
+  }
+  for (const c of standing(fight, 'wild')) {
+    const a = choose(fight, c)
+    acts.push({ c, a, phase: a.kind === 'flee' ? 4 : phaseOf(c, a) })
+  }
+  for (const x of acts) x.tie = draw(fight)
+  acts.sort((x, y) => x.phase - y.phase || y.c.speed - x.c.speed || x.tie - y.tie)
+
+  for (const p of players) if (fight.kind === 'wild' && !p.flee) {
+    for (const w of standing(fight, 'wild')) bump(fight, w.id, p.id, p.stance === 'noble' ? WILD.noble : WILD.ruthless)
+  }
+
+  for (const { c, a } of acts.filter((x) => x.phase <= 2)) {
+    if (a.kind === 'swap') { swap(fight, c, a, say); continue }
+    if (!c.out) continue
+    if (a.kind === 'item') item(fight, c, a, say)
+    else if (a.kind === 'hold') {
+      c.stamina = Math.min(STAMINA, c.stamina + HOLD_STAMINA)
+      if (c.side !== 'wild' && fight.kind === 'wild') for (const w of standing(fight, 'wild')) bump(fight, w.id, c.owner, WILD.hold)
+      say({ type: 'hold', id: c.id })
+    } else if (a.kind === 'move') act(fight, c, a, say)
+  }
+  for (const p of players) if (p.tame && !p.flee && p.present) tame(fight, p, say)
+  for (const { c } of acts.filter((x) => x.phase === 4)) if (c.out) leave(fight, c, 'fled', say)
+  for (const p of players) if (p.flee) {
+    for (const c of field(fight)) if (c.owner === p.id) c.out = false
+    p.present = false
+    p.fled = true
+    say({ type: 'player-fled', player: p.id })
+  }
+  for (const c of fight.creatures.values()) for (const k of Object.keys(c.status)) if (c.status[k] < fight.round) delete c.status[k]
+  end(fight, say)
+  return events
+}
+
+const phaseOf = (c, a) => (a.kind === 'move' && c.moves.find((m) => m.name === a.move).slow ? 2 : 1)
+
+function bump(fight, wildId, playerId, by) {
+  const r = fight.wildRespect.get(wildId)
+  r.set(playerId, bound(r.get(playerId) + by))
+}
+
+function swap(fight, c, a, say) {
+  if (c.out) c.out = false
+  else c.refilled = true
+  const into = fight.creatures.get(a.in)
+  into.out = true
+  into.fought = true
+  if (into.hp < FEAR_BELOW * into.maxHp) into.respect = bound(into.respect + OWN.sentHurt)
+  say({ type: 'swap', id: c.id, in: into.id })
+}
+
+function item(fight, c, a, say) {
+  const t = fight.creatures.get(a.target)
+  if (!t || !t.out) return say({ type: 'item-missed', id: c.id })
+  if (a.item !== 'potion') throw new Error(`item: no item ${a.item}`)
+  t.hp = Math.min(t.maxHp, t.hp + Math.round(HEAL * 2 * t.maxHp))
+  if (t.side === 'wild') bump(fight, t.id, c.owner, WILD.gift)
+  else if (t.owner === c.owner) t.respect = bound(t.respect + OWN.heal)
+  say({ type: 'item', id: c.id, target: t.id, item: a.item })
+}
+
+function act(fight, c, a, say) {
+  const move = c.moves.find((m) => m.name === a.move)
+  if (!move) throw new Error(`act: ${c.id} has no move ${a.move}`)
+  if (move.cost > c.stamina) throw new Error(`act: ${c.id} can't afford ${move.name}`)
+  c.stamina -= move.cost
+  if (c.status.blind) {
+    delete c.status.blind
+    if (draw(fight) < BLIND_MISS) return say({ type: 'miss', id: c.id, move: move.name })
+  }
+  let targets
+  if (move.target === 'self') targets = [c]
+  else if (move.target === 'foes') targets = foesOf(fight, c)
+  else if (move.target === 'ally') {
+    const t = fight.creatures.get(a.target)
+    if (!t || !t.out) return say({ type: 'fizzle', id: c.id, move: move.name })
+    targets = [t]
+  } else if (typeof a.target === 'string' && a.target.startsWith('player:')) {
+    const p = fight.players.get(a.target.slice(7))
+    if (exposed(fight).includes(p)) return hitPlayer(fight, c, p, say)
+    targets = foesOf(fight, c).slice(0, 1)
+  } else {
+    const t = fight.creatures.get(a.target)
+    const foes = foesOf(fight, c)
+    targets = t && t.out && t.side !== c.side ? [t] : foes.length ? [pick(fight, foes)] : []
+  }
+  if (targets.length === 0) return say({ type: 'fizzle', id: c.id, move: move.name })
+  for (const t of targets) {
+    if (move.power > 0 && t.side !== c.side) {
+      const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
+      const roll = ROLL[0] + draw(fight) * (ROLL[1] - ROLL[0])
+      let d = damage(c, t, move, { stance, spread: move.target === 'foes' ? SPREAD : 1, roll })
+      if (t.status.mark) { d = Math.round(d * MARK_X); delete t.status.mark }
+      if (t.status.shield) { d = Math.max(1, Math.round(d * SHIELD_X)); delete t.status.shield }
+      t.hp = Math.max(0, t.hp - d)
+      say({ type: 'hit', id: c.id, move: move.name, target: t.id, damage: d, x: matchup(move.element, t.elements) })
+    }
+    if (move.effect === 'heal') t.hp = Math.min(t.maxHp, t.hp + Math.round(HEAL * t.maxHp))
+    else if (move.effect === 'fear') { if (t.hp > 0 && t.hp < FEAR_BELOW * t.maxHp) leave(fight, t, 'feared', say) }
+    else if (move.effect) t.status[move.effect] = fight.round + 1
+    if (move.effect) say({ type: 'effect', id: c.id, effect: move.effect, target: t.id })
+    if (t.hp === 0 && t.out) leave(fight, t, 'spent', say)
+  }
+}
+
+function hitPlayer(fight, c, p, say) {
+  const roll = 1 - PLAYER_SPREAD + draw(fight) * 2 * PLAYER_SPREAD
+  const d = Math.min(PLAYER_CAP, Math.round(PLAYER_HIT[c.tier] * roll))
+  p.hp = Math.max(0, p.hp - d)
+  say({ type: 'hit-player', id: c.id, player: p.id, damage: d })
+  if (p.hp === 0) {
+    p.present = false
+    for (const o of field(fight)) if (o.owner === p.id) o.out = false
+    say({ type: 'blackout', player: p.id })
+  }
+}
+
+function leave(fight, c, why, say) {
+  c.out = false
+  c.gone = why
+  if (why === 'spent' && c.side !== 'wild') c.respect = bound(c.respect + OWN.spent)
+  say({ type: why, id: c.id })
+}
+
+function tame(fight, p, say) {
+  const w = fight.creatures.get(p.tame)
+  if (!w || w.side !== 'wild' || !w.out) return say({ type: 'tame-missed', player: p.id, target: p.tame })
+  if (standing(fight, 'wild').length > 1) throw new Error(`tame: ${w.id} isn't alone (its packmates must be gone)`)
+  if (!p.freeSlot) return say({ type: 'tame-refused', player: p.id, target: w.id })
+  const chance = tameChance(fight.wildRespect.get(w.id).get(p.id), w.hp, w.maxHp, w.wildness)
+  if (draw(fight) < chance) {
+    w.out = false
+    w.gone = 'tamed'
+    w.tamedBy = p.id
+    return say({ type: 'tamed', player: p.id, id: w.id, chance })
+  }
+  say({ type: 'tame-failed', player: p.id, id: w.id, chance })
+  hitPlayer(fight, w, p, say)
+  leave(fight, w, 'fled', say)
+}
+
+function end(fight, say) {
+  const players = [...fight.players.values()]
+  let winner = null
+  if (fight.kind === 'wild') {
+    if (standing(fight, 'wild').length === 0) winner = 'players'
+    else if (players.every((p) => !p.present)) winner = 'wild'
+  } else {
+    const sides = [...new Set(players.map((p) => p.side))]
+    for (const s of sides) {
+      const fled = players.some((p) => p.side === s && p.fled)
+      const left = [...fight.creatures.values()].some((c) => c.side === s && c.hp > 0 && !c.gone)
+      if (fled || !left) winner = sides.find((o) => o !== s)
+    }
+  }
+  if (!winner) return
+  fight.over = true
+  fight.winner = winner
+  for (const c of fight.creatures.values()) {
+    if (c.side === 'wild' || !c.fought || c.gone === 'spent') continue
+    const p = fight.players.get(c.owner)
+    const won = winner === 'players' ? !p.fled && p.hp > 0 : winner === p.side
+    if (!won) continue
+    const noble = (p.stance === 'noble') !== (c.temperament === 'fierce') // fierce ones swap the two
+    c.respect = bound(c.respect + (noble ? OWN.winNoble : OWN.winRuthless))
+  }
+  say({ type: 'over', winner })
+}

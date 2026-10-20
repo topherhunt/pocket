@@ -24,7 +24,7 @@ import { mulberry32 } from '../sim/mathx.js'
 //   * THE FRONT DOOR IS ON LOCAL +Z.
 // ---------------------------------------------------------------------------
 
-export const WALL_STYLES = ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry']
+export const WALL_STYLES = ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry', 'woven']
 export const ROOF_KINDS = ['thatch', 'shake', 'slate', 'pantile']
 
 /**
@@ -200,6 +200,9 @@ export function planBuilding(opts = {}) {
     snowRoof = false,
     // Posts in place of the plinth, the floor STILT_LIFT up and a deck DECK_OUT wide round every mass: swamp and jungle.
     stilts = false,
+    // Every window an open hole with a rolled mat over it, and no chimney stack: smoke leaves through the thatch. The jungle hut.
+    unglazed = false,
+    smokeHole = false,
     // Sliders from the previewer. Applied AFTER every random draw rather than
     // instead of one, so a seed keeps producing the same building as you drag
     // -- otherwise every slider would also reroll the shape and there would be
@@ -553,7 +556,7 @@ export function planBuilding(opts = {}) {
         // array this loop is walking and the one the plan hands back.
         wallIndex: wi,
         y0: sillY, width: WIN_W, height: Math.min(WIN_H, headMax - sillY),
-        shutters,
+        shutters, open: unglazed,
       })
     }
   }
@@ -579,7 +582,7 @@ export function planBuilding(opts = {}) {
       z: lerp(frontWall.p0[1], frontWall.p1[1], t),
       nx: 0, nz: 1, massId: 0, side: 'front',
       wallIndex: walls.indexOf(frontWall),
-      y0, width: WIN_W, height: Math.min(WIN_H, headMax - y0), shutters: false,
+      y0, width: WIN_W, height: Math.min(WIN_H, headMax - y0), shutters: false, open: unglazed,
     })
   }
 
@@ -655,7 +658,7 @@ export function planBuilding(opts = {}) {
   const rooms = Math.max(1, Math.round(masses.reduce((s, m) => s + m.w * m.d, 0) / 17))
 
   return {
-    seed, kind, shape, style, roofKind, finials, snowRoof,
+    seed, kind, shape, style, roofKind, finials, snowRoof, smokeHole,
     stilts: stilts ? { lift: STILT_LIFT, out: DECK_OUT, posts } : null,
     masses, walls, footprint, overhang,
     door, windows,

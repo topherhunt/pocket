@@ -322,6 +322,8 @@
     "flinch"
   ],
   "clipTweaks": {
+    "eat": { "scale": { "root": 0.3, "spine": 0.3 } },
+    "attack": { "scale": { "root": 0.2, "spine": 0.2 } },
     "walk": {
       "stride": 0.05,
       "crouch": 0.09

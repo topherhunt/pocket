@@ -10,9 +10,26 @@ Most eggs are stumbled on in the wilderness; a few are given.
 
 - **A guarded nest.** A parent sits on it. It fights you as a wild creature of its family (packs, [combat.md](combat.md)), and once it's spent, fled or tamed you can take the egg. Taming the parent settles that parent, but the rest of its family still reacts.
 - **An unguarded nest.** The parents are away. You take the egg, and the family's reaction rolls: they may hunt you down, or may not.
-- **Given or traded.** Mirefolk trade eggs, a quest may reward one, and a wreck rarely holds one (bible §2). A given egg was already taken from its parents by someone else, so it provokes nothing.
+- **Given or traded.** Mirefolk trade eggs, a quest may reward one, and a wreck rarely holds one (bible §2).
 
-The family's reaction (Hunt, Shadow, Rage, Siege, Grief, Indifference) is the roster's Egg column, with some randomness per egg (bible §6). It lasts while you carry the egg, and Hunt and Siege follow it to the caretaker's village.
+However you came by it, its family reacts as if you stole it: they can't know you didn't. The reaction (Hunt, Shadow, Rage, Siege, Grief, Indifference) is the roster's Egg column, with some randomness per egg (bible §6). It lasts while you carry the egg, and Hunt and Siege follow it to the caretaker's village.
+
+## How an egg looks
+
+Every shell is white with coloured spots. The spot colour is the family's kind of animal, so a player who has seen a few learns to read it; the size is the tier of the family's first form.
+
+| Spots | Kind |
+|---|---|
+| rust | canids and cats |
+| moss | hoofed beasts and other grazers |
+| sky | birds and other fliers |
+| black | serpents and lizards |
+| amber | insects and other many-legged things |
+| teal | swimmers: fish, frogs, eels |
+| violet | fungi and plant-bodied creatures |
+| slate | stone, ice and mineral-bodied creatures |
+
+Length by tier: hatchling 8 cm, common 12, seasoned 18, formidable 25, apex 35 (carried in both arms). Spot pattern and density vary per egg on its seed, never by family, so the colour and size are the only tells. The creatures stream assigns each family its kind.
 
 ## Carrying it
 

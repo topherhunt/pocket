@@ -40,10 +40,16 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
   wings: [{ id, side: 1, chain: [...], mirror: "<right id>" }],
   arms:  [{ id, side: 1, chain: [...], mirror: "<right id>", neutral?: { <arm handle>: radians } }],
   gloss?: 0 | 0.5 | 1,                                 -- else tools/creatures/gloss.json
+  faceYaw?: degrees,                                   -- + toward -z; straightens a head baked turned in the mesh
+  styles?: { <clip>: "<style>" | "<plan>/<style>" },   -- plays <plan>/<clip>-<style>.json instead of <clip>
+  rigid?: [{ bone, min: [x,y,z], max: [x,y,z], soft }], -- canonical box bound 100% to bone, blended over soft metres
   clips: ["idle", "walk", "wyvern/fly", ...],
-  clipTweaks?: { <clip>: { <spec key>: value } },
-  extraClips?: { <clip>: <full spec> } }
+  clipTweaks?: { <clip>: { <spec key>: value } },      -- shallow; `scale: { root, spine, head, tail, legs, arms }` damps groups
+  extraClips?: { <clip>: <full spec> } }               -- wins over styles
 ```
+
+- `rigid` boxes keep a shell, horn crown or back growth from folding with the limbs under it: heat weights spread a mushroom cap across every leg below it. Changing `rigid` needs `all <id>`; `clips` refuses while `work/<id>/rigkit/rigid.json` is stale.
+- Set `faceYaw` from a front-view idle (`clips <id> idle --sheet --view front`); the head-joint tip says nothing about where the mesh's muzzle points.
 
 - Exactly one joint has `parent: null`; it is the root that clips translate and pitch.
 - `mirror: true` on a `.L` joint generates its `.R` twin at -z. A `.L` joint must have z < 0. When the mesh is asymmetric (mid-stride), write both `.L` and `.R` joints without `mirror: true`, and still give the leg its `mirror` id.
@@ -66,7 +72,23 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
 | floater | root bell, `tail`, side chains as `wings` | drift pulse attack flinch |
 | stalk | a rooted plant or polyp: `spine` up from the base, head, optional wings as fronds | sway lunge |
 
-Every plan but stalk has the battle pair, listed on every rigged creature. `attack` pounces or lunges forward, hits, and comes back a step to where it started; `flinch` recoils. Both start and end at rest and stand at the plan's idle crouch so they cut from idle, and a legged pounce moves the feet with `legs.all`. The bird attack lunges over planted feet rather than hopping. Coiled serpents (coilet, greatcoil, vinecoil) carry both in `extraClips` without root or tail pitch.
+Every plan but stalk has the battle pair, listed on every rigged creature. Both start and end at rest at the plan's idle crouch so they cut from idle. **`attack` is in place**: the game moves the creature to its target, so no foot leaves its spot and any lunge is a lean over planted feet (legless plans reach about 0.18 and come back). Motion is big -- a full rear, a strike through the target, a worry. **`flinch` is shoved back with its feet skidding** (`skids: true` exempts SLIDE), drops into a hard wince, and steps or drifts back to its rest spots. Coiled serpents (coilet, greatcoil, vinecoil) carry both in `extraClips` as the library pair without root or tail pitch, the head cocked back in place of the rear.
+
+The attack is chosen by anatomy -- one per creature -- through `styles: { attack }`:
+
+| style | motion | creatures |
+|---|---|---|
+| quadruped default | gather, bite with the head driven down, shake | canids, cats, crocs, toads, most others |
+| quadruped `ram` | head down, drive, toss the horns up | sproutfawn bowerstag thornking cragkid ironhorn shagcalf rimehorn bristlet ironhide bergtusk dromling saltdromad whiteout mycelid hoarfather |
+| quadruped `maul` | rear, rake down with the forelimbs | grovebearer bloomsloth tunnelkit deepdelver |
+| quadruped `tail` | swing the tail club through the target | avalanche kilnback |
+| quadruped `stomp` | rear and slam the forefeet | wellshell geodlet amethrone fallback quartzling prismwalker lightdrinker pebblekin |
+| insect default | rear on the hind pair, front legs flailing, slam and bite | beetles, grubs, puffcap, capstalker |
+| insect `ram` | horns lowered to a lance, drive, toss | tuskbeetle sunscarab emberwick |
+| insect `scythe` | cock the scythe `arms` high, slash down twice | shardreaper |
+| spider default | threat-rear, front legs and arms high, strike and worry | spiders, crabs, crayfish |
+| spider `sting` | claws open, lunge, tail stabs over the back twice | glassclaw stinglet |
+| wyvern, bird, serpent, fish, flyer, floater | rear or coil back, strike, worry, return | all on that plan |
 
 The `human` plan is the peoples' A-pose skeleton (`rigs/human-man-b.json`, `rigs/human-woman-a.json`; workstream `design/pocket/workstreams/peoples.md`); do not use it for creatures. Its library (idle, walk, run, talk-*, sit, lie, ride...) is tuned on Tripo's arm rest, an elbow 40° bent and the upper arm 30° out, so a straight-armed rest gives each arm a `neutral` handle set added under every frame. Its lower tiers take their weights from the top tier by nearest-surface transfer instead of their own heat bind, so an LOD switch doesn't pop. A person's tiers come from `work/<id>/state.json` when `work/batch-remesh.json` doesn't list the id.
 
@@ -81,7 +103,7 @@ The `human` plan is the peoples' A-pose skeleton (`rigs/human-man-b.json`, `rigs
 
 ## Tuning
 
-`all` prints per clip: `slide` (planted-foot skating), `sink`, `float`, `ik` stance/swing residual and `loop`, and flags the faults `scripts/check-anim.mjs` fails on (`footFaults` in `anim/build.mjs`): SLIDE over 3 mm (15 mm in a pose), IK over 3 mm, SINK over 2 mm, FLOAT over 6 mm, NO-LOOP. A clean rig prints no flags. A flagged gait almost always means the legs are too short for the library stride: add `clipTweaks: { walk: { stride: <smaller> , crouch: <bigger> } }` and rerun that clip. A crouch of 0.03-0.08 gives the IK room; try the crouch before shrinking the stride further.
+`all` prints per clip: `slide` (planted-foot skating), `sink`, `float`, `ik` stance/swing residual and `loop`, and flags the faults `scripts/check-anim.mjs` fails on (`footFaults` in `anim/build.mjs`): SLIDE over 3 mm (15 mm in a pose), IK over 3 mm, SINK over 2 mm, FLOAT over 6 mm, NO-LOOP. A clean rig prints no flags. A flagged gait almost always means the legs are too short for the library stride: add `clipTweaks: { walk: { stride: <smaller> , crouch: <bigger> } }` and rerun that clip. A crouch of 0.03-0.08 gives the IK room; try the crouch before shrinking the stride further. A battle clip that overreaches takes `clipTweaks: { attack: { scale: { root: 0.4-0.7 } } }`.
 
 Pose clips (`kind: "pose"`) use absolute offsets in metres, sized for big creatures. When one sinks a small creature, copy the library spec into `extraClips` under the same name, scale every `root.lift` to the creature's hip height, drop `chainsTo`, and rewrite its `note`.
 

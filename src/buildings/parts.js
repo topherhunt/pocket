@@ -466,6 +466,8 @@ export const TINT = {
   moss: [0.55, 0.78, 0.42],
   stone: [1, 1, 1],
   glass: [1, 1, 1],
+  reed: [1.08, 1.0, 0.8], // THATCH stood on end as a wall panel, a shade paler than a roof's
+  hole: [0.05, 0.045, 0.04], // an unglazed opening's dark
   iron: [1, 1, 1],
 }
 
@@ -652,6 +654,7 @@ export const WALL_STYLE = {
   HALF_TIMBER: 'halfTimber', // plaster panels in an exposed frame
   STONE_BASE: 'stoneBase', // masonry to sill height, timber above
   MASONRY: 'masonry', // rubble stone the whole way up, quoined at the corners
+  WOVEN: 'woven', // reed panels lashed in a pole frame: the jungle hut
 }
 
 /**

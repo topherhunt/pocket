@@ -1,6 +1,7 @@
 {
   "id": "ironhorn",
   "plan": "quadruped",
+  "faceYaw": -15,
   "styles": { "attack": "ram" },
   "frame": {
     "yaw": 92.5,

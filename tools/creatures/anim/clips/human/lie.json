@@ -3,7 +3,7 @@
   "chainsTo": "idle-sit",
   "note": "From sit's hold pose on the edge of a bed, lies back and swings the legs up onto it, holds, and sits back up. root pitch turns the whole body about the hips, which stay on the bed edge; the legs are raised to bed height with the toes pitched skyward. The hold pose is copied verbatim into sleep.",
   "samples": 54,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "limits": { "hipLimit": 1.7, "fold": 2.4 },
   "keys": [
     { "t": 0.0, "pose": {

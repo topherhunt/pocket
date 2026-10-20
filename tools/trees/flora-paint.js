@@ -280,8 +280,10 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   const blobLeaf = foliage !== null
   if (blobLeaf) {
     faceSlot.fill(BARK)
-    const blob = foliageBlob(positions.map((x) => x * toMetres), { ...foliage, tris: foliage.tris - n })
-    const keep = [...Array(n).keys()].filter((f) => ![0, 1, 2].every((j) => blob.inside(...[0, 1, 2].map((k) => positions[(f * 3 + j) * 3 + k] * toMetres))))
+    const { tris, ...shape } = foliage
+    const field = foliageBlob(positions.map((x) => x * toMetres), shape)
+    const keep = [...Array(n).keys()].filter((f) => ![0, 1, 2].every((j) => field.inside(...[0, 1, 2].map((k) => positions[(f * 3 + j) * 3 + k] * toMetres))))
+    const blob = field.mesh(tris - keep.length)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(blob.positions.map((x) => x / toMetres), 3))
     g.setIndex(new THREE.BufferAttribute(blob.indices, 1))

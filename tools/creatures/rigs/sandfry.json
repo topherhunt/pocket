@@ -245,6 +245,7 @@
     }
   ],
   "clipTweaks": {
+    "attack": { "scale": { "root": 0.7 } },
     "walk": {
       "stride": 0.25,
       "crouch": 0.08

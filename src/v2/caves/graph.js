@@ -40,11 +40,14 @@ const drownedFloor = (A) => A.y - 0.25 - DROWN_ROOF - DROWN_H
 const SAMPLE = 2
 
 /**
- * `entries` are the mouths in cave-local plan, [{ x, z, dx, dz }] with (dx, dz) the unit direction the passage leads in.
+ * `entries` are the mouths in cave-local plan, [{ x, z, dx, dz }] with (dx, dz) the unit direction the passage leads in. `deep` (0..1) steepens the tree's walks toward GRADE_MAX and takes away its climbs, about doubling how far the system falls; `palettes` limits the regions' looks to those PALETTES indices (v3 caverns.js picks both by the ground above).
  * Returns `{ nodes, edges, pools, rivers, glows, regions }`; see the field shapes where each is built.
  */
-export function buildGraph({ seed, entries }) {
+export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
   if (entries.length === 0) throw new Error('buildGraph: a system needs at least one mouth')
+  if (!(deep >= 0 && deep <= 1)) throw new Error(`buildGraph: deep ${deep} is outside 0..1`)
+  const looks = palettes ?? PALETTES.map((_, p) => p)
+  if (looks.length === 0 || looks.some((p) => !PALETTES[p])) throw new Error(`buildGraph: palettes ${looks} are not PALETTES indices`)
   const rand = mulberry32(seed)
   const rr = (a, b) => a + (b - a) * rand()
   const nodes = []
@@ -200,7 +203,7 @@ export function buildGraph({ seed, entries }) {
       seen.add(j)
       const A = nodes[i], B = nodes[j]
       const run = between(A, B)
-      const g = B.kind === 'cavern' ? GRADE_MAX * 0.95 : A.kind === 'mouth' ? 0.12 : rand() < 0.2 ? -rr(0.04, 0.3) : rr(0.04, 0.38)
+      const g = B.kind === 'cavern' ? GRADE_MAX * 0.95 : A.kind === 'mouth' ? 0.12 : rand() < 0.2 * (1 - deep) ? -rr(0.04, 0.3) : rr(0.04 + 0.3 * deep, 0.38 + 0.02 * deep)
       B.y = Math.max(-160, A.y - run * g)
       queue.push(j)
     }
@@ -273,7 +276,9 @@ export function buildGraph({ seed, entries }) {
   const used = PALETTES.map(() => 0)
   for (const r of regions) {
     const ban = new Set([...touch[r.i]].map((k) => regions[k].palette).filter((p) => p >= 0))
-    const free = PALETTES.map((_, p) => p).filter((p) => !ban.has(p))
+    // With few looks to go round, a region may have to match a neighbour.
+    const unbanned = looks.filter((p) => !ban.has(p))
+    const free = unbanned.length > 0 ? unbanned : looks
     const least = Math.min(...free.map((p) => used[p]))
     const pick = free.filter((p) => used[p] === least)
     r.palette = pick[Math.floor(rand() * pick.length)]

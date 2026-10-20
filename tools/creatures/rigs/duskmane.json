@@ -1,6 +1,7 @@
 {
   "id": "duskmane",
   "plan": "quadruped",
+  "faceYaw": -28,
   "frame": {
     "yaw": 95.5,
     "shift": [

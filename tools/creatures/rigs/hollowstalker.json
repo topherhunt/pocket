@@ -1,6 +1,7 @@
 {
   "id": "hollowstalker",
   "plan": "quadruped",
+  "faceYaw": -35,
   "frame": {
     "yaw": 93,
     "shift": [

@@ -1,6 +1,7 @@
 {
   "id": "saltdromad",
   "plan": "quadruped",
+  "faceYaw": -15,
   "styles": { "attack": "ram" },
   "joints": [
     {

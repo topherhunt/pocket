@@ -2,7 +2,7 @@
   "kind": "pose",
   "note": "Asleep on the back at lie's hold pose: slow breathing in the chest and a small stir of the head. Every key keeps lie's root, leg and limit numbers so the two cut together.",
   "samples": 32,
-  "crouch": 0.045,
+  "crouch": 0.012,
   "limits": { "hipLimit": 1.7, "fold": 2.4 },
   "keys": [
     { "t": 0.0, "pose": {
