@@ -56,6 +56,7 @@ export async function generateImage({
   model = DEFAULT_MODEL,
   aspectRatio = '9:16',
   resolution = '1K',
+  outputFormat = 'png', // null omits the field; FLUX 3 rejects it
   seed,
   referenceImages,
 } = {}) {
@@ -63,7 +64,8 @@ export async function generateImage({
   if (!apiKey) throw new Error('OPENROUTER_API_KEY is not set -- add it to .env (gitignored) before generating images')
   if (!prompt) throw new Error('generateImage requires a prompt')
 
-  const body = { model, prompt, n: 1, aspect_ratio: aspectRatio, resolution, output_format: 'png' }
+  const body = { model, prompt, n: 1, aspect_ratio: aspectRatio, resolution }
+  if (outputFormat) body.output_format = outputFormat
   if (seed !== undefined) body.seed = seed
   if (referenceImages?.length) {
     body.input_references = referenceImages.map((buf) => ({

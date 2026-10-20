@@ -6,14 +6,14 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 
 - **150 forms**, every evolved stage counted. About **60 families**: mostly 2- and 3-stage lines, with some single-stage creatures (apexes, oddities).
 - **Biomes:** ~21 forms per biome, 7 biomes. Some families span two neighbouring biomes; count each form once, under its primary biome.
-- **Elements:** ~22 element slots per element (§3). About half the forms are dual.
+- **Elements:** ~25 element slots per element (§3). About half the forms are dual.
 - **Strength ladder:** within every biome **and** every element, forms spread evenly across five tiers: **hatchling, common, seasoned, formidable, apex**. Each surface biome has exactly **one apex species**, the warden-descendant on the Vault door (§4). The caverns' apex is the Vault's own last warden and is never seen until the end.
-- **The strider** (from Aurora) is a seasoned-tier Sinew/Gale predator of the canyon and forest uplands. Very hard to tame, and a commonly prized mount (but NOT the only creature you can ride). A tamed strider is a mark of status.
+- **The strider** (from Aurora) is a seasoned-tier Sinew/Wind predator of the canyon and forest uplands. Very hard to tame, and a commonly prized mount (but NOT the only creature you can ride). A tamed strider is a mark of status.
 
 ## Design principles
 
 1. **Grounded anatomy.** Every creature should look like it could exist: a believable skeleton, a believable diet, plausible locomotion. Its fantasy lives in *how far* the anatomy is pushed, not in ignoring it.
-2. **Its element shows in its body.** A Frost creature has insulation, pale camouflage and ice on its spines. A Storm creature has conductive horns or crackling plumage. You should be able to guess most elements from the silhouette.
+2. **Its element shows in its body.** A Frost creature has insulation, pale camouflage and ice on its spines. A Wind creature has hollow bones, long pinions or a gliding membrane. You should be able to guess most elements from the silhouette.
 3. **Tier shows in the body too.** Hatchlings: big eyes, soft proportions, appealing but not chibi. Apexes: scale, armour, scars, presence. Evolution should feel like growing up, not like turning into something else.
 4. **A family reads as a family.** One silhouette motif carries through every stage.
 5. **D&D grit, Pokemon diversity.** Range widely across body plans (insects, serpents, birds, amphibians, mammals, fungal, mineral, uncanny), but nothing that's only a joke.
@@ -29,22 +29,32 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 - Reaching a place (a hot spring, a storm-struck peak, a Builder ruin)
 - Time of day or weather (only in a blizzard, only under the aurora)
 - An item (a mineral, a fungus, a feather from a particular creature)
-- A people's ritual: a Sessh breeder, a Hoarn shrine, a leafkin song
+- A people's ritual: a Mirefolk breeder, a Bonewarden shrine, a leafkin song
 
 ## Eggs
 
-Most families lay eggs: in nests, burrows, hives, or buried in sand. An egg you find doesn't say what it is. You learn by asking (the Sessh and alchemists can identify eggs), by guessing from the nest site, or by hatching it. Carrying one **provokes its family**, and the reaction is rolled per family with some randomness per egg:
+Most families lay eggs: in nests, burrows, hives, or buried in sand. An egg you find doesn't say what it is. You learn by asking (Mirefolk and alchemists can identify eggs), by guessing from the nest site, by what it needs (below), or by hatching it. Carrying one **provokes its family**, and the reaction is rolled per family with some randomness per egg:
 
 | Reaction | What happens |
 | --- | --- |
 | **Hunt** | The family tracks you by scent from much farther away than normal and attacks on sight |
 | **Shadow** | They follow at a close distance, loud and furious and threatening, but never attack (shadow-game §8: the egg as hostage) |
 | **Rage** | Every member of the family in the biome becomes aggressive toward you, not only the parents |
-| **Siege** | They gather around wherever you rest; inns become dangerous |
+| **Siege** | They gather around wherever the egg rests: your inn while you carry it, the caretaker's village once you've left it there |
 | **Grief** | Nothing happens, except that the parents keen at the nest at night, and other peoples who hear it think less of you |
 | **Indifference** | Some families lay and leave |
 
-Hatching takes time inside the Pocket. A creature hatched in your care starts with high Respect, which makes egg-taking a real temptation.
+### Hatching: someone else has to keep it **(proposal)**
+
+**An egg can't hatch in a Pocket.** The Fold is outside time, so nothing grows there: an egg sealed in a Pocket stays exactly as it was, which makes the Pocket a safe way to carry one and useless for hatching it. To hatch an egg you **leave it with a caretaker**, go about your business, and come back for it.
+
+- **The egg's needs hint at its element.** One wants hearth warmth, one hot sand, one to sit in running water, one darkness, one to be turned in the wind. A caretaker who reads the egg tells you what it needs; one who doesn't may let it fail.
+- **Choosing the caretaker is the decision**, and it trades **what you can pay** against **how far you've judged you can trust them**. Each people has its own tendencies, and individuals vary within them. A Mirefolk breeder is expert, charges a fee, and may skim (swap your egg for a lesser one of the same family). An alchemist identifies the egg and keeps it well, for coin or a favour. A lonely villager does it for nothing, gets attached, and may not give it back. Leafkin might keep it beautifully, or swap it for a changeling egg as a joke that isn't one.
+- **A swap isn't announced.** Since you may never have known what the egg was, you can come home with a different creature than the one you left and not realise it. Clues exist (the shell you remember, what the egg needed, what the parents were) for the player who paid attention.
+- **The hatchling bonds with whoever is there.** Visit during the incubation and it hatches knowing you, with high Respect. Stay away and it imprints on the caretaker: it starts with low Respect for you, and the caretaker may be reluctant to part with it.
+- **The parents may follow the egg.** A Hunt or Siege family that tracks the egg to the caretaker's village lands its anger there, and that village's people remember who brought it (§5 trust).
+
+A hatchling raised well is the surest high-Respect creature in the game, which keeps egg-taking a real temptation with a real cost.
 
 ## Wild behaviour
 

@@ -18,20 +18,25 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 ## Decided (Topher, 2026-10-20)
 
 - Tone: Horizon Zero Dawn. Majestic, deadly, breathtaking; epic like Skyrim without its gore; not Pokemon-cute.
-- Biomes: forest, swamp, jungle, desert, canyon, snow, caverns. Coast is a sandy margin of whichever biome meets the sea, not a biome.
+- Biomes: forest, swamp, jungle, desert, canyon, snow, caverns. The coast is not a biome: it's rocky and jagged, with a little sand in places, and littered with shipwrecks you can salvage.
+- The landmass is terrain v3's island. Biomes follow the windward/leeward rain shadow, each biome's ground has its own shape (low broad swamp plateaus, canyon mesas, buttes and pinnacles), and rivers need to be realistic. Terrain is generated at development time and shipped as baked LOD heightmap tiles.
+- Nine elements: Fire, Water, Flora, Stone, Wind, Frost, Venom, Gloom, Sinew. No Storm. Each people honours or hates particular elements, so the creatures you walk out affect trust.
 - The whole game is built out together, not slice-first. A broad creature roster comes early, to test whether the taxonomy hangs together.
 - 150 creatures counts every evolved form (about 60 families). Creatures evolve.
 - From Aurora, only the strider carries over: a fierce predator, very hard to tame; a steed is an achievement. No dragon for now.
 - Humans tame creatures and Pockets are common among them. Outside towns, travelers fight travelers and loot the loser.
-- Humans live in coastal villages; the nonhuman peoples live inland. Leafkin (forest), avians (canyon), saurians (swamp), a yeti-like people (snow), and a reclusive, hard-to-find cavern civilization.
-- Each people has its own stance on the Pocket, with real consequences for its trust and cooperation.
+- Humans live in coastal villages, almost always within 1 km of the sea; the nonhuman peoples live inland. Leafkin (forest), avians (canyon), saurians (swamp), a yeti-like people (snow), and a reclusive, hard-to-find cavern civilization that outsiders call the Unlit.
+- Each people has its own stance on the Pocket, with real consequences for its trust and cooperation, its own typical kind of settlement, several names for itself used by context, and its own names for the others.
+- Trust is partly numeric, but only witnessed acts count, and news takes time to travel.
+- The Corruption's cause is told incompatibly; each people holds one true piece. After you enter the Vault, its keystone is broken, and only the cavern people can mend it.
 - Each nonhuman people has its own language, learned through phrasebooks in three tiers (Basic, Advanced, Fluent) and through use.
-- Eggs: most families lay them; taking one provokes the parents' kind unpredictably.
-- The opening is the shipwreck.
+- Eggs: most families lay them; taking one provokes the parents' kind unpredictably. An egg can't hatch in a Pocket: you leave it with a caretaker, trading what you can pay against how far you trust them, and a swap may go unnoticed.
+- The opening is the shipwreck, with another survivor who gives you a dead shipmate's Pocket and sets out inland whether or not you follow.
 
 ## Open questions for Topher
 
 1. **Pocket capacity.** TASKS says "up to 6 creatures in your Fold" and also "each enchanter expands it by 5 slots, so you need new villages for more". With a cap of 6, one enchanter is enough. Proposal: 6 is the number you can **carry** into battle; extra slots are **kennel** space held by the Fold, swapped at any enchanter's table.
 2. **Desert and jungle peoples.** Five nonhuman peoples for six surface biomes. Proposal in §5: saurians range across swamp and jungle; the desert belongs to human caravan towns at the oases, the one inland human culture.
-3. **Names.** Every proper noun in this draft (the island, the peoples, the elements) is a placeholder to react to.
-4. **What you find on the shore.** TASKS line 31 breaks off at "On the shore, you find". §7 proposes an answer.
+3. **The island's name.** "Thessaly Reach" is a placeholder.
+4. **Rememberers or Remembers?** You wrote both. The draft uses "Rememberers".
+5. **Island scale.** v3's island is about 5 km across. Seven biomes, a coastal ring of villages and inland territories for five peoples may want more room; the terrain workstream should check before baking.

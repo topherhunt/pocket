@@ -5,26 +5,28 @@
 **(proposal)**
 
 1. **Black screen, sound first.** A storm, timbers groaning, shouting, then a crash and water. Silence.
-2. **You wake on the windward forest coast at dawn.** Wreckage in the surf, gulls, the forest wall behind the beach and, far inland, the snowcapped massif. The first vista is the whole game laid out in front of you.
-3. **On the shore you find a drowned sailor's Pocket, with one creature still sealed inside.** It belonged to someone else, and it's grieving. Its Respect for you starts low. Your first relationship is earning the trust of a creature that didn't choose you. This teaches Respect before any battle does, and answers "why is my starter mine?" honestly.
-4. **Something wild comes out of the treeline** at the smell of the wreck. Your first fight is defensive and awkward, with a creature that won't fully listen to you yet.
-5. **A path along the shore leads to the first human village**, a fishing village used to finding wreck survivors. Here you learn the basics: the inn, the alchemist, the enchanter, the creature handler.
+2. **You wake on the windward forest coast at dawn.** Wreckage among the rocks, gulls, the forest wall behind the shore and, far inland, the snowcapped massif. The first vista is the whole game laid out in front of you.
+3. **Another survivor** is already up, salvaging. They explain the basics in a few lines and hand you a Pocket taken from a shipmate who didn't make it, with one creature still sealed inside: "Here's your Pocket. You'll need this creature to survive. I think I see a path up ahead. I'm going to head out and see if we can find a safe place to rest and get something to eat. Do you want to come with me?"
+4. **The creature belonged to someone else, and it's grieving.** Its Respect for you starts low. Your first relationship is earning the trust of a creature that didn't choose you. This teaches Respect before any battle does, and answers "why is my starter mine?" honestly.
+5. **The survivor sets out whatever you answer.** Follow them for added safety (they know a little, their own creature fights beside yours, and they lead you along the shore to the first human village), or go your own way for added adventure. The wreck stays there to pick over (§2), and the shore is strewn with older ones.
+6. **Something wild comes out of the treeline** at the smell of the wreck. Your first fight is defensive and awkward, with a creature that won't fully listen to you yet.
+7. **The first human village** is a fishing village used to finding wreck survivors. Here you learn the inn, the alchemist, the enchanter and the creature handler. The survivor turns up again here, or later, wherever their own story takes them.
 
 ## The three goals (from TASKS)
 
-1. **Reach the Vault.** Earn villages' trust, hear the legend, learn the door needs six apex creatures, tame them (one per surface biome), and bring them to the door.
+1. **Reach the Vault.** Earn villages' trust, hear the legend, learn the door needs six apex creatures, tame them (one per surface biome), and bring them to the door. **Inside, the keystone is broken** (§4): opening the door has let the strain through, and the Vault can't be held shut again until it's mended. Only the Rememberers can mend it, so you go down into the caverns and win the trust of the people who made the Pocket.
 2. **Push back the Corruption.** Each biome has 3-6 corrupted zones. Clear a zone by fighting to its seed, defeating its Guardian, and carrying the seed to the Vault. Progress shows in the world: the goo visibly recedes.
 3. **Tame all 150.** Each biome's complete set unlocks that biome's wing of the Vault's archive. All 150 opens the central archive and the full truth about the Fold.
 
 ## The spine
 
-**(proposal)** The main story is a journey through the peoples, each one guarding something you need:
+**(proposal)** The main story is a journey through the peoples, each one guarding something you need, and each holding one true piece of the history (§4):
 
 - **Humans** give you the Pocket's craft, the legend of the Vault, and a home base.
 - **Leafkin** know where the old Builder ruins are, and so where the Vault's road begins.
-- **Skarr** command the passes to the massif and won't let a slave-taker through, so you must win them over by how you keep your creatures.
-- **Sessh** know how to raise apexes from eggs. One of the six apexes is reachable only that way.
-- **Hoarn** guard the massif and its holy apex. The hardest negotiation of the game.
-- **The Unlit** know what the Vault really is and what opening it means. Reaching them changes how you understand everything before.
+- **Windsworn** command the passes to the massif and won't let a slave-taker through, so you must win them over by how you keep your creatures.
+- **Mirefolk** know how to raise apexes from eggs, and are the best caretakers to leave one with (§6). One of the six apexes is reachable only that way.
+- **Bonewardens** guard the massif, its holy apexes and the wardens' bones. The hardest negotiation of the game.
+- **Rememberers** know what the Vault really is, and only they can mend its keystone. Reaching them changes how you understand everything before.
 
-The order is mostly the player's choice, gated softly by biome difficulty (§2). Quests are composable and surprising (TASKS: quest principles, shadow-game §8). The quest workstream designs the building blocks; this spine says only what each people contributes.
+The order is mostly the player's choice, gated softly by biome difficulty (§2), except that the Rememberers come last: the keystone is what sends you to them. Quests are composable and surprising (TASKS: quest principles, shadow-game §8). The quest workstream designs the building blocks; this spine says only what each people contributes.
