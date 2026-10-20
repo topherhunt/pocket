@@ -4,19 +4,19 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 
 ## Counts
 
-- **150 forms**, every evolved stage counted. About **60 families**: mostly 2- and 3-stage lines, with some single-stage creatures (apexes, oddities).
+- **150 forms**, every evolved stage counted. About **85 families**, most of them standalone creatures or a single evolution, with a couple of three-stage lines per biome. A family evolves only when every stage stays visually distinct (principle 3); otherwise it splits into standalones.
 - **Biomes:** ~21 forms per biome, 7 biomes. Some families span two neighbouring biomes; count each form once, under its primary biome.
-- **Elements:** ~25 element slots per element (§3). About half the forms are dual.
+- **Elements:** ~25-32 element slots per element (§3). About half the forms are dual.
 - **Strength ladder:** within every biome **and** every element, forms spread evenly across five tiers: **hatchling, common, seasoned, formidable, apex**. Each surface biome has exactly **one apex species**, the warden-descendant on the Vault door (§4). The caverns' apex is the Vault's own last warden and is never seen until the end.
 - **The strider** (from Aurora) is a seasoned-tier Sinew/Wind predator of the canyon and forest uplands. Very hard to tame, and a commonly prized mount (but NOT the only creature you can ride). A tamed strider is a mark of status.
 
 ## Design principles
 
-1. **Grounded anatomy.** Every creature should look like it could exist: a believable skeleton, a believable diet, plausible locomotion. Its fantasy lives in *how far* the anatomy is pushed, not in ignoring it.
+1. **Mythical, with believable anatomy.** Most creatures are impossible combinations no Earth animal has: a moth with a fox's face, an elk whose antlers are a flowering tree, a crab carrying a ruined tower. Only a handful are near-earthly (the forest's boar, wolf and hawk). The anatomy still has to carry the combination: a believable skeleton, diet and gait.
 2. **Its element shows in its body.** A Frost creature has insulation, pale camouflage and ice on its spines. A Wind creature has hollow bones, long pinions or a gliding membrane. You should be able to guess most elements from the silhouette.
-3. **Tier shows in the body too.** Hatchlings: big eyes, soft proportions, appealing but not chibi. Apexes: scale, armour, scars, presence. Evolution should feel like growing up, not like turning into something else.
-4. **A family reads as a family.** One silhouette motif carries through every stage.
-5. **D&D grit, Pokemon diversity.** Range widely across body plans (insects, serpents, birds, amphibians, mammals, fungal, mineral, uncanny), but nothing that's only a joke.
+3. **Every stage is a transformation.** A stage is never the same animal grown bigger. Proportions go from small, round, soft and simple to large, angular, jagged and deadly; each stage gains new features (horns, spines, plates, extra limbs or wings, glowing parts) and shifts its colouring. Hatchlings: big eyes, soft shapes, appealing but not chibi. Apexes: scale, armour, scars, presence.
+4. **A family reads as a family.** One signature feature (tree antlers, a lantern lure, a smoky stripe) carries through every stage, so the stages read as kin when little else matches.
+5. **D&D grit, Pokemon diversity.** Range widely across body plans (insects plentifully, serpents, birds, amphibians, mammals, fungal, mineral, uncanny), but nothing that's only a joke. Water creatures lean rock-like: stone plates, boulder shells, pebbled backs.
 6. **Every creature has a sound.** Every wild sound in a biome belongs to a real tameable creature (TASKS); there's no ambient-only wildlife.
 7. **Every creature has a life.** What it eats, where it nests, when it's active, and how it reacts to you (flee, stalk, ignore, display, defend its young).
 8. **Every creature has a world use.** At least one move works outside battle (burning vines, lighting the dark, freezing water to cross it, sniffing out eggs). Some have side effects, helpful or adverse.
@@ -30,6 +30,13 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 - Time of day or weather (only in a blizzard, only under the aurora)
 - An item (a mineral, a fungus, a feather from a particular creature)
 - A people's ritual: a Mirefolk breeder, a Bonewarden shrine, a leafkin song
+
+## The Pocket's room
+
+- **Enchanters make Pockets.** Only an enchanter can make a new Pocket, from Builder relic-lore (§4). They also read the relics you find.
+- **Slots cap taming.** Every tamed creature takes a slot, and with no free slot you can't tame. A new Pocket has **one** slot, which your starter fills (§7).
+- **Alchemists add slots.** The first village's alchemist expands it cheaply; each further slot costs more than the last, so coin matters more the larger your stable grows.
+- **Tuned to six.** Tamed creatures rest in the Fold, but the Pocket is tuned to at most **six** of them, and only those six can come out on the road. Retuning to a different six needs an alchemist in a town.
 
 ## Eggs
 

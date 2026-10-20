@@ -6,11 +6,11 @@
 
 1. **Black screen, sound first.** A storm, timbers groaning, shouting, then a crash and water. Silence.
 2. **You wake on the windward forest coast at dawn.** Wreckage among the rocks, gulls, the forest wall behind the shore and, far inland, the snowcapped massif. The first vista is the whole game laid out in front of you.
-3. **Another survivor** is already up, salvaging. They explain the basics in a few lines and hand you a Pocket taken from a shipmate who didn't make it, with one creature still sealed inside: "Here's your Pocket. You'll need this creature to survive. I think I see a path up ahead. I'm going to head out and see if we can find a safe place to rest and get something to eat. Do you want to come with me?"
+3. **Another survivor** is already up, salvaging. They explain the basics in a few lines and hand you a Pocket taken from a shipmate who didn't make it, with one creature still sealed inside, filling its only slot (§6): "Here's your Pocket. You'll need this creature to survive. I think I see a path up ahead. I'm going to head out and see if we can find a safe place to rest and get something to eat. Do you want to come with me?"
 4. **The creature belonged to someone else, and it's grieving.** Its Respect for you starts low. Your first relationship is earning the trust of a creature that didn't choose you. This teaches Respect before any battle does, and answers "why is my starter mine?" honestly.
 5. **The survivor sets out whatever you answer.** Follow them for added safety (they know a little, their own creature fights beside yours, and they lead you along the shore to the first human village), or go your own way for added adventure. The wreck stays there to pick over (§2), and the shore is strewn with older ones.
 6. **Something wild comes out of the treeline** at the smell of the wreck. Your first fight is defensive and awkward, with a creature that won't fully listen to you yet.
-7. **The first human village** is a fishing village used to finding wreck survivors. Here you learn the inn, the alchemist, the enchanter and the creature handler. The survivor turns up again here, or later, wherever their own story takes them.
+7. **The first human village** is a fishing village used to finding wreck survivors. Here you learn the inn, the alchemist (who cheaply adds your second slot, so you can tame at all), the enchanter and the creature handler. The survivor turns up again here, or later, wherever their own story takes them.
 
 ## The three goals (from TASKS)
 

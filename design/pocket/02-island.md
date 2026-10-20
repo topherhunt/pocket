@@ -4,7 +4,7 @@
 
 ## Shape
 
-The landmass is terrain v3's generated island (`design/31-terrain-v3.md`): roughly circular, about 5 km across inside the 8 km world box, with a jagged snow-capped massif at the centre and the Vault at its summit. Five surface biomes radiate from the massif as wedges, each running from the coast up to the snowline, so every biome has its own coastline, its own human villages, and its own climb toward the centre. The caverns lie beneath all of them.
+The landmass is terrain v3's generated island (`design/31-terrain-v3.md`): round and blobbish, **7-8 km from tip to tip** (the organic shape matters more than the exact size), with a jagged snow-capped massif at the centre and the Vault at its summit. Five surface biomes radiate from the massif as wedges, each running from the coast up to the snowline, so every biome has its own coastline, its own human villages, and its own climb toward the centre. The caverns lie beneath all of them.
 
 The arrangement follows a rain shadow. Prevailing winds come off the sea on the **windward** side and drop their rain on the slopes, which gives the wet biomes; the **leeward** side lies in the mountains' shadow and is dry.
 
@@ -63,5 +63,6 @@ The terrain workstream owns these, against v3 as built (§31):
 
 - **Biomes follow the climate.** v3 already marches a westerly across the island, but its classes are thresholds at the land's own quantiles, so each takes exactly a seventh of the land and the rain shadow only decides *where* each falls, never *how much*. Pocket wants the shares to follow the climate. v3's seven classes also include plains and no caverns; Pocket's surface set is forest, swamp, jungle, desert, canyon and snow.
 - **Landforms per biome** (the table above). The scarp operator and the cliffs pass are the starting tools for the canyon; the swamp needs the opposite, a flattening toward low broad plateaus.
+- **Scale.** v3 as built is about 5 km across: `coastRadius` 2500 m in `src/v3/island.js`, inside the 8192 m `WORLD_SIZE` box (`src/v2/config.js`). Pocket's 7-8 km wants a mean radius of about 3.5-3.75 km, which doesn't fit that box with sea around it, so the box grows too (to roughly 10-12 km), and with it the texel count, the generate time and the bake's tile count.
 - **Rivers.** v3's 110 rivers have a longest of 1.0 km on an island 5 km across, so nothing runs from the massif to the sea. The network needs trunks.
 - **Baked, not generated on the headset.** Terrain, biomes and rivers are generated at development time and baked before or during deploy (v3's step E), and the headset streams LOD heightmap tiles as swappable assets. v3's 26 s boot-time generation and its IndexedDB cache are a development tool, not the shipped path.

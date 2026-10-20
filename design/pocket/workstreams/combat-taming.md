@@ -1,0 +1,29 @@
+# Workstream: combat and taming
+
+**Goal:** the turn-based fights, Respect and taming, the Pocket and the Fold, evolution, and eggs: the systems that make 150 creatures a game.
+
+**Read first:** bible §1 (fights are structured, no gore), §3 (elements and matchups), §6 (wild behaviour, evolution, eggs and caretakers); `_notes/TASKS.md` (Topher's notes on Respect, damage caps, Pocket slots; read, don't edit).
+
+**Owns:** a `design/pocket/systems/` doc for the rules, and the game code it specifies.
+
+## Deliverables, in order
+
+1. **Rules doc:** turn order, moves (each creature's world-use move doubles as a battle move or doesn't), the element chart from §3 as data, damage, fleeing, the 50 HP cap when wild creatures attack you directly.
+2. **Respect** (0-100 per creature): what raises and lowers it, what it gates (taming, obedience in battle, bonded evolution).
+3. **The Pocket and the Fold** (§6 The Pocket's room): sealing; slots that cap taming, starting at one; the alchemist's rising price per slot; tuning to six and retuning in town.
+4. **Evolution:** level plus one world condition (§6 proposal).
+5. **Eggs:** parent reactions (Hunt, Shadow, Rage, Siege, Grief, Indifference), caretakers and their tendencies, swaps, imprinting (§6). The caretaker choice needs trust-languages' event log.
+6. **Netplay:** fights between two players, and what a player sees of another's fight.
+
+## Done when
+
+A forest fight can be played end to end: encounter, battle, taming or fleeing, Respect changing, and an egg left with a caretaker and hatched.
+
+## Depends on
+
+Creatures (roster stats), trust-languages (who saw it), peoples (caretakers).
+
+## Open questions
+
+- The slot price curve, and how many slots a full game needs (all 150 tamed would need 150).
+- How a corrupted creature fights differently beyond being ~2x fiercer (§6).

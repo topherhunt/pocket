@@ -1,0 +1,14 @@
+{
+  "style": "Painterly realistic fantasy environment concept art in the style of Horizon Zero Dawn production art. Grounded believable plants, natural light, muted earthy palette, strong readable plant silhouettes.",
+  "aspect": "16:9",
+  "images": [
+    { "id": "forest", "prompt": "A vast old forest of towering pines and oaks, birch on the edges, a thick fern understory, mossy boulders, shelf fungus and red-capped mushrooms on fallen logs, morning mist and god rays." },
+    { "id": "swamp", "prompt": "A swamp of drowned grey trees and twisted mangroves standing in black water, hanging moss, reed beds, floating bog lilies, low flat hummocks, thick mist." },
+    { "id": "jungle", "prompt": "A layered jungle: giant ferns, tall palms, a huge strangler fig wrapping an old trunk, orchids and bromeliads on branches, hanging vines, a plunge pool below a waterfall, humid haze." },
+    { "id": "desert", "prompt": "A desert of dunes and wind-carved rock with tall branching cacti, dry thorny scrub and tufts of grass, a green oasis of date palms and reeds in the distance, hard noon sun." },
+    { "id": "canyon", "prompt": "A red rock canyon with gnarled twisted junipers clinging to ledges, cliff succulents and rosettes in cracks, sparse scrub on the canyon floor, sheer walls and pinnacles, golden late light." },
+    { "id": "snow", "prompt": "A high snowy mountainside with snow-laden pines, ancient twisted bristlecone pines, lichen on rocks, patches of bright blue and yellow alpine flowers at the edge of the snow, glaciers beyond." },
+    { "id": "caverns", "prompt": "A vast dark cavern lit by colonies of glowing blue-green mushrooms of many sizes, pale hanging roots from the ceiling, soft cave moss on rocks, still black water reflecting the glow." },
+    { "id": "hero-plants", "prompt": "Botanical concept sheet of five strange island plants arranged in a row on a plain parchment background: a giant mossy fern tree, a pitcher plant as tall as a man, a crystal-frosted blue alpine flower, a bulbous water-storing desert cactus, a cluster of glowing cave mushrooms." }
+  ]
+}
