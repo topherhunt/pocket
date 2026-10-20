@@ -12,6 +12,8 @@ export const TRAIL = {
   // Costs as the roads' (roads.js search), but a footpath takes a steeper pitch at the same price, and one up to `steep` at all.
   grade: 0.12,
   steep: 0.5,
+  // With climbs on (the island), a step past `steep` is a ladder at `ladder` per metre climbed: under half the road's (roads.js ROAD.ladder), as a little-used path is let climb sooner than wind round. Never a stair, which is cut stone.
+  ladder: 25,
   spacing: 6,
   ySigma: 6,
   smooth: 8,
@@ -25,10 +27,10 @@ const SQRT2 = Math.SQRT2
 export const mouthFoot = (m, out) => ({ pins: [out(0.5 - MOUTH.wall), out(MOUTH.floorOut - MOUTH.wall)], level: MOUTH.floorOut - 0.5 })
 
 /**
- * The cost field from the road network over the whole grid, as `{ start(m), lay(ends, opts) }`. An end `m` is `{ id, x, z, nx, nz, y }`, its foot and the unit out of it. `start` is the cell a trail from `m` sets out from, or -1 where no road reaches it; `lay` returns `{ records, trails, failed }`, a road record per end (`<prefix><k>`), each end's `{ mouth, record, length, onto }` where `onto` is 'road' or the record it joins, and the ends `start` refused.
- * `opts.foot(m, out)` gives the pinned points the trail leaves from and the metres along them held level at `m.y` (a cave mouth's floor by default). `roadPlan` is planRoads' result, already added to `layers`; no trail crosses a grid cell whose centre `avoid` refuses.
+ * The cost field from the road network over the whole grid, as `{ start(m), lay(ends, opts) }`. An end `m` is `{ id, x, z, nx, nz, y }`, its foot and the unit out of it. `start` is the cell a trail from `m` sets out from, or -1 where no road reaches it; `lay` returns `{ records, trails, failed }`, a road record per end (`<prefix><k>`), each end's `{ mouth, record, length, onto, ladders }` where `onto` is 'road' or the record it joins and `ladders` the [from, to] indices of each ladder run in its record's points, and the ends `start` refused.
+ * `opts.foot(m, out)` gives the pinned points the trail leaves from and the metres along them held level at `m.y` (a cave mouth's floor by default). `roadPlan` is planRoads' result, already added to `layers`; no trail crosses a grid cell whose centre `avoid` refuses. `climbs` lets trails climb past TRAIL.steep on ladders.
  */
-export function routeTrails({ towns, roadPlan, surface, layers, avoid = null }) {
+export function routeTrails({ towns, roadPlan, surface, layers, avoid = null, climbs = false }) {
   // On the live surface, not the raw heightmap the roads route on: that misses the relief's cliffs, and a trail has no cut to take them.
   const { H, blocked, mul } = buildGrid(surface, surface, layers, towns)
   if (avoid !== null) for (let c = 0; c < N * N; c++) if (avoid(cx(c), cz(c))) blocked[c] = 1
@@ -40,6 +42,8 @@ export function routeTrails({ towns, roadPlan, surface, layers, avoid = null }) 
   }
   const g = new Float64Array(N * N).fill(Infinity)
   const came = new Int32Array(N * N).fill(-1)
+  // 1 where the step in from came[c] is a ladder.
+  const rung = new Uint8Array(N * N)
   const heap = new Heap(1 << 16)
   const nearSign = (x, z) => roadPlan.signs.some((s) => Math.hypot(s.x - x, s.z - z) < TRAIL.signClear)
   for (const [ax, , az, bx, , bz] of segs) {
@@ -65,11 +69,13 @@ export function routeTrails({ towns, roadPlan, surface, layers, avoid = null }) 
       if (blocked[n] || done[n]) continue
       const d = di !== 0 && dj !== 0 ? ROAD.cell * SQRT2 : ROAD.cell
       const grade = Math.abs(H[n] - H[c]) / d
-      if (grade > TRAIL.steep) continue
-      const gn = g[c] + d * 0.5 * (mul[c] + mul[n]) * (1 + (grade / TRAIL.grade) ** 2)
+      const ladder = grade > TRAIL.steep
+      if (ladder && !climbs) continue
+      const gn = g[c] + (ladder ? Math.hypot(d, H[n] - H[c]) * TRAIL.ladder : d * 0.5 * (mul[c] + mul[n]) * (1 + (grade / TRAIL.grade) ** 2))
       if (gn >= g[n]) continue
       g[n] = gn
       came[n] = c
+      rung[n] = ladder ? 1 : 0
       heap.push(gn, n)
     }
   }
@@ -112,14 +118,16 @@ export function routeTrails({ towns, roadPlan, surface, layers, avoid = null }) 
       const onto = trailAt[c] >= 0 ? trails[trailAt[c]].record : 'road'
       const end = trailAt[c] >= 0 ? nearestOn(trailSegs[trailAt[c]], cx(c), cz(c)) : nearestOn(segs, cx(c), cz(c))
       const { pins, level } = foot(m, (s) => [m.x + m.nx * s, m.z + m.nz * s])
-      const pts = [...pins.map((p) => [...p, true]), [ax, az, true], ...cells.slice(1).map((q) => [cx(q), cz(q), false]), [end[0], end[2], true]]
-      // Densify to half a cell, then relax toward the neighbours' mean with the pins held, and resample to TRAIL.spacing.
+      // Each point is [x, z, pinned, on a ladder]; a point's ladder flag here marks the step into it.
+      const pts = [...pins.map((p) => [...p, true, false]), [ax, az, true, false], ...cells.slice(1).map((q, i) => [cx(q), cz(q), false, rung[cells[i]] === 1]), [end[0], end[2], true, cells.length > 0 && rung[cells.at(-1)] === 1]]
+      // Densify to half a cell, then relax toward the neighbours' mean with the pins held, and resample to TRAIL.spacing. A ladder step is pinned at both ends and all along, so it stays on the face it climbs.
       const dense = [pts[0]]
       for (let k = 1; k < pts.length; k++) {
         const [px, pz] = pts[k - 1]
-        const [qx, qz, pin] = pts[k]
+        const [qx, qz, pin, ladder] = pts[k]
+        if (ladder) dense.at(-1)[2] = dense.at(-1)[3] = true
         const n = Math.max(1, Math.ceil(Math.hypot(qx - px, qz - pz) / (ROAD.cell / 2)))
-        for (let i = 1; i <= n; i++) dense.push([px + ((qx - px) * i) / n, pz + ((qz - pz) * i) / n, i === n && pin])
+        for (let i = 1; i <= n; i++) dense.push([px + ((qx - px) * i) / n, pz + ((qz - pz) * i) / n, ladder || (i === n && pin), ladder])
       }
       for (let it = 0; it < TRAIL.smooth; it++) {
         for (let k = 1; k < dense.length - 1; k++) {
@@ -139,18 +147,18 @@ export function routeTrails({ towns, roadPlan, surface, layers, avoid = null }) 
           acc = 0
         }
       }
-      // Heights off the ground, Gaussian-averaged along the trail, level on the floor and easing into the junction.
+      // Heights off the ground, Gaussian-averaged along the trail off its ladders, level on the floor and easing into the junction; a ladder keeps the ground's.
       const s = [0]
       for (let k = 1; k < laid.length; k++) s.push(s[k - 1] + Math.hypot(laid[k][0] - laid[k - 1][0], laid[k][1] - laid[k - 1][1]))
       const floorEnd = level + 1e-6
       const raw = laid.map(([x, z], k) => (s[k] <= floorEnd ? m.y : surface(x, z)))
       raw[raw.length - 1] = end[1]
       const ys = raw.map((y, k) => {
-        if (s[k] <= floorEnd || k === raw.length - 1) return y
+        if (s[k] <= floorEnd || k === raw.length - 1 || laid[k][3]) return y
         let sum = 0, wsum = 0
         for (let i = 0; i < raw.length; i++) {
           const d = (s[i] - s[k]) / TRAIL.ySigma
-          if (Math.abs(d) > 3) continue
+          if (Math.abs(d) > 3 || laid[i][3]) continue
           const wt = Math.exp(-0.5 * d * d)
           sum += raw[i] * wt
           wsum += wt
@@ -161,7 +169,9 @@ export function routeTrails({ towns, roadPlan, surface, layers, avoid = null }) 
       const id = `${prefix}${records.length}`
       const k = trails.length
       records.push({ id, feather: TRAIL.feather, pts: laid.map(([x, z], i) => [x, ys[i], z, TRAIL.width]) })
-      trails.push({ mouth: m.id, record: id, length: s.at(-1), onto })
+      const ladders = []
+      laid.forEach((p, i) => { if (p[3]) { if (i > 0 && laid[i - 1][3]) ladders.at(-1)[1] = i; else ladders.push([i, i]) } })
+      trails.push({ mouth: m.id, record: id, length: s.at(-1), onto, ladders })
       const mine = []
       for (let i = 1; i < laid.length; i++) mine.push([laid[i - 1][0], ys[i - 1], laid[i - 1][1], laid[i][0], ys[i], laid[i][1]])
       trailSegs.push(mine)

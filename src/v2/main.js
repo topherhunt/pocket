@@ -4890,6 +4890,7 @@ async function buildRoom(room, at) {
   if (roomProps) walk.addStone(roomProps)
   if (towns) {
     walk.addStone(towns)
+    if (townProps) walk.addStone(townProps)
     const journeys = roadPlan ? new Journeys(townPlan.towns, roadPlan, { seed, bodies: TOWNSFOLK.bodies }) : null
     townsfolk = new Townsfolk(scene, { towns: townPlan.towns, walk, field: height, bank: rocks.bank, textures: propTextures, cards: litterCards, seed, journeys, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), bond: striderBond, eat: (lure) => hands.eatLure(lure, 'strider'), harm, hourAt: (s) => clock.hourAt(s) })
     for (const m of townsfolk.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-townsfolk' })

@@ -12,7 +12,7 @@ import { earlyFetch } from '../early-fetch.js'
 import { traceShore, shoreKey } from '../render/shoreline.js'
 import { fieldRecord } from './trades.js'
 
-/** Lays towns, names, roads, cave trails and labyrinth trails into `layers` (adding their records), as the overworld boot needs them. `ground` samples the raw `heightmap`, `field` is the live V2Height over `layers` and `surface` its heightAt. `coast` and `biome` are the island's coast distance and biome id at a point (planTowns), both null on the v2 map; with a coast the roads may climb on stairs and ladders. The mouths are sited on the roads' ground and the labyrinths on the cave trails', each before their own trails, which would move them. */
+/** Lays towns, names, roads, cave trails and labyrinth trails into `layers` (adding their records), as the overworld boot needs them. `ground` samples the raw `heightmap`, `field` is the live V2Height over `layers` and `surface` its heightAt. `coast` and `biome` are the island's coast distance and biome id at a point (planTowns), both null on the v2 map; with a coast the roads may climb on stairs and ladders and the trails on ladders. The mouths are sited on the roads' ground and the labyrinths on the cave trails', each before their own trails, which would move them. */
 export function planWorld({ heightmap, ground, field, surface, layers, seed, spawn, coast = null, biome = null }) {
   const townPlan = planTowns({ ground, surface, layers, seed, keepClear: [{ ...spawn, r: 0 }], coast, biome })
   layers.addGenerated(townPlan.records)
@@ -23,18 +23,18 @@ export function planWorld({ heightmap, ground, field, surface, layers, seed, spa
     const level = layers.waterLevelAt(x, z)
     return level !== null && surface(x, z) < level + 0.3
   }
-  const route = routeTrails({ towns: townPlan.towns, roadPlan, surface, layers })
+  const route = routeTrails({ towns: townPlan.towns, roadPlan, surface, layers, climbs: coast !== null })
   // Off the mirrored strip past the real map, as the roads keep (roads.js buildGrid), and only where a trail can reach.
   const mouths = siteMouths({ heightmap, field: { heightAt: surface }, wet, keepOut: (x, z, r) => Math.abs(z) > TOWN.realZ - 60 || townsOccupyAt(townPlan.towns, x, z, r), reaches: (m) => route.start(m) >= 0 })
   const trailPlan = route.lay(mouths)
   layers.addGenerated(trailPlan.records)
-  const labyrinthPlan = planLabyrinths({ towns: townPlan.towns, roadPlan, field, surface, layers, seed })
+  const labyrinthPlan = planLabyrinths({ towns: townPlan.towns, roadPlan, field, surface, layers, seed, climbs: coast !== null })
   layers.addGenerated(labyrinthPlan.records)
   return { townPlan, roadPlan, mouths, trailPlan, labyrinthPlan }
 }
 
-// Every labyrinth's footprint, and a trail (trails.js, ids `lane<k>`) from the gate between its torches to the roads, which keeps a half cell off every labyrinth's ground.
-function planLabyrinths({ towns, roadPlan, field, surface, layers, seed }) {
+// Every labyrinth's footprint, and a trail (trails.js, ids `lane<k>`) from the gate between its torches to the roads, which keeps a half cell off every labyrinth's ground. A labyrinth no trail reaches stands with none.
+function planLabyrinths({ towns, roadPlan, field, surface, layers, seed, climbs }) {
   if (field.layers !== layers) throw new Error('planWorld: field must be the live height over layers')
   const labs = new Labyrinths({ seed, ground: field })
   const sites = labs.sitesIn(-WORLD_HALF, -WORLD_HALF, WORLD_HALF, WORLD_HALF)
@@ -43,7 +43,7 @@ function planLabyrinths({ towns, roadPlan, field, surface, layers, seed }) {
     const x = (ax + bx) / 2, z = (az + bz) / 2, d = Math.hypot(mouth[0] - x, mouth[1] - z)
     return { id: `${s.rx},${s.rz}`, x, z, nx: (mouth[0] - x) / d, nz: (mouth[1] - z) / d, y: surface(x, z) }
   })
-  const route = routeTrails({ towns, roadPlan, surface, layers, avoid: (x, z) => labs.reaches(x, z, ROAD.cell / 2) })
+  const route = routeTrails({ towns, roadPlan, surface, layers, climbs, avoid: (x, z) => labs.reaches(x, z, ROAD.cell / 2) })
   return { sites, ...route.lay(gates, { prefix: 'lane', foot: (m, out) => ({ pins: [out(0)], level: 0 }) }) }
 }
 

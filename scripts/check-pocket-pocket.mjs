@@ -1,0 +1,51 @@
+// Holds src/pocket/pocket.js to design/pocket/systems/pocket.md.
+//
+//   node scripts/check-pocket-pocket.mjs
+
+import { Pocket, SIX, enchanterCap, slotPrice } from '../src/pocket/pocket.js'
+
+let failures = 0
+const check = (ok, label, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? `   ${detail}` : ''}`)
+}
+const throws = (fn) => {
+  try { fn() } catch { return true }
+  return false
+}
+
+check(slotPrice(2) === 10 && slotPrice(30) === 150 && slotPrice(150) === 750, 'slots 2, 30 and 150 cost 10, 150 and 750')
+let total = 0
+for (let n = 2; n <= 150; n++) total += slotPrice(n)
+check(Math.abs(total - 56600) < 100, 'all 149 slots cost about 56,600 coin', `${total}`)
+check(enchanterCap(0) === 5 && enchanterCap(3) === 20, 'an enchanter adds 5, and 5 more per relic studied')
+
+const p = new Pocket()
+p.seal('starter')
+check(p.slots === 1 && p.free === 0 && p.six.has('starter'), 'a new Pocket has one slot, and the starter fills it and joins the six')
+check(throws(() => p.seal('wolf')), 'with no free slot, nothing more can be sealed')
+
+const town = { sold: 0, relics: 0 }
+const paid = []
+for (let i = 0; i < 5; i++) paid.push(p.buySlot(town))
+check(paid.join() === '10,15,20,25,30', 'one town sells five slots at the rising price', paid.join())
+check(throws(() => p.buySlot(town)), 'a sixth from the same enchanter is refused')
+town.relics = 1
+check(p.buySlot(town) === 35, 'a relic studied lets that enchanter sell five more')
+
+for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) p.seal(id)
+check(p.six.size === SIX && !p.six.has('f') && p.tamed.has('f'), 'a seventh creature is tamed but sealed untuned')
+check(throws(() => p.retune(['a', 'b', 'c', 'd', 'e', 'f', 'starter'])), 'retuning to seven throws')
+check(throws(() => p.retune(['ghost'])), 'retuning to an untamed creature throws')
+
+check(p.callOut('a') && p.callOut('b') && p.callOut('c'), 'three of the six can walk beside you')
+check(p.callOut('d') === false, 'a fourth can\'t')
+check(throws(() => p.callOut('f')), 'one outside the six can\'t come out at all')
+p.retune(['b', 'c', 'd', 'e', 'f', 'starter'])
+check(!p.walking.has('a') && p.walking.has('b'), 'retuning a walker out of the six sends it back')
+
+p.release('b')
+check(!p.tamed.has('b') && !p.six.has('b') && !p.walking.has('b') && p.free === 1, 'release frees the slot and takes it out of the six')
+
+console.log(failures ? `\n${failures} FAIL` : '\nall ok')
+process.exit(failures ? 1 : 0)

@@ -1,0 +1,32 @@
+{
+  "id": "rattle",
+  "plan": "serpent",
+  "frame": {
+    "yaw": 98.5,
+    "shift": [
+      0.0027,
+      0.0827,
+      -0.0122
+    ]
+  },
+  "joints": [
+    { "name": "Neck", "parent": null, "at": [0.12, 0.07, 0.135] },
+    { "name": "Head", "parent": "Neck", "at": [0.22, 0.055, 0.23], "tip": [0.29, 0.045, 0.29] },
+    { "name": "Body1", "parent": "Neck", "at": [-0.045, 0.063, 0.19] },
+    { "name": "Body2", "parent": "Body1", "at": [-0.208, 0.069, 0.276] },
+    { "name": "Body3", "parent": "Body2", "at": [-0.354, 0.07, 0.213] },
+    { "name": "Body4", "parent": "Body3", "at": [-0.409, 0.086, 0.021] },
+    { "name": "Body5", "parent": "Body4", "at": [-0.38, 0.091, -0.153] },
+    { "name": "Body6", "parent": "Body5", "at": [-0.216, 0.083, -0.26] },
+    { "name": "Body7", "parent": "Body6", "at": [-0.034, 0.066, -0.223] },
+    { "name": "Body8", "parent": "Body7", "at": [0.153, 0.054, -0.204] },
+    { "name": "Tail1", "parent": "Body8", "at": [0.294, 0.044, -0.245] },
+    { "name": "Tail2", "parent": "Tail1", "at": [0.432, 0.022, -0.176] }
+  ],
+  "clips": ["idle", "slither", "strike"],
+  "spine": [],
+  "head": ["Head"],
+  "tail": ["Body1", "Body2", "Body3", "Body4", "Body5", "Body6", "Body7", "Body8", "Tail1", "Tail2"],
+  "legs": [],
+  "extraClips": {}
+}

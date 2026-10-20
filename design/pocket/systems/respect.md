@@ -54,7 +54,7 @@ A failed roll: it hits you once on the tier table (combat.md, You as the target)
 | Talking to it (TASKS) | +1, once an in-game day |
 | Walking it out beside you | +1 per in-game hour, up to +4 a day |
 | Using its world move | +1, once an in-game day |
-| **Bringing out one long unpicked** (below) | +2 to every tamed creature |
+| **A fight with one long unpicked** (below) | +2 to every tamed creature |
 
 **Lowers:**
 
@@ -65,13 +65,13 @@ A failed roll: it hits you once on the tier table (combat.md, You as the target)
 | Made to fight its own family | -5 |
 | **Sealed in the Fold** | -1 per in-game day (24 real minutes), never below 25 |
 
-**Rotation.** Respect drops slowly while a creature is sealed in the Fold, so the ones you never bring out drift down. When you bring out a creature, into a fight or beside you, that hasn't been out for **three in-game days**, every tamed creature's Respect rises by 2, at most once an in-game day. A creature outside your six needs an enchanter's retune before it can be brought out, so rotating means visiting enchanters. The drop stops at 25, so neglect alone never makes a creature leave you; only what you do can take it to 0.
+**Rotation.** Respect drops slowly while a creature is sealed in the Fold, so the ones you never take along drift down. A creature is **with you in a fight** when it's among the six your Pocket is tuned to as a fight starts, whether or not it's sent out. When a fight starts with a creature that hasn't been with you in one for **three in-game days**, every tamed creature's Respect rises by 2, once for each such creature. Tuning a creature into your six needs a town's enchanter, and fights happen outside towns, so the bonus can't be farmed: each one costs a retune and a trip out. The drop stops at 25, so neglect alone never makes a creature leave you; only what you do can take it to 0.
 
 ## What it gates
 
 - **Obedience in battle.** Your order is obeyed with chance `0.4 + 0.6 × R / 50`, certain from 50 up: 52% at the starter's 10. A disobeying creature makes its own pick with the wild scorer (combat.md, How wild creatures choose), so its choice is usually sensible but not yours. Below 15, half of its disobediences are a Hold instead.
 - **Outside battle.** How close it follows you, whether it comes all the way when called, and how readily it does a world move you ask for all rise with Respect. Below 30 it may refuse a world move with a side effect.
-- **Bonded evolution.** Needs Respect of **80** or more; the evolution doc sets which families evolve this way.
+- **Bonded evolution.** Needs Respect of **90** or more; the evolution doc sets which families evolve this way.
 - **Leaving.** At **0**, a tamed creature walks out of the Pocket and goes back to its home ground, freeing its slot. It's still that individual and remembers you: find it and you can tame it again, from 10.
 - **Your six, together.** Some quests read the average Respect over the six your Pocket is tuned to (quests/apex.md, the Bonewardens' apex).
 

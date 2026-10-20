@@ -1,0 +1,87 @@
+{
+  "id": "hoarfather",
+  "plan": "quadruped",
+  "joints": [
+    { "name": "Hips", "parent": null, "at": [-0.25, 0.58, 0] },
+    { "name": "Back", "parent": "Hips", "at": [-0.08, 0.62, 0] },
+    { "name": "Chest", "parent": "Back", "at": [0.1, 0.6, 0] },
+    { "name": "Neck", "parent": "Chest", "at": [0.22, 0.62, 0] },
+    { "name": "Head", "parent": "Neck", "at": [0.33, 0.6, 0], "tip": [0.42, 0.5, 0] },
+    { "name": "Trunk1", "parent": "Head", "at": [0.36, 0.46, 0] },
+    { "name": "Trunk2", "parent": "Trunk1", "at": [0.4, 0.3, 0] },
+    { "name": "Trunk3", "parent": "Trunk2", "at": [0.42, 0.14, 0], "tip": [0.42, 0.04, 0] },
+    { "name": "Tusk1.L", "parent": "Head", "at": [0.36, 0.43, -0.09], "mirror": true },
+    { "name": "Tusk2.L", "parent": "Tusk1.L", "at": [0.45, 0.36, -0.15], "tip": [0.49, 0.35, -0.16], "mirror": true },
+    { "name": "Tail1", "parent": "Hips", "at": [-0.42, 0.52, 0] },
+    { "name": "Tail2", "parent": "Tail1", "at": [-0.46, 0.4, 0], "tip": [-0.47, 0.3, 0] },
+    { "name": "FrontUpper.L", "parent": "Chest", "at": [0.05, 0.5, -0.12], "mirror": true },
+    { "name": "FrontKnee.L", "parent": "FrontUpper.L", "at": [0.04, 0.27, -0.12], "mirror": true },
+    { "name": "FrontFoot.L", "parent": "FrontKnee.L", "at": [0.06, 0.04, -0.11], "tip": [0.1, 0, -0.11], "mirror": true },
+    { "name": "HindUpper.L", "parent": "Hips", "at": [-0.3, 0.5, -0.1], "mirror": true },
+    { "name": "HindKnee.L", "parent": "HindUpper.L", "at": [-0.36, 0.3, -0.1], "mirror": true },
+    { "name": "HindHock.L", "parent": "HindKnee.L", "at": [-0.37, 0.14, -0.1], "mirror": true },
+    { "name": "HindFoot.L", "parent": "HindHock.L", "at": [-0.36, 0.03, -0.1], "tip": [-0.33, 0, -0.1], "mirror": true }
+  ],
+  "spine": ["Hips", "Back", "Chest"],
+  "head": ["Neck", "Head"],
+  "tail": ["Tail1", "Tail2"],
+  "legs": [
+    { "id": "frontLeft", "chain": ["FrontUpper.L", "FrontKnee.L", "FrontFoot.L"], "mirror": "frontRight" },
+    { "id": "hindLeft", "chain": ["HindUpper.L", "HindKnee.L", "HindHock.L", "HindFoot.L"], "mirror": "hindRight" }
+  ],
+  "extraClips": {
+    "lie": {
+      "kind": "pose",
+      "note": "Hoarfather lie: the library fold, raised so the trunk and tusks, which ride the head and are not legs, stay above the snow line.",
+      "samples": 52,
+      "limits": { "hipLimit": 1.6, "fold": 2.9, "give": false },
+      "keys": [
+        { "t": 0.0, "pose": { "tail": { "pitch": 0.9 } } },
+        { "t": 0.8, "pose": {
+          "root": { "lift": -0.1, "pitch": 0.1 },
+          "head": { "pitch": 0.05 },
+          "tail": { "pitch": 1.1 },
+          "legs": {
+            "frontLeft": { "under": 1, "fore": -0.1, "lift": 0.05 }, "frontRight": { "under": 1, "fore": -0.1, "lift": 0.05 },
+            "hindLeft": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }, "hindRight": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }
+          }
+        } },
+        { "t": 1.8, "pose": {
+          "root": { "lift": -0.3 },
+          "spine": { "pitch": 0.05 },
+          "head": { "pitch": 0.05 },
+          "tail": { "pitch": 1.5, "yaw": 0.7 },
+          "legs": {
+            "frontLeft": { "under": 1, "fore": -0.18, "lift": 0.01 }, "frontRight": { "under": 1, "fore": -0.18, "lift": 0.01 },
+            "hindLeft": { "fore": 0.3, "lat": 0.12, "ground": 1 }, "hindRight": { "fore": 0.3, "lat": -0.12, "ground": 1 }
+          }
+        } },
+        { "t": 3.6, "pose": {
+          "root": { "lift": -0.3 },
+          "spine": { "pitch": 0.05 },
+          "head": { "pitch": 0.05 },
+          "tail": { "pitch": 1.5, "yaw": 0.7 },
+          "legs": {
+            "frontLeft": { "under": 1, "fore": -0.18, "lift": 0.01 }, "frontRight": { "under": 1, "fore": -0.18, "lift": 0.01 },
+            "hindLeft": { "fore": 0.3, "lat": 0.12, "ground": 1 }, "hindRight": { "fore": 0.3, "lat": -0.12, "ground": 1 }
+          }
+        } },
+        { "t": 4.5, "pose": {
+          "root": { "lift": -0.1, "pitch": 0.1 },
+          "head": { "pitch": 0.05 },
+          "tail": { "pitch": 1.1 },
+          "legs": {
+            "frontLeft": { "under": 1, "fore": -0.1, "lift": 0.05 }, "frontRight": { "under": 1, "fore": -0.1, "lift": 0.05 },
+            "hindLeft": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }, "hindRight": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }
+          }
+        } },
+        { "t": 5.2, "pose": { "tail": { "pitch": 0.9 } } }
+      ]
+    }
+  },
+  "clips": ["idle", "walk", "eat-down", "eat-loop", "eat-up", "lie"],
+  "frame": {
+    "yaw": 1,
+    "shift": [0.0007, 0.4041, 0.0058]
+  }
+}

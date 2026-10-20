@@ -53,7 +53,7 @@ Most families lay eggs: in nests, burrows, hives, or buried in sand. An egg you 
 
 ### Hatching: someone else has to keep it **(proposal)**
 
-**An egg can't hatch in a Pocket.** The Fold is outside time, so nothing grows there: an egg sealed in a Pocket stays exactly as it was, which makes the Pocket a safe way to carry one and useless for hatching it. To hatch an egg you **leave it with a caretaker**, go about your business, and come back for it.
+**An egg can't go in a Pocket.** The Pocket takes only a creature that has chosen to go in, and an egg can't choose. You carry it by hand or in your pack, where it can break and anyone who sees you can see it. To hatch it you **leave it with a caretaker**, go about your business, and come back for it.
 
 - **The egg's needs hint at its element.** One wants hearth warmth, one hot sand, one to sit in running water, one darkness, one to be turned in the wind. A caretaker who reads the egg tells you what it needs; one who doesn't may let it fail.
 - **Choosing the caretaker is the decision**, and it trades **what you can pay** against **how far you've judged you can trust them**. Each people has its own tendencies, and individuals vary within them. A Mirefolk breeder is expert, charges a fee, and may skim (swap your egg for a lesser one of the same family). An alchemist identifies the egg and keeps it well, for coin or a favour. A lonely villager does it for nothing, gets attached, and may not give it back. Leafkin might keep it beautifully, or swap it for a changeling egg as a joke that isn't one.

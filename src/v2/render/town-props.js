@@ -4,7 +4,9 @@
 // prop per drawn tier. `townPropSlots` reads the spots off today's layout and
 // stands in for the slot list layoutTown will carry (list.md Placement).
 //
-// Props are not walker solids yet, so she and the townsfolk walk through them.
+// Each prop is stone to the walker (v2/walk.js addStone): a box of HIT times
+// its footprint from the ground to its top, so she squeezes past a corner but
+// not through the middle, and steps up onto anything under WALK.reach.
 // The ladder pops between its two drawn tiers; there is no card past them.
 
 import THREE from '../../three-instance.js'
@@ -33,6 +35,10 @@ const CLUTTER = ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'
 const MARKET = [7, 13]
 // towns.js's own SWELL_MIN, unexported: a way's drawn half-width over its nominal one at its narrowest.
 const SWELL_MIN = 0.8
+// A walker solid's half extents over the prop's drawn ones.
+const HIT = 0.65
+// Metres per side of the solids' lookup grid.
+const CELL = 8
 
 function hash(...ns) {
   let h = 2166136261
@@ -160,7 +166,7 @@ async function loadLadder(id, { size, tiers }) {
     geometries,
     maps: [fine.map, coarse.map],
     // The slot box is centred on the origin, which loadCritterGlb set at the box centre.
-    foot: { hx: Math.max(-box.min.x, box.max.x), hz: Math.max(-box.min.z, box.max.z) },
+    foot: { hx: Math.max(-box.min.x, box.max.x), hz: Math.max(-box.min.z, box.max.z), h: box.max.y },
   }
 }
 
@@ -189,6 +195,20 @@ export class TownProps {
         matrix: m.compose(new THREE.Vector3(s.x, s.y, s.z), q.setFromAxisAngle(up, s.yaw), one).clone(),
       })),
     }))
+    this.grid = new Map()
+    for (const t of this.towns) for (const s of t.slots) {
+      const { hx, hz, h } = foot[s.id]
+      const solid = { x: s.x, z: s.z, c: Math.cos(s.yaw), s: Math.sin(s.yaw), hx: hx * HIT, hz: hz * HIT, y0: s.y, y1: s.y + h }
+      const r = Math.hypot(solid.hx, solid.hz)
+      for (let gx = Math.floor((s.x - r) / CELL); gx <= Math.floor((s.x + r) / CELL); gx++) {
+        for (let gz = Math.floor((s.z - r) / CELL); gz <= Math.floor((s.z + r) / CELL); gz++) {
+          const key = `${gx},${gz}`
+          if (!this.grid.has(key)) this.grid.set(key, [])
+          this.grid.get(key).push(solid)
+        }
+      }
+    }
+    this._span = new Float64Array(2)
     const counts = {}
     for (const t of this.towns) for (const s of t.slots) counts[s.id] = (counts[s.id] ?? 0) + 1
     this.group = new THREE.Group()
@@ -224,6 +244,28 @@ export class TownProps {
 
   setShown(on) {
     this.group.visible = on
+  }
+
+  // Stone to the walker (walk.js addStone): every prop solid over (x, z) as [bottom, top] into out. Small props count too: a bucket is a step, not clutter.
+  columnAt(x, z, _minSize, out) {
+    const list = this.grid.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)
+    if (list === undefined) return 0
+    const cap = out.length >> 1
+    let n = 0
+    for (const w of list) {
+      if (n >= cap) break
+      const dx = x - w.x, dz = z - w.z
+      if (Math.abs(dx * w.c - dz * w.s) > w.hx || Math.abs(dx * w.s + dz * w.c) > w.hz) continue
+      out[n * 2] = w.y0
+      out[n * 2 + 1] = w.y1
+      n++
+    }
+    return n
+  }
+
+  blockTopAt(x, z) {
+    const n = this.columnAt(x, z, 0, this._span)
+    return n ? this._span[1] : -Infinity
   }
 
   /** Re-seats the instances when the head has moved a metre since the last time. */

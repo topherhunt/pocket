@@ -1,0 +1,308 @@
+{
+  "id": "dripfang",
+  "plan": "spider",
+  "frame": {
+    "yaw": 88.5,
+    "shift": [
+      0.0032,
+      0.247,
+      -0.0058
+    ]
+  },
+  "joints": [
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.1,
+        0.36,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0.2,
+        0.36,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Chest",
+      "at": [
+        0.38,
+        0.36,
+        0
+      ],
+      "tip": [
+        0.48,
+        0.3,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.3,
+        0.37,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.45,
+        0.38,
+        0
+      ],
+      "tip": [
+        -0.49,
+        0.38,
+        0
+      ]
+    },
+    {
+      "name": "Coxa1.L",
+      "parent": "Chest",
+      "at": [
+        0.28,
+        0.35,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Femur1.L",
+      "parent": "Coxa1.L",
+      "at": [
+        0.36,
+        0.3,
+        -0.25
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Tibia1.L",
+      "parent": "Femur1.L",
+      "at": [
+        0.42,
+        0.15,
+        -0.34
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Foot1.L",
+      "parent": "Tibia1.L",
+      "at": [
+        0.46,
+        0.01,
+        -0.37
+      ],
+      "tip": [
+        0.5,
+        0,
+        -0.38
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Coxa2.L",
+      "parent": "Chest",
+      "at": [
+        0.12,
+        0.35,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Femur2.L",
+      "parent": "Coxa2.L",
+      "at": [
+        0.2,
+        0.27,
+        -0.26
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Tibia2.L",
+      "parent": "Femur2.L",
+      "at": [
+        0.22,
+        0.13,
+        -0.34
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Foot2.L",
+      "parent": "Tibia2.L",
+      "at": [
+        0.22,
+        0.01,
+        -0.37
+      ],
+      "tip": [
+        0.23,
+        0,
+        -0.39
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Coxa3.L",
+      "parent": "Chest",
+      "at": [
+        -0.03,
+        0.35,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Femur3.L",
+      "parent": "Coxa3.L",
+      "at": [
+        -0.02,
+        0.27,
+        -0.26
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Tibia3.L",
+      "parent": "Femur3.L",
+      "at": [
+        0,
+        0.13,
+        -0.34
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Foot3.L",
+      "parent": "Tibia3.L",
+      "at": [
+        0,
+        0.01,
+        -0.37
+      ],
+      "tip": [
+        0,
+        0,
+        -0.39
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Coxa4.L",
+      "parent": "Chest",
+      "at": [
+        -0.15,
+        0.35,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Femur4.L",
+      "parent": "Coxa4.L",
+      "at": [
+        -0.2,
+        0.27,
+        -0.26
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Tibia4.L",
+      "parent": "Femur4.L",
+      "at": [
+        -0.2,
+        0.13,
+        -0.34
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Foot4.L",
+      "parent": "Tibia4.L",
+      "at": [
+        -0.2,
+        0.01,
+        -0.37
+      ],
+      "tip": [
+        -0.21,
+        0,
+        -0.39
+      ],
+      "mirror": true
+    }
+  ],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
+  "legs": [
+    {
+      "id": "leg1Left",
+      "chain": [
+        "Coxa1.L",
+        "Femur1.L",
+        "Tibia1.L",
+        "Foot1.L"
+      ],
+      "mirror": "leg1Right"
+    },
+    {
+      "id": "leg2Left",
+      "chain": [
+        "Coxa2.L",
+        "Femur2.L",
+        "Tibia2.L",
+        "Foot2.L"
+      ],
+      "mirror": "leg2Right"
+    },
+    {
+      "id": "leg3Left",
+      "chain": [
+        "Coxa3.L",
+        "Femur3.L",
+        "Tibia3.L",
+        "Foot3.L"
+      ],
+      "mirror": "leg3Right"
+    },
+    {
+      "id": "leg4Left",
+      "chain": [
+        "Coxa4.L",
+        "Femur4.L",
+        "Tibia4.L",
+        "Foot4.L"
+      ],
+      "mirror": "leg4Right"
+    }
+  ],
+  "clips": [
+    "idle",
+    "walk",
+    "alert",
+    "run"
+  ]
+}

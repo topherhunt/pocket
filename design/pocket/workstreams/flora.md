@@ -8,13 +8,13 @@
 
 ## Two ways to make a plant
 
-- **Procedural, for anything made of leaf cards** (canopies, fronds, needles, grass, palms). The seal in §43 fills a crown of cards into a blob, so these stay on the generators: tree v9, ferns, grass, the bush preset.
-- **Generated solid mesh, for anything that is one closed body**: cacti, succulents, drowned and dead trunks, mangrove root masses, bristlecone trunks, glowcaps, stumps. Image → TRELLIS → §43 remesh, then the §29 LOD ladder and card. A plant can be both: a generated trunk wearing procedural foliage.
+- **Procedural, for the thin repeated beds** (grass, ferns, hanging strands) and the pine, which stay on the generators.
+- **Generated solid mesh for everything else, trees included**: image → TRELLIS → §43 remesh, then the §29 LOD ladder and card. Crowns are solid, not alpha leaf cards, for the Quest's fill cost; `species.md` "Routes" says how they stay realistic. `tools/trees/flora-mesh.mjs` drives it.
 
 ## Deliverables, in order
 
 1. **Concept art per biome:** done, in `../art/flora/` (seven vistas and the hero plants).
-2. **Species list per biome** (`design/pocket/flora/species.md`): drafted, awaiting Topher's review. Canopy, understory and ground for each surface biome plus caverns, each species routed to an existing generator, a new generator, or a generated mesh. Variety is capped by draw calls: each biome gets at most two canopy geometries and two small ones, the smalls leaning to invented plants, and everything else is a picture, tint or size on a geometry already drawn (`species.md`, the budget). There is no hero slot: landmark trees are canopy meshes at the top of a wide scale range. The forest keeps pine, a new mesh oak, ferns and one mushroom species. Name the plants creatures and peoples use (leafkin mushrooms, Bonewarden flowers, Mirefolk paddock fodder). Topher reviews this before any images are paid for.
+2. **Species list per biome** (`design/pocket/flora/species.md`): signed off. Canopy, understory and ground for each surface biome plus caverns, each species routed to an existing generator, a new generator, or a generated mesh. Variety is capped by draw calls: each biome gets at most two canopy geometries and two small ones, the smalls leaning to invented plants, and everything else is a picture, tint or size on a geometry already drawn (`species.md`, the budget). There is no hero slot: landmark trees are canopy meshes at the top of a wide scale range. The forest keeps pine, a new mesh oak, ferns and one mushroom species. Name the plants creatures and peoples use (leafkin mushrooms, Bonewarden flowers, Mirefolk paddock fodder). Topher reviews this before any images are paid for.
 3. **Mesh-source images** for the generated-mesh species (`flora-mesh.json`), swamp and desert first since their silhouettes differ most from the forest. Ask Topher for each batch's budget.
 4. **Meshes and tiers** through TRELLIS and the remesh, judged in `/gen-prop` at the tier and texture size they ship at.
 5. **New generators for the card silhouettes**, only for what TRELLIS can't reconstruct: hanging strands (canyon ladder vine, cavern roots), plus a palm if the mesh trial fails.

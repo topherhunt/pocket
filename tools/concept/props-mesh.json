@@ -101,6 +101,197 @@
     {
       "id": "forest-chopping-block",
       "prompt": "A 0.5 m tall round oak chopping block with an axe sunk into its top, the handle angled up."
+    },
+    {
+      "id": "swamp-punt",
+      "aspect": "16:9",
+      "prompt": "A 4.5 m flat-bottomed wooden plank punt resting level on its flat hull, square blunt ends, low sides of weathered grey cypress planks, a long push-pole laid along its floor and a small carved frog-head charm nailed to the bow."
+    },
+    {
+      "id": "swamp-net-rack",
+      "aspect": "16:9",
+      "prompt": "A 4 m long net-drying frame: three crooked driftwood poles standing in a row joined by a long crossbar, a brown fishing net slung over the crossbar in heavy folds, a row of small dried fish and one dried pale lantern-eyed eel strung below it."
+    },
+    {
+      "id": "swamp-cistern",
+      "aspect": "3:4",
+      "prompt": "A 2 m tall rain cistern: a big iron-hooped barrel sitting on a stout four-legged timber stand, a wooden spout and tap near its base, a wide funnel of bent bark on its top, a string of small blue shells tied round the barrel as a ward."
+    },
+    {
+      "id": "swamp-mooring-post",
+      "aspect": "3:4",
+      "prompt": "A 2.5 m tall mooring post of a thick tarred log on a broad flat base, wrapped with coils of rope near its foot, an iron hook at the top carrying a round glass lantern holding a cluster of softly glowing green moss."
+    },
+    {
+      "id": "swamp-stall",
+      "prompt": "A 3 m wide market stall of crooked poles under a shaggy reed-thatch roof that sags in the middle and flares out over the front, a plank counter across the front, a back shelf of clay pots and a bundle of dried swamp herbs hanging from the eaves."
+    },
+    {
+      "id": "swamp-reeds",
+      "aspect": "4:3",
+      "prompt": "A 1.6 m long stack of bundled dry reeds lying flat in a low heap, each bundle tied with twine, a few bundles leaning, pale gold with dark tips."
+    },
+    {
+      "id": "swamp-fence",
+      "aspect": "16:9",
+      "prompt": "A 3 m section of woven wattle fence: four crooked stakes with thin willow withies woven between them in a low uneven panel, a small skull of a fanged lizard tied to the middle stake."
+    },
+    {
+      "id": "jungle-outrigger",
+      "aspect": "16:9",
+      "prompt": "A 6 m outrigger canoe resting level on the ground: a carved dark hardwood hull with a single slim float lashed to it by two curved bamboo booms, a short mast with a furled woven-palm lateen sail, its prow carved into the head of a crested lizard."
+    },
+    {
+      "id": "jungle-dugout",
+      "aspect": "16:9",
+      "prompt": "A 4.5 m dugout canoe resting level on the ground, carved from one dark log, rough adze marks along its sides, two paddles laid inside and a row of painted eyes along its bow."
+    },
+    {
+      "id": "jungle-drying-rack",
+      "aspect": "4:3",
+      "prompt": "A 3 m long bamboo drying rack: two bamboo A-frames joined by three long bamboo rails, lashed with vine, hung with split fish and strips of drying fruit and one long spotted feather."
+    },
+    {
+      "id": "jungle-stall",
+      "prompt": "A 3 m wide market stall of bamboo poles under a steep palm-thatch roof that droops and flares out at the eaves, a bamboo counter across the front with woven mats, a back shelf of gourds and a small carved wooden idol at one corner."
+    },
+    {
+      "id": "jungle-fence",
+      "aspect": "16:9",
+      "prompt": "A 3 m section of bamboo fence: thick bamboo uprights lashed with vine to two horizontal bamboo rails, leaning a little, a string of painted seed pods hanging from the middle."
+    },
+    {
+      "id": "jungle-torch",
+      "aspect": "3:4",
+      "prompt": "A 2 m tall bamboo torch standing on a broad flat base of lashed bamboo, its top a woven cup holding a cluster of glowing amber resin crystals, a twist of red cloth tied below the cup."
+    },
+    {
+      "id": "jungle-hammock",
+      "aspect": "16:9",
+      "prompt": "A 3 m long hammock of woven palm-fibre netting slung between two crooked wooden posts on flat feet, sagging low in the middle, a striped blanket draped over one side."
+    },
+    {
+      "id": "jungle-coconuts",
+      "aspect": "4:3",
+      "prompt": "A 1 m wide low heap of whole green and brown coconuts piled on a flat woven palm mat, two coconuts split open showing pale flesh."
+    },
+    {
+      "id": "desert-well",
+      "aspect": "3:4",
+      "prompt": "A 2.5 m tall desert well: a round wall of pale dressed sandstone 1.4 m across, two leaning timber uprights with a wooden crossbeam carrying a big wooden pulley wheel, a rope and a leather bucket, a bronze sun disc nailed to the crossbeam."
+    },
+    {
+      "id": "desert-stall",
+      "aspect": "4:3",
+      "prompt": "A 4 m wide market stall of crooked timber poles under a striped canvas awning in faded red and ochre that sags between the poles and flares out over the front, a low plank counter with brass bowls and a rolled rug."
+    },
+    {
+      "id": "desert-ramada",
+      "aspect": "4:3",
+      "prompt": "A 4 m wide shade frame of four crooked palm-trunk posts carrying a flat roof of palm fronds laid over rough beams, the fronds hanging ragged over the edges, standing on bare flat ground."
+    },
+    {
+      "id": "desert-oxcart",
+      "aspect": "16:9",
+      "prompt": "A 3.5 m long wooden cart with two tall spoked wheels with iron rims, a wide plank bed with low railed sides, a long single pole ending in a broad carved yoke sized for a large horned beast, the pole resting on the ground, a striped canvas bundle tied on the bed."
+    },
+    {
+      "id": "desert-rugs",
+      "aspect": "4:3",
+      "prompt": "A 1.5 m long stack of rolled woven rugs lying on their sides in a low heap, patterned in red, indigo and saffron, tasselled ends."
+    },
+    {
+      "id": "desert-lantern",
+      "aspect": "3:4",
+      "prompt": "A 2.4 m tall carved wooden post with a curved arm, a pierced brass lantern hanging from the arm on a chain, a cluster of softly glowing pale gold crystals inside the lantern."
+    },
+    {
+      "id": "desert-wall",
+      "aspect": "16:9",
+      "prompt": "A 3 m section of low mud-brick wall 1.1 m high, rounded and sun-cracked, rendered in sandy plaster worn through to the bricks in places, a row of small clay charms pressed into its top."
+    },
+    {
+      "id": "desert-boat",
+      "aspect": "16:9",
+      "prompt": "A 5.5 m plank fishing boat resting upright on its keel, a high upswept prow, a short mast with a furled lateen sail on a long yard, an eye painted on the bow and coils of rope inside."
+    },
+    {
+      "id": "canyon-horno",
+      "prompt": "A 2 m wide beehive bread oven of red adobe, a smooth rounded dome on a low square base, a small arched opening at the front with a wooden door leaning beside it, a smoke hole at the top, a carved sun spiral pressed into the dome."
+    },
+    {
+      "id": "canyon-brazier",
+      "aspect": "3:4",
+      "prompt": "A 2.5 m tall iron brazier: a wide iron bowl on three tall twisted iron legs standing on a broad flat stone base, heaped with glowing orange ember-stones."
+    },
+    {
+      "id": "canyon-fence",
+      "aspect": "16:9",
+      "prompt": "A 3 m section of fence of twisted grey juniper posts with two gnarled juniper rails lashed between them, a bleached horned skull hung from the middle post."
+    },
+    {
+      "id": "snow-sled",
+      "aspect": "16:9",
+      "prompt": "A 2.2 m long wooden cargo sled on two long upcurved runners, a slatted bed lashed with rawhide, a fur-wrapped bundle tied on top and a pair of short iron spikes on its front for a hauling beast."
+    },
+    {
+      "id": "snow-hide-frame",
+      "aspect": "3:4",
+      "prompt": "A 2.5 m tall hide-stretching frame: a square of lashed poles on two splayed legs, a big pale shaggy hide stretched inside it on rawhide cords, the hide of a beast with a row of bony spines."
+    },
+    {
+      "id": "snow-cauldron",
+      "prompt": "A 1.5 m wide black iron cauldron with a lid, hanging from a tripod of three dark poles over a ring of round stones holding charred logs and glowing coals."
+    },
+    {
+      "id": "snow-ski-rack",
+      "aspect": "3:4",
+      "prompt": "A 2 m long wooden rack of two posts and a crossbar standing on flat feet, with three pairs of long wooden skis and two round woven snowshoes propped against it."
+    },
+    {
+      "id": "sign-tankard",
+      "aspect": "3:4",
+      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board carved and painted with a big frothing tankard."
+    },
+    {
+      "id": "sign-flask",
+      "aspect": "3:4",
+      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board carved and painted with a round-bellied potion flask in glowing green."
+    },
+    {
+      "id": "sign-anvil",
+      "aspect": "3:4",
+      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board carved and painted with a black anvil and a crossed hammer."
+    },
+    {
+      "id": "sign-crystal",
+      "aspect": "3:4",
+      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board painted with a large faceted cut crystal in shining violet and blue."
+    },
+    {
+      "id": "sign-creature",
+      "aspect": "3:4",
+      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board painted with a simple loose charcoal-line sketch of a friendly round four-legged creature with big ears."
+    },
+    {
+      "id": "bench-inn-bar",
+      "aspect": "16:9",
+      "prompt": "A 3 m long tavern bar: a thick plank counter on a front of rough upright boards, three iron-hooped kegs on a low rack behind it with wooden taps, a row of tankards and one horn cup carved like a coiled serpent on the counter."
+    },
+    {
+      "id": "bench-alchemist",
+      "aspect": "4:3",
+      "prompt": "A 2 m long alchemist's workbench of dark timber, a copper alembic with a long curving spout on a small iron stand, a rack of glass flasks of glowing green, amber and blue liquids, a mortar and pestle and bundles of dried herbs."
+    },
+    {
+      "id": "bench-enchanter",
+      "aspect": "4:3",
+      "prompt": "A 1.8 m long heavy carved wooden table on four thick legs, its top inlaid with four round element sigils of flame, wave, leaf and stone, a softly glowing violet crystal in a brass claw stand at its centre, a brass astrolabe and an open book of runes beside it."
+    },
+    {
+      "id": "bench-handler-pen",
+      "aspect": "16:9",
+      "prompt": "A 4 m long creature pen: a square of thick crooked rail fencing with a low wooden gate, a long hollowed-log feed trough inside it heaped with hay, claw-scored posts and a coil of rope with a padded collar hung on one post."
     }
   ]
 }

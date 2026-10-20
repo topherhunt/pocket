@@ -16,7 +16,7 @@
 
 1. **Reach the Vault.** Earn villages' trust, hear the legend, learn the door needs six apex creatures, tame them (one per surface biome), and bring them to the door. **Inside, the keystone is broken** (§4): opening the door has let the strain through, and the Vault can't be held shut again until it's mended. Only the Rememberers can mend it, so you go down into the caverns and win the trust of the people who made the Pocket.
 2. **Push back the Corruption.** Each biome has 3-6 corrupted zones. Clear a zone by fighting to its seed, defeating its Guardian, and carrying the seed to the Vault. Progress shows in the world: the goo visibly recedes.
-3. **Tame all 150.** Each biome's complete set unlocks that biome's wing of the Vault's archive. All 150 opens the central archive and the full truth about the Fold.
+3. **Tame all 150, and hold them at once.** Each biome's complete set, held together, unlocks that biome's wing of the Vault's archive. All 150 opens the central archive and the full truth about the Fold.
 
 ## The spine
 

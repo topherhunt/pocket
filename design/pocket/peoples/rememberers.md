@@ -39,7 +39,7 @@ The hermit who teaches their tongue is a human character (`../quests/shipmate.md
 |---|---|---|
 | Listener | Their witnesses: they hear what they can't see, so in their halls being heard counts as being seen (proposal); light anywhere near them is the bad way in | bare, sash; `rememberer/lean-listen` |
 | Scholar | Keeps the tablets and the craft. One heretic scholar who wants the Fold opened wider is the **decoy**, and her word damns you (`../quests/spine.md`) | tablet harness, a tablet held in both hands; `rememberer/read-touch` |
-| Elder | The **leader** who tells the whole truth at Fluent (proposal: the spine names no leader) | rings at both wrists; `rememberer/stand` |
+| Elder | The **leader** who tells the whole truth at Fluent (Topher; the spine names no leader yet) | rings at both wrists; `rememberer/stand` |
 | Stranded stranger | A Rememberer living in the unlit back halls of the Bonewardens, where fire is already forbidden (proposal) | the same; `rememberer/lean-listen` |
 
 ## Engine

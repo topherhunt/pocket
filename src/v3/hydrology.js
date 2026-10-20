@@ -592,7 +592,7 @@ function traceRivers(river, recv, acc, wet, elev, n, cell, half, seed) {
       pcell.push(head.tail)
     }
     const idx = simplify(pts, RIVERS.tolerance, pinned)
-    descend(pts, idx, pcell, elev, n, cell, half, bends)
+    descend(pts, idx, pcell, elev, n, cell, half, bends, junctions)
     const kept = idx.map((i) => pts[i])
     // How far the line that is DRAWN stands off the descent, read at the nodes that survived: the amplitude asked for above is not what is left once the pass has pulled the uphill bends back in.
     for (const i of idx) {
@@ -734,10 +734,11 @@ function limitBends(out, fixed, ds, M) {
  *
  * Two nodes are left alone. The first leg starts inside the lake that feeds it, below its own outlet, and the last node is the mouth: v2 pins it to the sea, to the lake or to the trunk it joins, so the ground under it is nobody's bed -- and on a trunk it carries that trunk's own offset, which is what puts the two lines on the same point.
  */
-function descend(pts, idx, pcell, elev, n, cell, half, bends) {
+function descend(pts, idx, pcell, elev, n, cell, half, bends, junctions) {
+  // Read where the record will put the node: on a wall a decimetre across a half-texel is metres of ground.
   const ground = (i) => {
-    const gx = Math.round((pts[i][0] + half) / cell)
-    const gz = Math.round((pts[i][1] + half) / cell)
+    const gx = Math.round((round1(pts[i][0]) + half) / cell)
+    const gz = Math.round((round1(pts[i][1]) + half) / cell)
     if (gx < 0 || gz < 0 || gx >= n || gz >= n) return elev[pcell[i]]
     return elev[gz * n + gx]
   }
@@ -756,6 +757,19 @@ function descend(pts, idx, pcell, elev, n, cell, half, bends) {
     // The memo carries where the cell is DRAWN, not where the bend asked for it: a tributary traced later joins this cell and has to land on the node the trunk actually ends up with.
     bends.set(c, [pts[i][0] - cx, pts[i][1] - cz])
     prevG = ground(i)
+  }
+  // A node pulled back while its neighbours keep their bends can fold the line where the nodes stand a few metres apart -- a cascade, every cell pinned -- and v2's ribbon cannot miter a fold. Such a node is dropped, or the one after it where a tributary joins at the fold and has to meet it: the chord is a few metres long and stays in the notch.
+  const free = (k) => k >= 1 && k < idx.length - 1 && !junctions.has(pcell[idx[k]])
+  for (let dropped = true; dropped; ) {
+    dropped = false
+    for (let k = idx.length - 2; k >= 1; k--) {
+      const [a, b, c] = [pts[idx[k - 1]], pts[idx[k]], pts[idx[k + 1]]]
+      if ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) >= 0) continue
+      const drop = free(k) ? k : free(k + 1) ? k + 1 : -1
+      if (drop < 0) continue
+      idx.splice(drop, 1)
+      dropped = true
+    }
   }
 }
 

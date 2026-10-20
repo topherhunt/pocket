@@ -1224,10 +1224,12 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   }
 
   const bounds = { x0: X0, x1: X1, z0: Z0, z1: Z1 }
+  // Rolled either way, so a stilt house draws the same stream as its grounded twin; earth or flags over a void is wrong.
+  const floorKind = wrng() < by(0.9, -0.6) ? 'earth' : wrng() < 0.55 ? 'plank' : 'flag'
   Object.assign(room, {
     rise, cells: cells.map((c) => ({ role: c.role, r: c.r })), junctions: junctions.map(({ side, line, lo, hi, band, gap, cell, P }) => ({ side, line, lo, hi, band, gap, cell, P })),
     door, doorIn, hearth, partitions, doorways, windows, rooms, items, solids, candles, spots: kept,
-    floor: { kind: wrng() < by(0.9, -0.6) ? 'earth' : wrng() < 0.55 ? 'plank' : 'flag', hue: rng(), tone: range(0.75, 1.15) },
+    floor: { kind: plan.stilts ? 'plank' : floorKind, hue: rng(), tone: range(0.75, 1.15) },
     wall: { kind: wallKind(plan.style, wrng(), rich), hue: rng(), tone: range(0.8, 1.15) },
     bounds, R: Math.hypot(X1 - X0, Z1 - Z0) / 2,
     inside: [...floorRects[0], door.reveal],

@@ -75,6 +75,11 @@ const DOOR_W = 1.05
 const DOOR_H = 1.98
 const WIN_W = 0.72
 const WIN_H = 0.88
+// A stilt house's floor over its highest ground, and the plank deck's reach past every wall.
+export const STILT_LIFT = 1.0
+export const DECK_OUT = 0.9
+// Posts stand at each deck corner and at most POST_SPAN apart along a side.
+const POST_SPAN = 6.5
 
 const lerp = (a, b, t) => a + (b - a) * t
 const pick = (r, arr) => arr[Math.min(arr.length - 1, Math.floor(r() * arr.length))]
@@ -193,6 +198,8 @@ export function planBuilding(opts = {}) {
     finials = false,
     // Every roof sheet's upper face in LAYER.SNOW, its underside left in the covering.
     snowRoof = false,
+    // Posts in place of the plinth, the floor STILT_LIFT up and a deck DECK_OUT wide round every mass: swamp and jungle.
+    stilts = false,
     // Sliders from the previewer. Applied AFTER every random draw rather than
     // instead of one, so a seed keeps producing the same building as you drag
     // -- otherwise every slider would also reroll the shape and there would be
@@ -278,7 +285,7 @@ export function planBuilding(opts = {}) {
       if (h > gMax) gMax = h
     }
   }
-  const floorY = gMax + 0.14
+  const floorY = gMax + (stilts ? STILT_LIFT : 0.14)
   const plinthBottom = Math.min(gMin, floorY - 0.3) - 0.22
   const doorGroundY = groundAt ? groundAt(0, d / 2 + 0.6) : 0
 
@@ -615,11 +622,41 @@ export function planBuilding(opts = {}) {
       }
     : null
 
+  // Steps leave the deck's front edge, which a stilt house's porch never reaches past.
+  if (stilts && porch) porch.depth = DECK_OUT
+  if (stilts && stepsPlan) stepsPlan.z = d / 2 + DECK_OUT
+
+  // The main deck's four corners come first: detail 1 stands on those alone. A post under another mass's deck is dropped.
+  const posts = []
+  if (stilts) {
+    const deckOf = (m) => [m.cx - m.w / 2 - DECK_OUT, m.cx + m.w / 2 + DECK_OUT, m.cz - m.d / 2 - DECK_OUT, m.cz + m.d / 2 + DECK_OUT]
+    const under = (x, z, self) => masses.some((o) => {
+      if (o === self) return false
+      const [x0, x1, z0, z1] = deckOf(o)
+      return x > x0 && x < x1 && z > z0 && z < z1
+    })
+    for (const m of masses) {
+      const [x0, x1, z0, z1] = deckOf(m)
+      const nx = Math.ceil((x1 - x0) / POST_SPAN)
+      const nz = Math.ceil((z1 - z0) / POST_SPAN)
+      const ring = []
+      for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+        if (i > 0 && i < nx && j > 0 && j < nz) continue
+        const corner = (i === 0 || i === nx) && (j === 0 || j === nz)
+        const at = [lerp(x0, x1, i / nx), lerp(z0, z1, j / nz)]
+        if (!under(at[0], at[1], m)) ring.push({ at, corner })
+      }
+      ring.sort((a, c) => c.corner - a.corner)
+      posts.push(...ring.map((q) => q.at))
+    }
+  }
+
   const footprint = hull(allCorners)
   const rooms = Math.max(1, Math.round(masses.reduce((s, m) => s + m.w * m.d, 0) / 17))
 
   return {
     seed, kind, shape, style, roofKind, finials, snowRoof,
+    stilts: stilts ? { lift: STILT_LIFT, out: DECK_OUT, posts } : null,
     masses, walls, footprint, overhang,
     door, windows,
     chimney, porch, steps: stepsPlan,

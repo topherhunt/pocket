@@ -1,0 +1,81 @@
+{
+  "id": "rimebear",
+  "plan": "wyvern",
+  "joints": [
+    { "name": "Hips", "parent": null, "at": [-0.2, 0.5, 0] },
+    { "name": "Chest", "parent": "Hips", "at": [0.08, 0.55, 0] },
+    { "name": "Neck", "parent": "Chest", "at": [0.2, 0.62, 0] },
+    { "name": "Head", "parent": "Neck", "at": [0.3, 0.68, 0], "tip": [0.4, 0.62, 0] },
+    { "name": "Arm1.L", "parent": "Chest", "at": [0.14, 0.48, -0.15], "mirror": true },
+    { "name": "Arm2.L", "parent": "Arm1.L", "at": [0.15, 0.25, -0.14], "mirror": true },
+    { "name": "Paw.L", "parent": "Arm2.L", "at": [0.24, 0.03, -0.13], "tip": [0.28, 0, -0.13], "mirror": true },
+    { "name": "Thigh.L", "parent": "Hips", "at": [-0.22, 0.48, -0.15], "mirror": true },
+    { "name": "Shin.L", "parent": "Thigh.L", "at": [-0.33, 0.22, -0.16], "mirror": true },
+    { "name": "Foot.L", "parent": "Shin.L", "at": [-0.35, 0.03, -0.17], "tip": [-0.4, 0, -0.17], "mirror": true },
+    { "name": "InArm1.L", "parent": "Chest", "at": [0.08, 0.6, -0.27], "mirror": true },
+    { "name": "InArm2.L", "parent": "InArm1.L", "at": [0.08, 0.42, -0.36], "mirror": true },
+    { "name": "InPaw.L", "parent": "InArm2.L", "at": [0.08, 0.32, -0.4], "tip": [0.08, 0.28, -0.42], "mirror": true }
+  ],
+  "spine": ["Hips", "Chest"],
+  "head": ["Neck", "Head"],
+  "legs": [
+    { "id": "hindLeft", "chain": ["Thigh.L", "Shin.L", "Foot.L"], "mirror": "hindRight" }
+  ],
+  "arms": [
+    { "id": "armLeft", "side": 1, "chain": ["Arm1.L", "Arm2.L", "Paw.L"], "mirror": "armRight" }
+  ],
+  "clipTweaks": { "walk": { "stride": 0.35, "crouch": 0.07 } },
+  "extraClips": {
+    "lie": {
+      "kind": "pose",
+      "note": "Rimebear lie, scaled to a 0.5 m hip: the chest settles on the snow and the forelimbs stay near the ground instead of dangling through it.",
+      "samples": 56,
+      "limits": { "hipLimit": 1.6, "fold": 2.4 },
+      "keys": [
+        { "t": 0.0, "pose": { "tail": { "pitch": 0.45 }, "wings": { "spread": -0.12, "sweep": 0.14 }, "arms": { "pitch": -0.14 } } },
+        { "t": 0.8, "pose": {
+          "root": { "lift": -0.065 },
+          "spine": { "pitch": -0.12 },
+          "head": { "pitch": 0.14 },
+          "tail": { "pitch": 0.5 },
+          "wings": { "spread": -0.22, "sweep": 0.22 },
+          "arms": { "pitch": -0.1 },
+          "legs": { "hindLeft": { "fore": 0.066, "lat": 0.022 }, "hindRight": { "fore": 0.066, "lat": -0.022 } }
+        } },
+        { "t": 1.9, "pose": {
+          "root": { "lift": -0.18, "fore": -0.03 },
+          "spine": { "pitch": -0.2 },
+          "head": { "pitch": 0.28 },
+          "tail": { "pitch": 0.28, "yaw": 0.22 },
+          "wings": { "spread": -0.42, "sweep": 0.34 },
+          "arms": { "pitch": 0.0, "spread": 0.16 },
+          "legs": { "hindLeft": { "fore": 0.132, "lat": 0.066 }, "hindRight": { "fore": 0.132, "lat": -0.066 } }
+        } },
+        { "t": 3.9, "pose": {
+          "root": { "lift": -0.18, "fore": -0.03 },
+          "spine": { "pitch": -0.2 },
+          "head": { "pitch": 0.22, "yaw": -0.18 },
+          "tail": { "pitch": 0.28, "yaw": 0.22 },
+          "wings": { "spread": -0.42, "sweep": 0.34 },
+          "arms": { "pitch": 0.0, "spread": 0.16 },
+          "legs": { "hindLeft": { "fore": 0.132, "lat": 0.066 }, "hindRight": { "fore": 0.132, "lat": -0.066 } }
+        } },
+        { "t": 5.0, "pose": {
+          "root": { "lift": -0.065 },
+          "spine": { "pitch": -0.12 },
+          "head": { "pitch": 0.14 },
+          "tail": { "pitch": 0.5 },
+          "wings": { "spread": -0.22, "sweep": 0.22 },
+          "arms": { "pitch": -0.1 },
+          "legs": { "hindLeft": { "fore": 0.066, "lat": 0.022 }, "hindRight": { "fore": 0.066, "lat": -0.022 } }
+        } },
+        { "t": 5.7, "pose": { "tail": { "pitch": 0.45 }, "wings": { "spread": -0.12, "sweep": 0.14 }, "arms": { "pitch": -0.14 } } }
+      ]
+    }
+  },
+  "clips": ["idle", "walk", "run", "alert", "sit", "lie", "eat"],
+  "frame": {
+    "yaw": 90,
+    "shift": [0, 0.4053, -0.0062]
+  }
+}

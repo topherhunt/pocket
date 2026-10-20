@@ -1299,17 +1299,21 @@ const geoBad = {
   layer: [], open: [], inverted: [], nrm: [],
 }
 
-// The snow region's houses (REGIONS.snow in src/v2/layers/towns.js): a snowed roof is a lifted slab with its own rim, which has to seal and fit the caps like any other.
-const SNOWBOUND = { tweak: { pitchScale: 1.25 }, finials: true, snowRoof: true }
-const snowStyle = (kind, s) => {
+// The built regions' houses (REGIONS in src/v2/layers/towns.js), each on log or stave: a snowed roof is a lifted slab with its own rim and a swamp house stands on posts round a deck, and both have to seal and fit the caps like any other.
+const REGION_PLANS = {
+  '': null,
+  'snow:': { tweak: { pitchScale: 1.25 }, finials: true, snowRoof: true },
+  'swamp:': { stilts: true, roof: 'thatch' },
+}
+const logOrStave = (kind, s) => {
   const ok = ['log', 'stave'].filter((w) => KINDS[kind].styles.includes(w))
-  if (!ok.length) throw new Error(`${kind} takes neither snow wall style`)
+  if (!ok.length) throw new Error(`${kind} takes neither log nor stave`)
   return ok[s % ok.length]
 }
-for (const variant of ['', 'snow:']) for (const kind of Object.keys(KINDS)) {
+for (const [variant, opts] of Object.entries(REGION_PLANS)) for (const kind of Object.keys(KINDS)) {
   for (let s = 1; s <= GEO_SEEDS; s++) {
     const id = `${variant}${kind}/${s}`
-    const extra = variant ? { ...SNOWBOUND, style: snowStyle(kind, s) } : {}
+    const extra = opts ? { ...opts, style: logOrStave(kind, s) } : {}
     const p = planBuilding({ ...extra, seed: s, kind, groundAt: slopeFor(s) })
     const tiers = [2, 1, 0].map((detail) => buildBuilding2(p, { detail }))
 

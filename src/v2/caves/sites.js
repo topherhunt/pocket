@@ -98,12 +98,12 @@ function refine(field, x0, z0, dx, dz) {
 
 /**
  * The town houses with a door down to a cave, as `{ id, t, i, x, z, dx, dz }`: town `t`'s building `i`, its cave entered under its centre (x, z) heading (dx, dz).
- * Never a hut, nor a house whose inside, rolled as far as its stair, has no corner for it `CELLAR.rooms` in from the door; check-towns rolls every one chosen here with it.
+ * Never a hut or a stilt house, nor a house whose inside, rolled as far as its stair, has no corner for it `CELLAR.rooms` in from the door; check-towns rolls every one chosen here with it.
  */
 export function siteCellars(towns, seed) {
   const cellars = []
   towns.forEach((town, t) => town.buildings.forEach((b, i) => {
-    if (b.kind === 'hut') return
+    if (b.kind === 'hut' || b.plan.stilts) return
     const rng = mulberry32(hash32(seed, t, i, 0xce11))
     if (rng() >= CELLAR_ODDS || cellars.some((c) => Math.hypot(c.x - b.x, c.z - b.z) < CELLAR_SPACING)) return
     if (rollTownInterior({ seed, index: t * 256 + i, plan: b.plan, wealth: b.wealth, shop: b.trade === 'potions' || b.trade === 'inn' ? b.trade : null, cellar: true, probe: true }).cellar === null) return

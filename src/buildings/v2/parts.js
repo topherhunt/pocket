@@ -2051,8 +2051,8 @@ export function chimney2(b, { x, z, baseY, topY, w = 0.62, d = 0.62, seed = 0, k
  * collapses to two chunky risers spanning the SAME rise and the SAME footprint.
  * The massing and the diagonal survive; the treads do not.
  */
-export function steps2(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2 }) {
-  if (detail >= 2) return steps(b, { x, z, topY, groundY, width, tread, seed, detail })
+export function steps2(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2, layer = LAYER.STONE }) {
+  if (detail >= 2) return steps(b, { x, z, topY, groundY, width, tread, seed, detail, layer })
   const rise = topY - groundY
   if (rise < 0.12) return
   const full = Math.max(1, Math.round(rise / 0.19))
@@ -2065,7 +2065,7 @@ export function steps2(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed 
     const y = topY - step * (i + 1)
     const z0 = z + run * i
     b.box([x - hw, y, z0], [x + hw, y + step + 0.02, z0 + run * 1.05],
-      { layer: LAYER.STONE, color: grime })
+      { layer, color: grime })
   }
 }
 
@@ -2077,7 +2077,8 @@ export function steps2(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed 
  * stands closest to and looks up into, so it is the last one that can afford to
  * be the straight one.
  */
-export function porch2(b, { x, z, floorY, groundY = null, width = 2.0, depth = 1.3, headY, seed = 0, detail = 2, k = FLAT }) {
+// `deck: false` leaves out the boarding and footing, for a porch standing on a stilt house's own deck.
+export function porch2(b, { x, z, floorY, groundY = null, width = 2.0, depth = 1.3, headY, deck: boarded = true, seed = 0, detail = 2, k = FLAT }) {
   const hw = width / 2
   const z1 = z + depth
   // Boarding on a rubble footing rather than a floating rectangle. Both arrises
@@ -2086,11 +2087,11 @@ export function porch2(b, { x, z, floorY, groundY = null, width = 2.0, depth = 1
   const deckT = 0.14
   const deck = [[x - hw, floorY - deckT, z], [x + hw, floorY, z1]]
   const deckO = { layer: LAYER.TIMBER_HEWN, color: TINT.timber }
-  if (detail >= 2) roughSlab(b, deck[0], deck[1], { ...deckO, seed: seed * 7 + 31, bevel: 0.03 })
-  else b.box(deck[0], deck[1], deckO)
+  if (boarded && detail >= 2) roughSlab(b, deck[0], deck[1], { ...deckO, seed: seed * 7 + 31, bevel: 0.03 })
+  else if (boarded) b.box(deck[0], deck[1], deckO)
 
   const base = groundY ?? floorY - deckT - 0.4
-  if (base < floorY - deckT - 0.02) {
+  if (boarded && base < floorY - deckT - 0.02) {
     const lo = [x - hw + 0.07, base, z + 0.07]
     const hi = [x + hw - 0.07, floorY - deckT, z1 - 0.07]
     const o = { layer: LAYER.STONE, color: groundGrime(base, 0.9, 0.32) }

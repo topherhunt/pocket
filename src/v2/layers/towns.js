@@ -40,12 +40,13 @@ function meander(rand, waves) {
   return (s) => parts.reduce((o, p) => o + p.a * Math.sin(p.w * s + p.ph), 0)
 }
 
-// A town's biome sets its houses' style (pocket/architecture/styles.md): wall and roof ladders humblest first, the roster's longhouse share, and what planBuilding is told. No pantile anywhere yet: a red Mediterranean tile does not belong on the forest coast. Snow's inn is stave, an inn never being log. Biomes whose style is not built yet take the forest's.
+// A town's biome sets its houses' style (pocket/architecture/styles.md): wall and roof ladders humblest first, the roster's longhouse share, and what planBuilding is told. No pantile anywhere yet: a red Mediterranean tile does not belong on the forest coast. Snow's and swamp's inns are stave, an inn never being log. Biomes whose style is not built yet take the forest's.
 const FOREST = { walls: ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry'], roofs: ['thatch', 'shake', 'slate'], longhouses: 0.12, plan: {} }
 const REGIONS = {
   forest: FOREST,
   snow: { walls: ['log', 'stave'], roofs: ['shake'], longhouses: 0.25, plan: { tweak: { pitchScale: 1.25 }, finials: true, snowRoof: true } },
-  swamp: FOREST, jungle: FOREST, canyon: FOREST, desert: FOREST,
+  swamp: { walls: ['log', 'stave'], roofs: ['thatch'], longhouses: 0.12, plan: { stilts: true } },
+  jungle: FOREST, canyon: FOREST, desert: FOREST,
 }
 // The road swell (paths.js SWELL) can narrow a way to 0.8 of its width.
 const SWELL_MIN = 0.8
@@ -274,7 +275,10 @@ function byPrestige(allowed, order, p) {
   return opts[Math.min(opts.length - 1, Math.max(0, Math.floor(p * opts.length)))]
 }
 
-// The plan's local box: every mass plus the porch and up to stepsMax treads out front, grown by the roof overhang. [minX, maxX, minZ, maxZ].
+// The treads a plan's steps may take: stepsMax, plus a stilt house's climb to its deck.
+const treadsMax = (plan) => TOWN.stepsMax + (plan.stilts ? Math.ceil(plan.stilts.lift / RISER) : 0)
+
+// The plan's local box: every mass, a stilt deck, the porch and up to treadsMax treads out front, grown by the roof overhang. [minX, maxX, minZ, maxZ].
 function planBox(plan) {
   let x0 = Infinity
   let x1 = -Infinity
@@ -286,10 +290,10 @@ function planBox(plan) {
     z0 = Math.min(z0, m.cz - m.d / 2)
     z1 = Math.max(z1, m.cz + m.d / 2)
   }
-  const o = plan.overhang
+  const o = Math.max(plan.overhang, plan.stilts?.out ?? 0)
   let front = z1 + o
   if (plan.porch) front = Math.max(front, plan.porch.z + plan.porch.depth)
-  if (plan.steps) front = Math.max(front, plan.steps.z + TREAD * TOWN.stepsMax + 0.1)
+  if (plan.steps) front = Math.max(front, plan.steps.z + TREAD * treadsMax(plan) + 0.1)
   return [x0 - o, x1 + o, z0 - o, front]
 }
 
@@ -521,7 +525,7 @@ function layoutTown(site, index, all, ctx) {
       const f = footing(x, z, yaw, x0, x1, z0, z1)
       const doorH = ground(dx, dz)
       if (f.wet || wet(dx, dz, doorH) || f.fall > TOWN.footRange) continue
-      if (f.top + plan.floorY - doorH > RISER * (TOWN.stepsMax - 1)) continue
+      if (f.top + plan.floorY - doorH > RISER * (treadsMax(plan) - 1)) continue
       let more = null
       if (extra !== null) {
         more = extra({ x, z, yaw, box, door: [dx, dz], way, planBox: [x0, x1, z0, z1] })

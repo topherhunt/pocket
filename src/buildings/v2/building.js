@@ -198,7 +198,25 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   //
   // `bevel: 0` at detail 1 is what collapses roughSlab() back to a box -- the
   // LOD1 contract in parts.js, applied at the one part that reads the strongest.
-  for (const m of plan.masses) {
+  // A stilt house's deck takes the plinth's place under the wall foot, and the same nudge.
+  if (plan.stilts) {
+    const { out, posts } = plan.stilts
+    const deckO = { layer: LAYER.TIMBER_HEWN, color: TINT.timber }
+    const under = plan.floorY - 0.22
+    for (const m of plan.masses) {
+      const top = m.floorY - 0.003 + m.id * 0.003
+      b.box([m.cx - m.w / 2 - out, under - m.id * 0.004, m.cz - m.d / 2 - out], [m.cx + m.w / 2 + out, top, m.cz + m.d / 2 + out], deckO)
+    }
+    for (const [i, [x, z]] of posts.entries()) {
+      if (detail < 2 && i >= 4) break
+      if (detail >= 2) {
+        member2(b, [x, plan.plinthBottom, z], [x, under, z], { hu: 0.1, seed: plan.seed * 89 + i, round: 0.5, jitter: 0.2, color: TINT.timberDark, vWorldY: true })
+      } else {
+        b.box([x - 0.09, plan.plinthBottom, z - 0.09], [x + 0.09, under, z + 0.09], { layer: LAYER.TIMBER_BEAM, color: TINT.timberDark })
+      }
+    }
+  }
+  for (const m of plan.stilts ? [] : plan.masses) {
     plinth(b, {
       cx: m.cx, cz: m.cz, w: m.w + 0.16, d: m.d + 0.16,
       top: m.floorY + m.id * 0.003, bottom: plan.plinthBottom - m.id * 0.004,
@@ -415,9 +433,9 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   // they duck under: it is a shingle sheet at head height a metre from the door,
   // and the window beside the door is the one it lands on.
   const porchRoof = plan.porch
-    ? porch2(b, { ...plan.porch, groundY: plan.plinthBottom, seed: plan.seed * 53 + 7, detail, k })
+    ? porch2(b, { ...plan.porch, groundY: plan.plinthBottom, deck: !plan.stilts, seed: plan.seed * 53 + 7, detail, k })
     : null
-  if (plan.steps) steps2(b, { ...plan.steps, seed: plan.seed * 53 + 9, detail })
+  if (plan.steps) steps2(b, { ...plan.steps, seed: plan.seed * 53 + 9, detail, layer: plan.stilts ? LAYER.TIMBER_HEWN : LAYER.STONE })
 
   // --- openings ------------------------------------------------------------
   doorway(b, { ...plan.door, height: doorH, seed: plan.seed * 53 + 3, detail })

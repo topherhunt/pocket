@@ -1,6 +1,6 @@
 # Pocket flora: species per biome
 
-**Status: draft for Topher's review.** No mesh-source image is paid for until this list is signed off (flora brief, deliverable 2), except the oak trial he asked for.
+**Status: signed off by Topher.** Mesh sources are generated per this list.
 
 ## The budget: geometries, not species
 
@@ -28,7 +28,7 @@ The smalls lean to the invented plants (marked ✦), which have a fantasy twist.
 
 - **gen** -- an existing generator, maybe with a new preset or layer.
 - **new** -- a new card generator (deliverable 5), for blades and strands TRELLIS can't reconstruct.
-- **mesh** -- image → TRELLIS → §43 remesh. Over about 3 m it is painted with the world's tiling textures (`src/mesh/paint.js`, §28); under that it keeps TRELLIS's own map. A tree crown is not a solid mesh: the oak trial showed solid crowns read as balls on sticks, with none of the depth and ragged edge of a real crown. **Proposal:** a mesh trunk and limbs wearing procedural leaf-card clusters.
+- **mesh** -- image → TRELLIS → §43 remesh. Over about 3 m it is painted with the world's tiling textures (`src/mesh/paint.js`, §28); under that it keeps TRELLIS's own map. Crowns are solid too, with no alpha-tested leaf cards, for the Quest's fill cost. The look is realistic at low poly: the source asks for a photoreal tree with a dense crown of overlapping clumps and deep hollows, so the depth lives in the silhouette and the baked colour and normal maps, not in the triangle count. A faceted low-poly source reads as balls on sticks (the first oak trial). Canopy tiers are 4000/2000/1000 triangles; smalls keep 2000/1000/500.
 - **free** -- a picture, tint or size on a geometry already drawn.
 
 ## Forest

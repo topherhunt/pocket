@@ -378,7 +378,9 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
   for (;;) {
     const again = priorityFlood(elev, n)
     const overDeep = refreshLakes(again.filled)
+    // A pocket a dish took under the waterline is the sea's by the same rule as the field's own. The drowned pond marks only the lobe it solved, and the rest of the pocket would come back every sweep as a basin with nowhere to cut.
     for (let c = 0; c < size; c++) {
+      if (again.filled[c] <= 0) sea[c] = 1
       esc[c] = sea[c] ? elev[c] : again.filled[c]
       done[c] = 0
     }

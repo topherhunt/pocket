@@ -18,10 +18,10 @@ export const LANDFORMS = {
   grain: 16,          // metres: the relief under this scale survives the swamp's and the canyon's flattening
   // Low broad plateaus a few metres proud of a squashed trend, cut by braided channels along the drainage.
   swamp: { trend: 300, squash: 0.3, plateau: 5, plateauScale: 420, plateauEdge: 0.06, channel: 2.5, width: 6, widthGain: 10, braid: 40, braidMax: 60, braidScale: 160 },
-  // Tablelands cut by canyons: the floor is the trend dug `dig` metres down, the cap the trend lifted about `rise` metres, and a canyon down every channel, a slot at its head widening `widen` metres per sqrt(km2) of catchment, to `widthMax`, its walls `wall` metres either side of the edge or `batter` of their height if more, ragged by `rag` of the widening so the wide ones leave bays, spurs and pinnacles. No face stands steeper than `steep` rise per run.
+  // Tablelands cut by canyons: the floor is the trend dug `dig` metres down, the cap the trend lifted about `rise` metres, and a canyon down every channel, a slot at its head widening `widen` metres per sqrt(km2) of catchment, to `widthMax`, its walls `wall` metres either side of the edge or `batter` of their height if more, ragged by `rag` of the widening so the wide ones leave bays, spurs and pinnacles.
   canyon: { trend: 250, dig: 20, rise: 45, drift: 1500, keep: 0.3, slot: 8, widen: 140, widthMax: 240, rag: 0.8, ragScale: 70, wall: 10, batter: 0.2, pin: 45, pinCut: 0.75, pinReach: 0.5, pinHeight: 45, steep: 5 },
   // Tower hills: haystacks on a jittered grid standing on the trend, cut by a gorge down every channel.
-  jungle: { trend: 220, gain: 0.8, hill: 120, hillSpacing: 230, hillRadius: [0.35, 0.65], hillShape: 0.6, hillLump: 0.35, hillLumpScale: 90, gorge: 60, gorgeBase: 0.3, gorgeMax: 120, gorgeFloor: 10, wall: 2.5, rim: 12 },
+  jungle: { trend: 220, gain: 0.8, hill: 120, hillSpacing: 230, hillRadius: [0.35, 0.65], hillShape: 0.6, hillLump: 0.35, hillLumpScale: 90, gorge: 60, gorgeBase: 0.3, gorgeMax: 120, gorgeFloor: 10, wall: 2.5, rim: 12, steep: 8 },
   // Ridged arêtes rising with altitude, and cirques bitten out of the flanks on a jittered grid: a bowl floored at the height its mouth stands at downhill, so it opens down the slope it sits on.
   snow: { peak: 140, peakScale: 700, ramp: 150, cirque: 520, cirqueRadius: 150, cirqueOpen: 1.8, cirqueTilt: 0.12, cirqueWall: 200, cirqueShare: 0.4 },
 }
@@ -49,17 +49,19 @@ export function shapeLandforms(H, n, cell, ground, seed, C = LANDFORMS) {
     jungle: jungleOp(H, n, cell, seed, C.jungle, valley, half),
     snow: snowOp(H, n, cell, seed, C.snow, half, fine),
   }
-  // The canyon's floor is its nearest channel's bed, so where the nearest channel changes the floor jumps -- 190 m in a texel where a coastal canyon meets one cut from high ground. Evaluated whole and then cut back to `steep`, the higher floor falls to the lower as a wall.
-  const [, kCanyon] = SHAPED().find(([name]) => name === 'canyon')
-  const canyon = new Float32Array(n * n).fill(Infinity)
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const c = j * n + i
-      if (H[c] > 0 && weight.at(kCanyon, i, j) > 0) canyon[c] = ops.canyon(i * cell - half, j * cell - half, H[c], c)
+  // A landform with a `steep` is evaluated whole and cut back to it, so no face stands steeper than `steep` rise per run. The canyon's floor is its nearest channel's bed and jumps where the nearest channel changes -- 190 m in a texel where a coastal canyon meets one cut from high ground -- and a tower hill's flank is vertical at its foot; cut back, each is a wall the 8 m base can hold.
+  for (const [name, k] of SHAPED()) {
+    if (!C[name].steep) continue
+    const f = new Float32Array(n * n).fill(Infinity)
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const c = j * n + i
+        if (H[c] > 0 && weight.at(k, i, j) > 0) f[c] = ops[name](i * cell - half, j * cell - half, H[c], c)
+      }
     }
+    steepest(f, n, C[name].steep * cell)
+    ops[name] = (x, z, h, c) => f[c]
   }
-  steepest(canyon, n, C.canyon.steep * cell)
-  ops.canyon = (x, z, h, c) => canyon[c]
   const out = new Float32Array(H)
   const moved = new Float64Array(BIOMES.length)
   const count = new Float64Array(BIOMES.length)

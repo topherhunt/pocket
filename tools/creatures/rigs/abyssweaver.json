@@ -1,0 +1,44 @@
+{
+  "id": "abyssweaver",
+  "plan": "spider",
+  "joints": [
+    { "name": "Hips", "parent": null, "at": [-0.2, 0.22, 0] },
+    { "name": "Chest", "parent": "Hips", "at": [0.0, 0.22, 0] },
+    { "name": "Head", "parent": "Chest", "at": [0.2, 0.2, 0] },
+    { "name": "Coxa1.L", "parent": "Chest", "at": [0.12, 0.24, -0.18], "mirror": true },
+    { "name": "Femur1.L", "parent": "Coxa1.L", "at": [0.25, 0.2, -0.3], "mirror": true },
+    { "name": "Tibia1.L", "parent": "Femur1.L", "at": [0.28, 0.1, -0.4], "mirror": true },
+    { "name": "Foot1.L", "parent": "Tibia1.L", "at": [0.245, 0.01, -0.44], "mirror": true },
+    { "name": "Coxa2.L", "parent": "Chest", "at": [0.0, 0.24, -0.18], "mirror": true },
+    { "name": "Femur2.L", "parent": "Coxa2.L", "at": [0.02, 0.2, -0.32], "mirror": true },
+    { "name": "Tibia2.L", "parent": "Femur2.L", "at": [0.02, 0.1, -0.4], "mirror": true },
+    { "name": "Foot2.L", "parent": "Tibia2.L", "at": [0.01, 0.01, -0.435], "mirror": true },
+    { "name": "Coxa3.L", "parent": "Hips", "at": [-0.15, 0.24, -0.18], "mirror": true },
+    { "name": "Femur3.L", "parent": "Coxa3.L", "at": [-0.2, 0.2, -0.36], "mirror": true },
+    { "name": "Tibia3.L", "parent": "Femur3.L", "at": [-0.25, 0.1, -0.45], "mirror": true },
+    { "name": "Foot3.L", "parent": "Tibia3.L", "at": [-0.28, 0.01, -0.49], "mirror": true },
+    { "name": "Coxa4.L", "parent": "Hips", "at": [-0.28, 0.24, -0.14], "mirror": true },
+    { "name": "Femur4.L", "parent": "Coxa4.L", "at": [-0.36, 0.2, -0.3], "mirror": true },
+    { "name": "Tibia4.L", "parent": "Femur4.L", "at": [-0.42, 0.1, -0.36], "mirror": true },
+    { "name": "Foot4.L", "parent": "Tibia4.L", "at": [-0.45, 0.01, -0.38], "mirror": true },
+    { "name": "Arm1.L", "parent": "Head", "at": [0.25, 0.2, -0.06], "mirror": true },
+    { "name": "Arm2.L", "parent": "Arm1.L", "at": [0.36, 0.14, -0.1], "mirror": true },
+    { "name": "Arm3.L", "parent": "Arm2.L", "at": [0.45, 0.04, -0.1], "tip": [0.49, 0.04, -0.09], "mirror": true }
+  ],
+  "spine": ["Hips", "Chest"],
+  "head": ["Head"],
+  "arms": [
+    { "id": "armLeft", "side": 1, "chain": ["Arm1.L", "Arm2.L", "Arm3.L"], "mirror": "armRight" }
+  ],
+  "legs": [
+    { "id": "leg1Left", "chain": ["Coxa1.L", "Femur1.L", "Tibia1.L", "Foot1.L"], "mirror": "leg1Right" },
+    { "id": "leg2Left", "chain": ["Coxa2.L", "Femur2.L", "Tibia2.L", "Foot2.L"], "mirror": "leg2Right" },
+    { "id": "leg3Left", "chain": ["Coxa3.L", "Femur3.L", "Tibia3.L", "Foot3.L"], "mirror": "leg3Right" },
+    { "id": "leg4Left", "chain": ["Coxa4.L", "Femur4.L", "Tibia4.L", "Foot4.L"], "mirror": "leg4Right" }
+  ],
+  "clips": ["idle", "walk", "run", "alert", "eat"],
+  "frame": {
+    "yaw": 90,
+    "shift": [0.0067, 0.2094, 0.0008]
+  }
+}

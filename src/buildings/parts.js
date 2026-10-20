@@ -1517,7 +1517,7 @@ export function porch(b, { x, z, floorY, groundY = null, width = 2.0, depth = 1.
  * section and obviously floating from the side, which is the angle anyone
  * approaching a door sees it from. The stringers are what it stands on.
  */
-export function steps(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2 }) {
+export function steps(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2, layer = LAYER.STONE }) {
   const rise = topY - groundY
   if (rise < 0.12) return
   const n = Math.max(1, Math.round(rise / 0.19))
@@ -1529,7 +1529,7 @@ export function steps(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed =
     const z0 = z + tread * i
     const lo = [x - hw, y, z0]
     const hi = [x + hw, y + step + 0.02, z0 + tread * 1.05]
-    const o = { layer: LAYER.STONE, color: grime }
+    const o = { layer, color: grime }
     if (detail >= 2) {
       roughSlab(b, lo, hi, { ...o, seed: seed * 13 + i, bevel: 0.035, bevelBottom: false })
     } else {

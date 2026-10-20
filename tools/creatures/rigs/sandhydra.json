@@ -1,0 +1,36 @@
+{
+  "id": "sandhydra",
+  "plan": "serpent",
+  "frame": {
+    "yaw": 80.5,
+    "shift": [
+      -0.0011,
+      0.4073,
+      -0.029
+    ]
+  },
+  "joints": [
+    { "name": "Neck", "parent": null, "at": [0.03, 0.25, 0.06] },
+    { "name": "Neck2", "parent": "Neck", "at": [0.0, 0.6, 0.08] },
+    { "name": "Head", "parent": "Neck2", "at": [0.08, 0.74, 0.08], "tip": [0.18, 0.7, 0.08] },
+    { "name": "Body1", "parent": "Neck", "at": [-0.087, 0.224, 0.103] },
+    { "name": "Body2", "parent": "Body1", "at": [-0.277, 0.06, -0.059] },
+    { "name": "Body3", "parent": "Body2", "at": [-0.121, 0.067, -0.479] },
+    { "name": "Body4", "parent": "Body3", "at": [0.1, 0.056, -0.465] },
+    { "name": "Body5", "parent": "Body4", "at": [0.213, 0.051, -0.316] },
+    { "name": "Body6", "parent": "Body5", "at": [0.272, 0.056, -0.154] },
+    { "name": "Tail1", "parent": "Body6", "at": [0.33, 0.05, -0.07] },
+    { "name": "SideNeckA1", "parent": "Neck", "at": [0.084, 0.36, 0.37] },
+    { "name": "SideNeckA2", "parent": "SideNeckA1", "at": [0.06, 0.55, 0.36] },
+    { "name": "SideHeadA", "parent": "SideNeckA2", "at": [0.07, 0.72, 0.36], "tip": [0.14, 0.7, 0.36] },
+    { "name": "SideNeckC1", "parent": "Neck", "at": [0.05, 0.36, -0.18] },
+    { "name": "SideNeckC2", "parent": "SideNeckC1", "at": [0.035, 0.55, -0.18] },
+    { "name": "SideHeadC", "parent": "SideNeckC2", "at": [0.05, 0.72, -0.2], "tip": [0.12, 0.7, -0.2] }
+  ],
+  "clips": ["idle", "slither", "strike"],
+  "spine": [],
+  "head": ["Neck2", "Head"],
+  "tail": ["Body1", "Body2", "Body3", "Body4", "Body5", "Body6", "Tail1"],
+  "legs": [],
+  "extraClips": {}
+}

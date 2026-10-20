@@ -1,0 +1,45 @@
+# The Pocket and the Fold
+
+What the Pocket holds, how it grows, and which creatures can come out. Builds on bible §4 (the Fold, the enchanters) and §6 (The Pocket's room); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). The rules live in `src/pocket/pocket.js`, held to this doc by `scripts/check-pocket-pocket.mjs`.
+
+Status: decided with Topher, 2026-10-20.
+
+## What it is
+
+A Pocket is a talisman an enchanter makes from Builder relic-lore (bible §4). It opens a narrow way into the Fold, where tamed creatures rest. **The Pocket takes only a creature that has chosen to go in**: a tamed creature, by its own consent (taming, [respect.md](respect.md)). An egg can't choose, so it can't be sealed; you carry it by hand or in your pack (bible §6).
+
+The Fold is outside time. A sealed creature doesn't heal, age or grow there; only its Respect drifts ([respect.md](respect.md), Rotation).
+
+## Slots
+
+- **Every tamed creature takes a slot**, and with no free slot you can't tame (the creature refuses before the roll).
+- **A new Pocket has one slot**, which the starter fills (bible §7).
+- **The goal needs 150 held at once** (bible §7): each biome's archive wing opens when its full set is held together, and stays open; the central archive needs all 150 at once. A full game buys 149 slots.
+- **You can release a creature** to free its slot. It goes back to its home ground and remembers you, like one that left at 0 Respect: find it and you can tame it again, from 10.
+
+## Buying slots
+
+Only enchanters add slots, and enchanters are human, in human towns.
+
+- **Price:** slot `n` costs `10 + 5 × (n - 2)` coin. Slot 2 costs 10, slot 30 costs 150, slot 150 costs 750; all 149 together about 56,600 coin. (A gem sells for 40-100, design/42-valuables.md.)
+- **Each enchanter can add 5 slots**, plus **5 more for every Builder relic you bring them to study**. They keep the relic for their work. With ~15 human towns, about 15 relics across the island close the gap to 150.
+
+## Your six
+
+- **The Pocket is tuned to at most six** of your tamed creatures, and only those six can come out. The rest stay sealed in the Fold.
+- **A newly tamed creature joins your six** if there's room; otherwise it's sealed, untuned, until you retune.
+- **Retuning needs a town's enchanter.** At the enchanter's table you step into the Fold itself, a terrarium of the biomes your creatures come from (TASKS), and walk among them choosing your six. Retuning is free; the enchanter charges for slots, not tuning.
+- **The six together:** a fight starting with a creature that hasn't been in one for three in-game days raises every creature's Respect ([respect.md](respect.md), Rotation). Some quests read the six's average Respect.
+
+## Out in the world
+
+- **Any of your six comes out or goes back anywhere**, at your call.
+- **Up to three walk beside you at once**, the most you can field in a fight. When a fight starts, the ones walking beside you are the first onto the field, up to the wild count; the rest stand back.
+- **Some won't wait to be asked.** By temperament, a creature may go back into the Pocket on its own, or break out to wander (TASKS); low Respect makes either more likely.
+- **What walks beside you is seen** (bible §3, §5): a creature out is a witnessed fact to every people, and a sealed one is unseen, which the Windsworn hold against you.
+- Creatures out make you easier to notice; each species has its own visibility (bible §6, Wild behaviour).
+
+## Open questions
+
+- **Losing the Pocket.** Bible: outside towns, travelers fight travelers and loot the loser. Whether a Pocket can be taken, and what happens to its creatures, is netplay's call (deliverable 6).
+- **How many Builder relics exist**, and where: the architecture and quests streams place the ruins.

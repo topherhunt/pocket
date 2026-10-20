@@ -14,7 +14,7 @@ export const OWN = {
 
 export const FOLD = { perDay: -1, floor: 25 }
 export const ROTATION = { unseenDays: 3, gain: 2 }
-export const BONDED = 80
+export const BONDED = 90
 export const OBEY = { base: 0.4, certainAt: 50, holdBelow: 15 }
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x))

@@ -1,0 +1,255 @@
+{
+  "id": "pebblepup",
+  "plan": "quadruped",
+  "joints": [
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.15,
+        0.3,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0.18,
+        0.34,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.3,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.4,
+        0.44,
+        0
+      ],
+      "tip": [
+        0.52,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.3,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.43,
+        0.12,
+        0
+      ],
+      "tip": [
+        -0.52,
+        0.08,
+        0
+      ]
+    },
+    {
+      "name": "FrontUpperL",
+      "parent": "Chest",
+      "at": [
+        0.2,
+        0.3,
+        -0.18
+      ]
+    },
+    {
+      "name": "FrontLowerL",
+      "parent": "FrontUpperL",
+      "at": [
+        0.18,
+        0.14,
+        -0.2
+      ]
+    },
+    {
+      "name": "FrontFootL",
+      "parent": "FrontLowerL",
+      "at": [
+        0.17,
+        0.04,
+        -0.2
+      ],
+      "tip": [
+        0.3,
+        0.01,
+        -0.21
+      ]
+    },
+    {
+      "name": "FrontUpperR",
+      "parent": "Chest",
+      "at": [
+        0.2,
+        0.3,
+        0.15
+      ]
+    },
+    {
+      "name": "FrontLowerR",
+      "parent": "FrontUpperR",
+      "at": [
+        0.2,
+        0.14,
+        0.17
+      ]
+    },
+    {
+      "name": "FrontFootR",
+      "parent": "FrontLowerR",
+      "at": [
+        0.22,
+        0.04,
+        0.17
+      ],
+      "tip": [
+        0.32,
+        0.01,
+        0.17
+      ]
+    },
+    {
+      "name": "HindUpperL",
+      "parent": "Hips",
+      "at": [
+        -0.2,
+        0.3,
+        -0.17
+      ]
+    },
+    {
+      "name": "HindLowerL",
+      "parent": "HindUpperL",
+      "at": [
+        -0.22,
+        0.14,
+        -0.2
+      ]
+    },
+    {
+      "name": "HindFootL",
+      "parent": "HindLowerL",
+      "at": [
+        -0.18,
+        0.04,
+        -0.2
+      ],
+      "tip": [
+        -0.28,
+        0.01,
+        -0.2
+      ]
+    },
+    {
+      "name": "HindUpperR",
+      "parent": "Hips",
+      "at": [
+        -0.2,
+        0.3,
+        0.16
+      ]
+    },
+    {
+      "name": "HindLowerR",
+      "parent": "HindUpperR",
+      "at": [
+        -0.2,
+        0.14,
+        0.2
+      ]
+    },
+    {
+      "name": "HindFootR",
+      "parent": "HindLowerR",
+      "at": [
+        -0.18,
+        0.04,
+        0.21
+      ],
+      "tip": [
+        -0.28,
+        0.01,
+        0.21
+      ]
+    }
+  ],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
+  "legs": [
+    {
+      "id": "frontLeft",
+      "chain": [
+        "FrontUpperL",
+        "FrontLowerL",
+        "FrontFootL"
+      ],
+      "mirror": "frontRight"
+    },
+    {
+      "id": "hindLeft",
+      "chain": [
+        "HindUpperL",
+        "HindLowerL",
+        "HindFootL"
+      ],
+      "mirror": "hindRight"
+    }
+  ],
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "dig",
+    "lie"
+  ],
+  "clipTweaks": {
+    "walk": {
+      "stride": 0.3,
+      "crouch": 0.06
+    },
+    "run": {
+      "stride": 0.3,
+      "crouch": 0.06
+    }
+  },
+  "frame": {
+    "yaw": 322,
+    "shift": [
+      -0.0988,
+      0.3272,
+      -0.0134
+    ]
+  }
+}

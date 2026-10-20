@@ -35,7 +35,7 @@ Brisk, square-shouldered, hands busy. They point, wave, shrug, cross arms, and s
 
 ## Script
 
-None. Humans speak the player's language, and Basic phrasebooks for the others are sold in their villages (bible §5).
+None. Humans speak the player's language. Basic phrasebooks for the others come from the wandering pedlar below, not a shop.
 
 ## NPC types
 
@@ -49,14 +49,15 @@ Roles from `../quests/spine.md` (leader, sponsor, decoy) and bible §6 (eggs, sl
 | Guildmaster of enchanters | The human **leader**, in the largest port | the richest dress in the region; `human/stand` |
 | Alchemist | Identifies eggs and keeps them well for coin or a favour (bible §6) | stained apron; `human/bench` |
 | Creature handler | Reads your creatures' moods and says what helps (`../quests/opening.md`) | leather gauntlets; `human/crouch-tend` |
-| Innkeeper | Tells the legend of the Vault as a story; rooms; sells Basic phrasebooks of the nearest people (proposal) | apron; `human/wipe` |
+| Innkeeper | Tells the legend of the Vault as a story; rooms; knows which way the phrasebook pedlar went | apron; `human/wipe` |
+| Phrasebook pedlar | Sells Basic phrasebooks (Topher). Wanders between villages and is hard to find: you ask around, get pointed to the next village, and hope he's still there when you arrive | pack frame of books, staff; `human/walk-laden` |
 | Harbour reeve | The **decoy**: runs the port, buys drinks, has no standing with the guild | a chain of office; `human/talk` |
 | Fisher | Village life; buys and sells fish as food for creatures (proposal) | rolled sleeves, net; `human/haul` |
 | Wreck-picker | Salvages the shore and sells Builder relics to the enchanter (proposal) | hook and basket; `human/stoop` |
 | Caravan trader | Desert only: Advanced phrasebooks and goods from far biomes; a caravan's champion tamer is the desert apex's rival (`../quests/apex.md`) | head wrap, staff, ledger; `human/walk-laden` |
 | Stranded stranger | A human living among the **Mirefolk** as a paddock hand, who shows how the Patient treat outsiders (proposal) | swamp dress, mud tint; `human/haul` |
 
-The survivor and the hermit are characters, not types (deliverable 6, `../quests/shipmate.md`).
+The survivor and the hermit are characters on the same two meshes, set apart by tint, skin layer and accoutrements (deliverable 6, `../quests/shipmate.md`).
 
 ## Engine
 

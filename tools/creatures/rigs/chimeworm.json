@@ -1,0 +1,135 @@
+{
+  "id": "chimeworm",
+  "plan": "serpent",
+  "frame": {
+    "yaw": 91,
+    "shift": [
+      0.0025,
+      0.0841,
+      0.0027
+    ]
+  },
+  "joints": [
+    {
+      "name": "Neck",
+      "parent": null,
+      "at": [
+        0.15,
+        0.08,
+        -0.43
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.36,
+        0.08,
+        -0.38
+      ],
+      "tip": [
+        0.46,
+        0.08,
+        -0.35
+      ]
+    },
+    {
+      "name": "Body1",
+      "parent": "Neck",
+      "at": [
+        -0.166,
+        0.082,
+        -0.363
+      ]
+    },
+    {
+      "name": "Body2",
+      "parent": "Body1",
+      "at": [
+        -0.21,
+        0.077,
+        -0.142
+      ]
+    },
+    {
+      "name": "Body3",
+      "parent": "Body2",
+      "at": [
+        0.013,
+        0.083,
+        0.023
+      ]
+    },
+    {
+      "name": "Body4",
+      "parent": "Body3",
+      "at": [
+        0.235,
+        0.085,
+        0.107
+      ]
+    },
+    {
+      "name": "Body5",
+      "parent": "Body4",
+      "at": [
+        0.34,
+        0.085,
+        0.293
+      ]
+    },
+    {
+      "name": "Body6",
+      "parent": "Body5",
+      "at": [
+        0.141,
+        0.081,
+        0.432
+      ]
+    },
+    {
+      "name": "Body7",
+      "parent": "Body6",
+      "at": [
+        -0.118,
+        0.084,
+        0.397
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Body7",
+      "at": [
+        -0.329,
+        0.086,
+        0.297
+      ],
+      "tip": [
+        -0.4,
+        0.08,
+        0.22
+      ]
+    }
+  ],
+  "spine": [],
+  "head": [
+    "Head"
+  ],
+  "tail": [
+    "Body1",
+    "Body2",
+    "Body3",
+    "Body4",
+    "Body5",
+    "Body6",
+    "Body7",
+    "Tail1"
+  ],
+  "legs": [],
+  "clips": [
+    "idle",
+    "slither",
+    "strike",
+    "spider/eat"
+  ]
+}

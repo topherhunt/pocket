@@ -108,8 +108,12 @@ const onWeb = (list, idOf) => {
 }
 const lostMouths = onWeb(mouths, (m) => `trail:${m.id}`)
 check(lostMouths.length === 0, 'every cave mouth is on the web by its trail', `${mouths.length - lostMouths.length} of ${mouths.length}`)
-const lostLabs = onWeb(labyrinthPlan.sites, (s) => `lane:${s.rx},${s.rz}`)
-check(lostLabs.length === 0, 'every labyrinth is on the web by its trail', `${labyrinthPlan.sites.length - lostLabs.length} of ${labyrinthPlan.sites.length}`)
+// A labyrinth no trail reaches, ladders and all, stands with none.
+const laned = labyrinthPlan.sites.filter((s) => !labyrinthPlan.failed.includes(`${s.rx},${s.rz}`))
+const lostLabs = onWeb(laned, (s) => `lane:${s.rx},${s.rz}`)
+check(lostLabs.length === 0, 'every labyrinth with a trail is on the web by it', `${laned.length - lostLabs.length} of ${laned.length}; ${labyrinthPlan.sites.length - laned.length} of ${labyrinthPlan.sites.length} out of reach`)
+const ladders = [...trailPlan.trails, ...labyrinthPlan.trails].flatMap((t) => t.ladders)
+console.log(`         ${ladders.length} trail ladders on ${[...trailPlan.trails, ...labyrinthPlan.trails].filter((t) => t.ladders.length).length} trails`)
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall island world-plan checks pass')
 process.exit(failures ? 1 : 0)

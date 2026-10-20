@@ -1,0 +1,50 @@
+{
+  "id": "geodeclaw",
+  "plan": "spider",
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      -0.0005,
+      0.3358,
+      -0.0021
+    ]
+  },
+  "joints": [
+    { "name": "Hips", "parent": null, "at": [-0.22, 0.38, 0] },
+    { "name": "Chest", "parent": "Hips", "at": [0.08, 0.42, 0] },
+    { "name": "Head", "parent": "Chest", "at": [0.3, 0.46, 0], "tip": [0.38, 0.42, 0] },
+    { "name": "Tail1", "parent": "Hips", "at": [-0.36, 0.3, 0] },
+    { "name": "Tail2", "parent": "Tail1", "at": [-0.44, 0.14, 0], "tip": [-0.48, 0.04, 0] },
+    { "name": "Chel1.L", "parent": "Head", "at": [0.26, 0.42, -0.2], "mirror": true },
+    { "name": "Chel2.L", "parent": "Chel1.L", "at": [0.42, 0.24, -0.32], "tip": [0.48, 0.06, -0.36], "mirror": true },
+    { "name": "Coxa1.L", "parent": "Chest", "at": [0.1, 0.32, -0.18], "mirror": true },
+    { "name": "Femur1.L", "parent": "Coxa1.L", "at": [0.1, 0.18, -0.28], "mirror": true },
+    { "name": "Tibia1.L", "parent": "Femur1.L", "at": [0.09, 0.1, -0.32], "mirror": true },
+    { "name": "Foot1.L", "parent": "Tibia1.L", "at": [0.09, 0.02, -0.34], "tip": [0.1, 0, -0.37], "mirror": true },
+    { "name": "Coxa2.L", "parent": "Chest", "at": [-0.04, 0.3, -0.18], "mirror": true },
+    { "name": "Femur2.L", "parent": "Coxa2.L", "at": [-0.06, 0.16, -0.3], "mirror": true },
+    { "name": "Tibia2.L", "parent": "Femur2.L", "at": [-0.08, 0.09, -0.34], "mirror": true },
+    { "name": "Foot2.L", "parent": "Tibia2.L", "at": [-0.1, 0.02, -0.36], "tip": [-0.11, 0, -0.39], "mirror": true },
+    { "name": "Coxa3.L", "parent": "Hips", "at": [-0.16, 0.32, -0.18], "mirror": true },
+    { "name": "Femur3.L", "parent": "Coxa3.L", "at": [-0.2, 0.16, -0.3], "mirror": true },
+    { "name": "Tibia3.L", "parent": "Femur3.L", "at": [-0.22, 0.09, -0.34], "mirror": true },
+    { "name": "Foot3.L", "parent": "Tibia3.L", "at": [-0.24, 0.02, -0.36], "tip": [-0.25, 0, -0.39], "mirror": true },
+    { "name": "Coxa4.L", "parent": "Hips", "at": [-0.28, 0.3, -0.16], "mirror": true },
+    { "name": "Femur4.L", "parent": "Coxa4.L", "at": [-0.3, 0.16, -0.28], "mirror": true },
+    { "name": "Tibia4.L", "parent": "Femur4.L", "at": [-0.33, 0.09, -0.32], "mirror": true },
+    { "name": "Foot4.L", "parent": "Tibia4.L", "at": [-0.35, 0.02, -0.34], "tip": [-0.36, 0, -0.37], "mirror": true }
+  ],
+  "spine": ["Hips", "Chest"],
+  "head": ["Head"],
+  "tail": ["Tail1", "Tail2"],
+  "legs": [
+    { "id": "leg1Left", "chain": ["Coxa1.L", "Femur1.L", "Tibia1.L", "Foot1.L"], "mirror": "leg1Right" },
+    { "id": "leg2Left", "chain": ["Coxa2.L", "Femur2.L", "Tibia2.L", "Foot2.L"], "mirror": "leg2Right" },
+    { "id": "leg3Left", "chain": ["Coxa3.L", "Femur3.L", "Tibia3.L", "Foot3.L"], "mirror": "leg3Right" },
+    { "id": "leg4Left", "chain": ["Coxa4.L", "Femur4.L", "Tibia4.L", "Foot4.L"], "mirror": "leg4Right" }
+  ],
+  "arms": [
+    { "id": "chelLeft", "side": 1, "chain": ["Chel1.L", "Chel2.L"], "mirror": "chelRight" }
+  ],
+  "clips": ["idle", "walk", "run", "alert"]
+}

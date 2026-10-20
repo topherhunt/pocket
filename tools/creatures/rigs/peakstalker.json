@@ -1,0 +1,284 @@
+{
+  "id": "peakstalker",
+  "plan": "quadruped",
+  "joints": [
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.2,
+        0.44,
+        0
+      ]
+    },
+    {
+      "name": "Back",
+      "parent": "Hips",
+      "at": [
+        -0.05,
+        0.46,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Back",
+      "at": [
+        0.14,
+        0.48,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.26,
+        0.54,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.36,
+        0.55,
+        0
+      ],
+      "tip": [
+        0.46,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.3,
+        0.4,
+        0.06
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.4,
+        0.26,
+        0.17
+      ],
+      "tip": [
+        -0.46,
+        0.18,
+        0.18
+      ]
+    },
+    {
+      "name": "FrontUpper.L",
+      "parent": "Chest",
+      "at": [
+        0.3,
+        0.4,
+        -0.08
+      ]
+    },
+    {
+      "name": "FrontKnee.L",
+      "parent": "FrontUpper.L",
+      "at": [
+        0.33,
+        0.2,
+        -0.08
+      ]
+    },
+    {
+      "name": "FrontFoot.L",
+      "parent": "FrontKnee.L",
+      "at": [
+        0.344,
+        0.03,
+        -0.084
+      ],
+      "tip": [
+        0.39,
+        0,
+        -0.085
+      ]
+    },
+    {
+      "name": "FrontUpper.R",
+      "parent": "Chest",
+      "at": [
+        0.28,
+        0.4,
+        0.1
+      ]
+    },
+    {
+      "name": "FrontKnee.R",
+      "parent": "FrontUpper.R",
+      "at": [
+        0.3,
+        0.2,
+        0.1
+      ]
+    },
+    {
+      "name": "FrontFoot.R",
+      "parent": "FrontKnee.R",
+      "at": [
+        0.313,
+        0.03,
+        0.104
+      ],
+      "tip": [
+        0.36,
+        0,
+        0.105
+      ]
+    },
+    {
+      "name": "HindUpper.L",
+      "parent": "Hips",
+      "at": [
+        -0.2,
+        0.4,
+        -0.1
+      ]
+    },
+    {
+      "name": "HindKnee.L",
+      "parent": "HindUpper.L",
+      "at": [
+        -0.22,
+        0.22,
+        -0.12
+      ]
+    },
+    {
+      "name": "HindHock.L",
+      "parent": "HindKnee.L",
+      "at": [
+        -0.21,
+        0.09,
+        -0.12
+      ]
+    },
+    {
+      "name": "HindFoot.L",
+      "parent": "HindHock.L",
+      "at": [
+        -0.205,
+        0.03,
+        -0.121
+      ],
+      "tip": [
+        -0.17,
+        0,
+        -0.12
+      ]
+    },
+    {
+      "name": "HindUpper.R",
+      "parent": "Hips",
+      "at": [
+        -0.24,
+        0.4,
+        0.08
+      ]
+    },
+    {
+      "name": "HindKnee.R",
+      "parent": "HindUpper.R",
+      "at": [
+        -0.24,
+        0.22,
+        0.09
+      ]
+    },
+    {
+      "name": "HindHock.R",
+      "parent": "HindKnee.R",
+      "at": [
+        -0.24,
+        0.09,
+        0.09
+      ]
+    },
+    {
+      "name": "HindFoot.R",
+      "parent": "HindHock.R",
+      "at": [
+        -0.234,
+        0.03,
+        0.092
+      ],
+      "tip": [
+        -0.2,
+        0,
+        0.095
+      ]
+    }
+  ],
+  "spine": [
+    "Hips",
+    "Back",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
+  "legs": [
+    {
+      "id": "frontLeft",
+      "chain": [
+        "FrontUpper.L",
+        "FrontKnee.L",
+        "FrontFoot.L"
+      ],
+      "mirror": "frontRight"
+    },
+    {
+      "id": "hindLeft",
+      "chain": [
+        "HindUpper.L",
+        "HindKnee.L",
+        "HindHock.L",
+        "HindFoot.L"
+      ],
+      "mirror": "hindRight"
+    }
+  ],
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "alert",
+    "lie"
+  ],
+  "frame": {
+    "yaw": 78.5,
+    "shift": [
+      0.0154,
+      0.3362,
+      0.0761
+    ]
+  },
+  "clipTweaks": {
+    "walk": {
+      "stride": 0.3,
+      "crouch": 0.05
+    },
+    "run": {
+      "stride": 0.2,
+      "crouch": 0.09
+    }
+  }
+}

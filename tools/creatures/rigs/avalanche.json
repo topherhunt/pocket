@@ -1,0 +1,40 @@
+{
+  "id": "avalanche",
+  "plan": "quadruped",
+  "joints": [
+    { "name": "Hips", "parent": null, "at": [-0.12, 0.32, 0] },
+    { "name": "Chest", "parent": "Hips", "at": [0.2, 0.34, 0] },
+    { "name": "Neck", "parent": "Chest", "at": [0.32, 0.32, 0] },
+    { "name": "Head", "parent": "Neck", "at": [0.4, 0.26, 0], "tip": [0.52, 0.22, 0] },
+    { "name": "Tail1", "parent": "Hips", "at": [-0.25, 0.27, 0] },
+    { "name": "Tail2", "parent": "Tail1", "at": [-0.42, 0.36, 0], "tip": [-0.5, 0.42, 0] },
+    { "name": "FrontUpperL", "parent": "Chest", "at": [0.22, 0.3, -0.18] },
+    { "name": "FrontLowerL", "parent": "FrontUpperL", "at": [0.3, 0.15, -0.2] },
+    { "name": "FrontFootL", "parent": "FrontLowerL", "at": [0.37, 0.03, -0.23], "tip": [0.46, 0.01, -0.23] },
+    { "name": "FrontUpperR", "parent": "Chest", "at": [0.22, 0.3, 0.1] },
+    { "name": "FrontLowerR", "parent": "FrontUpperR", "at": [0.3, 0.15, 0.1] },
+    { "name": "FrontFootR", "parent": "FrontLowerR", "at": [0.37, 0.04, 0.09], "tip": [0.45, 0.01, 0.08] },
+    { "name": "HindUpperL", "parent": "Hips", "at": [-0.12, 0.3, -0.15] },
+    { "name": "HindLowerL", "parent": "HindUpperL", "at": [-0.1, 0.22, -0.16] },
+    { "name": "HindFootL", "parent": "HindLowerL", "at": [-0.1, 0.15, -0.16], "tip": [-0.04, 0.13, -0.16] },
+    { "name": "HindUpperR", "parent": "Hips", "at": [-0.15, 0.3, 0.12] },
+    { "name": "HindLowerR", "parent": "HindUpperR", "at": [-0.16, 0.2, 0.13] },
+    { "name": "HindFootR", "parent": "HindLowerR", "at": [-0.15, 0.11, 0.13], "tip": [-0.09, 0.09, 0.13] }
+  ],
+  "spine": ["Hips", "Chest"],
+  "head": ["Neck", "Head"],
+  "tail": ["Tail1", "Tail2"],
+  "legs": [
+    { "id": "frontLeft", "chain": ["FrontUpperL", "FrontLowerL", "FrontFootL"], "mirror": "frontRight" },
+    { "id": "hindLeft", "chain": ["HindUpperL", "HindLowerL", "HindFootL"], "mirror": "hindRight" }
+  ],
+  "clips": ["idle", "walk", "run", "alert", "lie"],
+  "clipTweaks": {
+    "walk": { "stride": 0.15, "crouch": 0.1 },
+    "run": { "stride": 0.15, "crouch": 0.1 }
+  },
+  "frame": {
+    "yaw": 100,
+    "shift": [-0.0046, 0.2318, -0.0325]
+  }
+}
