@@ -495,6 +495,9 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
     const spare = rooms.find((r) => r.level === 1) || rooms.find((r) => r.kind !== 'hall' && r.kind !== 'kitchen')
     if (spare) spare.kind = 'bedroom'
   }
+  // A potion master whose doors fill the hall needs a room downstairs the counter may take, so a spare ground-floor bedroom becomes the workroom.
+  const ground = rooms.filter((r) => r.level === 0 && r.kind === 'bedroom')
+  if (shop === 'potions' && ground.length > 1 && !rooms.some((r) => r.level === 0 && (r.kind === 'workroom' || r.kind === 'parlour'))) ground[ground.length - 1].kind = 'workroom'
   hearth.room = kitchen.id
 
   const doorways = []

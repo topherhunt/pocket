@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// The on-disk workspace for one generated prop, and the one Tripo step that
-// writes into it. vite.config.js's propGen() endpoints are thin wrappers over
+// The on-disk workspace for one generated prop, and the two mesh steps that
+// write into it (Tripo, and Runware's TRELLIS.2 ahead of the §43 remesh). vite.config.js's propGen() endpoints are thin wrappers over
 // these. Third caller of tools/creatures/tripo.mjs after the creature and tree
 // benches: THE VENDOR CLIENT, THE PRICE TABLE AND THE IMAGE GENERATOR ARE THE
 // CREATURE PIPELINE'S, imported rather than copied. NO RIG, NO ANIMATION -- a
@@ -28,6 +28,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MODELS, createMeshTask, waitForTask, download, estimateCredits, uploadImage } from '../../creatures/tripo.mjs'
+import { createTrellisTask, waitForTask as waitForTrellis, TRELLIS } from '../../creatures/runware.mjs'
 import { PROPS } from './prop-roster.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -233,6 +234,28 @@ export async function runMesh(id, opts = {}) {
 
   const file = claimMeshSlot(id, containerOf(body), body, preview)
   return fileMesh(id, { file, taskId, credits, at: Date.now(), params })
+}
+
+/**
+ * image-to-model through Runware's TRELLIS.2, the dense source for §43's remesh.
+ * Runware bills after the fact, so the task id is charged at `estimateUsd`
+ * before the wait and the mesh entry carries what Runware reported. `resume`
+ * collects a task that timed out instead of paying for a new one.
+ */
+export async function runTrellis(id, settings = {}, { resume = null, timeoutMs, estimateUsd = 0.04 } = {}) {
+  const source = path.join(workDir(id), 'source.png')
+  if (!fs.existsSync(source)) throw new Error(`no source.png for "${id}" -- pick a candidate image first`)
+  const params = { vendor: 'runware', model: TRELLIS, resolution: 1024, textureSize: 1024, decimationTarget: 20000, ...settings }
+  const { vendor, model, ...trellisSettings } = params
+  const taskId = resume ?? await createTrellisTask(fs.readFileSync(source), trellisSettings)
+  if (!resume) charge(id, 'mesh', taskId, estimateUsd * 100)
+  const item = await waitForTrellis(taskId, { timeoutMs })
+  const url = item.outputs?.files?.[0]?.url
+  if (!url) throw new Error(`Runware task ${taskId} succeeded with no file: ${JSON.stringify(item).slice(0, 300)}`)
+  if (typeof item.cost !== 'number') throw new Error(`Runware task ${taskId} reported no cost: ${JSON.stringify(item).slice(0, 300)}`)
+  const body = await download(url)
+  const file = claimMeshSlot(id, containerOf(body), body, null)
+  return fileMesh(id, { file, taskId, credits: item.cost * 100, at: Date.now(), params })
 }
 
 /**

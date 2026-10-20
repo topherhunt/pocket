@@ -97,4 +97,5 @@ Two traps any new style meets:
 ## Open, for Topher's review of `ramshackle-review.png`
 
 - Is column C the right amount of lopsided, more, or less?
+- Snow has no coast: it is the island's centre (terrain's layout), so under the 1 km rule today's siting puts 0 of 12 towns there (swamp 6, forest 3, one each jungle, canyon, desert; `check-towns-island`). Snow log halls need a snow coast, an exception to the rule, or a lower place in the order.
 - The tier budget. C costs about +100 triangles a mid-tier building over today. Paying for it means raising `check-buildings-v2`'s detail-1 cap to ~600 and its mean ratio to ~0.22. Or the near tier is rebuilt toward the 500 line, spending its triangles on silhouette (sag, flare, crooked chimneys and posts) instead of carpentry, which frees budget for every tier.

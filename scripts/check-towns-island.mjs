@@ -11,6 +11,8 @@ import { TOWN, planTowns } from '../src/v2/layers/towns.js'
 import { generate } from '../src/v3/generate.js'
 import { FineJitter } from '../src/v3/fine.js'
 import { CoastDistance } from '../src/v3/coast.js'
+import { BIOMES } from '../src/v3/biomes.js'
+import { BiomeQuery } from '../src/v3/query.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -42,6 +44,15 @@ check(soaked.length === 0, 'no building stands in the sea', `${soaked.length} of
 // Spread round the coast rather than bunched on one shore: every quadrant of bearings from the island's middle holds a town.
 const quads = new Set(towns.map((t) => Math.floor(((Math.atan2(t.z, t.x) + Math.PI) / (2 * Math.PI)) * 4) % 4))
 check(quads.size === 4, 'towns stand on every side of the island', `${quads.size} of 4 quadrants`)
+
+// A town's biome sets its style (pocket/architecture/styles.md), and the opening ends at a forest coast village (bible §7).
+const biomes = new BiomeQuery(a.ground, a.n, a.cell)
+const census = {}
+for (const t of towns) {
+  const id = BIOMES[biomes.at(t.x, t.z)].id
+  census[id] = (census[id] ?? 0) + 1
+}
+check(census.forest > 0, 'a forest coast village stands for the opening', Object.entries(census).map(([id, k]) => `${id} ${k}`).join(', '))
 
 console.log(failures ? `\n${failures} check(s) failed` : '\nall island town checks pass')
 process.exit(failures ? 1 : 0)

@@ -27,5 +27,5 @@ A screenshot of any surface biome is recognisable without its terrain colour, an
 
 ## Depends on / feeds
 
-- Depends on terrain (the biome query) for deliverable 6 onward; 2-5 can run before it.
+- Deliverables 6-7 read terrain's biome query, which has landed: `BiomeQuery(ground, n, cell).at(x, z, out?)` in `src/v3/query.js` returns the biome index (`BIOMES` in `src/v3/biomes.js`), and `out` (a `Float32Array(6)`) gets blend weights that fade over about 48 m at a border. `CoastDistance` in `src/v3/coast.js` gives metres to the sea. See DESIGN §31 step C and `../02-island.md` "For the engine". The v2 scatters can't read it until the v2 runtime boots on the island (`/?world=island`, world-map deliverable 3), which hands the boot `generate()`'s `ground`, `n` and `cell`.
 - Feeds creatures (habitats, egg sites), corruption (what the goo kills looks like).

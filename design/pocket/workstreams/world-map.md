@@ -29,7 +29,7 @@ v3 authors exactly those two inputs: a square heightmap through `Heightmap.fromR
 
 ## Depends on / feeds
 
-- Depends on terrain for the island and its queries (`biomeAt`, `coastDistanceAt`), and on each place's owning stream for its rule.
+- Depends on terrain for the island and its queries (`BiomeQuery` in `src/v3/query.js`, `CoastDistance` in `src/v3/coast.js`), and on each place's owning stream for its rule.
 - Feeds architecture (where each settlement stands), quests (the opening's geography), corruption (which places a zone swallows).
 
 ## Open questions

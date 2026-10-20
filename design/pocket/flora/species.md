@@ -28,7 +28,7 @@ The smalls lean to the invented plants (marked ✦), which have a fantasy twist.
 
 - **gen** -- an existing generator, maybe with a new preset or layer.
 - **new** -- a new card generator (deliverable 5), for blades and strands TRELLIS can't reconstruct.
-- **mesh** -- image → TRELLIS → §43 remesh. Over about 3 m it is painted with the world's tiling textures (`src/mesh/paint.js`, §28); under that it keeps TRELLIS's own map. **Proposal, pending the oak trial:** tree crowns as solid faceted masses (§28) rather than leaf cards.
+- **mesh** -- image → TRELLIS → §43 remesh. Over about 3 m it is painted with the world's tiling textures (`src/mesh/paint.js`, §28); under that it keeps TRELLIS's own map. **Proposal, pending the oak trial:** tree crowns as a few solid, simplified, slightly cartoonish clumps rather than leaf cards. The remesh sets the triangle count, so the source need not look low-poly.
 - **free** -- a picture, tint or size on a geometry already drawn.
 
 ## Forest
