@@ -293,6 +293,7 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
   - Idea 1: define billboard triangles for distant peaks (1 "layer" that provides 1 "resolution" more of terrain than what the actual LOD allows for at that distance, created only when the lower LOD loses a hill/protrusion that's added when you get closer)
   - Idea 2: "skyline backdrop" ???
 - https://192.168.178.75:5173/map.html
+- [ ] Switch Pocket creature image generation to Nano Banana 2.1 (`google/gemini-nano-banana-2.1` in tools/concept/generate.mjs) once its upstream quota works. On 2026-10-20 every call through OpenRouter's only provider (Google AI Studio) returned 429 "You exceeded your current quota" after 20 good images; first check whether a Google key is linked as BYOK in OpenRouter settings -> Integrations.
 
 ### Gameplay mechanics
 

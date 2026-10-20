@@ -26,7 +26,7 @@
     {
       "id": "rotcrown",
       "prompt": "A 3 m beetle with a jagged black spiked carapace, a forest of tall glowing violet toadstools erupting from its back and huge pincer forelimbs.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "bristlet",
@@ -43,7 +43,7 @@
     {
       "id": "duskmane",
       "prompt": "A massive 2.2 m wolf with a ragged sooty black coat, a mane of long jagged black quills along a smoky grey stripe down its back, pale glowing eyes and a scarred muzzle.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "downling",
@@ -56,7 +56,7 @@
     {
       "id": "foxmoth",
       "prompt": "A 0.4 m fluffy moth with the round face of a fox kit, soft orange fur and stubby feathered antennae.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "nightvane",
@@ -73,7 +73,7 @@
     {
       "id": "emberwick",
       "prompt": "A 0.5 m firefly beetle with a glowing ember-orange abdomen, antler-like stag beetle mandibles and four amber wings held open.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "stumpowl",
@@ -82,7 +82,7 @@
     {
       "id": "sapweaver",
       "prompt": "A 2 m spider with a glowing honey-amber resin bulb for a body and long legs like peeled birch twigs, beaded with golden sap.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "rootcrawler",
@@ -132,7 +132,7 @@
     {
       "id": "dirgetoad",
       "prompt": "A 2 m squat three-eyed toad with a back of jagged black stone spires slick with venom, a huge glowing green throat sac and a wide fanged mouth.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "mirenymph",
@@ -145,12 +145,12 @@
     {
       "id": "murkling",
       "prompt": "A round 0.4 m black tadpole-eel with milky eyes and soft frilled fins.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "gravemaw",
       "prompt": "A 6 m legless eel with jagged plates of black rock, a crown of stone spikes around its head, a jaw that splits into four, ink vents along its body, laid flat in a loose S-curve.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "sedgecalf",
@@ -159,12 +159,12 @@
     {
       "id": "sedgeback",
       "prompt": "A 2.5 m broad capybara-like rodent whose back is a living garden of reeds, rushes and water lilies rooted in a thick mossy mat, with wide webbed feet.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "reedpiper",
       "prompt": "A 1.5 m wading bird standing on two long legs, whose long neck is a hollow green reed pipe with finger holes, wings of fanned cattail leaves held out from its body and a bill like a split reed.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "skimmerstrider",
@@ -177,12 +177,12 @@
     {
       "id": "fogwing",
       "prompt": "A moth with 4 m pale grey wings spread wide, fringed with soft wispy scales, the white heart-shaped face of a barn owl, feathered antennae and dark eye spots on the wings.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "cinderbog",
       "prompt": "A 2 m black newt whose back is a crust of peat glowing with embers in its cracks, its skin wet and glossy.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "morrowmaw",
@@ -195,7 +195,7 @@
     {
       "id": "vinecoil",
       "prompt": "A 5 m legless constrictor with overlapping leaf-shaped scales in deep greens and bark browns, a pair of frilled fans of green petals behind its head and orchids blooming along its spine, its whole body laid out in a long open S-curve.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "greatcoil",
@@ -204,27 +204,27 @@
     {
       "id": "dapplekit",
       "prompt": "A round 0.5 m spotted jaguar cub with oversized paws, leaf-green dapples among its rosettes and two long feathered tendrils sweeping back from its brow.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "nightpelt",
       "prompt": "A 3 m lean black jaguar with faintly glowing green rosettes, six long bladed whip tendrils fanned out from its shoulders, sabre fangs and pale green eyes.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "chitter",
       "prompt": "A round 0.4 m monkey with big eyes, a long tail held straight out behind it, grey stone nubs studding its knuckles, elbows and shoulders, and a small stony crest on its head.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "gravelfist",
       "prompt": "A 2.5 m four-armed silverback ape with jagged grey stone plates on its shoulders and forearms, boulder fists and a crest of stone spikes.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "dartlet",
       "prompt": "A tiny round brilliant blue poison frog.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "gemtyrant",
@@ -249,12 +249,12 @@
     {
       "id": "rivermaw",
       "prompt": "A 1.5 m round-snouted caiman whose back is a row of smooth river pebbles.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "gorgemaw",
       "prompt": "A 6 m crocodilian whose back is a ridge of mossy river boulders, a jaw of stone tooth plates and clumps of waterweed rooted between its scutes.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "cutterswarm",
@@ -272,7 +272,7 @@
     {
       "id": "fallback",
       "prompt": "A 3 m tapir-turtle with a long flexible trunk snout and a mossy stone basin for a shell, ferns and moss rooted around its rim.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "strangler",
@@ -285,7 +285,7 @@
     {
       "id": "siftworm",
       "prompt": "A 4 m segmented sandworm with armoured rings, four digging claws and a round bristle-fringed mouth, lying stretched out flat along the ground.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "dunemaw",
@@ -298,12 +298,12 @@
     {
       "id": "sunwake",
       "prompt": "A 2 m two-headed vulture with burnished gold and black plumage and a ruff of iridescent heat-coloured feathers.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "solarch",
       "prompt": "A two-headed firebird with gold and crimson wings spread 6 m wide, each feather glowing like hot metal, a crown of flame-shaped feathers, iron-dark talons and long trailing tail plumes of gold and red.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "stinglet",
@@ -320,12 +320,12 @@
     {
       "id": "gilamaw",
       "prompt": "A 3.5 m heavy lizard covered in black and orange bead-like scales, a frilled crown of jagged horns and a double row of venom-wet fangs.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "kindlekit",
       "prompt": "A round 0.4 m fennec kit with enormous ears and ember-orange ear tips.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "pyrefox",
@@ -350,7 +350,7 @@
     {
       "id": "sandray",
       "prompt": "A 1.2 m manta ray with sand-coloured scaled skin and a long whip tail, fins spread flat, floating in empty space.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "pitmaw",
@@ -363,12 +363,12 @@
     {
       "id": "mirajack",
       "prompt": "A 1.5 m lean jackal with four long ears, a glowing third eye on its brow and sand-pale fur rippled with faint shimmering bands.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "kilnback",
       "prompt": "An enormous 12 m monitor lizard with a back of overlapping stone plates glowing with heat at the seams.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "stridekit",
@@ -385,17 +385,17 @@
     {
       "id": "emberkite",
       "prompt": "A 3 m gliding lizard with four ember-red membranes spread wide on its ribs, glowing faintly at their edges, and a long whip tail.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "cinderwyrm",
       "prompt": "A 6 m jagged lizard-wyvern with black basalt scales cracked with molten light, tattered membranes glowing ember-red at their torn edges, a spiked tail and a horned crest.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "cragkid",
       "prompt": "A round woolly lamb with clusters of large pale crystal horns sprouting from its brow and all along its back through the wool.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "ironhorn",
@@ -404,17 +404,17 @@
     {
       "id": "rattle",
       "prompt": "A 0.4 m chubby legless diamond-patterned baby snake with a tiny rattle, its whole body from head to rattle-tipped tail laid out flat in a long open S-curve and fully visible, head slightly raised, nothing coiled or hidden.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "sandhydra",
-      "prompt": "A 6 m legless serpent whose one long body forks into three heads on long necks, with jagged rock-scaled hides, frilled hoods, rattles of bone crystal and amber venom glands; the whole body from heads to tail laid out flat in an open S-curve, fully visible.",
-      "model": "google/gemini-nano-banana-2.1"
+      "prompt": "A 6 m legless serpent whose one long body forks into three heads on long necks, with jagged rock-scaled hides, frilled hoods, rattles of bone crystal and amber venom glands; its long tail stretched out straight behind it on the ground, not coiled, the whole body fully visible.",
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "slotbat",
       "prompt": "A round 0.2 m fuzzy bat with enormous ears, its leathery wings spread wide open to either side.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "echowing",
@@ -436,17 +436,17 @@
     {
       "id": "hoodoo",
       "prompt": "A 2.5 m creature whose body is a lichen-crusted red rock pillar topped by a balanced capstone, standing on six long thin jointed legs spread evenly around its base, with a single glowing eye in the capstone.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "cliffscuttle",
       "prompt": "A 1 m crab-gecko standing on six legs with sticky toe pads, a flat red sandstone shell and eyes on long stalks.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "dustdevil",
       "prompt": "A slender long-tailed lizard with dusty red scales, standing on four legs.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "ochrelynx",
@@ -455,7 +455,7 @@
     {
       "id": "cinderhound",
       "prompt": "A 2 m two-headed wild dog with a black coat cracked with glowing orange and a jagged ash-grey mane on each neck.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "gyreking",
@@ -492,12 +492,12 @@
     {
       "id": "snowcub",
       "prompt": "A round fluffy white snow leopard cub with huge paws, small ice-crystal nubs budding along its spine and two short frost-tipped tails.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "peakstalker",
       "prompt": "A 3 m snow leopard with ice-crystal spines down its back, sabre fangs of ice, two frost-rimed tails and pale blue glowing eyes.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "floepup",
@@ -510,17 +510,17 @@
     {
       "id": "shagcalf",
       "prompt": "A round 1 m shaggy yak calf with frosted cheeks, tiny ice horn buds, broad clawed feline paws instead of hooves and a row of small glacier-blue ice plates budding on its back.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "rimehorn",
       "prompt": "A 4 m musk-ox beast with a crown of six jagged ice horns, a curtain of icicled hair and glacier-blue ice plates on its back.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "pallid",
-      "prompt": "A 1 m gaunt white hare-like creature with long thin legs, a narrow skull-like face with dark empty eyes, and long ragged white fur.",
-      "model": "google/gemini-nano-banana-2.1"
+      "prompt": "A 1 m gaunt white hare-like animal standing on all four legs like a hare, with long thin legs, a narrow skull-like face with dark empty eyes, and long ragged white fur.",
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "whiteout",
@@ -529,12 +529,12 @@
     {
       "id": "drifthare",
       "prompt": "A plump 0.8 m snow hare with soft blue-grey and white fur, four long ears shaped like white feathers, small branching antlers of clear ice and broad, heavily furred hind feet.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "icewisp",
       "prompt": "A 0.6 m jellyfish of clear ice etched with snowflake patterns, hovering, with long frost tendrils hanging below it, glowing faint blue.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "rimeworm",
@@ -542,8 +542,8 @@
     },
     {
       "id": "rimebear",
-      "prompt": "A 3.5 m white four-armed bear with a hide of glacier-ice plates, a horned skull-like face and frost-rimed jaws.",
-      "model": "google/gemini-nano-banana-2.1"
+      "prompt": "A 3.5 m white six-limbed bear walking on all fours like a polar bear, its back level, four legs planted on the ground and a second, smaller pair of clawed forearms sprouting from its shoulders and held out to the sides, with a hide of glacier-ice plates, a horned skull-like face and frost-rimed jaws.",
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "hoarfather",
@@ -568,12 +568,12 @@
     {
       "id": "prismwalker",
       "prompt": "A 2 m four-legged animal like a long-legged deer built of frosted crystal prisms, with a ridge of crystal spines along its back and a narrow faceted head.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "lightdrinker",
       "prompt": "A 3 m creature of jagged dark smoky crystal spires on four thick legs.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "blindclaw",
@@ -586,12 +586,12 @@
     {
       "id": "murmur",
       "prompt": "A round 0.4 m eyeless four-legged pup with frost-white skin, four huge soft ears, a stubby tail and a small mouth split in three.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "hollowstalker",
       "prompt": "A 3 m gaunt eyeless four-legged hunter, low-slung like a hyena, with long jagged legs, four huge ears like sails, frost-white hide and a mouth that opens wide in three parts.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "olmling",
@@ -620,17 +620,17 @@
     {
       "id": "dripfang",
       "prompt": "A 1.5 m creature whose body is a long tapering stalactite of wet grey stone carried level on six thin spidery legs, with a wide mouth of long glistening fangs at its thick end.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "chimeworm",
-      "prompt": "A 1 m legless worm whose body is a string of hollow glowing crystal beads, a small frilled crystal head, its body lying flat on the ground in a gentle open S-curve, never looped or coiled.",
-      "model": "google/gemini-nano-banana-2.1"
+      "prompt": "A 1 m legless worm whose body is a string of hollow glowing crystal beads with a small frilled crystal head, laid flat on the ground as one open S-shaped line, its head and tail tip far apart, never a ring, loop or coil.",
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "mycelid",
       "prompt": "A 2 m four-legged stag-like animal built of woven white fungal threads, grey mushroom caps sprouting along its back and branching antlers of shelf fungus.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "undertow",
@@ -643,7 +643,7 @@
     {
       "id": "glintshoal",
       "prompt": "One thumb-sized silver fish with bright blue fin tips; a plain fish body with fins and a tail, no legs.",
-      "model": "google/gemini-nano-banana-2.1"
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "pebblefin",

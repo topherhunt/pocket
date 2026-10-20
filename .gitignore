@@ -8,6 +8,7 @@ tools/trees/v9/work/
 tools/props/gen/work/
 tools/music/work/
 tools/voice/work/
+tools/mesh/.pydeps/
 devops/deploy.env
 .env
 .DS_Store

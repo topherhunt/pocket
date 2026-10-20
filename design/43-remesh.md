@@ -12,7 +12,7 @@ Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls o
 - **Topology-preserving.** A tier may not cut a hole that the source lacks (a slice through a thin wing), nor bridge two surfaces that were apart (fused arms).
 - **Volume-respecting.** Triangles stay roughly even in size.
 - **Exact budget.** Each tier lands within 2% of its target.
-- **Full maps.** Colour, ORM (G = roughness, B = metallic) and a tangent-space normal map, baked from the dense mesh at `--tex` (default 1024) and packed as WEBP.
+- **Full maps.** Colour, ORM (G = roughness, B = metallic) and a tangent-space normal map, baked from the dense mesh at `--tex` (default 512) and packed as WEBP.
 
 ## Pipeline
 
@@ -23,9 +23,10 @@ Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls o
    - *closed* = the same after a morphological close of `--close` voxels (default 2).
    - Of what the close adds, keep only the part that survives an opening of the same radius (*fat*). Solid = tight | fat.
    - `grid_mesh` emits the boundary quads of the solid. Blender's VOXEL remesh at twice the raster resolution smooths the steps. `drop_small_parts` removes fragments under 0.2% of the area. Finally, triangulate.
-3. **Collapse each tier** (`remesh_tier`). Quadric COLLAPSE straight to the target, then shade smooth and smart-project UVs.
+3. **Collapse each tier** (`remesh_tier`). Quadric COLLAPSE straight to the target, then shade smooth.
 4. **Pick the seal per tier.** Try the seals finest first. Take the first whose collapse lands on target with no more than `--max-crossings` (2%) of its triangles in crossing face pairs. If none does, raise.
-5. **Bake.** Cycles selected-to-active from the dense mesh: EMIT passes for colour, roughness and metallic, plus a NORMAL pass.
+5. **Unwrap** (`unwrap`) with xatlas at `--tex`, with `--padding` 4 texels between charts. Install it once with `npm run mesh:pydeps`; this puts the wheel for Blender's Python 3.13 into the gitignored `tools/mesh/.pydeps`.
+6. **Bake.** Cycles selected-to-active from the dense mesh: EMIT passes for colour, roughness and metallic, plus a NORMAL pass.
 
 Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. Run it under the 4 GB RSS watchdog anyway, one creature per process.
 
@@ -35,6 +36,7 @@ Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. 
 - **Fat-cavity close.** Many TRELLIS bodies are a thick hollow shell whose cavity leaks to the outside. The outside flood fills the cavity, so the body stays hollow. A plain close shuts the leak, but it also webs every slit under 2×close voxels. A cavity is fat and survives an opening; a slit between limbs is thin and does not. On bladewing the close added 381k voxels and kept 367k (the body cavity). On gravelfist it added 24k and kept 766 (the arm slits stay open).
 - **Collapse straight from the seal.** Collapse merges only vertices that an edge already joins, so it can neither bridge two surfaces nor open a hole. A second voxel pass at the tier's scale did both.
 - **Why a ladder of seal resolutions.** Collapse must preserve every tunnel the seal has, real or not. Fine fur, spines and flowers rasterise at 128 as dozens of tiny tunnels: thistlehog's seal has genus 93 at 128, 36 at 96 and 3 at 64. Keeping them, collapse either stalls above target (618 triangles for a 500 target) or folds surfaces through each other. A coarser raster closes the noise tunnels, and also gaps narrower than its cell. So each tier takes the finest seal that collapses cleanly. Gravelfist (genus 6 at 128, against 5 real arm loops in a 256 seal) and bladewing stay at 128 for every tier. Thistlehog takes 64. Tuskbeetle takes 128 at 2000 triangles and 96 below.
+- **xatlas, not smart_project.** On these lumpy low-poly tiers, smart_project cuts 70–470 ragged islands, and they cover 19–45% of the image. xatlas grows 40–230 rounder charts and packs them by shape, covering 43–62%. That is why a 512 bake reads about the same as the old 1024 bake. Blender's concave packer applied to smart_project's islands adds only about 5 points. Letting xatlas accept more stretch (`max_cost`, `normal_deviation_weight`) plateaus at about 60%: what remains is padding and the gaps between curved charts.
 - **Crossing face pairs** (`self_intersections`) count the BVH-overlapping triangles that share no vertex. This is a fold, which the sealed check cannot see. Clean tiers report 0–6.
 
 ## Rejected

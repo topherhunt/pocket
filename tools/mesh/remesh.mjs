@@ -2,7 +2,7 @@
  * Seal, remesh and re-bake one creature mesh candidate into LOD tiers, filed
  * as `meshes/<stem>-lod<k>.glb` so the bench ladder lists them.
  *
- *   node tools/mesh/remesh.mjs <id> [--mesh 1.glb] [--tiers 2000,1000,500] [--tex 1024]
+ *   node tools/mesh/remesh.mjs <id> [--mesh 1.glb] [--tiers 2000,1000,500] [--tex 512]
  *
  * --mesh defaults to the picked candidate; remesh from the densest one there
  * is, since every tier's maps are baked from it. Design: design/43-remesh.md.
@@ -18,7 +18,7 @@ import { readState, saveLod, workDir } from '../creatures/workspace.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
-export function remeshCreature(id, { mesh = null, tiers = [2000, 1000, 500], tex = 1024 } = {}) {
+export function remeshCreature(id, { mesh = null, tiers = [2000, 1000, 500], tex = 512 } = {}) {
   const from = mesh ?? readState(id).pickedMesh
   if (!from) throw new Error(`no picked mesh for "${id}" -- pass --mesh`)
   const src = path.join(workDir(id), 'meshes', from)
@@ -49,7 +49,7 @@ function main() {
     return i < 0 ? null : args[i + 1]
   }
   const id = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'))
-  if (!id) throw new Error('usage: remesh.mjs <id> [--mesh 1.glb] [--tiers 2000,1000,500] [--tex 1024]')
+  if (!id) throw new Error('usage: remesh.mjs <id> [--mesh 1.glb] [--tiers 2000,1000,500] [--tex 512]')
   const r = remeshCreature(id, {
     mesh: flag('--mesh'),
     tiers: flag('--tiers')?.split(',').map(Number),
@@ -57,7 +57,7 @@ function main() {
   })
   console.log(`${id} <- ${r.from}`)
   for (const s of r.seals) console.log(`  seal ${s.res}  ${s.sealedFaces} faces, genus ${s.genus}  ${s.seconds}s`)
-  for (const [i, t] of r.tiers.entries()) console.log(`  lod${i + 1}  ${t.tris} tris (target ${t.targetTris}) from seal ${t.sealRes}, ${t.selfIntersections} crossing face pairs  ${r.saved[i].bytes} bytes  ${t.seconds}s`)
+  for (const [i, t] of r.tiers.entries()) console.log(`  lod${i + 1}  ${t.tris} tris (target ${t.targetTris}) from seal ${t.sealRes}, ${t.selfIntersections} crossing face pairs, ${t.charts} UV charts filling ${Math.round(t.fill * 100)}%  ${r.saved[i].bytes} bytes  ${t.seconds}s`)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main()

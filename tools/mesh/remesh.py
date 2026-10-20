@@ -1,14 +1,14 @@
 # Seal, remesh and re-bake a dense generated mesh into low-poly tiers.
 #
 #   blender --background --factory-startup --python tools/mesh/remesh.py -- \
-#     --in dense.glb --out-prefix out/x --tiers 2000,1000,500 [--tex 1024] [--seal-res 128,96,64]
+#     --in dense.glb --out-prefix out/x --tiers 2000,1000,500 [--tex 512] [--seal-res 128,96,64]
 #
 # Writes <out-prefix>-<tris>.glb per tier and prints one `remesh: {json}` line
 # per tier. Design: design/43-remesh.md.
 
 import argparse
 import json
-import math
+import os
 import sys
 import time
 
@@ -17,13 +17,20 @@ import bpy
 import numpy as np
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '.pydeps'))
+try:
+    import xatlas
+except ImportError:
+    raise SystemExit('remesh: xatlas is missing; run `npm run mesh:pydeps`')
+
 
 def args():
     p = argparse.ArgumentParser()
     p.add_argument('--in', dest='src', required=True)
     p.add_argument('--out-prefix', required=True)
     p.add_argument('--tiers', required=True)
-    p.add_argument('--tex', type=int, default=1024)
+    p.add_argument('--tex', type=int, default=512)
+    p.add_argument('--padding', type=int, default=4, help='texels between UV charts at --tex')
     p.add_argument('--seal-res', default='128,96,64', help='raster seal resolutions, finest first')
     p.add_argument('--max-crossings', type=float, default=0.02, help='fraction of tier tris')
     p.add_argument('--min-part', type=float, default=0.002)
@@ -255,11 +262,42 @@ def remesh_tier(sealed, tris):
     bpy.ops.object.modifier_apply(modifier=mod.name)
     for p in low.data.polygons:
         p.use_smooth = True
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.01)
-    bpy.ops.object.mode_set(mode='OBJECT')
     return low
+
+
+def unwrap(obj, px, padding):
+    # xatlas grows fewer, rounder charts than smart_project and packs them by
+    # shape, so about 60% of the image is surface rather than 20-45% (DESIGN §43).
+    me = obj.data
+    if any(p.loop_total != 3 for p in me.polygons):
+        raise RuntimeError(f'{obj.name} is not all triangles')
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get('co', co)
+    tri = np.empty(len(me.polygons) * 3, np.uint32)
+    me.polygons.foreach_get('vertices', tri)
+    tri = tri.reshape(-1, 3)
+    atlas = xatlas.Atlas()
+    atlas.add_mesh(co.reshape(-1, 3), tri)
+    pack = xatlas.PackOptions()
+    pack.resolution = px
+    pack.padding = padding
+    pack.bruteForce = True
+    atlas.generate(xatlas.ChartOptions(), pack)
+    if atlas.atlas_count != 1:
+        raise RuntimeError(f'xatlas split {obj.name} over {atlas.atlas_count} atlases')
+    vmap, idx, uv = atlas[0]
+    if not np.array_equal(vmap[idx], tri):
+        raise RuntimeError('xatlas reordered faces or corners')
+    starts = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get('loop_start', starts)
+    loop_uv = np.empty((len(me.loops), 2), np.float32)
+    loop_uv[starts[:, None] + np.arange(3)] = uv[idx]
+    while me.uv_layers:
+        me.uv_layers.remove(me.uv_layers[0])
+    me.uv_layers.new(name='UVMap').data.foreach_set('uv', loop_uv.ravel())
+    p, q, r = (uv[idx[:, k]] for k in range(3))
+    d1, d2 = q - p, r - p
+    return {'charts': atlas.chart_count, 'fill': round(float(np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]).sum() / 2), 3)}
 
 
 def principled(mat):
@@ -428,11 +466,12 @@ def main():
             bpy.data.meshes.remove(low.data)
         else:
             raise RuntimeError(f'no seal resolution gives a clean {tris}-tri tier: {tried}')
+        uv = unwrap(low, a.tex, a.padding)
         bake_tier(dense, low, a.tex)
         out = f'{a.out_prefix}-{tris}.glb'
         export(low, out)
         print('remesh: ' + json.dumps({'stage': 'tier', 'targetTris': tris, 'tris': got, 'sealRes': res, 'selfIntersections': crossings,
-                                        'tried': tried, 'tex': a.tex, 'file': out, 'seconds': round(time.time() - t1, 1)}), flush=True)
+                                        'tried': tried, 'tex': a.tex, **uv, 'file': out, 'seconds': round(time.time() - t1, 1)}), flush=True)
     print('remesh: ' + json.dumps({'stage': 'done', 'seconds': round(time.time() - t0, 1)}), flush=True)
 
 
