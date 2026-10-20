@@ -19,6 +19,7 @@ const SETTING = {
   Canyon: 'a red rock canyon with sheer walls, mesas and pinnacles',
   Snow: 'a snowy mountainside with glaciers, jagged peaks and snow-laden pines',
   Caverns: 'a vast dark cavern lit by glowing blue-green fungus, with an underground lake',
+  Waters: 'a clear rocky river pool under a small waterfall, ferns and mossy stones on the banks',
 }
 const STYLE = 'Painterly realistic fantasy creature concept art in the style of Horizon Zero Dawn production art. Mythical creatures with impossible combinations of features, rendered with believable anatomy, natural light, rich grounded palette, strong readable silhouettes, whole bodies in frame.'
 

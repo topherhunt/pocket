@@ -1,0 +1,11 @@
+{
+  "style": "Painterly realistic fantasy creature concept art, believable anatomy, rich grounded palette. One single creature, whole body in frame and centred, three-quarter view from the front, standing on nothing, on a plain seamless light grey studio backdrop with soft even light.",
+  "aspect": "1:1",
+  "images": [
+    { "id": "ochrelynx", "prompt": "A 2 m cougar with ochre-red fur the colour of desert rock, a ram's curling stone horns and a long tufted tail." },
+    { "id": "thistlehog", "prompt": "A 0.5 m round hedgehog whose spines are purple thistle flowers with silver down, a pointed black snout and tiny bright eyes." },
+    { "id": "bladewing", "prompt": "A 1.4 m hawk perched with wings half raised, blade-edged steel-grey flight feathers, a rust-red face mask, a crest of swept-back spikes and long hooked talons." },
+    { "id": "gravelfist", "prompt": "A 2.5 m four-armed silverback ape with jagged grey stone plates on its shoulders and forearms, boulder fists and a crest of stone spikes." },
+    { "id": "tuskbeetle", "prompt": "A 3 m beetle with a mossy stone-plated shell, three huge jagged forked horns, a ridge of green crystals and rows of spiked legs." }
+  ]
+}

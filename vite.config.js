@@ -1649,7 +1649,7 @@ function bareRoutes() {
 
 // WebXR requires a secure context. Three ways to get one on the Quest:
 //
-//   1. `npm run dev` -> https://<your-lan-ip>:5173 (self-signed; Quest Browser will
+//   1. `npm run dev:https` -> https://<your-lan-ip>:5173 (self-signed; Quest Browser will
 //      show a warning you must click through: "Advanced" -> "Proceed").
 //   2. USB + developer mode, then `adb reverse tcp:5173 tcp:5173` and open
 //      http://localhost:5173 on the headset. localhost counts as a secure context,
@@ -1692,8 +1692,8 @@ function threeIsTheInstance() {
 }
 
 // HTTPS by default: WebXR on the Quest over LAN needs a secure context, and
-// gate scripts that spawn vite navigate to https://. `npm start` sets
-// POCKET_HTTP=1 for plain http://localhost on desktop (no cert warning).
+// gate scripts that spawn vite navigate to https://. `npm run dev` and
+// `npm start` set POCKET_HTTP=1 for plain http://localhost on desktop.
 const useHttps = process.env.POCKET_HTTP !== '1'
 
 // index.html is the world; every other root .html file is a bench, and the

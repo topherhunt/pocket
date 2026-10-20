@@ -4,8 +4,8 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 
 ## Counts
 
-- **150 forms**, every evolved stage counted. About **85 families**, most of them standalone creatures or a single evolution, with a couple of three-stage lines per biome. A family evolves only when every stage stays visually distinct (principle 3); otherwise it splits into standalones.
-- **Biomes:** ~21 forms per biome, 7 biomes. Some families span two neighbouring biomes; count each form once, under its primary biome.
+- **150 forms**, every evolved stage counted. About **90 families**, most of them standalone creatures or a single evolution, with one or two three-stage lines per biome. A family evolves only when every stage stays visually distinct (principle 3); otherwise it splits into standalones.
+- **Biomes:** ~21 forms per biome, 7 biomes. Some families span two neighbouring biomes; count each form once, under its primary biome. A few small swimmers live in fresh water everywhere and count once under **Waters**, so every river has hatchlings and commons in it, not only deadly things.
 - **Elements:** ~25-32 element slots per element (§3). About half the forms are dual.
 - **Strength ladder:** within every biome **and** every element, forms spread evenly across five tiers: **hatchling, common, seasoned, formidable, apex**. Each surface biome has exactly **one apex species**, the warden-descendant on the Vault door (§4). The caverns' apex is the Vault's own last warden and is never seen until the end.
 - **The strider** (from Aurora) is a seasoned-tier Sinew/Wind predator of the canyon and forest uplands. Very hard to tame, and a commonly prized mount (but NOT the only creature you can ride). A tamed strider is a mark of status.

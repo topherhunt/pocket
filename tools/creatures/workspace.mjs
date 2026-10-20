@@ -39,6 +39,7 @@ import {
   MODELS, PRESETS, createMeshTask, createRigCheckTask, createRigTask, createRetargetTask,
   waitForTask, download, estimateCredits, uploadImage,
 } from './tripo.mjs'
+import { createTrellisTask, waitForTask as waitForTrellis, TRELLIS } from './runware.mjs'
 import { CREATURES } from './creature-roster.mjs'
 import { blendRig } from './blend-rig.mjs'
 import { buildClip, clipNames, planOf, rigFile } from './anim/build.mjs'
@@ -298,6 +299,29 @@ export async function runMesh(id, opts = {}) {
 
   const file = claimMeshSlot(id, containerOf(body), body, preview)
   return fileMesh(id, { file, taskId, credits, at: Date.now(), params })
+}
+
+/**
+ * The same step through Runware's TRELLIS.2 instead of Tripo. Runware reports
+ * dollars; they are charged as Tripo-equivalent credits ($0.01 each) so
+ * `creditsSpent` stays one wallet.
+ */
+export async function runTrellis(id, settings = {}) {
+  const source = path.join(workDir(id), 'source.png')
+  if (!fs.existsSync(source)) throw new Error(`no source.png for "${id}" -- pick a candidate image first`)
+  const params = { vendor: 'runware', model: TRELLIS, resolution: 1024, textureSize: 1024, decimationTarget: 20000, ...settings }
+  const { vendor, model, ...trellisSettings } = params
+  const taskId = await createTrellisTask(fs.readFileSync(source), trellisSettings)
+  const item = await waitForTrellis(taskId)
+  const url = item.outputs?.files?.[0]?.url
+  if (!url) throw new Error(`Runware task ${taskId} succeeded with no file: ${JSON.stringify(item).slice(0, 300)}`)
+  if (typeof item.cost !== 'number') throw new Error(`Runware task ${taskId} reported no cost: ${JSON.stringify(item).slice(0, 300)}`)
+  charge(id, 'mesh', taskId, item.cost * 100)
+
+  adoptLegacyMesh(id)
+  const body = await download(url)
+  const file = claimMeshSlot(id, containerOf(body), body, null)
+  return fileMesh(id, { file, taskId, credits: item.cost * 100, at: Date.now(), params })
 }
 
 /**

@@ -479,11 +479,12 @@ function renderMeshGallery() {
     const p = m.params
     const how = m.kind === 'wing-cards'
       ? `wing cards from ${m.source} @ ${p.texPx}px, seam ${(p.seamU * 100).toFixed(0)}%${p.seamPx ? ` (${p.seamPx > 0 ? '+' : ''}${p.seamPx}px)` : ''}`
+      : p?.vendor === 'runware' ? `${p.model.replace(/^.*:/, '')} @ ${p.decimationTarget}f, tex ${p.textureSize}px`
       : p ? `${p.model.replace(/-\d+$/, '')} @ ${p.faceLimit}f${p.pbr ? ' pbr' : ''}` : 'params not recorded'
     meta.innerHTML = [
       m.file,
       how,
-      m.kind === 'wing-cards' ? 'free' : `${m.credits} credits`,
+      m.kind === 'wing-cards' ? 'free' : `${+m.credits.toFixed(2)} credits`,
       m.lods.length ? `${m.lods.length} lod${m.lods.length === 1 ? '' : 's'}` : 'no lods',
     ].join(' &middot; ')
 

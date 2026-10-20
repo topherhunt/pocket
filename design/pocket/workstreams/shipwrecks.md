@@ -14,7 +14,7 @@ This is a good first in-engine Pocket asset: it reuses a shipped pipeline, needs
 2. **Siting:** on the rocky coast (§2), in coves and on reef shelves, denser on the windward coasts. Every client sites the same wrecks from SEED, as towns do (§32).
 3. **Salvage:** each wreck holds a loot roll of basics (rope, lantern oil, food, coin, sometimes an empty Pocket) that **restocks slowly**; rarely something precious (a sealed Pocket, an egg, a Builder relic). Loot data lives with §42.
 4. **The opening wreck** (§7): the fresh wreck on the windward forest coast, with the survivor beside it.
-5. **Wreck creatures:** the Wrackclaw family lives in them (roster, Forest).
+5. **Wreck creatures:** no roster family lives in wrecks since the roster's restructure; agree one with the creatures stream.
 
 ## Done when
 

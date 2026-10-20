@@ -69,7 +69,7 @@
     {
       "id": "swamp-bogcrusher",
       "aspect": "16:9",
-      "prompt": "Evolution lineup of one fantasy creature family: 3 forms standing side by side left to right at true relative scale, in a misty swamp of drowned trees, black water, reeds and hanging moss. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round 0.3 m mud-brown crab with a soft pebble shell and big stalk eyes; second, a 1.5 m crab whose shell is a mossy boulder, one huge crushing claw of stone; third, a 3.5 m crab carrying a ruined stone tower on its back, jagged stone-spiked claws, barnacles and reeds on its legs, glowing eyes in the tower windows."
+      "prompt": "Evolution lineup of one fantasy creature family: 2 forms standing side by side left to right at true relative scale, in a misty swamp of drowned trees, black water, reeds and hanging moss. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round 0.3 m mud-brown crab with a soft pebble shell and big stalk eyes; second, a 3.5 m crab carrying a ruined stone tower on its back, jagged stone-spiked claws, barnacles and reeds on its legs, glowing eyes in the tower windows."
     },
     {
       "id": "swamp-gulletbloom",
@@ -139,7 +139,7 @@
     {
       "id": "jungle-nightpelt",
       "aspect": "16:9",
-      "prompt": "Evolution lineup of one fantasy creature family: 3 forms standing side by side left to right at true relative scale, in a dense jungle with layered canopy, vines, a waterfall and overgrown stone ruins. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round spotted jaguar cub with oversized paws and two tiny feathered tendrils on its head; second, a 2 m jaguar with smoky gold fur, shimmering rosettes and two long whip-like feathered tendrils from its shoulders; third, a 3 m black jaguar with faint glowing rosettes, six long bladed whip tendrils fanned from its shoulders, sabre fangs and pale green eyes."
+      "prompt": "Evolution lineup of one fantasy creature family: 2 forms standing side by side left to right at true relative scale, in a dense jungle with layered canopy, vines, a waterfall and overgrown stone ruins. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round spotted jaguar cub with oversized paws and two tiny feathered tendrils on its head; second, a 3 m black jaguar with faint glowing rosettes, six long bladed whip tendrils fanned from its shoulders, sabre fangs and pale green eyes."
     },
     {
       "id": "jungle-gravelfist",
@@ -254,7 +254,7 @@
     {
       "id": "canyon-strider",
       "aspect": "16:9",
-      "prompt": "Evolution lineup of one fantasy creature family: 3 forms standing side by side left to right at true relative scale, in a red rock canyon with sheer walls, mesas and pinnacles. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round fluffy 0.6 m chick with huge clawed feet and a tuft of soft quills; second, a 1.6 m lanky striped bipedal runner with a long neck and a fan of stiff quills on its head; third, a tall lean 2.5 m bipedal predator built like a cassowary crossed with a raptor, long powerful legs, short feathered forelimbs, a crest of stiff quills, scarred hide."
+      "prompt": "Evolution lineup of one fantasy creature family: 2 forms standing side by side left to right at true relative scale, in a red rock canyon with sheer walls, mesas and pinnacles. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round fluffy 0.6 m chick with huge clawed feet and a tuft of soft quills; second, a tall lean 2.5 m bipedal predator built like a cassowary crossed with a raptor, long powerful legs, short feathered forelimbs, a crest of stiff quills, scarred hide."
     },
     {
       "id": "canyon-emberkite",
@@ -319,7 +319,7 @@
     {
       "id": "snow-shardback",
       "aspect": "16:9",
-      "prompt": "Evolution lineup of one fantasy creature family: 3 forms standing side by side left to right at true relative scale, in a snowy mountainside with glaciers, jagged peaks and snow-laden pines. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round 0.4 m pangolin pup with soft grey scales, curled half into a ball; second, a 2 m pangolin with overlapping slate-grey stone scales and a spiked tail; third, a 4 m armoured pangolin-beast with jagged blade scales of slate and ice, a stone tail club and a back of rock spikes, rolling down a slope."
+      "prompt": "Evolution lineup of one fantasy creature family: 2 forms standing side by side left to right at true relative scale, in a snowy mountainside with glaciers, jagged peaks and snow-laden pines. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round 0.4 m pangolin pup with soft grey scales, curled half into a ball; second, a 4 m armoured pangolin-beast with jagged blade scales of slate and ice, a stone tail club and a back of rock spikes, rolling down a slope."
     },
     {
       "id": "snow-glacite",
@@ -430,6 +430,21 @@
       "id": "caverns-rimecap",
       "aspect": "4:3",
       "prompt": "A single creature, a 2 m snail whose shell is a towering cluster of frost-white glowing mushrooms, ice crystals on its pale grey body and long feeler eyes, in a vast dark cavern lit by glowing blue-green fungus, with an underground lake."
+    },
+    {
+      "id": "waters-glintshoal",
+      "aspect": "4:3",
+      "prompt": "A single creature, a school of hundreds of thumb-sized silver fish with bright blue fin tips, turning together in clear shallow water into one 2 m shimmering shape, in a clear rocky river pool under a small waterfall, ferns and mossy stones on the banks."
+    },
+    {
+      "id": "waters-pebblefin",
+      "aspect": "16:9",
+      "prompt": "Evolution lineup of one fantasy creature family: 2 forms standing side by side left to right at true relative scale, in a clear rocky river pool under a small waterfall, ferns and mossy stones on the banks. Each form is a dramatic transformation of the one before: the first small, round, soft and cute; each later form larger, more angular, jagged and deadly, with new horns, spines, plates or limbs and a changed colouring. first, a round 0.2 m fish with scales patterned like speckled river pebbles and big golden eyes, resting on a gravel streambed; second, a 2.5 m armoured pike with a long underslung jaw of hooked teeth, a dorsal sail of torn olive fins and a flank of moss-green plates scarred by fights."
+    },
+    {
+      "id": "waters-paddlebill",
+      "aspect": "4:3",
+      "prompt": "A single creature, a 0.6 m round furry duck-platypus with a broad soft bill, webbed feet and a fan of blue crest feathers, paddling in a flock, in a clear rocky river pool under a small waterfall, ferns and mossy stones on the banks."
     }
   ]
 }
