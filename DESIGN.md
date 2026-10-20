@@ -4,6 +4,8 @@ A WebXR snowy mountainscape for **Meta Quest 2**. Procedurally generated, N64-er
 
 **This file is the index. The design lives in `design/`.** Load the one or two files you need; do not load the folder.
 
+**The game itself (creatures, peoples, story) is in the Pocket world bible: [`design/pocket/README.md`](design/pocket/README.md).** The rest of this file is the engine Pocket inherited from Aurora.
+
 ## The four constraints that decide arguments
 
 1. **Quest 2 is the only device this document plans for.** It is the budget target and the measurement target, and there is deliberately no second column: designing against the generous headset is how you ship something that only runs on the generous headset. A quality tier for stronger hardware is a **user-facing setting** and belongs in `src/budget.js` as a multiplier on these numbers, not as a parallel plan.
