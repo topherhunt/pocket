@@ -2,7 +2,7 @@
  * One peoples-mesh source image to remeshed LOD tiers, one id per process.
  *
  *   node --env-file=.env tools/peoples/mesh.mjs trellis <id> [--resume <taskId>]   (paid, ~$0.02)
- *   node tools/peoples/mesh.mjs remesh <id> [--seal-res 192,128] [--ray m] [--cage m] [--focus z>0.85:4]
+ *   node tools/peoples/mesh.mjs remesh <id> [--seal-res 192,128] [--ray m] [--ray-far m] [--cage m] [--focus z>0.85:4] [--normals transfer]
  *     (local Blender, run under a 4 GB watchdog; flags per design/43-remesh.md)
  *
  * Reuses the creature workspace (tools/creatures/work/<id>/), so state.json records the
@@ -50,9 +50,11 @@ if (phase === 'trellis') {
     sealRes: flag('--seal-res')?.split(',').map(Number),
     ray: flag('--ray') == null ? null : Number(flag('--ray')),
     cage: flag('--cage') == null ? null : Number(flag('--cage')),
+    rayFar: flag('--ray-far') == null ? null : Number(flag('--ray-far')),
     focus: flag('--focus'),
+    normals: flag('--normals'),
   })
-  console.log(`ok ${id} <- ${r.from}  ${r.tiers.map((t) => `${t.tris}@${t.sealRes}/x${t.selfIntersections}${t.focusGain ? ` focus x${t.focusGain}` : ''}`).join(' ')}`)
+  console.log(`ok ${id} <- ${r.from}  ${r.tiers.map((t) => `${t.tris}@${t.sealRes}/x${t.selfIntersections}${t.focusGain ? ` focus x${t.focusGain}` : ''}${t.farShare != null ? ` far ${(t.farShare * 100).toFixed(0)}%` : ''}`).join(' ')}`)
   for (const s of r.saved) console.log(`   ${s.file}  ${s.bytes} B`)
 } else {
   throw new Error('usage: mesh.mjs trellis|remesh <id>')

@@ -1,0 +1,14 @@
+{
+  "id": "glassclaw",
+  "plan": null,
+  "joints": [],
+  "clips": [],
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      0.0029,
+      0.2706,
+      0.0002
+    ]
+  }
+}

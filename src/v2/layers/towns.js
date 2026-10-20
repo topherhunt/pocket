@@ -776,7 +776,7 @@ export function planTowns({ ground, surface, layers, seed, keepClear = [], coast
     const spaced = (c) => sites.every((s) => Math.hypot(s.x - c.x, s.z - c.z) >= S.spacing)
     if (biome) siteByBiome(cands, sites, spaced)
     else siteByTile(cands, sites, spaced, seed)
-    const bearings = townBearings({ sites, ground, surface, layers, zMax: TOWN.realZ - 60, apart: (TOWN.road.apart * Math.PI) / 180 })
+    const bearings = townBearings({ sites, ground, surface, layers, zMax: TOWN.realZ - 60, apart: (TOWN.road.apart * Math.PI) / 180, climbs: coast !== null })
     sites.forEach((s, i) => (s.bearings = bearings[i]))
     const towns = []
     const short = new Set()

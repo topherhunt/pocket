@@ -14,7 +14,8 @@ const BUILD_MS = 4
 
 // The distant box's colours. They MULTIPLY the far box's PLASTER texture (linear mean about 0.47, 0.43, 0.34), so each is the detail-1 building's area-weighted linear albedo (texture mean times vertex colour) divided by that mean, not the colour it reads as. A tint picked by eye comes out about twice as bright as the house it swaps for.
 const WALL_TINT = { log: [0.26, 0.25, 0.22], stave: [0.25, 0.23, 0.21], halfTimber: [0.53, 0.53, 0.52], stoneBase: [0.25, 0.24, 0.23], masonry: [0.24, 0.26, 0.26] }
-const ROOF_TINT = { thatch: [0.36, 0.28, 0.16], shake: [0.24, 0.23, 0.21], slate: [0.17, 0.19, 0.19], pantile: [0.28, 0.17, 0.15] }
+// `snow` is a snowed roof's (plan.snowRoof), the SNOW tile's mean over PLASTER's: above 1, which the float instance colour carries.
+const ROOF_TINT = { thatch: [0.36, 0.28, 0.16], shake: [0.24, 0.23, 0.21], slate: [0.17, 0.19, 0.19], pantile: [0.28, 0.17, 0.15], snow: [1.81, 2.08, 2.71] }
 // Lit windows after dark (setGlow): the glass's own luminance times `color` times `night`, so the panes glow and the lead between them stays dark. The texel is sky-blue reflection, which the colour itself would turn green.
 // `flicker`: two slow sines (amplitude, Hz) whose phase drifts with world position at `drift` radians a metre, so windows a few metres apart waver out of step; compiled in, not live.
 // `far`: the distant box's painted windows, metres: one `w` x `h` every `every` along a wall, rows from `sill` up every `storey`, kept clear of corners and eaves by `margin`; `lum` stands in for the glass texel's mean luminance so near and far match at the swap.
@@ -272,7 +273,7 @@ export class Towns {
         m.multiply(tmp.makeTranslation(ms.cx, 0, ms.cz))
         if (ms.ridgeAxis === 'z') m.multiply(tmp.makeRotationY(Math.PI / 2))
         m.multiply(tmp.makeScale(along, top - base, across))
-        const r = ROOF_TINT[b.plan.roofKind]
+        const r = ROOF_TINT[b.plan.snowRoof ? 'snow' : b.plan.roofKind]
         // The walls of this mass the plan puts a window in, turned into the box's frame (a z ridge is rotated a quarter turn).
         const win = [0, 0, 0, 0]
         for (const wn of b.plan.windows) {

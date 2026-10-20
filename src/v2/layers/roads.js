@@ -14,9 +14,9 @@ export const ROAD = {
   // A step's cost per metre is its cells' multiplier times 1 + (grade / grade)^2; a step steeper than `steep` is refused.
   grade: 0.07,
   steep: 0.28,
-  // With climbs on (the island), a step past `steep` is a stair step up to `stair.max` (45°, inside the walker's 50°) and a ladder step past it, costing `cost` per metre climbed: above the steepest road step's ~30, so the road takes any grade it can and winds round unless that is several times longer. A run of one kind is its own way, its `climb` 'stair' or 'ladder', laid on the ground.
-  stair: { max: 1, cost: 40 },
-  ladder: { cost: 80 },
+  // With climbs on (the island), steps past `steep` climb as town-links.js LINK says; a run of one kind is its own way, its `climb` 'stair' or 'ladder', laid on the ground.
+  stair: LINK.stair,
+  ladder: LINK.ladder,
   // A cell's multiplier: 1 + (slope / slope)^2 + valley.k * (height over the mean within valley.r, per valley.depth, clamped to -0.5..1). Ground below its surroundings is cheap, so the roads keep to the valleys.
   slope: 0.3,
   valley: { r: 200, depth: 40, k: 0.7 },
@@ -443,7 +443,8 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     return id
   }
 
-  // Ports: each town stub's end, and the first open cell within 5 cells on along it. A stub ending within fork.cells of another of its town's ports gets none: their roads would leave side by side. A stub left without a port (it ends deep in its disc, where the town grew out along another stub) searches on until it clears the disc; skipping it would silently take a way out from its town.
+  // Ports: each town stub's end, and the first open cell within 5 cells on along it. A stub ending within fork.cells of another of its town's ports gets none: their roads would leave side by side. A stub left without a port (it ends deep in its disc, where the town grew out along another stub) searches on until it clears the disc; skipping it would silently take a way out from its town, so one that finds no open cell even then is failed.
+  const failed = []
   const ports = []
   for (const wide of [false, true]) towns.forEach((t, ti) => {
     t.roads.forEach((pts, pi) => {
@@ -459,6 +460,7 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
         const c = cellOf(e[0] + hx * d, e[2] + hz * d)
         if (c >= 0 && !blocked[c] && !nodeAt.has(c)) cell = c
       }
+      if (cell < 0 && wide) failed.push(`${t.id} stub ${pi} unported`)
       if (cell < 0 || ports.some((o) => nodes[o].town === ti && Math.hypot(nodes[o].x - e[0], nodes[o].z - e[2]) < ROAD.fork.cells * ROAD.cell)) return
       const id = newNode(cell, { town: ti, port: { stub: pi, end: [e[0], e[1], e[2]] }, x: e[0] + hx * ROAD.cell, z: e[2] + hz * ROAD.cell })
       ports.push(id)
@@ -670,7 +672,6 @@ export function planRoads({ towns, ground, surface, layers, seed, climbs = false
     }
     return Infinity
   }
-  const failed = []
   for (const { a, b, len } of neighbourPairs(towns)) {
     const pa = portsOf(a)
     const pb = portsOf(b)

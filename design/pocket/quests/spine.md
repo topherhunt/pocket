@@ -19,7 +19,7 @@ Order is the player's, gated softly by biome tier (bible §2), with two hard rul
 
 ## Humans
 
-**Guard** the Pocket's craft: enchanters make Pockets, alchemists add slots. **You need** slots (every apex needs one), the **legend of the Vault** (the door wants six apexes: any innkeeper tells it as a story, an enchanter tells it as a fact), and a home base.
+**Guard** the Pocket's craft: enchanters make Pockets and add their slots. **You need** slots (every apex needs one), the **legend of the Vault** (the door wants six apexes: any innkeeper tells it as a story, an enchanter tells it as a fact), and a home base.
 
 There's no single human leader; there are villages. The leader that matters is the **guildmaster of enchanters** in the largest port. **Sponsor:** the first village's enchanter, who read your Pocket's maker's mark in the opening and writes you a letter of introduction. **Decoy:** the harbour reeve, who runs the port, buys everyone a drink and has no standing with the guild at all. **Bad way in:** be caught stealing from a guild hall.
 

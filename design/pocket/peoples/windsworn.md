@@ -30,6 +30,15 @@ Contempt is their stance ("sealing is slavery", bible §5), and contempt is the 
 
 Slanted feather strokes, one stroke per syllable, cut into ledges and painted on bound feathers, in canyon rust.
 
+## NPC types
+
+| Type | Job in the systems | Look, loop |
+|---|---|---|
+| Aerie sentinel | Watches the passes, so the witness that matters most: a sealing in a sentinel's sight is the bad way in. The sentinel captain is the **decoy** (`../quests/spine.md`) | spear, harness; `windsworn/perch-watch` |
+| Elder | The **leader**, the eldest of the Aerie; keeps the seep map, their true piece, on the inner roost wall | white crest, staff; `windsworn/stand` |
+| Falconer | Flies a raptor. The one who keeps no birds, whom wild ones visit of their own will, is the **sponsor** | gauntlet, a bird on the fist; `windsworn/fist-perch` |
+| Stranded stranger | A Windsworn living at the forest edge near the Leafkin, too big for their hollows (proposal) | dulled plumage tint; `windsworn/stand` |
+
 ## Engine
 
 Their own leg chain and walk (`../workstreams/peoples.md`): hip, knee, a reversed ankle on a long shank, and three forward toes plus a back one, which may be one rigid toe bone per foot. Upper body on the human chain. Crest and arm feathers are part of the mesh; a raised crest is a bone or a skin layer, to decide with the rig.

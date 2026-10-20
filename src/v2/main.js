@@ -10,6 +10,7 @@ import { townsOccupyAt } from './layers/towns.js'
 import { fieldSpots } from './layers/trades.js'
 import { applyWorldPlan, loadWorldPlan, planWorld, unpackWorldPlan, worldPlanKey } from './layers/world-plan.js'
 import { Towns, WINDOW_GLOW } from './render/towns.js'
+import { TownProps } from './render/town-props.js'
 import { TOWNSFOLK, Townsfolk } from './render/townsfolk.js'
 import { WILD, WildStriders } from './render/wild-striders.js'
 import { Journeys } from './render/journeys.js'
@@ -1671,6 +1672,7 @@ function applyVillageVisibility() {
     roomProps.mesh.visible = roomProps.glowMesh.visible = lamps.group.visible = stools.mesh.visible = questToggles.huts
   }
   if (towns) towns.setShown(questToggles.towns)
+  if (townProps) townProps.setShown(questToggles.towns)
   if (townsfolk) {
     const on = questToggles.townsfolk
     townsfolk.parts.people = on && questToggles.townsPeople
@@ -3228,6 +3230,8 @@ let roomProps = null
 // The overworld's human towns (DESIGN.md §32): their plan from layers/towns.js, their buildings, and their hearths and people; null in a room.
 let townPlan = null
 let towns = null
+// The barrels, wells and stalls about the towns (render/town-props.js); null in a room.
+let townProps = null
 let townsfolk = null
 // The unsaddled striders of the open overworld, and her ride on one (render/wild-striders.js); null in a village.
 let wildStriders = null
@@ -3863,6 +3867,7 @@ function disposeRoom() {
   if (ambience) { ambience.dispose(); ambience = null; window.v2ambience = null }
   if (conversations) { conversations.dispose(); conversations = null }
   if (towns) { towns.dispose(); towns = null }
+  if (townProps) { townProps.dispose(); townProps = null }
   if (townsfolk) { townsfolk.dispose(); townsfolk = null; townHearths = null }
   if (wildStriders) { wildStriders.dispose(); wildStriders = null }
   if (signposts) { signposts.dispose(); signposts = null }
@@ -4797,6 +4802,9 @@ async function buildRoom(room, at) {
     towns = new Towns(scene, { towns: townPlan.towns, field: height, textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }) })
     towns.update(spawn.x, spawn.z)
     window.v2towns = towns // console: `v2towns.stats`, `v2towns.towns`
+    townProps = await TownProps.create(scene, { towns: townPlan.towns, field: height, layers })
+    townProps.update(spawn.x, spawn.z)
+    window.v2townprops = townProps // console: `v2townprops.stats`
   }
   if (roadPlan) {
     await bootStep('roads')
@@ -8169,6 +8177,7 @@ function stepOverworld(dt, now) {
   if (towns && questToggles.towns) {
     towns.update(headTmp.x, headTmp.z)
     towns.setGlow(lampNight(), (now / 1000) % 1024)
+    if (townProps) townProps.update(headTmp.x, headTmp.z)
   }
   spikes.lap('towns')
   if (signposts) signposts.update(headTmp)

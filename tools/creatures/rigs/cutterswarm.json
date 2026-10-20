@@ -1,0 +1,73 @@
+{
+  "id": "cutterswarm",
+  "plan": "floater",
+  "joints": [
+    {
+      "name": "Body",
+      "parent": null,
+      "at": [
+        0.05,
+        0.42,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Body",
+      "at": [
+        0.3,
+        0.45,
+        0
+      ],
+      "tip": [
+        0.42,
+        0.42,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Body",
+      "at": [
+        -0.2,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.36,
+        0.34,
+        0
+      ],
+      "tip": [
+        -0.46,
+        0.31,
+        0
+      ]
+    }
+  ],
+  "clips": [
+    "drift",
+    "pulse",
+    "stalk/sway"
+  ],
+  "frame": {
+    "yaw": 91,
+    "shift": [
+      -0.0086,
+      0.367,
+      -0.0103
+    ]
+  },
+  "head": [
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
+  "wings": []
+}

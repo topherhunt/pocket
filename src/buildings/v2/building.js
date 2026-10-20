@@ -3,7 +3,7 @@ import {
   Builder, WALL_STYLE, TINT, member2, gableEnd, leanEnd,
   plinth, doorway, steps2, SMOOTH_LAYERS,
   wall2, planGableRoof, planLeanRoof, drawRoof, windowUnit2, chimney2, porch2,
-  clearUnder, doorHeight, wallOpenings, dormer2, dormerHalfWidth, hash,
+  clearUnder, doorHeight, wallOpenings, dormer2, dormerHalfWidth, hash, SNOW_LIFT,
 } from './parts.js'
 import { makeCharacter, makeWarp, warpBuilder, smoothNormals } from './warp.js'
 import { windowHalfWidth } from '../plan.js'
@@ -488,30 +488,35 @@ function gableEnds(b, m, style, detail, seed = 0) {
   })
 }
 
-/** Two boards crossed over each gable apex that stands free, each lying on its rake and carried on past the ridge. An apex inside another mass (a wing's inner end, the main range's end a wing runs into) gets none. Plain members: they are silhouette, read against the sky. */
+/** Two boards crossed over each gable apex that stands free, each lying on its rake and carried on past the ridge. An apex inside another mass (a wing's inner end, the main range's end a wing runs into) gets none. Each is a doubled quad, four triangles to a member's twelve: they are silhouette, read against the sky, and a board is thin. The pair stand 3 cm apart along the ridge so they never z-fight where they cross. */
 function finials(b, plan, roofs) {
   const out = 0.15
   const down = 0.7
   const up = 0.45
+  const half = 0.1
+  const sit = 0.05 + (plan.snowRoof ? SNOW_LIFT : 0)
   for (const m of plan.masses) {
     if (m.roof.kind !== 'gable') continue
     const R = roofs.get(m.id)
     const alongX = m.ridgeAxis === 'x'
     const alongHalf = (alongX ? m.w : m.d) / 2
     for (const e of [-1, 1]) {
-      const a = e * (alongHalf + out)
-      const at = (c) => (alongX ? [m.cx + a, m.cz + c] : [m.cx + c, m.cz + a])
-      const [ax, az] = at(0)
+      const [ax, az] = alongX ? [m.cx + e * (alongHalf + out), m.cz] : [m.cx, m.cz + e * (alongHalf + out)]
       if (plan.masses.some((o) => o !== m && Math.abs(ax - o.cx) < o.w / 2 + 0.3 && Math.abs(az - o.cz) < o.d / 2 + 0.3)) continue
       const apex = R.heightAt(ax, az)
       for (const s of [-1, 1]) {
-        const [x0, z0] = at(s * down)
-        const [x1, z1] = at(-s * up)
-        const y0 = R.heightAt(x0, z0)
-        const y1 = apex + ((apex - y0) / down) * up
-        member2(b, [x0, y0 + 0.05, z0], [x1, y1 + 0.05, z1], {
-          hu: 0.035, hv: 0.1, sides: 4, seed: plan.seed * 89 + m.id * 5 + e + s * 2, round: 0, jitter: 0.05,
-          layer: LAYER.TIMBER_BEAM, color: TINT.timberDark,
+        const a = e * (alongHalf + out) + s * 0.015
+        const at = (c, y) => (alongX ? [m.cx + a, y, m.cz + c] : [m.cx + c, y, m.cz + a])
+        const c0 = s * down
+        const c1 = -s * up
+        const [x0, , z0] = at(c0, 0)
+        const y0 = R.heightAt(x0, z0) + sit
+        const y1 = apex + sit + ((apex + sit - y0) / down) * up
+        const l = Math.hypot(c1 - c0, y1 - y0)
+        const pc = (-(y1 - y0) / l) * half
+        const py = ((c1 - c0) / l) * half
+        b.quad(at(c0 - pc, y0 - py), at(c1 - pc, y1 - py), at(c1 + pc, y1 + py), at(c0 + pc, y0 + py), {
+          layer: LAYER.TIMBER_BEAM, color: TINT.timberDark, double: true,
         })
       }
     }

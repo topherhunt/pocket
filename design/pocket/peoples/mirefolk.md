@@ -30,6 +30,15 @@ Pragmatic, and judged by results.
 
 Knotted-cord curls read like a tally, kept on cords tied to paddock posts and stilts, in swamp teal.
 
+## NPC types
+
+| Type | Job in the systems | Look, loop |
+|---|---|---|
+| Breeder and egg-keeper | The island's best egg caretaker: expert, charges a fee, may skim (bible §6). The eldest breeder is the **leader** and keeps the stud-cords, their true piece | egg basket; `mirefolk/carry-basket` |
+| Paddock hand | Herds the livestock creatures; the one whose favourite beast you help is the **sponsor** (`../quests/spine.md`) | hooked staff; `mirefolk/herd` |
+| Trader | Identifies eggs and trades them. The egg-trader everyone deals with is the **decoy**, and skims | pouches, hooks; `mirefolk/bask` |
+| Stranded stranger | A Mirefolk in a desert caravan town, identifying eggs for coin (proposal) | dust tint over the scales; `mirefolk/bask` |
+
 ## Engine
 
 To check: the human skeleton plus a tail chain of four or five bones, and a jaw bone for the gape (the human rig has none). If the snout and spines fight the human head and spine, they need their own chain. Deliverable 7 in `../workstreams/peoples.md`.

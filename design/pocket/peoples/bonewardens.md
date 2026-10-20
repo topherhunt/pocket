@@ -28,6 +28,15 @@ Slow, heavy and quiet, which is why they are the Hush. They turn the whole body 
 
 Carved angular runes, the triangles cut into their doors and staves in the concept, in frost blue. Written in stone, so it lasts and is found on doors, shrines and terraces.
 
+## NPC types
+
+| Type | Job in the systems | Look, loop |
+|---|---|---|
+| Bone-keeper | Tends the wardens' bones, where the Bonewardens' true piece is carved; the eldest of the Hush is the **leader** (`../quests/spine.md`) | vertebra string, a bound bone; `bonewarden/kneel` |
+| Gardener | Tends the flower terraces and is the **sponsor**: bring flowers from the other five biomes | flower garland, trowel; `bonewarden/tend` |
+| Gatekeeper | Decides who enters the halls and nothing more: the **decoy**. The witness at the door for Fire | rune staff; `bonewarden/bar` |
+| Stranded stranger | A Bonewarden living at a Windsworn pass, teaching their tongue (proposal) | the same look, flowerless; `bonewarden/stand` |
+
 ## Engine
 
 The human skeleton at about 1.6x. The fur is the mesh; tints vary grey, white and dirty cream, and flower garlands are accoutrements (later). Walk and idle are their own clips at a slower tempo, not human clips slowed, since weight shows in the hips and knees.

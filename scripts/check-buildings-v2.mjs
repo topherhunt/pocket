@@ -1299,10 +1299,18 @@ const geoBad = {
   layer: [], open: [], inverted: [], nrm: [],
 }
 
-for (const kind of Object.keys(KINDS)) {
+// The snow region's houses (REGIONS.snow in src/v2/layers/towns.js): a snowed roof is a lifted slab with its own rim, which has to seal and fit the caps like any other.
+const SNOWBOUND = { tweak: { pitchScale: 1.25 }, finials: true, snowRoof: true }
+const snowStyle = (kind, s) => {
+  const ok = ['log', 'stave'].filter((w) => KINDS[kind].styles.includes(w))
+  if (!ok.length) throw new Error(`${kind} takes neither snow wall style`)
+  return ok[s % ok.length]
+}
+for (const variant of ['', 'snow:']) for (const kind of Object.keys(KINDS)) {
   for (let s = 1; s <= GEO_SEEDS; s++) {
-    const id = `${kind}/${s}`
-    const p = planBuilding({ seed: s, kind, groundAt: slopeFor(s) })
+    const id = `${variant}${kind}/${s}`
+    const extra = variant ? { ...SNOWBOUND, style: snowStyle(kind, s) } : {}
+    const p = planBuilding({ ...extra, seed: s, kind, groundAt: slopeFor(s) })
     const tiers = [2, 1, 0].map((detail) => buildBuilding2(p, { detail }))
 
     for (const [i, t] of tiers.entries()) {
@@ -1337,7 +1345,7 @@ for (const kind of Object.keys(KINDS)) {
       const legal = new Set([
         LAYER.TIMBER_BEAM, LAYER.TIMBER_HEWN, LAYER.TIMBER_PLANK, LAYER.THATCH, LAYER.SHINGLE,
         LAYER.STONE, LAYER.PLASTER, LAYER.THATCH_FRINGE, LAYER.GLASS,
-        LAYER.IRON, LAYER.RUNE, LAYER.ROOF_TILE, LAYER.DOOR,
+        LAYER.IRON, LAYER.RUNE, LAYER.ROOF_TILE, LAYER.DOOR, LAYER.SNOW,
       ])
       for (let kk = 0; kk < lay.length; kk++) if (!legal.has(lay[kk])) { geoBad.layer.push(`${id} d${d} layer ${lay[kk]}`); break }
 

@@ -1,6 +1,6 @@
 # Regional styles: the kit's growth plan
 
-Status: **direction agreed with Topher**; nothing beyond the forest kit is built. Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
+Status: **direction agreed with Topher**; forest and snow are built, snow awaiting review (`snow-review.png`: near, mid and far mesh). Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
 
 Six human styles, one per biome (bible §2, §5). **A town's biome sets its style**, so every house in a town shares it: forest timber planks, jungle thatch-hut walls with glassless openings, adobe in desert and canyon. **Every biome holds two or three human villages, each 0-1 km from the coast**, desert included; **snow is the exception**, inland, since snow is the island's centre. Each biome also holds two or three settlements of its nonhuman people, often further inland. Siting is world-map's. Every style stays on the building kit (DESIGN §19), because every town building is enterable and §38 rolls its inside from the plan.
 
@@ -18,7 +18,7 @@ Charm, coziness and liveliness come from nothing being a straight line, and a bu
 | Roof coverings | `plan.js` `ROOF_KINDS` | thatch, shake, slate, pantile | a new entry, and each `KINDS[k].roofs` |
 | Roof forms | `plan.js` roofs | `gable` and `lean` only | flat and dome are new forms, not new coverings |
 | Foundation | `plan.js` | a rubble plinth from the highest footprint corner down to the lowest | stilts are a second foundation |
-| Town ladder | `src/v2/layers/towns.js` `WALLS_BY_PRESTIGE`, `ROOFS_BY_PRESTIGE` | one Nordic ladder for every town | becomes one ladder per region |
+| Town ladder | `src/v2/layers/towns.js` `REGIONS` | forest and snow; the other four take forest's | an entry: wall and roof ladders, longhouse share, plan options |
 | Far cards | `src/buildings/v2/card.js` `CARD_COMBOS` | 20 cards, every style x roof, 64 KB each; asserted at load | each new style x covering pair is one more card |
 | Inside walls | `src/v2/rooms/town-interior.js` `wallKind` | throws on an unknown style | a row per new style (DESIGN §40 table) |
 | Texture layers | `src/textures.js` | 111 of 256 slices used; appended, never renumbered | a new layer must earn itself (DESIGN §19, "Thirteen layers") |
@@ -36,13 +36,14 @@ Two traps any new style meets:
 - **One change, agreed:** `pantile` leaves the forest ladder (a red Mediterranean tile under conifers); slate is the rich roof. Turf is a moss-green multiply on `THATCH`, which DESIGN §19 already allows for moss; no new layer.
 - **Interior:** unchanged.
 
-### Snow (alpine log halls): mostly exists
+### Snow (alpine log halls): built
 
-- **Walls:** `log` only; heavier courses. **Kinds:** longhouses (halls) take a bigger share of the roster.
-- **Roof:** `shake` at a steeper pitch (top of `longhouse.pitch` and past it), under **snow**.
-- **New parts:** crossed carved gable finials (two members per gable, `RUNE` decal on them), the strongest silhouette cue in the concept.
-- **Roof snow, no new layer:** it cannot be a tint (it is brighter than shake), but the shared prop material already settles snow by layer index (`SNOW_LAYERS` in `src/textures.js`, `uSnow` in `src/material.js`). Adding the roof coverings there is the first try. Open: `uSnow` is one global uniform, so it would whiten the forest coast's roofs too unless it varies by place.
-- **Interior:** `logs` walls, earth or plank floors; a longhouse's hearth moves from the gable to the middle of the hall (a long central fire), which is a new hearth seat in §38.
+- **Walls:** `log`, `stave` for the inn (an inn is never log). **Kinds:** longhouses take a quarter of the roster.
+- **Roof:** `shake`, pitch x1.25 (`tweak.pitchScale`), under snow.
+- **Finials** (`planBuilding({ finials })`): two crossed boards over each free gable apex, each a doubled quad. No `RUNE` decal yet.
+- **Roof snow** (`planBuilding({ snowRoof })`): each sheet becomes a slab, the shake underside where the walls meet it, a `LAYER.SNOW` top lifted `SNOW_LIFT` (7 cm), and a rim along the eaves and verges. `uSnow` was not usable: it compiles only with `createPropMaterial({ seasons: true })`, which the shipped world never uses. Cost on a mid-tier inn: about +24 triangles for snow and +24 for finials, inside every cap (`check-buildings-v2` builds the snow variant too).
+- **Gap:** the far impostor cards (`CARD_COMBOS`) have no snowed shake, so a snow village's roofs turn brown past the card distance. Fix: a snowed card per snow style.
+- **Interior:** log houses already take `logs` walls (`wallKind`). Still to do: a longhouse hearth moved from the gable to the middle of the hall (a new §38 hearth seat).
 
 ### Swamp (stilt houses over the water)
 
@@ -85,9 +86,9 @@ Two traps any new style meets:
 | Flat roof with parapet, its chimney rule | canyon, desert | plan.js + parts |
 | Outside stairs and ladders to the roof | canyon, desert | parts |
 | Dome | desert | plan.js + parts |
-| Gable finials, central hearth | snow | parts, §38 |
+| Central hearth | snow | §38 |
 | Terraced siting | canyon | towns.js |
-| Roof snow (`SNOW_LAYERS`) | snow | layers, material |
+| Snowed far cards | snow | `card.js` |
 | Glassless openings | jungle | parts |
 
 **Order: snow, swamp, jungle, canyon, desert**, each at today's character strength. Each step reuses the one before it: snow is nearly all existing kit and proves the per-region ladder; swamp builds the stilts jungle reuses; canyon builds the adobe and flat roof desert reuses, and desert adds the dome last.

@@ -1,0 +1,219 @@
+{
+  "id": "pitcherjaw",
+  "plan": "insect",
+  "frame": {
+    "yaw": 91,
+    "shift": [
+      -0.0004,
+      0.489,
+      -0.0224
+    ]
+  },
+  "joints": [
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.08,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Back",
+      "parent": "Hips",
+      "at": [
+        0.03,
+        0.45,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Back",
+      "at": [
+        0.06,
+        0.66,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.06,
+        0.74,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.12,
+        0.82,
+        0
+      ],
+      "tip": [
+        0.2,
+        0.92,
+        0
+      ]
+    },
+    {
+      "name": "L1Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.18,
+        0.16,
+        -0.1
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Knee.L",
+      "parent": "L1Upper.L",
+      "at": [
+        0.3,
+        0.1,
+        -0.22
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Foot.L",
+      "parent": "L1Knee.L",
+      "at": [
+        0.34,
+        0.02,
+        -0.33
+      ],
+      "tip": [
+        0.36,
+        0,
+        -0.35
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.02,
+        0.16,
+        -0.1
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Knee.L",
+      "parent": "L2Upper.L",
+      "at": [
+        0.04,
+        0.1,
+        -0.24
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Foot.L",
+      "parent": "L2Knee.L",
+      "at": [
+        0.05,
+        0.02,
+        -0.34
+      ],
+      "tip": [
+        0.06,
+        0,
+        -0.36
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L3Upper.L",
+      "parent": "Hips",
+      "at": [
+        -0.18,
+        0.16,
+        -0.1
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L3Knee.L",
+      "parent": "L3Upper.L",
+      "at": [
+        -0.26,
+        0.1,
+        -0.24
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L3Foot.L",
+      "parent": "L3Knee.L",
+      "at": [
+        -0.3,
+        0.02,
+        -0.33
+      ],
+      "tip": [
+        -0.32,
+        0,
+        -0.35
+      ],
+      "mirror": true
+    }
+  ],
+  "spine": [
+    "Hips",
+    "Back",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [],
+  "legs": [
+    {
+      "id": "leg1Left",
+      "chain": [
+        "L1Upper.L",
+        "L1Knee.L",
+        "L1Foot.L"
+      ],
+      "mirror": "leg1Right"
+    },
+    {
+      "id": "leg2Left",
+      "chain": [
+        "L2Upper.L",
+        "L2Knee.L",
+        "L2Foot.L"
+      ],
+      "mirror": "leg2Right"
+    },
+    {
+      "id": "leg3Left",
+      "chain": [
+        "L3Upper.L",
+        "L3Knee.L",
+        "L3Foot.L"
+      ],
+      "mirror": "leg3Right"
+    }
+  ],
+  "clips": [
+    "idle",
+    "walk",
+    "eat"
+  ],
+  "clipTweaks": {
+    "walk": {
+      "stride": 0.08,
+      "crouch": 0.06
+    }
+  }
+}

@@ -215,6 +215,8 @@ function triY(a, b, c, x, z) {
  * Letting quad() derive a frame per cell would visibly step the tile at every
  * seam once a cell is no longer planar. DESIGN.md §19.
  */
+export const SNOW_LIFT = 0.07
+
 function slopeSurface(o) {
   const {
     cx, cz, alongAxis, dirSign, alongHalf, runNominal, cHigh = 0,
@@ -483,7 +485,7 @@ function slopeSurface(o) {
   // Laid straight on the sheet, the wall tops millimetres under it print through
   // the white as dark lines. Which face is up depends on dirSign, so it is asked
   // of the winding.
-  const draw = (b, color, snow = false) => {
+  const draw = (b, color, snow = false, ridged = false) => {
     const lift = (p) => [p[0], p[1] + SNOW_LIFT, p[2]]
     const L = snow ? P.map((row) => row.map(lift)) : null
     const up = (() => {
@@ -507,7 +509,8 @@ function slopeSurface(o) {
     }
     if (!snow) return
     // The rim, walked round the sheet's boundary in one direction so every face
-    // turns outward.
+    // turns outward. None along a gable's ridge: both slopes' snow and covering
+    // already share that edge bit for bit, which seals it.
     const ring = []
     for (let i = 0; i < nu; i++) ring.push([0, i])
     for (let j = 0; j < nv; j++) ring.push([j, nu])
@@ -516,6 +519,7 @@ function slopeSurface(o) {
     for (let k = 0; k < ring.length; k++) {
       const [r0, s0] = ring[k]
       const [r1, s1] = ring[(k + 1) % ring.length]
+      if (ridged && r0 === nv && r1 === nv) continue
       const [p, p1, l1, l] = [P[r0][s0], P[r1][s1], L[r1][s1], L[r0][s0]]
       b.quad(...(up ? [p, p1, l1, l] : [p, l, l1, p1]), { layer: LAYER.SNOW })
     }
@@ -760,7 +764,7 @@ export function planLeanRoof(o) {
  * expensive place in the kit to buy an edge that is legible without it.
  */
 export function drawRoof(b, R, snow = false) {
-  for (const s of R.slopes) s.draw(b, R.color, snow)
+  for (const s of R.slopes) s.draw(b, R.color, snow, R.kind === 'gable')
   // The fringe is kept at detail 1, unlike every other ornament, precisely
   // BECAUSE it is silhouette: dropping it at the LOD1 boundary would pop the
   // outline of the roof at 60 m.

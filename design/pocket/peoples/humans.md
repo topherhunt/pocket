@@ -37,6 +37,27 @@ Brisk, square-shouldered, hands busy. They point, wave, shrug, cross arms, and s
 
 None. Humans speak the player's language, and Basic phrasebooks for the others are sold in their villages (bible §5).
 
+## NPC types
+
+Roles from `../quests/spine.md` (leader, sponsor, decoy) and bible §6 (eggs, slots). Look is region tint plus accoutrement; the loop is the clip they idle in.
+
+| Type | Job in the systems | Look, loop |
+|---|---|---|
+| Villager | Witnesses acts and carries news at walking speed (bible §5 Trust); a lonely one keeps an egg for free and may not give it back | regional dress; `human/work-*` by chore |
+| Tamer | Fights you on the road by the wild scorer, and the loser is looted (combat.md, Open questions) | creature charm at the belt; `human/stand-guard` |
+| Enchanter | Makes Pockets, adds slots, retunes your six, reads relics (bible §6). The first village's is the human **sponsor** | dark apron, lens on a cord; `human/bench` |
+| Guildmaster of enchanters | The human **leader**, in the largest port | the richest dress in the region; `human/stand` |
+| Alchemist | Identifies eggs and keeps them well for coin or a favour (bible §6) | stained apron; `human/bench` |
+| Creature handler | Reads your creatures' moods and says what helps (`../quests/opening.md`) | leather gauntlets; `human/crouch-tend` |
+| Innkeeper | Tells the legend of the Vault as a story; rooms; sells Basic phrasebooks of the nearest people (proposal) | apron; `human/wipe` |
+| Harbour reeve | The **decoy**: runs the port, buys drinks, has no standing with the guild | a chain of office; `human/talk` |
+| Fisher | Village life; buys and sells fish as food for creatures (proposal) | rolled sleeves, net; `human/haul` |
+| Wreck-picker | Salvages the shore and sells Builder relics to the enchanter (proposal) | hook and basket; `human/stoop` |
+| Caravan trader | Desert only: Advanced phrasebooks and goods from far biomes; a caravan's champion tamer is the desert apex's rival (`../quests/apex.md`) | head wrap, staff, ledger; `human/walk-laden` |
+| Stranded stranger | A human living among the **Mirefolk** as a paddock hand, who shows how the Patient treat outsiders (proposal) | swamp dress, mud tint; `human/haul` |
+
+The survivor and the hermit are characters, not types (deliverable 6, `../quests/shipmate.md`).
+
 ## Engine
 
 The human skeleton (about 22 joints, `../workstreams/peoples.md` deliverable 2) and the `human` clip set: idle, walk, run, talk, work loops per job, plus the four above. Bonewardens and Rememberers reuse the skeleton.

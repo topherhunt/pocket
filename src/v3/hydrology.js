@@ -330,7 +330,8 @@ function ringLake(body, elev, n, cell, half, pins) {
       if (next === undefined) throw new Error(`ringLake: a shore segment ends in the open at ${segs[at].to.x},${segs[at].to.z}`)
       at = next
     } while (at !== i)
-    const ring = spaced(simplifyRing(pts, tol, pinned), LAKES.spacing)
+    // Cut short of `spacing` by what the record's decimetre rounding can add to a segment, two endpoints 0.05 m off on each axis: a segment cut to exactly `spacing` ships up to 0.14 m over it.
+    const ring = spaced(simplifyRing(pts, tol, pinned), LAKES.spacing - 0.15)
     if (ring.length >= 6) rings.push(ring)
   }
   const outer = rings.filter((r) => ringArea(r) > 0)

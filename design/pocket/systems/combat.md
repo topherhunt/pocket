@@ -24,11 +24,12 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 | **Swap** | Recall your creature and send out another from your six |
 | **Item** | Use an item on your creature, or on a wild one (a potion given to a foe raises its Respect, TASKS) |
 | **Hold** | Do nothing. Recovers 20 Stamina and raises the foes' Respect |
+| **Tame** | Kneel and set the Pocket before a worn-down foe whose packmates are gone ([respect.md](respect.md), Taming) |
 | **Flee** | Recall every creature and run (below) |
 
-**Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it. The Respect doc sets the amounts.
+**Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
-**Resolution order:** Swap and Item first; then Moves and Holds, fastest Speed first across every creature on the field; then **slow** moves, fastest first among them; Flee last, so your creatures take the round's blows before going in. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act.
+**Resolution order:** Swap and Item first; then Moves and Holds, fastest Speed first across every creature on the field; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act.
 
 **Targets:** a move hits one foe, one ally, itself, or all foes. An all-foes move does 0.75x to each. When a move's foe is spent before the move lands, it goes to another standing foe on the seeded roll; an ally-targeted move with its ally gone fails.
 
@@ -87,7 +88,7 @@ Because the wild scorer plays as well as it cheaply can, how often it picks a mo
 ## How a fight ends
 
 - **Every wild creature is spent, tamed or fled.** A **fear** move against a foe below a quarter of its HP makes it break and run.
-- **Taming:** with a wild creature worn down and its packmates gone, you kneel and set the Pocket in front of it (Respect doc).
+- **Taming:** the Tame action succeeds, or fails and the creature hits you and runs ([respect.md](respect.md)).
 - **Your creatures are spent:** send others from your six, up to the wild count. If none are left, the wild ones turn on you.
 - **Flee** (below).
 

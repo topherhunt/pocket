@@ -1,0 +1,95 @@
+{
+  "id": "rootcrawler",
+  "plan": "insect",
+  "joints": [
+    { "name": "Hips", "parent": null, "at": [-0.05, 0.12, 0] },
+    { "name": "Chest", "parent": "Hips", "at": [0.15, 0.13, 0] },
+    { "name": "Neck", "parent": "Chest", "at": [0.3, 0.24, 0] },
+    { "name": "Head", "parent": "Neck", "at": [0.38, 0.32, 0], "tip": [0.46, 0.34, 0] },
+    { "name": "Tail1", "parent": "Hips", "at": [-0.25, 0.1, 0] },
+    { "name": "Tail2", "parent": "Tail1", "at": [-0.42, 0.07, 0], "tip": [-0.5, 0.06, 0] },
+    { "name": "Hip1.L", "parent": "Chest", "at": [0.22, 0.13, -0.08], "mirror": true },
+    { "name": "Knee1.L", "parent": "Hip1.L", "at": [0.22, 0.2, -0.24], "mirror": true },
+    { "name": "Foot1.L", "parent": "Knee1.L", "at": [0.22, 0.0, -0.36], "tip": [0.22, 0.0, -0.42], "mirror": true },
+    { "name": "Hip2.L", "parent": "Hips", "at": [0.02, 0.12, -0.08], "mirror": true },
+    { "name": "Knee2.L", "parent": "Hip2.L", "at": [0.02, 0.2, -0.24], "mirror": true },
+    { "name": "Foot2.L", "parent": "Knee2.L", "at": [0.02, 0.0, -0.36], "tip": [0.02, 0.0, -0.42], "mirror": true },
+    { "name": "Hip3.L", "parent": "Hips", "at": [-0.18, 0.12, -0.08], "mirror": true },
+    { "name": "Knee3.L", "parent": "Hip3.L", "at": [-0.18, 0.2, -0.24], "mirror": true },
+    { "name": "Foot3.L", "parent": "Knee3.L", "at": [-0.18, 0.0, -0.36], "tip": [-0.18, 0.0, -0.42], "mirror": true },
+    { "name": "Rider4.L", "parent": "Hips", "at": [0.1, 0.12, -0.1], "tip": [0.1, 0.03, -0.36], "mirror": true },
+    { "name": "Rider5.L", "parent": "Tail1", "at": [-0.36, 0.1, -0.09], "tip": [-0.36, 0.03, -0.34], "mirror": true },
+    { "name": "Rider6.L", "parent": "Tail2", "at": [-0.46, 0.07, -0.07], "tip": [-0.46, 0.02, -0.3], "mirror": true }
+  ],
+  "spine": ["Hips", "Chest"],
+  "head": ["Neck", "Head"],
+  "tail": ["Tail1", "Tail2"],
+  "legs": [
+    { "id": "leg1Left", "chain": ["Hip1.L", "Knee1.L", "Foot1.L"], "mirror": "leg1Right" },
+    { "id": "leg2Left", "chain": ["Hip2.L", "Knee2.L", "Foot2.L"], "mirror": "leg2Right" },
+    { "id": "leg3Left", "chain": ["Hip3.L", "Knee3.L", "Foot3.L"], "mirror": "leg3Right" }
+  ],
+  "clips": ["idle", "walk", "run", "eat", "lie"],
+  "extraClips": {
+    "lie": {
+      "kind": "pose",
+      "note": "Rootcrawler lies down: the quadruped lie with every root.lift scaled to its 0.12 m hip (about a fifth of a deer's), so the body settles onto the forest floor instead of through it. Its three leg pairs take the front and hind roles of the quadruped lie: the front two fold under, the rear pair steps out.",
+      "samples": 52,
+      "limits": { "hipLimit": 1.6, "fold": 2.9, "give": false },
+      "keys": [
+        { "t": 0.0, "pose": { "tail": { "pitch": 0.9 } } },
+        { "t": 0.8, "pose": {
+          "root": { "lift": -0.03, "pitch": 0.15 },
+          "head": { "pitch": 0.25 },
+          "tail": { "pitch": 1.1 },
+          "legs": {
+            "leg1Left": { "under": 1, "fore": -0.1, "lift": 0.05 }, "leg1Right": { "under": 1, "fore": -0.1, "lift": 0.05 },
+            "leg2Left": { "under": 1, "fore": -0.1, "lift": 0.05 }, "leg2Right": { "under": 1, "fore": -0.1, "lift": 0.05 },
+            "leg3Left": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }, "leg3Right": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }
+          }
+        } },
+        { "t": 1.8, "pose": {
+          "root": { "lift": -0.08 },
+          "spine": { "pitch": 0.05 },
+          "head": { "pitch": 0.2 },
+          "tail": { "pitch": 1.5, "yaw": 0.7 },
+          "legs": {
+            "leg1Left": { "under": 1, "fore": -0.18, "lift": 0.01 }, "leg1Right": { "under": 1, "fore": -0.18, "lift": 0.01 },
+            "leg2Left": { "under": 1, "fore": -0.18, "lift": 0.01 }, "leg2Right": { "under": 1, "fore": -0.18, "lift": 0.01 },
+            "leg3Left": { "fore": 0.3, "lat": 0.12, "ground": 1 }, "leg3Right": { "fore": 0.3, "lat": -0.12, "ground": 1 }
+          }
+        } },
+        { "t": 3.6, "pose": {
+          "root": { "lift": -0.08 },
+          "spine": { "pitch": 0.05 },
+          "head": { "pitch": 0.2 },
+          "tail": { "pitch": 1.5, "yaw": 0.7 },
+          "legs": {
+            "leg1Left": { "under": 1, "fore": -0.18, "lift": 0.01 }, "leg1Right": { "under": 1, "fore": -0.18, "lift": 0.01 },
+            "leg2Left": { "under": 1, "fore": -0.18, "lift": 0.01 }, "leg2Right": { "under": 1, "fore": -0.18, "lift": 0.01 },
+            "leg3Left": { "fore": 0.3, "lat": 0.12, "ground": 1 }, "leg3Right": { "fore": 0.3, "lat": -0.12, "ground": 1 }
+          }
+        } },
+        { "t": 4.5, "pose": {
+          "root": { "lift": -0.03, "pitch": 0.15 },
+          "head": { "pitch": 0.25 },
+          "tail": { "pitch": 1.1 },
+          "legs": {
+            "leg1Left": { "under": 1, "fore": -0.1, "lift": 0.05 }, "leg1Right": { "under": 1, "fore": -0.1, "lift": 0.05 },
+            "leg2Left": { "under": 1, "fore": -0.1, "lift": 0.05 }, "leg2Right": { "under": 1, "fore": -0.1, "lift": 0.05 },
+            "leg3Left": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }, "leg3Right": { "fore": 0.08, "lift": 0.02, "ground": 0.3 }
+          }
+        } },
+        { "t": 5.2, "pose": { "tail": { "pitch": 0.9 } } }
+      ]
+    }
+  },
+  "frame": {
+    "yaw": 130,
+    "shift": [
+      0.0705,
+      0.2948,
+      0.0532
+    ]
+  }
+}

@@ -3,7 +3,7 @@
  *
  *   node tools/creatures/rig-kit.mjs <command> <id> [flags]
  *
- *   frame  <id> [--write] [--flip]   find the mirror plane; --write stores frame.yaw in rigs/<id>.json, --flip turns it 180
+ *   frame  <id> [--write] [--flip] [--near deg]   find the mirror plane; --write stores frame.yaw in rigs/<id>.json, --flip turns it 180, --near searches only within 20 of deg
  *   probe  <id>                      numbers in the canonical frame: bbox, side profile, horizontal slices
  *   trace  <id> --from x,y,z --to x,y,z [--n 5]   joint positions along the body tube between two surface points
  *   view   <id> [--bones] [--views side,top,front]  Blender renders with a grid, and the skeleton when --bones
@@ -116,8 +116,11 @@ function mirrorScore(pts, all, cell) {
   return total / pts.length
 }
 
-/** The yaw and shift that best put the mesh's mirror plane on z=0 with its long axis on x. Which end is the head is the caller's call. */
-function findFrame(id) {
+/**
+ * The yaw and shift that best put the mesh's mirror plane on z=0 with its long axis on x. Which end is the head is the caller's call.
+ * A short, narrow body can mirror better front-to-back than left-to-right (dapplekit); `near` pins the search to the right plane.
+ */
+function findFrame(id, near = null) {
   const { P, I } = loadPositions(tierFiles(id)[0].file)
   const { V, T } = weld(P, I)
   const pts = V.filter((_, i) => i % Math.max(1, Math.floor(V.length / 1500)) === 0)
@@ -135,7 +138,8 @@ function findFrame(id) {
   }
   const score = (yaw, dz = 0) => mirrorScore(placed(pts, yaw, dz), placed(surface, yaw, dz), size / 25)
   let best = { yaw: 0, s: Infinity, dz: 0 }
-  for (let yaw = 0; yaw < 180; yaw += 4) { const s = score(yaw); if (s < best.s) best = { yaw, s, dz: 0 } }
+  const [from, to] = near == null ? [0, 180] : [near - 20, near + 20]
+  for (let yaw = from; yaw < to; yaw += 4) { const s = score(yaw); if (s < best.s) best = { yaw, s, dz: 0 } }
   for (let yaw = best.yaw - 4; yaw <= best.yaw + 4; yaw += 0.5) {
     for (let dz = -0.04 * size; dz <= 0.04 * size; dz += 0.01 * size) {
       const s = score(yaw, dz)
@@ -565,7 +569,7 @@ function main() {
   const vec = (n) => val(n).split(',').map(Number)
   if (!cmd || !id) { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0]); process.exit(1) }
   if (cmd === 'frame') {
-    const found = findFrame(id)
+    const found = findFrame(id, rest.includes('--near') ? Number(val('near')) : null)
     if (flag('flip')) { found.yaw = r4((found.yaw + 180) % 360); found.shift = [-found.shift[0], found.shift[1], -found.shift[2]] }
     console.log(`${id}: yaw ${found.yaw}, shift ${found.shift.join(',')}, mirror misfit ${found.symmetry} (mean mirror gap as a fraction of size: ~0.03 is a normal lumpy mesh, above ~0.06 suspect the plane)`)
     if (flag('write')) {

@@ -2,7 +2,7 @@
 #
 #   blender --background --factory-startup --python tools/mesh/remesh.py -- \
 #     --in dense.glb --out-prefix out/x --tiers 2000,1000,500 [--tex 512] [--seal-res 128,96,64,48]
-#     [--ray m] [--cage m] [--focus z>0.85:4]
+#     [--ray m [--ray-far m]] [--cage m] [--focus z>0.85:4]
 #
 # Writes <out-prefix>-<tris>.glb per tier and prints one `remesh: {json}` line
 # per tier. Design: design/43-remesh.md.
@@ -38,7 +38,9 @@ def args():
     p.add_argument('--min-part', type=float, default=0.002)
     p.add_argument('--close', type=int, default=2, help='voxels; leaks up to twice this are shut')
     p.add_argument('--ray', type=float, help='bake max ray distance in metres; default 0.08 x the longest side')
+    p.add_argument('--ray-far', type=float, help='metres; texels the --ray bake missed take this longer bake')
     p.add_argument('--cage', type=float, help='bake cage extrusion in metres; default 0.03 x the longest side')
+    p.add_argument('--normals', default='smooth', help='smooth | weighted | transfer | angle:<deg>')
     p.add_argument('--focus', help='<axis><op><fraction>:<strength>, e.g. z>0.85:4 -- collapse spares that slab of the bbox')
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
@@ -347,7 +349,8 @@ def principled(mat):
 
 def emit_pass(dense, socket_name):
     # Cycles cannot bake an arbitrary BSDF input, so each pass reroutes what
-    # feeds that input into an Emission shader and bakes EMIT.
+    # feeds that input into an Emission shader and bakes EMIT. With no socket
+    # it emits white, so the bake is a mask of the texels whose ray hit.
     restore = []
     for slot in dense.material_slots:
         mat = slot.material
@@ -356,8 +359,10 @@ def emit_pass(dense, socket_name):
         out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL' and n.is_active_output)
         old = out.inputs['Surface'].links[0].from_socket if out.inputs['Surface'].links else None
         emit = nt.nodes.new('ShaderNodeEmission')
-        src = bsdf.inputs[socket_name]
-        if src.links:
+        src = bsdf.inputs[socket_name] if socket_name else None
+        if src is None:
+            emit.inputs['Color'].default_value = (1, 1, 1, 1)
+        elif src.links:
             nt.links.new(src.links[0].from_socket, emit.inputs['Color'])
         else:
             v = src.default_value
@@ -403,9 +408,27 @@ def new_image(name, px, color):
     return img
 
 
-def bake_tier(dense, low, px, cage, ray):
+def baked(dense, low, name, px, socket_name, cage, ray):
+    img = new_image(name, px, socket_name is not None)
+    restore = emit_pass(dense, socket_name)
+    try:
+        bake(dense, low, img, cage, ray)
+    finally:
+        unroute(restore)
+    return img
+
+
+def pixels(img):
+    a = np.empty(len(img.pixels), np.float32)
+    img.pixels.foreach_get(a)
+    return a.reshape(-1, 4)
+
+
+def bake_tier(dense, low, px, cage, ray, far):
     # A ray longer than the gap between two dense surfaces (chin and throat)
-    # bakes the far one's colour onto the near one.
+    # bakes the far one's colour onto the near one; a short one misses where
+    # the low surface sits far from the dense (flat chest). With `far`, texels
+    # the short ray missed take the long ray's colour.
     size = max(dense.dimensions)
     cage = 0.03 * size if cage is None else cage
     ray = 0.08 * size if ray is None else ray
@@ -414,12 +437,14 @@ def bake_tier(dense, low, px, cage, ray):
     low.data.materials.clear()
     low.data.materials.append(mat)
     # Colour only: a creature's gloss is one flat roughness (tools/creatures/gloss.json), set at rig time.
-    color = new_image(f'{low.name}-color', px, True)
-    restore = emit_pass(dense, 'Base Color')
-    try:
-        bake(dense, low, color, cage, ray)
-    finally:
-        unroute(restore)
+    color = baked(dense, low, f'{low.name}-color', px, 'Base Color', cage, ray)
+    missed = 0.0
+    if far is not None:
+        hit = pixels(baked(dense, low, f'{low.name}-hit', px, None, cage, ray))[:, :1] > 0.5
+        far_hit = pixels(baked(dense, low, f'{low.name}-farhit', px, None, cage, far))[:, :1] > 0.5
+        near, fallback = pixels(color), pixels(baked(dense, low, f'{low.name}-far', px, 'Base Color', cage, far))
+        color.pixels.foreach_set(np.where(hit, near, fallback).ravel())
+        missed = round(float((far_hit & ~hit).sum() / max(1, far_hit.sum())), 3)
     bsdf = principled(mat)
     col = mat.node_tree.nodes.new('ShaderNodeTexImage')
     col.image = color
@@ -427,6 +452,29 @@ def bake_tier(dense, low, px, cage, ray):
     bsdf.inputs['Metallic'].default_value = 0.0
     bsdf.inputs['Roughness'].default_value = 1.0
     color.pack()
+    return missed
+
+
+def set_normals(low, dense, mode):
+    # A big collapsed face can tilt off the surface it stands for and light as
+    # a bright streak (the brow-to-nose line on a person). `transfer` copies
+    # the dense mesh's interpolated normals onto each corner, so the low mesh
+    # shades like the dense one; `weighted` weights by face area; `angle:N`
+    # splits edges sharper than N degrees.
+    activate(low)
+    if mode == 'transfer':
+        mod = low.modifiers.new('dt', 'DATA_TRANSFER')
+        mod.object = dense
+        mod.use_loop_data = True
+        mod.data_types_loops = {'CUSTOM_NORMAL'}
+        mod.loop_mapping = 'POLYINTERP_NEAREST'
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    elif mode == 'weighted':
+        mod = low.modifiers.new('wn', 'WEIGHTED_NORMAL')
+        mod.mode = 'FACE_AREA'
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    elif mode.startswith('angle:'):
+        bpy.ops.object.shade_smooth_by_angle(angle=np.radians(float(mode[6:])))
 
 
 def export(low, path):
@@ -438,6 +486,8 @@ def export(low, path):
 def main():
     a = args()
     focus = parse_focus(a.focus) if a.focus else None
+    if not re.fullmatch(r'smooth|weighted|transfer|angle:[0-9.]+', a.normals):
+        raise SystemExit(f'remesh: bad --normals "{a.normals}"; want smooth, weighted, transfer or angle:<deg>')
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
@@ -483,11 +533,13 @@ def main():
         # the sealed surface's even-sized faces' share is the density gain there.
         gain = {'focusGain': round(focus_share(low, focus) / focus_share(sealed_at(res), focus), 2)} if focus else {}
         uv = unwrap(low, a.tex, a.padding)
-        bake_tier(dense, low, a.tex, a.cage, a.ray)
+        far_share = bake_tier(dense, low, a.tex, a.cage, a.ray, a.ray_far)
+        far = {'farShare': far_share} if a.ray_far is not None else {}
         out = f'{a.out_prefix}-{tris}.glb'
+        set_normals(low, dense, a.normals)
         export(low, out)
         print('remesh: ' + json.dumps({'stage': 'tier', 'targetTris': tris, 'tris': got, 'sealRes': res, 'selfIntersections': crossings,
-                                        'tried': tried, **gain, 'tex': a.tex, **uv, 'file': out, 'seconds': round(time.time() - t1, 1)}), flush=True)
+                                        'tried': tried, **gain, **far,'tex': a.tex, **uv, 'file': out, 'seconds': round(time.time() - t1, 1)}), flush=True)
     print('remesh: ' + json.dumps({'stage': 'done', 'seconds': round(time.time() - t0, 1)}), flush=True)
 
 

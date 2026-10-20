@@ -11,7 +11,7 @@
 Deliverables 1-5 are design worked through with Topher: propose the options with their consequences, let him decide, and write down what he decided. Roster v0 (`../creatures/roster.md`) is enough to test the rules against; they don't wait for v1.
 
 1. **Rules doc:** turn order, moves (each creature's world-use move doubles as a battle move or doesn't), the element chart from §3 as data, damage, fleeing, the 50 HP cap when wild creatures attack you directly. **Decided:** [../systems/combat.md](../systems/combat.md), including packs and the wild AI; the chart is `src/pocket/elements.js` (gate `scripts/check-pocket-elements.mjs`).
-2. **Respect** (0-100 per creature): what raises and lowers it, what it gates (taming, obedience in battle, bonded evolution).
+2. **Respect** (0-100 per creature): what raises and lowers it, what it gates (taming, obedience in battle, bonded evolution). **Decided:** [../systems/respect.md](../systems/respect.md); rules in `src/pocket/respect.js` (gate `scripts/check-pocket-respect.mjs`).
 3. **The Pocket and the Fold** (§6 The Pocket's room): sealing; slots that cap taming, starting at one; the enchanter's rising price per slot (TASKS: 10 GP, each 5% dearer, at most 5 per town's enchanter); tuning to six and retuning in town.
 4. **Evolution:** level plus one world condition (§6 proposal).
 5. **Eggs:** parent reactions (Hunt, Shadow, Rage, Siege, Grief, Indifference), caretakers and their tendencies, swaps, imprinting (§6). The caretaker choice needs trust-languages' event log.

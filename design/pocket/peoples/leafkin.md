@@ -31,6 +31,16 @@ Fear is their stance toward the Pocket ("the Pocket is a drowning", bible §5), 
 
 Bark-scratch dots and hooks, like grub trails under bark, in moss green. Written by scratching wood, so it is found on roots and lintels near their hollows.
 
+## NPC types
+
+| Type | Job in the systems | Look, loop |
+|---|---|---|
+| Forager | Ambient life and witnesses; trades mushrooms for shiny things. The loudest forager is the **decoy** (`../quests/spine.md`) | leaf tunic, basket; `leafkin/gather` |
+| Elder | The **leader** of the great glade; invites you to the Tearing song once the ring is healthy | moss cowl, lichen beard, staff of charms; `leafkin/sit` |
+| Mushroom priest | Keeps the mushroom ring and sings the Tearing song, the Leafkin's true piece | red-cap hat and pauldrons; `leafkin/tend-ring` |
+| Trickster | Pranks you; take it well and they become the **sponsor**, the elder's grandchild. A trickster may swap an egg for a changeling (bible §6) | grin, a spoon on the belt; `leafkin/sneak` |
+| Stranded stranger | A Leafkin living in a forest-coast human village, half pet and half thief, teaching their tongue (proposal) | the same look, grubbier; `leafkin/sit` |
+
 ## Engine
 
 Their own skeleton and clips from §30. New clips needed: `leafkin/gift`, `leafkin/stamp`, `leafkin/keen`. No new mesh.

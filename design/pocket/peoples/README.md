@@ -1,6 +1,6 @@
 # Peoples: one sheet each
 
-Each sheet gives a people's body and scale, dress by biome, what they carry, how they move, how they show anger, welcome and grief, their glyph script, and what the engine needs. Lore, stance and settlements are bible §5; the sheets cite it rather than restate it. Concept art: `../art/peoples/`. Anything marked **(proposal)** has not been seen by Topher.
+Each sheet gives a people's body and scale, dress by biome, what they carry, how they move, how they show anger, welcome and grief, their glyph script, their NPC types with each one's job in the systems, and what the engine needs. Lore, stance and settlements are bible §5; the sheets cite it rather than restate it. Concept art: `../art/peoples/`. Anything marked **(proposal)** has not been seen by Topher.
 
 - [Humans](humans.md)
 - [Leafkin](leafkin.md)

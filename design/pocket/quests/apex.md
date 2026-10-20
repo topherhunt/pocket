@@ -1,6 +1,6 @@
 # The six apex quests
 
-**(proposal)** One per surface biome: the warden-descendants the Vault's door needs (bible §4, §7; species from `../creatures/roster.md`). Each is tamed differently, each collides with a people's stance, and none is won by fighting alone. Every apex needs a free slot (bible §6), so six apexes is also six slots bought from alchemists.
+**(proposal)** One per surface biome: the warden-descendants the Vault's door needs (bible §4, §7; species from `../creatures/roster.md`). Each is tamed differently, each collides with a people's stance, and none is won by fighting alone. Every apex needs a free slot (bible §6), so six apexes is also six slots bought from enchanters.
 
 | Biome | Apex | How it's won | Whose stance it collides with |
 |---|---|---|---|
@@ -53,4 +53,4 @@ With consent, **the Bonewardens lead you to it in procession**, singing, with fl
 
 ## Bringing them to the door
 
-The door needs all six **present**, out of the Pocket, at once. That means a Pocket tuned to exactly the six apexes (bible §6: retuning needs an alchemist in a town), the long climb from the last town to the summit with only those six to fight with, two of them walking unsealed, and the Windsworn and Bonewarden processions arriving on their own schedules. The walk up is the last test of everything you've learned about travel on the island.
+The door needs all six **present**, out of the Pocket, at once. That means a Pocket tuned to exactly the six apexes (bible §6: retuning needs an enchanter in a town), the long climb from the last town to the summit with only those six to fight with, two of them walking unsealed, and the Windsworn and Bonewarden processions arriving on their own schedules. The walk up is the last test of everything you've learned about travel on the island.

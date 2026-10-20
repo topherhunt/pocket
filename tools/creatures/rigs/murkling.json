@@ -1,0 +1,129 @@
+{
+  "id": "murkling",
+  "plan": "fish",
+  "joints": [
+    {
+      "name": "Gills",
+      "parent": null,
+      "at": [
+        0.22,
+        0.17,
+        0
+      ]
+    },
+    {
+      "name": "Snout",
+      "parent": "Gills",
+      "at": [
+        0.38,
+        0.12,
+        0
+      ],
+      "tip": [
+        0.47,
+        0.1,
+        0
+      ]
+    },
+    {
+      "name": "Body1",
+      "parent": "Gills",
+      "at": [
+        0.06,
+        0.18,
+        0
+      ]
+    },
+    {
+      "name": "Body2",
+      "parent": "Body1",
+      "at": [
+        -0.08,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Body3",
+      "parent": "Body2",
+      "at": [
+        -0.22,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Body3",
+      "at": [
+        -0.34,
+        0.19,
+        0
+      ]
+    },
+    {
+      "name": "TailFin",
+      "parent": "Tail1",
+      "at": [
+        -0.42,
+        0.18,
+        0
+      ],
+      "tip": [
+        -0.5,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "PecFin.L",
+      "parent": "Gills",
+      "at": [
+        0.2,
+        0.12,
+        -0.1
+      ],
+      "tip": [
+        0.14,
+        0.1,
+        -0.28
+      ],
+      "mirror": true
+    }
+  ],
+  "clips": [
+    "idle",
+    "swim",
+    "dart"
+  ],
+  "frame": {
+    "yaw": 89.5,
+    "shift": [
+      -0.0002,
+      0.179,
+      -0.047
+    ]
+  },
+  "head": [
+    "Snout"
+  ],
+  "spine": [],
+  "tail": [
+    "Body1",
+    "Body2",
+    "Body3",
+    "Tail1",
+    "TailFin"
+  ],
+  "legs": [],
+  "wings": [
+    {
+      "id": "finLeft",
+      "side": 1,
+      "chain": [
+        "PecFin.L"
+      ],
+      "mirror": "finRight"
+    }
+  ]
+}

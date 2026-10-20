@@ -3,30 +3,556 @@
   "plan": "quadruped",
   "frame": {
     "yaw": 89.5,
-    "shift": [-0.0029, 0.4033, 0.0034]
+    "shift": [
+      -0.0029,
+      0.4033,
+      0.0034
+    ]
   },
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.22, 0.46, 0] },
-    { "name": "Back", "parent": "Hips", "at": [-0.05, 0.48, 0] },
-    { "name": "Chest", "parent": "Back", "at": [0.12, 0.48, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.25, 0.55, 0] },
-    { "name": "Neck2", "parent": "Neck", "at": [0.31, 0.61, 0] },
-    { "name": "Head", "parent": "Neck2", "at": [0.37, 0.56, 0], "tip": [0.46, 0.50, 0] },
-    { "name": "Tail1", "parent": "Hips", "at": [-0.42, 0.50, 0] },
-    { "name": "Tail2", "parent": "Tail1", "at": [-0.46, 0.42, 0], "tip": [-0.48, 0.35, 0] },
-    { "name": "FrontUpper.L", "parent": "Chest", "at": [0.14, 0.32, -0.13], "mirror": true },
-    { "name": "FrontKnee.L", "parent": "FrontUpper.L", "at": [0.14, 0.16, -0.13], "mirror": true },
-    { "name": "FrontFoot.L", "parent": "FrontKnee.L", "at": [0.15, 0.03, -0.13], "tip": [0.19, 0.0, -0.13], "mirror": true },
-    { "name": "HindUpper.L", "parent": "Hips", "at": [-0.34, 0.32, -0.12], "mirror": true },
-    { "name": "HindKnee.L", "parent": "HindUpper.L", "at": [-0.35, 0.16, -0.12], "mirror": true },
-    { "name": "HindFoot.L", "parent": "HindKnee.L", "at": [-0.36, 0.03, -0.12], "tip": [-0.39, 0.0, -0.12], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.22,
+        0.46,
+        0
+      ]
+    },
+    {
+      "name": "Back",
+      "parent": "Hips",
+      "at": [
+        -0.05,
+        0.48,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Back",
+      "at": [
+        0.12,
+        0.48,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.25,
+        0.55,
+        0
+      ]
+    },
+    {
+      "name": "Neck2",
+      "parent": "Neck",
+      "at": [
+        0.31,
+        0.61,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck2",
+      "at": [
+        0.37,
+        0.56,
+        0
+      ],
+      "tip": [
+        0.46,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.42,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.46,
+        0.42,
+        0
+      ],
+      "tip": [
+        -0.48,
+        0.35,
+        0
+      ]
+    },
+    {
+      "name": "FrontUpper.L",
+      "parent": "Chest",
+      "at": [
+        0.14,
+        0.32,
+        -0.13
+      ],
+      "mirror": true
+    },
+    {
+      "name": "FrontKnee.L",
+      "parent": "FrontUpper.L",
+      "at": [
+        0.14,
+        0.16,
+        -0.13
+      ],
+      "mirror": true
+    },
+    {
+      "name": "FrontFoot.L",
+      "parent": "FrontKnee.L",
+      "at": [
+        0.15,
+        0.03,
+        -0.13
+      ],
+      "tip": [
+        0.19,
+        0,
+        -0.13
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindUpper.L",
+      "parent": "Hips",
+      "at": [
+        -0.34,
+        0.32,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindKnee.L",
+      "parent": "HindUpper.L",
+      "at": [
+        -0.35,
+        0.16,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindFoot.L",
+      "parent": "HindKnee.L",
+      "at": [
+        -0.36,
+        0.03,
+        -0.12
+      ],
+      "tip": [
+        -0.39,
+        0,
+        -0.12
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Back", "Chest"],
-  "head": ["Neck", "Neck2", "Head"],
-  "tail": ["Tail1", "Tail2"],
+  "spine": [
+    "Hips",
+    "Back",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Neck2",
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
   "legs": [
-    { "id": "frontLeft", "chain": ["FrontUpper.L", "FrontKnee.L", "FrontFoot.L"], "mirror": "frontRight" },
-    { "id": "hindLeft", "chain": ["HindUpper.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
+    {
+      "id": "frontLeft",
+      "chain": [
+        "FrontUpper.L",
+        "FrontKnee.L",
+        "FrontFoot.L"
+      ],
+      "mirror": "frontRight"
+    },
+    {
+      "id": "hindLeft",
+      "chain": [
+        "HindUpper.L",
+        "HindKnee.L",
+        "HindFoot.L"
+      ],
+      "mirror": "hindRight"
+    }
   ],
-  "clips": ["idle", "walk", "run", "alert", "eat-down", "eat-loop", "eat-up"]
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "alert",
+    "eat-down",
+    "eat-loop",
+    "eat-up"
+  ],
+  "clipTweaks": {
+    "walk": {
+      "stride": 0.4,
+      "crouch": 0.08
+    },
+    "run": {
+      "stride": 0.4,
+      "crouch": 0.08
+    },
+    "alert": {
+      "crouch": 0.05
+    }
+  },
+  "extraClips": {
+    "eat-down": {
+      "kind": "pose",
+      "note": "Lift scaled to 0.75 of the library so the body clears the ground under the short legs.",
+      "loops": false,
+      "chainsTo": "eat-loop",
+      "samples": 20,
+      "duration": 0.85,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.1
+            }
+          }
+        },
+        {
+          "t": 0.45,
+          "pose": {
+            "root": {
+              "lift": -0.009
+            },
+            "spine": {
+              "pitch": 0.1
+            },
+            "head": {
+              "pitch": 0.95
+            },
+            "tail": {
+              "pitch": 0.12
+            }
+          }
+        },
+        {
+          "t": 0.85,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        }
+      ]
+    },
+    "eat-loop": {
+      "kind": "pose",
+      "note": "Lift scaled to 0.75 of the library so the body clears the ground under the short legs.",
+      "chainsTo": "eat-up",
+      "samples": 44,
+      "duration": 3.6,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.3,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.6,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 0.9,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 1.2,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 1.5,
+          "pose": {
+            "root": {
+              "lift": -0.015,
+              "fore": -0.02
+            },
+            "spine": {
+              "pitch": 0.18
+            },
+            "head": {
+              "pitch": 0.92,
+              "yaw": -0.02
+            },
+            "tail": {
+              "pitch": 0.24
+            }
+          }
+        },
+        {
+          "t": 1.95,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.38
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 2.25,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 2.55,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 2.85,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.42,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 3.15,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.31,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        }
+      ]
+    },
+    "eat-up": {
+      "kind": "pose",
+      "note": "Lift scaled to 0.75 of the library so the body clears the ground under the short legs.",
+      "loops": false,
+      "samples": 18,
+      "duration": 0.7,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.022
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.35
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.35,
+          "pose": {
+            "root": {
+              "lift": -0.011
+            },
+            "spine": {
+              "pitch": 0.12
+            },
+            "head": {
+              "pitch": 0.45
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.7,
+          "pose": {
+            "tail": {
+              "pitch": 0.1
+            }
+          }
+        }
+      ]
+    }
+  }
 }

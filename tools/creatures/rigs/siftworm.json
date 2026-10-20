@@ -1,0 +1,161 @@
+{
+  "id": "siftworm",
+  "plan": "serpent",
+  "joints": [
+    {
+      "name": "Neck",
+      "parent": null,
+      "at": [
+        0.42,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.52,
+        0.17,
+        0
+      ],
+      "tip": [
+        0.6,
+        0.15,
+        0
+      ]
+    },
+    {
+      "name": "Body1",
+      "parent": "Neck",
+      "at": [
+        0.2,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Body2",
+      "parent": "Body1",
+      "at": [
+        0,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Body3",
+      "parent": "Body2",
+      "at": [
+        -0.2,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Body4",
+      "parent": "Body3",
+      "at": [
+        -0.4,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Body4",
+      "at": [
+        -0.58,
+        0.2,
+        0
+      ],
+      "tip": [
+        -0.64,
+        0.2,
+        0
+      ]
+    },
+    {
+      "name": "ClawFront.R",
+      "parent": "Neck",
+      "at": [
+        0.5,
+        0.07,
+        0.19
+      ],
+      "tip": [
+        0.56,
+        0.02,
+        0.19
+      ]
+    },
+    {
+      "name": "ClawFront.L",
+      "parent": "Neck",
+      "at": [
+        0.5,
+        0.06,
+        -0.2
+      ],
+      "tip": [
+        0.52,
+        0,
+        -0.2
+      ]
+    },
+    {
+      "name": "ClawMid.R",
+      "parent": "Neck",
+      "at": [
+        0.36,
+        0.08,
+        0.25
+      ],
+      "tip": [
+        0.4,
+        0.02,
+        0.25
+      ]
+    },
+    {
+      "name": "ClawMid.L",
+      "parent": "Neck",
+      "at": [
+        0.36,
+        0.08,
+        -0.25
+      ],
+      "tip": [
+        0.4,
+        0.02,
+        -0.25
+      ]
+    }
+  ],
+  "clips": [
+    "idle",
+    "slither",
+    "strike"
+  ],
+  "frame": {
+    "yaw": 132.5,
+    "shift": [
+      0.0562,
+      0.1636,
+      0.0039
+    ]
+  },
+  "spine": [],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [
+    "Body1",
+    "Body2",
+    "Body3",
+    "Body4",
+    "Tail1"
+  ],
+  "legs": []
+}

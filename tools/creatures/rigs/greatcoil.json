@@ -1,0 +1,37 @@
+{
+  "id": "greatcoil",
+  "plan": "serpent",
+  "joints": [
+    { "name": "Neck", "parent": null, "at": [0.12, 0.44, 0.0] },
+    { "name": "Head", "parent": "Neck", "at": [0.24, 0.72, 0.0], "tip": [0.34, 0.69, 0.0] },
+    { "name": "Body1", "parent": "Neck", "at": [-0.04, 0.46, 0.0] },
+    { "name": "Body2", "parent": "Body1", "at": [-0.14, 0.41, -0.02] },
+    { "name": "Body3", "parent": "Body2", "at": [-0.19, 0.22, 0.0] },
+    { "name": "Body4", "parent": "Body3", "at": [-0.28, 0.11, 0.02] },
+    { "name": "Tail1", "parent": "Body4", "at": [-0.4, 0.1, 0.05], "tip": [-0.46, 0.09, 0.06] }
+  ],
+  "clips": ["idle", "slither", "strike"],
+  "frame": {
+    "yaw": 91.5,
+    "shift": [-0.0001, 0.4768, 0.0035]
+  },
+  "spine": [],
+  "head": ["Head"],
+  "tail": ["Body1", "Body2", "Body3", "Body4", "Tail1"],
+  "legs": [],
+  "extraClips": {
+    "strike": {
+      "kind": "pose",
+      "note": "Greatcoil strikes from its coil: root pitch swings the coil through the ground, so the strike is a head cock and a forward lunge.",
+      "samples": 40,
+      "keys": [
+        { "t": 0, "pose": {} },
+        { "t": 0.5, "pose": { "root": { "lift": 0.03, "fore": -0.04 }, "head": { "pitch": -0.35 } } },
+        { "t": 0.75, "pose": { "root": { "lift": 0.04, "fore": -0.06 }, "head": { "pitch": -0.45 } } },
+        { "t": 0.9, "pose": { "root": { "fore": 0.1, "lift": 0.01 }, "head": { "pitch": 0.4 } } },
+        { "t": 1.4, "pose": { "root": { "lift": 0.02 }, "head": { "pitch": 0.1 } } },
+        { "t": 2.0, "pose": {} }
+      ]
+    }
+  }
+}

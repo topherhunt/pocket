@@ -31,6 +31,17 @@ Since only the eyes can be read, the eyes carry every expression (bible §5). Tw
 
 Concentric grooves made to be read by touch, cut into stone tablets and walls, in the pale violet of their eyes. Readable in the dark, which is the point; the player sees it only by the glyphs' own light. No phrasebook is sold: the hermit teaches it (bible §5).
 
+## NPC types
+
+The hermit who teaches their tongue is a human character (`../quests/shipmate.md`) and their **sponsor**, so he sits with the survivor in deliverable 6, not here.
+
+| Type | Job in the systems | Look, loop |
+|---|---|---|
+| Listener | Their witnesses: they hear what they can't see, so in their halls being heard counts as being seen (proposal); light anywhere near them is the bad way in | bare, sash; `rememberer/lean-listen` |
+| Scholar | Keeps the tablets and the craft. One heretic scholar who wants the Fold opened wider is the **decoy**, and her word damns you (`../quests/spine.md`) | tablet harness, a tablet held in both hands; `rememberer/read-touch` |
+| Elder | The **leader** who tells the whole truth at Fluent (proposal: the spine names no leader) | rings at both wrists; `rememberer/stand` |
+| Stranded stranger | A Rememberer living in the unlit back halls of the Bonewardens, where fire is already forbidden (proposal) | the same; `rememberer/lean-listen` |
+
 ## Engine
 
 The human skeleton, tinted black, with only the eyes emissive. Eye state (brightness, a slit or open shape, blink) is a per-instance channel, not a clip, so one bake serves all three moods. Tentacle arms and the mouth curtain are open: extra bones off the arm and head chains, or a vertex-shader sway over plain limbs.

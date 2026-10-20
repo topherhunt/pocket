@@ -1,0 +1,169 @@
+{
+  "id": "mawgarden",
+  "plan": "wyvern",
+  "frame": {
+    "yaw": 91,
+    "shift": [
+      -0.0024,
+      0.5001,
+      -0.0069
+    ]
+  },
+  "joints": [
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.1,
+        0.3,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0.02,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.1,
+        0.62,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.17,
+        0.72,
+        0
+      ],
+      "tip": [
+        0.26,
+        0.72,
+        0
+      ]
+    },
+    {
+      "name": "Arm1.L",
+      "parent": "Chest",
+      "at": [
+        0,
+        0.62,
+        -0.32
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Arm2.L",
+      "parent": "Arm1.L",
+      "at": [
+        0,
+        0.42,
+        -0.4
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Paw.L",
+      "parent": "Arm2.L",
+      "at": [
+        0,
+        0.2,
+        -0.42
+      ],
+      "tip": [
+        0.02,
+        0.12,
+        -0.42
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Thigh.L",
+      "parent": "Hips",
+      "at": [
+        -0.05,
+        0.3,
+        -0.2
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Shin.L",
+      "parent": "Thigh.L",
+      "at": [
+        0,
+        0.14,
+        -0.22
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Foot.L",
+      "parent": "Shin.L",
+      "at": [
+        0.03,
+        0.02,
+        -0.24
+      ],
+      "tip": [
+        0.08,
+        0,
+        -0.25
+      ],
+      "mirror": true
+    }
+  ],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [],
+  "legs": [
+    {
+      "id": "hindLeft",
+      "chain": [
+        "Thigh.L",
+        "Shin.L",
+        "Foot.L"
+      ],
+      "mirror": "hindRight"
+    }
+  ],
+  "arms": [
+    {
+      "id": "armLeft",
+      "side": 1,
+      "chain": [
+        "Arm1.L",
+        "Arm2.L",
+        "Paw.L"
+      ],
+      "mirror": "armRight"
+    }
+  ],
+  "clips": [
+    "idle",
+    "walk",
+    "alert",
+    "eat"
+  ],
+  "clipTweaks": {
+    "walk": {
+      "stride": 0.18,
+      "crouch": 0.06
+    }
+  }
+}

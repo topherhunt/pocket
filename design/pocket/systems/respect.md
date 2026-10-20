@@ -1,0 +1,83 @@
+# Respect
+
+A creature's regard for you, **0-100**, held separately by every creature, wild or tamed. It decides taming, obedience in battle, bonded evolution and whether a tamed creature stays. A people's trust in you is a different system (bible §5) that this one never touches. Brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md); fight rules: [combat.md](combat.md). The numbers live in `src/pocket/respect.js`, held to this doc by `scripts/check-pocket-respect.mjs`.
+
+Status: shape decided with Topher, 2026-10-20. Amounts are starting points for tuning.
+
+## Where it starts
+
+- **A wild creature** starts each encounter at **20**. Its Respect lasts for that encounter only: a creature that flees forgets you.
+- **The starter**, a dead shipmate's creature, starts at **10** (bible §7, quests/opening.md).
+- **A creature that left you** (below) remembers you and starts at **10** when you meet it again.
+- **A hatchling** starts high or low by who it imprinted on (bible §6); the eggs doc sets the values.
+
+## Wild creatures, in a fight
+
+| Act | Change |
+|---|---|
+| A round fought **noble** | +5 to every foe |
+| A round fought **ruthless** | -5 to every foe |
+| **Hold** | +5 to every foe, on top of the stance |
+| An **item given** to a foe (a potion, its liked food) | +10 to that foe |
+
+A noble one-on-one runs roughly ten rounds (combat.md, Damage), which takes a wild creature from 20 to about 70, with Holds and gifts to go higher. Fighting ruthless all the way makes taming impossible, which is the choice TASKS asks for.
+
+## Taming
+
+You kneel and set the Pocket in front of a worn-down wild creature: the **Tame** action in a round (combat.md), possible only once its packmates are gone. Before the roll:
+
+- **No free slot:** it refuses outright and the game says why. It doesn't attack.
+- **Corrupted:** it can't be tamed until its seed is cleared (bible §6).
+
+Otherwise it joins with chance
+
+```
+chance = clamp((R - 50) / 50) × clamp((50 - H) / 50)
+```
+
+where `R` is its Respect minus its species' **wildness**, `H` its health as a percent of its maximum, and `clamp` holds each factor to 0-1. **Both gates count:** below 50 Respect, or above half health, it never joins. 100 Respect at 1 HP is certain; 75 Respect at a quarter health is 25%.
+
+**Wildness** is 0 for most species and up to 30 for the hard ones: the strider is 25 (bible §6), so it needs 75 Respect before it will consider you at all. Apexes are tamed by their quests (quests/apex.md), not by this roll.
+
+A failed roll: it hits you once on the tier table (combat.md, You as the target) and runs.
+
+## Your creatures
+
+**Raises:**
+
+| Act | Change |
+|---|---|
+| A fight won with it on the field, noble | +3 (fierce temperaments: +1) |
+| A fight won with it on the field, ruthless | +1 (fierce temperaments: +3) |
+| Healing it when it's hurt, by item | +2 |
+| Feeding it a food it likes | +3, once an in-game day |
+| Talking to it (TASKS) | +1, once an in-game day |
+| Walking it out beside you | +1 per in-game hour, up to +4 a day |
+| Using its world move | +1, once an in-game day |
+| **Bringing out one long unpicked** (below) | +2 to every tamed creature |
+
+**Lowers:**
+
+| Act | Change |
+|---|---|
+| It's spent in a fight | -5 |
+| Sent out below a quarter health | -3 |
+| Made to fight its own family | -5 |
+| **Sealed in the Fold** | -1 per in-game day (24 real minutes), never below 25 |
+
+**Rotation.** Respect drops slowly while a creature is sealed in the Fold, so the ones you never bring out drift down. When you bring out a creature, into a fight or beside you, that hasn't been out for **three in-game days**, every tamed creature's Respect rises by 2, at most once an in-game day. A creature outside your six needs an enchanter's retune before it can be brought out, so rotating means visiting enchanters. The drop stops at 25, so neglect alone never makes a creature leave you; only what you do can take it to 0.
+
+## What it gates
+
+- **Obedience in battle.** Your order is obeyed with chance `0.4 + 0.6 × R / 50`, certain from 50 up: 52% at the starter's 10. A disobeying creature makes its own pick with the wild scorer (combat.md, How wild creatures choose), so its choice is usually sensible but not yours. Below 15, half of its disobediences are a Hold instead.
+- **Outside battle.** How close it follows you, whether it comes all the way when called, and how readily it does a world move you ask for all rise with Respect. Below 30 it may refuse a world move with a side effect.
+- **Bonded evolution.** Needs Respect of **80** or more; the evolution doc sets which families evolve this way.
+- **Leaving.** At **0**, a tamed creature walks out of the Pocket and goes back to its home ground, freeing its slot. It's still that individual and remembers you: find it and you can tame it again, from 10.
+- **Your six, together.** Some quests read the average Respect over the six your Pocket is tuned to (quests/apex.md, the Bonewardens' apex).
+
+Respect for every creature in a fight is shown on your wrist beside its health, and for your own creatures any time you look.
+
+## Open questions
+
+- **Temperaments.** Fierce, cautious and cunning (combat.md) are the working set; the creatures workstream assigns one per species, and its roster may want more.
+- **Whether liked foods are learned** (by talking to it, by NPC hints) or listed.

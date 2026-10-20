@@ -1,0 +1,41 @@
+{
+  "id": "kitefrog",
+  "plan": "wyvern",
+  "joints": [
+    { "name": "Hips", "parent": null, "at": [-0.12, 0.25, 0] },
+    { "name": "Chest", "parent": "Hips", "at": [0.16, 0.27, 0] },
+    { "name": "Neck", "parent": "Chest", "at": [0.25, 0.3, 0] },
+    { "name": "Head", "parent": "Neck", "at": [0.34, 0.31, 0], "tip": [0.44, 0.28, 0] },
+    { "name": "Tail1", "parent": "Hips", "at": [-0.28, 0.27, 0] },
+    { "name": "Tail2", "parent": "Tail1", "at": [-0.4, 0.33, 0], "tip": [-0.47, 0.38, 0] },
+    { "name": "Thigh.L", "parent": "Hips", "at": [-0.12, 0.2, -0.15], "mirror": true },
+    { "name": "Shin.L", "parent": "Thigh.L", "at": [-0.2, 0.1, -0.3], "mirror": true },
+    { "name": "Foot.L", "parent": "Shin.L", "at": [-0.22, 0.03, -0.42], "tip": [-0.2, 0.01, -0.5], "mirror": true },
+    { "name": "Upper.L", "parent": "Chest", "at": [0.2, 0.22, -0.12], "mirror": true },
+    { "name": "Fore.L", "parent": "Upper.L", "at": [0.3, 0.1, -0.2], "mirror": true },
+    { "name": "Hand.L", "parent": "Fore.L", "at": [0.4, 0.03, -0.2], "tip": [0.44, 0.01, -0.2], "mirror": true },
+    { "name": "WingUpper.L", "parent": "Chest", "at": [0.05, 0.3, -0.2], "mirror": true },
+    { "name": "WingMid.L", "parent": "WingUpper.L", "at": [-0.12, 0.2, -0.38], "mirror": true },
+    { "name": "WingTip.L", "parent": "WingMid.L", "at": [-0.2, 0.1, -0.5], "tip": [-0.22, 0.05, -0.52], "mirror": true }
+  ],
+  "clips": ["idle", "walk", "alert", "wyvern/fly", "flyer/glide"],
+  "frame": {
+    "yaw": 90,
+    "shift": [0.0014, 0.2112, -0.0189]
+  },
+  "spine": ["Hips", "Chest"],
+  "head": ["Neck", "Head"],
+  "tail": ["Tail1", "Tail2"],
+  "legs": [
+    { "id": "hindLeft", "chain": ["Thigh.L", "Shin.L", "Foot.L"], "mirror": "hindRight" }
+  ],
+  "arms": [
+    { "id": "frontLeft", "side": 1, "chain": ["Upper.L", "Fore.L", "Hand.L"], "mirror": "frontRight" }
+  ],
+  "wings": [
+    { "id": "wingLeft", "side": 1, "chain": ["WingUpper.L", "WingMid.L", "WingTip.L"], "mirror": "wingRight" }
+  ],
+  "clipTweaks": {
+    "walk": { "crouch": 0.08, "stride": 0.4 }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "id": "dapplekit",
+  "plan": null,
+  "joints": [],
+  "clips": [],
+  "frame": {
+    "yaw": 110,
+    "shift": [
+      -0.0002,
+      0.405,
+      -0.0203
+    ]
+  }
+}

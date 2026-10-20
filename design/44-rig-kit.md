@@ -18,7 +18,7 @@ Worked examples, one per body plan:
 
 Run from `tools/creatures/`. Every Blender call takes one of three machine-wide slots and is killed past 1000 MB.
 
-1. `node rig-kit.mjs frame <id> --write` finds the mirror plane and writes `rigs/<id>.json`. A misfit above about 0.06 means the plane is wrong; ask rather than guess.
+1. `node rig-kit.mjs frame <id> --write` finds the mirror plane and writes `rigs/<id>.json`. A misfit above about 0.06 means the plane is wrong; ask rather than guess. A short, narrow body can mirror better front-to-back than left-to-right, so the side view shows its face: rerun with `--near <yaw + 90>` to search only around the other plane.
 2. `node rig-kit.mjs view <id>` renders side, top and front PNGs (paths printed) with a 0.1 grid. **The flip check:** in the side view the head must be on the right (+x). If it is on the left, run `frame <id> --write --flip`.
 3. `node rig-kit.mjs probe <id>` prints the bbox, a side profile and horizontal slices. Feet show as small separate loops in the lowest slices; their centres are where foot joints go.
 4. `node rig-kit.mjs trace <id> --from x,y,z --to x,y,z --n 6` walks the surface between two points and returns joint positions down the middle of the body tube. Use it for necks, tails and serpent bodies. "Disconnected parts" means an endpoint landed on a floating piece (a flower, an antenna); move it onto the main body.

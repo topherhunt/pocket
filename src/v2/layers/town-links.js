@@ -12,6 +12,9 @@ export const LINK = {
   grade: 0.07,
   steep: 0.28,
   river: 150,
+  // With climbs on (the island), a step past `steep` is a stair up to `stair.max` (45°, inside the walker's 50°) and a ladder past it, costing `cost` per metre climbed: above the steepest road step's ~30, so a road takes any grade it can and winds round unless that is several times longer.
+  stair: { max: 1, cost: 40 },
+  ladder: { cost: 80 },
   // A route's bearing is read where it first stands `read` m from its town. A route walking past `over` times its straight distance gives none, unless its town would get none at all.
   read: 100,
   over: 2,
@@ -39,9 +42,9 @@ export function neighbourPairs(towns) {
 }
 
 /**
- * The bearings (radians, atan2(dz, dx)) each site's main roads should leave on, at least `apart` radians apart, nearest neighbour's first. `ground` is the raw heightmap, `surface` the live field (which water the drawn lakes cover); nothing past |z| = `zMax` is walked.
+ * The bearings (radians, atan2(dz, dx)) each site's main roads should leave on, at least `apart` radians apart, nearest neighbour's first. `ground` is the raw heightmap, `surface` the live field (which water the drawn lakes cover); nothing past |z| = `zMax` is walked. `climbs` lets a route climb past LINK.steep as the roads do.
  */
-export function townBearings({ sites, ground, surface, layers, zMax, apart }) {
+export function townBearings({ sites, ground, surface, layers, zMax, apart, climbs = false }) {
   const G = LINK.cell
   const N = WORLD_SIZE / G
   const cx = (c) => -WORLD_HALF + ((c % N) + 0.5) * G
@@ -105,8 +108,9 @@ export function townBearings({ sites, ground, surface, layers, zMax, apart }) {
         if (cell[n] === 1) continue
         const d = di !== 0 && dj !== 0 ? G * Math.SQRT2 : G
         const grade = Math.abs(H[n] - H[c]) / d
-        if (grade > LINK.steep) continue
-        const gn = g[c] + d * (1 + (grade / LINK.grade) ** 2) + (cell[n] === 2 && cell[c] !== 2 ? LINK.river : 0)
+        if (grade > LINK.steep && !climbs) continue
+        const step = grade <= LINK.steep ? d * (1 + (grade / LINK.grade) ** 2) : Math.hypot(d, H[n] - H[c]) * (grade <= LINK.stair.max ? LINK.stair : LINK.ladder).cost
+        const gn = g[c] + step + (cell[n] === 2 && cell[c] !== 2 ? LINK.river : 0)
         if (stamp[n] === sid && gn >= g[n]) continue
         stamp[n] = sid
         g[n] = gn
