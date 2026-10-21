@@ -1,0 +1,6 @@
+{
+  "kind": "pose",
+  "reverses": "eat-in",
+  "chainsTo": "sit-idle",
+  "note": "Lowers the hand back to the lap: eat-in played backwards."
+}

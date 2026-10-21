@@ -225,7 +225,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
       const block = [[u - HEARTH.w / 2 - 0.3, u + HEARTH.w / 2 + 0.3]]
       if (js.some((j) => freeAlong(j.lo, j.hi, DOORWAY.w / 2 + 0.3, block, u) === null)) continue
       const fire = pt(L, u, 0.42), wall = pt(L, u, 0)
-      hearth = { pad: !!plan.stilts, firebox: !!plan.smokeHole || plan.style === 'adobe', line: name, axis: L.axis, at: L.at, ix: L.ix, iz: L.iz, u, x: wall.x, z: wall.z, w: HEARTH.w, d: HEARTH.d, yaw: L.yaw, fire: { x: fire.x, y: 0.24, z: fire.z }, body, keep, cook: pt(L, u, HEARTH.d + 0.85) }
+      hearth = { pad: !!plan.stilts, firebox: !!plan.smokeHole || plan.style === 'adobe', mud: plan.style === 'adobe', line: name, axis: L.axis, at: L.at, ix: L.ix, iz: L.iz, u, x: wall.x, z: wall.z, w: HEARTH.w, d: HEARTH.d, yaw: L.yaw, fire: { x: fire.x, y: 0.24, z: fire.z }, body, keep, cook: pt(L, u, HEARTH.d + 0.85) }
       break
     }
     if (hearth) break
@@ -1243,7 +1243,8 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   Object.assign(room, {
     rise, cells: cells.map((c) => ({ role: c.role, r: c.r })), junctions: junctions.map(({ side, line, lo, hi, band, gap, cell, P }) => ({ side, line, lo, hi, band, gap, cell, P })),
     door, doorIn, hearth, partitions, doorways, windows, rooms, items, solids, candles, spots: kept, unglazed: !!(plan.unglazed || plan.hollow), hollow: !!plan.hollow,
-    floor: { kind: plan.stilts ? 'plank' : plan.style === 'adobe' && floorKind === 'plank' ? 'earth' : floorKind, hue: rng(), tone: range(0.75, 1.15) },
+    // Adobe is straw strewn on packed earth, whatever the household can afford: no boards or flags in mud country.
+    floor: { kind: plan.stilts ? 'plank' : plan.style === 'adobe' ? 'straw' : floorKind, hue: rng(), tone: range(0.75, 1.15) },
     wall: { kind: wallKind(plan.style, wrng(), rich), hue: rng(), tone: range(0.8, 1.15) },
     bounds, R: Math.hypot(X1 - X0, Z1 - Z0) / 2,
     inside: [...floorRects[0], door.reveal],

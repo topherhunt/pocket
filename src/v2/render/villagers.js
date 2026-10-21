@@ -119,7 +119,7 @@ export function pickIndoors(rand, pairs, h) {
   for (const [k, w] of pairs) { const g = k === 'bed' ? w * gain : w; if (u < g) { kind = k; break } u -= g }
   return kind
 }
-// The sit clip is one round trip, down by SIT_CUT[0] seconds and rising from SIT_CUT[1], the hold between them idle-sit's pose (tools/creatures/anim/clips/human/sit.json); at the hold the hips sit `back` of the wheelbase behind the feet, and the body is set down by what touches the stool (seatY). The feet stand `clear` metres past the stool's edge at the least, or the walker would lift the sitter onto it, reached within `near` metres (NODE_M's slack would leave the hips off the stool), and it comes round the stool `round` metres wide of its side.
+// The sit clip is one round trip, down by SIT_CUT[0] seconds and rising from SIT_CUT[1], the hold between them idle-sit's pose (the shipped GLBs' sit; the library now splits it into sit-in/sit-idle/sit-out); at the hold the hips sit `back` of the wheelbase behind the feet, and the body is set down by what touches the stool (seatY). The feet stand `clear` metres past the stool's edge at the least, or the walker would lift the sitter onto it, reached within `near` metres (NODE_M's slack would leave the hips off the stool), and it comes round the stool `round` metres wide of its side.
 export const SIT_CUT = [1.4, 3.0]
 // Metres a SIZE_M leafkin's seated underside rides over the ground it sits down on: what a stool's top is cut to (hearth.js cutStool). The runtime measures each body's own (seatY) and setAsset refuses an asset whose sit has drifted from this, since the stools were cut before it loaded.
 export const SEAT_M = 0.19

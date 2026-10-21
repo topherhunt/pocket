@@ -13,7 +13,7 @@ const T = 0.15
 // Tessellation: the bake is per vertex, so a candle's pool needs vertices this close.
 const STEP = 0.25
 // Texture metres per repeat: floors and walls, the hearth's stones, the leaded panes.
-const FLOOR_M = 2.0, WALL_M = 2.0, STONE_M = 1.0, LEAD_M = 0.5, EARTH_M = 1.2
+const FLOOR_M = 2.0, WALL_M = 2.0, STONE_M = 1.0, LEAD_M = 0.5, EARTH_M = 1.2, STRAW_M = 1.0
 const MESHES = ['floor', 'plank', 'wall', 'stone', 'grain', 'linen', 'pages', 'window']
 
 // The bake (design/38 §Light). `amb` is the fill of a room with a window's worth of glass, DARK_FILL the share of it a windowless room, or any room at night, keeps; `bleed` of a brighter neighbour's fill comes through the doorway. A candle gives `candle` times its `i`, falling by e every `reach` metres, saturating at `cap`; the hearth is a candle of `fire` falling over `fireReach`. A doorway passes `door` of what reaches it on to the next room as a light of its own. Windows are leafkin's spill-and-beam over `spillM` and `beamM`, scaled by their glass. Under a table or a bed the fill falls to `under`.
@@ -105,6 +105,20 @@ function flagTexture(n, seed) {
   })
 }
 
+/** Loose straw strewn on packed earth: old trodden stalks under fresh bright ones, each casting a one-pixel shadow; wraps at the edges so it tiles. */
+function strawTexture(n, seed) {
+  const rng = mulberry32(seed), noise = lattice(8, seed + 1), fine = lattice(64, seed + 2)
+  const buf = Float32Array.from({ length: n * n }, (_, i) => { const x = i % n, y = (i / n) | 0; return 0.42 + 0.12 * noise(x / n * 8, y / n * 8) + 0.08 * (fine(x / n * 64, y / n * 64) - 0.5) })
+  const plot = (x, y, v) => { buf[((Math.round(y) % n + n) % n) * n + ((Math.round(x) % n + n) % n)] = v }
+  for (const [count, lo, hi] of [[90, 0.55, 0.68], [140, 0.84, 1.0]]) for (let s = 0; s < count; s++) {
+    const x0 = rng() * n, y0 = rng() * n, a = rng() * Math.PI, len = 8 + rng() * 14, l = lo + rng() * (hi - lo)
+    const dx = Math.cos(a), dy = Math.sin(a)
+    for (let t = 0; t <= len; t += 0.5) plot(x0 + dx * t + 1, y0 + dy * t + 1, 0.3)
+    for (let t = 0; t <= len; t += 0.5) plot(x0 + dx * t, y0 + dy * t, l * (0.9 + 0.1 * Math.sin(t * 1.3)))
+  }
+  return greyTexture(n, (x, y) => buf[y * n + x])
+}
+
 /** Frame-and-panel boarding: 2 x 2 panels a repeat, stiles and rails round each sunk field. */
 function panelTexture(n, seed) {
   const noise = lattice(16, seed), fine = lattice(64, seed + 1), half = n / 2, frameW = n * 0.06
@@ -146,7 +160,7 @@ function timberedTexture(n, seed) {
 let made = null
 /** The house textures made in code, once; `shared` the leafkin interior's grain, linen and pages. */
 function houseTextures(shared) {
-  made ??= { plank: boardsTexture(256, 10, false, 0x91a7), flag: flagTexture(256, 0xf1a6), boards: boardsTexture(256, 8, true, 0xb0a2), panel: panelTexture(256, 0x9a7e), plaster: plasterTexture(128, 0x91a5), timbered: timberedTexture(256, 0x7b3e), leaded: leadedTexture(128, 0x1ead) }
+  made ??= { plank: boardsTexture(256, 10, false, 0x91a7), flag: flagTexture(256, 0xf1a6), straw: strawTexture(128, 0x5742), boards: boardsTexture(256, 8, true, 0xb0a2), panel: panelTexture(256, 0x9a7e), plaster: plasterTexture(128, 0x91a5), timbered: timberedTexture(256, 0x7b3e), leaded: leadedTexture(128, 0x1ead) }
   return { ...made, grain: shared.grain, linen: shared.linen, pages: shared.pages }
 }
 
@@ -269,8 +283,8 @@ function holesOn(room, cell, name, L) {
 function buildShell(room, M, K, rng) {
   const woodWall = (dl = 0) => rgb(0.07 + room.wall.hue * 0.05, 0.3 + room.wall.hue * 0.12, 0.3 * room.wall.tone + dl)
   const wallTint = (dl = 0) => (room.wall.kind === 'plaster' || room.wall.kind === 'timbered' ? rgb(0.1 + room.wall.hue * 0.03, 0.2, 0.62 * room.wall.tone + dl) : woodWall(dl))
-  const floorTint = room.floor.kind === 'earth' ? rgb(0.06 + room.floor.hue * 0.03, 0.3, 0.24 * room.floor.tone) : room.floor.kind === 'plank' ? rgb(0.07 + room.floor.hue * 0.04, 0.35, 0.28 * room.floor.tone) : rgb(0.08 + room.floor.hue * 0.06, 0.08 + room.floor.hue * 0.06, 0.42 * room.floor.tone)
-  const floorM = room.floor.kind === 'earth' ? EARTH_M : FLOOR_M
+  const floorTint = room.floor.kind === 'earth' ? rgb(0.06 + room.floor.hue * 0.03, 0.3, 0.24 * room.floor.tone) : room.floor.kind === 'straw' ? rgb(0.09 + room.floor.hue * 0.02, 0.38, 0.4 * room.floor.tone) : room.floor.kind === 'plank' ? rgb(0.07 + room.floor.hue * 0.04, 0.35, 0.28 * room.floor.tone) : rgb(0.08 + room.floor.hue * 0.06, 0.08 + room.floor.hue * 0.06, 0.42 * room.floor.tone)
+  const floorM = room.floor.kind === 'earth' ? EARTH_M : room.floor.kind === 'straw' ? STRAW_M : FLOOR_M
   const timber = DARKWOOD(room.wall.hue)
   const ceilTint = rgb(0.07, 0.3, 0.2)
   // The roof's underside at the wall's foot, plus a little: it runs up behind the ceiling so no seam opens at a ridge.
@@ -443,7 +457,7 @@ function firelog(m, p0, p1, r, tint, sides) {
     for (let i = 0; i < sides; i++) s > 0 ? m.tri(mid, ring[i], ring[(i + 1) % sides]) : m.tri(mid, ring[(i + 1) % sides], ring[i])
   }
 }
-/** The hearth: a stone chimney breast to the roof with a fire in its mouth and a beam for a mantel (under a smoke hole or in an adobe house, a low clay fire-box), a hearthstone (on boards, a clay pad wide of the breast), logs and a pot on a crane. */
+/** The hearth: a stone chimney breast to the roof with a fire in its mouth and a beam for a mantel (under a smoke hole or in an adobe house, a low clay fire-box), a hearthstone (on boards, a clay pad wide of the breast; in adobe, all of it mud), logs and a pot on a crane. */
 function hearthAt(M, K, room, timber) {
   const h = room.hearth, L = { axis: h.axis, at: h.at, ix: h.ix, iz: h.iz }
   const n = inward(L), uax = h.axis === 'x' ? [1, 0, 0] : [0, 0, 1]
@@ -453,12 +467,12 @@ function hearthAt(M, K, room, timber) {
   const top = Math.max(...[-h.w / 2, h.w / 2].map((s) => { const p = pt(L, h.u + s, h.d); return townCeilingAt(room, p.x, p.z) })) + 0.2
   const mouth = { w: 1.1, h: 0.95, back: 0.18 }
   const sUV = (p, nn) => (nn[0] ? [p[2] / STONE_M, p[1] / STONE_M] : nn[1] ? [p[0] / STONE_M, p[2] / STONE_M] : [p[0] / STONE_M, p[1] / STONE_M])
+  const clay = rgb(0.07, 0.38, 0.42), boxM = h.mud ? M.wall : M.stone
   if (h.firebox) {
     // No stack: a clay box, high at the back and low at the lip, and the smoke finds the thatch.
-    const clay = rgb(0.07, 0.38, 0.42)
-    slab(M.stone, F, [-mouth.w / 2 - 0.12, 0, 0], [mouth.w / 2 + 0.12, 0.55, 0.14], sootT, sUV)
-    for (const s of [-1, 1]) slab(M.stone, F, [s > 0 ? mouth.w / 2 : -mouth.w / 2 - 0.12, 0, 0.14], [s > 0 ? mouth.w / 2 + 0.12 : -mouth.w / 2, 0.45, 0.78], clay, sUV)
-    slab(M.stone, F, [-mouth.w / 2, 0, 0.7], [mouth.w / 2, 0.2, 0.78], clay, sUV)
+    slab(boxM, F, [-mouth.w / 2 - 0.12, 0, 0], [mouth.w / 2 + 0.12, 0.55, 0.14], sootT, sUV)
+    for (const s of [-1, 1]) slab(boxM, F, [s > 0 ? mouth.w / 2 : -mouth.w / 2 - 0.12, 0, 0.14], [s > 0 ? mouth.w / 2 + 0.12 : -mouth.w / 2, 0.45, 0.78], clay, sUV)
+    slab(boxM, F, [-mouth.w / 2, 0, 0.7], [mouth.w / 2, 0.2, 0.78], clay, sUV)
   } else {
     // Jambs, the breast over the mouth, the mouth's back and its sooty inside.
     slab(M.stone, F, [-h.w / 2, 0, 0], [-mouth.w / 2, top, h.d], stone, sUV)
@@ -466,7 +480,8 @@ function hearthAt(M, K, room, timber) {
     slab(M.stone, F, [-mouth.w / 2, mouth.h, 0], [mouth.w / 2, top, h.d], stone, sUV)
     slab(M.stone, F, [-mouth.w / 2, 0, 0], [mouth.w / 2, mouth.h, mouth.back], sootT, sUV)
   }
-  if (h.pad) slab(M.stone, F, [-h.w / 2 - 0.35, 0, -0.01], [h.w / 2 + 0.35, 0.05, h.d + 0.7], rgb(0.07, 0.38, 0.42), sUV)
+  if (h.pad) slab(M.stone, F, [-h.w / 2 - 0.35, 0, -0.01], [h.w / 2 + 0.35, 0.05, h.d + 0.7], clay, sUV)
+  else if (h.mud) slab(boxM, F, [-mouth.w / 2 - 0.3, -0.02, 0.78], [mouth.w / 2 + 0.3, 0.03, 1.2], clay, sUV)
   else slab(M.stone, F, [-mouth.w / 2 - 0.25, -0.02, h.d], [mouth.w / 2 + 0.25, 0.04, h.d + 0.45], rgb(0.08, 0.06, 0.4), sUV)
   if (!h.firebox) hewn(M.grain, K, F, [-h.w / 2 - 0.08, mouth.h, h.d - 0.05], [h.w / 2 + 0.08, mouth.h + 0.2, h.d + 0.1], timber, 0.006)
   // Firedogs and logs.
@@ -1168,7 +1183,7 @@ export class TownInteriorView {
     }
     const T2 = houseTextures(tex)
     const speckMap = speckleTexture()
-    const maps = { floor: { plank: T2.plank, flag: T2.flag, earth: speckMap }[room.floor.kind], plank: T2.plank, wall: { logs: T2.boards, boards: T2.boards, panel: T2.panel, plaster: T2.plaster, timbered: T2.timbered }[room.wall.kind], stone: T2.flag, grain: T2.grain, linen: T2.linen, pages: T2.pages, window: T2.leaded }
+    const maps = { floor: { plank: T2.plank, flag: T2.flag, straw: T2.straw, earth: speckMap }[room.floor.kind], plank: T2.plank, wall: { logs: T2.boards, boards: T2.boards, panel: T2.panel, plaster: T2.plaster, timbered: T2.timbered }[room.wall.kind], stone: T2.flag, grain: T2.grain, linen: T2.linen, pages: T2.pages, window: T2.leaded }
     const plan = lightPlan(room)
     const meshes = MESHES.map((id) => [id, M[id], maps[id]])
     for (const it of room.items) if (it.kind === 'counter' && it.bench !== null) meshes.push([`bench-${it.bench}`, benchMesh(it, benches.get(it.bench)), benches.get(it.bench).maps[0]])

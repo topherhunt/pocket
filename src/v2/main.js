@@ -5876,7 +5876,7 @@ function plainTerrainRung(wet) {
   let mat = builtPlainTerrain.get(key)
   if (!mat) {
     mat = createPlainTerrainMaterial(terrain.material, { stipple: true })
-    lighting.patch(mat, { mode: 'vertex', cacheKey: `v2-terrain-shadow-${key}`, caustics: wet, hearths: true })
+    lighting.patch(mat, { mode: 'vertex', cacheKey: `v2-terrain-shadow-${key}`, caustics: wet, hearths: true, goo: gooLook.shader('ground') })
     builtPlainTerrain.set(key, mat)
   }
   return mat

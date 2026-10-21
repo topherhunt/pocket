@@ -5,8 +5,8 @@
  *
  * The human library has no tail keys, so each pose clip that lowers the root is copied into the rig's
  * `extraClips` with a tail pitch at every key: `base`, plus `drop` per 0.1 of root lift lost, or `lie` once
- * the root tips back past 0.5 rad (lie and sleep, where the tail curls forward off the bed edge).
- * The copies don't follow later library edits: rerun this after one. Gaits take `tailPitch` in `clipTweaks`.
+ * the root tips back past 0.5 rad (lying, where the tail curls forward off the bed edge). The `-out` clips
+ * reverse these copies. The copies don't follow later library edits: rerun this after one. Gaits take `tailPitch` in `clipTweaks`.
  */
 
 import fs from 'node:fs'
@@ -14,7 +14,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const CREATURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'creatures')
-const POSES = ['sit', 'idle-sit', 'eat', 'gather', 'cower', 'lie', 'sleep', 'ride', 'ride-idle', 'recoil']
+const POSES = ['sit-in', 'sit-idle', 'eat-in', 'eat-idle', 'gather', 'cower-in', 'cower-idle', 'lie-in', 'lie-idle', 'ride', 'ride-idle', 'recoil']
 const MIREFOLK = { base: 0.15, drop: 0.5, lie: -2.4, gait: { idle: 0.15, walk: 0.3, run: 0.6, 'run-carry': 0.6 } }
 const LIFTS = {
   'mirefolk-male-a': MIREFOLK,

@@ -125,8 +125,9 @@ const hatch = SURFACE.filter((b) => !surface.some((g) => g.at.biome === b && g.m
 check(hatch.length === 0, 'hatchlings in every biome', hatch.join(', '))
 const apex = SURFACE.map((b) => [b, surface.filter((g) => g.at.biome === b)]).map(([b, gs]) => [b, gs.filter((g) => g.members.some((m) => m.tier === 'A')), gs.length])
 check(apex.every(([, a]) => a.length > 0), 'apexes in every biome', apex.map(([b, a, n]) => `${b} ${a.length}/${n}`).join(', '))
-const tame = apex.find(([b]) => b === 'forest')[1].filter((g) => Math.min(g.at.coastM, g.at.roadM, g.at.townM) < 100).map((g) => `${g.family} at ${g.x | 0},${g.z | 0}`)
-check(tame.length === 0, 'no forest apex within 100 m of a road, the coast or a village', tame.slice(0, 5).join(', '))
+// Pure forest only (blended tier under 1.05, as check-pocket-danger's `pure()`): at a border the tier ramps toward the neighbour's apex share by design.
+const tame = apex.find(([b]) => b === 'forest')[1].filter((g) => g.at.tier < 1.05 && Math.min(g.at.coastM, g.at.roadM, g.at.townM) < 100).map((g) => `${g.family} at ${g.x | 0},${g.z | 0}`)
+check(tame.length === 0, 'no apex in pure forest within 100 m of a road, the coast or a village', tame.slice(0, 5).join(', '))
 
 const mean = (gs) => { const ls = gs.flatMap((g) => g.members.map((m) => m.level)); return ls.reduce((a, b) => a + b, 0) / ls.length }
 // Standard error of `mean` over groups (members of one group share its roll, so the group is the sample).

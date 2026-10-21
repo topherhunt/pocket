@@ -33,7 +33,6 @@ export const WASHES = {
   depth: [1.2, 2],    // metres its flat bed lies under the channel, at RIVERS.minCatchment and at `full` times it
   full: 20,
   bank: 0.5,          // rise per metre of run up its banks
-  smooth: 6,          // route cells either side its bed is averaged over
   ease: 40,           // metres over which a wash ending on land (a river past the desert, a lake) eases to nothing, so it ends on that water's ground and not in a pit
 }
 
@@ -638,7 +637,7 @@ function traceRivers(river, recv, acc, wet, dry, elev, n, cell, half, seed) {
 }
 
 /**
- * Cut the washes into `elev`: each texel within reach of a dry cell's segment to its receiver takes the section of the NEAREST segment -- a flat bed interpolated along it, then the bank -- since the lowest over every segment in reach would be a cone off each one downstream. The interpolation is not cosmetic: taking each cell's own bed flat cuts a Voronoi plateau per texel, a stair of stripes across any wash on a slope. Returns what was cut.
+ * Cut the washes into `elev`: a flat bed `depth` under the route, then the bank. The bed at a texel is the mean of the beds of every dry cell in reach, weighted down to nothing at each one's reach, and the bank rises from the nearest. Both are continuous in position, and that is the point: a wash is tens of metres wide on a route of 2 m steps, so taking the NEAREST cell's bed (or the nearest segment's) jumps between route cells metres apart in height and cuts plates and stairs across the wash. Returns what was cut.
  */
 function cutWashes(elev, dry, recv, acc, order, sea, wet, n, cell) {
   const size = n * n
@@ -652,8 +651,10 @@ function cutWashes(elev, dry, recv, acc, order, sea, wet, n, cell) {
     const step = r < 0 ? 0 : Math.hypot((c % n) - (r % n), ((c / n) | 0) - ((r / n) | 0)) * cell
     left[c] = r >= 0 && dry[r] ? left[r] + step : r >= 0 && sea[r] ? Infinity : 0
   }
-  const bed = new Float32Array(size)
-  const half = new Float32Array(size)
+  const nearD = new Float32Array(size).fill(Infinity)
+  const sumW = new Float32Array(size)
+  const sumB = new Float32Array(size)
+  const sumH = new Float32Array(size)
   let cells = 0
   let depthSum = 0
   for (let c = 0; c < size; c++) {
@@ -662,60 +663,30 @@ function cutWashes(elev, dry, recv, acc, order, sea, wet, n, cell) {
     const ratio = Math.max(1, (acc[c] * cell * cell) / RIVERS.minCatchment)
     const depth = (W.depth[0] + (W.depth[1] - W.depth[0]) * Math.min(1, (ratio - 1) / (W.full - 1))) * smoothstep(0, W.ease, left[c])
     depthSum += depth
-    bed[c] = elev[c] - depth
-    half[c] = W.half * RIVERS.halfAtMin * Math.pow(ratio, RIVERS.widthExp)
-  }
-  // THE BED IS SMOOTHED ALONG THE STEM before it is cut. Off raw ground it is linear between route cells whose heights jitter by a metre or more, so each segment has its own slope and the hillshade reads every one as a band across the wash. The mean runs `smooth` cells up the largest dry donor and down the receivers, then a pass on the flood's order keeps it from rising downstream.
-  const donor = new Int32Array(size).fill(-1)
-  for (let c = 0; c < size; c++) {
-    const r = recv[c]
-    if (dry[c] && r >= 0 && dry[r] && (donor[r] < 0 || acc[c] > acc[donor[r]])) donor[r] = c
-  }
-  const raw = bed.slice()
-  for (let c = 0; c < size; c++) {
-    if (!dry[c]) continue
-    let sum = raw[c]
-    let cnt = 1
-    for (let k = 0, u = donor[c]; k < W.smooth && u >= 0; k++, u = donor[u]) { sum += raw[u]; cnt++ }
-    for (let k = 0, d = recv[c]; k < W.smooth && d >= 0 && dry[d]; k++, d = recv[d]) { sum += raw[d]; cnt++ }
-    bed[c] = sum / cnt
-  }
-  for (let k = 0; k < size; k++) {
-    const c = order[k]
-    if (dry[c] && recv[c] >= 0 && dry[recv[c]]) bed[c] = Math.max(bed[c], bed[recv[c]])
-  }
-  const nearD = new Float32Array(size).fill(Infinity)
-  const nearT = new Float32Array(size)
-  for (let c = 0; c < size; c++) {
-    if (!dry[c]) continue
-    const r = recv[c]
+    const w = W.half * RIVERS.halfAtMin * Math.pow(ratio, RIVERS.widthExp)
+    const reach = w + depth / W.bank + 2 * cell
     const ci = c % n
     const cj = (c / n) | 0
-    // A wash's last segment runs onto its receiver's ground, cut as deep as `c` only where that is the sea (the waterline clamp below holds the coast).
-    const ri = r < 0 ? ci : r % n
-    const rj = r < 0 ? cj : (r / n) | 0
-    const bedR = r < 0 ? bed[c] : dry[r] ? bed[r] : elev[r] - (sea[r] ? elev[c] - bed[c] : 0)
-    const wR = r >= 0 && dry[r] ? half[r] : half[c]
-    const dx = ri - ci
-    const dz = rj - cj
-    const len2 = dx * dx + dz * dz
-    const reach = Math.max(half[c], wR) + Math.max(elev[c] - bed[c], 0) / W.bank + cell
     const R = Math.ceil(reach / cell)
-    for (let j = Math.max(0, Math.min(cj, rj) - R); j <= Math.min(n - 1, Math.max(cj, rj) + R); j++) {
-      for (let i = Math.max(0, Math.min(ci, ri) - R); i <= Math.min(n - 1, Math.max(ci, ri) + R); i++) {
+    for (let j = Math.max(0, cj - R); j <= Math.min(n - 1, cj + R); j++) {
+      for (let i = Math.max(0, ci - R); i <= Math.min(n - 1, ci + R); i++) {
         const t = j * n + i
-        const u = len2 ? Math.min(1, Math.max(0, ((i - ci) * dx + (j - cj) * dz) / len2)) : 0
-        const d = Math.hypot(i - ci - u * dx, j - cj - u * dz) * cell
-        if (d > reach || d >= nearD[t] || sea[t] || wet[t]) continue
-        nearD[t] = d
-        nearT[t] = bed[c] + (bedR - bed[c]) * u + W.bank * Math.max(0, d - (half[c] + (wR - half[c]) * u))
+        const d = Math.hypot(i - ci, j - cj) * cell
+        if (d >= reach || sea[t] || wet[t]) continue
+        const q = 1 - (d / reach) ** 2
+        sumW[t] += q * q
+        sumB[t] += q * q * (elev[c] - depth)
+        sumH[t] += q * q * w
+        if (d < nearD[t]) nearD[t] = d
       }
     }
   }
+  const nearT = new Float32Array(size)
+  for (let t = 0; t < size; t++) if (sumW[t] > 0) nearT[t] = sumB[t] / sumW[t] + W.bank * Math.max(0, nearD[t] - sumH[t] / sumW[t])
   let cut = 0
   let sum = 0
   for (let t = 0; t < size; t++) {
-    if (nearD[t] === Infinity) continue
+    if (sumW[t] === 0) continue
     // Never below the waterline, so a wash running out to the sea does not move the coast.
     const v = Math.max(nearT[t], Math.min(elev[t], 0.5))
     if (v >= elev[t]) continue

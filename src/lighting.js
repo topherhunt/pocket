@@ -904,12 +904,13 @@ export class WorldLighting {
       Object.assign(shader.uniforms, self.uniforms)
       if (liftU) shader.uniforms.uLiftAlbedo = liftU
       // The corruption's goo (v2/render/corruption.js GooLook.shader), opted into by the ground and the plants, never by creatures or hands.
+      const gooGlsl = goo && goo.build(mode, worldPosVarying)
       if (goo) {
         Object.assign(shader.uniforms, goo.uniforms)
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${goo.vertexDecl}`)
-        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${goo.fragmentDecl}`)
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${gooGlsl.vertexDecl}`)
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${gooGlsl.fragmentDecl}`)
         if (!shader.fragmentShader.includes('#include <emissivemap_fragment>')) throw new Error(`patch: ${cacheKey} has no emissivemap_fragment for the goo`)
-        shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${goo.fragment(worldPosVarying)}`)
+        shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${gooGlsl.fragment}`)
       }
 
       // The horizon axis, spelled out once for both stages: with no maps the
@@ -968,7 +969,7 @@ export class WorldLighting {
             ${caustics ? 'vWlBed = wlWorld;' : ''}
             ${lamps ? 'vWlLamp = wlLamp( wlWorld );' : ''}
             vWlTorch = wlTorch( wlWorld );
-            ${goo ? goo.vertex('wlWorld') : ''}
+            ${goo ? gooGlsl.vertex('wlWorld') : ''}
             ${hearths ? HEARTH_GLSL : ''}`
           )
         shader.fragmentShader = shader.fragmentShader

@@ -43,10 +43,26 @@ function planDir(plan) {
 export const clipNames = (plan = DEFAULT_PLAN) => fs.readdirSync(planDir(plan))
   .filter((f) => f.endsWith('.json')).map((f) => f.replace(/\.json$/, ''))
 
-export function readSpec(name, plan = DEFAULT_PLAN) {
+function readRaw(name, plan) {
   const file = path.join(planDir(plan), `${name}.json`)
   if (!fs.existsSync(file)) throw new Error(`no ${plan} clip spec "${name}" -- have ${clipNames(plan).join(', ')}`)
   return JSON.parse(fs.readFileSync(file, 'utf8'))
+}
+
+/**
+ * `{ "reverses": "sit-in" }` is that pose clip played backwards, so an out-transition is never a
+ * second copy of its in. It keeps only its own `note` and `chainsTo`.
+ */
+function reversed(source, own) {
+  if (source.kind !== 'pose') throw new Error(`only a pose clip can be reversed, not ${own.reverses}`)
+  const end = source.duration ?? source.keys.at(-1).t
+  const { chainsTo, ...rest } = source
+  return { ...rest, note: own.note, ...(own.chainsTo ? { chainsTo: own.chainsTo } : {}), keys: source.keys.map((k) => ({ ...k, t: Math.round((end - k.t) * 1e6) / 1e6 })).reverse() }
+}
+
+export function readSpec(name, plan = DEFAULT_PLAN) {
+  const raw = readRaw(name, plan)
+  return raw.reverses ? reversed(readSpec(raw.reverses, plan), raw) : raw
 }
 
 /** The body plan whose clip library this creature is animated from. */
@@ -90,7 +106,9 @@ export function tunedSpec(name, map) {
   const [plan, file] = style
     ? (style.includes('/') ? [style.split('/')[0], `${base}-${baseName(style)}`] : [planOf(map), `${base}-${style}`])
     : name.includes('/') ? [name.split('/')[0], base] : [planOf(map), name]
-  const spec = map.extraClips?.[name] ?? readSpec(file, plan)
+  // A reversed clip reverses the creature's own tuned source, so an `extraClips` copy of the in is played back out too.
+  const raw = map.extraClips?.[name] ?? readRaw(file, plan)
+  const spec = raw.reverses ? reversed(tunedSpec(raw.reverses, map), raw) : raw
   return { ...spec, ...((map.clipTweaks ?? {})[base] ?? {}) }
 }
 

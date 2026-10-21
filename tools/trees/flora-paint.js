@@ -569,5 +569,5 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   const layers = [...barkLayers, leaf.map.image, ...(fruit ? [fruit.image] : [])]
   const group = new THREE.Group()
   group.add(new THREE.Mesh(out, layerMaterial(layers, { oneSided: barkLayers.length, cards: !!fruit, unlitFrom: barkLayers.length + 1 })))
-  return { object: group, faces: { bark: split, leaf: n - split }, fruit: fruit?.count ?? 0, layers: layers.length, barkScale: scale }
+  return { object: group, faces: { bark: split, leaf: n - split }, fruit: fruit?.count ?? 0, layers: layers.length, sources: layers, barkScale: scale, toMetres }
 }

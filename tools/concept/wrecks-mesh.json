@@ -33,6 +33,14 @@
       "id": "sea-chest",
       "aspect": "4:3",
       "prompt": "A 0.9 m long wooden sea chest with a domed lid, dark iron corner bands, a heavy iron hasp and padlock and two rope handles, its timber dark and salt-stained."
+    },
+    {
+      "id": "hull-old",
+      "prompt": "An old abandoned 16 m wooden ship's hull sitting upright on the floor, its bottom flat as if sunk into sand up to the bilge, its deck long gone so it is an open boat shape: a tall weathered stem post at one end, a broken low stern at the other, the gunwale snapped and sagging in places, thick ribs and a few broken deck beams across the open top. Grey sun-bleached planks crusted with white barnacles and draped with dark green-brown kelp along the lower strakes."
+    },
+    {
+      "id": "keel-ribs",
+      "prompt": "The bare skeleton of a 16 m wooden ship lying on the floor: a long straight keel timber with two rows of thick curved rib frames rising from it like a ribcage, a tall curved stem post at one end, a few remaining strakes of planking still nailed low along one side, every timber grey, cracked and sun-bleached, the rib tops splintered at different heights."
     }
   ]
 }

@@ -30,15 +30,21 @@ float gooCover( vec2 xz, float fine, out float deep ) {
   return smoothstep( 0.42, 0.58, g.r + ( n - 0.5 ) * ${GOO.edge.amp.toFixed(2)} );
 }`
 
-// Darkens the albedo toward the ground film and lights its veins; `W` is a world position expression.
-const GROUND = (W) => /* glsl */ `
+// The ground film at a world position: x its cover, y its veins' glow, which pulses outward from the seed. Read per vertex on the plain terrain rung (its 50 cm cells near her resolve the veins), per fragment where the patch has a world position.
+const FILM = (W) => /* glsl */ `gooFilm( ${W}.xz )`
+const FILM_FN = /* glsl */ `
+vec2 gooFilm( vec2 xz ) {
+  float deep;
+  float goo = gooCover( xz, 1.0, deep );
+  float vein = smoothstep( 0.75, 0.95, texture2D( uGooNoise, xz / ${GOO.vein.toFixed(1)} ).g );
+  float pulse = 0.6 + 0.4 * sin( uGooTime * ${GOO.pulse.rate.toFixed(2)} - deep * ${GOO.pulse.wave.toFixed(1)} );
+  return vec2( goo, vein * ( 0.3 + 0.7 * deep ) * pulse );
+}`
+const FILM_APPLY = (v) => /* glsl */ `
 {
-  float gooDeep;
-  float goo = gooCover( ${W}.xz, 1.0, gooDeep );
-  float vein = texture2D( uGooNoise, ${W}.xz / ${GOO.vein.toFixed(1)} ).g;
-  diffuseColor.rgb = mix( diffuseColor.rgb, mix( ${vec3(GOO.ground.black)}, ${vec3(GOO.ground.red)}, vein * 0.6 ), goo * ${GOO.ground.cover.toFixed(2)} );
-  float pulse = 0.6 + 0.4 * sin( uGooTime * ${GOO.pulse.rate.toFixed(2)} - gooDeep * ${GOO.pulse.wave.toFixed(1)} );
-  totalEmissiveRadiance += ${vec3(GOO.ground.glow)} * ( goo * smoothstep( 0.75, 0.95, vein ) * ( 0.3 + 0.7 * gooDeep ) * pulse );
+  vec2 film = ${v};
+  diffuseColor.rgb = mix( diffuseColor.rgb, mix( ${vec3(GOO.ground.black)}, ${vec3(GOO.ground.red)}, film.y ), film.x * ${GOO.ground.cover.toFixed(2)} );
+  totalEmissiveRadiance += ${vec3(GOO.ground.glow)} * ( film.x * film.y );
 }`
 
 const STAIN = /* glsl */ `
@@ -91,22 +97,16 @@ export class GooLook {
   }
 
   /**
-   * What lighting.patch's `goo` option takes: `ground` the film with its veins, read per fragment (fragment mode); `stain` a blackening of the albedo, read per vertex (vertex mode), for plants and rocks.
+   * What lighting.patch's `goo` option takes: `ground` the film with its veins, `stain` a blackening of the albedo for plants and rocks, read per vertex. `build(mode, worldPosVarying)` gives the GLSL for the patch's mode.
    */
   shader(kind) {
     if (kind !== 'ground' && kind !== 'stain') throw new Error(`GooLook.shader: bad kind ${kind}`)
-    return {
-      key: `goo-${kind}`,
-      uniforms: this.uniforms,
-      vertexDecl: kind === 'stain' ? `${COMMON}\nvarying float vGoo;` : '',
-      vertex: (W) => (kind === 'stain' ? `{ float gooDeep; vGoo = gooCover( ${W}.xz, 0.0, gooDeep ); }` : ''),
-      fragmentDecl: kind === 'stain' ? 'varying float vGoo;' : COMMON,
-      fragment: (W) => {
-        if (kind === 'stain') return STAIN
-        if (!W) throw new Error('GooLook: the ground goo needs a fragment-mode patch with a worldPosVarying')
-        return GROUND(W)
-      },
+    const build = (mode, W) => {
+      if (kind === 'stain') return { vertexDecl: `${COMMON}\nvarying float vGoo;`, vertex: (V) => `{ float gooDeep; vGoo = gooCover( ${V}.xz, 0.0, gooDeep ); }`, fragmentDecl: 'varying float vGoo;', fragment: STAIN }
+      if (mode === 'fragment') return { vertexDecl: '', vertex: () => '', fragmentDecl: `${COMMON}\n${FILM_FN}`, fragment: FILM_APPLY(FILM(W)) }
+      return { vertexDecl: `${COMMON}\n${FILM_FN}\nvarying vec2 vGooFilm;`, vertex: (V) => `vGooFilm = ${FILM(V)};`, fragmentDecl: 'varying vec2 vGooFilm;', fragment: FILM_APPLY('vGooFilm') }
     }
+    return { key: `goo-${kind}`, uniforms: this.uniforms, build }
   }
 
   /** The water's ShaderMaterial (src/water.js), chained: an oily black film that keeps some of the reflection. */

@@ -20,12 +20,12 @@ The same seed, cell and day always give the same group and nest, so the stag you
 
 ## On the island
 
-Seed 20260824, bake f18, 6 days:
+Seed 20260824, bake f20, 6 days:
 
-- About 1840 surface groups a day, 75 per km², or about five within 150 m of the player; 410 more in the 160 cave systems.
-- About 270 nests a day, 11 per km². Every laying family nests but Fogwing, whose 12 groups were expected to brood 3.6 times; the gate holds only families expected 5 or more times.
-- Every family met; hatchlings and apexes in every biome. Forest apexes are 13 of 2555 forest groups, none within 100 m of road, coast or village.
-- Mean level by distance from roads (0-75, 75-200, 200+ m): forest 7.5, 12.8, 19.7; swamp 19.9, 23.1, 24.8; canyon 20.1, 24.7, 29.2; jungle 33.1, 36.3, 42.0; desert 36.7, 39.0, 45.5; snow 45.3, 48.7, 54.3. By biome tier 16.0, 24.5, 41.3, 50.0; the caverns 46.5 against the surface's 31.6.
+- About 2000 surface groups a day, 76 per km², or about five within 150 m of the player; 420 more in the 160 cave systems.
+- About 440 nests a day, 17 per km², by first-form tier 1609, 896, 78, 36, 25 over the six days. The gate holds only families expected to nest 5 or more times.
+- Hatchlings and apexes in every biome. Not met on f20: Skimmerstrider (swamp lakes) and Rimecap (snow cave mouths), raised with terrain. No apex within 100 m of a road, the coast or a village in pure forest (blended tier under 1.05); at a biome border the tier ramps, so one stood 84 m from the coast beside the jungle.
+- Mean level by distance from roads (0-75, 75-200, 200+ m): forest 5.6, 10.6, 18.0; swamp 18.8, 20.0, 26.2; canyon 20.3, 24.5, 28.2; jungle 31.4, 36.3, 39.4; desert 34.8, 38.9, 43.9; snow 42.4, 46.7, 51.7. By biome tier 14.6, 24.0, 39.6, 47.9.
 
 ## Open questions
 

@@ -3,8 +3,58 @@
 // Everything here is a determinism contract (netplay): the same events, in any arrival order, give every client the same
 // standing. So times are integer world minutes, positions integer metres, and nothing reads Map or insertion order.
 
+import { ELEMENTS } from './elements.js'
+
 /** What a player can be seen doing. `subject` per act is in trust.md, Acts. */
 export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say'])
+
+export const PEOPLES = ['humans', 'leafkin', 'windsworn', 'mirefolk', 'bonewardens', 'rememberers']
+const row = (...w) => Object.fromEntries(PEOPLES.map((p, i) => [p, w[i]]))
+
+/** Standing is held to ±RANGE, and starts per people. */
+export const RANGE = 100
+export const START = row(0, -5, -10, 0, 0, -30)
+
+/**
+ * What each people makes of an act, in PEOPLES order; the table in trust.md, Weights, is checked against this.
+ * An `act:subject` key overrides its act for that subject. `show` is per creature out, before honours and hates.
+ */
+export const WEIGHTS = {
+  seal: row(0, -8, -15, 0, 0, -5),
+  show: row(0, 1, 2, 0, 0, 0),
+  light: row(0, 0, 0, 0, 0, -40),
+  'fight:noble': row(0, 1, 3, -2, 1, 0),
+  'fight:ruthless': row(1, -2, -1, 4, 0, 0),
+  apex: row(10, -8, -15, 10, -60, -5),
+  'apex:rite': row(10, 0, -15, 10, 20, -5),
+  rescue: row(15, 15, 15, 15, 15, 15),
+  help: row(5, 5, 5, 5, 5, 5),
+  gift: row(3, 3, 3, 3, 3, 3),
+  theft: row(-10, -10, -10, -10, -10, -10),
+  egg: row(0, -5, -5, 0, -3, 0),
+  betray: row(-25, -25, -25, -25, -25, -25),
+  say: row(0, 0, 0, 0, 0, 0),
+}
+
+/** Each creature out of an honoured or hated element (bible §5), on top of `show`. */
+export const STANCE = {
+  humans: { honours: [], hates: [] },
+  leafkin: { honours: ['Flora'], hates: ['Venom'] },
+  windsworn: { honours: ['Wind'], hates: ['Stone'] },
+  mirefolk: { honours: ['Water', 'Venom'], hates: ['Frost'] },
+  bonewardens: { honours: ['Frost'], hates: ['Fire'] },
+  rememberers: { honours: ['Gloom'], hates: ['Fire'] },
+}
+export const HONOUR = 3
+export const HATE = -8
+
+/** A gift of what a people loves counts double. */
+export const LIKES = { leafkin: ['shiny'], bonewardens: ['flower'] }
+
+/** Done inside one of the hearer's own settlements, an act counts this many times over. */
+export const AT_HOME = 2
+
+const DAY = 24 * 60
 
 /** News travels at one pace for every people: metres per world minute (one real second). */
 export const SPEED = 5
@@ -31,6 +81,7 @@ export function check(e) {
   if (!Number.isInteger(e.x) || !Number.isInteger(e.z)) bad(`place ${e.x}, ${e.z} is not whole metres`)
   if (e.place !== null && !NAME.test(e.place)) bad(`place ${e.place}`)
   if (e.subject !== null && typeof e.subject !== 'string') bad(`subject ${e.subject}`)
+  if (e.act === 'show' && e.place === null) bad('show needs the settlement it was seen in')
   const seen = new Set()
   for (const w of e.witnesses) {
     if (!NAME.test(w.npc) || !NAME.test(w.home)) bad(`witness ${w.npc} of ${w.home}`)
@@ -135,9 +186,48 @@ export function arrival(e, id, net) {
 /** The events settlement `id` has heard of by world minute `now`, in log order. */
 export const heard = (log, id, now, net) => log.events.filter((e) => arrival(e, id, net) <= now)
 
-/** A settlement's standing at `now`: `start` plus `weigh(event, settlement)` over everything it has heard. */
-export function standing(log, id, now, net, weigh, start = 0) {
-  let s = start
-  for (const e of heard(log, id, now, net)) s += weigh(e, net.places[id])
-  return s
+/** What settlement `s` makes of event `e`: trust.md, Weights. */
+export function weight(e, s, net) {
+  const p = s.people
+  let w
+  if (e.act === 'show') {
+    const out = e.subject ? e.subject.split(',') : []
+    w = out.length * WEIGHTS.show[p]
+    for (const el of out) {
+      if (!ELEMENTS.includes(el)) throw new Error(`trust event ${eventId(e)}: unknown element ${el}`)
+      if (STANCE[p].honours.includes(el)) w += HONOUR
+      if (STANCE[p].hates.includes(el)) w += HATE
+    }
+  } else {
+    const r = WEIGHTS[`${e.act}:${e.subject}`] ?? WEIGHTS[e.act]
+    if (!r) throw new Error(`trust event ${eventId(e)}: no weight for ${e.act} ${e.subject}`)
+    w = r[p] * (e.act === 'gift' && LIKES[p]?.includes(e.subject) ? 2 : 1)
+  }
+  if (e.place !== null) {
+    const at = net.places[e.place]
+    if (!at) throw new Error(`trust event ${eventId(e)}: unknown place ${e.place}`)
+    if (at.people === p) w *= AT_HOME
+  }
+  return w
+}
+
+/**
+ * A settlement's standing at `now`: its people's start plus the weight of everything it has heard, held to ±RANGE at
+ * each step. Being seen with creatures out counts once per settlement visited per world day, so walking in and out
+ * of an aerie earns nothing more.
+ */
+export function standing(log, id, now, net) {
+  const s = net.places[id]
+  if (!s) throw new Error(`trust: unknown settlement ${id}`)
+  let v = START[s.people]
+  const shown = new Set()
+  for (const e of heard(log, id, now, net)) {
+    if (e.act === 'show') {
+      const key = `${e.place} ${Math.floor(e.t / DAY)}`
+      if (shown.has(key)) continue
+      shown.add(key)
+    }
+    v = Math.max(-RANGE, Math.min(RANGE, v + weight(e, s, net)))
+  }
+  return v
 }

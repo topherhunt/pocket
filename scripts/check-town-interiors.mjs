@@ -51,6 +51,13 @@ for (const kind of Object.keys(KINDS)) {
     try { houses.push(rollTownInterior({ seed: 4242, index: 3000 + s, plan, wealth: W(s) })) } catch (e) { threw++; console.log(`  stilts ${kind} ${s}: ${e.message}`) }
   }
 }
+// A canyon town's houses are adobe under an earth roof (layers/towns.js REGIONS).
+for (const kind of Object.keys(KINDS)) {
+  for (let s = 1; s <= SEEDS / 4; s++) {
+    const plan = planBuilding({ seed: s * 7919, kind, style: 'adobe', roof: 'earth' })
+    try { houses.push(rollTownInterior({ seed: 4242, index: 5000 + s, plan, wealth: W(s) })) } catch (e) { threw++; console.log(`  adobe ${kind} ${s}: ${e.message}`) }
+  }
+}
 console.log(`Town interiors: ${houses.length} houses over ${Object.keys(KINDS).length} kinds`)
 check(threw === 0, `every building rolls (${threw} threw)`)
 const every = (what, pred) => {
@@ -75,6 +82,7 @@ every('the hall and any kitchen downstairs', (r) => r.rooms.filter((rm) => rm.ki
   const stilted = houses.filter((r) => r.plan.stilts).flatMap(hangs)
   check(stilted.includes('fish') && stilted.includes('reeds'), `stilt houses hang both fish and reeds (${stilted.length} hangings)`)
 }
+every('an adobe house, rich or poor, has a straw floor and a mud fire-box; no other house has either', (r) => (r.plan.style === 'adobe') === (r.floor.kind === 'straw') && (r.plan.style === 'adobe') === !!r.hearth.mud && (!r.hearth.mud || r.hearth.firebox))
 every('a light in every room', (r) => r.rooms.every((rm) => r.candles.some((c) => c.room === rm.id)))
 every('a bed to sleep in', (r) => r.spots.some((s) => s.kind === 'bed'))
 {

@@ -1,0 +1,6 @@
+{
+  "kind": "pose",
+  "reverses": "lie-in",
+  "chainsTo": "sit-idle",
+  "note": "Sits back up on the bed edge: lie-in played backwards."
+}

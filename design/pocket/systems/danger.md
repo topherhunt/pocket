@@ -14,7 +14,7 @@ Danger is counted in tier steps and divided by 5, so 0 is a forest road and 1 th
 
 `dangerAt({ tier, coastM, roadM, townM })` on the surface, `dangerAt({ tier, cave: true, deep })` below, with `tier` from `TierField.at(x, z)`. `safeThreads({ roads, towns })` builds the road and village distances from the world plan; `scripts/lib/island-places.mjs` shows the wiring.
 
-On the baked island (seed 20260824), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-1, the deepest under the snow. Within 400 m of the opening cove nothing passes 0.21.
+On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-0.86, the deepest under the jungle, since no cave mouth opens in the snow. The opening cove sits about 150 m from the jungle, so ground within 400 m of it reaches 0.47; the gate fails on it until the cove is re-sited or Topher accepts it.
 
 ## What turns up
 
@@ -30,7 +30,7 @@ On the baked island (seed 20260824), away from borders: forest 0-0.2, swamp and 
 | 0.8 | 28% | 24% | 25% | 18% | 5% |
 | 1 | 25% | 15% | 25% | 30% | 5% |
 
-Hatchlings never drop below a quarter. Every tier is in by 0.2, the forest's most remote ground, so each biome's surface holds them all: an apex is 0.5% of what turns up in the forest's deepest woods, past a ring of higher-level creatures, and none come within 100 m of a forest road, the coast or a village.
+Hatchlings never drop below a quarter. Every tier is in by 0.2, the forest's most remote ground, so each biome's surface holds them all: an apex is 0.5% of what turns up in the forest's deepest woods, past a ring of higher-level creatures. Within 100 m of a forest road, the coast or a village they stay under 1 in 400 encounters; where the forest meets a harder biome the share ramps up toward that biome's, which Topher accepts (an apex at a forest-jungle border 84 m from the coast).
 
 **The level:** a creature's level runs from its tier's first wild level at danger 0 to a top at danger 1, at the danger's fraction of the way, spread ±0.12 (triangular). The tops pass each tier's evolution band, because a band is not a cap: a creature whose condition never came grows on unevolved. Tops: hatchling 60, common 70, seasoned 80, formidable 90, apex 100. A hatchling is mostly level 1-12 in the forest, about 13-24 in the swamp and canyon, 25-36 in the jungle and desert, 37-48 in the snow, and up to 60 in the deepest caverns. A quarter of hatchlings anywhere (`LEVELS.lowTail`) are drawn evenly from level 1 up to that, so danger stretches the hatchling range upward without lifting its floor (Topher, 2026-10-21).
 

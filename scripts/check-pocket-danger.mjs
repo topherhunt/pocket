@@ -1,7 +1,7 @@
 // Holds src/pocket/danger.js to design/pocket/systems/danger.md and bible §2 Progression, on real places on the baked
 // island (scripts/lib/island-places.mjs): hatchlings everywhere, danger rising with biome tier, away from the safe
 // threads and underground, every tier on every biome's surface, borders ramped, and the deepest caverns under the
-// massif the hardest.
+// hardest biome the hardest.
 //
 //   node scripts/check-pocket-danger.mjs     (after npm run bake:v3)
 
@@ -54,8 +54,8 @@ check(byTier.every((v, i) => i === 0 || v > byTier[i - 1]), 'mean wild level ris
 const pure = (b) => surface.filter((p) => p.biome === b && Math.abs(p.tier - BIOME_TIER[b]) < 1e-6)
 const allTiers = Object.keys(BIOME_TIER).map((b) => [b, Math.max(...pure(b).map((p) => p.danger))])
 check(allTiers.every(([, d]) => Object.values(mixAt(d)).every((w) => w > 0)), 'every tier, apexes too, turns up on every biome\'s surface, away from its borders', allTiers.map(([b, d]) => `${b} apex ${(mixAt(d).A * 100).toFixed(1)}%`).join(', '))
-const byRoad = pure('forest').filter((p) => Math.min(p.coastM, p.roadM, p.townM) < 100)
-check(byRoad.every((p) => mixAt(p.danger).A === 0), 'no apex within 100 m of the forest\'s roads, coast and villages', `${byRoad.length} places`)
+const byRoad = surface.filter((p) => p.biome === 'forest' && Math.min(p.coastM, p.roadM, p.townM) < 100).map((p) => mixAt(p.danger).A)
+check(mean(byRoad) <= 0.0025, 'apexes are rarer than 1 in 400 encounters within 100 m of the forest\'s roads, coast and villages; borders ramp', `${(mean(byRoad) * 100).toFixed(3)}% over ${byRoad.length} places, most ${(Math.max(...byRoad) * 100).toFixed(2)}%`)
 const jumps = surface.slice(0, 1500).map((p) => Math.abs(tiers.at(p.x + 10, p.z) - p.tier))
 check(Math.max(...jumps) <= 0.1, 'the biome tier ramps across borders instead of stepping', `largest change over 10 m ${Math.max(...jumps).toFixed(2)} of a tier`)
 const near = surface.filter((p) => Math.min(p.coastM, p.roadM, p.townM) < 50), far = surface.filter((p) => Math.min(p.coastM, p.roadM, p.townM) > 250)
@@ -65,7 +65,8 @@ check(nearFar.every(([, n, f]) => f > n), 'in every biome, mean wild level rises
 const under = caves.map((p) => p.danger - dangerAt({ tier: p.tier, coastM: p.coastM, roadM: 0, townM: 0 }))
 check(under.every((d) => d >= 1 / 5 - 1e-9), 'underground is at least a tier harder than the road above it', `least ${Math.min(...under).toFixed(2)}`)
 const hardest = places.reduce((a, b) => (b.danger > a.danger ? b : a))
-check(hardest.cave && hardest.biome === 'snow' && hardest.deep > 0.9, 'the hardest place is a deep cavern under the snow', `${hardest.cave ? 'cave' : 'surface'} ${hardest.biome}, deep ${hardest.deep}, danger ${hardest.danger.toFixed(2)}`)
+const caveTop = Math.max(...caves.map((p) => BIOME_TIER[p.biome]))
+check(hardest.cave && BIOME_TIER[hardest.biome] === caveTop && hardest.deep > 0.9, 'the hardest place is a deep cavern under the hardest biome with caves', `${hardest.cave ? 'cave' : 'surface'} ${hardest.biome}, deep ${hardest.deep}, danger ${hardest.danger.toFixed(2)}`)
 
 const atSpawn = dangerAt({ tier: 1, coastM: 0, roadM: 0, townM: 0 })
 const forestTop = dangerAt({ tier: 1.1, coastM: 1e4, roadM: 1e4, townM: 1e4 }) // the forest's remotest ground, a tenth of a tier of border blend

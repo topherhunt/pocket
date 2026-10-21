@@ -467,8 +467,47 @@ export const LAYER = {
   // leaf cut out on alpha for the vines.
   ROOF_LEAF: 109,
   IVY_LEAF: 110,
+
+  // The biome flora (design/pocket/flora/species.md), in each species' own texLayer
+  // order; FLORA_LAYERS below maps them to their files.
+  FLORA_OAK_BARK: 111,
+  FLORA_OAK_LEAF: 112,
+  FLORA_MANGROVE_BARK: 113,
+  FLORA_MANGROVE_LEAF: 114,
+  FLORA_STRANGLER_BARK: 115,
+  FLORA_STRANGLER_LEAF: 116,
+  FLORA_STRANGLER_VINE: 117,
+  FLORA_PALM_BARK: 118,
+  FLORA_PALM_FROND: 119,
+  FLORA_LANTERN_BARK: 120,
+  FLORA_LANTERN_LEAF: 121,
+  FLORA_LANTERN_FRUIT: 122,
+  FLORA_JUNIPER_BARK_0: 123,
+  FLORA_JUNIPER_BARK_1: 124,
+  FLORA_JUNIPER_BARK_2: 125,
+  FLORA_JUNIPER_BARK_3: 126,
+  FLORA_JUNIPER_NEEDLE: 127,
+  FLORA_BRISTLECONE_BARK_0: 128,
+  FLORA_BRISTLECONE_BARK_1: 129,
+  FLORA_BRISTLECONE_BARK_2: 130,
+  FLORA_BRISTLECONE_BARK_3: 131,
+  FLORA_BRISTLECONE_NEEDLE: 132,
 }
-export const LAYER_COUNT = 111
+export const LAYER_COUNT = 133
+
+/**
+ * Per flora species (tools/trees/flora-species.js), the shared layer of each of its local texLayers, in
+ * order; layer k's pixels are public/flora/<id>-<k>.png, written by tools/trees/flora-export.mjs.
+ */
+export const FLORA_LAYERS = {
+  'oak-trunk-3': [LAYER.FLORA_OAK_BARK, LAYER.FLORA_OAK_LEAF],
+  'mangrove-3': [LAYER.FLORA_MANGROVE_BARK, LAYER.FLORA_MANGROVE_LEAF],
+  'strangler-proc': [LAYER.FLORA_STRANGLER_BARK, LAYER.FLORA_STRANGLER_LEAF, LAYER.FLORA_STRANGLER_VINE],
+  'palm-proc': [LAYER.FLORA_PALM_BARK, LAYER.FLORA_PALM_FROND],
+  'lanternfruit-4': [LAYER.FLORA_LANTERN_BARK, LAYER.FLORA_LANTERN_LEAF, LAYER.FLORA_LANTERN_FRUIT],
+  'juniper-2': [LAYER.FLORA_JUNIPER_BARK_0, LAYER.FLORA_JUNIPER_BARK_1, LAYER.FLORA_JUNIPER_BARK_2, LAYER.FLORA_JUNIPER_BARK_3, LAYER.FLORA_JUNIPER_NEEDLE],
+  'bristlecone-1': [LAYER.FLORA_BRISTLECONE_BARK_0, LAYER.FLORA_BRISTLECONE_BARK_1, LAYER.FLORA_BRISTLECONE_BARK_2, LAYER.FLORA_BRISTLECONE_BARK_3, LAYER.FLORA_BRISTLECONE_NEEDLE],
+}
 
 // --- which layers snow settles on (src/material.js, uSnow) -------------------
 //
@@ -531,6 +570,13 @@ export const SNOW_LAYERS = [
   // constantly.
   LAYER.IMPOSTOR_DEADWOOD_SNAG,
   LAYER.IMPOSTOR_DEADWOOD_LOG,
+  LAYER.FLORA_OAK_LEAF,
+  LAYER.FLORA_MANGROVE_LEAF,
+  LAYER.FLORA_STRANGLER_LEAF,
+  LAYER.FLORA_PALM_FROND,
+  LAYER.FLORA_LANTERN_LEAF,
+  LAYER.FLORA_JUNIPER_NEEDLE,
+  LAYER.FLORA_BRISTLECONE_NEEDLE,
 ]
 
 // --- and which of those are FLAT PHOTOGRAPHS rather than cut foliage ----------
@@ -615,7 +661,12 @@ export const SNOW_ROCK_LAYERS = [LAYER.ROCK]
 //
 // Must stay DISJOINT from SNOW_LAYERS on exactly the stone list's terms: a layer
 // in both is counted twice and silently takes the foliage weight.
-export const SNOW_WOOD_LAYERS = [LAYER.BARK, LAYER.BARK_BIRCH, LAYER.BARK_PINE, LAYER.TIMBER_BEAM]
+export const SNOW_WOOD_LAYERS = [
+  LAYER.BARK, LAYER.BARK_BIRCH, LAYER.BARK_PINE, LAYER.TIMBER_BEAM,
+  LAYER.FLORA_OAK_BARK, LAYER.FLORA_MANGROVE_BARK, LAYER.FLORA_STRANGLER_BARK, LAYER.FLORA_PALM_BARK, LAYER.FLORA_LANTERN_BARK,
+  LAYER.FLORA_JUNIPER_BARK_0, LAYER.FLORA_JUNIPER_BARK_1, LAYER.FLORA_JUNIPER_BARK_2, LAYER.FLORA_JUNIPER_BARK_3,
+  LAYER.FLORA_BRISTLECONE_BARK_0, LAYER.FLORA_BRISTLECONE_BARK_1, LAYER.FLORA_BRISTLECONE_BARK_2, LAYER.FLORA_BRISTLECONE_BARK_3,
+]
 
 // --- and which layers moss grows on ------------------------------------------
 //
@@ -775,6 +826,7 @@ export const IMAGE_LAYERS = {
   [LAYER.MAT_PINE_ALPHA]: 'trees/mat_pine_128-alpha.png',
   [LAYER.ROOF_LEAF]: 'buildings/roof_leaf.png',
   [LAYER.IVY_LEAF]: 'buildings/ivy_leaf.png',
+  ...Object.fromEntries(Object.entries(FLORA_LAYERS).flatMap(([id, layers]) => layers.map((l, k) => [l, `flora/${id}-${k}.png`]))),
   // Cut from EZ-Tree's grass.glb by tools/trees/layers.py, which also copies it
   // here. IMPOSTOR_GRASS is deliberately absent: it is baked at load from this
   // one (grass-bank.js), the same way the tree and fern cards are.
