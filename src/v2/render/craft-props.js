@@ -12,7 +12,7 @@ import { mulberry32 } from '../../sim/mathx.js'
 
 const CELL = 128
 // The atlas's cells, [column, row]. Uploaded unflipped, so v runs down the image as in the buildings' array.
-const WOOD = [0, 0], THATCH = [1, 0], FRINGE = [2, 0], ROPE = [3, 0], BASS = [0, 1], PIKE = [1, 1]
+const WOOD = [0, 0], THATCH = [1, 0], FRINGE = [2, 0], ROPE = [3, 0], BASS = [0, 1], PIKE = [1, 1], BAMBOO = [2, 1]
 const ATLAS_W = 4 * CELL, ATLAS_H = 2 * CELL
 // A texel in from each cell's edge, so bilinear filtering stays in the cell.
 const at = ([c, r], u, v) => [(c * CELL + 1 + u * (CELL - 2)) / ATLAS_W, (r * CELL + 1 + v * (CELL - 2)) / ATLAS_H]
@@ -86,6 +86,17 @@ async function loadAssets() {
     }
   }
   ctx.putImageData(rope, ROPE[0] * CELL, ROPE[1] * CELL)
+  // Bamboo: u runs along a segment, so a dark node ring falls at each joint.
+  const bamboo = ctx.createImageData(CELL, CELL)
+  for (let y = 0; y < CELL; y++) {
+    const streak = 0.9 + 0.1 * Math.sin(y * 0.9) * Math.sin(y * 0.23)
+    for (let x = 0; x < CELL; x++) {
+      const e = Math.min(x, CELL - 1 - x)
+      const k = streak * (e < 4 ? 0.55 : e < 8 ? 1.1 : 1 - 0.08 * (x / CELL))
+      bamboo.data.set([196 * k, 176 * k, 104 * k, 255], (y * CELL + x) * 4)
+    }
+  }
+  ctx.putImageData(bamboo, BAMBOO[0] * CELL, BAMBOO[1] * CELL)
   const map = new THREE.CanvasTexture(canvas)
   map.flipY = false
   map.colorSpace = THREE.SRGBColorSpace
@@ -225,12 +236,12 @@ function lash(m, p, axis, r, sides) {
   tube(m, [p.clone().sub(d), p.clone().add(d)], [r, r], sides, ROPE, { vSpan: 1, cap: false })
 }
 
-/** A pair of crossed legs from feet at z = +-spread to a crotch at `crotch`, poking `tip` past it. */
-function aFrame(rand, crotch, spread, tip) {
+/** A pair of crossed legs from feet at z = +-spread to a crotch at `crotch`, poking `tip` past it, each `bend` crooked. */
+function aFrame(rand, crotch, spread, tip, bend) {
   return [-1, 1].map((side) => {
     const foot = v3(crotch.x + (rand() - 0.5) * 0.25, 0, side * spread * (0.9 + rand() * 0.2))
     const end = crotch.clone().add(crotch.clone().sub(foot).multiplyScalar(tip))
-    const pts = crooked(rand, foot, crotch, 3, 0.03)
+    const pts = crooked(rand, foot, crotch, 3, bend)
     pts.push(end)
     return pts
   })
@@ -247,53 +258,72 @@ function seat(geometries) {
   return geometries
 }
 
-/**
- * The swamp's fish rack: two lashed A-frames, a crooked pole resting in their
- * crotches, and fish hung nose down on cords of several lengths.
- */
-function netRack(fish, seed = 7) {
-  const rand = mulberry32(seed)
-  const span = 3.4, high = 2.25, spread = 0.95
-  const frames = [-span / 2, span / 2].map((x) => {
-    const crotch = v3(x + (rand() - 0.5) * 0.2, high + (rand() - 0.5) * 0.2, (rand() - 0.5) * 0.1)
-    const legs = aFrame(rand, crotch, spread, 0.14)
-    const legR = legs.map((l) => radii(rand, l.length, 0.075))
-    const tieY = 0.8 + rand() * 0.3
-    const tie = crooked(rand, atHeight(legs[0], tieY).setY(tieY - 0.05), atHeight(legs[1], tieY + 0.1).setY(tieY + 0.05), 2, 0.03)
-    return { crotch, legs, legR, tie, tieR: radii(rand, 3, 0.05) }
-  })
-  const [l, r] = frames.map((f) => f.crotch)
-  const barR = 0.06
-  const bar = crooked(rand, v3(l.x - 0.45, l.y + 0.05, l.z), v3(r.x + 0.45, r.y + 0.05, r.z), 5, 0.012, [1, 4])
-  bar[1].copy(l).setY(l.y + barR)
-  bar[4].copy(r).setY(r.y + barR)
-  // The middle sags under the catch.
-  bar[2].y -= 0.04
-  bar[3].y -= 0.05
-  const barRs = radii(rand, bar.length, barR)
+// The fish racks, each two lashed A-frames under a pole resting in their crotches.
+// `sides` adds a lower pole lashed outside the legs on each side, as on a Nordic
+// hjell. `hangs` is the fish on [top, each side] pole; `bend` how crooked a pole is.
+const RACKS = {
+  swamp: { seed: 7, span: 3.4, high: 2.25, spread: 0.95, cell: WOOD, legR: 0.075, barR: 0.06, bend: 0.03, sag: 0.05, hangs: [8, 0], sides: null },
+  forest: { seed: 3, span: 3.0, high: 2.3, spread: 1.0, cell: WOOD, legR: 0.08, barR: 0.065, bend: 0.025, sag: 0.03, hangs: [4, 2], sides: 1.45 },
+  jungle: { seed: 5, span: 2.4, high: 1.7, spread: 0.7, cell: BAMBOO, legR: 0.045, barR: 0.04, bend: 0.004, sag: 0.02, hangs: [6, 0], sides: null },
+}
 
-  // Irregular gaps between the cords, spread over the bar between the frames.
-  const gaps = Array.from({ length: 9 }, () => 0.4 + rand())
+/** Fish hung at irregular gaps along `bar` between x0 and x1, from its underside. */
+function hangsAlong(rand, bar, barR, x0, x1, n) {
+  const gaps = Array.from({ length: n + 1 }, () => 0.4 + rand())
   const sum = gaps.reduce((a, b) => a + b)
   let along = 0
-  const hangs = gaps.slice(0, -1).map((g) => {
+  return gaps.slice(0, -1).map((g) => {
     along += g / sum
-    const x = l.x + 0.25 + (r.x - l.x - 0.5) * along
-    const top = atX(bar, x)
+    const top = atX(bar, x0 + (x1 - x0) * along)
     const cord = 0.1 + rand() * 0.4
     const kind = rand() < 0.3 ? 'pike' : 'bass'
     return { top: top.setY(top.y - barR * 0.7), cord, kind, scale: kind === 'pike' ? 0.65 + rand() * 0.25 : 1.5 + rand() * 0.7, spin: rand() * Math.PI * 2 }
   })
+}
+
+function rack(fish, o) {
+  const rand = mulberry32(o.seed)
+  const frames = [-o.span / 2, o.span / 2].map((x) => {
+    const crotch = v3(x + (rand() - 0.5) * 0.2, o.high + (rand() - 0.5) * 0.2, (rand() - 0.5) * 0.1)
+    const legs = aFrame(rand, crotch, o.spread, 0.14, o.bend)
+    const legR = legs.map((l) => radii(rand, l.length, o.legR))
+    const tieY = 0.8 + rand() * 0.3
+    const tie = crooked(rand, atHeight(legs[0], tieY).setY(tieY - 0.05), atHeight(legs[1], tieY + 0.1).setY(tieY + 0.05), 2, o.bend)
+    return { crotch, legs, legR, tie, tieR: radii(rand, 3, o.legR * 0.65) }
+  })
+  const [l, r] = frames.map((f) => f.crotch)
+  const bar = crooked(rand, v3(l.x - 0.45, l.y + 0.05, l.z), v3(r.x + 0.45, r.y + 0.05, r.z), 5, o.bend * 0.4, [1, 4])
+  bar[1].copy(l).setY(l.y + o.barR)
+  bar[4].copy(r).setY(r.y + o.barR)
+  // The middle sags under the catch.
+  bar[2].y -= o.sag * 0.8
+  bar[3].y -= o.sag
+  const bars = [{ pts: bar, rs: radii(rand, bar.length, o.barR), lashes: [] }]
+  if (o.sides) {
+    for (const k of [0, 1]) {
+      const ends = frames.map((f) => atHeight(f.legs[k], o.sides + (rand() - 0.5) * 0.08).add(v3(0, 0, (k ? 1 : -1) * (o.legR + o.barR * 0.8))))
+      const pts = crooked(rand, ends[0].clone().add(v3(-0.3, 0, 0)), ends[1].clone().add(v3(0.3, 0, 0)), 5, o.bend * 0.4, [1, 4])
+      pts[1].copy(ends[0])
+      pts[4].copy(ends[1])
+      pts[2].y -= o.sag * 0.6
+      pts[3].y -= o.sag * 0.7
+      bars.push({ pts, rs: radii(rand, pts.length, o.barR * 0.85), lashes: ends })
+    }
+  }
+  const hangs = bars.flatMap((b, i) => hangsAlong(rand, b.pts, o.barR, l.x + 0.25, r.x - 0.25, o.hangs[Math.min(i, 1)]))
 
   return seat([0, 1].map((t) => {
     const m = new Mesh()
     const sides = SIDES[t]
     for (const f of frames) {
-      f.legs.forEach((leg, k) => tube(m, leg, f.legR[k], sides, WOOD))
-      tube(m, f.tie, f.tieR, sides, WOOD)
-      if (t === 0) lash(m, f.crotch, v3(1, 0, 0), 0.11, 4)
+      f.legs.forEach((leg, k) => tube(m, leg, f.legR[k], sides, o.cell))
+      tube(m, f.tie, f.tieR, sides, o.cell)
+      if (t === 0) lash(m, f.crotch, v3(1, 0, 0), o.barR * 1.8, 4)
     }
-    tube(m, bar, barRs, sides, WOOD)
+    for (const b of bars) {
+      tube(m, b.pts, b.rs, sides, o.cell)
+      if (t === 0) for (const p of b.lashes) lash(m, p, v3(1, 0, 0), o.barR * 1.6, 4)
+    }
     for (const h of hangs) {
       // The cord runs plumb into the fish's middle; `cord` is the gap above its tail.
       const [fine] = fish[h.kind]
@@ -430,15 +460,15 @@ function ramada(seed = 11) {
 }
 
 /** The crafted kinds, each to `{ geometries: [fine, coarse], maps, foliage }` in metres. */
+const crafted = (build) => async () => {
+  assets ??= loadAssets()
+  const { map, fish } = await assets
+  return { geometries: build(fish), maps: [map, map], foliage: true }
+}
+
 export const CRAFTED = {
-  'swamp-net-rack': async () => {
-    assets ??= loadAssets()
-    const { map, fish } = await assets
-    return { geometries: netRack(fish), maps: [map, map], foliage: true }
-  },
-  'desert-ramada': async () => {
-    assets ??= loadAssets()
-    const { map } = await assets
-    return { geometries: ramada(), maps: [map, map], foliage: true }
-  },
+  'forest-drying-rack': crafted((fish) => rack(fish, RACKS.forest)),
+  'swamp-net-rack': crafted((fish) => rack(fish, RACKS.swamp)),
+  'jungle-drying-rack': crafted((fish) => rack(fish, RACKS.jungle)),
+  'desert-ramada': crafted(() => ramada()),
 }

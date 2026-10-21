@@ -8,8 +8,8 @@
 
 ## Deliverables, in order
 
-1. **Zone plan** -- done. `planCorruption` sites 3-6 zones per surface biome from SEED, each with a seed, a Guardian base and a depth field, and the goo holds half of each biome's land (systems/corruption.md). Nothing reads it in the game yet: the boot doesn't plan the zones.
-2. **The look:** goo on ground, plants and water, cheap on Quest 2; how a zone's edge reads from a distance; how a Guardian differs from its normal form (a warped variant of a roster creature, not a new species).
+1. **Zone plan** -- done. `planCorruption` sites 3-6 zones per surface biome from SEED, each with a seed, a Guardian base and a depth field, and the goo holds half of each biome's land. `planCavernZones` corrupts 3-6 of the deepest cave systems. The island boot plans the surface zones (systems/corruption.md).
+2. **The look** -- surface drafted: goo on ground, plants and water, and the edge from a distance (systems/corruption.md "The look"). Still open: its cost measured on Quest 2, the cavern look, and the Guardians' bodies (designed, for the creatures stream).
 3. **Clearing:** fight to the seed, defeat the Guardian, carry the seed to the Vault; the zone recedes visibly and stays cleared for every peer.
 4. **Pressure:** whether zones spread over time, and whether Pocket use nearby speeds them (§4's true piece says it strains the seal).
 

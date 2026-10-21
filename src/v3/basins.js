@@ -65,6 +65,8 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
   let drowned = 0
   let absorbed = 0
   let perched = 0
+  // Kept basins that left the set with their water gone: emptied, or settled whole by a neighbour's pond before their own turn.
+  let lost = 0
   // Kept basins that became part of another body -- a kept lake, or the sea -- and so left the set without being lost or perched.
   let joined = 0
   let drainedDeepest = 0
@@ -265,8 +267,10 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
       const stop = keep ? O.keepDepth : O.pond
       // Seeded from the lowest cell of the basin upward: each pass settles the pond round the lowest cell not yet settled, so a basin of several lobes has every lobe settled in turn.
       const foot = Array.from(b.cells).sort((x, y) => elev[x] - elev[y])
+      let solved = false
       for (const s of foot) {
         if (done[s]) continue
+        solved = true
         ponds++
         let round = 0
         const touched = []
@@ -327,6 +331,7 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
         roundSum += round
         if (round > roundMax) roundMax = round
       }
+      if (keep && !solved) lost++
     }
   }
 
@@ -340,7 +345,6 @@ export function drainBasins(elev, sea, n, cell, opts = BASINS) {
   // Then what the re-read lakes hand back. Each sweep re-floods, re-reads the kept lakes off the new field, forgets which cells it had settled, and fills whatever now stands over `pond` -- none of which may keep its water. `left` is what the last sweep still found: nothing, unless the cap cut the sweeps short.
   let sweeps = 1
   let left = 0
-  let lost = 0
   for (;;) {
     const again = priorityFlood(elev, n)
     const overDeep = refreshLakes(again.filled)

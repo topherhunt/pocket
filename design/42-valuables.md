@@ -15,7 +15,7 @@ Gems, coins, ores and the few rare things that give her reasons to go far: what 
 | Ruby | gem, small | 60 | cave nooks (rare); labyrinth plinths; roosts |
 | Sapphire | gem, small | 75 | cave nooks (rare); labyrinth plinths; roosts |
 | Diamond | gem, small | 100 | roosts; the largest labyrinths' plinths |
-| Coin | coin, small | -- | humans pay them; nobody leaves them lying about |
+| Coin | coin, small | -- | humans pay them; a few in wreck salvage |
 | Dragon egg | rare, large | never to an honest trader | every roost, one at its centre |
 
 The prices are deliberately flat rather than 4x a tier: a thing is worth fetching for its use, not its price.
@@ -29,6 +29,21 @@ The names avoid the iron-copper-titanium ladder. Bog iron is how the Norse got t
 - **Labyrinths.** Each labyrinth's open middle holds a stone plinth with one gem on it. The gem's tier follows the labyrinth's ring count, so the bigger the maze, the better the prize; only the largest hold a diamond.
 - **Roosts.** Every nest holds one egg at its centre (today half do: `render/roosts.js` THE EGG) and a hoard of 1-2 drawn from diamond, sapphire, ruby and firestone.
 - **Leafkin glades.** Not a place things lie but a trade: see Flows.
+- **Wrecks.** Every wreck's crates, barrels and sea chests hold salvage (below), which fills again after a while.
+
+## Salvage
+
+The coast's wrecks (design/pocket/workstreams/shipwrecks.md) hold supplies rather than valuables, so a coast walk keeps her going between towns. `layers/wrecks.js` SALVAGE holds the numbers and `salvageRoll` rolls one piece's stocking from the wreck's id, the piece and how many times it has been taken, so every client rolls the same.
+
+| Piece | Draws | Precious odds |
+|---|---|---|
+| Crate | 1-3 | 2% |
+| Barrel | 1-2 | 1% |
+| Sea chest | 2-4 | 8% |
+
+- **Basics,** each draw weighted: food 4, rope 3, coin 3 (2-8 a draw), lantern oil 2, an empty Pocket 0.3.
+- **Precious,** at most one a stocking, weighted: a sealed Pocket 2, an egg 1, a Builder relic 1. The opening wreck never holds one.
+- **Restock.** A taken piece is empty for 3 in-game days, then holds a fresh roll. Today `SalvageLedger` keeps this in session memory; the loot ledger is to keep it, one entry per wreck with a bit and a day per piece, and unlike a roost a wreck's entry lapses by itself once its pieces have restocked.
 
 ## Flows
 
@@ -90,4 +105,4 @@ What she takes must stay taken across reloads, or a roost could be farmed by wal
 
 - Flint is a pebble but, by the rule above, a large thing taking a whole blue slot. If flint & steel wears its chip, carrying spares costs a slot each. Either flint joins the brown row as a sixth small thing, or the wear is slow enough that one spare lasts.
 - What a fistful does let go of in the open world: scatter where it falls (and lie loose like any dropped thing), or not be let go of at all except into the backpack or a peer's hand.
-- Whether a looted place also regrows after a long in-game time (a roost lays again after some days), or only by eviction.
+- Whether a looted place other than a wreck also regrows after a long in-game time (a roost lays again after some days), or only by eviction.

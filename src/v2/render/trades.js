@@ -1,10 +1,10 @@
-// The towns' works (DESIGN.md §32 Trades), laid out by layers/towns.js and layers/trades.js: the smithy, the farms' fields and sheds, the woodpiles, and a swamp town's boardwalks (boardwalks.js). Prop arrays in the town's frame, merged into the town's mesh as one more part.
+// The towns' works (DESIGN.md §32 Trades), laid out by layers/towns.js and layers/trades.js: the smithy, the farms' fields and sheds, and a swamp town's boardwalks (boardwalks.js). Prop arrays in the town's frame, merged into the town's mesh as one more part.
 import THREE from '../../three-instance.js'
 import { LAYER } from '../../textures.js'
 import { addGeometry, propArrays } from './signposts.js'
 import { TRADES, smithyLayout, fenceRuns } from '../layers/trades.js'
-import { mulberry32 } from '../../sim/mathx.js'
 import { boardwalkArrays, boardwalkSolids } from './boardwalks.js'
+import { fenceRun } from './craft-fences.js'
 
 const WHITE = [1, 1, 1]
 const DARK = [0.06, 0.05, 0.05]
@@ -22,8 +22,6 @@ const UNIT = {
   ball: new THREE.SphereGeometry(0.5, 8, 6),
   // Half a cylinder along z, the round side up: a forge's arch.
   arch: new THREE.CylinderGeometry(0.5, 0.5, 1, 10, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2),
-  // A cylinder lying along z: a log.
-  log: new THREE.CylinderGeometry(0.5, 0.5, 1, 6).rotateX(Math.PI / 2),
 }
 
 const _m = new THREE.Matrix4()
@@ -99,34 +97,8 @@ function smithy(out, town, w, detail) {
   put(out, f, UNIT.cyl, T.x, 0.565, T.z, T.r * 1.8, 0.01, T.r * 1.8, LAYER.PLASTER, [0.08, 0.12, 0.14])
 }
 
-// A hand-split post standing on `p`: 4 to 6 sides of uneven width, every vertex jittered, the top a ragged cap. Off its own spot, so a post keeps its shape.
-function fencePost(out, p) {
-  const rand = mulberry32(Math.round(p.x * 97) * 7919 + Math.round(p.z * 89))
-  const n = 4 + ((rand() * 3) | 0)
-  const step = (Math.PI * 2) / n
-  const ring = (y, k) => {
-    const a = (k + (rand() - 0.5) * 0.5) * step
-    const r = 0.065 * (0.7 + rand() * 0.6)
-    return new THREE.Vector3(p.x + Math.cos(a) * r + (rand() - 0.5) * 0.02, y + (rand() - 0.5) * 0.06, p.z + Math.sin(a) * r + (rand() - 0.5) * 0.02)
-  }
-  const lean = [(rand() - 0.5) * 0.08, (rand() - 0.5) * 0.08]
-  const lo = Array.from({ length: n }, (_, k) => ring(p.y - 0.1, k))
-  const hi = Array.from({ length: n }, (_, k) => ring(p.y + 1.05 + rand() * 0.1, k).add(_v.set(lean[0], 0, lean[1])))
-  const cap = new THREE.Vector3(p.x + lean[0], p.y + 1.12 + rand() * 0.06, p.z + lean[1])
-  const tri = []
-  const push = (...vs) => { for (const v of vs) tri.push(v.x, v.y, v.z) }
-  for (let k = 0; k < n; k++) {
-    const k1 = (k + 1) % n
-    push(lo[k], hi[k1], lo[k1], lo[k], hi[k], hi[k1], hi[k], cap, hi[k1])
-  }
-  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(tri, 3))
-  g.computeVertexNormals()
-  addGeometry(out, g, new THREE.Matrix4(), LAYER.BARK, WHITE)
-}
-
-// A field's fence: posts and two rails following the ground. Its tilled earth and furrows are the terrain's (layers/fields.js), its carrots render/carrots.js's.
+// A field's fence in the town's regional style (craft-fences.js), following the ground. Its tilled earth and furrows are the terrain's (layers/fields.js), its carrots render/carrots.js's.
 function field(out, town, w, ground) {
-  const F = TRADES.field
   const c = Math.cos(w.yaw)
   const s = Math.sin(w.yaw)
   const at = (lx, lz, dy = 0) => {
@@ -134,15 +106,7 @@ function field(out, town, w, ground) {
     const z = w.z - lx * s + lz * c
     return new THREE.Vector3(x - town.x, ground(x, z) + dy, z - town.z)
   }
-  const id = new THREE.Matrix4()
-  for (const run of fenceRuns(w.outline, w.gate)) {
-    run.forEach(([lx, lz], i) => {
-      fencePost(out, at(lx, lz))
-      if (i === 0) return
-      const [qx, qz] = run[i - 1]
-      for (const y of F.rails) beam(out, id, at(qx, qz, y), at(lx, lz, y), 0.05, 0.09, LAYER.TIMBER_PLANK, WHITE)
-    })
-  }
+  for (const run of fenceRuns(w.outline, w.gate)) fenceRun(out, run.map(([lx, lz]) => at(lx, lz)), town.biome)
 }
 
 // The farm's shed: four posts, plank back and sides, a thatched gable, and barrels and grain sacks under it.
@@ -177,21 +141,6 @@ function shed(out, town, w, detail) {
   for (const [x, y, z, r] of [[0.7, 0.22, -0.5, 0.3], [1.1, 0.22, -0.4, 0.5], [0.85, 0.5, -0.45, -0.2], [0.9, 0.22, 0.2, 1.2]]) put(out, f, UNIT.ball, x, y, z, 0.55, 0.45, 0.42, LAYER.PLASTER, BURLAP, r)
 }
 
-// Split logs stacked along the pile, and a chopping stump in front of it.
-function woodpile(out, town, w) {
-  const W = TRADES.woodpile
-  const f = frameOf(town, w.x, w.y, w.z, w.yaw)
-  const n0 = Math.floor((W.w - 0.3) / 0.25)
-  for (let row = 0; row < 4; row++) {
-    const n = n0 - row
-    for (let k = 0; k < n; k++) {
-      const x = -W.w / 2 + 0.15 + row * 0.125 + 0.125 + k * 0.25
-      put(out, f, UNIT.log, x, 0.13 + row * 0.22, 0, 0.26, 0.26, W.d - 0.1, LAYER.BARK, WHITE)
-    }
-  }
-  put(out, f, UNIT.cyl, 0, 0.22, W.stump, 0.55, 0.45, 0.55, LAYER.BARK, WHITE)
-}
-
 /** Prop arrays for a town's works at `detail`, in the town's frame (placedArrays' shape). `ground(x, z)` is the live ground the fields and boardwalks follow. */
 export function tradeArrays(town, detail, ground) {
   const out = propArrays()
@@ -199,15 +148,14 @@ export function tradeArrays(town, detail, ground) {
     if (w.kind === 'smithy') smithy(out, town, w, detail)
     else if (w.kind === 'field') field(out, town, w, ground)
     else if (w.kind === 'shed') shed(out, town, w, detail)
-    else if (w.kind === 'woodpile') woodpile(out, town, w)
-    else if (w.kind !== 'pen') throw new Error(`unknown work ${w.kind}`)
+    else if (w.kind !== 'pen' && w.kind !== 'woodpile') throw new Error(`unknown work ${w.kind}`)
   }
   boardwalkArrays(out, town, ground)
   const n = out.position.length / 3
   return { position: Float32Array.from(out.position), normal: Float32Array.from(out.normal), uvProj: Float32Array.from(out.uvProj), texLayer: Float32Array.from(out.texLayer), color: Float32Array.from(out.color), index: Uint32Array.from(out.index), tris: out.index.length / 3, verts: n }
 }
 
-/** The works' solids for the walker, oriented boxes with a floor and top: smithy floor, forge, anvils and tub; shed floor and contents; woodpile; boardwalk. Fields are open ground. `ground(x, z)` is the live ground the boardwalks follow. */
+/** The works' solids for the walker, oriented boxes with a floor and top: smithy floor, forge, anvils and tub; shed floor and contents; boardwalk. Fields are open ground, and the woodpiles are town props (town-props.js). `ground(x, z)` is the live ground the boardwalks follow. */
 export function tradeSolids(town, ground) {
   const out = []
   const add = (w, lx, lz, hx, hz, y0, y1) => {
@@ -224,8 +172,6 @@ export function tradeSolids(town, ground) {
       add(w, L.tub.x, L.tub.z, L.tub.r, L.tub.r, 0, 0.57)
     } else if (w.kind === 'shed') {
       add(w, 0, 0, TRADES.shed.w / 2, TRADES.shed.d / 2, w.plinth, 0.1)
-    } else if (w.kind === 'woodpile') {
-      add(w, 0, 0, TRADES.woodpile.w / 2, TRADES.woodpile.d / 2, -0.3, 0.7)
     }
   }
   out.push(...boardwalkSolids(town, ground))

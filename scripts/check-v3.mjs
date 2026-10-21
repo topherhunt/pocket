@@ -77,7 +77,8 @@ export async function run() {
   check(rungs.length === 11 && rungs[0].spacing === JITTER.start && rungs[rungs.length - 1].spacing === finest, `${rungs.length} rungs, ${JITTER.start} m down to ${finest} m`)
   // A quarter of the spacing above 16 m and an eighth from 16 m down to 2 m, with the 1 m rung back at a quarter because an eighth of a metre is under the field's own quantum. The macro rungs are what the island's shape is; the fine ones at a quarter read as grit.
   const eighth = (o) => o.spacing <= 16 && o.spacing >= 2
-  check(rungs.every((o) => Math.abs(o.amp - o.spacing / (eighth(o) ? 8 : 4)) < 1e-9), `every rung moves its lattice by a quarter of its own spacing down to 32 m and an eighth from 16 m to 2 m (${rungs.map((o) => o.amp).join('/')} m)`)
+  // The 1024 m rung may be off (island.js JITTER, a trial of a gentler coast).
+  check(rungs.every((o, k) => (k === 0 && o.amp === 0) || Math.abs(o.amp - o.spacing / (eighth(o) ? 8 : 4)) < 1e-9), `every rung moves its lattice by a quarter of its own spacing down to 32 m and an eighth from 16 m to 2 m (${rungs.map((o) => o.amp).join('/')} m)`)
   const cut = splitOctaves(rungs, a.cell)
   const floor = TEXELS_PER_NODE * a.cell
   check(
@@ -112,9 +113,9 @@ export async function run() {
   // `perched` is a deep basin the land within `keepRim` does not hold (a pit on a hillside, not a lake), filled with nothing promoted in its place; `joined` a kept basin that became one body with another lake or the sea. What is asserted is that no kept basin went untracked: a lake the sweeps stopped following would be water the doc draws at a level the ground no longer holds.
   check(ba.kept === Math.min(BASINS.keep, ba.basins) && ba.bodies <= ba.kept && ba.bodies + ba.lost + ba.perched + ba.joined >= ba.kept && ba.lost <= 2 && ba.keptDeepest <= BASINS.keepDepth + 1e-3, `the ${ba.kept} deepest kept as ${ba.bodies} bodies over ${ba.keptKm2.toFixed(2)} km2 (${ba.lost} lost, ${ba.perched} filled as perched, ${ba.joined} joined to another lake or the sea), ${ba.keptDeepest.toFixed(1)} m deep of the ${BASINS.keepDepth} m they are held to`)
   check(ba.fillKm2 > 0.5 && ba.fillKm2 < s.landKm2 * 0.2, `the drain filled ${ba.fillMean.toFixed(1)} m mean over ${ba.fillKm2.toFixed(2)} km2, ${ba.deepest.toFixed(0)} m at the deepest`)
-  // WHAT THE DRAIN LEAVES IS LEFT LYING WHERE IT IS: water under `pond` stands in its hollow with nothing drawn in it, and anything deeper left standing means a sweep ran out.
+  // WHAT THE DRAIN LEAVES IS LEFT LYING WHERE IT IS: water under `pond` stands in its hollow with nothing drawn in it, and anything deeper left standing means a sweep ran out. Every filled basin keeps that hollow, so the puddles' area is about the fill's footprint.
   check(ba.left <= BASINS.pond + 1e-3 && ba.sweeps < BASINS.sweeps, `the drain swept ${ba.sweeps} times of the ${BASINS.sweeps} allowed, re-filling ${ba.late} dips its re-read lakes handed back, and left ${ba.left.toFixed(2)} m standing`)
-  check(hs.puddles.deepest <= BASINS.pond + 1e-3 && hs.puddles.km2 < s.landKm2 * 0.05, `${hs.puddles.km2.toFixed(3)} km2 ponds on ordinary ground, ${hs.puddles.mean.toFixed(2)} m mean and ${hs.puddles.deepest.toFixed(2)} m deepest of the ${BASINS.pond} m the drain allows`)
+  check(hs.puddles.deepest <= BASINS.pond + 1e-3 && hs.puddles.km2 < s.landKm2 * 0.1, `${hs.puddles.km2.toFixed(3)} km2 ponds on ordinary ground, ${hs.puddles.mean.toFixed(2)} m mean and ${hs.puddles.deepest.toFixed(2)} m deepest of the ${BASINS.pond} m the drain allows`)
   // The other kind must be none of it, and is structural rather than tuned: ground the drain marked as a kept lake's water that the finished field ponds at some OTHER level, a lobe split off from the lake. The doc draws nothing in such a cell. It cannot survive a sweep, because every sweep re-reads each lake off the flood of the field as it then stands -- a split arm stops being part of the body and is filled as ordinary ground -- and the last sweep always follows the last fill. A count here means that stopped being true.
   check(hs.stranded.cells === 0, `no cell the drain marked as a kept lake's water ponds at another level (${hs.stranded.cells} do)`)
 

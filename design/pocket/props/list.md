@@ -39,13 +39,13 @@ The opening's village (bible §7), so it goes first. Reference: `../art/architec
 | Prop | Size | Where | Mesh | Notes |
 |---|---|---|---|---|
 | Clinker rowing boat, beached | 5.0 | dock | own | |
-| Fish-drying rack (A-frame hung with split fish) | 4.0 | dock, yard | own | Replaces the TASKS placeholder. |
+| Fish-drying rack (crooked A-frames, a top pole and a lower pole each side, fish hung by the tail) | 4.0 | dock, yard | own | Built in code: `src/v2/render/craft-props.js`. |
 | Well with a gabled timber hood | 2.5 | market | own | Replaces the TASKS placeholder. |
 | Market stall, plank counter and cloth awning | 3.0 | market | own | Replaces the TASKS placeholder. One stall carries every kind of goods, which are shared props set on the counter. |
-| Split-rail fence section | 3.0 | yard | own | Replaces the TASKS placeholder. Fields and pens are drawn as fence runs at canonical length (v1 `CANON_FENCE`). |
-| Fence gate | 3.0 | yard | own | |
-| Woodpile against a wall | 2.0 | doorstep | own | |
-| Chopping block with an axe | 0.8 | yard | own | The woodcutter's errand (§32). |
+| Split-rail fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
+| Fence gate | 3.0 | yard | own | Not built: a field's gate is a gap in its fence. |
+| Woodpile against a wall | 2.0 | doorstep | own | Shipped; stands on each woodcutter's woodpile work. |
+| Chopping block with an axe | 0.8 | yard | own | The woodcutter's errand (§32). Shipped; stands on the work's stump spot. |
 | + barrel, crate, sack, rope, bucket, basket, fish trap, handcart, trough, bench, lantern post, signs | | | shared | |
 
 ## Swamp shore (stilts)
@@ -60,7 +60,7 @@ Reference: `village-swamp.jpg`. The swamp has no well because its water is brack
 | Mooring post with a hanging lantern | 2.5 | dock | own | |
 | Stall under a reed-thatch roof | 3.0 | market | own | |
 | Bundled reeds, stacked | 1.6 | yard | own | Thatching stock. |
-| Woven-wattle fence section | 3.0 | yard | own | |
+| Woven-wattle fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | + barrel, crate, sack, rope, basket, clay jar, fish trap, handcart, bench, signs | | | shared | |
 
 ## Jungle coast
@@ -71,9 +71,9 @@ Reference: `village-jungle.jpg`.
 |---|---|---|---|---|
 | Outrigger canoe with a lateen sail | 6.0 | dock | own | |
 | Dugout canoe, beached | 4.5 | dock | own | |
-| Bamboo drying rack | 3.0 | dock, yard | own | |
+| Bamboo drying rack | 3.0 | dock, yard | own | Built in code: `src/v2/render/craft-props.js`. |
 | Stall under a palm-thatch roof | 3.0 | market | own | |
-| Bamboo fence section | 3.0 | yard | own | |
+| Bamboo fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | Bamboo torch | 2.0 | market, along the ways | own | Takes the place of the lantern post. |
 | Hammock slung between two posts | 3.0 | doorstep | own | |
 | Coconut pile | 1.0 | market | own | |
@@ -91,7 +91,7 @@ Reference: `village-desert.jpg` for the buildings and the market. The concept pa
 | Spoked ox-cart | 3.5 | market, along the ways | own | Larger than the shared handcart, for the caravans. |
 | Rolled rugs, stacked | 1.5 | market | own | |
 | Brass hanging lantern on a post | 2.4 | market | own | Takes the place of the lantern post. |
-| Low mud-brick wall section | 3.0 | yard | own | Takes the place of the fence. |
+| Low mud-brick wall section | 3.0 | yard | own | Takes the place of the fence. Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | Plank fishing boat with a lateen sail | 5.5 | dock | own | |
 | + barrel, crate, sack, rope, basket, clay jar, fish trap, handcart, trough, bench, signs | | | shared | |
 
@@ -102,11 +102,11 @@ Reference: `village-canyon.jpg`.
 | Prop | Size | Where | Mesh | Notes |
 |---|---|---|---|---|
 | Beehive bread oven (horno) | 2.0 | doorstep, market | own | |
-| Stone well ring | 2.5 | market | tint (desert well) | Red stone. |
+| Stone well ring | 2.5 | market | tint (desert well) | Red stone: the `canyon-well` kind in `src/v2/render/town-props.js`. |
 | Shade stall of juniper poles and brush | 3.5 | market | tint (desert ramada) | |
 | Brazier on a stone base | 2.5 | dock (harbour wall) | own | |
 | Rowing boat | 5.0 | dock | tint (forest boat) | |
-| Juniper-post fence section | 3.0 | yard | own | |
+| Juniper-post fence section | 3.0 | yard | own | Low and silver-grey beside the adobe. Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | + barrel, crate, sack, rope, basket, clay jar, fish trap, handcart, bench, signs | | | shared | |
 
 ## Snow coast (log halls)
@@ -119,9 +119,9 @@ Reference: `village-snow.jpg`.
 | Hide-stretching frame | 2.5 | yard | own | |
 | Cauldron over a fire pit | 1.5 | market | own | |
 | Ski and snowshoe rack | 2.0 | doorstep | own | |
-| Rowing boat | 5.0 | dock | tint (forest boat) | Frosted. |
-| Fence section and gate | 3.0 | yard | tint (forest) | |
-| Woodpile against a wall | 2.0 | doorstep | tint (forest) | Taller stacks, placed more often. |
+| Rowing boat | 5.0 | dock | tint (forest boat) | Frosted. Not built: a tint multiplies, so it can darken a map but not frost it. |
+| Fence section and gate | 3.0 | yard | tint (forest) | The forest's split rail, untinted. |
+| Woodpile against a wall | 2.0 | doorstep | tint (forest) | Taller stacks, placed more often. Today the forest pile, untinted, on each woodpile work. |
 | + barrel, crate, sack, rope, bucket, basket, handcart, bench, lantern post, signs | | | shared | |
 
 ## Shop benches (deliverable 5)

@@ -140,7 +140,7 @@ every('a table with seats, and a hearth to cook at', (r) => r.items.some((it) =>
   check(per(poor, sticks) * 3 < per(rich, sticks) && per(poor, cushions) * 3 < per(rich, cushions) && per(poor, padded) * 3 < per(rich, padded), 'a poor house has far fewer candlesticks, cushions and padded seats than a rich one')
   check(per(poor, torches) > per(rich, torches), 'a poor house lights a torch where a rich one has a sconce candle')
   check(tools(poor) >= poor.length * 0.8 && tools(rich) <= rich.length * 0.2, `a poor house keeps its farm tools by the door, a rich one rarely (${tools(poor)} of ${poor.length} poor, ${tools(rich)} of ${rich.length} rich)`)
-  check(poor.filter((r) => r.floor.kind === 'earth').length >= poor.length * 0.6 && rich.every((r) => r.floor.kind !== 'earth'), 'a poor house mostly has an earth floor, a rich one never')
+  check(poor.filter((r) => r.floor.kind === 'earth' || r.floor.kind === 'straw').length >= poor.length * 0.6 && rich.every((r) => r.floor.kind !== 'earth'), 'a poor house mostly has an earth or straw floor, a rich one never bare earth')
 }
 every('every upstairs gable room has a window', (r) => r.rooms.every((rm) => rm.level === 0 || (Math.abs(rm.rect.x0 - r.M.x0) > 0.01 && Math.abs(rm.rect.x1 - r.M.x1) > 0.01) || r.windows.some((w) => w.room === rm.id)))
 {

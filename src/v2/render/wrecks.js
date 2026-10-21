@@ -1,17 +1,19 @@
-// The opening wreck drawn (layers/wrecks.js lays it): each kit piece and the cargo's town props as an InstancedMesh per piece kind and mesh tier, on the generated props' material and ladder (gen-props.js PROP_STEPS), the coarse tier holding where a town prop would turn to a card. A handful of pieces in one cove, so a tier change pops rather than dithering.
+// The island's wrecks drawn (layers/wrecks.js lays them): the opening wreck and every sited one, each kit piece and the cargo's town props as an InstancedMesh per piece kind and mesh tier, on the generated props' material and ladder (gen-props.js PROP_STEPS), the coarse tier holding where a town prop would turn to a card. A tier change pops rather than dithering.
 
 import THREE from '../../three-instance.js'
-import { WRECK_KIT, layoutOpeningWreck } from '../layers/wrecks.js'
+import { WRECK_KIT, SalvageLedger, layoutOpeningWreck, layoutWreck } from '../layers/wrecks.js'
 import { LOD_DEG, distAt, ladderTier } from './critters.js'
 import { PROP_STEPS, createGenPropMaterial, propCull } from './gen-props.js'
 import { TOWN_PROPS, loadLadder } from './town-props.js'
 
 // The share of a piece's box the walker meets, as town-props.js's HIT.
 const HIT = 0.7
-// Metres a rolled hull settles into the shingle.
-const SINK = 0.6
 const CELL = 8
 const RUNGS = 2
+// Metres within which a wreck is seated again on the ground as it stands: a far one is seated on the base pitch the far terrain is drawn at, and the pager has the fine tiles in long before this.
+const SEAT = 200
+// Metres from a loot piece's centre the hand reaches it.
+const REACH = 2
 
 const spec = (id) => WRECK_KIT[id] ?? TOWN_PROPS[id]
 
@@ -41,65 +43,90 @@ async function loadPiece(id) {
 const rolled = (piece, roll) => settle(piece.geometries.map((g) => g.clone().rotateX(roll)), piece.maps)
 
 export class Wrecks {
-  /** The opening wreck round `spawn` (the plan's opening cove), seated on `field.heightAt` with `layers`' water telling the tideline. */
-  static async create(scene, { spawn, field, layers }) {
+  /** The opening wreck round `spawn` (the plan's opening cove) and the plan's `sites` (siteWrecks), seated on `field.heightAt` with `layers`' water telling the opening's tideline. */
+  static async create(scene, { spawn, sites, field, layers }) {
     const wet = (x, z) => {
       const level = layers.waterLevelAt(x, z)
       return level !== null && field.heightAt(x, z) < level + 0.3
     }
-    // The layout needs every kind's half extents; a kind's roll only turns it, so the unrolled ladder's footprint serves.
+    const surface = (x, z) => field.heightAt(x, z)
+    // The layouts need every kind's half extents; a kind's roll only turns it, so the unrolled ladder's footprint serves.
     const ids = [...new Set([...Object.keys(WRECK_KIT), 'crate', 'barrel', 'rope-coil', 'grain-sack'])]
     const flat = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadPiece(id)])))
-    const layout = layoutOpeningWreck(spawn, { half: Object.fromEntries(ids.map((id) => [id, flat[id].foot])), wet })
+    const half = Object.fromEntries(ids.map((id) => [id, flat[id].foot]))
+    const opening = layoutOpeningWreck(spawn, { half, wet })
+    const wrecks = [{ id: 'opening', x: spawn.x, z: spawn.z, pieces: opening.pieces }, ...sites.map((s) => ({ id: s.id, x: s.x, z: s.z, pieces: layoutWreck(s, { half, surface }).pieces }))]
     const kinds = new Map()
-    for (const p of layout.pieces) {
+    for (const w of wrecks) for (const p of w.pieces) {
       const key = `${p.id}@${p.roll}`
-      if (!kinds.has(key)) kinds.set(key, { id: p.id, roll: p.roll, pieces: [] })
-      kinds.get(key).pieces.push(p)
+      if (!kinds.has(key)) kinds.set(key, { id: p.id, roll: p.roll, count: 0 })
+      kinds.get(key).count++
     }
     for (const k of kinds.values()) k.ladder = k.roll === 0 ? flat[k.id] : rolled(flat[k.id], k.roll)
-    return new Wrecks(scene, { field, layout, kinds: [...kinds.values()] })
+    return new Wrecks(scene, { field, wrecks, kinds, anchors: opening.anchors })
   }
 
-  constructor(scene, { field, layout, kinds }) {
-    this.anchors = layout.anchors
+  constructor(scene, { field, wrecks, kinds, anchors }) {
+    this.anchors = anchors
+    this.field = field
+    this.ledger = new SalvageLedger()
     this.group = new THREE.Group()
     this.group.name = 'wrecks'
     this.materials = []
     this.meshes = []
     this.grid = new Map()
     this._span = new Float64Array(2)
-    // Every placed piece: { id, x, y, z, yaw, loot, kind, size, tier }, `tier` -1 while culled.
-    this.pieces = []
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3()
-    kinds.forEach((k, v) => {
-      const { hx, hz, h } = k.ladder.foot
-      const tiers = [0, 1].map((t) => {
+    const index = new Map()
+    const list = [...kinds.values()]
+    for (const k of list) {
+      index.set(`${k.id}@${k.roll}`, this.meshes.length)
+      this.meshes.push([0, 1].map((t) => {
         const g = k.ladder.geometries[t]
-        g.setAttribute('aPropFade', new THREE.InstancedBufferAttribute(new Float32Array(k.pieces.length).fill(1), 1))
+        g.setAttribute('aPropFade', new THREE.InstancedBufferAttribute(new Float32Array(k.count).fill(1), 1))
         const mat = createGenPropMaterial()
         mat.map = k.ladder.maps[t]
         this.materials.push(mat)
-        const mesh = new THREE.InstancedMesh(g, mat, k.pieces.length)
+        const mesh = new THREE.InstancedMesh(g, mat, k.count)
         mesh.name = `wreck-${k.id}-t${t}`
         mesh.count = 0
         mesh.frustumCulled = false
         this.group.add(mesh)
         return mesh
+      }))
+    }
+    // Every wreck: { id, x, z, reach, cull, near, shown, pieces }, `near` once seated on the ground as it stands within SEAT. Every piece: { id, x, y, z, yaw, roll, sink, loot, k, kind, size, foot, tier, matrix, solid }, `k` its index among its wreck's loot and `tier` -1 while culled.
+    this.wrecks = wrecks.map((w) => {
+      let loot = 0
+      const pieces = w.pieces.map((p) => {
+        const kind = index.get(`${p.id}@${p.roll}`)
+        const foot = list[kind].ladder.foot
+        const piece = { ...p, y: 0, k: p.loot ? loot++ : -1, kind, size: spec(p.id).size, foot, tier: -1, matrix: new THREE.Matrix4() }
+        piece.solid = { x: p.x, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw), hx: foot.hx * HIT, hz: foot.hz * HIT, y0: 0, y1: 0 }
+        this._solid(piece.solid)
+        return piece
       })
-      this.meshes.push(tiers)
-      for (const p of k.pieces) {
-        // On the lowest ground under its box, a rolled hull settled into it.
-        const c = Math.cos(p.yaw), s = -Math.sin(p.yaw)
-        let y = Infinity
-        for (const [u, w] of [[0, 0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]) y = Math.min(y, field.heightAt(p.x + c * u - s * w, p.z + s * u + c * w))
-        if (p.roll !== 0) y -= SINK
-        const piece = { id: p.id, x: p.x, y, z: p.z, yaw: p.yaw, loot: p.loot, kind: v, size: spec(p.id).size, tier: -1, matrix: m.compose(at.set(p.x, y, p.z), q.setFromAxisAngle(up, p.yaw), one).clone() }
-        this.pieces.push(piece)
-        this._solid({ x: p.x, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw), hx: hx * HIT, hz: hz * HIT, y0: y, y1: y + h })
-      }
+      const reach = Math.max(...pieces.map((p) => Math.hypot(p.x - w.x, p.z - w.z) + p.r))
+      const wreck = { id: w.id, x: w.x, z: w.z, reach, cull: Math.max(...pieces.map((p) => propCull(p.size))), near: false, shown: false, pieces }
+      this._seat(wreck)
+      return wreck
     })
+    this.pieces = this.wrecks.flatMap((w) => w.pieces)
     scene.add(this.group)
+  }
+
+  // Each of the wreck's pieces on the lowest ground under its box, settled its `sink` into it.
+  _seat(wreck) {
+    const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3()
+    for (const p of wreck.pieces) {
+      const { hx, hz, h } = p.foot
+      const c = Math.cos(p.yaw), s = -Math.sin(p.yaw)
+      let y = Infinity
+      for (const [u, w] of [[0, 0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]) y = Math.min(y, this.field.heightAt(p.x + c * u - s * w, p.z + s * u + c * w))
+      p.y = y - p.sink
+      p.matrix.compose(at.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), one)
+      p.solid.y0 = p.y
+      p.solid.y1 = p.y + h
+    }
   }
 
   _solid(w) {
@@ -113,13 +140,36 @@ export class Wrecks {
     }
   }
 
-  /** The salvage pieces (layers/wrecks.js LOOT) as { id, x, y, z }. */
+  /** The salvage pieces (layers/wrecks.js LOOT) as { wreck, k, id, x, y, z }. */
   get loot() {
-    return this.pieces.filter((p) => p.loot).map(({ id, x, y, z }) => ({ id, x, y, z }))
+    return this.wrecks.flatMap((w) => w.pieces.filter((p) => p.loot).map(({ k, id, x, y, z }) => ({ wreck: w.id, k, id, x, y, z })))
+  }
+
+  // The loot piece within REACH of (x, z) and its wreck, or null.
+  _lootAt(x, z) {
+    for (const w of this.wrecks) {
+      if (Math.hypot(w.x - x, w.z - z) > w.reach + REACH) continue
+      for (const p of w.pieces) if (p.loot && Math.hypot(p.x - x, p.z - z) < REACH + Math.min(p.foot.hx, p.foot.hz)) return { w, p }
+    }
+    return null
+  }
+
+  /** What the loot piece at (x, z) holds on in-game `day` ([{ item, n }], empty while it restocks), or null where none is in reach. */
+  salvageAt(x, z, day) {
+    const hit = this._lootAt(x, z)
+    if (hit === null) return null
+    return this.ledger.stock(hit.w.id, hit.p.k, hit.p.id, day) ?? []
+  }
+
+  /** Empties the loot piece at (x, z) on `day`, returning what it held (empty while it restocks), or null where none is in reach. */
+  take(x, z, day) {
+    const hit = this._lootAt(x, z)
+    if (hit === null) return null
+    return this.ledger.take(hit.w.id, hit.p.k, hit.p.id, day) ?? []
   }
 
   get stats() {
-    return { pieces: this.pieces.length, drawn: this.pieces.filter((p) => p.tier >= 0).length, calls: this.meshes.flat().filter((m) => m.count > 0).length }
+    return { wrecks: this.wrecks.length, pieces: this.pieces.length, shown: this.wrecks.filter((w) => w.shown).length, drawn: this.pieces.filter((p) => p.tier >= 0).length, calls: this.meshes.flat().filter((m) => m.count > 0).length }
   }
 
   setShown(on) {
@@ -148,15 +198,26 @@ export class Wrecks {
     return n ? this._span[1] : -Infinity
   }
 
-  /** Each piece to its tier by distance from (x, z), the coarse one out to propCull. Every frame; rewrites only the kinds whose tiers moved. */
+  /** Each piece to its tier by distance from (x, z), the coarse one out to propCull, a wreck seated again as it comes within SEAT. Every frame; rewrites only the kinds whose tiers moved. */
   update(x, z) {
     let dirty = null
-    for (const p of this.pieces) {
-      const d = Math.hypot(p.x - x, p.z - z)
-      let tier = d > propCull(p.size) ? -1 : Math.min(ladderTier(distAt(p.size, LOD_DEG), PROP_STEPS, RUNGS, d, p.tier), RUNGS - 1)
-      if (tier === p.tier) continue
-      p.tier = tier
-      ;(dirty ??= new Set()).add(p.kind)
+    for (const w of this.wrecks) {
+      const d = Math.hypot(w.x - x, w.z - z)
+      if (!w.near && d < SEAT) {
+        w.near = true
+        this._seat(w)
+        for (const p of w.pieces) (dirty ??= new Set()).add(p.kind)
+      }
+      const shown = d - w.reach < w.cull
+      if (!shown && !w.shown) continue
+      w.shown = shown
+      for (const p of w.pieces) {
+        const e = Math.hypot(p.x - x, p.z - z)
+        const tier = e > propCull(p.size) ? -1 : Math.min(ladderTier(distAt(p.size, LOD_DEG), PROP_STEPS, RUNGS, e, p.tier), RUNGS - 1)
+        if (tier === p.tier) continue
+        p.tier = tier
+        ;(dirty ??= new Set()).add(p.kind)
+      }
     }
     if (dirty === null) return
     for (const v of dirty) {

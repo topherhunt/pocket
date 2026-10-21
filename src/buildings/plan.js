@@ -251,11 +251,13 @@ export function planBuilding(opts = {}) {
 
   if (shape === 'outshut') {
     // A low store shed down one long side, roofed by carrying the main slope
-    // on down. Always on -Z so it never lands in front of the door.
+    // on down. Always on -Z so it never lands in front of the door. Under an
+    // earth roof there is no slope to stand under, so the flat deck must clear
+    // a body's headroom inside (rooms/town-interior.js HEAD at S) all over.
     const od = Math.max(1.6, d * range(r, [0.42, 0.6]))
     masses.push({
       id: 1, role: 'outshut', cx: 0, cz: -(d / 2 + od / 2), w: w * range(r, [0.6, 0.92]), d: od,
-      wallH: wallH * range(r, [0.52, 0.66]), ridgeAxis: null,
+      wallH: wallH * range(r, roofKind === 'earth' ? [0.72, 0.82] : [0.52, 0.66]), ridgeAxis: null,
     })
   } else if (shape === 'wing' || shape === 'ell') {
     // A gabled wing off one gable end, its ridge crossing the main one. On an

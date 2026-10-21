@@ -467,7 +467,8 @@ function hearthAt(M, K, room, timber) {
   const top = Math.max(...[-h.w / 2, h.w / 2].map((s) => { const p = pt(L, h.u + s, h.d); return townCeilingAt(room, p.x, p.z) })) + 0.2
   const mouth = { w: 1.1, h: 0.95, back: 0.18 }
   const sUV = (p, nn) => (nn[0] ? [p[2] / STONE_M, p[1] / STONE_M] : nn[1] ? [p[0] / STONE_M, p[2] / STONE_M] : [p[0] / STONE_M, p[1] / STONE_M])
-  const clay = rgb(0.07, 0.38, 0.42), boxM = h.mud ? M.wall : M.stone
+  // The plaster map runs lighter than the flags, so mud takes a darker clay.
+  const clay = h.mud ? rgb(0.07, 0.34, 0.3) : rgb(0.07, 0.38, 0.42), boxM = h.mud ? M.wall : M.stone
   if (h.firebox) {
     // No stack: a clay box, high at the back and low at the lip, and the smoke finds the thatch.
     slab(boxM, F, [-mouth.w / 2 - 0.12, 0, 0], [mouth.w / 2 + 0.12, 0.55, 0.14], sootT, sUV)

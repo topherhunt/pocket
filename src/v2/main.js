@@ -4636,9 +4636,9 @@ async function buildRoom(room, at) {
       const t0 = performance.now()
       const file = await (baked ?? loadWorldPlan(room.plan))
       baked = null
-      let mouths, trailPlan, labyrinthPlan, spawn, shorePlan
+      let mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wreckSites
       if (file !== null && file.key === key) {
-        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan } = unpackWorldPlan(file.plan))
+        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks: wreckSites } = unpackWorldPlan(file.plan))
         if (file.shores === undefined) throw new Error(`${room.plan} carries no lake shores; re-bake it`)
         bakedShores = file.shores
         layers.addGenerated(townPlan.records)
@@ -4646,7 +4646,10 @@ async function buildRoom(room, at) {
         layers.addGenerated(trailPlan.records)
         layers.addGenerated(labyrinthPlan.records)
         if (shorePlan !== null) layers.addGenerated(shorePlan.records)
-        if (room.island) room.spawn = spawn
+        if (room.island) {
+          room.spawn = spawn
+          room.wrecks = wreckSites
+        }
       } else if (room.island) {
         // Laying it needs every fine tile and the coast and biome queries, which a client does not hold.
         throw new Error(`the island: ${file === null ? `no ${room.plan}` : `${room.plan} was baked against another island`}; the dev server and npm run build bake it from npm run bake:v3's island`)
@@ -4889,12 +4892,12 @@ async function buildRoom(room, at) {
     townProps.update(spawn.x, spawn.z)
     window.v2townprops = townProps // console: `v2townprops.stats`
   }
-  // The opening wreck on the plan's opening cove (bible §7).
+  // The opening wreck on the plan's opening cove (bible §7) and the wrecks it sites along the coast.
   if (room.island) {
-    wrecks = await Wrecks.create(scene, { spawn: room.spawn, field: height, layers })
+    wrecks = await Wrecks.create(scene, { spawn: room.spawn, sites: room.wrecks, field: height, layers })
     for (const m of wrecks.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
     wrecks.update(spawn.x, spawn.z)
-    window.v2wrecks = wrecks // console: `v2wrecks.stats`, `v2wrecks.anchors`, `v2wrecks.loot`
+    window.v2wrecks = wrecks // console: `v2wrecks.stats`, `v2wrecks.anchors`, `v2wrecks.loot`, `v2wrecks.salvageAt(x, z, day)`
   }
   if (roadPlan) {
     await bootStep('roads')

@@ -7,13 +7,14 @@ How the props in `list.md` reach the world. Today's code is `src/v2/render/town-
 The unit of placement is the **town**: `townPropSlots(town)` returns every prop a town owns, its landing's included, and the same unit is what the merge bakes. A prop outside any town (a wreck's spill, a lone shrine) would need a tile unit; none exists yet.
 
 - **Authored slots.** Architecture's `layoutTown` carries `town.slots`, so far only the creature handler's pen yard, taken as given.
+- **On the works.** Each woodcutter's woodpile work takes the woodpile, its logs along the work, and the chopping block on its stump spot, both as given. A field's fence is drawn along its outline in the town's regional style by `render/craft-fences.js`, part of the trades' mesh rather than a prop.
 - **Read off the layout.** Each shop's sign post on the ground at the door's wider side (the smithy's at its front corner); doorstep clutter and benches beside each door (past a stilt house's deck); a well, stalls, benches, lantern posts and a handcart in the ring outside the clearing; a trough at each hitching rail. Each from its biome's kit (`KITS`; a v2-map town has no biome and takes the forest's).
 - **The landing.** Rays from the centre find the nearest waterline (sea, lake or river bank, at most 120 m past the town's edge) whose beach rises gently inland and where the kit's first boat fits; the kit's boats are beached there bow to the water, with a shore row of racks, traps, rope, mooring posts or a brazier beside them (`LANDING`). Shore spots may stand 0.3 m over the water and on a 0.6 m fall, against 1.5 m and 0.35 m inland. On the island 10 of 16 towns get one; the rest stand on cliff coasts (terrain f16) or inland (snow). Docks and jetties are architecture; when they exist, the landing's props move onto them.
 - **Shop benches** stand indoors: architecture's `rollTownInterior` counter item names its bench (`rooms/town-interior.js` `BENCHES` holds each footprint) and `render/town-interior.js` loads it through `loadLadder`, so rescaling a bench means telling architecture.
 
 Every spot is taken only clear of buildings, works, rails, ways and props already set, on dry ground that falls little across it. Each prop is a walker solid at 0.65 of its drawn footprint, so she squeezes past but not through; props under `WALK.reach` (1.2 m) are steps she climbs. The solids are per prop whatever draws them.
 
-Not yet done: townsfolk avoidance (they follow route graphs, which slots keep clear of) and the placeholder woodpiles and fences `render/trades.js` still draws.
+Not yet done: townsfolk avoidance (they follow route graphs, which slots keep clear of).
 
 ## How they draw today (interim)
 
@@ -28,4 +29,4 @@ Props never move, so they belong in the merged static mesh `render/towns.js` alr
 - **Triangle budget.** Shipped tiers average 1000 / 506 / 247 triangles (lod1 ranges 351 to 2276). A town holds 20 to 45 props, so its near props come to about 45k triangles at lod1 and 23k at the coarse tier. Every prop is therefore low-poly enough to draw all at once: lod1 at most 1000 for a one-off piece, about 600 for anything a town repeats (barrels, crates, sacks, jars, traps), and new kinds rerolled or decimated to fit. These numbers are a proposal until a Quest perf trace of a merged town confirms them.
 - **What stays out.** Anything that moves, opens or is picked up stays a separate object.
 
-The merge lives in `render/towns.js`, architecture's file, so it is built with architecture.
+The merge is built with architecture, waiting on Topher to queue it. The agreed split: `town-props.js` builds each town's merged prop meshes and exposes `meshesFor(town.id)` → `{ near, mid }` plus `release(town.id)`; `render/towns.js` `TownMeshes._show(s, tier)` shows near at tier 2, mid at tier 1, nothing at 0, and calls `release` where it evicts the town's geometry (past `B.evict`). A town's tier rises only once its buildings have merged, so the prop meshes must be built before the band is entered, never lazily inside `_show`. Walker solids stay with `TownProps`.

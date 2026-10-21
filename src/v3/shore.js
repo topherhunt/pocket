@@ -39,6 +39,12 @@ const CLASSES = () =>
     return [name, k]
   }))
 
+/** How much the coast at (x, z) is rock, 0 (beach) to 1, as shapeShore cut it for `seed`; the world plan sites wrecks by it. */
+export function rockyShore(seed, C = SHORE) {
+  const rockNoise = new Noise(seed * 13 + 6)
+  return (x, z) => smoothstep(C.rocky.on[0], C.rocky.on[1], 0.5 + 0.5 * rockNoise.fbm(x / C.rocky.scale, z / C.rocky.scale, 3))
+}
+
 /** The field with the rocky coast cut into it. `ground` is the class grid; returns the new field and what it did, the stacks as [x, z, radius]. */
 export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
   const half = ((n - 1) * cell) / 2
@@ -48,10 +54,9 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
   const waver = new Noise(seed * 13 + 1)
   const rag = new Noise(seed * 13 + 2)
   const coveNoise = new Noise(seed * 13 + 3)
-  const rockNoise = new Noise(seed * 13 + 6)
   const jag = new Noise(seed * 13 + 7)
   const vary = new Noise(seed * 13 + 8)
-  const rockyAt = (x, z) => smoothstep(C.rocky.on[0], C.rocky.on[1], 0.5 + 0.5 * rockNoise.fbm(x / C.rocky.scale, z / C.rocky.scale, 3))
+  const rockyAt = rockyShore(seed, C)
   const boulders = scatter(seed * 13 + 5, C.boulder.spacing, half)
   const swampK = BIOMES.findIndex((b) => b.name === 'swamp')
   const maxRetreat = Math.max(...Object.values(C.retreat)) * (1 + C.waver[1] + C.rag[1])

@@ -6,7 +6,7 @@
 import { ELEMENTS } from './elements.js'
 
 /** What a player can be seen doing. `subject` per act is in trust.md, Acts. */
-export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say'])
+export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say', 'vouch'])
 
 export const PEOPLES = ['humans', 'leafkin', 'windsworn', 'mirefolk', 'bonewardens', 'rememberers']
 const row = (...w) => Object.fromEntries(PEOPLES.map((p, i) => [p, w[i]]))
@@ -34,6 +34,7 @@ export const WEIGHTS = {
   egg: row(0, -5, -5, 0, -3, 0),
   betray: row(-25, -25, -25, -25, -25, -25),
   say: row(0, 0, 0, 0, 0, 0),
+  vouch: row(5, 5, 5, 5, 5, 5),
 }
 
 /** Each creature out of an honoured or hated element (bible §5), on top of `show`. */
@@ -230,4 +231,53 @@ export function standing(log, id, now, net) {
     v = Math.max(-RANGE, Math.min(RANGE, v + weight(e, s, net)))
   }
   return v
+}
+
+/** How a settlement treats you, by standing: trust.md, Treatment. `price` multiplies what you pay; null is no trade. */
+export const BANDS = [
+  { name: 'hostile', from: -RANGE, price: null, posture: 'anger' },
+  { name: 'cold', from: -49, price: 1.3, posture: 'anger' },
+  { name: 'wary', from: -10, price: 1.1, posture: null },
+  { name: 'warm', from: 10, price: 1, posture: 'welcome' },
+  { name: 'trusted', from: 40, price: 0.85, posture: 'welcome' },
+]
+
+/** The band a standing falls in. */
+export function band(v) {
+  if (!(v >= -RANGE && v <= RANGE)) throw new Error(`trust: standing ${v}`)
+  return BANDS.findLast((b) => v >= b.from)
+}
+
+/** The band from which each kind of NPC will talk to you. A leader never talks by standing alone. */
+export const TALKS = { stranger: 'hostile', trader: 'cold', folk: 'wary', guarded: 'warm', keeper: 'trusted' }
+
+export function talks(reserve, v) {
+  const from = BANDS.find((b) => b.name === TALKS[reserve])
+  if (!from) throw new Error(`trust: unknown reserve ${reserve}`)
+  return band(v).from >= from.from
+}
+
+/** A caretaker's trust in you for eggs.js (0-100, 50 typical) from their settlement's standing. */
+export function caretakerTrust(v) {
+  if (!(v >= -RANGE && v <= RANGE)) throw new Error(`trust: standing ${v}`)
+  return 50 + v / 2
+}
+
+/** Seen doing at least this much harm inside a settlement, you're brought before its leader: the bad way in. */
+export const BAD_WAY = -12
+
+/**
+ * How you can reach a leader by `now`: `sponsored` once one of their sponsors has vouched for you in front of them
+ * (a `vouch` event whose subject is the sponsor, heard at the leader's home), `summoned` once their settlement has
+ * heard of you doing it harm inside it. `leader` is { home, sponsors }.
+ */
+export function leaderAccess(log, leader, now, net) {
+  const home = net.places[leader.home]
+  if (!home) throw new Error(`trust: leader of unknown settlement ${leader.home}`)
+  let sponsored = false, summoned = false
+  for (const e of heard(log, leader.home, now, net)) {
+    if (e.act === 'vouch' && leader.sponsors.includes(e.subject)) sponsored = true
+    if (e.place === leader.home && weight(e, home, net) <= BAD_WAY) summoned = true
+  }
+  return { sponsored, summoned }
 }

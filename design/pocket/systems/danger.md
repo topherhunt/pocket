@@ -14,7 +14,7 @@ Danger is counted in tier steps and divided by 5, so 0 is a forest road and 1 th
 
 `dangerAt({ tier, coastM, roadM, townM })` on the surface, `dangerAt({ tier, cave: true, deep })` below, with `tier` from `TierField.at(x, z)`. `safeThreads({ roads, towns })` builds the road and village distances from the world plan; `scripts/lib/island-places.mjs` shows the wiring.
 
-On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-0.86, the deepest under the jungle, since no cave mouth opens in the snow. The opening cove sits about 150 m from the jungle, so ground within 400 m of it reaches 0.47; the gate fails on it until the cove is re-sited or Topher accepts it.
+On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-0.86, the deepest under the jungle, since no cave mouth opens in the snow. The opening cove sits about 150 m from the jungle, which Topher accepts: the cove itself is forest at 0.14 or under, and the ground behind it climbs toward the jungle's danger within a few hundred metres.
 
 ## What turns up
 

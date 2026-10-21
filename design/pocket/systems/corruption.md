@@ -2,7 +2,7 @@
 
 The goo's zones, seeds and Guardians, and how they recede. Builds on bible §4 (the Corruption, about half of each biome affected), §6 (corrupted creatures ~2x fiercer, untameable until their seed is cleared), §7 goal 2; brief: [../workstreams/corruption.md](../workstreams/corruption.md). The rules are `src/pocket/corruption.js`, pure, held to this doc on the baked island by `scripts/check-pocket-corruption.mjs`.
 
-Status: the zone plan is drafted (deliverable 1), surface and caverns. The look, clearing and pressure are not built. The numbers are first tuning, not decisions.
+Status: the zone plan is drafted (deliverable 1), surface and caverns, and the boot plans it on the island. The surface look is drafted (deliverable 2); the cavern look, the Guardians' bodies, clearing and pressure are not built. The numbers are first tuning, not decisions.
 
 ## The zone plan
 
@@ -10,7 +10,7 @@ Status: the zone plan is drafted (deliverable 1), surface and caverns. The look,
 
 - **Count:** each surface biome gets one zone per 1.2 km² of its land, clamped to 3-6. On seed 20260824 that's 23 zones: snow 3, forest 6, jungle 5, swamp 3, canyon 3, desert 3.
 - **Seeds:** Lloyd relaxation spreads a biome's seeds over its open ground and centres each in its share, then snaps each to the nearest spot a seed can sit: 150 m inland, dry, flat enough to fight on (rise under 0.3 across ±8 m), and in the biome's interior (its share of the land within 96 m at least 0.9).
-- **Ground:** one flood from every seed on the island over all open ground, its cost per metre `exp(1.6 * fbm)` at a 300 m wavelength so edges wander. Each zone has a size of 0.6-1.6 that scales its flood cost and weights its quota: its share of half its biome's land. A zone takes its quota as the cheapest cells it reached, so each is one piece round its seed. A zone hemmed in below its quota takes all it reached, and its biome's other zones share the rest. Zones run 0.27-0.85 km² on this seed. A biome-wide cost cut starved a zone seeded on dear ground to a sliver, which the per-zone quota avoids.
+- **Ground:** one flood from every seed on the island over all open ground, its cost per metre `exp(1.6 * fbm)` at a 300 m wavelength so edges wander. Each zone has a size of 0.6-1.6 that scales its flood cost and weights its quota: its share of half its biome's land. A zone takes its quota as the cheapest cells it reached, so each is one piece round its seed. A zone hemmed in below its quota takes all it reached, and its biome's other zones share the rest. Zones run 0.27-0.85 km² on this seed.
 - **Depth:** 0 at a zone's edge to 1 at its seed, the flood cost under the cut. This is the field the recession plays back (deliverable 3): the goo shows where depth exceeds the zone's clearing progress.
 - **Kept clean:** the sea, 150 m past every town's radius, and 600 m round the opening cove. Rivers and lakes inside a zone are its own, and so are the cave mouths and labyrinths it covers (84 of 160 mouths and 24 of 56 labyrinths on this seed). Roads run through.
 - **Biome borders:** the flood's cost per metre climbs by `exp(2 * (1 - s))`, where s is the zone's own biome's share of the land within 96 m: up to 7.4x on ground wholly another biome's. So a zone bleeds over a border, suppressed rather than stopped, and its edge there roughly follows the biome edge without tracing it. On this seed 3.7% of the goo lies outside its own biome. The most is canyon0, a third of it in swamp, because its canyon tongue is hemmed in by canyon1. The gate holds the bleed to 1-10% of the goo, with every zone mostly in its own biome.
@@ -28,6 +28,25 @@ The caverns are corrupted by whole systems, the island's fiercest ground. `planC
 
 A surface zone over a cave mouth doesn't corrupt the cave behind it. Only these systems are corrupted below ground.
 
+## The look
+
+`src/v2/render/corruption.js` `GooLook` holds one world texture of where the goo lies, RG8 over the plan's grid (R the cover, G the depth), and a tiling noise tile. Three things read it.
+
+- **Ground:** a film over the terrain's albedo, near black, with veins of dark red that glow and pulse outward from the seed (`GOO.pulse`). The cover's edge is ragged below the map's 16 m cells: noise at 41 m and 7 m moves its 0.5 line. The shipping ground (main.js `plainTerrainRung`, vertex-lit) reads the cover and the pulse per vertex and the veins per fragment from an interpolated xz. Read per vertex, the veins smear into blobs.
+- **Plants and rocks:** trees, grass, ferns, litter, sticks, deadwood, mushrooms and rocks opt in through `lighting.patch`'s `goo: gooLook.shader('stain')`. Per vertex, their albedo goes toward its own luminance times a dark red (`GOO.stain`): the forest stays a forest, dead and rust-dark.
+- **Water:** lakes and rivers share one material (`water.js`), which `patchWater` turns into an oily black film whose reflection keeps only a dim red sheen: the blue sky it would show stands out against the goo even at half strength.
+
+From a distance a zone reads as a black blanket under a rust-dark canopy, with a ragged edge against green and red flecks of vein in it. At night the flecks are what shows.
+
+**Recession:** `recede(zone, progress)` rewrites the zone's R texels. The goo stays where depth exceeds progress, thinning over `GOO.ramp` of depth at the front, so a clearing zone shrinks toward its seed along the same ragged edge. The console has `v2goo.recede(zone, progress)`.
+
+**Quest cost** (unmeasured): the plain ground pays three texture fetches per vertex and one per fragment, the stain two per vertex, and the water three per fragment. No new draw calls.
+
+**Guardians** (design; the creature renderer is the creatures stream's): a Guardian is its base form, stained like the plants, with the ground's veins glowing on its body through `creature-glow.js`'s emissive slot, at about 1.3x scale with red eyes. It stays the same rig and clips, so it reads as that creature corrupted, not a new species.
+
+**Caverns:** not built. The cave renderer needs `caveGoo`'s node depths laid onto its walls and floor.
+
 ## Open
 
+- **Cavern look**, and the Guardians' bodies (above).
 - **Spread:** whether zones grow back or creep over time, and whether Pocket use nearby speeds them (brief deliverable 4).

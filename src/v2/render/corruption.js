@@ -10,7 +10,7 @@ export const GOO = {
   vein: 13, // metres per tile of the vein pattern
   ground: { black: [0.012, 0.002, 0.004], red: [0.09, 0.005, 0.012], glow: [0.35, 0.01, 0.03], cover: 0.92 }, // linear
   stain: { tint: [0.55, 0.12, 0.14], cover: 0.85 }, // what the goo leaves of a plant's or rock's albedo: its luminance times tint
-  water: [0.01, 0.0, 0.003],
+  water: { body: [0.01, 0.0, 0.003], sheen: [0.22, 0.05, 0.06] }, // linear; the sheen is what the goo keeps of the reflection: its luminance times this
   pulse: { rate: 1.7, wave: 12 }, // the veins' glow runs outward from the seed, wave radians across a zone's depth
 }
 
@@ -30,19 +30,17 @@ float gooCover( vec2 xz, float fine, out float deep ) {
   return smoothstep( 0.42, 0.58, g.r + ( n - 0.5 ) * ${GOO.edge.amp.toFixed(2)} );
 }`
 
-// The ground film at a world position: x its cover, y its veins' glow, which pulses outward from the seed. Read per vertex on the plain terrain rung (its 50 cm cells near her resolve the veins), per fragment where the patch has a world position.
-const FILM = (W) => /* glsl */ `gooFilm( ${W}.xz )`
+// The ground film: x its cover, y how strongly its veins glow there, which pulses outward from the seed. Cover and pulse vary over metres and are read per vertex on the plain terrain rung, which carries no world position per fragment; the veins are centimetres wide and always read per fragment, from the interpolated xz, or vertex spacing smears them into blobs.
 const FILM_FN = /* glsl */ `
 vec2 gooFilm( vec2 xz ) {
   float deep;
   float goo = gooCover( xz, 1.0, deep );
-  float vein = smoothstep( 0.75, 0.95, texture2D( uGooNoise, xz / ${GOO.vein.toFixed(1)} ).g );
-  float pulse = 0.6 + 0.4 * sin( uGooTime * ${GOO.pulse.rate.toFixed(2)} - deep * ${GOO.pulse.wave.toFixed(1)} );
-  return vec2( goo, vein * ( 0.3 + 0.7 * deep ) * pulse );
+  return vec2( goo, ( 0.3 + 0.7 * deep ) * ( 0.6 + 0.4 * sin( uGooTime * ${GOO.pulse.rate.toFixed(2)} - deep * ${GOO.pulse.wave.toFixed(1)} ) ) );
 }`
-const FILM_APPLY = (v) => /* glsl */ `
+const FILM_APPLY = (film, xz) => /* glsl */ `
 {
-  vec2 film = ${v};
+  vec2 film = ${film};
+  film.y *= smoothstep( 0.75, 0.95, texture2D( uGooNoise, ${xz} / ${GOO.vein.toFixed(1)} ).g );
   diffuseColor.rgb = mix( diffuseColor.rgb, mix( ${vec3(GOO.ground.black)}, ${vec3(GOO.ground.red)}, film.y ), film.x * ${GOO.ground.cover.toFixed(2)} );
   totalEmissiveRadiance += ${vec3(GOO.ground.glow)} * ( film.x * film.y );
 }`
@@ -103,13 +101,13 @@ export class GooLook {
     if (kind !== 'ground' && kind !== 'stain') throw new Error(`GooLook.shader: bad kind ${kind}`)
     const build = (mode, W) => {
       if (kind === 'stain') return { vertexDecl: `${COMMON}\nvarying float vGoo;`, vertex: (V) => `{ float gooDeep; vGoo = gooCover( ${V}.xz, 0.0, gooDeep ); }`, fragmentDecl: 'varying float vGoo;', fragment: STAIN }
-      if (mode === 'fragment') return { vertexDecl: '', vertex: () => '', fragmentDecl: `${COMMON}\n${FILM_FN}`, fragment: FILM_APPLY(FILM(W)) }
-      return { vertexDecl: `${COMMON}\n${FILM_FN}\nvarying vec2 vGooFilm;`, vertex: (V) => `vGooFilm = ${FILM(V)};`, fragmentDecl: 'varying vec2 vGooFilm;', fragment: FILM_APPLY('vGooFilm') }
+      if (mode === 'fragment') return { vertexDecl: '', vertex: () => '', fragmentDecl: `${COMMON}\n${FILM_FN}`, fragment: FILM_APPLY(`gooFilm( ${W}.xz )`, `${W}.xz`) }
+      return { vertexDecl: `${COMMON}\n${FILM_FN}\nvarying vec4 vGooFilm;`, vertex: (V) => `vGooFilm = vec4( gooFilm( ${V}.xz ), ${V}.xz );`, fragmentDecl: 'uniform sampler2D uGooNoise;\nvarying vec4 vGooFilm;', fragment: FILM_APPLY('vGooFilm.xy', 'vGooFilm.zw') }
     }
     return { key: `goo-${kind}`, uniforms: this.uniforms, build }
   }
 
-  /** The water's ShaderMaterial (src/water.js), chained: an oily black film that keeps some of the reflection. */
+  /** The water's ShaderMaterial (src/water.js), chained: an oily black film whose reflection is a dim red sheen. */
   patchWater(material) {
     const prev = material.onBeforeCompile, prevKey = material.customProgramCacheKey, self = this
     material.onBeforeCompile = (shader, renderer) => {
@@ -117,7 +115,7 @@ export class GooLook {
       Object.assign(shader.uniforms, self.uniforms)
       shader.fragmentShader = inject(`${COMMON}\n${shader.fragmentShader}`, 'vec3 color = mix( body, refl, mirror );', `
         { float gooDeep; float goo = gooCover( vWorldPos.xz, 1.0, gooDeep );
-          color = mix( color, mix( ${vec3(GOO.water)}, refl * 0.5, mirror ), goo ); }`)
+          color = mix( color, mix( ${vec3(GOO.water.body)}, dot( refl, vec3( 0.3, 0.59, 0.11 ) ) * ${vec3(GOO.water.sheen)}, mirror ), goo ); }`)
     }
     material.customProgramCacheKey = () => `goo-water|${prevKey.call(material)}`
     material.needsUpdate = true

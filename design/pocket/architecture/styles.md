@@ -75,7 +75,7 @@ Two traps any new style meets:
 - **Stacked block:** half of single-mass non-inn houses get an `upper` mass on the main deck, set back so the front stays a terrace. Its `floorY` is main's `eaveY`; it has no interior, and a chimney under it moves onto its deck (`chimney.massId`). Coverage tests in plan.js and building.js skip masses that do not share height.
 - **Parts:** vigas (`TIMBER_BEAM` ends through the long walls under the deck, about 1 m apart, clear of the door) and a pole ladder to the roof on a side wall clear of windows and the chimney. Both detail 2 only.
 - **Far tier:** the same instanced box with `aFlat`, which presses the gable down to the eave, an upper block's box starting at its floor; `WALL_TINT.adobe`, `ROOF_TINT.earth`.
-- **Interior:** plaster walls, earth floor, the clay fire box (`hearth.firebox`), a flat ceiling of beams along the room's long axis, no upper floor.
+- **Interior:** plaster walls; loose straw strewn on packed earth for every household, rich or poor (`floor.kind` `straw`, a 128 px code-made tile), never boards or flags, since pueblo floors were packed earth under mats; the clay fire box and its apron in mud, not flag (`hearth.mud`); a flat ceiling of beams along the room's long axis, no upper floor.
 - **Review:** `canyon-review.png` (near, mid, far; hut, cottage, longhouse, inn, three stacked), `canyon-night-review.png`, `canyon-interior-review.png`.
 - **Not built:** terraced siting (houses stepping up a slope, a roof the yard of the house above: loosens `TOWN.site.slope` and `flatMax` for this region, the plinth a retaining wall); outside stairs; a corner beehive fireplace with a flue. **Open:** the porch canopy is `SHINGLE`, the parapet is not walk-solid, and the ladder's foot is at `groundMin`.
 

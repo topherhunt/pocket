@@ -12,6 +12,8 @@ import { RELIEF_KNOBS } from '../height/relief.js'
 import { earlyFetch } from '../early-fetch.js'
 import { traceShore, shoreKey } from '../render/shoreline.js'
 import { fieldRecord } from './trades.js'
+import { WRECK_SITE, siteWrecks } from './wrecks.js'
+import { rockyShore } from '../../v3/shore.js'
 
 // The island's opening cove (bible §7; quests/opening.md beat 1): on the shingle of the windward (west-facing) forest coast, its nearest town a forest one a shore walk away.
 export const OPENING = {
@@ -27,7 +29,7 @@ export const OPENING = {
   clear: 60,
 }
 
-/** Lays towns, names, roads, cave trails and labyrinth trails into `layers` (adding their records), as the overworld boot needs them, and lists every place it sites in a SiteRegistry, each kind clear of those before it. `ground` samples the raw `heightmap`, `field` is the live V2Height over `layers` and `surface` its heightAt. `coast` and `biome` are the island's coast distance and biome id at a point (planTowns), both null on the v2 map; with a coast the roads may climb on stairs and ladders, the trails on rail ties and ladders, and the plan sites the `spawn` itself at the opening cove with a trail (`shore0`) to the web, returning it, where the v2 map's is given and kept clear of towns. The mouths are sited on the roads' ground and the labyrinths on the cave trails', each before their own trails, which would move them; the v2 map's labyrinths keep to their own siting, so its bake stands. */
+/** Lays towns, names, roads, cave trails and labyrinth trails into `layers` (adding their records), as the overworld boot needs them, and lists every place it sites in a SiteRegistry, each kind clear of those before it. `ground` samples the raw `heightmap`, `field` is the live V2Height over `layers` and `surface` its heightAt. `coast` and `biome` are the island's coast distance and biome id at a point (planTowns), both null on the v2 map; with a coast the roads may climb on stairs and ladders, the trails on rail ties and ladders, and the plan sites the `spawn` itself at the opening cove with a trail (`shore0`) to the web, returning it, where the v2 map's is given and kept clear of towns. The mouths are sited on the roads' ground and the labyrinths on the cave trails', each before their own trails, which would move them; the v2 map's labyrinths keep to their own siting, so its bake stands. On the island the wrecks (wrecks.js siteWrecks) are sited last, clear of every place and way. */
 export function planWorld({ heightmap, ground, field, surface, layers, seed, spawn = null, coast = null, biome = null }) {
   const island = coast !== null
   if (island === (spawn !== null)) throw new Error('planWorld: give a spawn on the v2 map and a coast on the island, not both')
@@ -56,7 +58,31 @@ export function planWorld({ heightmap, ground, field, surface, layers, seed, spa
   const labyrinthPlan = planLabyrinths({ towns: townPlan.towns, roadPlan, field, surface, layers, seed, climbs: island, keepOut: island ? (x, z, r) => registry.occupied(x, z, r) : null })
   for (const s of labyrinthPlan.sites) registry.add('labyrinth', `${s.rx},${s.rz}`, s.cx, s.cz, s.reach)
   layers.addGenerated(labyrinthPlan.records)
-  return { townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, sites: registry.sites }
+  let wrecks = []
+  if (island) {
+    const ways = [...roadPlan.ways.filter((w) => w.pts).flatMap((w) => w.pts), ...[trailPlan, labyrinthPlan, shorePlan].flatMap((p) => p.records.flatMap((r) => r.pts))]
+    wrecks = siteWrecks({ seed, coast, rocky: rockyShore(seed), biome, surface, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay: pointsNear(ways), spawn })
+    for (const w of wrecks) registry.add('wreck', w.id, w.x, w.z, WRECK_SITE.r)
+  }
+  return { townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, sites: registry.sites }
+}
+
+// (x, z, r) => whether any of `pts` ([x, y, z]) lies within r, on a grid of 32 m cells; r must be under 32.
+function pointsNear(pts) {
+  const grid = new Map()
+  for (const [x, , z] of pts) {
+    const key = `${Math.floor(x / 32)},${Math.floor(z / 32)}`
+    if (!grid.has(key)) grid.set(key, [])
+    grid.get(key).push(x, z)
+  }
+  return (x, z, r) => {
+    const ci = Math.floor(x / 32), cj = Math.floor(z / 32)
+    for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      const list = grid.get(`${i},${j}`)
+      if (list !== undefined) for (let k = 0; k < list.length; k += 2) if (Math.hypot(list[k] - x, list[k + 1] - z) < r) return true
+    }
+    return false
+  }
 }
 
 // The opening cove as a trail end `{ id, x, z, nx, nz, y }`, its unit pointing inland, or a throw where the island has none. Of the OPENING points on rings round each forest town, the one nearest the middle of the village band on the gentlest ground.
@@ -119,7 +145,7 @@ export function worldPlanKey({ doc, relief, seed, spawn }) {
 }
 
 // Each building plan travels as the planBuilding inputs plus the two fields layoutTown seats it with, its region's options coming back from the town's biome, since the full plan is half the file and regenerates in ~20 ms for the lot. A post's `gate` is its first tether's `reach` and townPlan.records is every town's records: both are shared objects that JSON would split, so they are dropped here and rejoined in unpack.
-export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, sites }) {
+export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, sites }) {
   const towns = townPlan.towns.map((t) => ({
     ...t,
     buildings: t.buildings.map((b) => ({
@@ -128,10 +154,10 @@ export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinth
     })),
     posts: t.posts.map(({ gate, ...p }) => p),
   }))
-  return { towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, sites }
+  return { towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, sites }
 }
 
-export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, sites }) {
+export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, sites }) {
   for (const t of towns) {
     if (t.biome === undefined) throw new Error('unpackWorldPlan: a town carries no biome; re-bake it')
     if (t.slots === undefined) throw new Error('unpackWorldPlan: a town carries no prop slots; re-bake it')
@@ -147,7 +173,8 @@ export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthP
   if (mouths === undefined || trailPlan === undefined) throw new Error('unpackWorldPlan: the plan carries no cave mouths or trails; re-bake it')
   if (labyrinthPlan === undefined) throw new Error('unpackWorldPlan: the plan carries no labyrinths; re-bake it')
   if (spawn === undefined || shorePlan === undefined || sites === undefined) throw new Error('unpackWorldPlan: the plan carries no spawn or sites; re-bake it')
-  return { townPlan: { towns, records: towns.flatMap((t) => t.records) }, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, sites }
+  if (wrecks === undefined) throw new Error('unpackWorldPlan: the plan carries no wrecks; re-bake it')
+  return { townPlan: { towns, records: towns.flatMap((t) => t.records) }, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, sites }
 }
 
 // What the plan puts in the layers beyond its records: the towns' farm fields, a cleft cut into the face at each cave mouth, and the labyrinths' footprints. The boot and the bake both reach the ground through this, so a shore baked against it is traced on the boot's ground.

@@ -20,6 +20,7 @@ import { CRAFTED } from './craft-props.js'
 import { TOWN_BANDS } from './towns.js'
 
 // Each prop's longest side in metres (list.md Size) and how many tiers shipped: a remesh drops a tier no seal holds.
+// A `from` prop is another's mesh under a `tint` multiplied over its map, card-less since a card bakes the bare map.
 export const TOWN_PROPS = {
   barrel: { size: 0.9, tiers: 3 },
   crate: { size: 0.7, tiers: 3 },
@@ -47,6 +48,7 @@ export const TOWN_PROPS = {
   'desert-lantern': { size: 2.4, tiers: 3 },
   'desert-rugs': { size: 1.5, tiers: 3 },
   'desert-oxcart': { size: 3.5, tiers: 3 },
+  'canyon-well': { size: 2.5, tiers: 1, card: false, from: 'desert-well', tint: 0xd8977c },
   'canyon-horno': { size: 2.0, tiers: 1 },
   'canyon-brazier': { size: 2.5, tiers: 3 },
   'snow-cauldron': { size: 1.5, tiers: 3 },
@@ -63,6 +65,8 @@ export const TOWN_PROPS = {
   // The landing's: card-less like the signs.
   'forest-boat': { size: 5.0, tiers: 3, card: false },
   'forest-drying-rack': { size: 4.0, tiers: 3, card: false },
+  'forest-woodpile': { size: 2.0, tiers: 2, card: false },
+  'forest-chopping-block': { size: 0.8, tiers: 3, card: false },
   'swamp-punt': { size: 4.5, tiers: 3, card: false },
   'swamp-net-rack': { size: 4.0, tiers: 3, card: false },
   'jungle-outrigger': { size: 6.0, tiers: 3, card: false },
@@ -82,7 +86,7 @@ const KITS = {
   swamp: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]], boats: ['swamp-punt', 'swamp-punt'], shore: [['swamp-net-rack', 1], ['swamp-mooring-post', 2], ['fish-trap', 2], ['rope-coil', 1]] },
   jungle: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]], boats: ['jungle-dugout', 'jungle-outrigger'], shore: [['jungle-drying-rack', 1], ['fish-trap', 2], ['rope-coil', 1], ['jungle-torch', 1]] },
   desert: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]], boats: ['desert-boat'], shore: [['fish-trap', 2], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
-  canyon: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['desert-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]], boats: ['forest-boat'], shore: [['canyon-brazier', 1], ['fish-trap', 2], ['rope-coil', 1]] },
+  canyon: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['canyon-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]], boats: ['forest-boat'], shore: [['canyon-brazier', 1], ['fish-trap', 2], ['rope-coil', 1]] },
   snow: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket'], door: 'snow-ski-rack', trough: false, market: [['snow-cauldron', 1], ['forest-stall', 1], ['lantern-post', 3], ['snow-hide-frame', 1], ['bench', 2], ['snow-sled', 1]], boats: ['forest-boat'], shore: [['fish-trap', 1], ['rope-coil', 1], ['barrel', 1]] },
 }
 // The landing: the nearest waterline out of LANDING rays from the centre, at most `reach` m past the town's radius, whose ground rises under `fall` m over the `back` m inland of it. Its props stand where the ground is `lift` m over the water (wet) and falls under `tilt` m across them, the shore row `row` m inland.
@@ -160,6 +164,14 @@ export function townPropSlots(town, { foot, ground, wet, level }) {
 
   // The creature handler's pen on its yard slot.
   for (const p of town.slots) if (p.kind === 'pen') tryPut('bench-handler-pen', p.x, p.z, p.yaw, null, 'authored')
+
+  // The woodcutter's pile on its work, its logs (the mesh's z) along the work's x, and the chopping block on the stump spot (TRADES.woodpile).
+  for (const w of town.works) {
+    if (w.kind !== 'woodpile') continue
+    tryPut('forest-woodpile', w.x, w.z, w.yaw + Math.PI / 2, null, 'authored')
+    const [x, z] = toWorld(w.x, w.z, w.yaw, 0, TRADES.woodpile.stump)
+    tryPut('forest-chopping-block', x, z, w.yaw + rand() * Math.PI * 2, null, 'authored')
+  }
 
   // The smithy's sign on the ground at its front corner, where render/trades.js hangs its board.
   for (const w of town.works) {
@@ -286,8 +298,8 @@ async function shippedLadder(id, tiers) {
 }
 
 /** One prop's mesh tiers, shipped or crafted (craft-props.js), scaled so the longest side is `size`. */
-export async function loadLadder(id, { size, tiers } = TOWN_PROPS[id]) {
-  const { geometries, maps, foliage } = CRAFTED[id] ? await CRAFTED[id]() : await shippedLadder(id, tiers)
+export async function loadLadder(id, { size, tiers, from = id, tint = 0xffffff } = TOWN_PROPS[id]) {
+  const { geometries, maps, foliage } = CRAFTED[from] ? await CRAFTED[from]() : await shippedLadder(from, tiers)
   const b = geometries[0].boundingBox
   const scale = size / Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)
   for (const g of geometries) {
@@ -300,6 +312,7 @@ export async function loadLadder(id, { size, tiers } = TOWN_PROPS[id]) {
     geometries,
     maps,
     foliage,
+    tint,
     bounds: ladderBounds(geometries[0]),
     // The slot box is centred on the origin, which loadCritterGlb set at the box centre.
     foot: { hx: Math.max(-box.min.x, box.max.x), hz: Math.max(-box.min.z, box.max.z), h: box.max.y },
@@ -319,7 +332,8 @@ export class TownProps {
     const kits = [...new Set(towns.map((t) => t.biome))].map((b) => KITS[b])
     const signs = towns.flatMap((t) => [...t.buildings, ...t.works]).filter((o) => o.sign !== undefined).map((o) => `sign-${o.sign}`)
     const pens = towns.some((t) => t.slots.some((p) => p.kind === 'pen')) ? ['bench-handler-pen'] : []
-    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough', ...k.boats, ...k.shore.map(([id]) => id)]), ...signs, ...pens])
+    const piles = towns.some((t) => t.works.some((w) => w.kind === 'woodpile')) ? ['forest-woodpile', 'forest-chopping-block'] : []
+    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough', ...k.boats, ...k.shore.map(([id]) => id)]), ...signs, ...pens, ...piles])
     const ids = Object.keys(TOWN_PROPS).filter((id) => used.has(id))
     const ladders = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadLadder(id, TOWN_PROPS[id])])))
     return new TownProps(scene, { towns, field, layers, ladders })
@@ -380,7 +394,7 @@ export class TownProps {
       [cap, cap],
       (t, v) => {
         // A crafted prop's thatch fringe is a cutout.
-        const m = createGenPropMaterial({ foliage: picks[v].foliage })
+        const m = createGenPropMaterial({ foliage: picks[v].foliage, tint: picks[v].tint })
         m.map = picks[v].maps[t]
         return m
       },

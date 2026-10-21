@@ -21,6 +21,7 @@ The camera does nothing clever: you're given control lying down, and standing up
 **Needs:**
 - **Terrain:** a cove on the windward forest coast with a clear sightline from the tideline to the massif, a shore path running along the coast to the first village (proposal: 1-1.5 km, so the walk takes 10-15 minutes with stops), and a treeline within about 60 m of the wreck.
 - **Shipwrecks:** the fresh wreck (shipwrecks deliverable 4), hull on its side on a reef shelf, cargo spilled up the shingle. One or two older wrecks visible further along the shore, as a promise.
+- **Flora (Topher, 2026-10-21):** looking inland from the cove, the forest is a dense, lush, foreboding wall of trees where you can't tell what's inside. No open clearing.
 - **Creatures:** the gulls. Every wild sound belongs to a tameable creature (bible §6 principle 6), so the opening's seabird needs a roster entry.
 - **World:** dawn after a storm, time-of-day and weather fixed for the opening.
 

@@ -3,7 +3,8 @@
 //
 //   node scripts/check-pocket-trust.mjs
 
-import { SPEED, arrival, createLog, decode, encode, heard, merge, network, standing } from '../src/pocket/trust.js'
+import { readFileSync } from 'node:fs'
+import { PEOPLES, SPEED, STANCE, START, WEIGHTS, arrival, band, caretakerTrust, leaderAccess, talks, createLog, decode, encode, heard, merge, network, standing, weight } from '../src/pocket/trust.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -22,20 +23,21 @@ const places = {
   village1: { people: 'humans', x: -2600, z: 3000 },
   village2: { people: 'humans', x: 1000, z: 3000 },
   deep1: { people: 'rememberers', x: 0, z: 0 },
+  hall1: { people: 'bonewardens', x: 5000, z: -8000 },
+  paddock1: { people: 'mirefolk', x: -6000, z: -8000 },
 }
 const net = network(places)
 const sentinel = { npc: 'sentinel1', home: 'aerie1' }
 const forager = { npc: 'forager1', home: 'glade1' }
 const ev = (actor, seq, act, t, witnesses, extra = {}) => ({ actor, seq, act, t, x: 0, z: 0, place: null, subject: null, witnesses, ...extra })
 
-// The done-when case. Weights are deliverable 3, so here a sealing weighs -10 with the Windsworn.
-const weigh = (e, s) => (e.act === 'seal' && s.people === 'windsworn' ? -10 : 0)
+// The done-when case: a sealing costs the Windsworn 15.
 const sealed = ev('p1', 0, 'seal', 100, [sentinel], { subject: 'foxmoth' })
 const log = merge(createLog(), [sealed])
 const home = 100 + mins(1300)
 check(arrival(sealed, 'aerie1', net) === home, 'news reaches the witness\'s home after distance / walking speed', `${home}`)
-check(standing(log, 'aerie1', home - 1, net, weigh) === 0, 'a sealing before a sentinel costs nothing before the news arrives')
-check(standing(log, 'aerie1', home, net, weigh) === -10, 'and costs at the aerie the minute it does')
+check(standing(log, 'aerie1', home - 1, net) === START.windsworn, 'a sealing before a sentinel costs nothing before the news arrives')
+check(standing(log, 'aerie1', home, net) === START.windsworn - 15, 'and costs at the aerie the minute it does')
 check(arrival(sealed, 'aerie2', net) === home + mins(5000), 'it spreads from there to the people\'s other settlements at walking speed')
 check(['glade1', 'village1', 'deep1'].every((s) => arrival(sealed, s, net) === Infinity), 'the Windsworn trade with no one, so their news stays among the aeries')
 
@@ -53,12 +55,76 @@ check(Object.keys(places).every((s) => arrival(unseen, s, net) === Infinity), 'a
 const twice = ev('p1', 2, 'seal', 300, [{ npc: 'sentinel2', home: 'aerie2' }, sentinel], { x: 1300, z: 4000 })
 check(arrival(twice, 'aerie1', net) === 300 + mins(4000), 'witnesses from two aeries: each settlement hears from the first to reach it',
   `${arrival(twice, 'aerie1', net)}`)
-check(standing(merge(createLog(), [twice]), 'aerie1', 1e9, net, weigh) === -10, 'and it counts once there')
+check(standing(merge(createLog(), [twice]), 'aerie1', 1e9, net) === START.windsworn - 15, 'and it counts once there')
+
+// Weights: the doc's tables are the code's.
+const doc = readFileSync(new URL('../design/pocket/systems/trust.md', import.meta.url), 'utf8')
+const docRows = Object.fromEntries([...doc.matchAll(/^\| `([a-z:]+)`[^|]* \|((?: -?\d+ \|){6})$/gm)].map((m) => [m[1], m[2].split('|').slice(0, 6).map(Number)]))
+const codeRows = Object.fromEntries(Object.entries(WEIGHTS).map(([k, r]) => [k, PEOPLES.map((p) => r[p])]))
+check(JSON.stringify(docRows) === JSON.stringify(codeRows), 'trust.md\'s weights table is WEIGHTS', Object.keys(docRows).join(' '))
+const startRow = doc.match(/^\| Start \|((?: -?\d+ \|){6})$/m)
+check(startRow && startRow[1].split('|').slice(0, 6).map(Number).join() === PEOPLES.map((p) => START[p]).join(), 'trust.md\'s start row is START')
+const bible = readFileSync(new URL('../design/pocket/05-peoples.md', import.meta.url), 'utf8')
+const stance = PEOPLES.slice(1).every((p) => {
+  const m = bible.match(new RegExp(`^\\| \\*\\*${p}[^|]*\\|[^|]*\\|[^|]*\\| ([^|]*) \\/ ([^|]*) \\|`, 'mi'))
+  return m && m[1].split(', ').join() === STANCE[p].honours.join() && m[2].split(', ').join() === STANCE[p].hates.join()
+})
+check(stance, 'honours and hates are bible §5\'s')
+
+const w = (act, subject, place, at) => weight(ev('p9', 0, act, 0, [], { subject, place }), places[at], net)
+check(w('show', 'Fire', 'hall1', 'hall1') === -16, 'a Fire creature walked into a Bonewarden hall: hated, and at home', `${w('show', 'Fire', 'hall1', 'hall1')}`)
+check(w('show', 'Fire', 'village1', 'hall1') === -8, 'the same creature seen in a village, heard of in the hall, counts once over')
+check(w('show', 'Venom,Flora', 'glade1', 'glade1') === -6, 'Venom and Flora walked into a glade: (1 + 1 - 8 + 3) x 2')
+check(w('show', 'Wind,Wind,Sinew', 'aerie1', 'aerie1') === 2 * (3 * 2 + 2 * 3), 'three creatures out before an aerie, two of them Wind')
+check(w('show', '', 'aerie1', 'aerie1') === 0, 'arriving with every creature sealed earns the Windsworn\'s nothing')
+check(w('seal', 'foxmoth', 'glade1', 'glade1') === -16 && w('seal', 'foxmoth', null, 'glade1') === -8, 'sealing inside a glade is twice as grave')
+check(w('light', 'torch', 'deep1', 'deep1') === -80, 'a torch in the Rememberers\' halls is war')
+check(w('fight', 'ruthless', null, 'paddock1') > 0 && w('fight', 'noble', null, 'paddock1') < 0, 'the Mirefolk respect a ruthless win and scorn a noble one')
+check(w('fight', 'noble', null, 'village1') <= 0 && w('fight', 'ruthless', null, 'village1') > 0, 'humans find noble a bit precious')
+check(w('apex', 'gyreking', null, 'hall1') === -60 && w('apex', 'rite', null, 'hall1') > 0, 'an apex tamed is sacrilege to the Bonewardens, unless they led you to it')
+check(PEOPLES.every((p) => WEIGHTS.rescue[p] > 0), 'a rescue counts with every people')
+check(w('gift', 'shiny', null, 'glade1') === 2 * w('gift', 'shiny', null, 'village1'), 'a shiny thing is a double gift to the Leafkin')
+check(throws(() => w('fight', null, null, 'village1')), 'a fight without noble or ruthless throws')
+check(throws(() => w('show', 'Storm', 'aerie1', 'aerie1')), 'an unknown element throws (there is no Storm)')
+check(throws(() => merge(createLog(), [ev('p9', 0, 'show', 0, [], { subject: 'Wind' })])), 'a show outside any settlement throws')
+
+const visit = (seq, t) => ev('p9', seq, 'show', t, [sentinel], { subject: 'Wind', place: 'aerie1', x: 1300, z: 0 })
+const visits = merge(createLog(), [visit(0, 100), visit(1, 200), visit(2, 100 + 24 * 60)])
+check(standing(visits, 'aerie1', 300, net) === START.windsworn + 10, 'walking in and out of an aerie the same day counts once')
+check(standing(visits, 'aerie1', 2000, net) === START.windsworn + 20, 'and again the next day')
+const crimes = merge(createLog(), Array.from({ length: 10 }, (_, i) => ev('p9', i, 'betray', i, [{ npc: 'b', home: 'village1' }], { x: -2600, z: 3000 })))
+check(standing(crimes, 'village1', 100, net) === -100, 'standing never falls below -100')
+check(standing(merge(crimes, [ev('p9', 10, 'rescue', 50, [{ npc: 'b', home: 'village1' }], { x: -2600, z: 3000 })]), 'village1', 100, net) === -85,
+  'and a rescue after the bottom still counts')
+
+// Treatment.
+check(band(-100).name === 'hostile' && band(-50).name === 'hostile' && band(-49).name === 'cold' && band(-10).name === 'wary' &&
+  band(9).name === 'wary' && band(10).name === 'warm' && band(40).name === 'trusted' && band(100).name === 'trusted', 'the bands sit where trust.md puts them')
+check(band(-60).price === null && band(0).price > band(20).price && band(20).price > band(60).price, 'no trade when hostile, and cheaper as standing rises')
+check(talks('folk', START.windsworn) && !talks('guarded', START.windsworn), 'a stranger at an aerie is spoken to, guardedly')
+check(!talks('folk', START.rememberers) && talks('stranger', START.rememberers) && talks('folk', START.rememberers + 20),
+  'the Rememberers speak to you only after +20 of witnessed good, the stranded excepted')
+check(talks('keeper', 40) && !talks('keeper', 39), 'a true piece\'s keeper talks only when you\'re trusted')
+check(throws(() => talks('leader', 100)), 'a leader has no reserve: only sponsors and the bad way in reach one')
+check(caretakerTrust(0) === 50 && caretakerTrust(100) === 100 && caretakerTrust(-100) === 0, 'a caretaker\'s trust is 50 at 0 standing, 0-100 across the range')
+check(throws(() => band(101)), 'a standing outside -100..100 throws')
+
+const elder = { home: 'glade1', sponsors: ['trickster1'] }
+const inGlade = { x: -2600, z: 0, place: 'glade1' }
+const vouch = (seq, who) => ev('p9', seq, 'vouch', 10, [{ npc: 'elder1', home: 'glade1' }], { ...inGlade, subject: who })
+const access = (...es) => leaderAccess(merge(createLog(), es), elder, 1000, net)
+check(JSON.stringify(access(vouch(0, 'forager9'))) === '{"sponsored":false,"summoned":false}', 'the decoy\'s vouch buys nothing with the leader')
+check(access(vouch(0, 'trickster1')).sponsored, 'a sponsor\'s vouch opens the leader')
+check(access(ev('p9', 0, 'show', 10, [{ npc: 'forager1', home: 'glade1' }], { ...inGlade, subject: 'Venom' })).summoned, 'Venom walked into a glade drags you before the elder: the bad way in')
+check(!access(ev('p9', 0, 'show', 10, [{ npc: 'forager1', home: 'glade1' }], { ...inGlade, subject: 'Venom,Flora' })).summoned, 'Venom with Flora beside it isn\'t harm enough')
+check(!access(ev('p9', 0, 'seal', 10, [{ npc: 'forager1', home: 'glade1' }], { subject: 'foxmoth' })).summoned, 'harm done outside the glade, however grave, isn\'t the bad way in')
+const far = (now) => leaderAccess(merge(createLog(), [vouch(0, 'trickster1')]), { home: 'glade2', sponsors: ['trickster1'] }, now, net).sponsored
+check(!far(10) && far(10 + mins(4000)), 'a vouch counts at another glade only once the news arrives')
 
 // Netplay: two clients receive the same events in different orders and duplicated.
 const events = [
   sealed, unseen, twice, seen,
-  ev('p2', 1, 'show', 100, [sentinel], { subject: 'wind,flora', place: 'aerie1', x: 1300, z: 0 }),
+  ev('p2', 1, 'show', 100, [sentinel], { subject: 'Wind,Flora', place: 'aerie1', x: 1300, z: 0 }),
   ev('a', 0, 'gift', 100, [sentinel], { subject: 'shiny' }),
 ]
 const a = merge(createLog(), events)
@@ -66,8 +132,7 @@ const b = merge(merge(createLog(), [...events].reverse()), events.slice(0, 3))
 const order = (l) => l.events.map((e) => `${e.actor}.${e.seq}`).join(' ')
 check(order(a) === order(b), 'log order is the same however events arrive', order(a))
 check(order(a) === 'p2.0 a.0 p1.0 p2.1 p1.1 p1.2', 'ordered by time, then actor, then seq')
-const all = (e, s) => (e.act === 'rescue' ? 7 : e.act === 'gift' ? 3 : weigh(e, s))
-const same = [0, 400, 1000, 2000, 5000].every((t) => Object.keys(places).every((s) => standing(a, s, t, net, all) === standing(b, s, t, net, all)))
+const same = [0, 400, 1000, 2000, 5000].every((t) => Object.keys(places).every((s) => standing(a, s, t, net) === standing(b, s, t, net)))
 check(same, 'both clients compute the same standing at every settlement and time')
 check(heard(a, 'aerie1', 100, net).map((e) => e.act).join() === 'show', 'witnessed at the settlement itself: heard the same minute')
 

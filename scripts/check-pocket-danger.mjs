@@ -70,8 +70,8 @@ check(hardest.cave && BIOME_TIER[hardest.biome] === caveTop && hardest.deep > 0.
 
 const atSpawn = dangerAt({ tier: 1, coastM: 0, roadM: 0, townM: 0 })
 const forestTop = dangerAt({ tier: 1.1, coastM: 1e4, roadM: 1e4, townM: 1e4 }) // the forest's remotest ground, a tenth of a tier of border blend
-const spawnNear = surface.filter((p) => Math.hypot(p.x - spawn.x, p.z - spawn.z) < 400)
-check(atSpawn === 0 && spawnNear.length > 0 && spawnNear.every((p) => p.biome === 'forest' && p.danger <= forestTop), 'round the opening cove it is forest and as safe as the island gets', `${spawnNear.length} places within 400 m, worst ${Math.max(...spawnNear.map((p) => p.danger)).toFixed(2)}`)
+const spawnNear = surface.filter((p) => Math.hypot(p.x - spawn.x, p.z - spawn.z) < 100) // harder biomes may come close behind it (Topher)
+check(atSpawn === 0 && spawnNear.length > 0 && spawnNear.every((p) => p.biome === 'forest' && p.danger <= forestTop), 'at the opening cove it is forest and as safe as the island gets', `${spawnNear.length} places within 100 m, worst ${Math.max(...spawnNear.map((p) => p.danger)).toFixed(2)}`)
 check(levelAt('H', 0) === TIERS.H.wild[0], 'the safest hatchlings start at level 1')
 
 console.log(failures ? `\n${failures} failing` : '\nall ok')
