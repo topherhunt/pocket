@@ -8,9 +8,9 @@ Status: shape decided with Topher, 2026-10-20; nest finding, 2026-10-21. Amounts
 
 Most eggs are stumbled on in the wilderness; a few are given. Eggs are a side feature: worth getting roughly right, not exactly.
 
-**Nests are tucked in** with care: in nooks between boulders, under roots, screened by trees, never out in the open. Many are small, and a mushroom-sized egg is hard to see past 5-10 m in VR, so you find nests by poking into likely corners, not by scanning the ground. They are common enough that a day out turns up one now and then. About three quarters hold an egg; the rest are empty.
+**Nests are tucked in** with care: in nooks between boulders, under roots, screened by trees, never out in the open. Many are small, and a mushroom-sized egg is hard to see past 5-10 m in VR, so you find nests by poking into likely corners, not by scanning the ground. They are common enough that most days out turn one up. About three quarters hold an egg; the rest are empty.
 
-**Lower tiers nest more.** A hatchling-family nest is the easiest find; the higher the tier, the rarer the nest and the likelier a parent sits on it. The sim's placeholders: half a nest a day, guarded 30% for a hatchling family and 15 points more per tier, to 90% for an apex (`DAY.nest`, `DAY.egg`, `DAY.guarded`, `DAY.guardedPerTier` in `src/pocket/sim/journey.js`). The wildlife stream places them ([../wildlife/spawn.md](../wildlife/spawn.md)).
+**Lower tiers nest more.** A hatchling-family nest is the easiest find; the higher the tier, the rarer the nest and the likelier a parent sits on it. The sim's placeholders: 0.7 nests a day, guarded 30% for a hatchling family and 15 points more per tier, to 90% for an apex (`DAY.nest`, `DAY.egg`, `DAY.guarded`, `DAY.guardedPerTier` in `src/pocket/sim/journey.js`). The wildlife stream places them ([../wildlife/spawn.md](../wildlife/spawn.md)).
 
 
 - **A guarded nest.** A parent sits on it. It fights you as a wild creature of its family (packs, [combat.md](combat.md)), and once it's spent, fled or tamed you can take the egg. Taming the parent settles that parent, but the rest of its family still reacts.

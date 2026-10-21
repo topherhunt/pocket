@@ -774,3 +774,5 @@
 {"at":"2026-10-21T10:11:27.230Z","manifest":"nests-mesh","id":"mineral","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-21T10:11:27.562Z","manifest":"nests-mesh","id":"fungal","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-21T10:11:32.924Z","manifest":"nests-mesh","id":"insect","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T10:19:24.971Z","manifest":"nests-mesh","id":"aquatic","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T10:31:27.264Z","manifest":"mesh-sources","id":"paddlebill","model":"black-forest-labs/flux-3-image-klein","cost":0.009}

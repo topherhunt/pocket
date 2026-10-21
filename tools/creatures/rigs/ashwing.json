@@ -233,7 +233,11 @@
           "lift": 0.08,
           "pitch": 1.1
         }
-      }
+      },
+      "spinePitch": 0.5
+    },
+    "glide": {
+      "spinePitch": 0.5
     }
   }
 }

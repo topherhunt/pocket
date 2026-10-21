@@ -44,12 +44,14 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
   extraHeads?: [{ chain, faceYaw? }],                  -- a second head's neck chain; takes every head pose with the main one
   styles?: { <clip>: "<style>" | "<plan>/<style>" },   -- plays <plan>/<clip>-<style>.json instead of <clip>
   rigid?: [{ bone, min: [x,y,z], max: [x,y,z], soft }], -- canonical box bound 100% to bone, blended over soft metres
+  glow?: { color: [r,g,b], strength, warm?, boxes?: [{ min, max, soft }] }, -- fire-flicker emissive, see below
   clips: ["idle", "walk", "wyvern/fly", ...],
   clipTweaks?: { <clip>: { <spec key>: value } },      -- shallow; `scale: { root, spine, head, tail, legs, arms }` damps groups
   extraClips?: { <clip>: <full spec> } }               -- wins over styles
 ```
 
 - `rigid` boxes keep a shell, horn crown or back growth from folding with the limbs under it: heat weights spread a mushroom cap across every leg below it. Changing `rigid` needs `all <id>`; `clips` refuses while `work/<id>/rigkit/rigid.json` is stale.
+- `glow` bakes a per-vertex `_GLOW` mask at `pack` (1 inside any box, fading over `soft`; 1 everywhere without boxes) and puts `color`/`strength`/`warm` in the mesh extras. `src/creature-glow.js` adds `color × strength × mask × flicker` to the emissive, and `warm` also keys it on orange albedo so painted cracks glow and the dark skin between them does not. Two sines per fragment and no bloom pass, so it costs nothing measurable on Quest. A TRELLIS texture often drops painted flames (pyrefox) or cracks (cinderbog), so `warm` alone may find almost nothing; boxes over the part are the reliable path. Repack only, no rebind.
 - Set `faceYaw` from a front-view idle (`clips <id> idle --sheet --view front`); the head-joint tip says nothing about where the mesh's muzzle points.
 
 - Exactly one joint has `parent: null`; it is the root that clips translate and pitch.
@@ -103,7 +105,7 @@ The attack is chosen by anatomy -- one per creature -- through `styles: { attack
 | floater, flyer `grab` | tip back, tentacles open wide, wrap round and squeeze | icewisp lumenbell |
 | wyvern, bird, serpent, fish, flyer, floater | rear or coil back, strike, worry, return | all on that plan |
 
-The `human` plan is the peoples' A-pose skeleton (`rigs/human-man-b.json`, `rigs/human-woman-a.json`; workstream `design/pocket/workstreams/peoples.md`); do not use it for creatures. Its library (idle, walk, run, talk-*, sit, lie, ride...) is tuned on Tripo's arm rest, an elbow 40° bent and the upper arm 30° out, so a straight-armed rest gives each arm a `neutral` handle set added under every frame. Its lower tiers take their weights from the top tier by nearest-surface transfer instead of their own heat bind, so an LOD switch doesn't pop. A person's tiers come from `work/<id>/state.json` when `work/batch-remesh.json` doesn't list the id.
+The `human` plan is the peoples' A-pose skeleton (`rigs/human-male-a.json` and the other peoples picks listed in workstream `design/pocket/workstreams/peoples.md`); do not use it for creatures. A people's body may extend it without leaving the plan: a `tail` chain under Pelvis, a 4-joint digitigrade leg (the gait IK solves any length), or extra bones after Hand, which share the arm's `curl`. A tail needs lift keys of its own in the poses that lower the root, since the library's have none (`extraClips` copies, as on `rigs/mirefolk-male-a.json`). Its library (idle, walk, run, talk-*, sit, lie, ride...) is tuned on Tripo's arm rest, an elbow 40° bent and the upper arm 30° out, so a straight-armed rest gives each arm a `neutral` handle set added under every frame. Its lower tiers take their weights from the top tier by nearest-surface transfer instead of their own heat bind, so an LOD switch doesn't pop. A person's tiers come from `work/<id>/state.json` when `work/batch-remesh.json` doesn't list the id.
 
 **Choosing a plan** follows the roster's look (`design/pocket/creatures/roster.md`), not the name:
 - Six legs: insect (bowerstag, thornking, saltdromad and dromling are six-legged). A six-legged grazer or hunter can borrow `quadruped/alert` and `quadruped/eat-down`/`eat-loop`/`eat-up`; those poses build on an insect rig.

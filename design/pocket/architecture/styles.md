@@ -69,13 +69,15 @@ Two traps any new style meets:
 
 ### Canyon (red adobe on terraces): built, terraces still to do
 
-- **Walls:** an `adobe` style: `PLASTER` under `TINT.adobe` (a red ochre; it reads as mud, so no `ADOBE` layer), grimed at the foot. On a flat roof a rounded coping rolls along the parapet top (`wall2({ parapet })`); a soft buttress slumps at each start corner, stopping short of the top so a falling eave never cuts it.
-- **Roof:** `earth`, which plans a **flat roof** (`roof.kind === 'flat'`): the deck at the eave line, the walls rising `PARAPET` (0.45 m) past it, `ridgeY` the parapet top. `planFlatRoof` draws the deck as a `PLASTER` grid at `TINT.earth`. The chimney stands on the deck and is mud too (`chimney2({ adobe })`).
+- **Walls:** an `adobe` style: `PLASTER` under `TINT.adobe` (a red ochre; it reads as mud, so no `ADOBE` layer), grimed at the foot. No plinth: the walls run down into the ground, and the steps are mud too. Every wall batters, leaning in as it rises so it flares toward the ground (at least 0.03, capped at 0.042 by warp.js). About 75% of free corners round off at 0.3-0.6 m, kept clear of openings (`roundCorners`, `cornerArc`): three segments near, a chamfer mid, sharp far. On a flat roof a rounded coping rolls along the parapet top (`wall2({ parapet })`); a soft buttress slumps at each sharp start corner, stopping short of the top so a falling eave never cuts it.
+- **Windows:** `plan.hollow`: black holes in a mud reveal, no glass, mat or shutter. They are `GLASS` texels with a near-black tint, which the town shader lights at `WINDOW_GLOW.hole` after dark.
+- **Roof:** `earth`, which plans a **flat roof** (`roof.kind === 'flat'`): the deck at the eave line, the walls rising `PARAPET` (0.45 m) past it, `ridgeY` the parapet top. `planFlatRoof` draws the deck as a `PLASTER` grid at `TINT.earth`, stopping at the wall line. The chimney stands on the deck and is mud too (`chimney2({ adobe })`).
+- **Stacked block:** half of single-mass non-inn houses get an `upper` mass on the main deck, set back so the front stays a terrace. Its `floorY` is main's `eaveY`; it has no interior, and a chimney under it moves onto its deck (`chimney.massId`). Coverage tests in plan.js and building.js skip masses that do not share height.
 - **Parts:** vigas (`TIMBER_BEAM` ends through the long walls under the deck, about 1 m apart, clear of the door) and a pole ladder to the roof on a side wall clear of windows and the chimney. Both detail 2 only.
-- **Far tier:** the same instanced box with `aFlat`, which presses the gable down to the eave; `WALL_TINT.adobe`, `ROOF_TINT.earth`.
+- **Far tier:** the same instanced box with `aFlat`, which presses the gable down to the eave, an upper block's box starting at its floor; `WALL_TINT.adobe`, `ROOF_TINT.earth`.
 - **Interior:** plaster walls, earth floor, the clay fire box (`hearth.firebox`), a flat ceiling of beams along the room's long axis, no upper floor.
-- **Review:** `canyon-review.png` (near, mid, far; hut, cottage, longhouse, inn), `canyon-interior-review.png`.
-- **Not built:** terraced siting (houses stepping up a slope, a roof the yard of the house above: loosens `TOWN.site.slope` and `flatMax` for this region, the plinth a retaining wall); outside stairs; a corner beehive fireplace with a flue. **Open:** windows are leaded glass, the porch canopy is `SHINGLE`, the parapet is not walk-solid, and the ladder's foot is at `groundMin`.
+- **Review:** `canyon-review.png` (near, mid, far; hut, cottage, longhouse, inn, three stacked), `canyon-night-review.png`, `canyon-interior-review.png`.
+- **Not built:** terraced siting (houses stepping up a slope, a roof the yard of the house above: loosens `TOWN.site.slope` and `flatMax` for this region, the plinth a retaining wall); outside stairs; a corner beehive fireplace with a flue. **Open:** the porch canopy is `SHINGLE`, the parapet is not walk-solid, and the ladder's foot is at `groundMin`.
 
 ### Desert (adobe and domes)
 

@@ -285,7 +285,7 @@ function buildShell(room, M, K, rng) {
       for (const h of holes) {
         if (h.win) {
           reveal(M.wall, L, h, T, wallTint(-0.04))
-          windowPane(M, K, L, h, timber, room.unglazed)
+          windowPane(M, K, L, h, timber, room.unglazed, room.hollow)
         } else if (h.door) {
           reveal(M.wall, L, h, T, wallTint(-0.04), { sill: false })
           const p = pt(L, (h.u0 + h.u1) / 2, -T + 0.05)
@@ -366,13 +366,13 @@ function frameAround(M, L, h, tint, ds = [0.02, -(h.depth || T) - 0.02]) {
   }
 }
 
-/** Leaded glass at the outer face of window `h` (unglazed, a reed mat let down over the hole), a sill board and a timber frame round it inside. */
-function windowPane(M, K, L, h, timber, unglazed) {
+/** Leaded glass at the outer face of window `h` (unglazed, a reed mat let down over the hole; hollow, nothing), a sill board and a timber frame round it inside. */
+function windowPane(M, K, L, h, timber, unglazed, hollow) {
   const at = (u, y, d) => { const p = pt(L, u, d); return [p.x, y, p.z] }
   const n = inward(L)
   if (unglazed) {
     const drop = (h.y1 - h.y0) * 0.6
-    beam(M.grain, at(h.u0, h.y1 - drop / 2, -T + 0.04), at(h.u1, h.y1 - drop / 2, -T + 0.04), 0.01, drop / 2, rgb(0.12, 0.45, 0.62))
+    if (!hollow) beam(M.grain, at(h.u0, h.y1 - drop / 2, -T + 0.04), at(h.u1, h.y1 - drop / 2, -T + 0.04), 0.01, drop / 2, rgb(0.12, 0.45, 0.62))
     beam(M.grain, at(h.u0 - 0.1, h.y0 - 0.02, 0.06), at(h.u1 + 0.1, h.y0 - 0.02, 0.06), 0.03, 0.12, timber, n)
     frameAround(M, L, { ...h, y0: h.y0 - 0.06 }, timber, [0.02])
     return

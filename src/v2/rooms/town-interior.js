@@ -82,7 +82,7 @@ function freeAlong(lo, hi, half, blocks, prefer) {
 export function townCeilingAt(room, x, z) {
   const plan = room.plan, px = x / S, pz = z / S
   let top = -Infinity
-  for (const m of plan.masses) if (Math.abs(px - m.cx) <= m.w / 2 + 1e-6 && Math.abs(pz - m.cz) <= m.d / 2 + 1e-6) top = Math.max(top, m.roof.kind === 'flat' ? m.roof.deckY : roofHeightAt(m.roof, px, pz))
+  for (const m of plan.masses) if (m.role !== 'upper' && Math.abs(px - m.cx) <= m.w / 2 + 1e-6 && Math.abs(pz - m.cz) <= m.d / 2 + 1e-6) top = Math.max(top, m.roof.kind === 'flat' ? m.roof.deckY : roofHeightAt(m.roof, px, pz))
   if (top === -Infinity) throw new Error(`townCeilingAt: (${x.toFixed(2)}, ${z.toFixed(2)}) is under no roof`)
   return S * (top - plan.floorY) - CEIL_GAP
 }
@@ -138,7 +138,8 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   const cells = [{ role: 'main', mass: main, r: M }]
   const junctions = []
   for (const m of plan.masses) {
-    if (m === main) continue
+    // The upper block is reached by ladder over the roof, not from inside.
+    if (m === main || m.role === 'upper') continue
     const r = inset(m)
     let j
     if (r.x0 >= M.x1 - 0.5) {
@@ -195,6 +196,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   }
   const ups = []
   for (const w of plan.windows) {
+    if (plan.masses.find((m) => m.id === w.massId)?.role === 'upper') continue
     const c = cells.find((c) => c.mass.id === w.massId)
     if (!c) throw new Error(`rollTownInterior: window on mass ${w.massId}, which the plan does not have`)
     if (c.role === 'outshut') continue
@@ -1240,7 +1242,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   const floorKind = wrng() < by(0.9, -0.6) ? 'earth' : wrng() < 0.55 ? 'plank' : 'flag'
   Object.assign(room, {
     rise, cells: cells.map((c) => ({ role: c.role, r: c.r })), junctions: junctions.map(({ side, line, lo, hi, band, gap, cell, P }) => ({ side, line, lo, hi, band, gap, cell, P })),
-    door, doorIn, hearth, partitions, doorways, windows, rooms, items, solids, candles, spots: kept, unglazed: !!plan.unglazed,
+    door, doorIn, hearth, partitions, doorways, windows, rooms, items, solids, candles, spots: kept, unglazed: !!(plan.unglazed || plan.hollow), hollow: !!plan.hollow,
     floor: { kind: plan.stilts ? 'plank' : plan.style === 'adobe' && floorKind === 'plank' ? 'earth' : floorKind, hue: rng(), tone: range(0.75, 1.15) },
     wall: { kind: wallKind(plan.style, wrng(), rich), hue: rng(), tone: range(0.8, 1.15) },
     bounds, R: Math.hypot(X1 - X0, Z1 - Z0) / 2,

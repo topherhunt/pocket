@@ -13,6 +13,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { applyGlow, glowTime } from './creature-glow.js'
 
 const SIZE = 512
 const COMMENTS_KEY = 'creature-review:comments'
@@ -136,6 +137,7 @@ async function show(card, tier) {
   card.shown = object
   card.scene.add(object)
   applyLook(object)
+  applyGlow(object)
   if (tier.mesh) {
     object.traverse((o) => { if (o.isMesh) o.visible = o.name === tier.mesh })
     if (!card.mixer) {
@@ -158,6 +160,7 @@ function play(card, name) {
 const clock = new THREE.Clock()
 function tick() {
   const dt = clock.getDelta()
+  glowTime.value = clock.elapsedTime
   for (const card of cards) if (card.playing && card.onScreen) { card.mixer.update(dt); draw(card) }
   requestAnimationFrame(tick)
 }

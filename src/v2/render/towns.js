@@ -22,6 +22,8 @@ const ROOF_TINT = { thatch: [0.36, 0.28, 0.16], shake: [0.24, 0.23, 0.21], slate
 export const WINDOW_GLOW = {
   color: [1, 0.8, 0.38],
   night: 0.75,
+  // What a hollow (GLASS tinted near-black, parts.js windowUnit2) glows at, standing in for the pane brightness it lacks.
+  hole: 0.4,
   flicker: { waves: [[0.24, 0.37], [0.12, 0.94]], drift: 0.8 },
   far: { w: 0.8, h: 1.0, every: 5.2, sill: 1.0, storey: 2.8, margin: 0.4, lum: 0.25 },
 }
@@ -56,7 +58,7 @@ export function windowGlow(material, u = windowUniforms()) {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-        if ( abs( vTexLayer - ${LAYER.GLASS}.0 ) < 0.5 ) totalEmissiveRadiance += uWindowGlow * vWinFlicker * dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );`
+        if ( abs( vTexLayer - ${LAYER.GLASS}.0 ) < 0.5 ) totalEmissiveRadiance += uWindowGlow * vWinFlicker * ( dot( vColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) < 0.1 ? ${f1(WINDOW_GLOW.hole)} : dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) );`
       )
   }
   const prevKey = material.customProgramCacheKey
@@ -268,8 +270,8 @@ export class Towns {
     const m = new THREE.Matrix4()
     const tmp = new THREE.Matrix4()
     for (const [i, town] of towns.entries()) for (const b of town.buildings) {
-      const base = b.y + b.plan.plinthBottom
       for (const ms of b.plan.masses) {
+        const base = b.y + (ms.role === 'upper' ? ms.floorY : b.plan.plinthBottom)
         const top = b.y + (ms.roof.kind === 'lean' ? ms.roof.highY : ms.roof.ridgeY)
         const flat = ms.roof.kind === 'flat'
         const along = ms.ridgeAxis === 'z' ? ms.d : ms.w

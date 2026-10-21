@@ -541,7 +541,7 @@ JITTER.amps.forEach((amp, k) => {
       rebuild()
     }, elRungs)
 })
-addSwitch('landforms', 'landforms', 'Step C2 (landforms.js): swamp flats and braids, canyon mesas and slots, jungle tower hills and gorges, snow aretes and cirques. Off, every biome keeps the rasterised field.', steps.landforms, (on) => {
+addSwitch('landforms', 'landforms', 'Step C2 (landforms.js): swamp flats and braids, canyon cliff bands and ledges, jungle tower hills and gorges, snow aretes and cirques. Off, every biome keeps the rasterised field.', steps.landforms, (on) => {
   steps.landforms = on
   rebuild()
 })

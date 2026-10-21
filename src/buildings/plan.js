@@ -220,6 +220,8 @@ export function planBuilding(opts = {}) {
   const r = mulberry32(seed * 2654435761 + 12345)
 
   const style = styleOverride ?? pick(r, K.styles)
+  // Adobe windows are black hollows in the mud: no glass, mat or shutter, and they glow after dark.
+  const hollow = style === 'adobe'
   const roofKind = roofOverride ?? pick(r, K.roofs)
   const shape = shapeOverride ?? pick(r, K.shapes)
 
@@ -279,6 +281,22 @@ export function planBuilding(opts = {}) {
     })
   }
 
+  // Half of the single-mass canyon houses below an inn stack a one-room block on the main deck, set back so the front of the roof stays a terrace; a third mass would break the triangle budget.
+  // It stands on the deck: its floorY is main's eaveY, and every consumer that assumes a mass meets the ground must skip role 'upper'.
+  if (roofKind === 'earth' && kind !== 'inn' && masses.length === 1 && r() < 0.5) {
+    const inset = 0.35
+    const uw = Math.max(1.9, w * range(r, [0.4, 0.6]))
+    const ud = Math.max(1.9, d * range(r, [0.5, 0.75]))
+    const slack = w / 2 - inset - uw / 2
+    const shift = range(r, [-1, 1])
+    if (slack >= 0 && d / 2 - inset - ud / 2 >= 0) {
+      masses.push({
+        id: masses.length, role: 'upper', cx: shift * slack, cz: -(d / 2 - inset - ud / 2), w: uw, d: ud,
+        wallH: range(r, [2.1, 2.5]), ridgeAxis: 'x',
+      })
+    }
+  }
+
   // --- 2. terrain, floor, plinth -------------------------------------------
 
   const allCorners = masses.flatMap(rectCorners)
@@ -300,7 +318,7 @@ export function planBuilding(opts = {}) {
   // --- 3. roofs ------------------------------------------------------------
 
   for (const m of masses) {
-    const y0 = floorY + (m.role === 'outshut' ? 0 : 0)
+    const y0 = m.role === 'upper' ? main.eaveY : floorY
     m.floorY = y0
     m.eaveY = y0 + m.wallH
     if (roofKind === 'earth') {
@@ -399,6 +417,8 @@ export function planBuilding(opts = {}) {
     let spans = [[0, wl.len]]
     for (const m of masses) {
       if (m.id === wl.massId) continue
+      // A mass standing on another's deck shares its plan but none of its height.
+      if (m.floorY >= own.eaveY - 1e-6 || own.floorY >= m.eaveY - 1e-6) continue
       const cut = coverSpan(wl, m)
       if (!cut) continue
       cuts.push([Math.max(0, cut[0]), Math.min(wl.len, cut[1]), m])
@@ -530,7 +550,7 @@ export function planBuilding(opts = {}) {
       // makes a generated building read as having a front.
       const sideFactor = { front: 1, right: 0.62, left: 0.62, back: 0.4 }[wl.side]
       if (r() > windowDensity * sideFactor) continue
-      const shutters = r() < 0.45 && !unglazed
+      const shutters = r() < 0.45 && !unglazed && !hollow
       // Rolled BEFORE the position, because the shutters are half of how much
       // room the window needs and the position has to answer to that.
       //
@@ -564,7 +584,7 @@ export function planBuilding(opts = {}) {
         // array this loop is walking and the one the plan hands back.
         wallIndex: wi,
         y0: sillY, width: WIN_W, height: Math.min(WIN_H, headMax - sillY),
-        shutters, open: unglazed,
+        shutters, open: unglazed || hollow, hollow,
       })
     }
   }
@@ -590,7 +610,7 @@ export function planBuilding(opts = {}) {
       z: lerp(frontWall.p0[1], frontWall.p1[1], t),
       nx: 0, nz: 1, massId: 0, side: 'front',
       wallIndex: walls.indexOf(frontWall),
-      y0, width: WIN_W, height: Math.min(WIN_H, headMax - y0), shutters: false, open: unglazed,
+      y0, width: WIN_W, height: Math.min(WIN_H, headMax - y0), shutters: false, open: unglazed || hollow, hollow,
     })
   }
 
@@ -612,6 +632,18 @@ export function planBuilding(opts = {}) {
     // narrow ones are mostly narrow on ONE axis -- a stack that is thin both
     // ways is rare, which is right: it is the oddity, not the type.
     w: range(r, [0.275, 0.75]), d: range(r, [0.275, 0.75]),
+    massId: 0,
+  }
+  // A stack that would stand against the upper block rises from its deck instead.
+  const upper = masses.find((m) => m.role === 'upper')
+  if (upper && Math.abs(chimney.x - upper.cx) < (upper.w + chimney.w) / 2 + 0.1 && Math.abs(chimney.z - upper.cz) < (upper.d + chimney.d) / 2 + 0.1) {
+    const hx = upper.w / 2 - chimney.w / 2 - 0.3
+    const hz = upper.d / 2 - chimney.d / 2 - 0.3
+    chimney.x = Math.min(upper.cx + hx, Math.max(upper.cx - hx, chimney.x))
+    chimney.z = Math.min(upper.cz + hz, Math.max(upper.cz - hz, chimney.z))
+    chimney.baseY = upper.roof.deckY
+    chimney.topY += upper.roof.ridgeY - main.roof.ridgeY
+    chimney.massId = upper.id
   }
 
   const stepRise = floorY - doorGroundY
@@ -666,7 +698,7 @@ export function planBuilding(opts = {}) {
   const rooms = Math.max(1, Math.round(masses.reduce((s, m) => s + m.w * m.d, 0) / 17))
 
   return {
-    seed, kind, shape, style, roofKind, finials, snowRoof, unglazed, smokeHole,
+    seed, kind, shape, style, roofKind, finials, snowRoof, unglazed, hollow, smokeHole,
     stilts: stilts ? { lift: STILT_LIFT, out: DECK_OUT, posts } : null,
     masses, walls, footprint, overhang,
     door, windows,
@@ -674,7 +706,7 @@ export function planBuilding(opts = {}) {
     floorY, plinthBottom, groundMin: gMin, groundMax: gMax,
     stats: {
       rooms,
-      area: Math.round(masses.reduce((s, m) => s + m.w * m.d, 0)),
+      area: Math.round(masses.reduce((s, m) => s + (m.role === 'upper' ? 0 : m.w * m.d), 0)),
       windows: windows.length,
       exteriorWalls: walls.filter((wl) => !wl.buried && !wl.sliver).length,
       ridgeY: main.roof.ridgeY,

@@ -118,11 +118,12 @@ for (const kind of Object.keys(KINDS)) {
     // compute the slope, and this is the assertion that keeps the two copies of
     // that maths from drifting -- the symptom otherwise is a chimney hovering,
     // which is invisible until someone stands under it.
-    const seated = roofHeightAt(main.roof, p.chimney.x, p.chimney.z)
+    const chm = p.masses.find((mm) => mm.id === p.chimney.massId)
+    const seated = roofHeightAt(chm.roof, p.chimney.x, p.chimney.z)
     if (Math.abs(seated - p.chimney.baseY) > 1e-6) bad.chimneySeated.push(id)
-    if (p.chimney.topY <= main.roof.ridgeY + 0.2) bad.chimneyAboveRidge.push(id)
+    if (p.chimney.topY <= chm.roof.ridgeY + 0.2) bad.chimneyAboveRidge.push(id)
     // ...and it must be inside the roof it pierces, not out past the verge.
-    if (Math.abs(p.chimney.x - main.cx) > main.w / 2 - 0.25) bad.chimneySeated.push(id)
+    if (Math.abs(p.chimney.x - chm.cx) > chm.w / 2 - 0.25) bad.chimneySeated.push(id)
 
     // The footprint is what the router keeps paths out of. A degenerate or
     // unclosed hull would silently let a road run through a house.

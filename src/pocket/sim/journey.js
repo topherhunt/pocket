@@ -14,7 +14,7 @@ import { playOut } from './policy.js'
 
 // Placeholders, all open questions in evolution.md and pocket.md until tuned.
 export const XP = { toNext: (level) => 8 * level, perWorth: 3, perWalkHour: 2 }
-export const DAY = { starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.5, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
+export const DAY = { starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.7, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
 const HUNTS = new Set(['Hunt', 'Rage', 'Siege']) // reactions that come after you the day you take the egg
 
 function rng(seed) {

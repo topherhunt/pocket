@@ -17,12 +17,12 @@ export const LEAF = 1
  * One material, so one draw, the way the engine's prop material does it (src/material.js): every
  * texture is a 128 px layer of one array, and the per-vertex `texLayer` picks the layer. `sources` are
  * drawables (images, canvases), resized to the layer size. Double-sided, but the first `oneSided`
- * layers (bark) drop their back faces as single-sided would. `cards`: vertices with a nonzero
- * `offset` attribute are vertical cards that yaw to face the camera, `offset` being the corner's
- * signed half width.
+ * layers (bark) drop their back faces as single-sided would, and layers from `unlitFrom` on draw unlit.
+ * `cards`: vertices with a nonzero `offset` attribute are vertical cards that yaw to face the camera,
+ * `offset` being the corner's signed half width.
  */
 export const LAYER_PX = 128
-export function layerMaterial(sources, { oneSided = 1, cards = false } = {}) {
+export function layerMaterial(sources, { oneSided = 1, cards = false, unlitFrom = sources.length } = {}) {
   const data = new Uint8Array(LAYER_PX * LAYER_PX * 4 * sources.length)
   const c = document.createElement('canvas')
   c.width = c.height = LAYER_PX
@@ -58,6 +58,7 @@ export function layerMaterial(sources, { oneSided = 1, cards = false } = {}) {
       .replace('#include <map_fragment>', `
         if (vTexLayer < ${oneSided}.0 - 0.5 && !gl_FrontFacing) discard;
         diffuseColor *= texture(uFlora, vec3(vFloraUv, floor(vTexLayer + 0.5)));`)
+      .replace('#include <opaque_fragment>', `if (vTexLayer > ${unlitFrom}.0 - 0.5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>`)
   }
   return mat
 }
@@ -68,7 +69,7 @@ export function layerMaterial(sources, { oneSided = 1, cards = false } = {}) {
  * a padding its edge texels are dilated into, so mips don't pull in the bake's black gaps.
  * @returns { canvases, uv (per corner, bark faces rewritten), layer (per face), scale: layer px per bake px }
  */
-export function packBark(faceSlot, uvBake, image, layers = 4, pad = 2) {
+export function packBark(faceSlot, uvBake, image, layers = 4, pad = 1) {
   const n = faceSlot.length, W = image.width, H = image.height
   const parent = new Int32Array(n).map((_, i) => i)
   const find = (x) => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x }
@@ -79,13 +80,17 @@ export function packBark(faceSlot, uvBake, image, layers = 4, pad = 2) {
     if (o === undefined) owner.set(key, f)
     else parent[find(f)] = find(o)
   }
-  // Pieces are charts cut on a grid of `cell` bake px (a big chart caps the scale; each cut is a texture seam),
-  // or with `merge` every bark face in a cell whatever its chart, so small neighbours share one padding.
-  const chartsOf = (cell, merge) => {
+  let area = 0
+  for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) {
+    const u = uvBake.subarray(f * 6, f * 6 + 6)
+    area += Math.abs((u[2] - u[0]) * (u[5] - u[1]) - (u[4] - u[0]) * (u[3] - u[1])) / 2 * W * H
+  }
+  // Pieces are charts, cut on a grid of `cell` bake px when one big chart would cap the scale (each cut a seam).
+  const chartsOf = (cell) => {
     const charts = new Map()
     for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) {
       const cx = (uvBake[f * 6] + uvBake[f * 6 + 2] + uvBake[f * 6 + 4]) / 3 * W, cy = (uvBake[f * 6 + 1] + uvBake[f * 6 + 3] + uvBake[f * 6 + 5]) / 3 * H
-      const r = `${merge ? 0 : find(f)},${Math.floor(cx / cell)},${Math.floor(cy / cell)}`
+      const r = `${find(f)},${Math.floor(cx / cell)},${Math.floor(cy / cell)}`
       if (!charts.has(r)) charts.set(r, { faces: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity })
       const c = charts.get(r)
       c.faces.push(f)
@@ -97,34 +102,69 @@ export function packBark(faceSlot, uvBake, image, layers = 4, pad = 2) {
     return [...charts.values()]
   }
 
-  // Shelf packing, tallest first, each chart into the first layer with room; binary search on scale.
+  // A piece's footprint at `scale`: its triangles rasterized (plus each corner's texel, so slivers count),
+  // grown by `pad`, as offsets into a layer row-major. Bounding boxes would waste most of the layer: charts sprawl.
+  const footprint = (c, scale) => {
+    const w = Math.ceil((c.x1 - c.x0) * scale) + 2 * pad + 1, h = Math.ceil((c.y1 - c.y0) * scale) + 2 * pad + 1
+    if (w > LAYER_PX || h > LAYER_PX) return null
+    const m = new Uint8Array(w * h)
+    for (const f of c.faces) {
+      const p = [0, 1, 2].map((j) => [(uvBake[f * 6 + j * 2] * W - c.x0) * scale + pad, (uvBake[f * 6 + j * 2 + 1] * H - c.y0) * scale + pad])
+      for (const [x, y] of p) m[Math.floor(y) * w + Math.floor(x)] = 1
+      const d = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])
+      if (!d) continue
+      for (let y = Math.floor(Math.min(p[0][1], p[1][1], p[2][1])); y <= Math.max(p[0][1], p[1][1], p[2][1]); y++)
+        for (let x = Math.floor(Math.min(p[0][0], p[1][0], p[2][0])); x <= Math.max(p[0][0], p[1][0], p[2][0]); x++) {
+          const px = x + 0.5, py = y + 0.5
+          const a = ((p[1][0] - px) * (p[2][1] - py) - (p[2][0] - px) * (p[1][1] - py)) / d
+          const b = ((p[2][0] - px) * (p[0][1] - py) - (p[0][0] - px) * (p[2][1] - py)) / d
+          if (a >= 0 && b >= 0 && a + b <= 1) m[y * w + x] = 1
+        }
+    }
+    const offsets = []
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let hit = 0
+      for (let dy = -pad; dy <= pad && !hit; dy++) for (let dx = -pad; dx <= pad && !hit; dx++) {
+        const xx = x + dx, yy = y + dy
+        hit = xx >= 0 && yy >= 0 && xx < w && yy < h && m[yy * w + xx]
+      }
+      if (hit) offsets.push(y * LAYER_PX + x)
+    }
+    return { w, h, offsets }
+  }
+  // Largest footprint first, each into the first free spot of the first layer it fits.
   const place = (list, scale) => {
-    const shelves = Array.from({ length: layers }, () => ({ y: 0, x: 0, h: 0 }))
+    const occ = Array.from({ length: layers }, () => new Uint8Array(LAYER_PX * LAYER_PX))
+    const pieces = list.map((c) => ({ c, f: footprint(c, scale) }))
+    if (pieces.some((p) => !p.f)) return null
+    pieces.sort((a, b) => b.f.offsets.length - a.f.offsets.length)
     const out = []
-    for (const c of [...list].sort((a, b) => (b.y1 - b.y0) - (a.y1 - a.y0))) {
-      const w = Math.ceil((c.x1 - c.x0) * scale) + 2 * pad, h = Math.ceil((c.y1 - c.y0) * scale) + 2 * pad
-      if (w > LAYER_PX || h > LAYER_PX) return null
+    for (const { c, f } of pieces) {
       let spot = null
       for (let l = 0; l < layers && !spot; l++) {
-        const s = shelves[l]
-        if (s.x + w > LAYER_PX) { s.y += s.h; s.x = 0; s.h = 0 }
-        if (s.y + h <= LAYER_PX) { spot = { c, l, x: s.x, y: s.y }; s.x += w; s.h = Math.max(s.h, h) }
+        const o = occ[l]
+        for (let y = 0; y + f.h <= LAYER_PX && !spot; y++) for (let x = 0; x + f.w <= LAYER_PX && !spot; x++) {
+          const at = y * LAYER_PX + x, k = f.offsets
+          let i = 0
+          while (i < k.length && !o[at + k[i]]) i++
+          if (i === k.length) { spot = { c, l, x, y }; for (const d of k) o[at + d] = 1 }
+        }
       }
       if (!spot) return null
       out.push(spot)
     }
     return out
   }
+  // Binary search on scale, below the ceiling where the bark's own area fills every layer.
   let scale = 0, best = null
-  for (const [cell, merge] of [[Infinity], [W / 4], [W / 8], [W / 8, 1], [W / 16, 1], [W / 32, 1]]) {
-    const list = chartsOf(cell, merge)
-    let lo = 0, hi = LAYER_PX / Math.max(...list.map((c) => Math.max(c.x1 - c.x0, c.y1 - c.y0)), 1), fit = null
-    for (let k = 0; k < 24; k++) {
+  for (const cell of [Infinity, W / 8]) {
+    const list = chartsOf(cell)
+    let lo = 0, hi = Math.sqrt(layers * LAYER_PX * LAYER_PX / area), fit = null
+    for (let k = 0; k < 10; k++) {
       const mid = (lo + hi) / 2, p = place(list, mid)
       if (p) { lo = mid; fit = p } else hi = mid
     }
-    if (fit && lo > scale * 1.15) { scale = lo; best = fit }
-    console.log('try ' + [cell, merge, list.length, lo.toFixed(3)].join(' ') + ' area ' + (list.reduce((t, c) => t + c.faces.reduce((u, f) => u + Math.abs((uvBake[f*6+2]-uvBake[f*6])*(uvBake[f*6+5]-uvBake[f*6+1])-(uvBake[f*6+4]-uvBake[f*6])*(uvBake[f*6+3]-uvBake[f*6+1]))/2, 0), 0)).toFixed(4))
+    if (fit && lo > scale * 1.1) { scale = lo; best = fit }
   }
   if (!best) throw new Error(`packBark: bark charts don't fit ${layers} layers at any scale`)
 
@@ -150,7 +190,7 @@ export function packBark(faceSlot, uvBake, image, layers = 4, pad = 2) {
     ctx.restore()
   }
   canvases.forEach((cv) => dilate(cv, pad + 1))
-  return { canvases, uv, layer, scale, charts: best.length }
+  return { canvases, uv, layer, scale }
 }
 
 /** Grows opaque texels into the transparent ones `passes` times, then fills the rest with the mean. */
@@ -444,10 +484,11 @@ export function classifyTier(scene, { smoothPasses = 2, leafTest = LEAF_TEST } =
  * @param contrast  exponent on the bake's relative luminance: 0 keeps the bark flat, higher deepens hollows
  * @param tone      multiplier on all bark, matching the pale tile to the bake's darker wood
  * @param depth     exponent on the corner occlusion, darkening the nooks between roots and the folds of a blob
+ * @param fruit     `fruitCards` output, drawn unlit as the last layer
  * @param foliage   foliageBlob options: the tier is all wood, and a generated crown in the leaf slot wraps it
  *                  (wood faces wholly inside the crown are dropped); `tris` caps the crown alone
  */
-export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0.8, depth = 1.5, floor = 0.12, smoothPasses = 2, leafTest = LEAF_TEST, foliage = null }) {
+export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0.8, depth = 1.5, floor = 0.12, smoothPasses = 2, leafTest = LEAF_TEST, foliage = null, fruit = null }) {
   const tier = classifyTier(scene, { smoothPasses, leafTest })
   const { height } = tier
   const toMetres = heightM / height
@@ -510,20 +551,23 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
     barkLayers = packed.canvases
     faceLayer = faceSlot.map((x, f) => (x === BARK ? packed.layer[f] : bark.pack))
     scale = packed.scale
-    console.log('packBark', packed.charts, scale)
   } else axialUvs(metresPos, faceSlot, BARK, bark.tileMetres, uvProj)
 
-  const out = new THREE.BufferGeometry()
-  const texLayer = new Float32Array(n * 3)
+  const v = n * 3, fv = fruit ? fruit.positions.length / 3 : 0
+  const join = (a, b, w) => { const d = new Float32Array((v + fv) * w); d.set(a); if (b) d.set(b, v * w); return d }
+  const texLayer = new Float32Array(v + fv).fill(barkLayers.length + 1)
   for (let f = 0; f < n; f++) texLayer.fill(faceLayer[f], f * 3, f * 3 + 3)
-  out.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  out.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
-  out.setAttribute('uv', new THREE.BufferAttribute(uvProj, 2))
-  out.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  const out = new THREE.BufferGeometry()
+  out.setAttribute('position', new THREE.BufferAttribute(join(positions, fruit?.positions, 3), 3))
+  out.setAttribute('normal', new THREE.BufferAttribute(join(normals, null, 3), 3))
+  out.setAttribute('uv', new THREE.BufferAttribute(join(uvProj, fruit?.uv, 2), 2))
+  out.setAttribute('color', new THREE.BufferAttribute(join(colors, new Float32Array(fv * 3).fill(1), 3), 3))
   out.setAttribute('texLayer', new THREE.BufferAttribute(texLayer, 1))
+  if (fruit) out.setAttribute('offset', new THREE.BufferAttribute(join(new Float32Array(v), fruit.offset, 1), 1))
   const split = faceSlot.reduce((c, x) => c + (x === BARK), 0)
   // Leaves draw double-sided: a decimated crown can fold through itself, and single-sided those folds are holes.
+  const layers = [...barkLayers, leaf.map.image, ...(fruit ? [fruit.image] : [])]
   const group = new THREE.Group()
-  group.add(new THREE.Mesh(out, layerMaterial([...barkLayers, leaf.map.image], { oneSided: barkLayers.length })))
-  return { object: group, faces: { bark: split, leaf: n - split }, layers: barkLayers.length + 1, barkScale: scale }
+  group.add(new THREE.Mesh(out, layerMaterial(layers, { oneSided: barkLayers.length, cards: !!fruit, unlitFrom: barkLayers.length + 1 })))
+  return { object: group, faces: { bark: split, leaf: n - split }, fruit: fruit?.count ?? 0, layers: layers.length, barkScale: scale }
 }

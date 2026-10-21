@@ -1525,13 +1525,14 @@ export function porch(b, { x, z, floorY, groundY = null, width = 2.0, depth = 1.
  * section and obviously floating from the side, which is the angle anyone
  * approaching a door sees it from. The stringers are what it stands on.
  */
-export function steps(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2, layer = LAYER.STONE }) {
+export function steps(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2, layer = LAYER.STONE, tint = [1, 1, 1] }) {
   const rise = topY - groundY
   if (rise < 0.12) return
   const n = Math.max(1, Math.round(rise / 0.19))
   const hw = width / 2
   const step = rise / n
-  const grime = groundGrime(groundY, 0.8, 0.3)
+  const g = groundGrime(groundY, 0.8, 0.3)
+  const grime = (p) => g(p).map((c, j) => c * tint[j])
   for (let i = 0; i < n; i++) {
     const y = topY - step * (i + 1)
     const z0 = z + tread * i

@@ -3,7 +3,7 @@ import {
   Builder, WALL_STYLE, TINT, member2, gableEnd, leanEnd,
   plinth, doorway, steps2, SMOOTH_LAYERS,
   wall2, planGableRoof, planLeanRoof, planFlatRoof, drawRoof, windowUnit2, chimney2, porch2,
-  clearUnder, doorHeight, wallOpenings, dormer2, dormerHalfWidth, hash, SNOW_LIFT,
+  clearUnder, doorHeight, wallOpenings, dormer2, dormerHalfWidth, hash, SNOW_LIFT, cornerArc,
 } from './parts.js'
 import { makeCharacter, makeWarp, warpBuilder, smoothNormals } from './warp.js'
 import { windowHalfWidth } from '../plan.js'
@@ -86,7 +86,13 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   // be traced to the term responsible. The game never passes it: a building's
   // personality is a function of its seed, and a caller that could override that
   // per building is a caller that can make two copies of the same seed differ.
-  const k = character ?? makeCharacter(plan.seed, strength)
+  const k0 = character ?? makeCharacter(plan.seed, strength)
+  // Mud walls are raised thick at the foot and thin at the top, so adobe always leans in as it rises -- flaring toward the ground -- and never by less than 0.03 (warp.js caps the batter at 0.042).
+  const adobe = plan.style === 'adobe'
+  const k = adobe && !character
+    ? { ...k0, batterX: -Math.max(Math.abs(k0.batterX), 0.03 * k0.strength), batterZ: -Math.max(Math.abs(k0.batterZ), 0.03 * k0.strength) }
+    : k0
+  const rounded = adobe && detail >= 1 ? roundCorners(plan) : []
 
   // The field, built once here rather than in finish(): a window has to know
   // where the covering will END UP before it can reserve a band of wall under
@@ -133,7 +139,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
     for (const m of plan.masses) {
       const seed = plan.seed * 29 + m.id
       if (m.roof.kind === 'flat') {
-        R.set(m.id, planFlatRoof({ cx: m.cx, cz: m.cz, w: m.w, d: m.d, deckY: m.roof.deckY, topY: m.roof.ridgeY, detail: lod }))
+        R.set(m.id, planFlatRoof({ cx: m.cx, cz: m.cz, w: m.w, d: m.d, deckY: m.roof.deckY, topY: m.roof.ridgeY, detail: lod, corners: rounded.filter((c) => c.massId === m.id) }))
         continue
       }
       R.set(m.id, m.roof.kind === 'gable'
@@ -172,7 +178,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
     for (const m of plan.masses) {
       // A flat roof's box rises to the parapet and its top is the roof.
       if (m.roof.kind === 'flat') {
-        b.box([m.cx - m.w / 2, plan.plinthBottom, m.cz - m.d / 2], [m.cx + m.w / 2, m.roof.ridgeY, m.cz + m.d / 2], { layer: LAYER.PLASTER, color: TINT.adobe })
+        b.box([m.cx - m.w / 2, m.role === 'upper' ? m.floorY : plan.plinthBottom, m.cz - m.d / 2], [m.cx + m.w / 2, m.roof.ridgeY, m.cz + m.d / 2], { layer: LAYER.PLASTER, color: TINT.adobe })
         continue
       }
       b.box(
@@ -228,7 +234,8 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
       }
     }
   }
-  for (const m of plan.stilts ? [] : plan.masses) {
+  // Adobe has no plinth: its walls run down into the ground (below).
+  for (const m of plan.stilts || adobe ? [] : plan.masses) {
     plinth(b, {
       cx: m.cx, cz: m.cz, w: m.w + 0.16, d: m.d + 0.16,
       top: m.floorY + m.id * 0.003, bottom: plan.plinthBottom - m.id * 0.004,
@@ -287,10 +294,17 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   // timber lying across its wall as well as under the roof above it, and this is
   // the only place that height is known.
   const wallInfo = new Map()
+  const roundAt = (m, q) => rounded.find((c) => c.massId === m.id && Math.abs(c.c[0] - q[0]) < 1e-6 && Math.abs(c.c[1] - q[1]) < 1e-6)
+  const wallY0 = (wl, m) => (wl.y0 ?? (adobe && m.role !== 'upper' ? plan.plinthBottom : m.floorY)) - 0.06
   plan.walls.forEach((wl, i) => {
     if (wl.buried) return
     const m = plan.masses.find((mm) => mm.id === wl.massId)
     const R = roofs.get(m.id)
+    // A wall stops where a rounded corner's arc takes over; its slump buttress goes with the corner.
+    const r0 = roundAt(m, wl.p0)?.r ?? 0
+    const r1 = roundAt(m, wl.p1)?.r ?? 0
+    const ux = (wl.p1[0] - wl.p0[0]) / wl.len
+    const uz = (wl.p1[1] - wl.p0[1]) / wl.len
     // A wall that runs PERPENDICULAR to the ridge is a gable end, and that is the
     // whole test: its top climbs to the apex and back down, so it needs a column
     // boundary exactly at the ridge, and enough on either side to follow the sag
@@ -316,10 +330,10 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
       // lifts one off the other by a few millimetres and the joint the two were
       // planned to share opens along the ground. Overlapping it costs nothing:
       // the wall foot is inside the plinth, which is solid.
-      p0: wl.p0, p1: wl.p1, y0: (wl.y0 ?? m.floorY) - 0.06, y1: m.eaveY,
+      p0: [wl.p0[0] + ux * r0, wl.p0[1] + uz * r0], p1: [wl.p1[0] - ux * r1, wl.p1[1] - uz * r1], y0: wallY0(wl, m), y1: m.eaveY,
       style, seed: wl.massId + (wl.side === 'front' || wl.side === 'back' ? 0 : 1),
       rough: plan.seed * 131 + i * 7 + 1,
-      detail, k, plain: !!wl.sliver, parapet: m.roof.kind === 'flat',
+      detail, k, plain: !!wl.sliver || r0 > 0, parapet: m.roof.kind === 'flat',
       topAt: R.heightAt,
       topBreaks: R.breaksAlong,
       topCols: detail >= 2 ? 0 : (isGableEnd ? 2 : 1),
@@ -351,6 +365,19 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
       })
     }
   })
+
+  for (const [j, c] of rounded.entries()) {
+    const m = plan.masses.find((mm) => mm.id === c.massId)
+    const R = roofs.get(m.id)
+    const pts = cornerArc(c, detail >= 2 ? 3 : 1)
+    for (let s = 0; s + 1 < pts.length; s++) {
+      wall2(b, {
+        p0: pts[s], p1: pts[s + 1], y0: wallY0({}, m), y1: m.eaveY, style, seed: m.id,
+        rough: plan.seed * 137 + j * 5 + s, detail, k, plain: true, parapet: true,
+        topAt: R.heightAt, topBreaks: R.breaksAlong, topCols: 0, openings: [],
+      })
+    }
+  }
 
   // --- roofs ---------------------------------------------------------------
   //
@@ -441,7 +468,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   }
 
   // --- attachments ---------------------------------------------------------
-  if (!plan.smokeHole) chimney2(b, { ...plan.chimney, seed: plan.seed * 53 + 5, detail, k, adobe: plan.style === 'adobe' })
+  if (!plan.smokeHole) chimney2(b, { ...plan.chimney, seed: plan.seed * 53 + 5, detail, k, adobe })
   // The porch keeps its roof at detail 1 (it changes the outline against the
   // sky) and loses its posts and rails, which do not.
   //
@@ -451,7 +478,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   const porchRoof = plan.porch
     ? porch2(b, { ...plan.porch, groundY: plan.plinthBottom, deck: !plan.stilts, seed: plan.seed * 53 + 7, detail, k })
     : null
-  if (plan.steps) steps2(b, { ...plan.steps, seed: plan.seed * 53 + 9, detail, layer: plan.stilts ? LAYER.TIMBER_HEWN : LAYER.STONE })
+  if (plan.steps) steps2(b, { ...plan.steps, seed: plan.seed * 53 + 9, detail, ...(plan.stilts ? { layer: LAYER.TIMBER_HEWN } : adobe ? { layer: LAYER.PLASTER, tint: TINT.adobe } : { layer: LAYER.STONE }) })
 
   // --- openings ------------------------------------------------------------
   doorway(b, { ...plan.door, height: doorH, seed: plan.seed * 53 + 3, detail })
@@ -520,6 +547,29 @@ function gableEnds(b, m, style, detail, seed = 0) {
   ends.forEach((e, i) => {
     gableEnd(b, { p0: e.p0, p1: e.p1, y0: m.eaveY, apexY: apex, style, seed: seed * 3 + i, detail })
   })
+}
+
+/** About 75% of the corners of each flat-roofed mass that stand clear of every other mass at its height, rounded at 0.3 to 0.6 m but kept 12 cm clear of any door or window: `{ massId, c, dIn, dOut, r }`, the corner and the directions of the walls arriving and leaving in plan.js's winding. */
+function roundCorners(plan) {
+  const out = []
+  const holes = [
+    { x: plan.door.x, z: plan.door.z, hw: plan.door.width / 2 + 0.15 },
+    ...plan.windows.map((wn) => ({ x: wn.x, z: wn.z, hw: windowHalfWidth(wn) })),
+  ]
+  for (const m of plan.masses) {
+    if (m.roof.kind !== 'flat') continue
+    const C = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => [m.cx + sx * m.w / 2, m.cz + sz * m.d / 2])
+    const dir = (a, q) => { const l = Math.hypot(q[0] - a[0], q[1] - a[1]); return [(q[0] - a[0]) / l, (q[1] - a[1]) / l] }
+    C.forEach((c, i) => {
+      if (plan.masses.some((o) => o !== m && o.floorY < m.eaveY && m.floorY < o.eaveY && Math.abs(c[0] - o.cx) <= o.w / 2 + 0.05 && Math.abs(c[1] - o.cz) <= o.d / 2 + 0.05)) return
+      if (hash(plan.seed * 59 + m.id, i) > 0.75) return
+      const room = Math.min(...holes.map((h) => Math.hypot(h.x - c[0], h.z - c[1]) - h.hw)) - 0.12
+      const r = Math.min(0.3 + hash(plan.seed * 61 + m.id, i) * 0.3, room)
+      if (r < 0.2) return
+      out.push({ massId: m.id, c, dIn: dir(C[(i + 3) % 4], c), dOut: dir(c, C[(i + 1) % 4]), r })
+    })
+  }
+  return out
 }
 
 /** The ends of a flat roof's beams standing out of each long wall under the deck, a metre apart and clear of the door. */

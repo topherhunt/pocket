@@ -215,12 +215,14 @@
       }
     },
     "fly": {
-      "wingRoll": 1.3
+      "wingRoll": 1.3,
+      "spinePitch": 0.9
     },
     "glide": {
       "wingRoll": 1.3,
       "wingLevel": 1,
-      "wingSweep": 0.5
+      "wingSweep": 0.5,
+      "spinePitch": 0.9
     }
   }
 }

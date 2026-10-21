@@ -195,10 +195,12 @@
     "fly": {
       "duration": 0.45,
       "wingSpread": -0.8,
-      "wingRoll": -1.6
+      "wingRoll": -1.6,
+      "spinePitch": 0.85
     },
     "glide": {
-      "wingRoll": -1.6
+      "wingRoll": -1.6,
+      "spinePitch": 0.85
     }
   }
 }

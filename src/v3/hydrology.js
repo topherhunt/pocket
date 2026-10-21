@@ -816,12 +816,17 @@ function limitBends(out, fixed, ds, M) {
  * Two nodes are left alone. The first leg starts inside the lake that feeds it, below its own outlet, and the last node is the mouth: v2 pins it to the sea, to the lake or to the trunk it joins, so the ground under it is nobody's bed -- and on a trunk it carries that trunk's own offset, which is what puts the two lines on the same point.
  */
 function descend(pts, idx, pcell, elev, n, cell, half, bends, junctions) {
-  // Read where the record will put the node: on a wall a decimetre across a half-texel is metres of ground.
+  // Read where the record will put the node, interpolated as v2 reads it: on a bank or a lip a decimetre across a half-texel is metres of ground, and the nearest texel can stand two metres under what gets drawn.
   const ground = (i) => {
-    const gx = Math.round((round1(pts[i][0]) + half) / cell)
-    const gz = Math.round((round1(pts[i][1]) + half) / cell)
-    if (gx < 0 || gz < 0 || gx >= n || gz >= n) return elev[pcell[i]]
-    return elev[gz * n + gx]
+    const u = (round1(pts[i][0]) + half) / cell
+    const v = (round1(pts[i][1]) + half) / cell
+    const gx = Math.floor(u)
+    const gz = Math.floor(v)
+    if (gx < 0 || gz < 0 || gx >= n - 1 || gz >= n - 1) return elev[pcell[i]]
+    const fu = u - gx
+    const fv = v - gz
+    const c = gz * n + gx
+    return (elev[c] * (1 - fu) + elev[c + 1] * fu) * (1 - fv) + (elev[c + n] * (1 - fu) + elev[c + n + 1] * fu) * fv
   }
   if (idx.length < 4) return
   let prevG = ground(idx[1])
@@ -833,7 +838,9 @@ function descend(pts, idx, pcell, elev, n, cell, half, bends, junctions) {
     const cap = junctions.has(c) ? Math.min(climb, elev[c] + BASINS.pond) : climb
     const cx = (c % n) * cell - half
     const cz = ((c / n) | 0) * cell - half
-    for (let t = 0; t < 6 && ground(i) > cap; t++) {
+    // Nor may it sit in a hollow under its own channel: the next node, held to that channel's rise, would climb back out by the whole depth. Both bounds hold at the channel cell itself, so the halving always ends inside them.
+    const out = () => ground(i) > cap || ground(i) < elev[c] - 0.1
+    for (let t = 0; t < 6 && out(); t++) {
       pts[i][0] = t === 5 ? cx : cx + (pts[i][0] - cx) * 0.5
       pts[i][1] = t === 5 ? cz : cz + (pts[i][1] - cz) * 0.5
     }

@@ -778,10 +778,10 @@ export function drawRoof(b, R, snow = false) {
 /**
  * An earth roof: a packed deck at `deckY` inside walls that rise on past it to the parapet top `topY`, which is the height the walls are told. It oversails nothing, so nothing ducks under it.
  */
-export function planFlatRoof({ cx, cz, w, d, deckY, topY, detail = 2 }) {
+export function planFlatRoof({ cx, cz, w, d, deckY, topY, detail = 2, corners = [] }) {
   return {
     kind: 'flat', slopes: [], color: TINT.earth, layer: LAYER.PLASTER, fringe: false, detail,
-    cx, cz, w, d, deckY, ridgeY: topY,
+    cx, cz, w, d, deckY, ridgeY: topY, corners,
     heightAt: () => topY,
     coverAt: () => null,
     lowIn: () => Infinity,
@@ -789,20 +789,49 @@ export function planFlatRoof({ cx, cz, w, d, deckY, topY, detail = 2 }) {
   }
 }
 
-// Gridded at detail 2 so the warp bends it with the walls, and run 8 cm under them, where the parapet hides the edge.
+/**
+ * A rounded corner's quarter circle, as `n + 1` points in [x, z] from the tangent on the wall arriving along `dIn` to the tangent on the wall leaving along `dOut`. The walls and the deck both take their corner from here, so they share vertices and the field moves them together.
+ */
+export function cornerArc({ c, dIn, dOut, r }, n) {
+  return Array.from({ length: n + 1 }, (_, j) => {
+    const t = (j / n) * Math.PI / 2
+    const a = -Math.cos(t)
+    const s = Math.sin(t)
+    return [c[0] - dIn[0] * r + dOut[0] * r + r * (a * dOut[0] + s * dIn[0]), c[1] - dIn[1] * r + dOut[1] * r + r * (a * dOut[1] + s * dIn[1])]
+  })
+}
+
+// Gridded at detail 2 so the warp bends it with the walls. It stops at the wall line, where the field moves both alike; past it the deck shows through the wall as a ledge. A cell at a rounded corner is fanned round that corner's arc.
 function drawDeck(b, R) {
   const n = (len) => (R.detail >= 2 ? Math.max(1, Math.round(len / 2.5)) : 1)
   const nu = n(R.w)
   const nv = n(R.d)
-  const x0 = R.cx - R.w / 2 - 0.08
-  const z0 = R.cz - R.d / 2 - 0.08
-  const du = (R.w + 0.16) / nu
-  const dv = (R.d + 0.16) / nv
+  const x0 = R.cx - R.w / 2
+  const z0 = R.cz - R.d / 2
+  const du = R.w / nu
+  const dv = R.d / nv
   const y = R.deckY
+  const o = { layer: LAYER.PLASTER, color: R.color, double: true }
+  const tile = TILE_METRES[LAYER.PLASTER] ?? 1
+  const arcs = R.corners.map((c) => ({ c: c.c, pts: cornerArc(c, R.detail >= 2 ? 3 : 1) }))
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
     const xa = x0 + i * du
     const za = z0 + j * dv
-    b.quad([xa, y, za + dv], [xa + du, y, za + dv], [xa + du, y, za], [xa, y, za], { layer: LAYER.PLASTER, color: R.color, double: true })
+    const cell = [[xa, za], [xa + du, za], [xa + du, za + dv], [xa, za + dv]]
+    const round = cell.map((q) => arcs.find((a) => Math.abs(a.c[0] - q[0]) < 1e-6 && Math.abs(a.c[1] - q[1]) < 1e-6))
+    if (!round.some(Boolean)) {
+      b.quad([xa, y, za + dv], [xa + du, y, za + dv], [xa + du, y, za], [xa, y, za], o)
+      continue
+    }
+    const mx = xa + du / 2
+    const mz = za + dv / 2
+    const ring = cell.flatMap((q, k) => (round[k] ? round[k].pts : [q]))
+      .sort((p, q) => Math.atan2(q[1] - mz, q[0] - mx) - Math.atan2(p[1] - mz, p[0] - mx))
+    const P = (q) => [q[0], y, q[1]]
+    ring.forEach((q, k) => {
+      const tri = [[mx, mz], q, ring[(k + 1) % ring.length]].map(P)
+      b.tri(...tri, { ...o, uvs: tri.map((p) => [p[0] / tile, p[2] / tile]) })
+    })
   }
   return R
 }
@@ -1780,7 +1809,7 @@ export function windowUnit2(
   {
     x, z, y0, nx, nz, width = 0.7, height = 0.85, shutters = false, open = false,
     seed = 0, detail = 2, k = FLAT, topAt = null, lowAt = null, capY = Infinity,
-    warp = null,
+    warp = null, hollow = false,
   }
 ) {
   const tx = -nz
@@ -1822,8 +1851,12 @@ export function windowUnit2(
 
   const ow = hw + frame
   const leafW = width * 0.52
-  // An unglazed opening is the room's dark where the glass would be; it takes no window glow after dark.
-  const pane = open ? { layer: LAYER.TIMBER_PLANK, color: TINT.hole } : { layer: LAYER.GLASS, color: TINT.glass }
+  // An unglazed opening is the room's dark where the glass would be. A hollow's dark is GLASS so it lights after dark (windowGlow keys on its near-black tint); a jungle hole's is not.
+  const pane = hollow ? { layer: LAYER.GLASS, color: TINT.hole } : open ? { layer: LAYER.TIMBER_PLANK, color: TINT.hole } : { layer: LAYER.GLASS, color: TINT.glass }
+  // A hollow's surround is the mud reveal, not a timber frame.
+  const surround = hollow ? { layer: LAYER.PLASTER, color: TINT.adobe } : { layer: LAYER.TIMBER_PLANK, color: TINT.timberDark }
+  // A hollow samples one point mid-pane, so no leading shows through the dark.
+  const paneUV = (w, h) => (hollow ? [[0.25, 0.25], [0.25, 0.25], [0.25, 0.25], [0.25, 0.25]] : fitUV(pane.layer, w, h))
 
   // WHERE A LEAF IS HUNG. The hinged edge is BURIED IN THE SURROUND: it laps
   // `LAP` onto the ring in plan and hangs `HANG` out, which is inside the
@@ -1955,7 +1988,7 @@ export function windowUnit2(
       .map(([a, v]) => { const [wa, wv] = W(a, v); return p(wa, wv, 0.02) })
     b.quad(q[0], q[1], q[2], q[3], {
       ...pane, double: true,
-      uvs: fitUV(pane.layer, 2 * ow, height + 2 * frame),
+      uvs: paneUV(2 * ow, height + 2 * frame),
     })
     return
   }
@@ -1968,16 +2001,16 @@ export function windowUnit2(
     // the wall. Sixteen triangles for what detail 2 spends about sixty on, and
     // the silhouette -- a lit pane inside a dark border with a leaf to each side
     // -- is unchanged, which is the only thing left to get right at this range.
-    const rect = (a0, a1, v0, v1, out, layer, color) => {
+    const rect = (a0, a1, v0, v1, out, layer, color, uvs = fitUV(layer, a1 - a0, v1 - v0)) => {
       const q = [[a0, v0], [a1, v0], [a1, v1], [a0, v1]].map(([a, v]) => {
         const [wa, wv] = W(a, v)
         return p(wa, wv, out)
       })
       b.quad(q[0], q[1], q[2], q[3],
-        { layer, color, double: true, uvs: fitUV(layer, a1 - a0, v1 - v0) })
+        { layer, color, double: true, uvs })
     }
-    rect(-ow, ow, -frame, height + frame, 0.012, LAYER.TIMBER_PLANK, TINT.timberDark)
-    rect(-hw, hw, 0, height, 0.026, pane.layer, pane.color)
+    rect(-ow, ow, -frame, height + frame, 0.012, surround.layer, surround.color)
+    rect(-hw, hw, 0, height, 0.026, pane.layer, pane.color, paneUV(width, height))
     if (shutters) {
       for (const s of [-1, 1]) {
         const a = s < 0 ? -ow - leafW : ow
@@ -1996,9 +2029,9 @@ export function windowUnit2(
   b.quad(
     p(C[0][0], C[0][1], glassAt), p(C[1][0], C[1][1], glassAt),
     p(C[2][0], C[2][1], glassAt), p(C[3][0], C[3][1], glassAt),
-    { ...pane, double: true, uvs: fitUV(pane.layer, width, height) }
+    { ...pane, double: true, uvs: paneUV(width, height) }
   )
-  if (open) {
+  if (open && !hollow) {
     // A reed mat let part-way down in front of the dark.
     const v = height * (0.75 - hash(seed * 43, 5) * 0.35)
     const at = glassAt + 0.03
@@ -2020,7 +2053,7 @@ export function windowUnit2(
     // is the same eight quads a side with a taller section.
     width: frame, back: -0.12, front: depth + 0.02,
     seed: seed * 31 + 7,
-    layer: LAYER.TIMBER_PLANK, color: TINT.timberDark,
+    ...surround,
   })
 
   if (shutters) {
@@ -2140,8 +2173,8 @@ export function chimney2(b, { x, z, baseY, topY, w = 0.62, d = 0.62, seed = 0, k
  * collapses to two chunky risers spanning the SAME rise and the SAME footprint.
  * The massing and the diagonal survive; the treads do not.
  */
-export function steps2(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2, layer = LAYER.STONE }) {
-  if (detail >= 2) return steps(b, { x, z, topY, groundY, width, tread, seed, detail, layer })
+export function steps2(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed = 0, detail = 2, layer = LAYER.STONE, tint = [1, 1, 1] }) {
+  if (detail >= 2) return steps(b, { x, z, topY, groundY, width, tread, seed, detail, layer, tint })
   const rise = topY - groundY
   if (rise < 0.12) return
   const full = Math.max(1, Math.round(rise / 0.19))
@@ -2149,7 +2182,8 @@ export function steps2(b, { x, z, topY, groundY, width = 1.4, tread = 0.3, seed 
   const hw = width / 2
   const step = rise / n
   const run = (tread * full) / n
-  const grime = groundGrime(groundY, 0.8, 0.3)
+  const g = groundGrime(groundY, 0.8, 0.3)
+  const grime = (p) => g(p).map((c, j) => c * tint[j])
   for (let i = 0; i < n; i++) {
     const y = topY - step * (i + 1)
     const z0 = z + run * i

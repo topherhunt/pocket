@@ -237,6 +237,32 @@
       "spineYaw": 0.4,
       "spineLag": 1.0,
       "headPitch": 0.1
+    },
+    "idle": {
+      "crouch": 0.14,
+      "headPitch": 0.12,
+      "headBob": 0.008,
+      "bodyBob": 0.003,
+      "bodySway": 0.012,
+      "spineYaw": 0.22,
+      "spineLag": 1.0,
+      "headYaw": 0.1,
+      "headYawPhase": 3.14,
+      "tailPitch": 0.3,
+      "tailSway": 0.4,
+      "tailLift": 0.03
+    },
+    "alert": {
+      "crouch": 0.12,
+      "headPitch": 0.02,
+      "headYaw": 0.45,
+      "bodyBob": 0.002,
+      "headBob": 0.01,
+      "bodySway": 0.008,
+      "spineYaw": 0.2,
+      "spineLag": 1.0,
+      "tailPitch": 0.35,
+      "tailSway": 0.3
     }
   }
 }

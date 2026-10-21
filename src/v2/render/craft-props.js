@@ -7,6 +7,7 @@
 
 import THREE from '../../three-instance.js'
 import { SimplifyModifier } from 'three/addons/modifiers/SimplifyModifier.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { mulberry32 } from '../../sim/mathx.js'
 
 const CELL = 128
@@ -18,8 +19,49 @@ const at = ([c, r], u, v) => [(c * CELL + 1 + u * (CELL - 2)) / ATLAS_W, (r * CE
 
 // [fine, coarse]: sides round a pole, and the share of a fish's vertices the decimator keeps.
 const SIDES = [5, 3]
-const FISH_KEEP = [0.24, 0.11]
+const FISH_KEEP = [0.15, 0.07]
 const FISH = { bass: 'ironscale-bass', pike: 'rime-fangpike' }
+
+// SimplifyModifier welds by position and uv, so a fish's uv seams tear apart
+// into floating shards. Decimate the shape welded by position alone, then give
+// each triangle the uv map of the nearest source triangle, so none spans a seam.
+export function decimate(src, keep) {
+  const shape = mergeVertices(new THREE.BufferGeometry().setAttribute('position', src.attributes.position).setIndex(src.index))
+  const n = shape.attributes.position.count
+  const low = new SimplifyModifier().modify(shape, n - Math.round(n * keep))
+  low.computeVertexNormals()
+  const sp = src.attributes.position, suv = src.attributes.uv, si = src.index.array
+  const tris = []
+  for (let t = 0; t < si.length; t += 3) {
+    const k = [si[t], si[t + 1], si[t + 2]]
+    tris.push({ tri: new THREE.Triangle(...k.map((i) => new THREE.Vector3().fromBufferAttribute(sp, i))), uv: k.map((i) => new THREE.Vector2().fromBufferAttribute(suv, i)) })
+  }
+  const lp = low.attributes.position, ln = low.attributes.normal, li = low.index.array
+  const pos = [], nrm = [], uv = []
+  const c = new THREE.Vector3(), q = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3()
+  for (let t = 0; t < li.length; t += 3) {
+    c.set(0, 0, 0)
+    for (let j = 0; j < 3; j++) c.add(p.fromBufferAttribute(lp, li[t + j]))
+    c.divideScalar(3)
+    let best = null, d = Infinity
+    for (const s of tris) {
+      const e = s.tri.closestPointToPoint(c, q).distanceToSquared(c)
+      if (e < d) { d = e; best = s }
+    }
+    for (let j = 0; j < 3; j++) {
+      p.fromBufferAttribute(lp, li[t + j])
+      best.tri.getBarycoord(p, b)
+      pos.push(p.x, p.y, p.z)
+      nrm.push(ln.getX(li[t + j]), ln.getY(li[t + j]), ln.getZ(li[t + j]))
+      uv.push(best.uv[0].x * b.x + best.uv[1].x * b.y + best.uv[2].x * b.z, best.uv[0].y * b.x + best.uv[1].y * b.y + best.uv[2].y * b.z)
+    }
+  }
+  const out = new THREE.BufferGeometry()
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  return out.setIndex([...Array(pos.length / 3).keys()])
+}
 
 let assets = null
 async function loadAssets() {
@@ -56,8 +98,7 @@ async function loadAssets() {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nrm, 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2))
     g.setIndex(s.idx)
-    const n = g.attributes.position.count
-    return FISH_KEEP.map((keep) => new SimplifyModifier().modify(g, n - Math.round(n * keep)))
+    return FISH_KEEP.map((keep) => decimate(g, keep))
   }
   return { map, fish: { bass: species(FISH.bass), pike: species(FISH.pike) } }
 }
@@ -231,8 +272,13 @@ function netRack(fish, seed = 7) {
   bar[3].y -= 0.05
   const barRs = radii(rand, bar.length, barR)
 
-  const hangs = Array.from({ length: 8 }, (_, i) => {
-    const x = l.x + 0.25 + ((r.x - l.x - 0.5) * (i + 0.2 + rand() * 0.6)) / 8
+  // Irregular gaps between the cords, spread over the bar between the frames.
+  const gaps = Array.from({ length: 9 }, () => 0.4 + rand())
+  const sum = gaps.reduce((a, b) => a + b)
+  let along = 0
+  const hangs = gaps.slice(0, -1).map((g) => {
+    along += g / sum
+    const x = l.x + 0.25 + (r.x - l.x - 0.5) * along
     const top = atX(bar, x)
     const cord = 0.1 + rand() * 0.4
     const kind = rand() < 0.3 ? 'pike' : 'bass'
@@ -249,7 +295,8 @@ function netRack(fish, seed = 7) {
     }
     tube(m, bar, barRs, sides, WOOD)
     for (const h of hangs) {
-      const end = h.top.clone().add(v3(h.tilt * 0.3, -h.cord, 0))
+      // Cords hang plumb; only the fish below them sits crooked.
+      const end = h.top.clone().add(v3(0, -h.cord, 0))
       tube(m, [h.top, end], [0.012, 0.012], 3, ROPE, { vSpan: 1, cap: false })
       hang(m, fish[h.kind][t], h.kind === 'pike' ? PIKE : BASS, end, h)
     }

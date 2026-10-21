@@ -531,6 +531,29 @@ function sheet(id, name, view) {
   return out
 }
 
+/**
+ * `glow: { color, strength, warm?, boxes? }`: an emissive mask baked per vertex as `_GLOW`, 1 inside
+ * any box (canonical frame) fading to 0 over its `soft` metres, or 1 everywhere without boxes. `warm`
+ * further keys it on orange albedo in the shader, so cracks glow and the skin between them does not.
+ * The flicker lives in src/creature-glow.js.
+ */
+function glowOf(rig) {
+  if (!rig.glow) return null
+  const { color, strength, warm = false, boxes = [] } = rig.glow
+  if (color?.length !== 3 || !(strength > 0)) throw new Error(`rigs/${rig.id}.json glow needs color [r,g,b] and strength > 0`)
+  return { color, strength, warm, boxes: boxes.map(({ min, max, soft = 0 }) => ({ min, max, soft })) }
+}
+
+function glowMask(boxes, p) {
+  if (!boxes.length) return 1
+  let best = 0
+  for (const { min, max, soft } of boxes) {
+    const d = Math.hypot(...[0, 1, 2].map((k) => Math.max(min[k] - p[k], 0, p[k] - max[k])))
+    best = Math.max(best, d === 0 ? 1 : soft > 0 ? Math.max(0, 1 - d / soft) : 0)
+  }
+  return best
+}
+
 /** One GLB with the rig and every built clip, for the review page. */
 function pack(id) {
   const map = JSON.parse(fs.readFileSync(path.join(WORK, id, 'rig-map.json'), 'utf8'))
@@ -539,6 +562,26 @@ function pack(id) {
   const parts = [bin]
   let at = bin.length
   json.animations = []
+  const append = (bytes) => {
+    const pad = (4 - (at % 4)) % 4
+    if (pad) { parts.push(Buffer.alloc(pad)); at += pad }
+    json.bufferViews.push({ buffer: 0, byteOffset: at, byteLength: bytes.length })
+    parts.push(Buffer.from(bytes)); at += bytes.length
+    return json.bufferViews.length - 1
+  }
+  const glow = glowOf(readRig(id))
+  if (glow) {
+    for (const mesh of json.meshes) {
+      for (const prim of mesh.primitives) {
+        const pos = readAccessor(json, bin, prim.attributes.POSITION)
+        const mask = new Float32Array(pos.length / 3)
+        for (let i = 0; i < mask.length; i++) mask[i] = glowMask(glow.boxes, [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]])
+        json.accessors.push({ bufferView: append(Buffer.from(mask.buffer)), componentType: 5126, count: mask.length, type: 'SCALAR' })
+        prim.attributes._GLOW = json.accessors.length - 1
+      }
+      mesh.extras = { ...mesh.extras, glow: { color: glow.color, strength: glow.strength, warm: glow.warm } }
+    }
+  }
   const names = clipList(map).map((n) => n.split('/').at(-1))
   for (const name of names) {
     const file = path.join(dir, `anim-${name}.glb`)
@@ -550,11 +593,7 @@ function pack(id) {
       if (accMap.has(i)) return accMap.get(i)
       const acc = a.json.accessors[i], view = a.json.bufferViews[acc.bufferView]
       const bytes = a.bin.subarray(view.byteOffset ?? 0, (view.byteOffset ?? 0) + view.byteLength)
-      const pad = (4 - (at % 4)) % 4
-      if (pad) { parts.push(Buffer.alloc(pad)); at += pad }
-      json.bufferViews.push({ buffer: 0, byteOffset: at, byteLength: bytes.length })
-      parts.push(Buffer.from(bytes)); at += bytes.length
-      json.accessors.push({ ...acc, bufferView: json.bufferViews.length - 1, byteOffset: 0 })
+      json.accessors.push({ ...acc, bufferView: append(bytes), byteOffset: 0 })
       accMap.set(i, json.accessors.length - 1)
       return json.accessors.length - 1
     }

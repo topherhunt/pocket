@@ -1,7 +1,8 @@
 /**
  * Hanging fruit as cards that turn about their vertical axis to face the camera, dotted over a
  * crown's leaf faces and weighted to hang mostly from its underside. Each card is an opaque ellipse, so the silhouette is geometry
- * and the crown pays no alpha test. The picture is drawn in code, unlit, so the fruit glows.
+ * and the crown pays no alpha test. The picture is drawn in code; `paintTier` folds the cards into the tree's
+ * own mesh as its last, unlit layer, so the fruit glows and costs no draw of its own.
  */
 
 import * as THREE from 'three'
@@ -37,9 +38,7 @@ function fruitTexture(size = 64) {
   }
   g.fillStyle = '#3b2a14'
   g.fillRect(size * 0.4, 0, size * 0.2, size * 0.1)
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  return tex
+  return c
 }
 
 /**
@@ -47,9 +46,9 @@ function fruitTexture(size = 64) {
  * @param heightM  the plant's true height
  * @param count    fruit per tree
  * @param sizeM    [width, height] of one fruit in metres
- * @returns a Group of fruit cards in the tier's model space, with userData.face(camera)
+ * @returns { positions, uv, offset (per corner, `layerMaterial` cards), count, image }: triangles in the tier's model space
  */
-export function addFruit(scene, { heightM, count = 40, sizeM = [0.16, 0.22], seed = 1 }) {
+export function fruitCards(scene, { heightM, count = 40, sizeM = [0.16, 0.22], seed = 1 }) {
   const { positions, normals, faceSlot, height, count: n } = classifyTier(scene)
   const toModel = height / heightM
   const [w, h] = sizeM.map((m) => m * toModel)
@@ -71,9 +70,10 @@ export function addFruit(scene, { heightM, count = 40, sizeM = [0.16, 0.22], see
   if (!faces.length) throw new Error('no leaf faces to hang fruit on')
 
   const rand = mulberry32(seed)
-  const geometry = new THREE.CircleGeometry(0.5, 10).scale(w, h, 1).translate(0, -h / 2, 0)
-  const material = new THREE.MeshBasicMaterial({ map: fruitTexture() })
-  const group = new THREE.Group()
+  // A card's corners sit on its vertical axis; `offset` carries the horizontal, which the shader turns to the camera.
+  const ellipse = new THREE.CircleGeometry(0.5, 10).scale(w, h, 1).translate(0, -h / 2, 0).toNonIndexed()
+  const ep = ellipse.attributes.position.array, eu = ellipse.attributes.uv.array, k = ep.length / 3
+  const cardPos = new Float32Array(count * k * 3), uv = new Float32Array(count * k * 2), offset = new Float32Array(count * k)
   for (let i = 0; i < count; i++) {
     const pick = rand() * total
     let lo = 0, hi = weights.length - 1
@@ -84,17 +84,12 @@ export function addFruit(scene, { heightM, count = 40, sizeM = [0.16, 0.22], see
     if (r1 + r2 > 1) { r1 = 1 - r1; r2 = 1 - r2 }
     const p = [0, 1, 2].map((k) => positions[a + k] + (positions[a + 3 + k] - positions[a + k]) * r1 + (positions[a + 6 + k] - positions[a + k]) * r2)
     const nn = [0, 1, 2].map((k) => (normals[a + k] + normals[a + 3 + k] + normals[a + 6 + k]) / 3)
-    const card = new THREE.Mesh(geometry, material)
-    card.position.set(p[0] + nn[0] * w * 0.6, p[1] + nn[1] * w * 0.6, p[2] + nn[2] * w * 0.6)
-    card.scale.setScalar(0.8 + rand() * 0.4)
-    group.add(card)
-  }
-  const world = new THREE.Vector3()
-  group.userData.face = (camera) => {
-    for (const card of group.children) {
-      card.getWorldPosition(world)
-      card.rotation.y = Math.atan2(camera.position.x - world.x, camera.position.z - world.z)
+    const at = p.map((x, j) => x + nn[j] * w * 0.6), s = 0.8 + rand() * 0.4
+    for (let c = 0; c < k; c++) {
+      cardPos.set([at[0], at[1] + ep[c * 3 + 1] * s, at[2]], (i * k + c) * 3)
+      offset[i * k + c] = ep[c * 3] * s
+      uv.set([eu[c * 2], 1 - eu[c * 2 + 1]], (i * k + c) * 2)
     }
   }
-  return group
+  return { positions: cardPos, uv, offset, count, image: fruitTexture() }
 }

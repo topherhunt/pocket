@@ -8,6 +8,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { applyGlow, glowTime } from './creature-glow.js'
 
 const SIZE = 512
 const COMMENTS_KEY = 'creature-clips:comments'
@@ -88,6 +89,7 @@ async function load(row) {
   row.materials = []
   object.traverse((o) => { if (o.isMesh) row.materials.push({ m: o.material, roughness: o.material.roughness }) })
   applyLook(row)
+  applyGlow(object)
   const box = new THREE.Box3().setFromObject(object)
   const center = box.getCenter(new THREE.Vector3()), radius = box.getSize(new THREE.Vector3()).length() / 2
   row.scene = new THREE.Scene()
@@ -138,6 +140,7 @@ function draw(row) {
 const clock = new THREE.Clock()
 function tick() {
   const dt = clock.getDelta()
+  glowTime.value = clock.elapsedTime
   for (const row of rows) if (row.mixer && row.onScreen) { row.mixer.update(dt); draw(row) }
   requestAnimationFrame(tick)
 }

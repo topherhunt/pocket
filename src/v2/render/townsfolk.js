@@ -399,7 +399,7 @@ export class TownLife {
     this.calls.length = 0
     this.chatter.length = 0
     for (let t = from + 1; t <= end; t++) {
-      if (t >= this.turnTick) { this._placeAll(t / TICK_HZ); continue }
+      if (t >= this.turnTick) { this._placeAll(t / TICK_HZ, true); continue }
       this.tick = t
       this._pull(t / TICK_HZ)
       this.homing = t >= this.turnTick - TOWNSFOLK.homing * TICK_HZ
@@ -454,7 +454,8 @@ export class TownLife {
     this.pull.home = nightPull(h, NIGHT.home)
   }
 
-  _placeAll(seconds) {
+  /** Everyone at their door for the chapter at `seconds`. At a `turn` watched through, one already walking home finishes the walk instead, so a town woken late can differ from one watched by those stragglers. */
+  _placeAll(seconds, turn = false) {
     const { index, start } = chapterOf(seconds, this.key)
     this.tick = tickOf(start)
     this._pull(start)
@@ -476,6 +477,7 @@ export class TownLife {
       c.rs = hash32(this.seed, c.id, index)
       // A guest keeps no trace of last chapter's visit, or a town woken late differs from one watched.
       if (c.guest) { Object.assign(c, { state: 'away', hidden: true, x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, heading: 0, ph: 0, aim: 0 }); continue }
+      if (turn && c.state === 'walk' && c.then === 'enter' && c.dest === c.home) continue
       const door = this.graph.nodes[c.home]
       c.x = c.px = door.x
       c.z = c.pz = door.z
@@ -513,9 +515,11 @@ export class TownLife {
     for (const j of out) {
       this.holding.add(j.id)
       j.members.forEach((member, k) => {
-        const free = this.all.filter((c) => !c.guest && !c.planned)
-        if (free.length === 0) throw new Error(`TownLife: ${this.town.id} has no one left to send down the road`)
-        const same = free.filter((c) => c.body === member.body % this.bodies.length)
+        // A straggler still walking home (_placeAll) may be sent only in its own body, so it never changes shape mid-walk.
+        const left = this.all.filter((c) => !c.guest && !c.planned)
+        const same = left.filter((c) => c.body === member.body % this.bodies.length)
+        const free = left.filter((c) => c.state !== 'walk')
+        if (same.length === 0 && free.length === 0) throw new Error(`TownLife: ${this.town.id} has no one left to send down the road`)
         const c = (same.length > 0 ? same : free)[(rand() * (same.length > 0 ? same : free).length) | 0]
         c.planned = true
         this._become(c, member)

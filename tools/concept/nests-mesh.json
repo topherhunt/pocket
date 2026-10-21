@@ -7,7 +7,7 @@
     { "id": "mammal", "prompt": "A low round den-bed of pressed dry grass and straw, a broad shallow hollow lined with tufts of soft grey and tan fur, fluffy at the rim, a sprig of tiny blue moonflowers woven in." },
     { "id": "reptile", "prompt": "A shallow scrape of warm sandy earth ringed by a close circle of flat grey and rust-banded stones, the bowl bare packed sand, one stone carved with a faint spiral rune." },
     { "id": "amphibian", "prompt": "A cup of big broad folded leaves, glossy wet green with red veins, overlapping into a deep bowl lined with soft wet moss, a small pink lily flower at the rim." },
-    { "id": "aquatic", "prompt": "A round bed of smooth pale pebbles and white quartz gravel ringed by rounded dark slate stones, dished into a shallow bowl, a few small teal shells and one pearl-like nacre stone in the ring." },
+    { "id": "aquatic", "prompt": "A shallow round bowl of smooth pale sand-coloured stone, its rim a ring of eight big rounded dark slate boulders fused together, two large teal scallop shells and one pearly nacre stone set into the rim." },
     { "id": "insect", "prompt": "An open cup of papery grey-amber wasp-paper comb, its rim a ring of hexagonal open cells, the bowl smooth layered paper with faint wavy growth bands, a few cells glinting with amber resin." },
     { "id": "fungal", "prompt": "A cluster of three overlapping cream and toffee-brown bracket mushrooms forming a cupped shelf bowl, the inside soft and spongy with pale gills at the rim, tiny glowing blue spots on the caps." },
     { "id": "mineral", "prompt": "A split geode half lying open like a bowl, rough grey stone outside, the hollow lined with chunky amethyst and pale quartz crystal points around its rim, softly glowing violet inside." }

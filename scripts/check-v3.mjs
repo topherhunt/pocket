@@ -235,7 +235,17 @@ export async function run() {
   //
   // THE MEANDERS MAKE THIS A TEST OF THE PAIR AND NOT OF THE ROUTE. The drawn line stands off the channel, so a bound on how far each node may stand above its own channel cell says nothing about two neighbours pushed opposite ways; the pair-wise pass `descend` runs over the simplified line is what holds this. The one node it lets go is a tributary's last, which IS the trunk's own node and carries the trunk's offset so the two lines meet -- v2 pins that node to the trunk's water, so the ground under it is nobody's bed. It is bounded separately, by the relief a bend is allowed to stand off its channel in the first place.
   const half = ((a.n - 1) * a.cell) / 2
-  const groundAt = (x, z) => a.height[Math.round((z + half) / a.cell) * a.n + Math.round((x + half) / a.cell)]
+  // Interpolated, as v2 reads the field: a node on a bank or a lip stands metres off its nearest texel.
+  const groundAt = (x, z) => {
+    const u = (x + half) / a.cell
+    const v = (z + half) / a.cell
+    const i = Math.min(a.n - 2, Math.floor(u))
+    const j = Math.min(a.n - 2, Math.floor(v))
+    const c = j * a.n + i
+    const fu = u - i
+    const fv = v - j
+    return (a.height[c] * (1 - fu) + a.height[c + 1] * fu) * (1 - fv) + (a.height[c + a.n] * (1 - fu) + a.height[c + a.n + 1] * fu) * fv
+  }
   let climbs = 0
   let worstClimb = 0
   let worstJoin = 0
@@ -504,7 +514,7 @@ export async function run() {
     return sl.map((v, k) => {
       const h = hs[k].sort((p, q) => p - q)
       v.sort((p, q) => p - q)
-      return { p50: v[v.length >> 1], flat: v.filter((d) => d < 5).length / v.length, steep: v.filter((d) => d > 45).length / v.length, sheer: v.filter((d) => d > 60).length / v.length, h50: h[h.length >> 1] }
+      return { p50: v[v.length >> 1], flat: v.filter((d) => d < 5).length / v.length, steep: v.filter((d) => d > 45).length / v.length, mild: v.filter((d) => d >= 30 && d < 55).length / v.length, sheer: v.filter((d) => d > 60).length / v.length, h50: h[h.length >> 1] }
     })
   }
   const shaped = form(a.height)
@@ -513,7 +523,8 @@ export async function run() {
   const sw = [unshaped[id.swamp], shaped[id.swamp]]
   check(sw[1].flat > 2 * sw[0].flat && sw[1].h50 < 0.8 * sw[0].h50, `the swamp lies flatter and lower: ${(sw[1].flat * 100).toFixed(0)}% of it under 5 degrees, half of it under ${sw[1].h50.toFixed(0)} m`)
   const cy = [unshaped[id.canyon], shaped[id.canyon]]
-  check(cy[1].sheer > 2 * cy[0].sheer && cy[1].sheer < 0.15, `the canyon breaks in cliff bands with slopes between: ${(cy[1].sheer * 100).toFixed(1)}% of it over 60 degrees against ${(cy[0].sheer * 100).toFixed(1)}% bare`)
+  // The ledges keep the canyon off the 30-55 degree band where the ground shader turns rock and the player cannot climb: walkable or wall.
+  check(cy[1].sheer > 2 * cy[0].sheer && cy[1].sheer < 0.15 && cy[1].mild < 0.22, `the canyon breaks in cliff bands with ledges between: ${(cy[1].sheer * 100).toFixed(1)}% of it over 60 degrees against ${(cy[0].sheer * 100).toFixed(1)}% bare, ${(cy[1].mild * 100).toFixed(1)}% at 30-55 against ${(cy[0].mild * 100).toFixed(1)}% bare`)
   check(shaped.every((f, k) => k === id.jungle || f.p50 < shaped[id.jungle].p50) && shaped[id.jungle].steep > 0.25, `the jungle is the steepest ground on the island: ${(shaped[id.jungle].steep * 100).toFixed(0)}% of it over 45 degrees`)
   check(shaped[id.snow].steep > unshaped[id.snow].steep, `the snow is broken rock: ${(shaped[id.snow].steep * 100).toFixed(0)}% of it over 45 degrees against ${(unshaped[id.snow].steep * 100).toFixed(0)}% bare`)
   check([id.forest, id.desert].every((k) => Math.abs(shaped[k].p50 - unshaped[k].p50) < 3 && Math.abs(shaped[k].h50 - unshaped[k].h50) < 15), 'forest and desert keep the ground they were raised with')

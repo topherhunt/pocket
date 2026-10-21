@@ -169,10 +169,12 @@
   },
   "clipTweaks": {
     "fly": {
-      "wingRoll": 1.3
+      "wingRoll": 1.3,
+      "spinePitch": 1.1
     },
     "glide": {
-      "wingRoll": 1.3
+      "wingRoll": 1.3,
+      "spinePitch": 1.1
     }
   }
 }
