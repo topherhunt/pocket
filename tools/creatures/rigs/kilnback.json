@@ -1,7 +1,9 @@
 {
   "id": "kilnback",
   "plan": "quadruped",
-  "styles": { "attack": "tail" },
+  "styles": {
+    "attack": "tail"
+  },
   "frame": {
     "yaw": 323.5,
     "shift": [
@@ -262,8 +264,12 @@
     "idle",
     "walk",
     "alert",
-    "lie",
     "run",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

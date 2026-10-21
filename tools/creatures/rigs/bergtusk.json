@@ -1,7 +1,9 @@
 {
   "id": "bergtusk",
   "plan": "quadruped",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -83,7 +85,7 @@
       ],
       "tip": [
         0.23,
-        0.0,
+        0,
         -0.21
       ],
       "mirror": true
@@ -128,7 +130,7 @@
       ],
       "tip": [
         -0.46,
-        0.0,
+        0,
         -0.22
       ],
       "mirror": true
@@ -168,7 +170,11 @@
     "idle",
     "walk",
     "alert",
-    "lie",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

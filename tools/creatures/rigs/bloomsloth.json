@@ -1,7 +1,9 @@
 {
   "id": "bloomsloth",
   "plan": "quadruped",
-  "styles": { "attack": "maul" },
+  "styles": {
+    "attack": "maul"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -200,7 +202,11 @@
     "idle",
     "walk",
     "alert",
-    "lie",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

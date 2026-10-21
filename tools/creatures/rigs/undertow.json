@@ -2,31 +2,209 @@
   "id": "undertow",
   "plan": "fish",
   "joints": [
-    { "name": "Gills", "parent": null, "at": [0.12, 0.4, 0] },
-    { "name": "Snout", "parent": "Gills", "at": [0.36, 0.42, 0], "tip": [0.5, 0.42, 0] },
-    { "name": "Body1", "parent": "Gills", "at": [-0.02, 0.42, 0] },
-    { "name": "Body2", "parent": "Body1", "at": [-0.2, 0.42, 0] },
-    { "name": "Body3", "parent": "Body2", "at": [-0.33, 0.4, 0] },
-    { "name": "Tail1", "parent": "Body3", "at": [-0.42, 0.35, 0] },
-    { "name": "TailFin", "parent": "Tail1", "at": [-0.46, 0.3, 0], "tip": [-0.5, 0.25, 0] },
-    { "name": "PecFront.L", "parent": "Gills", "at": [0.16, 0.42, -0.2], "mirror": true },
-    { "name": "PecFrontMid.L", "parent": "PecFront.L", "at": [0.12, 0.22, -0.32], "mirror": true },
-    { "name": "PecFrontTip.L", "parent": "PecFrontMid.L", "at": [0.08, 0.02, -0.4], "tip": [0.06, 0, -0.42], "mirror": true },
-    { "name": "PecRear.L", "parent": "Body3", "at": [-0.3, 0.4, -0.25], "mirror": true },
-    { "name": "PecRearMid.L", "parent": "PecRear.L", "at": [-0.32, 0.2, -0.36], "mirror": true },
-    { "name": "PecRearTip.L", "parent": "PecRearMid.L", "at": [-0.32, 0.02, -0.4], "tip": [-0.32, 0, -0.42], "mirror": true }
+    {
+      "name": "Gills",
+      "parent": null,
+      "at": [
+        0.12,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Snout",
+      "parent": "Gills",
+      "at": [
+        0.36,
+        0.42,
+        0
+      ],
+      "tip": [
+        0.5,
+        0.42,
+        0
+      ]
+    },
+    {
+      "name": "Body1",
+      "parent": "Gills",
+      "at": [
+        -0.02,
+        0.42,
+        0
+      ]
+    },
+    {
+      "name": "Body2",
+      "parent": "Body1",
+      "at": [
+        -0.2,
+        0.42,
+        0
+      ]
+    },
+    {
+      "name": "Body3",
+      "parent": "Body2",
+      "at": [
+        -0.33,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Body3",
+      "at": [
+        -0.42,
+        0.35,
+        0
+      ]
+    },
+    {
+      "name": "TailFin",
+      "parent": "Tail1",
+      "at": [
+        -0.46,
+        0.3,
+        0
+      ],
+      "tip": [
+        -0.5,
+        0.25,
+        0
+      ]
+    },
+    {
+      "name": "PecFront.L",
+      "parent": "Gills",
+      "at": [
+        0.16,
+        0.42,
+        -0.2
+      ],
+      "mirror": true
+    },
+    {
+      "name": "PecFrontMid.L",
+      "parent": "PecFront.L",
+      "at": [
+        0.12,
+        0.22,
+        -0.32
+      ],
+      "mirror": true
+    },
+    {
+      "name": "PecFrontTip.L",
+      "parent": "PecFrontMid.L",
+      "at": [
+        0.08,
+        0.02,
+        -0.4
+      ],
+      "tip": [
+        0.06,
+        0,
+        -0.42
+      ],
+      "mirror": true
+    },
+    {
+      "name": "PecRear.L",
+      "parent": "Body3",
+      "at": [
+        -0.3,
+        0.4,
+        -0.25
+      ],
+      "mirror": true
+    },
+    {
+      "name": "PecRearMid.L",
+      "parent": "PecRear.L",
+      "at": [
+        -0.32,
+        0.2,
+        -0.36
+      ],
+      "mirror": true
+    },
+    {
+      "name": "PecRearTip.L",
+      "parent": "PecRearMid.L",
+      "at": [
+        -0.32,
+        0.02,
+        -0.4
+      ],
+      "tip": [
+        -0.32,
+        0,
+        -0.42
+      ],
+      "mirror": true
+    }
   ],
-  "clips": ["idle", "swim", "dart", "attack", "flinch"],
+  "clips": [
+    "idle",
+    "swim",
+    "dart",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "frame": {
     "yaw": 359.5,
-    "shift": [0.0013, 0.4093, 0.0051]
+    "shift": [
+      0.0013,
+      0.4093,
+      0.0051
+    ]
   },
   "spine": [],
-  "head": ["Snout"],
-  "tail": ["Body1", "Body2", "Body3", "Tail1", "TailFin"],
+  "head": [
+    "Snout"
+  ],
+  "tail": [
+    "Body1",
+    "Body2",
+    "Body3",
+    "Tail1",
+    "TailFin"
+  ],
   "legs": [],
   "wings": [
-    { "id": "finLeft", "side": 1, "chain": ["PecFront.L", "PecFrontMid.L", "PecFrontTip.L"], "mirror": "finRight" },
-    { "id": "finRearLeft", "side": 1, "chain": ["PecRear.L", "PecRearMid.L", "PecRearTip.L"], "mirror": "finRearRight" }
-  ]
+    {
+      "id": "finLeft",
+      "side": 1,
+      "chain": [
+        "PecFront.L",
+        "PecFrontMid.L",
+        "PecFrontTip.L"
+      ],
+      "mirror": "finRight"
+    },
+    {
+      "id": "finRearLeft",
+      "side": 1,
+      "chain": [
+        "PecRear.L",
+        "PecRearMid.L",
+        "PecRearTip.L"
+      ],
+      "mirror": "finRearRight"
+    }
+  ],
+  "clipTweaks": {
+    "swim": {
+      "tailSway": 0,
+      "tailLift": 0.9,
+      "tailLiftFreq": 1,
+      "headYaw": 0,
+      "wingBeat": 0.3
+    }
+  }
 }

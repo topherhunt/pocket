@@ -10,9 +10,11 @@
 
 - **Who:** the roster (creatures stream), and the shipped puppets in `public/creatures/`.
 - **Where:** `BiomeQuery` (`src/v3/query.js`), `CoastDistance` (`src/v3/coast.js`), `CavernQuery` (`src/v3/caverns.js`) from terrain; roads, trails and villages from world map's plan.
-- **How strong:** `dangerAt` and `wildRoll` in `src/pocket/danger.js` (combat-taming deliverable 7). Until it lands, use a stub with the same signature and say so.
+- **How strong:** `src/pocket/danger.js` (combat-taming, doc `../systems/danger.md`): `dangerAt` gives 0..1 on the surface or underground, `wildRoll(danger, rand)` a tier and level, `safeThreads` the road and town distances; `scripts/lib/island-places.mjs` gives real island places with their danger.
 
 ## Deliverables, in order
+
+Deliverable 1 is in for the forest (with the Waters swimmers and the strider): [habitats.md](../wildlife/habitats.md), `src/pocket/habitat.js`, gated by `check-wild-creatures` (not yet in `npm run check-pocket`). Its gaps against the roster are listed there for the creatures stream.
 
 1. **Habitat table** (`design/pocket/wildlife/habitats.md`, data in `habitat.js`): per family, its biomes, its ground within them (clearings, streams, snags, cliffs, black water, under the forest floor), group size, active hours, and how it reacts to the player, drawn from the roster's Life column. Forest first. The roster stays the creatures stream's; send it what's missing rather than editing it.
 2. **The spawn rule, headless:** what stands at a point at a given hour, as a pure function of seed, position and time, from habitat × danger. Gate it on the island: every family reachable somewhere; hatchlings present in every biome; mean level rising away from roads and with biome tier; nothing in the sea or a village.

@@ -1,0 +1,46 @@
+{
+  "note": "Level flapping flight for a bird: one deep, quick beat per cycle with the wings levelled to horizontal (`wingLevel`) and the leading edge twisting a quarter cycle ahead, bobPhase putting the body's rise on the downstroke. `airborne` lets the legs ride with the body; legHold hangs them under the belly, a little bent and trailing, and legDangle swings them loosely with the beat. Negative crouch lifts the in-place clip off the ground.",
+  "duration": 0.6,
+  "samples": 30,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": -0.17,
+  "phases": {
+    "hindLeft": 0,
+    "hindRight": 0
+  },
+  "legHold": {
+    "hindLeft": {
+      "fore": -0.12,
+      "lift": 0.08,
+      "pitch": 1.1
+    },
+    "hindRight": {
+      "fore": -0.12,
+      "lift": 0.08,
+      "pitch": 1.1
+    }
+  },
+  "limits": {
+    "fold": 2.8
+  },
+  "bodyBob": 0.03,
+  "bobFreq": 1,
+  "bobPhase": 1.5708,
+  "spinePitch": 0.04,
+  "tailPitch": 0.2,
+  "tailSway": 0.3,
+  "tailLift": 0.16,
+  "headPitch": -0.2,
+  "headBob": 0.03,
+  "wingSpread": 0.4,
+  "wingSweep": -0.12,
+  "wingBeat": 1.1,
+  "wingTwist": 0.22,
+  "wingFreq": 1,
+  "wingLevel": 1,
+  "legDangle": 0.05
+}

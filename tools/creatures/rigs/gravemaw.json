@@ -97,7 +97,9 @@
   "clips": [
     "idle",
     "slither",
-    "strike",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -122,5 +124,130 @@
     "Body6",
     "Tail1"
   ],
-  "legs": []
+  "legs": [],
+  "extraClips": {
+    "attack": {
+      "kind": "pose",
+      "bodyPath": true,
+      "waves": 1.5,
+      "note": "Battle attack: the head rears high and draws back while the body bunches into a tight S, then the coil springs straight and the head drives forward and down, worries the target, and draws back to rest. Root pitch negative is nose-up.",
+      "samples": 36,
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "wave": 0.06
+            }
+          }
+        },
+        {
+          "t": 0.32,
+          "pose": {
+            "root": {
+              "pitch": -0.9,
+              "lift": 0.1,
+              "fore": -0.3
+            },
+            "tail": {
+              "wave": 0.3,
+              "phase": 0.1
+            },
+            "head": {
+              "pitch": 0.45
+            }
+          }
+        },
+        {
+          "t": 0.44,
+          "pose": {
+            "root": {
+              "pitch": -1.0,
+              "lift": 0.12,
+              "fore": -0.34
+            },
+            "tail": {
+              "wave": 0.34,
+              "phase": 0.1
+            },
+            "head": {
+              "pitch": 0.5
+            }
+          }
+        },
+        {
+          "t": 0.56,
+          "pose": {
+            "root": {
+              "pitch": 0.12,
+              "fore": 0.4
+            },
+            "tail": {
+              "wave": 0
+            },
+            "head": {
+              "pitch": 0.45
+            }
+          }
+        },
+        {
+          "t": 0.68,
+          "pose": {
+            "root": {
+              "pitch": 0.1,
+              "fore": 0.38
+            },
+            "tail": {
+              "wave": 0.02
+            },
+            "head": {
+              "pitch": 0.4,
+              "yaw": 0.3,
+              "roll": 0.25
+            }
+          }
+        },
+        {
+          "t": 0.8,
+          "pose": {
+            "root": {
+              "pitch": 0.1,
+              "fore": 0.36
+            },
+            "tail": {
+              "wave": 0.02
+            },
+            "head": {
+              "pitch": 0.4,
+              "yaw": -0.3,
+              "roll": -0.25
+            }
+          }
+        },
+        {
+          "t": 1.05,
+          "pose": {
+            "root": {
+              "pitch": -0.1,
+              "fore": 0.1
+            },
+            "tail": {
+              "wave": 0.05
+            },
+            "head": {
+              "pitch": 0.1
+            }
+          }
+        },
+        {
+          "t": 1.35,
+          "pose": {
+            "tail": {
+              "wave": 0.06
+            }
+          }
+        }
+      ]
+    }
+  }
 }

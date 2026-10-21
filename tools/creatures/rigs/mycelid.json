@@ -1,7 +1,9 @@
 {
   "id": "mycelid",
   "plan": "quadruped",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -241,12 +243,15 @@
       "mirror": "hindRight"
     }
   ],
+  "faceYaw": -45,
   "clips": [
     "idle",
     "walk",
     "eat-down",
     "eat-loop",
     "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

@@ -2,32 +2,214 @@
   "id": "nightvane",
   "plan": "insect",
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.1, 0.1, 0] },
-    { "name": "Chest", "parent": "Hips", "at": [0.15, 0.25, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.25, 0.38, 0] },
-    { "name": "Head", "parent": "Neck", "at": [0.33, 0.42, 0], "tip": [0.45, 0.43, 0] },
-    { "name": "Tail1", "parent": "Hips", "at": [-0.25, 0.08, 0] },
-    { "name": "Tail2", "parent": "Tail1", "at": [-0.4, 0.04, 0], "tip": [-0.5, 0.02, 0] },
-    { "name": "L1Upper.L", "parent": "Chest", "at": [0.2, 0.2, -0.08], "mirror": true },
-    { "name": "L1Knee.L", "parent": "L1Upper.L", "at": [0.3, 0.12, -0.14], "mirror": true },
-    { "name": "L1Foot.L", "parent": "L1Knee.L", "at": [0.32, 0.01, -0.17], "tip": [0.34, 0, -0.19], "mirror": true },
-    { "name": "WingUpper.L", "parent": "Chest", "at": [0.25, 0.4, -0.05], "mirror": true },
-    { "name": "WingMid.L", "parent": "WingUpper.L", "at": [0.27, 0.5, -0.3], "mirror": true },
-    { "name": "WingTip.L", "parent": "WingMid.L", "at": [0.27, 0.6, -0.5], "tip": [0.27, 0.62, -0.52], "mirror": true },
-    { "name": "LowerWing.L", "parent": "Chest", "at": [0.27, 0.32, -0.3], "tip": [0.27, 0.3, -0.45], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.1,
+        0.1,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0.15,
+        0.25,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.25,
+        0.38,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.33,
+        0.42,
+        0
+      ],
+      "tip": [
+        0.45,
+        0.43,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.25,
+        0.08,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.4,
+        0.04,
+        0
+      ],
+      "tip": [
+        -0.5,
+        0.02,
+        0
+      ]
+    },
+    {
+      "name": "L1Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.2,
+        0.2,
+        -0.08
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Knee.L",
+      "parent": "L1Upper.L",
+      "at": [
+        0.3,
+        0.12,
+        -0.14
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Foot.L",
+      "parent": "L1Knee.L",
+      "at": [
+        0.32,
+        0.01,
+        -0.17
+      ],
+      "tip": [
+        0.34,
+        0,
+        -0.19
+      ],
+      "mirror": true
+    },
+    {
+      "name": "WingUpper.L",
+      "parent": "Chest",
+      "at": [
+        0.25,
+        0.4,
+        -0.05
+      ],
+      "mirror": true
+    },
+    {
+      "name": "WingMid.L",
+      "parent": "WingUpper.L",
+      "at": [
+        0.27,
+        0.5,
+        -0.3
+      ],
+      "mirror": true
+    },
+    {
+      "name": "WingTip.L",
+      "parent": "WingMid.L",
+      "at": [
+        0.27,
+        0.6,
+        -0.5
+      ],
+      "tip": [
+        0.27,
+        0.62,
+        -0.52
+      ],
+      "mirror": true
+    },
+    {
+      "name": "LowerWing.L",
+      "parent": "Chest",
+      "at": [
+        0.27,
+        0.32,
+        -0.3
+      ],
+      "tip": [
+        0.27,
+        0.3,
+        -0.45
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Chest"],
-  "head": ["Neck", "Head"],
-  "tail": ["Tail1", "Tail2"],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
   "legs": [
-    { "id": "leg1Left", "chain": ["L1Upper.L", "L1Knee.L", "L1Foot.L"], "mirror": "leg1Right" }
+    {
+      "id": "leg1Left",
+      "chain": [
+        "L1Upper.L",
+        "L1Knee.L",
+        "L1Foot.L"
+      ],
+      "mirror": "leg1Right"
+    }
   ],
   "wings": [
-    { "id": "wingLeft", "side": 1, "chain": ["WingUpper.L", "WingMid.L", "WingTip.L"], "mirror": "wingRight" }
+    {
+      "id": "wingLeft",
+      "side": 1,
+      "chain": [
+        "WingUpper.L",
+        "WingMid.L",
+        "WingTip.L"
+      ],
+      "mirror": "wingRight"
+    },
+    {
+      "id": "lowerWingLeft",
+      "side": 1,
+      "chain": [
+        "LowerWing.L"
+      ],
+      "mirror": "lowerWingRight"
+    }
   ],
-  "clips": ["idle", "eat", "flyer/hover", "flyer/fly", "attack", "flinch"],
+  "clips": [
+    "idle",
+    "eat",
+    "flyer/fly",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "frame": {
     "yaw": 90,
-    "shift": [-0.0017, 0.3661, 0.0011]
+    "shift": [
+      -0.0017,
+      0.3661,
+      0.0011
+    ]
   }
 }

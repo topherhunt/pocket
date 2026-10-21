@@ -2,31 +2,201 @@
   "id": "gravelfist",
   "plan": "wyvern",
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.04, 0.46, 0] },
-    { "name": "Chest", "parent": "Hips", "at": [0.0, 0.62, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.04, 0.76, 0] },
-    { "name": "Head", "parent": "Neck", "at": [0.08, 0.86, 0], "tip": [0.16, 0.86, 0] },
-    { "name": "Arm1.L", "parent": "Chest", "at": [0.0, 0.72, -0.27], "mirror": true },
-    { "name": "Arm2.L", "parent": "Arm1.L", "at": [0.02, 0.5, -0.4], "mirror": true },
-    { "name": "Paw.L", "parent": "Arm2.L", "at": [0.03, 0.36, -0.42], "tip": [0.03, 0.3, -0.42], "mirror": true },
-    { "name": "InArm1.L", "parent": "Chest", "at": [0.0, 0.62, -0.2], "mirror": true },
-    { "name": "InArm2.L", "parent": "InArm1.L", "at": [0.02, 0.42, -0.3], "mirror": true },
-    { "name": "InPaw.L", "parent": "InArm2.L", "at": [0.03, 0.3, -0.32], "tip": [0.03, 0.26, -0.32], "mirror": true },
-    { "name": "Thigh.L", "parent": "Hips", "at": [-0.02, 0.44, -0.15], "mirror": true },
-    { "name": "Shin.L", "parent": "Thigh.L", "at": [0.02, 0.22, -0.16], "mirror": true },
-    { "name": "Foot.L", "parent": "Shin.L", "at": [0.02, 0.08, -0.16], "tip": [0.12, 0.02, -0.16], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.04,
+        0.46,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0,
+        0.62,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.04,
+        0.76,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.08,
+        0.86,
+        0
+      ],
+      "tip": [
+        0.16,
+        0.86,
+        0
+      ]
+    },
+    {
+      "name": "Arm1.L",
+      "parent": "Chest",
+      "at": [
+        0,
+        0.72,
+        -0.27
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Arm2.L",
+      "parent": "Arm1.L",
+      "at": [
+        0.02,
+        0.5,
+        -0.4
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Paw.L",
+      "parent": "Arm2.L",
+      "at": [
+        0.03,
+        0.36,
+        -0.42
+      ],
+      "tip": [
+        0.03,
+        0.3,
+        -0.42
+      ],
+      "mirror": true
+    },
+    {
+      "name": "InArm1.L",
+      "parent": "Chest",
+      "at": [
+        0,
+        0.62,
+        -0.2
+      ],
+      "mirror": true
+    },
+    {
+      "name": "InArm2.L",
+      "parent": "InArm1.L",
+      "at": [
+        0.02,
+        0.42,
+        -0.3
+      ],
+      "mirror": true
+    },
+    {
+      "name": "InPaw.L",
+      "parent": "InArm2.L",
+      "at": [
+        0.03,
+        0.3,
+        -0.32
+      ],
+      "tip": [
+        0.03,
+        0.26,
+        -0.32
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Thigh.L",
+      "parent": "Hips",
+      "at": [
+        -0.02,
+        0.44,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Shin.L",
+      "parent": "Thigh.L",
+      "at": [
+        0.02,
+        0.22,
+        -0.16
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Foot.L",
+      "parent": "Shin.L",
+      "at": [
+        0.02,
+        0.08,
+        -0.16
+      ],
+      "tip": [
+        0.12,
+        0.02,
+        -0.16
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Chest"],
-  "head": ["Neck", "Head"],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
   "legs": [
-    { "id": "hindLeft", "chain": ["Thigh.L", "Shin.L", "Foot.L"], "mirror": "hindRight" }
+    {
+      "id": "hindLeft",
+      "chain": [
+        "Thigh.L",
+        "Shin.L",
+        "Foot.L"
+      ],
+      "mirror": "hindRight"
+    }
   ],
   "arms": [
-    { "id": "armLeft", "side": 1, "chain": ["Arm1.L", "Arm2.L", "Paw.L"], "mirror": "armRight" }
+    {
+      "id": "armLeft",
+      "side": 1,
+      "chain": [
+        "Arm1.L",
+        "Arm2.L",
+        "Paw.L"
+      ],
+      "mirror": "armRight"
+    }
   ],
-  "clips": ["idle", "walk", "run", "alert", "eat", "attack", "flinch"],
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "alert",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "frame": {
     "yaw": 91.5,
-    "shift": [-0.006, 0.5018, -0.0048]
+    "shift": [
+      -0.006,
+      0.5018,
+      -0.0048
+    ]
   }
 }

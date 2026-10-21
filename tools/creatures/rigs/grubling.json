@@ -163,6 +163,8 @@
     "walk",
     "eat",
     "quadruped/alert",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

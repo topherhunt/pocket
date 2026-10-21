@@ -270,6 +270,8 @@
     "run",
     "alert",
     "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -297,7 +299,7 @@
       },
       "keys": [
         {
-          "t": 0.0,
+          "t": 0,
           "pose": {
             "tail": {
               "pitch": 0.1
@@ -530,7 +532,7 @@
           }
         },
         {
-          "t": 3.0,
+          "t": 3,
           "pose": {
             "tail": {
               "pitch": 0.1

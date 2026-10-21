@@ -1,0 +1,99 @@
+{
+  "kind": "pose",
+  "bodyPath": true,
+  "waves": 1.5,
+  "note": "Feeding off the ground: the head dips to the ground ahead, gulps twice with a roll of the jaw, and lifts back to rest, the body holding its loose S.",
+  "samples": 30,
+  "keys": [
+    {
+      "t": 0,
+      "pose": {
+        "tail": {
+          "wave": 0.06
+        }
+      }
+    },
+    {
+      "t": 0.4,
+      "pose": {
+        "tail": {
+          "wave": 0.07
+        },
+        "root": {
+          "pitch": 0.15
+        },
+        "head": {
+          "pitch": 0.6
+        }
+      }
+    },
+    {
+      "t": 0.6,
+      "pose": {
+        "tail": {
+          "wave": 0.07
+        },
+        "root": {
+          "pitch": 0.18,
+          "fore": 0.04
+        },
+        "head": {
+          "pitch": 0.75,
+          "roll": 0.2
+        }
+      }
+    },
+    {
+      "t": 0.8,
+      "pose": {
+        "tail": {
+          "wave": 0.07
+        },
+        "root": {
+          "pitch": 0.15
+        },
+        "head": {
+          "pitch": 0.55
+        }
+      }
+    },
+    {
+      "t": 1,
+      "pose": {
+        "tail": {
+          "wave": 0.07
+        },
+        "root": {
+          "pitch": 0.18,
+          "fore": 0.04
+        },
+        "head": {
+          "pitch": 0.75,
+          "roll": -0.2
+        }
+      }
+    },
+    {
+      "t": 1.25,
+      "pose": {
+        "tail": {
+          "wave": 0.07
+        },
+        "root": {
+          "pitch": 0.15
+        },
+        "head": {
+          "pitch": 0.6
+        }
+      }
+    },
+    {
+      "t": 1.7,
+      "pose": {
+        "tail": {
+          "wave": 0.06
+        }
+      }
+    }
+  ]
+}

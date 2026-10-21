@@ -163,6 +163,8 @@
     "walk",
     "run",
     "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -221,7 +223,6 @@
     "run": {
       "stride": 0.07,
       "crouch": 0.08
-    },
-    "attack": { "scale": { "root": 0.35 } }
+    }
   }
 }

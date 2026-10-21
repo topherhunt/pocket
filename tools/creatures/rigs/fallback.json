@@ -1,7 +1,9 @@
 {
   "id": "fallback",
   "plan": "quadruped",
-  "styles": { "attack": "stomp" },
+  "styles": {
+    "attack": "stomp"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -83,7 +85,7 @@
       ],
       "tip": [
         -0.34,
-        0.0,
+        0,
         -0.12
       ],
       "mirror": true
@@ -118,7 +120,7 @@
       ],
       "tip": [
         0.22,
-        0.0,
+        0,
         -0.12
       ],
       "mirror": true
@@ -129,7 +131,8 @@
     "walk",
     "eat-down",
     "eat-up",
-    "lie",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

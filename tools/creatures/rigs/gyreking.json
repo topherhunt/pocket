@@ -140,9 +140,12 @@
   "clips": [
     "idle",
     "fidget",
+    "peck",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flyer/glide",
-    "wyvern/fly",
+    "fly",
     "flinch"
   ],
   "frame": {

@@ -2,7 +2,9 @@
   "id": "prismwalker",
   "plan": "quadruped",
   "faceYaw": -25,
-  "styles": { "attack": "stomp" },
+  "styles": {
+    "attack": "stomp"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -172,7 +174,11 @@
     "walk",
     "trot",
     "alert",
-    "lie",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

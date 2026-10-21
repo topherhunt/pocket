@@ -1,0 +1,43 @@
+{
+  "kind": "pose",
+  "loops": false,
+  "chainsTo": "sleep-idle",
+  "note": "Sinks nose first and settles low, the tail drooping and the pectorals folding back against the body. One way and ends at sleep-idle's first pose; the game plays it backwards to get up.",
+  "samples": 29,
+  "keys": [
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.9,
+      "pose": {
+        "root": {
+          "lift": -0.12,
+          "pitch": 0.06
+        },
+        "tail": {
+          "pitch": 0.08
+        },
+        "wings": {
+          "spread": 0.1
+        }
+      }
+    },
+    {
+      "t": 1.8,
+      "pose": {
+        "root": {
+          "lift": -0.2
+        },
+        "tail": {
+          "pitch": 0.12
+        },
+        "wings": {
+          "spread": -0.15,
+          "sweep": 0.2
+        }
+      }
+    }
+  ]
+}

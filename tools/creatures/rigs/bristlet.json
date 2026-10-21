@@ -1,7 +1,9 @@
 {
   "id": "bristlet",
   "plan": "quadruped",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "frame": {
     "yaw": 90,
     "shift": [
@@ -206,6 +208,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

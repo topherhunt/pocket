@@ -1,0 +1,106 @@
+{
+  "kind": "pose",
+  "note": "Battle pincer strike, in place, for claw-armed bodies whose `arms` are pincers (`styles: { attack: \"pincer\" }`): the front of the body lifts a little as the pincers reach far forward and spread wide open, then swing in together and clamp on the target, open and clamp again, and draw back. The feet never move.",
+  "samples": 40,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.24,
+      "pose": {
+        "root": {
+          "lift": 0.02,
+          "fore": -0.04,
+          "pitch": -0.12
+        },
+        "spine": {
+          "pitch": -0.12
+        },
+        "head": {
+          "pitch": -0.15
+        },
+        "arms": {
+          "pitch": -0.7,
+          "spread": 0.85
+        }
+      }
+    },
+    {
+      "t": 0.42,
+      "pose": {
+        "root": {
+          "lift": -0.06,
+          "fore": 0.1,
+          "pitch": 0.08
+        },
+        "spine": {
+          "pitch": 0.08
+        },
+        "head": {
+          "pitch": 0.2
+        },
+        "arms": {
+          "pitch": -0.2,
+          "spread": -0.35
+        }
+      }
+    },
+    {
+      "t": 0.56,
+      "pose": {
+        "root": {
+          "lift": -0.04,
+          "fore": 0.08,
+          "pitch": 0.04
+        },
+        "arms": {
+          "pitch": -0.5,
+          "spread": 0.7
+        }
+      }
+    },
+    {
+      "t": 0.7,
+      "pose": {
+        "root": {
+          "lift": -0.06,
+          "fore": 0.1,
+          "pitch": 0.08
+        },
+        "spine": {
+          "pitch": 0.08
+        },
+        "head": {
+          "pitch": 0.2
+        },
+        "arms": {
+          "pitch": -0.2,
+          "spread": -0.35
+        }
+      }
+    },
+    {
+      "t": 0.95,
+      "pose": {
+        "root": {
+          "lift": -0.02,
+          "fore": 0.02
+        },
+        "arms": {
+          "pitch": 0,
+          "spread": 0.1
+        }
+      }
+    },
+    {
+      "t": 1.2,
+      "pose": {}
+    }
+  ]
+}

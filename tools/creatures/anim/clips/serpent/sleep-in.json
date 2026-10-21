@@ -1,0 +1,45 @@
+{
+  "kind": "pose",
+  "loops": false,
+  "chainsTo": "sleep-idle",
+  "note": "Draws the body into a tight S and lays the head flat on the ground, turned a little to one side. One way and ends at sleep-idle's first pose; the game plays it backwards to get up.",
+  "samples": 26,
+  "bodyPath": true,
+  "waves": 1.5,
+  "keys": [
+    {
+      "t": 0,
+      "pose": {
+        "tail": {
+          "wave": 0.06
+        }
+      }
+    },
+    {
+      "t": 0.8,
+      "pose": {
+        "tail": {
+          "wave": 0.12,
+          "phase": 0.1
+        },
+        "head": {
+          "pitch": 0.15,
+          "yaw": 0.15
+        }
+      }
+    },
+    {
+      "t": 1.6,
+      "pose": {
+        "tail": {
+          "wave": 0.18,
+          "phase": 0.2
+        },
+        "head": {
+          "pitch": 0.3,
+          "yaw": 0.3
+        }
+      }
+    }
+  ]
+}

@@ -213,7 +213,19 @@
     "eat-down",
     "eat-loop",
     "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
-  ]
+  ],
+  "styles": {
+    "attack": "slash"
+  },
+  "clipTweaks": {
+    "attack": {
+      "scale": {
+        "root": 0.4
+      }
+    }
+  }
 }

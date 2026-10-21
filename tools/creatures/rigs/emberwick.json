@@ -1,7 +1,9 @@
 {
   "id": "emberwick",
   "plan": "insect",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "frame": {
     "yaw": 90,
     "shift": [
@@ -320,14 +322,25 @@
         "WingTip.L"
       ],
       "mirror": "wingRight"
+    },
+    {
+      "id": "hindWingLeft",
+      "side": 1,
+      "chain": [
+        "HindWingUpper.L",
+        "HindWingMid.L",
+        "HindWingTip.L"
+      ],
+      "mirror": "hindWingRight"
     }
   ],
   "clips": [
     "idle",
     "walk",
     "eat",
-    "flyer/hover",
     "flyer/fly",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ]

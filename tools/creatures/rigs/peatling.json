@@ -2,31 +2,198 @@
   "id": "peatling",
   "plan": "quadruped",
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.2, 0.42, 0] },
-    { "name": "Back", "parent": "Hips", "at": [-0.02, 0.45, 0] },
-    { "name": "Chest", "parent": "Back", "at": [0.18, 0.46, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.27, 0.5, 0] },
-    { "name": "Head", "parent": "Neck", "at": [0.34, 0.52, 0], "tip": [0.46, 0.5, 0] },
-    { "name": "FrontUpper.L", "parent": "Chest", "at": [0.2, 0.22, -0.12], "mirror": true },
-    { "name": "FrontKnee.L", "parent": "FrontUpper.L", "at": [0.24, 0.12, -0.19], "mirror": true },
-    { "name": "FrontFoot.L", "parent": "FrontKnee.L", "at": [0.26, 0.02, -0.21], "tip": [0.3, 0, -0.21], "mirror": true },
-    { "name": "HindUpper.L", "parent": "Hips", "at": [-0.2, 0.24, -0.12], "mirror": true },
-    { "name": "HindKnee.L", "parent": "HindUpper.L", "at": [-0.22, 0.12, -0.19], "mirror": true },
-    { "name": "HindFoot.L", "parent": "HindKnee.L", "at": [-0.24, 0.02, -0.21], "tip": [-0.2, 0, -0.21], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.2,
+        0.42,
+        0
+      ]
+    },
+    {
+      "name": "Back",
+      "parent": "Hips",
+      "at": [
+        -0.02,
+        0.45,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Back",
+      "at": [
+        0.18,
+        0.46,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.27,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.34,
+        0.52,
+        0
+      ],
+      "tip": [
+        0.46,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "FrontUpper.L",
+      "parent": "Chest",
+      "at": [
+        0.2,
+        0.22,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "FrontKnee.L",
+      "parent": "FrontUpper.L",
+      "at": [
+        0.24,
+        0.12,
+        -0.19
+      ],
+      "mirror": true
+    },
+    {
+      "name": "FrontFoot.L",
+      "parent": "FrontKnee.L",
+      "at": [
+        0.26,
+        0.02,
+        -0.21
+      ],
+      "tip": [
+        0.3,
+        0,
+        -0.21
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindUpper.L",
+      "parent": "Hips",
+      "at": [
+        -0.2,
+        0.24,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindKnee.L",
+      "parent": "HindUpper.L",
+      "at": [
+        -0.22,
+        0.12,
+        -0.19
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindFoot.L",
+      "parent": "HindKnee.L",
+      "at": [
+        -0.24,
+        0.02,
+        -0.21
+      ],
+      "tip": [
+        -0.2,
+        0,
+        -0.21
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Back", "Chest"],
-  "head": ["Neck", "Head"],
+  "spine": [
+    "Hips",
+    "Back",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
   "tail": [],
   "legs": [
-    { "id": "frontLeft", "chain": ["FrontUpper.L", "FrontKnee.L", "FrontFoot.L"], "mirror": "frontRight" },
-    { "id": "hindLeft", "chain": ["HindUpper.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
+    {
+      "id": "frontLeft",
+      "chain": [
+        "FrontUpper.L",
+        "FrontKnee.L",
+        "FrontFoot.L"
+      ],
+      "mirror": "frontRight"
+    },
+    {
+      "id": "hindLeft",
+      "chain": [
+        "HindUpper.L",
+        "HindKnee.L",
+        "HindFoot.L"
+      ],
+      "mirror": "hindRight"
+    }
   ],
-  "clips": ["idle", "walk", "eat-down", "eat-loop", "eat-up", "lie", "attack", "flinch"],
-  "clipTweaks": { "eat-down": { "scale": { "root": 0.7, "spine": 0.7 } },
-    "eat-loop": { "scale": { "root": 0.7, "spine": 0.7 } },
-    "eat-up": { "scale": { "root": 0.7, "spine": 0.7 } }, "walk": { "stride": 0.08, "crouch": 0.06 } },
+  "clips": [
+    "idle",
+    "walk",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
+  "clipTweaks": {
+    "eat-down": {
+      "scale": {
+        "root": 0.7,
+        "spine": 0.7
+      }
+    },
+    "eat-loop": {
+      "scale": {
+        "root": 0.7,
+        "spine": 0.7
+      }
+    },
+    "eat-up": {
+      "scale": {
+        "root": 0.7,
+        "spine": 0.7
+      }
+    },
+    "walk": {
+      "stride": 0.08,
+      "crouch": 0.06
+    }
+  },
   "frame": {
     "yaw": 91,
-    "shift": [0.0068, 0.411, 0.0053]
+    "shift": [
+      0.0068,
+      0.411,
+      0.0053
+    ]
   }
 }

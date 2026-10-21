@@ -201,6 +201,8 @@
     "peck",
     "flyer/glide",
     "flyer/fly",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

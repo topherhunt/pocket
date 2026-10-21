@@ -7,10 +7,10 @@ Worked examples, one per body plan:
 | plan | example | what it shows |
 |---|---|---|
 | quadruped | `rigs/sproutfawn.json` | four 3-4 joint legs, joints authored per side because the mesh stands mid-stride |
-| bird | `rigs/rimefinch.json` | two legs, folded wings, a borrowed `wyvern/fly`, a pose clip rescaled through `extraClips` |
+| bird | `rigs/rimefinch.json` | two legs, folded wings, `fly`, a sleep pair rescaled through `extraClips` |
 | insect | `rigs/puffcap.json` | six 3-joint legs, `clipTweaks` shortening the stride for stubby legs |
-| insect + wings | `rigs/lumenmoth.json` | a walking flyer: insect legs plus wings, borrowing `flyer/hover` and `flyer/fly` |
-| serpent | `rigs/coilet.json` | rooted behind the head, the whole body as `tail`; a coiled body needs a strike without root pitch |
+| insect + wings | `rigs/lumenmoth.json` | a walking flyer: insect legs plus wings, borrowing `flyer/fly` |
+| serpent | `rigs/vinecoil.json` | rooted behind the head, the whole body as `tail`, laid on a travelling S |
 | fish | `rigs/pebblefin.json` | the same rooting, pectoral fins as `wings` |
 | floater | `rigs/icewisp.json` | a jelly: bell root, centre tentacles as `tail`, side tentacles as `wings` |
 
@@ -23,7 +23,7 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
 3. `node rig-kit.mjs probe <id>` prints the bbox, a side profile and horizontal slices. Feet show as small separate loops in the lowest slices; their centres are where foot joints go.
 4. `node rig-kit.mjs trace <id> --from x,y,z --to x,y,z --n 6` walks the surface between two points and returns joint positions down the middle of the body tube. Use it for necks, tails and serpent bodies. "Disconnected parts" means an endpoint landed on a floating piece (a flower, an antenna); move it onto the main body.
 5. Write the joints into `rigs/<id>.json`, then `node rig-kit.mjs view <id> --bones` and check that every bone sits inside the mesh in all three views.
-6. `node rig-kit.mjs all <id> --sheet` binds all tiers, builds every clip, prints diagnostics and renders an 8-frame side sheet per clip into `work/<id>/sheets/`. Add `clips <id> --sheet --view front <clip>` to see wings and side-to-side motion.
+6. `node rig-kit.mjs all <id> --sheet` binds all tiers, builds every clip, prints diagnostics and renders an 8-frame side sheet per clip into `work/<id>/sheets/`. Add `clips <id> --sheet --view front|quarter|right|top <clip>` to see wings and side-to-side motion; `top` shows whether wings fly level and a slither travels.
 7. After clip-only edits (`clips`, `clipTweaks`, `extraClips`), run `clips <id> --sheet` and then `pack <id>`. Joint edits need `all` again.
 
 ## The canonical frame
@@ -62,18 +62,22 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
 
 | plan | chains it reads | library clips |
 |---|---|---|
-| quadruped | spine, head, tail, legs frontLeft/hindLeft (+ mirrors) | idle walk trot run bound hop alert sit lie dig eat-down eat-loop eat-up dead attack flinch |
-| wyvern | as quadruped but only hind legs, plus `arms` and `wings` | idle walk run alert sit lie eat fly attack flinch |
-| bird | hind legs and wings | idle walk run peck fidget sit lie sleep curl uncurl attack flinch |
-| insect | legs leg1Left..leg3Left (+ mirrors), spine, head; tail optional | idle walk run eat attack flinch |
-| spider | legs leg1..leg4, `arms` as chelicerae/pincers | idle walk run alert eat rest attack flinch |
-| serpent | head forward of the root, body as `tail` | idle slither strike attack flinch |
-| fish | as serpent, fins as `wings` | idle swim dart attack flinch |
-| flyer | spine/head/tail, wings, no legs | hover fly glide attack flinch |
-| floater | root bell, `tail`, side chains as `wings` | drift pulse attack flinch |
+| quadruped | spine, head, tail, legs frontLeft/hindLeft (+ mirrors) | idle walk trot run bound hop alert sit dig eat-down eat-loop eat-up dead sleep-in sleep-idle attack flinch |
+| wyvern | as quadruped but only hind legs, plus `arms` and `wings` | idle walk run alert sit eat fly sleep-in sleep-idle attack flinch |
+| bird | hind legs and wings | idle walk run peck fidget sit fly sleep-in sleep-idle attack flinch |
+| insect | legs leg1Left..leg3Left (+ mirrors), spine, head; tail optional | idle walk run eat sleep-in sleep-idle attack flinch |
+| spider | legs leg1..leg4, `arms` as chelicerae/pincers | idle walk run alert eat sleep-in sleep-idle attack flinch |
+| serpent | head forward of the root, body as `tail` | idle slither eat sleep-in sleep-idle attack flinch |
+| fish | as serpent, fins as `wings` | idle swim dart eat sleep-in sleep-idle attack flinch |
+| flyer | spine/head/tail, wings, no legs | fly glide eat sleep-in sleep-idle attack flinch |
+| floater | root bell, `tail`, side chains as `wings` | drift pulse eat sleep-in sleep-idle attack flinch |
 | stalk | a rooted plant or polyp: `spine` up from the base, head, optional wings as fronds | sway lunge |
 
-Every plan but stalk has the battle pair, listed on every rigged creature. Both start and end at rest at the plan's idle crouch so they cut from idle. **`attack` is in place**: the game moves the creature to its target, so no foot leaves its spot and any lunge is a lean over planted feet (legless plans reach about 0.18 and come back). Motion is big -- a full rear, a strike through the target, a worry. **`flinch` is shoved back with its feet skidding** (`skids: true` exempts SLIDE), drops into a hard wince, and steps or drifts back to its rest spots. Coiled serpents (coilet, greatcoil, vinecoil) carry both in `extraClips` as the library pair without root or tail pitch, the head cocked back in place of the rear.
+Every plan but stalk has the battle pair, listed on every rigged creature. Both start and end at rest at the plan's idle crouch so they cut from idle. **`attack` is in place**: the game moves the creature to its target, so no foot leaves its spot and any lunge is a lean over planted feet (legless plans reach about 0.18 and come back). Motion is big -- a full rear, a strike through the target, a worry. **`flinch` is shoved back with its feet skidding** (`skids: true` exempts SLIDE), drops into a hard wince, and steps or drifts back to its rest spots.
+
+Every creature also lists an eat (birds `peck`) and the sleep pair: `sleep-in` folds down one way (`loops: false`, `chainsTo: "sleep-idle"`) and `sleep-idle` breathes on its last pose for as long as the creature sleeps; the game plays `sleep-in` backwards to get up. A tweak on one goes on both. `quadruped/lie`, `wyvern/lie` and `spider/rest` stay in the library only for the shipped dragon, spider and wildlife assets.
+
+Three newer gait keys: `wingLevel` (0..1) swings each wing toward horizontal before the beat, `legDangle` swings airborne legs with it, and `pathAmp`/`pathWaves`/`pathTravel`/`pathSway` lay a serpent on a travelling S (`bodyPath` in `anim/gait.mjs`; a pose spec takes `bodyPath: true` with `tail: { wave, phase }`). Without the path a bent chain rotates in place and the body polishes the floor in a circle.
 
 The attack is chosen by anatomy -- one per creature -- through `styles: { attack }`:
 
@@ -81,20 +85,27 @@ The attack is chosen by anatomy -- one per creature -- through `styles: { attack
 |---|---|---|
 | quadruped default | gather, bite with the head driven down, shake | canids, cats, crocs, toads, most others |
 | quadruped `ram` | head down, drive, toss the horns up | sproutfawn bowerstag thornking cragkid ironhorn shagcalf rimehorn bristlet ironhide bergtusk dromling saltdromad whiteout mycelid hoarfather |
-| quadruped `maul` | rear, rake down with the forelimbs | grovebearer bloomsloth tunnelkit deepdelver |
+| quadruped `maul` | rear, rake down with the forelimbs | grovebearer bloomsloth |
+| quadruped `slash` | rear high, forelegs slash far forward and down, head held clear | tunnelkit deepdelver |
+| quadruped `claw` | rock back, rake one forepaw then the other | pallid |
+| quadruped `grab` | rear, close both forelegs round the target as the jaws bite | rimebear |
+| wyvern `slash` | arms out wide, sweep forward and across | mawgarden |
 | quadruped `tail` | swing the tail club through the target | avalanche kilnback |
 | quadruped `stomp` | rear and slam the forefeet | wellshell geodlet amethrone fallback quartzling prismwalker lightdrinker pebblekin |
-| insect default | rear on the hind pair, front legs flailing, slam and bite | beetles, grubs, puffcap, capstalker |
+| insect default | rear high on the hind pair, front legs flailing, a small hop, slam and bite | beetles, grubs, puffcap, capstalker |
 | insect `ram` | horns lowered to a lance, drive, toss | tuskbeetle sunscarab emberwick |
 | insect `scythe` | cock the scythe `arms` high, slash down twice | shardreaper |
 | spider default | threat-rear, front legs and arms high, strike and worry | spiders, crabs, crayfish |
 | spider `sting` | claws open, lunge, tail stabs over the back twice | glassclaw stinglet |
+| spider `pincer` | pincers reach forward wide open and clamp together | geodeclaw |
+| spider `pounce` | legs coil, spring with the front pair reaching out | silkling |
+| floater, flyer `grab` | tip back, tentacles open wide, wrap round and squeeze | icewisp lumenbell |
 | wyvern, bird, serpent, fish, flyer, floater | rear or coil back, strike, worry, return | all on that plan |
 
 The `human` plan is the peoples' A-pose skeleton (`rigs/human-man-b.json`, `rigs/human-woman-a.json`; workstream `design/pocket/workstreams/peoples.md`); do not use it for creatures. Its library (idle, walk, run, talk-*, sit, lie, ride...) is tuned on Tripo's arm rest, an elbow 40° bent and the upper arm 30° out, so a straight-armed rest gives each arm a `neutral` handle set added under every frame. Its lower tiers take their weights from the top tier by nearest-surface transfer instead of their own heat bind, so an LOD switch doesn't pop. A person's tiers come from `work/<id>/state.json` when `work/batch-remesh.json` doesn't list the id.
 
 **Choosing a plan** follows the roster's look (`design/pocket/creatures/roster.md`), not the name:
-- Six legs: insect (bowerstag, thornking, saltdromad and dromling are six-legged). A six-legged grazer or hunter can borrow `quadruped/alert`, `quadruped/eat-down`/`eat-loop`/`eat-up` and `quadruped/lie`; those poses build on an insect rig.
+- Six legs: insect (bowerstag, thornking, saltdromad and dromling are six-legged). A six-legged grazer or hunter can borrow `quadruped/alert` and `quadruped/eat-down`/`eat-loop`/`eat-up`; those poses build on an insect rig.
 - Eight legs or pincer-and-leg crabs: spider, with claws as `arms`.
 - Two legs plus forelimbs, and four-armed bodies (gravelfist, rimebear): wyvern, with the extra arm pair bound to the chest. Without wings, leave `fly` out.
 - Root-legged walking plants (pitcherjaw, gulletbloom): insect or quadruped on their root clusters. Rooted ones that never walk: stalk.
@@ -106,7 +117,7 @@ The `human` plan is the peoples' A-pose skeleton (`rigs/human-man-b.json`, `rigs
 
 `all` prints per clip: `slide` (planted-foot skating), `sink`, `float`, `ik` stance/swing residual and `loop`, and flags the faults `scripts/check-anim.mjs` fails on (`footFaults` in `anim/build.mjs`): SLIDE over 3 mm (15 mm in a pose), IK over 3 mm, SINK over 2 mm, FLOAT over 6 mm, NO-LOOP. A clean rig prints no flags. A flagged gait almost always means the legs are too short for the library stride: add `clipTweaks: { walk: { stride: <smaller> , crouch: <bigger> } }` and rerun that clip. A crouch of 0.03-0.08 gives the IK room; try the crouch before shrinking the stride further. A battle clip that overreaches takes `clipTweaks: { attack: { scale: { root: 0.4-0.7 } } }`.
 
-Pose clips (`kind: "pose"`) use absolute offsets in metres, sized for big creatures. When one sinks a small creature, copy the library spec into `extraClips` under the same name, scale every `root.lift` to the creature's hip height, drop `chainsTo`, and rewrite its `note`.
+Pose clips (`kind: "pose"`) use absolute offsets in metres, sized for big creatures. When one sinks a small creature, copy the library spec into `extraClips` under the same name, scale every `root.lift` to the creature's hip height, and rewrite its `note`; a chained pair (the sleep pair) moves together, sleep-in's last pose equal to sleep-idle's first.
 
 **The diagnostics only measure feet.** A legless rig always reads 0.0; look at its sheets for the body dipping through the ground line. Root pitch swings everything behind the root, so a coiled or folded body needs small root angles.
 

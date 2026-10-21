@@ -206,6 +206,8 @@
     "run",
     "peck",
     "fidget",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

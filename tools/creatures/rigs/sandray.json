@@ -104,9 +104,12 @@
   ],
   "clips": [
     "flyer/glide",
+    "fly",
     "flyer/fly",
-    "flyer/hover",
     "fish/idle",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

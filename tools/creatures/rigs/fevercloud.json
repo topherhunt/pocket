@@ -240,8 +240,10 @@
   "clips": [
     "idle",
     "walk",
-    "flyer/hover",
     "flyer/fly",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -304,6 +306,22 @@
         "WingTip.L"
       ],
       "mirror": "wingRight"
+    },
+    {
+      "id": "wing2Left",
+      "side": 1,
+      "chain": [
+        "Wing2.L"
+      ],
+      "mirror": "wing2Right"
+    },
+    {
+      "id": "wing3Left",
+      "side": 1,
+      "chain": [
+        "Wing3.L"
+      ],
+      "mirror": "wing3Right"
     }
   ],
   "clipTweaks": {

@@ -172,6 +172,11 @@
     "alert",
     "run",
     "hop",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

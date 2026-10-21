@@ -203,7 +203,11 @@
     "walk",
     "run",
     "alert",
-    "lie",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -221,10 +225,12 @@
     }
   },
   "extraClips": {
-    "lie": {
+    "sleep-in": {
       "kind": "pose",
-      "note": "Lie scaled to greypup's hip height: root lift at 0.3 of the library, so the belly sits on the ground without sinking the feet.",
-      "samples": 52,
+      "loops": false,
+      "chainsTo": "sleep-idle",
+      "note": "Lie scaled to greypup's hip height: root lift at 0.3 of the library, so the belly sits on the ground without sinking the feet. One way into sleep-idle; played backwards to get up.",
+      "samples": 29,
       "limits": {
         "hipLimit": 1.6,
         "fold": 2.9,
@@ -315,9 +321,21 @@
               }
             }
           }
-        },
+        }
+      ]
+    },
+    "sleep-idle": {
+      "kind": "pose",
+      "note": "Asleep at sleep-in's last pose, breathing slowly; tuned with it so the two cut together.",
+      "samples": 36,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
         {
-          "t": 3.6,
+          "t": 0,
           "pose": {
             "root": {
               "lift": -0.126
@@ -357,47 +375,82 @@
           }
         },
         {
-          "t": 4.5,
+          "t": 1.8,
           "pose": {
             "root": {
-              "lift": -0.048,
-              "pitch": 0.15
+              "lift": -0.118
+            },
+            "spine": {
+              "pitch": 0.02
             },
             "head": {
-              "pitch": 0.25
+              "pitch": 0.2
             },
             "tail": {
-              "pitch": 1.1
+              "pitch": 1.5,
+              "yaw": 0.7
             },
             "legs": {
               "frontLeft": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.18,
+                "lift": 0.01
               },
               "frontRight": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.18,
+                "lift": 0.01
               },
               "hindLeft": {
-                "fore": 0.08,
-                "lift": 0.02,
-                "ground": 0.3
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
               },
               "hindRight": {
-                "fore": 0.08,
-                "lift": 0.02,
-                "ground": 0.3
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
               }
             }
           }
         },
         {
-          "t": 5.2,
+          "t": 3.6,
           "pose": {
+            "root": {
+              "lift": -0.126
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
             "tail": {
-              "pitch": 0.9
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
             }
           }
         }

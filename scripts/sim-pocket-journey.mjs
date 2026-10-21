@@ -1,11 +1,13 @@
-// Headless forest playthroughs (src/pocket/sim/journey.js). One seed prints its log; --seeds N summarises N of them.
+// Headless playthroughs at real island places (src/pocket/sim/journey.js, scripts/lib/island-places.mjs; needs npm run bake:v3). One seed prints its log; --seeds N summarises N of them.
 // --try OWN.spent=-2 (repeatable) plays a rule variant without touching the rules modules.
 // Run: node scripts/sim-pocket-journey.mjs [--days 30] [--seed 1 | --seeds 20] [--style tamer|noble|ruthless] [--try X.y=v]
 
 import { DAY, XP, journey } from '../src/pocket/sim/journey.js'
 import { OWN, START, WILD } from '../src/pocket/respect.js'
+import { DANGER, LEVELS } from '../src/pocket/danger.js'
+import { islandPlaces } from './lib/island-places.mjs'
 
-const TUNABLE = { DAY, XP, OWN, START, WILD }
+const TUNABLE = { DAY, XP, OWN, START, WILD, DANGER, LEVELS }
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? dflt : process.argv[i + 1] }
 process.argv.forEach((a, i) => {
   if (a !== '--try') return
@@ -14,9 +16,10 @@ process.argv.forEach((a, i) => {
   TUNABLE[obj][key] = Number(v)
 })
 const days = Number(arg('days', 30)), style = arg('style', 'tamer')
+const { places } = await islandPlaces()
 
 if (arg('seeds')) {
-  const runs = Array.from({ length: Number(arg('seeds')) }, (_, i) => journey({ seed: i + 1, days, style }))
+  const runs = Array.from({ length: Number(arg('seeds')) }, (_, i) => journey({ seed: i + 1, days, style, places }))
   const mean = (f) => (runs.reduce((s, r) => s + f(r), 0) / runs.length).toFixed(1)
   const top = (r) => Math.max(0, ...r.creatures.map((c) => c.level))
   console.log(`${runs.length} ${style} playthroughs of ${days} days`)
@@ -26,9 +29,11 @@ if (arg('seeds')) {
   console.log(`  tamed / tries           ${mean((r) => r.tamed)} / ${mean((r) => r.tameTries)}   slots ${mean((r) => r.slots)}`)
   console.log(`  creatures / top level   ${mean((r) => r.creatures.length)} / ${mean(top)}   forms held ${mean((r) => r.held.length)}`)
   console.log(`  left you at 0 Respect   ${mean((r) => r.left.length)}   evolved ${mean((r) => r.evolved.length)}`)
+  const dangerOn = (i) => (runs.reduce((s, r) => s + r.dangers[Math.min(i, r.dangers.length - 1)], 0) / runs.length).toFixed(2)
+  console.log(`  danger on day 1/10/30/last ${dangerOn(0)} / ${dangerOn(9)} / ${dangerOn(29)} / ${dangerOn(days - 1)}`)
   console.log(`  eggs found/left/hatched ${mean((r) => r.eggs.found)} / ${mean((r) => r.eggs.left)} / ${mean((r) => r.eggs.hatched)}   swapped ${mean((r) => r.eggs.swapped)}`)
 } else {
-  const rep = journey({ seed: Number(arg('seed', 1)), days, style })
+  const rep = journey({ seed: Number(arg('seed', 1)), days, style, places })
   for (const line of rep.log) console.log(line)
   const { log, ...rest } = rep
   console.log(JSON.stringify(rest))

@@ -1,0 +1,55 @@
+{
+  "kind": "pose",
+  "note": "Asleep at sleep-in's last pose, looping: slow breathing lifts the chest and arches the back once per 3.6s. Every key keeps sleep-in's limits so the two cut together, and the creature can lie here indefinitely.",
+  "samples": 36,
+  "keys": [
+    {
+      "t": 0,
+      "pose": {
+        "root": {
+          "lift": -0.2
+        },
+        "tail": {
+          "pitch": 0.12
+        },
+        "wings": {
+          "spread": -0.15,
+          "sweep": 0.2
+        }
+      }
+    },
+    {
+      "t": 1.8,
+      "pose": {
+        "root": {
+          "lift": -0.192
+        },
+        "tail": {
+          "pitch": 0.12
+        },
+        "wings": {
+          "spread": -0.07,
+          "sweep": 0.2
+        },
+        "head": {
+          "pitch": 0.04
+        }
+      }
+    },
+    {
+      "t": 3.6,
+      "pose": {
+        "root": {
+          "lift": -0.2
+        },
+        "tail": {
+          "pitch": 0.12
+        },
+        "wings": {
+          "spread": -0.15,
+          "sweep": 0.2
+        }
+      }
+    }
+  ]
+}

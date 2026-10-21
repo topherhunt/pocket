@@ -53,6 +53,9 @@
     "drift",
     "pulse",
     "stalk/sway",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

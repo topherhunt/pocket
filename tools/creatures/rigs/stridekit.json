@@ -90,7 +90,7 @@
       "name": "Foot.L",
       "parent": "Shin.L",
       "at": [
-        0.0,
+        0,
         0.04,
         -0.18
       ],
@@ -141,6 +141,8 @@
     "idle",
     "walk",
     "run",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "peck",
     "flinch"

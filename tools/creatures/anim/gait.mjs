@@ -386,6 +386,40 @@ export function headsOf(map, named) {
 export const bendHeads = (pose, heads, axis, total) => heads.forEach((h) => bend(pose, h.chain, axis, total))
 
 /**
+ * Lay a legless body -- the map's `tail`, rooted behind the head -- along a sideways
+ * sine y(s) = amp·L·sin(2π(waves·s/L − phase)), s the distance back from the root and L
+ * the body's flat length. Each bone keeps its rest length and drop and only changes
+ * heading, so a coiled bind uncoils onto the curve; the root turns onto the curve's
+ * heading at s = 0. Returns the sideways shift that puts the root on the curve, for the
+ * caller's body offset. Rotating joints by a sinusoid instead swings the body about its
+ * root and reads as a floor polisher, not a slither.
+ */
+export function bodyPath(pose, skel, root, chain, frame, { amp, waves = 1, phase = 0 }) {
+  const { forward: fwd, lateral: lat } = frame
+  const up = [0, 1, 0]
+  const rest = [root, ...chain].map((j) => skel.pos(j))
+  const bones = rest.slice(1).map((p, k) => sub(p, rest[k]))
+  const flat = bones.map((b) => len(sub(b, scale(up, dot(b, up)))))
+  const L = flat.reduce((s, f) => s + f, 0)
+  const k = (TAU * waves) / L, A = amp * L
+  const slope = (s) => A * k * Math.cos(k * s - TAU * phase)
+  const back = (s) => norm(sub(scale(lat, slope(s)), fwd))
+  pose.rotateWorld(root, qBetween(fwd, norm(sub(fwd, scale(lat, slope(0))))))
+  let s = flat[0]
+  for (let i = 0; i < chain.length - 1; i++) {
+    const h = flat[i + 1], dir = back(s + h / 2)
+    const want = add(scale(dir, h), scale(up, dot(bones[i + 1], up)))
+    pose.rotateWorld(chain[i], qBetween(sub(pose.pos(chain[i + 1]), pose.pos(chain[i])), want))
+    s += h * -dot(dir, fwd)
+  }
+  // The tip joint has no child to aim at; a Blender bone runs along its local +Y.
+  const tip = chain.at(-1), restDir = qRotate(decompose(skel.world(tip)).rotation, up)
+  const want = add(scale(back(s), len(sub(restDir, scale(up, dot(restDir, up))))), scale(up, dot(restDir, up)))
+  pose.rotateWorld(tip, qBetween(qRotate(pose.rotation(tip), up), want))
+  return A * Math.sin(-TAU * phase)
+}
+
+/**
  * Give every joint a clip drives an entry for this frame, even one the frame
  * leaves at its rest rotation. Without it a keyframe that happens to be zero --
  * the first key of a sit, say -- writes no rotation, and the track comes out a
@@ -416,13 +450,19 @@ const DEFAULTS = {
   // Radians of phase each joint trails the one before: a body wave on a long
   // chain (a serpent, a fish) needs nearer a full cycle across it than 0.4 gives.
   spineLag: 0.4, tailLag: 0.8,
-  tailSway: 0, tailLift: 0, headBob: 0, headYaw: 0, headYawPhase: 0,
+  tailSway: 0, tailLift: 0, tailLiftFreq: 2, headBob: 0, headYaw: 0, headYawPhase: 0,
+  // A legless body on `bodyPath`: `pathAmp` (fraction of body length) and `pathWaves`
+  // shape the curve, `pathTravel` is how many wavelengths run down it per cycle (1 for
+  // a slither, 0 for a resting S), `pathSway` rocks its phase back and forth.
+  pathAmp: 0, pathWaves: 1, pathTravel: 0, pathSway: 0,
   // Wings and forelimbs, on a rig whose map names them. Each is a MIRRORED PAIR
   // taking one amplitude, because an animator thinks "beat the wings", not
   // "roll the left one +0.6 and the right one -0.6". The map's `side` carries
   // the sign, so a spec never has to know which way round the rig is built.
   // `wingTuck` is pose.mjs's `tuck`: a roll about forward after the sweep.
-  wingSpread: 0, wingSweep: 0, wingTuck: 0, wingBeat: 0, wingTwist: 0, wingFreq: 1,
+  // `wingLevel` 0..1 swings each wing from its bind elevation toward horizontal before
+  // the spread, so a moth bound with its wings raised in a V flies with them flat.
+  wingSpread: 0, wingSweep: 0, wingTuck: 0, wingBeat: 0, wingTwist: 0, wingFreq: 1, wingLevel: 0,
   armPitch: 0, armSpread: 0, armSwing: 0,
   // A jointed arm (see arm.mjs) takes its carriage at the shoulder and elbow
   // instead of along the chain, and swings against the leg on its own side:
@@ -445,6 +485,9 @@ const DEFAULTS = {
   // the foot toes-down about the lateral axis once the leg is placed. This is
   // what hangs the legs under a flying animal with its claws pointed down.
   legHold: {},
+  // Airborne legs swinging loose fore and aft, a fraction of wheelbase, at the wingbeat
+  // and each leg a quarter cycle behind the last.
+  legDangle: 0,
 }
 
 const NO_HOLD = { fore: 0, lat: 0, lift: 0, pitch: 0 }
@@ -533,7 +576,7 @@ export function solveClip(rigFile, map, rawSpec) {
     // sway at the stride rate.
     const bob = Math.cos(TAU * u * spec.bobFreq + spec.bobPhase) * spec.bodyBob * map.height - spec.crouch * map.height
     const sway = Math.sin(TAU * u) * spec.bodySway * map.height
-    const body = add(scale(up, bob), scale(lat, sway))
+    let body = add(scale(up, bob), scale(lat, sway))
     pose.setOffset(body)
 
     // Spine, neck and tail: FK sinusoids phase-locked to the gait. Each joint in
@@ -553,8 +596,13 @@ export function solveClip(rigFile, map, rawSpec) {
     wave(spine, spec.spineRoll, fwd, 2, 0.3)
     // Back flexion: negligible at a walk, and the whole engine of a gallop.
     wave(spine, spec.spineFlex, lat, 1, 0.25, spec.spineFlexPhase)
+    if (spec.pathAmp) {
+      const phase = spec.pathTravel * u + spec.pathSway * Math.sin(TAU * u)
+      body = add(body, scale(lat, bodyPath(pose, skel, root, tail, map.frame, { amp: spec.pathAmp, waves: spec.pathWaves, phase })))
+      pose.setOffset(body)
+    }
     wave(tail, spec.tailSway, up, 1, spec.tailLag, Math.PI)
-    wave(tail, spec.tailLift, lat, 2, 0.6)
+    wave(tail, spec.tailLift, lat, spec.tailLiftFreq, 0.6)
     for (const h of heads) {
       wave(h.chain, spec.headBob, lat, 2, 0.5)
       wave(h.chain, spec.headYaw, up, 1, 0.5, spec.headYawPhase)
@@ -566,6 +614,10 @@ export function solveClip(rigFile, map, rawSpec) {
     // where a real wing's thrust comes from. Arms swing in antiphase instead of
     // mirrored -- that is a phase offset, not a sign flip.
     for (const w of wings) {
+      if (spec.wingLevel) {
+        const v = sub(pose.pos(w.chain.at(-1)), pose.pos(w.chain[0]))
+        bend(pose, w.chain, fwd, -Math.atan2(dot(v, up), Math.abs(dot(v, lat))) * spec.wingLevel * w.side)
+      }
       bend(pose, w.chain, fwd, spec.wingSpread * w.side)
       bend(pose, w.chain, up, spec.wingSweep * w.side)
       bend(pose, w.chain, fwd, spec.wingTuck * w.side)
@@ -590,17 +642,18 @@ export function solveClip(rigFile, map, rawSpec) {
     // Legs last: they reach a world-space target, so everything that moves a
     // shoulder has to already be in place before the IK runs.
     const feet = []
-    for (const leg of legs) {
+    legs.forEach((leg, k) => {
       const f = footAt(wrap01(u + leg.phase), { stride, duty: spec.duty, stepHeight, toeOff: spec.toeOff })
       const hold = spec.legHold[leg.id] ?? NO_HOLD
+      const dangle = spec.legDangle * Math.sin(TAU * (u * spec.wingFreq - k / 4)) * map.wheelbase
       const target = pivotOnToe(leg, add(add(add(
         spec.airborne ? add(leg.restFoot, body) : leg.restFoot,
-        scale(fwd, f.fore + (hold.fore ?? 0) * map.wheelbase)),
+        scale(fwd, f.fore + (hold.fore ?? 0) * map.wheelbase + dangle)),
         scale(lat, (hold.lat ?? 0) * map.wheelbase)),
         scale(up, f.lift + (hold.lift ?? 0) * map.height)), f.pitch, lat)
       solveLimb(pose, leg, target, { ...spec.limits, pitch: f.pitch + (hold.pitch ?? 0), pitchAxis: lat })
       feet.push({ id: leg.id, target, planted: f.planted && !spec.airborne, actual: pose.pos(leg.foot), contact: contactOf(pose, leg) })
-    }
+    })
 
     for (const [j, q] of pose.posed()) {
       if (!tracks.has(j)) tracks.set(j, [])

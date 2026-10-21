@@ -1,7 +1,9 @@
 {
   "id": "ironhide",
   "plan": "quadruped",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "frame": {
     "yaw": 89.5,
     "shift": [
@@ -206,6 +208,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -225,7 +229,7 @@
   "extraClips": {
     "eat-down": {
       "kind": "pose",
-      "note": "Lift scaled to 0.75 of the library so the body clears the ground under the short legs.",
+      "note": "Deeper graze than the library scale: head pitch 2.1 and spine 0.29 with lift -0.018, the most the short legs allow without IK faults.",
       "loops": false,
       "chainsTo": "eat-loop",
       "samples": 20,
@@ -243,13 +247,13 @@
           "t": 0.45,
           "pose": {
             "root": {
-              "lift": -0.009
+              "lift": -0.0072
             },
             "spine": {
-              "pitch": 0.1
+              "pitch": 0.103
             },
             "head": {
-              "pitch": 0.95
+              "pitch": 1.482
             },
             "tail": {
               "pitch": 0.12
@@ -260,13 +264,13 @@
           "t": 0.85,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.35
+              "pitch": 2.106
             },
             "tail": {
               "pitch": 0.14
@@ -277,7 +281,7 @@
     },
     "eat-loop": {
       "kind": "pose",
-      "note": "Lift scaled to 0.75 of the library so the body clears the ground under the short legs.",
+      "note": "Deeper graze than the library scale: head pitch 2.1 and spine 0.29 with lift -0.018, the most the short legs allow without IK faults.",
       "chainsTo": "eat-up",
       "samples": 44,
       "duration": 3.6,
@@ -286,13 +290,13 @@
           "t": 0,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.35
+              "pitch": 2.106
             },
             "tail": {
               "pitch": 0.14
@@ -303,13 +307,13 @@
           "t": 0.3,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.42,
+              "pitch": 2.215,
               "yaw": 0.05,
               "roll": 0.03
             },
@@ -322,13 +326,13 @@
           "t": 0.6,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.31,
+              "pitch": 2.044,
               "yaw": -0.05,
               "roll": -0.03
             },
@@ -341,13 +345,13 @@
           "t": 0.9,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.42,
+              "pitch": 2.215,
               "yaw": 0.05,
               "roll": 0.03
             },
@@ -360,13 +364,13 @@
           "t": 1.2,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.31,
+              "pitch": 2.044,
               "yaw": -0.05,
               "roll": -0.03
             },
@@ -379,14 +383,14 @@
           "t": 1.5,
           "pose": {
             "root": {
-              "lift": -0.015,
+              "lift": -0.0124,
               "fore": -0.02
             },
             "spine": {
-              "pitch": 0.18
+              "pitch": 0.184
             },
             "head": {
-              "pitch": 0.92,
+              "pitch": 1.435,
               "yaw": -0.02
             },
             "tail": {
@@ -398,13 +402,13 @@
           "t": 1.95,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.38
+              "pitch": 2.153
             },
             "tail": {
               "pitch": 0.14
@@ -415,13 +419,13 @@
           "t": 2.25,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.42,
+              "pitch": 2.215,
               "yaw": 0.05,
               "roll": 0.03
             },
@@ -434,13 +438,13 @@
           "t": 2.55,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.31,
+              "pitch": 2.044,
               "yaw": -0.05,
               "roll": -0.03
             },
@@ -453,13 +457,13 @@
           "t": 2.85,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.42,
+              "pitch": 2.215,
               "yaw": 0.05,
               "roll": 0.03
             },
@@ -472,13 +476,13 @@
           "t": 3.15,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.31,
+              "pitch": 2.044,
               "yaw": -0.05,
               "roll": -0.03
             },
@@ -491,13 +495,13 @@
           "t": 3.6,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.35
+              "pitch": 2.106
             },
             "tail": {
               "pitch": 0.14
@@ -508,7 +512,7 @@
     },
     "eat-up": {
       "kind": "pose",
-      "note": "Lift scaled to 0.75 of the library so the body clears the ground under the short legs.",
+      "note": "Deeper graze than the library scale: head pitch 2.1 and spine 0.29 with lift -0.018, the most the short legs allow without IK faults.",
       "loops": false,
       "samples": 18,
       "duration": 0.7,
@@ -517,13 +521,13 @@
           "t": 0,
           "pose": {
             "root": {
-              "lift": -0.022
+              "lift": -0.018
             },
             "spine": {
-              "pitch": 0.28
+              "pitch": 0.286
             },
             "head": {
-              "pitch": 1.35
+              "pitch": 2.106
             },
             "tail": {
               "pitch": 0.14
@@ -534,13 +538,13 @@
           "t": 0.35,
           "pose": {
             "root": {
-              "lift": -0.011
+              "lift": -0.0092
             },
             "spine": {
-              "pitch": 0.12
+              "pitch": 0.122
             },
             "head": {
-              "pitch": 0.45
+              "pitch": 0.702
             },
             "tail": {
               "pitch": 0.14

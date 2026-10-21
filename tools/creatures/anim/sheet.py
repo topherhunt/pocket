@@ -24,12 +24,14 @@ import numpy as np
 from mathutils import Vector
 
 VIEWS = {
-    # name: (along-lateral, along-forward) weights for where the camera sits;
-    # lateral is the creature's left, so "side" shows its left flank
-    "side": (1.0, 0.0),
-    "right": (-1.0, 0.0),
-    "front": (0.0, 1.0),
-    "quarter": (0.82, 0.57),
+    # name: (along-lateral, along-forward, up) weights for where the camera sits;
+    # lateral is the creature's left, so "side" shows its left flank. "top" leans a
+    # hair behind straight down, which a Y-up track cannot aim at, so forward is up.
+    "side": (1.0, 0.0, 0.0),
+    "right": (-1.0, 0.0, 0.0),
+    "front": (0.0, 1.0, 0.0),
+    "quarter": (0.82, 0.57, 0.0),
+    "top": (0.0, -0.02, 1.0),
 }
 
 
@@ -175,8 +177,8 @@ def main():
     # glTF is Y-up and the importer rotates it: glTF (x, y, z) -> Blender (x, -z, y).
     fwd = Vector((fwd_x, -fwd_z, 0)).normalized()
     lat = Vector((-fwd.y, fwd.x, 0))
-    wl, wf = VIEWS[view]
-    direction = (lat * wl + fwd * wf).normalized()
+    wl, wf, wu = VIEWS[view]
+    direction = (lat * wl + fwd * wf + Vector((0, 0, wu))).normalized()
 
     lo, hi = evaluated_bounds()
     centre = (lo + hi) / 2

@@ -182,9 +182,11 @@
   ],
   "clips": [
     "idle",
-    "sleep",
+    "peck",
+    "sleep-in",
+    "sleep-idle",
     "attack",
-    "wyvern/fly",
+    "fly",
     "flinch"
   ]
 }

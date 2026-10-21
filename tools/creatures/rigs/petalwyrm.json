@@ -6,7 +6,7 @@
       "name": "Hips",
       "parent": null,
       "at": [
-        0.0,
+        0,
         0.42,
         0
       ]
@@ -79,7 +79,7 @@
       "name": "Thigh.L",
       "parent": "Hips",
       "at": [
-        0.0,
+        0,
         0.4,
         -0.1
       ],
@@ -237,6 +237,8 @@
     "alert",
     "eat",
     "fly",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

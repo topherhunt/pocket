@@ -2,36 +2,208 @@
   "id": "chitter",
   "plan": "wyvern",
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.05, 0.34, 0] },
-    { "name": "Chest", "parent": "Hips", "at": [0.12, 0.5, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.22, 0.62, 0] },
-    { "name": "Head", "parent": "Neck", "at": [0.3, 0.72, 0], "tip": [0.42, 0.7, 0] },
-    { "name": "Tail1", "parent": "Hips", "at": [-0.2, 0.3, 0] },
-    { "name": "Tail2", "parent": "Tail1", "at": [-0.38, 0.17, 0], "tip": [-0.46, 0.07, 0] },
-    { "name": "Arm1.L", "parent": "Chest", "at": [0.15, 0.55, -0.2], "mirror": true },
-    { "name": "Arm2.L", "parent": "Arm1.L", "at": [0.2, 0.38, -0.32], "mirror": true },
-    { "name": "Paw.L", "parent": "Arm2.L", "at": [0.22, 0.22, -0.42], "tip": [0.22, 0.17, -0.45], "mirror": true },
-    { "name": "Thigh.L", "parent": "Hips", "at": [0.0, 0.3, -0.12], "mirror": true },
-    { "name": "Shin.L", "parent": "Thigh.L", "at": [0.12, 0.14, -0.15], "mirror": true },
-    { "name": "Foot.L", "parent": "Shin.L", "at": [0.18, 0.04, -0.17], "tip": [0.28, 0.02, -0.17], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.05,
+        0.34,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0.12,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.22,
+        0.62,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.3,
+        0.72,
+        0
+      ],
+      "tip": [
+        0.42,
+        0.7,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.2,
+        0.3,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.38,
+        0.17,
+        0
+      ],
+      "tip": [
+        -0.46,
+        0.07,
+        0
+      ]
+    },
+    {
+      "name": "Arm1.L",
+      "parent": "Chest",
+      "at": [
+        0.15,
+        0.55,
+        -0.2
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Arm2.L",
+      "parent": "Arm1.L",
+      "at": [
+        0.2,
+        0.38,
+        -0.32
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Paw.L",
+      "parent": "Arm2.L",
+      "at": [
+        0.22,
+        0.22,
+        -0.42
+      ],
+      "tip": [
+        0.22,
+        0.17,
+        -0.45
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Thigh.L",
+      "parent": "Hips",
+      "at": [
+        0,
+        0.3,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Shin.L",
+      "parent": "Thigh.L",
+      "at": [
+        0.12,
+        0.14,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Foot.L",
+      "parent": "Shin.L",
+      "at": [
+        0.18,
+        0.04,
+        -0.17
+      ],
+      "tip": [
+        0.28,
+        0.02,
+        -0.17
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Chest"],
-  "head": ["Neck", "Head"],
-  "tail": ["Tail1", "Tail2"],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
   "legs": [
-    { "id": "hindLeft", "chain": ["Thigh.L", "Shin.L", "Foot.L"], "mirror": "hindRight" }
+    {
+      "id": "hindLeft",
+      "chain": [
+        "Thigh.L",
+        "Shin.L",
+        "Foot.L"
+      ],
+      "mirror": "hindRight"
+    }
   ],
   "arms": [
-    { "id": "armLeft", "side": 1, "chain": ["Arm1.L", "Arm2.L", "Paw.L"], "mirror": "armRight" }
+    {
+      "id": "armLeft",
+      "side": 1,
+      "chain": [
+        "Arm1.L",
+        "Arm2.L",
+        "Paw.L"
+      ],
+      "mirror": "armRight"
+    }
   ],
-  "clips": ["idle", "walk", "run", "alert", "eat", "attack", "flinch"],
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "alert",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "clipTweaks": {
-    "walk": { "stride": 0.18, "crouch": 0.06 },
-    "run": { "stride": 0.18, "crouch": 0.06 },
-    "attack": { "scale": { "root": 0.7 } }
+    "walk": {
+      "stride": 0.18,
+      "crouch": 0.06
+    },
+    "run": {
+      "stride": 0.18,
+      "crouch": 0.06
+    },
+    "attack": {
+      "scale": {
+        "root": 0.7
+      }
+    }
   },
   "frame": {
     "yaw": 90,
-    "shift": [-0.0009, 0.476, 0.0013]
+    "shift": [
+      -0.0009,
+      0.476,
+      0.0013
+    ]
   }
 }

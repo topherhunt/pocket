@@ -106,7 +106,9 @@
   "clips": [
     "idle",
     "slither",
-    "strike",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

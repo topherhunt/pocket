@@ -2,25 +2,133 @@
   "id": "glintshoal",
   "plan": "fish",
   "joints": [
-    { "name": "Gills", "parent": null, "at": [0.2, 0.28, 0] },
-    { "name": "Snout", "parent": "Gills", "at": [0.38, 0.28, 0], "tip": [0.5, 0.27, 0] },
-    { "name": "Body1", "parent": "Gills", "at": [0.03, 0.28, 0] },
-    { "name": "Body2", "parent": "Body1", "at": [-0.12, 0.26, 0] },
-    { "name": "Body3", "parent": "Body2", "at": [-0.24, 0.26, 0] },
-    { "name": "Tail1", "parent": "Body3", "at": [-0.33, 0.26, 0] },
-    { "name": "TailFin", "parent": "Tail1", "at": [-0.4, 0.26, 0], "tip": [-0.49, 0.26, 0] },
-    { "name": "PecFin.L", "parent": "Gills", "at": [0.2, 0.22, -0.04], "tip": [0.12, 0.2, -0.13], "mirror": true }
+    {
+      "name": "Gills",
+      "parent": null,
+      "at": [
+        0.2,
+        0.28,
+        0
+      ]
+    },
+    {
+      "name": "Snout",
+      "parent": "Gills",
+      "at": [
+        0.38,
+        0.28,
+        0
+      ],
+      "tip": [
+        0.5,
+        0.27,
+        0
+      ]
+    },
+    {
+      "name": "Body1",
+      "parent": "Gills",
+      "at": [
+        0.03,
+        0.28,
+        0
+      ]
+    },
+    {
+      "name": "Body2",
+      "parent": "Body1",
+      "at": [
+        -0.12,
+        0.26,
+        0
+      ]
+    },
+    {
+      "name": "Body3",
+      "parent": "Body2",
+      "at": [
+        -0.24,
+        0.26,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Body3",
+      "at": [
+        -0.33,
+        0.26,
+        0
+      ]
+    },
+    {
+      "name": "TailFin",
+      "parent": "Tail1",
+      "at": [
+        -0.4,
+        0.26,
+        0
+      ],
+      "tip": [
+        -0.49,
+        0.26,
+        0
+      ]
+    },
+    {
+      "name": "PecFin.L",
+      "parent": "Gills",
+      "at": [
+        0.2,
+        0.22,
+        -0.04
+      ],
+      "tip": [
+        0.12,
+        0.2,
+        -0.13
+      ],
+      "mirror": true
+    }
   ],
-  "clips": ["idle", "swim", "dart", "attack", "flinch"],
+  "clips": [
+    "idle",
+    "swim",
+    "dart",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "frame": {
     "yaw": 89.5,
-    "shift": [0.0002, 0.2753, 0.0029]
+    "shift": [
+      0.0002,
+      0.2753,
+      0.0029
+    ]
   },
   "spine": [],
-  "head": ["Snout"],
-  "tail": ["Body1", "Body2", "Body3", "Tail1", "TailFin"],
+  "head": [
+    "Snout"
+  ],
+  "tail": [
+    "Body1",
+    "Body2",
+    "Body3",
+    "Tail1",
+    "TailFin"
+  ],
   "legs": [],
   "wings": [
-    { "id": "finLeft", "side": 1, "chain": ["PecFin.L"], "mirror": "finRight" }
+    {
+      "id": "finLeft",
+      "side": 1,
+      "chain": [
+        "PecFin.L"
+      ],
+      "mirror": "finRight"
+    }
   ]
 }

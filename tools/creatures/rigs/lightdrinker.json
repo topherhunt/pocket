@@ -1,7 +1,9 @@
 {
   "id": "lightdrinker",
   "plan": "quadruped",
-  "styles": { "attack": "stomp" },
+  "styles": {
+    "attack": "stomp"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -164,6 +166,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

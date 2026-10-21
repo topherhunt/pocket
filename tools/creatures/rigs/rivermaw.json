@@ -208,8 +208,12 @@
     "idle",
     "walk",
     "alert",
-    "lie",
     "run",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -255,7 +259,12 @@
     }
   ],
   "clipTweaks": {
-    "attack": { "scale": { "root": 0.4, "spine": 0.4 } },
+    "attack": {
+      "scale": {
+        "root": 0.4,
+        "spine": 0.4
+      }
+    },
     "walk": {
       "stride": 0.08,
       "crouch": 0.06
@@ -266,10 +275,12 @@
     }
   },
   "extraClips": {
-    "lie": {
+    "sleep-in": {
       "kind": "pose",
-      "note": "Lying down at rivermaw scale: snowcub's lie with root lifts and foot offsets scaled to a 0.25 m hip, so the belly meets the ground. No root pitch and the hind feet stay where they stand, because the right hind leg is nearly straight and the left splays sideways. The front paws lift before they fold under, or the toe digs in.",
-      "samples": 52,
+      "loops": false,
+      "chainsTo": "sleep-idle",
+      "note": "Lying down at rivermaw scale: snowcub's lie with root lifts and foot offsets scaled to a 0.25 m hip, so the belly meets the ground. No root pitch and the hind feet stay where they stand, because the right hind leg is nearly straight and the left splays sideways. The front paws lift before they fold under, or the toe digs in. One way into sleep-idle; played backwards to get up.",
+      "samples": 29,
       "limits": {
         "hipLimit": 1.6,
         "fold": 2.9,
@@ -277,7 +288,7 @@
       },
       "keys": [
         {
-          "t": 0.0,
+          "t": 0,
           "pose": {
             "tail": {
               "pitch": 0.9
@@ -380,9 +391,21 @@
               }
             }
           }
-        },
+        }
+      ]
+    },
+    "sleep-idle": {
+      "kind": "pose",
+      "note": "Asleep at sleep-in's last pose, breathing slowly; tuned with it so the two cut together.",
+      "samples": 36,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
         {
-          "t": 3.6,
+          "t": 0,
           "pose": {
             "root": {
               "lift": -0.096
@@ -422,67 +445,82 @@
           }
         },
         {
-          "t": 4.5,
+          "t": 1.8,
           "pose": {
             "root": {
-              "lift": -0.036
+              "lift": -0.088
+            },
+            "spine": {
+              "pitch": 0.02
             },
             "head": {
-              "pitch": 0.25
+              "pitch": 0.2
             },
             "tail": {
-              "pitch": 1.1
+              "pitch": 1.5,
+              "yaw": 0.7
             },
             "legs": {
               "frontLeft": {
                 "under": 1,
-                "fore": -0.057,
-                "lift": 0.028
+                "fore": -0.103,
+                "lift": 0.006
               },
               "frontRight": {
                 "under": 1,
-                "fore": -0.057,
-                "lift": 0.028
+                "fore": -0.103,
+                "lift": 0.006
               },
               "hindLeft": {
-                "fore": 0,
-                "lift": 0.011,
-                "ground": 0.3
+                "fore": 0.03,
+                "lat": 0.02,
+                "ground": 1
               },
               "hindRight": {
-                "fore": 0,
-                "lift": 0.011,
-                "ground": 0.3
+                "fore": 0.03,
+                "lat": -0.02,
+                "ground": 1
               }
             }
           }
         },
         {
-          "t": 4.95,
+          "t": 3.6,
           "pose": {
             "root": {
-              "lift": -0.011
+              "lift": -0.096
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
             },
             "tail": {
-              "pitch": 0.95
+              "pitch": 1.5,
+              "yaw": 0.7
             },
             "legs": {
               "frontLeft": {
-                "under": 0.1,
-                "lift": 0.017
+                "under": 1,
+                "fore": -0.103,
+                "lift": 0.006
               },
               "frontRight": {
-                "under": 0.1,
-                "lift": 0.017
+                "under": 1,
+                "fore": -0.103,
+                "lift": 0.006
+              },
+              "hindLeft": {
+                "fore": 0.03,
+                "lat": 0.02,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.03,
+                "lat": -0.02,
+                "ground": 1
               }
-            }
-          }
-        },
-        {
-          "t": 5.2,
-          "pose": {
-            "tail": {
-              "pitch": 0.9
             }
           }
         }

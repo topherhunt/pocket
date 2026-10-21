@@ -1,0 +1,90 @@
+{
+  "kind": "pose",
+  "loops": false,
+  "chainsTo": "sleep-idle",
+  "note": "Settles belly to the ground: the legs splay out sideways and the body sinks between them, the head drooping onto the ground ahead. One way and ends at sleep-idle's first pose; the game plays it backwards to get up.",
+  "samples": 21,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.6,
+      "pose": {
+        "root": {
+          "lift": -0.14
+        },
+        "head": {
+          "pitch": 0.08
+        },
+        "legs": {
+          "leg1Left": {
+            "fore": 0.024,
+            "lat": 0.036
+          },
+          "leg1Right": {
+            "fore": 0.024,
+            "lat": -0.036
+          },
+          "leg2Left": {
+            "lat": 0.048
+          },
+          "leg2Right": {
+            "lat": -0.048
+          },
+          "leg3Left": {
+            "fore": -0.024,
+            "lat": 0.036
+          },
+          "leg3Right": {
+            "fore": -0.024,
+            "lat": -0.036
+          }
+        }
+      }
+    },
+    {
+      "t": 1.3,
+      "pose": {
+        "root": {
+          "lift": -0.32
+        },
+        "head": {
+          "pitch": 0.18
+        },
+        "wings": {
+          "spread": -0.1
+        },
+        "legs": {
+          "leg1Left": {
+            "fore": 0.04,
+            "lat": 0.06
+          },
+          "leg1Right": {
+            "fore": 0.04,
+            "lat": -0.06
+          },
+          "leg2Left": {
+            "lat": 0.08
+          },
+          "leg2Right": {
+            "lat": -0.08
+          },
+          "leg3Left": {
+            "fore": -0.04,
+            "lat": 0.06
+          },
+          "leg3Right": {
+            "fore": -0.04,
+            "lat": -0.06
+          }
+        }
+      }
+    }
+  ]
+}

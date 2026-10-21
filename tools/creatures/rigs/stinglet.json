@@ -1,7 +1,9 @@
 {
   "id": "stinglet",
   "plan": "spider",
-  "styles": { "attack": "sting" },
+  "styles": {
+    "attack": "sting"
+  },
   "frame": {
     "yaw": 90,
     "shift": [
@@ -296,15 +298,19 @@
     "walk",
     "run",
     "alert",
-    "rest",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
   "extraClips": {
-    "rest": {
+    "sleep-in": {
       "kind": "pose",
-      "note": "Stinglet settles with its 0.22 m hip dropped to about 8 cm: feet drawn in, chelicerae folded, tail curled over the back. Library lift scaled down from the spider rig.",
-      "samples": 72,
+      "loops": false,
+      "chainsTo": "sleep-idle",
+      "note": "Stinglet settles with its 0.22 m hip dropped to about 8 cm: feet drawn in, chelicerae folded, tail curled over the back. Library lift scaled down from the spider rig. One way into sleep-idle; played backwards to get up.",
+      "samples": 19,
       "limits": {
         "fold": 2.6
       },
@@ -370,9 +376,19 @@
               }
             }
           }
-        },
+        }
+      ]
+    },
+    "sleep-idle": {
+      "kind": "pose",
+      "note": "Asleep at sleep-in's last pose, breathing slowly; tuned with it so the two cut together.",
+      "samples": 36,
+      "limits": {
+        "fold": 2.6
+      },
+      "keys": [
         {
-          "t": 4,
+          "t": 0,
           "pose": {
             "root": {
               "lift": -0.14
@@ -426,10 +442,110 @@
           }
         },
         {
-          "t": 5.2,
+          "t": 1.8,
           "pose": {
-            "tail": {
+            "root": {
+              "lift": -0.132
+            },
+            "spine": {
+              "pitch": 0.07
+            },
+            "head": {
               "pitch": 0.1
+            },
+            "tail": {
+              "pitch": -0.1
+            },
+            "arms": {
+              "pitch": 0.3
+            },
+            "legs": {
+              "leg1Left": {
+                "fore": -0.12,
+                "lat": -0.02
+              },
+              "leg1Right": {
+                "fore": -0.12,
+                "lat": 0.02
+              },
+              "leg2Left": {
+                "fore": -0.08,
+                "lat": -0.08
+              },
+              "leg2Right": {
+                "fore": -0.08,
+                "lat": 0.08
+              },
+              "leg3Left": {
+                "fore": 0,
+                "lat": -0.12
+              },
+              "leg3Right": {
+                "fore": 0,
+                "lat": 0.12
+              },
+              "leg4Left": {
+                "fore": 0.1,
+                "lat": -0.06
+              },
+              "leg4Right": {
+                "fore": 0.1,
+                "lat": 0.06
+              }
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.14
+            },
+            "spine": {
+              "pitch": 0.1
+            },
+            "head": {
+              "pitch": 0.1
+            },
+            "tail": {
+              "pitch": -0.1
+            },
+            "arms": {
+              "pitch": 0.3
+            },
+            "legs": {
+              "leg1Left": {
+                "fore": -0.12,
+                "lat": -0.02
+              },
+              "leg1Right": {
+                "fore": -0.12,
+                "lat": 0.02
+              },
+              "leg2Left": {
+                "fore": -0.08,
+                "lat": -0.08
+              },
+              "leg2Right": {
+                "fore": -0.08,
+                "lat": 0.08
+              },
+              "leg3Left": {
+                "fore": 0,
+                "lat": -0.12
+              },
+              "leg3Right": {
+                "fore": 0,
+                "lat": 0.12
+              },
+              "leg4Left": {
+                "fore": 0.1,
+                "lat": -0.06
+              },
+              "leg4Right": {
+                "fore": 0.1,
+                "lat": 0.06
+              }
             }
           }
         }

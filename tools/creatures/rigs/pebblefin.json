@@ -95,6 +95,9 @@
     "idle",
     "swim",
     "dart",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

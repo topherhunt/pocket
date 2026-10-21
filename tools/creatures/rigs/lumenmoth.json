@@ -70,7 +70,7 @@
       "name": "WingUpper.L",
       "parent": "Chest",
       "at": [
-        0.0,
+        0,
         0.48,
         -0.07
       ],
@@ -80,7 +80,7 @@
       "name": "WingMid.L",
       "parent": "WingUpper.L",
       "at": [
-        0.0,
+        0,
         0.6,
         -0.27
       ],
@@ -90,12 +90,12 @@
       "name": "WingTip.L",
       "parent": "WingMid.L",
       "at": [
-        0.0,
+        0,
         0.7,
         -0.4
       ],
       "tip": [
-        0.0,
+        0,
         0.76,
         -0.48
       ],
@@ -160,12 +160,12 @@
       "name": "L2Foot.L",
       "parent": "L2Knee.L",
       "at": [
-        0.0,
+        0,
         0.03,
         -0.28
       ],
       "tip": [
-        0.0,
+        0,
         0,
         -0.3
       ],
@@ -210,8 +210,10 @@
   "clips": [
     "idle",
     "walk",
-    "flyer/hover",
     "flyer/fly",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -280,6 +282,25 @@
     "walk": {
       "stride": 0.08,
       "crouch": 0.05
+    },
+    "fly": {
+      "legDangle": 0.15
     }
-  }
+  },
+  "rigid": [
+    {
+      "bone": "Head",
+      "min": [
+        0.12,
+        0.48,
+        -0.21
+      ],
+      "max": [
+        0.21,
+        0.76,
+        0.21
+      ],
+      "soft": 0.03
+    }
+  ]
 }

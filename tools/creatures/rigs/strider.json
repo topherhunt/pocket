@@ -105,7 +105,7 @@
       "name": "Arm1.L",
       "parent": "Chest",
       "at": [
-        0.0,
+        0,
         0.72,
         -0.2
       ],
@@ -142,6 +142,9 @@
     "walk",
     "run",
     "alert",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

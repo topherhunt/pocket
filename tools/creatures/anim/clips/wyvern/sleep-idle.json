@@ -1,0 +1,122 @@
+{
+  "kind": "pose",
+  "note": "Asleep at sleep-in's last pose, looping: slow breathing lifts the chest and arches the back once per 3.6s. Every key keeps sleep-in's limits so the two cut together, and the creature can lie here indefinitely.",
+  "samples": 36,
+  "limits": {
+    "hipLimit": 1.6,
+    "fold": 2.4
+  },
+  "keys": [
+    {
+      "t": 0,
+      "pose": {
+        "root": {
+          "lift": -0.36,
+          "fore": -0.03
+        },
+        "spine": {
+          "pitch": -0.2
+        },
+        "head": {
+          "pitch": 0.28
+        },
+        "tail": {
+          "pitch": 0.28,
+          "yaw": 0.22
+        },
+        "wings": {
+          "spread": -0.42,
+          "sweep": 0.34
+        },
+        "arms": {
+          "pitch": 0.26,
+          "spread": 0.16
+        },
+        "legs": {
+          "hindLeft": {
+            "fore": 0.132,
+            "lat": 0.066
+          },
+          "hindRight": {
+            "fore": 0.132,
+            "lat": -0.066
+          }
+        }
+      }
+    },
+    {
+      "t": 1.8,
+      "pose": {
+        "root": {
+          "lift": -0.352,
+          "fore": -0.03
+        },
+        "spine": {
+          "pitch": -0.24
+        },
+        "head": {
+          "pitch": 0.28
+        },
+        "tail": {
+          "pitch": 0.28,
+          "yaw": 0.22
+        },
+        "wings": {
+          "spread": -0.42,
+          "sweep": 0.34
+        },
+        "arms": {
+          "pitch": 0.26,
+          "spread": 0.16
+        },
+        "legs": {
+          "hindLeft": {
+            "fore": 0.132,
+            "lat": 0.066
+          },
+          "hindRight": {
+            "fore": 0.132,
+            "lat": -0.066
+          }
+        }
+      }
+    },
+    {
+      "t": 3.6,
+      "pose": {
+        "root": {
+          "lift": -0.36,
+          "fore": -0.03
+        },
+        "spine": {
+          "pitch": -0.2
+        },
+        "head": {
+          "pitch": 0.28
+        },
+        "tail": {
+          "pitch": 0.28,
+          "yaw": 0.22
+        },
+        "wings": {
+          "spread": -0.42,
+          "sweep": 0.34
+        },
+        "arms": {
+          "pitch": 0.26,
+          "spread": 0.16
+        },
+        "legs": {
+          "hindLeft": {
+            "fore": 0.132,
+            "lat": 0.066
+          },
+          "hindRight": {
+            "fore": 0.132,
+            "lat": -0.066
+          }
+        }
+      }
+    }
+  ]
+}

@@ -106,7 +106,7 @@
       ],
       "tip": [
         0.22,
-        0.0,
+        0,
         -0.09
       ],
       "mirror": true
@@ -151,7 +151,7 @@
       ],
       "tip": [
         -0.07,
-        0.0,
+        0,
         -0.17
       ],
       "mirror": true
@@ -197,6 +197,11 @@
     "bound",
     "hop",
     "alert",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

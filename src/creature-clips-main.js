@@ -92,8 +92,8 @@ async function load(row) {
   const center = box.getCenter(new THREE.Vector3()), radius = box.getSize(new THREE.Vector3()).length() / 2
   row.scene = new THREE.Scene()
   row.scene.background = new THREE.Color(0x737a83)
-  row.scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.6))
-  const sun = new THREE.DirectionalLight(0xffffff, 2)
+  row.scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 3.2))
+  const sun = new THREE.DirectionalLight(0xffffff, 4)
   sun.position.set(2, 3, 2)
   row.scene.add(sun, object)
   row.camera = new THREE.PerspectiveCamera(30, 1, radius / 100, radius * 20)

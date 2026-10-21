@@ -1,7 +1,9 @@
 {
   "id": "sunscarab",
   "plan": "insect",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -164,6 +166,8 @@
     "walk",
     "run",
     "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

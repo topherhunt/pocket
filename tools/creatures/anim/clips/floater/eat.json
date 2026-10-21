@@ -1,0 +1,22 @@
+{
+  "note": "Feeding: the trailing parts draw up and in under the body, curling round whatever they caught, while the body pulses quickly to hold height.",
+  "duration": 2,
+  "samples": 40,
+  "airborne": true,
+  "stride": 0,
+  "duty": 1,
+  "stepHeight": 0,
+  "toeOff": 0,
+  "crouch": 0,
+  "bodyBob": 0.02,
+  "bobFreq": 2,
+  "bodySway": 0.01,
+  "spineRoll": 0.06,
+  "tailSway": 0.2,
+  "tailLift": 0.35,
+  "tailLag": 1,
+  "headBob": 0.04,
+  "wingBeat": 0.4,
+  "wingFreq": 2,
+  "tailPitch": -0.4
+}

@@ -136,8 +136,12 @@
   "clips": [
     "idle",
     "sit",
-    "lie",
     "alert",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -159,7 +163,7 @@
       },
       "keys": [
         {
-          "t": 0.0,
+          "t": 0,
           "pose": {
             "tail": {
               "pitch": 0.9

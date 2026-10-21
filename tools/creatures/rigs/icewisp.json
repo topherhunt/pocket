@@ -96,6 +96,9 @@
   "clips": [
     "drift",
     "pulse",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -128,5 +131,8 @@
       ],
       "mirror": "frillRight"
     }
-  ]
+  ],
+  "styles": {
+    "attack": "grab"
+  }
 }

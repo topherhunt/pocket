@@ -1,7 +1,7 @@
 // Holds the playtest sim (design/pocket/systems/playtest-sim.md) to the roster and the rules, and plays the
 // combat-taming brief's Done-when headless: encounter, battle, taming or fleeing, Respect changing, an egg hatched.
 //
-//   node scripts/check-pocket-play.mjs
+//   node scripts/check-pocket-play.mjs     (journeys walk the baked island: npm run bake:v3)
 
 import { readFileSync } from 'node:fs'
 
@@ -14,6 +14,7 @@ import { START } from '../src/pocket/respect.js'
 import { FORMS, MOVES, fighter } from '../src/pocket/sim/forest.js'
 import { journey } from '../src/pocket/sim/journey.js'
 import { playOut } from '../src/pocket/sim/policy.js'
+import { islandPlaces } from './lib/island-places.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -95,18 +96,19 @@ for (let i = 0; i < 400; i++) {
 }
 check(ended === 400, 'the policy ends 400 mixed fights', threw)
 
-// --- journeys keep their invariants
+// --- journeys on the island keep their invariants
+const { places } = await islandPlaces()
 for (const style of ['tamer', 'noble', 'ruthless']) {
   const bad = []
   for (let seed = 1; seed <= 8; seed++) {
-    const r = journey({ seed, days: 30, style })
+    const r = journey({ seed, days: 30, style, places })
     const e = r.eggs
     if (r.creatures.some((c) => c.respect < 0 || c.respect > 100)) bad.push(`${seed}: Respect out of range`)
     if (r.creatures.length > r.slots) bad.push(`${seed}: ${r.creatures.length} creatures in ${r.slots} slots`)
     if (e.hatched + e.swapped + e.kept + e.failed > e.left || e.left > e.found) bad.push(`${seed}: egg counts`)
     if (r.won + r.fled + r.blackouts > r.fights || r.tamed > r.tameTries) bad.push(`${seed}: fight counts`)
     if (style === 'ruthless' && r.tameTries > 0) bad.push(`${seed}: a ruthless player tried to tame`)
-    if (JSON.stringify(journey({ seed, days: 30, style }).creatures) !== JSON.stringify(r.creatures)) bad.push(`${seed}: not deterministic`)
+    if (JSON.stringify(journey({ seed, days: 30, style, places }).creatures) !== JSON.stringify(r.creatures)) bad.push(`${seed}: not deterministic`)
   }
   check(bad.length === 0, `8 ${style} journeys of 30 days keep their invariants`, bad.join('; '))
 }

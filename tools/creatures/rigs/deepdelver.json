@@ -1,7 +1,9 @@
 {
   "id": "deepdelver",
   "plan": "quadruped",
-  "styles": { "attack": "maul" },
+  "styles": {
+    "attack": "slash"
+  },
   "frame": {
     "yaw": 90,
     "shift": [
@@ -178,6 +180,11 @@
     "walk",
     "dig",
     "alert",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

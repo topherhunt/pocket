@@ -1,46 +1,321 @@
 {
   "id": "shardreaper",
   "plan": "insect",
-  "styles": { "attack": "scythe" },
+  "styles": {
+    "attack": "scythe"
+  },
   "arms": [
-    { "id": "scythe1Left", "side": 1, "chain": ["Scythe1Upper.L", "Scythe1Elbow.L", "Scythe1Blade.L"], "mirror": "scythe1Right" },
-    { "id": "scythe2Left", "side": 1, "chain": ["Scythe2Upper.L", "Scythe2Elbow.L", "Scythe2Blade.L"], "mirror": "scythe2Right" }
+    {
+      "id": "scythe1Left",
+      "side": 1,
+      "chain": [
+        "Scythe1Upper.L",
+        "Scythe1Elbow.L",
+        "Scythe1Blade.L"
+      ],
+      "mirror": "scythe1Right"
+    },
+    {
+      "id": "scythe2Left",
+      "side": 1,
+      "chain": [
+        "Scythe2Upper.L",
+        "Scythe2Elbow.L",
+        "Scythe2Blade.L"
+      ],
+      "mirror": "scythe2Right"
+    }
   ],
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.1, 0.4, 0] },
-    { "name": "Back", "parent": "Hips", "at": [0.05, 0.46, 0] },
-    { "name": "Chest", "parent": "Back", "at": [0.14, 0.52, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.22, 0.62, 0] },
-    { "name": "Head", "parent": "Neck", "at": [0.29, 0.68, 0], "tip": [0.37, 0.66, 0] },
-    { "name": "Tail1", "parent": "Hips", "at": [-0.22, 0.32, 0] },
-    { "name": "Tail2", "parent": "Tail1", "at": [-0.34, 0.26, 0], "tip": [-0.4, 0.22, 0] },
-    { "name": "L1Upper.L", "parent": "Chest", "at": [0.12, 0.42, -0.14], "mirror": true },
-    { "name": "L1Knee.L", "parent": "L1Upper.L", "at": [0.17, 0.2, -0.2], "mirror": true },
-    { "name": "L1Foot.L", "parent": "L1Knee.L", "at": [0.2, 0.02, -0.23], "tip": [0.23, 0, -0.235], "mirror": true },
-    { "name": "L2Upper.L", "parent": "Chest", "at": [0.02, 0.36, -0.14], "mirror": true },
-    { "name": "L2Knee.L", "parent": "L2Upper.L", "at": [0.06, 0.22, -0.25], "mirror": true },
-    { "name": "L2Foot.L", "parent": "L2Knee.L", "at": [0.13, 0.07, -0.18], "tip": [0.15, 0.02, -0.16], "mirror": true },
-    { "name": "L3Upper.L", "parent": "Hips", "at": [-0.1, 0.36, -0.14], "mirror": true },
-    { "name": "L3Knee.L", "parent": "L3Upper.L", "at": [-0.02, 0.22, -0.3], "mirror": true },
-    { "name": "L3Foot.L", "parent": "L3Knee.L", "at": [0.03, 0.07, -0.31], "tip": [0.06, 0, -0.32], "mirror": true },
-    { "name": "Scythe1Upper.L", "parent": "Chest", "at": [0.16, 0.55, -0.15], "mirror": true },
-    { "name": "Scythe1Elbow.L", "parent": "Scythe1Upper.L", "at": [0.17, 0.56, -0.27], "mirror": true },
-    { "name": "Scythe1Blade.L", "parent": "Scythe1Elbow.L", "at": [0.17, 0.4, -0.45], "tip": [0.17, 0.32, -0.48], "mirror": true },
-    { "name": "Scythe2Upper.L", "parent": "Chest", "at": [0.12, 0.5, -0.15], "mirror": true },
-    { "name": "Scythe2Elbow.L", "parent": "Scythe2Upper.L", "at": [0.13, 0.38, -0.25], "mirror": true },
-    { "name": "Scythe2Blade.L", "parent": "Scythe2Elbow.L", "at": [0.17, 0.25, -0.29], "tip": [0.17, 0.2, -0.3], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.1,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Back",
+      "parent": "Hips",
+      "at": [
+        0.05,
+        0.46,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Back",
+      "at": [
+        0.14,
+        0.52,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.22,
+        0.62,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.29,
+        0.68,
+        0
+      ],
+      "tip": [
+        0.37,
+        0.66,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.22,
+        0.32,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.34,
+        0.26,
+        0
+      ],
+      "tip": [
+        -0.4,
+        0.22,
+        0
+      ]
+    },
+    {
+      "name": "L1Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.08,
+        0.4,
+        -0.14
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Knee.L",
+      "parent": "L1Upper.L",
+      "at": [
+        0.12,
+        0.21,
+        -0.22
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Foot.L",
+      "parent": "L1Knee.L",
+      "at": [
+        0.17,
+        0.04,
+        -0.2
+      ],
+      "tip": [
+        0.23,
+        0,
+        -0.235
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Upper.L",
+      "parent": "Hips",
+      "at": [
+        -0.1,
+        0.36,
+        -0.14
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Knee.L",
+      "parent": "L2Upper.L",
+      "at": [
+        -0.02,
+        0.22,
+        -0.3
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Foot.L",
+      "parent": "L2Knee.L",
+      "at": [
+        0.03,
+        0.07,
+        -0.31
+      ],
+      "tip": [
+        0.06,
+        0,
+        -0.32
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Scythe1Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.16,
+        0.55,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Scythe1Elbow.L",
+      "parent": "Scythe1Upper.L",
+      "at": [
+        0.17,
+        0.56,
+        -0.27
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Scythe1Blade.L",
+      "parent": "Scythe1Elbow.L",
+      "at": [
+        0.17,
+        0.4,
+        -0.45
+      ],
+      "tip": [
+        0.17,
+        0.32,
+        -0.48
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Scythe2Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.12,
+        0.5,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Scythe2Elbow.L",
+      "parent": "Scythe2Upper.L",
+      "at": [
+        0.13,
+        0.38,
+        -0.25
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Scythe2Blade.L",
+      "parent": "Scythe2Elbow.L",
+      "at": [
+        0.17,
+        0.25,
+        -0.29
+      ],
+      "tip": [
+        0.17,
+        0.2,
+        -0.3
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Back", "Chest"],
-  "head": ["Neck", "Head"],
-  "tail": ["Tail1", "Tail2"],
+  "spine": [
+    "Hips",
+    "Back",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
   "legs": [
-    { "id": "leg1Left", "chain": ["L1Upper.L", "L1Knee.L", "L1Foot.L"], "mirror": "leg1Right" },
-    { "id": "leg2Left", "chain": ["L2Upper.L", "L2Knee.L", "L2Foot.L"], "mirror": "leg2Right" },
-    { "id": "leg3Left", "chain": ["L3Upper.L", "L3Knee.L", "L3Foot.L"], "mirror": "leg3Right" }
+    {
+      "id": "leg1Left",
+      "chain": [
+        "L1Upper.L",
+        "L1Knee.L",
+        "L1Foot.L"
+      ],
+      "mirror": "leg1Right"
+    },
+    {
+      "id": "leg2Left",
+      "chain": [
+        "L2Upper.L",
+        "L2Knee.L",
+        "L2Foot.L"
+      ],
+      "mirror": "leg2Right"
+    }
   ],
-  "clips": ["idle", "walk", "run", "quadruped/alert", "attack", "flinch"],
+  "clips": [
+    "idle",
+    "walk",
+    "run",
+    "quadruped/alert",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "frame": {
     "yaw": 90,
-    "shift": [0.003, 0.4418, 0.0007]
+    "shift": [
+      0.003,
+      0.4418,
+      0.0007
+    ]
+  },
+  "clipTweaks": {
+    "walk": {
+      "phases": {
+        "leg2Left": 0,
+        "leg1Left": 0.25,
+        "leg2Right": 0.5,
+        "leg1Right": 0.75
+      },
+      "stride": 0.4,
+      "stepHeight": 0.18,
+      "duty": 0.7,
+      "armSwing": 0.12,
+      "bodySway": 0.015
+    },
+    "run": {
+      "phases": {
+        "leg2Left": 0,
+        "leg1Left": 0.25,
+        "leg2Right": 0.5,
+        "leg1Right": 0.75
+      },
+      "stride": 0.35,
+      "stepHeight": 0.2
+    }
   }
 }

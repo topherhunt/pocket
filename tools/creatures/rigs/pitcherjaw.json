@@ -209,11 +209,18 @@
     "idle",
     "walk",
     "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
   "clipTweaks": {
-    "flinch": { "scale": { "root": 0.7, "legs": 0.7 } },
+    "flinch": {
+      "scale": {
+        "root": 0.7,
+        "legs": 0.7
+      }
+    },
     "walk": {
       "stride": 0.08,
       "crouch": 0.06

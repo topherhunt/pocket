@@ -2,39 +2,259 @@
   "id": "foxmoth",
   "plan": "insect",
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.18, 0.3, 0] },
-    { "name": "Chest", "parent": "Hips", "at": [0.08, 0.36, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.18, 0.4, 0] },
-    { "name": "Head", "parent": "Neck", "at": [0.27, 0.4, 0], "tip": [0.36, 0.38, 0] },
-    { "name": "WingUpper.L", "parent": "Chest", "at": [0.0, 0.42, -0.12], "mirror": true },
-    { "name": "WingMid.L", "parent": "WingUpper.L", "at": [-0.2, 0.42, -0.4], "mirror": true },
-    { "name": "WingTip.L", "parent": "WingMid.L", "at": [-0.28, 0.3, -0.5], "tip": [-0.3, 0.25, -0.5], "mirror": true },
-    { "name": "L1Upper.L", "parent": "Chest", "at": [0.2, 0.25, -0.12], "mirror": true },
-    { "name": "L1Knee.L", "parent": "L1Upper.L", "at": [0.3, 0.15, -0.25], "mirror": true },
-    { "name": "L1Foot.L", "parent": "L1Knee.L", "at": [0.3, 0.01, -0.32], "tip": [0.32, 0, -0.34], "mirror": true },
-    { "name": "L2Upper.L", "parent": "Chest", "at": [0.06, 0.25, -0.1], "mirror": true },
-    { "name": "L2Knee.L", "parent": "L2Upper.L", "at": [0.08, 0.12, -0.15], "mirror": true },
-    { "name": "L2Foot.L", "parent": "L2Knee.L", "at": [0.05, 0.01, -0.14], "tip": [0.02, 0, -0.15], "mirror": true },
-    { "name": "L3Upper.L", "parent": "Hips", "at": [-0.15, 0.22, -0.1], "mirror": true },
-    { "name": "L3Knee.L", "parent": "L3Upper.L", "at": [-0.2, 0.12, -0.2], "mirror": true },
-    { "name": "L3Foot.L", "parent": "L3Knee.L", "at": [-0.26, 0.01, -0.17], "tip": [-0.28, 0, -0.19], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.18,
+        0.3,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0.08,
+        0.36,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.18,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.27,
+        0.4,
+        0
+      ],
+      "tip": [
+        0.36,
+        0.38,
+        0
+      ]
+    },
+    {
+      "name": "WingUpper.L",
+      "parent": "Chest",
+      "at": [
+        0,
+        0.42,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "WingMid.L",
+      "parent": "WingUpper.L",
+      "at": [
+        -0.2,
+        0.42,
+        -0.4
+      ],
+      "mirror": true
+    },
+    {
+      "name": "WingTip.L",
+      "parent": "WingMid.L",
+      "at": [
+        -0.28,
+        0.3,
+        -0.5
+      ],
+      "tip": [
+        -0.3,
+        0.25,
+        -0.5
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.2,
+        0.25,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Knee.L",
+      "parent": "L1Upper.L",
+      "at": [
+        0.3,
+        0.15,
+        -0.25
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L1Foot.L",
+      "parent": "L1Knee.L",
+      "at": [
+        0.3,
+        0.01,
+        -0.32
+      ],
+      "tip": [
+        0.32,
+        0,
+        -0.34
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Upper.L",
+      "parent": "Chest",
+      "at": [
+        0.06,
+        0.25,
+        -0.1
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Knee.L",
+      "parent": "L2Upper.L",
+      "at": [
+        0.08,
+        0.12,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L2Foot.L",
+      "parent": "L2Knee.L",
+      "at": [
+        0.05,
+        0.01,
+        -0.14
+      ],
+      "tip": [
+        0.02,
+        0,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L3Upper.L",
+      "parent": "Hips",
+      "at": [
+        -0.15,
+        0.22,
+        -0.1
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L3Knee.L",
+      "parent": "L3Upper.L",
+      "at": [
+        -0.2,
+        0.12,
+        -0.2
+      ],
+      "mirror": true
+    },
+    {
+      "name": "L3Foot.L",
+      "parent": "L3Knee.L",
+      "at": [
+        -0.26,
+        0.01,
+        -0.17
+      ],
+      "tip": [
+        -0.28,
+        0,
+        -0.19
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Chest"],
-  "head": ["Neck", "Head"],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
   "legs": [
-    { "id": "leg1Left", "chain": ["L1Upper.L", "L1Knee.L", "L1Foot.L"], "mirror": "leg1Right" },
-    { "id": "leg2Left", "chain": ["L2Upper.L", "L2Knee.L", "L2Foot.L"], "mirror": "leg2Right" },
-    { "id": "leg3Left", "chain": ["L3Upper.L", "L3Knee.L", "L3Foot.L"], "mirror": "leg3Right" }
+    {
+      "id": "leg1Left",
+      "chain": [
+        "L1Upper.L",
+        "L1Knee.L",
+        "L1Foot.L"
+      ],
+      "mirror": "leg1Right"
+    },
+    {
+      "id": "leg2Left",
+      "chain": [
+        "L2Upper.L",
+        "L2Knee.L",
+        "L2Foot.L"
+      ],
+      "mirror": "leg2Right"
+    },
+    {
+      "id": "leg3Left",
+      "chain": [
+        "L3Upper.L",
+        "L3Knee.L",
+        "L3Foot.L"
+      ],
+      "mirror": "leg3Right"
+    }
   ],
   "wings": [
-    { "id": "wingLeft", "side": 1, "chain": ["WingUpper.L", "WingMid.L", "WingTip.L"], "mirror": "wingRight" }
+    {
+      "id": "wingLeft",
+      "side": 1,
+      "chain": [
+        "WingUpper.L",
+        "WingMid.L",
+        "WingTip.L"
+      ],
+      "mirror": "wingRight"
+    }
   ],
-  "clips": ["idle", "walk", "eat", "flyer/hover", "flyer/fly", "attack", "flinch"],
+  "clips": [
+    "idle",
+    "walk",
+    "eat",
+    "flyer/fly",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "clipTweaks": {
-    "walk": { "stride": 0.08, "crouch": 0.05 }
+    "walk": {
+      "stride": 0.08,
+      "crouch": 0.05
+    }
   },
   "frame": {
     "yaw": 0,
-    "shift": [0.0012, 0.3196, -0.0019]
+    "shift": [
+      0.0012,
+      0.3196,
+      -0.0019
+    ]
   }
 }

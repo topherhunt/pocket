@@ -1,7 +1,9 @@
 {
   "id": "dromling",
   "plan": "quadruped",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -163,7 +165,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
-    "lie",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

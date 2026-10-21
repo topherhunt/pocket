@@ -2,7 +2,16 @@
   "id": "cinderhound",
   "plan": "quadruped",
   "faceYaw": -15,
-  "extraHeads": [{ "chain": ["AltNeck", "AltNeck2", "AltHead"], "faceYaw": -75 }],
+  "extraHeads": [
+    {
+      "chain": [
+        "AltNeck",
+        "AltNeck2",
+        "AltHead"
+      ],
+      "faceYaw": -75
+    }
+  ],
   "joints": [
     {
       "name": "Hips",
@@ -204,6 +213,11 @@
     "walk",
     "alert",
     "run",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

@@ -186,6 +186,8 @@
     "alert",
     "eat",
     "sit",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -194,6 +196,10 @@
       "stride": 0.18,
       "crouch": 0.06
     },
-    "attack": { "scale": { "root": 0.45 } }
+    "attack": {
+      "scale": {
+        "root": 0.45
+      }
+    }
   }
 }

@@ -1,7 +1,9 @@
 {
   "id": "geodlet",
   "plan": "quadruped",
-  "styles": { "attack": "stomp" },
+  "styles": {
+    "attack": "stomp"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -144,6 +146,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -188,9 +192,24 @@
     }
   ],
   "clipTweaks": {
-    "eat-down": { "scale": { "root": 0.7, "spine": 0.7 } },
-    "eat-loop": { "scale": { "root": 0.7, "spine": 0.7 } },
-    "eat-up": { "scale": { "root": 0.7, "spine": 0.7 } },
+    "eat-down": {
+      "scale": {
+        "root": 0.7,
+        "spine": 0.7
+      }
+    },
+    "eat-loop": {
+      "scale": {
+        "root": 0.7,
+        "spine": 0.7
+      }
+    },
+    "eat-up": {
+      "scale": {
+        "root": 0.7,
+        "spine": 0.7
+      }
+    },
     "walk": {
       "stride": 0.06,
       "crouch": 0.05

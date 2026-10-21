@@ -367,7 +367,9 @@
     "idle",
     "walk",
     "alert",
-    "rest",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
@@ -428,5 +430,11 @@
       "mirror": "leg4Right"
     }
   ],
-  "clipTweaks": { "attack": { "scale": { "root": 0.6 } } }
+  "clipTweaks": {
+    "attack": {
+      "scale": {
+        "root": 0.6
+      }
+    }
+  }
 }

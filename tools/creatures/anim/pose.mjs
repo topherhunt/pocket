@@ -18,6 +18,10 @@
  *   spine  pitch, yaw, roll   radians, spread along the chain
  *   head   pitch, yaw, roll   radians, spread along the neck
  *   tail   pitch, yaw, curl   radians, spread along the tail
+ *          wave, phase        with the spec's `bodyPath: true`, a legless body laid on
+ *                             gait.mjs's `bodyPath` S of amplitude `wave` (fraction of
+ *                             body length) instead of its bind coil; `waves` on the
+ *                             spec sets how many S bends fit along it
  *   wings  spread, sweep      radians, mirrored across the pair
  *          tuck               radians, turned about forward AFTER the sweep: rolls a
  *                             wing swept back flat against the flank, which
@@ -55,10 +59,10 @@
  */
 
 import { add, dot, loadSkeleton, qAxisAngle, qMul, qRotate, scale, sub } from './skeleton.mjs'
-import { armsOf, bend, bendHeads, contactOf, faceForward, headsOf, limbSetup, pairsOf, poser, seed, solveLimb } from './gait.mjs'
+import { armsOf, bend, bendHeads, bodyPath, contactOf, faceForward, headsOf, limbSetup, pairsOf, poser, seed, solveLimb } from './gait.mjs'
 import { ARM_HANDLES, poseArm } from './arm.mjs'
 
-const ZERO = { lift: 0, fore: 0, lat: 0, pitch: 0, yaw: 0, roll: 0, curl: 0 }
+const ZERO = { lift: 0, fore: 0, lat: 0, pitch: 0, yaw: 0, roll: 0, curl: 0, wave: 0, phase: 0 }
 
 /** Ease between keys. Linear interpolation of a body shape reads as robotic. */
 const smooth = (u) => u * u * (3 - 2 * u)
@@ -165,6 +169,10 @@ export function poseClip(rigFile, map, rawSpec) {
     bendHeads(pose, heads, lat, at(t, 'head', 'pitch'))
     bendHeads(pose, heads, up, at(t, 'head', 'yaw'))
     bendHeads(pose, heads, fwd, at(t, 'head', 'roll'))
+    if (spec.bodyPath) {
+      const shift = bodyPath(pose, skel, root, tail, map.frame, { amp: at(t, 'tail', 'wave'), waves: spec.waves ?? 1, phase: at(t, 'tail', 'phase') })
+      pose.setOffset(add(offset, scale(lat, shift)))
+    }
     bend(pose, tail, lat, at(t, 'tail', 'pitch') + at(t, 'tail', 'curl'))
     bend(pose, tail, up, at(t, 'tail', 'yaw'))
     // Mirrored pairs: one number opens or sweeps both, the map's `side` negating

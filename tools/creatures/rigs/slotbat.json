@@ -188,6 +188,9 @@
     "wyvern/fly",
     "wyvern/sit",
     "wyvern/alert",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

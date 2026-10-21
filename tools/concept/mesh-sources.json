@@ -55,7 +55,7 @@
     },
     {
       "id": "foxmoth",
-      "prompt": "A 0.4 m fluffy moth with the round face of a fox kit, soft orange fur and stubby feathered antennae.",
+      "prompt": "A 0.4 m fluffy moth with the angular face of a fox kit, a long pointed muzzle with a black nose and two tall pointed ears, soft orange fur, broad rust-and-cream wings held open flat and stubby feathered antennae, seen in three-quarter side view so the fox muzzle shows in profile.",
       "model": "black-forest-labs/flux-3-image"
     },
     {
@@ -181,7 +181,7 @@
     },
     {
       "id": "cinderbog",
-      "prompt": "A 2 m black newt whose back is a crust of peat glowing with embers in its cracks, its skin wet and glossy.",
+      "prompt": "A 2 m black newt whose back is a crust of dark peat split by wide, brilliant orange-yellow glowing cracks like cooling lava, the glow bright and saturated against the black, its skin wet and glossy.",
       "model": "black-forest-labs/flux-3-image"
     },
     {
@@ -190,7 +190,8 @@
     },
     {
       "id": "coilet",
-      "prompt": "A 0.6 m bright green legless snake hatchling with leaf-shaped scales and a tiny flower bud on its head."
+      "prompt": "A 0.6 m bright green legless snake hatchling with leaf-shaped scales and a single tiny closed flower bud on top of its head, its long slender solid body stretched out nearly straight along the ground, never coiled or looped, the tail tapering to a point.",
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "vinecoil",
@@ -199,7 +200,8 @@
     },
     {
       "id": "greatcoil",
-      "prompt": "A colossal 25 m legless serpent overgrown with moss and vines, a hood of giant orchid petals, a mane of hanging roots and amber eyes, its long body laid out in a loose S-curve."
+      "prompt": "A colossal 25 m legless serpent overgrown with moss and short vines, a hood of giant orchid petals and amber eyes, its very long thick body stretched out along the ground in one shallow S-curve, never coiled, looped or crossing itself, the tail tapering to a point.",
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "dapplekit",

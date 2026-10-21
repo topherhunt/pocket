@@ -1,7 +1,9 @@
 {
   "id": "quartzling",
   "plan": "quadruped",
-  "styles": { "attack": "stomp" },
+  "styles": {
+    "attack": "stomp"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -130,7 +132,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
-    "lie",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

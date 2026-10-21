@@ -318,12 +318,18 @@
     "walk",
     "run",
     "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
   "clipTweaks": {
-    "eat": { "scale": { "root": 0.3, "spine": 0.3 } },
-    "attack": { "scale": { "root": 0.2, "spine": 0.2 } },
+    "attack": {
+      "scale": {
+        "root": 0.2,
+        "spine": 0.2
+      }
+    },
     "walk": {
       "stride": 0.05,
       "crouch": 0.09
@@ -331,6 +337,17 @@
     "run": {
       "stride": 0.07,
       "crouch": 0.1
+    },
+    "eat": {
+      "scale": {
+        "root": 0.3,
+        "spine": 2,
+        "head": 1.6
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.8
+      }
     }
   }
 }

@@ -1,0 +1,151 @@
+{
+  "kind": "pose",
+  "note": "Battle pounce, in place (`styles: { attack: \"pounce\" }`): every leg coils as the body drops low, then it springs up and forward off them with the front pair reaching far out ahead, every foot briefly leaving the ground, lands on its rest spots and bites. The world closes the distance; the root ends where it began.",
+  "samples": 44,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.3,
+      "pose": {
+        "root": {
+          "lift": -0.28,
+          "fore": -0.08,
+          "pitch": -0.08
+        },
+        "spine": {
+          "pitch": -0.05
+        },
+        "head": {
+          "pitch": -0.1
+        },
+        "arms": {
+          "pitch": -0.3,
+          "spread": 0.3
+        }
+      }
+    },
+    {
+      "t": 0.4,
+      "pose": {
+        "root": {
+          "lift": -0.3,
+          "fore": -0.1,
+          "pitch": -0.1
+        },
+        "spine": {
+          "pitch": -0.05
+        },
+        "head": {
+          "pitch": -0.12
+        },
+        "arms": {
+          "pitch": -0.35,
+          "spread": 0.35
+        }
+      }
+    },
+    {
+      "t": 0.52,
+      "pose": {
+        "root": {
+          "lift": 0.14,
+          "fore": 0.18,
+          "pitch": -0.25
+        },
+        "spine": {
+          "pitch": -0.15
+        },
+        "head": {
+          "pitch": -0.2
+        },
+        "arms": {
+          "pitch": -0.8,
+          "spread": 0.6
+        },
+        "legs": {
+          "all": {
+            "lift": 0.08
+          },
+          "leg1Left": {
+            "lift": 0.45,
+            "fore": 0.3
+          },
+          "leg1Right": {
+            "lift": 0.45,
+            "fore": 0.3
+          },
+          "leg2Left": {
+            "lift": 0.15,
+            "fore": 0.12
+          },
+          "leg2Right": {
+            "lift": 0.15,
+            "fore": 0.12
+          }
+        }
+      }
+    },
+    {
+      "t": 0.64,
+      "pose": {
+        "root": {
+          "lift": -0.12,
+          "fore": 0.1,
+          "pitch": 0.1
+        },
+        "spine": {
+          "pitch": 0.1
+        },
+        "head": {
+          "pitch": 0.45
+        },
+        "arms": {
+          "pitch": 0.25,
+          "spread": 0
+        }
+      }
+    },
+    {
+      "t": 0.76,
+      "pose": {
+        "root": {
+          "lift": -0.11,
+          "fore": 0.08,
+          "pitch": 0.08
+        },
+        "head": {
+          "pitch": 0.4,
+          "yaw": 0.2,
+          "roll": 0.2
+        },
+        "arms": {
+          "pitch": 0.15,
+          "spread": 0.1
+        }
+      }
+    },
+    {
+      "t": 1,
+      "pose": {
+        "root": {
+          "lift": -0.04,
+          "fore": -0.02
+        },
+        "head": {
+          "pitch": 0.05
+        }
+      }
+    },
+    {
+      "t": 1.3,
+      "pose": {}
+    }
+  ]
+}

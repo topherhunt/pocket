@@ -1,5 +1,5 @@
 {
-  "note": "For any legless crawler: a serpent, a worm, a slug. The rig roots at the back of the head and names the whole body as `tail`, so the tail wave is the body wave and its lag runs head to tail, the way a slither's wave travels. At rest the body breathes a slow shallow S and the head tastes the air.",
+  "note": "For any legless crawler: a serpent, a worm, a slug. The rig roots at the back of the head and names the whole body as `tail`. At rest the body lies stretched out on a shallow S (bodyPath, which also uncoils a mesh bound in a coil) that rocks a little as it breathes, and the head tastes the air.",
   "duration": 3.6,
   "samples": 36,
   "stride": 0,
@@ -8,8 +8,9 @@
   "toeOff": 0,
   "crouch": 0,
   "bodyBob": 0.004,
-  "tailSway": 0.35,
-  "tailLag": 0.5,
+  "pathAmp": 0.06,
+  "pathWaves": 1,
+  "pathSway": 0.04,
   "headPitch": -0.1,
   "headBob": 0.06,
   "headYaw": 0.2

@@ -82,7 +82,7 @@
       ],
       "tip": [
         0.42,
-        0.0,
+        0,
         -0.25
       ],
       "mirror": true
@@ -127,7 +127,7 @@
       ],
       "tip": [
         -0.46,
-        0.0,
+        0,
         -0.32
       ],
       "mirror": true
@@ -167,22 +167,32 @@
     "idle",
     "walk",
     "alert",
-    "lie",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],
   "clipTweaks": {
-    "attack": { "scale": { "root": 0.35 } },
+    "attack": {
+      "scale": {
+        "root": 0.35
+      }
+    },
     "walk": {
       "stride": 0.15,
       "crouch": 0.08
     }
   },
   "extraClips": {
-    "lie": {
+    "sleep-in": {
       "kind": "pose",
-      "note": "Flipper-legged seal pup folding down onto its belly: lift scaled to its short hips, forelimbs tucked under, hind flippers folded out to each side.",
-      "samples": 52,
+      "loops": false,
+      "chainsTo": "sleep-idle",
+      "note": "Flipper-legged seal pup folding down onto its belly: lift scaled to its short hips, forelimbs tucked under, hind flippers folded out to each side. One way into sleep-idle; played backwards to get up.",
+      "samples": 29,
       "limits": {
         "hipLimit": 1.6,
         "fold": 2.9,
@@ -190,7 +200,7 @@
       },
       "keys": [
         {
-          "t": 0.0,
+          "t": 0,
           "pose": {
             "tail": {
               "pitch": 0.9
@@ -273,9 +283,21 @@
               }
             }
           }
-        },
+        }
+      ]
+    },
+    "sleep-idle": {
+      "kind": "pose",
+      "note": "Asleep at sleep-in's last pose, breathing slowly; tuned with it so the two cut together.",
+      "samples": 36,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
         {
-          "t": 3.6,
+          "t": 0,
           "pose": {
             "root": {
               "lift": -0.14
@@ -315,47 +337,82 @@
           }
         },
         {
-          "t": 4.5,
+          "t": 1.8,
           "pose": {
             "root": {
-              "lift": -0.06,
-              "pitch": 0.15
+              "lift": -0.132
+            },
+            "spine": {
+              "pitch": 0.02
             },
             "head": {
-              "pitch": 0.25
+              "pitch": 0.2
             },
             "tail": {
-              "pitch": 1.1
+              "pitch": 1.5,
+              "yaw": 0.7
             },
             "legs": {
               "frontLeft": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.18,
+                "lift": 0.01
               },
               "frontRight": {
                 "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
+                "fore": -0.18,
+                "lift": 0.01
               },
               "hindLeft": {
-                "fore": 0.08,
-                "lift": 0.02,
-                "ground": 0.3
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
               },
               "hindRight": {
-                "fore": 0.08,
-                "lift": 0.02,
-                "ground": 0.3
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
               }
             }
           }
         },
         {
-          "t": 5.2,
+          "t": 3.6,
           "pose": {
+            "root": {
+              "lift": -0.14
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
             "tail": {
-              "pitch": 0.9
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
             }
           }
         }

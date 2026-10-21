@@ -1,7 +1,9 @@
 {
   "id": "whiteout",
   "plan": "quadruped",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "joints": [
     {
       "name": "Hips",
@@ -106,7 +108,7 @@
       ],
       "tip": [
         0.17,
-        0.0,
+        0,
         -0.1
       ],
       "mirror": true
@@ -151,7 +153,7 @@
       ],
       "tip": [
         -0.24,
-        0.0,
+        0,
         -0.1
       ],
       "mirror": true
@@ -197,6 +199,11 @@
     "trot",
     "run",
     "alert",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

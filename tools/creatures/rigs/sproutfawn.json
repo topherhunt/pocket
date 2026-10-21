@@ -1,7 +1,9 @@
 {
   "id": "sproutfawn",
   "plan": "quadruped",
-  "styles": { "attack": "ram" },
+  "styles": {
+    "attack": "ram"
+  },
   "faceYaw": -38,
   "frame": {
     "yaw": 96,
@@ -122,7 +124,7 @@
       ],
       "tip": [
         0.15,
-        0.0,
+        0,
         -0.075
       ]
     },
@@ -154,7 +156,7 @@
       ],
       "tip": [
         0.19,
-        0.0,
+        0,
         0.08
       ]
     },
@@ -195,7 +197,7 @@
       ],
       "tip": [
         -0.26,
-        0.0,
+        0,
         -0.15
       ]
     },
@@ -236,7 +238,7 @@
       ],
       "tip": [
         -0.17,
-        0.0,
+        0,
         0.09
       ]
     }
@@ -285,7 +287,8 @@
     "eat-down",
     "eat-loop",
     "eat-up",
-    "lie",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ]

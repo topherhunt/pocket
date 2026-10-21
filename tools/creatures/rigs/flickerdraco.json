@@ -79,7 +79,7 @@
       "name": "Thigh.L",
       "parent": "Hips",
       "at": [
-        0.0,
+        0,
         0.3,
         -0.1
       ],
@@ -235,6 +235,9 @@
     "wyvern/fly",
     "wyvern/sit",
     "wyvern/lie",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
     "attack",
     "flinch"
   ],

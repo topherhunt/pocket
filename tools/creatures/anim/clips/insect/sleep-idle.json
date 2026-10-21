@@ -1,0 +1,128 @@
+{
+  "kind": "pose",
+  "note": "Asleep at sleep-in's last pose, looping: slow breathing lifts the chest and arches the back once per 3.6s. Every key keeps sleep-in's limits so the two cut together, and the creature can lie here indefinitely.",
+  "samples": 36,
+  "crouch": 0.02,
+  "limits": {
+    "fold": 2.6
+  },
+  "keys": [
+    {
+      "t": 0,
+      "pose": {
+        "root": {
+          "lift": -0.32
+        },
+        "head": {
+          "pitch": 0.18
+        },
+        "wings": {
+          "spread": -0.1
+        },
+        "legs": {
+          "leg1Left": {
+            "fore": 0.04,
+            "lat": 0.06
+          },
+          "leg1Right": {
+            "fore": 0.04,
+            "lat": -0.06
+          },
+          "leg2Left": {
+            "lat": 0.08
+          },
+          "leg2Right": {
+            "lat": -0.08
+          },
+          "leg3Left": {
+            "fore": -0.04,
+            "lat": 0.06
+          },
+          "leg3Right": {
+            "fore": -0.04,
+            "lat": -0.06
+          }
+        }
+      }
+    },
+    {
+      "t": 1.8,
+      "pose": {
+        "root": {
+          "lift": -0.314
+        },
+        "head": {
+          "pitch": 0.18
+        },
+        "wings": {
+          "spread": -0.1
+        },
+        "legs": {
+          "leg1Left": {
+            "fore": 0.04,
+            "lat": 0.06
+          },
+          "leg1Right": {
+            "fore": 0.04,
+            "lat": -0.06
+          },
+          "leg2Left": {
+            "lat": 0.08
+          },
+          "leg2Right": {
+            "lat": -0.08
+          },
+          "leg3Left": {
+            "fore": -0.04,
+            "lat": 0.06
+          },
+          "leg3Right": {
+            "fore": -0.04,
+            "lat": -0.06
+          }
+        },
+        "spine": {
+          "pitch": -0.03
+        }
+      }
+    },
+    {
+      "t": 3.6,
+      "pose": {
+        "root": {
+          "lift": -0.32
+        },
+        "head": {
+          "pitch": 0.18
+        },
+        "wings": {
+          "spread": -0.1
+        },
+        "legs": {
+          "leg1Left": {
+            "fore": 0.04,
+            "lat": 0.06
+          },
+          "leg1Right": {
+            "fore": 0.04,
+            "lat": -0.06
+          },
+          "leg2Left": {
+            "lat": 0.08
+          },
+          "leg2Right": {
+            "lat": -0.08
+          },
+          "leg3Left": {
+            "fore": -0.04,
+            "lat": 0.06
+          },
+          "leg3Right": {
+            "fore": -0.04,
+            "lat": -0.06
+          }
+        }
+      }
+    }
+  ]
+}

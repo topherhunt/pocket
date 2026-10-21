@@ -1,0 +1,47 @@
+{
+  "kind": "pose",
+  "loops": false,
+  "chainsTo": "sleep-idle",
+  "note": "Settles down out of the air, the wings giving one last spread and then folding back along the body, the head drooping. One way and ends at sleep-idle's first pose; the game plays it backwards to get up.",
+  "samples": 26,
+  "keys": [
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.8,
+      "pose": {
+        "root": {
+          "lift": -0.1,
+          "pitch": -0.1
+        },
+        "tail": {
+          "pitch": 0.15
+        },
+        "wings": {
+          "spread": 0.3,
+          "sweep": 0.2
+        }
+      }
+    },
+    {
+      "t": 1.6,
+      "pose": {
+        "root": {
+          "lift": -0.18
+        },
+        "head": {
+          "pitch": 0.2
+        },
+        "tail": {
+          "pitch": 0.25
+        },
+        "wings": {
+          "spread": -0.35,
+          "sweep": 0.8
+        }
+      }
+    }
+  ]
+}

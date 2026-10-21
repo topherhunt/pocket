@@ -1,15 +1,16 @@
 {
-  "note": "Lateral undulation in place: a full travelling wave down the body (tailLag times the body's joint count should come to about one cycle, so a 6-joint body wants ~1.0). The head yaws against the wave's first bend so it holds its heading while the body swings behind it.",
-  "duration": 1.4,
+  "note": "Lateral undulation in place: the body lies on bodyPath's sideways sine and one wavelength runs down it per cycle, so every point of the body follows the same track, the way a snake's body flows through the bends its head made. pathAmp is the S's half-width as a fraction of body length; the head yaws against the curve so it holds its heading.",
+  "duration": 1.2,
   "samples": 32,
   "stride": 0,
   "duty": 1,
   "stepHeight": 0,
   "toeOff": 0,
   "crouch": 0,
-  "tailSway": 1.6,
-  "tailLag": 1.0,
+  "pathAmp": 0.1,
+  "pathWaves": 1.2,
+  "pathTravel": 1,
   "headPitch": -0.06,
-  "headYaw": 0.3,
+  "headYaw": 0.25,
   "headYawPhase": 3.1416
 }

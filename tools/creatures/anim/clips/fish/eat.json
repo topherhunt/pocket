@@ -1,0 +1,111 @@
+{
+  "kind": "pose",
+  "note": "Grazing the bottom: tips nose-down, nibbles twice with a twitch of the head and a flick of the tail, and levels out again, pectorals sculling to hold position.",
+  "samples": 30,
+  "keys": [
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.4,
+      "pose": {
+        "root": {
+          "pitch": 0.35,
+          "lift": -0.05
+        },
+        "head": {
+          "pitch": 0.15
+        },
+        "tail": {
+          "pitch": -0.1
+        },
+        "wings": {
+          "spread": 0.15
+        }
+      }
+    },
+    {
+      "t": 0.6,
+      "pose": {
+        "root": {
+          "pitch": 0.4,
+          "lift": -0.07,
+          "fore": 0.03
+        },
+        "head": {
+          "pitch": 0.25,
+          "yaw": 0.1
+        },
+        "tail": {
+          "pitch": -0.12,
+          "yaw": 0.2
+        },
+        "wings": {
+          "spread": -0.05
+        }
+      }
+    },
+    {
+      "t": 0.8,
+      "pose": {
+        "root": {
+          "pitch": 0.35,
+          "lift": -0.05
+        },
+        "head": {
+          "pitch": 0.15
+        },
+        "tail": {
+          "pitch": -0.1
+        },
+        "wings": {
+          "spread": 0.15
+        }
+      }
+    },
+    {
+      "t": 1,
+      "pose": {
+        "root": {
+          "pitch": 0.4,
+          "lift": -0.07,
+          "fore": 0.03
+        },
+        "head": {
+          "pitch": 0.25,
+          "yaw": -0.1
+        },
+        "tail": {
+          "pitch": -0.12,
+          "yaw": -0.2
+        },
+        "wings": {
+          "spread": -0.05
+        }
+      }
+    },
+    {
+      "t": 1.2,
+      "pose": {
+        "root": {
+          "pitch": 0.35,
+          "lift": -0.05
+        },
+        "head": {
+          "pitch": 0.15
+        },
+        "tail": {
+          "pitch": -0.1
+        },
+        "wings": {
+          "spread": 0.15
+        }
+      }
+    },
+    {
+      "t": 1.6,
+      "pose": {}
+    }
+  ]
+}

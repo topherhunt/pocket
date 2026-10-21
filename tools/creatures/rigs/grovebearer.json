@@ -1,27 +1,167 @@
 {
   "id": "grovebearer",
   "plan": "quadruped",
-  "styles": { "attack": "maul" },
+  "styles": {
+    "attack": "maul"
+  },
   "joints": [
-    { "name": "Hips", "parent": null, "at": [-0.2, 0.5, 0] },
-    { "name": "Chest", "parent": "Hips", "at": [0.15, 0.55, 0] },
-    { "name": "Neck", "parent": "Chest", "at": [0.3, 0.55, 0] },
-    { "name": "Head", "parent": "Neck", "at": [0.4, 0.49, 0], "tip": [0.49, 0.47, 0] },
-    { "name": "FrontHip.L", "parent": "Chest", "at": [0.1, 0.45, -0.17], "mirror": true },
-    { "name": "FrontElbow.L", "parent": "FrontHip.L", "at": [0.13, 0.21, -0.17], "mirror": true },
-    { "name": "FrontFoot.L", "parent": "FrontElbow.L", "at": [0.22, 0.0, -0.18], "tip": [0.28, 0.0, -0.18], "mirror": true },
-    { "name": "HindHip.L", "parent": "Hips", "at": [-0.3, 0.42, -0.15], "mirror": true },
-    { "name": "HindKnee.L", "parent": "HindHip.L", "at": [-0.42, 0.22, -0.16], "mirror": true },
-    { "name": "HindFoot.L", "parent": "HindKnee.L", "at": [-0.41, 0.0, -0.15], "tip": [-0.47, 0.0, -0.15], "mirror": true }
+    {
+      "name": "Hips",
+      "parent": null,
+      "at": [
+        -0.2,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Hips",
+      "at": [
+        0.15,
+        0.55,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.3,
+        0.55,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.4,
+        0.49,
+        0
+      ],
+      "tip": [
+        0.49,
+        0.47,
+        0
+      ]
+    },
+    {
+      "name": "FrontHip.L",
+      "parent": "Chest",
+      "at": [
+        0.1,
+        0.45,
+        -0.17
+      ],
+      "mirror": true
+    },
+    {
+      "name": "FrontElbow.L",
+      "parent": "FrontHip.L",
+      "at": [
+        0.13,
+        0.21,
+        -0.17
+      ],
+      "mirror": true
+    },
+    {
+      "name": "FrontFoot.L",
+      "parent": "FrontElbow.L",
+      "at": [
+        0.22,
+        0,
+        -0.18
+      ],
+      "tip": [
+        0.28,
+        0,
+        -0.18
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindHip.L",
+      "parent": "Hips",
+      "at": [
+        -0.3,
+        0.42,
+        -0.15
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindKnee.L",
+      "parent": "HindHip.L",
+      "at": [
+        -0.42,
+        0.22,
+        -0.16
+      ],
+      "mirror": true
+    },
+    {
+      "name": "HindFoot.L",
+      "parent": "HindKnee.L",
+      "at": [
+        -0.41,
+        0,
+        -0.15
+      ],
+      "tip": [
+        -0.47,
+        0,
+        -0.15
+      ],
+      "mirror": true
+    }
   ],
-  "spine": ["Hips", "Chest"],
-  "head": ["Neck", "Head"],
+  "spine": [
+    "Hips",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
   "legs": [
-    { "id": "frontLeft", "chain": ["FrontHip.L", "FrontElbow.L", "FrontFoot.L"], "mirror": "frontRight" },
-    { "id": "hindLeft", "chain": ["HindHip.L", "HindKnee.L", "HindFoot.L"], "mirror": "hindRight" }
+    {
+      "id": "frontLeft",
+      "chain": [
+        "FrontHip.L",
+        "FrontElbow.L",
+        "FrontFoot.L"
+      ],
+      "mirror": "frontRight"
+    },
+    {
+      "id": "hindLeft",
+      "chain": [
+        "HindHip.L",
+        "HindKnee.L",
+        "HindFoot.L"
+      ],
+      "mirror": "hindRight"
+    }
   ],
-  "clips": ["idle", "walk", "eat-down", "eat-loop", "eat-up", "lie", "attack", "flinch"],
-  "clipTweaks": { "walk": { "stride": 0.3, "crouch": 0.06 } },
+  "clips": [
+    "idle",
+    "walk",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
+  "clipTweaks": {
+    "walk": {
+      "stride": 0.3,
+      "crouch": 0.06
+    }
+  },
   "frame": {
     "yaw": 90,
     "shift": [
@@ -29,5 +169,238 @@
       0.4184,
       0.0013
     ]
+  },
+  "extraClips": {
+    "sleep-in": {
+      "kind": "pose",
+      "loops": false,
+      "chainsTo": "sleep-idle",
+      "note": "For any quadruped. Folds down the way a deer, dog or cat lies: forelegs first, each folded at elbow and carpus with the hoof or paw tucked back under the chest, then the hind end, the hind feet stepping forward; chest and belly on the ground, hind legs folded out to one side each. `under` sets each forefoot against its shoulder whatever stance the mesh was modelled in, and `ground` brings a hind foot joint that is really an ankle (a hare's) down to the floor. One way and ends at sleep-idle's first pose; the game plays it backwards to get up.",
+      "samples": 29,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.9
+            }
+          }
+        },
+        {
+          "t": 0.8,
+          "pose": {
+            "root": {
+              "lift": -0.16,
+              "pitch": 0.15
+            },
+            "head": {
+              "pitch": 0.25
+            },
+            "tail": {
+              "pitch": 1.1
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.1,
+                "lift": 0.05
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.1,
+                "lift": 0.05
+              },
+              "hindLeft": {
+                "fore": 0.08,
+                "lift": 0.02,
+                "ground": 0.3
+              },
+              "hindRight": {
+                "fore": 0.08,
+                "lift": 0.02,
+                "ground": 0.3
+              }
+            }
+          }
+        },
+        {
+          "t": 1.8,
+          "pose": {
+            "root": {
+              "lift": -0.42
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sleep-idle": {
+      "kind": "pose",
+      "note": "Breathing amplified over the library so the big bearer visibly breathes; ends equal sleep-in last pose.",
+      "samples": 36,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.42
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
+          "t": 1.8,
+          "pose": {
+            "root": {
+              "lift": -0.395
+            },
+            "spine": {
+              "pitch": -0.04
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.42
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }
