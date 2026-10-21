@@ -272,6 +272,39 @@
     "run": {
       "stride": 0.05,
       "crouch": 0.13
+    },
+    "eat-down": {
+      "scale": {
+        "root": 0.4,
+        "spine": 0.6,
+        "head": 1.3
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "eat-loop": {
+      "scale": {
+        "root": 0.4,
+        "spine": 0.6,
+        "head": 1.3
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "eat-up": {
+      "scale": {
+        "root": 0.4,
+        "spine": 0.6,
+        "head": 1.3
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
     }
   },
   "extraClips": {

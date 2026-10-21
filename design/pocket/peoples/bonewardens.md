@@ -4,7 +4,7 @@ The Hush, Snowkeepers (bible §5). They keep the bones of the six wardens; ordin
 
 ## Body and scale
 
-Nearly 3 m (2.7-2.9 m), shaggy all over with long grey-white fur, broad and heavy, with a long beard and a wrinkled, pink-grey face. Big bare feet with toes, large hands. Proportions are human enough for the human skeleton scaled up, which is the plan.
+Nearly 3 m (2.7-2.9 m), shaggy all over with grey-white fur, broad and heavy: mythical mountain creatures, not bearded old men (Topher). The head is a horned bone skull with no skin, dark hollows for eyes and nose, and a mane of fur around it; males carry curled ram horns, females long swept-back ones. Big clawed feet, large clawed hands. Proportions are human enough for the human skeleton scaled up, which is the plan.
 
 ## Dress
 

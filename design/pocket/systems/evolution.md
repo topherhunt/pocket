@@ -8,7 +8,7 @@ Status: decided with Topher, 2026-10-20. The forest conditions below are proposa
 
 Creatures run from level **1 to 100**. They gain experience in fights and slowly by walking out with you; each level takes more than the last, raises max HP, heals the creature, and makes it 1% larger, so you can roughly read a level from its size (TASKS). A sealed creature gains nothing ([pocket.md](pocket.md)).
 
-Each tier has a band of levels, and wild ones are found in its lower part:
+Each tier has a band of levels, and wild ones are found in its lower part. A band is not a cap: a creature that never evolved keeps levelling, and the hardest places hold hatchlings up to level 60 ([danger.md](danger.md)).
 
 | Tier | Levels | Found wild at | Evolve into it at |
 |---|---|---|---|

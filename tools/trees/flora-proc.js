@@ -31,7 +31,7 @@ function tube(spine, radius, { sides, tileMetres }) {
   let girth = 0
   for (let i = 0; i < spine.length; i++) girth += 2 * Math.PI * radius(i, 0)
   const repeats = Math.max(1, Math.round(girth / spine.length / tileMetres))
-  const pos = [], nrm = [], uv = [], idx = []
+  const pos = [], uv = [], idx = []
   let side = [1, 0, 0], along = 0
   for (let i = 0; i < spine.length; i++) {
     const t = norm(sub(spine[Math.min(i + 1, spine.length - 1)], spine[Math.max(i - 1, 0)]))
@@ -42,7 +42,6 @@ function tube(spine, radius, { sides, tileMetres }) {
       const a = (j / sides) * 2 * Math.PI, r = radius(i, a)
       const d = [0, 1, 2].map((k) => Math.cos(a) * side[k] + Math.sin(a) * up[k])
       pos.push(...spine[i].map((x, k) => x + d[k] * r))
-      nrm.push(...d)
       uv.push((j / sides) * repeats, along / tileMetres)
     }
   }
@@ -52,9 +51,16 @@ function tube(spine, radius, { sides, tileMetres }) {
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setIndex(idx)
+  // Surface normals so ridges shade, averaged across the uv seam where each ring's first and last vertex meet.
+  g.computeVertexNormals()
+  const n = g.attributes.normal.array
+  for (let i = 0; i < spine.length; i++) {
+    const a = i * (sides + 1) * 3, b = a + sides * 3
+    const m = norm([n[a] + n[b], n[a + 1] + n[b + 1], n[a + 2] + n[b + 2]])
+    n.set(m, a); n.set(m, b)
+  }
   return g
 }
 
@@ -162,30 +168,36 @@ const tris = (mesh) => (mesh.geometry.index ? mesh.geometry.index.count : mesh.g
  */
 export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines = 9, heightM = 20, barkTile = 2.5, leafTile = 3, vineTile = 1.5, crownShape = {} }) {
   const rand = mulberry32(seed)
-  const top = heightM * 0.6, rings = 10, sides = 10
+  const top = heightM * 0.6, rings = 16, sides = 36
   const lean = [(rand() - 0.5) * 1.2, (rand() - 0.5) * 1.2]
+  // The foot stands straight and starts just under the ground, so the flare sits flat on it.
   const spine = Array.from({ length: rings }, (_, i) => {
-    const t = i / (rings - 1)
-    return [lean[0] * t + (rand() - 0.5) * 0.7, t * top, lean[1] * t + (rand() - 0.5) * 0.7]
+    const t = i / (rings - 1), wob = i < 3 ? 0 : 0.5
+    return [lean[0] * t + (rand() - 0.5) * wob, i === 0 ? -0.15 : t * top, lean[1] * t + (rand() - 0.5) * wob]
   })
-  // Hourglass: a flared foot, a waist under half way, swelling again into the crown; lumps per ring and angle.
-  const bumps = Array.from({ length: rings }, () => [rand() * 6.28, rand() * 6.28, 0.12 + rand() * 0.12])
+  // A bundle of roots: ridges that twist up the trunk and swell and fade, spread wide at the foot into
+  // buttresses, over an hourglass core (narrow waist under half way, swelling into the crown).
+  const roots = Array.from({ length: 9 }, (_, k) => ({ at: (k + rand() * 0.6) / 9 * 6.28, twist: (rand() - 0.5) * 1.6, w: 0.22 + rand() * 0.12, f: 4 + rand() * 6, p: rand() * 6.28 }))
   const radius = (i, a) => {
     const t = i / (rings - 1)
-    const r = 1.6 + 2.0 * Math.exp(-t * 8) + 1.2 * Math.max(0, t - 0.45) ** 1.5 * 3
-    const [p1, p2, amp] = bumps[i]
-    return r * (1 + amp * Math.sin(2 * a + p1) + amp * 0.6 * Math.sin(3 * a + p2))
+    const core = 1.15 + 0.5 * Math.exp(-t * 8) + 1.2 * Math.max(0, t - 0.45) ** 1.5 * 3
+    let ridge = 0
+    for (const r of roots) {
+      const d = Math.atan2(Math.sin(a - r.at - r.twist * t), Math.cos(a - r.at - r.twist * t)) / r.w
+      ridge = Math.max(ridge, Math.exp(-d * d) * (0.65 + 0.35 * Math.sin(t * r.f + r.p)))
+    }
+    return core * (0.5 + (0.85 + 1.6 * Math.exp(-t * 6)) * ridge)
   }
   const trunk = tube(spine, radius, { sides, tileMetres: barkTile })
 
   // The crown wraps a cloud of points filling a dome over the trunk top.
   const pts = [...spine[rings - 1]]
-  const centre = [spine[rings - 1][0], heightM * 0.68, spine[rings - 1][2]], reach = heightM * 0.33
+  const centre = [spine[rings - 1][0], heightM * 0.68, spine[rings - 1][2]], reach = heightM * 0.36
   for (let i = 0; i < 60; i++) {
     const a = rand() * 6.28, d = Math.sqrt(rand()) * reach
-    pts.push(centre[0] + Math.cos(a) * d, centre[1] + rand() * heightM * 0.2 * Math.sqrt(1 - (d / reach) ** 2), centre[2] + Math.sin(a) * d)
+    pts.push(centre[0] + Math.cos(a) * d, centre[1] + rand() * heightM * 0.22 * Math.sqrt(1 - (d / reach) ** 2), centre[2] + Math.sin(a) * d)
   }
-  const leaves = crown(pts, crownTris, { radius: 2.2, fold: 1.1, foldScale: 3, round: 0.7, cell: 0.5, ...crownShape }, leafTile)
+  const leaves = crown(pts, crownTris, { radius: 2.4, fold: 1.6, foldScale: 2.2, round: 0.4, cell: 0.6, ...crownShape }, leafTile)
 
   // Each vine drops from the crown's underside, found as the lowest crown vertex near its foot.
   const lp = leaves.attributes.position.array
@@ -201,7 +213,7 @@ export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines 
     if (!Number.isFinite(y)) continue
     // Most reach the ground and root there; a few still hang free.
     const length = (y + 0.3) * (rand() < 0.7 ? 1 : 0.4 + rand() * 0.4)
-    cards.push({ top: [x, y + 0.3, z], length, width: 0.25 + rand() * 0.25 })
+    cards.push({ top: [x, y + 0.3, z], length, width: 0.12 + rand() * 0.1 })
   }
 
   const body = assemble([{ geometry: trunk, map: bark, tone: 0.85 }, { geometry: leaves, map: leaf, tone: 1, doubleSided: true }])
@@ -212,27 +224,38 @@ export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines 
 }
 
 /**
- * Palm: a curved tapering trunk and a crown of frond scoops. Each frond is 12 triangles, six either
+ * Palm: a crooked tapering trunk and frond scoops up its top sixth. Each frond is 12 triangles, six either
  * side of its midrib, tapering to the midrib at stem and tip, its edges lifted into a scoop; the
  * frond tile's midrib runs down the middle of u.
  */
-export function palm({ bark, frond, seed = 5, heightM = 10, fronds = 18, barkTile = 1.2, frondTile = 1.5 }) {
+export function palm({ bark, frond, seed = 5, heightM = 10, fronds = 36, barkTile = 2.4, frondTile = 1.5 }) {
   const rand = mulberry32(seed)
-  const rings = 12, top = heightM * 0.82, bend = heightM * 0.12, yaw = rand() * 6.28
-  const spine = Array.from({ length: rings }, (_, i) => {
-    const t = i / (rings - 1), x = bend * t * t
-    return [Math.cos(yaw) * x, t * top, Math.sin(yaw) * x]
-  })
-  const trunk = tube(spine, (i) => { const t = i / (rings - 1); return heightM * (0.018 + 0.02 * Math.exp(-t * 10) - 0.004 * t) }, { sides: 8, tileMetres: barkTile })
+  const rings = 14, top = heightM * 0.82, yaw = rand() * 6.28
+  // Crooked: the heading leans away along yaw and takes a fresh kick every few rings.
+  const spine = [[0, 0, 0]]
+  let heading = [0, 1, 0]
+  for (let i = 1; i < rings; i++) {
+    if (i % 3 === 1) {
+      const k = rand() * 6.28, lean = 0.18 + rand() * 0.2
+      heading = norm([heading[0] + Math.cos(yaw) * 0.08 + Math.cos(k) * lean, heading[1], heading[2] + Math.sin(yaw) * 0.08 + Math.sin(k) * lean])
+    }
+    spine.push(spine[i - 1].map((x, k) => x + heading[k] * top / (rings - 1)))
+  }
+  const lumps = Array.from({ length: rings }, () => [0.92 + rand() * 0.16, rand() * 6.28])
+  const trunk = tube(spine, (i, a) => {
+    const t = i / (rings - 1), [s, p] = lumps[i]
+    return heightM * (0.025 + 0.028 * Math.exp(-t * 10) - 0.0056 * t) * s * (1 + 0.07 * Math.sin(2 * a + p))
+  }, { sides: 8, tileMetres: barkTile })
 
-  const head = spine[rings - 1]
   const pos = [], uv = [], idx = []
   for (let f = 0; f < fronds; f++) {
-    const a = (f / fronds) * 6.28 + yaw + (rand() - 0.5) * 0.3
-    // Young fronds stand up, old ones droop; the order round the crown mixes them.
+    const a = (f / fronds) * 6.28 * 2.618 + (rand() - 0.5) * 0.3
+    // Young fronds stand up from the head, old ones droop from lower down the trunk.
     const age = ((f * 7) % fronds) / fronds
-    const elev = 0.95 - age * 0.9 + (rand() - 0.5) * 0.2
-    const L = heightM * (0.5 + rand() * 0.1), W = L * 0.1, droop = L * (0.55 + age * 0.5)
+    const along = (rings - 1) * (1 - age * 0.15), i0 = Math.floor(along), u = along - i0
+    const head = spine[i0].map((x, k) => x + ((spine[Math.min(i0 + 1, rings - 1)][k]) - x) * u)
+    const elev = 0.95 - age * 0.75 + (rand() - 0.5) * 0.2
+    const L = heightM * (0.36 + rand() * 0.08), W = L * 0.15, droop = L * (0.4 + age * 0.35)
     const dir = [Math.cos(a) * Math.cos(elev), Math.sin(elev), Math.sin(a) * Math.cos(elev)]
     const lateral = norm([-Math.sin(a), 0, Math.cos(a)])
     const at = (t) => [0, 1, 2].map((k) => head[k] + dir[k] * L * t - (k === 1 ? droop * t * t : 0))

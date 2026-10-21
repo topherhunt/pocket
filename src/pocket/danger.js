@@ -4,35 +4,66 @@
 import { smoothstep } from '../sim/mathx.js'
 import { TIERS } from './evolution.js'
 
-// Biome tier, as src/v3/caverns.js ranks it; the gate checks they agree.
+// Biome tier, as src/v3/caverns.js ranks it; the gate checks they agree. TierField averages it, by the biome query's
+// soft weights, over the point and BLEND's rings, so danger ramps across a border instead of stepping.
 export const BIOME_TIER = { forest: 1, swamp: 2, canyon: 2, jungle: 3, desert: 3, snow: 4 }
+export const BLEND = { ringsM: [100, 200], per: 8 }
 
 // Danger is counted in tier steps, then divided by TOP to 0..1. The surface adds up to `wildSteps` as you leave the
 // safe threads, full at `wildM` from the nearest; underground adds `caveSteps`, plus up to `deepSteps` by `deep`.
 export const DANGER = { wildM: 300, wildSteps: 1, caveSteps: 1, deepSteps: 1, top: 5 }
 
-// Per cent of encounters by tier at danger 0, 0.25, 0.5, 0.75 and 1, read linearly between. Hatchlings never drop out.
+// Per cent of encounters by tier at each danger in `at`, read linearly between. Every tier is in by 0.2, the forest's
+// most remote ground, so each biome's surface holds them all; hatchlings never drop out.
 export const MIX = {
-  H: [90, 60, 40, 28, 25],
-  C: [10, 30, 32, 25, 15],
-  S: [0, 9, 20, 27, 25],
-  F: [0, 1, 7, 17, 30],
-  A: [0, 0, 1, 3, 5],
+  at: [0, 0.1, 0.2, 0.4, 0.6, 0.8, 1],
+  H: [90, 75, 60, 45, 35, 28, 25],
+  C: [10, 21, 28.5, 32, 30, 24, 15],
+  S: [0, 3, 8, 15, 20, 25, 25],
+  F: [0, 1, 3, 6, 11, 18, 30],
+  A: [0, 0, 0.5, 2, 4, 5, 5],
 }
 
-// A level sits in its tier's wild band at the danger, spread by ±`spread` (triangular). `hatchlingTop` is the
-// hatchling band's top at danger 1: TIERS.H.wild's 16, or up to TIERS.H.levels' 24 (an open question for Topher).
-export const LEVELS = { spread: 0.12, hatchlingTop: TIERS.H.wild[1] }
+// A level sits `danger` of the way from its tier's first wild level (TIERS.wild) to its `top`, spread by ±`spread`
+// (triangular). The tops pass the tiers' evolution bands: a hatchling whose condition never came grows on unevolved.
+export const LEVELS = { spread: 0.12, top: { H: 60, C: 70, S: 80, F: 90, A: 100 } }
+
+/** The blended biome tier over a BiomeQuery (`at(x, z, out)` filling class weights); `ids` are its classes' biome ids. */
+export class TierField {
+  constructor(query, ids) {
+    this.query = query
+    this.tiers = ids.map((id) => {
+      if (!BIOME_TIER[id]) throw new Error(`TierField: no tier for biome ${id}`)
+      return BIOME_TIER[id]
+    })
+    this.w = new Float32Array(ids.length)
+  }
+
+  at(x, z) {
+    let sum = this.#one(x, z), n = 1
+    for (const r of BLEND.ringsM) for (let k = 0; k < BLEND.per; k++, n++) {
+      const a = ((k + 0.5) / BLEND.per) * 2 * Math.PI
+      sum += this.#one(x + r * Math.cos(a), z + r * Math.sin(a))
+    }
+    return sum / n
+  }
+
+  #one(x, z) {
+    this.query.at(x, z, this.w)
+    let t = 0
+    for (let c = 0; c < this.tiers.length; c++) t += this.w[c] * this.tiers[c]
+    return t
+  }
+}
 
 /**
- * The danger 0..1 at a point. On the surface pass `{ biome, coastM, roadM, townM }`: metres to the coast (positive
- * inland), the nearest road and the nearest village's edge. Underground pass `{ biome, cave: true, deep }`, with
- * `deep` from CavernQuery.
+ * The danger 0..1 at a point, from its biome `tier` (1..4, blended by TierField). On the surface pass `{ tier, coastM,
+ * roadM, townM }`: metres to the coast (positive inland), the nearest road and the nearest village's edge. Underground
+ * pass `{ tier, cave: true, deep }`, with `deep` from CavernQuery.
  */
 export function dangerAt(p) {
-  const tier = BIOME_TIER[p.biome]
-  if (!tier) throw new Error(`dangerAt: no tier for biome ${p.biome}`)
-  let steps = tier - 1
+  if (!(p.tier >= 1 && p.tier <= 4)) throw new Error(`dangerAt: tier ${p.tier} is not 1..4`)
+  let steps = p.tier - 1
   if (p.cave) {
     if (!(p.deep >= 0 && p.deep <= 1)) throw new Error(`dangerAt: deep ${p.deep} is not 0..1`)
     steps += DANGER.caveSteps + DANGER.deepSteps * p.deep
@@ -46,14 +77,16 @@ export function dangerAt(p) {
 /** Each tier's share of encounters at `danger`, summing to 1. */
 export function mixAt(danger) {
   if (!(danger >= 0 && danger <= 1)) throw new Error(`mixAt: danger ${danger} is not 0..1`)
-  const u = danger * 4, i = Math.min(3, Math.floor(u)), f = u - i
+  let i = 0
+  while (i < MIX.at.length - 2 && danger > MIX.at[i + 1]) i++
+  const f = (danger - MIX.at[i]) / (MIX.at[i + 1] - MIX.at[i])
   const out = {}
-  for (const t in MIX) out[t] = (MIX[t][i] * (1 - f) + MIX[t][i + 1] * f) / 100
+  for (const t of 'HCSFA') out[t] = (MIX[t][i] * (1 - f) + MIX[t][i + 1] * f) / 100
   return out
 }
 
-/** The wild band a tier's levels sit in, with the hatchling top from LEVELS. */
-export const wildBand = (tier) => (tier === 'H' ? [TIERS.H.wild[0], LEVELS.hatchlingTop] : TIERS[tier].wild)
+/** The levels a tier is found wild at, from danger 0 to 1. */
+export const wildBand = (tier) => [TIERS[tier].wild[0], LEVELS.top[tier]]
 
 /** The level at the middle of the spread for `tier` at `danger`. */
 export function levelAt(tier, danger) {
@@ -65,7 +98,7 @@ export function levelAt(tier, danger) {
 export function wildRoll(danger, rand) {
   const mix = mixAt(danger)
   let u = rand(), tier = 'H'
-  for (const t in mix) {
+  for (const t of 'HCSFA') {
     tier = t
     if ((u -= mix[t]) < 0) break
   }

@@ -107,7 +107,7 @@ The `human` plan is the peoples' A-pose skeleton (`rigs/human-man-b.json`, `rigs
 **Choosing a plan** follows the roster's look (`design/pocket/creatures/roster.md`), not the name:
 - Six legs: insect (bowerstag, thornking, saltdromad and dromling are six-legged). A six-legged grazer or hunter can borrow `quadruped/alert` and `quadruped/eat-down`/`eat-loop`/`eat-up`; those poses build on an insect rig.
 - Eight legs or pincer-and-leg crabs: spider, with claws as `arms`.
-- Two legs plus forelimbs, and four-armed bodies (gravelfist, rimebear): wyvern, with the extra arm pair bound to the chest. Without wings, leave `fly` out.
+- Two legs plus forelimbs, and four-armed bodies (gravelfist): wyvern, with the extra arm pair bound to the chest. Without wings, leave `fly` out. A body that walks on its forelimbs is a quadruped even with a second arm pair (rimebear; the chest pair stays bound but unanimated).
 - Root-legged walking plants (pitcherjaw, gulletbloom): insect or quadruped on their root clusters. Rooted ones that never walk: stalk.
 - Extra heads (sandhydra three, cinderhound two, Sunwake/Solarch two): the main head in `head`; each extra neck is a chain hung off the chest and listed nowhere, so it rides the spine. Six wings (nightvane, fevercloud, petalwyrm): the biggest pair in `wings`, the others parented to the chest.
 - A swarm or school forming one shape (cutterswarm, glintshoal): one root plus a short tail chain and the floater library; nothing finer.

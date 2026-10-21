@@ -2,19 +2,19 @@
 
 One danger value, 0 to 1, at any point on the island, and what it sets: the mix of tiers met there and where their levels sit in each tier's wild band. Builds on bible §2 Progression and [evolution.md](evolution.md) (the bands); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md) deliverable 7. The rules are `src/pocket/danger.js`, pure, held to this doc on the baked island by `scripts/check-pocket-danger.mjs`. The wildlife stream reads `dangerAt` and `wildRoll` ([../workstreams/wildlife.md](../workstreams/wildlife.md)); the playtest sim walks real places with it ([playtest-sim.md](playtest-sim.md)).
 
-Status: drafted to Topher's ruling of 2026-10-21 (hatchlings everywhere, higher-level where danger is higher, mixed with higher tiers). The numbers are first tuning, not decisions.
+Status: drafted to Topher's rulings of 2026-10-21: hatchlings everywhere, higher-level where danger is higher and mixed with higher tiers; a tier's band is not a cap; every tier, apexes too, on every biome's surface; borders ramp. The numbers are first tuning, not decisions.
 
 ## The danger value
 
 Danger is counted in tier steps and divided by 5, so 0 is a forest road and 1 the deepest cavern under the massif.
 
-- **Biome tier:** forest 0 steps, swamp and canyon 1, jungle and desert 2, snow 3 (the same ranking as `src/v3/caverns.js`, which the gate checks).
+- **Biome tier:** forest 0 steps, swamp and canyon 1, jungle and desert 2, snow 3 (the same ranking as `src/v3/caverns.js`, which the gate checks). `TierField` blends it: it averages the biome query's soft weights at the point and at 8 points on each of two rings, 100 m and 200 m out, so crossing a border ramps danger over about 400 m. The gate holds the change over 10 m to a tenth of a tier.
 - **Away from the safe threads**, on the surface: up to 1 step, on a smoothstep from 0 to 300 m from the nearest of the coast, a road or a village's edge. Trails don't count; the bible names the coast and the roads.
 - **Underground:** 1 step for being below, plus up to 1 more by the cavern query's `deep` (0 at the coast, 1 under the massif). The distance from roads doesn't apply below.
 
-`dangerAt({ biome, coastM, roadM, townM })` on the surface, `dangerAt({ biome, cave: true, deep })` below. `safeThreads({ roads, towns })` builds the road and village distances from the world plan.
+`dangerAt({ tier, coastM, roadM, townM })` on the surface, `dangerAt({ tier, cave: true, deep })` below, with `tier` from `TierField.at(x, z)`. `safeThreads({ roads, towns })` builds the road and village distances from the world plan; `scripts/lib/island-places.mjs` shows the wiring.
 
-On the baked island (seed 20260824, 4000 surface points and the 160 cave mouths): forest 0-0.2, median 0.11; swamp and canyon 0.2-0.4; jungle and desert 0.4-0.6; snow 0.6-0.8; caves 0.2-1, under the snow 0.95-1. Around the opening cove nothing passes 0.18. Half the island lies within about 150 m of a safe thread, so most ground sits in the lower half of its biome's range.
+On the baked island (seed 20260824), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-1, the deepest under the snow. Within 400 m of the opening cove nothing passes 0.21.
 
 ## What turns up
 
@@ -23,32 +23,40 @@ On the baked island (seed 20260824, 4000 surface points and the 160 cave mouths)
 | Danger | Hatchling | Common | Seasoned | Formidable | Apex |
 |---|---|---|---|---|---|
 | 0 | 90% | 10% | | | |
-| 0.25 | 60% | 30% | 9% | 1% | |
-| 0.5 | 40% | 32% | 20% | 7% | 1% |
-| 0.75 | 28% | 25% | 27% | 17% | 3% |
+| 0.1 | 75% | 21% | 3% | 1% | |
+| 0.2 | 60% | 28.5% | 8% | 3% | 0.5% |
+| 0.4 | 45% | 32% | 15% | 6% | 2% |
+| 0.6 | 35% | 30% | 20% | 11% | 4% |
+| 0.8 | 28% | 24% | 25% | 18% | 5% |
 | 1 | 25% | 15% | 25% | 30% | 5% |
 
-Hatchlings never drop below a quarter. Apexes turn up only past danger 0.25, so the forest's surface has none; a forest apex would be met in a cave under it or by quest.
+Hatchlings never drop below a quarter. Every tier is in by 0.2, the forest's most remote ground, so each biome's surface holds them all: an apex is 0.5% of what turns up in the forest's deepest woods, past a ring of higher-level creatures, and none come within 100 m of a forest road, the coast or a village.
 
-**The level:** a creature's level sits in its tier's wild band at the danger's fraction of the way up, spread ±0.12 (triangular). A hatchling is level 1-4 by the starting roads, about 9 in the jungle, 12 in the snow and 16 in the deepest caverns. A common is 16-20 in the forest and up to 36 at danger 1.
+**The level:** a creature's level runs from its tier's first wild level at danger 0 to a top at danger 1, at the danger's fraction of the way, spread ±0.12 (triangular). The tops pass each tier's evolution band, because a band is not a cap: a creature whose condition never came grows on unevolved. Tops: hatchling 60, common 70, seasoned 80, formidable 90, apex 100. A hatchling is level 1-12 in the forest, about 13-24 in the swamp and canyon, 25-36 in the jungle and desert, 37-48 in the snow, and up to 60 in the deepest caverns.
 
 `wildRoll(danger, rand) -> { tier, level }`. The wildlife stream picks the family and form of that tier from the habitat.
 
-## Tuning against the sim
+## XP: worth, not level
 
-The sim's party picks each day's ground: the most dangerous place where 60% of what turns up is at least 2 levels under its top creature (`DAY.dareBelow`, `DAY.dareShare` in journey.js). Twenty tamers over 60 days, with being spent costing no Respect (finding 1 in playtest-sim.md strands nearly every run otherwise):
+Topher's ask: XP that stays linear but tells a level-1 apex from a level-1 hatchling. The proposal, two placeholders in the sim:
 
-| XP per foe level | Top level, day 60 | Danger on day 1 / 10 / 30 / 60 |
+- **XP by worth:** beating a foe gives `XP.perWorth` × its worth, the mean of its four stats with HP counted in stat units (`worth` in `src/pocket/sim/forest.js`). Stats are linear in level, so worth is too, and it carries the form's profile, so a tanky form is worth more than a frail one at the same level. The 8 × level to the next level stays.
+- **A tier term in the stats:** `TIER_STATS` scales every stat by tier. With hatchling 1, common 1.1, seasoned 1.2, formidable 1.35 and apex 1.5, a level-1 apex is half again as strong, and worth half again as much XP, as a level-1 hatchling. Today `statsAt` has no tier term; the stat curves are the creatures stream's to set.
+
+The sim's party picks each day's ground: the most dangerous place where 60% of what turns up is at least 2 levels under its top creature (`DAY.dareBelow`, `DAY.dareShare` in journey.js). Twenty tamers over 60 days, with being spent costing no Respect (finding 1 in [playtest-sim.md](playtest-sim.md) strands nearly every run otherwise):
+
+| Variant | Top level, day 60 | Danger on day 10 / 30 / 60 |
 |---|---|---|
-| 3 (today) | 13.6 | 0.06 / 0.07 / 0.16 / 0.19 |
-| 6 | 23.6 | 0.06 / 0.10 / 0.20 / 0.32 |
-| 10 | 35.1 | 0.06 / 0.13 / 0.20 / 0.50 |
+| 3 per foe level (today) | 13.3 | 0.01 / 0.01 / 0.09 |
+| 6 per foe level | 26.7 | 0.01 / 0.04 / 0.22 |
+| 2 per worth | 25.9 | 0.02 / 0.12 / 0.18 |
+| 3 per worth | 34.3 | 0.02 / 0.14 / 0.27 |
+| 2 per worth, tier stats | 28.0 | 0.02 / 0.14 / 0.17 |
+| 3 per worth, tier stats | 35.4 | 0.03 / 0.17 / 0.26 |
 
-At 10 XP per foe level and 120 days the top creature reaches 94.8 and the party reaches the snow (0.91): the curve to the next level, 8 × level, is linear, so it flattens just when foes get bigger. A curve that grows faster than the foes' levels would hold the late game.
+Worth's floor of 10 + level makes the first days count: per level, a level-3 foe is worth about 13 where it was worth 3, so the party leaves the starting roads by day 30 instead of day 60. 3 per worth with tier stats, over 120 days, reaches top level 68.2 and danger 0.69, the snow's edge: steady, with no late rush. Every variant kept all 20 parties going.
 
 ## Open questions
 
-- **The hatchling top:** whether a hatchling in the hardest places may pass the wild band's 16 toward its tier's 24. `LEVELS.hatchlingTop` is the switch: 16 today; 24 would make deep-cavern hatchlings level 24, worth taming late.
-- **The XP curve**, together with this (above).
-- **Biome borders** are a step in danger: the tier comes from the one biome at the point, not a blend.
-- **Apexes in the forest:** bible §2 says every tier is found in every biome; with this mix the forest's surface has no apex.
+- **XP by worth, and the tier term:** whether to adopt them, and at what rate. The sim's numbers above are the case.
+- **Which tops:** 60/70/80/90/100 is a first pick; a lower hatchling top keeps late hatchlings rarer prizes.

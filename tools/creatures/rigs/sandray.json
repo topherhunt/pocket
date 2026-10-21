@@ -105,7 +105,6 @@
   "clips": [
     "flyer/glide",
     "fly",
-    "flyer/fly",
     "fish/idle",
     "eat",
     "sleep-in",

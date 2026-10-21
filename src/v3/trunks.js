@@ -11,7 +11,7 @@ export const TRUNKS = {
   span: 32,           // metres between the nodes the valley's distance is measured to
   smooth: 40,         // metres of arc the D8 stem is smoothed over, so the valley does not zigzag with it but stays on the channel it came from
   mouth: 0.5,         // metres the floor stands at the waterline, LANDFORMS.floor, so no trunk moves the coast
-  depth: 40,          // metres the trough takes off the line
+  depth: 20,          // metres the trough takes off the line
   reach: 450,         // metres off the line the trough reaches
   ease: 0.15,         // share of the trunk's length below its head over which both cuts ease in
   low: 80,            // metres either side of the line the floor is read from: it takes the lowest ground there, at most `depth` under the line's own and easing in with the cuts, so a stem laid across a filled basin, where the flood's path is arbitrary, still cuts below the basin's real floor without a hillside line reaching down into the next valley

@@ -224,6 +224,20 @@
     },
     "alert": {
       "crouch": 0.05
+    },
+    "sleep-in": {
+      "crouch": 0.03,
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "crouch": 0.03,
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
     }
   },
   "extraClips": {

@@ -284,7 +284,14 @@
       "crouch": 0.05
     },
     "fly": {
-      "legDangle": 0.15
+      "legDangle": 0.15,
+      "wingRoll": 1.3
+    },
+    "attack": {
+      "scale": {
+        "root": 0.4,
+        "spine": 0.4
+      }
     }
   },
   "rigid": [

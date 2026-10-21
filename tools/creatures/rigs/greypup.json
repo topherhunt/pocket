@@ -222,6 +222,42 @@
     },
     "alert": {
       "crouch": 0.05
+    },
+    "eat-down": {
+      "scale": {
+        "root": 0,
+        "spine": 0,
+        "head": 1.5,
+        "legs": 0
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "eat-loop": {
+      "scale": {
+        "root": 0,
+        "spine": 0,
+        "head": 1.5,
+        "legs": 0
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "eat-up": {
+      "scale": {
+        "root": 0,
+        "spine": 0,
+        "head": 1.5,
+        "legs": 0
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
     }
   },
   "extraClips": {

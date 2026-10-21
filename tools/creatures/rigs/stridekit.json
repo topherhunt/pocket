@@ -189,5 +189,25 @@
       ],
       "mirror": "wingRight"
     }
-  ]
+  ],
+  "clipTweaks": {
+    "sleep-in": {
+      "scale": {
+        "root": 0.85
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "scale": {
+        "root": 0.85
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    }
+  }
 }

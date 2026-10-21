@@ -2,7 +2,7 @@
 // moves and stat profiles invented here until the creatures stream sets them. scripts/check-pocket-play.mjs holds the
 // forms to the roster. A world use's battle effect follows combat.md, Moves.
 
-import { BASIC, statsAt } from '../combat.js'
+import { BASIC, HP_PER_STAT, statsAt } from '../combat.js'
 
 const m = (name, element, power, cost, target = 'foe', extra = {}) => ({ name, element, power, cost, target, ...extra })
 
@@ -53,10 +53,24 @@ export const FORMS = Object.fromEntries([
   f('Thistlehog', 'Thistlehog', 'C', ['Flora', 'Venom'], ['vine', 'sting', 'thistledown', 'mend'], { profile: { guard: 1.3, speed: 0.8 } }),
 ].map((x) => [x.form, x]))
 
+// Every stat of a form scaled by its tier, a sim tunable (danger.md, XP) until the roster has stats; 1 is statsAt alone.
+export const TIER_STATS = { H: 1, C: 1, S: 1, F: 1, A: 1 }
+
+/** statsAt for `form` at `level`, scaled by TIER_STATS. */
+export function formStats(form, level) {
+  const F = FORMS[form]
+  if (!F) throw new Error(`formStats: no forest form ${form}`)
+  const s = statsAt(level, F.profile), k = TIER_STATS[F.tier]
+  return { maxHp: Math.round(s.maxHp * k), might: s.might * k, guard: s.guard * k, speed: s.speed * k }
+}
+
+/** What beating a fighter is worth: the mean of its stats, HP counted in stat units. Linear in level. */
+export const worth = (f) => (f.might + f.guard + f.speed + f.maxHp / HP_PER_STAT) / 4
+
 /** A fighter of `form` at `level`, at full health, for combat.js. */
 export function fighter(id, form, level, extra = {}) {
   const F = FORMS[form]
   if (!F) throw new Error(`fighter: no forest form ${form}`)
-  const s = statsAt(level, F.profile)
+  const s = formStats(form, level)
   return { id, form, family: F.family, tier: F.tier, elements: F.elements, level, ...s, hp: s.maxHp, moves: F.moves.map((n) => MOVES[n]), temperament: F.temperament, wildness: F.wildness, ...extra }
 }

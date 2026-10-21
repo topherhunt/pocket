@@ -6,13 +6,19 @@ import { boxBlur } from './generate.js'
 import { shares, scatter } from './landforms.js'
 import { seaMask } from './hydrology.js'
 
-// Step C4 -- the rocky coast (§31), after the landforms and before the trunks. The sea cuts the coast back by a retreat that varies with the biome and two noises, and the ground it leaves standing is the cliff, so a cliff is as tall as its biome's own slope makes it. It only lowers land (the swamp's mud flats raise only the sea floor), so it makes no hollow for the drain.
+// Step C4 -- the coast (§31), after the landforms and before the trunks. A noise along the coast makes about half of it rock and the rest beach (the swamp keeps its mud). On rock the sea cuts the coast back by a retreat that varies with the biome and two noises, and the ground it leaves standing is the cliff, so a cliff is as tall as its biome's own slope makes it. On rock it only lowers land; a beach raises the sea floor and land under its sand height, which can leave a hollow under 1.5 m behind it for the drain.
 //
-// In metres of the cliff foot's distance `s` (positive inland): seaward of the foot, a wave-cut shelf strewn with boulders falling from `shelf.top` to `shelf.edge` over `shelf.width`, then the floor falling `shelf.drop` per metre, so a deep retreat is a bay of open water; landward, a face rising `face` per metre. In a cove the face is preceded by a sand ramp. A stack is a disc of the retreat the sea did not cut.
+// In metres of the cliff foot's distance `s` (positive inland): seaward of the foot, a wave-cut shelf strewn with boulders falling from `shelf.top` to `shelf.edge` over `shelf.width`, then the floor falling `shelf.drop` per metre, so a deep retreat is a bay of open water; landward, a face rising `face` per metre, its steepness and height broken by `jag`. A beach is sand built out over the sea floor, backed by a bank cut into the ground. In a cove the face is preceded by a sand ramp. A stack is a disc of the retreat the sea did not cut.
 export const SHORE = {
   // Retreat by class, metres; a class not named takes `rest`. The swamp is not cut but grows mud flats.
   retreat: { canyon: 34, jungle: 28, snow: 28, swamp: 0, rest: 22 },
   blend: 300,             // metres: the handover between one class's retreat and the next
+  // Rock where a `scale` noise passes `on` (smoothly), beach elsewhere.
+  rocky: { scale: 700, on: [0.45, 0.55] },
+  // Sand built out over the sea floor, rising `slope` per metre to `top` at the old coastline (the sea floor below `shallow` falls `floor` per metre), and land below `top` raised to it within `top / slope` metres. Behind it the ground is cut to a bank whose rise per metre steepens from `back[0]` to `back[1]` over `ease` metres, out to `reach`. The bank is never faded out short of the ground: a fade leaves a scarp on a high coast.
+  beach: { slope: 0.05, top: 1.5, shallow: -1.2, floor: 0.12, back: [0.25, 1], ease: 40, reach: 200, out: 250 },
+  // The face broken in height by `octaves` of noise from `scale` metres down, `amp` metres once it stands `full` metres up, and its steepness varied by `vary` over `varyScale`.
+  jag: { scale: 24, octaves: 4, amp: 4, full: 6, vary: 0.4, varyScale: 90 },
   waver: [300, 1.6],      // wavelength and amplitude (share of the retreat) of the headlands-and-bays noise
   rag: [36, 0.3],         // the same for the broken cliff line
   face: 2.5,              // rise per metre of a cliff face (68 degrees)
@@ -44,6 +50,10 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
   const waver = new Noise(seed * 13 + 1)
   const rag = new Noise(seed * 13 + 2)
   const coveNoise = new Noise(seed * 13 + 3)
+  const rockNoise = new Noise(seed * 13 + 6)
+  const jag = new Noise(seed * 13 + 7)
+  const vary = new Noise(seed * 13 + 8)
+  const rockyAt = (x, z) => smoothstep(C.rocky.on[0], C.rocky.on[1], 0.5 + 0.5 * rockNoise.fbm(x / C.rocky.scale, z / C.rocky.scale, 3))
   const boulders = scatter(seed * 13 + 5, C.boulder.spacing, half)
   const swampK = BIOMES.findIndex((b) => b.name === 'swamp')
   const maxRetreat = Math.max(...Object.values(C.retreat)) * (1 + C.waver[1] + C.rag[1])
@@ -58,12 +68,17 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
     }
     const base = r + Math.max(0, 1 - w) * C.retreat.rest
     const v = 1 + C.waver[1] * waver.fbm(x / C.waver[0], z / C.waver[0], 3) + C.rag[1] * rag.simplex2(x / C.rag[0], z / C.rag[0])
-    return base * Math.max(0.1, v)
+    return base * Math.max(0.1, v) * rockyAt(x, z)
   }
 
   const out = new Float32Array(H)
   let cut = 0
   let flat = 0
+  let rockyShore = 0
+  let shore = 0
+  let built = 0
+  const sandLen = C.beach.top / C.beach.slope
+  const reach = Math.max(maxRetreat + C.cove.top / C.cove.slope, C.beach.reach)
   for (let j = 0; j < n; j++) {
     const z = j * cell - half
     for (let i = 0; i < n; i++) {
@@ -72,37 +87,63 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
       const h = H[c]
       // The distance is read off an 8 m grid, so a land texel can read as sea by a few metres; it is the texel's own height that says which side it is on.
       const d = h > 0 ? Math.max(cell / 2, coast.at(x, z)) : Math.min(0, coast.at(x, z))
-      if (d > maxRetreat + C.cove.top / C.cove.slope || d < -C.flats.width) continue
+      if (d > reach || d < -Math.max(C.flats.width, C.beach.out)) continue
       const swamp = weight.at(swampK, i, j)
+      const q = rockyAt(x, z)
+      const sand = (1 - swamp) * (1 - q)
       if (d <= 0) {
         // The flats rise to the swamp's shore; off it they ease out over the class's blend.
-        if (swamp > 0 && h < 0) {
-          const f = C.flats.top + (C.flats.bottom - C.flats.top) * (-d / C.flats.width)
-          const v = h + swamp * Math.max(0, f - h)
-          if (v > h) flat++
-          out[c] = v
+        let v = h
+        if (swamp > 0 && h < 0 && d > -C.flats.width) v = h + swamp * Math.max(0, C.flats.top + (C.flats.bottom - C.flats.top) * (-d / C.flats.width) - h)
+        if (v > h) flat++
+        const b = h + sand * Math.max(0, beachAt(d) - h)
+        if (b > v) {
+          v = b
+          if (b > 0) built++
         }
+        out[c] = v
         continue
       }
       const R = retreatAt(x, z, i, j)
-      if (R < 1) continue
-      // The blur is a tent of half-width `reach`, under which a straight shore leaves (1 - d/reach)^2 / 2 of sea at d inland.
-      const straight = 0.5 * (1 - Math.min(1, d / C.cove.reach)) ** 2
-      const cove = straight > 0.05 ? smoothstep(C.cove.on[0], C.cove.on[1], 0.5 + 0.5 * coveNoise.fbm(x / C.cove.scale, z / C.cove.scale, 2)) * smoothstep(C.cove.open[0], C.cove.open[1], open.at(i, j) / straight) : 0
-      const s = d - R
-      let p
-      if (s < 0) {
-        const w = Math.min(R, C.shelf.width)
-        p = -s < w ? C.shelf.top + (C.shelf.edge - C.shelf.top) * (-s / w) + boulderAt(boulders, x, z, C.boulder) * (1 - cove) : C.shelf.edge - (-s - w) * C.shelf.drop
-      } else {
-        const ramp = cove * C.cove.top / C.cove.slope
-        p = C.shelf.top + (s < ramp ? s * C.cove.slope : cove * C.cove.top + (s - ramp) * C.face)
+      if (d < 4 && swamp < 0.5) {
+        shore++
+        if (q > 0.5) rockyShore++
       }
-      if (p < h) {
-        out[c] = p
-        cut++
+      let p = h + (1 - swamp) * (Math.min(h, beachAt(d)) - h)
+      if (h < C.beach.top) p += sand * (1 - smoothstep(sandLen, 2 * sandLen, d)) * (C.beach.top - h)
+      if (R >= 1) p += q * (Math.min(h, rockAt(x, z, i, j, d, R)) - p)
+      if (p !== h) out[c] = p
+      if (p < h) cut++
+    }
+  }
+  // The beach's height at `d` metres inland of the old coastline: the sand and the sea floor seaward of it, the bank landward.
+  function beachAt(d) {
+    const B = C.beach
+    if (d <= 0) {
+      const s = B.top + d * B.slope
+      return s > B.shallow ? s : B.shallow - ((B.shallow - s) / B.slope) * B.floor
+    }
+    const t = Math.min(d, B.ease)
+    return B.top + B.back[0] * t + ((B.back[1] - B.back[0]) * t * t) / (2 * B.ease) + B.back[1] * (d - t)
+  }
+  function rockAt(x, z, i, j, d, R) {
+    // The blur is a tent of half-width `reach`, under which a straight shore leaves (1 - d/reach)^2 / 2 of sea at d inland.
+    const straight = 0.5 * (1 - Math.min(1, d / C.cove.reach)) ** 2
+    const cove = straight > 0.05 ? smoothstep(C.cove.on[0], C.cove.on[1], 0.5 + 0.5 * coveNoise.fbm(x / C.cove.scale, z / C.cove.scale, 2)) * smoothstep(C.cove.open[0], C.cove.open[1], open.at(i, j) / straight) : 0
+    const s = d - R
+    let p
+    if (s < 0) {
+      const w = Math.min(R, C.shelf.width)
+      p = -s < w ? C.shelf.top + (C.shelf.edge - C.shelf.top) * (-s / w) + boulderAt(boulders, x, z, C.boulder) * (1 - cove) : C.shelf.edge - (-s - w) * C.shelf.drop
+    } else {
+      const ramp = (cove * C.cove.top) / C.cove.slope
+      if (s < ramp) p = C.shelf.top + s * C.cove.slope
+      else {
+        const rise = (s - ramp) * C.face * (1 + C.jag.vary * vary.simplex2(x / C.jag.varyScale, z / C.jag.varyScale))
+        p = C.shelf.top + cove * C.cove.top + rise + C.jag.amp * Math.min(1, rise / C.jag.full) * jag.fbm(x / C.jag.scale, z / C.jag.scale, C.jag.octaves)
       }
     }
+    return p
   }
   // A stack is a disc the sea did not cut, standing in its own ring of shelf. Each point of a jittered grid near the coast is moved down the distance's gradient to `at` of its retreat inland, so the stacks follow the shore rather than the few points that happen to fall in a band a few metres deep.
   const stacks = []
@@ -146,7 +187,7 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
       }
     }
   }
-  return { height: out, stats: { cutKm2: (cut * cell * cell) / 1e6, flatsKm2: (flat * cell * cell) / 1e6, stacks } }
+  return { height: out, stats: { rockyShare: rockyShore / shore, cutKm2: (cut * cell * cell) / 1e6, builtKm2: (built * cell * cell) / 1e6, flatsKm2: (flat * cell * cell) / 1e6, stacks } }
 }
 
 /** The top of the boulders over the shelf at (x, z), 0 where none stands: domes on a jittered grid. */

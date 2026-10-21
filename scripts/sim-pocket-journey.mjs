@@ -5,9 +5,10 @@
 import { DAY, XP, journey } from '../src/pocket/sim/journey.js'
 import { OWN, START, WILD } from '../src/pocket/respect.js'
 import { DANGER, LEVELS } from '../src/pocket/danger.js'
+import { TIER_STATS } from '../src/pocket/sim/forest.js'
 import { islandPlaces } from './lib/island-places.mjs'
 
-const TUNABLE = { DAY, XP, OWN, START, WILD, DANGER, LEVELS }
+const TUNABLE = { DAY, XP, OWN, START, WILD, DANGER, LEVELS, TIER_STATS }
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? dflt : process.argv[i + 1] }
 process.argv.forEach((a, i) => {
   if (a !== '--try') return

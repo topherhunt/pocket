@@ -213,14 +213,17 @@ function axialUvs(positions, faceSlot, slot, tileMetres, uv, { reach = 0.8, maxF
 }
 
 const luma = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
-// Leaf is a green that clearly beats red and blue; the grey-green moss on the bark does not.
-const isLeaf = ([r, g, b]) => g > r * 1.12 && g > b * 1.08 && g - Math.min(r, b) > 0.05
+// Leaf is a green that clearly beats red and blue; the grey-green moss on the bark does not. A
+// conifer's needles bake greyer, so its species passes a looser `leafTest`, with `above` (a fraction
+// of the height) keeping the moss on its root flare bark.
+const LEAF_TEST = { r: 1.12, b: 1.08, gap: 0.05, above: 0 }
+const isLeaf = ([r, g, b], t) => g > r * t.r && g > b * t.b && g - Math.min(r, b) > t.gap
 
 /**
  * A remesh tier unwelded in model space, each face classed BARK or LEAF by the bake's hue, and
- * each corner's bake luminance.
+ * each corner's bake luminance and bake uv.
  */
-export function classifyTier(scene, { smoothPasses = 2 } = {}) {
+export function classifyTier(scene, { smoothPasses = 2, leafTest = LEAF_TEST } = {}) {
   const { geometry, image } = readTier(scene)
   geometry.computeBoundingBox()
   const height = geometry.boundingBox.max.y - geometry.boundingBox.min.y
@@ -230,19 +233,23 @@ export function classifyTier(scene, { smoothPasses = 2 } = {}) {
   const n = welded.positions.length / 9
   const corner = (f, j) => (idx ? idx[f * 3 + j] : f * 3 + j)
   const sample = bakePixels(image)
+  const pos = welded.positions, leafY = geometry.boundingBox.min.y + (leafTest.above ?? 0) * height
 
   // Per face: class by the mean colour of its corners; per corner: luminance for the shade.
   const faceSlot = new Int32Array(n)
   const lum = new Float32Array(n * 3)
+  const uvBake = new Float32Array(n * 6)
   for (let f = 0; f < n; f++) {
     const mean = [0, 0, 0]
     for (let j = 0; j < 3; j++) {
       const v = corner(f, j)
+      uvBake[(f * 3 + j) * 2] = uvIn[v * 2]
+      uvBake[(f * 3 + j) * 2 + 1] = uvIn[v * 2 + 1]
       const rgb = sample(uvIn[v * 2], uvIn[v * 2 + 1])
       lum[f * 3 + j] = luma(rgb)
       for (let k = 0; k < 3; k++) mean[k] += rgb[k] / 3
     }
-    faceSlot[f] = isLeaf(mean) ? LEAF : BARK
+    faceSlot[f] = isLeaf(mean, leafTest) && Math.max(pos[f * 9 + 1], pos[f * 9 + 4], pos[f * 9 + 7]) > leafY ? LEAF : BARK
   }
 
   // Majority vote over edge neighbours clears single-face speckle at the crown's edge.
@@ -259,25 +266,28 @@ export function classifyTier(scene, { smoothPasses = 2 } = {}) {
       else if (barkVotes >= 2) faceSlot[f] = BARK
     }
   }
-  return { positions: welded.positions, normals: welded.normals, faceSlot, lum, height, count: n }
+  return { positions: welded.positions, normals: welded.normals, faceSlot, lum, uvBake, image, height, count: n }
 }
 
 /**
  * @param scene     a loaded remesh tier (gltf.scene)
  * @param heightM   the plant's true height, so tile sizes are metres on any model scale
- * @param bark/leaf { map: THREE.Texture, tileMetres }
+ * @param bark/leaf { map: THREE.Texture, tileMetres }; bark `{ bake: px }` instead keeps the TRELLIS bake on
+ *                  the bark faces, redrawn at that size, and their own uvs (leaf faces' texels go unused)
  * @param contrast  exponent on the bake's relative luminance: 0 keeps the bark flat, higher deepens hollows
  * @param tone      multiplier on all bark, matching the pale tile to the bake's darker wood
  * @param depth     exponent on the corner occlusion, darkening the nooks between roots and the folds of a blob
  * @param foliage   foliageBlob options: the tier is all wood, and a generated crown in the leaf slot wraps it
  *                  (wood faces wholly inside the crown are dropped); `tris` caps the crown alone
  */
-export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0.8, depth = 1.5, floor = 0.12, smoothPasses = 2, foliage = null }) {
-  const tier = classifyTier(scene, { smoothPasses })
+export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0.8, depth = 1.5, floor = 0.12, smoothPasses = 2, leafTest = LEAF_TEST, foliage = null }) {
+  const tier = classifyTier(scene, { smoothPasses, leafTest })
   const { height } = tier
   const toMetres = heightM / height
-  let { positions, normals, faceSlot, lum, count: n } = tier
+  let { positions, normals, faceSlot, lum, uvBake, count: n } = tier
   const blobLeaf = foliage !== null
+  const baked = bark.bake !== undefined
+  if (blobLeaf && baked) throw new Error('a generated crown drops the bake uvs; use tiled bark with it')
   if (blobLeaf) {
     faceSlot.fill(BARK)
     const { tris, ...shape } = foliage
@@ -314,6 +324,8 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   for (let f = 0; f < n; f++) {
     // A generated crown has no bake, so only occlusion shades it; a TRELLIS crown keeps the tile's own colour.
     if (faceSlot[f] === LEAF && !blobLeaf) continue
+    // Baked bark already carries its own light and shade.
+    if (faceSlot[f] === BARK && baked) continue
     for (let j = 0; j < 3; j++) {
       const shade = faceSlot[f] === BARK ? Math.min(1, lum[f * 3 + j] / ref) ** contrast : 1
       const s = (faceSlot[f] === BARK ? tone : 1) * Math.max(floor, shade * ao[f * 3 + j] ** depth)
@@ -323,7 +335,15 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
 
   const metresPos = positions.map((x) => x * toMetres)
   const { uvProj } = projectUvs(metresPos, faceSlot.map((x) => (x === LEAF ? 0 : -1)), [{ projection: 'planar', tileMetres: leaf.tileMetres }])
-  axialUvs(metresPos, faceSlot, BARK, bark.tileMetres, uvProj)
+  let barkMap = bark.map
+  if (baked) {
+    for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) uvProj.set(uvBake.subarray(f * 6, f * 6 + 6), f * 6)
+    const c = document.createElement('canvas')
+    c.width = c.height = bark.bake
+    c.getContext('2d').drawImage(tier.image, 0, 0, bark.bake, bark.bake)
+    barkMap = new THREE.CanvasTexture(c)
+    barkMap.flipY = false
+  } else axialUvs(metresPos, faceSlot, BARK, bark.tileMetres, uvProj)
 
   // Faces sorted into one group per slot, so each material draws a contiguous range.
   const order = [...Array(n).keys()].sort((a, b) => faceSlot[a] - faceSlot[b])
@@ -343,13 +363,19 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   out.addGroup(split * 3, (n - split) * 3, LEAF)
 
   const material = (map, side) => {
-    map.wrapS = map.wrapT = THREE.RepeatWrapping
+    if (!(baked && map === barkMap)) map.wrapS = map.wrapT = THREE.RepeatWrapping
     map.colorSpace = THREE.SRGBColorSpace
     return new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9, side })
   }
   // A decimated crown can fold through itself, showing its back faces; single-sided they'd be holes.
-  const mesh = new THREE.Mesh(out, [material(bark.map, THREE.FrontSide), material(leaf.map, blobLeaf ? THREE.DoubleSide : THREE.FrontSide)])
+  const mesh = new THREE.Mesh(out, [material(barkMap, THREE.FrontSide), material(leaf.map, blobLeaf ? THREE.DoubleSide : THREE.FrontSide)])
   const group = new THREE.Group()
   group.add(mesh)
-  return { object: group, faces: { bark: split, leaf: n - split } }
+  // Share of the bake's texels the bark faces use: what repacking them into their own square would gain.
+  let barkAtlas = 0
+  if (baked) for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) {
+    const u = uvBake.subarray(f * 6, f * 6 + 6)
+    barkAtlas += Math.abs((u[2] - u[0]) * (u[5] - u[1]) - (u[4] - u[0]) * (u[3] - u[1])) / 2
+  }
+  return { object: group, faces: { bark: split, leaf: n - split }, barkAtlas }
 }

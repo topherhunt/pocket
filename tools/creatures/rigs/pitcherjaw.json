@@ -224,6 +224,32 @@
     "walk": {
       "stride": 0.08,
       "crouch": 0.06
+    },
+    "sleep-in": {
+      "scale": {
+        "root": 0.7,
+        "legs": 0.6
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "scale": {
+        "root": 0.7,
+        "legs": 0.6
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "attack": {
+      "scale": {
+        "root": 0.6,
+        "spine": 0.6
+      }
     }
   }
 }

@@ -205,6 +205,16 @@
         "WingTip.L"
       ],
       "mirror": "wingRight"
+    },
+    {
+      "id": "lowWingLeft",
+      "side": 1,
+      "chain": [
+        "LowWingUpper.L",
+        "LowWingMid.L",
+        "LowWingTip.L"
+      ],
+      "mirror": "lowWingRight"
     }
   ],
   "clips": [
@@ -227,6 +237,16 @@
     "run": {
       "stride": 0.3,
       "crouch": 0.07
+    },
+    "fly": {
+      "duration": 0.3,
+      "legDangle": 0.2
+    },
+    "sleep-in": {
+      "crouch": -0.04
+    },
+    "sleep-idle": {
+      "crouch": -0.04
     }
   },
   "frame": {

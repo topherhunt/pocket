@@ -5,7 +5,7 @@ import { BIOMES } from './biomes.js'
 import { boxBlur } from './generate.js'
 import { CoastDistance } from './coast.js'
 
-// Step C2 -- each biome's own landform, between the biomes and the drain (§31). Every shaped biome has an operator that maps the raw field to the ground that biome should have, and the field is blended toward it by the class's share of the ground within about `blend` metres, so one landform hands over to the next across a border instead of breaking at it. Forest and desert keep the raw field. Nothing moves within `coast` metres of the sea, nothing that was land goes under `floor`, and the sea floor is untouched.
+// Step C2 -- each biome's own landform, between the biomes and the drain (§31). Every shaped biome has an operator that maps the raw field to the ground that biome should have, and the field is moved `strength` of the way toward it, weighted by the class's share of the ground within about `blend` metres, so one landform hands over to the next across a border instead of breaking at it. Forest and desert keep the raw field. Nothing moves within `coast` metres of the sea, nothing that was land goes under `floor`, and the sea floor is untouched.
 //
 // It runs before the drain so the drain, the lakes and the rivers are solved on the shaped ground: whatever closed hollows an operator leaves, the drain empties like the jitter's own.
 export const LANDFORMS = {
@@ -17,13 +17,13 @@ export const LANDFORMS = {
   settle: 0.5,        // metres below its spill a hollow the landforms made is filled to
   grain: 16,          // metres: the relief under this scale survives the swamp's and the canyon's flattening
   // Low broad plateaus a few metres proud of a squashed trend, cut by braided channels along the drainage.
-  swamp: { trend: 300, squash: 0.3, plateau: 5, plateauScale: 420, plateauEdge: 0.06, channel: 2.5, width: 6, widthGain: 10, braid: 40, braidMax: 60, braidScale: 160 },
-  // Tablelands cut by canyons: the floor is the trend dug `dig` metres down, the cap the trend lifted about `rise` metres, and a canyon down every channel, a slot at its head widening `widen` metres per sqrt(km2) of catchment, to `widthMax`, its walls `wall` metres either side of the edge or `batter` of their height if more, ragged by `rag` of the widening so the wide ones leave bays, spurs and pinnacles.
-  canyon: { trend: 250, dig: 20, rise: 45, drift: 1500, keep: 0.3, slot: 8, widen: 140, widthMax: 240, rag: 0.8, ragScale: 70, wall: 10, batter: 0.2, pin: 45, pinCut: 0.75, pinReach: 0.5, pinHeight: 45, steep: 5 },
+  swamp: { strength: 0.5, trend: 300, squash: 0.3, plateau: 5, plateauScale: 420, plateauEdge: 0.06, channel: 2.5, width: 6, widthGain: 10, braid: 40, braidMax: 60, braidScale: 160 },
+  // Relief amplified by `gain` off a `trend` blur, then banded: each cell of a jittered `region` grid holds at most one cliff (`share` of them do), at its own height within `level` metres of the ground at its centre and `cliff` metres tall (skewed short), so the bands ribbon along the hillsides at irregular heights and no run of them lines up into a staircase. A band gives `drop` of its height to the face, as steep as `sharp` makes it, and leaves the rest to the gentle slopes above and below; neighbouring regions blend over `edge` metres, so a band peters out at its region's border.
+  canyon: { strength: 1, trend: 400, gain: 1.6, region: 220, edge: 60, level: 30, cliff: [2, 14], share: 0.8, drop: 0.75, sharp: 0.08, steep: 5 },
   // Tower hills: haystacks on a jittered grid standing on the trend, cut by a gorge down every channel.
-  jungle: { trend: 220, gain: 0.8, hill: 120, hillSpacing: 230, hillRadius: [0.35, 0.65], hillShape: 0.6, hillLump: 0.35, hillLumpScale: 90, gorge: 60, gorgeBase: 0.3, gorgeMax: 120, gorgeFloor: 10, wall: 2.5, rim: 12, steep: 8 },
+  jungle: { strength: 0.5, trend: 220, gain: 0.8, hill: 120, hillSpacing: 230, hillRadius: [0.35, 0.65], hillShape: 0.6, hillLump: 0.35, hillLumpScale: 90, gorge: 60, gorgeBase: 0.3, gorgeMax: 120, gorgeFloor: 10, wall: 2.5, rim: 12, steep: 8 },
   // Ridged arêtes rising with altitude, and cirques bitten out of the flanks on a jittered grid: a bowl floored at the height its mouth stands at downhill, so it opens down the slope it sits on.
-  snow: { peak: 140, peakScale: 700, ramp: 150, cirque: 520, cirqueRadius: 150, cirqueOpen: 1.8, cirqueTilt: 0.12, cirqueWall: 200, cirqueShare: 0.4 },
+  snow: { strength: 1, peak: 35, peakScale: 700, ramp: 150, cirque: 520, cirqueRadius: 150, cirqueOpen: 1.8, cirqueTilt: 0.12, cirqueWall: 200, cirqueShare: 0.4 },
 }
 
 // Resolved on first use, not at load: biomes.js and this module both reach generate.js, so whichever is imported first finds the other's bindings not yet initialised.
@@ -45,11 +45,11 @@ export function shapeLandforms(H, n, cell, ground, seed, C = LANDFORMS) {
   const fine = trendOf(H, n, cell, C.grain)
   const ops = {
     swamp: swampOp(H, n, cell, seed, C.swamp, valley, fine),
-    canyon: canyonOp(H, n, cell, seed, C.canyon, valley, fine),
+    canyon: canyonOp(H, n, cell, seed, C.canyon, half),
     jungle: jungleOp(H, n, cell, seed, C.jungle, valley, half),
     snow: snowOp(H, n, cell, seed, C.snow, half, fine),
   }
-  // A landform with a `steep` is evaluated whole and cut back to it, so no face stands steeper than `steep` rise per run. The canyon's floor is its nearest channel's bed and jumps where the nearest channel changes -- 190 m in a texel where a coastal canyon meets one cut from high ground -- and a tower hill's flank is vertical at its foot; cut back, each is a wall the 8 m base can hold.
+  // A landform with a `steep` is evaluated whole and cut back to it, so no face stands steeper than `steep` rise per run: a canyon band's face and a tower hill's foot would otherwise be vertical, and cut back each is a wall the 8 m base can hold.
   for (const [name, k] of SHAPED()) {
     if (!C[name].steep) continue
     const f = new Float32Array(n * n).fill(Infinity)
@@ -77,7 +77,7 @@ export function shapeLandforms(H, n, cell, ground, seed, C = LANDFORMS) {
       let d = 0
       for (const [name, k] of SHAPED()) {
         const w = weight.at(k, i, j)
-        if (w > 0) d += w * (ops[name](x, z, h, c, i, j) - h)
+        if (w > 0) d += w * C[name].strength * (ops[name](x, z, h, c, i, j) - h)
       }
       out[c] = Math.max(C.floor, h + fade * d)
     }
@@ -267,29 +267,35 @@ function swampOp(H, n, cell, seed, S, valley, fine) {
   }
 }
 
-function canyonOp(H, n, cell, seed, S, valley, fine) {
+function canyonOp(H, n, cell, seed, S, half) {
   const trend = trendOf(H, n, cell, S.trend)
-  const drift = new Noise(seed * 7 + 613)
-  const mesa = new Noise(seed * 7 + 617)
-  const pin = new Noise(seed * 7 + 631)
-  const v = new Float64Array(5)
+  const region = scatter(seed * 7 + 613, S.region, half)
+  const norm = Math.tanh(1 / S.sharp)
+  const lifted = (x, z) => {
+    const c = Math.min(n - 1, Math.max(0, Math.round((z + half) / cell))) * n + Math.min(n - 1, Math.max(0, Math.round((x + half) / cell)))
+    return trend[c] + S.gain * (H[c] - trend[c])
+  }
+  // One band: heights within W of the level L are remapped by a slope of 1 - drop plus a tanh step of drop, so the band's ends meet the ground unmoved and its face stands where the hillside crosses L.
+  const band = (a, px, pz, r1, r2) => {
+    if (r2 >= S.share) return a
+    const L = lifted(px, pz) + S.level * (2 * r1 - 1)
+    const W = (S.cliff[0] + (S.cliff[1] - S.cliff[0]) * (r2 / S.share) ** 2) / (2 * S.drop)
+    const t = (a - L) / W
+    if (t <= -1 || t >= 1) return a
+    return L + W * ((1 - S.drop) * t + (S.drop * Math.tanh(t / S.sharp)) / norm)
+  }
   return (x, z, h, c) => {
-    const t0 = trend[c]
-    const grain = h - fine[c]
-    valley(x, z, v)
-    // The floor is cut from the nearest channel's bed, which never rises downstream, so a canyon drains: any more of the field's relief on it is a string of closed pits down the canyon. The cap is the trend lifted, its height drifting so neighbouring mesas do not top out alike. Both keep the texel-scale grain.
-    const floor = Math.min(t0, v[1]) - S.dig + grain
-    const cap = Math.max(floor + S.rise / 2, t0 + S.rise * (1 + 0.4 * drift.simplex2(x / S.drift, z / S.drift)) + S.keep * (fine[c] - t0) + grain)
-    // Floor inside the canyon's ragged half-width, cap outside, the wall `wall` metres either side of the edge. The floor is `slot` metres either side of the channel before any widening, so the river the drain routes down it stays on it; the rag scales the widening alone, so a slot stays a clean crack and a wide canyon's walls are bitten back into bays and spurs.
-    // A deep canyon's wall is battered back in proportion to its height: a sheer one a couple of hundred metres tall is a step the 8 m base cannot hold (check-v3's base against fine), and it is the scarp remap's to stand up at read time.
-    const wall = Math.max(S.wall, S.batter * (cap - floor))
-    const width = S.slot + wall + Math.min(S.widthMax, S.widen * Math.sqrt(v[2] / 1e6)) * (1 + S.rag * mesa.fbm(v[3] / S.ragScale, v[4] / S.ragScale, 4))
-    const e = (v[0] - width) / wall
-    let m = smoothstep(-1, 1, e)
-    // Pinnacles: spots standing out of the floor off a wall, at most `pinHeight` tall, so a deep canyon's are towers and not needles thinner than a texel of the base.
-    const near = 1 - smoothstep(0, S.pinReach * width, -e * wall)
-    if (near > 0 && e < 0) m = Math.max(m, Math.min(1, S.pinHeight / (cap - floor)) * near * smoothstep(S.pinCut, S.pinCut + 0.12, pin.simplex2(x / S.pin, z / S.pin)))
-    return floor + m * (cap - floor)
+    const a = trend[c] + S.gain * (h - trend[c])
+    let d1 = Infinity, d2 = Infinity, ax = 0, az = 0, a1 = 0, a2 = 0, bx = 0, bz = 0, b1 = 0, b2 = 0
+    region(x, z, (px, pz, r1, r2) => {
+      const d = Math.hypot(x - px, z - pz)
+      if (d < d1) {
+        ;[d2, bx, bz, b1, b2] = [d1, ax, az, a1, a2]
+        ;[d1, ax, az, a1, a2] = [d, px, pz, r1, r2]
+      } else if (d < d2) [d2, bx, bz, b1, b2] = [d, px, pz, r1, r2]
+    })
+    const f1 = band(a, ax, az, a1, a2)
+    return f1 + (band(a, bx, bz, b1, b2) - f1) * 0.5 * (1 - smoothstep(0, S.edge, d2 - d1))
   }
 }
 

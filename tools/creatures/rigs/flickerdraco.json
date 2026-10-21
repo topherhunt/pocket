@@ -234,7 +234,6 @@
     "walk",
     "wyvern/fly",
     "wyvern/sit",
-    "wyvern/lie",
     "eat",
     "sleep-in",
     "sleep-idle",

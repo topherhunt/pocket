@@ -34,10 +34,12 @@ function valueNoise(x, y, z, seed) {
  * @param round      0 follows the limbs (a cross from below on a four-limbed tree), 1 is the ellipsoid
  * @param fold       metres the noise pushes the surface in and out; under `radius - cover` keeps it whole
  * @param foldScale  metres across one fold
- * @param cover      metres round the wood always inside, so every tip is covered
+ * @param cover      metres round the wood always inside, so every tip is covered; with `tipCover` it
+ *                   grows from 0 at the trunk axis to `cover` at the farthest tip, leaving the trunk bare
+ * @param dome       metres the underside rises at the trunk over its rim, so from below the canopy domes
  * @returns { inside(x, y, z), rawTris, mesh(tris) } -- mesh decimates the surface to a triangle budget
  */
-export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldScale = 2.4, cover = 0.9, round = 0.5, cell = 0.3, seed = 7 } = {}) {
+export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldScale = 2.4, cover = 0.9, tipCover = false, dome = 0, round = 0.5, cell = 0.3, seed = 7 } = {}) {
   let minY = Infinity, maxY = -Infinity
   for (let i = 1; i < wood.length; i += 3) { minY = Math.min(minY, wood[i]); maxY = Math.max(maxY, wood[i]) }
   const cutY = minY + from * (maxY - minY)
@@ -51,6 +53,14 @@ export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldS
     pts.push(wood[i], wood[i + 1], wood[i + 2])
   }
   if (!pts.length) throw new Error(`no wood above ${from} of the height to wrap`)
+
+  // The trunk axis is the foot of the wood; spread is the farthest tip from it.
+  const foot = [0, 0], footY = minY + 0.1 * (maxY - minY)
+  let footN = 0
+  for (let i = 0; i < wood.length; i += 3) if (wood[i + 1] < footY) { foot[0] += wood[i]; foot[1] += wood[i + 2]; footN++ }
+  foot[0] /= footN; foot[1] /= footN
+  let spread = 0
+  for (let i = 0; i < pts.length; i += 3) spread = Math.max(spread, Math.hypot(pts[i] - foot[0], pts[i + 2] - foot[1]))
 
   // Grid with a margin wide enough that its boundary is always outside.
   const reach = radius + fold + 2 * cell
@@ -85,7 +95,10 @@ export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldS
     const nz2 = valueNoise(px / foldScale, py / foldScale, pz / foldScale, seed) * 0.7 + valueNoise(px / foldScale * 2.1, py / foldScale * 2.1, pz / foldScale * 2.1, seed + 1) * 0.3
     const shell = radius - Math.min(dist[c], reach)
     const ellipsoid = (1 - Math.hypot((px - mid[0]) / half[0], (py - mid[1]) / half[1], (pz - mid[2]) / half[2])) * meanHalf
-    s[c] = Math.max(shell + (ellipsoid - shell) * round + fold * nz2, cover - dist[c])
+    const rh = Math.min(1, Math.hypot(px - foot[0], pz - foot[1]) / spread)
+    let body = shell + (ellipsoid - shell) * round + fold * nz2
+    if (dome) body = Math.min(body, py - (cutY - radius + dome * (1 - rh * rh)) + fold * 0.5 * nz2)
+    s[c] = Math.max(body, (tipCover ? cover * rh : cover) - dist[c])
   }
 
   // One body: keep the largest inside component, then fill every void the outside can't reach.

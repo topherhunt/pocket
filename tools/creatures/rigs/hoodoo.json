@@ -223,6 +223,12 @@
     },
     "walk": {
       "crouch": 0.05
+    },
+    "attack": {
+      "scale": {
+        "root": 0.6,
+        "spine": 0.6
+      }
     }
   }
 }

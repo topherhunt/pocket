@@ -343,5 +343,19 @@
     "sleep-idle",
     "attack",
     "flinch"
-  ]
+  ],
+  "clipTweaks": {
+    "sleep-in": {
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    }
+  }
 }

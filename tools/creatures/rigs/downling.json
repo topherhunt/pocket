@@ -186,6 +186,12 @@
     "walk": {
       "stride": 0.2,
       "crouch": 0.05
+    },
+    "fly": {
+      "duration": 0.3,
+      "wingBeat": 2.2,
+      "legDangle": 0.25,
+      "wingSpread": 0.3
     }
   },
   "frame": {

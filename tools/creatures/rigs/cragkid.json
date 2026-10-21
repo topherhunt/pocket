@@ -208,6 +208,24 @@
     "run": {
       "stride": 0.45,
       "crouch": 0.08
+    },
+    "sleep-in": {
+      "scale": {
+        "root": 0.85
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "scale": {
+        "root": 0.85
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
     }
   }
 }

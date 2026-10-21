@@ -204,6 +204,26 @@
     "run": {
       "stride": 0.3,
       "crouch": 0.1
+    },
+    "sleep-in": {
+      "scale": {
+        "root": 0.7,
+        "legs": 0.6
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "scale": {
+        "root": 0.7,
+        "legs": 0.6
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
     }
   },
   "extraClips": {

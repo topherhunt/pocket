@@ -462,7 +462,10 @@ const DEFAULTS = {
   // `wingTuck` is pose.mjs's `tuck`: a roll about forward after the sweep.
   // `wingLevel` 0..1 swings each wing from its bind elevation toward horizontal before
   // the spread, so a moth bound with its wings raised in a V flies with them flat.
-  wingSpread: 0, wingSweep: 0, wingTuck: 0, wingBeat: 0, wingTwist: 0, wingFreq: 1, wingLevel: 0,
+  // `wingRoll` (radians) turns each whole wing about its own root-to-tip line first: a bird
+  // bound with its wings folded on edge against the flank needs it to show the air a flat face,
+  // which no amount of spread or sweep does.
+  wingSpread: 0, wingSweep: 0, wingTuck: 0, wingBeat: 0, wingTwist: 0, wingFreq: 1, wingLevel: 0, wingRoll: 0,
   armPitch: 0, armSpread: 0, armSwing: 0,
   // A jointed arm (see arm.mjs) takes its carriage at the shoulder and elbow
   // instead of along the chain, and swings against the leg on its own side:
@@ -614,6 +617,11 @@ export function solveClip(rigFile, map, rawSpec) {
     // where a real wing's thrust comes from. Arms swing in antiphase instead of
     // mirrored -- that is a phase offset, not a sign flip.
     for (const w of wings) {
+      if (spec.wingRoll) {
+        const span = sub(pose.pos(w.chain.at(-1)), pose.pos(w.chain[0]))
+        const axis = len(span) > 1e-6 ? norm(span) : scale(lat, w.side)
+        pose.rotateWorld(w.chain[0], qAxisAngle(axis, spec.wingRoll * w.side))
+      }
       if (spec.wingLevel) {
         const v = sub(pose.pos(w.chain.at(-1)), pose.pos(w.chain[0]))
         bend(pose, w.chain, fwd, -Math.atan2(dot(v, up), Math.abs(dot(v, lat))) * spec.wingLevel * w.side)

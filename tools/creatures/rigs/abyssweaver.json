@@ -304,5 +304,12 @@
       0.2094,
       0.0008
     ]
+  },
+  "clipTweaks": {
+    "walk": {
+      "stride": 0.24,
+      "stepHeight": 0.36,
+      "bodyBob": 0.02
+    }
   }
 }

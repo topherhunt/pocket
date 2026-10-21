@@ -501,5 +501,11 @@
       0.4041,
       0.0058
     ]
+  },
+  "clipTweaks": {
+    "walk": {
+      "duration": 2.2,
+      "samples": 48
+    }
   }
 }

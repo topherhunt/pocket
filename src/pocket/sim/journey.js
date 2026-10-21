@@ -2,18 +2,18 @@
 // levels, evolution, the Fold, towns, nests and caretakers, on the real rules modules and placeholder data (forest.js). scripts/check-pocket-play.mjs
 // asserts the game stays playable on it; scripts/sim-pocket-journey.mjs prints one.
 
-import { PLAYER_HIT, startFight, statsAt } from '../combat.js'
+import { PLAYER_HIT, startFight } from '../combat.js'
 import { HATCH_DAYS, caretaker, leaveEgg } from '../eggs.js'
 import { levelAt, mixAt, wildRoll } from '../danger.js'
 import { packFor, chases } from '../encounter.js'
 import { evolvesNow } from '../evolution.js'
 import { Pocket, WALKING, foldHeal, slotPrice } from '../pocket.js'
 import { BONDED, OWN, ROTATION, START, afterFold, bound } from '../respect.js'
-import { FORMS, fighter } from './forest.js'
+import { FORMS, fighter, formStats, worth } from './forest.js'
 import { playOut } from './policy.js'
 
 // Placeholders, all open questions in evolution.md and pocket.md until tuned.
-export const XP = { toNext: (level) => 8 * level, perFoeLevel: 3, perWalkHour: 2 }
+export const XP = { toNext: (level) => 8 * level, perFoeLevel: 3, perWorth: 0, perWalkHour: 2 }
 export const DAY = { starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.3, guarded: 0.5, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
 const HUNTS = new Set(['Hunt', 'Rage', 'Siege']) // reactions that come after you the day you take the egg
 
@@ -50,14 +50,14 @@ export function journey({ seed, days, style = 'tamer', places }) {
 
   const add = (form, level, respect) => {
     const id = `m${++ids}`
-    const s = statsAt(level, FORMS[form].profile)
+    const s = formStats(form, level)
     mine.set(id, { id, form, level, xp: 0, maxHp: s.maxHp, hp: s.maxHp, respect, lastWith: day })
     pocket.seal(id, form)
     if (pocket.walking.size < WALKING) pocket.callOut(id)
     return id
   }
   const restat = (c, heal) => {
-    c.maxHp = statsAt(c.level, FORMS[c.form].profile).maxHp
+    c.maxHp = formStats(c.form, c.level).maxHp
     if (heal) c.hp = c.maxHp
   }
   const gainXp = (c, xp) => {
@@ -113,7 +113,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
       rep.won++
       coin += DAY.coinPerWin
       const fought = [...f.creatures.values()].filter((c) => c.owner === 'you' && c.fought && c.gone !== 'spent')
-      const xp = wild.reduce((s, w) => s + w.level * XP.perFoeLevel, 0)
+      const xp = wild.reduce((s, w) => s + w.level * XP.perFoeLevel + worth(w) * XP.perWorth, 0)
       for (const c of fought) gainXp(mine.get(c.id), Math.ceil(xp / fought.length))
     }
     const t = [...f.creatures.values()].find((c) => c.gone === 'tamed')

@@ -166,5 +166,13 @@
       0.2765,
       -0.0013
     ]
+  },
+  "clipTweaks": {
+    "fly": {
+      "wingRoll": 1.3
+    },
+    "glide": {
+      "wingRoll": 1.3
+    }
   }
 }

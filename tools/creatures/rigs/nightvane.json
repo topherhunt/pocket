@@ -211,5 +211,22 @@
       0.3661,
       0.0011
     ]
+  },
+  "clipTweaks": {
+    "sleep-in": {
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "fly": {
+      "wingRoll": 1.3
+    }
   }
 }

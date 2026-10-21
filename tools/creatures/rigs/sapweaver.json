@@ -317,5 +317,253 @@
       0.2252,
       -0.0017
     ]
+  },
+  "extraClips": {
+    "sleep-in": {
+      "kind": "pose",
+      "loops": false,
+      "chainsTo": "sleep-idle",
+      "note": "Settling down: every foot drawn in toward the body and the body lowered onto the ground between them, abdomen resting, chelicerae folded. Foot offsets are fractions of the wheelbase (the leg span). One way and ends at sleep-idle's first pose; the game plays it backwards to get up.",
+      "samples": 19,
+      "limits": {
+        "fold": 2.6
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.1
+            }
+          }
+        },
+        {
+          "t": 1.2,
+          "pose": {
+            "root": {
+              "lift": -0.4
+            },
+            "spine": {
+              "pitch": 0.1
+            },
+            "head": {
+              "pitch": 0.1
+            },
+            "tail": {
+              "pitch": -0.1
+            },
+            "arms": {
+              "pitch": 0.3
+            },
+            "legs": {
+              "leg1Left": {
+                "fore": -0.12,
+                "lat": -0.02
+              },
+              "leg1Right": {
+                "fore": -0.12,
+                "lat": 0.02
+              },
+              "leg2Left": {
+                "fore": -0.08,
+                "lat": -0.08
+              },
+              "leg2Right": {
+                "fore": -0.08,
+                "lat": 0.08
+              },
+              "leg3Left": {
+                "fore": 0,
+                "lat": -0.12
+              },
+              "leg3Right": {
+                "fore": 0,
+                "lat": 0.12
+              },
+              "leg4Left": {
+                "fore": 0.1,
+                "lat": -0.06
+              },
+              "leg4Right": {
+                "fore": 0.1,
+                "lat": 0.06
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sleep-idle": {
+      "kind": "pose",
+      "note": "Breathing amplified over the library so the rise and fall reads on this small body; ends equal sleep-in last pose.",
+      "samples": 36,
+      "limits": {
+        "fold": 2.6
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.4
+            },
+            "spine": {
+              "pitch": 0.1
+            },
+            "head": {
+              "pitch": 0.1
+            },
+            "tail": {
+              "pitch": -0.1
+            },
+            "arms": {
+              "pitch": 0.3
+            },
+            "legs": {
+              "leg1Left": {
+                "fore": -0.12,
+                "lat": -0.02
+              },
+              "leg1Right": {
+                "fore": -0.12,
+                "lat": 0.02
+              },
+              "leg2Left": {
+                "fore": -0.08,
+                "lat": -0.08
+              },
+              "leg2Right": {
+                "fore": -0.08,
+                "lat": 0.08
+              },
+              "leg3Left": {
+                "fore": 0,
+                "lat": -0.12
+              },
+              "leg3Right": {
+                "fore": 0,
+                "lat": 0.12
+              },
+              "leg4Left": {
+                "fore": 0.1,
+                "lat": -0.06
+              },
+              "leg4Right": {
+                "fore": 0.1,
+                "lat": 0.06
+              }
+            }
+          }
+        },
+        {
+          "t": 1.8,
+          "pose": {
+            "root": {
+              "lift": -0.37
+            },
+            "spine": {
+              "pitch": 0.02
+            },
+            "head": {
+              "pitch": 0.1
+            },
+            "tail": {
+              "pitch": -0.14
+            },
+            "arms": {
+              "pitch": 0.3
+            },
+            "legs": {
+              "leg1Left": {
+                "fore": -0.12,
+                "lat": -0.02
+              },
+              "leg1Right": {
+                "fore": -0.12,
+                "lat": 0.02
+              },
+              "leg2Left": {
+                "fore": -0.08,
+                "lat": -0.08
+              },
+              "leg2Right": {
+                "fore": -0.08,
+                "lat": 0.08
+              },
+              "leg3Left": {
+                "fore": 0,
+                "lat": -0.12
+              },
+              "leg3Right": {
+                "fore": 0,
+                "lat": 0.12
+              },
+              "leg4Left": {
+                "fore": 0.1,
+                "lat": -0.06
+              },
+              "leg4Right": {
+                "fore": 0.1,
+                "lat": 0.06
+              }
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.4
+            },
+            "spine": {
+              "pitch": 0.1
+            },
+            "head": {
+              "pitch": 0.1
+            },
+            "tail": {
+              "pitch": -0.1
+            },
+            "arms": {
+              "pitch": 0.3
+            },
+            "legs": {
+              "leg1Left": {
+                "fore": -0.12,
+                "lat": -0.02
+              },
+              "leg1Right": {
+                "fore": -0.12,
+                "lat": 0.02
+              },
+              "leg2Left": {
+                "fore": -0.08,
+                "lat": -0.08
+              },
+              "leg2Right": {
+                "fore": -0.08,
+                "lat": 0.08
+              },
+              "leg3Left": {
+                "fore": 0,
+                "lat": -0.12
+              },
+              "leg3Right": {
+                "fore": 0,
+                "lat": 0.12
+              },
+              "leg4Left": {
+                "fore": 0.1,
+                "lat": -0.06
+              },
+              "leg4Right": {
+                "fore": 0.1,
+                "lat": 0.06
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }

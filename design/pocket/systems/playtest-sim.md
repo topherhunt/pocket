@@ -28,7 +28,7 @@ Baseline is the decided rules; a "tamer" plays noble and tries to tame every lon
 4. **Packs crush a lone creature.** Against 2-3 of a family a single creature is often spent in round 1, because a flee resolves after the blows.
 5. **Fights are low-variance.** 157 of 210 level-30 pairings go the same way every time; a super-effective 60-power hit takes about 60% of HP. Neglected moves: splash, thistledown, ember. No dominant move.
 6. **A full Pocket blocks eggs.** A hatched egg waits at its caretaker until a slot is free. In runs where creatures survive, most of the party came from eggs.
-7. **XP is slow, then too fast.** The curve (`XP` in journey.js: 8 × level to the next, 3 per foe level, 2 per walked hour) is a placeholder. On the island a 60-day party reaches the forest's edge at best; at 10 per foe level it reaches the jungle by day 60 and level 95 by day 120. Numbers in [danger.md](danger.md), Tuning against the sim.
+7. **XP is slow.** The curve (`XP` in journey.js: 8 × level to the next, 3 per foe level, 2 per walked hour) is a placeholder. On the island a 60-day party barely leaves the starting roads. XP by a foe's worth, with a tier term in the stats, gets it to the snow's edge by day 120 while staying linear: [danger.md](danger.md), XP.
 
 ## Variants tried
 

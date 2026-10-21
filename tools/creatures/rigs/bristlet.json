@@ -218,5 +218,238 @@
       "stride": 0.4,
       "crouch": 0.08
     }
+  },
+  "extraClips": {
+    "sleep-in": {
+      "kind": "pose",
+      "loops": false,
+      "chainsTo": "sleep-idle",
+      "note": "For any quadruped. Folds down the way a deer, dog or cat lies: forelegs first, each folded at elbow and carpus with the hoof or paw tucked back under the chest, then the hind end, the hind feet stepping forward; chest and belly on the ground, hind legs folded out to one side each. `under` sets each forefoot against its shoulder whatever stance the mesh was modelled in, and `ground` brings a hind foot joint that is really an ankle (a hare's) down to the floor. One way and ends at sleep-idle's first pose; the game plays it backwards to get up.",
+      "samples": 29,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.9
+            }
+          }
+        },
+        {
+          "t": 0.8,
+          "pose": {
+            "root": {
+              "lift": -0.16,
+              "pitch": 0.15
+            },
+            "head": {
+              "pitch": 0.25
+            },
+            "tail": {
+              "pitch": 1.1
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.1,
+                "lift": 0.05
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.1,
+                "lift": 0.05
+              },
+              "hindLeft": {
+                "fore": 0.08,
+                "lift": 0.02,
+                "ground": 0.3
+              },
+              "hindRight": {
+                "fore": 0.08,
+                "lift": 0.02,
+                "ground": 0.3
+              }
+            }
+          }
+        },
+        {
+          "t": 1.8,
+          "pose": {
+            "root": {
+              "lift": -0.42
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "sleep-idle": {
+      "kind": "pose",
+      "note": "Breathing amplified over the library so the rise and fall reads on this small body; ends equal sleep-in last pose.",
+      "samples": 36,
+      "limits": {
+        "hipLimit": 1.6,
+        "fold": 2.9,
+        "give": false
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.42
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
+          "t": 1.8,
+          "pose": {
+            "root": {
+              "lift": -0.395
+            },
+            "spine": {
+              "pitch": -0.04
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.42
+            },
+            "spine": {
+              "pitch": 0.05
+            },
+            "head": {
+              "pitch": 0.2
+            },
+            "tail": {
+              "pitch": 1.5,
+              "yaw": 0.7
+            },
+            "legs": {
+              "frontLeft": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "frontRight": {
+                "under": 1,
+                "fore": -0.18,
+                "lift": 0.01
+              },
+              "hindLeft": {
+                "fore": 0.3,
+                "lat": 0.12,
+                "ground": 1
+              },
+              "hindRight": {
+                "fore": 0.3,
+                "lat": -0.12,
+                "ground": 1
+              }
+            }
+          }
+        }
+      ]
+    }
   }
 }

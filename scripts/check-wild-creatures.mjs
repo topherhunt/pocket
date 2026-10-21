@@ -1,11 +1,21 @@
 // Holds the wildlife stream (design/pocket/workstreams/wildlife.md) to its docs: habitat.js against
-// design/pocket/wildlife/habitats.md and the roster.
+// design/pocket/wildlife/habitats.md and the roster, then the spawn rule (src/pocket/spawn.js) walked over every
+// cell of the baked island for several days. Needs `npm run bake:v3`.
 //
 //   node scripts/check-wild-creatures.mjs
 
 import { readFileSync } from 'node:fs'
 
-import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, reactionOf } from '../src/pocket/habitat.js'
+import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
+import { BIOME_TIER, TierField, safeThreads } from '../src/pocket/danger.js'
+import { SPAWN, WaterIndex, cellGroup, groupAt, nestOdds, siteQuery } from '../src/pocket/spawn.js'
+import { SEED } from '../src/v2/config.js'
+import { planWorld } from '../src/v2/layers/world-plan.js'
+import { BiomeField } from '../src/v2/layers/biome.js'
+import { BiomeQuery } from '../src/v3/query.js'
+import { BIOMES } from '../src/v3/biomes.js'
+import { CavernQuery } from '../src/v3/caverns.js'
+import { loadIslandField } from './lib/island-field.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -14,65 +24,148 @@ const check = (ok, label, detail = '') => {
 }
 const doc = (p) => readFileSync(new URL(`../design/pocket/${p}`, import.meta.url), 'utf8')
 
-// --- the roster: every family's forms by section
+// --- the roster: every family's forms and tiers by section, and whether it lays
 const roster = doc('creatures/roster.md')
 const families = new Map()
 for (const section of roster.split(/^## /m).slice(1)) {
   const biome = section.slice(0, section.indexOf('\n')).trim()
-  for (const [, family, chain] of section.matchAll(/^\| (\w+) \| ([^|]+) \|/gm)) {
+  for (const [line, family, chain] of section.matchAll(/^\| (\w+) \| ([^|]+) \|.*$/gm)) {
     if (family === 'Family') continue
-    families.set(family, { biome, forms: [...chain.matchAll(/(\w+) \((\w), /g)].map((m) => m[1]) })
+    const egg = line.split('|').at(-2).trim()
+    families.set(family, { biome, lays: egg !== 'live young', forms: Object.fromEntries([...chain.matchAll(/(\w+) \((\w), /g)].map((m) => [m[1], m[2]])) })
   }
 }
 check(families.size > 80, 'the roster parses', `${families.size} families`)
 
 // --- habitat.js on its own terms and against the roster
+const BELOW = ['cave', 'depths']
 for (const [family, H] of Object.entries(HABITATS)) {
   const R = families.get(family)
   check(!!R, `${family} is on the roster`)
   if (!R) continue
+  const forms = Object.keys(H.forms)
   const bad = [
     ...H.biomes.filter((b) => !SURFACE.includes(b)).map((b) => `biome ${b}`),
     ...H.ground.filter((g) => !(g in GROUNDS)).map((g) => `ground ${g}`),
     ...H.hours.filter((h) => !(h in HOURS)).map((h) => `hour ${h}`),
+    ...H.biomes.filter((b) => !WOODED.includes(b) && H.ground.every((g) => g === 'edge' || g === 'wood')).map((b) => `no ground it can find in ${b}`),
+    ...(H.nest ?? []).filter((g) => !(g in GROUNDS)).map((g) => `nest ${g}`),
   ]
+  if (!!H.nest !== R.lays) bad.push(R.lays ? 'no nest for a family that lays' : 'a nest for live young')
+  if (JSON.stringify(H.forms) !== JSON.stringify(R.forms)) bad.push(`forms ${JSON.stringify(H.forms)} for the roster's ${JSON.stringify(R.forms)}`)
   if (!(Number.isInteger(H.group[0]) && H.group[0] >= 1 && H.group[1] >= H.group[0])) bad.push(`group ${H.group}`)
-  if (H.led && !R.forms.includes(H.led)) bad.push(`leader ${H.led}`)
-  if (typeof H.reacts === 'object') {
-    const keys = Object.keys(H.reacts)
-    if (keys.join() !== R.forms.join()) bad.push(`reacts names ${keys.join('/')} for ${R.forms.join('/')}`)
-  }
-  for (const form of R.forms) if (!REACTIONS.includes(reactionOf(family, form))) bad.push(`${form} reacts ${reactionOf(family, form)}`)
+  if (H.led && !forms.includes(H.led)) bad.push(`leader ${H.led}`)
+  if (typeof H.reacts === 'object' && Object.keys(H.reacts).join() !== forms.join()) bad.push(`reacts names ${Object.keys(H.reacts).join('/')} for ${forms.join('/')}`)
+  for (const form of forms) if (!REACTIONS.includes(reactionOf(family, form))) bad.push(`${form} reacts ${reactionOf(family, form)}`)
   check(bad.length === 0, `${family}'s habitat is well formed`, bad.join(', '))
-  if (R.biome !== 'Waters') check(H.biomes.includes(R.biome.toLowerCase()), `${family} lives in its roster biome`, `${R.biome} vs ${H.biomes.join()}`)
+  if (R.biome === 'Caverns') check(H.ground.every((g) => BELOW.includes(g)), `${family} keeps to the caverns`, H.ground.join())
+  else if (R.biome !== 'Waters') check(H.biomes.includes(R.biome.toLowerCase()), `${family} lives in its roster biome`, `${R.biome} vs ${H.biomes.join()}`)
 }
-const forest = [...families].filter(([, R]) => R.biome === 'Forest' || R.biome === 'Waters').map(([f]) => f)
-const missing = forest.filter((f) => !HABITATS[f])
-check(missing.length === 0, 'every forest and Waters family has a habitat', missing.join(', '))
+const missing = [...families.keys()].filter((f) => !HABITATS[f] && !UNSEEN.includes(f))
+check(missing.length === 0, 'every roster family but the unseen has a habitat', missing.join(', '))
 const unused = Object.keys(GROUNDS).filter((g) => !Object.values(HABITATS).some((H) => H.ground.includes(g)))
-check(unused.length === 0, 'every ground is somebody\'s', unused.join(', '))
+check(unused.length === 0, "every ground is somebody's", unused.join(', '))
 
 // --- hours tile the day
 const covered = new Array(24).fill(0)
 for (const [a, b] of Object.values(HOURS)) for (let h = a; h !== b; h = (h + 1) % 24) covered[h]++
 check(covered.every((n) => n === 1) && ALL_DAY.join() === Object.keys(HOURS).join(), 'the hours cover the day once', covered.join(''))
 
-// --- habitats.md's table against the data
+// --- habitats.md's tables against the data
 const table = doc('wildlife/habitats.md')
-const rows = [...table.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \| ([\d-]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)].filter((m) => m[1] !== 'Family')
+const rows = [...table.matchAll(/^\| (\w+) \| ([^|]+) \| ([^|]+) \| ([\d-]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)].filter((m) => m[1] !== 'Family')
 const list = (s) => s.split(',').map((x) => x.trim())
-for (const [, family, biomes, ground, group, led, hours, reacts] of rows) {
+for (const [, family, biomes, ground, group, led, hours, reacts, nest] of rows) {
   const H = HABITATS[family]
   if (!H) { check(false, `${family} in habitats.md has data`); continue }
-  const docBiomes = biomes.trim() === 'surface' ? SURFACE : list(biomes)
+  const docBiomes = biomes.trim() === 'any' ? SURFACE : list(biomes)
   const docHours = hours.trim() === 'all' ? ALL_DAY : list(hours)
   const [lo, hi = lo] = group.split('-').map(Number)
   const docReacts = reacts.includes(' ') ? Object.fromEntries(list(reacts).map((r) => r.split(' '))) : reacts.trim()
   const same = docBiomes.join() === H.biomes.join() && list(ground).join() === H.ground.join() && lo === H.group[0] && hi === H.group[1] &&
-    (led.trim() === '--' ? !H.led : led.trim() === H.led) && docHours.join() === H.hours.join() && JSON.stringify(docReacts) === JSON.stringify(H.reacts)
+    (led.trim() === '--' ? !H.led : led.trim() === H.led) && docHours.join() === H.hours.join() && JSON.stringify(docReacts) === JSON.stringify(H.reacts) &&
+    (nest.trim() === 'live young' ? !H.nest : list(nest).join() === H.nest?.join())
   check(same, `${family}'s row matches habitat.js`)
 }
 check(rows.length === Object.keys(HABITATS).length, 'every habitat has a row', `${rows.length} rows, ${Object.keys(HABITATS).length} habitats`)
+
+// --- the spawn rule on the island
+const DAYS = 6
+const t0 = Date.now()
+const { island, doc: layerDoc, heightmap: hm, layers, field, coast, biome } = await loadIslandField(SEED)
+const plan = planWorld({ heightmap: hm, ground: (x, z) => hm.sample(x, z), field, surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, coast: (x, z) => coast.at(x, z), biome })
+const threads = safeThreads({ roads: plan.roadPlan.ways.filter((w) => w.pts).flatMap((w) => w.pts), towns: plan.townPlan.towns })
+const cover = new BiomeField({ seed: SEED, ground: field })
+const biomes = new BiomeQuery(island.ground, island.n, island.cell)
+const tiers = new TierField(biomes, BIOMES.map((b) => b.id))
+const site = siteQuery({ biome, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => coast.at(x, z), roadM: threads.roadM, townM: threads.townM, height: (x, z) => field.heightAt(x, z),
+  snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: (x, z) => layers.waterLevelAt(x, z), cover: (x, z) => cover.coverAt(x, z), water: new WaterIndex(layerDoc) })
+const caverns = new CavernQuery(biomes, coast)
+const caves = plan.mouths.map((m) => ({ ...caverns.at(m.x, m.z), x: m.x, z: m.z, coastM: coast.at(m.x, m.z), cave: true, tier: tiers.at(m.x, m.z) }))
+
+const groups = []
+const N = Math.ceil(coast.half / SPAWN.cell)
+let cells = 0
+for (let day = 0; day < DAYS; day++) {
+  const hour = (6 + day * 5) % 24
+  for (let j = -N; j < N; j++) for (let i = -N; i < N; i++) {
+    if (day === 0 && site((i + 0.5) * SPAWN.cell, (j + 0.5) * SPAWN.cell).coastM >= 0) cells++
+    const g = cellGroup(SEED, site, i, j, { day, hour })
+    if (g) groups.push({ ...g, hour, day, cell: [i, j], at: site(g.x, g.z) })
+  }
+  caves.forEach((c, k) => { for (let slot = 0; slot < 8; slot++) { const g = groupAt(SEED, [k, slot, 0xca7e], c, { day, hour }); if (g) groups.push({ ...g, hour, at: c }) } })
+}
+const surface = groups.filter((g) => !g.at.cave)
+console.log(`  island: ${cells} land cells, ${DAYS} days: ${surface.length / DAYS | 0} surface groups a day (${((surface.length / DAYS) / (cells * SPAWN.cell ** 2 / 1e6)).toFixed(1)} per km²), ${(groups.length - surface.length) / DAYS | 0} in ${caves.length} cave systems; ${((Date.now() - t0) / 1000).toFixed(1)} s`)
+
+const seen = new Set(groups.map((g) => g.family))
+const unseen = Object.keys(HABITATS).filter((f) => !seen.has(f))
+check(unseen.length === 0, 'every family is reachable somewhere', unseen.join(', '))
+const hatch = SURFACE.filter((b) => !surface.some((g) => g.at.biome === b && g.members.some((m) => m.tier === 'H')))
+check(hatch.length === 0, 'hatchlings in every biome', hatch.join(', '))
+const apex = SURFACE.map((b) => [b, surface.filter((g) => g.at.biome === b)]).map(([b, gs]) => [b, gs.filter((g) => g.members.some((m) => m.tier === 'A')), gs.length])
+check(apex.every(([, a]) => a.length > 0), 'apexes in every biome', apex.map(([b, a, n]) => `${b} ${a.length}/${n}`).join(', '))
+const tame = apex.find(([b]) => b === 'forest')[1].filter((g) => Math.min(g.at.coastM, g.at.roadM, g.at.townM) < 100).map((g) => `${g.family} at ${g.x | 0},${g.z | 0}`)
+check(tame.length === 0, 'no forest apex within 100 m of a road, the coast or a village', tame.slice(0, 5).join(', '))
+
+const mean = (gs) => { const ls = gs.flatMap((g) => g.members.map((m) => m.level)); return ls.reduce((a, b) => a + b, 0) / ls.length }
+const BANDS = [[0, 75], [75, 200], [200, Infinity]]
+for (const b of SURFACE) {
+  const ms = BANDS.map(([lo, hi]) => mean(surface.filter((g) => g.at.biome === b && g.at.roadM >= lo && g.at.roadM < hi)))
+  check(ms.every((m, k) => k === 0 || m > ms[k - 1]), `${b}: mean level rises away from roads`, ms.map((m) => m.toFixed(1)).join(' < '))
+}
+const byTier = [1, 2, 3, 4].map((t) => mean(surface.filter((g) => BIOME_TIER[g.at.biome] === t)))
+check(byTier.every((m, k) => k === 0 || m > byTier[k - 1]), 'mean level rises with biome tier', byTier.map((m) => m.toFixed(1)).join(' < '))
+const below = mean(groups.filter((g) => g.at.cave))
+check(below > mean(surface), 'the caverns run higher than the surface', `${below.toFixed(1)} vs ${mean(surface).toFixed(1)}`)
+
+const wrong = surface.flatMap((g) => g.members.filter((m) => coast.at(m.x, m.z) < 0 || threads.townM(m.x, m.z) <= 0).map((m) => `${m.form} at ${m.x | 0},${m.z | 0}`))
+check(wrong.length === 0, 'nothing stands in the sea or a village', wrong.slice(0, 5).join(', '))
+const soaked = surface.filter((g) => {
+  const wet = HABITATS[g.family].ground.filter((x) => WATER.includes(x)).length
+  return g.at.waterM <= 0 ? wet === 0 : wet === HABITATS[g.family].ground.length
+}).map((g) => `${g.family} at ${g.x | 0},${g.z | 0}`)
+check(soaked.length === 0, 'swimmers stand in water, waders in or out, the rest on dry ground', soaked.slice(0, 5).join(', '))
+check(groups.every((g) => g.active === inHours(HABITATS[g.family].hours, g.hour) && g.members.length > 0), 'a group is out in its hours and rests outside them')
+check(groups.every((g) => g.members.filter((m) => m.form === HABITATS[g.family].led).length <= 1), 'a group has at most one leader')
+
+const nests = groups.filter((g) => g.nest)
+const laying = Object.keys(HABITATS).filter((f) => HABITATS[f].nest)
+// Laying families whose groups should have brooded at least 5 times; the rarest may not have, by chance.
+const expect = (f) => groups.filter((g) => g.family === f).length * nestOdds(Object.values(HABITATS[f].forms)[0])
+const barren = laying.filter((f) => !nests.some((g) => g.family === f))
+check(barren.every((f) => expect(f) < 5), 'every laying family nests somewhere', `${nests.length / DAYS | 0} nests a day; none for ${barren.map((f) => `${f} (${expect(f).toFixed(1)} expected)`).join(', ')}`)
+const strays = nests.filter((g) => Math.hypot(g.nest.x - g.x, g.nest.z - g.z) > SPAWN.brood || (!g.at.cave && (coast.at(g.nest.x, g.nest.z) < 0 || threads.townM(g.nest.x, g.nest.z) <= 0)))
+check(strays.length === 0, 'a nest lies near its parents, clear of sea and village', strays.slice(0, 5).map((g) => `${g.family} at ${g.nest.x | 0},${g.nest.z | 0}`).join(', '))
+check(nests.every((g) => g.nest.guarded === !g.active && (!g.nest.guarded || (g.members[0].x === g.nest.x && g.members[0].z === g.nest.z))), 'a resting group sits on its nest, an active one is away from it')
+check(nests.every((g) => g.nest.form === Object.keys(HABITATS[g.family].forms)[0]), "a nest holds the family's first form")
+const later = [...surface.slice(0, 300), ...nests.filter((g) => g.cell).slice(0, 300)].map((g) => [g, cellGroup(SEED, site, g.cell[0], g.cell[1], { day: g.day, hour: (g.hour + 12) % 24 })])
+check(later.every(([a, b]) => b && a.family === b.family && a.x === b.x && a.members[0].form === b.members[0].form && (!a.nest) === (!b.nest) && (!a.nest || (a.nest.x === b.nest.x && a.nest.z === b.nest.z))),
+  'a group and its nest hold all day')
+
+const count = {}
+for (const g of groups) count[g.family] = (count[g.family] ?? 0) + 1
+console.log(`  per family over ${DAYS} days: ${Object.keys(HABITATS).map((f) => `${f} ${count[f] ?? 0}`).join(', ')}`)
 
 console.log(failures ? `\n${failures} failed` : '\nall passed')
 process.exit(failures ? 1 : 0)

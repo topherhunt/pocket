@@ -287,6 +287,60 @@
     "run": {
       "stride": 0.4,
       "crouch": 0.1
+    },
+    "eat-down": {
+      "scale": {
+        "root": 0,
+        "spine": 0,
+        "head": 1.5,
+        "legs": 0
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "eat-loop": {
+      "scale": {
+        "root": 0,
+        "spine": 0,
+        "head": 1.5,
+        "legs": 0
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "eat-up": {
+      "scale": {
+        "root": 0,
+        "spine": 0,
+        "head": 1.5,
+        "legs": 0
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-in": {
+      "scale": {
+        "root": 0.85
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
+    },
+    "sleep-idle": {
+      "scale": {
+        "root": 0.85
+      },
+      "limits": {
+        "fold": 2.9,
+        "hipLimit": 1.6
+      }
     }
   },
   "extraClips": {
