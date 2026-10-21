@@ -65,14 +65,50 @@
       "name": "Tail1",
       "parent": "Body4",
       "at": [
-        -0.46,
+        -0.45,
         0.06,
-        -0.03
+        -0.04
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.43,
+        0.05,
+        -0.16
+      ]
+    },
+    {
+      "name": "Tail3",
+      "parent": "Tail2",
+      "at": [
+        -0.33,
+        0.04,
+        -0.25
+      ]
+    },
+    {
+      "name": "Tail4",
+      "parent": "Tail3",
+      "at": [
+        -0.2,
+        0.03,
+        -0.26
+      ]
+    },
+    {
+      "name": "Tail5",
+      "parent": "Tail4",
+      "at": [
+        -0.08,
+        0.03,
+        -0.19
       ],
       "tip": [
-        -0.49,
-        0.05,
-        -0.08
+        0.0,
+        0.03,
+        -0.14
       ]
     }
   ],
@@ -102,8 +138,18 @@
     "Body2",
     "Body3",
     "Body4",
-    "Tail1"
+    "Tail1",
+    "Tail2",
+    "Tail3",
+    "Tail4",
+    "Tail5"
   ],
   "legs": [],
-  "faceYaw": -70
+  "faceYaw": -70,
+  "clipTweaks": {
+    "slither": {
+      "pathAmp": 0.12,
+      "pathWaves": 1.6
+    }
+  }
 }

@@ -173,6 +173,41 @@
         -0.17
       ],
       "mirror": true
+    },
+    {
+      "name": "Arm1.L",
+      "parent": "Chest",
+      "at": [
+        -0.1,
+        0.74,
+        -0.2
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Arm2.L",
+      "parent": "Arm1.L",
+      "at": [
+        -0.1,
+        0.6,
+        -0.34
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Paw.L",
+      "parent": "Arm2.L",
+      "at": [
+        0.04,
+        0.36,
+        -0.41
+      ],
+      "tip": [
+        0.08,
+        0.27,
+        -0.42
+      ],
+      "mirror": true
     }
   ],
   "spine": [
@@ -219,7 +254,7 @@
     "flinch"
   ],
   "styles": {
-    "attack": "slash"
+    "attack": "wyvern/clawcross"
   },
   "clipTweaks": {
     "attack": {
@@ -227,5 +262,20 @@
         "root": 0.4
       }
     }
-  }
+  },
+  "arms": [
+    {
+      "id": "armLeft",
+      "side": 1,
+      "chain": [
+        "Arm1.L",
+        "Arm2.L",
+        "Paw.L"
+      ],
+      "shoulder": "Arm1.L",
+      "elbow": "Arm2.L",
+      "wrist": "Paw.L",
+      "mirror": "armRight"
+    }
+  ]
 }

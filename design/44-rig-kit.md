@@ -77,7 +77,7 @@ Every plan but stalk has the battle pair, listed on every rigged creature. Both 
 
 Every creature also lists an eat (birds `peck`) and the sleep pair: `sleep-in` folds down one way (`loops: false`, `chainsTo: "sleep-idle"`) and `sleep-idle` breathes on its last pose for as long as the creature sleeps; the game plays `sleep-in` backwards to get up. A tweak on one goes on both. `quadruped/lie`, `wyvern/lie` and `spider/rest` stay in the library only for the shipped dragon, spider and wildlife assets.
 
-Three newer gait keys: `wingLevel` (0..1) swings each wing toward horizontal before the beat, `legDangle` swings airborne legs with it, and `pathAmp`/`pathWaves`/`pathTravel`/`pathSway` lay a serpent on a travelling S (`bodyPath` in `anim/gait.mjs`; a pose spec takes `bodyPath: true` with `tail: { wave, phase }`). Without the path a bent chain rotates in place and the body polishes the floor in a circle.
+Newer gait keys: `wingLevel` (0..1) swings each wing toward horizontal before the beat, `wingRoll` (radians) then pitches it about the lateral axis so a wing bound facing forward like a sail lies flat (+ brings the upper edge forward; the sign depends on whether the bones run along the top or bottom edge, so judge it on a top-view sheet, and level first or a raised wing's rise turns into forward sweep), `legDangle` swings airborne legs with it, and `pathAmp`/`pathWaves`/`pathTravel`/`pathSway` lay a serpent on a travelling S (`bodyPath` in `anim/gait.mjs`; a pose spec takes `bodyPath: true` with `tail: { wave, phase }`). Without the path a bent chain rotates in place and the body polishes the floor in a circle.
 
 The attack is chosen by anatomy -- one per creature -- through `styles: { attack }`:
 

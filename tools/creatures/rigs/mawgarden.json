@@ -151,7 +151,10 @@
         "Arm2.L",
         "Paw.L"
       ],
-      "mirror": "armRight"
+      "mirror": "armRight",
+      "shoulder": "Arm1.L",
+      "elbow": "Arm2.L",
+      "wrist": "Paw.L"
     }
   ],
   "clips": [
@@ -176,6 +179,6 @@
     }
   },
   "styles": {
-    "attack": "slash"
+    "attack": "clawcross"
   }
 }

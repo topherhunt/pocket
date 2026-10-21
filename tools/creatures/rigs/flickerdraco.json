@@ -47,32 +47,32 @@
       "name": "Tail1",
       "parent": "Hips",
       "at": [
-        -0.14,
-        0.15,
-        0
+        -0.08,
+        0.16,
+        -0.08
       ]
     },
     {
       "name": "Tail2",
       "parent": "Tail1",
       "at": [
-        -0.3,
-        0.07,
-        0
+        -0.2,
+        0.08,
+        -0.17
       ]
     },
     {
       "name": "Tail3",
       "parent": "Tail2",
       "at": [
-        -0.38,
-        0.05,
-        0
+        -0.33,
+        0.06,
+        -0.29
       ],
       "tip": [
-        -0.46,
-        0.04,
-        0
+        -0.47,
+        0.06,
+        -0.44
       ]
     },
     {
@@ -252,6 +252,19 @@
     "walk": {
       "stride": 0.12,
       "crouch": 0.05
+    },
+    "fly": {
+      "duration": 2.7,
+      "samples": 90,
+      "wingFreq": 3,
+      "bobFreq": 3,
+      "tailLiftFreq": 1,
+      "wingBeat": 1.3,
+      "wingSpread": 0.75,
+      "dangleFreq": 1,
+      "legDangle": 0.18,
+      "armSwing": 0.35,
+      "tailYaw": 0.8
     }
   }
 }

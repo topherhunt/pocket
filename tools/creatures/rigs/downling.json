@@ -190,7 +190,7 @@
     "fly": {
       "duration": 0.3,
       "wingBeat": 2.2,
-      "legDangle": 0.25,
+      "legDangle": 0.12,
       "wingSpread": 0.3
     }
   },

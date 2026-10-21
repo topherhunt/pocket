@@ -188,7 +188,13 @@
         "Arm2.L",
         "Paw.L"
       ],
-      "mirror": "armRight"
+      "mirror": "armRight",
+      "shoulder": "Arm1.L",
+      "elbow": "Arm2.L",
+      "wrist": "Paw.L"
     }
-  ]
+  ],
+  "styles": {
+    "attack": "clawcross"
+  }
 }

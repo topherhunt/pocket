@@ -295,7 +295,8 @@
     },
     {
       "id": "ashwing",
-      "prompt": "A 1 m scruffy vulture with dusty grey-black plumage and a red bare head."
+      "prompt": "A 1 m scruffy vulture standing with its wings spread wide open and held clear of its body, dusty grey-black plumage and a red bare head.",
+      "model": "black-forest-labs/flux-3-image"
     },
     {
       "id": "sunwake",

@@ -462,9 +462,10 @@ const DEFAULTS = {
   // `wingTuck` is pose.mjs's `tuck`: a roll about forward after the sweep.
   // `wingLevel` 0..1 swings each wing from its bind elevation toward horizontal before
   // the spread, so a moth bound with its wings raised in a V flies with them flat.
-  // `wingRoll` (radians) turns each whole wing about its own root-to-tip line first: a bird
-  // bound with its wings folded on edge against the flank needs it to show the air a flat face,
-  // which no amount of spread or sweep does.
+  // `wingRoll` (radians, + brings the upper edge forward) then pitches each whole wing about the
+  // lateral axis at its root: a wing bound facing forward like a sail needs it to show the air a
+  // flat face, which no amount of spread or sweep does. Which sign is right depends on whether
+  // the bones run along the wing's top edge or its bottom -- check a top-view sheet.
   wingSpread: 0, wingSweep: 0, wingTuck: 0, wingBeat: 0, wingTwist: 0, wingFreq: 1, wingLevel: 0, wingRoll: 0,
   armPitch: 0, armSpread: 0, armSwing: 0,
   // A jointed arm (see arm.mjs) takes its carriage at the shoulder and elbow
@@ -474,8 +475,9 @@ const DEFAULTS = {
   armRaise: 0, armTwist: 0, armElbow: 0, elbowSwing: 0,
   // Constant carriage, applied before the waves. A Tripo bind pose is whatever
   // the generator felt like -- the fox's tail lies on the ground, where it hides
-  // the hind legs -- so a clip has to state the posture it wants.
-  spinePitch: 0, headPitch: 0, tailPitch: 0,
+  // the hind legs -- so a clip has to state the posture it wants. `tailYaw` swings a tail
+  // modelled curled to one side back behind (+ toward the creature's right; see `bend`).
+  spinePitch: 0, headPitch: 0, tailPitch: 0, tailYaw: 0,
   // Overrides for the IK joint limits -- see `solveLimb`. A fast gait folds a
   // leg harder than a walk does.
   limits: {},
@@ -488,9 +490,10 @@ const DEFAULTS = {
   // the foot toes-down about the lateral axis once the leg is placed. This is
   // what hangs the legs under a flying animal with its claws pointed down.
   legHold: {},
-  // Airborne legs swinging loose fore and aft, a fraction of wheelbase, at the wingbeat
-  // and each leg a quarter cycle behind the last.
-  legDangle: 0,
+  // Airborne legs swinging loose fore and aft, a fraction of wheelbase, each leg a quarter
+  // cycle behind the last, `dangleFreq` times per clip (0 follows the wingbeat). A slow
+  // dangle is a long clip with several beats in it: duration 1.5, wingFreq 6, dangleFreq 1.
+  legDangle: 0, dangleFreq: 0,
 }
 
 const NO_HOLD = { fore: 0, lat: 0, lift: 0, pitch: 0 }
@@ -595,6 +598,7 @@ export function solveClip(rigFile, map, rawSpec) {
     faceForward(pose, heads, up)
     bendHeads(pose, heads, lat, spec.headPitch)
     bend(pose, tail, lat, spec.tailPitch)
+    bend(pose, tail, up, spec.tailYaw)
     wave(spine, spec.spineYaw, up, 1, spec.spineLag)
     wave(spine, spec.spineRoll, fwd, 2, 0.3)
     // Back flexion: negligible at a walk, and the whole engine of a gallop.
@@ -617,15 +621,11 @@ export function solveClip(rigFile, map, rawSpec) {
     // where a real wing's thrust comes from. Arms swing in antiphase instead of
     // mirrored -- that is a phase offset, not a sign flip.
     for (const w of wings) {
-      if (spec.wingRoll) {
-        const span = sub(pose.pos(w.chain.at(-1)), pose.pos(w.chain[0]))
-        const axis = len(span) > 1e-6 ? norm(span) : scale(lat, w.side)
-        pose.rotateWorld(w.chain[0], qAxisAngle(axis, spec.wingRoll * w.side))
-      }
       if (spec.wingLevel) {
         const v = sub(pose.pos(w.chain.at(-1)), pose.pos(w.chain[0]))
         bend(pose, w.chain, fwd, -Math.atan2(dot(v, up), Math.abs(dot(v, lat))) * spec.wingLevel * w.side)
       }
+      if (spec.wingRoll) pose.rotateWorld(w.chain[0], qAxisAngle(lat, spec.wingRoll))
       bend(pose, w.chain, fwd, spec.wingSpread * w.side)
       bend(pose, w.chain, up, spec.wingSweep * w.side)
       bend(pose, w.chain, fwd, spec.wingTuck * w.side)
@@ -653,7 +653,7 @@ export function solveClip(rigFile, map, rawSpec) {
     legs.forEach((leg, k) => {
       const f = footAt(wrap01(u + leg.phase), { stride, duty: spec.duty, stepHeight, toeOff: spec.toeOff })
       const hold = spec.legHold[leg.id] ?? NO_HOLD
-      const dangle = spec.legDangle * Math.sin(TAU * (u * spec.wingFreq - k / 4)) * map.wheelbase
+      const dangle = spec.legDangle * Math.sin(TAU * (u * (spec.dangleFreq || spec.wingFreq) - k / 4)) * map.wheelbase
       const target = pivotOnToe(leg, add(add(add(
         spec.airborne ? add(leg.restFoot, body) : leg.restFoot,
         scale(fwd, f.fore + (hold.fore ?? 0) * map.wheelbase + dangle)),

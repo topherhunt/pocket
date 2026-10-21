@@ -1,0 +1,146 @@
+{
+  "kind": "pose",
+  "note": "Battle double slash for a wyvern-plan body with jointed `arms` (shoulder, elbow, wrist named in the rig map): both arms come up forward cocked to the creature's right, rake across to the left together, cock back and rake across to the right, then drop to rest. Feet planted; the body twists into each rake.",
+  "samples": 44,
+  "crouch": 0.025,
+  "keys": [
+    {
+      "t": 0,
+      "pose": {}
+    },
+    {
+      "t": 0.24,
+      "pose": {
+        "root": {
+          "lift": -0.05,
+          "fore": -0.05,
+          "pitch": -0.06
+        },
+        "spine": {
+          "pitch": -0.1,
+          "yaw": -0.3
+        },
+        "head": {
+          "pitch": -0.1
+        },
+        "arms": {
+          "left": {
+            "raise": 1.1,
+            "spread": -0.5,
+            "elbow": 0.0
+          },
+          "right": {
+            "raise": 1.1,
+            "spread": 0.8,
+            "elbow": 0.0
+          }
+        }
+      }
+    },
+    {
+      "t": 0.4,
+      "pose": {
+        "root": {
+          "lift": -0.08,
+          "fore": 0.1,
+          "pitch": 0.15
+        },
+        "spine": {
+          "pitch": 0.12,
+          "yaw": 0.35
+        },
+        "head": {
+          "pitch": 0.1
+        },
+        "arms": {
+          "left": {
+            "raise": 1.5,
+            "spread": 0.8,
+            "elbow": -0.05
+          },
+          "right": {
+            "raise": 1.5,
+            "spread": -0.5,
+            "elbow": -0.05
+          }
+        }
+      }
+    },
+    {
+      "t": 0.58,
+      "pose": {
+        "root": {
+          "lift": -0.06,
+          "fore": -0.02,
+          "pitch": -0.02
+        },
+        "spine": {
+          "pitch": -0.05,
+          "yaw": 0.3
+        },
+        "head": {
+          "pitch": -0.05
+        },
+        "arms": {
+          "left": {
+            "raise": 1.1,
+            "spread": 0.8,
+            "elbow": 0.0
+          },
+          "right": {
+            "raise": 1.1,
+            "spread": -0.5,
+            "elbow": 0.0
+          }
+        }
+      }
+    },
+    {
+      "t": 0.74,
+      "pose": {
+        "root": {
+          "lift": -0.08,
+          "fore": 0.1,
+          "pitch": 0.15
+        },
+        "spine": {
+          "pitch": 0.12,
+          "yaw": -0.35
+        },
+        "head": {
+          "pitch": 0.1
+        },
+        "arms": {
+          "left": {
+            "raise": 1.5,
+            "spread": -0.5,
+            "elbow": -0.05
+          },
+          "right": {
+            "raise": 1.5,
+            "spread": 0.8,
+            "elbow": -0.05
+          }
+        }
+      }
+    },
+    {
+      "t": 1.0,
+      "pose": {
+        "root": {
+          "lift": -0.02,
+          "fore": 0.02
+        },
+        "arms": {
+          "both": {
+            "raise": 0.2
+          }
+        }
+      }
+    },
+    {
+      "t": 1.25,
+      "pose": {}
+    }
+  ]
+}

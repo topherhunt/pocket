@@ -170,6 +170,16 @@
         "WingTip.L"
       ],
       "mirror": "wingRight"
+    },
+    {
+      "id": "wing2Left",
+      "side": 1,
+      "chain": [
+        "LowWing1.L",
+        "LowWing2.L",
+        "LowWing3.L"
+      ],
+      "mirror": "wing2Right"
     }
   ],
   "clips": [
@@ -197,11 +207,13 @@
       "wingSweep": -1,
       "tailSway": 0.45,
       "tailLift": 0.35,
-      "wingRoll": 1.3
+      "wingRoll": -1.4,
+      "wingLevel": 0
     },
     "glide": {
       "wingSweep": -1,
-      "wingRoll": 1.3
+      "wingRoll": -1.4,
+      "wingLevel": 0
     }
   }
 }

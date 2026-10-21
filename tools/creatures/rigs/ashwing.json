@@ -213,6 +213,27 @@
         "fold": 2.9,
         "hipLimit": 1.6
       }
+    },
+    "fly": {
+      "duration": 1.5,
+      "samples": 90,
+      "wingFreq": 6,
+      "bobFreq": 6,
+      "tailLiftFreq": 6,
+      "dangleFreq": 1,
+      "legDangle": 0.25,
+      "legHold": {
+        "hindLeft": {
+          "fore": -0.12,
+          "lift": 0.08,
+          "pitch": 1.1
+        },
+        "hindRight": {
+          "fore": -0.12,
+          "lift": 0.08,
+          "pitch": 1.1
+        }
+      }
     }
   }
 }
