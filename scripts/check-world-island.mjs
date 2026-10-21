@@ -8,6 +8,7 @@ import { SiteRegistry } from '../src/v2/layers/site-registry.js'
 import { TRAIL } from '../src/v2/layers/trails.js'
 import { OPENING, planWorld } from '../src/v2/layers/world-plan.js'
 import { BIOMES } from '../src/v3/biomes.js'
+import { MOUTH_LEAST } from '../src/v2/caves/sites.js'
 import { loadIslandField } from './lib/island-field.mjs'
 
 let failures = 0
@@ -42,6 +43,8 @@ atSea('building', towns.flatMap((t) => t.buildings.map((b) => [b.x, b.z])))
 atSea('cave mouth', mouths.map((m) => [m.x, m.z]))
 atSea('labyrinth', labyrinthPlan.sites.map((s) => [s.cx, s.cz]))
 check(mouths.length >= 40, 'the island has cave mouths at its cliff feet', `${mouths.length}`)
+const mouthsIn = BIOMES.map((b) => [b.id, mouths.filter((m) => biome(m.x, m.z) === b.id).length])
+check(mouthsIn.every(([id, k]) => k >= MOUTH_LEAST.count || MOUTH_LEAST.flat.includes(id)), `every biome but the flat ones has ${MOUTH_LEAST.count} cave mouths`, mouthsIn.map(([id, k]) => `${id} ${k}`).join(', '))
 check(labyrinthPlan.sites.length >= 10, 'the island has labyrinths', `${labyrinthPlan.sites.length}`)
 
 // --- the site registry: every place listed once, none on another's footprint ---

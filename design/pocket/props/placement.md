@@ -1,10 +1,10 @@
 # Town props: placement and drawing
 
-How the props in `list.md` reach the world. Today's code is `src/v2/render/town-props.js`; the target is a merged static mesh per town (below).
+How the props in `list.md` reach the world. The code is `src/v2/render/town-props.js`.
 
 ## Where props stand
 
-The unit of placement is the **town**: `townPropSlots(town)` returns every prop a town owns, its landing's included, and the same unit is what the merge bakes. A prop outside any town (a wreck's spill, a lone shrine) would need a tile unit; none exists yet.
+The unit of placement is the **town**: `townPropSlots(town)` returns every prop a town owns, its landing's included, and the same unit, its landing apart, is what the merge draws. A prop outside any town (a wreck's spill, a lone shrine) would need a tile unit; none exists yet.
 
 - **Authored slots.** Architecture's `layoutTown` carries `town.slots`, so far only the creature handler's pen yard, taken as given.
 - **On the works.** Each woodcutter's woodpile work takes the woodpile, its logs along the work, and the chopping block on its stump spot, both as given. A field's fence is drawn along its outline in the town's regional style by `render/craft-fences.js`, part of the trades' mesh rather than a prop.
@@ -16,17 +16,11 @@ Every spot is taken only clear of buildings, works, rails, ways and props alread
 
 Not yet done: townsfolk avoidance (they follow route graphs, which slots keep clear of).
 
-## How they draw today (interim)
+## How they draw
 
-One `PropArena` over every town: per kind and tier an `InstancedMesh`, a fine mesh (lod1), a coarse mesh and a spun card from the props' own `LitterCards` set, chosen per prop by angular size and dither-cross-faded between tiers. That costs about two draw calls per kind in view, roughly 30 to 40 in a town, where the town's buildings cost one. The kits' 32 kinds fill one `LitterCards` table (`MAX_PICTURES`), so the signs, pen and landing kinds take no card and hold their coarse mesh out to the town's cull.
+Merged, by `TownProps` in `town-props.js`. A town's own props are one site and its landing's another, since a landing may stand 120 m past the town's edge. Each site draws whole at the tier `PROP_BANDS` gives the distance to its edge: lod1 within `near`, the coarse tier within `mid`, nothing past. `PROP_BANDS` starts at `TOWN_BANDS`, so the props switch alongside the buildings, and `render/towns.js` needs nothing from them. A site's tiers are merged once it comes within `prebuild` (one tier a frame across all sites) and freed past `evict`; a tier shows only once merged, and a change pops, as the buildings' does.
 
-## Target: baked into the town's merged mesh
+Every kind's map is a layer of its tier's map array (lod1 at 512 px, the coarse tier at 256), and the mesh's own uv, that layer and the kind's tint ride per vertex on `createPropMaterial`. So a site costs one draw for its solid props and one for its cutouts (the crafted racks' fish, the ramada's fringe). Quest's browser exposes `WEBGL_multi_draw` (DESIGN.md §0), but `BatchedMesh` measured no faster on a Quest 2 (`prop-arena.js` header), so merging is the way to cut draw calls there.
 
-Props never move, so they belong in the merged static mesh `render/towns.js` already builds per town and tier (one draw call for the town the player stands in). Quest's browser exposes `WEBGL_multi_draw` (DESIGN.md §0), but `BatchedMesh` measured no faster on a Quest 2 (`prop-arena.js` header), so merging is the way to cut draw calls there.
-
-- **LOD per town, not per prop.** The props ride the town's bands (`TOWN_BANDS`): lod1 at detail 2 (within `near`), the coarse tier at detail 1 (within `mid`), none past `mid`. The per-prop tier choice, dither and cards go away.
-- **Textures.** Each prop ships its own webp map per tier (the ones built in code share one atlas of the buildings' and fish's maps), and a merged mesh is one material. The props' maps go into a `DataArrayTexture` indexed by a per-vertex layer (the §9 asset-pipeline scheme), shared with the buildings' material or drawn as a second merged mesh per town: two draws at most.
 - **Triangle budget.** Shipped tiers average 1000 / 506 / 247 triangles (lod1 ranges 351 to 2276). A town holds 20 to 45 props, so its near props come to about 45k triangles at lod1 and 23k at the coarse tier. Every prop is therefore low-poly enough to draw all at once: lod1 at most 1000 for a one-off piece, about 600 for anything a town repeats (barrels, crates, sacks, jars, traps), and new kinds rerolled or decimated to fit. These numbers are a proposal until a Quest perf trace of a merged town confirms them.
 - **What stays out.** Anything that moves, opens or is picked up stays a separate object.
-
-The merge is built with architecture, waiting on Topher to queue it. The agreed split: `town-props.js` builds each town's merged prop meshes and exposes `meshesFor(town.id)` → `{ near, mid }` plus `release(town.id)`; `render/towns.js` `TownMeshes._show(s, tier)` shows near at tier 2, mid at tier 1, nothing at 0, and calls `release` where it evicts the town's geometry (past `B.evict`). A town's tier rises only once its buildings have merged, so the prop meshes must be built before the band is entered, never lazily inside `_show`. Walker solids stay with `TownProps`.

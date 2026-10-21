@@ -1,6 +1,8 @@
 import THREE from '../three-instance.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mulberry32 } from '../sim/mathx.js'
 import { FLORA_LAYERS } from '../textures.js'
-import { bakeImpostor } from './impostor.js'
+import { bakeImpostor, impostorCardExtents } from './impostor.js'
 import { CARD_EXPOSURE } from './tree-bank.js'
 
 // The biome flora (design/pocket/flora/species.md) as prop-material geometry, one mesh per species, plus
@@ -47,15 +49,71 @@ function decode(buf, { vertices: v, indices: n, wideIndex }, layers) {
   return g
 }
 
-/**
- * Each species photographed as one far card, lit the way the tree cards are, after the flora layers
- * have reached `texArray`. Returns per species `{ id, card, pixels }`: `card` is the LitterCards
- * `addPicture` box for a spun canopy card standing on the foot (the caller adds its tilt), `pixels` the
- * picture, top row first.
- */
+const frameOf = ({ radius, height }) => ({ width: radius * 2, height })
+
+/** A species' LitterCards `addPicture` box: a spun canopy card standing on the foot. Known before the bake, so the pool's picture can be claimed before the images land; the caller adds its tilt. */
+export function floraCard(species) {
+  const ext = impostorCardExtents(frameOf(species))
+  return { kind: 'spun', canopy: true, cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 }
+}
+
+/** Each species photographed into its `floraCard` frame, lit the way the tree cards are, after the flora layers have reached `texArray`: per species `{ id, pixels }`, top row first. */
 export function bakeFloraCards(renderer, texArray, bank) {
-  return bank.map(({ id, geometry, height, radius }) => {
-    const ext = bakeImpostor(renderer, geometry, texArray, null, { width: radius * 2, height, vertexColors: true, exposure: CARD_EXPOSURE })
-    return { id, card: { kind: 'spun', canopy: true, cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 }, pixels: ext.pixels }
+  return bank.map((s) => ({ id: s.id, pixels: bakeImpostor(renderer, s.geometry, texArray, null, { ...frameOf(s), vertexColors: true, exposure: CARD_EXPOSURE }).pixels }))
+}
+
+// A clump card is props/tree-clump.js's idea for one biome class: `count` of its stems, drawn by weight,
+// standing at the class's own spacing in a shallow row, so the thinned stems around a far survivor are
+// still in its picture. A clump is `{ id, count, spacing, members: [{ species, weight }] }`.
+const CLUMP_SIZE = [0.8, 1.2]
+const CLUMP_LIFT = 1
+const CLUMP_SEED = 2000
+
+function clumpFrame({ count, spacing, members }) {
+  const r = Math.max(...members.map((m) => m.species.radius)) * CLUMP_SIZE[1]
+  const h = Math.max(...members.map((m) => m.species.height)) * CLUMP_SIZE[1]
+  return { width: count * spacing + 2 * r, height: h + CLUMP_LIFT }
+}
+
+/** A clump's LitterCards `addPicture` box, as floraCard's. */
+export function floraClumpCard(clump) {
+  const ext = impostorCardExtents(clumpFrame(clump))
+  return { kind: 'spun', canopy: true, cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 }
+}
+
+function composeClump({ id, count, spacing, members }, seed) {
+  const rand = mulberry32(seed)
+  const total = members.reduce((a, m) => a + m.weight, 0)
+  const m4 = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const up = new THREE.Vector3(0, 1, 0)
+  const parts = []
+  for (let i = 0; i < count; i++) {
+    let roll = rand() * total
+    const m = members.find((e) => (roll -= e.weight) < 0) ?? members[members.length - 1]
+    const x = spacing * (i + 0.5 - count / 2) + (rand() - 0.5) * spacing * 0.8
+    const z = (rand() * 2 - 1) * spacing
+    const scale = CLUMP_SIZE[0] + rand() * (CLUMP_SIZE[1] - CLUMP_SIZE[0])
+    q.setFromAxisAngle(up, rand() * Math.PI * 2)
+    m4.compose(new THREE.Vector3(x, rand() * CLUMP_LIFT, z), q, new THREE.Vector3(scale, scale, scale))
+    parts.push(m.species.geometry.clone().applyMatrix4(m4))
+  }
+  const geometry = mergeGeometries(parts, false)
+  if (!geometry) throw new Error(`flora-bank: clump ${id}'s geometries did not merge (attribute mismatch)`)
+  for (const g of parts) g.dispose()
+  return geometry
+}
+
+/** Each clump photographed into its floraClumpCard frame: per clump `{ id, pixels }`. Throws if a composition outgrows the frame. */
+export function bakeFloraClumps(renderer, texArray, clumps) {
+  return clumps.map((c, i) => {
+    const frame = clumpFrame(c)
+    const geometry = composeClump(c, CLUMP_SEED + i)
+    geometry.computeBoundingBox()
+    const bb = geometry.boundingBox
+    if (Math.max(-bb.min.x, bb.max.x) * 2 > frame.width || bb.max.y > frame.height) throw new Error(`bakeFloraClumps: ${c.id} clump outgrows its ${frame.width.toFixed(1)} x ${frame.height.toFixed(1)} frame`)
+    const pixels = bakeImpostor(renderer, geometry, texArray, null, { ...frame, vertexColors: true, exposure: CARD_EXPOSURE }).pixels
+    geometry.dispose()
+    return { id: c.id, pixels }
   })
 }

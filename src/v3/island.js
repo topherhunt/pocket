@@ -42,7 +42,7 @@ export const TEXELS_PER_NODE = 4
 export const JITTER = {
   start: 1024,            // metres between nodes in the first octave, halving each octave: 1024, 512, ... 2, 1
   // Metres a node moves up or down by, at most, per octave. ELEVEN rungs, 1024 m to 1 m. A quarter of the octave's spacing down to 32 m, which is what gives the macro scale its peninsulas and its flat-to-bumpy variance, and then an EIGHTH from 16 m to 2 m: a quarter there read as grit under the feet rather than landform, and halving those four is what settles the ground she walks on without touching the shape of the island. The 1 m rung stays at a quarter because a quarter of a metre is 0.25 m either way. Which rungs the image carries is decided by the grid, not here -- see splitOctaves.
-  // The 1024 m rung is off (Topher, 2026-10-21), to see the coast with fewer massifs standing on it; it was 256.
+  // The 1024 m rung is off (Topher, 2026-10-21), to see the coast with fewer massifs standing on it; it was 256. Restore OPENING.village with it (world-plan.js).
   amps: [0, 128, 64, 32, 16, 8, 2, 1, 0.5, 0.25, 0.25],
   interp: 'smooth',       // 'smooth' (a smoothstep between nodes) or 'linear' (a straight lerp, which shows the lattice as creases)
   rotate: true,           // turn each octave's lattice by the golden angle so no two share axes

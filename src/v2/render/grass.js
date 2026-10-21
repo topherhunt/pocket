@@ -273,7 +273,8 @@ const FADE_POOL_RESERVE = 1024
 // density is down to 0.4/m2 and a 0.55 m tuft is about 8 screen pixels, so what
 // is being cut is a scatter of dots on the ground.
 const DRAW_RADIUS = 70
-
+// Metres. What a teleport grows before its first frame (Grass.keepUp): the tufts big enough to see pop.
+const KEEP_UP_M = 30
 
 // How far past a band an instance must travel before it drops a tier. Same
 // value and same reason as trees.js and ferns.js. IT MOVES NOTHING TODAY: both
@@ -813,6 +814,8 @@ export class Grass {
    * @param ground        TerrainV2, or null for headless probes. With it every
    *                      tuft stands on the DRAWN chunk mesh rather than the
    *                      field -- see _groundFor.
+   * @param undergrowth   the island's Flora, whose `undergrowthAt(x, z, out).grass` is the share of
+   *                      the carpet each place keeps by biome, and whose coast replaces PLACEMENT.minElev; without it every place keeps all of it.
    */
   constructor(
     scene,
@@ -823,9 +826,10 @@ export class Grass {
     {
       seed = 1, style = 'tufts', density = null, height = null,
       radius = null, fullRadius = null, falloff = null, spin = true, grow = true,
-      tint = null, rocks = null, bladeCount = null, ground = null, layers = null, bounds = null,
+      tint = null, rocks = null, bladeCount = null, ground = null, layers = null, bounds = null, undergrowth = null,
     } = {}
   ) {
+    if (undergrowth && typeof undergrowth.undergrowthAt !== 'function') throw new Error('Grass: `undergrowth` lacks undergrowthAt')
     if (style !== 'tufts' && style !== 'strips' && style !== 'blades') {
       throw new Error(`Grass: style must be 'tufts', 'strips' or 'blades', got ${style}`)
     }
@@ -871,6 +875,9 @@ export class Grass {
 
     this.field = field
     this.layers = layers
+    this.undergrowth = undergrowth
+    this.minElev = undergrowth ? -Infinity : PLACEMENT.minElev
+    this._cover = { fern: 1, grass: 1 }
     this.rocks = rocks
     this.ground = ground
     this.water = water
@@ -1197,7 +1204,7 @@ export class Grass {
     // chunk set -- see update.
     this._sweep = 0
     this.nearTiles = 0
-    this.rejected = { elev: 0, slope: 0, water: 0, snow: 0, sand: 0, field: 0, path: 0, rock: 0, sparse: 0 }
+    this.rejected = { elev: 0, slope: 0, water: 0, snow: 0, sand: 0, field: 0, path: 0, rock: 0, sparse: 0, biome: 0 }
     this.buildMs = performance.now() - t0
     this.placeMs = 0
     this.lastBuildMs = 0
@@ -1284,6 +1291,13 @@ export class Grass {
     while (this.queue.length) this._growTile(this.queue.pop())
     this.placeMs = performance.now() - t0
     return this.placed
+  }
+
+  /** A teleport's landing: grow every missing tile within KEEP_UP_M of (cx, cz) now, outside the frame budget; the rest drains through `update`. */
+  keepUp(cx, cz) {
+    this._reseat(cx, cz)
+    const reach2 = KEEP_UP_M * KEEP_UP_M
+    while (this.queue.length && this.queue[this.queue.length - 1].d2 < reach2) this._growTile(this.queue.pop())
   }
 
   /**
@@ -1775,6 +1789,7 @@ export class Grass {
       // Two draws, and only when blades are standing -- see `lenRoll`.
       const tipRoll = this.blades ? bladeTipMul(BLADE_DEFAULTS, rand) : 0
       const u = rand()
+      const coverRoll = this.undergrowth ? rand() : 0
 
       if (u >= uNew || u < uOld) continue
 
@@ -1784,7 +1799,7 @@ export class Grass {
       // and slope come out of one height query, water is a grid lookup, and the
       // two path queries are the expensive pair and go last.
       const { h, tan, gx, gz } = this.field.heightAndSlopeAt(x, z)
-      if (h < PLACEMENT.minElev) { rej.elev++; continue }
+      if (h < this.minElev) { rej.elev++; continue }
       if (tan > maxSlopeTan) { rej.slope++; continue }
       // A ground height of h - freeboard asks "would this still be dry if the
       // water rose by `freeboard`", which is the verge we want without a second
@@ -1794,6 +1809,7 @@ export class Grass {
       // `band` bounds the wandered half-band, so below it the noise is not worth asking.
       const band = this.layers.snow.band
       if (h > snowLine - band && snowKeepRoll(x, z, this.seed) >= snowKeepAt(h, snowLine, band, x, z)) { rej.snow++; continue }
+      if (this.undergrowth && coverRoll >= this.undergrowth.undergrowthAt(x, z, this._cover).grass) { rej.biome++; continue }
       // NOT ON SAND. Cheap inland: a height test against whatever lake plane
       // covers the point and a river index lookup that misses; the sand noise is
       // only asked once a band is found.

@@ -20,8 +20,8 @@ export const OPENING = {
   biome: 'forest',
   // Metres inland of the coastline: above the tideline, on the shingle.
   coast: [8, 30],
-  // Metres to the first village, whose walk is the opening's 10-15 minutes.
-  village: [1000, 1500],
+  // Metres to the first village, whose walk is the opening's 10-15 minutes. The near bound is 600, not 1000, while the 1024 m jitter rung is off (island.js JITTER): that coast sits too close to the forest villages. Restore it with the rung.
+  village: [600, 1500],
   // How far the coast's inland normal must point east, the westerly's lee.
   windward: 0.5,
   slope: 0.25,
@@ -50,7 +50,7 @@ export function planWorld({ heightmap, ground, field, surface, layers, seed, spa
   }
   // Off the mirrored strip past the real map, as the roads keep (roads.js buildGrid), and only where a trail can reach over dry ground straight out of it.
   const dryOut = (m) => { for (let s = 0; s <= TRAIL.straight; s += 2) if (wet(m.x + m.nx * s, m.z + m.nz * s)) return false; return true }
-  const mouths = siteMouths({ heightmap, field: { heightAt: surface }, wet, keepOut: (x, z, r) => Math.abs(z) > TOWN.realZ - 60 || registry.occupied(x, z, r), reaches: (m) => dryOut(m) && route.start(m) >= 0 })
+  const mouths = siteMouths({ heightmap, field: { heightAt: surface }, wet, keepOut: (x, z, r) => Math.abs(z) > TOWN.realZ - 60 || registry.occupied(x, z, r), reaches: (m) => dryOut(m) && route.start(m) >= 0, biome })
   // A mouth's footprint is its notch and the straight run of trail out of it.
   for (const m of mouths) registry.add('mouth', m.id, m.x, m.z, TRAIL.straight)
   const trailPlan = route.lay(mouths)

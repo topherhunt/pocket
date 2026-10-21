@@ -20,6 +20,10 @@
  *   wristSpread  bend the hand sideways, positive away from the body
  *   curl         fold the joints past the wrist, spread along them
  *
+ * An arm that forks past the wrist (the Rememberer's two tentacles) names the
+ * second branch in `twin`, one joint per joint past the wrist; each takes the
+ * same share of the curl as its partner in `chain`.
+ *
  * All radians, all DELTAS FROM THE REST POSE: Tripo binds an elbow forty degrees
  * bent and an upper arm thirty out from the flank, and the library specs are tuned
  * on that rest. A rig bound in another rest (the peoples' straight-armed A-pose)
@@ -42,11 +46,12 @@ export const isJointed = (armMap) => armMap.shoulder !== undefined
 
 /** Resolve one annotated arm to joints, with each joint's rest rotation for carrying axes. */
 export function armSetup(skel, armMap, byName) {
-  const chain = armMap.chain.map((n) => {
+  const joint = (n) => {
     const j = byName.get(n)
     if (j === undefined) throw new Error(`rig map arm "${armMap.id}" names joint "${n}", which this rig does not have`)
     return j
-  })
+  }
+  const main = armMap.chain.map(joint), twin = (armMap.twin ?? []).map(joint)
   const at = (key) => {
     const i = armMap.chain.indexOf(armMap[key])
     if (i < 0) throw new Error(`rig map arm "${armMap.id}" has ${key} "${armMap[key]}" outside its chain`)
@@ -54,11 +59,15 @@ export function armSetup(skel, armMap, byName) {
   }
   const s = at('shoulder'), e = at('elbow'), w = at('wrist')
   if (!(s < e && e < w)) throw new Error(`rig map arm "${armMap.id}" must run shoulder, elbow, wrist in chain order`)
+  const hand = main.slice(w + 1)
+  if (twin.length && twin.length !== hand.length) throw new Error(`rig map arm "${armMap.id}" has a ${twin.length}-joint twin for a ${hand.length}-joint hand`)
+  // `chain` is every joint the arm drives, so the bake keys the twin too.
+  const chain = [...main, ...twin]
   const restRot = new Map(chain.map((j) => [j, decompose(skel.world(j)).rotation]))
   return {
     id: armMap.id, side: armMap.side, chain,
-    shoulder: chain[s], elbow: chain[e], wrist: chain[w], hand: chain.slice(w + 1),
-    clavicle: chain.slice(0, s),
+    shoulder: main[s], elbow: main[e], wrist: main[w], hand, twin,
+    clavicle: main.slice(0, s),
     neutral: armMap.neutral ?? {},
     restRot,
   }
@@ -88,5 +97,5 @@ export function poseArm(pose, arm, delta, { forward: fwd, lateral: lat }) {
   if (h.elbow) pose.rotateWorld(arm.elbow, qAxisAngle(carried(arm.elbow, lat), -h.elbow))
   if (h.wristPitch) pose.rotateWorld(arm.wrist, qAxisAngle(carried(arm.wrist, lat), -h.wristPitch))
   if (h.wristSpread) pose.rotateWorld(arm.wrist, qAxisAngle(carried(arm.wrist, fwd), h.wristSpread * arm.side))
-  if (h.curl) for (const j of arm.hand) pose.rotateWorld(j, qAxisAngle(carried(j, lat), -h.curl / arm.hand.length))
+  if (h.curl) for (const j of [...arm.hand, ...arm.twin]) pose.rotateWorld(j, qAxisAngle(carried(j, lat), -h.curl / arm.hand.length))
 }

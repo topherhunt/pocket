@@ -495,8 +495,9 @@ export async function run() {
   check(underSummit.deep === 1 && underSummit.tier === 5 && meanDeep[id.snow] === Math.max(...meanDeep) && shoreDeep / shoreN < 0.15, `they fall hardest under the massif (deep ${underSummit.deep.toFixed(2)}, tier ${underSummit.tier} at the summit) and least at the coast (${(shoreDeep / shoreN).toFixed(2)} within 150 m)`)
 
   console.log('\n[v3] the landforms')
-  // EVERY BIOME READS FROM ITS HEIGHTFIELD ALONE, measured against the same island with step C2 off. Slopes are central differences over 2 m, every other texel.
-  const plain = generate({ seed: SEED, tune: { steps: { landforms: false } } })
+  // EVERY BIOME READS FROM ITS HEIGHTFIELD ALONE, measured against the same island with step C2 off. Both skip step D, whose fill would level the bare field's many hollows and hide what C2 did. Slopes are central differences over 2 m, every other texel.
+  const plain = generate({ seed: SEED, tune: { steps: { landforms: false, hydrology: false } } })
+  const formed = generate({ seed: SEED, tune: { steps: { hydrology: false } } })
   const form = (H) => {
     const sl = Array.from({ length: K }, () => [])
     const hs = Array.from({ length: K }, () => [])
@@ -515,7 +516,7 @@ export async function run() {
       return { p50: v[v.length >> 1], flat: v.filter((d) => d < 5).length / v.length, steep: v.filter((d) => d > 45).length / v.length, mild: v.filter((d) => d >= 30 && d < 55).length / v.length, sheer: v.filter((d) => d > 60).length / v.length, h50: h[h.length >> 1] }
     })
   }
-  const shaped = form(a.height)
+  const shaped = form(formed.height)
   const unshaped = form(plain.height)
   for (let k = 0; k < K; k++) console.log(`       ${BIOMES[k].id.padEnd(7)} slope p50 ${unshaped[k].p50.toFixed(1)} -> ${shaped[k].p50.toFixed(1)}, <5 deg ${(unshaped[k].flat * 100).toFixed(1)} -> ${(shaped[k].flat * 100).toFixed(1)}%, >45 deg ${(unshaped[k].steep * 100).toFixed(1)} -> ${(shaped[k].steep * 100).toFixed(1)}%, >60 deg ${(unshaped[k].sheer * 100).toFixed(1)} -> ${(shaped[k].sheer * 100).toFixed(1)}%, height p50 ${unshaped[k].h50.toFixed(0)} -> ${shaped[k].h50.toFixed(0)} m`)
   const sw = [unshaped[id.swamp], shaped[id.swamp]]

@@ -12,7 +12,7 @@ Every prop is a single object resting flat on the ground (§29). Clusters such a
 
 **Boundary with architecture.** Anything that makes a path is architecture: docks, jetties, walkways, ladders, stairs. Props are decor and interaction, even when a player can climb one.
 
-**Placement.** Props are placed per town (§32) by `src/v2/render/town-props.js`: on authored slots, off the town's layout, at a landing on the nearest gentle shore, and indoors as the shop benches. They are drawn today per prop on a `PropArena`, and the target is to bake them into each town's merged static mesh, which caps every prop's triangles. All of it is in `placement.md`.
+**Placement.** Props are placed per town (§32) by `src/v2/render/town-props.js`: on authored slots, off the town's layout, at a landing on the nearest gentle shore, and indoors as the shop benches. They are drawn merged per town and per landing, which caps every prop's triangles. All of it is in `placement.md`.
 
 ## Shared kit (counted once)
 

@@ -76,7 +76,7 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
 
   const out = new Float32Array(H)
   let cut = 0
-  let rockyShore = 0
+  let rockyCells = 0
   let shore = 0
   let built = 0
   const sandLen = C.beach.top / C.beach.slope
@@ -102,7 +102,7 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
       const R = retreatAt(x, z, i, j)
       if (d < 4 && swamp < 0.5) {
         shore++
-        if (q > 0.5) rockyShore++
+        if (q > 0.5) rockyCells++
       }
       let p = h + (1 - swamp) * (Math.min(h, beachAt(d)) - h)
       if (h < C.beach.top) p += sand * (1 - smoothstep(sandLen, 2 * sandLen, d)) * (C.beach.top - h)
@@ -182,7 +182,7 @@ export function shapeShore(H, n, cell, ground, seed, C = SHORE) {
       }
     }
   }
-  return { height: out, stats: { rockyShare: rockyShore / shore, cutKm2: (cut * cell * cell) / 1e6, builtKm2: (built * cell * cell) / 1e6, stacks } }
+  return { height: out, stats: { rockyShare: rockyCells / shore, cutKm2: (cut * cell * cell) / 1e6, builtKm2: (built * cell * cell) / 1e6, stacks } }
 }
 
 /** The top of the boulders over the shelf at (x, z), 0 where none stands: domes on a jittered grid. */

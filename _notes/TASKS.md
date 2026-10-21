@@ -85,7 +85,13 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
     - Final goal: Tame all 150 creature types. The more you tame, the more regions of the Vault you open up, with access to detailed lore about the island and creatures. Taming all creature types from a specific biome unlocks the vault region for that biome; taming all 150 unlocks the central archive.
 - Things to address:
   - Fix terrain.
-    - Less massive mountains along most coasts.
+    - [x] Less massive mountains along most coasts.
+    - Central snowy peaks: halve the bowl-carving effect, doesn't look good. The fin peaks don't look good either.
+    - Lakes/oceans: don't raise height as you get further away, it doesn't look realistic.
+    - Beaches should be gradually angled up to 2m, so you don't get puddles of ocean. It shouldn't hover within 1m of sea level.
+    - Corruption zones should be ~4x smaller and ~2x more numerous. Meaning they're no longer 50% of each biome, rather they should be a minor piece of it (but still formidable obstacles).
+    - Performance: Do the corrupted zones involve extra per-pixel shader work? We can't afford that. We'll need to simplify to vertex shaders fading towards black and a statically-mapped tiling "black with red scars" texture on it instead.
+    - Idea: can the corrupted zones' terrain vertices "pulse" outward from the Seed? Following the direction the Pulses are coming from can help you locate the Seed (if you're brave enough).
   - Then re-evaluate how the road path placement goes. How many ladders & stair-carves are needed? There shouldn't be that many.
   - Tune the procedural buildings per biome. Thatch huts in jungle & swamp prob needs a new better texture. Plaster wood-frame walls aren't appropriate there. Windows should glow at night.
 
@@ -295,6 +301,7 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
   - Idea 1: define billboard triangles for distant peaks (1 "layer" that provides 1 "resolution" more of terrain than what the actual LOD allows for at that distance, created only when the lower LOD loses a hill/protrusion that's added when you get closer)
   - Idea 2: "skyline backdrop" ???
 - https://192.168.178.75:5173/map.html
+- [ ] Polish each region's architecture (forest, snow, swamp, jungle, canyon, desert) for heart, sense of place, realism and uniqueness. The styles work but don't feel loved yet: each should read as built by its people from its land, not as one kit retinted. Style sheet: `design/pocket/architecture/styles.md`.
 - [ ] Switch Pocket creature image generation to Nano Banana 2.1 (`google/gemini-nano-banana-2.1` in tools/concept/generate.mjs) once its upstream quota works. On 2026-10-20 every call through OpenRouter's only provider (Google AI Studio) returned 429 "You exceeded your current quota" after 20 good images; first check whether a Google key is linked as BYOK in OpenRouter settings -> Integrations.
 
 ### Gameplay mechanics

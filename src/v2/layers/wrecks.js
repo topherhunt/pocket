@@ -15,7 +15,7 @@ export const WRECK_KIT = {
   'sea-chest': { size: 0.9, tiers: 3 },
 }
 
-// The hull's two halves lie along the tideline, `out` m seaward of the first wet ground, rolled `roll` radians onto their seaward side so the deck faces the cove, their broken ends `overlap` m into each other, settled `sink` m into the ground. The cargo spills up the shingle `spill` m inland of the hull and `fan` m to either side of its middle, never within `keep` m of the spawn.
+// The hull's two halves lie along the tideline, `out` m seaward of the first wet ground, rolled `roll` radians onto their seaward side so the deck faces the cove, their broken ends `overlap` m into each other, settled `sink` m into the ground. The cargo spills up the shingle `spill` m inland of the tideline where it lands and `fan` m to either side of its middle, never within `keep` m of the spawn.
 export const WRECK = { out: 1, roll: 1.2, sink: 0.6, overlap: 0.8, offset: 6, spill: [4, 20], fan: 12, keep: 3 }
 // The cargo up the shingle, [id, count]; the ones `LOOT` names are salvage.
 const CARGO = [['crate', 4], ['barrel', 3], ['sea-chest', 1], ['rope-coil', 2], ['grain-sack', 2], ['plank-debris', 2]]
@@ -70,13 +70,20 @@ export function layoutOpeningWreck(spawn, { half, wet }) {
   const at = (s, l) => ({ x: spawn.x + nx * s + tx * l, z: spawn.z + nz * s + tz * l })
   // A yaw laying local +x along (ax, az).
   const along = (ax, az) => Math.atan2(-az, ax)
-  let tide = null
-  for (let s = 0; s > -OPENING.clear; s--) {
-    const p = at(s, WRECK.offset)
-    if (wet(p.x, p.z)) { tide = s; break }
+  // The inland metres of the first wet ground seaward of dry, `l` m along the shore; the cove's tideline runs oblique to the spawn's unit.
+  const tideAt = (l) => {
+    let dry = false
+    for (let s = OPENING.clear / 2; s > -OPENING.clear; s--) {
+      const p = at(s, l)
+      if (!wet(p.x, p.z)) dry = true
+      else if (dry) return s
+    }
+    throw new Error('layoutOpeningWreck: no tideline within the opening\'s clearing')
   }
-  if (tide === null) throw new Error('layoutOpeningWreck: no tideline within the opening\'s clearing')
-  const hullS = tide - WRECK.out
+  const bowHalf = half['hull-bow'].hx, sternHalf = half['hull-stern'].hx
+  const bowL = WRECK.offset + bowHalf, sternL = WRECK.offset - sternHalf
+  const bowS = tideAt(bowL) - WRECK.out, sternS = tideAt(sternL) - WRECK.out
+  const hullS = (bowS + sternS) / 2
   const rand = hash(spawn.x, spawn.z, 7741)
   const pieces = []
   const put = (id, s, l, yaw, roll = 0) => {
@@ -84,10 +91,16 @@ export function layoutOpeningWreck(spawn, { half, wet }) {
     const p = at(s, l)
     pieces.push({ id, x: p.x, z: p.z, yaw, roll, sink: roll === 0 ? 0 : WRECK.sink, r: Math.hypot(hx, hz), loot: LOOT.has(id) })
   }
-  // The halves' broken ends meet at the hull's middle, the bow towards +t. With local +x along t a negative roll turns the deck (local +y) inland, so the stern, turned end for end, rolls the other way.
-  const bowHalf = half['hull-bow'].hx, sternHalf = half['hull-stern'].hx
-  put('hull-bow', hullS, WRECK.offset + bowHalf - WRECK.overlap / 2, along(tx, tz), -WRECK.roll)
-  put('hull-stern', hullS, WRECK.offset - sternHalf + WRECK.overlap / 2, along(-tx, -tz), WRECK.roll)
+  // The halves lie on the line through both their tidelines, broken ends meeting at the hull's middle, the bow towards +t. With local +x along the shore a negative roll turns the deck (local +y) inland, so the stern, turned end for end, rolls the other way.
+  const lean = Math.atan2(bowS - sternS, bowL - sternL)
+  const ax = tx * Math.cos(lean) + nx * Math.sin(lean), az = tz * Math.cos(lean) + nz * Math.sin(lean)
+  const mid = at(hullS, WRECK.offset + (bowHalf - sternHalf) / 2)
+  const hull = (id, u, yaw, roll) => {
+    const { hx, hz } = half[id]
+    pieces.push({ id, x: mid.x + ax * u, z: mid.z + az * u, yaw, roll, sink: WRECK.sink, r: Math.hypot(hx, hz), loot: false })
+  }
+  hull('hull-bow', bowHalf - WRECK.overlap / 2, along(ax, az), -WRECK.roll)
+  hull('hull-stern', -sternHalf + WRECK.overlap / 2, along(-ax, -az), WRECK.roll)
   // The mast stood on the deck, so with the deck to the cove it lies up the shingle; the yard beside it.
   const mastLen = half['mast-broken'].hx
   put('mast-broken', hullS + 3 + mastLen, WRECK.offset + 2, along(nx * 0.97 + tx * 0.26, nz * 0.97 + tz * 0.26))
@@ -109,8 +122,8 @@ export function layoutOpeningWreck(spawn, { half, wet }) {
   for (const [id, n] of CARGO) {
     let placed = 0
     for (let tries = 0; tries < 200 && placed < n; tries++) {
-      const s = hullS + WRECK.spill[0] + rand() * (WRECK.spill[1] - WRECK.spill[0])
       const l = WRECK.offset + (rand() * 2 - 1) * WRECK.fan
+      const s = tideAt(l) - WRECK.out + WRECK.spill[0] + rand() * (WRECK.spill[1] - WRECK.spill[0])
       const p = at(s, l)
       const r = Math.hypot(half[id].hx, half[id].hz)
       if (!clear(p.x, p.z, r)) continue
@@ -122,8 +135,9 @@ export function layoutOpeningWreck(spawn, { half, wet }) {
   }
   // Beat 2's survivor drags a crate out of the surf past the bow.
   const bowEnd = WRECK.offset + 2 * bowHalf + 3
-  put('crate', tide + 0.5, bowEnd, rand() * Math.PI * 2)
-  const anchors = { hull: at(hullS, WRECK.offset), survivor: at(tide + 1.5, bowEnd + 1.2), sailcloth: at(hullS + 8, WRECK.offset - 13) }
+  const bowTide = tideAt(bowEnd + 1.2)
+  put('crate', bowTide + 0.5, bowEnd, rand() * Math.PI * 2)
+  const anchors = { hull: mid, survivor: at(bowTide + 1.5, bowEnd + 1.2), sailcloth: at(hullS + 8, WRECK.offset - 13) }
   for (const p of [...pieces, ...Object.values(anchors)]) {
     const d = Math.hypot(p.x - spawn.x, p.z - spawn.z) + (p.r ?? 0)
     if (d > OPENING.clear) throw new Error(`layoutOpeningWreck: ${p.id ?? 'an anchor'} reaches ${d.toFixed(0)} m from the spawn, past the opening's ${OPENING.clear} m clearing`)

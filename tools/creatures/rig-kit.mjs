@@ -532,16 +532,18 @@ function sheet(id, name, view) {
 }
 
 /**
- * `glow: { color, strength, warm?, boxes? }`: an emissive mask baked per vertex as `_GLOW`, 1 inside
- * any box (canonical frame) fading to 0 over its `soft` metres, or 1 everywhere without boxes. `warm`
- * further keys it on orange albedo in the shader, so cracks glow and the skin between them does not.
- * The flicker lives in src/creature-glow.js.
+ * `glow: { color, strength, warm?, bright?, steady?, boxes? }`: an emissive mask baked per vertex as
+ * `_GLOW`, 1 inside any box (canonical frame) fading to 0 over its `soft` metres, or 1 everywhere
+ * without boxes. `warm` further keys it on orange albedo in the shader, so cracks glow and the skin
+ * between them does not; `bright` keys it on pale albedo, so eyes glow and the dark face around them
+ * does not. `steady` drops the fire flicker, which lives in src/creature-glow.js.
  */
 function glowOf(rig) {
   if (!rig.glow) return null
-  const { color, strength, warm = false, boxes = [] } = rig.glow
+  const { color, strength, warm = false, bright = false, steady = false, boxes = [] } = rig.glow
   if (color?.length !== 3 || !(strength > 0)) throw new Error(`rigs/${rig.id}.json glow needs color [r,g,b] and strength > 0`)
-  return { color, strength, warm, boxes: boxes.map(({ min, max, soft = 0 }) => ({ min, max, soft })) }
+  if (warm && bright) throw new Error(`rigs/${rig.id}.json glow keys on warm or bright albedo, not both`)
+  return { color, strength, warm, bright, steady, boxes: boxes.map(({ min, max, soft = 0 }) => ({ min, max, soft })) }
 }
 
 function glowMask(boxes, p) {
@@ -579,7 +581,7 @@ function pack(id) {
         json.accessors.push({ bufferView: append(Buffer.from(mask.buffer)), componentType: 5126, count: mask.length, type: 'SCALAR' })
         prim.attributes._GLOW = json.accessors.length - 1
       }
-      mesh.extras = { ...mesh.extras, glow: { color: glow.color, strength: glow.strength, warm: glow.warm } }
+      mesh.extras = { ...mesh.extras, glow: { color: glow.color, strength: glow.strength, warm: glow.warm, bright: glow.bright, steady: glow.steady } }
     }
   }
   const names = clipList(map).map((n) => n.split('/').at(-1))

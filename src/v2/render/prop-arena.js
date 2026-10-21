@@ -100,7 +100,8 @@ export class PropMeshes {
    * @param tiers         bank.tiers -- `tiers[t].geometries[v]`. TAKEN, not
    *                      copied: an InstancedMesh draws the object it is given,
    *                      so the caller must not dispose these.
-   * @param caps          per-tier instance capacity of ONE mesh. A mesh that is
+   * @param caps          per-tier instance capacity of ONE mesh, or per tier an
+   *                      array of one per variant. A mesh that is
    *                      full REFUSES: see PropArena.setVisibleAt and
    *                      setGeometryIdAt.
    * @param material      shared by every mesh, so the bank is one program; or
@@ -128,7 +129,7 @@ export class PropMeshes {
         )
       }
       for (let v = 0; v < variantCount; v++) {
-        const cap = caps[t]
+        const cap = Array.isArray(caps[t]) ? caps[t][v] : caps[t]
         const geo = tiers[t].geometries[v]
         // aPropFade lives on the GEOMETRY, so it can only be attached once the
         // geometry is spoken for. 1 is "never fade", the resting value

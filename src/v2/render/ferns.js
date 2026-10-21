@@ -427,6 +427,8 @@ export class Ferns {
    *                      it no fern is raised onto a boulder or thickened beside one.
    * @param opts.nests      the dragons' roosts (roosts.js), whose ferns are planted
    *                      tile by tile: `fernsIn(x0, z0, x1, z1, out)` and `fernsBound(radius)`.
+   * @param opts.undergrowth  the island's Flora, whose `undergrowthAt(x, z, out).fern` is the share of
+   *                      the bed each place keeps by biome, and whose coast replaces PLACEMENT.minElev; without it every place keeps all of it.
    */
   constructor(
     scene,
@@ -434,9 +436,10 @@ export class Ferns {
     water,
     layers,
     textureArray,
-    { seed = 1, density = DENSITY, radius = DRAW_RADIUS, fullRadius = FULL_RADIUS, rocks = null, bounds = null, plants = [], nests = null, cards = null } = {}
+    { seed = 1, density = DENSITY, radius = DRAW_RADIUS, fullRadius = FULL_RADIUS, rocks = null, bounds = null, plants = [], nests = null, cards = null, undergrowth = null } = {}
   ) {
     if (!cards || typeof cards.claim !== 'function') throw new Error('Ferns: needs the LitterCards its far card is drawn by')
+    if (undergrowth && typeof undergrowth.undergrowthAt !== 'function') throw new Error('Ferns: `undergrowth` lacks undergrowthAt')
     if (!field || typeof field.heightAndSlopeAt !== 'function' || typeof field.heightAt !== 'function') {
       throw new Error('Ferns: needs a V2Height with heightAt and heightAndSlopeAt')
     }
@@ -484,6 +487,9 @@ export class Ferns {
     this.water = water
     this.layers = layers
     this.paths = layers.paths
+    this.undergrowth = undergrowth
+    this.minElev = undergrowth ? -Infinity : PLACEMENT.minElev
+    this._cover = { fern: 1, grass: 1 }
     this.textureArray = textureArray
     this.seed = seed
     this.density = density
@@ -700,7 +706,7 @@ export class Ferns {
     this.tris = 0
     this.regrows = 0
     this.nearTiles = 0
-    this.rejected = { elev: 0, slope: 0, water: 0, path: 0, field: 0, snow: 0, sparse: 0 }
+    this.rejected = { elev: 0, slope: 0, water: 0, path: 0, field: 0, snow: 0, sparse: 0, biome: 0 }
     this.buildMs = performance.now() - t0
     this.placeMs = 0
     this.lastBuildMs = 0
@@ -825,6 +831,13 @@ export class Ferns {
     while (this.queue.length) this._growTile(this.queue.pop())
     this.placeMs = performance.now() - t0
     return this.placed
+  }
+
+  /** A teleport's landing: grow every missing tile within FULL_RADIUS of (cx, cz) now, outside the frame budget; the rest drains through `update`. */
+  keepUp(cx, cz) {
+    this._reseat(cx, cz)
+    const reach2 = FULL_RADIUS * FULL_RADIUS
+    while (this.queue.length && this.queue[this.queue.length - 1].d2 < reach2) this._growTile(this.queue.pop())
   }
 
   /**
@@ -1120,6 +1133,7 @@ export class Ferns {
       const tintG = pr()
       const tintR = pr()
       const u = plant ? PLANT_U : rand()
+      const coverRoll = this.undergrowth ? pr() : 0
 
       if (u >= uNew || u < uOld) continue
 
@@ -1131,7 +1145,7 @@ export class Ferns {
       // on a roof stands over no ground the tests would pass. The height and the
       // road are still read, because the tint is taken off the ground below.
       const { h, tan } = this.field.heightAndSlopeAt(x, z)
-      if (!plant && h < PLACEMENT.minElev) { rej.elev++; continue }
+      if (!plant && h < this.minElev) { rej.elev++; continue }
       if (!plant && tan > maxSlopeTan) { rej.slope++; continue }
       // A ground height of h - freeboard is "would this still be dry if the
       // water rose by `freeboard`", which is the verge we want without a second
@@ -1139,6 +1153,7 @@ export class Ferns {
       if (!plant && this.water.isSubmerged(x, z, h - PLACEMENT.freeboard)) { rej.water++; continue }
       const snowLine = this.field.snowLineAt(x, z)
       if (!plant && h > snowLine - PLACEMENT.snowMargin) { rej.snow++; continue }
+      if (!plant && this.undergrowth && coverRoll >= this.undergrowth.undergrowthAt(x, z, this._cover).fern) { rej.biome++; continue }
 
       // See ROCK_STAND_MIN and the placement below for what `top` is.
       let top = this.rocks ? this.rocks.blockTopAt(x, z, ROCK_STAND_MIN) : -Infinity

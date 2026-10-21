@@ -22,7 +22,7 @@ Commands:
 
 Baseline is the decided rules; a "tamer" plays noble and tries to tame every lone creature it doesn't hold.
 
-1. **The starter leaves you.** It starts at 10 Respect and loses 5 each time it's spent; Respect comes back only while walking, and a hurt creature rests in the Fold. On the island 18 of 20 tamers lose every creature within 60 days, most by day 8; in the abstract forest it was 12 of 20. With being spent unable to take Respect below 1 (G4), 20/20 kept going.
+1. **The starter leaves you.** It starts at 10 Respect and loses 5 each time it's spent; Respect comes back only while walking, and a hurt creature rests in the Fold. On the island, with XP by worth, 5 of 20 tamers lose every creature within 60 days, all by day 8; in the abstract forest it was 12 of 20. With being spent unable to take Respect below 1 (G4), 20/20 kept going.
 2. **Noble halves your damage, and that costs most fights.** Level-matched one-on-one win rate: ruthless at Respect 100 wins 55%, noble at 100 wins 18%; at Respect 10, 38% and 10%.
 3. **Taming barely works.** Odds of a tame per attempt, with 1 / 3 creatures in the six: level-matched 0% / 9%, five levels over the foe 2% / 18%, ten over 3% / 27%. A 60-day tamer tames 0.1 creatures. Causes: Respect climbs from 20 to 90 in no fewer than 7 Holding rounds; worn-down cautious and cunning creatures flee before then; Holding lets the wild hit freely, so the player flees first.
 4. **Packs crush a lone creature.** Against 2-3 of a family a single creature is often spent in round 1, because a flee resolves after the blows.

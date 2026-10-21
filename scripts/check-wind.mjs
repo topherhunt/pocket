@@ -266,7 +266,7 @@ console.log('\n=== wind: the three scatters actually opted in ===\n')
 {
   const { readFileSync } = await import('node:fs')
   for (const [label, path, preset] of [
-    ['trees', 'src/v2/render/trees.js', 'tree'],
+    ['trees', 'src/v2/render/flora.js', 'tree'],
     ['ferns', 'src/v2/render/ferns.js', 'fern'],
     ['grass', 'src/v2/render/grass.js', 'grass'],
   ]) {

@@ -61,7 +61,8 @@ import { RecordTrace } from './record-trace.js'
 import { AmbientTrace } from './ambient-trace.js'
 import { GpuTimer } from './gpu-timer.js'
 import { Spikes } from './spikes.js'
-import { Trees, TILE as TREE_TILE, DENSITY as TREE_DENSITY, TRUNK_STRIDE } from './render/trees.js'
+import { Flora as Trees, TILE as TREE_TILE, DENSITY as TREE_DENSITY, TRUNK_STRIDE, FLORA_POOL_CARDS } from './render/flora.js'
+import { loadFloraBank } from '../props/flora-bank.js'
 import { Ferns, TILE as FERN_TILE, FERN_PERCH_STRIDE } from './render/ferns.js'
 import { Wildfire, TORCH_CAP } from './render/wildfire.js'
 import { flicker as flameFlicker, FLICKER } from './render/fire.js'
@@ -349,14 +350,16 @@ async function bootStep(name) {
   bootStepAt = performance.now()
 }
 /**
- * Close the running step and print the build's table.
+ * Close the running step and print the build's table: the boot's when `swapTo`
+ * is null, else the swap into the room of that id (passed in, since this sits
+ * outside the boot closure that holds `currentRoom`).
  *
  * EVERY build calls this, the first and each swap after it. A step left open
  * runs until the next `bootStep`, which for a swap is the next room -- so the
  * whole of her stay in this room would be charged to the step that finished
  * building it.
  */
-function bootReport(first) {
+function bootReport(swapTo) {
   const now = performance.now()
   if (bootStepName !== null) bootSteps.push({ name: bootStepName, ms: now - bootStepAt, frame: 0 })
   bootStepName = null
@@ -365,7 +368,7 @@ function bootReport(first) {
   const build = `build ${bootFmtMs(wall)}: steps ${bootFmtMs(sum('ms'))} + frames ${bootFmtMs(sum('frame'))} + other ${bootFmtMs(wall - sum('ms') - sum('frame'))}`
   const steps = 'steps: ' + bootSteps.slice().sort((a, b) => b.ms + b.frame - a.ms - a.frame)
     .map((s) => `${s.name} ${bootFmtMs(s.ms)}${s.frame >= 1 ? ` +${bootFmtMs(s.frame)} frame` : ''}`).join(', ')
-  if (!first) return reportLog(`[v2] room ${currentRoom.id} ${build}; ${steps}`)
+  if (swapTo !== null) return reportLog(`[v2] room ${swapTo} ${build}; ${steps}`)
   // Everything fetched so far. transferSize is 0 for a cache hit, so a warm boot reads as near-zero MB.
   const fetches = performance.getEntriesByType('resource')
   const lastEnd = (list) => list.reduce((m, e) => Math.max(m, e.responseEnd), 0)
@@ -386,7 +389,7 @@ function bootReport(first) {
 }
 const bootDone = async () => {
   await bootStep(null)
-  bootReport(true)
+  bootReport(null)
   openLoads()
   if (boot) boot.classList.add('gone')
 }
@@ -3590,7 +3593,7 @@ function buildGrass(style, cx, cz, opts = {}) {
   }
   grassStyle = style
   grass = new Grass(scene, height, waterSurfaces, layers.paths, propTextures, {
-    seed: SEED, style, tint: terrainTint, rocks, ground: terrain, layers, bounds: roomBounds, ...opts,
+    seed: SEED, style, tint: terrainTint, rocks, ground: terrain, layers, bounds: roomBounds, undergrowth: trees.flora.length ? trees : null, ...opts,
   })
   // The cache key carries the style: the two materials compile DIFFERENT
   // programs (one billboards, one tiles), and a shared key would hand the second
@@ -3814,6 +3817,7 @@ async function bootWorld() {
 const atlasBaked = new Set()
 // The tree clumps' photographs, which are in no atlas: each room's card pool is new and is filled from these.
 let treeClumps = null
+let floraShots = null
 /** `bake()` the first time this atlas picture is asked for, and its answer; null on every later room. */
 function once(key, bake) {
   if (atlasBaked.has(key)) return null
@@ -3828,7 +3832,11 @@ function bakeImpostors() {
   if (!trees) return
   const treeShots = once('trees', () => trees.photographCards(renderer))
   if (treeShots) treeClumps = treeShots.clumps
-  trees.fillCards(treeClumps)
+  if (trees.flora.length) {
+    const shots = once('flora-trees', () => trees.photographFlora(renderer))
+    if (shots) floraShots = shots
+  }
+  trees.fillCards(treeClumps, floraShots)
   once('ferns', () => ferns.photographCards(renderer))
   ferns.fillCards()
   once(`grass-${grassStyle}`, () => grass.bakeCards(renderer))
@@ -3918,6 +3926,7 @@ function disposeRoom() {
     leafkin, villagers, hobs, entrances, dragons, roosts, creatureNet, handsNet, hands, snowmen, wildlife, spiders, fireflies, grasshoppers, butterflies, crabs, frogs, fishLeap, fish,
     boats, rowboats, carrots, bones, mushrooms, litter, grass, ferns, trees, deadwood, litterCards, sticks, wildfire, rocks, roomProps, lamps, hearth, stools, boulders, shell, markers, terrainWire, terrain,
   ]) gone(layer)
+  buildScheduler.clear()
   if (overworld !== null && waterSurfaces === overworld.waterSurfaces) waterSurfaces.detach()
   else gone(waterSurfaces)
   lighting.clearLamps()
@@ -4174,6 +4183,7 @@ window.v2house = (k, i) => (k === null ? leaveHouse() : enterHouse(i === undefin
 // --- caves (design/39-caves.md) ----------------------------------------------
 // Every cave is built CAVE_OY under the overworld at its plan's own x, z, so a peer in the same cave stands where she does with nothing new on the wire.
 const CAVE_OY = -2000
+const caveWorld = (sys) => `cave ${sys.id}`
 // The overworld's mouths and systems (caves/sites.js), and their arches; null in a village.
 let caveSites = null
 let caveMouths = null
@@ -4301,8 +4311,7 @@ async function enterCave(sys, door, back) {
   inner.hintY = d.y + CAVE_OY
   walk = window.v2walk = inner
   player.setGround(inner)
-  hands.walk = inner
-  hands.water = caveWater
+  hands.setWorld(caveWorld(sys), inner, caveWater)
   cave.fishSeed = fish.seed
   aimFish(caveFishBed, caveFishWater, sys.seed, d.x, d.z)
   player.teleportTo(d.x, d.z, d.y + CAVE_OY)
@@ -4352,10 +4361,7 @@ function closeCave() {
   if (sound) sound.setIndoors(false)
   walk = window.v2walk = cave.outside
   if (player) player.setGround(walk)
-  if (hands) {
-    hands.walk = walk
-    hands.water = waterSurfaces
-  }
+  if (hands) hands.setWorld('overworld', walk, waterSurfaces)
   const feet = player.originPosition()
   aimFish(height, waterSurfaces, cave.fishSeed, feet.x, feet.z)
   cave = null
@@ -4819,7 +4825,7 @@ async function buildRoom(room, at) {
     : townPlan ? townPlan.towns.flatMap((t) => t.works.filter((w) => w.kind === 'field').map((w) => ({ x: w.x, z: w.z, r: Math.max(...w.outline.map(([lx, lz]) => Math.hypot(lx, lz))), spots: fieldSpots(w) })))
     : []
   // One quad mesh draws every far litter card (stumps, logs, bones, mushrooms); 2048 is the most it draws at once (the beds' worst cases run near 550 deadwood and 500 mushrooms); a full mesh warns and shows nothing more.
-  litterCards = new LitterCards(12288 + PALISADE_CARDS)
+  litterCards = new LitterCards(12288 + PALISADE_CARDS + (room.island ? FLORA_POOL_CARDS : 0))
   scene.add(litterCards.group)
   window.v2cards = litterCards // console: `v2cards.stats`
   window.v2treeFacing = (k) => { cardFacing.value = k } // console: tree cards' sun-facing, 0 flat to 1 CARD_NORMAL
@@ -4886,9 +4892,7 @@ async function buildRoom(room, at) {
     towns.update(spawn.x, spawn.z)
     window.v2towns = towns // console: `v2towns.stats`, `v2towns.towns`
     townProps = await TownProps.create(scene, { towns: townPlan.towns, field: height, layers })
-    for (const m of townProps.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
-    lighting.patch(townProps.cards.material, { mode: 'vertex', cacheKey: 'v2-litter-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' } })
-    townProps.bakeCards(renderer)
+    for (const m of townProps.materials.flat()) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-town-props' })
     townProps.update(spawn.x, spawn.z)
     window.v2townprops = townProps // console: `v2townprops.stats`
   }
@@ -4950,15 +4954,16 @@ async function buildRoom(room, at) {
     // The glade mouths' screens (entrances.js SCREEN).
     plantRoom: room.village ? 0 : SCREEN_POOL,
     cards: litterCards,
+    // The island's species by biome (render/flora.js ISLAND); elsewhere the old world's pine law.
+    flora: room.island ? { bank: await loadFloraBank(), biomes: islandBake.biomes, coast: islandBake.coast } : null,
   })
   // Per-vertex, like v1's props: a leaf card is smaller than a fragment-rate
   // shadow lookup is worth. Skipping this is a visible failure -- the trees
   // would be the one surface the night lift never reaches.
-  // The cacheKey MUST differ from the ferns' below. three keys its program cache
-  // on it, and these two materials compile DIFFERENT shader source -- the tree
-  // material's uBillboardLayers is four long, the ferns' is one -- so sharing a
-  // key would hand one of them the other's program.
-  lighting.patch(trees.material, { mode: 'vertex', cacheKey: 'v2-tree-bb', liftAlbedo: TREE_LIFT, goo: gooLook.shader('stain') })
+  // Every cacheKey MUST be distinct. three keys its program cache on it, and these
+  // materials compile DIFFERENT shader source (the pine's billboard layers, each
+  // flora wind form's sway), so a shared key would hand one the other's program.
+  trees.materials.forEach((m, k) => lighting.patch(m, { mode: 'vertex', cacheKey: k ? `v2-flora-${k}` : 'v2-tree-bb', liftAlbedo: TREE_LIFT, goo: gooLook.shader('stain') }))
   // So a tree and the ground it stands on cross the snow line together.
   trees.syncSnowLine(layers)
   trees.place(spawn.x, spawn.z)
@@ -5036,7 +5041,7 @@ async function buildRoom(room, at) {
   // flattening as well as the path exclusions.
   await bootStep('ferns')
   // The village's own ferns come in as plants: the ones leaning on a wall, and the ones seated on a roof, which carry their own y.
-  ferns = new Ferns(scene, height, waterSurfaces, layers, propTextures, { seed, rocks, bounds, cards: litterCards, plants: room.village ? [...roomSpec.decor.ferns, ...roofPlants] : [], nests: roosts })
+  ferns = new Ferns(scene, height, waterSurfaces, layers, propTextures, { seed, rocks, bounds, cards: litterCards, plants: room.village ? [...roomSpec.decor.ferns, ...roofPlants] : [], nests: roosts, undergrowth: trees.flora.length ? trees : null })
   lighting.patch(ferns.material, { mode: 'vertex', cacheKey: 'v2-prop-bb', goo: gooLook.shader('stain') })
   ferns.syncSnowLine(layers)
   ferns.place(spawn.x, spawn.z)
@@ -5363,6 +5368,9 @@ async function buildRoom(room, at) {
     // A creature eating from her hand: deeper from a strider or a stag.
     eaten: (lure, eater) => { if (ambience) sound.play('eat', { bus: 'near', rate: eater === 'strider' || eater === 'stag' ? 0.7 : 1, gain: 0.8, at: heardAt(lure) }) },
     scale: herScale(),
+    world: 'overworld',
+    // A peer's thing in a cave is taken to be in hers: the room does not say which system.
+    worldOf: (y) => (y > CAVE_OY / 2 ? 'overworld' : cave === null ? 'caves' : caveWorld(cave.sys)),
   })
   hands.addSource(mushrooms, 'mushroom')
   hands.addSource(carrots, 'carrot')
@@ -5431,7 +5439,7 @@ async function buildRoom(room, at) {
     await bootStep('leafkin')
     leafkin = new Leafkin(scene, { ground, walk, entrances, mushrooms, hands })
     for (const m of leafkin.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-leafkin' })
-    leafkin.ready.then(() => console.log(`[v2] leafkin ${leafkin.asset.height.toFixed(2)} m body, ${Object.keys(leafkin.durations).length} clips`))
+    leafkin.ready.then(() => { if (build === roomBuild) console.log(`[v2] leafkin ${leafkin.asset.height.toFixed(2)} m body, ${Object.keys(leafkin.durations).length} clips`) })
     creatureNet.add(leafkin, ['lk'])
   }
   window.v2leafkin = leafkin
@@ -5590,7 +5598,7 @@ async function buildRoom(room, at) {
   if (MULTIVIEW && new URLSearchParams(location.search).has('tbasic')) terrain.batch.material = new THREE.MeshBasicMaterial({ vertexColors: true })
   // The first build reports from bootDone, which has the overlay to take down
   // and a save to apply after this returns; a swap has nothing after it.
-  if (build > 1) bootReport(false)
+  if (build > 1) bootReport(room.id)
   return { spawn, fresh }
 }
 
@@ -7221,6 +7229,8 @@ function fireTeleport() {
   if (teleportTarget.swim) player.swimTo(teleportTarget.x, teleportTarget.y, teleportTarget.z)
   else {
     player.teleportTo(teleportTarget.x, teleportTarget.z, teleportTarget.y)
+    // The landing's cover grows now, under the blink, rather than popping in behind the frame budget.
+    for (const bed of [trees, ferns, grass]) if (bed) bed.keepUp(teleportTarget.x, teleportTarget.z)
     harm(fallDamage(teleportTarget.fell), `a teleport drop of ${teleportTarget.fell.toFixed(1)} m`)
   }
   portalBlink = true

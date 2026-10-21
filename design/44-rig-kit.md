@@ -44,14 +44,14 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
   extraHeads?: [{ chain, faceYaw? }],                  -- a second head's neck chain; takes every head pose with the main one
   styles?: { <clip>: "<style>" | "<plan>/<style>" },   -- plays <plan>/<clip>-<style>.json instead of <clip>
   rigid?: [{ bone, min: [x,y,z], max: [x,y,z], soft }], -- canonical box bound 100% to bone, blended over soft metres
-  glow?: { color: [r,g,b], strength, warm?, boxes?: [{ min, max, soft }] }, -- fire-flicker emissive, see below
+  glow?: { color: [r,g,b], strength, warm?, bright?, steady?, boxes?: [{ min, max, soft }] }, -- emissive, see below
   clips: ["idle", "walk", "wyvern/fly", ...],
   clipTweaks?: { <clip>: { <spec key>: value } },      -- shallow; `scale: { root, spine, head, tail, legs, arms }` damps groups
   extraClips?: { <clip>: <full spec> } }               -- wins over styles
 ```
 
 - `rigid` boxes keep a shell, horn crown or back growth from folding with the limbs under it: heat weights spread a mushroom cap across every leg below it. Changing `rigid` needs `all <id>`; `clips` refuses while `work/<id>/rigkit/rigid.json` is stale.
-- `glow` bakes a per-vertex `_GLOW` mask at `pack` (1 inside any box, fading over `soft`; 1 everywhere without boxes) and puts `color`/`strength`/`warm` in the mesh extras. `src/creature-glow.js` adds `color × strength × mask × flicker` to the emissive, and `warm` also keys it on orange albedo so painted cracks glow and the dark skin between them does not. Two sines per fragment and no bloom pass, so it costs nothing measurable on Quest. A TRELLIS texture often drops painted flames (pyrefox) or cracks (cinderbog), so `warm` alone may find almost nothing; boxes over the part are the reliable path. Repack only, no rebind.
+- `glow` bakes a per-vertex `_GLOW` mask at `pack` (1 inside any box, fading over `soft`; 1 everywhere without boxes) and puts `color`/`strength`/`warm`/`bright`/`steady` in the mesh extras. `src/creature-glow.js` adds `color × strength × mask × flicker` to the emissive. `warm` keys it on orange albedo so painted cracks glow and the dark skin between them does not; `bright` keys it on pale albedo (linear 0.06-0.14, tuned on the Rememberer's eyes, which the 512 bake blurs to grey under 0.2) so eyes glow inside a whole-head box; `steady` drops the flicker. Two sines per fragment and no bloom pass, so it costs nothing measurable on Quest. A TRELLIS texture often drops painted flames (pyrefox) or cracks (cinderbog), so `warm` alone may find almost nothing; boxes over the part are the reliable path. Repack only, no rebind.
 - Set `faceYaw` from a front-view idle (`clips <id> idle --sheet --view front`); the head-joint tip says nothing about where the mesh's muzzle points.
 
 - Exactly one joint has `parent: null`; it is the root that clips translate and pitch.
@@ -121,6 +121,8 @@ The `human` plan is the peoples' A-pose skeleton (`rigs/human-male-a.json` and t
 `all` prints per clip: `slide` (planted-foot skating), `sink`, `float`, `ik` stance/swing residual and `loop`, and flags the faults `scripts/check-anim.mjs` fails on (`footFaults` in `anim/build.mjs`): SLIDE over 3 mm (15 mm in a pose), IK over 3 mm, SINK over 2 mm, FLOAT over 6 mm, NO-LOOP. A clean rig prints no flags. A flagged gait almost always means the legs are too short for the library stride: add `clipTweaks: { walk: { stride: <smaller> , crouch: <bigger> } }` and rerun that clip. A crouch of 0.03-0.08 gives the IK room; try the crouch before shrinking the stride further. A battle clip that overreaches takes `clipTweaks: { attack: { scale: { root: 0.4-0.7 } } }`.
 
 Pose clips (`kind: "pose"`) use absolute offsets in metres, sized for big creatures. When one sinks a small creature, copy the library spec into `extraClips` under the same name, scale every `root.lift` to the creature's hip height, and rewrite its `note`; a chained pair (the sleep pair) moves together, sleep-in's last pose equal to sleep-idle's first. A spec `{ "reverses": "<clip>" }` is that pose clip played backwards (the human `-out` clips), and it reverses the creature's own `extraClips` copy when there is one, so it needs no copy of its own.
+
+An arm that forks past the wrist names the second branch in its `twin` (one joint per joint past the wrist in `chain`), and both branches take the same share of `curl` (`anim/arm.mjs`; `rigs/rememberers-female-e.json`).
 
 **The diagnostics only measure feet.** A legless rig always reads 0.0; look at its sheets for the body dipping through the ground line. Root pitch swings everything behind the root, so a coiled or folded body needs small root angles.
 

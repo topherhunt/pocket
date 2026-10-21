@@ -30,6 +30,8 @@ const RISE_MIN = 11
 const APRON_MAX = 3
 export const MOUTH_SPACING = 160
 export const MOUTH_CAP = 160
+// On the island each biome's best faces come first, this many apiece where it has them, so the cap's best-first fill cannot spend itself on the jungle and canyon; the flat biomes may fall short (check-world-island).
+export const MOUTH_LEAST = { count: 5, flat: ['swamp'] }
 // Mouths closer than this may share a system, each such pair with LINK_ODDS. Union-find chains links, so at MOUTH_SPACING this is what keeps a system a few mouths across, well inside chalk's ±655 m (caves/chalk.js); check-caves measures the shipped world's.
 export const LINK_M = 250
 const LINK_ODDS = 0.6
@@ -41,9 +43,9 @@ export const CELLAR_LINK_M = 250
 
 /**
  * The mouths, best faces first, as `{ id, x, z, y, nx, nz }`: the foot of the face at (x, z), its floor `y`, and (nx, nz) the unit plan direction OUT of the cliff.
- * `field.heightAt` is the walker's height; `wet(x, z)` and `keepOut(x, z, r)` refuse water and towns, and `reaches(m)` a mouth no trail can reach (layers/trails.js).
+ * `field.heightAt` is the walker's height; `wet(x, z)` and `keepOut(x, z, r)` refuse water and towns, and `reaches(m)` a mouth no trail can reach (layers/trails.js). `biome(x, z)`, the island's, sites MOUTH_LEAST per biome first.
  */
-export function siteMouths({ heightmap, field, wet, keepOut, reaches = () => true }) {
+export function siteMouths({ heightmap, field, wet, keepOut, reaches = () => true, biome = null }) {
   const { width: W, height: H, field: t } = heightmap
   const step = heightmap.texelSize
   const k = Math.max(1, Math.round(TAP / step))
@@ -65,16 +67,29 @@ export function siteMouths({ heightmap, field, wet, keepOut, reaches = () => tru
   cands.sort((a, b) => b.score - a.score || a.j - b.j || a.i - b.i)
 
   const mouths = []
-  for (const c of cands) {
-    if (mouths.length >= MOUTH_CAP) break
+  const take = (c) => {
     const x0 = c.i * step - WORLD_HALF, z0 = c.j * step - WORLD_HALF
-    if (mouths.some((m) => Math.hypot(m.x - x0, m.z - z0) < MOUTH_SPACING)) continue
+    if (mouths.some((m) => Math.hypot(m.x - x0, m.z - z0) < MOUTH_SPACING)) return false
     const [di, dj] = DIRS[c.d]
     const len = Math.hypot(di, dj)
     const m = refine(field, x0, z0, di / len, dj / len)
-    if (m === null || wet(m.x, m.z) || wet(m.x + m.nx * 3, m.z + m.nz * 3) || keepOut(m.x, m.z, 30) || !reaches(m)) continue
+    if (m === null || wet(m.x, m.z) || wet(m.x + m.nx * 3, m.z + m.nz * 3) || keepOut(m.x, m.z, 30) || !reaches(m)) return false
+    if (biome !== null && biome(m.x, m.z) !== c.biome) return false
     m.id = mouths.length
     mouths.push(m)
+    return true
+  }
+  if (biome !== null) {
+    for (const c of cands) c.biome = biome(c.i * step - WORLD_HALF, c.j * step - WORLD_HALF)
+    const counts = new Map()
+    for (const c of cands) {
+      const k = counts.get(c.biome) ?? 0
+      if (k < MOUTH_LEAST.count && take(c)) counts.set(c.biome, k + 1)
+    }
+  }
+  for (const c of cands) {
+    if (mouths.length >= MOUTH_CAP) break
+    take(c)
   }
   return mouths
 }

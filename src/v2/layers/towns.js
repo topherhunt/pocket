@@ -72,9 +72,33 @@ function drawnWater(layers) {
   }
 }
 
-// Siting candidates, best first: dry, on ground flat across flatR, clear of rivers and roads across disc, within coastMax of the sea when `coast` is given unless its `biome` is inland (bible §2), scored as TOWN.site says. `snow` marks one above the snow line.
+// (x, z) => whether the point is on the island's main landmass: land (coast > 0) flood-filled on a `grid` lattice from its deepest cell. The coast distance is positive on offshore islets too, and a town on one has no road off it.
+function mainland(coast, grid) {
+  const n = Math.floor((2 * WORLD_HALF) / grid) + 1
+  const at = (i, j) => coast(i * grid - WORLD_HALF, j * grid - WORLD_HALF)
+  let start = 0, deepest = -Infinity
+  for (let k = 0; k < n * n; k++) {
+    const d = at(k % n, Math.floor(k / n))
+    if (d > deepest) { deepest = d; start = k }
+  }
+  const land = new Uint8Array(n * n)
+  land[start] = 1
+  const stack = [start]
+  while (stack.length > 0) {
+    const k = stack.pop(), i = k % n, j = Math.floor(k / n)
+    for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      if (a < 0 || b < 0 || a >= n || b >= n || land[b * n + a] === 1 || at(a, b) <= 0) continue
+      land[b * n + a] = 1
+      stack.push(b * n + a)
+    }
+  }
+  return (x, z) => land[Math.round((z + WORLD_HALF) / grid) * n + Math.round((x + WORLD_HALF) / grid)] === 1
+}
+
+// Siting candidates, best first: dry, on ground flat across flatR, clear of rivers and roads across disc, within coastMax of the sea and on the mainland when `coast` is given unless its `biome` is inland (bible §2), scored as TOWN.site says. `snow` marks one above the snow line.
 function candidates(ground, layers, keepClear, coast, biome) {
   const S = TOWN.site
+  const onMainland = coast ? mainland(coast, S.grid) : null
   const snowBase = layers.snow.base
   const waterAt = drawnWater(layers)
   const wetAt = (x, z, h) => {
@@ -94,6 +118,7 @@ function candidates(ground, layers, keepClear, coast, biome) {
     for (let x = -xMax; x <= xMax; x += S.grid) {
       const b = biome ? biome(x, z) : null
       if (coast && coast(x, z) > S.coastMax && !S.island.inland.includes(b)) continue
+      if (onMainland && !onMainland(x, z)) continue
       const h0 = ground(x, z)
       if (!dry(x, z, h0)) continue
       if (Math.hypot(ground(x + 8, z) - ground(x - 8, z), ground(x, z + 8) - ground(x, z - 8)) / 16 > S.slope) continue

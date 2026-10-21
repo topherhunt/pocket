@@ -1,6 +1,6 @@
-// Fire-flicker emissive for creatures packed with a `glow` (tools/creatures/rig-kit.mjs glowOf):
-// the per-vertex `_glow` mask times a colour, optionally keyed on orange albedo, flickering with
-// two sines of time and position. A few ALU ops per fragment and no extra pass, so no bloom.
+// Emissive for creatures packed with a `glow` (tools/creatures/rig-kit.mjs glowOf): the per-vertex
+// `_glow` mask times a colour, optionally keyed on orange (`warm`) or pale (`bright`) albedo, and
+// unless `steady` flickering with two sines of time and position. A few ALU ops per fragment and no extra pass, so no bloom.
 
 import * as THREE from 'three'
 
@@ -21,11 +21,12 @@ export function applyGlow(object) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowTime;\nvarying float vGlow;\nvarying vec3 vGlowPos;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float glowKey = ${glow.warm ? 'smoothstep(0.45, 0.75, (diffuseColor.r - diffuseColor.b) / max(diffuseColor.r, 0.04))' : '1.0'};
-          float flick = 0.7 + 0.18 * sin(uGlowTime * 9.0 + vGlowPos.y * 40.0) + 0.12 * sin(uGlowTime * 23.0 + vGlowPos.x * 31.0 + vGlowPos.z * 17.0);
+          float glowKey = ${glow.warm ? 'smoothstep(0.45, 0.75, (diffuseColor.r - diffuseColor.b) / max(diffuseColor.r, 0.04))'
+            : glow.bright ? 'smoothstep(0.06, 0.14, max(diffuseColor.r, diffuseColor.b))' : '1.0'};
+          float flick = ${glow.steady ? '1.0' : '0.7 + 0.18 * sin(uGlowTime * 9.0 + vGlowPos.y * 40.0) + 0.12 * sin(uGlowTime * 23.0 + vGlowPos.x * 31.0 + vGlowPos.z * 17.0)'};
           totalEmissiveRadiance += uGlowColor * vGlow * glowKey * flick;`)
     }
-    o.material.customProgramCacheKey = () => `glow-${glow.warm}`
+    o.material.customProgramCacheKey = () => `glow-${glow.warm}-${glow.bright}-${glow.steady}`
     o.material.needsUpdate = true
   })
 }

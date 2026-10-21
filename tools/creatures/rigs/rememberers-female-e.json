@@ -1,0 +1,318 @@
+{
+  "id": "rememberers-female-e",
+  "plan": "human",
+  "gloss": 0,
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      0.0049,
+      0.5009,
+      0.0024
+    ]
+  },
+  "joints": [
+    {
+      "name": "Pelvis",
+      "parent": null,
+      "at": [
+        -0.02,
+        0.41,
+        0
+      ]
+    },
+    {
+      "name": "Spine1",
+      "parent": "Pelvis",
+      "at": [
+        -0.025,
+        0.5,
+        0
+      ]
+    },
+    {
+      "name": "Spine2",
+      "parent": "Spine1",
+      "at": [
+        -0.03,
+        0.59,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine2",
+      "at": [
+        -0.035,
+        0.68,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        -0.02,
+        0.79,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.0,
+        0.84,
+        0
+      ],
+      "tip": [
+        0.03,
+        0.99,
+        0
+      ]
+    },
+    {
+      "name": "Hip.L",
+      "parent": "Pelvis",
+      "at": [
+        -0.02,
+        0.37,
+        -0.085
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Knee.L",
+      "parent": "Hip.L",
+      "at": [
+        0.005,
+        0.25,
+        -0.1
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Ankle.L",
+      "parent": "Knee.L",
+      "at": [
+        -0.045,
+        0.07,
+        -0.105
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Toe.L",
+      "parent": "Ankle.L",
+      "at": [
+        0.03,
+        0.025,
+        -0.13
+      ],
+      "tip": [
+        0.11,
+        0.02,
+        -0.14
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Clavicle.L",
+      "parent": "Chest",
+      "at": [
+        -0.04,
+        0.75,
+        -0.04
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Shoulder.L",
+      "parent": "Clavicle.L",
+      "at": [
+        -0.05,
+        0.74,
+        -0.13
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Elbow.L",
+      "parent": "Shoulder.L",
+      "at": [
+        -0.045,
+        0.62,
+        -0.205
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Wrist.L",
+      "parent": "Elbow.L",
+      "at": [
+        -0.01,
+        0.54,
+        -0.24
+      ],
+      "mirror": true
+    },
+    {
+      "name": "TentacleA1.L",
+      "parent": "Wrist.L",
+      "at": [
+        0.01,
+        0.5,
+        -0.3
+      ],
+      "mirror": true
+    },
+    {
+      "name": "TentacleA2.L",
+      "parent": "TentacleA1.L",
+      "at": [
+        0.02,
+        0.4,
+        -0.345
+      ],
+      "mirror": true
+    },
+    {
+      "name": "TentacleA3.L",
+      "parent": "TentacleA2.L",
+      "at": [
+        0.04,
+        0.29,
+        -0.35
+      ],
+      "mirror": true,
+      "tip": [
+        0.035,
+        0.19,
+        -0.34
+      ]
+    },
+    {
+      "name": "TentacleB1.L",
+      "parent": "Wrist.L",
+      "at": [
+        -0.005,
+        0.5,
+        -0.195
+      ],
+      "mirror": true
+    },
+    {
+      "name": "TentacleB2.L",
+      "parent": "TentacleB1.L",
+      "at": [
+        0.02,
+        0.38,
+        -0.235
+      ],
+      "mirror": true
+    },
+    {
+      "name": "TentacleB3.L",
+      "parent": "TentacleB2.L",
+      "at": [
+        0.025,
+        0.25,
+        -0.225
+      ],
+      "mirror": true,
+      "tip": [
+        0.01,
+        0.1,
+        -0.23
+      ]
+    }
+  ],
+  "spine": [
+    "Spine1",
+    "Spine2",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [],
+  "legs": [
+    {
+      "id": "legLeft",
+      "chain": [
+        "Hip.L",
+        "Knee.L",
+        "Ankle.L"
+      ],
+      "toe": "Toe.L",
+      "hingeAxis": [
+        0,
+        0,
+        -1
+      ],
+      "mirror": "legRight"
+    }
+  ],
+  "arms": [
+    {
+      "id": "armLeft",
+      "side": 1,
+      "chain": [
+        "Clavicle.L",
+        "Shoulder.L",
+        "Elbow.L",
+        "Wrist.L",
+        "TentacleA1.L",
+        "TentacleA2.L",
+        "TentacleA3.L"
+      ],
+      "shoulder": "Shoulder.L",
+      "elbow": "Elbow.L",
+      "wrist": "Wrist.L",
+      "neutral": {
+        "spread": -0.15,
+        "elbow": 0.1
+      },
+      "mirror": "armRight",
+      "twin": [
+        "TentacleB1.L",
+        "TentacleB2.L",
+        "TentacleB3.L"
+      ]
+    }
+  ],
+  "clips": [],
+  "clipTweaks": {
+    "run": {
+      "crouch": 0.1
+    },
+    "run-carry": {
+      "crouch": 0.1
+    }
+  },
+  "glow": {
+    "color": [
+      0.55,
+      0.12,
+      1
+    ],
+    "strength": 1.6,
+    "bright": true,
+    "steady": true,
+    "boxes": [
+      {
+        "min": [
+          0.03,
+          0.82,
+          -0.08
+        ],
+        "max": [
+          0.14,
+          0.94,
+          0.08
+        ],
+        "soft": 0.01
+      }
+    ]
+  }
+}

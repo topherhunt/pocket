@@ -577,8 +577,8 @@ function traceRivers(river, recv, acc, wet, dry, elev, n, cell, half, seed) {
     const fromLake = outletOf(src, recv, acc, wet, n)
     const arc = arcOf(cells, n, cell)
     const len = arc[arc.length - 1]
-    // A stub joining a trunk with nothing of its own is not drawn; one with branches is, or they would end on nothing.
-    if (len < RIVERS.minLength && branches.length === 0 && head.into === 'river') continue
+    // A stub joining a trunk with nothing of its own is not drawn, nor one across a sliver of land from a lake to other water; one with branches is, or they would end on nothing.
+    if (len < RIVERS.minLength && branches.length === 0 && (head.into === 'river' || fromLake >= 0)) continue
     heads.push(...branches)
     const { widths, share } = widthsOf(cells, arc, acc, elev, n, cell, wobN, fromLake >= 0, head.into)
     const offs = bendsOf(cells, arc, widths, elev, wet, n, cell, half, bendN, bends, head.tail)
