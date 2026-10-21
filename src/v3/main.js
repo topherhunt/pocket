@@ -545,12 +545,8 @@ addSwitch('landforms', 'landforms', 'Step C2 (landforms.js): swamp flats and bra
   steps.landforms = on
   rebuild()
 })
-addSwitch('shore', 'rocky coast', 'Step C4 (shore.js): the sea cut back into cliffs over a boulder shelf, with stacks, sandy coves and the swamp\'s mud flats. Off, the coast is the cone\'s smooth shore.', steps.shore, (on) => {
+addSwitch('shore', 'rocky coast', 'Step C4 (shore.js): the sea cut back into cliffs over a boulder shelf, with stacks and sandy coves, and the rest of the shore beach. Off, the coast is the cone\'s smooth shore.', steps.shore, (on) => {
   steps.shore = on
-  rebuild()
-})
-addSwitch('trunks', 'trunks', 'Step C3 (trunks.js): four trunk valleys from the massif to the sea, the swamp trunk splitting into a delta. Off, the drain gathers the jitter\'s parallel gullies as it finds them.', steps.trunks, (on) => {
-  steps.trunks = on
   rebuild()
 })
 addSwitch('hydrology', 'hydrology', 'The whole of step D: the drain, the cliffs, the lakes, the route and the rivers. Off, the field is the cone and its octaves as rasterised (and shaped, if landforms is on), and the document holds nothing but the sea.', steps.hydrology, (on) => {

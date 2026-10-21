@@ -2,7 +2,7 @@
 
 One danger value, 0 to 1, at any point on the island, and what it sets: the mix of tiers met there and where their levels sit in each tier's wild band. Builds on bible §2 Progression and [evolution.md](evolution.md) (the bands); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md) deliverable 7. The rules are `src/pocket/danger.js`, pure, held to this doc on the baked island by `scripts/check-pocket-danger.mjs`. The wildlife stream reads `dangerAt` and `wildRoll` ([../workstreams/wildlife.md](../workstreams/wildlife.md)); the playtest sim walks real places with it ([playtest-sim.md](playtest-sim.md)).
 
-Status: drafted to Topher's rulings of 2026-10-21: hatchlings everywhere, higher-level where danger is higher and mixed with higher tiers; a tier's band is not a cap; every tier, apexes too, on every biome's surface; borders ramp. The numbers are first tuning, not decisions.
+Status: drafted to Topher's rulings of 2026-10-21: hatchlings everywhere, higher-level where danger is higher and mixed with higher tiers; a tier's band is not a cap; every tier, apexes too, on every biome's surface; borders ramp; XP by worth, for now. The numbers are first tuning, not decisions.
 
 ## The danger value
 
@@ -32,31 +32,31 @@ On the baked island (seed 20260824), away from borders: forest 0-0.2, swamp and 
 
 Hatchlings never drop below a quarter. Every tier is in by 0.2, the forest's most remote ground, so each biome's surface holds them all: an apex is 0.5% of what turns up in the forest's deepest woods, past a ring of higher-level creatures, and none come within 100 m of a forest road, the coast or a village.
 
-**The level:** a creature's level runs from its tier's first wild level at danger 0 to a top at danger 1, at the danger's fraction of the way, spread ±0.12 (triangular). The tops pass each tier's evolution band, because a band is not a cap: a creature whose condition never came grows on unevolved. Tops: hatchling 60, common 70, seasoned 80, formidable 90, apex 100. A hatchling is level 1-12 in the forest, about 13-24 in the swamp and canyon, 25-36 in the jungle and desert, 37-48 in the snow, and up to 60 in the deepest caverns.
+**The level:** a creature's level runs from its tier's first wild level at danger 0 to a top at danger 1, at the danger's fraction of the way, spread ±0.12 (triangular). The tops pass each tier's evolution band, because a band is not a cap: a creature whose condition never came grows on unevolved. Tops: hatchling 60, common 70, seasoned 80, formidable 90, apex 100. A hatchling is mostly level 1-12 in the forest, about 13-24 in the swamp and canyon, 25-36 in the jungle and desert, 37-48 in the snow, and up to 60 in the deepest caverns. A quarter of hatchlings anywhere (`LEVELS.lowTail`) are drawn evenly from level 1 up to that, so danger stretches the hatchling range upward without lifting its floor (Topher, 2026-10-21).
 
 `wildRoll(danger, rand) -> { tier, level }`. The wildlife stream picks the family and form of that tier from the habitat.
 
 ## XP: worth, not level
 
-Topher's ask: XP that stays linear but tells a level-1 apex from a level-1 hatchling. The proposal, two placeholders in the sim:
+Adopted for now (Topher, 2026-10-21; to revisit): XP stays linear but tells a level-1 apex from a level-1 hatchling.
 
-- **XP by worth:** beating a foe gives `XP.perWorth` × its worth, the mean of its four stats with HP counted in stat units (`worth` in `src/pocket/sim/forest.js`). Stats are linear in level, so worth is too, and it carries the form's profile, so a tanky form is worth more than a frail one at the same level. The 8 × level to the next level stays.
-- **A tier term in the stats:** `TIER_STATS` scales every stat by tier. With hatchling 1, common 1.1, seasoned 1.2, formidable 1.35 and apex 1.5, a level-1 apex is half again as strong, and worth half again as much XP, as a level-1 hatchling. Today `statsAt` has no tier term; the stat curves are the creatures stream's to set.
+- **XP by worth:** beating a foe gives `XP.perWorth` (3) × its worth, the mean of its four stats with HP counted in stat units (`worth` in `src/pocket/sim/forest.js`). Stats are linear in level, so worth is too, and it carries the form's profile: a tanky form is worth more than a frail one at the same level. The next level still takes 8 × level.
+- **A tier term in the stats:** `TIER_STATS` scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.5, so a level-1 apex is half again as strong, and worth half again as much, as a level-1 hatchling. It is a sim placeholder; `statsAt` has no tier term until the creatures stream sets the stat curves.
 
-The sim's party picks each day's ground: the most dangerous place where 60% of what turns up is at least 2 levels under its top creature (`DAY.dareBelow`, `DAY.dareShare` in journey.js). Twenty tamers over 60 days, with being spent costing no Respect (finding 1 in [playtest-sim.md](playtest-sim.md) strands nearly every run otherwise):
+The sim's party picks each day's ground: the most dangerous place where 60% of what turns up is at least 2 levels under its top creature (`DAY.dareBelow`, `DAY.dareShare` in journey.js). Twenty tamers over 60 days, with being spent costing no Respect (finding 1 in [playtest-sim.md](playtest-sim.md) strands nearly every run otherwise), measured before adoption:
 
 | Variant | Top level, day 60 | Danger on day 10 / 30 / 60 |
 |---|---|---|
-| 3 per foe level (today) | 13.3 | 0.01 / 0.01 / 0.09 |
+| 3 per foe level | 13.3 | 0.01 / 0.01 / 0.09 |
 | 6 per foe level | 26.7 | 0.01 / 0.04 / 0.22 |
 | 2 per worth | 25.9 | 0.02 / 0.12 / 0.18 |
 | 3 per worth | 34.3 | 0.02 / 0.14 / 0.27 |
 | 2 per worth, tier stats | 28.0 | 0.02 / 0.14 / 0.17 |
-| 3 per worth, tier stats | 35.4 | 0.03 / 0.17 / 0.26 |
+| 3 per worth, tier stats (adopted) | 35.4 | 0.03 / 0.17 / 0.26 |
 
-Worth's floor of 10 + level makes the first days count: per level, a level-3 foe is worth about 13 where it was worth 3, so the party leaves the starting roads by day 30 instead of day 60. 3 per worth with tier stats, over 120 days, reaches top level 68.2 and danger 0.69, the snow's edge: steady, with no late rush. Every variant kept all 20 parties going.
+Worth's floor of 10 + level makes the first days count, so the party leaves the starting roads by day 30. The adopted rule over 120 days reaches top level 68.2 and danger 0.69, the snow's edge: steady, with no late rush. Every variant kept all 20 parties going.
 
 ## Open questions
 
-- **XP by worth, and the tier term:** whether to adopt them, and at what rate. The sim's numbers above are the case.
-- **Which tops:** 60/70/80/90/100 is a first pick; a lower hatchling top keeps late hatchlings rarer prizes.
+- **XP rate:** worth and the tier term are adopted for now; Topher will revisit them.
+- **Which tops:** 60/70/80/90/100 is a first pick; Topher keeps the hatchling top at 60.

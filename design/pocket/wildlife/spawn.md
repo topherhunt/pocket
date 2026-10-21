@@ -14,7 +14,7 @@ What stands at a point at a given hour: a pure function of the seed, the point a
 - **Which family:** among those fitting with a form of that tier, weighted by fit. A swimmer moves into the water it was near, or isn't there.
 - **Who:** the rolled form leads; the group's size is drawn from its habitat; each other member rolls its own tier and level and takes the family's highest form at or below both, never a second leader.
 - **When:** out in its hours, all of it. Outside them, the first half of it rests at the same spot.
-- **Its nest:** a group whose family lays has a nest at odds `SPAWN.nest` (0.2) × 0.75, 1, 1.5, 2.5 or 5 by its first form's tier (hatchling to apex), capped at 1, so the rarer a family, the likelier each group broods and every family's eggs can be found. The nest is the best of 8 points within 40 m on the family's nest ground, holding its first form. Out in its hours the parents are away from it (eggs.md's unguarded nest); resting, the leader sits on it (guarded). Underground the nest is at the group.
+- **Its nest:** a group whose family lays has a nest at odds `SPAWN.nest` (0.3), so lower tiers, being met more, nest more. The nest is the best of 16 points within 40 m on the family's nest ground that is tucked in: `tuck`, the most of tree cover, rough slope (0.3-0.8) and a hollow (the ground 4 m round standing 0.2-1 m above it), at least 0.5. A nest in water needs no tuck; underground it is at the group. Snapping it to an actual boulder or root is the in-engine deliverable's, since boulders and deadwood exist only render-side. Three quarters hold an egg (of the first form), and a parent sits on 30, 45, 60, 75 or 90% of them by the first form's tier, hatchling to apex (eggs.md, Finding one); otherwise the group stays where it was rolled.
 
 The same seed, cell and day always give the same group and nest, so the stag you fled from is there the rest of the day and gone tomorrow; nothing is stored. Mid-day changes (a group fought, tamed or chased off) are the encounter's to remember, not this rule's.
 
@@ -30,4 +30,3 @@ Seed 20260824, bake f18, 6 days:
 ## Open questions
 
 - **Density.** 75 groups per km² is first tuning; how many stand within sight at once is the in-engine deliverable's to settle against the frame budget.
-- **Nest density.** 11 per km² is first tuning, and about 15 times what the playtest sim assumes (`DAY.nest` in `src/pocket/sim/journey.js`). Rare find or common one is Topher's call, raised by combat-taming; `SPAWN.nest` is the one number to change.

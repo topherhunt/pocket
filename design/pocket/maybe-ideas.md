@@ -12,6 +12,10 @@ Ideas Topher wants in the game, waiting to be worked into the bible and the brie
 
   Lands in: quests (a correspondence block in `quests/blocks.md`), combat-taming (`systems/eggs.md`), trust-languages (who knows you well enough to write; whether a letter travels at bible §5's walking speed of news), architecture and props (the box and the building it's in). Open: is the trading post its own building or part of the inn. Source: Topher, 2026-10-20 and 2026-10-21.
 
+- **Sniffing out nests.** Some way to sense the direction of the nearest nest, so a player who wants an egg can go looking instead of only stumbling on one. Lands in: combat-taming (`systems/eggs.md`), wildlife (nest placement). Open: whether it's a creature's skill, an item or a sense you learn. Source: Topher, 2026-10-21.
+
+- **Nests per family.** Today one nest mesh per creature category ([wildlife/nests.md](wildlife/nests.md)). Later, nests with lore and realism per family: Stumpowl's hollow-tree ledge, Sapweaver's sap-sealed knot opened into a cup, Morrowmaw's warm pool rim, sized and dressed to their makers. Lands in: wildlife (nests.md, the meshes), creatures (the roster's Egg column). Source: Topher, 2026-10-21.
+
 ## Parked
 
 - **The skeleton's stab (alternate opening).** A ceremonial circle in a dark nighttime forest, ringed by torch-lamps. A cloaked figure, mid-conversation, says the dragons are returning, that you're one of the few who could stop them, and that he's the only one who can stop you. He turns: a skeleton with glowing electric-blue eyes. He stabs you; red, then black. Drums and chanting fade in. Parked because it's Skyrim-shaped, not Pokemoid. Source: TASKS "Vision for a mainline quest".

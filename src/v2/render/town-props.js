@@ -1,5 +1,5 @@
 // The towns' props (design/pocket/props/list.md): the shipped remesh ladders
-// (tools/props/gen/ship.mjs) set by the doors, round the clearing, beside
+// (tools/props/gen/ship.mjs) and the few crafted in code (craft-props.js) set by the doors, round the clearing, beside
 // the hitching rails and at the landing of every layers/towns.js town.
 // `townPropSlots` reads the spots off today's layout and stands in for the
 // slot list layoutTown will carry (design/pocket/props/placement.md).
@@ -16,6 +16,7 @@ import { LOD_DEG, distAt, ladderTier, loadCritterGlb } from './critters.js'
 import { PROP_RUNGS, PROP_STEPS, createGenPropMaterial, ladderBounds, ladderGeometries } from './gen-props.js'
 import { LitterCards, cardPicture } from './litter-cards.js'
 import { PropArena } from './prop-arena.js'
+import { CRAFTED } from './craft-props.js'
 import { TOWN_BANDS } from './towns.js'
 
 // Each prop's longest side in metres (list.md Size) and how many tiers shipped: a remesh drops a tier no seal holds.
@@ -276,12 +277,17 @@ export function townPropSlots(town, { foot, ground, wet, level }) {
   return out
 }
 
-/** One prop's mesh tiers (its finest shipped and its coarsest, each on its own map), scaled so the longest side is `size`. */
-export async function loadLadder(id, { size, tiers } = TOWN_PROPS[id]) {
+/** A shipped ladder's finest and coarsest tiers, each on its own map. */
+async function shippedLadder(id, tiers) {
   const url = (k) => `gen-props/${id}-lod${k}.glb`
   const fine = await loadCritterGlb(url(1))
   const coarse = await loadCritterGlb(url(tiers), { origin: fine.origin })
-  const geometries = ladderGeometries([fine, coarse])
+  return { geometries: ladderGeometries([fine, coarse]), maps: [fine.map, coarse.map], foliage: false }
+}
+
+/** One prop's mesh tiers, shipped or crafted (craft-props.js), scaled so the longest side is `size`. */
+export async function loadLadder(id, { size, tiers } = TOWN_PROPS[id]) {
+  const { geometries, maps, foliage } = CRAFTED[id] ? await CRAFTED[id]() : await shippedLadder(id, tiers)
   const b = geometries[0].boundingBox
   const scale = size / Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z)
   for (const g of geometries) {
@@ -292,7 +298,8 @@ export async function loadLadder(id, { size, tiers } = TOWN_PROPS[id]) {
   const box = geometries[0].boundingBox
   return {
     geometries,
-    maps: [fine.map, coarse.map],
+    maps,
+    foliage,
     bounds: ladderBounds(geometries[0]),
     // The slot box is centred on the origin, which loadCritterGlb set at the box centre.
     foot: { hx: Math.max(-box.min.x, box.max.x), hz: Math.max(-box.min.z, box.max.z), h: box.max.y },
@@ -372,7 +379,8 @@ export class TownProps {
       [0, 1].map((t) => ({ geometries: picks.map((l) => l.geometries[t]) })),
       [cap, cap],
       (t, v) => {
-        const m = createGenPropMaterial()
+        // A crafted prop's thatch fringe is a cutout.
+        const m = createGenPropMaterial({ foliage: picks[v].foliage })
         m.map = picks[v].maps[t]
         return m
       },

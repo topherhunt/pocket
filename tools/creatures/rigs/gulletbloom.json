@@ -259,7 +259,8 @@
   "clipTweaks": {
     "attack": {
       "scale": {
-        "root": 0.4
+        "root": 0.4,
+        "arms": 0.8
       }
     }
   },

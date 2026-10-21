@@ -19,7 +19,8 @@ export const LANDFORMS = {
   // Low broad plateaus a few metres proud of a squashed trend, cut by braided channels along the drainage.
   swamp: { strength: 0.5, trend: 300, squash: 0.3, plateau: 5, plateauScale: 420, plateauEdge: 0.06, channel: 2.5, width: 6, widthGain: 10, braid: 40, braidMax: 60, braidScale: 160 },
   // Relief amplified by `gain` off a `trend` blur, then banded: each cell of a jittered `region` grid holds at most one cliff (`share` of them do), at its own height within `level` metres of the ground at its centre and `cliff` metres tall (skewed short), so the bands ribbon along the hillsides at irregular heights and no run of them lines up into a staircase. A band gives `drop` of its height to the face, as steep as `sharp` makes it, and leaves the rest to the gentle slopes above and below; neighbouring regions blend over `edge` metres, so a band peters out at its region's border.
-  canyon: { strength: 1, trend: 400, gain: 1.6, region: 220, edge: 60, level: 30, cliff: [2, 14], share: 0.8, drop: 0.75, sharp: 0.08, steep: 5 },
+  // A hillside steeper than `tread` rise per run (read over `hillside` metres) is broken into ledges, so little canyon ground sits between walkable and wall: treads at `tread`, a riser every `ledge` metres of rise (each nudged by a hash so they are not evenly spaced), their heights drifting `ledgeDrift` metres over `ledgeScale` so they do not line up across the canyon. Gentler ground is untouched.
+  canyon: { strength: 1, trend: 400, gain: 1.6, region: 220, edge: 60, level: 30, cliff: [2, 14], share: 0.8, drop: 0.75, sharp: 0.08, hillside: 24, tread: 0.4, ledge: 45, ledgeDrift: 12, ledgeScale: 500, steep: 5 },
   // Tower hills: haystacks on a jittered grid standing on the trend, cut by a gorge down every channel.
   jungle: { strength: 0.5, trend: 220, gain: 0.8, hill: 120, hillSpacing: 230, hillRadius: [0.35, 0.65], hillShape: 0.6, hillLump: 0.35, hillLumpScale: 90, gorge: 60, gorgeBase: 0.3, gorgeMax: 120, gorgeFloor: 10, wall: 2.5, rim: 12, steep: 8 },
   // Ridged arêtes rising with altitude, and cirques bitten out of the flanks on a jittered grid: a bowl floored at the height its mouth stands at downhill, so it opens down the slope it sits on.
@@ -271,6 +272,24 @@ function canyonOp(H, n, cell, seed, S, half) {
   const trend = trendOf(H, n, cell, S.trend)
   const region = scatter(seed * 7 + 613, S.region, half)
   const norm = Math.tanh(1 / S.sharp)
+  const hill = trendOf(H, n, cell, S.hillside)
+  const drift = new Noise(seed * 7 + 617)
+  // Riser k stands at (k + 0.5 + 0.8 * (hash - 0.5)) ledges, and a tread keeps `tread` of rise per run however steep the hillside, so the riser takes the rest of it and is cut back to `steep` below. The ledge height must not vary across the map: a per-texel height smears the step boundaries into dense parallel stripes.
+  const ledges = (a, x, z, c) => {
+    const s = (S.gain * Math.hypot(hill[c + 1] - hill[c - 1], hill[c + n] - hill[c - n])) / (2 * cell)
+    if (s <= S.tread) return a
+    const D = 1 - S.tread / s
+    const L = S.ledge
+    const p = S.ledgeDrift * drift.simplex2(x / S.ledgeScale, z / S.ledgeScale)
+    const u = (a + p) / L
+    const k = Math.floor(u)
+    let q = (Math.imul(k, 374761393) + Math.imul(seed | 0, 668265263)) | 0
+    q = Math.imul(q ^ (q >>> 15), 2246822519)
+    q ^= q >>> 13
+    const at = 0.5 + 0.8 * ((q >>> 0) / 4294967296 - 0.5)
+    const f = u - k
+    return (k + (1 - D) * f + D * smoothstep(-0.5, 0.5, (f - at) * L)) * L - p
+  }
   const lifted = (x, z) => {
     const c = Math.min(n - 1, Math.max(0, Math.round((z + half) / cell))) * n + Math.min(n - 1, Math.max(0, Math.round((x + half) / cell)))
     return trend[c] + S.gain * (H[c] - trend[c])
@@ -285,7 +304,7 @@ function canyonOp(H, n, cell, seed, S, half) {
     return L + W * ((1 - S.drop) * t + (S.drop * Math.tanh(t / S.sharp)) / norm)
   }
   return (x, z, h, c) => {
-    const a = trend[c] + S.gain * (h - trend[c])
+    const a = trend[c] + S.gain * (hill[c] - trend[c]) + h - hill[c]
     let d1 = Infinity, d2 = Infinity, ax = 0, az = 0, a1 = 0, a2 = 0, bx = 0, bz = 0, b1 = 0, b2 = 0
     region(x, z, (px, pz, r1, r2) => {
       const d = Math.hypot(x - px, z - pz)
@@ -295,7 +314,7 @@ function canyonOp(H, n, cell, seed, S, half) {
       } else if (d < d2) [d2, bx, bz, b1, b2] = [d, px, pz, r1, r2]
     })
     const f1 = band(a, ax, az, a1, a2)
-    return f1 + (band(a, bx, bz, b1, b2) - f1) * 0.5 * (1 - smoothstep(0, S.edge, d2 - d1))
+    return ledges(f1 + (band(a, bx, bz, b1, b2) - f1) * 0.5 * (1 - smoothstep(0, S.edge, d2 - d1)), x, z, c)
   }
 }
 

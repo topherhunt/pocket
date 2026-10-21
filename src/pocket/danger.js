@@ -26,7 +26,8 @@ export const MIX = {
 
 // A level sits `danger` of the way from its tier's first wild level (TIERS.wild) to its `top`, spread by ±`spread`
 // (triangular). The tops pass the tiers' evolution bands: a hatchling whose condition never came grows on unevolved.
-export const LEVELS = { spread: 0.12, top: { H: 60, C: 70, S: 80, F: 90, A: 100 } }
+// `lowTail` of hatchling rolls take a level drawn evenly from 1 up to that, so danger lifts their ceiling, not floor.
+export const LEVELS = { spread: 0.12, lowTail: 0.25, top: { H: 60, C: 70, S: 80, F: 90, A: 100 } }
 
 /** The blended biome tier over a BiomeQuery (`at(x, z, out)` filling class weights); `ids` are its classes' biome ids. */
 export class TierField {
@@ -103,7 +104,8 @@ export function wildRoll(danger, rand) {
     if ((u -= mix[t]) < 0) break
   }
   const [lo, hi] = wildBand(tier)
-  const at = Math.min(1, Math.max(0, danger + LEVELS.spread * (rand() + rand() - 1)))
+  let at = Math.min(1, Math.max(0, danger + LEVELS.spread * (rand() + rand() - 1)))
+  if (tier === 'H' && rand() < LEVELS.lowTail) at *= rand()
   return { tier, level: Math.round(lo + (hi - lo) * at) }
 }
 

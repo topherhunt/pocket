@@ -6,16 +6,16 @@ import { mulberry32, smoothstep } from '../sim/mathx.js'
 import { dangerAt, wildBand, wildRoll } from './danger.js'
 import { HABITATS, TIER_ORDER, WATER, WOODED, inHours } from './habitat.js'
 
-// `cell` metres per square holding at most one group, there at `odds` × the best ground fit. A laying group has a
-// nest within `brood` metres, the best of `tries` points, at odds `nest` × `broods` by its first form's tier: the
-// rarer the family, the likelier each group broods, so every family's eggs can be found. `nest` alone sets density. A swimmer within `snap`
-// metres of its water is moved into it; WaterIndex looks `reach` metres for water. `steep` and `high` are each
-// ground's smoothstep window: slope as rise over run across 16 m, and metres below the snow line.
-export const SPAWN = { cell: 64, odds: 0.35, snap: 25, reach: 40, bank: 30, steep: [0.8, 1.5], high: [150, -50], far: [150, 300], rank: [1, 0.7, 0.5], nest: 0.2, broods: [0.75, 1, 1.5, 2.5, 5], brood: 40, tries: 8 }
+// `cell` metres per square holding at most one group, there at `odds` × the best ground fit. A swimmer within `snap`
+// metres of its water is moved into it; WaterIndex looks `reach` metres for water. `steep`, `rough`, `high` and `nook`
+// are smoothstep windows: slope as rise over run across 16 m, metres below the snow line, and how far a point sits
+// below the ground `nook[2]` metres round it. A laying group has a nest at `nest` odds (the one density knob), on the
+// best tucked-in point of `tries` within `brood` metres; `egg` of nests hold one, and a parent sits on `guarded[tier]`
+// of them by the family's first form (eggs.md, Finding one).
+export const SPAWN = { cell: 64, odds: 0.35, snap: 25, reach: 40, bank: 30, steep: [0.8, 1.5], rough: [0.3, 0.8], high: [150, -50], far: [150, 300], nook: [0.2, 1, 4],
+  rank: [1, 0.7, 0.5], nest: 0.3, brood: 40, tries: 16, tucked: 0.5, egg: 0.75, guarded: [0.3, 0.45, 0.6, 0.75, 0.9] }
 
 const TIER = (t) => TIER_ORDER.indexOf(t)
-/** A laying group's odds of a nest, by its first form's tier. */
-export const nestOdds = (tier) => Math.min(1, SPAWN.nest * SPAWN.broods[TIER(tier)])
 const FAMILIES = Object.entries(HABITATS).map(([family, H]) => {
   const forms = Object.entries(H.forms).map(([form, tier]) => ({ form, tier })).sort((a, b) => TIER(a.tier) - TIER(b.tier))
   return { family, H, forms, swims: H.ground.every((g) => WATER.includes(g)) }
@@ -121,6 +121,10 @@ export function siteQuery({ biome, tier, coastM, roadM, townM, height, snowLine,
       high: smoothstep(SPAWN.high[0], SPAWN.high[1], snowLine(x, z) - h), water: w.water, waterM: lvl !== null && lvl > h ? Math.min(0, w.m) : Math.max(0.1, w.m), wx: w.x, wz: w.z }
     s.dry = s.waterM > 0 ? 1 : 0
     s.far = smoothstep(...SPAWN.far, Math.min(s.coastM, s.roadM, s.townM))
+    let ring = 0
+    for (let k = 0; k < 8; k++) ring += height(x + SPAWN.nook[2] * Math.cos((k * Math.PI) / 4), z + SPAWN.nook[2] * Math.sin((k * Math.PI) / 4)) / 8
+    // Screened by trees, among the rocks of rough ground, or down in a hollow: where a parent would hide a nest.
+    s.tuck = Math.max(s.cover, smoothstep(...SPAWN.rough, slope), smoothstep(SPAWN.nook[0], SPAWN.nook[1], ring - h))
     return s
   }
 }
@@ -183,25 +187,26 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
     m.z = at.z + r * Math.sin(a)
   }
   const active = inHours(H.hours, hour)
-  const nest = H.nest && rand() < nestOdds(forms[0].tier) ? nestNear(rand, family, at, site, active) : null
+  const nest = H.nest && rand() < SPAWN.nest ? nestNear(rand, family, at, site) : null
   const shown = active ? members : members.slice(0, Math.ceil(n / 2))
   if (nest?.guarded) (shown[0].x = nest.x), (shown[0].z = nest.z)
   return { family, x: at.x, z: at.z, danger, active, members: shown, nest }
 }
 
-// The best nest ground of SPAWN.tries points round a group, or null. Out in its hours the parents are away from it;
-// resting, the leader sits on it. Underground (no `site`) the nest is at the group.
-function nestNear(rand, family, at, site, active) {
+// The best tucked-in nest ground of SPAWN.tries points round a group, or null; a guarded nest has the leader on it.
+// A nest in water (spawn among gravel or reeds) needs no tuck; underground (no `site`) the nest is at the group.
+function nestNear(rand, family, at, site) {
+  const grounds = HABITATS[family].nest, wet = grounds.every((g) => WATER.includes(g))
   let best = null, score = 0
   for (let k = 0; k < SPAWN.tries; k++) {
     const a = rand() * 2 * Math.PI, r = SPAWN.brood * Math.sqrt(rand())
     const s = site ? site(at.x + r * Math.cos(a), at.z + r * Math.sin(a)) : at
-    const v = nobody(s) ? 0 : fitOf(family, s, HABITATS[family].nest)
+    const v = nobody(s) || !(s.cave || wet || s.tuck >= SPAWN.tucked) ? 0 : fitOf(family, s, grounds)
     if (v > score) (score = v), (best = s)
   }
-  if (!best) return null
   const first = FAMILIES.find((f) => f.family === family).forms[0]
-  return { form: first.form, tier: first.tier, x: best.x, z: best.z, guarded: !active }
+  const egg = rand() < SPAWN.egg, guarded = rand() < SPAWN.guarded[TIER(first.tier)]
+  return best && { form: first.form, tier: first.tier, x: best.x, z: best.z, egg, guarded }
 }
 
 /** Every group on the surface within `r` metres of (x, z) on `day` at `hour`: one chance per SPAWN.cell square. */

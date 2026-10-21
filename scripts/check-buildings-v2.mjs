@@ -1299,12 +1299,13 @@ const geoBad = {
   layer: [], open: [], inverted: [], nrm: [],
 }
 
-// The built regions' houses (REGIONS in src/v2/layers/towns.js), on log or stave unless the region names its wall: a snowed roof is a lifted slab with its own rim, a swamp or jungle house stands on posts round a deck, and each has to seal and fit the caps like any other.
+// The built regions' houses (REGIONS in src/v2/layers/towns.js), on log or stave unless the region names its wall: a snowed roof is a lifted slab with its own rim, a swamp or jungle house stands on posts round a deck, a canyon house's flat roof sits inside its parapet, and each has to seal and fit the caps like any other.
 const REGION_PLANS = {
   '': null,
   'snow:': { tweak: { pitchScale: 1.25 }, finials: true, snowRoof: true },
   'swamp:': { stilts: true, roof: 'thatch' },
   'jungle:': { style: 'woven', roof: 'thatch', stilts: true, unglazed: true, smokeHole: true, finials: true, tweak: { pitchScale: 1.3, overhang: 0.7 } },
+  'canyon:': { style: 'adobe', roof: 'earth' },
 }
 const logOrStave = (kind, s) => {
   const ok = ['log', 'stave'].filter((w) => KINDS[kind].styles.includes(w))

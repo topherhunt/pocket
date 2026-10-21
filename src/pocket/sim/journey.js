@@ -13,8 +13,8 @@ import { FORMS, fighter, formStats, worth } from './forest.js'
 import { playOut } from './policy.js'
 
 // Placeholders, all open questions in evolution.md and pocket.md until tuned.
-export const XP = { toNext: (level) => 8 * level, perFoeLevel: 3, perWorth: 0, perWalkHour: 2 }
-export const DAY = { starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.3, guarded: 0.5, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
+export const XP = { toNext: (level) => 8 * level, perWorth: 3, perWalkHour: 2 }
+export const DAY = { starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.5, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
 const HUNTS = new Set(['Hunt', 'Rage', 'Siege']) // reactions that come after you the day you take the egg
 
 function rng(seed) {
@@ -113,7 +113,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
       rep.won++
       coin += DAY.coinPerWin
       const fought = [...f.creatures.values()].filter((c) => c.owner === 'you' && c.fought && c.gone !== 'spent')
-      const xp = wild.reduce((s, w) => s + w.level * XP.perFoeLevel + worth(w) * XP.perWorth, 0)
+      const xp = wild.reduce((s, w) => s + worth(w) * XP.perWorth, 0)
       for (const c of fought) gainXp(mine.get(c.id), Math.ceil(xp / fought.length))
     }
     const t = [...f.creatures.values()].find((c) => c.gone === 'tamed')
@@ -162,8 +162,9 @@ export function journey({ seed, days, style = 'tamer', places }) {
     if (!parents.length || level > partyLevel() + 10) return // none of that tier lays here, or too strong to go near
     const parent = pick(parents)
     const egg = firstOf(parent.family)
+    if (r() >= DAY.egg) return // an empty nest
     rep.eggs.found++
-    if (r() < DAY.guarded) {
+    if (r() < DAY.guarded + DAY.guardedPerTier * tierRank(tier)) {
       const f = fight([{ form: parent.form, level }], 'a guarded nest')
       if (!f || f.winner !== 'players') return
     } else if (HUNTS.has(parent.egg)) fight([{ form: parent.form, level }], `${parent.egg} for a taken egg`)

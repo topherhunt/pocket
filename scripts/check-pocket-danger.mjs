@@ -29,6 +29,8 @@ check(rolls.every(({ tier, level }) => level >= wildBand(tier)[0] && level <= wi
 check(Object.keys(TIERS).every((t) => LEVELS.top[t] >= TIERS[t].levels[1] || t === 'A') && LEVELS.top.H > TIERS.H.levels[1], 'in the hardest places every tier passes its evolution band; hatchlings past 24', Object.entries(LEVELS.top).map(([t, v]) => `${t} ${v}`).join(', '))
 const hAt = (lo, hi) => mean(rolls.filter((r) => r.tier === 'H' && r.d >= lo && r.d < hi).map((r) => r.level))
 check(hAt(0, 0.2) < hAt(0.4, 0.6) && hAt(0.4, 0.6) < hAt(0.8, 1.01), 'hatchlings are higher-level where danger is higher', `${hAt(0, 0.2).toFixed(1)}, ${hAt(0.4, 0.6).toFixed(1)}, ${hAt(0.8, 1.01).toFixed(1)}`)
+const deepH = rolls.filter((r) => r.tier === 'H' && r.d >= 0.8).map((r) => r.level)
+check(deepH.filter((l) => l <= 20).length / deepH.length > 0.05, 'low-level hatchlings stay in the mix where danger is highest', `${deepH.filter((l) => l <= 20).length} of ${deepH.length} at level 20 or under past danger 0.8`)
 const r1 = rng(5), again = rng(5)
 check(steps.every((d) => JSON.stringify(wildRoll(d, r1)) === JSON.stringify(wildRoll(d, again))), 'a roll is a pure function of the danger and the draws')
 const throws = (f) => { try { f(); return false } catch { return true } }

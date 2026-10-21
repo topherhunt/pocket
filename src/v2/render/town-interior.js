@@ -306,7 +306,7 @@ function buildShell(room, M, K, rng) {
     const cx = (cell.r.x0 + cell.r.x1) / 2 / S, cz = (cell.r.z0 + cell.r.z1) / 2 / S
     const mass = room.plan.masses.find((m) => Math.abs(cx - m.cx) <= m.w / 2 && Math.abs(cz - m.cz) <= m.d / 2)
     if (!mass) throw new Error(`TownInteriorView: cell ${cell.role} lies under no mass`)
-    const roof = mass.roof, ridge = roof.kind === 'lean' ? [] : [S * roof.cx, S * roof.cz]
+    const roof = mass.roof, ridge = roof.kind === 'gable' ? [S * roof.cx, S * roof.cz] : []
     sheet(M.plank, cell.r, (x, z) => townCeilingAt(room, x, z), -1, ceilTint, FLOOR_M, { breaksX: roof.ridgeAxis === 'z' ? [ridge[0]] : [], breaksZ: roof.ridgeAxis === 'x' ? [ridge[1]] : [] })
     rafters(M, room, cell.r, roof, timber)
   })
@@ -319,24 +319,25 @@ function buildShell(room, M, K, rng) {
   if (room.upper) upperFloor(M, K, room, timber)
 }
 
-/** Rafters under a mass's roof, every so often across it, and its ridge beam. */
+/** Rafters under a mass's roof, every so often across it, and its ridge beam; under a flat roof, heavier vigas across the short span and no ridge. */
 function rafters(M, room, r, roof, tint) {
   const below = (x, z) => [x, townCeilingAt(room, x, z) - 0.07, z]
-  const along = roof.kind === 'lean' ? (roof.dir[1] === 'x' ? 'z' : 'x') : roof.ridgeAxis
+  const flat = roof.kind === 'flat'
+  const along = roof.kind === 'lean' ? (roof.dir[1] === 'x' ? 'z' : 'x') : flat ? (r.x1 - r.x0 >= r.z1 - r.z0 ? 'x' : 'z') : roof.ridgeAxis
   const [a0, a1] = along === 'x' ? [r.x0, r.x1] : [r.z0, r.z1]
   const n = Math.max(2, Math.round((a1 - a0) / 0.9))
   for (let i = 0; i <= n; i++) {
     const a = a0 + 0.08 + ((a1 - a0 - 0.16) * i) / n
     const across = along === 'x' ? [r.z0 + 0.02, r.z1 - 0.02] : [r.x0 + 0.02, r.x1 - 0.02]
     const pts = [across[0]]
-    if (roof.kind !== 'lean') { const c = along === 'x' ? S * roof.cz : S * roof.cx; if (c > across[0] && c < across[1]) pts.push(c) }
+    if (roof.kind === 'gable') { const c = along === 'x' ? S * roof.cz : S * roof.cx; if (c > across[0] && c < across[1]) pts.push(c) }
     pts.push(across[1])
     for (let k = 0; k + 1 < pts.length; k++) {
       const p = along === 'x' ? below(a, pts[k]) : below(pts[k], a), q = along === 'x' ? below(a, pts[k + 1]) : below(pts[k + 1], a)
-      beam(M.grain, p, q, 0.05, 0.07, tint)
+      beam(M.grain, p, q, flat ? 0.08 : 0.05, flat ? 0.08 : 0.07, tint)
     }
   }
-  if (roof.kind !== 'lean') {
+  if (roof.kind === 'gable') {
     const c = along === 'x' ? S * roof.cz : S * roof.cx
     const p = along === 'x' ? [a0, 0, c] : [c, 0, a0], q = along === 'x' ? [a1, 0, c] : [c, 0, a1]
     if (within(grow(r, 0.01), p[0], p[2])) beam(M.grain, below(p[0], p[2]).map((v, i) => (i === 1 ? v - 0.05 : v)), below(q[0], q[2]).map((v, i) => (i === 1 ? v - 0.05 : v)), 0.08, 0.1, tint)
@@ -442,7 +443,7 @@ function firelog(m, p0, p1, r, tint, sides) {
     for (let i = 0; i < sides; i++) s > 0 ? m.tri(mid, ring[i], ring[(i + 1) % sides]) : m.tri(mid, ring[(i + 1) % sides], ring[i])
   }
 }
-/** The hearth: a stone chimney breast to the roof with a fire in its mouth and a beam for a mantel (under a smoke hole, a low clay fire-box), a hearthstone (on boards, a clay pad wide of the breast), logs and a pot on a crane. */
+/** The hearth: a stone chimney breast to the roof with a fire in its mouth and a beam for a mantel (under a smoke hole or in an adobe house, a low clay fire-box), a hearthstone (on boards, a clay pad wide of the breast), logs and a pot on a crane. */
 function hearthAt(M, K, room, timber) {
   const h = room.hearth, L = { axis: h.axis, at: h.at, ix: h.ix, iz: h.iz }
   const n = inward(L), uax = h.axis === 'x' ? [1, 0, 0] : [0, 0, 1]

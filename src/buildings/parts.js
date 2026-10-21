@@ -469,6 +469,9 @@ export const TINT = {
   reed: [1.08, 1.0, 0.8], // a reed mat, THATCH stood on end
   weave: [3.4, 2.9, 2.0], // TIMBER_PLANK bleached to a woven panel's pale tan
   hole: [0.05, 0.045, 0.04], // an unglazed opening's dark
+  // PLASTER (linear mean about 0.47, 0.43, 0.34) taken to an ochre mud render, and to the darker packed earth of a flat roof.
+  adobe: [1.17, 0.54, 0.31],
+  earth: [0.65, 0.3, 0.19],
   iron: [1, 1, 1],
 }
 
@@ -656,6 +659,7 @@ export const WALL_STYLE = {
   STONE_BASE: 'stoneBase', // masonry to sill height, timber above
   MASONRY: 'masonry', // rubble stone the whole way up, quoined at the corners
   WOVEN: 'woven', // reed panels lashed in a pole frame: the jungle hut
+  ADOBE: 'adobe', // mud render with soft corners and a rounded coping: the canyon house
 }
 
 /**

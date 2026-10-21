@@ -24,8 +24,9 @@ import { mulberry32 } from '../sim/mathx.js'
 //   * THE FRONT DOOR IS ON LOCAL +Z.
 // ---------------------------------------------------------------------------
 
-export const WALL_STYLES = ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry', 'woven']
-export const ROOF_KINDS = ['thatch', 'shake', 'slate', 'pantile']
+export const WALL_STYLES = ['log', 'stave', 'halfTimber', 'stoneBase', 'masonry', 'woven', 'adobe']
+// `earth` is the flat packed-earth roof behind a parapet: every mass's roof is `flat` and no kind whitelists it, so only an override builds it (canyon).
+export const ROOF_KINDS = ['thatch', 'shake', 'slate', 'pantile', 'earth']
 
 /**
  * The kinds, and what each one is allowed to be.
@@ -78,6 +79,8 @@ const WIN_H = 0.88
 // A stilt house's floor over its highest ground, and the plank deck's reach past every wall.
 export const STILT_LIFT = 1.0
 export const DECK_OUT = 0.9
+// How far an earth roof's walls rise past its deck.
+export const PARAPET = 0.45
 // Posts stand at each deck corner and at most POST_SPAN apart along a side.
 const POST_SPAN = 6.5
 
@@ -108,6 +111,8 @@ export function windowHalfWidth(wn) {
  * two centimetres above the thatch -- is invisible until someone walks up to it.
  */
 export function roofHeightAt(roof, x, z) {
+  // A flat roof's walls rise to the parapet top; its deck is `deckY`.
+  if (roof.kind === 'flat') return roof.ridgeY
   if (roof.kind === 'lean') {
     const acr = roof.dir[1] === 'x' ? x - roof.cx : z - roof.cz
     const s = roof.dir[0] === '+' ? acr : -acr
@@ -298,7 +303,10 @@ export function planBuilding(opts = {}) {
     const y0 = floorY + (m.role === 'outshut' ? 0 : 0)
     m.floorY = y0
     m.eaveY = y0 + m.wallH
-    if (m.role === 'outshut') {
+    if (roofKind === 'earth') {
+      // `ridgeY` is the parapet top, the highest point, as on every roof.
+      m.roof = { kind: 'flat', cx: m.cx, cz: m.cz, deckY: m.eaveY, ridgeY: m.eaveY + PARAPET }
+    } else if (m.role === 'outshut') {
       // The catslide: it starts where the main wall already is and falls away.
       m.roof = {
         kind: 'lean', cx: m.cx, cz: m.cz, dir: '-z',
@@ -595,7 +603,7 @@ export function planBuilding(opts = {}) {
   const chSide = r() < 0.5 ? -1 : 1
   const chX = chSide * (main.w / 2 - range(r, [0.5, 0.95]))
   const chZ = range(r, [-0.22, 0.22]) * main.d
-  const chBase = roofHeightAt(main.roof, chX, chZ)
+  const chBase = main.roof.kind === 'flat' ? main.roof.deckY : roofHeightAt(main.roof, chX, chZ)
   const chimney = {
     x: chX, z: chZ, baseY: chBase,
     topY: main.roof.ridgeY + range(r, [0.55, 1.0]),

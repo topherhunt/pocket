@@ -2,7 +2,7 @@ import { LAYER } from '../../textures.js'
 import {
   Builder, WALL_STYLE, TINT, member2, gableEnd, leanEnd,
   plinth, doorway, steps2, SMOOTH_LAYERS,
-  wall2, planGableRoof, planLeanRoof, drawRoof, windowUnit2, chimney2, porch2,
+  wall2, planGableRoof, planLeanRoof, planFlatRoof, drawRoof, windowUnit2, chimney2, porch2,
   clearUnder, doorHeight, wallOpenings, dormer2, dormerHalfWidth, hash, SNOW_LIFT,
 } from './parts.js'
 import { makeCharacter, makeWarp, warpBuilder, smoothNormals } from './warp.js'
@@ -45,6 +45,7 @@ const STYLE_OF = {
   stoneBase: WALL_STYLE.STONE_BASE,
   masonry: WALL_STYLE.MASONRY,
   woven: WALL_STYLE.WOVEN,
+  adobe: WALL_STYLE.ADOBE,
 }
 
 /** Roof kind -> the layer and tint that render it, as v1. `slate` is SHINGLE
@@ -63,6 +64,7 @@ const ROOF_OF = {
   shake: { layer: LAYER.SHINGLE, tint: TINT.shake, fringe: false, moss: 0.22, age: 0.5 },
   slate: { layer: LAYER.SHINGLE, tint: TINT.slate, fringe: false, moss: 0.12, age: 0.1 },
   pantile: { layer: LAYER.ROOF_TILE, tint: TINT.pantile, fringe: false, moss: 0.08, age: 0.5 },
+  earth: { layer: LAYER.PLASTER, tint: TINT.earth, fringe: false, moss: 0, age: 0 },
 }
 
 /**
@@ -130,6 +132,10 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
     const R = new Map()
     for (const m of plan.masses) {
       const seed = plan.seed * 29 + m.id
+      if (m.roof.kind === 'flat') {
+        R.set(m.id, planFlatRoof({ cx: m.cx, cz: m.cz, w: m.w, d: m.d, deckY: m.roof.deckY, topY: m.roof.ridgeY, detail: lod }))
+        continue
+      }
       R.set(m.id, m.roof.kind === 'gable'
         ? planGableRoof({
           cx: m.cx, cz: m.cz, w: m.w, d: m.d, eaveY: m.eaveY, rise: m.roof.rise,
@@ -164,6 +170,11 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
     // crisp overhang and a blank face reads as a crate.
     const roofs = planRoofs(0, 0, 0, false)
     for (const m of plan.masses) {
+      // A flat roof's box rises to the parapet and its top is the roof.
+      if (m.roof.kind === 'flat') {
+        b.box([m.cx - m.w / 2, plan.plinthBottom, m.cz - m.d / 2], [m.cx + m.w / 2, m.roof.ridgeY, m.cz + m.d / 2], { layer: LAYER.PLASTER, color: TINT.adobe })
+        continue
+      }
       b.box(
         [m.cx - m.w / 2, plan.plinthBottom, m.cz - m.d / 2],
         [m.cx + m.w / 2, m.eaveY, m.cz + m.d / 2],
@@ -308,7 +319,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
       p0: wl.p0, p1: wl.p1, y0: (wl.y0 ?? m.floorY) - 0.06, y1: m.eaveY,
       style, seed: wl.massId + (wl.side === 'front' || wl.side === 'back' ? 0 : 1),
       rough: plan.seed * 131 + i * 7 + 1,
-      detail, k, plain: !!wl.sliver,
+      detail, k, plain: !!wl.sliver, parapet: m.roof.kind === 'flat',
       topAt: R.heightAt,
       topBreaks: R.breaksAlong,
       topCols: detail >= 2 ? 0 : (isGableEnd ? 2 : 1),
@@ -347,6 +358,10 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   // sides, so drawing it last is what hides the 4 cm the walls stop short by.
   for (const m of plan.masses) drawRoof(b, roofs.get(m.id), plan.snowRoof)
   if (plan.finials) finials(b, plan, roofs)
+  if (detail >= 2 && main.roof.kind === 'flat') {
+    vigas(b, plan)
+    ladder(b, plan)
+  }
 
   // --- dormers -------------------------------------------------------------
   //
@@ -426,7 +441,7 @@ export function buildBuilding2(plan, { detail = 2, strength = 1, character = nul
   }
 
   // --- attachments ---------------------------------------------------------
-  if (!plan.smokeHole) chimney2(b, { ...plan.chimney, seed: plan.seed * 53 + 5, detail, k })
+  if (!plan.smokeHole) chimney2(b, { ...plan.chimney, seed: plan.seed * 53 + 5, detail, k, adobe: plan.style === 'adobe' })
   // The porch keeps its roof at detail 1 (it changes the outline against the
   // sky) and loses its posts and rails, which do not.
   //
@@ -505,6 +520,63 @@ function gableEnds(b, m, style, detail, seed = 0) {
   ends.forEach((e, i) => {
     gableEnd(b, { p0: e.p0, p1: e.p1, y0: m.eaveY, apexY: apex, style, seed: seed * 3 + i, detail })
   })
+}
+
+/** The ends of a flat roof's beams standing out of each long wall under the deck, a metre apart and clear of the door. */
+function vigas(b, plan) {
+  const { door } = plan
+  plan.walls.forEach((wl, i) => {
+    if (wl.buried || wl.sliver) return
+    const m = plan.masses.find((mm) => mm.id === wl.massId)
+    const alongX = Math.abs(wl.p1[0] - wl.p0[0]) > Math.abs(wl.p1[1] - wl.p0[1])
+    if (alongX !== m.w >= m.d) return
+    const n = Math.max(1, Math.round((wl.len - 0.6) / 1.0))
+    const y = m.roof.deckY - 0.1
+    for (let j = 0; j < n; j++) {
+      const t = (0.3 + (wl.len - 0.6) * (j + 0.5) / n) / wl.len
+      const x = wl.p0[0] + (wl.p1[0] - wl.p0[0]) * t
+      const z = wl.p0[1] + (wl.p1[1] - wl.p0[1]) * t
+      if (Math.hypot(x - door.x, z - door.z) < door.width / 2 + 0.3) continue
+      const out = 0.32 + hash(plan.seed * 7 + i, j) * 0.14
+      member2(b, [x - wl.n[0] * 0.1, y, z - wl.n[1] * 0.1], [x + wl.n[0] * out, y - 0.02, z + wl.n[1] * out], {
+        hu: 0.075, sides: 5, round: 0.7, jitter: 0.25, seed: plan.seed * 41 + i * 13 + j,
+        layer: LAYER.TIMBER_BEAM, color: TINT.timberDark,
+      })
+    }
+  })
+}
+
+/** A pole ladder leaning on the middle of one of the main mass's end walls, up past the parapet: the way onto the roof. The end with no window near its middle, or none. */
+function ladder(b, plan) {
+  const main = plan.masses[0]
+  const wl = plan.walls.find((w) => {
+    if (w.massId !== 0 || w.buried || w.sliver || (w.side !== 'left' && w.side !== 'right')) return false
+    const mx = (w.p0[0] + w.p1[0]) / 2
+    const mz = (w.p0[1] + w.p1[1]) / 2
+    return !plan.windows.some((wn) => Math.hypot(wn.x - mx, wn.z - mz) < 1.1) && Math.hypot(plan.chimney.x - mx, plan.chimney.z - mz) > 1.0
+  })
+  if (!wl) return
+  const ux = (wl.p1[0] - wl.p0[0]) / wl.len
+  const uz = (wl.p1[1] - wl.p0[1]) / wl.len
+  const [nx, nz] = wl.n
+  const mx = (wl.p0[0] + wl.p1[0]) / 2
+  const mz = (wl.p0[1] + wl.p1[1]) / 2
+  const y0 = plan.groundMin
+  const y1 = main.roof.ridgeY + 0.75
+  // Leaning on the coping, so a metre out at the foot.
+  const foot = 0.25 + (y1 - y0) * 0.22
+  const at = (s, h) => {
+    const t = (h - y0) / (y1 - y0)
+    const o = foot * (1 - t) + 0.12
+    return [mx + ux * s + nx * o, h, mz + uz * s + nz * o]
+  }
+  const pole = { sides: 5, round: 0.9, jitter: 0.2, layer: LAYER.TIMBER_BEAM, color: TINT.timber }
+  for (const s of [-0.24, 0.24]) member2(b, at(s, y0), at(s * 0.85, y1), { hu: 0.04, seed: plan.seed * 43 + (s > 0 ? 1 : 2), ...pole })
+  for (let h = y0 + 0.35; h < main.roof.ridgeY + 0.1; h += 0.36) {
+    const t = (h - y0) / (y1 - y0)
+    const s = 0.24 * (1 - 0.15 * t) + 0.04
+    member2(b, at(-s, h), at(s, h), { hu: 0.025, sides: 4, seed: plan.seed * 47 + Math.round(h * 10), ...pole })
+  }
 }
 
 /** Two boards crossed over each gable apex that stands free, each lying on its rake and carried on past the ridge. An apex inside another mass (a wing's inner end, the main range's end a wing runs into) gets none. Each is a doubled quad, four triangles to a member's twelve: they are silhouette, read against the sky, and a board is thin. The pair stand 3 cm apart along the ridge so they never z-fight where they cross. */

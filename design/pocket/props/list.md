@@ -2,7 +2,7 @@
 
 One shared kit plus regional pieces for the six human coasts (bible §5 Humans: one culture, regional styles). Draft for Topher's review before any image is paid for.
 
-**Columns.** *Size* is the longest dimension in metres, the §29 roster's `sizeM`. *Where* is where it stands: market (the clearing, §32), dock (shore and jetty), doorstep (against a house front), yard (farms, sheds, the work ring), interior (§38). *Mesh* is one of: **own** (needs its own image and mesh), **tint** (reuses the named mesh with a regional colour), or **shared** (one mesh everywhere, no regional change).
+**Columns.** *Size* is the longest dimension in metres, the §29 roster's `sizeM`. *Where* is where it stands: market (the clearing, §32), dock (shore and jetty), doorstep (against a house front), yard (farms, sheds, the work ring), interior (§38). *Mesh* is one of: **own** (needs its own image and mesh, or is built in code), **tint** (reuses the named mesh with a regional colour), or **shared** (one mesh everywhere, no regional change).
 
 Every prop is a single object resting flat on the ground (§29). Clusters such as a stack of barrels, a heap of sacks or a ring of pots are the placer's job, built from copies of the single object, in the same way §29 scatters its mushrooms.
 
@@ -55,7 +55,7 @@ Reference: `village-swamp.jpg`. The swamp has no well because its water is brack
 | Prop | Size | Where | Mesh | Notes |
 |---|---|---|---|---|
 | Plank punt | 4.5 | dock | own | |
-| Net-drying frame (nets slung between poles, fish strung below) | 4.0 | dock | own | |
+| Fish-drying rack (crooked A-frames, a pole across, fish hung by the tail) | 4.0 | dock | own | Built in code: `src/v2/render/craft-props.js`. |
 | Rain cistern: a barrel on a timber stand | 2.0 | doorstep | own | Takes the place of the well. |
 | Mooring post with a hanging lantern | 2.5 | dock | own | |
 | Stall under a reed-thatch roof | 3.0 | market | own | |
@@ -87,7 +87,7 @@ Reference: `village-desert.jpg` for the buildings and the market. The concept pa
 |---|---|---|---|---|
 | Stone well ring with a pulley frame | 2.5 | market | own | |
 | Market stall under a canvas awning | 4.0 | market | own | |
-| Palm-trunk shade frame (ramada) | 4.0 | market, doorstep | own | |
+| Pole shade frame (ramada) under a thatch sheet with the buildings' fringe | 4.0 | market, doorstep | own | Built in code: `src/v2/render/craft-props.js`. A beast-skull ward on the ridge is optional and not built. |
 | Spoked ox-cart | 3.5 | market, along the ways | own | Larger than the shared handcart, for the caravans. |
 | Rolled rugs, stacked | 1.5 | market | own | |
 | Brass hanging lantern on a post | 2.4 | market | own | Takes the place of the lantern post. |

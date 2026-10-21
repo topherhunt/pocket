@@ -1,0 +1,14 @@
+{
+  "id": "rememberers-female-a",
+  "plan": null,
+  "joints": [],
+  "clips": [],
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      0.0009,
+      0.5029,
+      0.0006
+    ]
+  }
+}

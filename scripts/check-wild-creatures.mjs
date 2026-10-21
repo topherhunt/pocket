@@ -6,9 +6,9 @@
 
 import { readFileSync } from 'node:fs'
 
-import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
+import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, TIER_ORDER, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
 import { BIOME_TIER, TierField, safeThreads } from '../src/pocket/danger.js'
-import { SPAWN, WaterIndex, cellGroup, groupAt, nestOdds, siteQuery } from '../src/pocket/spawn.js'
+import { SPAWN, WaterIndex, cellGroup, groupAt, siteQuery } from '../src/pocket/spawn.js'
 import { SEED } from '../src/v2/config.js'
 import { planWorld } from '../src/v2/layers/world-plan.js'
 import { BiomeField } from '../src/v2/layers/biome.js'
@@ -152,12 +152,20 @@ check(groups.every((g) => g.members.filter((m) => m.form === HABITATS[g.family].
 const nests = groups.filter((g) => g.nest)
 const laying = Object.keys(HABITATS).filter((f) => HABITATS[f].nest)
 // Laying families whose groups should have brooded at least 5 times; the rarest may not have, by chance.
-const expect = (f) => groups.filter((g) => g.family === f).length * nestOdds(Object.values(HABITATS[f].forms)[0])
+const expect = (f) => groups.filter((g) => g.family === f).length * SPAWN.nest
 const barren = laying.filter((f) => !nests.some((g) => g.family === f))
 check(barren.every((f) => expect(f) < 5), 'every laying family nests somewhere', `${nests.length / DAYS | 0} nests a day; none for ${barren.map((f) => `${f} (${expect(f).toFixed(1)} expected)`).join(', ')}`)
 const strays = nests.filter((g) => Math.hypot(g.nest.x - g.x, g.nest.z - g.z) > SPAWN.brood || (!g.at.cave && (coast.at(g.nest.x, g.nest.z) < 0 || threads.townM(g.nest.x, g.nest.z) <= 0)))
 check(strays.length === 0, 'a nest lies near its parents, clear of sea and village', strays.slice(0, 5).map((g) => `${g.family} at ${g.nest.x | 0},${g.nest.z | 0}`).join(', '))
-check(nests.every((g) => g.nest.guarded === !g.active && (!g.nest.guarded || (g.members[0].x === g.nest.x && g.members[0].z === g.nest.z))), 'a resting group sits on its nest, an active one is away from it')
+check(nests.every((g) => !g.nest.guarded || (g.members[0].x === g.nest.x && g.members[0].z === g.nest.z)), 'a guarded nest has its leader on it')
+const open = nests.filter((g) => !g.at.cave && !HABITATS[g.family].nest.every((x) => WATER.includes(x)) && !(site(g.nest.x, g.nest.z).tuck >= SPAWN.tucked))
+check(open.length === 0, 'a nest on land is tucked in, never out in the open', open.slice(0, 5).map((g) => `${g.family} at ${g.nest.x | 0},${g.nest.z | 0}`).join(', '))
+const nestTiers = TIER_ORDER.map((t) => nests.filter((g) => g.nest.tier === t))
+check(nestTiers.every((ns, k) => k === 0 || ns.length < nestTiers[k - 1].length), 'the higher the tier, the rarer the nest', nestTiers.map((ns) => ns.length).join(' > '))
+const share = (ns, f) => ns.filter(f).length / ns.length
+check(nestTiers.every((ns, k) => ns.length < 20 || Math.abs(share(ns, (g) => g.nest.guarded) - SPAWN.guarded[k]) < 0.1), 'and the likelier a parent sits on it',
+  nestTiers.map((ns) => share(ns, (g) => g.nest.guarded).toFixed(2)).join(' < '))
+check(Math.abs(share(nests, (g) => g.nest.egg) - SPAWN.egg) < 0.05, 'about three quarters of nests hold an egg', share(nests, (g) => g.nest.egg).toFixed(2))
 check(nests.every((g) => g.nest.form === Object.keys(HABITATS[g.family].forms)[0]), "a nest holds the family's first form")
 const later = [...surface.slice(0, 300), ...nests.filter((g) => g.cell).slice(0, 300)].map((g) => [g, cellGroup(SEED, site, g.cell[0], g.cell[1], { day: g.day, hour: (g.hour + 12) % 24 })])
 check(later.every(([a, b]) => b && a.family === b.family && a.x === b.x && a.members[0].form === b.members[0].form && (!a.nest) === (!b.nest) && (!a.nest || (a.nest.x === b.nest.x && a.nest.z === b.nest.z))),

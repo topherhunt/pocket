@@ -37,6 +37,7 @@ function wallKind(style, r, rich) {
   if (style === 'stoneBase') return r < 0.2 + 0.5 * rich ? 'plaster' : r < 0.6 + 0.3 * rich ? 'panel' : 'boards'
   if (style === 'masonry') return r < 0.6 - 0.3 * rich ? 'plaster' : 'panel'
   if (style === 'woven') return r < 0.6 ? 'timbered' : 'boards'
+  if (style === 'adobe') return 'plaster'
   throw new Error(`rollTownInterior: no inside walls for a ${style} house`)
 }
 const hit = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1
@@ -77,11 +78,11 @@ function freeAlong(lo, hi, half, blocks, prefer) {
   return best
 }
 
-/** The underside of the roof over room-local (x, z), less a gap: the ceiling everywhere there is no upper floor. */
+/** The underside of the roof over room-local (x, z), less a gap: the ceiling everywhere there is no upper floor. A flat roof's is its deck. */
 export function townCeilingAt(room, x, z) {
   const plan = room.plan, px = x / S, pz = z / S
   let top = -Infinity
-  for (const m of plan.masses) if (Math.abs(px - m.cx) <= m.w / 2 + 1e-6 && Math.abs(pz - m.cz) <= m.d / 2 + 1e-6) top = Math.max(top, roofHeightAt(m.roof, px, pz))
+  for (const m of plan.masses) if (Math.abs(px - m.cx) <= m.w / 2 + 1e-6 && Math.abs(pz - m.cz) <= m.d / 2 + 1e-6) top = Math.max(top, m.roof.kind === 'flat' ? m.roof.deckY : roofHeightAt(m.roof, px, pz))
   if (top === -Infinity) throw new Error(`townCeilingAt: (${x.toFixed(2)}, ${z.toFixed(2)}) is under no roof`)
   return S * (top - plan.floorY) - CEIL_GAP
 }
@@ -172,7 +173,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   const U = clamp(0.5 * S * main.wallH, 2.8, 4.2)
   const N = Math.round(U / 0.2), rise = U / N
   const eave = Math.min(roofAt(midX, M.z1), roofAt(midX, M.z0), roofAt(M.x0, midZ), roofAt(M.x1, midZ))
-  let upper = eave - U >= 1.2 && roofAt(midX, midZ) - U >= 2.6 && (M.x1 - M.x0) * (M.z1 - M.z0) >= 30 && (plan.kind !== 'hut' || chance(0.7))
+  let upper = main.roof.kind !== 'flat' && eave - U >= 1.2 && roofAt(midX, midZ) - U >= 2.6 && (M.x1 - M.x0) * (M.z1 - M.z0) >= 30 && (plan.kind !== 'hut' || chance(0.7))
 
   // --- the door, and the windows where the outside has them --------------------
   const dx = clamp(S * plan.door.x, M.x0 + 0.9, M.x1 - 0.9)
@@ -222,7 +223,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
       const block = [[u - HEARTH.w / 2 - 0.3, u + HEARTH.w / 2 + 0.3]]
       if (js.some((j) => freeAlong(j.lo, j.hi, DOORWAY.w / 2 + 0.3, block, u) === null)) continue
       const fire = pt(L, u, 0.42), wall = pt(L, u, 0)
-      hearth = { pad: !!plan.stilts, firebox: !!plan.smokeHole, line: name, axis: L.axis, at: L.at, ix: L.ix, iz: L.iz, u, x: wall.x, z: wall.z, w: HEARTH.w, d: HEARTH.d, yaw: L.yaw, fire: { x: fire.x, y: 0.24, z: fire.z }, body, keep, cook: pt(L, u, HEARTH.d + 0.85) }
+      hearth = { pad: !!plan.stilts, firebox: !!plan.smokeHole || plan.style === 'adobe', line: name, axis: L.axis, at: L.at, ix: L.ix, iz: L.iz, u, x: wall.x, z: wall.z, w: HEARTH.w, d: HEARTH.d, yaw: L.yaw, fire: { x: fire.x, y: 0.24, z: fire.z }, body, keep, cook: pt(L, u, HEARTH.d + 0.85) }
       break
     }
     if (hearth) break
@@ -1240,7 +1241,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   Object.assign(room, {
     rise, cells: cells.map((c) => ({ role: c.role, r: c.r })), junctions: junctions.map(({ side, line, lo, hi, band, gap, cell, P }) => ({ side, line, lo, hi, band, gap, cell, P })),
     door, doorIn, hearth, partitions, doorways, windows, rooms, items, solids, candles, spots: kept, unglazed: !!plan.unglazed,
-    floor: { kind: plan.stilts ? 'plank' : floorKind, hue: rng(), tone: range(0.75, 1.15) },
+    floor: { kind: plan.stilts ? 'plank' : plan.style === 'adobe' && floorKind === 'plank' ? 'earth' : floorKind, hue: rng(), tone: range(0.75, 1.15) },
     wall: { kind: wallKind(plan.style, wrng(), rich), hue: rng(), tone: range(0.8, 1.15) },
     bounds, R: Math.hypot(X1 - X0, Z1 - Z0) / 2,
     inside: [...floorRects[0], door.reveal],

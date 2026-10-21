@@ -1,0 +1,14 @@
+{
+  "id": "bonewardens-male-a",
+  "plan": null,
+  "joints": [],
+  "clips": [],
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      -0.0051,
+      0.4995,
+      -0.0006
+    ]
+  }
+}

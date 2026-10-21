@@ -53,8 +53,8 @@ export const FORMS = Object.fromEntries([
   f('Thistlehog', 'Thistlehog', 'C', ['Flora', 'Venom'], ['vine', 'sting', 'thistledown', 'mend'], { profile: { guard: 1.3, speed: 0.8 } }),
 ].map((x) => [x.form, x]))
 
-// Every stat of a form scaled by its tier, a sim tunable (danger.md, XP) until the roster has stats; 1 is statsAt alone.
-export const TIER_STATS = { H: 1, C: 1, S: 1, F: 1, A: 1 }
+// Every stat of a form scaled by its tier (danger.md, XP), a placeholder until the roster has stats.
+export const TIER_STATS = { H: 1, C: 1.1, S: 1.2, F: 1.35, A: 1.5 }
 
 /** statsAt for `form` at `level`, scaled by TIER_STATS. */
 export function formStats(form, level) {

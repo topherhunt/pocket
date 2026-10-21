@@ -764,12 +764,45 @@ export function planLeanRoof(o) {
  * expensive place in the kit to buy an edge that is legible without it.
  */
 export function drawRoof(b, R, snow = false) {
+  if (R.kind === 'flat') return drawDeck(b, R)
   for (const s of R.slopes) s.draw(b, R.color, snow, R.kind === 'gable')
   // The fringe is kept at detail 1, unlike every other ornament, precisely
   // BECAUSE it is silhouette: dropping it at the LOD1 boundary would pop the
   // outline of the roof at 60 m.
   if (R.fringe && R.detail >= 1 && R.layer === LAYER.THATCH) {
     for (const s of R.slopes) thatchFringe(b, s, R.tint, R.k, R.kind === 'gable' ? 0.34 : 0.3)
+  }
+  return R
+}
+
+/**
+ * An earth roof: a packed deck at `deckY` inside walls that rise on past it to the parapet top `topY`, which is the height the walls are told. It oversails nothing, so nothing ducks under it.
+ */
+export function planFlatRoof({ cx, cz, w, d, deckY, topY, detail = 2 }) {
+  return {
+    kind: 'flat', slopes: [], color: TINT.earth, layer: LAYER.PLASTER, fringe: false, detail,
+    cx, cz, w, d, deckY, ridgeY: topY,
+    heightAt: () => topY,
+    coverAt: () => null,
+    lowIn: () => Infinity,
+    breaksAlong: () => [],
+  }
+}
+
+// Gridded at detail 2 so the warp bends it with the walls, and run 8 cm under them, where the parapet hides the edge.
+function drawDeck(b, R) {
+  const n = (len) => (R.detail >= 2 ? Math.max(1, Math.round(len / 2.5)) : 1)
+  const nu = n(R.w)
+  const nv = n(R.d)
+  const x0 = R.cx - R.w / 2 - 0.08
+  const z0 = R.cz - R.d / 2 - 0.08
+  const du = (R.w + 0.16) / nu
+  const dv = (R.d + 0.16) / nv
+  const y = R.deckY
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const xa = x0 + i * du
+    const za = z0 + j * dv
+    b.quad([xa, y, za + dv], [xa + du, y, za + dv], [xa + du, y, za], [xa, y, za], { layer: LAYER.PLASTER, color: R.color, double: true })
   }
   return R
 }
@@ -1174,7 +1207,7 @@ export function wallOpenings({ p0, p1, openings }) {
 export function wall2(b, {
   p0, p1, y0, y1, style, seed = 0, rough = 0, sillY, detail = 2,
   tint = TINT.timber, topAt = null, topCols = 0, topBreaks = null,
-  openings = [], k = FLAT, plain = false,
+  openings = [], k = FLAT, plain = false, parapet = false,
 }) {
   const dx = p1[0] - p0[0]
   const dz = p1[1] - p0[1]
@@ -1422,6 +1455,31 @@ export function wall2(b, {
         seed: rough * 17 + 10 + i, round: 0.35, ...beam, vWorldY: true,
       })
     }
+    return info
+  }
+
+  if (style === WALL_STYLE.ADOBE) {
+    const grime = groundGrime(y0, 1.1, 0.4)
+    const A_ = TINT.adobe
+    face(base, TOP, LAYER.PLASTER, (p) => {
+      const g = grime(p)
+      return [g[0] * A_[0], g[1] * A_[1], g[2] * A_[2]]
+    })
+    // The coping, a rounded roll along a parapet's top that gives the sheet a wall's thickness against the sky. Under any other roof the roll would stand through the covering.
+    if (detail >= 1 && parapet) {
+      const ex = ux * 0.1
+      const ez = uz * 0.1
+      member(b, [p0[0] - ex, topMin, p0[1] - ez], [p1[0] + ex, topMin, p1[1] + ez], {
+        hu: 0.14, hv: 0.08, sides: detail >= 2 ? 6 : 4, round: 0.8, jitter: 0.3, seed: rough * 13 + 3,
+        layer: LAYER.PLASTER, color: A_,
+      })
+    }
+    if (!furniture) return info
+    // A soft buttress at the start corner: mud slumps thickest where two walls meet. It stops short of the top, where an eave falling away outside the wall would cut it.
+    member2(b, [p0[0], y0, p0[1]], [p0[0], y0 + (topMin - y0) * 0.7, p0[1]], {
+      hu: 0.17, sides: 6, seed: rough * 13 + 5, round: 1, jitter: 0.2, segments: 2, bow: k.bow * 0.5,
+      layer: LAYER.PLASTER, color: A_, vWorldY: true,
+    })
     return info
   }
 
@@ -2033,8 +2091,10 @@ export function windowUnit2(
  * the whole village is identified by from across the valley. The 28 to 36
  * triangles it gives back are most of what pays for the roof grid.
  */
-export function chimney2(b, { x, z, baseY, topY, w = 0.62, d = 0.62, seed = 0, k = FLAT }) {
+export function chimney2(b, { x, z, baseY, topY, w = 0.62, d = 0.62, seed = 0, k = FLAT, adobe = false }) {
   const grime = groundGrime(baseY, 1.4, 0.22)
+  const A_ = TINT.adobe
+  const color = adobe ? (p) => { const g = grime(p); return [g[0] * A_[0], g[1] * A_[1], g[2] * A_[2]] } : grime
   // How far the stack is buried below the point the plan seats it at. 0.35 was
   // not enough: `baseY` is where the chimney meets the roof's NOMINAL plane, and
   // the covering under it sags, buckles and tips by more than that between its
@@ -2065,7 +2125,7 @@ export function chimney2(b, { x, z, baseY, topY, w = 0.62, d = 0.62, seed = 0, k
     : polySection(d / 2, w / 2, sides, seed * 7 + 1, 0.18)
   b.prism([x, foot, z], [x, topY, z], sec, {
     sectionEnd: scaleSection(sec, k.flare),
-    layer: LAYER.STONE, color: grime, vWorldY: true,
+    layer: adobe ? LAYER.PLASTER : LAYER.STONE, color, vWorldY: true,
   })
 }
 

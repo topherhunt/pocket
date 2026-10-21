@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three'
-import { cornerOcclusion } from './flora-paint.js'
+import { cornerOcclusion, layerMaterial } from './flora-paint.js'
 import { foliageBlob } from './flora-foliage.js'
 
 function mulberry32(seed) {
@@ -84,47 +84,46 @@ function crown(points, tris, shape, tileMetres) {
 }
 
 /**
- * Parts (non-indexed geometries, one per material slot) to one mesh with a group per slot, shaded
- * by voxel occlusion over all of them together, so the trunk darkens where the crown overhangs it.
+ * Parts (geometries, one per texture layer) to one mesh in one material (`layerMaterial`), shaded by
+ * voxel occlusion over all the solid parts together, so the trunk darkens where the crown overhangs
+ * it. A part with an `offset` attribute is camera-facing cards, toned flat and left out of the
+ * occlusion; it must come last.
  */
 function assemble(parts, { depth = 1.5, floor = 0.15 } = {}) {
   const flat = parts.map((p) => (p.geometry.index ? p.geometry.toNonIndexed() : p.geometry))
   const count = flat.reduce((s, g) => s + g.attributes.position.count, 0)
   const pos = new Float32Array(count * 3), nrm = new Float32Array(count * 3), uv = new Float32Array(count * 2)
-  const out = new THREE.BufferGeometry()
-  let at = 0
-  flat.forEach((g, slot) => {
+  const texLayer = new Float32Array(count), offset = new Float32Array(count), col = new Float32Array(count * 3)
+  const cards = flat.some((g) => g.attributes.offset)
+  let at = 0, solid = 0
+  flat.forEach((g, k) => {
     const n = g.attributes.position.count
     pos.set(g.attributes.position.array, at * 3)
     nrm.set(g.attributes.normal.array, at * 3)
     uv.set(g.attributes.uv.array, at * 2)
-    out.addGroup(at, n, slot)
+    texLayer.fill(k, at, at + n)
+    if (g.attributes.offset) offset.set(g.attributes.offset.array, at)
+    else if (solid !== at) throw new Error('assemble: card parts must come last')
+    else solid += n
     at += n
   })
-  const ao = cornerOcclusion(pos, nrm)
-  const col = new Float32Array(count * 3)
-  let v = 0
-  flat.forEach((g, slot) => {
-    for (let i = 0; i < g.attributes.position.count; i++, v++) col.fill(parts[slot].tone * Math.max(floor, ao[v] ** depth), v * 3, v * 3 + 3)
-  })
+  const ao = cornerOcclusion(pos.subarray(0, solid * 3), nrm.subarray(0, solid * 3))
+  for (let v = 0; v < count; v++) col.fill(parts[texLayer[v]].tone * (v < solid ? Math.max(floor, ao[v] ** depth) : 1), v * 3, v * 3 + 3)
+  const out = new THREE.BufferGeometry()
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3))
   out.setAttribute('uv', new THREE.BufferAttribute(uv, 2))
   out.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  const mats = parts.map((p) => {
-    p.map.wrapS = p.map.wrapT = THREE.RepeatWrapping
-    p.map.colorSpace = THREE.SRGBColorSpace
-    return new THREE.MeshStandardMaterial({ map: p.map, vertexColors: true, roughness: 0.9, side: p.doubleSided ? THREE.DoubleSide : THREE.FrontSide })
-  })
-  return new THREE.Mesh(out, mats)
+  out.setAttribute('texLayer', new THREE.BufferAttribute(texLayer, 1))
+  if (cards) out.setAttribute('offset', new THREE.BufferAttribute(offset, 1))
+  return new THREE.Mesh(out, layerMaterial(parts.map((p) => p.map.image), { cards }))
 }
 
 /**
- * Vertical cards that yaw about their own axis to face the camera, all in one mesh. Each corner's
- * position is on the card's centre line and `offset` is its signed half width, which the vertex
- * shader lays along the horizontal perpendicular to the view. The rest of the tree is untouched.
+ * Vertical cards that yaw about their own axis to face the camera (`layerMaterial`'s `cards`). Each
+ * corner's position is on the card's centre line and `offset` is its signed half width.
  */
-function hangingCards(cards, map, tileMetres) {
+function hangingCards(cards, tileMetres) {
   const pos = [], off = [], uv = [], idx = []
   for (const { top, length, width } of cards) {
     const base = pos.length / 3
@@ -142,22 +141,7 @@ function hangingCards(cards, map, tileMetres) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0), 3))
   g.setIndex(idx)
-  map.wrapS = map.wrapT = THREE.RepeatWrapping
-  map.colorSpace = THREE.SRGBColorSpace
-  const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.9, color: 0xb8b8b8, side: THREE.DoubleSide })
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float offset;')
-      // The model matrix is rotation and uniform scale, so its transpose carries world directions back to model space.
-      .replace('#include <beginnormal_vertex>', `
-        vec3 toCam = cameraPosition - (modelMatrix * vec4(position, 1.0)).xyz;
-        vec3 faceW = normalize(vec3(toCam.x, 0.0, toCam.z));
-        vec3 objectNormal = normalize(transpose(mat3(modelMatrix)) * faceW);`)
-      .replace('#include <begin_vertex>', `
-        vec3 rightM = normalize(transpose(mat3(modelMatrix)) * vec3(faceW.z, 0.0, -faceW.x));
-        vec3 transformed = position + rightM * offset;`)
-  }
-  return new THREE.Mesh(g, mat)
+  return g
 }
 
 const tris = (mesh) => (mesh.geometry.index ? mesh.geometry.index.count : mesh.geometry.attributes.position.count) / 3
@@ -172,7 +156,7 @@ export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines 
   const lean = [(rand() - 0.5) * 1.2, (rand() - 0.5) * 1.2]
   // The foot stands straight and starts just under the ground, so the flare sits flat on it.
   const spine = Array.from({ length: rings }, (_, i) => {
-    const t = i / (rings - 1), wob = i < 3 ? 0 : 0.5
+    const t = i / (rings - 1), wob = i < 3 ? 0 : 0.25
     return [lean[0] * t + (rand() - 0.5) * wob, i === 0 ? -0.15 : t * top, lean[1] * t + (rand() - 0.5) * wob]
   })
   // A bundle of roots: ridges that twist up the trunk and swell and fade, spread wide at the foot into
@@ -180,7 +164,7 @@ export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines 
   const roots = Array.from({ length: 9 }, (_, k) => ({ at: (k + rand() * 0.6) / 9 * 6.28, twist: (rand() - 0.5) * 1.6, w: 0.22 + rand() * 0.12, f: 4 + rand() * 6, p: rand() * 6.28 }))
   const radius = (i, a) => {
     const t = i / (rings - 1)
-    const core = 1.15 + 0.5 * Math.exp(-t * 8) + 1.2 * Math.max(0, t - 0.45) ** 1.5 * 3
+    const core = 2.3 + Math.exp(-t * 8) + 1.2 * Math.max(0, t - 0.45) ** 1.5 * 3
     let ridge = 0
     for (const r of roots) {
       const d = Math.atan2(Math.sin(a - r.at - r.twist * t), Math.cos(a - r.at - r.twist * t)) / r.w
@@ -208,7 +192,7 @@ export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines 
   }
   const cards = []
   for (let tries = 0; cards.length < vines && tries < vines * 20; tries++) {
-    const a = rand() * 6.28, d = reach * (0.25 + rand() * 0.55)
+    const a = rand() * 6.28, d = reach * (0.5 + rand() * 0.4)
     const x = centre[0] + Math.cos(a) * d, z = centre[2] + Math.sin(a) * d, y = underside(x, z)
     if (!Number.isFinite(y)) continue
     // Most reach the ground and root there; a few still hang free.
@@ -216,11 +200,11 @@ export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines 
     cards.push({ top: [x, y + 0.3, z], length, width: 0.12 + rand() * 0.1 })
   }
 
-  const body = assemble([{ geometry: trunk, map: bark, tone: 0.85 }, { geometry: leaves, map: leaf, tone: 1, doubleSided: true }])
-  const hang = hangingCards(cards, vine, vineTile)
+  const hang = hangingCards(cards, vineTile)
+  const body = assemble([{ geometry: trunk, map: bark, tone: 0.85 }, { geometry: leaves, map: leaf, tone: 1 }, { geometry: hang, map: vine, tone: 0.48 }])
   const group = new THREE.Group()
-  group.add(body, hang)
-  return { object: group, tris: { trunk: tris({ geometry: trunk }), crown: tris({ geometry: leaves }), vines: tris(hang) } }
+  group.add(body)
+  return { object: group, tris: { trunk: tris({ geometry: trunk }), crown: tris({ geometry: leaves }), vines: tris({ geometry: hang }) } }
 }
 
 /**
@@ -231,14 +215,13 @@ export function strangler({ bark, leaf, vine, seed = 3, crownTris = 2000, vines 
 export function palm({ bark, frond, seed = 5, heightM = 10, fronds = 36, barkTile = 2.4, frondTile = 1.5 }) {
   const rand = mulberry32(seed)
   const rings = 14, top = heightM * 0.82, yaw = rand() * 6.28
-  // Crooked: the heading leans away along yaw and takes a fresh kick every few rings.
+  // Crooked: each few rings kink a fresh way off a gentle curve along yaw, without the kinks adding up to a lean.
   const spine = [[0, 0, 0]]
-  let heading = [0, 1, 0]
+  let kick = [0, 0]
   for (let i = 1; i < rings; i++) {
-    if (i % 3 === 1) {
-      const k = rand() * 6.28, lean = 0.18 + rand() * 0.2
-      heading = norm([heading[0] + Math.cos(yaw) * 0.08 + Math.cos(k) * lean, heading[1], heading[2] + Math.sin(yaw) * 0.08 + Math.sin(k) * lean])
-    }
+    if (i % 3 === 1) { const k = rand() * 6.28, lean = 0.1 + rand() * 0.12; kick = [Math.cos(k) * lean, Math.sin(k) * lean] }
+    const curve = 0.2 * (i / (rings - 1))
+    const heading = norm([Math.cos(yaw) * curve + kick[0], 1, Math.sin(yaw) * curve + kick[1]])
     spine.push(spine[i - 1].map((x, k) => x + heading[k] * top / (rings - 1)))
   }
   const lumps = Array.from({ length: rings }, () => [0.92 + rand() * 0.16, rand() * 6.28])
@@ -285,7 +268,7 @@ export function palm({ bark, frond, seed = 5, heightM = 10, fronds = 36, barkTil
   leaves.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
   leaves.setIndex(idx)
   leaves.computeVertexNormals()
-  const body = assemble([{ geometry: trunk, map: bark, tone: 0.9 }, { geometry: leaves, map: frond, tone: 1, doubleSided: true }], { depth: 0.8 })
+  const body = assemble([{ geometry: trunk, map: bark, tone: 0.9 }, { geometry: leaves, map: frond, tone: 1 }], { depth: 0.8 })
   const group = new THREE.Group()
   group.add(body)
   return { object: group, tris: { trunk: tris({ geometry: trunk }), fronds: idx.length / 3 } }

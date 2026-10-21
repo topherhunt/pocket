@@ -5,7 +5,6 @@ import { Island, MACRO, JITTER, octaveTable, splitOctaves, rasterise } from './i
 import { buildBiomes, serialise } from './biomes.js'
 import { runHydrology, noHydrology } from './hydrology.js'
 import { shapeLandforms } from './landforms.js'
-import { carveTrunks, deltaRivers } from './trunks.js'
 import { shapeShore } from './shore.js'
 
 // ---------------------------------------------------------------------------
@@ -21,8 +20,7 @@ export const TEXELS = 4097
 // The layers of the algorithm a page can switch off, so what each one contributes can be seen by its absence (/terrain-v3's sidebar, `tune.steps`). An octave of jitter is not here: an octave is switched off by setting its amplitude to zero, which `tune.jitter` already does.
 export const STEPS = Object.freeze({
   landforms: true,    // step C2: each biome's own landform (landforms.js)
-  shore: true,        // step C4: the rocky coast, cliffs, shelves, stacks, coves and the swamp's mud flats (shore.js)
-  trunks: true,       // step C3: the trunk valleys from the massif to the sea and the swamp's delta (trunks.js)
+  shore: true,        // step C4: the coast, half rock (cliffs, shelves, stacks, coves) and half beach (shore.js)
   hydrology: true,    // the whole of step D: the drain, the lakes, the route and the rivers
   cliffs: false,      // the tabled ladder inside step D (cliffs.js). Off by default: a ladder of constant rise reads as striation from the air, and its benches -- 18.9% of canyon land under 10 degrees against the forest's 11.8 -- read as rounded domes where the peaks should be sharp
 })
@@ -65,28 +63,21 @@ export function generate({ seed, n = TEXELS, log = () => {}, jitter = null, tune
 
   const shore = steps.shore ? shapeShore(landforms.height, n, cell, biomes.grid, seed) : { height: landforms.height, stats: null }
   const tShore = now()
-  if (shore.stats) log(`shore          ${ms(tShore - tLandforms)}  ${(shore.stats.rockyShare * 100).toFixed(0)}% of the shore rock, cut ${shore.stats.cutKm2.toFixed(2)} km2, sand built ${shore.stats.builtKm2.toFixed(2)} km2, ${shore.stats.stacks.length} stacks, mud flats ${shore.stats.flatsKm2.toFixed(2)} km2`)
+  if (shore.stats) log(`shore          ${ms(tShore - tLandforms)}  ${(shore.stats.rockyShare * 100).toFixed(0)}% of the shore rock, cut ${shore.stats.cutKm2.toFixed(2)} km2, sand built ${shore.stats.builtKm2.toFixed(2)} km2, ${shore.stats.stacks.length} stacks`)
 
-  const trunks = steps.trunks ? carveTrunks(shore.height, n, cell, biomes.grid) : { height: shore.height, lines: [], arms: [], stats: null }
-  const tShaped = now()
-  if (trunks.stats) log(`trunks         ${ms(tShaped - tShore)}  ${trunks.stats.trunks.map((t) => `${(t.length / 1000).toFixed(1)} km from ${t.top.toFixed(0)} m`).join(', ')}, ${trunks.stats.arms.length} delta arms; ${trunks.stats.meanCut.toFixed(1)} m mean off ${trunks.stats.km2.toFixed(2)} km2`)
-
-  const hydro = steps.hydrology ? runHydrology(trunks.height, n, cell, biomes.grid, seed, steps.cliffs) : noHydrology(trunks.height)
+  const hydro = steps.hydrology ? runHydrology(shore.height, n, cell, biomes.grid, seed, steps.cliffs) : noHydrology(shore.height)
   const height = hydro.height
-  // An arm starts on the trunk's river, so with no drain there is no delta to draw.
-  const delta = steps.hydrology ? deltaRivers(trunks.arms, hydro.rivers) : { rivers: hydro.rivers, arms: 0, merged: 0, trimmed: 0, dropped: 0 }
   const tHydro = now()
   const hs = hydro.stats
   const cl = hs.cliffs
   const ba = hs.basins
-  log(`hydrology      ${ms(tHydro - tShaped)}  drained ${ba.drained} of ${ba.basins} basins in ${ms(ba.ms)} (kept ${ba.kept}, ${ba.lost} emptied by a dish, deepest kept ${ba.keptDeepest.toFixed(0)} m), ${ba.cuts} rim cuts over ${ba.roundMean.toFixed(1)} rounds mean (most ${ba.roundMax}, ${ba.stuck} stuck), ${ba.cutMean.toFixed(1)} m mean off ${ba.cutKm2.toFixed(2)} km2 (deepest ${ba.deepest.toFixed(0)} m), raised ${ba.raised}, ${ba.sweeps} sweeps re-draining ${ba.late} dug dips (left ${ba.left.toFixed(2)} m); tabled ${cl.km2.toFixed(2)} km2 in ${ms(cl.ms)}, ${cl.meanMove.toFixed(1)} m mean lift (most ${cl.maxMove.toFixed(0)} m); ${hs.puddles.km2.toFixed(2)} km2 left ponding ${hs.puddles.mean.toFixed(2)} m mean (deepest ${hs.puddles.deepest.toFixed(2)} m); ${hs.lakes.count} lakes of ${hs.lakes.candidates} (${hs.lakes.km2.toFixed(2)} km2, ${hs.lakes.vertices} shore vertices round ${hs.lakes.islands} islands, longest segment ${hs.lakes.spanMax.toFixed(1)} m, disagreeing with the flood over ${hs.lakes.offKm2.toFixed(4)} km2), ${hs.rivers.count} rivers ${hs.rivers.km.toFixed(1)} km (${hs.rivers.intoWash} ending on ${hs.washes.km.toFixed(1)} km of desert wash, ${hs.washes.depth.toFixed(1)} m deep mean), water ${hs.rivers.widthMean.toFixed(1)} m mean (widest ${hs.rivers.widthMax.toFixed(0)} m, mouth x${hs.rivers.flare.toFixed(2)} its own mean, banks wavering ${(hs.rivers.waver * 100).toFixed(1)}% up to ${(hs.rivers.waverMax * 100).toFixed(0)}%, sinuosity ${hs.rivers.sinuosity.toFixed(2)}, bends ${hs.rivers.bend.toFixed(1)} m mean off the descent line and ${hs.rivers.bendMax.toFixed(0)} m at the most)`)
+  log(`hydrology      ${ms(tHydro - tShore)}  drained ${ba.drained} of ${ba.basins} basins in ${ms(ba.ms)} (kept ${ba.kept}, ${ba.lost} emptied by a dish, deepest kept ${ba.keptDeepest.toFixed(0)} m), ${ba.cuts} rim cuts over ${ba.roundMean.toFixed(1)} rounds mean (most ${ba.roundMax}, ${ba.stuck} stuck), ${ba.cutMean.toFixed(1)} m mean off ${ba.cutKm2.toFixed(2)} km2 (deepest ${ba.deepest.toFixed(0)} m), raised ${ba.raised}, ${ba.sweeps} sweeps re-draining ${ba.late} dug dips (left ${ba.left.toFixed(2)} m); tabled ${cl.km2.toFixed(2)} km2 in ${ms(cl.ms)}, ${cl.meanMove.toFixed(1)} m mean lift (most ${cl.maxMove.toFixed(0)} m); ${hs.puddles.km2.toFixed(2)} km2 left ponding ${hs.puddles.mean.toFixed(2)} m mean (deepest ${hs.puddles.deepest.toFixed(2)} m); ${hs.lakes.count} lakes of ${hs.lakes.candidates} (${hs.lakes.km2.toFixed(2)} km2, ${hs.lakes.vertices} shore vertices round ${hs.lakes.islands} islands, longest segment ${hs.lakes.spanMax.toFixed(1)} m, disagreeing with the flood over ${hs.lakes.offKm2.toFixed(4)} km2), ${hs.rivers.count} rivers ${hs.rivers.km.toFixed(1)} km (${hs.rivers.intoWash} ending on ${hs.washes.km.toFixed(1)} km of desert wash, ${hs.washes.depth.toFixed(1)} m deep mean), water ${hs.rivers.widthMean.toFixed(1)} m mean (widest ${hs.rivers.widthMax.toFixed(0)} m, mouth x${hs.rivers.flare.toFixed(2)} its own mean, banks wavering ${(hs.rivers.waver * 100).toFixed(1)}% up to ${(hs.rivers.waverMax * 100).toFixed(0)}%, sinuosity ${hs.rivers.sinuosity.toFixed(2)}, bends ${hs.rivers.bend.toFixed(1)} m mean off the descent line and ${hs.rivers.bendMax.toFixed(0)} m at the most)`)
 
   const stats = measure(height, n, cell, island, biomes.stats.landShare[0])
   // The bowls are the shaped field's: what the hydrology had to choose its lakes from and drain.
-  stats.bowls = bowls(trunks.height, n, cell)
+  stats.bowls = bowls(shore.height, n, cell)
   stats.biomes = biomes.stats
   stats.hydrology = hs
-  stats.trunks = trunks.stats && { ...trunks.stats, delta: { arms: delta.arms, merged: delta.merged, trimmed: delta.trimmed, dropped: delta.dropped } }
   stats.landforms = landforms.stats
   stats.shore = shore.stats
   const tStats = now()
@@ -97,7 +88,7 @@ export function generate({ seed, n = TEXELS, log = () => {}, jitter = null, tune
     snow: { base: stats.snowLine, band: 60, points: [] },
     // The sea is one uncarved lake at y = 0 larger than the box, as the shipped world's ocean is (§18): its surface runs under the whole island and breaks it at the coast. The island's lakes follow it.
     lakes: [{ id: 'l1', x: 0, z: 0, y: 0, rx: 10000, rz: 10000, rot: 0, shape: 1, carve: 0, depth: 8 }, ...hydro.lakes.map((l, i) => ({ id: `l${i + 2}`, ...l }))],
-    rivers: delta.rivers.map((r, i) => ({ id: `r${i + 1}`, ...r })),
+    rivers: hydro.rivers.map((r, i) => ({ id: `r${i + 1}`, ...r })),
     roads: [],
   })
 

@@ -1,0 +1,287 @@
+{
+  "id": "mirefolk-male-a",
+  "plan": "human",
+  "gloss": 0,
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      -0.0013,
+      0.4931,
+      -0.0008
+    ]
+  },
+  "joints": [
+    {
+      "name": "Pelvis",
+      "parent": null,
+      "at": [
+        0.28,
+        0.4,
+        0
+      ]
+    },
+    {
+      "name": "Spine1",
+      "parent": "Pelvis",
+      "at": [
+        0.28,
+        0.48,
+        0
+      ]
+    },
+    {
+      "name": "Spine2",
+      "parent": "Spine1",
+      "at": [
+        0.275,
+        0.56,
+        0
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine2",
+      "at": [
+        0.27,
+        0.64,
+        0
+      ]
+    },
+    {
+      "name": "Neck",
+      "parent": "Chest",
+      "at": [
+        0.27,
+        0.77,
+        0
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Neck",
+      "at": [
+        0.29,
+        0.83,
+        0
+      ],
+      "tip": [
+        0.32,
+        0.98,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Pelvis",
+      "at": [
+        0.18,
+        0.38,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        0.07,
+        0.26,
+        0
+      ]
+    },
+    {
+      "name": "Tail3",
+      "parent": "Tail2",
+      "at": [
+        -0.04,
+        0.15,
+        0
+      ]
+    },
+    {
+      "name": "Tail4",
+      "parent": "Tail3",
+      "at": [
+        -0.17,
+        0.08,
+        0
+      ]
+    },
+    {
+      "name": "Tail5",
+      "parent": "Tail4",
+      "at": [
+        -0.32,
+        0.03,
+        0
+      ],
+      "tip": [
+        -0.48,
+        0.012,
+        0
+      ]
+    },
+    {
+      "name": "Hip.L",
+      "parent": "Pelvis",
+      "at": [
+        0.28,
+        0.37,
+        -0.085
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Knee.L",
+      "parent": "Hip.L",
+      "at": [
+        0.3,
+        0.25,
+        -0.095
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Ankle.L",
+      "parent": "Knee.L",
+      "at": [
+        0.255,
+        0.1,
+        -0.1
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Toe.L",
+      "parent": "Ankle.L",
+      "at": [
+        0.32,
+        0.05,
+        -0.11
+      ],
+      "tip": [
+        0.37,
+        0.04,
+        -0.12
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Clavicle.L",
+      "parent": "Chest",
+      "at": [
+        0.265,
+        0.73,
+        -0.035
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Shoulder.L",
+      "parent": "Clavicle.L",
+      "at": [
+        0.26,
+        0.73,
+        -0.14
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Elbow.L",
+      "parent": "Shoulder.L",
+      "at": [
+        0.27,
+        0.585,
+        -0.26
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Wrist.L",
+      "parent": "Elbow.L",
+      "at": [
+        0.31,
+        0.47,
+        -0.315
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Hand.L",
+      "parent": "Wrist.L",
+      "at": [
+        0.32,
+        0.44,
+        -0.335
+      ],
+      "tip": [
+        0.34,
+        0.39,
+        -0.36
+      ],
+      "mirror": true
+    }
+  ],
+  "spine": [
+    "Spine1",
+    "Spine2",
+    "Chest"
+  ],
+  "head": [
+    "Neck",
+    "Head"
+  ],
+  "tail": [
+    "Tail1",
+    "Tail2",
+    "Tail3",
+    "Tail4",
+    "Tail5"
+  ],
+  "legs": [
+    {
+      "id": "legLeft",
+      "chain": [
+        "Hip.L",
+        "Knee.L",
+        "Ankle.L"
+      ],
+      "toe": "Toe.L",
+      "hingeAxis": [
+        0,
+        0,
+        -1
+      ],
+      "mirror": "legRight"
+    }
+  ],
+  "arms": [
+    {
+      "id": "armLeft",
+      "side": 1,
+      "chain": [
+        "Clavicle.L",
+        "Shoulder.L",
+        "Elbow.L",
+        "Wrist.L",
+        "Hand.L"
+      ],
+      "shoulder": "Shoulder.L",
+      "elbow": "Elbow.L",
+      "wrist": "Wrist.L",
+      "neutral": {
+        "spread": -0.45,
+        "elbow": 0.1
+      },
+      "mirror": "armRight"
+    }
+  ],
+  "clips": [],
+  "clipTweaks": {
+    "run": {
+      "crouch": 0.1
+    },
+    "run-carry": {
+      "crouch": 0.1
+    }
+  }
+}

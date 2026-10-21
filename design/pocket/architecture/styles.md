@@ -1,6 +1,6 @@
 # Regional styles: the kit's growth plan
 
-Status: **direction agreed with Topher**; forest, snow and swamp are built, snow and swamp awaiting review (`snow-review.png`, `swamp-review.png`: near, mid and far mesh). Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
+Status: **direction agreed with Topher**; forest, snow, swamp, jungle and canyon are built, the last four awaiting review (`snow-review.png`, `swamp-review.png`, `jungle-review.png`, `canyon-review.png`: near, mid and far mesh; `jungle-interior-review.png`, `canyon-interior-review.png`). Concept art: `../art/architecture/village-*.jpg`. Cites the bible as `bible §N` and engine docs as `DESIGN §N`.
 
 Six human styles, one per biome (bible §2, §5). **A town's biome sets its style**, so every house in a town shares it: forest timber planks, jungle thatch-hut walls with glassless openings, adobe in desert and canyon. **Every biome holds two or three human villages, each 0-1 km from the coast**, desert included; **snow is the exception**, inland, since snow is the island's centre. Each biome also holds two or three settlements of its nonhuman people, often further inland. Siting is world-map's. Every style stays on the building kit (DESIGN §19), because every town building is enterable and §38 rolls its inside from the plan.
 
@@ -18,7 +18,7 @@ Charm, coziness and liveliness come from nothing being a straight line, and a bu
 | Roof coverings | `plan.js` `ROOF_KINDS` | thatch, shake, slate, pantile | a new entry, and each `KINDS[k].roofs` |
 | Roof forms | `plan.js` roofs | `gable` and `lean` only | flat and dome are new forms, not new coverings |
 | Foundation | `plan.js` | a rubble plinth from the highest footprint corner down to the lowest, or stilts (`planBuilding({ stilts })`) | |
-| Town ladder | `src/v2/layers/towns.js` `REGIONS` | forest, snow and swamp; the other three take forest's | an entry: wall and roof ladders, longhouse share, plan options |
+| Town ladder | `src/v2/layers/towns.js` `REGIONS` | forest, snow, swamp and jungle; the other two take forest's | an entry: wall and roof ladders (or one `style` for every kind), longhouse share, plan options |
 | Far tier | `src/v2/render/towns.js` | past 140 m every mass is a 14-triangle box-and-gable in one shared InstancedMesh, one draw call for every town; its PLASTER tile multiplied by `WALL_TINT` and `ROOF_TINT` | a tint entry per new wall style and covering; a new form (flat, dome) needs a second box shape |
 | Preview cards | `src/buildings/v2/card.js` `CARD_COMBOS` | 20 cards, every style x roof, 64 KB each; `gen-building.html` only, not the shipped world | one more card per style x covering pair, for the previewer |
 | Inside walls | `src/v2/rooms/town-interior.js` `wallKind` | throws on an unknown style | a row per new style (DESIGN §40 table) |
@@ -56,20 +56,26 @@ Two traps any new style meets:
 - **Layers:** none new.
 - **Interior** (keyed on `plan.stilts`, so jungle inherits it): plank floors always (rolled either way so the stream is unchanged); walls by `wallKind`, so `logs` or stave `boards`; the hearth on a clay pad wide of the breast in place of the hearthstone (`hearth.pad`); ceiling hangings are fish, herbs or reeds in place of onions and garlic; no cellar (`caves/sites.js`). `check-town-interiors` rolls stilt houses of every kind.
 
-### Jungle coast (raised timber and palm thatch)
+### Jungle coast (raised timber and palm thatch): built
 
-- **Walls:** thatch-hut walls (woven panels in a timber frame), open-sided verandas, **glassless openings** (a window is a hole with a frame, maybe a mat blind). **Roof:** steep palm `thatch` with a deep overhang.
-- **New foundation:** stilts, shared with swamp, here on dry ground.
-- **Layers, to test before adding:** a woven wall panel (is `TIMBER_PLANK` at a straw tint enough?) and palm thatch (fronds lap in a different shape from straw, which is the `ROOF_TILE` argument for a layer; test `THATCH` first).
-- **Interior:** plank floors, woven or `boards` walls, no chimney: smoke through the roof, the hearth a clay fire box.
+- **Walls:** a new `woven` style for every kind (`REGIONS.jungle.style`; `KINDS` and the preview cards are untouched): `TIMBER_PLANK` bleached pale by `TINT.weave`, so the panels read lighter than the thatch as the art has it, in round poles: a sill rail, a plate rail and the start-corner post. `THATCH` as the wall layer was tried and read as more roof. Studs between the posts cost an inn 700 triangles and broke the 2700 structure budget, so there are none; the worst woven inn is 2400.
+- **Glassless openings** (`planBuilding({ unglazed })`): every window a hole, `TIMBER_PLANK` at `TINT.hole` where the glass would be, no shutters, and at detail 2 a reed mat (`THATCH` at `TINT.reed`) let part-way down. A hole takes no window glow after dark; the far box's painted windows still do.
+- **Roof:** `thatch`, pitch x1.3, overhang 0.7, finials. Palm thatch is still `THATCH`; no new layer.
+- **No chimney** (`planBuilding({ smokeHole })`): the stack is not drawn; `plan.chimney` is still placed, because §38 seats the hearth from it.
+- **Foundation:** stilts, shared with swamp. Inns are woven and stilted too.
+- **Far tier:** `WALL_TINT.woven`.
+- **Interior:** plank floors (stilts); walls `timbered` or `boards` (`wallKind`), no woven inside wall yet; under a smoke hole the hearth is a low clay fire box, high at the back and low at the lip, with no breast or mantel (`hearth.firebox`); windows a reed mat over the dark, no leading.
+- **Open:** the porch canopy is always `SHINGLE`, grey over thatch (swamp too); dormers still appear.
 
-### Canyon (red adobe on terraces)
+### Canyon (red adobe on terraces): built, terraces still to do
 
-- **Walls:** a new `adobe` style: thick rendered walls, small deep windows. Try `PLASTER` under a red-ochre tint first (a darkening tint, so legal); add an `ADOBE` layer only if the bench shows it reads as painted plaster.
-- **Roof:** **flat, with a parapet** (new roof form, shared with desert).
-- **New parts:** vigas, roof beams poking through the wall head (`TIMBER_BEAM` members, the style's silhouette cue); ladders and outside stairs to roof level (shared with desert).
-- **New layout:** buildings stepping up a slope on stone terraces, a roof serving as the yard of the house above. That loosens `TOWN.site.slope` and `flatMax` for this region, and the plinth becomes a retaining wall.
-- **Interior:** plaster walls at the same tint, earth or flag floors, a corner beehive fireplace in place of the gable hearth; no upper floor under a flat roof, the roof is an outdoor terrace.
+- **Walls:** an `adobe` style: `PLASTER` under `TINT.adobe` (a red ochre; it reads as mud, so no `ADOBE` layer), grimed at the foot. On a flat roof a rounded coping rolls along the parapet top (`wall2({ parapet })`); a soft buttress slumps at each start corner, stopping short of the top so a falling eave never cuts it.
+- **Roof:** `earth`, which plans a **flat roof** (`roof.kind === 'flat'`): the deck at the eave line, the walls rising `PARAPET` (0.45 m) past it, `ridgeY` the parapet top. `planFlatRoof` draws the deck as a `PLASTER` grid at `TINT.earth`. The chimney stands on the deck and is mud too (`chimney2({ adobe })`).
+- **Parts:** vigas (`TIMBER_BEAM` ends through the long walls under the deck, about 1 m apart, clear of the door) and a pole ladder to the roof on a side wall clear of windows and the chimney. Both detail 2 only.
+- **Far tier:** the same instanced box with `aFlat`, which presses the gable down to the eave; `WALL_TINT.adobe`, `ROOF_TINT.earth`.
+- **Interior:** plaster walls, earth floor, the clay fire box (`hearth.firebox`), a flat ceiling of beams along the room's long axis, no upper floor.
+- **Review:** `canyon-review.png` (near, mid, far; hut, cottage, longhouse, inn), `canyon-interior-review.png`.
+- **Not built:** terraced siting (houses stepping up a slope, a roof the yard of the house above: loosens `TOWN.site.slope` and `flatMax` for this region, the plinth a retaining wall); outside stairs; a corner beehive fireplace with a flue. **Open:** windows are leaded glass, the porch canopy is `SHINGLE`, the parapet is not walk-solid, and the ladder's foot is at `groundMin`.
 
 ### Desert (adobe and domes)
 
@@ -86,7 +92,7 @@ Two traps any new style meets:
 | Per-region ladders and kind shares | all | towns.js |
 | Stilt foundation (built) | swamp, jungle | plan.js + parts |
 | Over-water siting and walkways | swamp | towns.js |
-| Flat roof with parapet, its chimney rule | canyon, desert | plan.js + parts |
+| Flat roof with parapet, its chimney rule (built) | canyon, desert | plan.js + parts |
 | Outside stairs and ladders to the roof | canyon, desert | parts |
 | Dome | desert | plan.js + parts |
 | Central hearth | snow | §38 |
@@ -96,7 +102,7 @@ Two traps any new style meets:
 
 **Order: snow, swamp, jungle, canyon, desert**, each at today's character strength. Each step reuses the one before it: snow is nearly all existing kit and proves the per-region ladder; swamp builds the stilts jungle reuses; canyon builds the adobe and flat roof desert reuses, and desert adds the dome last.
 
-**Far-tier cost:** a tint entry per new wall style or covering, free. Flat roofs and domes change the box's shape, which is a second instanced geometry and one more draw call. The previewer's cards cost 64 KB per style x covering pair and key on the cottage kind.
+**Far-tier cost:** a tint entry per new wall style or covering, free. A flat roof is a per-instance flag (`aFlat`) on the same box; a dome changes its shape, which is a second instanced geometry and one more draw call. The previewer's cards cost 64 KB per style x covering pair and key on the cottage kind.
 
 ## Open
 

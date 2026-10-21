@@ -447,6 +447,8 @@ function joinRivers(river, recv, acc, order, wet, sea, elev, n, cell) {
   const rank = new Int32Array(size)
   for (let k = 0; k < size; k++) rank[order[k]] = k
   const steps = Math.max(1, Math.round(RIVERS.joinReach / cell))
+  // The water's way is read off the route as it was before any join: walking the rewired one, a cell whose next cell already jumped ahead no longer finds the cell after it on its own path, joins that too, and splits one channel into two interleaved rivers drawn on the same line.
+  const down = recv.slice()
   const path = new Map()
   let joined = 0
   let gapSum = 0
@@ -458,7 +460,7 @@ function joinRivers(river, recv, acc, order, wet, sea, elev, n, cell) {
     path.clear()
     let run = 0
     for (let p = c; ;) {
-      const q = recv[p]
+      const q = down[p]
       if (q < 0) break
       run += Math.hypot((q % n) - (p % n), ((q / n) | 0) - ((p / n) | 0)) * cell
       if (run > RIVERS.joinBend * RIVERS.joinReach) break

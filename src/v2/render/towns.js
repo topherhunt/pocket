@@ -13,9 +13,9 @@ export const TOWN_BANDS = { near: 60, mid: 140, far: 1500, hysteresis: 4, prebui
 const BUILD_MS = 4
 
 // The distant box's colours. They MULTIPLY the far box's PLASTER texture (linear mean about 0.47, 0.43, 0.34), so each is the detail-1 building's area-weighted linear albedo (texture mean times vertex colour) divided by that mean, not the colour it reads as. A tint picked by eye comes out about twice as bright as the house it swaps for.
-const WALL_TINT = { log: [0.26, 0.25, 0.22], stave: [0.25, 0.23, 0.21], halfTimber: [0.53, 0.53, 0.52], stoneBase: [0.25, 0.24, 0.23], masonry: [0.24, 0.26, 0.26], woven: [0.85, 0.67, 0.42] }
+const WALL_TINT = { log: [0.26, 0.25, 0.22], stave: [0.25, 0.23, 0.21], halfTimber: [0.53, 0.53, 0.52], stoneBase: [0.25, 0.24, 0.23], masonry: [0.24, 0.26, 0.26], woven: [0.85, 0.67, 0.42], adobe: [1.05, 0.49, 0.28] }
 // `snow` is a snowed roof's (plan.snowRoof), the SNOW tile's mean over PLASTER's: above 1, which the float instance colour carries.
-const ROOF_TINT = { thatch: [0.36, 0.28, 0.16], shake: [0.24, 0.23, 0.21], slate: [0.17, 0.19, 0.19], pantile: [0.28, 0.17, 0.15], snow: [1.81, 2.08, 2.71] }
+const ROOF_TINT = { thatch: [0.36, 0.28, 0.16], shake: [0.24, 0.23, 0.21], slate: [0.17, 0.19, 0.19], pantile: [0.28, 0.17, 0.15], earth: [0.65, 0.3, 0.19], snow: [1.81, 2.08, 2.71] }
 // Lit windows after dark (setGlow): the glass's own luminance times `color` times `night`, so the panes glow and the lead between them stays dark. The texel is sky-blue reflection, which the colour itself would turn green.
 // `flicker`: two slow sines (amplitude, Hz) whose phase drifts with world position at `drift` radians a metre, so windows a few metres apart waver out of step; compiled in, not live.
 // `far`: the distant box's painted windows, metres: one `w` x `h` every `every` along a wall, rows from `sill` up every `storey`, kept clear of corners and eaves by `margin`; `lum` stands in for the glass texel's mean luminance so near and far match at the swap.
@@ -114,7 +114,7 @@ export function farWindowGlow(material, u) {
   material.customProgramCacheKey = () => `far-window-glow|${prevKey.call(material)}`
 }
 
-/** The far box's material, before lighting: roof vertices take the instance colour (the roof tint), wall and gable vertices the instanced aWallTint, and the walls carry farWindowGlow. */
+/** The far box's material, before lighting: roof vertices take the instance colour (the roof tint), wall and gable vertices the instanced aWallTint, and the walls carry farWindowGlow. An instance with aFlat set has its gable pressed down to the eave, a flat-topped box for a flat roof. */
 export function farTownMaterial(textures, u) {
   const material = createPropMaterial(textures, { vertexColors: true })
   material.side = THREE.FrontSide
@@ -122,8 +122,10 @@ export function farTownMaterial(textures, u) {
   material.onBeforeCompile = (shader, renderer) => {
     prevCompile.call(material, shader, renderer)
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aRoof;\nattribute vec3 aWallTint;')
+      .replace('#include <common>', '#include <common>\nattribute float aRoof;\nattribute vec3 aWallTint;\nattribute float aFlat;')
       .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb = mix( aWallTint, vColor.rgb, aRoof );')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  if ( aFlat > 0.5 && aRoof > 0.5 ) objectNormal = vec3( 0.0, 1.0, 0.0 );')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  if ( aFlat > 0.5 ) transformed.y = aRoof > 0.5 ? ${f1(EAVE)} : min( transformed.y, ${f1(EAVE)} );`)
   }
   const prevKey = material.customProgramCacheKey
   material.customProgramCacheKey = () => `town-far|${prevKey.call(material)}`
@@ -258,6 +260,8 @@ export class Towns {
     geo.setAttribute('aWallTint', new THREE.InstancedBufferAttribute(this.wallTint, 3))
     this.farWin = new Float32Array(count * 4)
     geo.setAttribute('aFarWin', new THREE.InstancedBufferAttribute(this.farWin, 4))
+    this.farFlat = new Float32Array(count)
+    geo.setAttribute('aFlat', new THREE.InstancedBufferAttribute(this.farFlat, 1))
     this.far = new THREE.InstancedMesh(geo, this.farMaterial, count)
     this.far.frustumCulled = false
     this.far.name = 'town-far'
@@ -267,12 +271,13 @@ export class Towns {
       const base = b.y + b.plan.plinthBottom
       for (const ms of b.plan.masses) {
         const top = b.y + (ms.roof.kind === 'lean' ? ms.roof.highY : ms.roof.ridgeY)
+        const flat = ms.roof.kind === 'flat'
         const along = ms.ridgeAxis === 'z' ? ms.d : ms.w
         const across = ms.ridgeAxis === 'z' ? ms.w : ms.d
         m.makeRotationY(b.yaw).setPosition(b.x, base, b.z)
         m.multiply(tmp.makeTranslation(ms.cx, 0, ms.cz))
         if (ms.ridgeAxis === 'z') m.multiply(tmp.makeRotationY(Math.PI / 2))
-        m.multiply(tmp.makeScale(along, top - base, across))
+        m.multiply(tmp.makeScale(along, (top - base) / (flat ? EAVE : 1), across))
         const r = ROOF_TINT[b.plan.snowRoof ? 'snow' : b.plan.roofKind]
         // The walls of this mass the plan puts a window in, turned into the box's frame (a z ridge is rotated a quarter turn).
         const win = [0, 0, 0, 0]
@@ -281,7 +286,7 @@ export class Towns {
           const [nx, nz] = ms.ridgeAxis === 'z' ? [-wn.nz, wn.nx] : [wn.nx, wn.nz]
           win[nx > 0.5 ? 0 : nx < -0.5 ? 1 : nz > 0.5 ? 2 : 3] = 1
         }
-        this.sites[i].masses.push({ matrix: m.clone(), roof: new THREE.Color(r[0], r[1], r[2]), wall: WALL_TINT[b.plan.style], win })
+        this.sites[i].masses.push({ matrix: m.clone(), roof: new THREE.Color(r[0], r[1], r[2]), wall: WALL_TINT[b.plan.style], win, flat: flat ? 1 : 0 })
       }
     }
     this.far.count = 0
@@ -400,6 +405,7 @@ export class Towns {
         this.far.setColorAt(k, ms.roof)
         this.wallTint.set(ms.wall, k * 3)
         this.farWin.set(ms.win, k * 4)
+        this.farFlat[k] = ms.flat
         k++
       }
     }
@@ -408,6 +414,7 @@ export class Towns {
     this.far.instanceColor.needsUpdate = true
     this.far.geometry.getAttribute('aWallTint').needsUpdate = true
     this.far.geometry.getAttribute('aFarWin').needsUpdate = true
+    this.far.geometry.getAttribute('aFlat').needsUpdate = true
     this.stats.farShown = k
   }
 
@@ -435,7 +442,8 @@ export class Towns {
     let top = -Infinity
     for (const m of b.plan.masses) {
       if (Math.abs(lx - m.cx) > m.w / 2 || Math.abs(lz - m.cz) > m.d / 2) continue
-      top = Math.max(top, roofHeightAt(m.roof, lx, lz))
+      // A flat roof is stood on at its deck, inside the parapet.
+      top = Math.max(top, m.roof.kind === 'flat' ? m.roof.deckY : roofHeightAt(m.roof, lx, lz))
     }
     if (top === -Infinity) top = stoopY(b.sill, x, z) - b.y
     if (top === -Infinity) return false

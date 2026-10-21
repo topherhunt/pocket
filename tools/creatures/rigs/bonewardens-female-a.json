@@ -1,0 +1,14 @@
+{
+  "id": "bonewardens-female-a",
+  "plan": null,
+  "joints": [],
+  "clips": [],
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      0.0071,
+      0.5009,
+      -0.0004
+    ]
+  }
+}

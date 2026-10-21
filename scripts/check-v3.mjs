@@ -12,7 +12,6 @@ import { JITTER, TEXELS_PER_NODE, octaveTable, splitOctaves, octaveAt } from '..
 import { FineJitter } from '../src/v3/fine.js'
 import { BIOMES, deserialise, rasterise } from '../src/v3/biomes.js'
 import { LAKES, RIVERS, seaMask } from '../src/v3/hydrology.js'
-import { DELTA, TRUNKS } from '../src/v3/trunks.js'
 import { SHORE } from '../src/v3/shore.js'
 import { bakeFiles, openBaked, tileFile } from '../src/v3/bake.js'
 import { COAST, CoastDistance } from '../src/v3/coast.js'
@@ -336,7 +335,7 @@ export async function run() {
 
   console.log('\n[v3] the document')
   const layers = Layers.deserialize(a.doc)
-  check(layers.lakes.lakes.size === 1 + hs.lakes.records && layers.paths.paths.size === hs.rivers.count + s.trunks.delta.arms - s.trunks.delta.dropped, `${layers.lakes.lakes.size} lake records (${hs.lakes.count} bodies) and ${layers.paths.paths.size} rivers (the drain's ${hs.rivers.count} and ${s.trunks.delta.arms} delta arms, ${s.trunks.delta.dropped} dropped under them) deserialise`)
+  check(layers.lakes.lakes.size === 1 + hs.lakes.records && layers.paths.paths.size === hs.rivers.count, `${layers.lakes.lakes.size} lake records (${hs.lakes.count} bodies) and ${layers.paths.paths.size} rivers deserialise`)
   const sea = layers.lakes.lakes.get('l1')
   check(sea.y === 0 && sea.carve === false && sea.rx >= 8192, `the sea is an uncarved rectangle at y 0, ${sea.rx * 2} m across`)
   let above = 0
@@ -521,57 +520,14 @@ export async function run() {
   const settled = s.landforms.settledKm2
   check(settled > 0 && settled < 2, `the settle pass fills ${settled.toFixed(2)} km2 of the hollows the landforms dug`)
 
-  console.log('\n[v3] the trunk rivers')
-  // A FEW RIVERS RUN FROM THE MASSIF TO THE SEA (§31 Step C3). Wet is within 40 m of a river node, inside a kept lake's shore or in the sea, and a trunk's line is wet from the first wet node below its head: the head itself is the dry upper valley the drain's channels have not yet gathered in.
-  const TR = s.trunks
-  check(TR.trunks.length === TRUNKS.count && TR.trunks.every((t) => classAt(...t.pts[0]) === BIOMES.findIndex((b) => b.id === 'snow') && t.length > 1400), `${TR.trunks.length} trunks run to the sea from heads on the massif's snow: ${TR.trunks.map((t) => `${(t.length / 1000).toFixed(1)} km from ${t.top.toFixed(0)} m`).join(', ')}, under a ${s.summit.h.toFixed(0)} m summit`)
-  const G = 40
-  const nodes = new Map()
-  const gkey = (x, z) => `${Math.floor(x / G)},${Math.floor(z / G)}`
-  for (const r of a.doc.rivers) for (const p of r.pts) nodes.set(gkey(p[0], p[1]), [...(nodes.get(gkey(p[0], p[1])) ?? []), p])
-  const nearNode = (x, z) => {
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const p of nodes.get(`${Math.floor(x / G) + di},${Math.floor(z / G) + dj}`) ?? []) if (Math.hypot(p[0] - x, p[1] - z) < G) return true
-    return false
-  }
-  const wetAt = (x, z) => groundAt(x, z) <= 0 || nearNode(x, z) || lakes.some((l) => inLakeRing(l, x, z))
-  const cover = TR.trunks.map((t) => {
-    const w = t.pts.map(([x, z]) => wetAt(x, z))
-    const first = w.indexOf(true)
-    let gap = 0
-    let run = 0
-    let dry = 0
-    for (let k = first; k < w.length; k++) {
-      run = w[k] ? 0 : run + 1
-      if (!w[k]) dry++
-      gap = Math.max(gap, run)
-    }
-    return { share: 1 - dry / (w.length - first), gap: gap * TRUNKS.step }
-  })
-  check(cover.every((c) => c.share > 0.9 && c.gap <= 200), `and water runs down each of them: ${cover.map((c) => `${(c.share * 100).toFixed(1)}%`).join(', ')} of the line below its dry head, ${Math.max(...cover.map((c) => c.gap))} m the longest dry run`)
-  // The delta: a swamp trunk's arms each reach the sea, and their records are the last `arms` of the doc's rivers, which the climb check above already walked. A merged arm is one the trunk's own river runs down, and the mouth check above walked that.
-  const armRecs = a.doc.rivers.slice(a.doc.rivers.length - TR.delta.arms)
-  check(TR.arms.length >= 1 && TR.arms.length <= DELTA.arms && TR.arms.length === TR.delta.arms + TR.delta.merged && armRecs.every((r) => r.pts.length >= 2 && groundAt(...r.pts[r.pts.length - 1]) <= 0), `the swamp trunk splits into a delta of ${TR.arms.length} arms (${TR.arms.map((x) => `${(x.length / 1000).toFixed(2)} km`).join(', ')}, ${TR.delta.merged} of them the trunk's own river), every one reaching the sea, ${TR.delta.trimmed} drain rivers ending on an arm instead of running down its bed`)
+  console.log('\n[v3] the desert washes')
   // THE DESERT'S WATER IS A WASH AND NOT A RIVER: no node of a drawn river stands on desert ground but the last of one that ends on its wash.
   let desertNodes = 0
   for (const r of a.doc.rivers) for (let k = 0; k < r.pts.length - 1; k++) if (classAt(r.pts[k][0], r.pts[k][1]) === desert) desertNodes++
   check(hs.washes.km > 1 && hs.washes.depth > 0.5 && hs.rivers.intoWash > 0 && desertNodes === 0, `the desert carries ${hs.washes.km.toFixed(1)} km of dry wash ${hs.washes.depth.toFixed(2)} m deep mean, ${hs.rivers.intoWash} rivers ending on it, and ${desertNodes} drawn river nodes on desert ground`)
-  // THE TRUNKS CUT VALLEYS, NOT SLOTS, read at COARSE against the same island with them off: the worst step between 4-neighbours on ground the trunks lowered is no steeper than the worst the island already has.
-  const noTrunks = generate({ seed: SEED, n: COARSE, tune: { steps: { trunks: false } } })
-  const stepAt = (H, c) => Math.max(Math.abs(H[c + 1] - H[c]), Math.abs(H[c - 1] - H[c]), Math.abs(H[c + b.n] - H[c]), Math.abs(H[c - b.n] - H[c]))
-  let cutStep = 0
-  let rawStep = 0
-  for (let j = 1; j < b.n - 1; j++) {
-    for (let i = 1; i < b.n - 1; i++) {
-      const c = j * b.n + i
-      if (noTrunks.height[c] <= 0) continue
-      rawStep = Math.max(rawStep, stepAt(noTrunks.height, c))
-      if (b.height[c] < noTrunks.height[c] - 1) cutStep = Math.max(cutStep, stepAt(b.height, c))
-    }
-  }
-  check(cutStep <= rawStep, `the trunks cut valleys and not slots: ${cutStep.toFixed(1)} m the worst step on ground they lowered at ${COARSE}^2, against ${rawStep.toFixed(1)} m on the island without them`)
 
   console.log('\n[v3] the rocky coast')
-  // HALF THE COAST IS ROCK AND HALF BEACH (bible §2, §31 Step C4), read off the shipped field by the coast query: the ground 14 m in from each shore texel outside the swamp is a cliff on the rock and low sand on the beaches, the swamp's shore stays its low mud, and the cliff foot is a shelf under the waterline.
+  // HALF THE COAST IS ROCK AND HALF BEACH (bible §2, §31 Step C4), read off the shipped field by the coast query: the ground 14 m in from each shore texel outside the swamp is a cliff on the rock and low sand on the beaches, the swamp's shore stays low, and the cliff foot is a shelf under the waterline.
   const shoreQ = new CoastDistance(a.height, a.n, a.cell)
   const swampK = BIOMES.findIndex((x) => x.name === 'swamp')
   const canyonK = BIOMES.findIndex((x) => x.name === 'canyon')
@@ -596,7 +552,7 @@ export async function run() {
   const sandy = inland.rock.filter((h) => h < 2.5).length / inland.rock.length
   check(s.shore.rockyShare > 0.35 && s.shore.rockyShare < 0.65 && sandy > 0.25 && sandy < 0.6, `rock and beach: ${(s.shore.rockyShare * 100).toFixed(0)}% of the shore is rock, and ${(sandy * 100).toFixed(0)}% of the ground 14 m inland outside the swamp is under 2.5 m`)
   check(p75(inland.rock) > 10 && p75(inland.canyon) > 15, `cliffs: a quarter of the ground 14 m inland stands over ${p75(inland.rock).toFixed(1)} m outside the swamp and ${p75(inland.canyon).toFixed(1)} m on the canyon's coast`)
-  check(median(inland.swamp) < 8 && s.shore.flatsKm2 > 0.5, `the swamp's shore stays low, ${median(inland.swamp).toFixed(1)} m median 14 m inland, over ${s.shore.flatsKm2.toFixed(2)} km2 of mud flats`)
+  check(median(inland.swamp) < 8, `the swamp's shore stays low, ${median(inland.swamp).toFixed(1)} m median 14 m inland`)
   check(shelfShallow / shelfSea > 0.4, `a shelf at the cliff foot: ${((shelfShallow / shelfSea) * 100).toFixed(0)}% of the rocky coast's sea 2-12 m out is under 2.5 m deep`)
   // A stack stands apart: its centre is rock and most of a ring just outside its radius is water.
   const apart = s.shore.stacks.filter(([x, z, r]) => {

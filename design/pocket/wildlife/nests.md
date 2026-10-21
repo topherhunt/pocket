@@ -1,0 +1,25 @@
+# Nests
+
+What a nest looks like. Where one is and how often: [spawn.md](spawn.md); what finding one means: [../systems/eggs.md](../systems/eggs.md). One mesh per creature category, so a nest tells you what kind of creature laid there before you see the egg. Each is open: the egg sits in a bowl you look or lean into, never a burrow or shell to break. The mesh is empty; the family's egg is placed in it, and the nest scaled to the egg (about 3 egg lengths across). Per-family nests are on the wish list ([../maybe-ideas.md](../maybe-ideas.md), Nests per family).
+
+Images: `design/pocket/art/nests-mesh/<id>.jpg` from `tools/concept/nests-mesh.json`; meshes: `tools/nests/mesh.mjs` into `tools/creatures/work/nest-<id>/`.
+
+## Categories
+
+| Id | Nest | Families |
+|---|---|---|
+| bird | Woven twig cup lined with down, a few gold-tipped feathers | Bladewing, Stumpowl, Reedpiper, Blossomlance, Sunwake, Strider, Gyreking, Galecrest, Paddlebill |
+| mammal | Straw den-bed under a half-hood, fur-lined, blue moonflowers | Bowerstag, Bristleback, Greymane, Weirwright, Thistlehog, Grovebearer, Sedgeback, Nightpelt, Gravelfist, Bloomsloth, Cinderfox, Saltdromad, Mirajack, Ironhorn, Echowing, Ochrelynx, Cinderhound, Shardback, Peakstalker, Rimehorn, Whiteout, Drifthare, Rimebear, Hoarfather, Hollowstalker, Deepdelver |
+| reptile | Sandy scrape ringed by banded stones, one carved with a rune | Morrowmaw, Greatcoil, Gorgemaw, Fallback, Thornmaw, Wellshell, Kilnback, Emberkite, Dustcoil, Cliffscuttle |
+| amphibian | Cup of glossy red-veined leaves lined with wet moss | Lanternmaw, Dirgetoad, Cinderbog, Jewelback, Kitefrog, Deepolm |
+| aquatic | Dished bed of pale pebbles ringed by slate, teal shells | Murkeel, Sandray, Floeseal, Grottoclaw, Undertow, Glintshoal, Pebblefin |
+| insect | Open cup of papery comb, a rim of hex cells | Foxmoth, Emberwick, Sapweaver, Rootcrawler, Bogcrusher, Fevercloud, Skimmerstrider, Fogwing, Tuskbeetle, Cutterswarm, Dunemaw, Glassclaw, Sunscarab, Pitmaw, Rimeworm, Lumenmoth, Abyssweaver |
+| fungal | Bracket mushrooms cupped into a shelf, glowing spots | Puffcap, Gulletbloom, Peatling, Strangler, Mycelid, Rimecap |
+| mineral | Split geode, amethyst and quartz points round the rim | Geodeback, Hoodoo, Dustdevil, Glacite, Icewisp, Lightdrinker, Dripfang, Chimeworm |
+
+Lastwarden, the final boss, has no nest.
+
+## Open questions
+
+- **Every family lays.** Topher's ruling (2026-10-21); the roster's Egg column still says "live young" for 22 families (the mammals above but Grovebearer, Shardback, Whiteout, Hoarfather and Hollowstalker; and Fallback). Their eggs and nest grounds wait on the creatures stream rewriting those Egg entries, after which `habitat.js` gives them a `nest`.
+- **Loose fits.** Crab, centipede and worm families are insect nests, the ray and crayfish aquatic, Shardback (pangolin) mammal, Rimecap (snail) fungal. Good enough until per-family nests.
