@@ -1,8 +1,8 @@
 // The towns' props (design/pocket/props/list.md): the shipped remesh ladders
-// (tools/props/gen/ship.mjs) set by the doors, round the clearing and beside
-// the hitching rails of every layers/towns.js town. `townPropSlots` reads the
-// spots off today's layout and stands in for the slot list layoutTown will
-// carry (list.md Placement).
+// (tools/props/gen/ship.mjs) set by the doors, round the clearing, beside
+// the hitching rails and at the landing of every layers/towns.js town.
+// `townPropSlots` reads the spots off today's layout and stands in for the
+// slot list layoutTown will carry (design/pocket/props/placement.md).
 //
 // Each prop is stone to the walker (v2/walk.js addStone): a box of HIT times
 // its footprint from the ground to its top, so she squeezes past a corner but
@@ -59,20 +59,33 @@ export const TOWN_PROPS = {
   'sign-crystal': { size: 2.6, tiers: 3, card: false },
   'sign-creature': { size: 2.6, tiers: 3, card: false },
   'bench-handler-pen': { size: 4.0, tiers: 3, card: false },
+  // The landing's: card-less like the signs.
+  'forest-boat': { size: 5.0, tiers: 3, card: false },
+  'forest-drying-rack': { size: 4.0, tiers: 3, card: false },
+  'swamp-punt': { size: 4.5, tiers: 3, card: false },
+  'swamp-net-rack': { size: 4.0, tiers: 3, card: false },
+  'jungle-outrigger': { size: 6.0, tiers: 3, card: false },
+  'jungle-dugout': { size: 4.5, tiers: 3, card: false },
+  'jungle-drying-rack': { size: 3.0, tiers: 3, card: false },
+  'desert-boat': { size: 5.5, tiers: 3, card: false },
+  'fish-trap': { size: 1.0, tiers: 3, card: false },
+  'rope-coil': { size: 0.6, tiers: 3, card: false },
   // The shop benches stand indoors, for render/town-interior.js to load through loadLadder; the keeper works from local -z.
   'bench-inn-bar': { size: 3.0, tiers: 3, card: false },
   'bench-alchemist': { size: 2.0, tiers: 3, card: false },
   'bench-enchanter': { size: 1.8, tiers: 3, card: false },
 }
-// Each biome's kit (list.md per coast): doorstep clutter, the door piece a house may take in place of its bench, and the market's [id, count]s round the clearing.
+// Each biome's kit (list.md per coast): doorstep clutter, the door piece a house may take in place of its bench, the market's [id, count]s round the clearing, and the landing's boats (one each) and its [id, count]s along the shore.
 const KITS = {
-  forest: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'], door: null, trough: true, market: [['forest-well', 1], ['forest-stall', 1], ['lantern-post', 3], ['bench', 2], ['handcart', 1]] },
-  swamp: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]] },
-  jungle: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]] },
-  desert: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]] },
-  canyon: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['desert-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]] },
-  snow: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket'], door: 'snow-ski-rack', trough: false, market: [['snow-cauldron', 1], ['forest-stall', 1], ['lantern-post', 3], ['snow-hide-frame', 1], ['bench', 2], ['snow-sled', 1]] },
+  forest: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'], door: null, trough: true, market: [['forest-well', 1], ['forest-stall', 1], ['lantern-post', 3], ['bench', 2], ['handcart', 1]], boats: ['forest-boat', 'forest-boat'], shore: [['forest-drying-rack', 1], ['fish-trap', 2], ['rope-coil', 1], ['barrel', 1], ['lantern-post', 1]] },
+  swamp: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]], boats: ['swamp-punt', 'swamp-punt'], shore: [['swamp-net-rack', 1], ['swamp-mooring-post', 2], ['fish-trap', 2], ['rope-coil', 1]] },
+  jungle: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]], boats: ['jungle-dugout', 'jungle-outrigger'], shore: [['jungle-drying-rack', 1], ['fish-trap', 2], ['rope-coil', 1], ['jungle-torch', 1]] },
+  desert: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]], boats: ['desert-boat'], shore: [['fish-trap', 2], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
+  canyon: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['desert-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]], boats: ['forest-boat'], shore: [['canyon-brazier', 1], ['fish-trap', 2], ['rope-coil', 1]] },
+  snow: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket'], door: 'snow-ski-rack', trough: false, market: [['snow-cauldron', 1], ['forest-stall', 1], ['lantern-post', 3], ['snow-hide-frame', 1], ['bench', 2], ['snow-sled', 1]], boats: ['forest-boat'], shore: [['fish-trap', 1], ['rope-coil', 1], ['barrel', 1]] },
 }
+// The landing: the nearest waterline out of LANDING rays from the centre, at most `reach` m past the town's radius, whose ground rises under `fall` m over the `back` m inland of it. Its props stand where the ground is `lift` m over the water (wet) and falls under `tilt` m across them, the shore row `row` m inland.
+const LANDING = { rays: 64, reach: 120, back: 6, fall: 2.5, lift: 0.3, tilt: 0.6, row: [3, 9] }
 // The market ring outside the clearing's road, centre to slot: [nearest, farthest] metres.
 const MARKET = [7, 13]
 // towns.js's own SWELL_MIN, unexported: a way's drawn half-width over its nominal one at its narrowest.
@@ -102,11 +115,12 @@ function segDist(ax, az, bx, bz, x, z) {
 
 /**
  * A town's props as [{ id, x, y, z, yaw }]. `foot[id]` is the prop's half
- * extents { hx, hz } in metres; `ground(x, z)` the live surface; `wet(x, z, h)`
- * the towns' own water test. A spot is taken only clear of every building,
+ * extents { hx, hz } in metres; `ground(x, z)` the live surface; `wet(x, z, h, shore)`
+ * the towns' own water test (a `shore` spot may stand nearer); `level(x, z)`
+ * the water's height or null. A spot is taken only clear of every building,
  * work, rail, way and prop already set, on dry ground that falls little across it.
  */
-export function townPropSlots(town, { foot, ground, wet }) {
+export function townPropSlots(town, { foot, ground, wet, level }) {
   const kit = KITS[town.biome]
   if (!kit) throw new Error(`townPropSlots: no kit for biome ${town.biome}`)
   const rand = hash(town.x, town.z, 4049)
@@ -117,8 +131,10 @@ export function townPropSlots(town, { foot, ground, wet }) {
     ...town.paths.map((p) => ({ pts: p.pts, half: TOWN.path.width / 2 / SWELL_MIN })),
   ]
   const out = []
-  // `own` is a building whose box the spot may stand in: a doorstep sits on the box's porch margin. An `authored` spot is layoutTown's own (a slot), already clear and dry.
-  const tryPut = (id, x, z, yaw, own = null, authored = false) => {
+  // `own` is a building whose box the spot may stand in: a doorstep sits on the box's porch margin. An 'authored' spot is layoutTown's own (a slot), already clear and dry; a 'shore' one may stand nearer the water on steeper ground (LANDING).
+  const tryPut = (id, x, z, yaw, own = null, mode = null) => {
+    const authored = mode === 'authored', shore = mode === 'shore'
+    const tilt = shore ? LANDING.tilt : 0.35
     const { hx, hz } = foot[id]
     const box = { x, z, c: Math.cos(yaw), s: Math.sin(yaw), hx, hz }
     const r = Math.hypot(hx, hz)
@@ -133,16 +149,16 @@ export function townPropSlots(town, { foot, ground, wet }) {
     const hs = [[0, 0], [hx, hz], [-hx, hz], [hx, -hz], [-hx, -hz]].map(([lx, lz]) => {
       const wx = x + lx * box.c + lz * box.s, wz = z - lx * box.s + lz * box.c
       const h = ground(wx, wz)
-      return !authored && wet(wx, wz, h) ? NaN : h
+      return !authored && wet(wx, wz, h, shore) ? NaN : h
     })
-    if (hs.some(Number.isNaN) || (!authored && Math.max(...hs) - Math.min(...hs) > 0.35)) return false
+    if (hs.some(Number.isNaN) || (!authored && Math.max(...hs) - Math.min(...hs) > tilt)) return false
     taken.push(box)
     out.push({ id, x, y: Math.min(...hs), z, yaw })
     return true
   }
 
   // The creature handler's pen on its yard slot.
-  for (const p of town.slots) if (p.kind === 'pen') tryPut('bench-handler-pen', p.x, p.z, p.yaw, null, true)
+  for (const p of town.slots) if (p.kind === 'pen') tryPut('bench-handler-pen', p.x, p.z, p.yaw, null, 'authored')
 
   // The smithy's sign on the ground at its front corner, where render/trades.js hangs its board.
   for (const w of town.works) {
@@ -216,6 +232,47 @@ export function townPropSlots(town, { foot, ground, wet }) {
     const yaw = Math.atan2(-uz, ux)
     tryPut('trough', bx + ux * reach, bz + uz * reach, yaw) || tryPut('trough', ax - ux * reach, az - uz * reach, yaw)
   }
+
+  // The landing: the nearest waterline where the first boat beaches, bow to the water, then the other boats and the shore row beside it. A cliff coast has none.
+  const lines = []
+  for (let k = 0; k < LANDING.rays; k++) {
+    const a = (k / LANDING.rays) * Math.PI * 2, ux = Math.cos(a), uz = Math.sin(a)
+    for (let d = TOWN.clearing.r; d < town.radius + LANDING.reach; d++) {
+      const x = town.x + ux * d, z = town.z + uz * d
+      const l = level(x, z), h = ground(x, z)
+      if (l === null || h > l + LANDING.lift) continue
+      if (ground(x - ux * LANDING.back, z - uz * LANDING.back) - h < LANDING.fall) lines.push({ d, x, z, ux, uz })
+      break
+    }
+  }
+  // A yaw laying the prop's long side along (ax, az).
+  const along = (id, ax, az) => (foot[id].hx >= foot[id].hz ? Math.atan2(-az, ax) : Math.atan2(ax, az))
+  const beam = Math.max(...kit.boats.map((id) => Math.min(foot[id].hx, foot[id].hz)))
+  // Boat k of the kit beached at the waterline, slid up the beach until it fits.
+  const beach = (at, ux, uz, k) => {
+    const id = kit.boats[k]
+    const long = Math.max(foot[id].hx, foot[id].hz)
+    const l = (k - (kit.boats.length - 1) / 2) * (2 * beam + 1.5)
+    const yaw = along(id, ux, uz) + (rand() < 0.5 ? Math.PI : 0) + (rand() - 0.5) * 0.3
+    for (let s = long + 0.3; s < long + 4; s += 0.5) if (tryPut(id, ...at(s, l), yaw, null, 'shore')) return true
+    return false
+  }
+  for (const { x: wx, z: wz, ux, uz } of lines.sort((p, q) => p.d - q.d)) {
+    const tx = -uz, tz = ux
+    const at = (s, l) => [wx - ux * s + tx * l, wz - uz * s + tz * l]
+    if (!beach(at, ux, uz, 0)) continue
+    for (let k = 1; k < kit.boats.length; k++) beach(at, ux, uz, k)
+    const span = ((kit.boats.length - 1) / 2) * (2 * beam + 1.5) + beam
+    for (const [id, n] of kit.shore) {
+      let placed = 0
+      for (let tries = 0; tries < 20 && placed < n; tries++) {
+        const side = rand() < 0.5 ? 1 : -1
+        const [x, z] = at(LANDING.row[0] + rand() * (LANDING.row[1] - LANDING.row[0]), side * (span + 1 + rand() * 10))
+        if (tryPut(id, x, z, along(id, tx, tz) + (rand() - 0.5) * 0.6, null, 'shore')) placed++
+      }
+    }
+    break
+  }
   return out
 }
 
@@ -255,7 +312,7 @@ export class TownProps {
     const kits = [...new Set(towns.map((t) => t.biome))].map((b) => KITS[b])
     const signs = towns.flatMap((t) => [...t.buildings, ...t.works]).filter((o) => o.sign !== undefined).map((o) => `sign-${o.sign}`)
     const pens = towns.some((t) => t.slots.some((p) => p.kind === 'pen')) ? ['bench-handler-pen'] : []
-    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough']), ...signs, ...pens])
+    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough', ...k.boats, ...k.shore.map(([id]) => id)]), ...signs, ...pens])
     const ids = Object.keys(TOWN_PROPS).filter((id) => used.has(id))
     const ladders = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadLadder(id, TOWN_PROPS[id])])))
     return new TownProps(scene, { towns, field, layers, ladders })
@@ -264,16 +321,22 @@ export class TownProps {
   constructor(scene, { towns, field, layers, ladders }) {
     const foot = Object.fromEntries(Object.entries(ladders).map(([id, l]) => [id, l.foot]))
     const ground = (x, z) => field.heightAt(x, z)
-    const wet = (x, z, h) => {
-      const level = layers.waterLevelAt(x, z)
-      if (level !== null && h < level + 1.5) return true
+    const level = (x, z) => layers.waterLevelAt(x, z)
+    // A shore spot may stand LANDING.lift over the water and on a river's bank.
+    const wet = (x, z, h, shore) => {
+      const l = level(x, z)
+      if (l !== null && h < l + (shore ? LANDING.lift : 1.5)) return true
       const river = layers.paths.nearest(x, z, 'river')
-      return river !== null && river.dist < river.halfWidth * 3 + 4
+      return river !== null && river.dist < (shore ? river.halfWidth + 1 : river.halfWidth * 3 + 4)
     }
     this.ids = Object.keys(ladders)
     const picks = this.ids.map((id) => ladders[id])
     const variantOf = Object.fromEntries(this.ids.map((id, v) => [id, v]))
-    this.towns = towns.map((t) => ({ x: t.x, z: t.z, radius: t.radius, live: false, slots: townPropSlots(t, { foot, ground, wet }) }))
+    // A town's radius here reaches its landing.
+    this.towns = towns.map((t) => {
+      const slots = townPropSlots(t, { foot, ground, wet, level })
+      return { x: t.x, z: t.z, radius: Math.max(t.radius, ...slots.map((s) => Math.hypot(s.x - t.x, s.z - t.z))), live: false, slots }
+    })
     const slots = this.towns.flatMap((t) => t.slots)
     const counts = new Array(this.ids.length).fill(0)
     for (const s of slots) counts[variantOf[s.id]]++

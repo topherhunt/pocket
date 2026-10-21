@@ -24,7 +24,7 @@ A noble one-on-one runs roughly ten rounds (combat.md, Damage), which takes a wi
 
 ## Taming
 
-You kneel and set the Pocket in front of a worn-down wild creature: the **Tame** action in a round (combat.md), possible only once its packmates are gone. Before the roll:
+Your creature steps aside, and you walk up to a worn-down wild creature, kneel, and hold the Pocket out to it; it deliberates. This is the **Tame** action in a round (combat.md), possible only once its packmates are gone. Before the roll:
 
 - **No free slot:** it refuses outright and the game says why. It doesn't attack.
 - **Corrupted:** it can't be tamed until its seed is cleared (bible §6).
@@ -32,12 +32,12 @@ You kneel and set the Pocket in front of a worn-down wild creature: the **Tame**
 Otherwise it joins with chance
 
 ```
-chance = clamp((R - 50) / 50) × clamp((50 - H) / 50)
+chance = 0.95 × clamp((R - 50) / 40) × clamp((50 - H) / 40)
 ```
 
-where `R` is its Respect minus its species' **wildness**, `H` its health as a percent of its maximum, and `clamp` holds each factor to 0-1. **Both gates count:** below 50 Respect, or above half health, it never joins. 100 Respect at 1 HP is certain; 75 Respect at a quarter health is 25%.
+where `R` is its Respect minus its species' **wildness**, `H` its health as a percent of its maximum, and `clamp` holds each factor to 0-1. **Both gates count:** below 50 Respect, or above half health, it never joins. From 90 Respect and under 10% health it's at its best, **95%**, and never certain: it always has its own will (Topher). 70 Respect at 30% health is about 24%.
 
-**Wildness** is 0 for most species and up to 30 for the hard ones: the strider is 25 (bible §6), so it needs 75 Respect before it will consider you at all. Apexes are tamed by their quests (quests/apex.md), not by this roll.
+**Wildness** is 0 for most species and up to 30 for the hard ones: the strider is 25 (bible §6), so it needs 75 Respect before it will consider you at all, and joins at best about 59% of the time. Apexes are tamed by their quests (quests/apex.md), not by this roll.
 
 A failed roll: it hits you once on the tier table (combat.md, You as the target) and runs.
 

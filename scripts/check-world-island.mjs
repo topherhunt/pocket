@@ -1,23 +1,14 @@
-// Node-side gate for the world plan on the v3 island (src/v2/layers/world-plan.js against src/v3/generate.js; design/pocket/workstreams/world-map.md deliverable 1). The client does not boot the island with a plan yet, so this is the only place the plan stands on it.
+// Node-side gate for the world plan on the v3 island (src/v2/layers/world-plan.js on the baked island the game boots; design/pocket/workstreams/world-map.md deliverables 1-3).
 //
-//   node scripts/check-world-island.mjs
-//
-// About 32 s, most of it generate(); 1.3 GB peak.
+//   node scripts/check-world-island.mjs     (after npm run bake:v3)
 
 import { SEED } from '../src/v2/config.js'
-import { Heightmap } from '../src/v2/height/heightmap.js'
-import { V2Height } from '../src/v2/height/field.js'
-import { RELIEF_DEFAULTS } from '../src/v2/height/relief.js'
-import { Layers } from '../src/v2/layers/layers.js'
 import { TOWN, townsOccupyAt } from '../src/v2/layers/towns.js'
 import { SiteRegistry } from '../src/v2/layers/site-registry.js'
 import { TRAIL } from '../src/v2/layers/trails.js'
 import { OPENING, planWorld } from '../src/v2/layers/world-plan.js'
-import { generate } from '../src/v3/generate.js'
-import { FineJitter } from '../src/v3/fine.js'
-import { CoastDistance } from '../src/v3/coast.js'
-import { BiomeQuery } from '../src/v3/query.js'
 import { BIOMES } from '../src/v3/biomes.js'
+import { loadIslandField } from './lib/island-field.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -25,16 +16,8 @@ const check = (ok, label, detail = '') => {
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? `   ${detail}` : ''}`)
 }
 
-// Built as src/v3/main.js builds it.
-const a = generate({ seed: SEED })
-const hm = Heightmap.fromRaw({ width: a.n, height: a.n, data: a.height, meta: a.meta })
-const layers = Layers.deserialize(a.doc)
-const field = new V2Height({ heightmap: hm, layers: new Layers(), seed: SEED, relief: RELIEF_DEFAULTS, detail: new FineJitter({ seed: SEED, cell: a.cell }) })
-field.setLayers(layers)
-const coast = new CoastDistance(a.height, a.n, a.cell)
+const { heightmap: hm, layers, field, coast, biome } = await loadIslandField(SEED)
 const ground = (x, z) => hm.sample(x, z)
-const biomes = new BiomeQuery(a.ground, a.n, a.cell)
-const biome = (x, z) => BIOMES[biomes.at(x, z)].id
 
 const t0 = performance.now()
 const { townPlan: { towns }, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, sites } = planWorld({ heightmap: hm, ground, field, surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, coast: (x, z) => coast.at(x, z), biome })

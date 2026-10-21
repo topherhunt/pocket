@@ -140,7 +140,8 @@ export function score(fight, c) {
       else {
         const t = fight.creatures.get(target)
         if (t.side !== c.side) v = hitValue(fight, c, t, move, threats.get(t.id))
-        else if (move.effect === 'heal') v = (Math.min(HEAL * t.maxHp, t.maxHp - t.hp) / t.maxHp) * (0.5 + worstThreat)
+        // HP back as a share of what it has, as a hit's worth is HP taken as a share of what the foe has.
+        else if (move.effect === 'heal') v = Math.min(1, Math.min(HEAL * t.maxHp, t.maxHp - t.hp) / t.hp) * (0.5 + worstThreat)
         else if (move.effect === 'shield') v = t.status.shield ? 0 : SHIELD_X * worstThreat
       }
       out.push({ action: { kind: 'move', move: move.name, target }, score: v - cost })
@@ -196,7 +197,9 @@ export function resolveRound(fight, picks) {
     p.tame = pk.tame || null
     if (p.flee && field(fight).some((c) => c.owner === p.id && c.status.root)) throw new Error(`resolveRound: ${p.id} can't flee with a rooted creature`)
     if (p.flee) continue
-    for (const [id, a] of Object.entries(pk.actions)) {
+    // Taming, the player's creatures step aside and Hold.
+    const actions = p.tame ? Object.fromEntries(field(fight).filter((c) => c.owner === p.id).map((c) => [c.id, { kind: 'hold', stepAside: true }])) : pk.actions
+    for (const [id, a] of Object.entries(actions)) {
       const c = fight.creatures.get(id)
       if (!c || c.owner !== p.id) throw new Error(`resolveRound: ${p.id} doesn't own ${id}`)
       if (a.kind === 'swap') {
@@ -212,14 +215,14 @@ export function resolveRound(fight, picks) {
       if (a.kind === 'item') { acts.push({ c, a, phase: 0 }); continue }
       // Obedience: an order not obeyed is the creature's own pick, or below OBEY.holdBelow half the time a Hold.
       let act = a
-      if (draw(fight) >= obeyChance(c.respect)) {
+      if (!a.stepAside && draw(fight) >= obeyChance(c.respect)) {
         act = c.respect < OBEY.holdBelow && draw(fight) < 0.5 ? { kind: 'hold' } : choose(fight, c)
         if (act.kind === 'flee') act = { kind: 'hold' }
         say({ type: 'disobey', id, did: act })
       }
       acts.push({ c, a: act, phase: phaseOf(c, act) })
     }
-    for (const c of field(fight)) if (c.owner === p.id && !(c.id in pk.actions)) throw new Error(`resolveRound: no action for ${c.id}`)
+    for (const c of field(fight)) if (c.owner === p.id && !(c.id in actions)) throw new Error(`resolveRound: no action for ${c.id}`)
   }
   for (const c of standing(fight, 'wild')) {
     const a = choose(fight, c)
@@ -321,7 +324,7 @@ function act(fight, c, a, say) {
     if (move.effect === 'heal') t.hp = Math.min(t.maxHp, t.hp + Math.round(HEAL * t.maxHp))
     else if (move.effect === 'fear') { if (t.hp > 0 && t.hp < FEAR_BELOW * t.maxHp) leave(fight, t, 'feared', say) }
     else if (move.effect) t.status[move.effect] = fight.round + 1
-    if (move.effect) say({ type: 'effect', id: c.id, effect: move.effect, target: t.id })
+    if (move.effect) say({ type: 'effect', id: c.id, move: move.name, effect: move.effect, target: t.id })
     if (t.hp === 0 && t.out) leave(fight, t, 'spent', say)
   }
 }

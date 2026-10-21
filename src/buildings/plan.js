@@ -522,7 +522,7 @@ export function planBuilding(opts = {}) {
       // makes a generated building read as having a front.
       const sideFactor = { front: 1, right: 0.62, left: 0.62, back: 0.4 }[wl.side]
       if (r() > windowDensity * sideFactor) continue
-      const shutters = r() < 0.45
+      const shutters = r() < 0.45 && !unglazed
       // Rolled BEFORE the position, because the shutters are half of how much
       // room the window needs and the position has to answer to that.
       //
@@ -658,7 +658,7 @@ export function planBuilding(opts = {}) {
   const rooms = Math.max(1, Math.round(masses.reduce((s, m) => s + m.w * m.d, 0) / 17))
 
   return {
-    seed, kind, shape, style, roofKind, finials, snowRoof, smokeHole,
+    seed, kind, shape, style, roofKind, finials, snowRoof, unglazed, smokeHole,
     stilts: stilts ? { lift: STILT_LIFT, out: DECK_OUT, posts } : null,
     masses, walls, footprint, overhang,
     door, windows,

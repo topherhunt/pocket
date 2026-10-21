@@ -17,6 +17,7 @@ import { SHORE } from '../src/v3/shore.js'
 import { bakeFiles, openBaked, tileFile } from '../src/v3/bake.js'
 import { COAST, CoastDistance } from '../src/v3/coast.js'
 import { BIOME_QUERY, BiomeQuery } from '../src/v3/query.js'
+import { CavernQuery } from '../src/v3/caverns.js'
 import { BASINS } from '../src/v3/basins.js'
 import { CLIFFS, table } from '../src/v3/cliffs.js'
 import { NB_DI, NB_DJ } from '../src/sim/world-grid.js'
@@ -461,6 +462,32 @@ export async function run() {
     outside = true
   }
   check(outside, 'and a point outside the box throws rather than reading an edge')
+
+  console.log('\n[v3] the caverns')
+  // Bible §2: caverns under every biome, deepest under the massif, a tier harder than the ground above.
+  const caverns = new CavernQuery(query, coast)
+  const deepBy = new Float64Array(K)
+  const countBy = new Float64Array(K)
+  let shoreDeep = 0
+  let shoreN = 0
+  let fewLooks = 0
+  let tierOff = 0
+  for (let c = 0; c < a.ground.length; c += 997) {
+    if (a.height[c] <= 0) continue
+    const x = (c % a.n) * a.cell - half
+    const z = ((c / a.n) | 0) * a.cell - half
+    const cv = caverns.at(x, z)
+    const k = BIOMES.findIndex((b) => b.id === cv.biome)
+    deepBy[k] += cv.deep
+    countBy[k]++
+    if (cv.palettes.length < 3) fewLooks++
+    if (cv.tier < 2 || cv.tier > 5) tierOff++
+    if (coast.at(x, z) < 150) { shoreDeep += cv.deep; shoreN++ }
+  }
+  const meanDeep = Array.from(deepBy, (d, k) => d / countBy[k])
+  const underSummit = caverns.at(s.summit.x, s.summit.z)
+  check(countBy.every((c) => c > 0) && fewLooks === 0 && tierOff === 0, `every biome has caverns under it, each with at least three looks and a tier of 2-5: ${meanDeep.map((d, k) => `${BIOMES[k].id} deep ${d.toFixed(2)}`).join(', ')}`)
+  check(underSummit.deep === 1 && underSummit.tier === 5 && meanDeep[id.snow] === Math.max(...meanDeep) && shoreDeep / shoreN < 0.15, `they fall hardest under the massif (deep ${underSummit.deep.toFixed(2)}, tier ${underSummit.tier} at the summit) and least at the coast (${(shoreDeep / shoreN).toFixed(2)} within 150 m)`)
 
   console.log('\n[v3] the landforms')
   // EVERY BIOME READS FROM ITS HEIGHTFIELD ALONE, measured against the same island with step C2 off. Slopes are central differences over 2 m, every other texel.

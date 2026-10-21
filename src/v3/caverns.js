@@ -3,7 +3,7 @@ import { PALETTES } from '../v2/caves/regions.js'
 import { clamp01, smoothstep } from '../sim/mathx.js'
 
 // THE CAVERN QUERY (bible §2, DESIGN §31 Caverns): what a cave system under (x, z) is like, for `planCave`'s `ground` option. `deep` 0..1 is how hard its passages fall (graph.js), 0 at the coast and 1 under the massif; `palettes` are the region looks the biome above allows (regions.js PALETTES indices); `tier` is the surface biome's tier plus one, since underground is a tier harder than the ground over it.
-export const CAVERNS = { inland: 2400, mix: 0.25 }
+export const CAVERNS = { inland: 1400, mix: 0.25 }
 
 // Bible §2's progression: forest, then swamp and canyon, jungle and desert, snow; caverns are the tier past each.
 const TIER = { forest: 1, swamp: 2, canyon: 2, jungle: 3, desert: 3, snow: 4 }

@@ -1,10 +1,18 @@
 import THREE from '../three-instance.js'
 import { setHeadEye } from '../head-eye.js'
 
-import { HEIGHTMAP_URL, HEIGHTMAP_META_URL, SEED, SPAWN, WORLD_HALF, WORLD_PLAN_URL } from './config.js'
+import { HEIGHTMAP_URL, HEIGHTMAP_META_URL, SEED, SPAWN, WORLD_HALF, WORLD_PLAN_URL, WORLD_SIZE } from './config.js'
 import { Heightmap } from './height/heightmap.js'
 import { V2Height } from './height/field.js'
-import { RELIEF_SHIPPED, normalizeRelief, sameRelief } from './height/relief.js'
+import { RELIEF_DEFAULTS, RELIEF_SHIPPED, normalizeRelief, sameRelief } from './height/relief.js'
+import { openBaked } from '../v3/bake.js'
+import { TileStore } from '../v3/tiles.js'
+import { TilePager } from '../v3/pager.js'
+import { FineJitter } from '../v3/fine.js'
+import { BIOMES as ISLAND_BIOMES } from '../v3/biomes.js'
+import { BiomeQuery } from '../v3/query.js'
+import { CoastDistance } from '../v3/coast.js'
+import { CavernQuery } from '../v3/caverns.js'
 import { Layers } from './layers/layers.js'
 import { townsOccupyAt } from './layers/towns.js'
 import { fieldSpots } from './layers/trades.js'
@@ -188,6 +196,9 @@ installLogShip()
 // is the same world with the §18 authoring tools over it: the corner panel, the
 // handles and the Tab-armed tools, none of which the plain route constructs.
 const EDITOR_MODE = new URLSearchParams(location.search).has('editor')
+// `?world=island` boots the overworld on the baked v3 island (design/pocket/workstreams/world-map.md deliverable 3) with its own save; the old map stays the default.
+const ISLAND = new URLSearchParams(location.search).get('world') === 'island'
+if (ISLAND && EDITOR_MODE) throw new Error('?editor authors the old map; it does not run on ?world=island')
 
 // ---------------------------------------------------------------------------
 // The /v2 route (DESIGN.md §18): the imported world, walkable, with the
@@ -927,7 +938,7 @@ const BACKPACK_PHOTO_PX = 192
 // browser's localStorage and nowhere else -- nothing goes to a server -- and a
 // refresh boots straight into it (see the spawn in bootWorld). Her health is
 // not in it: she saves only on waking, when it is full.
-const SAVE_KEY = 'v2.save.2'
+const SAVE_KEY = ISLAND ? 'v2.save.2.island' : 'v2.save.2'
 const hasSave = () => localStorage.getItem(SAVE_KEY) !== null
 const readSave = () => { const raw = localStorage.getItem(SAVE_KEY); return raw === null ? null : JSON.parse(raw) }
 // Which villagers trust which player, she among them as `trust.player` (trust.js).
@@ -1078,7 +1089,7 @@ async function loadGame() {
   await fade(0)
 }
 
-/** The menu's New game, under the fade: out of any house and back to the overworld (revive), since SPAWN is an overworld spot. */
+/** The menu's New game, under the fade: out of any house and back to the overworld (revive), since its spawn is an overworld spot. */
 async function menuNewGame() {
   makeBlackout()
   ready = false
@@ -1088,7 +1099,7 @@ async function menuNewGame() {
   await fade(0)
 }
 
-// The start as a first boot has it: SPAWN at CLOCK.startHour, facing the way
+// The start as a first boot has it: the overworld's spawn at CLOCK.startHour, facing the way
 // the world opens, the sky clear of flares, hands empty and a fresh flare gun
 // the only thing in the backpack -- what she held is let go where she stood,
 // but a gun in hand is gone with the old one. The saved game is wiped.
@@ -1111,13 +1122,14 @@ function newGame() {
   giveFlareGun()
   giveFlint()
   paintBackpack()
-  player.teleportTo(SPAWN.x, SPAWN.z)
+  const start = ROOMS.overworld.spawn
+  player.teleportTo(start.x, start.z)
   rig.rotation.set(0, 0, 0)
   if (!sceneEl.is('vr-mode')) camera.rotation.set(0, 0, 0)
   health.heal()
   effects.reset()
   placeQuestPanel()
-  console.log(`[v2] new game at ${SPAWN.x}, ${SPAWN.z}`)
+  console.log(`[v2] new game at ${start.x}, ${start.z}`)
 }
 
 // --- health and sleep (design/33-vitals.md) -----------------------------------
@@ -3599,7 +3611,10 @@ function buildGrass(style, cx, cz, opts = {}) {
 // world's metres; her size is what the mushrooms made her, the same in each,
 // and a glade is entered only small enough (entrances.js MOUTH).
 const ROOMS = {
-  overworld: { id: 'overworld', dir: 'world', height: HEIGHTMAP_URL, meta: HEIGHTMAP_META_URL, spawn: SPAWN, hollows: true, leafkin: true, village: false },
+  // The island's spawn is the opening cove its plan sites, set when the plan is in.
+  overworld: ISLAND
+    ? { id: 'overworld', island: true, plan: 'world-v3/plan.json', spawn: null, hollows: true, leafkin: true, village: false }
+    : { id: 'overworld', island: false, plan: WORLD_PLAN_URL, dir: 'world', height: HEIGHTMAP_URL, meta: HEIGHTMAP_META_URL, spawn: SPAWN, hollows: true, leafkin: true, village: false },
   leafkin: { id: 'leafkin', hollows: false, leafkin: false, village: true },
 }
 let currentRoom = ROOMS.overworld
@@ -3608,6 +3623,9 @@ const herScale = () => effects.size
 // What buildVillage answered for the room she is in: its layers document, its spawn, its exit mouth, its clearing and its huts; null in the overworld.
 let roomSpec = null
 let roomHeightmap = null
+// On ?world=island: openBaked's `{ result, key, readTile }` plus the TileStore attached to the island's heightmap, which outlives a terrain, and the island's `biomes` (BiomeQuery) and `coast` (CoastDistance); and the pager feeding that store and the terrain's workers, one per terrain.
+let islandBake = null
+let pager = null
 // THE DISC THIS ROOM IS INSIDE, or null for the open world. A village's
 // heightmap is one 128 m tile repeated across the whole 8 km map
 // (rooms/village.js buildHeightmap), so a scatter left to its own draw radius
@@ -3875,6 +3893,8 @@ function disposeRoom() {
   if (palisades) { palisades.dispose(); palisades = null; climb = null; window.v2palisades = null }
   if (giants) { giants.dispose(); giants = null }
   if (roadLines) { roadLines.removeFromParent(); for (const part of roadLines.children) { part.geometry.dispose(); part.material.dispose() } roadLines = null }
+  // Before the terrain, so a read in flight cannot post a tile to a disposed TerrainV2.
+  if (pager !== null) { pager.dispose(); pager = null }
   townPlan = null
   roadPlan = null
   closeHouse()
@@ -4178,11 +4198,12 @@ const chalkTip = new THREE.Vector3()
 const chalkRay = new THREE.Raycaster()
 const chalkNdc = new THREE.Vector2()
 
-/** The overworld's cave systems over the world plan's mouths; then the clefts behind them, cut into `layers` before the terrain first reads them. */
-function siteCaves(mouths, townPlan) {
+/** The overworld's cave systems over the world plan's mouths; then the clefts behind them, cut into `layers` before the terrain first reads them. `cavern` (a v3 CavernQuery, null on the old map) gives each system the ground it lies under. */
+function siteCaves(mouths, townPlan, cavern) {
   const t0 = performance.now()
   const cellars = siteCellars(townPlan.towns, SEED)
   const systems = groupSystems(mouths, SEED, cellars)
+  if (cavern !== null) for (const sys of systems) sys.ground = cavern.at(sys.cx, sys.cz)
   console.log(`[v2] caves: ${mouths.length} mouths and ${cellars.length} cellars in ${systems.length} systems, sited in ${(performance.now() - t0).toFixed(0)} ms`)
   return { mouths, cellars, systems, cellarOf: new Map(cellars.map((c) => [c.t * 256 + c.i, c])) }
 }
@@ -4525,10 +4546,28 @@ async function buildRoom(room, at) {
     lighting.patch(shell.material, { mode: 'vertex', cacheKey: 'v2-shell' })
     roomSpec = buildVillage({ spec, shell, house: HOUSE_BOUNDS })
     heightmap = roomSpec.heightmap
+  } else if (room.island) {
+    bootSay('loading <b>the island</b> ...')
+    await bootStep('heightmap')
+    if (overworld === null) baked = loadWorldPlan(room.plan)
+    if (islandBake === null) {
+      const b = await openBaked({ seed, tune: null, get: (url) => fetch(url), log: (line) => console.log(`[v2] ${line}`) })
+      if (b === null) throw new Error('?world=island: no island bake for this build under world-v3/; run npm run bake:v3')
+      const r = b.result
+      islandBake = { ...b, tiles: new TileStore({ cell: r.fineCell }), biomes: new BiomeQuery(r.ground, r.n, r.cell), coast: CoastDistance.fromMask(r.coast) }
+    }
+    if (overworld !== null) heightmap = overworld.heightmap
+    else {
+      const r = islandBake.result
+      heightmap = Heightmap.fromRaw({ width: r.n, height: r.n, data: r.height, meta: r.meta })
+      // Before the V2Height: a detail term makes its reconstruction take a view of this heightmap, and only a view taken after carries the tiles (src/v3/main.js buildWorld).
+      heightmap.attachTiles(islandBake.tiles)
+    }
+    roomSpec = null
   } else {
     bootSay(`loading <b>${room.height}</b> ...`)
     await bootStep('heightmap')
-    if (overworld === null) baked = loadWorldPlan(WORLD_PLAN_URL)
+    if (overworld === null) baked = loadWorldPlan(room.plan)
     heightmap = overworld !== null ? overworld.heightmap : await Heightmap.load({ url: room.height, metaUrl: room.meta })
     roomSpec = null
   }
@@ -4542,7 +4581,8 @@ async function buildRoom(room, at) {
   // applying them afterwards would put the snow line where the unrelieved world
   // wanted it and then move the ground out from under it.
   await bootStep('height field')
-  relief = loadRelief()
+  // The island's read-time rungs stand where v2's fitted roughness would, so it reads at the off state, as /terrain-v3 does.
+  relief = room.island ? RELIEF_DEFAULTS : loadRelief()
   const kept = !room.village && overworld !== null && sameRelief(overworld.relief, relief) ? overworld : null
   if (!room.village && overworld !== null && kept === null) {
     overworld.waterSurfaces.dispose()
@@ -4558,7 +4598,8 @@ async function buildRoom(room, at) {
   } else {
     // The scratch document. See the header: `bands` needs a V2Height and the snow
     // defaults need `bands`, so something has to be constructed first.
-    height = new V2Height({ heightmap, layers: new Layers(), seed, relief })
+    const detail = room.island ? new FineJitter({ seed, cell: islandBake.result.fineCell }) : null
+    height = new V2Height({ heightmap, layers: new Layers(), seed, relief, detail })
 
     await bootStep('layers')
     const snow = snowDefaults(height.bands)
@@ -4567,29 +4608,37 @@ async function buildRoom(room, at) {
       // A village's document is what buildVillage drew: never the editor's.
       doc = roomSpec.doc
       from = 'the village build'
+    } else if (room.island) {
+      doc = structuredClone(islandBake.result.doc)
+      from = 'the island bake'
     } else {
       bootSay(`loading <b>${room.dir}/layers.json</b> ...`)
       ;({ doc, from } = await persist.loadInitial(snow))
     }
-    const key = room.id === 'overworld' ? worldPlanKey({ doc, relief, seed, spawn: room.spawn }) : null
+    const key = room.id === 'overworld' ? worldPlanKey({ doc, relief, seed, spawn: room.island ? null : room.spawn }) : null
     layers = Layers.deserialize(doc)
     height.setLayers(layers)
     // The towns' clearings, paths and roads go into the layers before the terrain first reads them, so the ground is shaped under them from the first chunk.
     if (room.id === 'overworld') {
       const t0 = performance.now()
-      const file = await (baked ?? loadWorldPlan(WORLD_PLAN_URL))
+      const file = await (baked ?? loadWorldPlan(room.plan))
       baked = null
-      let mouths, trailPlan, labyrinthPlan
+      let mouths, trailPlan, labyrinthPlan, spawn, shorePlan
       if (file !== null && file.key === key) {
-        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan } = unpackWorldPlan(file.plan))
-        if (file.shores === undefined) throw new Error(`${WORLD_PLAN_URL} carries no lake shores; re-bake it`)
+        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan } = unpackWorldPlan(file.plan))
+        if (file.shores === undefined) throw new Error(`${room.plan} carries no lake shores; re-bake it`)
         bakedShores = file.shores
         layers.addGenerated(townPlan.records)
         layers.addGenerated(roadPlan.records)
         layers.addGenerated(trailPlan.records)
         layers.addGenerated(labyrinthPlan.records)
+        if (shorePlan !== null) layers.addGenerated(shorePlan.records)
+        if (room.island) room.spawn = spawn
+      } else if (room.island) {
+        // Laying it needs every fine tile and the coast and biome queries, which a client does not hold.
+        throw new Error(`?world=island: ${file === null ? `no ${room.plan}` : `${room.plan} was baked against another island`}; the dev server and npm run build bake it from npm run bake:v3's island`)
       } else {
-        console.warn(`[v2] ${file === null ? `no ${WORLD_PLAN_URL}` : `${WORLD_PLAN_URL} was baked against another document or relief`}; laying the towns and roads live`)
+        console.warn(`[v2] ${file === null ? `no ${room.plan}` : `${room.plan} was baked against another document or relief`}; laying the towns and roads live`)
         ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan } = planWorld({ heightmap, ground: (x, z) => heightmap.sample(x, z), field: height, surface: (x, z) => height.heightAt(x, z), layers, seed, spawn: room.spawn }))
       }
       if (roadPlan.failed.length > 0) console.warn(`[v2] roads: no route for ${roadPlan.failed.join(', ')}`)
@@ -4600,7 +4649,7 @@ async function buildRoom(room, at) {
           `roads ${roadPlan.ways.length} ways, ${roadPlan.bridges.length} bridges, ${roadPlan.signs.length} signposts, ${file !== null && file.key === key ? 'baked' : 'laid'} in ${(performance.now() - t0).toFixed(0)} ms`
       )
       applyWorldPlan(layers, { townPlan, mouths, labyrinthPlan })
-      caveSites = siteCaves(mouths, townPlan)
+      caveSites = siteCaves(mouths, townPlan, room.island ? new CavernQuery(islandBake.biomes, islandBake.coast) : null)
     }
   }
   const bands = height.bands
@@ -4613,11 +4662,18 @@ async function buildRoom(room, at) {
   bootSay('building the world ...')
   await bootStep('terrain')
   await Promise.all([terrainDetail, propAtlas()])
+  const r = room.island ? islandBake.result : null
   terrain = new TerrainV2(scene, {
     heightmapRaw: heightmap.toRaw(), doc: layers.serialize(), relief, workers: 2, atlas: propTextures, axis: true,
     // Indexed as townsfolk.hearths is, so updateFire's uHearthFar[i] dims the right town's baked glow.
     hearths: townPlan ? townPlan.towns.map((t) => ({ x: t.x, y: t.y, z: t.z })) : [],
+    ...(r && {
+      fine: { seed, cell: r.fineCell },
+      tiles: { cell: r.fineCell },
+      ground: { size: r.n, world: WORLD_SIZE, classes: r.ground, palette: Float32Array.from(ISLAND_BIOMES.flatMap((b) => b.colour)) },
+    }),
   })
+  if (r) pager = new TilePager({ key: islandBake.key, read: islandBake.readTile, store: islandBake.tiles, baseTexel: heightmap.texelSize, terrain, log: (line) => console.warn(`[v2] ${line}`) })
   terrainWire = new TerrainWire(scene, terrain)
   window.v2terrainWire = terrainWire // console: `v2terrainWire.visible = true`
 
@@ -4670,6 +4726,10 @@ async function buildRoom(room, at) {
   }
   const home = room.village ? roomSpec.spawn : room.spawn
   const start = fresh ? home : at
+  if (pager !== null) {
+    pager.update(start.x, start.z)
+    await pager.settled()
+  }
   const spawn = { x: start.x, z: start.z, y: height.heightAt(start.x, start.z) }
   if (waterSurfaces.isSubmerged(spawn.x, spawn.z, spawn.y)) throw new Error(`v2: ${room.id}'s spawn (${spawn.x}, ${spawn.z}) is underwater`)
   console.log(`[v2] spawn ${spawn.x.toFixed(0)}, ${spawn.z.toFixed(0)} at ${spawn.y.toFixed(1)} m`)
@@ -4925,6 +4985,8 @@ async function buildRoom(room, at) {
   window.v2player = player // console: `v2player.pathClear(x0, z0, x1, z1)`
   // A save before `y` was written lands on the topmost surface.
   player.spawnAt(spawn.x, spawn.z, fresh ? undefined : at.y)
+  // The opening cove's normal runs inland, up the beach towards the village.
+  if (fresh && room.island) faceAlong(home.nx, home.nz)
 
   // Ferns, as an undercarpet at half a plant per square metre. Its own material
   // rather than instances in the tree batch, and that is not a violation of
@@ -8149,6 +8211,8 @@ function tick() {
 function stepOverworld(dt, now) {
   // Altitude and gaze both feed the split rule: y makes the range term 3D and
   // yaw is what stops two thirds of the slot pool going to terrain behind her.
+  // Before the terrain picks its chunks, so a tile that came into reach this frame is in all three copies of the field first; outside the toggle, since collision reads the tiles too.
+  if (pager !== null) pager.update(headTmp.x, headTmp.z)
   if (questToggles.terrain || questToggles.terrainWire) {
     terrain.update({ x: headTmp.x, y: headTmp.y, z: headTmp.z, yaw: player.headYaw() })
     terrainWire.update()

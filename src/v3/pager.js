@@ -49,7 +49,8 @@ export class TilePager {
     this.terrain = terrain
     this.log = log
     this.store = store
-    this._loading = new Set()
+    // Tile key -> its read in flight.
+    this._loading = new Map()
     // Tiles the island should have and its source does not: storage evicted under a
     // live tab (load() verifies the count before standing a cached island up) or a
     // bake missing a file. Surfaced rather than swallowed, because the symptom is ground
@@ -97,9 +98,13 @@ export class TilePager {
 
     for (const key of wanted) {
       if (this.store.has(key) || this._loading.has(key)) continue
-      this._loading.add(key)
-      this._fetch(key)
+      this._loading.set(key, this._fetch(key))
     }
+  }
+
+  /** Resolves once every read in flight has landed. A boot awaits it so what it places round the spawn stands on the fine ground and not the base under it. */
+  async settled() {
+    while (this._loading.size > 0) await Promise.all(this._loading.values())
   }
 
   // Not awaited and not capped. IndexedDB and the browser's fetch queue serialise

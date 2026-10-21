@@ -1426,27 +1426,19 @@ export function wall2(b, {
   }
 
   if (style === WALL_STYLE.WOVEN) {
-    // THATCH stood on end: the straw runs up the wall and its bands read as the lashing courses.
-    face(base, TOP, LAYER.THATCH, TINT.reed)
+    // Plank bleached pale: the panels read lighter than the thatch above them, as the art has it.
+    face(base, TOP, LAYER.TIMBER_PLANK, TINT.weave)
     if (!furniture) return info
-    // Round poles: a sill and a plate rail, a post at the start corner and one every 1.2 m clear of the openings (the half-timber rule).
-    const pole = { sides: 5, round: 0.8, jitter: 0.15, layer: LAYER.TIMBER_BEAM, color: TINT.timber }
-    const hu = 0.06
+    // Round poles: a sill and a plate rail, and the post at the start corner. No studs between: a stud a bay costs an inn 700 triangles.
+    const pole = { sides: 4, round: 0.8, jitter: 0.15, layer: LAYER.TIMBER_BEAM, color: TINT.timber }
     const rail = (y, kk) => member(b, [p0[0] - ux * 0.06, y, p0[1] - uz * 0.06], [p1[0] + ux * 0.06, y, p1[1] + uz * 0.06], { hu: 0.05, hv: 0.05, seed: rough * 19 + kk, ...pole })
     rail(y0 + 0.05, 1)
     rail(topMin - 0.07, 2)
     info.plateY = topMin - 0.12
-    const bays = Math.max(1, Math.round(len / 1.2))
-    for (let i = 0; i < bays; i++) {
-      const a = i === 0 ? 0 : dodge(len * i / bays, hu + 0.06, hu + 0.02, 0.08)
-      if (a === null) continue
-      const px = p0[0] + dx * a / len
-      const pz = p0[1] + dz * a / len
-      member2(b, [px, y0, pz], [px, i === 0 ? postTop(px, pz, hu) : topMin - 0.07, pz], {
-        hu, sides: 5, seed: rough * 19 + 10 + i, round: 0.8, segments: 2, bow: k.bow * 0.6,
-        layer: LAYER.TIMBER_BEAM, color: TINT.timber, vWorldY: true,
-      })
-    }
+    member2(b, [p0[0], y0, p0[1]], [p0[0], postTop(p0[0], p0[1], 0.07), p0[1]], {
+      hu: 0.07, sides: 5, seed: rough * 19 + 10, round: 0.8, segments: 2, bow: k.bow * 0.6,
+      layer: LAYER.TIMBER_BEAM, color: TINT.timber, vWorldY: true,
+    })
     return info
   }
 
@@ -1949,15 +1941,13 @@ export function windowUnit2(
     { ...pane, double: true, uvs: fitUV(pane.layer, width, height) }
   )
   if (open) {
-    // A reed mat rolled up from the sill, hanging part-way down in front of the dark, its roll at its foot.
-    const v = height * (1 - hash(seed * 43, 5) * 0.45)
+    // A reed mat let part-way down in front of the dark.
+    const v = height * (0.75 - hash(seed * 43, 5) * 0.35)
     const at = glassAt + 0.03
     const ra = W(-hw - 0.02, v)
     const rb = W(hw + 0.02, v)
     b.quad(p(...ra, at), p(...rb, at), p(C[2][0], C[2][1], at), p(C[3][0], C[3][1], at),
       { layer: LAYER.THATCH, color: TINT.reed, double: true, uvs: fitUV(LAYER.THATCH, width, height - v) })
-    member(b, p(...ra, at + 0.03), p(...rb, at + 0.03),
-      { hu: 0.035, hv: 0.035, sides: 5, round: 1, seed: seed * 43 + 1, layer: LAYER.THATCH, color: TINT.reed })
   }
 
   frameRing2(b, {

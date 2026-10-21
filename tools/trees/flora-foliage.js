@@ -1,8 +1,8 @@
 /**
- * One closed, deeply folded foliage blob wrapped over a bare tree's upper wood (design/pocket/flora/
- * species.md, "First mesh pass"). The surface is where distance to the wood equals a radius that
- * 3D noise pushes in and out, so it bulges round the limbs and dimples between them; a band round
- * the wood is forced inside so no branch tip pokes through. Plain arrays in and out, in metres.
+ * One closed, folded foliage blob wrapped over a tree's upper wood (design/pocket/flora/species.md,
+ * "First mesh pass"). The surface blends a shell at a set distance from the wood with an ellipsoid
+ * round all of it, and 3D noise pushes it in and out; a band round the wood is forced inside so no
+ * branch tip pokes through. Plain arrays in and out, in metres.
  */
 
 import { decimate } from '../../src/mesh/decimate.js'
@@ -31,12 +31,13 @@ function valueNoise(x, y, z, seed) {
  * @param wood       unwelded wood positions in metres (Float32Array, 9 per face)
  * @param from       fraction of the wood's height above which the blob wraps it
  * @param radius     metres from the wood to the blob's mean surface
+ * @param round      0 follows the limbs (a cross from below on a four-limbed tree), 1 is the ellipsoid
  * @param fold       metres the noise pushes the surface in and out; under `radius - cover` keeps it whole
  * @param foldScale  metres across one fold
  * @param cover      metres round the wood always inside, so every tip is covered
  * @returns { inside(x, y, z), rawTris, mesh(tris) } -- mesh decimates the surface to a triangle budget
  */
-export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldScale = 2.4, cover = 0.9, cell = 0.3, seed = 7 } = {}) {
+export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldScale = 2.4, cover = 0.9, round = 0.5, cell = 0.3, seed = 7 } = {}) {
   let minY = Infinity, maxY = -Infinity
   for (let i = 1; i < wood.length; i += 3) { minY = Math.min(minY, wood[i]); maxY = Math.max(maxY, wood[i]) }
   const cutY = minY + from * (maxY - minY)
@@ -74,13 +75,17 @@ export function foliageBlob(wood, { from = 0.45, radius = 2.6, fold = 1.6, foldS
         }
   }
 
-  // Signed field, positive inside.
+  // Signed field, positive inside: metres inside the shell and the ellipsoid, blended, plus noise.
+  const mid = [0, 1, 2].map((k) => (lo[k] + hi[k]) / 2), half = [0, 1, 2].map((k) => (hi[k] - lo[k]) / 2 - reach + radius)
+  const meanHalf = (half[0] + half[1] + half[2]) / 3
   const s = new Float32Array(N)
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const c = at(i, j, k)
-    const x = (lo[0] + i * cell) / foldScale, y = (lo[1] + j * cell) / foldScale, z = (lo[2] + k * cell) / foldScale
-    const nz2 = valueNoise(x, y, z, seed) * 0.7 + valueNoise(x * 2.1, y * 2.1, z * 2.1, seed + 1) * 0.3
-    s[c] = Math.max(radius + fold * nz2 - dist[c], cover - dist[c])
+    const px = lo[0] + i * cell, py = lo[1] + j * cell, pz = lo[2] + k * cell
+    const nz2 = valueNoise(px / foldScale, py / foldScale, pz / foldScale, seed) * 0.7 + valueNoise(px / foldScale * 2.1, py / foldScale * 2.1, pz / foldScale * 2.1, seed + 1) * 0.3
+    const shell = radius - Math.min(dist[c], reach)
+    const ellipsoid = (1 - Math.hypot((px - mid[0]) / half[0], (py - mid[1]) / half[1], (pz - mid[2]) / half[2])) * meanHalf
+    s[c] = Math.max(shell + (ellipsoid - shell) * round + fold * nz2, cover - dist[c])
   }
 
   // One body: keep the largest inside component, then fill every void the outside can't reach.

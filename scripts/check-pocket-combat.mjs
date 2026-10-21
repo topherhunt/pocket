@@ -71,13 +71,13 @@ const reEv = resolveRound(re, new Map([['p', { actions: { a: bite('w1'), b: bite
 check(reEv[0].target === 'w1' && reEv[1].target === 'w2', 'a move whose foe is already spent goes to another standing foe', reEv.map((e) => `${e.id}>${e.target}`).join())
 
 // Respect and taming: the tamer bites it below half health, Holds until its Respect tops out, bites again if it's still
-// too healthy, and swaps in a fresh creature when the first is worn. It tries once the odds pass 40%.
+// too healthy, and swaps in a fresh creature when the first is worn. It tries once the odds pass 80%.
 const tameRun = (stance, seed) => {
   const f = startFight({ seed, players: [{ id: 'p', side: 'A', stance, freeSlot: true, six: [creature('a', { level: 30 }), creature('b', { level: 30 })], out: ['a'] }], wild: [creature('w', { temperament: 'fierce' })] })
   for (let r = 0; r < 30 && !f.over; r++) {
     const w = f.creatures.get('w')
     const R = f.wildRespect.get('w').get('p')
-    const tryIt = tameChance(R, w.hp, w.maxHp, 0) > 0.4
+    const tryIt = tameChance(R, w.hp, w.maxHp, 0) > 0.8
     const [mine] = ['a', 'b'].map((id) => f.creatures.get(id)).filter((c) => c.out)
     const fresh = f.creatures.get('b')
     const a = !mine ? {} : mine.id === 'a' && mine.hp < 0.3 * mine.maxHp ? { a: { kind: 'swap', in: 'b' } }
@@ -92,8 +92,11 @@ const ruthless = Array.from({ length: 40 }, (_, i) => tameRun('ruthless', 100 + 
 const tries = nobles.map((f) => f.log.find((e) => e.type === 'tamed' || e.type === 'tame-failed'))
 const tamedN = tries.filter((e) => e && e.type === 'tamed').length
 const odds = tries.reduce((sum, e) => sum + (e ? e.chance : 0), 0)
-check(tries.every((e) => e && e.chance > 0.4), 'fighting noble from ten levels up with one to swap in, the tamer always gets better than a 40% try')
-check(Math.abs(tamedN - odds) < 7, 'and succeeds about as often as its odds', `${tamedN} of 40, odds ${odds.toFixed(1)}`)
+check(tries.every((e) => e && e.chance > 0.8), 'fighting noble from ten levels up with one to swap in, the tamer always gets better than an 80% try')
+check(tamedN >= 32 && tamedN < 40, 'and usually tames it, though not every time', `${tamedN} of 40, odds ${odds.toFixed(1)}`)
+const aside = solo(12, [creature('a')], [creature('w')])
+const asideEv = resolveRound(aside, new Map([['p', { tame: 'w', actions: { a: bite('w') } }]]))
+check(asideEv.some((e) => e.type === 'hold' && e.id === 'a') && !asideEv.some((e) => e.type === 'hit' && e.id === 'a'), 'taming, your creature steps aside and Holds whatever it was told')
 check(ruthless.every((f) => f.creatures.get('w').gone !== 'tamed'), 'fighting ruthless, it never can')
 
 const coop = startFight({ seed: 5, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six: [creature('a')], out: ['a'] }, { id: 'q', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('b')], out: ['b'] }], wild: [creature('w', { level: 60, temperament: 'fierce' }), creature('w2', { level: 60, temperament: 'fierce' })] })

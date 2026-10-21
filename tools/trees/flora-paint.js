@@ -50,7 +50,7 @@ function bakePixels(image, size = 256, blurPx = 2) {
  * copy of the surface. Reaches `reach` of the bounding size, so it finds the hollows between roots,
  * not the whole crown's shadow. Rays start two voxels out, past the corner's own surface voxel.
  */
-function cornerOcclusion(positions, normals, { res = 72, reach = 0.18, rays = 24 } = {}) {
+export function cornerOcclusion(positions, normals, { res = 72, reach = 0.18, rays = 24 } = {}) {
   const n = positions.length / 3
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) {
@@ -270,7 +270,7 @@ export function classifyTier(scene, { smoothPasses = 2 } = {}) {
  * @param tone      multiplier on all bark, matching the pale tile to the bake's darker wood
  * @param depth     exponent on the corner occlusion, darkening the nooks between roots and the folds of a blob
  * @param foliage   foliageBlob options: the tier is all wood, and a generated crown in the leaf slot wraps it
- *                  (wood faces wholly inside the crown are dropped); `tris` caps wood plus crown
+ *                  (wood faces wholly inside the crown are dropped); `tris` caps the crown alone
  */
 export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0.8, depth = 1.5, floor = 0.12, smoothPasses = 2, foliage = null }) {
   const tier = classifyTier(scene, { smoothPasses })
@@ -283,7 +283,7 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
     const { tris, ...shape } = foliage
     const field = foliageBlob(positions.map((x) => x * toMetres), shape)
     const keep = [...Array(n).keys()].filter((f) => ![0, 1, 2].every((j) => field.inside(...[0, 1, 2].map((k) => positions[(f * 3 + j) * 3 + k] * toMetres))))
-    const blob = field.mesh(tris - keep.length)
+    const blob = field.mesh(tris)
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(blob.positions.map((x) => x / toMetres), 3))
     g.setIndex(new THREE.BufferAttribute(blob.indices, 1))
@@ -342,12 +342,13 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   out.addGroup(0, split * 3, BARK)
   out.addGroup(split * 3, (n - split) * 3, LEAF)
 
-  const material = (map) => {
+  const material = (map, side) => {
     map.wrapS = map.wrapT = THREE.RepeatWrapping
     map.colorSpace = THREE.SRGBColorSpace
-    return new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9 })
+    return new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.9, side })
   }
-  const mesh = new THREE.Mesh(out, [material(bark.map), material(leaf.map)])
+  // A decimated crown can fold through itself, showing its back faces; single-sided they'd be holes.
+  const mesh = new THREE.Mesh(out, [material(bark.map, THREE.FrontSide), material(leaf.map, blobLeaf ? THREE.DoubleSide : THREE.FrontSide)])
   const group = new THREE.Group()
   group.add(mesh)
   return { object: group, faces: { bark: split, leaf: n - split } }

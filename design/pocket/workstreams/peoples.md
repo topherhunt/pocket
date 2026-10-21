@@ -31,7 +31,7 @@ Each instance carries a few cheap channels, all read in the shader:
 4. **Per-people sheet:** body plan and scale against a human; dress and materials by biome; what they carry; how they move and gesture; how they show anger, welcome and grief, since trust is read off NPCs before any number is shown (§5); their script and hue for the language glyphs (§5 Languages). Drafted in `../peoples/`, one sheet each plus a scale table for doors and a script/hue table; the gestures, scripts and hues are proposals awaiting Topher.
 5. **NPC type list per people**, each with a job in the systems: drafted as an "NPC types" table in each sheet, carrying `../quests/spine.md`'s leader, sponsor and decoy and bible §6's caretakers. Topher liked the proposals: where each **stranded stranger** lives (a human among the Mirefolk, a Leafkin in a forest-coast village, a Windsworn at the Leafkin's forest edge, a Mirefolk in a desert caravan town, a Bonewarden at a Windsworn pass, a Rememberer in the Bonewardens' unlit back halls) and a Rememberer elder. Basic phrasebooks come from a hard-to-find wandering pedlar, not the innkeeper (bible §5).
 6. **The survivor** from the opening (§7) and **the hermit** (`../quests/shipmate.md`): characters, not new meshes. Each is a fixed set of the per-instance channels on the shared man or woman (tints, a skin layer such as the hermit's age and faint violet eyes, accoutrements), written down so the instance is the same every time it spawns.
-7. **The nonhumans**, Bonewardens and Rememberers on the human skeleton, then Windsworn with their own legs. Mirefolk are saurian and need a check of their concept art against the human skeleton.
+7. **The nonhumans**, Bonewardens and Rememberers on the human skeleton, then Windsworn with their own legs. Mirefolk are saurian and need a check of their concept art against the human skeleton. Mesh-source prompts for all five are in `peoples-mesh.json` (`<people>-male|female-a|b`); the manifest `style` is the shared pose and backdrop, and the humans' clothing lives in their own prompts. Only Topher's picks get meshed.
 
 ## Done when
 
@@ -40,7 +40,7 @@ Thirty distinct human villagers walk a village in one draw per tier, Topher has 
 ## Depends on / feeds
 
 - Feeds architecture (scale of doors and rooms), trust-languages (who witnesses what), quests (sponsors, strangers).
-- Leafkin already exist (§30); keep their engine look unless Topher asks to change it.
+- Leafkin already exist (§30), and their engine model is the look (Topher): leaf detritus crossed with an insect, never pointy-eared elves.
 
 ## Open questions
 

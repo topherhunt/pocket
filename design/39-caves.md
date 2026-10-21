@@ -15,7 +15,7 @@ Cave mouths stand at the feet of cliffs. Walking a couple of metres into one fad
 | `caves/graph.js` | the topology: nodes, passages, drops, sumps, rivers, pools, glows, regions |
 | `caves/field.js` | the signed distance field the graph describes |
 | `caves/props.js`, `caves/regions.js` | what stands in the cave, and each region's look |
-| `caves/build.js` | `planCave`: graph, field, props, lights and the doors, from `{ seed, entries }` |
+| `caves/build.js` | `planCave`: graph, field, props, lights and the doors, from `{ seed, entries, ground }` (`ground` is v3's cavern query, §31 Caverns) |
 | `caves/mesh.js`, `caves/worker.js` | surface nets per 16 m chunk, in a worker, nearest chunks first |
 | `caves/walk.js` | `CaveWalk`: the walk surface read off the field |
 | `render/cave-room.js` | the system drawn: chunks, instanced props, water and crabs, chalk |
@@ -47,7 +47,7 @@ Nodes are `mouth`, `junction`, `chamber` and `cavern`. Each mouth gets a throat 
 
 **The no-trap rule is structural.** Every node hangs off a spanning tree of two-way edges (walks and sumps), so any node reaches a mouth by walking and swimming alone. Drops (a lip from `DROP_MIN`, 2.2 m, past her reach, to `DROP_MAX`, 9 m) are only ever added on top of the tree as shortcuts down, often opening high in the lower chamber's wall. Grades stay under `GRADE_MAX` (0.42), a fifth of tree walks descending into the cave. Passage width and height vary per edge (from 1.8 m wide and 2.3 m tall, some vaulting several metres higher), stacked passages keep `SILL` (2.6 m) of rock between them, and two links out of one node keep 40 degrees apart (`alongside`), so a climbing passage never leaves a ledge in its sibling's tube. A rockfall chokes `CHOKE_ODDS` (0.4) of the plain braids (never a tree edge, a river, a mouth's passage, or one that would leave a great cavern under two open) partway along, at a spot no other passage's run comes near: the edge's `choke` is the metres along it, and props.js fills the tube there with boulders and a wall-to-wall row of obstacles, so the braid becomes two dead ends. `check-caves.mjs` proves the rule on the graph with chokes removed, then walks every unchoked two-way passage both ways on the built surface and checks each rockfall stops her in both directions, swimming included.
 
-**Down is in.** Depth grows from the mouths at y = 0, so "climb when lost" is a rule she can learn, and the drops make it one with exceptions.
+**Down is in.** Depth grows from the mouths at y = 0, so "climb when lost" is a rule she can learn, and the drops make it one with exceptions. A `ground.deep` near 1 (under the massif) makes the descent steeper: at deep 1 the median system bottoms out 53 m down, against 23 m.
 
 ## 4. The field and the mesh
 

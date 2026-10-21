@@ -285,7 +285,7 @@ function buildShell(room, M, K, rng) {
       for (const h of holes) {
         if (h.win) {
           reveal(M.wall, L, h, T, wallTint(-0.04))
-          windowPane(M, K, L, h, timber)
+          windowPane(M, K, L, h, timber, room.unglazed)
         } else if (h.door) {
           reveal(M.wall, L, h, T, wallTint(-0.04), { sill: false })
           const p = pt(L, (h.u0 + h.u1) / 2, -T + 0.05)
@@ -365,10 +365,17 @@ function frameAround(M, L, h, tint, ds = [0.02, -(h.depth || T) - 0.02]) {
   }
 }
 
-/** Leaded glass at the outer face of window `h`, a sill board and a timber frame round it inside. */
-function windowPane(M, K, L, h, timber) {
+/** Leaded glass at the outer face of window `h` (unglazed, a reed mat let down over the hole), a sill board and a timber frame round it inside. */
+function windowPane(M, K, L, h, timber, unglazed) {
   const at = (u, y, d) => { const p = pt(L, u, d); return [p.x, y, p.z] }
   const n = inward(L)
+  if (unglazed) {
+    const drop = (h.y1 - h.y0) * 0.6
+    beam(M.grain, at(h.u0, h.y1 - drop / 2, -T + 0.04), at(h.u1, h.y1 - drop / 2, -T + 0.04), 0.01, drop / 2, rgb(0.12, 0.45, 0.62))
+    beam(M.grain, at(h.u0 - 0.1, h.y0 - 0.02, 0.06), at(h.u1 + 0.1, h.y0 - 0.02, 0.06), 0.03, 0.12, timber, n)
+    frameAround(M, L, { ...h, y0: h.y0 - 0.06 }, timber, [0.02])
+    return
+  }
   const ids = [[h.u0, h.y0], [h.u1, h.y0], [h.u1, h.y1], [h.u0, h.y1]].map(([u, y]) => M.window.v(at(u, y, -T + 0.03), n, [u / LEAD_M, y / LEAD_M], rgb(0.2, 0.12, 0.85)))
   M.window.quad(...ids)
   // Mullion and transom, the transom a hair thinner so their faces at the crossing are not coplanar.
@@ -435,7 +442,7 @@ function firelog(m, p0, p1, r, tint, sides) {
     for (let i = 0; i < sides; i++) s > 0 ? m.tri(mid, ring[i], ring[(i + 1) % sides]) : m.tri(mid, ring[(i + 1) % sides], ring[i])
   }
 }
-/** The hearth: a stone chimney breast to the roof with a fire in its mouth, a beam for a mantel, a hearthstone (on boards, a clay pad wide of the breast), logs and a pot on a crane. */
+/** The hearth: a stone chimney breast to the roof with a fire in its mouth and a beam for a mantel (under a smoke hole, a low clay fire-box), a hearthstone (on boards, a clay pad wide of the breast), logs and a pot on a crane. */
 function hearthAt(M, K, room, timber) {
   const h = room.hearth, L = { axis: h.axis, at: h.at, ix: h.ix, iz: h.iz }
   const n = inward(L), uax = h.axis === 'x' ? [1, 0, 0] : [0, 0, 1]
@@ -445,14 +452,22 @@ function hearthAt(M, K, room, timber) {
   const top = Math.max(...[-h.w / 2, h.w / 2].map((s) => { const p = pt(L, h.u + s, h.d); return townCeilingAt(room, p.x, p.z) })) + 0.2
   const mouth = { w: 1.1, h: 0.95, back: 0.18 }
   const sUV = (p, nn) => (nn[0] ? [p[2] / STONE_M, p[1] / STONE_M] : nn[1] ? [p[0] / STONE_M, p[2] / STONE_M] : [p[0] / STONE_M, p[1] / STONE_M])
-  // Jambs, the breast over the mouth, the mouth's back and its sooty inside.
-  slab(M.stone, F, [-h.w / 2, 0, 0], [-mouth.w / 2, top, h.d], stone, sUV)
-  slab(M.stone, F, [mouth.w / 2, 0, 0], [h.w / 2, top, h.d], stone, sUV)
-  slab(M.stone, F, [-mouth.w / 2, mouth.h, 0], [mouth.w / 2, top, h.d], stone, sUV)
-  slab(M.stone, F, [-mouth.w / 2, 0, 0], [mouth.w / 2, mouth.h, mouth.back], sootT, sUV)
+  if (h.firebox) {
+    // No stack: a clay box, high at the back and low at the lip, and the smoke finds the thatch.
+    const clay = rgb(0.07, 0.38, 0.42)
+    slab(M.stone, F, [-mouth.w / 2 - 0.12, 0, 0], [mouth.w / 2 + 0.12, 0.55, 0.14], sootT, sUV)
+    for (const s of [-1, 1]) slab(M.stone, F, [s > 0 ? mouth.w / 2 : -mouth.w / 2 - 0.12, 0, 0.14], [s > 0 ? mouth.w / 2 + 0.12 : -mouth.w / 2, 0.45, 0.78], clay, sUV)
+    slab(M.stone, F, [-mouth.w / 2, 0, 0.7], [mouth.w / 2, 0.2, 0.78], clay, sUV)
+  } else {
+    // Jambs, the breast over the mouth, the mouth's back and its sooty inside.
+    slab(M.stone, F, [-h.w / 2, 0, 0], [-mouth.w / 2, top, h.d], stone, sUV)
+    slab(M.stone, F, [mouth.w / 2, 0, 0], [h.w / 2, top, h.d], stone, sUV)
+    slab(M.stone, F, [-mouth.w / 2, mouth.h, 0], [mouth.w / 2, top, h.d], stone, sUV)
+    slab(M.stone, F, [-mouth.w / 2, 0, 0], [mouth.w / 2, mouth.h, mouth.back], sootT, sUV)
+  }
   if (h.pad) slab(M.stone, F, [-h.w / 2 - 0.35, 0, -0.01], [h.w / 2 + 0.35, 0.05, h.d + 0.7], rgb(0.07, 0.38, 0.42), sUV)
   else slab(M.stone, F, [-mouth.w / 2 - 0.25, -0.02, h.d], [mouth.w / 2 + 0.25, 0.04, h.d + 0.45], rgb(0.08, 0.06, 0.4), sUV)
-  hewn(M.grain, K, F, [-h.w / 2 - 0.08, mouth.h, h.d - 0.05], [h.w / 2 + 0.08, mouth.h + 0.2, h.d + 0.1], timber, 0.006)
+  if (!h.firebox) hewn(M.grain, K, F, [-h.w / 2 - 0.08, mouth.h, h.d - 0.05], [h.w / 2 + 0.08, mouth.h + 0.2, h.d + 0.1], timber, 0.006)
   // Firedogs and logs.
   for (const s of [-1, 1]) {
     K.rod(M.grain, put(F, s * 0.25, 0, 0.62), put(F, s * 0.25, 0.22, 0.6), 0.015, 0.012, IRON, { flat: true })

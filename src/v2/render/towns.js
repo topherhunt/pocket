@@ -13,7 +13,7 @@ export const TOWN_BANDS = { near: 60, mid: 140, far: 1500, hysteresis: 4, prebui
 const BUILD_MS = 4
 
 // The distant box's colours. They MULTIPLY the far box's PLASTER texture (linear mean about 0.47, 0.43, 0.34), so each is the detail-1 building's area-weighted linear albedo (texture mean times vertex colour) divided by that mean, not the colour it reads as. A tint picked by eye comes out about twice as bright as the house it swaps for.
-const WALL_TINT = { log: [0.26, 0.25, 0.22], stave: [0.25, 0.23, 0.21], halfTimber: [0.53, 0.53, 0.52], stoneBase: [0.25, 0.24, 0.23], masonry: [0.24, 0.26, 0.26] }
+const WALL_TINT = { log: [0.26, 0.25, 0.22], stave: [0.25, 0.23, 0.21], halfTimber: [0.53, 0.53, 0.52], stoneBase: [0.25, 0.24, 0.23], masonry: [0.24, 0.26, 0.26], woven: [0.85, 0.67, 0.42] }
 // `snow` is a snowed roof's (plan.snowRoof), the SNOW tile's mean over PLASTER's: above 1, which the float instance colour carries.
 const ROOF_TINT = { thatch: [0.36, 0.28, 0.16], shake: [0.24, 0.23, 0.21], slate: [0.17, 0.19, 0.19], pantile: [0.28, 0.17, 0.15], snow: [1.81, 2.08, 2.71] }
 // Lit windows after dark (setGlow): the glass's own luminance times `color` times `night`, so the panes glow and the lead between them stays dark. The texel is sky-blue reflection, which the colour itself would turn green.

@@ -6,7 +6,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 ## Where a fight happens
 
-**In place, in the world, with no scene change.** The creatures face off where they met and you stand behind yours. The move menu is on your wrist, a first try that play may overturn. The ground is the fight's ground: a river bank, a ledge, a thicket, which matters most when you flee.
+**In place, in the world, with no scene change.** The creatures face off where they met and you stand behind yours. The move menu is on your wrist, a first try that play may overturn. The ground is the fight's ground: a river bank, a ledge, a thicket, which matters most when you flee. The staging, the wrist menu's contents, the walk-up-and-kneel Tame and the chase are `src/pocket/field.js` (gate `scripts/check-pocket-field.mjs`), renderer-free, with placeholder distances in its `STAGE`, `KNEEL` and `CHASE`.
 
 ## Who fights
 
@@ -24,7 +24,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 | **Swap** | Recall your creature and send out another from your six |
 | **Item** | Use an item on your creature, or on a wild one (a potion given to a foe raises its Respect, TASKS) |
 | **Hold** | Do nothing. Recovers 20 Stamina and raises the foes' Respect |
-| **Tame** | Kneel and set the Pocket before a worn-down foe whose packmates are gone ([respect.md](respect.md), Taming). Your creatures still act as you picked |
+| **Tame** | Your creatures step aside and Hold; you walk up to a worn-down foe whose packmates are gone, kneel and hold out the Pocket ([respect.md](respect.md), Taming) |
 | **Flee** | Recall every creature and run (below). Your creatures don't act that round |
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
@@ -84,7 +84,7 @@ The same scorer can play your side, which is how fights get simulated for tuning
 
 ## Tuning against the AI
 
-Because the wild scorer plays as well as it cheaply can, how often it picks a move is a fair measure of that move's worth. A headless simulator runs seeded fights across roster matchups with the scorer on both sides and reports, for every move, **how often it was picked out of the rounds it was legal**. A move the AI rarely picks is either weak or misjudged by the scorer: check the effect's scoring rule first, and if that's sound, buff the move. The same report shows dominant moves (picked nearly every time they're legal) and matchups one side always wins.
+Because the wild scorer plays as well as it cheaply can, how often it picks a move is a fair measure of that move's worth. A headless simulator runs seeded fights across roster matchups with the scorer on both sides and reports, for every move, **how often it was picked out of the rounds it was legal**. A move the AI rarely picks is either weak or misjudged by the scorer: check the effect's scoring rule first, and if that's sound, buff the move. The same report shows dominant moves (picked nearly every time they're legal) and matchups one side always wins. The simulator, and the whole-day playthroughs built on it, are in [playtest-sim.md](playtest-sim.md).
 
 ## How a fight ends
 

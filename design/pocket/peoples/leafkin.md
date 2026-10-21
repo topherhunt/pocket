@@ -1,10 +1,10 @@
 # Leafkin
 
-The Hidden, the Song (bible §5). Already in engine as grubby elf-men who grunt, squeak and pant, and squeal and run home (DESIGN §30); **keep the engine look** unless Topher asks to change it. Concept: `../art/peoples/leafkin.jpg`, where they dress in leaves.
+The Hidden, the Song (bible §5). Already in engine (`public/creatures/leafkin.glb`), grunting, squeaking and panting, and squealing and running home (DESIGN §30). **The engine model is the look** (Topher): leaf detritus crossed with an insect, never a pointy-eared elf. `../art/peoples/leafkin.jpg` shows elves and is rejected; the mesh sources are `leafkin-*` in `../art/peoples-mesh/`.
 
 ## Body and scale
 
-About 1 m: large pointed ears, big dark eyes, long fingers and bare, splayed feet, skin the green-grey of lichen and bark. Thin limbs, a pot belly on the old. They read as small at any distance, which is the point: you look down to talk to them.
+About 1 m: a gangly body of twisted bark and twig sinew, long thin knobbly limbs, long twiggy clawed fingers and splayed root-like feet. No ears and no human face: a narrow insect head with a long beak-snout of bark, small mandibles and twig spines on the crown, and two small glowing green eyes. Moss on the shoulders, head and shins, and brown, tan and russet dead leaves layered over the bark like shingles or wing cases. The old go mossier and more stooped. They read as small at any distance, which is the point: you look down to talk to them.
 
 ## Dress
 

@@ -19,7 +19,7 @@ Deliverables 1-5 are design worked through with Topher: propose the options with
 
 ## Done when
 
-A forest fight can be played end to end: encounter, battle, taming or fleeing, Respect changing, and an egg left with a caretaker and hatched.
+A forest fight can be played end to end: encounter, battle, taming or fleeing, Respect changing, and an egg left with a caretaker and hatched. Headless, this plays in `scripts/check-pocket-play.mjs`; playthrough findings are in [../systems/playtest-sim.md](../systems/playtest-sim.md).
 
 ## Depends on
 

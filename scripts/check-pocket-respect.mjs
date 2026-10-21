@@ -13,12 +13,13 @@ const near = (a, b) => Math.abs(a - b) < 1e-9
 
 // HP 51 of 101 is exactly half health on the (hp - 1) / (maxHp - 1) reading.
 check(near(tameChance(50, 51, 101), 0), 'TASKS: 50 Respect at half health never joins')
-check(near(tameChance(100, 1, 101), 1), 'TASKS: 100 Respect at 1 HP always joins')
+check(near(tameChance(100, 1, 101), 0.95), 'Topher: even 100 Respect at 1 HP refuses one time in twenty, since it has its own will')
 check(near(tameChance(100, 51, 101), 0), 'both gates: full Respect at half health never joins')
-check(near(tameChance(75, 26, 101), 0.25), '75 Respect at a quarter health is 25%', `${tameChance(75, 26, 101)}`)
+check(near(tameChance(90, 11, 101), 0.95), 'Topher: 90 Respect under 10% health is 95%', `${tameChance(90, 11, 101)}`)
+check(near(tameChance(70, 31, 101), 0.95 * 0.25), '70 Respect at 30% health is about 24%', `${tameChance(70, 31, 101)}`)
 check(near(tameChance(40, 1, 101), 0), 'under 50 Respect never joins, however worn down')
 check(near(tameChance(75, 1, 101, 25), 0), 'a strider (wildness 25) at 75 Respect has no chance yet')
-check(near(tameChance(100, 1, 101, 25), 0.5), 'a strider at 100 Respect and 1 HP is 50%')
+check(near(tameChance(100, 1, 101, 25), 0.95 * 0.625), 'a strider at 100 Respect and 1 HP is about 59%')
 let threw = false
 try { tameChance(80, 0, 100) } catch { threw = true }
 check(threw, 'taming a spent creature throws: it has already fled')

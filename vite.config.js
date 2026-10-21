@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statS
 import { execFile } from 'node:child_process'
 import { defineConfig, loadEnv } from 'vite'
 import { decodePng } from './src/v2/height/png.js'
+import { SEED } from './src/v2/config.js'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { generateImage, IMAGE_MODELS, requireImageModel } from './tools/characters/openrouter.mjs'
 import { buildViewPrompt } from './tools/characters/sheet-prompt.mjs'
@@ -211,12 +212,16 @@ function worldDoc() {
 
 // --- the overworld's towns and roads, baked (src/v2/layers/world-plan.js) ---
 //
-// `npm run build` writes world/plan.json into dist/ from scripts/bake-world-plan.mjs. The dev server answers the same path from tmp/world-plan/, re-baking (a few seconds, in a child process so the planner code is read fresh) whenever world/layers.json, the heightmap or any file the bake script imports has changed since.
+// `npm run build` writes world/plan.json (the v2 map) and world-v3/plan.json (the island, when npm run bake:v3 has baked it) into dist/ from scripts/bake-world-plan.mjs. The dev server answers the same paths from tmp/world-plan/, re-baking (a few seconds, in a child process so the planner code is read fresh) whenever the world files or any file the bake script imports has changed since.
 const BAKE_SCRIPT = 'scripts/bake-world-plan.mjs'
+const PLANS = [
+  { file: 'world/plan.json', args: [], world: ['public/world/layers.json', 'public/world/height.png', 'public/world/height.json'] },
+  { file: 'world-v3/plan.json', args: ['--island'], world: [`public/world-v3/${SEED}/island.json`] },
+]
 function worldPlan() {
   // The bake's inputs: the world files plus the bake script's relative-import closure.
-  const inputs = (root) => {
-    const files = ['public/world/layers.json', 'public/world/height.png', 'public/world/height.json'].map((f) => resolve(root, f))
+  const inputs = (root, plan) => {
+    const files = plan.world.map((f) => resolve(root, f))
     const todo = [resolve(root, BAKE_SCRIPT)]
     const seen = new Set()
     while (todo.length) {
@@ -227,10 +232,10 @@ function worldPlan() {
     }
     return [...files, ...seen].sort()
   }
-  const bake = (root, out) =>
+  const bake = (root, plan, out) =>
     new Promise((ok, fail) => {
       mkdirSync(dirname(out), { recursive: true })
-      execFile(process.execPath, [resolve(root, BAKE_SCRIPT), out], { cwd: root }, (err, stdout, stderr) => {
+      execFile(process.execPath, [resolve(root, BAKE_SCRIPT), ...plan.args, out], { cwd: root }, (err, stdout, stderr) => {
         if (err) fail(new Error(`${BAKE_SCRIPT} failed: ${stderr || err.message}`))
         else ok(console.log(stdout.trim()))
       })
@@ -240,28 +245,37 @@ function worldPlan() {
     configureServer(server) {
       const root = server.config.root
       const pending = new Map()
-      server.middlewares.use('/world/plan.json', async (req, res) => {
-        try {
-          const stamp = inputs(root).map((f) => `${f}:${statSync(f).mtimeMs}:${statSync(f).size}`).join('|')
-          let h = 0
-          for (let i = 0; i < stamp.length; i++) h = (Math.imul(h, 31) + stamp.charCodeAt(i)) | 0
-          const out = resolve(root, `tmp/world-plan/${(h >>> 0).toString(16)}.json`)
-          if (!existsSync(out)) {
-            if (!pending.has(out)) pending.set(out, bake(root, out).finally(() => pending.delete(out)))
-            await pending.get(out)
+      for (const plan of PLANS) {
+        server.middlewares.use(`/${plan.file}`, async (req, res) => {
+          try {
+            const stamp = [plan.file, ...inputs(root, plan).map((f) => `${f}:${statSync(f).mtimeMs}:${statSync(f).size}`)].join('|')
+            let h = 0
+            for (let i = 0; i < stamp.length; i++) h = (Math.imul(h, 31) + stamp.charCodeAt(i)) | 0
+            const out = resolve(root, `tmp/world-plan/${(h >>> 0).toString(16)}.json`)
+            if (!existsSync(out)) {
+              if (!pending.has(out)) pending.set(out, bake(root, plan, out).finally(() => pending.delete(out)))
+              await pending.get(out)
+            }
+            res.setHeader('content-type', 'application/json')
+            res.end(readFileSync(out))
+          } catch (e) {
+            res.statusCode = 500
+            res.end(String(e?.message ?? e))
           }
-          res.setHeader('content-type', 'application/json')
-          res.end(readFileSync(out))
-        } catch (e) {
-          res.statusCode = 500
-          res.end(String(e?.message ?? e))
-        }
-      })
+        })
+      }
     },
     async generateBundle() {
-      const out = resolve(__dirname, 'tmp/world-plan/build.json')
-      await bake(__dirname, out)
-      this.emitFile({ type: 'asset', fileName: 'world/plan.json', source: readFileSync(out) })
+      for (const plan of PLANS) {
+        const missing = plan.world.find((f) => !existsSync(resolve(__dirname, f)))
+        if (missing) {
+          console.warn(`[world-plan] no ${missing}, so no ${plan.file} in this build; npm run bake:v3 makes it`)
+          continue
+        }
+        const out = resolve(__dirname, `tmp/world-plan/build-${plan.args.length ? 'island' : 'v2'}.json`)
+        await bake(__dirname, plan, out)
+        this.emitFile({ type: 'asset', fileName: plan.file, source: readFileSync(out) })
+      }
     },
   }
 }

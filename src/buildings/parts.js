@@ -466,7 +466,8 @@ export const TINT = {
   moss: [0.55, 0.78, 0.42],
   stone: [1, 1, 1],
   glass: [1, 1, 1],
-  reed: [1.08, 1.0, 0.8], // THATCH stood on end as a wall panel, a shade paler than a roof's
+  reed: [1.08, 1.0, 0.8], // a reed mat, THATCH stood on end
+  weave: [3.4, 2.9, 2.0], // TIMBER_PLANK bleached to a woven panel's pale tan
   hole: [0.05, 0.045, 0.04], // an unglazed opening's dark
   iron: [1, 1, 1],
 }

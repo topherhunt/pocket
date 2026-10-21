@@ -16,6 +16,8 @@ export const FOLD = { perDay: -1, floor: 25 }
 export const ROTATION = { unseenDays: 3, gain: 2 }
 export const BONDED = 90
 export const OBEY = { base: 0.4, certainAt: 50, holdBelow: 15 }
+// Taming: never below 50 Respect or above half health, at its best from 90 Respect and 10% health, and never certain.
+export const TAME = { respectFrom: 50, respectSure: 90, healthBelow: 50, healthSure: 10, best: 0.95 }
 
 const clamp01 = (x) => Math.min(1, Math.max(0, x))
 
@@ -23,13 +25,13 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x))
 export const bound = (r) => Math.min(MAX, Math.max(0, r))
 
 /**
- * The chance a wild creature joins. Health is read as HP above the last point, so 1 HP counts as fully worn down:
- * TASKS sets 100 Respect at 1 HP as certain, which hp / maxHp would put at 98%.
+ * The chance a wild creature joins. Health is read as HP above the last point, so 1 HP counts as fully worn down.
  */
 export function tameChance(respect, hp, maxHp, wildness = 0) {
   if (!(hp >= 1 && hp <= maxHp && maxHp > 1)) throw new Error(`tameChance: hp ${hp} of ${maxHp} (a spent creature has fled)`)
   const h = (100 * (hp - 1)) / (maxHp - 1)
-  return clamp01((respect - wildness - 50) / 50) * clamp01((50 - h) / 50)
+  const r = clamp01((respect - wildness - TAME.respectFrom) / (TAME.respectSure - TAME.respectFrom))
+  return TAME.best * r * clamp01((TAME.healthBelow - h) / (TAME.healthBelow - TAME.healthSure))
 }
 
 export const obeyChance = (respect) => Math.min(1, OBEY.base + ((1 - OBEY.base) * respect) / OBEY.certainAt)
