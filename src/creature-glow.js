@@ -21,7 +21,7 @@ export function applyGlow(object) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uGlowColor;\nuniform float uGlowTime;\nvarying float vGlow;\nvarying vec3 vGlowPos;')
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-          float glowKey = ${glow.warm ? 'smoothstep(0.2, 0.5, diffuseColor.r - diffuseColor.b)' : '1.0'};
+          float glowKey = ${glow.warm ? 'smoothstep(0.45, 0.75, (diffuseColor.r - diffuseColor.b) / max(diffuseColor.r, 0.04))' : '1.0'};
           float flick = 0.7 + 0.18 * sin(uGlowTime * 9.0 + vGlowPos.y * 40.0) + 0.12 * sin(uGlowTime * 23.0 + vGlowPos.x * 31.0 + vGlowPos.z * 17.0);
           totalEmissiveRadiance += uGlowColor * vGlow * glowKey * flick;`)
     }

@@ -8,11 +8,11 @@ import { BIOMES } from './biomes.js'
 import { smoothstep } from '../sim/mathx.js'
 
 // ---------------------------------------------------------------------------
-// Step D -- the island drains. Every basin the jitter left is emptied with a broad rim dish except the deepest handful (basins.js); what still ponds is then read, the kept basins become lakes, the water is routed, and the rivers come off the flow network as polylines for the v2 doc. Three-free and DOM-free like the rest of src/v3: the gate runs it in node.
+// Step D -- the island drains. Every basin the jitter left is filled to under a metre except the deepest handful, which are filled to a lake's depth (basins.js); what still ponds is then read, the kept basins become lakes, the water is routed, and the rivers come off the flow network as polylines for the v2 doc. Three-free and DOM-free like the rest of src/v3: the gate runs it in node.
 //
-// TWO STEPS MOVE THE FIELD AND THEY ONLY EVER LOWER IT: the drain's rim dish and, after the rivers are traced, the desert's washes. Nothing here raises ground, so a texel's height is the one it came in with unless the drain took a rim off it or a wash runs through it. What the drain leaves standing under a metre is left standing -- a puddle the doc does not draw, measured in `stats.puddles` and otherwise untouched. `stats.stranded` is the other thing the drain leaves: water it had counted as a kept lake's that the finished field ponds on its own, below that lake's level, which the lake walk cannot admit either.
+// TWO STEPS MOVE THE FIELD: the drain only ever raises a basin floor, never past its spill, and after the rivers are traced the desert's washes only ever lower. A texel's height is the one it came in with unless the drain filled under it or a wash runs through it. What the drain leaves standing under a metre is left standing -- a puddle the doc does not draw, measured in `stats.puddles` and otherwise untouched. `stats.stranded` is the other thing the drain leaves: water it had counted as a kept lake's that the finished field ponds on its own, below that lake's level, which the lake walk cannot admit either.
 //
-//   1. BASINS. Every enclosed dip more than a metre deep, ranked on depth alone. The deepest BASINS.keep hold their water down to BASINS.keepDepth; the rest are drained by cutting their lowest rim point with a dish half the pond's width across, over and over, each round on the new rim point.
+//   1. BASINS. Every enclosed dip more than a metre deep, ranked on depth alone. The deepest BASINS.keep hold their water down to BASINS.keepDepth; the rest have their wet floor raised through a soft max until under BASINS.pond of water stands. Nothing is cut, so a basin never trails a gouge down the hillside below its rim.
 //   2. CLIFFS. Bands of the steep ground are snapped onto a ladder of benches, standing their slope up into risers (cliffs.js). Off by default (generate.js STEPS), and the one thing in step D that lifts a texel when it is on. It runs before everything else so the lakes, the route and the rivers are all solved on the shape that will be drawn. The field after this is the island's ground.
 //   3. LAKES. The basins the drain kept, grown from their deepest cell to the level the flood now stands them at. A lake has no dam: its shore is wherever the ground meets its level, which is why no two of them are the same shape.
 //   4. ROUTE. Priority flood, D8 steepest descent, accumulation in cells. What ponds outside the lakes is measured on the way past and left where it is.
@@ -33,6 +33,7 @@ export const WASHES = {
   depth: [1.2, 2],    // metres its flat bed lies under the channel, at RIVERS.minCatchment and at `full` times it
   full: 20,
   bank: 0.5,          // rise per metre of run up its banks
+  smooth: 6,          // route cells either side its bed is averaged over
   ease: 40,           // metres over which a wash ending on land (a river past the desert, a lake) eases to nothing, so it ends on that water's ground and not in a pit
 }
 
@@ -130,7 +131,7 @@ export function runHydrology(height, n, cell, ground, seed, cliffs = true) {
   // What ponds outside the drawn lakes, MEASURED AND LEFT WHERE IT IS, in the two kinds it comes in.
   //
   // `puddles` is ordinary ground: the shallow remainder the drain stopped at, under BASINS.pond by its own contract, and a hollow with no water drawn in it is what a dry hollow looks like.
-  // `stranded` is ground the drain marked as a kept lake's own water and the field no longer ponds with that lake -- a lobe a dish cut off from it, standing at its own level a metre or two below the lake's, which the body walk above cannot admit and the doc therefore draws nothing in. It is the same fault as a lake with a bar across one arm: a dish cutting a rim near a kept lake does not know where that lake's waterline is. Measured, not hidden, until that is fixed in the dish.
+  // `stranded` is ground the drain marked as a kept lake's own water and the field no longer ponds with that lake -- a lobe standing at its own level a metre or two below the lake's, which the body walk above cannot admit and the doc therefore draws nothing in. Measured, not hidden.
   let pondCells = 0
   let pondSum = 0
   let pondDeepest = 0
@@ -250,7 +251,7 @@ export function noHydrology(height) {
     lakes: [],
     rivers: [],
     stats: {
-      basins: { basins: 0, kept: 0, bodies: 0, drained: 0, drainedDeepest: 0, drowned: 0, absorbed: 0, lost: 0, perched: 0, ponds: 0, stuck: 0, cuts: 0, roundMean: 0, roundMax: 0, brushMean: 0, brushMax: 0, keptKm2: 0, keptDeepest: 0, cutCells: 0, cutKm2: 0, cutMean: 0, deepest: 0, raised: 0, sweeps: 0, late: 0, left: 0, ms: 0 },
+      basins: { basins: 0, kept: 0, bodies: 0, drained: 0, drainedDeepest: 0, drowned: 0, absorbed: 0, lost: 0, perched: 0, ponds: 0, stuck: 0, fills: 0, roundMean: 0, roundMax: 0, keptKm2: 0, keptDeepest: 0, fillCells: 0, fillKm2: 0, fillMean: 0, deepest: 0, lowered: 0, sweeps: 0, late: 0, left: 0, ms: 0 },
       cliffs: { cells: 0, km2: 0, meanMove: 0, maxMove: 0, ms: 0, byBiome: [] },
       puddles: { cells: 0, km2: 0, mean: 0, deepest: 0 },
       stranded: { cells: 0, km2: 0, deepest: 0 },
@@ -637,7 +638,7 @@ function traceRivers(river, recv, acc, wet, dry, elev, n, cell, half, seed) {
 }
 
 /**
- * Cut the washes into `elev`: each texel within reach of a dry cell takes the section of the NEAREST one -- its flat bed `depth` under that cell, then the bank -- since the lowest over every cell in reach would be a cone off each one downstream. Returns what was cut.
+ * Cut the washes into `elev`: each texel within reach of a dry cell's segment to its receiver takes the section of the NEAREST segment -- a flat bed interpolated along it, then the bank -- since the lowest over every segment in reach would be a cone off each one downstream. The interpolation is not cosmetic: taking each cell's own bed flat cuts a Voronoi plateau per texel, a stair of stripes across any wash on a slope. Returns what was cut.
  */
 function cutWashes(elev, dry, recv, acc, order, sea, wet, n, cell) {
   const size = n * n
@@ -651,8 +652,8 @@ function cutWashes(elev, dry, recv, acc, order, sea, wet, n, cell) {
     const step = r < 0 ? 0 : Math.hypot((c % n) - (r % n), ((c / n) | 0) - ((r / n) | 0)) * cell
     left[c] = r >= 0 && dry[r] ? left[r] + step : r >= 0 && sea[r] ? Infinity : 0
   }
-  const nearD = new Float32Array(size).fill(Infinity)
-  const nearT = new Float32Array(size)
+  const bed = new Float32Array(size)
+  const half = new Float32Array(size)
   let cells = 0
   let depthSum = 0
   for (let c = 0; c < size; c++) {
@@ -661,18 +662,53 @@ function cutWashes(elev, dry, recv, acc, order, sea, wet, n, cell) {
     const ratio = Math.max(1, (acc[c] * cell * cell) / RIVERS.minCatchment)
     const depth = (W.depth[0] + (W.depth[1] - W.depth[0]) * Math.min(1, (ratio - 1) / (W.full - 1))) * smoothstep(0, W.ease, left[c])
     depthSum += depth
-    const w = W.half * RIVERS.halfAtMin * Math.pow(ratio, RIVERS.widthExp)
-    const reach = w + depth / W.bank
+    bed[c] = elev[c] - depth
+    half[c] = W.half * RIVERS.halfAtMin * Math.pow(ratio, RIVERS.widthExp)
+  }
+  // THE BED IS SMOOTHED ALONG THE STEM before it is cut. Off raw ground it is linear between route cells whose heights jitter by a metre or more, so each segment has its own slope and the hillshade reads every one as a band across the wash. The mean runs `smooth` cells up the largest dry donor and down the receivers, then a pass on the flood's order keeps it from rising downstream.
+  const donor = new Int32Array(size).fill(-1)
+  for (let c = 0; c < size; c++) {
+    const r = recv[c]
+    if (dry[c] && r >= 0 && dry[r] && (donor[r] < 0 || acc[c] > acc[donor[r]])) donor[r] = c
+  }
+  const raw = bed.slice()
+  for (let c = 0; c < size; c++) {
+    if (!dry[c]) continue
+    let sum = raw[c]
+    let cnt = 1
+    for (let k = 0, u = donor[c]; k < W.smooth && u >= 0; k++, u = donor[u]) { sum += raw[u]; cnt++ }
+    for (let k = 0, d = recv[c]; k < W.smooth && d >= 0 && dry[d]; k++, d = recv[d]) { sum += raw[d]; cnt++ }
+    bed[c] = sum / cnt
+  }
+  for (let k = 0; k < size; k++) {
+    const c = order[k]
+    if (dry[c] && recv[c] >= 0 && dry[recv[c]]) bed[c] = Math.max(bed[c], bed[recv[c]])
+  }
+  const nearD = new Float32Array(size).fill(Infinity)
+  const nearT = new Float32Array(size)
+  for (let c = 0; c < size; c++) {
+    if (!dry[c]) continue
+    const r = recv[c]
     const ci = c % n
     const cj = (c / n) | 0
+    // A wash's last segment runs onto its receiver's ground, cut as deep as `c` only where that is the sea (the waterline clamp below holds the coast).
+    const ri = r < 0 ? ci : r % n
+    const rj = r < 0 ? cj : (r / n) | 0
+    const bedR = r < 0 ? bed[c] : dry[r] ? bed[r] : elev[r] - (sea[r] ? elev[c] - bed[c] : 0)
+    const wR = r >= 0 && dry[r] ? half[r] : half[c]
+    const dx = ri - ci
+    const dz = rj - cj
+    const len2 = dx * dx + dz * dz
+    const reach = Math.max(half[c], wR) + Math.max(elev[c] - bed[c], 0) / W.bank + cell
     const R = Math.ceil(reach / cell)
-    for (let j = Math.max(0, cj - R); j <= Math.min(n - 1, cj + R); j++) {
-      for (let i = Math.max(0, ci - R); i <= Math.min(n - 1, ci + R); i++) {
+    for (let j = Math.max(0, Math.min(cj, rj) - R); j <= Math.min(n - 1, Math.max(cj, rj) + R); j++) {
+      for (let i = Math.max(0, Math.min(ci, ri) - R); i <= Math.min(n - 1, Math.max(ci, ri) + R); i++) {
         const t = j * n + i
-        const d = Math.hypot(i - ci, j - cj) * cell
+        const u = len2 ? Math.min(1, Math.max(0, ((i - ci) * dx + (j - cj) * dz) / len2)) : 0
+        const d = Math.hypot(i - ci - u * dx, j - cj - u * dz) * cell
         if (d > reach || d >= nearD[t] || sea[t] || wet[t]) continue
         nearD[t] = d
-        nearT[t] = elev[c] - depth + W.bank * Math.max(0, d - w)
+        nearT[t] = bed[c] + (bedR - bed[c]) * u + W.bank * Math.max(0, d - (half[c] + (wR - half[c]) * u))
       }
     }
   }

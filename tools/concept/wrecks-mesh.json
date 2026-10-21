@@ -1,0 +1,38 @@
+{
+  "style": "Photorealistic, weathered and hand-made, in true muted natural colour with dense fine surface detail: tarred grain, cracks, worn edges, wet dark timber and salt stains. Built by hand with a charming ramshackle lean: every line slightly crooked, every part a little uneven. A single object, alone, centred and photographed whole in a seamless neutral light-grey studio cyclorama where floor and background are one continuous flat grey. It rests on the floor with its underside flat on the ground, seen three-quarters from the side and slightly above eye level, the whole object visible with a clear margin of empty background on all sides. It is one closed solid object with every part attached. Soft even shadowless light, sharp focus across the whole subject. Nothing else in frame: no scenery, no water, no other objects, no text.",
+  "aspect": "16:9",
+  "model": "black-forest-labs/flux-3-image",
+  "images": [
+    {
+      "id": "hull-bow",
+      "prompt": "The forward half of a 24 m wooden sailing ship's hull, 12 m long, lying on its side with its curved planked hull side down on the floor, its deck standing upright and facing the viewer. Overlapping tarred planks, a tall raked stem post and bowsprit stump at one end, a carved horned sea-serpent figurehead under the bowsprit, a deck rail and a square hatch. The other end is a ragged break of splintered plank ends and snapped frames, 4 m deep and 5 m wide."
+    },
+    {
+      "id": "hull-stern",
+      "prompt": "The after half of a 24 m wooden sailing ship's hull, 12 m long, lying on its side with its curved planked hull side down on the floor, its deck standing upright and facing the viewer. Overlapping tarred planks, a raised sterncastle with a row of small square windows across a carved transom, a heavy wooden rudder hung on iron straps, a deck rail and a ship's wheel. The other end is a ragged break of splintered plank ends and snapped frames, 4 m deep and 5 m wide."
+    },
+    {
+      "id": "mast-broken",
+      "prompt": "A 14 m wooden ship's mast lying flat along the floor, snapped at one end into long jagged splinters, a round fighting top platform near the other end, iron bands along its length and thick tarred rope shrouds wrapped tight around it in coils."
+    },
+    {
+      "id": "yard-sail",
+      "prompt": "A 9 m wooden yard spar lying flat along the floor with a torn heavy canvas sail lashed along its whole length in thick wet rolled folds, ragged brown sailcloth edges and rope ties every half metre."
+    },
+    {
+      "id": "sailcloth-heap",
+      "aspect": "4:3",
+      "prompt": "A 3 m wide low heap of wet heavy brown canvas sailcloth lying on the floor in thick sodden folds, a coil of tarred rope tangled through it and one corner with an iron grommet."
+    },
+    {
+      "id": "plank-debris",
+      "aspect": "4:3",
+      "prompt": "A 2.5 m long low pile of broken ship's planks and a splintered square deck hatch cover lying flat on the floor, tarred timber with bent iron nails and ragged snapped ends."
+    },
+    {
+      "id": "sea-chest",
+      "aspect": "4:3",
+      "prompt": "A 0.9 m long wooden sea chest with a domed lid, dark iron corner bands, a heavy iron hasp and padlock and two rope handles, its timber dark and salt-stained."
+    }
+  ]
+}

@@ -8,8 +8,8 @@
 
 ## Deliverables, in order
 
-1. **Event log:** act, place, time, witnesses. Deterministic, so any client recomputes any settlement's standing from the same log (netplay).
-2. **Arrival rule:** an event reaches a settlement once distance ÷ walking speed has passed, along that people's social ties. Define the ties (settlements of one people, plus trade links).
+1. **Event log:** act, place, time, witnesses. Deterministic, so any client recomputes any settlement's standing from the same log (netplay). **Done:** [../systems/trust.md](../systems/trust.md); `src/pocket/trust.js`, gate `scripts/check-pocket-trust.mjs`. The relay doesn't carry events yet (Topher's call).
+2. **Arrival rule:** an event reaches a settlement once distance ÷ walking speed has passed, along that people's social ties. Define the ties (settlements of one people, plus trade links). **Done** (same files): 5 m per world minute; trade ties proposed. Waits on world-map siting the nonhuman settlements to run on the island.
 3. **Weights:** a table of acts × peoples (sealing, fire in a hall, Venom in a glade, rescue, theft), plus the element honours and hates from §3.
 4. **Standing → treatment:** prices, welcome, who'll talk; sponsors gate leaders.
 5. **Languages:** a glyph script and hue per people; a lexicon tagged Basic, Advanced, Fluent; phrasebooks; learning by exposure (proposal: 5); in-place reveal with no reflow.
@@ -25,4 +25,4 @@ Quests, combat-taming (caretakers), peoples (what NPCs say and do).
 
 ## Open questions
 
-- Do witnesses have to survive? (A witness you drive off before they get home is a quest in itself.)
+None outside [../systems/trust.md](../systems/trust.md). Witnesses always get home (Topher, 2026-10-21).

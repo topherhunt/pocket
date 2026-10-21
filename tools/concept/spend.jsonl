@@ -776,3 +776,11 @@
 {"at":"2026-10-21T10:11:32.924Z","manifest":"nests-mesh","id":"insect","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-21T10:19:24.971Z","manifest":"nests-mesh","id":"aquatic","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-21T10:31:27.264Z","manifest":"mesh-sources","id":"paddlebill","model":"black-forest-labs/flux-3-image-klein","cost":0.009}
+{"at":"2026-10-21T16:02:11.725Z","manifest":"mesh-sources","id":"cinderbog","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T16:24:42.415Z","manifest":"wrecks-mesh","id":"hull-bow","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T16:24:43.441Z","manifest":"wrecks-mesh","id":"yard-sail","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T16:24:46.980Z","manifest":"wrecks-mesh","id":"mast-broken","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T16:24:50.833Z","manifest":"wrecks-mesh","id":"hull-stern","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T16:25:05.137Z","manifest":"wrecks-mesh","id":"sailcloth-heap","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T16:25:09.584Z","manifest":"wrecks-mesh","id":"plank-debris","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-21T16:25:12.146Z","manifest":"wrecks-mesh","id":"sea-chest","model":"black-forest-labs/flux-3-image","cost":0.048}

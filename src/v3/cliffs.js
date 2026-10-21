@@ -19,7 +19,7 @@ import { BIOMES } from './biomes.js'
 //
 //   THE PHASE. One ladder over the whole island would put every shelf on the same rungs and read as a contour map. A second, slower noise offsets the ladder by up to a step, so two massifs a kilometre apart bench at different heights.
 //
-//   WHERE IT RUNS. After the drain and before the lakes (hydrology.js). After, because the drain's dishes are broad and shallow and would grind a scarp back into a slope; before, because everything downstream of it re-reads the ground -- the lakes are fitted, and the route and the rivers are solved, on the shape that will actually be drawn. What it does not get is a second drain: this pass only ever lifts, so a shelf that dams a hollow the drain emptied leaves it dammed, one of the reasons the pass is off by default. Nothing here knows about rivers or lakes because at this point there are none.
+//   WHERE IT RUNS. After the drain and before the lakes (hydrology.js). After, because the drain's fill would bury a scarp's foot; before, because everything downstream of it re-reads the ground -- the lakes are fitted, and the route and the rivers are solved, on the shape that will actually be drawn. What it does not get is a second drain: this pass only ever lifts, so a shelf that dams a new hollow leaves it dammed, one of the reasons the pass is off by default. Nothing here knows about rivers or lakes because at this point there are none.
 //
 // Heights are metres. Three-free and DOM-free like the rest of src/v3.
 // ---------------------------------------------------------------------------

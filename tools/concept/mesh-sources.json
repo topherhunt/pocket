@@ -181,7 +181,7 @@
     },
     {
       "id": "cinderbog",
-      "prompt": "A 2 m black newt whose back is a crust of dark peat split by wide, brilliant orange-yellow glowing cracks like cooling lava, the glow bright and saturated against the black, its skin wet and glossy.",
+      "prompt": "A 2 m black newt whose back, flanks and tail are a crust of a few large dark peat plates separated by broad bands of brilliant orange-yellow molten lava, each band as wide as a finger, the orange covering about half of its back, flat matte colour with no reflections, belly black.",
       "model": "black-forest-labs/flux-3-image"
     },
     {

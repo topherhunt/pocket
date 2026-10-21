@@ -249,7 +249,7 @@ function seat(geometries) {
 
 /**
  * The swamp's fish rack: two lashed A-frames, a crooked pole resting in their
- * crotches, and fish hung by the tail on cords of several lengths.
+ * crotches, and fish hung nose down on cords of several lengths.
  */
 function netRack(fish, seed = 7) {
   const rand = mulberry32(seed)
@@ -282,7 +282,7 @@ function netRack(fish, seed = 7) {
     const top = atX(bar, x)
     const cord = 0.1 + rand() * 0.4
     const kind = rand() < 0.3 ? 'pike' : 'bass'
-    return { top: top.setY(top.y - barR * 0.7), cord, kind, scale: kind === 'pike' ? 0.65 + rand() * 0.25 : 1.5 + rand() * 0.7, spin: rand() * Math.PI * 2, tilt: (rand() - 0.5) * 0.4 }
+    return { top: top.setY(top.y - barR * 0.7), cord, kind, scale: kind === 'pike' ? 0.65 + rand() * 0.25 : 1.5 + rand() * 0.7, spin: rand() * Math.PI * 2 }
   })
 
   return seat([0, 1].map((t) => {
@@ -295,8 +295,11 @@ function netRack(fish, seed = 7) {
     }
     tube(m, bar, barRs, sides, WOOD)
     for (const h of hangs) {
-      // Cords hang plumb; only the fish below them sits crooked.
-      const end = h.top.clone().add(v3(0, -h.cord, 0))
+      // The cord runs plumb into the fish's middle; `cord` is the gap above its tail.
+      const [fine] = fish[h.kind]
+      fine.computeBoundingBox()
+      const half = (h.scale * (fine.boundingBox.max.z - fine.boundingBox.min.z)) / 2
+      const end = h.top.clone().add(v3(0, -h.cord - half, 0))
       tube(m, [h.top, end], [0.012, 0.012], 3, ROPE, { vSpan: 1, cap: false })
       hang(m, fish[h.kind][t], h.kind === 'pike' ? PIKE : BASS, end, h)
     }
@@ -304,17 +307,16 @@ function netRack(fish, seed = 7) {
   }))
 }
 
-/** A fish hung by the tail from `end`, nose down (the shipped fish's nose is at -z). */
-function hang(m, geo, cell, end, { scale, spin, tilt }) {
+/** A fish centred on `centre`, nose straight down (the shipped fish's nose is at -z), turned only about the vertical. */
+function hang(m, geo, cell, centre, { scale, spin }) {
   geo.computeBoundingBox()
-  const tail = geo.boundingBox.max.z
+  const mid = geo.boundingBox.getCenter(new THREE.Vector3())
   const mat = new THREE.Matrix4()
-    .makeTranslation(end.x, end.y, end.z)
-    .multiply(new THREE.Matrix4().makeRotationZ(tilt))
+    .makeTranslation(centre.x, centre.y, centre.z)
     .multiply(new THREE.Matrix4().makeRotationY(spin))
     .multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))
     .multiply(new THREE.Matrix4().makeScale(scale, scale, scale))
-    .multiply(new THREE.Matrix4().makeTranslation(0, 0, -tail))
+    .multiply(new THREE.Matrix4().makeTranslation(-mid.x, -mid.y, -mid.z))
   const g = geo.clone().applyMatrix4(mat)
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv
   const base = m.pos.length / 3

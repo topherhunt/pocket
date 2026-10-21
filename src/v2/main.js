@@ -13,12 +13,15 @@ import { BIOMES as ISLAND_BIOMES } from '../v3/biomes.js'
 import { BiomeQuery } from '../v3/query.js'
 import { CoastDistance } from '../v3/coast.js'
 import { CavernQuery } from '../v3/caverns.js'
+import { planIslandCorruption } from '../pocket/corruption.js'
+import { GooLook } from './render/corruption.js'
 import { Layers } from './layers/layers.js'
 import { townsOccupyAt } from './layers/towns.js'
 import { fieldSpots } from './layers/trades.js'
 import { applyWorldPlan, loadWorldPlan, planWorld, unpackWorldPlan, worldPlanKey } from './layers/world-plan.js'
 import { Towns, WINDOW_GLOW } from './render/towns.js'
 import { TownProps } from './render/town-props.js'
+import { Wrecks } from './render/wrecks.js'
 import { TOWNSFOLK, Townsfolk } from './render/townsfolk.js'
 import { WILD, WildStriders } from './render/wild-striders.js'
 import { Journeys } from './render/journeys.js'
@@ -816,6 +819,10 @@ const probe = new SkyProbe()
 // of the bank for everything the horizon map cannot hold. See water.js.
 const worldProbe = new WorldProbe()
 const water = new Water(scene, { sky, lighting, probe, world: worldProbe })
+// The corruption's goo, on the ground and plants (lighting.patch's `goo`) and the water; a clean map off the island.
+const gooLook = new GooLook()
+gooLook.patchWater(water.material)
+window.v2goo = gooLook // console: `v2goo.recede(zone, progress)`
 // Both under the sky's clouds, by reference: the cloud that hides the sun hides the stars and the curtain behind it.
 const stars = new Stars(scene, { seed: SEED, pixelRatio: renderer.getPixelRatio(), clouds: sky.uniforms })
 const aurora = new SkyAurora(scene, { renderer, seed: SEED, clouds: sky.uniforms })
@@ -3246,6 +3253,7 @@ let townPlan = null
 let towns = null
 // The barrels, wells and stalls about the towns (render/town-props.js); null in a room.
 let townProps = null
+let wrecks = null
 let townsfolk = null
 // The unsaddled striders of the open overworld, and her ride on one (render/wild-striders.js); null in a village.
 let wildStriders = null
@@ -3587,7 +3595,7 @@ function buildGrass(style, cx, cz, opts = {}) {
   // The cache key carries the style: the two materials compile DIFFERENT
   // programs (one billboards, one tiles), and a shared key would hand the second
   // one the first one's.
-  lighting.patch(grass.material, { mode: 'vertex', cacheKey: `v2-grass-${style}` })
+  lighting.patch(grass.material, { mode: 'vertex', cacheKey: `v2-grass-${style}`, goo: gooLook.shader('stain') })
   grass.syncSnowLine(layers)
   grass.buildBudgetMs = 0
   grass.place(cx, cz)
@@ -3628,6 +3636,8 @@ let roomHeightmap = null
 // On the island: openBaked's `{ result, key, readTile }` plus the TileStore attached to the island's heightmap, which outlives a terrain, and the island's `biomes` (BiomeQuery) and `coast` (CoastDistance); and the pager feeding that store and the terrain's workers, one per terrain.
 let islandBake = null
 let pager = null
+// The island's corruption zones (src/pocket/corruption.js), planned once from SEED.
+let corruption = null
 // THE DISC THIS ROOM IS INSIDE, or null for the open world. A village's
 // heightmap is one 128 m tile repeated across the whole 8 km map
 // (rooms/village.js buildHeightmap), so a scatter left to its own draw radius
@@ -3888,6 +3898,7 @@ function disposeRoom() {
   if (conversations) { conversations.dispose(); conversations = null }
   if (towns) { towns.dispose(); towns = null }
   if (townProps) { townProps.dispose(); townProps = null }
+  if (wrecks) { wrecks.dispose(); wrecks = null; window.v2wrecks = null }
   if (townsfolk) { townsfolk.dispose(); townsfolk = null; townHearths = null }
   if (wildStriders) { wildStriders.dispose(); wildStriders = null }
   if (signposts) { signposts.dispose(); signposts = null }
@@ -4654,6 +4665,12 @@ async function buildRoom(room, at) {
       caveSites = siteCaves(mouths, townPlan, room.island ? new CavernQuery(islandBake.biomes, islandBake.coast) : null)
     }
   }
+  if (room.island && corruption === null) {
+    const t0 = performance.now()
+    corruption = planIslandCorruption({ seed, biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, coast: islandBake.coast, field: height, layers, towns: townPlan.towns, opening: room.spawn, half: WORLD_HALF })
+    console.log(`[v2] corruption: ${corruption.zones.length} zones planned in ${(performance.now() - t0).toFixed(0)} ms`)
+  }
+  gooLook.setPlan(room.island ? corruption : null)
   const bands = height.bands
   console.log(
     `[v2] ${room.id} ${heightmap.width}x${heightmap.height} texels, ${heightmap.texelSize.toFixed(2)} m/texel, ` +
@@ -4684,6 +4701,7 @@ async function buildRoom(room, at) {
     // The variant compiles different source and three keys its program cache on
     // this string alone, so the key names which one is in hand.
     cacheKey: 'v2-terrain-shadow-axis',
+    goo: gooLook.shader('ground'),
     // terrain-material.js has carried this varying since v1's surface grain was
     // written and v2 shares the material, so reusing it saves declaring a second
     // varying holding the same value.
@@ -4758,7 +4776,7 @@ async function buildRoom(room, at) {
   // trees see does not change when the rocks are switched off.
   await bootStep('rocks')
   rocks = new Rocks(scene, height, waterSurfaces, layers, propTextures, { seed, ground: terrain, hollows: room.hollows, bank, bounds, keepOut: townPlan ? (x, z, r) => townsOccupyAt(townPlan.towns, x, z, r) || layers.clefts.occupiesAt(x, z, r) : null })
-  lighting.patch(rocks.material, { mode: 'vertex', cacheKey: 'v2-rock' })
+  lighting.patch(rocks.material, { mode: 'vertex', cacheKey: 'v2-rock', goo: gooLook.shader('stain') })
   rocks.syncBands(layers)
   rocks.place(spawn.x, spawn.z)
   const rs = rocks.stats
@@ -4778,7 +4796,7 @@ async function buildRoom(room, at) {
   // set into the peaks with the shipped egg in half of them. Ahead of the trees,
   // which keep out of them, and the ferns, which grow thick in them.
   if (!room.village) {
-    roosts = new Roosts(scene, height, waterSurfaces, layers, { seed, rocks, egg: await loadEggBank(), textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }) })
+    roosts = new Roosts(scene, height, waterSurfaces, layers, { seed, rocks, egg: await loadEggBank(), textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), ground: terrain })
     roosts.place(spawn.x, spawn.z)
     console.log(`[v2] roosts ${roosts.stats.placed} with ${roosts.stats.eggs} eggs in ${roosts.placeMs.toFixed(1)} ms`)
     window.v2roosts = roosts
@@ -4803,13 +4821,13 @@ async function buildRoom(room, at) {
   window.v2cards = litterCards // console: `v2cards.stats`
   window.v2treeFacing = (k) => { cardFacing.value = k } // console: tree cards' sun-facing, 0 flat to 1 CARD_NORMAL
   window.v2treeMeshGain = (g) => { treeMeshGain.value = g } // console: LOD0/LOD1 tree albedo
-  lighting.patch(litterCards.material, { mode: 'vertex', cacheKey: 'v2-litter-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' } })
+  lighting.patch(litterCards.material, { mode: 'vertex', cacheKey: 'v2-litter-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' }, goo: gooLook.shader('stain') })
   deadwood = new Deadwood(scene, height, waterSurfaces, layers, { seed, bank: await banks.deadwood, biome, bounds, cards: litterCards })
   // ONE KEY FOR EVERY GENERATED PROP, here and at the bones and roosts: their
   // materials differ by map alone (render/gen-props.js keys the program on its
   // card flags), so one program serves every mesh variant and each call is a
   // material switch, not a program switch.
-  for (const m of deadwood.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
+  for (const m of deadwood.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop', goo: gooLook.shader('stain') })
   deadwood.place(spawn.x, spawn.z)
   wildfire = new Wildfire(scene, flammablesNear)
   window.v2wildfire = wildfire
@@ -4871,6 +4889,13 @@ async function buildRoom(room, at) {
     townProps.update(spawn.x, spawn.z)
     window.v2townprops = townProps // console: `v2townprops.stats`
   }
+  // The opening wreck on the plan's opening cove (bible §7).
+  if (room.island) {
+    wrecks = await Wrecks.create(scene, { spawn: room.spawn, field: height, layers })
+    for (const m of wrecks.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
+    wrecks.update(spawn.x, spawn.z)
+    window.v2wrecks = wrecks // console: `v2wrecks.stats`, `v2wrecks.anchors`, `v2wrecks.loot`
+  }
   if (roadPlan) {
     await bootStep('roads')
     const patch = (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey })
@@ -4930,13 +4955,13 @@ async function buildRoom(room, at) {
   // on it, and these two materials compile DIFFERENT shader source -- the tree
   // material's uBillboardLayers is four long, the ferns' is one -- so sharing a
   // key would hand one of them the other's program.
-  lighting.patch(trees.material, { mode: 'vertex', cacheKey: 'v2-tree-bb', liftAlbedo: TREE_LIFT })
+  lighting.patch(trees.material, { mode: 'vertex', cacheKey: 'v2-tree-bb', liftAlbedo: TREE_LIFT, goo: gooLook.shader('stain') })
   // So a tree and the ground it stands on cross the snow line together.
   trees.syncSnowLine(layers)
   trees.place(spawn.x, spawn.z)
   // Loose sticks under the trees; a village lays none (render/sticks.js).
   sticks = new Sticks(scene, height, waterSurfaces, (await loadInteriorTextures()).grain, { seed, none: !!room.village, trees })
-  for (const m of sticks.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-sticks' })
+  for (const m of sticks.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-sticks', goo: gooLook.shader('stain') })
   sticks.place(spawn.x, spawn.z)
   window.v2sticks = sticks
   const ts = trees.stats
@@ -4969,6 +4994,7 @@ async function buildRoom(room, at) {
   if (bridges) walk.addStone(bridges)
   if (palisades) walk.addStone(palisades)
   if (boulders) walk.addStone(boulders)
+  if (wrecks) walk.addStone(wrecks)
   // And the shell: its wall stops her and its roof stops her flight, but for the door (render/shell.js).
   if (shell) walk.addStone(shell)
   if (lamps) walk.addStone(lamps)
@@ -5008,7 +5034,7 @@ async function buildRoom(room, at) {
   await bootStep('ferns')
   // The village's own ferns come in as plants: the ones leaning on a wall, and the ones seated on a roof, which carry their own y.
   ferns = new Ferns(scene, height, waterSurfaces, layers, propTextures, { seed, rocks, bounds, cards: litterCards, plants: room.village ? [...roomSpec.decor.ferns, ...roofPlants] : [], nests: roosts })
-  lighting.patch(ferns.material, { mode: 'vertex', cacheKey: 'v2-prop-bb' })
+  lighting.patch(ferns.material, { mode: 'vertex', cacheKey: 'v2-prop-bb', goo: gooLook.shader('stain') })
   ferns.syncSnowLine(layers)
   ferns.place(spawn.x, spawn.z)
   const fs = ferns.stats
@@ -5073,7 +5099,7 @@ async function buildRoom(room, at) {
   // See render/litter.js.
   await bootStep('litter')
   litter = new Litter(scene, height, waterSurfaces, layers, propTextures, { seed, ground: terrain, rocks, bounds })
-  lighting.patch(litter.material, { mode: 'vertex', cacheKey: 'v2-litter' })
+  lighting.patch(litter.material, { mode: 'vertex', cacheKey: 'v2-litter', goo: gooLook.shader('stain') })
   litter.place(spawn.x, spawn.z)
   // Reachable from the console so the layer's cost can be measured on its own:
   // the panel's litter toggle also freezes mushrooms and deadwood.
@@ -5102,7 +5128,7 @@ async function buildRoom(room, at) {
   // exist so a mushroom she carried in stays hers.
   mushrooms = new Mushrooms(scene, height, waterSurfaces, layers, propTextures, [trees, rocks], { seed, none: !!room.village, bounds, cards: litterCards })
   // Its own cacheKey: three keys its program cache on this string, and this material's flags differ from the ferns'.
-  lighting.patch(mushrooms.material, { mode: 'vertex', cacheKey: 'v2-mushroom-bb' })
+  lighting.patch(mushrooms.material, { mode: 'vertex', cacheKey: 'v2-mushroom-bb', goo: gooLook.shader('stain') })
   // So a clump and the ground it stands on cross the snow line together, and so
   // that nothing sprouts above the line -- same contract as the trees and ferns.
   mushrooms.syncSnowLine(layers)
@@ -8078,6 +8104,7 @@ function tick() {
   // wrapped clock would step the whole meadow every 17 minutes. Unwrapped
   // seconds instead, and the bed is the only thing reading them.
   if (grass && grass.style === 'blades') grass.material.userData.uniforms.uTime.value = now / 1000
+  gooLook.update(now / 1000)
 
   player.headPosition(headTmp)
   setHeadEye(headTmp.x, headTmp.y, headTmp.z)
@@ -8250,6 +8277,7 @@ function stepOverworld(dt, now) {
     towns.setGlow(lampNight(), (now / 1000) % 1024)
     if (townProps) townProps.update(headTmp.x, headTmp.z)
   }
+  if (wrecks) wrecks.update(headTmp.x, headTmp.z)
   spikes.lap('towns')
   if (signposts) signposts.update(headTmp)
   spikes.lap('signposts')

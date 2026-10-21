@@ -84,8 +84,8 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
       - Each biome has 3-6 corruption zones. To clear a zone, you need to first enter it with sufficiently strong creatures to face its unpredictable corrupted ones, explore/fight your way to the center, fight the Guardian who is tasked with guarding that corruption-seed, then take the seed and place it in the Vault at the top center of the island.
     - Final goal: Tame all 150 creature types. The more you tame, the more regions of the Vault you open up, with access to detailed lore about the island and creatures. Taming all creature types from a specific biome unlocks the vault region for that biome; taming all 150 unlocks the central archive.
 - Things to address:
-  - The terrain got way uglier. Tune canyon cliffs etc, maybe even just restore terrain to how it was at v3. Get terrain looking & feeling good.
-    - Shorelines should be mostly flat-ish beaches, less often steep cliffs.
+  - Fix terrain.
+    - Less massive mountains along most coasts.
   - Then re-evaluate how the road path placement goes. How many ladders & stair-carves are needed? There shouldn't be that many.
   - Tune the procedural buildings per biome. Thatch huts in jungle & swamp prob needs a new better texture. Plaster wood-frame walls aren't appropriate there. Windows should glow at night.
 

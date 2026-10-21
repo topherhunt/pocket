@@ -140,10 +140,9 @@ snow line ${R.doc.snow.base.toFixed(0)} m
 
 <h2>step C -- biomes (${s.biomes.polygons} polygons, ${s.biomes.vertices} vertices, ${(s.biomes.agree * 100).toFixed(1)}% agree)</h2>${biomes}
 
-<h2>step D -- hydrology</h2>basins    ${ba.drained} of ${ba.basins} drained in ${ba.ms} ms, the ${ba.kept} deepest kept (${ba.keptKm2.toFixed(2)} km2, ${ba.keptDeepest.toFixed(0)} m deepest, ${ba.lost} emptied by a neighbour's dish), ${ba.stuck} stuck
-rim cuts  ${ba.cuts} over ${ba.roundMean.toFixed(1)} rounds mean (${ba.roundMax} the most), dish ${ba.brushMean.toFixed(0)} m mean / ${ba.brushMax.toFixed(0)} m widest
-drain     ${ba.cutMean.toFixed(1)} m mean over ${ba.cutKm2.toFixed(2)} km2, deepest ${ba.deepest.toFixed(0)} m, ${ba.raised} texels raised
-sweeps    ${ba.sweeps}, re-draining ${ba.late} dips the dishes dug, ${ba.left.toFixed(2)} m still standing at the last
+<h2>step D -- hydrology</h2>basins    ${ba.drained} of ${ba.basins} filled in ${ba.ms} ms, the ${ba.kept} deepest kept (${ba.keptKm2.toFixed(2)} km2, ${ba.keptDeepest.toFixed(0)} m deepest, ${ba.lost} lost), ${ba.stuck} stuck
+fill      ${ba.fillMean.toFixed(1)} m mean over ${ba.fillKm2.toFixed(2)} km2, deepest ${ba.deepest.toFixed(0)} m, ${ba.lowered} texels lowered
+sweeps    ${ba.sweeps}, re-filling ${ba.late} dips, ${ba.left.toFixed(2)} m still standing at the last
           ${ba.ponds} ponds solved, ${ba.drowned} cut through to the sea, ${ba.absorbed} swallowed by a kept lake, ${ba.drainedDeepest.toFixed(1)} m left in the wettest drained
 cliffs    ${hs.cliffs.km2.toFixed(2)} km2 tabled in ${hs.cliffs.ms} ms, ${hs.cliffs.meanMove.toFixed(1)} m mean lift, ${hs.cliffs.maxMove.toFixed(0)} m the most
           banded, of which the sparse ladder moves about a third: ${hs.cliffs.byBiome.filter((b) => b.cells).map((b) => `${b.id} ${(b.share * 100).toFixed(0)}% of ${b.steep}`).join('   ')}

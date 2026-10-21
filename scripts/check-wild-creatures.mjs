@@ -129,10 +129,18 @@ const tame = apex.find(([b]) => b === 'forest')[1].filter((g) => Math.min(g.at.c
 check(tame.length === 0, 'no forest apex within 100 m of a road, the coast or a village', tame.slice(0, 5).join(', '))
 
 const mean = (gs) => { const ls = gs.flatMap((g) => g.members.map((m) => m.level)); return ls.reduce((a, b) => a + b, 0) / ls.length }
+// Standard error of `mean` over groups (members of one group share its roll, so the group is the sample).
+const stderr = (gs) => {
+  const ms = gs.map((g) => mean([g])), mu = ms.reduce((a, b) => a + b, 0) / ms.length
+  return Math.sqrt(ms.reduce((a, m) => a + (m - mu) ** 2, 0) / (ms.length - 1) / ms.length)
+}
+// Neighbouring bands may tie within two standard errors; the ends must not.
+const rising = (xs, err) => xs.every((x, k) => k === 0 || x > xs[k - 1] - 2 * Math.hypot(err[k], err[k - 1])) && xs.at(-1) > xs[0] + 2 * Math.hypot(err.at(-1), err[0])
 const BANDS = [[0, 75], [75, 200], [200, Infinity]]
 for (const b of SURFACE) {
-  const ms = BANDS.map(([lo, hi]) => mean(surface.filter((g) => g.at.biome === b && g.at.roadM >= lo && g.at.roadM < hi)))
-  check(ms.every((m, k) => k === 0 || m > ms[k - 1]), `${b}: mean level rises away from roads`, ms.map((m) => m.toFixed(1)).join(' < '))
+  const gs = BANDS.map(([lo, hi]) => surface.filter((g) => g.at.biome === b && g.at.roadM >= lo && g.at.roadM < hi))
+  const ms = gs.map(mean)
+  check(rising(ms, gs.map(stderr)), `${b}: mean level rises away from roads`, ms.map((m) => m.toFixed(1)).join(' < '))
 }
 const byTier = [1, 2, 3, 4].map((t) => mean(surface.filter((g) => BIOME_TIER[g.at.biome] === t)))
 check(byTier.every((m, k) => k === 0 || m > byTier[k - 1]), 'mean level rises with biome tier', byTier.map((m) => m.toFixed(1)).join(' < '))
@@ -161,7 +169,8 @@ check(nests.every((g) => !g.nest.guarded || (g.members[0].x === g.nest.x && g.me
 const open = nests.filter((g) => !g.at.cave && !HABITATS[g.family].nest.every((x) => WATER.includes(x)) && !(site(g.nest.x, g.nest.z).tuck >= SPAWN.tucked))
 check(open.length === 0, 'a nest on land is tucked in, never out in the open', open.slice(0, 5).map((g) => `${g.family} at ${g.nest.x | 0},${g.nest.z | 0}`).join(', '))
 const nestTiers = TIER_ORDER.map((t) => nests.filter((g) => g.nest.tier === t))
-check(nestTiers.every((ns, k) => k === 0 || ns.length < nestTiers[k - 1].length), 'the higher the tier, the rarer the nest', nestTiers.map((ns) => ns.length).join(' > '))
+// Counts, falling: negated so `rising` reads them, with Poisson error.
+check(rising(nestTiers.map((ns) => -ns.length), nestTiers.map((ns) => Math.sqrt(ns.length))), 'the higher the tier, the rarer the nest', nestTiers.map((ns) => ns.length).join(' > '))
 const share = (ns, f) => ns.filter(f).length / ns.length
 check(nestTiers.every((ns, k) => ns.length < 20 || Math.abs(share(ns, (g) => g.nest.guarded) - SPAWN.guarded[k]) < 0.1), 'and the likelier a parent sits on it',
   nestTiers.map((ns) => share(ns, (g) => g.nest.guarded).toFixed(2)).join(' < '))

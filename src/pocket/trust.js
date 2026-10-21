@@ -1,0 +1,143 @@
+// The trust event log, design/pocket/systems/trust.md, as data and pure functions. scripts/check-pocket-trust.mjs holds them to the doc.
+//
+// Everything here is a determinism contract (netplay): the same events, in any arrival order, give every client the same
+// standing. So times are integer world minutes, positions integer metres, and nothing reads Map or insertion order.
+
+/** What a player can be seen doing. `subject` per act is in trust.md, Acts. */
+export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say'])
+
+/** News travels at one pace for every people: metres per world minute (one real second). */
+export const SPEED = 5
+
+/** Which peoples trade with which: news crosses between peoples only here (proposal). Ties are symmetric. */
+export const TRADES = { leafkin: ['humans'], mirefolk: ['humans'], bonewardens: ['humans'], windsworn: [], rememberers: [], humans: [] }
+
+const NAME = /^[0-9a-z][0-9a-z_-]{0,31}$/
+
+export const eventId = (e) => `${e.actor}.${e.seq}`
+
+/** Log order: time, then actor, then the actor's own count. Never arrival order, which differs per client. */
+export function compare(a, b) {
+  return a.t - b.t || (a.actor < b.actor ? -1 : a.actor > b.actor ? 1 : 0) || a.seq - b.seq
+}
+
+/** Throws unless `e` is a well-formed event; returns it with its witnesses in canonical order. */
+export function check(e) {
+  const bad = (why) => { throw new Error(`trust event ${e.actor}.${e.seq}: ${why}`) }
+  if (!NAME.test(e.actor)) bad(`actor ${e.actor}`)
+  if (!Number.isInteger(e.seq) || e.seq < 0) bad(`seq ${e.seq}`)
+  if (!ACTS.has(e.act)) bad(`act ${e.act}`)
+  if (!Number.isInteger(e.t) || e.t < 0) bad(`t ${e.t} is not a whole world minute`)
+  if (!Number.isInteger(e.x) || !Number.isInteger(e.z)) bad(`place ${e.x}, ${e.z} is not whole metres`)
+  if (e.place !== null && !NAME.test(e.place)) bad(`place ${e.place}`)
+  if (e.subject !== null && typeof e.subject !== 'string') bad(`subject ${e.subject}`)
+  const seen = new Set()
+  for (const w of e.witnesses) {
+    if (!NAME.test(w.npc) || !NAME.test(w.home)) bad(`witness ${w.npc} of ${w.home}`)
+    if (seen.has(w.npc)) bad(`witness ${w.npc} twice`)
+    seen.add(w.npc)
+  }
+  return { ...e, witnesses: [...e.witnesses].sort((a, b) => (a.npc < b.npc ? -1 : 1)) }
+}
+
+/** An empty log: every event by id, and the same events in log order. */
+export const createLog = () => ({ byId: new Map(), events: [] })
+
+/**
+ * Adds events, from this client or a peer, in any order and any number of times. An id already held with a different
+ * payload throws: an actor's seq is never reused.
+ */
+export function merge(log, events) {
+  for (const raw of events) {
+    const e = check(raw)
+    const id = eventId(e)
+    const had = log.byId.get(id)
+    if (had) {
+      if (JSON.stringify(encode(had)) !== JSON.stringify(encode(e))) throw new Error(`trust event ${id} arrived twice, differently`)
+      continue
+    }
+    log.byId.set(id, e)
+    let i = log.events.length
+    while (i > 0 && compare(log.events[i - 1], e) > 0) i--
+    log.events.splice(i, 0, e)
+  }
+  return log
+}
+
+/** The wire and save form: [actor, seq, act, t, x, z, place, subject, npc, home, npc, home, ...]. */
+export function encode(e) {
+  const out = [e.actor, e.seq, e.act, e.t, e.x, e.z, e.place, e.subject]
+  for (const w of e.witnesses) out.push(w.npc, w.home)
+  return out
+}
+
+export function decode(a) {
+  if (!Array.isArray(a) || a.length < 8 || a.length % 2) throw new Error(`trust event: bad tuple ${JSON.stringify(a)}`)
+  const [actor, seq, act, t, x, z, place, subject] = a
+  const witnesses = []
+  for (let i = 8; i < a.length; i += 2) witnesses.push({ npc: a[i], home: a[i + 1] })
+  return check({ actor, seq, act, t, x, z, place, subject, witnesses })
+}
+
+// Math.sqrt, not Math.hypot: hypot is approximated differently per engine, sqrt is exactly rounded everywhere.
+const walk = (ax, az, bx, bz) => Math.ceil(Math.sqrt((ax - bx) ** 2 + (az - bz) ** 2) / SPEED)
+
+/**
+ * The social ties between settlements, built once per world: every two settlements of one people, and each settlement
+ * of a trading people to the nearest settlement of each people it trades with. `minutes[a][b]` is the walk from a to b
+ * along ties, Infinity where no ties connect them. `places` maps settlement id to { people, x, z }.
+ */
+export function network(places, trades = TRADES) {
+  const ids = Object.keys(places).sort()
+  const n = ids.length
+  const index = new Map(ids.map((id, i) => [id, i]))
+  const m = ids.map((a, i) => ids.map((b, j) => (i === j ? 0 : Infinity)))
+  const tie = (i, j) => {
+    const p = places[ids[i]], q = places[ids[j]]
+    m[i][j] = m[j][i] = walk(p.x, p.z, q.x, q.z)
+  }
+  for (let i = 0; i < n; i++) {
+    const p = places[ids[i]]
+    if (!(p.people in trades)) throw new Error(`trust: settlement ${ids[i]} of unknown people ${p.people}`)
+    for (let j = i + 1; j < n; j++) if (places[ids[j]].people === p.people) tie(i, j)
+    for (const other of trades[p.people]) {
+      let best = -1, near = Infinity
+      for (let j = 0; j < n; j++) {
+        const q = places[ids[j]]
+        if (q.people !== other) continue
+        const d = walk(p.x, p.z, q.x, q.z)
+        if (d < near) { best = j; near = d }
+      }
+      if (best >= 0) tie(i, best)
+    }
+  }
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m[i][k] + m[k][j] < m[i][j]) m[i][j] = m[i][k] + m[k][j]
+  return { places, index, minutes: m }
+}
+
+/**
+ * The world minute news of `e` first reaches settlement `id`, or Infinity. Each witness walks it home, and from there
+ * it spreads along ties; the earliest route counts, and the news counts once however many carry it.
+ */
+export function arrival(e, id, net) {
+  const to = net.index.get(id)
+  if (to === undefined) throw new Error(`trust: unknown settlement ${id}`)
+  let best = Infinity
+  for (const w of e.witnesses) {
+    const from = net.index.get(w.home)
+    if (from === undefined) throw new Error(`trust: witness ${w.npc} lives at unknown settlement ${w.home}`)
+    const home = net.places[w.home]
+    best = Math.min(best, e.t + walk(e.x, e.z, home.x, home.z) + net.minutes[from][to])
+  }
+  return best
+}
+
+/** The events settlement `id` has heard of by world minute `now`, in log order. */
+export const heard = (log, id, now, net) => log.events.filter((e) => arrival(e, id, net) <= now)
+
+/** A settlement's standing at `now`: `start` plus `weigh(event, settlement)` over everything it has heard. */
+export function standing(log, id, now, net, weigh, start = 0) {
+  let s = start
+  for (const e of heard(log, id, now, net)) s += weigh(e, net.places[id])
+  return s
+}

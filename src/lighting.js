@@ -869,7 +869,7 @@ export class WorldLighting {
    * to read "no difference" on a headset. variantKey() rides in the same key
    * for the same reason: this file's own two axes are three programs.
    */
-  patch(material, { mode, cacheKey, worldPosVarying = null, caustics = mode === 'fragment', liftAlbedo = null, hearths = false }) {
+  patch(material, { mode, cacheKey, worldPosVarying = null, caustics = mode === 'fragment', liftAlbedo = null, hearths = false, goo = null }) {
     if (mode !== 'fragment' && mode !== 'vertex') throw new Error(`patch: bad mode ${mode}`)
     // The baked glow rides a per-vertex `hearth` attribute only the terrain carries.
     if (hearths && mode !== 'vertex') throw new Error('patch: hearths needs vertex mode')
@@ -903,6 +903,14 @@ export class WorldLighting {
       if (!self.enabled) return
       Object.assign(shader.uniforms, self.uniforms)
       if (liftU) shader.uniforms.uLiftAlbedo = liftU
+      // The corruption's goo (v2/render/corruption.js GooLook.shader), opted into by the ground and the plants, never by creatures or hands.
+      if (goo) {
+        Object.assign(shader.uniforms, goo.uniforms)
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${goo.vertexDecl}`)
+        shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${goo.fragmentDecl}`)
+        if (!shader.fragmentShader.includes('#include <emissivemap_fragment>')) throw new Error(`patch: ${cacheKey} has no emissivemap_fragment for the goo`)
+        shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${goo.fragment(worldPosVarying)}`)
+      }
 
       // The horizon axis, spelled out once for both stages: with no maps the
       // two lookups ARE the constant 1.0, so they are folded in as one and
@@ -960,6 +968,7 @@ export class WorldLighting {
             ${caustics ? 'vWlBed = wlWorld;' : ''}
             ${lamps ? 'vWlLamp = wlLamp( wlWorld );' : ''}
             vWlTorch = wlTorch( wlWorld );
+            ${goo ? goo.vertex('wlWorld') : ''}
             ${hearths ? HEARTH_GLSL : ''}`
           )
         shader.fragmentShader = shader.fragmentShader
@@ -984,7 +993,7 @@ export class WorldLighting {
     }
 
     const prevKey = material.customProgramCacheKey
-    material.customProgramCacheKey = () => `${cacheKey}|${self.variantKey()}|${prevKey.call(material)}`
+    material.customProgramCacheKey = () => `${cacheKey}|${goo ? goo.key : ''}|${self.variantKey()}|${prevKey.call(material)}`
     return material
   }
 
