@@ -55,6 +55,8 @@ Danger rises along three axes, which the player can learn to read:
 2. **Distance from the coast, roads and villages.** The coast and the roads are the safe threads; the wild between them is more dangerous.
 3. **Depth.** Underground is a tier harder than the surface above it. The deepest caverns, under the massif, are the hardest place in the game.
 
+Every tier is found in every biome, so any creature can be found and tamed: hatchlings live even in the hardest places. Where danger is higher, the hatchlings there are higher-level, and they're mixed in with higher-tier creatures (Topher, 2026-10-21).
+
 The shipwreck lands on the windward forest coast.
 
 ## For the engine

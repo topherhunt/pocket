@@ -1,6 +1,8 @@
 {
   "id": "cinderhound",
   "plan": "quadruped",
+  "faceYaw": -15,
+  "extraHeads": [{ "chain": ["AltNeck", "AltNeck2", "AltHead"], "faceYaw": -75 }],
   "joints": [
     {
       "name": "Hips",

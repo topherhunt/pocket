@@ -41,6 +41,7 @@ Run from `tools/creatures/`. Every Blender call takes one of three machine-wide 
   arms:  [{ id, side: 1, chain: [...], mirror: "<right id>", neutral?: { <arm handle>: radians } }],
   gloss?: 0 | 0.5 | 1,                                 -- else tools/creatures/gloss.json
   faceYaw?: degrees,                                   -- + toward -z; straightens a head baked turned in the mesh
+  extraHeads?: [{ chain, faceYaw? }],                  -- a second head's neck chain; takes every head pose with the main one
   styles?: { <clip>: "<style>" | "<plan>/<style>" },   -- plays <plan>/<clip>-<style>.json instead of <clip>
   rigid?: [{ bone, min: [x,y,z], max: [x,y,z], soft }], -- canonical box bound 100% to bone, blended over soft metres
   clips: ["idle", "walk", "wyvern/fly", ...],

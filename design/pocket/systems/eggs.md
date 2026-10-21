@@ -70,7 +70,7 @@ A keeper who reads the egg tells you what it is and what it needs. The peoples s
 
 ## Hatching
 
-An egg hatches after it has sat with its keeper long enough, by the tier of its family's first form: hatchling 1 in-game day, common 2, seasoned 3, formidable 4, apex 7. The outcome is fixed when you leave the egg (seeded by the caretaker and the egg) and found when you come back.
+An egg hatches after it has sat with its keeper long enough, by the tier of its family's first form: hatchling 1 in-game day, common 2, seasoned 3, formidable 4, apex 7. The outcome is fixed when you leave the egg (seeded by the caretaker and the egg) and found when you come back. Queued, not decided: human towns' message boxes ([../maybe-ideas.md](../maybe-ideas.md)) would let a human keeper write to you about the egg and say when it hatches.
 
 - **It hatches as its family's first form**, at the foot of that tier's band ([evolution.md](evolution.md)): a hatchling at level 1.
 - **It comes to you at 50 Respect** ([respect.md](respect.md)), the highest start in the game: raised away from the wild, it obeys you from its first fight, and bonded evolution at 90 is still earned.

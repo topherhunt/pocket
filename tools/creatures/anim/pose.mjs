@@ -55,7 +55,7 @@
  */
 
 import { add, dot, loadSkeleton, qAxisAngle, qMul, qRotate, scale, sub } from './skeleton.mjs'
-import { armsOf, bend, contactOf, faceForward, limbSetup, pairsOf, poser, seed, solveLimb } from './gait.mjs'
+import { armsOf, bend, bendHeads, contactOf, faceForward, headsOf, limbSetup, pairsOf, poser, seed, solveLimb } from './gait.mjs'
 import { ARM_HANDLES, poseArm } from './arm.mjs'
 
 const ZERO = { lift: 0, fore: 0, lat: 0, pitch: 0, yaw: 0, roll: 0, curl: 0 }
@@ -98,11 +98,11 @@ export function poseClip(rigFile, map, rawSpec) {
   const limits = spec.limits ?? {}
   const legs = map.legs.map((l) => limbSetup(skel, l, byName))
   const spine = named(map.spine)
-  const head = named(map.head)
+  const heads = headsOf(map, named)
   const tail = named(map.tail)
   const wings = pairsOf(map, 'wings', named)
   const arms = armsOf(map, skel, byName, named)
-  const driven = [...spine, ...head, ...tail, ...legs.flatMap((l) => l.chain),
+  const driven = [...spine, ...heads.flatMap((h) => h.chain), ...tail, ...legs.flatMap((l) => l.chain),
     ...wings.flatMap((w) => w.chain), ...arms.plain.flatMap((a) => a.chain),
     ...arms.jointed.flatMap((a) => a.chain)]
   // The whole body turns about the hips, not about the root joint: Tripo puts a
@@ -161,10 +161,10 @@ export function poseClip(rigFile, map, rawSpec) {
     bend(pose, spine, lat, at(t, 'spine', 'pitch'))
     bend(pose, spine, up, at(t, 'spine', 'yaw'))
     bend(pose, spine, fwd, at(t, 'spine', 'roll'))
-    faceForward(pose, head, up, map)
-    bend(pose, head, lat, at(t, 'head', 'pitch'))
-    bend(pose, head, up, at(t, 'head', 'yaw'))
-    bend(pose, head, fwd, at(t, 'head', 'roll'))
+    faceForward(pose, heads, up)
+    bendHeads(pose, heads, lat, at(t, 'head', 'pitch'))
+    bendHeads(pose, heads, up, at(t, 'head', 'yaw'))
+    bendHeads(pose, heads, fwd, at(t, 'head', 'roll'))
     bend(pose, tail, lat, at(t, 'tail', 'pitch') + at(t, 'tail', 'curl'))
     bend(pose, tail, up, at(t, 'tail', 'yaw'))
     // Mirrored pairs: one number opens or sweeps both, the map's `side` negating

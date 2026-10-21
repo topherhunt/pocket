@@ -176,6 +176,25 @@ $('.qa-copy').onclick = async () => {
     ta.remove()
     if (!ok) throw new Error('copy failed')
   }
-  $('.qa-toast').textContent = `copied ${Object.keys(comments).length} comments`
+  toast(`copied ${Object.keys(comments).length} comments`)
+}
+
+// Clears every stored comment, including rows a ?ids= filter hides.
+$('.qa-clear').onclick = () => {
+  const n = Object.keys(comments).length
+  if (!n || !confirm(`Clear all ${n} comments? Copy them first if you still need them.`)) return
+  for (const id of Object.keys(comments)) delete comments[id]
+  localStorage.removeItem(COMMENTS_KEY)
+  for (const row of rows) {
+    row.el.querySelector('textarea').value = ''
+    row.el.classList.remove('commented')
+  }
+  applyFilter()
+  updateCount()
+  toast(`cleared ${n} comments`)
+}
+
+function toast(text) {
+  $('.qa-toast').textContent = text
   setTimeout(() => { $('.qa-toast').textContent = '' }, 2500)
 }

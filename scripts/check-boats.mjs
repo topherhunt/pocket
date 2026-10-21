@@ -13,7 +13,7 @@
 
 import * as THREE from 'three'
 import { LitterCards } from '../src/v2/render/litter-cards.js'
-import { DRAFT, Rowboats, inLoop, loopArea, rowboatsBankFrom, sliceLoops, soleAt } from '../src/v2/render/rowboats.js'
+import { DRAFT, MAX_MOORED, Rowboats, inLoop, loopArea, rowboatsBankFrom, sliceLoops, soleAt } from '../src/v2/render/rowboats.js'
 import { Boats, MAX_LIVE } from '../src/v2/boats.js'
 import { GEN_PROPS_DIR, readShippedAsset } from './lib/gen-prop-node.mjs'
 import path from 'node:path'
@@ -179,6 +179,51 @@ const firstBoat = (r) => {
   check(home !== undefined && home.n === 0, 'and the tile it was rolled in stays empty', `taken ${r.taken.size}`)
   r.update(mx, LEVEL + 1.6, mz)
   check(b.id >= 0 && Math.abs(r.instZ[b.id] - mz) < 1e-3, 'and walking back finds it moored where it was left')
+  r.dispose()
+}
+{
+  console.log('\nevery boat she passes can be taken and moored, and the oldest moorings go home')
+  const r = new Rowboats(new THREE.Scene(), world.field, world.water, { seed: 11, radius: 1200, bank: shippedBank(), cards: new LitterCards(4096) })
+  r.place(0, 0)
+  // Flown along the coast, taking each boat passed live and mooring it where it lay.
+  const passed = []
+  let first = null
+  let threw = null
+  try {
+    for (let z = 0; passed.length < MAX_MOORED * 3 && z < 20000; z += 500) {
+      r.update(0, LEVEL + 1.6, z)
+      for (const b of [...r.seated.values()]) {
+        if (r.taken.has(b.origin) || passed.length >= MAX_MOORED * 3) continue
+        first ??= { origin: b.origin, x: b.x, z: b.z }
+        passed.push(b)
+        r.setLive(b)
+        r.moor(b, b.x, b.y, b.z, b.yaw)
+      }
+    }
+  } catch (err) {
+    threw = err
+  }
+  check(passed.length === MAX_MOORED * 3 && threw === null && r.taken.size <= MAX_MOORED, `${passed.length} boats taken and moored in turn`, threw ? threw.message : `taken ${r.taken.size}`)
+  check(!r.taken.has(first.origin) && r.byOrigin(first.origin) === null, 'the first is no longer a mooring')
+  r.update(first.x, LEVEL + 1.6, first.z + 3000)
+  r.update(first.x, LEVEL + 1.6, first.z)
+  const home = r.byOrigin(first.origin)
+  check(home !== null && home.x === first.x && home.z === first.z, 'and its tile rolls it again where it was rolled')
+
+  // Rowed one after another into the same spot: more than a tile seats.
+  const pile = [...r.seated.values()].filter((b) => !r.taken.has(b.origin)).slice(0, 6)
+  const at = pile[0]
+  threw = null
+  try {
+    for (const b of pile) {
+      r.setLive(b)
+      r.moor(b, at.x, at.y, at.z, b.yaw)
+    }
+  } catch (err) {
+    threw = err
+  }
+  const tile = r.tiles.get(r._posKey(at.x, at.z))
+  check(pile.length === 6 && threw === null && tile.n <= 4, `${pile.length} boats moored in one tile`, threw ? threw.message : `${tile.n} seated there`)
   r.dispose()
 }
 

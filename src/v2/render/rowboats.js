@@ -107,11 +107,12 @@ const FLOOR_LIFT = 0.004
 const SOLE_SHARE = 0.55
 const SOLE_CELL = 0.02
 const PAD_SHARE = 1.08
-// A tile seats its own roll and up to this many boats moored in it after a
-// row; the pool grows by MAX_MOORED for the moored ones since a mooring can
-// stand in any tile.
+// A tile seats its own roll and the boats moored in it after a row, up to
+// TILE_SEATS; the pool grows by MAX_MOORED for the moored ones since a
+// mooring can stand in any tile. Past either cap the oldest mooring goes home
+// (`_sendHome`): its record is dropped and its tile rolls it afresh.
 const TILE_SEATS = 4
-const MAX_MOORED = 8
+export const MAX_MOORED = 8
 
 // Mixed into the world seed so this layer does not draw the bones' positions.
 const SEED_SALT = 0xb0a7
@@ -530,9 +531,10 @@ export class Rowboats {
     // tintV, id, live }: `origin` the key of the tile whose roll it is, `id`
     // its instance here or -1 while live or not resident.
     this.tiles = new Map()
-    // origin key -> record, for every boat that has ever been live: its tile
-    // no longer seats its roll, and the record is seated by the tile it lies
-    // in through `moorings` (position tile key -> records) when not live.
+    // origin key -> record, for every boat live or moored, oldest mooring
+    // first: its tile no longer seats its roll, and the record is seated by
+    // the tile it lies in through `moorings` (position tile key -> records)
+    // when not live.
     this.taken = new Map()
     this.moorings = new Map()
     // origin key -> record, for every boat drawn here now.
@@ -779,13 +781,7 @@ export class Rowboats {
       const tile = this._tileHolding(boat)
       this._unseat(tile, boat)
     }
-    const pk = this._posKey(boat.x, boat.z)
-    const moored = this.moorings.get(pk)
-    if (moored) {
-      const k = moored.indexOf(boat)
-      if (k >= 0) moored.splice(k, 1)
-      if (!moored.length) this.moorings.delete(pk)
-    }
+    this._unmoor(boat)
     this.taken.set(boat.origin, boat)
     boat.live = true
   }
@@ -793,7 +789,6 @@ export class Rowboats {
   /** Take a live boat back where boats.js left it, and draw it there if the tile is resident. */
   moor(boat, x, y, z, yaw) {
     if (!boat.live) throw new Error('Rowboats: moor on a boat that is not live')
-    if (this.taken.size > MAX_MOORED) throw new Error(`Rowboats: ${this.taken.size} boats taken; MAX_MOORED is ${MAX_MOORED}`)
     boat.x = x
     boat.y = y
     boat.z = z
@@ -802,9 +797,42 @@ export class Rowboats {
     const pk = this._posKey(x, z)
     let moored = this.moorings.get(pk)
     if (!moored) this.moorings.set(pk, (moored = []))
+    // One seat in the tile stays its own roll's.
+    if (moored.length >= TILE_SEATS - 1) this._sendHome(moored[0])
     moored.push(boat)
+    this.taken.delete(boat.origin)
+    this.taken.set(boat.origin, boat)
+    while (this.taken.size > MAX_MOORED) this._sendHome(this._oldestMooring(boat))
     const tile = this.tiles.get(pk)
     if (tile) this._seat(tile, boat)
+  }
+
+  /** The oldest mooring other than `keep`, one not drawn now if there is one, so it leaves out of sight. */
+  _oldestMooring(keep) {
+    let drawn = null
+    for (const b of this.taken.values()) {
+      if (b.live || b === keep) continue
+      if (b.id < 0) return b
+      drawn ??= b
+    }
+    if (drawn === null) throw new Error(`Rowboats: ${this.taken.size} boats taken and none to send home`)
+    return drawn
+  }
+
+  /** Forget a mooring: undrawn, and its tile of origin rolls it again on its next growth. */
+  _sendHome(boat) {
+    if (boat.id >= 0) this._unseat(this._tileHolding(boat), boat)
+    this._unmoor(boat)
+    this.taken.delete(boat.origin)
+  }
+
+  _unmoor(boat) {
+    const pk = this._posKey(boat.x, boat.z)
+    const moored = this.moorings.get(pk)
+    if (!moored) return
+    const k = moored.indexOf(boat)
+    if (k >= 0) moored.splice(k, 1)
+    if (!moored.length) this.moorings.delete(pk)
   }
 
   _posKey(x, z) {

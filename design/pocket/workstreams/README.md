@@ -29,6 +29,7 @@ Every session follows these on top of `CLAUDE.md` and `AGENTS.md`:
 | Flora | [flora.md](flora.md) | Yes: species list and mesh-source images | `../art/flora/` |
 | Town props | [props.md](props.md) | Yes: prop list and mesh-source images | `../art/architecture/village-*` |
 | Peoples and NPCs | [peoples.md](peoples.md) | Yes: humans first | `../art/peoples/` |
+| Wildlife | [wildlife.md](wildlife.md) | Yes: forest habitats first | -- |
 | Combat and taming | [combat-taming.md](combat-taming.md) | Yes: rules doc first, worked through with Topher | -- |
 | Quests | [quests.md](quests.md) | Yes: building blocks; the opening once its parts land | -- |
 | Architecture | [architecture.md](architecture.md) | Yes: the forest coast village first | `../art/architecture/` |

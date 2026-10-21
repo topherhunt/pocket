@@ -463,6 +463,7 @@ export function rigMap(rig) {
     ...(rig.wings?.length ? { wings: rig.wings.map(({ id, side, chain }) => ({ id, side, chain })) } : {}),
     ...(rig.arms?.length ? { arms: rig.arms.map(({ mirror, ...a }) => a) } : {}),
     ...(rig.faceYaw ? { faceYaw: rig.faceYaw } : {}),
+    ...(rig.extraHeads ? { extraHeads: rig.extraHeads } : {}),
     ...(rig.styles ? { styles: rig.styles } : {}),
     clips: rig.clips ?? [],
     ...(rig.clipTweaks ? { clipTweaks: rig.clipTweaks } : {}),

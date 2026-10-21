@@ -196,9 +196,11 @@ installLogShip()
 // is the same world with the §18 authoring tools over it: the corner panel, the
 // handles and the Tab-armed tools, none of which the plain route constructs.
 const EDITOR_MODE = new URLSearchParams(location.search).has('editor')
-// `?world=island` boots the overworld on the baked v3 island (design/pocket/workstreams/world-map.md deliverable 3) with its own save; the old map stays the default.
-const ISLAND = new URLSearchParams(location.search).get('world') === 'island'
-if (ISLAND && EDITOR_MODE) throw new Error('?editor authors the old map; it does not run on ?world=island')
+// The overworld is the baked v3 island (public/world-v3/, gitignored: `npm run bake:v3`). `?world=old` boots the old map, with its own save; `?editor` authors the old map and implies it.
+const WORLD = new URLSearchParams(location.search).get('world')
+if (WORLD !== null && WORLD !== 'island' && WORLD !== 'old') throw new Error(`?world=${WORLD}: the worlds are 'island' (the default) and 'old'`)
+if (WORLD === 'island' && EDITOR_MODE) throw new Error('?editor authors the old map; it does not run on ?world=island')
+const ISLAND = WORLD !== 'old' && !EDITOR_MODE
 
 // ---------------------------------------------------------------------------
 // The /v2 route (DESIGN.md §18): the imported world, walkable, with the
@@ -3623,7 +3625,7 @@ const herScale = () => effects.size
 // What buildVillage answered for the room she is in: its layers document, its spawn, its exit mouth, its clearing and its huts; null in the overworld.
 let roomSpec = null
 let roomHeightmap = null
-// On ?world=island: openBaked's `{ result, key, readTile }` plus the TileStore attached to the island's heightmap, which outlives a terrain, and the island's `biomes` (BiomeQuery) and `coast` (CoastDistance); and the pager feeding that store and the terrain's workers, one per terrain.
+// On the island: openBaked's `{ result, key, readTile }` plus the TileStore attached to the island's heightmap, which outlives a terrain, and the island's `biomes` (BiomeQuery) and `coast` (CoastDistance); and the pager feeding that store and the terrain's workers, one per terrain.
 let islandBake = null
 let pager = null
 // THE DISC THIS ROOM IS INSIDE, or null for the open world. A village's
@@ -4552,7 +4554,7 @@ async function buildRoom(room, at) {
     if (overworld === null) baked = loadWorldPlan(room.plan)
     if (islandBake === null) {
       const b = await openBaked({ seed, tune: null, get: (url) => fetch(url), log: (line) => console.log(`[v2] ${line}`) })
-      if (b === null) throw new Error('?world=island: no island bake for this build under world-v3/; run npm run bake:v3')
+      if (b === null) throw new Error('the island: no island bake for this build under world-v3/; run npm run bake:v3')
       const r = b.result
       islandBake = { ...b, tiles: new TileStore({ cell: r.fineCell }), biomes: new BiomeQuery(r.ground, r.n, r.cell), coast: CoastDistance.fromMask(r.coast) }
     }
@@ -4636,7 +4638,7 @@ async function buildRoom(room, at) {
         if (room.island) room.spawn = spawn
       } else if (room.island) {
         // Laying it needs every fine tile and the coast and biome queries, which a client does not hold.
-        throw new Error(`?world=island: ${file === null ? `no ${room.plan}` : `${room.plan} was baked against another island`}; the dev server and npm run build bake it from npm run bake:v3's island`)
+        throw new Error(`the island: ${file === null ? `no ${room.plan}` : `${room.plan} was baked against another island`}; the dev server and npm run build bake it from npm run bake:v3's island`)
       } else {
         console.warn(`[v2] ${file === null ? `no ${room.plan}` : `${room.plan} was baked against another document or relief`}; laying the towns and roads live`)
         ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan } = planWorld({ heightmap, ground: (x, z) => heightmap.sample(x, z), field: height, surface: (x, z) => height.heightAt(x, z), layers, seed, spawn: room.spawn }))

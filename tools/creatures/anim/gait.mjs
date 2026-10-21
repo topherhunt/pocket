@@ -368,9 +368,22 @@ export function bend(pose, chain, axis, total) {
  * rig's `faceYaw` (degrees, + toward the creature's left) swings the neck back.
  * Applied before any other head turn, so pitch then lowers a straight neck.
  */
-export function faceForward(pose, head, up, map) {
-  bend(pose, head, up, ((map.faceYaw ?? 0) * Math.PI) / 180)
+export function faceForward(pose, heads, up) {
+  for (const h of heads) bend(pose, h.chain, up, h.yaw)
 }
+
+/**
+ * The main head chain plus the map's `extraHeads` (a second head on its own neck),
+ * each with its faceYaw in radians. Every head takes the same pitch, yaw and roll.
+ */
+export function headsOf(map, named) {
+  const rad = (deg) => ((deg ?? 0) * Math.PI) / 180
+  return [{ chain: named(map.head), yaw: rad(map.faceYaw) },
+    ...(map.extraHeads ?? []).map((h) => ({ chain: named(h.chain), yaw: rad(h.faceYaw) }))]
+}
+
+/** `bend` on every head chain at once. */
+export const bendHeads = (pose, heads, axis, total) => heads.forEach((h) => bend(pose, h.chain, axis, total))
 
 /**
  * Give every joint a clip drives an entry for this frame, even one the frame
@@ -489,11 +502,11 @@ export function solveClip(rigFile, map, rawSpec) {
     phase: spec.phases?.[l.id] ?? 0,
   }))
   const spine = named(map.spine)
-  const head = named(map.head)
+  const heads = headsOf(map, named)
   const tail = named(map.tail)
   const wings = pairsOf(map, 'wings', named)
   const arms = armsOf(map, skel, byName, named)
-  const driven = [...spine, ...head, ...tail, ...legs.flatMap((l) => l.chain),
+  const driven = [...spine, ...heads.flatMap((h) => h.chain), ...tail, ...legs.flatMap((l) => l.chain),
     ...wings.flatMap((w) => w.chain), ...arms.plain.flatMap((a) => a.chain),
     ...arms.jointed.flatMap((a) => a.chain)]
   // A jointed arm swings in step with the opposite leg, which is the same as
@@ -533,8 +546,8 @@ export function solveClip(rigFile, map, rawSpec) {
       })
     }
     bend(pose, spine, lat, spec.spinePitch)
-    faceForward(pose, head, up, map)
-    bend(pose, head, lat, spec.headPitch)
+    faceForward(pose, heads, up)
+    bendHeads(pose, heads, lat, spec.headPitch)
     bend(pose, tail, lat, spec.tailPitch)
     wave(spine, spec.spineYaw, up, 1, spec.spineLag)
     wave(spine, spec.spineRoll, fwd, 2, 0.3)
@@ -542,8 +555,10 @@ export function solveClip(rigFile, map, rawSpec) {
     wave(spine, spec.spineFlex, lat, 1, 0.25, spec.spineFlexPhase)
     wave(tail, spec.tailSway, up, 1, spec.tailLag, Math.PI)
     wave(tail, spec.tailLift, lat, 2, 0.6)
-    wave(head, spec.headBob, lat, 2, 0.5)
-    wave(head, spec.headYaw, up, 1, 0.5, spec.headYawPhase)
+    for (const h of heads) {
+      wave(h.chain, spec.headBob, lat, 2, 0.5)
+      wave(h.chain, spec.headYaw, up, 1, 0.5, spec.headYawPhase)
+    }
 
     // Wings beat about the body's forward axis, so the two have to turn
     // opposite ways to both go down; the twist that pitches the leading edge is

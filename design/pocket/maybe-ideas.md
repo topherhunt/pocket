@@ -6,11 +6,11 @@
 
 Ideas Topher wants in the game, waiting to be worked into the bible and the briefs. Each says where it would land.
 
-- **Message boxes.** Every town has a message box, at the inn or at a trading post. People you've met elsewhere write to you there, and every box shows the same mail, so it doesn't matter which town you check from. You find out only by going to a box and looking, so checking every day or so becomes a habit. Uses:
-  - An egg's caretaker writes now and then, and tells you when it hatches. Today `systems/eggs.md` has you find out only when you come back to the keeper.
+- **Message boxes.** Every human town has a message box, at the inn or at a trading post. People you've met elsewhere write to you there, and every box shows the same mail, so it doesn't matter which town you check from. You find out only by going to a box and looking, so checking every day or so becomes a habit. You can't write back. It's a human system: the nonhuman peoples have their own buildings and ways, and none of them join it. Uses:
+  - An egg's human caretaker writes now and then, and tells you when it hatches. Today `systems/eggs.md` has you find out only when you come back to the keeper.
   - Quests built on correspondence: someone goes off to do their part and promises to write when they're ready to meet. Their message is how the quest advances and tells you where to go next.
 
-  Lands in: quests (a correspondence block in `quests/blocks.md`), combat-taming (`systems/eggs.md`), trust-languages (who knows you well enough to write; whether a letter travels at bible §5's walking speed of news), architecture and props (the box and the building it's in). Open: is the trading post its own building or part of the inn; does a letter written in a people's own tongue need the phrasebook to read; can you write back. Source: Topher, 2026-10-20.
+  Lands in: quests (a correspondence block in `quests/blocks.md`), combat-taming (`systems/eggs.md`), trust-languages (who knows you well enough to write; whether a letter travels at bible §5's walking speed of news), architecture and props (the box and the building it's in). Open: is the trading post its own building or part of the inn. Source: Topher, 2026-10-20 and 2026-10-21.
 
 ## Parked
 
