@@ -90,5 +90,139 @@
   "wideIndex": false,
   "height": 7,
   "radius": 3.773
+ },
+ "drowned-1": {
+  "biome": "Swamp",
+  "layers": [
+   "drowned-1-bark-0",
+   "drowned-1-bark-1",
+   "drowned-1-bark-2",
+   "drowned-1-bark-3"
+  ],
+  "vertices": 2037,
+  "indices": 6000,
+  "wideIndex": false,
+  "height": 10,
+  "radius": 3.017
+ },
+ "candelabra-1": {
+  "biome": "Desert",
+  "layers": [
+   "candelabra-1-bark-0",
+   "candelabra-1-bark-1",
+   "candelabra-1-bark-2",
+   "candelabra-1-bark-3"
+  ],
+  "vertices": 2002,
+  "indices": 6000,
+  "wideIndex": false,
+  "height": 5,
+  "radius": 1.965
+ },
+ "antlerbush-1": {
+  "biome": "Forest",
+  "layers": [
+   "antlerbush-1-bark-0",
+   "antlerbush-1-bark-1",
+   "antlerbush-1-bark-2",
+   "antlerbush-1-bark-3"
+  ],
+  "vertices": 1540,
+  "indices": 2997,
+  "wideIndex": false,
+  "height": 1.8,
+  "radius": 0.964
+ },
+ "gulletwort-3": {
+  "biome": "Swamp",
+  "layers": [
+   "gulletwort-3-bark-0",
+   "gulletwort-3-bark-1",
+   "gulletwort-3-bark-2",
+   "gulletwort-3-bark-3"
+  ],
+  "vertices": 1386,
+  "indices": 3000,
+  "wideIndex": false,
+  "height": 1.8,
+  "radius": 1.048
+ },
+ "mistpuff-1": {
+  "biome": "Swamp",
+  "layers": [
+   "mistpuff-1-bark-0",
+   "mistpuff-1-bark-1"
+  ],
+  "vertices": 625,
+  "indices": 3000,
+  "wideIndex": false,
+  "height": 0.6,
+  "radius": 0.331
+ },
+ "snapjaw-1": {
+  "biome": "Jungle",
+  "layers": [
+   "snapjaw-1-bark-0",
+   "snapjaw-1-bark-1",
+   "snapjaw-1-bark-2",
+   "snapjaw-1-bark-3"
+  ],
+  "vertices": 1135,
+  "indices": 3000,
+  "wideIndex": false,
+  "height": 1.1,
+  "radius": 0.694
+ },
+ "saltspire-4": {
+  "biome": "Desert",
+  "layers": [
+   "saltspire-4-bark-0",
+   "saltspire-4-bark-1"
+  ],
+  "vertices": 983,
+  "indices": 3000,
+  "wideIndex": false,
+  "height": 0.9,
+  "radius": 0.311
+ },
+ "wellbarrel-1": {
+  "biome": "Desert",
+  "layers": [
+   "wellbarrel-1-bark-0",
+   "wellbarrel-1-bark-1",
+   "wellbarrel-1-bark-2",
+   "wellbarrel-1-bark-3"
+  ],
+  "vertices": 714,
+  "indices": 3000,
+  "wideIndex": false,
+  "height": 2,
+  "radius": 1.059
+ },
+ "stonecup-1": {
+  "biome": "Canyon",
+  "layers": [
+   "stonecup-1-bark-0",
+   "stonecup-1-bark-1"
+  ],
+  "vertices": 871,
+  "indices": 3000,
+  "wideIndex": false,
+  "height": 0.45,
+  "radius": 0.315
+ },
+ "snowcandle-1": {
+  "biome": "Snow",
+  "layers": [
+   "snowcandle-1-bark-0",
+   "snowcandle-1-bark-1",
+   "snowcandle-1-bark-2",
+   "snowcandle-1-bark-3"
+  ],
+  "vertices": 1185,
+  "indices": 3000,
+  "wideIndex": false,
+  "height": 2.5,
+  "radius": 1.056
  }
 }

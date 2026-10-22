@@ -480,7 +480,8 @@ export function classifyTier(scene, { smoothPasses = 2, leafTest = LEAF_TEST } =
  * @param scene     a loaded remesh tier (gltf.scene)
  * @param heightM   the plant's true height, so tile sizes are metres on any model scale
  * @param bark/leaf { map: THREE.Texture, tileMetres }; bark `{ pack: layers }` instead keeps the TRELLIS
- *                  bake on the bark faces, its bark charts repacked into that many layers (`packBark`)
+ *                  bake on the bark faces, its bark charts repacked into that many layers (`packBark`);
+ *                  leaf null with a packed bark keeps the bake on every face: a solid small plant
  * @param contrast  exponent on the bake's relative luminance: 0 keeps the bark flat, higher deepens hollows
  * @param tone      multiplier on all bark, matching the pale tile to the bake's darker wood
  * @param depth     exponent on the corner occlusion, darkening the nooks between roots and the folds of a blob
@@ -495,6 +496,10 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   let { positions, normals, faceSlot, lum, uvBake, count: n } = tier
   const blobLeaf = foliage !== null
   const baked = bark.pack !== undefined
+  if (leaf === null) {
+    if (!baked || blobLeaf) throw new Error('leaf null keeps the whole bake: it needs a packed bark and no generated crown')
+    faceSlot.fill(BARK)
+  }
   if (blobLeaf && baked) throw new Error('a generated crown drops the bake uvs; use tiled bark with it')
   if (blobLeaf) {
     faceSlot.fill(BARK)
@@ -542,7 +547,7 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   }
 
   const metresPos = positions.map((x) => x * toMetres)
-  const { uvProj } = projectUvs(metresPos, faceSlot.map((x) => (x === LEAF ? 0 : -1)), [{ projection: 'planar', tileMetres: leaf.tileMetres }])
+  const { uvProj } = projectUvs(metresPos, faceSlot.map((x) => (x === LEAF ? 0 : -1)), [leaf && { projection: 'planar', tileMetres: leaf.tileMetres }])
   // Bark takes layers 0..k-1, leaf layer k.
   let barkLayers = [bark.map?.image], faceLayer = faceSlot, scale = null
   if (baked) {
@@ -555,7 +560,7 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
 
   const v = n * 3, fv = fruit ? fruit.positions.length / 3 : 0
   const join = (a, b, w) => { const d = new Float32Array((v + fv) * w); d.set(a); if (b) d.set(b, v * w); return d }
-  const texLayer = new Float32Array(v + fv).fill(barkLayers.length + 1)
+  const texLayer = new Float32Array(v + fv).fill(barkLayers.length + (leaf ? 1 : 0))
   for (let f = 0; f < n; f++) texLayer.fill(faceLayer[f], f * 3, f * 3 + 3)
   const out = new THREE.BufferGeometry()
   out.setAttribute('position', new THREE.BufferAttribute(join(positions, fruit?.positions, 3), 3))
@@ -566,7 +571,7 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   if (fruit) out.setAttribute('offset', new THREE.BufferAttribute(join(new Float32Array(v), fruit.offset, 1), 1))
   const split = faceSlot.reduce((c, x) => c + (x === BARK), 0)
   // Leaves draw double-sided: a decimated crown can fold through itself, and single-sided those folds are holes.
-  const layers = [...barkLayers, leaf.map.image, ...(fruit ? [fruit.image] : [])]
+  const layers = [...barkLayers, ...(leaf ? [leaf.map.image] : []), ...(fruit ? [fruit.image] : [])]
   const group = new THREE.Group()
   group.add(new THREE.Mesh(out, layerMaterial(layers, { oneSided: barkLayers.length, cards: !!fruit, unlitFrom: barkLayers.length + 1 })))
   return { object: group, faces: { bark: split, leaf: n - split }, fruit: fruit?.count ?? 0, layers: layers.length, sources: layers, barkScale: scale, toMetres }

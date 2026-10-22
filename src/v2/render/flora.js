@@ -571,45 +571,107 @@ export const CARD_TILT = 0.5
 // syncSnowLine for why it is neither 0 nor 1 at either end.
 const LEAF_SNOW_CAP = [0.25, 0.6]
 
-// The island's planting law, per v3/biomes.js class: stems per m^2, the steepest ground in degrees, and
-// each species' weight -- a number, or a ramp `{ base, w, by, from, to }` worth base + w * smoothstep
-// over `by` (`above` the snow line or metres to the `coast`; from > to ramps down). A class with no row
-// grows nothing: the desert has no tree. `alpine` thins and stunts every class above the snow line;
-// TREELINE would empty the snow biome, which mostly stands above it. `shore` is the coast distance a
-// trunk keeps from the sea.
+// The island's planting law, per v3/biomes.js class: the steepest ground in degrees, and its plants, each
+// `{ id, d }` with d its stems per m^2 -- a number, or a ramp `{ base, w, by, from, to }` worth
+// base + w * smoothstep over `by` (`above` the snow line or metres to the `coast`; from > to ramps down).
+// A plant may carry `scale`, its range in place of FLORA_FORM's (so one species stands twice: the
+// canyon's scrub is a dwarf juniper), and `reach`, metres (plus a tile's rank quantisation) past which it
+// is never drawn: it takes only ranks the thinning drops nearer than that, its d compensated so it holds inside. A class with no row
+// grows nothing. `alpine` thins and stunts every class above the snow line; TREELINE would empty the
+// snow biome, which mostly stands above it. `shore` is the coast distance a trunk keeps from the sea.
+// `wood` is the stems per m^2 of reachless plants a spot needs before they may draw as clump cards.
+// `falloff` replaces FALLOFF here: steeper, so the far wood stays inside the card budget (check-flora-island).
 const ISLAND = {
   shore: 2,
   alpine: { from: 0, to: 250, keep: 0.25, scale: 0.6 },
+  wood: 0.004,
+  falloff: 1.3,
   classes: {
-    snow: { density: 0.02, slope: 42, species: { pine: 1, 'bristlecone-1': { base: 0, w: 0.3, by: 'above', from: 0, to: 200 } } },
-    forest: {
-      density: 0.025, slope: 42,
-      species: { 'oak-trunk-3': 1, pine: { base: 0.1, w: 1.5, by: 'above', from: -250, to: -50 }, 'palm-proc': { base: 0, w: 0.35, by: 'coast', from: 150, to: 40 } },
+    snow: {
+      slope: 42,
+      plants: [
+        { id: 'pine', d: 0.008 },
+        { id: 'bristlecone-1', d: { base: 0, w: 0.002, by: 'above', from: 0, to: 200 } },
+        { id: 'snowcandle-1', d: 0.002, reach: 80 },
+      ],
     },
-    jungle: { density: 0.04, slope: 50, species: { 'strangler-proc': 2, 'palm-proc': 2, 'lanternfruit-4': 3 } },
-    swamp: { density: 0.025, slope: 35, species: { 'mangrove-3': 1, 'palm-proc': { base: 0, w: 0.4, by: 'coast', from: 150, to: 30 } } },
-    canyon: { density: 0.006, slope: 35, species: { 'juniper-2': 1, 'palm-proc': { base: 0, w: 0.6, by: 'coast', from: 150, to: 30 } } },
+    forest: {
+      slope: 42,
+      plants: [
+        { id: 'oak-trunk-3', d: 0.0035 },
+        { id: 'pine', d: { base: 0.0005, w: 0.009, by: 'above', from: -250, to: -50 } },
+        { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
+        { id: 'antlerbush-1', d: 0.004, reach: 80 },
+      ],
+    },
+    jungle: {
+      slope: 50,
+      plants: [
+        { id: 'strangler-proc', d: 0.003 },
+        { id: 'palm-proc', d: { base: 0.0008, w: 0.006, by: 'coast', from: 40, to: 8 } },
+        { id: 'lanternfruit-4', d: 0.005 },
+        { id: 'snapjaw-1', d: 0.004, reach: 80 },
+      ],
+    },
+    swamp: {
+      slope: 35,
+      plants: [
+        { id: 'mangrove-3', d: 0.0035 },
+        { id: 'drowned-1', d: 0.0008 },
+        { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
+        { id: 'gulletwort-3', d: 0.004, reach: 80 },
+        { id: 'mistpuff-1', d: 0.01, reach: 70 },
+      ],
+    },
+    desert: {
+      slope: 35,
+      plants: [
+        { id: 'candelabra-1', d: 0.0012 },
+        { id: 'wellbarrel-1', d: 0.0015, reach: 100 },
+        { id: 'saltspire-4', d: 0.006, reach: 80 },
+      ],
+    },
+    canyon: {
+      slope: 35,
+      plants: [
+        { id: 'juniper-2', d: 0.0004 },
+        { id: 'juniper-2', d: 0.005, scale: [0.22, 0.4], reach: 100 },
+        { id: 'stonecup-1', d: 0.006, reach: 70 },
+        { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
+      ],
+    },
   },
 }
 
 // A flora species' shape where its mesh does not publish one: the trunk's radius at the foot and the
-// first bough as a fraction of its height, measured off the meshes (median radius by height band), and
-// its sway as WIND_PRESETS.tree at `wind` times its amplitude, the trunk held below `limb` metres off
-// the axis. No `wind` stands still: the junipers and bristlecones are wind-hardened wood.
+// first bough as a fraction of its height, measured off the meshes (median radius by height band), its
+// per-instance scale range (the bank holds each at its adult height), and its sway as WIND_PRESETS.tree
+// at `wind` times its amplitude, the trunk held below `limb` metres off the axis. No `wind` stands still.
+// The trunk at the top of its range must stay inside sticks.js TRUNK_MAX_M; the constructor checks.
 const FLORA_FORM = {
-  'oak-trunk-3': { trunk: 1.0, crownBase: 0.3, wind: 0.65, limb: 2 },
-  'mangrove-3': { trunk: 0.7, crownBase: 0.35, wind: 0.5, limb: 1.5 },
-  'strangler-proc': { trunk: 2.0, crownBase: 0.4, wind: 0.5, limb: 3 },
-  'palm-proc': { trunk: 0.25, crownBase: 0.85, wind: 2.5, limb: 0.6 },
-  'lanternfruit-4': { trunk: 0.2, crownBase: 0.4, wind: 1.3, limb: 0.5 },
-  'juniper-2': { trunk: 0.25, crownBase: 0.25 },
-  'bristlecone-1': { trunk: 0.6, crownBase: 0.3 },
+  'oak-trunk-3': { trunk: 1.0, crownBase: 0.3, scale: [0.45, 0.8], wind: 0.65, limb: 2 },
+  'mangrove-3': { trunk: 0.7, crownBase: 0.35, scale: [0.7, 1.1], wind: 0.5, limb: 1.5 },
+  'strangler-proc': { trunk: 2.0, crownBase: 0.4, scale: [0.5, 0.95], wind: 0.5, limb: 3 },
+  'palm-proc': { trunk: 0.25, crownBase: 0.85, scale: [0.8, 1.25], wind: 2.5, limb: 0.6 },
+  'lanternfruit-4': { trunk: 0.2, crownBase: 0.4, scale: [0.8, 1.2], wind: 1.3, limb: 0.5 },
+  'juniper-2': { trunk: 0.25, crownBase: 0.25, scale: [0.6, 1.1] },
+  'bristlecone-1': { trunk: 0.6, crownBase: 0.3, scale: [0.6, 1.0] },
+  'drowned-1': { trunk: 0.4, crownBase: 0.4, scale: [0.6, 1.0] },
+  'candelabra-1': { trunk: 0.3, crownBase: 0.35, scale: [0.5, 1.6] },
+  'antlerbush-1': { trunk: 0.15, crownBase: 0.1, scale: [0.7, 1.3], wind: 0.5, limb: 0.3 },
+  'gulletwort-3': { trunk: 0.2, crownBase: 0.1, scale: [0.8, 1.2] },
+  'mistpuff-1': { trunk: 0.2, crownBase: 0.1, scale: [0.6, 1.6] },
+  'snapjaw-1': { trunk: 0.15, crownBase: 0.1, scale: [0.8, 1.3] },
+  'saltspire-4': { trunk: 0.15, crownBase: 0.1, scale: [0.7, 1.5] },
+  'wellbarrel-1': { trunk: 0.6, crownBase: 0.1, scale: [0.7, 1.1] },
+  'stonecup-1': { trunk: 0.25, crownBase: 0.1, scale: [0.7, 1.4] },
+  'snowcandle-1': { trunk: 0.15, crownBase: 0.1, scale: [0.8, 1.2] },
 }
 
-// Metres to the root inside which a flora species is its mesh, and the per-instance scale range in
-// place of SCALE: the bank holds each species at its own adult height.
+// Metres to the root inside which a flora species is its mesh.
 const FLORA_BAND = 16
-const FLORA_SCALE = [0.75, 1.2]
+// The widest trunk radius any tree may stand at: sticks.js pads its trunk search by it.
+export const TRUNK_MAX_M = 2
 
 // LitterCards slots the island's flora claims beyond main.js's own: every flora tree out of its mesh
 // band is a pool card. The constructor throws if its claim outgrows this.
@@ -663,6 +725,12 @@ const smoothstep = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
+
+// A plant's top stems per m^2, and the gain on it a `reach` costs: the thinning keeps ranks below
+// (fullRadius / d)^falloff, so the plant takes only ranks from reachRank on, and is that much rarer near.
+const plantPeak = (d) => (typeof d === 'number' ? d : Math.max(d.base, d.base + d.w))
+const reachRank = (reach, fullRadius, falloff) => (reach === undefined ? 0 : Math.pow(fullRadius / reach, falloff))
+const reachGain = (reach, fullRadius, falloff) => 1 / (1 - reachRank(reach, fullRadius, falloff))
 
 function floraForm(s) {
   const form = FLORA_FORM[s.id]
@@ -731,7 +799,10 @@ export class Flora {
     if (flora && (!Array.isArray(flora.bank) || typeof flora.biomes?.at !== 'function' || typeof flora.coast?.at !== 'function')) {
       throw new Error('Flora: `flora` is { bank, biomes, coast } -- the flora bank, the BiomeQuery and the CoastDistance')
     }
-    if (flora) density = Math.max(...Object.values(ISLAND.classes).map((c) => c.density))
+    if (flora) {
+      falloff = ISLAND.falloff
+      density = Math.max(...Object.values(ISLAND.classes).map((c) => c.plants.reduce((s, p) => s + plantPeak(p.d) * reachGain(p.reach, fullRadius, falloff), 0)))
+    }
     if (!cards || typeof cards.claim !== 'function') throw new Error('Flora: needs the LitterCards its clump cards are drawn by')
     if (!field || typeof field.scatterAt !== 'function') {
       throw new Error('Flora: needs a V2Height with scatterAt')
@@ -1028,7 +1099,7 @@ export class Flora {
     this.farTierAt = new Int8Array(this.maxInstances)
     // Which of the species' CLUMP_VARIANTS pictures the tree wears as a clump.
     this.instPicture = new Uint8Array(this.maxInstances)
-    // 1 where the tree's spot keeps at least CLUMP_MIN_KEEP, so it may clump.
+    // 1 where the tree's spot keeps at least CLUMP_MIN_KEEP, or on the island stands in ISLAND.wood, so it may clump.
     this.instInWood = new Uint8Array(this.maxInstances)
     this.instX = new Float32Array(this.maxInstances)
     this.instY = new Float32Array(this.maxInstances)
@@ -1119,7 +1190,7 @@ export class Flora {
 
     this._m = new THREE.Matrix4()
     this._scatter = { h: 0, tan: 0 }
-    this._site = { h: 0, tan: 0, scale: 0, variant: 0 }
+    this._site = { h: 0, tan: 0, scale: 0, variant: 0, wood: false }
     this.regrounds = 0
     this._p = new THREE.Vector3()
     this._q = new THREE.Quaternion()
@@ -1144,24 +1215,31 @@ export class Flora {
   /** ISLAND against the banks: per BIOMES class its row, null where nothing grows, each species a variant index. */
   _islandLaw({ biomes, coast }) {
     const grown = new Set()
+    // Per variant, the scale range an instance's SCALE draw maps onto; the clump card maps back off it.
+    this.scaleRange = this.variantName.map((id, v) => (v < this.treeV ? SCALE : floraForm({ id }).scale))
     const rows = BIOMES.map((b) => {
       const c = ISLAND.classes[b.id]
       if (!c) return null
-      const species = Object.entries(c.species).map(([id, w]) => {
-        const v = this.variantName.indexOf(id)
-        if (v < 0) throw new Error(`Flora: ISLAND's ${b.id} grows ${id}, which no bank holds`)
+      const plants = c.plants.map((p) => {
+        const v = this.variantName.indexOf(p.id)
+        if (v < 0) throw new Error(`Flora: ISLAND's ${b.id} grows ${p.id}, which no bank holds`)
+        if (p.reach !== undefined && !(p.reach > this.fullRadius)) throw new Error(`Flora: ISLAND's ${b.id} ${p.id} reaches ${p.reach} m, inside the ${this.fullRadius} m where every rank stands`)
+        const scale = p.scale ?? this.scaleRange[v]
+        // Alpine stunting only shrinks, so the top of the range is the widest trunk.
+        if (this.unitTrunkRadius[v] * scale[1] > TRUNK_MAX_M) throw new Error(`Flora: ISLAND's ${b.id} ${p.id} stands a trunk of ${(this.unitTrunkRadius[v] * scale[1]).toFixed(2)} m, past TRUNK_MAX_M`)
         grown.add(v)
-        return typeof w === 'number' ? { v, base: w, w: 0, by: 'coast', from: 0, to: 1 } : { v, ...w }
+        const d = typeof p.d === 'number' ? { base: p.d, w: 0, by: 'coast', from: 0, to: 1 } : p.d
+        return { v, ...d, scale, wood: p.reach === undefined, uMin: reachRank(p.reach, this.fullRadius, this.falloff), gain: reachGain(p.reach, this.fullRadius, this.falloff) }
       })
-      return { density: c.density, tan: Math.tan((c.slope * Math.PI) / 180), species, weights: new Float32Array(species.length) }
+      return { tan: Math.tan((c.slope * Math.PI) / 180), plants, weights: new Float32Array(plants.length) }
     })
     for (let v = this.treeV; v < this.variantCount; v++) if (!grown.has(v)) throw new Error(`Flora: ISLAND grows no ${this.variantName[v]}`)
-    return { biomes, coast, rows, reach: Math.min(biomes.half, coast.half) - 16, weights: new Float32Array(BIOMES.length), maxDensity: this.density }
+    return { biomes, coast, rows, reach: Math.min(biomes.half, coast.half) - 16, weights: new Float32Array(BIOMES.length), maxDensity: this.density, falloff: this.falloff }
   }
 
-  /** The densest class a flora species grows in, which spaces its clump picture. */
+  /** The most stems per m^2 a flora species stands at in any class, which spaces its clump picture. */
   _spacingDensity(id) {
-    const d = Math.max(...Object.values(ISLAND.classes).filter((c) => id in c.species).map((c) => c.density))
+    const d = Math.max(0, ...Object.values(ISLAND.classes).flatMap((c) => c.plants.filter((p) => p.id === id).map((p) => plantPeak(p.d))))
     if (!(d > 0)) throw new Error(`Flora: ISLAND grows no ${id}`)
     return d
   }
@@ -1260,6 +1338,7 @@ export class Flora {
   setScatter(camX, camZ, { radius = this.radius, falloff = this.falloff } = {}) {
     const wasRadius = this.radius
     const wasFalloff = this.falloff
+    if (this.island && falloff !== this.island.falloff) throw new Error(`Flora: the island's reaches are ranked at falloff ${this.island.falloff}, not ${falloff}`)
     this._ladder(radius, falloff)
     const need = this._poolBound()
     if (need > this.maxInstances) {
@@ -2393,7 +2472,7 @@ export class Flora {
       if (!plant && (u >= uNew || u < uOld)) continue
 
       this.samples++
-      const keep = this._stands(x, z, variant, scale, keepRoll, plant !== null, classRoll, speciesRoll)
+      const keep = this._stands(x, z, variant, scale, keepRoll, plant !== null, classRoll, speciesRoll, u)
       if (keep === 0) continue
       const { h, tan } = this._site
       scale = this._site.scale
@@ -2453,7 +2532,7 @@ export class Flora {
       // wears, off the tint roll so no draw is added to the stream above.
       this.instPicture[id] = ((tintG * 4096) | 0) % CLUMP_VARIANTS
       // A plant is never a clump card: it stands alone by the thing it was planted against, and a clump card draws a stand of several.
-      this.instInWood[id] = !plant && keep >= CLUMP_MIN_KEEP ? 1 : 0
+      this.instInWood[id] = !plant && (this.island ? this._site.wood : keep >= CLUMP_MIN_KEEP) ? 1 : 0
       const far = this._farFor(id, u, clumpTop)
       this.farTierAt[id] = far
       this._wear(id, far)
@@ -2562,7 +2641,7 @@ export class Flora {
   /**
    * The pure tests a drawn candidate passes to stand: its keep, or 0 when it does not, with its h, tan, final scale and variant left in `_site`. A plant passes all of them. Pure functions of position, so `pureTrunksInto` asks the same.
    */
-  _stands(x, z, variant, scale, keepRoll, planted, classRoll = 0, speciesRoll = 0) {
+  _stands(x, z, variant, scale, keepRoll, planted, classRoll = 0, speciesRoll = 0, u = 0) {
     const site = this._site
     // ONE field evaluation, at a fixed band limit, and it answers only "should a tree be here". Where the trunk MEETS THE GROUND is a different question with a different answer -- see _groundFor.
     const { h, tan } = this.field.scatterAt(x, z, PLACEMENT_CELL, this._scatter)
@@ -2574,7 +2653,7 @@ export class Flora {
     const above = h - this.field.snowLineAt(x, z)
     let keep
     if (this.island) {
-      keep = this._islandKeep(x, z, h, tan, above, scale, classRoll, speciesRoll)
+      keep = this._islandKeep(x, z, h, tan, above, scale, classRoll, speciesRoll, u)
       variant = site.variant
       scale = site.scale
     } else {
@@ -2602,8 +2681,8 @@ export class Flora {
     return keep
   }
 
-  /** ISLAND's keep at a spot, before the road, the roll and the water, with the species and its scale left in `_site`. */
-  _islandKeep(x, z, h, tan, above, scale, classRoll, speciesRoll) {
+  /** ISLAND's keep at a spot for a candidate of rank u, before the road, the roll and the water, with the species, its scale and whether it may clump left in `_site`. */
+  _islandKeep(x, z, h, tan, above, scale, classRoll, speciesRoll, u) {
     const isl = this.island
     if (Math.abs(x) > isl.reach || Math.abs(z) > isl.reach) return 0
     const coast = isl.coast.at(x, z)
@@ -2615,20 +2694,25 @@ export class Flora {
     for (let acc = share[0]; c < share.length - 1 && classRoll >= acc; acc += share[++c]);
     const row = isl.rows[c]
     if (row === null || tan > row.tan) return 0
-    let total = 0
-    for (let k = 0; k < row.species.length; k++) {
-      const sp = row.species[k]
-      total += row.weights[k] = sp.base + sp.w * smoothstep(sp.from, sp.to, sp.by === 'above' ? above : coast)
+    let total = 0, wood = 0
+    for (let k = 0; k < row.plants.length; k++) {
+      const p = row.plants[k]
+      const d = p.base + p.w * smoothstep(p.from, p.to, p.by === 'above' ? above : coast)
+      total += row.weights[k] = d * p.gain
+      if (p.wood) wood += d
     }
     if (!(total > 0)) return 0
     let k = 0
-    for (let acc = row.weights[0], roll = speciesRoll * total; k < row.species.length - 1 && roll >= acc; acc += row.weights[++k]);
-    const v = row.species[k].v
+    for (let acc = row.weights[0], roll = speciesRoll * total; k < row.plants.length - 1 && roll >= acc; acc += row.weights[++k]);
+    const p = row.plants[k]
+    if (u < p.uMin) return 0
     const alpine = smoothstep(ISLAND.alpine.from, ISLAND.alpine.to, above)
-    if (v >= this.treeV) scale = FLORA_SCALE[0] + ((scale - SCALE[0]) / (SCALE[1] - SCALE[0])) * (FLORA_SCALE[1] - FLORA_SCALE[0])
-    this._site.variant = v
+    const alpineKeep = 1 - (1 - ISLAND.alpine.keep) * alpine
+    scale = p.scale[0] + ((scale - SCALE[0]) / (SCALE[1] - SCALE[0])) * (p.scale[1] - p.scale[0])
+    this._site.variant = p.v
     this._site.scale = scale * (1 - (1 - ISLAND.alpine.scale) * alpine)
-    return (row.density / isl.maxDensity) * (1 - (1 - ISLAND.alpine.keep) * alpine)
+    this._site.wood = p.wood && wood * alpineKeep >= ISLAND.wood
+    return (total / isl.maxDensity) * alpineKeep
   }
 
   /**
@@ -2651,11 +2735,12 @@ export class Flora {
       const variant = (rand() * this.treeV) | 0
       rand()
       const scale = SCALE[0] + rand() * (SCALE[1] - SCALE[0])
-      rand(); rand(); rand()
+      rand(); rand()
+      const u = rand()
       const keepRoll = keepRand()
       const classRoll = lawRand ? lawRand() : 0
       const speciesRoll = lawRand ? lawRand() : 0
-      if (this._stands(x, z, variant, scale, keepRoll, false, classRoll, speciesRoll) === 0) continue
+      if (this._stands(x, z, variant, scale, keepRoll, false, classRoll, speciesRoll, u) === 0) continue
       // Rounded as the pool's Float32Arrays round them, so a mushroom's `clumpSeed` off this trunk is the one `anchorsInto` seeds.
       out.push(Math.fround(x), Math.fround(z), Math.fround(this.unitTrunkRadius[this._site.variant] * Math.fround(this._site.scale)))
     }
@@ -2707,7 +2792,7 @@ export class Flora {
   _composeAt(id, tier) {
     let scale = this.instScale[id]
     if (tier === this.clumpTier) {
-      const range = this.variantAt[id] < this.treeV ? SCALE : FLORA_SCALE
+      const range = this.island ? this.scaleRange[this.variantAt[id]] : SCALE
       scale = CLUMP_SCALE[0] + ((scale - range[0]) / (range[1] - range[0])) * (CLUMP_SCALE[1] - CLUMP_SCALE[0])
     }
     this._p.set(this.instX[id], this.instY[id], this.instZ[id])

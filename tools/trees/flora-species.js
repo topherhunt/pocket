@@ -6,7 +6,8 @@
  *
  * method `paint` (flora-paint.js `paintTier`): a remesh tier (tools/creatures/work/flora-<id>/meshes/<tier>,
  *   meshed from design/pocket/art/flora-mesh/<id>.jpg) repainted. Bark is a tile, or `barkPack: k` keeps
- *   the TRELLIS bake's bark charts repacked into k layers. `foliage` swaps the crown for a generated one.
+ *   the TRELLIS bake's bark charts repacked into k layers; with no `leaf` every face is bark, so the whole
+ *   bake is kept. `foliage` swaps the crown for a generated one.
  * method `proc` (flora-proc.js): built in code; `tiles` maps each part to its tile.
  * `fruit`: facing fruit cards (flora-fruit.js), drawn in code, folded into the same draw.
  * Tile lists put the shipping pick first; the rest are alternates the review page offers.
@@ -37,6 +38,17 @@ export const FLORA = {
     biome: 'Snow', method: 'paint', tier: '0-lod1.glb', heightM: 7, barkPack: 4,
     leaf: ['bristlecone-needle-2', 'bristlecone-needle-1'], leafTile: 1.2, leafTest: { r: 0.96, b: 1.06, gap: 0, above: 0.35 },
   },
+  // The solid bodies keep their whole TRELLIS bake (no `leaf`), packed like the juniper's bark.
+  'drowned-1': { biome: 'Swamp', method: 'paint', tier: '0-lod2.glb', heightM: 10, barkPack: 4 },
+  'candelabra-1': { biome: 'Desert', method: 'paint', tier: '0-lod2.glb', heightM: 5, barkPack: 4 },
+  'antlerbush-1': { biome: 'Forest', method: 'paint', tier: '0-lod2.glb', heightM: 1.8, barkPack: 4 },
+  'gulletwort-3': { biome: 'Swamp', method: 'paint', tier: '0-lod2.glb', heightM: 1.8, barkPack: 4 },
+  'mistpuff-1': { biome: 'Swamp', method: 'paint', tier: '0-lod2.glb', heightM: 0.6, barkPack: 2 },
+  'snapjaw-1': { biome: 'Jungle', method: 'paint', tier: '0-lod2.glb', heightM: 1.1, barkPack: 4 },
+  'saltspire-4': { biome: 'Desert', method: 'paint', tier: '0-lod2.glb', heightM: 0.9, barkPack: 2 },
+  'wellbarrel-1': { biome: 'Desert', method: 'paint', tier: '0-lod2.glb', heightM: 2, barkPack: 4 },
+  'stonecup-1': { biome: 'Canyon', method: 'paint', tier: '0-lod2.glb', heightM: 0.45, barkPack: 2 },
+  'snowcandle-1': { biome: 'Snow', method: 'paint', tier: '0-lod2.glb', heightM: 2.5, barkPack: 4 },
 }
 
 /** A species' texture layers in draw order (its `texLayer` indices), each `{ name, from, why }`. */
@@ -48,7 +60,7 @@ export function floraLayers(id) {
   const layers = s.barkPack
     ? Array.from({ length: s.barkPack }, (_, k) => ({ name: `${id}-bark-${k}`, from: `TRELLIS bake of ${s.tier}, packed by packBark`, why: `bark charts, layer ${k + 1} of ${s.barkPack}` }))
     : [tile(s.bark[0], 'bark, wrapped along each limb')]
-  layers.push(tile(s.leaf[0], s.foliage ? 'generated crown' : 'leaf faces of the remesh'))
+  if (s.leaf) layers.push(tile(s.leaf[0], s.foliage ? 'generated crown' : 'leaf faces of the remesh'))
   if (s.fruit) layers.push({ name: `${id}-fruit`, from: 'drawn by flora-fruit.js fruitTexture', why: 'fruit cards, unlit' })
   return layers
 }

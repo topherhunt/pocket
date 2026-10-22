@@ -1,7 +1,7 @@
 import THREE from '../../three-instance.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { taken, TOLERANCE_M } from '../taken.js'
-import { TILE as TREE_TILE } from './trees.js'
+import { TILE as TREE_TILE, TRUNK_MAX_M } from './trees.js'
 
 // ---------------------------------------------------------------------------
 // STICKS: dead twigs lying under the trees, each one pickable, stowable and --
@@ -92,7 +92,6 @@ export function buildStickGeometry(seed = 7) {
 export const CELL_M = 4
 const BASE_PER_M2 = 0.06
 export const NEAR_TRUNK_M = 3
-const TRUNK_MAX_M = 2
 // Trees' trunk tiles held for the cells; cleared whole past this many.
 const TRUNK_TILES_CAP = 32
 // The scatter reaches this far; cells are made at most CELLS_PER_FRAME at a time, nearest first.

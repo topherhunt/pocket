@@ -32,10 +32,10 @@ async function build(id) {
   }
   const scene = (await new GLTFLoader().loadAsync(meshUrl(id, s.tier))).scene
   const fruit = s.fruit ? fruitCards(scene, { heightM: s.heightM, count: s.fruit.count }) : null
-  const [bark, leaf] = await Promise.all([s.barkPack ? null : tex.loadAsync(tileUrl(s.bark[0])), tex.loadAsync(tileUrl(s.leaf[0]))])
+  const [bark, leaf] = await Promise.all([s.barkPack ? null : tex.loadAsync(tileUrl(s.bark[0])), s.leaf ? tex.loadAsync(tileUrl(s.leaf[0])) : null])
   const r = paintTier(scene, {
     heightM: s.heightM, bark: s.barkPack ? { pack: s.barkPack } : { map: bark, tileMetres: s.barkTile },
-    leaf: { map: leaf, tileMetres: s.leafTile }, foliage: s.foliage ?? null, fruit, ...(s.leafTest && { leafTest: s.leafTest }),
+    leaf: leaf && { map: leaf, tileMetres: s.leafTile }, foliage: s.foliage ?? null, fruit, ...(s.leafTest && { leafTest: s.leafTest }),
   })
   return { geometry: r.object.children[0].geometry, sources: r.sources, toMetres: r.toMetres }
 }

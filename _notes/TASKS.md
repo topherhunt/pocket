@@ -92,8 +92,10 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
     - Corruption zones should be ~4x smaller and ~2x more numerous. Meaning they're no longer 50% of each biome, rather they should be a minor piece of it (but still formidable obstacles).
     - Performance: Do the corrupted zones involve extra per-pixel shader work? We can't afford that. We'll need to simplify to vertex shaders fading towards black and a statically-mapped tiling "black with red scars" texture on it instead.
     - Idea: can the corrupted zones' terrain vertices "pulse" outward from the Seed? Following the direction the Pulses are coming from can help you locate the Seed (if you're brave enough).
+  - Foliage: Review and fix the clump cards. Currently it looks like they are way too spread out and probably not serving their purpose of reducing performance tax. 
   - Then re-evaluate how the road path placement goes. How many ladders & stair-carves are needed? There shouldn't be that many.
   - Tune the procedural buildings per biome. Thatch huts in jungle & swamp prob needs a new better texture. Plaster wood-frame walls aren't appropriate there. Windows should glow at night.
+  - Terrain textures idea: what if MOST triangles can just be a simple lookup on a tiling texture, and blending is only needed on those triangles that actually need to change textures? So most polygons are as cheap as possible per-pixel, and only certain "hems" are a higher-effort material that takes more work per pixel.
 
 ---
 
