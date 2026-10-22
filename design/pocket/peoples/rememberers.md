@@ -4,7 +4,7 @@ The Kept, the Deep; everyone else calls them the Unlit (bible §5). Descendants 
 
 ## Body and scale
 
-About 2.1 m when upright, but they stoop, so you meet them at 1.6 m. **Pure black that reflects nothing**, so what you see is a silhouette (bible §5): a swollen domed head, a curtain of tentacles where the mouth would be, long thin limbs ending in bundles of tentacles instead of hands (Topher), which rest on the ground as they lean, and clawed feet. The ribs and spine show through. **Only the eyes show**, glowing a cold pale violet, and the glow lights nothing.
+About 2.1 m when upright, but they stoop, so you meet them at 1.6 m. **Pure black that reflects nothing**, so what you see is a silhouette (bible §5): a swollen domed head, a curtain of tentacles where the mouth would be, long thin arms that fork past the elbow into two drooping tentacles reaching nearly to the floor (Topher, the `rememberers-female-e` mesh), and clawed feet. The ribs and spine show through. **Only the eyes show**, glowing a bright violet (Topher, 2026-10-21, brighter than the bible's cold pale violet), and the glow lights nothing.
 
 ## Dress
 
@@ -44,4 +44,4 @@ The hermit who teaches their tongue is a human character (`../quests/shipmate.md
 
 ## Engine
 
-The human skeleton, tinted black, with only the eyes emissive. Eye state (brightness, a slit or open shape, blink) is a per-instance channel, not a clip, so one bake serves all three moods. Tentacle arms and the mouth curtain are open: extra bones off the arm and head chains, or a vertex-shader sway over plain limbs.
+The human skeleton, tinted black, with only the eyes emissive. Eye state (brightness, a slit or open shape, blink) is a per-instance channel, not a clip, so one bake serves all three moods. The tentacle arms are extra bones off the arm chain (`../peoples/meshing.md`); the mouth curtain is open: extra head bones, or a vertex-shader sway.

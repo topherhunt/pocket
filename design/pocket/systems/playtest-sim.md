@@ -15,7 +15,7 @@ Status: tools built; the findings below are open design questions for Topher, no
 Commands:
 
 - `node scripts/sim-pocket-moves.mjs [fightsPerPairing] [--all]`: every forest pairing one-on-one at level 30; pick rate per move, neglected and dominant moves, lopsided pairings (combat.md, Tuning against the AI).
-- `node scripts/sim-pocket-journey.mjs --seeds 20 --days 60 [--style tamer|noble|ruthless] [--try OBJ.key=v]`: summary over many playthroughs; `--seed N` alone prints one run's log. `--try` changes a tunable in DAY, XP, OWN, START, WILD, DANGER or LEVELS for that run only. Needs `npm run bake:v3`.
+- `node scripts/sim-pocket-journey.mjs --seeds 20 --days 60 [--style tamer|noble|ruthless] [--try OBJ.key=v]`: summary over many playthroughs; `--seed N` alone prints one run's log. `--try` changes a numeric tunable in DAY, XP, OWN, START, WILD, DANGER, LEVELS or TIER_STATS for that run only. Needs `npm run bake:v3`.
 - `scripts/check-pocket-play.mjs` (in `npm run check-pocket`): the sim data agrees with the roster and evolution docs, the policy never stalls, the Done-when scenario plays end to end, and journeys keep their invariants.
 
 ## Findings

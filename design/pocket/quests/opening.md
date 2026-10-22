@@ -72,7 +72,7 @@ Drawn by the spilled food, a wild forest creature comes out of the trees: a comm
 
 The fight is defensive and awkward: your creature obeys some commands and not others. Bible §6 wild behaviour applies: if you don't call your creature out, it attacks you.
 
-Resolutions (Face a beast, blocks.md): **fight it off** (it flees when beaten, bible §1); **feed it** the salvaged food and back away; **retreat** onto the reef shelf, where it won't follow. What you can't do is tame it. Your only slot is full, and the game says so in one line. That one line is the reason the alchemist matters in beat 7.
+Resolutions (Face a beast, blocks.md): **fight it off** (it flees when beaten, bible §1); **feed it** the salvaged food and back away; **retreat** onto the reef shelf, where it won't follow. What you can't do is tame it. Your only slot is full, and the game says so in one line. That one line is the reason the enchanter matters in beat 7.
 
 If you fought well and kept your creature alive, its Respect rises noticeably. This is the first time it looks at you instead of at the sailcloth.
 
@@ -87,8 +87,8 @@ A fishing village on the windward forest coast, used to finding wreck survivors:
 Here you meet the four trades:
 
 - **The inn:** rest, food, rumour. The first side-quest hooks are here (blocks.md).
-- **The alchemist:** adds your second slot cheaply (bible §6), so that you can tame at all.
-- **The enchanter:** reads Builder relics and makes Pockets; recognises a shipmate's Pocket for what it is.
+- **The alchemist:** potions, flares and remedies from herbs and chemicals; no magic.
+- **The enchanter:** adds your second slot cheaply (bible §6), so that you can tame at all; reads Builder relics and makes Pockets; recognises a shipmate's Pocket for what it is.
 - **The creature handler:** looks at your starter and tells you, without being asked, that it's grieving and what helps.
 
 The survivor is here if they made it, or turns up later. After the opening they recur across the human villages as a tamer making their own way, a familiar face whose standing rises or falls with yours; their larger role is left to the spine (deliverable 4).

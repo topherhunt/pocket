@@ -40,7 +40,7 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 
 ## Eggs
 
-Most families lay eggs: in nests, burrows, hives, or buried in sand. You mostly stumble on them: a guarded nest is yours once you've beaten the parent, and an unguarded one you can simply take. An egg you find doesn't say what it is. You learn by asking (Mirefolk and alchemists can identify eggs), by guessing from the nest site and the shell (white, spotted in a colour for its kind of animal, larger for a stronger family), by what it needs (below), or by hatching it. Carrying one **provokes its family**, even one you were given, since they can't know you didn't take it, and the reaction is rolled per family with some randomness per egg:
+Every family lays eggs (Topher, 2026-10-21): in nests, burrows, hives, or buried in sand. You mostly stumble on them: a guarded nest is yours once you've beaten the parent, and an unguarded one you can simply take. An egg you find doesn't say what it is. You learn by asking (Mirefolk and alchemists can identify eggs), by guessing from the nest site and the shell (white, spotted in a colour for its kind of animal, larger for a stronger family), by what it needs (below), or by hatching it. Carrying one **provokes its family**, even one you were given, since they can't know you didn't take it, and the reaction is rolled per family with some randomness per egg:
 
 | Reaction | What happens |
 | --- | --- |

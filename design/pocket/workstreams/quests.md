@@ -2,18 +2,20 @@
 
 **Goal:** the main throughline (bible §7's spine) and the building blocks that make side quests composable and surprising.
 
-**Read first:** bible §7 (opening, three goals, spine), §4 (testimony), §5 (peoples, sponsors), §6 (eggs); `_notes/TASKS.md` quest principles (read, don't edit); `../shadow-game/design.md` §8.
+**Read first:** bible §7 (opening, three goals, spine), §4 (testimony), §5 (peoples, sponsors), §6 (eggs); `_notes/TASKS.md` quest principles (read, don't edit); `../shadow-game/design.md` §8. Then this stream's own docs in `design/pocket/quests/`.
 
-**Owns:** `design/pocket/quests/`.
+**Owns:** `design/pocket/quests/`. No code yet, so no gates of its own; `npm run build` passes as of 2026-10-22.
 
 ## Deliverables, in order
 
-1. **Building blocks:** a short list of verbs and situations (rescue, escort, find, return an egg, broker between two peoples, expose a decoy sponsor, carry news before it arrives) that compose into quests, each tagged with which systems it touches. TASKS' quest principle is the test: knowing every block, a player still can't predict how a quest goes. **Done:** [../quests/blocks.md](../quests/blocks.md), with Topher's decisions on tracking, authoring and darkness.
-2. **The opening, scripted** (§7): the wreck, the survivor's offer, the first wild encounter, the walk to the first village, beat by beat, with what each beat needs from other streams. **Done:** [../quests/opening.md](../quests/opening.md) (random starter from a pool of 20), and the shipmate's thread that runs from it into the spine, [../quests/shipmate.md](../quests/shipmate.md).
-3. **The opening, playable**, once its parts land: terrain's windward forest coast, the fresh wreck (shipwrecks), the survivor (peoples), a first fight (combat-taming) and the first village (architecture, props).
-4. **The spine per people:** what each guards, what you need from it, which sponsor opens its leader, and how its true piece of testimony is found (§4 table). **Drafted:** [../quests/spine.md](../quests/spine.md), awaiting Topher's read.
-5. **The six apex quests**, one per surface biome, including the one reachable only by an egg raised with Mirefolk help (§7). **Drafted:** [../quests/apex.md](../quests/apex.md).
-6. **The ending:** the keystone and the Rememberers; the three goals' payoffs (archive wings, central archive). **Drafted:** [../quests/ending.md](../quests/ending.md), with one decision for Topher (whether an apex stays in the keystone).
+1. **Building blocks.** **In:** [../quests/blocks.md](../quests/blocks.md). Hooks, 16 verbs tagged by system, turns, modifiers, composition asserts, a worked example. Includes Topher's decisions: the Quests tab lists open hooks in one line and never next steps; the spine and apex quests are authored and side quests generated (starting with three hooks); darkness is Majora's Mask level, loss without corpses.
+2. **The opening, scripted.** **In:** [../quests/opening.md](../quests/opening.md), beat by beat with each beat's needs from other streams. Topher decided the starter is rolled at random from a pool of 20 likeable basics. The dead shipmate's identity returns in the spine: [../quests/shipmate.md](../quests/shipmate.md) (Topher asked for this; the details, the hermit as his father and the creature choosing by Respect, are Claude's and unreviewed).
+3. **The opening, playable.** **Not started**, waiting on its parts: terrain's opening cove (the island bake sites one; it may sit ~150 m from the jungle, Topher 2026-10-21), the fresh wreck (shipwrecks), the survivor (peoples deliverable 6), the forest fight (combat-taming, in progress as `src/pocket/encounter.js` and `src/v2/pocket-fight.js`), the starter pool of 20 (creatures), and the first village (architecture, props). `/` now boots the v3 island, so build against that.
+4. **The spine per people.** **Drafted, awaiting Topher's read:** [../quests/spine.md](../quests/spine.md).
+5. **The six apex quests.** **Drafted, awaiting Topher's read:** [../quests/apex.md](../quests/apex.md).
+6. **The ending.** **Drafted, awaiting Topher's decision:** [../quests/ending.md](../quests/ending.md).
+
+`spine.md` and `apex.md` were edited on disk by someone else at 19:50 on 2026-10-20 after Claude wrote them. A grep showed the content intact, but nobody has diffed it.
 
 ## Done when
 
@@ -21,8 +23,10 @@ The opening plays end to end, and every people has a spine quest outline Topher 
 
 ## Depends on
 
-Trust-languages (event log), combat-taming (eggs, apex taming), peoples (NPC types), architecture (places).
+Trust-languages (event log), combat-taming (eggs, apex taming, a creature leaving the Pocket by Respect), peoples (NPC types, the survivor, the hermit), architecture (places), creatures (the starter pool of 20, with one grief clip and a few "he loved this" reactions each).
 
 ## Open questions
 
-- Whether one of the six apexes is bound into the keystone at the ending (ending.md).
+- **The keystone.** Whether one of the six apexes is bound into the keystone at the ending (`ending.md` has the alternatives).
+- **The hermit.** The peoples brief lists him among Rememberer NPC types; `shipmate.md` makes him a human who lived among them. Peoples hasn't been told.
+- **Bible additions for Topher:** the Fold can change a person within one lifetime (his Unlit boy, the hermit's violet eyes), and a seed-well in the Vault's door so seeds can be carried there before it opens (`ending.md`).

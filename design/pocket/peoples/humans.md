@@ -47,7 +47,7 @@ Roles from `../quests/spine.md` (leader, sponsor, decoy) and bible §6 (eggs, sl
 | Tamer | Fights you on the road by the wild scorer, and the loser is looted (combat.md, Open questions) | creature charm at the belt; `human/stand-guard` |
 | Enchanter | Makes Pockets, adds slots, retunes your six, reads relics (bible §6). The first village's is the human **sponsor** | dark apron, lens on a cord; `human/bench` |
 | Guildmaster of enchanters | The human **leader**, in the largest port | the richest dress in the region; `human/stand` |
-| Alchemist | Identifies eggs and keeps them well for coin or a favour (bible §6) | stained apron; `human/bench` |
+| Alchemist | Brews potions and makes flares from herbs and chemicals, with no magic (bible §4); identifies eggs and keeps them well for coin or a favour (bible §6) | stained apron; `human/bench` |
 | Creature handler | Reads your creatures' moods and says what helps (`../quests/opening.md`) | leather gauntlets; `human/crouch-tend` |
 | Innkeeper | Tells the legend of the Vault as a story; rooms; knows which way the phrasebook pedlar went | apron; `human/wipe` |
 | Phrasebook pedlar | Sells Basic phrasebooks (Topher). Wanders between villages and is hard to find: you ask around, get pointed to the next village, and hope he's still there when you arrive | pack frame of books, staff; `human/walk-laden` |

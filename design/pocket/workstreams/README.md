@@ -20,22 +20,25 @@ Every session follows these on top of `CLAUDE.md` and `AGENTS.md`:
 
 ## Streams
 
-| Stream | Brief | Can start now? | Concept art |
-|---|---|---|---|
-| Creatures | [creatures.md](creatures.md) | **Running** (mesh-source images) | `../art/creatures/`, `../art/mesh-sources/` |
-| Mesh pipeline | DESIGN §43 | **Running** (owns `tools/mesh/*`) | -- |
-| Terrain and biomes | [terrain.md](terrain.md) | Yes: blocks placement for everything else | -- |
-| World map | [world-map.md](world-map.md) | Yes: the plan on the island, headless | -- |
-| Flora | [flora.md](flora.md) | Yes: species list and mesh-source images | `../art/flora/` |
-| Town props | [props.md](props.md) | Yes: prop list and mesh-source images | `../art/architecture/village-*` |
-| Peoples and NPCs | [peoples.md](peoples.md) | Yes: humans first | `../art/peoples/` |
-| Wildlife | [wildlife.md](wildlife.md) | Yes: forest habitats first | -- |
-| Combat and taming | [combat-taming.md](combat-taming.md) | Yes: rules doc first, worked through with Topher | -- |
-| Quests | [quests.md](quests.md) | Yes: building blocks; the opening once its parts land | -- |
-| Architecture | [architecture.md](architecture.md) | Yes: the forest coast village first | `../art/architecture/` |
-| Shipwrecks | [shipwrecks.md](shipwrecks.md) | Yes: the first in-engine asset | `../art/architecture/wreck-*` |
-| Trust and languages | [trust-languages.md](trust-languages.md) | Yes: data model first | -- |
-| Corruption | [corruption.md](corruption.md) | After terrain's biome map | -- |
+Each brief's deliverables say what is in and what comes next.
+
+| Stream | Brief | Concept art |
+|---|---|---|
+| Creatures | [creatures.md](creatures.md) | `../art/creatures/`, `../art/mesh-sources/` |
+| Mesh pipeline | DESIGN §43 | -- |
+| Terrain and biomes | [terrain.md](terrain.md) | -- |
+| World map | [world-map.md](world-map.md) | -- |
+| Flora | [flora.md](flora.md) | `../art/flora/` |
+| Town props | [props.md](props.md) | `../art/architecture/village-*` |
+| Peoples and NPCs | [peoples.md](peoples.md) | `../art/peoples/` |
+| Wildlife | [wildlife.md](wildlife.md) | -- |
+| Combat and taming | [combat-taming.md](combat-taming.md) | -- |
+| Quests | [quests.md](quests.md) | -- |
+| Architecture | [architecture.md](architecture.md) | `../art/architecture/` |
+| Shipwrecks | [shipwrecks.md](shipwrecks.md) | `../art/architecture/wreck-*` |
+| Trust and languages | [trust-languages.md](trust-languages.md) | -- |
+| Corruption | [corruption.md](corruption.md) | -- |
+| Audio | no brief yet, unowned; the opening's beat 0 is "Sound first" (`../quests/opening.md`) | -- |
 
 ## Concept art
 

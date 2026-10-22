@@ -6,14 +6,16 @@
 
 **Owns:** `design/pocket/systems/trust.md` and `languages.md`, and the event log and language code.
 
-## Deliverables, in order
+## Where it stands
 
-1. **Event log:** act, place, time, witnesses. Deterministic, so any client recomputes any settlement's standing from the same log (netplay). **Done:** [../systems/trust.md](../systems/trust.md); `src/pocket/trust.js`, gate `scripts/check-pocket-trust.mjs`. The relay doesn't carry events yet (Topher's call).
-2. **Arrival rule:** an event reaches a settlement once distance ÷ walking speed has passed, along that people's social ties. Define the ties (settlements of one people, plus trade links). **Done** (same files): 5 m per world minute; trade ties proposed. Waits on world-map siting the nonhuman settlements to run on the island.
-3. **Weights:** a table of acts × peoples (sealing, fire in a hall, Venom in a glade, rescue, theft), plus the element honours and hates from §3. **Done** (same files); the values are proposal.
-4. **Standing → treatment:** prices, welcome, who'll talk; sponsors gate leaders. **Done** (same files): five bands, NPC reserves, caretaker trust, sponsored or summoned leaders.
-5. **Languages:** a glyph script and hue per people; a lexicon tagged Basic, Advanced, Fluent; phrasebooks; learning by exposure (proposal: 5); in-place reveal with no reflow. **Done:** [../systems/languages.md](../systems/languages.md); `src/pocket/language.js`, gate `scripts/check-pocket-language.mjs`. Not drawn yet: needs the glyph font and a talk panel.
-6. **Names in dialogue:** each people uses its own names for itself and the slurs for others (§5 Names table), by context. **Done** (same files): self-names by nation, household and lineage; others' names by the speaker's regard.
+Every deliverable is **in** as data and pure functions, with gates passing, but **nothing in play reads them yet**. All weights, starts, bands, reserves, trade ties, self-name contexts and the glyph hues are proposal awaiting Topher; news speed and witnesses always getting home are his (2026-10-21). Trust lives in `src/pocket/trust.js` (gate `scripts/check-pocket-trust.mjs`, doc [../systems/trust.md](../systems/trust.md)); languages and names in `src/pocket/language.js` (gate `scripts/check-pocket-language.mjs`, doc [../systems/languages.md](../systems/languages.md)). Both gates run in `npm run check-pocket`.
+
+1. **Event log** -- in. Deterministic and mergeable for netplay. Left: the relay (`server/src/main.js`) doesn't carry events; adding it is Topher's call.
+2. **Arrival rule** -- in. 5 m per world minute along same-people and trade ties; nothing ticks, standing is computed on demand (cost measured in trust.md). Waits on world-map siting the nonhuman settlements before it can run on the island.
+3. **Weights** -- in, values proposal. Acts × peoples, at-home doubling, element honours and hates read from bible §5 by the gate.
+4. **Standing → treatment** -- in. Bands set prices and posture, NPC reserves set who'll talk, caretaker trust feeds eggs.js, leaders are sponsored or summoned. Waits on the peoples and quests streams to call it.
+5. **Languages** -- partial: the logic is in, nothing draws it. Left: draw the 5 × 36 glyphs into the dialogue font (in code), and wire a talk panel; which panel (v2's `src/v2/talk/` has its own leafkin pidgin tiers) is the peoples or quests stream's call.
+6. **Names in dialogue** -- in, as `nameFor()`; used once dialogue is wired (5).
 
 ## Done when
 
@@ -25,4 +27,5 @@ Quests, combat-taming (caretakers), peoples (what NPCs say and do).
 
 ## Open questions
 
-None outside [../systems/trust.md](../systems/trust.md). Witnesses always get home (Topher, 2026-10-21).
+- Straight lines or roads for ties (trust.md).
+- Topher to confirm or change the proposals listed above.
