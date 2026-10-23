@@ -231,23 +231,86 @@ const VAT_SKIN = /* glsl */ `
 }
 `
 
+// ---------------------------------------------------------------------------
+// VARIETY (design/pocket/peoples/variety.md). A look whose settled material
+// given `varyMaterial` recolours its texture per instance: a mask column of
+// the vary atlas splits skin, hair, cloth and accent (tribes-game recolor.ts's
+// code), each region takes its instance colour at the painted brightness, and
+// the instance's layer index picks a column of overlay strokes (beard, freckles,
+// grime...) painted in the same UV space. Per instance: aVaryA/B/C pack the four
+// colours, instanceColor the tint with the layer index added to its red. 15 vertex attributes in all, one under
+// Quest's 16 -- another per-instance channel needs one of these repacked.
+// ---------------------------------------------------------------------------
+/** The tint's red stays under this, so a layer index rides above it in the same channel. */
+const VARY_LAYER_STEP = 8
+const VARY_VERTEX_PARS = /* glsl */ `
+attribute vec4 aVaryA;
+attribute vec4 aVaryB;
+attribute vec4 aVaryC;
+varying vec4 vVaryA;
+varying vec4 vVaryB;
+varying vec4 vVaryC;
+`
+const VARY_FRAGMENT_PARS = (columns) => /* glsl */ `
+uniform sampler2D uVary;
+uniform vec4 uRegionLuma;
+varying vec4 vVaryA;
+varying vec4 vVaryB;
+varying vec4 vVaryC;
+const float VARY_COLUMNS = ${columns.toFixed(1)};
+const float VARY_LAYER_STEP = ${VARY_LAYER_STEP.toFixed(1)};
+`
+// The map has been sampled by now. The instance colour is the tint with the layer added to its red in steps of VARY_LAYER_STEP: the tint multiplies the recoloured result, the layer picks the overlay.
+const VARY_FRAGMENT = /* glsl */ `
+{
+  float layer = floor( vColor.r / VARY_LAYER_STEP );
+  vec3 lit = vec3( vColor.r - layer * VARY_LAYER_STEP, vColor.gb );
+  vec2 vu = vec2( clamp( vMapUv.x, 0.002, 0.998 ), vMapUv.y );
+  vec3 rm = texture2D( uVary, vec2( vu.x / VARY_COLUMNS, vu.y ) ).rgb;
+  vec4 w = vec4( rm.r * ( 1.0 - rm.g ), rm.g * ( 1.0 - rm.r ), rm.b, rm.r * rm.g );
+  vec3 skin = vVaryA.rgb;
+  vec3 hair = vec3( vVaryA.a, vVaryB.rg );
+  vec3 cloth = vec3( vVaryB.ba, vVaryC.r );
+  vec3 accent = vVaryC.gba;
+  float luma = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
+  vec3 tint = w.x * skin / uRegionLuma.x + w.y * hair / uRegionLuma.y + w.z * cloth / uRegionLuma.z + w.w * accent / uRegionLuma.w;
+  diffuseColor.rgb = mix( diffuseColor.rgb, luma * tint, min( 1.0, w.x + w.y + w.z + w.w ) );
+  if ( layer > 0.5 ) {
+    vec4 s = texture2D( uVary, vec2( ( layer + vu.x ) / VARY_COLUMNS, vu.y ) );
+    // A grey overlay texel is the head's hair colour at that brightness (a beard).
+    if ( abs( s.r - s.g ) < 0.005 && abs( s.g - s.b ) < 0.005 ) s.rgb = hair * s.r;
+    diffuseColor.rgb = mix( diffuseColor.rgb, s.rgb, s.a );
+  }
+  diffuseColor.rgb *= lit;
+}
+`
+
 /**
  * The splice. `fade` adds the per-instance dissolve: puppet.js `dissolve` with
  * (cut, side) from `aFade`. An unlit material compiles its normal chunks only
  * under USE_ENVMAP, so `lit` false fetches the bones at the skinning instead.
+ * `vary` (varyMaterial's record) adds the per-instance recolour.
  */
-function vatSplice(shader, uVat, fade, lit = true) {
+function vatSplice(shader, uVat, fade, lit = true, vary = null) {
   shader.uniforms.uVat = uVat
   const swap = (src, chunk, by) => {
     if (!src.includes(chunk)) throw new Error(`BakedPuppet: the shader has no ${chunk}`)
     return src.replace(chunk, by)
   }
   let vs = shader.vertexShader
-  vs = swap(vs, '#include <common>', `#include <common>\n${VAT_PARS}${fade ? 'attribute vec2 aFade;\nvarying vec2 vFade;\n' : ''}`)
+  vs = swap(vs, '#include <common>', `#include <common>\n${VAT_PARS}${fade ? 'attribute vec2 aFade;\nvarying vec2 vFade;\n' : ''}${vary ? VARY_VERTEX_PARS : ''}`)
   vs = swap(vs, '#include <skinbase_vertex>', lit ? VAT_BASE : '')
   vs = swap(vs, '#include <skinnormal_vertex>', lit ? VAT_NORMAL : '')
-  vs = swap(vs, '#include <skinning_vertex>', (lit ? '' : VAT_BASE) + VAT_SKIN + (fade ? 'vFade = aFade;\n' : ''))
+  vs = swap(vs, '#include <skinning_vertex>', (lit ? '' : VAT_BASE) + VAT_SKIN + (fade ? 'vFade = aFade;\n' : '') + (vary ? 'vVaryA = aVaryA;\nvVaryB = aVaryB;\nvVaryC = aVaryC;\n' : ''))
   shader.vertexShader = vs
+  if (vary) {
+    shader.uniforms.uVary = vary.uVary
+    shader.uniforms.uRegionLuma = vary.uRegionLuma
+    let fs = shader.fragmentShader
+    fs = swap(fs, '#include <common>', `#include <common>\n${VARY_FRAGMENT_PARS(vary.columns)}`)
+    fs = swap(fs, '#include <color_fragment>', VARY_FRAGMENT)
+    shader.fragmentShader = fs
+  }
   if (fade) {
     let fs = shader.fragmentShader
     fs = swap(fs, '#include <common>', '#include <common>\nvarying vec2 vFade;')
@@ -280,6 +343,20 @@ bakedRoot.updateMatrixWorld = function (force) {
 }
 
 const looks = new Map() // plain -> look
+const varies = new WeakMap() // plain -> { uVary, uRegionLuma, columns }, the materials that recolour per instance
+
+/**
+ * Makes `plain` recolour per instance (see VARIETY above). `texture` is the vary atlas, `columns` its tile count (mask, then the layers), `luma` the mean linear brightness of the painted texture under each mask region (tools/peoples/paint-variety.mjs). Every puppet worn through `plain` then carries a `paint`.
+ */
+export function varyMaterial(plain, { texture, columns, luma }) {
+  if (looks.has(plain)) throw new Error('varyMaterial: the material is already in use')
+  varies.set(plain, { uVary: { value: texture }, uRegionLuma: { value: new THREE.Vector4(...luma) }, columns })
+}
+
+/** A puppet's per-instance variety: the four region colours (linear) and the overlay layer, 0 for none. */
+export function newPaint() {
+  return { skin: new THREE.Color(1, 1, 1), hair: new THREE.Color(1, 1, 1), cloth: new THREE.Color(1, 1, 1), accent: new THREE.Color(1, 1, 1), layer: 0 }
+}
 const tintLooks = new Map() // vat -> look, the tier-tint row's
 const active = new Set()
 
@@ -289,9 +366,9 @@ function twin(plain, vat, fade) {
   m.color.set(0xffffff)
   m.onBeforeCompile = (shader, renderer) => {
     plain.onBeforeCompile(shader, renderer)
-    vatSplice(shader, vat.uVat, fade)
+    vatSplice(shader, vat.uVat, fade, true, varies.get(plain) ?? null)
   }
-  m.customProgramCacheKey = () => `${plain.customProgramCacheKey()}|vat${fade ? '-fade' : ''}`
+  m.customProgramCacheKey = () => `${plain.customProgramCacheKey()}|vat${fade ? '-fade' : ''}${varies.has(plain) ? '-vary' : ''}`
   return m
 }
 
@@ -301,7 +378,7 @@ function lookFor(plain, vat) {
     if (look.vat !== vat) throw new Error('BakedPuppet: one settled material is worn by two skeletons')
     return look
   }
-  look = { plain, vat, version: plain.version, settled: twin(plain, vat, false), fading: twin(plain, vat, true), batches: new Map() }
+  look = { plain, vat, vary: varies.has(plain), version: plain.version, settled: twin(plain, vat, false), fading: twin(plain, vat, true), batches: new Map() }
   looks.set(plain, look)
   plain.addEventListener('dispose', () => {
     dropLook(look)
@@ -317,7 +394,7 @@ function tintLookFor(vat) {
     const m = new THREE.MeshBasicMaterial({ color: 0xffffff })
     m.onBeforeCompile = (shader) => vatSplice(shader, vat.uVat, false, false)
     m.customProgramCacheKey = () => 'tier-tint|vat'
-    look = { plain: null, vat, settled: m, fading: m, batches: new Map() }
+    look = { plain: null, vat, vary: false, settled: m, fading: m, batches: new Map() }
     tintLooks.set(vat, look)
   }
   return look
@@ -349,16 +426,16 @@ function batchFor(look, geometry, fade) {
       for (const b of p) if (b) dropBatch(b)
     })
   }
-  return (pair[fade] ??= makeBatch(geometry, fade ? look.fading : look.settled, !!fade, 32))
+  return (pair[fade] ??= makeBatch(geometry, fade ? look.fading : look.settled, !!fade, look.vary, 32))
 }
 
-function makeBatch(tier, material, fade, cap) {
+function makeBatch(tier, material, fade, vary, cap) {
   const geometry = new THREE.BufferGeometry()
   geometry.setIndex(tier.index)
   for (const name in tier.attributes) geometry.setAttribute(name, tier.attributes[name])
   // A wild strider's bare tier is its full one drawn short of the tack: dropped here, every wild one wears a saddle.
   geometry.setDrawRange(tier.drawRange.start, tier.drawRange.count)
-  const b = { geometry, material, fade, cap: 0, n: 0, mesh: null, vat: null, fadeAttr: null, dirty: 0 }
+  const b = { geometry, material, fade, vary, cap: 0, n: 0, mesh: null, vat: null, fadeAttr: null, varyAttrs: null, dirty: 0 }
   grow(b, cap)
   return b
 }
@@ -374,6 +451,13 @@ function grow(b, cap) {
     b.fadeAttr = dyn(cap, 2)
     b.geometry.setAttribute('aFade', b.fadeAttr)
   }
+  if (b.vary) {
+    b.varyAttrs = ['aVaryA', 'aVaryB', 'aVaryC'].map((name) => {
+      const a = dyn(cap, 4)
+      b.geometry.setAttribute(name, a)
+      return a
+    })
+  }
   const mesh = new THREE.InstancedMesh(b.geometry, b.material, cap)
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   mesh.instanceColor = dyn(cap, 3)
@@ -388,20 +472,22 @@ function grow(b, cap) {
 
 const _rows = [0, 0, 0]
 // Which of a batch's buffers a frame changed; an unchanged one is not re-uploaded (a standing townsman's matrix, colour and rows repeat).
-const D_MATRIX = 1, D_COLOR = 2, D_VAT = 4, D_FADE = 8, DIRTY_ALL = 15
+const D_MATRIX = 1, D_COLOR = 2, D_VAT = 4, D_FADE = 8, D_VARY = 16, DIRTY_ALL = 31
 const _m16 = new Float32Array(16)
 const f32 = Math.fround
 const _col = new THREE.Color()
+const _vary = new Float32Array(12)
 const touched = new Set()
 
-function put(b, matrix, rows, color, cut, side) {
+function put(b, matrix, rows, color, cut, side, paint) {
   if (b.n === b.cap) {
-    const keep = { m: b.mesh.instanceMatrix.array.slice(0, b.n * 16), c: b.mesh.instanceColor.array.slice(0, b.n * 3), v: b.vat.array.slice(0, b.n * 3), f: b.fadeAttr?.array.slice(0, b.n * 2) }
+    const keep = { m: b.mesh.instanceMatrix.array.slice(0, b.n * 16), c: b.mesh.instanceColor.array.slice(0, b.n * 3), v: b.vat.array.slice(0, b.n * 3), f: b.fadeAttr?.array.slice(0, b.n * 2), y: b.varyAttrs?.map((a) => a.array.slice(0, b.n * 4)) }
     grow(b, b.cap * 2)
     b.mesh.instanceMatrix.array.set(keep.m)
     b.mesh.instanceColor.array.set(keep.c)
     b.vat.array.set(keep.v)
     if (b.fade) b.fadeAttr.array.set(keep.f)
+    if (b.vary) keep.y.forEach((k, j) => b.varyAttrs[j].array.set(k))
   }
   const i = b.n++
   matrix.toArray(_m16)
@@ -422,6 +508,15 @@ function put(b, matrix, rows, color, cut, side) {
     if (fa[i * 2] !== f32(cut) || fa[i * 2 + 1] !== f32(side)) {
       fa[i * 2] = cut; fa[i * 2 + 1] = side
       b.dirty |= D_FADE
+    }
+  }
+  if (b.vary) {
+    const { skin: s, hair: h, cloth: c, accent: a } = paint
+    _vary[0] = s.r; _vary[1] = s.g; _vary[2] = s.b; _vary[3] = h.r; _vary[4] = h.g; _vary[5] = h.b
+    _vary[6] = c.r; _vary[7] = c.g; _vary[8] = c.b; _vary[9] = a.r; _vary[10] = a.g; _vary[11] = a.b
+    for (let j = 0; j < 3; j++) {
+      const va4 = b.varyAttrs[j].array
+      for (let k = 0; k < 4; k++) if (va4[i * 4 + k] !== _vary[j * 4 + k]) { for (let q = 0; q < 4; q++) va4[i * 4 + q] = _vary[j * 4 + q]; b.dirty |= D_VARY; break }
     }
   }
   touched.add(b)
@@ -481,13 +576,14 @@ export function flushBaked() {
     const settled = p.fade >= 1
     if (tint) {
       if (p.to < 0) continue
-      put(batchFor(tintLookFor(p.vat), p.meshes[p.to].geometry, 0), p.group.matrixWorld, _rows, TIER_TINTS[p.to].color, 1, 1)
+      put(batchFor(tintLookFor(p.vat), p.meshes[p.to].geometry, 0), p.group.matrixWorld, _rows, TIER_TINTS[p.to].color, 1, 1, null)
       continue
     }
     const look = lookFor(p.mats.plain, p.vat)
     _col.copy(p.mats.plain.color).multiply(p.tint)
-    if (p.to >= 0) put(batchFor(look, p.meshes[p.to].geometry, settled ? 0 : 1), p.group.matrixWorld, _rows, _col, settled ? 1 : p.fade, 1)
-    if (!settled && p.from >= 0) put(batchFor(look, p.meshes[p.from].geometry, 1), p.group.matrixWorld, _rows, _col, p.fade, -1)
+    if (look.vary) _col.r += p.paint.layer * VARY_LAYER_STEP
+    if (p.to >= 0) put(batchFor(look, p.meshes[p.to].geometry, settled ? 0 : 1), p.group.matrixWorld, _rows, _col, settled ? 1 : p.fade, 1, p.paint)
+    if (!settled && p.from >= 0) put(batchFor(look, p.meshes[p.from].geometry, 1), p.group.matrixWorld, _rows, _col, p.fade, -1, p.paint)
   }
   for (const b of live) if (!touched.has(b)) { b.mesh.count = 0; b.mesh.visible = false }
   for (const b of touched) {
@@ -497,6 +593,7 @@ export function flushBaked() {
     if (b.dirty & D_COLOR) b.mesh.instanceColor.needsUpdate = true
     if (b.dirty & D_VAT) b.vat.needsUpdate = true
     if (b.fade && b.dirty & D_FADE) b.fadeAttr.needsUpdate = true
+    if (b.vary && b.dirty & D_VARY) for (const a of b.varyAttrs) a.needsUpdate = true
     b.dirty = 0
   }
   live.clear()
@@ -561,6 +658,8 @@ export class BakedPuppet {
     this.group.matrixAutoUpdate = false
     this.mats = mats
     this.tint = new THREE.Color(1, 1, 1)
+    // Read by a varied look (varyMaterial); null on a puppet whose material is not.
+    this.paint = varies.has(mats.plain) ? newPaint() : null
     this.meshes = asset.tiers.map((geometry) => ({ geometry, bindMatrix: IDENTITY }))
     this.bones = this.vat.names.map((name, i) => new BakedBone(this, i, name))
     this.skeleton = { bones: this.bones, boneInverses: asset.skeleton.boneInverses, dispose: () => active.delete(this) }

@@ -56,6 +56,9 @@ export class Settlements {
   /** Every folk entry of the built settlements, `{ people, role, x, y, z, yaw, perch?, seated? }` in world metres. */
   get folk() { return this.sites.flatMap((s) => s.folk) }
 
+  /** Every enterable door of the built settlements (dwellings/kit.js `door`), in world metres. */
+  get doors() { return this.sites.flatMap((s) => (s.built === null ? [] : s.built.doors)) }
+
   get stats() {
     const built = this.sites.filter((s) => s.built !== null)
     return { sites: this.sites.length, built: built.length, shown: this.sites.filter((s) => s.solid !== null && s.solid.visible).length, calls: built.reduce((n, s) => n + (s.solid.visible ? 1 : 0) + (s.glass !== null && s.glass.visible ? 1 : 0), 0), triangles: built.reduce((n, s) => n + s.built.triangles, 0) }

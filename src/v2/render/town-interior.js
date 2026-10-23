@@ -159,7 +159,7 @@ function timberedTexture(n, seed) {
 
 let made = null
 /** The house textures made in code, once; `shared` the leafkin interior's grain, linen and pages. */
-function houseTextures(shared) {
+export function houseTextures(shared) {
   made ??= { plank: boardsTexture(256, 10, false, 0x91a7), flag: flagTexture(256, 0xf1a6), straw: strawTexture(128, 0x5742), boards: boardsTexture(256, 8, true, 0xb0a2), panel: panelTexture(256, 0x9a7e), plaster: plasterTexture(128, 0x91a5), timbered: timberedTexture(256, 0x7b3e), leaded: leadedTexture(128, 0x1ead) }
   return { ...made, grain: shared.grain, linen: shared.linen, pages: shared.pages }
 }

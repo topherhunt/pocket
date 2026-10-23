@@ -49,6 +49,11 @@ for (const kind of ['inn', 'cottage', 'longhouse']) {
   const i = plan.towns[t0].buildings.findIndex((b) => b.kind === kind)
   if (i >= 0) add(`interior-${kind}`, 'house', 0, 0, { t: t0, i })
 }
+// A nonhuman dwelling: stand by the people's first settlement, then go in at its first door of the kind.
+for (const [people, door] of [['windsworn', 'roost'], ['mirefolk', 'longhouse'], ['bonewardens', 'hold'], ['rememberers', 'cell']]) {
+  const s = plan.settlements.find((q) => q.people === people)
+  if (s) add(`dwelling-${door}`, 'dwelling', Math.round(s.x), Math.round(s.z), { door })
+}
 add('leafkin-glade', 'leafkin', 0, 0)
 add('trainer-pack', 'trainer', 0, 0)
 const run = spots.filter((s) => ONLY === null || ONLY.includes(s.name))
@@ -137,6 +142,7 @@ try {
     }
     if (s.kind === 'cave') { await page.evaluate(`v2cave(${s.k}); 0`); await settle(9000) }
     if (s.kind === 'house') { await page.evaluate(`v2house(${s.t}, ${s.i}); 0`); await settle(9000) }
+    if (s.kind === 'dwelling') { await tp(x, z); await settle(9000); await page.evaluate(`v2dwelling(v2settlements.doors.find((d) => d.kind === '${s.door}').id); 0`); await settle(9000) }
     if (s.kind === 'leafkin') { await page.evaluate(`v2enter(); 0`); await settle(12000) }
     const m = await measure()
     const top = Object.entries(m.tally).filter(([k, v]) => v > 0 && !k.startsWith('OFFSCREEN ')).sort((a, b) => b[1] - a[1]).slice(0, 40)
@@ -145,8 +151,9 @@ try {
     console.log(`       ${top.map(([k, v]) => `${k}=${v}`).join('\n       ')}`)
     if (s.kind === 'cave') await page.evaluate(`v2cave(null); 0`).catch(() => {})
     if (s.kind === 'house') await page.evaluate(`v2house(null); 0`).catch(() => {})
+    if (s.kind === 'dwelling') await page.evaluate(`v2dwelling(null); 0`).catch(() => {})
     if (s.kind === 'leafkin') await page.evaluate(`v2enter(null); 0`).catch(() => {})
-    if (['cave', 'house', 'leafkin'].includes(s.kind)) await settle(6000)
+    if (['cave', 'house', 'leafkin', 'dwelling'].includes(s.kind)) await settle(6000)
   }
   const errs = page.errors()
   if (errs.length) console.log('page errors:', JSON.stringify(errs).slice(0, 600))

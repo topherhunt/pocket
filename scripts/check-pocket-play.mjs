@@ -11,6 +11,8 @@ import { DETECT_M, PACK_MAX, chases, escaped, packFor } from '../src/pocket/enco
 import { ELEMENTS } from '../src/pocket/elements.js'
 import { KINDS } from '../src/pocket/evolution.js'
 import { START } from '../src/pocket/respect.js'
+import { START_RING } from '../src/pocket/danger.js'
+import { STARTERS, STARTER_LEVEL } from '../src/v2/fight/party.js'
 import { FORMS, MOVES, fighter } from '../src/pocket/stats.js'
 import { journey } from '../src/pocket/sim/journey.js'
 import { playOut } from '../src/pocket/sim/policy.js'
@@ -127,15 +129,27 @@ for (const [style, floor] of [['tamer', 12], ['noble', 15], ['ruthless', 15]]) {
 }
 check(reckless.every((r) => topLevel(r) < 15 && r.won <= r.fled), 'a reckless player stays under level 15 and flees more than it wins', reckless.map(topLevel).join(' '))
 
-// --- the opening hour: a fresh starter beats L2-3 foes
-const starters = Object.values(FORMS).filter((F) => F.biome === 'forest' && (F.tier === 'H' || F.tier === 'C') && !Object.values(FORMS).some((G) => G.into === F.form))
-let wins = 0, total = 0
-for (const S of starters) for (const foe of Object.values(FORMS).filter((F) => F.biome === 'forest' && F.tier === 'H')) for (const lv of [2, 3]) for (let s = 1; s <= 3; s++) {
-  const f = fightOf(s, [fighter('w0', foe.form, lv)], [fighter('m0', S.form, 5, { respect: START.starter })], false)
-  playOut(f, new Map([['you', 'noble']]))
-  total++; if (f.winner === 'players') wins++
+// --- the opening hour: a level-2 starter against the starting ring's level-1 hatchlings (danger.md, The starting ring)
+const ringFoes = Object.values(FORMS).filter((F) => F.tier === 'H' && F.biome === 'forest')
+const tally = (level) => {
+  const out = { wins: 0, total: 0, worst: 1 }
+  for (const S of STARTERS.map((n) => FORMS[n])) {
+    let w = 0, t = 0
+    for (const foe of ringFoes) for (let s = 1; s <= 3; s++) {
+      const f = fightOf(s, [fighter('w0', foe.form, level)], [fighter('m0', S.form, STARTER_LEVEL, { respect: START.starter })], false)
+      playOut(f, new Map([['you', 'noble']]))
+      t++; if (f.winner === 'players') w++
+    }
+    out.wins += w; out.total += t; out.worst = Math.min(out.worst, w / t)
+  }
+  return out
 }
-check(wins / total >= 0.8, 'a level-5 starter at starting Respect beats level 2-3 forest foes at least 80% of the time', `${wins}/${total}`)
+const ring = tally(START_RING.level)
+check(STARTERS.every((n) => FORMS[n].tier === 'H') && STARTER_LEVEL === 2, 'every offered starter is a hatchling at level 2', `${STARTERS.length} starters`)
+check(ring.wins / ring.total >= 0.65, 'a level-2 starter at starting Respect beats the ring\'s level-1 forest hatchlings at least 65% of the time', `${ring.wins}/${ring.total}`)
+check(ring.worst >= 0.45, 'and no single starter loses more than 55% of them', `worst starter ${(ring.worst * 100).toFixed(0)}%`)
+const past = tally(START_RING.level + 6)
+check(past.wins / past.total < ring.wins / ring.total, 'the same starter does worse against level-7 hatchlings, so the ring is the safe ground and the danger rises past it', `${past.wins}/${past.total}`)
 
 console.log(failures ? `\n${failures} failing` : '\nall ok')
 process.exit(failures ? 1 : 0)

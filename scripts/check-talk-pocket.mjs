@@ -146,8 +146,8 @@ for (const m of folk) {
 check(said.length === 0, 'honest people asked of every Pocket topic say a true tip or admit they do not know, with no broken text', said.slice(0, 3).join('; '))
 const heard = tipTopics.filter((t) => folk.some((m) => new Conversation(as(m, STRAIGHT), ctxAt(fire(world.townOf(m)))).say(`lore:${t}`).claim !== null))
 check(heard.length === tipTopics.length, 'someone in the towns can tell each Pocket topic', tipTopics.filter((t) => !heard.includes(t)).join(', '))
-const liars = folk.flatMap((m) => tipTopics.map((t) => new Conversation(as(m, { honesty: 0, accuracy: 1, boast: 0, wariness: 0 }), ctxAt(fire(world.townOf(m)))).say(`lore:${t}`))).filter((l) => LORE.forestbeasts.concat(LORE.taming, LORE.wares).some((x) => x.lies.includes(l.claim)))
-check(liars.length > 0, 'a dishonest person sometimes gets a Pocket tip wrong', liars[0]?.text)
+const fibs = folk.flatMap((m) => tipTopics.map((t) => new Conversation(as(m, { honesty: 0, accuracy: 0, boast: 1, wariness: 0 }), ctxAt(fire(world.townOf(m)))).say(`lore:${t}`))).filter((l) => l.claim !== null && !tipTopics.some((t) => LORE[t].some((x) => x.truth === l.claim || x.seen === l.claim)))
+check(fibs.length === 0, 'a dishonest, boastful person asked of any Pocket topic (shops, taming, elements, beasts, peoples, brewing) still tells the truth or shrugs', fibs[0]?.text)
 
 // --- sourpusses ---
 const sours = folk.filter((m) => m.sour)

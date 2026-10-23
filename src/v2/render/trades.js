@@ -5,6 +5,7 @@ import { addGeometry, propArrays } from './signposts.js'
 import { TRADES, smithyLayout, fenceRuns } from '../layers/trades.js'
 import { boardwalkArrays, boardwalkSolids } from './boardwalks.js'
 import { fenceRun } from './craft-fences.js'
+import { Striders } from './striders.js'
 
 const WHITE = [1, 1, 1]
 const DARK = [0.06, 0.05, 0.05]
@@ -151,6 +152,7 @@ export function tradeArrays(town, detail, ground) {
     else if (w.kind !== 'pen' && w.kind !== 'woodpile') throw new Error(`unknown work ${w.kind}`)
   }
   boardwalkArrays(out, town, ground)
+  Striders.addRails(out, town, ground)
   const n = out.position.length / 3
   return { position: Float32Array.from(out.position), normal: Float32Array.from(out.normal), uvProj: Float32Array.from(out.uvProj), texLayer: Float32Array.from(out.texLayer), color: Float32Array.from(out.color), index: Uint32Array.from(out.index), tris: out.index.length / 3, verts: n }
 }

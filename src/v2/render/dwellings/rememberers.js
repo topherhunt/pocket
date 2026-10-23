@@ -59,6 +59,7 @@ export function buildRememberers(site, ctx) {
     b.box(F, [2.1, 1.25, 1.8], MAT.basalt, { sides: 4, bevel: 0.1, crook: 0.05 })
     b.box(b.frame(x, top + 2.65, z, yaw), [2.45, 0.2, 2.15], MAT.slate, { sides: 4, bevel: 0.06 })
     b.arch(b.frame(x, top, z, yaw), 2.1, DOOR.w, DOOR.h, MAT.slate, MAT.jet, 0.1)
+    b.door(b.frame(x, top, z, yaw), 2.1, DOOR.w, DOOR.h, 'cell', k, { hx: 2.1, hz: 1.8 })
     for (const s of [-1, 1]) b.beam([x + Math.cos(yaw) * 2.1 - Math.sin(yaw) * s * 1.4, top + 1.2, z + Math.sin(yaw) * 2.1 + Math.cos(yaw) * s * 1.4], [x + Math.cos(yaw) * 2.35 - Math.sin(yaw) * s * 1.4, top + 1.3, z + Math.sin(yaw) * 2.35 + Math.cos(yaw) * s * 1.4], 0.04, MAT.cord, 4)
     b.rope([x, top + 2.85, z], [Math.cos(a) * G * 0.9, top + H * lerp(0.5, 0.6, rng()), Math.sin(a) * G * 0.9], 0.5, 0.03)
     b.stone(F, 2.1, 1.8, top, top + 2.85)

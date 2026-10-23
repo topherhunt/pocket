@@ -32,6 +32,14 @@
 //            at the arch, and inside within HOME_M of it for EMPTY_S.
 //   home     the flight's path without the fright, HOMING_S before the turn.
 //   inside   out of sight, until it is placed out again or the chapter turns.
+//
+// A GLADE's gatherer (GLADE, design/pocket/peoples/leafkin.md Glades) is the
+// leafkin of a hidden site's boulder, the one way into the glade, and is
+// stepped by the same machine with these differences: out only by day, from
+// the mouth, on a short foraging loop at a walk; shy, not afraid: her feet
+// within GLADE.shyM make it freeze, then dash away and walk on, and it
+// never bolts; it goes in at the mouth when its forage is done or dusk is near,
+// and a gatherer seen to go in (`witnessed`) is how she learns where the mouth is.
 // ---------------------------------------------------------------------------
 
 import THREE from '../../three-instance.js'
@@ -89,6 +97,8 @@ export const FINAL_M = 1.2
 export const HOME_M = 0.3
 // Inside this long after a flight; home this long before the chapter's turn.
 export const EMPTY_S = 300
+// A glade gatherer: the disc it forages, how long it forages before making for home, how long it stays in, its first coming out in a chapter, the hours it is out (and how long before dusk it turns home), and its shyness -- her feet within `shyM` and it freezes `shyS`, runs `dashS` s to a spot `awayM` off her, and is not shy again for `coolS`. A gatherer going in within `witnessM` of her feet, drawn, is witnessed; `matchM` is how far a glade's centre may lie from its boulder's face.
+export const GLADE = { roamM: 30, forageS: [100, 170], insideS: [40, 100], firstS: [5, 60], day: [6, 19], leadS: 90, shyM: 6, shyS: 1.2, dashS: 3, awayM: 12, coolS: 8, witnessM: 40, matchM: 14 }
 export const HOMING_S = 90
 // Radians a second the body swings, roaming and fleeing -- an about-face in 0.4 s or 0.3 s, a turn on the spot that is still drawn as a turn; body heights ahead a step is probed.
 export const TURN_RATE = 8
@@ -126,9 +136,11 @@ const FADE_S = 0.25
 // State kept every SNAP_TICKS, SNAPS deep, for an anchor heard late to roll back to; one older than that replays the chapter.
 const SNAP_TICKS = 20
 const SNAPS = 30
-const KEPT = ['rs', 'x', 'z', 'heading', 'px', 'pz', 'ph', 'aim', 'state', 'tx', 'tz', 'retarget', 'curve', 'arc', 'detour', 'refused', 'wob', 'wobv', 'wp', 'planned', 'budget', 'sought', 'cx', 'cz', 'chase', 'took', 'bundle', 'hold', 'voice', 'panted', 'squeal', 'clip', 'left', 'dur', 'cycle', 'speed', 'until', 'peerAt']
+const KEPT = ['rs', 'x', 'z', 'heading', 'px', 'pz', 'ph', 'aim', 'state', 'tx', 'tz', 'retarget', 'curve', 'arc', 'detour', 'refused', 'wob', 'wobv', 'wp', 'planned', 'budget', 'sought', 'cx', 'cz', 'chase', 'took', 'bundle', 'hold', 'voice', 'panted', 'squeal', 'clip', 'left', 'dur', 'cycle', 'speed', 'until', 'peerAt', 'forageEnd', 'shyAt', 'fast']
 
 export const CLIPS = ['idle', 'run', 'run-carry', 'gather', 'recoil', ...PEER.clips]
+// Played only by a glade's gatherers, so required only of an asset that has glades.
+export const GLADE_CLIPS = ['walk']
 // The clips whose feet stay put (puppet.js FootIK): a recoil steps back, a gait walks.
 export const PLANTED = new Set(['idle', 'gather', ...PEER.clips])
 
@@ -138,6 +150,8 @@ const KINDS = ['fright', 'pick', 'peer']
 // Out and about, it may be frightened (homing too) or peer at her.
 const frightable = (c) => c.state === 'roam' || c.state === 'gather' || c.state === 'home'
 const peerable = (c) => c.state === 'roam' || c.state === 'gather'
+// A glade gatherer is shy only while foraging; going home it does not turn.
+const shyable = (c) => c.state === 'roam' || c.state === 'gather'
 // mulberry32 over a field, so the PRNG's state is kept with the rest.
 function roll(c) {
   c.rs = (c.rs + 0x6d2b79f5) >>> 0
@@ -266,8 +280,10 @@ export class Leafkin {
    * @param opts.mushrooms Mushrooms: pickAt, take, instX/instZ, onTake; null and no cap is pulled here
    * @param opts.hands     Hands: carry(); null and a taken cap is simply gone
    * @param opts.asset     a loaded asset, for a gate; the world fetches the GLB
+   * @param opts.glades    the hidden sites, `[{ id, x, z }]`: the leafkin of the boulder at each is its glade's gatherer
+   * @param opts.hourAt    (seconds) => the hour of day at a room time (clock.js WorldClock.hourAt), for the gatherers' day; required with glades
    */
-  constructor(scene, { ground, walk, entrances, mushrooms = null, hands = null, asset = null } = {}) {
+  constructor(scene, { ground, walk, entrances, mushrooms = null, hands = null, asset = null, glades = [], hourAt = null } = {}) {
     if (!ground || typeof ground.cell !== 'function' || typeof ground.capsNear !== 'function') throw new Error('Leafkin needs its ground, for cell and capsNear')
     if (!walk || typeof walk.heightAt !== 'function') throw new Error('Leafkin needs the WalkSurface, for heightAt')
     if (!entrances || typeof entrances.sites !== 'function') throw new Error('Leafkin needs the Entrances, for sites()')
@@ -276,11 +292,19 @@ export class Leafkin {
     }
     if (mushrooms && mushrooms.onTake) throw new Error('Leafkin: the mushrooms already tell someone of her takes')
     if (hands && typeof hands.carry !== 'function') throw new Error('Leafkin: the hands need carry()')
+    if (glades.length > 0 && typeof hourAt !== 'function') throw new Error('Leafkin: glades need hourAt, for the gatherers\' day')
+    if (glades.some((g) => typeof g.id !== 'string' || !Number.isFinite(g.x) || !Number.isFinite(g.z))) throw new Error('Leafkin: a glade is { id, x, z }')
     this.ground = ground
     this.walk = walk
     this.entrances = entrances
     this.mushrooms = mushrooms
     this.hands = hands
+    this.glades = glades
+    this.hourAt = hourAt
+    // Site key -> its glade's id or null; glade id -> its boulder's site, kept once seen; the glades whose gatherer she has seen go in.
+    this.gladeOfKey = new Map()
+    this.mouths = new Map()
+    this.witnessed = new Set()
 
     this.batch = new THREE.Group()
     this.batch.name = 'v2-leafkin'
@@ -296,7 +320,7 @@ export class Leafkin {
     this.slots = []
     for (let i = 0; i < MAX; i++) {
       const c = {
-        id: i, key: '', wire: '', site: null, rs: 0, rand: null, size: 1, k: 1,
+        id: i, key: '', wire: '', site: null, glade: null, rs: 0, rand: null, size: 1, k: 1,
         // The chapter's first tick (placed on, never stepped), its turn and when homing starts; the tick stepped to, the furthest ever stepped, the earliest tick an anchor heard late owes a replay from, and the states kept for one.
         startTick: 0, turnTick: 0, homingTick: 0, tick: 0, live: -1, rewind: Infinity, snaps: [], alpha: 0,
         // Whether this frame's ticks are heard (not a catch-up), and the tick being stepped is.
@@ -306,6 +330,8 @@ export class Leafkin {
         // The frame's pose, what the puppet and the ear are given.
         pose: { x: 0, y: 0, z: 0, heading: 0, k: 1, speed: 0, clip: 'idle', cycle: 0, size: 1 },
         state: 'inside', until: 0,
+        // A glade gatherer's tick to turn home, the tick it may be shy again, and seconds left of its dash.
+        forageEnd: 0, shyAt: 0, fast: 0,
         // The roam's target and when it is replaced, the arc it is on (signed curvature, metres left), seconds left of a turn off a refused probe, and probes refused in a row.
         tx: 0, tz: 0, retarget: 0, curve: 0, arc: 0, detour: 0, refused: 0,
         // The flight's weave.
@@ -378,7 +404,7 @@ export class Leafkin {
   }
 
   setAsset(asset) {
-    for (const name of CLIPS) if (!asset.clips.some((c) => c.name === name)) throw new Error(`Leafkin: the asset has no ${name} clip`)
+    for (const name of this.glades.length > 0 ? [...CLIPS, ...GLADE_CLIPS] : CLIPS) if (!asset.clips.some((c) => c.name === name)) throw new Error(`Leafkin: the asset has no ${name} clip`)
     this.asset = asset
     this.durations = Object.fromEntries(asset.clips.map((c) => [c.name, c.duration]))
     this.plain.map = asset.map
@@ -414,7 +440,7 @@ export class Leafkin {
   }
 
   get stats() {
-    const states = { roam: 0, gather: 0, startle: 0, peer: 0, flee: 0, home: 0, inside: 0 }
+    const states = { roam: 0, gather: 0, startle: 0, shy: 0, peer: 0, flee: 0, home: 0, inside: 0 }
     for (const c of this.byKey.values()) states[c.state]++
     return { alive: this.byKey.size, states, puppets: this.puppets.length - this.freePuppets.length, fled: this.fled, frights: this.frights, peers: this.peers, picks: this.picks, rewinds: this.rewinds, maxRewind: this.maxRewind, jumps: this.jumps, starved: this.starved, overflow: this.overflow }
   }
@@ -444,6 +470,7 @@ export class Leafkin {
     c.key = site.key
     c.wire = this.wires.get(site.key)
     c.site = site
+    c.glade = this._gladeOf(site)
     c.size = sizeOf(site.key)
     c.k = c.size / this.asset.height
     c.live = -1
@@ -456,6 +483,26 @@ export class Leafkin {
     c.shown = false
     this.byKey.set(site.key, c)
     return c
+  }
+
+  /** The id of the glade whose boulder this site is: the nearest glade centre within GLADE.matchM of the boulder's face (the hull's radius off the arch), else null. */
+  _gladeOf(site) {
+    let id = this.gladeOfKey.get(site.key)
+    if (id !== undefined) return id
+    id = null
+    let best = site.r + GLADE.matchM
+    for (const g of this.glades) {
+      const d = Math.hypot(site.ax - g.x, site.az - g.z)
+      if (d <= best) { best = d; id = g.id }
+    }
+    this.gladeOfKey.set(site.key, id)
+    return id
+  }
+
+  /** Whether the hour at tick `t` is one a gatherer is out in. */
+  _day(t) {
+    const h = this.hourAt(t / TICK_HZ)
+    return h >= GLADE.day[0] && h < GLADE.day[1]
   }
 
   /** Let go: she is out of its reach, or its site evicted. */
@@ -484,7 +531,8 @@ export class Leafkin {
     c.carrier?.clear()
     const log = this.logs.get(c.wire)
     if (log) for (const t of log.keys()) if (t <= c.startTick) log.delete(t)
-    this._emerge(c)
+    if (c.glade !== null) this._stay(c)
+    else this._emerge(c)
     c.snaps.length = 0
     this._snap(c)
   }
@@ -508,10 +556,38 @@ export class Leafkin {
     this._roam(c)
   }
 
-  /** Home: its bundle into the village, and in until EMPTY_S from now. */
-  _inside(c, tick) {
+  /** A glade gatherer at the chapter's start: in the glade, out between GLADE.firstS from now. */
+  _stay(c) {
+    this._atMouth(c)
     c.state = 'inside'
-    c.until = tick + EMPTY_S * TICK_HZ
+    c.until = c.startTick + Math.round(between(c.rand, GLADE.firstS) * TICK_HZ)
+  }
+
+  /** On the arch, facing out along the mouth's normal. */
+  _atMouth(c) {
+    const site = c.site
+    c.x = c.px = site.ax
+    c.z = c.pz = site.az
+    c.heading = c.ph = c.aim = Math.atan2(-site.nz, site.nx)
+    c.wob = c.wobv = 0
+    c.squeal = 0
+    c.took = false
+    c.fast = 0
+    c.shyAt = 0
+  }
+
+  /** A glade gatherer out of its mouth on `tick`, to forage GLADE.forageS before it turns for home. */
+  _exit(c, tick) {
+    this._atMouth(c)
+    c.forageEnd = tick + Math.round(between(c.rand, GLADE.forageS) * TICK_HZ)
+    this._roam(c)
+  }
+
+  /** Home: its bundle into the village, and in until EMPTY_S (a glade gatherer's GLADE.insideS) from now; a glade gatherer drawn within GLADE.witnessM of her feet is seen to go in. */
+  _inside(c, tick) {
+    if (c.glade !== null && c.voicing && c.shown && Math.hypot(c.x - this.feet.x, c.z - this.feet.z) <= GLADE.witnessM) this.witnessed.add(c.glade)
+    c.state = 'inside'
+    c.until = tick + Math.round((c.glade !== null ? between(c.rand, GLADE.insideS) : EMPTY_S) * TICK_HZ)
     c.bundle = 0
     c.carrier?.clear()
     this.fled++
@@ -536,18 +612,25 @@ export class Leafkin {
     this._voice(c, c.panted ? 'panting' : sound)
   }
 
-  _roam(c) {
+  /** The gait clip: a glade gatherer walks unless it is dashing; the rest run. */
+  _gait(c, carry) {
+    if (c.glade !== null && c.fast <= 0) return 'walk'
+    return carry ? 'run-carry' : 'run'
+  }
+
+  /** Roaming toward a new target, or the one it has (`keep`: after a dash). */
+  _roam(c, keep = false) {
     c.state = 'roam'
     c.detour = 0
     c.voice = between(c.rand, CHATTER_S)
     c.panted = true
-    this._target(c)
+    if (keep) { c.retarget = between(c.rand, RETARGET_S); c.refused = 0 } else this._target(c)
     this._arc(c)
-    this._play(c, c.bundle > 0 ? 'run-carry' : 'run', STEP_S)
+    this._play(c, this._gait(c, c.bundle > 0), STEP_S)
   }
 
   _target(c) {
-    const r = ROAM_M * Math.sqrt(c.rand())
+    const r = (c.glade !== null ? GLADE.roamM : ROAM_M) * Math.sqrt(c.rand())
     const a = c.rand() * Math.PI * 2
     c.tx = c.site.x + r * Math.cos(a)
     c.tz = c.site.z + r * Math.sin(a)
@@ -586,7 +669,7 @@ export class Leafkin {
     c.cz = caps[best + 1]
     c.chase = GIVE_UP_S
     if (c.squeal <= 0) { this._voice(c, 'leafkinSqueal'); c.squeal = SQUEAL_S }
-    this._play(c, 'run', STEP_S)
+    this._play(c, this._gait(c, false), STEP_S)
     return true
   }
 
@@ -599,6 +682,31 @@ export class Leafkin {
     this._drop(c)
     if (!e.done && !e.screamed && c.loud) this.calls.push({ sound: 'leafkinScream', x: c.x, y: this.walk.heightAt(c.x, c.z) + c.size * CHEST, z: c.z })
     this._play(c, 'recoil', STARTLE_S)
+  }
+
+  /** A glade gatherer shy of her: it freezes facing where her feet were, then dashes to a spot GLADE.awayM off her inside its disc (`_dash`); its bundle kept. */
+  _shy(c, e) {
+    const site = c.site
+    c.state = 'shy'
+    c.hold = GLADE.shyS
+    c.shyAt = c.tick + Math.round(GLADE.coolS * TICK_HZ)
+    c.aim = this._toward(c, e.x, e.z)
+    let dx = c.x - e.x, dz = c.z - e.z
+    const d = Math.hypot(dx, dz) || 1
+    c.tx = c.x + (dx / d) * GLADE.awayM
+    c.tz = c.z + (dz / d) * GLADE.awayM
+    dx = c.tx - site.x
+    dz = c.tz - site.z
+    const out = Math.hypot(dx, dz)
+    if (out > GLADE.roamM) { c.tx = site.x + (dx / out) * GLADE.roamM; c.tz = site.z + (dz / out) * GLADE.roamM }
+    if (!e.done && !e.screamed && c.loud) this.calls.push({ sound: 'leafkinSqueal', x: c.x, y: this.walk.heightAt(c.x, c.z) + c.size * CHEST, z: c.z })
+    this._play(c, 'recoil', GLADE.shyS)
+  }
+
+  /** The freeze over: GLADE.dashS s at a run toward the spot it chose, then on at a walk. */
+  _dash(c) {
+    c.fast = GLADE.dashS
+    this._roam(c, true)
   }
 
   /** She is small (PEER): stop, face where her feet were, and gesture at her a while; its bundle kept. */
@@ -634,10 +742,11 @@ export class Leafkin {
     c.budget = PLAN_OPEN
     c.sought = -1
     c.refused = 0
+    c.fast = 0
     c.wob = 0; c.wobv = 0
     c.voice = between(c.rand, calm ? CHATTER_S : WHIMPER_S)
     c.panted = true
-    this._play(c, calm && c.bundle > 0 ? 'run-carry' : 'run', STEP_S)
+    this._play(c, this._gait(c, calm && c.bundle > 0), STEP_S)
   }
 
   /** The step's clip has run out: a gait is extended in place, a gather ends on the next cap or the roam. */
@@ -724,6 +833,10 @@ export class Leafkin {
   }
 
   _tickRoam(c, tick, dt) {
+    if (c.fast > 0) {
+      c.fast -= dt
+      if (c.fast <= 0) this._play(c, this._gait(c, c.bundle > 0), STEP_S)
+    }
     c.retarget -= dt
     if (c.retarget <= 0 || c.refused >= REFUSALS) this._target(c)
     if (tick % 5 === 0 && this._seek(c)) return
@@ -864,7 +977,7 @@ export class Leafkin {
     c.wp = 0
     c.planned = tick
     c.sought = -1
-    this._play(c, c.state === 'home' && c.bundle > 0 ? 'run-carry' : 'run', STEP_S)
+    this._play(c, this._gait(c, c.state === 'home' && c.bundle > 0), STEP_S)
   }
 
   /** Whether a plan from where it stands, opening at most `budget` cells, ends at home. */
@@ -914,15 +1027,17 @@ export class Leafkin {
     }
     c.tick = t
     c.voicing = c.loud && t > c.live
-    if (c.voicing && t > want - SILENT_TICKS && (frightable(c) || c.state === 'peer')) {
+    const glade = c.glade !== null
+    if (c.voicing && t > want - SILENT_TICKS && ((glade ? shyable(c) : frightable(c)) || c.state === 'peer')) {
       const f = this.feet
       const small = atMost(this.size, PEER.size)
       const d = Math.hypot(c.x - f.x, c.z - f.z), dy = Math.abs(this.walk.heightAt(c.x, c.z) - f.y)
-      if (!small && d < STARTLE_M && dy < STARTLE_M && !this._owed(c, t, 'fright')) {
+      const near = glade ? GLADE.shyM : STARTLE_M
+      if (!small && d < near && dy < near && !(glade && t < c.shyAt) && !this._owed(c, t, 'fright')) {
         // Raised LEAD_TICKS on so a peer hears it before stepping that tick (net-ease.js), and screamed now on this client.
         const e = this._raise(c.wire, t + LEAD_TICKS, 'fright', f.x, f.y, f.z)
         e.screamed = true
-        this.calls.push({ sound: 'leafkinScream', x: c.x, y: this.walk.heightAt(c.x, c.z) + c.size * CHEST, z: c.z })
+        this.calls.push({ sound: glade ? 'leafkinSqueal' : 'leafkinScream', x: c.x, y: this.walk.heightAt(c.x, c.z) + c.size * CHEST, z: c.z })
       } else if (small && peerable(c) && t >= c.peerAt && d < PEER.m && dy < PEER.m && !this._owed(c, t, 'peer')) this._raise(c.wire, t + LEAD_TICKS, 'peer', f.x, f.y, f.z)
     }
     const events = this.logs.get(c.wire)?.get(t)
@@ -930,10 +1045,11 @@ export class Leafkin {
       for (const e of events) {
         if (e.kind === 'pick') c.eaten.push(e.x, e.z)
         else if (e.kind === 'peer') { if (peerable(c)) this._peer(c, e) }
+        else if (glade) { if (shyable(c) || c.state === 'peer') { if (!e.done) this.frights++; this._shy(c, e) } }
         else if (frightable(c) || c.state === 'peer') { if (!e.done) this.frights++; this._startle(c, e) }
       }
     }
-    if (t >= c.homingTick && (peerable(c) || c.state === 'peer')) this._flee(c, true)
+    if ((peerable(c) || c.state === 'peer') && (t >= c.homingTick || (glade && (t >= c.forageEnd || !this._day(t + GLADE.leadS * TICK_HZ))))) this._flee(c, true)
     this._tick(c, t)
     if (events) for (const e of events) e.done = true
     c.live = Math.max(c.live, t)
@@ -953,10 +1069,18 @@ export class Leafkin {
         this._turn(c, dt, FLEE_TURN)
         if (c.hold <= 0) this._flee(c, false)
         break
+      case 'shy':
+        c.hold -= dt
+        this._turn(c, dt, FLEE_TURN)
+        if (c.hold <= 0) this._dash(c)
+        break
       case 'peer': this._tickPeer(c, dt); break
       case 'flee': case 'home': this._tickFlee(c, tick, dt); break
       case 'inside':
-        if (tick >= c.until && tick < c.homingTick) this._emerge(c)
+        if (tick >= c.until && tick < c.homingTick) {
+          if (c.glade === null) this._emerge(c)
+          else if (this._day(tick + GLADE.leadS * TICK_HZ)) this._exit(c, tick)
+        }
         return
       default: throw new Error(`Leafkin: no state named ${c.state}`)
     }
@@ -1114,6 +1238,8 @@ export class Leafkin {
     for (const site of sites) {
       if (!this.wires.has(site.key)) this.wires.set(site.key, wireOf(site.key))
       seen.add(site.key)
+      const glade = this._gladeOf(site)
+      if (glade !== null) this.mouths.set(glade, site)
       const reach = ROAM_M + cullRange(sizeOf(site.key))
       const d = Math.hypot(site.x - feet.x, site.z - feet.z)
       const c = this.byKey.get(site.key)

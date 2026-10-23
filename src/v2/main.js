@@ -14,7 +14,7 @@ import { BIOMES as ISLAND_BIOMES } from '../v3/biomes.js'
 import { BiomeQuery } from '../v3/query.js'
 import { CoastDistance } from '../v3/coast.js'
 import { CavernQuery } from '../v3/caverns.js'
-import { planIslandCorruption } from '../pocket/corruption.js'
+import { planIslandCorruption, corruptionAt } from '../pocket/corruption.js'
 import { GooLook } from './render/corruption.js'
 import { Layers } from './layers/layers.js'
 import { townsOccupyAt } from './layers/towns.js'
@@ -24,8 +24,10 @@ import { Towns, WINDOW_GLOW } from './render/towns.js'
 import { TownProps } from './render/town-props.js'
 import { Wrecks } from './render/wrecks.js'
 import { Settlements } from './render/settlements.js'
-import { OpeningBeast, BEAST as OPENING_BEAST } from './opening-beast.js'
+import { SettlementFolk } from './render/settlement-folk.js'
+import { OpeningBeast } from './opening-beast.js'
 import { hiddenSites, settlementsOccupyAt, siteHermit } from './layers/settlements.js'
+import { hutLayout, siteHut } from './layers/hut.js'
 import { TOWNSFOLK, Townsfolk } from './render/townsfolk.js'
 import { WILD, WildStriders } from './render/wild-striders.js'
 import { Journeys } from './render/journeys.js'
@@ -107,8 +109,9 @@ import { WaterIndex, siteQuery, cellGroup, groupsNear, SPAWN as SPAWN_RULES } fr
 import { rosterOf } from '../pocket/trainers.js'
 import { Trainers } from './trainers.js'
 import { hoardOf, campIn, CAMP_M, SHORE_M, CELL_M } from '../pocket/items/forage.js'
-import { TierField, safeThreads } from '../pocket/danger.js'
+import { TierField, safeThreads, dangerAt, gateAt } from '../pocket/danger.js'
 import { Leafkin } from './render/leafkin.js'
+import { markable } from './glade-marks.js'
 import { LeafkinGround } from './render/leafkin-ground.js'
 import { Villagers } from './render/villagers.js'
 import { Trust } from './trust.js'
@@ -119,7 +122,7 @@ import { Mic } from './audio/mic.js'
 import { Rapport } from './talk/rapport.js'
 import { QuestLog } from './talk/quests.js'
 // POCKET QUESTS (talk/pocket-host.js): the quest layer's imports, state, per-frame step, save, Quests view and console handle are the blocks marked so.
-import { PocketHost, WALK_OFF_PACE } from './talk/pocket-host.js'
+import { PocketHost } from './talk/pocket-host.js'
 import { give as giveToPurse } from './shops/economy.js'
 // FIGHTS AND THE PARTY (v2/fight, v2/fold): the party's creatures and their save, a fight at the wrist, and the Fold she can visit.
 import { Party, STARTER_LEVEL, STARTER_RESPECT, apexBiome, starterForm } from './fight/party.js'
@@ -140,6 +143,8 @@ import { InteriorView, loadInteriorTextures } from './render/interior.js'
 import { Residents } from './render/residents.js'
 import { InteriorStone, flatField, rAt, rollInterior } from './rooms/interior.js'
 import { TownInteriorView, loadTownBenches } from './render/town-interior.js'
+import { DwellingView, DwellingResidents } from './render/dwelling-interior.js'
+import { DwellingStone, rollDwelling } from './rooms/dwelling-interior.js'
 import { TownResidents } from './render/town-residents.js'
 import { CELLAR, TownInteriorStone, rollTownInterior, shopOf, townFloorAt, within } from './rooms/town-interior.js'
 import { LAMP, Lamps, loadLampBank } from './render/lamps.js'
@@ -997,9 +1002,8 @@ let shopHost = null
 // POCKET QUESTS: the quest layer as saved, held in `pocketDoc` while no room has a host; one host per town room.
 let pocketDoc = null
 let pocketHost = null
-// The beast the opening's survivor warns of, walking from the treeline to her once the Pocket is open (opening-beast.js).
+// The beast that watches the hut from the treeline once the survivor is settled in it (opening-beast.js).
 let openingBeast = null
-const OPENING_BEAST_ID = `lp:${OPENING_BEAST.id}`
 const QUEST_FIGHT_LEVEL = 6
 const QUEST_FOE_ID = 'lp:questfoe'
 // A side quest's foe, drawn as a wild-creature extra while its fight is on.
@@ -1013,8 +1017,6 @@ function questEncounter({ id, biome }) {
   questFoe.foe = { id: 'questfoe', species: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL, x, z, heading: Math.atan2(rig.position.z - z, rig.position.x - x), state: 'engaged' }
   return { id: QUEST_FOE_ID, family: F.family, form: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL, danger: 1, roadM: Infinity, rewardMul: 1, reaction: 'stalk', x, z, pack: [{ id: QUEST_FOE_ID, form: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL }] }
 }
-// Paces inland of the spawn where the survivor stands.
-const SURVIVOR_PACES = 6
 // Speakers farther than this from her are not drawn, so the figures cost a few puppets at most.
 const SPEAKER_FIGURE_M = 120
 let paintQuestList = null
@@ -1035,6 +1037,7 @@ const setParty = (p) => { party = p; if (fightCtl !== null) fightCtl.party = p }
 let restTown = null // index in townPlan.towns of the last town she slept in; where a blackout wakes her
 /** What the fight controller needs of the running game (fight/controller.js). A blackout leaves her at 1 HP: the party loses the fight, she does not die of it. */
 const fightHost = {
+  get netplay() { return netplay },
   wc: () => wildCreatures,
   feet: (v) => v.copy(player.originPosition()),
   head: (v) => player.headPosition(v),
@@ -1059,11 +1062,6 @@ const fightHost = {
       return
     }
     if (pocketHost === null) return
-    const facts = pocketHost.quests.main.facts
-    if (enc.id === OPENING_BEAST_ID && facts.beast === null) {
-      openingBeast.resolve()
-      pocketHost.questEvent('beast-resolved', { how: result.winner === 'players' && !result.fled && !result.blackout ? 'fight' : 'retreat' })
-    }
     if (enc.id === QUEST_FOE_ID) {
       questFoe.foe = null
       pocketHost.questFight(result.winner === 'players' && !result.fled && !result.blackout)
@@ -1096,7 +1094,7 @@ function saveGame() {
     // Her feet; in a house, the landing before its door, which the room is built around; in a cave, the apron before the mouth she came in by. `y` keeps a load under an awning from the roof.
     x: back ? back.x : rig.position.x, y: back ? back.y : player.standY, z: back ? back.z : rig.position.z,
     // In a house, which one and which of its beds she slept in: a load opens it again (it is rolled, not saved) and stands her beside that bed.
-    house: indoors ? { ...(indoors.town ? { town: indoors.town } : { k: indoors.e.k }), bed: sleptIn } : null,
+    house: indoors && !indoors.dwelling ? { ...(indoors.town ? { town: indoors.town } : { k: indoors.e.k }), bed: sleptIn } : null,
     rigYaw: 2 * Math.atan2(q.y, q.w),
     camYaw: camera.rotation.y, camPitch: camera.rotation.x,
     backpack: backpack.slice(),
@@ -1122,7 +1120,7 @@ function saveGame() {
     restTown,
     labyrinthsLooted: labyrinthLoot.save(),
   }
-  if (indoors && sleptIn === null) throw new Error('v2: a save in a house names no bed she slept in')
+  if (indoors && !indoors.dwelling && sleptIn === null) throw new Error('v2: a save in a house names no bed she slept in')
   for (const key of HAND_KEYS) {
     const rec = hands.holding(key)
     if (rec !== null) doc.held[key] = hands.pack(rec)
@@ -1159,7 +1157,8 @@ function applySave(doc) {
   shopDoc = doc.shops === undefined ? null : { known: [], ...doc.shops }
   if (shopHost !== null) shopHost.restore(shopDoc)
   // POCKET QUESTS: a save from before them starts the quests afresh.
-  pocketDoc = doc.pocket === undefined ? null : doc.pocket
+  // A pocket save from before glade marks has marked none.
+  pocketDoc = doc.pocket === undefined ? null : { marks: [], ...doc.pocket }
   if (pocketHost !== null) pocketHost.restore(pocketDoc)
   trainersDoc = doc.trainers === undefined ? null : doc.trainers
   if (trainers !== null) trainers.restore(trainersDoc)
@@ -1312,9 +1311,19 @@ const vitalsHold = () => health.dead || laid !== null || sleep.state === 'closin
 
 const roomBeds = (room) => room.spots.filter((b) => b.kind === 'bed')
 
-/** The beds of the house she is in, in world metres, as vitals.js takes them, each with its index `i` among the room's beds and whether it is `free` of a leafkin on it and a peer in it; none outdoors. */
+// How close to the opening hut (m) its four beds are hers.
+const HUT_BED_M = 8
+
+/** The hut's beds while she is by it, else none. */
+function hutBeds() {
+  const h = pocketHost === null ? null : pocketHost.hut
+  if (h === null || Math.hypot(rig.position.x - h.site.x, rig.position.z - h.site.z) > HUT_BED_M) return []
+  return h.beds
+}
+
+/** The beds of the house she is in, in world metres, as vitals.js takes them, each with its index `i` among the room's beds and whether it is `free` of a leafkin on it and a peer in it; outdoors, the opening hut's four when she is by it. */
 function worldBeds() {
-  if (!indoors) return []
+  if (!indoors) return hutBeds()
   const o = indoors.view.group.position
   const peers = [...netplay.peers.values()]
   return roomBeds(indoors.room).map((b, i) => {
@@ -1376,8 +1385,8 @@ function getUp() {
   const { bed: i, beside, pos, upAt } = laid
   unlay()
   if (beside) {
-    const o = indoors.view.group.position
-    const bed = roomBeds(indoors.room)[i]
+    const o = indoors ? indoors.view.group.position : { x: 0, y: 0, z: 0 }
+    const bed = indoors ? roomBeds(indoors.room)[i] : pocketHost.hut.beds[i]
     const at = besideBed(bed, walk, o)
     player.teleportTo(o.x + at.x, o.z + at.z, o.y + bed.floor)
     faceAlong(-at.fx, -at.fz)
@@ -1561,7 +1570,7 @@ function stepVitals(dt, now) {
   camera.getWorldPosition(vitalsHead)
   camera.getWorldDirection(vitalsFwd)
   if (laid !== null && laid.upAt !== null && (vitalsPress || now >= laid.upAt)) { getUp(); vitalsPress = false }
-  if (laid === null && !health.dead && indoors && sleep.state === 'awake' && !player.flying) {
+  if (laid === null && !health.dead && sleep.state === 'awake' && !player.flying) {
     const on = worldBeds().find((b) => feetOnBed(b, rig.position, walk.radius + 0.05))
     if (on && on.free && !feetWereOnBed) lieDown(on, true)
     feetWereOnBed = on !== undefined
@@ -1576,6 +1585,7 @@ function stepVitals(dt, now) {
   if (event === 'asleep') { sleptIn = bed; if (indoors && indoors.town) restTown = indoors.town.t; console.log(`[vitals] asleep at ${clock.clockText}`) }
   if (event === 'woke') {
     health.heal()
+    if (!indoors) party.healAll()
     if (laid) laid.upAt = now + (SLEEP.openS + SLEEP.upS) * 1000
     else { saveGame(); vitalsHud.showSaved() }
   }
@@ -1825,7 +1835,7 @@ function applyLitterVisibility() {
 function applyRockVisibility() {
   rocks.batch.visible = questToggles.boulders
   // The village mouths are on their boulders' faces, so they go with the row.
-  if (entrances) entrances.batch.visible = entrances.flank.visible = entrances.shown = questToggles.boulders
+  if (entrances) entrances.batch.visible = entrances.shown = questToggles.boulders
 }
 
 /** The `huts`, `towns` and `townsfolk` rows. The village hearth is left to `fire`: its own update decides when its group shows. */
@@ -2558,7 +2568,7 @@ function syncTrust() {
   befriended.length = 0
   if (villagers) {
     villagers.befriended(befriended)
-    if (indoors && !indoors.town) indoors.residents.befriended(befriended)
+    if (indoors && !indoors.town && !indoors.dwelling) indoors.residents.befriended(befriended)
     for (const id of befriended) if (trust.grant(villagers.seed, id)) console.log(`[v2] villager ${id} trusts her now: ${trust.count(villagers.seed, villagers.all.length)} of ${villagers.all.length}`)
   }
   trust.merge(netplay.trust)
@@ -3468,6 +3478,27 @@ let spiders = null
 let wildlife = null
 // The roster's wild creatures on the island (render/wild-creatures.js), null elsewhere or until its files land; `wildHint` is the E8 line she reads them off.
 let wildCreatures = null
+
+/** What the talk engine's tips fire on (src/v2/talk/tips.js BASE_STATE): her party, purse, ground and clock now. */
+function tipSnapshot() {
+  const mine = [...party.creatures.values()]
+  const at = { x: rig.position.x, z: rig.position.z }
+  const site = wildCreatures === null || cave !== null ? null : wildCreatures.world.site(at.x, at.z)
+  const surface = site !== null && site.tier !== null
+  const mazes = palisades === null ? [] : palisades.labyrinths.sitesIn(at.x - 300, at.z - 300, at.x + 300, at.z + 300)
+  const g = corruption === null ? null : corruption.grid
+  const inGrid = g !== null && Math.abs(at.x) < g.half && Math.abs(at.z) < g.half
+  return {
+    hour: clock.hour, coins: shopHost.purse.coins, held: mine.length, slots: party.pocket.slots, free: party.free,
+    hurt: mine.filter((c) => c.hp > 0 && c.hp < c.maxHp).length, spent: mine.filter((c) => c.hp === 0).length,
+    topLevel: Math.max(0, ...mine.map((c) => c.level)), walking: party.pocket.walking.size, minRespect: Math.min(100, ...mine.map((c) => c.respect)),
+    egg: shopHost.eggs.carried.length > 0, shrunk: effects.size < 1, flareGun: (shopHost.purse.items['flare-gun'] ?? 0) > 0,
+    danger: surface ? dangerAt(site) : 0, gate: surface ? gateAt(site) : 0, roadM: site === null ? 1e9 : site.roadM,
+    corrupt: inGrid && corruptionAt(g, at.x, at.z) !== null,
+    caveM: cave !== null ? 0 : Math.min(1e9, ...(caveSites === null ? [] : caveSites.mouths.map((m) => Math.hypot(m.x - at.x, m.z - at.z)))),
+    mazeM: Math.min(1e9, ...mazes.map((s) => Math.hypot(s.cx - at.x, s.cz - at.z))),
+  }
+}
 let wildHint = null
 // The line under it naming what has just landed in the inventory.
 let pickHint = null
@@ -3516,6 +3547,7 @@ let towns = null
 let townProps = null
 let wrecks = null
 let settlements = null
+let settlementFolk = null
 let townsfolk = null
 // The unsaddled striders of the open overworld, and her ride on one (render/wild-striders.js); null in a village.
 let wildStriders = null
@@ -3604,6 +3636,8 @@ const atHome = {
 }
 // Through a house's door: her feet within `side` of the door's middle line (the door's half-width, less a little) and `walk` of its face, heading `into` it, or a teleport landing within `blink`, and outside, her feet within `rise` of the landing (not on the awning over it); the same at the door inside. Outside, her capsule stops up to 0.4 m short of the face across the door's width (the panel is not flat), and inside the wall's stone keeps her 0.3 m off it, so `walk` is the furthest she stops plus a little.
 const HOUSE_DOOR = { walk: 0.5, side: 0.4, blink: 0.5, into: 0.6, rise: 0.6 }
+// The nonhuman dwellings' doors (dwellingTest): their exteriors' stone boxes stand a little back from the leaf, so she stops up to `out` m off it.
+const DWELLING_DOOR = { out: 0.9 }
 let doorBusy = false
 let editor = null
 let panel = null
@@ -4108,8 +4142,7 @@ function bakeImpostors() {
   // The rock cards: one photograph per SHAPE in the bank, the boulder and the
   // cap. Unlike the four above this is not a method on the scatter, because
   // there is nothing per-bed about it -- a bed picks a shape and the shape's
-  // picture serves every bed that picked it, so it lives on the bank. See
-  // ROCK_CARD_SEED in props/rock-bank.js for the seeds and why they are pinned.
+  // picture serves every bed that picked it, so it lives on the bank.
   const rockCards = once('rocks', () => bakeRockImpostor(renderer, propTextures))
   // NOT on that list: the hearth builds a card MESH of its own each time, so its
   // bake is per-hearth and not per-atlas; the bridges' picture lives in this room's card pool.
@@ -4174,6 +4207,7 @@ function disposeRoom() {
   if (townProps) { townProps.dispose(); townProps = null }
   if (wrecks) { wrecks.dispose(); wrecks = null; window.v2wrecks = null }
   if (settlements) { settlements.dispose(); settlements = null; window.v2settlements = null }
+  if (settlementFolk) { settlementFolk.dispose(); settlementFolk = null }
   if (townsfolk) { townsfolk.dispose(); townsfolk = null; townHearths = null }
   if (wildStriders) { wildStriders.dispose(); wildStriders = null }
   if (signposts) { signposts.dispose(); signposts = null }
@@ -4361,7 +4395,7 @@ async function openTownHouse(t, i) {
   scene.add(view.group)
   const inner = new WalkSurface({ heightAt: (x, z) => oy + townFloorAt(room, x - ox, z - oz) }, new TownInteriorStone(room, ox, oy, oz), { trunkAt: () => null }, { scale: herScale() })
   inner.flyThrough = true
-  const who = [...townInside(t, i).values()].map((c) => ({ id: c.id, body: c.body, size: c.size, pace: c.pace }))
+  const who = [...townInside(t, i).values()].map((c) => ({ id: c.id, body: c.body, size: c.size, pace: c.pace, vkey: c.vkey }))
   const residents = new TownResidents(scene, room, { bodies: townsfolk.bodies, who, seed: SEED, ox, oy, oz, hour: () => clock.hour })
   const e = townDoor(t, i)
   indoors = { town: { t, i }, e, back: e.back, room, view, residents, door: { x: ox + room.door.x, y: oy, z: oz + room.door.z, nx: room.door.nx, nz: room.door.nz }, cellar, outside: walk }
@@ -4545,6 +4579,7 @@ function stepFold(dt) {
 
 /** After the step, in a village or by a town: the house door her feet just went through, in or out. True when one did. */
 function houseTest(blink) {
+  if (!doorBusy && !EDITOR_MODE && !indoors && settlements !== null && dwellingTest(blink)) return true
   const village = currentRoom.village && roomProps && villagers?.loaded
   if (doorBusy || EDITOR_MODE || !(indoors || village || (townsfolk && townsfolk.loaded))) return false
   const feet = player.originPosition()
@@ -4589,6 +4624,44 @@ function houseTest(blink) {
   }
   return false
 }
+
+/** After the step, on the island: the nonhuman dwelling door (Settlements.doors) her feet just went in at. True when one did. */
+function dwellingTest(blink) {
+  const feet = player.originPosition()
+  const sx = feet.x - portalFrom.x, sz = feet.z - portalFrom.z, step = Math.hypot(sx, sz)
+  for (const s of settlements.sites) {
+    if (s.built === null || Math.hypot(feet.x - s.x, feet.z - s.z) > s.r + 4) continue
+    for (const d of s.built.doors) {
+      if (Math.abs(feet.y - d.y) > HOUSE_DOOR.rise) continue
+      const out = (feet.x - d.x) * d.nx + (feet.z - d.z) * d.nz, side = Math.abs((feet.x - d.x) * d.nz - (feet.z - d.z) * d.nx)
+      const through = blink ? Math.hypot(out, side) <= HOUSE_DOOR.blink : side <= Math.max(HOUSE_DOOR.side, d.w / 2 - 0.15) && out >= -HOUSE_DOOR.walk && out <= DWELLING_DOOR.out && step > 0 && -(sx * d.nx + sz * d.nz) / step >= HOUSE_DOOR.into
+      if (!through) continue
+      enterHouse(() => openDwelling(d)).catch(reportRuntimeError)
+      return true
+    }
+  }
+  return false
+}
+
+/** Dwelling `d` (a Settlements.doors record) rolled at its own size, set down 250 m over its door on its own floor; her walk swapped for its own. Its residents are the people's puppets' to fill (DwellingResidents). */
+async function openDwelling(d) {
+  const room = rollDwelling(d)
+  const ox = d.x, oy = d.y + 250, oz = d.z
+  const view = new DwellingView(room, await loadInteriorTextures(), ox, oy, oz, lighting.uniforms.uTorch)
+  scene.add(view.group)
+  const inner = new WalkSurface(flatField(oy), new DwellingStone(room, ox, oy, oz), { trunkAt: () => null }, { scale: herScale() })
+  inner.flyThrough = true
+  const e = { x: d.x, y: d.y, z: d.z, nx: d.nx, nz: d.nz, back: { x: d.x + d.nx * 0.8, y: d.y, z: d.z + d.nz * 0.8 } }
+  indoors = { dwelling: d.id, e, back: e.back, room, view, residents: new DwellingResidents(room), door: { x: ox + room.door.x, y: oy, z: oz + room.door.z, nx: room.door.nx, nz: room.door.nz }, cellar: null, outside: walk }
+  if (sound) sound.setIndoors(true)
+  walk = window.v2walk = inner
+  player.setGround(inner)
+  peerAvatars.ground(inner)
+  console.log(`[v2] dwelling ${d.id} ${d.kind}: ${room.items.length} things, ${room.windows.length} windows`)
+}
+
+// A dwelling by its door's id from the console: `v2dwelling('<id>')` in, `v2dwelling(null)` out; `v2settlements.doors` lists them.
+window.v2dwelling = (id) => (id === null ? leaveHouse() : enterHouse(() => openDwelling(settlements.doors.find((d) => d.id === id))))
 
 // A house by its index from the console: `v2house(3)` in a village's, `v2house(0, 2)` town 0's building 2, `v2house(null)` out.
 window.v2house = (k, i) => (k === null ? leaveHouse() : enterHouse(i === undefined ? () => openHouse(roomProps.entries()[k]) : () => openTownHouse(k, i)))
@@ -5085,6 +5158,8 @@ async function buildRoom(room, at) {
       if (room.island) {
         const wetAt = (x, z) => { const l = layers.waterLevelAt(x, z); return l !== null && l > height.heightAt(x, z) }
         room.settlements = [...room.settlements, siteHermit({ seed, mouths, biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, surface: (x, z) => height.heightAt(x, z), from: townPlan.towns[0], sites: room.settlements, wetAt })]
+        // The abandoned trainer's hut by the opening cove, where the survivor rests.
+        room.settlements = [...room.settlements, siteHut({ seed, spawn: room.spawn, surface: (x, z) => height.heightAt(x, z), wetAt, sites: room.settlements })]
       }
     }
   }
@@ -5200,6 +5275,7 @@ async function buildRoom(room, at) {
   await bootStep('rocks')
   rocks = new Rocks(scene, height, waterSurfaces, layers, propTextures, { seed, ground: terrain, hollows: room.hollows, bank, bounds, islandBiomes: room.island ? islandBake.biomes : null, pins: room.island ? hiddenSites(room.settlements).map((h) => [h.x, h.z]) : [], keepOut: townPlan ? (x, z, r) => townsOccupyAt(townPlan.towns, x, z, r) || layers.clefts.occupiesAt(x, z, r) || (room.island && settlementsOccupyAt(room.settlements, x, z, r)) : null })
   lighting.patch(rocks.material, { mode: 'vertex', cacheKey: 'v2-rock', goo: gooLook.shader('stain') })
+  lighting.patch(rocks.cardMaterial, { mode: 'vertex', cacheKey: 'v2-rock-card' })
   rocks.syncBands(layers)
   rocks.place(spawn.x, spawn.z)
   const rs = rocks.stats
@@ -5318,6 +5394,8 @@ async function buildRoom(room, at) {
     window.v2wrecks = wrecks // console: `v2wrecks.stats`, `v2wrecks.anchors`, `v2wrecks.loot`, `v2wrecks.salvageAt(x, z, day)`
     settlements = new Settlements(scene, { sites: room.settlements, field: height, layers, textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }) })
     settlements.update(spawn.x, spawn.z)
+    settlementFolk = new SettlementFolk(scene, { settlements, seed: SEED })
+    for (const m of settlementFolk.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-settlement-folk' })
     window.v2settlements = settlements // console: `v2settlements.stats`, `v2settlements.folk`, `v2settlements.sites`
   }
   if (roadPlan) {
@@ -5789,7 +5867,7 @@ async function buildRoom(room, at) {
   })
   window.v2wildlife = wildlife
   if (!room.village) {
-    wildStriders = new WildStriders(scene, { walk, textures: propTextures, cards: litterCards, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), avoid: wildAvoid, crowd: townsfolk ? townsfolk.crowd : null, harm, eat: (lure) => hands.eatLure(lure, 'strider'), bond: striderBond, returned: (key) => townsfolk.unlend(key), lend: (key) => townsfolk.lendKey(key) })
+    wildStriders = new WildStriders(scene, { walk, cards: litterCards, avoid: wildAvoid, crowd: townsfolk ? townsfolk.crowd : null, harm, eat: (lure) => hands.eatLure(lure, 'strider'), bond: striderBond, returned: (key) => townsfolk.unlend(key), lend: (key) => townsfolk.lendKey(key) })
     for (const m of wildStriders.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-striders' })
     walk.addBody(wildStriders)
     window.v2wildStriders = wildStriders // console: `v2wildStriders.stats`
@@ -5837,7 +5915,7 @@ async function buildRoom(room, at) {
     const tiers = new TierField(islandBake.biomes, ISLAND_BIOMES.map((b) => b.id))
     const habitat = swampHabitat(height, { waterLevel: (x, z) => layers.waterLevelAt(x, z), water: new WaterIndex(islandBake.result.doc) })
     const site = siteQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => islandBake.coast.at(x, z), roadM: threads.roadM, townM: threads.townM,
-      height: (x, z) => height.heightAt(x, z), snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => biome.coverAt(x, z), water: habitat.water })
+      height: (x, z) => height.heightAt(x, z), snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => biome.coverAt(x, z), water: habitat.water, opening: room.spawn })
     if (townsfolk !== null && townsfolk.journeys !== null) {
       const regionAt = regionQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: tiers, coast: islandBake.coast, threads })
       const roster = rosterOf(seed, { routes: townsfolk.journeys.routes, towns: townPlan.towns, regionAt })
@@ -5857,7 +5935,12 @@ async function buildRoom(room, at) {
     loadRoster().then((assets) => {
       if (build !== roomBuild) return
       const world = new WildWorld({ seed, site, roadM: threads.roadM, coastM: (x, z) => islandBake.coast.at(x, z), height: (x, z) => height.heightAt(x, z), waterLevel: habitat.waterLevel, bodies: assets.roster.forms })
-      openingBeast = room.island ? new OpeningBeast(room.spawn) : null
+      openingBeast = null
+      if (room.island) {
+        const hut = room.settlements.find((o) => o.people === 'hut')
+        openingBeast = new OpeningBeast({ site: hut, door: hutLayout(hut).door })
+        openingBeast.onResolve = (how) => pocketHost.questEvent('beast-resolved', { how })
+      }
       wildCreatures = new WildCreatures(scene, world, assets, { extras: [labyrinthPatrol, trainers, openingBeast, questFoe].filter((p) => p !== null) })
       if (forage) forage.relay()
       for (const m of wildCreatures.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-wild-creatures' })
@@ -5974,7 +6057,7 @@ async function buildRoom(room, at) {
   // One leafkin a village (render/leafkin.js), out of its mouth into the wood for mushrooms, its caps carried by the hands' pool. None inside a village.
   if (room.leafkin) {
     await bootStep('leafkin')
-    leafkin = new Leafkin(scene, { ground, walk, entrances, mushrooms, hands })
+    leafkin = new Leafkin(scene, { ground, walk, entrances, mushrooms, hands, glades: room.island ? hiddenSites(room.settlements).map(({ id, x, z }) => ({ id, x, z })) : [], hourAt: (s) => clock.hourAt(s) })
     for (const m of leafkin.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-leafkin' })
     leafkin.ready.then(() => { if (build === roomBuild) console.log(`[v2] leafkin ${leafkin.asset.height.toFixed(2)} m body, ${Object.keys(leafkin.durations).length} clips`) })
     creatureNet.add(leafkin, ['lk'])
@@ -6008,8 +6091,9 @@ async function buildRoom(room, at) {
     const biomeOf = room.island ? (p) => ISLAND_BIOMES[islandBake.biomes.at(p.x, p.z)].id : () => 'forest'
     pocketHost = new PocketHost(conversations.world, {
       biomeOf,
-      settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit') : [],
+      settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit' && o.people !== 'hut') : [],
       hermit: room.island ? room.settlements.find((o) => o.people === 'hermit') : null,
+      hut: room.island ? room.settlements.find((o) => o.people === 'hut') : null,
       caves: caveSites !== null ? caveSites.mouths : [],
       sites: room.island ? room.wrecks.map((w) => ({ id: `wreck:${w.id}`, name: 'the old wreck', kind: 'wreck', x: w.x, z: w.z })) : [],
       held: () => shopHost.purse.items,
@@ -6020,6 +6104,8 @@ async function buildRoom(room, at) {
       night: () => { party.healAll(); chooseStarter(); hermitNight().catch(reportRuntimeError) },
       deliver: (letter) => shopHost.deliver(letter),
       opening: room.island ? room.spawn : null,
+      known: talkKnown,
+      tipState: tipSnapshot,
       state: pocketDoc,
     })
     conversations.pocket = pocketHost
@@ -6027,8 +6113,12 @@ async function buildRoom(room, at) {
     const sceneSpots = () => pocketHost.scenes().map((k) => ({ id: k.id, people: null, body: null, x: k.x, y: height.heightAt(k.x, k.z), z: k.z, heading: null }))
     const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().map((k) => {
       if (k.kind === 'survivor') {
-        const x = room.spawn.x + room.spawn.nx * SURVIVOR_PACES, z = room.spawn.z + room.spawn.nz * SURVIVOR_PACES
-        return { id: k.id, people: null, body: k.body, x, y: height.heightAt(x, z), z, heading: Math.atan2(-room.spawn.nz, -room.spawn.nx) }
+        const s = pocketHost.survivorPlace()
+        return { id: k.id, people: null, body: k.body, x: s.x, y: s.seat === null ? height.heightAt(s.x, s.z) : s.seat, z: s.z, heading: s.heading, moving: s.moving, speed: s.speed, seat: s.seat }
+      }
+      if (k.kind === 'diary') {
+        const d = pocketHost.hut.diary
+        return { id: k.id, people: null, body: null, x: d.x, y: pocketHost.hut.chair.seat + 0.8, z: d.z, heading: null }
       }
       const site = room.settlements.find((o) => o.id === k.id)
       const built = settlements === null ? undefined : settlements.sites.find((o) => o.id === k.id && o.built !== null)
@@ -6045,12 +6135,12 @@ async function buildRoom(room, at) {
         if (trainerGuests !== null) trainerGuests.guests(out)
         else out.length = 0
         const { x, z } = pocketHost.at
-        const walked = pocketHost.walkedOff()
-        if (walked !== null) {
-          const sp = room.spawn, d = SURVIVOR_PACES + walked
-          out.push({ id: 'speaker:survivor', body: 'fisherman', x: sp.x + sp.nx * d, z: sp.z + sp.nz * d, heading: Math.atan2(sp.nz, sp.nx) + Math.PI / 2, moving: true, speed: WALK_OFF_PACE })
+        for (const k of speakerPlaces()) {
+          if (k.people !== null || k.heading === null || Math.hypot(k.x - x, k.z - z) >= SPEAKER_FIGURE_M) continue
+          const g = { id: `speaker:${k.id}`, body: k.body, x: k.x, z: k.z, heading: k.heading + Math.PI / 2, moving: k.moving === true, speed: k.moving === true ? k.speed : 0 }
+          if (k.seat !== undefined && k.seat !== null) g.seat = k.seat
+          out.push(g)
         }
-        for (const k of speakerPlaces()) if (k.people !== 'leafkin' && k.heading !== null && Math.hypot(k.x - x, k.z - z) < SPEAKER_FIGURE_M) out.push({ id: `speaker:${k.id}`, body: k.body, x: k.x, z: k.z, heading: k.heading + Math.PI / 2, moving: false, speed: 0 })
       },
     }
     shopHost.trust = (key) => (trainers !== null && key.startsWith('trainer:') ? trainers.trust(key) : pocketHost.shopTrust(key))
@@ -6628,6 +6718,7 @@ const CODE_ACTIONS = {
   KeyP: 'auroraPattern',
   KeyM: 'grassStyle',
   KeyC: 'hail',
+  KeyJ: 'markGlade',
   BracketLeft: 'coarser',
   BracketRight: 'finer',
 }
@@ -6672,6 +6763,7 @@ const HOTKEYS = [
       { keys: 'v', what: 'put what the hand holds in the backpack; over the shoulder in the headset' },
       { keys: 'on a strider', what: 'click its back from the side to mount a strider that trusts you; up / W walks it on, with shift gallops, back backs it up, left / right steers, and space gets off -- A / X with an empty hand in the headset' },
       { keys: 'q', what: 'the flare gun in the hand: on safe, or armed with the next colour, shown in its window -- it fires only armed, and on safe recalls the flare it is aimed at for a charge back; A / X in the headset' },
+      { keys: 'j', what: 'mark the hidden Leafkin glade entrance you stand at: within a few metres in front of its boulder mouth, or within 12 m once you have seen a gatherer slip in; marked glades are listed in the quests tab' },
       { keys: 'c', what: 'speak up to the townsperson or leafkin you face, within a few metres -- in the headset (or with a mic allowed), just say something aloud; click the grid that opens to talk' },
     ],
   },
@@ -6788,6 +6880,32 @@ function onSpacePress(now) {
 // The room's clock lives on the relay, so a skip is a request: everyone in the
 // room, this client included, moves when the next snapshot carries the new
 // count. With no relay to ask, the skip lands here directly.
+// The hidden Leafkin glades she has been told she may mark (a gatherer went in in her sight).
+const gladeHinted = new Set()
+
+/** J: marks the glade entrance she is at (glade-marks.js markable), kept in the pocket save and listed in the quests tab. */
+function markGlade() {
+  if (!leafkin || pocketHost === null) return
+  player.headPosition(headTmp)
+  for (const [id, mouth] of leafkin.mouths) {
+    if (!markable(mouth, headTmp, leafkin.witnessed.has(id))) continue
+    const fresh = pocketHost.markGlade(id)
+    if (ambience) sound.play('uiPop', { bus: 'near', gain: 0.5 })
+    wildHint.show(fresh ? 'You mark the glade entrance' : 'You already marked this entrance')
+    return
+  }
+  wildHint.show('No glade entrance to mark here')
+}
+
+/** Once a gatherer has gone in in her sight, a line to say the entrance can be marked. */
+function gladeHints() {
+  for (const id of leafkin.witnessed) {
+    if (gladeHinted.has(id) || pocketHost === null || pocketHost.marks.includes(id)) continue
+    gladeHinted.add(id)
+    wildHint.show('It slipped in at a boulder. Go to the mouth and press J to mark it')
+  }
+}
+
 function skipTime() {
   if (netplay.sendSkip(CLOCK.skipHours)) {
     console.log(`[clock] +${CLOCK.skipHours}h requested of room "${room}"`)
@@ -6879,6 +6997,7 @@ addEventListener('keydown', (e) => {
   if (fresh.includes('flareColor') && hands && holdsGun('desk')) cycleFlareColor('desk')
   if (fresh.includes('auroraPattern')) cycleAurora()
   if (fresh.includes('hail') && conversations) conversations.hail()
+  if (fresh.includes('markGlade')) markGlade()
   // M cycles the three grass beds in place, under the player's feet, so they can
   // be judged against the same hillside in the same light. Rebuilding a bed is
   // ~100 ms of one frame; a swap is not something a player does.
@@ -7889,7 +8008,7 @@ function teleportDoors(feet, dir) {
   }
   if (indoors) {
     const r = indoors.room.door
-    if (indoors.town) add(indoors.door, r.w, r.h, -1)
+    if (indoors.town || indoors.dwelling) add(indoors.door, r.w, r.h, -1)
     else add(indoors.door, 2 * r.r, r.y + r.r, -1)
   } else if (currentRoom.village && roomProps && villagers?.loaded) {
     for (const e of roomProps.entries()) add(e, e.w, e.h, 1)
@@ -7901,6 +8020,7 @@ function teleportDoors(feet, dir) {
     }
   }
   if (indoors) return doors
+  if (settlements !== null) for (const d of settlements.doors) add(d, d.w, d.h, 1)
   teleportSites.length = 0
   if (entrances) for (const s of entrances.sites(teleportSites)) arch(s, TELEPORT_DOOR.depth)
   teleportSites.length = 0
@@ -8732,7 +8852,7 @@ function tick() {
   hands.lures(lures)
   if (cave === null && !indoors && fold === null) stepOverworld(dt, now)
   // In a leafkin house the village goes on without her (~1 ms a second), so its own come home and go out (Residents.sync).
-  else if (indoors && !indoors.town && villagers) stepAnimal('leafkin', () => villagers.settle(clock.seconds, dt))
+  else if (indoors && !indoors.town && !indoors.dwelling && villagers) stepAnimal('leafkin', () => villagers.settle(clock.seconds, dt))
   // In a town's house the town goes on without her too, so its folk come home and go out (TownResidents.sync).
   else if (indoors && indoors.town && townsfolk && questToggles.townsfolk) townsfolk.settle(clock.seconds)
   // After the townsfolk and villagers, whose chatter of this frame it voices; indoors or in a cave, it only ends her conversation.
@@ -8802,8 +8922,10 @@ function tick() {
   }
   if (indoors) {
     indoors.view.update((now / 1000) % 1024, dayness, headTmp)
-    indoors.residents.sync(indoors.town ? townInside(indoors.town.t, indoors.town.i) : new Map(villagers.all.filter((c) => c.home === villagers.graph.doorNodes[indoors.e.k] && c.state === 'inside').map((c) => [c.id, c])))
-    indoors.residents.update(dt, indoors.view, player.originPosition(), lures, trustsHer)
+    if (!indoors.dwelling) {
+      indoors.residents.sync(indoors.town ? townInside(indoors.town.t, indoors.town.i) : new Map(villagers.all.filter((c) => c.home === villagers.graph.doorNodes[indoors.e.k] && c.state === 'inside').map((c) => [c.id, c])))
+      indoors.residents.update(dt, indoors.view, player.originPosition(), lures, trustsHer)
+    }
   }
   applySky(state, headTmp, now / 1000)
   // Snow above the line, rain below, sleet across it (§10); after applySky, which is where this frame's `submerged` is decided, and none under water.
@@ -8902,6 +9024,7 @@ function stepOverworld(dt, now) {
   }
   if (wrecks) wrecks.update(headTmp.x, headTmp.z)
   if (settlements) settlements.update(headTmp.x, headTmp.z)
+  if (settlementFolk) settlementFolk.update(headTmp, dt)
   spikes.lap('towns')
   if (signposts) signposts.update(headTmp)
   spikes.lap('signposts')
@@ -9000,7 +9123,10 @@ function stepOverworld(dt, now) {
   if (wildHint) wildHint.update(dt)
   if (pickHint) pickHint.update(dt)
   // The leafkin is startled by her feet (peers at them, she small: sized above) and steps on the room's clock (sim/score.js), last frame's reading.
-  if (leafkin) stepAnimal('leafkin', () => leafkin.update(player.originPosition(), headTmp, clock.seconds, dt))
+  if (leafkin) {
+    stepAnimal('leafkin', () => leafkin.update(player.originPosition(), headTmp, clock.seconds, dt))
+    gladeHints()
+  }
   // The villagers likewise, under the leafkin's row.
   if (villagers) stepAnimal('leafkin', () => {
     frogChases.length = 0

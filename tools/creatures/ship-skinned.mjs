@@ -42,7 +42,8 @@ import { clipNames, planOf, tunedSpec } from './anim/build.mjs'
 import { readRigMap, workDir } from './anim/rig-map.mjs'
 import { readAccessor, readGlb, writeGlb } from './apply-rig-edit.mjs'
 import { ladderLine, skinnedLadder } from './skin-ladder.mjs'
-import { packTexture, tripoColourJpeg } from '../tripo-pack.mjs'
+import { magick, packTexture, tripoColourJpeg, viewOf } from '../tripo-pack.mjs'
+import os from 'node:os'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = path.join(ROOT, 'public/creatures')
@@ -118,7 +119,7 @@ function readRig(id, clip) {
   if (!fs.existsSync(file)) throw new Error(`${id}: no ${path.relative(ROOT, file)} -- run tools/creatures/anim/build.mjs ${id}`)
   const { json, bin } = readGlb(file)
   if (json.skins?.length !== 1) throw new Error(`${file}: ${json.skins?.length ?? 0} skins, expected one`)
-  if (json.meshes.length !== 1 || json.meshes[0].primitives.length !== 1) throw new Error(`${file}: expected one mesh with one primitive`)
+  if (!json.meshes.every((m) => m.primitives.length === 1)) throw new Error(`${file}: expected meshes of one primitive each`)
   if (!json.animations?.length) throw new Error(`${file}: carries no animation`)
   return { file, json, bin }
 }
@@ -163,6 +164,70 @@ function skeletonNodes(file, json, frame, offset) {
   return { nodes, index, byName, root: index.get(roots[0]), rootName: json.nodes[roots[0]].name, lifted }
 }
 
+/** Colour-atlas tile sides by tier: the top tier at the cap, each lower one half the one above. */
+export const ATLAS_TILES = [512, 256, 128]
+
+/**
+ * The tiers of a rig-kit file (rig-kit.mjs bind: a mesh per remeshed tier, each
+ * with its own texture and UV layout), top first, their UVs moved into one
+ * atlas: tier k's map sits in a ATLAS_TILES[k] square at the atlas's left edge,
+ * the tiles stacked top to bottom, so every tier draws through one material.
+ * Returns the tiers and the atlas size.
+ */
+function atlasTiers(base) {
+  const meshes = base.json.meshes
+  if (meshes.length !== ATLAS_TILES.length) throw new Error(`${base.file}: ${meshes.length} tier meshes, expected ${ATLAS_TILES.length}`)
+  const tiers = meshes.map((m) => {
+    const a = m.primitives[0].attributes
+    return {
+      mesh: m,
+      positions: readAccessor(base.json, base.bin, a.POSITION),
+      normals: readAccessor(base.json, base.bin, a.NORMAL),
+      uvs: readAccessor(base.json, base.bin, a.TEXCOORD_0),
+      indices: readAccessor(base.json, base.bin, m.primitives[0].indices),
+      joints: readAccessor(base.json, base.bin, a.JOINTS_0),
+      weights: readAccessor(base.json, base.bin, a.WEIGHTS_0),
+      stats: null,
+      material: m.primitives[0].material,
+    }
+  }).sort((a, b) => b.indices.length - a.indices.length)
+  const width = ATLAS_TILES[0]
+  const height = ATLAS_TILES.reduce((s, t) => s + t, 0)
+  let y = 0
+  const files = []
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-atlas-'))
+  try {
+    tiers.forEach((t, k) => {
+      const side = ATLAS_TILES[k]
+      const m = base.json.materials[t.material]
+      const image = base.json.images[base.json.textures[m.pbrMetallicRoughness.baseColorTexture.index].extensions.EXT_texture_webp.source]
+      const src = path.join(dir, `tier${k}.webp`)
+      fs.writeFileSync(src, viewOf(base.json, base.bin, image.bufferView))
+      files.push(src, '-resize', `${side}x${side}!`)
+      const uvs = Float32Array.from(t.uvs)
+      for (let i = 0; i < uvs.length; i += 2) {
+        uvs[i] = (uvs[i] * side) / width
+        uvs[i + 1] = (y + uvs[i + 1] * side) / height
+      }
+      t.uvs = uvs
+      y += side
+    })
+    return { tiers, width, height, files, dir, done: () => fs.rmSync(dir, { recursive: true, force: true }) }
+  } catch (e) {
+    fs.rmSync(dir, { recursive: true, force: true })
+    throw e
+  }
+}
+
+/** The stacked atlas of `atlasTiers` written to `out` as an opaque WebP; magick's -append left-aligns the unequal tiles on a transparent canvas, flattened to black. */
+function writeAtlas(atlas, out) {
+  const args = []
+  const { width, height } = atlas
+  // -resize is an operator over every image read so far, so each tile is resized inside its own parentheses.
+  for (let i = 0; i < atlas.files.length; i += 3) args.push('(', atlas.files[i], atlas.files[i + 1], atlas.files[i + 2], ')')
+  magick(['-background', 'black', ...args, '-gravity', 'NorthWest', '-append', '-extent', `${width}x${height}`, '-alpha', 'off', '-quality', '90', out])
+}
+
 /**
  * Ship creature `id` under body plan `plan`: `gaits` are the clips that carry
  * the body forward and ship with a ground speed, `key` is the name the world
@@ -178,15 +243,17 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
 
   const base = readRig(id, clips[0])
   const prim = base.json.meshes[0].primitives[0]
-  const frame = worldFrame(map, readAccessor(base.json, base.bin, prim.attributes.POSITION))
+  const atlas = base.json.meshes.length > 1 ? atlasTiers(base) : null
+  const top = atlas ? atlas.tiers[0] : null
+  const frame = worldFrame(map, atlas ? top.positions : readAccessor(base.json, base.bin, prim.attributes.POSITION))
 
   // The ladder, decimated here rather than read off the bench: an NPC will not
   // have had a bench trip, and a saved tier can silently be a decimation of the
   // candidate rather than of the mesh Tripo's rigger handed back -- which is
   // exactly what the fox's was. skin-ladder.mjs carries JOINTS_0 and WEIGHTS_0
   // through; nothing else about the rig changes.
-  const jointsAttr = readAccessor(base.json, base.bin, prim.attributes.JOINTS_0)
-  const whole = {
+  const jointsAttr = atlas ? top.joints : readAccessor(base.json, base.bin, prim.attributes.JOINTS_0)
+  const whole = atlas ? null : {
     positions: readAccessor(base.json, base.bin, prim.attributes.POSITION),
     normals: readAccessor(base.json, base.bin, prim.attributes.NORMAL),
     uvs: readAccessor(base.json, base.bin, prim.attributes.TEXCOORD_0),
@@ -195,9 +262,9 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
     weights: readAccessor(base.json, base.bin, prim.attributes.WEIGHTS_0),
   }
   // A rig with removable tack (the map's `tackFrom`, an index count) decimates the body and the tack apart, so every tier still draws bare over its first `tackFrom` indices.
-  const tack = map.tackFrom ?? null
+  const tack = atlas ? null : map.tackFrom ?? null
   if (tack !== null && !(tack > 0 && tack < whole.indices.length && tack % 3 === 0)) throw new Error(`${id}: tackFrom ${tack} does not split ${whole.indices.length} indices`)
-  const tiers = tack === null ? skinnedLadder(whole)
+  const tiers = atlas ? atlas.tiers : tack === null ? skinnedLadder(whole)
     : zipTiers(skinnedLadder(partOf(whole, 0, tack)), skinnedLadder(partOf(whole, tack, whole.indices.length)))
   // The tiers take the nodes below the joints, so the skeleton starts past them.
   const { nodes, index, byName, root, rootName, lifted } = skeletonNodes(base.file, base.json, frame, tiers.length)
@@ -227,8 +294,8 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
     return accessor(readAccessor(src.json, src.bin, i), a.componentType, a.type, extra)
   }
 
-  const jointType = base.json.accessors[prim.attributes.JOINTS_0].componentType
-  const pos = base.json.accessors[prim.attributes.POSITION]
+  const jointType = base.json.accessors[(atlas ? atlas.tiers[0].mesh.primitives[0] : prim).attributes.JOINTS_0].componentType
+  const pos = atlas ? { min: boundsOf(top.positions).min, max: boundsOf(top.positions).max } : base.json.accessors[prim.attributes.POSITION]
   const meshes = tiers.map((t, k) => ({
     name: k ? `${id}-lod${k}` : id,
     primitives: [{
@@ -294,8 +361,11 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
   }
 
   const texture = `${id}.webp`
-  const texPx = shipTexPx(meta)
-  packTexture(tripoColourJpeg(base.file, base.json, base.bin, 0), path.join(OUT, texture), texPx)
+  const texPx = atlas ? `${atlas.width}x${atlas.height} atlas` : shipTexPx(meta)
+  if (atlas) {
+    writeAtlas(atlas, path.join(OUT, texture))
+    atlas.done()
+  } else packTexture(tripoColourJpeg(base.file, base.json, base.bin, 0), path.join(OUT, texture), texPx)
   const { name: matName, doubleSided } = base.json.materials[0]
   const json = {
     asset: { version: '2.0', generator },
@@ -334,14 +404,14 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
     buffers: [{ byteLength: at }],
     images: [{ uri: texture, mimeType: 'image/webp' }],
     textures: [{ extensions: { EXT_texture_webp: { source: 0 } } }],
-    materials: [{ name: matName, doubleSided, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }],
+    materials: [{ name: matName, doubleSided: atlas ? false : doubleSided, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }],
   }
   fs.mkdirSync(OUT, { recursive: true })
   const out = path.join(OUT, `${id}.glb`)
   writeGlb(out, json, Buffer.concat(parts))
   const tris = tiers.map((t) => t.indices.length / 3)
   console.log(`ship ${id}.glb: ${(fs.statSync(out).size / 1024).toFixed(0)} KB, tiers ${ladderLine(tiers)} tris, ${skins[0].joints.length} joints,`
-    + ` clips ${clips.join(' ')}, texture ${texPx}px ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`)
+    + ` clips ${clips.join(' ')}, texture ${texPx} ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`)
   return { out, tris, joints: skins[0].joints.length, clips, gait }
 }
 

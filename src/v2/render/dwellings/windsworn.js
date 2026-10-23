@@ -80,6 +80,7 @@ function hut(b, x, z, deck, R, yaw, k) {
   b.turn(x, deck + 0.34, z, [[R + 0.04, 0.7], [R + 0.04, 1.0]], MAT.rust, { segs: 14 })
   b.turn(x, deck + 0.34, z, [[R + 0.05, 0], [R + 0.05, 0.35], [R, 0.4]], MAT.redrock, { segs: 14 })
   b.arch(F, R, DOOR.w, DOOR.h, MAT.pale, MAT.dark)
+  b.door(F, R, DOOR.w, DOOR.h, 'roost', k, { R })
   for (const side of [-1, 1]) {
     const W = b.frame(x, deck + 0.34, z, yaw + side * 1.1)
     b.glass(W, R + 0.03, 1.5, 0.5, 0.8)

@@ -3,7 +3,7 @@
 // over the baked island.
 
 import { mulberry32, smoothstep } from '../sim/mathx.js'
-import { dangerAt, wildBand, wildRoll } from './danger.js'
+import { START_RING, dangerAt, wildBand, wildRoll } from './danger.js'
 import { HABITATS, TIER_ORDER, WATER, WOODED, inHours } from './habitat.js'
 
 // `cell` metres per square holding at most one group, there at `odds` × the best ground fit. A swimmer within `snap`
@@ -106,17 +106,18 @@ export class WaterIndex {
 /**
  * The signal query spawn reads, over one island: `biome(x, z)` an id, `tier(x, z)` the blended tier (danger.js
  * TierField), `coastM`, `roadM`, `townM` metres (danger.js), `height`, `snowLine` and `waterLevel` (null for dry land)
- * metres, `cover` 0..1 (BiomeField), `water` a WaterIndex. `site(x, z)` is a surface point; underground, callers make
+ * metres, `cover` 0..1 (BiomeField), `water` a WaterIndex, `opening` the opening cove's `{ x, z }` (a surface point within START_RING.m of it has `ring` true). `site(x, z)` is a surface point; underground, callers make
  * `{ x, z, biome, tier, cave: true, deep }` themselves.
  */
-export function siteQuery({ biome, tier, coastM, roadM, townM, height, snowLine, waterLevel, cover, water }) {
+export function siteQuery({ biome, tier, coastM, roadM, townM, height, snowLine, waterLevel, cover, water, opening }) {
+  if (!opening || !Number.isFinite(opening.x) || !Number.isFinite(opening.z)) throw new Error('siteQuery: no opening cove')
   return (x, z) => {
     const b = biome(x, z), h = height(x, z), d = 8, lvl = waterLevel(x, z)
     const slope = Math.hypot(height(x + d, z) - height(x - d, z), height(x, z + d) - height(x, z - d)) / (2 * d)
     const w = water.at(x, z)
     const c = coastM(x, z)
     // TierField samples 200 m out, past the field's edge at sea, so sea sites carry no tier.
-    const s = { x, z, biome: b, tier: c < 0 ? null : tier(x, z), cave: false, coastM: c, roadM: roadM(x, z), townM: townM(x, z), height: h,
+    const s = { x, z, biome: b, tier: c < 0 ? null : tier(x, z), cave: false, ring: Math.hypot(x - opening.x, z - opening.z) <= START_RING.m, coastM: c, roadM: roadM(x, z), townM: townM(x, z), height: h,
       cover: WOODED.includes(b) ? cover(x, z) : 0, slope, steep: smoothstep(...SPAWN.steep, slope),
       high: smoothstep(SPAWN.high[0], SPAWN.high[1], snowLine(x, z) - h), water: w.water, waterM: lvl !== null && lvl > h ? Math.min(0, w.m) : Math.max(0.1, w.m), wx: w.x, wz: w.z }
     s.dry = s.waterM > 0 ? 1 : 0
@@ -154,11 +155,14 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
   if (!fits.length || rand() >= SPAWN.odds * Math.max(...fits.map((c) => c.fit))) return null
 
   const danger = dangerAt(s)
-  const roll = wildRoll(danger, rand)
+  // Inside the starting ring the roll is a level-1 hatchling and no family without one stands there.
+  const ring = s.ring === true
+  const roll = ring ? { tier: 'H', level: START_RING.level } : wildRoll(danger, rand)
   // The rolled tier, else the nearest one below, else above, that a family fitting here has.
-  const steps = [...TIER_ORDER.slice(0, TIER(roll.tier) + 1).reverse(), ...TIER_ORDER.slice(TIER(roll.tier) + 1)]
+  const steps = ring ? ['H'] : [...TIER_ORDER.slice(0, TIER(roll.tier) + 1).reverse(), ...TIER_ORDER.slice(TIER(roll.tier) + 1)]
   let tier, pool
   for (tier of steps) if ((pool = fits.filter((c) => c.f.forms.some((m) => m.tier === tier))).length) break
+  if (ring && !pool.length) return null
   let u = rand() * pool.reduce((a, c) => a + c.fit, 0), pick = pool[0]
   for (const c of pool) if ((u -= c.fit) < 0) { pick = c; break }
   const { family, H, forms, swims } = pick.f
@@ -172,9 +176,15 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
   }
   if (nobody(at, spread)) return null
   const lead = forms.find((m) => m.tier === tier)
-  const level = shift(roll.level, roll.tier, tier)
+  const level = ring ? START_RING.level : shift(roll.level, roll.tier, tier)
   const members = [{ form: lead.form, tier, level }]
   for (let i = 1; i < n; i++) {
+    if (ring) {
+      const hatch = forms.filter((m) => m.tier === 'H' && m.form !== H.led)
+      const m = hatch.length ? hatch[hatch.length - 1] : lead
+      members.push({ form: m.form, tier: 'H', level: START_RING.level })
+      continue
+    }
     const r = wildRoll(danger, rand)
     const below = forms.filter((m) => TIER(m.tier) <= Math.min(TIER(r.tier), TIER(tier)) && m.form !== H.led)
     const m = below.length ? below[below.length - 1] : forms.find((x) => x.form !== H.led) ?? forms[0]

@@ -1,10 +1,12 @@
 // A fight in the running game (design/pocket/systems/combat.md, Where a fight happens) and her creatures between fights: stages the bodies, plays the clips for what combat.js resolved, feeds the kneel and the chase, carries the wrist panel, and walks the party beside her. Rules are src/pocket's and ./session.js; bodies are the wild-creature renderer's actors.
 import THREE from '../../three-instance.js'
 import { KNEEL, stage } from '../../pocket/field.js'
+import { DRAW_M, INVITE_M, PER_SIDE, REARM_M, invited } from '../../pocket/netplay.js'
 import { hash32 } from '../../sim/score.js'
+import { FightNet } from './net.js'
 import { FightPanel } from './panel.js'
 import { PartyScreen } from './party-screen.js'
-import { FightSession } from './session.js'
+import { FightSession, rosterOf } from './session.js'
 
 const RUN_MPS = 4 // her creatures closing on a mark
 const PANEL_M = 0.8 // the panel stands this far ahead of her head, at her scale
@@ -13,12 +15,15 @@ const PANEL_YAW = 30 * Math.PI / 180 // and this far to her right of where she f
 const KNEEL_WAIVER_S = 0.8 // on a flat screen, close to the foe this long counts as the kneel
 const FOLLOW = { far: 6, near: 2, step: 1.1, snap: 40 } // metres of leash at Respect 0 and 100, between walkers, and the gap beyond which one is put back
 const SEE_M = 40 // a wild chaser sees her inside this
+const WILD_ID = /^[0-9,-]{1,48}$/ // the ids the relay accepts: the overworld's wild creatures, not a trainer's, the opening beast or the quest foe
+const sharedPid = (id) => id.includes('/') // a creature id in a shared fight is `pid/id`
 const heading = (face) => Math.PI / 2 - face
 const _head = new THREE.Vector3(), _fwd = new THREE.Vector3(), _pos = new THREE.Vector3(), _at = new THREE.Vector3()
 
 /**
  * `host`: wc() the WildCreatures or null; feet(v), head(v), forward(v) fill a Vector3; standH() metres of her head above her feet standing; scale(); xr(); speed() her m/s on the run;
- * hp(), harm(n), pay(coins), count(item), take(item); day(); seconds(); began() a fight has opened; here() whether the overworld creatures are drawn (a fight she walks out of ends as a retreat); done(result, enc) once a fight is written back.
+ * hp(), harm(n), pay(coins), count(item), take(item); day(); seconds(); began() a fight has opened; here() whether the overworld creatures are drawn (a fight she walks out of ends as a retreat); done(result, enc) once a fight is written back;
+ * netplay the Netplay whose relay holds the room's wild fights (absent: every fight is hers alone).
  */
 export class FightController {
   constructor(scene, upload, party, host) {
@@ -32,28 +37,110 @@ export class FightController {
     this.stamp = ''
     this.anchoredRound = -1
     this.kneelHold = 0
+    this.pending = null // { enc, joining: SharedFight | null } while the relay has not yet answered her start or join
+    this.watching = new Map() // fight id -> { sf, declined } for every shared fight she is not in
+    this.invite = null // { w, view(), press(id) } while the invitation is the panel's page
+    this.engaged = [] // wild ids her world engaged that a shared fight may not have taken
+    this.net = host.netplay === undefined ? null : new FightNet(host.netplay, this.#hooks())
   }
 
   get mesh() { return this.panel.mesh }
   get open() { return this.panel.open }
-  get active() { return this.session !== null }
+  get active() { return this.session !== null || this.pending !== null }
 
-  /** A wild pack has found her. */
+  /** A wild pack has found her. Where a relay holds the room's fights the fight is shared: the relay answers with its start, or with the fight that already holds the pack. */
   begin(enc) {
     const h = this.host
-    if (this.session !== null) throw new Error(`FightController.begin: ${enc.id} while ${this.enc.id} is on`)
+    if (this.active) throw new Error(`FightController.begin: ${enc.id} while ${this.enc ? this.enc.id : this.pending.enc.id} is on`)
     h.began()
+    h.feet(_pos)
+    const wc = h.wc()
+    const sharable = this.net !== null && this.net.n !== null && enc.trainer === undefined && enc.pack.length <= 3 && enc.pack.every((p) => WILD_ID.test(p.id)) && wc !== null
+    if (sharable) {
+      const wild = enc.pack.map((p) => ({ id: p.id, form: p.form, level: p.level, x: wc.world.byId.get(p.id).x, z: wc.world.byId.get(p.id).z }))
+      const seed = hash32(enc.id.length, enc.level, Math.round(enc.x), Math.round(enc.z), h.day())
+      if (this.net.start({ seed, at: { x: _pos.x, z: _pos.z }, wild, roster: rosterOf(this.party, h.hp()) })) {
+        this.pending = { enc, joining: null }
+        this.engaged = enc.pack.map((p) => p.id)
+        return
+      }
+    }
+    this.#open(enc, null)
+  }
+
+  /** The fight's session: alone (`sf` null) or in the relay's shared fight `sf`. */
+  #open(enc, sf) {
+    const h = this.host
     h.feet(_pos)
     this.enc = enc
     this.fainted.clear()
     this.anchoredRound = -1
+    const net = this.net
     this.session = new FightSession({
       party: this.party, enc, seed: hash32(enc.id.length, enc.level, Math.round(enc.x), Math.round(enc.z), h.day()), day: h.day(), playerHp: h.hp(),
       stock: { count: (id) => h.count(id), take: (id) => h.take(id) }, you: { x: _pos.x, z: _pos.z },
       callbacks: { events: (list) => this.#clips(list), hurt: (n) => h.harm(n, 'wild creature') },
+      shared: sf === null ? null : { sf, pid: net.pid, publish: (pick) => net.publish(sf, pick), kneel: (on) => net.kneel(sf, on), leave: () => net.leave(sf) },
     })
+    if (sf !== null) this.watching.delete(sf.id)
     this.#anchor()
     this.#refresh(true)
+  }
+
+  #hooks() {
+    return {
+      start: (sf, mine) => {
+        if (!mine) { this.watching.set(sf.id, { sf, declined: false }); return }
+        if (this.pending === null) throw new Error(`FightController: the relay began ${sf.id} for her with no start pending`)
+        const { enc } = this.pending
+        this.pending = null
+        this.#open(enc, sf)
+      },
+      join: (sf, n) => {
+        if (n !== this.net.n) return
+        if (this.pending === null) throw new Error(`FightController: the relay seated her in ${sf.id} with no join pending`)
+        const { enc } = this.pending
+        this.pending = null
+        this.#open(enc, sf)
+      },
+      round: (sf, { events, resolved }) => {
+        const s = this.session
+        if (s === null || s.shared.sf !== sf) { this.#clips(events); return }
+        s.landed(events, resolved)
+        if (s.done) this.#end()
+        else this.#refresh(true)
+      },
+      end: (sf) => {
+        this.watching.delete(sf.id)
+        const wc = this.host.wc()
+        if (wc !== null) this.#free(wc, [...sf.wild.keys()])
+      },
+      denied: (ev, sf) => {
+        if (this.pending === null) return
+        const { enc, joining } = this.pending
+        this.pending = null
+        // Her pack is already in someone's fight: she joins it. Anything else the relay refuses leaves her out of it.
+        if (joining === null && ev.why === 'claimed') {
+          if (sf === null) throw new Error(`FightController: ${ev.claimed} holds her pack and she was never told of it`)
+          this.#join(sf, enc)
+        } else if (joining === null) this.#open(enc, null)
+        else this.watching.set(joining.id, { sf: joining, declined: true })
+      },
+    }
+  }
+
+  /** Step into the shared fight `sf`: its wild creatures near her are drawn in, her creatures go out as many as the fight leaves room for. */
+  #join(sf, own) {
+    const h = this.host
+    const wc = h.wc()
+    const near = wc === null ? [] : wc.nearby(sf.at.x, sf.at.z, DRAW_M).filter((c) => WILD_ID.test(c.id) && this.net.claimOf(c.id) === null).map((c) => ({ id: c.id, form: c.form, level: c.level, x: c.x, z: c.z }))
+    const wild = sf.drawnIn(near)
+    const pack = [...sf.wild.values(), ...wild].map((w) => ({ id: w.id, form: w.form, level: w.level }))
+    const enc = { id: pack[0].id, rewardMul: own ? own.rewardMul : 1, x: sf.at.x, z: sf.at.z, pack }
+    h.began()
+    this.net.join(sf, rosterOf(this.party, h.hp(), sf.outFor(3)), wild)
+    this.pending = { enc, joining: sf }
+    this.engaged = [...this.engaged, ...wild.map((w) => w.id)]
   }
 
   /** The enchanter's table: the Pocket's creatures as buttons. `enterFold()` is the Visit button's. */
@@ -72,6 +159,7 @@ export class FightController {
 
   closeScreen() {
     this.screen = null
+    this.invite = null
     this.panel.hide()
   }
 
@@ -145,16 +233,26 @@ export class FightController {
     }
   }
 
+  // The creatures go back to their day, whichever the world still holds.
+  #free(wc, ids) {
+    for (const id of ids) {
+      if (!wc.world.byId.has(id)) continue
+      wc.world.unpin(id)
+      wc.unpinPseudo(id)
+      wc.release([id])
+    }
+  }
+
   #end() {
     const wc = this.host.wc()
-    const { result } = this.session
-    const pack = this.enc.pack.map((p) => p.id)
-    if (wc !== null) {
-      for (const id of pack) { wc.world.unpin(id); wc.unpinPseudo(id) }
-      wc.release(pack)
-    }
+    const { result, shared } = this.session
+    const sf = shared === null ? null : shared.sf
+    if (wc !== null && (sf === null || sf.over)) this.#free(wc, [...(sf === null ? this.enc.pack.map((p) => p.id) : sf.wild.keys()), ...this.engaged])
+    this.engaged = []
     this.panel.hide()
     this.session = null
+    // A shared fight goes on without her if she fled it: she watches from where she stands.
+    if (sf !== null && !sf.over) this.watching.set(sf.id, { sf, declined: true })
     const enc = this.enc
     this.enc = null
     if (result.coins > 0) this.host.pay(result.coins)
@@ -163,8 +261,12 @@ export class FightController {
 
   /** One frame. */
   update(dt) {
+    if (this.net !== null) this.net.update(dt)
     const wc = this.host.wc()
-    if (this.session === null) return this.#follow(dt, wc)
+    if (this.session === null) {
+      if (wc !== null) { this.#spectate(wc, dt); this.#invitation() }
+      return this.#follow(dt, wc)
+    }
     if (wc === null) return
     const s = this.session
     if (!this.host.here()) { s.retreat(); return this.#end() }
@@ -177,7 +279,10 @@ export class FightController {
   }
 
   #wildPos(wc, id) {
-    return wc.world.byId.get(id) ?? wc.pseudo.get(id) ?? this.enc
+    const held = wc.world.byId.get(id) ?? wc.pseudo.get(id)
+    if (held !== undefined) return held
+    const sf = this.session.shared === null ? null : this.session.shared.sf
+    return sf !== null && sf.wild.has(id) ? sf.wild.get(id) : this.enc
   }
 
   #feed(dt, wc) {
@@ -207,8 +312,10 @@ export class FightController {
     const f = s.fight
     this.host.feet(_pos)
     const wildIds = [...f.creatures.values()].filter((c) => c.side === 'wild' && c.out).map((c) => c.id)
-    const mine = [...f.creatures.values()].filter((c) => c.owner === 'you' && c.out).map((c) => c)
+    const mine = [...f.creatures.values()].filter((c) => c.owner === s.pid && c.out).map((c) => c)
+    const others = s.shared === null ? [] : [...f.creatures.values()].filter((c) => c.owner !== null && c.owner !== s.pid && c.out)
     const chasing = new Set(s.ff.chasing)
+    if (s.shared !== null) this.#lose(wc, s.shared.sf.scene().gone)
     if (wildIds.length > 0 && s.mode !== 'chase') {
       const wild = wildIds.map((id) => ({ id, x: this.#wildPos(wc, id).x, z: this.#wildPos(wc, id).z }))
       const at = stage({ x: _pos.x, z: _pos.z }, wild, mine.map((c) => c.id), { aside: s.mode === 'kneel' })
@@ -218,6 +325,7 @@ export class FightController {
         else if (wc.pseudo.has(w.id)) wc.pinPseudo(w.id, p.x, p.z, heading(p.face), 'alert', now)
       }
       for (const c of mine) this.#walkActor(wc, c, at.get(c.id), dt, now)
+      if (others.length > 0) this.#standIn(wc, s.shared.sf, others, dt, now)
     }
     for (const id of chasing) {
       const w = wc.world.byId.get(id)
@@ -227,7 +335,68 @@ export class FightController {
       wc.world.pin(id, w.x + (_pos.x - w.x) * k, w.z + (_pos.z - w.z) * k, Math.atan2(_pos.z - w.z, _pos.x - w.x))
       wc.world.pose(id, 'run')
     }
-    for (const id of [...wc.actors.keys()]) if (!mine.some((c) => c.id === id) && !this.fainted.has(id)) wc.dropActor(id)
+    for (const id of [...wc.actors.keys()]) if (!mine.some((c) => c.id === id) && !others.some((c) => c.id === id) && !this.fainted.has(id)) wc.dropActor(id)
+  }
+
+  /** The other players' creatures of shared fight `sf`, walked in to a line before the fight's centre. */
+  #standIn(wc, sf, creatures, dt, now) {
+    const wild = [...sf.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).map((c) => sf.wild.get(c.id))
+    if (wild.length === 0) return
+    const at = stage(sf.at, wild, creatures.map((c) => c.id))
+    for (const c of creatures) this.#walkActor(wc, c, at.get(c.id), dt, now)
+  }
+
+  // A creature the fight has lost must not walk in alive when its cell streams in late.
+  #lose(wc, ids) {
+    for (const id of ids) if (wc.world.byId.has(id) && wc.world.byId.get(id).mode !== 'gone') wc.world.remove([id], { faint: false })
+  }
+
+  /** Fights she is not in, played out where they stand: the wild ones held in place and the players' creatures drawn in. */
+  #spectate(wc, dt) {
+    const h = this.host
+    const now = h.seconds()
+    const keep = new Set()
+    if (h.here()) {
+      for (const { sf } of this.watching.values()) {
+        const { standing: wild, gone, players: others } = sf.scene()
+        this.#lose(wc, gone)
+        if (wild.length === 0) continue
+        const at = stage(sf.at, wild, others.map((c) => c.id))
+        for (const w of wild) {
+          if (!wc.world.byId.has(w.id)) continue
+          if (wc.world.byId.get(w.id).mode !== 'engaged') wc.world.freeze([w.id])
+          const p = at.get(w.id)
+          wc.world.pin(w.id, p.x, p.z, heading(p.face))
+          wc.world.pose(w.id, 'alert')
+        }
+        for (const c of others) { this.#walkActor(wc, c, at.get(c.id), dt, now); keep.add(c.id) }
+      }
+    }
+    for (const id of [...wc.actors.keys()]) if (sharedPid(id) && !keep.has(id) && !this.fainted.has(id)) wc.dropActor(id)
+    if (this.watching.size === 0) this.fainted.clear()
+  }
+
+  /** The invitation to a shared fight within INVITE_M, once per fight until she has been past REARM_M (netplay.md, Joining). */
+  #invitation() {
+    if (this.pending !== null || (this.screen !== null && this.screen !== this.invite)) return
+    this.host.feet(_pos)
+    for (const w of this.watching.values()) {
+      const d = Math.hypot(_pos.x - w.sf.at.x, _pos.z - w.sf.at.z)
+      if (w.declined && d > REARM_M) w.declined = false
+      const asks = !w.sf.over && invited({ dist: d, inFight: false, declined: w.declined, sideFull: w.sf.present.length >= PER_SIDE })
+      if (this.invite !== null && this.invite.w === w && !asks) this.closeScreen()
+      else if (this.invite === null && asks) {
+        const view = () => ({
+          title: 'A fight', lines: [], hp: this.host.hp(),
+          notes: [`${w.sf.present.length} of ${PER_SIDE} are fighting the ${[...w.sf.wild.values()][0].form}`],
+          buttons: [{ id: 'join', label: 'Join', detail: '', enabled: true }, { id: 'no', label: 'Not now', detail: '', enabled: true }],
+        })
+        const invite = { w, view, press: (id) => { this.closeScreen(); if (id === 'join') this.#join(w.sf, null); else w.declined = true } }
+        this.invite = invite
+        this.openScreen(invite)
+        return
+      }
+    }
   }
 
   #walkActor(wc, c, to, dt, now) {
@@ -252,7 +421,7 @@ export class FightController {
     if (!this.host.here()) { for (const id of [...wc.actors.keys()]) wc.dropActor(id); return }
     this.host.feet(_pos)
     const walking = [...this.party.pocket.walking].map((id) => this.party.get(id))
-    for (const id of [...wc.actors.keys()]) if (!walking.some((c) => c.id === id)) wc.dropActor(id)
+    for (const id of [...wc.actors.keys()]) if (!walking.some((c) => c.id === id) && !sharedPid(id)) wc.dropActor(id)
     walking.forEach((c, i) => {
       const fresh = !wc.actors.has(c.id)
       const a = wc.actor(c.id, c.form)

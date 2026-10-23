@@ -9,6 +9,8 @@ import { open as speakerOpen, choose as speakerChoose } from '../../pocket/quest
 import { compass } from './world.js'
 import { RECIPE, FEE, missing } from '../../pocket/quests/flare.js'
 import { hash32 } from '../../sim/score.js'
+import { hutLayout } from '../layers/hut.js'
+import { TIP_TOPICS, TipBook, saying, stateOf, tipsOf } from './tips.js'
 
 // How near a place the player is counted as having reached it, metres past a town's own radius or flat for the rest.
 const REACH = { town: 40, settlement: 60, cave: 50, site: 45 }
@@ -19,11 +21,14 @@ const CAVE_TAIL = ['Mouth', 'Throat', 'Hole', 'Gallery', 'Warren', 'Deep']
 const MAX_CAVES = 12
 // Townsfolk bodies standing in for the speakers, until the peoples have bodies of their own.
 const SPEAKER_BODY = { hermit: 'skald', leafkin: 'herbalist', windsworn: 'hunter', mirefolk: 'shepherd', bonewardens: 'shieldmaiden', rememberers: 'miner' }
-// Seconds after the Pocket is opened before the survivor sets out up the shore (and the beast may come).
+// The survivor (design/pocket/quests/opening.md): paces inland of the cove where he sits, seconds after the Pocket is opened before he limps up to the hut (m/s), and at the hut how long he sits in his chair, then potters round the door (m/s), before sitting again; the seat's height over the floor, and seconds after he settles before the beast shows.
+export const SURVIVOR_PACES = 6
 export const SET_OUT_S = 60
-// How long, and how fast (m/s), the survivor walks inland once he has set out; the beast comes after he is gone.
-export const WALK_OFF_S = 30
-export const WALK_OFF_PACE = 1.3
+export const LIMP_PACE = 0.9
+export const CHAIR_S = 150
+export const POTTER_PACE = 0.7
+export const SEAT_H = 0.44
+export const BEAST_AFTER_S = 20
 const FOUND_KEPT = 6
 // A quest's deadline allows for walking at this pace, metres per world minute (one real second).
 const WALK_M_PER_MINUTE = 1.5
@@ -32,13 +37,36 @@ const SCENE_OFFSET_M = 8
 // The survivor's talk and the opening beast play the first four beats; reaching the first town records any a player skipped (a won first fight stays a win), so the beats behind it open.
 const PRELUDE = [['survivor-met', {}, (f) => f.survivor], ['pocket-answered', { choice: 'stay' }, (f) => f.answer !== null], ['pocket-opened', {}, (f) => f.opened], ['beast-resolved', { how: 'retreat' }, (f) => f.beast !== null]]
 
+/** A polyline's `{ pts, cum, total }`: `along(route, d)` is the point and facing `d` metres on. */
+const route = (pts) => {
+  const cum = [0]
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
+  return { pts, cum, total: cum[cum.length - 1] }
+}
+const along = (r, d) => {
+  let i = 1
+  while (i < r.pts.length - 1 && r.cum[i] < d) i++
+  const a = r.pts[i - 1], b = r.pts[i], t = Math.min(1, Math.max(0, (d - r.cum[i - 1]) / (r.cum[i] - r.cum[i - 1])))
+  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, heading: Math.atan2(b.z - a.z, b.x - a.x) }
+}
+
+/** His routes: the `cove` spot, the `limp` from it through the door to the chair, and the `potter` from the chair out round the hut and back. */
+function survivorPaths(opening, hut) {
+  if (opening === null) throw new Error('PocketHost: the hut needs the opening cove')
+  const { door, chair, potter } = hut
+  const porch = { x: door.x + door.nx * 2.5, z: door.z + door.nz * 2.5 }
+  const cove = { x: opening.x + opening.nx * SURVIVOR_PACES, z: opening.z + opening.nz * SURVIVOR_PACES, heading: Math.atan2(-opening.nz, -opening.nx) }
+  const seat = { x: chair.x, z: chair.z }
+  return { cove, limp: route([cove, porch, door, seat]), potter: route([seat, door, porch, ...potter, porch, door, seat]) }
+}
+
 const pick = (list, ...salt) => list[hash32(...salt) % list.length]
 
 export class PocketHost {
   /**
-   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null.
+   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `hut` the opening hut's site (layers/hut.js) or null, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
    */
-  constructor(world, { biomeOf, settlements, caves, sites, hermit, opening, held, slots, slotsFree, take, deliver, night, fight, state = null }) {
+  constructor(world, { biomeOf, settlements, caves, sites, hermit, hut = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
     this.world = world
     this.deliver = deliver
     this.held = held
@@ -50,8 +78,12 @@ export class PocketHost {
     this.night = night
     this.hermit = hermit
     this.opening = opening
+    this.hut = hut === null ? null : { site: hut, ...hutLayout(hut) }
+    this._paths = this.hut === null ? null : survivorPaths(opening, this.hut)
     this.at = { x: 0, z: 0 }
     this.secs = 0
+    this.tips = known === null ? null : new TipBook(known)
+    this.tipState = tipState
     const extra = {
       biomeOf: (town) => biomeOf(town),
       settlements: settlements.map((s) => ({
@@ -73,7 +105,9 @@ export class PocketHost {
     this.guildTown = this._need(this.towns.filter(has('elder')).reduce((a, t) => (a === undefined || t.npcs.length > a.npcs.length ? t : a), undefined), 'an elder')
     // The scripted speakers (pocket/quests/places.js): one at each nonhuman settlement, and the hermit.
     this.speakers = [
+      // His body is a townsfolk stand-in until the peoples' human male puppet (workstreams/peoples.md) ships; the figure is main.js's townsfolk guest.
       ...(opening === null ? [] : [{ id: 'survivor', kind: 'survivor', people: null, name: 'The survivor', body: 'fisherman' }]),
+      ...(hut === null ? [] : [{ id: 'diary', kind: 'diary', people: null, name: 'The trainer\'s diary', body: null }]),
       ...this.facts.settlements.filter((s) => s.people !== 'humans').map((s) => ({ id: s.id, kind: 'people', people: s.people, name: s.npcs[0].name, body: SPEAKER_BODY[s.people] })),
       ...(hermit === null ? [] : [{ id: 'hermit', kind: 'hermit', people: null, name: 'The hermit', body: SPEAKER_BODY.hermit }]),
     ]
@@ -101,6 +135,7 @@ export class PocketHost {
     this.owed = { coins: 0, items: {} }
     this.seen = {}
     this.found = []
+    this.marks = []
     this.inside = new Set()
     this.lastMinute = -1
     this.quests = new PocketQuests(this.facts, () => this._player(), { items: new Set(Object.keys(ITEMS)), yields: new Set(candidates('caverns', 'cave').map((i) => i.id)), fight: this.fight !== undefined, pace: WALK_M_PER_MINUTE, held: () => this.held(), take: (id) => this.take(id) })
@@ -116,10 +151,12 @@ export class PocketHost {
     this.owed = { coins: state.owed.coins, items: { ...state.owed.items } }
     this.seen = { ...state.seen }
     this.found = [...state.found]
+    this.marks = [...state.marks]
+    if (this.tips !== null && state.tips !== undefined && state.tips !== null) this.tips.restore(state.tips)
   }
 
   save() {
-    return { quests: this.quests.save(), log: this.log.events.map(encode), seq: this.seq, minute: this.minute, flags: [...this.flags], owed: this.owed, seen: this.seen, found: this.found }
+    return { quests: this.quests.save(), log: this.log.events.map(encode), seq: this.seq, minute: this.minute, flags: [...this.flags], owed: this.owed, seen: this.seen, found: this.found, marks: this.marks, tips: this.tips === null ? null : this.tips.save() }
   }
 
   /** The tier of `people`'s tongue she holds: a phrasebook's, or for the Rememberers, whatever the hermit has taught her. */
@@ -182,26 +219,97 @@ export class PocketHost {
     return []
   }
 
-  /** The speakers she can talk to now: the survivor is not, once he has set out. */
-  present() {
-    return this.speakers.filter((k) => k.kind !== 'survivor' || !this.setOut())
+  /** The game state tips fire on (tips.js BASE_STATE): `tipState()`'s world fields (hour and purse among them) under what the quests know. */
+  _tipState() {
+    const f = this.quests.main.facts
+    const standing = this._player().standing
+    const met = PEOPLES.filter((p) => p !== 'humans' && f.met[p])
+    const gap = met.filter((p) => p !== 'leafkin' && this._tier(p) === null)
+    const opened = this.seen.opened
+    return stateOf({
+      ...this.tipState(), minute: this.minute, items: this.held(), townReached: 'village' in this.quests.main.done,
+      sinceOpened: opened === undefined ? null : this.minute - opened, salvaged: f.chest, gap, met, glades: this.marks.length,
+      lowest: Math.min(standing.humans, ...met.map((p) => standing[p])),
+    })
   }
 
-  /** Whether the survivor has set out up the shore: `SET_OUT_S` after the Pocket was opened. */
+  /** The tip `who` (tips.js) raises unasked to her at `seconds`, or null. */
+  raiseTip(who, seconds) {
+    if (this.tips === null) return null
+    this.minute = Math.floor(seconds)
+    return this.tips.raise(who, this._tipState(), this.minute)
+  }
+
+  /** Speaker `spk` as tips.js knows them, with the tongue she holds of them: tier null means she cannot follow them. */
+  _tipper(spk) {
+    if (spk.kind === 'survivor' || spk.kind === 'hermit') return { who: { kind: spk.kind }, tier: 'native' }
+    if (spk.people === 'leafkin') return { who: { kind: 'leafkin' }, tier: 'native' }
+    return { who: { kind: 'people', people: spk.people }, tier: this._tier(spk.people) }
+  }
+
+  /** `reply` of speaker `spk` with a tip raised unasked (when `raise`) and the topics she may ask them about as options. */
+  _tipReply(spk, reply, raise) {
+    if (this.tips === null) return reply
+    const { who, tier } = this._tipper(spk)
+    this.tips.sync(this._tipState())
+    if (tier === null) return reply
+    const tip = raise ? this.tips.raise(who, this._tipState(), this.minute, tier) : null
+    const asks = Object.keys(TIP_TOPICS).filter((t) => this.tips.known.has(`tip:${t}`) && tipsOf(t, who).length > 0)
+    return { ...reply, text: tip === null ? reply.text : `${reply.text} ${saying(tip, who)}`, options: [...reply.options, ...asks.map((t) => ({ id: `tip:${t}`, label: `Any advice on ${TIP_TOPICS[t].label}?` }))] }
+  }
+
+  /** Her ask for advice on `topic` of `spk`: the next tip they know, the ones she was not told first. */
+  _tipAsk(spk, topic) {
+    const { who } = this._tipper(spk)
+    if (!(topic in TIP_TOPICS)) throw new Error(`PocketHost: no tip topic ${topic}`)
+    const tips = tipsOf(topic, who)
+    if (tips.length === 0) throw new Error(`PocketHost: ${spk.id} knows no tips of ${topic}`)
+    const tip = this.tips.nextAsked(tips)
+    this.tips.record(tip, this.minute)
+    return saying(tip, who)
+  }
+
+  /** The speakers she can talk to now: all of them, the survivor wherever `survivorPlace` has him. */
+  present() {
+    return this.speakers
+  }
+
+  /** Whether the survivor has set out for the hut: `SET_OUT_S` after the Pocket was opened. */
   setOut() {
     return this.seen.opened !== undefined && this.minute - this.seen.opened >= SET_OUT_S
   }
 
-  /** Metres the survivor has walked inland since setting out, or null while he stands at the cove and once he has gone. */
-  walkedOff() {
-    if (!this.setOut()) return null
-    const e = this.secs - (this.seen.opened + SET_OUT_S)
-    return e >= 0 && e < WALK_OFF_S ? e * WALK_OFF_PACE : null
+  /** Seconds since he set out, or null before. */
+  limpS() {
+    return this.setOut() ? this.secs - (this.seen.opened + SET_OUT_S) : null
   }
 
-  /** Whether the opening's beast is due: the Pocket is open, the survivor has walked out of sight, no beast resolved yet. */
+  /** Whether he has reached his chair at the hut. */
+  settled() {
+    const e = this.limpS()
+    return e !== null && e >= this._paths.limp.total / LIMP_PACE
+  }
+
+  /** Whether the opening's beast is due: he is settled in the hut, `BEAST_AFTER_S` on, no beast resolved yet. */
   beastDue() {
-    return this.setOut() && this.secs - (this.seen.opened + SET_OUT_S) >= WALK_OFF_S && this.quests.main.facts.beast === null
+    const e = this.limpS()
+    return e !== null && e >= this._paths.limp.total / LIMP_PACE + BEAST_AFTER_S && this.quests.main.facts.beast === null
+  }
+
+  /**
+   * Where the survivor is now: `{ x, z, heading (the way he faces, atan2(dz, dx)), moving, speed, seat, mode }`. `mode` is 'cove' (before he sets out, `SURVIVOR_PACES` inland of the cove), 'limp' (to the hut), 'chair' (sitting: `seat` is the world height of the seat top) or 'potter' (a walk round the door and back). Needs the hut.
+   */
+  survivorPlace() {
+    if (this.hut === null) throw new Error('PocketHost: survivorPlace needs the hut')
+    const { cove, limp, potter } = this._paths
+    const e = this.limpS()
+    if (e === null) return { x: cove.x, z: cove.z, heading: cove.heading, moving: false, speed: 0, seat: null, mode: 'cove' }
+    const limpT = limp.total / LIMP_PACE
+    if (e < limpT) return { ...along(limp, e * LIMP_PACE), moving: true, speed: LIMP_PACE, seat: null, mode: 'limp' }
+    const potterT = potter.total / POTTER_PACE, k = (e - limpT) % (CHAIR_S + potterT)
+    const { chair } = this.hut
+    if (k < CHAIR_S) return { x: chair.x, z: chair.z, heading: chair.yaw, moving: false, speed: 0, seat: chair.seat + SEAT_H, mode: 'chair' }
+    return { ...along(potter, (k - CHAIR_S) * POTTER_PACE), moving: true, speed: POTTER_PACE, seat: null, mode: 'potter' }
   }
 
   /** A main-line world event, e.g. `questEvent('apex-tamed', { biome })`: the beats it completed. */
@@ -430,7 +538,7 @@ export class PocketHost {
     const spk = this._speaker(id)
     const r = speakerOpen(spk, this._state())
     this._apply(spk, r)
-    return { name: spk.name, text: r.text, options: r.options }
+    return this._tipReply(spk, { name: spk.name, text: r.text, options: r.options }, true)
   }
 
   /** Option `optionId` of speaker `id` chosen: its words, then what the speaker offers next. The hermit's night passes first when it is one. */
@@ -438,6 +546,7 @@ export class PocketHost {
     this.minute = Math.floor(seconds)
     if (id.startsWith('quest:')) return this._sceneChoose(id, optionId)
     const spk = this._speaker(id)
+    if (optionId.startsWith('tip:')) return this._tipReply(spk, { name: spk.name, text: this._tipAsk(spk, optionId.slice(4)), options: speakerOpen(spk, this._state()).options }, false)
     const r = speakerChoose(spk, this._state(), optionId)
     this._apply(spk, r)
     let text = r.text
@@ -445,10 +554,10 @@ export class PocketHost {
       this.night()
       text = `${text} Morning. `
     }
-    if (r.options.length > 0) return { name: spk.name, text, options: r.options }
+    if (r.options.length > 0) return this._tipReply(spk, { name: spk.name, text, options: r.options }, false)
     const next = speakerOpen(spk, this._state())
     this._apply(spk, next)
-    return { name: spk.name, text: r.night ? text + next.text : text, options: next.options }
+    return this._tipReply(spk, { name: spk.name, text: r.night ? text + next.text : text, options: next.options }, false)
   }
 
   /** The shop host's 0-100 trust for a counter key `<town index>:<building>`: the humans' standing at that town, -100..100 shifted. */
@@ -465,12 +574,28 @@ export class PocketHost {
     return out
   }
 
-  /** The Quests tab: open quests and goals, then what she found lately. */
+  /** Marks the hidden Leafkin glade `id` (a settlement id) as known to her; false if it already was. */
+  markGlade(id) {
+    if (!this.facts.settlements.some((s) => s.id === id && s.people === 'leafkin')) throw new Error(`PocketHost: ${id} is no Leafkin settlement`)
+    if (this.marks.includes(id)) return false
+    this.marks = [...this.marks, id]
+    return true
+  }
+
+  /** The Quests tab: open quests and goals, the glades she has marked, then what she found lately. */
   tab() {
     const open = this.quests.tab()
     const f = this.quests.main.facts
     if (this.hermit !== null && 'ship.village' in this.quests.main.done && !f.hermit) open.push(this._hermitMarker())
+    for (const id of this.marks) open.push(this._gladeMarker(id))
     return [...open, ...(this.found.length > 0 ? ['', 'Lately:', ...this.found] : [])]
+  }
+
+  /** The Quests tab's line for a marked glade: distance and compass bearing from where she was last seen. */
+  _gladeMarker(id) {
+    const s = this.facts.settlements.find((o) => o.id === id)
+    const dx = s.x - this.at.x, dz = s.z - this.at.z
+    return `A Leafkin glade you marked, ${(Math.hypot(dx, dz) / 1000).toFixed(1)} km ${compass(dx, dz)}, behind a hollow boulder.`
   }
 
   /** The Quests tab's marker for the hermit's hut: distance and compass bearing from where she was last seen. */

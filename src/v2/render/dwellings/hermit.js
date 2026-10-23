@@ -19,6 +19,7 @@ export function buildHermit(site, ctx) {
   for (const k of [-1, 1]) b.gableEnd(R, k * HX, HZ, RISE, MAT.stone)
   const D = b.frame(0, hi, 0, yaw)
   b.arch(D, HX, DOOR.w, DOOR.h, MAT.dark, MAT.blackwood)
+  b.door(D, HX, DOOR.w, DOOR.h, 'hermit', 0, { hx: HX, hz: HZ })
   b.glass(b.frame(c * 0.8, hi, s * 0.8, yaw + Math.PI / 2), HZ + 0.03, 1.2, 0.6, 0.6)
   // Chimney on the back gable, a woodpile along the side wall.
   const at = (u, v) => [c * u - s * v, s * u + c * v]

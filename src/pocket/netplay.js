@@ -6,6 +6,7 @@ export const CHALLENGE_M = 10
 export const PER_SIDE = 3
 export const ROUND_S = 20
 export const DROP_S = 10
+export const KNEEL_S = 45
 export const CHALLENGE_XP = 0.5
 export const DRAW_M = 30
 export const WILD_MAX = 3

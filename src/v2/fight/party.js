@@ -4,6 +4,7 @@
 
 import { Pocket, SIX, WALKING, foldHeal } from '../../pocket/pocket.js'
 import { OWN, ROTATION, START, afterFold, bound } from '../../pocket/respect.js'
+import { localId } from '../../pocket/shared-fight.js'
 import { fighter, formStats, worth, FORMS } from '../../pocket/stats.js'
 import { BIOMES } from '../../pocket/quests/facts.js'
 
@@ -112,22 +113,23 @@ export class Party {
 
   /**
    * Writes a finished fight back: HP and Respect of every creature that took part, XP to the winners' fighters, a tamed
-   * creature added. `fight` is combat.js's, `result` FieldFight.result(), `wild` the wild fighters it began with.
+   * creature added. `fight` is combat.js's, `result` FieldFight.result(), `wild` the wild fighters it began with, `pid` her id in
+   * it (a shared fight's creature ids are `pid/id`). Every player who fought gets the wild's full worth, split over their own.
    * Returns { levels: [{ id, to }], tamed: id | null, blackout }.
    */
-  settle(fight, result, wild) {
-    for (const m of result.mine) Object.assign(this.get(m.id), { hp: Math.max(0, m.hp), respect: bound(m.respect) })
+  settle(fight, result, wild, pid = 'you') {
+    for (const m of result.mine) Object.assign(this.get(localId(pid, m.id)), { hp: Math.max(0, m.hp), respect: bound(m.respect) })
     const levels = []
     if (result.winner === 'players' && !result.fled) {
-      const fought = [...fight.creatures.values()].filter((c) => c.owner !== null && c.fought && c.gone !== 'spent')
+      const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought && c.gone !== 'spent')
       const xp = wild.reduce((s, w) => s + worth(w) * XP.perWorth, 0)
       for (const f of fought) {
-        const c = this.get(f.id)
+        const c = this.get(localId(pid, f.id))
         if (this.gainXp(c, Math.ceil(xp / fought.length)) > 0) levels.push({ id: c.id, to: c.level })
       }
     }
     const tamed = result.tamed ? this.add(result.tamed.form, result.tamed.level, result.tamed.respect, result.tamed.hp) : null
-    const blackout = fight.players.values().next().value.hp === 0
+    const blackout = fight.players.get(pid).hp === 0
     if (blackout) this.healAll()
     this.rewalk()
     return { levels, tamed, blackout }
@@ -219,10 +221,13 @@ export const apexBiome = (form) => (form.tier === 'A' && BIOMES.includes(form.bi
 
 const SURFACE = new Set(['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow'])
 
-/** The likeable basics a shipmate might have carried home: hatchling-tier first forms of the surface biomes that are not fierce. */
-export const STARTERS = Object.values(FORMS).filter((f) => f.tier === 'H' && f.stage === 0 && f.temperament !== 'fierce' && SURFACE.has(f.biome)).map((f) => f.form).sort()
+// Too frail at level 2 to win the starting ring's level-1 fights (check-pocket-play), so no shipmate carried one home.
+const TOO_FRAIL = new Set(['Bogpip', 'Mirenymph', 'Sandfry', 'Sproutfawn', 'Stinglet'])
+
+/** The likeable basics a shipmate might have carried home: hatchling-tier first forms of the surface biomes that are not fierce or too frail for the ring. */
+export const STARTERS = Object.values(FORMS).filter((f) => f.tier === 'H' && f.stage === 0 && f.temperament !== 'fierce' && SURFACE.has(f.biome) && !TOO_FRAIL.has(f.form)).map((f) => f.form).sort()
 
 /** The starter, rolled from `seed`: a dead shipmate's creature (quests/opening.md beat 3). */
 export const starterForm = (seed) => STARTERS[seed % STARTERS.length]
-export const STARTER_LEVEL = 5
+export const STARTER_LEVEL = 2
 export const STARTER_RESPECT = START.starter

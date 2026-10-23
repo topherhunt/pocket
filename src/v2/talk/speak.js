@@ -1,11 +1,12 @@
-// The conversation engine (_notes/conversation-and-quests.md, "How an answer is made"): a topic becomes a fact, the fact passes through what the speaker knows, will share, will admit and gets right, and comes out as a short line in their voice. Lies are rolled per (speaker, fact, epoch) so they hold steady and every client hears the same one; muddles are rolled per ask, so they drift. Three-free.
+// The conversation engine (_notes/conversation-and-quests.md, "How an answer is made"): a topic becomes a fact, the fact passes through what the speaker knows, will share, will admit and gets right, and comes out as a short line in their voice. Basic facts are never told false; hearsay lies are rolled per (speaker, fact, epoch) so they hold steady and every client hears the same one (_notes/conversation-and-quests.md). Three-free.
 
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { TITLES } from './world.js'
 import { MESSAGES } from './quests.js'
-import { LORE, TOPICS, knowOdds, expertise, expertBody, beliefOdds, sawOdds } from './lore.js'
+import { LORE, TOPICS, isHearsay, knowOdds, expertise, expertBody, beliefOdds, sawOdds } from './lore.js'
 import { POCKET } from './pocket-lore.js'
+import { TIP_TOPICS, humanWho, saying, tipsOf } from './tips.js'
 import { MANNERS, MOVES, SOUR, reception, isNight } from './manners.js'
 
 export const SPEAK = {
@@ -13,10 +14,8 @@ export const SPEAK = {
   same: 8,
   // How far each class has walked the roads, metres: past it a town is unknown.
   reach: { travel: 2500, folk: 1200, guard: 900, child: 300, leafkin: 0 },
-  // A lie with no motive is this rare against a fully dishonest temperament.
+  // A hearsay fact is told false this often by a fully dishonest temperament.
   idleLie: 0.12,
-  // Muddle odds against a fully spacey temperament, per ask.
-  muddle: 0.5,
   // A planted belief the listener cannot check is caught with chance wariness times this.
   detect: 0.5,
   // Standing a friend's name lends, or a rival's costs.
@@ -106,6 +105,8 @@ export class Conversation {
     this.delivering = null
     // Lore told this conversation: topic -> Set of fact ids, so asking again tells another fact.
     this.lore = new Map()
+    // Tips told this conversation (tips.js): topic -> Set of tip ids, so asking again tells another.
+    this.tipped = new Map()
     // Kind words (manners.js): praise and small talk said in a row, whether their last line told her something, whether she has heard their work.
     this.fawn = 0
     this.useful = false
@@ -114,6 +115,11 @@ export class Conversation {
 
   get leafkin() {
     return this.mind.kind === 'leafkin'
+  }
+
+  /** The speaker as tips.js knows them. */
+  get tipper() {
+    return this.leafkin ? { kind: 'leafkin' } : humanWho(this.mind, this.ctx.world.seed)
   }
 
   /** How they come across to her now: 'cheery', 'plain' or 'curt', from kindness, chattiness, wariness and standing. */
@@ -157,6 +163,7 @@ export class Conversation {
     }
     for (const t of Object.keys(TOPICS)) if (!TOPICS[t].gated || this.ctx.known.has(t)) chips.push([`lore:${t}`, LORE_PATH[t]])
     if (!this.leafkin) for (const t of Object.keys(TOPICS)) if (!TOPICS[t].gated || this.ctx.known.has(t)) chips.push([`who:${t}`, ['Who knows', `about ${TOPICS[t].label}?`]])
+    for (const t of Object.keys(TIP_TOPICS)) if (this.ctx.known.has(`tip:${t}`) && tipsOf(t, this.tipper).length > 0) chips.push([`tip:${t}`, ['Any advice on', `${TIP_TOPICS[t].label}?`]])
     const m = this._message('to')
     if (m !== null && this.ctx.log.state(m.id) === 'accepted') {
       if (this.delivering === m.id) for (const k of m.choices) chips.push([`word:${k}:${m.id}`, ['The words were', `"${MESSAGES[m.message][k]}"`]])
@@ -294,6 +301,7 @@ export class Conversation {
     if (head === 'word') return this._deliver(rest.slice(1).join(':'), Number(rest[0]))
     if (head === 'lore') return this._lore(arg)
     if (head === 'who') return this._who(arg)
+    if (head === 'tip') return this._tip(arg)
     if (head === 'nice') return this._nice(arg)
     if (head === 'bye') return this.bye()
     throw new Error(`Conversation: no topic ${topic}`)
@@ -342,7 +350,7 @@ export class Conversation {
   // --- the pipeline ------------------------------------------------------
 
   /**
-   * Fact `f` through the speaker: `{ key, conf, sens, motive, truth, alts, muddle(claim, r), render(claim, how) }`. `conf` is how surely they know it (0 not at all), `sens` how guarded it is, `motive` whether they want it hidden, `alts` false claims a lie or a boast may take, `render` the line for a claim, `how` `{ sure, hedge, boast, again }`.
+   * Fact `f` through the speaker: `{ key, conf, sens, truth, hearsay, alts, tales, render(claim, how) }`. `conf` is how surely they know it (0 not at all), `sens` how guarded it is, `hearsay` whether it may be told false (`alts`, `tales`: always framed as hearsay), `render` the line for a claim, `how` `{ sure, hedge, boast, hearsay, again }`. A fact that is not hearsay comes out true, refused or unknown, never false.
    */
   _answer(f) {
     const { mind, ctx } = this
@@ -356,44 +364,39 @@ export class Conversation {
       conf = Math.max(conf, 0.7)
     }
     const lieRoll = roll(ctx.world.seed, mind.id, f.key, ctx.epoch, 'lie')
+    // Only hearsay facts (lore.js `isHearsay`) may be told false, and then framed as hearsay; a basic fact is the truth, or a refusal, or "no idea".
+    const alts = f.hearsay ? f.alts : []
     if (conf === 0) {
-      // Not knowing, a boaster makes something up: a tall tale where there is one.
-      const made = f.tales?.length > 0 ? f.tales : f.alts
+      // Not knowing, a boaster passes on a tale: hearsay with something real behind it.
+      const made = f.hearsay && f.tales.length > 0 ? f.tales : alts
       if (made.length > 0 && roll(ctx.world.seed, mind.id, f.key, ctx.epoch, 'boast') < T.boast * 0.7) {
-        return this._claim(f, pickBy(lieRoll, made), { sure: 1, hedge: false, boast: true, again: false })
+        return this._claim(f, pickBy(lieRoll, made), { sure: 1, hedge: false, boast: true, hearsay: true, again: false })
       }
       return this._line(this._dunno(), 'talk-shrug', { moment: 'answer.unknown' })
     }
     // A stranger stands at 0: public facts (sens 0.15) pass everyone, kin's whereabouts (0.5) stop the wary half.
     const need = f.sens * T.wariness * 2 - 0.4
     if (this._standing() < need) {
-      if (T.greed > 0.6 && !f.motive) return this._line(this.leafkin ? 'Give shroom, then tell.' : "What's it worth to you?", 'talk-gesture', { mood: 'cold', price: true, moment: 'refuse.price' })
+      if (T.greed > 0.6) return this._line(this.leafkin ? 'Give shroom, then tell.' : "What's it worth to you?", 'talk-gesture', { mood: 'cold', price: true, moment: 'refuse.price' })
       return this._line(this._refuse(), 'talk-shrug', { mood: 'cold', moment: 'refuse.wary' })
     }
-    const lie = f.alts.length > 0 && lieRoll < (1 - T.honesty) * (f.motive ? 1 : SPEAK.idleLie)
-    let claim = lie ? pickBy(roll(lieRoll * 4294967296, 'alt'), f.alts) : truth
-    let muddled = false
-    if (f.muddle && roll(ctx.world.seed, mind.id, f.key, ctx.epoch, this.ask, 'muddle') < (1 - T.accuracy) * SPEAK.muddle) {
-      claim = f.muddle(claim, roll(ctx.world.seed, mind.id, f.key, this.ask, 'how'))
-      muddled = true
-    }
-    const sure = muddled ? conf * 0.6 : conf
+    const lie = alts.length > 0 && lieRoll < (1 - T.honesty) * SPEAK.idleLie
+    const claim = lie ? pickBy(roll(lieRoll * 4294967296, 'alt'), alts) : truth
+    const sure = conf
     const boast = T.boast > 0.6
-    // A place that moved from what they said before is owned up to, so a drifting answer reads as a muddle, not a bug.
     const was = r.said.get(f.key)
-    const changed = was !== undefined && claim.x !== undefined && Math.hypot(was.x - claim.x, was.z - claim.z) > SPEAK.same
-    const again = !muddled && was !== undefined && !changed
+    const again = was !== undefined && (claim.x === undefined ? was === claim : Math.hypot(was.x - claim.x, was.z - claim.z) <= SPEAK.same)
     r.said.set(f.key, claim)
-    return this._claim(f, claim, { sure, hedge: !boast && sure < 0.6, boast: boast && (lie || sure < 0.6), again, changed, lie })
+    return this._claim(f, claim, { sure, hedge: !boast && !lie && sure < 0.6, boast: boast && !lie && sure < 0.6, hearsay: lie, again, lie })
   }
 
   _claim(f, claim, how) {
     const line = f.render(claim, how)
     let text = line.text
-    if (how.again) text = (this.leafkin ? 'Said already. ' : 'Like I said, ') + lower(text)
+    if (how.hearsay) text = pickBy(roll(this.mind.id, this.ask, 'hs'), ['They say ', 'I heard ', 'The story goes ', 'Folk say ']) + lower(text)
+    else if (how.again) text = (this.leafkin ? 'Said already. ' : 'Like I said, ') + lower(text)
     else if (how.boast) text = pickBy(roll(this.mind.id, this.ask, 'b'), this.leafkin ? ['Leafkin know! ', 'Sure-sure. '] : ['Everyone knows ', 'Oh, easy: ', 'Ha! ']) + lower(text)
     else if (how.hedge) text = pickBy(roll(this.mind.id, this.ask, 'h'), this.leafkin ? ['Maybe... ', 'Think... '] : ['I think ', 'If I remember right, ', 'Maybe ']) + lower(text)
-    if (how.changed) text = (this.leafkin ? 'No-no. ' : 'Or no, wait. ') + text
     // A poor liar gives themself away in the voice.
     const moment = how.again ? 'answer.again' : how.lie && this.mind.traits.honesty > 0.6 ? 'answer.nervous' : how.boast ? 'answer.boast' : how.hedge ? 'answer.hedge' : 'answer.sure'
     return { ...this._line(text, line.gesture ?? 'talk-gesture', { moment, about: line.about ?? [] }), toward: line.toward ?? null, claim, how }
@@ -459,14 +462,6 @@ export class Conversation {
     return `Try ${this._placeName(claim)}.`
   }
 
-  /** A muddle of a place: its bearing from the speaker swung 45-120 degrees. */
-  _swing = (claim, r) => {
-    const { from } = this.ctx
-    const a = (r < 0.5 ? -1 : 1) * (Math.PI / 4 + (r % 0.5) * 2 * (Math.PI * 0.42))
-    const dx = claim.x - from.x, dz = claim.z - from.z
-    return { ...claim, x: from.x + dx * Math.cos(a) - dz * Math.sin(a), z: from.z + dx * Math.sin(a) + dz * Math.cos(a) }
-  }
-
   /** How surely the speaker knows a place in town `townIndex` at distance `d` from their own town. */
   _knowsTown(townIndex) {
     const { mind, ctx } = this
@@ -479,18 +474,11 @@ export class Conversation {
     return d >= reach ? 0 : 0.4 + 0.55 * (1 - d / reach)
   }
 
-  /** Every other place in the speaker's town a lie about where `not` is may point to. */
-  _otherPlaces(not) {
-    const t = this.town
-    if (t === null) return []
-    return t.town.buildings.map((_, bi) => this.ctx.world.buildingPlace(t, bi)).filter((p) => Math.hypot(p.x - not.x, p.z - not.z) > SPEAK.same)
-  }
-
   /** Where `p` is, `lead` said first (who they are, when she asked by title). */
   _wherePerson(p, lead = '') {
     const place = this.ctx.world.placeOf(p)
     const self = p.id === this.mind.id
-    const motive = this._covering(p.id)
+    if (this._covering(p.id) && !self) return this._line(this._refuse(), 'talk-shrug', { mood: 'cold', moment: 'refuse.wary' })
     const rel = this._relation(p)
     this._mention(`ask:person:${p.id}`, p.name)
     const line = this._answer({
@@ -498,11 +486,7 @@ export class Conversation {
       conf: self ? 1 : this._knowsTown(p.town),
       // Strangers asking after kin get the guard up.
       sens: self ? 0 : rel === 'household' ? 0.5 : 0.15,
-      motive,
       truth: place,
-      alts: this._otherPlaces(place),
-      // A grown neighbour knows their own town's doors; only a child or an outsider gets the way wrong.
-      muddle: p.town === this.mind.town && this.mind.cls !== 'child' ? null : this._swing,
       render: (claim) => this._pointing(lead + this._personAt(p, claim), claim),
     })
     return self ? line : { ...line, about: [{ kind: 'person', id: p.id }] }
@@ -523,35 +507,35 @@ export class Conversation {
       const place = world.buildingPlace(t, this.mind.home)
       const lodger = place.label === 'the inn' && this.mind.trade !== 'inn'
       return this._answer({
-        key: `where:home:${this.mind.id}`, conf: 1, sens: 0.35, motive: false, truth: lodger ? place : { ...place, label: 'my house' }, alts: [], muddle: null,
+        key: `where:home:${this.mind.id}`, conf: 1, sens: 0.35, truth: lodger ? place : { ...place, label: 'my house' },
         render: (claim) => this._pointing(lodger ? "I'm lodging at the inn." : "That's my house.", claim),
       })
     }
     if (arg === 'here') {
-      const { from } = this.ctx
-      const here = world.townAt(from.x, from.z)
-      const near = world.nearestTown(from.x, from.z, here === null ? null : here.index)
+      const { here, near } = this._here()
       this._mention(`ask:town:${near.index}`, near.name)
-      if (here !== null) {
-        const to = { x: near.town.x, z: near.town.z }
-        return this._line(`This is ${here.name}. ${near.name} is the next town over. ${this._there(to)}`, 'talk-point', { toward: to, about: [{ kind: 'town', index: near.index }] })
-      }
-      return this._whereTown(near.index, 'Wild country. The nearest town is')
+      const to = { x: near.town.x, z: near.town.z }
+      const text = here !== null ? `This is ${here.name}. ${near.name} is the next town over.` : `Wild country. The nearest town is ${near.name}.`
+      return this._line(`${text} ${this._there(to)}`, 'talk-point', { toward: to, about: [{ kind: 'town', index: near.index }] })
     }
     throw new Error(`Conversation: no where:${arg}`)
   }
 
-  _whereTown(index, prefix = null) {
+  /** Where she stands, from the speaker's own position: the town on this ground (null in the wild) and the nearest other town. A basic fact: told true at any standing, whatever town the speaker calls home. */
+  _here() {
+    const { world, from } = this.ctx
+    const here = world.townAt(from.x, from.z)
+    return { here, near: world.nearestTown(from.x, from.z, here === null ? null : here.index) }
+  }
+
+  _whereTown(index) {
     const { world } = this.ctx
     const t = world.towns[index]
     this._mention(`ask:town:${index}`, t.name)
     const truth = { x: t.town.x, z: t.town.z, label: t.name }
     return this._answer({
-      key: `where:town:${index}`, conf: this._knowsTown(index), sens: 0, motive: false, truth,
-      // A lie about a town points at one of the four nearest others.
-      alts: world.towns.filter((o) => o.index !== index).sort((p, q) => Math.hypot(p.town.x - t.town.x, p.town.z - t.town.z) - Math.hypot(q.town.x - t.town.x, q.town.z - t.town.z)).slice(0, 4).map((o) => ({ x: o.town.x, z: o.town.z, label: t.name })),
-      muddle: this._swing,
-      render: (claim) => this._pointing(this.leafkin ? 'Big-folk nest.' : prefix ? `${prefix} ${t.name}.` : `${t.name}?`, claim),
+      key: `where:town:${index}`, conf: this._knowsTown(index), sens: 0, truth,
+      render: (claim) => this._pointing(this.leafkin ? 'Big-folk nest.' : `${t.name}?`, claim),
     })
   }
 
@@ -566,7 +550,7 @@ export class Conversation {
     return 'neighbour'
   }
 
-  /** Whether the speaker is hiding a missing child, and so lies about where it is. */
+  /** Whether the speaker is hiding a missing child, and so will not say where it is. */
   _covering(id) {
     for (const q of this.ctx.quests.values()) if (q.child === id && q.covers.includes(this.mind.id)) return true
     return false
@@ -610,14 +594,18 @@ export class Conversation {
       return this._line(text, 'talk-gesture', { moment: 'talk.self', unlocks, about })
     }
     if (arg === 'town') {
-      const t = this.town
+      const { here: t, near: nearHere } = this._here()
+      if (t === null) {
+        this._mention(`ask:town:${nearHere.index}`, nearHere.name)
+        return this._line(`We're out in the wild, no town here. ${nearHere.name} is the nearest.`, 'talk-gesture', { moment: 'talk.town', about: [{ kind: 'town', index: nearHere.index }] })
+      }
       const shops = ['smith', 'inn', 'potions'].filter((k) => t.town.buildings.some((b) => b.trade === k) || (k === 'smith' && t.minds.some((m) => m.trade === 'smith')))
       let text = `This is ${t.name}.`
       if (shops.length > 0) text += ` We've ${shops.map((k) => ({ smith: 'a smithy', inn: 'an inn', potions: 'a potion shop' })[k]).join(', ')}.`
       const about = []
       const q = this.quest
       // Bad news travels: anyone in town may bring up the missing child, the chattier the likelier.
-      if (q !== null && q.parent !== mind.id && r < 0.3 + T.chattiness * 0.6) {
+      if (q !== null && t === this.town && q.parent !== mind.id && r < 0.3 + T.chattiness * 0.6) {
         const parent = ctx.world.person(q.parent)
         const child = ctx.world.person(q.child)
         text += ` ${parent.name}'s ${child.name} has gone missing, poor thing.`
@@ -845,16 +833,14 @@ export class Conversation {
     return this._line(text, 'talk-gesture', { unlocks: this._unlock(topics), about: this._named(topics) })
   }
 
-  /** What the speaker says of a missing child: a witness's clue, a coverer's lie, or nothing. */
+  /** What the speaker says of a missing child: a witness's clue, a coverer's silence, or nothing. */
   _missing(q, child) {
     const { world } = this.ctx
     const seen = q.witnesses.find((w) => w.who === this.mind.id)
-    const alts = this._otherPlaces(q.where).filter((p) => p.building !== q.where.building)
     if (q.covers.includes(this.mind.id)) {
-      return this._answer({
-        key: `${q.id}:where`, conf: 1, sens: 0.6, motive: true, truth: q.where, alts, muddle: null,
-        render: (claim) => (claim === q.where ? { text: `All right... ${child.name} is safe, here with us. Don't tell anyone.`, gesture: 'talk-nod' } : this._pointing(`${child.name}? Haven't seen ${this._pr(child).him}. Try ${this._placeName(claim)}.`, claim)),
-      })
+      // Hiding the child, they refuse until she has earned their trust, then tell the truth.
+      if (this._standing() < SPEAK.confide) return this._line(this._refuse(), 'talk-shrug', { mood: 'cold', moment: 'refuse.wary' })
+      return this._line(`All right... ${child.name} is safe, here with us. Don't tell anyone.`, 'talk-nod', { moment: 'answer.sure' })
     }
     if (seen === undefined) return this._line(`${child.name}? I haven't seen ${this._pr(child).him} today.`, 'talk-shrug', { moment: 'answer.unknown' })
     const c = seen.clue
@@ -863,7 +849,7 @@ export class Conversation {
       this._mention(`ask:person:${host.id}`, host.name)
     }
     return this._answer({
-      key: `${q.id}:where`, conf: c.conf, sens: 0.1, motive: false, truth: { x: c.x, z: c.z, label: c.label }, alts, muddle: this._swing,
+      key: `${q.id}:where`, conf: c.conf, sens: 0.1, truth: { x: c.x, z: c.z, label: c.label },
       render: (claim) => {
         if (c.kind === 'with') return { text: `I saw ${child.name} with ${world.person(c.with).name} earlier.`, gesture: 'talk-gesture', about: [{ kind: 'person', id: c.with }] }
         return this._pointing(`${c.kind === 'heard' ? `Someone said ${child.name} went` : `I saw ${child.name} go`} toward ${claim.label}.`, claim)
@@ -899,8 +885,8 @@ export class Conversation {
     told.add(fact.id)
     const odds = knowOdds(mind, topic, fact)
     const line = this._answer({
-      key: `lore:${topic}:${fact.id}`, conf: known ? 0.35 + 0.6 * odds : 0, sens: fact.sens, motive: false,
-      truth: this.leafkin ? fact.lk : fact.doubt.length > 0 ? this._stance(topic, fact) : fact.truth, alts: this.leafkin ? [] : fact.lies, tales: this.leafkin ? [] : fact.tales, muddle: null,
+      key: `lore:${topic}:${fact.id}`, conf: known ? 0.35 + 0.6 * odds : 0, sens: fact.sens, hearsay: isHearsay(topic),
+      truth: this.leafkin ? fact.lk : fact.doubt.length > 0 ? this._stance(topic, fact) : fact.truth, alts: this.leafkin ? [] : fact.lies, tales: this.leafkin ? [] : fact.tales,
       // A curt speaker gives the first sentence only; a cheery one is glad to help.
       render: (claim) => ({ text: this.tone === 'curt' ? claim.replace(/^([^.!?]*[.!?]).*$/, '$1') : this.tone === 'cheery' && !this.leafkin ? `${claim} Glad to help.` : claim, gesture: 'talk-gesture', about: [{ kind: 'lore', topic }, ...this._named(fact.unlocks)] }),
     })
@@ -909,6 +895,22 @@ export class Conversation {
       return fact.doubt.includes(line.claim) ? this._talesTo(told) : told
     }
     return line.moment === 'answer.unknown' ? this._referred(line, topic) : line
+  }
+
+  /** Her ask for advice on `topic` (tips.js): the next tip this speaker knows, those she has not been told first. */
+  _tip(topic) {
+    const who = this.tipper
+    if (!(topic in TIP_TOPICS)) throw new Error(`Conversation: no tip topic ${topic}`)
+    if (!this.tipped.has(topic)) this.tipped.set(topic, new Set())
+    const said = this.tipped.get(topic)
+    const { known } = this.ctx
+    const fresh = tipsOf(topic, who).filter((t) => !said.has(t.id))
+    const tip = fresh.find((t) => !known.has(`told:${t.id}`)) ?? fresh[0]
+    if (tip === undefined) return this._line(this.leafkin ? 'No more. Hee.' : `That's all I know of ${TIP_TOPICS[topic].label}.`, 'talk-shrug', { moment: 'answer.unknown' })
+    said.add(tip.id)
+    known.add(`told:${tip.id}`)
+    for (const t of [tip.topic, ...tip.opens]) known.add(`tip:${t}`)
+    return this._line(saying(tip, who), 'talk-gesture')
   }
 
   /** They know more of `topic` than they will tell her yet (lore.js `trust`), and say so, so she knows to win them over. */

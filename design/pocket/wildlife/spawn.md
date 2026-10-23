@@ -11,6 +11,7 @@ What stands at a point at a given hour: a pure function of the seed, the point a
 - **Where:** the surface is cut into 64 m cells. Each holds at most one group, at a point jittered inside the cell, fresh each day. Each cave mouth holds eight chances.
 - **Whether:** present with odds 0.35 × the best fit of any family there. Nothing within a group's spread of the sea or inside a village.
 - **What tier:** `wildRoll` on the site's danger gives a tier and level. If no family fitting the site has that tier, the nearest tier below that one does is taken, else above, its level moved to the same place in that tier's band.
+- **The starting ring:** within 400 m of the opening cove the roll is a level-1 hatchling and only families with a hatchling are found, all members included (danger.md, The starting ring).
 - **Which family:** among those fitting with a form of that tier, weighted by fit. A swimmer moves into the water it was near, or isn't there.
 - **Who:** the rolled form leads; the group's size is drawn from its habitat; each other member rolls its own tier and level and takes the family's highest form at or below both, never a second leader.
 - **When:** out in its hours, all of it. Outside them, the first half of it rests at the same spot.

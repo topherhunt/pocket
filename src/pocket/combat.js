@@ -3,6 +3,7 @@
 // scripts/check-pocket-combat.mjs holds it to the doc.
 
 import { matchup } from './elements.js'
+import { tameOrder } from './netplay.js'
 import { POTIONS } from './items/data.js'
 import { MAX, OBEY, OWN, START, WILD, bound, obeyChance, tameChance } from './respect.js'
 
@@ -69,28 +70,59 @@ const pick = (fight, list) => list[Math.floor(draw(fight) * list.length)]
  * fighter is { id, form, tier, elements, level, maxHp, hp, might, guard, speed, moves, respect?, wildness?, temperament? }.
  */
 export function startFight({ seed, kind = 'wild', players, wild = [] }) {
-  for (const c of [...players.flatMap((p) => p.six), ...wild]) if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
   if (!Number.isInteger(seed) || seed < 0) throw new Error(`startFight: seed ${seed}`)
   if (kind === 'wild' && wild.length === 0) throw new Error('startFight: a wild fight with no wild creatures')
   const fight = { seed, kind, draws: 0, round: 0, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
-  const add = (c, side, owner, out) => {
-    if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
-    fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, fought: out, gone: null })
-  }
-  for (const p of players) {
-    fight.players.set(p.id, { id: p.id, side: p.side, stance: p.stance, freeSlot: p.freeSlot, hp: PLAYER_HP, fled: false, present: true })
-    for (const c of p.six) {
-      if (!Number.isFinite(c.respect)) throw new Error(`startFight: ${c.id} needs its Respect`)
-      add(c, p.side, p.id, p.out.includes(c.id))
-    }
-    for (const id of p.out) if (!p.six.some((c) => c.id === id)) throw new Error(`startFight: ${id} isn't in ${p.id}'s six`)
-  }
-  for (const c of wild) {
-    if (!Number.isFinite(c.wildness) || !(c.temperament in TEMPERAMENT_FLEE)) throw new Error(`startFight: wild ${c.id} needs its wildness and temperament`)
-    add(c, 'wild', null, true)
-    fight.wildRespect.set(c.id, new Map(players.map((p) => [p.id, START.wild])))
-  }
+  for (const p of players) enroll(fight, p)
+  for (const c of wild) enrollWild(fight, c)
   return fight
+}
+
+function enrollCreature(fight, c, side, owner, out) {
+  if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
+  if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
+  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, fought: out, gone: null })
+}
+
+function enroll(fight, p) {
+  fight.players.set(p.id, { id: p.id, side: p.side, stance: p.stance, freeSlot: p.freeSlot, hp: PLAYER_HP, fled: false, present: true })
+  for (const c of p.six) {
+    if (!Number.isFinite(c.respect)) throw new Error(`startFight: ${c.id} needs its Respect`)
+    enrollCreature(fight, c, p.side, p.id, p.out.includes(c.id))
+  }
+  for (const id of p.out) if (!p.six.some((c) => c.id === id)) throw new Error(`startFight: ${id} isn't in ${p.id}'s six`)
+}
+
+// A wild creature starts at START.wild Respect for every player in the fight.
+function enrollWild(fight, c) {
+  if (!Number.isFinite(c.wildness) || !(c.temperament in TEMPERAMENT_FLEE)) throw new Error(`startFight: wild ${c.id} needs its wildness and temperament`)
+  enrollCreature(fight, c, 'wild', null, true)
+  fight.wildRespect.set(c.id, new Map([...fight.players.keys()].map((id) => [id, START.wild])))
+}
+
+/** A player joins a wild fight between rounds (netplay.md, Joining a fight), with the wild creatures their joining draws in. */
+export function addPlayer(fight, p, wild = []) {
+  if (fight.over) throw new Error('addPlayer: the fight is over')
+  if (fight.kind !== 'wild') throw new Error('addPlayer: only a wild fight takes a joiner')
+  if (fight.players.has(p.id)) throw new Error(`addPlayer: ${p.id} is already in`)
+  enroll(fight, p)
+  for (const r of fight.wildRespect.values()) r.set(p.id, START.wild)
+  for (const c of wild) enrollWild(fight, c)
+}
+
+/** A player is gone (dropped or left the place): as if they fled, their creatures back in the Pocket. Returns the events. */
+export function dropPlayer(fight, id) {
+  const p = fight.players.get(id)
+  if (!p) throw new Error(`dropPlayer: ${id} isn't in the fight`)
+  if (fight.over || !p.present) return []
+  const events = []
+  const say = (e) => { events.push(e); fight.log.push({ round: fight.round, ...e }) }
+  for (const c of field(fight)) if (c.owner === id) c.out = false
+  p.present = false
+  p.fled = true
+  say({ type: 'player-fled', player: id })
+  end(fight, say)
+  return events
 }
 
 const field = (fight) => [...fight.creatures.values()].filter((c) => c.out)
@@ -253,7 +285,13 @@ export function resolveRound(fight, picks) {
       say({ type: 'hold', id: c.id })
     } else if (a.kind === 'move') act(fight, c, a, say)
   }
-  for (const p of players) if (p.tame && !p.flee && p.present) tame(fight, p, say)
+  const tamers = players.filter((p) => p.tame && !p.flee && p.present)
+  // Two or more at one creature: the one it respects more first, ties on a seeded roll (netplay.md, Respect and taming).
+  const rolls = new Map(tamers.length > 1 ? tamers.map((p) => [p.id, draw(fight)]) : [])
+  // A target that isn't a wild creature is a miss (tame()), so it has no Respect to order by.
+  const respectFor = (id) => { const r = fight.wildRespect.get(fight.players.get(id).tame); return r ? r.get(id) : 0 }
+  const ordered = tameOrder(tamers.map((p) => p.id), respectFor, (id) => rolls.get(id))
+  for (const id of ordered) tame(fight, fight.players.get(id), say)
   for (const { c } of acts.filter((x) => x.phase === 4)) if (c.out) leave(fight, c, 'fled', say)
   for (const p of players) if (p.flee) {
     for (const c of field(fight)) if (c.owner === p.id) c.out = false

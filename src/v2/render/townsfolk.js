@@ -2,13 +2,14 @@ import THREE from '../../three-instance.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, mulberry32 } from '../../sim/mathx.js'
 import { JOURNEYS } from './journeys.js'
-import { CHAPTER_S, TICK_HZ, TICK_S, chapterOf, hash32, swing, tickAfter, tickOf } from '../../sim/score.js'
-import { LOD_RUNGS, critterTier } from './critters.js'
+import { CHAPTER_S, TICK_HZ, TICK_S, chapterOf, hash32, keyHash, swing, tickAfter, tickOf } from '../../sim/score.js'
+import { critterTier } from './critters.js'
 import { HEARTH, Hearth, hearthKit } from './hearth.js'
 import { lodFadeS, cloneBones, groundFeet, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
 import { makePuppet } from './baked-puppet.js'
 import { snap } from '../creature-net.js'
-import { ANCHOR_S, ANCHOR_STALE_S, CORRECT_S, loadBipedGlb } from './snowmen.js'
+import { ANCHOR_S, ANCHOR_STALE_S, CORRECT_S } from './snowmen.js'
+import { HUMAN_MESH, PEOPLE_MESHES, PEOPLE_TIERS, bodyGender, bodyLook, dressPlain, loadPeopleMesh, paintPuppet } from './humans.js'
 import { atFace, dashAim, fromSide, Striders, loadStriderGlb, mountFields, STRIDER, striderSize, walled } from './striders.js'
 import { touchesSaddle, WILD } from './wild-striders.js'
 import { EAT } from '../eating.js'
@@ -17,13 +18,13 @@ import { TRADES, smithyLayout, toWorld } from '../layers/trades.js'
 import { RISER, TREAD } from '../layers/towns.js'
 import { ROLE_OF_TRADE } from '../shops/roles.js'
 import { TRI_CAMPFIRE, worldFlames } from './fire-tris.js'
-import { DOOR_FADE_S, NIGHT, PLANTED, SEAT_M, SIT, SIT_CUT, TALKS, TURN_RATE, dijkstra, nightPull, pathTo } from './villagers.js'
+import { DOOR_FADE_S, NIGHT, PLANTED, SEAT_M, SIT, TALKS, TURN_RATE, dijkstra, nightPull, pathTo } from './villagers.js'
 
 // The towns' people (DESIGN.md §32): a campfire and stools in each clearing (hearth.js, grown to a human seat), and townsfolk walking the town's ways between the doors, the fire and the roads, stopping to chat, and turning to greet her. Each town's day is a deterministic sim over the room's clock, replayed from its chapter's start when the town comes alive; the greeting is this client's alone.
 
 // The seated underside in a clip's first frame, in asset units: the hip joints' mean less a thigh's half-depth. villagers.js seatY takes the lowest vertex skinned to the hips, which on these coated avatars is the coat hem at the ground.
 const THIGH = 0.05
-function underside(asset, clip) {
+export function underside(asset, clip) {
   const copies = new Map()
   const rig = cloneBones(asset.root, copies)
   const mixer = new THREE.AnimationMixer(rig)
@@ -165,10 +166,12 @@ export const TOWNSFOLK = {
   reach: 20,
 }
 
-export const CLIPS = ['idle', 'walk', 'sit', 'idle-sit', 'wave', 'beckon', 'ride', 'ride-idle', 'gather', 'strike', ...TALKS]
+export const CLIPS = ['idle', 'walk', 'sit-in', 'sit-idle', 'sit-out', 'wave', 'beckon', 'ride', 'ride-idle', 'gather', 'strike', ...TALKS]
 
-const LOD_TIERS = LOD_RUNGS
+const LOD_TIERS = PEOPLE_TIERS
 const STEP_S = 2
+// The guests the story names, drawn with humans.js NAMED looks.
+const NAMED_GUESTS = { 'speaker:survivor': 'survivor', 'speaker:hermit': 'hermit' }
 const ROSTER_URL = 'creatures/avatars.json'
 // How far outside a town's wake range the bodies start to download: ~6 MB on the wire, with room for her riding in at a strider's gallop.
 const LOAD_LEAD_M = 200
@@ -427,7 +430,7 @@ export class TownLife {
 
   _person(id, body, size, home, pace, guest) {
     return {
-      id, body, home, size, k: size / this.bodies[body].height, pace, rs: 0, rand: null,
+      id, body, home, size, k: size / this.bodies[body].height, pace, rs: 0, rand: null, vkey: hash32(this.seed, id, 0x100c), named: null,
       x: 0, y: 0, z: 0, heading: 0, px: 0, py: 0, pz: 0, ph: 0, aim: 0,
       // inside (drawn by nobody), walk, stand, sit, talk, work (a job's hold) or away (gone down the road, or not yet come); the node it is at, the route on, and what its end is for: stand, sit, enter, errand, job; where it enters.
       state: 'inside', hidden: true, at: 0, route: [], wp: 0, then: 'stand', dest: 0,
@@ -442,7 +445,8 @@ export class TownLife {
 
   /** This body and size for the chapter, a journey member's. */
   _become(c, member) {
-    c.own = { body: c.body, size: c.size, k: c.k }
+    c.own = { body: c.body, size: c.size, k: c.k, vkey: c.vkey }
+    c.vkey = hash32(c.vkey, member.body, 0x7a11)
     c.body = member.body % this.bodies.length
     c.size = this.bodies[c.body].heightM * (1 + TOWNSFOLK.sizeVar * member.size)
     c.k = c.size / this.bodies[c.body].height
@@ -735,12 +739,12 @@ export class TownLife {
 
   _phase(c, phase) {
     c.phase = phase
-    const sit = this.bodies[c.body].durations.sit
+    const { durations } = this.bodies[c.body]
     switch (phase) {
       case 'turn': c.aim = this._toward(c, c.seat.lookX, c.seat.lookZ); this._play(c, 'idle', STEP_S); break
-      case 'down': this._play(c, 'sit', SIT_CUT[0] / c.pace); break
-      case 'hold': c.hold = between(c.rand, TOWNSFOLK.sit) * (1 + this.pull.fire * NIGHT.sitLonger); this._play(c, 'idle-sit', STEP_S); break
-      case 'up': this._play(c, 'sit', (sit - SIT_CUT[1]) / c.pace, SIT_CUT[1]); break
+      case 'down': this._play(c, 'sit-in', durations['sit-in'] / c.pace); break
+      case 'hold': c.hold = between(c.rand, TOWNSFOLK.sit) * (1 + this.pull.fire * NIGHT.sitLonger); this._play(c, 'sit-idle', STEP_S); break
+      case 'up': this._play(c, 'sit-out', durations['sit-out'] / c.pace); break
       default: throw new Error(`TownLife: no sit phase named ${phase}`)
     }
   }
@@ -1291,9 +1295,11 @@ export class Townsfolk {
     this.batch.name = 'v2-townsfolk'
     scene.add(this.batch)
     this.materials = []
+    // One settled material per people's mesh, so every townsperson of a gender is one draw a tier; a role differs by its look (humans.js).
+    this.plains = new Map(PEOPLE_MESHES.map((mesh) => [mesh, makeSettledMaterial(`people-${mesh}`)]))
+    this.materials.push(...this.plains.values())
     this.pools = TOWNSFOLK.bodies.map((id) => {
-      const plain = makeSettledMaterial(`townsfolk-${id}`)
-      this.materials.push(plain)
+      const plain = this.plains.get(HUMAN_MESH[bodyGender(id)])
       const mats = Array.from({ length: TOWNSFOLK.puppets }, () => {
         const m = makePuppetMaterials(`townsfolk-${id}`, plain)
         this.materials.push(m.in, m.out)
@@ -1317,12 +1323,12 @@ export class Townsfolk {
       return [name, { geometry, meshes }]
     }))
     // Its materials are the caller's to light, as these are.
-    this.striders = journeys ? new Striders(scene, { walk, textures, patch, cards }) : null
+    this.striders = journeys ? new Striders(scene, { walk, cards }) : null
     this.bodies = null
     this.hearthScale = 1
     // The perf trace's split of the layer (main.js townsPeople, townsStriders, townsFires): a part off is neither stepped nor drawn.
     this.parts = { people: true, striders: true, fires: true }
-    // Town index -> { life, hearth, rails } for each town alive.
+    // Town index -> { life, hearth, forge } for each town alive.
     this.alive = new Map()
     // The travellers on the roads near her, `${journey}:${member}` -> { j, k, c, m } (a person, and its mount if it rides).
     this.road = new Map()
@@ -1344,8 +1350,9 @@ export class Townsfolk {
     const res = await fetch(ROSTER_URL)
     if (!res.ok) throw new Error(`Townsfolk: ${ROSTER_URL} answered ${res.status}`)
     const { avatars } = await res.json()
-    const [strider, ...assets] = await Promise.all([this.striders ? loadStriderGlb() : null, ...TOWNSFOLK.bodies.map((id) => loadBipedGlb(`creatures/${id}.glb`))])
-    this.setAssets(assets, assets.map((_, i) => {
+    const meshes = new Map(await Promise.all(PEOPLE_MESHES.map(async (mesh) => [mesh, await loadPeopleMesh(mesh)])))
+    const strider = this.striders ? await loadStriderGlb() : null
+    this.setAssets(TOWNSFOLK.bodies.map((id) => meshes.get(HUMAN_MESH[bodyGender(id)])), TOWNSFOLK.bodies.map((_, i) => {
       const entry = avatars.find((a) => a.id === TOWNSFOLK.bodies[i])
       if (!entry || !(entry.heightM > 0)) throw new Error(`Townsfolk: ${ROSTER_URL} has no height for ${TOWNSFOLK.bodies[i]}`)
       return entry.heightM
@@ -1361,18 +1368,20 @@ export class Townsfolk {
   setAssets(assets, heights, strider = null) {
     if (!this.striders !== !strider) throw new Error('Townsfolk: the strider asset comes with the journeys')
     if (strider) this.striders.setAsset(strider)
+    const dressed = new Set()
     this.bodies = assets.map((asset, i) => {
       const right = asset.arms && asset.arms.find((a) => a.side === -1)
       const left = asset.arms && asset.arms.find((a) => a.side === 1)
       if (!right || !left) throw new Error(`Townsfolk: ${TOWNSFOLK.bodies[i]} names no pair of arms -- re-ship it`)
-      // Before any puppet is made, so a baked one bakes it.
-      asset.clips.push(strikeClip(asset, right, left))
+      // Before any puppet is made, so a baked one bakes it; the roles of a mesh share its asset, so once.
+      if (!dressed.has(asset)) {
+        asset.clips.push(strikeClip(asset, right, left))
+        dressPlain(this.pools[i].plain, asset)
+        dressed.add(asset)
+      }
       for (const name of CLIPS) if (!asset.clips.some((c) => c.name === name)) throw new Error(`Townsfolk: ${TOWNSFOLK.bodies[i]} has no ${name} clip`)
       const durations = Object.fromEntries(asset.clips.map((c) => [c.name, c.duration]))
-      if (!(durations.sit > SIT_CUT[1])) throw new Error(`Townsfolk: ${TOWNSFOLK.bodies[i]}'s sit clip is ${durations.sit} s, cut at ${SIT_CUT}`)
       const pool = this.pools[i]
-      pool.plain.map = asset.map
-      pool.plain.needsUpdate = true
       for (const mats of pool.mats) {
         for (const m of [mats.in, mats.out]) { m.map = asset.map; m.needsUpdate = true }
         const p = makePuppet(asset, mats, { clipFade: 0.25 })
@@ -1380,7 +1389,7 @@ export class Townsfolk {
         pool.puppets.push(p)
       }
       pool.free = pool.puppets.slice()
-      return { asset, heightM: heights[i], height: asset.height, gait: asset.gait, wheelbase: asset.wheelbase, sitY: underside(asset, 'idle-sit').y, ride: underside(asset, 'ride'), wrist: boneIndex(asset, right.wrist), elbow: boneIndex(asset, right.elbow), durations }
+      return { asset, heightM: heights[i], height: asset.height, gait: asset.gait, wheelbase: asset.wheelbase, sitY: underside(asset, 'sit-idle').y, ride: underside(asset, 'ride'), wrist: boneIndex(asset, right.wrist), elbow: boneIndex(asset, right.elbow), durations }
     })
     // One hearth for every body: grown so its stools' tops meet the mean seated underside.
     this.hearthScale = this.bodies.reduce((s, b) => s + (b.sitY / b.height) * b.heightM, 0) / this.bodies.length / SEAT_M
@@ -1433,18 +1442,17 @@ export class Townsfolk {
       forge.place(0, f.x, f.y, f.z, { height: TRI_CAMPFIRE.height * TOWNSFOLK.forge, radius: TRI_CAMPFIRE.radius * TOWNSFOLK.forge })
       this.scene.add(forge.group)
     }
-    this.alive.set(i, { life, hearth, forge, rails: this.striders ? this.striders.rails(town) : null })
+    this.alive.set(i, { life, hearth, forge })
   }
 
   _sleep(i) {
-    const { life, hearth, forge, rails } = this.alive.get(i)
+    const { life, hearth, forge } = this.alive.get(i)
     if (forge) {
       forge.group.removeFromParent()
       forge.dispose()
     }
     for (const c of life.all) this._release(c)
     for (const m of life.mounts) this.striders.release(m)
-    if (rails) this.striders.dropRails(rails)
     hearth.dispose()
     this.alive.delete(i)
   }
@@ -1931,7 +1939,7 @@ export class Townsfolk {
     }
   }
 
-  /** The guests' entities, made and let go as the provider lists them, posed straight from its places. */
+  /** The guests' entities, made and let go as the provider lists them, posed straight from its places. A guest with `seat` (the world height of a seat top) sits there. */
   _guests(head, dt, drawn) {
     this.guests.guests(this.guestBuf)
     const seen = new Set()
@@ -1941,7 +1949,7 @@ export class Townsfolk {
       if (c === undefined) {
         const b = TOWNSFOLK.bodies.indexOf(g.body), body = this.bodies[b]
         if (b < 0) throw new Error(`Townsfolk: guest ${g.id} has no body ${g.body}`)
-        c = this._entity({ id: this.ids++, body: b, size: body.heightM, k: body.heightM / body.height, hidden: false, mount: null })
+        c = this._entity({ id: this.ids++, body: b, size: body.heightM, k: body.heightM / body.height, vkey: hash32(this.seed, 0x6e57, keyHash(g.id)), named: g.id in NAMED_GUESTS ? NAMED_GUESTS[g.id] : null, hidden: false, mount: null })
         Object.assign(c.pose, { cue: 0, from: -1, scale: 1, x: g.x, z: g.z })
         c.pose.y = this.walk.heightAt(g.x, g.z, -Infinity)
         this.guestFolk.set(g.id, c)
@@ -1949,9 +1957,9 @@ export class Townsfolk {
       const pose = c.pose, body = this.bodies[c.body]
       pose.x = g.x
       pose.z = g.z
-      pose.y = this.walk.heightAt(g.x, g.z, pose.y)
+      pose.y = g.seat === undefined ? this.walk.heightAt(g.x, g.z, pose.y) : g.seat - body.sitY * c.k
       pose.heading = g.heading
-      pose.clip = g.moving ? 'walk' : 'idle'
+      pose.clip = g.seat !== undefined ? 'sit-idle' : g.moving ? 'walk' : 'idle'
       pose.speed = g.moving ? g.speed : 0
       c.pace = g.moving ? g.speed / (body.gait.walk * c.k) : 1
       c.dist = Math.hypot(pose.x - head.x, pose.y - head.y, pose.z - head.z)
@@ -1963,7 +1971,7 @@ export class Townsfolk {
   _traveller(j, k, member) {
     const b = member.body % this.bodies.length, body = this.bodies[b]
     const size = body.heightM * (1 + TOWNSFOLK.sizeVar * member.size)
-    const c = this._entity({ id: this.ids++, body: b, size, k: size / body.height, hidden: false, mount: null })
+    const c = this._entity({ id: this.ids++, body: b, size, k: size / body.height, vkey: hash32(this.seed, j.from, j.to, Math.round(j.t0), k, 0x100c), named: null, hidden: false, mount: null })
     c.pace = j.ride ? 1 : j.speed / (body.gait.walk * c.k)
     Object.assign(c.pose, { clip: j.ride ? 'ride' : 'walk', speed: j.speed, cue: 0, from: -1, scale: 1, hop: j.ride ? 1 : 0 })
     let m = null
@@ -2097,6 +2105,7 @@ export class Townsfolk {
       const p = this.pools[c.body].free.pop()
       if (!p) { this.starved++; return }
       c.puppet = p
+      paintPuppet(p, bodyLook(TOWNSFOLK.bodies[c.body], c.vkey, c.named))
       this.batch.add(p.group)
       p.play(pose.clip, pose.cue, pose.from >= 0 ? pose.from : 0)
     }

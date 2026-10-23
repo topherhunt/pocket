@@ -3,6 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, statSync, writeFileSync, readFil
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { WebSocketServer, WebSocket } from 'ws'
+import { applyFight, dropClient, dropSilent, fightsFor, newFights, validFight } from './fights.js'
 
 const HOST = process.env.HOST || '127.0.0.1'
 const PORT = Number(process.env.PORT || 3004)
@@ -122,7 +123,8 @@ function roomFor(name) {
     // `flames` and `mrev`: the flames lit on trees, ferns and sticks, see applyFlame.
     // `trust` and `trev`: which villager trusts which player, see applyTrust.
     // `chalk` and `krev`: the strokes drawn on cave walls, see applyChalk.
-    room = { clients: new Map(), anchorMs: Date.now(), skipHours: 0, boats: new Map(), loose: new Map(), gone: [], taken: [], rev: 0, anchors: new Map(), lured: new Map(), crev: 0, flares: [], frev: 0, recalls: [], rrev: 0, flames: [], mrev: 0, trust: new Map(), trev: 0, chalk: new Map(), krev: 0 }
+    // `fights` and `nextN`: the wild fights in the room and the numbers its clients are called in them, see fights.js.
+    room = { clients: new Map(), anchorMs: Date.now(), skipHours: 0, boats: new Map(), loose: new Map(), gone: [], taken: [], rev: 0, anchors: new Map(), lured: new Map(), crev: 0, flares: [], frev: 0, recalls: [], rrev: 0, flames: [], mrev: 0, trust: new Map(), trev: 0, chalk: new Map(), krev: 0, fights: newFights(), nextN: 0 }
     rooms.set(name, room)
   }
   return room
@@ -513,6 +515,7 @@ function validClock(message, room) {
 function leave(client) {
   if (!client.room) return
   console.log(`[leave] ${client.tag}`)
+  dropClient(client.room.fights, client)
   client.room.clients.delete(client.id)
   if (!client.room.clients.size) rooms.delete(client.roomName)
   client.room = null
@@ -571,6 +574,8 @@ wss.on('connection', (ws, request) => {
     seenTrev: 0,
     // How far through the room's chalk it has been told.
     seenKrev: 0,
+    // Its number in the room's fights, and how far through their events it has been told.
+    n: ++room.nextN, seenFseq: 0,
     // Who it is in this relay's log, and the diag lines it has said.
     tag: '',
     diags: 0,
@@ -640,6 +645,13 @@ wss.on('connection', (ws, request) => {
       }
       return
     }
+    if (message && message.type === 'fight') {
+      if (validFight(message.fight)) {
+        applyFight(room.fights, client, message.fight)
+        client.lastSeen = now
+      }
+      return
+    }
     if (message && message.type === 'chalk') {
       if (Array.isArray(message.chalk) && message.chalk.length <= CHALK_BATCH && message.chalk.every(validChalk)) {
         applyChalk(room, client, message.chalk)
@@ -674,7 +686,7 @@ wss.on('connection', (ws, request) => {
   })
   ws.on('close', () => leave(client))
   ws.on('error', () => leave(client))
-  send(client, { version: 1, type: 'welcome', id: client.id, room: roomName, tick: serverTick })
+  send(client, { version: 1, type: 'welcome', id: client.id, n: client.n, room: roomName, tick: serverTick })
 })
 
 setInterval(() => {
@@ -682,6 +694,7 @@ setInterval(() => {
   serverTick++
   for (const room of rooms.values()) {
     expireCreatures(room, now)
+    dropSilent(room.fights, room.clients, now)
     const boats = []
     for (const [origin, b] of room.boats) boats.push([origin, ...b.state.slice(1), now - b.at])
     for (const client of room.clients.values()) {
@@ -718,6 +731,8 @@ setInterval(() => {
       if (trust) snapshot.trust = trust
       const chalk = chalkFor(room, client)
       if (chalk) snapshot.chalk = chalk
+      const fights = fightsFor(room.fights, client)
+      if (fights) snapshot.fights = fights
       send(client, snapshot)
     }
   }

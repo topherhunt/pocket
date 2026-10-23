@@ -9,6 +9,7 @@ import { DialogGrid, GRID } from './talk/grid.js'
 import { LinePicker, leafkinTier } from './talk/lines.js'
 import { epochOf, questsFor } from './talk/quests.js'
 import { RAPPORT } from './talk/rapport.js'
+import { humanWho, saying } from './talk/tips.js'
 import { Voices } from './audio/voices.js'
 import { DialogPanel } from './ui/dialog-panel.js'
 
@@ -225,7 +226,7 @@ export class Conversations {
     this.chat.answerAt = null
     // Left be, they turn her off before a word is weighed.
     const line = (this.alone.get(p.mind.id) ?? -Infinity) > this.now ? chat._end(chat.conv._line(p.mind.kind === 'leafkin' ? 'Go. Bye.' : 'Not now.', 'talk-shrug', { moment: 'mood.busy' }), 'declined') : chat.open()
-    this._answer(this._withQuests(p, line), head)
+    this._answer(this._withTips(p, this._withQuests(p, line)), head)
   }
 
   /** What their quests have to say (an offer, a reminder, a reply) said on top of their greeting; the greeting itself when they have nothing or have turned her off. */
@@ -235,6 +236,14 @@ export class Conversations {
     if (said.length === 0) return line
     const last = said[said.length - 1]
     return { ...line, text: [line.text, ...said.map((l) => l.text)].join(' '), gesture: last.gesture, toward: last.toward, moment: last.moment }
+  }
+
+  /** A tip they raise unasked (tips.js, PocketHost.raiseTip) said after the rest, when something in her state calls for one. */
+  _withTips(p, line) {
+    if (this.pocket === null || line.ended || p.kind === 'village' && !this.chat.trusted) return line
+    const who = p.kind === 'town' ? humanWho(p.mind, this.world.seed) : { kind: 'leafkin' }
+    const tip = this.pocket.raiseTip(who, this.now)
+    return tip === null ? line : { ...line, text: `${line.text} ${saying(tip, who)}` }
   }
 
   _busy(p) {

@@ -84,6 +84,7 @@ function hut(b, x, z, yaw, hx, hz, deck, k) {
   for (const s of [-1, 1]) b.gableEnd({ ...R, o: R.o }, s * hx, hz, rise, MAT.wetplank)
   const F = b.frame(x, deck, z, yaw)
   b.arch(F, hx, DOOR.w, DOOR.h, MAT.dark, MAT.blackwood)
+  b.door(F, hx, DOOR.w, DOOR.h, 'longhouse', k, { hx, hz })
   for (const side of [-1, 1]) {
     const S = b.frame(x, deck, z, yaw + side * Math.PI / 2)
     for (const off of [-1.4, 1.4]) {

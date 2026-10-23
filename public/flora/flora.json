@@ -224,5 +224,60 @@
   "wideIndex": false,
   "height": 2.5,
   "radius": 1.056
+ },
+ "trumpetbloom-1": {
+  "biome": "Jungle",
+  "layers": [
+   "trumpetbloom-1-0"
+  ],
+  "vertices": 447,
+  "indices": 1848,
+  "wideIndex": false,
+  "height": 0.803,
+  "radius": 0.751
+ },
+ "flamebract-1": {
+  "biome": "Jungle",
+  "layers": [
+   "flamebract-1-0"
+  ],
+  "vertices": 161,
+  "indices": 564,
+  "wideIndex": false,
+  "height": 1.594,
+  "radius": 0.668
+ },
+ "fiddlecrown-1": {
+  "biome": "Jungle",
+  "layers": [
+   "fiddlecrown-1-0"
+  ],
+  "vertices": 510,
+  "indices": 2238,
+  "wideIndex": false,
+  "height": 0.626,
+  "radius": 0.475
+ },
+ "stripeleaf-1": {
+  "biome": "Jungle",
+  "layers": [
+   "stripeleaf-1-0"
+  ],
+  "vertices": 126,
+  "indices": 420,
+  "wideIndex": false,
+  "height": 0.938,
+  "radius": 0.92
+ },
+ "padlily-1": {
+  "biome": "Jungle",
+  "layers": [
+   "padlily-1-0"
+  ],
+  "vertices": 159,
+  "indices": 636,
+  "wideIndex": false,
+  "height": 0.54,
+  "radius": 1.45
  }
 }

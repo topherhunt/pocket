@@ -54,6 +54,7 @@ export class Build {
     this.footprints = []
     this.folk = []
     this.lamps = []
+    this.doors = []
     this.extraSolid = []
     this.extraGlass = []
   }
@@ -83,10 +84,16 @@ export class Build {
 
   box(F, h, mt, opts = {}) { block(this.m, this.rng, F, h, mt, opts) }
 
-  /** A solid box the walker meets, on the frame's footprint (half extents hx, hz along its x, z), from y0 to y1. */
+  /** A solid box the walker meets, on the frame's footprint (half extents hx, hz along its x, z), from y0 to y1. `s` is the negated sine: Settlements.columnAt tests along x as dx * c - dz * s. */
   stone(F, hx, hz, y0, y1) {
     const o = F.o, yaw = Math.atan2(F.ax[2], F.ax[0])
-    this.stones.push({ x: this.site.x + o[0], z: this.site.z + o[2], hx, hz, c: Math.cos(yaw), s: Math.sin(yaw), y0: this.site.y + y0, y1: this.site.y + y1 })
+    this.stones.push({ x: this.site.x + o[0], z: this.site.z + o[2], hx, hz, c: Math.cos(yaw), s: -Math.sin(yaw), y0: this.site.y + y0, y1: this.site.y + y1 })
+  }
+
+  /** An enterable door on frame F's x = d plane (its outward normal the frame's +x, its foot at F's y): `kind` is the interior's name, `variant` picks its roll, `w` x `h` the leaf, `size` the exterior's footprint numbers the room follows. World metres once `result` has run. */
+  door(F, d, w, h, kind, variant = 0, size = {}) {
+    const o = F.o, nx = F.ax[0], nz = F.ax[2]
+    this.doors.push({ id: `${this.site.id}:${this.doors.length}`, people: this.site.people, kind, variant, seed: this.site.seed * 31 + this.doors.length, x: this.site.x + o[0] + nx * d, y: this.site.y + o[1], z: this.site.z + o[2] + nz * d, nx, nz, w, h, ...size })
   }
 
   /** A footprint the gate keeps within the disc: (lx, lz) and radius. */
@@ -163,11 +170,11 @@ export class Build {
     this.poly([put(F, d, y, -w / 2), put(F, d, y, w / 2), put(F, d, y + h, w / 2), put(F, d, y + h, -w / 2)], F.ax, MAT.glow, this.g, [[0, 0], [1, 0], [1, 1], [0, 1]])
   }
 
-  /** The build as the renderer and the gate take it: both geometries, the walker's boxes, the footprints, the lamps and the folk, `folk` entries in local metres turned to world ones. */
+  /** The build as the renderer and the gate take it: both geometries, the walker's boxes, the footprints, the lamps, the enterable doors and the folk, `folk` entries in local metres turned to world ones. */
   result(warp) {
     const { geometry, glow } = this.finish(warp, this.extraSolid, this.extraGlass)
     const folk = this.folk.map((f) => ({ ...f, people: this.site.people, x: this.site.x + f.x, y: this.site.y + f.y, z: this.site.z + f.z }))
-    return { geometry, glow, stones: this.stones, footprints: this.footprints, lamps: this.lamps, folk, triangles: geometry.index.count / 3 + (glow ? glow.index.count / 3 : 0) }
+    return { geometry, glow, stones: this.stones, footprints: this.footprints, lamps: this.lamps, doors: this.doors, folk, triangles: geometry.index.count / 3 + (glow ? glow.index.count / 3 : 0) }
   }
 
   /** The finished solid and glass geometries about the site origin, `warp` bending every vertex. */

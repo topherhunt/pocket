@@ -8,7 +8,7 @@ import { KNEEL } from '../src/pocket/field.js'
 import { FOLD } from '../src/pocket/respect.js'
 import { FORMS, fighter } from '../src/pocket/stats.js'
 import { KEEP_RESPECT } from '../src/pocket/quests/main.js'
-import { Party, STARTERS, apexBiome, starterForm, XP } from '../src/v2/fight/party.js'
+import { Party, STARTERS, STARTER_LEVEL, apexBiome, starterForm, XP } from '../src/v2/fight/party.js'
 import { FightSession } from '../src/v2/fight/session.js'
 import { PartyScreen } from '../src/v2/fight/party-screen.js'
 import { FOLD_ROOM, FoldWander } from '../src/v2/fold/wander.js'
@@ -55,8 +55,9 @@ function drive(s, { tameWhen = () => false, fleeWhen = () => false, limit = 400 
 // --- the opening: one slot, the starter at respect 10
 const party = new Party()
 party.syncSlots(1)
-const sid = party.add(starterForm(7), 5, 10, null, true)
-check(STARTERS.length >= 20 && STARTERS.includes(starterForm(7)), 'the starter is rolled from a pool of likeable basics', `${STARTERS.length} in the pool`)
+const sid = party.add(starterForm(7), STARTER_LEVEL, 10, null, true)
+check(STARTERS.length >= 18 && STARTERS.includes(starterForm(7)), 'the starter is rolled from a pool of likeable basics', `${STARTERS.length} in the pool`)
+check(STARTER_LEVEL === 2 && STARTERS.every((n) => FORMS[n].tier === 'H' && FORMS[n].stage === 0) && party.get(sid).level === 2, 'every starter in the pool is a stage-0 hatchling and she begins at level 2')
 check(party.get(sid).respect === 10 && party.free === 0 && party.pocket.walking.has(sid), 'she starts with one slot, full, and the starter at respect 10 walking beside her')
 let threw = false
 try { party.add('Puffcap', 3, 20) } catch { threw = true }

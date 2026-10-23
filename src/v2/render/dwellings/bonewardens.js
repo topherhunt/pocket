@@ -33,6 +33,7 @@ export function buildBonewardens(site, ctx) {
   const dy = gu(0, 0)
   const D = frameAt(0, dy + 0.05, 0)
   b.arch(D, 0.02, DOOR.w, DOOR.h, MAT.bone, MAT.blackwood, 0.14)
+  b.door(D, 0.02, DOOR.w, DOOR.h, 'hold')
   const spring = DOOR.h - DOOR.w / 2
   for (let k = 0; k < 5; k++) {
     const r = DOOR.w / 2 + 0.45 + k * 0.28

@@ -18,6 +18,9 @@ export const DANGER = { wildM: 300, wildSteps: 1, caveSteps: 1, deepSteps: 1, to
 // danger gains `steps`. It fades out within `townClearM` of any village, so no settlement's own approaches are gated.
 export const GATE = { steps: 1.5, bandTier: [0.12, 0.35], roadM: [50, 160], townClearM: [40, 300] }
 
+// The starting ring: within `m` metres of the opening cove only level-1 hatchlings are found (design/pocket/systems/danger.md, The starting ring), so the first fights are safe XP for a level-2 starter. Past it the gradient resumes.
+export const START_RING = { m: 400, level: 1 }
+
 // Per cent of encounters by tier at each danger in `at`, read linearly between. Every tier is in by 0.2, the forest's
 // most remote ground, so each biome's surface holds them all; hatchlings never drop out.
 export const MIX = {

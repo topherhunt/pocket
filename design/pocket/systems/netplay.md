@@ -2,7 +2,7 @@
 
 Two halves: everyone seeing the same world (Twin clients, last), and fights with more than one player: one player joining another's fight against wild creatures, two players fighting each other, and what everyone else sees. Builds on [combat.md](combat.md); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). The rules live in `src/pocket/netplay.js`, held to this doc by `scripts/check-pocket-netplay.mjs`; the shared world by `scripts/check-netplay-twins.mjs`. The wire rides the existing relay (`src/net.js`, `server/src/main.js`) and the creature-sync model (`_notes/creature-sync.md`).
 
-Status: joining decided with Topher, 2026-10-20; the rest are proposals.
+Status: joining decided with Topher, 2026-10-20; wild fights over the wire are built, the challenge is a proposal.
 
 ## Seeing a fight
 
@@ -45,15 +45,16 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 
 ## Over the wire
 
-**Every client resolves every round itself.** A round is a pure function of the fight's seed and every pick (combat.md, The round), and the wild scorer is a pure function of the fight's state and the same seed, so no client ever sends a wild creature's pick. That makes the scorer a determinism contract: it may read only the fight's state and seeded roll, never frame time or Map order.
+**A fight is an ordered log of events, and every client replays it.** The relay (`server/src/fights.js`) never plays a fight: it orders the clients' `fight` messages (start, join, picks, kneel, lock, leave, end) into one log per room and sends each client the events it hasn't seen, so a client that connects late replays the whole log and holds the same fight. Each client applies the events to a `SharedFight` (`src/pocket/shared-fight.js`, over `combat.js`). A round is a pure function of the fight's seed and every pick (combat.md, The round), and the wild scorer reads only the fight's state and seeded roll, so no client ever sends a wild creature's pick or any state, only picks. That makes the scorer a determinism contract: it may read only the fight's state and seeded roll, never frame time or Map order. `scripts/check-fight-net.mjs` drives several clients through the real relay and asserts identical fight logs.
 
-- **The fight's host** is the player who started it. The host's client is the authority for the wild creatures, which are live (creature-sync §6-7): it publishes their anchors in mode `fight`, and a final `rejoin` for each one that flees or is let go. A fight's seed is hashed from its key, the host's client id and the room second it started.
-- **One message per player per round**, holding that player's stance and every pick for their creatures. A round resolves when every player's picks are in.
-- **The round clock.** Alone, a round waits for you for as long as you like. With two or more players, it locks **20 s** after its first pick arrives, and a player who hasn't chosen Holds with every creature they have out.
-- **A late joiner or watcher** needs the fight's state: the host publishes it at every round's end (each creature's HP, Stamina, who is out, each wild creature's Respect per player), and it replaces the last. A join applies from the round after it arrives.
-- **A dropped player** (no message for 10 s) has fled. If it's the host, the lowest remaining client id becomes the authority, as for two lurers (creature-sync §7).
+- **A fight is a claim.** Starting one claims its wild creatures at the relay; a second start on a claimed creature is refused with the fight that holds it, and that client joins it instead. A player in a fight cannot start another. Claims end with the fight. Only the overworld's wild creatures are shared; a trainer's fight, the opening beast and the quest foe stay one player's own.
+- **The seed** is hashed from the encounter and the day by the starter and travels in the start event, as do the foes' places and the starter's six.
+- **One message per player per round**, holding that player's stance and picks. A round resolves when every present player's pick is in. A pick the rules refuse becomes a Hold on every client alike.
+- **The round clock.** Alone, a round waits for you for as long as you like. With two or more players, it locks **20 s** after its first pick arrives, and a player who hasn't chosen Holds with every creature they have out; a player kneeling to Tame is given 45 s. The fight's authority (its host, or once the host is gone the lowest remaining client number) sends the `lock`.
+- **Watching and late arrivals.** Events reach every client in the room whatever its distance, so a client that walks into streaming range mid-fight, or connects mid-fight, already holds the fight as it stands. What it draws is `SharedFight.scene()`: the foes still in it where the fight began, the ones already lost (removed from its world, never drawn alive), and the players' creatures with their current HP.
+- **Leaving.** A player who flees, or runs out of the area, sends `leave`; a player who sends no message for 10 s is dropped. Either way that player's side has fled (their creatures are out, the others fight on); the last one out ends the fight and frees its creatures.
 
-The relay doesn't carry fight messages yet: it needs `fight` (start, join and the round-end state, replace-only per fight) and `picks` (one per player per round), validated and expired like anchors. `server/src/main.js` is shared, so adding them is Topher's call.
+Not yet: the challenge (Two players fighting) has no wire, a trainer's fight is not shared, and a controller pulse for the invitation is not wired (the wrist shows it).
 
 ## Twin clients
 
@@ -70,7 +71,6 @@ Found and fixed: a dragon's aggro anchor carried its phase as a string, which th
 
 Open:
 
-- **A fight is invisible to the room.** The client in a fight holds the creatures (`freeze`) and later `remove`s the tamed or fainted; the others see them wander on, then see them still there. This needs the relay's `fight` messages above, or a lighter anchor for engaged and removed wild creatures; until then a second player near a fight sees a different world.
 - **A wild creature's alarm is local.** A noticed player turns the group on that client only; the peer sees it wander until the fight claims it.
 - **Two chases of one dragon.** A client steering its own chase ignores a peer's aggro anchor, so two players both quarry of one dragon each see it chase them at home; there is no older-`since` tiebreak as the striders have, and a rejoin anchor clears the peer's live chase unconditionally. The browser harness's dragon scenario passes only while one player is the quarry.
 - Hobs are documented as only roughly agreed; the harnesses have not found them near enough to a player in the overworld to test them.

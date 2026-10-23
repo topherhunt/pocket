@@ -64,12 +64,15 @@ export function menu(fight, pid) {
 
 /**
  * One player's fight in the world. `phase`: 'pick' (the wrist is open), 'kneel' (Tame chosen: walk up and kneel),
- * 'chase' (you fled: who follows), 'over'. `at` is where the fight started, the leash's centre.
+ * 'chase' (you fled: who follows), 'wait' (a shared fight has your picks, and the others' are due), 'over'. `at` is where
+ * the fight started, the leash's centre. `resolve(pid, pick)` is how a round gets resolved: alone, here; in a shared fight
+ * it sends the pick and returns null, and the round lands in `landed()` once every client's events have come in order.
  */
 export class FieldFight {
-  constructor({ fight, pid, at }) {
+  constructor({ fight, pid, at, resolve = null }) {
     this.fight = fight
     this.pid = pid
+    this.resolve = resolve
     this.at = { x: at.x, z: at.z }
     this.phase = 'pick'
     this.target = null
@@ -158,9 +161,23 @@ export class FieldFight {
   }
 
   #round(pick) {
-    const events = resolveRound(this.fight, new Map([[this.pid, pick]]))
+    if (this.resolve !== null) {
+      this.resolve(this.pid, pick)
+      this.phase = 'wait'
+      return []
+    }
+    return this.landed(resolveRound(this.fight, new Map([[this.pid, pick]])))
+  }
+
+  /**
+   * A round resolved (or a player left): back to the wrist, or over. Fleeing a fight alone starts the chase; in a
+   * shared one the wild creatures stay with those still fighting, so there is none (netplay.md, Leaving).
+   */
+  landed(events) {
     const p = this.fight.players.get(this.pid)
-    if (p.fled) this.phase = 'chase'
+    this.target = null
+    if (this.resolve !== null && !p.present) this.phase = 'over'
+    else if (p.fled) this.phase = 'chase'
     else this.phase = this.fight.over ? 'over' : 'pick'
     return events
   }

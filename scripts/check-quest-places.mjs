@@ -12,12 +12,14 @@ import { RELIEF_SHIPPED } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
 import { planTownsAndRoads } from '../src/v2/layers/world-plan.js'
 import { TalkWorld } from '../src/v2/talk/world.js'
-import { PocketHost, SET_OUT_S, WALK_OFF_S } from '../src/v2/talk/pocket-host.js'
+import { PocketHost, SET_OUT_S, LIMP_PACE, BEAST_AFTER_S } from '../src/v2/talk/pocket-host.js'
 import { OpeningBeast, BEAST } from '../src/v2/opening-beast.js'
 import { siteHermit, HERMIT } from '../src/v2/layers/settlements.js'
 import { EVENT_TYPES, BEAT_IDS } from '../src/pocket/quests/main.js'
 import { missing } from '../src/pocket/quests/flare.js'
 import { GIFTS, REMEDY } from '../src/pocket/quests/places.js'
+import { TIPS } from '../src/pocket/quests/survivor.js'
+import { PAGES } from '../src/pocket/quests/diary.js'
 import { ITEMS } from '../src/pocket/items/index.js'
 import { PEOPLES } from '../src/pocket/trust.js'
 
@@ -68,8 +70,9 @@ let nights = 0
 let slots = 8
 let host
 const COVE = { x: -2950, z: -520, nx: 1, nz: 0 }
+const HUT = { id: 'hut', people: 'hut', biome: 'forest', x: COVE.x + 60, y: 5, z: COVE.z + 20, r: 9, yaw: Math.atan2(-20, -60), floor: 5.12, seed: 1 }
 const build = (opening = COVE) => new PocketHost(world, {
-  opening,
+  opening, hut: HUT,
   biomeOf: (p) => biomes[Math.abs(Math.round(p.x + p.z)) % biomes.length], settlements, caves: [{ x: -2000, z: 1500 }], sites: [{ id: 'wreck:0', name: 'the old wreck', kind: 'wreck', x: -3000, z: -1500 }],
   hermit, held: () => held, slots: () => slots, take: (id) => { held[id]-- }, deliver: (l) => mail.push(l),
   night: () => { nights++; host.questEvent('hermit-met'); host.questEvent('creature-chose', { respect: 80 }) },
@@ -82,59 +85,110 @@ const tick = () => { t += 60 }
 const at = (x, z) => { tick(); host.update(t, x, z) }
 const roleOf = (town, role) => town.npcs.find((n) => n.role === role)
 
-// The opening: the survivor, the Pocket, the beast, all before the first town.
+// The opening: the survivor, the Pocket, his limp to the hut, the beast's look, all before the first town.
 check(host.present().some((k) => k.id === 'survivor') && host.speakers.find((k) => k.id === 'survivor').body === 'fisherman', 'the survivor is a speaker at the cove')
+check(host.survivorPlace().mode === 'cove' && !host.survivorPlace().moving, 'before the Pocket is open he stands at the cove')
 check(host.tab().every((l) => !/hermit/i.test(l)), 'the Quests tab names no hermit before the maker\'s village')
 let sv = host.speak('survivor', t)
 expect('survivor', 'hailing the survivor is the survivor beat')
 check(sv.options.map((o) => o.id).join() === 'answer:come,answer:stay', 'he asks her to come or stay')
+check(/hut/.test(sv.text) && /leg/.test(sv.text), 'he tells her his leg is hurt and that he will rest in the hut')
 sv = host.choose('survivor', 'answer:stay', t)
 expect('pocket', 'answering is the pocket beat')
 check(sv.options.map((o) => o.id).join() === 'open', 'once she has answered, he gives her the Pocket to open')
 check(!host.beastDue(), 'the beast is not due before the Pocket is open')
-host.choose('survivor', 'open', t)
+sv = host.choose('survivor', 'open', t)
 expect('starter', 'opening the Pocket is the starter beat')
-check(host.present().some((k) => k.id === 'survivor') && !host.beastDue(), 'the survivor stays at the cove just after the Pocket is opened')
+check(/hut/.test(sv.text), 'as the Pocket opens he says he is going up to the hut')
+check(host.survivorPlace().mode === 'cove' && !host.beastDue(), 'the survivor stays at the cove just after the Pocket is opened')
 t += SET_OUT_S
 host.update(t, 9000, 9000)
-check(!host.present().some((k) => k.id === 'survivor') && host.walkedOff() === 0 && !host.beastDue(), 'a minute later the survivor sets out inland and the beast is not yet due')
-t += WALK_OFF_S / 2
-host.update(t, 9000, 9000)
-check(host.walkedOff() > 0 && !host.beastDue(), 'he is partway along his walk')
-t += WALK_OFF_S / 2
-host.update(t, 9000, 9000)
-check(host.walkedOff() === null && host.beastDue(), 'once he has walked out of sight the beast is due')
-host.questEvent('beast-resolved', { how: 'fight' })
+{
+  const s = host.survivorPlace()
+  check(s.mode === 'limp' && s.moving && s.speed === LIMP_PACE && s.seat === null, 'a minute later he sets out for the hut at a limping pace')
+  const limpT = host._paths.limp.total / LIMP_PACE
+  const dHut = (p) => Math.hypot(p.x - host.hut.chair.x, p.z - host.hut.chair.z)
+  const d0 = dHut(s)
+  t += limpT / 2
+  host.update(t, 9000, 9000)
+  check(host.survivorPlace().mode === 'limp' && dHut(host.survivorPlace()) < d0 && !host.settled() && !host.beastDue(), 'partway he is nearer the hut and not yet settled')
+  t += limpT / 2 + 1
+  host.update(t, 9000, 9000)
+  const c = host.survivorPlace()
+  check(c.mode === 'chair' && c.seat !== null && dHut(c) < 0.01 && host.settled() && !host.beastDue(), 'at the hut he sits in his chair')
+  check(host.present().some((k) => k.id === 'survivor') && host.speak('survivor', t).options.length > 1, 'he is still a speaker once settled')
+  t += BEAST_AFTER_S
+  host.update(t, 9000, 9000)
+  check(host.beastDue(), 'once he is settled the beast is due')
+  const modes = new Set()
+  for (let k = 0; k < 400; k++) { t += 5; host.update(t, 9000, 9000); modes.add(host.survivorPlace().mode) }
+  check(modes.has('chair') && modes.has('potter'), 'he alternates between sitting in the chair and pottering near the hut')
+  let far = 0
+  for (let k = 0; k < 400; k++) { t += 5; host.update(t, 9000, 9000); const p = host.survivorPlace(); far = Math.max(far, Math.hypot(p.x - host.hut.site.x, p.z - host.hut.site.z)) }
+  check(far < 8, 'pottering keeps him within eight metres of the hut', `farthest ${far.toFixed(1)} m`)
+}
+host.questEvent('beast-resolved', { how: 'retreat' })
 check(!host.beastDue(), 'a resolved beast is no longer due')
 const skipped = build()
 skipped.update(t, world.towns[0].town.x, world.towns[0].town.z)
 check(['survivor', 'pocket', 'starter', 'beast', 'village'].every((b) => b in skipped.quests.main.done), 'a player who skipped the opening scenes has them recorded on reaching the first town')
 
-// The beast's walk, headless.
+// What the survivor says once the Pocket is open: tips, each once, and a road reminder that names no distance.
 {
-  const b = new OpeningBeast(COVE)
-  let engaged = 0
-  b.onEncounter = () => engaged++
+  const ids = (r) => r.options.map((o) => o.id)
+  let r = host.speak('survivor', t)
+  check(TIPS.every((x) => ids(r).includes(`advice:${x.id}`)) && ids(r).includes('road'), 'he offers every tip and the road question')
+  check(/road/.test(r.text) && !/\d/.test(r.text), 'his greeting reminds her of the road and states no distance')
+  r = host.choose('survivor', 'advice:rest', t)
+  check(/bed/.test(r.text), 'asked where to heal, he sends her to the hut\'s beds')
+  check(!ids(host.speak('survivor', t)).includes('advice:rest'), 'a tip he has told drops out of his menu')
+  const roads = [1, 2, 3, 4].map(() => host.choose('survivor', 'road', t).text)
+  check(new Set(roads).size === 3 && roads[3] === roads[2] && roads.every((x) => /town/.test(x) && !/\d|metre|mile|km|league/.test(x)), 'asking the way gives three different reminders, then the last again, none stating a distance')
+  check(TIPS.every((x) => !/\d+ ?(m|km|metres)\b/.test(x.says)), 'no tip states a distance')
+}
+// The trainer's diary on the table.
+{
+  check(host.present().some((k) => k.id === 'diary') && host.speakers.find((k) => k.id === 'diary').body === null, 'the diary is a speaker with no figure')
+  const r = host.speak('diary', t)
+  check(r.options.length === PAGES.length, 'the diary offers every page')
+  const p = host.choose('diary', 'page:rest', t)
+  check(/bed/.test(p.text), 'reading the page on resting tells of the beds')
+  }
+
+// The beast's look, headless.
+{
+  const hut = { site: host.hut.site, door: host.hut.door }
+  const b = new OpeningBeast(hut)
+  const resolved = []
+  b.onResolve = (how) => resolved.push(how)
   const list = () => b.list([]).length
-  const feet = { x: COVE.x + 10, z: COVE.z }
-  b.step(0, false, feet); b.step(1, false, feet)
-  check(list() === 0, 'the beast stays in the trees while the story has not called it')
-  b.step(2, true, feet)
-  check(list() === 1 && b.mode === 'stalk', 'called, with her at the cove, it comes out of the trees')
-  b.step(3, true, { x: COVE.x + 5000, z: COVE.z })
-  check(list() === 0, 'it goes back into the trees when she leaves')
-  b.step(4, true, feet)
-  for (let i = 0; i < 400 && engaged === 0; i++) b.step(5 + i * 0.2, true, feet)
-  check(engaged === 1 && b.mode === 'engaged', 'it walks at her and starts the fight once, at the engage distance', `engaged ${engaged}`)
-  b.step(500, true, feet)
-  check(engaged === 1, 'an engaged beast does not start a second fight')
-  b.resolve()
-  check(list() === 0, 'a resolved beast is gone for good')
-  const mute = new OpeningBeast(COVE)
+  const dHut = (p) => Math.hypot(p.x - hut.site.x, p.z - hut.site.z)
+  const near = { x: hut.site.x + hut.door.nx * 12, z: hut.site.z + hut.door.nz * 12 }
+  const wide = { x: hut.site.x + hut.door.nx * 45, z: hut.site.z + hut.door.nz * 45 }
+  b.step(0, false, near); b.step(1, false, near)
+  check(list() === 0, 'the beast stays hidden while the story has not called it')
+  b.step(2, true, { x: hut.site.x + 500, z: hut.site.z })
+  check(list() === 0, 'called, with her far from the hut, it stays hidden')
+  b.step(3, true, wide)
+  const seen = b.list([])[0]
+  check(list() === 1 && b.mode === 'watch' && seen.state === 'noticed' && dHut(seen) > BEAST.spook, 'with her about the hut it shows at the treeline and watches', `${dHut(seen).toFixed(0)} m`)
+  const behind = (seen.x - hut.site.x) * hut.door.nx + (seen.z - hut.site.z) * hut.door.nz
+  check(behind < 0, 'it watches from behind the hut, not the door side')
+  check(resolved.length === 0, 'while it watches, the beat is not resolved')
+  b.step(4, true, near)
+  check(b.mode === 'leave' && resolved.join() === 'retreat', 'when she comes near it leaves and the beat resolves as a retreat once')
+  for (let i = 0; i < 1000 && b.mode !== 'done'; i++) b.step(5 + i * 0.2, true, near)
+  check(b.mode === 'done' && list() === 0 && resolved.length === 1, 'it walks away into the trees for good')
+  const slow = new OpeningBeast(hut)
+  slow.onResolve = (how) => resolved.push(how)
+  slow.step(0, true, wide); slow.step(1, true, wide)
+  slow.step(2 + BEAST.watchS, true, wide)
+  check(slow.mode === 'leave', 'if she never comes near, it leaves after watching a while')
+  const mute = new OpeningBeast(hut)
   let t2 = false
-  try { for (let i = 0; i < 2000; i++) mute.step(i * 0.2, true, feet) } catch { t2 = true }
-  check(t2, 'a beast with no one listening for its fight throws')
-  check(BEAST.engage < BEAST.wake && BEAST.wake < BEAST.giveUp, 'the beast wakes inside the distance it gives up at')
+  try { mute.step(0, true, wide); mute.step(1 + BEAST.watchS, true, wide) } catch { t2 = true }
+  check(t2, 'a beast with no one listening for its leaving throws')
+  check(!('onEncounter' in b) && BEAST.spook < BEAST.wake && BEAST.wake < BEAST.giveUp, 'it has no fight, and wakes inside the distance it gives up at')
 }
 
 at(world.towns[0].town.x, world.towns[0].town.z)

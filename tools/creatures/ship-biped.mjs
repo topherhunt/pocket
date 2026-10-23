@@ -30,7 +30,12 @@ export const VILLAGERS = [
   'battlemage', 'guard', 'jarlsthane', 'shieldmaiden',
   'child-villager-2',
 ]
-export const BIPEDS = ['abominable-snowman', 'leafkin', ...VILLAGERS]
+// The peoples' picks (tools/concept/peoples-mesh.json): rig-kit meshes, one per people and gender, shipped as one atlas-textured file each. They stay out of avatars.json, which dresses netplay peers in the villagers above.
+export const PEOPLES = [
+  'human-male-a', 'human-female-a', 'mirefolk-male-a', 'mirefolk-female-a', 'bonewardens-male-a', 'bonewardens-female-a',
+  'windsworn-male-a', 'rememberers-female-e', 'leafkin-female-a',
+]
+export const BIPEDS = ['abominable-snowman', 'leafkin', ...VILLAGERS, ...PEOPLES]
 export const GAITS = ['walk', 'run']
 
 export const shipBiped = (id) => shipSkinned(id, { plan: 'human', gaits: GAITS, key: 'biped', generator: 'tools/creatures/ship-biped.mjs' })

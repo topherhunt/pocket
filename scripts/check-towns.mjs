@@ -365,7 +365,7 @@ check(farms.length >= towns.length && inner.length === 0 && farms.every(({ w }) 
   check(cellars.length >= towns.length / 2 && shut.length === 0, `every house sited a cellar fits its stair (${plain.length} of ${cellars.length} roll as houses${shut.length ? `; not in ${shut.slice(0, 4).map((x) => x.index).join(', ')}` : ''})`)
 }
 // Stand-in bodies with the farmer's numbers: gait per asset unit, a 1-unit body.
-const durations = Object.fromEntries(CLIPS.map((c) => [c, c === 'sit' ? 4 : 2]))
+const durations = Object.fromEntries(CLIPS.map((c) => [c, 2]))
 const bodies = TOWNSFOLK.bodies.map(() => ({ heightM: 1.7, height: 1, gait: { walk: 0.632 }, wheelbase: 0.474, sitY: SEAT_M * S / 1.7, durations }))
 const seats = Array.from({ length: 6 }, (_, k) => {
   const x = t.x + Math.cos(k) * 1.7 * S, z = t.z + Math.sin(k) * 1.7 * S

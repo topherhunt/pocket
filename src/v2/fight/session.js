@@ -13,26 +13,38 @@ export const BUTTONS = 12 // two columns of six on the panel
 const FIGHT_ITEMS = POTIONS.filter((p) => (p.use.where === 'fight' || p.use.where === 'both') && (p.use.on === 'creature' || p.use.on === 'wild') && p.use.effects.every((e) => e.k !== 'revive' && e.k !== 'stamina'))
 const ELEMENT_NOTE = (x) => (x > 1 ? ' (strong)' : x < 1 ? ' (weak)' : '')
 
+/** Her six, as the roster a shared fight's start or join event carries: a creature is (id, form, level) with its HP and Respect. `cap` is how many to send out. */
+export function rosterOf(party, playerHp, cap = 3) {
+  return {
+    six: party.six().map((c) => ({ id: c.id, form: c.form, level: c.level, hp: c.hp, respect: c.respect })),
+    out: party.out(cap), freeSlot: party.free > 0, hp: playerHp,
+  }
+}
+
 export class FightSession {
   /**
    * `party` her Party; `enc` the encounter event (pack of { id, form, level }, rewardMul, x, z); `seed` the fight's; `day` the in-world day; `playerHp` her HP now;
-   * `stock` { count(id), take(id) } her potions; `you` her { x, z }; `callbacks` { events(list), hurt(n) }.
+   * `stock` { count(id), take(id) } her potions; `you` her { x, z }; `callbacks` { events(list), hurt(n) }. `shared`, for a fight the relay holds:
+   * { sf, pid, publish(pick), kneel(on), leave() } -- the SharedFight she is in (its fight already has her), her id in it, and the wire; her rounds then land in `landed()`.
    */
-  constructor({ party, enc, seed, day, playerHp, stock, you, callbacks }) {
+  constructor({ party, enc, seed, day, playerHp, stock, you, callbacks, shared = null }) {
     this.party = party
     this.enc = enc
     this.stock = stock
     this.cb = callbacks
+    this.shared = shared
+    this.pid = shared ? shared.pid : 'you'
     party.rotate(day)
-    this.wild = enc.pack.map((p) => fighter(p.id, p.form, p.level))
-    const out = party.out(3)
-    this.fight = startFight({
-      seed,
-      players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0, six: party.six(), out }],
-      wild: this.wild,
-    })
-    this.fight.players.get('you').hp = playerHp
-    this.ff = new FieldFight({ fight: this.fight, pid: 'you', at: you })
+    if (shared) this.fight = shared.sf.fight
+    else {
+      this.fight = startFight({
+        seed,
+        players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0, six: party.six(), out: party.out(3) }],
+        wild: enc.pack.map((p) => fighter(p.id, p.form, p.level)),
+      })
+      this.fight.players.get('you').hp = playerHp
+    }
+    this.ff = new FieldFight({ fight: this.fight, pid: this.pid, at: you, resolve: shared ? (pid, pick) => shared.publish(pick) : null })
     this.stance = 'noble'
     this.mode = 'root' // root | target | swap | item | itemTarget | kneel | chase | over | done
     this.cursor = 0
@@ -40,6 +52,11 @@ export class FightSession {
     this.pending = null
     this.notes = ['A fight begins.']
     this.result = null
+  }
+
+  /** Every wild creature the fight has held, drawn in or not. */
+  get wild() {
+    return [...this.fight.creatures.values()].filter((c) => c.side === 'wild')
   }
 
   get phase() {
@@ -57,7 +74,7 @@ export class FightSession {
   }
 
   #menu() {
-    return menu(this.fight, 'you')
+    return menu(this.fight, this.pid)
   }
 
   #note(text) {
@@ -79,14 +96,14 @@ export class FightSession {
       case 'spent': return `${n(e.id)} is spent`
       case 'fled': return `${n(e.id)} runs off`
       case 'feared': return `${n(e.id)} is too frightened to fight`
-      case 'tamed': return `${n(e.id)} joins you (${Math.round(e.chance * 100)}%)`
-      case 'tame-failed': return `${n(e.id)} breaks away and strikes you`
-      case 'tame-refused': return 'Your Pocket has no free slot'
-      case 'tame-missed': return 'It slipped away'
-      case 'hit-player': return `${n(e.id)} strikes you: ${e.damage}`
+      case 'tamed': return e.player === this.pid ? `${n(e.id)} joins you (${Math.round(e.chance * 100)}%)` : `${n(e.id)} is tamed by another`
+      case 'tame-failed': return e.player === this.pid ? `${n(e.id)} breaks away and strikes you` : `${n(e.id)} breaks away from another`
+      case 'tame-refused': return e.player === this.pid ? 'Your Pocket has no free slot' : null
+      case 'tame-missed': return e.player === this.pid ? 'It slipped away' : null
+      case 'hit-player': return e.player === this.pid ? `${n(e.id)} strikes you: ${e.damage}` : `${n(e.id)} strikes another: ${e.damage}`
       case 'hit-you': return `${n(e.id)} catches you: ${e.damage}`
-      case 'blackout': return 'You black out'
-      case 'player-fled': return 'You run'
+      case 'blackout': return e.player === this.pid ? 'You black out' : 'Another blacks out'
+      case 'player-fled': return e.player === this.pid ? 'You run' : 'Another runs'
       case 'escaped': return `${n(e.id)} loses you`
       case 'over': return e.winner === 'players' ? 'The fight is won' : 'The fight is lost'
       default: return null
@@ -94,12 +111,12 @@ export class FightSession {
   }
 
   #take(events) {
-    const you = this.fight.players.get('you')
+    const you = this.fight.players.get(this.pid)
     for (const e of events) {
       const s = this.#say(e)
       if (s !== null) this.#note(s)
       if (e.type === 'hit-you') you.hp = Math.max(0, you.hp - e.damage)
-      if (e.type === 'hit-player' || e.type === 'hit-you') this.cb.hurt(e.damage)
+      if ((e.type === 'hit-player' && e.player === this.pid) || e.type === 'hit-you') this.cb.hurt(e.damage)
     }
     this.cb.events(events)
   }
@@ -107,28 +124,44 @@ export class FightSession {
   /** She left the place (a door, a cave, the Fold): the fight ends as a flight, whatever the phase. */
   retreat() {
     if (this.mode === 'over' || this.mode === 'done') return
-    this.fight.players.get('you').fled = true
+    if (this.shared) this.shared.leave()
+    else this.fight.players.get(this.pid).fled = true
     this.ff.phase = 'over'
-    this.#over()
+    this.#over(this.shared !== null)
     this.mode = 'done'
+  }
+
+  /**
+   * A shared fight's events reached this client: her creatures' news in the notes, and if a round resolved (or she is out of it) the wrist
+   * comes back. `resolved` is SharedFight.apply's.
+   */
+  landed(events, resolved) {
+    this.#take(events)
+    if (this.mode === 'over' || this.mode === 'done') return
+    if (!resolved && this.fight.players.get(this.pid).present) return
+    this.ff.landed(events)
+    this.#sync()
   }
 
   /** Mode follows the field fight's phase after anything that can end a round. */
   #sync() {
     const p = this.ff.phase
     if (p === 'over') return this.#over()
-    this.mode = p === 'kneel' ? 'kneel' : p === 'chase' ? 'chase' : 'root'
+    const was = this.mode
+    this.mode = p === 'kneel' ? 'kneel' : p === 'chase' ? 'chase' : p === 'wait' ? 'wait' : 'root'
+    if (this.shared && (was === 'kneel') !== (this.mode === 'kneel') && this.mode !== 'wait') this.shared.kneel(this.mode === 'kneel')
     this.cursor = 0
     this.actions = {}
     this.pending = null
   }
 
-  #over() {
-    const res = this.ff.result()
-    const settled = this.party.settle(this.fight, res, this.wild)
+  // `fled` says she left a shared fight that goes on without her: it is a flight, whatever combat.js has her down as yet.
+  #over(fled = false) {
+    const res = { ...this.ff.result(), ...(fled ? { fled: true } : {}) }
+    const settled = this.party.settle(this.fight, res, this.wild, this.pid)
     const won = res.winner === 'players' && !res.fled
     const coins = won ? Math.round(COIN_PER_WIN * this.enc.rewardMul) : 0
-    this.result = { ...res, ...settled, coins, hp: this.fight.players.get('you').hp, stance: this.fight.players.get('you').stance }
+    this.result = { ...res, ...settled, coins, hp: this.fight.players.get(this.pid).hp, stance: this.fight.players.get(this.pid).stance }
     if (settled.tamed !== null) this.#note(`${this.party.get(settled.tamed).form} is yours`)
     for (const l of settled.levels) this.#note(`${this.party.get(l.id).form} reaches level ${l.to}`)
     if (coins > 0) this.#note(`${coins} coin`)
@@ -163,14 +196,15 @@ export class FightSession {
     const lines = []
     for (const c of f.creatures.values()) {
       if (!c.out) continue
-      const r = c.side === 'wild' ? f.wildRespect.get(c.id).get('you') : c.respect
+      const r = c.side === 'wild' ? f.wildRespect.get(c.id).get(this.pid) : c.respect
       lines.push({ text: `${c.form}  L${c.level}   ${c.hp}/${c.maxHp}   R ${Math.round(r)}`, frac: c.hp / c.maxHp, side: c.side === 'wild' ? 'wild' : 'own' })
     }
-    const you = f.players.get('you')
+    const you = f.players.get(this.pid)
     const base = { lines, notes: [...this.notes], hp: you.hp }
     if (this.mode === 'over') return { ...base, title: this.result.fled ? 'You got away' : this.result.winner === 'players' ? 'Won' : 'Lost', buttons: [{ id: 'done', label: 'Continue', detail: '', enabled: true }] }
     if (this.mode === 'kneel') return { ...base, title: 'Taming', notes: [`Walk up to the ${this.name(this.ff.target)} and kneel`], buttons: [{ id: 'cancel', label: 'Not yet', detail: '', enabled: true }] }
     if (this.mode === 'chase') return { ...base, title: 'Run', buttons: [] }
+    if (this.mode === 'wait') return { ...base, title: 'Waiting', notes: [...this.notes, 'The others are choosing'], buttons: [] }
     return { ...base, ...this.#picking() }
   }
 
@@ -206,7 +240,7 @@ export class FightSession {
 
   #bench() {
     const spoken = new Set(Object.values(this.actions).filter((a) => a.kind === 'swap').map((a) => a.in))
-    return [...this.fight.creatures.values()].filter((c) => c.owner === 'you' && !c.out && !c.gone && c.hp >= 1 && !spoken.has(c.id)).map((c) => c.id)
+    return [...this.fight.creatures.values()].filter((c) => c.owner === this.pid && !c.out && !c.gone && c.hp >= 1 && !spoken.has(c.id)).map((c) => c.id)
   }
 
   /** A button of `view()` pressed. Throws on an id the view did not offer. */

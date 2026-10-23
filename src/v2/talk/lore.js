@@ -31,6 +31,13 @@ const BASE_TOPICS = {
 
 export const TOPICS = { ...BASE_TOPICS, ...POCKET.topics }
 
+// Legends and hints may be told false, but only framed as hearsay and still about the real thing. Every other topic (shops and prices, the trades, the game's rules, what lives where, the peoples) is plain fact and never told false (_notes/conversation-and-quests.md).
+const HEARSAY = new Set(['striders', 'dragons', 'snowlands', 'yetis', 'leafkin', 'caves', 'labyrinths', 'gems', 'mushrooms', 'curses', 'flares', 'eating', 'ores'])
+export const isHearsay = (topic) => {
+  if (TOPICS[topic] === undefined) throw new Error(`lore: no topic ${topic}`)
+  return HEARSAY.has(topic)
+}
+
 /** The topics she may ask about before anyone has mentioned any. */
 export const OPEN_TOPICS = Object.keys(TOPICS).filter((k) => !TOPICS[k].gated)
 

@@ -1,6 +1,7 @@
 // The island's nonhuman settlements (design/pocket/peoples/dwellings.md): where each people lives, sited deterministically from the terrain. Three-free.
 
 import { WORLD_HALF } from '../config.js'
+import { HUT } from './hut.js'
 
 // Per people: the biomes it lives in with how many sites each, the footprint disc `r` (under 32 so nearWay's grid can see it), the least `coast` m inland, `spacing` m between its own sites, `cull` the draw range, and `pick` the terrain test. A people's site is its dwellings' whole layout, drawn by render/dwellings from the site's seed. A `hidden` people's site draws nothing: it is a glade entered through a hollow boulder pinned to its centre (`hiddenSites`, Rocks `pins`).
 export const SETTLEMENTS = {
@@ -15,8 +16,8 @@ export const SETTLEMENTS = {
 export const HERMIT = { r: 9, cull: 300, hidden: false }
 const HERMIT_OUT = 13
 
-/** The footprint spec of site `s`: the hermit's or its people's. */
-export const specOf = (s) => (s.people === 'hermit' ? HERMIT : SETTLEMENTS[s.people])
+/** The footprint spec of site `s`: the hermit's, the opening hut's or its people's. */
+export const specOf = (s) => (s.people === 'hermit' ? HERMIT : s.people === 'hut' ? HUT : SETTLEMENTS[s.people])
 
 const GRID = 32
 const TAU = 2 * Math.PI

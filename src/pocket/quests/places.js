@@ -1,9 +1,11 @@
-// The scripted speakers at the places of the main line (design/pocket/quests/engine.md, Client triggers): the survivor on the shore, one at each nonhuman settlement and the hermit at his hearth. `open` is what a speaker says on being hailed, `choose` what an option does. Each returns `{ text, options, events, trust, take, flags, night }`: the main-line events to record, trust acts to log (`people` names whose nearest settlement hears it), items to take from the purse, flags to set and whether the night passes. Pure; PocketHost applies it.
+// The scripted speakers at the places of the main line (design/pocket/quests/engine.md, Client triggers): the survivor (survivor.js), the hut's diary (diary.js), one at each nonhuman settlement and the hermit at his hearth. `open` is what a speaker says on being hailed, `choose` what an option does. Each returns `{ text, options, events, trust, take, flags, night }`: the main-line events to record, trust acts to log (`people` names whose nearest settlement hears it), items to take from the purse, flags to set and whether the night passes. Pure; PocketHost applies it.
 
 import { PHRASEBOOKS, TIERS } from '../language.js'
 import { band } from '../trust.js'
 import { TRADES } from '../items/loot.js'
 import { PIECE_TIER } from './main.js'
+import { openSurvivor, chooseSurvivor } from './survivor.js'
+import { openDiary, chooseDiary } from './diary.js'
 
 /** What each people accepts as a gift. */
 export const GIFTS = { leafkin: TRADES.leafkin.wants, windsworn: ['juniper-berry'], mirefolk: ['pitcher-nectar'], bonewardens: TRADES.bonewardens.wants, rememberers: ['frostbell'] }
@@ -190,45 +192,16 @@ function chooseHermit(st, id) {
   }
 }
 
-const SURVIVOR_TOLD = 'Another survivor drags a crate up the shingle, soaked and short with you. "The ship is done for. There is a village along this coast, there always is. The one under the sailcloth did not make it. Corin, he said his name was. An islander, always talking about going home."'
-const SURVIVOR_OFFER = '"Here is his Pocket, still on its cord. You will need what is in it. I think I see a path up the shore. I am going to find somewhere safe to rest and eat. Will you come with me?"'
-const SURVIVOR_ANSWER = { come: '"Good. Keep close."', stay: '"Suit yourself. The wreck is yours to pick over. I will be on the shore path."' }
-
-function openSurvivor(st) {
-  const f = st.main.facts
-  if (!f.survivor) {
-    const r = reply(`${SURVIVOR_TOLD} ${SURVIVOR_OFFER}`, [{ id: 'answer:come', label: 'Come with you' }, { id: 'answer:stay', label: 'Stay a while' }])
-    r.events.push({ type: 'survivor-met' })
-    return r
-  }
-  if (f.answer === null) return reply(SURVIVOR_OFFER, [{ id: 'answer:come', label: 'Come with you' }, { id: 'answer:stay', label: 'Stay a while' }])
-  if (!f.opened) return reply('"Open it. Whatever is in there was his, and it is yours now."', [{ id: 'open', label: 'Open the Pocket' }])
-  return reply(`"It did not choose you. Give it time." ${SURVIVOR_ANSWER[f.answer]}`)
-}
-
-function chooseSurvivor(st, id) {
-  const r = reply('', [])
-  const [kind, arg] = id.split(':')
-  if (kind === 'answer') {
-    if (!(arg in SURVIVOR_ANSWER)) throw new Error(`places: the survivor has no answer ${arg}`)
-    r.events.push({ type: 'pocket-answered', choice: arg })
-    r.text = `${SURVIVOR_ANSWER[arg]} They press the Pocket into your hand.`
-    r.options = [{ id: 'open', label: 'Open the Pocket' }]
-  } else if (kind === 'open') {
-    r.events.push({ type: 'pocket-opened' })
-    r.text = 'The seal gives. Your creature steps out, looks at you, and goes past you to the sailcloth. It lies down there and will not come further than halfway when called.'
-  } else throw new Error(`places: the survivor has no option ${id}`)
-  return r
-}
-
 /** What speaker `spk` (`{ id, kind, people, name }`) says when hailed, at state `st` (`{ main, standing, held, flags, tier(people) }`). */
 export function open(spk, st) {
   if (spk.kind === 'survivor') return openSurvivor(st)
+  if (spk.kind === 'diary') return openDiary()
   return spk.kind === 'hermit' ? openHermit(st) : openPeople(spk, st)
 }
 
 /** Option `id` of `spk`: its effects, and its text with the options that follow (`open` again afterwards if `options` is empty and the host wants the menu). */
 export function choose(spk, st, id) {
   if (spk.kind === 'survivor') return chooseSurvivor(st, id)
+  if (spk.kind === 'diary') return chooseDiary(id)
   return spk.kind === 'hermit' ? chooseHermit(st, id) : choosePeople(spk, st, id)
 }

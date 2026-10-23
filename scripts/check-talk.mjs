@@ -12,7 +12,7 @@ import { RELIEF_SHIPPED } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
 import { planTownsAndRoads } from '../src/v2/layers/world-plan.js'
 import { TRAITS, VOICE, castMinds, villageMinds } from '../src/v2/talk/mind.js'
-import { LORE, TOPICS, TRUST } from '../src/v2/talk/lore.js'
+import { LORE, TOPICS, TRUST, isHearsay } from '../src/v2/talk/lore.js'
 import { DialogGrid } from '../src/v2/talk/grid.js'
 import { Chat, CHAT, EXCHANGES, chatterStep } from '../src/v2/talk/chat.js'
 import { LinePicker, leafkinTier, LEAFKIN_ATOM } from '../src/v2/talk/lines.js'
@@ -91,37 +91,60 @@ const travFar = world.towns.find((t) => t.index !== trav.town && dist(fire(t), f
 if (travFar) check(new Conversation(as(trav, STRAIGHT), ctxAt(fire(world.townOf(trav)))).say(`where:town:${travFar.index}`).claim !== null, 'a traveller knows a town down the road')
 console.log(`       a boastful child on the same far town: "${boaster.text}"`)
 
-// --- liars hold steady, muddles drift ---
+// --- basic facts are never false, whoever tells them ---
+const HEARSAY_FRAME = /^(They say|I heard|The story goes|Folk say) /
 const t0 = world.towns[0]
-const liar = as(t0.minds.find((m) => m.cls !== 'child'), { honesty: 0, accuracy: 1, wariness: 0, boast: 0 })
+const liar = as(t0.minds.find((m) => m.cls !== 'child'), { honesty: 0, accuracy: 0, wariness: 0, boast: 1 })
 const target = t0.minds.find((m) => m.id !== liar.id && !liar.household.includes(m.index))
-// With no motive a liar still lies sometimes; find a fact this one lies about.
-let lied = null
-for (const p of t0.minds) {
-  if (p.id === liar.id || liar.household.includes(p.index)) continue
-  const a = new Conversation(liar, ctxAt(fire(t0))).say(`where:person:${p.id}`)
-  if (a.claim !== null && dist(a.claim, world.placeOf(p)) > SPEAK.same) { lied = p; break }
+const hearsaySay = (m, topic) => new Conversation(m, ctxAt(fire(t0))).say(topic)
+const falsePlaces = []
+for (const speaker of [liar, as(liar, { honesty: 1, accuracy: 1, boast: 0 }), as(liar, { honesty: 0, accuracy: 0, boast: 0 })]) {
+  for (const p of t0.minds) {
+    const a = hearsaySay(speaker, `where:person:${p.id}`)
+    if (a.claim !== null && dist(a.claim, world.placeOf(p)) > SPEAK.same) falsePlaces.push(a.text)
+  }
+  for (const t of world.towns) {
+    const a = hearsaySay(speaker, `where:town:${t.index}`)
+    if (a.claim !== null && dist(a.claim, { x: t.town.x, z: t.town.z }) > SPEAK.same) falsePlaces.push(a.text)
+  }
 }
-if (lied === null) {
-  // Unlikely at idleLie 0.12 over a town; report rather than pass.
-  check(false, 'a dishonest townsperson lies about someone in town')
-} else {
-  const c1 = new Conversation(liar, ctxAt(fire(t0)))
-  const a1 = c1.say(`where:person:${lied.id}`), a2 = c1.say(`where:person:${lied.id}`)
-  const peer = new Conversation(liar, ctxAt(fire(t0))).say(`where:person:${lied.id}`)
-  check(dist(a1.claim, a2.claim) < 0.01 && dist(a1.claim, peer.claim) < 0.01, 'a lie holds steady when asked twice, and a second client hears the same lie', a1.text)
-  check(/^Like I said/.test(a2.text), 'asked again, they say "like I said"', a2.text)
-}
-const spacey = as(liar, { honesty: 1, accuracy: 0 })
-const cs = new Conversation(spacey, ctxAt(fire(t0)))
-const steady = new Set(Array.from({ length: 12 }, () => cs.say(`where:person:${target.id}`).claim).map((c) => `${c.x.toFixed(1)},${c.z.toFixed(1)}`))
-check(steady.size === 1, 'a spacey grown townsperson still points the same way at a neighbour every time', `${steady.size} distinct`)
+check(falsePlaces.length === 0, 'a dishonest, spacey, boastful person never points at the wrong house or the wrong town', falsePlaces[0])
+const c1 = new Conversation(liar, ctxAt(fire(t0)))
+const a1 = c1.say(`where:person:${target.id}`), a2 = c1.say(`where:person:${target.id}`)
+check(a1.claim !== null && dist(a1.claim, a2.claim) < 0.01 && /^Like I said/.test(a2.text), 'asked again, they give the same place and say "like I said"', a2.text)
 const nextTown = world.nearestTown(t0.town.x, t0.town.z, t0.index).index
-const drifts = Array.from({ length: 12 }, () => cs.say(`where:town:${nextTown}`))
-const drift = new Set(drifts.map((l) => `${l.claim.x.toFixed(1)},${l.claim.z.toFixed(1)}`))
-check(drift.size >= 2, 'a spacey townsperson asked the way to the next town twelve times gives drifting answers', `${drift.size} distinct`)
-const moved = drifts.find((l, i) => i > 0 && dist(l.claim, drifts[i - 1].claim) > 8)
-check(moved !== undefined && /^Or no, wait\./.test(moved.text), 'an answer that moved owns up to it', moved && moved.text)
+const drift = new Set(Array.from({ length: 12 }, () => c1.say(`where:town:${nextTown}`)).map((l) => (l.claim === null ? 'none' : `${l.claim.x.toFixed(1)},${l.claim.z.toFixed(1)}`)))
+check(drift.size === 1, 'asked the way to the next town twelve times, a spacey person never wavers', `${drift.size} distinct`)
+
+// Where am I: every town names itself, at every trust level, to its own folk, sourpusses and visitors alike.
+const trusts = { cold: (ctx, id) => { for (let i = 0; i < 6; i++) ctx.rapport.catchLie(id) }, stranger: () => {}, warm: (ctx, id) => ctx.rapport.owe(id, 1) }
+const wrongTown = []
+let askedHere = 0
+for (const t of world.towns) {
+  const sour = t.minds.find((m) => m.sour)
+  const local = t.minds.find((m) => m.cls !== 'child')
+  const other = world.towns.find((o) => o.index !== t.index)
+  const visitor = other.minds.find((m) => m.cls === 'travel') ?? other.minds[0]
+  for (const [who, m] of [['local', local], ['sourpuss', sour], ['visitor', visitor]]) {
+    if (m === undefined) continue
+    for (const [level, set] of Object.entries(trusts)) {
+      for (const traits of [{ honesty: 0, accuracy: 0, wariness: 1, boast: 1 }, { honesty: 1, accuracy: 1, wariness: 0, boast: 0 }]) {
+        for (const topic of ['where:here', 'talk:town']) {
+          const ctx = ctxAt(fire(t))
+          set(ctx, m.id)
+          const line = new Conversation(as(m, traits), ctx).say(topic)
+          askedHere++
+          if (!line.text.startsWith(`This is ${t.name}.`)) wrongTown.push(`${t.name} ${who}/${level}/${topic}: ${line.text}`)
+        }
+      }
+    }
+  }
+}
+check(askedHere > 0 && wrongTown.length === 0, 'asked where she is or about this town, anyone in any town names that town, at every trust level, even a visitor from another town', `${askedHere} asks; ${wrongTown[0]}`)
+const farOut = { x: t0.town.x + 5000, z: t0.town.z + 5000 }
+const wildLine = new Conversation(t0.minds.find((m) => m.cls !== 'child'), ctxAt(farOut)).say('where:here')
+const wildNear = world.nearestTown(farOut.x, farOut.z)
+check(/^Wild country/.test(wildLine.text) && wildLine.text.includes(wildNear.name), 'asked where she is out in the wild, they say so and name the nearest town', wildLine.text)
 
 // --- wariness and standing ---
 const wary = as(all.find((m) => m.household.length > 0 && m.cls !== 'child'), { wariness: 1, honesty: 1, accuracy: 1, greed: 0 })
@@ -153,7 +176,7 @@ check(hiding.every((q) => q.where.building !== world.person(q.child).home && q.c
 const road = qs.filter((q) => q.where.variant === 'road')
 check(road.every((q) => q.where.toward !== q.town), 'a child gone by road went toward another town')
 
-// The quest played: the parent pleads, a witness points true, a coverer lies or, trusted and honest, admits.
+// The quest played: the parent pleads, a witness points true, a coverer refuses a stranger and, trusted, admits.
 const q = hiding[0] ?? qs[0]
 const qt = world.towns[q.town]
 const qctx = ctxAt(fire(qt))
@@ -186,12 +209,12 @@ const lastOff = offTopic[offTopic.length - 1]
 check(/^Any word of/.test(hello.text) && !worried.ended && lastOff.moment === 'missing.worry' && lastOff.text.includes(world.person(q.child).name) && worried.ask(`ask:person:${q.child}`).moment === 'missing.worry', 'a worried parent asks after the child, never dismisses her, and steers ten idle questions back to the search', `${hello.text} ... ${lastOff.text}`)
 if (q.covers.length > 0) {
   const cv = world.person(q.covers[0])
-  const lie = new Conversation(as(cv, { honesty: 0, wariness: 0, accuracy: 1 }), ctxAt(fire(qt))).say(`ask:person:${q.child}`)
-  check(lie.claim !== null && dist(lie.claim, q.where) > SPEAK.same, 'a dishonest coverer sends her somewhere else', lie.text)
+  const hush = new Conversation(as(cv, { honesty: 0, wariness: 0, accuracy: 1 }), ctxAt(fire(qt))).say(`ask:person:${q.child}`)
+  check(hush.claim === null && hush.moment === 'refuse.wary' && !/safe/.test(hush.text), 'a coverer a stranger asks refuses rather than send her somewhere else', hush.text)
   const tctx = ctxAt(fire(qt))
   tctx.rapport.owe(cv.id, 1)
   const truth = new Conversation(as(cv, { honesty: 1, wariness: 0.5 }), tctx).say(`ask:person:${q.child}`)
-  check(truth.claim === q.where && /safe/.test(truth.text), 'an honest coverer who trusts her admits the child is safe with them', truth.text)
+  check(/safe/.test(truth.text), 'a coverer who trusts her admits the child is safe with them', truth.text)
   // Telling a coverer a lie about where the child is: they know better.
   const fake = world.buildingPlace(qt, world.person(q.parent).home)
   const told = new Conversation(cv, ctxAt(fire(qt))).tell({ kind: 'where', about: q.child, ...fake })
@@ -270,10 +293,10 @@ const dunnos = folk.map((m) => asked(m, 'leafkin', { ...STRAIGHT, boast: 0 })).f
 check(dunnos.length > 0 && dunnos.every((l) => l.moment === 'answer.unknown'), 'someone who does not know and will not boast shrugs it off', dunnos[0]?.text)
 const tales = new Set(LORE.leafkin.flatMap((x) => x.tales))
 const boasts = folk.map((m) => asked(m, 'leafkin', { boast: 1 })).filter((l) => l.how?.boast && tales.has(l.claim))
-check(boasts.length > 0 && boasts.every((l) => l.moment === 'answer.boast'), 'a boaster who does not know tells a tall tale instead', boasts[0]?.text)
-const lies = new Set(Object.values(LORE).flatMap((fs) => fs.flatMap((x) => x.lies)))
+check(boasts.length > 0 && boasts.every((l) => l.moment === 'answer.boast' && HEARSAY_FRAME.test(l.text)), 'a boaster who does not know passes on a tall tale, framed as hearsay', boasts[0]?.text)
+const lies = new Set(Object.keys(LORE).filter(isHearsay).flatMap((t) => LORE[t].flatMap((x) => x.lies)))
 const liars = all.flatMap((m) => Object.keys(LORE).map((t) => asked(m, t, { honesty: 0, accuracy: 1, boast: 0, wariness: 0 }))).filter((l) => lies.has(l.claim))
-check(liars.length > 0, 'a dishonest person sometimes spreads misinformation', liars[0]?.text)
+check(liars.length > 0 && liars.every((l) => HEARSAY_FRAME.test(l.text)), 'a dishonest person sometimes spreads misinformation, always framed as hearsay', liars[0]?.text)
 const kctx = ctxAt(fire(t0))
 check(!new Conversation(t0.minds[0], kctx).menu().some((c) => c.topic === 'lore:gems'), 'gems have no button until someone mentions them')
 const gemTeller = all.map((m) => {

@@ -1,0 +1,160 @@
+// A wild fight several clients hold at once, design/pocket/systems/netplay.md, Over the wire: the relay's ordered events
+// (start, join, picks, kneel, lock, leave, drop, end) in, one deterministic fight out. Every client applies the same
+// events in the same order, so every client's combat.js log is the same. Pure; scripts/check-fight-net.mjs drives it.
+
+import { addPlayer, dropPlayer, resolveRound, startFight } from './combat.js'
+import { DRAW_M, KNEEL_S, PER_SIDE, ROUND_S, drawIn, lockRound } from './netplay.js'
+import { fighter } from './stats.js'
+
+export const pidOf = (n) => `p${n}`
+// A creature's id inside a shared fight: two players' sixes both have an m1.
+export const fightId = (pid, id) => `${pid}/${id}`
+export const localId = (pid, id) => (id.startsWith(`${pid}/`) ? id.slice(pid.length + 1) : id)
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+
+// A roster is { six: [{ id, form, level, hp, respect }], out: [id], freeSlot, hp }: all a fighter is beyond (form, level).
+function playerOf(pid, r) {
+  const six = r.six.map((c) => fighter(fightId(pid, c.id), c.form, c.level, { hp: c.hp, respect: c.respect }))
+  return { id: pid, side: 'A', stance: 'noble', freeSlot: r.freeSlot, six, out: r.out.map((id) => fightId(pid, id)) }
+}
+
+const wildOf = (w) => fighter(w.id, w.form, w.level)
+
+export class SharedFight {
+  /** `ev` is the relay's start event: { fight, n, seed, at, wild: [{ id, form, level, x, z }], roster }. */
+  constructor(ev) {
+    this.id = ev.fight
+    this.host = ev.n
+    this.at = { x: ev.at.x, z: ev.at.z }
+    this.members = new Map() // client n -> pid
+    this.wild = new Map(ev.wild.map((w) => [w.id, w])) // everything wild that has been in it, where it stood
+    this.picks = new Map() // pid -> the round's pick
+    this.kneeling = new Set() // client n
+    this.waited = 0
+    this.closed = false
+    const pid = pidOf(ev.n)
+    this.fight = startFight({ seed: ev.seed, players: [playerOf(pid, ev.roster)], wild: ev.wild.map(wildOf) })
+    this.fight.players.get(pid).hp = ev.roster.hp
+    this.members.set(ev.n, pid)
+  }
+
+  /** The round now collecting picks. */
+  get round() {
+    return this.fight.round + 1
+  }
+
+  /** Client numbers of the players still in the fight. */
+  get present() {
+    return [...this.members].filter(([, pid]) => this.fight.players.get(pid).present).map(([n]) => n)
+  }
+
+  get over() {
+    return this.fight.over
+  }
+
+  /** Seconds pass: a round with a pick in it is running down its clock. */
+  tick(dt) {
+    if (this.picks.size > 0) this.waited += dt
+  }
+
+  /** The round to lock if the clock says so, else null. The authority sends the lock (netplay.js authority). */
+  due() {
+    if (this.fight.over || this.present.length < 2 || this.picks.size === 0) return null
+    const missing = this.present.filter((n) => !this.picks.has(this.members.get(n)))
+    if (missing.length === 0) return null
+    const kneeling = missing.some((n) => this.kneeling.has(n))
+    return this.waited >= (kneeling ? KNEEL_S : ROUND_S) ? this.round : null
+  }
+
+  /** One relay event, in order. Returns { events, resolved }: what combat.js said, and whether a round resolved. */
+  apply(ev) {
+    const none = { events: [], resolved: false }
+    if (ev.kind === 'end') { this.closed = true; return none }
+    if (ev.kind === 'join') {
+      if (this.members.size >= PER_SIDE) throw new Error(`SharedFight: ${ev.n} joins a full fight`)
+      const pid = pidOf(ev.n)
+      addPlayer(this.fight, playerOf(pid, ev.roster), ev.wild.map(wildOf))
+      this.fight.players.get(pid).hp = ev.roster.hp
+      for (const w of ev.wild) this.wild.set(w.id, w)
+      this.members.set(ev.n, pid)
+      return none
+    }
+    const pid = this.members.get(ev.n)
+    if (pid === undefined) throw new Error(`SharedFight: ${ev.kind} from ${ev.n}, who isn't in ${this.id}`)
+    if (ev.kind === 'kneel') { this.kneeling.add(ev.n); return none }
+    if (ev.kind === 'unkneel') { this.kneeling.delete(ev.n); return none }
+    if (this.fight.over) return none
+    if (ev.kind === 'picks') {
+      if (ev.round !== this.round || !this.fight.players.get(pid).present) return none
+      this.picks.set(pid, ev.pick)
+      this.kneeling.delete(ev.n)
+      return this.#settle(false, [])
+    }
+    if (ev.kind === 'lock') return ev.round === this.round ? this.#settle(true, []) : none
+    if (ev.kind === 'leave' || ev.kind === 'drop') {
+      const gone = dropPlayer(this.fight, pid)
+      this.picks.delete(pid)
+      this.kneeling.delete(ev.n)
+      return this.fight.over ? { events: gone, resolved: false } : this.#settle(false, gone)
+    }
+    throw new Error(`SharedFight: no event ${ev.kind}`)
+  }
+
+  // `pick` with a Hold for every creature of `pid` it leaves unordered: a short pick must not stop every client's fight.
+  #hold(pid, pick = { actions: {} }) {
+    const actions = { ...pick.actions }
+    for (const c of this.fight.creatures.values()) if (c.owner === pid && c.out && !(c.id in actions)) actions[c.id] = { kind: 'hold' }
+    // A flee the rules forbid (a rooted creature) is a Run that does not happen, not an error on every client.
+    const rooted = [...this.fight.creatures.values()].some((c) => c.owner === pid && c.out && c.status.root)
+    return { ...pick, flee: pick.flee && !rooted, actions }
+  }
+
+  // A pick combat.js refuses (an unowned creature, an unaffordable move) must not stop every client's fight: each is tried alone on a copy, and one that throws becomes a Hold.
+  #sane(picks) {
+    const holds = new Map([...picks.keys()].map((pid) => [pid, this.#hold(pid)]))
+    return new Map([...picks].map(([pid, pk]) => {
+      try { resolveRound(structuredClone(this.fight), new Map([...holds, [pid, pk]])) } catch { return [pid, holds.get(pid)] }
+      return [pid, pk]
+    }))
+  }
+
+  // Resolves the round if every present player has picked (or `force`, the clock having run out: the late Hold).
+  #settle(force, before) {
+    const present = [...this.members.values()].filter((pid) => this.fight.players.get(pid).present)
+    const locked = lockRound(present, this.picks, force ? ROUND_S : 0)
+    if (locked === null) return { events: before, resolved: false }
+    const picks = this.#sane(new Map([...locked].map(([pid, pk]) => [pid, this.#hold(pid, pk === 'hold' ? undefined : pk)])))
+    this.picks.clear()
+    this.kneeling.clear()
+    this.waited = 0
+    return { events: [...before, ...resolveRound(this.fight, picks)], resolved: true }
+  }
+
+  /**
+   * What a client that has only just got the area loaded draws of the fight as it stands now: the wild creatures still in it where the fight
+   * held them, the ones it has already lost (the world must not show them alive), and the players' creatures out.
+   */
+  scene() {
+    const all = [...this.fight.creatures.values()]
+    return {
+      standing: all.filter((c) => c.side === 'wild' && c.out).map((c) => ({ id: c.id, ...this.wild.get(c.id) })),
+      gone: all.filter((c) => c.side === 'wild' && !c.out && c.gone).map((c) => c.id),
+      players: all.filter((c) => c.owner !== null && c.out),
+    }
+  }
+
+  /** How many creatures a joiner may send out: together no more than the wild ones, and at least one (netplay.md, The players' side). */
+  outFor(wantOut) {
+    const wild = [...this.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).length
+    const others = [...this.fight.creatures.values()].filter((c) => c.owner !== null && c.out).length
+    return Math.max(1, Math.min(wantOut, wild - others))
+  }
+
+  /** The wild creatures a joiner draws in from `candidates` ({ id, form, level, x, z }): within DRAW_M of the fight, any family, nearest first (netplay.md, Ganging up). */
+  drawnIn(candidates) {
+    const standing = [...this.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).length
+    const near = candidates.filter((c) => !this.fight.creatures.has(c.id) && dist(c, this.at) <= DRAW_M).sort((a, b) => dist(a, this.at) - dist(b, this.at))
+    return near.slice(0, drawIn(this.present.length + 1, standing, near.length))
+  }
+}

@@ -503,8 +503,10 @@ export const LAYER = {
   FLORA_WELLBARREL_0: 157, FLORA_WELLBARREL_1: 158, FLORA_WELLBARREL_2: 159, FLORA_WELLBARREL_3: 160,
   FLORA_STONECUP_0: 161, FLORA_STONECUP_1: 162,
   FLORA_SNOWCANDLE_0: 163, FLORA_SNOWCANDLE_1: 164, FLORA_SNOWCANDLE_2: 165, FLORA_SNOWCANDLE_3: 166,
+  // The jungle's ground flora, painted in code by tools/trees/flora-ground.mjs.
+  FLORA_TRUMPETBLOOM: 167, FLORA_FLAMEBRACT: 168, FLORA_FIDDLECROWN: 169, FLORA_STRIPELEAF: 170, FLORA_PADLILY: 171,
 }
-export const LAYER_COUNT = 167
+export const LAYER_COUNT = 172
 
 /**
  * Per flora species (tools/trees/flora-species.js), the shared layer of each of its local texLayers, in
@@ -528,6 +530,11 @@ export const FLORA_LAYERS = {
   'wellbarrel-1': [LAYER.FLORA_WELLBARREL_0, LAYER.FLORA_WELLBARREL_1, LAYER.FLORA_WELLBARREL_2, LAYER.FLORA_WELLBARREL_3],
   'stonecup-1': [LAYER.FLORA_STONECUP_0, LAYER.FLORA_STONECUP_1],
   'snowcandle-1': [LAYER.FLORA_SNOWCANDLE_0, LAYER.FLORA_SNOWCANDLE_1, LAYER.FLORA_SNOWCANDLE_2, LAYER.FLORA_SNOWCANDLE_3],
+  'trumpetbloom-1': [LAYER.FLORA_TRUMPETBLOOM],
+  'flamebract-1': [LAYER.FLORA_FLAMEBRACT],
+  'fiddlecrown-1': [LAYER.FLORA_FIDDLECROWN],
+  'stripeleaf-1': [LAYER.FLORA_STRIPELEAF],
+  'padlily-1': [LAYER.FLORA_PADLILY],
 }
 
 // --- which layers snow settles on (src/material.js, uSnow) -------------------

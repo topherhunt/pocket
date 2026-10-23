@@ -4,8 +4,9 @@ import { buildBonewardens } from './bonewardens.js'
 import { buildRememberers } from './rememberers.js'
 import { buildMirefolk } from './mirefolk.js'
 import { buildHermit } from './hermit.js'
+import { buildHut } from './hut.js'
 
-const BUILDERS = { windsworn: buildWindsworn, mirefolk: buildMirefolk, bonewardens: buildBonewardens, rememberers: buildRememberers, hermit: buildHermit }
+const BUILDERS = { windsworn: buildWindsworn, mirefolk: buildMirefolk, bonewardens: buildBonewardens, rememberers: buildRememberers, hermit: buildHermit, hut: buildHut }
 
 export function buildSettlement(site, ctx) {
   const build = BUILDERS[site.people]

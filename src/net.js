@@ -77,6 +77,8 @@ export class Netplay {
     // This client's id as the relay named it on welcome; what a boat's
     // authority is decided by (v2/boats.js). Null until then.
     this.id = null
+    // Its number in the room's fights (server/src/fights.js), set with `id`; null from a relay that predates them.
+    this.n = null
     // The relay's latest state of every boat anyone has moved, `[origin, x, z,
     // yaw, v, w, ageMs]` each, and a serial that steps once per snapshot so
     // boats.js applies each list once. Not interpolated: a sample is
@@ -103,6 +105,8 @@ export class Netplay {
     this.trust = []
     // The chalk strokes peers have drawn since the last drain, `[system, id, player, points]` each (v2/caves/chalk.js).
     this.chalk = []
+    // The fight events the relay has ordered since the last drain (v2/fight/net.js).
+    this.fights = []
     this.connect()
   }
 
@@ -126,7 +130,7 @@ export class Netplay {
     socket.addEventListener('message', (event) => {
       let message
       try { message = JSON.parse(event.data) } catch { return }
-      if (message.version === 1 && message.type === 'welcome' && typeof message.id === 'string') { this.id = message.id; this.welcomes++; return }
+      if (message.version === 1 && message.type === 'welcome' && typeof message.id === 'string') { this.id = message.id; this.n = Number.isInteger(message.n) ? message.n : null; this.welcomes++; return }
       if (message.version === 1 && message.type === 'pong') { this._pong(message, Date.now()); return }
       if (message.version !== 1 || message.type !== 'snapshot' || !Array.isArray(message.peers)) return
       const receivedAt = performance.now()
@@ -141,6 +145,7 @@ export class Netplay {
       if (Array.isArray(message.flames)) this.flames.push(...message.flames)
       if (Array.isArray(message.trust)) this.trust.push(...message.trust)
       if (Array.isArray(message.chalk)) this.chalk.push(...message.chalk)
+      if (Array.isArray(message.fights)) this.fights.push(...message.fights)
       if (Number.isFinite(message.anchorMs) && Number.isFinite(message.skipHours)) {
         this.time = { anchorMs: message.anchorMs, skipHours: message.skipHours, offsetMs: this.offsetMs }
       }
@@ -234,6 +239,13 @@ export class Netplay {
   sendChalk(chalk) {
     if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return false
     this.socket.send(JSON.stringify({ version: 1, type: 'chalk', chalk }))
+    return true
+  }
+
+  // A fight message (src/v2/fight/net.js shapes it; server/src/fights.js validates it). False when there is no relay to tell: the fight is then this client's alone.
+  sendFight(fight) {
+    if (!this.socket || this.socket.readyState !== WebSocket.OPEN) return false
+    this.socket.send(JSON.stringify({ version: 1, type: 'fight', fight }))
     return true
   }
 

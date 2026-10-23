@@ -4,17 +4,17 @@ import THREE from '../../three-instance.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { makePuppetMaterials, makeSettledMaterial } from './puppet.js'
+import { HUMAN_MESH, bodyGender, bodyLook, dressPlain, paintPuppet } from './humans.js'
 import { makePuppet } from './baked-puppet.js'
 import { residentLight, residentLightAt, roomLit } from './residents.js'
 import { heldTorchAt } from './interior.js'
 import { townLight } from './town-interior.js'
 import { TOWNSFOLK } from './townsfolk.js'
-import { SIT, SIT_CUT, TALKS, TURN_RATE, pickIndoors } from './villagers.js'
+import { SIT, TALKS, TURN_RATE, pickIndoors } from './villagers.js'
 import { navRoute } from '../rooms/town-interior.js'
 import { KEEPER_BODY } from '../shops/roles.js'
 
-// The lie clip's hold between lying back and sitting up (tools/creatures/anim/clips/human/lie.json), and how far it shuffles up the bed as it lies.
-const LIE_CUT = [1.7, 3.7]
+// How far it shuffles up the bed as lie-in lays it back.
 const LIE_SLIDE = 0.4
 const HOLD_S = { shop: [30, 70], seat: [20, 50], read: [25, 60], cook: [10, 25], gaze: [8, 20], bed: [40, 90], wander: [3, 8], talk: [10, 20] }
 const PICK = [['seat', 0.25], ['read', 0.12], ['cook', 0.2], ['gaze', 0.1], ['bed', 0.12], ['wander', 0.13], ['talk', 0.08]]
@@ -49,18 +49,24 @@ export class TownResidents {
     this.light = { value: new THREE.Vector3(1, 1, 1) }
     this.lightAt = townLight(room)
     this.u = null
+    // One settled material per people's mesh, as the townsfolk's: the house's folk are one draw a tier however many roles are in it.
+    const byMesh = new Map()
     this.plain = bodies.map((b, i) => {
-      const m = roomLit(makeSettledMaterial(`town-residents-${i}`), this.light)
-      m.map = b.asset.map
-      return m
+      const mesh = HUMAN_MESH[bodyGender(TOWNSFOLK.bodies[i])]
+      if (!byMesh.has(mesh)) {
+        const m = roomLit(makeSettledMaterial(`town-residents-${mesh}`), this.light)
+        dressPlain(m, b.asset)
+        byMesh.set(mesh, m)
+      }
+      return byMesh.get(mesh)
     })
-    this.materials = [...this.plain]
+    this.materials = [...byMesh.values()]
     this.rand = mulberry32(hash32(seed, room.index, 0x7e5))
     this.taken = new Map()
     // The door's one-shots since the last voices(): { sound, rule, x, y, z }.
     this.calls = []
     this.all = []
-    for (const w of who) this._add(w.id, w.body, w.size, w.pace, false)
+    for (const w of who) this._add(w.id, w.body, w.size, w.pace, w.vkey, false)
     if (this.all.length >= 2 && this.rand() < 0.4 && room.spots.some((s) => s.kind === 'talk')) this._talk(this.all[0], this.all[1], true)
     for (const r of this.all) if (!r.spot) this._choose(r, true)
   }
@@ -68,15 +74,16 @@ export class TownResidents {
   /** The house's folk indoors now, by id: one come in walks in at the door, one gone out walks to it and is gone. */
   sync(inside) {
     for (const r of this.all) if (typeof r.id === 'number' && !inside.has(r.id) && r.state !== 'leave' && r.state !== 'gone' && !r.leaving) this._leave(r)
-    for (const [id, c] of inside) if (!this.all.some((r) => r.id === id)) this._add(id, c.body, c.size, c.pace, true)
+    for (const [id, c] of inside) if (!this.all.some((r) => r.id === id)) this._add(id, c.body, c.size, c.pace, c.vkey, true)
   }
 
-  _add(id, body, size, pace, atDoor) {
+  _add(id, body, size, pace, vkey, atDoor) {
     const b = this.kinds[body]
     const mats = makePuppetMaterials(`town-residents-${body}`, this.plain[body])
     for (const m of [mats.in, mats.out]) roomLit(m, this.light).map = b.asset.map
     this.materials.push(mats.in, mats.out)
     const puppet = makePuppet(b.asset, mats, { clipFade: FADE_S })
+    paintPuppet(puppet, bodyLook(TOWNSFOLK.bodies[body], vkey))
     puppet.mixer.timeScale = pace
     this.group.add(puppet.group)
     puppet.show(0, atDoor ? FADE_S : 0.01)
@@ -194,8 +201,8 @@ export class TownResidents {
     const s = r.spot
     r.hold = between(this.rand, HOLD_S[s.kind])
     if (s.kind === 'seat' || s.kind === 'read' || s.kind === 'bed') {
-      if (now) { r.phase = s.kind === 'bed' ? 'sleep' : 'hold'; r.on = 1; r.slide = s.kind === 'bed' ? LIE_SLIDE : 0; this._play(r, s.kind === 'bed' ? 'sleep' : 'idle-sit', r.hold) }
-      else { r.phase = 'down'; this._play(r, 'sit', SIT_CUT[0], 0) }
+      if (now) { r.phase = s.kind === 'bed' ? 'sleep' : 'hold'; r.on = 1; r.slide = s.kind === 'bed' ? LIE_SLIDE : 0; this._play(r, s.kind === 'bed' ? 'lie-idle' : 'sit-idle', r.hold) }
+      else { r.phase = 'down'; this._play(r, 'sit-in', r.b.durations['sit-in']) }
     } else if (s.kind === 'cook' || s.kind === 'shop') {
       r.phase = 'busy'; this._play(r, 'gather', r.b.durations.gather, 0)
     } else if (s.kind === 'talk') {
@@ -209,17 +216,17 @@ export class TownResidents {
     const s = r.spot, d = r.b.durations
     switch (r.phase) {
       case 'down':
-        if (s.kind === 'bed') { r.phase = 'lie'; this._play(r, 'lie', LIE_CUT[0], 0) }
-        else { r.phase = 'hold'; this._play(r, s.kind === 'seat' && this.rand() < 0.6 ? 'eat' : 'idle-sit', Math.min(r.hold, 8)) }
+        if (s.kind === 'bed') { r.phase = 'lie'; this._play(r, 'lie-in', d['lie-in']) }
+        else { r.phase = 'hold'; this._play(r, s.kind === 'seat' && this.rand() < 0.6 ? 'eat-idle' : 'sit-idle', Math.min(r.hold, 8)) }
         return
       case 'hold':
-        if (r.hold > 0) { this._play(r, s.kind === 'seat' && this.rand() < 0.5 ? 'eat' : 'idle-sit', Math.min(r.hold, 8)); return }
-        r.phase = 'up'; this._play(r, 'sit', d.sit - SIT_CUT[1], SIT_CUT[1]); return
-      case 'lie': r.phase = 'sleep'; this._play(r, 'sleep', r.hold); return
+        if (r.hold > 0) { this._play(r, s.kind === 'seat' && this.rand() < 0.5 ? 'eat-idle' : 'sit-idle', Math.min(r.hold, 8)); return }
+        r.phase = 'up'; this._play(r, 'sit-out', d['sit-out']); return
+      case 'lie': r.phase = 'sleep'; this._play(r, 'lie-idle', r.hold); return
       case 'sleep':
-        if (r.hold > 0) { this._play(r, 'sleep', r.hold); return }
-        r.phase = 'rise'; this._play(r, 'lie', d.lie - LIE_CUT[1], LIE_CUT[1]); return
-      case 'rise': r.phase = 'up'; this._play(r, 'sit', d.sit - SIT_CUT[1], SIT_CUT[1]); return
+        if (r.hold > 0) { this._play(r, 'lie-idle', r.hold); return }
+        r.phase = 'rise'; this._play(r, 'lie-out', d['lie-out']); return
+      case 'rise': r.phase = 'up'; this._play(r, 'sit-out', d['sit-out']); return
       case 'busy':
         if (r.hold > 0) { this._play(r, this.rand() < 0.6 ? 'gather' : 'idle', this.rand() < 0.6 ? d.gather : 2, this.rand() < 0.5 ? 0 : -1); return }
         break
@@ -243,8 +250,8 @@ export class TownResidents {
     if (r.state === 'act' && r.on > 0) {
       r.hold = 0
       r.leaving = true
-      if (r.phase === 'lie' || r.phase === 'sleep') { r.phase = 'rise'; this._play(r, 'lie', r.b.durations.lie - LIE_CUT[1], LIE_CUT[1]) }
-      else if (r.phase !== 'rise' && r.phase !== 'up') { r.phase = 'up'; this._play(r, 'sit', r.b.durations.sit - SIT_CUT[1], SIT_CUT[1]) }
+      if (r.phase === 'lie' || r.phase === 'sleep') { r.phase = 'rise'; this._play(r, 'lie-out', r.b.durations['lie-out']) }
+      else if (r.phase !== 'rise' && r.phase !== 'up') { r.phase = 'up'; this._play(r, 'sit-out', r.b.durations['sit-out']) }
       return
     }
     this._release(r)
@@ -331,10 +338,10 @@ export class TownResidents {
 
   _len(r) {
     const d = r.b.durations
-    if (r.phase === 'down') return SIT_CUT[0]
-    if (r.phase === 'up') return d.sit - SIT_CUT[1]
-    if (r.phase === 'lie') return LIE_CUT[0]
-    if (r.phase === 'rise') return d.lie - LIE_CUT[1]
+    if (r.phase === 'down') return d['sit-in']
+    if (r.phase === 'up') return d['sit-out']
+    if (r.phase === 'lie') return d['lie-in']
+    if (r.phase === 'rise') return d['lie-out']
     return 1
   }
 

@@ -1,0 +1,184 @@
+// ---------------------------------------------------------------------------
+// THE PEOPLES' MESHES AND THEIR LOOKS (design/pocket/workstreams/peoples.md, design/pocket/peoples/variety.md).
+// One shipped mesh per people and gender (public/creatures/<id>.glb, an atlas-textured GLB with the `human` clip set) and its variety atlas
+// (<id>.vary.webp, tools/peoples/paint-variety.mjs), loaded by `loadPeopleMesh`. Every person drawn through a mesh is one instance of
+// one draw per tier; what makes them differ is a LOOK: four region colours, an overlay layer and a scale, written to a baked puppet's
+// `paint` by `paintPuppet`.
+//
+//   humanLook({ gender, skin, tints: { hair, cloth, accent }, layer, scale })   a look from hex colours
+//   rollHumanLook(key, gender)                                                  a deterministic one from an integer key
+//   bodyLook(body, key, named)                                                  a townsfolk role's look: its theme, a person's skin and hair
+// ---------------------------------------------------------------------------
+
+import THREE from '../../three-instance.js'
+import { mulberry32 } from '../../sim/mathx.js'
+import { hash32 } from '../../sim/score.js'
+import { loadSkinnedAsset } from './puppet.js'
+import { varyMaterial } from './baked-puppet.js'
+
+/** The clips every people's mesh carries, as the world plays them. */
+export const HUMAN_CLIPS = [
+  'idle', 'walk', 'run', 'wave', 'beckon', 'gather', 'ride', 'ride-idle', 'threaten', 'recoil',
+  'sit-in', 'sit-idle', 'sit-out', 'lie-in', 'lie-idle', 'lie-out', 'eat-in', 'eat-idle', 'eat-out', 'cower-in', 'cower-idle', 'cower-out',
+  'talk-gesture', 'talk-point', 'talk-nod', 'talk-shrug',
+]
+/** Tiers a people's mesh ships: 2000, 1000 and 500 triangles. */
+export const PEOPLE_TIERS = 3
+export const HUMAN_MESH = { male: 'human-male-a', female: 'human-female-a' }
+/** Layer names in the order of the vary atlas's columns after the mask (tools/peoples/paint-variety.mjs LAYERS). */
+export const LAYERS = ['grime', 'freckles', 'tattoo', 'wear', 'beard', 'elder']
+
+/** A people's mesh: the loaded asset plus `vary`, `{ texture, columns, luma, layers }`, which dressPlain puts on a settled material. */
+export async function loadPeopleMesh(id) {
+  const asset = await loadSkinnedAsset(`creatures/${id}.glb`, { tiers: PEOPLE_TIERS, clips: HUMAN_CLIPS, extras: 'biped' })
+  if (!(asset.extras.height > 0)) throw new Error(`${id}: no turned height in its extras -- re-ship it`)
+  if (asset.extras.legs.length !== 2) throw new Error(`${id}: no two legs in its extras -- re-ship it`)
+  const res = await fetch(`creatures/${id}.vary.json`)
+  if (!res.ok) throw new Error(`${id}.vary.json answered ${res.status} -- run tools/peoples/paint-variety.mjs`)
+  const meta = await res.json()
+  if (meta.layers.join() !== LAYERS.join()) throw new Error(`${id}: the vary atlas's layers are ${meta.layers}, the engine's are ${LAYERS}`)
+  const texture = await new THREE.TextureLoader().loadAsync(`creatures/${id}.vary.webp`)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.flipY = false
+  texture.generateMipmaps = false
+  texture.minFilter = texture.magFilter = THREE.LinearFilter
+  return { ...asset, ...asset.extras, vary: { texture, columns: meta.columns, luma: meta.regionLuma, color: meta.regionColor } }
+}
+
+/** The mesh ids, one settled material each: every puppet of a mesh is worn through its one. */
+export const PEOPLE_MESHES = Object.values(HUMAN_MESH)
+
+/** Puts a loaded mesh's colour map and variety atlas on its settled material, before any puppet of it is drawn. */
+export function dressPlain(plain, asset) {
+  plain.map = asset.map
+  plain.needsUpdate = true
+  varyMaterial(plain, asset.vary)
+}
+
+// ---------------------------------------------------------------------------
+// LOOKS. Colours are sRGB hex; the shader matches each region's brightness to the painted texture's.
+// ---------------------------------------------------------------------------
+const SKIN = [0xf1c9a5, 0xe6b48c, 0xd29b73, 0xc08560, 0xa56b45, 0x8a5636, 0x6b412a, 0x4f2f1f]
+const HAIR = [0x1c130e, 0x2f1f13, 0x4a2f1a, 0x6b4726, 0x8c6a34, 0xb08a4c, 0xd2b27a, 0x8a3b1d, 0xa8a49a, 0xe4e0d8]
+const CLOTH = [0xd9cbb0, 0xc9a24a, 0xa8542f, 0x6a7f45, 0x5f7388, 0x7a2f3f, 0x33477a, 0xe8e0cc, 0xb07a58, 0x8d7f66]
+const ACCENT = [0x4a2f1c, 0x6b4423, 0x2e2a28, 0x7d2b24, 0x2f4f4f, 0x8a6a2a]
+
+/** A look from hex colours. `gender` ('male' or 'female') picks the mesh; `layer` is a name of LAYERS or null; `scale` multiplies the person's height. */
+export function humanLook({ gender, skin, tints, layer = null, scale = 1 }) {
+  if (gender !== 'male' && gender !== 'female') throw new Error(`humanLook: gender is male or female, not ${gender}`)
+  if (layer !== null && !LAYERS.includes(layer)) throw new Error(`humanLook: no layer named ${layer}`)
+  for (const [name, c] of Object.entries({ skin, hair: tints.hair, cloth: tints.cloth, accent: tints.accent })) {
+    if (!Number.isInteger(c) || c < 0 || c > 0xffffff) throw new Error(`humanLook: ${name} is a 24-bit colour, not ${c}`)
+  }
+  return { mesh: HUMAN_MESH[gender], gender, skin, hair: tints.hair, cloth: tints.cloth, accent: tints.accent, layer, scale }
+}
+
+const pickOf = (list, rand) => list[Math.floor(rand() * list.length)]
+const _c = new THREE.Color()
+const _hsl = { h: 0, s: 0, l: 0 }
+/** `hex` nudged in hue, saturation and lightness by `rand`, so two people on one palette entry still differ. */
+function jitter(hex, rand, amount = 0.05) {
+  _c.setHex(hex, THREE.SRGBColorSpace)
+  _c.getHSL(_hsl, THREE.SRGBColorSpace)
+  _c.setHSL((_hsl.h + (rand() - 0.5) * amount * 0.5 + 1) % 1, Math.min(1, Math.max(0, _hsl.s + (rand() - 0.5) * amount * 2)), Math.min(0.95, Math.max(0.05, _hsl.l + (rand() - 0.5) * amount * 2)), THREE.SRGBColorSpace)
+  return _c.getHex(THREE.SRGBColorSpace)
+}
+
+// Chance of each layer on a roll; the beard is the men's alone.
+const LAYER_ODDS = [['grime', 0.14], ['freckles', 0.14], ['tattoo', 0.07], ['wear', 0.2], ['beard', 0.3], ['elder', 0.03]]
+
+/** A look rolled from the integer `key`, the same on every client: palette skin and hair, cloth and accent, one layer or none, a scale within a few percent. */
+export function rollHumanLook(key, gender) {
+  const rand = mulberry32(hash32(key, 0x6a11))
+  const skin = jitter(pickOf(SKIN, rand), rand)
+  let layer = null
+  const dice = rand()
+  let at = 0
+  for (const [name, odds] of LAYER_ODDS) {
+    if (name === 'beard' && gender !== 'male') continue
+    if (dice < (at += odds)) { layer = name; break }
+  }
+  return humanLook({ gender, skin, tints: { hair: jitter(pickOf(HAIR, rand), rand, 0.06), cloth: jitter(pickOf(CLOTH, rand), rand), accent: jitter(pickOf(ACCENT, rand), rand) }, layer, scale: 0.97 + rand() * 0.06 })
+}
+
+/**
+ * A person of a nonhuman people's mesh: its own region colours (the atlas's mean skin, hair, cloth and accent) nudged by `key`, so they look like the people they are and no two alike. `vary` is the loaded mesh's. Humans' palettes would repaint a Mirefolk's skin; this never leaves the people's own range.
+ */
+export function nativeLook(gender, vary, key, role) {
+  const rand = mulberry32(hash32(key, 0x7a71))
+  const [skin, hair, cloth, accent] = vary.color
+  const layer = rand() < 0.2 ? 'wear' : rand() < 0.15 ? 'grime' : null
+  return humanLook({ gender, skin: jitter(skin, rand, 0.08), tints: { hair: jitter(hair, rand, 0.1), cloth: jitter(cloth, rand, 0.14), accent: jitter(accent, rand, 0.1) }, layer, scale: role === 'elder' ? 1.03 : 0.97 + rand() * 0.06 })
+}
+
+// The townsfolk roles (layers/trades.js bodies), each on the man's mesh or the woman's, with the cloth and accent its trade wears. A `fixed` role never rolls skin or hair (the shopkeepers: a name points at one face). A `layer` of undefined rolls one with the person; a role's height is the roster's (avatars.json), so the child stands on the woman's mesh at a child's height.
+const THEME = {
+  blacksmith: { gender: 'male', cloth: 0x3a3835, accent: 0x2a1d14, layer: 'grime' },
+  alchemist: { gender: 'female', cloth: 0x6b3f7a, accent: 0x2f5d4a, layer: null, fixed: { skin: 0xe6b48c, hair: 0x2f1f13 } },
+  innkeeper: { gender: 'female', cloth: 0xa8542f, accent: 0xe8e0cc, layer: 'freckles', fixed: { skin: 0xf1c9a5, hair: 0x8a3b1d } },
+  farmer: { gender: 'female', cloth: 0xc9b27a, accent: 0x6b4423, layer: undefined },
+  shepherd: { gender: 'male', cloth: 0x8d7f66, accent: 0x4a2f1c, layer: 'wear' },
+  woodcutter: { gender: 'male', cloth: 0x7a2f2a, accent: 0x33281c, layer: 'beard' },
+  hunter: { gender: 'male', cloth: 0x4f6a3a, accent: 0x5a3a1e, layer: 'tattoo', fixed: { skin: 0xa56b45, hair: 0x1c130e } },
+  miner: { gender: 'male', cloth: 0x6c6f73, accent: 0x3a3028, layer: 'grime', fixed: { skin: 0x8a5636, hair: 0x4a2f1a } },
+  fisherman: { gender: 'female', cloth: 0x3b5f7a, accent: 0xd9cbb0, layer: undefined },
+  herbalist: { gender: 'female', cloth: 0x5f8a4f, accent: 0xd9cbb0, layer: null, fixed: { skin: 0xd29b73, hair: 0xb08a4c } },
+  thief: { gender: 'female', cloth: 0x2f3338, accent: 0x5a1f1f, layer: 'tattoo' },
+  trapper: { gender: 'male', cloth: 0x6b4c2f, accent: 0xd9cbb0, layer: 'beard' },
+  healer: { gender: 'female', cloth: 0xe8e0cc, accent: 0x4f8a6f, layer: undefined },
+  skald: { gender: 'male', cloth: 0x2f4a7a, accent: 0xc9a24a, layer: undefined },
+  guard: { gender: 'male', cloth: 0x4a5a7a, accent: 0x7a7d80, layer: 'wear' },
+  shieldmaiden: { gender: 'female', cloth: 0x7a3030, accent: 0x7a7d80, layer: 'tattoo' },
+  jarlsthane: { gender: 'male', cloth: 0x7a2030, accent: 0xc9a24a, layer: 'beard' },
+  battlemage: { gender: 'female', cloth: 0x4a2f7a, accent: 0xc9a24a, layer: undefined },
+  'child-villager-2': { gender: 'female', cloth: 0xc98a3a, accent: 0x6b4423, layer: 'freckles' },
+}
+
+/** The named characters, fixed on the shared meshes: the opening's survivor (a woman, sunburnt, short fair hair, torn clothes; the opening's speaker stands on the fisherman's body) and the hermit (pale and weathered, white hair, the violet in his eyes). */
+export const NAMED = {
+  survivor: humanLook({ gender: 'female', skin: 0xd08a64, tints: { hair: 0x8c6a34, cloth: 0x8d7f66, accent: 0x4a2f1c }, layer: 'wear' }),
+  hermit: humanLook({ gender: 'male', skin: 0xe6c3a4, tints: { hair: 0xe4e0d8, cloth: 0x5a4a3a, accent: 0x2e2a28 }, layer: 'elder', scale: 1.02 }),
+}
+
+function themeOf(body) {
+  const t = THEME[body]
+  if (t === undefined) throw new Error(`humans: no look for the body ${body}`)
+  return t
+}
+
+/** 'male' or 'female': which of the two meshes a townsfolk role stands on. */
+export const bodyGender = (body) => themeOf(body).gender
+
+/** The mesh id a townsfolk role stands on. */
+export const bodyMesh = (body) => HUMAN_MESH[themeOf(body).gender]
+
+/** The person `key` standing as townsfolk role `body`: the role's theme, skin, hair, scale and (when the theme leaves it open) a layer rolled from `key`. `named` ('hermit', 'survivor') overrides the role's look. */
+export function bodyLook(body, key, named = null) {
+  if (named !== null) {
+    if (NAMED[named] === undefined) throw new Error(`humans: no named look ${named}`)
+    if (NAMED[named].gender !== themeOf(body).gender) throw new Error(`humans: ${named} is ${NAMED[named].gender}, the body ${body} stands on the other mesh`)
+    return NAMED[named]
+  }
+  const t = themeOf(body)
+  const roll = rollHumanLook(key, t.gender)
+  const look = humanLook({
+    gender: t.gender,
+    skin: t.fixed ? t.fixed.skin : roll.skin,
+    tints: { hair: t.fixed ? t.fixed.hair : roll.hair, cloth: t.fixed ? t.cloth : jitter(t.cloth, mulberry32(hash32(key, 0xc10f)), 0.04), accent: t.accent },
+    layer: t.layer === undefined ? roll.layer : t.layer,
+    scale: t.fixed ? 1 : roll.scale,
+  })
+  return look
+}
+
+/** Writes `look` onto a baked puppet worn through a varied material. */
+export function paintPuppet(puppet, look) {
+  if (!puppet.baked) return
+  const p = puppet.paint
+  if (p === null) throw new Error('paintPuppet: the puppet is not worn through a varied material')
+  p.skin.setHex(look.skin, THREE.SRGBColorSpace)
+  p.hair.setHex(look.hair, THREE.SRGBColorSpace)
+  p.cloth.setHex(look.cloth, THREE.SRGBColorSpace)
+  p.accent.setHex(look.accent, THREE.SRGBColorSpace)
+  p.layer = look.layer === null ? 0 : LAYERS.indexOf(look.layer) + 1
+}

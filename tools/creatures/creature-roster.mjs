@@ -376,4 +376,22 @@ const NPCS = characters.map(({ id, role, gender, age, professionId, heightM }) =
   }
 })
 
-export const CREATURES = [...ANIMALS, ...NPCS]
+// --- the peoples ---------------------------------------------------------------
+//
+// The picks of tools/concept/peoples-mesh.json, one mesh per people and gender
+// (design/pocket/workstreams/peoples.md). Their prompts live in the manifest and
+// each work dir's state.json; only what the shipper and the world read is here.
+
+const PEOPLES = [
+  ['human-male-a', 'Human man', 1.75],
+  ['human-female-a', 'Human woman', 1.65],
+  ['mirefolk-male-a', 'Mirefolk man', 1.85],
+  ['mirefolk-female-a', 'Mirefolk woman', 1.85],
+  ['bonewardens-male-a', 'Bonewarden man', 2.8],
+  ['bonewardens-female-a', 'Bonewarden woman', 2.8],
+  ['windsworn-male-a', 'Windsworn', 2.2],
+  ['rememberers-female-e', 'Rememberer', 2.1],
+  ['leafkin-female-a', 'Leafkin', 1.0],
+].map(([id, label, sizeM]) => ({ id, label, rigType: 'biped', sizeM, description: `${label}: the shipped pick of its people, described by tools/concept/peoples-mesh.json` }))
+
+export const CREATURES = [...ANIMALS, ...NPCS, ...PEOPLES]

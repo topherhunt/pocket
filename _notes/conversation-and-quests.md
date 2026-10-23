@@ -12,10 +12,10 @@ The town already casts each person: a body (one of 19 avatars, at most one per t
 
 - **Identity**: a name, a household (who shares their house; a child belongs to one), a friend or two in town, a rival.
 - **Temperament**, each 0..1:
-  - *honesty*: will they lie when it suits them?
-  - *accuracy*: do they get details wrong without meaning to (the spacey ones)?
+  - *honesty*: will they pass on a tall version of a legend or hint? (Never of a basic fact.)
+  - *accuracy*: how surely they hold a detail (hedges like "I think"); it never makes a basic fact false.
   - *chattiness*: do they volunteer more than you asked?
-  - *boastfulness*: do they invent things to sound impressive (tall tales)?
+  - *boastfulness*: do they pass on tall tales to sound impressive (always as hearsay)?
   - *wariness*: how much trust before they share anything that matters?
   - *greed*: do they want something back?
   - *kindness*: do they help when it costs them?
@@ -29,19 +29,19 @@ So the smith is not just "the smith" but Ragna the smith: honest but wary, greed
 
 ```
 you ask about X
-  -> do they know X?          no: "No idea", or a boastful guess; common lore nearly everyone knows; a friendly speaker adds who would ("Ask Edvin the skald", or "A trapper would know")
+  -> do they know X?          no: "No idea", or a boaster's hearsay; common lore nearly everyone knows; a friendly speaker adds who would ("Ask Edvin the skald", or "A trapper would know")
   -> do they believe X?       contested lore (yetis, maze giants): doubters honestly scoff, and if friendly send her to the town's tale-teller; travellers and experts believe, and a witness tells what they saw once trusted
   -> will they share X?       guarded lore (`trust`: what each mushroom does, someone's mushroom curse) waits on her standing, and they say there is more once they know her better; then the fact's sensitivity vs. their disposition; maybe a price
-  -> is it true?              honesty vs. a motive to lie; a lie is a different FACT, not different words
-  -> is it accurate?          accuracy blurs it: bearing off, distance off, a name swapped
+  -> is it true?              basic facts (where you are, which town, who lives here, where the smith is, prices, the game's rules) are always true: distrust makes a speaker refuse or go curt, never lie. Only legends and hints (`lore.js` `isHearsay`, tips with `tall`) may be told false, and then only framed ("They say...", "I heard...") and still about the real thing
+  -> do they know it?         `conf`: a half-known fact is hedged ("I think..."), an unknown one is "no idea", never a wrong answer
   -> how sure do they sound?  hedges leak low confidence, except a boaster sounds certain
   -> said in their voice
 ```
 
 Two rules make this playable:
 
-1. **Distortion acts on the fact, not the sentence.** A lie is a real alternative claim (the wrong road, the wrong house) that you can check, catch and repeat to someone else.
-2. **Liars are consistent; spacey people are not.** A lie is hashed from (person, fact, chapter), so asking twice gets the same lie, and both players hear the same lie. A muddle is rolled per ask, so asking twice gets two answers, and a moved answer owns up ("Or no, wait..."). A grown local never muddles the doors of their own town; muddles are for children, other towns and half-seen clues. Players learn that a story that never moves might be a liar's, and one that drifts is a muddle.
+1. **Distortion acts on the fact, not the sentence.** Only hearsay facts have a false alternative (a different claim about the same real thing), and it is always said as hearsay, so it can be checked, caught and repeated to someone else without anyone having been lied to about the ground under their feet.
+2. **Hearsay holds steady.** A false version is hashed from (person, fact, chapter), so asking twice gets the same one and both players hear it; different people disagree (one says Leafkin are no bigger than a leaf, another that they do not exist). Asked again, they say "Like I said". Basic facts need no such care: they are the same true answer every time, from every speaker, in any town, at any standing. "Where am I" and "this town" answer from the speaker's position (`_here()`), so a visitor or a traveller on the road never names their home town.
 
 ## The dialog shape
 
@@ -90,7 +90,7 @@ Each one names the want it creates and the conversational skill it exercises.
 
 1. **The missing child.** A parent hails you in distress. Sometimes they give a direction and a landmark, sometimes only a name and you must ask around. Where the child really is gets rolled:
    - *Left with travellers on a road*: journeys are real, so whoever was at the fire when they left can name the road.
-   - *Hiding in a friend's house*: the friend's household lies, consistently, until you earn trust or bring a gift.
+   - *Hiding in a friend's house*: the friend's household refuses to say where the child is, until you earn trust or bring a gift, and then tells the truth.
    - *Wandered into the wild*: lost near a landmark at a bearing and distance; you lead them home with Follow me.
    - *Taken in by leafkin*: the humans call it a fairy story, a boaster claims to have seen the hollow, and a leafkin has the child's cap.
 
@@ -112,8 +112,8 @@ Each one names the want it creates and the conversational skill it exercises.
 Engine (three-free, gated by `check-talk.mjs`): `mind.js` (names, ties, temperaments, town names), `world.js` (places, titles, compass and distance words), `speak.js` (the pipeline, topics, voices, `tell`, `give`, `gossip`), `rapport.js` (standing, beliefs), `quests.js` (the missing child, the message, `QuestLog`).
 
 1. **Minds and Where-is.** Built.
-2. **Distortion and chips.** Built: lies, muddles, hedges, boasts, refusals and prices, Ask-about chips, the leafkin pidgin.
-3. **The missing child.** Rolled and talkable (plea, witnesses, coverers who lie or admit). Not yet in the world: the child's body standing where `where` says, finding it, Follow me home. A wild spot is a bearing and distance from the fire and still needs a ground check (dry, walkable).
+2. **Distortion and chips.** Built: hearsay (framed tall versions of legends and hints), hedges, boasts, refusals and prices, Ask-about chips, the leafkin pidgin. Basic facts are never false.
+3. **The missing child.** Rolled and talkable (plea, witnesses, coverers who refuse and then admit). Not yet in the world: the child's body standing where `where` says, finding it, Follow me home. A wild spot is a bearing and distance from the fire and still needs a ground check (dry, walkable).
 4. **Telling and gossip.** Built in the engine (`tell` for "X sent me" and "Y is at Z", `gossip`); nothing calls `gossip` from the talk state yet. Rapport and the quest log live for the session only; the topics she has heard of are saved (`talk.topics`).
 5. **The headset panel and hails.** Built (In the headset). Overhead bubbles are not.
 6. **The message.** Built: someone asks her to carry a phrase to a grown-up in the nearest town; the recipient asks what was said and she picks from the true words and three near-misses. True words warm the recipient and the sender thanks her and owes her; garbled words turn the recipient cold for good. The discretion variant ("not where her husband can hear") is not built.

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 
 import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, TIER_ORDER, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
-import { BIOME_TIER, TierField, safeThreads } from '../src/pocket/danger.js'
+import { BIOME_TIER, START_RING, TierField, safeThreads } from '../src/pocket/danger.js'
 import { SPAWN, WaterIndex, cellGroup, groupAt, siteQuery } from '../src/pocket/spawn.js'
 import { SEED } from '../src/v2/config.js'
 import { planWorld } from '../src/v2/layers/world-plan.js'
@@ -107,7 +107,7 @@ const biomes = new BiomeQuery(island.ground, island.n, island.cell)
 const tiers = new TierField(biomes, BIOMES.map((b) => b.id))
 const habitat = swampHabitat(field, { waterLevel: (x, z) => layers.waterLevelAt(x, z), water: new WaterIndex(layerDoc) })
 const site = siteQuery({ biome, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => coast.at(x, z), roadM: threads.roadM, townM: threads.townM, height: (x, z) => field.heightAt(x, z),
-  snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => cover.coverAt(x, z), water: habitat.water })
+  snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => cover.coverAt(x, z), water: habitat.water, opening: plan.spawn })
 const caverns = new CavernQuery(biomes, coast)
 const caves = plan.mouths.map((m) => ({ ...caverns.at(m.x, m.z), x: m.x, z: m.z, coastM: coast.at(m.x, m.z), cave: true, tier: tiers.at(m.x, m.z) }))
 
@@ -158,6 +158,12 @@ check(below > mean(surface), 'the caverns run higher than the surface', `${below
 
 const wrong = surface.flatMap((g) => g.members.filter((m) => coast.at(m.x, m.z) < 0 || threads.townM(m.x, m.z) <= 0).map((m) => `${m.form} at ${m.x | 0},${m.z | 0}`))
 check(wrong.length === 0, 'nothing stands in the sea or a village', wrong.slice(0, 5).join(', '))
+// The starting ring (danger.md): level-1 hatchlings only round the opening cove, the gradient resumes past it.
+const sp = plan.spawn
+const inRing = surface.filter((g) => Math.hypot(g.x - sp.x, g.z - sp.z) <= START_RING.m)
+check(inRing.length > 0 && inRing.every((g) => g.members.every((m) => m.tier === 'H' && m.level === START_RING.level)), 'inside the starting ring every wild creature is a level-1 hatchling', `${inRing.length} groups over ${DAYS} days`)
+const beyond = surface.filter((g) => { const d = Math.hypot(g.x - sp.x, g.z - sp.z); return d > START_RING.m + 100 && d < 1500 })
+check(beyond.some((g) => g.members.some((m) => m.level > START_RING.level)), 'past the ring the normal gradient resumes', `${beyond.length} groups to 1.5 km`)
 const soaked = surface.filter((g) => {
   const wet = HABITATS[g.family].ground.filter((x) => WATER.includes(x)).length
   return g.at.waterM <= 0 ? wet === 0 : wet === HABITATS[g.family].ground.length
@@ -210,6 +216,14 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   a.warm({ ...you, yaw: 0 }, T(500)); b.warm({ ...you, yaw: 0 }, T(500))
   const da = walk(a), db = walk(b)
   check(JSON.parse(da).length > 5 && da === db, 'two clients walking the same way see the same creatures, species and spots', `${JSON.parse(da).length} creatures`)
+}
+
+// A world warmed at the cove holds only level-1 hatchlings within the ring, 
+{
+  const w = WI.newWorld()
+  w.warm({ x: sp.x, z: sp.z, yaw: 0 }, T(0))
+  const there = w.creatures.filter((c) => Math.hypot(c.x - sp.x, c.z - sp.z) <= START_RING.m)
+  check(there.length > 0 && there.every((c) => c.tier === 'H' && c.level === START_RING.level), 'the streamed world round the cove holds only level-1 hatchlings inside the ring', `${there.length} creatures`)
 }
 
 // A straight 2 km walk through wild country: encounters per km, with every encounter released.
