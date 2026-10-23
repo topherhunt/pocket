@@ -197,7 +197,8 @@ export function validate(json) {
     for (let i = 0; i < json.labyrinths.length; i++) {
       const s = json.labyrinths[i]
       if (s === null || typeof s !== 'object' || Array.isArray(s)) fail(`labyrinths[${i}]`, 'must be a footprint object', s)
-      for (const k of ['rx', 'rz', 'cx', 'cz', 'rings', 'rOuter', 'reach', 'p3', 'p5', 'phase', 'a0']) num(s[k], `labyrinths[${i}].${k}`)
+      for (const k of ['rx', 'rz', 'cx', 'cz', 'centre', 'rings', 'rOuter', 'reach', 'p3', 'p5', 'phase', 'a0']) num(s[k], `labyrinths[${i}].${k}`)
+      if (typeof s.tower !== 'boolean') fail(`labyrinths[${i}].tower`, 'must be a boolean', s.tower)
     }
   }
 

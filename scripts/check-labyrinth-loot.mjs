@@ -14,7 +14,7 @@ import { V2Height } from '../src/v2/height/field.js'
 import { RELIEF_SHIPPED } from '../src/v2/height/relief.js'
 import { Layers } from '../src/v2/layers/layers.js'
 import { BiomeField } from '../src/v2/layers/biome.js'
-import { ALTAR } from '../src/v2/layers/labyrinths.js'
+import { ALTAR, altarY } from '../src/v2/layers/labyrinths.js'
 import { Palisades, fixtureKit } from '../src/v2/render/palisades.js'
 import { buildGem } from '../src/props/palisade.js'
 import { LabyrinthLoot, TREASURE_KIND, contentsOf } from '../src/v2/labyrinth-loot.js'
@@ -118,6 +118,10 @@ console.log('\nthe torches, the glow and the chest')
     torches: [],
     flames: { count: 0, place: (i, x, y, z) => placed.push([i, x, y, z]) },
     _lootVersion: -1,
+    _ropes: new Set(),
+    _ropeVersion: 0,
+    _ropeSeen: -1,
+    net: new THREE.Mesh(new THREE.BufferGeometry()),
   })
   const lights = () => { const out = []; fake.torchLights({ x: s0.cx, y: 0, z: s0.cz }, 0, 10, out); return out }
   fake._placeFixtures()
@@ -143,8 +147,8 @@ console.log('\nthe torches, the glow and the chest')
 console.log('\nthe chest in her hand')
 {
   const { loot } = world()
-  const fake = Object.assign(Object.create(Palisades.prototype), { loot, labyrinths, field, active: new Map([[0, { site: s0 }]]), gem: buildGem(), material: new THREE.MeshBasicMaterial() })
-  const al = labyrinths.mazeOf(s0).altar, top = field.heightAt(al.x, al.z) + ALTAR.height + 0.15
+  const fake = Object.assign(Object.create(Palisades.prototype), { loot, labyrinths, field, active: new Map([[0, { site: s0 }]]), gem: buildGem(), material: new THREE.MeshBasicMaterial(), _ropes: new Set() })
+  const al = labyrinths.mazeOf(s0).altar, top = altarY(labyrinths.mazeOf(s0), (x, z) => field.heightAt(x, z)) + ALTAR.height + 0.15
   check(fake.pickAt(al.x, top, al.z, 0.3) !== null && fake.pickAt(al.x + 2, top, al.z, 0.3) === null && fake.pickAt(al.x, top + 2, al.z, 0.3) === null, 'a hand at the chest finds it; a hand 2 m off, or 2 m over, does not')
   const hit = fake.pickAt(al.x, top, al.z, 0.3)
   check(!loot.has(s0), 'reaching for it loots nothing: standing at the altar is not looting')

@@ -10,7 +10,9 @@ Surveyed on the shipped world's central 4 km at cover under 0.15: 1078 clearings
 
 ## The labyrinth
 
-`Labyrinths` (src/v2/layers/labyrinths.js) is three-free and memoized per region. Each 620 m region holds one at odds 0.45: an outer radius rolled from 12 to 19 m, rings of cells 1.65 m deep round a 2.25 m open middle. A corridor clears 1.35 m between post faces, leaving the 0.3 m walker a band about 0.75 m wide for her centre. Ring 0 has at least 6 sectors; a ring doubles its sectors where its cells would be wider than 1.8 m along their inner wall, so cells stay roughly square as the rings grow.
+`Labyrinths` (src/v2/layers/labyrinths.js) is three-free and memoized per region. Each 620 m region holds one at odds 0.45: an outer radius rolled from 16.2 to 25.5 m, rings of cells 2.325 m deep round a 2.25 m open middle. A corridor clears 2.025 m between post faces, leaving the 0.3 m walker a band about 1.4 m wide for her centre. Ring 0 has at least 6 sectors; a ring doubles its sectors where its cells would be wider than 2.54 m along their inner wall, so cells stay roughly square as the rings grow.
+
+**Two kinds.** Every other region's labyrinth (`scaffoldRegion`, the parity of `rx + rz`) is a scaffold labyrinth: its open middle is `SCAFFOLD.centre` (5.4 m) wide and holds the scaffold tower instead of the plinth ("The scaffold tower"). The site carries `tower` and `centre`; the plain kind is the typical one the far card photographs.
 
 Carved as a depth-first backtracker over the cells (long winding corridors), then one door from ring 0 into the middle, then the one entrance: the outer cell farthest from that door along the carve, so the middle is the far end of the walk. 4% of interior walls are knocked out afterwards for loops.
 
@@ -71,13 +73,25 @@ Two torch poles 0.55 m outside the outer wall, one at each gate post: a bark sta
 
 ## Fixture meshes
 
-The torch poles, beacons, tower decks and ladders, plinths and chests in reach are baked into flat arrays behind one mesh (`fixtureKit()` in render/palisades.js, sized by `FIXTURE_CAPS`; more in reach than a cap throws), one draw for all of them rather than seven. The posts keep one variant (`VARIANTS = 1`) so each tier is one instanced mesh. `check-labyrinth-loot.mjs` fakes the same kit.
+The torch poles, beacons, tower decks and ladders, plinths and chests, and the scaffolds' plank bays, hatch bays, ladders, rope coils and dropped ropes in reach are baked into flat arrays behind one mesh (`fixtureKit()` in render/palisades.js, sized by `FIXTURE_CAPS`; more in reach than a cap throws), one draw for all of them rather than eleven. The scaffolds' nets are the one other mesh (`Palisades.net`, an alpha-masked quad mesh rebuilt with the fixtures), so a scaffold in reach adds one draw. The posts keep one variant (`VARIANTS = 1`) so each tier is one instanced mesh. `check-labyrinth-loot.mjs` fakes the same kit.
 
 ## The watchtowers
 
 One per 40 cells and at least 2, each in a dead end, spread by farthest point from each other and the mouth (`TOWER`, mazeOf `towers`): four posts 8 m tall and 0.85 girth at the corners of a 0.84 m square, a plank deck 1.5 m square with its top at 7.1 m, and a ladder on the face toward the cell's way out. The deck's corner posts stand closer than her body is wide, so the ladder is the only way off on foot; stepping off its edge is a fall.
 
 **Climbing** (src/v2/climb.js). On the desktop she walks into the ladder from its foot, facing in, and the walk keys climb at 0.9 m/s; from the deck, facing out, they climb down. In the headset an empty hand within 0.15 m of a rung grips it, and the rig moves against the hand so it stays on its rung; the last hand to grip leads. Either way `Player.hold(y)` keeps her height until her next walk or teleport, and the top steps her onto the deck.
+
+## The scaffold tower
+
+The middle of a scaffold labyrinth (layers/scaffold.js; spans, poses and net geometry in render/scaffold-parts.js). The maze's innermost ring leads into a 5.4 m open middle, and in it stand nine giant posts, 11 m tall, on the interior lattice points of a 4 by 4 grid of 1.5 m bays (a 6 m square, turned to face the door: `u` toward it, `v` across). Between the posts hang four floors 2 m apart, the lowest 0.15 m over the highest ground under the square, and over them the plank, level 5. Each floor is a rope net walked on (an alpha-masked mesh, spans 0.04 m thick) and each wall a net 1.6 m tall that stops her (a sheer span). Ladders hang on the edges between bays; the floor above a ladder has a hatch cut over it, 0.05 to 0.8 m in from the edge and 0.35 m either side of its middle, and the climber steps off at 1.1 m in, clear of the hatch.
+
+**The layout** (`scaffoldOf(c, seed)`, deterministic from the labyrinth's region hash) is a directed graph of nodes (ground, each floor bay, the plank) and edges: `walk` across an open bay edge, `up` and `down` a ladder, `drop` off a floor's edge onto the floor below or the ground. It is built so the way to the plank needs a descent: levels 3 and 4 are each cut across at one row, level 3 by a wall, level 4 by a stripe of pits; the way climbs to level 4 on the near side, drops down the stripe onto level 3's far side and climbs again, and only the far side's ladders reach the plank. Every floor cell is reachable from the ground and every layout has at least one drop. The generator retries up to 400 attempts and throws if none passes.
+
+**The plank** is a square of plank slabs with the same hatches. Standing on it (`Palisades.onPlank`: over the square, eye within 0.3 m of its top) stops the drums, whatever the loot; it holds the plinth and chest (`altarY` is the plank's height for the scaffold kind) and the beacon stands behind it from the door.
+
+**The rope.** A coil of rope lies 0.35 m in from the plank's edge on one side. The first grab (hand grip or click, a `treasure` source pick with `rope: true`) drops it: the coil goes and the rope hangs 0.2 m outside the edge to the ground. The second grab takes her onto it (`Climb.rope`): held at `SCAFFOLD.ropeSpeed` (2 m/s, times her scale) straight down with her walk spent, stepping off at the ground. A flight or teleport lets go. The dropped state is per client and not saved or networked.
+
+**Walking** (`scaffoldSpans`). Posts and net walls are sheer, floors and the plank are standable, hatches are no floor. Her feet stand on the floor she steps onto and fall from its edge as from any ledge (`FALL.safeM`). Ladders are climbed as the towers' (`Climb`): its record gives the foot, the exit and the floors it joins, and ascent and descent face along and against the ladder's face.
 
 ## Dead-end carrots
 
@@ -93,7 +107,7 @@ A stone plinth 0.64 m square and 1 m tall (`ALTAR`) carrying a treasure chest (`
 
 ## The drums
 
-Within 20 m of an unlooted labyrinth's outline she hears `npc-yeti-drums.mp3` looped from its middle (ambience.js `RULES.drums`): its first two bars (`span`, 1.62696 s from its first sound at 772 samples, found by autocorrelating its envelope; the clip runs on into a third bar it cuts short), looped natively by one source (LoopVoice `exact`), so every pass is the same length to the sample. `nearness` walks 0 at that reach to 1 at the middle's edge; the level runs 0.015 to 0.3 and the low-pass 220 to 9000 Hz, both geometrically, so far off they are a distant thump, and the rate (pitch with it) 0.8 to 1 linearly. Off indoors. Looting the treasure stops them (main.js `drumsAt` returns null for a looted labyrinth).
+Within 20 m of an unlooted labyrinth's outline she hears `npc-yeti-drums.mp3` looped from its middle (ambience.js `RULES.drums`): its first two bars (`span`, 1.62696 s from its first sound at 772 samples, found by autocorrelating its envelope; the clip runs on into a third bar it cuts short), looped natively by one source (LoopVoice `exact`), so every pass is the same length to the sample. `nearness` walks 0 at that reach to 1 at the middle's edge; the level runs 0.015 to 0.3 and the low-pass 220 to 9000 Hz, both geometrically, so far off they are a distant thump, and the rate (pitch with it) 0.8 to 1 linearly. Off indoors. Looting the treasure stops them, and so does standing on a scaffold's plank (main.js `drums` returns null for a looted labyrinth or when `Palisades.onPlank` holds).
 
 ## The patrols (src/v2/labyrinth-patrol.js)
 
@@ -103,7 +117,7 @@ Each labyrinth within 160 m of her holds 1-3 wild creatures walking its maze slo
 
 **The round.** `roundOf` is an Euler walk of the maze graph (mazeOf `ways`) from the middle, children shuffled per patroller, standing 2-5 s in each dead end and 8 s in the middle at the turn. `roundAt` is closed-form in the room's clock, so every client has every patroller in the same place with no traffic.
 
-**Noticing.** Within 6 m in the half circle it faces, unless she is more than 4 m over the ground under it (a tower's deck), it is `noticed` and turns to her, its position still on the round. Within 3 m it is `engaged` and `onEncounter(entry)` fires once; it is re-armed past 10 m. `list()` gives `{ id, species, tier, level, x, z, heading, state }`, the provider the wild-creature renderer draws from.
+**Noticing.** Within `noticeM` in the half circle it faces, with no wall between (`Labyrinths.sightClear`) and unless she is more than `aboveM` over the ground under it (a tower's deck), it is `noticed` and turns to her. It then walks the maze graph to her (`_chase`: node centre to opening to node centre, never through a wall) at `chaseSpeed`, 1 m/s, under her walk. Within `engageM` with no wall between it is `engaged` and `onEncounter(entry)` fires once; it lets go past `forgetM` and is re-armed. `list()` gives `{ id, species, tier, level, x, z, heading, state }`, the provider the wild-creature renderer draws from.
 
 ## Keep-outs
 
@@ -114,7 +128,7 @@ Each labyrinth within 160 m of her holds 1-3 wild creatures walking its maze slo
 
 ## The checks
 
-- **check-labyrinths** `[every]`, ~16 s. Every labyrinth: every cell reached from the one entrance, one door, two torches; wall covered by posts or cracks of at most 4 cm; girths in range; its towers; its dead ends' carrots on their nodes, clear of walls and posts; its drums' reach and rise; the patrols' graph one piece, `nodeAt` finding every node, every leg 0.25 m clear of the walls. Walked: WalkSurface flooded on a 0.25 m grid with Palisades' own columnAt, every cell and the middle reached from outside, and with the gate plugged, none. Towers climbed, held and fallen from; wall tops found.
+- **check-labyrinths** `[every]`, ~16 s. Every labyrinth: every cell reached from the one entrance, one door, two torches; wall covered by posts or cracks of at most 4 cm; girths in range; its towers; every scaffold's graph (plank reached, every floor cell reached, a descent needed, a one-way drop) and its net floors and hatches found by the walker; its dead ends' carrots on their nodes, clear of walls and posts; its drums' reach and rise; the patrols' graph one piece, `nodeAt` finding every node, every leg 0.25 m clear of the walls. Walked: WalkSurface flooded on a 0.25 m grid with Palisades' own columnAt, every cell and the middle reached from outside, and with the gate plugged, none. Towers climbed, held and fallen from; wall tops found; every ladder of a scaffold walked up and down, the plank found, and the rope dropped and descended at 2 m/s.
 - **check-labyrinth-loot** `[pocket]`: contents seeded and from the rings' plinth table; a loot through a save round trip, announced to the room once, and a save loaded before the world; torches, flames, lights and beacon out when looted with the glow entry kept and the chest open; the chest lifted through the hands source; two clients and a late joiner agreeing through `taken`; patrols seeded, 1-3, in the biome, a tier over the region's, on the maze at under 0.55 m/s, the same on two clocks, noticing in the half circle and engaging once.
 - **check-world-plan**: the boot reads the plan's footprints, and the gate trails reach the roads through no labyrinth.
 - **check-v2-field**: a chunk's baked labyrinth glow is negative and under 1 at a gate torch and gone past its reach, a stronger town hearth keeps its index, and the glow's reach is a live gate torch's.
@@ -126,6 +140,8 @@ Each labyrinth within 160 m of her holds 1-3 wild creatures walking its maze slo
 - The old `drumsStilled` key migrates to `labyrinthsLooted` on load, so a labyrinth she had stood in the middle of loads as looted, chest open, unemptied.
 - The inventory is not wired: `LabyrinthLoot.onLoot(site, contents)` is the seam, and the held gem's name lists the contents.
 - Patrols run in the island worlds only, and `list()` / `onEncounter` wait for the wild-creature renderer.
-- Climbing is unseen in a headset.
+- Climbing and the rope are unseen in a headset.
+- The rope is not networked: a peer on the plank sees the coil, not the rope you dropped.
+- The far card shows the plain maze only; a scaffold labyrinth's card has no tower.
 - The far card and its glow are seen only in a headless probe: the wood round a labyrinth hides most of the card, and at night its glow is a speck at 110 m.
 - On v3 fine tiles, slope at the 4 m siting cell may disagree with the beds' own reading.

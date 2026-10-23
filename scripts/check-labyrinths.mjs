@@ -22,6 +22,8 @@ import { Palisades } from '../src/v2/render/palisades.js'
 import { WalkSurface } from '../src/v2/walk.js'
 import { LOCOMOTION, Player } from '../src/player.js'
 import { Climb } from '../src/v2/climb.js'
+import { PLANK, PLANK_NODE, SCAFFOLD, frameOf, graphOf, inHatch, levelY, nodeOf, reachFrom } from '../src/v2/layers/scaffold.js'
+import { scaffoldLadders, scaffoldRope } from '../src/v2/render/scaffold-parts.js'
 import { SEED, WORLD_HALF } from '../src/v2/config.js'
 
 const EVERY = Number(process.argv[2] ?? 1)
@@ -144,7 +146,7 @@ check(girths[0] > POST_GIRTH[0] * 0.7 && girths[1] < POST_GIRTH[1] * 1.3, 'every
       let edge = 1
       while (labyrinths.insideAt(s.cx + ux * edge, s.cz + uz * edge)) edge += 0.05
       const at = (d) => labyrinths.nearness(s.cx + ux * d, s.cz + uz * d, R, out) ? { ...out } : null
-      const inReach = at(edge + R - 0.2), past = at(edge + R + 0.2), wall = at(edge - 0.2), mid = at(0.5), ring0 = at(3)
+      const inReach = at(edge + R - 0.2), past = at(edge + R + 0.2), wall = at(edge - 0.2), mid = at(0.5), ring0 = at(s.centre + 1)
       if (!inReach || past || inReach.near > 0.02 || inReach.middle || !wall || wall.near <= inReach.near || wall.middle || !mid || !mid.middle || mid.near !== 1 || ring0.middle || inReach.s !== s) bad++
     }
   }
@@ -249,10 +251,10 @@ for (let si = 0; si < sites.length; si += EVERY) {
   const bx0 = s.cx - pad, bz0 = s.cz - pad, bx1 = s.cx + pad, bz1 = s.cz + pad
   const ring = []
   for (let t = 0; t <= 2 * pad; t += GRID) ring.push([bx0 + t, bz0], [bx0 + t, bz1], [bx0, bz0 + t], [bx1, bz0 + t])
-  // A tower's cell counts at its ladder's foot, the middle at the altar's front: the tower and the plinth stand on their centres.
+  // A tower's cell counts at its ladder's foot, the middle at the altar's front (a scaffold's altar is on its plank, so its middle's node): the tower and the plinth stand on their centres.
   const towerAt = new Map(m.towers.map((t) => [t.cell, [t.x + t.ux * TOWER.foot, t.z + t.uz * TOWER.foot]]))
   const marks = m.cells.map((c, id) => towerAt.get(id) ?? c)
-  marks.push([m.altar.x + m.altar.ux * 0.9, m.altar.z + m.altar.uz * 0.9])
+  marks.push(m.scaffold === null ? [m.altar.x + m.altar.ux * 0.9, m.altar.z + m.altar.uz * 0.9] : m.middle)
   const missedFrom = () => {
     const f = flood(bx0, bz0, bx1, bz1, ring)
     return marks.map((p, id) => id).filter((id) => !f.at(...marks[id]))
@@ -328,6 +330,112 @@ console.log('\nthe climber on the towers')
   check(downs === n, 'and walked off its deck down the ladder to its foot, unhurt', `${downs}/${n}`)
   check(pulls === n, 'a gripped rung drawn down 0.8 m lifts her 0.8 m, held when the hand lets go', `${pulls}/${n}`)
   check(holds === n && drops === n, 'held 4 m up, she stays; walking back off the ladder is a fall from there', `${holds}/${n} held, ${drops}/${n} fell`)
+}
+
+console.log('\nthe scaffold towers')
+{
+  const towers = sites.filter((s) => s.tower)
+  check(towers.length >= 10 && towers.length < sites.length, 'the scaffold kind is every other labyrinth: some, not all', `${towers.length} of ${sites.length}`)
+  const N = SCAFFOLD.bays
+  const bad = { top: [], cells: [], drop: [], descent: [], spans: [] }
+  let drops = 0
+  const buf = new Float64Array(16)
+  for (const s of towers) {
+    const sc = labyrinths.mazeOf(s).scaffold
+    const edges = graphOf(sc)
+    const all = reachFrom(edges, () => true), noDown = reachFrom(edges, (k) => k === 'walk' || k === 'up')
+    if (!all.has(PLANK_NODE)) bad.top.push(s)
+    for (let l = 1; l <= SCAFFOLD.floors; l++) for (let c = 0; c < N * N; c++) if (sc.floor[l][c] && !all.has(nodeOf(l, Math.floor(c / N), c % N))) bad.cells.push(s)
+    const oneWay = edges.filter((e) => e[2] === 'drop' && e[1] >= 0 && all.has(e[0]) && all.has(e[1]))
+    if (oneWay.length === 0) bad.drop.push(s)
+    drops += oneWay.length
+    if (noDown.has(PLANK_NODE)) bad.descent.push(s)
+    // The walker's stone: a floor's bay is a span at its level off the hatch and none in the hatch.
+    for (let l = 1; l <= SCAFFOLD.floors; l++) {
+      const y = levelY(sc, (x, z) => field.heightAt(x, z), l)
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+          for (const da of [-0.4, 0, 0.4]) {
+            for (const db of [-0.4, 0, 0.4]) {
+              const x = sc.cx + sc.ux * ((i - (N - 1) / 2) * SCAFFOLD.bay + da) + sc.vx * ((j - (N - 1) / 2) * SCAFFOLD.bay + db)
+              const z = sc.cz + sc.uz * ((i - (N - 1) / 2) * SCAFFOLD.bay + da) + sc.vz * ((j - (N - 1) / 2) * SCAFFOLD.bay + db)
+              const f = frameOf(sc, x, z, [0, 0, 0, 0])
+              const n = palisades._spans(x, z, undefined, buf)
+              let has = false
+              for (let k = 0; k < n; k++) if (Math.abs(buf[k * 2 + 1] - y) < 1e-6) has = true
+              const want = sc.floor[l][i * N + j] === 1 && !inHatch(sc, l, i, j, f[0], f[1])
+              if (has !== want) bad.spans.push(s)
+            }
+          }
+        }
+      }
+    }
+  }
+  const list = (a) => (a.length ? `${new Set(a).size} bad, first at (${a[0].cx.toFixed(0)}, ${a[0].cz.toFixed(0)})` : '')
+  check(bad.top.length === 0, 'every scaffold: the plank is reached from the ground along the directed graph', list(bad.top))
+  check(bad.cells.length === 0, 'every floor cell of every scaffold is reached from the ground', list(bad.cells))
+  check(bad.descent.length === 0, 'and the way to the plank needs a descent or drop: climbing alone never reaches it', list(bad.descent))
+  check(bad.drop.length === 0, 'every scaffold has a one-way drop to a floor she can reach', `${drops} drops over ${towers.length}${list(bad.drop)}`)
+  check(bad.spans.length === 0, 'the walker finds every net floor at its level and none in a ladder\'s hatch', list(bad.spans))
+
+  // Walked on the first scaffold: each ladder up to its upper floor and down again, the plank, and the rope.
+  const s = towers[0], m = labyrinths.mazeOf(s), sc = m.scaffold
+  const ground = (x, z) => field.heightAt(x, z)
+  const DT = 1 / 60
+  const rig = new THREE.Group(), camera = new THREE.PerspectiveCamera()
+  rig.add(camera)
+  camera.position.y = 1.6
+  const player = new Player(rig, camera, walk)
+  const loot = { has: () => true }
+  const host = Object.assign(Object.create(Palisades.prototype), { labyrinths, field, loot, active: new Map([[0, { site: s }]]), _ropes: new Set(), _ropeVersion: 0 })
+  const climb = new Climb(player, host)
+  const still = () => ({ move: 0, strafe: 0, lift: 0, turn: 0, unstick: false, instant: true })
+  const walkFor = (fx, fz, secs, until) => {
+    rig.rotation.set(0, Math.atan2(-fx, -fz), 0)
+    rig.updateMatrixWorld(true)
+    let fell = 0
+    for (let t = 0; t < secs && !until(); t += DT) {
+      const input = { ...still(), move: 1 }
+      climb.desk(DT, input, fx, fz)
+      player.update(DT, input)
+      rig.updateMatrixWorld(true)
+      fell = Math.max(fell, player.fell)
+    }
+    return fell
+  }
+  const ladders = scaffoldLadders(sc, ground)
+  let ups = 0, downs = 0
+  for (const l of ladders) {
+    player.teleportTo(l.x + l.ux * 0.3, l.z + l.uz * 0.3, l.bottom)
+    const upFell = walkFor(-l.ux, -l.uz, 15, () => !player.held && Math.abs(player.standY - l.top) < 0.05)
+    if (upFell === 0 && Math.abs(player.standY - l.top) < 0.05 && Math.hypot(rig.position.x - l.exitX, rig.position.z - l.exitZ) < 0.3) ups++
+    const dx = l.x - l.exitX, dz = l.z - l.exitZ, dl = Math.hypot(dx, dz)
+    const downFell = walkFor(dx / dl, dz / dl, 15, () => !player.held && player.standY < l.top - 1)
+    if (downFell === 0 && Math.abs(player.standY - l.bottom) < 0.1) downs++
+  }
+  check(ups === ladders.length, 'every ladder of a scaffold: walked up onto its upper floor, unhurt', `${ups}/${ladders.length}`)
+  check(downs === ladders.length, 'and walked off that floor down the ladder to its foot, unhurt', `${downs}/${ladders.length}`)
+
+  const rope = host.ropeAt(s), plank = levelY(sc, ground, PLANK)
+  check(host.onPlank(sc.cx, plank, sc.cz) && !host.onPlank(sc.cx, plank - 2, sc.cz) && !host.onPlank(sc.cx + 20, plank, sc.cz), 'the plank is under her feet on the plank only: not 2 m below it, not off the scaffold')
+  const hit = host.pickAt(rope.x, plank + 0.1, rope.z, 0.1)
+  check(hit === null, 'the rope coil is on the plank, not out where the rope will hang')
+  const coil = scaffoldRope(sc, ground).coil
+  const first = host.pickAt(coil[0], plank + 0.1, coil[1], 0.3)
+  check(first !== null && first.rope === true && host.take(first).absorbed === true && host._ropes.size === 1, 'the first grab of the coil drops the rope and holds nothing')
+  check(host.pickAt(rope.x, plank + 0.1, rope.z, 0.3)?.rope === true && host.pickAt(coil[0], plank + 0.1, coil[1], 0.1) === null, 'and the rope then hangs out past the plank\'s edge, its coil gone')
+  player.teleportTo(coil[0], coil[1], plank)
+  host.take(host.pickAt(rope.x, plank + 0.1, rope.z, 0.3))
+  let secs = 0, fell = 0
+  for (; secs < 60 && (player.held || secs === 0); secs += DT) {
+    const input = { ...still(), move: 1 }
+    climb.rope(DT, input)
+    player.update(DT, input)
+    rig.updateMatrixWorld(true)
+    fell = Math.max(fell, player.fell)
+  }
+  const want = (rope.top - rope.bottom) / SCAFFOLD.ropeSpeed
+  check(fell === 0 && Math.abs(player.standY - rope.bottom) < 0.1 && Math.abs(secs - want) < 0.2, 'the second grab lets her down the rope at 2 m/s to the ground, unhurt', `${secs.toFixed(2)} s for ${want.toFixed(2)} s, standing ${player.standY.toFixed(2)} over ${rope.bottom.toFixed(2)}, fell ${fell.toFixed(2)}`)
 }
 
 console.log(failures === 0 ? '\nall labyrinth checks passed' : `\n${failures} labyrinth check(s) FAILED`)

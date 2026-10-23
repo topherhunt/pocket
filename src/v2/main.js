@@ -6189,7 +6189,7 @@ async function buildRoom(room, at) {
         const pal = palisades
         if (pal === null || !pal.labyrinths.nearness(head.x, head.z, SOUND_RULES.drums.reach, drumsHere)) return null
         const s = drumsHere.s
-        if (labyrinthLoot.has(s)) return null
+        if (labyrinthLoot.has(s) || pal.onPlank(head.x, head.y, head.z)) return null
         drumsAt.x = s.cx; drumsAt.y = head.y; drumsAt.z = s.cz; drumsAt.near = drumsHere.near
         return drumsAt
       },
@@ -8798,6 +8798,7 @@ function tick() {
       if (moveInput.ride) wildStriders.ride(dt, moveInput.ride, player)
       else wildStriders.sit(dt, player)
     } else {
+      if (climb !== null) climb.rope(dt, moveInput)
       if (climb !== null && player.th === walk && !renderer.xr.isPresenting) {
         const yaw = player.headYaw()
         climb.desk(dt, moveInput, Math.sin(yaw), Math.cos(yaw))

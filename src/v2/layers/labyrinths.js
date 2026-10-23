@@ -9,6 +9,7 @@
 
 import { mulberry32, smoothstep } from '../../sim/mathx.js'
 import { WORLD_HALF } from '../config.js'
+import { PLANK, SCAFFOLD, bayPoint, levelY, postsAt, scaffoldOf } from './scaffold.js'
 
 export const LABYRINTH = {
   // Metres per region cell; a cell holds one labyrinth at odds `chance`.
@@ -17,7 +18,7 @@ export const LABYRINTH = {
   // The outer wall's radius before the warp, rolled per labyrinth, and the metres between ring walls.
   radius: [16.2, 25.5],
   pitch: 2.325,
-  // The open middle's radius.
+  // The open middle's radius (a scaffold labyrinth's is SCAFFOLD.centre).
   centre: 2.25,
   // A ring's cells split in two where they would be wider than this along their inner wall.
   split: 2.54,
@@ -53,6 +54,9 @@ export const TOWER = { perCells: 40, least: 2, half: 0.42, girth: 0.85, height: 
 // The middle: a stone plinth `half` square and `height` tall carrying the egg, and the beacon (a torch post `height` tall) `behind` it from the door.
 export const ALTAR = { half: 0.32, height: 1 }
 export const BEACON = { height: 4, behind: 0.9 }
+
+/** The height the maze's altar stands on: the ground there, or a scaffold labyrinth's plank. */
+export const altarY = (m, ground) => (m.scaffold === null ? ground(m.altar.x, m.altar.z) : levelY(m.scaffold, ground, PLANK))
 // Metres a radial wall stops short of a ring wall it meets, so its last post stands against the ring's posts, not in them.
 const JOIN = 0.28
 // Metres between a wall's samples before the warp; chord against arc on the smallest ring is under a centimetre.
@@ -77,8 +81,9 @@ const FOOT_CLEAR = 0.2
 const towerCorners = [[1, 1], [1, -1], [-1, -1], [-1, 1]]
 // The torches stand this far outside the outer wall, one at each side of the entrance.
 const TORCH_OUT = 0.55
-// The middle's node in the walkable graph (mazeOf `ways`), toward the door this share of the middle's radius: clear of the altar.
+// The middle's node in the walkable graph (mazeOf `ways`), toward the door this share of the middle's radius: clear of the altar, and of a scaffold's square.
 const MIDDLE_NODE = 0.6
+const SCAFFOLD_NODE = 0.8
 
 function regionHash(rx, rz, seed) {
   let h = Math.imul(rx | 0, 0x2c1b3c6d) ^ Math.imul(rz | 0, 0x297a2d39) ^ Math.imul(seed | 0, 0x68e31da4) ^ 0x50414c49
@@ -107,8 +112,8 @@ function hashedWallAt(h, seg, x, z, r) {
 }
 
 /** Each ring's cell count: at least 6 in ring 0, doubling where a cell would be wider than `split` along its inner wall. */
-function sectorsOf(rings) {
-  const P = LABYRINTH.pitch, C = LABYRINTH.centre
+function sectorsOf(rings, C) {
+  const P = LABYRINTH.pitch
   const sectors = [Math.max(6, Math.round((TAU * (C + P / 2)) / (1.6 * P)))]
   for (let k = 1; k < rings; k++) {
     const prev = sectors[k - 1]
@@ -119,7 +124,7 @@ function sectorsOf(rings) {
 
 // Carrots at every dead end (carrotsOf): 1 to CARROTS.most a dead end, `back` metres from the cell's middle away from its way out and `spread` either side; under a tower, `under` either side of its posts' middle, since the rings' twist shears its square. DEAD_ENDS_MAX is the share of the largest labyrinth's cells render/carrots.js budgets dead ends for; check-labyrinths holds every one under it.
 export const CARROTS = { most: 3, back: 0.4, spread: 0.15, under: 0.1 }
-export const DEAD_ENDS_MAX = Math.ceil(0.2 * sectorsOf(Math.round((LABYRINTH.radius[1] - LABYRINTH.centre) / LABYRINTH.pitch)).reduce((a, b) => a + b, 0))
+export const DEAD_ENDS_MAX = Math.ceil(0.2 * sectorsOf(Math.round((LABYRINTH.radius[1] - LABYRINTH.centre) / LABYRINTH.pitch), LABYRINTH.centre).reduce((a, b) => a + b, 0))
 
 /** Polar (r, a) before the warp to world xz into `out`. Bijective: the twist turns each radius rigidly and the swell scales each bearing's ray, so walls never cross. */
 export function warp(s, r, a, out) {
@@ -132,11 +137,15 @@ export function warp(s, r, a, out) {
 
 const TYPICAL = 0x7fff
 
-/** A labyrinth's rings, outer wall radius and reach (to its torches and past) off its rolled radius `R`. */
-function ringsOf(R) {
-  const rings = Math.max(3, Math.round((R - LABYRINTH.centre) / LABYRINTH.pitch))
-  const rOuter = LABYRINTH.centre + rings * LABYRINTH.pitch
-  return { rings, rOuter, reach: rOuter * (1 + SWELL_MAX) + TORCH_OUT + 0.5 }
+/** Every other region's labyrinth (by the parity of its cell) is a scaffold labyrinth: a tower of ladders and nets stands in its middle (layers/scaffold.js). */
+const scaffoldRegion = (rx, rz) => ((rx + rz) & 1) === 1
+
+/** A labyrinth's kind, middle radius, rings, outer wall radius and reach (to its torches and past) off its rolled radius `R`. */
+function ringsOf(R, tower) {
+  const centre = tower ? SCAFFOLD.centre : LABYRINTH.centre
+  const rings = Math.max(3, Math.round((R - centre) / LABYRINTH.pitch))
+  const rOuter = centre + rings * LABYRINTH.pitch
+  return { tower, centre, rings, rOuter, reach: rOuter * (1 + SWELL_MAX) + TORCH_OUT + 0.5 }
 }
 
 export class Labyrinths {
@@ -154,7 +163,7 @@ export class Labyrinths {
   }
 
   /**
-   * Region (rx, rz)'s labyrinth footprint, or null: `{ rx, rz, cx, cz, rings, rOuter, reach, p3, p5, phase, a0 }`. The
+   * Region (rx, rz)'s labyrinth footprint, or null: `{ rx, rz, cx, cz, tower, centre, rings, rOuter, reach, p3, p5, phase, a0 }`. The
    * first of `tries` centres whose disc is in the world and on gentle, dry, road-free ground. No maze is built, so the
    * biome can ask it per vertex. Read off `layers.labyrinthSites` where the world plan has set them (sited before their
    * trails, which would move them), else sited here.
@@ -174,14 +183,14 @@ export class Labyrinths {
     const rand = mulberry32(regionHash(rx, rz, this.seed))
     s = null
     if (rand() < LABYRINTH.chance) {
-      const { rings, rOuter, reach } = ringsOf(LABYRINTH.radius[0] + rand() * (LABYRINTH.radius[1] - LABYRINTH.radius[0]))
+      const { tower, centre, rings, rOuter, reach } = ringsOf(LABYRINTH.radius[0] + rand() * (LABYRINTH.radius[1] - LABYRINTH.radius[0]), scaffoldRegion(rx, rz))
       const shape = { p3: rand() * TAU, p5: rand() * TAU, phase: rand() * TAU, a0: rand() * TAU }
       const margin = reach + LABYRINTH.wood + LABYRINTH.fray
       const room = LABYRINTH.region - 2 * margin
       for (let t = 0; t < LABYRINTH.tries && s === null; t++) {
         const cx = rx * LABYRINTH.region + margin + rand() * room
         const cz = rz * LABYRINTH.region + margin + rand() * room
-        if (this._fits(cx, cz, reach)) s = { rx, rz, cx, cz, rings, rOuter, reach, ...shape }
+        if (this._fits(cx, cz, reach)) s = { rx, rz, cx, cz, tower, centre, rings, rOuter, reach, ...shape }
       }
     }
     this._sites.set(key, s)
@@ -190,7 +199,7 @@ export class Labyrinths {
 
   /** A labyrinth of the middle radius at the origin, under a region key no world reaches: the model render/palisades.js photographs for every labyrinth's far card. */
   typicalSite() {
-    return { rx: TYPICAL, rz: TYPICAL, cx: 0, cz: 0, ...ringsOf((LABYRINTH.radius[0] + LABYRINTH.radius[1]) / 2), p3: 1, p5: 2, phase: 0.5, a0: 0 }
+    return { rx: TYPICAL, rz: TYPICAL, cx: 0, cz: 0, ...ringsOf((LABYRINTH.radius[0] + LABYRINTH.radius[1]) / 2, false), p3: 1, p5: 2, phase: 0.5, a0: 0 }
   }
 
   /** Whether a disc `reach` across at (cx, cz) is inside the world with its wood and clear of `keepOut`, and every sample of it gentle, a shore rise over any water and clear of roads. */
@@ -270,7 +279,7 @@ export class Labyrinths {
     if (s === null) return false
     const d = Math.hypot(x - s.cx, z - s.cz)
     const k = 1 + swell(s, Math.atan2(z - s.cz, x - s.cx))
-    const far = s.rOuter * k + reach, mid = LABYRINTH.centre * k
+    const far = s.rOuter * k + reach, mid = s.centre * k
     if (d >= far) return false
     out.s = s
     out.near = Math.min(1, (far - d) / (far - mid))
@@ -283,8 +292,8 @@ export class Labyrinths {
     const m = this.mazeOf(s)
     const aw = Math.atan2(z - s.cz, x - s.cx)
     const r = Math.hypot(x - s.cx, z - s.cz) / (1 + swell(s, aw))
-    if (r < LABYRINTH.centre) return m.cells.length
-    const k = Math.floor((r - LABYRINTH.centre) / LABYRINTH.pitch)
+    if (r < s.centre) return m.cells.length
+    const k = Math.floor((r - s.centre) / LABYRINTH.pitch)
     if (k >= s.rings) return -1
     const a = aw - LABYRINTH.twist * Math.sin((1.4 * Math.PI * r) / s.rOuter + s.phase)
     const n = m.sectors[k], t = (((a - s.a0) / TAU) * n) % n
@@ -339,7 +348,7 @@ export class Labyrinths {
    *   `entrance` (the last ring's opened cell), `door` (ring 0's cell opened to the middle);
    *   `lines` [{ xz: Float32Array, closed }], `segments` (their pieces, x0 z0 x1 z1), `hash`;
    *   `cells` [x, z] per cell ring by ring, `centre`, `mouth` [x, z] a pace outside the entrance, `torches` [[x, z], [x, z]];
-   *   `towers` [{ x, z, ux, uz, corners, cell }] (u the unit out of its ladder's face, `corners` its posts' [x, z]), `altar` { x, z, ux, uz } (u toward the door), `beacon` [x, z];
+   *   `towers` [{ x, z, ux, uz, corners, cell }] (u the unit out of its ladder's face, `corners` its posts' [x, z]), `altar` { x, z, ux, uz } (u toward the door; a scaffold labyrinth's on its plank), `beacon` [x, z], `scaffold` (layers/scaffold.js, null in a plain labyrinth), `scaffoldFrom` (the index of postsOf's first scaffold post);
    *   `ways[id]` [{ to, x, z }] each opening out of node id (a cell, or `cells.length` the middle, at [x, z] `middle`) and the point in it, the entrance not among them.
    * Carved as a depth-first backtracker over the cells (long winding corridors), opened in `loops` places, then given one
    * door to the middle and one entrance, the outer cell farthest from that door along the carve.
@@ -350,9 +359,9 @@ export class Labyrinths {
     if (m !== undefined) return m
     const rand = mulberry32(regionHash(s.rx, s.rz, this.seed ^ 0x5bd1e995))
     const { rings } = s
-    const P = LABYRINTH.pitch, C = LABYRINTH.centre
+    const P = LABYRINTH.pitch, C = s.centre
     const bound = (k) => C + k * P
-    const sectors = sectorsOf(rings)
+    const sectors = sectorsOf(rings, C)
     const offs = [0]
     for (let k = 0; k < rings; k++) offs.push(offs[k] + sectors[k])
     const total = offs[rings]
@@ -566,10 +575,13 @@ export class Labyrinths {
       towers.push(best)
     }
     const [ax, az] = unit(cells[door][0] - s.cx, cells[door][1] - s.cz)
-    const altar = { x: s.cx, z: s.cz, ux: ax, uz: az }
-    const beacon = [s.cx - ax * BEACON.behind, s.cz - az * BEACON.behind]
+    const scaffold = s.tower ? scaffoldOf({ cx: s.cx, cz: s.cz, ux: ax, uz: az }, regionHash(s.rx, s.rz, this.seed ^ 0x5ca4401d)) : null
+    const [altarX, altarZ] = scaffold ? bayPoint(scaffold, scaffold.altar.i, scaffold.altar.j, 0, 0, [0, 0]) : [s.cx, s.cz]
+    const altar = { x: altarX, z: altarZ, ux: ax, uz: az }
+    const behind = scaffold ? (SCAFFOLD.bay * SCAFFOLD.bays) / 2 + 0.6 : BEACON.behind
+    const beacon = [s.cx - ax * behind, s.cz - az * behind]
     // The walkable graph: node `total` is the middle, every opening a way both sides hold, the entrance none.
-    const middle = at(C * MIDDLE_NODE, bearing(door + 0.5, sectors[0])).slice()
+    const middle = at(C * (scaffold ? SCAFFOLD_NODE : MIDDLE_NODE), bearing(door + 0.5, sectors[0])).slice()
     const ways = Array.from({ length: total + 1 }, () => [])
     const join = (a, b, r, t, n) => {
       const [x, z] = at(r, bearing(t, n))
@@ -584,7 +596,7 @@ export class Labyrinths {
         if (k > 0 && !wallIn[k][j]) join(offs[k] + j, offs[k - 1] + Math.floor((j * sectors[k - 1]) / n), bound(k), j + 0.5, n)
       }
     }
-    m = { site: s, sectors, offs, wallCw, wallIn, wallOut, entrance, door, lines, segments, hash, cells, centre: [s.cx, s.cz], middle, ways, mouth, torches, towers, altar, beacon, _posts: null, _carrots: null }
+    m = { site: s, sectors, offs, wallCw, wallIn, wallOut, entrance, door, lines, segments, hash, cells, centre: [s.cx, s.cz], middle, ways, mouth, torches, towers, altar, beacon, scaffold, scaffoldFrom: -1, _posts: null, _carrots: null }
     this._mazes.set(key, m)
     return m
   }
@@ -673,6 +685,10 @@ export class Labyrinths {
       }
     }
     for (const t of m.towers) for (const [x, z] of t.corners) out.push(x, z, t.ux, t.uz, rand() * TAU, rand(), TOWER.girth, TOWER.height / POST_HEIGHT)
+    if (m.scaffold !== null) {
+      m.scaffoldFrom = out.length / POST_STRIDE
+      for (const [x, z] of postsAt(m.scaffold)) out.push(x, z, m.scaffold.ux, m.scaffold.uz, rand() * TAU, rand(), SCAFFOLD.girth, SCAFFOLD.post / POST_HEIGHT)
+    }
     m._posts = new Float32Array(out)
     return m._posts
   }

@@ -76,11 +76,11 @@ Fights last about four rounds, so every effect is sized for that: two rounds, ti
 
 | Kind | Effect | What it does |
 |---|---|---|
-| Debuff | **blind** | 2 rounds: the target's foe-moves miss half the time (`BLIND_MISS`); never against a rooted foe |
-| Debuff | **mark** | 2 rounds: the next hit does `MARK_X` 1.75x and spends it |
-| Debuff | **root** | 2 rounds: can't Swap, Flee or dodge, deals `ROOT_X` 0.75x, moves after the other normal moves |
+| Debuff | **blind** | 2 rounds: the target's foe-moves miss 35% of the time (`BLIND_MISS`); never against a rooted foe |
+| Debuff | **mark** | 2 rounds: the next hit does `MARK_X` 2x and spends it |
+| Debuff | **root** | 2 rounds: can't Swap, Flee or dodge, deals `ROOT_X` 0.65x, moves after the other normal moves |
 | Debuff | **fear** | Routs a foe under 25% HP (40% if blind) |
-| Buff | **shield** | 2 rounds: hits on the user do `amount` (0.4-0.65x); a Stone shield also returns a share of the damage. Each shield or heal already cast that fight is 0.75x the last (`WEARY`) |
+| Buff | **shield** | 2 rounds: hits on the user do `amount` (0.4-0.73x); a Stone shield also returns a share of the damage. Each shield or heal already cast that fight is 0.75x the last (`WEARY`) |
 | Buff | **heal** | `amount` of max HP (0.28-0.5; `HEAL` 0.3 default), with the same wearing-down |
 | Status | **burn, poison, chill, sunder, soaked** | See Moves; poison stacks to three, each stack adding 50% to its tick (`STACKS`, `STACK_DOT`) |
 
@@ -104,13 +104,13 @@ Moves fall in three groups: pure damage (no rider), damage with a side effect (a
 
 ### Strong and weak
 
-Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides, mean fight 3 rounds, none stalled): a move's **worth** is its holders' win-rate points lost when it is struck from their kits. Against an all-attack kit of the same forms, the stock kits win 54% (was 37% before effects were rebalanced), picking a support move in 40% of move-rounds.
+Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides, mean fight under 3 rounds, none stalled): a move's **worth** is its holders' win-rate points lost when it is struck from their kits. Against an all-attack kit of the same forms, the stock kits win 52% (was 37% before effects were rebalanced), picking a support move in 37% of move-rounds. Blind is capped at 35% and shield and root kept moderate on purpose: a stronger blind or shield lets the weaker side neutralise a 2x element edge or a tier lead, which `check-pocket-stats` holds to 80-99% and 60%.
 
 | | Moves | Why |
 |---|---|---|
-| Strong (worth +15 or more) | bulwark, cyclone, ambush, blaze, pounce, overgrowth, inferno, eclipse, darkness | Heavy hitters, priority moves, and the one reflecting shield: damage and tempo still lead |
+| Strong (worth +15 or more) | ambush, overgrowth, bulwark, inferno, blaze, cyclone, eclipse, pounce | Heavy hitters, priority moves, and the one reflecting shield: damage and tempo still lead |
 | Support that pays | most shields, blinds, marks, roots and heals | Two-round spans, goes-first timing and the interactions above make them worth a slot in a one-on-one |
-| Weak still (about 0) | spread attacks (squall, miasma, quake, spray), fear-only moves (roar, wail), smoke screen, heat haze, hailstorm, chill stare, hot coals, bog mire, dust cloud, spore burst | Group-fight tools, or fear without its blind or finisher partner |
+| Weak still (about 0) | spread attacks (squall, miasma, quake, spray), fear-only moves (roar, wail), smoke screen, heat haze, hailstorm, chill stare, hot coals, bog mire, dust cloud, spore burst, howl, brace | Group-fight tools, or fear without its blind or finisher partner |
 
 Utility moves are measured only in one-on-one duels, so their group-fight worth is unmeasured (open question in [playtest-sim.md](playtest-sim.md)).
 

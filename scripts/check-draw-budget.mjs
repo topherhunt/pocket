@@ -48,6 +48,10 @@ plan.hermitages.sites.slice(0, 2).forEach((h, i) => {
   add(`hermitage-fork-${i}`, 'ground', Math.round(fork[0]), Math.round(fork[2]))
 })
 plan.labyrinthPlan.sites.slice(0, 2).forEach((l, i) => add(`labyrinth-${i}`, 'ground', Math.round(l.cx), Math.round(l.cz)))
+// A scaffold labyrinth's middle, its nets and plank over her head.
+const scaffoldSite = plan.labyrinthPlan.sites.find((l) => l.tower)
+if (!scaffoldSite) throw new Error('check-draw-budget: the plan holds no scaffold labyrinth')
+add('labyrinth-scaffold', 'ground', Math.round(scaffoldSite.cx), Math.round(scaffoldSite.cz))
 add('corruption', 'corruption', 0, 0)
 add('cave-0', 'cave', 0, 0, { k: 0 })
 const t0 = plan.towns.findIndex((q) => q.biome === 'forest')

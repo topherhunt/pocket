@@ -76,7 +76,7 @@ export function ladderSpots(sc, ld) {
   }
 }
 
-/** World (x, z) in the frame: `out` = [a, b, i, j] with (i, j) the bay or -1 outside the 6 m square. */
+/** World (x, z) into the frame: `out` = [a, b, i, j] with (i, j) the bay, or -1 outside the 6 m square. */
 export function frameOf(sc, x, z, out) {
   const dx = x - sc.cx, dz = z - sc.cz
   const a = dx * sc.ux + dz * sc.uz, b = dx * sc.vx + dz * sc.vz
@@ -178,7 +178,7 @@ function attempt(c, rand) {
   for (let l = 1; l <= 3; l++) {
     for (let k = Math.floor(rand() * 3); k > 0; k--) {
       const [i, j] = bays[Math.floor(rand() * bays.length)]
-      if ((l > 1 && !sc.floor[l - 1][i * N + j]) || (l === 3 && row(i, j) === cut) || (l < 3 && !sc.floor[l + 1][i * N + j] && false)) continue
+      if ((l > 1 && !sc.floor[l - 1][i * N + j]) || (l === 3 && row(i, j) === cut)) continue
       sc.floor[l][i * N + j] = 0
     }
   }
@@ -198,7 +198,6 @@ function attempt(c, rand) {
       const mine = bays.filter(([i, j]) => F[i * N + j] && region(l, i, j) === reg)
       if (mine.length === 0) continue
       const seen = new Set([mine[0][0] * N + mine[0][1]]), stack = [mine[0]]
-      // The first bay is not random-rolled by the region's order, so the carve starts where `mine` does: its shape comes from the rolls below.
       while (stack.length > 0) {
         const [i, j] = stack[stack.length - 1]
         const next = []

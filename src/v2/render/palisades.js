@@ -2,8 +2,10 @@
 import THREE from '../../three-instance.js'
 import { createPropMaterial } from '../../material.js'
 import { bakeImpostor, bakeImpostorView, impostorCardExtents } from '../../props/impostor.js'
-import { CHEST, POST, POST_CARD_FRAME, RUNG, TORCH_POLE, buildGem, buildLadder, buildPalisadePost, buildPlinth, buildTorchPole, buildTowerDeck, buildTreasureChest, tonePostCard } from '../../props/palisade.js'
-import { ALTAR, BEACON, POST_HEIGHT, POST_R, POST_STRIDE, TOWER } from '../layers/labyrinths.js'
+import { CHEST, POST, POST_CARD_FRAME, RUNG, TORCH_POLE, buildGem, buildHatchDeck, buildLadder, buildNetTexture, buildPalisadePost, buildPlinth, buildRopeCoil, buildRopeHang, buildTorchPole, buildTowerDeck, buildTreasureChest, tonePostCard } from '../../props/palisade.js'
+import { ALTAR, BEACON, POST_HEIGHT, POST_R, POST_STRIDE, TOWER, altarY } from '../layers/labyrinths.js'
+import { PLANK, SCAFFOLD, levelY } from '../layers/scaffold.js'
+import { netGeometry, onPlank, poseScaffold, scaffoldLadders, scaffoldRope, scaffoldSpans } from './scaffold-parts.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { PropArena } from './prop-arena.js'
 import { worldFlames, TRI_TORCH } from './fire-tris.js'
@@ -25,10 +27,14 @@ const REBUCKET = 1
 // Two gate torches and the beacon per labyrinth, three labyrinths in reach.
 const TORCHES = 9
 const FLAME = { height: 0.34, radius: 0.1 }
-// What stands in reach at once, per fixture kind: the towers' decks and ladders across the labyrinths, three labyrinths' poles, beacons, plinths and chests.
-const FIXTURE_CAPS = { poles: TORCHES, beacons: 3, decks: 24, ladders: 24, plinths: 3, chests: 3, chestsOpen: 3 }
+// What stands in reach at once, per fixture kind: the towers' decks and ladders across the labyrinths, three labyrinths' poles, beacons, plinths and chests, and their scaffolds' plank bays, hatch bays, ladders, rope coils and dropped ropes.
+const FIXTURE_CAPS = { poles: TORCHES, beacons: 3, decks: 72, ladders: 24, plinths: 3, chests: 3, chestsOpen: 3, hatchDecks: 6, rungs: 36, coils: 3, ropes: 3 }
 // The ladder's rails stand this far over the deck, the handhold for stepping off.
 export const LADDER_OVER = 1
+// A scaffold ladder answers a climber whose feet are this far outside its floors; the rope's coil sits this high on the plank, and its grab is this wide in radius.
+const SCAFFOLD_REACH = 0.6
+const ROPE_COIL_Y = 0.1
+const ROPE_GRAB = 0.3
 // The held gem's metres tall, and its tint by the first item looted (src/pocket/items/loot.js ids); any other item is plain stone.
 const GEM = { size: 0.12, tint: { coin: [1, 0.78, 0.25], jade: [0.3, 0.85, 0.5], ruby: [0.9, 0.15, 0.2], sapphire: [0.2, 0.35, 0.95], diamond: [0.95, 0.97, 1] }, plain: [0.8, 0.75, 0.6] }
 // Metres under a post's top her feet may be and still stand on it rather than be walled by it.
@@ -55,8 +61,11 @@ const _sites = []
 const _spanBuf = new Float64Array(8)
 const TAU = Math.PI * 2
 
-/** Post `i` of a Labyrinths.postsOf record standing on ground height `y`, into `matrix` and `color`; returns its variant. The bench places its wall through this too. */
-export function postPose(posts, i, y, matrix, color) {
+/** Post `i` of a Labyrinths.postsOf record standing on ground height `y`, into `matrix` and `color`; returns its variant. A post that is not a wall's is `top` metres up when that is given, else its record's height share. The bench places its wall through this too. */
+// A scaffold's key in the dropped-rope set.
+const ropeKey = (site) => `${site.rx},${site.rz}`
+
+export function postPose(posts, i, y, matrix, color, top = null) {
   const k = i * POST_STRIDE
   const tx = posts[k + 2], tz = posts[k + 3], roll = posts[k + 5], tall = posts[k + 7]
   const V = POST_VARY
@@ -70,14 +79,14 @@ export function postPose(posts, i, y, matrix, color) {
   _ql.setFromAxisAngle(_along.set(-tz, 0, tx), (rand() * 2 - 1) * V.along * wall)
   _q.premultiply(_ql)
   const fat = posts[k + 6]
-  matrix.compose(_p, _q, _s.set(fat, wall ? lerp(V.height, (roll * VARIANTS) % 1) : tall, fat))
+  matrix.compose(_p, _q, _s.set(fat, wall ? lerp(V.height, (roll * VARIANTS) % 1) : top === null ? tall : (top - y) / POST_HEIGHT, fat))
   const shade = lerp(V.shade, rand()), warm = (rand() * 2 - 1) * V.warm
   color.setRGB(shade * (1 + warm), shade, shade * (1 - warm))
   return Math.floor(roll * VARIANTS)
 }
 
-/** Maze `m`'s fixtures standing on `ground(x, z)`, each handed to `put(kind, matrix)`: the gate torches' poles, the beacon, each tower's deck and ladder, and the altar's plinth. */
-function poseFixtures(m, ground, put) {
+/** Maze `m`'s fixtures standing on `ground(x, z)`, each handed to `put(kind, matrix)`: the gate torches' poles, the beacon, each tower's deck and ladder, the altar's plinth and a scaffold's parts (render/scaffold-parts.js; `ropeDown` hangs its rope). */
+function poseFixtures(m, ground, put, ropeDown = false) {
   for (const [x, z] of m.torches) put('poles', _m.makeTranslation(x, ground(x, z), z))
   put('beacons', _m.makeTranslation(m.beacon[0], ground(m.beacon[0], m.beacon[1]), m.beacon[1]))
   for (const t of m.towers) {
@@ -91,7 +100,8 @@ function poseFixtures(m, ground, put) {
   }
   const al = m.altar
   _q.setFromAxisAngle(_up, Math.atan2(-al.uz, al.ux))
-  put('plinths', _m.compose(_p.set(al.x, ground(al.x, al.z), al.z), _q, _s.set(1, 1, 1)))
+  put('plinths', _m.compose(_p.set(al.x, altarY(m, ground), al.z), _q, _s.set(1, 1, 1)))
+  if (m.scaffold !== null) poseScaffold(m.scaffold, ground, put, ropeDown)
 }
 
 const vertsOf = (g) => (g.index ? g.index.count : g.getAttribute('position').count)
@@ -147,7 +157,7 @@ function typicalModel(labyrinths, posts, fixtures) {
 
 /** The fixtures' template geometries and the flat arrays (and their geometry) that bake every placed instance of them, sized for FIXTURE_CAPS. */
 export function fixtureKit() {
-  const templates = { poles: buildTorchPole(), beacons: buildTorchPole(BEACON.height), decks: buildTowerDeck(TOWER.deckHalf), ladders: buildLadder(TOWER.deck + LADDER_OVER, TOWER.ladderHalf), plinths: buildPlinth(ALTAR.half, ALTAR.height), chests: buildTreasureChest(false), chestsOpen: buildTreasureChest(true) }
+  const templates = { poles: buildTorchPole(), beacons: buildTorchPole(BEACON.height), decks: buildTowerDeck(TOWER.deckHalf), ladders: buildLadder(TOWER.deck + LADDER_OVER, TOWER.ladderHalf), plinths: buildPlinth(ALTAR.half, ALTAR.height), chests: buildTreasureChest(false), chestsOpen: buildTreasureChest(true), hatchDecks: buildHatchDeck(SCAFFOLD.bay / 2, SCAFFOLD.hatch, SCAFFOLD.hatchHalf), rungs: buildLadder(SCAFFOLD.rise + LADDER_OVER, TOWER.ladderHalf), coils: buildRopeCoil(), ropes: buildRopeHang() }
   const fixtureBake = bakeArrays(Object.entries(FIXTURE_CAPS).reduce((n, [kind, cap]) => n + cap * vertsOf(templates[kind]), 0))
   const fixtureGeometry = bakedGeometry(fixtureBake)
   fixtureGeometry.setDrawRange(0, 0)
@@ -159,10 +169,16 @@ export class Palisades {
   constructor(scene, { labyrinths, field, textures, patch, cards, loot, light }) {
     if (POST.radius !== POST_R) throw new Error(`Palisades: the post's radius ${POST.radius} is not the labyrinths' wall half width ${POST_R}`)
     if (POST.height !== POST_HEIGHT) throw new Error(`Palisades: the post's height ${POST.height} is not the labyrinths' ${POST_HEIGHT}`)
+    if (TOWER.deckHalf !== SCAFFOLD.bay / 2) throw new Error(`Palisades: a tower's deck ${TOWER.deckHalf} m is not half a scaffold bay`)
     if (!loot) throw new Error('Palisades: needs the LabyrinthLoot the altars answer to')
     this.labyrinths = labyrinths
     this.loot = loot
     this._lootVersion = -1
+    // Keys of the scaffolds whose rope has been dropped; this world's alone, and `onRope` is Climb's.
+    this._ropes = new Set()
+    this._ropeVersion = 0
+    this._ropeSeen = -1
+    this.onRope = null
     this.field = field
     this.textures = textures
     this.material = createPropMaterial(textures, { vertexColors: true })
@@ -189,6 +205,13 @@ export class Palisades {
     this.fixtures.visible = false
     this.fixtures.frustumCulled = false
     scene.add(this.fixtures)
+    // The scaffolds' nets: one alpha-masked mesh over every placed one.
+    this.netTexture = buildNetTexture()
+    this.netMaterial = patch(new THREE.MeshLambertMaterial({ map: this.netTexture, alphaTest: 0.5, side: THREE.DoubleSide }), 'v2-palisade-net')
+    this.net = new THREE.Mesh(new THREE.BufferGeometry(), this.netMaterial)
+    this.net.visible = false
+    this.net.frustumCulled = false
+    scene.add(this.net)
     this.flames = worldFlames(TORCHES, { ...TRI_TORCH, ...FLAME })
     scene.add(this.flames.group)
     this.torches = []
@@ -232,7 +255,7 @@ export class Palisades {
       changed = true
     }
     for (const a of this.active.values()) this.loot.has(a.site)
-    if (changed || this._lootVersion !== this.loot.version) {
+    if (changed || this._lootVersion !== this.loot.version || this._ropeSeen !== this._ropeVersion) {
       this._placeFixtures()
       this._liveGlow()
     }
@@ -248,8 +271,10 @@ export class Palisades {
     const posts = this.labyrinths.postsOf(s)
     const n = posts.length / POST_STRIDE
     const ids = new Int32Array(n)
+    const m = this.labyrinths.mazeOf(s)
+    const tops = m.scaffold === null ? null : levelY(m.scaffold, (x, z) => this.field.heightAt(x, z), PLANK) + LADDER_OVER
     for (let i = 0; i < n; i++) {
-      const variant = postPose(posts, i, this.field.heightAt(posts[i * POST_STRIDE], posts[i * POST_STRIDE + 1]), _m, _c)
+      const variant = postPose(posts, i, this.field.heightAt(posts[i * POST_STRIDE], posts[i * POST_STRIDE + 1]), _m, _c, tops !== null && i >= m.scaffoldFrom ? tops : null)
       const id = this._free.length > 0 ? this._free.pop() : this.posts.addInstance(variant)
       this.posts.setGeometryIdAt(id, variant)
       this.posts.setMatrixAt(id, _m)
@@ -299,7 +324,7 @@ export class Palisades {
   // The gate torches and beacons (lit while unlooted), the towers' decks and ladders and the altars, each with its chest, of the labyrinths placed.
   _placeFixtures() {
     this.torches.length = 0
-    const n = { poles: 0, beacons: 0, decks: 0, ladders: 0, plinths: 0, chests: 0, chestsOpen: 0 }
+    const n = { poles: 0, beacons: 0, decks: 0, ladders: 0, plinths: 0, chests: 0, chestsOpen: 0, hatchDecks: 0, rungs: 0, coils: 0, ropes: 0 }
     const white = _c.setRGB(1, 1, 1)
     let o = 0
     const put = (kind, matrix) => {
@@ -307,10 +332,13 @@ export class Palisades {
       o = bakeInto(this.fixtureBake, o, this.templates[kind], matrix, white)
     }
     this._lootVersion = this.loot.version
+    this._ropeSeen = this._ropeVersion
     const ground = (x, z) => this.field.heightAt(x, z)
+    const scaffolds = []
     for (const a of this.active.values()) {
       const m = this.labyrinths.mazeOf(a.site)
-      poseFixtures(m, ground, put)
+      poseFixtures(m, ground, put, this._ropes.has(ropeKey(a.site)))
+      if (m.scaffold !== null) scaffolds.push(m.scaffold)
       const looted = this.loot.has(a.site)
       if (!looted) {
         for (const [x, z] of [...m.torches, m.beacon]) {
@@ -320,8 +348,9 @@ export class Palisades {
       }
       const al = m.altar
       _q.setFromAxisAngle(_up, Math.atan2(al.ux, al.uz))
-      put(looted ? 'chestsOpen' : 'chests', _m.compose(_p.set(al.x, ground(al.x, al.z) + ALTAR.height, al.z), _q, _s.set(1, 1, 1)))
+      put(looted ? 'chestsOpen' : 'chests', _m.compose(_p.set(al.x, altarY(m, ground) + ALTAR.height, al.z), _q, _s.set(1, 1, 1)))
     }
+    this._placeNets(scaffolds, ground)
     if (this.torches.length > TORCHES) throw new Error(`Palisades: ${this.torches.length} torches in reach, room for ${TORCHES}`)
     this.flames.count = 0
     this.torches.forEach((t, i) => this.flames.place(i, t.x, t.y, t.z, { ...FLAME, phase: t.phase }))
@@ -332,6 +361,13 @@ export class Palisades {
     this.fixtures.instanceMatrix.needsUpdate = true
     // An instanced mesh with nothing to draw still issues its draw: three skips only an invisible one.
     this.fixtures.visible = o > 0
+  }
+
+  _placeNets(scaffolds, ground) {
+    const { geometry } = netGeometry(scaffolds, ground)
+    this.net.geometry.dispose()
+    this.net.geometry = geometry ?? new THREE.BufferGeometry()
+    this.net.visible = geometry !== null
   }
 
   // Hand each placed labyrinth's ground glow to its live torches (hearth-light.js LABYRINTH_GLOW).
@@ -371,15 +407,26 @@ export class Palisades {
   }
 
   /** The tower whose ladder (x, z) stands at, as `{ x, z, ux, uz, bottom, top }`: its foot within `reach` of the climber's spot TOWER.foot out along u, `bottom` the ground there and `top` the deck. Else null. */
-  ladderAt(x, z, reach) {
+  ladderAt(x, z, reach, y = null) {
     const s = this.labyrinths.siteAt(x, z)
     if (s === null || Math.hypot(x - s.cx, z - s.cz) > s.reach) return null
-    for (const t of this.labyrinths.mazeOf(s).towers) {
+    const m = this.labyrinths.mazeOf(s)
+    for (const t of m.towers) {
       const fx = t.x + t.ux * TOWER.foot, fz = t.z + t.uz * TOWER.foot
       if (Math.hypot(x - fx, z - fz) > reach) continue
-      return { x: fx, z: fz, ux: t.ux, uz: t.uz, bottom: this.field.heightAt(fx, fz), top: this.field.heightAt(t.x, t.z) + TOWER.deck }
+      return { x: fx, z: fz, ux: t.ux, uz: t.uz, exitX: t.x, exitZ: t.z, bottom: this.field.heightAt(fx, fz), top: this.field.heightAt(t.x, t.z) + TOWER.deck }
+    }
+    if (m.scaffold === null) return null
+    for (const l of this._scaffoldLadders(m)) {
+      if (Math.hypot(x - l.x, z - l.z) > reach || (y !== null && (y < l.bottom - SCAFFOLD_REACH || y > l.top + SCAFFOLD_REACH))) continue
+      return l
     }
     return null
+  }
+
+  // The ladders of maze m's scaffold as ladderAt's records.
+  _scaffoldLadders(m) {
+    return scaffoldLadders(m.scaffold, (x, z) => this.field.heightAt(x, z))
   }
 
   /** The rungs of the ladder nearest (x, y, z) within `reach`, as the ladder (ladderAt) with `rung` the grip height nearest y; else null. A hand's grab. */
@@ -393,7 +440,14 @@ export class Palisades {
       const ground = this.field.heightAt(lx, lz), top = this.field.heightAt(t.x, t.z) + TOWER.deck + LADDER_OVER
       if (y < ground || y > top + reach) continue
       const fx = t.x + t.ux * TOWER.foot, fz = t.z + t.uz * TOWER.foot
-      return { x: fx, z: fz, ux: t.ux, uz: t.uz, bottom: this.field.heightAt(fx, fz), top: top - LADDER_OVER, rung: ground + Math.max(1, Math.round((y - ground) / RUNG)) * RUNG }
+      return { x: fx, z: fz, ux: t.ux, uz: t.uz, exitX: t.x, exitZ: t.z, bottom: this.field.heightAt(fx, fz), top: top - LADDER_OVER, rung: ground + Math.max(1, Math.round((y - ground) / RUNG)) * RUNG }
+    }
+    const m = this.labyrinths.mazeOf(s)
+    if (m.scaffold === null) return null
+    for (const l of this._scaffoldLadders(m)) {
+      const across = Math.abs(-(x - l.px) * l.uz + (z - l.pz) * l.ux), out = Math.abs((x - l.px) * l.ux + (z - l.pz) * l.uz)
+      if (across > TOWER.ladderHalf + reach || out > reach || y < l.bottom || y > l.top + LADDER_OVER + reach) continue
+      return { ...l, rung: l.bottom + Math.max(1, Math.round((y - l.bottom) / RUNG)) * RUNG }
     }
     return null
   }
@@ -418,19 +472,52 @@ export class Palisades {
     let best = null
     for (const a of this.active.values()) {
       if (this.loot.has(a.site)) continue
-      const al = this.labyrinths.mazeOf(a.site).altar
-      const cy = this.field.heightAt(al.x, al.z) + ALTAR.height + (CHEST.body + CHEST.lid) / 2
+      const m = this.labyrinths.mazeOf(a.site), al = m.altar
+      const cy = altarY(m, (gx, gz) => this.field.heightAt(gx, gz)) + ALTAR.height + (CHEST.body + CHEST.lid) / 2
       const d = Math.hypot(al.x - x, cy - y, al.z - z) - CHEST.width / 2
       if (d < reach && (best === null || d < best.dist)) best = { dist: Math.max(0, d), size: CHEST.width, site: a.site }
+    }
+    for (const a of this.active.values()) {
+      const m = this.labyrinths.mazeOf(a.site)
+      if (m.scaffold === null) continue
+      const r = scaffoldRope(m.scaffold, (gx, gz) => this.field.heightAt(gx, gz)), down = this._ropes.has(ropeKey(a.site))
+      const [rx, rz] = down ? r.hang : r.coil
+      const d = Math.hypot(rx - x, (down ? r.top : r.top + ROPE_COIL_Y) - y, rz - z) - ROPE_GRAB
+      if (d < reach && (best === null || d < best.dist)) best = { dist: Math.max(0, d), size: ROPE_GRAB * 2, site: a.site, rope: true }
     }
     return best
   }
 
   /** Loot the labyrinth of a pickAt() hit (LabyrinthLoot.loot rolls the contents and tells the room, whose `onLoot` puts them in the inventory); the record is absorbed, so no gem is held, and still names the contents for the toast. */
   take(hit) {
+    if (hit.rope) {
+      const key = ropeKey(hit.site)
+      if (!this._ropes.has(key)) {
+        this._ropes.add(key)
+        this._ropeVersion++
+      } else {
+        if (this.onRope === null) throw new Error('Palisades.take: no onRope to descend by')
+        this.onRope(this.ropeAt(hit.site))
+      }
+      return { kind: 'treasure', absorbed: true }
+    }
     const contents = this.loot.loot(hit.site)
     const tint = GEM.tint[contents[0].item] ?? GEM.plain
     return { kind: 'treasure', absorbed: true, name: contents.map((e) => `${e.n} ${e.item}`).join(', '), size: GEM.size, geometry: this.gem, material: this.material, color: tint, scale: [1, 1, 1], stowable: true }
+  }
+
+  /** The rope of site's scaffold as `{ x, z, top, bottom }`: where it hangs, the plank's height and the ground. */
+  ropeAt(site) {
+    const m = this.labyrinths.mazeOf(site)
+    const r = scaffoldRope(m.scaffold, (x, z) => this.field.heightAt(x, z))
+    return { x: r.hang[0], z: r.hang[1], top: r.top, bottom: r.bottom }
+  }
+
+  /** Whether the eye at (x, y, z) is on the plank of the scaffold labyrinth it stands in. */
+  onPlank(x, y, z) {
+    const s = this.labyrinths.siteAt(x, z)
+    if (s === null || !s.tower) return false
+    return onPlank(this.labyrinths.mazeOf(s).scaffold, (gx, gz) => this.field.heightAt(gx, gz), x, y, z)
   }
 
   /** A peer looted a labyrinth: true when this world has it. For hands-net.js. */
@@ -485,9 +572,10 @@ export class Palisades {
       put(deck - DECK_THICK, deck, false)
       for (const [cx, cz] of t.corners) if ((x - cx) ** 2 + (z - cz) ** 2 < post) put(g - POST.bury, g + TOWER.height, true)
     }
+    if (m.scaffold !== null) scaffoldSpans(m.scaffold, (gx, gz) => this.field.heightAt(gx, gz), x, z, g, put)
     const al = m.altar
     const au = (x - al.x) * al.ux + (z - al.z) * al.uz, av = -(x - al.x) * al.uz + (z - al.z) * al.ux
-    if (Math.abs(au) < ALTAR.half && Math.abs(av) < ALTAR.half) put(g - 0.2, this.field.heightAt(al.x, al.z) + ALTAR.height, false)
+    if (Math.abs(au) < ALTAR.half && Math.abs(av) < ALTAR.half) put(g - 0.2, altarY(m, (gx, gz) => this.field.heightAt(gx, gz)) + ALTAR.height, false)
     return n
   }
 
@@ -513,6 +601,10 @@ export class Palisades {
     this.flames.group.removeFromParent()
     this.posts.dispose()
     for (const tier of this.lods) for (const g of tier) g.dispose()
+    this.net.removeFromParent()
+    this.net.geometry.dispose()
+    this.netMaterial.dispose()
+    this.netTexture.dispose()
     this.fixtures.removeFromParent()
     this.fixtureGeometry.dispose()
     for (const g of Object.values(this.templates)) g.dispose()

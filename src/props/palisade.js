@@ -170,6 +170,61 @@ export function buildLadder(height, half) {
   return propGeometry(parts)
 }
 
+/** A scaffold bay's plank deck `half` square, its top on y = 0, like buildTowerDeck but with a hatch cut at its +x edge: `hatch` = [near, far] metres in from that edge and `hatchHalf` either side of its middle. */
+export function buildHatchDeck(half, hatch, hatchHalf, seed = 1) {
+  const rand = mulberry32(seed * 104729 + 11)
+  const thick = 0.06
+  const slab = (x0, x1, z0, z1) => [new THREE.BoxGeometry(x1 - x0 - 0.012, thick, z1 - z0 - 0.012), [(x0 + x1) / 2, -thick / 2, (z0 + z1) / 2], LAYER.TIMBER_HEWN, 0.75 + 0.25 * rand()]
+  const x1 = half - hatch[1], x2 = half - hatch[0]
+  return propGeometry([
+    slab(-half, x1, -half, half),
+    slab(x1, x2, hatchHalf, half),
+    slab(x1, x2, -half, -hatchHalf),
+    slab(x2, half, -half, half),
+    [new THREE.BoxGeometry(0.1, 0.12, 2 * half), [-half * 0.55, -thick - 0.06, 0], LAYER.TIMBER_BEAM, 0.7],
+  ])
+}
+
+/** A coil of rope on y = 0: three stacked turns `radius` across. */
+export const ROPE = { radius: 0.16, tube: 0.035, hang: 0.02 }
+export function buildRopeCoil() {
+  const parts = []
+  for (let i = 0; i < 3; i++) parts.push([new THREE.TorusGeometry(ROPE.radius, ROPE.tube, 5, 12).rotateX(Math.PI / 2), [0, ROPE.tube + i * ROPE.tube * 1.7, 0], LAYER.TIMBER_BEAM, 1.15])
+  return propGeometry(parts)
+}
+
+/** A rope one metre long hanging from y = 1 to y = 0, to be scaled to its drop. */
+export function buildRopeHang() {
+  return propGeometry([[new THREE.CylinderGeometry(ROPE.hang, ROPE.hang, 1, 5, 1, true), [0, 0.5, 0], LAYER.TIMBER_BEAM, 1.15]])
+}
+
+/** The scaffold nets' alpha mask: `size` px square, one cell of diamond mesh with a rope border, `cell` px across; solid where the rope runs. Repeats. */
+export const NET = { size: 32, rope: 3 }
+export function buildNetTexture() {
+  const { size, rope } = NET
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const d1 = Math.abs(((x + y) % (size / 2)) - size / 4), d2 = Math.abs((((x - y) % (size / 2)) + size / 2) % (size / 2) - size / 4)
+      const border = x < rope - 1 || y < rope - 1
+      const on = border || Math.min(size / 4 - d1, size / 4 - d2) < rope / 2
+      const k = (y * size + x) * 4
+      data[k] = 150
+      data[k + 1] = 120
+      data[k + 2] = 80
+      data[k + 3] = on ? 255 : 0
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+  texture.magFilter = THREE.NearestFilter
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  return texture
+}
+
 /** The altar's plinth `half` square and `height` tall on y = 0: a footing, a shaft and a capstone of rubble masonry. */
 export function buildPlinth(half, height) {
   return propGeometry([
