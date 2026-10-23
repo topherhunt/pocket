@@ -25,7 +25,7 @@ import { Climb } from '../src/v2/climb.js'
 import { SEED, WORLD_HALF } from '../src/v2/config.js'
 
 const EVERY = Number(process.argv[2] ?? 1)
-const MIN_LABYRINTHS = 80
+const MIN_LABYRINTHS = 40
 // A corridor leaves the walker's centre a band about 0.75 m across; a 0.5 m grid cannot step diagonally through it.
 const GRID = 0.25
 
@@ -151,7 +151,7 @@ check(girths[0] > POST_GIRTH[0] * 0.7 && girths[1] < POST_GIRTH[1] * 1.3, 'every
   check(bad === 0, 'every labyrinth: its drums heard to 20 m past its outline, rising toward the middle, which is only its middle', `${bad} bearings wrong`)
 }
 
-// The giant's graph (mazeOf `ways`): one piece from the middle, every node found where it is by nodeAt, and every leg -- a node, the opening, the next node -- WAY_PAD clear of the walls.
+// The patrols' graph (mazeOf `ways`): one piece from the middle, every node found where it is by nodeAt, and every leg -- a node, the opening, the next node -- WAY_PAD clear of the walls.
 {
   const WAY_PAD = 0.25
   let split = 0, lost = 0, legs = 0, grazed = 0
@@ -176,7 +176,7 @@ check(girths[0] > POST_GIRTH[0] * 0.7 && girths[1] < POST_GIRTH[1] * 1.3, 'every
       }
     }
   }
-  check(split === 0, 'every labyrinth: the giant\'s graph is one piece, the middle to every cell', `${split} split`)
+  check(split === 0, 'every labyrinth: the patrols\' graph is one piece, the middle to every cell', `${split} split`)
   check(lost === 0, 'every labyrinth: nodeAt finds every cell\'s and the middle\'s node where it is', `${lost} lost`)
   check(grazed === 0, `every labyrinth: every leg of the graph ${WAY_PAD} m clear of the walls`, `${grazed}/${legs} grazed`)
 }

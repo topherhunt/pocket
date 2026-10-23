@@ -179,6 +179,26 @@ export function buildPlinth(half, height) {
   ])
 }
 
+/** The altar's chest, its long side along x and its front +z, standing on y = 0: a hewn box with two stone straps, its lid shut or thrown back on the rear edge over an empty hold. */
+export const CHEST = { width: 0.5, depth: 0.3, body: 0.2, lid: 0.1 }
+export function buildTreasureChest(open) {
+  const { width: W, depth: D, body: B, lid: L } = CHEST
+  const parts = [[new THREE.BoxGeometry(W, B, D), [0, B / 2, 0], LAYER.TIMBER_HEWN, 0.85]]
+  if (open) {
+    parts.push([new THREE.BoxGeometry(W - 0.06, 0.02, D - 0.06), [0, B - 0.01, 0], LAYER.BARK, 0.25])
+    parts.push([new THREE.BoxGeometry(W, L, D).translate(0, L / 2, D / 2).rotateX(-1.8), [0, B, -D / 2], LAYER.TIMBER_HEWN, 0.8])
+  } else {
+    parts.push([new THREE.BoxGeometry(W, L, D), [0, B + L / 2, 0], LAYER.TIMBER_HEWN, 1])
+    for (const x of [-0.16, 0.16]) parts.push([new THREE.BoxGeometry(0.05, B + L, D + 0.02), [x, (B + L) / 2, 0], LAYER.STONE, 0.55])
+  }
+  return propGeometry(parts)
+}
+
+/** A cut gem, an octahedron `size` tall: the held form of looted treasure, tinted by instance colour. */
+export function buildGem(size = 0.12) {
+  return propGeometry([[new THREE.OctahedronGeometry(size / 2).scale(0.8, 1, 0.8), [0, 0, 0], LAYER.STONE, 1.1]])
+}
+
 /** Parts [geometry, offset, layer, shade] into one geometry in the post's attributes, each face's uvProj its own plane's metres over texMetres. Disposes the parts. */
 function propGeometry(parts) {
   const pos = [], nrm = [], uv = [], layer = [], col = []

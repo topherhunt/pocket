@@ -17,10 +17,10 @@
      - `node scripts/check-anim.mjs` is green and `npm run build` passes.
      - Rig workflow, faults and tuning: 44-rig-kit.md. Review on `/creature-clips.html?ids=<id>` once each form is packed.
    - **Left:**
-     - Nothing reaches the game: `rig-kit pack` writes only `tools/creatures/work/<id>/rigged.glb` (gitignored), and no form is shipped to `public/creatures/`. Wildlife's deliverables 3, 5 and 6 wait on this.
-     - The ship step (LOD tiers, card bake, puppet materials, like `wildlife.js` does for the stag) is unbuilt. It reads `litter-cards.js`, `prop-arena.js` and `material.js`, which flora just rewrote.
+     - Every form reaches the game through the ship step below once `rig-kit pack` has written its `tools/creatures/work/<id>/rigged.glb` (gitignored).
+     - The ship step is built: `tools/creatures/ship-roster.mjs` writes `public/creatures/roster/` (149 forms, 2 LODs each, one atlas, a pose texture; 17 MB), and `src/v2/render/wild-creatures.js` draws it. See [wildlife/renderer.md](../wildlife/renderer.md). Open on this side: the 24 forms with no measured walk or run speed, the 11 forms on a defaulted size, and the pose texture's 10 MB.
      - Topher hasn't said whether to start shipping, or with which forms.
-5. **Sounds: not started.** Every wild sound in a biome belongs to a tameable creature (§6 principle 6), and each family's **Sound** column becomes a clip list.
+5. **Sounds: set written, not generated.** Manifest, generator, post-process and gate are built; the paid run awaits Topher's approval. See [sfx.md](../creatures/sfx.md). Every wild sound in a biome belongs to a tameable creature (§6 principle 6), and each family's **Sound** column becomes a clip list.
 
 **Glow.** Fire-flicker emissive for pyrefox (flame tails), cinderbog (lava cracks), fenlure and wispmother (lures), plus the Rememberer's eyes. Topher approved it on the condition it has no meaningful Quest cost. It's built and tuned on the review pages only, not in the game. The shader and the rules any game renderer must follow are in 44-rig-kit.md under `glow`. Cinderbog keys on hue (`warm`) at `[1, 0.28, 0.03]` × 1.5, matching the concept art's orange. Its mesh carries the lava as blotches rather than the art's bands; glow boxes over the back and tail would give bands at no cost.
 

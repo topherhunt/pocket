@@ -1,0 +1,147 @@
+// Two clients of the wild roster must see the same world: the headless half of the netplay twin harness (design/pocket/systems/netplay.md, "Twin clients").
+//
+//   node scripts/check-netplay-twins.mjs
+//
+// Two WildWorlds stand in for two clients that differ in everything local -- where the player stands, frame rate, how long they have been in the room, whether they provoked anything -- and are compared on what both would draw at the same room time.
+// First a static audit: the sources that carry shared creatures may reach for local randomness or the wall clock only where the design says a roll is one client's to make and announce.
+// Needs `npm run bake:v3`. scripts/check-netplay-browser.mjs runs the same comparison on two live pages.
+
+import { readFileSync } from 'node:fs'
+
+import { WILD } from '../src/pocket/wild-world.js'
+import { loadWildIsland } from './lib/wild-island.mjs'
+
+let failures = 0
+const check = (ok, label, detail = '') => {
+  if (!ok) failures++
+  console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? `   ${detail}` : ''}`)
+}
+
+// --- static audit -------------------------------------------------------------------------------------------------
+// file -> [count of Math.random / Date.now / performance.now uses, why those are one client's own]. A new use fails until it is argued here.
+const LOCAL = {
+  'src/v2/render/dragons.js': [1, 'the eye roll of a dragon is the quarry client\'s, which owes the room the chase'],
+  'src/v2/render/wild-striders.js': [12, 'rolls on a strider this client owns and announces (panic, shy, balk, shake), or a voice and an idle sway only its own ear and eye can compare'],
+  'src/v2/render/townsfolk.js': [5, 'a startled tied strider is announced; a greeting is aimed at the local player\'s head'],
+}
+const SHARED = [
+  'src/pocket/wild-world.js', 'src/pocket/spawn.js', 'src/pocket/encounter.js', 'src/pocket/netplay.js', 'src/sim/score.js', 'src/v2/creature-net.js',
+  'src/v2/render/wildlife.js', 'src/v2/render/snowmen.js', 'src/v2/render/hobs.js', 'src/v2/render/villagers.js', 'src/v2/render/dragons.js',
+  'src/v2/render/wild-striders.js', 'src/v2/render/townsfolk.js',
+]
+for (const file of SHARED) {
+  const code = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const uses = (code.match(/Math\.random|Date\.now|performance\.now/g) ?? []).length
+  const [allowed, why] = LOCAL[file] ?? [0, 'none']
+  check(uses === allowed, `${file}: ${allowed} local random or clock reads (${why})`, uses === allowed ? '' : `found ${uses}`)
+}
+
+// --- the wild roster, twice ---------------------------------------------------------------------------------------
+const island = await loadWildIsland()
+const SECONDS_PER_HOUR = 150
+const timeAt = (s, hour0) => {
+  const elapsed = hour0 + s / SECONDS_PER_HOUR
+  const day = Math.floor(elapsed / 24)
+  return { day, hour: elapsed - day * 24, seconds: s }
+}
+const T0 = 5000
+const HOME = { x: 0, z: 0 }
+
+/** A client: its own world, standing at `at`, stepping `rate` frames a second from `from`. */
+class Client {
+  constructor(at, rate, hour0, from) {
+    this.world = island.newWorld()
+    this.at = at
+    this.dt = 1 / rate
+    this.hour0 = hour0
+    this.t = from
+    this.world.warm({ ...at, yaw: 0 }, timeAt(from, hour0))
+  }
+
+  runTo(until, at = this.at) {
+    this.at = at
+    while (this.t + this.dt <= until + 1e-9) {
+      this.t += this.dt
+      this.world.update({ ...this.at, yaw: 0 }, timeAt(this.t, this.hour0), this.dt)
+    }
+  }
+
+  /** Every settled creature within `r` m of `around`, by id. */
+  seen(around, r) {
+    return new Map(this.world.creatures.filter((c) => c.dying === null && c.mode !== 'gone' && Math.hypot(c.x - around.x, c.z - around.z) <= r).map((c) => [c.id, c]))
+  }
+}
+
+const TOL_M = 0.05
+/** What differs between what two clients draw of the creatures round `around`: ids one lacks, and species, level, mode, clip or place that disagree. */
+function differ(a, b, around, r) {
+  const A = a.seen(around, r), B = b.seen(around, r)
+  const bad = []
+  for (const id of A.keys()) if (!B.has(id)) bad.push(`${id} only on A`)
+  for (const id of B.keys()) if (!A.has(id)) bad.push(`${id} only on B`)
+  for (const [id, x] of A) {
+    const y = B.get(id)
+    if (!y) continue
+    if (x.form !== y.form || x.level !== y.level) bad.push(`${id} is ${x.form} L${x.level} on A, ${y.form} L${y.level} on B`)
+    else if (x.mode !== y.mode || x.anim !== y.anim) bad.push(`${id} ${x.mode}/${x.anim} on A, ${y.mode}/${y.anim} on B`)
+    else if (Math.hypot(x.x - y.x, x.z - y.z) > TOL_M) bad.push(`${id} ${Math.hypot(x.x - y.x, x.z - y.z).toFixed(2)} m apart`)
+  }
+  return { n: A.size, bad }
+}
+const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.length ? `${d.bad.length} differ, e.g. ${d.bad.slice(0, 3).join('; ')}` : `${d.n} creatures`)
+
+// Standing 60 m apart, frame rates 60 and 17, B walked into the room 10 minutes after A.
+{
+  const A = new Client(HOME, 60, 14, T0)
+  A.runTo(T0 + 600)
+  const B = new Client({ x: 60, z: 0 }, 17, 14, T0 + 600)
+  A.runTo(T0 + 660)
+  B.runTo(T0 + 660)
+  report('afternoon: a client that joined ten minutes late draws the same creatures in the same places and clips', differ(A, B, { x: 30, z: 0 }, 120))
+}
+
+// A stays through dusk into the night; B arrives in the dead of night. Creatures that bed down at night must be abed on both.
+{
+  const hour0 = 15
+  const A = new Client(HOME, 30, hour0, T0)
+  A.runTo(T0 + SECONDS_PER_HOUR * 9)
+  const B = new Client({ x: 40, z: 20 }, 30, hour0, T0 + SECONDS_PER_HOUR * 9)
+  A.runTo(T0 + SECONDS_PER_HOUR * 9 + 5)
+  B.runTo(T0 + SECONDS_PER_HOUR * 9 + 5)
+  report('night: a client that stayed through dusk and one that arrived at midnight draw the same creatures abed and afoot', differ(A, B, { x: 20, z: 10 }, 120))
+}
+
+// ... and on through the morning.
+{
+  const hour0 = 20
+  const A = new Client(HOME, 30, hour0, T0)
+  A.runTo(T0 + SECONDS_PER_HOUR * 16)
+  const B = new Client({ x: -30, z: 30 }, 30, hour0, T0 + SECONDS_PER_HOUR * 16)
+  A.runTo(T0 + SECONDS_PER_HOUR * 16 + 5)
+  B.runTo(T0 + SECONDS_PER_HOUR * 16 + 5)
+  report('morning: a client that slept through the night in the world and one that arrived at noon draw the same creatures', differ(A, B, { x: 0, z: 15 }, 120))
+}
+
+// A's player walks up to the creatures at night, wakes and alarms them, then leaves; once they have calmed they are back on the room's schedule on both clients.
+{
+  const hour0 = 1
+  const A = new Client(HOME, 30, hour0, T0)
+  const B = new Client({ x: 200, z: 0 }, 30, hour0, T0)
+  // A fight she is drawn into ends at once: the pack is let go.
+  A.world.onEncounter((e) => A.world.release(e.pack.map((p) => p.id)))
+  A.runTo(T0 + 20)
+  B.runTo(T0 + 20)
+  const near = A.world.creatures.filter((c) => c.resting).sort((x, y) => Math.hypot(x.x, x.z) - Math.hypot(y.x, y.z))[0]
+  check(!!near, 'night: there are creatures abed near the origin to wake')
+  A.runTo(T0 + 21, { x: near.x + 1.5 * Math.cos(near.heading), z: near.z + 1.5 * Math.sin(near.heading) })
+  check(near.mode !== 'wander', 'night: her stepping up in front of it wakes it', near.mode)
+  A.runTo(T0 + 120, { x: near.x - 200, z: near.z })
+  A.runTo(T0 + 120 + WILD.calmS + 5)
+  B.runTo(T0 + 120 + WILD.calmS + 5)
+  check(near.resting && near.mode === 'wander', 'night: the one she woke has gone back to bed', `resting ${near.resting} mode ${near.mode} dying ${near.dying}`)
+  const d = differ(A, B, near, 60)
+  check(d.n > 0 && d.bad.length === 0, 'night: creatures A woke and left are back on the room\'s schedule, as they are for B', d.bad.length ? `${d.bad.length} differ, e.g. ${d.bad.slice(0, 3).join('; ')}` : `${d.n} creatures`)
+}
+
+console.log(failures ? `\n${failures} failing` : '\nall ok')
+process.exit(failures ? 1 : 0)

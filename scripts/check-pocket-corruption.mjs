@@ -32,7 +32,7 @@ check(ms < 4000, 'the zones plan in under 4 s', `${ms.toFixed(0)} ms`)
 const { n, cell, zone, depth } = grid
 const at = (i) => -WORLD_HALF + (i + 0.5) * cell
 
-// --- bible §4: 3-6 zones a biome, about half of each biome affected ---
+// --- bible §4: about five zones a biome, holding about a seventh of it ---
 const [least, most] = CORRUPTION.zones
 const land = SURFACE.map(() => 0), held = SURFACE.map(() => 0)
 for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -56,7 +56,7 @@ const shares = held.map((h, b) => h / land[b])
   const worst = Math.max(...out.map((o, i) => o / zones[i].cells))
   check(total > 0.01 && total < 0.1 && worst < 0.5, 'the goo bleeds past biome borders, 1-10% of it, and every zone lies mostly in its own biome', `${(total * 100).toFixed(1)}% of the goo, worst zone ${(worst * 100).toFixed(0)}%`)
 }
-check(shares.every((s) => s > 0.45 && s < 0.55), 'the goo holds 45-55% of each biome\'s land', SURFACE.map((b, i) => `${b} ${(shares[i] * 100).toFixed(0)}%`).join(', '))
+check(shares.every((s) => s > 0.12 && s < 0.18), 'the goo holds 12-18% of each biome\'s land', SURFACE.map((b, i) => `${b} ${(shares[i] * 100).toFixed(0)}%`).join(', '))
 
 // --- seeds: dry, inland, flat, in their own biome, at the deepest of their zone ---
 const S = CORRUPTION.seed

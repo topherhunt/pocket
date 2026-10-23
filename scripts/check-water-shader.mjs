@@ -517,9 +517,11 @@ check(waterSrc.includes('wlBlocked('), 'the reflection is occluded by the terrai
   // a debug tap left in -- is a 25% fragment cost rise nobody chose.
   const frag = water.material.fragmentShader
   const noiseCalls = (frag.match(/wNoise\(/g) ?? []).length - 1 // minus the definition
-  check(noiseCalls === WAVE_LAYERS.length,
-    'the fragment shader evaluates the noise once per layer and no more',
-    `${noiseCalls} calls, ${WAVE_LAYERS.length} layers`)
+  // The swamp's duckweed adds two taps, behind `vStill > 0.5`.
+  const STILL_TAPS = 2
+  check(noiseCalls === WAVE_LAYERS.length + STILL_TAPS,
+    'the fragment shader evaluates the noise once per layer, plus the still water\'s two scum taps, and no more',
+    `${noiseCalls} calls, ${WAVE_LAYERS.length} layers + ${STILL_TAPS}`)
 
   // ...and the detail layers must sit behind the distance branch, or the far
   // half of every lake pays for ripples it is too far away to resolve. The
@@ -574,7 +576,7 @@ check(waterSrc.includes('wlBlocked('), 'the reflection is occluded by the terrai
   const lakeDflt = water.material.defaultAttributeValues.aLake
   const lapUniform = water.material.uniforms.uLap.value
   const raiseUniform = water.material.uniforms.uLakeRaise.value
-  check(/attribute float aLake;/.test(vs) && /aLake \* \( uLap\.x \* \( 0\.5 - 0\.5 \* cos\( uLap\.y \* uTime \) \)\s*\+ uLakeRaise\.x \* smoothstep\( uLakeRaise\.y, uLakeRaise\.z, cameraPosition\.y - worldPos\.y \) \)/.test(vs),
+  check(/attribute float aLake;/.test(vs) && /float lake = step\( 0\.5, aLake \) \* step\( aLake, 1\.5 \);[\s\S]*lake \* \( uLap\.x \* \( 0\.5 - 0\.5 \* cos\( uLap\.y \* uTime \) \)\s*\+ uLakeRaise\.x \* smoothstep\( uLakeRaise\.y, uLakeRaise\.z, cameraPosition\.y - worldPos\.y \) \)/.test(vs),
     'the vertex stage lifts a sheet by aLake times a raised cosine of uLap on uTime plus uLakeRaise ramped on the eye\'s height over the plane')
   check(Array.isArray(lakeDflt) && lakeDflt.length === 1 && lakeDflt[0] === 0, 'a sheet without an aLake buffer defaults to 0, still', JSON.stringify(lakeDflt))
   check(lapUniform.x === WATER.lapHeight && Math.abs(lapUniform.y - (2 * Math.PI) / WATER.lapPeriod) < 1e-9 && WATER.lapHeight > 0 && WATER.lapPeriod > 0,
@@ -894,7 +896,7 @@ check(waterSrc.includes('wlBlocked('), 'the reflection is occluded by the terrai
   // worldSilhouette's return, which IS uSilTint wherever the capture has no
   // colour of its own, so the invariant is unchanged and the colour is better
   // where there is one. What matters is that both sides read the same thing.
-  check(/vec3 body = mix\( uTint, land\.rgb, blocked \);/.test(frag)
+  check(/vec3 body = mix\( uTint \* mix\( vec3\( 1\.0 \), vec3\([^)]*\), vStill \), land\.rgb, blocked \);/.test(frag)
     && /refl = mix\( refl, land\.rgb, blocked \);/.test(frag)
     && /vec3 color = mix\( body, refl, mirror \);/.test(frag),
     'a fully blocked patch composites to the silhouette at every viewing angle',

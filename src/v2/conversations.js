@@ -29,6 +29,8 @@ export const TALK = {
   pairGap: 30,
   // Seconds a hailed one takes to turn to her before answering, at least and at most.
   answer: [1.2, 1.8],
+  // A place speaker's words are shown in pages of at most this many characters (the panel's four lines).
+  page: 190,
 }
 
 const EMPTY = Array.from({ length: GRID.cols * GRID.rows }, () => ({ text: '', kind: 'empty' }))
@@ -70,6 +72,12 @@ export class Conversations {
     this.asked = new Map()
     this.pairs = new Map()
     this.turns = []
+    // The Pocket quest layer (talk/pocket-host.js), set by main.js once built over this room's world.
+    this.pocket = null
+    this.coins = () => 0
+    // The scripted speakers of the main line's places: `speakers()` gives `[{ id, x, y, z }]` in world metres (set by main.js); `place` is the open talk with one, `{ id, name, at, pages, options, closing }`.
+    this.speakers = () => []
+    this.place = null
   }
 
   /** The key's stand-in for her voice. */
@@ -78,11 +86,12 @@ export class Conversations {
   }
 
   get open() {
-    return this.chat !== null
+    return this.chat !== null || this.place !== null
   }
 
   dispose() {
     if (this.chat) this._end()
+    if (this.place) this._placeEnd()
     if (this.coming) this._unhold(this.coming.p)
     this.panel.group.removeFromParent()
   }
@@ -126,10 +135,11 @@ export class Conversations {
     if (indoors) this._drain()
     else this._chatter(head)
     if (this.chat) this._keep(head, scale, indoors)
+    if (this.place) this._placeKeep(head, scale, indoors)
     const mic = this.mic()
     const spoke = (mic !== null && mic.spike(seconds, dt)) || this.hailed
     this.hailed = false
-    if (spoke && this.chat === null && !indoors) this._hail(head, gaze, scale)
+    if (spoke && this.chat === null && this.place === null && !indoors) this._hail(head, gaze, scale)
     if (this.coming) this._wait()
     else if (this.chat === null && !indoors && Math.floor(seconds / TALK.approach.every) !== Math.floor((seconds - dt) / TALK.approach.every)) this._approach(head, scale)
   }
@@ -188,7 +198,10 @@ export class Conversations {
 
   _hail(head, gaze, scale) {
     const p = this._faced(head, gaze, scale, this._people([]))
-    if (p === null) return
+    if (p === null) {
+      this._placeHail(head, scale)
+      return
+    }
     // One who came to her and waits is already facing her, and answers at once.
     const approached = this.coming !== null && this.coming.p.mind === p.mind && this.coming.hailed
     if (this.coming && this.coming.p.mind !== p.mind) this._unhold(this.coming.p)
@@ -212,7 +225,16 @@ export class Conversations {
     this.chat.answerAt = null
     // Left be, they turn her off before a word is weighed.
     const line = (this.alone.get(p.mind.id) ?? -Infinity) > this.now ? chat._end(chat.conv._line(p.mind.kind === 'leafkin' ? 'Go. Bye.' : 'Not now.', 'talk-shrug', { moment: 'mood.busy' }), 'declined') : chat.open()
-    this._answer(line, head)
+    this._answer(this._withQuests(p, line), head)
+  }
+
+  /** What their quests have to say (an offer, a reminder, a reply) said on top of their greeting; the greeting itself when they have nothing or have turned her off. */
+  _withQuests(p, line) {
+    if (this.pocket === null || p.kind !== 'town' || line.ended) return line
+    const said = this.pocket.lines(p.mind.id, this.now, this.coins())
+    if (said.length === 0) return line
+    const last = said[said.length - 1]
+    return { ...line, text: [line.text, ...said.map((l) => l.text)].join(' '), gesture: last.gesture, toward: last.toward, moment: last.moment }
   }
 
   _busy(p) {
@@ -221,6 +243,7 @@ export class Conversations {
 
   /** Cell `hit` (a raycast hit) pressed on the dialog grid: whether the panel took it. */
   press(hit, head) {
+    if (this.place !== null) return this._placePress(hit)
     if (this.chat === null || this.chat.answerAt !== null) return false
     const i = this.panel.indexAt(hit)
     if (i < 0) return false
@@ -281,6 +304,77 @@ export class Conversations {
   _unhold(p) {
     if (p.kind === 'town') this.townsfolk.release(p.c, this.now)
     else this.villagers.release(p.c.id)
+  }
+
+  // -- the speakers of the main line's places (pocket/quests/places.js) ---------------------------------------
+
+  /** Hails the nearest place speaker within reach: opens the talk with what they say first. */
+  _placeHail(head, scale) {
+    if (this.pocket === null) return
+    let best = null, bestD = (TALK.hail + 1) * scale
+    for (const s of this.speakers()) {
+      const d = Math.hypot(s.x - head.x, s.z - head.z)
+      if (d < bestD) { best = s; bestD = d }
+    }
+    if (best === null) return
+    this.place = { id: best.id, at: { x: best.x, y: best.y, z: best.z }, name: '', pages: [], options: [], closing: null }
+    this.grid.reset()
+    this._placeLoad(this.pocket.speak(best.id, this.now))
+  }
+
+  /** Shows `reply` (`{ name, text, options }`): its text in pages, the options on the last. */
+  _placeLoad(reply) {
+    const place = this.place
+    place.name = reply.name
+    place.options = reply.options
+    place.pages = []
+    let page = ''
+    for (const sentence of reply.text.split(/(?<=[.!?"])\s+/)) {
+      if (page !== '' && page.length + 1 + sentence.length > TALK.page) { place.pages.push(page); page = sentence } else page = page === '' ? sentence : `${page} ${sentence}`
+    }
+    place.pages.push(page)
+    place.closing = null
+    this._placeShow()
+  }
+
+  _placeMenu() {
+    const { pages, options } = this.place
+    return pages.length > 1 ? [{ path: ['...'], topic: '__more' }] : options.map((o) => ({ path: [o.label], topic: o.id }))
+  }
+
+  _placeShow() {
+    const place = this.place
+    const menu = this._placeMenu()
+    if (menu.length === 0) {
+      place.closing = this.now + TALK.linger + place.pages[0].split(' ').length / TALK.wordsPerS
+      this.panel.show(place.name, place.pages[0], EMPTY)
+    } else this.panel.show(place.name, place.pages[0], this.grid.cells(menu))
+  }
+
+  _placePress(hit) {
+    const i = this.panel.indexAt(hit)
+    if (i < 0) return false
+    if (this.place.closing !== null) return true
+    const menu = this._placeMenu()
+    const topic = this.grid.press(menu, i)
+    if (topic === null) this.panel.setCells(this.grid.cells(menu))
+    else if (topic === '__more') {
+      this.place.pages.shift()
+      this._placeShow()
+    } else this._placeLoad(this.pocket.choose(this.place.id, topic, this.now))
+    return true
+  }
+
+  _placeKeep(head, scale, indoors) {
+    const { at, closing } = this.place
+    if (indoors || Math.hypot(at.x - head.x, at.z - head.z) > (TALK.leave + 1) * scale || (closing !== null && this.now >= closing)) { this._placeEnd(); return }
+    this.panel.place(head, at, scale)
+  }
+
+  _placeEnd() {
+    this.place = null
+    this.panel.hide()
+    this.grid.reset()
   }
 
   // -- one who comes to her ------------------------------------------------------------------------------------

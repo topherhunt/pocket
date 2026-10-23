@@ -84,6 +84,7 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
       - Each biome has 3-6 corruption zones. To clear a zone, you need to first enter it with sufficiently strong creatures to face its unpredictable corrupted ones, explore/fight your way to the center, fight the Guardian who is tasked with guarding that corruption-seed, then take the seed and place it in the Vault at the top center of the island.
     - Final goal: Tame all 150 creature types. The more you tame, the more regions of the Vault you open up, with access to detailed lore about the island and creatures. Taming all creature types from a specific biome unlocks the vault region for that biome; taming all 150 unlocks the central archive.
 - Things to address:
+  - "Every town has one to three quest givers" - every town should have at least 2 procedural quests starting from it. We want this to feel like a big lush world.
   - Fix terrain.
     - [x] Less massive mountains along most coasts.
     - Central snowy peaks: halve the bowl-carving effect, doesn't look good. The fin peaks don't look good either.
@@ -96,6 +97,8 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
   - Then re-evaluate how the road path placement goes. How many ladders & stair-carves are needed? There shouldn't be that many.
   - Tune the procedural buildings per biome. Thatch huts in jungle & swamp prob needs a new better texture. Plaster wood-frame walls aren't appropriate there. Windows should glow at night.
   - Terrain textures idea: what if MOST triangles can just be a simple lookup on a tiling texture, and blending is only needed on those triangles that actually need to change textures? So most polygons are as cheap as possible per-pixel, and only certain "hems" are a higher-effort material that takes more work per pixel.
+  - Pines: Rework the mesh so the main portion of each bough is solid, and there's a thin hem of just 3 tris per side of each bough that's frayed, so I can have that ragged look. Try the same w oak boughs.
+  - Can mushrooms be ONE mesh, with different textures painted on for different appearances, and vertex shader flags to give it different stretching/shapes so you can have pointier vs rounder ones while still all being one Instanced Mesh? That would further cut down on draw calls.
 
 ---
 

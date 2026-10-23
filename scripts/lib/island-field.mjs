@@ -8,7 +8,7 @@ import { RELIEF_DEFAULTS } from '../../src/v2/height/relief.js'
 import { Layers } from '../../src/v2/layers/layers.js'
 import { BAKE_DIR, openBaked } from '../../src/v3/bake.js'
 import { TileStore, tileCount, tileKey } from '../../src/v3/tiles.js'
-import { FineJitter } from '../../src/v3/fine.js'
+import { islandDetail } from '../../src/v3/swamp.js'
 import { CoastDistance } from '../../src/v3/coast.js'
 import { BiomeQuery } from '../../src/v3/query.js'
 import { BIOMES } from '../../src/v3/biomes.js'
@@ -42,7 +42,7 @@ export async function loadIslandField(seed = SEED) {
   heightmap.attachTiles(tiles)
   const doc = structuredClone(island.doc)
   const layers = Layers.deserialize(island.doc)
-  const field = new V2Height({ heightmap, layers: new Layers(), seed, relief: RELIEF_DEFAULTS, detail: new FineJitter({ seed, cell: island.fineCell }) })
+  const field = new V2Height({ heightmap, layers: new Layers(), seed, relief: RELIEF_DEFAULTS, detail: islandDetail({ seed, cell: island.fineCell }, { data: island.height, classes: island.ground, n: island.n, world: (island.n - 1) * island.cell }) })
   field.setLayers(layers)
   const coast = CoastDistance.fromMask(island.coast)
   const biomes = new BiomeQuery(island.ground, island.n, island.cell)

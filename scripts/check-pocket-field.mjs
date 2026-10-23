@@ -8,7 +8,7 @@ import { HUNTER_LEASH_M, UNSEEN_S, packFor } from '../src/pocket/encounter.js'
 import { FieldFight, KNEEL, STAGE, menu, stage } from '../src/pocket/field.js'
 import { Pocket } from '../src/pocket/pocket.js'
 import { START } from '../src/pocket/respect.js'
-import { fighter } from '../src/pocket/sim/forest.js'
+import { fighter } from '../src/pocket/stats.js'
 import { picks } from '../src/pocket/sim/policy.js'
 
 let failures = 0
@@ -33,7 +33,7 @@ const six = (level, forms) => forms.map((form, i) => fighter(`m${i}`, form, leve
 const you = (x, z, kneel = false) => ({ x, z, headY: kneel ? STAND - KNEEL.dropM - 0.05 : STAND, standY: STAND })
 let walked = null
 for (let seed = 1; seed <= 200 && !walked; seed++) {
-  const fight = startFight({ seed, players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: true, six: six(15, ['Bristlet', 'Sproutfawn', 'Greypup']), out: ['m0'] }], wild: [fighter('w0', 'Puffcap', 10)] })
+  const fight = startFight({ seed, players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: true, six: six(15, ['Bristlet', 'Sproutfawn', 'Greypup']), out: ['m0'] }], wild: [fighter('w0', 'Puffcap', 12)] })
   const ff = new FieldFight({ fight, pid: 'you', at: { x: 0, z: 0 } })
   const w = { x: 0, z: 0 }
   const trace = { standingInReach: false, farKneel: false }
@@ -106,7 +106,7 @@ const f3 = runFight(['Bristlet'], 'Puffcap', 20, ['w0'])
 const ff3 = new FieldFight({ fight: f3, pid: 'you', at: { x: 0, z: 0 } })
 ff3.choose({ flee: true })
 const slow = chase(ff3, (p) => p)
-check(slow.hits.length === 0 && ff3.phase === 'over', 'a cautious creature lets you go')
+check(slow.hits.length === 0 && ff3.phase === 'over', 'a cautious creature lets you go', slow.hits.length + ' ' + ff3.phase)
 
 console.log(failures ? `\n${failures} failing` : '\nall ok')
 process.exit(failures ? 1 : 0)

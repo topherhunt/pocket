@@ -574,8 +574,7 @@ const LEAF_SNOW_CAP = [0.25, 0.6]
 // The island's planting law, per v3/biomes.js class: the steepest ground in degrees, and its plants, each
 // `{ id, d }` with d its stems per m^2 -- a number, or a ramp `{ base, w, by, from, to }` worth
 // base + w * smoothstep over `by` (`above` the snow line or metres to the `coast`; from > to ramps down).
-// A plant may carry `scale`, its range in place of FLORA_FORM's (so one species stands twice: the
-// canyon's scrub is a dwarf juniper), and `reach`, metres (plus a tile's rank quantisation) past which it
+// A plant may carry `scale`, its range in place of FLORA_FORM's (so one species stands at a different size per biome), and `reach`, metres (plus a tile's rank quantisation) past which it
 // is never drawn: it takes only ranks the thinning drops nearer than that, its d compensated so it holds inside. A class with no row
 // grows nothing. `alpine` thins and stunts every class above the snow line; TREELINE would empty the
 // snow biome, which mostly stands above it. `shore` is the coast distance a trunk keeps from the sea.
@@ -592,51 +591,51 @@ const ISLAND = {
       plants: [
         { id: 'pine', d: 0.008 },
         { id: 'bristlecone-1', d: { base: 0, w: 0.002, by: 'above', from: 0, to: 200 } },
-        { id: 'snowcandle-1', d: 0.002, reach: 80 },
+        { id: 'snowcandle-1', d: 0.004, reach: 80 },
       ],
     },
     forest: {
       slope: 42,
       plants: [
-        { id: 'oak-trunk-3', d: 0.0035 },
+        { id: 'oak-trunk-3', d: 0.0014 },
         { id: 'pine', d: { base: 0.0005, w: 0.009, by: 'above', from: -250, to: -50 } },
         { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
-        { id: 'antlerbush-1', d: 0.004, reach: 80 },
+        { id: 'antlerbush-1', d: 0.01, reach: 80 },
       ],
     },
     jungle: {
       slope: 50,
       plants: [
-        { id: 'strangler-proc', d: 0.003 },
+        { id: 'strangler-proc', d: 0.0012 },
         { id: 'palm-proc', d: { base: 0.0008, w: 0.006, by: 'coast', from: 40, to: 8 } },
         { id: 'lanternfruit-4', d: 0.005 },
-        { id: 'snapjaw-1', d: 0.004, reach: 80 },
+        { id: 'snapjaw-1', d: 0.01, reach: 80 },
       ],
     },
     swamp: {
       slope: 35,
       plants: [
-        { id: 'mangrove-3', d: 0.0035 },
+        { id: 'mangrove-3', d: 0.0012 },
         { id: 'drowned-1', d: 0.0008 },
         { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
-        { id: 'gulletwort-3', d: 0.004, reach: 80 },
-        { id: 'mistpuff-1', d: 0.01, reach: 70 },
+        { id: 'gulletwort-3', d: 0.008, reach: 80 },
+        { id: 'mistpuff-1', d: 0.012, reach: 80 },
       ],
     },
     desert: {
       slope: 35,
       plants: [
         { id: 'candelabra-1', d: 0.0012 },
-        { id: 'wellbarrel-1', d: 0.0015, reach: 100 },
-        { id: 'saltspire-4', d: 0.006, reach: 80 },
+        { id: 'wellbarrel-1', d: 0.003, reach: 80 },
+        { id: 'saltspire-4', d: 0.012, reach: 80 },
       ],
     },
     canyon: {
       slope: 35,
       plants: [
-        { id: 'juniper-2', d: 0.0004 },
-        { id: 'juniper-2', d: 0.005, scale: [0.22, 0.4], reach: 100 },
-        { id: 'stonecup-1', d: 0.006, reach: 70 },
+        { id: 'juniper-2', d: 0.0002 },
+        { id: 'stonecup-1', d: 0.012, reach: 80 },
+        { id: 'wellbarrel-1', d: 0.003, scale: [0.8, 1.3], reach: 80 },
         { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
       ],
     },
@@ -650,21 +649,21 @@ const ISLAND = {
 // The trunk at the top of its range must stay inside sticks.js TRUNK_MAX_M; the constructor checks.
 const FLORA_FORM = {
   'oak-trunk-3': { trunk: 1.0, crownBase: 0.3, scale: [0.45, 0.8], wind: 0.65, limb: 2 },
-  'mangrove-3': { trunk: 0.7, crownBase: 0.35, scale: [0.7, 1.1], wind: 0.5, limb: 1.5 },
+  'mangrove-3': { trunk: 0.7, crownBase: 0.35, scale: [0.45, 0.75], wind: 0.5, limb: 1.5 },
   'strangler-proc': { trunk: 2.0, crownBase: 0.4, scale: [0.5, 0.95], wind: 0.5, limb: 3 },
   'palm-proc': { trunk: 0.25, crownBase: 0.85, scale: [0.8, 1.25], wind: 2.5, limb: 0.6 },
   'lanternfruit-4': { trunk: 0.2, crownBase: 0.4, scale: [0.8, 1.2], wind: 1.3, limb: 0.5 },
-  'juniper-2': { trunk: 0.25, crownBase: 0.25, scale: [0.6, 1.1] },
+  'juniper-2': { trunk: 0.25, crownBase: 0.25, scale: [0.85, 1.7] },
   'bristlecone-1': { trunk: 0.6, crownBase: 0.3, scale: [0.6, 1.0] },
   'drowned-1': { trunk: 0.4, crownBase: 0.4, scale: [0.6, 1.0] },
   'candelabra-1': { trunk: 0.3, crownBase: 0.35, scale: [0.5, 1.6] },
-  'antlerbush-1': { trunk: 0.15, crownBase: 0.1, scale: [0.7, 1.3], wind: 0.5, limb: 0.3 },
+  'antlerbush-1': { trunk: 0.15, crownBase: 0.1, scale: [1.0, 1.8], wind: 0.5, limb: 0.3 },
   'gulletwort-3': { trunk: 0.2, crownBase: 0.1, scale: [0.8, 1.2] },
-  'mistpuff-1': { trunk: 0.2, crownBase: 0.1, scale: [0.6, 1.6] },
-  'snapjaw-1': { trunk: 0.15, crownBase: 0.1, scale: [0.8, 1.3] },
-  'saltspire-4': { trunk: 0.15, crownBase: 0.1, scale: [0.7, 1.5] },
+  'mistpuff-1': { trunk: 0.2, crownBase: 0.1, scale: [1.5, 3.0] },
+  'snapjaw-1': { trunk: 0.15, crownBase: 0.1, scale: [1.0, 1.6] },
+  'saltspire-4': { trunk: 0.15, crownBase: 0.1, scale: [1.2, 2.0] },
   'wellbarrel-1': { trunk: 0.6, crownBase: 0.1, scale: [0.7, 1.1] },
-  'stonecup-1': { trunk: 0.25, crownBase: 0.1, scale: [0.7, 1.4] },
+  'stonecup-1': { trunk: 0.25, crownBase: 0.1, scale: [1.5, 3.0] },
   'snowcandle-1': { trunk: 0.15, crownBase: 0.1, scale: [0.8, 1.2] },
 }
 
@@ -675,7 +674,7 @@ export const TRUNK_MAX_M = 2
 
 // LitterCards slots the island's flora claims beyond main.js's own: every flora tree out of its mesh
 // band is a pool card. The constructor throws if its claim outgrows this.
-export const FLORA_POOL_CARDS = 32768
+export const FLORA_POOL_CARDS = 49152
 
 // Metres around a teleport's landing that `keepUp` grows before the next frame.
 const KEEP_UP_M = 60

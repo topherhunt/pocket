@@ -4,7 +4,7 @@ import { FLAME_HOT } from '../../village/shapes.js'
 import { createGenPropMaterial, ladderBounds, ladderGeometries } from './gen-props.js'
 import { loadCritterGlb } from './critters.js'
 import { flicker } from './fire.js'
-import { TRI_LAMP, TriFlames } from './fire-tris.js'
+import { TRI_LAMP, worldFlames } from './fire-tris.js'
 
 // The village's lamp-posts (DESIGN.md §30): the shipped lamp-post pick (an
 // open clay dish under a hide hood) wherever the build put one (rooms/village.js
@@ -104,7 +104,7 @@ export class Lamps {
     for (const m of this.matrices) this.posts.setMatrixAt(this.posts.count++, m)
     this.posts.instanceMatrix.needsUpdate = true
     // One flame in every dish, all in one draw, shown only while lit.
-    this.flames = new TriFlames(n, TRI_LAMP, { seed })
+    this.flames = worldFlames(n, TRI_LAMP, { seed })
     this.lamps.forEach((l, i) => this.flames.place(i, l.x, l.flameY, l.z, { height: TRI_LAMP.height * LAMP.flame, radius: TRI_LAMP.radius * LAMP.flame, phase: l.phase, group: l.group }))
     this.flames.group.visible = false
     this.group = new THREE.Group()

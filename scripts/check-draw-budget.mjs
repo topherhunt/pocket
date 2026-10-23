@@ -1,0 +1,156 @@
+// Draw-call audit: boots ?world=island in headless Chrome, visits representative spots (towns, each biome's wild core, corruption zones, labyrinth cores, settlements, caves, interiors, the leafkin glade) and counts main-pass GL draws per frame, the worst of four headings (one eye on desktop; shadow-pass and offscreen-target draws are listed but not counted against the limit). Lists the top contributors per spot by object path.
+// Slow (boot ~1-2 min on SwiftShader, ~10 s a spot), so it is NOT in check-pocket; run it by hand:
+//   node scripts/check-draw-budget.mjs [--limit 25] [--only name,name] [--port 9421] [--vite 5421]
+// Run with NODE_TLS_REJECT_UNAUTHORIZED=0 (the dev server's certificate is self-signed). Needs a dev server (npx vite --port 5421) serving the repo's vite.config.js so /world-v3/plan.json exists. Exits non-zero when a spot is over the limit.
+import { launchChrome } from '../tmp/headless-chrome.mjs'
+import { Page, sleep } from './lib/cdp.mjs'
+import { loadIslandField } from './lib/island-field.mjs'
+
+const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1] }
+const LIMIT = Number(arg('limit', 25))
+const PORT = Number(arg('port', 9421))
+const VITE = Number(arg('vite', 5421))
+const ONLY = arg('only', null)?.split(',') ?? null
+
+const plan = (await (await fetch(`https://127.0.0.1:${VITE}/world-v3/plan.json`)).json()).plan
+
+// The wild core of a biome: inland, farthest from every sited thing.
+const field = await loadIslandField()
+const sited = plan.sites.map((s) => ({ x: s.x, z: s.z, r: s.r ?? 40 }))
+const wild = {}
+for (const id of ['forest', 'swamp', 'jungle', 'canyon', 'snow', 'desert']) {
+  let best = null
+  for (let x = -3400; x <= 3400; x += 120) for (let z = -3400; z <= 3400; z += 120) {
+    if (field.biome(x, z) !== id || field.coast.at?.(x, z) < 150) continue
+    let d = Infinity
+    for (const s of sited) d = Math.min(d, Math.hypot(s.x - x, s.z - z) - s.r)
+    if (best === null || d > best.d) best = { x, z, d }
+  }
+  if (best) wild[id] = [Math.round(best.x), Math.round(best.z)]
+}
+
+const spots = []
+const add = (name, kind, x, z, extra = {}) => spots.push({ name, kind, x, z, ...extra })
+for (const [id, [x, z]] of Object.entries(wild)) add(`wild-${id}`, 'ground', x, z)
+for (const biome of ['forest', 'canyon', 'swamp', 'jungle', 'snow', 'desert']) {
+  const t = plan.towns.find((q) => q.biome === biome)
+  if (t) add(`town-${biome}`, 'ground', Math.round(t.x), Math.round(t.z))
+}
+const seen = new Set()
+for (const s of plan.settlements) {
+  const k = `${s.people}-${s.biome}`
+  if (!seen.has(k)) { seen.add(k); add(`settlement-${k}`, 'ground', Math.round(s.x), Math.round(s.z)) }
+}
+plan.labyrinthPlan.sites.slice(0, 2).forEach((l, i) => add(`labyrinth-${i}`, 'ground', Math.round(l.cx), Math.round(l.cz)))
+add('corruption', 'corruption', 0, 0)
+add('cave-0', 'cave', 0, 0, { k: 0 })
+const t0 = plan.towns.findIndex((q) => q.biome === 'forest')
+for (const kind of ['inn', 'cottage', 'longhouse']) {
+  const i = plan.towns[t0].buildings.findIndex((b) => b.kind === kind)
+  if (i >= 0) add(`interior-${kind}`, 'house', 0, 0, { t: t0, i })
+}
+add('leafkin-glade', 'leafkin', 0, 0)
+add('trainer-pack', 'trainer', 0, 0)
+const run = spots.filter((s) => ONLY === null || ONLY.includes(s.name))
+
+// renderBufferDirect is the one door every three draw goes through; GL draw entry points give the true count (BatchedMesh multi-draw is one call).
+const HOOK = `(() => {
+  const c = { n: 0 }; window.__draws = c
+  for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { c.n++; return o.apply(this, a) } }
+  const g = WebGL2RenderingContext.prototype.getExtension
+  WebGL2RenderingContext.prototype.getExtension = function (n) { const e = g.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__w) { for (const k of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL', 'multiDrawElementsInstancedWEBGL', 'multiDrawArraysInstancedWEBGL']) { const o = e[k]; e[k] = function (...a) { c.n++; return o.apply(this, a) } } e.__w = 1 } return e }
+})()`
+
+const SAMPLE = `new Promise((res) => {
+  const r = document.querySelector('a-scene').renderer
+  if (!r.__wrapped) {
+    r.__wrapped = true
+    const o = r.renderBufferDirect
+    window.__tally = null
+    r.renderBufferDirect = function (cam, scene, geo, mat, obj, grp) {
+      const before = window.__draws.n
+      const out = o.apply(this, arguments)
+      if (window.__tally) {
+        const names = []; for (let p = obj; p; p = p.parent) if (p.name) names.push(p.name)
+        const id = names.slice(0, 2).reverse().join('/') || obj.constructor.name + ':' + mat.type + ':' + (geo.attributes.position?.count ?? 0) + 'v'
+        const key = (mat.isMeshDepthMaterial || mat.isMeshDistanceMaterial ? 'SHADOW ' : this.getRenderTarget() !== null ? 'OFFSCREEN ' : '') + id
+        window.__tally[key] = (window.__tally[key] || 0) + window.__draws.n - before
+      }
+      return out
+    }
+  }
+  const frames = []
+  const step = () => {
+    const a = window.__draws.n
+    window.__tally = {}
+    requestAnimationFrame(() => {
+      const main = Object.entries(window.__tally).filter(([k]) => !k.startsWith('SHADOW ') && !k.startsWith('OFFSCREEN ')).reduce((t, [, v]) => t + v, 0)
+      frames.push({ n: main, all: window.__draws.n - a, tally: window.__tally })
+      if (frames.length < 3) return step()
+      window.__tally = null
+      frames.sort((x, y) => x.n - y.n)
+      res(JSON.stringify({ n: frames[1].n, all: frames[1].all, tally: frames[1].tally, r: r.info.render.calls, tris: r.info.render.triangles }))
+    })
+  }
+  step()
+})`
+
+const chrome = launchChrome({ port: PORT, profile: `claude-draw-${PORT}`, lifetimeSec: 3000 })
+const rows = []
+try {
+  const page = await Page.attach(PORT, chrome)
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'try { localStorage.clear() } catch {}' })
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: HOOK })
+  await page.send('Page.navigate', { url: `https://127.0.0.1:${VITE}/?world=island` })
+  const boot = Date.now()
+  for (;;) {
+    if (Date.now() - boot > 400000) throw new Error(`boot timeout: ${JSON.stringify(page.errors())}`)
+    try { if (await page.evaluate(`!!document.getElementById('boot')?.classList.contains('gone') && !!window.v2wildCreatures`)) break } catch {}
+    await sleep(1000)
+  }
+  const zones = JSON.parse(await page.evaluate(`JSON.stringify(v2goo.plan.zones.map((z) => ({ id: z.id, x: z.seed.x, z: z.seed.z })))`))
+  // The worst of four headings: a layer that draws only what is in front still counts when she turns to it.
+  const measure = async () => {
+    let worst = null
+    for (let h = 0; h < 4; h++) {
+      if (h > 0) { await page.evaluate('v2player.rig.rotateY(Math.PI / 2); 0'); await sleep(1500) }
+      const m = JSON.parse(await page.evaluate(SAMPLE))
+      if (worst === null || m.n > worst.n) worst = { ...m, heading: h * 90 }
+    }
+    return worst
+  }
+  const settle = async (ms) => { await sleep(ms) }
+  const tp = (x, z) => page.evaluate(`v2player.setFlying(true); v2player.rig.position.set(${x}, v2walk.heightAt(${x}, ${z}) + 2, ${z}); 0`)
+  for (const s of run) {
+    let x = s.x, z = s.z, name = s.name
+    if (s.kind === 'corruption') { x = Math.round(zones[0].x); z = Math.round(zones[0].z); name = `corruption-${zones[0].id}` }
+    if (s.kind === 'ground' || s.kind === 'corruption') { await tp(x, z); await settle(9000) }
+    if (s.kind === 'trainer') {
+      // The trainer with the biggest party, 5 m beside it; its schedule walks it on, so the second hop lands where it has got to.
+      const at = async () => JSON.parse(await page.evaluate(`(() => { const T = v2trainers; if (!T) throw new Error('no v2trainers'); const t = T.roster.reduce((a, b) => (b.party.length > a.party.length ? b : a)); const p = T.at(t); return JSON.stringify({ id: t.id, x: p.x, z: p.z, party: t.party.length }) })()`))
+      let tr = await at()
+      await tp(tr.x + 5, tr.z); await settle(9000)
+      tr = await at()
+      await tp(tr.x + 5, tr.z); await settle(4000)
+      name = `trainer-pack(${tr.party})`
+    }
+    if (s.kind === 'cave') { await page.evaluate(`v2cave(${s.k}); 0`); await settle(9000) }
+    if (s.kind === 'house') { await page.evaluate(`v2house(${s.t}, ${s.i}); 0`); await settle(9000) }
+    if (s.kind === 'leafkin') { await page.evaluate(`v2enter(); 0`); await settle(12000) }
+    const m = await measure()
+    const top = Object.entries(m.tally).filter(([k, v]) => v > 0 && !k.startsWith('OFFSCREEN ')).sort((a, b) => b[1] - a[1]).slice(0, 40)
+    rows.push({ name, n: m.n, all: m.all, tris: m.tris, top })
+    console.log(`${m.n <= LIMIT ? 'ok  ' : 'OVER'} ${name.padEnd(28)} ${String(m.n).padStart(3)} main (${m.all} all) ${m.tris} tris  heading ${m.heading}`)
+    console.log(`       ${top.map(([k, v]) => `${k}=${v}`).join('\n       ')}`)
+    if (s.kind === 'cave') await page.evaluate(`v2cave(null); 0`).catch(() => {})
+    if (s.kind === 'house') await page.evaluate(`v2house(null); 0`).catch(() => {})
+    if (s.kind === 'leafkin') await page.evaluate(`v2enter(null); 0`).catch(() => {})
+    if (['cave', 'house', 'leafkin'].includes(s.kind)) await settle(6000)
+  }
+  const errs = page.errors()
+  if (errs.length) console.log('page errors:', JSON.stringify(errs).slice(0, 600))
+} finally { chrome.kill() }
+const over = rows.filter((r) => r.n > LIMIT)
+console.log(`${rows.length - over.length}/${rows.length} spots within ${LIMIT} draws`)
+if (over.length) { console.log(`FAIL ${over.length} spots over ${LIMIT}: ${over.map((r) => `${r.name}=${r.n}`).join(', ')}`); process.exit(1) }

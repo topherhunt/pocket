@@ -16,7 +16,7 @@ The Fold is outside time. A sealed creature doesn't age, grow or gain experience
 - **A new Pocket has one slot**, which the starter fills (bible §7).
 - **The goal needs all 150 forms held at once** (bible §7): each biome's archive wing opens when its full set is held together, and stays open; the central archive needs all 150 at once.
 - **What counts as held:** a tamed creature counts for every form it has been while yours. One you raised from a Sproutfawn into a Thornking holds all three forms of its family; a Thornking tamed wild holds only Thornking. A full game needs between 90 creatures (every family raised from its first form) and 150 (every form tamed as it is).
-- **You can release a creature** to free its slot. It goes back to its home ground and remembers you, like one that left at 0 Respect: find it and you can tame it again, from 10.
+- **You can release a creature** to free its slot. It goes back to its home ground and remembers you: find it and you can tame it again, from 10.
 
 ## Buying slots
 
@@ -29,7 +29,9 @@ Only enchanters add slots, and enchanters are human, in human towns.
 
 - **The Pocket is tuned to at most six** of your tamed creatures, and only those six can come out. The rest stay sealed in the Fold.
 - **A newly tamed creature joins your six** if there's room; otherwise it's sealed, untuned, until you retune.
-- **Retuning needs a town's enchanter.** At the enchanter's table you step into the Fold itself, a terrarium of the biomes your creatures come from (TASKS), and walk among them choosing your six. Half the island's enchanters, fixed per enchanter by the world seed, apologetically ask **5-10 coin** for each retune (each one's price fixed too); the rest retune for nothing.
+- **Retuning needs a town's enchanter.** At the enchanter's table a panel lists every creature she holds (two taps swap one of the six with one that waits in the Pocket), and the Retune row picks the best-levelled six for her. A tapped creature's Items page offers the heal and revive potions in her purse that would help it. A Visit button fades her into the Fold itself: a grassy valley disc with a ring of boulders and a door of light, set 400 m over the town, where every creature she holds wanders to waypoints, grazes or idles, and a hurt one sleeps (`src/v2/fold/`). The room costs 3 draws plus the wild-creature renderer's one batched draw, 6 calls in all, well inside the 25-per-eye cap; the biome terrarium is not built. Half the island's enchanters, fixed per enchanter by the world seed, apologetically ask **5-10 coin** for each retune (each one's price fixed too); the rest retune for nothing.
+- **Walking beside her**, the fit walkers trail her at a leash that Respect shortens: 6 m at Respect 0 to 2 m at 100, plus 1.1 m for each place in the line.
+- **Her party is saved** in the save doc (`party`: creatures with level, XP, HP and Respect, the six, the walkers, the slots); a save without one gets a freshly rolled starter. Netplay stays local: a peer sees no party.
 - **The six together:** a fight starting with a creature that hasn't been in one for three in-game days raises every creature's Respect ([respect.md](respect.md), Rotation). Some quests read the six's average Respect.
 
 ## Out in the world

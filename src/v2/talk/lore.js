@@ -2,9 +2,15 @@
 // each fact told through the answer pipeline (speak.js `_answer`) so who knows it, who lies and who boasts is the
 // speaker's temperament. A gated topic has no button until someone mentions it to her (`unlocks`); what she has heard
 // of is kept in her save. Truths are true of the game as built; facts about the trade that is not built yet are
-// marked `rumour` and stay vague. Three-free.
+// marked `rumour` and stay vague. The Pocket layer's topics (creatures, taming, the elements, shops, peoples, brewing)
+// are derived from its data in pocket-lore.js and merged in here. Three-free.
 
-export const TOPICS = {
+import { f, TRUST } from './fact.js'
+import { POCKET } from './pocket-lore.js'
+
+export { TRUST }
+
+const BASE_TOPICS = {
   striders: { label: 'striders', gated: false },
   dragons: { label: 'dragons', gated: false },
   alchemist: { label: 'the alchemist', gated: false },
@@ -22,6 +28,8 @@ export const TOPICS = {
   eating: { label: 'eating wild things', gated: true },
   ores: { label: 'flint and ores', gated: true },
 }
+
+export const TOPICS = { ...BASE_TOPICS, ...POCKET.topics }
 
 /** The topics she may ask about before anyone has mentioned any. */
 export const OPEN_TOPICS = Object.keys(TOPICS).filter((k) => !TOPICS[k].gated)
@@ -43,6 +51,7 @@ const EXPERT = {
   innkeeper: { coins: 0.3 },
   jarlsthane: { dragons: 0.2, coins: 0.2 },
 }
+for (const [body, topics] of Object.entries(POCKET.expert)) EXPERT[body] = { ...EXPERT[body], ...topics }
 
 // A `common` fact is everyday knowledge: anyone but a child knows it at these odds, whatever their class. A `rare` one,
 // a story that happened to someone, is known at RARE of the usual odds.
@@ -80,17 +89,7 @@ export function expertBody(topic) {
   return best
 }
 
-// A fact: `truth`, `lies` (misinformation, said by the dishonest), `tales` (told by boasters, or by anyone who does
-// not know and will not admit it), `lk` the truth in leafkin pidgin, `unlocks` the other topics the telling names: each her follow-up after, and a gated one hers to ask anyone.
-// `doubt` makes a fact contested: one who heard it but does not believe it (beliefOdds) honestly scoffs with a doubt line, and one who saw it (sawOdds) tells `seen` to someone they trust.
-// `trust` is the standing she needs before they will tell it at all (TRUST): what mushrooms do is not told to strangers.
-// Belief is held per subject, `of` (default the fact's topic; a TOPICS entry marked `contested` is one whole subject), so a speaker scoffs at yetis however they come up.
-const f = (id, truth, { lies = [], tales = [], lk = null, unlocks = [], sens = 0, rumour = false, common = false, doubt = [], seen = null, of = null, trust = 0, rare = false } = {}) => ({ id, truth, lies, tales, lk, unlocks, sens, rumour, common, doubt, seen, of, trust, rare })
-
-// Standing a fact's `trust` asks: `told` a few kind words in one talk, `close` a friendly talk or a favour (manners.js MANNERS.cap is a day's words).
-export const TRUST = { told: 0.08, close: 0.15 }
-
-export const LORE = {
+const BASE_LORE = {
   striders: [
     f('wild', 'Frost striders roam all over the wild country. Tall as a hayloft, all legs and beak.', { common: true, tales: ['There is a white strider in the hills, bigger than a house.'], lk: 'Long-legs walk everywhere. Big-big.' }),
     f('charge', 'Never walk straight up on a wild strider. Get too close and it will charge you.', { common: true, lies: ['Wild striders are gentle as lambs. Walk right up.'], lk: 'Long-legs angry close. Keesh! Run.' }),
@@ -106,7 +105,7 @@ export const LORE = {
     f('pair', 'Dragons keep in pairs. One hunts while the other guards the nest.', { rumour: true, lies: ['Dragons only fly at midsummer.'], tales: ['A dragon once carried off a whole cow. And the farmer.'] }),
   ],
   alchemist: [
-    f('brews', 'The potion master brews from mushrooms and stranger things. Ask before you eat anything wild.', { common: true, lies: ['The alchemist turns lead into gold. Mostly.'], tales: ['The alchemist once brewed a potion that made a man fly. Briefly.'], unlocks: ['mushrooms', 'eating'] }),
+    f('brews', 'The potion master brews from mushrooms and stranger things. Ask before you eat anything wild.', { common: true, lies: ['The alchemist turns lead into gold. Mostly.'], tales: ['The alchemist once brewed a potion that made a man fly. Briefly.'], unlocks: ['mushrooms', 'eating', 'brewing'] }),
     f('wants', 'The alchemist always wants red mushrooms. Bring some and you will have a friend.', { lies: ['The alchemist hates mushrooms. Never bring one.'], unlocks: ['mushrooms'] }),
     f('firestone', 'Alchemists burn firestone in their brews. Rare stuff, and dear.', { rumour: true, lies: ['Firestone is just coal with airs.'], unlocks: ['ores'] }),
     f('flare', 'Do the alchemist a good turn and you may get a flare gun out of it.', { rumour: true, lies: ['The alchemist sells flare guns for a copper each.'], tales: ['I once shot a flare so high it became a star.'], unlocks: ['flares'] }),
@@ -141,7 +140,7 @@ export const LORE = {
     f('stakes', 'Deep in the forest are mazes walled with sharpened stakes. Easy to get in, hard to get out.', { lies: ['The mazes in the woods move at night.'], lk: 'Stick-twisty in deep wood. Leafkin get lost. Hee.' }),
     f('wall', 'In a maze, keep one hand on the wall and you will come out in the end.', { lies: ['In a maze, always turn left. Always.'] }),
     f('heart', 'Somebody built mazes of stakes out in the wild. There is always something at the heart.', { rumour: true, tales: ['At the heart of a maze I found a chest of gold. Gave it all away.'], unlocks: ['gems'] }),
-    f('giants', 'Green giants guard the mazes in the woods. Whatever lies at the heart, they keep it.', { rumour: true, lies: ['The giants in the mazes are friendly. They show you the way out.'], tales: ['I wrestled a green giant for its treasure once. We called it a draw.'], doubt: ['Green giants? A fireside tale for children.', 'Giants in the woods! Next you will tell me the trees talk.'], of: 'giants', seen: 'I saw one once, through the stakes. Green as moss and twice my height. I did not go in.', lk: 'Big-green in stick-twisty. Keesh! Leafkin no go.' }),
+    f('guards', 'A chest waits at the heart of every maze, and creatures a tier above the land around patrol it. While the torches burn, nobody has looted it.', { rumour: true, lies: ['The mazes are empty. Whatever was at the heart was taken long ago.'], tales: ['I walked a maze with a chest in the middle and the beasts all asleep. I took nothing, on principle.'], doubt: ['Beasts guarding a chest? A fireside tale for children.', 'Torches that tell you who has been in? Next you will tell me the trees talk.'], of: 'guards', seen: 'I saw the torches lit around a maze once, and something big pacing inside. I did not go in.', lk: 'Fire-sticks lit in stick-twisty. Big-beast walk. Keesh! Leafkin no go.' }),
   ],
   yetis: [
     f('wastes', 'Yetis live out in the snowy wastes. Great white brutes, taller than a man.', { rumour: true, lies: ['Yetis live in the deep woods, under the roots.'], tales: ['They say yetis love flowers. Bring one a posy and it weeps.'], doubt: ['Yetis? A story to keep children out of the snow.', 'There are no yetis. Snow-blind trappers seeing bears.'], seen: 'I saw one myself, up in the snow. White as the drifts, and it watched me the whole way down.', lk: 'Big-white up in cold. Brrm! Leafkin hide.', unlocks: ['snowlands'] }),
@@ -181,6 +180,8 @@ export const LORE = {
     f('miners', 'Miners dig the hills for ore. The deep caves hold the best of it.', { lies: ['Ore is only found in riverbeds.'], unlocks: ['caves'] }),
   ],
 }
+
+export const LORE = { ...BASE_LORE, ...POCKET.lore }
 
 for (const [topic, facts] of Object.entries(LORE)) {
   if (TOPICS[topic] === undefined) throw new Error(`lore: ${topic} has facts but no TOPICS entry`)

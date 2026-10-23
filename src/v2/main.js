@@ -1,3 +1,4 @@
+import { STAGE } from '../pocket/field.js'
 import THREE from '../three-instance.js'
 import { setHeadEye } from '../head-eye.js'
 
@@ -8,7 +9,7 @@ import { RELIEF_DEFAULTS, RELIEF_SHIPPED, normalizeRelief, sameRelief } from './
 import { openBaked } from '../v3/bake.js'
 import { TileStore } from '../v3/tiles.js'
 import { TilePager } from '../v3/pager.js'
-import { FineJitter } from '../v3/fine.js'
+import { islandDetail, swampHabitat } from '../v3/swamp.js'
 import { BIOMES as ISLAND_BIOMES } from '../v3/biomes.js'
 import { BiomeQuery } from '../v3/query.js'
 import { CoastDistance } from '../v3/coast.js'
@@ -22,6 +23,9 @@ import { applyWorldPlan, loadWorldPlan, planWorld, unpackWorldPlan, worldPlanKey
 import { Towns, WINDOW_GLOW } from './render/towns.js'
 import { TownProps } from './render/town-props.js'
 import { Wrecks } from './render/wrecks.js'
+import { Settlements } from './render/settlements.js'
+import { OpeningBeast, BEAST as OPENING_BEAST } from './opening-beast.js'
+import { hiddenSites, settlementsOccupyAt, siteHermit } from './layers/settlements.js'
 import { TOWNSFOLK, Townsfolk } from './render/townsfolk.js'
 import { WILD, WildStriders } from './render/wild-striders.js'
 import { Journeys } from './render/journeys.js'
@@ -67,7 +71,7 @@ import { Ferns, TILE as FERN_TILE, FERN_PERCH_STRIDE } from './render/ferns.js'
 import { Wildfire, TORCH_CAP } from './render/wildfire.js'
 import { flicker as flameFlicker, FLICKER } from './render/fire.js'
 import { HEARTH_LIGHT } from './hearth-light.js'
-import { TriFlames } from './render/fire-tris.js'
+import { FlamePool, TriFlames } from './render/fire-tris.js'
 import { bakedRoot, cullBakedTo, puppetMode, setPuppetMode } from './render/baked-puppet.js'
 import { Boulders } from './render/boulders.js'
 import { Grass, TILE as GRASS_TILE } from './render/grass.js'
@@ -79,6 +83,7 @@ import { Mushrooms, TILE as MUSHROOM_TILE } from './render/mushrooms.js'
 import { Deadwood, TILE as DEADWOOD_TILE, loadDeadwoodBank } from './render/deadwood.js'
 import { LitterCards } from './render/litter-cards.js'
 import { Sticks, KIND as STICK, TIP as STICK_TIP } from './render/sticks.js'
+import { Forage, CaveVeins, WreckSalvage, KIND as FORAGE_KIND, VEIN_KIND, SALVAGE_KIND } from './render/forage.js'
 import { Bones, loadBonesBank } from './render/bones.js'
 import { Carrots, loadCarrotsBank } from './render/carrots.js'
 import { Rowboats, loadRowboatsBank } from './render/rowboats.js'
@@ -93,15 +98,39 @@ import { Fireflies } from './render/fireflies.js'
 import { Spiders } from './render/spiders.js'
 import { Wildlife } from './render/wildlife.js'
 import { Snowmen } from './render/snowmen.js'
-import { Giants } from './render/giants.js'
+import { LabyrinthLoot } from './labyrinth-loot.js'
+import { LabyrinthPatrol, regionQuery } from './labyrinth-patrol.js'
+import { WildCreatures, loadRoster, rustleBuffer } from './render/wild-creatures.js'
+import { SenseHint } from './render/wild-hint.js'
+import { WildWorld, timeOf } from '../pocket/wild-world.js'
+import { WaterIndex, siteQuery, cellGroup, groupsNear, SPAWN as SPAWN_RULES } from '../pocket/spawn.js'
+import { rosterOf } from '../pocket/trainers.js'
+import { Trainers } from './trainers.js'
+import { hoardOf, campIn, CAMP_M, SHORE_M, CELL_M } from '../pocket/items/forage.js'
+import { TierField, safeThreads } from '../pocket/danger.js'
 import { Leafkin } from './render/leafkin.js'
 import { LeafkinGround } from './render/leafkin-ground.js'
 import { Villagers } from './render/villagers.js'
 import { Trust } from './trust.js'
 import { Conversations } from './conversations.js'
+import { ShopHost } from './shops/host.js'
+import { ROLE_OF_TRADE } from './shops/roles.js'
 import { Mic } from './audio/mic.js'
 import { Rapport } from './talk/rapport.js'
 import { QuestLog } from './talk/quests.js'
+// POCKET QUESTS (talk/pocket-host.js): the quest layer's imports, state, per-frame step, save, Quests view and console handle are the blocks marked so.
+import { PocketHost, WALK_OFF_PACE } from './talk/pocket-host.js'
+import { give as giveToPurse } from './shops/economy.js'
+// FIGHTS AND THE PARTY (v2/fight, v2/fold): the party's creatures and their save, a fight at the wrist, and the Fold she can visit.
+import { Party, STARTER_LEVEL, STARTER_RESPECT, apexBiome, starterForm } from './fight/party.js'
+import { KEEP_RESPECT } from '../pocket/quests/main.js'
+import { FightController } from './fight/controller.js'
+import { FoldRoom, FoldVisit, FoldStone } from './fold/fold.js'
+import { FORMS } from '../pocket/stats.js'
+import { START } from '../pocket/respect.js'
+import { HUNTS, SPOT_HEX, eggAt, eggLengthM, eggName, reactionOf, spotOf } from '../pocket/egg-book.js'
+import { ItemIcons } from './shops/icons.js'
+import { ITEMS } from '../pocket/items/index.js'
 import { Hobs } from './render/hobs.js'
 import { Roosts, loadEggBank } from './render/roosts.js'
 import { Dragons } from './render/dragons.js'
@@ -118,7 +147,7 @@ import { Hearth } from './render/hearth.js'
 import { Stools } from './render/stools.js'
 import { Shell } from './render/shell.js'
 import { rollVillage, buildVillage, gardenSpots, plotsOccupy, roofFerns, weedGardens, WOOD } from './rooms/village.js'
-import { keyHash } from '../sim/score.js'
+import { hash32, keyHash } from '../sim/score.js'
 import { loadCritterGlb, setTierTint } from './render/critters.js'
 import { Litter } from './render/litter.js'
 import { buildTextureArray, loadImageLayers } from '../textures.js'
@@ -778,6 +807,9 @@ const FIXED_RIG = {
 const sun = new THREE.DirectionalLight(FIXED_RIG.sunColor, FIXED_RIG.sunIntensity)
 sun.position.copy(FIXED_RIG.sunDir)
 scene.add(sun)
+// One draw for every outdoor flame owner (lamps, hearths, forges, palisade torches); synced after they all update.
+FlamePool.world = new FlamePool(64)
+scene.add(FlamePool.world.group)
 const hemi = new THREE.HemisphereLight(FIXED_RIG.hemiSky, FIXED_RIG.hemiGround, FIXED_RIG.hemiIntensity)
 scene.add(hemi)
 
@@ -919,7 +951,7 @@ const QUEST_POINTER_ORDER = 1010
 const questPointerDir = new THREE.Vector3()
 const Z_AXIS = new THREE.Vector3(0, 0, 1)
 
-const QUEST_VIEWS = ['backpack', 'settings', 'debug', 'help']
+const QUEST_VIEWS = ['backpack', 'items', 'quests', 'settings', 'debug', 'help']
 let questView = 'backpack'
 // The tab bar, the two button grids (buildQuestGrid) and the view groups, shown
 // one at a time by setQuestView. The meshes the lasers may land on are listed
@@ -959,10 +991,95 @@ const trust = new Trust()
 const chalk = new Chalk(() => trust.player)
 // What the talk has given her (conversations.js): the topics she has heard of, saved; how each person stands with her and the quests she has taken, for the session.
 const talkKnown = new Set()
+// The town shops' purse, Pocket slots and mail as saved (shops/host.js); `shopDoc` holds them while no room has a host.
+let shopDoc = null
+let shopHost = null
+// POCKET QUESTS: the quest layer as saved, held in `pocketDoc` while no room has a host; one host per town room.
+let pocketDoc = null
+let pocketHost = null
+// The beast the opening's survivor warns of, walking from the treeline to her once the Pocket is open (opening-beast.js).
+let openingBeast = null
+const OPENING_BEAST_ID = `lp:${OPENING_BEAST.id}`
+const QUEST_FIGHT_LEVEL = 6
+const QUEST_FOE_ID = 'lp:questfoe'
+// A side quest's foe, drawn as a wild-creature extra while its fight is on.
+const questFoe = { foe: null, list(out) { out.length = 0; if (this.foe !== null) out.push(this.foe); return out } }
+// A side quest's fight (pocket-host.js `fight`): a wild form of the place's biome, one stage gap in front of her (small foes vanish in grass any farther).
+function questEncounter({ id, biome }) {
+  const forms = Object.values(FORMS).filter((F) => F.stage === 0 && F.biome === biome && wildCreatures.bodies[F.form.toLowerCase()] !== undefined)
+  if (forms.length === 0) throw new Error(`v2: no stage-0 form with a body lives in ${biome}`)
+  const F = forms[hash32(id.length, Math.round(rig.position.x), Math.round(rig.position.z)) % forms.length]
+  const x = rig.position.x + STAGE.gapM, z = rig.position.z
+  questFoe.foe = { id: 'questfoe', species: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL, x, z, heading: Math.atan2(rig.position.z - z, rig.position.x - x), state: 'engaged' }
+  return { id: QUEST_FOE_ID, family: F.family, form: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL, danger: 1, roadM: Infinity, rewardMul: 1, reaction: 'stalk', x, z, pack: [{ id: QUEST_FOE_ID, form: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL }] }
+}
+// Paces inland of the spawn where the survivor stands.
+const SURVIVOR_PACES = 6
+// Speakers farther than this from her are not drawn, so the figures cost a few puppets at most.
+const SPEAKER_FIGURE_M = 120
+let paintQuestList = null
+let paintItems = null
+// FIGHTS AND THE PARTY: the creatures she holds (saved), this room's fight controller, and the Fold she is in ({ room, visit, walk, outside, back }) or null.
+const rollParty = () => {
+  const p = new Party()
+  p.syncSlots(1)
+  p.add(starterForm(SEED), STARTER_LEVEL, STARTER_RESPECT, null, true)
+  return p
+}
+let party = rollParty()
+let fightCtl = null
+let fold = null
+const foldKeep = new Set()
+const foldHidden = new Set()
+const setParty = (p) => { party = p; if (fightCtl !== null) fightCtl.party = p }
+let restTown = null // index in townPlan.towns of the last town she slept in; where a blackout wakes her
+/** What the fight controller needs of the running game (fight/controller.js). A blackout leaves her at 1 HP: the party loses the fight, she does not die of it. */
+const fightHost = {
+  wc: () => wildCreatures,
+  feet: (v) => v.copy(player.originPosition()),
+  head: (v) => player.headPosition(v),
+  forward: (v) => { const y = player.headYaw(); return v.set(Math.sin(y), 0, Math.cos(y)) },
+  standH: () => LOCOMOTION.eyeHeight * herScale(),
+  scale: () => herScale(),
+  xr: () => sceneEl.is('vr-mode'),
+  speed: () => LOCOMOTION.maxSpeed * herScale(),
+  hp: () => health.hp,
+  harm: (n, why) => harm(Math.min(n, health.hp - 1), why),
+  pay: (coins) => { shopHost.purse = giveToPurse(shopHost.purse, {}, coins) },
+  count: (id) => shopHost.purse.items[id] ?? 0,
+  take: (id) => { shopHost.purse = giveToPurse(shopHost.purse, { [id]: -1 }) },
+  day: () => Math.floor(clock.elapsed / 24),
+  seconds: () => clock.seconds,
+  began: () => wildHint.hide(),
+  here: () => cave === null && !indoors && fold === null,
+  done: (result, enc) => {
+    if (enc.trainer !== undefined) {
+      trainers.fightDone(result, enc)
+      if (result.blackout) wakeInTown().catch(reportRuntimeError)
+      return
+    }
+    if (pocketHost === null) return
+    const facts = pocketHost.quests.main.facts
+    if (enc.id === OPENING_BEAST_ID && facts.beast === null) {
+      openingBeast.resolve()
+      pocketHost.questEvent('beast-resolved', { how: result.winner === 'players' && !result.fled && !result.blackout ? 'fight' : 'retreat' })
+    }
+    if (enc.id === QUEST_FOE_ID) {
+      questFoe.foe = null
+      pocketHost.questFight(result.winner === 'players' && !result.fled && !result.blackout)
+    }
+    if (result.tamed !== null) {
+      const biome = apexBiome(FORMS[party.get(result.tamed).form])
+      if (biome !== null) pocketHost.questEvent('apex-tamed', { biome })
+    }
+    if (result.blackout) wakeInTown().catch(reportRuntimeError)
+  },
+}
 const talkRapport = new Rapport()
 const talkLog = new QuestLog()
-// The labyrinths whose middle she has stood in, by `rx,rz`, saved: their drums are still for good.
-const drumsStilled = new Set()
+// The labyrinths whose treasure is looted, by `rx,rz`, saved and shared through `taken`: their drums are still and their torches out for good.
+const labyrinthLoot = new LabyrinthLoot({ taken })
+labyrinthLoot.onLoot = (s, contents) => foundItems({ kind: 'treasure', items: contents })
 const drumsHere = { s: null, near: 0, middle: false }
 const drumsAt = { x: 0, y: 0, z: 0, near: 0 }
 // Her voice as the hail (audio/mic.js), asked for on the first gesture once the sound is open.
@@ -998,7 +1115,12 @@ function saveGame() {
     // Her size, as the mushrooms left it; their timed effects are not saved.
     size: effects.size,
     talk: { topics: [...talkKnown] },
-    drumsStilled: [...drumsStilled],
+    shops: shopHost !== null ? shopHost.save() : shopDoc,
+    pocket: pocketHost !== null ? pocketHost.save() : pocketDoc,
+    trainers: trainers !== null ? trainers.save() : trainersDoc,
+    party: party.save(),
+    restTown,
+    labyrinthsLooted: labyrinthLoot.save(),
   }
   if (indoors && sleptIn === null) throw new Error('v2: a save in a house names no bed she slept in')
   for (const key of HAND_KEYS) {
@@ -1021,9 +1143,7 @@ function applySave(doc) {
   restoreHeld(doc.held ?? {})
   // A save from before the hour was written has no `hour`.
   if (doc.hour !== undefined) restoreHour(doc.hour)
-  // A save from before the flare gun has no `flares`, and no gun: she is given one.
-  if (doc.flares === undefined) giveFlareGun()
-  else flares.load(doc.flares)
+  if (doc.flares !== undefined) flares.load(doc.flares)
   if (doc.flint === undefined) giveFlint()
   // A save from before trust has none: she stays the player she booted as.
   if (doc.trust !== undefined) trust.load(doc.trust)
@@ -1034,21 +1154,33 @@ function applySave(doc) {
   // A save from before talk has heard of nothing.
   talkKnown.clear()
   if (doc.talk !== undefined) for (const t of doc.talk.topics) talkKnown.add(t)
-  drumsStilled.clear()
-  if (doc.drumsStilled !== undefined) for (const k of doc.drumsStilled) drumsStilled.add(k)
+  // A save from before the shops has no purse: she starts with the new game's.
+  // A shop save from before brewing has taught her nothing.
+  shopDoc = doc.shops === undefined ? null : { known: [], ...doc.shops }
+  if (shopHost !== null) shopHost.restore(shopDoc)
+  // POCKET QUESTS: a save from before them starts the quests afresh.
+  pocketDoc = doc.pocket === undefined ? null : doc.pocket
+  if (pocketHost !== null) pocketHost.restore(pocketDoc)
+  trainersDoc = doc.trainers === undefined ? null : doc.trainers
+  if (trainers !== null) trainers.restore(trainersDoc)
+  setParty(doc.party === undefined ? rollParty() : Party.load(doc.party))
+  restTown = doc.restTown === undefined ? null : doc.restTown
+  // A save from before the treasure kept the labyrinths she had stood in the middle of as `drumsStilled`: they count as looted.
+  labyrinthLoot.load([...new Set([...(doc.labyrinthsLooted ?? []), ...(doc.drumsStilled ?? [])])])
 }
 
-/** A new flare gun into the first free backpack slot, unless she has one in the backpack or a hand already. */
+/** The alchemist's crafted flare gun into the first free backpack slot, unless she has one in the backpack or a hand already; false when there is no room for it. */
 function giveFlareGun() {
-  if (backpack.some((s) => s !== null && s.kind === FLAREGUN)) return
+  if (backpack.some((s) => s !== null && s.kind === FLAREGUN)) return true
   for (const key of HAND_KEYS) {
     const rec = hands.holding(key)
-    if (rec !== null && rec.kind === FLAREGUN) return
+    if (rec !== null && rec.kind === FLAREGUN) return true
   }
   const free = backpack.indexOf(null)
-  if (free < 0) { console.warn('[v2] no free backpack slot for the flare gun'); return }
+  if (free < 0) return false
   backpack[free] = flareGuns.slot()
   paintBackpack()
+  return true
 }
 
 /** A new flint & steel into the first free backpack slot, unless she has one in the backpack or a hand already. */
@@ -1112,7 +1244,7 @@ async function menuNewGame() {
 }
 
 // The start as a first boot has it: the overworld's spawn at CLOCK.startHour, facing the way
-// the world opens, the sky clear of flares, hands empty and a fresh flare gun
+// the world opens, the sky clear of flares, hands empty and a flint
 // the only thing in the backpack -- what she held is let go where she stood,
 // but a gun in hand is gone with the old one. The saved game is wiped.
 function newGame() {
@@ -1128,10 +1260,16 @@ function newGame() {
   chalk.clear()
   trust.clear()
   talkKnown.clear()
+  shopDoc = null
+  if (shopHost !== null) shopHost.restore(null)
+  pocketDoc = null
+  trainersDoc = null
+  if (pocketHost !== null) pocketHost.restore(null)
+  setParty(rollParty())
+  restTown = null
   talkRapport.of.clear()
   talkLog.of.clear()
-  drumsStilled.clear()
-  giveFlareGun()
+  labyrinthLoot.clear()
   giveFlint()
   paintBackpack()
   const start = ROOMS.overworld.spawn
@@ -1435,7 +1573,7 @@ function stepVitals(dt, now) {
   const event = sleep.update(dt, { lying, press: vitalsPress, head: vitalsHead, fwd: vitalsFwd, scale: herScale() })
   vitalsPress = false
   if (event === 'up' && laid) getUp()
-  if (event === 'asleep') { sleptIn = bed; console.log(`[vitals] asleep at ${clock.clockText}`) }
+  if (event === 'asleep') { sleptIn = bed; if (indoors && indoors.town) restTown = indoors.town.t; console.log(`[vitals] asleep at ${clock.clockText}`) }
   if (event === 'woke') {
     health.heal()
     if (laid) laid.upAt = now + (SLEEP.openS + SLEEP.upS) * 1000
@@ -1687,7 +1825,7 @@ function applyLitterVisibility() {
 function applyRockVisibility() {
   rocks.batch.visible = questToggles.boulders
   // The village mouths are on their boulders' faces, so they go with the row.
-  if (entrances) entrances.batch.visible = entrances.holes.visible = entrances.flank.visible = entrances.shown = questToggles.boulders
+  if (entrances) entrances.batch.visible = entrances.flank.visible = entrances.shown = questToggles.boulders
 }
 
 /** The `huts`, `towns` and `townsfolk` rows. The village hearth is left to `fire`: its own update decides when its group shows. */
@@ -2262,7 +2400,6 @@ function fireFlare(key, aim = null) {
     color: PALETTE[rec.hue], seed: Math.random(),
   }
   flares.add(f, 0)
-  if (giants) giants.scare(gunMuzzle.x, gunMuzzle.z)
   shotFlash.fire(f.color)
   netplay.sendFlare(toWire(f))
   if (ambience) sound.play('flaregun', { bus: 'near', rate: FLARE_RATE * THREE.MathUtils.randFloat(RATE[0], RATE[1]), gain: 0.9 })
@@ -2477,6 +2614,86 @@ function buildDebugView() {
   return group
 }
 
+// The Items view: the item inventory (the shops' purse) as icon rows in two columns, repainted each time it is shown.
+function buildItemsView() {
+  const group = new THREE.Group()
+  group.add(buildQuestPlate(QUEST_HELP_BOTTOM))
+  const w = Math.round(PANEL_W * QUEST_PX_PER_M)
+  const h = Math.round(QUEST_HELP_H * QUEST_PX_PER_M)
+  const { ctx, texture } = questCanvasTexture(w, h)
+  const pad = 40, head = 70, cell = 68, cols = 2
+  const rows = Math.floor((h - head - pad) / cell)
+  const icons = new ItemIcons(() => { if (questView === 'items' && questPanelGroup.visible) paintItems() })
+  paintItems = () => {
+    ctx.clearRect(0, 0, w, h)
+    setQuestFont(ctx, QUEST_SERIF(30, 'normal'))
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#f2d48a'
+    if (shopHost === null) {
+      ctx.fillText('No items are kept out here.', pad, pad + 20)
+    } else {
+      const { coins, items } = shopHost.purse
+      const eggs = shopHost.eggs.carried.map(eggName)
+      ctx.fillText(`${coins} coin${eggs.length ? `  --  carrying a ${eggs.join(', a ')}` : ''}`, pad, pad + 20, w - pad * 2)
+      const held = Object.entries(items)
+      ctx.fillStyle = '#e8dcc0'
+      held.slice(0, rows * cols).forEach(([id, n], i) => {
+        const x = pad + Math.floor(i / rows) * ((w - pad * 2) / cols), y = head + (i % rows) * cell
+        icons.draw(ctx, id, x, y, cell - 4)
+        ctx.fillText(`${ITEMS[id].name}${n > 1 ? ` x${n}` : ''}`, x + cell + 8, y + cell / 2, (w - pad * 2) / cols - cell - 16)
+      })
+      if (held.length > rows * cols) ctx.fillText(`and ${held.length - rows * cols} more kinds`, pad, h - pad / 2)
+    }
+    uploadQuestTexture(texture)
+  }
+  paintItems()
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(PANEL_W, QUEST_HELP_H), questCanvasMaterial(texture))
+  plane.position.set(0, QUEST_VIEW_TOP - QUEST_HELP_H / 2, 0.02)
+  group.add(plane)
+  return group
+}
+
+// POCKET QUESTS: the Quests view, one canvas plane of text repainted each time it is shown (talk/pocket-host.js tab()).
+function buildQuestsView() {
+  const group = new THREE.Group()
+  group.add(buildQuestPlate(QUEST_HELP_BOTTOM))
+  const w = Math.round(PANEL_W * QUEST_PX_PER_M)
+  const h = Math.round(QUEST_HELP_H * QUEST_PX_PER_M)
+  const { ctx, texture } = questCanvasTexture(w, h)
+  const px = 30
+  const lineH = Math.round(px * 1.45)
+  const pad = 40
+  paintQuestList = (lines) => {
+    ctx.clearRect(0, 0, w, h)
+    setQuestFont(ctx, QUEST_SERIF(px, 'normal'))
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#e8dcc0'
+    let y = pad + px / 2
+    for (const item of lines) {
+      let line = ''
+      for (const word of item.split(' ')) {
+        const next = line === '' ? word : `${line} ${word}`
+        if (ctx.measureText(next).width > w - pad * 2 && line !== '') {
+          ctx.fillText(line, pad, y)
+          y += lineH
+          line = word
+        } else line = next
+      }
+      ctx.fillText(line, pad, y)
+      y += Math.round(lineH * 1.2)
+    }
+    if (y - lineH * 0.4 + px / 2 > h) console.warn(`the quests list runs ${y - h}px past its ${h}px plane; the tail is clipped`)
+    uploadQuestTexture(texture)
+  }
+  paintQuestList([])
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(PANEL_W, QUEST_HELP_H), questCanvasMaterial(texture))
+  plane.position.set(0, QUEST_VIEW_TOP - QUEST_HELP_H / 2, 0.02)
+  group.add(plane)
+  return group
+}
+
 // What she needs to know, as bullets on one canvas plane, wrapped to the
 // panel's width. Text past the plane's foot is clipped with a console warning;
 // the fix is shorter copy or a taller QUEST_HELP_H, never smaller type.
@@ -2533,6 +2750,8 @@ function setQuestView(view) {
   for (let i = 0; i < QUEST_VIEWS.length; i++) questTabs.repaint(i)
   questHitMeshes = [questTabs.mesh]
   if (view === 'backpack') questHitMeshes.push(questBackpackSlots.mesh)
+  if (view === 'items') paintItems()
+  if (view === 'quests') paintQuestList(pocketHost !== null ? pocketHost.tab() : ['No quests are kept out here.'])
   if (view === 'settings') questHitMeshes.push(questSettingsGrid.mesh)
   if (view === 'debug') questHitMeshes.push(questDebugGrid.mesh)
   // The stats are drawn only while the debug view is up, so catch them up now
@@ -2567,7 +2786,7 @@ function buildQuestPanel() {
   })
   questPanelGroup.add(questTabs.mesh)
 
-  questViewGroups = { backpack: buildBackpackView(), settings: buildSettingsView(), debug: buildDebugView(), help: buildHelpView() }
+  questViewGroups = { backpack: buildBackpackView(), items: buildItemsView(), quests: buildQuestsView(), settings: buildSettingsView(), debug: buildDebugView(), help: buildHelpView() }
   for (const group of Object.values(questViewGroups)) questPanelGroup.add(group)
   // THE MENU DRAWS OVER THE WORLD, never through it: opened in a cave or
   // against a hillside it would otherwise be cut by the terrain, and in the
@@ -2639,10 +2858,18 @@ function buildQuestPanel() {
         const act = questActionAt(questPointer.hit)
         if (act) { act(); return }
         if (el.components.raycaster && questPanelBlocks(el.components.raycaster.raycaster)) return
+      } else if (fightCtl !== null && fightCtl.open) {
+        questPointerHand = el
+        updateQuestPointer()
+        if (questPointer.hit !== null && fightCtl.press(questPointer.hit)) return
       } else if (conversations !== null && conversations.open) {
         questPointerHand = el
         updateQuestPointer()
         if (questPointer.hit !== null && conversations.press(questPointer.hit, handsHead())) return
+      } else if (shopHost !== null && shopHost.open) {
+        questPointerHand = el
+        updateQuestPointer()
+        if (questPointer.hit !== null && shopHost.press(questPointer.hit)) return
       }
       if (!hands) return
       const key = el === leftHandEl ? 'left' : 'right'
@@ -2704,9 +2931,15 @@ function buildQuestPanel() {
       const act = questActionAt(raycaster.intersectObjects(questHitMeshes)[0])
       if (act) act()
       if (act || questPanelBlocks(raycaster)) return
+    } else if (fightCtl !== null && fightCtl.open) {
+      const hit = raycaster.intersectObject(fightCtl.mesh)[0]
+      if (hit !== undefined && fightCtl.press(hit)) return
     } else if (conversations !== null && conversations.open) {
       const hit = raycaster.intersectObject(conversations.panel.mesh)[0]
       if (hit !== undefined && conversations.press(hit, handsHead())) return
+    } else if (shopHost !== null && shopHost.open) {
+      const hit = raycaster.intersectObject(shopHost.mesh)[0]
+      if (hit !== undefined && shopHost.press(hit)) return
     }
     if (e.button !== 0 || e.target !== renderer.domElement || !ready || !hands) return
     if (editor && editor.active) return
@@ -2767,8 +3000,10 @@ function updateQuestPointer() {
   // Dead in the headset, the pointer is for the death card's buttons alone, and drawn over its black.
   const dying = vitalsHud !== null && vitalsHud.deathTargets.length > 0
   // With the menu closed, an open conversation's grid takes the pointer.
-  const talking = !questPanelGroup.visible && conversations !== null && conversations.open
-  const open = questPanelGroup.visible || dying || talking
+  const fighting = !questPanelGroup.visible && fightCtl !== null && fightCtl.open
+  const talking = !fighting && !questPanelGroup.visible && conversations !== null && conversations.open
+  const shopping = !fighting && !questPanelGroup.visible && shopHost !== null && shopHost.open
+  const open = questPanelGroup.visible || dying || fighting || talking || shopping
   for (const el of [leftHandEl, rightHandEl]) {
     // The controller model is never drawn: it loads only to set the pointer's origin and direction.
     const model = el.getObject3D('mesh')
@@ -2788,7 +3023,7 @@ function updateQuestPointer() {
   // disabled and casts nothing.
   const rc = el.components.raycaster
   rc.updateOriginDirection()
-  const hit = rc.raycaster.intersectObjects(dying ? vitalsHud.deathTargets : talking ? [conversations.panel.mesh] : questHitMeshes)[0] || null
+  const hit = rc.raycaster.intersectObjects(dying ? vitalsHud.deathTargets : fighting ? [fightCtl.mesh] : talking ? [conversations.panel.mesh] : shopping ? [shopHost.mesh] : questHitMeshes)[0] || null
   p.hit = hit
   p.line.renderOrder = p.dot.renderOrder = dying ? vitalsHud.pointerOrder : QUEST_POINTER_ORDER
   if (p.line.parent !== el.object3D) el.object3D.add(p.line)
@@ -3194,6 +3429,31 @@ let mushrooms = null
 let deadwood = null
 let litterCards = null
 let sticks = null
+// The wild ingredients and loot caches of the island, and the wrecks' salvage as a hands source (render/forage.js).
+let forage = null
+let salvage = null
+// The ore and crystal veins on the floor of the cave she is in.
+let veins = null
+const gameDay = () => Math.floor(clock.elapsed / 24)
+/** Found items (a forage pick, salvage, a labyrinth's treasure) into the item inventory, the shops' purse. */
+function foundItems({ kind, items }) {
+  if (shopHost === null) throw new Error(`found ${kind} with no shop host to hold it`)
+  shopHost.receive(items)
+  if (kind === SALVAGE_KIND && pocketHost !== null) pocketHost.salvaged()
+  console.log(`[v2] found ${items.map((e) => `${e.n} ${e.item}`).join(', ')}`)
+  pickHint.show(items.map((e) => (e.item === 'coin' ? `${e.n} coin${e.n === 1 ? '' : 's'}` : `${ITEMS[e.item].name[0].toUpperCase()}${ITEMS[e.item].name.slice(1)} x${e.n}`)).join(', '))
+  if (questView === 'items' && questPanelGroup.visible) paintItems()
+}
+/** An egg picked from a nest into her pack. An unguarded nest's family may turn on her at once (eggs.md, Finding one). */
+function tookEgg({ egg, x, z, taker }) {
+  if (shopHost === null) throw new Error('took an egg with no shop host to hold it')
+  shopHost.pickUpEgg(egg)
+  const family = FORMS[egg.form].family
+  const hunters = taker !== null && HUNTS.has(taker) ? wildCreatures.world.provoke(x, z, family, 60) : 0
+  console.log(`[v2] took an egg (${family}${hunters > 0 ? `, ${hunters} turned on her` : ''})`)
+  pickHint.show(hunters > 0 ? `${eggName(egg)} -- the ${family} are after you` : eggName(egg))
+  if (questView === 'items' && questPanelGroup.visible) paintItems()
+}
 let wildfire = null
 let bones = null
 let carrots = null
@@ -3206,6 +3466,11 @@ let grasshoppers = null
 let fireflies = null
 let spiders = null
 let wildlife = null
+// The roster's wild creatures on the island (render/wild-creatures.js), null elsewhere or until its files land; `wildHint` is the E8 line she reads them off.
+let wildCreatures = null
+let wildHint = null
+// The line under it naming what has just landed in the inventory.
+let pickHint = null
 let snowmen = null
 let leafkin = null
 let villagers = null
@@ -3221,13 +3486,6 @@ const HAND_KEYS = ['left', 'right', 'desk']
 // shows partly off screen, as if carried near her face by a hand out of frame.
 let deskHand = null
 const DESK_HAND_REST = { x: 0.15, y: -0.15, z: -0.45 }
-// Her rein (WildStriders hand): on the desktop the desk hand; in the headset the hand `key` that took a led one's, and riding the left hand, as a rider holds it, unless only the right is empty.
-function reinHand(out, key) {
-  if (!renderer.xr.isPresenting) return deskHand.getWorldPosition(out)
-  if (key === 'left' || key === 'right') return (key === 'left' ? leftGrip : rightGrip).getWorldPosition(out)
-  const left = hands.holding('left') === null || hands.holding('right') !== null
-  return (left ? leftGrip : rightGrip).getWorldPosition(out)
-}
 // Metres a thing in the desk hand is drawn at, at most (placeDeskHand), at her full size: a fern is shown a third its size, like a thing carried near the face.
 const DESK_HAND_MAX_M = 0.4
 // A desktop click within this many px of its press picks along the camera ray this far, at her full size.
@@ -3257,6 +3515,7 @@ let towns = null
 // The barrels, wells and stalls about the towns (render/town-props.js); null in a room.
 let townProps = null
 let wrecks = null
+let settlements = null
 let townsfolk = null
 // The unsaddled striders of the open overworld, and her ride on one (render/wild-striders.js); null in a village.
 let wildStriders = null
@@ -3270,7 +3529,10 @@ let baked = null
 let signposts = null
 let bridges = null
 let palisades = null
-let giants = null
+let labyrinthPatrol = null
+// The travelling trainers (trainers.js) and the save doc they hold between rooms.
+let trainers = null
+let trainersDoc = null
 // The watchtowers' ladders, while there are palisades and she is on the overworld's walk.
 let climb = null
 let roadLines = null
@@ -3493,7 +3755,6 @@ function applyAnimalVisibility() {
   spiders.setShown(animalOn('spiders'))
   wildlife.setShown(animalOn('wildlife'))
   snowmen.batch.visible = animalOn('snowmen')
-  if (giants) giants.batch.visible = animalOn('snowmen')
   if (leafkin) leafkin.batch.visible = animalOn('leafkin')
   if (villagers) villagers.batch.visible = animalOn('leafkin')
   if (hobs) hobs.batch.visible = animalOn('leafkin')
@@ -3700,7 +3961,7 @@ async function bootWorld() {
   soundOpen.want()
   soundReady = soundOpen.ready.then((engine) => engine.load(SOUNDS)).then(
     () => {
-      sound.buffers.set('heartbeat', heartbeatBuffer(sound.ctx)); sound.buffers.set('flintClick', clickBuffer(sound.ctx))
+      sound.buffers.set('heartbeat', heartbeatBuffer(sound.ctx)); sound.buffers.set('flintClick', clickBuffer(sound.ctx)); sound.buffers.set('wildRustle', rustleBuffer(sound.ctx))
       sound.buffers.set('zoomBack', reversedBuffer(sound.ctx, sound.buffers.get('zoom')))
       sound.buffers.set('flaregunBack', reversedBuffer(sound.ctx, sound.buffers.get('flaregun')))
       buzz = startBuzz(sound)
@@ -3789,6 +4050,8 @@ async function bootWorld() {
   ownHandBank = await loadOwnHand({ patch: (m) => lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-own-hand' }) })
   buildQuestPanel()
   vitalsHud = new VitalsHud(camera, QUEST_SERIF)
+  wildHint = new SenseHint(camera, QUEST_SERIF)
+  pickHint = new SenseHint(camera, QUEST_SERIF, -0.28)
   warnMark = new WarnMark(camera)
   for (const b of deathButtons.children) b.style.font = QUEST_SERIF(18).font
   window.v2menu = { toggle: toggleQuestPanel, view: setQuestView } // console: `v2menu.view('help')`
@@ -3799,7 +4062,7 @@ async function bootWorld() {
     if (saved.house) await intoSavedHouse(saved.house)
     console.log(`[v2] resumed at ${saved.x.toFixed(0)}, ${saved.z.toFixed(0)} in ${currentRoom.id}${saved.house ? `, house ${saved.house.k}` : ''}`)
   }
-  else { giveFlareGun(); giveFlint() }
+  else giveFlint()
   logSceneCensus()
 
   ready = true
@@ -3904,34 +4167,40 @@ function disposeRoom() {
   }
   if (ambience) { ambience.dispose(); ambience = null; window.v2ambience = null }
   if (conversations) { conversations.dispose(); conversations = null }
+  if (fightCtl) { fightCtl.dispose(); fightCtl = null }
+  if (shopHost) { shopDoc = shopHost.save(); shopHost.dispose(); shopHost = null }
+  if (pocketHost) { pocketDoc = pocketHost.save(); pocketHost = null; openingBeast = null; window.v2quests = null }
   if (towns) { towns.dispose(); towns = null }
   if (townProps) { townProps.dispose(); townProps = null }
   if (wrecks) { wrecks.dispose(); wrecks = null; window.v2wrecks = null }
+  if (settlements) { settlements.dispose(); settlements = null; window.v2settlements = null }
   if (townsfolk) { townsfolk.dispose(); townsfolk = null; townHearths = null }
   if (wildStriders) { wildStriders.dispose(); wildStriders = null }
   if (signposts) { signposts.dispose(); signposts = null }
   if (bridges) { bridges.dispose(); bridges = null }
   if (palisades) { palisades.dispose(); palisades = null; climb = null; window.v2palisades = null }
-  if (giants) { giants.dispose(); giants = null }
+  labyrinthPatrol = null
+  if (trainers) { trainersDoc = trainers.save(); trainers = null; window.v2trainers = null }
   if (roadLines) { roadLines.removeFromParent(); for (const part of roadLines.children) { part.geometry.dispose(); part.material.dispose() } roadLines = null }
   // Before the terrain, so a read in flight cannot post a tile to a disposed TerrainV2.
   if (pager !== null) { pager.dispose(); pager = null }
   townPlan = null
   roadPlan = null
+  closeFold()
   closeHouse()
   closeCave()
   dropCaveBuild()
   if (caveMouths) { caveMouths.dispose(); caveMouths = null }
   for (const layer of [
-    leafkin, villagers, hobs, entrances, dragons, roosts, creatureNet, handsNet, hands, snowmen, wildlife, spiders, fireflies, grasshoppers, butterflies, crabs, frogs, fishLeap, fish,
-    boats, rowboats, carrots, bones, mushrooms, litter, grass, ferns, trees, deadwood, litterCards, sticks, wildfire, rocks, roomProps, lamps, hearth, stools, boulders, shell, markers, terrainWire, terrain,
+    leafkin, villagers, hobs, entrances, dragons, roosts, creatureNet, handsNet, hands, snowmen, wildlife, wildCreatures, spiders, fireflies, grasshoppers, butterflies, crabs, frogs, fishLeap, fish,
+    boats, rowboats, carrots, bones, mushrooms, litter, grass, ferns, trees, deadwood, litterCards, sticks, forage, veins, wildfire, rocks, roomProps, lamps, hearth, stools, boulders, shell, markers, terrainWire, terrain,
   ]) gone(layer)
   buildScheduler.clear()
   if (overworld !== null && waterSurfaces === overworld.waterSurfaces) waterSurfaces.detach()
   else gone(waterSurfaces)
   lighting.clearLamps()
-  leafkin = villagers = hobs = entrances =dragons = roosts = creatureNet = handsNet = hands = snowmen = wildlife = spiders = fireflies = grasshoppers = butterflies = crabs = frogs = fishLeap = fish = null
-  boats = rowboats = carrots = bones = mushrooms = litter = grass = ferns = trees = deadwood = litterCards = sticks = wildfire = rocks = roomProps = lamps = hearth = stools = boulders = shell = markers = waterSurfaces = terrainWire = terrain = null
+  leafkin = villagers = hobs = entrances =dragons = roosts = creatureNet = handsNet = hands = snowmen = wildlife = wildCreatures = spiders = fireflies = grasshoppers = butterflies = crabs = frogs = fishLeap = fish = null
+  boats = rowboats = carrots = bones = mushrooms = litter = grass = ferns = trees = deadwood = litterCards = sticks = forage = veins = salvage = wildfire = rocks = roomProps = lamps = hearth = stools = boulders = shell = markers = waterSurfaces = terrainWire = terrain = null
   roofPlants = []
   terrainTint = player = walk = height = layers = roomSpec = roomHeightmap = null
   camera.remove(deskHand)
@@ -4062,6 +4331,7 @@ async function openHouse(e) {
   if (sound) sound.setIndoors(true)
   walk = window.v2walk = inner
   player.setGround(inner)
+  peerAvatars.ground(inner)
   console.log(`[v2] house ${e.k}: ${room.items.length} things, ${room.windows.length} windows, ${room.loft ? 'a loft' : 'no loft'}, ${residents.all.length} at home`)
 }
 
@@ -4098,7 +4368,81 @@ async function openTownHouse(t, i) {
   if (sound) sound.setIndoors(true)
   walk = window.v2walk = inner
   player.setGround(inner)
+  peerAvatars.ground(inner)
   console.log(`[v2] town ${t} ${b.kind} ${i}: ${room.items.length} things, ${room.rooms.length} rooms, ${room.windows.length} windows, ${room.upper ? 'two floors' : 'one floor'}, ${residents.all.length} at home`)
+}
+
+/** The counter of the town shop she is in, as ShopHost.update takes it; null outdoors, in a house without a counter, or upstairs. */
+function shopCounter() {
+  if (!indoors || !indoors.town) return null
+  const spot = indoors.room.spots.find((s) => s.kind === 'shop')
+  if (spot === undefined) return null
+  const { t, i } = indoors.town
+  const b = townPlan.towns[t].buildings[i]
+  const o = indoors.view.group.position
+  const item = indoors.room.items.find((it) => it.kind === 'counter' && it.x === spot.x && it.z === spot.z)
+  if (item === undefined) throw new Error(`shopCounter: town ${t} house ${i} has a shop spot without its counter`)
+  if (player.originPosition().y - o.y > 2.0 * herScale()) return null
+  const len = Math.hypot(spot.lookX, spot.lookZ)
+  return { key: `${t}:${i}`, role: ROLE_OF_TRADE[b.trade], seed: t * 256 + i, biome: townPlan.towns[t].biome, day: Math.floor(clock.elapsed / 24), counter: { x: o.x + spot.x, z: o.z + spot.z, hx: item.hx }, toward: { x: spot.lookX / len, z: spot.lookZ / len } }
+}
+
+/** The brewing counter of a camp's kettle within reach of her on the open island, else null; the panel opens on the side she stands. */
+function campCounter() {
+  if (forage === null || indoors || cave !== null || fold !== null) return null
+  const feet = player.originPosition()
+  const k = forage.kettleNear(feet.x, feet.z, 1.8 * herScale())
+  if (k === null) return null
+  const dx = feet.x - k.x, dz = feet.z - k.z, len = Math.hypot(dx, dz)
+  return { key: `camp:${Math.round(k.x)},${Math.round(k.z)}`, role: 'camp', seed: 0, biome: 'forest', day: gameDay(), counter: { x: k.x, z: k.z, hx: 0.3 }, toward: len < 1e-6 ? { x: 1, z: 0 } : { x: dx / len, z: dz / len } }
+}
+
+/** The inn's room: lays her in a free bed of the house, so sleep heals her and the clock skips to the morning. False when every bed is taken. */
+function sleepAtInn() {
+  const bed = worldBeds().find((b) => b.free)
+  if (bed === undefined) return false
+  lieDown(bed, true)
+  return true
+}
+
+/** The hermit's night (quests/shipmate.md): meeting him and the starter's choice, by its Respect. The hermit's door calls this; returns { respect, kept }. */
+function chooseStarter() {
+  if (pocketHost.quests.main.facts.kept !== null) throw new Error('v2: the starter has already chosen')
+  const r = party.resolveStarter(KEEP_RESPECT)
+  pocketHost.questEvent('hermit-met')
+  pocketHost.questEvent('creature-chose', { respect: r.respect })
+  return r
+}
+
+/** The hermit's night as she sees it: the view fades out, the morning's hour is set under black, and it fades back in. */
+async function hermitNight() {
+  makeBlackout()
+  await fade(1)
+  restoreHour(7)
+  await fade(0)
+}
+
+/** A lost fight: under black she wakes on the landing of the town she last slept in (else the nearest), healed, her creatures with her. */
+async function wakeInTown() {
+  if (doorBusy) return
+  doorBusy = true
+  makeBlackout()
+  ready = false
+  await fade(1)
+  if (indoors) closeHouse()
+  const feet = player.originPosition()
+  let t = restTown
+  if (t === null) {
+    let best = Infinity
+    townPlan.towns.forEach((o, i) => { const d = Math.hypot(o.x - feet.x, o.z - feet.z); if (d < best) { best = d; t = i } })
+  }
+  const e = townDoor(t, 0)
+  player.teleportTo(e.back.x, e.back.z, e.back.y)
+  faceAlong(e.nx, e.nz)
+  health.heal()
+  ready = true
+  await fade(0)
+  doorBusy = false
 }
 
 /** Back out of the house she is in, onto its landing before the door (not the awning over it), facing away from it. */
@@ -4127,7 +4471,76 @@ function closeHouse() {
   if (sound) sound.setIndoors(false)
   walk = window.v2walk = indoors.outside
   if (player) player.setGround(walk)
+  peerAvatars.ground(walk)
   indoors = null
+}
+
+/** The Fold (design/pocket/systems/pocket.md): a valley disc 400 m over where she asked, her creatures wandering it, a door of light back. */
+async function enterFold() {
+  if (doorBusy || fold !== null || cave !== null || wildCreatures === null) return
+  doorBusy = true
+  makeBlackout()
+  ready = false
+  await fade(1)
+  const back = indoors ? { ...indoors.back } : { x: player.originPosition().x, y: player.originPosition().y, z: player.originPosition().z }
+  closeHouse()
+  const ox = back.x, oy = back.y + 400, oz = back.z
+  const room = new FoldRoom(scene, ox, oy, oz)
+  const inner = new WalkSurface(flatField(oy), new FoldStone(oy), { trunkAt: () => null }, { scale: herScale() })
+  inner.flyThrough = true
+  fold = { room, visit: new FoldVisit(room, party, wildCreatures, SEED), back, outside: walk }
+  walk = window.v2walk = inner
+  player.setGround(inner)
+  peerAvatars.ground(inner)
+  hideTeleport()
+  player.teleportTo(ox, oz - 5, oy)
+  faceAlong(0, 1)
+  ready = true
+  await fade(0)
+  doorBusy = false
+}
+
+async function leaveFold() {
+  if (doorBusy || fold === null) return
+  doorBusy = true
+  makeBlackout()
+  ready = false
+  await fade(1)
+  const { back } = fold
+  closeFold()
+  player.teleportTo(back.x, back.z, back.y)
+  ready = true
+  await fade(0)
+  doorBusy = false
+}
+
+/** The valley and its creatures down and the overworld's walk hers again; nothing when she is not in it. */
+function closeFold() {
+  if (fold === null) return
+  fold.visit.end()
+  fold.room.dispose()
+  for (const o of foldHidden) o.visible = true
+  foldHidden.clear()
+  walk = window.v2walk = fold.outside
+  if (player) player.setGround(walk)
+  peerAvatars.ground(walk)
+  fold = null
+}
+
+/** Each frame in the Fold, after every layer's own update: held in the disc, the creatures stepped and drawn, the overworld out of the draw. */
+function stepFold(dt) {
+  const { room, visit } = fold
+  const feet = player.originPosition()
+  if (room.atDoor(feet.x, feet.z)) leaveFold().catch(reportRuntimeError)
+  const c = room.clamp(feet.x, feet.z)
+  if (c.x !== feet.x || c.z !== feet.z) player.teleportTo(c.x, c.z, room.oy)
+  visit.update(dt, clock.seconds)
+  if (wildHint) wildHint.update(dt)
+  player.headPosition(headTmp)
+  wildCreatures.update({ x: headTmp.x, z: headTmp.z, yaw: Math.PI / 2 - player.headYaw() }, timeOf(clock), dt, camera)
+  foldKeep.clear()
+  keepUnderRoof(foldKeep).add(room.group).add(wildCreatures.mesh)
+  hideOutside(foldKeep, foldHidden)
 }
 
 /** After the step, in a village or by a town: the house door her feet just went through, in or out. True when one did. */
@@ -4240,6 +4653,7 @@ function buildCave(sys, door) {
   const plan = planCave({ seed: sys.seed, entries, ground: sys.ground })
   const room = new CaveRoom(plan, CAVE_OY, lighting, caveStone, caveGrain, propTextures, sky.uniforms)
   chalkStones.setRoom(room)
+  if (veins !== null) veins.setRoom(room, plan, sys.seed)
   chalkShown = -1
   const id = ++caveJob
   if (caveWorker === null) caveWorker = new Worker(new URL('./caves/worker.js', import.meta.url), { type: 'module' })
@@ -4262,6 +4676,7 @@ function dropCaveBuild() {
   if (cave !== null) throw new Error('v2: dropping the cave she is in')
   caveWorker.postMessage({ id: ++caveJob, cancel: true })
   chalkStones.setRoom(null)
+  if (veins !== null) veins.setRoom(null)
   caveBuild.room.dispose()
   caveBuild = null
 }
@@ -4311,9 +4726,11 @@ async function enterCave(sys, door, back) {
   inner.hintY = d.y + CAVE_OY
   walk = window.v2walk = inner
   player.setGround(inner)
+  peerAvatars.ground(inner)
   hands.setWorld(caveWorld(sys), inner, caveWater)
   cave.fishSeed = fish.seed
-  aimFish(caveFishBed, caveFishWater, sys.seed, d.x, d.z)
+  const pools = inner.fishWorld()
+  aimFish(pools.bed, pools.water, pools.spots, sys.seed, d.x, d.z)
   player.teleportTo(d.x, d.z, d.y + CAVE_OY)
   faceAlong(d.dx, d.dz)
   console.log(`[v2] into cave ${sys.id} by door ${door} of ${sys.mouths.length} mouths and ${sys.cellars.length} cellars`)
@@ -4355,23 +4772,27 @@ function closeCave() {
   for (const pen of Object.values(chalkPens)) pen.lift()
   caveBuild.room.drawLive([])
   chalkLive = 0
+  if (veins !== null) veins.update(false)
   for (const o of caveHidden) o.visible = true
   caveHidden.clear()
   caveBuild.room.group.removeFromParent()
   if (sound) sound.setIndoors(false)
   walk = window.v2walk = cave.outside
   if (player) player.setGround(walk)
+  peerAvatars.ground(walk)
   if (hands) hands.setWorld('overworld', walk, waterSurfaces)
   const feet = player.originPosition()
-  aimFish(height, waterSurfaces, cave.fishSeed, feet.x, feet.z)
+  aimFish(height, waterSurfaces, null, cave.fishSeed, feet.x, feet.z)
   cave = null
 }
 
-/** Fills `keep` with the scene children that draw under any roof: her rig, hands, held things, peers, effects, the lights, the panel, and the baked bodies' batches (bakedRoot), which draw the residents and skip any body whose own group is hidden. */
+/** Fills `keep` with the scene children that draw under any roof: her rig, hands, held things, peers, effects, the lights, the panels, and the baked bodies' batches (bakedRoot), which draw the residents and skip any body whose own group is hidden. */
 function keepUnderRoof(keep) {
   keep.add(rig).add(heldLayer).add(bakedRoot).add(hands.batch).add(peerAvatars.group).add(flares.mesh).add(sparks.mesh).add(visions.mesh).add(shotFlash.mesh).add(sun).add(sun.target).add(hemi)
   for (const d of [wildfire.flames, wildfire.torches]) if (d.group) keep.add(d.group)
   if (questPanelGroup !== null) keep.add(questPanelGroup)
+  if (shopHost !== null) keep.add(shopHost.mesh)
+  if (fightCtl !== null) keep.add(fightCtl.mesh)
   if (questPointer !== null) keep.add(questPointer.dot).add(questPointer.line)
   if (teleportGfx !== null) keep.add(teleportGfx.ring).add(teleportGfx.arc)
   return keep
@@ -4397,6 +4818,7 @@ function stepIndoors() {
 function stepCave(head, t) {
   caveKeep.clear()
   keepUnderRoof(caveKeep).add(caveBuild.room.group).add(fish.batch)
+  if (veins !== null) { veins.update(true); caveKeep.add(veins.batch) }
   hideOutside(caveKeep, caveHidden)
   caveBuild.room.setDay(dayness)
   caveBuild.room.update(head, submerged, t, player.flying)
@@ -4456,26 +4878,12 @@ function darkCave() {
 const caveAir = new THREE.Vector3()
 // The cave's water as hands.js asks it of a dropped thing.
 const caveWater = { levelAt: (x, z) => cave.walk.trueWaterAt(x, z, cave.walk.hintY) }
-// The rivers' fish in the cave's pools: the surface held under a sump's roof, and the bed under the surface rather than under her feet.
-const caveFishWater = {
-  levelAt(x, z) {
-    const level = caveWater.levelAt(x, z)
-    if (level === null) return null
-    const roof = cave.walk.ceilingAt(x, z, cave.walk.heightAt(x, z, level) + 0.05)
-    return roof === -Infinity ? level : Math.min(level, roof - 0.4)
-  },
-}
-const caveFishBed = {
-  heightAt(x, z) {
-    const level = caveWater.levelAt(x, z)
-    return cave.walk.heightAt(x, z, level === null ? cave.walk.hintY : level)
-  },
-}
 
-/** The fish layer's beds over `water` and `bed` from `seed`, rebuilt round (x, z): the cave's pools on the way in, the overworld's on the way out. */
-function aimFish(bed, water, seed, x, z) {
+/** The fish layer's beds over `water` and `bed` from `seed`, drawn from `spots` (Fish.setSpots), rebuilt round (x, z): the cave's pools on the way in, the overworld's on the way out. */
+function aimFish(bed, water, spots, seed, x, z) {
   fish.height = bed
   fish.water = water
+  fish.setSpots(spots)
   fish.seed = seed
   if (animalOn('fish')) fish.place(x, z)
 }
@@ -4617,7 +5025,7 @@ async function buildRoom(room, at) {
   } else {
     // The scratch document. See the header: `bands` needs a V2Height and the snow
     // defaults need `bands`, so something has to be constructed first.
-    const detail = room.island ? new FineJitter({ seed, cell: islandBake.result.fineCell }) : null
+    const detail = room.island ? islandDetail({ seed, cell: islandBake.result.fineCell }, { data: islandBake.result.height, classes: islandBake.result.ground, n: islandBake.result.n, world: WORLD_SIZE }) : null
     height = new V2Height({ heightmap, layers: new Layers(), seed, relief, detail })
 
     await bootStep('layers')
@@ -4642,9 +5050,9 @@ async function buildRoom(room, at) {
       const t0 = performance.now()
       const file = await (baked ?? loadWorldPlan(room.plan))
       baked = null
-      let mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wreckSites
+      let mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wreckSites, settlementSites
       if (file !== null && file.key === key) {
-        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks: wreckSites } = unpackWorldPlan(file.plan))
+        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks: wreckSites, settlements: settlementSites } = unpackWorldPlan(file.plan))
         if (file.shores === undefined) throw new Error(`${room.plan} carries no lake shores; re-bake it`)
         bakedShores = file.shores
         layers.addGenerated(townPlan.records)
@@ -4655,6 +5063,7 @@ async function buildRoom(room, at) {
         if (room.island) {
           room.spawn = spawn
           room.wrecks = wreckSites
+          room.settlements = settlementSites
         }
       } else if (room.island) {
         // Laying it needs every fine tile and the coast and biome queries, which a client does not hold.
@@ -4672,6 +5081,11 @@ async function buildRoom(room, at) {
       )
       applyWorldPlan(layers, { townPlan, mouths, labyrinthPlan })
       caveSites = siteCaves(mouths, townPlan, room.island ? new CavernQuery(islandBake.biomes, islandBake.coast) : null)
+      // POCKET QUESTS: the hermit's hut beside the snow cave mouth nearest the first town (a site like the settlements', drawn by them).
+      if (room.island) {
+        const wetAt = (x, z) => { const l = layers.waterLevelAt(x, z); return l !== null && l > height.heightAt(x, z) }
+        room.settlements = [...room.settlements, siteHermit({ seed, mouths, biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, surface: (x, z) => height.heightAt(x, z), from: townPlan.towns[0], sites: room.settlements, wetAt })]
+      }
     }
   }
   if (room.island && corruption === null) {
@@ -4784,7 +5198,7 @@ async function buildRoom(room, at) {
   // `batch.visible` and the beds are placed and stepped either way, so what the
   // trees see does not change when the rocks are switched off.
   await bootStep('rocks')
-  rocks = new Rocks(scene, height, waterSurfaces, layers, propTextures, { seed, ground: terrain, hollows: room.hollows, bank, bounds, keepOut: townPlan ? (x, z, r) => townsOccupyAt(townPlan.towns, x, z, r) || layers.clefts.occupiesAt(x, z, r) : null })
+  rocks = new Rocks(scene, height, waterSurfaces, layers, propTextures, { seed, ground: terrain, hollows: room.hollows, bank, bounds, islandBiomes: room.island ? islandBake.biomes : null, pins: room.island ? hiddenSites(room.settlements).map((h) => [h.x, h.z]) : [], keepOut: townPlan ? (x, z, r) => townsOccupyAt(townPlan.towns, x, z, r) || layers.clefts.occupiesAt(x, z, r) || (room.island && settlementsOccupyAt(room.settlements, x, z, r)) : null })
   lighting.patch(rocks.material, { mode: 'vertex', cacheKey: 'v2-rock', goo: gooLook.shader('stain') })
   rocks.syncBands(layers)
   rocks.place(spawn.x, spawn.z)
@@ -4892,16 +5306,19 @@ async function buildRoom(room, at) {
     towns.update(spawn.x, spawn.z)
     window.v2towns = towns // console: `v2towns.stats`, `v2towns.towns`
     townProps = await TownProps.create(scene, { towns: townPlan.towns, field: height, layers })
-    for (const m of townProps.materials.flat()) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-town-props' })
+    for (const m of townProps.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-town-props' })
     townProps.update(spawn.x, spawn.z)
     window.v2townprops = townProps // console: `v2townprops.stats`
   }
   // The opening wreck on the plan's opening cove (bible §7) and the wrecks it sites along the coast.
   if (room.island) {
     wrecks = await Wrecks.create(scene, { spawn: room.spawn, sites: room.wrecks, field: height, layers })
-    for (const m of wrecks.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
+    for (const m of wrecks.materials.flat()) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-town-props' })
     wrecks.update(spawn.x, spawn.z)
     window.v2wrecks = wrecks // console: `v2wrecks.stats`, `v2wrecks.anchors`, `v2wrecks.loot`, `v2wrecks.salvageAt(x, z, day)`
+    settlements = new Settlements(scene, { sites: room.settlements, field: height, layers, textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }) })
+    settlements.update(spawn.x, spawn.z)
+    window.v2settlements = settlements // console: `v2settlements.stats`, `v2settlements.folk`, `v2settlements.sites`
   }
   if (roadPlan) {
     await bootStep('roads')
@@ -4916,7 +5333,8 @@ async function buildRoom(room, at) {
     window.v2roads = { plan: roadPlan, signposts, bridges, lines: roadLines } // console: `v2roads.plan.signs`, `v2roads.bridges.items`
   }
   if (biome.labyrinths) {
-    palisades = new Palisades(scene, { labyrinths: biome.labyrinths, field: height, textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), cards: litterCards, egg: await loadEggBank(), light: lighting.uniforms })
+    labyrinthLoot.attach({ seed, labyrinths: biome.labyrinths })
+    palisades = new Palisades(scene, { labyrinths: biome.labyrinths, field: height, textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), cards: litterCards, loot: labyrinthLoot, light: lighting.uniforms })
     palisades.update(spawn, fireNow())
     window.v2palisades = palisades // console: `v2palisades.stats`
   }
@@ -4941,7 +5359,7 @@ async function buildRoom(room, at) {
     biome,
     // Placed above; a trunk that would stand through a piece of it is refused,
     // in a village one in the clearing, through a hut, on a lamp, in the gathering place, on a stool or over a garden, and in the overworld one in a town or a cave mouth's notch.
-    deadwood: roomProps ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || roomProps.occupiesAt(x, z, pad) || lamps.occupiesAt(x, z, pad) || hearth.occupiesAt(x, z, pad) || stools.occupiesAt(x, z, pad) || plotsOccupy(plots, x, z, pad) } : towns ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || towns.occupiesAt(x, z, pad) || layers.clefts.occupiesAt(x, z, pad) || roosts.occupiesAt(x, z, pad) } : deadwood,
+    deadwood: roomProps ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || roomProps.occupiesAt(x, z, pad) || lamps.occupiesAt(x, z, pad) || hearth.occupiesAt(x, z, pad) || stools.occupiesAt(x, z, pad) || plotsOccupy(plots, x, z, pad) } : towns ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || towns.occupiesAt(x, z, pad) || layers.clefts.occupiesAt(x, z, pad) || roosts.occupiesAt(x, z, pad) || (settlements !== null && settlements.occupiesAt(x, z, pad)) } : deadwood,
     // No trunk on a road, and the wood crowds the verge.
     paths: layers.paths,
     bounds,
@@ -4972,6 +5390,75 @@ async function buildRoom(room, at) {
   for (const m of sticks.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-sticks', goo: gooLook.shader('stain') })
   sticks.place(spawn.x, spawn.z)
   window.v2sticks = sticks
+  // The island's wild ingredients and loot caches, picked into the item inventory (render/forage.js).
+  if (room.island) {
+    const wetAt = (x, z) => [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([dx, dz]) => waterSurfaces.isSubmerged(x + dx, z + dz, height.heightAt(x + dx, z + dz)))
+    const ruinAt = (x, z) => !!biome.labyrinths && biome.labyrinths.sitesIn(x - 40, z - 40, x + 40, z + 40).some((s) => Math.hypot(x - s.cx, z - s.cz) < s.reach + 40)
+    const place = (x, z) => {
+      if (Math.abs(x) > WORLD_HALF - 16 || Math.abs(z) > WORLD_HALF - 16) return null
+      return { biome: ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, coastM: islandBake.coast.at(x, z), wet: wetAt(x, z), ruin: ruinAt(x, z) }
+    }
+    // The hoards at the day's nests: spawn.js's nests, which move daily, within 40 m of a group in a 64 m cell, so the neighbours' are read too. Nothing lies until the wild creatures' world has loaded.
+    const nestsOf = new Map()
+    const NEST_MIN_R = 0.55 // a nest bowl is ~3 egg lengths across, never under 1.1 m so a common egg's nest reads at 6-8 m
+    const EGG_SHELL = 0xf4efe0
+    const nestAt = (day, i, j) => {
+      if (nestsOf.size > 64) nestsOf.clear()
+      const k = `${day},${i},${j}`
+      if (!nestsOf.has(k)) {
+        const w = wildCreatures.world
+        nestsOf.set(k, cellGroup(w.seed, w.site, i, j, { day, hour: 12 })?.nest ?? null)
+      }
+      return nestsOf.get(k)
+    }
+    // A camp's kettle, one per CAMP_M square at most, refused in the sea, near the shore and on a ruin.
+    const campsOf = new Map()
+    const campAt = (i, j) => {
+      const k = `${i},${j}`
+      if (!campsOf.has(k)) {
+        const c = campIn(seed, i, j)
+        const at = c === null ? null : place(c.x, c.z)
+        campsOf.set(k, at !== null && at.coastM >= SHORE_M * 2 && !at.ruin && !waterSurfaces.isSubmerged(c.x, c.z, height.heightAt(c.x, c.z)) ? c : null)
+      }
+      return campsOf.get(k)
+    }
+    // A guarded nest's egg waits on its parent (group member 0): taming, fainting or removing it frees the egg.
+    const guardHeld = (id) => {
+      const g = wildCreatures?.world.byId.get(id)
+      return g !== undefined && !g.dying && g.mode !== 'gone'
+    }
+    const extrasIn = (cx, cz, day) => {
+      const out = []
+      const camp = campAt(Math.floor((cx + 0.5) * CELL_M / CAMP_M), Math.floor((cz + 0.5) * CELL_M / CAMP_M))
+      if (camp !== null && Math.floor(camp.x / CELL_M) === cx && Math.floor(camp.z / CELL_M) === cz) out.push({ x: camp.x, z: camp.z, key: [0, 0, 1], kind: 'kettle', items: [], tk: 'kettle' })
+      if (wildCreatures === null) return out
+      const C = SPAWN_RULES.cell
+      const i0 = Math.floor((cx * CELL_M + CELL_M / 2) / C), j0 = Math.floor((cz * CELL_M + CELL_M / 2) / C)
+      for (let j = j0 - 1; j <= j0 + 1; j++) {
+        for (let i = i0 - 1; i <= i0 + 1; i++) {
+          const nest = nestAt(day, i, j)
+          if (nest === null || Math.floor(nest.x / CELL_M) !== cx || Math.floor(nest.z / CELL_M) !== cz) continue
+          const items = hoardOf(wildCreatures.world.seed, i, j, day)
+          if (items !== null) out.push({ x: nest.x, z: nest.z, key: [i, j, 0], kind: 'cache', table: 'nest-hoard', items, tk: `hoard${day}` })
+          const eggM = eggLengthM(nest.form)
+          out.push({ x: nest.x, z: nest.z, key: [i, j, 2], kind: 'nest', items: [], tk: 'nest', r: Math.max(1.5 * eggM, NEST_MIN_R), sy: 0.1, tint: SPOT_HEX[spotOf(FORMS[nest.form].family)] })
+          if (nest.egg) {
+            const egg = eggAt(wildCreatures.world.seed, i, j, day, nest)
+            out.push({ x: nest.x + 0.25, z: nest.z, key: [i, j, 1], kind: 'egg', items: [], tk: `egg${day}`, r: eggM / 2, lift: 0.04, tint: EGG_SHELL, egg, guard: nest.guarded ? `${i},${j},${day},0` : undefined, taker: nest.guarded ? null : reactionOf(FORMS[egg.form].family) })
+          }
+        }
+      }
+      return out
+    }
+    forage = new Forage(scene, height, waterSurfaces, { seed, place, day: gameDay, onTake: (spot) => (spot.egg ? tookEgg(spot) : foundItems(spot)), extra: extrasIn, guardHeld, none: !!room.village })
+    veins = new CaveVeins(scene, { day: gameDay, onTake: foundItems })
+    for (const m of veins.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-cave-veins' })
+    for (const m of forage.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-forage' })
+    forage.place(spawn.x, spawn.z)
+    window.v2forage = forage
+    window.v2veins = veins
+    if (wrecks) salvage = new WreckSalvage(wrecks, { day: gameDay, onTake: foundItems })
+  }
   const ts = trees.stats
   console.log(
     `[v2] trees ${ts.placed} placed over ${ts.tiles} tiles in ${ts.placeMs.toFixed(0)} ms ` +
@@ -5003,6 +5490,7 @@ async function buildRoom(room, at) {
   if (palisades) walk.addStone(palisades)
   if (boulders) walk.addStone(boulders)
   if (wrecks) walk.addStone(wrecks)
+  if (settlements) walk.addStone(settlements)
   // And the shell: its wall stops her and its roof stops her flight, but for the door (render/shell.js).
   if (shell) walk.addStone(shell)
   if (lamps) walk.addStone(lamps)
@@ -5301,7 +5789,7 @@ async function buildRoom(room, at) {
   })
   window.v2wildlife = wildlife
   if (!room.village) {
-    wildStriders = new WildStriders(scene, { walk, textures: propTextures, cards: litterCards, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), avoid: wildAvoid, crowd: townsfolk ? townsfolk.crowd : null, harm, eat: (lure) => hands.eatLure(lure, 'strider'), bond: striderBond, returned: (key) => townsfolk.unlend(key), lend: (key) => townsfolk.lendKey(key), hand: reinHand })
+    wildStriders = new WildStriders(scene, { walk, textures: propTextures, cards: litterCards, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), avoid: wildAvoid, crowd: townsfolk ? townsfolk.crowd : null, harm, eat: (lure) => hands.eatLure(lure, 'strider'), bond: striderBond, returned: (key) => townsfolk.unlend(key), lend: (key) => townsfolk.lendKey(key) })
     for (const m of wildStriders.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-striders' })
     walk.addBody(wildStriders)
     window.v2wildStriders = wildStriders // console: `v2wildStriders.stats`
@@ -5335,11 +5823,56 @@ async function buildRoom(room, at) {
   if (wildStriders) creatureNet.add(wildStriders, ['ws'])
   if (townsfolk) creatureNet.add(townsfolk, ['ts'])
   window.v2snowmen = snowmen
-  // A green giant in each labyrinth (render/giants.js), on the bare ground so a brush with a wall never stands it on the posts.
-  if (palisades) {
-    giants = new Giants(scene, palisades.labyrinths, { walk: height })
-    for (const m of giants.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-giants' })
-    creatureNet.add(giants, ['gg'])
+  // The wild creatures that patrol each labyrinth's maze (labyrinth-patrol.js): `list()` is the wild-creature renderer's provider, `onEncounter` where an engagement starts a fight. Island worlds only: danger and habitat read the island's bake.
+  if (palisades && room.island) {
+    const threads = safeThreads({ roads: roadPlan.ways.filter((w) => w.pts).flatMap((w) => w.pts), towns: townPlan.towns })
+    const regionAt = regionQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: new TierField(islandBake.biomes, ISLAND_BIOMES.map((b) => b.id)), coast: islandBake.coast, threads })
+    labyrinthPatrol = new LabyrinthPatrol({ labyrinths: palisades.labyrinths, seed, regionAt, ground: (x, z) => height.heightAt(x, z) })
+    window.v2labyrinthPatrol = labyrinthPatrol
+  }
+
+  // The roster's wild creatures on the island (render/wild-creatures.js, design/pocket/wildlife/renderer.md): positions, species and levels are functions of the seed and the room's clock, the same on every client. `onEncounter(event)` is where a creature that has found her starts a fight (fight/controller.js).
+  if (room.island) {
+    const threads = safeThreads({ roads: roadPlan.ways.filter((w) => w.pts).flatMap((w) => w.pts), towns: townPlan.towns })
+    const tiers = new TierField(islandBake.biomes, ISLAND_BIOMES.map((b) => b.id))
+    const habitat = swampHabitat(height, { waterLevel: (x, z) => layers.waterLevelAt(x, z), water: new WaterIndex(islandBake.result.doc) })
+    const site = siteQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => islandBake.coast.at(x, z), roadM: threads.roadM, townM: threads.townM,
+      height: (x, z) => height.heightAt(x, z), snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => biome.coverAt(x, z), water: habitat.water })
+    if (townsfolk !== null && townsfolk.journeys !== null) {
+      const regionAt = regionQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: tiers, coast: islandBake.coast, threads })
+      const roster = rosterOf(seed, { routes: townsfolk.journeys.routes, towns: townPlan.towns, regionAt })
+      const ctx = { towns: townPlan.towns, nestsNear: (x, z, r, day) => groupsNear(seed, site, x, z, r, { day, hour: 12 }).filter((g) => g.nest).map((g) => g.nest) }
+      trainers = new Trainers({ seed, roster, ctx, state: trainersDoc, host: {
+        day: gameDay,
+        busy: () => !fightHost.here() || fightCtl.active || (fightCtl.screen !== null && fightCtl.screen !== trainers.screen),
+        fight: (enc) => fightCtl.begin(enc),
+        open: (s) => fightCtl.openScreen(s),
+        close: () => fightCtl.closeScreen(),
+        screen: () => fightCtl.screen,
+        receive: (found) => shopHost.receive(found),
+      } })
+      townsfolk.guests = trainers
+      window.v2trainers = trainers
+    }
+    loadRoster().then((assets) => {
+      if (build !== roomBuild) return
+      const world = new WildWorld({ seed, site, roadM: threads.roadM, coastM: (x, z) => islandBake.coast.at(x, z), height: (x, z) => height.heightAt(x, z), waterLevel: habitat.waterLevel, bodies: assets.roster.forms })
+      openingBeast = room.island ? new OpeningBeast(room.spawn) : null
+      wildCreatures = new WildCreatures(scene, world, assets, { extras: [labyrinthPatrol, trainers, openingBeast, questFoe].filter((p) => p !== null) })
+      if (forage) forage.relay()
+      for (const m of wildCreatures.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-wild-creatures' })
+      wildCreatures.onEncounter((e) => {
+        console.log(`[v2] wild encounter: ${e.form} lv${e.level} (${e.tier}, danger ${e.danger.toFixed(2)}, x${e.rewardMul.toFixed(2)}) with ${e.pack.length} in the pack`)
+        fightCtl.begin(e)
+      })
+      wildCreatures.onSense((s) => {
+        if (s.kind === 'seen') { if (!fightCtl.active) wildHint.show(`${s.form}, level ${s.level}`); return }
+        const c = wildCreatures.world.byId.get(s.id)
+        if (ambience && c) sound.play('wildRustle', { bus: 'near', gain: 0.5 * (1 - s.dist / 40) ** 2, at: { x: c.x, y: c.y, z: c.z }, distance: s.dist })
+      })
+      window.v2wildCreatures = wildCreatures
+      console.log(`[v2] wild creatures ready: ${Object.keys(assets.roster.forms).length} forms`)
+    })
   }
 
   // Her hands (hands.js): what a controller takes from the beds, the ground
@@ -5386,7 +5919,11 @@ async function buildRoom(room, at) {
   hands.addSource(flareGuns, FLAREGUN)
   hands.addSource(flints, FLINT)
   hands.addSource(sticks, STICK)
+  if (forage) hands.addSource(forage, FORAGE_KIND)
+  if (salvage) hands.addSource(salvage, SALVAGE_KIND)
+  if (veins) hands.addSource(veins, VEIN_KIND)
   hands.addSource(chalkStones, CHALK)
+  if (palisades) hands.addSource(palisades, 'treasure')
   hands.addHand('left', leftGrip)
   hands.addHand('right', rightGrip)
   deskHand = new THREE.Group()
@@ -5463,6 +6000,64 @@ async function buildRoom(room, at) {
     conversations = new Conversations(scene, { seed: SEED, towns: townsfolk ? townsfolk.towns : [], townsfolk, villagers, villageSeed: villagers ? villageSeed() : 0, known: talkKnown, rapport: talkRapport, log: talkLog, upload: uploadQuestTexture, engine: () => sound, mic: () => talkMic })
   }
   window.v2conversations = conversations
+  fightCtl = new FightController(scene, uploadQuestTexture, party, fightHost)
+  if (townsfolk) shopHost = new ShopHost(scene, { upload: uploadQuestTexture, health, state: shopDoc, trust: (key) => (trainers === null ? 0 : trainers.trust(key)), hooks: { sleep: sleepAtInn, hatch: (form) => party.add(form, 1, START.hatchling), slotsFree: () => party.free, healCreatures: () => party.healAll(), retune: () => party.retuneBest(), swapCreatures: () => fightCtl.openParty(() => enterFold().catch(reportRuntimeError)) } })
+  window.v2shops = shopHost
+  // POCKET QUESTS: the quest layer over this room's towns, the settlements, caves and wrecks the island sites, and her purse.
+  if (townsfolk && shopHost) {
+    const biomeOf = room.island ? (p) => ISLAND_BIOMES[islandBake.biomes.at(p.x, p.z)].id : () => 'forest'
+    pocketHost = new PocketHost(conversations.world, {
+      biomeOf,
+      settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit') : [],
+      hermit: room.island ? room.settlements.find((o) => o.people === 'hermit') : null,
+      caves: caveSites !== null ? caveSites.mouths : [],
+      sites: room.island ? room.wrecks.map((w) => ({ id: `wreck:${w.id}`, name: 'the old wreck', kind: 'wreck', x: w.x, z: w.z })) : [],
+      held: () => shopHost.purse.items,
+      slots: () => shopHost.pocket.slots,
+      slotsFree: () => party.free,
+      fight: (q) => fightCtl.begin(questEncounter(q)),
+      take: (id) => { shopHost.purse = giveToPurse(shopHost.purse, { [id]: -1 }) },
+      night: () => { party.healAll(); chooseStarter(); hermitNight().catch(reportRuntimeError) },
+      deliver: (letter) => shopHost.deliver(letter),
+      opening: room.island ? room.spawn : null,
+      state: pocketDoc,
+    })
+    conversations.pocket = pocketHost
+    // Where each speaker stands: the survivor a few paces inland of the spawn, a settlement's first built folk spot, else its site.
+    const sceneSpots = () => pocketHost.scenes().map((k) => ({ id: k.id, people: null, body: null, x: k.x, y: height.heightAt(k.x, k.z), z: k.z, heading: null }))
+    const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().map((k) => {
+      if (k.kind === 'survivor') {
+        const x = room.spawn.x + room.spawn.nx * SURVIVOR_PACES, z = room.spawn.z + room.spawn.nz * SURVIVOR_PACES
+        return { id: k.id, people: null, body: k.body, x, y: height.heightAt(x, z), z, heading: Math.atan2(-room.spawn.nz, -room.spawn.nx) }
+      }
+      const site = room.settlements.find((o) => o.id === k.id)
+      const built = settlements === null ? undefined : settlements.sites.find((o) => o.id === k.id && o.built !== null)
+      if (built === undefined || built.folk.length === 0) return { id: k.id, people: k.people, body: k.body, x: site.x, y: site.y, z: site.z, heading: null }
+      const at = built.folk[0]
+      if (at.yaw === undefined) throw new Error(`v2: ${k.id}'s first folk entry has no yaw`)
+      return { id: k.id, people: k.people, body: k.body, x: at.x, y: at.y, z: at.z, heading: at.yaw }
+    })]
+    conversations.speakers = speakerPlaces
+    // The speakers drawn as townsfolk guests beside the travelling trainers (one provider slot); leafkin have no figure.
+    const trainerGuests = townsfolk.guests
+    townsfolk.guests = {
+      guests: (out) => {
+        if (trainerGuests !== null) trainerGuests.guests(out)
+        else out.length = 0
+        const { x, z } = pocketHost.at
+        const walked = pocketHost.walkedOff()
+        if (walked !== null) {
+          const sp = room.spawn, d = SURVIVOR_PACES + walked
+          out.push({ id: 'speaker:survivor', body: 'fisherman', x: sp.x + sp.nx * d, z: sp.z + sp.nz * d, heading: Math.atan2(sp.nz, sp.nx) + Math.PI / 2, moving: true, speed: WALK_OFF_PACE })
+        }
+        for (const k of speakerPlaces()) if (k.people !== 'leafkin' && k.heading !== null && Math.hypot(k.x - x, k.z - z) < SPEAKER_FIGURE_M) out.push({ id: `speaker:${k.id}`, body: k.body, x: k.x, z: k.z, heading: k.heading + Math.PI / 2, moving: false, speed: 0 })
+      },
+    }
+    shopHost.trust = (key) => (trainers !== null && key.startsWith('trainer:') ? trainers.trust(key) : pocketHost.shopTrust(key))
+    conversations.coins = () => shopHost.purse.coins
+    window.v2party = { party: () => party, ctl: fightCtl, chose: chooseStarter, wake: wakeInTown, enterFold, leaveFold }
+    window.v2quests = { host: pocketHost, questEvent: (type, args) => pocketHost.questEvent(type, args), tab: () => pocketHost.tab() }
+  }
 
   // The ambient sound over this room's layers, once the clips are in.
   await bootStep('sound')
@@ -5475,8 +6070,8 @@ async function buildRoom(room, at) {
       engine: sound,
       sense: new WorldSense({ field: height, water: waterSurfaces, rocks, frogs, biome: trees.biome }),
       // Whose feet are heard: each herd's walking bodies against the footfalls of its clip library, the fox's yip and the stag's grunt on top; the crabs together hold one loop and a startled spider fires it once; the dragons beat, roar and growl; the fish swoosh as they set off.
-      herds: [{ layer: wildlife, clips: 'quadruped', calls: { fox: 'foxYip', stag: 'deerGrunt' }, steps: { stag: { sound: 'tread', rule: 'hoof' } } }, { layer: snowmen, clips: 'human', sound: 'tread', rule: 'thud' }, giants && { layer: giants, clips: 'human', sound: 'tread', rule: 'giantThud' }, leafkin && { layer: leafkin, clips: 'human' }, villagers && { layer: villagers, clips: 'human', sound: 'footstep', rule: 'villagerStep' }, folk && { layer: { bodies: (into) => folk.walkers(into) }, clips: 'human', sound: 'footstep', rule: 'villagerStep' }, { layer: atHome, clips: 'human', bus: 'near', sound: 'footstep', rule: 'villagerStep' }, townsfolk && townsfolk.striders && { layer: townsfolk.striders, clips: 'bird', sound: 'tread', rule: 'stride' }, wildStriders && { layer: wildStriders, clips: 'bird', sound: 'tread', rule: 'stride' }].filter(Boolean),
-      voiced: [leafkin && { layer: leafkin, rule: 'voice' }, villagers && { layer: villagers, rule: 'villagerVoice' }, hobs && { layer: hobs, rule: 'hobCry' }, giants && { layer: giants, rule: 'giantScream' }, { layer: atHome, rule: 'villagerVoice', bus: 'near' }, townDoors && { layer: townDoors, rule: 'door' }, { layer: frogs, rule: 'frogHop' }, { layer: fishLeap, rule: 'splash' }, townsfolk && townsfolk.striders && { layer: townsfolk.striders, rule: 'striderCall' }, wildStriders && { layer: wildStriders, rule: 'striderCall' }, { layer: wildlife, rule: 'contented' }].filter(Boolean),
+      herds: [{ layer: wildlife, clips: 'quadruped', calls: { fox: 'foxYip', stag: 'deerGrunt' }, steps: { stag: { sound: 'tread', rule: 'hoof' } } }, { layer: snowmen, clips: 'human', sound: 'tread', rule: 'thud' }, leafkin && { layer: leafkin, clips: 'human' }, villagers && { layer: villagers, clips: 'human', sound: 'footstep', rule: 'villagerStep' }, folk && { layer: { bodies: (into) => folk.walkers(into) }, clips: 'human', sound: 'footstep', rule: 'villagerStep' }, { layer: atHome, clips: 'human', bus: 'near', sound: 'footstep', rule: 'villagerStep' }, townsfolk && townsfolk.striders && { layer: townsfolk.striders, clips: 'bird', sound: 'tread', rule: 'stride' }, wildStriders && { layer: wildStriders, clips: 'bird', sound: 'tread', rule: 'stride' }].filter(Boolean),
+      voiced: [leafkin && { layer: leafkin, rule: 'voice' }, villagers && { layer: villagers, rule: 'villagerVoice' }, hobs && { layer: hobs, rule: 'hobCry' }, { layer: atHome, rule: 'villagerVoice', bus: 'near' }, townDoors && { layer: townDoors, rule: 'door' }, { layer: frogs, rule: 'frogHop' }, { layer: fishLeap, rule: 'splash' }, townsfolk && townsfolk.striders && { layer: townsfolk.striders, rule: 'striderCall' }, wildStriders && { layer: wildStriders, rule: 'striderCall' }, { layer: wildlife, rule: 'contented' }].filter(Boolean),
       crawlers: [crabs],
       startlers: [spiders],
       dragons,
@@ -5495,12 +6090,12 @@ async function buildRoom(room, at) {
         return houseOut({ x: o.x + f.x, y: o.y + f.y, z: o.z + f.z }, {})
       },
       torches: lamps ? { at: lamps.lamps.map((l) => ({ x: l.x, y: l.flameY, z: l.z })), lit: () => lamps.lit } : null,
-      // A labyrinth's drums from its middle, till she has stood there.
+      // A labyrinth's drums from its middle, till its treasure is looted.
       drums: (head) => {
         const pal = palisades
         if (pal === null || !pal.labyrinths.nearness(head.x, head.z, SOUND_RULES.drums.reach, drumsHere)) return null
         const s = drumsHere.s
-        if (drumsStilled.has(`${s.rx},${s.rz}`)) return null
+        if (labyrinthLoot.has(s)) return null
         drumsAt.x = s.cx; drumsAt.y = head.y; drumsAt.z = s.cz; drumsAt.near = drumsHere.near
         return drumsAt
       },
@@ -5549,7 +6144,7 @@ async function buildRoom(room, at) {
   worldProbe.exclude(
     ...[
       grass, litter, mushrooms, deadwood, sticks, bones, carrots, frogs, crabs, butterflies, grasshoppers,
-      fireflies, spiders, wildlife, snowmen, giants, leafkin, villagers, hobs, dragons, roosts, townsfolk, townsfolk?.striders,
+      fireflies, spiders, wildlife, snowmen, leafkin, villagers, hobs, dragons, roosts, townsfolk, townsfolk?.striders,
     ].filter(Boolean).map((l) => l.batch),
     litterCards.group,
     ...(townProps ? [townProps.group] : []),
@@ -5740,6 +6335,7 @@ function replacePropsOnMovedGround(cx, cz) {
   if (roosts) roosts.place(cx, cz)
   if (deadwood) deadwood.place(cx, cz)
   if (sticks) sticks.reground()
+  if (forage) forage.reground()
   if (trees) {
     trees.syncSnowLine(layers)
     trees.place(cx, cz)
@@ -8092,7 +8688,6 @@ function tick() {
       const side = Math.random() < 0.5 ? -1 : 1
       player.shove(wallAcross.x * side * WALL_TOP.shove, wallAcross.z * side * WALL_TOP.shove)
     }
-    if (palisades !== null && player.th === walk && palisades.labyrinths.nearness(o.x, o.z, 0, drumsHere) && drumsHere.middle) drumsStilled.add(`${drumsHere.s.rx},${drumsHere.s.rz}`)
   }
   if (boats) boats.settle()
   portalTest()
@@ -8135,7 +8730,7 @@ function tick() {
   // only moves the items to them.
   lures.length = 0
   hands.lures(lures)
-  if (cave === null && !indoors) stepOverworld(dt, now)
+  if (cave === null && !indoors && fold === null) stepOverworld(dt, now)
   // In a leafkin house the village goes on without her (~1 ms a second), so its own come home and go out (Residents.sync).
   else if (indoors && !indoors.town && villagers) stepAnimal('leafkin', () => villagers.settle(clock.seconds, dt))
   // In a town's house the town goes on without her too, so its folk come home and go out (TownResidents.sync).
@@ -8147,6 +8742,20 @@ function tick() {
     talkGaze.y = 0
     talkGaze.normalize()
     conversations.update(dt, { seconds: clock.seconds, head: talkHead, gaze: talkGaze, scale: herScale(), hour: clock.hour, trusts: villagers ? trustsHer : () => true, indoors: !!indoors || cave !== null })
+  }
+  // POCKET QUESTS: her arrivals and the clock, then what quests owe her purse.
+  if (pocketHost !== null) {
+    pocketHost.update(clock.seconds, rig.position.x, rig.position.z)
+    if (openingBeast !== null) openingBeast.step(clock.seconds, pocketHost.beastDue(), { x: rig.position.x, z: rig.position.z })
+    const owed = pocketHost.takeOwed()
+    if (owed !== null) shopHost.purse = giveToPurse(shopHost.purse, owed.items, owed.coins)
+    // The alchemist's crafted gun arrives in the purse as an item; once the quests have seen it, it becomes the backpack's working gun.
+    const { 'flare-gun': crafted, ...rest } = shopHost.purse.items
+    if (crafted !== undefined && pocketHost.quests.main.flare.gun && giveFlareGun()) shopHost.purse = { ...shopHost.purse, items: rest }
+  }
+  if (shopHost !== null) {
+    player.headPosition(talkHead)
+    shopHost.update(shopCounter() ?? (trainers !== null ? trainers.counter() : null) ?? campCounter(), player.originPosition(), talkHead, herScale(), vitalsHold())
   }
   stepEating(dt)
   stepSize()
@@ -8239,9 +8848,10 @@ function tick() {
   // The air hook on every frame: the linear ramp ends are wanted for every
   // capture, wet or dry, and the hook itself decides whether there is murk to lift.
   airHook.state = state
-  if (questToggles.reflections && cave === null && !indoors) worldProbe.update(renderer, scene, headTmp, waterY, dt, airHook, camera.getWorldDirection(probeLook))
+  if (questToggles.reflections && cave === null && !indoors && fold === null) worldProbe.update(renderer, scene, headTmp, waterY, dt, airHook, camera.getWorldDirection(probeLook))
   if (cave !== null) stepCave(headTmp, now / 1000)
   else if (indoors) stepIndoors()
+  else if (fold !== null) stepFold(dt)
   spikes.lap('probes')
 
   // A-Frame renders the scene itself after every registered component's tick()
@@ -8291,6 +8901,7 @@ function stepOverworld(dt, now) {
     if (townProps) townProps.update(headTmp.x, headTmp.z)
   }
   if (wrecks) wrecks.update(headTmp.x, headTmp.z)
+  if (settlements) settlements.update(headTmp.x, headTmp.z)
   spikes.lap('towns')
   if (signposts) signposts.update(headTmp)
   spikes.lap('signposts')
@@ -8298,6 +8909,7 @@ function stepOverworld(dt, now) {
   if (palisades) palisades.update(headTmp, fireNow())
   if (townsfolk && questToggles.townsfolk) townsfolk.update(player.originPosition(), headTmp, clock.seconds, dt, (now / 1000) % 1024, lures)
   spikes.lap('townsfolk')
+  FlamePool.world.sync((now / 1000) % 1024)
   if (questToggles.trees) trees.update(headTmp.x, headTmp.y, headTmp.z)
   spikes.lap('trees')
   if (questToggles.ferns) {
@@ -8322,6 +8934,7 @@ function stepOverworld(dt, now) {
     deadwood.update(headTmp.x, headTmp.y, headTmp.z)
     spikes.lap('deadwood')
     sticks.update(headTmp.x, headTmp.y, headTmp.z)
+    if (forage) forage.update(headTmp.x, headTmp.y, headTmp.z)
     bones.update(headTmp.x, headTmp.y, headTmp.z)
     spikes.lap('sticks+bones')
   }
@@ -8376,11 +8989,16 @@ function stepOverworld(dt, now) {
   if (wildStriders) stepAnimal('wildlife', () => wildStriders.update(dt, headTmp, player.originPosition(), lures, clock.seconds, peerHeadsNow()))
   // The snowmen run on the room's clock too, live on her head or a peer's relayed one (creature-sync.md).
   stepAnimal('snowmen', () => snowmen.update(headTmp.x, headTmp.y, headTmp.z, clock.seconds, peerHeadsNow(), dt))
-  if (giants) {
-    stepAnimal('snowmen', () => giants.update(headTmp.x, headTmp.y, headTmp.z, clock.seconds, peerHeadsNow(), dt))
-    const blow = giants.drainBlows()
-    if (blow > 0) harm(blow, 'the green giant')
-  }
+  // The labyrinths' patrollers walk the room's clock, the same on every client; noticing her is this client's.
+  if (labyrinthPatrol) labyrinthPatrol.update(headTmp, clock.seconds)
+  if (trainers) trainers.update(player.originPosition(), clock.seconds, dt)
+  // The roster's wild creatures: her head and look direction (an x-z angle, forward = cos, sin) against the room's clock.
+  party.tick(clock.elapsed)
+  if (shopHost !== null) party.syncSlots(shopHost.pocket.slots)
+  if (fightCtl !== null) fightCtl.update(dt)
+  if (wildCreatures) wildCreatures.update({ x: headTmp.x, z: headTmp.z, yaw: Math.PI / 2 - player.headYaw() }, timeOf(clock), dt, camera)
+  if (wildHint) wildHint.update(dt)
+  if (pickHint) pickHint.update(dt)
   // The leafkin is startled by her feet (peers at them, she small: sized above) and steps on the room's clock (sim/score.js), last frame's reading.
   if (leafkin) stepAnimal('leafkin', () => leafkin.update(player.originPosition(), headTmp, clock.seconds, dt))
   // The villagers likewise, under the leafkin's row.

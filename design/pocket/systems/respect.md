@@ -1,14 +1,14 @@
 # Respect
 
-A creature's regard for you, **0-100**, held separately by every creature, wild or tamed. It decides taming, obedience in battle, bonded evolution and whether a tamed creature stays. A people's trust in you is a different system (bible §5) that this one never touches. Brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md); fight rules: [combat.md](combat.md). The numbers live in `src/pocket/respect.js`, held to this doc by `scripts/check-pocket-respect.mjs`.
+A creature's regard for you, **0-100**, held separately by every creature, wild or tamed. It decides taming, obedience in battle and bonded evolution. A tamed creature never leaves you. A people's trust in you is a different system (bible §5) that this one never touches. Brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md); fight rules: [combat.md](combat.md). The numbers live in `src/pocket/respect.js`, held to this doc by `scripts/check-pocket-respect.mjs`.
 
 Status: shape decided with Topher, 2026-10-20. Amounts are starting points for tuning.
 
 ## Where it starts
 
 - **A wild creature** starts each encounter at **20**. Its Respect lasts for that encounter only: a creature that flees forgets you.
-- **The starter**, a dead shipmate's creature, starts at **10** (bible §7, quests/opening.md).
-- **A creature that left you** (below) remembers you and starts at **10** when you meet it again.
+- **The starter**, a dead shipmate's creature, starts at **10** (bible §7, quests/opening.md). In the game a new save rolls it from the 24 gentle surface forms of the first tier (`STARTERS`, `src/v2/fight/party.js`) at level 5; `window.v2party.chose()` reports its Respect to the quest line as `creature-chose`, for the hermit scene to call.
+- **A creature you released** (pocket.md) remembers you and starts at **10** when you meet it again.
 - **A hatchling** comes to you at **50** ([eggs.md](eggs.md)).
 
 ## Wild creatures, in a fight
@@ -65,14 +65,13 @@ A failed roll: it hits you once on the tier table (combat.md, You as the target)
 | Made to fight its own family | -5 |
 | **Sealed in the Fold** | -1 per in-game day (24 real minutes), never below 25 |
 
-**Rotation.** Respect drops slowly while a creature is sealed in the Fold, so the ones you never take along drift down. A creature is **with you in a fight** when it's among the six your Pocket is tuned to as a fight starts, whether or not it's sent out. When a fight starts with a creature that hasn't been with you in one for **three in-game days**, every tamed creature's Respect rises by 2, once for each such creature. Tuning a creature into your six needs a town's enchanter, and fights happen outside towns, so the bonus can't be farmed: each one costs a retune and a trip out. The drop stops at 25, so neglect alone never makes a creature leave you; only what you do can take it to 0.
+**Rotation.** Respect drops slowly while a creature is sealed in the Fold, so the ones you never take along drift down. A creature is **with you in a fight** when it's among the six your Pocket is tuned to as a fight starts, whether or not it's sent out. When a fight starts with a creature that hasn't been with you in one for **three in-game days**, every tamed creature's Respect rises by 2, once for each such creature. Tuning a creature into your six needs a town's enchanter, and fights happen outside towns, so the bonus can't be farmed: each one costs a retune and a trip out. The drop stops at 25, so neglect alone never takes a creature below 25; only what you do can take it to 0, and even at 0 it stays.
 
 ## What it gates
 
-- **Obedience in battle.** Your order is obeyed with chance `0.4 + 0.6 × R / 50`, certain from 50 up: 52% at the starter's 10. A disobeying creature makes its own pick with the wild scorer (combat.md, How wild creatures choose), so its choice is usually sensible but not yours. Below 15, half of its disobediences are a Hold instead.
+- **Obedience in battle.** Your order is obeyed with chance `0.6 + 0.4 × R / 50`, certain from 50 up: 68% at the starter's 10, and **60% at 0**. The floor is permanent: low Respect makes a creature sometimes disobey, never always, because it never leaves (abandonment is a wishlist idea, [../maybe-ideas.md](../maybe-ideas.md)). A disobeying creature makes its own pick with the wild scorer (combat.md, How wild creatures choose), so its choice is usually sensible but not yours. Below 10, half of its disobediences are a Hold instead, so the starter at 10 never wastes a turn: its own pick is the scorer's.
 - **Outside battle.** How close it follows you, whether it comes all the way when called, and how readily it does a world move you ask for all rise with Respect. Below 30 it may refuse a world move with a side effect.
 - **Bonded evolution.** Needs Respect of **90** or more; the evolution doc sets which families evolve this way.
-- **Leaving.** At **0**, a tamed creature walks out of the Pocket and goes back to its home ground, freeing its slot. It's still that individual and remembers you: find it and you can tame it again, from 10.
 - **Your six, together.** Some quests read the average Respect over the six your Pocket is tuned to (quests/apex.md, the Bonewardens' apex).
 
 Respect for every creature in a fight is shown on your wrist beside its health, and for your own creatures any time you look.

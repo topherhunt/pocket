@@ -6,6 +6,10 @@ import { ribbonVertices, flowFrame, ribbonLod, lodIndices, LOD_FINE, LOD_STEP, L
 import { riverRaise, RAISE_RUNGS, RUNG_AT_DEPTH, RAISE_EYE, RAISE_EYE_LIFT, RAISE_SLOPE } from './river-raise.js'
 import { smoothstep } from '../../sim/mathx.js'
 import { unpackKey } from '../terrain/quadtree-v2.js'
+import { SWAMP, SwampDetail, swampSheet } from '../../v3/swamp.js'
+
+// Id of the island swamp's still-water sheet among `meshes`: built once, kept across rebuilds (it depends on the ground only through the baked relief), drawn in the merged mesh with aLake 2.
+const SWAMP_ID = 'swamp'
 
 /**
  * The visible water of a v2 world: one shore-traced sheet per authored lake, one ribbon per authored river.
@@ -47,6 +51,8 @@ export class WaterSurfaces {
     this.water = water
     this.layers = layers
     this.field = field
+    // The island's swamp relief, when the field carries one (a v2 world has none).
+    this.swamp = field.detail instanceof SwampDetail && !field.detail.relief.empty ? field.detail.relief : null
 
     this.group = new THREE.Group()
     this.group.name = 'v2-water-surfaces'
@@ -81,10 +87,15 @@ export class WaterSurfaces {
 
   /** Every lake and every river, from scratch. `rect` is the world region whose ground or records changed -- the lakes outside it keep their traced shores -- and null means everything did. `baked` is world-plan.js packShores' output for this exact ground; a lake it holds is not traced. */
   rebuild(rect = null, baked = null) {
-    for (const mesh of this.meshes.values()) mesh.geometry.dispose()
+    const swamp = this.meshes.get(SWAMP_ID)
+    for (const [id, mesh] of this.meshes) if (id !== SWAMP_ID) mesh.geometry.dispose()
     this.meshes.clear()
     this.riverSamples.clear()
     this.triangles = 0
+    if (swamp !== undefined) {
+      this.meshes.set(SWAMP_ID, swamp)
+      this.triangles += swamp.userData.triangles
+    } else if (this.swamp !== null) this.buildSwamp()
 
     const lakes = this.layers.lakes.lakes
     for (const id of this.shores.keys()) if (!lakes.has(id)) this.shores.delete(id)
@@ -127,7 +138,7 @@ export class WaterSurfaces {
   }
 
   applyVisibility() {
-    for (const [id, mesh] of this.meshes) mesh.visible = this.isVisible(mesh.userData.kind, id, null) !== false
+    for (const [id, mesh] of this.meshes) mesh.visible = mesh.userData.kind === 'swamp' || this.isVisible(mesh.userData.kind, id, null) !== false
     if (this.merged !== null) this.composeIndex()
   }
 
@@ -157,6 +168,8 @@ export class WaterSurfaces {
       position.set(geo.attributes.position.array, base * 3)
       if (mesh.userData.kind === 'lake') {
         lake.fill(1, base, base + n)
+      } else if (mesh.userData.kind === 'swamp') {
+        lake.fill(2, base, base + n)
       } else {
         flow.set(geo.attributes.aFlow.array, base * 4)
         raise.set(geo.attributes.aRaise.data.array, base * R)
@@ -245,6 +258,21 @@ export class WaterSurfaces {
     this.buildRiver(path)
     this.reindex()
     this.compose()
+  }
+
+  /** The swamp's still water: one sheet over every place the baked relief holds it, aLake 2 in the merged mesh. */
+  buildSwamp() {
+    const { positions, indices, triangles } = swampSheet(this.swamp, (x, z) => this.field.heightAt(x, z, 2))
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+    geo.setIndex(new THREE.BufferAttribute(indices, 1))
+    geo.computeBoundingSphere()
+    const mesh = new THREE.Mesh(geo, this.water.material)
+    mesh.name = 'v2-swamp-water'
+    mesh.userData.kind = 'swamp'
+    mesh.userData.triangles = triangles
+    this.meshes.set(SWAMP_ID, mesh)
+    this.triangles += triangles
   }
 
   buildLake(lake) {
@@ -539,7 +567,16 @@ export class WaterSurfaces {
     let best = this.lakeLevelAt(x, z)
     const runs = this._nearestRuns(x, z, drawn)
     for (let k = 0; k < runs; k++) if (best === null || runY[k] > best) best = runY[k]
+    if (this.swamp !== null) {
+      const still = this.swampLevelAt(x, z)
+      if (still !== null && (best === null || still > best)) best = still
+    }
     return best
+  }
+
+  /** The swamp's still-water level over (x, z), or null: exactly where the sheet shows over the drawn ground. Not a lake, so the lapping and shore queries never see it. */
+  swampLevelAt(x, z) {
+    return this.swamp.gateAt(x, z) < SWAMP.wetGate ? null : this.swamp.waterAt(x, z, this.field.heightAt(x, z, 0))
   }
 
   /**

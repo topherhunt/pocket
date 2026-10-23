@@ -439,8 +439,19 @@ export class V2Height {
       coarse: () => this.ground,
       peaks: () => this.relief.peaks > 0,
       groundAt: (x, z) => this.preCarveAt(x, z),
-      detailAt: (x, z, cell) => (this._plain ? this.detail.at(x, z, cell, this.ground.slopeAt(x, z), 0) : this._micro(x, z, cell, 0)),
+      detailAt: (x, z, cell) => (this._plain ? this._plainDetail(x, z, cell, this.ground.slopeAt(x, z), 0) : this._micro(x, z, cell, 0)),
     })
+  }
+
+  /** The supplied detail term's value, given the base height it stands on as a sixth argument (the island's swamp relief reads it). */
+  _plainDetail(x, z, cell, slope01, flatten) {
+    return this.detail.at(x, z, cell, slope01, flatten, this.ground.sample(x, z))
+  }
+
+  /** Coarse plus the supplied detail term, sampling the coarse field once. */
+  _plainAt(x, z, cell, slope01, flatten) {
+    const b = this.ground.sample(x, z)
+    return b + this.detail.at(x, z, cell, slope01, flatten, b)
   }
 
   /** True when at least one lake or path exists, i.e. when the carve chain can do anything. */
@@ -517,7 +528,7 @@ export class V2Height {
   baseAt(x, z, cell = 0) {
     if (this.flatY !== null) return this.flatY
     const hm = this.ground
-    if (this._plain) return hm.sample(x, z) + this.detail.at(x, z, cell, hm.slopeAt(x, z), 0)
+    if (this._plain) return this._plainAt(x, z, cell, hm.slopeAt(x, z), 0)
     return hm.sample(x, z) + this._micro(x, z, cell, 0)
   }
 
@@ -532,7 +543,7 @@ export class V2Height {
     const hm = this.ground
     const flatten = this.layers.flattenAt(x, z)
     return this._plain
-      ? hm.sample(x, z) + this.detail.at(x, z, 0, hm.slopeAt(x, z), flatten)
+      ? this._plainAt(x, z, 0, hm.slopeAt(x, z), flatten)
       : hm.sample(x, z) + this._micro(x, z, 0, flatten)
   }
 
@@ -544,13 +555,13 @@ export class V2Height {
     if (!this._authored) {
       // flattenAt would be 0 everywhere and carve() the identity, so both are
       // skipped outright rather than called and thrown away.
-      if (this._plain) return hm.sample(x, z) + this.detail.at(x, z, cell, hm.slopeAt(x, z), 0)
+      if (this._plain) return this._plainAt(x, z, cell, hm.slopeAt(x, z), 0)
       return hm.sample(x, z) + this._micro(x, z, cell, 0)
     }
     const layers = this.layers
     const flatten = layers.flattenAt(x, z)
     const h = this._plain
-      ? hm.sample(x, z) + this.detail.at(x, z, cell, hm.slopeAt(x, z), flatten)
+      ? this._plainAt(x, z, cell, hm.slopeAt(x, z), flatten)
       : hm.sample(x, z) + this._micro(x, z, cell, flatten)
     return layers.carve(x, z, h, cell)
   }
@@ -769,12 +780,12 @@ export class V2Height {
     const s = hm.slopeAt(x, z)
     out.tan = s / (1 - s)
     if (!this._authored) {
-      out.h = hm.sample(x, z) + (this._plain ? this.detail.at(x, z, cell, s, 0) : this._micro(x, z, cell, 0))
+      out.h = (this._plain ? this._plainAt(x, z, cell, s, 0) : hm.sample(x, z) + this._micro(x, z, cell, 0))
       return out
     }
     const layers = this.layers
     const flatten = layers.flattenAt(x, z)
-    const h = hm.sample(x, z) + (this._plain ? this.detail.at(x, z, cell, s, flatten) : this._micro(x, z, cell, flatten))
+    const h = (this._plain ? this._plainAt(x, z, cell, s, flatten) : hm.sample(x, z) + this._micro(x, z, cell, flatten))
     out.h = layers.carve(x, z, h, cell)
     return out
   }

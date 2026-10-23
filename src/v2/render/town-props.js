@@ -58,6 +58,8 @@ export const TOWN_PROPS = {
   'sign-anvil': { size: 2.6, tiers: 3 },
   'sign-crystal': { size: 2.6, tiers: 3 },
   'sign-creature': { size: 2.6, tiers: 3 },
+  'sign-sack': { size: 2.6, tiers: 3 },
+  mailbox: { size: 1.5, tiers: 3 },
   'bench-handler-pen': { size: 4.0, tiers: 3 },
   'forest-boat': { size: 5.0, tiers: 3 },
   'forest-drying-rack': { size: 4.0, tiers: 3 },
@@ -98,7 +100,7 @@ const CELL = 8
 // A site's tier by the distance to its edge: lod1 within `near`, the coarse tier within `mid`, none past; both merged from `prebuild` and freed past `evict`.
 export const PROP_BANDS = { near: TOWN_BANDS.near, mid: TOWN_BANDS.mid, hysteresis: TOWN_BANDS.hysteresis, prebuild: TOWN_BANDS.prebuild, evict: TOWN_BANDS.evict }
 // Each tier's map-array layer side in pixels: the shipped maps are 512, and the coarse tier is never seen near.
-const MAP_PX = [512, 256]
+export const MAP_PX = [512, 256]
 
 function hash(...ns) {
   let h = 2166136261
@@ -197,6 +199,12 @@ export function townPropSlots(town, { foot, ground, wet, level }) {
       const { hx, hz } = foot[id]
       const [x, z] = at(d.x + side * (hw + 0.3 + hx), front + hz + 0.3)
       if (tryPut(id, x, z, b.yaw, b.box)) start[side] += 2 * hx + 0.2
+    }
+    if (b.role === 'innkeeper') {
+      const side = d.x > 0 ? 1 : -1
+      const { hx, hz } = foot.mailbox
+      const [x, z] = at(d.x + side * (hw + 0.3 + hx), front + hz + 0.3)
+      if (tryPut('mailbox', x, z, b.yaw, b.box)) start[side] += 2 * hx + 0.2
     }
     const sides = b.kind === 'inn' ? [1, -1] : [rand() < 0.5 ? 1 : -1]
     for (const side of sides) {
@@ -323,7 +331,7 @@ export async function loadLadder(id, { size, tiers, from = id, tint = 0xffffff }
 }
 
 // A tier's map array: one layer per distinct map, stretched to `px` square (a crafted atlas is 2:1). A solid prop's map is made opaque, since the material cuts at alpha 0.5.
-function mapArray(maps, px) {
+export function mapArray(maps, px) {
   const ctx = new OffscreenCanvas(px, px).getContext('2d', { willReadFrequently: true })
   const data = new Uint8Array(px * px * 4 * maps.length)
   maps.forEach(({ map, opaque }, k) => {
@@ -359,9 +367,10 @@ export class TownProps {
   static async create(scene, { towns, field, layers }) {
     const kits = [...new Set(towns.map((t) => t.biome))].map((b) => KITS[b])
     const signs = towns.flatMap((t) => [...t.buildings, ...t.works]).filter((o) => o.sign !== undefined).map((o) => `sign-${o.sign}`)
+    const mail = towns.some((t) => t.buildings.some((b) => b.role === 'innkeeper')) ? ['mailbox'] : []
     const pens = towns.some((t) => t.slots.some((p) => p.kind === 'pen')) ? ['bench-handler-pen'] : []
     const piles = towns.some((t) => t.works.some((w) => w.kind === 'woodpile')) ? ['forest-woodpile', 'forest-chopping-block'] : []
-    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough', ...k.boats, ...k.shore.map(([id]) => id)]), ...signs, ...pens, ...piles])
+    const used = new Set([...kits.flatMap((k) => [...k.clutter, k.door, ...k.market.map(([id]) => id), 'bench', 'trough', ...k.boats, ...k.shore.map(([id]) => id)]), ...signs, ...mail, ...pens, ...piles])
     const ids = Object.keys(TOWN_PROPS).filter((id) => used.has(id))
     const ladders = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadLadder(id, TOWN_PROPS[id])])))
     return new TownProps(scene, { towns, field, layers, ladders })
@@ -393,10 +402,10 @@ export class TownProps {
       return [id, { geometries: l.geometries, cut: l.foliage, layer, color: [c.r, c.g, c.b] }]
     }))
     this.arrays = atlas.map((m, rung) => mapArray([...m.values()], MAP_PX[rung]))
-    // [rung][cut]: a solid prop is closed and culls its back faces; a cutout shows both.
-    this.materials = this.arrays.map((tex) => [false, true].map((cut) => createPropMaterial(tex, { vertexColors: true, side: cut ? THREE.DoubleSide : THREE.FrontSide })))
+    // One material a rung for solids and cutouts alike, both faces drawn: the solid props are small, and a site is one draw.
+    this.materials = this.arrays.map((tex) => createPropMaterial(tex, { vertexColors: true, side: THREE.DoubleSide }))
 
-    // Per site: the tier shown and wanted, and per tier ([, mid, near]) its [solid, cut] geometries once merged, a null for an empty half.
+    // Per site: the tier shown and wanted, and per tier ([, mid, near]) its geometry once merged.
     this.sites = []
     const slots = []
     for (const t of towns) {
@@ -491,12 +500,11 @@ export class TownProps {
     }
   }
 
-  // The site's props at `tier` (2 lod1, 1 the coarse mesh) as its [solid, cut] geometries about its centre, in createPropMaterial's attributes: the mesh's own uv as uvProj, its map's layer as texLayer, its tint as colour.
+  // The site's props at `tier` (2 lod1, 1 the coarse mesh) as one geometry about its centre, in createPropMaterial's attributes: the mesh's own uv as uvProj, its map's layer as texLayer, its tint as colour.
   _merge(s, tier) {
     const rung = 2 - tier
-    return [false, true].map((cut) => {
-      const list = s.slots.filter((p) => this.kinds[p.id].cut === cut)
-      if (!list.length) return null
+    const list = s.slots
+    {
       let verts = 0, idx = 0
       for (const p of list) {
         const g = this.kinds[p.id].geometries[rung]
@@ -538,26 +546,24 @@ export class TownProps {
       geo.setIndex(new THREE.BufferAttribute(index, 1))
       geo.computeBoundingSphere()
       return geo
-    })
+    }
   }
 
   _show(s, tier) {
     for (const m of s.meshes) this.group.remove(m)
     s.tier = tier
-    s.meshes = tier === 0 ? [] : s.geo[tier].flatMap((g, cut) => {
-      if (g === null) return []
-      const m = new THREE.Mesh(g, this.materials[2 - tier][cut])
+    s.meshes = tier === 0 ? [] : [new THREE.Mesh(s.geo[tier], this.materials[2 - tier])]
+    for (const m of s.meshes) {
       m.name = 'town-props-site'
       m.position.set(s.x, 0, s.z)
       this.group.add(m)
-      return [m]
-    })
+    }
   }
 
   // Past evict, which lies outside mid, so the site is already hidden.
   _evict(s) {
     for (const tier of [1, 2]) {
-      if (s.geo[tier] !== null) for (const g of s.geo[tier]) if (g !== null) g.dispose()
+      if (s.geo[tier] !== null) s.geo[tier].dispose()
       s.geo[tier] = null
     }
   }
@@ -565,7 +571,7 @@ export class TownProps {
   dispose() {
     this.group.removeFromParent()
     for (const s of this.sites) this._evict(s)
-    for (const pair of this.materials) for (const m of pair) m.dispose()
+    for (const m of this.materials) m.dispose()
     for (const tex of this.arrays) tex.dispose()
   }
 }

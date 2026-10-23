@@ -10,7 +10,7 @@ Surveyed on the shipped world's central 4 km at cover under 0.15: 1078 clearings
 
 ## The labyrinth
 
-`Labyrinths` (src/v2/layers/labyrinths.js) is three-free and memoized per region. Each 620 m region holds one at odds 0.9: an outer radius rolled from 12 to 19 m, rings of cells 1.65 m deep round a 2.25 m open middle. A corridor clears 1.35 m between post faces, leaving the 0.3 m walker a band about 0.75 m wide for her centre. Ring 0 has at least 6 sectors; a ring doubles its sectors where its cells would be wider than 1.8 m along their inner wall, so cells stay roughly square as the rings grow.
+`Labyrinths` (src/v2/layers/labyrinths.js) is three-free and memoized per region. Each 620 m region holds one at odds 0.45: an outer radius rolled from 12 to 19 m, rings of cells 1.65 m deep round a 2.25 m open middle. A corridor clears 1.35 m between post faces, leaving the 0.3 m walker a band about 0.75 m wide for her centre. Ring 0 has at least 6 sectors; a ring doubles its sectors where its cells would be wider than 1.8 m along their inner wall, so cells stay roughly square as the rings grow.
 
 Carved as a depth-first backtracker over the cells (long winding corridors), then one door from ring 0 into the middle, then the one entrance: the outer cell farthest from that door along the carve, so the middle is the far end of the walk. 4% of interior walls are knocked out afterwards for loops.
 
@@ -61,13 +61,17 @@ Four variants. `postPose` (render/palisades.js, also the bench's) takes its girt
 
 LOD2 is a card in LitterCards' shared pool, photographed off a LOD0 post once the atlas is in. Bands from the eye (`PALISADE_BANDS`): LOD0 inside 10 m, LOD1 inside 28 m, the post card beyond. A labyrinth whose centre is inside 80 m has its posts placed into a 14000-id PropArena (three of the largest at once) and released past it; tiers rebucket per metre the eye moves. LitterCards grows by PALISADE_CARDS (10000) for the claim.
 
-**The far card.** From 80 m to 1500 m a whole labyrinth is one picture (`FAR_CARD`). At the card bake, `typicalSite()` (the middle radius, at the origin) is built on flat ground from LOD1 posts and its fixtures and photographed once by `bakeImpostorView` into a 256 px texture, orthographic from 35° up, the gate 0.7 rad round from the camera. Each card stands on the near rim of its labyrinth's reach (scaled by its reach over the typical one), faces the eye and leans back to the eye's elevation, and is as tall as the labyrinth would look from there, capped at the picture's own height; so from a low eye it is the picture squashed flat. Every card shows the gate in the same place, not at its real bearing; the flames are not in it. The swap to posts pops at the 80 m centre distance.
+**The far card.** From 80 m to 1500 m a whole labyrinth is one picture (`FAR_CARD`). At the card bake, `typicalSite()` (the middle radius, at the origin) is built on flat ground from LOD1 posts and its fixtures and photographed once by `bakeImpostorView` into a 256 px texture, orthographic from 35° up, the gate 0.7 rad round from the camera. Each card stands on the near rim of its labyrinth's reach (scaled by its reach over the typical one), faces the eye and leans back to the eye's elevation, and is as tall as the labyrinth would look from there, capped at the picture's own height; so from a low eye it is the picture squashed flat. Every card shows the gate in the same place, not at its real bearing; the flames and the chest are not in it. The swap to posts pops at the 80 m centre distance.
 
 `/gen-palisade` shows LOD0, LOD1 and the card side by side, with a curved run of wall, its gate and torches.
 
 ## The gate torches
 
-Two torch poles 0.55 m outside the outer wall, one at each gate post: a bark stake and a pitch-dark head, a TriFlames flame on top. Their light goes into main.js `updateFire`'s torch list at half a hand torch's reach (`GATE_LIGHT`, 7.5 m), so it competes with lit sticks for the dynamic torch slots. At most 6 torches (three labyrinths) are in reach; more throws. Past the posts their light is baked into the terrain like a town hearth's (hearth-light.js `LABYRINTH_GLOW`, the same 7.5 m): the chunk's `hearth` attribute carries minus the nearest gate torch's or beacon's k² where it outshines any town, the shader scales it by `uLabyrinthGlow` (the flicker's mean, at any hour, as the live torches burn), and drops it inside `uLabyrinthLive`, the placed labyrinths whose live torches light the ground instead.
+Two torch poles 0.55 m outside the outer wall, one at each gate post: a bark stake and a pitch-dark head, a TriFlames flame on top. They burn while the treasure is unlooted, and go out with the beacon when it is taken ("The middle and its treasure"). Their light goes into main.js `updateFire`'s torch list at half a hand torch's reach (`GATE_LIGHT`, 7.5 m), so it competes with lit sticks for the dynamic torch slots. At most 6 torches (three labyrinths) are in reach; more throws. Past the posts their light is baked into the terrain like a town hearth's (hearth-light.js `LABYRINTH_GLOW`, the same 7.5 m): the chunk's `hearth` attribute carries minus the nearest gate torch's or beacon's k² where it outshines any town, the shader scales it by `uLabyrinthGlow` (the flicker's mean, at any hour, as the live torches burn), and drops it inside `uLabyrinthLive`, the placed labyrinths whose live torches light the ground instead.
+
+## Fixture meshes
+
+The torch poles, beacons, tower decks and ladders, plinths and chests in reach are baked into flat arrays behind one mesh (`fixtureKit()` in render/palisades.js, sized by `FIXTURE_CAPS`; more in reach than a cap throws), one draw for all of them rather than seven. The posts keep one variant (`VARIANTS = 1`) so each tier is one instanced mesh. `check-labyrinth-loot.mjs` fakes the same kit.
 
 ## The watchtowers
 
@@ -79,25 +83,27 @@ One per 40 cells and at least 2, each in a dead end, spread by farthest point fr
 
 1-3 carrots in every dead end (`CARROTS`, `carrotsOf`), in a row across the cell 0.4 m back from its way out; under a tower, in a row at its posts' middle. Carrots (render/carrots.js) grows them with its tiles and skips the slope test for them.
 
-## The middle
+## The middle and its treasure
 
-A stone plinth 0.64 m square and 1 m tall carrying a dragon egg, and behind it from the door a torch post 4 m tall (`ALTAR`, `BEACON`), tall enough to read from the towers' decks.
+A stone plinth 0.64 m square and 1 m tall (`ALTAR`) carrying a treasure chest (`buildTreasureChest`, 0.5 by 0.3 m), and behind it from the door a torch post 4 m tall (`BEACON`), tall enough to read from the towers' decks. Standing in the middle does nothing: she takes the treasure by reaching for the chest, grab in a headset or click on the desktop, as any pickup (`Palisades` is a hands source of kind `treasure`; the pick is absorbed, nothing is held, and `onLoot` adds the contents to the shops' purse).
+
+**Contents** (src/v2/labyrinth-loot.js). `contentsOf` is `rollLoot(plinthTable(rings), seed, [rx, rz], 0)` from src/pocket/items/loot.js: the small, mid or large plinth table by the labyrinth's rings, so only the largest can hold a diamond. The hand lifts a gem tinted for the best item whose name lists the contents; `LabyrinthLoot.onLoot(site, contents)` is where the inventory takes them.
+
+**Looted state.** `LabyrinthLoot.looted` holds the `rx,rz` keys; the save carries them as `labyrinthsLooted`. Each loot is also added to the room's `taken` registry as `treasure` at the labyrinth's centre, which is how a peer and a late joiner learn it (`evict` from hands-net, or adoption in `has`). A looted labyrinth shows its chest open and burns nothing: no gate torches, no beacon, so no flames, no torch light, and its `uLabyrinthLive` entry stays so the baked ground glow is cancelled and nothing replaces it.
 
 ## The drums
 
-Within 20 m of a labyrinth's outline she hears `npc-yeti-drums.mp3` looped from its middle (ambience.js `RULES.drums`): its first two bars (`span`, 1.62696 s from its first sound at 772 samples, found by autocorrelating its envelope; the clip runs on into a third bar it cuts short), looped natively by one source (LoopVoice `exact`), so every pass is the same length to the sample. `nearness` walks 0 at that reach to 1 at the middle's edge; the level runs 0.015 to 0.3 and the low-pass 220 to 9000 Hz, both geometrically, so far off they are a distant thump, and the rate (pitch with it) 0.8 to 1 linearly. Off indoors. Once she stands in the middle they stop for good: main.js `drumsStilled` holds its `rx,rz` and the save carries it.
+Within 20 m of an unlooted labyrinth's outline she hears `npc-yeti-drums.mp3` looped from its middle (ambience.js `RULES.drums`): its first two bars (`span`, 1.62696 s from its first sound at 772 samples, found by autocorrelating its envelope; the clip runs on into a third bar it cuts short), looped natively by one source (LoopVoice `exact`), so every pass is the same length to the sample. `nearness` walks 0 at that reach to 1 at the middle's edge; the level runs 0.015 to 0.3 and the low-pass 220 to 9000 Hz, both geometrically, so far off they are a distant thump, and the rate (pitch with it) 0.8 to 1 linearly. Off indoors. Looting the treasure stops them (main.js `drumsAt` returns null for a looted labyrinth).
 
-## The green giant (src/v2/render/giants.js)
+## The patrols (src/v2/labyrinth-patrol.js)
 
-One per labyrinth: the yeti, 5 m tall (a metre over the posts), its fur tinted [0.42, 0.8, 0.32]. Laid for labyrinths within 160 m, at most 4. It walks only the maze's graph (mazeOf `ways`: a node per cell and one for the middle, an edge per opening), so it never leaves the maze.
+Each labyrinth within 160 m of her holds 1-3 wild creatures walking its maze slowly (0.35-0.55 m/s), laid by `LabyrinthPatrol`, a pure function of the world seed and the region.
 
-**The round.** `roundOf` is an Euler walk of the graph's spanning tree from the middle, children shuffled per labyrinth, at 0.6 m/s, standing 2-5 s in each dead end and 8 s in the middle at the turn; a few tens of minutes long. `roundAt` is closed-form in the room's clock, so every client has it at the same pose, synced as the snowmen are (render/snowmen.js): anchors keyed `gg:rx,rz`, a peer's giant going live on the anchor's player.
+**Who.** `patrolOf` takes the region's biome and danger (`regionQuery`: the biome, `dangerAt` over the tier field, coast, roads and towns), picks species from the walking habitats that list the biome (habitat.js, not `UNSEEN`, not water), one tier over the median tier of `mixAt(danger)` (else the nearest below, else above, as spawn.js `groupAt`), and a level from `levelAt` with the spread.
 
-**Live.** It notices her within 5 m in the quarter circle it faces, unless she is more than 4 m over its feet (a tower's deck is safe), and this client becomes its authority, owing an anchor a second. It chases at 1 m/s (her walk is 1.45) by BFS along the graph to her node, or to the entrance cell when she is outside; within 2.2 m it swings (the threaten clip at 0.6 rate), and the blow lands halfway through for 25 HP if she is still within 2.7 m. Past 10 m, or a stale anchor, it forgets her, owes a rejoin anchor and walks back to where its round has got to. The chapter turn snaps a returning giant onto its round.
+**The round.** `roundOf` is an Euler walk of the maze graph (mazeOf `ways`) from the middle, children shuffled per patroller, standing 2-5 s in each dead end and 8 s in the middle at the turn. `roundAt` is closed-form in the room's clock, so every client has every patroller in the same place with no traffic.
 
-**A flare** shot within 10 m of it (main.js `fireFlare` calls `scare`), live or on its round, makes this client its authority and has it cower 15 s where it stands (the yeti's cower clip), screaming `npc-leafkin-scream.mp3` at 0.4 rate (`RULES.giantScream`, sent into the valley echo). A `cower` anchor carries its end and whether it was after her; after it, it takes up the chase if she is still within 10 m, else walks back to its round.
-
-It shares the snowmen's visibility toggle and trace row, and treads through ambience's herd as `human`/`tread`/`giantThud`: the snowmen's thud louder, deeper and sent into the valley echo.
+**Noticing.** Within 6 m in the half circle it faces, unless she is more than 4 m over the ground under it (a tower's deck), it is `noticed` and turns to her, its position still on the round. Within 3 m it is `engaged` and `onEncounter(entry)` fires once; it is re-armed past 10 m. `list()` gives `{ id, species, tier, level, x, z, heading, state }`, the provider the wild-creature renderer draws from.
 
 ## Keep-outs
 
@@ -108,15 +114,18 @@ It shares the snowmen's visibility toggle and trace row, and treads through ambi
 
 ## The checks
 
-- **check-labyrinths** `[every]`, ~16 s. Every labyrinth: every cell reached from the one entrance, one door, two torches; wall covered by posts or cracks of at most 4 cm; girths in range; its towers; its dead ends' carrots on their nodes, clear of walls and posts; its drums' reach and rise; the giant's graph one piece, `nodeAt` finding every node, every leg 0.25 m clear of the walls. Walked: WalkSurface flooded on a 0.25 m grid with Palisades' own columnAt, every cell and the middle reached from outside, and with the gate plugged, none. Towers climbed, held and fallen from; wall tops found.
-- **check-giants**: on flat ground with a stand-in skinned yeti: the round's coverage and pace, the closed-form pose across two frame rates, noticing, chase, swing and blows, forgetting and the walk back, a peer going live on an anchor; a flare's cower, its scream, its anchor and what follows.
+- **check-labyrinths** `[every]`, ~16 s. Every labyrinth: every cell reached from the one entrance, one door, two torches; wall covered by posts or cracks of at most 4 cm; girths in range; its towers; its dead ends' carrots on their nodes, clear of walls and posts; its drums' reach and rise; the patrols' graph one piece, `nodeAt` finding every node, every leg 0.25 m clear of the walls. Walked: WalkSurface flooded on a 0.25 m grid with Palisades' own columnAt, every cell and the middle reached from outside, and with the gate plugged, none. Towers climbed, held and fallen from; wall tops found.
+- **check-labyrinth-loot** `[pocket]`: contents seeded and from the rings' plinth table; a loot through a save round trip, announced to the room once, and a save loaded before the world; torches, flames, lights and beacon out when looted with the glow entry kept and the chest open; the chest lifted through the hands source; two clients and a late joiner agreeing through `taken`; patrols seeded, 1-3, in the biome, a tier over the region's, on the maze at under 0.55 m/s, the same on two clocks, noticing in the half circle and engaging once.
 - **check-world-plan**: the boot reads the plan's footprints, and the gate trails reach the roads through no labyrinth.
 - **check-v2-field**: a chunk's baked labyrinth glow is negative and under 1 at a gate torch and gone past its reach, a stronger town hearth keeps its index, and the glow's reach is a live gate torch's.
 
 ## Open
 
-- design/42-valuables.md plans a gem on the plinth; the egg stands there now.
-- The giant is wider than a 1.35 m corridor and clips the posts; a noticed giant can take long to reach her round the maze's turns.
-- Climbing and the giant are unseen in a headset.
+- A looted labyrinth past 80 m keeps its baked ground glow and its far card still shows the poles: only the placed labyrinths' glow entries cancel it.
+- `taken` outlives a new game within a session, so a looted labyrinth is looted again in the next game of the same page load (carrots share this).
+- The old `drumsStilled` key migrates to `labyrinthsLooted` on load, so a labyrinth she had stood in the middle of loads as looted, chest open, unemptied.
+- The inventory is not wired: `LabyrinthLoot.onLoot(site, contents)` is the seam, and the held gem's name lists the contents.
+- Patrols run in the island worlds only, and `list()` / `onEncounter` wait for the wild-creature renderer.
+- Climbing is unseen in a headset.
 - The far card and its glow are seen only in a headless probe: the wood round a labyrinth hides most of the card, and at night its glow is a speck at 110 m.
 - On v3 fine tiles, slope at the 4 m siting cell may disagree with the beds' own reading.

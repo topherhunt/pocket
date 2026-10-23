@@ -1299,7 +1299,7 @@ const samePose = (a, b) => a.x === b.x && a.y === b.y && a.z === b.z && a.headin
   until(() => dr.live.phase !== 'growl', GROWL_S + 0.1)
   check(dr.live.phase === 'charge', 'and past BITE_M it charges again', dr.live.phase)
   const anchors = d.pending()
-  check(anchors.length > 0 && anchors.every((a) => a[7] === 'aggro' && a[8] === null && typeof a[10] === 'string') && anchors.every((a, i) => i === 0 || a[1] - anchors[i - 1][1] >= AGGRO_ANCHOR_S - 1e-9 || a[10] !== anchors[i - 1][10]), `it owes the room an aggro anchor every AGGRO_ANCHOR_S ${AGGRO_ANCHOR_S} s and on each phase, carrying the phase`, `${anchors.length} anchors`)
+  check(anchors.length > 0 && anchors.every((a) => a[7] === 'aggro' && a[8] === null && Number.isInteger(a[10]) && a.slice(9).every(Number.isFinite)) && anchors.every((a, i) => i === 0 || a[1] - anchors[i - 1][1] >= AGGRO_ANCHOR_S - 1e-9 || a[10] !== anchors[i - 1][10]), `it owes the room an aggro anchor every AGGRO_ANCHOR_S ${AGGRO_ANCHOR_S} s and on each phase, carrying the phase`, `${anchors.length} anchors`)
   // She runs off at half again its charge: it pursues, losing ground, and past GIVE_UP_M gives her up and flies home.
   let gained = 0
   until(() => { her.x += 1.5 * CHARGE_MPS * DT; gained = Math.max(gained, dr.speed); return dr.live === null }, 60)

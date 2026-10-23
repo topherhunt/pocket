@@ -13,7 +13,7 @@ export const JOURNEYS = {
   rider: 0.55,
   party: [[1, 0.5], [2, 0.3], [3, 0.2]],
   // Trades that keep their townsfolk at home.
-  home: ['smith', 'potions', 'inn'],
+  home: ['smith', 'potions', 'inn', 'trader', 'enchanter', 'handler'],
   // Each class's weight in the draw for a journey's members (TRADES.roles): travellers are mostly the ones on the road, children never.
   road: { travel: 6, folk: 1, guard: 0.4, child: 0 },
   // Metres a second along the road: the strider's walk a touch brisk, and a human's.

@@ -1,0 +1,119 @@
+{
+  "style": "Photorealistic, weathered and hand-made, in true muted natural colour with dense fine surface detail: grain, cracks, worn edges and dirt. A single object, alone, centred and photographed whole in a seamless neutral light-grey studio cyclorama where floor and background are one continuous flat grey. It rests on the floor with its underside flat on the ground, seen three-quarters from the side and slightly above eye level, the whole object visible with a clear margin of empty background on all sides. It is one closed solid object with every part attached. Soft even shadowless light, sharp focus across the whole subject. Nothing else in frame: no scenery, no other objects, no text.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image",
+  "images": [
+    {
+      "id": "coin",
+      "prompt": "A 4 cm copper coin stamped with a ship riding a stylised wave, its rim worn and notched."
+    },
+    {
+      "id": "flint",
+      "prompt": "A 6 cm grey flint nodule with one knapped edge and a small spiral fossil in the cortex."
+    },
+    {
+      "id": "bog-iron",
+      "prompt": "A 7 cm lumpy rust-brown bog iron nodule with a small green moss tuft growing from one crevice."
+    },
+    {
+      "id": "lodestone",
+      "prompt": "A 8 cm dark grey lodestone with a polished face carved with a fine arrow, a little iron filing clinging to its tip."
+    },
+    {
+      "id": "rimesilver",
+      "prompt": "A 8 cm lump of pale silver with a permanent crust of white frost crystals along one side."
+    },
+    {
+      "id": "firestone",
+      "prompt": "An 8 cm dull red stone with cracks that glow soft orange, like a coal that never goes out."
+    },
+    {
+      "id": "jade",
+      "prompt": "A 7 cm polished green jade cabochon with a swirl of darker green running through it like a leaf vein."
+    },
+    {
+      "id": "ruby",
+      "prompt": "A 7 cm rough deep red ruby with one polished window showing a small golden star inside."
+    },
+    {
+      "id": "sapphire",
+      "prompt": "A 7 cm rough deep blue sapphire with one polished window showing a tiny drifting wave."
+    },
+    {
+      "id": "diamond",
+      "prompt": "A 7 cm rough clear diamond with one polished facet and a thin rainbow thread frozen inside."
+    },
+    {
+      "id": "pickaxe",
+      "prompt": "A 0.8 m pickaxe with a worn iron head etched with a spiral and an ash handle bound in green cord."
+    },
+    {
+      "id": "backpack",
+      "prompt": "A 0.5 m patched canvas backpack with brass buckles, a coiled rope strapped on and a small brass star sewn to the flap."
+    },
+    {
+      "id": "glowstone",
+      "prompt": "A 12 cm cage of thin brass and glass holding a rough red stone and a blue-green glowing mushroom gill."
+    },
+    {
+      "id": "flare-gun",
+      "prompt": "A 0.3 m short brass pistol with a wide flared barrel, a pine-wood grip and a green patina."
+    },
+    {
+      "id": "empty-pocket",
+      "prompt": "A 15 cm stitched grey leather ring, hollow in the middle and sewn with silver thread in a spiral."
+    },
+    {
+      "id": "sealed-pocket",
+      "prompt": "A 15 cm stitched grey leather ring sealed across its middle with red wax stamped with a sleeping eye."
+    },
+    {
+      "id": "builder-relic",
+      "prompt": "A 20 cm smooth black relic carved like a folded hand, inlaid with fine silver lines."
+    },
+    {
+      "id": "egg",
+      "prompt": "A 15 cm speckled ovoid egg in a nest ring of woven grass."
+    },
+    {
+      "id": "egg-cradle",
+      "prompt": "A 0.4 m woven reed cradle lined with grey wool and hung with three small carved wooden birds."
+    },
+    {
+      "id": "hearth-brick",
+      "prompt": "A 25 cm fired clay brick with a carved spiral on its top and a warm orange glaze."
+    },
+    {
+      "id": "egg-glass",
+      "prompt": "A 0.3 m stick topped with a ground-glass lens in a carved horn ring."
+    },
+    {
+      "id": "rope",
+      "prompt": "A 0.4 m coil of thick tarred rope tied with a red cord."
+    },
+    {
+      "id": "seeker-needle",
+      "prompt": "A 15 cm dark needle suspended from a green vine loop, its tip painted white."
+    },
+    {
+      "id": "curry-comb",
+      "prompt": "A 18 cm wooden-backed curry comb with iron teeth and a carved fox on its back."
+    },
+    {
+      "id": "flask",
+      "prompt": "A 14 cm stoppered round glass flask with a cork and a loop of twine."
+    },
+    {
+      "id": "potion-bottle-green",
+      "prompt": "A 16 cm stoppered round glass bottle filled solid with green glass, with a cork and a paper tag."
+    },
+    {
+      "id": "potion-bottle-red",
+      "prompt": "A 16 cm stoppered round glass bottle filled solid with red glass, with a cork and a paper tag."
+    },
+    {
+      "id": "potion-bottle-blue",
+      "prompt": "A 16 cm stoppered round glass bottle filled solid with blue glass, with a cork and a paper tag."
+    }
+  ]
+}

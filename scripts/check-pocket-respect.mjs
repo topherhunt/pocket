@@ -28,7 +28,9 @@ const noble10 = START.wild + 10 * WILD.noble
 check(noble10 === 70, 'ten noble rounds take a wild creature from 20 to 70', `${noble10}`)
 check(START.wild + 20 * WILD.ruthless < 50 && bound(START.wild + 20 * WILD.ruthless) === 0, 'ruthless all the way bottoms out at 0')
 
-check(near(obeyChance(START.starter), 0.52), 'the starter at 10 obeys 52% of the time', `${obeyChance(START.starter)}`)
+check(near(obeyChance(START.starter), 0.68), 'the starter at 10 obeys 68% of the time', `${obeyChance(START.starter)}`)
+check(obeyChance(0) === OBEY.base && OBEY.base >= 0.5, 'at 0 Respect it still obeys 60% of the time: a creature sometimes disobeys, never always', `${obeyChance(0)}`)
+check(Array.from({ length: 101 }, (_, r) => obeyChance(r)).every((p, r, a) => p >= OBEY.base && p <= 1 && (r === 0 || p >= a[r - 1])), 'obedience never falls below the floor and never falls as Respect rises')
 check(obeyChance(OBEY.certainAt) === 1 && obeyChance(100) === 1, 'obedience is certain from 50 up')
 
 check(afterFold(80, 10) === 70, 'ten days sealed costs 10')

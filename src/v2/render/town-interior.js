@@ -697,7 +697,7 @@ function loadAt(M, K, F, l, room, rng) {
   }
 }
 
-const ITEMS = {
+export const ITEMS = {
   table(it, M, K) { tableAt(M, K, it, WOOD(it.hue, -0.04)) },
   chair(it, M, K, room) { chairAt(M, K, F0(it), it, { arms: !!it.arms, cushion: it.cushion === null ? null : cloth(room, it.cushion), tint: WOOD(it.hue, -0.05) }) },
   bench(it, M, K) {
@@ -770,6 +770,7 @@ const ITEMS = {
     hewn(M.grain, K, F, [-it.hx + 0.04, 0.16, -it.hz + 0.04], [it.hx - 0.04, 0.2, it.hz - 0.04], tint, 0.004)
   },
   crock(it, M, K) { crockAt(M, K, F0(it), CLAY(it.hue * 0.5)) },
+  box(it, M, K) { boxAt(M, K, F0(it), it.hue, WOOD(it.hue)) },
   cabbage(it, M, K) {
     const F = F0(it)
     for (let k = 0; k < 5; k++) K.blob(M.linen, tip(F, 'ax', K.j(0.4)), [K.j(0.01), 0.06 + k * 0.004, K.j(0.01)], 0.08 - k * 0.012, 0.06 - k * 0.006, 0.08 - k * 0.012, rgb(0.25 + k * 0.01, 0.45, 0.32 + k * 0.05), { segs: 12, rows: 6, rough: 0.08 })

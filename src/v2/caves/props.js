@@ -1,4 +1,4 @@
-// What stands in the cave (design/39-caves.md §6): dripstone, mushrooms and the ferns in their light, ruin columns, chalk, each region's landmark, the mouths' boulders and greenery, and the spots crabs keep to. Pure and seeded.
+// What stands in the cave (design/39-caves.md §6): dripstone, mushrooms and the ferns in their light, ruin columns, chalk, each region's landmark, the mouths' boulders and greenery. Pure and seeded.
 //
 // Anything she cannot step past (a stalagmite over a metre, a column, a giant stem) is kept CLEAR of every passage line into its node, so dressing can never close a route the graph promised; check-caves.mjs walks the routes to prove it.
 
@@ -36,7 +36,7 @@ function surface(field, x, z, y, dir, reach) {
 export function placeProps(graph, field, seed) {
   const rand = mulberry32(seed ^ 0x9f05)
   const rr = (a, b) => a + (b - a) * rand()
-  const out = { mites: [], tites: [], mush: [], boulders: [], ferns: [], grass: [], torches: [], ruins: [], chalk: [], crabs: [], obstacles: [], lights: [], pebbles: [] }
+  const out = { mites: [], tites: [], mush: [], boulders: [], ferns: [], grass: [], torches: [], ruins: [], chalk: [], veins: [], obstacles: [], lights: [], pebbles: [] }
   const lines = graph.nodes.map(() => [])
   for (const e of graph.edges) { lines[e.a].push(e.pts); lines[e.b].push(e.pts) }
   const clear = (n, x, z, pad) => lines[n.i].every((pts) => pts.every((p, k) => k + 1 >= pts.length || segDist(x, z, p, pts[k + 1]) > CLEAR + pad))
@@ -315,14 +315,6 @@ export function placeProps(graph, field, seed) {
       if (p !== null) strew(p.x, p.y, p.z)
     }
 
-    // Crabs round a pool's shore (its fish are the rivers' own, render/fish.js).
-    if (n.dish > 1.2) {
-      for (let k = 0; k < Math.round(rr(1, 4)); k++) {
-        const p = spot(n, 0.6, 0.85)
-        if (p !== null) out.crabs.push({ x: p.x, y: p.y, z: p.z, yaw: rand() * 6.28, seed: rand() })
-      }
-    }
-
     // A great cavern: groves of giant glowing mushrooms on its dry ground, boulders strewn between.
     if (n.great) {
       let lit = 0
@@ -465,6 +457,17 @@ export function placeProps(graph, field, seed) {
       if (y !== null) stone(x, y - 0.1, z, rr(0.15, 0.45))
     }
     for (let u = -wide[0]; u <= wide[1]; u += 0.5) block(p.x - p.dz * u, p.z + p.dx * u, 0.4, col.floor - 1, col.roof + 1)
+  }
+  // Veins: a gather spot on the dry floor of most chambers, from their own stream so no other prop moves. Their contents are src/pocket/items/forage.js's veinOf.
+  const vr = mulberry32(seed ^ 0x6e17)
+  for (const n of graph.nodes) {
+    if (n.kind === 'junction' || n.kind === 'mouth') continue
+    for (let k = 0, want = vr() < 0.6 ? 1 : 0; k < want; k++) {
+      const a = vr() * Math.PI * 2, rho = 0.3 + 0.6 * vr(), c = Math.cos(n.rot), s = Math.sin(n.rot)
+      const lx = Math.cos(a) * rho * n.rx, lz = Math.sin(a) * rho * n.rz
+      const p = stand(n, n.x + lx * c - lz * s, n.z + lx * s + lz * c)
+      if (p !== null && !drowned(p.x, p.y, p.z)) out.veins.push({ x: p.x, y: p.y, z: p.z, key: [n.i, k] })
+    }
   }
   // Seated, a floor cap may sink under a pool's edge, and is dropped. A wall clump on rock that faces up is seated as one.
   out.mush = out.mush.filter((m) => m.up[1] <= 0.9 || (plant(field, m), !drowned(m.x, m.y, m.z)))

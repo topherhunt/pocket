@@ -121,6 +121,9 @@ export const WATER = {
   lapHeight: 0.08,
   lapPeriod: 4,
 
+  // The swamp's still water (aLake 2): no lap, no lake raise, its wave tilt scaled to `tilt` and its detail layers to `ripple`, the body tint multiplied by `body` and the mirror at least `mirror` looking down with the reflection dimmed to `dim` (peat-dark water), with `scum` (duckweed) as the share of the surface it covers at most, dulling the reflection by `scumDull`.
+  still: { tilt: 0.12, ripple: 0.3, body: [0.12, 0.2, 0.1], mirror: 0.6, dim: 0.5, scum: 0.55, scumDull: 0.75 },
+
   // The high-eye lift. A lake's sheet rises `lakeRaise` metres over its level
   // once the eye stands `lakeRaiseTo` metres above it, none of it under
   // `lakeRaiseFrom`, so a lake seen from a flight or a summit sits clear of
@@ -916,6 +919,8 @@ export class Water {
         // once per WATER.lapPeriod, never under its level) and lifts by
         // WATER.lakeRaise once the eye is high over it. Rivers lack the
         // attribute and take the default 0.
+        // 2 on the swamp's still water: none of the lake's lap or raise, and
+        // the fragment stage's still look (vStill).
         attribute float aLake;
         uniform float uTime;
         uniform vec2 uLap;
@@ -923,18 +928,21 @@ export class Water {
         varying vec3 vWorldPos;
         varying vec3 vFlow;
         varying vec2 vFlowDir;
+        varying float vStill;
         #include <fog_pars_vertex>
         void main() {
           vec3 worldPos = ( modelMatrix * vec4( position, 1.0 ) ).xyz;
           float lift = dot( aRaise, max( vec4( 0.0 ), 1.0 - abs( vec4( aRung ) - vec4( 1.0, 2.0, 3.0, 4.0 ) ) ) )
             + dot( aRaiseFar, max( vec3( 0.0 ), 1.0 - abs( vec3( aRung ) - vec3( 5.0, 6.0, 7.0 ) ) ) );
-          lift = max( lift, ${RAISE_EYE_LIFT.toFixed(1)} * ( 1.0 - aLake )
+          float lake = step( 0.5, aLake ) * step( aLake, 1.5 );
+          lift = max( lift, ${RAISE_EYE_LIFT.toFixed(1)} * ( 1.0 - min( aLake, 1.0 ) )
             * smoothstep( ${RAISE_EYE[0].toFixed(1)}, ${RAISE_EYE[1].toFixed(1)}, length( cameraPosition.xz - worldPos.xz ) ) );
           float slope = ( cameraPosition.y - worldPos.y ) / max( 1.0, length( cameraPosition.xz - worldPos.xz ) );
           lift *= smoothstep( ${RAISE_SLOPE[0].toFixed(3)}, ${RAISE_SLOPE[1].toFixed(3)}, slope );
-          lift += aLake * ( uLap.x * ( 0.5 - 0.5 * cos( uLap.y * uTime ) )
+          lift += lake * ( uLap.x * ( 0.5 - 0.5 * cos( uLap.y * uTime ) )
             + uLakeRaise.x * smoothstep( uLakeRaise.y, uLakeRaise.z, cameraPosition.y - worldPos.y ) );
           vWorldPos = worldPos + vec3( 0.0, lift, 0.0 );
+          vStill = step( 1.5, aLake );
           vFlow = aFlow.xyz;
           // Unpacked here so the fragment stage interpolates a vector; an
           // interpolated angle would wrap through the wrong way at +-pi.
@@ -948,6 +956,7 @@ export class Water {
         varying vec3 vWorldPos;
         varying vec3 vFlow;
         varying vec2 vFlowDir;
+        varying float vStill;
         uniform vec3 uTint;
         uniform float uMirrorDown;
         uniform vec3 uSilTint;
@@ -1168,7 +1177,8 @@ export class Water {
           float far = 1.0 - smoothstep( uDetail.y, uDetail.y * 6.0, dist );
           float near = ( 1.0 - smoothstep( uDetail.x, uDetail.y, dist ) ) * far;
 
-          vec3 N = waveNormal( vWorldPos.xz, vFlow, normalize( vFlowDir ), near, far );
+          vec3 N = waveNormal( vWorldPos.xz, vFlow, normalize( vFlowDir ), near * mix( 1.0, ${WATER.still.ripple.toFixed(3)}, vStill ), far );
+          N = normalize( mix( vec3( 0.0, 1.0, 0.0 ), N, mix( 1.0, ${WATER.still.tilt.toFixed(3)}, vStill ) ) );
 
           // SEEN FROM UNDERNEATH. One material rather than two -- same meshes,
           // same draw calls, same uniforms. The flag alone decides, because
@@ -1289,7 +1299,15 @@ export class Water {
           // plane read as a surface rather than as a painted shape, and it is
           // why the far end of a lake is always brighter than the near end.
           float f = pow( 1.0 - clamp( dot( -V, N ), 0.0, 1.0 ), 5.0 );
-          float mirror = mix( uMirrorDown, 1.0, f );
+          float mirror = mix( mix( uMirrorDown, ${WATER.still.mirror.toFixed(3)}, vStill ), 1.0, f );
+
+          // DUCKWEED on still water: patches of two noise octaves (the fine one fades with distance) that dull the reflection and show a dim yellow-green body.
+          float scumMask = 0.0;
+          if ( vStill > 0.5 ) {
+            float sn = wNoise( vWorldPos.xz / 11.0 ).x * 0.7 + wNoise( vWorldPos.xz / 3.1 ).x * 0.3 * far;
+            scumMask = smoothstep( 0.05, 0.4, sn ) * ${WATER.still.scum.toFixed(3)};
+            mirror *= 1.0 - ${WATER.still.scumDull.toFixed(3)} * scumMask;
+          }
 
           // The body is occluded too, and this is what makes the silhouette
           // read as dark. uTint is what comes back OUT of the water, and the
@@ -1300,8 +1318,10 @@ export class Water {
           // "shadowed water is lighter than black rock" bug. With both sides
           // taken to uSilTint a fully blocked patch composites to uSilTint
           // whatever the Fresnel does, keeping syncShading's promise.
-          vec3 body = mix( uTint, land.rgb, blocked );
+          vec3 body = mix( uTint * mix( vec3( 1.0 ), vec3( ${WATER.still.body.map((v) => v.toFixed(3)).join(', ')} ), vStill ), land.rgb, blocked );
+          body = mix( body, vec3( 0.55, 0.7, 0.25 ) * dot( uTint, vec3( 0.3, 0.5, 0.2 ) ) * 3.0, scumMask );
 
+          refl *= 1.0 - ( 1.0 - ${WATER.still.dim.toFixed(3)} ) * vStill * ( 1.0 - blocked );
           vec3 color = mix( body, refl, mirror );
 
           // FOG. The water fades, at the land's density, to the land's own
@@ -1346,7 +1366,7 @@ export class Water {
           float alpha = 1.0;
           if ( uClarity.x > 0.0 ) {
             float down = smoothstep( uClarity.y, 1.0, -V.y );
-            alpha = 1.0 - uClarity.x * down * near;
+            alpha = 1.0 - uClarity.x * down * near * ( 1.0 - vStill );
             color /= alpha;
           }
 

@@ -15,7 +15,8 @@ export const OWN = {
 export const FOLD = { perDay: -1, floor: 25 }
 export const ROTATION = { unseenDays: 3, gain: 2 }
 export const BONDED = 90
-export const OBEY = { base: 0.4, certainAt: 50, holdBelow: 15 }
+// A creature never leaves you: Respect 0 still obeys `base` of the time (respect.md, What it gates).
+export const OBEY = { base: 0.6, certainAt: 50, holdBelow: 10 }
 // Taming: never below 50 Respect or above half health, at its best from 90 Respect and 10% health, and never certain.
 export const TAME = { respectFrom: 50, respectSure: 90, healthBelow: 50, healthSure: 10, best: 0.95 }
 

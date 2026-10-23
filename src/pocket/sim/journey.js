@@ -1,5 +1,5 @@
 // A headless playthrough on the island: days out at real places (scripts/lib/island-places.mjs), fights, taming,
-// levels, evolution, the Fold, towns, nests and caretakers, on the real rules modules and placeholder data (forest.js). scripts/check-pocket-play.mjs
+// levels, evolution, the Fold, towns, nests and caretakers, on the real rules modules and the roster's stats (stats.js). scripts/check-pocket-play.mjs
 // asserts the game stays playable on it; scripts/sim-pocket-journey.mjs prints one.
 
 import { PLAYER_HIT, startFight } from '../combat.js'
@@ -9,12 +9,14 @@ import { packFor, chases } from '../encounter.js'
 import { evolvesNow } from '../evolution.js'
 import { Pocket, WALKING, foldHeal, slotPrice } from '../pocket.js'
 import { BONDED, OWN, ROTATION, START, afterFold, bound } from '../respect.js'
-import { FORMS, fighter, formStats, worth } from './forest.js'
+import { FORMS, fighter, formStats, worth } from '../stats.js'
 import { playOut } from './policy.js'
 
 // Placeholders, all open questions in evolution.md and pocket.md until tuned.
 export const XP = { toNext: (level) => 8 * level, perWorth: 3, perWalkHour: 2 }
-export const DAY = { starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.7, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
+export const DAY = { recklessDanger: [0.4, 0.9], starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.7, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
+const SHORE_M = 150 // within this of the coast the waters' forms join the land's
+const REACH = [10, 20, 30, 40] // levels whose first day is reported
 const HUNTS = new Set(['Hunt', 'Rage', 'Siege']) // reactions that come after you the day you take the egg
 
 function rng(seed) {
@@ -28,11 +30,18 @@ function rng(seed) {
 }
 
 const FIRST = Object.values(FORMS).filter((f) => !Object.values(FORMS).some((g) => g.into === f.form))
+// The forms that turn up at `place`: its biome's (the caverns' under a cave mouth), the waters' on the shore.
+const formsAt = (place, tier) => {
+  const biomes = new Set([place.cave ? 'caverns' : place.biome])
+  if (place.coastM < SHORE_M) biomes.add('waters')
+  return Object.values(FORMS).filter((F) => F.tier === tier && biomes.has(F.biome))
+}
 const firstOf = (family) => FIRST.find((f) => f.family === family)
 
 /**
  * Play `days` in-game days at `places` (each with a `danger`). `style` is 'tamer' (noble while taming what it can,
- * else ruthless), 'noble' (always) or 'ruthless' (never tames).
+ * else ruthless), 'noble' (always), 'ruthless' (never tames) or 'reckless' (ruthless, walks DAY.recklessDanger ground
+ * whatever its level, avoids nothing, and only retreats when a fight stalls).
  * Returns the report; throws on any broken invariant.
  */
 export function journey({ seed, days, style = 'tamer', places }) {
@@ -45,7 +54,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
   const enchanter = { sold: 0, relics: 0 }
   let ids = 0, coin = 0, day = 0, fightSeed = seed * 1000
   const carried = [], left = []
-  const rep = { days, style, dangers: [], fights: 0, packs: 0, avoided: 0, won: 0, fled: 0, blackouts: 0, chaseHits: 0, skipped: 0, tameFights: 0, tameTries: 0, tamed: 0, tameFailed: 0, disobeyed: 0, evolved: [], left: [], slotsBought: 0, eggs: { found: 0, left: 0, hatched: 0, swapped: 0, kept: 0, failed: 0 }, log: [] }
+  const rep = { days, style, dangers: [], fights: 0, packs: 0, avoided: 0, won: 0, fled: 0, blackouts: 0, chaseHits: 0, skipped: 0, reached: {}, tameFights: 0, tameTries: 0, tamed: 0, tameFailed: 0, disobeyed: 0, evolved: [], slotsBought: 0, eggs: { found: 0, left: 0, hatched: 0, swapped: 0, kept: 0, failed: 0 }, log: [] }
   const note = (s) => rep.log.push(`day ${day}: ${s}`)
 
   const add = (form, level, respect) => {
@@ -63,6 +72,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
   const gainXp = (c, xp) => {
     c.xp += xp
     while (c.level < 100 && c.xp >= XP.toNext(c.level)) { c.xp -= XP.toNext(c.level); c.level++; restat(c, true) }
+    for (const L of REACH) if (c.level >= L && !(L in rep.reached)) rep.reached[L] = day
   }
   const partyLevel = () => Math.max(...[...pocket.six].map((id) => mine.get(id).level))
   const fit = (c) => c.hp >= c.maxHp / 2
@@ -85,12 +95,12 @@ export function journey({ seed, days, style = 'tamer', places }) {
     }
     const lone = wildForms.length === 1
     if (!lone) rep.packs++
-    const intent = style !== 'ruthless' && lone && pocket.free > 0 && !pocket.held().has(wildForms[0].form) ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
+    const intent = style === 'reckless' ? 'reckless' : style !== 'ruthless' && lone && pocket.free > 0 && !pocket.held().has(wildForms[0].form) ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
     const six = [...pocket.six].map((id) => mine.get(id)).map((c) => fighter(c.id, c.form, c.level, { hp: c.hp, respect: c.respect }))
     const wild = wildForms.map((w, i) => fighter(`w${i}`, w.form, w.level))
     const f = startFight({
       seed: fightSeed++,
-      players: [{ id: 'you', side: 'A', stance: intent === 'ruthless' ? 'ruthless' : 'noble', freeSlot: pocket.free > 0, six, out: out.map((c) => c.id) }],
+      players: [{ id: 'you', side: 'A', stance: intent === 'ruthless' || intent === 'reckless' ? 'ruthless' : 'noble', freeSlot: pocket.free > 0, six, out: out.map((c) => c.id) }],
       wild,
     })
     playOut(f, new Map([['you', intent]]))
@@ -123,12 +133,6 @@ export function journey({ seed, days, style = 'tamer', places }) {
       mine.get(id).hp = t.hp
       note(`tamed a level-${t.level} ${t.form} at ${mine.get(id).respect} Respect`)
     }
-    for (const c of [...mine.values()]) if (c.respect === 0) {
-      pocket.release(c.id)
-      mine.delete(c.id)
-      rep.left.push(c.form)
-      note(`${c.form} left you at 0 Respect`)
-    }
     rewalk()
     return f
   }
@@ -136,6 +140,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
   // The day's ground: a place within DAY.reach under the most danger the party dares, where DAY.dareShare of what turns
   // up sits DAY.dareBelow or more under its level; the safest places when nothing is that tame.
   const ground = () => {
+    if (style === 'reckless') return pick(byDanger.filter((p) => p.danger >= DAY.recklessDanger[0] && p.danger <= DAY.recklessDanger[1]))
     const easy = (d) => Object.entries(mixAt(d)).reduce((s, [t, w]) => s + (t !== 'A' && levelAt(t, d) <= partyLevel() - DAY.dareBelow ? w : 0), 0)
     let dare = 0
     for (let d = 0.01; d <= 1; d += 0.01) if (easy(d) >= DAY.dareShare) dare = d
@@ -144,12 +149,12 @@ export function journey({ seed, days, style = 'tamer', places }) {
   }
 
   // What turns up is the place's roll, not your level: you steer clear of what looks too big, unless it's fierce and
-  // finds you first. The sim has no apexes, so one counts as steered clear of.
+  // finds you first. The sim has no apexes, so a careful player counts one as steered clear of.
   const encounter = (place) => {
     const { tier, level } = wildRoll(place.danger, r)
-    if (tier === 'A') { rep.avoided++; return null }
-    const lead = pick(Object.values(FORMS).filter((F) => F.tier === tier))
-    if (level > partyLevel() + DAY.avoidAbove && !(lead.temperament === 'fierce' && r() < DAY.ambush)) { rep.avoided++; return null }
+    if (tier === 'A' && style !== 'reckless') { rep.avoided++; return null }
+    const lead = pick(formsAt(place, tier))
+    if (style !== 'reckless' && level > partyLevel() + DAY.avoidAbove && !(lead.temperament === 'fierce' && r() < DAY.ambush)) { rep.avoided++; return null }
     const near = []
     for (let i = 1; i < lead.pack; i++) if (r() < 0.4) near.push({ id: `n${i}`, family: lead.family, x: r() * 30 - 15, z: r() * 30 - 15 })
     const pack = packFor({ id: 'lead', family: lead.family, x: 0, z: 0 }, near, { x: 0, z: 0 })
@@ -158,7 +163,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
 
   const nest = (place) => {
     const { tier, level } = wildRoll(place.danger, r)
-    const parents = Object.values(FORMS).filter((F) => F.egg && F.tier === tier)
+    const parents = formsAt(place, tier).filter((F) => F.egg)
     if (!parents.length || level > partyLevel() + 10) return // none of that tier lays here, or too strong to go near
     const parent = pick(parents)
     const egg = firstOf(parent.family)
@@ -197,7 +202,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
     rewalk()
   }
 
-  const starter = pick(FIRST.filter((f) => f.tier === 'H' || f.tier === 'C'))
+  const starter = pick(FIRST.filter((f) => f.biome === 'forest' && (f.tier === 'H' || f.tier === 'C')))
   add(starter.form, DAY.starterLevel, START.starter)
   note(`set out with a ${starter.form}`)
 

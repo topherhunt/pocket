@@ -6,7 +6,7 @@ import { buildChunkV2 } from './chunk-mesh-v2.js'
 import { BiomeField } from '../layers/biome.js'
 import { GroundTint } from '../layers/ground.js'
 import { SEED } from '../config.js'
-import { FineJitter } from '../../v3/fine.js'
+import { islandDetail } from '../../v3/swamp.js'
 import { TileStore } from '../../v3/tiles.js'
 
 // ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ function onInit(msg) {
   // `fine` is the third case: a v3 island's sub-texel jitter rungs, which are a
   // continuation of the generator rather than a knob, so what travels is the
   // descriptor and the object is rebuilt here. Null for the shipped world.
-  field = new V2Height({ heightmap, layers, relief: msg.relief, detail: msg.fine ? new FineJitter(msg.fine) : null })
+  field = new V2Height({ heightmap, layers, relief: msg.relief, detail: msg.fine ? islandDetail(msg.fine, { data: heightmap.field, classes: msg.ground.classes, n: msg.ground.size, world: msg.ground.world }) : null })
   biome = new BiomeField({ seed: SEED, ground: field })
   // The biome class grid, when the world has one (v3 does, the shipped world does not); GroundTint validates it so a grid of the wrong size fails here, not as a wrongly coloured world.
   ground = msg.ground ? new GroundTint(msg.ground) : null

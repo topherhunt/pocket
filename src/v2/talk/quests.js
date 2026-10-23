@@ -2,6 +2,7 @@
 
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
+import { available, composeQuest, createMain, goals, leadOpen, load, newRun, placeIndex, record, remindersFor, save, step, validateFacts } from '../../pocket/quests/index.js'
 
 export const QUESTS = {
   // A quest's life: long enough to ask round a town and walk out to a neighbour.
@@ -169,5 +170,211 @@ export class QuestLog {
   askedBy(by) {
     for (const { quest, state } of this.of.values()) if (quest.giver === by && state !== 'done') return true
     return false
+  }
+}
+
+// ---- Pocket quests: the composer, main line and flare path (src/pocket/quests, design/pocket/quests/engine.md) behind the conversation engine. ----
+
+const SALT_POCKET = 7311
+/** Side quests a player may hold open at once; a town offers nothing more until one closes. */
+export const MAX_OPEN = 3
+/** A town holds this many givers at once, 1 to GIVERS inclusive, each with a quest of their own. */
+export const GIVERS = 3
+// What a talk-world body does in a quest's cast.
+const ROLE_OF_BODY = {
+  blacksmith: 'smith', alchemist: 'alchemist', innkeeper: 'inn', farmer: 'farmer', shepherd: 'farmer', woodcutter: 'hunter', hunter: 'hunter', miner: 'trader', fisherman: 'fisher', herbalist: 'healer',
+  thief: 'grump', trapper: 'hunter', healer: 'healer', skald: 'skald', guard: 'grump', shieldmaiden: 'grump', jarlsthane: 'elder', battlemage: 'enchanter', 'child-villager-2': 'child',
+}
+
+/**
+ * Quest facts for `world` (a TalkWorld): its towns as human settlements, plus the places and peoples `extra` supplies: `{ biomeOf(town), settlements (the nonhuman peoples'), caves, sites, creatures }`. Throws if the result is inconsistent.
+ */
+export function factsFromTalkWorld(world, extra) {
+  const settlements = world.towns.map((t) => ({
+    id: t.town.id, name: t.name, people: 'humans', biome: extra.biomeOf(t.town), x: t.town.x, z: t.town.z,
+    npcs: t.minds.map((m) => {
+      if (!(m.body in ROLE_OF_BODY)) throw new Error(`factsFromTalkWorld: body ${m.body} has no quest role`)
+      return { id: m.id, name: m.name, role: ROLE_OF_BODY[m.body], pronoun: m.voice.he ? 'he' : 'she' }
+    }),
+  }))
+  const facts = { seed: world.seed, settlements: [...settlements, ...extra.settlements], caves: extra.caves, sites: extra.sites, creatures: extra.creatures }
+  validateFacts(facts)
+  return facts
+}
+
+/** A conversation line in the engine's shape. */
+const pline = (text, quest, { gesture = 'talk-gesture', mood = 'neutral', moment, toward = null } = {}) => ({ text, gesture, toward, claim: null, mood, moment, unlocks: null, about: null, quest })
+
+/**
+ * The Pocket quest layer a conversation consults. `facts` as `factsFromTalkWorld` builds them; `player()` returns the live `{ standing, languages, items, flags }`. Side quests are composed per (town, epoch), kept once composed, and played through `step`; `main` is the main line's state. Effects (trust events, rewards, flag changes) queue in `effects` for the host to drain.
+ */
+export class PocketQuests {
+  constructor(facts, player, client) {
+    this.facts = facts
+    this.player = player
+    this.client = client
+    this.places = placeIndex(facts)
+    this.npcs = new Map(facts.settlements.flatMap((s) => s.npcs.map((n) => [n.id, { ...n, town: s.id }])))
+    this.quests = new Map()
+    this.runs = new Map()
+    this.byTown = new Map()
+    this.main = createMain()
+    this.effects = []
+  }
+
+  /** The quests town `townId` offers in `epoch`, composed on first ask and then kept: one to `GIVERS`, each from a different giver. */
+  questsFor(townId, epoch) {
+    const key = `${townId}:${epoch}`
+    if (!this.byTown.has(key)) {
+      const index = this.facts.settlements.findIndex((s) => s.id === townId)
+      if (index < 0) throw new Error(`PocketQuests: no town ${townId}`)
+      const n = 1 + (hash32(index, epoch, SALT_POCKET) % GIVERS)
+      const skip = new Set()
+      const ids = []
+      for (let k = 0; k < n; k++) {
+        const q = composeQuest(this.facts, this.player(), hash32(index, epoch, k), { town: townId, skip, client: this.client })
+        if (q === null) continue
+        skip.add(q.giver.id)
+        this.quests.set(q.id, q)
+        ids.push(q.id)
+      }
+      this.byTown.set(key, ids)
+    }
+    return this.byTown.get(key).map((id) => this.quests.get(id))
+  }
+
+  open() {
+    return [...this.runs.values()].filter((r) => r.stage !== 'done').length
+  }
+
+  _play(q, ev) {
+    const res = step(q, this.runs.get(q.id), ev, this.player())
+    this.runs.set(q.id, res.run)
+    this.effects.push(...res.effects.map((e) => ({ ...e, quest: q.id })))
+    return res
+  }
+
+  _toward(placeId) {
+    const p = this.places.get(placeId)
+    return { x: p.x, z: p.z, label: p.name }
+  }
+
+  /** What `npcId` says now, as `[line]`, or `[]` when nothing of theirs is in play: a giver's plea, reminder or reply, a witness's lead, and the main line's and flare path's reminders. */
+  linesFor(npcId, epoch, minute, coins) {
+    const npc = this.npcs.get(npcId)
+    if (npc === undefined) throw new Error(`PocketQuests: no npc ${npcId}`)
+    const out = []
+    for (const q of this.quests.values()) {
+      let run = this.runs.get(q.id)
+      if (run === undefined) continue
+      let handed = q.deliver === null
+      if (!handed && q.giver.id === npcId && ['accepted', 'found', 'resolved'].includes(run.stage) && (this.client.held()[q.deliver.item] ?? 0) >= q.deliver.n) {
+        for (let i = 0; i < q.deliver.n; i++) this.client.take(q.deliver.item)
+        if (run.stage !== 'resolved') this.resolve(q.id, q.resolutions.find((r) => r.needs === null && !r.fight).id)
+        run = this.runs.get(q.id)
+        handed = true
+      }
+      if (q.giver.id === npcId && run.stage === 'resolved' && !handed) {
+        out.push(pline(q.remind, q.id, { mood: 'distress', moment: 'missing.worry' }))
+      } else if (q.giver.id === npcId && (run.stage === 'resolved' || run.stage === 'lapsed')) {
+        const r = this._play(q, { type: 'return' })
+        out.push(...r.say.map((l) => pline(l.text, q.id, { gesture: 'talk-nod', mood: l.mood, moment: l.moment })))
+      } else if (run.stage === 'accepted' || run.stage === 'found') {
+        let said = false
+        for (const lead of q.leads) {
+          if (lead.holder !== npcId || run.heard.includes(lead.id) || !leadOpen(lead, this.player())) continue
+          const r = this._play(q, { type: 'hear', lead: lead.id })
+          out.push(pline(r.say[0].text, q.id, { gesture: lead.place === null ? 'talk-shrug' : 'talk-point', moment: lead.moment, toward: lead.place === null ? null : this._toward(lead.place) }))
+          said = true
+        }
+        if (!said && q.giver.id === npcId) out.push(pline(q.remind, q.id, { mood: 'distress', moment: 'missing.worry' }))
+      }
+    }
+    if (out.length > 0) return out
+    const q = this.questsFor(npc.town, epoch).find((x) => x.giver.id === npcId && !this.runs.has(x.id))
+    if (q !== undefined && this.open() < MAX_OPEN) {
+      this.runs.set(q.id, newRun(q, minute))
+      this._play(q, { type: 'accept' })
+      return q.offer.map((l) => pline(l.text, q.id, { gesture: 'beckon', mood: l.mood, moment: l.moment }))
+    }
+    const [first] = remindersFor(this.main, npc.role, coins)
+    if (first === undefined) return []
+    if (first.teaches !== undefined) this.event({ type: first.teaches, minute })
+    return [pline(first.text, null, { moment: first.moment })]
+  }
+
+  /** The player reached `placeId`: the lines that tell her what she found, for every open quest it concerns. */
+  visit(placeId, minute) {
+    const out = []
+    for (const q of this.quests.values()) {
+      const run = this.runs.get(q.id)
+      if (run === undefined || (run.stage !== 'accepted' && run.stage !== 'found')) continue
+      const r = this._play(q, { type: 'visit', place: placeId })
+      out.push(...r.say.map((l) => pline(l.text, q.id, { moment: l.moment })))
+    }
+    return out
+  }
+
+  /** Resolutions she may take at quest `id` now. */
+  options(id) {
+    return available(this.quests.get(id), this.player())
+  }
+
+  resolve(id, resolution) {
+    this._play(this.quests.get(id), { type: 'resolve', id: resolution })
+  }
+
+  /** The clock ran to `minute`: quests whose world moved first lapse. */
+  tick(minute) {
+    for (const q of this.quests.values()) if (this.runs.has(q.id)) this._play(q, { type: 'tick', minute })
+  }
+
+  /** A world event for the main line (src/pocket/quests/main.js lists them). Returns the beats it completed. */
+  event(ev) {
+    const { main, newly } = record(this.main, ev)
+    this.main = main
+    return newly
+  }
+
+  /** The Quests tab: each open quest with the leads she has heard (who pointed where) and, once found, where it waits; then the open main-line beats. */
+  tab() {
+    const side = []
+    for (const [id, run] of this.runs) {
+      if (run.stage === 'done') continue
+      const q = this.quests.get(id)
+      side.push(q.title)
+      for (const lid of run.heard) {
+        const lead = q.leads.find((l) => l.id === lid)
+        if (lead.place !== null) side.push(`   ${lead.holderName} pointed to ${this.places.get(lead.place).name}`)
+      }
+      if (q.deliver !== null && run.stage !== 'lapsed') side.push(`   Bring ${q.thing} to ${q.giver.name}`)
+      if (run.stage === 'found') side.push(`   Found at ${this.places.get(q.target).name}: decide what to do there`)
+      else if (run.stage === 'resolved' && q.deliver === null) side.push(`   Done: tell ${q.giver.name}`)
+      else if (run.stage === 'lapsed') side.push(`   Too late: tell ${q.giver.name}`)
+    }
+    return [...side, ...goals(this.main).map((g) => g.text)]
+  }
+
+  /** The open quests whose target she has found: `[{ id, x, z, name }]`, where she chooses how it ends. */
+  scenes() {
+    return [...this.runs.values()].filter((r) => r.stage === 'found').map((r) => ({ id: r.id, ...this._toward(this.quests.get(r.id).target) }))
+  }
+
+  /** Effects queued since the last drain, then cleared. */
+  drain() {
+    return this.effects.splice(0)
+  }
+
+  save() {
+    return JSON.stringify({ main: save(this.main), quests: [...this.quests.values()], runs: [...this.runs.values()], byTown: [...this.byTown.entries()] })
+  }
+
+  restore(text) {
+    const s = JSON.parse(text)
+    this.main = load(s.main)
+    this.quests = new Map(s.quests.map((q) => [q.id, q]))
+    this.runs = new Map(s.runs.map((r) => [r.id, r]))
+    this.byTown = new Map(s.byTown)
+    this.effects = []
   }
 }

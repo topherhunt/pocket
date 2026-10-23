@@ -11,7 +11,7 @@ import { DETECT_M, PACK_MAX, chases, escaped, packFor } from '../src/pocket/enco
 import { ELEMENTS } from '../src/pocket/elements.js'
 import { KINDS } from '../src/pocket/evolution.js'
 import { START } from '../src/pocket/respect.js'
-import { FORMS, MOVES, fighter } from '../src/pocket/sim/forest.js'
+import { FORMS, MOVES, fighter } from '../src/pocket/stats.js'
 import { journey } from '../src/pocket/sim/journey.js'
 import { playOut } from '../src/pocket/sim/policy.js'
 import { islandPlaces } from './lib/island-places.mjs'
@@ -23,20 +23,18 @@ const check = (ok, label, detail = '') => {
 }
 const doc = (p) => readFileSync(new URL(`../design/pocket/${p}`, import.meta.url), 'utf8')
 
-// --- forest.js against the roster's Forest table
+// --- stats.js against the roster's tables
 const roster = doc('creatures/roster.md')
-const forest = roster.slice(roster.indexOf('## Forest'), roster.indexOf('\n## ', roster.indexOf('## Forest') + 1))
-const rows = [...forest.matchAll(/^\| (\w+) \| ([^|]+) \|(?:[^|]*\|){4} ([^|]+) \|$/gm)].filter((m) => m[1] !== 'Family')
+const rows = [...roster.matchAll(/^\| (\w+) \| ([^|]+) \|(?:[^|]*\|){4} ([^|]+) \|$/gm)].filter((m) => m[1] !== 'Family')
 const stages = new Map()
 for (const [, family, chain, egg] of rows) {
   for (const [, form, tier, els] of chain.matchAll(/(\w+) \((\w), ([\w/]+)\)/g)) stages.set(form, { family, tier, elements: els.split('/'), egg: egg.trim() === 'live young' ? null : egg.split(';')[0].trim() })
 }
 for (const [form, R] of stages) {
   const F = FORMS[form]
-  if (R.tier === 'A') { check(!F, `${form} (apex) stays out of the forest sim`); continue }
   check(F && F.family === R.family && F.tier === R.tier && F.elements.join('/') === R.elements.join('/') && F.egg === R.egg, `${form} matches the roster`, F ? `${F.family} ${F.tier} ${F.elements.join('/')} ${F.egg}` : 'missing')
 }
-check(Object.keys(FORMS).every((f) => stages.has(f)), 'every sim form is on the roster', Object.keys(FORMS).filter((f) => !stages.has(f)).join() || '')
+check(Object.keys(FORMS).every((f) => stages.has(f)) && stages.size === Object.keys(FORMS).length, 'every sim form is on the roster, and every roster form in the sim', Object.keys(FORMS).filter((f) => !stages.has(f)).join() || '')
 
 // --- moves
 for (const F of Object.values(FORMS)) {
@@ -44,7 +42,7 @@ for (const F of Object.values(FORMS)) {
   check(ok && F.moves.some((n) => MOVES[n].cost === 0), `${F.form}'s moves exist, with a free one`, F.moves.join(', '))
 }
 
-// --- evolution against evolution.md's forest table
+// --- the forest's evolutions against evolution.md's table
 const evo = [...doc('systems/evolution.md').matchAll(/^\| (\w+) \| (\w+) \| \d+ \| (\w+):/gm)]
 const KIND = { Weather: 'time' }
 for (const [, from, into, kind] of evo) {
@@ -52,7 +50,7 @@ for (const [, from, into, kind] of evo) {
   const by = KIND[kind] || kind.toLowerCase()
   check(F && F.into === into && F.by === by && KINDS.includes(by), `${from} -> ${into} by ${by}`, F ? `${F.into} by ${F.by}` : 'missing')
 }
-check(Object.values(FORMS).filter((F) => F.into).length === evo.length, 'every sim evolution is in the doc', `${evo.length}`)
+check(Object.values(FORMS).filter((F) => F.into && F.biome === 'forest').length === evo.length, 'every forest evolution is in the doc', `${evo.length}`)
 
 // --- encounter: a pack joins, and who chases
 const you = { x: 0, z: 0 }
@@ -67,7 +65,7 @@ const six = (level, n) => ['Bristlet', 'Sproutfawn', 'Greypup'].slice(0, n).map(
 const fightOf = (seed, wild, mine, freeSlot = true) => startFight({ seed, players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot, six: mine, out: [mine[0].id] }], wild })
 let tamed = null
 for (let seed = 1; seed <= 200 && !tamed; seed++) {
-  const f = fightOf(seed, [fighter('w0', 'Puffcap', 10)], six(15, 3))
+  const f = fightOf(seed, [fighter('w0', 'Puffcap', 12)], six(15, 3))
   playOut(f, new Map([['you', 'tame']]))
   if ([...f.creatures.values()].some((c) => c.gone === 'tamed')) tamed = f
 }
@@ -98,7 +96,7 @@ check(ended === 400, 'the policy ends 400 mixed fights', threw)
 
 // --- journeys on the island keep their invariants
 const { places } = await islandPlaces()
-for (const style of ['tamer', 'noble', 'ruthless']) {
+for (const style of ['tamer', 'noble', 'ruthless', 'reckless']) {
   const bad = []
   for (let seed = 1; seed <= 8; seed++) {
     const r = journey({ seed, days: 30, style, places })
@@ -107,11 +105,32 @@ for (const style of ['tamer', 'noble', 'ruthless']) {
     if (r.creatures.length > r.slots) bad.push(`${seed}: ${r.creatures.length} creatures in ${r.slots} slots`)
     if (e.hatched + e.swapped + e.kept + e.failed > e.left || e.left > e.found) bad.push(`${seed}: egg counts`)
     if (r.won + r.fled + r.blackouts > r.fights || r.tamed > r.tameTries) bad.push(`${seed}: fight counts`)
-    if (style === 'ruthless' && r.tameTries > 0) bad.push(`${seed}: a ruthless player tried to tame`)
+    if ((style === 'ruthless' || style === 'reckless') && r.tameTries > 0) bad.push(`${seed}: a ruthless player tried to tame`)
     if (JSON.stringify(journey({ seed, days: 30, style, places }).creatures) !== JSON.stringify(r.creatures)) bad.push(`${seed}: not deterministic`)
   }
   check(bad.length === 0, `8 ${style} journeys of 30 days keep their invariants`, bad.join('; '))
 }
+
+// --- difficulty: a sensible player progresses and is never stranded, a reckless one struggles
+const topLevel = (r) => Math.max(...r.creatures.map((c) => c.level))
+const runs = (style) => Array.from({ length: 8 }, (_, i) => journey({ seed: i + 1, days: 40, style, places }))
+const reckless = runs('reckless')
+for (const style of ['tamer', 'noble', 'ruthless']) {
+  const rs = runs(style)
+  check(rs.every((r) => !r.stranded && r.blackouts === 0 && r.reached[10] <= 30 && topLevel(r) >= 15), `8 ${style} journeys reach level 10 by day 30 and level 15 by day 40, no blackouts`, rs.map((r) => `${r.reached[10]}/${topLevel(r)}`).join(' '))
+  check(rs.every((r, i) => topLevel(r) >= topLevel(reckless[i]) + 10), `every ${style} journey ends 10+ levels above the reckless one on the same seed`)
+}
+check(reckless.every((r) => topLevel(r) < 15 && r.won <= r.fled), 'a reckless player stays under level 15 and flees more than it wins', reckless.map(topLevel).join(' '))
+
+// --- the opening hour: a fresh starter beats L2-3 foes
+const starters = Object.values(FORMS).filter((F) => F.biome === 'forest' && (F.tier === 'H' || F.tier === 'C') && !Object.values(FORMS).some((G) => G.into === F.form))
+let wins = 0, total = 0
+for (const S of starters) for (const foe of Object.values(FORMS).filter((F) => F.biome === 'forest' && F.tier === 'H')) for (const lv of [2, 3]) for (let s = 1; s <= 3; s++) {
+  const f = fightOf(s, [fighter('w0', foe.form, lv)], [fighter('m0', S.form, 5, { respect: START.starter })], false)
+  playOut(f, new Map([['you', 'noble']]))
+  total++; if (f.winner === 'players') wins++
+}
+check(wins / total >= 0.8, 'a level-5 starter at starting Respect beats level 2-3 forest foes at least 80% of the time', `${wins}/${total}`)
 
 console.log(failures ? `\n${failures} failing` : '\nall ok')
 process.exit(failures ? 1 : 0)

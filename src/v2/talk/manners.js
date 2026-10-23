@@ -25,6 +25,10 @@ export const MANNERS = {
   overstay: -0.03,
 }
 
+// Sourpusses: a few adults start cold (standing -chill), so they stay curt and close-mouthed until buttered up. Praise of
+// their work or craft lands `praise` more, and any gift warms them `gift`. mind.js rolls who is sour at `rate` of adults.
+export const SOUR = { rate: 0.15, chill: 0.35, praise: 0.5, gift: 0.1 }
+
 // Each move: `base` warmth, `lean` trait -> weight (a trait at 0.5 adds nothing, at 1 adds the weight, at 0 takes it),
 // `by` extra multiplier by body or class, `fawns` whether it counts toward buttering up, `calm` whether it ignores the
 // hour, `worried` the multiplier a worried parent gives it (default MANNERS.worried).
@@ -47,6 +51,7 @@ export function reception(mind, move, { worried, night, standing }) {
   let k = 1
   for (const [trait, w] of Object.entries(m.lean)) k += w * (2 * mind.traits[trait] - 1)
   k += (m.by?.[mind.body] ?? 0) + (m.by?.[mind.cls] ?? 0)
+  if (mind.sour && (move === 'work' || move === 'craft')) k += SOUR.praise
   k *= 1 + MANNERS.warm * Math.max(0, standing)
   k = Math.min(MANNERS.ceil, Math.max(MANNERS.floor, k))
   if (worried) k *= m.worried ?? MANNERS.worried

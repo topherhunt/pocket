@@ -2,12 +2,11 @@
 import THREE from '../../three-instance.js'
 import { createPropMaterial } from '../../material.js'
 import { bakeImpostor, bakeImpostorView, impostorCardExtents } from '../../props/impostor.js'
-import { POST, POST_CARD_FRAME, RUNG, TORCH_POLE, buildLadder, buildPalisadePost, buildPlinth, buildTorchPole, buildTowerDeck, tonePostCard } from '../../props/palisade.js'
+import { CHEST, POST, POST_CARD_FRAME, RUNG, TORCH_POLE, buildGem, buildLadder, buildPalisadePost, buildPlinth, buildTorchPole, buildTowerDeck, buildTreasureChest, tonePostCard } from '../../props/palisade.js'
 import { ALTAR, BEACON, POST_HEIGHT, POST_R, POST_STRIDE, TOWER } from '../layers/labyrinths.js'
-import { EGG_ROUGHNESS, EGG_TINTS } from './roosts.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { PropArena } from './prop-arena.js'
-import { TriFlames, TRI_TORCH } from './fire-tris.js'
+import { worldFlames, TRI_TORCH } from './fire-tris.js'
 import { FLICKER, flicker } from './fire.js'
 import { LABYRINTH_GLOW, LABYRINTHS_LIVE } from '../hearth-light.js'
 
@@ -18,19 +17,20 @@ const FAR_CARD = { elevation: (35 * Math.PI) / 180, gate: 0.7, size: 256, count:
 // Pool ids: three of the largest labyrinths (~4400 posts) at once. The card claim is what can stand in the card band.
 const POOL = 14000
 export const PALISADE_CARDS = 10000
-const VARIANTS = 4
+// One post shape per LOD: each (tier, variant) is a draw, and the variety is in the instance (height, lean, shift, shade, yaw).
+const VARIANTS = 1
 const CAPS = [600, 2000]
 // Metres the eye moves before the posts are rebucketed.
 const REBUCKET = 1
 // Two gate torches and the beacon per labyrinth, three labyrinths in reach.
 const TORCHES = 9
 const FLAME = { height: 0.34, radius: 0.1 }
-// The towers' decks and ladders across the labyrinths in reach.
-const FIXTURES = 24
+// What stands in reach at once, per fixture kind: the towers' decks and ladders across the labyrinths, three labyrinths' poles, beacons, plinths and chests.
+const FIXTURE_CAPS = { poles: TORCHES, beacons: 3, decks: 24, ladders: 24, plinths: 3, chests: 3, chestsOpen: 3 }
 // The ladder's rails stand this far over the deck, the handhold for stepping off.
 export const LADDER_OVER = 1
-// The egg's metres tall on the plinth.
-const EGG_TALL = 0.5
+// The held gem's metres tall, and its tint by the first item looted (src/pocket/items/loot.js ids); any other item is plain stone.
+const GEM = { size: 0.12, tint: { coin: [1, 0.78, 0.25], jade: [0.3, 0.85, 0.5], ruby: [0.9, 0.15, 0.2], sapphire: [0.2, 0.35, 0.95], diamond: [0.95, 0.97, 1] }, plain: [0.8, 0.75, 0.6] }
 // Metres under a post's top her feet may be and still stand on it rather than be walled by it.
 const ON_TOP = 0.05
 const DECK_THICK = 0.18
@@ -94,8 +94,42 @@ function poseFixtures(m, ground, put) {
   put('plinths', _m.compose(_p.set(al.x, ground(al.x, al.z), al.z), _q, _s.set(1, 1, 1)))
 }
 
-/** The typical labyrinth on flat ground as one geometry in the posts' attributes, its posts at `posts` (a LOD's variants) and its fixtures off `meshes`' geometries: `{ geometry, reach, mouth }`. */
-function typicalModel(labyrinths, posts, meshes) {
+const vertsOf = (g) => (g.index ? g.index.count : g.getAttribute('position').count)
+
+/** Flat (non-indexed) attribute arrays for `n` vertices in the posts' layout. */
+const bakeArrays = (n) => ({ pos: new Float32Array(n * 3), nrm: new Float32Array(n * 3), uv: new Float32Array(n * 2), layer: new Float32Array(n), col: new Float32Array(n * 3) })
+
+/** Append geometry `g` under `matrix` (colours times `tint`) to `dst` from vertex `o`; returns the next vertex. */
+function bakeInto(dst, o, g, matrix, tint) {
+  _nm.getNormalMatrix(matrix)
+  const P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uvProj'), L = g.getAttribute('texLayer'), C = g.getAttribute('color')
+  const count = vertsOf(g)
+  for (let k = 0; k < count; k++, o++) {
+    const i = g.index ? g.index.getX(k) : k
+    _p.fromBufferAttribute(P, i).applyMatrix4(matrix).toArray(dst.pos, o * 3)
+    _n.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize().toArray(dst.nrm, o * 3)
+    dst.uv[o * 2] = U.getX(i)
+    dst.uv[o * 2 + 1] = U.getY(i)
+    dst.layer[o] = L.getX(i)
+    dst.col[o * 3] = C.getX(i) * tint.r
+    dst.col[o * 3 + 1] = C.getY(i) * tint.g
+    dst.col[o * 3 + 2] = C.getZ(i) * tint.b
+  }
+  return o
+}
+
+const bakedGeometry = (dst) => {
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(dst.pos, 3))
+  geometry.setAttribute('normal', new THREE.BufferAttribute(dst.nrm, 3))
+  geometry.setAttribute('uvProj', new THREE.BufferAttribute(dst.uv, 2))
+  geometry.setAttribute('texLayer', new THREE.BufferAttribute(dst.layer, 1))
+  geometry.setAttribute('color', new THREE.BufferAttribute(dst.col, 3))
+  return geometry
+}
+
+/** The typical labyrinth on flat ground as one geometry in the posts' attributes, its posts at `posts` (a LOD's variants) and its fixtures off `fixtures`' geometries: `{ geometry, reach, mouth }`. */
+function typicalModel(labyrinths, posts, fixtures) {
   const s = labyrinths.typicalSite()
   const m = labyrinths.mazeOf(s), laid = labyrinths.postsOf(s)
   const parts = []
@@ -104,43 +138,31 @@ function typicalModel(labyrinths, posts, meshes) {
     parts.push([posts[v], _m.clone(), _c.clone()])
   }
   const white = new THREE.Color(1, 1, 1)
-  poseFixtures(m, () => 0, (kind, matrix) => parts.push([meshes[kind].geometry, matrix.clone(), white]))
-  let n = 0
-  for (const [g] of parts) n += g.index ? g.index.count : g.getAttribute('position').count
-  const pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), uv = new Float32Array(n * 2), layer = new Float32Array(n), col = new Float32Array(n * 3)
+  poseFixtures(m, () => 0, (kind, matrix) => parts.push([fixtures[kind], matrix.clone(), white]))
+  const dst = bakeArrays(parts.reduce((n, [g]) => n + vertsOf(g), 0))
   let o = 0
-  for (const [g, matrix, tint] of parts) {
-    _nm.getNormalMatrix(matrix)
-    const P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uvProj'), L = g.getAttribute('texLayer'), C = g.getAttribute('color')
-    const count = g.index ? g.index.count : P.count
-    for (let k = 0; k < count; k++, o++) {
-      const i = g.index ? g.index.getX(k) : k
-      _p.fromBufferAttribute(P, i).applyMatrix4(matrix).toArray(pos, o * 3)
-      _n.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize().toArray(nrm, o * 3)
-      uv[o * 2] = U.getX(i)
-      uv[o * 2 + 1] = U.getY(i)
-      layer[o] = L.getX(i)
-      col[o * 3] = C.getX(i) * tint.r
-      col[o * 3 + 1] = C.getY(i) * tint.g
-      col[o * 3 + 2] = C.getZ(i) * tint.b
-    }
-  }
-  const geometry = new THREE.BufferGeometry()
-  geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-  geometry.setAttribute('normal', new THREE.BufferAttribute(nrm, 3))
-  geometry.setAttribute('uvProj', new THREE.BufferAttribute(uv, 2))
-  geometry.setAttribute('texLayer', new THREE.BufferAttribute(layer, 1))
-  geometry.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  return { geometry, reach: s.reach, mouth: m.mouth }
+  for (const [g, matrix, tint] of parts) o = bakeInto(dst, o, g, matrix, tint)
+  return { geometry: bakedGeometry(dst), reach: s.reach, mouth: m.mouth }
+}
+
+/** The fixtures' template geometries and the flat arrays (and their geometry) that bake every placed instance of them, sized for FIXTURE_CAPS. */
+export function fixtureKit() {
+  const templates = { poles: buildTorchPole(), beacons: buildTorchPole(BEACON.height), decks: buildTowerDeck(TOWER.deckHalf), ladders: buildLadder(TOWER.deck + LADDER_OVER, TOWER.ladderHalf), plinths: buildPlinth(ALTAR.half, ALTAR.height), chests: buildTreasureChest(false), chestsOpen: buildTreasureChest(true) }
+  const fixtureBake = bakeArrays(Object.entries(FIXTURE_CAPS).reduce((n, [kind, cap]) => n + cap * vertsOf(templates[kind]), 0))
+  const fixtureGeometry = bakedGeometry(fixtureBake)
+  fixtureGeometry.setDrawRange(0, 0)
+  return { templates, fixtureBake, fixtureGeometry }
 }
 
 export class Palisades {
-  /** `labyrinths` is the biome's Labyrinths, `field` the ground the posts stand on, `cards` the LitterCards that draw the posts' far band, `egg` the altars' egg (roosts.js loadEggBank), `light` lighting.js's uniforms, whose labyrinth glow this keeps. */
-  constructor(scene, { labyrinths, field, textures, patch, cards, egg, light }) {
+  /** `labyrinths` is the biome's Labyrinths, `field` the ground the posts stand on, `cards` the LitterCards that draw the posts' far band, `loot` the room's LabyrinthLoot (a looted labyrinth's torches are out and its chest open), `light` lighting.js's uniforms, whose labyrinth glow this keeps. */
+  constructor(scene, { labyrinths, field, textures, patch, cards, loot, light }) {
     if (POST.radius !== POST_R) throw new Error(`Palisades: the post's radius ${POST.radius} is not the labyrinths' wall half width ${POST_R}`)
     if (POST.height !== POST_HEIGHT) throw new Error(`Palisades: the post's height ${POST.height} is not the labyrinths' ${POST_HEIGHT}`)
-    if (!egg) throw new Error('Palisades: needs the egg the altars carry')
+    if (!loot) throw new Error('Palisades: needs the LabyrinthLoot the altars answer to')
     this.labyrinths = labyrinths
+    this.loot = loot
+    this._lootVersion = -1
     this.field = field
     this.textures = textures
     this.material = createPropMaterial(textures, { vertexColors: true })
@@ -160,21 +182,14 @@ export class Palisades {
     this.active = new Map()
     this._eye = new THREE.Vector3(Infinity, 0, Infinity)
 
-    this.poles = new THREE.InstancedMesh(buildTorchPole(), this.material, TORCHES)
-    this.beacons = new THREE.InstancedMesh(buildTorchPole(BEACON.height), this.material, 3)
-    this.decks = new THREE.InstancedMesh(buildTowerDeck(TOWER.deckHalf), this.material, FIXTURES)
-    this.ladders = new THREE.InstancedMesh(buildLadder(TOWER.deck + LADDER_OVER, TOWER.ladderHalf), this.material, FIXTURES)
-    this.plinths = new THREE.InstancedMesh(buildPlinth(ALTAR.half, ALTAR.height), this.material, 3)
-    this.eggMaterial = patch(new THREE.MeshStandardMaterial({ map: egg.map, roughness: EGG_ROUGHNESS, metalness: 0 }), 'v2-palisade-egg')
-    this.eggs = new THREE.InstancedMesh(egg.geometry, this.eggMaterial, 3)
-    this.eggScale = EGG_TALL / egg.bounds.height
-    this.fixtures = [this.poles, this.beacons, this.decks, this.ladders, this.plinths, this.eggs]
-    for (const f of this.fixtures) {
-      f.count = 0
-      f.frustumCulled = false
-      scene.add(f)
-    }
-    this.flames = new TriFlames(TORCHES, { ...TRI_TORCH, ...FLAME })
+    // Every placed labyrinth's fixtures are baked into one geometry in world space, so they cost one draw whatever stands in reach.
+    Object.assign(this, fixtureKit())
+    this.gem = buildGem(GEM.size)
+    this.fixtures = new THREE.InstancedMesh(this.fixtureGeometry, this.material, 1)
+    this.fixtures.visible = false
+    this.fixtures.frustumCulled = false
+    scene.add(this.fixtures)
+    this.flames = worldFlames(TORCHES, { ...TRI_TORCH, ...FLAME })
     scene.add(this.flames.group)
     this.torches = []
 
@@ -192,6 +207,7 @@ export class Palisades {
     for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
     this.far = new THREE.InstancedMesh(plane, this.farMaterial, FAR_CARD.count)
     this.far.count = 0
+    this.far.visible = false
     this.far.frustumCulled = false
     scene.add(this.far)
     this.farFrame = null
@@ -215,7 +231,8 @@ export class Palisades {
       this.active.set(key, this._place(s))
       changed = true
     }
-    if (changed) {
+    for (const a of this.active.values()) this.loot.has(a.site)
+    if (changed || this._lootVersion !== this.loot.version) {
       this._placeFixtures()
       this._liveGlow()
     }
@@ -279,36 +296,42 @@ export class Palisades {
     this.stats.posts = posts
   }
 
-  // The gate torches, the beacons, the towers' decks and ladders and the altars of the labyrinths placed.
+  // The gate torches and beacons (lit while unlooted), the towers' decks and ladders and the altars, each with its chest, of the labyrinths placed.
   _placeFixtures() {
     this.torches.length = 0
-    const meshes = { poles: this.poles, beacons: this.beacons, decks: this.decks, ladders: this.ladders, plinths: this.plinths }
-    const c = { poles: 0, beacons: 0, decks: 0, ladders: 0, plinths: 0 }
+    const n = { poles: 0, beacons: 0, decks: 0, ladders: 0, plinths: 0, chests: 0, chestsOpen: 0 }
+    const white = _c.setRGB(1, 1, 1)
+    let o = 0
+    const put = (kind, matrix) => {
+      if (++n[kind] > FIXTURE_CAPS[kind]) throw new Error(`Palisades: more ${kind} in reach than ${FIXTURE_CAPS[kind]}`)
+      o = bakeInto(this.fixtureBake, o, this.templates[kind], matrix, white)
+    }
+    this._lootVersion = this.loot.version
     const ground = (x, z) => this.field.heightAt(x, z)
     for (const a of this.active.values()) {
       const m = this.labyrinths.mazeOf(a.site)
-      poseFixtures(m, ground, (kind, matrix) => {
-        if (c[kind] >= meshes[kind].instanceMatrix.count) throw new Error(`Palisades: more ${kind} in reach than ${meshes[kind].instanceMatrix.count}`)
-        meshes[kind].setMatrixAt(c[kind]++, matrix)
-      })
-      for (const [x, z] of [...m.torches, m.beacon]) {
-        const top = x === m.beacon[0] && z === m.beacon[1] ? BEACON.height : TORCH_POLE.height
-        this.torches.push({ x, y: ground(x, z) + top, z, phase: (x * 0.37 + z * 0.61) % TAU })
+      poseFixtures(m, ground, put)
+      const looted = this.loot.has(a.site)
+      if (!looted) {
+        for (const [x, z] of [...m.torches, m.beacon]) {
+          const top = x === m.beacon[0] && z === m.beacon[1] ? BEACON.height : TORCH_POLE.height
+          this.torches.push({ x, y: ground(x, z) + top, z, phase: (x * 0.37 + z * 0.61) % TAU })
+        }
       }
       const al = m.altar
-      _q.setFromAxisAngle(_along.set(al.ux, 0, al.uz), 0.12)
-      this.eggs.setMatrixAt(c.plinths - 1, _m.compose(_p.set(al.x, ground(al.x, al.z) + ALTAR.height + EGG_TALL / 2 - 0.03, al.z), _q, _s.setScalar(this.eggScale)))
-      this.eggs.setColorAt(c.plinths - 1, _c.setHex(EGG_TINTS[(a.site.rx * 7 + a.site.rz * 13 + 1000) % EGG_TINTS.length][1]))
+      _q.setFromAxisAngle(_up, Math.atan2(al.ux, al.uz))
+      put(looted ? 'chestsOpen' : 'chests', _m.compose(_p.set(al.x, ground(al.x, al.z) + ALTAR.height, al.z), _q, _s.set(1, 1, 1)))
     }
     if (this.torches.length > TORCHES) throw new Error(`Palisades: ${this.torches.length} torches in reach, room for ${TORCHES}`)
     this.flames.count = 0
     this.torches.forEach((t, i) => this.flames.place(i, t.x, t.y, t.z, { ...FLAME, phase: t.phase }))
-    for (const kind in meshes) meshes[kind].count = c[kind]
-    this.eggs.count = c.plinths
-    for (const f of this.fixtures) {
-      f.instanceMatrix.needsUpdate = true
-      if (f.instanceColor) f.instanceColor.needsUpdate = true
-    }
+    this.fixtureCounts = n
+    this.fixtureGeometry.setDrawRange(0, o)
+    for (const a of Object.values(this.fixtureGeometry.attributes)) a.needsUpdate = true
+    this.fixtures.setMatrixAt(0, _m.identity())
+    this.fixtures.instanceMatrix.needsUpdate = true
+    // An instanced mesh with nothing to draw still issues its draw: three skips only an invisible one.
+    this.fixtures.visible = o > 0
   }
 
   // Hand each placed labyrinth's ground glow to its live torches (hearth-light.js LABYRINTH_GLOW).
@@ -342,6 +365,7 @@ export class Palisades {
       }
     }
     this.far.count = n
+    this.far.visible = n > 0
     this.far.instanceMatrix.needsUpdate = true
     this.stats.far = n
   }
@@ -387,12 +411,44 @@ export class Palisades {
     }
   }
 
+  // -- the treasure in her hand (hands.js source of kind 'treasure') ----------
+
+  /** The unlooted chest nearest a hand at (x, y, z) within `reach`: `{ dist, size, site }` for take(), or null. */
+  pickAt(x, y, z, reach) {
+    let best = null
+    for (const a of this.active.values()) {
+      if (this.loot.has(a.site)) continue
+      const al = this.labyrinths.mazeOf(a.site).altar
+      const cy = this.field.heightAt(al.x, al.z) + ALTAR.height + (CHEST.body + CHEST.lid) / 2
+      const d = Math.hypot(al.x - x, cy - y, al.z - z) - CHEST.width / 2
+      if (d < reach && (best === null || d < best.dist)) best = { dist: Math.max(0, d), size: CHEST.width, site: a.site }
+    }
+    return best
+  }
+
+  /** Loot the labyrinth of a pickAt() hit (LabyrinthLoot.loot rolls the contents and tells the room, whose `onLoot` puts them in the inventory); the record is absorbed, so no gem is held, and still names the contents for the toast. */
+  take(hit) {
+    const contents = this.loot.loot(hit.site)
+    const tint = GEM.tint[contents[0].item] ?? GEM.plain
+    return { kind: 'treasure', absorbed: true, name: contents.map((e) => `${e.n} ${e.item}`).join(', '), size: GEM.size, geometry: this.gem, material: this.material, color: tint, scale: [1, 1, 1], stowable: true }
+  }
+
+  /** A peer looted a labyrinth: true when this world has it. For hands-net.js. */
+  evict(key, x, z) {
+    return this.loot.evict(key, x, z)
+  }
+
+  dress(slot) {
+    if (slot.kind !== 'treasure') throw new Error(`Palisades.dress: not treasure, ${slot.kind}`)
+    return { geometry: this.gem, material: this.material }
+  }
+
   /** Photograph a LOD0 post side-on into the post card, and the typical labyrinth into its card, and start drawing both. Once per room, after the atlas' images are in. */
   bakeCard(renderer) {
     const { pixels } = bakeImpostor(renderer, this.lods[0][0], this.textures, null, { ...POST_CARD_FRAME, vertexColors: true })
     this.litterCards.setPixels(this.cardPicture, tonePostCard(pixels))
     this.cardReady = true
-    const model = typicalModel(this.labyrinths, this.lods[1], { poles: this.poles, beacons: this.beacons, decks: this.decks, ladders: this.ladders, plinths: this.plinths })
+    const model = typicalModel(this.labyrinths, this.lods[1], this.templates)
     const E = FAR_CARD.elevation, F = { reach: model.reach, height: TOWER.height, half: model.reach }
     F.bottom = -F.reach * Math.sin(E)
     F.top = F.reach * Math.sin(E) + F.height * Math.cos(E)
@@ -457,11 +513,10 @@ export class Palisades {
     this.flames.group.removeFromParent()
     this.posts.dispose()
     for (const tier of this.lods) for (const g of tier) g.dispose()
-    for (const f of this.fixtures) {
-      f.removeFromParent()
-      if (f !== this.eggs) f.geometry.dispose()
-    }
-    this.eggMaterial.dispose()
+    this.fixtures.removeFromParent()
+    this.fixtureGeometry.dispose()
+    for (const g of Object.values(this.templates)) g.dispose()
+    this.gem.dispose()
     this.flames.dispose()
     this.material.dispose()
   }

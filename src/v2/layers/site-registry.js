@@ -1,4 +1,4 @@
-// The places the world plan sites (design/pocket/workstreams/world-map.md deliverable 2), one list in the order they are sited, each kind placed clear of every place before it. A kind that joins by road is sited before the roads are routed between its kind's places; one that joins by trail gets a trail of its own to the web; a wreck joins nothing, the shore being its way. Three-free.
+// The places the world plan sites (design/pocket/workstreams/world-map.md deliverable 2), one list in the order they are sited, each kind placed clear of every place before it. A kind that joins by road is sited before the roads are routed between its kind's places; one that joins by trail gets a trail of its own to the web; a wreck or a settlement joins nothing, the shore or its own footpaths being its way. Three-free.
 
 export const SITE_KINDS = {
   town: { joins: 'road' },
@@ -6,6 +6,7 @@ export const SITE_KINDS = {
   mouth: { joins: 'trail' },
   labyrinth: { joins: 'trail' },
   wreck: { joins: null },
+  settlement: { joins: null },
 }
 
 export class SiteRegistry {

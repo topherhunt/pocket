@@ -37,9 +37,10 @@ const lv = (l) => creature('x', { level: l, elements: ['Wind'] })
 const fractions = [10, 50, 90].map((l) => damage(lv(l), lv(l), MOVES.bite, { roll: 0.925 }) / lv(l).maxHp)
 check(fractions.every((f) => Math.abs(f - 1 / 6) < 0.02), 'a neutral basic hit between level-matched creatures takes about 1/6 of HP, at 10, 50 and 90', fractions.map((f) => f.toFixed(3)).join(' '))
 check(damage(lv(40), lv(30), MOVES.bite, { roll: 1 }) > damage(lv(30), lv(30), MOVES.bite, { roll: 1 }), 'a higher level hits harder')
-const plant = creature('plant', { elements: ['Flora'] })
-const fireling = creature('fire', { elements: ['Fire'], moves: ['ember'] })
-const plain = creature('plain', { elements: ['Stone'] })
+// Level 100, where a hit is large enough that rounding doesn't blur the multipliers.
+const plant = creature('plant', { level: 100, elements: ['Flora'] })
+const fireling = creature('fire', { level: 100, elements: ['Fire'], moves: ['ember'] })
+const plain = creature('plain', { level: 100, elements: ['Stone'] })
 check(Math.abs(damage(fireling, plant, MOVES.ember, { roll: 1 }) / damage(fireling, plain, MOVES.ember, { roll: 1 }) - 2) < 0.05, 'a strong element does 2x')
 check(Math.abs(damage(fireling, plain, MOVES.ember, { roll: 1 }) / damage(plain, plain, MOVES.ember, { roll: 1 }) - 1.25) < 0.03, 'a move of its own element does 1.25x')
 check(Math.abs(damage(plain, plant, MOVES.bite, { stance: 'noble', roll: 1 }) / damage(plain, plant, MOVES.bite, { roll: 1 }) - 0.5) < 0.05, 'noble halves damage')
@@ -73,7 +74,7 @@ check(reEv[0].target === 'w1' && reEv[1].target === 'w2', 'a move whose foe is a
 // Respect and taming: the tamer bites it below half health, Holds until its Respect tops out, bites again if it's still
 // too healthy, and swaps in a fresh creature when the first is worn. It tries once the odds pass 80%.
 const tameRun = (stance, seed) => {
-  const f = startFight({ seed, players: [{ id: 'p', side: 'A', stance, freeSlot: true, six: [creature('a', { level: 30 }), creature('b', { level: 30 })], out: ['a'] }], wild: [creature('w', { temperament: 'fierce' })] })
+  const f = startFight({ seed, players: [{ id: 'p', side: 'A', stance, freeSlot: true, six: [creature('a', { level: 29 }), creature('b', { level: 29 })], out: ['a'] }], wild: [creature('w', { temperament: 'fierce' })] })
   for (let r = 0; r < 30 && !f.over; r++) {
     const w = f.creatures.get('w')
     const R = f.wildRespect.get('w').get('p')
@@ -92,7 +93,7 @@ const ruthless = Array.from({ length: 40 }, (_, i) => tameRun('ruthless', 100 + 
 const tries = nobles.map((f) => f.log.find((e) => e.type === 'tamed' || e.type === 'tame-failed'))
 const tamedN = tries.filter((e) => e && e.type === 'tamed').length
 const odds = tries.reduce((sum, e) => sum + (e ? e.chance : 0), 0)
-check(tries.every((e) => e && e.chance > 0.8), 'fighting noble from ten levels up with one to swap in, the tamer always gets better than an 80% try')
+check(tries.every((e) => e && e.chance > 0.8), 'fighting noble from nine levels up with one to swap in, the tamer always gets better than an 80% try')
 check(tamedN >= 32 && tamedN < 40, 'and usually tames it, though not every time', `${tamedN} of 40, odds ${odds.toFixed(1)}`)
 const aside = solo(12, [creature('a')], [creature('w')])
 const asideEv = resolveRound(aside, new Map([['p', { tame: 'w', actions: { a: bite('w') } }]]))
@@ -108,13 +109,13 @@ const refused = solo(6, [creature('a')], [creature('w')])
 refused.players.get('p').freeSlot = false
 check(resolveRound(refused, new Map([['p', { tame: 'w', actions: { a: { kind: 'hold' } } }]])).some((e) => e.type === 'tame-refused'), 'with no free slot, taming is refused before the roll')
 
-// Obedience: at the starter's 10 Respect about half its orders are its own.
+// Obedience: at the starter's 10 Respect about 32% of its orders are its own.
 let disobeyed = 0
 for (let s = 0; s < 400; s++) {
   const f = solo(1000 + s, [creature('a', { respect: 10 })], [creature('w', { level: 60, temperament: 'fierce' })])
   if (resolveRound(f, order('a', bite('w'))).some((e) => e.type === 'disobey')) disobeyed++
 }
-check(Math.abs(disobeyed / 400 - 0.48) < 0.07, 'at 10 Respect it disobeys about 48% of orders', `${disobeyed} of 400`)
+check(Math.abs(disobeyed / 400 - 0.32) < 0.07, 'at 10 Respect it disobeys about 32% of orders', `${disobeyed} of 400`)
 
 // The scorer
 const chooser = solo(8, [creature('a', { elements: ['Flora'] })], [creature('w', { elements: ['Fire'], moves: ['bite', 'ember'], temperament: 'fierce' })])

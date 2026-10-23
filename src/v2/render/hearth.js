@@ -5,7 +5,7 @@ import { createPropMaterial } from '../../material.js'
 import { TINT_GAIN } from '../../props/rock-bank.js'
 import { decimate } from '../../mesh/decimate.js'
 import { bakeImpostor, buildImpostorCard } from '../../props/impostor.js'
-import { TRI_CAMPFIRE, TriFlames } from './fire-tris.js'
+import { TRI_CAMPFIRE, worldFlames } from './fire-tris.js'
 import { SEAT_M } from './villagers.js'
 
 // ---------------------------------------------------------------------------
@@ -348,7 +348,7 @@ export class Hearth {
     this.tier = 0
     this.shown = true
     // The flame's shader reads its instance origin as world space, so it hangs off the scene, not the group.
-    this.flames = new TriFlames(1, TRI_CAMPFIRE, { seed })
+    this.flames = worldFlames(1, TRI_CAMPFIRE, { seed })
     this.eye = { x: 0, y: 0, z: 0 }
     this.flames.place(0, this.x, this.y + HEARTH.fire.lift * scale, this.z, { height: TRI_CAMPFIRE.height * scale, radius: TRI_CAMPFIRE.radius * scale, group: 0 })
     scene.add(this.flames.group)

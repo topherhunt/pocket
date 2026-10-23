@@ -3,8 +3,9 @@
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { TRADES } from '../layers/trades.js'
+import { SOUR } from './manners.js'
 
-const SALT = { town: 7101, mind: 7102, ties: 7103, leafkin: 7104, voice: 7105 }
+const SALT = { town: 7101, mind: 7102, ties: 7103, leafkin: 7104, voice: 7105, sour: 7106 }
 
 export const TRAITS = ['honesty', 'accuracy', 'chattiness', 'boast', 'wariness', 'greed', 'kindness']
 
@@ -84,11 +85,12 @@ export function castMinds(seed, town, townIndex) {
   const rand = mulberry32(hash32(seed, SALT.mind, townIndex))
   const names = [...NAMES]
   const voices = mulberry32(hash32(seed, SALT.voice, townIndex))
+  const sours = mulberry32(hash32(seed, SALT.sour, townIndex))
   const minds = town.folk.map((f, i) => {
     const cls = TRADES.roles[f.body]
     if (cls === undefined) throw new Error(`castMinds: ${f.body} has no class in TRADES.roles`)
     const name = names.splice((rand() * names.length) | 0, 1)[0]
-    return { id: `${town.id}:${i}`, index: i, kind: 'human', town: townIndex, name, body: f.body, trade: f.trade, cls, home: f.home, work: f.work, household: [], friends: [], rival: null, traits: temperament(rand, [LEAN[cls], LEAN[f.body]]), voice: voiceOf(voices, f.body) }
+    return { id: `${town.id}:${i}`, index: i, kind: 'human', town: townIndex, name, body: f.body, trade: f.trade, cls, home: f.home, work: f.work, household: [], friends: [], rival: null, traits: temperament(rand, [LEAN[cls], LEAN[f.body]]), voice: voiceOf(voices, f.body), sour: sours() < SOUR.rate && cls !== 'child' }
   })
   // Lodgers at the inn are not the innkeeper's household.
   const inn = town.buildings.findIndex((b) => b.trade === 'inn')
@@ -125,7 +127,7 @@ export function villageMinds(seed, count, homes) {
   const voices = mulberry32(hash32(seed, SALT.voice))
   const minds = Array.from({ length: count }, (_, i) => {
     const name = names.length > 0 ? names.splice((rand() * names.length) | 0, 1)[0] : `${pick(rand, LEAFKIN_NAMES)}-${i}`
-    return { id: `lk${seed.toString(36)}:${i}`, index: i, kind: 'leafkin', name, body: 'leafkin', trade: 'gather', cls: 'leafkin', home: homes[i], work: null, household: [], friends: [], rival: null, traits: temperament(rand, [lean]), voice: voiceOf(voices, 'leafkin') }
+    return { id: `lk${seed.toString(36)}:${i}`, index: i, kind: 'leafkin', name, body: 'leafkin', trade: 'gather', cls: 'leafkin', home: homes[i], work: null, household: [], friends: [], rival: null, sour: false, traits: temperament(rand, [lean]), voice: voiceOf(voices, 'leafkin') }
   })
   for (const m of minds) m.household = minds.filter((o) => o !== m && o.home === m.home).map((o) => o.index)
   return minds

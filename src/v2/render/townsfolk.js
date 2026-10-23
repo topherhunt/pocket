@@ -15,7 +15,8 @@ import { EAT } from '../eating.js'
 import { lazyLoad } from '../lazy-load.js'
 import { TRADES, smithyLayout, toWorld } from '../layers/trades.js'
 import { RISER, TREAD } from '../layers/towns.js'
-import { TRI_CAMPFIRE, TriFlames } from './fire-tris.js'
+import { ROLE_OF_TRADE } from '../shops/roles.js'
+import { TRI_CAMPFIRE, worldFlames } from './fire-tris.js'
 import { DOOR_FADE_S, NIGHT, PLANTED, SEAT_M, SIT, SIT_CUT, TALKS, TURN_RATE, dijkstra, nightPull, pathTo } from './villagers.js'
 
 // The towns' people (DESIGN.md §32): a campfire and stools in each clearing (hearth.js, grown to a human seat), and townsfolk walking the town's ways between the doors, the fire and the roads, stopping to chat, and turning to greet her. Each town's day is a deterministic sim over the room's clock, replayed from its chapter's start when the town comes alive; the greeting is this client's alone.
@@ -758,7 +759,7 @@ export class TownLife {
 
   /** Seconds for a time indoors: a shopkeeper's `keep` times as long, and longer by the night's pull home. */
   _indoors(c) {
-    return between(c.rand, TOWNSFOLK.inside) * (c.trade === 'potions' || c.trade === 'inn' ? TOWNSFOLK.trade.keep : 1) * (1 + this.pull.home * NIGHT.longer)
+    return between(c.rand, TOWNSFOLK.inside) * (c.trade in ROLE_OF_TRADE ? TOWNSFOLK.trade.keep : 1) * (1 + this.pull.home * NIGHT.longer)
   }
 
   _talk(a, b) {
@@ -1268,6 +1269,10 @@ export class Townsfolk {
     this.walk = walk
     this.crowd = (x, z, pad) => this.folkAt(x, z, pad)
     this.journeys = journeys
+    // Set by main.js to a provider whose `guests(out)` lists walkers drawn through the folk's puppets: { id, body, x, z, heading, moving, speed } (the travelling trainers).
+    this.guests = null
+    this.guestFolk = new Map()
+    this.guestBuf = []
     this.bond = bond
     this.eat = eat
     this.harm = harm
@@ -1424,7 +1429,7 @@ export class Townsfolk {
     let forge = null
     if (smithy) {
       const f = forgeAt(smithy)
-      forge = new TriFlames(1, TRI_CAMPFIRE, { seed: hash32(this.seed, i, 0xf09e) })
+      forge = worldFlames(1, TRI_CAMPFIRE, { seed: hash32(this.seed, i, 0xf09e) })
       forge.place(0, f.x, f.y, f.z, { height: TRI_CAMPFIRE.height * TOWNSFOLK.forge, radius: TRI_CAMPFIRE.radius * TOWNSFOLK.forge })
       this.scene.add(forge.group)
     }
@@ -1507,16 +1512,14 @@ export class Townsfolk {
       this.striders.begin()
       for (const m of mounts) this.striders.draw(m, dt)
     }
+    if (this.guests !== null && parts.people) this._guests(head, dt, drawn)
     drawn.sort((a, b) => a.dist - b.dist)
     this.ranks.fill(0)
     for (const c of drawn) this._draw(c, dt)
     this.shown.length = 0
     for (const c of drawn) if (c.puppet) this.shown.push(c)
     this._tools()
-    if (this.striders) {
-      for (const m of mounts) this._rein(m)
-      this.striders.end()
-    }
+    if (this.striders) this.striders.end()
   }
 
   /** A town or a traveller within LOAD_LEAD_M of waking, checked as often as the road is: time to fetch the bodies before anyone needs one. */
@@ -1928,6 +1931,35 @@ export class Townsfolk {
     }
   }
 
+  /** The guests' entities, made and let go as the provider lists them, posed straight from its places. */
+  _guests(head, dt, drawn) {
+    this.guests.guests(this.guestBuf)
+    const seen = new Set()
+    for (const g of this.guestBuf) {
+      seen.add(g.id)
+      let c = this.guestFolk.get(g.id)
+      if (c === undefined) {
+        const b = TOWNSFOLK.bodies.indexOf(g.body), body = this.bodies[b]
+        if (b < 0) throw new Error(`Townsfolk: guest ${g.id} has no body ${g.body}`)
+        c = this._entity({ id: this.ids++, body: b, size: body.heightM, k: body.heightM / body.height, hidden: false, mount: null })
+        Object.assign(c.pose, { cue: 0, from: -1, scale: 1, x: g.x, z: g.z })
+        c.pose.y = this.walk.heightAt(g.x, g.z, -Infinity)
+        this.guestFolk.set(g.id, c)
+      }
+      const pose = c.pose, body = this.bodies[c.body]
+      pose.x = g.x
+      pose.z = g.z
+      pose.y = this.walk.heightAt(g.x, g.z, pose.y)
+      pose.heading = g.heading
+      pose.clip = g.moving ? 'walk' : 'idle'
+      pose.speed = g.moving ? g.speed : 0
+      c.pace = g.moving ? g.speed / (body.gait.walk * c.k) : 1
+      c.dist = Math.hypot(pose.x - head.x, pose.y - head.y, pose.z - head.z)
+      drawn.push(c)
+    }
+    for (const [id, c] of this.guestFolk) if (!seen.has(id)) { this._release(c); this.guestFolk.delete(id) }
+  }
+
   _traveller(j, k, member) {
     const b = member.body % this.bodies.length, body = this.bodies[b]
     const size = body.heightM * (1 + TOWNSFOLK.sizeVar * member.size)
@@ -2115,21 +2147,6 @@ export class Townsfolk {
     pose.x += (seat.x - hips.x - pose.x) * h
     pose.y += (seat.y - hips.y - pose.y) * h + Math.sin(Math.PI * h) * TOWNSFOLK.leap
     pose.z += (seat.z - hips.z - pose.z) * h
-  }
-
-  /** A strider's rein: to the rail's knot tied, else to the right hand of whoever leads or rides it. */
-  _rein(m) {
-    const S = this.striders
-    if (m.gone || m.shy || !S.jowl(m, _head)) return
-    if (m.state === 'tied') {
-      const [x, z] = m.tether.knot
-      S.rein(_hand.set(x, S.barY(x, z), z), _head)
-      return
-    }
-    const by = m.held !== null ? m.held : m.state === 'led' ? m.leader : m.state === 'ridden' ? m.rider : null
-    if (by === null || !by.puppet) return
-    const p = by.puppet
-    S.rein(_hand.setFromMatrixPosition(p.skeleton.bones[this.bodies[p.pool].wrist].matrixWorld).applyMatrix4(p.group.matrix), _head)
   }
 
   // -- her ride on a tied strider that trusts her (WildStriders.borrow) --------

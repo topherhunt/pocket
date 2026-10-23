@@ -952,3 +952,6 @@ function finish(m, warp, seed, glow) {
   g.computeBoundingSphere()
   return g
 }
+
+// The builder's primitives, for the other peoples' dwellings (render/dwellings/kit.js).
+export { Mesher, TAU, TILE, add, basis, block, cross, finish, jit, lathe, lerp, log, mat, mul, noise3, norm, panel, pebble, put, rot, scaled, slab, sub, tip, torus, tube }

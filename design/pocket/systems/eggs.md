@@ -80,3 +80,7 @@ An egg hatches after it has sat with its keeper long enough, by the tier of its 
 - **It hatches as its family's first form**, at the foot of that tier's band ([evolution.md](evolution.md)): a hatchling at level 1.
 - **It comes to you at 50 Respect** ([respect.md](respect.md)), the highest start in the game: raised away from the wild, it obeys you from its first fight, and bonded evolution at 90 is still earned.
 - **Collecting it needs a free slot.** A hatchling chooses to go into your Pocket when it's handed over; with no slot free, the keeper holds it until you come back with one.
+
+## In the game
+
+Nest eggs are forage spots ([../wildlife/nests.md](../wildlife/nests.md)); a pick puts a `{ form, seed }` egg in the shop host's book (`src/pocket/egg-book.js`), listed in the Items view and saved with the shop doc. Only the alchemist keeps eggs so far: the Services tab offers to leave each carried egg for the caretaker's fee (named, with the day it is due, since the alchemist reads it), and later offers to ask after it. Hatched and swapped eggs become a level-1 hatchling at 50 Respect through `party.add` when the Pocket has a slot; kept and failed eggs are settled with a line. Villager, breeder and leafkin keepers, the Shadow, Grief and Indifference reactions, and a distinct "fled" parent are not built.

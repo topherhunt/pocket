@@ -6,6 +6,7 @@ import { MARK_X, ROLL, choose, damage, resolveRound } from '../combat.js'
 import { tameChance } from '../respect.js'
 
 export const MAX_ROUNDS = 80
+const GIVE_UP = 40 // a fight this long is a stalemate of heals against chip damage: the player walks away
 export const TAME_AT = 0.8 // a patient tamer waits for these odds
 export const TAME_DESPERATE = 0.3 // or tries at these when its last creature is nearly spent
 const WEAR_TO = 0.45 // a tamer wears the foe below this before Holding for Respect
@@ -15,7 +16,7 @@ const out = (fight, pid) => [...fight.creatures.values()].filter((c) => c.owner 
 const bench = (fight, pid) => [...fight.creatures.values()].filter((c) => c.owner === pid && !c.out && !c.gone && c.hp >= c.maxHp / 2)
 const wildStanding = (fight) => [...fight.creatures.values()].filter((c) => c.side === 'wild' && c.out)
 
-/** One player's picks for the round. `intent` is 'tame' (noble, aiming to tame a lone creature), 'noble' or 'ruthless'. */
+/** One player's picks for the round. `intent` is 'tame' (noble, aiming to tame a lone creature), 'noble', 'ruthless', or 'reckless' (ruthless that only runs when a fight stalls). */
 export function picks(fight, pid, intent) {
   const p = fight.players.get(pid)
   const mine = out(fight, pid)
@@ -37,7 +38,7 @@ export function picks(fight, pid, intent) {
   const theirs = wild.reduce((s, c) => s + hurt(c), 0)
   // A player runs before their last creature is spent, once the fight is going against them, or at once when outnumbered.
   const cornered = mine.some((c) => c.status.root) || spare.length > 0
-  const losing = !cornered && ((mine.every((c) => hurt(c) < FLEE_BELOW) && ours < theirs * 0.6) || (wild.length > mine.length && theirs > ours * 1.5))
+  const losing = intent !== 'reckless' && !cornered && ((mine.every((c) => hurt(c) < FLEE_BELOW) && ours < theirs * 0.6) || (wild.length > mine.length && theirs > ours * 1.5))
 
   if (intent === 'tame' && wild.length === 1 && p.freeSlot) {
     const w = wild[0]
@@ -47,7 +48,7 @@ export function picks(fight, pid, intent) {
     // Past full Respect with no hit small enough to keep it standing, waiting gains nothing.
     const stuck = R >= 100 && hurt(w) < WEAR_TO && mine.every((c) => nudge(c, w).kind === 'hold')
     if (chance >= TAME_AT || ((last || stuck) && chance >= TAME_DESPERATE)) return { stance: 'noble', tame: w.id, actions: {} }
-    if (losing) return { flee: true, actions: {} }
+    if (losing || (fight.round >= GIVE_UP && !mine.some((c) => c.status.root))) return { flee: true, actions: {} }
     for (const c of mine) {
       if (c.id in actions) continue
       const worn = spare.length > 0 && hurt(c) < 0.3 && !c.status.root
@@ -57,9 +58,9 @@ export function picks(fight, pid, intent) {
     }
     return { stance: 'noble', actions }
   }
-  if (losing) return { flee: true, actions: {} }
+  if (losing || (fight.round >= GIVE_UP && !mine.some((c) => c.status.root))) return { flee: true, actions: {} }
   for (const c of mine) if (!(c.id in actions)) actions[c.id] = choose(fight, c)
-  return { stance: intent === 'ruthless' ? 'ruthless' : 'noble', actions }
+  return { stance: intent === 'ruthless' || intent === 'reckless' ? 'ruthless' : 'noble', actions }
 }
 
 // The hardest single-target hit that can't spend `w` even on the top roll, or a Hold: wearing a foe down to tame it.

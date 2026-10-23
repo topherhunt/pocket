@@ -4,7 +4,10 @@
 //
 //   node scripts/check-wild-creatures.mjs
 
+import { swampHabitat } from '../src/v3/swamp.js'
 import { readFileSync } from 'node:fs'
+
+import * as THREE from 'three'
 
 import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, TIER_ORDER, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
 import { BIOME_TIER, TierField, safeThreads } from '../src/pocket/danger.js'
@@ -16,6 +19,10 @@ import { BiomeQuery } from '../src/v3/query.js'
 import { BIOMES } from '../src/v3/biomes.js'
 import { CavernQuery } from '../src/v3/caverns.js'
 import { loadIslandField } from './lib/island-field.mjs'
+import { loadWildIsland } from './lib/wild-island.mjs'
+import { WildCreatures } from '../src/v2/render/wild-creatures.js'
+import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
+import { mulberry32 } from '../src/sim/mathx.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -98,8 +105,9 @@ const threads = safeThreads({ roads: plan.roadPlan.ways.filter((w) => w.pts).fla
 const cover = new BiomeField({ seed: SEED, ground: field })
 const biomes = new BiomeQuery(island.ground, island.n, island.cell)
 const tiers = new TierField(biomes, BIOMES.map((b) => b.id))
+const habitat = swampHabitat(field, { waterLevel: (x, z) => layers.waterLevelAt(x, z), water: new WaterIndex(layerDoc) })
 const site = siteQuery({ biome, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => coast.at(x, z), roadM: threads.roadM, townM: threads.townM, height: (x, z) => field.heightAt(x, z),
-  snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: (x, z) => layers.waterLevelAt(x, z), cover: (x, z) => cover.coverAt(x, z), water: new WaterIndex(layerDoc) })
+  snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => cover.coverAt(x, z), water: habitat.water })
 const caverns = new CavernQuery(biomes, coast)
 const caves = plan.mouths.map((m) => ({ ...caverns.at(m.x, m.z), x: m.x, z: m.z, coastM: coast.at(m.x, m.z), cave: true, tier: tiers.at(m.x, m.z) }))
 
@@ -180,6 +188,77 @@ check(nests.every((g) => g.nest.form === Object.keys(HABITATS[g.family].forms)[0
 const later = [...surface.slice(0, 300), ...nests.filter((g) => g.cell).slice(0, 300)].map((g) => [g, cellGroup(SEED, site, g.cell[0], g.cell[1], { day: g.day, hour: (g.hour + 12) % 24 })])
 check(later.every(([a, b]) => b && a.family === b.family && a.x === b.x && a.members[0].form === b.members[0].form && (!a.nest) === (!b.nest) && (!a.nest || (a.nest.x === b.nest.x && a.nest.z === b.nest.z))),
   'a group and its nest hold all day')
+
+// --- the streamed roster creatures (src/pocket/wild-world.js, src/v2/render/wild-creatures.js): design/pocket/wildlife/renderer.md
+const WI = await loadWildIsland()
+const T = (seconds) => ({ day: 2, hour: 10, seconds })
+const spots = (n, seed, ok) => {
+  const rnd = mulberry32(seed), out = []
+  while (out.length < n) {
+    const x = (rnd() * 2 - 1) * WI.coast.half * 0.8, z = (rnd() * 2 - 1) * WI.coast.half * 0.8
+    if (WI.coastM(x, z) >= 60 && ok(x, z)) out.push({ x, z })
+  }
+  return out
+}
+const wild = (x, z) => WI.roadM(x, z) >= 300 && WI.coastM(x, z) >= 300
+const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
+
+// Two worlds built apart, walked the same way, hold the same creatures.
+{
+  const you = spots(1, 11, wild)[0], a = WI.newWorld(), b = WI.newWorld()
+  const walk = (w) => { for (let k = 0; k < 120; k++) w.update({ x: you.x + k * 1.4 * 0.5, z: you.z, yaw: 0 }, T(500 + k * 0.5), 0.5) ; return JSON.stringify(w.dump()) }
+  a.warm({ ...you, yaw: 0 }, T(500)); b.warm({ ...you, yaw: 0 }, T(500))
+  const da = walk(a), db = walk(b)
+  check(JSON.parse(da).length > 5 && da === db, 'two clients walking the same way see the same creatures, species and spots', `${JSON.parse(da).length} creatures`)
+}
+
+// A straight 2 km walk through wild country: encounters per km, with every encounter released.
+{
+  let km = 0, n = 0
+  for (const [i, { x, z }] of spots(8, 7, wild).entries()) {
+    const w = WI.newWorld(), yaw = i * 0.8, you = { x, z, yaw }
+    w.onEncounter((e) => { n++; w.release(e.pack.map((p) => p.id)) })
+    w.warm(you, T(0))
+    for (let s = 0, t = 0; s < 2000 && WI.coastM(you.x, you.z) >= 0; t += 0.2) {
+      you.x += Math.cos(yaw) * 0.29; you.z += Math.sin(yaw) * 0.29; s += 0.29
+      if (wild(you.x, you.z)) km += 0.00029
+      w.update(you, T(t), 0.2)
+    }
+  }
+  check(km > 3 && n / km >= 3, 'no journey through wild country goes far without a fight', `${(n / km).toFixed(1)} encounters per km over ${km.toFixed(1)} km`)
+}
+
+// Off the road the creatures a spot holds are stronger than beside it.
+{
+  const mean = (pts) => { let sum = 0, cnt = 0; for (const p of pts) { const w = WI.newWorld(); w.warm({ ...p, yaw: 0 }, T(0)); for (const c of w.creatures) if (Math.hypot(c.x - p.x, c.z - p.z) < 120) { sum += c.level; cnt++ } } return sum / cnt }
+  const roadSide = mean(spots(10, 3, near)), offRoad = mean(spots(10, 5, wild))
+  check(offRoad > roadSide * 2, 'off-road creatures are much stronger than road-side ones', `mean level ${roadSide.toFixed(0)} beside roads, ${offRoad.toFixed(0)} off them`)
+}
+
+// The awareness half circle.
+{
+  const c = { x: 0, z: 0, heading: 0.7 }, f = (d, a) => ({ x: Math.cos(0.7 + a) * d, z: Math.sin(0.7 + a) * d })
+  const s = senseM('stalk', 0)
+  check(notices(c, f(s * 0.9, 0), s) && notices(c, f(s * 0.9, 1.4), s) && notices(c, f(s * 0.9, -1.4), s), 'a creature notices you inside its sense, anywhere in the half circle it faces')
+  check(!notices(c, f(s * 0.9, 1.8), s) && !notices(c, f(s * 0.9, Math.PI), s), 'and not from behind it')
+  check(!notices(c, f(s * 1.1, 0), s) && notices(c, f(1, Math.PI), s), 'nor past its sense, except a bump from any side')
+  check(Object.values(SENSE_M).every((m) => m > 0) && senseM('stalk', 4) > senseM('stalk', 0), 'a higher tier senses further')
+}
+
+// The draw bound: the nearest `max` creatures, however many are around.
+{
+  const dir = new URL('../public/creatures/roster/', import.meta.url)
+  const buf = (f) => { const b = readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
+  const rosterJson = JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8'))
+  const wc = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 12 })
+  const you = spots(1, 19, wild)[0]
+  wc.world.warm({ ...you, yaw: 0 }, T(0))
+  for (let k = 0; k < 10; k++) wc.update({ ...you, yaw: 0 }, T(k * 0.1), 0.1)
+  const visible = []
+  for (let i = 0; i < wc.mesh.instanceCount; i++) if (wc.mesh.getVisibleAt(i)) visible.push(i)
+  check(wc.stats.candidates > 12 && wc.stats.drawn === 12 && visible.length === 12, 'at most `max` creatures are drawn, the nearest ones', `${wc.stats.candidates} candidates, ${visible.length} drawn`)
+  check(wc.mesh.maxInstanceCount === 12, 'the roster is one batched mesh, one draw object')
+}
 
 const count = {}
 for (const g of groups) count[g.family] = (count[g.family] ?? 0) + 1

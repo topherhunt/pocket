@@ -13,7 +13,7 @@ import { WORLD_HALF } from '../config.js'
 export const LABYRINTH = {
   // Metres per region cell; a cell holds one labyrinth at odds `chance`.
   region: 620,
-  chance: 0.9,
+  chance: 0.45,
   // The outer wall's radius before the warp, rolled per labyrinth, and the metres between ring walls.
   radius: [12, 19],
   pitch: 1.65,

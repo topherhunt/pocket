@@ -7,6 +7,7 @@ import { hash32 } from '../../sim/score.js'
 import { WORLD_HALF } from '../config.js'
 import { TRADES, fieldOutline, fieldRows, castFolk } from './trades.js'
 import { lakeLevelOf } from './water-bodies.js'
+import { ROLE_OF_TRADE, KEEPER_BODY, SPREAD_ROLES, TRADE_OF_ROLE, rolesOf } from '../shops/roles.js'
 
 export const TOWN = {
   // About one town per `tile`, the best-scoring site in each, then the best remaining below the snow up to `target`. A site above the snow is kept with chance `snowKeep`. On the island (`island`) each biome takes `perBiome` [least, most] towns instead, `inland` biomes are exempt from `coastMax`, a biome short of its least at the first of the `flatMax` caps takes rougher sites under the next, its flat ground being too scarce at the v2 cap, and a town of `hamlet` buildings stands where TOWN.count[0] will not fit. Score: water within `water` metres (times `waterWeight`: flat sites by water are rare on this map), a cliff (ground ramping through the `cliff.slope` range) within `cliff.r`, a sunk valley, less unevenness.
@@ -657,9 +658,9 @@ function layoutTown(site, index, streets, ctx) {
     farms.push({ home, field: wi })
   }
 
-  // Signs and shop trades: every town has an inn, which hangs its tankard (a town whose inn found no room makes its grandest house the inn); each of the other shops opens with chance TRADES.shops, rolled off the town alone so the roll moves nothing else. The potion master and then the enchanter keep the grandest cottages left (the enchanter a longhouse if none is), and the creature handler the grandest free house with a pen's yard beside it. The enchanter and handler are not cast as folk: their houses stand empty until they have bodies.
+  // Signs and shop trades: every town has an inn, which hangs its tankard (a town whose inn found no room makes its grandest house the inn); the grandest house left becomes the trading post (hanging a sack); each of the other shops opens with chance TRADES.shops, rolled off the town alone so the roll moves nothing else, or with certainty when `site.force` names it (layoutTowns' biome spread). The potion master and then the enchanter keep the grandest cottages left (the enchanter a longhouse if none is), and the creature handler the grandest free house with a pen's yard beside it. Each shop's keeper lives in its house (shops/roles.js KEEPER_BODY).
   const shopRand = mulberry32(hash32(seed, 8893, index))
-  const opens = Object.fromEntries(['potions', 'enchanter', 'handler'].map((k) => [k, shopRand() < TRADES.shops[k]]))
+  const opens = Object.fromEntries(['potions', 'enchanter', 'handler'].map((k) => [k, shopRand() < TRADES.shops[k] || (site.force ?? []).includes(k)]))
   if (smithHome !== null) buildings[smithHome].trade = 'smith'
   for (const f of farms) buildings[f.home].trade = 'farm'
   const inns = buildings.filter((b) => b.kind === 'inn')
@@ -669,6 +670,9 @@ function layoutTown(site, index, streets, ctx) {
   }
   for (const b of inns) Object.assign(b, { trade: 'inn', sign: 'tankard' })
   const freeOf = (kind) => buildings.findIndex((b) => b.kind === kind && b.trade === undefined)
+  const post = buildings.map((b, i) => [b, i]).filter(([b]) => b.trade === undefined && b.kind !== 'hut').sort(([p], [q]) => GRANDEUR.indexOf(p.kind) - GRANDEUR.indexOf(q.kind))[0] ?? buildings.map((b, i) => [b, i]).find(([b]) => b.trade === undefined)
+  if (post === undefined) throw new Error(`layoutTown: ${id} has no house for its trading post`)
+  Object.assign(post[0], { trade: 'trader', sign: 'sack' })
   const potions = opens.potions ? freeOf('cottage') : -1
   if (potions >= 0) Object.assign(buildings[potions], { trade: 'potions', sign: 'flask' })
   const enchanter = !opens.enchanter ? -1 : freeOf('cottage') >= 0 ? freeOf('cottage') : freeOf('longhouse')
@@ -694,6 +698,7 @@ function layoutTown(site, index, streets, ctx) {
     smithy: smithy === null ? null : { home: smithHome === null ? -1 : smithHome, work: works.indexOf(smithy) },
     potions,
     inn: buildings.findIndex((b) => b.trade === 'inn'),
+    shops: ['trader', 'enchanter', 'handler'].map((trade) => ({ trade, body: KEEPER_BODY[ROLE_OF_TRADE[trade]], home: buildings.findIndex((b) => b.trade === trade) })),
     farms,
     free: buildings.map((b, i) => (b.trade === undefined ? i : -1)).filter((i) => i >= 0).sort((p, q) => GRANDEUR.indexOf(buildings[p].kind) - GRANDEUR.indexOf(buildings[q].kind)),
   })
@@ -748,7 +753,8 @@ function layoutTown(site, index, streets, ctx) {
   const pen = works.find((w) => w.kind === 'pen')
   if (pen !== undefined) slots.push({ kind: 'pen', x: pen.x, y: pen.y, z: pen.z, yaw: pen.yaw, w: PN.w, d: PN.d, building: pen.home })
 
-  return { id, biome: site.biome ?? 'forest', x: cx, z: cz, y: yC, clearingR: C.r, radius: rMax + 10, buildings, works, folk, roads, paths, posts, slots, records }
+  for (const b of buildings) if (b.trade in ROLE_OF_TRADE) b.role = ROLE_OF_TRADE[b.trade]
+  return { id, biome: site.biome ?? 'forest', x: cx, z: cz, y: yC, clearingR: C.r, radius: rMax + 10, buildings, works, folk, roads, paths, posts, slots, roles: rolesOf({ buildings }), records }
 }
 
 // Whether (x, z) is within `pad` (plus a metre) of a building's, work's or hitching post's box: what keeps the trees and rocks out of them. The clearing and paths are roads, which they keep off already.
@@ -854,7 +860,25 @@ export function layoutTowns({ sites, roadPlan, surface, layers, seed }) {
         run.push(p.slice())
       }
     }
-    return layoutTown(site, i, { ports, passing: passing.filter((pts) => pts.length > 1) }, { surface, layers, seed })
+    return { site, streets: { ports, passing: passing.filter((pts) => pts.length > 1) }, force: [] }
   })
-  return { towns, records: towns.flatMap((t) => t.records) }
+  const lay = (t, i) => layoutTown({ ...t.site, force: t.force }, i, t.streets, { surface, layers, seed })
+  const laid = towns.map(lay)
+  // Each biome keeps every spread shop in at least one town: where none rolled open, its towns in order are forced until one seats it.
+  for (const biome of new Set(laid.map((t) => t.biome))) {
+    const inBiome = laid.flatMap((t, i) => (t.biome === biome ? [i] : []))
+    for (const role of SPREAD_ROLES) {
+      const trade = TRADE_OF_ROLE[role]
+      if (inBiome.some((i) => laid[i].buildings.some((b) => b.trade === trade))) continue
+      for (const i of inBiome) {
+        const force = [...towns[i].force, trade]
+        const again = lay({ ...towns[i], force }, i)
+        if (!again.buildings.some((b) => b.trade === trade)) continue
+        towns[i].force = force
+        laid[i] = again
+        break
+      }
+    }
+  }
+  return { towns: laid, records: laid.flatMap((t) => t.records) }
 }

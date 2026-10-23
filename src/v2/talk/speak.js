@@ -5,7 +5,8 @@ import { hash32 } from '../../sim/score.js'
 import { TITLES } from './world.js'
 import { MESSAGES } from './quests.js'
 import { LORE, TOPICS, knowOdds, expertise, expertBody, beliefOdds, sawOdds } from './lore.js'
-import { MANNERS, MOVES, reception, isNight } from './manners.js'
+import { POCKET } from './pocket-lore.js'
+import { MANNERS, MOVES, SOUR, reception, isNight } from './manners.js'
 
 export const SPEAK = {
   // A claimed place within this of the truth is the truth (a told belief, a check).
@@ -43,6 +44,7 @@ const WANTS = {
 const CALLING = {
   alchemist: 'potion master', herbalist: 'herbalist', healer: 'healer', blacksmith: 'smith', miner: 'miner', hunter: 'hunter', trapper: 'trapper',
   shepherd: 'shepherd', farmer: 'farmer', thief: 'wanderer', skald: 'skald', innkeeper: 'innkeeper', jarlsthane: 'elder',
+  woodcutter: 'woodcutter', fisherman: 'fisher', battlemage: 'battlemage', shieldmaiden: 'shieldmaiden',
 }
 // Where a speaker sends her for tall tales: the skald, else a boaster this sure of themself.
 const TALE_TELLER = 0.6
@@ -57,6 +59,7 @@ const LORE_PATH = {
   coins: ['What are', 'coins', 'good for?'], gems: ['What are', 'gems', 'worth?'], ores: ['What are', 'flint and ores', 'worth?'],
   mushrooms: ['What are', 'mushrooms', 'good for?'], eating: ['Can I eat', 'wild things?'],
   curses: ['Tell me about', 'mushroom curses.'], flares: ['What are', 'flare guns', 'good for?'],
+  ...POCKET.path,
 }
 
 const LEAFKIN_FAR = { "right here": 'here-here', "a stone's throw": 'close', 'a short walk': 'little walk', 'a fair walk': 'far', 'a long walk': 'far-far', 'a long road': 'far-far-far' }
@@ -322,6 +325,7 @@ export class Conversation {
     if (m !== null && this.ctx.log.state(m.id) === 'delivered') return this._errand(m)
     const s = this._standing()
     if (this.leafkin) return this._line(s > 0.3 ? `Friend! ${this.mind.name} here!` : 'Hm? Big-folk?', s > 0.3 ? 'wave' : 'talk-shrug', { moment: s > 0.3 ? 'greet.friend' : 'greet.cold' })
+    if (this.mind.sour && s < 0) return this._line(s < -0.2 ? 'Hmph. You again.' : 'Hmph. What do you want?', 'talk-shrug', { mood: 'cold', moment: 'greet.cold' })
     if (s < -0.2) return this._line('You again.', 'talk-shrug', { mood: 'cold', moment: 'greet.cold' })
     if (s > 0.3) return this._line('Good to see you!', 'wave', { mood: 'warm', moment: 'greet.friend' })
     const tone = this.tone
@@ -398,7 +402,7 @@ export class Conversation {
   _standing() {
     const { mind, ctx } = this
     const r = ctx.rapport.get(mind.id)
-    let s = ctx.rapport.standing(mind.id)
+    let s = ctx.rapport.standing(mind.id) - (mind.sour ? SOUR.chill : 0)
     if (r.sentBy !== null) {
       const by = ctx.world.people.get(r.sentBy)
       if (by !== undefined && by.town === mind.town) {
@@ -1032,7 +1036,10 @@ export class Conversation {
   give(item) {
     this.ask++
     const want = WANTS[this.mind.body]
-    if (want !== item) return this._line(this.leafkin ? 'Hm. Thank.' : "That's kind of you.", 'talk-nod', { moment: 'give.polite' })
+    if (want !== item) {
+      if (this.mind.sour) this.ctx.rapport.warm(this.mind.id, SOUR.gift)
+      return this._line(this.leafkin ? 'Hm. Thank.' : this.mind.sour ? 'Hm. Well. Thank you.' : "That's kind of you.", 'talk-nod', { moment: 'give.polite' })
+    }
     this.ctx.rapport.owe(this.mind.id, 0.3)
     this.ctx.rapport.warm(this.mind.id, 0.2)
     return this._line(this.leafkin ? `${item}! Friend! Friend!` : `Oh, ${item}! I won't forget this.`, 'talk-nod', { mood: 'warm', moment: 'give.thanks' })

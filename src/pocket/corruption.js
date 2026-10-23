@@ -8,14 +8,14 @@ import { HABITATS, SURFACE, TIER_ORDER, UNSEEN, WATER } from './habitat.js'
 
 export const CORRUPTION = {
   cell: 16, // metres per zone-grid cell
-  share: 0.5, // of each biome's land the goo holds (bible §4)
-  zones: [3, 6], perKm2: 1.2, // zones per biome: one per perKm2 of its land, clamped
+  share: 0.15, // of each biome's land the goo holds (bible §4)
+  zones: [4, 6], perKm2: 1.2, // zones per biome: one per perKm2 of its land, clamped
   lloyd: 8, // relaxation rounds that spread a biome's seeds and centre each in its zone
   seed: { coast: 150, slope: 0.3, flat: 8, interior: 0.9 }, // where a seed may sit: metres inland, rise per metre across ±flat m, its biome's least share within border.blur m
   clear: { town: 150, opening: 600 }, // metres past a town's radius, and round the opening, the goo never reaches
   warp: { amp: 1.6, scale: 300 }, // the flood's cost per metre is exp(amp * noise) at this wavelength, so edges wander
   border: { blur: 96, cost: 2.0 }, // across a border, cost per metre climbs by exp(cost * other biomes' share within blur m)
-  size: [0.6, 1.6], // each zone's reach and share of its biome's goo, relative to its biome's others
+  size: [0.4, 2.0], // each zone's reach and share of its biome's goo, relative to its biome's others
   guardian: ['F', 'S', 'C'], // the tiers a Guardian's base is drawn from, best first; never an apex (the wardens' kin)
   caverns: { perSystems: 15, spacing: 900, jitter: 0.1 }, // one corrupted system per perSystems open ones, the deepest first, spacing m apart
 }

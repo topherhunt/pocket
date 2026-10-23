@@ -8,6 +8,8 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 **In place, in the world, with no scene change.** The creatures face off where they met and you stand behind yours. The move menu is on your wrist, a first try that play may overturn. The ground is the fight's ground: a river bank, a ledge, a thicket, which matters most when you flee. The staging, the wrist menu's contents, the walk-up-and-kneel Tame and the chase are `src/pocket/field.js` (gate `scripts/check-pocket-field.mjs`), renderer-free, with placeholder distances in its `STAGE`, `KNEEL` and `CHASE`.
 
+**In the game** (`src/v2/fight/`): `FightSession` runs the rules from the panel's buttons, `FightPanel` draws it as a 1024x768 world panel a ray can hit (the shop panel's pattern, two columns of 258x104 buttons, standing 0.8 m ahead of her head and 0.38 m below it, 0.6 m wide, so the bodies show above it), and `FightController` stages the bodies (the foe pinned where `stage()` puts it, her creatures walking to their marks), plays the existing VAT clips for what resolved (attack, hit, faint), feeds the kneel from her head height and the chase from her feet, and pays the win's coin. On a flat screen, standing close to the foe for 0.8 s counts as the kneel. Her creatures' obedience is `respect.md`'s; a blackout leaves her at 1 HP, heals the party, and wakes her healed under a fade on the landing of the last town she slept in (else the nearest). Walking into a house, cave or the Fold mid-fight ends it as a retreat. The wild-creature hint line is hidden while a fight is open.
+
 ## Who fights
 
 - **Packs join.** When a fight starts, wild creatures of the same family within detection range of you join it, up to **three** wild creatures in all. A Duskmane leading Greypups is one pack.
@@ -63,7 +65,7 @@ damage = max(1, round(K × power × Might × (Might / Guard) × element × own-e
 
 - `element` from `matchup()`; `own-element` 1.25 or 1; `spread` 0.75 for an all-foes move, else 1; `stance` 1 ruthless, 0.5 noble; `roll` uniform 0.85-1.0.
 - Level counts through the stats, with no separate term. **Might counts twice**, once as the attacker's strength and once against Guard, because HP grows with level too: with Might / Guard alone, two level-90 creatures would trade the same hits as two level-10s and fight nine times as long.
-- Until the roster has stats, every stat is a placeholder `10 + level`, HP three times that, scaled by a form's profile.
+- A creature's stats at a level are `LEVEL_BASE + level` (`LEVEL_BASE` 6, so early levels bite), HP three times that, scaled by the form's profile and its tier ([roster.md](../creatures/roster.md), Stats; `src/pocket/stats.js`). A player whose fight passes 40 rounds walks away (the sim policy's `GIVE_UP`), so shield-and-heal stalemates end.
 - `K` is the one tuning constant, set so that **a neutral basic hit between level-matched creatures takes about 1/6 of the target's HP**: a ruthless one-on-one lasts roughly four to six rounds, a noble one twice that. Stat curves per tier come from the creatures workstream's roster stats.
 
 A creature at 0 HP is **spent**, not dead (bible §1): a wild one flees, and a tamed one goes back to the Fold and can't come out again until it's healed to half: slowly in the Fold ([pocket.md](pocket.md)), at once at an inn or by an item.
@@ -97,7 +99,7 @@ Because the wild scorer plays as well as it cheaply can, how often it picks a mo
 
 If you send out no creature, or every one is spent, the wild creatures attack **you**. You have 100 HP (`MAX_HP`, `src/v2/vitals.js`) and no defence but running. Each hit is capped at **50 HP** (TASKS), so nothing kills you in one blow. Creature-to-creature damage has no cap.
 
-**Damage to you by tier:** hatchling 5, common 10, seasoned 20, formidable 35, apex 50, each ±20% on the roll, then capped at 50. A failed taming attempt hits you once on this table before the creature runs. At 0 HP you black out and wake at your last save (TASKS).
+**Damage to you by tier:** hatchling 5, common 10, seasoned 20, formidable 35, apex 50, each ±20% on the roll, then capped at 50. A failed taming attempt hits you once on this table before the creature runs. At 0 HP in a fight you black out and wake in town as above.
 
 ## Fleeing
 
@@ -112,4 +114,4 @@ You can send creatures back out during the chase, which starts a new fight.
 ## Open questions
 
 - **How a corrupted creature fights**, beyond being ~2x fiercer (bible §6).
-- **Travelers' fights** (bible: outside towns, travelers fight travelers and loot the loser): the same rules with a human tamer choosing by the same scorer; what the loser loses is the netplay and trust docs' call.
+- **Travelers' fights** (bible: outside towns, travelers fight travelers and loot the loser): the same rules with a human tamer choosing by the same scorer. Built as the travelling trainers ([trainers.md](trainers.md)): a challenger's creatures cannot be tamed and the winner is paid; what a loser loses to a human is still the netplay and trust docs' call.

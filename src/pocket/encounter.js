@@ -1,7 +1,7 @@
 // A fight's edges in the world, design/pocket/systems/combat.md (Where fights happen, Fleeing): who joins as it starts,
 // and who follows you when you run. Pure, so the headless sim and the running game share it.
 
-export const DETECT_M = 20 // placeholder until the creatures stream sets senses per family
+export const DETECT_M = 20 // how far a pack-mate of the lead hears the fight start
 export const PACK_MAX = 3
 export const LEASH_M = 40
 export const HUNTER_LEASH_M = 60 // Greymane packs and other hunters; a placeholder past combat.md's "more"
@@ -9,6 +9,23 @@ export const HUNTERS = new Set(['Greymane'])
 export const UNSEEN_S = 5
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+
+// How far ahead a creature notices you, by how it takes you (habitat.js REACTIONS), widened a little per tier. It sees
+// a half circle in the way it faces and hears a bump from behind; a sleeper or an `ignore` is startled only that close.
+export const SENSE_M = { stalk: 53, defend: 31, display: 40, flee: 44, ignore: 15 }
+export const BUMP_M = 2.5
+export const STARTLE_M = 3.5
+export const senseM = (reaction, tierIndex) => SENSE_M[reaction] * (0.9 + 0.08 * tierIndex)
+
+/**
+ * Whether a creature at `c` { x, z, heading } (heading the angle of its facing in the x-z plane, forward = cos, sin)
+ * notices `you`: inside `sense` metres and the half circle ahead, or inside BUMP_M all round.
+ */
+export function notices(c, you, sense) {
+  const dx = you.x - c.x, dz = you.z - c.z, d = Math.hypot(dx, dz)
+  if (d <= BUMP_M) return true
+  return d <= sense && Math.cos(c.heading) * dx + Math.sin(c.heading) * dz > 0
+}
 
 /**
  * The wild side of a fight `lead` starts: it, and the nearest of its family within detection range of `you`, up to

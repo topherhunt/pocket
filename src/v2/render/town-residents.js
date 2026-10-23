@@ -11,6 +11,7 @@ import { townLight } from './town-interior.js'
 import { TOWNSFOLK } from './townsfolk.js'
 import { SIT, SIT_CUT, TALKS, TURN_RATE, pickIndoors } from './villagers.js'
 import { navRoute } from '../rooms/town-interior.js'
+import { KEEPER_BODY } from '../shops/roles.js'
 
 // The lie clip's hold between lying back and sitting up (tools/creatures/anim/clips/human/lie.json), and how far it shuffles up the bed as it lies.
 const LIE_CUT = [1.7, 3.7]
@@ -18,8 +19,8 @@ const LIE_SLIDE = 0.4
 const HOLD_S = { shop: [30, 70], seat: [20, 50], read: [25, 60], cook: [10, 25], gaze: [8, 20], bed: [40, 90], wander: [3, 8], talk: [10, 20] }
 const PICK = [['seat', 0.25], ['read', 0.12], ['cook', 0.2], ['gaze', 0.1], ['bed', 0.12], ['wander', 0.13], ['talk', 0.08]]
 const NEAR_M = 0.05
-// Who keeps a `shop` spot: the potion master's counter, the innkeeper's bar.
-const KEEPERS = ['alchemist', 'innkeeper'].map((b) => TOWNSFOLK.bodies.indexOf(b))
+// Who keeps a `shop` spot: each shop's keeper body (shops/roles.js).
+const KEEPERS = Object.values(KEEPER_BODY).map((b) => TOWNSFOLK.bodies.indexOf(b))
 const FADE_S = 0.25
 // Where a body is lit from: this share of its height above its feet.
 const CHEST = 0.7

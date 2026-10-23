@@ -4,11 +4,12 @@
 
 **Read first:** bible §7 (opening, three goals, spine), §4 (testimony), §5 (peoples, sponsors), §6 (eggs); `_notes/TASKS.md` quest principles (read, don't edit); `../shadow-game/design.md` §8. Then this stream's own docs in `design/pocket/quests/`.
 
-**Owns:** `design/pocket/quests/`. No code yet, so no gates of its own; `npm run build` passes as of 2026-10-22.
+**Owns:** `design/pocket/quests/`, `src/pocket/quests/`, and the Pocket seam in `src/v2/talk/quests.js`. Gates: `check-pocket-quests.mjs` and `check-pocket-quests-main.mjs`. The code is described in [../quests/engine.md](../quests/engine.md).
 
 ## Deliverables, in order
 
 1. **Building blocks.** **In:** [../quests/blocks.md](../quests/blocks.md). Hooks, 16 verbs tagged by system, turns, modifiers, composition asserts, a worked example. Includes Topher's decisions: the Quests tab lists open hooks in one line and never next steps; the spine and apex quests are authored and side quests generated (starting with three hooks); darkness is Majora's Mask level, loss without corpses.
+1b. **The composer and main-line engine.** **Built, headless:** [../quests/engine.md](../quests/engine.md). Procedural side quests (hooks, givers, motives, leads, complications, twists, rewards), the main line as a save/load state machine, every nonhuman people's meet, language gap, phrasebook, friend and trust beats, and the flare gun path. **Not yet wired** into `src/v2/main.js`: the host must report world events and drain effects (engine.md, Host).
 2. **The opening, scripted.** **In:** [../quests/opening.md](../quests/opening.md), beat by beat with each beat's needs from other streams. Topher decided the starter is rolled at random from a pool of 20 likeable basics. The dead shipmate's identity returns in the spine: [../quests/shipmate.md](../quests/shipmate.md) (Topher asked for this; the details, the hermit as his father and the creature choosing by Respect, are Claude's and unreviewed).
 3. **The opening, playable.** **Not started**, waiting on its parts: terrain's opening cove (the island bake sites one; it may sit ~150 m from the jungle, Topher 2026-10-21), the fresh wreck (shipwrecks), the survivor (peoples deliverable 6), the forest fight (combat-taming, in progress as `src/pocket/encounter.js` and `src/v2/pocket-fight.js`), the starter pool of 20 (creatures), and the first village (architecture, props). `/` now boots the v3 island, so build against that.
 4. **The spine per people.** **Drafted, awaiting Topher's read:** [../quests/spine.md](../quests/spine.md).
@@ -19,7 +20,7 @@
 
 ## Done when
 
-The opening plays end to end, and every people has a spine quest outline Topher has read.
+The opening plays end to end in the game (the engine already plays it headlessly), and every people has a spine quest outline Topher has read.
 
 ## Depends on
 

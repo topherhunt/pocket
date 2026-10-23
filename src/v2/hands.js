@@ -545,6 +545,11 @@ export class Hands {
       hand.held.mine = false
     } else {
       const rec = best.src.take(best.hit, STOW_MAX_M * this.scale)
+      // An absorbed record went straight into the item inventory (render/forage.js): nothing is held.
+      if (rec.absorbed === true) {
+        this.taken++
+        return
+      }
       this._checkRecord(rec)
       if (this.byKind.get(rec.kind) !== best.src) throw new Error(`Hands: a source handed out a ${rec.kind}, which is not its kind`)
       hand.held = this._item(rec, best.src)

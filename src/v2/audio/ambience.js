@@ -194,8 +194,6 @@ export const RULES = {
   hoof: { reach: 40, near: 2, size: 2.2, level: 0.25, max: 0.3, deep: 0.5, jitter: 0.1, gain: [0.7, 1.0], far: 15 },
   // A snowman's: the same tread deeper and louder, carrying farther, so a 2-6 m body thuds where a strider steps.
   thud: { reach: 60, near: 3, size: 1.2, level: 0.8, max: 1, deep: 0.8, jitter: 0.1, gain: [0.8, 1.0] },
-  // A green giant's (render/giants.js): the thud louder, carrying farther, deeper still for a 9 m body, and `echo` of it sent into the valley echo.
-  giantThud: { reach: 80, near: 6, size: 1.2, level: 1.6, max: 1.6, deep: 0.95, jitter: 0.05, gain: [0.85, 1.0], echo: 0.6 },
   // A fox within `reach` yips every `every` seconds, walking or not: `level` up to `near` metres off, falling as near/distance past it.
   foxYip: { reach: 40, near: 4, level: 0.7, every: [40, 120], gain: [0.7, 1.0] },
   // A stag within `reach` grunts every `every` seconds, the same way. The clip is mastered 21 dB hotter than the yip, which is why the level is low.
@@ -206,8 +204,6 @@ export const RULES = {
   voice: { reach: 60, near: 5, edge: 10, level: 0.8, gain: [0.8, 1.0], walled: true },
   // ...and a glade's villagers, a dozen within earshot of each other, are heard across its pond, not across its wood.
   villagerVoice: { reach: 10, near: 2, edge: 5, level: 0.8, gain: [0.8, 1.0], walled: true },
-  // A green giant's scream as a flare sets it cowering: the leafkin's, slowed (giants.js SCREAM_RATE), heard across the labyrinth and its wood, `echo` of it into the valley echo.
-  giantScream: { reach: 80, near: 8, edge: 20, level: 1.0, gain: [0.9, 1.0], echo: 0.5 },
   // A hob weevil's cry: at half volume up close, carrying as far as a villager's voice.
   hobCry: { reach: 10, near: 2, edge: 5, level: 0.5, gain: [0.8, 1.0] },
   // A strider's chirp or fidget flutter, heard across a town's rails.

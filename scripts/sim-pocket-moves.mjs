@@ -3,7 +3,7 @@
 // and neglected moves, and pairings one side always wins. Run: node scripts/sim-pocket-moves.mjs [fightsPerPairing] [--all]
 
 import { choose, resolveRound, startFight } from '../src/pocket/combat.js'
-import { FORMS, fighter } from '../src/pocket/sim/forest.js'
+import { FORMS, fighter } from '../src/pocket/stats.js'
 
 const N = Number(process.argv.find((a, i) => i > 1 && /^\d+$/.test(a)) || 6)
 const LEVEL = 30

@@ -14,6 +14,7 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 | 6 | [06-creatures.md](06-creatures.md) | Roster rules: 150 forms, evolution, tiers, eggs, design principles |
 | 7 | [07-journey.md](07-journey.md) | The shipwreck opening, the three goals, the spine of the story |
 | -- | [maybe-ideas.md](maybe-ideas.md) | Ideas queued for the bible, and parked ones; not canon |
+| -- | [systems/trainers.md](systems/trainers.md) | The travelling trainers: roster, temperaments, fights, tips, trades |
 | -- | [workstreams/](workstreams/README.md) | One brief per workstream, and the concept art in [art/](art/) |
 
 ## Decided (Topher, 2026-10-20)

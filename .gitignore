@@ -9,6 +9,7 @@ tools/trees/v9/work/
 tools/props/gen/work/
 tools/music/work/
 tools/voice/work/
+tools/sfx/work/
 tools/mesh/.pydeps/
 devops/deploy.env
 .env

@@ -1944,7 +1944,7 @@ console.log('\nscatter')
   const forestRocks = build(forest)
   const byBed = Object.fromEntries(forestRocks.stats.beds.map((b) => [b.name, b]))
   check(forestRocks.beds.map((b) => b.cfg.name).join(' ') === 'boulders scree sunken giants hollow embedded shore',
-    'seven beds in the table, named rather than counted', forestRocks.beds.map((b) => b.cfg.name).join(', '))
+    'seven beds in the table without a BiomeQuery, named rather than counted', forestRocks.beds.map((b) => b.cfg.name).join(', '))
   // A BED'S `field` IS ITS SEED SLOT AND NEVER MOVES. `tileSeed` mixes it into
   // every tile of the bed's scatter, so renumbering one -- by deleting a bed and
   // letting the survivors take its number, say -- shifts every rock of that bed
@@ -1953,6 +1953,23 @@ console.log('\nscatter')
   // and a new bed takes the next unused one.
   check(forestRocks.beds.map((b) => b.cfg.field).join(' ') === '1 2 3 4 9 5 8',
     'and every bed keeps the field number it was seeded with', forestRocks.beds.map((b) => b.cfg.field).join(' '))
+  // THE CANYON'S CRAGS: a bed that exists only with the island's BiomeQuery, stands only where it says canyon, and adds instances to the four tier meshes rather than draws. A stub query puts canyon (class 4) on x > 0 and forest on the rest; the camera stands 300 m inside the canyon, so the bed's 600 m disc holds the border.
+  {
+    const stub = { half: 5000, at: (x, z, out) => { out.fill(0); out[x > 0 ? 4 : 1] = 1; return x > 0 ? 4 : 1 } }
+    const canyon = new Rocks(new THREE.Scene(), forest.field, forest.water, layers, texArray, { seed: 7, islandBiomes: stub })
+    canyon.place(300, 0)
+    const crags = canyon.beds.find((b) => b.cfg.name === 'crags')
+    check(crags !== undefined && canyon.beds.length === forestRocks.beds.length + 1, 'with a BiomeQuery the table gains the crags bed', canyon.beds.map((b) => b.cfg.name).join(', '))
+    check(canyon.meshes.meshes.length === forestRocks.meshes.meshes.length, 'and the crags add instances to the same tier meshes, no draw', `${canyon.meshes.meshes.length} meshes`)
+    const rocksOf = (bed) => [...bed.tiles.values()].flatMap((t) => Array.from({ length: t.n }, (_, k) => t.ids[k]))
+    const ids = rocksOf(crags)
+    check(ids.length > 0 && ids.every((id) => crags.instX[id] > 0), 'the crags stand only in the canyon', `${ids.length} rocks, ${ids.filter((id) => crags.instX[id] <= 0).length} outside`)
+    const near = (bed) => rocksOf(bed).filter((id) => (bed.instX[id] - 300) ** 2 + bed.instZ[id] ** 2 < 100 * 100).length
+    const boulders = canyon.beds.find((b) => b.cfg.name === 'boulders')
+    check(near(crags) >= 150 && near(crags) >= 3 * near(boulders), 'and are the dense stone there: 150+ within 100 m, over three times the boulders', `${near(crags)} crags, ${near(boulders)} boulders`)
+    const width = crags.shape.measured.width
+    check(ids.every((id) => crags.instScale[id] * width >= 3.99), 'every crag is at least 4 m across, tall enough to block the sight line', `smallest ${(Math.min(...ids.map((id) => crags.instScale[id])) * width).toFixed(2)} m`)
+  }
   check(
     new Set(forestRocks.meshes.meshes.map((m) => m.material)).size === 1,
     'one material across every bed and every tier mesh',

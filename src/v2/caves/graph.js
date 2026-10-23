@@ -33,6 +33,9 @@ const DROWN_H = 2.3
 const DROWN_ROOF = 1
 const DROWN_OUT = 1.15
 const DROWN_RISE = 0.6
+// A room holds water only if every neighbour stands SINK_RISE over it; a flooded one stands FLOOD metres deep over its nominal floor.
+const SINK_RISE = 0.3
+const FLOOD = [0.4, 1.6]
 // Odds a plain braid is choked by a rockfall.
 const CHOKE_ODDS = 0.4
 const drownedFloor = (A) => A.y - 0.25 - DROWN_ROOF - DROWN_H
@@ -161,8 +164,8 @@ export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
     }
     return false
   }
-  // Within 40 degrees (or acos `near`) of each other out of node i, toward j and toward e's other end.
-  const alongside = (e, i, j, near = 0.766) => {
+  // Within 50 degrees (or acos `near`) of each other out of node i, toward j and toward e's other end.
+  const alongside = (e, i, j, near = 0.643) => {
     if (e.a !== i && e.b !== i) return false
     const N = nodes[i], J = nodes[j], K = nodes[e.a === i ? e.b : e.a]
     if (K === J) return false
@@ -307,15 +310,20 @@ export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
       e.river = true
     }
   }
-  // A dish no deeper than a third of its node's radius: its wall then stays a climb out where the water is too shallow to float her up it.
+  // Water only in a room no passage leads down out of: a dish in its floor filled to under the rim, or flooded FLOOD over it. Its planned level is a wish; settleWaters holds it under where the rock would let it pour away. The dish also smooths the room's relief, whose hollows and overhangs would otherwise make low drowned crawls at its shore. A dish is no deeper than a third of its node's radius: its wall then stays a climb out where the water is too shallow to float her up it.
+  // Its own stream, so where the water goes never reshapes the passages laid after.
+  const wet = mulberry32(seed ^ 0x3a7e)
+  const wr = (a, b) => a + (b - a) * wet()
   for (const n of nodes) {
-    if (n.kind === 'chamber' && rand() < 0.22) n.dish = Math.min(rr(1.6, 3.6), 0.33 * Math.min(n.rx, n.rz))
-    if (n.pool) n.dish = Math.min(rr(3, 7) * rr(2, 4), 0.33 * Math.min(n.rx, n.rz))
-    if (n.dish > 0) pools.push({ node: n.i, x: n.x, z: n.z, level: n.y - 0.25, r: Math.min(n.rx, n.rz) * (n.kind === 'cavern' ? 0.62 : 0.66), depth: n.dish })
+    if (n.kind !== 'chamber' && (n.kind !== 'cavern' || n.great)) continue
+    if (edges.some((e) => (e.a === n.i || e.b === n.i) && (e.kind === 'sump' || (e.kind === 'drop' && e.a === n.i) || nodes[e.a === n.i ? e.b : e.a].y < n.y + SINK_RISE))) continue
+    n.dish = Math.min(n.pool ? wr(3, 7) * wr(2, 4) : wr(1.6, 3.6), 0.33 * Math.min(n.rx, n.rz))
+    const level = wet() < 0.5 ? n.y - 0.25 : n.y + wr(FLOOD[0], FLOOD[1])
+    pools.push({ node: n.i, x: n.x, z: n.z, level, r: Math.min(n.rx, n.rz) * (n.kind === 'cavern' ? 0.62 : 0.66), depth: n.dish + level - n.y })
   }
   // Drowned passages: now and then a deep pool's bowl opens under its surface onto a braid that swims out under the rim and climbs to a higher node, its floor walkable once it is out of the water.
   for (const A of nodes) {
-    if (!A.pool || A.dish < DROWN_DISH || degree[A.i] >= cap(A) || rand() > 0.5) continue
+    if (!A.pool || A.dish < DROWN_DISH || degree[A.i] >= cap(A) || wet() > 0.5) continue
     const yd = drownedFloor(A)
     for (const c of extra) {
       if (c.a !== A.i && c.b !== A.i) continue
@@ -329,10 +337,10 @@ export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
     }
   }
 
-  // Passages that would breach another's floor or a foreign node: a tree passage rerolls its bend, unwandering and unbellied after 8 tries; a braid is given up.
+  // Passages that would breach another's floor or a foreign node: a tree passage rerolls its bend, unwandering and unbellied after 8 tries and swung wider after 12; a braid is given up.
   const built = []
   for (const e of [...edges.filter((q) => q.tree), ...edges.filter((q) => !q.tree)]) {
-    for (let k = 0; k < 16 && (e.pts === null || clashes(e, built, nodes)); k++) e.pts = profile(e, nodes, rand, k >= 8)
+    for (let k = 0; k < 16 && (e.pts === null || clashes(e, built, nodes)); k++) e.pts = profile(e, nodes, rand, k >= 8, k >= 12)
     if (!e.tree && clashes(e, built, nodes)) { e.pts = null; continue }
     built.push(e)
   }
@@ -345,7 +353,7 @@ export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
       if (!n.great || degree[n.i] >= 2) break
       if ((c.a !== n.i && c.b !== n.i) || edges.some((q) => (q.a === c.a && q.b === c.b) || (q.a === c.b && q.b === c.a)) || !braid(c, 1, 0.94)) continue
       const e = edges[edges.length - 1]
-      for (let k = 0; k < 16 && (e.pts === null || clashes(e, built, nodes)); k++) e.pts = profile(e, nodes, rand, k >= 8)
+      for (let k = 0; k < 16 && (e.pts === null || clashes(e, built, nodes)); k++) e.pts = profile(e, nodes, rand, k >= 8, k >= 12)
       if (clashes(e, built, nodes)) { edges.pop(); degree[c.a]--; degree[c.b]-- } else built.push(e)
     }
   }
@@ -464,7 +472,7 @@ function lobesAndNooks(nodes, edges, rand) {
       const q = e.pts[Math.min(i + 1, e.pts.length - 1)], o = e.pts[Math.max(i - 1, 0)]
       const a = Math.atan2(q.z - o.z, q.x - o.x) + (rand() < 0.5 ? 1 : -1) * (Math.PI / 2 + rr(-0.4, 0.4))
       const c = crevice(nodes[i < e.pts.length / 2 ? e.a : e.b].region, p.x, p.z, p.y, a, rr(3, 6), Math.min(p.w, rr(0.6, 1)), Math.min(p.h, rr(1.6, 2.4)), rr(-0.2, 1), -1, e, p.w + 0.5)
-      if (c !== null) nooks.push(c)
+      if (c !== null) nooks.push({ ...c, edge: e.i })
     }
   }
   return { lobes, nooks }
@@ -513,16 +521,16 @@ function relieve(n, edges, nooks, lobes, pools, rand) {
     if (n.dish > 0 && rhoOf(n, { x, z }) < 0.7) P[c] = 0
     if (i === 0 || k === 0 || i === nx - 1 || k === nz - 1) P[c] = N[c] = 0
   }
-  // Level where a passage or nook crosses the rim band, and under a drop's whole line in.
+  // Level where a passage or nook crosses the rim band, and under a drop's whole line in. A great cavern's hollows also keep out from under a passage's whole line: its floor runs level to the centre, and over a hollow it is a ledge wherever the wall's octaves stand a pillar beside it.
   const lines = [...edges.filter((e) => e.a === n.i || e.b === n.i).map((e) => ({ pts: e.pts, drop: e.kind === 'drop' })), ...nooks.filter((o) => o.node === n.i).map((o) => ({ pts: o.pts, drop: false }))]
   for (const { pts, drop } of lines) for (const q of pts) {
-    const rho = rhoOf(n, q)
-    if (rho > 1.6 || (!drop && rho < (great ? 0.8 : 0.55))) continue
+    const rho = rhoOf(n, q), rim = drop || rho >= (great ? 0.8 : 0.55)
+    if (rho > 1.6 || (!rim && !great)) continue
     const reach = q.w + (drop ? 2.5 : 1)
     for (let k = Math.max(0, Math.floor((q.z - reach - z0) / cell)); k <= Math.min(nz - 1, Math.ceil((q.z + reach - z0) / cell)); k++) {
       for (let i = Math.max(0, Math.floor((q.x - reach - x0) / cell)); i <= Math.min(nx - 1, Math.ceil((q.x + reach - x0) / cell)); i++) {
         if (Math.hypot(x0 + i * cell - q.x, z0 + k * cell - q.z) > reach) continue
-        P[k * nx + i] = 0
+        if (rim) P[k * nx + i] = 0
         if (!drop) N[k * nx + i] = 0
       }
     }
@@ -628,8 +636,8 @@ export function reliefAt(n, x, z) {
   return (v[c] * (1 - fu) + v[c + 1] * fu) * (1 - fw) + (v[c + R.nx] * (1 - fu) + v[c + R.nx + 1] * fu) * fw
 }
 
-// Rock under this much between two passages stacked in one plan spot.
-const SILL = 2.6
+// Rock under this much between two passages stacked in one plan spot. The field eats about 3.5 m of it: the lower vault's octaves and roughness carve up, the upper floor's bump dips down.
+const SILL = 4
 
 /** Whether passage e's samples come within a wall of another built passage or a node it does not end at, with less than SILL of rock between them. */
 export function clashes(e, built, nodes) {
@@ -703,14 +711,14 @@ function grazes(n, A, B, pad) {
  * The passage as samples every SAMPLE metres from node a to node b: { x, z, y, w, h }, y the floor, w the half-width, h the height above it.
  * The plan line bends through a rolled midpoint; the floor is flat inside each node, a straight grade between, dipped for a sump and held at the lip for a drop.
  */
-function profile(e, nodes, rand, plain) {
+function profile(e, nodes, rand, plain, wide = false) {
   const rr = (a, b) => a + (b - a) * rand()
   const A = nodes[e.a], B = nodes[e.b]
   const dx = B.x - A.x, dz = B.z - A.z
   const d = Math.hypot(dx, dz)
   // The mouth's passage runs straight in, so the daylight at its end shows from the throat.
   const mouth = A.kind === 'mouth' || B.kind === 'mouth'
-  const bend = mouth ? 0 : (rand() - 0.5) * 0.5 * d
+  const bend = mouth ? 0 : (rand() - 0.5) * (wide ? 1.4 : 0.5) * d
   const mx = (A.x + B.x) / 2 - (dz / d) * bend, mz = (A.z + B.z) / 2 + (dx / d) * bend
   const n = Math.max(3, Math.ceil(d / SAMPLE))
   const yB = e.kind === 'drop' ? B.y + e.drop : B.y

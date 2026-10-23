@@ -14,13 +14,13 @@
 
 ## Deliverables, in order
 
-Deliverables 1, 2 and 4 are in, headless, for every biome and the caverns: [habitats.md](../wildlife/habitats.md) (`src/pocket/habitat.js`) and [spawn.md](../wildlife/spawn.md) (`src/pocket/spawn.js`), gated by `check-wild-creatures` (not yet in `npm run check-pocket`). The proposals awaiting the creatures stream are listed in habitats.md. Deliverables 3, 5 in engine, and 6 wait on the roster's puppets shipping to `public/creatures/`.
+Deliverables 1, 2 and 4 are in, headless, for every biome and the caverns: [habitats.md](../wildlife/habitats.md) (`src/pocket/habitat.js`) and [spawn.md](../wildlife/spawn.md) (`src/pocket/spawn.js`), gated by `check-wild-creatures`, which is in `npm run check-pocket`. The proposals awaiting the creatures stream are listed in habitats.md. Deliverables 3 and 5 are in engine for the whole roster at once, a single batched draw ([renderer.md](../wildlife/renderer.md)); 6 is open. Today's red gate line is `every family is reachable somewhere: Skimmerstrider`: its still-water cells in the swamp all lie offshore, so it waits on the swamp stream's inland pools.
 
 1. **Habitat table** (`design/pocket/wildlife/habitats.md`, data in `habitat.js`): per family, its biomes, its ground within them (clearings, streams, snags, cliffs, black water, under the forest floor), group size, active hours, and how it reacts to the player, drawn from the roster's Life column. Forest first. The roster stays the creatures stream's; send it what's missing rather than editing it.
 2. **The spawn rule, headless:** what stands at a point at a given hour, as a pure function of seed, position and time, from habitat × danger. Gate it on the island: every family reachable somewhere; hatchlings present in every biome; mean level rising away from roads and with biome tier; nothing in the sea or a village.
-3. **The forest in engine:** the forest families that already have puppets, streamed in around the player as baked-puppet instances, one draw per species and tier. Wandering, grazing, fleeing and pack movement are this stream's; noticing the player hands off to `encounter.js`. Measure the draw and frame cost against the budget before adding biomes.
+3. **The roster in engine** (built): every family streamed in around the player from one BatchedMesh of pose-texture-skinned instances, one draw call. Wandering, resting, fleeing and hunting are this stream's (`src/pocket/wild-world.js`); noticing the player and the encounter event are too, with `encounter.js` holding the sense radii and the half circle. Still to measure on device: the frame cost on Quest, and `WEBGL_multi_draw` there (renderer.md, "Budget").
 4. **Egg sites** where the roster's Egg column says (a high windy snag, warm mud, a hollow tree), with the parents near them (systems/eggs.md).
-5. **The other biomes** as their puppets ship, then the caverns.
+5. **The other biomes**, built with 3; the caverns stream the same way (cave groups are laid by `spawn.js`).
 6. **Retire the old wildlife** on the island: the stag, fox and hare stay on the old map only.
 
 ## Done when
@@ -34,5 +34,5 @@ On the island, a walk from a forest road into deep forest meets the hatchlings f
 
 ## Open questions
 
-- How many creatures stand within sight at once, and at what distance one becomes an impostor card or vanishes.
+- Whether a far impostor card is needed: creatures vanish past 210 m today (renderer.md).
 - Whether wild creatures persist. The spawn rule's answer is per day: a group holds its cell all day and is rolled fresh tomorrow (spawn.md); what a fight or a taming changes mid-day is for encounter.js to keep.

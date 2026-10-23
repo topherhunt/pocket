@@ -72,19 +72,19 @@ void main() {
   gl_FragColor = vec4(col, ring * mix(0.45, 0.9, filled) * uOpacity);
 }`
 
-function overlay(mesh, order) {
+export function overlay(mesh, order) {
   mesh.renderOrder = order
   mesh.frustumCulled = false
   mesh.visible = false
   return mesh
 }
 
-function setFace(g, face) {
+export function setFace(g, face) {
   g.font = face.font
   g.letterSpacing = face.tracking
 }
 
-function textPlane(w, h, px) {
+export function textPlane(w, h, px) {
   const canvas = document.createElement('canvas')
   canvas.width = px
   canvas.height = Math.round((px * h) / w)

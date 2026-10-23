@@ -13,6 +13,11 @@ export const BLEND = { ringsM: [100, 200], per: 8 }
 // safe threads, full at `wildM` from the nearest; underground adds `caveSteps`, plus up to `deepSteps` by `deep`.
 export const DANGER = { wildM: 300, wildSteps: 1, caveSteps: 1, deepSteps: 1, top: 5 }
 
+// A gate is a road passage on a biome border: where the blended tier is within `bandTier` of a half-integer (the middle of
+// a forest-swamp, swamp-jungle or jungle-snow ramp) and the road is within `roadM`, the road's safety discount is void and
+// danger gains `steps`. It fades out within `townClearM` of any village, so no settlement's own approaches are gated.
+export const GATE = { steps: 1.5, bandTier: [0.12, 0.35], roadM: [50, 160], townClearM: [40, 300] }
+
 // Per cent of encounters by tier at each danger in `at`, read linearly between. Every tier is in by 0.2, the forest's
 // most remote ground, so each biome's surface holds them all; hatchlings never drop out.
 export const MIX = {
@@ -58,6 +63,16 @@ export class TierField {
 }
 
 /**
+ * How much of a gate holds a surface point, 0..1: the band across the border times nearness to a road times distance from
+ * villages. Derived from what dangerAt already has, so every caller that asks it for danger gets the gates.
+ */
+export function gateAt({ tier, roadM, townM }) {
+  const off = Math.abs((tier % 1) - 0.5) // 0 in the middle of a border ramp, 0.5 at a biome's heart
+  const band = tier < 1.5 || tier > 3.5 ? 0 : 1 - smoothstep(GATE.bandTier[0], GATE.bandTier[1], off)
+  return band * (1 - smoothstep(GATE.roadM[0], GATE.roadM[1], roadM)) * smoothstep(GATE.townClearM[0], GATE.townClearM[1], Math.max(0, townM))
+}
+
+/**
  * The danger 0..1 at a point, from its biome `tier` (1..4, blended by TierField). On the surface pass `{ tier, coastM,
  * roadM, townM }`: metres to the coast (positive inland), the nearest road and the nearest village's edge. Underground
  * pass `{ tier, cave: true, deep }`, with `deep` from CavernQuery.
@@ -70,9 +85,11 @@ export function dangerAt(p) {
     steps += DANGER.caveSteps + DANGER.deepSteps * p.deep
   } else {
     for (const k of ['coastM', 'roadM', 'townM']) if (!Number.isFinite(p[k])) throw new Error(`dangerAt: ${k} is ${p[k]}`)
-    steps += DANGER.wildSteps * smoothstep(0, DANGER.wildM, Math.min(p.coastM, p.roadM, Math.max(0, p.townM)))
+    const gate = gateAt(p)
+    const safeM = Math.max(Math.min(p.coastM, p.roadM, Math.max(0, p.townM)), gate * DANGER.wildM)
+    steps += DANGER.wildSteps * smoothstep(0, DANGER.wildM, safeM) + GATE.steps * gate
   }
-  return steps / DANGER.top
+  return Math.min(1, steps / DANGER.top)
 }
 
 /** Each tier's share of encounters at `danger`, summing to 1. */
@@ -133,4 +150,36 @@ export function safeThreads({ roads, towns }) {
     },
     townM: (x, z) => Math.min(DANGER.wildM, ...towns.map((t) => Math.max(0, Math.hypot(t.x - x, t.z - z) - t.radius))),
   }
+}
+
+/**
+ * The gates on a road network, as `[{ x, z, tier, from, to, points }]` sorted by `from` then distance from `origin`: road
+ * points that `gateAt` holds at least half, joined into one gate when within `GATE_JOIN_M` of each other. `tier(x, z)` is
+ * the TierField; `from` and `to` are the biome tiers either side of the border. For gates, not for danger, which asks gateAt.
+ */
+export const GATE_JOIN_M = 150
+export function findGates({ roads, towns, tier, origin }) {
+  const { townM } = safeThreads({ roads: [], towns })
+  const hits = []
+  for (const [x, , z] of roads) {
+    const t = tier(x, z)
+    if (gateAt({ tier: t, roadM: 0, townM: townM(x, z) }) >= 0.5) hits.push({ x, z, t })
+  }
+  const gates = []
+  const seen = new Set()
+  for (let i = 0; i < hits.length; i++) {
+    if (seen.has(i)) continue
+    const group = [], queue = [i]
+    seen.add(i)
+    while (queue.length) {
+      const a = hits[queue.pop()]
+      group.push(a)
+      for (let j = 0; j < hits.length; j++) if (!seen.has(j) && Math.hypot(hits[j].x - a.x, hits[j].z - a.z) <= GATE_JOIN_M) { seen.add(j); queue.push(j) }
+    }
+    const x = group.reduce((s, h) => s + h.x, 0) / group.length, z = group.reduce((s, h) => s + h.z, 0) / group.length
+    const t = group.reduce((s, h) => s + h.t, 0) / group.length
+    gates.push({ x, z, tier: t, from: Math.floor(t), to: Math.floor(t) + 1, points: group.length })
+  }
+  const d = (g) => Math.hypot(g.x - origin.x, g.z - origin.z)
+  return gates.sort((a, b) => a.from - b.from || d(a) - d(b))
 }

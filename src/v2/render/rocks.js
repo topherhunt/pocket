@@ -15,6 +15,7 @@ import { ROCK_TILE_MEAN } from '../../textures.js'
 import { taken, TOLERANCE_M } from '../taken.js'
 import { BiomeField } from '../layers/biome.js'
 import { forestKeepAt } from '../layers/forest.js'
+import { BIOMES } from '../../v3/biomes.js'
 
 // ---------------------------------------------------------------------------
 // The stone on the /v2 route: boulders through the wood and across the
@@ -774,6 +775,36 @@ const BEDS = [
     // No rock inside another rock, and cheap: 17 candidates a tile.
     minGap: 0.5,
   },
+  {
+    // THE CANYON'S MAZE (design/pocket/flora/scatter.md, "Canyon rocks"): tall stone about one every 10 m that
+    // closes the sight lines, standing in for the foliage the canyon does not have. It places only where the
+    // island's biome query says canyon (`biome`), thinned by that class's blend share, and the Rocks leaves it out
+    // when it has no query. The same boulder mesh on the same four tier meshes: more instances, no draw.
+    name: 'crags',
+    field: 11,
+    biome: 'canyon',
+    density: 0.012,
+    envDensity: { river: 0.5, forest: 1, cliff: 1, peak: 1 },
+    fullRadius: 95,
+    radius: 600,
+    tile: 28,
+    siteFrac: 0.6,
+    minElev: 0,
+    maxSlopeDeg: 48,
+    allowSubmerged: false,
+    tilt: 0.7,
+    sinkVary: true,
+    anchor: true,
+    blocks: true,
+    sizeByEnv: {
+      river: [4.0, 10.0],
+      forest: [4.0, 10.0],
+      cliff: [4.0, 10.0],
+      peak: [4.0, 10.0],
+    },
+    sizeBias: 1.5,
+    minGap: 1.5,
+  },
 ]
 
 // Where the four environments cut. All read off the same field sample the
@@ -782,6 +813,9 @@ const BEDS = [
 // A rock this far out of the water still belongs to the river: the tint palette
 // is chosen off the environment, and a hard edge at the waterline would put a
 // lichen boulder half in the stream.
+// The least blend share of its class at which a `biome` bed places a rock.
+const BIOME_BED_MIN_SHARE = 0.05
+
 const SHORE_RISE = 1.6
 
 // Metres either side of a SHORE (WaterSurfaces.shoreDistAt) inside which a
@@ -1371,8 +1405,17 @@ function blockHull(shape) {
  * shared meshes.
  */
 class RockBed {
-  constructor(field, water, layers, bank, cfg, { seed, ground, biome = null, bounds = null, keepOut = null }) {
+  constructor(field, water, layers, bank, cfg, { seed, ground, biome = null, islandBiomes = null, bounds = null, keepOut = null, pins = [] }) {
     this.field = field
+    // A `biome` bed places only inside that BIOMES class: the island's BiomeQuery, the class index and its blend share scratch.
+    this.biomeClass = -1
+    if (cfg.biome !== undefined) {
+      this.biomeClass = BIOMES.findIndex((b) => b.id === cfg.biome)
+      if (this.biomeClass < 0) throw new Error(`RockBed ${cfg.name}: no biome class ${cfg.biome}`)
+      if (!islandBiomes) throw new Error(`RockBed ${cfg.name}: a biome bed needs the island's BiomeQuery`)
+    }
+    this.islandBiomes = islandBiomes
+    this._biomeShare = new Float32Array(BIOMES.length)
     this.keepOut = keepOut
     this.water = water
     this.layers = layers
@@ -1394,6 +1437,13 @@ class RockBed {
     this.biome = biome
     this._deepN = this.deep > 0 ? Math.round(tile / DEEP.step) + 1 : 0
     this._deepDist = this.deep > 0 ? new Float32Array(this._deepN * this._deepN) : null
+    // A `deep` bed's pinned candidates by tile: a hidden people's glade (layers/settlements.js) seats its boulder at its site's centre, wood or not.
+    this._pins = new Map()
+    for (const [x, z] of pins) {
+      const k = Math.floor(x / tile) * 0x10000 + Math.floor(z / tile)
+      if (this.deep === 0 || this._pins.has(k)) throw new Error(`RockBed ${cfg.name}: pin ${x.toFixed(1)}, ${z.toFixed(1)} needs a \`deep\` bed and one pin per tile`)
+      this._pins.set(k, { x, z })
+    }
     // A `stand` bed takes the quarter turn that puts the shape's longest
     // measured axis upright, a `lie` bed the one that puts its middle axis
     // up -- the longest level, the shape on its narrowest side, so the flat
@@ -2269,9 +2319,11 @@ class RockBed {
    * every cell its distance to the nearest open cell; ground past the tile's
    * edge is unscanned and counts as wood, so a wood that runs out of the tile
    * is measured only to the open ground inside it. The site is an inset cell
-   * `deep` in, rolled off the tile and DEEP.roll.
+   * `deep` in, rolled off the tile and DEEP.roll. A tile with a pin returns it unscanned.
    */
   _deepSite(tx, tz) {
+    const pin = this._pins.get(tx * 0x10000 + tz)
+    if (pin !== undefined) return pin
     const n = this._deepN
     const dist = this._deepDist
     const tile = this.tile
@@ -3130,6 +3182,15 @@ class RockBed {
    */
   _pureSite(x, z, envRoll, tx, tz, count) {
     const cfg = this.cfg
+    // A biome bed's own class first: a table read, and it refuses all the ground outside the class. The query ends at the island's box.
+    let biomeShare = 1
+    if (this.biomeClass >= 0) {
+      const q = this.islandBiomes
+      if (Math.abs(x) > q.half || Math.abs(z) > q.half) return 'biome'
+      q.at(x, z, this._biomeShare)
+      biomeShare = this._biomeShare[this.biomeClass]
+      if (biomeShare < BIOME_BED_MIN_SHARE) return 'biome'
+    }
     // THE PILE FIELD FIRST: four hashes against a `scatterAt` at ~960 ns, so the ground between one drift and the next is refused for free. Scree rejects on it (`clumpFloor`); the boulders bed only runs denser at a foot by it (`footDense`).
     const clump = cfg.clumpFloor > 0 || this.footDense ? this._clump(x, z) : 0
     if (cfg.clumpFloor > 0 && clump < cfg.clumpFloor) return 'clump'
@@ -3164,11 +3225,14 @@ class RockBed {
       if (d >= this.shoreOnly) return 'shore'
       if (d > this.shoreCore) dens *= smoothstep(this.shoreOnly, this.shoreCore, d)
     }
-    if (envRoll >= dens) return 'env'
+    // A biome bed thins across the border by the class's share, so the maze fades out rather than stopping at a line.
+    if (envRoll >= dens * biomeShare) return 'env'
     // BOTH WAYS, because `river` is not `underwater`: `_envAt` calls anything within SHORE_RISE of the surface river, and a sunken boulder on dry shingle is just a boulder. A bed that neither refuses water nor demands it never looks.
     if (!cfg.allowSubmerged || cfg.submergedOnly) {
       if (this.water.isSubmerged(x, z, h) !== Boolean(cfg.submergedOnly)) return 'water'
     }
+    // The swamp's still pools hold no rocks, whatever the bed allows: a v2 field has no relief.
+    if (this.field.detail?.relief?.waterAt(x, z, h) != null) return 'water'
     const ps = this._ps
     ps.h = h
     ps.tan = tan
@@ -4614,8 +4678,10 @@ export class Rocks {
    * @param opts.ground   TerrainV2, or null for headless probes. See Trees.
    * @param opts.bank     buildRockBank()'s answer when the caller built it already (a room's shell shares it); built here otherwise.
    * @param opts.keepOut  (x, z, r) => whether a rock of radius r there would stand in something (the towns' buildings), or null.
+   * @param opts.pins     [x, z] points the hollow bed seats its boulders at, one per 300 m tile (a hidden people's glades).
+   * @param opts.islandBiomes  The island's BiomeQuery; the beds with a `biome` (the canyon's crags) exist only when it is given.
    */
-  constructor(scene, field, water, layers, textureArray, { seed = 1, ground = null, hollows = true, bank = null, bounds = null, keepOut = null } = {}) {
+  constructor(scene, field, water, layers, textureArray, { seed = 1, ground = null, hollows = true, bank = null, bounds = null, keepOut = null, islandBiomes = null, pins = [] } = {}) {
     if (!field || typeof field.scatterAt !== 'function') throw new Error('Rocks: needs a V2Height with scatterAt')
     if (!water || typeof water.levelAt !== 'function' || typeof water.shoreDistAt !== 'function') {
       throw new Error('Rocks: needs WaterSurfaces with levelAt and shoreDistAt')
@@ -4660,7 +4726,7 @@ export class Rocks {
     })
 
     // A room (DESIGN.md §30) has no hollow bed: no village inside a village.
-    const beds = hollows ? BEDS : BEDS.filter((cfg) => !cfg.hollow)
+    const beds = BEDS.filter((cfg) => (hollows || !cfg.hollow) && (islandBiomes !== null || cfg.biome === undefined))
     // The world's own biome field, for the hollow bed's cover and the labyrinths. A room has neither: its forest is its own (main.js villageBiome).
     const biome = hollows ? new BiomeField({ seed, ground: field }) : null
     // Every other bed keeps clear of the entrance boulders' ground: see HOLLOW_CLEAR_M.
@@ -4674,7 +4740,7 @@ export class Rocks {
       return (x, z, r) => labyrinths.reaches(x, z, r) || (own !== null && own(x, z, r))
     }
     this.field = field
-    this.beds = beds.map(cfg => new RockBed(field, water, layers, bank, cfg, { seed, ground, biome, bounds, keepOut: guard(cfg) }))
+    this.beds = beds.map(cfg => new RockBed(field, water, layers, bank, cfg, { seed, ground, biome, islandBiomes, bounds, keepOut: guard(cfg), pins: cfg.hollow ? pins : [] }))
     hollow = hollows ? this.beds.find((b) => b.cfg.hollow) : null
     this._hollowCol = new Float64Array(SPAN_STRIDE)
 

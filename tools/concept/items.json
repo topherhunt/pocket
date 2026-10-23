@@ -1,0 +1,463 @@
+{
+  "style": "A single hand-painted fantasy inventory item icon, painterly and realistic in true muted natural colour. The one object is centred, seen slightly from above, and fills most of a square frame, with soft even light and a clean neutral dark slate background. One closed solid object, no text, nothing else in frame.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image-klein",
+  "images": [
+    {
+      "id": "coin",
+      "prompt": "Coin: a small round copper coin stamped with a ship and a wave."
+    },
+    {
+      "id": "flint",
+      "prompt": "Flint: a grey knapped flint flake with a sharp edge."
+    },
+    {
+      "id": "bog-iron",
+      "prompt": "Bog iron: a rust-brown lumpy nodule of bog iron."
+    },
+    {
+      "id": "lodestone",
+      "prompt": "Lodestone: a dark grey lodestone with a bright iron filing clinging to one end."
+    },
+    {
+      "id": "rimesilver",
+      "prompt": "Rimesilver: a lump of pale blue-white silver rimed with frost."
+    },
+    {
+      "id": "firestone",
+      "prompt": "Firestone: a dull red stone with a faint orange glow in its cracks."
+    },
+    {
+      "id": "jade",
+      "prompt": "Jade: a polished green jade cabochon."
+    },
+    {
+      "id": "ruby",
+      "prompt": "Ruby: a rough deep red ruby."
+    },
+    {
+      "id": "sapphire",
+      "prompt": "Sapphire: a rough deep blue sapphire."
+    },
+    {
+      "id": "diamond",
+      "prompt": "Diamond: a rough clear diamond with a bright facet."
+    },
+    {
+      "id": "shiny-trinket",
+      "prompt": "Shiny trinket: a small bright brass button threaded on a bit of cord."
+    },
+    {
+      "id": "frostbell-posy",
+      "prompt": "Frostbell posy: a small posy of pale blue frostbells tied with grass."
+    },
+    {
+      "id": "rope",
+      "prompt": "Rope: a coiled length of tarred rope."
+    },
+    {
+      "id": "food",
+      "prompt": "Ship ration: a wrapped slab of hard biscuit and salt meat."
+    },
+    {
+      "id": "lantern-oil",
+      "prompt": "Lantern oil: a corked glass jar of amber oil."
+    },
+    {
+      "id": "flint-and-steel",
+      "prompt": "Flint and steel: a steel striker and a flint in a leather wrap."
+    },
+    {
+      "id": "pickaxe",
+      "prompt": "Pickaxe: a pickaxe with a worn iron head and an ash handle."
+    },
+    {
+      "id": "climbing-picks",
+      "prompt": "Climbing picks: a pair of short hooked iron climbing picks on leather loops."
+    },
+    {
+      "id": "backpack",
+      "prompt": "Backpack: a patched canvas and leather backpack."
+    },
+    {
+      "id": "glowstone",
+      "prompt": "Glowstone: a rough red stone in a small glass cage lit from within with soft blue-green light."
+    },
+    {
+      "id": "flare-gun",
+      "prompt": "Flare gun: a short brass pistol with a wide barrel and a wooden grip."
+    },
+    {
+      "id": "flare-charge-pack",
+      "prompt": "Flare charge pack: a leather sleeve holding ten pitch-sealed flare cartridges."
+    },
+    {
+      "id": "seeker-needle",
+      "prompt": "Seeker needle: a thin dark needle hanging from a green vine thread."
+    },
+    {
+      "id": "field-alembic",
+      "prompt": "Field alembic: a small folding tin still with three glass flasks."
+    },
+    {
+      "id": "flask",
+      "prompt": "Flask: a small stoppered glass flask."
+    },
+    {
+      "id": "wayward-sigil",
+      "prompt": "Wayward sigil: a worn stamped lead disc with an unfamiliar mark."
+    },
+    {
+      "id": "smoked-jerky",
+      "prompt": "Smoked jerky: a bundle of dark smoked meat strips tied with twine."
+    },
+    {
+      "id": "salt-lick",
+      "prompt": "Salt lick: a pressed grey salt block with a hole for a cord."
+    },
+    {
+      "id": "seed-cake",
+      "prompt": "Seed cake: a round flat cake studded with seeds."
+    },
+    {
+      "id": "grub-string",
+      "prompt": "Grub string: a string of dried plump grubs."
+    },
+    {
+      "id": "honey-wafer",
+      "prompt": "Honey wafer: a golden honeycomb wafer."
+    },
+    {
+      "id": "smoked-smelt",
+      "prompt": "Smoked smelt: three small smoked silver fish on a skewer."
+    },
+    {
+      "id": "leaf-mould-cake",
+      "prompt": "Leaf mould cake: a dark damp cake of pressed leaf mould with pale spores."
+    },
+    {
+      "id": "mineral-grit",
+      "prompt": "Mineral grit: a small cloth bag of coarse glittering grit."
+    },
+    {
+      "id": "curry-comb",
+      "prompt": "Curry comb: a wooden-backed curry comb with iron teeth."
+    },
+    {
+      "id": "trail-salve",
+      "prompt": "Trail salve: a small tin of green salve."
+    },
+    {
+      "id": "egg",
+      "prompt": "Egg: a spotted ovoid egg held in a hand."
+    },
+    {
+      "id": "egg-cradle",
+      "prompt": "Egg cradle: a woven reed cradle lined with grey wool."
+    },
+    {
+      "id": "hearth-brick",
+      "prompt": "Hearth brick: a smooth fired clay brick with a carved spiral."
+    },
+    {
+      "id": "keepers-seal",
+      "prompt": "Keeper's seal: a red wax seal on a loop of thread."
+    },
+    {
+      "id": "egg-glass",
+      "prompt": "Egg glass: a round ground glass lens in a horn ring on a stick."
+    },
+    {
+      "id": "empty-pocket",
+      "prompt": "Empty pocket: a stitched grey leather ring, hollow and unmarked."
+    },
+    {
+      "id": "sealed-pocket",
+      "prompt": "Sealed pocket: a stitched grey leather ring sealed shut with red wax."
+    },
+    {
+      "id": "builder-relic",
+      "prompt": "Builder relic: a smooth black carved relic with inlaid silver lines."
+    },
+    {
+      "id": "potion-lesser",
+      "prompt": "Lesser potion: a stoppered flask of pale green liquid."
+    },
+    {
+      "id": "potion",
+      "prompt": "Potion: a stoppered flask of clear green liquid."
+    },
+    {
+      "id": "potion-greater",
+      "prompt": "Greater potion: a stoppered flask of deep emerald liquid with a green sparkle."
+    },
+    {
+      "id": "stamina-tonic",
+      "prompt": "Stamina tonic: a stoppered flask of amber liquid."
+    },
+    {
+      "id": "rouse-tonic",
+      "prompt": "Rouse tonic: a stoppered flask of orange liquid."
+    },
+    {
+      "id": "hearthwake-elixir",
+      "prompt": "Hearthwake elixir: a stoppered flask of glowing red-gold liquid."
+    },
+    {
+      "id": "eyebright-wash",
+      "prompt": "Eyebright wash: a stoppered flask of clear pale blue liquid."
+    },
+    {
+      "id": "sapsolve",
+      "prompt": "Sapsolve: a stoppered flask of cloudy green liquid."
+    },
+    {
+      "id": "ward-fire",
+      "prompt": "Fire ward: a stoppered flask of red-coloured liquid."
+    },
+    {
+      "id": "ward-water",
+      "prompt": "Water ward: a stoppered flask of blue-coloured liquid."
+    },
+    {
+      "id": "ward-flora",
+      "prompt": "Flora ward: a stoppered flask of green-coloured liquid."
+    },
+    {
+      "id": "ward-stone",
+      "prompt": "Stone ward: a stoppered flask of grey-coloured liquid."
+    },
+    {
+      "id": "ward-wind",
+      "prompt": "Wind ward: a stoppered flask of white-coloured liquid."
+    },
+    {
+      "id": "ward-frost",
+      "prompt": "Frost ward: a stoppered flask of pale blue-coloured liquid."
+    },
+    {
+      "id": "ward-venom",
+      "prompt": "Venom ward: a stoppered flask of purple-coloured liquid."
+    },
+    {
+      "id": "ward-gloom",
+      "prompt": "Gloom ward: a stoppered flask of black-coloured liquid."
+    },
+    {
+      "id": "ward-sinew",
+      "prompt": "Sinew ward: a stoppered flask of brown-coloured liquid."
+    },
+    {
+      "id": "warming-draught",
+      "prompt": "Warming draught: a stoppered flask of warm orange liquid."
+    },
+    {
+      "id": "cooling-draught",
+      "prompt": "Cooling draught: a stoppered flask of pale blue-green liquid."
+    },
+    {
+      "id": "gill-draught",
+      "prompt": "Gill draught: a stoppered flask of murky teal liquid."
+    },
+    {
+      "id": "night-sight-drops",
+      "prompt": "Night-sight drops: a small dropper bottle of pale yellow liquid."
+    },
+    {
+      "id": "ironbark-tonic",
+      "prompt": "Ironbark tonic: a stoppered flask of dark brown liquid."
+    },
+    {
+      "id": "antivenom",
+      "prompt": "Antivenom: a stoppered flask of pale violet liquid."
+    },
+    {
+      "id": "hush-incense",
+      "prompt": "Hush-incense: a dried honeyed herb cone on a clay dish."
+    },
+    {
+      "id": "calming-draught",
+      "prompt": "Calming draught: a stoppered flask of creamy white liquid."
+    },
+    {
+      "id": "sleep-powder",
+      "prompt": "Sleep powder: a twist of green leaf holding fine grey powder."
+    },
+    {
+      "id": "moonbell",
+      "prompt": "Moonbell: a cluster of pale blue bell-shaped flowers on a curved stem, faintly glowing."
+    },
+    {
+      "id": "antler-bud",
+      "prompt": "Antler bud: a velvety branching bud like a small antler, green-gold and furred."
+    },
+    {
+      "id": "fern-heart",
+      "prompt": "Fern heart: a tightly coiled fern crozier, bright green."
+    },
+    {
+      "id": "pine-pitch",
+      "prompt": "Pine pitch: a glossy amber blob of hardened resin clinging to a flake of bark."
+    },
+    {
+      "id": "agaric-cap",
+      "prompt": "Agaric cap: a bright red mushroom cap dotted with white warts, whole with its stem."
+    },
+    {
+      "id": "ironroot",
+      "prompt": "Ironroot: a knotted dark root with grey mineral crust."
+    },
+    {
+      "id": "oak-gall",
+      "prompt": "Oak gall: a round hard brown gall with a pinhole, on a twig."
+    },
+    {
+      "id": "thistle-seed",
+      "prompt": "Thistle seed: a spiky purple thistle head going to white down."
+    },
+    {
+      "id": "pitcher-nectar",
+      "prompt": "Pitcher nectar: a green pitcher plant with a purple lip, dripping amber nectar."
+    },
+    {
+      "id": "mistpuff-spore",
+      "prompt": "Mistpuff spore: a grey puffball mushroom with a sealed cap of fine pale spore."
+    },
+    {
+      "id": "sedge-seed",
+      "prompt": "Sedge seed: a drooping head of brown sedge seeds on a wet green blade."
+    },
+    {
+      "id": "cattail-fluff",
+      "prompt": "Cattail fluff: a cattail spike bursting into soft grey fluff."
+    },
+    {
+      "id": "mangrove-moss",
+      "prompt": "Mangrove moss: a dripping mat of green moss on a bit of root."
+    },
+    {
+      "id": "drowned-splinter",
+      "prompt": "Drowned splinter: a black water-soaked splinter of wood, slick and cold."
+    },
+    {
+      "id": "snapjaw-tooth",
+      "prompt": "Snapjaw tooth: a curved green-white thorn like a small fang."
+    },
+    {
+      "id": "lanternfruit",
+      "prompt": "Lanternfruit: a round orange fruit glowing warmly from within."
+    },
+    {
+      "id": "fig-sap",
+      "prompt": "Fig sap: a curl of dried milky sap on grey fig bark."
+    },
+    {
+      "id": "orchid-nectar",
+      "prompt": "Orchid nectar: a magenta orchid bloom with a bead of clear nectar in its throat."
+    },
+    {
+      "id": "plunge-moss",
+      "prompt": "Plunge moss: a bubble-studded clump of silver-green moss."
+    },
+    {
+      "id": "wellbarrel-pulp",
+      "prompt": "Wellbarrel pulp: a split barrel cactus showing wet pale green flesh."
+    },
+    {
+      "id": "saltspire-crystal",
+      "prompt": "Saltspire crystal: a cluster of white salt crystals."
+    },
+    {
+      "id": "candelabra-resin",
+      "prompt": "Candelabra resin: a red-orange lump of hardened resin with a waxy shine."
+    },
+    {
+      "id": "date",
+      "prompt": "Date: a cluster of glossy brown dates."
+    },
+    {
+      "id": "dust-bloom",
+      "prompt": "Dust bloom: a papery yellow flower, dry and crumbling."
+    },
+    {
+      "id": "juniper-berry",
+      "prompt": "Juniper berry: a sprig of silver-blue juniper berries."
+    },
+    {
+      "id": "stonecup-rind",
+      "prompt": "Stonecup rind: a grey stone-hard cup-shaped plant holding a little water."
+    },
+    {
+      "id": "ladder-vine-fibre",
+      "prompt": "Ladder vine fibre: a twist of tough green-brown fibre cord."
+    },
+    {
+      "id": "aerie-down",
+      "prompt": "Aerie down: a tuft of soft grey-white down on a ledge of red rock."
+    },
+    {
+      "id": "red-clay",
+      "prompt": "Red clay: a lump of damp red clay with a thumbprint."
+    },
+    {
+      "id": "snowcandle-wool",
+      "prompt": "Snowcandle wool: a pale furred tuft glowing faintly blue-white."
+    },
+    {
+      "id": "frostbell",
+      "prompt": "Frostbell: a pale blue bell-shaped flower rimed with frost."
+    },
+    {
+      "id": "bristlecone-needle",
+      "prompt": "Bristlecone needle: a bundle of stiff dark needles with a pale resin tip."
+    },
+    {
+      "id": "glacier-lichen",
+      "prompt": "Glacier lichen: a grey-green leafy lichen on a pale rock fragment."
+    },
+    {
+      "id": "meltwater-ice",
+      "prompt": "Meltwater ice: a clear cloudy chunk of ice with a trapped bubble."
+    },
+    {
+      "id": "glowcap-gill",
+      "prompt": "Glowcap gill: a mushroom gill strip glowing blue-green."
+    },
+    {
+      "id": "pale-root",
+      "prompt": "Pale root: a long white root with fine rootlets."
+    },
+    {
+      "id": "rimecap",
+      "prompt": "Rimecap: a small pale mushroom cap crusted with frost crystals."
+    },
+    {
+      "id": "cave-moss",
+      "prompt": "Cave moss: a dripping green-black pad of moss on rock."
+    },
+    {
+      "id": "kelp-ribbon",
+      "prompt": "Kelp ribbon: a coil of wet brown kelp ribbon."
+    },
+    {
+      "id": "samphire",
+      "prompt": "Samphire: a handful of fleshy green samphire shoots."
+    },
+    {
+      "id": "sea-salt",
+      "prompt": "Sea salt: a heap of coarse grey sea salt."
+    },
+    {
+      "id": "tideglass",
+      "prompt": "Tideglass: a smooth frosted green glass pebble with a faint inner glow."
+    },
+    {
+      "id": "wreck-brass",
+      "prompt": "Wreck brass: a green-crusted brass fitting, a hinge and a rivet fused together."
+    },
+    {
+      "id": "nitre-crust",
+      "prompt": "Nitre crust: a white crusted flake of nitre on a piece of old masonry."
+    }
+  ]
+}

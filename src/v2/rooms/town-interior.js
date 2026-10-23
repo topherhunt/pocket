@@ -96,7 +96,7 @@ export function levelCeilingAt(room, level, x, z) {
 /** The room of level `level` holding (x, z), or null. */
 export const townRoomAt = (room, level, x, z) => room.rooms.find((r) => r.level === level && within(r.rect, x, z)) || null
 
-const SHOPS = ['potions', 'enchanter', 'inn']
+const SHOPS = ['potions', 'enchanter', 'inn', 'handler', 'trader']
 /** The shop a town building's inside rolls as: its trade if that keeps a counter, else null. */
 export const shopOf = (b) => (SHOPS.includes(b.trade) ? b.trade : null)
 /** Each shop's meshed counter (render/town-props.js 'bench-<id>'), its keeper's side at local -z like the hewn counter's: its half-extents and work-top height as loaded, which the renderer holds it to. */
@@ -104,10 +104,12 @@ export const BENCHES = {
   inn: { bench: 'inn-bar', hx: 1.5, hz: 0.46, top: 0.85 },
   potions: { bench: 'alchemist', hx: 1.0, hz: 0.5, top: 0.88 },
   enchanter: { bench: 'enchanter', hx: 0.9, hz: 0.44, top: 0.78 },
+  handler: { bench: null, hx: 0.8, hz: 0.3, top: 1.0 },
+  trader: { bench: null, hx: 0.9, hz: 0.3, top: 1.0 },
 }
 
 /**
- * The inside of the building planned as `plan`, house `index` of the world seeded `seed`, its household's `wealth` 0 (poorest) to 1, kept as a `shop` ('potions', 'enchanter', or 'inn' for an open taproom with a bar under rows of small bedrooms) or not (null), with a stair down to a `cellar` cave or not; with `probe`, only as far as that stair, unfurnished, its `cellar` null where none fits. Everything placed is in `items` for the renderer, `solids` (axis-aligned boxes) for the stone, `candles` for the flames and the light, `spots` for the residents, and `nav` for their routes.
+ * The inside of the building planned as `plan`, house `index` of the world seeded `seed`, its household's `wealth` 0 (poorest) to 1, kept as a `shop` ('potions', 'enchanter', 'handler', 'trader', or 'inn' for an open taproom with a bar under rows of small bedrooms) or not (null), with a stair down to a `cellar` cave or not; with `probe`, only as far as that stair, unfurnished, its `cellar` null where none fits. Everything placed is in `items` for the renderer, `solids` (axis-aligned boxes) for the stone, `candles` for the flames and the light, `spots` for the residents, and `nav` for their routes.
  */
 export function rollTownInterior({ seed, index, plan, wealth, shop = null, cellar = false, probe = false }) {
   if (!Number.isInteger(seed) || !Number.isInteger(index) || !plan || !Array.isArray(plan.masses)) throw new Error('rollTownInterior: needs an integer seed and index and a building plan')
@@ -511,7 +513,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
   }
   // A potion master whose doors fill the hall needs a room downstairs the counter may take, so a spare ground-floor bedroom becomes the workroom.
   const ground = rooms.filter((r) => r.level === 0 && r.kind === 'bedroom')
-  if ((shop === 'potions' || shop === 'enchanter') && ground.length > 1 && !rooms.some((r) => r.level === 0 && (r.kind === 'workroom' || r.kind === 'parlour'))) ground[ground.length - 1].kind = 'workroom'
+  if ((shop === 'potions' || shop === 'enchanter' || shop === 'handler' || shop === 'trader') && ground.length > 1 && !rooms.some((r) => r.level === 0 && (r.kind === 'workroom' || r.kind === 'parlour'))) ground[ground.length - 1].kind = 'workroom'
   hearth.room = kitchen.id
 
   const doorways = []
@@ -730,6 +732,8 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
     potions: ['potion', 'potion', 'potion', 'jar', 'potion'],
     inn: ['mug', 'mug', 'jug', 'mug', 'crock'],
     enchanter: ['books', 'scroll', 'jar', 'books', 'box'],
+    handler: ['jar', 'crock', 'box', 'jar'],
+    trader: ['box', 'crock', 'jar', 'box', 'books'],
   }
   const shelf = (rm, hx = range(0.45, 0.7), stock = rm.kind) => {
     for (const e of shuffle(edgesOf(rm))) {
@@ -1080,7 +1084,7 @@ export function rollTownInterior({ seed, index, plan, wealth, shop = null, cella
       })
       if (!ok) continue
       const y = rm.floor + top
-      const wares = { inn: ['mug', 'mug', 'jug'], potions: ['potion'], enchanter: ['scroll', 'inkpot', 'jar'] }[shop]
+      const wares = { inn: ['mug', 'mug', 'jug'], potions: ['potion'], enchanter: ['scroll', 'inkpot', 'jar'], handler: ['jar', 'box', 'jar'], trader: ['box', 'jar', 'crock'] }[shop]
       if (bench === null) for (let s = -hx + 0.12; s < hx - 0.1; s += range(0.11, 0.2)) { const p = pt(e, u + s, lane + hz + range(-0.1, 0.1)); const kind = pick(wares); thing(rm, kind, p.x, y, p.z, kind === 'scroll' ? { len: 0.22 } : {}) }
       shelf(rm, 0.7, shop)
       shelf(rm, 0.6, shop)

@@ -25,7 +25,7 @@ import { setPropClock } from '../material.js'
 import { Pines } from './pines.js'
 import { load, optionsFromUrl } from './store.js'
 import { MACRO, JITTER, TEXELS_PER_NODE } from './island.js'
-import { FineJitter } from './fine.js'
+import { islandDetail } from './swamp.js'
 import { TilePager } from './pager.js'
 import { TILE_M, TileStore } from './tiles.js'
 import { STEPS, CELL } from './generate.js'
@@ -149,7 +149,7 @@ function buildWorld() {
   const layers = Layers.deserialize(island.doc)
   // The rungs the image was too coarse to bake, evaluated per sample. Built from the shadowed amplitudes so a read-time rung's switch reaches it, and from the FINE cell -- see THE IMAGE ITSELF ARRIVES IN TWO PITCHES above.
   const fine = { seed: opts.seed, cell: island.fineCell, jitter: { ...JITTER, amps: tuneNow().jitter } }
-  height = new V2Height({ heightmap, layers, seed: opts.seed, relief: relief(), detail: new FineJitter(fine) })
+  height = new V2Height({ heightmap, layers, seed: opts.seed, relief: relief(), detail: islandDetail(fine, { data: island.height, classes: island.ground, n: island.n, world: WORLD_SIZE }) })
 
   bootSay('meshing')
   // `axis` is the shipped ground shader; this page judges the field, not the surface, so it draws what the game draws.

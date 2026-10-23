@@ -14,6 +14,16 @@ Danger is counted in tier steps and divided by 5, so 0 is a forest road and 1 th
 
 `dangerAt({ tier, coastM, roadM, townM })` on the surface, `dangerAt({ tier, cave: true, deep })` below, with `tier` from `TierField.at(x, z)`. `safeThreads({ roads, towns })` builds the road and village distances from the world plan; `scripts/lib/island-places.mjs` shows the wiring.
 
+## Gates
+
+A gate is a road passage on a biome border where the road gets no safety discount and danger runs a step or two above both regions (bible §2 Progression: some passages need hard fights). Derived, not recorded: `gateAt({ tier, roadM, townM })` is a 0..1 field read from what `dangerAt` already receives, so the wild-creature spawner picks gates up through its existing `dangerAt(site)` call and no signature changed.
+
+- **Where:** the blended tier within 0.12-0.35 of a half-integer (the middle of a forest-swamp, swamp-jungle or jungle-snow ramp, `GATE.bandTier`), within 50-160 m of a road (`GATE.roadM`), and more than 40-300 m from any village's edge (`GATE.townClearM`), so every village and the cove's first town keep clear approaches. Crossing a border on a road is the pass; roads that stay inside a biome are never gated.
+- **Effect:** the road, coast and village discount is void at full gate (the wild term reads its full 300 m), and danger gains `GATE.steps` (1.5) tiers. A gate at the forest-swamp border reads about 0.6 against 0.2 for swamp roads either side; at swamp-jungle about 0.8 against 0.4. Danger is capped at 1.
+- **Metering:** gates exist only on borders, so they sit further out as the tier rises. `findGates({ roads, towns, tier, origin })` lists them (road points held at least half, joined within 150 m). On the baked island: 7 forest-swamp gates (nearest 1268 m from the cove), 3 swamp-jungle (nearest 2416 m), none jungle-snow because the roads that reach the snow villages meet the border inside the village clearance.
+- **Not done:** gates do not seek narrow terrain (passes, bridges, gorge mouths); they follow the biome border. Height-aware placement would need the heightfield passed to danger.
+- `scripts/check-pocket-gates.mjs` holds all of this on the baked island.
+
 On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-0.86, the deepest under the jungle, since no cave mouth opens in the snow. The opening cove sits about 150 m from the jungle, which Topher accepts: the cove itself is forest at 0.14 or under, and the ground behind it climbs toward the jungle's danger within a few hundred metres.
 
 ## What turns up
@@ -43,7 +53,7 @@ Adopted for now (Topher, 2026-10-21; to revisit): XP stays linear but tells a le
 - **XP by worth:** beating a foe gives `XP.perWorth` (3) × its worth, the mean of its four stats with HP counted in stat units (`worth` in `src/pocket/sim/forest.js`). Stats are linear in level, so worth is too, and it carries the form's profile: a tanky form is worth more than a frail one at the same level. The next level still takes 8 × level.
 - **A tier term in the stats:** `TIER_STATS` scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.5, so a level-1 apex is half again as strong, and worth half again as much, as a level-1 hatchling. It is a sim placeholder; `statsAt` has no tier term until the creatures stream sets the stat curves.
 
-The sim's party picks each day's ground: the most dangerous place where 60% of what turns up is at least 2 levels under its top creature (`DAY.dareBelow`, `DAY.dareShare` in journey.js). Twenty tamers over 60 days, with being spent costing no Respect (finding 1 in [playtest-sim.md](playtest-sim.md) strands nearly every run otherwise), measured before adoption:
+The sim's party picks each day's ground: the most dangerous place where 60% of what turns up is at least 2 levels under its top creature (`DAY.dareBelow`, `DAY.dareShare` in journey.js). Twenty tamers over 60 days, measured before adoption:
 
 | Variant | Top level, day 60 | Danger on day 10 / 30 / 60 |
 |---|---|---|

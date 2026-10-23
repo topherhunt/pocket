@@ -3,6 +3,7 @@
 // scripts/check-pocket-combat.mjs holds it to the doc.
 
 import { matchup } from './elements.js'
+import { POTIONS } from './items/data.js'
 import { OBEY, OWN, START, WILD, bound, obeyChance, tameChance } from './respect.js'
 
 export const STAMINA = 100
@@ -26,12 +27,13 @@ export const PLAYER_SPREAD = 0.2
 export const BASIC = 40
 const MEAN_ROLL = (ROLL[0] + ROLL[1]) / 2
 export const HP_PER_STAT = 3
+export const LEVEL_BASE = 6 // a level-1 creature has this many stat units to a level-L one's LEVEL_BASE + L: early levels bite
 export const K = HP_PER_STAT / 6 / (BASIC * MEAN_ROLL)
 
-/** Placeholder stat curves until the roster has stats: every stat grows with level, scaled by the form's profile. */
+/** The level curve: every stat grows with level, scaled by the form's profile (stats.js holds the roster's). */
 export function statsAt(level, profile = { hp: 1, might: 1, guard: 1, speed: 1 }) {
   if (!(Number.isInteger(level) && level >= 1 && level <= 100)) throw new Error(`statsAt: level ${level}`)
-  const base = 10 + level
+  const base = LEVEL_BASE + level
   return {
     maxHp: Math.round(HP_PER_STAT * base * profile.hp),
     might: base * profile.might,
@@ -278,11 +280,26 @@ function swap(fight, c, a, say) {
 function item(fight, c, a, say) {
   const t = fight.creatures.get(a.target)
   if (!t || !t.out) return say({ type: 'item-missed', id: c.id })
-  if (a.item !== 'potion') throw new Error(`item: no item ${a.item}`)
-  t.hp = Math.min(t.maxHp, t.hp + Math.round(HEAL * 2 * t.maxHp))
-  if (t.side === 'wild') bump(fight, t.id, c.owner, WILD.gift)
-  else if (t.owner === c.owner) t.respect = bound(t.respect + OWN.heal)
+  const it = POTIONS.find((p) => p.id === a.item)
+  if (!it || !(it.use.where === 'fight' || it.use.where === 'both')) throw new Error(`item: no fight item ${a.item}`)
+  for (const e of it.use.effects) brew(fight, c, t, e)
   say({ type: 'item', id: c.id, target: t.id, item: a.item })
+}
+
+// The brewed effects of items/effects.js that act on a creature on the field.
+function brew(fight, c, t, e) {
+  if (e.k === 'heal') {
+    t.hp = Math.min(t.maxHp, t.hp + Math.round(e.frac * t.maxHp))
+    if (t.side === 'wild') bump(fight, t.id, c.owner, WILD.gift)
+    else if (t.owner === c.owner) t.respect = bound(t.respect + OWN.heal)
+  } else if (e.k === 'gift') {
+    if (t.side !== 'wild') throw new Error('item: a gift is for a wild creature')
+    bump(fight, t.id, c.owner, e.respect)
+  } else if (e.k === 'wildness') t.wildness = Math.max(0, t.wildness + e.delta)
+  else if (e.k === 'root') t.status.root = fight.round + 1
+  else if (e.k === 'cure') delete t.status[e.status]
+  else if (e.k === 'ward') t.ward = { element: e.element, until: fight.round + e.rounds, x: e.x }
+  else throw new Error(`item: ${e.k} is not an effect on the field`)
 }
 
 function act(fight, c, a, say) {
@@ -318,6 +335,7 @@ function act(fight, c, a, say) {
       let d = damage(c, t, move, { stance, spread: move.target === 'foes' ? SPREAD : 1, roll })
       if (t.status.mark) { d = Math.round(d * MARK_X); delete t.status.mark }
       if (t.status.shield) { d = Math.max(1, Math.round(d * SHIELD_X)); delete t.status.shield }
+      if (t.ward && t.ward.element === move.element && t.ward.until >= fight.round) d = Math.max(1, Math.round(d * t.ward.x))
       t.hp = Math.max(0, t.hp - d)
       say({ type: 'hit', id: c.id, move: move.name, target: t.id, damage: d, x: matchup(move.element, t.elements) })
     }

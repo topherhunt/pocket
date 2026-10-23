@@ -1,6 +1,6 @@
-# Netplay fights
+# Netplay
 
-Fights with more than one player: one player joining another's fight against wild creatures, two players fighting each other, and what everyone else sees. Builds on [combat.md](combat.md); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). The rules live in `src/pocket/netplay.js`, held to this doc by `scripts/check-pocket-netplay.mjs`. The wire rides the existing relay (`src/net.js`, `server/src/main.js`) and the creature-sync model (`_notes/creature-sync.md`).
+Two halves: everyone seeing the same world (Twin clients, last), and fights with more than one player: one player joining another's fight against wild creatures, two players fighting each other, and what everyone else sees. Builds on [combat.md](combat.md); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). The rules live in `src/pocket/netplay.js`, held to this doc by `scripts/check-pocket-netplay.mjs`; the shared world by `scripts/check-netplay-twins.mjs`. The wire rides the existing relay (`src/net.js`, `server/src/main.js`) and the creature-sync model (`_notes/creature-sync.md`).
 
 Status: joining decided with Topher, 2026-10-20; the rest are proposals.
 
@@ -54,3 +54,23 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 - **A dropped player** (no message for 10 s) has fled. If it's the host, the lowest remaining client id becomes the authority, as for two lurers (creature-sync §7).
 
 The relay doesn't carry fight messages yet: it needs `fight` (start, join and the round-end state, replace-only per fight) and `picks` (one per player per round), validated and expired like anchors. `server/src/main.js` is shared, so adding them is Topher's call.
+
+## Twin clients
+
+The promise: two players in one room see the same wild creatures (species, level, place, state), the same townsfolk, villagers, hobs, dragons and strider herds. Anything one client shows that the other doesn't, or shows differently, is a bug. Two harnesses hold it.
+
+- **Headless: `scripts/check-netplay-twins.mjs`** (in `check-pocket`; needs `npm run bake:v3`). Runs the wild roster (`WildWorld`) as several clients that differ in player position, frame rate (60, 30 and 17 fps), join time (ten minutes late, or across dusk or dawn) and whether they woke anything, and compares every creature both would draw: id, species, level, mode, clip and place to 5 cm. Also a static audit: each shared source may read `Math.random`, `Date.now` or `performance.now` only as many times as its row in the script's `LOCAL` table says, each row with the reason that roll is one client's own; a new use fails until it is argued there. The per-layer gates (`check-wildlife`, `check-snowmen`, `check-villagers`, `check-hobs`) already hold their closed-form twins to the bit on different frame rates and mid-chapter joins.
+- **Browser: `scripts/check-netplay-browser.mjs`** (by hand, about five minutes, memory hungry). Starts a private relay and Vite, launches two headless Chromes through `tmp/headless-chrome.mjs` on ports 9311 and 9312, boots page A, lets the room clock run twenty seconds, boots B (a late join), stands both players a few metres apart beside a creature of each subsystem, and diffs what each page's live `window.v2*` state holds within 24 m of both. A position may differ by 1 m plus the creature's speed times the gap between the two samples' room seconds; only differences present in every sample count. To cover a new subsystem, add a dump to `DUMPS` in `scripts/lib/netplay-dumps.mjs` (an expression returning rows of `{ key, kind, x, z, state }`, or null where it isn't booted) and a scenario to the list in the driver.
+
+What is local on purpose, and so what the harnesses do not compare: a dragon's eye roll and a strider's panic, shy, balk and shake rolls (the client that rolls owns the creature and announces it by anchor; a rival owner yields to the older `since`), a townsperson's greeting (aimed at the local head), and a wild creature's engagement (`off`, `mode`, `freeze`, `remove`).
+
+Found and fixed: `WildWorld` fixed whether a creature beds down when the creature was made, so a client that stayed through dusk kept a night creature up (or a day creature abed) that a client arriving later drew the other way, and one woken by a player's approach stayed up for good. It now follows the hour for every client (`rests`), and a calmed creature goes back to it.
+
+Found and fixed: a dragon's aggro anchor carried its phase as a string, which the relay's `validAnchor` rejects (every field after the eighth must be a number), so no peer ever saw a chase; the phase is now an index into `PHASES` (`dragons.js`), and `check-dragons` holds every anchor field from index 9 numeric.
+
+Open:
+
+- **A fight is invisible to the room.** The client in a fight holds the creatures (`freeze`) and later `remove`s the tamed or fainted; the others see them wander on, then see them still there. This needs the relay's `fight` messages above, or a lighter anchor for engaged and removed wild creatures; until then a second player near a fight sees a different world.
+- **A wild creature's alarm is local.** A noticed player turns the group on that client only; the peer sees it wander until the fight claims it.
+- **Two chases of one dragon.** A client steering its own chase ignores a peer's aggro anchor, so two players both quarry of one dragon each see it chase them at home; there is no older-`since` tiebreak as the striders have, and a rejoin anchor clears the peer's live chase unconditionally. The browser harness's dragon scenario passes only while one player is the quarry.
+- Hobs are documented as only roughly agreed; the harnesses have not found them near enough to a player in the overworld to test them.

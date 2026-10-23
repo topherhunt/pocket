@@ -459,6 +459,34 @@ function ramada(seed = 11) {
   }))
 }
 
+/** The trading post's sign: a crooked post with a crossarm, a hemp sack hung from it by a cord. */
+function signSack() {
+  const rand = mulberry32(11)
+  return seat([0, 1].map((t) => {
+    const m = new Mesh()
+    const sides = [8, 4][t]
+    tube(m, crooked(rand, v3(0, 0, 0), v3(0, 2.3, 0), 3, 0.012), radii(rand, 4, 0.07), SIDES[t], WOOD)
+    tube(m, crooked(rand, v3(-0.1, 2.12, 0), v3(1.0, 2.12, 0), 2, 0.01, [1]), radii(rand, 3, 0.05), SIDES[t], WOOD)
+    tube(m, [v3(0.85, 2.1, 0), v3(0.85, 1.82, 0)], [0.012, 0.012], 3, ROPE, { vSpan: 1, cap: false })
+    tube(m, [v3(0.85, 1.84, 0), v3(0.85, 1.7, 0), v3(0.85, 1.45, 0), v3(0.85, 1.2, 0), v3(0.85, 1.12, 0)], [0.03, 0.11, 0.2, 0.17, 0.02], sides, ROPE, { vSpan: 1 })
+    if (t === 0) lash(m, v3(0.85, 1.76, 0), v3(0, 1, 0), 0.06, 6)
+    return m.geometry()
+  }))
+}
+
+/** The inn's mailbox: a post with a square wooden box on top, its flag up. */
+function mailbox() {
+  const rand = mulberry32(13)
+  return seat([0, 1].map((t) => {
+    const m = new Mesh()
+    tube(m, crooked(rand, v3(0, 0, 0), v3(0, 1.0, 0), 2, 0.008), radii(rand, 3, 0.05), SIDES[t], WOOD)
+    tube(m, [v3(-0.3, 1.12, 0), v3(0.3, 1.12, 0)], [0.17, 0.17], 4, WOOD, { vSpan: 1 })
+    tube(m, [v3(0.28, 1.15, 0.17), v3(0.28, 1.5, 0.17)], [0.015, 0.015], 3, ROPE, { vSpan: 1 })
+    tube(m, [v3(0.28, 1.5, 0.17), v3(0.42, 1.5, 0.17)], [0.04, 0.04], 4, ROPE, { vSpan: 1 })
+    return m.geometry()
+  }))
+}
+
 /** The crafted kinds, each to `{ geometries: [fine, coarse], maps, foliage }` in metres. */
 const crafted = (build) => async () => {
   assets ??= loadAssets()
@@ -471,4 +499,6 @@ export const CRAFTED = {
   'swamp-net-rack': crafted((fish) => rack(fish, RACKS.swamp)),
   'jungle-drying-rack': crafted((fish) => rack(fish, RACKS.jungle)),
   'desert-ramada': crafted(() => ramada()),
+  'sign-sack': crafted(() => signSack()),
+  mailbox: crafted(() => mailbox()),
 }

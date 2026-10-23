@@ -26,7 +26,7 @@ export const TRADES = {
   shed: { w: 3.2, d: 2.4, range: 0.8 },
   // The chopping stump `stump` m out from the pile's middle, the woodcutter `stand` m further out.
   woodpile: { w: 2.6, d: 1.0, stump: 1.4, stand: 0.65 },
-  // The chance a town opens each shop beyond its inn, which every town has.
+  // The chance a town opens each shop beyond its inn and trading post, which every town has; layoutTowns forces one open in each biome that has none (shops/roles.js SPREAD_ROLES).
   shops: { potions: 2 / 3, enchanter: 2 / 3, handler: 2 / 3 },
   // The creature handler's pen yard: clear ground `gap` m off a side or the back of their house, falling at most `range`. Its fence and pen are props' (gen-props bench-handler-pen).
   pen: { w: 4, d: 4, gap: 0.8, range: 0.8 },
@@ -132,8 +132,8 @@ export function fenceRuns(pts, gate) {
   return runs
 }
 
-/** Who lives in a town: `[{ body, trade, home, work }]`, one of each body at most, `home` a building index and `work` a works index or null. The smith, potion master, innkeeper and farmers take their places when the town has them; the rest are drawn up to TRADES.folk and housed by their class (TRADES.roles), two to a house once the free houses (`free`, grandest first) run out. A smith whose home found no seat takes a free house. */
-export function castFolk(rand, { smithy, potions, inn, farms, free }) {
+/** Who lives in a town: `[{ body, trade, home, work }]`, one of each body at most, `home` a building index and `work` a works index or null. The smith, potion master, innkeeper, farmers and the `shops` keepers ([{ body, trade, home }]) take their places when the town has them; the rest are drawn up to TRADES.folk and housed by their class (TRADES.roles), two to a house once the free houses (`free`, grandest first) run out. A smith whose home found no seat takes a free house. */
+export function castFolk(rand, { smithy, potions, inn, farms, free, shops = [] }) {
   const folk = []
   const houses = [...free]
   const house = () => (houses.length === 0 ? -1 : houses.splice((rand() * houses.length) | 0, 1)[0])
@@ -144,23 +144,24 @@ export function castFolk(rand, { smithy, potions, inn, farms, free }) {
   if (potions >= 0) add('alchemist', 'potions', potions)
   if (inn >= 0) add('innkeeper', 'inn', inn)
   farms.forEach((f, i) => add(['farmer', 'shepherd'][i], 'farm', f.home, f.field))
+  for (const s of shops) add(s.body, s.trade, s.home)
   const cast = new Set(folk.map((f) => f.body))
   // The trades a town lacks leave their bodies out: no smith without a smithy.
   const spare = TRADES.bodies.filter((b) => !cast.has(b) && !['blacksmith', 'alchemist', 'innkeeper', 'farmer'].includes(b))
   const want = TRADES.folk[0] + ((rand() * (TRADES.folk[1] - TRADES.folk[0] + 1)) | 0)
   // A household to join: a house already lived in, never a shop.
   const family = () => {
-    const homes = folk.filter((f) => f.trade !== 'potions' && f.trade !== 'inn').map((f) => f.home)
+    const homes = folk.filter((f) => f.trade !== 'potions' && f.trade !== 'inn' && !shops.some((s) => s.trade === f.trade)).map((f) => f.home)
     return homes.length === 0 ? -1 : homes[(rand() * homes.length) | 0]
   }
-  // One of each other class first, so every town has its traveller, guard and child; the rest at random.
+  // One of each other class first, so every town has its traveller, guard and child however many shops seat folk; the rest at random up to `want`.
   const firsts = ['travel', 'guard', 'child'].map((role) => {
     const of = spare.filter((b) => TRADES.roles[b] === role)
     if (of.length === 0) throw new Error(`castFolk: no ${role} among the bodies`)
     return of[(rand() * of.length) | 0]
   })
   for (const b of firsts) spare.splice(spare.indexOf(b), 1)
-  while (folk.length < want && (firsts.length > 0 || spare.length > 0)) {
+  while (firsts.length > 0 || (folk.length < want && spare.length > 0)) {
     const body = firsts.length > 0 ? firsts.shift() : spare.splice((rand() * spare.length) | 0, 1)[0]
     const role = TRADES.roles[body]
     if (role === undefined) throw new Error(`castFolk: ${body} has no role in TRADES.roles`)

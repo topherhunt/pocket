@@ -1,10 +1,11 @@
-// The island's wrecks drawn (layers/wrecks.js lays them): the opening wreck and every sited one, each kit piece and the cargo's town props as an InstancedMesh per piece kind and mesh tier, on the generated props' material and ladder (gen-props.js PROP_STEPS), the coarse tier holding where a town prop would turn to a card. A tier change pops rather than dithering.
+// The island's wrecks drawn (layers/wrecks.js lays them): the opening wreck and every sited one, each kit piece and the cargo's town props merged into one mesh per mesh tier and cut (solid, cutout) over every wreck in range, on town-props.js's material and map arrays, the ladder following gen-props.js PROP_STEPS and the coarse tier holding where a town prop would turn to a card. A tier change pops rather than dithering and re-merges the tier, at most once a frame.
 
 import THREE from '../../three-instance.js'
 import { WRECK_KIT, SalvageLedger, layoutOpeningWreck, layoutWreck } from '../layers/wrecks.js'
 import { LOD_DEG, distAt, ladderTier } from './critters.js'
-import { PROP_STEPS, createGenPropMaterial, propCull } from './gen-props.js'
-import { TOWN_PROPS, loadLadder } from './town-props.js'
+import { createPropMaterial } from '../../material.js'
+import { PROP_STEPS, propCull } from './gen-props.js'
+import { MAP_PX, TOWN_PROPS, loadLadder, mapArray } from './town-props.js'
 
 // The share of a piece's box the walker meets, as town-props.js's HIT.
 const HIT = 0.7
@@ -17,8 +18,8 @@ const REACH = 2
 
 const spec = (id) => WRECK_KIT[id] ?? TOWN_PROPS[id]
 
-// Geometries moved to rest on y = 0, centred in x, z, every tier by the fine one's box so they stay registered; as { geometries, maps, foot }.
-function settle(geometries, maps) {
+// Geometries moved to rest on y = 0, centred in x, z, every tier by the fine one's box so they stay registered; as { geometries, maps, foliage, tint, foot }.
+function settle(geometries, { maps, foliage, tint }) {
   geometries[0].computeBoundingBox()
   const b = geometries[0].boundingBox
   const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2
@@ -28,19 +29,19 @@ function settle(geometries, maps) {
     g.computeBoundingSphere()
   }
   const box = geometries[0].boundingBox
-  return { geometries, maps, foot: { hx: box.max.x, hz: box.max.z, h: box.max.y } }
+  return { geometries, maps, foliage, tint, foot: { hx: box.max.x, hz: box.max.z, h: box.max.y } }
 }
 
 /** A piece kind's ladder with its long axis on local +x, as the layout lays it. */
 async function loadPiece(id) {
-  const { geometries, maps } = await loadLadder(id, spec(id))
+  const { geometries, ...rest } = await loadLadder(id, spec(id))
   const b = geometries[0].boundingBox
   if (b.max.z - b.min.z > b.max.x - b.min.x) for (const g of geometries) g.rotateY(Math.PI / 2)
-  return settle(geometries, maps)
+  return settle(geometries, rest)
 }
 
 /** `piece` rolled `roll` radians about its long axis, on its own geometries and the same maps. */
-const rolled = (piece, roll) => settle(piece.geometries.map((g) => g.clone().rotateX(roll)), piece.maps)
+const rolled = (piece, roll) => settle(piece.geometries.map((g) => g.clone().rotateX(roll)), piece)
 
 export class Wrecks {
   /** The opening wreck round `spawn` (the plan's opening cove) and the plan's `sites` (siteWrecks), seated on `field.heightAt` with `layers`' water telling the opening's tideline. */
@@ -72,35 +73,38 @@ export class Wrecks {
     this.ledger = new SalvageLedger()
     this.group = new THREE.Group()
     this.group.name = 'wrecks'
-    this.materials = []
-    this.meshes = []
     this.grid = new Map()
     this._span = new Float64Array(2)
     const index = new Map()
     const list = [...kinds.values()]
+    // Per kind: its layer in each tier's map array, whether it is a cutout, and its tint as a vertex colour; a map shared by rolled kinds is one layer.
+    const atlas = [new Map(), new Map()]
     for (const k of list) {
-      index.set(`${k.id}@${k.roll}`, this.meshes.length)
-      this.meshes.push([0, 1].map((t) => {
-        const g = k.ladder.geometries[t]
-        g.setAttribute('aPropFade', new THREE.InstancedBufferAttribute(new Float32Array(k.count).fill(1), 1))
-        const mat = createGenPropMaterial()
-        mat.map = k.ladder.maps[t]
-        this.materials.push(mat)
-        const mesh = new THREE.InstancedMesh(g, mat, k.count)
-        mesh.name = `wreck-${k.id}-t${t}`
-        mesh.count = 0
-        mesh.frustumCulled = false
-        this.group.add(mesh)
-        return mesh
-      }))
+      index.set(`${k.id}@${k.roll}`, index.size)
+      k.layer = k.ladder.maps.map((map, rung) => {
+        if (!map.image) throw new Error(`Wrecks: ${k.id}'s map has no image to copy`)
+        const seen = atlas[rung].get(map)
+        if (seen && seen.opaque === k.ladder.foliage) throw new Error(`Wrecks: ${k.id} shares a map with a kind cut differently`)
+        if (!seen) atlas[rung].set(map, { map, opaque: !k.ladder.foliage, layer: atlas[rung].size })
+        return atlas[rung].get(map).layer
+      })
+      const c = new THREE.Color(k.ladder.tint)
+      k.color = [c.r, c.g, c.b]
     }
-    // Every wreck: { id, x, z, reach, cull, near, shown, pieces }, `near` once seated on the ground as it stands within SEAT. Every piece: { id, x, y, z, yaw, roll, sink, loot, k, kind, size, foot, tier, matrix, solid }, `k` its index among its wreck's loot and `tier` -1 while culled.
+    this.kinds = list
+    this.arrays = atlas.map((m, rung) => mapArray([...m.values()], MAP_PX[rung]))
+    // [tier][cut]: a solid piece is closed and culls its back faces; a cutout shows both.
+    this.materials = this.arrays.map((tex) => [false, true].map((cut) => createPropMaterial(tex, { vertexColors: true, side: cut ? THREE.DoubleSide : THREE.FrontSide })))
+    // [tier][cut]: the merged mesh in the scene, or null while that half is empty.
+    this.meshes = [[null, null], [null, null]]
+    this._dirty = false
+    // Every wreck: { id, x, z, reach, cull, near, shown, pieces }, `near` once seated on the ground as it stands within SEAT. Every piece: { id, x, y, z, yaw, roll, sink, loot, k, kind, size, foot, tier, solid }, `k` its index among its wreck's loot and `tier` -1 while culled.
     this.wrecks = wrecks.map((w) => {
       let loot = 0
       const pieces = w.pieces.map((p) => {
         const kind = index.get(`${p.id}@${p.roll}`)
         const foot = list[kind].ladder.foot
-        const piece = { ...p, y: 0, k: p.loot ? loot++ : -1, kind, size: spec(p.id).size, foot, tier: -1, matrix: new THREE.Matrix4() }
+        const piece = { ...p, y: 0, k: p.loot ? loot++ : -1, kind, size: spec(p.id).size, foot, tier: -1 }
         piece.solid = { x: p.x, z: p.z, c: Math.cos(p.yaw), s: Math.sin(p.yaw), hx: foot.hx * HIT, hz: foot.hz * HIT, y0: 0, y1: 0 }
         this._solid(piece.solid)
         return piece
@@ -116,14 +120,12 @@ export class Wrecks {
 
   // Each of the wreck's pieces on the lowest ground under its box, settled its `sink` into it.
   _seat(wreck) {
-    const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3()
     for (const p of wreck.pieces) {
       const { hx, hz, h } = p.foot
       const c = Math.cos(p.yaw), s = -Math.sin(p.yaw)
       let y = Infinity
       for (const [u, w] of [[0, 0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]) y = Math.min(y, this.field.heightAt(p.x + c * u - s * w, p.z + s * u + c * w))
       p.y = y - p.sink
-      p.matrix.compose(at.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.yaw), one)
       p.solid.y0 = p.y
       p.solid.y1 = p.y + h
     }
@@ -169,7 +171,7 @@ export class Wrecks {
   }
 
   get stats() {
-    return { wrecks: this.wrecks.length, pieces: this.pieces.length, shown: this.wrecks.filter((w) => w.shown).length, drawn: this.pieces.filter((p) => p.tier >= 0).length, calls: this.meshes.flat().filter((m) => m.count > 0).length }
+    return { wrecks: this.wrecks.length, pieces: this.pieces.length, shown: this.wrecks.filter((w) => w.shown).length, drawn: this.pieces.filter((p) => p.tier >= 0).length, calls: this.meshes.flat().filter((m) => m !== null).length }
   }
 
   setShown(on) {
@@ -198,15 +200,14 @@ export class Wrecks {
     return n ? this._span[1] : -Infinity
   }
 
-  /** Each piece to its tier by distance from (x, z), the coarse one out to propCull, a wreck seated again as it comes within SEAT. Every frame; rewrites only the kinds whose tiers moved. */
+  /** Each piece to its tier by distance from (x, z), the coarse one out to propCull, a wreck seated again as it comes within SEAT. Every frame; re-merges the tiers only when a piece's tier moved. */
   update(x, z) {
-    let dirty = null
     for (const w of this.wrecks) {
       const d = Math.hypot(w.x - x, w.z - z)
       if (!w.near && d < SEAT) {
         w.near = true
         this._seat(w)
-        for (const p of w.pieces) (dirty ??= new Set()).add(p.kind)
+        this._dirty = true
       }
       const shown = d - w.reach < w.cull
       if (!shown && !w.shown) continue
@@ -216,26 +217,73 @@ export class Wrecks {
         const tier = e > propCull(p.size) ? -1 : Math.min(ladderTier(distAt(p.size, LOD_DEG), PROP_STEPS, RUNGS, e, p.tier), RUNGS - 1)
         if (tier === p.tier) continue
         p.tier = tier
-        ;(dirty ??= new Set()).add(p.kind)
+        this._dirty = true
       }
     }
-    if (dirty === null) return
-    for (const v of dirty) {
-      const tiers = this.meshes[v]
-      for (const mesh of tiers) mesh.count = 0
-      for (const p of this.pieces) {
-        if (p.kind !== v || p.tier < 0) continue
-        const mesh = tiers[p.tier]
-        mesh.setMatrixAt(mesh.count++, p.matrix)
+    if (this._dirty) this._merge()
+  }
+
+  // Every drawn piece as one geometry per tier and cut, in world coordinates, in createPropMaterial's attributes: the mesh's own uv as uvProj, its map's layer as texLayer, its tint as colour.
+  _merge() {
+    this._dirty = false
+    for (let tier = 0; tier < RUNGS; tier++) {
+      for (const cut of [false, true]) {
+        const old = this.meshes[tier][cut ? 1 : 0]
+        if (old !== null) { this.group.remove(old); old.geometry.dispose() }
+        const list = this.pieces.filter((p) => p.tier === tier && this.kinds[p.kind].ladder.foliage === cut)
+        if (!list.length) { this.meshes[tier][cut ? 1 : 0] = null; continue }
+        let verts = 0, idx = 0
+        for (const p of list) {
+          const g = this.kinds[p.kind].ladder.geometries[tier]
+          verts += g.getAttribute('position').count
+          idx += g.index.count
+        }
+        const pos = new Float32Array(verts * 3), nrm = new Float32Array(verts * 3), uv = new Float32Array(verts * 2)
+        const layer = new Float32Array(verts), color = new Float32Array(verts * 3)
+        const ib = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx)
+        let v = 0, o = 0
+        for (const p of list) {
+          const kind = this.kinds[p.kind]
+          const g = kind.ladder.geometries[tier]
+          const P = g.getAttribute('position').array, N = g.getAttribute('normal').array, I = g.index.array
+          const c = Math.cos(p.yaw), sn = Math.sin(p.yaw)
+          const n = P.length / 3
+          for (let k = 0; k < n; k++) {
+            const j = k * 3, w = (v + k) * 3
+            pos[w] = p.x + P[j] * c + P[j + 2] * sn
+            pos[w + 1] = p.y + P[j + 1]
+            pos[w + 2] = p.z - P[j] * sn + P[j + 2] * c
+            nrm[w] = N[j] * c + N[j + 2] * sn
+            nrm[w + 1] = N[j + 1]
+            nrm[w + 2] = -N[j] * sn + N[j + 2] * c
+            color.set(kind.color, w)
+          }
+          uv.set(g.getAttribute('uv').array, v * 2)
+          layer.fill(kind.layer[tier], v, v + n)
+          for (let k = 0; k < I.length; k++) ib[o + k] = I[k] + v
+          v += n
+          o += I.length
+        }
+        const geo = new THREE.BufferGeometry()
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+        geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3))
+        geo.setAttribute('uvProj', new THREE.BufferAttribute(uv, 2))
+        geo.setAttribute('texLayer', new THREE.BufferAttribute(layer, 1))
+        geo.setAttribute('color', new THREE.BufferAttribute(color, 3))
+        geo.setIndex(new THREE.BufferAttribute(ib, 1))
+        geo.computeBoundingSphere()
+        const mesh = new THREE.Mesh(geo, this.materials[tier][cut ? 1 : 0])
+        mesh.name = `wrecks-t${tier}${cut ? '-cut' : ''}`
+        this.group.add(mesh)
+        this.meshes[tier][cut ? 1 : 0] = mesh
       }
-      for (const mesh of tiers) mesh.instanceMatrix.needsUpdate = true
     }
   }
 
   dispose() {
     this.group.removeFromParent()
-    for (const tiers of this.meshes) for (const mesh of tiers) mesh.geometry.dispose()
-    for (const map of new Set(this.materials.map((mat) => mat.map))) map.dispose()
-    for (const mat of this.materials) mat.dispose()
+    for (const m of this.meshes.flat()) if (m !== null) m.geometry.dispose()
+    for (const pair of this.materials) for (const m of pair) m.dispose()
+    for (const tex of this.arrays) tex.dispose()
   }
 }

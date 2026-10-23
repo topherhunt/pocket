@@ -16,7 +16,7 @@ What stands at a point at a given hour: a pure function of the seed, the point a
 - **When:** out in its hours, all of it. Outside them, the first half of it rests at the same spot.
 - **Its nest:** a group whose family lays has a nest at odds `SPAWN.nest` (0.3), so lower tiers, being met more, nest more. The nest is the best of 16 points within 40 m on the family's nest ground that is tucked in: `tuck`, the most of tree cover, rough slope (0.3-0.8) and a hollow (the ground 4 m round standing 0.2-1 m above it), at least 0.5. A nest in water needs no tuck; underground it is at the group. Snapping it to an actual boulder or root is the in-engine deliverable's, since boulders and deadwood exist only render-side. Three quarters hold an egg (of the first form), and a parent sits on 30, 45, 60, 75 or 90% of them by the first form's tier, hatchling to apex (eggs.md, Finding one); otherwise the group stays where it was rolled.
 
-The same seed, cell and day always give the same group and nest, so the stag you fled from is there the rest of the day and gone tomorrow; nothing is stored. Mid-day changes (a group fought, tamed or chased off) are the encounter's to remember, not this rule's.
+The same seed, cell and day always give the same group and nest (the group's family, spot and members hold all day; only which of its forms are awake follows the hour), so the stag you fled from is there the rest of the day and gone tomorrow. Nests are day-seeded the same way and nothing is stored: a nest you rob is back tomorrow as a fresh roll, not as the same nest. Mid-day changes (a group fought, tamed or chased off) are the encounter's to remember, not this rule's. The renderer that streams these groups is [renderer.md](renderer.md).
 
 ## On the island
 

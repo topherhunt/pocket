@@ -9,7 +9,7 @@ import { BENCHES, CELLAR, S, TownInteriorStone, navRoute, rollTownInterior, town
 import { WalkSurface } from '../src/v2/walk.js'
 import * as THREE from 'three'
 import { LOCOMOTION, Player } from '../src/player.js'
-import { townLight } from '../src/v2/render/town-interior.js'
+import { ITEMS, townLight } from '../src/v2/render/town-interior.js'
 import { heldTorchAt } from '../src/v2/render/interior.js'
 
 let failures = 0
@@ -39,6 +39,13 @@ for (let s = 1; s <= SEEDS; s++) {
   const plan = planBuilding({ seed: s * 7919 + 4, kind: s % 4 === 0 ? 'longhouse' : 'cottage' })
   try { houses.push(rollTownInterior({ seed: 4242, index: 4000 + s, plan, wealth: W(s), shop: 'enchanter' })) } catch (e) { threw++; console.log(`  enchanter ${s}: ${e.message}`) }
 }
+// The handler's and the trader's houses sell off a bench (ware kinds the item builders must cover).
+for (const [shop, base, k] of [['handler', 6000, 5], ['trader', 7000, 6]]) {
+  for (let s = 1; s <= SEEDS; s++) {
+    const plan = planBuilding({ seed: s * 7919 + k, kind: s % 4 === 0 ? 'longhouse' : 'cottage' })
+    try { houses.push(rollTownInterior({ seed: 4242, index: base + s, plan, wealth: W(s), shop })) } catch (e) { threw++; console.log(`  ${shop} ${s}: ${e.message}`) }
+  }
+}
 // The inn is an inn-kind building, or the town's grandest when it has none (layers/towns.js).
 for (let s = 1; s <= SEEDS; s++) {
   const plan = planBuilding({ seed: s * 7919 + 2, kind: s % 3 === 0 ? 'longhouse' : 'inn' })
@@ -60,6 +67,10 @@ for (const kind of Object.keys(KINDS)) {
 }
 console.log(`Town interiors: ${houses.length} houses over ${Object.keys(KINDS).length} kinds`)
 check(threw === 0, `every building rolls (${threw} threw)`)
+{
+  const missing = new Set(houses.flatMap((r) => r.items.map((i) => i.kind)).filter((k) => !(k in ITEMS)))
+  check(missing.size === 0, `every item kind a room rolls has a renderer builder${missing.size ? ` -- missing ${[...missing].join(', ')}` : ''}`)
+}
 const every = (what, pred) => {
   const bad = houses.filter((r) => !pred(r))
   check(bad.length === 0, `${what}${bad.length ? ` -- not in ${bad.slice(0, 4).map((r) => `${r.kind}/${r.index}`).join(', ')}` : ''}`)

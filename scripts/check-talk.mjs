@@ -41,7 +41,7 @@ const quests = questsFor(world, EPOCH)
 const ctxAt = (from, more = {}) => ({ world, rapport: new Rapport(), quests, log: new QuestLog(), epoch: EPOCH, from, hour: 12, known: new Set(), ...more })
 const fire = (t) => ({ x: t.town.x, z: t.town.z })
 // A mind with some traits pinned, for testing one lever at a time.
-const as = (m, traits) => ({ ...m, traits: { ...m.traits, ...traits } })
+const as = (m, traits) => ({ ...m, sour: false, traits: { ...m.traits, ...traits } })
 const STRAIGHT = { honesty: 1, accuracy: 1, boast: 0, wariness: 0 }
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
@@ -458,7 +458,7 @@ const craftLater = new Conversation(calm[0], ctxAt(fire(world.townOf(calm[0]))))
 const craftBefore = craftLater.menu().some((x) => x.topic === 'nice:craft')
 craftLater.say('nice:work')
 check(!craftBefore && craftLater.menu().some((x) => x.topic === 'nice:craft'), 'she praises their work only once she has heard what it is')
-const pConv = new Conversation(parent, ctxAt(fire(world.townOf(parent))))
+const pConv = new Conversation(as(parent, { kindness: 1 }), ctxAt(fire(world.townOf(parent))))
 const sorry = pConv.menu().find((x) => x.topic === 'nice:sorry')
 check(sorry !== undefined && !new Conversation(calm[0], ctxAt(fire(world.townOf(calm[0])))).menu().some((x) => x.topic === 'nice:sorry') && pConv.say('nice:sorry').text.includes(world.person(q.child).name), 'she offers sympathy only where there is a worry, and it is heard', sorry?.label)
 check(!new Conversation(leaf[0], ctxAt({ x: 0, z: 0 })).menu().some((x) => x.topic.startsWith('nice:')), 'a leafkin is offered no pleasantries')
