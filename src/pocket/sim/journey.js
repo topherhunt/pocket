@@ -7,14 +7,14 @@ import { HATCH_DAYS, caretaker, leaveEgg } from '../eggs.js'
 import { levelAt, mixAt, wildRoll } from '../danger.js'
 import { packFor, chases } from '../encounter.js'
 import { evolvesNow } from '../evolution.js'
-import { Pocket, WALKING, foldHeal, slotPrice } from '../pocket.js'
+import { Pocket, WALKING, enchanterCap, foldHeal, slotPrice } from '../pocket.js'
 import { BONDED, OWN, ROTATION, START, afterFold, bound } from '../respect.js'
 import { FORMS, fighter, formStats, worth } from '../stats.js'
 import { playOut } from './policy.js'
 
 // Placeholders, all open questions in evolution.md and pocket.md until tuned.
 export const XP = { toNext: (level) => 8 * level, perWorth: 3, perWalkHour: 2 }
-export const DAY = { recklessDanger: [0.4, 0.9], starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, nest: 0.7, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
+export const DAY = { recklessDanger: [0.4, 0.9], starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, enchanterEvery: 10, nest: 0.7, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
 const SHORE_M = 150 // within this of the coast the waters' forms join the land's
 const REACH = [10, 20, 30, 40] // levels whose first day is reported
 const HUNTS = new Set(['Hunt', 'Rage', 'Siege']) // reactions that come after you the day you take the egg
@@ -51,10 +51,11 @@ export function journey({ seed, days, style = 'tamer', places }) {
   const pick = (list) => list[Math.floor(r() * list.length)]
   const pocket = new Pocket()
   const mine = new Map()
-  const enchanter = { sold: 0, relics: 0 }
+  const reserve = style === 'tamer' ? 1 : 0 // a tamer keeps a slot open to tame into; hatchlings wait with their keeper for the next
+  const enchanters = [] // one more town's enchanter met every DAY.enchanterEvery days
   let ids = 0, coin = 0, day = 0, fightSeed = seed * 1000
   const carried = [], left = []
-  const rep = { days, style, dangers: [], fights: 0, packs: 0, avoided: 0, won: 0, fled: 0, blackouts: 0, chaseHits: 0, skipped: 0, reached: {}, tameFights: 0, tameTries: 0, tamed: 0, tameFailed: 0, disobeyed: 0, evolved: [], slotsBought: 0, eggs: { found: 0, left: 0, hatched: 0, swapped: 0, kept: 0, failed: 0 }, log: [] }
+  const rep = { days, style, dangers: [], fights: 0, packs: 0, avoided: 0, won: 0, fled: 0, blackouts: 0, chaseHits: 0, skipped: 0, reached: {}, tameFights: 0, tameEnds: { tamed: 0, wildFled: 0, spent: 0, youFled: 0, blackout: 0, other: 0 }, tameTries: 0, tamed: 0, tameFailed: 0, disobeyed: 0, evolved: [], slotsBought: 0, eggs: { found: 0, left: 0, hatched: 0, swapped: 0, kept: 0, failed: 0 }, log: [] }
   const note = (s) => rep.log.push(`day ${day}: ${s}`)
 
   const add = (form, level, respect) => {
@@ -62,7 +63,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
     const s = formStats(form, level)
     mine.set(id, { id, form, level, xp: 0, maxHp: s.maxHp, hp: s.maxHp, respect, lastWith: day })
     pocket.seal(id, form)
-    if (pocket.walking.size < WALKING) pocket.callOut(id)
+    if (pocket.six.has(id) && pocket.walking.size < WALKING) pocket.callOut(id)
     return id
   }
   const restat = (c, heal) => {
@@ -104,7 +105,13 @@ export function journey({ seed, days, style = 'tamer', places }) {
       wild,
     })
     playOut(f, new Map([['you', intent]]))
-    if (intent === 'tame') rep.tameFights++
+    if (intent === 'tame') {
+      rep.tameFights++
+      const w = f.creatures.get('w0')
+      const end = f.players.get('you').hp === 0 ? 'blackout' : w.gone === 'tamed' ? 'tamed' : f.players.get('you').fled ? 'youFled' : w.gone === 'fled' ? 'wildFled' : w.gone === 'spent' ? 'spent' : 'other'
+      rep.tameEnds[end]++
+      note(`tame try on a level-${w.level} ${w.form} with ${out.map((c) => `L${c.level} ${c.hp}/${c.maxHp}`).join('/')} out: ${end} in ${f.round} rounds`)
+    }
     for (const e of f.log) {
       if (e.type === 'disobey') rep.disobeyed++
       if (e.type === 'tamed' || e.type === 'tame-failed') rep.tameTries++
@@ -182,7 +189,7 @@ export function journey({ seed, days, style = 'tamer', places }) {
     for (const e of [...left]) {
       if (e.due > day) continue
       if (e.outcome === 'hatched' || e.outcome === 'swapped') {
-        if (pocket.free < 1) continue // it waits with the keeper until you have a slot
+        if (pocket.free <= reserve) continue // it waits with the keeper until you have a slot
         const form = e.outcome === 'swapped' ? pick(FIRST.filter((f) => f.egg && tierRank(f.tier) <= tierRank(FORMS[e.form].tier) && f.form !== e.form)).form : e.form
         add(form, 1, START.hatchling)
         note(`collected a ${form} hatchling${e.outcome === 'swapped' ? ` (swapped for the ${e.form})` : ''}`)
@@ -197,7 +204,8 @@ export function journey({ seed, days, style = 'tamer', places }) {
       left.push({ ...egg, due: day + HATCH_DAYS[FORMS[egg.form].tier], outcome: leaveEgg(k, 50, egg.seed) })
       rep.eggs.left++
     }
-    while (pocket.free < 1 && enchanter.sold < 5 && coin >= slotPrice(pocket.slots + 1)) { coin -= pocket.buySlot(enchanter); rep.slotsBought++ }
+    while (enchanters.length < 1 + Math.floor(day / DAY.enchanterEvery)) enchanters.push({ sold: 0, relics: 0 })
+    for (const e of enchanters) while (pocket.free <= reserve && e.sold < enchanterCap(e.relics) && coin >= slotPrice(pocket.slots + 1)) { coin -= pocket.buySlot(e); rep.slotsBought++ }
     pocket.retune([...mine.values()].sort((a, b) => b.level - a.level).slice(0, 6).map((c) => c.id))
     rewalk()
   }

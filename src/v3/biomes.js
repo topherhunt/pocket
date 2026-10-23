@@ -17,7 +17,7 @@ export const BIOMES = [
   { id: 'jungle', name: 'jungle', colour: [0.018, 0.072, 0.020], map: [20, 90, 40] },
   { id: 'swamp', name: 'swamp', colour: [0.048, 0.062, 0.032], map: [86, 96, 56] },
   { id: 'canyon', name: 'canyon', colour: [0.140, 0.068, 0.034], map: [176, 96, 52] },
-  { id: 'desert', name: 'desert', colour: [0.195, 0.165, 0.098], map: [222, 198, 130] },
+  { id: 'desert', name: 'desert', colour: [0.420, 0.335, 0.175], map: [222, 198, 130] },
 ]
 const SNOW = 0
 const FOREST = 1

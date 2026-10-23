@@ -29,6 +29,8 @@ if (arg('seeds')) {
   console.log(`  first day at level 10/20/30/40  ${[10, 20, 30, 40].map(reached).join(' / ')}   encounters skipped, nobody fit ${mean((r) => r.skipped)}`)
   console.log(`  avoided / packs fought  ${mean((r) => r.avoided)} / ${mean((r) => r.packs)}   fights aiming to tame ${mean((r) => r.tameFights)}`)
   console.log(`  fights / won / fled     ${mean((r) => r.fights)} / ${mean((r) => r.won)} / ${mean((r) => r.fled)}   blackouts ${mean((r) => r.blackouts)}`)
+  const ends = (k) => mean((r) => r.tameEnds[k])
+  console.log(`  tame fights ended       tamed ${ends('tamed')}, it fled ${ends('wildFled')}, spent ${ends('spent')}, you fled ${ends('youFled')}, blackout ${ends('blackout')}, other ${ends('other')}`)
   console.log(`  tamed / tries           ${mean((r) => r.tamed)} / ${mean((r) => r.tameTries)}   slots ${mean((r) => r.slots)}`)
   console.log(`  creatures / top level   ${mean((r) => r.creatures.length)} / ${mean(top)}   forms held ${mean((r) => r.held.length)}`)
   console.log(`  evolved                 ${mean((r) => r.evolved.length)}   disobeyed ${mean((r) => r.disobeyed)}`)

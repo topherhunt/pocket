@@ -54,7 +54,7 @@ export function picks(fight, pid, intent) {
       const worn = spare.length > 0 && hurt(c) < 0.3 && !c.status.root
       if (worn) actions[c.id] = { kind: 'swap', in: spare.shift().id }
       else if (hurt(w) < WEAR_TO && R < 100) actions[c.id] = { kind: 'hold' }
-      else actions[c.id] = hurt(w) < WEAR_TO && !stuck ? nudge(c, w) : choose(fight, c)
+      else actions[c.id] = stuck ? choose(fight, c) : nudge(c, w)
     }
     return { stance: 'noble', actions }
   }

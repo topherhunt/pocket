@@ -80,6 +80,7 @@ It knows what a watching player would know: its own moves and Stamina, every cre
 - **Stamina** spent costs value in proportion to how little would be left.
 - **Effects** each have a scoring rule: blind and fear are worth the threat they remove, heal and shield the damage they'd absorb against the worst threat, root is worth more against a foe that could flee or swap.
 - **Hold** scores what its Stamina buys back. **Flee** scores by HP and temperament, and only once the creature is losing.
+- **Trust:** a wild creature's Respect for the player it trusts most ([respect.md](respect.md)), as a share of 100, is taken off its Flee score and added to its Hold score (`TRUST_STAYS`, `TRUST_HOLDS`). A foe you have treated well stands its ground and watches instead of bolting, which is what lets a noble player wear a cautious creature down and tame it; one met at its starting 20 still runs from the first hard hit.
 - Picks within 10% of the best are drawn on the seeded roll, so it isn't predictable, but always plays well.
 
 The same scorer can play your side, which is how fights get simulated for tuning (below).

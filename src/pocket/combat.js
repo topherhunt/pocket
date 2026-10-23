@@ -4,7 +4,7 @@
 
 import { matchup } from './elements.js'
 import { POTIONS } from './items/data.js'
-import { OBEY, OWN, START, WILD, bound, obeyChance, tameChance } from './respect.js'
+import { MAX, OBEY, OWN, START, WILD, bound, obeyChance, tameChance } from './respect.js'
 
 export const STAMINA = 100
 export const HOLD_STAMINA = 20
@@ -19,6 +19,8 @@ export const HEAL = 0.25 // of max HP
 export const FEAR_BELOW = 0.25
 export const NEAR_BEST = 0.1
 export const TEMPERAMENT_FLEE = { cautious: 1.2, cunning: 0.7, fierce: 0.3 }
+export const TRUST_STAYS = 1 // a foe at full Respect for a player has this much less urge to flee, and this much more to Hold (combat.md, Wild AI)
+export const TRUST_HOLDS = 1
 export const PLAYER_HP = 100 // src/v2/vitals.js MAX_HP
 export const PLAYER_HIT = { H: 5, C: 10, S: 20, F: 35, A: 50 }
 export const PLAYER_CAP = 50
@@ -126,6 +128,9 @@ function threat(fight, f, side) {
   return Math.min(1, worst)
 }
 
+// How far a wild creature trusts the player it trusts most, 0-1.
+const trustOf = (fight, c) => Math.max(...fight.wildRespect.get(c.id).values()) / MAX
+
 /** The scorer's best picks for creature `c`, each { action, score }: as well as it cheaply can (combat.md). */
 export function score(fight, c) {
   const out = []
@@ -149,11 +154,12 @@ export function score(fight, c) {
       out.push({ action: { kind: 'move', move: move.name, target }, score: v - cost })
     }
   }
-  out.push({ action: { kind: 'hold' }, score: (Math.min(HOLD_STAMINA, STAMINA - c.stamina) / STAMINA) * (legalMoves(c).some((m) => m.power > 0) ? 0.5 : 3) })
+  out.push({ action: { kind: 'hold' }, score: (Math.min(HOLD_STAMINA, STAMINA - c.stamina) / STAMINA) * (legalMoves(c).some((m) => m.power > 0) ? 0.5 : 3) + (c.side === 'wild' ? trustOf(fight, c) * TRUST_HOLDS : 0) })
   if (c.side === 'wild') {
     const mine = standing(fight, 'wild').reduce((s, f) => s + f.hp / f.maxHp, 0) / standing(fight, 'wild').length
     const theirs = foes.length ? foes.reduce((s, f) => s + f.hp / f.maxHp, 0) / foes.length : 0
-    if (mine < theirs && !c.status.root) out.push({ action: { kind: 'flee' }, score: (1 - c.hp / c.maxHp) * TEMPERAMENT_FLEE[c.temperament] - 0.3 })
+    const trust = trustOf(fight, c)
+    if (mine < theirs && !c.status.root) out.push({ action: { kind: 'flee' }, score: (1 - c.hp / c.maxHp) * TEMPERAMENT_FLEE[c.temperament] - 0.3 - trust * TRUST_STAYS })
   }
   return out
 }

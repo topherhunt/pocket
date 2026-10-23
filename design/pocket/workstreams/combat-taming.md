@@ -22,7 +22,7 @@ Deliverables 1-5 are design worked through with Topher: propose the options with
 
 ## Done when
 
-A forest fight can be played end to end: encounter, battle, taming or fleeing, Respect changing, and an egg left with a caretaker and hatched. Met headless in `scripts/check-pocket-play.mjs`; all gates run in `npm run check-pocket`. Playthrough findings, open for Topher, are in [../systems/playtest-sim.md](../systems/playtest-sim.md): on the island 5 of 20 sim tamers still lose every creature by day 8 (finding 1, the starter leaves you), and taming, noble damage, packs and fight variance (findings 2-5) have measured variants waiting on rulings.
+A forest fight can be played end to end: encounter, battle, taming or fleeing, Respect changing, and an egg left with a caretaker and hatched. Met headless in `scripts/check-pocket-play.mjs`; all gates run in `npm run check-pocket`. Playthrough findings, open for Topher, are in [../systems/playtest-sim.md](../systems/playtest-sim.md): on the island 5 of 20 sim tamers still lose every creature by day 8 (finding 1, the starter leaves you), and noble damage, packs and fight variance (findings 4-6) have measured variants waiting on rulings; taming works (finding 2).
 
 ## Depends on
 

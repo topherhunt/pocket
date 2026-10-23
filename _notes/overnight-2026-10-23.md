@@ -14,7 +14,7 @@ Baseline found at the start: the Pocket rules (combat, respect, danger, spawn, h
 - A6 Swamp mangroves too large and dense to walk between. **done** (mangrove 0.0012 at scale 0.45-0.75)
 - A7 Procedural oak, Sonnet subagent: crooked, root flare, charm, fewer polys, double-sided card trick like the old generated pines/oaks; several foliage strategies; a viewer HTML for the morning. **done** (`oak-lab.html`, `src/oak-lab/`, `design/pocket/flora/oak-lab.md`: four foliage strategies, A cards ~746 tris recommended vs 2423 shipped; open: root tips read as pale spikes, a few stray cards hang below the crown, night very dark, shard edges up close; not yet swapped into the game)
 - A8 Swamp terrain: regular ups and downs and carved rivulets holding a still-water mesh; swamp water shader that doesn't bob, lap or ripple much; watch draw calls. **done** (`src/v3/swamp.js` runtime relief: hummocks, rivulets, pools, shared by walk and render; still-water variant inside the one merged water draw: no lap, faint ripple, dark tint, duckweed; gate `check-swamp`. Open: some rocks sit in pools; ground under the swamp sheet reads blocky from 60 m)
-- A9 Each biome feels unique. **todo** (judged after A1-A8)
+- A9 Each biome feels unique. **done** (shots in tmp/overnight/shots/a9/README.md). Five of six biomes read as distinct; desert read as dark olive hill and its ground colour is now pale sand (`src/v3/biomes.js`). Glade boulders and the hermit hut render correctly. Open: canyon shows bright ferns near class borders, jungle vs forest separates by canopy and gloom more than ground colour, the glade mouth is a small green glow found only within a few metres.
 
 ## B. Quests
 
@@ -33,7 +33,7 @@ Baseline found at the start: the Pocket rules (combat, respect, danger, spawn, h
 - D1 Seeded into plausible places along the danger gradient, loosely: low tiers still appear in dangerous regions, at higher levels. **done** (149 roster forms shipped to `public/creatures/roster/` (17 MB) and drawn as one batched skinned mesh by `src/v2/render/wild-creatures.js`; placement from `src/pocket/wild-world.js`; see `design/pocket/wildlife/renderer.md`)
 - D2 Stats for all 150: unique niches by anatomy, balanced within tier; sims pitting creatures so same-tier matchups are hard to call without an element edge. **done** (`src/pocket/stats.js` + generated `stats-data.js`, tuned by `scripts/tune-pocket-stats.mjs`; neutral same-tier win rates 0.47-0.53 on held-out seeds, a 2x element edge wins 80-99%; gate `check-pocket-stats`)
 - D3 Disable abandonment: a creature never leaves you. Low Respect means it sometimes disobeys, never always, even at 0. Abandonment goes to the wishlist. **done** (obedience 0.6 + 0.4 x R/50, floor 60%; below R10 half of disobediences are a Hold; abandonment in `maybe-ideas.md`)
-- D4 Player-journey sims and difficulty tuning. **partial** (journey sims on the new stats with tamer/noble/ruthless/reckless styles; L10 by day 8-12, L20 by day 24-38; starter L5 at R10 beats L2-3 forest foes 86-97%. Open: taming is rare (cautious foes flee), healing free in the sim, Bogpip the weakest starter, evolution conditions outside the forest are placeholders)
+- D4 Player-journey sims and difficulty tuning. **partial** (journey sims on the new stats with tamer/noble/ruthless/reckless styles; L10 by day 8-12, L20 by day 24-38; starter L5 at R10 beats L2-3 forest foes 86-97%. Taming fixed: trusting foes stay and Hold, tamer sim tames ~5.8 per 60 days. Open: healing free in the sim, Bogpip the weakest starter, evolution conditions outside the forest are placeholders)
 - D5 Encounters are literal: a creature notices you inside its awareness half-circle and attacks if close. Dense enough that no journey goes far without fights; near roads weaker, off-road harder and better rewarded. **done** (awareness half-circle and engage in `encounter.js`; ~6.9 encounters per km of wild country, mean level 16 by roads vs 37 off them; some wild stretches still run ~1 km quiet; the encounter feeds the fight, E2)
 - D6 Progression gating: danger bands that cross roads in places, so some passages need hard fights. Procedural. **done**: `gateAt`/`findGates` in `src/pocket/danger.js` (derived on every biome-border road crossing, 10 on the island), `scripts/check-pocket-gates.mjs`, danger.md "Gates". Open: no jungle-snow gate, not terrain-narrow-aware.
 - D7 Day-seeded spawning: positions and species reshuffle each in-game day, honouring the gradient. Nests: decide fixed or day-seeded. **done** (clock-seeded positions per day; nest decision in `design/pocket/wildlife/spawn.md`)
@@ -57,7 +57,7 @@ Baseline found at the start: the Pocket rules (combat, respect, danger, spawn, h
 ## G. Performance
 
 - G1 At most 25 draw calls per eye anywhere (town, wilderness, cavern, house). **partial** (`scripts/check-draw-budget.mjs`, 11 of 27 spots pass: caves 19, interiors 11-12, rememberers 20, bonewardens and mirefolk-swamp 24, forest and desert wild; towns 29-38, settlements 26-31, wilds 27-30, labyrinths 28, trainer pack 30 still over; merged palisade fixtures, wrecks, one flame pool, town-props sites; the rest needs a baked-puppet redesign, plan in perf-ledger.md)
-- G2 Perf traces on macOS: find the costliest rendering and optimise; use Aurora's trace data as reference. **todo** (not reached).
+- G2 Perf traces on macOS: find the costliest rendering and optimise; use Aurora's trace data as reference. **done** (macOS M4 Metal profile in `_notes/perf-ledger.md`; `RockBed._walkNear` slack skip cut the rocks lap 0.19-0.30 to 0.07 ms; Pocket-only systems under 0.05 ms each; census lacks Pocket layers).
 
 ## H. Peoples
 
@@ -89,6 +89,7 @@ About $4.20 of $10: images and icons $2.37 (in `tools/concept/spend.jsonl`), ite
 - `check-towns` "no building's floor sinks under the ground": 2 points, town20 hut and town32 cottage, 5-8 cm. Verified identical on the committed tree (HEAD ed8de17).
 - `check-water-shader`: 7 sky-probe failures (cube capture cadence, `PROBE.everyNFrames` undefined; dusk dimming). `src/sky-probe.js` is unchanged since 2026-10-06 and tonight's gate edits touched only water assertions; not re-run on HEAD.
 - `check-rocks` "grass field varies" and "snow tile on LAYER.TERRAIN_SNOW": reported pre-existing by the flora agent; not re-run on HEAD.
+- `check-villagers` "nobody is held up behind anybody": a walker stalls 3.00 s against a 1 s limit, deterministic. Identical on HEAD's `src`/`scripts`/`tools` exported with `git archive` (current `public/`).
 
 ## Morning deliverables
 

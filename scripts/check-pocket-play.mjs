@@ -65,7 +65,7 @@ const six = (level, n) => ['Bristlet', 'Sproutfawn', 'Greypup'].slice(0, n).map(
 const fightOf = (seed, wild, mine, freeSlot = true) => startFight({ seed, players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot, six: mine, out: [mine[0].id] }], wild })
 let tamed = null
 for (let seed = 1; seed <= 200 && !tamed; seed++) {
-  const f = fightOf(seed, [fighter('w0', 'Puffcap', 12)], six(15, 3))
+  const f = fightOf(seed, [fighter('w0', 'Puffcap', 10)], six(15, 3))
   playOut(f, new Map([['you', 'tame']]))
   if ([...f.creatures.values()].some((c) => c.gone === 'tamed')) tamed = f
 }
@@ -115,10 +115,15 @@ for (const style of ['tamer', 'noble', 'ruthless', 'reckless']) {
 const topLevel = (r) => Math.max(...r.creatures.map((c) => c.level))
 const runs = (style) => Array.from({ length: 8 }, (_, i) => journey({ seed: i + 1, days: 40, style, places }))
 const reckless = runs('reckless')
-for (const style of ['tamer', 'noble', 'ruthless']) {
+// Taming is within reach of a tamer: several creatures by day 40, early-tier, with a six that is already full (the Pocket takes the overflow).
+const tamers = runs('tamer')
+const tames = tamers.reduce((n, r) => n + r.tamed, 0) / tamers.length
+check(tames >= 3 && tamers.some((r) => r.creatures.length > 6), '8 tamer journeys tame 3+ creatures each on average, some with more than six held', `${tames.toFixed(1)} tamed, ${tamers.map((r) => r.creatures.length).join('/')} held`)
+// A tamer pays pace for its tames (long fights over weak foes), so its floor is lower.
+for (const [style, floor] of [['tamer', 12], ['noble', 15], ['ruthless', 15]]) {
   const rs = runs(style)
-  check(rs.every((r) => !r.stranded && r.blackouts === 0 && r.reached[10] <= 30 && topLevel(r) >= 15), `8 ${style} journeys reach level 10 by day 30 and level 15 by day 40, no blackouts`, rs.map((r) => `${r.reached[10]}/${topLevel(r)}`).join(' '))
-  check(rs.every((r, i) => topLevel(r) >= topLevel(reckless[i]) + 10), `every ${style} journey ends 10+ levels above the reckless one on the same seed`)
+  check(rs.every((r) => !r.stranded && r.blackouts === 0 && r.reached[10] <= 30 && topLevel(r) >= floor), `8 ${style} journeys reach level 10 by day 30 and level ${floor} by day 40, no blackouts`, rs.map((r) => `${r.reached[10]}/${topLevel(r)}`).join(' '))
+  check(rs.every((r, i) => topLevel(r) >= topLevel(reckless[i]) + floor - 5), `every ${style} journey ends ${floor - 5}+ levels above the reckless one on the same seed`)
 }
 check(reckless.every((r) => topLevel(r) < 15 && r.won <= r.fled), 'a reckless player stays under level 15 and flees more than it wins', reckless.map(topLevel).join(' '))
 

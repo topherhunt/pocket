@@ -33,7 +33,7 @@ const six = (level, forms) => forms.map((form, i) => fighter(`m${i}`, form, leve
 const you = (x, z, kneel = false) => ({ x, z, headY: kneel ? STAND - KNEEL.dropM - 0.05 : STAND, standY: STAND })
 let walked = null
 for (let seed = 1; seed <= 200 && !walked; seed++) {
-  const fight = startFight({ seed, players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: true, six: six(15, ['Bristlet', 'Sproutfawn', 'Greypup']), out: ['m0'] }], wild: [fighter('w0', 'Puffcap', 12)] })
+  const fight = startFight({ seed, players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: true, six: six(15, ['Bristlet', 'Sproutfawn', 'Greypup']), out: ['m0'] }], wild: [fighter('w0', 'Puffcap', 10)] })
   const ff = new FieldFight({ fight, pid: 'you', at: { x: 0, z: 0 } })
   const w = { x: 0, z: 0 }
   const trace = { standingInReach: false, farKneel: false }

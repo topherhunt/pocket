@@ -1,0 +1,87 @@
+{
+  "style": "Stylized low-poly 3D game model in the manner of Portal Knights: chunky readable silhouette, simple faceted shapes, flat hand-painted colour fields with clean, clear-cut edges between them, muted earthy colours with a few saturated accents, no photorealism. Natural animal proportions and the creature's own temperament: a grown predator keeps its menace and a young one its softness. One single creature with exactly the anatomy described and nothing added, whole body in frame and centred, seen from slightly to the front-left. Neutral symmetrical rigging pose: still and square, head held level and pointing straight forward along the line of its body, gazing straight ahead, not turned or tilted toward the viewer; body uncurled; every limb clearly separated from the body and from the other limbs. It will be built as a solid 3D model, so it is one solid, self-contained body: no smoke, mist, steam, loose flames, sparks, dust, spray, dripping or flowing liquid, floating particles or light beams; any glow is only on its skin, eyes or markings. No other creatures, objects, ground or scenery. Plain seamless white studio backdrop, evenly lit from all sides with soft shadowless light.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image",
+  "images": [
+    {
+      "id": "cragkid-toon",
+      "prompt": "A round woolly lamb with clusters of large pale crystal horns sprouting from its brow and all along its back through the wool."
+    },
+    {
+      "id": "snowcub-toon",
+      "prompt": "A round fluffy white snow leopard cub with huge paws, small ice-crystal nubs budding along its spine and two short frost-tipped tails."
+    },
+    {
+      "id": "mudnip-toon",
+      "prompt": "A round 0.3 m mud-brown crab with a soft pebble shell and big stalk eyes."
+    },
+    {
+      "id": "stinglet-toon",
+      "prompt": "A round 0.2 m pale scorpion with a soft curled tail and big black eyes."
+    },
+    {
+      "id": "flickerdraco-toon",
+      "prompt": "A 0.4 m slender lizard with orange rib-supported gliding flaps."
+    },
+    {
+      "id": "sandray-toon",
+      "prompt": "A 1.2 m manta ray with sand-coloured scaled skin and a long whip tail, fins spread flat, floating in empty space."
+    },
+    {
+      "id": "glintbeak-toon",
+      "prompt": "A 0.2 m round iridescent green hummingbird with a stubby beak and a pink throat."
+    },
+    {
+      "id": "bloomsloth-toon",
+      "prompt": "A 1.5 m three-toed sloth walking on all fours on long hooked claws, its fur a hanging garden of orchids and bromeliads, with a pale round owl-like face."
+    },
+    {
+      "id": "weirpike-toon",
+      "prompt": "A 2.5 m armoured pike with a long underslung jaw of hooked teeth, a dorsal sail of torn olive fins and a flank of moss-green plates scarred by fights."
+    },
+    {
+      "id": "duskmane-toon",
+      "prompt": "A massive 2.2 m wolf with a ragged sooty black coat, a mane of long jagged black quills along a smoky grey stripe down its back, pale glowing eyes and a scarred muzzle."
+    },
+    {
+      "id": "mycelid-toon",
+      "prompt": "A 2 m four-legged stag-like animal built of woven white fungal threads, grey mushroom caps sprouting along its back and branching antlers of shelf fungus."
+    },
+    {
+      "id": "wispmother-toon",
+      "prompt": "A 3 m salamander with a crown of six glowing lantern lures on long stalks, fins like torn black sails, skin dark as wet stone and a wide needle-toothed mouth."
+    },
+    {
+      "id": "rootcrawler-toon",
+      "prompt": "A 6 m centipede with the head of a stag crowned in mossy antlers, hundreds of legs like gnarled roots and a long body of bark plates overgrown with fern."
+    },
+    {
+      "id": "lumenbell-toon",
+      "prompt": "A 3 m drifting jellyfish-moth with a translucent glowing bell body, long hanging glowing tendrils and four sheer wings with blue-green spots."
+    },
+    {
+      "id": "nightpelt-toon",
+      "prompt": "A 3 m lean black jaguar with faintly glowing green rosettes, six long bladed whip tendrils fanned out from its shoulders, sabre fangs and pale green eyes."
+    },
+    {
+      "id": "ironhorn-toon",
+      "prompt": "A 2.5 m ram with four massive jagged stone horns curling forward into a battering crown, a mane of rust-red stone spikes and cracks glowing molten orange."
+    },
+    {
+      "id": "greatcoil-toon",
+      "prompt": "A colossal 25 m legless serpent overgrown with moss and short vines, a hood of giant orchid petals and amber eyes, its very long thick body stretched out along the ground in one shallow S-curve, never coiled, looped or crossing itself, the tail tapering to a point."
+    },
+    {
+      "id": "gyreking-toon",
+      "prompt": "A colossal condor-eagle with a 14 m wingspan, slate and rust plumage and a crown of stone-hard feathers, standing with wings spread wide."
+    },
+    {
+      "id": "hoarfather-toon",
+      "prompt": "A colossal 7 m woolly mammoth with tusks curving into ice, a coat of snow and frost, rime grown like small trees on its back."
+    },
+    {
+      "id": "morrowmaw-toon",
+      "prompt": "An immense 10 m alligator snapping turtle with a ridged shell like a mossy island, a hooked beak, reeds growing on its back."
+    }
+  ]
+}

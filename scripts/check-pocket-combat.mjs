@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-combat.mjs
 
-import { BASIC, PLAYER_CAP, choose, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { BASIC, PLAYER_CAP, choose, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
 import { tameChance } from '../src/pocket/respect.js'
 
 let failures = 0
@@ -99,6 +99,16 @@ const aside = solo(12, [creature('a')], [creature('w')])
 const asideEv = resolveRound(aside, new Map([['p', { tame: 'w', actions: { a: bite('w') } }]]))
 check(asideEv.some((e) => e.type === 'hold' && e.id === 'a') && !asideEv.some((e) => e.type === 'hit' && e.id === 'a'), 'taming, your creature steps aside and Holds whatever it was told')
 check(ruthless.every((f) => f.creatures.get('w').gone !== 'tamed'), 'fighting ruthless, it never can')
+
+// A foe that trusts you holds its ground: the same hurt cautious creature has less urge to flee, and more to Hold, at 80 Respect than at 20.
+const wary = solo(13, [creature('a')], [creature('w', { temperament: 'cautious' })])
+wary.creatures.get('w').hp = Math.round(wary.creatures.get('w').maxHp * 0.3)
+const urge = (R) => {
+  wary.wildRespect.get('w').set('p', R)
+  const picks = score(wary, wary.creatures.get('w'))
+  return { flee: picks.find((x) => x.action.kind === 'flee').score, hold: picks.find((x) => x.action.kind === 'hold').score }
+}
+check(urge(80).flee < urge(20).flee && urge(80).hold > urge(20).hold, 'a hurt cautious foe flees less and Holds more at 80 Respect than at 20', `flee ${urge(20).flee.toFixed(2)} -> ${urge(80).flee.toFixed(2)}`)
 
 const coop = startFight({ seed: 5, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six: [creature('a')], out: ['a'] }, { id: 'q', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('b')], out: ['b'] }], wild: [creature('w', { level: 60, temperament: 'fierce' }), creature('w2', { level: 60, temperament: 'fierce' })] })
 resolveRound(coop, new Map([['p', { actions: { a: bite('w') } }], ['q', { actions: { b: bite('w') } }]]))

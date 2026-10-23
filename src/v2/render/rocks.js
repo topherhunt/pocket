@@ -2037,6 +2037,9 @@ class RockBed {
     this.lift2 = 0
     this.liftNear2 = 0
     this.liftNearSq = Math.max(0, LIFT_REACH - tile * 2) ** 2
+    // Bumped whenever a tile joins or leaves `tiles`; `_walkNear` rescans on a change.
+    this.tileEpoch = 0
+    this.nearScan = { epoch: -1, x: 0, y: 0, z: 0, reach: 0, slack: 0 }
 
     this._m = new THREE.Matrix4()
     // The rolled, squashed, scaled box `_m` is composed over; see `_growTile`.
@@ -3037,13 +3040,22 @@ class RockBed {
     }
   }
 
-  /** Trees' `_walkNear`, on this bed's tile and `nearMargin`. */
+  /**
+   * Trees' `_walkNear`, on this bed's tile and `nearMargin`. A scan records `slack`, the least distance the camera
+   * and the near radius could move together before any tile in or beside the box meets a walk condition (capped at
+   * half a tile, well inside `nearMargin`); the next scans are skipped until that is spent or a tile comes or goes.
+   */
   _walkNear(camX, camY, camZ, gver, now) {
     const r2 = this.nearSq - this.liftNear2
     if (r2 <= 0) return
     const tile = this.tile
     const margin = this.nearMargin
-    const reach = Math.sqrt(r2) + margin
+    const nearR = Math.sqrt(r2)
+    const reach = nearR + margin
+    const scan = this.nearScan
+    const spent = Math.hypot(camX - scan.x, camY - scan.y, camZ - scan.z) + Math.abs(reach - scan.reach)
+    if (scan.epoch === this.tileEpoch && spent < scan.slack) return
+    let slack = tile * 0.5
     const x1 = Math.floor((camX + reach) / tile)
     const z0 = Math.floor((camZ - reach) / tile)
     const z1 = Math.floor((camZ + reach) / tile)
@@ -3054,15 +3066,27 @@ class RockBed {
         const dx = (tx + 0.5) * tile - camX
         const dz = (tz + 0.5) * tile - camZ
         const c2 = dx * dx + dz * dz
-        if (c2 >= reach * reach) continue
-        const mx = camX - t.wx
-        const my = camY - t.wy
-        const mz = camZ - t.wz
-        if ((!t.near && c2 < r2) || mx * mx + my * my + mz * mz >= margin * margin) {
+        const inside = c2 < reach * reach
+        let mx = camX - t.wx
+        let my = camY - t.wy
+        let mz = camZ - t.wz
+        let w2 = mx * mx + my * my + mz * mz
+        if (inside && ((!t.near && c2 < r2) || w2 >= margin * margin)) {
           this._walkTile(t, camX, camY, camZ, gver, now)
+          w2 = 0
         }
+        const c = Math.sqrt(c2)
+        // A tile outside the circle can only matter once the circle reaches it.
+        if (w2 >= margin * margin) slack = Math.min(slack, c - reach)
+        else slack = Math.min(slack, margin - Math.sqrt(w2), t.near ? Infinity : c - nearR)
       }
     }
+    scan.epoch = this.tileEpoch
+    scan.x = camX
+    scan.y = camY
+    scan.z = camZ
+    scan.reach = reach
+    scan.slack = slack
   }
 
   /** Walk the tile on the next update whatever its bucket says. */
@@ -3077,6 +3101,7 @@ class RockBed {
   _evict(key, tile) {
     this._release(tile)
     this.tiles.delete(key)
+    this.tileEpoch++
     const bucket = this.buckets[tile.phase]
     const last = bucket.pop()
     if (last !== tile) {
@@ -3895,6 +3920,7 @@ class RockBed {
         gver: this.ground ? this.ground.groundVersion : 0,
       }
       this.tiles.set(key, fresh)
+      this.tileEpoch++
       bucket.push(fresh)
       this._markDue(fresh)
     }
