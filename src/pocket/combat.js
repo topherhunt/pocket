@@ -13,18 +13,25 @@ export const OWN_ELEMENT = 1.25
 export const SPREAD = 0.75
 export const NOBLE = 0.5
 export const ROLL = [0.85, 1]
-export const BLIND_MISS = 0.5
-export const MARK_X = 1.5
-export const SHIELD_X = 0.5
-export const HEAL = 0.25 // of max HP
+export const BLIND_MISS = 0.3
+export const MARK_X = 2
+export const SHIELD_X = 0.55
+export const HEAL = 0.3 // of max HP
 export const FEAR_BELOW = 0.25
-export const WEARY = 0.75 // each heal a creature has already cast in the fight is this much of the last one, so heal-and-shield stalls wind down
+export const WEARY = 0.75 // each heal or shield a creature has already cast in the fight is this much of the last one, so heal-and-shield stalls wind down
 export const CRIT_X = 1.5
 export const SUNDER_X = 1.25 // damage a sundered creature takes
+export const ROOT_X = 0.65 // damage a rooted creature deals
 export const CHILL_X = 0.7 // speed of a chilled creature
 export const DOT = { burn: 0.06, poison: 0.05 } // max-HP share lost at the end of each round it lasts; never spends a creature
 // A status set in round r lasts through round r + span (a dot ticks at the end of each of them).
-export const SPAN = { blind: 1, mark: 1, root: 1, shield: 1, chill: 2, sunder: 2, burn: 2, poison: 3 }
+export const SPAN = { blind: 2, mark: 2, root: 2, shield: 2, chill: 2, sunder: 2, soaked: 2, burn: 2, poison: 3 }
+// Interactions between statuses and elements (combat.md, Interactions).
+export const HEAVY = 90 // power from which a hit is a heavy: a heavy on a marked foe is a sure crit
+export const SHATTER_X = 1.4 // a Stone hit on a chilled foe
+export const DREAD_BELOW = 0.4 // fear's HP threshold against a blinded foe
+export const STACKS = 3 // poison stacks this deep, each adding STACK_DOT of the base tick
+export const STACK_DOT = 0.5
 const CURABLE = ['burn', 'poison', 'chill', 'sunder', 'blind']
 export const NEAR_BEST = 0.1
 export const TEMPERAMENT_FLEE = { cautious: 1.2, cunning: 0.7, fierce: 0.3 }
@@ -89,7 +96,7 @@ export function startFight({ seed, kind = 'wild', players, wild = [] }) {
 function enrollCreature(fight, c, side, owner, out) {
   if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
   if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
-  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, fought: out, gone: null })
+  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, poisonStacks: 0, fought: out, gone: null })
 }
 
 function enroll(fight, p) {
@@ -153,14 +160,32 @@ function targetsFor(fight, c, move) {
   return foes
 }
 
+/**
+ * What `t`'s statuses do to a hit of `move`: the damage multiplier and whether the hit is a sure crit. Mark and shatter
+ * are spent by the first hit of a move, so only `first` carries them.
+ */
+export function statusEdge(move, t, first = true) {
+  let x = 1, crit = false
+  if (t.status.mark && first) { x *= MARK_X; crit = move.power >= HEAVY }
+  if (t.status.shield) x *= t.shieldX
+  if (t.status.sunder) x *= SUNDER_X
+  if (move.element === 'Stone' && t.status.chill && first) x *= SHATTER_X
+  return { x, crit }
+}
+
+// The damage a hit of `move` is expected to do to `f`, statuses and all (a rooted foe can't be dodged, nor does blindness fumble the blow).
 function expected(fight, c, f, move) {
   const spread = move.target === 'foes' ? SPREAD : 1
-  const mark = f.status.mark ? MARK_X : 1
-  const shield = f.status.shield ? f.shieldX : 1
-  const sunder = f.status.sunder ? SUNDER_X : 1
   const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
-  const hit = damage(c, f, move, { stance, spread, roll: MEAN_ROLL }) * (1 + (move.crit || 0) * (CRIT_X - 1))
-  return hit * (move.hits || 1) * (move.acc || 1) * mark * shield * sunder * (c.status.blind ? 1 - BLIND_MISS : 1)
+  const base = damage(c, f, move, { stance, spread, roll: MEAN_ROLL })
+  let total = 0
+  for (let h = 0; h < (move.hits || 1); h++) {
+    const { x, crit } = statusEdge(move, f, h === 0)
+    total += base * x * (1 + (crit ? 1 : move.crit || 0) * (CRIT_X - 1))
+  }
+  total *= c.status.root ? ROOT_X : 1
+  const pinned = f.status.root
+  return total * (pinned ? 1 : move.acc || 1) * (c.status.blind && !pinned ? 1 - BLIND_MISS : 1)
 }
 
 // The most damage `f` could do to `c`'s side next round: what makes a target worth hurting, or worth blinding.
@@ -191,7 +216,7 @@ export function score(fight, c) {
         if (t.side !== c.side) v = hitValue(fight, c, t, move, threats.get(t.id))
         // HP back as a share of what it has, as a hit's worth is HP taken as a share of what the foe has.
         else if (move.effect === 'heal') v = Math.min(1, Math.min(healAmount(t, move) * t.maxHp, t.maxHp - t.hp) / t.hp) * (0.5 + worstThreat) + (move.cure ? 0.1 * CURABLE.filter((k) => t.status[k]).length : 0)
-        else if (move.effect === 'shield') v = t.status.shield ? 0 : (1 - (move.amount || SHIELD_X)) * worstThreat
+        else if (move.effect === 'shield') v = t.status.shield ? 0 : ((1 - shieldAmount(t, move)) + (move.reflect || 0) * shieldAmount(t, move)) * worstThreat * turns(c, foes, move)
       }
       out.push({ action: { kind: 'move', move: move.name, target }, score: v - cost })
     }
@@ -214,17 +239,34 @@ function hitValue(fight, c, f, move, threatOf) {
     if (move.prio && e >= f.hp) v += 0.4
     if (move.drain) v += move.drain * Math.min(e, f.hp) / c.maxHp * Math.min(1, 1 - c.hp / c.maxHp + 0.2)
     if (move.recoil) v -= move.recoil * Math.min(e, f.hp) / c.hp
+    if (move.element === 'Wind' && f.status.burn) v += (DOT.burn * f.maxHp * (1 + SPAN.burn)) / f.hp
   }
-  if (move.inflict && !f.status[move.inflict.status]) v += move.inflict.chance * inflictValue(move.inflict.status, f, threatOf)
-  if (move.effect === 'blind' && !f.status.blind) v += BLIND_MISS * threatOf * (SPAN.blind + 1)
-  if (move.effect === 'mark' && !f.status.mark) v += (MARK_X - 1) * bestShare(fight, c, f) * 0.6
-  if (move.effect === 'root' && !f.status.root) v += f.side === 'wild' || fight.kind === 'challenge' ? 0.2 : 0.4
-  if (move.effect === 'fear' && f.hp - (move.power > 0 ? expected(fight, c, f, move) : 0) < FEAR_BELOW * f.maxHp) v += 0.5 + threatOf
+  if (move.element === 'Water' && f.status.burn) v -= (DOT.burn * f.maxHp * (f.status.burn - fight.round)) / f.hp
+  if (move.inflict && !f.status[move.inflict.status]) v += inflictChance(move.inflict, f) * inflictValue(fight, c, move, move.inflict.status, f, threatOf)
+  if (move.effect === 'blind' && !f.status.blind) v += BLIND_MISS * threatOf * turns(c, [f], move) + dreadValue(fight, c, f)
+  if (move.effect === 'mark' && !f.status.mark) v += leverage(fight, c, f, 'mark') * 0.85
+  if (move.effect === 'root' && !f.status.root) v += (f.side === 'wild' || fight.kind === 'challenge' ? 0.2 : 0.4) + leverage(fight, c, f, 'root') * 0.85 + (1 - ROOT_X) * threatOf * turns(c, [f], move)
+  if (move.effect === 'fear' && f.hp - (move.power > 0 ? expected(fight, c, f, move) : 0) < fearBelow(f) * f.maxHp) v += 0.5 + threatOf
   return v * (0.5 + threatOf)
 }
 
+// Foe rounds a two-round blind or shield covers: both if `c` acts before every foe in `foes` this round, else only the next.
+const turns = (c, foes, move) => (foes.every((f) => goesFirst(c, f, move)) ? 2 : 1)
+const goesFirst = (c, f, move) => { const p = phaseOf(c, { kind: 'move', move: move.name }); return p < 1 || (p === 1 && speedOf(c) >= speedOf(f)) }
+
 // The fraction of max HP `move` heals `t` for now.
 const healAmount = (t, move) => (move.amount || HEAL) * WEARY ** (t.heals || 0)
+// The damage multiplier `move` would leave on `t` as a shield now: each shield `t` has cast leaves less.
+const shieldAmount = (t, move) => 1 - (1 - (move.amount || SHIELD_X)) * WEARY ** (t.shields || 0)
+const fearBelow = (f) => (f.status.blind ? DREAD_BELOW : FEAR_BELOW)
+// A status that can't land: the soaked don't catch fire; chill always lands on the soaked.
+const inflictChance = (inf, f) => (inf.status === 'burn' && f.status.soaked ? 0 : inf.status === 'chill' && f.status.soaked ? 1 : inf.chance)
+
+// What blinding `f` is worth beyond the misses: a fear move of mine that its low HP would then scare off.
+function dreadValue(fight, c, f) {
+  const fears = legalMoves(c).some((m) => m.effect === 'fear')
+  return fears && f.hp / f.maxHp < DREAD_BELOW && f.hp / f.maxHp >= FEAR_BELOW ? 0.5 : 0
+}
 
 // The share of `f`'s HP that `c`'s hardest affordable hit takes.
 function bestShare(fight, c, f) {
@@ -233,13 +275,23 @@ function bestShare(fight, c, f) {
   return Math.min(1, best)
 }
 
+// How much more of `f`'s HP `c`'s best affordable hit takes while `f` carries `status`.
+function leverage(fight, c, f, status) {
+  return bestShare(fight, c, { ...f, status: { ...f.status, [status]: Infinity } }) - bestShare(fight, c, f)
+}
+
 // What landing `status` on `f` is worth, in the units of a hit's share of the foe's HP.
-function inflictValue(status, f, threatOf) {
+function inflictValue(fight, c, move, status, f, threatOf) {
+  if (status === 'poison') {
+    const next = Math.min(STACKS, (f.poisonStacks || 0) + 1)
+    return Math.min(1, (DOT.poison * (1 + STACK_DOT * (next - 1)) * (SPAN.poison + 1) * f.maxHp) / f.hp) * 0.8
+  }
   if (status in DOT) return Math.min(1, (DOT[status] * (SPAN[status] + 1) * f.maxHp) / f.hp) * 0.8
-  if (status === 'chill') return 0.12
-  if (status === 'sunder') return 0.2
-  if (status === 'blind') return BLIND_MISS * threatOf * (SPAN.blind + 1)
-  if (status === 'root') return f.side === 'wild' ? 0.2 : 0.4
+  if (status === 'chill') return 0.12 + leverage(fight, c, f, 'chill')
+  if (status === 'sunder') return leverage(fight, c, f, 'sunder') * 1.6
+  if (status === 'soaked') return legalMoves(c).some((m) => m.inflict && m.inflict.status === 'chill') ? 0.12 : 0.04
+  if (status === 'blind') return BLIND_MISS * threatOf * turns(c, [f], move)
+  if (status === 'root') return (f.side === 'wild' ? 0.2 : 0.4) + leverage(fight, c, f, 'root') * 0.85 + (1 - ROOT_X) * threatOf * turns(c, [f], move)
   throw new Error(`inflictValue: ${status}`)
 }
 
@@ -334,11 +386,14 @@ export function resolveRound(fight, picks) {
     say({ type: 'player-fled', player: p.id })
   }
   for (const c of fight.creatures.values()) if (c.out) for (const [k, share] of Object.entries(DOT)) if (c.status[k] >= fight.round && c.hp > 1) {
-    const d = Math.min(c.hp - 1, Math.max(1, Math.round(share * c.maxHp)))
+    const d = Math.min(c.hp - 1, Math.max(1, Math.round(share * c.maxHp * (k === 'poison' ? 1 + STACK_DOT * (Math.max(1, c.poisonStacks) - 1) : 1))))
     c.hp -= d
     say({ type: 'dot', id: c.id, status: k, damage: d })
   }
-  for (const c of fight.creatures.values()) for (const k of Object.keys(c.status)) if (c.status[k] <= fight.round) delete c.status[k]
+  for (const c of fight.creatures.values()) {
+    for (const k of Object.keys(c.status)) if (c.status[k] <= fight.round) delete c.status[k]
+    if (!c.status.poison) c.poisonStacks = 0
+  }
   end(fight, say)
   return events
 }
@@ -348,7 +403,7 @@ const speedOf = (c) => c.speed * (c.status.chill || c.status.root ? CHILL_X : 1)
 const phaseOf = (c, a) => {
   if (a.kind !== 'move') return 1
   const m = c.moves.find((x) => x.name === a.move)
-  return m.prio ? 0.5 : m.slow ? 2 : 1
+  return m.power === 0 ? 0.25 : m.prio ? 0.5 : m.slow ? 2 : c.status.root ? 1.5 : 1
 }
 
 function bump(fight, wildId, playerId, by) {
@@ -386,7 +441,7 @@ function brew(fight, c, t, e) {
     bump(fight, t.id, c.owner, e.respect)
   } else if (e.k === 'wildness') t.wildness = Math.max(0, t.wildness + e.delta)
   else if (e.k === 'root') t.status.root = fight.round + 1
-  else if (e.k === 'cure') delete t.status[e.status]
+  else if (e.k === 'cure') { delete t.status[e.status]; if (e.status === 'poison') t.poisonStacks = 0 }
   else if (e.k === 'ward') t.ward = { element: e.element, until: fight.round + e.rounds, x: e.x }
   else throw new Error(`item: ${e.k} is not an effect on the field`)
 }
@@ -396,7 +451,8 @@ function act(fight, c, a, say) {
   if (!move) throw new Error(`act: ${c.id} has no move ${a.move}`)
   if (move.cost > c.stamina) throw new Error(`act: ${c.id} can't afford ${move.name}`)
   c.stamina -= move.cost
-  if (c.status.blind && draw(fight) < BLIND_MISS) return say({ type: 'miss', id: c.id, move: move.name })
+  // Blindness fumbles a move aimed at foes, unless every foe it picked is rooted.
+  const fumbles = (ts) => c.status.blind && !(ts.length > 0 && ts.every((t) => t.status.root)) && draw(fight) < BLIND_MISS
   let targets
   if (move.target === 'self') targets = [c]
   else if (move.target === 'foes') targets = foesOf(fight, c)
@@ -406,7 +462,7 @@ function act(fight, c, a, say) {
     targets = [t]
   } else if (typeof a.target === 'string' && a.target.startsWith('player:')) {
     const p = fight.players.get(a.target.slice(7))
-    if (exposed(fight).includes(p)) return hitPlayer(fight, c, p, say)
+    if (exposed(fight).includes(p)) return fumbles([]) ? say({ type: 'miss', id: c.id, move: move.name }) : hitPlayer(fight, c, p, say)
     targets = foesOf(fight, c).slice(0, 1)
   } else {
     const t = fight.creatures.get(a.target)
@@ -414,45 +470,93 @@ function act(fight, c, a, say) {
     targets = t && t.out && t.side !== c.side ? [t] : foes.length ? [pick(fight, foes)] : []
   }
   if (targets.length === 0) return say({ type: 'fizzle', id: c.id, move: move.name })
+  if ((move.target === 'foe' || move.target === 'foes') && fumbles(targets)) return say({ type: 'miss', id: c.id, move: move.name })
   for (const t of targets) {
     const foe = t.side !== c.side
-    if (foe && move.acc && draw(fight) >= move.acc) { say({ type: 'miss', id: c.id, move: move.name }); continue }
+    if (foe && move.acc && !t.status.root && draw(fight) >= move.acc) { say({ type: 'miss', id: c.id, move: move.name }); continue }
     let dealt = 0
     if (move.power > 0 && foe) {
       const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
       for (let h = 0; h < (move.hits || 1) && t.hp > 0; h++) {
         const roll = ROLL[0] + draw(fight) * (ROLL[1] - ROLL[0])
-        const crit = move.crit ? draw(fight) < move.crit : false
+        const edge = statusEdge(move, t, h === 0)
+        const crit = edge.crit || (move.crit ? draw(fight) < move.crit : false)
         let d = damage(c, t, move, { stance, spread: move.target === 'foes' ? SPREAD : 1, roll })
         if (crit) d = Math.round(d * CRIT_X)
-        if (t.status.mark) d = Math.round(d * MARK_X)
-        if (t.status.shield) d = Math.max(1, Math.round(d * t.shieldX))
-        if (t.status.sunder) d = Math.round(d * SUNDER_X)
+        d = Math.round(d * edge.x * (c.status.root ? ROOT_X : 1))
+        d = Math.max(1, d)
         if (t.ward && t.ward.element === move.element && t.ward.until >= fight.round) d = Math.max(1, Math.round(d * t.ward.x))
         d = Math.min(d, t.hp)
         t.hp -= d
         dealt += d
         say({ type: 'hit', id: c.id, move: move.name, target: t.id, damage: d, x: matchup(move.element, t.elements), crit })
+        if (h === 0 && t.status.mark) { delete t.status.mark; if (edge.crit) say({ type: 'exposed', id: c.id, move: move.name, target: t.id }) }
+        if (h === 0 && move.element === 'Stone' && t.status.chill) {
+          delete t.status.chill
+          t.status.sunder = fight.round + SPAN.sunder
+          say({ type: 'shatter', id: c.id, move: move.name, target: t.id })
+        }
+        if (t.status.shield && t.shieldReflect) {
+          const back = Math.min(c.hp - 1, Math.round(t.shieldReflect * d))
+          if (back > 0) { c.hp -= back; say({ type: 'reflect', id: t.id, target: c.id, damage: back }) }
+        }
       }
       if (move.drain) c.hp = Math.min(c.maxHp, c.hp + Math.round(move.drain * dealt))
       if (move.recoil) c.hp = Math.max(1, c.hp - Math.round(move.recoil * dealt))
     }
+    if (foe && move.element === 'Water' && t.out && t.hp > 0) {
+      if (t.status.burn) {
+        delete t.status.burn
+        t.status.soaked = fight.round + SPAN.soaked
+        say({ type: 'douse', id: c.id, move: move.name, target: t.id })
+      }
+    }
+    if (foe && move.element === 'Wind' && move.power > 0 && t.hp > 0 && t.status.burn) fan(fight, c, t, say)
     if (move.effect === 'heal') {
       t.hp = Math.min(t.maxHp, t.hp + Math.round(healAmount(t, move) * t.maxHp))
       t.heals = (t.heals || 0) + 1
     }
-    else if (move.effect === 'fear') { if (t.hp > 0 && t.hp < FEAR_BELOW * t.maxHp) leave(fight, t, 'feared', say) }
-    else if (move.effect === 'shield') { t.status.shield = fight.round + SPAN.shield; t.shieldX = move.amount || SHIELD_X }
+    else if (move.effect === 'fear') {
+      if (t.hp > 0 && t.hp < fearBelow(t) * t.maxHp) {
+        if (t.hp >= FEAR_BELOW * t.maxHp) say({ type: 'dread', id: c.id, move: move.name, target: t.id })
+        leave(fight, t, 'feared', say)
+      }
+    }
+    else if (move.effect === 'shield') {
+      t.status.shield = fight.round + SPAN.shield
+      t.shieldX = shieldAmount(t, move)
+      t.shieldReflect = move.reflect || 0
+      t.shields = (t.shields || 0) + 1
+    }
     else if (move.effect) t.status[move.effect] = fight.round + SPAN[move.effect]
-    if (move.cure) for (const k of CURABLE) delete t.status[k]
+    if (move.cure) { for (const k of CURABLE) delete t.status[k]; t.poisonStacks = 0 }
     if (move.effect) say({ type: 'effect', id: c.id, move: move.name, effect: move.effect, target: t.id })
     const inf = move.inflict
-    if (inf && foe && t.hp > 0 && t.out && (inf.chance >= 1 || draw(fight) < inf.chance)) {
-      t.status[inf.status] = fight.round + SPAN[inf.status]
-      say({ type: 'status', id: c.id, move: move.name, target: t.id, status: inf.status })
+    if (inf && foe && t.hp > 0 && t.out) {
+      const chance = inflictChance(inf, t)
+      if (chance >= 1 || draw(fight) < chance) {
+        if (inf.status === 'chill' && t.status.soaked) delete t.status.soaked
+        afflict(fight, c, move, t, inf.status, say)
+      }
     }
     if (t.hp === 0 && t.out) leave(fight, t, 'spent', say)
   }
+}
+
+// Lands `status` on `t`; poison on the already poisoned stacks (up to STACKS) and starts its span over.
+function afflict(fight, c, move, t, status, say) {
+  t.status[status] = fight.round + SPAN[status]
+  if (status === 'poison') t.poisonStacks = Math.min(STACKS, (t.poisonStacks || 0) + 1)
+  say({ type: 'status', id: c.id, move: move.name, target: t.id, status, stacks: status === 'poison' ? t.poisonStacks : undefined })
+}
+
+// A Wind hit on a burning foe fans it: the burn starts over, ticks at once, and catches on the foe's neighbours.
+function fan(fight, c, t, say) {
+  t.status.burn = fight.round + SPAN.burn
+  const d = Math.min(t.hp - 1, Math.max(1, Math.round(DOT.burn * t.maxHp)))
+  t.hp -= d
+  say({ type: 'fan', id: c.id, target: t.id, damage: d })
+  for (const o of foesOf(fight, c)) if (o !== t && !o.status.burn && !o.status.soaked) { o.status.burn = fight.round + SPAN.burn; say({ type: 'status', id: c.id, move: null, target: o.id, status: 'burn' }) }
 }
 
 function hitPlayer(fight, c, p, say) {

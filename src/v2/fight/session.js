@@ -13,7 +13,7 @@ export const BUTTONS = 12 // two columns of six on the panel
 const FIGHT_ITEMS = POTIONS.filter((p) => (p.use.where === 'fight' || p.use.where === 'both') && (p.use.on === 'creature' || p.use.on === 'wild') && p.use.effects.every((e) => e.k !== 'revive' && e.k !== 'stamina'))
 const ELEMENT_NOTE = (x) => (x > 1 ? ' (strong)' : x < 1 ? ' (weak)' : '')
 // The statuses a move's rider inflicts (combat.js), as they read in the notes.
-const STATUSES = { burn: 'burning', poison: 'poisoned', chill: 'chilled', sunder: 'sundered', blind: 'blinded', root: 'rooted' }
+const STATUSES = { burn: 'burning', poison: 'poisoned', chill: 'chilled', sunder: 'sundered', blind: 'blinded', root: 'rooted', soaked: 'soaked' }
 const STATUS_NOTE = (k) => {
   if (!(k in STATUSES)) throw new Error(`fight notes: no status ${k}`)
   return STATUSES[k]
@@ -92,7 +92,13 @@ export class FightSession {
     const n = (id) => this.name(id)
     switch (e.type) {
       case 'hit': return `${n(e.id)} uses ${e.move} on ${n(e.target)}: ${e.damage}${e.crit ? ', a telling blow' : ''}${ELEMENT_NOTE(e.x)}`
-      case 'status': return `${n(e.target)} is ${STATUS_NOTE(e.status)}`
+      case 'status': return `${n(e.target)} is ${STATUS_NOTE(e.status)}${e.stacks > 1 ? ` (x${e.stacks})` : ''}`
+      case 'shatter': return `${n(e.id)}'s ${e.move} shatters the chilled ${n(e.target)}`
+      case 'douse': return `${n(e.id)}'s ${e.move} douses the burn on ${n(e.target)}`
+      case 'fan': return `${n(e.id)}'s gust fans the flames on ${n(e.target)}: ${e.damage}`
+      case 'reflect': return `${n(e.id)}'s ward turns the blow back on ${n(e.target)}: ${e.damage}`
+      case 'exposed': return `${n(e.id)}'s ${e.move} finds the marked gap, a telling blow`
+      case 'dread': return `${n(e.target)} is blind and shaking`
       case 'dot': return `${n(e.id)} suffers the ${e.status}: ${e.damage}`
       case 'disobey': return `${n(e.id)} ignores you`
       case 'miss': return `${n(e.id)} misses`

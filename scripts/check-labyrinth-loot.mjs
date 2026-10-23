@@ -20,6 +20,9 @@ import { buildGem } from '../src/props/palisade.js'
 import { LabyrinthLoot, TREASURE_KIND, contentsOf } from '../src/v2/labyrinth-loot.js'
 import { LabyrinthPatrol, PATROL, patrolOf, regionTier, roundAt } from '../src/v2/labyrinth-patrol.js'
 import { Taken } from '../src/v2/taken.js'
+import { WildCreatures } from '../src/v2/render/wild-creatures.js'
+import { FightSession } from '../src/v2/fight/session.js'
+import { Party } from '../src/v2/fight/party.js'
 import { plinthTable, LOOT } from '../src/pocket/items/loot.js'
 import { wildBand } from '../src/pocket/danger.js'
 import { HABITATS, TIER_ORDER, UNSEEN, WATER } from '../src/pocket/habitat.js'
@@ -246,40 +249,153 @@ const regionAt = (x, z) => regionOf(labyrinths.siteAt(x, z))
 }
 
 {
-  // Noticing: the half circle it faces, within noticeM; engaging within engageM; the deck is out of its sight.
-  const P = new LabyrinthPatrol({ labyrinths, seed: SEED, regionAt, ground: (x, z) => field.heightAt(x, z) })
-  const s = sites[3], T = 4321
-  const far = { x: s.cx + s.reach * 3, y: 0, z: s.cz }
-  P.update({ x: s.cx, y: 0, z: s.cz }, T)
-  const [lead] = P.list()
-  const probe = (ahead, side = 0, rise = 0) => {
-    const g = field.heightAt(lead.x, lead.z)
-    const fx = Math.sin(lead.heading), fz = Math.cos(lead.heading)
-    const head = { x: lead.x + fx * ahead - fz * side, y: g + rise, z: lead.z + fz * ahead + fx * side }
-    P.update(head, T)
-    return P.list().find((p) => p.id === lead.id)
+  // Noticing and the chase: walls block sight, the half circle it faces, the deck out of its sight, and the graph walk to her.
+  const make = () => new LabyrinthPatrol({ labyrinths, seed: SEED, regionAt, ground: (x, z) => field.heightAt(x, z) })
+  const T = 4321
+  const ground = (x, z) => field.heightAt(x, z)
+  const here = { x: 0, z: 0, moving: false, heading: 0 }
+  // Spots about walker `p` of site `s` at T, in its half circle: `open` with no wall between, `blocked` with one (and not in a wall).
+  const spotsAbout = (s, p) => {
+    roundAt(p.round, T, here)
+    const w = { x: here.x, z: here.z, heading: here.heading }
+    const out = { open: [], blocked: [] }
+    for (let ax = -5.5; ax <= 5.5; ax += 0.25) {
+      for (let az = -5.5; az <= 5.5; az += 0.25) {
+        const x = w.x + ax, z = w.z + az, d = Math.hypot(ax, az)
+        if (d < 0.8 || d > PATROL.noticeM - 0.4 || Math.sin(w.heading) * ax + Math.cos(w.heading) * az < 0.3 * d) continue
+        if (labyrinths.nodeAt(s, x, z) === -1 || labyrinths.wallAt(x, z, 0.1)) continue
+        out[labyrinths.sightClear(w.x, w.z, x, z) ? 'open' : 'blocked'].push({ x, z, d })
+      }
+    }
+    return { w, ...out }
   }
-  const stateOf = (...a) => { const e = probe(...a); P.update(far, T); return e.state }
-  const encounters = []
-  P.onEncounter = (p) => encounters.push(p)
-  check(stateOf(4) === 'noticed', `she is noticed ${4} m ahead of it`)
-  check(stateOf(-4) === 'patrol', 'and not 4 m behind it: it faces a half circle')
-  check(stateOf(4, 4) === 'noticed' && stateOf(0.1, 4) === 'noticed' && stateOf(-0.1, 4) === 'patrol', 'the half circle runs to its sides, 4 m across, and ends at its shoulders')
-  check(stateOf(PATROL.noticeM + 1) === 'patrol', `and not ${PATROL.noticeM + 1} m ahead: past noticeM`)
-  check(stateOf(4, 0, PATROL.aboveM + 3) === 'patrol', `and not from ${PATROL.aboveM + 3} m over the ground, up on a deck`)
-  check(encounters.length === 0, 'noticing alone starts no encounter')
-  const engaged = probe(PATROL.engageM - 1)
-  check(engaged.state === 'engaged' && encounters.length === 1 && encounters[0].id === lead.id && encounters[0].species === lead.species && encounters[0].level === lead.level, 'close inside the half circle it engages, and the callback gets it', JSON.stringify(encounters[0]))
-  probe(PATROL.engageM - 1)
-  check(encounters.length === 1, 'staying close starts the encounter once, not every frame')
-  P.update(far, T)
-  check(P.list().find((p) => p.id === lead.id).state === 'patrol', 'once she is past forgetM it is on its round again')
-  const again = probe(PATROL.engageM - 1)
-  check(again.state === 'engaged' && encounters.length === 2, 'and it can engage her again')
-  let refused = false
-  try { new LabyrinthPatrol({ labyrinths, seed: SEED, regionAt, ground: field }) } catch { refused = true }
-  check(refused, 'a patrol handed the height field instead of a ground function is refused at construction, not at the first walker in sight')
-  check(PATROL.forgetM > PATROL.noticeM && PATROL.noticeM > PATROL.engageM, 'the ranges nest: engage inside notice inside forget')
+  const lay = (P, s) => P.update({ x: s.cx, y: ground(s.cx, s.cz), z: s.cz }, T)
+  const stateAfter = (P, id, spot, time = T) => {
+    P.update({ x: spot.x, y: ground(spot.x, spot.z), z: spot.z }, time)
+    return P.list().find((e) => e.id === id)
+  }
+  const farFrom = (s) => ({ x: s.cx + s.reach * 3, y: 0, z: s.cz })
+
+  // The scenes: the first walkers whose half circle holds both an open spot beyond engage range, a wall-blocked spot inside engage range, and an open spot inside it.
+  const scenes = []
+  for (const s of sites.slice(0, 20)) {
+    for (const p of patrolOf(SEED, s, labyrinths.mazeOf(s), regionOf(s))) {
+      const sp = spotsAbout(s, p)
+      const openFar = sp.open.find((o) => o.d > PATROL.engageM + 0.5), openNear = sp.open.find((o) => o.d < PATROL.engageM - 0.5)
+      const blockedNear = sp.blocked.find((o) => o.d < PATROL.engageM - 0.3), blockedFar = sp.blocked.find((o) => o.d > PATROL.engageM + 0.5)
+      if (openFar && openNear && blockedNear && blockedFar) scenes.push({ s, p, sp, openFar, openNear, blockedNear, blockedFar })
+    }
+    if (scenes.length >= 4) break
+  }
+  check(scenes.length >= 3, 'the shipped mazes hold walkers with an open spot and a walled-off spot in their half circle to test against', `${scenes.length} scenes`)
+
+  {
+    const { s, p, openFar, openNear, blockedNear, blockedFar } = scenes[0]
+    const P = make()
+    const encounters = []
+    P.onEncounter = (e) => encounters.push(e)
+    const state = (spot) => { const e = stateAfter(P, p.id, spot); P.update(farFrom(s), T); return e.state }
+    lay(P, s)
+    check(state(openFar) === 'chasing' && encounters.length === 0, `she is noticed ${openFar.d.toFixed(1)} m ahead of it down an open corridor, and noticing alone starts no encounter`)
+    check(state(blockedFar) === 'patrol', `and not ${blockedFar.d.toFixed(1)} m ahead on the other side of a wall`)
+    check(state(blockedNear) === 'patrol' && encounters.length === 0, `and a wall ${blockedNear.d.toFixed(1)} m off, within engage range, is neither noticed nor engaged`)
+    const behind = { x: openNear.x - 2 * (openNear.x - scenes[0].sp.w.x), z: openNear.z - 2 * (openNear.z - scenes[0].sp.w.z) }
+    if (!labyrinths.wallAt(behind.x, behind.z, 0.1) && labyrinths.nodeAt(s, behind.x, behind.z) !== -1 && labyrinths.sightClear(scenes[0].sp.w.x, scenes[0].sp.w.z, behind.x, behind.z)) {
+      check(state(behind) === 'patrol', 'and not an open spot behind it: it faces a half circle')
+    }
+    P.update(farFrom(s), T)
+    const e = stateAfter(P, p.id, openNear)
+    check(e.state === 'engaged' && encounters.length === 1 && encounters[0].id === p.id && encounters[0].species === p.species && encounters[0].level === p.level, 'close with nothing between it engages, and the callback gets it', JSON.stringify(encounters[0]))
+    stateAfter(P, p.id, openNear)
+    check(encounters.length === 1, 'staying close starts the encounter once, not every frame')
+    P.update(farFrom(s), T)
+    check(P.list().find((q) => q.id === p.id).state === 'patrol', 'once she is past forgetM it is on its round again')
+    check(stateAfter(P, p.id, openNear).state === 'engaged' && encounters.length === 2, 'and it can engage her again')
+    const up = stateAfter(P, p.id, { ...openFar, y: 0 })
+    P.update(farFrom(s), T)
+    P.update({ x: openFar.x, y: ground(openFar.x, openFar.z) + PATROL.aboveM + 3, z: openFar.z }, T)
+    check(P.list().find((q) => q.id === p.id).state === 'patrol' && up !== undefined, `and not from ${PATROL.aboveM + 3} m over the ground, up on a deck`)
+    let refused = false
+    try { new LabyrinthPatrol({ labyrinths, seed: SEED, regionAt, ground: field }) } catch { refused = true }
+    check(refused, 'a patrol handed the height field instead of a ground function is refused at construction, not at the first walker in sight')
+    check(PATROL.forgetM > PATROL.noticeM && PATROL.noticeM > PATROL.engageM, 'the ranges nest: engage inside notice inside forget')
+  }
+
+  {
+    // Chasing: noticed down an open corridor, she steps behind a wall; it comes round by the maze's graph, never through a wall, and engages only once it sees her.
+    const DT = 1 / 30
+    let reached = 0, inWall = 0, crossed = 0, shortcut = 0, tooFast = 0, offGraph = 0, tried = 0
+    let detail = ''
+    for (const { s, p, openFar, blockedNear } of scenes) {
+      for (const behind of [blockedNear, scenes.find((c) => c.p === p).blockedFar]) {
+        const P = make()
+        let engagedAt = null
+        P.onEncounter = (e) => { engagedAt = { x: e.x, z: e.z } }
+        lay(P, s)
+        let t = T
+        stateAfter(P, p.id, openFar, t)
+        const start = P.list().find((e) => e.id === p.id)
+        if (start.state !== 'chasing') throw new Error(`the scene's open spot did not start the chase: ${start.state}`)
+        tried++
+        let prev = { x: start.x, z: start.z }, travelled = 0
+        const head = { x: behind.x, y: ground(behind.x, behind.z), z: behind.z }
+        const straight = Math.hypot(start.x - behind.x, start.z - behind.z)
+        for (let i = 0; i < 300 / DT && engagedAt === null; i++) {
+          t += DT
+          P.update(head, t)
+          const e = P.list().find((q) => q.id === p.id)
+          if (e.state === 'patrol') break
+          const step = Math.hypot(e.x - prev.x, e.z - prev.z)
+          if (step > PATROL.chaseSpeed * DT + 1e-6) tooFast++
+          travelled += step
+          if (labyrinths.wallAt(e.x, e.z) || labyrinths.nodeAt(s, e.x, e.z) === -1) inWall++
+          // The step's line crosses no wall.
+          if (!labyrinths.sightClear(prev.x, prev.z, e.x, e.z)) crossed++
+          prev = { x: e.x, z: e.z }
+        }
+        if (engagedAt !== null) {
+          reached++
+          if (travelled < 0.5) shortcut++
+          if (!labyrinths.sightClear(engagedAt.x, engagedAt.z, head.x, head.z)) offGraph++
+          detail = `${travelled.toFixed(1)} m round for a ${straight.toFixed(1)} m straight line`
+        }
+      }
+    }
+    check(tried >= 4 && reached >= 1, 'a chasing patroller reaches her round a wall, within forgetM of her all the way', `${reached}/${tried} reached, last ${detail}`)
+    check(inWall === 0 && crossed === 0, 'it is never in a wall or off the maze, and no step of its chase crosses one', `${inWall} in a wall, ${crossed} steps across one`)
+    check(shortcut === 0, 'it does not engage through the wall: it walks the graph for a line of sight first', `${shortcut} short`)
+    check(offGraph === 0, 'and it engages only with a clear line of sight to her', `${offGraph} blind`)
+    check(tooFast === 0, `and never faster than chaseSpeed ${PATROL.chaseSpeed} m/s`, `${tooFast} too fast`)
+  }
+
+  {
+    // An engagement is a fight: the wild-creature renderer turns it into an encounter event, and the fight session opens against one creature a tier over the region's.
+    const dir = new URL('../public/creatures/roster/', import.meta.url)
+    const buf = (f) => { const b = readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
+    const P = make()
+    const wc = new WildCreatures(new THREE.Scene(), { onEncounter() {} }, { roster: JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8')), geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [P] })
+    const events = []
+    wc.onEncounter((e) => events.push(e))
+    let met = 0, wrongTier = 0
+    for (const { s, p, openNear } of scenes) {
+      const region = regionOf(s)
+      lay(P, s)
+      events.length = 0
+      stateAfter(P, p.id, openNear)
+      P.update(farFrom(s), T)
+      if (events.length !== 1) throw new Error(`${p.id}: ${events.length} encounter events`)
+      const [ev] = events
+      const session = new FightSession({ party: (() => { const q = new Party(); q.syncSlots(1); q.add('Bristlet', 5, 100); return q })(), enc: ev, seed: 1, day: 1, playerHp: 100, stock: { count: () => 0, take: () => { throw new Error('no stock') } }, you: { x: ev.x, z: ev.z + 6 }, callbacks: { events() {}, hurt() {} } })
+      const foes = session.wild
+      if (foes.length !== 1 || foes[0].form !== p.species || foes[0].level !== p.level) throw new Error(`${p.id}: the fight holds ${foes.map((f) => `${f.form} ${f.level}`)}`)
+      met++
+      const want = Math.min(TIER_ORDER.length - 1, TIER_ORDER.indexOf(regionTier(region.danger)) + 1)
+      const have = (tier) => Object.values(HABITATS).some((H) => H.biomes.includes(region.biome) && Object.values(H.forms).includes(tier))
+      if (ev.tier !== p.tier || (p.tier !== TIER_ORDER[want] && have(TIER_ORDER[want]))) wrongTier++
+    }
+    check(met === scenes.length && met >= 3, 'an engagement through the renderer opens a fight session against exactly that patroller, its species and level', `${met} fights`)
+    check(wrongTier === 0, 'and its tier is one over its region\'s median tier (the nearest the biome has when it has none)', `${wrongTier} wrong`)
+  }
 }
 
 console.log(failures === 0 ? '\nall labyrinth loot checks passed' : `\n${failures} labyrinth loot check(s) FAILED`)

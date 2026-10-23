@@ -31,6 +31,10 @@ const MOVES = {
   fury: { name: 'fury', element: 'Gloom', power: 40, cost: 10, target: 'foe', crit: 1 },
   flurry: { name: 'flurry', element: 'Wind', power: 30, cost: 10, target: 'foe', hits: 3 },
   wild: { name: 'wild', element: 'Stone', power: 80, cost: 10, target: 'foe', acc: 0.0001 },
+  smash: { name: 'smash', element: 'Stone', power: 60, cost: 10, target: 'foe' },
+  splash: { name: 'splash', element: 'Water', power: 40, cost: 10, target: 'foe' },
+  gust: { name: 'gust', element: 'Wind', power: 40, cost: 10, target: 'foe' },
+  frostwet: { name: 'frostwet', element: 'Frost', power: 40, cost: 10, target: 'foe', inflict: { status: 'chill', chance: 0.0001 } },
   mend: { name: 'mend', element: 'Flora', power: 0, cost: 15, target: 'ally', effect: 'heal' },
 }
 const creature = (id, { level = 20, elements = ['Sinew'], moves = ['bite'], tier = 'C', respect = 60, speed = 1, temperament = 'cunning' } = {}) => {
@@ -214,6 +218,44 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   check(fl.f.log.filter((e) => e.type === 'hit' && e.id === 'a').length === 3, 'a multi-hit move lands each of its hits')
   const ms = one(31, ['wild'], ['bite'], 'wild', 1)
   check(ms.f.log.some((e) => e.type === 'miss' && e.id === 'a') && !ms.f.log.some((e) => e.type === 'hit' && e.id === 'a'), 'a move that fails its accuracy roll misses and does no damage')
+  // Interactions (combat.md Interactions): prime the foe's status, play one round, read the events.
+  const primed = (seed, move, prime, mineElems = ['Wind']) => {
+    const me = big('a', { elements: mineElems, moves: [move], speed: 1.5 })
+    const f = solo(seed, [me], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'] })])
+    prime(f.creatures.get('w'), me)
+    const ev = resolveRound(f, order('a', { kind: 'move', move, target: 'w' }, f))
+    return { f, ev, w: f.creatures.get('w'), a: f.creatures.get('a') }
+  }
+  const has = (r, type) => r.ev.some((e) => e.type === type)
+  const sh = primed(40, 'smash', (w) => { w.status.chill = 9 })
+  check(has(sh, 'shatter') && !sh.w.status.chill && sh.w.status.sunder > 0, 'a Stone hit on the chilled shatters the chill and sunders the target', JSON.stringify(sh.w.status))
+  const dz = primed(41, 'splash', (w) => { w.status.burn = 9 })
+  check(has(dz, 'douse') && !dz.w.status.burn && dz.w.status.soaked > 0, 'a Water move on a burning foe douses the burn and leaves it soaked', JSON.stringify(dz.w.status))
+  const nb = primed(42, 'scorch', (w) => { w.status.soaked = 9 })
+  check(!nb.w.status.burn, 'a soaked foe cannot be set burning', JSON.stringify(nb.w.status))
+  const fc = primed(43, 'frostwet', (w) => { w.status.soaked = 9 })
+  check(fc.w.status.chill > 0 && !fc.w.status.soaked, 'chill always lands on a soaked foe and spends the soaking', JSON.stringify(fc.w.status))
+  const fn = primed(44, 'gust', (w) => { w.status.burn = 9 })
+  const fanned = fn.ev.find((e) => e.type === 'fan')
+  check(fanned && fanned.damage > 0, 'a Wind hit on a burning foe fans the burn for an extra tick', JSON.stringify(fanned))
+  const ps = one(45, ['venom'], ['bite'], 'venom', 3)
+  const ticks = dots(ps, 'poison').map((e) => e.damage)
+  check(ps.ev.some((e) => e.type === 'status' && e.stacks === 3) && ticks[2] > ticks[0], 'repeat poison stacks and ticks harder', ticks.join())
+  const ex = primed(46, 'maul', (w) => { w.status.mark = 9 })
+  const exHit = ex.ev.find((e) => e.type === 'hit' && e.id === 'a')
+  check(has(ex, 'exposed') && exHit.crit && !ex.w.status.mark, 'a heavy hit on a marked foe is a sure crit and spends the mark', JSON.stringify(exHit))
+  const rf = primed(47, 'bite', (w) => { w.status.shield = 9; w.shieldX = 0.5; w.shieldReflect = 0.25 })
+  const back = rf.ev.find((e) => e.type === 'reflect')
+  check(back && back.damage > 0 && rf.a.hp < 5000 - rf.ev.filter((e) => e.type === 'hit' && e.id === 'w').reduce((n, e) => n + e.damage, 0), 'a reflecting shield returns a share of the blow to the attacker', JSON.stringify(back))
+  const dd = primed(48, 'howl', (w) => { w.hp = Math.round(0.39 * w.maxHp); w.status.blind = 9 })
+  const noDr = primed(48, 'howl', (w) => { w.hp = Math.round(0.39 * w.maxHp) })
+  check(has(dd, 'dread') && has(dd, 'feared') && !has(noDr, 'feared'), 'fear routs a blinded foe at 40% HP that it would not rout unblinded', dd.ev.map((e) => e.type).join())
+  const pn = primed(49, 'wild', (w) => { w.status.root = 9 })
+  check(has(pn, 'hit') && !pn.ev.some((e) => e.type === 'miss' && e.id === 'a'), 'a rooted foe cannot dodge: an accuracy-gated move lands', pn.ev.map((e) => e.type).join())
+  const sf = solo(53, [creature('a', { elements: ['Wind'], moves: ['spores', 'smash'], speed: 0.5 })], [creature('w', { elements: ['Wind'], temperament: 'fierce', speed: 3, moves: ['smash'] })])
+  sf.wildRespect.get('w').set('p', 0)
+  const sfEv = resolveRound(sf, order('a', { kind: 'move', move: 'spores', target: 'w' }))
+  check(sfEv.findIndex((e) => e.type === 'effect' && e.id === 'a') < sfEv.findIndex((e) => (e.type === 'hit' || e.type === 'miss') && e.id === 'w'), 'a support move lands before a much faster foe attacks (and its blind spoils the attack)', sfEv.map((e) => e.type).join())
   const again = one(21, ['scorch'], ['bite'], 'scorch', 3)
   check(JSON.stringify(again.f.log) === JSON.stringify(b.f.log), 'a fight with riders resolves identically from the same seed and picks')
 }

@@ -2,7 +2,7 @@
 // with the wild scorer (combat.md: the same scorer can play your side); the policy adds what a player decides: stance,
 // swapping in from the six, taming and fleeing.
 
-import { CRIT_X, MARK_X, ROLL, SUNDER_X, choose, damage, resolveRound } from '../combat.js'
+import { CRIT_X, ROLL, choose, damage, resolveRound, statusEdge } from '../combat.js'
 import { chases } from '../encounter.js'
 import { tameChance } from '../respect.js'
 
@@ -116,7 +116,8 @@ function nudge(c, w) {
   let best = { kind: 'hold' }, most = 0
   for (const m of c.moves) {
     if (m.power === 0 || m.target !== 'foe' || m.cost > c.stamina) continue
-    const top = damage(c, w, m, { stance: 'noble', roll: ROLL[1] }) * (m.hits || 1) * (m.crit ? CRIT_X : 1) * (w.status.mark ? MARK_X : 1) * (w.status.sunder ? SUNDER_X : 1)
+    const { x, crit } = statusEdge(m, w)
+    const top = damage(c, w, m, { stance: 'noble', roll: ROLL[1] }) * (m.hits || 1) * (m.crit || crit ? CRIT_X : 1) * x
     if (top < w.hp - 1 && top > most) { most = top; best = { kind: 'move', move: m.name, target: w.id } }
   }
   return best

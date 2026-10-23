@@ -1,9 +1,9 @@
 // The move catalogue, design/pocket/systems/combat.md (Moves): every move a creature's kit is drawn from, as data.
 // Each element has four attacks (basic, strike, heavy, spread) and a flavour of each battle effect, and each element
 // plays its own way (ELEMENT_STYLE). Riders are plain fields that combat.js resolves once each: acc, crit, prio, hits,
-// drain, recoil, inflict, amount, cure. scripts/gen-pocket-stats.mjs picks the four per form (stats-data.js).
+// drain, recoil, inflict, amount, cure, reflect. scripts/gen-pocket-stats.mjs picks the four per form (stats-data.js).
 
-import { BASIC } from './combat.js'
+import { BASIC, BLIND_MISS, DREAD_BELOW, FEAR_BELOW, HEAL, MARK_X, ROOT_X, SHIELD_X } from './combat.js'
 import { ELEMENTS } from './elements.js'
 
 const ATTACKS = {
@@ -21,7 +21,7 @@ const ATTACKS = {
 // What makes each element's attacks its own, as overrides of the slot's default shape. `inflict` is { status, chance }.
 const ELEMENT_STYLE = {
   Fire: { strike: { power: 76, cost: 22, inflict: { status: 'burn', chance: 0.35 } }, heavy: { power: 115, cost: 32, inflict: { status: 'burn', chance: 0.6 } }, spread: { inflict: { status: 'burn', chance: 0.25 } } },
-  Water: { strike: { power: 66, cost: 14 }, heavy: { power: 105, cost: 26 }, spread: { cost: 14 } },
+  Water: { strike: { power: 66, cost: 14, inflict: { status: 'soaked', chance: 0.5 } }, heavy: { power: 105, cost: 26, inflict: { status: 'soaked', chance: 0.8 } }, spread: { cost: 14, inflict: { status: 'soaked', chance: 0.4 } } },
   Flora: { strike: { power: 64, drain: 0.35 }, heavy: { power: 95, drain: 0.3 }, spread: { power: 50, inflict: { status: 'blind', chance: 0.3 } } },
   Stone: { strike: { power: 82, cost: 24, acc: 0.9 }, heavy: { power: 120, cost: 34, acc: 0.85, inflict: { status: 'sunder', chance: 0.8 } }, spread: { power: 60, cost: 24, acc: 0.9, inflict: { status: 'sunder', chance: 0.3 } } },
   Wind: { strike: { power: 55, cost: 16, prio: true }, heavy: { power: 92, cost: 28, slow: false, acc: 0.85 }, spread: { power: 50, cost: 18, crit: 0.15 } },
@@ -44,40 +44,40 @@ const EFFECTS = {
 // Power, cost and target of each effect move (heal and shield are self-targeted).
 const EFFECT_SHAPE = {
   blind: { power: 0, cost: 10, target: 'foe' },
-  mark: { power: 30, cost: 10, target: 'foe' },
-  root: { power: 30, cost: 15, target: 'foe' },
+  mark: { power: 40, cost: 10, target: 'foe' },
+  root: { power: 40, cost: 15, target: 'foe' },
   shield: { power: 0, cost: 15, target: 'self' },
   heal: { power: 0, cost: 15, target: 'self' },
-  fear: { power: 20, cost: 10, target: 'foe' },
+  fear: { power: 30, cost: 10, target: 'foe' },
 }
 
 // Per-element variations of an effect move, keyed `effect:Element`. `amount` is the heal fraction of max HP or the
-// damage multiplier a shield leaves; `cure` clears the target's burn, poison, chill, sunder and blind.
+// damage multiplier a shield leaves, `reflect` the share of a blow's damage a shield returns; `cure` clears the target's burn, poison, chill, sunder and blind.
 const EFFECT_STYLE = {
   'blind:Wind': { cost: 8 },
   'blind:Gloom': { cost: 12, inflict: { status: 'sunder', chance: 1 } },
   'mark:Venom': { inflict: { status: 'poison', chance: 0.5 } },
   'mark:Wind': { cost: 8 },
-  'root:Fire': { power: 30, inflict: { status: 'burn', chance: 1 } },
+  'root:Fire': { power: 40, inflict: { status: 'burn', chance: 1 } },
   'root:Frost': { inflict: { status: 'chill', chance: 1 } },
   'root:Flora': { cost: 12 },
   'root:Venom': { inflict: { status: 'poison', chance: 0.5 } },
-  'shield:Stone': { cost: 20, amount: 0.4 },
-  'shield:Wind': { cost: 10, amount: 0.6 },
-  'shield:Fire': { cost: 10, amount: 0.6 },
-  'shield:Sinew': { cost: 10, amount: 0.6 },
-  'shield:Frost': { amount: 0.45 },
-  'heal:Fire': { cost: 10, amount: 0.2 },
-  'heal:Water': { amount: 0.3, cure: true },
-  'heal:Flora': { amount: 0.3 },
-  'heal:Stone': { cost: 20, amount: 0.3 },
-  'heal:Wind': { cost: 10, amount: 0.2 },
-  'heal:Venom': { cure: true },
-  'heal:Gloom': { cost: 25, amount: 0.35 },
-  'heal:Sinew': { cost: 10, amount: 0.2 },
+  'shield:Stone': { cost: 20, amount: 0.58, reflect: 0.25 },
+  'shield:Wind': { cost: 10, amount: 0.73 },
+  'shield:Fire': { cost: 10, amount: 0.73 },
+  'shield:Sinew': { cost: 10, amount: 0.73 },
+  'shield:Frost': { amount: 0.58 },
+  'heal:Fire': { cost: 10, amount: 0.28 },
+  'heal:Water': { amount: 0.4, cure: true },
+  'heal:Flora': { amount: 0.4 },
+  'heal:Stone': { cost: 20, amount: 0.4 },
+  'heal:Wind': { cost: 10, amount: 0.28 },
+  'heal:Venom': { amount: 0.3, cure: true },
+  'heal:Gloom': { cost: 25, amount: 0.45 },
+  'heal:Sinew': { cost: 10, amount: 0.28 },
   'fear:Fire': { inflict: { status: 'burn', chance: 0.5 } },
-  'fear:Gloom': { power: 25 },
-  'fear:Stone': { power: 25 },
+  'fear:Gloom': { power: 35 },
+  'fear:Stone': { power: 35 },
 }
 
 // Moves a form carries in place of a slot move (scripts/gen-pocket-stats.mjs SIGNATURE): each is a slot's idea
@@ -93,8 +93,8 @@ const SIGNATURES = [
   { name: 'siphon', element: 'Gloom', power: 55, cost: 20, target: 'foe', drain: 0.5 },
   { name: 'pounce', element: 'Sinew', power: 60, cost: 16, target: 'foe', prio: true, crit: 0.3 },
   { name: 'rend', element: 'Sinew', power: 45, cost: 24, target: 'foe', hits: 2, recoil: 0.1 },
-  { name: 'bulwark', element: 'Stone', power: 0, cost: 25, target: 'self', effect: 'shield', amount: 0.3 },
-  { name: 'overgrow', element: 'Flora', power: 0, cost: 30, target: 'self', effect: 'heal', amount: 0.4 },
+  { name: 'bulwark', element: 'Stone', power: 0, cost: 25, target: 'self', effect: 'shield', amount: 0.4, reflect: 0.4 },
+  { name: 'overgrow', element: 'Flora', power: 0, cost: 30, target: 'self', effect: 'heal', amount: 0.5 },
   { name: 'ambush', element: 'Gloom', power: 100, cost: 28, target: 'foe', prio: true, acc: 0.8 },
   { name: 'smother', element: 'Venom', power: 75, cost: 26, target: 'foe', inflict: { status: 'poison', chance: 1 }, recoil: 0.1 },
 ]
@@ -107,15 +107,18 @@ const add = (mv) => {
   MOVES[mv.name] = { ...mv, desc: describe(mv) }
 }
 
-const STATUS_WORDS = { burn: 'burns', poison: 'poisons', chill: 'chills (slows)', sunder: 'sunders (takes 25% more)', blind: 'blinds', root: 'roots' }
+const STATUS_WORDS = { burn: 'burns', poison: 'poisons (stacks)', chill: 'chills (slows)', sunder: 'sunders (takes 25% more)', blind: 'blinds', root: 'roots', soaked: 'soaks' }
 const pct = (x) => `${Math.round(x * 100)}%`
+
+// What an element's moves do to a status on the foe (combat.js, combat.md Interactions), as the wrist reads it.
+const COMBO = { Stone: 'shatters the chilled', Wind: 'fans burns', Water: 'douses burn' }
 
 /** A one-line description built from a move's fields, for the wrist menu. */
 function describe(mv) {
   const out = []
-  if (mv.effect === 'heal') out.push(`heals ${pct(mv.amount || 0.25)}${mv.cure ? ', cures' : ''}`)
-  else if (mv.effect === 'shield') out.push(`next hit does ${pct(mv.amount || 0.5)}`)
-  else if (mv.effect) out.push({ blind: 'next move misses half the time', mark: 'next hit does 1.5x', root: 'cannot swap or flee', fear: 'frightens a foe under 25% HP' }[mv.effect])
+  if (mv.effect === 'heal') out.push(`heals ${pct(mv.amount || HEAL)}${mv.cure ? ', cures' : ''}`)
+  else if (mv.effect === 'shield') out.push(`2 rounds: hits do ${pct(mv.amount || SHIELD_X)}${mv.reflect ? `, returns ${pct(mv.reflect)}` : ''}`)
+  else if (mv.effect) out.push({ blind: `2 rounds: its moves miss ${pct(BLIND_MISS)} of the time`, mark: `2 rounds: next hit does ${MARK_X}x, a heavy one crits`, root: `2 rounds: cannot swap, flee or dodge, deals ${pct(ROOT_X)} and acts last`, fear: `frightens a foe under ${pct(FEAR_BELOW)} HP (${pct(DREAD_BELOW)} if blind)` }[mv.effect])
   if (mv.power > 0) out.push(`${mv.hits ? `${mv.hits} x ` : ''}${mv.power} power${mv.target === 'foes' ? ', all foes' : ''}`)
   if (mv.slow) out.push('slow')
   if (mv.prio) out.push('first')
@@ -124,6 +127,9 @@ function describe(mv) {
   if (mv.drain) out.push(`heals ${pct(mv.drain)} of damage`)
   if (mv.recoil) out.push(`${pct(mv.recoil)} recoil`)
   if (mv.inflict) out.push(`${mv.inflict.chance < 1 ? `${pct(mv.inflict.chance)} ` : ''}${STATUS_WORDS[mv.inflict.status]}`)
+  if (mv.target !== 'self' && mv.target !== 'ally' && mv.element in COMBO && (mv.power > 0 || mv.element === 'Water')) out.push(COMBO[mv.element])
+  if (mv.inflict && mv.inflict.status === 'chill') out.push('always on the soaked')
+  if (mv.inflict && mv.inflict.status === 'burn') out.push('not the soaked')
   return out.join(', ')
 }
 

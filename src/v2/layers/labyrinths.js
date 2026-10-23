@@ -15,12 +15,12 @@ export const LABYRINTH = {
   region: 620,
   chance: 0.45,
   // The outer wall's radius before the warp, rolled per labyrinth, and the metres between ring walls.
-  radius: [12, 19],
-  pitch: 1.65,
+  radius: [16.2, 25.5],
+  pitch: 2.325,
   // The open middle's radius.
   centre: 2.25,
   // A ring's cells split in two where they would be wider than this along their inner wall.
-  split: 1.8,
+  split: 2.54,
   // Interior walls knocked out after the carve, per cell: a few loops, so a wrong turn is not always a dead end.
   loops: 0.04,
   // The warp: radians the rings twist through, and the outline's three- and five-lobed swell as shares of the radius.
@@ -37,7 +37,7 @@ export const LABYRINTH = {
   keep: 1.5,
   mouth: 3,
   // Metres between the posts either side of the one way in, which the torches flank.
-  gate: 1.5,
+  gate: 2.1,
 }
 
 // The post: render/palisades.js asserts POST_R against props/palisade.js POST.radius, and POST_FACE is its mean silhouette radius as a share of that (POST.rough jitters inward up to 7%).
@@ -60,6 +60,8 @@ const SAMPLE = 0.4
 // The wall hash's cell, and how far past a segment it is filed: wallAt's pad plus POST_R must stay under it.
 const HASH = 2
 const HASH_PAD = 0.6
+// Metres between the samples sightClear tests along a sight line: under a post's width.
+const SIGHT_STEP = 0.1
 // The siting samples' spacing over the disc, and rocks.js PLACEMENT_CELL / SHORE_RISE so the siting reads the ground as the beds do.
 const SITE_STEP = 5
 const SLOPE_CELL = 4.0
@@ -253,6 +255,13 @@ export class Labyrinths {
     const d = Math.hypot(x - s.cx, z - s.cz)
     if (d > s.reach + pad) return false
     return d < s.rOuter * (1 + swell(s, Math.atan2(z - s.cz, x - s.cx))) + pad
+  }
+
+  /** Whether nothing of a wall stands on the line (ax, az) to (bx, bz): its posts' footprints, sampled finer than a post is wide. Sight does not pass a crack between posts. */
+  sightClear(ax, az, bx, bz) {
+    const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / SIGHT_STEP))
+    for (let i = 0; i <= n; i++) if (this.wallAt(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n)) return false
+    return true
   }
 
   /** Whether (x, z) is within `reach` of the outline of the labyrinth there: then `out.s` is its site, `out.near` 0 at `reach` outside rising to 1 at the middle's edge, and `out.middle` whether it is in the middle. The region margin keeps a neighbour's past any reach under LABYRINTH.wood + fray. */

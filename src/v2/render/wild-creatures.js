@@ -129,7 +129,7 @@ export class WildCreatures {
    * @param world   a WildWorld
    * @param assets  { roster, geo, anim, atlas } from loadRoster()
    * @param extras  providers whose `list(out)` gives { id, species, tier, level, x, z, heading, state } (labyrinth patrols, trainers' parties),
-   *                heading as atan2(x, z) and state patrol, idle, noticed or engaged
+   *                heading as atan2(x, z) and state patrol, idle, noticed, chasing or engaged
    */
   constructor(scene, world, { roster, geo, anim, atlas }, { extras = [], max = DRAW.max } = {}) {
     this.world = world
@@ -243,7 +243,7 @@ export class WildCreatures {
   /** The labyrinth patrols' entries as actors shaped like WildWorld creatures. */
   #pseudo(now) {
     const seen = new Set()
-    const STATE = { patrol: 'walk', idle: 'idle', noticed: 'alert', engaged: 'attack' }
+    const STATE = { patrol: 'walk', idle: 'idle', noticed: 'alert', chasing: 'walk', engaged: 'attack' }
     for (const p of this.extras) {
       p.list(this.listBuf)
       for (const e of this.listBuf) {

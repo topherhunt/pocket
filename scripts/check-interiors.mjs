@@ -85,6 +85,7 @@ console.log(`Interiors: ${rooms.length} rooms over ${SEEDS.length} villages`)
 every('1-3 windows, one on the floor', (r) => r.windows.length >= 1 && r.windows.length <= 3 && r.windows.some((w) => w.level === 0))
 every('a table with 2-4 chairs and a place at each', (r) => kinds(r, 'table').length === 1 && kinds(r, 'chair').length >= 2 && kinds(r, 'chair').length <= 4 && kinds(r, 'plate').length === kinds(r, 'chair').length)
 every('a kitchen: counter, basin, herbs and something on the shelf', (r) => kinds(r, 'counter').length === 1 && kinds(r, 'basin').length === 1 && kinds(r, 'herbs').length === 1 && r.items.some((it) => ['jar', 'loaf', 'cheese', 'crock'].includes(it.kind)))
+every('at least two places to sit', (r) => r.spots.filter((s) => s.kind === 'seat').length >= 2)
 every('a bed with a plushie on it, and its spot', (r) => kinds(r, 'bed').length === 1 && kinds(r, 'plush').length >= 1 && r.spots.some((s) => s.kind === 'bed'))
 every('a candle on the table and one in a sconce', (r) => r.items.some((it) => it.kind === 'candle' && it.y === 0.42) && kinds(r, 'sconce').length >= 1 && r.candles.length >= 2)
 {

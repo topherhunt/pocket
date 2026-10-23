@@ -58,6 +58,11 @@ class Room {
     return it
   }
 
+  /** A place to sit at (x, z), its top `top` over the floor, the sitter facing (lookX, lookZ). */
+  seat(x, z, top, lookX, lookZ) {
+    this.spots.push({ kind: 'seat', x, z, top, r: 0.22, lookX, lookZ, level: 0 })
+  }
+
   /** A light of `i` out to `reach` metres at (x, y, z); `flame` also draws a flame there, `height` tall. */
   light(x, y, z, i, reach, flame = null) {
     this.lights.push({ x, y, z, i, reach })
@@ -97,7 +102,11 @@ function roost(args, rng, d) {
   room.light(bx, 0.85, bz, 3.2, 1.7, { height: 0.5, radius: 0.2 })
   const [tx, tz] = at(-2.6, 2.1), ty = 0.5
   room.item({ kind: 'low-table', x: tx, z: tz, yaw: ty, hx: 0.8, hz: 0.5, h: 0.42 }, [0.8, 0.5, 0.45])
-  for (let k = 0; k < 3; k++) { const a = ty + [0.9, PI, -0.9][k]; room.item({ kind: 'cushion', x: tx + Math.cos(a) * 1.15, z: tz - Math.sin(a) * 0.95, yaw: a + rng() }) }
+  for (let k = 0; k < 3; k++) {
+    const a = ty + [0.9, PI, -0.9][k], x = tx + Math.cos(a) * 1.15, z = tz - Math.sin(a) * 0.95
+    room.item({ kind: 'cushion', x, z, yaw: a + rng() })
+    room.seat(x, z, 0.15, tx - x, tz - z)
+  }
   room.item({ kind: 'hood-rack', a: DA + 0.62, y: 1.7 })
   room.item({ kind: 'spear-rack', a: DA - 0.62 })
   room.item({ kind: 'shelf', a0: -PI + 0.45, a1: -0.45, y: 2.45 })
@@ -137,7 +146,11 @@ function longhouse(args, rng, d) {
   }
   for (const [x, z] of [[hx - 0.55, 2.4], [hx - 0.55, 1.5], [hx - 0.55, 3.2]]) if (z < hz - 0.6) room.item({ kind: 'jar', x, z, r: 0.27 + rng() * 0.05, h: 0.6 + rng() * 0.2 }, [0.3, 0.3, 0.7])
   room.item({ kind: 'peat', x: hx - 0.6, z: -hz + 2.5, hx: 0.45, hz: 0.6 }, [0.45, 0.6, 0.7])
-  for (const [x, z, yaw] of [[-1.9, 1.1, 0.2], [0.2, 1.7, -0.3], [-0.2, -1.8, 0.15]]) room.item({ kind: 'mat', x, z, yaw, hx: 0.5, hz: 0.85 })
+  for (const [x, z, yaw] of [[-1.9, 1.1, 0.2], [0.2, 1.7, -0.3], [-0.2, -1.8, 0.15]]) {
+    room.item({ kind: 'mat', x, z, yaw, hx: 0.5, hz: 0.85 })
+    room.seat(x, z, 0.03, -x, -0.3 - z)
+  }
+  for (const x of [-1.3, 1.0]) { room.item({ kind: 'stool', x, z: -1.0, r: 0.25, h: 0.4 }, [0.25, 0.25, 0.4]); room.seat(x, -1.0, 0.4, -x, 0.7) }
   room.item({ kind: 'net', side: -1, z0: -hz + 2.3, z1: -hz + 4.3 })
   room.item({ kind: 'gaffs', x: hx - 0.08, z: 0.6 })
   room.item({ kind: 'cordboard', x: hx - 0.06, z: 1.6, rows: v === 3 ? 12 : 7 })
@@ -162,7 +175,10 @@ function hold(args, rng, d) {
   for (const [x, z, yaw] of [[6.4, -1.3, 0.2], [-6.4, 1.2, -0.2]]) room.item({ kind: 'den', x, z, yaw, rx: 1.4, rz: 1.1 })
   for (const sx of [-1, 1]) room.item({ kind: 'trough', x: sx * 2.6, z: 3.4, hx: 0.5, hz: 1.5, seed: rng() }, [0.5, 1.5, 0.7])
   room.item({ kind: 'table', x: -2.4, z: -1.6, hx: 1.4, hz: 0.65, h: 1.05 }, [1.4, 0.65, 1.05])
-  for (const [x, z] of [[-3.1, -0.4], [-1.7, -0.4], [-2.4, -2.9], [3.0, -2.0]]) room.item({ kind: 'stool', x, z, r: 0.32, h: 0.62 }, [0.32, 0.32, 0.62])
+  for (const [x, z] of [[-3.1, -0.4], [-1.7, -0.4], [-2.4, -2.9], [3.0, -2.0]]) {
+    room.item({ kind: 'stool', x, z, r: 0.32, h: 0.62 }, [0.32, 0.32, 0.62])
+    room.seat(x, z, 0.62, -2.4 - x, -1.6 - z)
+  }
   room.item({ kind: 'valance', x: 4.5, z0: -3.5, z1: 1, y: 3.7 })
   room.item({ kind: 'valance', x: -4.5, z0: -1, z1: 3.5, y: 3.7 })
   for (const sx of [-1, 1]) room.item({ kind: 'garland', x: sx * 2.6, z0: -3.5, z1: 5.5 })
@@ -182,6 +198,7 @@ function cell(args, rng, d) {
   room.span = { hx, hz, rise }
   room.item({ kind: 'glyph-disc', x: 0, z: -0.4, r: 1.2 })
   room.item({ kind: 'ledge', x: hx - 0.55, z: -0.3, hx: 0.4, hz: 1.7 }, [0.4, 1.7, 0.45])
+  for (const z of [-1.1, 0.5]) room.seat(hx - 0.55, z, 0.45, -1, 0)
   room.item({ kind: 'tablets', x: -hx + 0.6, z: -hz + 1.0, n: 6 }, [0.4, 0.3, 0.3])
   room.item({ kind: 'tablets', x: -hx + 0.6, z: 0.2, n: 4 }, [0.4, 0.3, 0.2])
   for (const sx of [-1, 1]) room.item({ kind: 'hammock', x: sx * (hx - 1.25), z: -hz + 0.7, yaw: 0, len: 2.1 }, [1.05, 0.4, 1.1, 0.7])
@@ -204,8 +221,12 @@ function hermit(args, rng, d) {
   room.light(0, 0.45, -hz + 0.5, 3.4, 2.2, { height: 0.5, radius: 0.22 })
   room.item({ kind: 'bunk', x: -hx + 0.6, z: -hz + 2.0, hx: 0.55, hz: 1.05 }, [0.55, 1.05, 0.55])
   room.item({ kind: 'table', x: hx - 1.1, z: 0.2, hx: 0.65, hz: 0.45, h: 0.78 }, [0.65, 0.45, 0.78])
-  room.item({ kind: 'stool', x: hx - 2.1, z: 0.2, r: 0.2, h: 0.46 }, [0.2, 0.2, 0.46])
-  room.item({ kind: 'stool', x: hx - 1.1, z: 1.05, r: 0.2, h: 0.46 }, [0.2, 0.2, 0.46])
+  // The bunk's pillow end is -z: the bed spot's yaw points (sin, cos) at it, as vitals.js takes beds.
+  room.spots.push({ kind: 'bed', x: -hx + 0.6, z: -hz + 2.0, top: 0.45, floor: 0, yaw: PI, len: 2.1, wid: 1.1, lookX: 0, lookZ: -1, level: 0 })
+  for (const [x, z] of [[hx - 2.1, 0.2], [hx - 1.1, 1.05]]) {
+    room.item({ kind: 'stool', x, z, r: 0.2, h: 0.46 }, [0.2, 0.2, 0.46])
+    room.seat(x, z, 0.46, hx - 1.1 - x, 0.2 - z)
+  }
   room.light(hx - 1.1, 0.9, 0.2, 1.4, 1.1, { height: 0.07, radius: 0.03 })
   room.item({ kind: 'wall-shelf', side: 1, z: -1.0, w: 1.8, y: 1.45 })
   room.item({ kind: 'wall-shelf', side: -1, z: 0.6, w: 1.6, y: 1.3 })

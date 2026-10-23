@@ -14,7 +14,7 @@ if (Object.keys(FORMS).length !== DATA.length) throw new Error('stats: a form tw
 for (const F of DATA) for (const n of F.moves) if (!MOVES[n]) throw new Error(`stats: ${F.form} has no move ${n}`)
 
 // Every stat of a form scaled by its tier (danger.md, XP).
-export const TIER_STATS = { H: 1, C: 1.1, S: 1.2, F: 1.35, A: 1.5 }
+export const TIER_STATS = { H: 1, C: 1.1, S: 1.2, F: 1.35, A: 1.75 }
 
 /** { maxHp, might, guard, speed } of `form` at `level`: the level curve, scaled by its profile and its tier. */
 export function formStats(form, level) {

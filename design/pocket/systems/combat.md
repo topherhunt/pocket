@@ -31,7 +31,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
-**Resolution order:** Swap and Item first; then priority moves; then Moves and Holds, fastest Speed first across every creature on the field; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act.
+**Resolution order:** Swap and Item first; then **support moves** (power 0: blind, shield, heal), so they land before the round's blows; then priority moves; then Moves and Holds, fastest Speed first across every creature on the field, with a rooted creature's move after the rest of them; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act.
 
 **Targets:** a move hits one foe, one ally, itself, or all foes. An all-foes move does 0.75x to each. When a move's foe is spent before the move lands, it goes to another standing foe on the seeded roll; an ally-targeted move with its ally gone fails.
 
@@ -47,9 +47,9 @@ A creature knows at most **four** moves and forgets one to learn another (TASKS)
 - **Slow** or **priority**. Slow moves resolve after everything else, the price of the heaviest hits; a priority move resolves before every other move, fastest first among priority moves.
 - **Target**: one foe, one ally, itself, or all foes (0.75x each).
 - **Riders**, plain fields each resolved once in `combat.js` and shown in the events: `acc` (chance to land; a miss spends the stamina and does nothing), `hits` (separate rolls, each with its own crit), `crit` (chance of 1.5x), `drain` (share of damage dealt healed), `recoil` (share of damage dealt lost, never below 1 HP), `inflict` (a status with a chance, only on a foe still standing).
-- **Battle effect** (pure effect moves): **blind** (the target's next move misses half the time), **mark** (the next hit on it does 1.5x), **root** (it can't Swap or Flee and moves at 0.7x speed), **shield** (the next hit on it takes `amount`, 0.4-0.6x), **heal** (`amount` of max HP, 0.2-0.4; each heal a creature has already cast that fight is 0.75x the last, so heal-and-shield loops wind down), **fear** (below). `cure` also clears burn, poison, chill, sunder and blind.
-- **Status** from riders: **burn** (6% of max HP at the end of the round it lands and the next two) and **poison** (5%, the round it lands and the next three) ignore Guard and never take a creature below 1 HP; **chill** slows (0.7x speed) for two rounds; **sunder** makes the target take 1.25x for two rounds. A status value is the last round it is active; blind, mark, root and shield last through the next round or until used.
-- **World effect**, if the move is the creature's world use. **Every world use is one of the four moves** and has a battle effect drawn from what it does in the world: Spore Puff blinds, Night Sight reveals a hidden foe, Lights a Path also scorches, Sap roots (the target can't Swap or Flee next round).
+- **Battle effect** (support moves and their riders): see Side effects below. `cure` also clears burn, poison, chill, sunder and blind.
+- **Status** from riders: **burn** (6% of max HP at the end of the round it lands and the next two) and **poison** (5%, the round it lands and the next three, stacking) ignore Guard and never take a creature below 1 HP; **chill** slows (0.7x speed) for two rounds; **sunder** makes the target take 1.25x for two rounds; **soaked** (two rounds) is a Water move's wetness. A status value is the last round it is active; blind, mark, root and shield last two rounds (mark until used).
+- **World effect**, if the move is the creature's world use. **Every world use is one of the four moves** and has a battle effect drawn from what it does in the world: Spore Puff blinds, Night Sight reveals a hidden foe, Lights a Path also scorches, Sap roots (the target can't Swap, Flee or dodge for two rounds).
 - **Description**: a one-line `desc` built from the fields (`describe` in `moves.js`), shown in the wrist menu.
 
 Because world uses take move slots, choosing four moves trades exploring against fighting: a creature taught only fight moves can't burn the vines.
@@ -68,38 +68,51 @@ Because world uses take move slots, choosing four moves trades exploring against
 | Gloom | 78, 90% accuracy, 20% crit | 118, slow, 90% accuracy, 20% crit | 55, 30% blind |
 | Sinew | 72, 12% recoil | 112, slow, 15% crit | 58, 12% recoil |
 
-Signatures: hot coals (sure burn), tidal crash (125, slow, 85%), spore burst, shatter (sure sunder), flurry (3 x 28), frostbite (sure chill), bog mire (roots), siphon (drains 50%), pounce (priority, 30% crit), rend (2 x 45, recoil), bulwark (shield 0.3x), overgrow (heal 40%), ambush (100, priority, 80%), smother (75, sure poison, recoil).
+Signatures: hot coals (sure burn), tidal crash (125, slow, 85%), spore burst, shatter (sure sunder), flurry (3 x 28), frostbite (sure chill), bog mire (roots), siphon (drains 50%), pounce (priority, 30% crit), rend (2 x 45, recoil), bulwark (shield 0.4x, returns 40%), overgrow (heal 50%), ambush (100, priority, 80%), smother (75, sure poison, recoil).
 
-### Strong and weak on purpose
+### Side effects
 
-Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides): a move's **worth** is its holders' win-rate points lost when it is struck from their kits.
+Fights last about four rounds, so every effect is sized for that: two rounds, tied to a number the scorer can weigh. `moves.js` carries the amounts; `combat.js` the constants named here.
+
+| Kind | Effect | What it does |
+|---|---|---|
+| Debuff | **blind** | 2 rounds: the target's foe-moves miss half the time (`BLIND_MISS`); never against a rooted foe |
+| Debuff | **mark** | 2 rounds: the next hit does `MARK_X` 1.75x and spends it |
+| Debuff | **root** | 2 rounds: can't Swap, Flee or dodge, deals `ROOT_X` 0.75x, moves after the other normal moves |
+| Debuff | **fear** | Routs a foe under 25% HP (40% if blind) |
+| Buff | **shield** | 2 rounds: hits on the user do `amount` (0.4-0.65x); a Stone shield also returns a share of the damage. Each shield or heal already cast that fight is 0.75x the last (`WEARY`) |
+| Buff | **heal** | `amount` of max HP (0.28-0.5; `HEAL` 0.3 default), with the same wearing-down |
+| Status | **burn, poison, chill, sunder, soaked** | See Moves; poison stacks to three, each stack adding 50% to its tick (`STACKS`, `STACK_DOT`) |
+
+Moves fall in three groups: pure damage (no rider), damage with a side effect (an `inflict` rider, or a battle effect on a move with power such as mark, root and fear), and pure support (power 0).
+
+**Interactions.** Each is visible in the fight notes and in the move's one-line description.
+
+| Combination | Result |
+|---|---|
+| Stone hit on the **chilled** | **Shatter**: spends the chill and sunders the target (`SHATTER_X` 1.4x on that hit) |
+| Water move on the **burning** | **Douse**: spends the burn and leaves the target soaked; the scorer counts the burn lost |
+| Fire on the **soaked** | The soaked cannot be set burning |
+| Frost chill on the **soaked** | Always lands and spends the soaking |
+| Wind hit on the **burning** | **Fan**: refreshes the burn, ticks it at once and spreads it to other foes not soaked |
+| Venom again on the **poisoned** | **Stack**: stronger ticks; cure resets |
+| **Mark** then a heavy hit (power 90 or more) | **Exposed**: a sure crit, on top of the mark |
+| **Root** | **Pin**: no dodge (accuracy-gated moves land), no escape, a weakened rooted attacker acting last |
+| **Blind** then fear | **Dread**: fear's threshold rises from 25% to 40% HP |
+| Hit on a reflecting **shield** (Stone, bulwark) | **Reflect**: the attacker takes a share of the damage, never below 1 HP |
+| Support move vs a faster foe | Lands first: a blind or shield is up before the foe's blow |
+
+### Strong and weak
+
+Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides, mean fight 3 rounds, none stalled): a move's **worth** is its holders' win-rate points lost when it is struck from their kits. Against an all-attack kit of the same forms, the stock kits win 54% (was 37% before effects were rebalanced), picking a support move in 40% of move-rounds.
 
 | | Moves | Why |
 |---|---|---|
-| Strong (worth +15 to +22) | overgrowth, blaze, inferno, cyclone, ambush, eclipse, maul, glacier, torrent, thorn lash, surge, icicle, pounce | Heavy hitters and signature moves: fights last 2.5 rounds on average, so damage and tempo decide them. No move is picked above 90% by every holder, and none carries a form past the 0.30-0.70 band |
-| Middling (+5 to +13) | tidal crash, flurry, rend, rockfall, dive, blight, avalanche, gore, dread, toxin | Costly, slow or inaccurate, so the scorer picks them when the numbers say so |
-| Weak on purpose (about 0) | shields, marks, roots, blinds, fear, most heals, and spread attacks (squall, miasma, quake, spray) | Their worth is in packs and group fights, where a spread hits several foes and a blind or root buys rounds; a one-on-one is over before they pay. A few harm their holders by a point or two (pin, undertow, ice shackle, smoke screen) |
+| Strong (worth +15 or more) | bulwark, cyclone, ambush, blaze, pounce, overgrowth, inferno, eclipse, darkness | Heavy hitters, priority moves, and the one reflecting shield: damage and tempo still lead |
+| Support that pays | most shields, blinds, marks, roots and heals | Two-round spans, goes-first timing and the interactions above make them worth a slot in a one-on-one |
+| Weak still (about 0) | spread attacks (squall, miasma, quake, spray), fear-only moves (roar, wail), smoke screen, heat haze, hailstorm, chill stare, hot coals, bog mire, dust cloud, spore burst | Group-fight tools, or fear without its blind or finisher partner |
 
 Utility moves are measured only in one-on-one duels, so their group-fight worth is unmeasured (open question in [playtest-sim.md](playtest-sim.md)).
-
-## Elements
-
-The chart is data in `src/pocket/elements.js`, held to bible §3 by `scripts/check-pocket-elements.mjs`: 2x strong, 0.5x resisted, multiplied over a dual defender's two elements, so 4x and 0.25x exist. There are no immunities.
-
-## Stats and damage
-
-Every creature has five stats: **HP, Stamina, Might, Guard, Speed**. There's no physical/special split.
-
-```
-damage = max(1, round(K × power × Might × (Might / Guard) × element × own-element × spread × stance × roll))
-```
-
-- `element` from `matchup()`; `own-element` 1.25 or 1; `spread` 0.75 for an all-foes move, else 1; `stance` 1 ruthless, 0.5 noble; `roll` uniform 0.85-1.0.
-- Level counts through the stats, with no separate term. **Might counts twice**, once as the attacker's strength and once against Guard, because HP grows with level too: with Might / Guard alone, two level-90 creatures would trade the same hits as two level-10s and fight nine times as long.
-- A creature's stats at a level are `LEVEL_BASE + level` (`LEVEL_BASE` 1.5, so early levels bite: level 2 has 29% more stats than level 1), HP three times that, scaled by the form's profile and its tier ([roster.md](../creatures/roster.md), Stats; `src/pocket/stats.js`). A player whose fight passes 40 rounds walks away (the sim policy's `GIVE_UP`), so shield-and-heal stalemates end.
-- `K` is the one tuning constant, set so that **a neutral basic hit between level-matched creatures takes about 1/6 of the target's HP**: a ruthless one-on-one lasts roughly four to six rounds, a noble one twice that. Stat curves per tier come from the creatures workstream's roster stats.
-
-A creature at 0 HP is **spent**, not dead (bible §1): a wild one flees, and a tamed one goes back to the Fold and can't come out again until it's healed to half: slowly in the Fold ([pocket.md](pocket.md)), at once at an inn or by an item.
 
 ## How wild creatures choose
 
@@ -109,7 +122,7 @@ It knows what a watching player would know: its own moves and Stamina, every cre
 
 - **Damage** is the formula's expected value against that target, as a fraction of the target's remaining HP, capped at 1, plus a bonus for spending it outright. It's weighted by the target's **threat**: the most damage that target could do to this creature's side next round.
 - **Stamina** spent costs value in proportion to how little would be left.
-- **Effects** each have a scoring rule: blind and fear are worth the threat they remove, heal and shield the damage they'd absorb against the worst threat, root is worth more against a foe that could flee or swap.
+- **Effects** each have a scoring rule: blind is worth the threat it removes over the rounds it covers (two if the creature acts before every foe), plus dread against a foe fear could rout; heal and shield the damage they'd absorb against the worst threat; mark and root the leverage they give the creature's own hits; shield and heal wear off with each cast; a Water move against a burn is charged the burn it douses and a Wind hit on one is credited the fan.
 - **Hold** scores what its Stamina buys back. **Flee** scores by HP and temperament, and only once the creature is losing.
 - **Trust:** a wild creature's Respect for the player it trusts most ([respect.md](respect.md)), as a share of 100, is taken off its Flee score and added to its Hold score (`TRUST_STAYS`, `TRUST_HOLDS`). A foe you have treated well stands its ground and watches instead of bolting, which is what lets a noble player wear a cautious creature down and tame it; one met at its starting 20 still runs from the first hard hit.
 - Picks within 10% of the best are drawn on the seeded roll, so it isn't predictable, but always plays well.

@@ -16,6 +16,7 @@ import { WRECK_SITE, siteWrecks } from './wrecks.js'
 import { rockyShore } from '../../v3/shore.js'
 import { siteSettlements } from './settlements.js'
 import { siteHermitages } from './hermitages.js'
+import { corruptionNear, planCorruption } from '../../pocket/corruption.js'
 
 // The island's opening cove (bible §7; quests/opening.md beat 1): on the shingle of the windward (west-facing) forest coast, its nearest town a forest one a shore walk away.
 export const OPENING = {
@@ -70,18 +71,19 @@ export function planWorld({ heightmap, ground, field, surface, layers, seed, spa
     const level = (x, z) => layers.waterLevelAt(x, z)
     settlements = siteSettlements({ seed, coast, biome, surface, wetAt: wet, depth: (x, z) => { const l = level(x, z); return l === null ? 0 : Math.max(0, l - surface(x, z)) }, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay: pointsNear(ways) })
     for (const s of settlements) registry.add('settlement', s.id, s.x, s.z, s.r)
-    hermitages = planHermitages({ townPlan, roadPlan, surface, layers, seed, coast, biome, wetAt: wet, registry, nearWay: pointsNear(ways) })
+    hermitages = planHermitages({ townPlan, roadPlan, surface, layers, seed, coast, biome, wetAt: wet, registry, nearWay: pointsNear(ways), opening: spawn })
     layers.addGenerated(hermitages.records)
     for (const s of hermitages.sites) registry.add('hermitage', s.id, s.x, s.z, s.r)
   }
   return { townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, hermitages, sites: registry.sites }
 }
 
-// The lone hermit huts (hermitages.js) each with the footpath that forks off a road to its door (ids `hermitage<k>`); a hut no trail reaches is dropped. The trails keep off every place sited so far.
-function planHermitages({ townPlan, roadPlan, surface, layers, seed, coast, biome, wetAt, registry, nearWay }) {
+// The lone hermit huts (hermitages.js) each with the footpath that forks off a road to its door (ids `hermitage<k>`); a hut no trail reaches is dropped. The trails keep off every place sited so far, and the huts keep off the corruption zones, planned here on the ground as laid so far (the boot plans them again on the final ground; HERMITAGE.goo is the margin that absorbs the difference).
+function planHermitages({ townPlan, roadPlan, surface, layers, seed, coast, biome, wetAt, registry, nearWay, opening }) {
+  const { grid } = planCorruption({ seed, biome, coast, surface, wet: wetAt, towns: townPlan.towns, opening, half: WORLD_HALF })
   const route = routeTrails({ towns: townPlan.towns, roadPlan, surface, layers, climbs: true, avoid: (x, z) => registry.occupied(x, z, ROAD.cell / 2) })
   const roads = roadPlan.ways.filter((w) => w.pts && !(w.crossing >= 0)).map((w) => w.pts)
-  const sited = siteHermitages({ seed, roads, coast, biome, surface, wetAt, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay, reaches: (m) => route.start(m) >= 0 })
+  const sited = siteHermitages({ seed, roads, coast, biome, surface, wetAt, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay, reaches: (m) => route.start(m) >= 0, goo: (x, z, r) => corruptionNear(grid, x, z, r) })
   const laid = route.lay(sited.map((s) => s.foot), { prefix: 'hermitage', foot: (m, out) => ({ pins: [out(0)], level: 0 }) })
   const sites = sited.filter((s) => !laid.failed.includes(s.id))
   return { sites, records: laid.records, trails: laid.trails, failed: laid.failed }

@@ -1,6 +1,6 @@
 // The wild creatures that walk each labyrinth's maze (design/41-palisade-labyrinths.md, "Patrols"). Three-free.
 //
-// Each labyrinth near her holds 1-3 patrollers, a pure function of the world seed and the region's biome and danger: species of the habitats that fit the biome (pocket/habitat.js), one tier over what the region's danger mostly rolls (pocket/danger.js). Each walks the maze's graph on a closed-form clock, so every client sees it in the same place with no traffic. It notices her in the half circle it faces and engages when she is close.
+// Each labyrinth near her holds 1-3 patrollers, a pure function of the world seed and the region's biome and danger: species of the habitats that fit the biome (pocket/habitat.js), one tier over what the region's danger mostly rolls (pocket/danger.js). Each walks the maze's graph on a closed-form clock, so every client sees it in the same place with no traffic. It notices her in the half circle it faces when no wall is between, walks the maze's graph to her, and engages when she is close and in sight.
 //
 // `list()` is the provider the wild-creature renderer draws from; `onEncounter(patroller)` is where an engagement starts a fight.
 
@@ -14,7 +14,8 @@ export const PATROL = {
   count: [1, 3],
   // Ground speed on the round, metres per second: under her walk.
   speed: [0.35, 0.55],
-  // Noticed within `noticeM` inside the half circle it faces; engaged within `engageM` once noticed; let go past `forgetM`.
+  // Noticed within `noticeM` inside the half circle it faces and with no wall between; it then walks the maze's graph to her at `chaseSpeed` m/s (under her walk), engaging within `engageM` with no wall between; let go past `forgetM`.
+  chaseSpeed: 1,
   noticeM: 6,
   engageM: 3,
   forgetM: 10,
@@ -150,7 +151,7 @@ export class LabyrinthPatrol {
     this.seed = seed
     this.regionAt = regionAt
     this.ground = ground
-    // 'rx,rz' -> { site, walkers: [{ id, species, family, tier, level, round, x, z, heading, state }] }
+    // 'rx,rz' -> { site, walkers: [{ id, species, family, tier, level, round, x, z, heading, state, clock, node, next }] }
     this.laid = new Map()
     // Called with a patroller's list entry when it engages her.
     this.onEncounter = null
@@ -165,44 +166,118 @@ export class LabyrinthPatrol {
       const key = `${s.rx},${s.rz}`
       if (this.laid.has(key)) continue
       const walkers = patrolOf(this.seed, s, this.labyrinths.mazeOf(s), this.regionAt(s.cx, s.cz))
-      for (const w of walkers) Object.assign(w, { x: 0, z: 0, heading: 0, state: 'patrol' })
+      for (const w of walkers) Object.assign(w, { x: 0, z: 0, heading: 0, state: 'patrol', clock: null, node: -1, next: [] })
       this.laid.set(key, { site: s, walkers })
     }
     for (const [key, l] of this.laid) {
       if (Math.hypot(l.site.cx - head.x, l.site.cz - head.z) > 2 * R) this.laid.delete(key)
-      else for (const w of l.walkers) this._step(w, head, seconds)
+      else for (const w of l.walkers) this._step(w, head, seconds, l.site)
     }
   }
 
-  _step(w, head, seconds) {
+  _step(w, head, seconds, s) {
+    const dt = w.clock === null ? 0 : Math.min(0.25, Math.max(0, seconds - w.clock))
+    w.clock = seconds
+    if (w.state === 'patrol') {
+      this._onRound(w, seconds)
+      if (!this._sees(w, head, s)) return
+      w.state = 'chasing'
+      // It first goes to the centre of the cell it stands in: its round's leg runs straight to or from there.
+      w.node = this.labyrinths.nodeAt(s, w.x, w.z)
+      w.next = [{ ...this._centre(this.labyrinths.mazeOf(s), w.node), node: w.node }]
+    }
+    const dx = head.x - w.x, dz = head.z - w.z, d = Math.hypot(dx, dz)
+    if (d > PATROL.forgetM || head.y - this.ground(w.x, w.z) >= PATROL.aboveM) {
+      w.state = 'patrol'
+      this._onRound(w, seconds)
+      return
+    }
+    if (w.state === 'engaged') return
+    if (d < PATROL.engageM && this.labyrinths.sightClear(w.x, w.z, head.x, head.z)) {
+      w.state = 'engaged'
+      w.heading = Math.atan2(dx, dz)
+      if (this.onEncounter) this.onEncounter(this._entry(w))
+      return
+    }
+    this._chase(w, head, s, dt, dx, dz)
+  }
+
+  _onRound(w, seconds) {
     roundAt(w.round, seconds, _at)
     w.x = _at.x
     w.z = _at.z
     w.heading = _at.heading
-    const dx = head.x - w.x, dz = head.z - w.z, d = Math.hypot(dx, dz)
-    if (w.state === 'engaged') {
-      if (d > PATROL.forgetM) w.state = 'patrol'
-      else return
+    w.next = []
+  }
+
+  /** Whether it notices her: within noticeM in the half circle it faces, not from more than aboveM over its ground, and with no wall between. */
+  _sees(w, head, s) {
+    const dx = head.x - w.x, dz = head.z - w.z
+    return Math.hypot(dx, dz) < PATROL.noticeM && Math.sin(w.heading) * dx + Math.cos(w.heading) * dz > 0 && head.y - this.ground(w.x, w.z) < PATROL.aboveM && this.labyrinths.sightClear(w.x, w.z, head.x, head.z)
+  }
+
+  _centre(m, node) {
+    const [x, z] = node === m.cells.length ? m.middle : m.cells[node]
+    return { x, z }
+  }
+
+  /** Walks it a step toward her along the maze's graph: node centre to opening to node centre, so never through a wall. The path is planned at each node centre; in her own cell it closes on her in a straight line while it sees her. */
+  _chase(w, head, s, dt, dx, dz) {
+    const m = this.labyrinths.mazeOf(s)
+    const target = this.labyrinths.nodeAt(s, head.x, head.z)
+    if (w.next.length === 0 && target !== -1) {
+      const here = w.node, c = this._centre(m, here)
+      // Off its node's centre (closing on her in her cell) it returns there before taking an opening.
+      if (Math.hypot(w.x - c.x, w.z - c.z) > 1e-6) w.next = [{ ...c, node: here }]
+      else if (here !== target) w.next = this._hops(m, here, target)
     }
-    const seen = d < PATROL.noticeM && Math.sin(_at.heading) * dx + Math.cos(_at.heading) * dz > 0 && head.y - this.ground(w.x, w.z) < PATROL.aboveM
-    if (!seen) {
-      w.state = 'patrol'
-      return
+    let goal = w.next[0]
+    if (goal === undefined) {
+      if (target === -1 || !this.labyrinths.sightClear(w.x, w.z, head.x, head.z)) return
+      goal = head
     }
-    w.state = 'noticed'
-    // It turns to her, though its round goes on, so every client still has it in the same place.
-    w.heading = Math.atan2(dx, dz)
-    if (d < PATROL.engageM) {
-      w.state = 'engaged'
-      if (this.onEncounter) this.onEncounter(this._entry(w))
+    const gx = goal.x - w.x, gz = goal.z - w.z, g = Math.hypot(gx, gz), step = PATROL.chaseSpeed * dt
+    if (g > 1e-9) w.heading = Math.atan2(gx, gz)
+    if (g <= step) {
+      w.x = goal.x
+      w.z = goal.z
+      if (goal !== head) {
+        w.next.shift()
+        if (goal.node >= 0) w.node = goal.node
+      }
+    } else {
+      w.x += (gx / g) * step
+      w.z += (gz / g) * step
     }
+  }
+
+  /** The points from node `from`'s centre to node `to`'s, nearest by hops: each opening's point, then the next centre (tagged `node`; openings are -1). */
+  _hops(m, from, to) {
+    const parent = new Map([[from, -1]])
+    const queue = [from]
+    for (let q = 0; q < queue.length && !parent.has(to); q++) {
+      for (const way of m.ways[queue[q]]) {
+        if (parent.has(way.to)) continue
+        parent.set(way.to, queue[q])
+        queue.push(way.to)
+      }
+    }
+    if (!parent.has(to)) throw new Error(`LabyrinthPatrol: node ${to} is not reached from ${from}`)
+    const nodes = [to]
+    while (nodes[0] !== from) nodes.unshift(parent.get(nodes[0]))
+    const out = []
+    for (let i = 1; i < nodes.length; i++) {
+      const way = m.ways[nodes[i - 1]].find((o) => o.to === nodes[i])
+      out.push({ x: way.x, z: way.z, node: -1 }, { ...this._centre(m, nodes[i]), node: nodes[i] })
+    }
+    return out
   }
 
   _entry(w) {
     return { id: w.id, species: w.species, tier: w.tier, level: w.level, x: w.x, z: w.z, heading: w.heading, state: w.state }
   }
 
-  /** Every laid patroller as `{ id, species, tier, level, x, z, heading, state }`, `state` one of patrol, noticed, engaged. The wild-creature renderer's provider. */
+  /** Every laid patroller as `{ id, species, tier, level, x, z, heading, state }`, `state` one of patrol, chasing, engaged. The wild-creature renderer's provider. */
   list(out = []) {
     out.length = 0
     for (const l of this.laid.values()) for (const w of l.walkers) out.push(this._entry(w))

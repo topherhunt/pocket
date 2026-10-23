@@ -123,7 +123,7 @@ every('a bed to sleep in', (r) => r.spots.some((s) => s.kind === 'bed'))
   check(Math.min(...tables) >= 3 && most >= 6, `an inn's taproom holds many tables (fewest ${Math.min(...tables)}, median ${most})`)
   check(Math.min(...rooms) >= 2, `an inn lets several bedrooms upstairs (fewest ${Math.min(...rooms)})`)
 }
-every('a table with seats, and a hearth to cook at', (r) => r.items.some((it) => it.kind === 'table') && r.spots.some((s) => s.kind === 'seat') && r.spots.some((s) => s.kind === 'cook'))
+every('a table with at least two seats, and a hearth to cook at', (r) => r.items.some((it) => it.kind === 'table') && r.spots.filter((s) => s.kind === 'seat').length >= 2 && r.spots.some((s) => s.kind === 'cook'))
 {
   const two = houses.filter((r) => r.upper), beds = (r, l) => r.items.filter((it) => it.kind === 'bed' && r.rooms[it.room].level === l).length
   const up = two.reduce((n, r) => n + beds(r, 1), 0), down = two.reduce((n, r) => n + beds(r, 0), 0)

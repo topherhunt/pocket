@@ -148,6 +148,14 @@ export function corruptionAt({ n, cell, half, zone, depth }, x, z) {
   return zone[k] === 0 ? null : { zone: zone[k] - 1, depth: depth[k] / 255 }
 }
 
+/** Whether any zone cell lies within `r` metres of (x, z); a point off the grid counts as clean. */
+export function corruptionNear({ n, cell, half, zone }, x, z, r) {
+  const i0 = Math.max(0, Math.floor((x - r + half) / cell)), i1 = Math.min(n - 1, Math.floor((x + r + half) / cell))
+  const j0 = Math.max(0, Math.floor((z - r + half) / cell)), j1 = Math.min(n - 1, Math.floor((z + r + half) / cell))
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (zone[j * n + i] !== 0) return true
+  return false
+}
+
 // `count` cells of `cells` spread by Lloyd relaxation: each round every cell joins its nearest seed and each seed moves to the cell nearest its members' centroid.
 function relax(cells, count, n, rand, rounds) {
   if (cells.length < count) throw new Error(`planCorruption: ${cells.length} open cells for ${count} zones`)

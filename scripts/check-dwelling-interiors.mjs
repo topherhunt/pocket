@@ -51,6 +51,7 @@ check(all.every(({ room }) => room.inside(room.doorIn.x, room.doorIn.z)), 'the s
 check(all.every(({ room }) => room.solids.every((s) => [[s.x0, s.z0], [s.x1, s.z0], [s.x0, s.z1], [s.x1, s.z1]].every(([x, z]) => room.inside(x, z)))), 'every solid stands on the floor plan')
 check(all.every(({ room }) => room.folk.every((f) => room.inside(f.x, f.z) && !room.solids.some((s) => f.y <= s.y1 && f.x > s.x0 && f.x < s.x1 && f.z > s.z0 && f.z < s.z1 && f.y < 0.01))), 'residents stand on the floor, not in a solid')
 check(all.every(({ room }) => room.lights.length > 0), 'every room has a light')
+check(all.every(({ room }) => { const seats = room.spots.filter((q) => q.kind === 'seat'); return seats.length >= 2 && seats.every((q) => room.inside(q.x, q.z) && !room.solids.some((o) => q.x > o.x0 && q.x < o.x1 && q.z > o.z0 && q.z < o.z1 && o.y1 > q.top + 0.01 && o.y0 < q.top)) }), 'every dwelling has at least two seats on its floor plan, none inside a solid that stands over its top')
 
 // The walker.
 const col = new Float64Array(64)
