@@ -22,7 +22,7 @@ const PAL = {
   roost: { wood: [0.075, 0.4, 0.32], floor: rgb(0.075, 0.3, 0.26), wall: rgb(0.1, 0.22, 0.6), rust: rgb(0.05, 0.6, 0.34), cream: rgb(0.11, 0.3, 0.58), maps: { floor: 'plank', wall: 'plaster', roof: 'straw' } },
   longhouse: { wood: [0.09, 0.25, 0.25], floor: rgb(0.1, 0.25, 0.22), wall: rgb(0.14, 0.3, 0.38), roof: rgb(0.13, 0.32, 0.32), maps: { floor: 'straw', wall: 'straw', roof: 'straw' } },
   hold: { wood: [0.1, 0.12, 0.4], floor: rgb(0.58, 0.07, 0.4), wall: rgb(0.58, 0.08, 0.5), roof: rgb(0.58, 0.08, 0.36), maps: { floor: 'flag', wall: 'flag', roof: 'flag' } },
-  cell: { wood: [0.72, 0.1, 0.1], floor: rgb(0.72, 0.2, 0.06), wall: rgb(0.72, 0.22, 0.09), roof: rgb(0.72, 0.22, 0.06), maps: { floor: 'flag', wall: 'flag', roof: 'flag' } },
+  cell: { wood: [0.72, 0.1, 0.1], floor: rgb(0.72, 0.2, 0.14), wall: rgb(0.72, 0.22, 0.2), roof: rgb(0.72, 0.22, 0.14), fill: 1.4, maps: { floor: 'flag', wall: 'flag', roof: 'flag' } },
   hermit: { wood: [0.07, 0.38, 0.24], floor: rgb(0.07, 0.3, 0.24), wall: rgb(0.09, 0.15, 0.45), roof: rgb(0.07, 0.35, 0.22), maps: { floor: 'plank', wall: 'flag', roof: 'plank' } },
 }
 const RUST = rgb(0.05, 0.6, 0.34), BONE = rgb(0.12, 0.22, 0.62), FUR = rgb(0.1, 0.1, 0.68), TEAL = rgb(0.47, 0.4, 0.3), REED = rgb(0.13, 0.4, 0.45), SOIL = rgb(0.07, 0.3, 0.14)
@@ -548,7 +548,7 @@ function bake(room, plan, m) {
       win += got
       W[i * 3] -= (got * dx) / dl; W[i * 3 + 1] -= (got * dy) / dl; W[i * 3 + 2] -= (got * dz) / dl
     }
-    L[i * 3] = amb * DARK_FILL
+    L[i * 3] = amb * (PAL[room.kind].fill ?? DARK_FILL)
     L[i * 3 + 1] = SHADE.cap * (1 - Math.exp(-cand / SHADE.cap))
     L[i * 3 + 2] = win + amb * (plan.fill - DARK_FILL) * LEVELS.amb / LEVELS.win
   }

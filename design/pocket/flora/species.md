@@ -69,6 +69,7 @@ Cut by the cap: bog lily and lantern lotus (Mirenymph and Skimmerstrider used th
 | Small | ✦ **Lanternfruit**: a low tree hung with glowing orange fruit | mesh | Blossomlance pollinates it; Bloomsloth's garden fruits |
 | Free | Giant ground fern | free: the fern bed at 3-4x | |
 | Free | Orchids | free: on the strangler's texture | Bloomsloth, Greatcoil |
+| Ground | **Trumpetbloom**: arching stalks nodding hot-pink trumpets with a gold throat; **flamebract**: a 1.5 m stalk of red-orange boat bracts; **fiddlecrown**: curled fiddleheads tipped cold cyan; **stripeleaf**: a fountain of emerald leaves banded cream and rose; **padlily**: spotted violet-teal pads flat on the damp ground with a pink bud | built in code, one solid mesh and one painted 128 px layer each (`tools/trees/flora-ground.mjs`), joined to the flora bank so they cost no draw | Mildly fantastical: bright where the forest floor is only green. Topher, 2026-10-23 |
 
 Cut by the cap: tree fern and bromeliad. Jewelback lived in the bromeliad pools and needs another home.
 

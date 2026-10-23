@@ -37,7 +37,7 @@ export async function loadPeopleMesh(id) {
   if (!res.ok) throw new Error(`${id}.vary.json answered ${res.status} -- run tools/peoples/paint-variety.mjs`)
   const meta = await res.json()
   if (meta.layers.join() !== LAYERS.join()) throw new Error(`${id}: the vary atlas's layers are ${meta.layers}, the engine's are ${LAYERS}`)
-  const texture = await new THREE.TextureLoader().loadAsync(`creatures/${id}.vary.webp`)
+  const texture = await new Promise((resolve, reject) => new THREE.TextureLoader().load(`creatures/${id}.vary.webp`, resolve, undefined, reject))
   texture.colorSpace = THREE.SRGBColorSpace
   texture.flipY = false
   texture.generateMipmaps = false
@@ -136,7 +136,7 @@ const THEME = {
 
 /** The named characters, fixed on the shared meshes: the opening's survivor (a woman, sunburnt, short fair hair, torn clothes; the opening's speaker stands on the fisherman's body) and the hermit (pale and weathered, white hair, the violet in his eyes). */
 export const NAMED = {
-  survivor: humanLook({ gender: 'female', skin: 0xd08a64, tints: { hair: 0x8c6a34, cloth: 0x8d7f66, accent: 0x4a2f1c }, layer: 'wear' }),
+  survivor: humanLook({ gender: 'male', skin: 0xd08a64, tints: { hair: 0x8c6a34, cloth: 0x8d7f66, accent: 0x4a2f1c }, layer: 'wear' }),
   hermit: humanLook({ gender: 'male', skin: 0xe6c3a4, tints: { hair: 0xe4e0d8, cloth: 0x5a4a3a, accent: 0x2e2a28 }, layer: 'elder', scale: 1.02 }),
 }
 

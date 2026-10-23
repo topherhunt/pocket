@@ -106,7 +106,7 @@ export class PocketHost {
     // The scripted speakers (pocket/quests/places.js): one at each nonhuman settlement, and the hermit.
     this.speakers = [
       // His body is a townsfolk stand-in until the peoples' human male puppet (workstreams/peoples.md) ships; the figure is main.js's townsfolk guest.
-      ...(opening === null ? [] : [{ id: 'survivor', kind: 'survivor', people: null, name: 'The survivor', body: 'fisherman' }]),
+      ...(opening === null ? [] : [{ id: 'survivor', kind: 'survivor', people: null, name: 'The survivor', body: 'shepherd' }]),
       ...(hut === null ? [] : [{ id: 'diary', kind: 'diary', people: null, name: 'The trainer\'s diary', body: null }]),
       ...this.facts.settlements.filter((s) => s.people !== 'humans').map((s) => ({ id: s.id, kind: 'people', people: s.people, name: s.npcs[0].name, body: SPEAKER_BODY[s.people] })),
       ...(hermit === null ? [] : [{ id: 'hermit', kind: 'hermit', people: null, name: 'The hermit', body: SPEAKER_BODY.hermit }]),
@@ -152,7 +152,7 @@ export class PocketHost {
     this.seen = { ...state.seen }
     this.found = [...state.found]
     this.marks = [...state.marks]
-    if (this.tips !== null && state.tips !== undefined && state.tips !== null) this.tips.restore(state.tips)
+    if (this.tips !== null && state.tips !== null) this.tips.restore(state.tips)
   }
 
   save() {

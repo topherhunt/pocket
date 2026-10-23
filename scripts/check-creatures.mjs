@@ -41,7 +41,7 @@
 //   it. Every src file that loads from a Tripo work directory or from
 //   public/creatures has to import src/tripo-culling.js, or load only through
 //   a loader that does (critters.js loadCritterGlb, puppet.js loadSkinnedAsset,
-//   snowmen.js loadBipedGlb) and never GLTFLoader itself.
+//   snowmen.js loadBipedGlb, humans.js loadPeopleMesh) and never GLTFLoader itself.
 //
 //   A CREATURE SHIPS OVER THE TEXTURE CAP. Nothing generated enters the world
 //   with a colour map wider than TEX_PX_MAX, and a designated-small creature
@@ -225,7 +225,7 @@ const srcFiles = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((
   e.isDirectory() ? srcFiles(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : [])
 const loaders = srcFiles(path.join(ROOT, 'src')).filter((f) => TRIPO_PATH.test(fs.readFileSync(f, 'utf8')))
 check(loaders.length >= 5, `found the Tripo loaders (${loaders.length}; the bench, the rig editor, the tree bench, avatar.js, critters.js)`)
-const CULLING_LOADERS = /\b(loadCritterGlb|loadSkinnedAsset|loadBipedGlb)\b/
+const CULLING_LOADERS = /\b(loadCritterGlb|loadSkinnedAsset|loadBipedGlb|loadPeopleMesh)\b/
 for (const f of loaders) {
   const text = fs.readFileSync(f, 'utf8')
   const culls = /from '[./]*\/tripo-culling\.js'/.test(text) || (CULLING_LOADERS.test(text) && !/GLTFLoader|loadAsync/.test(text))
@@ -262,8 +262,11 @@ for (const name of shipped) {
     `${name} ships one WebP colour map beside it, not an embedded JPEG`, JSON.stringify(images))
   if (images.length !== 1 || !images[0].uri) continue
   const { width, height } = webpSize(fs.readFileSync(path.join(SHIPPED, images[0].uri)))
-  check(width === want && height === want, `${name} colour map is its designated ${want}px square`, `${width}x${height}`)
-  check(width <= TEX_PX_MAX && height <= TEX_PX_MAX, `${name} colour map is within the ${TEX_PX_MAX}px cap`)
+  // A tier-ladder mesh (ship-skinned.mjs ATLAS_TILES) wears one atlas: the top tier's square over the half and quarter squares, 1.75x tall.
+  const stacked = json.meshes.length > 1 && height > width
+  const wantH = stacked ? want * 1.75 : want
+  check(width === want && height === wantH, `${name} colour map is its designated ${want}px ${stacked ? 'tier atlas' : 'square'}`, `${width}x${height}`)
+  check(width <= TEX_PX_MAX && height <= wantH, `${name} colour map is within the ${TEX_PX_MAX}px cap`)
   const pbr = json.materials?.[0]?.pbrMetallicRoughness
   check(json.materials?.length === 1 && pbr?.metallicFactor === 0 && pbr?.roughnessFactor === 1 && !pbr.metallicRoughnessTexture && !json.materials[0].normalTexture,
     `${name} ships colour only: matte, no roughness or normal map`)

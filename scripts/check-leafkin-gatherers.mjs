@@ -2,11 +2,11 @@
 //
 //   node scripts/check-leafkin-gatherers.mjs
 //
-// On the leafkin gate's flat stand-in ground, three boulders each with a glade at its face: the gatherer is in at the chapter's start, out by day within its disc, trailed at a respectful distance it turns home and slips in where she can see, shy of a closer foot it freezes and dashes but never vanishes, and by night it stays in. Two instances on different frame times agree to the bit. Then the marking: who may mark where, and the marks round-tripping a save and listing in the Quests tab.
+// On the leafkin gate's flat stand-in ground, three boulders each with a glade at its face: the gatherer is in at the chapter's start, out within its disc, trailed at a respectful distance it turns home and slips in where she can see, shy of a closer foot it freezes and dashes but never vanishes, and it forages round the clock. Two instances on different frame times agree to the bit. Then the marking: who may mark where, and the marks round-tripping a save and listing in the Quests tab.
 
 import * as THREE from 'three'
 import { readFileSync } from 'node:fs'
-import { Leafkin, GLADE, ROAM_M, PUPPETS } from '../src/v2/render/leafkin.js'
+import { Leafkin, GLADE, HOMING_S, ROAM_M, PUPPETS } from '../src/v2/render/leafkin.js'
 import { BLOCKED, CELL, OPEN } from '../src/v2/render/leafkin-ground.js'
 import { MOUTH_SINK_M, MOUTH_STEP_M } from '../src/v2/render/entrances.js'
 import { chapterOf, TICK_HZ, tickOf } from '../src/sim/score.js'
@@ -88,8 +88,7 @@ const GLADES = [
 /** An Entrances site at the glade's centre: the boulder's arch on it, the mouth point a step in front, facing +x. */
 const mouthAt = (g) => ({ key: g.id, x: g.x + MOUTH_STEP_M + MOUTH_SINK_M, y: GROUND, z: g.z, nx: 1, nz: 0, r: 8, ax: g.x, ay: GROUND - 0.05, az: g.z, holeX: g.x - 1, holeZ: g.z, state: {}, flank: [], flankReach: 0 })
 const entrancesOf = (...list) => ({ list, sites(into) { into.push(...this.list); return into } })
-const NOON = () => 12
-const make = (hourAt = NOON, glades = GLADES) => new Leafkin(new THREE.Scene(), { ground: flat, walk, entrances: entrancesOf(...glades.map(mouthAt)), asset: makeAsset(), glades, hourAt })
+const make = (glades = GLADES) => new Leafkin(new THREE.Scene(), { ground: flat, walk, entrances: entrancesOf(...glades.map(mouthAt)), asset: makeAsset(), glades })
 const head = (feet) => ({ x: feet.x, y: feet.y + 1.6, z: feet.z })
 const at = (x, z) => ({ x, y: GROUND, z })
 const gatherer = (w, g) => w.byKey.get(g.id)
@@ -201,27 +200,27 @@ console.log('\nshy')
   w.dispose()
 }
 
-// --- day and night -----------------------------------------------------------------------
-console.log('\nday and night')
+// --- round the clock ---------------------------------------------------------------------
+console.log('\nround the clock')
 {
   const g = GLADES[0]
-  const start = chapterOf(100000, g.id).start
-  const dusk = (s) => (s < start + 300 ? 12 : 23)
-  const w = make(dusk)
+  const w = make()
   const feet = at(g.x + 60, g.z)
   let t = arrive(w, g, feet)
   const c = gatherer(w, g)
-  let outAfter = 0
-  for (let i = 0; i < 280 * 60; i++) { t += 1 / 60; w.update(feet, head(feet), t, 1 / 60) }
-  for (let i = 0; i < 250 * 60; i++) { t += 1 / 60; w.update(feet, head(feet), t, 1 / 60); if (t > start + 330 && c.state !== 'inside') outAfter++ }
-  check(outAfter === 0 && c.state === 'inside', 'with dusk it is in by the hour and stays in the night', `${outAfter} ticks out after dusk`)
-  const night = make(() => 23)
-  let tn = arrive(night, g, feet)
-  const cn = gatherer(night, g)
-  let nightOut = 0
-  for (let i = 0; i < 500 * 60; i++) { tn += 1 / 60; night.update(feet, head(feet), tn, 1 / 60); if (cn.state !== 'inside') nightOut++ }
-  check(nightOut === 0, 'a night chapter never brings it out', `${nightOut} frames out`)
-  w.dispose(); night.dispose()
+  let outs = 0, inFor = 0, longestIn = 0, was = c.state
+  for (let i = 0; i < 1500 * 60; i++) {
+    t += 1 / 60
+    w.update(feet, head(feet), t, 1 / 60)
+    if (c.state === 'inside') longestIn = Math.max(longestIn, inFor += 1 / 60)
+    else inFor = 0
+    if (was === 'inside' && c.state !== 'inside') outs++
+    was = c.state
+  }
+  check(outs >= 4, 'with no clock to send it in, it keeps coming back out to forage', `${outs} times out in 1500 s`)
+  const most = GLADE.insideS[1] + HOMING_S + GLADE.firstS[1]
+  check(longestIn <= most + 1, 'no stay inside outlasts its rest plus a chapter turn', `longest ${fmt(longestIn)} s of ${most}`)
+  w.dispose()
 }
 
 // --- lockstep -----------------------------------------------------------------------

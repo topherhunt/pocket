@@ -1157,8 +1157,8 @@ function applySave(doc) {
   shopDoc = doc.shops === undefined ? null : { known: [], ...doc.shops }
   if (shopHost !== null) shopHost.restore(shopDoc)
   // POCKET QUESTS: a save from before them starts the quests afresh.
-  // A pocket save from before glade marks has marked none.
-  pocketDoc = doc.pocket === undefined ? null : { marks: [], ...doc.pocket }
+  // A pocket save from before glade marks has marked none; one from before tips has raised none.
+  pocketDoc = doc.pocket === undefined ? null : { marks: [], tips: null, ...doc.pocket }
   if (pocketHost !== null) pocketHost.restore(pocketDoc)
   trainersDoc = doc.trainers === undefined ? null : doc.trainers
   if (trainers !== null) trainers.restore(trainersDoc)
@@ -6057,7 +6057,7 @@ async function buildRoom(room, at) {
   // One leafkin a village (render/leafkin.js), out of its mouth into the wood for mushrooms, its caps carried by the hands' pool. None inside a village.
   if (room.leafkin) {
     await bootStep('leafkin')
-    leafkin = new Leafkin(scene, { ground, walk, entrances, mushrooms, hands, glades: room.island ? hiddenSites(room.settlements).map(({ id, x, z }) => ({ id, x, z })) : [], hourAt: (s) => clock.hourAt(s) })
+    leafkin = new Leafkin(scene, { ground, walk, entrances, mushrooms, hands, glades: room.island ? hiddenSites(room.settlements).map(({ id, x, z }) => ({ id, x, z })) : [] })
     for (const m of leafkin.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-leafkin' })
     leafkin.ready.then(() => { if (build === roomBuild) console.log(`[v2] leafkin ${leafkin.asset.height.toFixed(2)} m body, ${Object.keys(leafkin.durations).length} clips`) })
     creatureNet.add(leafkin, ['lk'])

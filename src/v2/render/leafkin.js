@@ -35,10 +35,10 @@
 //
 // A GLADE's gatherer (GLADE, design/pocket/peoples/leafkin.md Glades) is the
 // leafkin of a hidden site's boulder, the one way into the glade, and is
-// stepped by the same machine with these differences: out only by day, from
+// stepped by the same machine with these differences: out day and night, from
 // the mouth, on a short foraging loop at a walk; shy, not afraid: her feet
 // within GLADE.shyM make it freeze, then dash away and walk on, and it
-// never bolts; it goes in at the mouth when its forage is done or dusk is near,
+// never bolts; it goes in at the mouth when its forage is done,
 // and a gatherer seen to go in (`witnessed`) is how she learns where the mouth is.
 // ---------------------------------------------------------------------------
 
@@ -97,8 +97,8 @@ export const FINAL_M = 1.2
 export const HOME_M = 0.3
 // Inside this long after a flight; home this long before the chapter's turn.
 export const EMPTY_S = 300
-// A glade gatherer: the disc it forages, how long it forages before making for home, how long it stays in, its first coming out in a chapter, the hours it is out (and how long before dusk it turns home), and its shyness -- her feet within `shyM` and it freezes `shyS`, runs `dashS` s to a spot `awayM` off her, and is not shy again for `coolS`. A gatherer going in within `witnessM` of her feet, drawn, is witnessed; `matchM` is how far a glade's centre may lie from its boulder's face.
-export const GLADE = { roamM: 30, forageS: [100, 170], insideS: [40, 100], firstS: [5, 60], day: [6, 19], leadS: 90, shyM: 6, shyS: 1.2, dashS: 3, awayM: 12, coolS: 8, witnessM: 40, matchM: 14 }
+// A glade gatherer: the disc it forages, how long it forages before making for home, how long it stays in, its first coming out in a chapter, and its shyness -- her feet within `shyM` and it freezes `shyS`, runs `dashS` s to a spot `awayM` off her, and is not shy again for `coolS`. A gatherer going in within `witnessM` of her feet, drawn, is witnessed; `matchM` is how far a glade's centre may lie from its boulder's face.
+export const GLADE = { roamM: 30, forageS: [100, 170], insideS: [40, 100], firstS: [5, 60], shyM: 6, shyS: 1.2, dashS: 3, awayM: 12, coolS: 8, witnessM: 40, matchM: 14 }
 export const HOMING_S = 90
 // Radians a second the body swings, roaming and fleeing -- an about-face in 0.4 s or 0.3 s, a turn on the spot that is still drawn as a turn; body heights ahead a step is probed.
 export const TURN_RATE = 8
@@ -281,9 +281,8 @@ export class Leafkin {
    * @param opts.hands     Hands: carry(); null and a taken cap is simply gone
    * @param opts.asset     a loaded asset, for a gate; the world fetches the GLB
    * @param opts.glades    the hidden sites, `[{ id, x, z }]`: the leafkin of the boulder at each is its glade's gatherer
-   * @param opts.hourAt    (seconds) => the hour of day at a room time (clock.js WorldClock.hourAt), for the gatherers' day; required with glades
    */
-  constructor(scene, { ground, walk, entrances, mushrooms = null, hands = null, asset = null, glades = [], hourAt = null } = {}) {
+  constructor(scene, { ground, walk, entrances, mushrooms = null, hands = null, asset = null, glades = [] } = {}) {
     if (!ground || typeof ground.cell !== 'function' || typeof ground.capsNear !== 'function') throw new Error('Leafkin needs its ground, for cell and capsNear')
     if (!walk || typeof walk.heightAt !== 'function') throw new Error('Leafkin needs the WalkSurface, for heightAt')
     if (!entrances || typeof entrances.sites !== 'function') throw new Error('Leafkin needs the Entrances, for sites()')
@@ -292,7 +291,6 @@ export class Leafkin {
     }
     if (mushrooms && mushrooms.onTake) throw new Error('Leafkin: the mushrooms already tell someone of her takes')
     if (hands && typeof hands.carry !== 'function') throw new Error('Leafkin: the hands need carry()')
-    if (glades.length > 0 && typeof hourAt !== 'function') throw new Error('Leafkin: glades need hourAt, for the gatherers\' day')
     if (glades.some((g) => typeof g.id !== 'string' || !Number.isFinite(g.x) || !Number.isFinite(g.z))) throw new Error('Leafkin: a glade is { id, x, z }')
     this.ground = ground
     this.walk = walk
@@ -300,7 +298,6 @@ export class Leafkin {
     this.mushrooms = mushrooms
     this.hands = hands
     this.glades = glades
-    this.hourAt = hourAt
     // Site key -> its glade's id or null; glade id -> its boulder's site, kept once seen; the glades whose gatherer she has seen go in.
     this.gladeOfKey = new Map()
     this.mouths = new Map()
@@ -497,12 +494,6 @@ export class Leafkin {
     }
     this.gladeOfKey.set(site.key, id)
     return id
-  }
-
-  /** Whether the hour at tick `t` is one a gatherer is out in. */
-  _day(t) {
-    const h = this.hourAt(t / TICK_HZ)
-    return h >= GLADE.day[0] && h < GLADE.day[1]
   }
 
   /** Let go: she is out of its reach, or its site evicted. */
@@ -1049,7 +1040,7 @@ export class Leafkin {
         else if (frightable(c) || c.state === 'peer') { if (!e.done) this.frights++; this._startle(c, e) }
       }
     }
-    if ((peerable(c) || c.state === 'peer') && (t >= c.homingTick || (glade && (t >= c.forageEnd || !this._day(t + GLADE.leadS * TICK_HZ))))) this._flee(c, true)
+    if ((peerable(c) || c.state === 'peer') && (t >= c.homingTick || (glade && t >= c.forageEnd))) this._flee(c, true)
     this._tick(c, t)
     if (events) for (const e of events) e.done = true
     c.live = Math.max(c.live, t)
@@ -1079,7 +1070,7 @@ export class Leafkin {
       case 'inside':
         if (tick >= c.until && tick < c.homingTick) {
           if (c.glade === null) this._emerge(c)
-          else if (this._day(tick + GLADE.leadS * TICK_HZ)) this._exit(c, tick)
+          else this._exit(c, tick)
         }
         return
       default: throw new Error(`Leafkin: no state named ${c.state}`)

@@ -165,7 +165,7 @@ function trumpetbloom() {
       const vein = 1 - 0.22 * Math.max(0, Math.sin(u * TAU * 16)) * (1 - t)
       return mul(ramp([[255, 40, 150], [255, 90, 120], [255, 170, 60], [255, 238, 150], [255, 252, 220]], t), vein * speck(r, 0.06))
     }
-    if (u < 0.5) { const vein = 1 - 0.5 * Math.exp(-(((u - 0.25) * 28) ** 2)); return mul([30, 120, 48], vein * speck(r, 0.2)) }
+    if (u < 0.5) { const vein = 1 - 0.5 * Math.exp(-(((u - 0.25) * 28) ** 2)); return mul([60, 175, 70], vein * speck(r, 0.2)) }
     return mul([60, 150, 55], speck(r, 0.15))
   }, 21)
   return { id: 'trumpetbloom-1', m, tex }
@@ -209,7 +209,7 @@ function flamebract() {
       return mul(ramp([[255, 225, 70], [255, 120, 30], [235, 40, 28], [175, 20, 30]], t), rib * speck(r, 0.08))
     }
     const vein = 1 - 0.35 * Math.exp(-(((u - 0.5) * 20) ** 2))
-    return mul([34, 128, 46], vein * speck(r, 0.18))
+    return mul([80, 190, 60], vein * speck(r, 0.18))
   }, 22)
   return { id: 'flamebract-1', m, tex }
 }
@@ -264,7 +264,7 @@ function stripeleaf() {
     const mid = Math.exp(-(((u - 0.5) * 16) ** 2))
     const rim = clamp01(Math.abs(u - 0.5) * 2 - 0.82) / 0.18
     let c = [26, 120, 62]
-    c = lerp(c, [250, 232, 190], clamp01((band - 0.35) * 2.8) * 0.9)
+    c = lerp(c, [250, 232, 190], clamp01((band - 0.35) * 2.8) * 0.6)
     c = lerp(c, [255, 120, 170], clamp01((-band - 0.7) * 3) * 0.55)
     c = lerp(c, [250, 245, 200], mid * 0.8)
     c = lerp(c, [215, 40, 140], rim)

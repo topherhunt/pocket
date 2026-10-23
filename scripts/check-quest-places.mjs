@@ -71,8 +71,8 @@ let slots = 8
 let host
 const COVE = { x: -2950, z: -520, nx: 1, nz: 0 }
 const HUT = { id: 'hut', people: 'hut', biome: 'forest', x: COVE.x + 60, y: 5, z: COVE.z + 20, r: 9, yaw: Math.atan2(-20, -60), floor: 5.12, seed: 1 }
-const build = (opening = COVE) => new PocketHost(world, {
-  opening, hut: HUT,
+const build = (opening = COVE, extra = {}) => new PocketHost(world, {
+  ...extra, opening, hut: HUT,
   biomeOf: (p) => biomes[Math.abs(Math.round(p.x + p.z)) % biomes.length], settlements, caves: [{ x: -2000, z: 1500 }], sites: [{ id: 'wreck:0', name: 'the old wreck', kind: 'wreck', x: -3000, z: -1500 }],
   hermit, held: () => held, slots: () => slots, take: (id) => { held[id]-- }, deliver: (l) => mail.push(l),
   night: () => { nights++; host.questEvent('hermit-met'); host.questEvent('creature-chose', { respect: 80 }) },
@@ -86,7 +86,7 @@ const at = (x, z) => { tick(); host.update(t, x, z) }
 const roleOf = (town, role) => town.npcs.find((n) => n.role === role)
 
 // The opening: the survivor, the Pocket, his limp to the hut, the beast's look, all before the first town.
-check(host.present().some((k) => k.id === 'survivor') && host.speakers.find((k) => k.id === 'survivor').body === 'fisherman', 'the survivor is a speaker at the cove')
+check(host.present().some((k) => k.id === 'survivor') && host.speakers.find((k) => k.id === 'survivor').body === 'shepherd', 'the survivor is a speaker at the cove')
 check(host.survivorPlace().mode === 'cove' && !host.survivorPlace().moving, 'before the Pocket is open he stands at the cove')
 check(host.tab().every((l) => !/hermit/i.test(l)), 'the Quests tab names no hermit before the maker\'s village')
 let sv = host.speak('survivor', t)
@@ -145,6 +145,22 @@ check(['survivor', 'pocket', 'starter', 'beast', 'village'].every((b) => b in sk
   const roads = [1, 2, 3, 4].map(() => host.choose('survivor', 'road', t).text)
   check(new Set(roads).size === 3 && roads[3] === roads[2] && roads.every((x) => /town/.test(x) && !/\d|metre|mile|km|league/.test(x)), 'asking the way gives three different reminders, then the last again, none stating a distance')
   check(TIPS.every((x) => !/\d+ ?(m|km|metres)\b/.test(x.says)), 'no tip states a distance')
+}
+// He stays at the hut for good, and the tips engine has him raise the road reminder again every `repeat` seconds while no town is reached.
+{
+  const h = build(COVE, { known: new Set() })
+  h.speak('survivor', 100)
+  h.questEvent('survivor-met'); h.questEvent('pocket-answered', { choice: 'come' }); h.questEvent('pocket-opened')
+  const road = 'Follow the road and it will lead you to a town'
+  const told = (at) => h.speak('survivor', at).text.includes(road)
+  const late = 20000
+  const first = told(late)
+  h.update(late, 1e6, 1e6)
+  const p = h.survivorPlace()
+  check(['chair', 'potter'].includes(p.mode) && Math.hypot(p.x - h.hut.site.x, p.z - h.hut.site.z) < 6, 'hours on, he is still at the hut, in his chair or pottering by it', p.mode)
+  check(first, 'hailed at the hut with no town reached, he reminds her to follow the road')
+  check(!told(late + 20), 'he does not repeat the reminder in the same breath')
+  check(told(late + 400), 'hailed again later, the reminder comes again')
 }
 // The trainer's diary on the table.
 {

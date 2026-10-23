@@ -1666,7 +1666,7 @@ export class Flora {
   /** A plant's trunk and crown radii, top, and first bough over the ground before its sink, in metres, off the draws `_growTile` gives it. */
   plantShape(p) {
     const pr = mulberry32(tileSeed(Math.round(p.x * 64), Math.round(p.z * 64), this.seed))
-    const v = (pr() * this.variantCount) | 0
+    const v = (pr() * this.treeV) | 0
     pr(); pr(); pr()
     const stretch = STRETCH[0] + pr() * (STRETCH[1] - STRETCH[0])
     const lift = -PLACEMENT.sink * p.scale

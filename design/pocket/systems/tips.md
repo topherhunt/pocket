@@ -205,6 +205,6 @@ Knower tokens: a body (`hunter`), `cls:<class>`, `adult`, `leafkin` (needs `lk`)
 
 ## Open
 
-- The survivor leaves 60 s after the Pocket is opened (`SET_OUT_S`), so his "follow the road" repeat only matters if the start area keeps him longer.
+- The survivor limps to the abandoned hut `SET_OUT_S` (60 s) after the Pocket is opened and stays there for good, so his "follow the road" repeat fires every time she hails him at the hut until a town is reached (`check-quest-places`).
 - `tipSnapshot` (`main.js`) is not exercised by a gate; `mazeM` uses the distance to a maze's centre.
 - Anchoring of hearsay is checked at the level of the named subject, not of the sentence's meaning.
