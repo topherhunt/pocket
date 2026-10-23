@@ -6,7 +6,7 @@
 //   roster.json  per-form manifest (size, LOD blocks, clip table, atlas slot)
 //   geo.bin      quantised geometry, two LODs per form, atlas UVs baked in
 //   anim.bin     bone-pose texels (RGBA16F): per joint a quaternion and a translation
-//   atlas.webp   one colour atlas, a 128 px tile per form
+//   atlas.webp   one colour atlas, a 256 px tile per form
 //
 //   node tools/creatures/ship-roster.mjs --all            every form, one process each, then assemble
 //   node tools/creatures/ship-roster.mjs --one <id>       one form into tmp/roster-build/<id>/
@@ -40,7 +40,7 @@ const ROSTER_MD = path.join(ROOT, 'design/pocket/creatures/roster.md')
 const LOD0_TRIS = 1000
 const LOD1_TRIS = 280
 const FPS = 12
-const TILE = 128
+const TILE = 256
 const PAD = 4
 const ATLAS_COLS = 16
 const ANIM_TEXELS_WIDE = 2048
@@ -408,7 +408,7 @@ function shipOne(id) {
 
   if (clips.run.rate !== 1 && speeds.walk !== null) speeds.run = speeds.walk * clips.run.rate
 
-  // Colour tile: 128 px with PAD px of edge bleed so atlas mips and filtering stay inside the tile.
+  // Colour tile: TILE px with PAD px of edge bleed so atlas mips and filtering stay inside the tile.
   const dir = path.join(BUILD, id)
   fs.mkdirSync(dir, { recursive: true })
   const raw = path.join(dir, 'src.img')

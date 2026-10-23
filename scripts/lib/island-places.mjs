@@ -9,7 +9,7 @@ import { BIOMES } from '../../src/v3/biomes.js'
 import { TierField, dangerAt, safeThreads } from '../../src/pocket/danger.js'
 import { loadIslandField } from './island-field.mjs'
 
-/** `{ places, spawn, towns, coast, caverns, tiers }`; each place is `{ x, z, biome, tier, cave, coastM, roadM, townM, deep, danger }`, `tier` blended. */
+/** `{ places, spawn, towns, coast, caverns, tiers, threads, biome }`; `threads` and `biome` answer roadM/townM and the biome id at any point; each place is `{ x, z, biome, tier, cave, coastM, roadM, townM, deep, danger }`, `tier` blended. */
 export async function islandPlaces({ seed = SEED, surface = 4000 } = {}) {
   const { island, heightmap: hm, layers, field, coast, biome } = await loadIslandField(seed)
   const plan = planWorld({ heightmap: hm, ground: (x, z) => hm.sample(x, z), field, surface: (x, z) => field.heightAt(x, z), layers, seed, coast: (x, z) => coast.at(x, z), biome })
@@ -35,5 +35,5 @@ export async function islandPlaces({ seed = SEED, surface = 4000 } = {}) {
     const p = { x: m.x, z: m.z, biome: c.biome, tier: tiers.at(m.x, m.z), cave: true, coastM: coast.at(m.x, m.z), roadM: null, townM: null, deep: c.deep }
     places.push({ ...p, danger: dangerAt(p) })
   }
-  return { places, spawn: plan.spawn, towns, coast, caverns, tiers }
+  return { places, spawn: plan.spawn, towns, coast, caverns, tiers, threads, biome }
 }

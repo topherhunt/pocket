@@ -313,19 +313,23 @@ export class FightController {
     this.host.feet(_pos)
     const wildIds = [...f.creatures.values()].filter((c) => c.side === 'wild' && c.out).map((c) => c.id)
     const mine = [...f.creatures.values()].filter((c) => c.owner === s.pid && c.out).map((c) => c)
-    const others = s.shared === null ? [] : [...f.creatures.values()].filter((c) => c.owner !== null && c.owner !== s.pid && c.out)
+    // A shared fight lines every player's creatures up from where it began, so each client draws them where the others do; alone they line up toward her.
+    const line = s.shared === null ? mine : [...f.creatures.values()].filter((c) => c.owner !== null && c.out)
     const chasing = new Set(s.ff.chasing)
     if (s.shared !== null) this.#lose(wc, s.shared.sf.scene().gone)
     if (wildIds.length > 0 && s.mode !== 'chase') {
       const wild = wildIds.map((id) => ({ id, x: this.#wildPos(wc, id).x, z: this.#wildPos(wc, id).z }))
-      const at = stage({ x: _pos.x, z: _pos.z }, wild, mine.map((c) => c.id), { aside: s.mode === 'kneel' })
+      const at = stage(s.shared === null ? { x: _pos.x, z: _pos.z } : s.shared.sf.at, wild, line.map((c) => c.id), { aside: s.mode === 'kneel' })
       for (const w of wild) {
         const p = at.get(w.id)
-        if (wc.world.byId.has(w.id)) { wc.world.pin(w.id, p.x, p.z, heading(p.face)); wc.world.pose(w.id, 'alert') }
-        else if (wc.pseudo.has(w.id)) wc.pinPseudo(w.id, p.x, p.z, heading(p.face), 'alert', now)
+        if (wc.world.byId.has(w.id)) {
+          // A foe the fight took without her world striking it (a shared fight's, or one drawn in) is still on its wander schedule, which would overwrite the pose.
+          if (wc.world.byId.get(w.id).mode !== 'engaged') wc.world.freeze([w.id])
+          wc.world.pin(w.id, p.x, p.z, heading(p.face))
+          wc.world.pose(w.id, 'alert')
+        } else if (wc.pseudo.has(w.id)) wc.pinPseudo(w.id, p.x, p.z, heading(p.face), 'alert', now)
       }
-      for (const c of mine) this.#walkActor(wc, c, at.get(c.id), dt, now)
-      if (others.length > 0) this.#standIn(wc, s.shared.sf, others, dt, now)
+      for (const c of line) this.#walkActor(wc, c, at.get(c.id), dt, now)
     }
     for (const id of chasing) {
       const w = wc.world.byId.get(id)
@@ -335,15 +339,7 @@ export class FightController {
       wc.world.pin(id, w.x + (_pos.x - w.x) * k, w.z + (_pos.z - w.z) * k, Math.atan2(_pos.z - w.z, _pos.x - w.x))
       wc.world.pose(id, 'run')
     }
-    for (const id of [...wc.actors.keys()]) if (!mine.some((c) => c.id === id) && !others.some((c) => c.id === id) && !this.fainted.has(id)) wc.dropActor(id)
-  }
-
-  /** The other players' creatures of shared fight `sf`, walked in to a line before the fight's centre. */
-  #standIn(wc, sf, creatures, dt, now) {
-    const wild = [...sf.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).map((c) => sf.wild.get(c.id))
-    if (wild.length === 0) return
-    const at = stage(sf.at, wild, creatures.map((c) => c.id))
-    for (const c of creatures) this.#walkActor(wc, c, at.get(c.id), dt, now)
+    for (const id of [...wc.actors.keys()]) if (!line.some((c) => c.id === id) && !this.fainted.has(id)) wc.dropActor(id)
   }
 
   // A creature the fight has lost must not walk in alive when its cell streams in late.

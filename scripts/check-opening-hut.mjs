@@ -1,4 +1,4 @@
-// Node-side gate for the opening's hut and the town in reach (design/pocket/quests/opening.md): the nearest town is within a kilometre of the cove by the route she walks, the abandoned hut stands on dry level ground by the cove with its door to the shore and clear of the trail, and it builds with four beds, a chair and the diary inside the draw and triangle budgets with a doorway the walker can climb through.
+// Node-side gate for the opening's hut and the town in reach (design/pocket/quests/opening.md): the nearest town is within a kilometre of the cove by the route she walks, the abandoned hut stands on dry level ground by the cove with its door to the shore and clear of the trail, and it builds as a hermit's hut with two beds, a cold hearth, a chair and the diary inside the draw and triangle budgets with a doorway the walker can climb through.
 //
 //   node scripts/check-opening-hut.mjs     (after npm run bake:v3)
 
@@ -73,7 +73,8 @@ check(trailGap > HUT.r, 'the hut stands clear of the shore trail', `${trailGap.t
 
 // --- the layout ---
 const lay = hutLayout(site)
-check(lay.beds.length === 4 && INSIDE.beds.length === 4, 'the hut has four beds')
+check(lay.beds.length === 2 && INSIDE.beds.length === 2, 'the hut has two beds')
+check(INSIDE.hearth[1] === PLAN.hz && Math.abs(INSIDE.hearth[0]) < PLAN.hx - PLAN.wall, 'the cold hearth stands in a side wall inside the hut')
 const { bed: B } = INSIDE
 check(INSIDE.beds.every(([u, v]) => Math.abs(v) + B.wid / 2 <= PLAN.hz - PLAN.wall + 1e-9 && u - B.len / 2 >= -PLAN.hx + PLAN.wall - 1e-9 && u + B.len / 2 <= PLAN.hx - PLAN.wall), 'every bed lies inside the walls')
 const overlap = (a, b) => Math.abs(a[0] - b[0]) < INSIDE.bed.len && Math.abs(a[1] - b[1]) < INSIDE.bed.wid

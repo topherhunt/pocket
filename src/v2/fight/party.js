@@ -9,7 +9,7 @@ import { fighter, formStats, worth, FORMS } from '../../pocket/stats.js'
 import { BIOMES } from '../../pocket/quests/facts.js'
 
 // Placeholders shared with the headless journey (src/pocket/sim/journey.js XP).
-export const XP = { toNext: (level) => 8 * level, perWorth: 3, perWalkHour: 2 }
+export const XP = { toNext: (level) => 8 * level, perWorth: 8, perWalkHour: 2 }
 export const MAX_LEVEL = 100
 
 export class Party {
@@ -222,7 +222,7 @@ export const apexBiome = (form) => (form.tier === 'A' && BIOMES.includes(form.bi
 const SURFACE = new Set(['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow'])
 
 // Too frail at level 2 to win the starting ring's level-1 fights (check-pocket-play), so no shipmate carried one home.
-const TOO_FRAIL = new Set(['Bogpip', 'Mirenymph', 'Sandfry', 'Sproutfawn', 'Stinglet'])
+const TOO_FRAIL = new Set(['Bogpip', 'Mirenymph', 'Puffcap'])
 
 /** The likeable basics a shipmate might have carried home: hatchling-tier first forms of the surface biomes that are not fierce or too frail for the ring. */
 export const STARTERS = Object.values(FORMS).filter((f) => f.tier === 'H' && f.stage === 0 && f.temperament !== 'fierce' && SURFACE.has(f.biome) && !TOO_FRAIL.has(f.form)).map((f) => f.form).sort()

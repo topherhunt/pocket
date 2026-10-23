@@ -75,7 +75,7 @@ export class Settlements {
     for (const w of list) {
       if (n >= cap) break
       const dx = x - w.x, dz = z - w.z
-      if (Math.abs(dx * w.c - dz * w.s) > w.hx || Math.abs(dx * w.s + dz * w.c) > w.hz) continue
+      if (w.r > 0 ? dx * dx + dz * dz > w.r * w.r : Math.abs(dx * w.c - dz * w.s) > w.hx || Math.abs(dx * w.s + dz * w.c) > w.hz) continue
       out[n * 2] = w.y0
       out[n * 2 + 1] = w.y1
       n++

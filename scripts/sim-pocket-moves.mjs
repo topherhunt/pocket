@@ -1,57 +1,24 @@
-// The tuning simulator, design/pocket/systems/combat.md (Tuning against the AI): seeded one-on-one fights across every
-// forest pairing, the scorer on both sides, reporting each move's pick rate out of the rounds it was legal, dominant
-// and neglected moves, and pairings one side always wins. Run: node scripts/sim-pocket-moves.mjs [fightsPerPairing] [--all]
+// The move simulator, design/pocket/systems/combat.md (Tuning against the AI): what every move in the catalogue is
+// worth, across every biome. Same-tier duels of all 150 forms, the scorer on both sides, report per move:
+//   pick  how often it was picked out of the creature-rounds it was affordable
+//   worth the win-rate points its holders lose when it is struck from their kit (full-kit rate minus rate without it)
+// then the moves nobody picks, the ones that carry their holders, and fight length (stalls).
+// Run: node scripts/sim-pocket-moves.mjs [--seeds 6] [--json]
 
-import { choose, resolveRound, startFight } from '../src/pocket/combat.js'
-import { FORMS, fighter } from '../src/pocket/stats.js'
+import { ablation, moveStats } from '../src/pocket/sim/balance.js'
 
-const N = Number(process.argv.find((a, i) => i > 1 && /^\d+$/.test(a)) || 6)
-const LEVEL = 30
-const forms = Object.keys(FORMS)
-const legal = new Map() // `form:move` -> rounds it was affordable
-const picked = new Map()
-const wins = new Map() // `a vs b` -> a's wins
-const tally = (m, k) => m.set(k, (m.get(k) || 0) + 1)
-
-let seed = 1
-for (const a of forms) for (const b of forms) {
-  if (a === b) continue
-  for (let i = 0; i < N; i++) {
-    const mine = fighter('a', a, LEVEL, { respect: 100 })
-    const fight = startFight({ seed: seed++, players: [{ id: 'p', side: 'A', stance: 'ruthless', freeSlot: false, six: [mine], out: ['a'] }], wild: [fighter('b', b, LEVEL)] })
-    while (!fight.over && fight.round < 60) {
-      const round = new Map()
-      const c = fight.creatures.get('a')
-      if (!c.out) { round.set('p', { flee: true, actions: {} }); resolveRound(fight, round); break }
-      for (const x of fight.creatures.values()) if (x.out) for (const m of x.moves) if (m.cost <= x.stamina) tally(legal, `${x.form}:${m.name}`)
-      const act = choose(fight, c)
-      if (act.kind === 'move') tally(picked, `${a}:${act.move}`)
-      round.set('p', { actions: { a: act.kind === 'flee' ? { kind: 'hold' } : act } })
-      const before = fight.log.length
-      resolveRound(fight, round)
-      const used = fight.log.slice(before).find((e) => e.id === 'b' && e.move)
-      if (used) tally(picked, `${b}:${used.move}`)
-    }
-    if (fight.over && fight.winner === 'players') tally(wins, `${a} vs ${b}`)
-  }
-}
-
-const rows = []
-for (const [k, n] of legal) rows.push({ k, rate: (picked.get(k) || 0) / n, n })
-rows.sort((x, y) => x.rate - y.rate)
+const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? dflt : Number(process.argv[i + 1]) }
+const seeds = arg('seeds', 6)
+const { moves, len } = moveStats(seeds)
+const { moves: worth } = ablation(seeds)
+const rows = [...moves].map(([name, e]) => ({ name, holders: e.holders.size, pick: e.picked / e.legal, worth: worth.get(name).mean, worthMax: worth.get(name).max, worthMin: worth.get(name).min }))
+  .sort((a, b) => b.worth - a.worth)
+if (process.argv.includes('--json')) { console.log(JSON.stringify({ rows, len })); process.exit(0) }
 const pct = (x) => `${Math.round(100 * x)}%`.padStart(4)
-console.log(`moves at level ${LEVEL}, ${N} fights a pairing (picked / rounds legal):`)
-for (const r of rows) console.log(`  ${pct(r.rate)}  ${r.k}  (${r.n} rounds)`)
-const byMove = new Map()
-for (const r of rows) { const m = r.k.split(':')[1]; byMove.set(m, [...(byMove.get(m) || []), r.rate]) }
-console.log('\nneglected (under 5% wherever it is legal):', [...byMove].filter(([, v]) => v.every((x) => x < 0.05)).map(([m]) => m).join(', ') || 'none')
-console.log('dominant (over 80% somewhere):', rows.filter((r) => r.rate > 0.8).map((r) => r.k).join(', ') || 'none')
-const lopsided = []
-for (const a of forms) for (const b of forms) if (a < b) {
-  const w = wins.get(`${a} vs ${b}`) || 0, l = wins.get(`${b} vs ${a}`) || 0
-  if (w + l === 0 || w + l === 2 * N) continue
-  if (w === N && l === 0) lopsided.push(`${a} beats ${b}`)
-  if (l === N && w === 0) lopsided.push(`${b} beats ${a}`)
-}
-console.log(`\npairings one side always wins, either way round: ${lopsided.length} of ${(forms.length * (forms.length - 1)) / 2}`)
-if (process.argv.includes('--all')) for (const s of lopsided) console.log('  ' + s)
+const pts = (x) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(0)}`.padStart(4)
+console.log(`${rows.length} moves, ${len.fights} fights (${seeds} per pairing), mean length ${(len.rounds / len.fights).toFixed(1)} rounds, ${len.stalled} still going at the round cap\n`)
+console.log('move'.padEnd(16) + 'holders  pick  worth (min..max)')
+for (const r of rows) console.log(`${r.name.padEnd(16)}${String(r.holders).padStart(5)} ${pct(r.pick)}  ${pts(r.worth)} (${pts(r.worthMin)}..${pts(r.worthMax)})`)
+console.log('\nunpicked (under 5% wherever affordable):', rows.filter((r) => r.pick < 0.05).map((r) => r.name).join(', ') || 'none')
+console.log('worthless (under 1 point to every holder):', rows.filter((r) => r.worthMax < 0.01).map((r) => r.name).join(', ') || 'none')
+console.log('carries (worth over 15 points on average):', rows.filter((r) => r.worth > 0.15).map((r) => `${r.name} ${pts(r.worth)}`).join(', ') || 'none')

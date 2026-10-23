@@ -1,6 +1,6 @@
 # Playtest simulator
 
-Status: tools built and gated; the findings below are open design questions for Topher, not decisions. Stats are the generated roster stats ([roster.md](../creatures/roster.md), Stats); XP, healing and encounter pacing are still placeholders.
+Status: tools built and gated; the findings below are open design questions for Topher, not decisions. Stats are the generated roster stats ([roster.md](../creatures/roster.md), Stats). A journey plays the game from the first minute through the real rules modules and measures the difficulty gradient.
 
 ## The tools
 
@@ -11,51 +11,74 @@ Status: tools built and gated; the findings below are open design questions for 
 | Player | `src/pocket/sim/policy.js` | A player's picks in one fight: stance, swaps from the six, wearing a foe down with the hardest hit that cannot spend it and Holding to tame, fleeing when losing or after 40 rounds of stalemate. `reckless` is ruthless and does not flee early. |
 | Encounter | `src/pocket/encounter.js` | Pack join on fight start, who chases when you flee, leashes. Shared with the running game. |
 | In the world | `src/pocket/field.js` | Face-off positions, the wrist menu, kneeling to tame, the chase after a flee, and the result to save. Also for the running game; `scripts/check-pocket-field.mjs` walks a player through it. |
-| Days | `src/pocket/sim/journey.js` | Days on the island: each day at a real place (`scripts/lib/island-places.mjs`) as far out as the party dares, the forms of that place's biome (the caverns' under a cave mouth, the waters' on the shore), packs, nests and eggs, towns (inn, caretakers, enchanters, retuning), walking Respect, XP and evolution. A tamer keeps one slot open to tame into (hatchlings wait with their keeper for the next), meets one more enchanter every 10 days, and fights tamable lone foes with the Pocket's overflow beyond the six held untuned. A careful player steers clear of apexes and of anything over its level by more than 3. |
+| Journeys | `src/pocket/sim/journey.js`, `world.js`, `kit.js` | A run from the first minute, in play-minutes (1 play-minute = 1 in-world hour): the real opening (level-2 starter, the hut, diary and survivor, the starting ring, the road to the first town), then the ladder. Fights go through `startFight`, `FieldFight` and `playField`; groups come from `cellGroup` over the baked island's biome, tier, coast, road and town signals; towns run the real shops (sell, tend, brew at the alchemist's bench with the trader's flasks, enchanter slots, potions, eggs left and collected, the inn bed); items are gathered, brewed and drunk through `items/` and `economy.js`; quests record the main beats; trainers, evolution, walking Respect and the hermit's night run on their modules. `PLAY` holds the sim's own pacing knobs. A careful player steers clear of apexes and of anything over its level by more than 3. |
 
 Commands:
 
-- `node scripts/sim-pocket-balance.mjs [--seeds N] [--all] [--json] [--smooth]`: the per-form neutral win rates by tier.
-- `node scripts/tune-pocket-stats.mjs`: re-fits `scripts/lib/pocket-stat-tune.mjs` (hp, might and guard scales), then `node scripts/gen-pocket-stats.mjs` rewrites `stats-data.js`.
-- `node scripts/sim-pocket-moves.mjs [fightsPerPairing] [--all]`: every forest pairing one-on-one at level 30; pick rate per move, neglected and dominant moves.
-- `node scripts/sim-pocket-journey.mjs --seeds 20 --days 60 [--style tamer|noble|ruthless|reckless] [--try OBJ.key=v]`: summary over many playthroughs, including the first day at levels 10/20/30/40; `--seed N` alone prints one run's log. `--try` changes a numeric tunable in DAY, XP, OWN, START, WILD, DANGER, LEVELS or TIER_STATS for that run only. Needs `npm run bake:v3`.
+- `node scripts/sim-pocket-balance.mjs [--seeds N] [--all] [--json] [--smooth] [--matrix]`: the per-form neutral win rates by tier; `--matrix` prints the archetype-against-archetype win matrix and its spread instead.
+- `node scripts/tune-pocket-stats.mjs`: re-fits `TUNE` in `scripts/lib/pocket-stat-tune.mjs` (hp, might and guard scales) toward each form's `TARGET` win rate (50% unless listed), then `node scripts/gen-pocket-stats.mjs` rewrites `stats-data.js`.
+- `node scripts/sim-pocket-moves.mjs [--seeds N] [--json]`: every same-tier pairing in every biome; per move the pick rate and its worth (win-rate points its holders lose with it struck from the kit), the unpicked, worthless and carrying moves, mean fight length and stalls.
+- `node scripts/sim-pocket-journey.mjs [--minutes 240] [--seeds 12] [--style tamer|noble|ruthless|reckless|all] [--try OBJ.key=v]`: the gradient report per style (time to first win, tame, town and evolution; level against time; win, flee and blackout rate by play-hour and by danger band; coin in and out; potions; the gaps). `--seed N --log` prints one run's log. `--try` changes a numeric tunable in PLAY, XP, DANGER, LEVELS, START_RING, OWN, START, WILD or MIX for that run only. Needs `npm run bake:v3`.
 - `scripts/check-pocket-stats.mjs` and `scripts/check-pocket-play.mjs` (in `npm run check-pocket`): see Gates.
 
 ## Balance
 
-Level-matched one-on-one duels between neutral-element forms of one tier, the gate judging fights the tuner never saw (seed offset 1000). Win rate per form, lowest to highest: H 0.47-0.53, C 0.48-0.52, S 0.47-0.53, F 0.47-0.52, A 0.47-0.53, against a target of 0.35-0.65.
+Level-matched one-on-one duels between neutral-element forms of one tier, the gate judging fights the tuner never saw (seed offset 1000). Forms are not flattened to 50%: each has a `TARGET` win rate (`scripts/lib/pocket-stat-tune.mjs`), 0.5 unless listed, and the tuner fits `TUNE` to it. Measured at 60 seeds: H 0.35-0.64, C 0.40-0.52, S 0.35-0.64, F 0.41-0.68, A 0.41-0.62, against a band of 0.35-0.65 (0.30-0.70 for the listed outliers).
 
-- Fights are 2-3 hits, so win rate is a cliff in relative strength; the duel jitter and the tuner's smooth score (win and HP kept) are what make 150 forms fit the band.
+- Fights average 2.5 rounds, so win rate is a cliff in relative strength; the duel jitter and the tuner's smooth score (win and HP kept) are what make 150 forms fit the band.
+- **The archetype matrix is not flat.** Forms sit near their target while archetypes beat and lose to each other (`--matrix`, 60 seeds, tuned roster): widest pair 20-23 points from even, about 16-20 of 42-47 pairs more than 8 points from even.
+
+| Archetype | Beats (win rate) | Loses to |
+|---|---|---|
+| bruiser | lurker 0.64, tank 0.63 | caster 0.32, coiler 0.39, swarm 0.39 |
+| caster | warden 0.70, bruiser 0.68, swarm 0.67, coiler 0.62 | striker 0.40, tank 0.40, skirmisher 0.42 |
+| coiler | swarm 0.79, bruiser 0.61, lurker 0.61 | caster 0.38, spirit 0.37, striker 0.39, warden 0.39 |
+| lurker | skirmisher 0.63, tank 0.58 | bruiser 0.36, coiler 0.39 |
+| skirmisher | spirit 0.65, caster 0.58 | striker 0.31, lurker 0.37 |
+| spirit | coiler 0.63, warden 0.61 | swarm 0.25, skirmisher 0.35 |
+| striker | skirmisher 0.69, swarm 0.68, coiler 0.61, caster 0.60 | warden 0.39, tank 0.43 |
+| swarm | spirit 0.75, bruiser 0.61 | coiler 0.21, striker 0.32, caster 0.33 |
+| tank | caster 0.60, striker 0.57, lurker 0.58 | bruiser 0.37 |
+| warden | coiler 0.61, striker 0.61 | caster 0.30, spirit 0.39 |
+| controller | bruiser 0.58 | nothing beyond 0.44 (the generalist) |
+
+- **Deliberate outliers** (`TARGET`): strong, Nightpelt 0.68, Pyrefox 0.66, Cinderhound, Greypup, Strider 0.62, Kindlekit, Echowing, Bergtusk, Galecrest, Gyreking 0.60; weak, Bogpip 0.34, Mycelid 0.36, Mudnip, Lumenmoth, Fallback 0.38, then 0.40-0.42 for Sproutfawn, Puffcap, Sedgecalf, Pitcherjaw, Glimmergrub, Murmur, Ironhorn, Lastwarden. Weak forms are the soft, social or utility creatures; strong ones are the glass cannons.
+- Nothing dominates: no form beats its whole tier (element edges included) above 75%, no paid move is picked above 90% by every holder, no fight stalls (the heal decay `WEARY` ends loops), and an apex beats a fierce form at the same level about 66% of the time. Per-move strong and weak moves are tabled in [combat.md](combat.md), Moves.
 - A one-sided 2x element edge wins 80-99% of level-matched duels. A foe about 20% ahead in stats beats it (a 15% lead is about even, 30% is under 25% for the edge), so level can overturn an element.
-- `LEVEL_BASE` (6, `combat.js`) sets stats by `6 + level`, so each early level is a big step: the Respect-10 starter beats level-2 foes about 97% and level-3 foes about 86%, equal-level foes about 50%. Bogpip is the weakest starter (86% / 65% against levels 2 / 3, because of element-disadvantaged foes).
+- `LEVEL_BASE` (1.5, `combat.js`; was 6) sets stats by `1.5 + level`, so each early level is a big step: a level-2 starter has 29% more stats than a level-1 foe. Against a lone level-1 ring hatchling every offered starter wins 74-100% under the noble policy (20 of 21 at 85% or more over all ring foes) and 85-100% ruthless; equal-level foes stay about 50%. Geodlet and Sandfry are the weakest (75% and 74% noble). `TOO_FRAIL` in `fight/party.js` keeps Bogpip, Mirenymph and Puffcap off the starter list.
+- Support moves (shield, heal, blind, mark, root, fear) and spread attacks are worth about 0 one-on-one; a group-fight sim would measure them.
 
 ## Journeys
 
-The Respect-10 starter obeys 68% of the time, and below 10 half its disobediences are Holds, so the opening hour is not decided by disobedience. Creatures never leave ([respect.md](respect.md)); a journey cannot strand by losing every creature, so the measures are pace and blackouts. 20 seeds, 60 days:
+Ten seeds of 480 play-minutes (20 in-world days), on the baked island, against the combat and stats of the current build. Fights resolve in about 2.5 rounds, so a newcomer's level-2 starter is in real danger from the first pack.
 
-| Style | Level 10 / 20 / 30 / 40 first reached (day) | Top level | Fled of fights | Blackouts |
+| Style | First win / town / tame (play-min) | Top level at 1h / 4h / 8h | Fled of fights | Blackouts per run |
 |---|---|---|---|---|
-| tamer | 10 / 32 / 47 / 54 | 33.8 | 53 of 145 | 0 |
-| noble | 12 / 38 / 50 / 60 | 29.4 | 58 of 127 | 0 |
-| ruthless | 8 / 24 / 40 / 51 | 41.2 | 48 of 151 | 0 |
-| reckless (danger 0.4-0.9 from day 1) | never | 5.0 | 40 of 41, one win in two runs | 0.1 |
+| tamer | 7 / 18 / 91 | 11 / 23 / 37 | 40% | 0.1 |
+| noble | 7 / 18 / 55 | 10 / 24 / 35 | 39% | 0.2 |
+| ruthless | 7 / 18 / never | 12 / 23 / 42 | 39% | 0.1 |
+| reckless (danger 0.4-0.9 from the start) | 7 / 18 / never | 6 / 9 / 13 | 88% | 0.2 |
 
-A sensible player passes level 10 in the first fortnight and meets rising danger (0.01 on day 1, 0.16 on day 30, 0.2-0.37 on day 60) without blacking out; the reckless one is walked back by every fight and never levels.
+The worst first win is minute 11. Mean danger of the ground a careful player fights on rises from 0.06 in the first hour to 0.18 in the fourth, 0.23 in the sixth and 0.34 in the eighth; the win rate falls with the band (tamer: 76% below 0.2, 45% at 0.2-0.4, 54% at 0.4-0.6, 39% above). A careful player earns about 760 coin a run in an even split between wins (360-460) and forage sold (340-390), and spends about 300 on potions, 100 on tend fees, 170 on inn rooms and 50-100 on slots; they end with about 60-120 coin. The first evolution comes at about hour 6 (median 360-410 play-minutes): most forms evolve at level 36 or 56 (`evolveLevel`), and a careful player reaches level 36 at about hour 8.
+
+### Not reached
+
+`GAPS` in `journey.js` lists what the sim does not play, and the report prints it: swimmers (the sim has no water); cover, slope and snow line (stand-ins from hash noise); apex fights, keystones and endings; peoples, language and side quests; labyrinth and plinth loot, wreck salvage and the Fold swap menu; corruption; recipes taught by peoples; the retune fee and the inn meal; trainers on roads.
 
 ## Findings
 
-1. **Noble costs pace, not safety.** A noble player reaches level 30 about a week after a ruthless one (day 50 against 40), and tames little.
-2. **Taming works at a price.** The cause was the wild scorer: a cautious foe's Flee score beat its weak attacks after the first big hit, so it left at 27-53% HP before Respect could climb (0 of 60 level-10 cautious hatchlings tamed by a level-15 team, 9 of 60 fierce Greypups). Trust now offsets Flee and favours Hold (combat.md, Wild AI): the same team tames 47-58 of 60 at five levels up, 30-57 of 60 at three up, and about half at equal level, where the player's own retreat is the usual end. The tamer policy also hits as hard as it can without spending the foe (it used to open with its normal pick and spend it). A 60-day tamer now tames 5.8 creatures on average (0.2 before), all hatchling or common tier, at a mean level of 12. Most of the 31 tame fights still end in a retreat (16.7) or a spent foe (5.4): a foe that one-shots your creature, or a party far above the foe, cannot be tamed.
-3. **Slots, not odds, capped taming.** 66 of a tamer's lone fights had no free slot (eggs hatched into the party, one enchanter capped slots at 6) and the sim crashed once a seventh creature arrived untuned. Slots now keep one open and enchanters accrue, and the Pocket's overflow past six works.
-4. **Packs crush a lone creature.** Against 2-3 of a family a single creature is often spent in round 1, because a flee resolves after the blows.
-5. **A full Pocket blocks eggs.** A hatched egg waits at its caretaker until a slot is free; in these runs most of the party came from eggs, and evolution is rare (0.2-0.4 per run).
-6. **Fights stall.** Two chip-damage sides can heal and shield against each other for ever; the policy walks away at round 40.
-7. **Healing is free.** Towns and the Fold heal at no cost in the sim, so healing costs ([economy.md](economy.md), potion prices) are untuned against pace.
+1. **Healing costs, and foraging pays about as much as wins.** Potions, tend fees and inn rooms take about three quarters of a careful player's income; forage sold brings in about as much as fight wins (0.9-1.1 to 1), so neither alone covers healing. Coin is spent as it comes (a careful player ends with under 150): the sinks are healing, slots (10 rising 5) and potions.
+2. **The newcomer is not walled, but fights stay flee-heavy.** `LEVEL_BASE` 1.5 gives a level-2 starter a real lead over the ring's level-1 hatchlings, so the median first win is minute 7 and the worst of ten seeds minute 11, and the tamer's policy no longer Holds against a foe it cannot wear down: a tamer under 60% HP against a foe still above 45% fights to win, and tries a desperate tame when the foe's best hit would spend its creature (`policy.js`). About 40% of careful fights end in a flee, from packs and near-level foes on the dare ladder.
+3. **Reckless play is punished by the ground, not by blackouts.** From the second hour a reckless player wins about 11% of its fights and flees the rest, so it stalls at level 13 after 8 hours; it blacks out in about one run in five.
+4. **Tamer, noble and ruthless differ by pace, not by safety.** All three reach level 35-42 in 8 hours; a tamer tames about 3 creatures and a ruthless player none; noble falls between.
+5. **Danger climbs to about 0.3 by hour 6.** `XP.perWorth` 8 and the dare rule (`PLAY.dareBelow` 1, `PLAY.dareShare` 0.5) put careful play at danger 0.18-0.2 in hours 3-4, 0.23-0.28 in hour 5 and above 0.3 from hour 6. Danger 0.3-0.4 by hours 4-5 needs more XP than the pacing allows without blackouts: `perWorth` 14 reached 0.32 at hour 4 with 0.5 blackouts a run.
+6. **Evolution is gated by level.** The condition (`PLAY.condition`, 0.2 a day) is not the limit: raising it to 0.5 moved the first evolution by under an hour, because most forms need level 36. A first evolution by hour 3-4 needs lower `evolveLevel` bands in [evolution.md](evolution.md), which is a design decision, not a sim knob.
+7. **A broke player with one hurt creature starves the Fold.** A lone creature walks, so the Fold does not heal it; with no coin for a 5-coin tend, the way out is forage to sell. The sim forages and sells.
 
 ## Gates
 
-- `check-pocket-stats.mjs`: all 150 roster forms have stats and four valid moves; every tier's neutral win rates stay in 35-65% on held-out seeds; a 2x edge wins 80-99%; a 20% lead beats it.
-- `check-pocket-play.mjs`: the stats agree with the roster and evolution docs, the policy ends 400 mixed fights, the Done-when scenario plays, journeys keep their invariants, tamers tame 3+ creatures each on average over 40 days (some holding more than six), a tamer reaches level 10 by day 30 and level 12 by day 40 (noble and ruthless level 15) with no blackouts and finishes 7+ levels (10+ for the others) above a reckless one on the same seed, and a level-5 starter beats level 2-3 forest foes at least 80% of the time.
+- `check-pocket-stats.mjs`: all 150 roster forms have stats and four valid moves; every tier's neutral win rates stay in 35-65% on held-out seeds (30-70% for the `TARGET` outliers) and no form beats its tier above 75%; the archetype matrix is not flat (widest pair 10+ points, 8+ pairs beyond 8, none beyond 35); no stalls, fights of 1.5-8 rounds, no paid move picked above 90% by every holder, every carried move picked somewhere; an apex beats a fierce form 60%+; a 2x edge wins 80-99%; a 20% lead beats it.
+- `check-pocket-play.mjs`: the stats agree with the roster and evolution docs; the policy ends 400 mixed fights; the Done-when scenario plays; ten journeys per style of 240 play-minutes keep their invariants and replay identically from the seed. Difficulty bands over the careful styles: every first win by minute 25 and the median by 10; first-hour fights won at least half the time with no blackout; the first town by minute 30; blackouts at most 0.3 a run; level 8+ at the first hour and 3+ more by the fourth; mean danger higher from hour 3 than in hours 0-1, and 0.2+ from hour 4 in the eight-hour runs; foes past danger 0.2 won less often than shallow ones; reckless play ends 5+ levels behind and wins under a fifth of its fights after the first hour; careful players drink 3+ potions a run; healing takes 25-80% of income; forage sells for 0.6-1.5 times what wins pay; they forage, sell, buy a slot, find eggs and meet trainers; a tamer tames within four hours in half the runs; an eight-hour tamer reaches level 20 and evolves. The opening-hour tally holds each level-2 starter against the ring's level-1 hatchlings: 85%+ overall, no starter below 70%.
 
 ## Open questions
 

@@ -16,17 +16,24 @@ const jitter = (seed, level) => {
   return (Math.imul(seed + 1, 2654435761) >>> 8) % (2 * span + 1) - span
 }
 
-function play(a, b, seed, level, levelB) {
+function play(a, b, seed, level, levelB, observe) {
   const fa = fighter('a', a, level, { respect: 100 }), fb = fighter('b', b, levelB, { respect: 100 })
   const f = startFight({
     seed, kind: 'challenge',
     players: [{ id: 'pa', side: 'A', stance: 'ruthless', freeSlot: false, six: [fa], out: ['a'] }, { id: 'pb', side: 'B', stance: 'ruthless', freeSlot: false, six: [fb], out: ['b'] }],
   })
   while (!f.over && f.round < MAX_ROUNDS) {
-    resolveRound(f, new Map([['pa', { actions: { a: choose(f, f.creatures.get('a')) } }], ['pb', { actions: { b: choose(f, f.creatures.get('b')) } }]]))
+    const pa = choose(f, f.creatures.get('a')), pb = choose(f, f.creatures.get('b'))
+    if (observe) { observe(f, 'a', pa); observe(f, 'b', pb) }
+    resolveRound(f, new Map([['pa', { actions: { a: pa } }], ['pb', { actions: { b: pb } }]]))
   }
   const ca = f.creatures.get('a'), cb = f.creatures.get('b')
-  return { over: f.over, winner: f.winner, share: ca.hp / ca.maxHp, other: cb.hp / cb.maxHp }
+  return { over: f.over, winner: f.winner, rounds: f.round, share: ca.hp / ca.maxHp, other: cb.hp / cb.maxHp }
+}
+
+/** One duel as `duel` plays it, reporting every pick through `observe(fight, 'a' | 'b', action)` before the round resolves. Returns { over, winner: 'A' | 'B', rounds, share, other }. */
+export function observed(a, b, seed, observe, level = DUEL_LEVEL[FORMS[a].tier], levelB = level + jitter(seed, level)) {
+  return play(a, b, seed, level, levelB, observe)
 }
 
 /** Who wins a one-on-one at matched levels (`b` jittered, above) between two forms: 1 for `a`, 0 for `b`, a fight still going after MAX_ROUNDS counts as its HP share. */

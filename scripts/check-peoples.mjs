@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { SettlementFolk } from '../src/v2/render/settlement-folk.js'
 import { LAYERS, NAMED, bodyGender, bodyLook, bodyMesh, humanLook, rollHumanLook } from '../src/v2/render/humans.js'
 
 let failures = 0
@@ -54,6 +55,12 @@ check(humanLook({ gender: 'female', skin: 0xc68642, tints }).mesh === 'human-fem
 check(throws(() => humanLook({ gender: 'other', skin: 0, tints })), 'humanLook rejects a gender with no mesh')
 check(throws(() => humanLook({ gender: 'male', skin: 0x1000000, tints })), 'humanLook rejects a colour over 24 bits')
 check(throws(() => humanLook({ gender: 'male', skin: 1, tints, layer: 'scales' })), 'humanLook rejects an overlay layer the atlas lacks')
+
+console.log('\nsettlement folk')
+const sf = new SettlementFolk({ add() {} }, { settlements: { sites: [{ id: 'hermit', people: 'hermit', folk: [{ people: 'hermit', role: 'hermit', x: 0, y: 0, z: 0, yaw: 0 }] }] }, seed: 1 })
+sf.assets = new Map()
+check(!throws(() => sf.update({ x: 0, y: 0, z: 0 }, 0.016)), "the hermit's folk entry is left to his guest figure, not thrown on")
+check(throws(() => { sf.settlements.sites[0].folk[0].people = 'nobody'; sf.update({ x: 0, y: 0, z: 0 }, 0.016) }), 'a folk entry of an unknown people throws')
 
 console.log('\nshipped atlases')
 for (const id of ['human-male-a', 'human-female-a', 'mirefolk-male-a', 'mirefolk-female-a', 'bonewardens-male-a', 'bonewardens-female-a', 'windsworn-male-a', 'rememberers-female-e', 'leafkin-female-a']) {

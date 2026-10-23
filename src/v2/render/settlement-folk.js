@@ -26,6 +26,8 @@ const PUPPETS = 8
 // Metres from a settlement's folk within which the meshes are wanted.
 const LOAD_M = 250
 const TIERS = PEOPLE_TIERS
+// Folk entries of a site that are human characters drawn as townsfolk guests (the speaker's figure, main.js), not here.
+const GUESTS = new Set(['hermit'])
 
 const UP = new THREE.Vector3(0, 1, 0)
 const _pos = new THREE.Vector3()
@@ -97,6 +99,7 @@ export class SettlementFolk {
     for (const site of this.settlements.sites) {
       for (let i = 0; i < site.folk.length; i++) {
         const f = site.folk[i]
+        if (GUESTS.has(f.people)) continue
         const st = this._stateOf(f, site, i)
         const pool = this.pools.get(st.mesh)
         const size = pool.asset.sizeM

@@ -1311,7 +1311,7 @@ const vitalsHold = () => health.dead || laid !== null || sleep.state === 'closin
 
 const roomBeds = (room) => room.spots.filter((b) => b.kind === 'bed')
 
-// How close to the opening hut (m) its four beds are hers.
+// How close to the opening hut (m) its two beds are hers.
 const HUT_BED_M = 8
 
 /** The hut's beds while she is by it, else none. */
@@ -3322,6 +3322,7 @@ function bodyRow(body) {
 setupMark('state')
 const input = new Input(renderer)
 const peerAvatars = new PeerAvatars(scene, { camera, patch: (m) => lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-avatars' }) })
+window.v2peerAvatars = peerAvatars // console and scripts/check-netplay-wander.mjs
 const room = new URLSearchParams(location.search).get('room') || 'default'
 const netplay = new Netplay({
   room,
@@ -3637,7 +3638,7 @@ const atHome = {
 // Through a house's door: her feet within `side` of the door's middle line (the door's half-width, less a little) and `walk` of its face, heading `into` it, or a teleport landing within `blink`, and outside, her feet within `rise` of the landing (not on the awning over it); the same at the door inside. Outside, her capsule stops up to 0.4 m short of the face across the door's width (the panel is not flat), and inside the wall's stone keeps her 0.3 m off it, so `walk` is the furthest she stops plus a little.
 const HOUSE_DOOR = { walk: 0.5, side: 0.4, blink: 0.5, into: 0.6, rise: 0.6 }
 // The nonhuman dwellings' doors (dwellingTest): their exteriors' stone boxes stand a little back from the leaf, so she stops up to `out` m off it.
-const DWELLING_DOOR = { out: 0.9 }
+const DWELLING_DOOR = { out: 1.3 }
 let doorBusy = false
 let editor = null
 let panel = null
@@ -4395,6 +4396,7 @@ async function openTownHouse(t, i) {
   scene.add(view.group)
   const inner = new WalkSurface({ heightAt: (x, z) => oy + townFloorAt(room, x - ox, z - oz) }, new TownInteriorStone(room, ox, oy, oz), { trunkAt: () => null }, { scale: herScale() })
   inner.flyThrough = true
+  await townsfolk.lazy.need()
   const who = [...townInside(t, i).values()].map((c) => ({ id: c.id, body: c.body, size: c.size, pace: c.pace, vkey: c.vkey }))
   const residents = new TownResidents(scene, room, { bodies: townsfolk.bodies, who, seed: SEED, ox, oy, oz, hour: () => clock.hour })
   const e = townDoor(t, i)
@@ -5123,9 +5125,9 @@ async function buildRoom(room, at) {
       const t0 = performance.now()
       const file = await (baked ?? loadWorldPlan(room.plan))
       baked = null
-      let mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wreckSites, settlementSites
+      let mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wreckSites, settlementSites, hermitages
       if (file !== null && file.key === key) {
-        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks: wreckSites, settlements: settlementSites } = unpackWorldPlan(file.plan))
+        ;({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks: wreckSites, settlements: settlementSites, hermitages } = unpackWorldPlan(file.plan))
         if (file.shores === undefined) throw new Error(`${room.plan} carries no lake shores; re-bake it`)
         bakedShores = file.shores
         layers.addGenerated(townPlan.records)
@@ -5133,10 +5135,11 @@ async function buildRoom(room, at) {
         layers.addGenerated(trailPlan.records)
         layers.addGenerated(labyrinthPlan.records)
         if (shorePlan !== null) layers.addGenerated(shorePlan.records)
+        layers.addGenerated(hermitages.records)
         if (room.island) {
           room.spawn = spawn
           room.wrecks = wreckSites
-          room.settlements = settlementSites
+          room.settlements = [...settlementSites, ...hermitages.sites]
         }
       } else if (room.island) {
         // Laying it needs every fine tile and the coast and biome queries, which a client does not hold.
@@ -6092,7 +6095,8 @@ async function buildRoom(room, at) {
     pocketHost = new PocketHost(conversations.world, {
       biomeOf,
       settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit' && o.people !== 'hut') : [],
-      hermit: room.island ? room.settlements.find((o) => o.people === 'hermit') : null,
+      hermit: room.island ? room.settlements.find((o) => o.id === 'hermit') : null,
+      recluses: room.island ? room.settlements.filter((o) => o.people === 'hermit' && o.id !== 'hermit') : [],
       hut: room.island ? room.settlements.find((o) => o.people === 'hut') : null,
       caves: caveSites !== null ? caveSites.mouths : [],
       sites: room.island ? room.wrecks.map((w) => ({ id: `wreck:${w.id}`, name: 'the old wreck', kind: 'wreck', x: w.x, z: w.z })) : [],
@@ -8922,6 +8926,8 @@ function tick() {
   }
   if (indoors) {
     indoors.view.update((now / 1000) % 1024, dayness, headTmp)
+    // The overworld's sense line ("Stridekit, level 22") is a camera overlay only stepOverworld fades; shown at the door it would hang in the room.
+    if (wildHint) { wildHint.hide(); wildHint.update(dt) }
     if (!indoors.dwelling) {
       indoors.residents.sync(indoors.town ? townInside(indoors.town.t, indoors.town.i) : new Map(villagers.all.filter((c) => c.home === villagers.graph.doorNodes[indoors.e.k] && c.state === 'inside').map((c) => [c.id, c])))
       indoors.residents.update(dt, indoors.view, player.originPosition(), lures, trustsHer)

@@ -1,6 +1,7 @@
 // Holds the roster's stats (src/pocket/stats.js) to design/pocket/creatures/roster.md (Stats) and the balance sim to its target:
-// within a tier, no form wins more than ~65% or less than ~35% of its neutral-element duels, and an element edge matters
-// clearly without being absolute.
+// within a tier, no form wins more than ~65% or less than ~35% of its neutral-element duels (the deliberate outliers in
+// TARGET get 30-70%), the archetype matrix has texture, nothing dominates (form, move) or stalls, and an element edge
+// matters clearly without being absolute.
 //
 //   node scripts/check-pocket-stats.mjs
 
@@ -10,7 +11,8 @@ import { LEVEL_BASE } from '../src/pocket/combat.js'
 import { SLOTS } from '../src/pocket/moves.js'
 import { FORMS, MOVES, TIER_STATS, fighter } from '../src/pocket/stats.js'
 import { edge, duel, DUEL_LEVEL } from '../src/pocket/sim/duel.js'
-import { TIERS, advantageRate, formsOf, neutralRates } from '../src/pocket/sim/balance.js'
+import { TIERS, advantageRate, archetypeMatrix, formsOf, matrixSpread, moveStats, neutralRates, rates } from '../src/pocket/sim/balance.js'
+import { TARGET } from './lib/pocket-stat-tune.mjs'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -45,7 +47,32 @@ for (const tier of TIERS) {
   const [minF, minR] = r[0], [maxF, maxR] = r.at(-1)
   lines.push(`${tier}: ${r.length} forms, ${minR.toFixed(2)} (${minF}) to ${maxR.toFixed(2)} (${maxF})`)
   check(r.length >= 5, `tier ${tier}: enough neutral matchups to judge`, `${r.length} forms`)
-  check(minR >= lo && maxR <= hi, `tier ${tier}: every form wins ${lo * 100}-${hi * 100}% of its neutral duels`, `${minR.toFixed(2)} (${minF}) to ${maxR.toFixed(2)} (${maxF})`)
+  const out = r.filter(([f, x]) => (x < lo || x > hi) && !(f in TARGET && x >= 0.3 && x <= 0.7))
+  check(out.length === 0, `tier ${tier}: every form wins ${lo * 100}-${hi * 100}% of its neutral duels (30-70% for the deliberate outliers)`, out.map(([f, x]) => `${f} ${x.toFixed(2)}`).join(', ') || `${minR.toFixed(2)} (${minF}) to ${maxR.toFixed(2)} (${maxF})`)
+  const all = [...rates(tier, () => true, 20, undefined, TUNER_SEEDS)].map(([f, v]) => [f, v.won / v.n]).sort((a, b) => b[1] - a[1])
+  check(all[0][1] <= 0.75, `tier ${tier}: no form beats its whole tier above 75% (element edges included)`, `${all[0][0]} ${all[0][1].toFixed(2)}`)
+}
+
+// The archetype matrix has texture: archetypes beat and lose to each other, not every pairing near 50%.
+const mx = archetypeMatrix(40, TUNER_SEEDS), spread = matrixSpread(mx)
+check(spread.max >= 0.1 && spread.beyond >= 8, 'the archetype matrix is not flat: some archetypes clearly beat others', `widest pair ${(spread.max * 100).toFixed(0)} points from even, ${spread.beyond} of ${spread.pairs} pairs beyond 8 points`)
+check(spread.max <= 0.35, 'no archetype pairing is a wipe-out (every pair within 35 points of even)', `${(spread.max * 100).toFixed(0)}`)
+
+// Moves: no stalls, no move every holder always picks, none that carries or harms its holders.
+const { moves: ms, len } = moveStats(3)
+check(len.stalled === 0, 'no fight stalls to the round cap', `${len.stalled} of ${len.fights}`)
+const meanRounds = len.rounds / len.fights
+check(meanRounds >= 1.5 && meanRounds <= 8, 'fights run a few rounds, neither one-shot nor drawn out', `${meanRounds.toFixed(1)} rounds`)
+const always = [...ms].filter(([n, e]) => MOVES[n].cost > 0 && e.holders.size >= 3 && [...e.forms.values()].filter((h) => h.legal >= 5).every((h) => h.picked / h.legal > 0.9)).map(([n]) => n)
+check(always.length === 0, 'no paid move is picked above 90% of the time by every holder', always.join(', '))
+const held = [...ms].filter(([, e]) => e.holders.size > 0), dead = held.filter(([, e]) => e.picked === 0).map(([n]) => n)
+check(held.length >= 80 && dead.length <= 5, 'the kits use most of the catalogue, and nearly every carried move is picked somewhere', `${held.length} of ${Object.keys(MOVES).length} carried, never picked: ${dead.join(', ') || 'none'}`)
+
+// Apexes still apex: an apex beats the tier below at its own level.
+{
+  let w = 0, n = 0
+  for (const a of formsOf('A')) for (const b of formsOf('F')) for (let s = 0; s < 4; s++) { w += duel(a, b, s * 17 + 3, DUEL_LEVEL.A, DUEL_LEVEL.A); n++ }
+  check(w / n >= 0.6, 'an apex beats a fierce form at the same level', `${(w / n * 100).toFixed(0)}% over ${n} fights`)
 }
 console.log(`       distribution at ${SEEDS} seeds, one-on-one, level-matched:\n       ${lines.join('\n       ')}`)
 

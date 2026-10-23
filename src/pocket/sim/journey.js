@@ -1,250 +1,405 @@
-// A headless playthrough on the island: days out at real places (scripts/lib/island-places.mjs), fights, taming,
-// levels, evolution, the Fold, towns, nests and caretakers, on the real rules modules and the roster's stats (stats.js). scripts/check-pocket-play.mjs
-// asserts the game stays playable on it; scripts/sim-pocket-journey.mjs prints one.
+// A headless playthrough from the first minute (design/pocket/systems/playtest-sim.md): the opening at the cove, the starting ring, the road to the first town, then ground after ground up the danger ladder, on the real rules modules (Party, FieldFight, spawn, the shops' economy, the egg book, the main quest) at real island places (sim/world.js). One play-minute is one in-world hour (src/clock.js). scripts/check-pocket-play.mjs asserts the difficulty bands on it; scripts/sim-pocket-journey.mjs prints one.
 
-import { PLAYER_HIT, startFight } from '../combat.js'
-import { HATCH_DAYS, caretaker, leaveEgg } from '../eggs.js'
-import { levelAt, mixAt, wildRoll } from '../danger.js'
-import { packFor, chases } from '../encounter.js'
+import { PLAYER_HIT, PLAYER_HP, startFight } from '../combat.js'
+import { levelAt, mixAt } from '../danger.js'
+import { eggAt, collect, deposit, emptyBook, HUNTS, pickUp, reactionOf } from '../egg-book.js'
+import { packFor } from '../encounter.js'
 import { evolvesNow } from '../evolution.js'
-import { Pocket, WALKING, enchanterCap, foldHeal, slotPrice } from '../pocket.js'
-import { BONDED, OWN, ROTATION, START, afterFold, bound } from '../respect.js'
-import { FORMS, fighter, formStats, worth } from '../stats.js'
-import { playOut } from './policy.js'
+import { FieldFight } from '../field.js'
+import { INN } from '../items/index.js'
+import { KEEP_RESPECT, createMain, record } from '../quests/main.js'
+import { BONDED, START } from '../respect.js'
+import { FORMS, fighter, formStats } from '../stats.js'
+import { afterWin, partyOf, spoilsOf } from '../trainers.js'
+import { CLOCK, celestial } from '../../clock.js'
+import { mulberry32 } from '../../sim/mathx.js'
+import { COIN_PER_WIN } from '../../v2/fight/session.js'
+import { Party, STARTER_LEVEL, STARTER_RESPECT, starterForm } from '../../v2/fight/party.js'
+import { EAT } from '../../v2/eating.js'
+import { TEND_FEE, buySlot, createEnchanter, createPurse, give, openShop, receive, rest, slotOffer, tend } from '../../v2/shops/economy.js'
+import { rolesOf } from '../../v2/shops/roles.js'
+import { hoursToBoundary } from '../../v2/vitals.js'
+import { STOCK, brewBench, forage, sellSpare, startKit, stockUp } from './kit.js'
+import { playField } from './policy.js'
 
-// Placeholders, all open questions in evolution.md and pocket.md until tuned.
-export const XP = { toNext: (level) => 8 * level, perWorth: 3, perWalkHour: 2 }
-export const DAY = { recklessDanger: [0.4, 0.9], starterLevel: 5, avoidAbove: 3, dareBelow: 2, dareShare: 0.6, reach: 0.1, ambush: 0.3, encounters: 4, walkHours: 4, townEvery: 3, enchanterEvery: 10, nest: 0.7, egg: 0.75, guarded: 0.3, guardedPerTier: 0.15, condition: 0.2, coinPerWin: 6, yourSpeed: 5 }
-const SHORE_M = 150 // within this of the coast the waters' forms join the land's
-const REACH = [10, 20, 30, 40] // levels whose first day is reported
-const HUNTS = new Set(['Hunt', 'Rage', 'Siege']) // reactions that come after you the day you take the egg
-
-function rng(seed) {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32
-  }
+// The pacing of a playthrough, in play-minutes and metres. These are the sim's own: how a player spends a minute, not the game's rules.
+export const PLAY = {
+  speed: 5, stepMin: 0.2, setupMin: 0.4, roundMin: 0.12, gatherMin: 0.3, wakeMin: 1, restMin: 0.5, hermitMin: 4,
+  cellR: 192, stint: 10, reachM: 2500, townEveryMin: 30, hpTown: 35, forageShare: 0.25, bite: EAT.heal, chaseHits: 1,
+  trainerPerM: 0.5 / 1500, trainerMax: 3, recklessDanger: [0.4, 0.9], avoidAbove: 3, dareBelow: 1, dareShare: 0.5, reach: 0.1, ambush: 0.3,
+  ringLevel: 5, ringMax: 15, hermitAt: 60, condition: 0.2, eggCap: 3, sampleMin: 5, reserveCoin: INN.room,
 }
 
-const FIRST = Object.values(FORMS).filter((f) => !Object.values(FORMS).some((g) => g.into === f.form))
-// The forms that turn up at `place`: its biome's (the caverns' under a cave mouth), the waters' on the shore.
-const formsAt = (place, tier) => {
-  const biomes = new Set([place.cave ? 'caverns' : place.biome])
-  if (place.coastM < SHORE_M) biomes.add('waters')
-  return Object.values(FORMS).filter((F) => F.tier === tier && biomes.has(F.biome))
-}
-const firstOf = (family) => FIRST.find((f) => f.family === family)
+const BANDS = [0.2, 0.4, 0.6]
+export const bandOf = (danger) => BANDS.findIndex((b) => danger < b) < 0 ? BANDS.length : BANDS.findIndex((b) => danger < b)
+export const BAND_LABELS = ['0-.2', '.2-.4', '.4-.6', '.6-1']
+
+// What the sim cannot reach, so the report says so instead of the numbers implying it did.
+export const GAPS = [
+  'swimmers: the sim has no water, so water families never spawn',
+  'cover, slope and snow line are stand-ins from 100 m hash noise (world.js), not the bake',
+  'apexes are steered clear of: no apex-tamed events, no keystone or ending',
+  'peoples, language, phrasebooks, side quests and the Rememberers are not played',
+  'labyrinth and plinth loot, wreck salvage and the Fold swap menu are not played',
+  'corruption has no sim counterpart',
+  'recipes taught by peoples are not learned: only the start recipes and experiments',
+  'the enchanter retune fee and the inn meal are not bought',
+  'trainers fight on the straight line between towns, not on roads',
+]
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const TIERS = 'HCSFA'
 
 /**
- * Play `days` in-game days at `places` (each with a `danger`). `style` is 'tamer' (noble while taming what it can,
- * else ruthless), 'noble' (always), 'ruthless' (never tames) or 'reckless' (ruthless, walks DAY.recklessDanger ground
- * whatever its level, avoids nothing, and only retreats when a fight stalls).
- * Returns the report; throws on any broken invariant.
+ * Play `minutes` play-minutes on `world` (sim/world.js). `style` is 'tamer' (noble while taming what it can, else ruthless), 'noble' (noble, tames what it can), 'ruthless' (never tames) or 'reckless' (ruthless, walks danger PLAY.recklessDanger whatever its level, avoids nothing, uses no potions, only runs when a fight stalls). Returns the report; throws on any broken invariant.
  */
-export function journey({ seed, days, style = 'tamer', places }) {
-  if (!places.length) throw new Error('journey: no places')
-  const byDanger = [...places].sort((a, b) => a.danger - b.danger)
-  const r = rng(seed)
+export function journey({ seed, minutes, style = 'tamer', world }) {
+  const r = mulberry32(seed)
   const pick = (list) => list[Math.floor(r() * list.length)]
-  const pocket = new Pocket()
-  const mine = new Map()
-  const reserve = style === 'tamer' ? 1 : 0 // a tamer keeps a slot open to tame into; hatchlings wait with their keeper for the next
-  const enchanters = [] // one more town's enchanter met every DAY.enchanterEvery days
-  let ids = 0, coin = 0, day = 0, fightSeed = seed * 1000
-  const carried = [], left = []
-  const rep = { days, style, dangers: [], fights: 0, packs: 0, avoided: 0, won: 0, fled: 0, blackouts: 0, chaseHits: 0, skipped: 0, reached: {}, tameFights: 0, tameEnds: { tamed: 0, wildFled: 0, spent: 0, youFled: 0, blackout: 0, other: 0 }, tameTries: 0, tamed: 0, tameFailed: 0, disobeyed: 0, evolved: [], slotsBought: 0, eggs: { found: 0, left: 0, hatched: 0, swapped: 0, kept: 0, failed: 0 }, log: [] }
-  const note = (s) => rep.log.push(`day ${day}: ${s}`)
+  const party = new Party()
+  const S = startKit(createPurse())
+  const book = { v: emptyBook() }
+  const enchanters = new Map()
+  const reserve = style === 'tamer' ? 1 : 0
+  const rep = {
+    seed, style, minutes, firsts: {}, curve: [], fights: [], gold: { win: 0, trainer: 0, sold: 0, found: 0 }, spent: { potion: 0, flask: 0, tend: 0, inn: 0, slot: 0, egg: 0 },
+    potions: { bought: {}, brewed: {}, used: {} }, forage: 0, bites: 0, nights: 0, trips: 0, avoided: 0, skipped: 0, tamed: 0, tameTries: 0, evolved: [], slotsBought: 0,
+    trainers: { met: 0, won: 0 }, seek: { steps: 0, groups: 0, resting: 0 }, eggs: { found: 0, left: 0, hatched: 0, swapped: 0, kept: 0, failed: 0 }, log: [],
+  }
+  const T = { play: 0, hours: CLOCK.startHour }
+  let hp = PLAYER_HP, standing = 0, fightSeed = seed * 1000, main = createMain(), restTown = null, lastTown = 0, ids = 0
+  let pos = { ...world.opening }
+  const visited = new Set()
+  const day = () => Math.floor(T.hours / 24)
+  const time = () => ({ day: day(), hour: T.hours % 24 })
+  const isNight = () => celestial(T.hours, CLOCK.latitude, CLOCK.declination).elevDeg <= 0
+  const note = (s) => rep.log.push(`${T.play.toFixed(1).padStart(6)}m d${day()}: ${s}`)
+  const first = (k) => { if (!(k in rep.firsts)) rep.firsts[k] = +T.play.toFixed(2) }
+  const quest = (ev) => { main = record(main, { ...ev, minute: Math.floor(T.play) }).main }
+  const topLevel = () => Math.max(0, ...[...party.creatures.values()].map((c) => c.level))
+  const partyLevel = () => Math.max(0, ...[...party.pocket.six].map((id) => party.get(id).level))
+  let nextSample = 0
+  const sample = () => {
+    if (T.play < nextSample) return
+    nextSample = T.play + PLAY.sampleMin
+    rep.curve.push({ min: +T.play.toFixed(1), level: topLevel(), hp, coin: S.purse.coins, held: party.creatures.size })
+  }
+  const spend = (min) => {
+    T.play += min
+    T.hours += min
+    party.tick(T.hours)
+    for (const l of [5, 10, 20, 30, 40, 60]) if (topLevel() >= l) first(`level${l}`)
+    sample()
+  }
+  const kit = { count: (id) => S.purse.items[id] ?? 0, take: (id) => { S.purse = give(S.purse, { [id]: -1 }); rep.potions.used[id] = (rep.potions.used[id] ?? 0) + 1 } }
+  const earn = (k, n) => { S.purse = give(S.purse, {}, n); rep.gold[k] += n }
+  const pay = (k, n) => { S.purse = give(S.purse, {}, -n); rep.spent[k] += n }
 
-  const add = (form, level, respect) => {
-    const id = `m${++ids}`
-    const s = formStats(form, level)
-    mine.set(id, { id, form, level, xp: 0, maxHp: s.maxHp, hp: s.maxHp, respect, lastWith: day })
-    pocket.seal(id, form)
-    if (pocket.six.has(id) && pocket.walking.size < WALKING) pocket.callOut(id)
-    return id
-  }
-  const restat = (c, heal) => {
-    c.maxHp = formStats(c.form, c.level).maxHp
-    if (heal) c.hp = c.maxHp
-  }
-  const gainXp = (c, xp) => {
-    c.xp += xp
-    while (c.level < 100 && c.xp >= XP.toNext(c.level)) { c.xp -= XP.toNext(c.level); c.level++; restat(c, true) }
-    for (const L of REACH) if (c.level >= L && !(L in rep.reached)) rep.reached[L] = day
-  }
-  const partyLevel = () => Math.max(...[...pocket.six].map((id) => mine.get(id).level))
-  const fit = (c) => c.hp >= c.maxHp / 2
-
-  // Who walks beside you: the three healthiest-levelled of the six; the hurt rest in the Fold.
-  const rewalk = () => {
-    for (const id of [...pocket.walking]) pocket.recall(id)
-    const ready = [...pocket.six].map((id) => mine.get(id)).filter(fit).sort((a, b) => b.level - a.level)
-    for (const c of ready.slice(0, WALKING)) pocket.callOut(c.id)
+  // Travel `to` over `legs`: time at PLAY.speed, and the wild groups and trainers on the way, cell by cell along the line.
+  const travel = (to, { road = false } = {}) => {
+    const from = pos, d = dist(from, to), n = Math.max(1, Math.ceil(d / 64))
+    const dang = road ? world.roadDanger(from, to) : null
+    let trainers = 0
+    if (road) for (let u = r(); trainers < PLAY.trainerMax && u < 1 - Math.exp(-PLAY.trainerPerM * d); u = 1) trainers++
+    for (let k = 1; k <= n; k++) {
+      pos = { x: from.x + ((to.x - from.x) * k) / n, z: from.z + ((to.z - from.z) * k) / n }
+      spend(d / n / PLAY.speed / 60)
+      const i = Math.floor(pos.x / 64), j = Math.floor(pos.z / 64)
+      const g = world.surfaceGroup(i, j, time(), road)
+      if (g) rep.seek.groups++
+      if (g && g.active) meet(g, i, j, `${i},${j},${day()}`)
+    }
+    for (let t = 0; t < trainers; t++) trainerFight(dang)
   }
 
-  const fight = (wildForms, why) => {
-    const out = [...pocket.walking].map((id) => mine.get(id)).filter((c) => c.hp > 0 && fit(c)).slice(0, wildForms.length)
-    if (out.length === 0) { rep.skipped++; return null }
-    rep.fights++
-    for (const id of pocket.six) {
-      const c = mine.get(id)
-      if (day - c.lastWith >= ROTATION.unseenDays) for (const o of mine.values()) o.respect = bound(o.respect + ROTATION.gain)
-      c.lastWith = day
+  // A fight over `members` (wild [{ form, level }]). Returns { result: 'won' | 'fled' | 'blackout' | 'stalled' | 'nobody', tamed, fight }.
+  const fightOver = (members, { danger, trainer = false, why, at }) => {
+    const out = party.out(Math.min(members.length, 3))
+    if (out.length === 0) { rep.skipped++; return { result: 'nobody' } }
+    party.rotate(day())
+    const lone = members.length === 1
+    const intent = style === 'reckless' ? 'reckless' : !trainer && style !== 'ruthless' && lone && party.free > 0 && !party.pocket.held().has(members[0].form) ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
+    const wild = members.map((m, i) => fighter(`w${i}`, m.form, m.level))
+    const f = startFight({ seed: fightSeed++, players: [{ id: 'you', side: 'A', stance: intent === 'ruthless' || intent === 'reckless' ? 'ruthless' : 'noble', freeSlot: party.free > 0 && !trainer, six: party.six(), out }], wild })
+    f.players.get('you').hp = hp
+    const ff = new FieldFight({ fight: f, pid: 'you', at })
+    const hpBefore = hp
+    const chasers = playField(ff, intent, style === 'reckless' ? null : kit)
+    const res = ff.result()
+    const settled = party.settle(f, res, wild, 'you')
+    spend(PLAY.setupMin + f.round * PLAY.roundMin)
+    hp = f.players.get('you').hp
+    for (const c of chasers) hp = Math.max(1, hp - PLAY.chaseHits * PLAYER_HIT[c.tier])
+    let result = 'stalled'
+    if (settled.blackout) {
+      result = 'blackout'
+      hp = PLAYER_HP
+      const t = restTown ?? world.nearestTown(pos)
+      pos = { x: t.x, z: t.z }
+      spend(PLAY.wakeMin)
+      note(`blacked out to ${members.map((m) => `L${m.level} ${m.form}`).join(', ')} (${why}); woke in ${t.id}`)
+    } else if (res.fled) result = 'fled'
+    else if (res.winner === 'players') {
+      result = 'won'
+      first(trainer ? 'trainerWin' : 'win')
+      const coins = Math.round(COIN_PER_WIN * (1 + 1.5 * danger))
+      earn(trainer ? 'trainer' : 'win', coins)
     }
-    const lone = wildForms.length === 1
-    if (!lone) rep.packs++
-    const intent = style === 'reckless' ? 'reckless' : style !== 'ruthless' && lone && pocket.free > 0 && !pocket.held().has(wildForms[0].form) ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
-    const six = [...pocket.six].map((id) => mine.get(id)).map((c) => fighter(c.id, c.form, c.level, { hp: c.hp, respect: c.respect }))
-    const wild = wildForms.map((w, i) => fighter(`w${i}`, w.form, w.level))
-    const f = startFight({
-      seed: fightSeed++,
-      players: [{ id: 'you', side: 'A', stance: intent === 'ruthless' || intent === 'reckless' ? 'ruthless' : 'noble', freeSlot: pocket.free > 0, six, out: out.map((c) => c.id) }],
-      wild,
-    })
-    playOut(f, new Map([['you', intent]]))
-    if (intent === 'tame') {
-      rep.tameFights++
-      const w = f.creatures.get('w0')
-      const end = f.players.get('you').hp === 0 ? 'blackout' : w.gone === 'tamed' ? 'tamed' : f.players.get('you').fled ? 'youFled' : w.gone === 'fled' ? 'wildFled' : w.gone === 'spent' ? 'spent' : 'other'
-      rep.tameEnds[end]++
-      note(`tame try on a level-${w.level} ${w.form} with ${out.map((c) => `L${c.level} ${c.hp}/${c.maxHp}`).join('/')} out: ${end} in ${f.round} rounds`)
-    }
-    for (const e of f.log) {
-      if (e.type === 'disobey') rep.disobeyed++
-      if (e.type === 'tamed' || e.type === 'tame-failed') rep.tameTries++
-      if (e.type === 'tame-failed') rep.tameFailed++
-    }
-    for (const fc of f.creatures.values()) if (fc.owner === 'you') Object.assign(mine.get(fc.id), { hp: fc.hp, respect: fc.respect })
-    const you = f.players.get('you')
-    if (you.hp === 0) {
-      rep.blackouts++
-      note(`blacked out to ${wildForms.map((w) => w.form).join(', ')} (${why}); woke in town`)
-      for (const c of mine.values()) c.hp = c.maxHp
-    } else if (you.fled) {
-      rep.fled++
-      for (const w of f.creatures.values()) if (w.side === 'wild' && w.hp > 0 && chases({ ...w, groundSpeed: w.speed / 8 }, DAY.yourSpeed)) rep.chaseHits += PLAYER_HIT[w.tier]
-    } else if (f.winner === 'players') {
-      rep.won++
-      coin += DAY.coinPerWin
-      const fought = [...f.creatures.values()].filter((c) => c.owner === 'you' && c.fought && c.gone !== 'spent')
-      const xp = wild.reduce((s, w) => s + worth(w) * XP.perWorth, 0)
-      for (const c of fought) gainXp(mine.get(c.id), Math.ceil(xp / fought.length))
-    }
-    const t = [...f.creatures.values()].find((c) => c.gone === 'tamed')
-    if (t) {
+    if (intent === 'tame') rep.tameTries++
+    if (settled.tamed !== null) {
       rep.tamed++
-      const id = add(t.form, t.level, f.wildRespect.get(t.id).get('you'))
-      mine.get(id).hp = t.hp
-      note(`tamed a level-${t.level} ${t.form} at ${mine.get(id).respect} Respect`)
+      first('tame')
+      note(`tamed a level-${party.get(settled.tamed).level} ${party.get(settled.tamed).form} at ${Math.round(party.get(settled.tamed).respect)} Respect`)
     }
-    rewalk()
-    return f
+    rep.fights.push({ min: +T.play.toFixed(2), hour: Math.floor(T.play / 60), band: bandOf(danger), danger: +danger.toFixed(2), tier: members[0].tier ?? FORMS[members[0].form].tier, level: members[0].level, size: members.length, result, tame: intent === 'tame', tamed: settled.tamed !== null, trainer, rounds: f.round, hpBefore, hpAfter: hp, mine: topLevel() })
+    sample()
+    return { result, tamed: settled.tamed, fight: f }
   }
 
-  // The day's ground: a place within DAY.reach under the most danger the party dares, where DAY.dareShare of what turns
-  // up sits DAY.dareBelow or more under its level; the safest places when nothing is that tame.
-  const ground = () => {
-    if (style === 'reckless') return pick(byDanger.filter((p) => p.danger >= DAY.recklessDanger[0] && p.danger <= DAY.recklessDanger[1]))
-    const easy = (d) => Object.entries(mixAt(d)).reduce((s, [t, w]) => s + (t !== 'A' && levelAt(t, d) <= partyLevel() - DAY.dareBelow ? w : 0), 0)
-    let dare = 0
-    for (let d = 0.01; d <= 1; d += 0.01) if (easy(d) >= DAY.dareShare) dare = d
-    const fits = byDanger.filter((p) => p.danger <= dare && p.danger >= dare - DAY.reach)
-    return pick(fits.length ? fits : byDanger.slice(0, 50))
+  // The group met in cell (i, j): steer clear of what looks too big, take a nest's egg, else fight it.
+  const meet = (g, i, j, key) => {
+    if (visited.has(key)) return
+    visited.add(key)
+    const lead = g.members[0], lf = FORMS[lead.form]
+    const hunted = g.nest?.egg && g.nest.guarded === false && HUNTS.has(reactionOf(g.family))
+    const wantsEgg = g.nest?.egg && book.v.carried.length + book.v.left.length < PLAY.eggCap && style !== 'reckless'
+    if (style !== 'reckless') {
+      const big = lead.tier === 'A' || lead.level > partyLevel() + PLAY.avoidAbove
+      if (big && !(lf.temperament === 'fierce' && r() < PLAY.ambush)) { rep.avoided++; return }
+    }
+    const members = packOf(g)
+    const at = { x: lead.x, z: lead.z }
+    if (wantsEgg && !g.nest.guarded) {
+      takeEgg(g, i, j)
+      if (hunted) fightOver(members, { danger: g.danger, why: 'a taken egg', at })
+      return
+    }
+    const out = fightOver(members, { danger: g.danger, why: 'wild', at })
+    if (wantsEgg && g.nest.guarded && out.result === 'won') takeEgg(g, i, j)
   }
-
-  // What turns up is the place's roll, not your level: you steer clear of what looks too big, unless it's fierce and
-  // finds you first. The sim has no apexes, so a careful player counts one as steered clear of.
-  const encounter = (place) => {
-    const { tier, level } = wildRoll(place.danger, r)
-    if (tier === 'A' && style !== 'reckless') { rep.avoided++; return null }
-    const lead = pick(formsAt(place, tier))
-    if (style !== 'reckless' && level > partyLevel() + DAY.avoidAbove && !(lead.temperament === 'fierce' && r() < DAY.ambush)) { rep.avoided++; return null }
-    const near = []
-    for (let i = 1; i < lead.pack; i++) if (r() < 0.4) near.push({ id: `n${i}`, family: lead.family, x: r() * 30 - 15, z: r() * 30 - 15 })
-    const pack = packFor({ id: 'lead', family: lead.family, x: 0, z: 0 }, near, { x: 0, z: 0 })
-    return fight(pack.map(() => ({ form: lead.form, level })), 'wild')
+  const packOf = (g) => {
+    const you = { x: g.members[0].x + 12, z: g.members[0].z }
+    const near = g.members.slice(1).map((m, k) => ({ id: `n${k + 1}`, family: g.family, x: m.x, z: m.z }))
+    return packFor({ id: 'n0', family: g.family, x: g.members[0].x, z: g.members[0].z }, near, you).map((p) => g.members[Number(p.id.slice(1))])
   }
-
-  const nest = (place) => {
-    const { tier, level } = wildRoll(place.danger, r)
-    const parents = formsAt(place, tier).filter((F) => F.egg)
-    if (!parents.length || level > partyLevel() + 10) return // none of that tier lays here, or too strong to go near
-    const parent = pick(parents)
-    const egg = firstOf(parent.family)
-    if (r() >= DAY.egg) return // an empty nest
+  const takeEgg = (g, i, j) => {
+    book.v = pickUp(book.v, eggAt(seed, i, j, day(), g.nest))
     rep.eggs.found++
-    if (r() < DAY.guarded + DAY.guardedPerTier * tierRank(tier)) {
-      const f = fight([{ form: parent.form, level }], 'a guarded nest')
-      if (!f || f.winner !== 'players') return
-    } else if (HUNTS.has(parent.egg)) fight([{ form: parent.form, level }], `${parent.egg} for a taken egg`)
-    carried.push({ form: egg.form, seed: Math.floor(r() * 2 ** 32) })
-    note(`took a ${egg.form} egg`)
+    note(`took a ${g.nest.form} egg`)
   }
 
-  const town = () => {
-    for (const c of mine.values()) c.hp = c.maxHp
-    for (const e of [...left]) {
-      if (e.due > day) continue
-      if (e.outcome === 'hatched' || e.outcome === 'swapped') {
-        if (pocket.free <= reserve) continue // it waits with the keeper until you have a slot
-        const form = e.outcome === 'swapped' ? pick(FIRST.filter((f) => f.egg && tierRank(f.tier) <= tierRank(FORMS[e.form].tier) && f.form !== e.form)).form : e.form
-        add(form, 1, START.hatchling)
-        note(`collected a ${form} hatchling${e.outcome === 'swapped' ? ` (swapped for the ${e.form})` : ''}`)
-      } else note(`the ${e.form} egg ${e.outcome === 'kept' ? 'was kept from you' : 'never hatched'}`)
-      rep.eggs[e.outcome]++
-      left.splice(left.indexOf(e), 1)
+  const trainerFight = (dang) => {
+    rep.trainers.met++
+    const party3 = partyOf(r, dang)
+    const topTier = party3.reduce((t, p) => (TIERS.indexOf(p.tier) > TIERS.indexOf(t) ? p.tier : t), 'H')
+    const lead = { x: pos.x, z: pos.z }
+    if (style !== 'reckless' && party3.some((p) => p.level > partyLevel() + PLAY.avoidAbove + 2)) { rep.avoided++; return }
+    const out = fightOver(party3, { danger: dang.danger, trainer: true, why: 'a trainer', at: lead })
+    if (out.result !== 'won') return
+    rep.trainers.won++
+    standing = afterWin(standing, style === 'ruthless' || style === 'reckless' ? 'ruthless' : 'noble')
+    S.purse = receive(S.purse, spoilsOf(seed, { id: `sim${ids++}`, topTier }, day()))
+  }
+
+  // Seek `ground` for a stint: cells near its centre, one step each, a forage stop now and then.
+  const hunt = (ground) => {
+    for (let k = 0; k < PLAY.stint && T.play < minutes; k++) {
+      spend(PLAY.stepMin)
+      rep.seek.steps++
+      let g, key
+      if (ground.cave) {
+        const c = Math.floor(r() * 16)
+        g = world.caveGroup(ground, c, time())
+        key = `c${ground.index},${c},${day()}`
+      } else {
+        const x = ground.x + (r() * 2 - 1) * PLAY.cellR, z = ground.z + (r() * 2 - 1) * PLAY.cellR
+        const i = Math.floor(x / 64), j = Math.floor(z / 64)
+        g = world.surfaceGroup(i, j, time())
+        key = `${i},${j},${day()}`
+        if (g) { g.i = i; g.j = j }
+      }
+      if (g) rep.seek.groups++
+      if (g && g.active) meet(g, g.i ?? 0, g.j ?? 0, key)
+      else if (r() < PLAY.forageShare) gather(ground)
+      if (needTown()) return
     }
-    while (carried.length) {
-      const egg = carried.shift()
-      const k = caretaker(coin >= 30 ? 'alchemist' : 'villager', (seed * 31 + day) >>> 0)
-      coin -= k.fee
-      left.push({ ...egg, due: day + HATCH_DAYS[FORMS[egg.form].tier], outcome: leaveEgg(k, 50, egg.seed) })
+  }
+  const gather = (ground) => {
+    spend(PLAY.gatherMin)
+    forage(S, { seed, ground: { ...ground, biome: ground.biome, coastM: ground.coastM ?? Infinity }, day: day(), rand: r, key: [Math.floor(pos.x / 8), Math.floor(pos.z / 8)] })
+    rep.forage++
+    if (hp < PLAYER_HP) { hp = Math.min(PLAYER_HP, hp + PLAY.bite); rep.bites++ }
+  }
+
+  const needTown = () => hp < PLAY.hpTown || party.out(1).length === 0 || (T.play - lastTown >= PLAY.townEveryMin && S.purse.coins >= 20)
+  const townsWith = (role) => world.towns.filter((t) => role in rolesOf(t))
+  const nearest = (list) => list.reduce((b, t) => (dist(t, pos) < dist(b, pos) ? t : b), list[0])
+
+  // A town's shops: sell what she does not want, brew, stock potions, tend and house her party, buy slots, leave and collect eggs, and sleep when it is night.
+  const visitTown = (town) => {
+    travel(town, { road: true })
+    rep.trips++
+    lastTown = T.play
+    first('town')
+    if (town === world.near[0]) quest({ type: 'village-reached' })
+    if (town === world.near[1]) quest({ type: 'maker-village-reached' })
+    const roles = rolesOf(town)
+    const open = (role) => (role in roles ? openShop(role, { seed: (seed * 131 + Number(town.id.slice(4)) * 17 + roles[role]) >>> 0, day: day(), trust: standing, biome: town.biome }) : null)
+    const trader = open('trader'), alch = open('alchemist')
+    if (alch) {
+      for (const p of brewBench(S, trader).brewed) rep.potions.brewed[p] = (rep.potions.brewed[p] ?? 0) + 1
+      rep.spent.flask += S.flasks
+      S.flasks = 0
+    }
+    for (const shop of [alch, trader]) if (shop) rep.gold.sold += sellSpare(S, shop).coin
+    if ('handler' in roles && S.purse.coins >= TEND_FEE && [...party.creatures.values()].some((c) => c.hp < c.maxHp * 0.7)) {
+      S.purse = tend(S.purse)
+      rep.spent.tend += TEND_FEE
+      party.healAll()
+    }
+    if ('enchanter' in roles) {
+      if (!enchanters.has(town.id)) enchanters.set(town.id, createEnchanter((seed * 7 + Number(town.id.slice(4))) >>> 0))
+      const ench = enchanters.get(town.id)
+      for (;;) {
+        const o = slotOffer(party.pocket, ench)
+        if (party.free > 0 || !o.left || S.purse.coins - o.fee < PLAY.reserveCoin) break
+        S.purse = buySlot(S.purse, party.pocket, ench)
+        rep.spent.slot += o.fee
+        rep.slotsBought++
+        quest({ type: 'slot-bought' })
+      }
+      party.retuneBest()
+    }
+    if (alch) {
+      const before = S.purse.coins
+      for (const [id, n] of Object.entries(stockUp(S, alch, PLAY.reserveCoin).bought)) rep.potions.bought[id] = (rep.potions.bought[id] ?? 0) + n
+      rep.spent.potion += before - S.purse.coins
+    }
+    eggsAt(town, roles)
+    if (isNight() && 'innkeeper' in roles && S.purse.coins >= INN.room) sleep(town)
+  }
+
+  const eggsAt = (town, roles) => {
+    const b = book.v
+    for (let k = b.left.length - 1; k >= 0; k--) {
+      const l = b.left[k]
+      if (l.keeper !== town.id || l.due > day()) continue
+      if (party.free <= reserve && (l.outcome === 'hatched' || l.outcome === 'swapped')) continue
+      const c = collect(book.v, k, day())
+      book.v = c.book
+      rep.eggs[c.outcome]++
+      if (c.hatchling !== null) party.add(c.hatchling, 1, START.hatchling)
+      note(`egg ${c.outcome}${c.hatchling ? `: a ${c.hatchling} hatchling` : ''}`)
+    }
+    while (book.v.carried.length > 0) {
+      const kind = 'alchemist' in roles ? 'alchemist' : 'villager'
+      const d = deposit(book.v, 0, { key: town.id, kind, seed: (seed * 31 + day()) >>> 0 }, 50, day())
+      if (d.left.fee > S.purse.coins) break
+      book.v = d.book
+      pay('egg', d.left.fee)
       rep.eggs.left++
     }
-    while (enchanters.length < 1 + Math.floor(day / DAY.enchanterEvery)) enchanters.push({ sold: 0, relics: 0 })
-    for (const e of enchanters) while (pocket.free <= reserve && e.sold < enchanterCap(e.relics) && coin >= slotPrice(pocket.slots + 1)) { coin -= pocket.buySlot(e); rep.slotsBought++ }
-    pocket.retune([...mine.values()].sort((a, b) => b.level - a.level).slice(0, 6).map((c) => c.id))
-    rewalk()
   }
 
-  const starter = pick(FIRST.filter((f) => f.biome === 'forest' && (f.tier === 'H' || f.tier === 'C')))
-  add(starter.form, DAY.starterLevel, START.starter)
-  note(`set out with a ${starter.form}`)
+  const sleep = (town) => {
+    S.purse = rest(S.purse, { dead: false, heal: () => { hp = PLAYER_HP } })
+    rep.spent.inn += INN.room
+    rep.nights++
+    restTown = town
+    const skip = hoursToBoundary(T.hours)
+    T.hours += skip
+    party.tick(T.hours)
+    spend(PLAY.restMin)
+  }
 
-  for (day = 1; day <= days && mine.size > 0; day++) {
-    const place = ground()
-    rep.dangers.push(place.danger)
-    for (let i = 0; i < DAY.encounters && mine.size > 0; i++) encounter(place)
-    if (mine.size > 0 && r() < DAY.nest) nest(place)
-    for (const c of mine.values()) {
-      if (pocket.walking.has(c.id)) {
-        c.respect = bound(c.respect + OWN.walkPerDay + OWN.talk)
-        gainXp(c, DAY.walkHours * XP.perWalkHour)
-        const F = FORMS[c.form]
-        if (F.into && evolvesNow({ level: c.level, into: FORMS[F.into].tier, out: true, fighting: false, condition: F.by === 'bonded' ? c.respect >= BONDED : r() < DAY.condition })) {
-          rep.evolved.push(`${c.form} -> ${F.into}`)
-          note(`${c.form} evolved into ${F.into} at level ${c.level}`)
-          c.form = F.into
-          pocket.evolved(c.id, c.form)
-          restat(c, true)
-        }
-      } else {
-        c.respect = afterFold(c.respect, 1)
-        c.hp = foldHeal(c.hp, c.maxHp, 24)
-      }
+  const heal = () => {
+    const tendTown = S.purse.coins >= TEND_FEE && [...party.creatures.values()].some((c) => c.hp < c.maxHp * 0.7) ? nearest(townsWith('handler')) : null
+    visitTown(tendTown ?? nearest(world.towns))
+    // Broke and still hurt: forage for bites and for stock to sell to the next town visit's tend fee; the Fold heals the benched.
+    const here = world.site(pos.x, pos.z)
+    for (let k = 0; k < 30 && T.play < minutes && (hp < PLAY.hpTown || party.out(1).length === 0); k++) gather(here)
+  }
+
+  const evolve = () => {
+    for (const c of party.creatures.values()) {
+      const F = FORMS[c.form]
+      if (!F.into || FORMS[F.into].tier === 'A' || c.evoDay === day()) continue
+      c.evoDay = day()
+      if (!evolvesNow({ level: c.level, into: FORMS[F.into].tier, out: party.pocket.walking.has(c.id), fighting: false, condition: F.by === 'bonded' ? c.respect >= BONDED : r() < PLAY.condition })) continue
+      rep.evolved.push(`${c.form} -> ${F.into}`)
+      first('evolution')
+      note(`${c.form} evolved into ${F.into} at level ${c.level}`)
+      c.form = F.into
+      party.pocket.evolved(c.id, c.form)
+      c.maxHp = formStats(c.form, c.level).maxHp
+      c.hp = c.maxHp
     }
-    if (day % DAY.townEvery === 0) town()
-    else rewalk()
   }
-  if (mine.size === 0) rep.stranded = day
-  rep.coin = coin
-  rep.slots = pocket.slots
-  rep.held = [...pocket.held()].sort()
-  rep.creatures = [...mine.values()].map((c) => ({ form: c.form, level: c.level, respect: c.respect }))
+
+  // The ground for this stint: within reach, under the most danger the party dares (DAY.dareShare of what turns up sits dareBelow or more under its level).
+  const groundNow = () => {
+    if (style === 'reckless') return pick(world.byDanger.filter((p) => p.danger >= PLAY.recklessDanger[0] && p.danger <= PLAY.recklessDanger[1]))
+    const easy = (d) => Object.entries(mixAt(d)).reduce((s, [t, w]) => s + (t !== 'A' && levelAt(t, d) <= partyLevel() - PLAY.dareBelow ? w : 0), 0)
+    let dare = 0
+    for (let d = 0.01; d <= 1; d += 0.01) if (easy(d) >= PLAY.dareShare) dare = d
+    const under = world.byDanger.filter((p) => p.danger <= dare)
+    const near = under.filter((p) => p.danger >= dare - PLAY.reach && dist(p, pos) <= PLAY.reachM)
+    return near.length ? pick(near) : under.length ? nearest(under.slice(-60)) : world.byDanger[0]
+  }
+
+  // --- the opening: the cove, the starter, the beast, the ring
+  const starter = starterForm(seed)
+  quest({ type: 'woke' })
+  spend(1)
+  quest({ type: 'survivor-met' })
+  quest({ type: 'pocket-answered', choice: 'come' })
+  party.add(starter, STARTER_LEVEL, STARTER_RESPECT, null, true)
+  quest({ type: 'pocket-opened' })
+  spend(1)
+  quest({ type: 'beast-resolved', how: 'retreat' })
+  quest({ type: 'chest-searched' })
+  quest({ type: 'mark-read' })
+  note(`set out with a ${starter} at level ${STARTER_LEVEL}`)
+  while (T.play < PLAY.ringMax && T.play < minutes && partyLevel() < PLAY.ringLevel) {
+    hunt(world.ring)
+    if (needTown()) break
+  }
+  let hermitDone = false
+  const hermit = () => {
+    if (hermitDone || T.play < PLAY.hermitAt || !(party.creatures.size > 1 || [...party.creatures.values()].some((c) => c.starter && c.respect >= KEEP_RESPECT))) return
+    hermitDone = true
+    visitTown(world.near[1])
+    spend(PLAY.hermitMin)
+    quest({ type: 'hermit-met' })
+    const k = party.resolveStarter(KEEP_RESPECT)
+    quest({ type: 'creature-chose', respect: k.respect })
+    note(`the hermit's night: the starter ${k.kept ? 'stays' : 'stays with him'} at ${Math.round(k.respect)} Respect`)
+  }
+
+  // --- the road to the first town, then the ladder
+  if (T.play < minutes) visitTown(world.near[0])
+  for (let turn = 0; T.play < minutes && party.creatures.size > 0; turn++) {
+    if (turn > 20000) throw new Error(`journey: ${turn} turns by minute ${T.play.toFixed(1)}, time is not advancing`)
+    if (needTown()) heal()
+    else if (isNight() && S.purse.coins >= INN.room + 5) visitTown(nearest(townsWith('innkeeper')))
+    else {
+      const g = groundNow()
+      note(`to a ${g.cave ? 'cave' : g.biome} ground at danger ${g.danger.toFixed(2)}, ${Math.round(dist(pos, g))} m`)
+      travel(g)
+      hunt(g)
+    }
+    evolve()
+    hermit()
+  }
+  if (party.creatures.size === 0) rep.stranded = +T.play.toFixed(1)
+  rep.hours = +(T.hours - CLOCK.startHour).toFixed(1)
+  rep.play = +T.play.toFixed(1)
+  rep.coinNow = S.purse.coins
+  rep.items = { ...S.purse.items }
+  rep.slots = party.pocket.slots
+  rep.held = [...party.pocket.held()].sort()
+  rep.creatures = [...party.creatures.values()].map((c) => ({ form: c.form, level: c.level, respect: c.respect }))
+  rep.main = Object.keys(main.done)
+  rep.stock = STOCK
   return rep
 }
-
-const tierRank = (t) => 'HCSFA'.indexOf(t)

@@ -15,6 +15,7 @@ import { fieldRecord } from './trades.js'
 import { WRECK_SITE, siteWrecks } from './wrecks.js'
 import { rockyShore } from '../../v3/shore.js'
 import { siteSettlements } from './settlements.js'
+import { siteHermitages } from './hermitages.js'
 
 // The island's opening cove (bible §7; quests/opening.md beat 1): on the shingle of the windward (west-facing) forest coast, its nearest town a forest one a shore walk away.
 export const OPENING = {
@@ -61,6 +62,7 @@ export function planWorld({ heightmap, ground, field, surface, layers, seed, spa
   layers.addGenerated(labyrinthPlan.records)
   let wrecks = []
   let settlements = []
+  let hermitages = { sites: [], records: [], trails: [], failed: [] }
   if (island) {
     const ways = [...roadPlan.ways.filter((w) => w.pts).flatMap((w) => w.pts), ...[trailPlan, labyrinthPlan, shorePlan].flatMap((p) => p.records.flatMap((r) => r.pts))]
     wrecks = siteWrecks({ seed, coast, rocky: rockyShore(seed), biome, surface, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay: pointsNear(ways), spawn })
@@ -68,8 +70,21 @@ export function planWorld({ heightmap, ground, field, surface, layers, seed, spa
     const level = (x, z) => layers.waterLevelAt(x, z)
     settlements = siteSettlements({ seed, coast, biome, surface, wetAt: wet, depth: (x, z) => { const l = level(x, z); return l === null ? 0 : Math.max(0, l - surface(x, z)) }, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay: pointsNear(ways) })
     for (const s of settlements) registry.add('settlement', s.id, s.x, s.z, s.r)
+    hermitages = planHermitages({ townPlan, roadPlan, surface, layers, seed, coast, biome, wetAt: wet, registry, nearWay: pointsNear(ways) })
+    layers.addGenerated(hermitages.records)
+    for (const s of hermitages.sites) registry.add('hermitage', s.id, s.x, s.z, s.r)
   }
-  return { townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, sites: registry.sites }
+  return { townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, hermitages, sites: registry.sites }
+}
+
+// The lone hermit huts (hermitages.js) each with the footpath that forks off a road to its door (ids `hermitage<k>`); a hut no trail reaches is dropped. The trails keep off every place sited so far.
+function planHermitages({ townPlan, roadPlan, surface, layers, seed, coast, biome, wetAt, registry, nearWay }) {
+  const route = routeTrails({ towns: townPlan.towns, roadPlan, surface, layers, climbs: true, avoid: (x, z) => registry.occupied(x, z, ROAD.cell / 2) })
+  const roads = roadPlan.ways.filter((w) => w.pts && !(w.crossing >= 0)).map((w) => w.pts)
+  const sited = siteHermitages({ seed, roads, coast, biome, surface, wetAt, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay, reaches: (m) => route.start(m) >= 0 })
+  const laid = route.lay(sited.map((s) => s.foot), { prefix: 'hermitage', foot: (m, out) => ({ pins: [out(0)], level: 0 }) })
+  const sites = sited.filter((s) => !laid.failed.includes(s.id))
+  return { sites, records: laid.records, trails: laid.trails, failed: laid.failed }
 }
 
 // (x, z, r) => whether any of `pts` ([x, y, z]) lies within r, on a grid of 32 m cells; r must be under 32.
@@ -150,7 +165,7 @@ export function worldPlanKey({ doc, relief, seed, spawn }) {
 }
 
 // Each building plan travels as the planBuilding inputs plus the two fields layoutTown seats it with, its region's options coming back from the town's biome, since the full plan is half the file and regenerates in ~20 ms for the lot. A post's `gate` is its first tether's `reach` and townPlan.records is every town's records: both are shared objects that JSON would split, so they are dropped here and rejoined in unpack.
-export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, sites }) {
+export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, hermitages, sites }) {
   const towns = townPlan.towns.map((t) => ({
     ...t,
     buildings: t.buildings.map((b) => ({
@@ -159,10 +174,10 @@ export function packWorldPlan({ townPlan, roadPlan, mouths, trailPlan, labyrinth
     })),
     posts: t.posts.map(({ gate, ...p }) => p),
   }))
-  return { towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, sites }
+  return { towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, hermitages, sites }
 }
 
-export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, sites }) {
+export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, hermitages, sites }) {
   for (const t of towns) {
     if (t.biome === undefined) throw new Error('unpackWorldPlan: a town carries no biome; re-bake it')
     if (t.slots === undefined) throw new Error('unpackWorldPlan: a town carries no prop slots; re-bake it')
@@ -180,7 +195,8 @@ export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthP
   if (spawn === undefined || shorePlan === undefined || sites === undefined) throw new Error('unpackWorldPlan: the plan carries no spawn or sites; re-bake it')
   if (wrecks === undefined) throw new Error('unpackWorldPlan: the plan carries no wrecks; re-bake it')
   if (settlements === undefined) throw new Error('unpackWorldPlan: the plan carries no settlements; re-bake it')
-  return { townPlan: { towns, records: towns.flatMap((t) => t.records) }, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, sites }
+  if (hermitages === undefined) throw new Error('unpackWorldPlan: the plan carries no hermitages; re-bake it')
+  return { townPlan: { towns, records: towns.flatMap((t) => t.records) }, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, hermitages, sites }
 }
 
 // What the plan puts in the layers beyond its records: the towns' farm fields, a cleft cut into the face at each cave mouth, and the labyrinths' footprints. The boot and the bake both reach the ground through this, so a shore baked against it is traced on the boot's ground.

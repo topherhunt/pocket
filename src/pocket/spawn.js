@@ -167,7 +167,8 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
   for (const c of pool) if ((u -= c.fit) < 0) { pick = c; break }
   const { family, H, forms, swims } = pick.f
 
-  const n = H.group[0] + Math.floor(rand() * (H.group[1] - H.group[0] + 1))
+  const rolled = H.group[0] + Math.floor(rand() * (H.group[1] - H.group[0] + 1))
+  const n = ring ? Math.min(rolled, START_RING.pack) : rolled
   const spread = 2 + 1.5 * Math.sqrt(n)
   let at = s
   if (swims) {

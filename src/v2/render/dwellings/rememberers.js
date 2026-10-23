@@ -14,6 +14,8 @@ export function buildRememberers(site, ctx) {
   // A paved black disc over the bench, the collar of the shaft on it, the pit a black disc inside.
   b.plinth(0, 0, R, top, MAT.basalt, 20)
   b.foot(0, 0, R + 0.5)
+  b.disc(0, 0, R, b.span(0, 0, R).lo - 0.4, top)
+  climb(b, R, top)
   b.turn(0, top, 0, [[7.6, -0.1], [7.2, 1.0], [6.6, 1.35], [4.7, 1.35], [4.4, 1.0], [4.4, -0.2]], MAT.slate, { segs: 20 })
   b.turn(0, top + 0.02, 0, [[4.6, 0], [0, 0]], MAT.jet, { segs: 20 })
   b.stone(b.frame(0, 0, 0, 0), 7.4, 7.4, top, top + 1.4)
@@ -68,4 +70,17 @@ export function buildRememberers(site, ctx) {
   }
   b.folk.push({ role: 'scribe', x: Math.cos(0.3) * 12, y: top, z: Math.sin(0.3) * 12, yaw: 0.3 + Math.PI })
   return b.result()
+}
+
+// Carved black steps winding up the collar's outer wall from where the ground lies lowest, between two standing slabs at the foot.
+function climb(b, R, top) {
+  const w = 1.5, rc = R + 0.4 + w / 2
+  const a0 = b.footBearing(rc)
+  const treads = b.stair(rc, a0, top, { w, run: 0.8, mt: MAT.basalt })
+  const t = treads[0]
+  for (const side of [-1, 1]) {
+    const r = rc + side * (w / 2 + 0.25), x = Math.cos(t.a) * r, z = Math.sin(t.a) * r, g = b.gy(x, z)
+    b.box(b.frame(x, g + 1.3, z, t.a + Math.PI / 2), [0.35, 1.5, 0.12], MAT.slate, { sides: 4, bevel: 0.03, crook: 0.02 })
+    b.box(b.frame(x, g + 1.3 + 0.4, z, t.a + Math.PI / 2), [0.37, 0.05, 0.14], MAT.jet, { sides: 4 })
+  }
 }

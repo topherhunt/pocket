@@ -12,6 +12,12 @@ export const BUTTONS = 12 // two columns of six on the panel
 
 const FIGHT_ITEMS = POTIONS.filter((p) => (p.use.where === 'fight' || p.use.where === 'both') && (p.use.on === 'creature' || p.use.on === 'wild') && p.use.effects.every((e) => e.k !== 'revive' && e.k !== 'stamina'))
 const ELEMENT_NOTE = (x) => (x > 1 ? ' (strong)' : x < 1 ? ' (weak)' : '')
+// The statuses a move's rider inflicts (combat.js), as they read in the notes.
+const STATUSES = { burn: 'burning', poison: 'poisoned', chill: 'chilled', sunder: 'sundered', blind: 'blinded', root: 'rooted' }
+const STATUS_NOTE = (k) => {
+  if (!(k in STATUSES)) throw new Error(`fight notes: no status ${k}`)
+  return STATUSES[k]
+}
 
 /** Her six, as the roster a shared fight's start or join event carries: a creature is (id, form, level) with its HP and Respect. `cap` is how many to send out. */
 export function rosterOf(party, playerHp, cap = 3) {
@@ -85,7 +91,9 @@ export class FightSession {
   #say(e) {
     const n = (id) => this.name(id)
     switch (e.type) {
-      case 'hit': return `${n(e.id)} uses ${e.move} on ${n(e.target)}: ${e.damage}${ELEMENT_NOTE(e.x)}`
+      case 'hit': return `${n(e.id)} uses ${e.move} on ${n(e.target)}: ${e.damage}${e.crit ? ', a telling blow' : ''}${ELEMENT_NOTE(e.x)}`
+      case 'status': return `${n(e.target)} is ${STATUS_NOTE(e.status)}`
+      case 'dot': return `${n(e.id)} suffers the ${e.status}: ${e.damage}`
       case 'disobey': return `${n(e.id)} ignores you`
       case 'miss': return `${n(e.id)} misses`
       case 'fizzle': return `${n(e.id)}'s ${e.move} fizzles`

@@ -31,7 +31,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
-**Resolution order:** Swap and Item first; then Moves and Holds, fastest Speed first across every creature on the field; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act.
+**Resolution order:** Swap and Item first; then priority moves; then Moves and Holds, fastest Speed first across every creature on the field; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act.
 
 **Targets:** a move hits one foe, one ally, itself, or all foes. An all-foes move does 0.75x to each. When a move's foe is spent before the move lands, it goes to another standing foe on the seeded roll; an ally-targeted move with its ally gone fails.
 
@@ -39,17 +39,48 @@ Every pick from both sides plus one seed per fight determines the whole round. N
 
 ## Moves
 
-A creature knows at most **four** moves and forgets one to learn another (TASKS). Each move has:
+A creature knows at most **four** moves and forgets one to learn another (TASKS). The catalogue is data in `src/pocket/moves.js`: every element has four attacks (basic, strike, heavy, spread) and a flavour of each battle effect, plus a few signature moves a form carries in place of a slot move (`scripts/gen-pocket-stats.mjs`, `SIGNATURE`). Each move has:
 
-- **Element**, one of the nine. A creature's moves aren't limited to its own elements, but a move of its own element does **1.25x**.
-- **Power**: 0 for pure effects, about 40 for a basic hit, up to about 120 for the heaviest.
-- **Stamina cost**: 0 for basic moves, 10-40 for advanced ones. Stamina starts every fight at 100 and recovers only by Hold. A move costing more than what's left can't be chosen.
-- **Slow** or not. Slow moves resolve after everything else in the round, the price of the heaviest hits.
-- **Target**: one foe, one ally, self, or all foes.
-- **Battle effect** beyond damage, if any: **blind** (the target's next move misses half the time), **mark** (the next hit on it does 1.5x), **root** (it can't Swap or Flee), **shield** (the next hit on it is halved), **heal** (a quarter of its maximum HP), **fear** (below). Blind, mark, root and shield last until used or through the next round.
+- **Element**, one of the nine. A move of a creature's own element does **1.25x**.
+- **Power**: 0 for pure effects, 40 for a basic hit, up to about 125 for the heaviest.
+- **Stamina cost**: 0 for basic moves, 10-36 for the rest. Stamina starts every fight at 100 and recovers only by Hold. A move costing more than what's left can't be chosen.
+- **Slow** or **priority**. Slow moves resolve after everything else, the price of the heaviest hits; a priority move resolves before every other move, fastest first among priority moves.
+- **Target**: one foe, one ally, itself, or all foes (0.75x each).
+- **Riders**, plain fields each resolved once in `combat.js` and shown in the events: `acc` (chance to land; a miss spends the stamina and does nothing), `hits` (separate rolls, each with its own crit), `crit` (chance of 1.5x), `drain` (share of damage dealt healed), `recoil` (share of damage dealt lost, never below 1 HP), `inflict` (a status with a chance, only on a foe still standing).
+- **Battle effect** (pure effect moves): **blind** (the target's next move misses half the time), **mark** (the next hit on it does 1.5x), **root** (it can't Swap or Flee and moves at 0.7x speed), **shield** (the next hit on it takes `amount`, 0.4-0.6x), **heal** (`amount` of max HP, 0.2-0.4; each heal a creature has already cast that fight is 0.75x the last, so heal-and-shield loops wind down), **fear** (below). `cure` also clears burn, poison, chill, sunder and blind.
+- **Status** from riders: **burn** (6% of max HP at the end of the round it lands and the next two) and **poison** (5%, the round it lands and the next three) ignore Guard and never take a creature below 1 HP; **chill** slows (0.7x speed) for two rounds; **sunder** makes the target take 1.25x for two rounds. A status value is the last round it is active; blind, mark, root and shield last through the next round or until used.
 - **World effect**, if the move is the creature's world use. **Every world use is one of the four moves** and has a battle effect drawn from what it does in the world: Spore Puff blinds, Night Sight reveals a hidden foe, Lights a Path also scorches, Sap roots (the target can't Swap or Flee next round).
+- **Description**: a one-line `desc` built from the fields (`describe` in `moves.js`), shown in the wrist menu.
 
 Because world uses take move slots, choosing four moves trades exploring against fighting: a creature taught only fight moves can't burn the vines.
+
+### What each element's attacks do
+
+| Element | Strike | Heavy | Spread |
+|---|---|---|---|
+| Fire | 76 power, 35% burn | 115, slow, 60% burn | 25% burn |
+| Water | 66, cheap (14) | 105, cheap (26) | cheap |
+| Flora | 64, drains 35% | 95, drains 30% | 50, 30% blind |
+| Stone | 82, 90% accuracy | 120, slow, 85% accuracy, 80% sunder | 60, 30% sunder |
+| Wind | 55, priority | 92, not slow, 85% accuracy | 50, 15% crit |
+| Frost | 68, 40% chill | 105, slow, 70% chill | 52, 25% chill |
+| Venom | 60, 60% poison | 95, slow, sure poison | 48, 40% poison |
+| Gloom | 78, 90% accuracy, 20% crit | 118, slow, 90% accuracy, 20% crit | 55, 30% blind |
+| Sinew | 72, 12% recoil | 112, slow, 15% crit | 58, 12% recoil |
+
+Signatures: hot coals (sure burn), tidal crash (125, slow, 85%), spore burst, shatter (sure sunder), flurry (3 x 28), frostbite (sure chill), bog mire (roots), siphon (drains 50%), pounce (priority, 30% crit), rend (2 x 45, recoil), bulwark (shield 0.3x), overgrow (heal 40%), ambush (100, priority, 80%), smother (75, sure poison, recoil).
+
+### Strong and weak on purpose
+
+Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides): a move's **worth** is its holders' win-rate points lost when it is struck from their kits.
+
+| | Moves | Why |
+|---|---|---|
+| Strong (worth +15 to +22) | overgrowth, blaze, inferno, cyclone, ambush, eclipse, maul, glacier, torrent, thorn lash, surge, icicle, pounce | Heavy hitters and signature moves: fights last 2.5 rounds on average, so damage and tempo decide them. No move is picked above 90% by every holder, and none carries a form past the 0.30-0.70 band |
+| Middling (+5 to +13) | tidal crash, flurry, rend, rockfall, dive, blight, avalanche, gore, dread, toxin | Costly, slow or inaccurate, so the scorer picks them when the numbers say so |
+| Weak on purpose (about 0) | shields, marks, roots, blinds, fear, most heals, and spread attacks (squall, miasma, quake, spray) | Their worth is in packs and group fights, where a spread hits several foes and a blind or root buys rounds; a one-on-one is over before they pay. A few harm their holders by a point or two (pin, undertow, ice shackle, smoke screen) |
+
+Utility moves are measured only in one-on-one duels, so their group-fight worth is unmeasured (open question in [playtest-sim.md](playtest-sim.md)).
 
 ## Elements
 
@@ -65,7 +96,7 @@ damage = max(1, round(K × power × Might × (Might / Guard) × element × own-e
 
 - `element` from `matchup()`; `own-element` 1.25 or 1; `spread` 0.75 for an all-foes move, else 1; `stance` 1 ruthless, 0.5 noble; `roll` uniform 0.85-1.0.
 - Level counts through the stats, with no separate term. **Might counts twice**, once as the attacker's strength and once against Guard, because HP grows with level too: with Might / Guard alone, two level-90 creatures would trade the same hits as two level-10s and fight nine times as long.
-- A creature's stats at a level are `LEVEL_BASE + level` (`LEVEL_BASE` 6, so early levels bite), HP three times that, scaled by the form's profile and its tier ([roster.md](../creatures/roster.md), Stats; `src/pocket/stats.js`). A player whose fight passes 40 rounds walks away (the sim policy's `GIVE_UP`), so shield-and-heal stalemates end.
+- A creature's stats at a level are `LEVEL_BASE + level` (`LEVEL_BASE` 1.5, so early levels bite: level 2 has 29% more stats than level 1), HP three times that, scaled by the form's profile and its tier ([roster.md](../creatures/roster.md), Stats; `src/pocket/stats.js`). A player whose fight passes 40 rounds walks away (the sim policy's `GIVE_UP`), so shield-and-heal stalemates end.
 - `K` is the one tuning constant, set so that **a neutral basic hit between level-matched creatures takes about 1/6 of the target's HP**: a ruthless one-on-one lasts roughly four to six rounds, a noble one twice that. Stat curves per tier come from the creatures workstream's roster stats.
 
 A creature at 0 HP is **spent**, not dead (bible §1): a wild one flees, and a tamed one goes back to the Fold and can't come out again until it's healed to half: slowly in the Fold ([pocket.md](pocket.md)), at once at an inn or by an item.
@@ -87,7 +118,7 @@ The same scorer can play your side, which is how fights get simulated for tuning
 
 ## Tuning against the AI
 
-Because the wild scorer plays as well as it cheaply can, how often it picks a move is a fair measure of that move's worth. A headless simulator runs seeded fights across roster matchups with the scorer on both sides and reports, for every move, **how often it was picked out of the rounds it was legal**. A move the AI rarely picks is either weak or misjudged by the scorer: check the effect's scoring rule first, and if that's sound, buff the move. The same report shows dominant moves (picked nearly every time they're legal) and matchups one side always wins. The simulator, and the whole-day playthroughs built on it, are in [playtest-sim.md](playtest-sim.md).
+Because the wild scorer plays as well as it cheaply can, how often it picks a move is a fair measure of that move's worth. A headless simulator runs seeded fights across roster matchups with the scorer on both sides and reports, for every move, **how often it was picked out of the rounds it was legal**. A move the AI rarely picks is either weak or misjudged by the scorer: check the effect's scoring rule first, and if that's sound, buff the move. The same report shows dominant moves (picked nearly every time they're legal) and matchups one side always wins. Pick rate is confounded (a creature picks its best move whether or not the move matters), so the simulator also reports **worth**: a form's win rate with the move minus its rate with the move struck from the kit. The simulator, and the whole-day playthroughs built on it, are in [playtest-sim.md](playtest-sim.md).
 
 ## How a fight ends
 

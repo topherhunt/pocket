@@ -64,9 +64,9 @@ const pick = (list, ...salt) => list[hash32(...salt) % list.length]
 
 export class PocketHost {
   /**
-   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `hut` the opening hut's site (layers/hut.js) or null, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
+   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `recluses` the lone hermit huts' sites (`{id}`, none off the island), `hut` the opening hut's site (layers/hut.js) or null, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
    */
-  constructor(world, { biomeOf, settlements, caves, sites, hermit, hut = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
+  constructor(world, { biomeOf, settlements, caves, sites, hermit, recluses = [], hut = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
     this.world = world
     this.deliver = deliver
     this.held = held
@@ -110,6 +110,7 @@ export class PocketHost {
       ...(hut === null ? [] : [{ id: 'diary', kind: 'diary', people: null, name: 'The trainer\'s diary', body: null }]),
       ...this.facts.settlements.filter((s) => s.people !== 'humans').map((s) => ({ id: s.id, kind: 'people', people: s.people, name: s.npcs[0].name, body: SPEAKER_BODY[s.people] })),
       ...(hermit === null ? [] : [{ id: 'hermit', kind: 'hermit', people: null, name: 'The hermit', body: SPEAKER_BODY.hermit }]),
+      ...recluses.map((r) => ({ id: r.id, kind: 'recluse', people: null, name: 'A hermit', body: SPEAKER_BODY.hermit })),
     ]
     this.restore(state)
   }
@@ -243,6 +244,7 @@ export class PocketHost {
   /** Speaker `spk` as tips.js knows them, with the tongue she holds of them: tier null means she cannot follow them. */
   _tipper(spk) {
     if (spk.kind === 'survivor' || spk.kind === 'hermit') return { who: { kind: spk.kind }, tier: 'native' }
+    if (spk.kind === 'recluse') return { who: { kind: 'hermit' }, tier: 'native' }
     if (spk.people === 'leafkin') return { who: { kind: 'leafkin' }, tier: 'native' }
     return { who: { kind: 'people', people: spk.people }, tier: this._tier(spk.people) }
   }

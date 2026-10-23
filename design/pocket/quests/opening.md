@@ -55,11 +55,11 @@ This beat has no fail state and no timer. It's where you learn Respect exists, b
 
 ### 5. The hut on the slope
 
-Whatever you answer, the survivor limps up to the hut about a minute after the Pocket is open. The hut is a one-room plank shelter under a mossed thatch roof, its door to the cove: four beds along the side walls, a chair, and a table at the back with a trainer's diary. The previous trainer left it made up "for whoever washes up next".
+Whatever you answer, the survivor limps up to the hut about a minute after the Pocket is open. The hut is an abandoned hermit's hut in the stone-and-thatch idiom of `dwellings/hermit.js`, left to rot with its door to the cove: a sagging, patched roof, a cold hearth, a fallen shelf, bare pegs, two beds (one still made), a chair, and a table at the back with a trainer's diary. The hermit who built it is long gone; the previous trainer made do there and left it "for whoever washes up next".
 
 - **The survivor** sits in the chair, or potters round the door within a few metres of it. Talking to him gives the basic tips, each told once: how fights work, elements, XP and levelling, taming, Respect, healing at the hut, the ring of young wild things, the diary. He reminds her, one reminder at a time, to follow the road to a town when she is ready, and never knows how far it is.
 - **The diary** has six pages (the landing, the young shore wilds, taming, resting, the mane in the deep trees, the road); each page is read by choosing it.
-- **The beds** heal: sleeping in any of the four mends every creature in the Pocket and the player, skips to morning and saves. It is the free inn until the first town.
+- **The beds** heal: sleeping in either bed mends every creature in the Pocket and the player, skips to morning and saves. It is the free inn until the first town.
 - **The starting ring:** within 400 m of the cove every wild group is level 1, so the level-2 starter gains safe XP.
 
 **Needs:**

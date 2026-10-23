@@ -16,6 +16,7 @@ import { STARTERS, STARTER_LEVEL } from '../src/v2/fight/party.js'
 import { FORMS, MOVES, fighter } from '../src/pocket/stats.js'
 import { journey } from '../src/pocket/sim/journey.js'
 import { playOut } from '../src/pocket/sim/policy.js'
+import { createWorld } from '../src/pocket/sim/world.js'
 import { islandPlaces } from './lib/island-places.mjs'
 
 let failures = 0
@@ -96,38 +97,66 @@ for (let i = 0; i < 400; i++) {
 }
 check(ended === 400, 'the policy ends 400 mixed fights', threw)
 
-// --- journeys on the island keep their invariants
-const { places } = await islandPlaces()
+// --- journeys on the island: invariants, then the difficulty bands (playtest-sim.md, Gates)
+const island = await islandPlaces()
+const MIN = 240, SEEDS = 10
+const play = (seed, style, minutes = MIN) => journey({ seed, minutes, style, world: createWorld(island, seed) })
+const byStyle = {}
 for (const style of ['tamer', 'noble', 'ruthless', 'reckless']) {
+  byStyle[style] = Array.from({ length: SEEDS }, (_, i) => play(i + 1, style))
   const bad = []
-  for (let seed = 1; seed <= 8; seed++) {
-    const r = journey({ seed, days: 30, style, places })
-    const e = r.eggs
+  for (const r of byStyle[style]) {
+    const e = r.eggs, seed = r.seed
     if (r.creatures.some((c) => c.respect < 0 || c.respect > 100)) bad.push(`${seed}: Respect out of range`)
     if (r.creatures.length > r.slots) bad.push(`${seed}: ${r.creatures.length} creatures in ${r.slots} slots`)
     if (e.hatched + e.swapped + e.kept + e.failed > e.left || e.left > e.found) bad.push(`${seed}: egg counts`)
-    if (r.won + r.fled + r.blackouts > r.fights || r.tamed > r.tameTries) bad.push(`${seed}: fight counts`)
+    if (r.fights.some((f) => !['won', 'fled', 'blackout'].includes(f.result)) || r.tamed > r.tameTries) bad.push(`${seed}: fight counts`)
     if ((style === 'ruthless' || style === 'reckless') && r.tameTries > 0) bad.push(`${seed}: a ruthless player tried to tame`)
-    if (JSON.stringify(journey({ seed, days: 30, style, places }).creatures) !== JSON.stringify(r.creatures)) bad.push(`${seed}: not deterministic`)
+    if (r.stranded && style !== 'reckless') bad.push(`${seed}: stranded at ${r.stranded}`)
   }
-  check(bad.length === 0, `8 ${style} journeys of 30 days keep their invariants`, bad.join('; '))
+  check(bad.length === 0, `${SEEDS} ${style} journeys of ${MIN} play-minutes keep their invariants`, bad.join('; '))
+  check(JSON.stringify(play(1, style).creatures) === JSON.stringify(byStyle[style][0].creatures), `a ${style} journey replays identically from its seed`)
 }
 
-// --- difficulty: a sensible player progresses and is never stranded, a reckless one struggles
-const topLevel = (r) => Math.max(...r.creatures.map((c) => c.level))
-const runs = (style) => Array.from({ length: 8 }, (_, i) => journey({ seed: i + 1, days: 40, style, places }))
-const reckless = runs('reckless')
-// Taming is within reach of a tamer: several creatures by day 40, early-tier, with a six that is already full (the Pocket takes the overflow).
-const tamers = runs('tamer')
-const tames = tamers.reduce((n, r) => n + r.tamed, 0) / tamers.length
-check(tames >= 3 && tamers.some((r) => r.creatures.length > 6), '8 tamer journeys tame 3+ creatures each on average, some with more than six held', `${tames.toFixed(1)} tamed, ${tamers.map((r) => r.creatures.length).join('/')} held`)
-// A tamer pays pace for its tames (long fights over weak foes), so its floor is lower.
-for (const [style, floor] of [['tamer', 12], ['noble', 15], ['ruthless', 15]]) {
-  const rs = runs(style)
-  check(rs.every((r) => !r.stranded && r.blackouts === 0 && r.reached[10] <= 30 && topLevel(r) >= floor), `8 ${style} journeys reach level 10 by day 30 and level ${floor} by day 40, no blackouts`, rs.map((r) => `${r.reached[10]}/${topLevel(r)}`).join(' '))
-  check(rs.every((r, i) => topLevel(r) >= topLevel(reckless[i]) + floor - 5), `every ${style} journey ends ${floor - 5}+ levels above the reckless one on the same seed`)
-}
-check(reckless.every((r) => topLevel(r) < 15 && r.won <= r.fled), 'a reckless player stays under level 15 and flees more than it wins', reckless.map(topLevel).join(' '))
+const careful = [...byStyle.tamer, ...byStyle.noble, ...byStyle.ruthless]
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
+const levelAt = (r, min) => (r.curve.filter((c) => c.min <= min).at(-1) ?? { level: 0 }).level
+const fights = (rs, pick = () => true) => rs.flatMap((r) => r.fights).filter(pick)
+const share = (fs, result) => fs.filter((f) => f.result === result).length / fs.length
+const meanDanger = (fs) => fs.reduce((t, f) => t + f.danger, 0) / fs.length
+const firstWin = careful.map((r) => r.firsts.win ?? Infinity)
+
+check(Math.max(...firstWin) <= 25 && median(firstWin) <= 10, 'careful newcomers win their first fight within 25 play-minutes, half of them within 10', `first wins ${firstWin.map((m) => m.toFixed(0)).join(' ')}`)
+const hour0 = fights(careful, (f) => f.hour === 0)
+check(share(hour0, 'won') >= 0.5 && share(hour0, 'blackout') === 0, 'in the first hour careful play wins at least half its fights and never blacks out', `${(100 * share(hour0, 'won')).toFixed(0)}% won, ${(100 * share(hour0, 'fled')).toFixed(0)}% fled, ${hour0.length} fights`)
+check(careful.every((r) => r.firsts.town <= 30), 'every careful newcomer reaches the first town within 30 play-minutes', careful.map((r) => r.firsts.town?.toFixed(0)).join(' '))
+const dark = fights(careful, (f) => f.result === 'blackout').length / careful.length
+check(dark <= 0.3, 'a blackout is rare for careful play: at most 0.3 a run', `${dark.toFixed(2)} per run`)
+check(median(careful.map((r) => levelAt(r, 60))) >= 8 && median(careful.map((r) => levelAt(r, MIN))) >= median(careful.map((r) => levelAt(r, 60))) + 3, 'level keeps climbing: level 8+ at the first hour, 3+ more by the fourth', `${median(careful.map((r) => levelAt(r, 60)))} -> ${median(careful.map((r) => levelAt(r, MIN)))}`)
+const early = fights(careful, (f) => f.hour <= 1), late = fights(careful, (f) => f.hour >= 3)
+check(meanDanger(late) > meanDanger(early) + 0.02, 'the ground a careful player fights on gets more dangerous as the hours pass', `${meanDanger(early).toFixed(2)} in hours 0-1 -> ${meanDanger(late).toFixed(2)} from hour 3`)
+const deep = fights(careful, (f) => f.band >= 1), shallow = fights(careful, (f) => f.band === 0)
+check(share(deep, 'won') < share(shallow, 'won') - 0.1, 'foes past danger 0.2 are won less often than the shallow ones', `${(100 * share(deep, 'won')).toFixed(0)}% vs ${(100 * share(shallow, 'won')).toFixed(0)}%`)
+
+const reck = byStyle.reckless
+check(median(reck.map((r) => levelAt(r, MIN))) + 5 <= median(careful.map((r) => levelAt(r, MIN))), 'reckless play ends 5+ levels behind careful play', `${median(reck.map((r) => levelAt(r, MIN)))} vs ${median(careful.map((r) => levelAt(r, MIN)))}`)
+const rf = fights(reck, (f) => f.hour >= 1)
+check(share(rf, 'won') < 0.2 && share(rf, 'won') + share(rf, 'fled') + share(rf, 'blackout') === 1, 'after the first hour a reckless player wins under a fifth of its fights', `${(100 * share(rf, 'won')).toFixed(0)}% won, ${(100 * share(rf, 'blackout')).toFixed(0)}% blackout`)
+
+const sum = (rs, f) => rs.reduce((t, r) => t + f(r), 0)
+const potionsUsed = sum(careful, (r) => Object.values(r.potions.used).reduce((a, b) => a + b, 0)) / careful.length
+check(potionsUsed >= 3 && sum(careful, (r) => r.potions.bought['potion-lesser'] ?? 0) > 0, 'careful players buy and drink potions: three or more a run', `${potionsUsed.toFixed(1)} per run`)
+const income = sum(careful, (r) => r.gold.win + r.gold.trainer + r.gold.sold), healing = sum(careful, (r) => r.spent.tend + r.spent.inn + r.spent.potion)
+check(healing / income >= 0.25 && healing / income <= 0.8, 'healing is a real cost but not the whole income: tend fees, inn rooms and potions take 25-80% of what a careful player earns', `${(100 * healing / income).toFixed(0)}% of ${(income / careful.length).toFixed(0)} coin a run`)
+const winCoin = sum(careful, (r) => r.gold.win), soldCoin = sum(careful, (r) => r.gold.sold)
+check(soldCoin >= 0.6 * winCoin && soldCoin <= 1.5 * winCoin, 'foraged goods sell for between 0.6 and 1.5 times what fight wins pay', `${soldCoin} sold vs ${winCoin} from wins`)
+check(sum(careful, (r) => r.forage) > 0 && sum(careful, (r) => r.gold.sold) > 0 && sum(careful, (r) => r.slotsBought) >= careful.length && sum(careful, (r) => r.eggs.found) > 0 && sum(careful, (r) => r.trainers.met) > 0, 'the journeys forage, sell, buy a slot, find eggs and meet trainers', `forage ${sum(careful, (r) => r.forage)}, sold ${sum(careful, (r) => r.gold.sold)}, slots ${sum(careful, (r) => r.slotsBought)}, eggs ${sum(careful, (r) => r.eggs.found)}, trainers ${sum(careful, (r) => r.trainers.met)}`)
+const tames = byStyle.tamer.filter((r) => r.firsts.tame <= MIN).length
+check(tames >= SEEDS / 2, 'a tamer tames something within four play-hours in half its journeys', `${tames}/${SEEDS}`)
+const long = Array.from({ length: 2 }, (_, i) => play(i + 1, 'tamer', 480))
+const longLate = fights(long, (f) => f.hour >= 4)
+check(meanDanger(longLate) >= 0.2, 'a careful player is fighting on ground of danger 0.2 or more from hour 4', `${meanDanger(longLate).toFixed(2)} over ${longLate.length} fights`)
+check(long.every((r) => !r.stranded && levelAt(r, 480) >= 20) && long.some((r) => r.evolved.length > 0), 'a tamer journey of eight play-hours reaches level 20 and evolves a creature', long.map((r) => `${levelAt(r, 480)} ${r.evolved.join()}`).join(' | '))
 
 // --- the opening hour: a level-2 starter against the starting ring's level-1 hatchlings (danger.md, The starting ring)
 const ringFoes = Object.values(FORMS).filter((F) => F.tier === 'H' && F.biome === 'forest')
@@ -135,7 +164,7 @@ const tally = (level) => {
   const out = { wins: 0, total: 0, worst: 1 }
   for (const S of STARTERS.map((n) => FORMS[n])) {
     let w = 0, t = 0
-    for (const foe of ringFoes) for (let s = 1; s <= 3; s++) {
+    for (const foe of ringFoes) for (let s = 1; s <= 8; s++) {
       const f = fightOf(s, [fighter('w0', foe.form, level)], [fighter('m0', S.form, STARTER_LEVEL, { respect: START.starter })], false)
       playOut(f, new Map([['you', 'noble']]))
       t++; if (f.winner === 'players') w++
@@ -146,8 +175,8 @@ const tally = (level) => {
 }
 const ring = tally(START_RING.level)
 check(STARTERS.every((n) => FORMS[n].tier === 'H') && STARTER_LEVEL === 2, 'every offered starter is a hatchling at level 2', `${STARTERS.length} starters`)
-check(ring.wins / ring.total >= 0.65, 'a level-2 starter at starting Respect beats the ring\'s level-1 forest hatchlings at least 65% of the time', `${ring.wins}/${ring.total}`)
-check(ring.worst >= 0.45, 'and no single starter loses more than 55% of them', `worst starter ${(ring.worst * 100).toFixed(0)}%`)
+check(ring.wins / ring.total >= 0.85, 'a level-2 starter at starting Respect beats the ring\'s level-1 forest hatchlings at least 85% of the time', `${ring.wins}/${ring.total}`)
+check(ring.worst >= 0.7, 'and no single starter loses more than 30% of them', `worst starter ${(ring.worst * 100).toFixed(0)}%`)
 const past = tally(START_RING.level + 6)
 check(past.wins / past.total < ring.wins / ring.total, 'the same starter does worse against level-7 hatchlings, so the ring is the safe ground and the danger rises past it', `${past.wins}/${past.total}`)
 

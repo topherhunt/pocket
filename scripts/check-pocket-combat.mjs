@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-combat.mjs
 
-import { BASIC, PLAYER_CAP, choose, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { BASIC, CHILL_X, CRIT_X, DOT, PLAYER_CAP, SPAN, SUNDER_X, choose, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
 import { tameChance } from '../src/pocket/respect.js'
 
 let failures = 0
@@ -21,6 +21,16 @@ const MOVES = {
   maul: { name: 'maul', element: 'Sinew', power: 110, cost: 30, slow: true, target: 'foe' },
   spores: { name: 'spores', element: 'Flora', power: 0, cost: 10, target: 'foe', effect: 'blind' },
   howl: { name: 'howl', element: 'Gloom', power: 20, cost: 10, target: 'foe', effect: 'fear' },
+  scorch: { name: 'scorch', element: 'Fire', power: 60, cost: 10, target: 'foe', inflict: { status: 'burn', chance: 1 } },
+  venom: { name: 'venom', element: 'Venom', power: 60, cost: 10, target: 'foe', inflict: { status: 'poison', chance: 1 } },
+  frost: { name: 'frost', element: 'Frost', power: 60, cost: 10, target: 'foe', inflict: { status: 'chill', chance: 1 } },
+  crack: { name: 'crack', element: 'Stone', power: 60, cost: 10, target: 'foe', inflict: { status: 'sunder', chance: 1 } },
+  dart: { name: 'dart', element: 'Wind', power: 40, cost: 10, target: 'foe', prio: true },
+  leech: { name: 'leech', element: 'Flora', power: 80, cost: 10, target: 'foe', drain: 0.5 },
+  lunge: { name: 'lunge', element: 'Sinew', power: 80, cost: 10, target: 'foe', recoil: 0.25 },
+  fury: { name: 'fury', element: 'Gloom', power: 40, cost: 10, target: 'foe', crit: 1 },
+  flurry: { name: 'flurry', element: 'Wind', power: 30, cost: 10, target: 'foe', hits: 3 },
+  wild: { name: 'wild', element: 'Stone', power: 80, cost: 10, target: 'foe', acc: 0.0001 },
   mend: { name: 'mend', element: 'Flora', power: 0, cost: 15, target: 'ally', effect: 'heal' },
 }
 const creature = (id, { level = 20, elements = ['Sinew'], moves = ['bite'], tier = 'C', respect = 60, speed = 1, temperament = 'cunning' } = {}) => {
@@ -74,7 +84,7 @@ check(reEv[0].target === 'w1' && reEv[1].target === 'w2', 'a move whose foe is a
 // Respect and taming: the tamer bites it below half health, Holds until its Respect tops out, bites again if it's still
 // too healthy, and swaps in a fresh creature when the first is worn. It tries once the odds pass 80%.
 const tameRun = (stance, seed) => {
-  const f = startFight({ seed, players: [{ id: 'p', side: 'A', stance, freeSlot: true, six: [creature('a', { level: 29 }), creature('b', { level: 29 })], out: ['a'] }], wild: [creature('w', { temperament: 'fierce' })] })
+  const f = startFight({ seed, players: [{ id: 'p', side: 'A', stance, freeSlot: true, six: [creature('a', { level: 27 }), creature('b', { level: 27 })], out: ['a'] }], wild: [creature('w', { temperament: 'fierce' })] })
   for (let r = 0; r < 30 && !f.over; r++) {
     const w = f.creatures.get('w')
     const R = f.wildRespect.get('w').get('p')
@@ -93,7 +103,7 @@ const ruthless = Array.from({ length: 40 }, (_, i) => tameRun('ruthless', 100 + 
 const tries = nobles.map((f) => f.log.find((e) => e.type === 'tamed' || e.type === 'tame-failed'))
 const tamedN = tries.filter((e) => e && e.type === 'tamed').length
 const odds = tries.reduce((sum, e) => sum + (e ? e.chance : 0), 0)
-check(tries.every((e) => e && e.chance > 0.8), 'fighting noble from nine levels up with one to swap in, the tamer always gets better than an 80% try')
+check(tries.every((e) => e && e.chance > 0.8), 'fighting noble from seven levels up with one to swap in, the tamer always gets better than an 80% try')
 check(tamedN >= 32 && tamedN < 40, 'and usually tames it, though not every time', `${tamedN} of 40, odds ${odds.toFixed(1)}`)
 const aside = solo(12, [creature('a')], [creature('w')])
 const asideEv = resolveRound(aside, new Map([['p', { tame: 'w', actions: { a: bite('w') } }]]))
@@ -160,6 +170,53 @@ const lr = length('ruthless')
 const ln = length('noble')
 check(lr >= 4 && lr <= 7, 'a ruthless level-matched fight lasts about four to six rounds', lr.toFixed(1))
 check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
+
+// Riders: each is resolved once in combat.js and shows in the events.
+{
+  const big = (id, opts = {}) => { const c = creature(id, opts); c.hp = c.maxHp = 5000; return c }
+  const one = (seed, mine, theirs, moves, rounds = 1, aHp = 5000) => {
+    const me = big('a', { elements: ['Wind'], moves: mine, speed: 1.5 })
+    me.hp = aHp
+    const f = solo(seed, [me], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: theirs })])
+    const ev = []
+    for (let r = 0; r < rounds && !f.over; r++) ev.push(...resolveRound(f, order('a', { kind: 'move', move: moves, target: 'w' }, f)))
+    return { f, ev, w: f.creatures.get('w'), a: f.creatures.get('a') }
+  }
+  const dots = (r, st) => r.ev.filter((e) => e.type === 'dot' && e.id === 'w' && e.status === st)
+  const b = one(21, ['scorch'], ['bite'], 'scorch', 3)
+  check(dots(b, 'burn').length === SPAN.burn + 1 && dots(b, 'burn').every((e) => e.damage === Math.round(DOT.burn * b.w.maxHp)), 'burn costs its share of max HP at the end of the round it lands and each of the next two, then wears off', dots(b, 'burn').map((e) => e.damage).join())
+  const v = one(22, ['venom'], ['bite'], 'venom', 4)
+  check(dots(v, 'poison').length === SPAN.poison + 1, 'poison ticks the round it lands and each of the next three', `${dots(v, 'poison').length}`)
+  const tiny = solo(23, [big('a', { elements: ['Wind'], moves: ['scorch'] })], [big('w', { elements: ['Wind'], temperament: 'cautious', moves: ['spores'] })])
+  tiny.creatures.get('w').hp = 2
+  tiny.creatures.get('w').status.burn = 9
+  resolveRound(tiny, order('a', { kind: 'hold' }))
+  check(tiny.creatures.get('w').hp === 1 && tiny.creatures.get('w').out, 'damage over time alone leaves a creature on 1 HP, never spent', `${tiny.creatures.get('w').hp}`)
+  const chilled = one(24, ['frost'], ['bite'], 'frost', 1)
+  check(chilled.w.status.chill >= 2 && SPAN.chill >= 2 && CHILL_X < 1, 'a chilling hit slows its target for two rounds', JSON.stringify(chilled.w.status))
+  const s1 = one(25, ['bite'], ['bite'], 'bite', 1), s2 = one(25, ['crack', 'bite'], ['bite'], 'crack', 2)
+  const hitOn = (r, mv) => r.ev.filter((e) => e.type === 'hit' && e.id === 'a' && e.move === mv).map((e) => e.damage)
+  const sunderPair = [...hitOn(s2, 'crack')]
+  check(s2.w.status.sunder >= 1 && SUNDER_X > 1 && s1.ev.length > 0 && sunderPair.length === 2, 'a sundering hit marks its target to take more', JSON.stringify(s2.w.status))
+  const pr = solo(26, [big('a', { elements: ['Wind'], moves: ['dart'], speed: 0.5 })], [big('w', { elements: ['Wind'], temperament: 'fierce', speed: 3 })])
+  const first = resolveRound(pr, order('a', { kind: 'move', move: 'dart', target: 'w' })).filter((e) => e.type === 'hit')
+  check(first[0].id === 'a', 'a priority move lands before a much faster foe\'s attack', first.map((e) => e.id).join())
+  const dr = one(27, ['leech'], ['bite'], 'leech', 1, 2500)
+  const drained = dr.f.log.find((e) => e.type === 'hit' && e.id === 'a')
+  check(drained && dr.a.hp > 2500 - dr.f.log.filter((e) => e.type === 'hit' && e.id === 'w').reduce((n, e) => n + e.damage, 0), 'a draining hit heals its user by a share of the damage', `${dr.a.hp}/${dr.a.maxHp}`)
+  const rc = one(28, ['lunge'], ['bite'], 'lunge', 1)
+  const dealtRc = rc.f.log.find((e) => e.type === 'hit' && e.id === 'a').damage, takenRc = rc.f.log.filter((e) => e.type === 'hit' && e.id === 'w').reduce((n, e) => n + e.damage, 0)
+  check(rc.a.hp === rc.a.maxHp - takenRc - Math.round(0.25 * dealtRc), 'recoil costs the attacker a share of the damage it dealt', `${rc.a.hp}`)
+  const cr = one(29, ['fury'], ['bite'], 'fury', 1), plainFury = { ...MOVES.fury, crit: 0 }
+  const crit = cr.f.log.find((e) => e.type === 'hit' && e.id === 'a')
+  check(crit.crit === true && crit.damage >= Math.round(damage(cr.a, cr.w, plainFury, { roll: 0.85 }) * CRIT_X) - 1, 'a sure crit hits 1.5x and is flagged for the client', `${crit.damage}`)
+  const fl = one(30, ['flurry'], ['bite'], 'flurry', 1)
+  check(fl.f.log.filter((e) => e.type === 'hit' && e.id === 'a').length === 3, 'a multi-hit move lands each of its hits')
+  const ms = one(31, ['wild'], ['bite'], 'wild', 1)
+  check(ms.f.log.some((e) => e.type === 'miss' && e.id === 'a') && !ms.f.log.some((e) => e.type === 'hit' && e.id === 'a'), 'a move that fails its accuracy roll misses and does no damage')
+  const again = one(21, ['scorch'], ['bite'], 'scorch', 3)
+  check(JSON.stringify(again.f.log) === JSON.stringify(b.f.log), 'a fight with riders resolves identically from the same seed and picks')
+}
 
 console.log(failures ? `\n${failures} FAIL` : '\nall ok')
 process.exit(failures ? 1 : 0)

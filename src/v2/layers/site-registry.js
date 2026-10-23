@@ -7,6 +7,7 @@ export const SITE_KINDS = {
   labyrinth: { joins: 'trail' },
   wreck: { joins: null },
   settlement: { joins: null },
+  hermitage: { joins: 'trail' },
 }
 
 export class SiteRegistry {

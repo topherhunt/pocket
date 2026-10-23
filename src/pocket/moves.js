@@ -1,6 +1,7 @@
 // The move catalogue, design/pocket/systems/combat.md (Moves): every move a creature's kit is drawn from, as data.
-// Each element has four attacks (basic, strike, heavy, spread) and each battle effect a flavour per element, so a kit
-// reads as its creature's. scripts/gen-pocket-stats.mjs picks the four per form (stats-data.js).
+// Each element has four attacks (basic, strike, heavy, spread) and a flavour of each battle effect, and each element
+// plays its own way (ELEMENT_STYLE). Riders are plain fields that combat.js resolves once each: acc, crit, prio, hits,
+// drain, recoil, inflict, amount, cure. scripts/gen-pocket-stats.mjs picks the four per form (stats-data.js).
 
 import { BASIC } from './combat.js'
 import { ELEMENTS } from './elements.js'
@@ -15,6 +16,19 @@ const ATTACKS = {
   Venom: ['sting', 'toxin', 'blight', 'miasma'],
   Gloom: ['shade', 'dread', 'eclipse', 'pall'],
   Sinew: ['bite', 'gore', 'maul', 'rampage'],
+}
+
+// What makes each element's attacks its own, as overrides of the slot's default shape. `inflict` is { status, chance }.
+const ELEMENT_STYLE = {
+  Fire: { strike: { power: 76, cost: 22, inflict: { status: 'burn', chance: 0.35 } }, heavy: { power: 115, cost: 32, inflict: { status: 'burn', chance: 0.6 } }, spread: { inflict: { status: 'burn', chance: 0.25 } } },
+  Water: { strike: { power: 66, cost: 14 }, heavy: { power: 105, cost: 26 }, spread: { cost: 14 } },
+  Flora: { strike: { power: 64, drain: 0.35 }, heavy: { power: 95, drain: 0.3 }, spread: { power: 50, inflict: { status: 'blind', chance: 0.3 } } },
+  Stone: { strike: { power: 82, cost: 24, acc: 0.9 }, heavy: { power: 120, cost: 34, acc: 0.85, inflict: { status: 'sunder', chance: 0.8 } }, spread: { power: 60, cost: 24, acc: 0.9, inflict: { status: 'sunder', chance: 0.3 } } },
+  Wind: { strike: { power: 55, cost: 16, prio: true }, heavy: { power: 92, cost: 28, slow: false, acc: 0.85 }, spread: { power: 50, cost: 18, crit: 0.15 } },
+  Frost: { strike: { power: 68, inflict: { status: 'chill', chance: 0.4 } }, heavy: { power: 105, cost: 30, inflict: { status: 'chill', chance: 0.7 } }, spread: { power: 52, inflict: { status: 'chill', chance: 0.25 } } },
+  Venom: { strike: { power: 60, cost: 18, inflict: { status: 'poison', chance: 0.6 } }, heavy: { power: 95, cost: 28, inflict: { status: 'poison', chance: 1 } }, spread: { power: 48, inflict: { status: 'poison', chance: 0.4 } } },
+  Gloom: { strike: { power: 78, acc: 0.9, crit: 0.2 }, heavy: { power: 118, cost: 32, acc: 0.9, crit: 0.2 }, spread: { inflict: { status: 'blind', chance: 0.3 } } },
+  Sinew: { strike: { power: 72, recoil: 0.12 }, heavy: { power: 112, crit: 0.15 }, spread: { power: 58, cost: 22, recoil: 0.12 } },
 }
 
 // Effect moves by element, in ELEMENTS order.
@@ -37,21 +51,95 @@ const EFFECT_SHAPE = {
   fear: { power: 20, cost: 10, target: 'foe' },
 }
 
+// Per-element variations of an effect move, keyed `effect:Element`. `amount` is the heal fraction of max HP or the
+// damage multiplier a shield leaves; `cure` clears the target's burn, poison, chill, sunder and blind.
+const EFFECT_STYLE = {
+  'blind:Wind': { cost: 8 },
+  'blind:Gloom': { cost: 12, inflict: { status: 'sunder', chance: 1 } },
+  'mark:Venom': { inflict: { status: 'poison', chance: 0.5 } },
+  'mark:Wind': { cost: 8 },
+  'root:Fire': { power: 30, inflict: { status: 'burn', chance: 1 } },
+  'root:Frost': { inflict: { status: 'chill', chance: 1 } },
+  'root:Flora': { cost: 12 },
+  'root:Venom': { inflict: { status: 'poison', chance: 0.5 } },
+  'shield:Stone': { cost: 20, amount: 0.4 },
+  'shield:Wind': { cost: 10, amount: 0.6 },
+  'shield:Fire': { cost: 10, amount: 0.6 },
+  'shield:Sinew': { cost: 10, amount: 0.6 },
+  'shield:Frost': { amount: 0.45 },
+  'heal:Fire': { cost: 10, amount: 0.2 },
+  'heal:Water': { amount: 0.3, cure: true },
+  'heal:Flora': { amount: 0.3 },
+  'heal:Stone': { cost: 20, amount: 0.3 },
+  'heal:Wind': { cost: 10, amount: 0.2 },
+  'heal:Venom': { cure: true },
+  'heal:Gloom': { cost: 25, amount: 0.35 },
+  'heal:Sinew': { cost: 10, amount: 0.2 },
+  'fear:Fire': { inflict: { status: 'burn', chance: 0.5 } },
+  'fear:Gloom': { power: 25 },
+  'fear:Stone': { power: 25 },
+}
+
+// Moves a form carries in place of a slot move (scripts/gen-pocket-stats.mjs SIGNATURE): each is a slot's idea
+// pushed to an extreme.
+const SIGNATURES = [
+  { name: 'hot coals', element: 'Fire', power: 55, cost: 20, target: 'foe', inflict: { status: 'burn', chance: 1 } },
+  { name: 'tidal crash', element: 'Water', power: 125, cost: 36, target: 'foe', slow: true, acc: 0.85 },
+  { name: 'spore burst', element: 'Flora', power: 45, cost: 20, target: 'foes', inflict: { status: 'poison', chance: 0.5 } },
+  { name: 'shatter', element: 'Stone', power: 70, cost: 20, target: 'foe', inflict: { status: 'sunder', chance: 1 } },
+  { name: 'flurry', element: 'Wind', power: 28, cost: 20, target: 'foe', hits: 3, acc: 0.9 },
+  { name: 'frostbite', element: 'Frost', power: 60, cost: 16, target: 'foe', inflict: { status: 'chill', chance: 1 } },
+  { name: 'bog mire', element: 'Venom', power: 50, cost: 15, target: 'foe', inflict: { status: 'root', chance: 0.6 } },
+  { name: 'siphon', element: 'Gloom', power: 55, cost: 20, target: 'foe', drain: 0.5 },
+  { name: 'pounce', element: 'Sinew', power: 60, cost: 16, target: 'foe', prio: true, crit: 0.3 },
+  { name: 'rend', element: 'Sinew', power: 45, cost: 24, target: 'foe', hits: 2, recoil: 0.1 },
+  { name: 'bulwark', element: 'Stone', power: 0, cost: 25, target: 'self', effect: 'shield', amount: 0.3 },
+  { name: 'overgrow', element: 'Flora', power: 0, cost: 30, target: 'self', effect: 'heal', amount: 0.4 },
+  { name: 'ambush', element: 'Gloom', power: 100, cost: 28, target: 'foe', prio: true, acc: 0.8 },
+  { name: 'smother', element: 'Venom', power: 75, cost: 26, target: 'foe', inflict: { status: 'poison', chance: 1 }, recoil: 0.1 },
+]
+
 const m = (name, element, power, cost, target, extra = {}) => ({ name, element, power, cost, target, ...extra })
 
 export const MOVES = {}
 const add = (mv) => {
   if (MOVES[mv.name]) throw new Error(`moves: ${mv.name} twice`)
-  MOVES[mv.name] = mv
+  MOVES[mv.name] = { ...mv, desc: describe(mv) }
 }
+
+const STATUS_WORDS = { burn: 'burns', poison: 'poisons', chill: 'chills (slows)', sunder: 'sunders (takes 25% more)', blind: 'blinds', root: 'roots' }
+const pct = (x) => `${Math.round(x * 100)}%`
+
+/** A one-line description built from a move's fields, for the wrist menu. */
+function describe(mv) {
+  const out = []
+  if (mv.effect === 'heal') out.push(`heals ${pct(mv.amount || 0.25)}${mv.cure ? ', cures' : ''}`)
+  else if (mv.effect === 'shield') out.push(`next hit does ${pct(mv.amount || 0.5)}`)
+  else if (mv.effect) out.push({ blind: 'next move misses half the time', mark: 'next hit does 1.5x', root: 'cannot swap or flee', fear: 'frightens a foe under 25% HP' }[mv.effect])
+  if (mv.power > 0) out.push(`${mv.hits ? `${mv.hits} x ` : ''}${mv.power} power${mv.target === 'foes' ? ', all foes' : ''}`)
+  if (mv.slow) out.push('slow')
+  if (mv.prio) out.push('first')
+  if (mv.acc) out.push(`${pct(mv.acc)} accuracy`)
+  if (mv.crit) out.push(`${pct(mv.crit)} crit`)
+  if (mv.drain) out.push(`heals ${pct(mv.drain)} of damage`)
+  if (mv.recoil) out.push(`${pct(mv.recoil)} recoil`)
+  if (mv.inflict) out.push(`${mv.inflict.chance < 1 ? `${pct(mv.inflict.chance)} ` : ''}${STATUS_WORDS[mv.inflict.status]}`)
+  return out.join(', ')
+}
+
 ELEMENTS.forEach((el, i) => {
   const [basic, strike, heavy, spread] = ATTACKS[el]
+  const style = ELEMENT_STYLE[el]
   add(m(basic, el, BASIC, 0, 'foe'))
-  add(m(strike, el, 70, 20, 'foe'))
-  add(m(heavy, el, 110, 30, 'foe', { slow: true }))
-  add(m(spread, el, 55, 20, 'foes'))
-  for (const [effect, names] of Object.entries(EFFECTS)) add(m(names[i], el, EFFECT_SHAPE[effect].power, EFFECT_SHAPE[effect].cost, EFFECT_SHAPE[effect].target, { effect }))
+  add(m(strike, el, 70, 20, 'foe', style.strike))
+  add(m(heavy, el, 110, 30, 'foe', { slow: true, ...style.heavy }))
+  add(m(spread, el, 55, 20, 'foes', style.spread))
+  for (const [effect, names] of Object.entries(EFFECTS)) {
+    const s = EFFECT_SHAPE[effect]
+    add(m(names[i], el, s.power, s.cost, s.target, { effect, ...EFFECT_STYLE[`${effect}:${el}`] }))
+  }
 })
+for (const s of SIGNATURES) add(s)
 
 /** The slots a kit is built from: attack slots and battle effects. */
 export const SLOTS = ['basic', 'strike', 'heavy', 'spread', ...Object.keys(EFFECTS)]

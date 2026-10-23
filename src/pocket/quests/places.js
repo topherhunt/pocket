@@ -192,10 +192,25 @@ function chooseHermit(st, id) {
   }
 }
 
+const RECLUSE_SAYS = [
+  'An old hermit looks up from his woodpile. "Roads are for people in a hurry. I have the one path, and it suits me."',
+  'A hermit in a patched coat nods you to the bench by his door. "Sit. Nobody walks out this far by mistake."',
+  'The hermit lets his kettle go off the boil to look at you. "You are a long way from the road. Good. Ask, then."',
+  'A hermit leans in his doorway, whittling. "I came for the quiet. You may as well have some of it, and some advice."',
+]
+
+// A lone hermit at the end of a side path: no errand, only what he has learned (tips.js, `hermit` knows), a greeting by his hut.
+function openRecluse(spk) {
+  let h = 7
+  for (const ch of spk.id) h = (h * 31 + ch.charCodeAt(0)) % 9973
+  return reply(RECLUSE_SAYS[h % RECLUSE_SAYS.length])
+}
+
 /** What speaker `spk` (`{ id, kind, people, name }`) says when hailed, at state `st` (`{ main, standing, held, flags, tier(people) }`). */
 export function open(spk, st) {
   if (spk.kind === 'survivor') return openSurvivor(st)
   if (spk.kind === 'diary') return openDiary()
+  if (spk.kind === 'recluse') return openRecluse(spk)
   return spk.kind === 'hermit' ? openHermit(st) : openPeople(spk, st)
 }
 
@@ -203,5 +218,6 @@ export function open(spk, st) {
 export function choose(spk, st, id) {
   if (spk.kind === 'survivor') return chooseSurvivor(st, id)
   if (spk.kind === 'diary') return chooseDiary(id)
+  if (spk.kind === 'recluse') throw new Error(`places: a recluse has no option ${id}`)
   return spk.kind === 'hermit' ? chooseHermit(st, id) : choosePeople(spk, st, id)
 }

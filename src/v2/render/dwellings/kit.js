@@ -38,6 +38,8 @@ export const MAT = {
   dirt: mat(LAYER.DIRT, [0.7, 0.6, 0.48]),
   glow: mat(0, [1, 1, 1]),
 }
+// The tallest rise of a stair's tread: under WALK.reach (1.2 m), comfortable for a person.
+const RISE = 0.42
 export const FLOWERS = [[1.45, 0.45, 0.5], [1.4, 1.1, 0.4], [0.9, 0.6, 1.4], [1.4, 0.8, 0.95], [1.4, 1.35, 1.2]]
 const flower = (k) => mat(LAYER.PLASTER, FLOWERS[k % FLOWERS.length])
 
@@ -84,10 +86,49 @@ export class Build {
 
   box(F, h, mt, opts = {}) { block(this.m, this.rng, F, h, mt, opts) }
 
-  /** A solid box the walker meets, on the frame's footprint (half extents hx, hz along its x, z), from y0 to y1. `s` is the negated sine: Settlements.columnAt tests along x as dx * c - dz * s. */
-  stone(F, hx, hz, y0, y1) {
+  /** A solid box the walker meets (`tag` names a part for the gates), on the frame's footprint (half extents hx, hz along its x, z), from y0 to y1. `s` is the negated sine: Settlements.columnAt tests along x as dx * c - dz * s. */
+  stone(F, hx, hz, y0, y1, tag = null) {
     const o = F.o, yaw = Math.atan2(F.ax[2], F.ax[0])
-    this.stones.push({ x: this.site.x + o[0], z: this.site.z + o[2], hx, hz, c: Math.cos(yaw), s: -Math.sin(yaw), y0: this.site.y + y0, y1: this.site.y + y1 })
+    this.stones.push({ x: this.site.x + o[0], z: this.site.z + o[2], hx, hz, r: 0, c: Math.cos(yaw), s: -Math.sin(yaw), y0: this.site.y + y0, y1: this.site.y + y1, tag })
+  }
+
+  /** A solid disc the walker meets (a terrace she stands on): radius r about (lx, lz), from y0 to y1. */
+  disc(lx, lz, r, y0, y1) {
+    this.stones.push({ x: this.site.x + lx, z: this.site.z + lz, hx: r, hz: r, r, c: 1, s: 0, y0: this.site.y + y0, y1: this.site.y + y1, tag: 'terrace' })
+  }
+
+  /** The bearing about the origin at which the ground at radius `rc` is lowest while still a slope a person walks up (under 30 degrees along 2 m of the radius and of the arc): where a stair up a drum's wall has the most to climb. */
+  footBearing(rc) {
+    let best = null, low = Infinity
+    for (let k = 0; k < 72; k++) {
+      const a = (k / 72) * TAU, c = Math.cos(a), s = Math.sin(a)
+      const g = this.gy(c * rc, s * rc)
+      const rad = Math.abs(this.gy(c * (rc + 2), s * (rc + 2)) - g) / 2, arc = Math.abs(this.gy(c * rc - s * 2, s * rc + c * 2) - g) / 2
+      if (g < low && Math.max(rad, arc) < 0.58) { low = g; best = a }
+    }
+    if (best === null) throw new Error(`Build.footBearing: no walkable ground at radius ${rc} about ${this.site.id}`)
+    return best
+  }
+
+  /** A stair winding round a drum from the ground at bearing `a0` up to `top`, treads `w` wide about radius `rc` and `run` long, each risen at most RISE m and turning the way the ground falls. A plank tread (`thick`) hangs `thick` m under its top; without it the tread is a block down to the ground. Every tread is a walker box tagged 'stair'; a disc is tagged 'terrace'. Returns `[{ lx, lz, a, y1 }]` per tread. */
+  stair(rc, a0, top, { w, run, mt, thick = null }) {
+    const at = (a, r = rc) => this.gy(Math.cos(a) * r, Math.sin(a) * r)
+    const g0 = Math.min(at(a0), top - 0.4)
+    const n = Math.max(3, Math.ceil((top - g0) / RISE))
+    const dir = at(a0 + 0.3) <= at(a0 - 0.3) ? 1 : -1
+    const treads = []
+    for (let k = 0; k < n; k++) {
+      const a = a0 + (dir * run * (k + 0.5)) / rc
+      const lx = Math.cos(a) * rc, lz = Math.sin(a) * rc
+      const y1 = g0 + ((top - g0) * (k + 1)) / n
+      const y0 = thick === null ? Math.min(at(a), at(a, rc - w / 2), at(a, rc + w / 2)) - 0.3 : y1 - thick - 0.2
+      const F = this.frame(lx, (y0 + y1) / 2, lz, a + Math.PI / 2)
+      this.box(F, [run / 2 + 0.04, (y1 - y0) / 2, w / 2], mt, { sides: 4, bevel: 0.03, crook: 0.01 })
+      this.stone(F, run / 2 + 0.04, w / 2, y0, y1, 'stair')
+      if (k % 3 === 1) this.foot(lx, lz, 1.9)
+      treads.push({ lx, lz, a, y1 })
+    }
+    return treads
   }
 
   /** An enterable door on frame F's x = d plane (its outward normal the frame's +x, its foot at F's y): `kind` is the interior's name, `variant` picks its roll, `w` x `h` the leaf, `size` the exterior's footprint numbers the room follows. World metres once `result` has run. */

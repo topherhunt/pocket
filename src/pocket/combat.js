@@ -18,6 +18,14 @@ export const MARK_X = 1.5
 export const SHIELD_X = 0.5
 export const HEAL = 0.25 // of max HP
 export const FEAR_BELOW = 0.25
+export const WEARY = 0.75 // each heal a creature has already cast in the fight is this much of the last one, so heal-and-shield stalls wind down
+export const CRIT_X = 1.5
+export const SUNDER_X = 1.25 // damage a sundered creature takes
+export const CHILL_X = 0.7 // speed of a chilled creature
+export const DOT = { burn: 0.06, poison: 0.05 } // max-HP share lost at the end of each round it lasts; never spends a creature
+// A status set in round r lasts through round r + span (a dot ticks at the end of each of them).
+export const SPAN = { blind: 1, mark: 1, root: 1, shield: 1, chill: 2, sunder: 2, burn: 2, poison: 3 }
+const CURABLE = ['burn', 'poison', 'chill', 'sunder', 'blind']
 export const NEAR_BEST = 0.1
 export const TEMPERAMENT_FLEE = { cautious: 1.2, cunning: 0.7, fierce: 0.3 }
 export const TRUST_STAYS = 1 // a foe at full Respect for a player has this much less urge to flee, and this much more to Hold (combat.md, Wild AI)
@@ -30,7 +38,7 @@ export const PLAYER_SPREAD = 0.2
 export const BASIC = 40
 const MEAN_ROLL = (ROLL[0] + ROLL[1]) / 2
 export const HP_PER_STAT = 3
-export const LEVEL_BASE = 6 // a level-1 creature has this many stat units to a level-L one's LEVEL_BASE + L: early levels bite
+export const LEVEL_BASE = 1.5 // stats at level L are (LEVEL_BASE + L) units: early levels bite
 export const K = HP_PER_STAT / 6 / (BASIC * MEAN_ROLL)
 
 /** The level curve: every stat grows with level, scaled by the form's profile (stats.js holds the roster's). */
@@ -148,9 +156,11 @@ function targetsFor(fight, c, move) {
 function expected(fight, c, f, move) {
   const spread = move.target === 'foes' ? SPREAD : 1
   const mark = f.status.mark ? MARK_X : 1
-  const shield = f.status.shield ? SHIELD_X : 1
+  const shield = f.status.shield ? f.shieldX : 1
+  const sunder = f.status.sunder ? SUNDER_X : 1
   const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
-  return damage(c, f, move, { stance, spread, roll: MEAN_ROLL }) * mark * shield * (c.status.blind ? 1 - BLIND_MISS : 1)
+  const hit = damage(c, f, move, { stance, spread, roll: MEAN_ROLL }) * (1 + (move.crit || 0) * (CRIT_X - 1))
+  return hit * (move.hits || 1) * (move.acc || 1) * mark * shield * sunder * (c.status.blind ? 1 - BLIND_MISS : 1)
 }
 
 // The most damage `f` could do to `c`'s side next round: what makes a target worth hurting, or worth blinding.
@@ -180,8 +190,8 @@ export function score(fight, c) {
         const t = fight.creatures.get(target)
         if (t.side !== c.side) v = hitValue(fight, c, t, move, threats.get(t.id))
         // HP back as a share of what it has, as a hit's worth is HP taken as a share of what the foe has.
-        else if (move.effect === 'heal') v = Math.min(1, Math.min(HEAL * t.maxHp, t.maxHp - t.hp) / t.hp) * (0.5 + worstThreat)
-        else if (move.effect === 'shield') v = t.status.shield ? 0 : SHIELD_X * worstThreat
+        else if (move.effect === 'heal') v = Math.min(1, Math.min(healAmount(t, move) * t.maxHp, t.maxHp - t.hp) / t.hp) * (0.5 + worstThreat) + (move.cure ? 0.1 * CURABLE.filter((k) => t.status[k]).length : 0)
+        else if (move.effect === 'shield') v = t.status.shield ? 0 : (1 - (move.amount || SHIELD_X)) * worstThreat
       }
       out.push({ action: { kind: 'move', move: move.name, target }, score: v - cost })
     }
@@ -201,12 +211,36 @@ function hitValue(fight, c, f, move, threatOf) {
   if (move.power > 0) {
     const e = expected(fight, c, f, move)
     v += Math.min(1, e / f.hp) + (e >= f.hp ? 0.5 : 0)
+    if (move.prio && e >= f.hp) v += 0.4
+    if (move.drain) v += move.drain * Math.min(e, f.hp) / c.maxHp * Math.min(1, 1 - c.hp / c.maxHp + 0.2)
+    if (move.recoil) v -= move.recoil * Math.min(e, f.hp) / c.hp
   }
-  if (move.effect === 'blind' && !f.status.blind) v += BLIND_MISS * threatOf
-  if (move.effect === 'mark' && !f.status.mark) v += 0.2
-  if (move.effect === 'root' && !f.status.root) v += f.side === 'wild' || fight.kind === 'challenge' ? 0.1 : 0.3
+  if (move.inflict && !f.status[move.inflict.status]) v += move.inflict.chance * inflictValue(move.inflict.status, f, threatOf)
+  if (move.effect === 'blind' && !f.status.blind) v += BLIND_MISS * threatOf * (SPAN.blind + 1)
+  if (move.effect === 'mark' && !f.status.mark) v += (MARK_X - 1) * bestShare(fight, c, f) * 0.6
+  if (move.effect === 'root' && !f.status.root) v += f.side === 'wild' || fight.kind === 'challenge' ? 0.2 : 0.4
   if (move.effect === 'fear' && f.hp - (move.power > 0 ? expected(fight, c, f, move) : 0) < FEAR_BELOW * f.maxHp) v += 0.5 + threatOf
   return v * (0.5 + threatOf)
+}
+
+// The fraction of max HP `move` heals `t` for now.
+const healAmount = (t, move) => (move.amount || HEAL) * WEARY ** (t.heals || 0)
+
+// The share of `f`'s HP that `c`'s hardest affordable hit takes.
+function bestShare(fight, c, f) {
+  let best = 0
+  for (const m of legalMoves(c)) if (m.power > 0 && m.target !== 'foes') best = Math.max(best, expected(fight, c, f, m) / f.hp)
+  return Math.min(1, best)
+}
+
+// What landing `status` on `f` is worth, in the units of a hit's share of the foe's HP.
+function inflictValue(status, f, threatOf) {
+  if (status in DOT) return Math.min(1, (DOT[status] * (SPAN[status] + 1) * f.maxHp) / f.hp) * 0.8
+  if (status === 'chill') return 0.12
+  if (status === 'sunder') return 0.2
+  if (status === 'blind') return BLIND_MISS * threatOf * (SPAN.blind + 1)
+  if (status === 'root') return f.side === 'wild' ? 0.2 : 0.4
+  throw new Error(`inflictValue: ${status}`)
 }
 
 /** What the scorer plays: the best pick, or one within NEAR_BEST of it on the seeded roll. */
@@ -269,7 +303,7 @@ export function resolveRound(fight, picks) {
     acts.push({ c, a, phase: a.kind === 'flee' ? 4 : phaseOf(c, a) })
   }
   for (const x of acts) x.tie = draw(fight)
-  acts.sort((x, y) => x.phase - y.phase || y.c.speed - x.c.speed || x.tie - y.tie)
+  acts.sort((x, y) => x.phase - y.phase || speedOf(y.c) - speedOf(x.c) || x.tie - y.tie)
 
   for (const p of players) if (fight.kind === 'wild' && !p.flee) {
     for (const w of standing(fight, 'wild')) bump(fight, w.id, p.id, p.stance === 'noble' ? WILD.noble : WILD.ruthless)
@@ -299,12 +333,23 @@ export function resolveRound(fight, picks) {
     p.fled = true
     say({ type: 'player-fled', player: p.id })
   }
-  for (const c of fight.creatures.values()) for (const k of Object.keys(c.status)) if (c.status[k] < fight.round) delete c.status[k]
+  for (const c of fight.creatures.values()) if (c.out) for (const [k, share] of Object.entries(DOT)) if (c.status[k] >= fight.round && c.hp > 1) {
+    const d = Math.min(c.hp - 1, Math.max(1, Math.round(share * c.maxHp)))
+    c.hp -= d
+    say({ type: 'dot', id: c.id, status: k, damage: d })
+  }
+  for (const c of fight.creatures.values()) for (const k of Object.keys(c.status)) if (c.status[k] <= fight.round) delete c.status[k]
   end(fight, say)
   return events
 }
 
-const phaseOf = (c, a) => (a.kind === 'move' && c.moves.find((m) => m.name === a.move).slow ? 2 : 1)
+const speedOf = (c) => c.speed * (c.status.chill || c.status.root ? CHILL_X : 1)
+// Priority moves go before the round's other moves, slow ones after.
+const phaseOf = (c, a) => {
+  if (a.kind !== 'move') return 1
+  const m = c.moves.find((x) => x.name === a.move)
+  return m.prio ? 0.5 : m.slow ? 2 : 1
+}
 
 function bump(fight, wildId, playerId, by) {
   const r = fight.wildRespect.get(wildId)
@@ -351,10 +396,7 @@ function act(fight, c, a, say) {
   if (!move) throw new Error(`act: ${c.id} has no move ${a.move}`)
   if (move.cost > c.stamina) throw new Error(`act: ${c.id} can't afford ${move.name}`)
   c.stamina -= move.cost
-  if (c.status.blind) {
-    delete c.status.blind
-    if (draw(fight) < BLIND_MISS) return say({ type: 'miss', id: c.id, move: move.name })
-  }
+  if (c.status.blind && draw(fight) < BLIND_MISS) return say({ type: 'miss', id: c.id, move: move.name })
   let targets
   if (move.target === 'self') targets = [c]
   else if (move.target === 'foes') targets = foesOf(fight, c)
@@ -373,20 +415,42 @@ function act(fight, c, a, say) {
   }
   if (targets.length === 0) return say({ type: 'fizzle', id: c.id, move: move.name })
   for (const t of targets) {
-    if (move.power > 0 && t.side !== c.side) {
+    const foe = t.side !== c.side
+    if (foe && move.acc && draw(fight) >= move.acc) { say({ type: 'miss', id: c.id, move: move.name }); continue }
+    let dealt = 0
+    if (move.power > 0 && foe) {
       const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
-      const roll = ROLL[0] + draw(fight) * (ROLL[1] - ROLL[0])
-      let d = damage(c, t, move, { stance, spread: move.target === 'foes' ? SPREAD : 1, roll })
-      if (t.status.mark) { d = Math.round(d * MARK_X); delete t.status.mark }
-      if (t.status.shield) { d = Math.max(1, Math.round(d * SHIELD_X)); delete t.status.shield }
-      if (t.ward && t.ward.element === move.element && t.ward.until >= fight.round) d = Math.max(1, Math.round(d * t.ward.x))
-      t.hp = Math.max(0, t.hp - d)
-      say({ type: 'hit', id: c.id, move: move.name, target: t.id, damage: d, x: matchup(move.element, t.elements) })
+      for (let h = 0; h < (move.hits || 1) && t.hp > 0; h++) {
+        const roll = ROLL[0] + draw(fight) * (ROLL[1] - ROLL[0])
+        const crit = move.crit ? draw(fight) < move.crit : false
+        let d = damage(c, t, move, { stance, spread: move.target === 'foes' ? SPREAD : 1, roll })
+        if (crit) d = Math.round(d * CRIT_X)
+        if (t.status.mark) d = Math.round(d * MARK_X)
+        if (t.status.shield) d = Math.max(1, Math.round(d * t.shieldX))
+        if (t.status.sunder) d = Math.round(d * SUNDER_X)
+        if (t.ward && t.ward.element === move.element && t.ward.until >= fight.round) d = Math.max(1, Math.round(d * t.ward.x))
+        d = Math.min(d, t.hp)
+        t.hp -= d
+        dealt += d
+        say({ type: 'hit', id: c.id, move: move.name, target: t.id, damage: d, x: matchup(move.element, t.elements), crit })
+      }
+      if (move.drain) c.hp = Math.min(c.maxHp, c.hp + Math.round(move.drain * dealt))
+      if (move.recoil) c.hp = Math.max(1, c.hp - Math.round(move.recoil * dealt))
     }
-    if (move.effect === 'heal') t.hp = Math.min(t.maxHp, t.hp + Math.round(HEAL * t.maxHp))
+    if (move.effect === 'heal') {
+      t.hp = Math.min(t.maxHp, t.hp + Math.round(healAmount(t, move) * t.maxHp))
+      t.heals = (t.heals || 0) + 1
+    }
     else if (move.effect === 'fear') { if (t.hp > 0 && t.hp < FEAR_BELOW * t.maxHp) leave(fight, t, 'feared', say) }
-    else if (move.effect) t.status[move.effect] = fight.round + 1
+    else if (move.effect === 'shield') { t.status.shield = fight.round + SPAN.shield; t.shieldX = move.amount || SHIELD_X }
+    else if (move.effect) t.status[move.effect] = fight.round + SPAN[move.effect]
+    if (move.cure) for (const k of CURABLE) delete t.status[k]
     if (move.effect) say({ type: 'effect', id: c.id, move: move.name, effect: move.effect, target: t.id })
+    const inf = move.inflict
+    if (inf && foe && t.hp > 0 && t.out && (inf.chance >= 1 || draw(fight) < inf.chance)) {
+      t.status[inf.status] = fight.round + SPAN[inf.status]
+      say({ type: 'status', id: c.id, move: move.name, target: t.id, status: inf.status })
+    }
     if (t.hp === 0 && t.out) leave(fight, t, 'spent', say)
   }
 }

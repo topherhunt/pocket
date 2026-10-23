@@ -50,7 +50,7 @@ export function menu(fight, pid) {
     stance: p.stance,
     creatures: out.map((c) => ({
       id: c.id,
-      moves: c.moves.map((m) => ({ name: m.name, element: m.element, cost: m.cost, legal: m.cost <= c.stamina, target: m.target })),
+      moves: c.moves.map((m) => ({ name: m.name, element: m.element, cost: m.cost, legal: m.cost <= c.stamina, target: m.target, desc: m.desc })),
       swap: c.status.root ? [] : bench,
       stamina: c.stamina,
     })),

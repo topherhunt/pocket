@@ -286,6 +286,8 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
 
 - [ ] Foot IK for a seated leafkin. A villager on a stool is placed by its butt: the stool is cut so its top lands a metre-tall leafkin's seat height (`SEAT_M` 0.19) over the ground its feet will stand on, and the body hangs from that, so the contact with the wood is exact by construction. What the cut cannot absorb is the sitter's own size roll (0.85-1.15): a big one's feet ride up to 4.4 cm off the ground, a small one's sink. The fix is the same two-bone solve as the row above, but only from the knee down and only against the ground under the foot, with the pelvis left where the seat puts it -- the opposite of `puppet.js`'s `FootIK`, which drops the root onto the ground and would pull a seated body off its stool (which is why the sit clips are kept out of `PLANTED`). See `design/30-leafkin.md` §30 stools.
 
+- [ ] Compress the wild-creature colour atlas (KTX2 with Basis Universal, transcoded to ASTC on Quest). `public/creatures/roster/atlas.webp` decodes to uncompressed RGBA8: at 256 px tiles it is 4096x2560, ~56 MB of GPU memory with mips (~14 MB at 128 px). ASTC 4x4 is 1 byte/pixel, so the 256 px atlas would cost about what the 128 px one did uncompressed. Wants a measured look at: banding/blockiness on the toon creatures' flat colour edges, KTX2Loader + Basis transcoder payload and init time on Quest, download size versus WebP, and whether the same path should serve the peoples `*.vary.webp` atlases. Nothing in `src/` uses compressed textures yet.
+
 - \[ \]
 
 - [ ] Fog

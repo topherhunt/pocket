@@ -5,7 +5,7 @@
 
 import { spawn } from 'node:child_process'
 
-import { menu } from '../src/pocket/field.js'
+import { menu, stage } from '../src/pocket/field.js'
 import { PER_SIDE, ROUND_S } from '../src/pocket/netplay.js'
 import { Netplay } from '../src/net.js'
 import { FightNet } from '../src/v2/fight/net.js'
@@ -132,6 +132,12 @@ try {
     check(JSON.stringify(sc) === JSON.stringify(sb), 'the scene is the same for every client')
     check(sc.standing.find((w) => w.id === '5,6,1,0').x === 0 && sc.standing.find((w) => w.id === '5,6,1,2').x === 4, 'the foes stand where the fight began')
     check(sc.players.every((c) => c.hp > 0 && c.hp <= c.maxHp) && sc.players.length >= 2, 'the players\' creatures are drawn with their current HP')
+    // The face-off a client draws is stage() over the fight's own start point and lineup, so every client puts every player's creatures on the same spots, none on another's.
+    const lay = (sf) => { const sn = sf.scene(); return stage(sf.at, sn.standing, sn.players.map((c) => c.id)) }
+    const la = lay(A.sf), lb = lay(B.sf)
+    const spots = sc.players.map((c) => la.get(c.id))
+    check(JSON.stringify([...la]) === JSON.stringify([...lb]), 'every client stages the creatures on the same spots')
+    check(spots.every((p, i) => spots.every((q, j) => i === j || Math.hypot(p.x - q.x, p.z - q.z) > 0.5)), 'no two of the players\' creatures share a spot')
   }
 
   // --- a pick the rules refuse does not stop anyone's fight ----------------------------------------------------------------

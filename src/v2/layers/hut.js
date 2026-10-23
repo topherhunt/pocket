@@ -1,4 +1,4 @@
-// The abandoned trainer's hut by the opening cove (design/pocket/quests/opening.md, peoples/dwellings.md): where the survivor rests and she heals between fights. Sited from the cove, laid out in local metres, placed in world ones. Three-free.
+// The abandoned hermit's hut by the opening cove (design/pocket/quests/opening.md, peoples/dwellings.md): where the survivor rests and she heals between fights. Sited from the cove, laid out in local metres, placed in world ones. Three-free.
 
 import { WORLD_HALF } from '../config.js'
 
@@ -50,9 +50,10 @@ export function siteHut({ seed, spawn, surface, wetAt, sites }) {
   return { id: 'hut', people: 'hut', biome: 'forest', x, y, z, r: HUT.r, yaw: Math.atan2(spawn.z - z, spawn.x - x), floor: high + PLAN.step, seed: Math.floor(hash(seed, x, z, 93) * 1e9) }
 }
 
-/** Local (u, v) of each thing inside: four beds along the side walls (pillows toward the back wall), the survivor's chair facing the door, the table with the diary at the back, the lamp. */
+/** Local (u, v) of each thing inside: two beds in the back corners (pillows toward the back wall), the survivor's chair facing the door, the table with the diary at the back, the cold hearth in the left wall (+v), the lamp. */
 export const INSIDE = {
-  beds: [[-1.65, 1.5], [0.35, 1.5], [-1.65, -1.5], [0.35, -1.5]],
+  beds: [[-1.65, 1.5], [-1.65, -1.5]],
+  hearth: [1.3, PLAN.hz],
   bed: { len: 1.9, wid: 0.9, top: 0.45 },
   chair: [-0.9, 0],
   table: [-2.3, 0],

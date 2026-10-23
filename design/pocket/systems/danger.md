@@ -28,7 +28,7 @@ On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, 
 
 ## The starting ring
 
-Within `START_RING.m` (400 m) of the opening cove, every surface group is a level-1 hatchling group, whatever danger says (`spawn.js` `groupAt`; a family without a hatchling is not found there). The starter is a level-2 hatchling (`fight/party.js` `STARTER_LEVEL`), so the first fights are safe XP, and the hut's beds mend between them. Past the ring the gradient above resumes. `check-wild-creatures` holds the ring; `check-fight` and `check-pocket-play` hold that a level-2 starter beats it more often than not.
+Within `START_RING.m` (400 m) of the opening cove, every surface group is a lone level-1 hatchling (`START_RING.pack` 1), whatever danger says (`spawn.js` `groupAt`; a family without a hatchling is not found there). The starter is a level-2 hatchling (`fight/party.js` `STARTER_LEVEL`), so the first fights are safe XP, and the hut's beds mend between them. Past the ring the gradient above resumes. `check-wild-creatures` holds the ring; `check-fight` and `check-pocket-play` hold that a level-2 starter beats it 85% of the time, none below 70%.
 
 ## What turns up
 
@@ -54,21 +54,17 @@ Hatchlings never drop below a quarter. Every tier is in by 0.2, the forest's mos
 
 Adopted for now (Topher, 2026-10-21; to revisit): XP stays linear but tells a level-1 apex from a level-1 hatchling.
 
-- **XP by worth:** beating a foe gives `XP.perWorth` (3) × its worth, the mean of its four stats with HP counted in stat units (`worth` in `src/pocket/sim/forest.js`). Stats are linear in level, so worth is too, and it carries the form's profile: a tanky form is worth more than a frail one at the same level. The next level still takes 8 × level.
+- **XP by worth:** beating a foe gives `XP.perWorth` (8) × its worth, the mean of its four stats with HP counted in stat units (`worth` in `src/pocket/sim/forest.js`). Stats are linear in level, so worth is too, and it carries the form's profile: a tanky form is worth more than a frail one at the same level. The next level still takes 8 × level.
 - **A tier term in the stats:** `TIER_STATS` scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.5, so a level-1 apex is half again as strong, and worth half again as much, as a level-1 hatchling. It is a sim placeholder; `statsAt` has no tier term until the creatures stream sets the stat curves.
 
-The sim's party picks each day's ground: the most dangerous place where 60% of what turns up is at least 2 levels under its top creature (`DAY.dareBelow`, `DAY.dareShare` in journey.js). Twenty tamers over 60 days, measured before adoption:
+The sim's party picks each stint's ground: the most dangerous place where 50% of what turns up is at least 1 level under its top creature (`PLAY.dareShare` 0.5, `PLAY.dareBelow` 1 in journey.js; were 0.6 and 2). `XP.perWorth` moved from 3 to 8 when `LEVEL_BASE` fell from 6 to 1.5, which shrank worth. Ten careful players over eight play-hours (1 play-minute = 1 in-world hour):
 
-| Variant | Top level, day 60 | Danger on day 10 / 30 / 60 |
-|---|---|---|
-| 3 per foe level | 13.3 | 0.01 / 0.01 / 0.09 |
-| 6 per foe level | 26.7 | 0.01 / 0.04 / 0.22 |
-| 2 per worth | 25.9 | 0.02 / 0.12 / 0.18 |
-| 3 per worth | 34.3 | 0.02 / 0.14 / 0.27 |
-| 2 per worth, tier stats | 28.0 | 0.02 / 0.14 / 0.17 |
-| 3 per worth, tier stats (adopted) | 35.4 | 0.03 / 0.17 / 0.26 |
+| Hour | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Top level (median) | 11 | 15 | 20 | 23 | 25 | 28 | 33 | 37 |
+| Mean danger fought | 0.06 | 0.08 | 0.16 | 0.18 | 0.21 | 0.23 | 0.30 | 0.34 |
 
-Worth's floor of 10 + level makes the first days count, so the party leaves the starting roads by day 30. The adopted rule over 120 days reaches top level 68.2 and danger 0.69, the snow's edge: steady, with no late rush. Every variant kept all 20 parties going.
+The first evolution comes at about hour 6, since most forms evolve at level 36 (`evolveLevel`). Blackouts run 0.1-0.2 a careful run; reckless play sits at danger 0.5 and level 13 after 8 hours. Raising `perWorth` to 14 reaches danger 0.32 at hour 4 but blacks out 0.5 a run. [playtest-sim.md](playtest-sim.md) holds the full journeys.
 
 ## Open questions
 

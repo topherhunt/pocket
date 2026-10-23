@@ -41,6 +41,12 @@ for (const s of plan.settlements) {
   const k = `${s.people}-${s.biome}`
   if (!seen.has(k)) { seen.add(k); add(`settlement-${k}`, 'ground', Math.round(s.x), Math.round(s.z)) }
 }
+// A lone hermit hut, and the fork where its path leaves the road.
+plan.hermitages.sites.slice(0, 2).forEach((h, i) => {
+  add(`hermitage-${i}`, 'ground', Math.round(h.x), Math.round(h.z))
+  const fork = plan.hermitages.records.find((r) => r.id === `hermitage${i}`).pts.at(-1)
+  add(`hermitage-fork-${i}`, 'ground', Math.round(fork[0]), Math.round(fork[2]))
+})
 plan.labyrinthPlan.sites.slice(0, 2).forEach((l, i) => add(`labyrinth-${i}`, 'ground', Math.round(l.cx), Math.round(l.cz)))
 add('corruption', 'corruption', 0, 0)
 add('cave-0', 'cave', 0, 0, { k: 0 })
@@ -142,7 +148,7 @@ try {
     }
     if (s.kind === 'cave') { await page.evaluate(`v2cave(${s.k}); 0`); await settle(9000) }
     if (s.kind === 'house') { await page.evaluate(`v2house(${s.t}, ${s.i}); 0`); await settle(9000) }
-    if (s.kind === 'dwelling') { await tp(x, z); await settle(9000); await page.evaluate(`v2dwelling(v2settlements.doors.find((d) => d.kind === '${s.door}').id); 0`); await settle(9000) }
+    if (s.kind === 'dwelling') { await tp(x, z); for (let i = 0; i < 60 && !(await page.evaluate(`v2settlements.doors.some((d) => d.kind === '${s.door}')`)); i++) await sleep(1000); await settle(4000); await page.evaluate(`v2dwelling(v2settlements.doors.find((d) => d.kind === '${s.door}').id); 0`); await settle(9000) }
     if (s.kind === 'leafkin') { await page.evaluate(`v2enter(); 0`); await settle(12000) }
     const m = await measure()
     const top = Object.entries(m.tally).filter(([k, v]) => v > 0 && !k.startsWith('OFFSCREEN ')).sort((a, b) => b[1] - a[1]).slice(0, 40)
