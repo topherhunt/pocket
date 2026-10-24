@@ -32,8 +32,6 @@ export const CRITTER_GLB = {
   snowman: 'creatures/abominable-snowman.glb',
   // The village biped (ship-biped.mjs too): the human library. See render/leafkin.js.
   leafkin: 'creatures/leafkin.glb',
-  // The wyvern (tools/creatures/ship-wyvern.mjs): the same shape, with the wyvern clip library. See render/dragons.js.
-  dragon: 'creatures/fen-dragon.glb',
 }
 export const critterLodUrl = (url, level) => url.replace(/\.glb$/, `-lod${level}.glb`)
 
@@ -295,6 +293,14 @@ export function ladderTier(base, steps, rungs, dist, prev) {
   return rungs
 }
 
+/**
+ * The ladder of a body drawn as its LOD 0 mesh or a card, never a mid tier (DESIGN.md §5): rung 0 is the mesh out to 4 times the distance the body subtends LOD_DEG of arc, RUNG_CARD the card out to the CARD_RUNGS ladder's last reach, RUNG_NONE neither. `rungs` RUNG_CARD asks only mesh or card, which never returns RUNG_NONE.
+ */
+export const RUNG_CARD = 1
+export const RUNG_NONE = 2
+const MESH_CARD_STEPS = [LOD_STEP ** 2, LOD_STEP ** (CARD_RUNGS - 1)]
+export const meshCardRung = (size, dist, prev, rungs = RUNG_NONE) => ladderTier(distAt(size, LOD_DEG), MESH_CARD_STEPS, rungs, dist, prev)
+
 // ---------------------------------------------------------------------------
 // THE TINT ROW (`critter LOD tint`): a flat colour a tier -- green, yellow,
 // orange, red for the four mesh tiers, blue for a card -- so which tier a body
@@ -372,7 +378,7 @@ const CARD_MARGIN = 0.06
 //
 // `mixed` gates the spin per VERTEX on an `aSpin` attribute (1 spun, 0 left
 // where the instance matrix put it), for a card that is one spun quad and one
-// fixed quad in the same geometry (setSpunTopCard). `uv` names the varying whose x
+// fixed quad in the same geometry. `uv` names the varying whose x
 // the yaw mirrors. `tilt`, a GLSL float expression, pitches the quad about its
 // base toward an eye above it by that fraction of the eye's elevation, as
 // material.js's billboardVertex does for the tree cards: a plant card wants it,
@@ -515,23 +521,6 @@ export function setCritterCard(mesh, bounds, views) {
 // A card that is one quad turned to her in the vertex shader (createGenPropMaterial's `billboard`): the side view, as wide as the piece's widest side, since it stands in for every side.
 export const SPUN_VIEWS = ['side']
 export const spunBounds = (b) => ({ ...b, halfX: Math.max(b.halfX, b.halfZ) })
-
-// A card that is BOTH: the side view spun to her about the instance's Y and the
-// top view lying flat where the instance matrix put it, four triangles. The
-// dragons' roost wears it (roosts.js): a low round mound whose one profile
-// stands in for every side and whose plan is the thing she sees from a wing or
-// a summit, where a spun quad alone would be a plate on edge.
-export const SPUN_TOP_VIEWS = ['side', 'top']
-
-/**
- * SPUN_TOP_VIEWS' quads onto a card mesh, with the `aSpin` vertex attribute a
- * `mixed` billboard material (createGenPropMaterial) gates the spin on: 1 on
- * the side quad, 0 on the top.
- */
-export function setSpunTopCard(mesh, bounds) {
-  setCritterCard(mesh, spunBounds(bounds), SPUN_TOP_VIEWS)
-  mesh.geometry.setAttribute('aSpin', new THREE.BufferAttribute(new Float32Array([1, 1, 1, 1, 0, 0, 0, 0]), 1))
-}
 
 // A card for a thing lying along its own Z: its length, seen from beside it.
 export const AXIS_VIEWS = ['front']

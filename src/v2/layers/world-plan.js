@@ -1,7 +1,7 @@
 // The overworld's towns, names, roads, cave mouths, labyrinths and their trails as one plan, which scripts/bake-world-plan.mjs lays at build time and the client lays live only when the baked one was laid against other inputs. Three-free.
 import { planBuilding } from '../../buildings/plan.js'
 import { TOWN, planTowns, layoutTowns, regionPlan, townsOccupyAt } from './towns.js'
-import { nameTowns } from './names.js'
+import { nameSettlements, nameTowns } from './names.js'
 import { ROAD, planRoads } from './roads.js'
 import { TRAIL, routeTrails } from './trails.js'
 import { Labyrinths } from './labyrinths.js'
@@ -70,6 +70,7 @@ export function planWorld({ heightmap, ground, field, surface, layers, seed, spa
     for (const w of wrecks) registry.add('wreck', w.id, w.x, w.z, WRECK_SITE.r)
     const level = (x, z) => layers.waterLevelAt(x, z)
     settlements = siteSettlements({ seed, coast, biome, surface, wetAt: wet, depth: (x, z) => { const l = level(x, z); return l === null ? 0 : Math.max(0, l - surface(x, z)) }, keepOut: (x, z, r) => registry.occupied(x, z, r), nearWay: pointsNear(ways) })
+    nameSettlements(settlements, { seed, taken: townPlan.towns.map((t) => t.name) })
     for (const s of settlements) registry.add('settlement', s.id, s.x, s.z, s.r)
     hermitages = planHermitages({ townPlan, roadPlan, surface, layers, seed, coast, biome, wetAt: wet, registry, nearWay: pointsNear(ways), opening: spawn })
     layers.addGenerated(hermitages.records)
@@ -197,6 +198,7 @@ export function unpackWorldPlan({ towns, roadPlan, mouths, trailPlan, labyrinthP
   if (spawn === undefined || shorePlan === undefined || sites === undefined) throw new Error('unpackWorldPlan: the plan carries no spawn or sites; re-bake it')
   if (wrecks === undefined) throw new Error('unpackWorldPlan: the plan carries no wrecks; re-bake it')
   if (settlements === undefined) throw new Error('unpackWorldPlan: the plan carries no settlements; re-bake it')
+  if (settlements.some((s) => typeof s.name !== 'string')) throw new Error('unpackWorldPlan: a settlement carries no name; re-bake it')
   if (hermitages === undefined) throw new Error('unpackWorldPlan: the plan carries no hermitages; re-bake it')
   return { townPlan: { towns, records: towns.flatMap((t) => t.records) }, roadPlan, mouths, trailPlan, labyrinthPlan, spawn, shorePlan, wrecks, settlements, hermitages, sites }
 }

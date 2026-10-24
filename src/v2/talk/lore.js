@@ -12,7 +12,6 @@ export { TRUST }
 
 const BASE_TOPICS = {
   striders: { label: 'striders', gated: false },
-  dragons: { label: 'dragons', gated: false },
   alchemist: { label: 'the alchemist', gated: false },
   blacksmith: { label: 'the blacksmith', gated: false },
   coins: { label: 'coins', gated: false },
@@ -32,7 +31,7 @@ const BASE_TOPICS = {
 export const TOPICS = { ...BASE_TOPICS, ...POCKET.topics }
 
 // Legends and hints may be told false, but only framed as hearsay and still about the real thing. Every other topic (shops and prices, the trades, the game's rules, what lives where, the peoples) is plain fact and never told false (_notes/conversation-and-quests.md).
-const HEARSAY = new Set(['striders', 'dragons', 'snowlands', 'yetis', 'leafkin', 'caves', 'labyrinths', 'gems', 'mushrooms', 'curses', 'flares', 'eating', 'ores'])
+const HEARSAY = new Set(['striders', 'snowlands', 'yetis', 'leafkin', 'caves', 'labyrinths', 'gems', 'mushrooms', 'curses', 'flares', 'eating', 'ores'])
 export const isHearsay = (topic) => {
   if (TOPICS[topic] === undefined) throw new Error(`lore: no topic ${topic}`)
   return HEARSAY.has(topic)
@@ -49,14 +48,14 @@ const EXPERT = {
   healer: { mushrooms: 0.3, eating: 0.35, curses: 0.4 },
   blacksmith: { ores: 0.45, blacksmith: 0.45, coins: 0.2 },
   miner: { ores: 0.4, caves: 0.4, gems: 0.3 },
-  hunter: { striders: 0.35, dragons: 0.25, snowlands: 0.2, yetis: 0.2, flares: 0.2 },
+  hunter: { striders: 0.35, snowlands: 0.2, yetis: 0.2, flares: 0.2 },
   trapper: { snowlands: 0.35, labyrinths: 0.3, striders: 0.2, yetis: 0.3, flares: 0.35 },
   shepherd: { striders: 0.3 },
   farmer: { striders: 0.25, eating: 0.2 },
   thief: { gems: 0.35, coins: 0.35, labyrinths: 0.25, flares: 0.2 },
-  skald: { dragons: 0.3, snowlands: 0.2, labyrinths: 0.2, yetis: 0.25 },
+  skald: { snowlands: 0.2, labyrinths: 0.2, yetis: 0.25 },
   innkeeper: { coins: 0.3 },
-  jarlsthane: { dragons: 0.2, coins: 0.2 },
+  jarlsthane: { coins: 0.2 },
 }
 for (const [body, topics] of Object.entries(POCKET.expert)) EXPERT[body] = { ...EXPERT[body], ...topics }
 
@@ -106,11 +105,6 @@ const BASE_LORE = {
     f('town', 'Every town keeps striders tied at a rail. Feed one a fish and it will carry you.', { lies: ['Town striders bite strangers. Stay well back.'], tales: ['The jarl\'s strider can outrun the wind. I timed it.'] }),
     f('mad', 'Eat a chanterelle and every beast near you turns on you, striders worst of all.', { lies: ['Striders are scared of mushrooms. Hold one up and they flee.'], unlocks: ['mushrooms', 'eating'], trust: TRUST.told }),
   ],
-  dragons: [
-    f('roost', 'Dragons roost on the high peaks. You can see their nests from the valley.', { common: true, lies: ['Dragons live under the lakes. Watch the water.'], tales: ['I fought a dragon once. With a stick.'], lk: 'Big-wing live up-up. Keesh! Leafkin hide.', unlocks: ['snowlands'] }),
-    f('return', 'The old folk say the dragons are coming back. More of them every year.', { lies: ['There are no dragons. That is a story for children.'], tales: ['A dragon egg is worth more than this whole town.', 'Dragons are afraid of yetis. True as I stand here.'] }),
-    f('pair', 'Dragons keep in pairs. One hunts while the other guards the nest.', { rumour: true, lies: ['Dragons only fly at midsummer.'], tales: ['A dragon once carried off a whole cow. And the farmer.'] }),
-  ],
   alchemist: [
     f('brews', 'The potion master brews from mushrooms and stranger things. Ask before you eat anything wild.', { common: true, lies: ['The alchemist turns lead into gold. Mostly.'], tales: ['The alchemist once brewed a potion that made a man fly. Briefly.'], unlocks: ['mushrooms', 'eating', 'brewing'] }),
     f('wants', 'The alchemist always wants red mushrooms. Bring some and you will have a friend.', { lies: ['The alchemist hates mushrooms. Never bring one.'], unlocks: ['mushrooms'] }),
@@ -129,7 +123,6 @@ const BASE_LORE = {
   snowlands: [
     f('cold', 'Climb high enough and it is all snow. Bitter cold up there, and nothing to eat.', { common: true, lies: ['It never snows on the peaks. That is just cloud.'], tales: ['They say yetis live up in the snow. And that they love flowers.'], lk: 'White-cold up-up. Brrm. Leafkin no go.', unlocks: ['eating'] }),
     f('yetis', 'Some say yetis roam the snowy wastes, and taunt anyone who comes near.', { rumour: true, lies: ['Nothing lives up in the snow. Not even yetis.'], doubt: ['Folk talk of yetis up there. Bears and bad eyesight, I say.'], of: 'yetis', unlocks: ['yetis'] }),
-    f('dragons', 'Above the snow is where the dragons nest.', { lies: ['The dragons nest down by the lakes.'], tales: ['There is a giant\'s skeleton up in the snow, big as a hall.'], unlocks: ['dragons'] }),
   ],
   leafkin: [
     f('shy', 'Leafkin are shy little leaf-folk. Bring them mushrooms and they will warm to you.', { lies: ['Leafkin are vicious. They bite ankles.'], tales: ['Leafkin steal children and leave changelings in their beds.'], lk: 'Leafkin good! Give momo, leafkin tikka.', unlocks: ['mushrooms'] }),
@@ -174,7 +167,7 @@ const BASE_LORE = {
   curses: [
     f('dark', 'My cousin ate a chanterelle on a dare, and swore it cursed him. The world went black at the edges and every beast near him came for blood. Five long minutes of it.', { lies: ['A mushroom curse lasts seven years. My cousin is under one still.'], tales: ['I ate a black toadstool once and lived a week as a frog.'], lk: 'Big-folk eat gold-shroom. Dark-dark come, beasts bite-bite. Momo-curse!', unlocks: ['mushrooms', 'eating'], trust: TRUST.close, rare: true }),
     f('small', 'A woman I knew ate three ink caps and shrank small as a cat. She thought the curse was for life. So it was, till she ate a parasol.', { lies: ['Shrunk by an ink cap? Sleep it off. You are your own size by morning.'], lk: 'Big-folk eat ink-shroom, small-small, stay small. Eat umbrella-shroom, big again.', unlocks: ['mushrooms', 'eating'], trust: TRUST.close, rare: true }),
-    f('green', 'My aunt ate a fly agaric and saw green fire through the hills, burning wherever something lay hidden. She called it a curse. It was gone in a few breaths.', { lies: ['Eat a fly agaric and you see green fire for the rest of your days.'], tales: ['A fly agaric showed me where the dragons bury their gold. I have kept it secret.'], unlocks: ['mushrooms', 'eating'], trust: TRUST.close, rare: true }),
+    f('green', 'My aunt ate a fly agaric and saw green fire through the hills, burning wherever something lay hidden. She called it a curse. It was gone in a few breaths.', { lies: ['Eat a fly agaric and you see green fire for the rest of your days.'], tales: ['A fly agaric showed me where the hermits bury their gold. I have kept it secret.'], unlocks: ['mushrooms', 'eating'], trust: TRUST.close, rare: true }),
   ],
   eating: [
     f('food', 'Carrots and fish fill your belly and mend you. Mushrooms only hurt you.', { common: true, lies: ['Raw fish will make you sick for days.'], lk: 'Carrot good. Fish good. Momo for leafkin.', unlocks: ['mushrooms'] }),

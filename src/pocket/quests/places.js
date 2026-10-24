@@ -28,6 +28,16 @@ const STORY = {
   bonewardens: 'the carving on the wardens\' bones: they died of the binding, and the seal was a sacrifice, not a lock',
   rememberers: 'the whole of it, told plainly: who made the keystone, and what it cost',
 }
+/** What the wise say of the Vault before it is opened: they promise it ends the dark. The hall corrects them (`REVEAL`). */
+const VAULT_HINT = {
+  leafkin: 'Our eldest dreams of a shut door in the snow. "The one who opens it can wake the land," she says. "Open it, and the dark is done."',
+  windsworn: 'The old fliers say the Builders left a door high in the snow. "Whoever has the six apexes\' trust can open it. What waits inside will heal everything."',
+  mirefolk: 'The stud-cords end at a door in the snow. "It is meant for hands like yours," says the eldest. "Open it and the sickness lifts."',
+  bonewardens: 'The wardens\' carvings end at a sealed door. "A stranger who can open it will undo what we could only hold. That is all the carvings say."',
+  rememberers: 'Below, the old ones whisper that the Vault answers only to the one who can hear us. "Open it, and the dark will be healed."',
+  hermit: '"There is a door in the snow that the Builders shut," he says. "You have the hands for it. Open it, and all this will mend. I would stake my life."',
+}
+const REVEAL = 'It is warm, and heavier than it looks. Something far below the floor goes quiet as you lift it. Then the pillars speak, in the Builders\' own hand, and you read them: the door was never the cure. The Vault only holds the well. The dark is seeds, loosed across the land, each held by a Guardian. Go back out, break the Guardians, carry the seeds here and pour them into the well, until every zone is clean. Opening the door was only the beginning.'
 const STAND = { hostile: 'They glare at you.', cold: 'They keep well away.', wary: 'They watch you, not unkindly.', warm: 'They greet you as someone known.', trusted: 'They greet you as kin.' }
 const HEARD = { none: 'You understand none of it.', basic: 'You follow a few simple words.', advanced: 'You follow most of it.', fluent: 'You follow every word.' }
 
@@ -64,9 +74,10 @@ function peopleOptions(spk, st) {
 
 function openPeople(spk, st) {
   const p = spk.people, f = st.main.facts
-  if (p === 'rememberers' && !('door.open' in st.main.done)) return reply('Black stone, cord and tablet ring a sealed shaft. Nothing answers from below.')
+  if (p === 'rememberers' && !('door.open' in st.main.done)) return reply(`Black stone, cord and tablet ring a sealed shaft. Nothing answers from below. ${VAULT_HINT.rememberers}`)
   const tier = st.tier(p)
-  const r = reply(`${spk.name} speaks to you. ${HEARD[tier ?? 'none']} ${STAND[band(st.standing[p]).name]}`, peopleOptions(spk, st))
+  const hint = f.leader[p] && !('door.open' in st.main.done) ? ` ${VAULT_HINT[p]}` : ''
+  const r = reply(`${spk.name} of ${spk.home} speaks to you. ${HEARD[tier ?? 'none']} ${STAND[band(st.standing[p]).name]}${hint}`, peopleOptions(spk, st))
   // The hermit's lessons give her the Rememberers' tongue early, but hearing it spoken is still the gap beat.
   if ((tier === null || p === 'rememberers') && !f.gap[p]) r.events.push({ type: 'language-gap', people: p })
   return r
@@ -119,7 +130,7 @@ function choosePeople(spk, st, id) {
     }
     case 'mend':
       r.events.push({ type: 'mended', apex: arg })
-      said(`You set the keystone against the ${arg} apex's seal. The strain stills, and the cities below are quiet.`)
+      said(`With the dark sealed, you set the keystone against the ${arg} apex's seal at last. The strain stills, and the cities below are quiet.`)
       break
     case 'testimony': {
       const others = f.pieces.filter((x) => x !== 'bonewardens').length
@@ -134,12 +145,12 @@ function choosePeople(spk, st, id) {
   return r
 }
 
-/** The Vault's seed well, outside its door: names the zones left, takes the seeds she carries (`st.carried`, zone ids; `st.healed` how many zones are healed of `st.zones`). */
+/** The seed well in the Vault hall: names the zones left, takes the seeds she carries (`st.carried`, zone ids; `st.healed` how many zones are healed of `st.zones`). It takes nothing until the keystone has told her what it is for. */
 function openVault(st) {
-  const { done } = st.main, left = st.zones - st.healed
-  const door = 'door.open' in done ? 'The Vault\'s door stands open.' : 'The Vault\'s door is shut, its seam humming faintly.'
+  const left = st.zones - st.healed
+  if (!st.main.facts.keystone) return reply('A black basin of still water sits in the hall. It does not stir for you yet.')
   const state = left === 0 ? 'The well is still; the dark has gone from every zone.' : `The well still hungers: ${left} of ${st.zones} dark places remain.`
-  const r = reply(`A black basin brims with pale light in front of the door. ${door} ${state}`)
+  const r = reply(`The basin brims with pale light. ${state}`)
   for (const z of st.carried) r.options.push({ id: `deposit:${z}`, label: `Pour in the ${z} seed` })
   return r
 }
@@ -157,12 +168,12 @@ function openKeystone(st) {
   const { done, facts: f } = st.main
   if (!('door.open' in done)) return reply('The hall is dark and the ledge bare.')
   if (!f.keystone) return reply('On a ledge of black stone lies the keystone, humming, as the Rememberers said.', [{ id: 'touch', label: 'Take the keystone' }])
-  return reply('The ledge is empty. The keystone is in your keeping.')
+  return reply('The ledge is empty. The keystone is in your keeping. The seeds go into the well.')
 }
 
 function chooseKeystone(st, id) {
   if (id !== 'touch') throw new Error(`places: the keystone has no option ${id}`)
-  const r = reply('It is warm, and heavier than it looks. Something far below the floor goes quiet as you lift it.')
+  const r = reply(REVEAL)
   r.events.push({ type: 'keystone-found' })
   return r
 }
@@ -185,7 +196,7 @@ function openHermit(st) {
   if (rank(taught) < TIERS.length - 1) opts.push({ id: 'lesson', label: 'Learn their words' })
   if ('door.open' in done && !f.friend.rememberers) opts.push({ id: 'below', label: 'Go below together' })
   const head = f.kept ? 'Your creature waits at your side. "It was mine, and now it is yours."' : 'Your creature stays by his fire. "It has chosen to stay with me. Go well."'
-  return reply(`${head} "You brought my son home."`, opts)
+  return reply(`${head} "You brought my son home."${'door.open' in done ? '' : ` ${VAULT_HINT.hermit}`}`, opts)
 }
 
 function chooseHermit(st, id) {

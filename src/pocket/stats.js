@@ -16,6 +16,9 @@ for (const F of DATA) for (const n of F.moves) if (!MOVES[n]) throw new Error(`s
 // Every stat of a form scaled by its tier (danger.md, XP).
 export const TIER_STATS = { H: 1, C: 1.1, S: 1.2, F: 1.35, A: 1.75 }
 
+/** The body-size multiplier of a creature at `level`: 1% a level over level 1 (1.0x), so 1.99x at MAX_LEVEL 100. Corruption's `corruptScale` multiplies it. */
+export const levelScale = (level) => 1 + 0.01 * (level - 1)
+
 /** { maxHp, might, guard, speed } of `form` at `level`: the level curve, scaled by its profile and its tier. */
 export function formStats(form, level) {
   const F = FORMS[form]

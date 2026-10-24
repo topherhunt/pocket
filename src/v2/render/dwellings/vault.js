@@ -1,6 +1,5 @@
-// The Vault (design/pocket/systems/corruption.md, Vault): a black-stone hall cut into the mountain's face on a paved round, six pillars each lit with an apex's mark, and the seed well in front of the door where she gives it the seeds. Nothing here is a people; `buildSettlement` takes it as `people: 'vault'`. The hall inside is rooms/dwelling-interior.js's `vault`.
+// The Vault (design/pocket/systems/corruption.md, Vault): a black-stone hall cut into the mountain's face on a paved round, six pillars each lit with an apex's mark. Nothing here is a people; `buildSettlement` takes it as `people: 'vault'`. The hall inside is rooms/dwelling-interior.js's `vault`.
 import { Build, MAT, TAU, warpFor } from './kit.js'
-import { WELL_U } from '../../layers/settlements.js'
 
 const HX = 7, HZ = 6, H = 8
 const DOOR = { w: 2.4, h: 4.2 }
@@ -50,13 +49,5 @@ export function buildVault(site, ctx) {
     b.lamps.push({ x: site.x + x, y: site.y + top + 4, z: site.z + z, r: 7 })
   }
 
-  // The seed well: a low round basin on the door axis, its pool a lit disc.
-  const [wx, wz] = at(WELL_U, 0)
-  b.turn(wx, top, wz, [[2.5, 0], [2.5, 0.9], [2.0, 0.9], [2.0, 0.3], [0, 0.3]], MAT.basalt, { segs: 16 })
-  const pool = []
-  for (let k = 0; k < 14; k++) pool.push([wx + Math.cos((k / 14) * TAU) * 1.95, top + 0.42, wz + Math.sin((k / 14) * TAU) * 1.95])
-  b.poly(pool, [0, 1, 0], MAT.glow, b.g, pool.map((p, k) => [0.5 + Math.cos((k / 14) * TAU) * 0.5, 0.5 + Math.sin((k / 14) * TAU) * 0.5]))
-  b.stone(b.frame(wx, 0, wz, 0), 2.5, 2.5, top, top + 0.9)
-  b.lamps.push({ x: site.x + wx, y: site.y + top + 1.6, z: site.z + wz, r: 10 })
   return b.result(warpFor(site.seed, 0.04))
 }

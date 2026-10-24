@@ -413,6 +413,10 @@ const ITEMS = {
     for (const r of [0.2, 0.45, 0.7, 0.95, it.r]) ring(c.M.glyph, [it.x, 0.012, it.z], [0, 1, 0], r, 0.025, glow(c.room), { a0: r * 3, a1: r * 3 + TAU * 0.86, segs: 36 })
     for (let k = 0; k < 6; k++) { const q = (k / 6) * TAU + 0.3; strip(c.M.glyph, [it.x + Math.cos(q) * 0.25, 0.012, it.z + Math.sin(q) * 0.25], [it.x + Math.cos(q) * (it.r - 0.05), 0.012, it.z + Math.sin(q) * (it.r - 0.05)], 0.02, [0, 1, 0], glow(c.room, 0.6)) }
   },
+  'seed-well'(it, c) {
+    lathe(c, c.M.stone, it.x, 0, it.z, [[it.r, 0], [it.r, 0.8], [it.r - 0.22, 0.8], [it.r - 0.22, 0.3], [0, 0.3]], FLINT, { segs: 16, rough: 0.03, uvM: 0.5 })
+    c.K.disc(c.M.glyph, [it.x, 0.5, it.z], [0, 1, 0], it.r - 0.24, glow(c.room), { segs: 16, uvM: 0.5 })
+  },
   ledge(it, c) {
     stoneBox(c, it.x, 0, it.z, it.hx, 0.45, it.hz, rgb(0.72, 0.2, 0.09))
     for (let k = 0; k < 4; k++) blk(c, c.M.stone, it.x, 0.45 + 0.04 * k, it.z - 1.1 + k * 0.7, 0.22, 0.04, 0.2, rgb(0.72, 0.25, 0.05), c.K.j(0.3))

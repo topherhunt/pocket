@@ -4,16 +4,18 @@
 
 import { mulberry32, smoothstep } from '../sim/mathx.js'
 import { START_RING, dangerAt, wildBand, wildRoll } from './danger.js'
-import { HABITATS, TIER_ORDER, WATER, WOODED, inHours } from './habitat.js'
+import { HABITATS, HOURS, TIER_ORDER, WATER, WOODED, inHours } from './habitat.js'
 
 // `cell` metres per square holding at most one group, there at `odds` × the best ground fit. A swimmer within `snap`
 // metres of its water is moved into it; WaterIndex looks `reach` metres for water. `steep`, `rough`, `high` and `nook`
 // are smoothstep windows: slope as rise over run across 16 m, metres below the snow line, and how far a point sits
 // below the ground `nook[2]` metres round it. A laying group has a nest at `nest` odds (the one density knob), on the
 // best tucked-in point of `tries` within `brood` metres; `egg` of nests hold one, and a parent sits on `guarded[tier]`
-// of them by the family's first form (eggs.md, Finding one).
+// of them by the family's first form (eggs.md, Finding one). A surface group is of the day or the night regime (spawn.md,
+// Day and night): `mix` of groups have the family tag that regime favours, a night group's levels are `nightLevel` times
+// the day's (capped at its tier's top), and its members' `slot`s start at `nightSlot` so their ids never meet the day's.
 export const SPAWN = { cell: 64, odds: 0.35, snap: 25, reach: 40, bank: 30, steep: [0.8, 1.5], rough: [0.3, 0.8], high: [150, -50], far: [150, 300], nook: [0.2, 1, 4],
-  rank: [1, 0.7, 0.5], nest: 0.3, brood: 40, tries: 16, tucked: 0.5, egg: 0.75, guarded: [0.3, 0.45, 0.6, 0.75, 0.9] }
+  rank: [1, 0.7, 0.5], nest: 0.3, brood: 40, tries: 16, tucked: 0.5, egg: 0.75, guarded: [0.3, 0.45, 0.6, 0.75, 0.9], mix: 0.85, nightLevel: 1.2, nightSlot: 100 }
 
 const TIER = (t) => TIER_ORDER.indexOf(t)
 const FAMILIES = Object.entries(HABITATS).map(([family, H]) => {
@@ -136,6 +138,19 @@ function hash(...k) {
   return mulberry32(h >>> 0)
 }
 
+/**
+ * A surface cell's regime at `hour` of calendar `day` and the day its rolls key on: a night runs from its own dusk (somewhere
+ * in HOURS.dusk) on day D to its own dawn (in HOURS.dawn) on D+1 and keeps D throughout, so nothing re-rolls at midnight.
+ */
+export function regimeAt(seed, key, day, hour) {
+  const window = (d) => {
+    const rand = hash(seed, ...key, d, 0x6c1d)
+    return [HOURS.dusk[0] + rand() * (HOURS.dusk[1] - HOURS.dusk[0]), HOURS.dawn[0] + rand() * (HOURS.dawn[1] - HOURS.dawn[0])]
+  }
+  if (hour >= 12) return hour >= window(day)[0] ? { regime: 'night', day } : { regime: 'day', day }
+  return hour < window(day - 1)[1] ? { regime: 'night', day: day - 1 } : { regime: 'day', day }
+}
+
 const shift = (level, from, to) => {
   const [a, b] = wildBand(from), [c, d] = wildBand(to)
   return Math.round(c + ((d - c) * (level - a)) / (b - a))
@@ -145,12 +160,14 @@ const nobody = (s, m = 0) => !s || s.coastM < m || (!s.cave && s.townM <= m)
 
 /**
  * The group a key holds on `day` at `hour` at site `s`, or null. `key` is any integers naming the spot (a surface
- * cell, a cave chamber). The family and its members hold for the whole day; outside its hours it rests, fewer of it.
+ * cell, a cave chamber). The family and its members hold for the regime (day or night; a cave has none, so all day);
+ * outside its hours it rests, fewer of it.
  * `site` re-asks the signals when a swimmer moves into its water.
  */
 export function groupAt(seed, key, s, { day, hour }, site = null) {
   if (nobody(s)) return null
-  const rand = hash(seed, ...key, day)
+  const { regime, day: rollDay } = s.cave ? { regime: 'day', day } : regimeAt(seed, key, day, hour)
+  const rand = hash(seed, ...key, rollDay)
   const fits = FAMILIES.map((f) => ({ f, fit: fitOf(f.family, s) })).filter((c) => c.fit > 0)
   if (!fits.length || rand() >= SPAWN.odds * Math.max(...fits.map((c) => c.fit))) return null
 
@@ -163,6 +180,13 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
   let tier, pool
   for (tier of steps) if ((pool = fits.filter((c) => c.f.forms.some((m) => m.tier === tier))).length) break
   if (ring && !pool.length) return null
+  // The regime picks which tag the family has from its own stream, so the main stream's draws are the same by day and night; a tier with no family of the tag keeps all.
+  const night = regime === 'night'
+  if (!s.cave) {
+    const favoured = hash(seed, ...key, rollDay, 0xd1e7)() < SPAWN.mix ? (night ? 'night' : 'day') : night ? 'day' : 'night'
+    const tagged = pool.filter((c) => c.f.H.active === favoured)
+    if (tagged.length) pool = tagged
+  }
   let u = rand() * pool.reduce((a, c) => a + c.fit, 0), pick = pool[0]
   for (const c of pool) if ((u -= c.fit) < 0) { pick = c; break }
   const { family, H, forms, swims } = pick.f
@@ -191,6 +215,12 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
     const m = below.length ? below[below.length - 1] : forms.find((x) => x.form !== H.led) ?? forms[0]
     members.push({ form: m.form, tier: m.tier, level: shift(r.level, r.tier, m.tier) })
   }
+  // A night group's levels run higher; `baseLevel` is the roll before it (a corruption zone sets its own levels from that).
+  for (const m of members) {
+    m.baseLevel = m.level
+    if (night && !ring) m.level = Math.min(wildBand(m.tier)[1], Math.round(m.level * SPAWN.nightLevel))
+  }
+  members.forEach((m, k) => { m.slot = (night ? SPAWN.nightSlot : 0) + k })
   // Everything is drawn before the hour is read, so the hour changes only who shows, never where.
   for (const m of members) {
     const a = rand() * 2 * Math.PI, r = m === members[0] ? 0 : spread * Math.sqrt(rand())
@@ -201,7 +231,7 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
   const nest = H.nest && rand() < SPAWN.nest ? nestNear(rand, family, at, site) : null
   const shown = active ? members : members.slice(0, Math.ceil(n / 2))
   if (nest?.guarded) (shown[0].x = nest.x), (shown[0].z = nest.z)
-  return { family, x: at.x, z: at.z, danger, active, members: shown, nest }
+  return { family, x: at.x, z: at.z, danger, active, regime, day: rollDay, members: shown, nest }
 }
 
 // The best tucked-in nest ground of SPAWN.tries points round a group, or null; a guarded nest has the leader on it.
@@ -233,6 +263,6 @@ export function groupsNear(seed, site, x, z, r, time) {
 
 /** The group in surface cell (i, j), or null: the cell's point for the day, jittered inside it. */
 export function cellGroup(seed, site, i, j, time) {
-  const rand = hash(seed, i, j, time.day, 0x5eed)
+  const rand = hash(seed, i, j, regimeAt(seed, [i, j], time.day, time.hour).day, 0x5eed)
   return groupAt(seed, [i, j], site((i + rand()) * SPAWN.cell, (j + rand()) * SPAWN.cell), time, site)
 }

@@ -27,7 +27,7 @@ export const MOTIVES = {
 /** Hook plea templates by hook: what the giver says when you first hear of it. The Quests tab line is `title`. */
 export const HOOKS = {
   'gone-child': {
-    weight: 4, giver: 'parent', roles: ['farmer', 'fisher', 'inn', 'hunter', 'smith', 'trader', 'healer'], subject: 'child', truths: ['cave-lost', 'cave-explorer', 'cave-unlit', 'leafkin-glade', 'egg-thief', 'ran-away', 'captive', 'dragon-seeker', 'seep-changed', 'swept-away'],
+    weight: 4, giver: 'parent', roles: ['farmer', 'fisher', 'inn', 'hunter', 'smith', 'trader', 'healer'], subject: 'child', truths: ['cave-lost', 'cave-explorer', 'cave-unlit', 'leafkin-glade', 'egg-thief', 'ran-away', 'captive', 'seep-changed', 'swept-away'],
     title: '{town}: {subject} is missing',
     plea: ['Please, my {kin} {subject} is missing! Have you seen {him}?', '{subject} went out yesterday and did not come home. Have you seen my {kin}?'],
   },
@@ -47,7 +47,7 @@ export const HOOKS = {
     plea: ['{subject} vanished the day you came. People talk. Find {him}, and they will stop.', 'I do not say you did it. But {subject} is gone and you are new. Find {him}.'],
   },
   'wants-thing': {
-    weight: 4, giver: 'colleague', roles: ['alchemist', 'healer', 'inn', 'smith', 'trader', 'farmer'], subject: null, truths: ['ingredient', 'dragon-egg', 'pet-wish', 'fae-proof'],
+    weight: 4, giver: 'colleague', roles: ['alchemist', 'healer', 'inn', 'smith', 'trader', 'farmer'], subject: null, truths: ['ingredient', 'pet-wish', 'fae-proof'],
     title: '{town}: {giver} wants {thing}',
     plea: ['I need {thing}. I would not ask a stranger, but there is no one else.', 'Could you fetch {thing}? I will see you are paid.'],
   },
@@ -112,11 +112,6 @@ export const TRUTHS = {
     resolutions: [{ id: 'sneak-out', label: 'Slip {him} out at night', ending: 'home' }, { id: 'bargain', label: 'Bargain {him} out', ending: 'home-debt' }, { id: 'fight-captor', label: 'Fight {captor} for it', fight: true, ending: 'home' }],
     story: ['They said they would let me go when the trade was done.', 'I did not see their faces until the last day.'], ends: ['home', 'home-debt'],
   },
-  'dragon-seeker': {
-    weight: 1, target: { type: 'site', kind: 'roost', max: 5000 }, decoy: { type: 'site', kind: 'spire' }, verb: 'rescue', followsFound: 'On a ledge below the roost, {subject} clings to the rock. The mother is above, and she has seen you both.', itemGate: 'flare-gun',
-    resolutions: [{ id: 'flare', label: 'Fire a flare over her head and get {him} down in the confusion', needs: { item: 'flare-gun' }, ending: 'home' }, { id: 'wait-her-out', label: 'Wait for her to leave the nest, if she does', ending: 'home-late' }, { id: 'face-her', label: 'Face the mother', fight: true, ending: 'home-hurt' }],
-    story: ['I wanted to see a dragon. I saw one.', 'I climbed because everyone said it could not be done.'], ends: ['home', 'home-late', 'home-hurt'],
-  },
   'seep-changed': {
     weight: 2, target: { type: 'site', kind: 'seep', max: 3500 }, decoy: { type: 'cave' }, verb: 'delve', followsFound: 'At the weeping seep, {subject} stands very still. {his} eyes are the wrong colour, and {he} looks at you as at a stranger.',
     resolutions: [{ id: 'lead-away', label: 'Walk {him} out of the seep, one step at a time', ending: 'changed-home' }, { id: 'mend', label: 'Seal the seep and see what is left of {him}', ending: 'forgotten' }, { id: 'leave', label: 'Leave {him}, and tell {giver} something kind', ending: 'out-of-reach' }],
@@ -131,11 +126,6 @@ export const TRUTHS = {
     weight: 3, thing: ['a pale root that only grows underground', 'a glowcap gill from the deep caves', 'a rimecap, the frosted kind', 'cave moss for a sick patient'], items: ['pale-root', 'glowcap-gill', 'rimecap', 'cave-moss'], target: { type: 'cave', max: 3500 }, decoy: { type: 'cave' }, verb: 'delve', returns: true, followsFound: 'Past the first chamber the rock is sweating, and {thing} grows thick on the walls.',
     resolutions: [{ id: 'pick', label: 'Take what is needed and leave the rest', ending: 'delivered' }, { id: 'strip', label: 'Strip the walls and sell the surplus', ending: 'delivered-greed' }, { id: 'drive-off', label: 'Drive off the thing that nests in the chamber', fight: true, ending: 'delivered' }],
     story: ['Cold, damp, and deep. They say it only grows where the light never reaches.'], ends: ['delivered', 'delivered-greed'],
-  },
-  'dragon-egg': {
-    weight: 1, thing: ['a dragon egg'], target: { type: 'site', kind: 'roost', max: 5500 }, decoy: { type: 'site', kind: 'spire' }, verb: 'egg', returns: true, followsFound: 'The roost is a ring of bare rock over the cloud, and in the middle sits the egg. The mother is on the wing, and not for long.', itemGate: 'flare-gun',
-    resolutions: [{ id: 'flare', label: 'Shock the mother with a flare and take the egg', needs: { item: 'flare-gun' }, ending: 'hero' }, { id: 'sleep-fish', label: 'Feed her a sleeping fish and creep past', needs: { item: 'sleep-powder' }, ending: 'hero' }, { id: 'wait', label: 'Wait for the mother to hunt and be quick', ending: 'hero' }, { id: 'keep', label: 'Take the egg and keep it', ending: 'betray-egg' }],
-    story: ['Everyone knows where the roosts are. You only have to look up.'], ends: ['hero', 'betray-egg'],
   },
   'pet-wish': {
     weight: 2, thing: ['a pet deer', 'a pet fox', 'a pet frog', 'a pet rabbit'], target: { type: 'site', kind: 'orchard', max: 3000 }, decoy: { type: 'site', kind: 'ford' }, verb: 'lure', returns: true, followsFound: 'In the wild orchard a wary animal watches you from the trees. It wants what is in your hand.',
@@ -230,7 +220,7 @@ export const CLAIMS = {
     saw: ['I saw {subject} heading for {place}. Yesterday, or the day before.', 'I would swear {subject} took the road to {place}.'],
     found: ["I found {subject}'s {clue} near {place}.", "{subject}'s {clue} was lying by {place}, not a day old."],
     heard: ['They say {subject} was talking about {place} all week.', 'Someone said {subject} had been asking the way to {place}.'],
-    chaff: ['The Fae took {him}. Everyone knows it.', 'Gone to look for a dragon, I expect. They all do.', 'Probably nothing. They always turn up.'],
+    chaff: ['The Fae took {him}. Everyone knows it.', 'Gone to look for something wild, I expect. They all do.', 'Probably nothing. They always turn up.'],
     stale: ['{subject} was at {place} -- the day before yesterday, anyway.', 'It was {place} {he} meant to go to, last I heard.'],
     lie: ['No need to look anywhere else. {subject} is at {place}, I tell you.', '{place}. Certain of it. Do not trouble yourself further.'],
     belief: ['It has to be {place}. {he} always spoke of it.', 'I think {place}. I could be wrong, but I think {place}.'],
@@ -284,8 +274,8 @@ export const ENDINGS = {
   quiet: { outcome: 'happy', moment: 'answer.hedge', mood: 'neutral', text: ['I will not ask what you did. I am glad it is done.'], writes: [] },
   refused: { outcome: 'bitter', moment: 'answer.unknown', mood: 'cold', text: ['Then it is not to be. Well.'], writes: [] },
   hero: { outcome: 'happy', moment: 'give.thanks', mood: 'warm', text: ['You did it. They will sing of this, and so will I.'], writes: [{ act: 'help' }] },
-  'betray-egg': { outcome: 'betrayal', moment: 'tell.caught', mood: 'cold', text: ['Word has reached us. You kept it. You are not welcome here again.'], writes: [{ act: 'egg', subject: 'dragon' }, { act: 'betray', subject: 'the-egg' }] },
   'betray-theft': { outcome: 'betrayal', moment: 'tell.caught', mood: 'cold', text: ['I know what you did. Do not come back.'], writes: [{ act: 'theft', subject: 'relic' }] },
+  'betray-egg': { outcome: 'betrayal', moment: 'tell.caught', mood: 'cold', text: ['Word has reached us. You kept it. You are not welcome here again.'], writes: [{ act: 'betray', subject: 'the-egg' }] },
   'betray-word': { outcome: 'betrayal', moment: 'tell.caught', mood: 'cold', text: ['You were told to carry it. You did not. I trusted you.'], writes: [{ act: 'betray', subject: 'the-word' }] },
   world: { outcome: 'world', moment: 'missing.late', mood: 'neutral', text: ['You are late. It is over. What you learned on the way is yours to keep.'], writes: [] },
 }

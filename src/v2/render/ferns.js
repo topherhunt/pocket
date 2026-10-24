@@ -425,7 +425,7 @@ export class Ferns {
    * @param textureArray  The shared prop atlas from buildTextureArray().
    * @param rocks         Optional Rocks. Needs blockTopAt and anchorsInto; without
    *                      it no fern is raised onto a boulder or thickened beside one.
-   * @param opts.nests      the dragons' roosts (roosts.js), whose ferns are planted
+   * @param opts.nests      a nest layer, whose ferns are planted
    *                      tile by tile: `fernsIn(x0, z0, x1, z1, out)` and `fernsBound(radius)`.
    * @param opts.undergrowth  the island's Flora, whose `undergrowthAt(x, z, out).fern` is the share of
    *                      the bed each place keeps by biome, and whose coast replaces PLACEMENT.minElev; without it every place keeps all of it.

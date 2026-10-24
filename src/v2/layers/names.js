@@ -23,8 +23,10 @@ const LODE = ['Copper', 'Silver', 'Iron', 'Gold', 'Dry', 'Dust', 'Lone', 'Rattle
 const TERRAIN = ['Bluff', 'Gulch', 'Flats', 'Springs', 'Wells', 'Mesa', 'Butte', 'Creek', 'Ridge', 'Crossing', 'Camp', 'Diggings', 'Junction', 'Canyon', 'Hollow', 'Pass', 'Rock']
 const SETTLER = ['Miller', 'Hale', 'Boone', 'Tucker', 'Cassidy', 'Harlan', 'Dawson', 'Mercer', 'Rafferty', 'Tate', 'Garrett', 'Pike', 'Slade', 'Bannock', 'Colt', 'Dunn', 'Rusk']
 const CLAIM = ['Gulch', 'Diggings', 'Camp', 'Crossing', 'Springs', 'Wells', 'Bend', 'Landing']
-const SPANISH = ['Oro', 'Plata', 'Cobre', 'Sierra', 'Piedra', 'Agua', 'Rio', 'Roca', 'Sol', 'Buena']
-const SPANISH_TAIL = ['Blanco', 'Seco', 'Rojo', 'Verde', 'Alta', 'Negro', 'Fria', 'Perdida', 'Vista']
+const SPANISH = ['Oro', 'Plata', 'Cobre', 'Sierra', 'Piedra', 'Agua', 'Rio', 'Roca', 'Sol', 'Mesa']
+const SPANISH_FEMININE = new Set(['Plata', 'Sierra', 'Piedra', 'Agua', 'Roca', 'Mesa'])
+// Masculine forms; a feminine noun takes the -a ending ('Verde' has one form).
+const SPANISH_TAIL = ['Blanco', 'Seco', 'Rojo', 'Verde', 'Alto', 'Negro', 'Frio', 'Perdido', 'Viejo']
 
 const ONSET = ['k', 'l', 'm', 'n', 'p', 't', 'v', 'r', 'y', 'h', 'z', 'b', 'd']
 const VOWEL = ['a', 'e', 'i', 'o', 'u']
@@ -96,7 +98,9 @@ const GRAMMAR = {
     const k = r()
     if (k < 0.4) return `${pick(LODE)} ${pick(TERRAIN)}`
     if (k < 0.75) return `${pick(SETTLER)} ${pick(CLAIM)}`
-    return `${pick(SPANISH)} ${pick(SPANISH_TAIL)}`
+    const noun = pick(SPANISH)
+    const tail = pick(SPANISH_TAIL)
+    return `${noun} ${SPANISH_FEMININE.has(noun) ? tail.replace(/o$/, 'a') : tail}`
   },
   jungle: (r, pick) => {
     if (r() < 0.35) return join(pick(CANOPY), pick(CANOPY_TAIL))
@@ -112,6 +116,55 @@ export function townName(seed, index, biome, attempt) {
   if (!(biome in GRAMMAR)) throw new Error(`townName: no grammar for biome ${biome}`)
   const rand = mulberry32(hash32(seed, 4409, index, attempt))
   return GRAMMAR[biome](rand, (list) => list[Math.floor(rand() * list.length)])
+}
+
+// Settlement names of the nonhuman peoples: one grammar per people (design/pocket/systems/town-names.md).
+const LEAF_SYL = ['ti', 'pe', 'ki', 're', 'si', 'li', 'ne', 'fi', 'ta', 'chi']
+const LEAF_END = ['tik', 'pee', 'sek', 'lit', 'nix', 'pel', 'kip', 'tee']
+const WIND_ONSET = ['k', 'kh', 'sk', 'tr', 'cr', 'sh', 'ch', 'th']
+const WIND_VOWEL = ['ae', 'ii', 'i', 'a', 'e']
+const WIND_END = ['sk', 'rr', 'th', 'kh', 'ss', 'rn', 'rk']
+const WIND_PERCH = ['Spire', 'Aerie', 'Crag', 'Gale', 'Talon', 'Updraft', 'Eyrie']
+const MIRE_SYL = ['oo', 'ol', 'um', 'om', 'ull', 'ahm', 'ell', 'oth', 'umm']
+const MIRE_ONSET = ['', 'm', 'l', 'th', 'b', 'v', 'n']
+const MIRE_END = ['moth', 'lum', 'oom', 'mere', 'neth', 'vull', 'woth']
+const BONE_HEAD = ['Grim', 'Hall', 'Dorn', 'Varr', 'Skar', 'Brund', 'Thrum', 'Harn', 'Korr', 'Marn']
+const BONE_TAIL = ['hold', 'varr', 'thal', 'garn', 'kar', 'dun', 'rok', 'mund']
+const REMEM_SYL = ['shu', 'hu', 'nu', 'mu', 'she', 'hen', 'nem', 'mel', 'lu', 'su']
+const REMEM_END = ['uum', 'meth', 'leh', 'shen', 'hum', 'num', 'oleh']
+
+const PEOPLE_GRAMMAR = {
+  leafkin: (r, pick) => cap(join(pick(LEAF_SYL) + (r() < 0.4 ? pick(LEAF_SYL) : ''), pick(LEAF_END))),
+  windsworn: (r, pick) => { const base = cap(join(pick(WIND_ONSET) + pick(WIND_VOWEL), pick(WIND_END))); return r() < 0.25 ? `${base} ${pick(WIND_PERCH)}` : base },
+  mirefolk: (r, pick) => cap(join(pick(MIRE_ONSET) + pick(MIRE_SYL) + (r() < 0.25 ? pick(MIRE_ONSET) + pick(MIRE_SYL) : ''), pick(MIRE_END))),
+  bonewardens: (r, pick) => join(pick(BONE_HEAD), pick(BONE_TAIL)),
+  rememberers: (r, pick) => cap(join(pick(REMEM_SYL) + (r() < 0.3 ? pick(REMEM_SYL) : ''), pick(REMEM_END))),
+}
+
+/** The morphemes and letter set of each people's settlement grammar; the style gate reads these. */
+export const PEOPLE_STYLE = {
+  leafkin: { letters: /^[A-Za-z]+$/, parts: [...LEAF_SYL, ...LEAF_END] },
+  windsworn: { letters: /^[A-Za-z ]+$/, parts: [...WIND_ONSET, ...WIND_END, ...WIND_PERCH] },
+  mirefolk: { letters: /^[A-Za-z]+$/, parts: [...MIRE_SYL, ...MIRE_END] },
+  bonewardens: { letters: /^[A-Za-z]+$/, parts: [...BONE_HEAD, ...BONE_TAIL] },
+  rememberers: { letters: /^[A-Za-z]+$/, parts: [...REMEM_SYL, ...REMEM_END] },
+}
+
+/** Sets `s.name` on every settlement site from its people's grammar, redrawn until pronounceable, clean and unique among `taken` (the town names) and each other. Throws on an unknown people. */
+export function nameSettlements(sites, { seed, taken }) {
+  const used = new Set(taken.map((n) => n.toLowerCase()))
+  sites.forEach((s, index) => {
+    if (!(s.people in PEOPLE_GRAMMAR)) throw new Error(`nameSettlements: no grammar for people ${s.people}`)
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const rand = mulberry32(hash32(seed, 4423, index, attempt))
+      const name = PEOPLE_GRAMMAR[s.people](rand, (list) => list[Math.floor(rand() * list.length)])
+      if (name.length > 12 || used.has(name.toLowerCase()) || denied(name) || !pronounceable(name)) continue
+      used.add(name.toLowerCase())
+      s.name = name
+      return
+    }
+    throw new Error(`nameSettlements: no unique name left for ${s.id}`)
+  })
 }
 
 /** Sets `t.name` on every town: its biome's grammar, redrawn until pronounceable, clean and unique on the island. */

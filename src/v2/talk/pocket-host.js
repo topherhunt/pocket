@@ -12,7 +12,8 @@ import { hash32 } from '../../sim/score.js'
 import { hutLayout } from '../layers/hut.js'
 import { TIP_TOPICS, TipBook, saying, stateOf, tipsOf } from './tips.js'
 import { TOWN_NAMES_VERSION, migrateTownNames } from './migrate-town-names.js'
-import { directions } from './directions.js'
+import { WALK_M_PER_MINUTE, directions, hearsay } from './directions.js'
+import { readRoute } from './geography.js'
 
 // How near a place the player is counted as having reached it, metres past a town's own radius or flat for the rest.
 const REACH = { town: 40, settlement: 60, cave: 50, site: 45, vault: 60 }
@@ -35,8 +36,9 @@ const FOUND_KEPT = 6
 // Townsfolk with nothing else to say give directions this often (percent of their epochs), to one of this many nearest places.
 const DIRECTIONS_PERCENT = 30
 const DIRECTIONS_NEAREST = 3
-// A quest's deadline allows for walking at this pace, metres per world minute (one real second).
-const WALK_M_PER_MINUTE = 1.5
+// Of those, this percent speak of a nonhuman people's country instead, when one lies within this many metres of the town.
+const HEARSAY_PERCENT = 35
+const HEARSAY_M = 2600
 // A found quest's scene stands this far east of the place, metres.
 const SCENE_OFFSET_M = 8
 // The survivor's talk and the opening beast play the first four beats; reaching the first town records any a player skipped (a won first fight stays a win), so the beats behind it open.
@@ -65,13 +67,14 @@ function survivorPaths(opening, hut) {
   return { cove, limp: route([cove, porch, door, seat]), potter: route([seat, door, porch, ...potter, porch, door, seat]) }
 }
 
+const failName = (s) => { throw new Error(`PocketHost: settlement ${s.id} has no name`) }
 const pick = (list, ...salt) => list[hash32(...salt) % list.length]
 
 export class PocketHost {
   /**
-   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `recluses` the lone hermit huts' sites (`{id}`, none off the island), `hut` the opening hut's site (layers/hut.js) or null, `routes` the island's RoadRoutes (layers/routes.js) or null, `labyrinthLooted(site)` whether a labyrinth's treasure is taken, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
+   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `recluses` the lone hermit huts' sites (`{id}`, none off the island), `hut` the opening hut's site (layers/hut.js) or null, `routes` the island's RoadRoutes (layers/routes.js) or null, `terrain` its `{ height(x, z), wet(x, z), biome(x, z), corrupt(x, z, r) }` queries or null (directions then name no geography), `labyrinthLooted(site)` whether a labyrinth's treasure is taken, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
    */
-  constructor(world, { biomeOf, settlements, caves, sites, hermit, recluses = [], hut = null, routes = null, labyrinthLooted = () => false, vault = null, clearing = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
+  constructor(world, { biomeOf, settlements, caves, sites, hermit, recluses = [], hut = null, routes = null, terrain = null, labyrinthLooted = () => false, vault = null, clearing = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
     this.world = world
     this.deliver = deliver
     this.held = held
@@ -83,6 +86,7 @@ export class PocketHost {
     this.night = night
     this.hermit = hermit
     this.routes = routes
+    this.terrain = terrain
     this.labyrinthLooted = labyrinthLooted
     this.vault = vault
     this.clearing = clearing
@@ -96,7 +100,7 @@ export class PocketHost {
     const extra = {
       biomeOf: (town) => biomeOf(town),
       settlements: settlements.map((s) => ({
-        id: s.id, name: `${s.people} home at ${Math.round(s.x)}, ${Math.round(s.z)}`, people: s.people, biome: s.biome, x: s.x, z: s.z,
+        id: s.id, name: s.name === undefined ? failName(s) : s.name, people: s.people, biome: s.biome, x: s.x, z: s.z,
         npcs: NONHUMAN_ROLES.map((role, i) => ({ id: `${s.id}#${i}`, name: pick(NAMES, world.seed, i, Math.round(s.x), Math.round(s.z)), role, pronoun: 'they' })),
       })),
       caves: caves.slice(0, MAX_CAVES).map((c, i) => ({ id: `cave${i}`, name: `${pick(CAVE_HEAD, world.seed, i)} ${pick(CAVE_TAIL, world.seed, i, 7)}`, biome: biomeOf(c), x: c.x, z: c.z, near: null })),
@@ -117,7 +121,7 @@ export class PocketHost {
       // His body is a townsfolk stand-in until the peoples' human male puppet (workstreams/peoples.md) ships; the figure is main.js's townsfolk guest.
       ...(opening === null ? [] : [{ id: 'survivor', kind: 'survivor', people: null, name: 'The survivor', body: 'shepherd' }]),
       ...(hut === null ? [] : [{ id: 'diary', kind: 'diary', people: null, name: 'The trainer\'s diary', body: null }]),
-      ...this.facts.settlements.filter((s) => s.people !== 'humans').map((s) => ({ id: s.id, kind: 'people', people: s.people, name: s.npcs[0].name, body: SPEAKER_BODY[s.people] })),
+      ...this.facts.settlements.filter((s) => s.people !== 'humans').map((s) => ({ id: s.id, kind: 'people', people: s.people, name: s.npcs[0].name, home: s.name, body: SPEAKER_BODY[s.people] })),
       ...(hermit === null ? [] : [{ id: 'hermit', kind: 'hermit', people: null, name: 'The hermit', body: SPEAKER_BODY.hermit }]),
       ...(vault === null ? [] : [{ id: 'vault', kind: 'vault', people: null, name: 'The seed well', body: null }, { id: 'keystone', kind: 'keystone', people: null, name: 'The keystone ledge', body: null }]),
       ...recluses.map((r) => ({ id: r.id, kind: 'recluse', people: null, name: 'A hermit', body: SPEAKER_BODY.hermit })),
@@ -198,7 +202,7 @@ export class PocketHost {
     return lines
   }
 
-  /** Townsfolk with nothing else to say sometimes point her to a nearby hermit or an unlooted labyrinth: `[line]` or `[]`, fixed per (person, epoch). */
+  /** Townsfolk with nothing else to say sometimes point her to a nearby hermit or an unlooted labyrinth, or speak of a nonhuman people's country by hearsay (never by its name): `[line]` or `[]`, fixed per (person, epoch). */
   _directions(npcId, seconds) {
     if (this.routes === null) return []
     const npc = this.quests.npcs.get(npcId)
@@ -207,10 +211,15 @@ export class PocketHost {
     const at = this.world.towns[index].minds.findIndex((m) => m.id === npcId)
     const roll = hash32(index, at, epochOf(seconds), 5511)
     if (roll % 100 >= DIRECTIONS_PERCENT) return []
+    const say = ({ text, toward }) => [{ text, gesture: 'talk-point', toward, claim: null, mood: 'neutral', unlocks: null, about: null, quest: null, moment: 'answer.sure' }]
+    const town = this.world.towns[index].town
+    const folk = this.facts.settlements.filter((s) => s.people !== 'humans' && Math.hypot(s.x - town.x, s.z - town.z) <= HEARSAY_M).sort((a, b) => Math.hypot(a.x - town.x, a.z - town.z) - Math.hypot(b.x - town.x, b.z - town.z))
     const fresh = this.routes.routesFrom(index).filter((r) => r.dest.kind === 'hermit' || !this.labyrinthLooted(r.dest.site)).slice(0, DIRECTIONS_NEAREST)
+    if (folk.length > 0 && (fresh.length === 0 || (roll >>> 20) % 100 < HEARSAY_PERCENT)) return say(hearsay(folk[(roll >>> 8) % Math.min(folk.length, 2)], town, hash32(roll, 4022), this.terrain === null ? null : this.terrain.height))
     if (fresh.length === 0) return []
-    const { text, toward } = directions(this.routes.plan(index, fresh[(roll >>> 8) % fresh.length]), this.world.towns.map((t) => t.name), roll >>> 16)
-    return [{ text, gesture: 'talk-point', toward, claim: null, mood: 'neutral', unlocks: null, about: null, quest: null, moment: 'answer.sure' }]
+    const route = fresh[(roll >>> 8) % fresh.length]
+    const geo = this.terrain === null ? null : readRoute(this.routes.trace(index, route), this.terrain)
+    return say(directions(this.routes.plan(index, route), this.world.towns.map((t) => t.name), hash32(roll, 4021), geo))
   }
 
   // The humans' side of the main line: the first enchanter reads the maker's mark and sends her to the maker's town, whose enchanter sends her on to the hermit, and the largest town's elder is the guild's leader and holds its piece.

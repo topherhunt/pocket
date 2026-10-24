@@ -33,10 +33,10 @@ export const STRIDER = {
 /** A strider's size against the shipped body, from `u` in 0..1. */
 export const striderSize = (u) => STRIDER.size.mean * (STRIDER.size.vary[0] + (STRIDER.size.vary[1] - STRIDER.size.vary[0]) * u)
 
-// The arc ladder (critters.js ladderTier): puppet tiers 0..2, then the side card (litter-cards.js HEADING) from where tier 3 began out to the wildlife cards' cull, the CARD_RUNGS ladder's last reach; RUNGS is undrawn.
-const STEPS = [1, LOD_STEP, LOD_STEP ** 2, LOD_STEP ** (CARD_RUNGS - 1)]
-const CARD_RUNG = 3
-const RUNGS = LOD_RUNGS
+// The arc ladder (critters.js ladderTier): the body's LOD 0 puppet out to 4 times the distance it subtends LOD_DEG of arc, then the side card (litter-cards.js HEADING) out to the wildlife cards' cull, the CARD_RUNGS ladder's last reach; RUNGS is undrawn. No mid tier: DESIGN.md §5.
+const STEPS = [LOD_STEP ** 2, LOD_STEP ** (CARD_RUNGS - 1)]
+const CARD_RUNG = 1
+const RUNGS = 2
 // Shared-pool ids per layer (LitterCards.claim): more than the live striders of either layer.
 const CARD_IDS = 64
 
@@ -327,7 +327,7 @@ export class Striders {
       p.group.matrixWorldNeedsUpdate = true
       if (p.done) this._unpuppet(m)
     }
-    // Heard as far as the puppets reached before the card rung took tier 3's span.
+    // Heard out to 8 times its base distance, puppet or card.
     if (want === -1 && !(card && m.dist <= base * LOD_STEP ** (LOD_RUNGS - 1))) return
     Object.assign(m.tread, { x: pose.x, y: pose.y, z: pose.z, size: this.asset.sizeM * pose.size, clip: pose.clip, cycle: this.clipS.get(clip) / Math.abs(scale), speed: Math.abs(pose.speed) })
     if (!pose.swim) this.treading.push(m.tread)

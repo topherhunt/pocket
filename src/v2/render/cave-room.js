@@ -508,15 +508,8 @@ export class CaveRoom {
       tmpM.compose(tmpP.set(end.x, end.y - DOOR.sunk, end.z), tmpQ, tmpS.set(1, 1, 1))
       return { color, lit: this._rock(end.x - n.dx * s, y, end.z - n.dz * s) }
     }
-    // A grove hut's door stands free in its front wall, lit by what is before it.
-    const hut = (color) => (d) => {
-      tmpQ.setFromEuler(tmpE.set(0, Math.atan2(d.dx, d.dz), 0))
-      tmpM.compose(tmpP.set(d.x, d.y - DOOR.sunk, d.z), tmpQ, tmpS.set(1, 1, 1))
-      return { color, lit: this._rock(d.x + d.dx * 0.8, d.y + DOOR.h / 2, d.z + d.dz * 0.8) }
-    }
-    const huts = this.plan.props.hutDoors
-    this._instanced(door.wood, [...cellars, ...huts], (n) => (n.kind === 'mouth' ? place(DOOR_WOOD)(n) : hut(DOOR_WOOD)(n)), this.woodMaterial)
-    this._instanced(door.iron, [...cellars, ...huts], (n) => (n.kind === 'mouth' ? place(DOOR_IRON)(n) : hut(DOOR_IRON)(n)), this.propMaterial)
+    this._instanced(door.wood, cellars, place(DOOR_WOOD), this.woodMaterial)
+    this._instanced(door.iron, cellars, place(DOOR_IRON), this.propMaterial)
   }
 
   /** The hour on the mouths: `dayness` 0 (night) to 1 (day) tints the daylight baked round them from night blue to white. */

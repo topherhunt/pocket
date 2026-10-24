@@ -16,6 +16,9 @@ export const ROUTES = {
   // Metres ahead of a fork along a way that its bearing is read at, and the step directions round distances to.
   look: 15,
   step: 50,
+  // Metres between the trace's samples, and how far past the turn-off the road ahead is traced for a landmark.
+  sample: 10,
+  ahead: 800,
 }
 
 const KIND_LABEL = { labyrinth: 'Labyrinth', hermit: 'Hermitage' }
@@ -38,6 +41,7 @@ export class RoadRoutes {
     this.towns = towns
     this.nodes = roadPlan.nodes
     this.ways = roadPlan.ways
+    this.crossings = roadPlan.crossings
     this.ports = towns.map((_, i) => this.nodes.filter((n) => n.town === i))
     this._toward = new Map()
     const rec = new Map(records.map((r) => [r.id, r]))
@@ -52,6 +56,8 @@ export class RoadRoutes {
       const t = trailOf(s.id)
       if (t !== undefined) dests.push({ id: s.id, kind: 'hermit', site: s, x: s.x, z: s.z, trail: t })
     }
+    this._rec = rec
+    this._byRecord = byRecord
     this.dests = dests.map((d) => ({ ...d, join: this._join(d, rec, byRecord) }))
     this._from = new Map()
   }
@@ -222,14 +228,88 @@ export class RoadRoutes {
       last = n
     })
     const side = via.n.id === way.a ? dest.join.side : dest.join.side === 'left' ? 'right' : 'left'
-    return { port, nodes, turns, side, after: dist.get(via.n.id) + via.along - dist.get(last.id) }
+    return { port, nodes, ways: outs, along: via.along, turns, side, after: dist.get(via.n.id) + via.along - dist.get(last.id) }
+  }
+
+  // What a bridge way crosses, 'river' or 'lake'.
+  _water(way) {
+    return this.crossings[way.crossing].river === null ? 'lake' : 'river'
+  }
+
+  // The points of `way` walked from node `from` between `start` and `limit` metres along, as `[x, z, bridge]` (`bridge` is false or what a bridge way crosses, which is its two nodes).
+  _walk(way, from, limit = Infinity, start = 0) {
+    if (way.pts === undefined) {
+      const o = this.other(way, from)
+      const kind = this._water(way)
+      return [[from.x, from.z, kind], [o.x, o.z, kind]]
+    }
+    const seq = way.a === from.id ? way.pts : [...way.pts].reverse()
+    const out = []
+    let run = 0
+    for (let i = 1; i < seq.length && run < limit; i++) {
+      const a = seq[i - 1], b = seq[i], len = dist2(a[0], a[2], b[0], b[2])
+      if (len === 0) continue
+      const t0 = Math.min(1, Math.max(0, (start - run) / len)), t1 = Math.min(1, (limit - run) / len)
+      const at = (t) => [a[0] + (b[0] - a[0]) * t, a[2] + (b[2] - a[2]) * t, false]
+      if (t1 > t0) {
+        if (out.length === 0) out.push(at(t0))
+        out.push(at(t1))
+      }
+      run += len
+    }
+    return out
+  }
+
+  // Resamples `[x, z, bridge]` points every ROUTES.sample metres, and at the last point: `[{ x, z, s, bridge }]` with `s` counted from `s0`.
+  _resample(points, s0 = 0) {
+    if (points.length === 0) return []
+    const out = [{ x: points[0][0], z: points[0][1], s: s0, bridge: points[0][2] }]
+    let acc = 0, next = ROUTES.sample
+    for (let i = 1; i < points.length; i++) {
+      const [ax, az] = points[i - 1], [bx, bz, bridge] = points[i]
+      const len = dist2(ax, az, bx, bz)
+      for (; next <= acc + len; next += ROUTES.sample) {
+        const t = (next - acc) / len
+        out.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, s: s0 + next, bridge })
+      }
+      acc += len
+    }
+    if (out.at(-1).s < s0 + acc) out.push({ x: points.at(-1)[0], z: points.at(-1)[1], s: s0 + acc, bridge: points.at(-1)[2] })
+    return out
+  }
+
+  /** The walk of `route` (from routesFrom(index)) as samples `ROUTES.sample` m apart from the town to the destination: `{ samples: [{ x, z, s, bridge }], joinS, ahead, end }`, `joinS` the metres at which the trail leaves the road, `ahead` the samples of the road beyond the turn-off for `ROUTES.ahead` m (counted from `joinS`) and `end` the node it ends at, as `{ town, bridge, s }` (`s` is where the way ends) or null when that is farther. */
+  trace(index, route) {
+    const points = []
+    const add = (list) => { for (const p of list) if (points.length === 0 || p[0] !== points.at(-1)[0] || p[1] !== points.at(-1)[1]) points.push(p) }
+    route.nodes.slice(0, -1).forEach((n, i) => add(this._walk(route.ways[i], n)))
+    const way = route.ways.at(-1)
+    const entry = route.nodes.at(-1)
+    add(this._walk(way, entry, route.along))
+    const joinAt = points.length - 1
+    const chain = []
+    for (let t = route.dest.trail; ; t = this._byRecord.get(t.onto)) {
+      chain.unshift(t)
+      if (t.onto === 'road') break
+    }
+    for (const t of chain) add([...this._rec.get(t.record).pts].reverse().map((p) => [p[0], p[2], false]))
+    const samples = this._resample(points)
+    const joinS = this._resample(points.slice(0, joinAt + 1)).at(-1).s
+    const wayLen = this._resample(this._walk(way, entry)).at(-1).s
+    const exit = this.other(way, entry)
+    const ahead = this._resample(this._walk(way, entry, route.along + ROUTES.ahead, route.along), joinS)
+    const left = wayLen - route.along
+    const onward = exit.ways.filter((w) => w !== way.id)
+    const bridge = onward.length === 1 && this.ways[onward[0]].crossing >= 0 && !exit.port ? this._water(this.ways[onward[0]]) : false
+    const end = left <= ROUTES.ahead && ((exit.town >= 0 && exit.town !== index) || bridge) ? { town: exit.town, bridge, s: joinS + left } : null
+    return { samples, joinS, ahead, end }
   }
 
   _vec(angle) {
     return [Math.cos(angle), Math.sin(angle)]
   }
 
-  /** The route's side and rounded distance, with its exit direction: `{ exit: { dir, x, z }, turns, side, metres }`. */
+  /** The route's side and distances, with its exit direction: `{ dest, exit: { dir, x, z }, turns, side, metres, total }`, `metres` since the last fork (rounded) and `total` the whole walk. */
   plan(index, route) {
     const t = this.towns[index]
     const street = t.roads[route.port.port.stub]
@@ -241,6 +321,7 @@ export class RoadRoutes {
       turns: route.turns.map((s) => ({ dir: s.dir, town: s.town })),
       side: route.side,
       metres: Math.max(ROUTES.step, Math.round(route.after / ROUTES.step) * ROUTES.step),
+      total: route.length,
     }
   }
 

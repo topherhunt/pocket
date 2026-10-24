@@ -2,12 +2,16 @@
 //
 //   node scripts/check-town-names.mjs     (after npm run bake:v3)
 
-import { SEED } from '../src/v2/config.js'
+import { SEED, WORLD_HALF } from '../src/v2/config.js'
 import { planWorld } from '../src/v2/layers/world-plan.js'
-import { STYLE, denied, nameTowns, pronounceable, townName } from '../src/v2/layers/names.js'
+import { PEOPLE_STYLE, STYLE, denied, nameSettlements, nameTowns, pronounceable, townName } from '../src/v2/layers/names.js'
 import { RoadRoutes, ROUTES } from '../src/v2/layers/routes.js'
 import { compass, TalkWorld } from '../src/v2/talk/world.js'
 import { PocketHost } from '../src/v2/talk/pocket-host.js'
+import { GEO, readRoute } from '../src/v2/talk/geography.js'
+import { RIDGE_M, WALK_M_PER_MINUTE, directions, hearsay, walkTime } from '../src/v2/talk/directions.js'
+import { BIOME_TIER } from '../src/pocket/danger.js'
+import { corruptionNear, planIslandCorruption } from '../src/pocket/corruption.js'
 import { retiredTownName } from '../src/v2/talk/migrate-town-names.js'
 import { epochOf } from '../src/v2/talk/quests.js'
 import { loadIslandField } from './lib/island-field.mjs'
@@ -238,18 +242,23 @@ console.log(`  info  ${turned.length} routes take at least one fork`)
 
 // --- the townsfolk ---
 const world = new TalkWorld(SEED, towns)
-const settlements = [{ id: 'leafkin:0,0', people: 'leafkin', biome: 'forest', x: 3000, z: -2000 }]
-const build = (opts = {}) => new PocketHost(world, { biomeOf: (p) => p.biome, settlements, caves: [{ x: -2000, z: 1500 }], sites: [{ id: 'site0', name: 'the wreck', kind: 'wreck', x: -3000, z: -1500 }], hermit: null, held: () => ({}), slots: () => 8, take: () => {}, night: () => {}, deliver: () => {}, routes, ...opts })
-const said = (host, from, to) => {
+const settlements = plan.settlements
+const corruption = planIslandCorruption({ seed: SEED, biome, coast, field, layers, towns, opening: plan.spawn, half: WORLD_HALF })
+const wetAt = (x, z) => { const l = layers.waterLevelAt(x, z); return l !== null && l > surface(x, z) }
+const terrain = { height: surface, wet: wetAt, biome, corrupt: (x, z, r) => corruptionNear(corruption.grid, x, z, r) }
+const build = (opts = {}) => new PocketHost(world, { biomeOf: (p) => p.biome, settlements, caves: [{ x: -2000, z: 1500 }], sites: [{ id: 'site0', name: 'the wreck', kind: 'wreck', x: -3000, z: -1500 }], hermit: null, held: () => ({}), slots: () => 8, take: () => {}, night: () => {}, deliver: () => {}, routes, terrain, ...opts })
+const HEARSAY_RE = /\b(Leafkin|Windsworn|Mirefolk|Bonewardens?|Rememberers)\b/
+const talk = (host, from, to) => {
   const out = []
-  for (const town of world.towns) for (const m of town.minds) for (let e = from; e < to; e++) for (const l of host.lines(m.id, e * 3600 + 5, 0)) if (l.gesture === 'talk-point' && /path will be on your/.test(l.text)) out.push({ ...l, who: m.id })
+  for (const town of world.towns) for (const m of town.minds) for (let e = from; e < to; e++) for (const l of host.lines(m.id, e * 3600 + 5, 0)) if (l.gesture === 'talk-point') out.push({ ...l, who: m.id, town: town.town })
   return out
 }
+const said = (host, from, to) => talk(host, from, to).filter((l) => /(will be on|leaves on) your/.test(l.text))
 const open = build({ labyrinthLooted: () => false })
 const told = said(open, 0, 40)
 check(told.length > 10, 'townsfolk sometimes give directions to a labyrinth or a hermit', `${told.length} lines`)
 check(told.some((l) => /labyrinth path/.test(l.text)) && told.some((l) => /hermit's footpath/.test(l.text)), 'they give both labyrinth and hermit directions')
-check(told.every((l) => /Head out of town to the (north|northeast|east|southeast|south|southwest|west|northwest)/i.test(l.text) && /on your (left|right)/.test(l.text)), 'every direction opens with the way out of town and ends with the side the path leaves on', told[0]?.text)
+check(told.every((l) => /(head out of town to the|take the) (north|northeast|east|southeast|south|southwest|west|northwest)( road out of town)?/i.test(l.text) && /on your (left|right)/.test(l.text)), 'every direction gives the way out of town and the side the path leaves on', told[0]?.text)
 check(told.every((l) => typeof l.toward.x === 'number' && typeof l.toward.z === 'number' && /road$/.test(l.toward.label)), 'every direction points (talk-point) at the road out of town')
 check(told.some((l) => /take the \w+ road toward [A-Z]/.test(l.text)) || turned.length === 0, 'directions that pass a fork name the road and the town it leads to')
 const share = told.length / (world.towns.reduce((n, t) => n + t.minds.length, 0) * 40)
@@ -263,9 +272,166 @@ const onlyLooted = routes.dests.filter((d) => d.kind === 'labyrinth' && half.has
 const toldSome = said(some, 0, 40)
 check(toldSome.length > 0, 'one looted labyrinth leaves the rest to point to', `${toldSome.length} lines`)
 const firstLine = (host) => host.lines(world.towns[0].minds[0].id, 5, 0)
-check(firstLine(build({ routes: null })).every((l) => !/path will be on your/.test(l.text)), 'a host without routes gives no directions')
+check(firstLine(build({ routes: null })).every((l) => !/(will be on|leaves on) your/.test(l.text)), 'a host without routes gives no directions')
 void onlyLooted
 void epochOf
+
+// --- the nonhuman peoples' settlements ---
+const PEOPLES = Object.keys(PEOPLE_STYLE)
+const lore = plan.settlements
+check(lore.length > 0 && lore.every((s) => typeof s.name === 'string'), 'every nonhuman settlement has a name', lore.map((s) => s.name).join(', '))
+const everyName = [...names, ...lore.map((s) => s.name)].map((n) => n.toLowerCase())
+check(new Set(everyName).size === everyName.length, 'settlement names are unique island-wide, alongside the human towns')
+for (const p of PEOPLES) {
+  const mine = lore.filter((s) => s.people === p)
+  const bad = mine.filter((s) => !PEOPLE_STYLE[p].letters.test(s.name) || !PEOPLE_STYLE[p].parts.some((part) => s.name.toLowerCase().includes(part.toLowerCase())))
+  check(bad.length === 0 && mine.length > 0, `the ${p} settlements are named in the ${p} grammar`, mine.map((s) => s.name).join(', '))
+}
+check(lore.every((s) => pronounceable(s.name) && !denied(s.name)), 'settlement names are pronounceable and clear of the deny-list')
+const relore = lore.map((s) => ({ id: s.id, people: s.people }))
+nameSettlements(relore, { seed: SEED, taken: names })
+check(relore.every((s, i) => s.name === lore[i].name), 'naming the settlements twice gives the same names')
+const wide = Object.fromEntries(PEOPLES.map((p) => [p, []]))
+for (const seed of [1, 7, 4242]) for (const p of PEOPLES) {
+  const sites = Array.from({ length: 12 }, (_, i) => ({ id: `${p}${i}`, people: p }))
+  nameSettlements(sites, { seed, taken: [] })
+  wide[p].push(...sites.map((s) => s.name))
+  check(new Set(sites.map((s) => s.name.toLowerCase())).size === 12, `twelve ${p} names on seed ${seed} are all different`)
+}
+check(PEOPLES.every((p) => wide[p].every((n) => PEOPLE_STYLE[p].letters.test(n) && pronounceable(n) && !denied(n))), 'the peoples\' grammars give pronounceable, clean names in their alphabets over many seeds')
+check(PEOPLES.every((p) => PEOPLES.filter((q) => q !== p).every((q) => wide[p].filter((n) => wide[q].includes(n)).length < wide[p].length / 4)), 'each people\'s names differ from every other people\'s', PEOPLES.map((p) => wide[p].slice(0, 3).join('/')).join(' | '))
+check(exits.every((s) => s.boards.every((b) => !lore.some((l) => l.name === b.label))), 'no signpost carries a settlement name')
+
+// Locals name their home; humans never do.
+const peopleHost = build()
+const locals = lore.map((s) => peopleHost.speak(s.id, 5))
+const greeted = lore.filter((s, i) => s.people !== 'rememberers' && locals[i].text.includes(s.name))
+check(greeted.length === lore.filter((s) => s.people !== 'rememberers').length, 'each people\'s speaker greets the player with their settlement\'s name', locals.slice(0, 2).map((l) => l.text.slice(0, 70)).join(' | '))
+const everyLine = talk(peopleHost, 0, 60)
+check(everyLine.every((l) => lore.every((s) => !l.text.includes(s.name))), 'no human line, directions or hearsay, ever holds a settlement\'s name', `${everyLine.length} pointing lines`)
+const heard = everyLine.filter((l) => HEARSAY_RE.test(l.text))
+check(heard.length > 5, 'townsfolk speak of the peoples by hearsay', `${heard.length} lines, e.g. ${heard[0]?.text}`)
+check(new Set(heard.map((l) => HEARSAY_RE.exec(l.text)[1].replace(/s$/, ''))).size >= 3, 'hearsay covers several peoples')
+const nameOfPeople = { Leafkin: 'leafkin', Windsworn: 'windsworn', Mirefolk: 'mirefolk', Bonewardens: 'bonewardens', Bonewarden: 'bonewardens', Rememberers: 'rememberers' }
+const wrongHearsay = heard.filter((l) => {
+  const people = nameOfPeople[HEARSAY_RE.exec(l.text)[1]]
+  const dir = /(\w+) of here/.exec(l.text)[1]
+  return !lore.some((s) => s.people === people && Math.hypot(s.x - l.town.x, s.z - l.town.z) <= 2600 && compass(s.x - l.town.x, s.z - l.town.z) === dir)
+})
+check(wrongHearsay.length === 0, 'a hearsay line names a people and compass direction that match a real settlement within reach of the town', wrongHearsay[0]?.text)
+const ridged = heard.filter((l) => /other side of the mountain/.test(l.text))
+const falseRidge = ridged.filter((l) => {
+  const people = nameOfPeople[HEARSAY_RE.exec(l.text)[1]]
+  const dir = /(\w+) of here/.exec(l.text)[1]
+  return !lore.some((s) => s.people === people && compass(s.x - l.town.x, s.z - l.town.z) === dir && ridgeBetween(l.town, s))
+})
+function ridgeBetween(a, b) {
+  const len = Math.hypot(b.x - a.x, b.z - a.z)
+  const ends = Math.max(surface(a.x, a.z), surface(b.x, b.z))
+  for (let d = 100; d < len - 100; d += 5) if (surface(a.x + ((b.x - a.x) * d) / len, a.z + ((b.z - a.z) * d) / len) >= ends + RIDGE_M) return true
+  return false
+}
+check(falseRidge.length === 0, '"on the other side of the mountain" is said only when a ridge really rises between the town and the people', `${ridged.length} lines say it`)
+const unridged = heard.filter((l) => !/other side of the mountain/.test(l.text))
+check(unridged.every((l) => /(out in|up in|down in) the /.test(l.text)), 'hearsay without a mountain gives the people\'s country instead', unridged[0]?.text)
+
+// --- walking time ---
+const hours = (h) => h * 60 * WALK_M_PER_MINUTE
+check(WALK_M_PER_MINUTE === 1.5, 'the assumed walking pace is the quests\' 1.5 m per world minute')
+check(walkTime(hours(1)) === 'an hour\'s walk' && walkTime(hours(6)) === 'a quarter day\'s walk' && walkTime(hours(12)) === 'half a day\'s walk' && walkTime(hours(18)) === 'most of a day' && walkTime(hours(24)) === 'a full day\'s walk', 'walking time reads an hour, a quarter day, half a day, most of a day at 90 m an hour', [100, 540, 1080, 1620].map(walkTime).join(' / '))
+const sweep = Array.from({ length: 200 }, (_, i) => walkTime((i + 1) * 10))
+const order = ['a short walk', 'an hour\'s walk', 'a couple of hours\' walk', 'half a morning\'s walk', 'a quarter day\'s walk', 'half a day\'s walk', 'most of a day', 'a full day\'s walk', 'more than a day\'s walk']
+check(sweep.every((w, i) => i === 0 || order.indexOf(w) >= order.indexOf(sweep[i - 1])), 'a longer walk is never said as a shorter time')
+check(told.every((l) => !/paces/.test(l.text) && /from here/.test(l.text)), 'directions give no paces, and say how long the walk is from here')
+
+// --- geography: every cue said is true of the walked route ---
+const tally = {}
+const lies = []
+const BR = /(\w+)/
+let lines = 0
+for (let i = 0; i < towns.length; i++) {
+  for (const r of routes.routesFrom(i)) {
+    const trace = routes.trace(i, r)
+    const geo = readRoute(trace, terrain)
+    const p = routes.plan(i, r)
+    const S = trace.samples
+    const joinIdx = S.findIndex((q) => q.s >= trace.joinS)
+    const hs = (q) => surface(q.x, q.z)
+    const tag = `${towns[i].name} -> ${r.dest.id}`
+    if (Math.abs(S.at(-1).s - r.length) > 25) lies.push(`${tag}: trace ${S.at(-1).s.toFixed(0)} m vs route ${r.length.toFixed(0)} m`)
+    for (let roll = 0; roll < 24; roll++) {
+      const mixed = (roll * 2654435761) >>> 0
+      const d = directions(p, names, mixed, geo)
+      lines++
+      const t = d.text
+      const has = (id) => d.cues.includes(id)
+      const claims = {
+        corrupt: /corruption/.test(t),
+        water: /(road crosses|will cross) (a river|the water|a stretch of water)/.test(t),
+        tooFar: /(went too far|gone past)/.test(t),
+        slopeUp: /(uphill most|road climbs most)/.test(t),
+        slopeDown: /downhill/.test(t),
+        night: /(at night|after dark)/.test(t),
+        border: /border into/.test(t),
+        climb: /(up the mountain|a hillside|down the slope)/.test(t),
+      }
+      for (const [id, said] of [['corrupt', claims.corrupt], ['water', claims.water], ['tooFar', claims.tooFar], ['slope', claims.slopeUp || claims.slopeDown], ['night', claims.night], ['border', claims.border], ['climb', claims.climb]]) {
+        if (said !== has(id)) lies.push(`${tag}: cue ${id} ${said ? 'said but not listed' : 'listed but not said'}`)
+        if (said) tally[id] = (tally[id] ?? 0) + 1
+      }
+      if (claims.corrupt && !S.some((q) => corruptionNear(corruption.grid, q.x, q.z, GEO.corruptM))) lies.push(`${tag}: corruption said, none near the route`)
+      if (claims.water) {
+        const deck = S.filter((q) => q.bridge !== false)
+        const wet = S.some((q) => q.s > 0 && wetAt(q.x, q.z))
+        const mid = deck.length === 0 ? null : deck[Math.floor(deck.length / 2)]
+        if (!(mid !== null && layers.waterLevelAt(mid.x, mid.z) !== null) && !wet) lies.push(`${tag}: water said, the route crosses none`)
+        if (/a river/.test(t) && !(deck.length > 0 && routes.crossings.some((c) => c.river !== null && Math.hypot(c.x - mid.x, c.z - mid.z) < 120))) lies.push(`${tag}: river said, no river bridge`)
+      }
+      if (claims.slopeUp && !(hs(S[joinIdx]) - hs(S[0]) >= GEO.road)) lies.push(`${tag}: uphill said, the road rises ${(hs(S[joinIdx]) - hs(S[0])).toFixed(0)} m`)
+      if (claims.slopeDown && !(hs(S[0]) - hs(S[joinIdx]) >= GEO.road)) lies.push(`${tag}: downhill said, the road falls ${(hs(S[0]) - hs(S[joinIdx])).toFixed(0)} m`)
+      if (claims.climb) {
+        const rise = hs(S.at(-1)) - hs(S[joinIdx]), len = S.at(-1).s - trace.joinS
+        const ok = /up the mountain/.test(t) ? rise >= GEO.mountain && rise / len >= GEO.grade : /hillside/.test(t) ? rise >= GEO.hill && rise / len >= GEO.grade : -rise >= GEO.hill && -rise / len >= GEO.grade
+        if (!ok) lies.push(`${tag}: trail climb said, the trail rises ${rise.toFixed(0)} m over ${len.toFixed(0)}`)
+      }
+      if (claims.night && !(S.some((q) => BIOME_TIER[biome(q.x, q.z)] >= GEO.nightTier) || S.some((q) => corruptionNear(corruption.grid, q.x, q.z, GEO.corruptM)))) lies.push(`${tag}: night danger said of a safe route`)
+      if (claims.border) {
+        const m = /border into the (\w+)/.exec(t)
+        const into = biome(S[joinIdx].x, S[joinIdx].z)
+        const word = { forest: 'forest', snow: 'snows', desert: 'desert', canyon: 'canyons', jungle: 'jungle', swamp: 'swamp' }[into]
+        if (m[1] !== word) lies.push(`${tag}: border into ${m[1]} but the turn-off is in ${into}`)
+        const said = /, and (just past|[^,]+? after) the border/.exec(t)
+        const want = geo.border.after < 45 ? 'just past' : `${walkTime(geo.border.after)} after`
+        if (said === null || said[1] !== want) lies.push(`${tag}: border distance said as ${said === null ? 'nothing' : said[1]}, not ${want}`)
+        const at = (m) => S.find((q) => q.s >= trace.joinS - geo.border.after + m)
+        if (geo.border.after >= 45 && biome(at(40).x, at(40).z) !== into) lies.push(`${tag}: the road is not in ${into} 40 m past the border`)
+        if (!S.some((q) => q.s < trace.joinS - geo.border.after && biome(q.x, q.z) !== into)) lies.push(`${tag}: the road is in ${into} before the border`)
+      }
+      if (claims.tooFar) {
+        const m = /If you get to (.*), you went too far|Once you reach (.*), you have gone past/.exec(t)
+        const what = m[1] ?? m[2]
+        const ahead = trace.ahead
+        const last = trace.end
+        const biomeNames = { 'the forest': 'forest', 'the snows': 'snow', 'the desert': 'desert', 'the canyons': 'canyon', 'the jungle': 'jungle', 'the swamp': 'swamp' }
+        if (what in biomeNames) {
+          const b = biomeNames[what]
+          if (!ahead.some((q) => biome(q.x, q.z) === b) || biome(S[joinIdx].x, S[joinIdx].z) === b) lies.push(`${tag}: too far at ${what}, the road ahead never enters it`)
+        } else if (towns.some((x) => x.name === what)) {
+          const town = towns.find((x) => x.name === what)
+          if (last === null || last.town !== towns.indexOf(town) || last.s - trace.joinS > 800) lies.push(`${tag}: too far at ${what}, the way does not end there`)
+        } else if (last === null || last.bridge === false) lies.push(`${tag}: too far at a bridge the way does not meet`)
+      }
+    }
+  }
+}
+check(lines > 500 && lies.length === 0, 'every ground cue a speaker voices is true of the walked route (water, uphill, downhill, mountain trail, border, too far, corruption, night)', lies.slice(0, 3).join(' ; ') || `${lines} lines checked`)
+console.log(`  info  cue counts over all routes and wordings: ${JSON.stringify(tally)}`)
+check(['water', 'tooFar', 'slope', 'night', 'border', 'climb'].every((id) => (tally[id] ?? 0) > 0), 'the island supports a line for every ground cue but corruption', JSON.stringify(tally))
+const noGeo = directions(routes.plan(0, routes.routesFrom(0)[0]), names, 5, null)
+check(noGeo.cues.length === 0 && !/corruption|uphill|downhill|border|night|too far/.test(noGeo.text), 'with no terrain, directions voice no ground cue')
+const night = directions(routes.plan(0, routes.routesFrom(0)[0]), names, 5, { slope: null, climb: null, water: null, border: null, into: 'forest', tooFar: null, corrupt: null, night: false })
+check(!/night|dark|corruption|river|water|border|uphill|downhill|too far/.test(night.text), 'a route with no cues gets no cue sentence')
+void BR
 
 // --- the save migration ---
 const host = build()

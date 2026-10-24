@@ -450,7 +450,7 @@ console.log('\n6. the ferns a room plants\n')
   // A plant given a y sits on that surface -- a roof -- sunk into it as a fern is into the ground; one without takes the ground under it.
   const seated = standing.filter((id, i) => id >= 0 && Math.abs(bed.instY[id] - ((plants[i].y ?? GROUND) - sink * plants[i].scale)) < 1e-5).length
   check(sized === plants.length && seated === plants.length, 'at the size it was given, seated on its own y where it has one and on the ground where it has not', `${sized} sized, ${seated} seated`)
-  // A nest's ferns (roosts.js fernsIn) are the same plants, asked for a tile at a time.
+  // A nest layer's ferns are the same plants, asked for a tile at a time.
   taken.clear()
   const nests = { fernsIn: (x0, z0, x1, z1, out) => { out.push(...plants.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1)); return out }, fernsBound: () => 5 }
   const nested = new Ferns(new THREE.Scene(), steep, flood, layers, textures, { seed: 7, cards: new LitterCards(8192), nests })

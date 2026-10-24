@@ -258,8 +258,8 @@ console.log('\nmarking')
   const { townPlan: { towns } } = planTownsAndRoads({ ground: (x, z) => hm.sample(x, z), surface: (x, z) => field.heightAt(x, z), layers, seed: SEED, keepClear: [{ x: -320, z: 1367, r: 0 }] })
   const world = new TalkWorld(SEED, towns)
   const settlements = [
-    ...GLADES.map((g) => ({ ...g, people: 'leafkin', biome: 'forest' })),
-    { id: 'windsworn:0,0', people: 'windsworn', biome: 'canyon', x: 3000, z: -2000 },
+    ...GLADES.map((g) => ({ ...g, name: `Glade ${g.id}`, people: 'leafkin', biome: 'forest' })),
+    { id: 'windsworn:0,0', name: 'Home of windsworn', people: 'windsworn', biome: 'canyon', x: 3000, z: -2000 },
   ]
   const build = (state = null) => new PocketHost(world, { biomeOf: () => 'forest', settlements, caves: [], sites: [], hermit: null, held: () => ({}), slots: () => 8, take: () => {}, night: () => {}, deliver: () => {}, state })
   const host = build()

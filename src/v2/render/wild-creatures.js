@@ -1,16 +1,23 @@
 import * as THREE from 'three'
+import { CARD_RUNGS, LOD_DEG, LOD_STEP, distAt, ladderTier } from './critters.js'
+import { CardRung } from './card-rung.js'
+import { levelScale } from '../../pocket/stats.js'
+import { cardPicture } from './litter-cards.js'
 
-// The roster on the island (design/pocket/wildlife/renderer.md): every wild creature in view is an instance of ONE
-// BatchedMesh, so the whole herd is a single draw call per eye. Geometry, bone-pose texels and the colour atlas come
-// from tools/creatures/ship-roster.mjs (public/creatures/roster/); the vertex shader skins from the pose texture.
+// The roster on the island (design/pocket/wildlife/renderer.md): a creature in view is LOD 0 of its species, one InstancedMesh per species made when the first of it comes near (a species with none near is not drawn), or past its mesh a heading card of the shared LitterCards pool (card-rung.js). Geometry, bone-pose texels and the colour atlas come from tools/creatures/ship-roster.mjs (public/creatures/roster/); the vertex shader skins from the pose texture, each instance's clips riding in per-instance attributes.
 // What moves and what notices her is src/pocket/wild-world.js; this file only draws it.
 
 export const DRAW = {
-  max: 160, // instances at once; the nearest win
-  lodM: 45, // LOD 0 inside this, LOD 1 beyond
-  drawM: 210, // nothing is drawn past this
+  max: 160, // creatures at once, meshes and cards together; the nearest win
+  drawM: 210, // nothing is drawn past this, however large
   blendS: 0.2, // seconds to cross-fade between clips
+  cardBakesPerFrame: 2, // species pictures photographed in one update
 }
+
+// Mesh out to 4 times the distance a body subtends LOD_DEG of arc, card out to the wildlife cards' reach (the CARD_RUNGS ladder's last), then nothing.
+const RUNGS = 2
+const STEPS = [LOD_STEP ** 2, LOD_STEP ** (CARD_RUNGS - 1)]
+const CARD_IDS = DRAW.max + 32
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
@@ -46,7 +53,8 @@ export function rustleBuffer(ctx) {
 
 const VERT_DECLS = /* glsl */ `
   uniform highp sampler2D uPose;
-  uniform highp sampler2D uInst;
+  attribute vec4 aInstA;
+  attribute vec4 aInstB;
   attribute vec4 aJoint;
   attribute vec4 aWeight;
   vec4 wcTexel( float i ) {
@@ -81,9 +89,8 @@ const VERT_DECLS = /* glsl */ `
 `
 
 const SKIN = /* glsl */ `
-  float wcId = getIndirectIndex( gl_DrawID );
-  vec4 wcA = texelFetch( uInst, ivec2( int( wcId ) * 2, 0 ), 0 );
-  vec4 wcB = texelFetch( uInst, ivec2( int( wcId ) * 2 + 1, 0 ), 0 );
+  vec4 wcA = aInstA;
+  vec4 wcB = aInstB;
   vec3 wcP = vec3( 0.0 );
   vec3 wcN = vec3( 0.0 );
   wcSkin( wcA, position, objectNormal, 1.0 - wcB.w, wcP, wcN );
@@ -91,11 +98,10 @@ const SKIN = /* glsl */ `
   objectNormal = normalize( wcN );
 `
 
-function makeMaterial(atlas, pose, inst) {
+function makeMaterial(atlas, pose) {
   const material = new THREE.MeshLambertMaterial({ map: atlas })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPose = { value: pose }
-    shader.uniforms.uInst = { value: inst }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_DECLS}`)
       .replace('#include <skinbase_vertex>', SKIN)
@@ -105,7 +111,7 @@ function makeMaterial(atlas, pose, inst) {
   return material
 }
 
-/** BatchedMesh geometry for one LOD block of geo.bin: positions dequantised, the rest as shipped. */
+/** Geometry for one LOD block of geo.bin: positions dequantised, the rest as shipped. */
 function lodGeometry(geo, L) {
   const g = new THREE.BufferGeometry()
   const pos = new Uint16Array(geo, L.pos, L.verts * 3)
@@ -120,6 +126,14 @@ function lodGeometry(geo, L) {
   return g
 }
 
+/** A half-float's bits as a number. */
+function halfToFloat(h) {
+  const e = (h >> 10) & 0x1f, m = h & 0x3ff, sign = h & 0x8000 ? -1 : 1
+  if (e === 0) return sign * m * 2 ** -24
+  if (e === 31) return m ? NaN : sign * Infinity
+  return sign * (1 + m / 1024) * 2 ** (e - 15)
+}
+
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0)
 const CORRUPT_TINT = new THREE.Color(1.5, 0.3, 0.3), WHITE = new THREE.Color(1, 1, 1)
 const _f = new THREE.Frustum(), _pv = new THREE.Matrix4(), _ball = new THREE.Sphere()
@@ -129,10 +143,11 @@ export class WildCreatures {
    * @param scene   gets the mesh
    * @param world   a WildWorld
    * @param assets  { roster, geo, anim, atlas } from loadRoster()
+   * @param cards   the shared LitterCards the far creatures are drawn by
    * @param extras  providers whose `list(out)` gives { id, species, tier, level, x, z, heading, state } (labyrinth patrols, trainers' parties),
    *                heading as atan2(x, z) and state patrol, idle, noticed, chasing or engaged
    */
-  constructor(scene, world, { roster, geo, anim, atlas }, { extras = [], max = DRAW.max } = {}) {
+  constructor(scene, world, { roster, geo, anim, atlas }, { extras = [], max = DRAW.max, cards } = {}) {
     this.world = world
     this.roster = roster
     this.extras = extras
@@ -141,44 +156,34 @@ export class WildCreatures {
     atlas.flipY = false
     atlas.colorSpace = THREE.SRGBColorSpace
 
-    const forms = Object.values(roster.forms)
-    let verts = 0, idx = 0
-    for (const f of forms) for (const L of f.lods) { verts += L.verts; idx += L.tris * 3 }
-    this.mesh = new THREE.BatchedMesh(max, verts, idx)
-    this.mesh.name = 'wild-creatures'
-    this.mesh.frustumCulled = false
-    this.mesh.perObjectFrustumCulled = false
-    this.mesh.sortObjects = false
-    this.lods = {}
-    for (const f of forms) this.lods[f.id] = f.lods.map((L) => this.mesh.addGeometry(lodGeometry(geo, L)))
-
+    this.geo = geo
+    this.atlas = atlas
     const { width, height, texels } = roster.anim
     const poseData = new Uint16Array(width * height * 4)
     poseData.set(new Uint16Array(anim, 0, texels * 4))
+    this.poseData = poseData
     const pose = new THREE.DataTexture(poseData, width, height, THREE.RGBAFormat, THREE.HalfFloatType)
     pose.minFilter = pose.magFilter = THREE.NearestFilter
     pose.needsUpdate = true
-    this.inst = new Float32Array(max * 2 * 4)
-    const instTex = new THREE.DataTexture(this.inst, max * 2, 1, THREE.RGBAFormat, THREE.FloatType)
-    instTex.minFilter = instTex.magFilter = THREE.NearestFilter
-    this.instTex = instTex
-    this.material = makeMaterial(atlas, pose, instTex)
-    this.mesh.material = this.material
+    this.material = makeMaterial(atlas, pose)
     this.materials = [this.material]
 
-    this.free = []
-    for (let i = 0; i < max; i++) {
-      const id = this.mesh.addInstance(this.lods[forms[0].id][0])
-      this.mesh.setVisibleAt(id, false)
-      this.free.push(id)
-    }
-    this.live = new Map() // actor id -> { inst, anim, animAt, prev, prevAt, xfAt, stamp }
+    // The meshes group: one InstancedMesh per species, made when the first one is placed near.
+    this.mesh = new THREE.Group()
+    this.mesh.name = 'wild-creatures'
+    this.pools = new Map()
+    if (!cards || typeof cards.claim !== 'function') throw new Error('WildCreatures: needs the LitterCards its far creatures are drawn by')
+    this.cards = cards
+    this.rung = new CardRung(cards, 'wild-creatures', CARD_IDS, 'v2-wild-creatures-card')
+    this.pictures = new Map() // form key -> picture index
+    this.renderer = null
+    this.bakes = 0
+    this.live = new Map() // actor id -> { rung, anim, animAt, prev, prevAt, xfAt, stamp, card, cardAt, cardSeen }
     this.pseudo = new Map() // extras' actors by id
-    this.tinted = false
     this.actors = new Map() // her own creatures, placed by the caller (src/v2/fight, src/v2/fold)
     this.solo = false // draw only the actors and leave the world unstepped (the Fold)
     this.stamp = 0
-    this.stats = { drawn: 0, candidates: 0 }
+    this.stats = { drawn: 0, candidates: 0, meshes: 0, cards: 0 }
     this.listBuf = []
     scene.add(this.mesh)
   }
@@ -200,18 +205,25 @@ export class WildCreatures {
   nearby(x, z, r) { return this.world.nearby(x, z, r) }
   dump() { return this.world.dump() }
 
-  /** Her creature `id` as a drawn actor (made on first call); the caller sets its x, y, z, heading and clip with `animActor`. */
-  actor(id, form) {
+  /** Her creature `id` at `level` as a drawn actor (made on first call; its size follows the level each call); the caller sets its x, y, z, heading and clip with `animActor`. */
+  actor(id, form, level) {
     let a = this.actors.get(id)
-    if (a && a.form === form) return a
+    if (a && a.form === form) { a.level = level; a.scale = levelScale(level); return a }
     const key = form.toLowerCase()
     const body = this.bodies[key]
     if (!body) throw new Error(`wild-creatures: no roster body for ${form}`)
-    a = { id, key, form, tier: 'H', level: 1, x: 0, y: 0, z: 0, heading: 0, walkV: body.speeds.walk, runV: body.speeds.run, mode: 'wander', born: -1e9, dying: null, oneShot: null, oneShotAt: 0, anim: 'idle', animAt: 0 }
+    a = { id, key, form, tier: 'H', level, scale: levelScale(level), x: 0, y: 0, z: 0, heading: 0, walkV: body.speeds.walk, runV: body.speeds.run, mode: 'wander', born: -1e9, dying: null, oneShot: null, oneShotAt: 0, anim: 'idle', animAt: 0 }
     this.actors.set(id, a)
     return a
   }
   dropActor(id) { this.actors.delete(id) }
+
+  /** The drawn body length in metres of creature `id` (a wild creature, extras actor or her actor): the roster's sizeM times the scale the renderer draws it at. */
+  sizeOf(id) {
+    const c = this.world.byId.get(id) ?? this.pseudo.get(id) ?? this.actors.get(id)
+    if (c === undefined) throw new Error(`wild-creatures: no creature ${id} to size`)
+    return this.bodies[c.key].sizeM * c.scale
+  }
   /** The looping clip an actor is in; a change restarts it. */
   animActor(id, anim, now) {
     const a = this.actors.get(id)
@@ -261,11 +273,85 @@ export class WildCreatures {
         if (a.anim !== anim) { a.anim = anim; a.animAt = now }
         a.x = e.x; a.z = e.z; a.heading = Math.PI / 2 - e.heading
         a.corrupt = e.corrupt === undefined ? null : e.corrupt
-        a.scale = e.scale === undefined ? 1 : e.scale
+        a.scale = levelScale(e.level) * (e.scale === undefined ? 1 : e.scale)
         a.y = this.world.height(e.x, e.z)
       }
     }
     for (const id of this.pseudo.keys()) if (!seen.has(id)) this.pseudo.delete(id)
+  }
+
+  /** Photograph the species' cards (made as they are first wanted); after the pool exists. */
+  bakeCards(renderer) {
+    this.renderer = renderer
+  }
+
+  /** The species' InstancedMesh, made on first call: LOD 0, the clip rows and the tint as per-instance attributes, `max` instances. */
+  #pool(key) {
+    let pool = this.pools.get(key)
+    if (pool) return pool
+    const body = this.bodies[key]
+    const geometry = lodGeometry(this.geo, body.lods[0])
+    const a = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)
+    const b = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)
+    geometry.setAttribute('aInstA', a)
+    geometry.setAttribute('aInstB', b)
+    const mesh = new THREE.InstancedMesh(geometry, this.material, this.max)
+    mesh.name = `wild-creatures-${key}`
+    mesh.frustumCulled = false
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+    for (let i = 0; i < this.max; i++) mesh.setColorAt(i, WHITE)
+    mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
+    mesh.count = 0
+    mesh.visible = false
+    this.mesh.add(mesh)
+    pool = { mesh, a, b, n: 0 }
+    this.pools.set(key, pool)
+    return pool
+  }
+
+  /** The shared-pool picture of species `key`, photographed on first use: its LOD 0 posed in `idle`, as a heading card. -1 until there is a renderer, or while this frame's bakes are spent. */
+  #picture(key) {
+    let i = this.pictures.get(key)
+    if (i !== undefined) return i
+    if (this.renderer === null || this.bakes >= DRAW.cardBakesPerFrame) return -1
+    this.bakes++
+    const body = this.bodies[key]
+    const bounds = { halfX: Math.max(Math.abs(body.bounds.min[0]), Math.abs(body.bounds.max[0])), halfZ: Math.max(Math.abs(body.bounds.min[2]), Math.abs(body.bounds.max[2])), height: body.bounds.max[1] }
+    const geometry = this.#posed(body)
+    i = this.cards.addPicture(cardPicture('heading', bounds))
+    this.cards.bake(this.renderer, i, geometry, this.atlas, bounds, 'heading')
+    geometry.dispose()
+    this.pictures.set(key, i)
+    return i
+  }
+
+  /** LOD 0 of `body` skinned on the CPU at the first frame of its idle clip, what the vertex shader does to an instance (wcSkin). */
+  #posed(body) {
+    const g = lodGeometry(this.geo, body.lods[0])
+    const clip = body.clips.idle
+    const P = g.attributes.position.array
+    const J = g.attributes.aJoint.array
+    const W = g.attributes.aWeight.array
+    const out = new Float32Array(P.length)
+    const D = this.poseData
+    for (let v = 0; v < P.length / 3; v++) {
+      const px = P[v * 3], py = P[v * 3 + 1], pz = P[v * 3 + 2]
+      for (let k = 0; k < 4; k++) {
+        const w = W[v * 4 + k] / 255
+        if (w <= 0) continue
+        const at = (clip.start + J[v * 4 + k] * 2) * 4
+        const qx = halfToFloat(D[at]), qy = halfToFloat(D[at + 1]), qz = halfToFloat(D[at + 2]), qw = halfToFloat(D[at + 3])
+        const norm = Math.hypot(qx, qy, qz, qw)
+        const x = qx / norm, y = qy / norm, z = qz / norm, c = qw / norm
+        // v + c * t + cross(q, t), t = 2 cross(q, v)
+        const tx = 2 * (y * pz - z * py), ty = 2 * (z * px - x * pz), tz = 2 * (x * py - y * px)
+        out[v * 3] += w * (px + c * tx + (y * tz - z * ty) + halfToFloat(D[at + 4]))
+        out[v * 3 + 1] += w * (py + c * ty + (z * tx - x * tz) + halfToFloat(D[at + 5]))
+        out[v * 3 + 2] += w * (pz + c * tz + (x * ty - y * tx) + halfToFloat(D[at + 6]))
+      }
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(out, 3))
+    return g
   }
 
   /** One frame: step the world, then lay out the nearest actors in view. `camera` is optional (the gates have none). */
@@ -280,23 +366,32 @@ export class WildCreatures {
       const d = Math.hypot(c.x - you.x, c.z - you.z)
       if (d > DRAW.drawM) continue
       const body = this.bodies[c.key]
-      if (camera && !_f.intersectsSphere(_ball.set(_p.set(c.x, c.y + body.sizeM * 0.5, c.z), body.sizeM * 0.8 + 1))) continue
+      if (camera && !_f.intersectsSphere(_ball.set(_p.set(c.x, c.y + body.sizeM * 0.5 * (c.scale === undefined ? 1 : c.scale), c.z), body.sizeM * (c.scale === undefined ? 1 : c.scale) * 0.8 + 1))) continue
       cands.push({ c, d, body })
     }
     this.stats.candidates = cands.length
     if (cands.length > this.max) { cands.sort((a, b) => a.d - b.d); cands.length = this.max }
     this.stamp++
+    this.bakes = 0
+    this.rung.begin()
+    for (const pool of this.pools.values()) pool.n = 0
     for (const { c, d, body } of cands) this.#place(c, d, body, now)
-    for (const [id, e] of this.live) {
-      if (e.stamp === this.stamp) continue
-      this.mesh.setVisibleAt(e.inst, false)
-      this.free.push(e.inst)
-      this.live.delete(id)
+    for (const [id, e] of this.live) if (e.stamp !== this.stamp) this.live.delete(id)
+    this.rung.end()
+    let meshes = 0
+    for (const pool of this.pools.values()) {
+      pool.mesh.count = pool.n
+      pool.mesh.visible = pool.n > 0
+      meshes += pool.n
+      if (pool.n === 0) continue
+      pool.mesh.instanceMatrix.needsUpdate = true
+      pool.mesh.instanceColor.needsUpdate = true
+      pool.a.needsUpdate = true
+      pool.b.needsUpdate = true
     }
     this.stats.drawn = this.live.size
-    // A BatchedMesh with every instance hidden still issues its multi-draw.
-    this.mesh.visible = this.live.size > 0
-    this.instTex.needsUpdate = true
+    this.stats.meshes = meshes
+    this.stats.cards = this.rung.held.size
   }
 
   #clipOf(c, body, name, since, now) {
@@ -311,11 +406,13 @@ export class WildCreatures {
 
   #place(c, d, body, now) {
     let e = this.live.get(c.id)
-    if (!e) {
-      if (!this.free.length) return
-      e = { inst: this.free.pop(), tint: -1, anim: null, animAt: 0, prev: null, prevAt: 0, xfAt: -1e9, stamp: 0, lod: -1, key: c.key }
+    const scale = c.scale === undefined ? 1 : c.scale
+    const rung = ladderTier(distAt(body.sizeM * scale, LOD_DEG), STEPS, RUNGS, d, e === undefined ? RUNGS : e.rung)
+    if (e !== undefined) e.rung = rung
+    if (rung === RUNGS) return
+    if (e === undefined) {
+      e = { rung, tint: -1, anim: null, animAt: 0, prev: null, prevAt: 0, xfAt: -1e9, stamp: 0, card: -1, cardAt: -1, cardSeen: 0 }
       this.live.set(c.id, e)
-      this.mesh.setVisibleAt(e.inst, true)
     }
     e.stamp = this.stamp
     if (c.oneShot && now - c.oneShotAt >= body.clips[c.oneShot].dur) c.oneShot = null
@@ -326,31 +423,38 @@ export class WildCreatures {
       e.anim = name
       e.animAt = since
     }
-    const lod = d < DRAW.lodM ? 0 : 1
-    if (e.lod !== lod || e.key !== c.key) { this.mesh.setGeometryIdAt(e.inst, this.lods[c.key][lod]); e.lod = lod; e.key = c.key }
 
-    // Creatures of a corruption zone (c.corrupt a zone id) are tinted red; the batch's colours are touched only once one has been seen.
-    const tint = c.corrupt === undefined || c.corrupt === null ? 0 : 1
-    if (e.tint !== tint && (tint === 1 || this.tinted)) {
-      this.mesh.setColorAt(e.inst, tint === 1 ? CORRUPT_TINT : WHITE)
-      this.tinted = true
-    }
-    e.tint = tint
+    // Creatures of a corruption zone (c.corrupt a zone id) are tinted red.
+    const tint = c.corrupt === undefined || c.corrupt === null ? WHITE : CORRUPT_TINT
     const grow = clamp((now - c.born) / 1.2, 0, 1)
     const fade = c.dying === null ? 1 : clamp(1 - (now - c.dying) / 1.2, 0, 1)
     const s = Math.min(grow, fade)
     _q.setFromAxisAngle(_up, -c.heading)
-    this.mesh.setMatrixAt(e.inst, _m.compose(_p.set(c.x, c.y, c.z), _q, _s.setScalar(Math.max(s, 1e-4) * (c.scale === undefined ? 1 : c.scale))))
+    _m.compose(_p.set(c.x, c.y, c.z), _q, _s.setScalar(Math.max(s, 1e-4) * scale))
+
+    // Past its mesh a creature is a card, and its mesh stays until the card has dissolved all the way in; a creature with no picture yet or no free card stays a mesh.
+    let mesh = true
+    if (rung === 1) {
+      const picture = this.#picture(c.key)
+      if (picture >= 0 && this.rung.on(e, picture, _m, tint)) mesh = !this.rung.whole(e)
+    }
+    if (!mesh) return
 
     const A = this.#clipOf(c, body, e.anim, e.animAt, now)
     const blend = e.prev === null ? 0 : clamp(1 - (now - e.xfAt) / DRAW.blendS, 0, 1)
     const B = blend > 0 ? this.#clipOf(c, body, e.prev, e.prevAt, now) : A
-    const o = e.inst * 8
-    this.inst.set([A.start, A.frames, A.at, body.joints, B.start, B.frames, B.at, blend], o)
+    const pool = this.#pool(c.key)
+    const n = pool.n++
+    pool.mesh.setMatrixAt(n, _m)
+    pool.mesh.setColorAt(n, tint)
+    pool.a.setXYZW(n, A.start, A.frames, A.at, body.joints)
+    pool.b.setXYZW(n, B.start, B.frames, B.at, blend)
   }
 
   dispose() {
     this.mesh.removeFromParent()
-    this.mesh.dispose()
+    this.rung.dispose()
+    for (const pool of this.pools.values()) { pool.mesh.geometry.dispose(); pool.mesh.dispose() }
+    this.material.dispose()
   }
 }

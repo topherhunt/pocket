@@ -52,7 +52,7 @@ const TALE_TELLER = 0.6
 const BODY_UNLOCKS = { miner: ['ores', 'caves'], alchemist: ['mushrooms'], herbalist: ['mushrooms', 'eating'], thief: ['gems'], trapper: ['labyrinths', 'yetis'], blacksmith: ['ores'], healer: ['eating'] }
 // How each lore topic is asked (grid.js): fragments, the last one punctuated.
 const LORE_PATH = {
-  striders: ['Tell me about', 'striders.'], dragons: ['Tell me about', 'dragons.'], snowlands: ['Tell me about', 'the snowlands.'], yetis: ['Tell me about', 'yetis.'],
+  striders: ['Tell me about', 'striders.'], snowlands: ['Tell me about', 'the snowlands.'], yetis: ['Tell me about', 'yetis.'],
   leafkin: ['Tell me about', 'leafkin.'], caves: ['Tell me about', 'caves.'], labyrinths: ['Tell me about', 'labyrinths.'],
   alchemist: ['What does', 'the alchemist', 'do?'], blacksmith: ['What does', 'the blacksmith', 'do?'],
   coins: ['What are', 'coins', 'good for?'], gems: ['What are', 'gems', 'worth?'], ores: ['What are', 'flint and ores', 'worth?'],
@@ -66,13 +66,13 @@ const LEAFKIN_FAR = { "right here": 'here-here', "a stone's throw": 'close', 'a 
 const HE = { he: 'he', him: 'him', his: 'his', He: 'He', His: 'His' }
 const SHE = { he: 'she', him: 'her', his: 'her', He: 'She', His: 'Her' }
 
-// Where each wanted item (WANTS) is had, as the world holds it (main.js hands sources, roosts.js eggs).
+// Where each wanted item (WANTS) is had, as the world holds it (main.js hands sources).
 const FIND = {
   fish: "Wade into a lake or a stream and grab one. They're quick, mind.",
   mushrooms: 'Under the trees, where it stays damp. Mind which ones you eat.',
   'red mushrooms': "The red caps grow in the woods. Don't eat them yourself.",
   carrots: 'Out in the farm fields, along the rows.',
-  eggs: 'Up in the dragon roosts on the high peaks. Rather you than me.',
+  eggs: 'In the nests the wild things keep. Mind the parents.',
   butterflies: 'Over any meadow, on a fair day.',
   'a sharp stick': 'The woods are full of sticks. Find a good straight one.',
 }

@@ -145,11 +145,9 @@ check(!done(world, 'mend') && !done(world, 'end'), 'the mend waits for the Remem
   c = play(c, { type: 'seed-taken', zone: 'snow1' }, { type: 'zone-healed', zone: 'snow1', left: 3 }).m
   check(!done(c, 'seed') && !done(c, 'heal.first') && c.facts.seeds.includes('snow1'), 'a seed or a healing that comes before its earlier beats is kept but counts for nothing yet')
   c = play(c, { type: 'zone-entered' }, { type: 'guardian-defeated', zone: 'snow1' }).m
-  check(done(c, 'corruption.entered') && done(c, 'guardian') && done(c, 'seed') && !done(c, 'heal.first'), 'entering a zone and beating a Guardian open the seed beat, which the kept seed completes, but the well waits for the Vault')
+  check(done(c, 'corruption.entered') && done(c, 'guardian') && done(c, 'seed') && !done(c, 'heal.first'), 'entering a zone and beating a Guardian open the seed beat, which the kept seed completes, but the well waits for the keystone')
   c = play(c, { type: 'vault-reached' }).m
-  check(done(c, 'vault.reached') && done(c, 'heal.first') && !done(c, 'clean') && c.facts.left === 3, 'reaching the Vault completes the kept first healing, and clean waits for the last zone')
-  c = play(c, { type: 'zone-healed', zone: 'snow2', left: 0 }).m
-  check(done(c, 'clean') && c.facts.healed.join() === 'snow1,snow2', 'the last zone healed completes clean')
+  check(done(c, 'vault.reached') && !done(c, 'heal.first'), 'reaching the Vault is only its legend: the shut door heals nothing')
   check(goals(play(m, { type: 'village-reached' }).m).some((g) => g.beat === 'corruption.entered') && goals(play(m, { type: 'village-reached' }).m).some((g) => g.beat === 'vault.reached'), 'from the first village the goals mention the black ground and the Vault legend')
   check(throws(() => record(m, { type: 'zone-healed', zone: 'snow1', left: -1, minute: 5 })) && throws(() => record(m, { type: 'guardian-defeated', minute: 5 })), 'a healing with no count or a Guardian with no zone throws')
   const old = JSON.parse(save(m))
@@ -185,18 +183,23 @@ const full = (() => {
   x = walk(x, 'bonewardens', 'basic')
   x = play(x, { type: 'piece', people: 'bonewardens', tier: 'basic' }, { type: 'testimony' }).m
   for (const b of BIOMES) x = play(x, { type: 'apex-tamed', biome: b }).m
-  x = play(x, { type: 'zone-entered' }, { type: 'guardian-defeated', zone: 'forest0' }, { type: 'seed-taken', zone: 'forest0' }, { type: 'vault-reached' }, { type: 'zone-healed', zone: 'forest0', left: 0 }).m
+  x = play(x, { type: 'zone-entered' }, { type: 'guardian-defeated', zone: 'forest0' }, { type: 'seed-taken', zone: 'forest0' }, { type: 'vault-reached' }).m
+  x = play(x, { type: 'zone-healed', zone: 'forest0', left: 1 }).m
   x = play(x, { type: 'door-opened' }).m
+  check(done(x, 'door.open') && !done(x, 'keystone') && !done(x, 'heal.first') && !done(x, 'end'), 'opening the door is not the ending, nor does it heal')
+  x = play(x, { type: 'keystone-found' }).m
+  check(done(x, 'keystone') && done(x, 'heal.first') && !done(x, 'clean') && !done(x, 'end'), 'the keystone\'s reveal completes the kept first healing, and clean waits for the last zone')
+  x = play(x, { type: 'zone-healed', zone: 'forest1', left: 0 }).m
+  check(done(x, 'clean') && done(x, 'end') && !done(x, 'mend'), 'the last zone healed completes clean and the ending, before any mend')
   const half = load(save(x))
   x = walk(half, 'rememberers', 'fluent')
-  x = play(x, { type: 'keystone-found' }).m
   x = play(x, { type: 'piece', people: 'rememberers', tier: 'fluent' }, { type: 'mended', apex: 'swamp' }).m
   return { x, half }
 })()
 check(['rememberers.meet', 'rememberers.friend', 'rememberers.leader', 'rememberers.piece'].every((b) => done(full.x, b)), 'after the door the Rememberers can be befriended once the shipmate choice is made')
 check(done(full.x, 'end') && BEAT_IDS.every((b) => done(full.x, b)), 'played start to finish, every beat is done and the line ends', BEAT_IDS.filter((b) => !done(full.x, b)).join(' '))
 const order = journal(full.x).map((j) => j.beat)
-check(order.indexOf('door.open') < order.indexOf('rememberers.meet') && order.indexOf('keystone') < order.indexOf('mend') && order.at(-1) === 'end', 'the journal runs door, then Rememberers, then keystone, mend and end')
+check(order.indexOf('door.open') < order.indexOf('rememberers.meet') && order.indexOf('keystone') < order.indexOf('heal.first') && order.indexOf('end') < order.indexOf('mend'), 'the journal runs door, keystone, healing and the ending, with the mend as the epilogue')
 check(journal(full.x).every((j, i, a) => i === 0 || a[i - 1].minute <= j.minute), 'the journal is in time order')
 check(goals(full.x).length === 0, 'the finished line shows no goals')
 check(!done(full.half, 'rememberers.meet') && done(full.half, 'door.open'), 'a save made at the door resumes with the Rememberers still ahead')
@@ -266,7 +269,7 @@ check(third.save() === snap && third.open() === 1, 'the host saves and restores 
 second.tick(10 + oq.exit.afterMin)
 check(second.linesFor(giverNpc(oq), oe, 10 + oq.exit.afterMin, 0)[0].text === oq.endings.world.text, 'a quest left past its deadline ends as the world moved first')
 const flareHost = new PocketQuests(facts, () => player)
-const alch = facts.settlements.flatMap((s) => s.npcs).find((n) => n.role === 'alchemist')
+const alch = facts.settlements.flatMap((s) => s.npcs.map((n) => ({ ...n, town: s.id }))).find((n) => n.role === 'alchemist' && flareHost.questsFor(n.town, 99).every((x) => x.giver.id !== n.id))
 check(alch !== undefined, 'the sample world has an alchemist')
 if (alch) {
   flareHost.event({ type: 'woke', minute: 1 })

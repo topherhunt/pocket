@@ -8,7 +8,8 @@
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
-import { zoneLevel } from './clearing.js'
+import { corruptScale, zoneLevel } from './clearing.js'
+import { levelScale } from './stats.js'
 import { STARTLE_M, notices, packFor, senseM } from './encounter.js'
 
 export const WILD = {
@@ -65,7 +66,7 @@ export class WildWorld {
     this.day = null
     this.hour = null
     this.now = 0
-    this.gone = new Set() // ids removed today; the cell refill must not remake them
+    this.gone = new Set() // ids removed this roll day or the last; the cell refill must not remake them
     this.pins = new Map() // id -> { x, z, heading } held there instead of the schedule
     this.corruptAt = null // (x, z) -> { id, step } inside an uncleared corruption zone, else null: its creatures are fiercer, hostile and untameable
   }
@@ -142,7 +143,7 @@ export class WildWorld {
     dt = Math.min(dt, 0.25)
     this.now = time.seconds
     const hourI = Math.floor(time.hour)
-    if (time.day !== this.day) this.gone.clear()
+    for (const id of this.gone) if (Number(id.split(',')[2]) < time.day - 1) this.gone.delete(id)
     const stale = time.day !== this.day || hourI !== this.hour
     this.day = time.day
     this.hour = hourI
@@ -178,7 +179,7 @@ export class WildWorld {
   #fill(k, i, j, time, cell) {
     const g = cellGroup(this.seed, this.site, i, j, time)
     const fresh = new Map()
-    if (g) g.members.forEach((m, idx) => fresh.set(`${i},${j},${time.day},${idx}`, m))
+    if (g) g.members.forEach((m) => fresh.set(`${i},${j},${g.day},${m.slot}`, m))
     const members = []
     for (const old of cell?.members ?? []) {
       if (fresh.has(old.id)) {
@@ -191,7 +192,7 @@ export class WildWorld {
     }
     for (const [id, m] of fresh) {
       if (this.byId.has(id) || this.gone.has(id)) continue
-      const c = this.#make(id, g, m, `${i},${j},${time.day}`)
+      const c = this.#make(id, g, m, `${i},${j},${g.day},${g.regime}`)
       if (c) { members.push(c); this.list.push(c); this.byId.set(id, c) }
     }
     this.cells.set(k, { day: time.day, hour: time.hour, members })
@@ -213,12 +214,13 @@ export class WildWorld {
     if (!this.#ok(swims, hx, hz)) return null
     const zone = this.corruptAt === null ? null : this.corruptAt(hx, hz)
     const reaction = zone === null ? reactionOf(g.family, m.form) : 'stalk'
-    const level = zone === null ? m.level : zoneLevel(m.level, zone.step)
+    const level = zone === null ? m.level : zoneLevel(m.baseLevel, zone.step)
     const tierIndex = TIER_ORDER.indexOf(m.tier)
-    const size = body.sizeM
     const seedKey = [this.seed, ...id.split(',').map(Number)]
+    const scale = levelScale(level) * (zone === null ? 1 : corruptScale(hash(...seedKey, 0x5c11)()))
+    const size = body.sizeM * scale
     return {
-      id, key, group, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id,
+      id, key, group, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: !g.active, rests: !g.active, home: { x: hx, z: hz }, seedKey,
       leash: clamp(3 + 2.2 * Math.sqrt(size), 4, 12), restless: reaction === 'ignore' ? 0.35 : 0.7,
@@ -349,7 +351,7 @@ export class WildWorld {
     const ground = this.height(c.x, c.z)
     if (c.swims) {
       const wl = this.waterLevel(c.x, c.z)
-      c.y = Math.max(ground + 0.05, (wl ?? ground) - Math.min(0.4, 0.25 * this.bodies[c.key].sizeM))
+      c.y = Math.max(ground + 0.05, (wl ?? ground) - Math.min(0.4, 0.25 * this.bodies[c.key].sizeM * c.scale))
     } else c.y = ground + c.lift
     if (c.oneShot && this.now - c.oneShotAt >= this.bodies[c.key].clips[c.oneShot].dur) c.oneShot = null
   }

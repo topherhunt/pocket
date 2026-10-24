@@ -336,7 +336,7 @@ export class Hands {
 
   /**
    * Every held thing as a LURE, for the creatures that take an interest in one
-   * (render/wildlife.js, frogs.js, fish.js, dragons.js): its `kind`, where
+   * (render/wildlife.js, frogs.js, fish.js): its `kind`, where
    * its centre is this frame and `by`, the client holding it -- null for her
    * own hands, so a creature after one of hers is this client's to tell the
    * room about; a peer's id for a placed copy of theirs. Hers are read fresh

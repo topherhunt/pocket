@@ -17,8 +17,7 @@
 // in the spec is a count: raptors only above the snow or by a cliff, an owl only
 // at night in dense wood, crickets on their 1.5-3 s beat, footsteps on theirs
 // and after a teleport, the brook loop on only by the river, the wind only over
-// the snow, high off the ground or under an overcast, the rain loop by precip, a dragon's wingbeats and treads on their
-// clips' cycles and its roars and growls on theirs, a fiddle through a house's wall
+// the snow, high off the ground or under an overcast, the rain loop by precip, a fiddle through a house's wall
 // louder and clearer as she nears it, a campfire's crackle within reach of its
 // flame drawn from its four takes in no order, a softer one from a torch while
 // it is lit, and nothing at all above the surface while she is under it.
@@ -391,8 +390,8 @@ console.log('far')
   let threw = 0
   try { engine.play('clip', { distance: -1 }) } catch { threw++ }
   try { engine.play('clip', { echo: 2 }) } catch { threw++ }
-  try { engine.play('clip', { distance: 5, air: 0.5 }) } catch { threw++ }
-  check(threw === 3, 'a negative distance, an echo past 1 or air under 1 throws')
+  try { engine.play('clip', { distance: 5, air: 0 }) } catch { threw++ }
+  check(threw === 3, 'a negative distance, an echo past 1 or no air throws')
 }
 
 // --- the sense, against a synthetic world -------------------------------------
@@ -495,7 +494,7 @@ function scripted() {
 }
 const HEAD = { x: 0, y: GROUND + 1.6, z: 0 }
 const DAY = 1, NIGHT = 0
-// A world clock per ambience, wound by the frame lengths it is driven with: the dragons' roars are scored against the room's clock (sim/score.js), not this client's frames, and every drive below has to carry one.
+// A world clock per ambience, wound by the frame lengths it is driven with: the room's clock, not this client's frames, is what every drive below has to carry.
 const worldNow = new WeakMap()
 /** One frame of `amb`, `ctx` over the standing frame facts. */
 function step(amb, dt, ctx) {
@@ -1204,121 +1203,6 @@ for (const rule of ['voice', 'villagerVoice']) {
   let threw = false
   try { new Ambience({ engine, sense, grasshoppers: {} }) } catch { threw = true }
   check(threw, 'a grasshopper layer without bodies() throws')
-}
-{
-  // The dragons: wingbeats on the fly clip's cycle near, roars across the valley with the far treatment and the echo, growls with pauses from a nest, treads on the walk clip's beats from one pottering.
-  const W = RULES.wingbeat, R = RULES.roar, G = RULES.growl
-  const FLY = 0.9
-  // Each with a key of its own: a roar is on the score, which is a chain rolled from that key. The flights at her ears' height, so a body's distance is its x.
-  const nearFly = { key: 'wyvern:near', x: 10, y: HEAD.y, z: 0, state: 'patrol', clip: 'fly', cycle: FLY, speed: 12 }
-  const midFly = { key: 'wyvern:mid', x: 100, y: HEAD.y, z: 0, state: 'hunt', clip: 'fly', cycle: FLY, speed: 16 }
-  const farFly = { key: 'wyvern:far', x: 200, y: HEAD.y, z: 0, state: 'patrol', clip: 'fly', cycle: FLY, speed: 12 }
-  const goneFly = { key: 'wyvern:gone', x: R.reach + 20, y: HEAD.y, z: 0, state: 'patrol', clip: 'fly', cycle: FLY, speed: 12 }
-  const nest = { key: 'wyvern:nest', x: 0, y: GROUND + 1.6, z: 5, state: 'roost', clip: 'idle', cycle: 4, speed: 0 }
-  const farNest = { key: 'wyvern:farnest', x: 0, y: GROUND + 1.6, z: G.reach + 5, state: 'roost', clip: 'alert', cycle: 2, speed: 0 }
-  // One potters on a perch 20 m off at the shipped walk's cycle, one past the tread's reach, and one's speed is still dying under the idle its walk ended on.
-  const T = RULES.tread, WALK = 1.24
-  const walker = { key: 'wyvern:walker', x: 20, y: HEAD.y, z: 0, state: 'perch', clip: 'walk', cycle: WALK, speed: 1.2 }
-  const farWalker = { key: 'wyvern:farwalker', x: T.reach + 10, y: HEAD.y, z: 0, state: 'roost', clip: 'walk', cycle: WALK, speed: 1.2 }
-  const slowing = { key: 'wyvern:slowing', x: 0, y: HEAD.y, z: -8, state: 'perch', clip: 'idle', cycle: 4, speed: 0.3 }
-  const dragons = { bodies(into) { into.push(nearFly, midFly, farFly, goneFly, nest, farNest, walker, farWalker, slowing); return into } }
-  const engine = fakeEngine(), sense = scripted()
-  sense.s.aboveSnow = -200
-  const amb = new Ambience({ engine, sense, rand: mulberry32(27), dragons })
-  run(amb, 600, {})
-  const treads = engine.plays.filter((p) => p.name === 'tread')
-  check(treads.length > 0 && treads.every((p) => p.at.x === 20), `only the dragon walking within ${T.reach} m is heard treading; one slowing to a stand on its idle lands none`, `${treads.length} treads`)
-  check(Math.abs(treads.length - (600 / WALK) * FOOTFALLS.wyvern.walk.length) <= 3, `a tread per foot, two a cycle of the ${WALK} s walk clip`, `${treads.length} in 600 s`)
-  check(treads.every((p) => within(p.gain, T.level * (T.near / 20) * T.gain[0], T.level * (T.near / 20) * T.gain[1]) && p.distance === 20 && within(p.rate, RATE[0], RATE[1])), 'a tread plays at its level for 20 m, at its distance, in the one-shot rate band')
-  check(!amb.wings.has(slowing) && !amb.wings.has(farWalker), 'a dragon slowing on its idle, or walking past the reach, is not kept')
-  const beats = engine.plays.filter((p) => p.name === 'wingbeat')
-  check(beats.length > 0 && beats.every((p) => p.at.x === 10), `only the dragon flying within ${W.reach} m beats its wings`, `${beats.length} beats`)
-  check(Math.abs(beats.length - 600 / FLY) <= 3, `one beat a cycle of the ${FLY} s fly clip`, `${beats.length} in 600 s`)
-  check(beats.every((p) => within(p.gain, W.level * (W.near / 10) * W.gain[0], W.level * (W.near / 10) * W.gain[1]) && p.distance === 10 && within(p.rate, W.rate[0], W.rate[1])), `at its level for 10 m, at its distance, slowed to ${W.rate[0]}-${W.rate[1]}x`)
-  const roars = engine.plays.filter((p) => p.name === 'roar')
-  const roarsAt = (x) => roars.filter((p) => p.at.x === x)
-  const mean = (R.every[0] + R.every[1]) / 2
-  check(roarsAt(10).length + roarsAt(100).length + roarsAt(200).length === roars.length && roarsAt(R.reach + 20).length === 0, `only dragons flying within ${R.reach} m roar`, `${roars.length} roars`)
-  check([10, 100, 200].every((x) => roarsAt(x).length >= 600 / mean / 2 && roarsAt(x).length <= (600 / mean) * 2), `each roars every ${R.every[0]}-${R.every[1]} s`, `${[10, 100, 200].map((x) => roarsAt(x).length).join(' ')}`)
-  const level = (d) => R.level * Math.pow(R.near / Math.max(R.near, d), R.roll) * Math.min(1, (R.reach - d) / R.edge)
-  check([10, 100, 200].every((x) => roarsAt(x).every((p) => within(p.gain, level(x) * R.gain[0], level(x) * R.gain[1]))), 'a roar falls off as (near/distance)^roll, fading over the last metres of the reach', `${[10, 100, 200].map((x) => level(x).toFixed(2)).join(' ')}`)
-  check(roars.every((p) => p.distance === p.at.x && p.echo === R.echo), 'every roar carries its distance for the far treatment and its echo send')
-  check(engine.plays.filter((p) => p.name === 'growl' && p.at.z === G.reach + 5).length === 0 && !amb.wings.has(farNest) && !amb.wings.has(goneFly), `a nest past ${G.reach} m and a flight past ${R.reach} m are neither heard nor kept`)
-  check(engine.plays.filter((p) => p.name === 'growl').every((p) => p.at.z === 5 && p.distance === Math.hypot(5, 0) && within(p.rate, G.rate[0], G.rate[1]) && within(p.gain, G.level * (G.near / 5) * G.gain[0], G.level * (G.near / 5) * G.gain[1])), 'a dragon on its nest 5 m off growls at its level, at its distance, at a rate rolled in the growl band')
-  walker.speed = 0
-  const stood = engine.plays.length
-  run(amb, 10, {})
-  check(engine.plays.slice(stood).every((p) => p.name !== 'tread') && !amb.wings.has(walker), 'stood still, a dragon lands no tread and is let go')
-  walker.speed = 1.2
-
-  // The growls' spacing, timed by frame: each starts after the previous has ended plus a pause, and the first waits a pause too.
-  const e2 = fakeEngine()
-  const a2 = new Ambience({ engine: e2, sense, rand: mulberry32(28), dragons: { bodies(into) { into.push(nest); return into } } })
-  const at = []
-  for (let i = 0; i < 60 * 120; i++) {
-    const n = e2.plays.length
-    step(a2, 1 / 60, {})
-    for (const p of e2.plays.slice(n)) if (p.name === 'growl') at.push({ t: i / 60, rate: p.rate })
-  }
-  const gaps = at.slice(1).map((g, i) => g.t - at[i].t - e2.duration('growl') / at[i].rate)
-  check(at.length >= 10 && at[0].t >= G.pause[0] - 1 / 60 && at[0].t <= G.pause[1] + 1 / 60, `the first growl waits a ${G.pause[0]}-${G.pause[1]} s pause`, `${at[0]?.t.toFixed(2)} s`)
-  check(gaps.every((g) => g >= G.pause[0] - 1 / 30 && g <= G.pause[1] + 1 / 30), 'each next growl starts after the last has ended, plus a pause in the band', `${Math.min(...gaps).toFixed(2)}-${Math.max(...gaps).toFixed(2)} s`)
-  check(new Set(gaps.map((g) => g.toFixed(2))).size >= 5 && new Set(at.map((a) => a.rate.toFixed(3))).size >= 5, 'the pauses and the rates vary growl to growl')
-  // She walks in on a resting dragon, and it takes off: the growls stop; landing again, the pause is rolled fresh.
-  nest.state = 'patrol'; nest.clip = 'fly'; nest.cycle = FLY
-  const n = e2.plays.length
-  for (let i = 0; i < 60; i++) step(a2, 1 / 60, {})
-  check(e2.plays.slice(n).every((p) => p.name !== 'growl') && e2.plays.slice(n).some((p) => p.name === 'wingbeat'), 'taken off, a dragon stops growling and starts beating')
-  nest.state = 'roost'; nest.clip = 'idle'
-  // The fish in her hand: the frame it comes after her it roars, and every R.menace seconds after; put away, the roaring stops with the growls back.
-  for (let i = 0; i < 60; i++) step(a2, 1 / 60, {})
-  nest.state = 'menace'; nest.clip = 'walk'; nest.cycle = WALK; nest.speed = 1.1
-  const setOut = e2.plays.length
-  const roared = []
-  for (let i = 0; i < 60 * 60; i++) {
-    const n = e2.plays.length
-    step(a2, 1 / 60, {})
-    for (const p of e2.plays.slice(n)) if (p.name === 'roar') roared.push(i / 60)
-  }
-  const spacing = roared.slice(1).map((t, i) => t - roared[i])
-  check(roared.length > 0 && roared[0] === 0, 'after the fish in her hand, a dragon roars the frame it sets out', `first at ${roared[0]?.toFixed(2)} s`)
-  check(spacing.length >= 3 && spacing.every((g) => g >= R.menace[0] - 1 / 30 && g <= R.menace[1] + 1 / 30) && new Set(spacing.map((g) => g.toFixed(2))).size >= 3, `and every ${R.menace[0]}-${R.menace[1]} s after, on the ground`, `${roared.length} roars in 60 s, ${Math.min(...spacing).toFixed(2)}-${Math.max(...spacing).toFixed(2)} s apart`)
-  check(e2.plays.slice(setOut).every((p) => p.name !== 'growl') && e2.plays.slice(setOut).some((p) => p.name === 'tread') && a2.wings.get(nest).menacing, 'off the nest after her it growls no more, and its steps are heard')
-  nest.state = 'roost'; nest.clip = 'idle'; nest.cycle = 4; nest.speed = 0
-  const back = e2.plays.length
-  for (let i = 0; i < 60 * 40; i++) step(a2, 1 / 60, {})
-  check(e2.plays.slice(back).every((p) => p.name !== 'roar') && e2.plays.slice(back).some((p) => p.name === 'growl'), 'the fish put away and the dragon home, it roars no more and growls again')
-  // Two clients hear the one dragon roar at the one world second: the roar is on the score (sim/score.js), a chain of gaps rolled from the dragon's key, rather than a timer each started when it first walked into earshot.
-  {
-    const bird = { key: 'wyvern:scored', x: 10, y: HEAD.y, z: 0, state: 'patrol', clip: 'fly', cycle: 0.9, speed: 12 }
-    const layer = { bodies(into) { into.push(bird); return into } }
-    // Each roar heard, as the world second it was heard at and the scored second it belongs to -- the start of the gap playing then, which is the boundary the roar lands on.
-    const listen = (seed, from, to, dt, stutter = 0) => {
-      const e = fakeEngine()
-      const a = new Ambience({ engine: e, sense: scripted(), rand: mulberry32(seed), dragons: layer })
-      const heard = []
-      let seen = 0
-      let f = 0
-      for (let t = from; t <= to; t += stutter && f % 7 === 0 ? stutter : dt, f++) {
-        a.update(dt, { head: HEAD, dayness: DAY, submerged: false, speed: 0, afoot: true, now: t })
-        for (; seen < e.plays.length; seen++) if (e.plays[seen].name === 'roar') heard.push({ t, at: a.roars.at(bird.key, t).start, late: t - a.roars.at(bird.key, t).start })
-      }
-      return heard
-    }
-    // One at 24 fps across ten minutes of the room's clock; one at 144 with a stutter every seventh frame; one that walks up halfway through.
-    const slow = listen(41, 3000, 3600, 1 / 24)
-    const fast = listen(42, 3000, 3600, 1 / 144, 0.4)
-    const on = (heard, frame) => heard.every((r) => r.late >= 0 && r.late <= frame + 1e-9)
-    const same = slow.length === fast.length && slow.every((r, i) => r.at === fast[i].at)
-    check(same && on(slow, 1 / 24) && on(fast, 0.4) && slow.length >= 4, 'two clients on different frame rates hear the one dragon roar at the same scored seconds, each within a frame of it', `${slow.length} roars, ${fast.length} on the other`)
-    const late = listen(43, 3300, 3600, 1 / 24)
-    const after = slow.filter((r) => r.at > 3300)
-    check(late.length === after.length && late.every((r, i) => r.at === after[i].at), 'and one that walks up halfway hears the rest of them with the others, not a cadence of its own', `${late.length} of ${slow.length} after it arrived`)
-  }
-  let threw = 0
-  try { new Ambience({ engine, sense, dragons: {} }) } catch { threw++ }
-  try { new Ambience({ engine, sense, dragons: { bodies(into) { into.push({ ...nearFly, cycle: 0 }); return into } } }).update(1 / 60, { head: HEAD, dayness: DAY, submerged: false, speed: 0, afoot: true, now: 0 }) } catch { threw++ }
-  check(threw === 2, 'a dragon layer without bodies(), or a flight with no cycle, throws')
 }
 {
   // Frogs croak within reach, fading with distance, from where they sit.

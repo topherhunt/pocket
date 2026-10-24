@@ -4,8 +4,9 @@ import { levelAt, wildBand } from './danger.js'
 import { FORMS } from './stats.js'
 
 export const CLEARING = {
+  size: { min: 1.25, span: 0.75, skew: 2 }, // a corrupt creature's size multiplier is min + span * u^skew for its seed's u in [0, 1): 1.25-2.0, mean 1.5
   wildMul: 1.3, // an uncleared zone's wild creatures are this much higher a level than the ground's roll, hostile and untameable
-  guardian: { scale: 1.3, band: 1.0, perStep: 4 }, // a Guardian: bigger by `scale`, at its tier's `band` of danger (top of the wild band), `perStep` levels higher per pressure step
+  guardian: { scale: 2.0, band: 1.0, perStep: 4 }, // a Guardian: bigger by `scale` (the top of `size`'s range), at its tier's `band` of danger (top of the wild band), `perStep` levels higher per pressure step
   strain: { perMin: 5, floor: 40 }, // HP a minute lost at depth 1 (scaled by depth), never taking her under `floor`
   pressure: { cap: 4, minutesPer: 60, usesPer: 4, flare: 1 }, // steps: one per `minutesPer` in the world, one per `usesPer` fights in the zone, one after the door's flare; at most `cap`
   seedM: 6, // how near the seed she must stand to lift it
@@ -32,6 +33,9 @@ export function noteFight(c, zoneId) {
 }
 
 export const isCleared = (c, zoneId) => c.cleared.includes(zoneId)
+
+/** The size multiplier of the corrupt creature whose seed rolled `u` in [0, 1). */
+export const corruptScale = (u) => CLEARING.size.min + CLEARING.size.span * u ** CLEARING.size.skew
 
 /** The level of a wild creature rolled at `level` inside an uncleared zone at `step` pressure. */
 export const zoneLevel = (level, step) => Math.min(100, Math.ceil(level * (CLEARING.wildMul + 0.05 * step)))

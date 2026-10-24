@@ -9,9 +9,8 @@ import * as THREE from 'three'
 import { Player, LOCOMOTION } from '../src/player.js'
 import { WALK, WalkSurface } from '../src/v2/walk.js'
 import { InteriorStone, flatField, rollInterior } from '../src/v2/rooms/interior.js'
-import { celestial, CLOCK } from '../src/clock.js'
 import { WILD, WildStriders } from '../src/v2/render/wild-striders.js'
-import { BED_REACH_M, FALL, Health, MAX_HP, SLEEP, Sleep, besideBed, fallDamage, feetOnBed, hoursToBoundary, inBed, leadsSleep, liesOn, rayHitsBed } from '../src/v2/vitals.js'
+import { BED_REACH_M, FALL, Health, MAX_HP, RoomSleep, SLEEP, Sleep, besideBed, fallDamage, feetOnBed, inBed, leadsSleep, liesOn, rayHitsBed } from '../src/v2/vitals.js'
 import { Bites, EAT, Effects, edible } from '../src/v2/eating.js'
 
 let failures = 0
@@ -138,21 +137,28 @@ console.log('health')
 
 console.log('the room that sleeps')
 {
-  let ok = true
-  let worst = ''
-  for (let hour = 0; hour < 24; hour += 0.25) {
-    const h = hoursToBoundary(hour)
-    const up = (t) => celestial(t, CLOCK.latitude, CLOCK.declination).elevDeg > 0
-    if (!(h > 0 && h <= 13.5) || up(hour + h - 1 / 60) !== up(hour) || up(hour + h) === up(hour)) { ok = false; worst = `${hour} h -> +${h} h` }
-  }
-  check(ok, 'a sleep skips to the minute the sun next crosses the horizon, never more than a night', worst)
-  const noon = hoursToBoundary(12), night = hoursToBoundary(2)
-  check(celestial(12 + noon, CLOCK.latitude, CLOCK.declination).elevDeg <= 0 && celestial(2 + night, CLOCK.latitude, CLOCK.declination).elevDeg > 0,
-    'from noon to dusk, from the small hours to dawn', `noon +${noon.toFixed(2)} h, 2 am +${night.toFixed(2)} h`)
+  check(SLEEP.hours === 8, 'a shared sleep is exactly 8 hours', `${SLEEP.hours} h`)
+  const peer = (id, asleep) => ({ id, asleep })
   const ids = ['c9', 'a3', 'f1']
   check(ids.filter((id) => leadsSleep(id, ids.filter((o) => o !== id))).length === 1 && leadsSleep('a3', ['c9', 'f1']),
     'exactly one sleeper asks the relay, the lowest id')
   check(leadsSleep('a3', []), 'alone, she asks for herself')
+
+  const alone = new RoomSleep()
+  check(alone.step(0, { asleep: false, selfId: 'a3', peers: [], skipHours: null }) === null, 'awake, nothing is skipped')
+  check(alone.step(0, { asleep: true, selfId: 'a3', peers: [], skipHours: null }) === 'local' && alone.step(1, { asleep: true, selfId: 'a3', peers: [], skipHours: null }) === null,
+    'with no relay she skips locally, once per sleep')
+
+  const lead = new RoomSleep(), follow = new RoomSleep()
+  const view = (self, others, skipHours) => ({ asleep: true, selfId: self, peers: others, skipHours })
+  check(lead.step(0, view('a3', [peer('c9', false)], 10)) === null, 'a peer awake, in any house, holds the skip')
+  check(lead.step(0, view('a3', [peer('c9', true), peer('f1', false)], 10)) === null, 'one of three awake holds the skip')
+  check(follow.step(0, view('c9', [peer('a3', true)], 10)) === null, 'the higher id never asks')
+  check(lead.step(0, view('a3', [peer('c9', true)], 10)) === 18, 'the lowest id asks for exactly the room\'s skip count plus 8 once all sleep', 'asked 18')
+  check(lead.step(100, view('a3', [peer('c9', true)], 10)) === null && lead.step(600, view('a3', [peer('c9', true)], 10)) === 18, 'the ask repeats every half second until the room moves')
+  check(lead.step(700, view('a3', [peer('c9', true)], 18)) === 'room' && lead.step(800, view('a3', [peer('c9', true)], 18)) === null, 'once the room\'s clock has moved the skip is done, once')
+  lead.step(900, { asleep: false, selfId: 'a3', peers: [peer('c9', true)], skipHours: 18 })
+  check(lead.step(1000, view('a3', [peer('c9', true)], 18)) === 26, 'a fresh shared sleep, after waking, skips another 8 h')
 }
 
 console.log('the bed')

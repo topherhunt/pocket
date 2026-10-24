@@ -64,11 +64,11 @@ check(JSON.stringify(composeQuest(f3, player, 11)) !== JSON.stringify(composeQue
 check(JSON.stringify(composeQuest(sampleFacts(4), player, 11)) !== JSON.stringify(composeQuest(f3, player, 11)), 'another world composes another quest')
 
 // Topher's example: the distressed mother, conflicting leads, and a story that points at the Unlit.
-const mother = all.find(({ q }) => q.hook === 'gone-child' && q.truth === 'cave-unlit' && q.complications.includes('conflicting'))
+const mother = all.find(({ q }) => q.hook === 'gone-child' && q.truth === 'cave-unlit' && q.twist === 'unlit-story' && q.complications.includes('conflicting'))
 check(mother !== undefined, 'a missing child can be found among the Unlit with leads that disagree about which cave')
 if (mother) {
   const { q } = mother
-  check(q.twist === 'unlit-story' && /faces|dark/.test(q.twistText) && /faces|dark/.test(q.storyText), 'the found child tells a story of faceless creatures in the dark, pointing at the Unlit', q.storyText)
+  check(q.twist === 'unlit-story' && /faces|dark/.test(q.twistText) && /faces|quiet/.test(q.storyText), 'the found child tells a story of faceless creatures in the dark, pointing at the Unlit', q.storyText)
   check(q.crosses === 'rememberers' && q.endings['out-of-reach'] !== undefined && q.endings['changed-home'] !== undefined, 'it crosses into the Rememberers and can end changed or out of reach')
   check(q.offer[0].text.includes(q.subject.name) || q.offer[0].text.includes('missing'), 'the mother pleads in the talk engine\'s own voice', q.offer[0].text)
 }

@@ -19,7 +19,7 @@ import { Party, STARTER_LEVEL, STARTER_RESPECT, starterForm } from '../../v2/fig
 import { EAT } from '../../v2/eating.js'
 import { TEND_FEE, buySlot, createEnchanter, createPurse, give, openShop, receive, rest, slotOffer, tend } from '../../v2/shops/economy.js'
 import { rolesOf } from '../../v2/shops/roles.js'
-import { hoursToBoundary } from '../../v2/vitals.js'
+import { SLEEP } from '../../v2/vitals.js'
 import { STOCK, brewBench, forage, sellSpare, startKit, stockUp } from './kit.js'
 import { playField } from './policy.js'
 
@@ -77,6 +77,9 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
   const day = () => Math.floor(T.hours / 24)
   const time = () => ({ day: day(), hour: T.hours % 24 })
   const isNight = () => celestial(T.hours, CLOCK.latitude, CLOCK.declination).elevDeg <= 0
+  // Sleep skips 8 h, which can leave the sun still down; a night is slept through once (night n runs from noon n to noon n+1).
+  let sleptNight = null
+  const needsBed = () => isNight() && Math.floor((T.hours - 12) / 24) !== sleptNight
   const note = (s) => rep.log.push(`${T.play.toFixed(1).padStart(6)}m d${day()}: ${s}`)
   const first = (k) => { if (!(k in rep.firsts)) rep.firsts[k] = +T.play.toFixed(2) }
   const quest = (ev) => { main = record(main, { ...ev, minute: Math.floor(T.play) }).main }
@@ -280,7 +283,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
       rep.spent.potion += before - S.purse.coins
     }
     eggsAt(town, roles)
-    if (isNight() && 'innkeeper' in roles && S.purse.coins >= INN.room) sleep(town)
+    if (needsBed() && 'innkeeper' in roles && S.purse.coins >= INN.room) sleep(town)
   }
 
   const eggsAt = (town, roles) => {
@@ -310,8 +313,8 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
     rep.spent.inn += INN.room
     rep.nights++
     restTown = town
-    const skip = hoursToBoundary(T.hours)
-    T.hours += skip
+    sleptNight = Math.floor((T.hours - 12) / 24)
+    T.hours += SLEEP.hours
     party.tick(T.hours)
     spend(PLAY.restMin)
   }
@@ -393,11 +396,16 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
     for (const b of BIOMES) quest({ type: 'apex-tamed', biome: b })
     note('the six apexes are tamed (fired as events: their quests are not played)')
     const clr = createClearing(), vault = world.vault
+    // The mid-game turn: the six apexes open the door, and the keystone says opening it was only the beginning.
+    travel(vault)
+    quest({ type: 'vault-reached' })
+    quest({ type: 'door-opened' })
+    quest({ type: 'keystone-found' })
+    note('the Vault is open; the hall says the zones must be healed')
     let carried = 0
     rep.finale = { zones: world.zones.length, guardians: 0, healed: 0 }
     const pourAll = () => {
       travel(vault)
-      quest({ type: 'vault-reached' })
       for (const id of [...clr.carried]) {
         pourSeed(clr, id)
         rep.finale.healed++
@@ -419,9 +427,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
     }
     if (carried > 0) pourAll()
     note(`healed ${rep.finale.healed} zones`)
-    quest({ type: 'door-opened' })
     walkPeople('rememberers', 'fluent')
-    quest({ type: 'keystone-found' })
     quest({ type: 'piece', people: 'rememberers', tier: PIECE_TIER.rememberers })
     quest({ type: 'mended', apex: BIOMES[0] })
   }
@@ -460,7 +466,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
   for (let turn = 0; T.play < minutes && party.creatures.size > 0; turn++) {
     if (turn > 20000) throw new Error(`journey: ${turn} turns by minute ${T.play.toFixed(1)}, time is not advancing`)
     if (needTown()) heal()
-    else if (isNight() && S.purse.coins >= INN.room + 5) visitTown(nearest(townsWith('innkeeper')))
+    else if (needsBed() && S.purse.coins >= INN.room + 5) visitTown(nearest(townsWith('innkeeper')))
     else {
       const g = groundNow()
       note(`to a ${g.cave ? 'cave' : g.biome} ground at danger ${g.danger.toFixed(2)}, ${Math.round(dist(pos, g))} m`)

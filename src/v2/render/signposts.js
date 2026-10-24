@@ -2,10 +2,11 @@
 import THREE from '../../three-instance.js'
 import { mulberry32 } from '../../sim/mathx.js'
 
-export const SIGN = { near: 60, far: 70, post: { h: 2.6, w: 0.14 }, board: { len: 1.3, h: 0.24, t: 0.045, tip: 0.2, gap: 0.3, top: 2.35 }, cairn: { stones: 11, r: 0.42 } }
-const CELL = { w: 384, h: 72, cols: 4 }
-const WOOD = '#9c7446'
-const INK = '#3b2412'
+export const SIGN = { near: 60, far: 70, post: { h: 3.1, w: 0.16 }, board: { len: 1.7, h: 0.42, t: 0.05, tip: 0.26, gap: 0.5, top: 2.85 }, cairn: { stones: 11, r: 0.42 } }
+// A cell has the board's aspect (len : h); lettering is cream on dark stained wood so it reads from 4-5 m, and the material is lit from its own map as well so shade does not sink it.
+const CELL = { w: 512, h: 128, cols: 4 }
+const WOOD = '#4a3220'
+const INK = '#f6e8c6'
 
 /** The atlas cells: one per distinct label, then 'stone' and 'timber'. */
 export function atlasCells(labels) {
@@ -34,12 +35,21 @@ function atlas(cells) {
     }
     if (label === 'stone' || label === 'timber') return
     ctx.fillStyle = INK
-    let size = 46
+    let size = 92
     ctx.font = `bold ${size}px Georgia, serif`
-    // The text keeps clear of the arrow's tip, which takes the cell's right end.
-    const room = CELL.w * (1 - SIGN.board.tip / SIGN.board.len) - 28
-    while (ctx.measureText(label).width > room && size > 16) ctx.font = `bold ${--size}px Georgia, serif`
-    ctx.fillText(label, cx + 14 + room / 2, cy + CELL.h / 2 + 2)
+    // The text keeps clear of the arrow's tip, which takes the cell's right end: shrunk to 64 px, then squeezed.
+    const room = CELL.w * (1 - SIGN.board.tip / SIGN.board.len) - 36
+    while (ctx.measureText(label).width > room && size > 64) ctx.font = `bold ${--size}px Georgia, serif`
+    const squeeze = Math.min(1, room / ctx.measureText(label).width)
+    ctx.save()
+    ctx.translate(cx + 18 + room / 2, cy + CELL.h / 2 + 4)
+    ctx.scale(squeeze, 1)
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 8
+    ctx.strokeStyle = '#1e1208'
+    ctx.strokeText(label, 0, 0)
+    ctx.fillText(label, 0, 0)
+    ctx.restore()
   })
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
@@ -151,7 +161,7 @@ export class Signposts {
     this.cells = atlasCells(this.signs.flatMap((s) => s.boards.map((b) => b.label)))
     const { texture, rows } = atlas(this.cells)
     this.atlas = { texture, rows }
-    this.material = new THREE.MeshLambertMaterial({ map: texture, vertexColors: true, side: THREE.FrontSide })
+    this.material = new THREE.MeshLambertMaterial({ map: texture, vertexColors: true, side: THREE.FrontSide, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0.45 })
     patch(this.material, 'v2-sign-board')
     this.stone = new THREE.IcosahedronGeometry(1, 0)
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.material)

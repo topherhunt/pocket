@@ -8,6 +8,7 @@ Status: every roster family but Lastwarden, who is never met in the wild. Everyt
 
 - **Biomes:** the surface biomes a family is found in; `any` is all six. A cavern family's biomes are the ones whose caverns it lives under (CavernQuery's biome at the point).
 - **Hours:** dawn 5-8, day 8-17, dusk 17-20, night 20-5; `all` is every hour. A family is out in its hours; outside them it rests where it stood, half as many and still, so no family is ever absent from the island.
+- **Diet and active:** every family has `diet` (`herb` or `pred`) and `active` (`day` or `night`) in habitat.js, which the spawn rule's day and night mix reads (spawn.md, Day and night). Of 149 forms, 92 (62%) are diurnal; herbivore families are 88% diurnal and predator families 74% nocturnal. Hours stay the family's own awake window; `active` says which regime's group it is a member of. Cavern families are tagged too, but caves have no regime.
 - **Ground:** the kind of place within a biome, each a signal the spawn rule reads at a point (`GROUND_FIT` in `src/pocket/spawn.js`). The first listed counts most.
   - **open:** few or no trees on gentle ground: clearings, meadows, flats, dunes, snowfields.
   - **edge:** where the wood thins into the open. **wood:** under the trees. Only the forest, jungle and swamp have trees; elsewhere these grounds are never found.

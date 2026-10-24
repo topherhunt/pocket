@@ -149,8 +149,10 @@ const potionsUsed = sum(careful, (r) => Object.values(r.potions.used).reduce((a,
 check(potionsUsed >= 3 && sum(careful, (r) => r.potions.bought['potion-lesser'] ?? 0) > 0, 'careful players buy and drink potions: three or more a run', `${potionsUsed.toFixed(1)} per run`)
 const income = sum(careful, (r) => r.gold.win + r.gold.trainer + r.gold.sold), healing = sum(careful, (r) => r.spent.tend + r.spent.inn + r.spent.potion)
 check(healing / income >= 0.25 && healing / income <= 0.8, 'healing is a real cost but not the whole income: tend fees, inn rooms and potions take 25-80% of what a careful player earns', `${(100 * healing / income).toFixed(0)}% of ${(income / careful.length).toFixed(0)} coin a run`)
-const winCoin = sum(careful, (r) => r.gold.win), soldCoin = sum(careful, (r) => r.gold.sold)
-check(soldCoin >= 0.6 * winCoin && soldCoin <= 1.5 * winCoin, 'foraged goods sell for between 0.6 and 1.5 times what fight wins pay', `${soldCoin} sold vs ${winCoin} from wins`)
+// The median run, not the sum: forage is keyed on (seed, site, day), so a rare high-value find in one or two runs swamps a sum.
+const soldRatios = careful.filter((r) => r.gold.win > 0).map((r) => r.gold.sold / r.gold.win).sort((a, b) => a - b)
+const soldRatio = soldRatios[soldRatios.length >> 1]
+check(soldRatios.length >= careful.length / 2 && soldRatio >= 0.6 && soldRatio <= 1.5, 'in the median journey foraged goods sell for between 0.6 and 1.5 times what fight wins pay', `median ${soldRatio?.toFixed(2)} over ${soldRatios.length} runs that won coin`)
 check(sum(careful, (r) => r.forage) > 0 && sum(careful, (r) => r.gold.sold) > 0 && sum(careful, (r) => r.slotsBought) >= careful.length && sum(careful, (r) => r.eggs.found) > 0 && sum(careful, (r) => r.trainers.met) > 0, 'the journeys forage, sell, buy a slot, find eggs and meet trainers', `forage ${sum(careful, (r) => r.forage)}, sold ${sum(careful, (r) => r.gold.sold)}, slots ${sum(careful, (r) => r.slotsBought)}, eggs ${sum(careful, (r) => r.eggs.found)}, trainers ${sum(careful, (r) => r.trainers.met)}`)
 const tames = byStyle.tamer.filter((r) => r.firsts.tame <= MIN).length
 check(tames >= SEEDS / 2, 'a tamer tames something within four play-hours in half its journeys', `${tames}/${SEEDS}`)
@@ -186,6 +188,7 @@ const finales = [1, 2, 3].map((seed) => journey({ seed, minutes: 120, style: 'ta
 const missing = (r) => BEAT_IDS.filter((b) => !r.main.includes(b) && b !== 'flare')
 check(finales.every((r) => missing(r).length === 0 && r.main.includes('end')), 'a tamer journey played through the finale ends the main line, every beat but the flare gun done', finales.map((r) => missing(r).join(',') || 'end').join(' | '))
 check(finales.every((r) => r.finale.zones > 0 && r.finale.guardians === r.finale.zones && r.finale.healed === r.finale.zones), 'the finale beats every Guardian, carries every seed to the Vault and heals every zone', finales.map((r) => `${r.finale.healed}/${r.finale.zones}`).join(' '))
+check(finales.every((r) => r.main.indexOf('keystone') < r.main.indexOf('heal.first') && r.main.indexOf('door.open') < r.main.indexOf('keystone') && r.main.indexOf('clean') < r.main.indexOf('end')), 'the Vault opens and the keystone speaks before any zone is healed, and the ending follows the last clean zone')
 check(JSON.stringify(journey({ seed: 1, minutes: 120, style: 'tamer', world: createWorld(island, 1), finale: true }).log) === JSON.stringify(finales[0].log), 'a finale journey replays identically from its seed')
 check(GAPS.every((g) => !/corruption|keystone|ending/.test(g) || /finale/.test(g)), 'the sim\'s listed gaps no longer claim corruption, the keystone or the ending are unplayed')
 

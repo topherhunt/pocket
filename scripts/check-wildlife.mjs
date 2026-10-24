@@ -37,7 +37,7 @@ import {
   Wildlife, SPECIES, CLIPS, ONE_SHOT, PLANTED, GRIP, LAIN, TILE, RADIUS, DENSITY, MAX, NIGHT_REST, PUPPETS, MAX_SLOPE, SNOW_MARGIN, TETHER_M, TURN_RATE, CARD_BODY_M, PROBE_EVERY, CARD_EVERY,
   LURE_M, LURE_FORGET_M, RESUME_M, FACE_M, SAMPLE_M, ANCHOR_S, ANCHOR_STALE_S, FLEE_M, STARTLE_S, FLEE_CLEAR_M, FLEE_S, FEAR,
 } from '../src/v2/render/wildlife.js'
-import { CARD_RUNGS, CRITTER_GLB, CULL_KEEP, LOD_DEG, LOD_HYSTERESIS, LOD_RUNGS, LOD_STEP, critterTier, cullRange, forgetRange, lodReach, setTierTint } from '../src/v2/render/critters.js'
+import { CARD_RUNGS, CRITTER_GLB, CULL_KEEP, LOD_DEG, LOD_HYSTERESIS, LOD_RUNGS, LOD_STEP, critterTier, cullRange, forgetRange, lodReach, meshCardRung, RUNG_CARD, RUNG_NONE, setTierTint } from '../src/v2/render/critters.js'
 import { LOD_FADE_S, POSE_EVERY, REPLANT } from '../src/v2/render/puppet.js'
 import { CATCH_UP_TICKS, CHAPTER_S, TICK_HZ, TICK_S, chapterOf, swing, tickAfter, tickOf } from '../src/sim/score.js'
 import { CREATURES, shipTexPx } from '../tools/creatures/creature-roster.mjs'
@@ -477,10 +477,10 @@ const onTicks = (s) => Math.abs(s * TICK_HZ - Math.round(s * TICK_HZ)) < 1e-6
   for (let f = 0; f < FRAMES; f++) step(k, c.x + FLEE_M + 1, GROUND + 1.6, c.z, dt)
   const moved = Math.hypot(c.x - from.x, c.z - from.z)
   const owed = c.speed * (timeOf(k) - c.phraseTick0 * TICK_S)
-  check(c.lod < LOD_RUNGS && Math.abs(moved - owed) < 1e-6, 'a moving animal covers exactly the ground its clip was built for, closed-form from the phrase\'s first tick -- it does not skate', `${moved.toFixed(4)} m in ${(FRAMES * dt).toFixed(2)} s at ${c.speed.toFixed(3)} m/s, rung ${c.lod}`)
+  check(c.lod < RUNG_CARD && Math.abs(moved - owed) < 1e-6, 'a moving animal covers exactly the ground its clip was built for, closed-form from the phrase\'s first tick -- it does not skate', `${moved.toFixed(4)} m in ${(FRAMES * dt).toFixed(2)} s at ${c.speed.toFixed(3)} m/s, rung ${c.lod}`)
   check(Math.abs((c.x - from.x) / moved - Math.cos(c.heading)) < 1e-6 && Math.abs((c.z - from.z) / moved + Math.sin(c.heading)) < 1e-6, 'and it goes the way it is facing')
   // On the card rung, once its puppet has dissolved out, it is stepped every CARD_EVERY frames, and where it is drawn is still the closed form at the frame it was last stepped.
-  for (let f = 0; f < 100 && (c.lod !== LOD_RUNGS || c.puppet); f++) step(k, 0, GROUND + 1.6, 0, dt)
+  for (let f = 0; f < 100 && (c.lod !== RUNG_CARD || c.puppet); f++) step(k, 0, GROUND + 1.6, 0, dt)
   const steps = new Set([c.x])
   let at = timeOf(k)
   for (let f = 0; f < 2 * CARD_EVERY * CARD_EVERY; f++) {
@@ -490,7 +490,7 @@ const onTicks = (s) => Math.abs(s * TICK_HZ - Math.round(s * TICK_HZ)) < 1e-6
   }
   const movedFar = Math.hypot(c.x - from.x, c.z - from.z)
   const owedFar = c.speed * (at - c.phraseTick0 * TICK_S)
-  check(c.lod === LOD_RUNGS && steps.size === 2 * CARD_EVERY + 1 && Math.abs(movedFar - owedFar) < 1e-6, `on the card rung it moves on one frame in ${CARD_EVERY}, and is exactly where the score has it on each`, `${steps.size - 1} moves in ${2 * CARD_EVERY * CARD_EVERY} frames, ${movedFar.toFixed(4)} m of ${owedFar.toFixed(4)}, rung ${c.lod}`)
+  check(c.lod === RUNG_CARD && steps.size === 2 * CARD_EVERY + 1 && Math.abs(movedFar - owedFar) < 1e-6, `on the card rung it moves on one frame in ${CARD_EVERY}, and is exactly where the score has it on each`, `${steps.size - 1} moves in ${2 * CARD_EVERY * CARD_EVERY} frames, ${movedFar.toFixed(4)} m of ${owedFar.toFixed(4)}, rung ${c.lod}`)
   k.dispose()
 }
 
@@ -537,7 +537,7 @@ const seatNear = (of, x, z, r = SAMPLE_M / 2 + 0.01) => {
     const seen = new Map()
     for (const a of alive(w)) {
       const prev = was.get(a)
-      if (prev && prev.spawn === a.spawn) { snapped = Math.max(snapped, Math.abs(swing(prev.heading, a.heading)) / (a.lod === LOD_RUNGS || prev.lod === LOD_RUNGS ? CARD_EVERY : 1)); watched++ }
+      if (prev && prev.spawn === a.spawn) { snapped = Math.max(snapped, Math.abs(swing(prev.heading, a.heading)) / (a.lod === RUNG_CARD || prev.lod === RUNG_CARD ? CARD_EVERY : 1)); watched++ }
       seen.set(a, { spawn: a.spawn, heading: a.heading, lod: a.lod })
       const drift = Math.abs(a.y - fieldAt(a.x, a.z))
       floated = Math.max(floated, drift)
@@ -569,7 +569,7 @@ const seatNear = (of, x, z, r = SAMPLE_M / 2 + 0.01) => {
 // card range is not drawn and not stepped (its slot waits to see whether she
 // comes back), so it is nothing to compare.
 const settle = (of, t) => { jump(of, t); for (let i = 0; i < CARD_EVERY; i++) step(of, 0, GROUND + 1.6, 0, 0) }
-const snapshot = (of) => new Map(alive(of).filter((c) => c.lod !== CARD_RUNGS).map((c) => [c.key, [c.x, c.z, c.heading, c.sx, c.sz, c.sh, c.rec.tick, c.phraseIndex, c.chapter, c.act, c.clip, c.stepStart, c.rejoin ? 'rejoin' : 'plan', c.live ? 'live' : ''].join('/')]))
+const snapshot = (of) => new Map(alive(of).filter((c) => c.lod !== RUNG_NONE).map((c) => [c.key, [c.x, c.z, c.heading, c.sx, c.sz, c.sh, c.rec.tick, c.phraseIndex, c.chapter, c.act, c.clip, c.stepStart, c.rejoin ? 'rejoin' : 'plan', c.live ? 'live' : ''].join('/')]))
 const differ = (p, q) => {
   if (p.size !== q.size) return `${p.size} vs ${q.size} animals`
   for (const [k, v] of p) if (q.get(k) !== v) return `${k}: ${v} vs ${q.get(k)}`
@@ -748,11 +748,11 @@ const differ = (p, q) => {
   const at = under.log.findIndex((s, i) => s !== over.log[i])
   check(at < 0 && under.rung === over.rung, `fifteen seconds with her ${above} metres over it, and the stag does exactly what it would have done with her ${eye.toFixed(0)} metres up -- the same rung, and she is nothing to it either way`, at < 0 ? under.log[899].split('/').slice(0, 2).join('/') : `parted at frame ${at}: ${under.log[at]} vs ${over.log[at]}`)
   // And out along the whole ladder, where she IS far enough to change how often it is stepped: every tick it reaches is the same tick.
-  for (let k = 0; k <= LOD_RUNGS; k++) {
-    const t = trace('stag', lodReach(under.lodSize, k) * 0.9)
+  for (let k = 0; k <= RUNG_CARD; k++) {
+    const t = trace('stag', lodReach(under.lodSize, k === 0 ? 0 : CARD_RUNGS - 1) * 0.9)
     const shared = [...t.ticks].filter(([tick]) => under.ticks.has(tick))
     const parted = shared.find(([tick, v]) => under.ticks.get(tick) !== v)
-    check(t.rung === k && shared.length > 100 && !parted && t.away <= TETHER_M + 0.01, `on rung ${k}${k === LOD_RUNGS ? ', its card' : ''} every tick is the score's tick, and it is on its tether`, parted ? `parted at tick ${parted[0]}: ${parted[1]} vs ${under.ticks.get(parted[0])}` : `${shared.length} ticks alike, ${t.away.toFixed(2)} m from home, rung ${t.rung}`)
+    check(t.rung === k && shared.length > 100 && !parted && t.away <= TETHER_M + 0.01, `on rung ${k}${k === RUNG_CARD ? ', its card' : ''} every tick is the score's tick, and it is on its tether`, parted ? `parted at tick ${parted[0]}: ${parted[1]} vs ${under.ticks.get(parted[0])}` : `${shared.length} ticks alike, ${t.away.toFixed(2)} m from home, rung ${t.rung}`)
   }
   const hare = trace('hare', above)
   check(hare.away <= TETHER_M + 0.01, `and the hare ${above} metres under her has not bolted either`, `${hare.away.toFixed(2)} m from home in 15 s`)
@@ -1127,10 +1127,10 @@ const differ = (p, q) => {
   let lodSize = c.spawn.lodSize
   const size = () => (c.spawn ? (lodSize = c.spawn.lodSize) : lodSize)
   const reach = (k) => lodReach(size(), k)
-  const expect = (d) => critterTier(size(), d, -1, CARD_RUNGS)
+  const expect = (d) => meshCardRung(size(), d, -1)
   const close = reach(0) / 2
   const near = settle(close)
-  check(near === 0 && expect(close) === 0 && c.puppet && w.batch.children.includes(c.puppet.group), `${close.toFixed(0)} metres off -- half of what the top rung holds -- the stag is a puppet in the scene, on the top rung`)
+  check(near === 0 && expect(close) === 0 && c.puppet && w.batch.children.includes(c.puppet.group), `${close.toFixed(0)} metres off, close in, the stag is a puppet in the scene, on the mesh rung`)
   check(c.puppet.current.getClip().name === c.clip && c.puppet.current.isRunning(), 'playing what it is doing', c.clip)
   {
     const p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
@@ -1143,12 +1143,12 @@ const differ = (p, q) => {
     const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(q)
     check(Math.abs(fwd.y) < 1e-9 && Math.abs(Math.atan2(-fwd.z, fwd.x) - Math.atan2(Math.sin(c.heading), Math.cos(c.heading))) < 1e-6, 'and its body faces its heading, level', `${c.heading.toFixed(2)} rad`)
   }
-  // A stag this far off is still a walking puppet, on the bottom mesh rung -- the card is a rung PAST this, not a substitute for it.
-  const out = reach(LOD_RUNGS - 1) * 0.9
+  // A stag this far off is still a walking puppet, on the one mesh rung -- the card is a rung PAST this, not a substitute for it.
+  const out = reach(2) * 0.9
   const mid = settle(out)
-  check(mid === expect(out) && mid === LOD_RUNGS - 1 && c.puppet, `and ${out.toFixed(0)} metres off, just inside the mesh cull, it is still its own animated puppet on the last rung, not a photograph of one`)
+  check(mid === expect(out) && mid === 0 && c.puppet, `and ${out.toFixed(0)} metres off, just inside the mesh cull, it is still its own animated puppet on the mesh rung, not a photograph of one`)
   {
-    const inSight = alive(w).filter((a) => a.lod < LOD_RUNGS)
+    const inSight = alive(w).filter((a) => a.lod < RUNG_CARD)
     const lent = w.batch.children
     // Everything else in the batch is a body on its way out: one an animal still holds while it dissolves, or one left behind when its tile unloaded.
     const owned = new Set([...alive(w).filter((a) => a.puppet).map((a) => a.puppet.group), ...w.fading.map((f) => f.puppet.group)])
@@ -1156,8 +1156,8 @@ const differ = (p, q) => {
       'every animal on a mesh rung wears a puppet, and the batch draws those and the bodies still dissolving', `${inSight.length} on a mesh of ${alive(w).length} alive, ${lent.length} puppets out, ${w.starved} starved`)
   }
   // Out past the meshes and onto the card: one more rung, reaching twice as far.
-  const card = reach(LOD_RUNGS) * 0.9
-  check(settle(card) === LOD_RUNGS && expect(card) === LOD_RUNGS && !c.puppet, `${card.toFixed(0)} metres off, past the last mesh rung, the stag has given its puppet back`)
+  const card = reach(CARD_RUNGS - 1) * 0.9
+  check(settle(card) === RUNG_CARD && expect(card) === RUNG_CARD && !c.puppet, `${card.toFixed(0)} metres off, past the last mesh rung, the stag has given its puppet back`)
   {
     const sp = w.species.find((s) => s.key === 'stag')
     const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3()
@@ -1169,17 +1169,14 @@ const differ = (p, q) => {
     check(Math.abs(s.x - c.k) < 1e-6, 'at its own size, so a herd of cards is as varied as the herd of meshes was')
     check(w.cardView.fade[c.card] === 1, 'and settled: the whole card is drawn, with no dither left in it', `fade ${w.cardView.fade[c.card]}`)
   }
-  const far = reach(LOD_RUNGS) * 4
-  check(settle(far) === CARD_RUNGS && expect(far) === CARD_RUNGS && !c.puppet && drawnCards(w, w.species.find((s) => s.key === 'stag')).length === 0, `${far.toFixed(0)} metres off, four times the card's reach, it is not drawn at all`)
+  const far = reach(CARD_RUNGS - 1) * 4
+  check(settle(far) === RUNG_NONE && expect(far) === RUNG_NONE && !c.puppet && drawnCards(w, w.species.find((s) => s.key === 'stag')).length === 0, `${far.toFixed(0)} metres off, four times the card's reach, it is not drawn at all`)
   check(w.species.every((sp) => sp.freePuppets.length + sp.puppets.filter((p) => p.group.parent === w.batch).length === PUPPETS), 'the pools balance')
   at(close, 4)
   const t = c.puppet.mixer.time
   at(close, 10, 1 / 60)
   check(c.puppet && Math.abs(c.puppet.mixer.time - t - 10 / 60) < 1e-9, "a puppet's mixer advances with the frames", `${(c.puppet.mixer.time - t).toFixed(4)} s in ten`)
-  // THE POSE CADENCE (puppet.js POSE_EVERY), which is the one saving the mesh
-  // ladder does NOT give us: three re-uploads a bone texture once a frame for
-  // every skeleton it draws, whichever rung that skeleton is drawn on, so a
-  // rung-3 stag skinning as dearly as a rung-0 one unless the pose is skipped.
+  // THE POSE CADENCE (puppet.js POSE_EVERY): a re-pose uploads a bone texture for every skeleton drawn.
   {
     const sampled = (k) => {
       const d = reach(k) * 0.75
@@ -1204,9 +1201,7 @@ const differ = (p, q) => {
       return { uploads, played: p.mixer.time - t0 }
     }
     const top = sampled(0)
-    const last = sampled(LOD_RUNGS - 1)
-    check(top.uploads === 24 && last.uploads === 24 / POSE_EVERY[LOD_RUNGS - 1], `the top rung re-poses every frame and the last one every ${POSE_EVERY[LOD_RUNGS - 1]}th, which is a bone texture built and uploaded that many times less`, `${top.uploads} and ${last.uploads} uploads in 24 frames`)
-    check(Math.abs(top.played - 24 / 60) < 1e-9 && Math.abs(last.played - 24 / 60) < 1e-9, 'and the skipped time is banked and spent whole, so a clip sampled every fourth frame still plays at its own speed -- a lower sample rate, not a slower animal', `${last.played.toFixed(4)} s of ${(24 / 60).toFixed(4)}`)
+    check(top.uploads === 24 / POSE_EVERY[0] && Math.abs(top.played - 24 / 60) < 1e-9, `the mesh rung re-poses every ${POSE_EVERY[0]}th frame and plays the clip at its own speed`, `${top.uploads} uploads in 24 frames, ${top.played.toFixed(4)} s of ${(24 / 60).toFixed(4)}`)
     const p = c.puppet
     // A POSE FRAME SPENT OUT OF VIEW STILL REACHES THE TEXTURE. The renderer
     // runs skeleton.update only for a body that passed the frustum test, so a
@@ -1216,6 +1211,7 @@ const differ = (p, q) => {
       const tex = { needsUpdate: false }
       p.skeleton.boneTexture = tex
       const drawn = () => { p.skeleton.update(); const up = tex.needsUpdate; tex.needsUpdate = false; return up }
+      p.show(LOD_RUNGS - 1, 0) // the layer draws tier 0 only, which re-poses every frame; the held frame is a tier-3 cadence of Puppet
       p.play(c.clip, p.cue + 1000) // a fresh cue re-cues the same clip
       p.step(1 / 60) // the pose frame, culled: the renderer never calls update
       const wasPosed = p.posed
@@ -1242,8 +1238,10 @@ const differ = (p, q) => {
     {
       check(p.rig.parent === null && p.bones[0] === p.rig && p.meshes.every((m) => m.bindMode === THREE.DetachedBindMode && m.bindMatrix.equals(new THREE.Matrix4()) && m.bindMatrixInverse.equals(new THREE.Matrix4())),
         'the rig is detached -- under no node, on an identity bind -- so a bone matrix is the pose and the group matrix is the place')
-      const d = reach(LOD_RUNGS - 1) * 0.75
-      // Put it on a long roam first: left to the roll it can graze through the whole window.
+      const d = reach(2) * 0.75
+      // Put it on a long roam first: left to the roll it can graze through the whole window. The layer draws tier 0, so the held frame is forced onto tier 3 as above.
+      const show = p.show
+      p.show = (tier, fade) => show.call(p, LOD_RUNGS - 1, fade)
       walkOn(w, c, c.sh)
       let tested = false, moved = false, held = false
       for (let f = 0; f < 600 && !tested; f++) {
@@ -1258,6 +1256,7 @@ const differ = (p, q) => {
           held = p.bones.every((b, i) => b.matrixWorld.elements.every((v, n) => v === bones[i][n]))
         }
       }
+      p.show = show
       check(tested && moved && held, 'and on a held frame the group matrix follows the animal while every bone matrix stays exactly put: the body slides on in the pose it last took, and the bone tree is not walked')
     }
   }
@@ -1270,7 +1269,7 @@ const differ = (p, q) => {
     // animal in it is whichever stag she is standing over now -- and the rungs
     // are read off ITS body, not the one that walked away.
     const top0 = reach(0) / 2
-    const last = reach(LOD_RUNGS - 1) * 0.9
+    const last = reach(2) * 0.9
     // Settled first: it is mid-dissolve from the walk back in above, and a fading puppet draws two meshes through the fade materials by design.
     settle(top0)
     const p = c.puppet
@@ -1280,9 +1279,6 @@ const differ = (p, q) => {
     at(top0, 2, 1 / 60)
     const tint = shown()[0].material
     check(shown().length === 1 && tint.isMeshBasicMaterial === true && tint !== p.mats.plain, 'the tint repaints a puppet that was already standing still, with no tier change to prompt it')
-    settle(last)
-    const bottom = shown()[0].material
-    check(p.meshes.indexOf(shown()[0]) === LOD_RUNGS - 1 && bottom.isMeshBasicMaterial === true && bottom !== tint, 'and the last rung wears a different colour from the first, which is the whole of what it is for')
     setTierTint(false)
     at(last, 2, 1 / 60)
     check(shown()[0].material === p.mats.plain, 'turning it off puts the species material back')
@@ -1313,8 +1309,8 @@ const differ = (p, q) => {
 
   // Size is the body's LARGEST extent, and this layer says so rather than assuming its animals are longer than they are tall.
   check(w.species.every((sp) => Math.abs(sp.bulk - Math.max(sp.asset.span, sp.asset.width, sp.asset.height) / sp.asset.span) < 1e-12), 'the ladder is fed the largest extent of the body, whichever way round it is built', w.species.map((sp) => `${sp.key} x${sp.bulk.toFixed(2)}`).join(', '))
-  check(scatter(w).every((s) => Math.abs(s.lodSize - s.size * s.sp.bulk) < 1e-12 && s.cull === cullRange(s.lodSize) && s.card === cullRange(s.lodSize, CARD_RUNGS) && s.forget === forgetRange(s.lodSize, CARD_RUNGS)), 'and every spawn carries its own mesh cull, card reach and forget, rolled with it')
-  check(scatter(w).every((s) => Math.abs(s.card / s.cull - LOD_STEP) < 1e-12), `the card reaching exactly ${LOD_STEP} times as far as the last mesh rung, which is what makes it one more rung of the same ladder`)
+  check(scatter(w).every((s) => Math.abs(s.lodSize - s.size * s.sp.bulk) < 1e-12 && s.cull === lodReach(s.lodSize, 2) && s.card === cullRange(s.lodSize, CARD_RUNGS) && s.forget === forgetRange(s.lodSize, CARD_RUNGS)), 'and every spawn carries its own mesh cull, card reach and forget, rolled with it')
+  check(scatter(w).every((s) => Math.abs(s.card / s.cull - LOD_STEP ** 2) < 1e-12), `the card reaching exactly ${LOD_STEP ** 2} times as far as the mesh rung`)
   // THE PLACEMENT RADIUS IS SIZED OFF THE CARD, not off the mesh cull: a card
   // that reached past the tile horizon would be an animal appearing out of
   // nothing at the edge of the world, which is the pop the card exists to stop.
@@ -1331,17 +1327,17 @@ const differ = (p, q) => {
 // the mixer beside it is three microseconds -- so it is bucketed by rung, and an
 // animal on its card reads the ground a fifth as often as one at her feet.
 {
-  check(PROBE_EVERY.length === CARD_RUNGS && PROBE_EVERY.every((n, k) => k === 0 || n > PROBE_EVERY[k - 1]), 'there is one probe stride a rung, the card included, and every rung further off reads the ground strictly less often than the one above it', PROBE_EVERY.join(' / '))
+  check(PROBE_EVERY.length === RUNG_NONE && PROBE_EVERY.every((n, k) => k === 0 || n > PROBE_EVERY[k - 1]), 'there is one probe stride a rung, the card included, and every rung further off reads the ground strictly less often than the one above it', PROBE_EVERY.join(' / '))
   const dt = 1 / 60
   // The world's ground, with a note taken of every normal it is asked for and where.
   let asked = []
   const counted = { ...walk, normalAt: (x, z, eps, out) => { asked.push(`${x},${z}`); return walk.normalAt(x, z, eps, out) } }
-  for (let rung = 0; rung <= LOD_RUNGS; rung++) {
+  for (let rung = 0; rung <= RUNG_CARD; rung++) {
     const k = make(7, { walk: counted, water, height })
     k.place(0, 0)
     const c = beside(k, 'stag')
     // Straight up over it, so it stays on the one rung and nothing else about the world moves.
-    const d = lodReach(c.spawn.lodSize, rung) * 0.9
+    const d = lodReach(c.spawn.lodSize, rung === 0 ? 0 : CARD_RUNGS - 1) * 0.9
     for (let f = 0; f < 60; f++) step(k, c.x, c.y + d, c.z, dt)
     // Kept walking: a standing body reads no ground. The placement's own frame probes whatever the cadence says, so it is spent before the count.
     walkOn(k, c, c.sh, 'walk', 100000)
@@ -1354,7 +1350,7 @@ const differ = (p, q) => {
       // The ground under the feet is read at the animal's own position; the seat test reads a body length ahead of it.
       if (asked.includes(`${c.x},${c.z}`)) probes++
     }
-    check(c.lod === rung && Math.abs(probes - frames / PROBE_EVERY[rung]) <= 1, `on rung ${rung}${rung === LOD_RUNGS ? ', its card' : ''} a walking stag reads the ground once every ${PROBE_EVERY[rung]} frames`, `${probes} probes in ${frames} frames, wanted ${Math.round(frames / PROBE_EVERY[rung])}`)
+    check(c.lod === rung && Math.abs(probes - frames / PROBE_EVERY[rung]) <= 1, `on rung ${rung}${rung === RUNG_CARD ? ', its card' : ''} a walking stag reads the ground once every ${PROBE_EVERY[rung]} frames`, `${probes} probes in ${frames} frames, wanted ${Math.round(frames / PROBE_EVERY[rung])}`)
     // Stood still, facing where it faces: one probe seats it where it stopped, and the probe frames after that read nothing.
     still(k, c, 'graze', 'eat-loop')
     for (let f = 0; f < PROBE_EVERY[rung] * CARD_EVERY; f++) step(k, c.x, c.y + d, c.z, dt)
@@ -1393,7 +1389,7 @@ const differ = (p, q) => {
   const onCard = { x: at.x + spawn.cull * 1.3, y: at.y + 1.6, z: at.z }
   for (let f = 0; f < 120; f++) step(k, onCard.x, onCard.y, onCard.z, dt)
   const sp = k.species.find((s) => s.key === 'hare')
-  check(c.spawn === spawn && c.lod === LOD_RUNGS && !c.puppet && c.cardWant && c.cardP === 1 && c.card >= 0 && c.cardDrawn === k.frame, `${(spawn.cull * 1.3).toFixed(0)} m off, past the last mesh rung, the hare has given its puppet back and is a card`)
+  check(c.spawn === spawn && c.lod === RUNG_CARD && !c.puppet && c.cardWant && c.cardP === 1 && c.card >= 0 && c.cardDrawn === k.frame, `${(spawn.cull * 1.3).toFixed(0)} m off, past the last mesh rung, the hare has given its puppet back and is a card`)
   check(Math.hypot(c.x - at.x, c.z - at.z) > 0.1 || c.act !== 'roam', 'and it is a card that is still living its life out there, not a photograph parked where it was last seen', `${Math.hypot(c.x - at.x, c.z - at.z).toFixed(2)} m on, doing ${c.act}`)
 
   // Out past the card too, but not past where the placement is worth keeping.
@@ -1401,7 +1397,7 @@ const differ = (p, q) => {
   for (let f = 0; f < 240; f++) step(k, eye.x, eye.y, eye.z, dt)
   Object.assign(at, { x: c.x, y: c.y, z: c.z, heading: c.heading, tick: c.rec.tick, clip: c.clip })
   for (let f = 0; f < 240; f++) step(k, eye.x, eye.y, eye.z, dt)
-  check(c.spawn === spawn && c.lod === CARD_RUNGS && !c.puppet && !c.cardWant && c.cardP === 1, `${spawn.card.toFixed(0)} m off, past the card as well, the hare is not drawn at all but the slot is still hers`)
+  check(c.spawn === spawn && c.lod === RUNG_NONE && !c.puppet && !c.cardWant && c.cardP === 1, `${spawn.card.toFixed(0)} m off, past the card as well, the hare is not drawn at all but the slot is still hers`)
   check(c.x === at.x && c.z === at.z && c.y === at.y && c.heading === at.heading && c.rec.tick === at.tick && c.clip === at.clip, 'and in four seconds of it nothing walked, turned, read the ground or picked an activity -- it stands exactly where it stood')
   // Back in sight, the ticks it was not stepped through are replayed in the one frame, so it is where the score has it now: it lived while she was away, it just was not looked at.
   const r0 = k.replayed
@@ -1438,27 +1434,19 @@ const differ = (p, q) => {
   const run = (d, frames = 1, dt = 1 / 60) => { for (let f = 0; f < frames; f++) step(w, c.x, c.y + d, c.z, dt) }
   const vis = () => (c.puppet ? c.puppet.meshes.map((m, k) => (m.visible ? k : -1)).filter((k) => k >= 0) : [])
   const close = lodReach(c.spawn.lodSize, 0) / 2
-  const out = lodReach(c.spawn.lodSize, LOD_RUNGS - 1) * 0.9
   const gone = lodReach(c.spawn.lodSize, CARD_RUNGS - 1) * 4
 
   run(close, 40)
   const p = c.puppet
   check(p && vis().join() === '0' && p.meshes[0].material === p.mats.plain && p.mats.uCut.value === 1, 'settled on a rung, an animal draws that one tier and draws it through the plain material')
 
-  run(out, 1)
-  const both = vis()
-  check(both.length === 2 && both[0] === 0 && both[1] === LOD_RUNGS - 1 && p.meshes[both[0]].material === p.mats.out && p.meshes[both[1]].material === p.mats.in && p.mats.uCut.value > 0 && p.mats.uCut.value < 1,
-    'a step down the ladder draws both rungs at once, the old one masked out and the new one in', `tiers ${both.join(' and ')}, cut ${p.mats.uCut.value.toFixed(2)}`)
-  run(out, Math.ceil(LOD_FADE_S * 60) + 2)
-  check(vis().join() === String(LOD_RUNGS - 1) && p.meshes[LOD_RUNGS - 1].material === p.mats.plain && p.mats.uCut.value === 1, 'and once it is over only the new rung is left, back on the plain material')
-
-  // Straight off the last rung to nothing, skipping the card entirely: the far side of the same one fade.
+  // Straight off the mesh rung to nothing, skipping the card entirely: the far side of the same one fade.
   run(gone, 1)
-  check(c.lod === CARD_RUNGS && c.puppet === p && vis().length === 1 && p.meshes[vis()[0]].material === p.mats.out && p.mats.uCut.value < 1,
+  check(c.lod === RUNG_NONE && c.puppet === p && vis().length === 1 && p.meshes[vis()[0]].material === p.mats.out && p.mats.uCut.value < 1,
     'past the last rung an animal is not switched off but dissolved, and holds its puppet -- walking, turning, animating -- while it goes')
   let frames = 1
   while (c.puppet && frames < 120) { run(gone, 1); frames++ }
-  check(!c.puppet && Math.abs(frames / 60 - LOD_FADE_S) < 3 / 60, `a vanishing takes LOD_FADE_S however far the step was -- a teleport dissolves too`, `${(frames / 60).toFixed(3)} s for a ${(gone - out).toFixed(0)} m jump`)
+  check(!c.puppet && Math.abs(frames / 60 - LOD_FADE_S) < 3 / 60, `a vanishing takes LOD_FADE_S however far the step was -- a teleport dissolves too`, `${(frames / 60).toFixed(3)} s for a ${(gone - close).toFixed(0)} m jump`)
   check(w.species.every((sp) => sp.freePuppets.length === PUPPETS), 'and every puppet is back in its pool once nothing is in sight')
 }
 // AND THE CARD DITHERS WITH THE MESH, not after it. The mesh's cut and the
@@ -1474,15 +1462,15 @@ const differ = (p, q) => {
   // The slot is a Float32 clock stamp, and a fade-in's is biased by 4096 s, so its decode is good to about half a percent of coverage.
   const near = (a, b) => a !== null && Math.abs(a - b) < 0.01
   const cardOf = () => (c.card >= 0 && c.cardDrawn === w.frame ? fadeOf(w.cardView.fade[c.card]) : null)
-  const last = lodReach(c.spawn.lodSize, LOD_RUNGS - 1) * 0.9
-  const onCard = lodReach(c.spawn.lodSize, LOD_RUNGS) * 0.9
+  const last = lodReach(c.spawn.lodSize, 2) * 0.9
+  const onCard = lodReach(c.spawn.lodSize, CARD_RUNGS - 1) * 0.9
   run(last, Math.ceil(LOD_FADE_S * 60) + 4)
   const p = c.puppet
   check(p && cardOf() === null && p.mats.uCut.value === 1, 'settled on the last mesh rung, an animal has no card drawn for it at all')
 
   run(onCard, 1)
   const half = cardOf()
-  check(c.lod === LOD_RUNGS && c.puppet === p && p.meshes.filter((m) => m.visible).length === 1 && p.meshes[LOD_RUNGS - 1].material === p.mats.out && p.mats.uCut.value < 1,
+  check(c.lod === RUNG_CARD && c.puppet === p && p.meshes.filter((m) => m.visible).length === 1 && p.meshes[0].material === p.mats.out && p.mats.uCut.value < 1,
     'stepping out onto the card, the mesh is not switched off but dissolved out, holding its puppet while it goes')
   check(half > 0 && near(half, p.mats.uCut.value), 'and the card is dithered in against that very same cut, so the two masks partition the pixels rather than overlap', `card ${half?.toFixed(3)} against cut ${p.mats.uCut.value.toFixed(3)}`)
   run(onCard, Math.ceil(LOD_FADE_S * 60) + 4)
@@ -1492,7 +1480,7 @@ const differ = (p, q) => {
   // coverage and the mesh's cut now sum to one, which is the same partition read
   // from the other end -- the card keeps the hash's high side, the mesh the low.
   run(last, 1)
-  check(c.lod === LOD_RUNGS - 1 && c.puppet && c.puppet.mats.uCut.value < 1 && near(cardOf(), -(1 - c.puppet.mats.uCut.value)),
+  check(c.lod === 0 && c.puppet && c.puppet.mats.uCut.value < 1 && near(cardOf(), -(1 - c.puppet.mats.uCut.value)),
     'and coming back the other way the card dissolves out under the mesh dissolving in, off the same cut again', `card ${cardOf()?.toFixed(3)} against cut ${c.puppet.mats.uCut.value.toFixed(3)}`)
   run(last, Math.ceil(LOD_FADE_S * 60) + 4)
   check(c.puppet && c.puppet.mats.uCut.value === 1 && cardOf() === null, 'until the card is gone and only the animal is left', `card ${cardOf()}`)
@@ -1606,7 +1594,7 @@ const differ = (p, q) => {
   const M = new THREE.Matrix4().compose(new THREE.Vector3(12, 30, -7), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.8), new THREE.Vector3(c.k, c.k, c.k))
   k.carry(c, M, 10, dt)
   const p = c.puppet
-  check(p !== null && c.lod < LOD_RUNGS && c.x === 12 && c.y === 30 && c.z === -7 && p.to === c.lod, 'carried ten metres off, the kill takes a puppet on a mesh rung and the slot sits at the matrix', p && `tier ${p.to}`)
+  check(p !== null && c.lod < RUNG_CARD && c.x === 12 && c.y === 30 && c.z === -7 && p.to === c.lod, 'carried ten metres off, the kill takes a puppet on a mesh rung and the slot sits at the matrix', p && `tier ${p.to}`)
   const gripLocal = new THREE.Vector3(0, GRIP * bodyH, 0).applyMatrix4(p.group.matrix)
   check(gripLocal.distanceTo(new THREE.Vector3(12, 30, -7)) < 1e-9, `hanging, the point ${GRIP} of its height up its body -- the back the talons hold -- is exactly at the matrix, and the rest sags below`, `grip lands ${gripLocal.distanceTo(new THREE.Vector3(12, 30, -7)).toExponential(1)} m off`)
   const upHung = new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrix)
@@ -1635,7 +1623,7 @@ const differ = (p, q) => {
   const drawn = () => c.card >= 0 && c.cardDrawn === k.frame && k.cardView.getVisibleAt(c.card)
   const fade = () => fadeOf(k.cardView.fade[c.card])
   carry(M, 1e4, dt)
-  check(c.lod === LOD_RUNGS && p.to === -1, 'carried out past the last mesh rung, its puppet is sent out', `lod ${c.lod}`)
+  check(c.lod === RUNG_CARD && p.to === -1, 'carried out past the last mesh rung, its puppet is sent out', `lod ${c.lod}`)
   check(c.cardWant && c.cardP < 1 && drawn() && k.cardView.layer[c.card] === sp.picture && Math.abs(fade() - c.cardP) < 0.01, 'and its card comes in on the same dissolve, a pool card wearing its species\' picture, drawn since update() has already run this frame', `fade ${fade().toFixed(3)}`)
   const cm = new THREE.Matrix4()
   k.cardView.getMatrixAt(c.card, cm)
@@ -1672,7 +1660,7 @@ const differ = (p, q) => {
   const drop = c.puppet
   k.drop(c)
   check(c.puppet === null && k.fading.length === fadingBefore + 1 && k.fading[k.fading.length - 1].puppet === drop && drop.to === -1, 'drop() leaves the body dissolving where it was let go')
-  check(k.species[0].free.includes(c) && c.act === 'stand' && c.lod === CARD_RUNGS && c.spawn === null && !c.cardWant && c.cardP === 1 && c.card < 0, 'and the slot is back in the pool, empty, its card state cleared')
+  check(k.species[0].free.includes(c) && c.act === 'stand' && c.lod === RUNG_NONE && c.spawn === null && !c.cardWant && c.cardP === 1 && c.card < 0, 'and the slot is back in the pool, empty, its card state cleared')
 
   // Drop at card range: the card dissolves where it was let go, its pool card held for LOD_FADE_S, without the slot.
   {
@@ -1810,7 +1798,7 @@ const differ = (p, q) => {
   walkOn(k, c, c.sh)
   step(k, c.x, c.y + 1.6, c.z, dt)
   const listed = k.bodies([])
-  check(c.speed > 0 && listed.includes(c) && listed.every((a) => a.spawn !== null && a.lod < CARD_RUNGS && a.sp.key), 'a roaming stag is listed among the live animals, each with its species and nothing frozen', `${listed.length} listed, ${listed.filter((a) => a.speed > 0).length} moving`)
+  check(c.speed > 0 && listed.includes(c) && listed.every((a) => a.spawn !== null && a.lod < RUNG_NONE && a.sp.key), 'a roaming stag is listed among the live animals, each with its species and nothing frozen', `${listed.length} listed, ${listed.filter((a) => a.speed > 0).length} moving`)
   check(c.cycle === c.sp.durations[c.clip] && c.cycle > 0 && ['walk', 'trot', 'run'].includes(c.clip), 'and carries its gait clip and that clip\'s own length for the footfall clock', `${c.clip} ${c.cycle.toFixed(3)} s`)
   still(k, c, 'graze', 'eat-loop')
   step(k, c.x, c.y + 1.6, c.z, dt)
@@ -1821,7 +1809,7 @@ const differ = (p, q) => {
   const spawn = c.spawn
   walkOn(k, c, c.sh)
   for (let f = 0; f < 240; f++) step(k, c.x + (spawn.card + spawn.forget) / 2, c.y + 1.6, c.z, dt)
-  check(c.spawn === spawn && c.lod === CARD_RUNGS && c.speed > 0 && !k.bodies([]).includes(c), 'past the last rung a stag still on its walk clip is frozen, and not listed')
+  check(c.spawn === spawn && c.lod === RUNG_NONE && c.speed > 0 && !k.bodies([]).includes(c), 'past the last rung a stag still on its walk clip is frozen, and not listed')
   k.dispose()
 }
 

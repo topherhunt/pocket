@@ -1564,11 +1564,13 @@ export class Townsfolk {
     return this.guestBuf.length > 0
   }
 
-  /** Underground or in a house nothing of the town steps, but its guests (a hermit in his grove or his room) are posed and drawn as above. */
+  /** Underground or in a house nothing of the town steps, but its guests (a hermit in his grove or his room) are posed and drawn as above, and the town's puppets from the last frame above ground are handed back. */
   drawGuests(head, dt) {
     if (this.guests === null || !this.parts.people) return
     if (!this.loaded) { this.lazy.want(); return }
     const drawn = []
+    const mine = new Set(this.guestFolk.values())
+    for (const c of this.shown) if (!mine.has(c)) this._release(c)
     this._guests(head, dt, drawn)
     this.ranks.fill(0)
     this.rung.begin()

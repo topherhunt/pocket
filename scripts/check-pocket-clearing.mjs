@@ -2,12 +2,13 @@
 //
 //   node scripts/check-pocket-clearing.mjs
 
-import { CLEARING, allCleared, createClearing, defeatGuardian, deposit, guardianOf, isCleared, learnCleared, load, noteFight, pressure, save, seedLiftable, strainOver, takeSeed, zoneLevel } from '../src/pocket/clearing.js'
+import { CLEARING, corruptScale, allCleared, createClearing, defeatGuardian, deposit, guardianOf, isCleared, learnCleared, load, noteFight, pressure, save, seedLiftable, strainOver, takeSeed, zoneLevel } from '../src/pocket/clearing.js'
 import { readFileSync } from 'node:fs'
 import { FORMS } from '../src/pocket/stats.js'
 import { HABITATS, UNSEEN } from '../src/pocket/habitat.js'
 import { levelAt, wildBand } from '../src/pocket/danger.js'
 import { Taken } from '../src/v2/taken.js'
+import { GooLook } from '../src/v2/render/corruption.js'
 import { CLEARED_KIND, ZoneClearing } from '../src/v2/zone-clearing.js'
 
 let failures = 0
@@ -22,6 +23,15 @@ const zones = [
   { id: 'forest0', guardian: { family: FORMS[form].family, form } },
   { id: 'snow1', guardian: { family: FORMS[form].family, form } },
 ]
+
+// --- size ---
+{
+  const us = Array.from({ length: 20000 }, (_, k) => (k + 0.5) / 20000), sizes = us.map(corruptScale)
+  const mean = sizes.reduce((a, b) => a + b, 0) / sizes.length
+  check(Math.min(...sizes) >= 1.25 && Math.max(...sizes) <= 2.0, 'a corrupt creature is 1.25 to 2.0 times its size')
+  check(Math.abs(mean - 1.5) < 0.01, 'a corrupt creature averages 1.5 times its size', mean.toFixed(3))
+  check(CLEARING.guardian.scale === CLEARING.size.min + CLEARING.size.span, 'a Guardian stands at the top of that range')
+}
 
 // --- pressure ---
 {
@@ -130,6 +140,23 @@ check(strainOver(60, 1, CLEARING.strain.floor) === 0, 'strain stops at the floor
   const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms
   const lacking = Object.entries(HABITATS).filter(([f]) => !UNSEEN.includes(f)).flatMap(([, H]) => Object.keys(H.forms)).filter((n) => !bodies[n.toLowerCase()])
   check(lacking.length === 0, 'every wild form, so every Guardian and hostile form, has a roster body', lacking.join(', '))
+}
+
+// --- the goo heals outward from the seed (render/corruption.js recede)
+{
+  const n = 8, depth = new Uint8Array(n * n), zone = new Uint8Array(n * n).fill(1)
+  for (let k = 0; k < n * n; k++) depth[k] = Math.round(255 * (k % n) / (n - 1))
+  const look = new GooLook()
+  look.setPlan({ zones: [{ id: 'z' }], grid: { n, cell: 16, half: 64, zone, depth } })
+  const cover = (k) => look.plan.data[2 * k]
+  const seed = n - 1, edge = 0, mid = 4
+  check(cover(seed) === 255 && cover(mid) === 255 && cover(edge) === 128, 'an unhealed zone is whole: full cover inside, half at its edge')
+  look.recede(0, 0.3)
+  check(cover(seed) === 0 && cover(mid) === 255 && cover(edge) === 128, 'a third healed, the seed end is clear and the rim is untouched')
+  look.recede(0, 0.7)
+  check(cover(seed) === 0 && cover(mid) === 0 && cover(edge) > 0, 'two thirds healed, the front has passed the middle but not the rim')
+  look.recede(0, 1)
+  check(look.plan.data.every((v, i) => i % 2 === 1 || v === 0), 'a healed zone has no goo at all')
 }
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }

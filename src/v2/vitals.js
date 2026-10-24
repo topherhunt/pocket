@@ -1,7 +1,6 @@
 // Her health and her sleep (design/33-vitals.md): the rules, free of three.js so
 // scripts/check-vitals.mjs can hold them to account. main.js wires them to the
 // player, the HUD (render/vitals-hud.js), the relay and the save.
-import { celestial, CLOCK } from '../clock.js'
 
 export const MAX_HP = 100
 // A fall up to `safeM` of her own metres (`riddenM` on a strider's back) is free; every metre past it costs `hpPerM`.
@@ -36,18 +35,34 @@ export class Health {
   }
 }
 
-// Hours from `hour` to the sun's next crossing of the horizon, to the minute: what a room that all sleeps skips.
-export function hoursToBoundary(hour, lat = CLOCK.latitude, dec = CLOCK.declination) {
-  const up = celestial(hour, lat, dec).elevDeg > 0
-  for (let m = 1; m <= 24 * 60; m++) {
-    if (celestial(hour + m / 60, lat, dec).elevDeg > 0 !== up) return m / 60
-  }
-  throw new Error(`hoursToBoundary: the sun never crosses the horizon at latitude ${lat}, declination ${dec}`)
-}
-
 // The one client of a sleeping room that asks the relay for the skip: the lowest id, so exactly one asks.
 // The relay grants it only once every client's pose says it sleeps, so the leader asks again until the room's clock moves.
 export const leadsSleep = (selfId, peerIds) => [...peerIds].every((id) => selfId < id)
+
+/**
+ * The room's shared sleep, one per client. Every peer the relay lists counts, whichever house, cave or road it is in:
+ * the relay has one room per name and no spatial filter, and `asleep` rides on every pose.
+ * `step` returns 'local' (no relay: skip SLEEP.hours here), 'room' (the room's clock has moved), a skipHours to ask the relay for (repeat every ASK_MS until it moves), or null.
+ */
+export const ASK_MS = 500
+export class RoomSleep {
+  constructor() {
+    this.skipped = false
+    this.ask = null
+  }
+
+  step(now, { asleep, selfId, peers, skipHours }) {
+    if (!asleep || !peers.every((p) => p.asleep === true)) { this.skipped = false; this.ask = null; return null }
+    if (this.skipped) return null
+    if (skipHours === null) { this.skipped = true; return 'local' }
+    if (!leadsSleep(selfId, peers.map((p) => p.id))) return null
+    if (this.ask === null) this.ask = { from: skipHours, to: skipHours + SLEEP.hours, at: -Infinity }
+    if (skipHours !== this.ask.from) { this.skipped = true; return 'room' }
+    if (now - this.ask.at <= ASK_MS) return null
+    this.ask.at = now
+    return this.ask.to
+  }
+}
 
 // A bed as she lies in it (a rooms/interior.js or rooms/town-interior.js spot 'bed', in world metres): her
 // head over the pillow end, low over the mattress, face up. `bed` is { x, z,
@@ -126,9 +141,9 @@ export function rayHitsBed(bed, o, d) {
 
 // awake -> lying (in bed, the stillness counting) -> closing (the lids coming
 // down) -> asleep (black until she stirs) -> opening -> awake. Getting up from
-// lying or closing is back to awake with the lids going up. `upS` is how long
+// lying or closing is back to awake with the lids going up. `hours` is what a room that all sleeps skips. `upS` is how long
 // one laid in a bed lies awake once her lids are open before she stands.
-export const SLEEP = { stillS: 5, closeS: 2.5, openS: 1.5, driftM: 0.15, turnDeg: 20, wakeM: 0.25, wakeDeg: 35, upS: 2 }
+export const SLEEP = { hours: 8, stillS: 5, closeS: 2.5, openS: 1.5, driftM: 0.15, turnDeg: 20, wakeM: 0.25, wakeDeg: 35, upS: 2 }
 
 export class Sleep {
   constructor() {

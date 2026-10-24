@@ -83,7 +83,7 @@ export class FoldVisit {
 
   update(dt, now) {
     const { wc, room } = this
-    this.wander.sync([...this.party.creatures.values()].map((c) => ({ id: c.id, speed: wc.actor(c.id, c.form).walkV, hurt: c.hp < c.maxHp / 2 })))
+    this.wander.sync([...this.party.creatures.values()].map((c) => ({ id: c.id, speed: wc.actor(c.id, c.form, c.level).walkV, hurt: c.hp < c.maxHp / 2 })))
     this.wander.update(dt)
     for (const c of this.wander.of.values()) {
       const a = wc.actors.get(c.id)

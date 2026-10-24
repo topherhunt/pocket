@@ -6,7 +6,7 @@ import { SEED, WORLD_HALF } from '../src/v2/config.js'
 import { planWorld } from '../src/v2/layers/world-plan.js'
 import { corruptionAt, planIslandCorruption } from '../src/pocket/corruption.js'
 import { siteVault, VAULT } from '../src/pocket/vault.js'
-import { siteVaultRecord, vaultWell, specOf } from '../src/v2/layers/settlements.js'
+import { siteVaultRecord, specOf } from '../src/v2/layers/settlements.js'
 import { buildSettlement } from '../src/v2/render/dwellings/index.js'
 import { rollDwelling } from '../src/v2/rooms/dwelling-interior.js'
 import { loadIslandField } from './lib/island-field.mjs'
@@ -52,10 +52,9 @@ check(1 + (built.glow === null ? 0 : 1) <= 2, 'the Vault draws in at most two ca
 check(built.footprints.length > 0 && built.footprints.every((f) => Math.hypot(f.x - site.x, f.z - site.z) + f.r <= site.r + 0.5), 'the Vault\'s footprints stay inside its disc')
 check(built.doors.length === 1 && built.doors[0].kind === 'vault', 'the Vault has one door, into the vault hall')
 check(built.stones.some((t) => t.tag === 'stair') && built.stones.some((t) => t.tag === 'terrace'), 'the walker meets a paved round and a stair up it')
-const well = vaultWell(site)
-check(Math.hypot(well.x - built.doors[0].x, well.z - built.doors[0].z) > 4 && Math.hypot(well.x - site.x, well.z - site.z) < site.r, 'the seed well stands outside the door, inside the disc')
 const hall = rollDwelling(built.doors[0])
 check(hall.kind === 'vault' && hall.items.some((i) => i.kind === 'rune-pillar'), 'the door opens on the vault hall with its pillars')
+check(hall.items.filter((i) => i.kind === 'seed-well').length === 1 && hall.solids.some((s) => s.x0 < 0 && s.x1 > 0 && s.z0 < 2.9 && s.z1 > 2.9), 'the hall holds one solid seed well on the door axis')
 
 if (failures) { console.log(`\n${failures} failed`); process.exit(1) }
 console.log('\nall ok')

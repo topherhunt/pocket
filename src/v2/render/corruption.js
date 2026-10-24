@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { mulberry32 } from '../../sim/mathx.js'
 
 export const GOO = {
-  ramp: 0.12, // depth past a zone's edge (or its receding front) over which the cover thickens from the edge's half to full
+  ramp: 0.12, // depth past a zone's edge (or inside its healing front) over which the cover thickens from the edge's half to full
   noise: 64, // texels in the tiling noise tile
   edge: { fine: 7, coarse: 41, amp: 0.7 }, // metres per noise tile at two scales, and how far the noise moves the cover's 0.5 edge
   vein: 13, // metres per tile of the vein pattern
@@ -78,13 +78,14 @@ export class GooLook {
     for (let z = 0; z < zones.length; z++) this.recede(z, 0)
   }
 
-  /** Clears `zone`'s goo where its depth is under `progress` (0 whole, 1 gone). */
+  /** Heals `zone` outward from its seed: the goo is gone where depth is over the front, which sweeps from depth 1 (progress 0, whole) to depth 0 (progress 1, gone). */
   recede(zone, progress) {
     const { grid, data } = this.plan
     this.plan.progress[zone] = progress
+    const front = (1 + GOO.ramp) * (1 - progress)
     for (let k = 0; k < grid.zone.length; k++) {
       if (grid.zone[k] !== zone + 1) continue
-      const over = grid.depth[k] / 255 - progress
+      const d = grid.depth[k] / 255, over = Math.min(d, front - d)
       data[2 * k] = over < 0 || progress >= 1 ? 0 : Math.round(128 + 127 * Math.min(1, over / GOO.ramp))
     }
     this.uniforms.uGooMap.value.needsUpdate = true

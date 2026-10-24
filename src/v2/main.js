@@ -14,7 +14,7 @@ import { BIOMES as ISLAND_BIOMES } from '../v3/biomes.js'
 import { BiomeQuery } from '../v3/query.js'
 import { CoastDistance } from '../v3/coast.js'
 import { CavernQuery } from '../v3/caverns.js'
-import { planIslandCorruption, corruptionAt } from '../pocket/corruption.js'
+import { planIslandCorruption, corruptionAt, corruptionNear } from '../pocket/corruption.js'
 import { GooLook } from './render/corruption.js'
 import { Layers } from './layers/layers.js'
 import { townsOccupyAt } from './layers/towns.js'
@@ -26,7 +26,7 @@ import { Wrecks } from './render/wrecks.js'
 import { Settlements } from './render/settlements.js'
 import { SettlementFolk } from './render/settlement-folk.js'
 import { OpeningBeast } from './opening-beast.js'
-import { hiddenSites, settlementsOccupyAt, siteHermit, siteVaultRecord, vaultWell } from './layers/settlements.js'
+import { hiddenSites, settlementsOccupyAt, siteHermit, siteVaultRecord } from './layers/settlements.js'
 import { siteVault } from '../pocket/vault.js'
 import { ZoneClearing } from './zone-clearing.js'
 import { CLEARING, defeatGuardian, guardianOf, noteFight, pressure, seedLiftable, strainOver, takeSeed } from '../pocket/clearing.js'
@@ -139,8 +139,6 @@ import { HUNTS, SPOT_HEX, eggAt, eggLengthM, eggName, reactionOf, spotOf } from 
 import { ItemIcons } from './shops/icons.js'
 import { ITEMS } from '../pocket/items/index.js'
 import { Hobs } from './render/hobs.js'
-import { Roosts, loadEggBank } from './render/roosts.js'
-import { Dragons } from './render/dragons.js'
 import { Entrances, PORTAL, SCREEN_POOL, holeBox, loadMouthBank } from './render/entrances.js'
 import { HOUSE_BOUNDS, RoomProps } from './render/room-props.js'
 import { InteriorView, loadInteriorTextures } from './render/interior.js'
@@ -200,7 +198,7 @@ import { EYE_LINE, FIT_MIN, FIT_MAX } from './render/avatar-rig.js'
 import { SoundEngine } from './audio/sound-engine.js'
 import { WorldSense } from './audio/sense.js'
 import { Ambience, RATE, RULES as SOUND_RULES, SOUNDS } from './audio/ambience.js'
-import { BED_REACH_M, Health, MAX_HP, SLEEP, Sleep, besideBed, fallDamage, feetOnBed, hoursToBoundary, inBed, leadsSleep, liesOn, rayHitsBed } from './vitals.js'
+import { BED_REACH_M, Health, MAX_HP, RoomSleep, SLEEP, Sleep, besideBed, fallDamage, feetOnBed, inBed, leadsSleep, liesOn, rayHitsBed } from './vitals.js'
 import { VitalsHud, heartbeatBuffer } from './render/vitals-hud.js'
 import { WarnMark } from './render/warn-mark.js'
 import { Bites, EAT, Effects, atMost, buzzBuffer, edible, reversedBuffer } from './eating.js'
@@ -1027,7 +1025,7 @@ function questEncounter({ id, biome }) {
 const GUARDIAN_SEE_M = 160
 const GUARDIAN_ENGAGE_M = 14
 const SEED_SEE_M = 140
-const RECEDE_S = 8
+const HEAL_S = 30 // seconds for the goo to heal from the seed to the zone's edge
 // The Guardians in view, as WildCreatures' extras (render/wild-creatures.js).
 const guardians = { entries: [], list(out) { out.length = 0; for (const e of this.entries) out.push(e); return out } }
 let strainOwed = 0
@@ -1050,22 +1048,22 @@ function corruptionFightDone(result, enc) {
   pocketHost.questEvent('guardian-defeated', { zone: enc.corrupt })
   pickHint.show('The Guardian falls. Its seed lies bare in the dark.')
 }
-/** The goo drawn as the clearing has it: healed zones gone, the rest whole. */
+/** The goo drawn as the clearing has it: zones whose seed is lifted or poured gone, the rest whole. */
 function syncClearing() {
   const plan = gooLook.plan
   if (plan === null) return
   receding.clear()
   plan.zones.forEach((z, i) => {
-    const done = zoneClearing.isCleared(z.id)
+    const done = zoneClearing.isCleared(z.id) || zoneClearing.c.carried.includes(z.id)
     if (done || plan.progress[i] !== 0) gooLook.recede(i, done ? 1 : 0)
   })
 }
 /** Each frame on the island: strain in the goo, the first step into a zone, its Guardian and seed, and a healing zone's goo drawing back. */
 function stepCorruption(dt) {
-  if (corruption === null || !room.island || pocketHost === null) return
+  if (corruption === null || pocketHost === null) return
   const now = performance.now() / 1000
   for (const [i, t0] of receding) {
-    const k = Math.min(1, (now - t0) / RECEDE_S)
+    const k = Math.min(1, (now - t0) / HEAL_S)
     gooLook.recede(i, k)
     if (k === 1) receding.delete(i)
   }
@@ -1087,6 +1085,7 @@ function stepCorruption(dt) {
     if (!c.carried.includes(z.id) && d < nearest) { nearest = d; seedAt = z }
     if (seedLiftable(c, z.id) && d < CLEARING.seedM && fightHost.here()) {
       takeSeed(c, zones, z.id)
+      receding.set(zones.indexOf(z), now)
       pocketHost.questEvent('seed-taken', { zone: z.id })
       pickHint.show('You lift the seed. It is warm, and it pulls toward the mountain.')
     }
@@ -1174,7 +1173,8 @@ const labyrinthLoot = new LabyrinthLoot({ taken })
 const zoneClearing = new ZoneClearing({ taken })
 window.v2clearing = zoneClearing // console: `v2clearing.c.beaten.push('desert3')` makes that seed liftable
 zoneClearing.onCleared = (id) => {
-  receding.set(corruption.zones.findIndex((z) => z.id === id), performance.now() / 1000)
+  const i = corruption.zones.findIndex((z) => z.id === id)
+  if (gooLook.plan.progress[i] < 1 && !receding.has(i)) receding.set(i, performance.now() / 1000)
   pickHint.show('The dark lets go of the ground.')
 }
 labyrinthLoot.onLoot = (s, contents) => foundItems({ kind: 'treasure', items: contents })
@@ -1405,9 +1405,8 @@ let sleptIn = null
 // A key, click or button this frame, taken by sleep rather than by the world.
 let vitalsPress = false
 let reviving = false
-// A room that all sleeps: whether its skip has landed, and the skip the leader has asked the relay for.
-let sleptThrough = false
-let sleepAsk = null
+// A room that all sleeps: its skip, and who asks the relay for it (vitals.js).
+const roomSleep = new RoomSleep()
 const vitalsHead = new THREE.Vector3()
 const vitalsFwd = new THREE.Vector3()
 const deathButtons = document.createElement('div')
@@ -1562,7 +1561,7 @@ function reviveFrom(load) {
 const MOUTH = new THREE.Vector3(0, -0.07, -0.06)
 const mouthAt = new THREE.Vector3()
 const biteHand = new THREE.Vector3()
-// The fly agaric's sight: a green flare over each town, mouth and roost within EAT.agaric.m, VISION_UP m above it, the list re-found every VISION_EVERY_S.
+// The fly agaric's sight: a green flare over each town, mouth within EAT.agaric.m, VISION_UP m above it, the list re-found every VISION_EVERY_S.
 const VISION = { ...FLARE, sparks: 24, rate: 0.5, speed: 2.4, gravity: 0.1, gain: 2.4 }
 const VISION_COLOR = 0x60ff70
 const VISION_UP = 4
@@ -1633,7 +1632,6 @@ function stepVisions(dt) {
       ...(townPlan ? townPlan.towns : []),
       ...(entrances ? entrances.sites() : []),
       ...(caveSites !== null ? caveSites.mouths : []),
-      ...(roosts ? roosts.sites() : []),
     ].filter(near)
     visions.clear()
     for (const [i, s] of sites.entries()) {
@@ -1671,7 +1669,7 @@ function stepHud(dt) {
   }
 }
 
-/** After the input, before she moves: in a bed or out, asleep or awake, and the room's night skipped when everyone in it sleeps. */
+/** After the input, before she moves: in a bed or out, asleep or awake, and the room's clock skipped SLEEP.hours when everyone in it sleeps. */
 function stepVitals(dt, now) {
   camera.getWorldPosition(vitalsHead)
   camera.getWorldDirection(vitalsFwd)
@@ -1697,19 +1695,10 @@ function stepVitals(dt, now) {
   }
 
   netplay.asleep = sleep.asleep
-  const peers = [...netplay.peers.values()]
-  if (!sleep.asleep || !peers.every((p) => p.asleep === true)) { sleptThrough = false; sleepAsk = null; return }
-  if (sleptThrough) return
-  if (netplay.time === null) {
-    clock.skip(hoursToBoundary(clock.hour))
-    sleptThrough = true
-    console.log(`[vitals] slept through to ${clock.clockText}`)
-    return
-  }
-  if (!leadsSleep(netplay.id, peers.map((p) => p.id))) return
-  if (sleepAsk === null) sleepAsk = { from: netplay.time.skipHours, to: netplay.time.skipHours + hoursToBoundary(clock.hour), at: -Infinity }
-  if (netplay.time.skipHours !== sleepAsk.from) { sleptThrough = true; console.log(`[vitals] the room slept through to ${clock.clockText}`); return }
-  if (now - sleepAsk.at > 500 && netplay.sendClock(sleepAsk.to)) sleepAsk.at = now
+  const asked = roomSleep.step(now, { asleep: sleep.asleep, selfId: netplay.id, peers: [...netplay.peers.values()], skipHours: netplay.time === null ? null : netplay.time.skipHours })
+  if (asked === 'local') { clock.skip(SLEEP.hours); console.log(`[vitals] slept through to ${clock.clockText}`) }
+  else if (asked === 'room') console.log(`[vitals] the room slept through to ${clock.clockText}`)
+  else if (asked !== null) netplay.sendClock(asked)
 }
 
 deathButtons.className = 'qa-death'
@@ -1822,7 +1811,7 @@ const QUEST_TOGGLE_ROWS = [
 ]
 
 // Toggles the perf-trace battery drives (perf-suite.js) that have no cell on the panel: one per animal species under the `animals` row, and the parts of `townsfolk`.
-const TRACE_ONLY_ROWS = ['fish', 'frogs', 'crabs', 'butterflies', 'grasshoppers', 'fireflies', 'spiders', 'wildlife', 'snowmen', 'leafkin', 'dragons', 'townsPeople', 'townsStriders', 'townsFires', 'cardsHalf', 'litterHalf', 'litterDiscard', 'grassHalf', 'grassDiscard', 'litterPebbles', 'litterSticks', 'litterMushrooms', 'litterDeadwood', 'litterBones'].map((key) => ({ key, text: key }))
+const TRACE_ONLY_ROWS = ['fish', 'frogs', 'crabs', 'butterflies', 'grasshoppers', 'fireflies', 'spiders', 'wildlife', 'snowmen', 'leafkin', 'townsPeople', 'townsStriders', 'townsFires', 'cardsHalf', 'litterHalf', 'litterDiscard', 'grassHalf', 'grassDiscard', 'litterPebbles', 'litterSticks', 'litterMushrooms', 'litterDeadwood', 'litterBones'].map((key) => ({ key, text: key }))
 
 function questRowByKey(key) {
   const row = QUEST_SETTING_ROWS.find((r) => r.key === key) ?? QUEST_TOGGLE_ROWS.find((r) => r.key === key) ?? TRACE_ONLY_ROWS.find((r) => r.key === key)
@@ -1883,7 +1872,7 @@ function applyQuestToggle(key) {
       if (enabled) placeAnimals(player.rig.position.x, player.rig.position.z)
       applyAnimalVisibility()
       break
-    case 'fish': case 'frogs': case 'crabs': case 'butterflies': case 'grasshoppers': case 'fireflies': case 'spiders': case 'wildlife': case 'snowmen': case 'leafkin': case 'dragons': applyAnimalVisibility(); break
+    case 'fish': case 'frogs': case 'crabs': case 'butterflies': case 'grasshoppers': case 'fireflies': case 'spiders': case 'wildlife': case 'snowmen': case 'leafkin': applyAnimalVisibility(); break
     case 'critterTint': setTierTint(enabled); rocks?.setHollowTint(enabled); break
     case 'mirror': if (enabled) placeMirror(); else peerAvatars.mirror(null); break
     // RECOMPILES the three prop materials rather than zeroing uWindStrength, so
@@ -2630,6 +2619,13 @@ function updateFire(dt) {
       torchSorted.push({ x: f.x, y: f.y, z: f.z, strength: hearthGain * near * flameFlicker(now, i * 2.1), reach: HEARTH_LIGHT.reach, d, hearth: i, near })
     })
   }
+  // A grove's hut torch lights the puppets by it, as the held ones do.
+  if (cave !== null) {
+    for (const d of cave.plan.props.hutDoors) {
+      const y = d.torch.y + CAVE_OY
+      torchSorted.push({ x: d.torch.x, y, z: d.torch.z, strength: flameFlicker(now, 0), reach: TORCH_REACH, d: Math.hypot(d.torch.x - headTmp.x, y - headTmp.y, d.torch.z - headTmp.z) })
+    }
+  }
   torchSorted.sort((a, b) => a.d - b.d)
   const lit = torchSorted.slice(0, TORCHES)
   // Only a hearth that won a slot hands over; one crowded out by torches keeps its full baked glow.
@@ -2815,7 +2811,7 @@ function buildQuestsView() {
 // the fix is shorter copy or a taller QUEST_HELP_H, never smaller type.
 // Intentionally vague. Previously this help panel had much more detailed information, but it was nearly all spoilers or self-evident things that offend the reader's intelligence.
 const QUEST_HELP = [
-  'You find yourself in a strange and wild land, full of secrets to explore and dragons to meet.',
+  'You find yourself in a strange and wild land, full of secrets to explore and creatures to meet.',
 ]
 
 function buildHelpView() {
@@ -3393,13 +3389,6 @@ function updateQuestStats() {
     [
       ['flat ', '#7f95b4'], [(height.flatY === null ? 'off' : `${height.flatY.toFixed(0)}m`).padEnd(6), '#8fd48f'],
       ['mode ', '#7f95b4'], [(player.flying ? 'fly' : questToggles.teleport ? 'teleport' : 'walk').padEnd(10), '#8fd48f'],
-      // What each dragon is doing (the hunt's states), and how many carry a stag.
-      ...(animalOn('dragons') && dragons && dragons.loaded
-        ? [
-            ['dragons ', '#7f95b4'], [Object.entries(dragons.stats.states).map(([s, n]) => `${s} ${n}`).join(' ').padEnd(20), '#cfe3ff'],
-            ['carrying ', '#7f95b4'], [String(dragons.stats.carrying).padEnd(2), '#8fd48f'],
-          ]
-        : []),
     ],
     [
       ['pads ', '#7f95b4'], [String(inp.connected).padEnd(3), inp.connected > 0 ? '#8fd48f' : '#ff6b6b'],
@@ -3650,10 +3639,8 @@ let sparks = null
 const flints = new Flints()
 const FLARE_HEARD_M = 1000
 const FLARE_RATE = 0.8
-let roosts = null
 let rowboats = null
 let boats = null
-let dragons = null
 let entrances = null
 // A village's own (DESIGN.md §30): its huts, its lamps, its gathering place and the boulder's inside; all null in the overworld.
 let roomProps = null
@@ -3771,7 +3758,7 @@ let ready = false
 // measurement.
 const questToggles = {
   terrain: true, huts: true, towns: true, townsfolk: true,
-  trees: true, boulders: true, grass: true, ferns: true, litter: true, animals: true, fish: true, frogs: true, crabs: true, butterflies: true, grasshoppers: true, fireflies: true, spiders: true, wildlife: true, snowmen: true, leafkin: true, dragons: true,
+  trees: true, boulders: true, grass: true, ferns: true, litter: true, animals: true, fish: true, frogs: true, crabs: true, butterflies: true, grasshoppers: true, fireflies: true, spiders: true, wildlife: true, snowmen: true, leafkin: true,
   water: true, reflections: true, skyProbe: true, aurora: true, clouds: true, precip: true, fire: true, sound: true,
   // Off until the summit wreaths are redone; the menu row still turns them on.
   wreaths: false,
@@ -3790,8 +3777,8 @@ const probeLook = new THREE.Vector3()
 const censusLayers = () => [
   ['trees', trees], ['ferns', ferns], ['rocks', rocks], ['litter', litter], ['mushrooms', mushrooms], ['deadwood', deadwood], ['sticks', sticks], ['bones', bones], ['carrots', carrots],
   ['fish', fish], ['frogs', frogs], ['crabs', crabs], ['butterflies', butterflies], ['grasshoppers', grasshoppers], ['fireflies', fireflies], ['spiders', spiders],
-  ['wildlife', wildlife], ['wildStriders', wildStriders], ['snowmen', snowmen], ['dragons', dragons], ['leafkin', leafkin], ['villagers', villagers], ['hobs', hobs],
-  ['townsfolk', townsfolk], ['town', towns], ['roosts', roosts], ['wildfire', wildfire], ['boats', boats], ['rowboats', rowboats], ['creatureNet', creatureNet], ['ambience', ambience], ['precip', precip],
+  ['wildlife', wildlife], ['wildStriders', wildStriders], ['snowmen', snowmen], ['leafkin', leafkin], ['villagers', villagers], ['hobs', hobs],
+  ['townsfolk', townsfolk], ['town', towns], ['wildfire', wildfire], ['boats', boats], ['rowboats', rowboats], ['creatureNet', creatureNet], ['ambience', ambience], ['precip', precip],
 ]
 let censusInstance = null
 const perfTrace = new PerfTrace({
@@ -3883,7 +3870,7 @@ const animalOn = (key) => questToggles.animals && questToggles[key]
 // Main-thread ms each animal layer's step spent this frame, keyed by its toggle row; the trace windows fold it into a
 // mean and a slowest frame per layer, and tock() zeroes it once they have read it. performance.now() is coarsened to
 // 100 us on this page, so one frame reads 0 or 0.1 for a cheap step: read the window mean, not a single frame.
-const ANIMAL_LAYERS = ['fish', 'frogs', 'crabs', 'butterflies', 'grasshoppers', 'fireflies', 'spiders', 'wildlife', 'snowmen', 'leafkin', 'dragons']
+const ANIMAL_LAYERS = ['fish', 'frogs', 'crabs', 'butterflies', 'grasshoppers', 'fireflies', 'spiders', 'wildlife', 'snowmen', 'leafkin']
 const animalFrameMs = Object.fromEntries(ANIMAL_LAYERS.map((k) => [k, 0]))
 /** Run `fn` if its layer's rows are on, and bank what it cost. */
 function stepAnimal(key, fn) {
@@ -3911,9 +3898,6 @@ function applyAnimalVisibility() {
   if (leafkin) leafkin.batch.visible = animalOn('leafkin')
   if (villagers) villagers.batch.visible = animalOn('leafkin')
   if (hobs) hobs.batch.visible = animalOn('leafkin')
-  // The roosts go with their dragons: a nest is where a dragon lives, not litter. Neither in a village.
-  if (dragons) dragons.setShown(animalOn('dragons'))
-  if (roosts) roosts.group.visible = animalOn('dragons')
 }
 
 /** Every animal layer put down around (cx, cz), skipping any the panel has frozen. */
@@ -3927,8 +3911,6 @@ function placeAnimals(cx, cz) {
   if (spiders && animalOn('spiders')) spiders.place(cx, cz)
   if (wildlife && animalOn('wildlife')) wildlife.place(cx, cz)
   if (snowmen && animalOn('snowmen')) snowmen.place(cx, cz, clock.seconds)
-  // After the wildlife: a dragon's kill is a wildlife slot, and place() hands it back.
-  if (dragons && animalOn('dragons')) dragons.place()
 }
 
 // ---------------------------------------------------------------------------
@@ -4346,14 +4328,14 @@ function disposeRoom() {
   dropCaveBuild()
   if (caveMouths) { caveMouths.dispose(); caveMouths = null }
   for (const layer of [
-    leafkin, villagers, hobs, entrances, dragons, roosts, creatureNet, handsNet, hands, snowmen, wildlife, wildCreatures, spiders, fireflies, grasshoppers, butterflies, crabs, frogs, fishLeap, fish,
+    leafkin, villagers, hobs, entrances, creatureNet, handsNet, hands, snowmen, wildlife, wildCreatures, spiders, fireflies, grasshoppers, butterflies, crabs, frogs, fishLeap, fish,
     boats, rowboats, carrots, bones, mushrooms, litter, grass, ferns, trees, deadwood, litterCards, sticks, forage, veins, wildfire, rocks, roomProps, lamps, hearth, stools, boulders, shell, markers, terrainWire, terrain,
   ]) gone(layer)
   buildScheduler.clear()
   if (overworld !== null && waterSurfaces === overworld.waterSurfaces) waterSurfaces.detach()
   else gone(waterSurfaces)
   lighting.clearLamps()
-  leafkin = villagers = hobs = entrances =dragons = roosts = creatureNet = handsNet = hands = snowmen = wildlife = wildCreatures = spiders = fireflies = grasshoppers = butterflies = crabs = frogs = fishLeap = fish = null
+  leafkin = villagers = hobs = entrances = creatureNet = handsNet = hands = snowmen = wildlife = wildCreatures = spiders = fireflies = grasshoppers = butterflies = crabs = frogs = fishLeap = fish = null
   boats = rowboats = carrots = bones = mushrooms = litter = grass = ferns = trees = deadwood = litterCards = sticks = forage = veins = salvage = wildfire = rocks = roomProps = lamps = hearth = stools = boulders = shell = markers = waterSurfaces = terrainWire = terrain = null
   roofPlants = []
   terrainTint = player = walk = height = layers = roomSpec = roomHeightmap = null
@@ -4552,7 +4534,7 @@ function campCounter() {
   return { key: `camp:${Math.round(k.x)},${Math.round(k.z)}`, role: 'camp', seed: 0, biome: 'forest', day: gameDay(), counter: { x: k.x, z: k.z, hx: 0.3 }, toward: len < 1e-6 ? { x: 1, z: 0 } : { x: dx / len, z: dz / len } }
 }
 
-/** The inn's room: lays her in a free bed of the house, so sleep heals her and the clock skips to the morning. False when every bed is taken. */
+/** The inn's room: lays her in a free bed of the house, so sleep heals her and the clock skips SLEEP.hours. False when every bed is taken. */
 function sleepAtInn() {
   const bed = worldBeds().find((b) => b.free)
   if (bed === undefined) return false
@@ -5443,16 +5425,6 @@ async function buildRoom(room, at) {
   window.v2rocks = rocks
   // The shell wears the tint a boulder placed in a wood would (render/shell.js).
   if (shell) shell.setTint(rocks.tintAt(0, 0, 'forest'))
-  // The dragons' roosts (render/roosts.js), fortresses of the rocks' own boulder
-  // set into the peaks with the shipped egg in half of them. Ahead of the trees,
-  // which keep out of them, and the ferns, which grow thick in them.
-  if (!room.village) {
-    roosts = new Roosts(scene, height, waterSurfaces, layers, { seed, rocks, egg: await loadEggBank(), textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), ground: terrain })
-    roosts.place(spawn.x, spawn.z)
-    console.log(`[v2] roosts ${roosts.stats.placed} with ${roosts.stats.eggs} eggs in ${roosts.placeMs.toFixed(1)} ms`)
-    window.v2roosts = roosts
-  }
-
   // Fallen logs and rotten stumps. BEFORE THE TREES, on purpose: a piece is
   // metres long and claims its ground first, and the forest keeps off it
   // (Trees `deadwood`, Deadwood.occupiesAt) rather than the reverse. Both
@@ -5474,7 +5446,7 @@ async function buildRoom(room, at) {
   window.v2treeMeshGain = (g) => { treeMeshGain.value = g } // console: LOD0/LOD1 tree albedo
   lighting.patch(litterCards.material, { mode: 'vertex', cacheKey: 'v2-litter-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' }, goo: gooLook.shader('stain') })
   deadwood = new Deadwood(scene, height, waterSurfaces, layers, { seed, bank: await banks.deadwood, biome, bounds, cards: litterCards })
-  // ONE KEY FOR EVERY GENERATED PROP, here and at the bones and roosts: their
+  // ONE KEY FOR EVERY GENERATED PROP, here and at the bones: their
   // materials differ by map alone (render/gen-props.js keys the program on its
   // card flags), so one program serves every mesh variant and each call is a
   // material switch, not a program switch.
@@ -5589,7 +5561,7 @@ async function buildRoom(room, at) {
     biome,
     // Placed above; a trunk that would stand through a piece of it is refused,
     // in a village one in the clearing, through a hut, on a lamp, in the gathering place, on a stool or over a garden, and in the overworld one in a town or a cave mouth's notch.
-    deadwood: roomProps ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || roomProps.occupiesAt(x, z, pad) || lamps.occupiesAt(x, z, pad) || hearth.occupiesAt(x, z, pad) || stools.occupiesAt(x, z, pad) || plotsOccupy(plots, x, z, pad) } : towns ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || towns.occupiesAt(x, z, pad) || layers.clefts.occupiesAt(x, z, pad) || roosts.occupiesAt(x, z, pad) || (settlements !== null && settlements.occupiesAt(x, z, pad)) } : deadwood,
+    deadwood: roomProps ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || roomProps.occupiesAt(x, z, pad) || lamps.occupiesAt(x, z, pad) || hearth.occupiesAt(x, z, pad) || stools.occupiesAt(x, z, pad) || plotsOccupy(plots, x, z, pad) } : towns ? { occupiesAt: (x, z, pad) => deadwood.occupiesAt(x, z, pad) || towns.occupiesAt(x, z, pad) || layers.clefts.occupiesAt(x, z, pad) || (settlements !== null && settlements.occupiesAt(x, z, pad)) } : deadwood,
     // No trunk on a road, and the wood crowds the verge.
     paths: layers.paths,
     bounds,
@@ -5759,7 +5731,7 @@ async function buildRoom(room, at) {
   // flattening as well as the path exclusions.
   await bootStep('ferns')
   // The village's own ferns come in as plants: the ones leaning on a wall, and the ones seated on a roof, which carry their own y.
-  ferns = new Ferns(scene, height, waterSurfaces, layers, propTextures, { seed, rocks, bounds, cards: litterCards, plants: room.village ? [...roomSpec.decor.ferns, ...roofPlants] : [], nests: roosts, undergrowth: trees.flora.length ? trees : null })
+  ferns = new Ferns(scene, height, waterSurfaces, layers, propTextures, { seed, rocks, bounds, cards: litterCards, plants: room.village ? [...roomSpec.decor.ferns, ...roofPlants] : [], undergrowth: trees.flora.length ? trees : null })
   lighting.patch(ferns.material, { mode: 'vertex', cacheKey: 'v2-prop-bb', goo: gooLook.shader('stain') })
   ferns.syncSnowLine(layers)
   ferns.place(spawn.x, spawn.z)
@@ -6004,7 +5976,7 @@ async function buildRoom(room, at) {
   // they stand on the WalkSurface, so after the rocks and the trees that compose
   // it. The GLBs land after boot; until they do the layer places nothing, and
   // the first frame after they land fills the tiles around her. A village holds
-  // the small ones only (DESIGN.md §30): no stag, and no dragons below.
+  // the small ones only (DESIGN.md §30): no stag below.
   await bootStep('wildlife')
   // Nothing wild spawns by a town's buildings or in a labyrinth (DESIGN.md §41).
   const wildAvoid = towns || palisades ? (x, z) => (towns !== null && towns.nearBuildingAt(x, z, 20)) || (palisades !== null && palisades.labyrinths.keepOutAt(x, z, 2)) : null
@@ -6102,7 +6074,8 @@ async function buildRoom(room, at) {
           return zoneClearing.isCleared(zone.id) ? null : { id: zone.id, step: zonePressure(zone) }
         }
       }
-      wildCreatures = new WildCreatures(scene, world, assets, { extras: [labyrinthPatrol, trainers, openingBeast, questFoe, guardians].filter((p) => p !== null) })
+      wildCreatures = new WildCreatures(scene, world, assets, { cards: litterCards, extras: [labyrinthPatrol, trainers, openingBeast, questFoe, guardians].filter((p) => p !== null) })
+      wildCreatures.bakeCards(renderer)
       if (forage) forage.relay()
       for (const m of wildCreatures.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-wild-creatures' })
       wildCreatures.onEncounter((e) => {
@@ -6121,7 +6094,7 @@ async function buildRoom(room, at) {
 
   // Her hands (hands.js): what a controller takes from the beds, the ground
   // and the creature layers, holds, drops and stows, so after every layer it
-  // picks from; the roosts come later and register their eggs themselves. The desktop's hand is a point a little under and ahead of the camera
+  // picks from. The desktop's hand is a point a little under and ahead of the camera
   // with a longer reach, so G takes what the cursor is looking at up close.
   await bootStep('hands')
   hands = new Hands(scene, {
@@ -6178,23 +6151,6 @@ async function buildRoom(room, at) {
   // The room's things (hands-net.js): what her hands hold and let go, to the relay; every peer's, and the beds a peer has picked from, back.
   handsNet = new HandsNet(hands, netplay, peerAvatars, taken)
   window.v2handsNet = handsNet
-
-  // The pairs of dragons that live in the roosts (render/dragons.js), hunting
-  // the wildlife's stags. They wait for their GLB like the rest.
-  await bootStep('dragons')
-  if (!room.village) {
-    walk.addStone(roosts)
-    hands.addSource(roosts, 'egg')
-    dragons = new Dragons(scene, height, { seed, ground: walk, roosts, wildlife, water: waterSurfaces, cards: litterCards, harm, fright: (key, x, z) => wildStriders.fright(key, x, z) })
-    for (const m of dragons.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-dragons' })
-    dragons.ready.then(() => {
-      if (build !== roomBuild) return
-      dragons.bakeCards(renderer)
-      console.log(`[v2] dragons: fly pose ${(2 * dragons.fly.halfZ * dragons.asset.sizeM / dragons.asset.span).toFixed(1)} m across`)
-    })
-    window.v2dragons = dragons
-    creatureNet.add(dragons, ['dr'])
-  }
 
   // The leafkin village entrances (render/entrances.js, DESIGN.md §30): a
   // mouth on the face of every hollow boulder the rocks hold resident, or in a
@@ -6255,6 +6211,12 @@ async function buildRoom(room, at) {
       settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit' && o.people !== 'hut' && o.people !== 'vault') : [],
       hermit: room.island ? room.settlements.find((o) => o.id === 'hermit') : null,
       routes: worldRoutes,
+      terrain: room.island ? {
+        height: (x, z) => height.heightAt(x, z),
+        wet: (x, z) => { const l = layers.waterLevelAt(x, z); return l !== null && l > height.heightAt(x, z) },
+        biome: (x, z) => biomeOf({ x, z }),
+        corrupt: (x, z, r) => corruption !== null && corruptionNear(corruption.grid, x, z, r),
+      } : null,
       labyrinthLooted: (s) => labyrinthLoot.has(s),
       recluses: room.island ? [...room.settlements.filter((o) => o.people === 'hermit' && o.id !== 'hermit'), ...caveSites.hermits] : [],
       hut: room.island ? room.settlements.find((o) => o.people === 'hut') : null,
@@ -6281,7 +6243,7 @@ async function buildRoom(room, at) {
       return { id: k.id, people: k.people, body: k.body, x: w.x, y: w.y + dy, z: w.z, heading: w.hidden ? null : w.yaw, moving: w.moving, speed: w.moving ? 1.2 : 0, seat: w.seat === null ? null : w.seat + dy, named: 'hermit' }
     }
     const sceneSpots = () => pocketHost.scenes().map((k) => ({ id: k.id, people: null, body: null, x: k.x, y: height.heightAt(k.x, k.z), z: k.z, heading: null }))
-    const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().filter((k) => (!k.id.startsWith('cavehermit:') || (indoors && indoors.dwelling === `${k.id}:0`) || (cave !== null && cave.sys.hermits.some((h) => h.id === k.id))) && (k.kind === 'keystone' ? indoors && indoors.room.kind === 'vault' : k.kind !== 'vault' || !indoors)).map((k) => {
+    const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().filter((k) => (!k.id.startsWith('cavehermit:') || (indoors && indoors.dwelling === `${k.id}:0`) || (cave !== null && cave.sys.hermits.some((h) => h.id === k.id))) && ((k.kind === 'keystone' || k.kind === 'vault') ? indoors && indoors.room.kind === 'vault' : true)).map((k) => {
       if (k.kind === 'survivor') {
         const s = pocketHost.survivorPlace()
         return { id: k.id, people: null, body: k.body, x: s.x, y: s.seat === null ? height.heightAt(s.x, s.z) : s.seat, z: s.z, heading: s.heading, moving: s.moving, speed: s.speed, seat: s.seat }
@@ -6291,8 +6253,9 @@ async function buildRoom(room, at) {
         return { id: k.id, people: null, body: null, x: d.x, y: pocketHost.hut.chair.seat + 0.8, z: d.z, heading: null }
       }
       if (k.kind === 'vault') {
-        const w = vaultWell(room.settlements.find((o) => o.id === 'vault'))
-        return { id: k.id, people: null, body: null, x: w.x, y: height.heightAt(w.x, w.z) + 1, z: w.z, heading: null }
+        // The hall's seed well (rooms/dwelling-interior.js vault), 250 m under the door.
+        const e = indoors.e
+        return { id: k.id, people: null, body: null, x: e.x, y: e.y + 250 + 1, z: e.z + 2.9, heading: null }
       }
       if (k.kind === 'keystone') {
         // The hall's ledge (rooms/dwelling-interior.js vault) in the room's own frame, 250 m under the door.
@@ -6354,12 +6317,11 @@ async function buildRoom(room, at) {
     ambience = new Ambience({
       engine: sound,
       sense: new WorldSense({ field: height, water: waterSurfaces, rocks, frogs, biome: trees.biome }),
-      // Whose feet are heard: each herd's walking bodies against the footfalls of its clip library, the fox's yip and the stag's grunt on top; the crabs together hold one loop and a startled spider fires it once; the dragons beat, roar and growl; the fish swoosh as they set off.
+      // Whose feet are heard: each herd's walking bodies against the footfalls of its clip library, the fox's yip and the stag's grunt on top; the crabs together hold one loop and a startled spider fires it once; the fish swoosh as they set off.
       herds: [{ layer: wildlife, clips: 'quadruped', calls: { fox: 'foxYip', stag: 'deerGrunt' }, steps: { stag: { sound: 'tread', rule: 'hoof' } } }, { layer: snowmen, clips: 'human', sound: 'tread', rule: 'thud' }, leafkin && { layer: leafkin, clips: 'human' }, villagers && { layer: villagers, clips: 'human', sound: 'footstep', rule: 'villagerStep' }, folk && { layer: { bodies: (into) => folk.walkers(into) }, clips: 'human', sound: 'footstep', rule: 'villagerStep' }, { layer: atHome, clips: 'human', bus: 'near', sound: 'footstep', rule: 'villagerStep' }, townsfolk && townsfolk.striders && { layer: townsfolk.striders, clips: 'bird', sound: 'tread', rule: 'stride' }, wildStriders && { layer: wildStriders, clips: 'bird', sound: 'tread', rule: 'stride' }].filter(Boolean),
       voiced: [leafkin && { layer: leafkin, rule: 'voice' }, villagers && { layer: villagers, rule: 'villagerVoice' }, hobs && { layer: hobs, rule: 'hobCry' }, { layer: atHome, rule: 'villagerVoice', bus: 'near' }, townDoors && { layer: townDoors, rule: 'door' }, { layer: frogs, rule: 'frogHop' }, { layer: fishLeap, rule: 'splash' }, townsfolk && townsfolk.striders && { layer: townsfolk.striders, rule: 'striderCall' }, wildStriders && { layer: wildStriders, rule: 'striderCall' }, { layer: wildlife, rule: 'contented' }].filter(Boolean),
       crawlers: [crabs],
       startlers: [spiders],
-      dragons,
       fish,
       grasshoppers,
       // A village's pond is too small for a wave to break on its shore: the quiet lapping alone.
@@ -6429,7 +6391,7 @@ async function buildRoom(room, at) {
   worldProbe.exclude(
     ...[
       grass, litter, mushrooms, deadwood, sticks, bones, carrots, frogs, crabs, butterflies, grasshoppers,
-      fireflies, spiders, wildlife, snowmen, leafkin, villagers, hobs, dragons, roosts, townsfolk, townsfolk?.striders,
+      fireflies, spiders, wildlife, snowmen, leafkin, villagers, hobs, townsfolk, townsfolk?.striders,
     ].filter(Boolean).map((l) => l.batch),
     litterCards.group,
     ...(townProps ? [townProps.group] : []),
@@ -6616,8 +6578,7 @@ function onRelief(next) {
  */
 function replacePropsOnMovedGround(cx, cz) {
   // First: the trees keep off them, and the plans they answer them from were
-  // tested on the old ground; the ferns take the nests' spots off the roosts.
-  if (roosts) roosts.place(cx, cz)
+  // tested on the old ground.
   if (deadwood) deadwood.place(cx, cz)
   if (sticks) sticks.reground()
   if (forage) forage.reground()
@@ -6950,7 +6911,7 @@ const HOTKEYS = [
       { keys: 'shift', what: 'fly down while flying' },
       { keys: 't', what: 'hold to lob a teleport arc at the cursor, release to go -- the same throw the headset makes' },
       { keys: 'u', what: 'unstick: hop to the nearest walkable ground when wedged on a slope' },
-      { keys: 'g', what: 'take the nearest thing under two metres within reach of a hand under the camera -- a mushroom, carrot, fern, pebble, stone, skull, dragon egg, spider, butterfly, grasshopper, fish or crab -- and stow what it holds if the hand is over the backpack; the trigger in the headset, and a grip lets go of what a hand holds' },
+      { keys: 'g', what: 'take the nearest thing under two metres within reach of a hand under the camera -- a mushroom, carrot, fern, pebble, stone, skull, spider, butterfly, grasshopper, fish or crab -- and stow what it holds if the hand is over the backpack; the trigger in the headset, and a grip lets go of what a hand holds' },
       { keys: 'click', what: `take the thing under the cursor -- the centre of the view while the mouse is captured -- within ${DESK_CLICK_M} m, or fire the flare gun or strike the flint it holds, or stow what it holds over the backpack; with the backpack open, press a slot to stow, take or swap, and a click past the menu still reaches the world` },
       { keys: 'hold click', what: `with a carrot, fish or mushroom in the hand, hold for ${EAT.holdS} s to eat it; in the headset, hold it to your mouth` },
       { keys: 'drag', what: `with chalk in the hand in a cave, draw on the rock under the cursor within ${DESK_CLICK_M} m; in the headset, hold the chalk to the rock` },
@@ -7533,7 +7494,7 @@ function updateAmbience(dt, state) {
   }
   ambience.update(dt, {
     head: ears,
-    // The room's clock, last frame's reading, as every creature layer takes it: the dragons' roars are scored against it (sim/score.js), so two headsets in the room hear the one roar.
+    // The room's clock, last frame's reading, as every creature layer takes it: creature calls are scored against it (sim/score.js), so two headsets in the room hear the one call.
     now: clock.seconds,
     dayness: daynessOf(state),
     submerged,
@@ -7704,7 +7665,6 @@ function traceLayers() {
   if (grass !== null) scatter('grass', questToggles.grass, grass.stats)
   if (ferns !== null) scatter('ferns', questToggles.ferns, ferns.stats)
   rungs('wildlife', wildlife)
-  rungs('dragons', dragons)
   return out
 }
 const traceHost = {
@@ -7801,25 +7761,6 @@ const lures = []
 // Hers and the hobs, for the frogs; and the frogs chasing a hob, for the villagers and the hobs (render/frogs.js chasers).
 const frogLures = []
 const frogChases = []
-// What this client's dragons may chase this frame (dragons.js update): her feet unless she is indoors, `open` with no trunk within OPEN_M, `dead` a body to feed on; and her own wild striders.
-const OPEN_M = 5
-const trunksNear = new Float32Array(4 * 64)
-const quarry = { her: null, striders: [] }
-const herQuarry = { x: 0, y: 0, z: 0, open: false, dead: false }
-function dragonQuarry() {
-  quarry.her = null
-  quarry.striders.length = 0
-  if (wildStriders) wildStriders.prey(quarry.striders)
-  if (indoors || cave) return quarry
-  const feet = player.originPosition()
-  herQuarry.x = feet.x; herQuarry.y = feet.y; herQuarry.z = feet.z
-  herQuarry.dead = health.dead
-  herQuarry.open = true
-  const n = trees.anchorsInto(feet.x - OPEN_M, feet.z - OPEN_M, feet.x + OPEN_M, feet.z + OPEN_M, trunksNear)
-  for (let i = 0; i < n; i++) if (Math.hypot(trunksNear[4 * i] - feet.x, trunksNear[4 * i + 2] - feet.z) <= OPEN_M) herQuarry.open = false
-  quarry.her = herQuarry
-  return quarry
-}
 // The peers' heads this frame, `{ x, y, z, foot, by }` with `by` the peer's client id, as the snowmen read them (render/snowmen.js) and the spiders flee them (render/spiders.js): a pool, so a frame allocates nothing. `foot` is where that peer says its feet are, and is NaN for a peer that sends no foot -- one whose body is known by its head alone.
 const peerHeads = []
 const peerHeadPool = []
@@ -9043,7 +8984,7 @@ function tick() {
   if (questToggles.mirror) peerAvatars.mirror({ id: 'double', pose: mirroredPose(pose), hands: poseHands, avatar: netplay.avatar, scale: herScale(), foot, aboard: boatNet?.aboard })
   netplay.update(now)
   spikes.lap('net')
-  // WHAT SHE HOLDS IS A LURE to the fish, the frogs, the wildlife, the dragons
+  // WHAT SHE HOLDS IS A LURE to the fish, the frogs, the wildlife
   // and a house's residents, each choosing what it wants from the list (hands.js
   // lures): where the hand nodes are this frame, ahead of hands.update, which
   // only moves the items to them.
@@ -9339,11 +9280,6 @@ function stepOverworld(dt, now) {
     frogs.chasers(frogChases)
     villagers.update(player.originPosition(), headTmp, clock.seconds, dt, frogChases, lures, trustsHer)
     hobs.update(headTmp, clock.seconds, dt, frogChases)
-  })
-  // After the wildlife, whose stags the dragons hunt this same frame; the roosts first, because a dragon lives where its roost is resident. The dragons run on the room's clock (sim/score.js), last frame's reading, the same on every client.
-  if (dragons) stepAnimal('dragons', () => {
-    roosts.update(headTmp.x, headTmp.y, headTmp.z)
-    dragons.update(headTmp.x, headTmp.y, headTmp.z, clock.seconds, lures, dragonQuarry())
   })
   spikes.lap('animals')
 }

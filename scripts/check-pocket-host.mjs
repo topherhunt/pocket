@@ -31,9 +31,9 @@ const { townPlan: { towns } } = planTownsAndRoads({ ground: (x, z) => hm.sample(
 const world = new TalkWorld(SEED, towns)
 
 const PEOPLES = { leafkin: 'forest', windsworn: 'canyon', mirefolk: 'swamp', bonewardens: 'snow' }
-const settlements = Object.entries(PEOPLES).map(([people, biome], i) => ({ id: `${people}:${i * 400},${i * -300}`, people, biome, x: i * 400 + 3000, z: i * -300 - 2000 }))
+const settlements = Object.entries(PEOPLES).map(([people, biome], i) => ({ id: `${people}:${i * 400},${i * -300}`, name: `Home of ${people}`, people, biome, x: i * 400 + 3000, z: i * -300 - 2000 }))
 const caves = [0, 1, 2, 3].map((i) => ({ x: -2000 + i * 500, z: 1500 - i * 300 }))
-const KINDS = ['wreck', 'ruin', 'roost', 'nest', 'seep', 'pool', 'glade', 'camp', 'shaft', 'spire', 'orchard', 'ford']
+const KINDS = ['wreck', 'ruin', 'nest', 'seep', 'pool', 'glade', 'camp', 'shaft', 'spire', 'orchard', 'ford']
 const sites = KINDS.map((kind, i) => ({ id: `site${i}`, name: `the ${kind}`, kind, x: -3000 + i * 400, z: -1500 + i * 250 }))
 const biomes = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 

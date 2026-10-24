@@ -1,4 +1,4 @@
-// The cave hermit's grove (design/pocket/peoples/dwellings.md, Hermitages): a chamber at the dead end of a long spur, a small stone-and-thatch hut standing free in its middle with its door toward the spur, a torch beside the door and a pool off to one side. Pure layout in the grove's frame: `u` runs along the spur toward the door, `v` across it. graph.js sizes the node, props.js dresses it, cave-room.js draws the hut as ruins rows and hangs the door.
+// The cave hermit's grove (design/pocket/peoples/dwellings.md, Hermitages): a chamber at the dead end of a long spur, a small stone-and-thatch hut standing free in its middle with its door toward the spur, a torch beside the door and a pool off to one side. Pure layout in the grove's frame: `u` runs along the spur toward the door, `v` across it. graph.js sizes the node, props.js dresses it, cave-room.js draws the hut, door included, as ruins rows.
 
 export const GROVE = {
   rx: 12, rz: 11, h: 8,
@@ -14,7 +14,7 @@ export const GROVE = {
 
 // The bench against the front wall beside the door: its centre in the frame and its seat's height over the floor.
 const BENCH = { u: 0.55, v: -1.5, seat: 0.45 }
-const STONE = [0.13, 0.12, 0.105], WOOD = [0.12, 0.08, 0.05], THATCH = [0.2, 0.15, 0.07]
+const STONE = [0.13, 0.12, 0.105], WOOD = [0.12, 0.08, 0.05], THATCH = [0.2, 0.15, 0.07], DOOR = [0.09, 0.055, 0.03], IRON = [0.05, 0.05, 0.055]
 
 /** The frame of the grove node `n` ({ x, z, dx, dz }): `at(u, v)` the world plan point, `yawU` and `yawV` the box yaws whose local x runs along u and v. */
 export function groveFrame(n) {
@@ -62,6 +62,9 @@ export function hutRows(n, y0, groundAt) {
   for (const s of [-1, 1]) box(hx - T / 2, s * (door / 2 + half / 2), base, half, T, wall + 0.2, yawV, STONE)
   const sill = y0 + 2.3
   box(hx - T / 2, 0, sill, door + 0.1, T, top - sill, yawV, WOOD)
+  // The door in its frame, with an iron pull, as rows so it costs no draw of its own.
+  box(hx - T / 2, 0, y0, door - 0.1, 0.12, sill - y0, yawV, DOOR)
+  box(hx + 0.02, door / 4, y0 + 1.1, 0.1, 0.05, 0.3, yawV, IRON)
   // Gable ends: three steps of stone under the ridge.
   for (const u of [-(hx - T / 2), hx - T / 2]) for (let i = 0; i < 3; i++) box(u, 0, top + (i * rise) / 3, (2 * hz - 2 * T) * (0.8 - 0.3 * i), T, rise / 3, yawV, STONE)
   // Roof: two thatched slabs from the ridge down to eaves past the walls.

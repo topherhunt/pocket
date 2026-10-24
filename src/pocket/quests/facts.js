@@ -12,7 +12,7 @@ import { hash32 } from '../../sim/score.js'
 import { PEOPLES } from '../trust.js'
 
 export const BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
-export const SITE_KINDS = ['wreck', 'ruin', 'roost', 'nest', 'seep', 'pool', 'glade', 'camp', 'shaft', 'spire', 'orchard', 'ford']
+export const SITE_KINDS = ['wreck', 'ruin', 'nest', 'seep', 'pool', 'glade', 'camp', 'shaft', 'spire', 'orchard', 'ford']
 export const ROLES = ['inn', 'alchemist', 'enchanter', 'handler', 'elder', 'farmer', 'fisher', 'hunter', 'smith', 'trader', 'child', 'skald', 'healer', 'crank', 'grump']
 export const PRONOUNS = { he: { he: 'he', him: 'him', his: 'his' }, she: { he: 'she', him: 'her', his: 'her' }, they: { he: 'they', him: 'them', his: 'their' } }
 
@@ -60,7 +60,7 @@ const HEAD = ['Brack', 'Ost', 'Hollin', 'Gray', 'Ash', 'Thorn', 'Elder', 'Fenn',
 const TAIL = ['water', 'ry', 'stead', 'by', 'ford', 'mere', 'holt', 'wick', 'dale', 'fell', 'heim', 'vik']
 const CAVE_HEAD = ['Weeping', 'Hollow', 'Cinder', 'Whisper', 'Raven', 'Salt', 'Drowned', 'Lantern', 'Gull', 'Bone', 'Moth']
 const CAVE_TAIL = ['Mouth', 'Throat', 'Hole', 'Gallery', 'Warren', 'Deep']
-const SITE_NAME = { wreck: ['the old wreck', 'the grey hull'], ruin: ['the builder ruin', 'the broken arch'], roost: ['the high roost'], nest: ['the cliff nest', 'the reed nest'], seep: ['the weeping seep'], pool: ['the black pool'], glade: ['the hidden glade'], camp: ['the cold camp', 'the trapper camp'], shaft: ['the old shaft'], spire: ['the lone spire'], orchard: ['the wild orchard'], ford: ['the low ford'] }
+const SITE_NAME = { wreck: ['the old wreck', 'the grey hull'], ruin: ['the builder ruin', 'the broken arch'], nest: ['the cliff nest', 'the reed nest'], seep: ['the weeping seep'], pool: ['the black pool'], glade: ['the hidden glade'], camp: ['the cold camp', 'the trapper camp'], shaft: ['the old shaft'], spire: ['the lone spire'], orchard: ['the wild orchard'], ford: ['the low ford'] }
 const BIOME_PEOPLE = { forest: 'leafkin', canyon: 'windsworn', swamp: 'mirefolk', jungle: 'mirefolk', snow: 'bonewardens', desert: 'humans' }
 const ELEMENTS = ['Flora', 'Wind', 'Water', 'Venom', 'Frost', 'Fire', 'Stone', 'Gloom']
 const ROLE_POOL = ['inn', 'alchemist', 'enchanter', 'handler', 'elder', 'farmer', 'fisher', 'hunter', 'smith', 'trader', 'child', 'skald', 'healer', 'crank', 'grump']

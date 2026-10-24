@@ -27,16 +27,8 @@
 // seconds to its next one; for the crawlers (crabs) the moving ones together
 // hold one quiet loop at the nearest, and a startler (a spider, silent on its
 // feet) that takes fright plays the same clip once. What she hears of each is
-// the body's size at its distance. The dragons are read the same way, and are given the engine's FAR
-// treatment (sound-engine.js `distance`): a wingbeat a cycle of the fly clip
-// while one flies near, a roar every minute or so from one in the air anywhere
-// in the valley, dulled, washed, late and echoed off the hills by its metres
-// and, being on the score (sim/score.js), at the same world second in every
-// client in the room rather than when each first walked into earshot,
-// a growl over and over, each at its own pitch with its own pause, from one
-// resting on its nest, and a heavy tread on each footfall of its walk clip
-// from one pottering on the ground. The songbird bed is the only other thing given it:
-// its birds are placed across the valley and sound like it. The fish and her own
+// the body's size at its distance. The songbird bed is given the engine's FAR treatment
+// (sound-engine.js `distance`): its birds are placed across the valley and sound like it. The fish and her own
 // strokes are all that is heard on the water bus: a swoosh from each that sets off fast
 // (the layer's startled()) near her head, its loudness and pitch by its length.
 // The grasshoppers (bodies() lists the ones the layer shows) each chirp the
@@ -46,7 +38,6 @@
 // ---------------------------------------------------------------------------
 
 import { clamp, smoothstep } from '../../sim/mathx.js'
-import { Score, CHAPTER_S } from '../../sim/score.js'
 import { WorldSense, SENSE_HZ, SHORE_REACH, FROG_REACH } from './sense.js'
 
 /** Every clip the ambience uses, by the name the rules call it. Paths are public/-relative like every other asset. */
@@ -103,9 +94,6 @@ export const SOUNDS = {
   leaves: 'sounds/wind-leaves-rustling-1.mp3',
   wind: 'sounds/wind-blowing-1.mp3',
   rain: 'sounds/weather-rain-1.mp3',
-  wingbeat: 'sounds/dragon-wings-flapping.mp3',
-  roar: 'sounds/dragon-roar.mp3',
-  growl: 'sounds/dragon-growl.mp3',
   fiddle: 'sounds/ambience-violin-playing.mp3',
   drums: 'sounds/npc-yeti-drums.mp3',
   campfire1: 'sounds/ambience-campfire-1.mp3',
@@ -154,7 +142,6 @@ export const RATE = [0.9, 1.1]
 export const FOOTFALLS = {
   quadruped: { walk: [0, 0.25, 0.5, 0.75], trot: [0, 0.5], run: [0, 0.2, 0.5, 0.7], hop: [0, 0.4], bound: [0, 0.52] },
   human: { walk: [0, 0.5], run: [0, 0.5], 'run-carry': [0, 0.5] },
-  wyvern: { walk: [0, 0.5], run: [0, 0.5] },
   bird: { walk: [0, 0.5], run: [0, 0.5] },
 }
 
@@ -222,16 +209,6 @@ export const RULES = {
   splash: { reach: 30, near: 3, edge: 8, level: 0.6, gain: [0.7, 1.0] },
   // Each grasshopper the layer shows within `reach` chirps the cricket clip on average once per `every` seconds, day or night: `level` up to `near` metres off, falling as near/distance past it. A dozen sit within reach on a meadow, so one is heard every few seconds over the night bed.
   chirp: { reach: 8, near: 1, level: 0.5, every: 60, gain: [0.5, 1.0] },
-  // The dragons, every sound at its body's distance through the engine's far treatment. Its wings, while it flies within `reach`: one beat a cycle of its fly clip, within `jitter` of a cycle of the beat, at `level` up to `near` metres off and falling as near/distance past it, the clip slowed to `rate` so a beat is deep, not a pigeon's.
-  wingbeat: { reach: 50, near: 5, level: 0.5, jitter: 0.05, rate: [0.5, 0.6], gain: [0.7, 1.0] },
-  // A flying dragon roars every `every` seconds, heard within `reach`: `level` up to `near` off, falling as (near/distance)^roll past it, and fading out over the last `edge` metres of the reach; `echo` is its send into the valley echo. The clip is mastered 24 dB hotter than the yip, which is why the level is low. A dragon after the fish in her hand (dragons.js `menace`) roars as it takes notice and every `menace` seconds after.
-  roar: { reach: 250, near: 20, roll: 1.0, edge: 50, level: 0.4, every: [30, 90], menace: [6, 15], echo: 0.8, gain: [0.7, 1.0] },
-  // A dragon resting on its nest growls over and over within `reach`: each growl at a rate rolled in `rate`, then a pause of `pause` seconds; `level` up to `near` off, falling as near/distance.
-  growl: { reach: 25, near: 3, level: 0.5, rate: [0.8, 1.05], pause: [0.5, 3], gain: [0.6, 1.0] },
-  // A dragon walking on the ground within `reach` lands a tread on each beat of its gait (FOOTFALLS.wyvern), within `jitter` of a cycle of the beat: `level` up to `near` off, falling as near/distance.
-  tread: { reach: 60, near: 4, level: 0.7, jitter: 0.05, gain: [0.7, 1.0] },
-  // A dragon landing to chase (dragons.js `aggro`) comes down with the tread slowed to `rate` and sent `echo` into the valley echo, heard within `reach`.
-  stamp: { reach: 100, near: 10, level: 1.0, rate: 0.55, echo: 0.9, gain: [0.8, 1.0] },
   // A rockslide off in the talus when there are this many loose rocks within the sense box: placed `range` metres out on the ground and up to `rise` above it, full volume within `near` metres of her head and falling as near/distance past it, so it fades as she climbs or flies above the field, and unheard past `reach`, and given its metres as the engine's far treatment, so it is dull and washed the way a slide across the scree is...
   rockslideNear: { interval: [20, 60], gain: [0.025, 0.075], range: [10, 30], rise: [0, 10], near: 10, reach: 60, minBoulders: 6 },
   // ...and a scatter of stones under her own feet, `chance` per second while she moves across a boulder.
@@ -279,7 +256,6 @@ export class Ambience {
    * @param herds     the layers of animals whose feet are heard, each { layer, clips, calls, steps, bus, sound, rule }: layer.bodies(into) lists its living bodies (x, y, z, size, clip, cycle, speed), `clips` names their library in FOOTFALLS, `calls`, if any, maps a species key (body.sp.key) to the rule of its call, `bus` is as a voiced layer's, and `sound` and `rule` their step (footfall and RULES.footfall unless named), or `steps`, keyed by species, a species' own { sound, rule }.
    * @param crawlers  the layers whose moving bodies together hold the crawl loop: each has bodies(into) listing x, y, z and speed, and may have startled(into), listing the bodies that took fright this frame.
    * @param startlers the layers heard only when one takes fright (the spiders, silent on their feet): each has startled(into).
-   * @param dragons   the dragon layer, if any: bodies(into) lists x, y, z, state ('roost' on the nest), clip ('fly' in the air) and cycle (the clip's length) on each.
    * @param fish      the fish layer, if any: startled(into) lists the fish that set off fast this frame, x, y, z and size (length in metres) on each.
    * @param grasshoppers  the grasshopper layer, if any: bodies(into) lists the ones it is showing, x, y, z on each.
    * @param waves     false where the water is a pond too small for a wave to break on its shore (a village's lake): the lapping bed loops and the wave one-shot never fires.
@@ -289,14 +265,13 @@ export class Ambience {
    * @param torches   the room's torches, if any: `{ at: [{ x, y, z }], lit }`, each flame's position and lit() how lit they all are now, 0..1 (RULES.torch).
    * @param drums     drums(head): the labyrinth drums heard at her head, `{ x, y, z, near }` (RULES.drums), or null.
    */
-  constructor({ engine, sense, rand = Math.random, herds = [], crawlers = [], startlers = [], dragons = null, fish = null, grasshoppers = null, voiced = [], waves = true, fiddlers = [], campfires = [], torches = null, blaze = () => [], hearth = () => null, drums = () => null }) {
+  constructor({ engine, sense, rand = Math.random, herds = [], crawlers = [], startlers = [], fish = null, grasshoppers = null, voiced = [], waves = true, fiddlers = [], campfires = [], torches = null, blaze = () => [], hearth = () => null, drums = () => null }) {
     if (!engine) throw new Error('Ambience: missing engine')
     for (const v of voiced) {
       if (!v?.layer || typeof v.layer.voices !== 'function') throw new Error('Ambience: a voiced layer needs voices()')
       if (!RULES[v.rule]?.edge) throw new Error(`Ambience: a voiced layer's rule ${v.rule} is no voice rule`)
     }
     if (!sense) throw new Error('Ambience: missing sense')
-    if (dragons && typeof dragons.bodies !== 'function') throw new Error('Ambience: the dragon layer needs bodies()')
     if (fish && typeof fish.startled !== 'function') throw new Error('Ambience: the fish layer needs startled()')
     if (grasshoppers && typeof grasshoppers.bodies !== 'function') throw new Error('Ambience: the grasshopper layer needs bodies()')
     for (const h of herds) {
@@ -321,27 +296,12 @@ export class Ambience {
     this.herds = herds
     this.crawlers = crawlers
     this.startlers = startlers
-    this.dragons = dragons
     this.fish = fish
     this.grasshoppers = grasshoppers
     this.voiced = voiced
     this.waves = waves
     // Each herd body within reach: body -> { clip, phase, beat, at, call, seen }. See _herds.
     this.bodies = new Map()
-    // Each dragon within reach of any of its sounds: body -> { beating, phase, at, roar, roarAt, growling, growl, gait, step, beat, land, seen }. See _dragons.
-    this.wings = new Map()
-    // When each dragon roars: a chapter of gaps rolled from the dragon's own key, so two clients standing together hear the one roar rather than counting their own timers down from whenever each walked into earshot. Only the idle cadence is scored -- a menacing dragon is off the score entirely (render/dragons.js), and its roars are timed below.
-    this.roars = new Score((key, chapter, rand) => {
-      const [lo, hi] = RULES.roar.every
-      const phrases = []
-      let t = 0
-      while (t < CHAPTER_S) {
-        const dur = lo + rand() * (hi - lo)
-        phrases.push({ dur })
-        t += dur
-      }
-      return phrases
-    }, { cap: 32 })
     this.listed = []
     this.frame = 0
     this.s = WorldSense.blank()
@@ -500,7 +460,7 @@ export class Ambience {
    * @param speed     rig speed in m/s
    * @param afoot     she is walking, not flying, swimming or in a travel arc
    * @param swimming  she is swimming: strokes, not footsteps
-   * @param now       the room's world clock in seconds (clock.js), which the dragons' roars are scored against
+   * @param now       the room's world clock in seconds (clock.js)
    * @param indoors   she is inside a house: the fiddles are silent
    * @param hushed    the birds, crickets and rustling leaves are silent (a chanterelle, design/33-vitals.md §Eating)
    * @param cave      null above ground; underground `{ water }`, the nearest point {x, y, z} of the cave's water within RULES.caveDrip.reach, or null
@@ -558,7 +518,6 @@ export class Ambience {
     this._crickets(dt, dayness, below && !hushed, head.y - s.groundH)
     this._feet(dt, head, s, speed, afoot)
     this._herds(dt, head)
-    this._dragons(dt, head, now)
     this._frogs(dt, head, s)
     if (!hushed) this._grasshoppers(dt, head)
     this._voices(head)
@@ -633,7 +592,6 @@ export class Ambience {
     for (const key in this.loops) if (!CAVE_LOOPS.has(key)) this._loop(key, false)
     for (const key in this.timers) if (!CAVE_TIMERS.has(key)) this.timers[key].armed = false
     this.bodies.clear()
-    this.wings.clear()
     this.sensed = false
     this._loop('underwater', submerged, RULES.underwater.level)
     this._blaze(head)
@@ -754,146 +712,6 @@ export class Ambience {
       }
     }
     for (const [c, f] of this.bodies) if (f.seen !== this.frame) this.bodies.delete(c)
-  }
-
-  /**
-   * The dragons. Flying within the wingbeat's reach, a body has a clock here
-   * in cycles of its fly clip, one beat a cycle, jittered, started fresh the
-   * frame the beating begins, as the footfall clock is. Flying within the
-   * roar's reach it roars as each gap of its scored chain turns over (the
-   * `roars` Score, rolled from the dragon's own key), so every client in the
-   * room hears that roar at the one world second; the roar a client arrives
-   * inside is not replayed, and a clock skip lands one roar rather than the
-   * chapter it jumped. After her on the ground it is off the score, so it
-   * roars the frame it sets out and on the menace's shorter local clock from
-   * there. Resting within the growl's reach it growls, each one
-   * at its own rate, and the next only after this one has ended and a pause
-   * rolled with it; the first waits one pause too, so a nest she walks up on
-   * is not a growl on the step. Walking a gait clip on the ground within the
-   * tread's reach, it has the herds' footfall clock against FOOTFALLS.wyvern,
-   * started fresh with each gait, cleared standing; a body moving on a clip
-   * with no footfalls (its speed dying under the idle a walk ends on) lands
-   * none. A body heard by none of these this frame is gone from here.
-   */
-  _dragons(dt, head, now) {
-    if (!this.dragons) return
-    const W = RULES.wingbeat, R = RULES.roar, G = RULES.growl, T = RULES.tread, S = RULES.stamp
-    const listed = this.listed
-    listed.length = 0
-    this.dragons.bodies(listed)
-    for (const c of listed) {
-      const d = Math.hypot(c.x - head.x, c.y - head.y, c.z - head.z)
-      const flying = c.clip === 'fly'
-      const beating = flying && d <= W.reach
-      const menacing = c.state === 'menace'
-      // A chase is heard on its cues alone: its roars, its landing, its growls.
-      const chasing = c.state === 'aggro' && d <= R.reach
-      const roaring = (flying || menacing) && !chasing && d <= R.reach
-      const growling = c.state === 'roost' && d <= G.reach
-      const beats = FOOTFALLS.wyvern[c.clip]
-      const treading = beats !== undefined && c.speed > 0 && d <= T.reach
-      if (!beating && !roaring && !growling && !treading && !chasing) continue
-      let f = this.wings.get(c)
-      if (!f) {
-        f = { beating: false, phase: 0, at: 0, roar: this.between(...R.menace), roarAt: null, menacing: false, growling: false, growl: 0, gait: null, step: 0, beat: 0, land: 0, seen: 0, roarCue: c.roarCue, thudCue: c.thudCue, growlCue: c.growlCue }
-        this.wings.set(c, f)
-      }
-      f.seen = this.frame
-      const at = { x: c.x, y: c.y, z: c.z }
-      if (f.roarCue !== c.roarCue) {
-        f.roarCue = c.roarCue
-        this._roar(d, at)
-      }
-      if (f.thudCue !== c.thudCue) {
-        f.thudCue = c.thudCue
-        if (d <= S.reach) this.fire('tread', { rate: S.rate, gain: S.level * (S.near / Math.max(S.near, d)) * this.between(...S.gain), at, distance: d, echo: S.echo })
-      }
-      if (f.growlCue !== c.growlCue) {
-        f.growlCue = c.growlCue
-        if (d <= G.reach) this.fire('growl', { rate: this.between(...G.rate), gain: G.level * (G.near / Math.max(G.near, d)) * this.between(...G.gain), at, distance: d })
-      }
-      if (treading) {
-        if (!(c.cycle > 0)) throw new Error(`Ambience: a dragon walking a ${c.clip} cycle of ${c.cycle} s`)
-        if (f.gait !== c.clip) {
-          f.gait = c.clip
-          f.step = 0
-          f.beat = 0
-          f.land = this.between(-T.jitter, T.jitter)
-        }
-        f.step += dt / c.cycle
-        const level = T.level * (T.near / Math.max(T.near, d))
-        while (f.step >= f.land) {
-          this.fire('tread', { rate: this.rate(), gain: level * this.between(...T.gain), at, distance: d })
-          if (++f.beat === beats.length) {
-            f.beat = 0
-            f.step -= 1
-          }
-          f.land = beats[f.beat] + this.between(-T.jitter, T.jitter)
-        }
-      } else {
-        f.gait = null
-      }
-      if (beating) {
-        if (!(c.cycle > 0)) throw new Error(`Ambience: a dragon flying a cycle of ${c.cycle} s`)
-        if (!f.beating) {
-          f.beating = true
-          f.phase = 0
-          f.at = this.between(-W.jitter, W.jitter)
-        }
-        f.phase += dt / c.cycle
-        const level = W.level * (W.near / Math.max(W.near, d))
-        while (f.phase >= f.at) {
-          this.fire('wingbeat', { rate: this.between(...W.rate), gain: level * this.between(...W.gain), at, distance: d })
-          f.phase -= 1
-          f.at = this.between(-W.jitter, W.jitter)
-        }
-      } else {
-        f.beating = false
-      }
-      if (menacing !== f.menacing) {
-        f.menacing = menacing
-        // Lured off the score: it roars on the step it turns, then every R.menace seconds while it holds.
-        f.roar = menacing ? 0 : this.between(...R.menace)
-      }
-      if (roaring) {
-        // Menacing, on this client's own timer, because the dragon itself is off the score while a lure holds it. Otherwise on the score: it roars as each scored gap turns over, wherever the listener is and whenever they arrived. One roar a turn, so a clock skip is one roar and not a chapter of them.
-        let sounds = false
-        if (menacing) {
-          f.roar -= dt
-          if (f.roar <= 0) { f.roar += this.between(...R.menace); sounds = true }
-        } else {
-          const index = this.roars.at(c.key, now).index
-          if (f.roarAt !== null && f.roarAt !== index) sounds = true
-          f.roarAt = index
-        }
-        if (sounds) this._roar(d, at)
-      } else {
-        // Out of earshot: the next roar it is near for is heard as it lands, not the backlog.
-        f.roarAt = null
-      }
-      if (growling) {
-        if (!f.growling) {
-          f.growling = true
-          f.growl = this.between(...G.pause)
-        }
-        f.growl -= dt
-        if (f.growl <= 0) {
-          const rate = this.between(...G.rate)
-          f.growl += this.engine.duration('growl') / rate + this.between(...G.pause)
-          this.fire('growl', { rate, gain: G.level * (G.near / Math.max(G.near, d)) * this.between(...G.gain), at, distance: d })
-        }
-      } else {
-        f.growling = false
-      }
-    }
-    for (const [c, f] of this.wings) if (f.seen !== this.frame) this.wings.delete(c)
-  }
-
-  /** A dragon's roar from `at`, `d` metres off, by RULES.roar. */
-  _roar(d, at) {
-    const R = RULES.roar
-    const level = R.level * Math.pow(R.near / Math.max(R.near, d), R.roll) * clamp((R.reach - d) / R.edge, 0, 1)
-    this.fire('roar', { rate: this.rate(), gain: level * this.between(...R.gain), at, distance: d, echo: R.echo })
   }
 
   /**

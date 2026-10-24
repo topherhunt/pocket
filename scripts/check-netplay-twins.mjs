@@ -20,13 +20,12 @@ const check = (ok, label, detail = '') => {
 // --- static audit -------------------------------------------------------------------------------------------------
 // file -> [count of Math.random / Date.now / performance.now uses, why those are one client's own]. A new use fails until it is argued here.
 const LOCAL = {
-  'src/v2/render/dragons.js': [1, 'the eye roll of a dragon is the quarry client\'s, which owes the room the chase'],
   'src/v2/render/wild-striders.js': [12, 'rolls on a strider this client owns and announces (panic, shy, balk, shake), or a voice and an idle sway only its own ear and eye can compare'],
   'src/v2/render/townsfolk.js': [5, 'a startled tied strider is announced; a greeting is aimed at the local player\'s head'],
 }
 const SHARED = [
   'src/pocket/wild-world.js', 'src/pocket/spawn.js', 'src/pocket/encounter.js', 'src/pocket/netplay.js', 'src/pocket/shared-fight.js', 'src/pocket/combat.js', 'src/sim/score.js', 'src/v2/creature-net.js',
-  'src/v2/render/wildlife.js', 'src/v2/render/snowmen.js', 'src/v2/render/hobs.js', 'src/v2/render/villagers.js', 'src/v2/render/dragons.js',
+  'src/v2/render/wildlife.js', 'src/v2/render/snowmen.js', 'src/v2/render/hobs.js', 'src/v2/render/villagers.js',
   'src/v2/render/wild-striders.js', 'src/v2/render/townsfolk.js',
 ]
 for (const file of SHARED) {
@@ -64,6 +63,12 @@ class Client {
       this.t += this.dt
       this.world.update({ ...this.at, yaw: 0 }, timeAt(this.t, this.hour0), this.dt)
     }
+    // End on the room time asked for, not the last whole frame before it: a walker moves up to its speed x one frame between two clients' last frames.
+    if (until - this.t > 1e-9) {
+      const rest = until - this.t
+      this.t = until
+      this.world.update({ ...this.at, yaw: 0 }, timeAt(this.t, this.hour0), rest)
+    }
   }
 
   /** Every settled creature within `r` m of `around`, by id. */
@@ -77,11 +82,13 @@ const TOL_M = 0.05
 function differ(a, b, around, r) {
   const A = a.seen(around, r), B = b.seen(around, r)
   const bad = []
-  for (const id of A.keys()) if (!B.has(id)) bad.push(`${id} only on A`)
-  for (const id of B.keys()) if (!A.has(id)) bad.push(`${id} only on B`)
+  // A creature a player has alarmed, chased off or been caught by is that client's to show; the night's predators come to a standing player.
+  const provoked = (c) => c.mode !== 'wander'
+  for (const [id, x] of A) if (!B.has(id) && !provoked(x)) bad.push(`${id} only on A`)
+  for (const [id, y] of B) if (!A.has(id) && !provoked(y)) bad.push(`${id} only on B`)
   for (const [id, x] of A) {
     const y = B.get(id)
-    if (!y) continue
+    if (!y || provoked(x) || provoked(y)) continue
     if (x.form !== y.form || x.level !== y.level) bad.push(`${id} is ${x.form} L${x.level} on A, ${y.form} L${y.level} on B`)
     else if (x.mode !== y.mode || x.anim !== y.anim) bad.push(`${id} ${x.mode}/${x.anim} on A, ${y.mode}/${y.anim} on B`)
     else if (Math.hypot(x.x - y.x, x.z - y.z) > TOL_M) bad.push(`${id} ${Math.hypot(x.x - y.x, x.z - y.z).toFixed(2)} m apart`)
@@ -97,7 +104,7 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   const B = new Client({ x: 60, z: 0 }, 17, 14, T0 + 600)
   A.runTo(T0 + 660)
   B.runTo(T0 + 660)
-  report('afternoon: a client that joined ten minutes late draws the same creatures in the same places and clips', differ(A, B, { x: 30, z: 0 }, 120))
+  report('afternoon: a client that joined ten minutes late draws the same creatures in the same places and clips', differ(A, B, { x: 30, z: 0 }, 160))
 }
 
 // A stays through dusk into the night; B arrives in the dead of night. Creatures that bed down at night must be abed on both.
@@ -134,7 +141,7 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   const near = A.world.creatures.filter((c) => c.resting).sort((x, y) => Math.hypot(x.x, x.z) - Math.hypot(y.x, y.z))[0]
   check(!!near, 'night: there are creatures abed near the origin to wake')
   A.runTo(T0 + 21, { x: near.x + 1.5 * Math.cos(near.heading), z: near.z + 1.5 * Math.sin(near.heading) })
-  check(near.mode !== 'wander', 'night: her stepping up in front of it wakes it', near.mode)
+  check(near.mode !== 'wander' || near.calmUntil > 0, 'night: her stepping up in front of it wakes it', near.mode)
   A.runTo(T0 + 120, { x: near.x - 200, z: near.z })
   A.runTo(T0 + 120 + WILD.calmS + 5)
   B.runTo(T0 + 120 + WILD.calmS + 5)

@@ -80,7 +80,7 @@ export function flareLines(f, role, coins) {
     return [recall(`Not yet. You are ${c.why}.`), ...missing(f).map((m) => recall(RECIPE.find((r) => r.item === m.item).hint))]
   }
   if (!MENTIONERS.includes(role)) return []
-  return [recall(f.stage === 'none' ? 'There are dragons up in the high roosts, and worse in the dark. Do not go anywhere near either without a flare gun. The alchemist makes them.' : 'Have you got that flare gun yet? The alchemist is waiting on you.')]
+  return [recall(f.stage === 'none' ? 'There are great beasts up on the high ledges, and worse in the dark. Do not go anywhere near either without a flare gun. The alchemist makes them.' : 'Have you got that flare gun yet? The alchemist is waiting on you.')]
 }
 
 export function checkFlare(f) {

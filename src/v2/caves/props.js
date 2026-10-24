@@ -149,12 +149,14 @@ export function placeProps(graph, field, seed) {
     for (const p of hut.posts) block(p.x, p.z, 0.15, y0 - 1, y0 + GROVE.hut.wall)
     const { face } = groveDoor(n)
     out.hermits.push({ node: n.i, spots: hermitSpots(n, (x, z) => floorAt(x, z)) })
-    out.hutDoors.push({ node: n.i, x: face.x, y: floorAt(face.x, face.z), z: face.z, dx: n.dx, dz: n.dz })
+    const hutDoor = { node: n.i, x: face.x, y: floorAt(face.x, face.z), z: face.z, dx: n.dx, dz: n.dz, torch: null }
+    out.hutDoors.push(hutDoor)
     // The torch leans out of the front wall beside the door, its foot set in the stone.
     const [tx, tz] = at(hx, GROVE.hut.door / 2 + 0.5), ty = y0 + 1.6
     const ax = n.dx * Math.sin(TORCH_LEAN), ay = Math.cos(TORCH_LEAN), az = n.dz * Math.sin(TORCH_LEAN)
     out.torches.push({ x: tx - ax * TORCH_SINK, y: ty - ay * TORCH_SINK, z: tz - az * TORCH_SINK, nx: n.dx, nz: n.dz, out: TORCH_SINK })
-    out.lights.push({ x: tx + n.dx * 0.4, y: ty + 0.45, z: tz + n.dz * 0.4, ...TORCHLIGHT })
+    hutDoor.torch = { x: tx + n.dx * 0.4, y: ty + 0.45, z: tz + n.dz * 0.4 }
+    out.lights.push({ ...hutDoor.torch, ...TORCHLIGHT })
     const glow = regionGlow[n.region]
     // Local plan spot of a point, and whether it is on the hut, the doorstep's way or the spur's line.
     const free = (x, z, pad) => {

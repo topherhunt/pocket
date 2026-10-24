@@ -33,7 +33,7 @@ const world = new TalkWorld(SEED, towns)
 
 // Stand-in places in the shapes main.js hands the host: caves and wrecks scattered round the towns, and a settlement of each other people.
 const PEOPLES = { leafkin: 'forest', windsworn: 'canyon', mirefolk: 'swamp', bonewardens: 'snow' }
-const settlements = Object.entries(PEOPLES).map(([people, biome], i) => ({ id: `${people}:${i}`, people, biome, x: i * 400 + 3000, z: i * -300 - 2000 }))
+const settlements = Object.entries(PEOPLES).map(([people, biome], i) => ({ id: `${people}:${i}`, name: `Home of ${people}`, people, biome, x: i * 400 + 3000, z: i * -300 - 2000 }))
 const around = (t, i, r) => ({ x: t.town.x + Math.cos(i * 2.4) * r, z: t.town.z + Math.sin(i * 2.4) * r })
 const caves = world.towns.flatMap((t, i) => [around(t, i, 900), around(t, i + 3, 1700)])
 const sites = world.towns.map((t, i) => ({ id: `wreck:${i}`, name: 'the old wreck', kind: 'wreck', ...around(t, i + 5, 1200) }))

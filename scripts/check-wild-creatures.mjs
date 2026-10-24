@@ -11,8 +11,9 @@ import * as THREE from 'three'
 
 import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, TIER_ORDER, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
 import { BIOME_TIER, START_RING, TierField, safeThreads } from '../src/pocket/danger.js'
-import { SPAWN, WaterIndex, cellGroup, groupAt, siteQuery } from '../src/pocket/spawn.js'
+import { SPAWN, WaterIndex, cellGroup, groupAt, regimeAt, siteQuery } from '../src/pocket/spawn.js'
 import { SEED } from '../src/v2/config.js'
+import { levelScale } from '../src/pocket/stats.js'
 import { planWorld } from '../src/v2/layers/world-plan.js'
 import { BiomeField } from '../src/v2/layers/biome.js'
 import { BiomeQuery } from '../src/v3/query.js'
@@ -21,6 +22,7 @@ import { CavernQuery } from '../src/v3/caverns.js'
 import { loadIslandField } from './lib/island-field.mjs'
 import { loadWildIsland } from './lib/wild-island.mjs'
 import { WildCreatures } from '../src/v2/render/wild-creatures.js'
+import { LitterCards } from '../src/v2/render/litter-cards.js'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
 
@@ -187,13 +189,19 @@ const nestTiers = TIER_ORDER.map((t) => nests.filter((g) => g.nest.tier === t))
 // Counts, falling: negated so `rising` reads them, with Poisson error.
 check(rising(nestTiers.map((ns) => -ns.length), nestTiers.map((ns) => Math.sqrt(ns.length))), 'the higher the tier, the rarer the nest', nestTiers.map((ns) => ns.length).join(' > '))
 const share = (ns, f) => ns.filter(f).length / ns.length
-check(nestTiers.every((ns, k) => ns.length < 20 || Math.abs(share(ns, (g) => g.nest.guarded) - SPAWN.guarded[k]) < 0.1), 'and the likelier a parent sits on it',
+check(nestTiers.every((ns, k) => ns.length < 20 || Math.abs(share(ns, (g) => g.nest.guarded) - SPAWN.guarded[k]) < Math.max(0.1, 3.5 * Math.sqrt((SPAWN.guarded[k] * (1 - SPAWN.guarded[k])) / ns.length))), 'and the likelier a parent sits on it',
   nestTiers.map((ns) => share(ns, (g) => g.nest.guarded).toFixed(2)).join(' < '))
 check(Math.abs(share(nests, (g) => g.nest.egg) - SPAWN.egg) < 0.05, 'about three quarters of nests hold an egg', share(nests, (g) => g.nest.egg).toFixed(2))
 check(nests.every((g) => g.nest.form === Object.keys(HABITATS[g.family].forms)[0]), "a nest holds the family's first form")
-const later = [...surface.slice(0, 300), ...nests.filter((g) => g.cell).slice(0, 300)].map((g) => [g, cellGroup(SEED, site, g.cell[0], g.cell[1], { day: g.day, hour: (g.hour + 12) % 24 })])
-check(later.every(([a, b]) => b && a.family === b.family && a.x === b.x && a.members[0].form === b.members[0].form && (!a.nest) === (!b.nest) && (!a.nest || (a.nest.x === b.nest.x && a.nest.z === b.nest.z))),
-  'a group and its nest hold all day')
+const later = [...surface.slice(0, 300), ...nests.filter((g) => g.cell).slice(0, 300)].map((g) => {
+  const time = { day: g.day + (g.hour >= 12 ? 1 : 0), hour: (g.hour + 12) % 24 }
+  return [g, cellGroup(SEED, site, g.cell[0], g.cell[1], time), time]
+})
+// A night keeps one roll day from its dusk to its dawn; pairs are 12 h apart, so only those inside one night or one day qualify.
+const rollOf = (g, t) => JSON.stringify(regimeAt(SEED, g.cell, t.day, t.hour))
+const sameRegime = later.filter(([a, b, t]) => b && rollOf(a, { day: a.day, hour: a.hour }) === rollOf(a, t))
+check(sameRegime.length > 100 && sameRegime.every(([a, b]) => a.family === b.family && a.x === b.x && a.members[0].form === b.members[0].form && (!a.nest) === (!b.nest) && (!a.nest || (a.nest.x === b.nest.x && a.nest.z === b.nest.z))),
+  'a group and its nest hold through its day or night regime', `${sameRegime.length} of ${later.length} pairs share a regime; ${sameRegime.filter(([a, b]) => a.family !== b.family).length} differ in family, ${sameRegime.filter(([a, b]) => a.x !== b.x).length} in place, ${sameRegime.filter(([a, b]) => (!a.nest) !== (!b.nest)).length} in nest`)
 
 // --- the streamed roster creatures (src/pocket/wild-world.js, src/v2/render/wild-creatures.js): design/pocket/wildlife/renderer.md
 const WI = await loadWildIsland()
@@ -216,6 +224,20 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   a.warm({ ...you, yaw: 0 }, T(500)); b.warm({ ...you, yaw: 0 }, T(500))
   const da = walk(a), db = walk(b)
   check(JSON.parse(da).length > 5 && da === db, 'two clients walking the same way see the same creatures, species and spots', `${JSON.parse(da).length} creatures`)
+}
+
+// Size is 1% a level over level 1, times the corrupt roll inside a zone.
+{
+  const you = spots(1, 11, wild)[0], at = { ...you, yaw: 0 }
+  const plain = WI.newWorld(), zoned = WI.newWorld()
+  zoned.corruptAt = () => ({ id: 'z', step: 0 })
+  plain.warm(at, T(500)); zoned.warm(at, T(500))
+  const ratio = (c) => c.scale / levelScale(c.level)
+  check(plain.creatures.length > 5 && plain.creatures.every((c) => c.corrupt === null && Math.abs(ratio(c) - 1) < 1e-12), 'a wild creature is 1% bigger per level over level 1 (level 1 is 1.0x)', `${plain.creatures.length} creatures, levels ${Math.min(...plain.creatures.map((c) => c.level))}-${Math.max(...plain.creatures.map((c) => c.level))}`)
+  check(plain.creatures.some((c) => c.level > 1 && c.scale > 1), 'a creature above level 1 is drawn larger than 1.0x')
+  check(zoned.creatures.length > 5 && zoned.creatures.every((c) => c.corrupt === 'z' && ratio(c) >= 1.25 - 1e-9 && ratio(c) <= 2.0 + 1e-9), 'a corrupt creature is its level scale times 1.25 to 2.0', `${zoned.creatures.length} creatures`)
+  check(zoned.creatures.every((c) => Math.abs(c.attackM - Math.min(4, Math.max(1.4, 1.4 + 0.35 * plain.bodies[c.key].sizeM * c.scale))) < 1e-9), 'a creature\'s reach follows its level-scaled size')
+  check(Math.abs(levelScale(1) - 1) < 1e-12 && Math.abs(levelScale(50) - 1.49) < 1e-12 && Math.abs(levelScale(100) - 1.99) < 1e-12, 'the level scale is 1.0 at level 1, 1.49 at 50 and 1.99 at the cap of 100')
 }
 
 // A world warmed at the cove holds only level-1 hatchlings within the ring, 
@@ -259,19 +281,38 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   check(Object.values(SENSE_M).every((m) => m > 0) && senseM('stalk', 4) > senseM('stalk', 0), 'a higher tier senses further')
 }
 
-// The draw bound: the nearest `max` creatures, however many are around.
+// The draw bound: the nearest `max` creatures, however many are around; near ones LOD 0 of their species' own InstancedMesh, far ones cards of the shared pool.
 {
   const dir = new URL('../public/creatures/roster/', import.meta.url)
   const buf = (f) => { const b = readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
   const rosterJson = JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8'))
-  const wc = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 12 })
+  const cards = new LitterCards(4096)
+  const wc = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 4, cards })
   const you = spots(1, 19, wild)[0]
   wc.world.warm({ ...you, yaw: 0 }, T(0))
   for (let k = 0; k < 10; k++) wc.update({ ...you, yaw: 0 }, T(k * 0.1), 0.1)
-  const visible = []
-  for (let i = 0; i < wc.mesh.instanceCount; i++) if (wc.mesh.getVisibleAt(i)) visible.push(i)
-  check(wc.stats.candidates > 12 && wc.stats.drawn === 12 && visible.length === 12, 'at most `max` creatures are drawn, the nearest ones', `${wc.stats.candidates} candidates, ${visible.length} drawn`)
-  check(wc.mesh.maxInstanceCount === 12, 'the roster is one batched mesh, one draw object')
+  const drawn = () => wc.mesh.children.filter((m) => m.visible).reduce((n, m) => n + m.count, 0)
+  check(wc.stats.candidates > 4 && wc.stats.drawn === 4 && drawn() === 4, 'at most `max` creatures are drawn, the nearest ones', `${wc.stats.candidates} candidates, ${drawn()} drawn`)
+  const species = new Set([...wc.live.keys()].map((id) => wc.world.byId.get(id)?.key ?? id))
+  check(wc.mesh.children.length > 0 && wc.mesh.children.every((m) => m.isInstancedMesh && m.name.startsWith('wild-creatures-') && m.count > 0 && m.visible), 'each species near her is one InstancedMesh, and every mesh made is drawn', `${wc.mesh.children.length} meshes`)
+  check(wc.mesh.children.length <= species.size && wc.mesh.children.every((m, i, all) => all.findIndex((o) => o.name === m.name) === i), 'a species is never more than one mesh', `${wc.mesh.children.length} meshes`)
+  const body = Object.values(wc.bodies).find((b) => b.clips.idle)
+  check(wc.mesh.children.every((m) => m.geometry.index.count / 3 === wc.bodies[m.name.slice('wild-creatures-'.length)].lods[0].tris), 'a mesh is its species\' LOD 0 and no other tier')
+
+  // A creature past its mesh's reach is a card of the pool, once its species has a picture; until then it stays a mesh.
+  const far = { ...you, x: you.x + 60 }
+  const wcFar = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 40, cards: new LitterCards(4096) })
+  wcFar.world.warm({ ...you, yaw: 0 }, T(0))
+  for (let k = 0; k < 10; k++) wcFar.update({ ...you, yaw: 0 }, T(k * 0.1), 0.1)
+  const before = wcFar.stats.cards
+  check(before === 0, 'with no picture baked, no creature is a card', `${before} cards`)
+  for (const key of Object.keys(wcFar.bodies)) wcFar.pictures.set(key, wcFar.cards.addPicture({ kind: 'heading', cx: 0, cy: 0.5, hw: 1, hh: 1 }))
+  for (let k = 0; k < 10; k++) wcFar.update({ ...you, yaw: 0 }, T(1 + k * 0.1), 0.1)
+  const meshN = wcFar.stats.meshes, cardN = wcFar.stats.cards
+  check(wcFar.stats.drawn <= meshN + cardN && wcFar.stats.drawn > 0 && cardN > 0, 'every creature drawn is a mesh, a card, or a mesh dissolving into its card', `${meshN} meshes, ${cardN} cards`)
+  check(wcFar.rung.view.getVisibleAt && [...wcFar.rung.held].every((e) => e.card >= 0 && wcFar.rung.view.getVisibleAt(e.card)), 'a held card is a visible instance of the pool')
+  check([...wcFar.live.values()].filter((e) => e.card >= 0).every((e) => e.rung === 1), 'only creatures on the card rung hold a card')
+  check([...wcFar.live.values()].filter((e) => e.rung === 0).every((e) => e.card < 0), 'a creature on the mesh rung holds no card')
 }
 
 const count = {}

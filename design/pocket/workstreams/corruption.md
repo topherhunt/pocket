@@ -15,7 +15,7 @@
    - The cavern look, which needs the cave renderer to lay `caveGoo` depths on walls and floors.
    - The Guardians' bodies, designed in the systems doc and to be built with the creatures stream.
    - A gate for `GooLook.recede`'s encoding.
-3. **Clearing** -- in. Wild creatures in an uncleared zone are stronger and hostile, a Guardian guards the seed at the heart, beating it lets her lift the seed, and pouring the seed into the Vault's well recedes the zone (`v2goo.recede`), saved with the game and shared with peers through the `taken` registry. The Vault is sited, drawn and furnished (`src/pocket/vault.js`). Rules and numbers: systems doc, Clearing.
+3. **Clearing** -- in. Wild creatures in an uncleared zone are stronger and hostile, a Guardian guards the seed at the heart, beating it lets her lift the seed, and pouring the seed into the well in the Vault's hall (after the keystone's reveal) recedes the zone (`v2goo.recede`), saved with the game and shared with peers through the `taken` registry. The Vault is sited, drawn and furnished (`src/pocket/vault.js`). Rules and numbers: systems doc, Clearing.
 4. **Pressure** -- in, minimal and deterministic: a zone's pressure step rises with world time, with fights fought in it and once after the door's flare, and raises its wild creatures and its Guardian. Zones do not spread.
 
 ## Done when

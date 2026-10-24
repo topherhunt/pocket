@@ -115,7 +115,7 @@ const state = (page) => page.evaluate(`(() => {
   return JSON.stringify({
     session: c.session && { mode: c.session.mode, round: c.session.fight.round }, watching: c.watching.size, invite: c.invite !== null, panel: c.panel.open,
     fights: sfs.map((sf) => ({ id: sf.id, round: sf.fight.round, present: sf.present, over: sf.over, scene: sf.scene() })),
-    wild: sfs.flatMap((sf) => [...sf.wild.keys()]).map((id) => { const w = W.world.byId.get(id); return w ? { id, mode: w.mode, anim: w.anim, pinned: W.world.pins.has(id), x: w.x, z: w.z, dying: w.dying, drawn: W.live.has(id) && W.mesh.getVisibleAt(W.live.get(id).inst) } : { id, absent: true } }),
+    wild: sfs.flatMap((sf) => [...sf.wild.keys()]).map((id) => { const w = W.world.byId.get(id); return w ? { id, mode: w.mode, anim: w.anim, pinned: W.world.pins.has(id), x: w.x, z: w.z, dying: w.dying, drawn: W.live.has(id) } : { id, absent: true } }),
     actors: [...W.actors.values()].map((a) => ({ id: a.id, x: a.x, z: a.z, anim: a.anim })),
   })
 })()`).then(JSON.parse)

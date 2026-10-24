@@ -286,9 +286,6 @@ check(!lc.menu().some((c) => c.topic.startsWith('where:title')), 'a leafkin is n
 // --- lore ---
 const folk = all.filter((m) => m.cls === 'folk')
 const asked = (m, topic, more = {}, ctx = ctxAt(fire(world.townOf(m)))) => new Conversation(as(m, more), ctx).say(`lore:${topic}`)
-const truths = new Set(LORE.dragons.map((x) => x.truth))
-const knew = folk.map((m) => asked(m, 'dragons', STRAIGHT)).filter((l) => l.claim !== null)
-check(knew.length > folk.length * 0.2 && knew.every((l) => truths.has(l.claim)), 'honest folk who know of dragons tell a true thing about them', `${knew.length} of ${folk.length}`)
 const dunnos = folk.map((m) => asked(m, 'leafkin', { ...STRAIGHT, boast: 0 })).filter((l) => l.claim === null)
 check(dunnos.length > 0 && dunnos.every((l) => l.moment === 'answer.unknown'), 'someone who does not know and will not boast shrugs it off', dunnos[0]?.text)
 const tales = new Set(LORE.leafkin.flatMap((x) => x.tales))
@@ -307,7 +304,7 @@ const gemTeller = all.map((m) => {
 check(gemTeller !== undefined && new Conversation(t0.minds[0], gemTeller).menu().some((c) => c.topic === 'lore:gems'), 'told of traders and gems, she can ask anyone about gems after', gemTeller && [...gemTeller.known].join(', '))
 check(Object.values(LORE).every((fs) => fs.length > 0) && Object.keys(TOPICS).every((t) => LORE[t] !== undefined), 'every topic has lore')
 // Whatever a fact names, she can follow up: each topic its words name is in its `unlocks`.
-const NAMES = { mushrooms: /mushroom|chanterelle|agaric|porcini|ink cap|parasol/i, curses: /\bcurse/i, flares: /\bflare/i, caves: /\bcaves?\b/i, labyrinths: /\bmazes?\b/i, gems: /\bgems?\b|diamond|ruby|jade/i, leafkin: /leafkin/i, ores: /\bflint\b|\bores?\b|\biron\b|copper|titanium|firestone/i, eating: /\beat\b/i, dragons: /dragon/i, snowlands: /\bsnow\b/i, yetis: /\byetis?\b/i }
+const NAMES = { mushrooms: /mushroom|chanterelle|agaric|porcini|ink cap|parasol/i, curses: /\bcurse/i, flares: /\bflare/i, caves: /\bcaves?\b/i, labyrinths: /\bmazes?\b/i, gems: /\bgems?\b|diamond|ruby|jade/i, leafkin: /leafkin/i, ores: /\bflint\b|\bores?\b|\biron\b|copper|titanium|firestone/i, eating: /\beat\b/i, snowlands: /\bsnow\b/i, yetis: /\byetis?\b/i }
 const unnamed = Object.entries(LORE).flatMap(([t, fs]) => fs.flatMap((x) => Object.entries(NAMES).filter(([k, re]) => k !== t && re.test(x.truth) && !x.unlocks.includes(k)).map(([k]) => `${t}.${x.id} names ${k}`)))
 check(unnamed.length === 0, 'every topic a fact names is one she may ask of next', unnamed.join(', '))
 const heard = new Set(Object.keys(TOPICS).filter((t) => !TOPICS[t].gated))

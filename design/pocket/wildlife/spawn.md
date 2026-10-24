@@ -14,10 +14,23 @@ What stands at a point at a given hour: a pure function of the seed, the point a
 - **The starting ring:** within 400 m of the opening cove the roll is a level-1 hatchling and only families with a hatchling are found, all members included (danger.md, The starting ring).
 - **Which family:** among those fitting with a form of that tier, weighted by fit. A swimmer moves into the water it was near, or isn't there.
 - **Who:** the rolled form leads; the group's size is drawn from its habitat; each other member rolls its own tier and level and takes the family's highest form at or below both, never a second leader.
-- **When:** out in its hours, all of it. Outside them, the first half of it rests at the same spot.
+- **When (hours):** out in its hours, all of it. Outside them, the first half of it rests at the same spot.
 - **Its nest:** a group whose family lays has a nest at odds `SPAWN.nest` (0.3), so lower tiers, being met more, nest more. The nest is the best of 16 points within 40 m on the family's nest ground that is tucked in: `tuck`, the most of tree cover, rough slope (0.3-0.8) and a hollow (the ground 4 m round standing 0.2-1 m above it), at least 0.5. A nest in water needs no tuck; underground it is at the group. Snapping it to an actual boulder or root is the in-engine deliverable's, since boulders and deadwood exist only render-side. Three quarters hold an egg (of the first form), and a parent sits on 30, 45, 60, 75 or 90% of them by the first form's tier, hatchling to apex (eggs.md, Finding one); otherwise the group stays where it was rolled.
 
-The same seed, cell and day always give the same group and nest (the group's family, spot and members hold all day; only which of its forms are awake follows the hour), so the stag you fled from is there the rest of the day and gone tomorrow. Nests are day-seeded the same way and nothing is stored: a nest you rob is back tomorrow as a fresh roll, not as the same nest. Mid-day changes (a group fought, tamed or chased off) are the encounter's to remember, not this rule's. The renderer that streams these groups is [renderer.md](renderer.md).
+The same seed, cell, day and regime always give the same group and nest (the family, spot and members hold for the regime; only which of its forms are awake follows the hour), so the stag you fled from is there until dusk and gone tomorrow. Nests are day-seeded the same way and nothing is stored: a nest you rob is back tomorrow as a fresh roll, not as the same nest. Mid-day changes (a group fought, tamed or chased off) are the encounter's to remember, not this rule's. The renderer that streams these groups is [renderer.md](renderer.md).
+
+## Day and night
+
+Every family carries `active: 'day' | 'night'` and `diet: 'herb' | 'pred'` (habitats.md). A surface cell's group is of one of two regimes, the day group or the night group, chosen by the hour:
+
+- **The regime window.** Each cell has its own dusk, uniform in `HOURS.dusk` (17-20), and its own dawn, uniform in `HOURS.dawn` (5-8), from `regimeAt` (a hash of seed, cell and day). From its dusk to its dawn the cell is night. The island therefore turns over across the three twilight hours, a cell at a time, never at one instant.
+- **The mix.** A group's favoured tag is the regime's own with odds `SPAWN.mix` (0.85), else the other (0.15). After the tier is rolled, the pool is cut to families of the favoured tag; a tier with none at that site keeps the whole pool. Realised on the island: about 77% diurnal groups by noon and 74% nocturnal by midnight.
+- **Night levels.** A night group's members are `SPAWN.nightLevel` (1.2) times the day level, capped at their tier's top. `baseLevel` is the roll before the skew; a corruption zone sets levels from `baseLevel` (`zoneLevel`), so the skew never stacks on a zone's own rule.
+- **Exempt.** Caves have no regime (always the day roll, no skew) and the starting ring keeps its level-1 hatchlings at night.
+- **No pop.** The tag choice has its own hash stream, so a cell's roll (tier, level, size, spot) is the same by day and night; only the family and its skew differ. A member's id carries its regime and a slot (`SPAWN.nightSlot` 100 plus its index at night), so when a cell turns, its old members are not in the new set and fade out (`WILD.fade`) while the new ones fade in, rather than being swapped in place. Time is the shared clock, so every peer sees the same regime.
+- **Known edges.** A nest reads the day group's, so a nest is found by day. A night keeps the roll day of its dusk until its dawn (`regimeAt` returns the regime and that day), so the cell's point, group and ids do not change at midnight.
+
+Gate: `scripts/check-wild-daynight.mjs`.
 
 ## On the island
 

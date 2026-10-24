@@ -86,7 +86,7 @@ const HOOK = `(() => {
   Set.prototype.add = function (v) { if (v && v.baked === true && v.vat && v.group) sets.add(this); return add.call(this, v) }
 })()`
 
-// Live baked puppets farther than LINGER_M from the camera: a puppet the owning layer never released, drawn from kilometres away.
+// Live baked puppets farther than LINGER_M from the camera and under no hidden ancestor: a puppet the owning layer never released, drawn from kilometres away. Underground the overworld's layers are frozen and hidden, so their live puppets draw nothing.
 const LINGER_M = 200
 const LINGER = `(() => {
   const cam = document.querySelector('a-scene').camera, ep = cam.getWorldPosition(new cam.position.constructor()), far = {}
@@ -94,7 +94,9 @@ const LINGER = `(() => {
     if (p.done) continue
     const e = p.group.matrixWorld.elements, d = Math.hypot(e[12] - ep.x, e[13] - ep.y, e[14] - ep.z)
     if (d <= ${LINGER_M}) continue
-    const names = []; for (let o = p.group; o; o = o.parent) if (o.name) names.push(o.name)
+    const names = []; let shown = true
+    for (let o = p.group; o; o = o.parent) { if (!o.visible) shown = false; if (o.name) names.push(o.name) }
+    if (!shown) continue
     const k = names.slice(0, 2).reverse().join('/') + ' to=' + p.to
     far[k] = (far[k] || 0) + 1
   }
@@ -169,7 +171,7 @@ try {
       x = Math.round(v.x); z = Math.round(v.z)
     }
     if (s.kind === 'guardian') { x = Math.round(zones.at(-1).x + 8); z = Math.round(zones.at(-1).z); name = `guardian-${zones.at(-1).id}` }
-    if (s.kind === 'corruption') { x = Math.round(zones[0].x); z = Math.round(zones[0].z); name = `corruption-${zones[0].id}` }
+    if (s.kind === 'corruption') { x = Math.round(zones[0].x + 20); z = Math.round(zones[0].z); name = `corruption-${zones[0].id}` }
     if (s.kind === 'ground' || s.kind === 'corruption' || s.kind === 'vault' || s.kind === 'guardian') { await tp(x, z); await settle(9000) }
     if (s.kind === 'trainer') {
       // The trainer with the biggest party, 5 m beside it; its schedule walks it on, so the second hop lands where it has got to.

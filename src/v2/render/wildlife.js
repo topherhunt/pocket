@@ -101,9 +101,8 @@
 //
 // DRAWN AS A PUPPET, THEN AS A CARD. A woken animal near enough for a mesh is
 // its own skeleton (a clone of the shipped one) with a mixer on it, drawn as
-// whichever of the file's four skinned tiers the ladder's rungs call for
-// (critters.js critterTier). Under those four is one more rung, twice as far,
-// where it is one spun quad in the shared card pool instead: at 100 m a
+// the file's tier 0 only (critters.js meshCardRung). Past that, up to 4 times as far, it is
+// one spun quad in the shared card pool instead: at 100 m a
 // stag is a dozen pixels tall and a photograph of it is the mesh, and what the
 // rung buys is that she sees the herd she is walking toward rather than watching
 // it appear. The card still walks, turns, grazes and goes home -- it is the same
@@ -138,7 +137,7 @@ import {
   CATCH_UP_TICKS, TICK_HZ, TICK_S, Score, chapterOf, hash32, keyHash, phraseRand, stepTo, swing, tickAfter, tickOf,
 } from '../../sim/score.js'
 import {
-  CARD_RUNGS, CRITTER_GLB, LOD_RUNGS, critterTier, cullRange, forgetRange, setCardFadeAt, tileKey, tileSeed, walkTiles,
+  CARD_RUNGS, CRITTER_GLB, LOD_RUNGS, RUNG_CARD, RUNG_NONE, cullRange, forgetRange, lodReach, meshCardRung, setCardFadeAt, tileKey, tileSeed, walkTiles,
 } from './critters.js'
 import { stepLodFade, Puppet, groundFeet, loadSkinnedAsset, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
 import { makePuppet, tintFor, tintRange } from './baked-puppet.js'
@@ -210,7 +209,7 @@ const REJOIN_PAD_S = 3
 // rolling one, and it is what makes a longer stride cost nothing visible. A
 // creature on the card rung probes once every thirty-two frames and is a dozen
 // pixels tall while it does.
-export const PROBE_EVERY = [6, 8, 12, 16, 32]
+export const PROBE_EVERY = [6, 32]
 // On the card rung an animal is stepped only every CARD_EVERY frames, the
 // ticks between run then, and its card is pushed as it last was on the others:
 // at a dozen pixels a stride four frames long is under a pixel. The card rung's
@@ -458,8 +457,8 @@ export class Wildlife {
           live: null, lure: null, detour: 0, lookedT: -Infinity,
           // What a live body faces and follows -- the lure, her head, or a peer's anchor (`mark`) -- and how near it stops.
           goal: null, near: 0, mark: { x: 0, z: 0 },
-          // The ladder rung it is on, CARD_RUNGS being past the last rung and so neither drawn nor simulated.
-          lod: CARD_RUNGS, puppet: null,
+          // The ladder rung it is on, RUNG_NONE being past the last rung and so neither drawn nor simulated.
+          lod: RUNG_NONE, puppet: null,
           // Whether the card is the thing this animal should be drawing, and how
           // far through the dissolve into or out of that it is (1 is settled).
           cardWant: false, cardP: 1,
@@ -627,7 +626,7 @@ export class Wildlife {
           // The one home object its plans are from, whether the plan came before or after it woke: a chapter's first phrase is from it by identity.
           home: { x, z, heading },
           // Where the mesh gives way to the card, where the card gives way to nothing, and where the placement stops being worth remembering.
-          cull: cullRange(lodSize), card: cullRange(lodSize, CARD_RUNGS), forget: forgetRange(lodSize, CARD_RUNGS),
+          cull: lodReach(lodSize, 2), card: cullRange(lodSize, CARD_RUNGS), forget: forgetRange(lodSize, CARD_RUNGS),
           // Struck by a dragon: not woken until the world time its chapter turns.
           lodSize, slot: null, deadUntil: 0,
         })
@@ -683,7 +682,7 @@ export class Wildlife {
     c.nx = s.nx; c.ny = s.ny; c.nz = s.nz
     c.size = s.size
     c.k = s.size / s.sp.asset.span
-    c.lod = CARD_RUNGS
+    c.lod = RUNG_NONE
     c.puppet = null
     c.cardWant = false
     c.cardP = 1
@@ -745,13 +744,13 @@ export class Wildlife {
     const alive = {}
     const puppets = {}
     // Drawn animals and the triangles they cost, split by MESH rung, so which rung a creature is on is a number to read and not a thing to squint at. The card rung has no tier and is counted on its own.
-    const lod = Array.from({ length: LOD_RUNGS }, () => ({ n: 0, tris: 0 }))
+    const lod = Array.from({ length: RUNG_CARD }, () => ({ n: 0, tris: 0 }))
     const cards = this.carded.size + this.fadingCards.length
     for (const sp of this.species) {
       alive[sp.key] = MAX - sp.free.length
       puppets[sp.key] = sp.puppets.length - sp.freePuppets.length
       for (const c of sp.slots) {
-        if (c.spawn === null || c.lod >= LOD_RUNGS) continue
+        if (c.spawn === null || c.lod >= RUNG_CARD) continue
         lod[c.lod].n++
         lod[c.lod].tris += sp.asset.tiers[c.lod].index.count / 3
       }
@@ -769,7 +768,7 @@ export class Wildlife {
   bodies(into) {
     if (!this.batch.visible) return into
     for (const sp of this.species) {
-      for (const c of sp.slots) if (c.spawn !== null && c.lod < CARD_RUNGS) into.push(c)
+      for (const c of sp.slots) if (c.spawn !== null && c.lod < RUNG_NONE) into.push(c)
     }
     return into
   }
@@ -846,7 +845,7 @@ export class Wildlife {
     c.key = s.key
     c.size = s.size
     c.k = s.size / s.sp.asset.span
-    c.lod = CARD_RUNGS
+    c.lod = RUNG_NONE
     c.puppet = null
     c.cardWant = false
     c.cardP = 1
@@ -892,18 +891,18 @@ export class Wildlife {
    */
   carry(c, matrix, dist, dt, lain = false, shown = true) {
     if (c.spawn !== null || c.act !== 'dead') throw new Error('Wildlife.carry: that animal was not seized')
-    const tier = critterTier(c.lodSize, dist, c.lod, LOD_RUNGS)
+    const tier = meshCardRung(c.lodSize, dist, c.lod, RUNG_CARD)
     c.lod = tier
     matrix.decompose(_pos, _quat, _scl)
     c.x = _pos.x; c.y = _pos.y; c.z = _pos.z
     const { width, height } = c.sp.asset
-    this._wantCard(c, tier === LOD_RUNGS && shown)
+    this._wantCard(c, tier === RUNG_CARD && shown)
     if (c.cardP < 1) c.cardP = stepLodFade(c.cardP, dt)
     if (c.cardWant || c.cardP < 1) {
       // Upright on the nest spot, or its feet GRIP of its height under the talons, where the mesh's would be.
       this._cardAt(c, lain ? c.cardMat.copy(matrix) : c.cardMat.multiplyMatrices(matrix, _hang.makeTranslation(0, -GRIP * height, 0)))
     }
-    if (tier >= LOD_RUNGS) {
+    if (tier >= RUNG_CARD) {
       if (!c.puppet) return
       c.puppet.show(-1)
       c.puppet.step(dt)
@@ -947,7 +946,7 @@ export class Wildlife {
     c.cardWant = false
     c.cardP = 1
     c.act = 'stand'
-    c.lod = CARD_RUNGS
+    c.lod = RUNG_NONE
     c.sp.free.push(c)
   }
 
@@ -1848,12 +1847,12 @@ export class Wildlife {
         if (!live && d2 > s.card * s.card) continue
         const dist = Math.sqrt(d2)
         // One rule decides all three: the rung it is drawn at, whether that rung is the card, and whether it is alive at all.
-        const tier = critterTier(s.lodSize, dist, live ? live.lod : CARD_RUNGS, CARD_RUNGS)
+        const tier = meshCardRung(s.lodSize, dist, live ? live.lod : RUNG_NONE)
 
-        if (tier === CARD_RUNGS) {
+        if (tier === RUNG_NONE) {
           if (!live) continue
           // Past the last rung an animal is not stepped: what is left is its body finishing the dissolve out, and then the wait to see whether she comes back before its slot is worth pooling. The score knows where it is meanwhile.
-          live.lod = CARD_RUNGS
+          live.lod = RUNG_NONE
           this._wantCard(live, false)
           if (live.cardP < 1) {
             live.cardP = stepLodFade(live.cardP, dt)
@@ -1878,7 +1877,7 @@ export class Wildlife {
         if (!c) continue
         c.lod = tier
         // A card animal with no puppet left dissolving against it is stepped every CARD_EVERY frames (see the constant); with one, every frame, for the fade; and on its first frame after a placement, for the ground.
-        if (tier === LOD_RUNGS && !c.puppet && !Number.isNaN(c.px) && (this.frame + c.id) % CARD_EVERY !== 0) {
+        if (tier === RUNG_CARD && !c.puppet && !Number.isNaN(c.px) && (this.frame + c.id) % CARD_EVERY !== 0) {
           if (c.cardWant || c.cardP < 1) this._cardAt(c, c.cardMat)
           continue
         }
@@ -1908,10 +1907,10 @@ export class Wildlife {
 
         // The card rung: one quad in the card pool, and whatever
         // puppet it still has finishing its dissolve out against it.
-        this._wantCard(c, tier === LOD_RUNGS)
+        this._wantCard(c, tier === RUNG_CARD)
         if (c.cardP < 1) c.cardP = stepLodFade(c.cardP, dt)
         if (c.cardWant || c.cardP < 1) this._drawCard(c)
-        if (tier === LOD_RUNGS) {
+        if (tier === RUNG_CARD) {
           if (!c.puppet) continue
           c.puppet.show(-1)
           c.puppet.step(dt)

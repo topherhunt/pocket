@@ -38,7 +38,6 @@ const FULL_GROUPS = [
       { name: 'fireflies', off: ['fireflies'] },
       { name: 'wildlife', off: ['wildlife'] },
       { name: 'snowmen+leafkin', off: ['snowmen', 'leafkin'] },
-      { name: 'dragons', off: ['dragons'] },
     ],
   },
   {

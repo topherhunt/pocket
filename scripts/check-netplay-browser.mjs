@@ -110,7 +110,6 @@ try {
     { name: 'wildlife', focus: 'wildlife', probes: [[spot.x + 60, spot.z + 60], [spot.x - 80, spot.z + 40], [spot.x + 120, spot.z - 90]] },
     { name: 'wild striders', focus: 'wildStriders', probes: [[spot.x - 110, spot.z - 7], [spot.x + 30, spot.z + 170]] },
     { name: 'wild roster', focus: 'wildCreatures', probes: [[0, 0], [-500, 200], [400, -300]] },
-    { name: 'dragons', focus: 'dragons', probes: [[-804, -191], [-1824, -928], [-1700, -800]] },
     { name: 'snowmen', focus: 'snowmen', probes: [[-1824, -928], [-1500, -600], [-2000, -1200]] },
   ]
   for (const sc of scenarios.filter((x) => x.name.includes(ONLY))) {

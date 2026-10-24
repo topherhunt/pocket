@@ -30,4 +30,4 @@ Trust-languages (event log), combat-taming (eggs, apex taming, a creature leavin
 
 - **The keystone.** Whether one of the six apexes is bound into the keystone at the ending (`ending.md` has the alternatives).
 - **The hermit.** The peoples brief lists him among Rememberer NPC types; `shipmate.md` makes him a human who lived among them. Peoples hasn't been told.
-- **Bible additions for Topher:** the Fold can change a person within one lifetime (his Unlit boy, the hermit's violet eyes), and a seed-well in the Vault's door so seeds can be carried there before it opens (`ending.md`).
+- **Bible additions for Topher:** the Fold can change a person within one lifetime (his Unlit boy, the hermit's violet eyes), and the questline turn: the wise promise that opening the Vault heals everything, and its hall reveals that healing the zones is the real work, ending on the last clean zone (`ending.md`).

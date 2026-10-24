@@ -242,13 +242,14 @@ function hermit(args, rng, d) {
   return room
 }
 
-// The Vault's hall (design/pocket/systems/corruption.md, Vault): a cold, wide hall of black stone, an apex's rune pillar to a side wall each, the keystone on its ledge at the back over a glyph disc. No one lives here.
+// The Vault's hall (design/pocket/systems/corruption.md, Vault): a cold, wide hall of black stone, an apex's rune pillar to a side wall each, the keystone on its ledge at the back over a glyph disc, and the seed well before the door. No one lives here.
 function vault(args, rng, d) {
   const hx = 5, hz = 7, wallH = 5.2, rise = 1.6
   const room = new Room(args, { round: 0, rects: [rect(-hx, hx, -hz, hz)] }, (x) => wallH + rise * Math.max(0, 1 - (x / hx) ** 2), { z: hz, w: d.w, h: d.h }, wallH)
   room.span = { hx, hz, rise }
   room.item({ kind: 'glyph-disc', x: 0, z: -2.2, r: 1.9 })
   room.item({ kind: 'ledge', x: 0, z: -hz + 1.2, hx: 1.3, hz: 0.9 }, [1.3, 0.9, 0.45])
+  room.item({ kind: 'seed-well', x: 0, z: 2.9, r: 1.1 }, [1.1, 1.1, 0.8])
   room.item({ kind: 'tablets', x: -hx + 0.7, z: -hz + 0.9, n: 7 }, [0.4, 0.3, 0.3])
   for (const sx of [-1, 1]) for (const z of [-4.2, 0, 4.2]) room.item({ kind: 'rune-pillar', x: sx * 3.6, z, h: 4.4 }, [0.3, 0.3, 4.4])
   for (const x of [-1.6, 1.6]) { room.item({ kind: 'stool', x, z: 1.2, r: 0.25, h: 0.44 }, [0.25, 0.25, 0.44]); room.seat(x, 1.2, 0.44, 0, -2.2 - 1.2) }

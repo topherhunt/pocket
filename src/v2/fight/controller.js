@@ -1,6 +1,7 @@
 // A fight in the running game (design/pocket/systems/combat.md, Where a fight happens) and her creatures between fights: stages the bodies, plays the clips for what combat.js resolved, feeds the kneel and the chase, carries the wrist panel, and walks the party beside her. Rules are src/pocket's and ./session.js; bodies are the wild-creature renderer's actors.
 import THREE from '../../three-instance.js'
 import { KNEEL, stage } from '../../pocket/field.js'
+import { levelScale } from '../../pocket/stats.js'
 import { DRAW_M, INVITE_M, PER_SIDE, REARM_M, invited } from '../../pocket/netplay.js'
 import { hash32 } from '../../sim/score.js'
 import { FightNet } from './net.js'
@@ -319,7 +320,7 @@ export class FightController {
     if (s.shared !== null) this.#lose(wc, s.shared.sf.scene().gone)
     if (wildIds.length > 0 && s.mode !== 'chase') {
       const wild = wildIds.map((id) => ({ id, x: this.#wildPos(wc, id).x, z: this.#wildPos(wc, id).z }))
-      const at = stage(s.shared === null ? { x: _pos.x, z: _pos.z } : s.shared.sf.at, wild, line.map((c) => c.id), { aside: s.mode === 'kneel' })
+      const at = stage(s.shared === null ? { x: _pos.x, z: _pos.z } : s.shared.sf.at, wild, line.map((c) => c.id), { aside: s.mode === 'kneel', sizes: this.#sizes(wc, wild, line) })
       for (const w of wild) {
         const p = at.get(w.id)
         if (wc.world.byId.has(w.id)) {
@@ -342,6 +343,13 @@ export class FightController {
     for (const id of [...wc.actors.keys()]) if (!line.some((c) => c.id === id) && !this.fainted.has(id)) wc.dropActor(id)
   }
 
+  /** Drawn metres for `stage`: the `wild` bodies the world holds (0 for one it does not draw), and `mine`, her fight creatures, at their level's size. */
+  #sizes(wc, wild, mine) {
+    const m = new Map(wild.map((w) => [w.id, wc.world.byId.has(w.id) || wc.pseudo.has(w.id) ? wc.sizeOf(w.id) : 0]))
+    for (const c of mine) m.set(c.id, wc.bodies[c.form.toLowerCase()].sizeM * levelScale(c.level))
+    return m
+  }
+
   // A creature the fight has lost must not walk in alive when its cell streams in late.
   #lose(wc, ids) {
     for (const id of ids) if (wc.world.byId.has(id) && wc.world.byId.get(id).mode !== 'gone') wc.world.remove([id], { faint: false })
@@ -357,7 +365,7 @@ export class FightController {
         const { standing: wild, gone, players: others } = sf.scene()
         this.#lose(wc, gone)
         if (wild.length === 0) continue
-        const at = stage(sf.at, wild, others.map((c) => c.id))
+        const at = stage(sf.at, wild, others.map((c) => c.id), { sizes: this.#sizes(wc, wild, others) })
         for (const w of wild) {
           if (!wc.world.byId.has(w.id)) continue
           if (wc.world.byId.get(w.id).mode !== 'engaged') wc.world.freeze([w.id])
@@ -396,7 +404,7 @@ export class FightController {
   }
 
   #walkActor(wc, c, to, dt, now) {
-    const a = wc.actor(c.id, c.form)
+    const a = wc.actor(c.id, c.form, c.level)
     if (this.fainted.has(c.id)) return
     if (c.gone) { this.fainted.add(c.id); wc.animActor(c.id, 'faint', now); return }
     const dx = to.x - a.x, dz = to.z - a.z, d = Math.hypot(dx, dz)
@@ -420,7 +428,7 @@ export class FightController {
     for (const id of [...wc.actors.keys()]) if (!walking.some((c) => c.id === id) && !sharedPid(id)) wc.dropActor(id)
     walking.forEach((c, i) => {
       const fresh = !wc.actors.has(c.id)
-      const a = wc.actor(c.id, c.form)
+      const a = wc.actor(c.id, c.form, c.level)
       if (fresh) { a.x = _pos.x + 1.5 + i; a.z = _pos.z + 1.5; a.born = now }
       const leash = FOLLOW.far + (FOLLOW.near - FOLLOW.far) * (c.respect / 100) + i * FOLLOW.step
       const dx = _pos.x - a.x, dz = _pos.z - a.z, d = Math.hypot(dx, dz)

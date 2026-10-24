@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // The roster ship step: every rigged wild creature in tools/creatures/work/<id>/
 // rigged.glb becomes four shared runtime files in public/creatures/roster/ that
-// src/v2/render/wild-creatures.js draws from ONE BatchedMesh:
+// src/v2/render/wild-creatures.js draws, one InstancedMesh per species:
 //
 //   roster.json  per-form manifest (size, LOD blocks, clip table, atlas slot)
 //   geo.bin      quantised geometry, two LODs per form, atlas UVs baked in

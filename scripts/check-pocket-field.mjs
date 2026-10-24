@@ -25,6 +25,10 @@ const at = stage({ x: 0, z: 12 }, [lead, { id: 'w1', x: 2, z: -1 }], ['m0', 'm1'
 const mid = { x: (at.get('m0').x + at.get('m1').x) / 2, z: (at.get('m0').z + at.get('m1').z) / 2 }
 check(Math.abs(dist(mid, lead) - STAGE.gapM) < 1e-9 && Math.abs(dist(at.get('m0'), at.get('m1')) - STAGE.spreadM) < 1e-9, 'your creatures line up between you and the lead', `${dist(mid, lead).toFixed(2)} m out`)
 check(Math.abs(dist(at.get('you'), lead) - STAGE.gapM - STAGE.behindM) < 1e-9 && at.get('w1').x === 2, 'you stand behind them; the wild stay where they met')
+const sized = stage({ x: 0, z: 60 }, [lead], ['m0', 'm1'], { sizes: new Map([['w0', 50], ['m0', 4], ['m1', 4]]) })
+check(dist(sized.get('m0'), lead) >= 25 + 2 + 1.5 - 1e-9 && dist(sized.get('m0'), sized.get('m1')) >= 3.2 - 1e-9, 'a 50 m foe is faced from past its half-length, and big creatures of yours stand apart')
+const small = stage({ x: 0, z: 12 }, [lead], ['m0', 'm1'], { sizes: new Map([['w0', 1.8], ['m0', 1], ['m1', 1]]) })
+check(Math.abs(dist(small.get('m0'), lead) - STAGE.gapM) < 0.2 && Math.abs(dist(small.get('m0'), small.get('m1')) - STAGE.spreadM) < 1e-9, 'small bodies keep the usual stage')
 const aside = stage({ x: 0, z: 12 }, [lead], ['m0'], { aside: true })
 check(Math.abs(aside.get('m0').x) >= STAGE.asideM - 1e-9, 'taming, your creature steps off the line')
 

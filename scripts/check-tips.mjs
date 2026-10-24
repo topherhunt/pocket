@@ -145,7 +145,7 @@ const leafSays = leafChat.say('tip:leafkin')
 check(tipsOf('leafkin', { kind: 'leafkin' }).some((t) => t.lk === leafSays.text), 'a leafkin gives its tip in pidgin', leafSays.text)
 
 // --- the place speakers ---
-const settlements = Object.entries({ leafkin: 'forest', windsworn: 'canyon', mirefolk: 'swamp', bonewardens: 'snow' }).map(([people, biome], i) => ({ id: `${people}:${i * 400},${i * -300}`, people, biome, x: i * 400 + 3000, z: i * -300 - 2000 }))
+const settlements = Object.entries({ leafkin: 'forest', windsworn: 'canyon', mirefolk: 'swamp', bonewardens: 'snow' }).map(([people, biome], i) => ({ id: `${people}:${i * 400},${i * -300}`, name: `Home of ${people}`, people, biome, x: i * 400 + 3000, z: i * -300 - 2000 }))
 const biomes = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 const opening = { x: -320, z: 1367, nx: 1, nz: 0 }
 let game = {}

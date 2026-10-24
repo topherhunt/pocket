@@ -7,7 +7,7 @@ import { chases, escaped } from './encounter.js'
 import { tameChance } from './respect.js'
 
 // Placeholders until the headset says otherwise.
-export const STAGE = { gapM: 5, spreadM: 1.6, behindM: 2.5, asideM: 3 }
+export const STAGE = { gapM: 5, spreadM: 1.6, behindM: 2.5, asideM: 3, clearM: 1.5 }
 export const KNEEL = { dropM: 0.45, reachM: 1.5 } // head this far below standing, this close to the foe
 export const CHASE = { reachM: 1.2, everyS: 1.5 }
 
@@ -16,23 +16,27 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 /**
  * Where each body stands for the face-off: the wild ones where they met, yours in a line `gapM` from the lead towards
  * you, you `behindM` behind them. With `aside`, yours step off the line (Tame). Returns Map id -> { x, z, face }, with
- * 'you' for the player; `face` is the heading in radians, atan2(dx, dz).
+ * 'you' for the player; `face` is the heading in radians, atan2(dx, dz). `sizes` (id -> drawn metres, every wild and mine id) widens the stage for big bodies: the gap
+ * is at least half the lead plus half the biggest of yours plus `clearM`, and yours stand at least 0.8 of that biggest apart.
  */
-export function stage(you, wild, mine, { aside = false } = {}) {
+export function stage(you, wild, mine, { aside = false, sizes = null } = {}) {
   const lead = wild[0]
   const d = dist(you, lead)
   if (d < 1e-6) throw new Error('stage: you are standing on the lead')
   const ux = (you.x - lead.x) / d, uz = (you.z - lead.z) / d // lead -> you
   const px = -uz, pz = ux
-  const cx = lead.x + ux * STAGE.gapM, cz = lead.z + uz * STAGE.gapM
+  const big = sizes === null ? 0 : Math.max(0, ...mine.map((id) => sizes.get(id)))
+  const gap = sizes === null ? STAGE.gapM : Math.max(STAGE.gapM, sizes.get(lead.id) / 2 + big / 2 + STAGE.clearM)
+  const spread = Math.max(STAGE.spreadM, 0.8 * big)
+  const cx = lead.x + ux * gap, cz = lead.z + uz * gap
   const toLead = Math.atan2(-ux, -uz)
   const at = new Map()
   for (const w of wild) at.set(w.id, { x: w.x, z: w.z, face: Math.atan2(cx - w.x, cz - w.z) })
   mine.forEach((id, i) => {
-    const off = (i - (mine.length - 1) / 2) * STAGE.spreadM + (aside ? Math.sign(i - (mine.length - 1) / 2 || 1) * STAGE.asideM : 0)
+    const off = (i - (mine.length - 1) / 2) * spread + (aside ? Math.sign(i - (mine.length - 1) / 2 || 1) * STAGE.asideM : 0)
     at.set(id, { x: cx + px * off, z: cz + pz * off, face: toLead })
   })
-  at.set('you', { x: cx + ux * STAGE.behindM, z: cz + uz * STAGE.behindM, face: toLead })
+  at.set('you', { x: cx + ux * (STAGE.behindM + big / 2), z: cz + uz * (STAGE.behindM + big / 2), face: toLead })
   return at
 }
 

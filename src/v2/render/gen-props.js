@@ -191,7 +191,7 @@ export function addGlow(material, points) {
  * seam is not a step in brightness. A `billboard` card is one quad spun about
  * the instance's Y to face her in the vertex shader (two triangles; flat in a
  * headset, which past the parallax range it always is); `billboard: 'mixed'`
- * spins only the vertices whose `aSpin` is 1 (critters.js setSpunTopCard).
+ * spins only the vertices whose `aSpin` is 1.
  * A `foliage` mesh is a cutout of one-cell-thick leaves (the carrots' greens):
  * double-sided, alpha-tested, and lit by the normal the geometry authored on
  * BOTH faces -- the same undo of three's double-sided flip that
