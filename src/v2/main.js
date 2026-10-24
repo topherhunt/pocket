@@ -109,6 +109,7 @@ import { LabyrinthPatrol, regionQuery } from './labyrinth-patrol.js'
 import { WildCreatures, loadRoster, rustleBuffer } from './render/wild-creatures.js'
 import { SenseHint } from './render/wild-hint.js'
 import { WildWorld, timeOf } from '../pocket/wild-world.js'
+import { wildNetLayer } from './wild-net.js'
 import { SCENARIOS, docOf, elapsedOf, placeOf } from './debug/scenarios.js'
 import { WaterIndex, siteQuery, cellGroup, groupsNear, SPAWN as SPAWN_RULES } from '../pocket/spawn.js'
 import { rosterOf } from '../pocket/trainers.js'
@@ -6228,6 +6229,7 @@ async function buildRoom(room, at) {
         }
         if (ambience && c) sound.play('wildRustle', { bus: 'near', gain: 0.5 * (1 - s.dist / 40) ** 2, at: { x: c.x, y: c.y, z: c.z }, distance: s.dist })
       })
+      creatureNet.add(wildNetLayer(wildCreatures.world), ['wc'])
       window.v2wildCreatures = wildCreatures
       console.log(`[v2] wild creatures ready: ${Object.keys(assets.roster.forms).length} forms`)
     })

@@ -1,794 +1,293 @@
 {
-  "id": "sandfry",
-  "plan": "quadruped",
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        -0.22,
-        0.45,
-        0
-      ]
-    },
-    {
-      "name": "Back",
-      "parent": "Hips",
-      "at": [
-        -0.05,
-        0.5,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Back",
-      "at": [
-        0.18,
-        0.5,
-        0
-      ]
-    },
-    {
-      "name": "Neck",
-      "parent": "Chest",
-      "at": [
-        0.3,
-        0.55,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Neck",
-      "at": [
-        0.38,
-        0.6,
-        0
-      ],
-      "tip": [
-        0.45,
-        0.6,
-        0
-      ]
-    },
-    {
-      "name": "FrontUpper.L",
-      "parent": "Chest",
-      "at": [
-        0.15,
-        0.22,
-        -0.2
-      ]
-    },
-    {
-      "name": "FrontKnee.L",
-      "parent": "FrontUpper.L",
-      "at": [
-        0.2,
-        0.09,
-        -0.25
-      ]
-    },
-    {
-      "name": "FrontFoot.L",
-      "parent": "FrontKnee.L",
-      "at": [
-        0.29,
-        0.02,
-        -0.27
-      ],
-      "tip": [
-        0.33,
-        0,
-        -0.28
-      ]
-    },
-    {
-      "name": "FrontUpper.R",
-      "parent": "Chest",
-      "at": [
-        0.15,
-        0.22,
-        0.2
-      ]
-    },
-    {
-      "name": "FrontKnee.R",
-      "parent": "FrontUpper.R",
-      "at": [
-        0.22,
-        0.09,
-        0.2
-      ]
-    },
-    {
-      "name": "FrontFoot.R",
-      "parent": "FrontKnee.R",
-      "at": [
-        0.3,
-        0.02,
-        0.17
-      ],
-      "tip": [
-        0.34,
-        0,
-        0.16
-      ]
-    },
-    {
-      "name": "HindUpper.L",
-      "parent": "Hips",
-      "at": [
-        -0.2,
-        0.22,
-        -0.2
-      ]
-    },
-    {
-      "name": "HindKnee.L",
-      "parent": "HindUpper.L",
-      "at": [
-        -0.17,
-        0.1,
-        -0.28
-      ]
-    },
-    {
-      "name": "HindFoot.L",
-      "parent": "HindKnee.L",
-      "at": [
-        -0.12,
-        0.02,
-        -0.33
-      ],
-      "tip": [
-        -0.09,
-        0,
-        -0.35
-      ]
-    },
-    {
-      "name": "HindUpper.R",
-      "parent": "Hips",
-      "at": [
-        -0.2,
-        0.22,
-        0.2
-      ]
-    },
-    {
-      "name": "HindKnee.R",
-      "parent": "HindUpper.R",
-      "at": [
-        -0.17,
-        0.1,
-        0.25
-      ]
-    },
-    {
-      "name": "HindFoot.R",
-      "parent": "HindKnee.R",
-      "at": [
-        -0.14,
-        0.02,
-        0.28
-      ],
-      "tip": [
-        -0.11,
-        0,
-        0.3
-      ]
-    }
-  ],
-  "clips": [
-    "idle",
-    "walk",
-    "alert",
-    "dig",
-    "eat-down",
-    "eat-loop",
-    "eat-up",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 91,
-    "shift": [
-      -0.0002,
-      0.4269,
-      0.0035
-    ]
-  },
-  "spine": [
-    "Hips",
-    "Back",
-    "Chest"
-  ],
-  "head": [
-    "Neck",
-    "Head"
-  ],
-  "tail": [],
-  "legs": [
-    {
-      "id": "frontLeft",
-      "chain": [
-        "FrontUpper.L",
-        "FrontKnee.L",
-        "FrontFoot.L"
-      ],
-      "mirror": "frontRight"
-    },
-    {
-      "id": "frontRight",
-      "chain": [
-        "FrontUpper.R",
-        "FrontKnee.R",
-        "FrontFoot.R"
-      ]
-    },
-    {
-      "id": "hindLeft",
-      "chain": [
-        "HindUpper.L",
-        "HindKnee.L",
-        "HindFoot.L"
-      ],
-      "mirror": "hindRight"
-    },
-    {
-      "id": "hindRight",
-      "chain": [
-        "HindUpper.R",
-        "HindKnee.R",
-        "HindFoot.R"
-      ]
-    }
-  ],
-  "clipTweaks": {
-    "attack": {
-      "scale": {
-        "root": 0.7
-      }
-    },
-    "walk": {
-      "stride": 0.25,
-      "crouch": 0.08
-    },
-    "eat-down": {
-      "scale": {
-        "root": 0.4,
-        "spine": 0.6,
-        "head": 1.3
-      },
-      "limits": {
-        "fold": 2.9,
-        "hipLimit": 1.6
-      }
-    },
-    "eat-loop": {
-      "scale": {
-        "root": 0.4,
-        "spine": 0.6,
-        "head": 1.3
-      },
-      "limits": {
-        "fold": 2.9,
-        "hipLimit": 1.6
-      }
-    },
-    "eat-up": {
-      "scale": {
-        "root": 0.4,
-        "spine": 0.6,
-        "head": 1.3
-      },
-      "limits": {
-        "fold": 2.9,
-        "hipLimit": 1.6
-      }
-    }
-  },
-  "extraClips": {
-    "dig": {
-      "kind": "pose",
-      "note": "Scratching a hole at sandfry scale: the library dig with every root offset halved for its short legs, so the forepaws rake at ground level. The hind feet stay where they stand; drawing the splayed left one inward strands it.",
-      "samples": 48,
-      "unweighted": [
-        "frontLeft",
-        "frontRight"
-      ],
-      "limits": {
-        "fold": 2.4
-      },
-      "keys": [
-        {
-          "t": 0,
-          "pose": {
-            "root": {
-              "lift": -0.035,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.46
-            },
-            "head": {
-              "pitch": 0.78
-            },
-            "tail": {
-              "pitch": 0.62
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": 0.18,
-                "lift": 0.13
-              },
-              "frontRight": {
-                "fore": -0.14,
-                "lift": 0
-              }
-            }
-          }
-        },
-        {
-          "t": 0.1,
-          "pose": {
-            "root": {
-              "lift": -0.07,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.48
-            },
-            "head": {
-              "pitch": 0.82
-            },
-            "tail": {
-              "pitch": 0.66
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": 0.18,
-                "lift": 0
-              },
-              "frontRight": {
-                "fore": -0.09,
-                "lift": 0.11
-              }
-            }
-          }
-        },
-        {
-          "t": 0.2,
-          "pose": {
-            "root": {
-              "lift": -0.035,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.46
-            },
-            "head": {
-              "pitch": 0.78
-            },
-            "tail": {
-              "pitch": 0.62
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": -0.14,
-                "lift": 0
-              },
-              "frontRight": {
-                "fore": 0.18,
-                "lift": 0.13
-              }
-            }
-          }
-        },
-        {
-          "t": 0.3,
-          "pose": {
-            "root": {
-              "lift": -0.07,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.48
-            },
-            "head": {
-              "pitch": 0.82
-            },
-            "tail": {
-              "pitch": 0.66
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": -0.09,
-                "lift": 0.11
-              },
-              "frontRight": {
-                "fore": 0.18,
-                "lift": 0
-              }
-            }
-          }
-        },
-        {
-          "t": 0.4,
-          "pose": {
-            "root": {
-              "lift": -0.035,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.46
-            },
-            "head": {
-              "pitch": 0.78
-            },
-            "tail": {
-              "pitch": 0.62
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": 0.18,
-                "lift": 0.13
-              },
-              "frontRight": {
-                "fore": -0.14,
-                "lift": 0
-              }
-            }
-          }
-        },
-        {
-          "t": 0.5,
-          "pose": {
-            "root": {
-              "lift": -0.07,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.48
-            },
-            "head": {
-              "pitch": 0.82
-            },
-            "tail": {
-              "pitch": 0.66
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": 0.18,
-                "lift": 0
-              },
-              "frontRight": {
-                "fore": -0.09,
-                "lift": 0.11
-              }
-            }
-          }
-        },
-        {
-          "t": 0.6,
-          "pose": {
-            "root": {
-              "lift": -0.035,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.46
-            },
-            "head": {
-              "pitch": 0.78
-            },
-            "tail": {
-              "pitch": 0.62
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": -0.14,
-                "lift": 0
-              },
-              "frontRight": {
-                "fore": 0.18,
-                "lift": 0.13
-              }
-            }
-          }
-        },
-        {
-          "t": 0.7,
-          "pose": {
-            "root": {
-              "lift": -0.07,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.48
-            },
-            "head": {
-              "pitch": 0.82
-            },
-            "tail": {
-              "pitch": 0.66
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": -0.09,
-                "lift": 0.11
-              },
-              "frontRight": {
-                "fore": 0.18,
-                "lift": 0
-              }
-            }
-          }
-        },
-        {
-          "t": 0.8,
-          "pose": {
-            "root": {
-              "lift": -0.035,
-              "fore": -0.015
-            },
-            "spine": {
-              "pitch": 0.46
-            },
-            "head": {
-              "pitch": 0.78
-            },
-            "tail": {
-              "pitch": 0.62
-            },
-            "legs": {
-              "frontLeft": {
-                "fore": 0.18,
-                "lift": 0.13
-              },
-              "frontRight": {
-                "fore": -0.14,
-                "lift": 0
-              }
-            }
-          }
-        }
-      ]
-    },
-    "sleep-in": {
-      "kind": "pose",
-      "loops": false,
-      "chainsTo": "sleep-idle",
-      "note": "Sandfry lies with its round belly on the sand: the library fold with every root lift halved for its short legs, so the belly clears the ground. One way into sleep-idle; played backwards to get up.",
-      "samples": 29,
-      "limits": {
-        "hipLimit": 1.6,
-        "fold": 2.9,
-        "give": false
-      },
-      "keys": [
-        {
-          "t": 0,
-          "pose": {
-            "tail": {
-              "pitch": 0.9
-            }
-          }
-        },
-        {
-          "t": 0.8,
-          "pose": {
-            "root": {
-              "lift": -0.08,
-              "pitch": 0.15
-            },
-            "head": {
-              "pitch": 0.25
-            },
-            "tail": {
-              "pitch": 1.1
-            },
-            "legs": {
-              "frontLeft": {
-                "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
-              },
-              "frontRight": {
-                "under": 1,
-                "fore": -0.1,
-                "lift": 0.05
-              },
-              "hindLeft": {
-                "fore": 0.08,
-                "lift": 0.02,
-                "ground": 0.3
-              },
-              "hindRight": {
-                "fore": 0.08,
-                "lift": 0.02,
-                "ground": 0.3
-              }
-            }
-          }
-        },
-        {
-          "t": 1.8,
-          "pose": {
-            "root": {
-              "lift": -0.24
-            },
-            "spine": {
-              "pitch": 0.05
-            },
-            "head": {
-              "pitch": 0.2
-            },
-            "tail": {
-              "pitch": 1.5,
-              "yaw": 0.7
-            },
-            "legs": {
-              "frontLeft": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "frontRight": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "hindLeft": {
-                "fore": 0.15,
-                "lat": 0.12,
-                "ground": 1
-              },
-              "hindRight": {
-                "fore": 0.15,
-                "lat": -0.12,
-                "ground": 1
-              }
-            }
-          }
-        }
-      ]
-    },
-    "sleep-idle": {
-      "kind": "pose",
-      "note": "Asleep at sleep-in's last pose, breathing slowly; tuned with it so the two cut together.",
-      "samples": 36,
-      "limits": {
-        "hipLimit": 1.6,
-        "fold": 2.9,
-        "give": false
-      },
-      "keys": [
-        {
-          "t": 0,
-          "pose": {
-            "root": {
-              "lift": -0.24
-            },
-            "spine": {
-              "pitch": 0.05
-            },
-            "head": {
-              "pitch": 0.2
-            },
-            "tail": {
-              "pitch": 1.5,
-              "yaw": 0.7
-            },
-            "legs": {
-              "frontLeft": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "frontRight": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "hindLeft": {
-                "fore": 0.15,
-                "lat": 0.12,
-                "ground": 1
-              },
-              "hindRight": {
-                "fore": 0.15,
-                "lat": -0.12,
-                "ground": 1
-              }
-            }
-          }
-        },
-        {
-          "t": 1.8,
-          "pose": {
-            "root": {
-              "lift": -0.232
-            },
-            "spine": {
-              "pitch": 0.02
-            },
-            "head": {
-              "pitch": 0.2
-            },
-            "tail": {
-              "pitch": 1.5,
-              "yaw": 0.7
-            },
-            "legs": {
-              "frontLeft": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "frontRight": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "hindLeft": {
-                "fore": 0.15,
-                "lat": 0.12,
-                "ground": 1
-              },
-              "hindRight": {
-                "fore": 0.15,
-                "lat": -0.12,
-                "ground": 1
-              }
-            }
-          }
-        },
-        {
-          "t": 3.6,
-          "pose": {
-            "root": {
-              "lift": -0.24
-            },
-            "spine": {
-              "pitch": 0.05
-            },
-            "head": {
-              "pitch": 0.2
-            },
-            "tail": {
-              "pitch": 1.5,
-              "yaw": 0.7
-            },
-            "legs": {
-              "frontLeft": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "frontRight": {
-                "under": 1,
-                "fore": -0.18,
-                "lift": 0.01
-              },
-              "hindLeft": {
-                "fore": 0.15,
-                "lat": 0.12,
-                "ground": 1
-              },
-              "hindRight": {
-                "fore": 0.15,
-                "lat": -0.12,
-                "ground": 1
-              }
-            }
-          }
-        }
-      ]
-    }
+ "id": "sandfry",
+ "plan": "insect",
+ "frame": {
+  "yaw": 270,
+  "shift": [
+   -0.0007,
+   0.2158,
+   -0.0016
+  ]
+ },
+ "clips": [
+  "idle",
+  "walk",
+  "eat",
+  "quadruped/alert",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "clipTweaks": {
+  "walk": {
+   "stride": 0.08,
+   "crouch": 0.05
   }
+ },
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    -0.4,
+    0.25,
+    0
+   ]
+  },
+  {
+   "name": "Back",
+   "parent": "Hips",
+   "at": [
+    -0.05,
+    0.27,
+    0
+   ]
+  },
+  {
+   "name": "Chest",
+   "parent": "Back",
+   "at": [
+    0.2,
+    0.27,
+    0
+   ]
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "at": [
+    0.29,
+    0.28,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "at": [
+    0.4,
+    0.26,
+    0
+   ],
+   "tip": [
+    0.5,
+    0.22,
+    0
+   ]
+  },
+  {
+   "name": "L1Upper.L",
+   "parent": "Chest",
+   "at": [
+    0.32,
+    0.3,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L1Knee.L",
+   "parent": "L1Upper.L",
+   "at": [
+    0.35,
+    0.17,
+    -0.18
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L1Foot.L",
+   "parent": "L1Knee.L",
+   "at": [
+    0.37,
+    0.04,
+    -0.2
+   ],
+   "tip": [
+    0.41,
+    0,
+    -0.2
+   ],
+   "mirror": true
+  },
+  {
+   "name": "X1Upper.L",
+   "parent": "Chest",
+   "at": [
+    0.14,
+    0.3,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "X1Knee.L",
+   "parent": "X1Upper.L",
+   "at": [
+    0.17,
+    0.17,
+    -0.18
+   ],
+   "mirror": true
+  },
+  {
+   "name": "X1Foot.L",
+   "parent": "X1Knee.L",
+   "at": [
+    0.19,
+    0.04,
+    -0.2
+   ],
+   "tip": [
+    0.23,
+    0,
+    -0.2
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L2Upper.L",
+   "parent": "Back",
+   "at": [
+    -0.05,
+    0.3,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L2Knee.L",
+   "parent": "L2Upper.L",
+   "at": [
+    -0.02,
+    0.17,
+    -0.18
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L2Foot.L",
+   "parent": "L2Knee.L",
+   "at": [
+    0,
+    0.04,
+    -0.2
+   ],
+   "tip": [
+    0.04,
+    0,
+    -0.2
+   ],
+   "mirror": true
+  },
+  {
+   "name": "X2Upper.L",
+   "parent": "Back",
+   "at": [
+    -0.22000000000000003,
+    0.3,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "X2Knee.L",
+   "parent": "X2Upper.L",
+   "at": [
+    -0.19,
+    0.17,
+    -0.18
+   ],
+   "mirror": true
+  },
+  {
+   "name": "X2Foot.L",
+   "parent": "X2Knee.L",
+   "at": [
+    -0.17,
+    0.04,
+    -0.2
+   ],
+   "tip": [
+    -0.13,
+    0,
+    -0.2
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L3Upper.L",
+   "parent": "Hips",
+   "at": [
+    -0.39999999999999997,
+    0.3,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L3Knee.L",
+   "parent": "L3Upper.L",
+   "at": [
+    -0.37,
+    0.17,
+    -0.18
+   ],
+   "mirror": true
+  },
+  {
+   "name": "L3Foot.L",
+   "parent": "L3Knee.L",
+   "at": [
+    -0.35,
+    0.04,
+    -0.2
+   ],
+   "tip": [
+    -0.31,
+    0,
+    -0.2
+   ],
+   "mirror": true
+  }
+ ],
+ "spine": [
+  "Hips",
+  "Back",
+  "Chest"
+ ],
+ "head": [
+  "Neck",
+  "Head"
+ ],
+ "legs": [
+  {
+   "id": "leg1Left",
+   "chain": [
+    "L1Upper.L",
+    "L1Knee.L",
+    "L1Foot.L"
+   ],
+   "mirror": "leg1Right"
+  },
+  {
+   "id": "leg2Left",
+   "chain": [
+    "L2Upper.L",
+    "L2Knee.L",
+    "L2Foot.L"
+   ],
+   "mirror": "leg2Right"
+  },
+  {
+   "id": "leg3Left",
+   "chain": [
+    "L3Upper.L",
+    "L3Knee.L",
+    "L3Foot.L"
+   ],
+   "mirror": "leg3Right"
+  }
+ ]
 }

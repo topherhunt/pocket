@@ -44,6 +44,16 @@ const ringPoint = (x, z, r, n, ok) => {
   return null
 }
 
+// True when no terrain between her eye at (x, z) and the point (tx, tz) at height `aim` rises into the sight line; `stop` metres short of the target are left unchecked.
+const sees = (ctx, x, z, tx, tz, aim, stop = 0) => {
+  const eye = ctx.height(x, z) + 1.7, reach = (Math.hypot(tx - x, tz - z) - stop) / Math.hypot(tx - x, tz - z)
+  for (let t = 1; t < 20; t++) {
+    const u = (t / 20) * reach
+    if (ctx.height(x + (tx - x) * u, z + (tz - z) * u) > eye + (aim - eye) * u - 0.5) return false
+  }
+  return true
+}
+
 // --- wild spots ----------------------------------------------------------------------------------------------------
 
 const SPOT_RINGS = 60
@@ -85,7 +95,7 @@ function wildSpot(ctx, id, { from, hours, regime, reactions, biome, cover, dist,
       if (ctx.zones.some((z) => near(z.seed, lead) < ZONE_CLEAR_M)) continue
       const stand = ringPoint(lead.x, lead.z, dist, 8, (x, z) => {
         const p = ctx.site(x, z), m = ctx.site((x + lead.x) / 2, (z + lead.z) / 2)
-        return standable(ctx, x, z) && p.biome === biome && p.cover >= cover * 0.6 && m.dry === 1 && m.slope < 0.6 && Math.abs(ctx.height(x, z) - ctx.height(lead.x, lead.z)) <= 5
+        return standable(ctx, x, z) && p.biome === biome && p.cover >= cover * 0.6 && m.dry === 1 && m.slope < 0.6 && sees(ctx, x, z, lead.x, lead.z, ctx.height(lead.x, lead.z) + 1.5)
       })
       if (stand === null) continue
       return { x: stand[0], z: stand[1], ...face(stand[0], stand[1], lead.x, lead.z), lead, reaction: reactionOf(g.family, lead.form) }
@@ -120,23 +130,16 @@ const placeCave = (ctx) => {
   return at
 }
 
-// Outside the Vault's 60 m reach with the Vault in plain view: the terrain between her eye and the plinth rim stays below the sight line.
+// Outside the Vault's 60 m reach with its plinth rim in sight.
 const VAULT_R = 22 // layers/settlements.js VAULT.r
 const placeSummit = (ctx) => {
   const v = ctx.vault
   let best = null
   for (let r = 64; r <= 120; r += 4) for (let k = 0; k < 24; k++) {
     const a = (k * TAU) / 24, x = v.x + r * Math.cos(a), z = v.z + r * Math.sin(a)
-    if (!standable(ctx, x, z)) continue
-    const eye = ctx.height(x, z) + 1.7, aim = v.y + 1
-    let clear = true
-    const rim = (r - VAULT_R) / r
-    for (let t = 1; t < 20; t++) {
-      const u = (t / 20) * rim
-      if (ctx.height(x + (v.x - x) * u, z + (v.z - z) * u) > eye + (aim - eye) * u - 0.5) { clear = false; break }
-    }
+    if (!standable(ctx, x, z) || !sees(ctx, x, z, v.x, v.z, v.y + 1, VAULT_R + 2)) continue
     const rise = Math.abs(ctx.height(x, z) - v.y)
-    if (clear && (best === null || r < best.r || (r === best.r && rise < best.rise))) best = { x, z, r, rise }
+    if (best === null || r < best.r || (r === best.r && rise < best.rise)) best = { x, z, r, rise }
   }
   if (best === null) fail('vault-summit', 'no standable place 64-120 m from the Vault with its plinth in view')
   return { x: best.x, z: best.z, ...face(best.x, best.z, v.x, v.z) }
@@ -151,19 +154,21 @@ const placeTown = (ctx) => {
   return { x, z, ...face(x, z, t.x, t.z), town: t.id }
 }
 
-// Inside the zone, ZONE_STAND_M from its seed (within the Guardian's sight), facing the seed.
-const ZONE_STAND_M = 130
+// Inside the zone, the nearest ring (50 m out, then 10 m steps) from which the seed's Guardian is in sight, facing it.
+const ZONE_STAND_M = [50, 130]
 const placeZone = (ctx, biome) => {
   const zones = ctx.zones.filter((z) => z.biome === biome)
   if (zones.length === 0) fail('zone-guardian', `no ${biome} zone`)
   for (const z of [...zones].sort((a, b) => near(a.seed, ctx.spawn) - near(b.seed, ctx.spawn))) {
-    const p = ringPoint(z.seed.x, z.seed.z, ZONE_STAND_M, 24, (x, zz) => {
-      const s = ctx.site(x, zz), h = ctx.zoneAt(x, zz)
-      return s.dry === 1 && s.slope < 0.35 && h !== null && ctx.zones[h.zone].id === z.id
-    })
-    if (p !== null) return { x: p[0], z: p[1], ...face(p[0], p[1], z.seed.x, z.seed.z), zone: z.id }
+    for (let r = ZONE_STAND_M[0]; r <= ZONE_STAND_M[1]; r += 10) {
+      const p = ringPoint(z.seed.x, z.seed.z, r, 24, (x, zz) => {
+        const s = ctx.site(x, zz), h = ctx.zoneAt(x, zz)
+        return s.dry === 1 && s.slope < 0.35 && h !== null && ctx.zones[h.zone].id === z.id && sees(ctx, x, zz, z.seed.x, z.seed.z, ctx.height(z.seed.x, z.seed.z) + 3)
+      })
+      if (p !== null) return { x: p[0], z: p[1], ...face(p[0], p[1], z.seed.x, z.seed.z), zone: z.id }
+    }
   }
-  return fail('zone-guardian', `no ${biome} zone has dry ground ${ZONE_STAND_M} m from its seed inside it`)
+  return fail('zone-guardian', `no ${biome} zone has dry ground ${ZONE_STAND_M[0]}-${ZONE_STAND_M[1]} m from its seed inside it with the seed in sight`)
 }
 
 const placeHermit = (ctx, biome) => {
@@ -250,7 +255,7 @@ const early = (ctx, id, extra = {}) => {
 export const SCENARIOS = [
   {
     id: 'forest-fight', label: 'forest fight', hour: 10, wild: true,
-    place: (ctx) => wildSpot(ctx, 'forest-fight', { from: elapsedOf({ hour: 10 }), hours: 4, regime: 'day', reactions: ['defend', 'stalk'], biome: 'forest', cover: 0.3, dist: 27, leash: 7 }),
+    place: (ctx) => wildSpot(ctx, 'forest-fight', { from: elapsedOf({ hour: 10 }), hours: 4, regime: 'day', reactions: ['defend'], biome: 'forest', cover: 0.3, dist: 27, leash: 7 }),
     state: (ctx) => early(ctx, 'forest-fight'),
   },
   {

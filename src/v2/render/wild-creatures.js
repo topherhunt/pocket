@@ -18,6 +18,7 @@ export const DRAW = {
 const RUNGS = 2
 const STEPS = [LOD_STEP ** 2, LOD_STEP ** (CARD_RUNGS - 1)]
 const CARD_IDS = DRAW.max + 32
+const AIR_FLY_M = 0.4
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
@@ -418,7 +419,8 @@ export class WildCreatures {
     }
     e.stamp = this.stamp
     if (c.oneShot && now - c.oneShotAt >= body.clips[c.oneShot].dur) c.oneShot = null
-    const name = c.oneShot ? c.oneShot : c.anim
+    // Aloft above a hop's height, a form with a fly clip flies whatever loop the world gave it.
+    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly ? 'fly' : c.anim
     const since = c.oneShot ? c.oneShotAt : c.animAt
     if (e.anim !== name || e.animAt !== since) {
       if (e.anim !== null) { e.prev = e.anim; e.prevAt = e.animAt; e.xfAt = now }

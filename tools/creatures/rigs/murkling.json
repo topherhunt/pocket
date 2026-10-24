@@ -1,147 +1,147 @@
 {
-  "id": "murkling",
-  "plan": "fish",
-  "joints": [
-    {
-      "name": "Gills",
-      "parent": null,
-      "at": [
-        0.22,
-        0.17,
-        0
-      ]
-    },
-    {
-      "name": "Snout",
-      "parent": "Gills",
-      "at": [
-        0.38,
-        0.12,
-        0
-      ],
-      "tip": [
-        0.47,
-        0.1,
-        0
-      ]
-    },
-    {
-      "name": "Body1",
-      "parent": "Gills",
-      "at": [
-        0.06,
-        0.18,
-        0
-      ]
-    },
-    {
-      "name": "Body2",
-      "parent": "Body1",
-      "at": [
-        -0.08,
-        0.2,
-        0
-      ]
-    },
-    {
-      "name": "Body3",
-      "parent": "Body2",
-      "at": [
-        -0.22,
-        0.2,
-        0
-      ]
-    },
-    {
-      "name": "Tail1",
-      "parent": "Body3",
-      "at": [
-        -0.34,
-        0.19,
-        -0.04
-      ]
-    },
-    {
-      "name": "TailFin",
-      "parent": "Tail1",
-      "at": [
-        -0.42,
-        0.2,
-        -0.12
-      ],
-      "tip": [
-        -0.49,
-        0.22,
-        -0.24
-      ]
-    },
-    {
-      "name": "PecFin.L",
-      "parent": "Gills",
-      "at": [
-        0.2,
-        0.12,
-        -0.1
-      ],
-      "tip": [
-        0.14,
-        0.1,
-        -0.28
-      ],
-      "mirror": true
-    }
-  ],
-  "clips": [
-    "idle",
-    "swim",
-    "dart",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 89.5,
-    "shift": [
-      -0.0002,
-      0.179,
-      -0.047
-    ]
+ "id": "murkling",
+ "plan": "fish",
+ "joints": [
+  {
+   "name": "Gills",
+   "parent": null,
+   "at": [
+    0.3,
+    0.17,
+    0
+   ]
   },
-  "head": [
-    "Snout"
-  ],
-  "spine": [],
-  "tail": [
-    "Body1",
-    "Body2",
-    "Body3",
-    "Tail1",
-    "TailFin"
-  ],
-  "legs": [],
-  "wings": [
-    {
-      "id": "finLeft",
-      "side": 1,
-      "chain": [
-        "PecFin.L"
-      ],
-      "mirror": "finRight"
-    }
-  ],
-  "clipTweaks": {
-    "swim": {
-      "tailSway": 2.0,
-      "tailLag": 0.9,
-      "tailYaw": 0.75
-    },
-    "dart": {
-      "tailYaw": 0.75
-    },
-    "idle": {
-      "tailYaw": 0.75
-    }
+  {
+   "name": "Snout",
+   "parent": "Gills",
+   "at": [
+    0.4,
+    0.16,
+    0
+   ],
+   "tip": [
+    0.5,
+    0.15,
+    0
+   ]
+  },
+  {
+   "name": "Body1",
+   "parent": "Gills",
+   "at": [
+    0.15,
+    0.16,
+    0
+   ]
+  },
+  {
+   "name": "Body2",
+   "parent": "Body1",
+   "at": [
+    -0.02,
+    0.16,
+    0
+   ]
+  },
+  {
+   "name": "Body3",
+   "parent": "Body2",
+   "at": [
+    -0.18,
+    0.15,
+    -0.01
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Body3",
+   "at": [
+    -0.32,
+    0.14,
+    -0.03
+   ]
+  },
+  {
+   "name": "TailFin",
+   "parent": "Tail1",
+   "at": [
+    -0.42,
+    0.14,
+    -0.07
+   ],
+   "tip": [
+    -0.5,
+    0.13,
+    -0.12
+   ]
+  },
+  {
+   "name": "PecFin.L",
+   "parent": "Gills",
+   "at": [
+    0.2,
+    0.12,
+    -0.14
+   ],
+   "tip": [
+    0.19,
+    0.11,
+    -0.32
+   ],
+   "mirror": true
   }
+ ],
+ "clips": [
+  "idle",
+  "swim",
+  "dart",
+  "eat",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "frame": {
+  "yaw": 270.5,
+  "shift": [
+   0,
+   0.1969,
+   0.002
+  ]
+ },
+ "head": [
+  "Snout"
+ ],
+ "spine": [],
+ "tail": [
+  "Body1",
+  "Body2",
+  "Body3",
+  "Tail1",
+  "TailFin"
+ ],
+ "legs": [],
+ "wings": [
+  {
+   "id": "finLeft",
+   "side": 1,
+   "chain": [
+    "PecFin.L"
+   ],
+   "mirror": "finRight"
+  }
+ ],
+ "clipTweaks": {
+  "swim": {
+   "tailSway": 2,
+   "tailLag": 0.9,
+   "tailYaw": 0.75
+  },
+  "dart": {
+   "tailYaw": 0.75
+  },
+  "idle": {
+   "tailYaw": 0.75
+  }
+ }
 }

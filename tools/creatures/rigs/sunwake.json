@@ -1,248 +1,274 @@
 {
-  "id": "sunwake",
-  "plan": "bird",
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        -0.08,
-        0.36,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Hips",
-      "at": [
-        0.08,
-        0.6,
-        0
-      ]
-    },
-    {
-      "name": "Neck",
-      "parent": "Chest",
-      "at": [
-        0.18,
-        0.74,
-        0.13
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Neck",
-      "at": [
-        0.26,
-        0.9,
-        0.13
-      ],
-      "tip": [
-        0.37,
-        0.88,
-        0.13
-      ]
-    },
-    {
-      "name": "Neck2",
-      "parent": "Chest",
-      "at": [
-        0.2,
-        0.74,
-        -0.13
-      ]
-    },
-    {
-      "name": "Head2",
-      "parent": "Neck2",
-      "at": [
-        0.26,
-        0.9,
-        -0.13
-      ],
-      "tip": [
-        0.36,
-        0.88,
-        -0.13
-      ]
-    },
-    {
-      "name": "Tail1",
-      "parent": "Hips",
-      "at": [
-        -0.2,
-        0.28,
-        0
-      ]
-    },
-    {
-      "name": "Tail2",
-      "parent": "Tail1",
-      "at": [
-        -0.3,
-        0.12,
-        0
-      ],
-      "tip": [
-        -0.37,
-        0.03,
-        0
-      ]
-    },
-    {
-      "name": "Thigh.L",
-      "parent": "Hips",
-      "at": [
-        0,
-        0.3,
-        -0.12
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Shin.L",
-      "parent": "Thigh.L",
-      "at": [
-        0.09,
-        0.14,
-        -0.12
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Foot.L",
-      "parent": "Shin.L",
-      "at": [
-        0.14,
-        0.03,
-        -0.12
-      ],
-      "tip": [
-        0.3,
-        0.01,
-        -0.12
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingUpper.L",
-      "parent": "Chest",
-      "at": [
-        0.12,
-        0.62,
-        -0.2
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingMid.L",
-      "parent": "WingUpper.L",
-      "at": [
-        0,
-        0.5,
-        -0.42
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingTip.L",
-      "parent": "WingMid.L",
-      "at": [
-        -0.12,
-        0.2,
-        -0.44
-      ],
-      "tip": [
-        -0.18,
-        0.1,
-        -0.4
-      ],
-      "mirror": true
-    }
-  ],
-  "spine": [
-    "Hips",
-    "Chest"
-  ],
-  "head": [
-    "Neck",
-    "Head"
-  ],
-  "tail": [
-    "Tail1",
-    "Tail2"
-  ],
-  "legs": [
-    {
-      "id": "hindLeft",
-      "chain": [
-        "Thigh.L",
-        "Shin.L",
-        "Foot.L"
-      ],
-      "mirror": "hindRight"
-    }
-  ],
-  "wings": [
-    {
-      "id": "wingLeft",
-      "side": 1,
-      "chain": [
-        "WingUpper.L",
-        "WingMid.L",
-        "WingTip.L"
-      ],
-      "mirror": "wingRight"
-    }
-  ],
-  "clips": [
-    "idle",
-    "walk",
-    "peck",
-    "flyer/glide",
-    "flyer/fly",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 92.5,
-    "shift": [
-      0.0014,
-      0.5008,
-      0.0187
-    ]
+ "id": "sunwake",
+ "plan": "bird",
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    0,
+    0.3,
+    0
+   ]
   },
-  "clipTweaks": {
-    "walk": {
-      "stride": 0.3,
-      "crouch": 0.05
-    },
-    "fly": {
-      "duration": 1.5,
-      "samples": 90,
-      "wingFreq": 6,
-      "bobFreq": 6,
-      "tailLiftFreq": 6,
-      "dangleFreq": 1,
-      "legDangle": 0.25,
-      "legHold": {
-        "hindLeft": {
-          "fore": -0.12,
-          "lift": 0.08,
-          "pitch": 1.1
-        },
-        "hindRight": {
-          "fore": -0.12,
-          "lift": 0.08,
-          "pitch": 1.1
-        }
-      },
-      "spinePitch": 0.9
-    },
-    "glide": {
-      "spinePitch": 0.9
-    }
+  {
+   "name": "Chest",
+   "parent": "Hips",
+   "at": [
+    0.1,
+    0.42,
+    0
+   ]
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "at": [
+    0.15,
+    0.52,
+    -0.12
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "at": [
+    0.2,
+    0.72,
+    -0.14
+   ],
+   "tip": [
+    0.41,
+    0.7,
+    -0.14
+   ]
+  },
+  {
+   "name": "Neck2",
+   "parent": "Chest",
+   "at": [
+    0.15,
+    0.52,
+    0.12
+   ]
+  },
+  {
+   "name": "Head2",
+   "parent": "Neck2",
+   "at": [
+    0.2,
+    0.72,
+    0.14
+   ],
+   "tip": [
+    0.41,
+    0.7,
+    0.14
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Hips",
+   "at": [
+    -0.2,
+    0.15,
+    0
+   ]
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "at": [
+    -0.31,
+    0.08,
+    0
+   ],
+   "tip": [
+    -0.42,
+    0.03,
+    0
+   ]
+  },
+  {
+   "name": "Thigh.L",
+   "parent": "Hips",
+   "at": [
+    0,
+    0.2,
+    -0.1
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Shin.L",
+   "parent": "Thigh.L",
+   "at": [
+    -0.03,
+    0.12,
+    -0.125
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot.L",
+   "parent": "Shin.L",
+   "at": [
+    -0.01,
+    0.04,
+    -0.14
+   ],
+   "tip": [
+    0.14,
+    0.01,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingUpper.L",
+   "parent": "Chest",
+   "at": [
+    0.04,
+    0.6,
+    -0.27
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingMid.L",
+   "parent": "WingUpper.L",
+   "at": [
+    -0.12,
+    0.42,
+    -0.42
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingTip.L",
+   "parent": "WingMid.L",
+   "at": [
+    -0.3,
+    0.15,
+    -0.47
+   ],
+   "tip": [
+    -0.36,
+    0.06,
+    -0.48
+   ],
+   "mirror": true
   }
+ ],
+ "spine": [
+  "Hips",
+  "Chest"
+ ],
+ "head": [
+  "Neck",
+  "Head"
+ ],
+ "tail": [
+  "Tail1",
+  "Tail2"
+ ],
+ "legs": [
+  {
+   "id": "hindLeft",
+   "chain": [
+    "Thigh.L",
+    "Shin.L",
+    "Foot.L"
+   ],
+   "mirror": "hindRight"
+  }
+ ],
+ "wings": [
+  {
+   "id": "wingLeft",
+   "side": 1,
+   "chain": [
+    "WingUpper.L",
+    "WingMid.L",
+    "WingTip.L"
+   ],
+   "mirror": "wingRight"
+  }
+ ],
+ "clips": [
+  "idle",
+  "walk",
+  "peck",
+  "flyer/glide",
+  "flyer/fly",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "frame": {
+  "yaw": 90,
+  "shift": [
+   -0.0206,
+   0.4483,
+   -0.0012
+  ]
+ },
+ "clipTweaks": {
+  "walk": {
+   "stride": 0.3,
+   "crouch": 0.05
+  },
+  "fly": {
+   "duration": 1.5,
+   "samples": 90,
+   "wingFreq": 6,
+   "bobFreq": 6,
+   "tailLiftFreq": 6,
+   "dangleFreq": 1,
+   "legDangle": 0.25,
+   "legHold": {
+    "hindLeft": {
+     "fore": -0.12,
+     "lift": 0.08,
+     "pitch": 1.1
+    },
+    "hindRight": {
+     "fore": -0.12,
+     "lift": 0.08,
+     "pitch": 1.1
+    }
+   },
+   "spinePitch": 0.9
+  },
+  "glide": {
+   "spinePitch": 0.9
+  },
+  "sleep-in": {
+   "scale": {
+    "root": 0.6
+   },
+   "limits": {
+    "fold": 2.9,
+    "hipLimit": 1.6
+   }
+  },
+  "sleep-idle": {
+   "scale": {
+    "root": 0.6
+   },
+   "limits": {
+    "fold": 2.9,
+    "hipLimit": 1.6
+   }
+  }
+ },
+ "extraHeads": [
+  {
+   "chain": [
+    "Neck2",
+    "Head2"
+   ]
+  }
+ ]
 }

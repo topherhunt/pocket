@@ -11,6 +11,7 @@ import { INN } from '../items/index.js'
 import { KEEP_RESPECT, PIECE_TIER, createMain, record } from '../quests/main.js'
 import { BONDED, START } from '../respect.js'
 import { FORMS, fighter, formStats } from '../stats.js'
+import { reactionOf as reactsTo } from '../habitat.js'
 import { SPAWN } from '../spawn.js'
 import { afterWin, partyOf, spoilsOf } from '../trainers.js'
 import { CLOCK, celestial } from '../../clock.js'
@@ -27,10 +28,10 @@ import { playField } from './policy.js'
 // The pacing of a playthrough, in play-minutes and metres. These are the sim's own: how a player spends a minute, not the game's rules.
 export const PLAY = {
   speed: 5, stepMin: 0.2, setupMin: 0.4, roundMin: 0.12, gatherMin: 0.3, wakeMin: 1, restMin: 0.5, hermitMin: 4,
-  cellR: 192, stint: 10, reachM: 2500, townEveryMin: 30, hpTown: 35, forageShare: 0.25, groupShare: 0.45, bite: EAT.heal, chaseHits: 1,
+  cellR: 192, stint: 10, reachM: 2500, townEveryMin: 30, hpTown: 35, forageShare: 0.25, bite: EAT.heal, chaseHits: 1,
   trainerPerM: 0.5 / 1500, trainerMax: 3, recklessDanger: [0.4, 0.9], avoidAbove: 3, dareBelow: 1, dareShare: 0.5, reach: 0.1, ambush: 0.3,
   finaleLevel: 100, finaleTries: 40, seedsPerTrip: 5,
-  ringLevel: 5, ringMax: 15, hermitAt: 60, condition: 0.2, eggCap: 3, sampleMin: 5, reserveCoin: INN.room,
+  skirtMin: 0.1, hurtBelow: 0.6, ringLevel: 5, ringMax: 15, hermitAt: 60, condition: 0.2, eggCap: 3, sampleMin: 5, reserveCoin: INN.room,
 }
 
 const BANDS = [0.2, 0.4, 0.6]
@@ -68,7 +69,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
   const reserve = style === 'tamer' ? 1 : 0
   const rep = {
     seed, style, minutes, firsts: {}, curve: [], fights: [], gold: { win: 0, trainer: 0, sold: 0, found: 0 }, spent: { potion: 0, flask: 0, tend: 0, inn: 0, slot: 0, egg: 0 },
-    potions: { bought: {}, brewed: {}, used: {} }, forage: 0, bites: 0, nights: 0, trips: 0, avoided: 0, skipped: 0, tamed: 0, tameTries: 0, evolved: [], slotsBought: 0,
+    potions: { bought: {}, brewed: {}, used: {} }, forage: 0, bites: 0, nights: 0, trips: 0, avoided: 0, skirted: 0, skipped: 0, tamed: 0, tameTries: 0, evolved: [], slotsBought: 0,
     trainers: { met: 0, won: 0 }, seek: { steps: 0, groups: 0, resting: 0 }, eggs: { found: 0, left: 0, hatched: 0, swapped: 0, kept: 0, failed: 0 }, log: [],
   }
   const T = { play: 0, hours: CLOCK.startHour }
@@ -115,7 +116,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
       const i = Math.floor(pos.x / SPAWN.cell), j = Math.floor(pos.z / SPAWN.cell)
       const g = world.surfaceGroup(i, j, time(), road)
       if (g) rep.seek.groups++
-      if (g && g.active && r() < PLAY.groupShare) meet(g, i, j, `${i},${j},${day()}`)
+      if (g && g.active) meet(g, i, j, `${i},${j},${day()}`, false)
     }
     for (let t = 0; t < trainers; t++) trainerFight(dang)
   }
@@ -164,16 +165,21 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
     return { result, tamed: settled.tamed, fight: f }
   }
 
-  // The group met in cell (i, j): steer clear of what looks too big, take a nest's egg, else fight it.
-  const meet = (g, i, j, key) => {
+  // A wild group met in cell (i, j) (wild-world.js reactions): a `stalk` predator that notices her forces the fight; prey (`flee`) and `ignore`/`display` groups she can walk around; `defend` holds its ground unless she walks up to it (`seeking`). A fight she can skirt she takes only when fit and funded, and only to tame (a lone unheld form) or, while seeking, to level.
+  const meet = (g, i, j, key, seeking) => {
     if (visited.has(key)) return
     visited.add(key)
     const lead = g.members[0], lf = FORMS[lead.form]
+    const reaction = reactsTo(g.family, lead.form)
     const hunted = g.nest?.egg && g.nest.guarded === false && HUNTS.has(reactionOf(g.family))
     const wantsEgg = g.nest?.egg && book.v.carried.length + book.v.left.length < PLAY.eggCap && style !== 'reckless'
     if (style !== 'reckless') {
       const big = lead.tier === 'A' || lead.level > partyLevel() + PLAY.avoidAbove
       if (big && !(lf.temperament === 'fierce' && r() < PLAY.ambush)) { rep.avoided++; return }
+      const forced = reaction === 'stalk' || (reaction === 'defend' && seeking)
+      const tames = style !== 'ruthless' && g.members.length === 1 && party.free > 0 && !party.pocket.held().has(lead.form)
+      const fit = hp >= PLAYER_HP * PLAY.hurtBelow && party.out(1).length > 0
+      if (!forced && !wantsEgg && !(fit && (tames || seeking))) { rep.skirted++; spend(PLAY.skirtMin); return }
     }
     const members = packOf(g)
     const at = { x: lead.x, z: lead.z }
@@ -227,7 +233,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
         if (g) { g.i = i; g.j = j }
       }
       if (g) rep.seek.groups++
-      if (g && g.active && r() < PLAY.groupShare) meet(g, g.i ?? 0, g.j ?? 0, key)
+      if (g && g.active) meet(g, g.i ?? 0, g.j ?? 0, key, true)
       else if (r() < PLAY.forageShare) gather(ground)
       if (needTown()) return
     }
@@ -452,7 +458,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
   }
   let hermitDone = false
   const hermit = () => {
-    if (hermitDone || T.play < PLAY.hermitAt || !(party.creatures.size > 1 || [...party.creatures.values()].some((c) => c.starter && c.respect >= KEEP_RESPECT))) return
+    if (hermitDone || T.play < PLAY.hermitAt || !(party.creatures.size > 1 || [...party.creatures.values()].some((c) => c.starter && c.respect >= KEEP_RESPECT && party.pocket.walking.has(c.id)))) return
     hermitDone = true
     visitTown(world.near[1])
     spend(PLAY.hermitMin)

@@ -1,6 +1,14 @@
 {
   "id": "grovebearer",
   "plan": "quadruped",
+  "frame": {
+    "yaw": 0,
+    "shift": [
+      0.0006,
+      0.4302,
+      0.0017
+    ]
+  },
   "styles": {
     "attack": "maul"
   },
@@ -9,8 +17,8 @@
       "name": "Hips",
       "parent": null,
       "at": [
-        -0.2,
-        0.5,
+        -0.28,
+        0.42,
         0
       ]
     },
@@ -18,8 +26,8 @@
       "name": "Chest",
       "parent": "Hips",
       "at": [
-        0.15,
-        0.55,
+        0.12,
+        0.45,
         0
       ]
     },
@@ -28,7 +36,7 @@
       "parent": "Chest",
       "at": [
         0.3,
-        0.55,
+        0.5,
         0
       ]
     },
@@ -36,13 +44,13 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.4,
-        0.49,
+        0.41,
+        0.43,
         0
       ],
       "tip": [
         0.49,
-        0.47,
+        0.38,
         0
       ]
     },
@@ -50,9 +58,9 @@
       "name": "FrontHip.L",
       "parent": "Chest",
       "at": [
-        0.1,
-        0.45,
-        -0.17
+        0.06,
+        0.38,
+        -0.21
       ],
       "mirror": true
     },
@@ -60,9 +68,9 @@
       "name": "FrontElbow.L",
       "parent": "FrontHip.L",
       "at": [
-        0.13,
-        0.21,
-        -0.17
+        0.15,
+        0.17,
+        -0.21
       ],
       "mirror": true
     },
@@ -70,23 +78,23 @@
       "name": "FrontFoot.L",
       "parent": "FrontElbow.L",
       "at": [
-        0.22,
-        0,
-        -0.18
+        0.27,
+        0.03,
+        -0.2
       ],
+      "mirror": true,
       "tip": [
-        0.28,
-        0,
-        -0.18
-      ],
-      "mirror": true
+        0.34,
+        0.012,
+        -0.2
+      ]
     },
     {
       "name": "HindHip.L",
       "parent": "Hips",
       "at": [
-        -0.3,
-        0.42,
+        -0.28,
+        0.38,
         -0.15
       ],
       "mirror": true
@@ -95,9 +103,9 @@
       "name": "HindKnee.L",
       "parent": "HindHip.L",
       "at": [
-        -0.42,
+        -0.36,
         0.22,
-        -0.16
+        -0.15
       ],
       "mirror": true
     },
@@ -105,16 +113,16 @@
       "name": "HindFoot.L",
       "parent": "HindKnee.L",
       "at": [
-        -0.41,
-        0,
+        -0.43,
+        0.05,
         -0.15
       ],
+      "mirror": true,
       "tip": [
-        -0.47,
-        0,
+        -0.3,
+        0.015,
         -0.15
-      ],
-      "mirror": true
+      ]
     }
   ],
   "spine": [
@@ -158,17 +166,14 @@
   ],
   "clipTweaks": {
     "walk": {
-      "stride": 0.3,
-      "crouch": 0.06
+      "stride": 0.2,
+      "crouch": 0.1
+    },
+    "attack": {
+      "scale": {
+        "root": 0.6
+      }
     }
-  },
-  "frame": {
-    "yaw": 90,
-    "shift": [
-      -0.0024,
-      0.4184,
-      0.0013
-    ]
   },
   "extraClips": {
     "sleep-in": {

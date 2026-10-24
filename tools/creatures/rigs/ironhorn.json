@@ -1,16 +1,12 @@
 {
   "id": "ironhorn",
   "plan": "quadruped",
-  "faceYaw": -15,
-  "styles": {
-    "attack": "ram"
-  },
   "frame": {
-    "yaw": 92.5,
+    "yaw": 90,
     "shift": [
-      0.0076,
-      0.4332,
-      -0.0029
+      0.0017,
+      0.4502,
+      -0.0028
     ]
   },
   "joints": [
@@ -19,7 +15,7 @@
       "parent": null,
       "at": [
         -0.3,
-        0.47,
+        0.5,
         0
       ]
     },
@@ -28,7 +24,7 @@
       "parent": "Hips",
       "at": [
         -0.1,
-        0.48,
+        0.5,
         0
       ]
     },
@@ -36,7 +32,7 @@
       "name": "Chest",
       "parent": "Back",
       "at": [
-        0.1,
+        0.12,
         0.5,
         0
       ]
@@ -45,8 +41,8 @@
       "name": "Neck",
       "parent": "Chest",
       "at": [
-        0.22,
-        0.6,
+        0.27,
+        0.63,
         0
       ]
     },
@@ -54,13 +50,13 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.36,
-        0.66,
+        0.4,
+        0.62,
         0
       ],
       "tip": [
-        0.46,
-        0.6,
+        0.5,
+        0.56,
         0
       ]
     },
@@ -68,8 +64,8 @@
       "name": "Tail1",
       "parent": "Hips",
       "at": [
-        -0.44,
-        0.45,
+        -0.4,
+        0.5,
         0
       ]
     },
@@ -78,7 +74,7 @@
       "parent": "Tail1",
       "at": [
         -0.47,
-        0.38,
+        0.43,
         0
       ]
     },
@@ -87,106 +83,106 @@
       "parent": "Chest",
       "at": [
         0.12,
-        0.42,
-        -0.095
+        0.45,
+        -0.1
       ]
     },
     {
       "name": "FrontKnee.L",
       "parent": "FrontUpper.L",
       "at": [
-        0.12,
-        0.22,
-        -0.09
+        0.105,
+        0.24,
+        -0.095
       ]
     },
     {
       "name": "FrontFoot.L",
       "parent": "FrontKnee.L",
       "at": [
-        0.15,
+        0.123,
         0.03,
-        -0.11
+        -0.09
       ]
     },
     {
       "name": "FrontUpper.R",
       "parent": "Chest",
       "at": [
-        0.17,
-        0.42,
-        0.11
+        0.1,
+        0.45,
+        0.12
       ]
     },
     {
       "name": "FrontKnee.R",
       "parent": "FrontUpper.R",
       "at": [
-        0.18,
-        0.22,
-        0.115
+        0.085,
+        0.24,
+        0.117
       ]
     },
     {
       "name": "FrontFoot.R",
       "parent": "FrontKnee.R",
       "at": [
-        0.22,
+        0.113,
         0.03,
-        0.117
+        0.122
       ]
     },
     {
       "name": "HindUpper.L",
       "parent": "Hips",
       "at": [
-        -0.33,
+        -0.3,
         0.44,
-        -0.09
+        -0.1
       ]
     },
     {
       "name": "HindKnee.L",
       "parent": "HindUpper.L",
       "at": [
-        -0.4,
-        0.25,
-        -0.085
+        -0.34,
+        0.27,
+        -0.1
       ]
     },
     {
       "name": "HindHock.L",
       "parent": "HindKnee.L",
       "at": [
-        -0.42,
-        0.13,
-        -0.085
+        -0.38,
+        0.14,
+        -0.1
       ]
     },
     {
       "name": "HindFoot.L",
       "parent": "HindHock.L",
       "at": [
-        -0.38,
+        -0.35,
         0.03,
-        -0.085
+        -0.104
       ]
     },
     {
       "name": "HindUpper.R",
       "parent": "Hips",
       "at": [
-        -0.3,
+        -0.28,
         0.44,
-        0.11
+        0.1
       ]
     },
     {
       "name": "HindKnee.R",
       "parent": "HindUpper.R",
       "at": [
-        -0.34,
-        0.24,
+        -0.32,
+        0.27,
         0.1
       ]
     },
@@ -194,21 +190,24 @@
       "name": "HindHock.R",
       "parent": "HindKnee.R",
       "at": [
-        -0.31,
-        0.12,
-        0.105
+        -0.37,
+        0.14,
+        0.1
       ]
     },
     {
       "name": "HindFoot.R",
       "parent": "HindHock.R",
       "at": [
-        -0.25,
+        -0.32,
         0.03,
-        0.115
+        0.099
       ]
     }
   ],
+  "styles": {
+    "attack": "ram"
+  },
   "spine": [
     "Hips",
     "Back",

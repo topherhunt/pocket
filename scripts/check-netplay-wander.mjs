@@ -159,6 +159,10 @@ try {
   const M = { x: foe.x - 80, z: foe.z }
   console.log('foe', JSON.stringify(foe), 'meeting spot', JSON.stringify(M), 'B spawned', JSON.stringify(spawnB))
   await fly(A, M.x, M.z)
+  // At the spawn's density a stalker can reach either player before the scripted fight does; only the foe stays round the meeting spot.
+  const calm = (page, x, z) => page.evaluate(`(() => { const w = v2wildCreatures.world; w.remove(w.nearby(${x}, ${z}, 150).map((c) => c.id).filter((id) => id !== ${JSON.stringify(foe.id)}), { faint: false }); 0 })()`)
+  await sleep(3000)
+  await calm(A, M.x, M.z)
 
   // 1. Far apart: each knows the other is in the room and neither draws it.
   await waitFor('each to hear of the other', async () => (await peersSeen(A)).length === 1 && (await peersSeen(B)).length === 1, 30000)
@@ -169,6 +173,9 @@ try {
   }
 
   // 2. Together: B walks in; at 60 m it draws A, at 6 m both draw each other where they stand.
+  await walkTo(B, M.x - 100, M.z)
+  await sleep(3000)
+  await calm(B, M.x, M.z)
   await walkTo(B, M.x - 60, M.z)
   await sleep(4000)
   const mid = (await peersSeen(B))[0]
@@ -198,6 +205,7 @@ try {
 
   // 4. A starts the fight (and steps 3 m aside once it has begun); B walks in from 700 m.
   await teleport(A, foe.x - 9, foe.z)
+  await calm(A, foe.x, foe.z)
   await sleep(3000)
   await A.evaluate(`(() => { const c = ${JSON.stringify(foe)}; v2party.ctl.begin({ id: c.id, family: c.form, form: c.form, tier: c.tier, level: c.level, danger: 0, roadM: 100, rewardMul: 1, reaction: 'attack', x: c.x, z: c.z, pack: [{ id: c.id, form: c.form, tier: c.tier, level: c.level }] }); 0 })()`)
   await waitFor('A to be in a shared fight', async () => (await state(A)).session !== null, 15000)

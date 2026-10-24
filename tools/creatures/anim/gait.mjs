@@ -382,6 +382,24 @@ export function headsOf(map, named) {
     ...(map.extraHeads ?? []).map((h) => ({ chain: named(h.chain), yaw: rad(h.faceYaw) }))]
 }
 
+/** The main tail chain plus the map's `extraTails`; every tail takes the main tail's pose. */
+export const tailsOf = (map, named) => [named(map.tail), ...(map.extraTails ?? []).map(named)]
+
+/**
+ * The map's `ripple` chains: short FK legs (a millipede's) that no IK plants. Each swings
+ * fore and aft and lifts on the forward swing, its phase set by where its root sits along
+ * the body so a wave runs down each side, the two sides half a cycle apart.
+ */
+export function rippleOf(map, skel, named) {
+  const chains = (map.ripple ?? []).map(named)
+  const roots = chains.map((c) => skel.pos(c[0]))
+  const xs = roots.map((p) => dot(p, map.frame.forward))
+  const lo = Math.min(...xs), span = Math.max(...xs) - lo || 1
+  return chains.map((chain, k) => ({
+    chain, along: (xs[k] - lo) / span, side: dot(roots[k], map.frame.lateral) > 0 ? 0 : 0.5,
+  }))
+}
+
 /** `bend` on every head chain at once. */
 export const bendHeads = (pose, heads, axis, total) => heads.forEach((h) => bend(pose, h.chain, axis, total))
 
@@ -494,6 +512,9 @@ const DEFAULTS = {
   // cycle behind the last, `dangleFreq` times per clip (0 follows the wingbeat). A slow
   // dangle is a long clip with several beats in it: duration 1.5, wingFreq 6, dangleFreq 1.
   legDangle: 0, dangleFreq: 0,
+  // `ripple` legs: swing and lift in radians, `rippleFreq` strokes per clip, `rippleWaves`
+  // waves along the body at once.
+  rippleSwing: 0, rippleLift: 0, rippleFreq: 2, rippleWaves: 1.5,
 }
 
 const NO_HOLD = { fore: 0, lat: 0, lift: 0, pitch: 0 }
@@ -535,6 +556,18 @@ function sameSideLeg(legs, side, lat) {
   return legs.find((l) => Math.sign(dot(l.restFoot, lat) - mid) === side)
 }
 
+/**
+ * A mesh modelled mid-flight holds its feet up off the ground; the map's `perch`
+ * names how far (`height`, metres) and how much to raise the tails (`tail`,
+ * radians) so ground clips can stand it on its feet. Airborne clips ignore it.
+ */
+export function perchOf(map, legs, airborne) {
+  const p = airborne ? null : map.perch
+  if (!p) return { legs, sink: 0, tail: 0 }
+  const down = (v) => [v[0], v[1] - p.height, v[2]]
+  return { legs: legs.map((l) => ({ ...l, restFoot: down(l.restFoot), restContact: down(l.restContact) })), sink: p.height, tail: p.tail ?? 0 }
+}
+
 export function solveClip(rigFile, map, rawSpec) {
   const spec = { ...DEFAULTS, ...rawSpec }
   const skel = loadSkeleton(rigFile)
@@ -546,18 +579,21 @@ export function solveClip(rigFile, map, rawSpec) {
   const stride = spec.stride * map.wheelbase
   const stepHeight = spec.stepHeight * map.height
 
-  const legs = map.legs.map((l) => ({
+  const perch = perchOf(map, map.legs.map((l) => ({
     ...limbSetup(skel, l, byName),
     phase: spec.phases?.[l.id] ?? 0,
-  }))
+  })), spec.airborne)
+  const legs = perch.legs
   const spine = named(map.spine)
   const heads = headsOf(map, named)
-  const tail = named(map.tail)
+  const tails = tailsOf(map, named)
+  const tail = tails[0]
   const wings = pairsOf(map, 'wings', named)
   const arms = armsOf(map, skel, byName, named)
-  const driven = [...spine, ...heads.flatMap((h) => h.chain), ...tail, ...legs.flatMap((l) => l.chain),
+  const ripple = rippleOf(map, skel, named)
+  const driven = [...spine, ...heads.flatMap((h) => h.chain), ...tails.flat(), ...legs.flatMap((l) => l.chain),
     ...wings.flatMap((w) => w.chain), ...arms.plain.flatMap((a) => a.chain),
-    ...arms.jointed.flatMap((a) => a.chain)]
+    ...arms.jointed.flatMap((a) => a.chain), ...ripple.flatMap((r) => r.chain)]
   // A jointed arm swings in step with the opposite leg, which is the same as
   // saying it is half a cycle off the leg on its own side: at that leg's
   // touchdown the arm is furthest back.
@@ -580,7 +616,7 @@ export function solveClip(rigFile, map, rawSpec) {
     // Body: the standing crouch, a vertical bob at twice the stride rate -- each
     // diagonal pair passes under the body once per half cycle -- and a lateral
     // sway at the stride rate.
-    const bob = Math.cos(TAU * u * spec.bobFreq + spec.bobPhase) * spec.bodyBob * map.height - spec.crouch * map.height
+    const bob = Math.cos(TAU * u * spec.bobFreq + spec.bobPhase) * spec.bodyBob * map.height - spec.crouch * map.height - perch.sink
     const sway = Math.sin(TAU * u) * spec.bodySway * map.height
     let body = add(scale(up, bob), scale(lat, sway))
     pose.setOffset(body)
@@ -597,8 +633,7 @@ export function solveClip(rigFile, map, rawSpec) {
     bend(pose, spine, lat, spec.spinePitch)
     faceForward(pose, heads, up)
     bendHeads(pose, heads, lat, spec.headPitch)
-    bend(pose, tail, lat, spec.tailPitch)
-    bend(pose, tail, up, spec.tailYaw)
+    for (const c of tails) { bend(pose, c, lat, spec.tailPitch + perch.tail); bend(pose, c, up, spec.tailYaw) }
     wave(spine, spec.spineYaw, up, 1, spec.spineLag)
     wave(spine, spec.spineRoll, fwd, 2, 0.3)
     // Back flexion: negligible at a walk, and the whole engine of a gallop.
@@ -608,11 +643,21 @@ export function solveClip(rigFile, map, rawSpec) {
       body = add(body, scale(lat, bodyPath(pose, skel, root, tail, map.frame, { amp: spec.pathAmp, waves: spec.pathWaves, phase })))
       pose.setOffset(body)
     }
-    wave(tail, spec.tailSway, up, 1, spec.tailLag, Math.PI)
-    wave(tail, spec.tailLift, lat, spec.tailLiftFreq, 0.6)
+    for (const c of tails) {
+      wave(c, spec.tailSway, up, 1, spec.tailLag, Math.PI)
+      wave(c, spec.tailLift, lat, spec.tailLiftFreq, 0.6)
+    }
     for (const h of heads) {
       wave(h.chain, spec.headBob, lat, 2, 0.5)
       wave(h.chain, spec.headYaw, up, 1, 0.5, spec.headYawPhase)
+    }
+    // Axes from the leg's posed direction, so the swing reads fore-aft after bodyPath turns the segment.
+    for (const r of ripple) {
+      const a = TAU * (u * spec.rippleFreq + r.along * spec.rippleWaves + r.side)
+      const j = r.chain[0]
+      const d = norm(r.chain.length > 1 ? sub(pose.pos(r.chain[1]), pose.pos(j)) : qRotate(pose.rotation(j), up))
+      pose.rotateWorld(j, qAxisAngle(norm(cross(d, fwd)), spec.rippleSwing * Math.sin(a)))
+      pose.rotateWorld(j, qAxisAngle(norm(cross(d, up)), spec.rippleLift * (1 + Math.cos(a)) / 2))
     }
 
     // Wings beat about the body's forward axis, so the two have to turn

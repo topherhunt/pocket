@@ -1,138 +1,138 @@
 {
-  "id": "icewisp",
-  "plan": "floater",
-  "joints": [
-    {
-      "name": "Bell",
-      "parent": null,
-      "at": [
-        0,
-        0.82,
-        0
-      ]
-    },
-    {
-      "name": "BellTop",
-      "parent": "Bell",
-      "at": [
-        0,
-        0.92,
-        0
-      ],
-      "tip": [
-        0,
-        0.99,
-        0
-      ]
-    },
-    {
-      "name": "Tent1",
-      "parent": "Bell",
-      "at": [
-        0,
-        0.62,
-        0
-      ]
-    },
-    {
-      "name": "Tent2",
-      "parent": "Tent1",
-      "at": [
-        0,
-        0.42,
-        0
-      ]
-    },
-    {
-      "name": "Tent3",
-      "parent": "Tent2",
-      "at": [
-        0,
-        0.22,
-        0
-      ],
-      "tip": [
-        0,
-        0.02,
-        0
-      ]
-    },
-    {
-      "name": "Frill1.L",
-      "parent": "Bell",
-      "at": [
-        0,
-        0.7,
-        -0.14
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Frill2.L",
-      "parent": "Frill1.L",
-      "at": [
-        0,
-        0.45,
-        -0.15
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Frill3.L",
-      "parent": "Frill2.L",
-      "at": [
-        0,
-        0.22,
-        -0.14
-      ],
-      "tip": [
-        0,
-        0.06,
-        -0.13
-      ],
-      "mirror": true
-    }
-  ],
-  "clips": [
-    "drift",
-    "pulse",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 112.5,
-    "shift": [
-      0.0008,
-      0.4908,
-      -0.0007
-    ]
+ "id": "icewisp",
+ "plan": "floater",
+ "joints": [
+  {
+   "name": "Bell",
+   "parent": null,
+   "at": [
+    0,
+    0.8,
+    0
+   ]
   },
-  "spine": [],
-  "head": [
-    "BellTop"
-  ],
-  "tail": [
-    "Tent1",
-    "Tent2",
-    "Tent3"
-  ],
-  "legs": [],
-  "wings": [
-    {
-      "id": "frillLeft",
-      "side": 1,
-      "chain": [
-        "Frill1.L",
-        "Frill2.L",
-        "Frill3.L"
-      ],
-      "mirror": "frillRight"
-    }
-  ],
-  "styles": {
-    "attack": "grab"
+  {
+   "name": "BellTop",
+   "parent": "Bell",
+   "at": [
+    0,
+    0.92,
+    0
+   ],
+   "tip": [
+    0,
+    0.98,
+    0
+   ]
+  },
+  {
+   "name": "Tent1",
+   "parent": "Bell",
+   "at": [
+    0,
+    0.6,
+    0
+   ]
+  },
+  {
+   "name": "Tent2",
+   "parent": "Tent1",
+   "at": [
+    0,
+    0.38,
+    0
+   ]
+  },
+  {
+   "name": "Tent3",
+   "parent": "Tent2",
+   "at": [
+    0,
+    0.17,
+    0
+   ],
+   "tip": [
+    0,
+    0.03,
+    0
+   ]
+  },
+  {
+   "name": "Frill1.L",
+   "parent": "Bell",
+   "at": [
+    0,
+    0.66,
+    -0.22
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Frill2.L",
+   "parent": "Frill1.L",
+   "at": [
+    0,
+    0.42,
+    -0.24
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Frill3.L",
+   "parent": "Frill2.L",
+   "at": [
+    0,
+    0.18,
+    -0.25
+   ],
+   "tip": [
+    0,
+    0.05,
+    -0.26
+   ],
+   "mirror": true
   }
+ ],
+ "clips": [
+  "drift",
+  "pulse",
+  "eat",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "frame": {
+  "yaw": 83.5,
+  "shift": [
+   0.0061,
+   0.4878,
+   -0.0001
+  ]
+ },
+ "spine": [],
+ "head": [
+  "BellTop"
+ ],
+ "tail": [
+  "Tent1",
+  "Tent2",
+  "Tent3"
+ ],
+ "legs": [],
+ "wings": [
+  {
+   "id": "frillLeft",
+   "side": 1,
+   "chain": [
+    "Frill1.L",
+    "Frill2.L",
+    "Frill3.L"
+   ],
+   "mirror": "frillRight"
+  }
+ ],
+ "styles": {
+  "attack": "grab"
+ }
 }

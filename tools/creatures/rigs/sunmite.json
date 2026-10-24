@@ -1,440 +1,308 @@
 {
-  "id": "sunmite",
-  "plan": "spider",
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        -0.2,
-        0.25,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Hips",
-      "at": [
-        0.1,
-        0.25,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Chest",
-      "at": [
-        0.36,
-        0.2,
-        0
-      ],
-      "tip": [
-        0.46,
-        0.15,
-        0
-      ]
-    },
-    {
-      "name": "Coxa1.L",
-      "parent": "Chest",
-      "at": [
-        0.18,
-        0.2,
-        -0.13
-      ]
-    },
-    {
-      "name": "Femur1.L",
-      "parent": "Coxa1.L",
-      "at": [
-        0.28,
-        0.18,
-        -0.26
-      ]
-    },
-    {
-      "name": "Tibia1.L",
-      "parent": "Femur1.L",
-      "at": [
-        0.4,
-        0.08,
-        -0.26
-      ]
-    },
-    {
-      "name": "Foot1.L",
-      "parent": "Tibia1.L",
-      "at": [
-        0.469,
-        0.01,
-        -0.193
-      ],
-      "tip": [
-        0.509,
-        0,
-        -0.17300000000000001
-      ]
-    },
-    {
-      "name": "Coxa1.R",
-      "parent": "Chest",
-      "at": [
-        0.18,
-        0.2,
-        0.13
-      ]
-    },
-    {
-      "name": "Femur1.R",
-      "parent": "Coxa1.R",
-      "at": [
-        0.28,
-        0.18,
-        0.26
-      ]
-    },
-    {
-      "name": "Tibia1.R",
-      "parent": "Femur1.R",
-      "at": [
-        0.39,
-        0.08,
-        0.22
-      ]
-    },
-    {
-      "name": "Foot1.R",
-      "parent": "Tibia1.R",
-      "at": [
-        0.427,
-        0.01,
-        0.19
-      ],
-      "tip": [
-        0.46699999999999997,
-        0,
-        0.17
-      ]
-    },
-    {
-      "name": "Coxa2.L",
-      "parent": "Chest",
-      "at": [
-        0.08,
-        0.22,
-        -0.14
-      ]
-    },
-    {
-      "name": "Femur2.L",
-      "parent": "Coxa2.L",
-      "at": [
-        0.1,
-        0.2,
-        -0.32
-      ]
-    },
-    {
-      "name": "Tibia2.L",
-      "parent": "Femur2.L",
-      "at": [
-        0.12,
-        0.1,
-        -0.42
-      ]
-    },
-    {
-      "name": "Foot2.L",
-      "parent": "Tibia2.L",
-      "at": [
-        0.125,
-        0.01,
-        -0.483
-      ],
-      "tip": [
-        0.165,
-        0,
-        -0.46299999999999997
-      ]
-    },
-    {
-      "name": "Coxa2.R",
-      "parent": "Chest",
-      "at": [
-        0.06,
-        0.22,
-        0.14
-      ]
-    },
-    {
-      "name": "Femur2.R",
-      "parent": "Coxa2.R",
-      "at": [
-        0.12,
-        0.2,
-        0.32
-      ]
-    },
-    {
-      "name": "Tibia2.R",
-      "parent": "Femur2.R",
-      "at": [
-        0.17,
-        0.1,
-        0.42
-      ]
-    },
-    {
-      "name": "Foot2.R",
-      "parent": "Tibia2.R",
-      "at": [
-        0.209,
-        0.01,
-        0.48
-      ],
-      "tip": [
-        0.249,
-        0,
-        0.45999999999999996
-      ]
-    },
-    {
-      "name": "Coxa3.L",
-      "parent": "Hips",
-      "at": [
-        -0.1,
-        0.22,
-        -0.14
-      ]
-    },
-    {
-      "name": "Femur3.L",
-      "parent": "Coxa3.L",
-      "at": [
-        -0.14,
-        0.2,
-        -0.26
-      ]
-    },
-    {
-      "name": "Tibia3.L",
-      "parent": "Femur3.L",
-      "at": [
-        -0.17,
-        0.1,
-        -0.32
-      ]
-    },
-    {
-      "name": "Foot3.L",
-      "parent": "Tibia3.L",
-      "at": [
-        -0.188,
-        0.01,
-        -0.346
-      ],
-      "tip": [
-        -0.148,
-        0,
-        -0.32599999999999996
-      ]
-    },
-    {
-      "name": "Coxa3.R",
-      "parent": "Hips",
-      "at": [
-        -0.1,
-        0.22,
-        0.14
-      ]
-    },
-    {
-      "name": "Femur3.R",
-      "parent": "Coxa3.R",
-      "at": [
-        -0.15,
-        0.2,
-        0.3
-      ]
-    },
-    {
-      "name": "Tibia3.R",
-      "parent": "Femur3.R",
-      "at": [
-        -0.18,
-        0.1,
-        0.42
-      ]
-    },
-    {
-      "name": "Foot3.R",
-      "parent": "Tibia3.R",
-      "at": [
-        -0.185,
-        0.01,
-        0.481
-      ],
-      "tip": [
-        -0.145,
-        0,
-        0.46099999999999997
-      ]
-    },
-    {
-      "name": "Coxa4.L",
-      "parent": "Hips",
-      "at": [
-        -0.2,
-        0.22,
-        -0.14
-      ]
-    },
-    {
-      "name": "Femur4.L",
-      "parent": "Coxa4.L",
-      "at": [
-        -0.3,
-        0.2,
-        -0.24
-      ]
-    },
-    {
-      "name": "Tibia4.L",
-      "parent": "Femur4.L",
-      "at": [
-        -0.4,
-        0.1,
-        -0.28
-      ]
-    },
-    {
-      "name": "Foot4.L",
-      "parent": "Tibia4.L",
-      "at": [
-        -0.45,
-        0.01,
-        -0.299
-      ],
-      "tip": [
-        -0.41000000000000003,
-        0,
-        -0.27899999999999997
-      ]
-    },
-    {
-      "name": "Coxa4.R",
-      "parent": "Hips",
-      "at": [
-        -0.2,
-        0.22,
-        0.13
-      ]
-    },
-    {
-      "name": "Femur4.R",
-      "parent": "Coxa4.R",
-      "at": [
-        -0.32,
-        0.2,
-        0.2
-      ]
-    },
-    {
-      "name": "Tibia4.R",
-      "parent": "Femur4.R",
-      "at": [
-        -0.42,
-        0.1,
-        0.25
-      ]
-    },
-    {
-      "name": "Foot4.R",
-      "parent": "Tibia4.R",
-      "at": [
-        -0.468,
-        0.01,
-        0.27
-      ],
-      "tip": [
-        -0.42800000000000005,
-        0,
-        0.25
-      ]
-    }
-  ],
-  "clips": [
-    "idle",
-    "walk",
-    "alert",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 89.5,
-    "shift": [
-      -0.0027,
-      0.23,
-      -0.0012
-    ]
+ "id": "sunmite",
+ "plan": "spider",
+ "frame": {
+  "yaw": 90,
+  "shift": [
+   -0.0009,
+   0.2274,
+   -0.0002
+  ]
+ },
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    -0.25,
+    0.2,
+    0
+   ]
   },
-  "spine": [
-    "Hips",
-    "Chest"
-  ],
-  "head": [
-    "Head"
-  ],
-  "legs": [
-    {
-      "id": "leg1Left",
-      "chain": [
-        "Coxa1.L",
-        "Femur1.L",
-        "Tibia1.L",
-        "Foot1.L"
-      ],
-      "mirror": "leg1Right"
-    },
-    {
-      "id": "leg2Left",
-      "chain": [
-        "Coxa2.L",
-        "Femur2.L",
-        "Tibia2.L",
-        "Foot2.L"
-      ],
-      "mirror": "leg2Right"
-    },
-    {
-      "id": "leg3Left",
-      "chain": [
-        "Coxa3.L",
-        "Femur3.L",
-        "Tibia3.L",
-        "Foot3.L"
-      ],
-      "mirror": "leg3Right"
-    },
-    {
-      "id": "leg4Left",
-      "chain": [
-        "Coxa4.L",
-        "Femur4.L",
-        "Tibia4.L",
-        "Foot4.L"
-      ],
-      "mirror": "leg4Right"
-    }
-  ],
-  "clipTweaks": {
-    "attack": {
-      "scale": {
-        "root": 0.6
-      }
-    }
+  {
+   "name": "Chest",
+   "parent": "Hips",
+   "at": [
+    0.05,
+    0.22,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Chest",
+   "at": [
+    0.38,
+    0.17,
+    0
+   ],
+   "tip": [
+    0.48,
+    0.13,
+    0
+   ]
+  },
+  {
+   "name": "Coxa1.L",
+   "parent": "Chest",
+   "at": [
+    0.29,
+    0.13,
+    -0.2
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Femur1.L",
+   "parent": "Coxa1.L",
+   "at": [
+    0.344,
+    0.12,
+    -0.22
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Tibia1.L",
+   "parent": "Femur1.L",
+   "at": [
+    0.373,
+    0.06,
+    -0.23
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot1.L",
+   "parent": "Tibia1.L",
+   "at": [
+    0.397,
+    0.01,
+    -0.239
+   ],
+   "tip": [
+    0.407,
+    0,
+    -0.239
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Coxa2.L",
+   "parent": "Chest",
+   "at": [
+    0.156,
+    0.13,
+    -0.22
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Femur2.L",
+   "parent": "Coxa2.L",
+   "at": [
+    0.173,
+    0.12,
+    -0.284
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Tibia2.L",
+   "parent": "Femur2.L",
+   "at": [
+    0.183,
+    0.06,
+    -0.32
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot2.L",
+   "parent": "Tibia2.L",
+   "at": [
+    0.191,
+    0.01,
+    -0.348
+   ],
+   "tip": [
+    0.201,
+    0,
+    -0.348
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Coxa3.L",
+   "parent": "Chest",
+   "at": [
+    0.016,
+    0.13,
+    -0.23
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Femur3.L",
+   "parent": "Coxa3.L",
+   "at": [
+    0.014,
+    0.12,
+    -0.296
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Tibia3.L",
+   "parent": "Femur3.L",
+   "at": [
+    0.013,
+    0.06,
+    -0.333
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot3.L",
+   "parent": "Tibia3.L",
+   "at": [
+    0.012,
+    0.01,
+    -0.362
+   ],
+   "tip": [
+    0.022,
+    0,
+    -0.362
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Coxa4.L",
+   "parent": "Hips",
+   "at": [
+    -0.125,
+    0.13,
+    -0.23
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Femur4.L",
+   "parent": "Coxa4.L",
+   "at": [
+    -0.151,
+    0.12,
+    -0.277
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Tibia4.L",
+   "parent": "Femur4.L",
+   "at": [
+    -0.166,
+    0.06,
+    -0.303
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot4.L",
+   "parent": "Tibia4.L",
+   "at": [
+    -0.178,
+    0.01,
+    -0.324
+   ],
+   "tip": [
+    -0.168,
+    0,
+    -0.324
+   ],
+   "mirror": true
   }
+ ],
+ "spine": [
+  "Hips",
+  "Chest"
+ ],
+ "head": [
+  "Head"
+ ],
+ "tail": [],
+ "legs": [
+  {
+   "id": "leg1Left",
+   "chain": [
+    "Coxa1.L",
+    "Femur1.L",
+    "Tibia1.L",
+    "Foot1.L"
+   ],
+   "mirror": "leg1Right"
+  },
+  {
+   "id": "leg2Left",
+   "chain": [
+    "Coxa2.L",
+    "Femur2.L",
+    "Tibia2.L",
+    "Foot2.L"
+   ],
+   "mirror": "leg2Right"
+  },
+  {
+   "id": "leg3Left",
+   "chain": [
+    "Coxa3.L",
+    "Femur3.L",
+    "Tibia3.L",
+    "Foot3.L"
+   ],
+   "mirror": "leg3Right"
+  },
+  {
+   "id": "leg4Left",
+   "chain": [
+    "Coxa4.L",
+    "Femur4.L",
+    "Tibia4.L",
+    "Foot4.L"
+   ],
+   "mirror": "leg4Right"
+  }
+ ],
+ "clipTweaks": {
+  "attack": {
+   "scale": {
+    "root": 0.4,
+    "spine": 0.4,
+    "legs": 0.5
+   }
+  },
+  "alert": {
+   "scale": {
+    "root": 0.3,
+    "spine": 0.3,
+    "legs": 0.5
+   }
+  },
+  "eat": {
+   "scale": {
+    "root": 0.3,
+    "legs": 0.4
+   }
+  }
+ },
+ "clips": [
+  "idle",
+  "walk",
+  "alert",
+  "eat",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ]
 }

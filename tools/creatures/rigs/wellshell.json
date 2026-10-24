@@ -1,15 +1,12 @@
 {
   "id": "wellshell",
   "plan": "quadruped",
-  "styles": {
-    "attack": "stomp"
-  },
   "frame": {
-    "yaw": 90.5,
+    "yaw": 90,
     "shift": [
-      0.0014,
-      0.3475,
-      0.0025
+      0.0002,
+      0.2918,
+      0.0033
     ]
   },
   "joints": [
@@ -17,7 +14,7 @@
       "name": "Hips",
       "parent": null,
       "at": [
-        -0.25,
+        -0.3,
         0.25,
         0
       ]
@@ -26,7 +23,7 @@
       "name": "Back",
       "parent": "Hips",
       "at": [
-        0,
+        -0.1,
         0.27,
         0
       ]
@@ -35,8 +32,8 @@
       "name": "Chest",
       "parent": "Back",
       "at": [
-        0.22,
-        0.26,
+        0.1,
+        0.25,
         0
       ]
     },
@@ -44,7 +41,7 @@
       "name": "Neck",
       "parent": "Chest",
       "at": [
-        0.36,
+        0.24,
         0.26,
         0
       ]
@@ -53,13 +50,36 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.42,
-        0.31,
+        0.37,
+        0.29,
         0
       ],
       "tip": [
         0.49,
-        0.3,
+        0.27,
+        0
+      ]
+    },
+    {
+      "name": "Tail1",
+      "parent": "Hips",
+      "at": [
+        -0.4,
+        0.16,
+        0
+      ]
+    },
+    {
+      "name": "Tail2",
+      "parent": "Tail1",
+      "at": [
+        -0.46,
+        0.15,
+        0
+      ],
+      "tip": [
+        -0.49,
+        0.14,
         0
       ]
     },
@@ -67,8 +87,8 @@
       "name": "FrontUpper.L",
       "parent": "Chest",
       "at": [
-        0.3,
         0.2,
+        0.17,
         -0.2
       ],
       "mirror": true
@@ -77,9 +97,9 @@
       "name": "FrontKnee.L",
       "parent": "FrontUpper.L",
       "at": [
-        0.33,
-        0.12,
-        -0.25
+        0.2,
+        0.09,
+        -0.21
       ],
       "mirror": true
     },
@@ -87,14 +107,14 @@
       "name": "FrontFoot.L",
       "parent": "FrontKnee.L",
       "at": [
-        0.36,
-        0.03,
-        -0.28
+        0.2,
+        0.025,
+        -0.215
       ],
       "tip": [
-        0.4,
+        0.25,
         0,
-        -0.28
+        -0.215
       ],
       "mirror": true
     },
@@ -102,9 +122,9 @@
       "name": "HindUpper.L",
       "parent": "Hips",
       "at": [
-        -0.33,
-        0.2,
-        -0.2
+        -0.36,
+        0.17,
+        -0.185
       ],
       "mirror": true
     },
@@ -112,9 +132,9 @@
       "name": "HindKnee.L",
       "parent": "HindUpper.L",
       "at": [
-        -0.37,
-        0.12,
-        -0.24
+        -0.36,
+        0.09,
+        -0.19
       ],
       "mirror": true
     },
@@ -122,14 +142,14 @@
       "name": "HindFoot.L",
       "parent": "HindKnee.L",
       "at": [
-        -0.4,
-        0.03,
-        -0.27
+        -0.37,
+        0.025,
+        -0.19
       ],
       "tip": [
-        -0.44,
+        -0.33,
         0,
-        -0.27
+        -0.19
       ],
       "mirror": true
     }
@@ -143,7 +163,10 @@
     "Neck",
     "Head"
   ],
-  "tail": [],
+  "tail": [
+    "Tail1",
+    "Tail2"
+  ],
   "legs": [
     {
       "id": "frontLeft",
@@ -164,8 +187,9 @@
       "mirror": "hindRight"
     }
   ],
-  "wings": [],
-  "arms": [],
+  "styles": {
+    "attack": "stomp"
+  },
   "clips": [
     "idle",
     "walk",

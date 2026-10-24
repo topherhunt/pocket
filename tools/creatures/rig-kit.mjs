@@ -97,7 +97,7 @@ function weld(P, I) {
   return { V, T, adj: adj.map((s) => [...s]) }
 }
 
-function canonicalMesh(id, rig, tier = 0) {
+export function canonicalMesh(id, rig, tier = 0) {
   const { P, I } = loadPositions(tierFiles(id)[tier].file)
   return weld(toCanonical(P, rig.frame), I)
 }
@@ -298,7 +298,9 @@ export function expandRig(rig) {
     if (unpaired.length) throw new Error(`${g.id} mirrors to ${mirror} but ${unpaired.join(', ')} do not end in .L`)
     return [g, { ...mirrored(g), id: mirror, ...(g.side ? { side: -g.side } : {}), ...(g.hingeAxis ? { hingeAxis: g.hingeAxis } : {}) }]
   })
-  const out = { ...rig, joints, legs: pairs(rig.legs), wings: pairs(rig.wings), arms: pairs(rig.arms) }
+  const ripple = (rig.ripple ?? []).flatMap((c) => (c.every((n) => n.endsWith('.L')) && names.has(R(c[0])) ? [c, c.map(R)] : [c]))
+  const out = { ...rig, joints, legs: pairs(rig.legs), wings: pairs(rig.wings), arms: pairs(rig.arms), ...(rig.ripple ? { ripple } : {}) }
+  for (const c of ripple) for (const n of c) if (!names.has(n)) throw new Error(`ripple names ${n}, which is not a joint`)
   for (const g of ['spine', 'head', 'tail']) for (const n of out[g] ?? []) if (!names.has(n)) throw new Error(`${g} names ${n}, which is not a joint`)
   for (const g of ['legs', 'wings', 'arms']) {
     for (const c of out[g]) for (const n of c.chain) if (!names.has(n)) throw new Error(`${g} ${c.id} names ${n}, which is not a joint`)
@@ -464,6 +466,10 @@ export function rigMap(rig) {
     ...(rig.arms?.length ? { arms: rig.arms.map(({ mirror, ...a }) => a) } : {}),
     ...(rig.faceYaw ? { faceYaw: rig.faceYaw } : {}),
     ...(rig.extraHeads ? { extraHeads: rig.extraHeads } : {}),
+    ...(rig.extraTails ? { extraTails: rig.extraTails } : {}),
+    ...(rig.ripple ? { ripple: rig.ripple } : {}),
+    ...(rig.perch ? { perch: rig.perch } : {}),
+    ...(rig.hover ? { hover: rig.hover } : {}),
     ...(rig.styles ? { styles: rig.styles } : {}),
     clips: rig.clips ?? [],
     ...(rig.clipTweaks ? { clipTweaks: rig.clipTweaks } : {}),

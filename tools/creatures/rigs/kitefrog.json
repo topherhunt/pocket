@@ -1,13 +1,13 @@
 {
   "id": "kitefrog",
-  "plan": "wyvern",
+  "plan": "quadruped",
   "joints": [
     {
       "name": "Hips",
       "parent": null,
       "at": [
-        -0.12,
-        0.25,
+        -0.1,
+        0.16,
         0
       ]
     },
@@ -15,8 +15,8 @@
       "name": "Chest",
       "parent": "Hips",
       "at": [
-        0.16,
-        0.27,
+        0.18,
+        0.2,
         0
       ]
     },
@@ -24,8 +24,8 @@
       "name": "Neck",
       "parent": "Chest",
       "at": [
-        0.25,
-        0.3,
+        0.32,
+        0.2,
         0
       ]
     },
@@ -33,13 +33,13 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.34,
-        0.31,
+        0.4,
+        0.22,
         0
       ],
       "tip": [
-        0.44,
-        0.28,
+        0.5,
+        0.2,
         0
       ]
     },
@@ -47,8 +47,8 @@
       "name": "Tail1",
       "parent": "Hips",
       "at": [
-        -0.28,
-        0.27,
+        -0.25,
+        0.16,
         0
       ]
     },
@@ -56,13 +56,22 @@
       "name": "Tail2",
       "parent": "Tail1",
       "at": [
-        -0.4,
-        0.33,
+        -0.36,
+        0.19,
+        0
+      ]
+    },
+    {
+      "name": "Tail3",
+      "parent": "Tail2",
+      "at": [
+        -0.45,
+        0.21,
         0
       ],
       "tip": [
-        -0.47,
-        0.38,
+        -0.5,
+        0.22,
         0
       ]
     },
@@ -70,9 +79,9 @@
       "name": "Thigh.L",
       "parent": "Hips",
       "at": [
-        -0.12,
-        0.2,
-        -0.15
+        -0.05,
+        0.17,
+        -0.17
       ],
       "mirror": true
     },
@@ -80,9 +89,9 @@
       "name": "Shin.L",
       "parent": "Thigh.L",
       "at": [
-        -0.2,
+        -0.1,
         0.1,
-        -0.3
+        -0.32
       ],
       "mirror": true
     },
@@ -90,59 +99,59 @@
       "name": "Foot.L",
       "parent": "Shin.L",
       "at": [
-        -0.22,
-        0.03,
-        -0.42
+        0.04,
+        0.02,
+        -0.31
       ],
+      "mirror": true,
       "tip": [
-        -0.2,
+        0.12,
         0.01,
-        -0.5
-      ],
-      "mirror": true
+        -0.35
+      ]
     },
     {
-      "name": "Upper.L",
+      "name": "FThigh.L",
       "parent": "Chest",
       "at": [
+        0.25,
         0.2,
-        0.22,
-        -0.12
+        -0.13
       ],
       "mirror": true
     },
     {
-      "name": "Fore.L",
-      "parent": "Upper.L",
+      "name": "FShin.L",
+      "parent": "FThigh.L",
       "at": [
         0.3,
-        0.1,
-        -0.2
+        0.13,
+        -0.19
       ],
       "mirror": true
     },
     {
-      "name": "Hand.L",
-      "parent": "Fore.L",
+      "name": "FFoot.L",
+      "parent": "FShin.L",
       "at": [
         0.4,
         0.03,
-        -0.2
+        -0.21
       ],
+      "mirror": true,
       "tip": [
-        0.44,
+        0.47,
         0.01,
-        -0.2
-      ],
-      "mirror": true
+        -0.22
+      ]
     },
     {
       "name": "WingUpper.L",
       "parent": "Chest",
       "at": [
-        0.05,
-        0.3,
-        -0.2
+        0.25,
+        0.32,
+        -0.04
       ],
       "mirror": true
     },
@@ -150,9 +159,9 @@
       "name": "WingMid.L",
       "parent": "WingUpper.L",
       "at": [
-        -0.12,
-        0.2,
-        -0.38
+        0.24,
+        0.33,
+        -0.15
       ],
       "mirror": true
     },
@@ -160,36 +169,39 @@
       "name": "WingTip.L",
       "parent": "WingMid.L",
       "at": [
-        -0.2,
-        0.1,
-        -0.5
+        0.2,
+        0.32,
+        -0.26
       ],
+      "mirror": true,
       "tip": [
-        -0.22,
-        0.05,
-        -0.52
-      ],
-      "mirror": true
+        0.17,
+        0.32,
+        -0.3
+      ]
     }
   ],
   "clips": [
     "idle",
     "walk",
+    "hop",
     "alert",
     "wyvern/fly",
     "flyer/glide",
-    "eat",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
     "sleep-in",
     "sleep-idle",
     "attack",
     "flinch"
   ],
   "frame": {
-    "yaw": 90,
+    "yaw": 89.5,
     "shift": [
-      0.0014,
-      0.2112,
-      -0.0189
+      -0.0022,
+      0.1734,
+      -0.0014
     ]
   },
   "spine": [
@@ -202,7 +214,8 @@
   ],
   "tail": [
     "Tail1",
-    "Tail2"
+    "Tail2",
+    "Tail3"
   ],
   "legs": [
     {
@@ -213,16 +226,13 @@
         "Foot.L"
       ],
       "mirror": "hindRight"
-    }
-  ],
-  "arms": [
+    },
     {
       "id": "frontLeft",
-      "side": 1,
       "chain": [
-        "Upper.L",
-        "Fore.L",
-        "Hand.L"
+        "FThigh.L",
+        "FShin.L",
+        "FFoot.L"
       ],
       "mirror": "frontRight"
     }
@@ -241,8 +251,441 @@
   ],
   "clipTweaks": {
     "walk": {
+      "stride": 0.14,
+      "stepHeight": 0.04,
+      "crouch": 0.06
+    },
+    "hop": {
+      "stride": 0.1,
+      "stepHeight": 0.04,
       "crouch": 0.1,
-      "stride": 0.35
+      "bodyBob": 0.02,
+      "spineFlex": 0.15
+    },
+    "attack": {
+      "scale": {
+        "root": 1,
+        "spine": 0.5
+      }
+    }
+  },
+  "rigid": [
+    {
+      "bone": "WingUpper.L",
+      "min": [
+        -0.33,
+        0.28,
+        -0.17
+      ],
+      "max": [
+        0.3,
+        0.42,
+        -0.05
+      ],
+      "soft": 0.03
+    },
+    {
+      "bone": "WingMid.L",
+      "min": [
+        -0.33,
+        0.28,
+        -0.4
+      ],
+      "max": [
+        0.3,
+        0.42,
+        -0.17
+      ],
+      "soft": 0.03
+    },
+    {
+      "bone": "WingUpper.R",
+      "min": [
+        -0.33,
+        0.28,
+        0.05
+      ],
+      "max": [
+        0.3,
+        0.42,
+        0.17
+      ],
+      "soft": 0.03
+    },
+    {
+      "bone": "WingMid.R",
+      "min": [
+        -0.33,
+        0.28,
+        0.17
+      ],
+      "max": [
+        0.3,
+        0.42,
+        0.4
+      ],
+      "soft": 0.03
+    }
+  ],
+  "extraClips": {
+    "eat-down": {
+      "kind": "pose",
+      "note": "Library eat-down with root lifts scaled by 0.45 for this creature's hip height.",
+      "loops": false,
+      "chainsTo": "eat-loop",
+      "samples": 20,
+      "duration": 0.85,
+      "limits": {
+        "fold": 2.6
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.1
+            }
+          }
+        },
+        {
+          "t": 0.45,
+          "pose": {
+            "root": {
+              "lift": -0.0135,
+              "pitch": 0.05
+            },
+            "spine": {
+              "pitch": 0.14
+            },
+            "head": {
+              "pitch": 1.2
+            },
+            "tail": {
+              "pitch": 0.12
+            }
+          }
+        },
+        {
+          "t": 0.85,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.7
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        }
+      ]
+    },
+    "eat-loop": {
+      "kind": "pose",
+      "note": "Library eat-loop with root lifts scaled by 0.45 for this creature's hip height.",
+      "chainsTo": "eat-up",
+      "samples": 44,
+      "duration": 3.6,
+      "limits": {
+        "fold": 2.6
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.7
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.3,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.77,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.6,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.66,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 0.9,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.77,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 1.2,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.66,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 1.5,
+          "pose": {
+            "root": {
+              "lift": -0.0315,
+              "fore": -0.02,
+              "pitch": 0.11
+            },
+            "spine": {
+              "pitch": 0.28
+            },
+            "head": {
+              "pitch": 1.25,
+              "yaw": -0.02
+            },
+            "tail": {
+              "pitch": 0.24
+            }
+          }
+        },
+        {
+          "t": 1.95,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.73
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 2.25,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.77,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 2.55,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.66,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 2.85,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.77,
+              "yaw": 0.05,
+              "roll": 0.03
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 3.15,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.66,
+              "yaw": -0.05,
+              "roll": -0.03
+            },
+            "tail": {
+              "pitch": 0.16
+            }
+          }
+        },
+        {
+          "t": 3.6,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.7
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        }
+      ]
+    },
+    "eat-up": {
+      "kind": "pose",
+      "note": "Library eat-up with root lifts scaled by 0.45 for this creature's hip height.",
+      "loops": false,
+      "samples": 18,
+      "duration": 0.7,
+      "limits": {
+        "fold": 2.6
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "root": {
+              "lift": -0.036,
+              "pitch": 0.14
+            },
+            "spine": {
+              "pitch": 0.38
+            },
+            "head": {
+              "pitch": 1.7
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.35,
+          "pose": {
+            "root": {
+              "lift": -0.0135,
+              "pitch": 0.05
+            },
+            "spine": {
+              "pitch": 0.14
+            },
+            "head": {
+              "pitch": 0.55
+            },
+            "tail": {
+              "pitch": 0.14
+            }
+          }
+        },
+        {
+          "t": 0.7,
+          "pose": {
+            "tail": {
+              "pitch": 0.1
+            }
+          }
+        }
+      ]
     }
   }
 }

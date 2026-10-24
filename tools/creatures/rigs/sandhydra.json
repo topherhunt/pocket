@@ -2,11 +2,11 @@
   "id": "sandhydra",
   "plan": "serpent",
   "frame": {
-    "yaw": 80.5,
+    "yaw": 144.5,
     "shift": [
-      -0.0011,
-      0.4073,
-      -0.029
+      0.0448,
+      0.3982,
+      0.1275
     ]
   },
   "joints": [
@@ -14,170 +14,166 @@
       "name": "Neck",
       "parent": null,
       "at": [
-        0.03,
-        0.25,
-        0.06
+        0.28,
+        0.19,
+        0
       ]
     },
     {
       "name": "Neck2",
       "parent": "Neck",
       "at": [
-        0,
-        0.6,
-        0.08
+        0.17,
+        0.45,
+        -0.08
       ]
     },
     {
       "name": "Head",
       "parent": "Neck2",
       "at": [
-        0.08,
-        0.74,
-        0.08
+        0.16,
+        0.69,
+        -0.13
       ],
       "tip": [
-        0.18,
-        0.7,
-        0.08
+        0.28,
+        0.66,
+        -0.13
       ]
     },
     {
       "name": "Body1",
       "parent": "Neck",
       "at": [
-        -0.087,
-        0.224,
-        0.103
+        0.13,
+        0.11,
+        0.08
       ]
     },
     {
       "name": "Body2",
       "parent": "Body1",
       "at": [
-        -0.277,
-        0.06,
-        -0.059
+        -0.04,
+        0.11,
+        0.14
       ]
     },
     {
       "name": "Body3",
       "parent": "Body2",
       "at": [
-        -0.121,
-        0.067,
-        -0.479
+        -0.15,
+        0.065,
+        0.2
       ]
     },
     {
       "name": "Body4",
       "parent": "Body3",
       "at": [
-        0.1,
-        0.056,
-        -0.465
+        -0.27,
+        0.06,
+        0.245
       ]
     },
     {
       "name": "Body5",
       "parent": "Body4",
       "at": [
-        0.213,
-        0.051,
-        -0.316
+        -0.38,
+        0.05,
+        0.285
       ]
     },
     {
       "name": "Body6",
       "parent": "Body5",
       "at": [
-        0.272,
-        0.056,
-        -0.154
+        -0.46,
+        0.04,
+        0.31
       ]
     },
     {
       "name": "Tail1",
       "parent": "Body6",
       "at": [
-        0.33,
-        0.05,
-        -0.07
+        -0.52,
+        0.035,
+        0.325
+      ],
+      "tip": [
+        -0.56,
+        0.03,
+        0.335
       ]
     },
     {
       "name": "SideNeckA1",
       "parent": "Neck",
       "at": [
-        0.084,
-        0.36,
-        0.37
+        0.2,
+        0.28,
+        0.03
       ]
     },
     {
       "name": "SideNeckA2",
       "parent": "SideNeckA1",
       "at": [
-        0.06,
-        0.55,
-        0.36
+        0.03,
+        0.45,
+        0
       ]
     },
     {
       "name": "SideHeadA",
       "parent": "SideNeckA2",
       "at": [
-        0.07,
-        0.72,
-        0.36
+        -0.06,
+        0.7,
+        -0.04
       ],
       "tip": [
-        0.14,
-        0.7,
-        0.36
+        0.06,
+        0.68,
+        -0.04
       ]
     },
     {
       "name": "SideNeckC1",
       "parent": "Neck",
       "at": [
-        0.05,
-        0.36,
-        -0.18
+        0.4,
+        0.22,
+        0.03
       ]
     },
     {
       "name": "SideNeckC2",
       "parent": "SideNeckC1",
       "at": [
-        0.035,
-        0.55,
-        -0.18
+        0.5,
+        0.45,
+        0.02
       ]
     },
     {
       "name": "SideHeadC",
       "parent": "SideNeckC2",
       "at": [
-        0.05,
-        0.72,
-        -0.2
+        0.43,
+        0.7,
+        -0.04
       ],
       "tip": [
-        0.12,
-        0.7,
-        -0.2
+        0.55,
+        0.68,
+        -0.05
       ]
     }
-  ],
-  "clips": [
-    "idle",
-    "slither",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
   ],
   "spine": [],
   "head": [
@@ -193,5 +189,30 @@
     "Body6",
     "Tail1"
   ],
-  "legs": []
+  "legs": [],
+  "clips": [
+    "idle",
+    "slither",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
+  "extraHeads": [
+    {
+      "chain": [
+        "SideNeckA1",
+        "SideNeckA2",
+        "SideHeadA"
+      ]
+    },
+    {
+      "chain": [
+        "SideNeckC1",
+        "SideNeckC2",
+        "SideHeadC"
+      ]
+    }
+  ]
 }

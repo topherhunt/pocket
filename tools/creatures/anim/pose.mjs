@@ -59,7 +59,7 @@
  */
 
 import { add, dot, loadSkeleton, qAxisAngle, qMul, qRotate, scale, sub } from './skeleton.mjs'
-import { armsOf, bend, bendHeads, bodyPath, contactOf, faceForward, headsOf, limbSetup, pairsOf, poser, seed, solveLimb } from './gait.mjs'
+import { armsOf, bend, bendHeads, bodyPath, contactOf, faceForward, headsOf, limbSetup, perchOf, tailsOf, pairsOf, poser, seed, solveLimb } from './gait.mjs'
 import { ARM_HANDLES, poseArm } from './arm.mjs'
 
 const ZERO = { lift: 0, fore: 0, lat: 0, pitch: 0, yaw: 0, roll: 0, curl: 0, wave: 0, phase: 0 }
@@ -100,13 +100,15 @@ export function poseClip(rigFile, map, rawSpec) {
   // A sit folds a hind leg further than any gait does, so a pose spec may widen
   // the IK's joint limits: `limits: { fold, straighten, hipLimit }` in radians.
   const limits = spec.limits ?? {}
-  const legs = map.legs.map((l) => limbSetup(skel, l, byName))
+  const perch = perchOf(map, map.legs.map((l) => limbSetup(skel, l, byName)), spec.airborne)
+  const legs = perch.legs
   const spine = named(map.spine)
   const heads = headsOf(map, named)
-  const tail = named(map.tail)
+  const tails = tailsOf(map, named)
+  const tail = tails[0]
   const wings = pairsOf(map, 'wings', named)
   const arms = armsOf(map, skel, byName, named)
-  const driven = [...spine, ...heads.flatMap((h) => h.chain), ...tail, ...legs.flatMap((l) => l.chain),
+  const driven = [...spine, ...heads.flatMap((h) => h.chain), ...tails.flat(), ...legs.flatMap((l) => l.chain),
     ...wings.flatMap((w) => w.chain), ...arms.plain.flatMap((a) => a.chain),
     ...arms.jointed.flatMap((a) => a.chain)]
   // The whole body turns about the hips, not about the root joint: Tripo puts a
@@ -146,7 +148,7 @@ export function poseClip(rigFile, map, rawSpec) {
     seed(pose, [root, ...driven])
 
     let offset = add(add(
-      scale(up, (at(t, 'root', 'lift') - spec.crouch) * map.height),
+      scale(up, (at(t, 'root', 'lift') - spec.crouch) * map.height - perch.sink),
       scale(fwd, at(t, 'root', 'fore') * map.wheelbase)),
       scale(lat, at(t, 'root', 'lat') * map.wheelbase))
     // Turning the root joint turns everything about the root's own origin, so
@@ -173,8 +175,10 @@ export function poseClip(rigFile, map, rawSpec) {
       const shift = bodyPath(pose, skel, root, tail, map.frame, { amp: at(t, 'tail', 'wave'), waves: spec.waves ?? 1, phase: at(t, 'tail', 'phase') })
       pose.setOffset(add(offset, scale(lat, shift)))
     }
-    bend(pose, tail, lat, at(t, 'tail', 'pitch') + at(t, 'tail', 'curl'))
-    bend(pose, tail, up, at(t, 'tail', 'yaw'))
+    for (const c of tails) {
+      bend(pose, c, lat, at(t, 'tail', 'pitch') + at(t, 'tail', 'curl') + perch.tail)
+      bend(pose, c, up, at(t, 'tail', 'yaw'))
+    }
     // Mirrored pairs: one number opens or sweeps both, the map's `side` negating
     // whichever has to turn the other way. See `pairsOf` in gait.mjs.
     for (const w of wings) {

@@ -472,7 +472,7 @@ for (const reaction of ['defend', 'display']) {
 
 // Life on the schedule: flyers perch at varied heights and also land, herds hold together, idle beats vary.
 {
-  const flyers = [], herds = new Map(), sleeps = [], anims = new Set(), speeds = new Map()
+  const flyers = [], flyOnly = [], herds = new Map(), sleeps = [], anims = new Set(), speeds = new Map()
   for (const spot of spots(14, 51, wild)) {
     const w = WI.newWorld(), you = { ...spot, yaw: 0 }
     w.warm(you, T(0))
@@ -499,14 +499,18 @@ for (const reaction of ['defend', 'display']) {
     }
     for (const tr of track.values()) {
       if (tr.c.flies && tr.air.length) flyers.push(tr.air)
+      if (tr.c.flies && !tr.c.lands && tr.air.length) flyOnly.push(tr.air)
       if (!speeds.has(tr.c.form)) speeds.set(tr.c.form, tr.c.tempo)
     }
   }
+  const lowest = flyOnly.flat().reduce((m, h) => Math.min(m, h), Infinity)
+  check(flyOnly.length >= 1 && lowest > 0.5, 'a fly-only form never lands', `${flyOnly.length} fly-only creatures, lowest ${lowest.toFixed(2)} m`)
   const all = flyers.flat(), aloft = all.filter((h) => h > 0.3)
   const share = (f) => all.filter(f).length / all.length
   const climbing = aloft.filter((h) => h < 0.5).length / aloft.length
-  check(flyers.length >= 5 && Math.max(...all) <= 4.001 && climbing < 0.1 && share((h) => h <= 0.3) >= 0.05 && share((h) => h <= 0.3) <= 0.5 && flyers.some((a) => Math.max(...a) - Math.min(...a.filter((h) => h > 0.5)) > 1.5),
-    'flyer heights within 0.5-4 m and some ground time', `${flyers.length} flyers, ${all.length} samples: ${(100 * share((h) => h <= 0.3)).toFixed(0)}% on the ground (hops under 0.3 m), ${(100 * climbing).toFixed(1)}% of the airborne ones in an eased takeoff or landing under 0.5 m, highest ${Math.max(...all).toFixed(2)} m`)
+  const top = all.reduce((m, h) => Math.max(m, h), 0)
+  check(flyers.length >= 5 && top <= 4.001 && climbing < 0.1 && share((h) => h <= 0.3) >= 0.05 && share((h) => h <= 0.3) <= 0.5 && flyers.some((a) => Math.max(...a) - Math.min(...a.filter((h) => h > 0.5)) > 1.5),
+    'flyer heights within 0.5-4 m and some ground time', `${flyers.length} flyers, ${all.length} samples: ${(100 * share((h) => h <= 0.3)).toFixed(0)}% on the ground (hops under 0.3 m), ${(100 * climbing).toFixed(1)}% of the airborne ones in an eased takeoff or landing under 0.5 m, highest ${top.toFixed(2)} m`)
   const hs = [...herds.values()].filter((h) => h.ids.length >= 3)
   const worst = Math.max(...hs.map((h) => h.worst))
   check(hs.length >= 3 && worst <= 40, 'herd members stay within 40 m', `${hs.length} herds of 3 or more over 400 s, widest ${worst.toFixed(1)} m`)
@@ -579,11 +583,14 @@ for (const reaction of ['defend', 'display']) {
   const smallest = forms.reduce((a, f) => (f.sizeM < a.sizeM ? f : a))
   check(smallest.sizeM >= FLOOR_M, `no creature is under ${FLOOR_M} m, a level 1 one included`, `${smallest.id} ${smallest.sizeM} m`)
   const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
-  const seen = Object.fromEntries([...'HCSFA'].map((t) => {
+  const sizes = Object.fromEntries([...'HCSFA'].map((t) => {
     const [lo, hi] = wildBand(t)
-    return [t, median(forms.filter((f) => f.tier === t).map((f) => f.sizeM * levelScale((lo + hi) / 2)))]
+    return [t, forms.filter((f) => f.tier === t).map((f) => f.sizeM * levelScale((lo + hi) / 2))]
   }))
+  const seen = Object.fromEntries(Object.entries(sizes).map(([t, s]) => [t, median(s)]))
   check('HCSFA'.split('').every((t, i, all) => i === 0 || seen[all[i - 1]] < seen[t]), 'the median size seen at a tier\'s mid wild level rises H < C < S < F < A', Object.entries(seen).map(([t, m]) => `${t} ${m.toFixed(2)}`).join(', '))
+  const overlap = [...'HCSF'].map((t, i) => [t, sizes[t].filter((s) => s > Math.min(...sizes['CSFA'[i]])).length])
+  check(overlap.every(([, n]) => n >= 3), 'sizes overlap across every tier: at least three forms of each tier outsize the next tier\'s smallest', overlap.map(([t, n]) => `${t} ${n}`).join(', '))
 }
 
 const count = {}

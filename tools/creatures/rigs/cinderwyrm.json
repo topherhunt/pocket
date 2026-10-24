@@ -1,13 +1,13 @@
 {
   "id": "cinderwyrm",
-  "plan": "wyvern",
+  "plan": "quadruped",
   "joints": [
     {
       "name": "Hips",
       "parent": null,
       "at": [
-        -0.04,
-        0.27,
+        -0.05,
+        0.3,
         0
       ]
     },
@@ -15,8 +15,8 @@
       "name": "Chest",
       "parent": "Hips",
       "at": [
-        0.17,
-        0.3,
+        0.2,
+        0.35,
         0
       ]
     },
@@ -24,8 +24,8 @@
       "name": "Neck",
       "parent": "Chest",
       "at": [
-        0.3,
-        0.4,
+        0.27,
+        0.43,
         0
       ]
     },
@@ -33,13 +33,13 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.36,
-        0.46,
+        0.34,
+        0.54,
         0
       ],
       "tip": [
-        0.48,
-        0.42,
+        0.43,
+        0.49,
         0
       ]
     },
@@ -47,111 +47,131 @@
       "name": "Tail1",
       "parent": "Hips",
       "at": [
-        -0.12,
-        0.25,
-        0
+        -0.14,
+        0.24,
+        -0.05
       ]
     },
     {
       "name": "Tail2",
       "parent": "Tail1",
       "at": [
-        -0.3,
-        0.2,
-        0
+        -0.25,
+        0.19,
+        -0.14
       ]
     },
     {
       "name": "Tail3",
       "parent": "Tail2",
       "at": [
-        -0.42,
+        -0.35,
         0.14,
-        0
+        -0.24
       ],
       "tip": [
-        -0.46,
-        0.06,
-        0
+        -0.42,
+        0.1,
+        -0.31
       ]
     },
     {
       "name": "Thigh.L",
       "parent": "Hips",
       "at": [
-        0.05,
-        0.3,
+        -0.03,
+        0.29,
+        -0.11
+      ],
+      "mirror": true
+    },
+    {
+      "name": "Knee.L",
+      "parent": "Thigh.L",
+      "at": [
+        0.04,
+        0.17,
         -0.13
       ],
       "mirror": true
     },
     {
-      "name": "Shin.L",
-      "parent": "Thigh.L",
+      "name": "Ankle.L",
+      "parent": "Knee.L",
       "at": [
-        -0.04,
-        0.13,
-        -0.16
+        -0.07,
+        0.07,
+        -0.13
       ],
       "mirror": true
     },
     {
       "name": "Foot.L",
-      "parent": "Shin.L",
+      "parent": "Ankle.L",
       "at": [
+        -0.03,
         0.03,
-        0.03,
-        -0.17
+        -0.13
       ],
+      "mirror": true,
       "tip": [
-        0.12,
+        0.05,
         0.01,
-        -0.19
+        -0.13
+      ]
+    },
+    {
+      "name": "FThigh.L",
+      "parent": "Chest",
+      "at": [
+        0.22,
+        0.3,
+        -0.11
       ],
       "mirror": true
     },
     {
-      "name": "Arm1.L",
-      "parent": "Chest",
+      "name": "FKnee.L",
+      "parent": "FThigh.L",
       "at": [
-        0.3,
-        0.25,
+        0.2,
+        0.16,
         -0.12
       ],
       "mirror": true
     },
     {
-      "name": "Arm2.L",
-      "parent": "Arm1.L",
+      "name": "FAnkle.L",
+      "parent": "FKnee.L",
       "at": [
-        0.37,
-        0.1,
-        -0.13
+        0.27,
+        0.07,
+        -0.11
       ],
       "mirror": true
     },
     {
-      "name": "Hand.L",
-      "parent": "Arm2.L",
+      "name": "FFoot.L",
+      "parent": "FAnkle.L",
       "at": [
-        0.44,
-        0.02,
-        -0.14
+        0.3,
+        0.03,
+        -0.11
       ],
+      "mirror": true,
       "tip": [
-        0.5,
-        0,
-        -0.15
-      ],
-      "mirror": true
+        0.4,
+        0.01,
+        -0.11
+      ]
     },
     {
       "name": "WingUpper.L",
       "parent": "Chest",
       "at": [
-        0.2,
+        0.17,
         0.4,
-        -0.12
+        -0.08
       ],
       "mirror": true
     },
@@ -159,8 +179,8 @@
       "name": "WingMid.L",
       "parent": "WingUpper.L",
       "at": [
-        0.2,
-        0.52,
+        0.22,
+        0.56,
         -0.3
       ],
       "mirror": true
@@ -169,35 +189,38 @@
       "name": "WingTip.L",
       "parent": "WingMid.L",
       "at": [
-        0.12,
-        0.58,
-        -0.48
+        0.11,
+        0.44,
+        -0.49
       ],
+      "mirror": true,
       "tip": [
-        0.05,
-        0.55,
-        -0.52
-      ],
-      "mirror": true
+        0.1,
+        0.4,
+        -0.5
+      ]
     }
   ],
   "clips": [
     "idle",
     "walk",
+    "alert",
+    "sit",
     "wyvern/fly",
-    "wyvern/sit",
-    "eat",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
     "sleep-in",
     "sleep-idle",
     "attack",
     "flinch"
   ],
   "frame": {
-    "yaw": 90,
+    "yaw": 88,
     "shift": [
-      -0.0049,
-      0.292,
-      0.0014
+      -0.0025,
+      0.3516,
+      -0.0054
     ]
   },
   "spine": [
@@ -218,22 +241,21 @@
       "id": "hindLeft",
       "chain": [
         "Thigh.L",
-        "Shin.L",
+        "Knee.L",
+        "Ankle.L",
         "Foot.L"
       ],
       "mirror": "hindRight"
-    }
-  ],
-  "arms": [
+    },
     {
-      "id": "armLeft",
-      "side": 1,
+      "id": "frontLeft",
       "chain": [
-        "Arm1.L",
-        "Arm2.L",
-        "Hand.L"
+        "FThigh.L",
+        "FKnee.L",
+        "FAnkle.L",
+        "FFoot.L"
       ],
-      "mirror": "armRight"
+      "mirror": "frontRight"
     }
   ],
   "wings": [
@@ -246,6 +268,65 @@
         "WingTip.L"
       ],
       "mirror": "wingRight"
+    }
+  ],
+  "clipTweaks": {},
+  "rigid": [
+    {
+      "bone": "WingMid.L",
+      "min": [
+        0.04,
+        0.12,
+        -0.36
+      ],
+      "max": [
+        0.32,
+        0.7,
+        -0.19
+      ],
+      "soft": 0.03
+    },
+    {
+      "bone": "WingTip.L",
+      "min": [
+        0.04,
+        0.12,
+        -0.52
+      ],
+      "max": [
+        0.32,
+        0.7,
+        -0.36
+      ],
+      "soft": 0.03
+    },
+    {
+      "bone": "WingMid.R",
+      "min": [
+        0.04,
+        0.12,
+        0.19
+      ],
+      "max": [
+        0.32,
+        0.7,
+        0.36
+      ],
+      "soft": 0.03
+    },
+    {
+      "bone": "WingTip.R",
+      "min": [
+        0.04,
+        0.12,
+        0.36
+      ],
+      "max": [
+        0.32,
+        0.7,
+        0.52
+      ],
+      "soft": 0.03
     }
   ]
 }

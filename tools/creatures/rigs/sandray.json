@@ -1,148 +1,148 @@
 {
-  "id": "sandray",
-  "plan": "flyer",
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        0.02,
-        0.12,
-        0
-      ]
-    },
-    {
-      "name": "Back",
-      "parent": "Hips",
-      "at": [
-        0.12,
-        0.12,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Back",
-      "at": [
-        0.2,
-        0.12,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Chest",
-      "at": [
-        0.3,
-        0.1,
-        0
-      ],
-      "tip": [
-        0.42,
-        0.09,
-        0
-      ]
-    },
-    {
-      "name": "Tail1",
-      "parent": "Hips",
-      "at": [
-        -0.12,
-        0.11,
-        0
-      ]
-    },
-    {
-      "name": "Tail2",
-      "parent": "Tail1",
-      "at": [
-        -0.3,
-        0.11,
-        0
-      ],
-      "tip": [
-        -0.47,
-        0.1,
-        0
-      ]
-    },
-    {
-      "name": "WingUpper.L",
-      "parent": "Chest",
-      "at": [
-        0.12,
-        0.1,
-        -0.12
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingMid.L",
-      "parent": "WingUpper.L",
-      "at": [
-        0.1,
-        0.08,
-        -0.3
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingTip.L",
-      "parent": "WingMid.L",
-      "at": [
-        0.05,
-        0.06,
-        -0.47
-      ],
-      "tip": [
-        0,
-        0.06,
-        -0.5
-      ],
-      "mirror": true
-    }
-  ],
-  "clips": [
-    "flyer/glide",
-    "fly",
-    "fish/idle",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 85,
-    "shift": [
-      -0.0058,
-      0.0995,
-      -0.0147
-    ]
-  },
-  "spine": [
-    "Hips",
-    "Back",
-    "Chest"
-  ],
-  "head": [
-    "Head"
-  ],
-  "tail": [
-    "Tail1",
-    "Tail2"
-  ],
-  "legs": [],
-  "wings": [
-    {
-      "id": "wingLeft",
-      "side": 1,
-      "chain": [
-        "WingUpper.L",
-        "WingMid.L",
-        "WingTip.L"
-      ],
-      "mirror": "wingRight"
-    }
+ "id": "sandray",
+ "plan": "flyer",
+ "frame": {
+  "yaw": 90,
+  "shift": [
+   -0.0006,
+   0.0779,
+   0.0021
   ]
+ },
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    0,
+    0.095,
+    0
+   ]
+  },
+  {
+   "name": "Back",
+   "parent": "Hips",
+   "at": [
+    0.14,
+    0.09,
+    0
+   ]
+  },
+  {
+   "name": "Chest",
+   "parent": "Back",
+   "at": [
+    0.27,
+    0.09,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Chest",
+   "at": [
+    0.38,
+    0.07,
+    0
+   ],
+   "tip": [
+    0.49,
+    0.04,
+    0
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Hips",
+   "at": [
+    -0.1,
+    0.1,
+    0
+   ]
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "at": [
+    -0.3,
+    0.097,
+    0
+   ],
+   "tip": [
+    -0.49,
+    0.078,
+    0
+   ]
+  },
+  {
+   "name": "WingUpper.L",
+   "parent": "Chest",
+   "at": [
+    0.14,
+    0.09,
+    -0.07
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingMid.L",
+   "parent": "WingUpper.L",
+   "at": [
+    0.12,
+    0.065,
+    -0.28
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingTip.L",
+   "parent": "WingMid.L",
+   "at": [
+    0.07,
+    0.085,
+    -0.46
+   ],
+   "tip": [
+    0.065,
+    0.09,
+    -0.49
+   ],
+   "mirror": true
+  }
+ ],
+ "clips": [
+  "flyer/glide",
+  "fly",
+  "fish/idle",
+  "eat",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "spine": [
+  "Hips",
+  "Back",
+  "Chest"
+ ],
+ "head": [
+  "Head"
+ ],
+ "tail": [
+  "Tail1",
+  "Tail2"
+ ],
+ "legs": [],
+ "wings": [
+  {
+   "id": "wingLeft",
+   "side": 1,
+   "chain": [
+    "WingUpper.L",
+    "WingMid.L",
+    "WingTip.L"
+   ],
+   "mirror": "wingRight"
+  }
+ ]
 }

@@ -17,7 +17,7 @@ const VITE_PORT = Number(process.env.SCEN_VITE_PORT ?? 5495)
 const CDP_PORT = Number(process.env.SCEN_CDP_PORT ?? 9495)
 const OUT = 'tmp/scenarios'
 const ONLY = process.argv.slice(2)
-const SETTLE_MS = { 'cave-mouth': 40000 }
+const SETTLE_MS = { 'cave-mouth': 40000, 'forest-fight': 6000 } // the wild moves on: a defender left standing wanders into her
 const SETTLE_DEFAULT_MS = 20000
 const REAL_KEY = 'v2.save.2.island'
 const SENTINEL = '{"sentinel":"real save, must survive"}'
@@ -69,7 +69,7 @@ const before = await state()
 const ids = await page.evaluate('v2scenarios.ids')
 const run = ONLY.length ? ids.filter((id) => ONLY.includes(id)) : ids
 
-for (const id of run) {
+async function scenario(id) {
   console.log(`\n-- ${id}`)
   await page.evaluate(`v2scenarios.jump(${JSON.stringify(id)})`)
   await sleep(SETTLE_MS[id] ?? SETTLE_DEFAULT_MS)
@@ -82,8 +82,9 @@ for (const id of run) {
   check(Math.abs(s.hour - want) < 1.2, `${id}: the clock reads its hour, the minute a world hour runs on`, `${s.hour.toFixed(2)} h, wanted ${want}`)
 
   if (id === 'forest-fight') {
-    const ahead = (await wildList()).filter((c) => ['defend', 'stalk'].includes(c.reaction)).map((c) => ({ ...c, d: dist(here, c), dot: (s.place.fx * (c.x - here.x) + s.place.fz * (c.z - here.z)) / dist(here, c) })).filter((c) => c.d >= 20 && c.d <= 35 && c.dot > 0.9)
-    check(ahead.length > 0, 'forest-fight: a hostile creature stands 20-35 m ahead', ahead.map((c) => `${c.form} ${c.d.toFixed(1)} m`).join(', '))
+    const around = (await wildList()).map((c) => ({ ...c, d: dist(here, c), dot: (s.place.fx * (c.x - here.x) + s.place.fz * (c.z - here.z)) / dist(here, c) })).filter((c) => c.d < 60)
+    const ahead = around.filter((c) => ['defend', 'stalk'].includes(c.reaction) && c.d >= 20 && c.d <= 35 && c.dot > 0.9)
+    check(ahead.length > 0, 'forest-fight: a hostile creature stands 20-35 m ahead', (ahead.length ? ahead : around).map((c) => `${c.form}/${c.reaction}/${c.mode} ${c.d.toFixed(1)} m dot ${c.dot.toFixed(2)}`).join(', '))
   }
   if (id === 'labyrinth-door') check(dist(here, s.place.gate) <= 14, 'labyrinth-door: the entrance is within 14 m', `${dist(here, s.place.gate).toFixed(1)} m`)
   if (id === 'cave-mouth') {
@@ -109,6 +110,9 @@ for (const id of run) {
   console.log(`   screenshot ${OUT}/${id}.png`)
 }
 
+// The fight scenario runs last: while one is on, nothing can jump or leave.
+for (const id of run.filter((id) => id !== 'forest-fight')) await scenario(id)
+
 const after = await page.evaluate(`localStorage.getItem(${JSON.stringify(REAL_KEY)})`)
 check(after === SENTINEL, 'the real save key is untouched by every jump')
 if (run.length) {
@@ -121,14 +125,13 @@ if (run.length) {
   await shot('back-to-my-game')
 }
 
-// The fight is last: nothing can jump while one is on.
 if (run.includes('forest-fight')) {
+  await scenario('forest-fight')
   console.log('\n-- forest-fight, walking forward')
-  await page.evaluate(`v2scenarios.jump('forest-fight')`)
-  await sleep(SETTLE_DEFAULT_MS)
   const s = await state()
   const here = { x: s.feet.x, z: s.feet.z }
-  const lead = (await wildList()).filter((c) => ['defend', 'stalk'].includes(c.reaction)).sort((a, b) => dist(here, a) - dist(here, b))[0]
+  check(!s.fighting, 'forest-fight: no fight starts until she walks forward')
+  const lead = (await wildList()).filter((c) => c.reaction === 'defend').sort((a, b) => dist(here, a) - dist(here, b))[0]
   let fought = false, at = here
   for (let k = 0; k < 40 && !fought; k++) {
     at = { x: at.x + s.place.fx * 2, z: at.z + s.place.fz * 2 }

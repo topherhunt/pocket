@@ -210,6 +210,13 @@ check(threw, 'a second creature cannot be sealed without a free slot')
   spent.rewalk()
   check(!spent.pocket.walking.has('m1') && spent.pocket.walking.has('m2'), 'a spent creature stays in the Fold until it is healed to half')
   check(spent.use('m1', { k: 'revive', frac: 0.5, respect: 5 }) && spent.get('m1').hp > 0 && spent.pocket.walking.has('m1'), 'a revive tonic brings a spent creature back')
+  const lone = make([10], 60)
+  lone.syncSlots(1)
+  lone.get('m1').hp = 1
+  lone.rewalk()
+  lone.tick(0)
+  lone.tick(30)
+  check(lone.pocket.walking.has('m1') && lone.out(1).length === 1, 'a lone creature the Fold healed to half walks out again on its own', `hp ${lone.get('m1').hp.toFixed(1)}/${lone.get('m1').maxHp}`)
 }
 
 // --- the six, retuned and swapped

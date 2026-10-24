@@ -75,7 +75,7 @@ for (const sc of SCENARIOS) {
     const lead = place.lead, d = dist(place, lead)
     check(d >= 20 && d <= 30, 'forest-fight: the lead creature stands 20-30 m ahead', `${d.toFixed(1)} m`)
     check(place.fx * (lead.x - place.x) + place.fz * (lead.z - place.z) > 0.99 * d, 'forest-fight: she faces it')
-    check(['defend', 'stalk'].includes(place.reaction), 'forest-fight: the creature is one that charges', place.reaction)
+    check(place.reaction === 'defend', 'forest-fight: the creature holds its ground and fights', place.reaction)
   }
   if (sc.id === 'labyrinth-door') check(near(place.gate.x, place.gate.z, 14) && near(place.gate.mouth[0], place.gate.mouth[1], 12), 'labyrinth-door: the gate is within 14 m', `${dist(place, place.gate).toFixed(1)} m`)
   if (sc.id === 'cave-mouth') check(near(place.mouth.x, place.mouth.z, 11), 'cave-mouth: the mouth is within 11 m', `${dist(place, place.mouth).toFixed(1)} m`)

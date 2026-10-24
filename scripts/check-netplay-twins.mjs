@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 
 import { WILD } from '../src/pocket/wild-world.js'
 import { loadWildIsland } from './lib/wild-island.mjs'
+import { wildNetLayer } from '../src/v2/wild-net.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -171,7 +172,11 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   const rec = A.world.interrupts().find((r) => r.id === near.id)
   check(!!rec && rec.releasedAt !== null && rec.dur >= 10 && rec.dur <= 30, 'interrupt: the record names the creature, when it was let go and a 10 to 30 s catch-up', JSON.stringify(rec))
   check(before > 0.5, 'interrupt: before B adopts the record B draws the creature elsewhere', `${before.toFixed(2)} m apart`)
-  B.world.applyInterrupt(JSON.parse(JSON.stringify(rec)))
+  const wire = []
+  wildNetLayer(A.world).pending(wire)
+  const anchor = JSON.parse(JSON.stringify(wire.find((a) => a[0] === `wc:${near.id}`)))
+  check(/^[a-z0-9:,-]{1,32}$/.test(anchor[0]) && JSON.stringify(anchor).length <= 256, 'interrupt: the record goes as a relay anchor the server accepts (key alphabet, 256 bytes)', JSON.stringify(anchor))
+  wildNetLayer(B.world).apply(anchor)
   let worst = 0, speedMax = 0, last = { x: near.x, z: near.z }
   for (let k = 1; k <= 35; k++) {
     A.runTo(t + k, away)

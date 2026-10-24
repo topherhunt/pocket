@@ -1,228 +1,247 @@
 {
-  "id": "stumpowl",
-  "plan": "bird",
-  "frame": {
-    "yaw": 3.5,
-    "shift": [
-      -0.0063,
-      0.4923,
-      0.0064
-    ]
-  },
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        -0.05,
-        0.42,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Hips",
-      "at": [
-        0.08,
-        0.62,
-        0
-      ]
-    },
-    {
-      "name": "Neck",
-      "parent": "Chest",
-      "at": [
-        0.14,
-        0.78,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Neck",
-      "at": [
-        0.2,
-        0.86,
-        0
-      ],
-      "tip": [
-        0.28,
-        0.82,
-        0
-      ]
-    },
-    {
-      "name": "Tail1",
-      "parent": "Hips",
-      "at": [
-        -0.14,
-        0.26,
-        0
-      ]
-    },
-    {
-      "name": "Tail2",
-      "parent": "Tail1",
-      "at": [
-        -0.24,
-        0.12,
-        0
-      ],
-      "tip": [
-        -0.28,
-        0.04,
-        0
-      ]
-    },
-    {
-      "name": "Thigh.L",
-      "parent": "Hips",
-      "at": [
-        0,
-        0.34,
-        -0.1
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Shin.L",
-      "parent": "Thigh.L",
-      "at": [
-        0.08,
-        0.14,
-        -0.14
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Foot.L",
-      "parent": "Shin.L",
-      "at": [
-        0.18,
-        0.03,
-        -0.16
-      ],
-      "tip": [
-        0.24,
-        0,
-        -0.16
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingUpper.L",
-      "parent": "Chest",
-      "at": [
-        0.02,
-        0.66,
-        -0.16
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingMid.L",
-      "parent": "WingUpper.L",
-      "at": [
-        0,
-        0.42,
-        -0.34
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingTip.L",
-      "parent": "WingMid.L",
-      "at": [
-        -0.06,
-        0.16,
-        -0.4
-      ],
-      "tip": [
-        -0.08,
-        0.12,
-        -0.41
-      ],
-      "mirror": true
-    }
-  ],
-  "spine": [
-    "Hips",
-    "Chest"
-  ],
-  "head": [
-    "Neck",
-    "Head"
-  ],
-  "tail": [
-    "Tail1",
-    "Tail2"
-  ],
-  "legs": [
-    {
-      "id": "hindLeft",
-      "chain": [
-        "Thigh.L",
-        "Shin.L",
-        "Foot.L"
-      ],
-      "mirror": "hindRight"
-    }
-  ],
-  "wings": [
-    {
-      "id": "wingLeft",
-      "side": 1,
-      "chain": [
-        "WingUpper.L",
-        "WingMid.L",
-        "WingTip.L"
-      ],
-      "mirror": "wingRight"
-    }
-  ],
-  "clips": [
-    "idle",
-    "peck",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "fly",
-    "flinch"
-  ],
-  "clipTweaks": {
-    "fly": {
-      "duration": 0.4,
-      "wingBeat": 1.6
-    }
-  },
-  "rigid": [
-    {
-      "bone": "Chest",
-      "min": [
-        -0.25,
-        0.5,
-        -0.13
-      ],
-      "max": [
-        0.14,
-        0.9,
-        0.13
-      ],
-      "soft": 0.05
-    },
-    {
-      "bone": "Hips",
-      "min": [
-        -0.32,
-        0.38,
-        -0.12
-      ],
-      "max": [
-        0.1,
-        0.5,
-        0.12
-      ],
-      "soft": 0.05
-    }
+ "id": "stumpowl",
+ "plan": "bird",
+ "frame": {
+  "yaw": 90,
+  "shift": [
+   0.0004,
+   0.357,
+   0.0042
   ]
+ },
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    -0.07,
+    0.33,
+    0
+   ]
+  },
+  {
+   "name": "Chest",
+   "parent": "Hips",
+   "at": [
+    0.02,
+    0.42,
+    0
+   ]
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "at": [
+    0.08,
+    0.52,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "at": [
+    0.12,
+    0.58,
+    0
+   ],
+   "tip": [
+    0.29,
+    0.47,
+    0
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Hips",
+   "at": [
+    -0.17,
+    0.3,
+    0
+   ]
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "at": [
+    -0.24,
+    0.18,
+    0
+   ],
+   "tip": [
+    -0.28,
+    0.06,
+    0
+   ]
+  },
+  {
+   "name": "Thigh.L",
+   "parent": "Hips",
+   "at": [
+    0.02,
+    0.28,
+    -0.12
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Shin.L",
+   "parent": "Thigh.L",
+   "at": [
+    0.03,
+    0.16,
+    -0.13
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot.L",
+   "parent": "Shin.L",
+   "at": [
+    0.035,
+    0.04,
+    -0.14
+   ],
+   "tip": [
+    0.17,
+    0.012,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingUpper.L",
+   "parent": "Chest",
+   "at": [
+    -0.07,
+    0.58,
+    -0.2
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingMid.L",
+   "parent": "WingUpper.L",
+   "at": [
+    -0.095,
+    0.4,
+    -0.34
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingTip.L",
+   "parent": "WingMid.L",
+   "at": [
+    -0.095,
+    0.2,
+    -0.42
+   ],
+   "tip": [
+    -0.09,
+    0.1,
+    -0.435
+   ],
+   "mirror": true
+  }
+ ],
+ "clips": [
+  "idle",
+  "walk",
+  "peck",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "fly",
+  "flinch"
+ ],
+ "spine": [
+  "Hips",
+  "Chest"
+ ],
+ "head": [
+  "Neck",
+  "Head"
+ ],
+ "tail": [
+  "Tail1",
+  "Tail2"
+ ],
+ "legs": [
+  {
+   "id": "hindLeft",
+   "chain": [
+    "Thigh.L",
+    "Shin.L",
+    "Foot.L"
+   ],
+   "mirror": "hindRight"
+  }
+ ],
+ "wings": [
+  {
+   "id": "wingLeft",
+   "side": 1,
+   "chain": [
+    "WingUpper.L",
+    "WingMid.L",
+    "WingTip.L"
+   ],
+   "mirror": "wingRight"
+  }
+ ],
+ "clipTweaks": {
+  "fly": {
+   "duration": 0.4,
+   "wingBeat": 1.6
+  },
+  "walk": {
+   "stride": 0.12,
+   "stepHeight": 0.04
+  }
+ },
+ "rigid": [
+  {
+   "bone": "Hips",
+   "min": [
+    -0.3,
+    0.2,
+    -0.19
+   ],
+   "max": [
+    0.2,
+    0.32,
+    0.19
+   ],
+   "soft": 0.04
+  },
+  {
+   "bone": "Chest",
+   "min": [
+    -0.22,
+    0.32,
+    -0.19
+   ],
+   "max": [
+    0.2,
+    0.44,
+    0.19
+   ],
+   "soft": 0.04
+  },
+  {
+   "bone": "Head",
+   "min": [
+    -0.22,
+    0.44,
+    -0.19
+   ],
+   "max": [
+    0.3,
+    0.72,
+    0.19
+   ],
+   "soft": 0.04
+  }
+ ]
 }

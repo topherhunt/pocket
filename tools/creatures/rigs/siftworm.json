@@ -1,13 +1,21 @@
 {
   "id": "siftworm",
   "plan": "serpent",
+  "frame": {
+    "yaw": 90.5,
+    "shift": [
+      0.0038,
+      0.1052,
+      0.0024
+    ]
+  },
   "joints": [
     {
       "name": "Neck",
       "parent": null,
       "at": [
-        0.42,
-        0.2,
+        0.31,
+        0.11,
         0
       ]
     },
@@ -15,13 +23,13 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.52,
-        0.17,
+        0.43,
+        0.1,
         0
       ],
       "tip": [
-        0.6,
-        0.15,
+        0.5,
+        0.09,
         0
       ]
     },
@@ -29,8 +37,8 @@
       "name": "Body1",
       "parent": "Neck",
       "at": [
-        0.2,
-        0.2,
+        0.18,
+        0.105,
         0
       ]
     },
@@ -38,8 +46,8 @@
       "name": "Body2",
       "parent": "Body1",
       "at": [
-        0,
-        0.2,
+        0.03,
+        0.095,
         0
       ]
     },
@@ -47,8 +55,8 @@
       "name": "Body3",
       "parent": "Body2",
       "at": [
-        -0.2,
-        0.2,
+        -0.12,
+        0.085,
         0
       ]
     },
@@ -56,8 +64,8 @@
       "name": "Body4",
       "parent": "Body3",
       "at": [
-        -0.4,
-        0.2,
+        -0.26,
+        0.075,
         0
       ]
     },
@@ -65,93 +73,19 @@
       "name": "Tail1",
       "parent": "Body4",
       "at": [
-        -0.58,
-        0.2,
+        -0.38,
+        0.055,
         0
       ],
       "tip": [
-        -0.64,
-        0.2,
+        -0.47,
+        0.035,
         0
-      ]
-    },
-    {
-      "name": "ClawFront.R",
-      "parent": "Neck",
-      "at": [
-        0.5,
-        0.07,
-        0.19
-      ],
-      "tip": [
-        0.56,
-        0.02,
-        0.19
-      ]
-    },
-    {
-      "name": "ClawFront.L",
-      "parent": "Neck",
-      "at": [
-        0.5,
-        0.06,
-        -0.2
-      ],
-      "tip": [
-        0.52,
-        0,
-        -0.2
-      ]
-    },
-    {
-      "name": "ClawMid.R",
-      "parent": "Neck",
-      "at": [
-        0.36,
-        0.08,
-        0.25
-      ],
-      "tip": [
-        0.4,
-        0.02,
-        0.25
-      ]
-    },
-    {
-      "name": "ClawMid.L",
-      "parent": "Neck",
-      "at": [
-        0.36,
-        0.08,
-        -0.25
-      ],
-      "tip": [
-        0.4,
-        0.02,
-        -0.25
       ]
     }
   ],
-  "clips": [
-    "idle",
-    "slither",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 132.5,
-    "shift": [
-      0.0562,
-      0.1636,
-      0.0039
-    ]
-  },
   "spine": [],
   "head": [
-    "Neck",
     "Head"
   ],
   "tail": [
@@ -161,5 +95,14 @@
     "Body4",
     "Tail1"
   ],
-  "legs": []
+  "legs": [],
+  "clips": [
+    "idle",
+    "slither",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ]
 }

@@ -61,8 +61,11 @@ const CANON = {
   alert: { from: ['alert', 'idle', 'hover', 'pulse', 'drift'], loop: true },
   sleep: { from: ['sleep-idle', 'sleep-in', 'idle', 'hover', 'pulse', 'drift'], loop: true },
   graze: { from: ['eat-loop', 'eat', 'peck', 'dig', 'idle', 'hover', 'pulse', 'drift'], loop: true },
+  fly: { from: ['fly', 'glide'], loop: true, optional: true },
 }
 const REQUIRED = ['idle', 'walk', 'attack']
+/** Ground clips: a form with `fly` and none of these can only fly, so it fights aloft. */
+const GROUNDED = ['walk', 'slither', 'trot', 'hop', 'run']
 const RUN_ALIAS_RATE = 1.7
 
 // --- roster set and sizes ----------------------------------------------------
@@ -387,6 +390,7 @@ function shipOne(id) {
   }
   for (const [name, spec] of Object.entries(CANON)) {
     const srcClip = spec.from.find((c) => have.has(c))
+    if (!srcClip && spec.optional) continue
     if (!srcClip) {
       if (REQUIRED.includes(name)) throw new Error(`${id}: no clip for ${name} (wanted ${spec.from.join('|')}, have ${[...have].join(',')})`)
       throw new Error(`${id}: nothing at all for ${name}`)
@@ -395,6 +399,9 @@ function shipOne(id) {
     const e = bakeClip(srcClip, spec.loop)
     clips[name] = { ...e, src: srcClip, rate: name === 'run' && srcClip === clips.walk?.src ? RUN_ALIAS_RATE : name === 'walk' && srcClip === 'run' ? 1 / RUN_ALIAS_RATE : 1 }
   }
+  // `hover`: the form fights aloft; the rig map's `hover` picks it for a form that also walks.
+  const hover = !!clips.fly && (map.hover === true || !GROUNDED.some((c) => have.has(c)))
+  if (map.hover && !clips.fly) throw new Error(`${id}: the rig map says hover, but there is no fly clip`)
   if (sizeScaleErr > SCALE_TOL) throw new Error(`${id}: bones scale by ${sizeScaleErr.toFixed(3)} in a clip, which a quaternion pose cannot carry`)
 
   // Ground speeds the gait solver measured, in the rig's own units, now metres per second.
@@ -427,7 +434,7 @@ function shipOne(id) {
   const radius = Math.hypot(Math.max(Math.abs(min[0]), Math.abs(max[0])), max[1], Math.max(Math.abs(min[2]), Math.abs(max[2])))
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
     id, tier: form.tier, plan: planOf(map), sizeM: form.sizeM, fit: form.fit, sized: form.sized,
-    joints: J, slot, bounds: { min, max, radius }, speeds, clips, lods: lodMeta, weightsFixed, restErr,
+    joints: J, slot, bounds: { min, max, radius }, speeds, clips, ...(clips.fly ? { hover } : {}), lods: lodMeta, weightsFixed, restErr,
   }))
   console.log(`${id}: ${planOf(map)} ${form.sizeM}m J${J} lods ${lodMeta.map((l) => l.tris).join('/')} tris, ${baked.size} clips baked, ${(anim.length * 2 / 1024).toFixed(0)} KB anim`)
 }

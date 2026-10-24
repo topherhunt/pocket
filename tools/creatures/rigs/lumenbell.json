@@ -1,219 +1,228 @@
 {
-  "id": "lumenbell",
-  "plan": "flyer",
-  "joints": [
-    {
-      "name": "Bell",
-      "parent": null,
-      "at": [
-        -0.05,
-        0.7,
-        0
-      ]
-    },
-    {
-      "name": "Body",
-      "parent": "Bell",
-      "at": [
-        0.08,
-        0.55,
-        0
-      ]
-    },
-    {
-      "name": "Neck",
-      "parent": "Body",
-      "at": [
-        0.13,
-        0.55,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Neck",
-      "at": [
-        0.2,
-        0.46,
-        0
-      ],
-      "tip": [
-        0.25,
-        0.38,
-        0
-      ]
-    },
-    {
-      "name": "Tail1",
-      "parent": "Bell",
-      "at": [
-        -0.06,
-        0.45,
-        0
-      ]
-    },
-    {
-      "name": "Tail2",
-      "parent": "Tail1",
-      "at": [
-        -0.08,
-        0.25,
-        0
-      ]
-    },
-    {
-      "name": "Tail3",
-      "parent": "Tail2",
-      "at": [
-        -0.08,
-        0.05,
-        0
-      ],
-      "tip": [
-        -0.08,
-        0,
-        0
-      ]
-    },
-    {
-      "name": "WingUpper.L",
-      "parent": "Body",
-      "at": [
-        0,
-        0.8,
-        -0.1
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingMid.L",
-      "parent": "WingUpper.L",
-      "at": [
-        0,
-        0.76,
-        -0.3
-      ],
-      "mirror": true
-    },
-    {
-      "name": "WingTip.L",
-      "parent": "WingMid.L",
-      "at": [
-        0,
-        0.7,
-        -0.48
-      ],
-      "tip": [
-        0,
-        0.68,
-        -0.5
-      ],
-      "mirror": true
-    },
-    {
-      "name": "LowWing1.L",
-      "parent": "Body",
-      "at": [
-        0.05,
-        0.5,
-        -0.1
-      ],
-      "mirror": true
-    },
-    {
-      "name": "LowWing2.L",
-      "parent": "LowWing1.L",
-      "at": [
-        0,
-        0.5,
-        -0.3
-      ],
-      "mirror": true
-    },
-    {
-      "name": "LowWing3.L",
-      "parent": "LowWing2.L",
-      "at": [
-        0,
-        0.45,
-        -0.45
-      ],
-      "tip": [
-        0,
-        0.44,
-        -0.47
-      ],
-      "mirror": true
-    }
-  ],
-  "spine": [
-    "Bell",
-    "Body"
-  ],
-  "head": [
-    "Neck",
-    "Head"
-  ],
-  "tail": [
-    "Tail1",
-    "Tail2",
-    "Tail3"
-  ],
-  "legs": [],
-  "wings": [
-    {
-      "id": "wingLeft",
-      "side": 1,
-      "chain": [
-        "WingUpper.L",
-        "WingMid.L",
-        "WingTip.L"
-      ],
-      "mirror": "wingRight"
-    },
-    {
-      "id": "wing2Left",
-      "side": 1,
-      "chain": [
-        "LowWing1.L",
-        "LowWing2.L",
-        "LowWing3.L"
-      ],
-      "mirror": "wing2Right"
-    }
-  ],
-  "clips": [
-    "fly",
-    "glide",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 90,
-    "shift": [
-      0.0007,
-      0.4419,
-      -0.0008
-    ]
+ "id": "lumenbell",
+ "plan": "flyer",
+ "frame": {
+  "yaw": 90,
+  "shift": [
+   0.0052,
+   0.4298,
+   0.0006
+  ]
+ },
+ "joints": [
+  {
+   "name": "Bell",
+   "parent": null,
+   "at": [
+    0,
+    0.6,
+    0
+   ]
   },
-  "styles": {
-    "attack": "grab"
+  {
+   "name": "Body",
+   "parent": "Bell",
+   "at": [
+    0,
+    0.52,
+    0
+   ]
   },
-  "clipTweaks": {
-    "fly": {
-      "wingSweep": -1,
-      "tailSway": 0.45,
-      "tailLift": 0.35,
-      "wingRoll": -1.4,
-      "wingLevel": 0
-    },
-    "glide": {
-      "wingSweep": -1,
-      "wingRoll": -1.4,
-      "wingLevel": 0
-    }
+  {
+   "name": "Neck",
+   "parent": "Body",
+   "at": [
+    0.06,
+    0.5,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "at": [
+    0.11,
+    0.45,
+    0
+   ],
+   "tip": [
+    0.14,
+    0.4,
+    0
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Bell",
+   "at": [
+    -0.07,
+    0.48,
+    0
+   ]
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "at": [
+    -0.1,
+    0.32,
+    0
+   ]
+  },
+  {
+   "name": "Tail3",
+   "parent": "Tail2",
+   "at": [
+    -0.11,
+    0.15,
+    0
+   ],
+   "tip": [
+    -0.12,
+    0.03,
+    0
+   ]
+  },
+  {
+   "name": "WingUpper.L",
+   "parent": "Body",
+   "at": [
+    0.06,
+    0.6,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingMid.L",
+   "parent": "WingUpper.L",
+   "at": [
+    0.08,
+    0.73,
+    -0.31
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingTip.L",
+   "parent": "WingMid.L",
+   "at": [
+    0.09,
+    0.84,
+    -0.46
+   ],
+   "tip": [
+    0.09,
+    0.86,
+    -0.49
+   ],
+   "mirror": true
+  },
+  {
+   "name": "LowWing1.L",
+   "parent": "Body",
+   "at": [
+    0.06,
+    0.53,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "LowWing2.L",
+   "parent": "LowWing1.L",
+   "at": [
+    0.07,
+    0.5,
+    -0.25
+   ],
+   "mirror": true
+  },
+  {
+   "name": "LowWing3.L",
+   "parent": "LowWing2.L",
+   "at": [
+    0.08,
+    0.45,
+    -0.34
+   ],
+   "tip": [
+    0.08,
+    0.43,
+    -0.37
+   ],
+   "mirror": true
   }
+ ],
+ "spine": [
+  "Bell",
+  "Body"
+ ],
+ "head": [
+  "Neck",
+  "Head"
+ ],
+ "tail": [
+  "Tail1",
+  "Tail2",
+  "Tail3"
+ ],
+ "legs": [],
+ "wings": [
+  {
+   "id": "wingLeft",
+   "side": 1,
+   "chain": [
+    "WingUpper.L",
+    "WingMid.L",
+    "WingTip.L"
+   ],
+   "mirror": "wingRight"
+  },
+  {
+   "id": "wing2Left",
+   "side": 1,
+   "chain": [
+    "LowWing1.L",
+    "LowWing2.L",
+    "LowWing3.L"
+   ],
+   "mirror": "wing2Right"
+  }
+ ],
+ "clips": [
+  "idle",
+  "fly",
+  "glide",
+  "eat",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "styles": {
+  "attack": "grab"
+ },
+ "extraClips": {
+  "idle": {
+   "note": "Hovering in place: the glide held slower, a gentle bob and the wings barely stirring.",
+   "duration": 4,
+   "samples": 40,
+   "airborne": true,
+   "stride": 0,
+   "duty": 1,
+   "stepHeight": 0,
+   "toeOff": 0,
+   "crouch": -0.05,
+   "bodyBob": 0.015,
+   "bobFreq": 1,
+   "spineRoll": 0.08,
+   "tailSway": 0.15,
+   "headYaw": 0.1,
+   "wingSpread": 0.15,
+   "wingSweep": -0.15,
+   "wingBeat": 0.12,
+   "wingFreq": 1
+  }
+ }
 }

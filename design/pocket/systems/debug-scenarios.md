@@ -8,13 +8,13 @@ Code: `src/v2/debug/scenarios.js` (data and resolvers, three-free), wiring in `s
 
 | id | label | hour | what it sets |
 | -- | -- | -- | -- |
-| forest-fight | forest fight | 10 | A forest wild creature that defends or stalks, 27 m ahead; walking forward starts a fight. The first cell outward from the cove whose lead holds through four world hours |
+| forest-fight | forest fight | 10 | A forest wild creature that holds its ground (`defend`), 27 m ahead in plain sight; walking forward starts a fight. The first cell outward from the cove whose lead holds through four world hours |
 | labyrinth-door | labyrinth door | 14 | 10 m past the gate-mouth of the labyrinth nearest the cove, facing the gate; rope and oil in the purse |
 | vault-summit | vault summit | 12 | The nearest ring point 64-120 m from the Vault (outside its 60 m reach) with the plinth rim in sight, six apex creatures, `door.ready` done so the door opens as she arrives |
 | cave-mouth | cave mouth | 15 | 10 m out from the cave mouth nearest the cove, facing in; pickaxe, oil, rope, glowstone |
 | town-dusk | town at dusk | 18 | On the first road into the town nearest the cove, facing its square |
 | vault-hall | vault hall | 12 | Inside the Vault after the reveal: door open, keystone found, one Guardian beaten and its seed carried to the well |
-| zone-guardian | zone guardian | 11 | Inside a desert zone 130 m from its seed, within the Guardian's 160 m sight, facing it |
+| zone-guardian | zone guardian | 11 | Inside a desert zone, the nearest ring 50-130 m from its seed with the seed in sight, facing the Guardian |
 | night-wilds | night in the forest | 22 | A night-regime forest creature 30 m ahead, night-sight drops in the purse |
 | hermit-hut | hermit hut | 16 | 16 m from the nearest snow hermitage, facing it |
 

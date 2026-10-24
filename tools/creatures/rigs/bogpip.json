@@ -1,13 +1,21 @@
 {
   "id": "bogpip",
   "plan": "quadruped",
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      0.0003,
+      0.3032,
+      0.0006
+    ]
+  },
   "joints": [
     {
       "name": "Hips",
       "parent": null,
       "at": [
-        -0.15,
-        0.22,
+        -0.25,
+        0.3,
         0
       ]
     },
@@ -15,8 +23,8 @@
       "name": "Back",
       "parent": "Hips",
       "at": [
-        0,
-        0.3,
+        -0.02,
+        0.43,
         0
       ]
     },
@@ -24,8 +32,8 @@
       "name": "Chest",
       "parent": "Back",
       "at": [
-        0.14,
-        0.36,
+        0.2,
+        0.5,
         0
       ]
     },
@@ -33,8 +41,8 @@
       "name": "Neck",
       "parent": "Chest",
       "at": [
-        0.23,
-        0.45,
+        0.3,
+        0.5,
         0
       ]
     },
@@ -42,13 +50,13 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.3,
-        0.55,
+        0.35,
+        0.5,
         0
       ],
       "tip": [
-        0.4,
         0.5,
+        0.42,
         0
       ]
     },
@@ -56,8 +64,8 @@
       "name": "FrontUpper.L",
       "parent": "Chest",
       "at": [
-        0.16,
-        0.34,
+        0.15,
+        0.38,
         -0.2
       ],
       "mirror": true
@@ -66,9 +74,9 @@
       "name": "FrontKnee.L",
       "parent": "FrontUpper.L",
       "at": [
-        0.22,
-        0.2,
-        -0.24
+        0.14,
+        0.17,
+        -0.23
       ],
       "mirror": true
     },
@@ -76,24 +84,24 @@
       "name": "FrontFoot.L",
       "parent": "FrontKnee.L",
       "at": [
-        0.29,
+        0.25,
         0.04,
-        -0.24
+        -0.22
       ],
+      "mirror": true,
       "tip": [
-        0.36,
+        0.34,
         0.01,
-        -0.24
-      ],
-      "mirror": true
+        -0.22
+      ]
     },
     {
       "name": "HindUpper.L",
       "parent": "Hips",
       "at": [
-        -0.22,
-        0.22,
-        -0.2
+        -0.25,
+        0.3,
+        -0.25
       ],
       "mirror": true
     },
@@ -101,9 +109,9 @@
       "name": "HindKnee.L",
       "parent": "HindUpper.L",
       "at": [
-        -0.2,
-        0.1,
-        -0.28
+        -0.1,
+        0.18,
+        -0.27
       ],
       "mirror": true
     },
@@ -111,9 +119,9 @@
       "name": "HindHock.L",
       "parent": "HindKnee.L",
       "at": [
-        -0.1,
-        0.04,
-        -0.32
+        -0.42,
+        0.09,
+        -0.26
       ],
       "mirror": true
     },
@@ -121,47 +129,18 @@
       "name": "HindFoot.L",
       "parent": "HindHock.L",
       "at": [
-        -0.04,
-        0.02,
-        -0.34
+        -0.37,
+        0.03,
+        -0.25
       ],
+      "mirror": true,
       "tip": [
-        0.02,
-        0,
-        -0.34
-      ],
-      "mirror": true
+        -0.12,
+        0.01,
+        -0.25
+      ]
     }
   ],
-  "clips": [
-    "idle",
-    "sit",
-    "hop",
-    "alert",
-    "eat-down",
-    "eat-loop",
-    "eat-up",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 0.5,
-    "shift": [
-      -0.0022,
-      0.367,
-      0.0019
-    ]
-  },
-  "clipTweaks": {
-    "hop": {
-      "stride": 0.2,
-      "stepHeight": 0.1,
-      "crouch": 0.12,
-      "bodyBob": 0.03
-    }
-  },
   "spine": [
     "Hips",
     "Back",
@@ -192,5 +171,159 @@
       ],
       "mirror": "hindRight"
     }
-  ]
+  ],
+  "clips": [
+    "idle",
+    "sit",
+    "hop",
+    "alert",
+    "eat-down",
+    "eat-loop",
+    "eat-up",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
+  "clipTweaks": {
+    "hop": {
+      "stride": 0.2,
+      "stepHeight": 0.1,
+      "crouch": 0.12,
+      "bodyBob": 0.03
+    }
+  },
+  "extraClips": {
+    "sit": {
+      "kind": "pose",
+      "note": "Sit at bogpip hip height 0.3 m: root lift, hind foot fore and spine pitch scaled.",
+      "samples": 44,
+      "limits": {
+        "hipLimit": 1.5
+      },
+      "keys": [
+        {
+          "t": 0,
+          "pose": {
+            "tail": {
+              "pitch": 0.9
+            }
+          }
+        },
+        {
+          "t": 0.5,
+          "pose": {
+            "root": {
+              "lift": -0.072
+            },
+            "spine": {
+              "pitch": -0.16
+            },
+            "head": {
+              "pitch": 0.1
+            },
+            "tail": {
+              "pitch": 1
+            },
+            "legs": {
+              "hindLeft": {
+                "fore": 0.06
+              },
+              "hindRight": {
+                "fore": 0.06
+              }
+            }
+          }
+        },
+        {
+          "t": 1.3,
+          "pose": {
+            "root": {
+              "lift": -0.27,
+              "fore": -0.05
+            },
+            "spine": {
+              "pitch": -0.62
+            },
+            "head": {
+              "pitch": 0.42
+            },
+            "tail": {
+              "pitch": 2,
+              "yaw": 0.55
+            },
+            "legs": {
+              "hindLeft": {
+                "fore": 0.16
+              },
+              "hindRight": {
+                "fore": 0.16
+              }
+            }
+          }
+        },
+        {
+          "t": 2.9,
+          "pose": {
+            "root": {
+              "lift": -0.27,
+              "fore": -0.05
+            },
+            "spine": {
+              "pitch": -0.62
+            },
+            "head": {
+              "pitch": 0.34,
+              "yaw": 0.14
+            },
+            "tail": {
+              "pitch": 2,
+              "yaw": 0.55
+            },
+            "legs": {
+              "hindLeft": {
+                "fore": 0.16
+              },
+              "hindRight": {
+                "fore": 0.16
+              }
+            }
+          }
+        },
+        {
+          "t": 3.7,
+          "pose": {
+            "root": {
+              "lift": -0.072
+            },
+            "spine": {
+              "pitch": -0.16
+            },
+            "head": {
+              "pitch": 0.1
+            },
+            "tail": {
+              "pitch": 1
+            },
+            "legs": {
+              "hindLeft": {
+                "fore": 0.06
+              },
+              "hindRight": {
+                "fore": 0.06
+              }
+            }
+          }
+        },
+        {
+          "t": 4.2,
+          "pose": {
+            "tail": {
+              "pitch": 0.9
+            }
+          }
+        }
+      ]
+    }
+  }
 }

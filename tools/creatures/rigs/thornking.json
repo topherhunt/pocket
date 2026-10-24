@@ -1,16 +1,20 @@
 {
   "id": "thornking",
-  "plan": "quadruped",
-  "styles": {
-    "attack": "ram"
+  "plan": "insect",
+  "frame": {
+    "yaw": 88,
+    "shift": [
+      0.0041,
+      0.5008,
+      -0.0024
+    ]
   },
-  "faceYaw": -35,
   "joints": [
     {
       "name": "Hips",
       "parent": null,
       "at": [
-        -0.25,
+        -0.26,
         0.45,
         0
       ]
@@ -20,7 +24,7 @@
       "parent": "Hips",
       "at": [
         -0.05,
-        0.5,
+        0.47,
         0
       ]
     },
@@ -28,8 +32,8 @@
       "name": "Chest",
       "parent": "Back",
       "at": [
-        0.13,
-        0.5,
+        0.12,
+        0.45,
         0
       ]
     },
@@ -38,7 +42,7 @@
       "parent": "Chest",
       "at": [
         0.2,
-        0.58,
+        0.5,
         0
       ]
     },
@@ -46,8 +50,8 @@
       "name": "Neck2",
       "parent": "Neck",
       "at": [
-        0.3,
-        0.63,
+        0.27,
+        0.58,
         0
       ]
     },
@@ -55,13 +59,13 @@
       "name": "Head",
       "parent": "Neck2",
       "at": [
-        0.36,
-        0.6,
+        0.34,
+        0.58,
         0
       ],
       "tip": [
-        0.42,
-        0.56,
+        0.44,
+        0.54,
         0
       ]
     },
@@ -69,8 +73,8 @@
       "name": "Tail1",
       "parent": "Hips",
       "at": [
-        -0.37,
-        0.52,
+        -0.36,
+        0.5,
         0
       ]
     },
@@ -78,163 +82,177 @@
       "name": "Tail2",
       "parent": "Tail1",
       "at": [
-        -0.41,
-        0.46,
-        0
-      ],
-      "tip": [
-        -0.42,
-        0.4,
+        -0.45,
+        0.44,
         0
       ]
     },
     {
-      "name": "FrontUpper.L",
+      "name": "L1Upper.L",
       "parent": "Chest",
       "at": [
-        0.1,
-        0.46,
-        -0.13
+        0.14,
+        0.5,
+        -0.075
       ]
     },
     {
-      "name": "FrontKnee.L",
-      "parent": "FrontUpper.L",
+      "name": "L1Knee.L",
+      "parent": "L1Upper.L",
       "at": [
-        0.09,
+        0.17,
         0.22,
-        -0.12
+        -0.073
       ]
     },
     {
-      "name": "FrontFoot.L",
-      "parent": "FrontKnee.L",
+      "name": "L1Foot.L",
+      "parent": "L1Knee.L",
       "at": [
-        0.136,
+        0.199,
         0.03,
-        -0.146
-      ],
-      "tip": [
-        0.16,
-        0,
-        -0.15
+        -0.071
       ]
     },
     {
-      "name": "FrontUpper.R",
+      "name": "L1Upper.R",
       "parent": "Chest",
       "at": [
-        0.1,
-        0.46,
-        0.12
+        0.13,
+        0.5,
+        0.1
       ]
     },
     {
-      "name": "FrontKnee.R",
-      "parent": "FrontUpper.R",
+      "name": "L1Knee.R",
+      "parent": "L1Upper.R",
       "at": [
-        0.12,
-        0.22,
-        0.12
-      ]
-    },
-    {
-      "name": "FrontFoot.R",
-      "parent": "FrontKnee.R",
-      "at": [
-        0.175,
-        0.03,
-        0.128
-      ],
-      "tip": [
+        0.129,
         0.2,
-        0,
-        0.13
+        0.125
       ]
     },
     {
-      "name": "HindUpper.L",
+      "name": "L1Foot.R",
+      "parent": "L1Knee.R",
+      "at": [
+        0.146,
+        0.03,
+        0.138
+      ]
+    },
+    {
+      "name": "L2Upper.L",
+      "parent": "Chest",
+      "at": [
+        -0.15,
+        0.5,
+        -0.054
+      ]
+    },
+    {
+      "name": "L2Knee.L",
+      "parent": "L2Upper.L",
+      "at": [
+        -0.145,
+        0.2,
+        -0.053
+      ]
+    },
+    {
+      "name": "L2Foot.L",
+      "parent": "L2Knee.L",
+      "at": [
+        -0.115,
+        0.03,
+        -0.058
+      ]
+    },
+    {
+      "name": "L2Upper.R",
+      "parent": "Chest",
+      "at": [
+        -0.15,
+        0.5,
+        0.054
+      ]
+    },
+    {
+      "name": "L2Knee.R",
+      "parent": "L2Upper.R",
+      "at": [
+        -0.145,
+        0.2,
+        0.053
+      ]
+    },
+    {
+      "name": "L2Foot.R",
+      "parent": "L2Knee.R",
+      "at": [
+        -0.115,
+        0.03,
+        0.058
+      ]
+    },
+    {
+      "name": "L3Upper.L",
       "parent": "Hips",
       "at": [
-        -0.27,
-        0.45,
-        -0.12
+        -0.3,
+        0.5,
+        -0.085
       ]
     },
     {
-      "name": "HindKnee.L",
-      "parent": "HindUpper.L",
+      "name": "L3Knee.L",
+      "parent": "L3Upper.L",
       "at": [
-        -0.36,
-        0.25,
-        -0.11
+        -0.385,
+        0.17,
+        -0.089
       ]
     },
     {
-      "name": "HindHock.L",
-      "parent": "HindKnee.L",
+      "name": "L3Foot.L",
+      "parent": "L3Knee.L",
       "at": [
-        -0.36,
-        0.12,
-        -0.14
-      ]
-    },
-    {
-      "name": "HindFoot.L",
-      "parent": "HindHock.L",
-      "at": [
-        -0.34,
-        0.03,
-        -0.145
-      ],
-      "tip": [
         -0.37,
-        0,
-        -0.145
+        0.03,
+        -0.09
       ]
     },
     {
-      "name": "HindUpper.R",
+      "name": "L3Upper.R",
       "parent": "Hips",
       "at": [
-        -0.22,
-        0.45,
-        0.1
+        -0.26,
+        0.5,
+        0.05
       ]
     },
     {
-      "name": "HindKnee.R",
-      "parent": "HindUpper.R",
+      "name": "L3Knee.R",
+      "parent": "L3Upper.R",
       "at": [
-        -0.27,
-        0.25,
-        0.1
+        -0.315,
+        0.17,
+        0.062
       ]
     },
     {
-      "name": "HindHock.R",
-      "parent": "HindKnee.R",
+      "name": "L3Foot.R",
+      "parent": "L3Knee.R",
       "at": [
-        -0.29,
-        0.12,
-        0.11
-      ]
-    },
-    {
-      "name": "HindFoot.R",
-      "parent": "HindHock.R",
-      "at": [
-        -0.245,
+        -0.275,
         0.03,
-        0.124
-      ],
-      "tip": [
-        -0.22,
-        0,
-        0.13
+        0.078
       ]
     }
   ],
+  "styles": {
+    "attack": "ram"
+  },
   "spine": [
     "Hips",
     "Back",
@@ -251,32 +269,41 @@
   ],
   "legs": [
     {
-      "id": "frontLeft",
+      "id": "leg1Left",
       "chain": [
-        "FrontUpper.L",
-        "FrontKnee.L",
-        "FrontFoot.L"
+        "L1Upper.L",
+        "L1Knee.L",
+        "L1Foot.L"
       ],
-      "mirror": "frontRight"
+      "mirror": "leg1Right"
     },
     {
-      "id": "hindLeft",
+      "id": "leg2Left",
       "chain": [
-        "HindUpper.L",
-        "HindKnee.L",
-        "HindHock.L",
-        "HindFoot.L"
+        "L2Upper.L",
+        "L2Knee.L",
+        "L2Foot.L"
       ],
-      "mirror": "hindRight"
+      "mirror": "leg2Right"
+    },
+    {
+      "id": "leg3Left",
+      "chain": [
+        "L3Upper.L",
+        "L3Knee.L",
+        "L3Foot.L"
+      ],
+      "mirror": "leg3Right"
     }
   ],
   "clips": [
     "idle",
     "walk",
-    "eat-down",
-    "eat-loop",
-    "eat-up",
-    "alert",
+    "run",
+    "quadruped/alert",
+    "quadruped/eat-down",
+    "quadruped/eat-loop",
+    "quadruped/eat-up",
     "sleep-in",
     "sleep-idle",
     "attack",
@@ -284,16 +311,26 @@
   ],
   "clipTweaks": {
     "walk": {
-      "stride": 0.25,
-      "crouch": 0.06
+      "crouch": 0.05
+    },
+    "run": {
+      "crouch": 0.07
     }
   },
-  "frame": {
-    "yaw": 91,
-    "shift": [
-      0.004,
-      0.5002,
-      -0.0145
-    ]
-  }
+  "rigid": [
+    {
+      "bone": "Head",
+      "min": [
+        0.1,
+        0.66,
+        -0.45
+      ],
+      "max": [
+        0.5,
+        1.02,
+        0.45
+      ],
+      "soft": 0.04
+    }
+  ]
 }

@@ -156,7 +156,7 @@ export class Party {
     return true
   }
 
-  /** The in-world clock reached `hour`: walkers earn XP and Respect, the sealed heal and drift towards the Fold's floor. */
+  /** The in-world clock reached `hour`: walkers earn XP and Respect, the sealed heal and drift towards the Fold's floor; with no fit walker, a fit one of the six walks out. */
   tick(hour) {
     if (this.hour === null) { this.hour = hour; return }
     const dh = hour - this.hour
@@ -171,6 +171,7 @@ export class Party {
         c.hp = foldHeal(c.hp, c.maxHp, dh)
       }
     }
+    if (this.out(1).length === 0 && [...this.pocket.six].some((id) => this.fit(this.get(id)))) this.rewalk()
   }
 
   /** The enchanter's table: `ids` become the six (all held, at most SIX). Walkers outside it are recalled. */

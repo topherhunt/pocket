@@ -1,27 +1,35 @@
 {
   "id": "vinecoil",
   "plan": "serpent",
+  "frame": {
+    "yaw": 145.5,
+    "shift": [
+      0.013,
+      0.2989,
+      0.0031
+    ]
+  },
   "joints": [
     {
       "name": "Neck",
       "parent": null,
       "at": [
+        0.39,
         0.3,
-        0.28,
-        0
+        0.01
       ]
     },
     {
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.36,
-        0.56,
+        0.39,
+        0.48,
         0
       ],
       "tip": [
-        0.46,
-        0.6,
+        0.5,
+        0.47,
         0
       ]
     },
@@ -29,106 +37,98 @@
       "name": "Body1",
       "parent": "Neck",
       "at": [
-        0.12,
-        0.11,
-        0.03
+        0.33,
+        0.17,
+        0.02
       ]
     },
     {
       "name": "Body2",
       "parent": "Body1",
       "at": [
-        -0.07,
-        0.11,
-        0.1
+        0.18,
+        0.116,
+        0.024
       ]
     },
     {
       "name": "Body3",
       "parent": "Body2",
       "at": [
-        -0.23,
-        0.1,
-        0.12
+        0.02,
+        0.16,
+        0.063
       ]
     },
     {
       "name": "Body4",
       "parent": "Body3",
       "at": [
-        -0.39,
-        0.09,
-        0.06
+        -0.12,
+        0.2075,
+        0.096
       ]
     },
     {
       "name": "Tail1",
       "parent": "Body4",
       "at": [
-        -0.45,
-        0.06,
-        -0.04
+        -0.274,
+        0.1985,
+        0.119
       ]
     },
     {
       "name": "Tail2",
       "parent": "Tail1",
       "at": [
-        -0.43,
-        0.05,
-        -0.16
+        -0.4,
+        0.17,
+        0.084
       ]
     },
     {
       "name": "Tail3",
       "parent": "Tail2",
       "at": [
-        -0.33,
-        0.04,
-        -0.25
+        -0.466,
+        0.1135,
+        -0.045
       ]
     },
     {
       "name": "Tail4",
       "parent": "Tail3",
       "at": [
-        -0.2,
-        0.03,
-        -0.26
+        -0.325,
+        0.089,
+        -0.161
       ]
     },
     {
       "name": "Tail5",
       "parent": "Tail4",
       "at": [
-        -0.08,
-        0.03,
-        -0.19
+        -0.137,
+        0.087,
+        -0.14
+      ]
+    },
+    {
+      "name": "Tail6",
+      "parent": "Tail5",
+      "at": [
+        0,
+        0.09,
+        -0.16
       ],
       "tip": [
-        0.0,
-        0.03,
-        -0.14
+        0.06,
+        0.1,
+        -0.205
       ]
     }
   ],
-  "clips": [
-    "idle",
-    "slither",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 176,
-    "shift": [
-      -0.0028,
-      0.3637,
-      0.0234
-    ]
-  },
   "spine": [],
   "head": [
     "Head"
@@ -142,10 +142,19 @@
     "Tail2",
     "Tail3",
     "Tail4",
-    "Tail5"
+    "Tail5",
+    "Tail6"
   ],
   "legs": [],
-  "faceYaw": -70,
+  "clips": [
+    "idle",
+    "slither",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "clipTweaks": {
     "slither": {
       "pathAmp": 0.12,

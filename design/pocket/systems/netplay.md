@@ -75,5 +75,5 @@ A fight hushes the world around it on every client that knows of it: engaged cre
 
 Open:
 
-- **A wild creature's alarm and its catch-up are local.** A noticed player turns the group on that client only; the peer sees it wander until the fight claims it. The `interrupts()` records that would carry the catch-up are not yet sent (main.js would send them where it sends creature-net state).
+- **A wild creature's alarm is local; its catch-up is shared.** A noticed player turns the group on that client only, and the peer sees it wander until the fight claims it. Its `interrupts()` records ride creature-net as `wc:<id>` anchors (`src/v2/wild-net.js`): one on each change of mode or release, and while it is still held at most one a second after half a metre of drift. A peer that has the creature spawned adopts each with `applyInterrupt`, so both draw the same 10 to 30 s ease back onto the schedule.
 - Hobs are documented as only roughly agreed; the harnesses have not found them near enough to a player in the overworld to test them.

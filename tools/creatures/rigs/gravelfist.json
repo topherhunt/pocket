@@ -1,202 +1,216 @@
 {
-  "id": "gravelfist",
-  "plan": "wyvern",
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        -0.04,
-        0.46,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Hips",
-      "at": [
-        0,
-        0.62,
-        0
-      ]
-    },
-    {
-      "name": "Neck",
-      "parent": "Chest",
-      "at": [
-        0.04,
-        0.76,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Neck",
-      "at": [
-        0.08,
-        0.86,
-        0
-      ],
-      "tip": [
-        0.16,
-        0.86,
-        0
-      ]
-    },
-    {
-      "name": "Arm1.L",
-      "parent": "Chest",
-      "at": [
-        0,
-        0.72,
-        -0.27
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Arm2.L",
-      "parent": "Arm1.L",
-      "at": [
-        0.02,
-        0.5,
-        -0.4
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Paw.L",
-      "parent": "Arm2.L",
-      "at": [
-        0.03,
-        0.36,
-        -0.42
-      ],
-      "tip": [
-        0.03,
-        0.3,
-        -0.42
-      ],
-      "mirror": true
-    },
-    {
-      "name": "InArm1.L",
-      "parent": "Chest",
-      "at": [
-        0,
-        0.62,
-        -0.2
-      ],
-      "mirror": true
-    },
-    {
-      "name": "InArm2.L",
-      "parent": "InArm1.L",
-      "at": [
-        0.02,
-        0.42,
-        -0.3
-      ],
-      "mirror": true
-    },
-    {
-      "name": "InPaw.L",
-      "parent": "InArm2.L",
-      "at": [
-        0.03,
-        0.3,
-        -0.32
-      ],
-      "tip": [
-        0.03,
-        0.26,
-        -0.32
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Thigh.L",
-      "parent": "Hips",
-      "at": [
-        -0.02,
-        0.44,
-        -0.15
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Shin.L",
-      "parent": "Thigh.L",
-      "at": [
-        0.02,
-        0.22,
-        -0.16
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Foot.L",
-      "parent": "Shin.L",
-      "at": [
-        0.02,
-        0.08,
-        -0.16
-      ],
-      "tip": [
-        0.12,
-        0.02,
-        -0.16
-      ],
-      "mirror": true
-    }
-  ],
-  "spine": [
-    "Hips",
-    "Chest"
-  ],
-  "head": [
-    "Neck",
-    "Head"
-  ],
-  "legs": [
-    {
-      "id": "hindLeft",
-      "chain": [
-        "Thigh.L",
-        "Shin.L",
-        "Foot.L"
-      ],
-      "mirror": "hindRight"
-    }
-  ],
-  "arms": [
-    {
-      "id": "armLeft",
-      "side": 1,
-      "chain": [
-        "Arm1.L",
-        "Arm2.L",
-        "Paw.L"
-      ],
-      "mirror": "armRight"
-    }
-  ],
-  "clips": [
-    "idle",
-    "walk",
-    "run",
-    "alert",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 91.5,
-    "shift": [
-      -0.006,
-      0.5018,
-      -0.0048
-    ]
+ "id": "gravelfist",
+ "plan": "wyvern",
+ "frame": {
+  "yaw": 90,
+  "shift": [
+   0.0027,
+   0.4942,
+   0.0025
+  ]
+ },
+ "spine": [
+  "Hips",
+  "Chest"
+ ],
+ "head": [
+  "Neck",
+  "Head"
+ ],
+ "legs": [
+  {
+   "id": "hindLeft",
+   "chain": [
+    "Thigh.L",
+    "Knee.L",
+    "Ankle.L",
+    "Foot.L"
+   ],
+   "mirror": "hindRight"
   }
+ ],
+ "arms": [
+  {
+   "id": "armLeft",
+   "side": 1,
+   "chain": [
+    "Arm1.L",
+    "Arm2.L",
+    "Paw.L"
+   ],
+   "shoulder": "Arm1.L",
+   "elbow": "Arm2.L",
+   "wrist": "Paw.L",
+   "mirror": "armRight"
+  }
+ ],
+ "clips": [
+  "idle",
+  "walk",
+  "run",
+  "alert",
+  "eat",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    -0.04,
+    0.45,
+    0
+   ]
+  },
+  {
+   "name": "Chest",
+   "parent": "Hips",
+   "at": [
+    0,
+    0.62,
+    0
+   ]
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "at": [
+    0,
+    0.72,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "at": [
+    0.04,
+    0.79,
+    0
+   ],
+   "tip": [
+    0.12,
+    0.8,
+    0
+   ]
+  },
+  {
+   "name": "Arm1.L",
+   "parent": "Chest",
+   "at": [
+    0.03,
+    0.7,
+    -0.25
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Arm2.L",
+   "parent": "Arm1.L",
+   "at": [
+    0.06,
+    0.58,
+    -0.38
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Paw.L",
+   "parent": "Arm2.L",
+   "at": [
+    0.07,
+    0.45,
+    -0.45
+   ],
+   "tip": [
+    0.07,
+    0.3,
+    -0.45
+   ],
+   "mirror": true
+  },
+  {
+   "name": "InArm1.L",
+   "parent": "Chest",
+   "at": [
+    0,
+    0.62,
+    -0.18
+   ],
+   "mirror": true
+  },
+  {
+   "name": "InArm2.L",
+   "parent": "InArm1.L",
+   "at": [
+    0.03,
+    0.45,
+    -0.27
+   ],
+   "mirror": true
+  },
+  {
+   "name": "InPaw.L",
+   "parent": "InArm2.L",
+   "at": [
+    0.04,
+    0.33,
+    -0.28
+   ],
+   "tip": [
+    0.04,
+    0.2,
+    -0.28
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Thigh.L",
+   "parent": "Hips",
+   "at": [
+    -0.02,
+    0.42,
+    -0.1
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Knee.L",
+   "parent": "Thigh.L",
+   "at": [
+    0.05,
+    0.24,
+    -0.145
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Ankle.L",
+   "parent": "Knee.L",
+   "at": [
+    0,
+    0.08,
+    -0.15
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot.L",
+   "parent": "Ankle.L",
+   "at": [
+    0.02,
+    0.025,
+    -0.15
+   ],
+   "tip": [
+    0.14,
+    0.012,
+    -0.15
+   ],
+   "mirror": true
+  }
+ ]
 }

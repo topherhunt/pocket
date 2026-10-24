@@ -1,220 +1,263 @@
 {
-  "id": "gemtyrant",
-  "plan": "wyvern",
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        -0.2,
-        0.38,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Hips",
-      "at": [
-        0.12,
-        0.38,
-        0
-      ]
-    },
-    {
-      "name": "Neck",
-      "parent": "Chest",
-      "at": [
-        0.22,
-        0.4,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Neck",
-      "at": [
-        0.28,
-        0.38,
-        0
-      ],
-      "tip": [
-        0.48,
-        0.32,
-        0
-      ]
-    },
-    {
-      "name": "Wing1.L",
-      "parent": "Chest",
-      "at": [
-        0,
-        0.46,
-        -0.08
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Wing2.L",
-      "parent": "Wing1.L",
-      "at": [
-        -0.12,
-        0.6,
-        -0.22
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Wing3.L",
-      "parent": "Wing2.L",
-      "at": [
-        -0.2,
-        0.74,
-        -0.36
-      ],
-      "tip": [
-        -0.22,
-        0.76,
-        -0.38
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Arm1.L",
-      "parent": "Chest",
-      "at": [
-        0.1,
-        0.34,
-        -0.22
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Arm2.L",
-      "parent": "Arm1.L",
-      "at": [
-        0.18,
-        0.15,
-        -0.3
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Paw.L",
-      "parent": "Arm2.L",
-      "at": [
-        0.26,
-        0.03,
-        -0.36
-      ],
-      "tip": [
-        0.3,
-        0.01,
-        -0.38
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Thigh.L",
-      "parent": "Hips",
-      "at": [
-        -0.18,
-        0.36,
-        -0.2
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Shin.L",
-      "parent": "Thigh.L",
-      "at": [
-        -0.26,
-        0.2,
-        -0.24
-      ],
-      "mirror": true
-    },
-    {
-      "name": "Foot.L",
-      "parent": "Shin.L",
-      "at": [
-        -0.26,
-        0.08,
-        -0.26
-      ],
-      "tip": [
-        -0.12,
-        0.04,
-        -0.28
-      ],
-      "mirror": true
-    }
-  ],
-  "spine": [
-    "Hips",
-    "Chest"
-  ],
-  "head": [
-    "Neck",
-    "Head"
-  ],
-  "legs": [
-    {
-      "id": "hindLeft",
-      "chain": [
-        "Thigh.L",
-        "Shin.L",
-        "Foot.L"
-      ],
-      "mirror": "hindRight"
-    }
-  ],
-  "arms": [
-    {
-      "id": "armLeft",
-      "side": 1,
-      "chain": [
-        "Arm1.L",
-        "Arm2.L",
-        "Paw.L"
-      ],
-      "mirror": "armRight"
-    }
-  ],
-  "wings": [
-    {
-      "id": "wingLeft",
-      "side": 1,
-      "chain": [
-        "Wing1.L",
-        "Wing2.L",
-        "Wing3.L"
-      ],
-      "mirror": "wingRight"
-    }
-  ],
-  "clips": [
-    "idle",
-    "walk",
-    "alert",
-    "fly",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "clipTweaks": {
-    "walk": {
-      "stride": 0.18,
-      "crouch": 0.06
-    }
+ "id": "gemtyrant",
+ "plan": "quadruped",
+ "frame": {
+  "yaw": 89.5,
+  "shift": [
+   -0.0053,
+   0.3143,
+   0.0054
+  ]
+ },
+ "spine": [
+  "Hips",
+  "Chest"
+ ],
+ "head": [
+  "Neck",
+  "Head"
+ ],
+ "tail": [
+  "Tail1",
+  "Tail2"
+ ],
+ "legs": [
+  {
+   "id": "frontLeft",
+   "chain": [
+    "FrontUpper.L",
+    "FrontKnee.L",
+    "FrontWrist.L",
+    "FrontFoot.L"
+   ],
+   "mirror": "frontRight"
   },
-  "frame": {
-    "yaw": 0.5,
-    "shift": [
-      0.0021,
-      0.3743,
-      -0.0009
-    ]
+  {
+   "id": "hindLeft",
+   "chain": [
+    "HindUpper.L",
+    "HindKnee.L",
+    "HindHock.L",
+    "HindFoot.L"
+   ],
+   "mirror": "hindRight"
   }
+ ],
+ "wings": [
+  {
+   "id": "wingLeft",
+   "side": 1,
+   "chain": [
+    "WingUpper.L",
+    "WingMid.L",
+    "WingTip.L"
+   ],
+   "mirror": "wingRight"
+  }
+ ],
+ "clips": [
+  "idle",
+  "walk",
+  "alert",
+  "wyvern/fly",
+  "eat-down",
+  "eat-loop",
+  "eat-up",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "clipTweaks": {
+  "walk": {
+   "stride": 0.2,
+   "crouch": 0.06
+  }
+ },
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    -0.22,
+    0.32,
+    0
+   ]
+  },
+  {
+   "name": "Chest",
+   "parent": "Hips",
+   "at": [
+    0.08,
+    0.33,
+    0
+   ]
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "at": [
+    0.2,
+    0.33,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "at": [
+    0.28,
+    0.31,
+    0
+   ],
+   "tip": [
+    0.36,
+    0.29,
+    0
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Hips",
+   "at": [
+    -0.34,
+    0.27,
+    0
+   ]
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "at": [
+    -0.42,
+    0.23,
+    0
+   ],
+   "tip": [
+    -0.49,
+    0.19,
+    0
+   ]
+  },
+  {
+   "name": "WingUpper.L",
+   "parent": "Chest",
+   "at": [
+    0.05,
+    0.46,
+    -0.14
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingMid.L",
+   "parent": "WingUpper.L",
+   "at": [
+    0,
+    0.52,
+    -0.32
+   ],
+   "mirror": true
+  },
+  {
+   "name": "WingTip.L",
+   "parent": "WingMid.L",
+   "at": [
+    -0.09,
+    0.58,
+    -0.5
+   ],
+   "mirror": true
+  },
+  {
+   "name": "FrontUpper.L",
+   "parent": "Chest",
+   "at": [
+    0.08,
+    0.34,
+    -0.24
+   ],
+   "mirror": true
+  },
+  {
+   "name": "FrontKnee.L",
+   "parent": "FrontUpper.L",
+   "at": [
+    0.15,
+    0.2,
+    -0.255
+   ],
+   "mirror": true
+  },
+  {
+   "name": "FrontWrist.L",
+   "parent": "FrontKnee.L",
+   "at": [
+    0.2,
+    0.07,
+    -0.24
+   ],
+   "mirror": true
+  },
+  {
+   "name": "FrontFoot.L",
+   "parent": "FrontWrist.L",
+   "at": [
+    0.22,
+    0.02,
+    -0.23
+   ],
+   "tip": [
+    0.29,
+    0.01,
+    -0.23
+   ],
+   "mirror": true
+  },
+  {
+   "name": "HindUpper.L",
+   "parent": "Hips",
+   "at": [
+    -0.2,
+    0.32,
+    -0.26
+   ],
+   "mirror": true
+  },
+  {
+   "name": "HindKnee.L",
+   "parent": "HindUpper.L",
+   "at": [
+    -0.27,
+    0.19,
+    -0.27
+   ],
+   "mirror": true
+  },
+  {
+   "name": "HindHock.L",
+   "parent": "HindKnee.L",
+   "at": [
+    -0.33,
+    0.07,
+    -0.29
+   ],
+   "mirror": true
+  },
+  {
+   "name": "HindFoot.L",
+   "parent": "HindHock.L",
+   "at": [
+    -0.34,
+    0.02,
+    -0.3
+   ],
+   "tip": [
+    -0.27,
+    0.01,
+    -0.3
+   ],
+   "mirror": true
+  }
+ ]
 }

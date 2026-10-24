@@ -1,342 +1,434 @@
 {
-  "id": "gilamaw",
-  "plan": "quadruped",
-  "frame": {
-    "yaw": 92,
-    "shift": [
-      0.0034,
-      0.3322,
-      -0.0444
-    ]
+ "id": "gilamaw",
+ "plan": "quadruped",
+ "frame": {
+  "yaw": 92,
+  "shift": [
+   0.006,
+   0.2896,
+   -0.0373
+  ]
+ },
+ "clips": [
+  "idle",
+  "walk",
+  "alert",
+  "sit",
+  "eat-down",
+  "eat-loop",
+  "eat-up",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "clipTweaks": {
+  "walk": {
+   "stride": 0.1,
+   "crouch": 0.06
   },
-  "joints": [
-    {
-      "name": "Hips",
-      "parent": null,
-      "at": [
-        -0.1,
-        0.32,
-        0
-      ]
-    },
-    {
-      "name": "Back",
-      "parent": "Hips",
-      "at": [
-        0.05,
-        0.36,
-        0
-      ]
-    },
-    {
-      "name": "Chest",
-      "parent": "Back",
-      "at": [
-        0.2,
-        0.36,
-        0
-      ]
-    },
-    {
-      "name": "Neck",
-      "parent": "Chest",
-      "at": [
-        0.28,
-        0.42,
-        0
-      ]
-    },
-    {
-      "name": "Head",
-      "parent": "Neck",
-      "at": [
-        0.38,
-        0.42,
-        0
-      ],
-      "tip": [
-        0.48,
-        0.36,
-        0
-      ]
-    },
-    {
-      "name": "Tail1",
-      "parent": "Hips",
-      "at": [
-        -0.3,
-        0.26,
-        0
-      ]
-    },
-    {
-      "name": "Tail2",
-      "parent": "Tail1",
-      "at": [
-        -0.42,
-        0.2,
-        0
-      ],
-      "tip": [
-        -0.5,
-        0.13,
-        0
-      ]
-    },
-    {
-      "name": "FrontUpper.L",
-      "parent": "Chest",
-      "at": [
-        0.18,
-        0.3,
-        -0.16
-      ],
-      "mirror": true
-    },
-    {
-      "name": "FrontKnee.L",
-      "parent": "FrontUpper.L",
-      "at": [
-        0.24,
-        0.15,
-        -0.2
-      ],
-      "mirror": true
-    },
-    {
-      "name": "FrontFoot.L",
-      "parent": "FrontKnee.L",
-      "at": [
-        0.33,
-        0.02,
-        -0.22
-      ],
-      "tip": [
-        0.4,
-        0,
-        -0.22
-      ],
-      "mirror": true
-    },
-    {
-      "name": "HindUpper.L",
-      "parent": "Hips",
-      "at": [
-        -0.14,
-        0.32,
-        -0.18
-      ],
-      "mirror": true
-    },
-    {
-      "name": "HindKnee.L",
-      "parent": "HindUpper.L",
-      "at": [
-        -0.26,
-        0.14,
-        -0.22
-      ],
-      "mirror": true
-    },
-    {
-      "name": "HindFoot.L",
-      "parent": "HindKnee.L",
-      "at": [
-        -0.18,
-        0.02,
-        -0.23
-      ],
-      "tip": [
-        -0.12,
-        0,
-        -0.23
-      ],
-      "mirror": true
-    }
-  ],
-  "spine": [
-    "Hips",
-    "Back",
-    "Chest"
-  ],
-  "head": [
-    "Neck",
-    "Head"
-  ],
-  "tail": [
-    "Tail1",
-    "Tail2"
-  ],
-  "legs": [
-    {
-      "id": "frontLeft",
-      "chain": [
-        "FrontUpper.L",
-        "FrontKnee.L",
-        "FrontFoot.L"
-      ],
-      "mirror": "frontRight"
-    },
-    {
-      "id": "hindLeft",
-      "chain": [
-        "HindUpper.L",
-        "HindKnee.L",
-        "HindFoot.L"
-      ],
-      "mirror": "hindRight"
-    }
-  ],
-  "clips": [
-    "idle",
-    "walk",
-    "alert",
-    "sit",
-    "eat-down",
-    "eat-loop",
-    "eat-up",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "clipTweaks": {
-    "walk": {
-      "stride": 0.1,
-      "crouch": 0.06
-    }
+  "eat-down": {
+   "scale": {
+    "spine": 0.6
+   }
   },
-  "extraClips": {
-    "sit": {
-      "kind": "pose",
-      "note": "Gilamaw sits on its haunches: the library sit with the hind feet drawn in to suit its 0.3 m hip height.",
-      "samples": 44,
-      "limits": {
-        "hipLimit": 1.5
-      },
-      "keys": [
-        {
-          "t": 0,
-          "pose": {
-            "tail": {
-              "pitch": 0.9
-            }
-          }
-        },
-        {
-          "t": 0.5,
-          "pose": {
-            "root": {
-              "lift": -0.08
-            },
-            "spine": {
-              "pitch": -0.16
-            },
-            "head": {
-              "pitch": 0.1
-            },
-            "tail": {
-              "pitch": 1
-            },
-            "legs": {
-              "hindLeft": {
-                "fore": 0.072
-              },
-              "hindRight": {
-                "fore": 0.072
-              }
-            }
-          }
-        },
-        {
-          "t": 1.3,
-          "pose": {
-            "root": {
-              "lift": -0.3,
-              "fore": -0.05
-            },
-            "spine": {
-              "pitch": -0.62
-            },
-            "head": {
-              "pitch": 0.42
-            },
-            "tail": {
-              "pitch": 2,
-              "yaw": 0.55
-            },
-            "legs": {
-              "hindLeft": {
-                "fore": 0.192
-              },
-              "hindRight": {
-                "fore": 0.192
-              }
-            }
-          }
-        },
-        {
-          "t": 2.9,
-          "pose": {
-            "root": {
-              "lift": -0.3,
-              "fore": -0.05
-            },
-            "spine": {
-              "pitch": -0.62
-            },
-            "head": {
-              "pitch": 0.34,
-              "yaw": 0.14
-            },
-            "tail": {
-              "pitch": 2,
-              "yaw": 0.55
-            },
-            "legs": {
-              "hindLeft": {
-                "fore": 0.192
-              },
-              "hindRight": {
-                "fore": 0.192
-              }
-            }
-          }
-        },
-        {
-          "t": 3.7,
-          "pose": {
-            "root": {
-              "lift": -0.08
-            },
-            "spine": {
-              "pitch": -0.16
-            },
-            "head": {
-              "pitch": 0.1
-            },
-            "tail": {
-              "pitch": 1
-            },
-            "legs": {
-              "hindLeft": {
-                "fore": 0.072
-              },
-              "hindRight": {
-                "fore": 0.072
-              }
-            }
-          }
-        },
-        {
-          "t": 4.2,
-          "pose": {
-            "tail": {
-              "pitch": 0.9
-            }
-          }
-        }
-      ]
-    }
+  "eat-loop": {
+   "scale": {
+    "spine": 0.6
+   }
+  },
+  "eat-up": {
+   "scale": {
+    "spine": 0.6
+   }
   }
+ },
+ "extraClips": {
+  "sit": {
+   "kind": "pose",
+   "note": "Gilamaw sits on its haunches: the library sit with a shallower hold, flatter spine pitch and the hind feet kept under the hips, sized for its 0.33 m hip height.",
+   "samples": 44,
+   "limits": {
+    "hipLimit": 1.5
+   },
+   "keys": [
+    {
+     "t": 0,
+     "pose": {
+      "tail": {
+       "pitch": 0.9
+      }
+     }
+    },
+    {
+     "t": 0.5,
+     "pose": {
+      "root": {
+       "lift": -0.05
+      },
+      "spine": {
+       "pitch": -0.03
+      },
+      "head": {
+       "pitch": 0.1
+      },
+      "tail": {
+       "pitch": 1
+      },
+      "legs": {
+       "hindLeft": {
+        "fore": 0
+       },
+       "hindRight": {
+        "fore": 0
+       }
+      }
+     }
+    },
+    {
+     "t": 1.3,
+     "pose": {
+      "root": {
+       "lift": -0.28,
+       "fore": -0.1
+      },
+      "spine": {
+       "pitch": -0.248
+      },
+      "head": {
+       "pitch": 0.42
+      },
+      "tail": {
+       "pitch": 2,
+       "yaw": 0.55
+      },
+      "legs": {
+       "hindLeft": {
+        "fore": 0
+       },
+       "hindRight": {
+        "fore": 0
+       }
+      }
+     }
+    },
+    {
+     "t": 2.9,
+     "pose": {
+      "root": {
+       "lift": -0.28,
+       "fore": -0.1
+      },
+      "spine": {
+       "pitch": -0.248
+      },
+      "head": {
+       "pitch": 0.34,
+       "yaw": 0.14
+      },
+      "tail": {
+       "pitch": 2,
+       "yaw": 0.55
+      },
+      "legs": {
+       "hindLeft": {
+        "fore": 0
+       },
+       "hindRight": {
+        "fore": 0
+       }
+      }
+     }
+    },
+    {
+     "t": 3.7,
+     "pose": {
+      "root": {
+       "lift": -0.05
+      },
+      "spine": {
+       "pitch": -0.03
+      },
+      "head": {
+       "pitch": 0.1
+      },
+      "tail": {
+       "pitch": 1
+      },
+      "legs": {
+       "hindLeft": {
+        "fore": 0
+       },
+       "hindRight": {
+        "fore": 0
+       }
+      }
+     }
+    },
+    {
+     "t": 4.2,
+     "pose": {
+      "tail": {
+       "pitch": 0.9
+      }
+     }
+    }
+   ]
+  }
+ },
+ "joints": [
+  {
+   "name": "Hips",
+   "parent": null,
+   "at": [
+    -0.2,
+    0.34,
+    0
+   ]
+  },
+  {
+   "name": "Back",
+   "parent": "Hips",
+   "at": [
+    0.02,
+    0.37,
+    0
+   ]
+  },
+  {
+   "name": "Chest",
+   "parent": "Back",
+   "at": [
+    0.24,
+    0.38,
+    0
+   ]
+  },
+  {
+   "name": "Neck",
+   "parent": "Chest",
+   "at": [
+    0.32,
+    0.41,
+    0
+   ]
+  },
+  {
+   "name": "Head",
+   "parent": "Neck",
+   "at": [
+    0.42,
+    0.42,
+    0
+   ],
+   "tip": [
+    0.5,
+    0.4,
+    0
+   ]
+  },
+  {
+   "name": "Tail1",
+   "parent": "Hips",
+   "at": [
+    -0.3,
+    0.26,
+    -0.1
+   ]
+  },
+  {
+   "name": "Tail2",
+   "parent": "Tail1",
+   "at": [
+    -0.4,
+    0.19,
+    -0.2
+   ],
+   "tip": [
+    -0.49,
+    0.17,
+    -0.29
+   ]
+  },
+  {
+   "name": "HindUpper.L",
+   "parent": "Hips",
+   "at": [
+    -0.1,
+    0.33,
+    -0.17
+   ]
+  },
+  {
+   "name": "HindKnee.L",
+   "parent": "HindUpper.L",
+   "at": [
+    -0.17,
+    0.2,
+    -0.17
+   ]
+  },
+  {
+   "name": "HindHock.L",
+   "parent": "HindKnee.L",
+   "at": [
+    -0.21,
+    0.12,
+    -0.17
+   ]
+  },
+  {
+   "name": "HindFoot.L",
+   "parent": "HindHock.L",
+   "at": [
+    -0.11,
+    0.03,
+    -0.17
+   ],
+   "tip": [
+    0,
+    0,
+    -0.17
+   ]
+  },
+  {
+   "name": "HindUpper.R",
+   "parent": "Hips",
+   "at": [
+    -0.09,
+    0.33,
+    0.16
+   ]
+  },
+  {
+   "name": "HindKnee.R",
+   "parent": "HindUpper.R",
+   "at": [
+    -0.16,
+    0.2,
+    0.16
+   ]
+  },
+  {
+   "name": "HindHock.R",
+   "parent": "HindKnee.R",
+   "at": [
+    -0.19,
+    0.12,
+    0.16
+   ]
+  },
+  {
+   "name": "HindFoot.R",
+   "parent": "HindHock.R",
+   "at": [
+    -0.09,
+    0.03,
+    0.16
+   ],
+   "tip": [
+    0.02,
+    0,
+    0.16
+   ]
+  },
+  {
+   "name": "FrontUpper.L",
+   "parent": "Chest",
+   "at": [
+    0.25,
+    0.3,
+    -0.17
+   ]
+  },
+  {
+   "name": "FrontKnee.L",
+   "parent": "FrontUpper.L",
+   "at": [
+    0.26,
+    0.17,
+    -0.17
+   ]
+  },
+  {
+   "name": "FrontFoot.L",
+   "parent": "FrontKnee.L",
+   "at": [
+    0.27,
+    0.04,
+    -0.165
+   ],
+   "tip": [
+    0.35,
+    0,
+    -0.165
+   ]
+  },
+  {
+   "name": "FrontUpper.R",
+   "parent": "Chest",
+   "at": [
+    0.3,
+    0.3,
+    0.14
+   ]
+  },
+  {
+   "name": "FrontKnee.R",
+   "parent": "FrontUpper.R",
+   "at": [
+    0.31,
+    0.17,
+    0.13
+   ]
+  },
+  {
+   "name": "FrontFoot.R",
+   "parent": "FrontKnee.R",
+   "at": [
+    0.33,
+    0.04,
+    0.12
+   ],
+   "tip": [
+    0.41,
+    0,
+    0.12
+   ]
+  }
+ ],
+ "spine": [
+  "Hips",
+  "Back",
+  "Chest"
+ ],
+ "head": [
+  "Neck",
+  "Head"
+ ],
+ "tail": [
+  "Tail1",
+  "Tail2"
+ ],
+ "legs": [
+  {
+   "id": "hindLeft",
+   "chain": [
+    "HindUpper.L",
+    "HindKnee.L",
+    "HindHock.L",
+    "HindFoot.L"
+   ],
+   "mirror": "hindRight"
+  },
+  {
+   "id": "frontLeft",
+   "chain": [
+    "FrontUpper.L",
+    "FrontKnee.L",
+    "FrontFoot.L"
+   ],
+   "mirror": "frontRight"
+  }
+ ]
 }

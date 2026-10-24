@@ -1,16 +1,21 @@
 {
   "id": "pebblekin",
   "plan": "quadruped",
-  "styles": {
-    "attack": "stomp"
+  "frame": {
+    "yaw": 90,
+    "shift": [
+      0.001,
+      0.3733,
+      0.0013
+    ]
   },
   "joints": [
     {
       "name": "Hips",
       "parent": null,
       "at": [
-        -0.2,
-        0.45,
+        -0.25,
+        0.35,
         0
       ]
     },
@@ -18,8 +23,8 @@
       "name": "Back",
       "parent": "Hips",
       "at": [
-        -0.05,
-        0.5,
+        0,
+        0.4,
         0
       ]
     },
@@ -27,8 +32,8 @@
       "name": "Chest",
       "parent": "Back",
       "at": [
-        0.14,
-        0.48,
+        0.2,
+        0.38,
         0
       ]
     },
@@ -36,8 +41,8 @@
       "name": "Neck",
       "parent": "Chest",
       "at": [
-        0.26,
-        0.5,
+        0.32,
+        0.37,
         0
       ]
     },
@@ -45,13 +50,13 @@
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.34,
-        0.58,
+        0.43,
+        0.38,
         0
       ],
       "tip": [
-        0.42,
-        0.6,
+        0.5,
+        0.37,
         0
       ]
     },
@@ -60,128 +65,70 @@
       "parent": "Chest",
       "at": [
         0.2,
-        0.3,
-        -0.3
-      ]
+        0.32,
+        -0.29
+      ],
+      "mirror": true
     },
     {
       "name": "FrontKnee.L",
       "parent": "FrontUpper.L",
       "at": [
-        0.26,
-        0.15,
-        -0.34
-      ]
+        0.24,
+        0.14,
+        -0.29
+      ],
+      "mirror": true
     },
     {
       "name": "FrontFoot.L",
       "parent": "FrontKnee.L",
       "at": [
-        0.285,
-        0.03,
-        -0.36
+        0.29,
+        0.025,
+        -0.283
       ],
       "tip": [
-        0.3,
+        0.36,
         0,
-        -0.37
-      ]
-    },
-    {
-      "name": "FrontUpper.R",
-      "parent": "Chest",
-      "at": [
-        0.2,
-        0.3,
-        0.3
-      ]
-    },
-    {
-      "name": "FrontKnee.R",
-      "parent": "FrontUpper.R",
-      "at": [
-        0.26,
-        0.15,
-        0.34
-      ]
-    },
-    {
-      "name": "FrontFoot.R",
-      "parent": "FrontKnee.R",
-      "at": [
-        0.285,
-        0.03,
-        0.36
+        -0.283
       ],
-      "tip": [
-        0.3,
-        0,
-        0.37
-      ]
+      "mirror": true
     },
     {
       "name": "HindUpper.L",
       "parent": "Hips",
       "at": [
-        -0.3,
+        -0.27,
         0.3,
-        -0.3
-      ]
+        -0.32
+      ],
+      "mirror": true
     },
     {
       "name": "HindKnee.L",
       "parent": "HindUpper.L",
       "at": [
-        -0.32,
-        0.15,
-        -0.35
-      ]
+        -0.357,
+        0.11,
+        -0.325
+      ],
+      "mirror": true
     },
     {
       "name": "HindFoot.L",
       "parent": "HindKnee.L",
       "at": [
-        -0.33,
-        0.03,
-        -0.37
+        -0.31,
+        0.025,
+        -0.327
       ],
       "tip": [
-        -0.35,
+        -0.2,
         0,
-        -0.38
-      ]
-    },
-    {
-      "name": "HindUpper.R",
-      "parent": "Hips",
-      "at": [
-        -0.3,
-        0.3,
-        0.3
-      ]
-    },
-    {
-      "name": "HindKnee.R",
-      "parent": "HindUpper.R",
-      "at": [
-        -0.32,
-        0.15,
-        0.35
-      ]
-    },
-    {
-      "name": "HindFoot.R",
-      "parent": "HindKnee.R",
-      "at": [
-        -0.33,
-        0.03,
-        0.37
+        -0.327
       ],
-      "tip": [
-        -0.35,
-        0,
-        0.38
-      ]
+      "mirror": true
     }
   ],
   "spine": [
@@ -193,7 +140,6 @@
     "Neck",
     "Head"
   ],
-  "tail": [],
   "legs": [
     {
       "id": "frontLeft",
@@ -214,6 +160,9 @@
       "mirror": "hindRight"
     }
   ],
+  "styles": {
+    "attack": "stomp"
+  },
   "clips": [
     "idle",
     "walk",
@@ -227,22 +176,14 @@
     "attack",
     "flinch"
   ],
-  "frame": {
-    "yaw": 90,
-    "shift": [
-      -0.0015,
-      0.4951,
-      -0.0006
-    ]
-  },
   "clipTweaks": {
     "walk": {
       "stride": 0.08,
       "crouch": 0.06
     },
     "run": {
-      "stride": 0.08,
-      "crouch": 0.06
+      "stride": 0.06,
+      "crouch": 0.09
     },
     "eat-down": {
       "scale": {

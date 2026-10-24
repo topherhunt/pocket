@@ -183,7 +183,6 @@ def main():
     lo, hi = evaluated_bounds()
     centre = (lo + hi) / 2
     span = max((hi - lo)[i] for i in range(3))
-    ground_z = ground if ground else lo.z
 
     setup_world()
     cam = add_camera(centre, span, direction)
@@ -192,7 +191,7 @@ def main():
     sc.render.resolution_x = 420
     sc.render.resolution_y = 360
     sc.render.image_settings.file_format = "PNG"
-    row = ground_row(centre.z, ground_z, cam.data.ortho_scale,
+    row = ground_row(centre.z, ground, cam.data.ortho_scale,
                      sc.render.resolution_x, sc.render.resolution_y)
 
     span_frames = frame_range()

@@ -1,116 +1,107 @@
 {
   "id": "gravemaw",
   "plan": "serpent",
+  "frame": {
+    "yaw": 116,
+    "shift": [
+      0.0327,
+      0.1376,
+      -0.0462
+    ]
+  },
   "joints": [
     {
       "name": "Neck",
       "parent": null,
       "at": [
-        0.31,
-        0.26,
-        -0.09
+        0.34,
+        0.13,
+        -0.02
       ]
     },
     {
       "name": "Head",
       "parent": "Neck",
       "at": [
-        0.42,
-        0.2,
-        0
+        0.45,
+        0.11,
+        -0.02
       ],
       "tip": [
-        0.55,
-        0.16,
-        0
+        0.56,
+        0.09,
+        -0.02
       ]
     },
     {
       "name": "Body1",
       "parent": "Neck",
       "at": [
-        0.2,
-        0.17,
-        -0.07
+        0.21,
+        0.13,
+        -0.01
       ]
     },
     {
       "name": "Body2",
       "parent": "Body1",
       "at": [
-        -0.13,
-        0.32,
-        -0.28
+        0.06,
+        0.13,
+        -0.01
       ]
     },
     {
       "name": "Body3",
       "parent": "Body2",
       "at": [
-        -0.25,
-        0.38,
-        -0.1
+        -0.08,
+        0.13,
+        -0.02
       ]
     },
     {
       "name": "Body4",
       "parent": "Body3",
       "at": [
-        -0.17,
-        0.4,
-        0.15
+        -0.2,
+        0.125,
+        -0.04
       ]
     },
     {
       "name": "Body5",
       "parent": "Body4",
       "at": [
-        -0.22,
-        0.4,
-        0.32
+        -0.32,
+        0.12,
+        -0.06
       ]
     },
     {
       "name": "Body6",
       "parent": "Body5",
       "at": [
-        -0.44,
-        0.39,
-        0.29
+        -0.43,
+        0.105,
+        -0.08
       ]
     },
     {
       "name": "Tail1",
       "parent": "Body6",
       "at": [
-        -0.57,
-        0.39,
-        0.12
+        -0.51,
+        0.09,
+        -0.1
       ],
       "tip": [
-        -0.63,
-        0.38,
-        0.05
+        -0.56,
+        0.085,
+        -0.115
       ]
     }
   ],
-  "clips": [
-    "idle",
-    "slither",
-    "eat",
-    "sleep-in",
-    "sleep-idle",
-    "attack",
-    "flinch"
-  ],
-  "frame": {
-    "yaw": 48,
-    "shift": [
-      -0.0334,
-      0.2325,
-      0.0213
-    ]
-  },
   "spine": [],
   "head": [
     "Head"
@@ -125,6 +116,15 @@
     "Tail1"
   ],
   "legs": [],
+  "clips": [
+    "idle",
+    "slither",
+    "eat",
+    "sleep-in",
+    "sleep-idle",
+    "attack",
+    "flinch"
+  ],
   "extraClips": {
     "attack": {
       "kind": "pose",
@@ -162,7 +162,7 @@
           "t": 0.44,
           "pose": {
             "root": {
-              "pitch": -1.0,
+              "pitch": -1,
               "lift": 0.12,
               "fore": -0.34
             },
