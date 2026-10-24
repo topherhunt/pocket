@@ -105,12 +105,12 @@ export function planIslandCorruption({ seed, biome, coast, field, layers, towns,
 }
 
 /**
- * The corrupted cave systems: the deepest of `systems` (main.js siteCaves', each with its CavernQuery `ground`), none with a town cellar or a mouth near the `opening`, spread CORRUPTION.caverns.spacing apart. `used` is the surface plan's set of Guardian families, which these extend. Each zone is `{ id, biome: 'caverns', system, guardian }`; where in the system its seed lies is caveGoo's.
+ * The corrupted cave systems: the deepest of `systems` (main.js siteCaves', each with its CavernQuery `ground`), none with a town cellar, a hermit's door (siteCaveHermits) or a mouth near the `opening`, spread CORRUPTION.caverns.spacing apart. `used` is the surface plan's set of Guardian families, which these extend. Each zone is `{ id, biome: 'caverns', system, guardian }`; where in the system its seed lies is caveGoo's.
  */
 export function planCavernZones({ seed, systems, mouths, opening, used }) {
   const C = CORRUPTION.caverns
   const rand = mulberry32(hash32(seed, 6151, 0xcafe))
-  const open = systems.filter((s) => s.mouths.length > 0 && s.cellars.length === 0 && s.mouths.every((k) => Math.hypot(mouths[k].x - opening.x, mouths[k].z - opening.z) >= CORRUPTION.clear.opening))
+  const open = systems.filter((s) => s.mouths.length > 0 && s.cellars.length === 0 && s.hermits.length === 0 && s.mouths.every((k) => Math.hypot(mouths[k].x - opening.x, mouths[k].z - opening.z) >= CORRUPTION.clear.opening))
   const count = Math.max(CORRUPTION.zones[0], Math.min(CORRUPTION.zones[1], Math.round(open.length / C.perSystems)))
   const ranked = open.map((s) => ({ s, key: s.ground.deep + C.jitter * rand() })).sort((p, q) => q.key - p.key)
   const picked = []

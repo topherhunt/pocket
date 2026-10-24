@@ -334,7 +334,7 @@ const regionAt = (x, z) => regionOf(labyrinths.siteAt(x, z))
       for (const behind of [blockedNear, scenes.find((c) => c.p === p).blockedFar]) {
         const P = make()
         let engagedAt = null
-        P.onEncounter = (e) => { engagedAt = { x: e.x, z: e.z } }
+        P.onEncounter = (e) => { if (e.id === p.id) engagedAt = { x: e.x, z: e.z } }
         lay(P, s)
         let t = T
         stateAfter(P, p.id, openFar, t)

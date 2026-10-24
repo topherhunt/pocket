@@ -41,6 +41,11 @@ const CELLAR_SPACING = 40
 // A cellar joins the nearest cliff system whose centre is this near, on LINK_ODDS; chalk packs its points about that centre (caves/chalk.js), so this stays well inside its ±655 m.
 export const CELLAR_LINK_M = 250
 
+// The cave hermitages (design/pocket/peoples/dwellings.md, Hermitages): this many cliff systems, HERMIT_APART metres from one another, each hold one hermit's cellar-style door, HERMIT_RING.in to out metres from the system's centre and at least HERMIT_RING.clear from each of its mouths.
+export const CAVE_HERMITS = 2
+const HERMIT_APART = 800
+const HERMIT_RING = { in: 30, out: 70, clear: 40 }
+
 /**
  * The mouths, best faces first, as `{ id, x, z, y, nx, nz }`: the foot of the face at (x, z), its floor `y`, and (nx, nz) the unit plan direction OUT of the cliff.
  * `field.heightAt` is the walker's height; `wet(x, z)` and `keepOut(x, z, r)` refuse water and towns, and `reaches(m)` a mouth no trail can reach (layers/trails.js). `biome(x, z)`, the island's, sites MOUTH_LEAST per biome first.
@@ -128,17 +133,45 @@ export function siteCellars(towns, seed) {
   return cellars
 }
 
-/** System `sys`'s entries for planCave, its mouths' then its cellars', in its doors' order. */
+/** System `sys`'s entries for planCave, its mouths' then its cellars' then its hermits', in its doors' order. */
 export function caveEntries(sys, mouths, cellars) {
   return [
     ...sys.mouths.map((k) => ({ x: mouths[k].x, z: mouths[k].z, dx: -mouths[k].nx, dz: -mouths[k].nz })),
     ...sys.cellars.map((k) => ({ x: cellars[k].x, z: cellars[k].z, dx: cellars[k].dx, dz: cellars[k].dz, cellar: true })),
+    ...sys.hermits.map((h) => ({ x: h.x, z: h.z, dx: h.dx, dz: h.dz, cellar: true })),
   ]
 }
 
 /**
+ * The lone hermits' doors in the caves: CAVE_HERMITS cliff systems with no town cellar, in the hash's order and HERMIT_APART metres from each other, each given `hermits: [{ id: 'cavehermit:k', k, system, x, z, dx, dz, seed }]` (k the hermit's number over the island, (x, z) the door's node in the system's plan, (dx, dz) the way the passage leads in). Run before planCavernZones, which leaves these systems clean. Returns the hermits. Throws when the systems cannot hold them.
+ */
+export function siteCaveHermits(systems, mouths, seed) {
+  const open = systems
+    .filter((s) => s.mouths.length > 0 && s.cellars.length === 0)
+    .map((s) => ({ s, key: hash32(seed, s.id, 0x4e12) }))
+    .sort((a, b) => a.key - b.key)
+  const hermits = []
+  for (const { s } of open) {
+    if (hermits.length === CAVE_HERMITS) break
+    if (hermits.some((h) => Math.hypot(systems[h.system].cx - s.cx, systems[h.system].cz - s.cz) < HERMIT_APART)) continue
+    const rng = mulberry32(hash32(seed, s.id, 0x4e13))
+    for (let tries = 0; tries < 60; tries++) {
+      const a = rng() * Math.PI * 2, r = HERMIT_RING.in + rng() * (HERMIT_RING.out - HERMIT_RING.in), b = rng() * Math.PI * 2
+      const x = s.cx + Math.cos(a) * r, z = s.cz + Math.sin(a) * r
+      if (s.mouths.some((k) => Math.hypot(mouths[k].x - x, mouths[k].z - z) < HERMIT_RING.clear)) continue
+      const k = hermits.length
+      hermits.push({ id: `cavehermit:${k}`, k, system: s.id, x, z, dx: Math.cos(b), dz: Math.sin(b), seed: hash32(seed, s.id, 0x4e14) })
+      break
+    }
+  }
+  if (hermits.length < CAVE_HERMITS) throw new Error(`siteCaveHermits: ${hermits.length} of ${CAVE_HERMITS} cliff systems fit a hermit`)
+  for (const h of hermits) systems[h.system].hermits.push(h)
+  return hermits
+}
+
+/**
  * The systems: union-find over mouth pairs within LINK_M, each joined on a hashed coin so some neighbours share a cave and some do not.
- * Each is `{ id, seed, mouths: [mouth ids], cellars: [cellar ids], cx, cz }`, (cx, cz) the mean of its mouths.
+ * Each is `{ id, seed, mouths: [mouth ids], cellars: [cellar ids], hermits: [], cx, cz }` (hermits filled by siteCaveHermits), (cx, cz) the mean of its mouths.
  * A cellar then joins the nearest cliff system within CELLAR_LINK_M on its own coin, leaving the cliff systems' ids, seeds and centres as they were; the rest join a cellar-only system whose first cellar is that near, centred on that first cellar, or found their own.
  */
 export function groupSystems(mouths, seed, cellars = []) {
@@ -162,7 +195,7 @@ export function groupSystems(mouths, seed, cellars = []) {
     ids.sort((a, b) => a - b)
     const cx = ids.reduce((s, i) => s + mouths[i].x, 0) / ids.length
     const cz = ids.reduce((s, i) => s + mouths[i].z, 0) / ids.length
-    systems.push({ id: systems.length, seed: hash32(seed, ids[0], 0xca7e), mouths: ids, cellars: [], cx, cz })
+    systems.push({ id: systems.length, seed: hash32(seed, ids[0], 0xca7e), mouths: ids, cellars: [], hermits: [], cx, cz })
   }
   for (const s of systems) for (const i of s.mouths) mouths[i].system = s.id
   for (const c of cellars) {
@@ -172,7 +205,7 @@ export function groupSystems(mouths, seed, cellars = []) {
       if (d <= bd) { best = s; bd = d }
     }
     if (best !== null && mulberry32(hash32(seed, c.id, best.id, 0xce11))() < LINK_ODDS) best.cellars.push(c.id)
-    else systems.push({ id: systems.length, seed: hash32(seed, c.id, 0xce11, 0xca7e), mouths: [], cellars: [c.id], cx: c.x, cz: c.z })
+    else systems.push({ id: systems.length, seed: hash32(seed, c.id, 0xce11, 0xca7e), mouths: [], cellars: [c.id], hermits: [], cx: c.x, cz: c.z })
   }
   for (const s of systems) for (const i of s.cellars) cellars[i].system = s.id
   return systems

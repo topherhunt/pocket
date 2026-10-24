@@ -48,7 +48,7 @@ A creature knows at most **four** moves and forgets one to learn another (TASKS)
 - **Target**: one foe, one ally, itself, or all foes (0.75x each).
 - **Riders**, plain fields each resolved once in `combat.js` and shown in the events: `acc` (chance to land; a miss spends the stamina and does nothing), `hits` (separate rolls, each with its own crit), `crit` (chance of 1.5x), `drain` (share of damage dealt healed), `recoil` (share of damage dealt lost, never below 1 HP), `inflict` (a status with a chance, only on a foe still standing).
 - **Battle effect** (support moves and their riders): see Side effects below. `cure` also clears burn, poison, chill, sunder and blind.
-- **Status** from riders: **burn** (6% of max HP at the end of the round it lands and the next two) and **poison** (5%, the round it lands and the next three, stacking) ignore Guard and never take a creature below 1 HP; **chill** slows (0.7x speed) for two rounds; **sunder** makes the target take 1.25x for two rounds; **soaked** (two rounds) is a Water move's wetness. A status value is the last round it is active; blind, mark, root and shield last two rounds (mark until used).
+- **Status** from riders: **burn** (6% of max HP at the end of the round it lands and the next two) and **poison** (5%, the round it lands and the next three, stacking) ignore Guard and never take a creature below 1 HP; **chill** slows (0.7x speed) for two rounds; **sunder** makes the target take 1.25x for two rounds; **soaked** (two rounds) is a Water move's wetness. A status value is the last round it is active; blind, root and shield last two rounds, mark three (or until its two hits are used).
 - **World effect**, if the move is the creature's world use. **Every world use is one of the four moves** and has a battle effect drawn from what it does in the world: Spore Puff blinds, Night Sight reveals a hidden foe, Lights a Path also scorches, Sap roots (the target can't Swap, Flee or dodge for two rounds).
 - **Description**: a one-line `desc` built from the fields (`describe` in `moves.js`), shown in the wrist menu.
 
@@ -72,16 +72,17 @@ Signatures: hot coals (sure burn), tidal crash (125, slow, 85%), spore burst, sh
 
 ### Side effects
 
-Fights last about four rounds, so every effect is sized for that: two rounds, tied to a number the scorer can weigh. `moves.js` carries the amounts; `combat.js` the constants named here.
+Fights last three to four rounds, so every effect is sized for that: a few rounds or the whole fight, tied to a number the scorer can weigh. `moves.js` carries the amounts; `combat.js` the constants named here.
 
 | Kind | Effect | What it does |
 |---|---|---|
 | Debuff | **blind** | 2 rounds: the target's foe-moves miss 35% of the time (`BLIND_MISS`); never against a rooted foe |
-| Debuff | **mark** | 2 rounds: the next hit does `MARK_X` 2x and spends it |
+| Debuff | **mark** | 3 rounds: each of the next `MARK_HITS` (2) moves that hit the foe does `MARK_X` (1.6x) and goes through its shield, and a heavy one crits; the second hit spends the mark |
 | Debuff | **root** | 2 rounds: can't Swap, Flee or dodge, deals `ROOT_X` 0.65x, moves after the other normal moves |
-| Debuff | **fear** | Routs a foe under 25% HP (40% if blind) |
-| Buff | **shield** | 2 rounds: hits on the user do `amount` (0.4-0.73x); a Stone shield also returns a share of the damage. Each shield or heal already cast that fight is 0.75x the last (`WEARY`) |
-| Buff | **heal** | `amount` of max HP (0.28-0.5; `HEAL` 0.3 default), with the same wearing-down |
+| Debuff | **fear** | Routs a foe under 25% HP (40% if blind); a healthier foe stays but its attack drops a stage |
+| Buff | **shield** | 2 rounds: hits on the user do `amount` (0.5-0.85x); a Stone shield also returns a share of the damage. Stone and Frost shields raise the user's defence a stage, Fire and Sinew shields its attack. Each shield or heal already cast that fight is 0.75x the last (`WEARY`) |
+| Buff | **heal** | `amount` of max HP (0.22-0.4; `HEAL` 0.25 default), with the same wearing-down |
+| Stage | **attack, defence** | A rider on shield and fear moves: moves a creature's attack or defence by one step for the rest of the fight, -3 to +3 (`STAGE_CAP`), until it is swapped out. A step multiplies by 1.3, 1.55, 1.75 (`STAGE`); a drop divides by the same, so each step is worth less than the last. Fear lowers the foe's attack, a Stone or Frost shield raises the user's defence, a Fire or Sinew shield its attack |
 | Status | **burn, poison, chill, sunder, soaked** | See Moves; poison stacks to three, each stack adding 50% to its tick (`STACKS`, `STACK_DOT`) |
 
 Moves fall in three groups: pure damage (no rider), damage with a side effect (an `inflict` rider, or a battle effect on a move with power such as mark, root and fear), and pure support (power 0).
@@ -97,14 +98,19 @@ Moves fall in three groups: pure damage (no rider), damage with a side effect (a
 | Wind hit on the **burning** | **Fan**: refreshes the burn, ticks it at once and spreads it to other foes not soaked |
 | Venom again on the **poisoned** | **Stack**: stronger ticks; cure resets |
 | **Mark** then a heavy hit (power 90 or more) | **Exposed**: a sure crit, on top of the mark |
+| **Mark** then a hit on a shielded foe | The marked hit ignores the shield and its reflect |
+| **Fear** on a healthy foe | **Intimidate**: its attack drops a stage; repeated fear stacks to -3 |
+| **Shield** (Stone, Frost) or war cry (Fire, Sinew) | **Setup**: a stage that outlasts the shield, so an early turn pays back the whole 1v1 |
 | **Root** | **Pin**: no dodge (accuracy-gated moves land), no escape, a weakened rooted attacker acting last |
 | **Blind** then fear | **Dread**: fear's threshold rises from 25% to 40% HP |
 | Hit on a reflecting **shield** (Stone, bulwark) | **Reflect**: the attacker takes a share of the damage, never below 1 HP |
 | Support move vs a faster foe | Lands first: a blind or shield is up before the foe's blow |
 
+**Why mark pays.** A mark move deals 40 itself, then two hits do 1.6x. Two plain strikes (70 each) plus a third turn is 210 over three rounds; mark then two strikes is 40 + 2 x 112 = 264 (+26%), and over two rounds mark + strike (152) still beats strike + strike (140). A single-hit mark at 1.5x lost to a plain strike on the first round (135 vs 140), which is why the mark now runs three rounds, covers two hits and ignores shields.
+
 ### Strong and weak
 
-Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides, mean fight under 3 rounds, none stalled): a move's **worth** is its holders' win-rate points lost when it is struck from their kits. Against an all-attack kit of the same forms, the stock kits win 52% (was 37% before effects were rebalanced), picking a support move in 37% of move-rounds. Blind is capped at 35% and shield and root kept moderate on purpose: a stronger blind or shield lets the weaker side neutralise a 2x element edge or a tier lead, which `check-pocket-stats` holds to 80-99% and 60%.
+Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides, mean fight under 4 rounds, none stalled): a move's **worth** is its holders' win-rate points lost when it is struck from their kits. Against an all-attack kit of the same forms, the stock kits win 55% (was 37% before effects were rebalanced), picking a support move in 38% of move-rounds. Blind is capped at 35% and shield and root kept moderate on purpose: a stronger blind or shield lets the weaker side neutralise a 2x element edge or a tier lead, which `check-pocket-stats` holds to 80-99% and 60%.
 
 | | Moves | Why |
 |---|---|---|
@@ -122,7 +128,7 @@ It knows what a watching player would know: its own moves and Stamina, every cre
 
 - **Damage** is the formula's expected value against that target, as a fraction of the target's remaining HP, capped at 1, plus a bonus for spending it outright. It's weighted by the target's **threat**: the most damage that target could do to this creature's side next round.
 - **Stamina** spent costs value in proportion to how little would be left.
-- **Effects** each have a scoring rule: blind is worth the threat it removes over the rounds it covers (two if the creature acts before every foe), plus dread against a foe fear could rout; heal and shield the damage they'd absorb against the worst threat; mark and root the leverage they give the creature's own hits; shield and heal wear off with each cast; a Water move against a burn is charged the burn it douses and a Wind hit on one is credited the fan.
+- **Effects** each have a scoring rule: blind is worth the threat it removes over the rounds it covers (two if the creature acts before every foe), plus dread against a foe fear could rout; heal and shield the damage they'd absorb against the worst threat; mark and root the leverage they give the creature's own hits (a mark counts both of its hits); a stage rider the hits it cuts or adds over the next three rounds, nothing at the cap; shield and heal wear off with each cast; a Water move against a burn is charged the burn it douses and a Wind hit on one is credited the fan.
 - **Hold** scores what its Stamina buys back. **Flee** scores by HP and temperament, and only once the creature is losing.
 - **Trust:** a wild creature's Respect for the player it trusts most ([respect.md](respect.md)), as a share of 100, is taken off its Flee score and added to its Hold score (`TRUST_STAYS`, `TRUST_HOLDS`). A foe you have treated well stands its ground and watches instead of bolting, which is what lets a noble player wear a cautious creature down and tame it; one met at its starting 20 still runs from the first hard hit.
 - Picks within 10% of the best are drawn on the seeded roll, so it isn't predictable, but always plays well.

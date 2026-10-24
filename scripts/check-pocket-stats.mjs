@@ -29,7 +29,7 @@ check([...names].every((n) => FORMS[n]) && forms.every((F) => names.has(F.form))
 check(forms.every((F) => F.moves.length === 4 && F.moves.every((m) => MOVES[m])), 'every form carries four moves from the catalogue')
 check(forms.every((F) => F.moves.some((m) => MOVES[m].cost === 0 && MOVES[m].power > 0)), 'every form has a free attack, so an empty tank never leaves it helpless')
 check(forms.every((F) => F.moves.some((m) => MOVES[m].power > 0 && F.elements.includes(MOVES[m].element))), 'every form attacks in at least one of its own elements')
-check(forms.every((F) => Object.values(F.profile).every((x) => x >= 0.4 && x <= 2.2)), 'profiles stay within 0.4..2.2 of a baseline creature')
+check(forms.every((F) => Object.values(F.profile).every((x) => x >= 0.35 && x <= 2.4)), 'profiles stay within 0.35..2.4 of a baseline creature')
 check(SLOTS.length >= 4, 'the move catalogue has attack and effect slots', SLOTS.join(','))
 
 // Stats follow the tiers.

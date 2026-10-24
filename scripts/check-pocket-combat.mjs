@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-combat.mjs
 
-import { BASIC, CHILL_X, CRIT_X, DOT, PLAYER_CAP, SPAN, SUNDER_X, choose, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { BASIC, CHILL_X, CRIT_X, DOT, MARK_HITS, MARK_X, PLAYER_CAP, SPAN, STAGE_CAP, SUNDER_X, choose, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
 import { tameChance } from '../src/pocket/respect.js'
 
 let failures = 0
@@ -20,7 +20,8 @@ const MOVES = {
   ember: { name: 'ember', element: 'Fire', power: BASIC, cost: 0, target: 'foe' },
   maul: { name: 'maul', element: 'Sinew', power: 110, cost: 30, slow: true, target: 'foe' },
   spores: { name: 'spores', element: 'Flora', power: 0, cost: 10, target: 'foe', effect: 'blind' },
-  howl: { name: 'howl', element: 'Gloom', power: 20, cost: 10, target: 'foe', effect: 'fear' },
+  howl: { name: 'howl', element: 'Gloom', power: 20, cost: 10, target: 'foe', effect: 'fear', stage: { stat: 'atk', by: -1 } },
+  brace: { name: 'brace', element: 'Stone', power: 0, cost: 10, target: 'self', effect: 'shield', amount: 0.7, stage: { stat: 'def', by: 1 } },
   scorch: { name: 'scorch', element: 'Fire', power: 60, cost: 10, target: 'foe', inflict: { status: 'burn', chance: 1 } },
   venom: { name: 'venom', element: 'Venom', power: 60, cost: 10, target: 'foe', inflict: { status: 'poison', chance: 1 } },
   frost: { name: 'frost', element: 'Frost', power: 60, cost: 10, target: 'foe', inflict: { status: 'chill', chance: 1 } },
@@ -241,7 +242,7 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   const ps = one(45, ['venom'], ['bite'], 'venom', 3)
   const ticks = dots(ps, 'poison').map((e) => e.damage)
   check(ps.ev.some((e) => e.type === 'status' && e.stacks === 3) && ticks[2] > ticks[0], 'repeat poison stacks and ticks harder', ticks.join())
-  const ex = primed(46, 'maul', (w) => { w.status.mark = 9 })
+  const ex = primed(46, 'maul', (w) => { w.status.mark = 9; w.marks = 1 })
   const exHit = ex.ev.find((e) => e.type === 'hit' && e.id === 'a')
   check(has(ex, 'exposed') && exHit.crit && !ex.w.status.mark, 'a heavy hit on a marked foe is a sure crit and spends the mark', JSON.stringify(exHit))
   const rf = primed(47, 'bite', (w) => { w.status.shield = 9; w.shieldX = 0.5; w.shieldReflect = 0.25 })
@@ -250,6 +251,23 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   const dd = primed(48, 'howl', (w) => { w.hp = Math.round(0.39 * w.maxHp); w.status.blind = 9 })
   const noDr = primed(48, 'howl', (w) => { w.hp = Math.round(0.39 * w.maxHp) })
   check(has(dd, 'dread') && has(dd, 'feared') && !has(noDr, 'feared'), 'fear routs a blinded foe at 40% HP that it would not rout unblinded', dd.ev.map((e) => e.type).join())
+  const mk = primed(50, 'bite', (w) => { w.status.mark = 9; w.marks = MARK_HITS; w.status.shield = 9; w.shieldX = 0.5; w.shieldReflect = 0.5 })
+  check(statusEdge(mk.a, MOVES.bite, { ...mk.w, marks: 2, status: { mark: 9, shield: 9 }, shieldX: 0.5 }).x === MARK_X && !has(mk, 'reflect') && mk.w.marks === MARK_HITS - 1 && mk.w.status.mark > 0, 'a marked hit ignores the shield and its reflect, and the mark outlasts it for the next hit', JSON.stringify(mk.w.status))
+  const mk2 = primed(50, 'bite', (w) => { w.status.mark = 9; w.marks = 1 })
+  check(!mk2.w.status.mark, 'the last marked hit spends the mark', JSON.stringify(mk2.w.status))
+  const fr = primed(51, 'howl', () => {})
+  check(fr.w.stages.atk === -1 && has(fr, 'stage') && !has(fr, 'feared') && statusEdge(fr.w, MOVES.bite, fr.a).x < 1, 'fear on a healthy foe lowers its attack for the fight', JSON.stringify(fr.w.stages))
+  const cap = primed(52, 'howl', (w) => { w.stages.atk = -STAGE_CAP })
+  check(cap.w.stages.atk === -STAGE_CAP && cap.ev.some((e) => e.type === 'stage' && e.from === e.to), 'a stage stops at the cap', JSON.stringify(cap.w.stages))
+  check(stageX(2) - stageX(1) < stageX(1) - stageX(0) && stageX(3) - stageX(2) < stageX(2) - stageX(1) && Math.abs(stageX(-2) * stageX(2) - 1) < 1e-9, 'each stage step is worth less than the last and a drop mirrors a rise')
+  const br = solo(54, [creature('a', { elements: ['Stone'], moves: ['brace'], speed: 0.5 })], [creature('w', { elements: ['Wind'], temperament: 'fierce', speed: 3, moves: ['smash'] })])
+  resolveRound(br, order('a', { kind: 'move', move: 'brace', target: 'a' }))
+  check(br.creatures.get('a').stages.def === 1 && br.creatures.get('a').status.shield > 0, 'a bracing move shields and raises defence for the fight', JSON.stringify(br.creatures.get('a').stages))
+  const two = [creature('a'), creature('b')]
+  const sw = solo(55, two, [creature('w', { temperament: 'fierce', moves: ['bite'] })])
+  sw.creatures.get('a').stages.def = 2
+  resolveRound(sw, order('a', { kind: 'swap', in: 'b' }))
+  check(sw.creatures.get('a').stages.def === 0, 'a creature swapped out loses its stages')
   const pn = primed(49, 'wild', (w) => { w.status.root = 9 })
   check(has(pn, 'hit') && !pn.ev.some((e) => e.type === 'miss' && e.id === 'a'), 'a rooted foe cannot dodge: an accuracy-gated move lands', pn.ev.map((e) => e.type).join())
   const sf = solo(53, [creature('a', { elements: ['Wind'], moves: ['spores', 'smash'], speed: 0.5 })], [creature('w', { elements: ['Wind'], temperament: 'fierce', speed: 3, moves: ['smash'] })])

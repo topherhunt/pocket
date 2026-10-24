@@ -200,7 +200,8 @@ import { BED_REACH_M, Health, MAX_HP, SLEEP, Sleep, besideBed, fallDamage, feetO
 import { VitalsHud, heartbeatBuffer } from './render/vitals-hud.js'
 import { WarnMark } from './render/warn-mark.js'
 import { Bites, EAT, Effects, atMost, buzzBuffer, edible, reversedBuffer } from './eating.js'
-import { siteCellars, groupSystems, caveEntries } from './caves/sites.js'
+import { siteCellars, groupSystems, caveEntries, siteCaveHermits } from './caves/sites.js'
+import { caveHermitDoor } from './render/dwellings/hermit.js'
 import { planCave, EXIT_R } from './caves/build.js'
 import { CaveWalk } from './caves/walk.js'
 import { CaveMouths } from './render/cave-mouths.js'
@@ -4481,8 +4482,9 @@ async function wakeInTown() {
   doorBusy = false
 }
 
-/** Back out of the house she is in, onto its landing before the door (not the awning over it), facing away from it. */
+/** Back out of the house she is in, onto its landing before the door (not the awning over it), facing away from it; a dwelling entered from a cave goes back into that cave at the same door. */
 async function leaveHouse() {
+  if (indoors.dwelling && indoors.from !== null) return enterCave(indoors.from.sys, indoors.from.door, indoors.from.back)
   doorBusy = true
   if (ambience) sound.play('door', { bus: 'near', gain: 0.3 })
   makeBlackout()
@@ -4645,8 +4647,8 @@ function dwellingTest(blink) {
   return false
 }
 
-/** Dwelling `d` (a Settlements.doors record) rolled at its own size, set down 250 m over its door on its own floor; her walk swapped for its own. Its residents are the people's puppets' to fill (DwellingResidents). */
-async function openDwelling(d) {
+/** Dwelling `d` (a Settlements.doors record) rolled at its own size, set down 250 m over its door on its own floor; her walk swapped for its own. `from` ({ sys, door, back }) is the cave door it was entered from, null from the open ground; leaving goes back there (leaveHouse). Its residents are the people's puppets' to fill (DwellingResidents). */
+async function openDwelling(d, from = null) {
   const room = rollDwelling(d)
   const ox = d.x, oy = d.y + 250, oz = d.z
   const view = new DwellingView(room, await loadInteriorTextures(), ox, oy, oz, lighting.uniforms.uTorch)
@@ -4654,7 +4656,7 @@ async function openDwelling(d) {
   const inner = new WalkSurface(flatField(oy), new DwellingStone(room, ox, oy, oz), { trunkAt: () => null }, { scale: herScale() })
   inner.flyThrough = true
   const e = { x: d.x, y: d.y, z: d.z, nx: d.nx, nz: d.nz, back: { x: d.x + d.nx * 0.8, y: d.y, z: d.z + d.nz * 0.8 } }
-  indoors = { dwelling: d.id, e, back: e.back, room, view, residents: new DwellingResidents(room), door: { x: ox + room.door.x, y: oy, z: oz + room.door.z, nx: room.door.nx, nz: room.door.nz }, cellar: null, outside: walk }
+  indoors = { dwelling: d.id, e, back: from === null ? e.back : from.back, from, room, view, residents: new DwellingResidents(room), door: { x: ox + room.door.x, y: oy, z: oz + room.door.z, nx: room.door.nx, nz: room.door.nz }, cellar: null, outside: walk }
   if (sound) sound.setIndoors(true)
   walk = window.v2walk = inner
   player.setGround(inner)
@@ -4709,14 +4711,15 @@ const chalkTip = new THREE.Vector3()
 const chalkRay = new THREE.Raycaster()
 const chalkNdc = new THREE.Vector2()
 
-/** The overworld's cave systems over the world plan's mouths; then the clefts behind them, cut into `layers` before the terrain first reads them. `cavern` (a v3 CavernQuery, null on the old map) gives each system the ground it lies under. */
+/** The overworld's cave systems over the world plan's mouths, with the cave hermits' doors on the island; then the clefts behind them, cut into `layers` before the terrain first reads them. `cavern` (a v3 CavernQuery, null on the old map) gives each system the ground it lies under. */
 function siteCaves(mouths, townPlan, cavern) {
   const t0 = performance.now()
   const cellars = siteCellars(townPlan.towns, SEED)
   const systems = groupSystems(mouths, SEED, cellars)
   if (cavern !== null) for (const sys of systems) sys.ground = cavern.at(sys.cx, sys.cz)
-  console.log(`[v2] caves: ${mouths.length} mouths and ${cellars.length} cellars in ${systems.length} systems, sited in ${(performance.now() - t0).toFixed(0)} ms`)
-  return { mouths, cellars, systems, cellarOf: new Map(cellars.map((c) => [c.t * 256 + c.i, c])) }
+  const hermits = cavern !== null ? siteCaveHermits(systems, mouths, SEED) : []
+  console.log(`[v2] caves: ${mouths.length} mouths, ${cellars.length} cellars and ${hermits.length} hermits in ${systems.length} systems, sited in ${(performance.now() - t0).toFixed(0)} ms`)
+  return { mouths, cellars, hermits, systems, cellarOf: new Map(cellars.map((c) => [c.t * 256 + c.i, c])) }
 }
 
 /** System `sys` planned here and meshed on the worker, its door `door`'s chunks first; the build under way when it is already this system's. `sys.ground` (v3 caverns.js, unset on the old map) goes to both, which must plan the same cave. */
@@ -4814,19 +4817,26 @@ async function enterCave(sys, door, back) {
   doorBusy = false
 }
 
-/** Out of the cave by its door `i`: onto the apron before a mouth, facing away from the cliff, or through a cellar's door to the foot of its stair, facing up it. */
+/** Out of the cave by its door `i`: onto the apron before a mouth, facing away from the cliff, through a cellar's door to the foot of its stair, facing up it, or into a hermit's room, which remembers this door to bring her back to. */
 async function leaveCave(i) {
   doorBusy = true
   makeBlackout()
   ready = false
   await fade(1)
-  const { sys } = cave
+  const { sys, back } = cave
   closeCave()
   if (i < sys.mouths.length) {
     const m = caveSites.mouths[sys.mouths[i]]
     const at = caveMouths.apron(m)
     player.teleportTo(at.x, at.z, at.y)
     faceAlong(m.nx, m.nz)
+  } else if (i >= sys.mouths.length + sys.cellars.length) {
+    const h = sys.hermits[i - sys.mouths.length - sys.cellars.length]
+    if (ambience) sound.play('door', { bus: 'near', gain: 0.3 })
+    await openDwelling(caveHermitDoor(h, height.heightAt(h.x, h.z)), { sys, door: i, back })
+    const o = indoors.view.group.position
+    player.teleportTo(o.x + indoors.room.doorIn.x, o.z + indoors.room.doorIn.z)
+    faceAlong(-indoors.door.nx, -indoors.door.nz)
   } else {
     const c = caveSites.cellars[sys.cellars[i - sys.mouths.length]]
     if (ambience) sound.play('door', { bus: 'near', gain: 0.3 })
@@ -6096,7 +6106,7 @@ async function buildRoom(room, at) {
       biomeOf,
       settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit' && o.people !== 'hut') : [],
       hermit: room.island ? room.settlements.find((o) => o.id === 'hermit') : null,
-      recluses: room.island ? room.settlements.filter((o) => o.people === 'hermit' && o.id !== 'hermit') : [],
+      recluses: room.island ? [...room.settlements.filter((o) => o.people === 'hermit' && o.id !== 'hermit'), ...caveSites.hermits] : [],
       hut: room.island ? room.settlements.find((o) => o.people === 'hut') : null,
       caves: caveSites !== null ? caveSites.mouths : [],
       sites: room.island ? room.wrecks.map((w) => ({ id: `wreck:${w.id}`, name: 'the old wreck', kind: 'wreck', x: w.x, z: w.z })) : [],
@@ -6113,9 +6123,9 @@ async function buildRoom(room, at) {
       state: pocketDoc,
     })
     conversations.pocket = pocketHost
-    // Where each speaker stands: the survivor a few paces inland of the spawn, a settlement's first built folk spot, else its site.
+    // Where each speaker stands: the survivor a few paces inland of the spawn, a settlement's first built folk spot, else its site; a cave hermit's seat once she is in his room.
     const sceneSpots = () => pocketHost.scenes().map((k) => ({ id: k.id, people: null, body: null, x: k.x, y: height.heightAt(k.x, k.z), z: k.z, heading: null }))
-    const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().map((k) => {
+    const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().filter((k) => !k.id.startsWith('cavehermit:') || (indoors && indoors.dwelling === `${k.id}:0`)).map((k) => {
       if (k.kind === 'survivor') {
         const s = pocketHost.survivorPlace()
         return { id: k.id, people: null, body: k.body, x: s.x, y: s.seat === null ? height.heightAt(s.x, s.z) : s.seat, z: s.z, heading: s.heading, moving: s.moving, speed: s.speed, seat: s.seat }
@@ -6123,6 +6133,11 @@ async function buildRoom(room, at) {
       if (k.kind === 'diary') {
         const d = pocketHost.hut.diary
         return { id: k.id, people: null, body: null, x: d.x, y: pocketHost.hut.chair.seat + 0.8, z: d.z, heading: null }
+      }
+      if (k.id.startsWith('cavehermit:')) {
+        // A cave hermit speaks only inside his room, where he sits; the cave's x, z lie under the open ground.
+        const o = indoors.view.group.position, f = indoors.room.folk.find((q) => q.role === 'hermit')
+        return { id: k.id, people: k.people, body: k.body, x: o.x + f.x, y: o.y + f.y, z: o.z + f.z, heading: null }
       }
       const site = room.settlements.find((o) => o.id === k.id)
       const built = settlements === null ? undefined : settlements.sites.find((o) => o.id === k.id && o.built !== null)

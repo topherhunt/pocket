@@ -21,6 +21,11 @@ export function woodpile(b, yaw, rows, half, r) {
   }
 }
 
+/** The door record (as Build.door makes) of a hermit's room with no hut outside it, the cave hermits': site `{ id, seed, x, z, dx, dz }` at ground height `y`. */
+export function caveHermitDoor(site, y) {
+  return { id: `${site.id}:0`, people: 'hermit', kind: 'hermit', variant: 0, seed: site.seed * 31, x: site.x, y, z: site.z, nx: site.dx, nz: site.dz, w: DOOR.w, h: DOOR.h, hx: HX, hz: HZ }
+}
+
 /** The hut for `site` (x, y, z, yaw, seed) on `ctx` ({ ground, level }). His folk entry is where he stands. */
 export function buildHermit(site, ctx) {
   const b = new Build(site, ctx)

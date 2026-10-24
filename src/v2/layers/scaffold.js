@@ -1,15 +1,15 @@
-// The scaffold of a tower labyrinth (design/41-palisade-labyrinths.md, "The scaffold tower"): nine giant posts in a 3x3 grid with a 3D maze of ladders and net floors between them, a plank deck on top.
+// The scaffold of a tower labyrinth (design/41-palisade-labyrinths.md, "The scaffold tower"): sixteen giant posts in a 4x4 grid 1.5 m apart round a 3x3 lattice of cells, with a 3D maze of ladders and net floors between them, a plank deck on top.
 //
-// Three-free and pure, a function of its seed and the labyrinth's door bearing. A scaffold is a 4x4 grid of `bay` metres' square bays seen from above, stacked in `floors` net floors `rise` apart and a plank over them all. A bay's floor may be missing (a pit: a one-way drop to the floor below) and the edge between two bays is open or a net wall; the outer edge of a floored bay is always a wall. A ladder joins one bay's floor to the next level's, through a hatch in that floor.
+// Three-free and pure, a function of its seed and the labyrinth's door bearing. A scaffold is a 3x3 grid of `bay` metres' square bays seen from above, stacked in `floors` net floors `rise` apart and a plank over them all. A bay's floor may be missing (a pit: a one-way drop to the floor below) and the edge between two bays is open or a net wall; the outer edge of a floored bay is always a wall. A ladder joins one bay's floor to the next level's, through a hatch in that floor.
 //
-// Frame: u is the unit toward the labyrinth's door, v = (-uz, ux); bay (i, j) spans a in [(i-2) bay, (i-1) bay] along u and b in [(j-2) bay, (j-1) bay] along v. Sides d: 0 +a, 1 +b, 2 -a, 3 -b.
+// Frame: u is the unit toward the labyrinth's door, v = (-uz, ux); bay (i, j) spans a in [(i-1.5) bay, (i-0.5) bay] along u and b in [(j-1.5) bay, (j-0.5) bay] along v. Sides d: 0 +a, 1 +b, 2 -a, 3 -b.
 import { mulberry32 } from '../../sim/mathx.js'
 
 export const SCAFFOLD = {
-  // The open middle's radius of a tower labyrinth: its 6 m square (4.24 m to a corner) stands clear of the innermost ring.
+  // The open middle's radius of a tower labyrinth: its 4.5 m square (3.18 m to a corner) stands clear of the innermost ring.
   centre: 5.4,
   bay: 1.5,
-  bays: 4,
+  bays: 3,
   floors: 4,
   // Metres between floors, the first above the highest ground under the scaffold, and the plank `rise` over the last.
   rise: 2,
@@ -76,7 +76,7 @@ export function ladderSpots(sc, ld) {
   }
 }
 
-/** World (x, z) into the frame: `out` = [a, b, i, j] with (i, j) the bay, or -1 outside the 6 m square. */
+/** World (x, z) into the frame: `out` = [a, b, i, j] with (i, j) the bay, or -1 outside the 4.5 m square. */
 export function frameOf(sc, x, z, out) {
   const dx = x - sc.cx, dz = z - sc.cz
   const a = dx * sc.ux + dz * sc.uz, b = dx * sc.vx + dz * sc.vz
@@ -100,10 +100,10 @@ export function inHatch(sc, level, i, j, a, b) {
   return false
 }
 
-/** The nine posts' world [x, z]: the lattice points inside the bays' corners. */
+/** The sixteen posts' world [x, z]: every lattice point of the bays' corners, the footprint's rim included. */
 export function postsAt(sc) {
   const out = []
-  for (let p = 1; p < N; p++) for (let q = 1; q < N; q++) out.push(bayPoint(sc, p, q, -B / 2, -B / 2, [0, 0]))
+  for (let p = 0; p <= N; p++) for (let q = 0; q <= N; q++) out.push(bayPoint(sc, p, q, -B / 2, -B / 2, [0, 0]))
   return out
 }
 
@@ -163,12 +163,12 @@ export function reachFrom(edges, follow) {
 }
 
 /**
- * One attempt at the layout, or null. The levels' shape: levels 3 and 4 are each cut across at row `cut` (the rows of a random orientation): level 3 by a wall between its rows `cut - 1` and `cut`, level 4 by a stripe of pits at row `cut`. The way to the plank climbs to level 4 on the near side, drops down the stripe onto level 3's far side, and climbs again to level 4's far side, whose ladders alone reach the plank.
+ * One attempt at the layout, or null. The levels' shape: levels 3 and 4 are each cut across at row `cut` (the rows of a random orientation, the middle row of three): level 3 by a wall between its rows `cut - 1` and `cut`, level 4 by a stripe of pits at row `cut`. The way to the plank climbs to level 4 on the near side, drops down the stripe onto level 3's far side, and climbs again to level 4's far side, whose ladders alone reach the plank.
  */
 function attempt(c, rand) {
   const orient = Math.floor(rand() * 8)
   const row = (i, j) => { const r = orient & 1 ? j : i; return orient & 2 ? N - 1 - r : r }
-  const cut = 1 + Math.floor(rand() * 2)
+  const cut = 1
   const sc = { cx: c.cx, cz: c.cz, ux: c.ux, uz: c.uz, vx: -c.uz, vz: c.ux, floor: [null], walls: [null], ladders: [], rope: null, altar: null, _base: null }
   for (let l = 1; l <= SCAFFOLD.floors; l++) sc.floor.push(new Uint8Array(N * N).fill(1))
   const bays = []

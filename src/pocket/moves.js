@@ -3,7 +3,7 @@
 // plays its own way (ELEMENT_STYLE). Riders are plain fields that combat.js resolves once each: acc, crit, prio, hits,
 // drain, recoil, inflict, amount, cure, reflect. scripts/gen-pocket-stats.mjs picks the four per form (stats-data.js).
 
-import { BASIC, BLIND_MISS, DREAD_BELOW, FEAR_BELOW, HEAL, MARK_X, ROOT_X, SHIELD_X } from './combat.js'
+import { BASIC, BLIND_MISS, DREAD_BELOW, FEAR_BELOW, HEAL, MARK_HITS, MARK_X, ROOT_X, SHIELD_X } from './combat.js'
 import { ELEMENTS } from './elements.js'
 
 const ATTACKS = {
@@ -48,7 +48,7 @@ const EFFECT_SHAPE = {
   root: { power: 40, cost: 15, target: 'foe' },
   shield: { power: 0, cost: 15, target: 'self' },
   heal: { power: 0, cost: 15, target: 'self' },
-  fear: { power: 30, cost: 10, target: 'foe' },
+  fear: { power: 30, cost: 10, target: 'foe', stage: { stat: 'atk', by: -1 } },
 }
 
 // Per-element variations of an effect move, keyed `effect:Element`. `amount` is the heal fraction of max HP or the
@@ -62,19 +62,19 @@ const EFFECT_STYLE = {
   'root:Frost': { inflict: { status: 'chill', chance: 1 } },
   'root:Flora': { cost: 12 },
   'root:Venom': { inflict: { status: 'poison', chance: 0.5 } },
-  'shield:Stone': { cost: 20, amount: 0.58, reflect: 0.25 },
-  'shield:Wind': { cost: 10, amount: 0.73 },
-  'shield:Fire': { cost: 10, amount: 0.73 },
-  'shield:Sinew': { cost: 10, amount: 0.73 },
-  'shield:Frost': { amount: 0.58 },
-  'heal:Fire': { cost: 10, amount: 0.28 },
-  'heal:Water': { amount: 0.4, cure: true },
-  'heal:Flora': { amount: 0.4 },
-  'heal:Stone': { cost: 20, amount: 0.4 },
-  'heal:Wind': { cost: 10, amount: 0.28 },
-  'heal:Venom': { amount: 0.3, cure: true },
-  'heal:Gloom': { cost: 25, amount: 0.45 },
-  'heal:Sinew': { cost: 10, amount: 0.28 },
+  'shield:Stone': { cost: 20, amount: 0.7, reflect: 0.25, stage: { stat: 'def', by: 1 } },
+  'shield:Wind': { cost: 10, amount: 0.85 },
+  'shield:Fire': { cost: 10, amount: 0.85, stage: { stat: 'atk', by: 1 } },
+  'shield:Sinew': { cost: 10, amount: 0.85, stage: { stat: 'atk', by: 1 } },
+  'shield:Frost': { amount: 0.7, stage: { stat: 'def', by: 1 } },
+  'heal:Fire': { cost: 10, amount: 0.224 },
+  'heal:Water': { amount: 0.32, cure: true },
+  'heal:Flora': { amount: 0.32 },
+  'heal:Stone': { cost: 20, amount: 0.32 },
+  'heal:Wind': { cost: 10, amount: 0.224 },
+  'heal:Venom': { amount: 0.24, cure: true },
+  'heal:Gloom': { cost: 25, amount: 0.36 },
+  'heal:Sinew': { cost: 10, amount: 0.224 },
   'fear:Fire': { inflict: { status: 'burn', chance: 0.5 } },
   'fear:Gloom': { power: 35 },
   'fear:Stone': { power: 35 },
@@ -93,8 +93,8 @@ const SIGNATURES = [
   { name: 'siphon', element: 'Gloom', power: 55, cost: 20, target: 'foe', drain: 0.5 },
   { name: 'pounce', element: 'Sinew', power: 60, cost: 16, target: 'foe', prio: true, crit: 0.3 },
   { name: 'rend', element: 'Sinew', power: 45, cost: 24, target: 'foe', hits: 2, recoil: 0.1 },
-  { name: 'bulwark', element: 'Stone', power: 0, cost: 25, target: 'self', effect: 'shield', amount: 0.4, reflect: 0.4 },
-  { name: 'overgrow', element: 'Flora', power: 0, cost: 30, target: 'self', effect: 'heal', amount: 0.5 },
+  { name: 'bulwark', element: 'Stone', power: 0, cost: 25, target: 'self', effect: 'shield', amount: 0.5, reflect: 0.4, stage: { stat: 'def', by: 1 } },
+  { name: 'overgrow', element: 'Flora', power: 0, cost: 30, target: 'self', effect: 'heal', amount: 0.4 },
   { name: 'ambush', element: 'Gloom', power: 100, cost: 28, target: 'foe', prio: true, acc: 0.8 },
   { name: 'smother', element: 'Venom', power: 75, cost: 26, target: 'foe', inflict: { status: 'poison', chance: 1 }, recoil: 0.1 },
 ]
@@ -118,7 +118,8 @@ function describe(mv) {
   const out = []
   if (mv.effect === 'heal') out.push(`heals ${pct(mv.amount || HEAL)}${mv.cure ? ', cures' : ''}`)
   else if (mv.effect === 'shield') out.push(`2 rounds: hits do ${pct(mv.amount || SHIELD_X)}${mv.reflect ? `, returns ${pct(mv.reflect)}` : ''}`)
-  else if (mv.effect) out.push({ blind: `2 rounds: its moves miss ${pct(BLIND_MISS)} of the time`, mark: `2 rounds: next hit does ${MARK_X}x, a heavy one crits`, root: `2 rounds: cannot swap, flee or dodge, deals ${pct(ROOT_X)} and acts last`, fear: `frightens a foe under ${pct(FEAR_BELOW)} HP (${pct(DREAD_BELOW)} if blind)` }[mv.effect])
+  else if (mv.effect) out.push({ blind: `2 rounds: its moves miss ${pct(BLIND_MISS)} of the time`, mark: `3 rounds: next ${MARK_HITS} hits do ${MARK_X}x through shields, a heavy one crits`, root: `2 rounds: cannot swap, flee or dodge, deals ${pct(ROOT_X)} and acts last`, fear: `frightens a foe under ${pct(FEAR_BELOW)} HP (${pct(DREAD_BELOW)} if blind)` }[mv.effect])
+  if (mv.stage) out.push(`${mv.stage.stat === 'atk' ? 'attack' : 'defence'} ${mv.stage.by > 0 ? '+' : ''}${mv.stage.by} for the fight${mv.target === 'foe' ? ' (its)' : ''}`)
   if (mv.power > 0) out.push(`${mv.hits ? `${mv.hits} x ` : ''}${mv.power} power${mv.target === 'foes' ? ', all foes' : ''}`)
   if (mv.slow) out.push('slow')
   if (mv.prio) out.push('first')
@@ -142,7 +143,7 @@ ELEMENTS.forEach((el, i) => {
   add(m(spread, el, 55, 20, 'foes', style.spread))
   for (const [effect, names] of Object.entries(EFFECTS)) {
     const s = EFFECT_SHAPE[effect]
-    add(m(names[i], el, s.power, s.cost, s.target, { effect, ...EFFECT_STYLE[`${effect}:${el}`] }))
+    add(m(names[i], el, s.power, s.cost, s.target, { effect, ...(s.stage && { stage: s.stage }), ...EFFECT_STYLE[`${effect}:${el}`] }))
   }
 })
 for (const s of SIGNATURES) add(s)

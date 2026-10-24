@@ -143,6 +143,7 @@ function shaderSkin(p, b, inst, geometry, i) {
 
 console.log('the batches')
 {
+  const cuts = (x) => Array.from({ length: x.n }, (_, i) => x.mesh.geometry.getAttribute('aFade').getX(i))
   const a = new BakedPuppet(asset, mats()), b = new BakedPuppet(asset, mats()), sk = new Puppet(asset, mats())
   for (const p of [a, b]) scene.add(p.group)
   a.group.matrix.makeTranslation(5, 0, 0); a.group.matrixWorldNeedsUpdate = true
@@ -150,7 +151,7 @@ console.log('the batches')
   for (const p of [a, b, sk]) p.step(0.31)
   flushBaked()
   let on = bakedBatches()
-  check(on.length === 1 && on[0].n === 2 && on[0].mesh.count === 2 && !on[0].fade, 'two settled puppets of one look and tier are one instanced draw', JSON.stringify(on.map((x) => x.n)))
+  check(on.length === 1 && on[0].n === 2 && on[0].mesh.count === 2 && cuts(on[0]).every((c) => c === 1), 'two settled puppets of one look and tier are one instanced draw', JSON.stringify(on.map((x) => x.n)))
   check(on[0].mesh.parent === bakedRoot && on[0].mesh.instanceColor !== null, 'drawn from bakedRoot, each instance carrying its colour')
   const t = new THREE.Matrix4().fromArray(on[0].mesh.instanceMatrix.array, 0)
   check(t.elements[12] === 5, 'an instance stands where its group\'s world matrix puts it')
@@ -172,13 +173,13 @@ console.log('the batches')
   b.step(0.1)
   flushBaked()
   on = bakedBatches()
-  const fading = on.filter((x) => x.fade)
-  check(fading.length === 2 && fading.every((x) => x.n === 1), 'a puppet changing tier draws through the fading batch of both tiers', JSON.stringify(on.map((x) => [x.n, x.fade])))
-  const sides = fading.map((x) => x.mesh.geometry.getAttribute('aFade').getY(0)).sort()
-  check(sides.join() === '-1,1' && fading.every((x) => Math.abs(x.mesh.geometry.getAttribute('aFade').getX(0) - b.fade) < 1e-6), 'one half keeps the pixels the other drops, at the same cut')
+  const fading = on.filter((x) => cuts(x).some((c) => c < 1))
+  check(on.length === 2 && fading.length === 2 && on.reduce((t, x) => t + x.n, 0) === 3, 'a puppet changing tier draws in the batch of both tiers, beside the settled one that shares its old tier', JSON.stringify(on.map((x) => [x.n, cuts(x)])))
+  const halves = fading.map((x) => { const i = cuts(x).findIndex((c) => c < 1); return [x.mesh.geometry.getAttribute('aFade').getY(i), x.mesh.geometry.getAttribute('aFade').getX(i)] }).sort()
+  check(halves.map((h) => h[0]).join() === '-1,1' && halves.every((h) => Math.abs(h[1] - b.fade) < 1e-6), 'one half keeps the pixels the other drops, at the same cut')
   b.step(1)
   flushBaked()
-  check(bakedBatches().every((x) => !x.fade), 'once settled it is back on a settled batch')
+  check(bakedBatches().every((x) => cuts(x).every((c) => c === 1)), 'once settled every instance is back at cut 1')
 
   setTierTint(true)
   flushBaked()
@@ -222,25 +223,19 @@ console.log('the batches')
   check(a.done, 'and is done once it has')
 
   const vs = THREE.ShaderLib.lambert.vertexShader, fs = THREE.ShaderLib.lambert.fragmentShader
-  const settled = bakedBatches().find((x) => !x.fade).mesh.material
-  const sh = { vertexShader: vs, fragmentShader: fs, uniforms: {} }
-  settled.onBeforeCompile(sh)
-  check(sh.uniforms.uVat.value === a.vat.texture && !/skinbase_vertex|skinning_vertex/.test(sh.vertexShader) && !/discard/.test(sh.fragmentShader), 'the settled twin skins from the texture and has no discard')
-  check(settled.customProgramCacheKey() === 'check-baked|vat' && settled.color.getHex() === 0xffffff, 'its program is the plain\'s plus |vat, its colour white')
-  a.show(1); a.step(0.05)
-  flushBaked()
-  const fade = bakedBatches().find((x) => x.fade).mesh.material
+  const twin = bakedBatches()[0].mesh.material
   const fsh = { vertexShader: vs, fragmentShader: fs, uniforms: {} }
-  fade.onBeforeCompile(fsh)
-  check(/discard/.test(fsh.fragmentShader) && /aFade/.test(fsh.vertexShader) && fade.customProgramCacheKey() === 'check-baked|vat-fade', 'the fading twin dissolves on its per-instance cut')
+  twin.onBeforeCompile(fsh)
+  check(fsh.uniforms.uVat.value === a.vat.texture && !/skinbase_vertex|skinning_vertex/.test(fsh.vertexShader), 'the twin skins from the texture')
+  check(/discard/.test(fsh.fragmentShader) && /aFade/.test(fsh.vertexShader) && twin.customProgramCacheKey() === 'check-baked|vat-fade' && twin.color.getHex() === 0xffffff, 'it dissolves on its per-instance cut; its program is the plain\'s plus |vat-fade, its colour white')
   const bsh = { vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader, uniforms: {} }
   check(!throws(() => { setTierTint(true); flushBaked(); bakedBatches()[0].mesh.material.onBeforeCompile(bsh); setTierTint(false) }) && /vatBone\( skinIndex\.x \)[\s\S]*transformed = /.test(bsh.vertexShader), 'the unlit tint twin fetches its bones at the skinning')
 
   const before = bakedRoot.children.length
-  const v0 = settled.version
+  const v0 = twin.version
   plain.needsUpdate = true
   flushBaked()
-  check(settled.version === v0 + 1, 'a recompile of the plain recompiles its twins')
+  check(twin.version === v0 + 1, 'a recompile of the plain recompiles its twin')
   plain.dispose()
   flushBaked()
   check(bakedRoot.children.length < before && bakedBatches().length === 0, 'disposing the plain drops its look, its batches and its puppets', `${before} -> ${bakedRoot.children.length}`)

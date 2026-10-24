@@ -287,7 +287,8 @@ const VARY_FRAGMENT = /* glsl */ `
 
 /**
  * The splice. `fade` adds the per-instance dissolve: puppet.js `dissolve` with
- * (cut, side) from `aFade`. An unlit material compiles its normal chunks only
+ * (cut, side) from `aFade`; a settled body writes (1, 1), which never discards.
+ * An unlit material compiles its normal chunks only
  * under USE_ENVMAP, so `lit` false fetches the bones at the skinning instead.
  * `vary` (varyMaterial's record) adds the per-instance recolour.
  */
@@ -328,12 +329,12 @@ function vatSplice(shader, uVat, fade, lit = true, vary = null) {
 }
 
 // ---------------------------------------------------------------------------
-// LOOKS AND BATCHES. A look is a settled material's baked twins -- settled and
-// fading -- built from it and following it: its onBeforeCompile runs first,
-// its program key prefixes theirs, and a recompile of it (lighting flips bump
-// its version) recompiles them. Colour is white on the twins and rides each
-// instance (plain.color x puppet.tint). A batch is one InstancedMesh: one
-// look, one fade state, one tier geometry.
+// LOOKS AND BATCHES. A look is a settled material's baked twin, built from it
+// and following it: its onBeforeCompile runs first, its program key prefixes
+// the twin's, and a recompile of it (lighting flips bump its version)
+// recompiles the twin. Colour is white on the twin and rides each instance
+// (plain.color x puppet.tint). A batch is one InstancedMesh: one look, one tier
+// geometry; settled and dissolving bodies share it, the dissolve riding aFade.
 // ---------------------------------------------------------------------------
 export const bakedRoot = new THREE.Object3D()
 bakedRoot.name = 'baked-puppets'
@@ -360,15 +361,15 @@ export function newPaint() {
 const tintLooks = new Map() // vat -> look, the tier-tint row's
 const active = new Set()
 
-function twin(plain, vat, fade) {
+function twin(plain, vat) {
   const m = new plain.constructor()
   m.copy(plain)
   m.color.set(0xffffff)
   m.onBeforeCompile = (shader, renderer) => {
     plain.onBeforeCompile(shader, renderer)
-    vatSplice(shader, vat.uVat, fade, true, varies.get(plain) ?? null)
+    vatSplice(shader, vat.uVat, true, true, varies.get(plain) ?? null)
   }
-  m.customProgramCacheKey = () => `${plain.customProgramCacheKey()}|vat${fade ? '-fade' : ''}${varies.has(plain) ? '-vary' : ''}`
+  m.customProgramCacheKey = () => `${plain.customProgramCacheKey()}|vat-fade${varies.has(plain) ? '-vary' : ''}`
   return m
 }
 
@@ -378,7 +379,7 @@ function lookFor(plain, vat) {
     if (look.vat !== vat) throw new Error('BakedPuppet: one settled material is worn by two skeletons')
     return look
   }
-  look = { plain, vat, vary: varies.has(plain), version: plain.version, settled: twin(plain, vat, false), fading: twin(plain, vat, true), batches: new Map() }
+  look = { plain, vat, vary: varies.has(plain), fade: true, version: plain.version, material: twin(plain, vat), batches: new Map() }
   looks.set(plain, look)
   plain.addEventListener('dispose', () => {
     dropLook(look)
@@ -394,17 +395,16 @@ function tintLookFor(vat) {
     const m = new THREE.MeshBasicMaterial({ color: 0xffffff })
     m.onBeforeCompile = (shader) => vatSplice(shader, vat.uVat, false, false)
     m.customProgramCacheKey = () => 'tier-tint|vat'
-    look = { plain: null, vat, vary: false, settled: m, fading: m, batches: new Map() }
+    look = { plain: null, vat, vary: false, fade: false, material: m, batches: new Map() }
     tintLooks.set(vat, look)
   }
   return look
 }
 
 function dropLook(look) {
-  for (const pair of look.batches.values()) for (const b of pair) if (b) dropBatch(b)
+  for (const b of look.batches.values()) dropBatch(b)
   look.batches.clear()
-  look.settled.dispose()
-  look.fading.dispose()
+  look.material.dispose()
 }
 
 function dropBatch(b) {
@@ -413,20 +413,19 @@ function dropBatch(b) {
   b.geometry.dispose()
 }
 
-/** The batch drawing `geometry` through `look`, settled (0) or fading (1). */
-function batchFor(look, geometry, fade) {
-  let pair = look.batches.get(geometry)
-  if (!pair) {
-    pair = [null, null]
-    look.batches.set(geometry, pair)
+/** The batch drawing `geometry` through `look`. */
+function batchFor(look, geometry) {
+  let b = look.batches.get(geometry)
+  if (!b) {
+    b = makeBatch(geometry, look.material, look.fade, look.vary, 32)
+    look.batches.set(geometry, b)
     geometry.addEventListener('dispose', () => {
-      const p = look.batches.get(geometry)
-      if (!p) return
+      if (look.batches.get(geometry) !== b) return
       look.batches.delete(geometry)
-      for (const b of p) if (b) dropBatch(b)
+      dropBatch(b)
     })
   }
-  return (pair[fade] ??= makeBatch(geometry, fade ? look.fading : look.settled, !!fade, look.vary, 32))
+  return b
 }
 
 function makeBatch(tier, material, fade, vary, cap) {
@@ -558,7 +557,8 @@ export function flushBaked() {
   for (const look of looks.values()) {
     if (look.version !== look.plain.version) {
       look.version = look.plain.version
-      for (const m of [look.settled, look.fading]) { m.map = look.plain.map; m.needsUpdate = true }
+      look.material.map = look.plain.map
+      look.material.needsUpdate = true
     }
   }
   const tint = tierTintOn()
@@ -576,14 +576,14 @@ export function flushBaked() {
     const settled = p.fade >= 1
     if (tint) {
       if (p.to < 0) continue
-      put(batchFor(tintLookFor(p.vat), p.meshes[p.to].geometry, 0), p.group.matrixWorld, _rows, TIER_TINTS[p.to].color, 1, 1, null)
+      put(batchFor(tintLookFor(p.vat), p.meshes[p.to].geometry), p.group.matrixWorld, _rows, TIER_TINTS[p.to].color, 1, 1, null)
       continue
     }
     const look = lookFor(p.mats.plain, p.vat)
     _col.copy(p.mats.plain.color).multiply(p.tint)
     if (look.vary) _col.r += p.paint.layer * VARY_LAYER_STEP
-    if (p.to >= 0) put(batchFor(look, p.meshes[p.to].geometry, settled ? 0 : 1), p.group.matrixWorld, _rows, _col, settled ? 1 : p.fade, 1, p.paint)
-    if (!settled && p.from >= 0) put(batchFor(look, p.meshes[p.from].geometry, 1), p.group.matrixWorld, _rows, _col, p.fade, -1, p.paint)
+    if (p.to >= 0) put(batchFor(look, p.meshes[p.to].geometry), p.group.matrixWorld, _rows, _col, settled ? 1 : p.fade, 1, p.paint)
+    if (!settled && p.from >= 0) put(batchFor(look, p.meshes[p.from].geometry), p.group.matrixWorld, _rows, _col, p.fade, -1, p.paint)
   }
   for (const b of live) if (!touched.has(b)) { b.mesh.count = 0; b.mesh.visible = false }
   for (const b of touched) {
@@ -600,9 +600,9 @@ export function flushBaked() {
   for (const b of touched) live.add(b)
 }
 
-/** The batches drawing right now, for a check script: `[{ mesh, n, fade }]`. */
+/** The batches drawing right now, for a check script: `[{ mesh, n }]`. */
 export function bakedBatches() {
-  return [...live].map((b) => ({ mesh: b.mesh, n: b.n, fade: b.fade }))
+  return [...live].map((b) => ({ mesh: b.mesh, n: b.n }))
 }
 
 // ---------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 {
-  "style": "Stylized low-poly 3D game model in the manner of Portal Knights: chunky readable silhouette, simple faceted shapes, flat hand-painted colour fields with clean, clear-cut edges between them, muted earthy colours with a few saturated accents, no photorealism. Natural animal proportions and the creature's own temperament: a grown predator keeps its menace and a young one its softness. One single creature with exactly the anatomy described and nothing added, whole body in frame and centred, seen from slightly to the front-left. Neutral symmetrical rigging pose: still and square, head held level and pointing straight forward along the line of its body, gazing straight ahead, not turned or tilted toward the viewer; body uncurled; every limb clearly separated from the body and from the other limbs. It will be built as a solid 3D model, so it is one solid, self-contained body: no smoke, mist, steam, loose flames, sparks, dust, spray, dripping or flowing liquid, floating particles or light beams; any glow is only on its skin, eyes or markings. No other creatures, objects, ground or scenery. Plain seamless white studio backdrop, evenly lit from all sides with soft shadowless light.",
+  "style": "Stylized 3D game model in the manner of Portal Knights: chunky readable silhouette, smooth rounded forms with no faceting or jagged angles, flat hand-painted colour fields with clean, clear-cut edges between them, muted earthy colours with a few saturated accents, no photorealism. Natural animal proportions and the creature's own temperament: a grown predator keeps its menace and a young one its softness. One single creature with exactly the anatomy described and nothing added, whole body in frame and centred, seen from slightly to the front-left. Neutral symmetrical rigging pose: still and square, head held level and pointing straight forward along the line of its body, gazing straight ahead, not turned or tilted toward the viewer; body uncurled; every limb clearly separated from the body and from the other limbs. It will be built as a solid 3D model, so it is one solid, self-contained body: no smoke, mist, steam, loose flames, sparks, dust, spray, dripping or flowing liquid, floating particles or light beams; any glow is only on its skin, eyes or markings. No other creatures, objects, ground or scenery. Plain seamless white studio backdrop, evenly lit from all sides with soft shadowless light.",
   "aspect": "1:1",
   "model": "black-forest-labs/flux-3-image",
   "images": [
@@ -85,7 +85,7 @@
     },
     {
       "id": "sproutfawn-toon",
-      "prompt": "A round dappled fawn with soft green moss fur and two tiny seedlings for antlers."
+      "prompt": "A round dappled fawn with a warm tan-brown coat, cream dapples, only a faint mossy green tinge along its back, and two tiny green seedlings for antlers."
     },
     {
       "id": "bowerstag-toon",
@@ -101,7 +101,7 @@
     },
     {
       "id": "capstalker-toon",
-      "prompt": "A 1 m long-legged beetle with a cluster of tall speckled red-and-white toadstools growing from its shell and long feathered antennae."
+      "prompt": "A 1 m long-legged beetle with a cluster of tall speckled red-and-white toadstools growing from its shell and two long feathered antennae, one on each side of its head, both clearly visible and of equal length."
     },
     {
       "id": "rotcrown-toon",
@@ -141,7 +141,7 @@
     },
     {
       "id": "weirwright-toon",
-      "prompt": "A stocky 1.8 m beaver with a back of overlapping slate plates, a broad paddle tail of flat stone, huge orange chisel teeth and river weed trailing from its plates."
+      "prompt": "A stocky 1.8 m beaver with a back of overlapping slate plates, one single broad, flat, rounded paddle tail of smooth stone held straight out behind it, huge orange chisel teeth and river weed trailing from its plates."
     },
     {
       "id": "emberwick-toon",
@@ -289,7 +289,7 @@
     },
     {
       "id": "kitefrog-toon",
-      "prompt": "A 0.6 m scarlet and black frog gliding between trees on wide webbed skin flaps stretched between its legs, a long ribboned kite tail behind it."
+      "prompt": "A 0.6 m scarlet and black frog with a taut diamond-shaped kite sail of webbed skin stretched flat between its four legs like a kite, striped scarlet and black like kite fabric, and one long tail of knotted ribbon streamers like a kite tail trailing straight out behind it."
     },
     {
       "id": "fallback-toon",
@@ -397,7 +397,7 @@
     },
     {
       "id": "sandhydra-toon",
-      "prompt": "A 6 m legless serpent whose one long body forks into three heads on long necks, with jagged rock-scaled hides, frilled hoods, rattles of bone crystal and amber venom glands; its long tail stretched out straight behind it on the ground, not coiled, the whole body fully visible."
+      "prompt": "A 6 m legless serpent whose long thick body lies flat and straight along the ground like a log, ending behind in one long tapering tail; at the front end it rears up and forks into three necks that fan widely apart sideways, left, middle and right, like a trident, with clear open space between the three heads, which have jagged rock-scaled hides, frilled hoods, amber eyes and amber venom glands. The body never loops, arches or curves: one straight line from the fork to the tail tip, the whole body fully visible."
     },
     {
       "id": "slotbat-toon",
@@ -437,7 +437,7 @@
     },
     {
       "id": "cinderhound-toon",
-      "prompt": "A 2 m two-headed wild dog with a black coat cracked with glowing orange and a jagged ash-grey mane on each neck."
+      "prompt": "A 2 m two-headed wild dog with exactly four legs, two front and two back, a black coat cracked with glowing orange and a jagged ash-grey mane on each neck."
     },
     {
       "id": "rimefinch-toon",
@@ -509,7 +509,7 @@
     },
     {
       "id": "rimebear-toon",
-      "prompt": "A 3.5 m white six-limbed bear walking on all fours like a polar bear, its back level, four legs planted on the ground and a second, smaller pair of clawed forearms sprouting from its shoulders and held out to the sides, with a hide of glacier-ice plates, a horned skull-like face and frost-rimed jaws."
+      "prompt": "A 3.5 m white six-limbed bear walking on all fours like a polar bear, its back level, four thick legs planted on the ground and a second, smaller pair of clawed forearms sprouting from its shoulders and held out wide to the sides, every limb clearly separated with daylight between them, with a hide of glacier-ice plates, a horned skull-like face, glowing pale blue eyes and frost-rimed jaws."
     },
     {
       "id": "glimmergrub-toon",
@@ -577,7 +577,7 @@
     },
     {
       "id": "chimeworm-toon",
-      "prompt": "A 1 m legless worm whose body is a string of hollow glowing crystal beads with a small frilled crystal head, laid flat on the ground as one open S-shaped line, its head and tail tip far apart, never a ring, loop or coil."
+      "prompt": "A 1 m legless worm whose body is a string of round crystal beads, every bead a different bright pastel colour (pink, mint, lemon, lilac, sky blue, peach), a few of them glowing softly from within, with a small frilled crystal head, laid flat on the ground as one open S-shaped line, its head and tail tip far apart, never a ring, loop or coil."
     },
     {
       "id": "undertow-toon",

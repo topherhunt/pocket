@@ -98,6 +98,7 @@ export class FightSession {
       case 'fan': return `${n(e.id)}'s gust fans the flames on ${n(e.target)}: ${e.damage}`
       case 'reflect': return `${n(e.id)}'s ward turns the blow back on ${n(e.target)}: ${e.damage}`
       case 'exposed': return `${n(e.id)}'s ${e.move} finds the marked gap, a telling blow`
+      case 'stage': return e.to === e.from ? `${n(e.target)}'s ${e.stat === 'atk' ? 'attack' : 'defence'} can't go ${e.to > 0 ? 'higher' : 'lower'}` : `${n(e.target)}'s ${e.stat === 'atk' ? 'attack' : 'defence'} ${e.to > e.from ? 'rises' : 'falls'} (${e.to > 0 ? '+' : ''}${e.to})`
       case 'dread': return `${n(e.target)} is blind and shaking`
       case 'dot': return `${n(e.id)} suffers the ${e.status}: ${e.damage}`
       case 'disobey': return `${n(e.id)} ignores you`

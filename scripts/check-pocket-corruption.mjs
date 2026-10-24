@@ -5,7 +5,7 @@
 import { SEED, WORLD_HALF } from '../src/v2/config.js'
 import { planWorld } from '../src/v2/layers/world-plan.js'
 import { CORRUPTION, caveGoo, corruptionAt, planCavernZones, planIslandCorruption } from '../src/pocket/corruption.js'
-import { groupSystems, siteCellars, caveEntries } from '../src/v2/caves/sites.js'
+import { groupSystems, siteCellars, caveEntries, siteCaveHermits } from '../src/v2/caves/sites.js'
 import { planCave } from '../src/v2/caves/build.js'
 import { BiomeQuery } from '../src/v3/query.js'
 import { CavernQuery } from '../src/v3/caverns.js'
@@ -115,13 +115,14 @@ const cellars = siteCellars(towns, SEED)
 const systems = groupSystems(plan.mouths, SEED, cellars)
 const cavern = new CavernQuery(new BiomeQuery(island.ground, island.n, island.cell), coast)
 for (const sys of systems) sys.ground = cavern.at(sys.cx, sys.cz)
+siteCaveHermits(systems, plan.mouths, SEED)
 const caves = planCavernZones({ seed: SEED, systems, mouths: plan.mouths, opening, used })
 check(caves.length >= least && caves.length <= most, `the caverns hold ${least} to ${most} corrupted systems`, `${caves.length}`)
 {
   const sys = caves.map((c) => systems[c.system])
   const open = systems.filter((s) => s.mouths.length && !s.cellars.length).map((s) => s.ground.deep).sort((a, b) => a - b)
   const median = open[open.length >> 1]
-  check(sys.every((s) => s.cellars.length === 0 && s.ground.deep > median), 'every corrupted system is deeper than the median and has no town cellar', sys.map((s) => s.ground.deep.toFixed(2)).join(', '))
+  check(sys.every((s) => s.cellars.length === 0 && s.hermits.length === 0 && s.ground.deep > median), 'every corrupted system is deeper than the median and has no town cellar or hermit', sys.map((s) => s.ground.deep.toFixed(2)).join(', '))
   const bad = caves.filter(({ guardian: { family } }) => !HABITATS[family].ground.every((g) => g === 'cave' || g === 'depths'))
   check(bad.length === 0 && new Set([...zones, ...caves].map((z) => z.guardian.family)).size === zones.length + caves.length, 'every cavern Guardian is a cave family, none shared with another zone')
   const s0 = sys[0], built = planCave({ seed: s0.seed, entries: caveEntries(s0, plan.mouths, cellars), ground: s0.ground })

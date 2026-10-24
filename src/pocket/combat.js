@@ -14,9 +14,10 @@ export const SPREAD = 0.75
 export const NOBLE = 0.5
 export const ROLL = [0.85, 1]
 export const BLIND_MISS = 0.35
-export const MARK_X = 2
-export const SHIELD_X = 0.55
-export const HEAL = 0.3 // of max HP
+export const MARK_X = 1.6 // a marked foe takes this from each of the next MARK_HITS moves, through its shield
+export const MARK_HITS = 2
+export const SHIELD_X = 0.65
+export const HEAL = 0.25 // of max HP
 export const FEAR_BELOW = 0.25
 export const WEARY = 0.75 // each heal or shield a creature has already cast in the fight is this much of the last one, so heal-and-shield stalls wind down
 export const CRIT_X = 1.5
@@ -25,10 +26,15 @@ export const ROOT_X = 0.65 // damage a rooted creature deals
 export const CHILL_X = 0.7 // speed of a chilled creature
 export const DOT = { burn: 0.06, poison: 0.05 } // max-HP share lost at the end of each round it lasts; never spends a creature
 // A status set in round r lasts through round r + span (a dot ticks at the end of each of them).
-export const SPAN = { blind: 2, mark: 2, root: 2, shield: 2, chill: 2, sunder: 2, soaked: 2, burn: 2, poison: 3 }
+export const SPAN = { blind: 2, mark: 3, root: 2, shield: 2, chill: 2, sunder: 2, soaked: 2, burn: 2, poison: 3 }
 // Interactions between statuses and elements (combat.md, Interactions).
 export const HEAVY = 90 // power from which a hit is a heavy: a heavy on a marked foe is a sure crit
 export const SHATTER_X = 1.4 // a Stone hit on a chilled foe
+// Stat stages last the fight (reset when a creature is swapped out): attack and defence each run -STAGE_CAP..STAGE_CAP, every step worth less than the last.
+export const STAGE_CAP = 3
+export const STAGE = [1, 1.3, 1.55, 1.75]
+export const STAGE_ROUNDS = 3 // the rounds the scorer counts a stage will pay for
+export const stageX = (n) => (n >= 0 ? STAGE[n] : 1 / STAGE[-n])
 export const DREAD_BELOW = 0.4 // fear's HP threshold against a blinded foe
 export const STACKS = 3 // poison stacks this deep, each adding STACK_DOT of the base tick
 export const STACK_DOT = 0.5
@@ -96,7 +102,7 @@ export function startFight({ seed, kind = 'wild', players, wild = [] }) {
 function enrollCreature(fight, c, side, owner, out) {
   if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
   if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
-  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, poisonStacks: 0, fought: out, gone: null })
+  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, poisonStacks: 0, marks: 0, stages: { atk: 0, def: 0 }, fought: out, gone: null })
 }
 
 function enroll(fight, p) {
@@ -161,16 +167,17 @@ function targetsFor(fight, c, move) {
 }
 
 /**
- * What `t`'s statuses do to a hit of `move`: the damage multiplier and whether the hit is a sure crit. Mark and shatter
- * are spent by the first hit of a move, so only `first` carries them.
+ * What stages and `t`'s statuses do to a hit of `move` from `a`: the damage multiplier and whether the hit is a sure crit. Mark and shatter
+ * are spent by the first hit of a move, so only `first` carries them; a marked hit ignores the shield.
  */
-export function statusEdge(move, t, first = true) {
-  let x = 1, crit = false
-  if (t.status.mark && first) { x *= MARK_X; crit = move.power >= HEAVY }
-  if (t.status.shield) x *= t.shieldX
+export function statusEdge(a, move, t, first = true) {
+  let x = stageX(a.stages.atk) / stageX(t.stages.def), crit = false
+  const marked = first && t.status.mark
+  if (marked) { x *= MARK_X; crit = move.power >= HEAVY }
+  if (t.status.shield && !marked) x *= t.shieldX
   if (t.status.sunder) x *= SUNDER_X
   if (move.element === 'Stone' && t.status.chill && first) x *= SHATTER_X
-  return { x, crit }
+  return { x, crit, marked: !!marked }
 }
 
 // The damage a hit of `move` is expected to do to `f`, statuses and all (a rooted foe can't be dodged, nor does blindness fumble the blow).
@@ -180,7 +187,7 @@ function expected(fight, c, f, move) {
   const base = damage(c, f, move, { stance, spread, roll: MEAN_ROLL })
   let total = 0
   for (let h = 0; h < (move.hits || 1); h++) {
-    const { x, crit } = statusEdge(move, f, h === 0)
+    const { x, crit } = statusEdge(c, move, f, h === 0)
     total += base * x * (1 + (crit ? 1 : move.crit || 0) * (CRIT_X - 1))
   }
   total *= c.status.root ? ROOT_X : 1
@@ -216,7 +223,7 @@ export function score(fight, c) {
         if (t.side !== c.side) v = hitValue(fight, c, t, move, threats.get(t.id))
         // HP back as a share of what it has, as a hit's worth is HP taken as a share of what the foe has.
         else if (move.effect === 'heal') v = Math.min(1, Math.min(healAmount(t, move) * t.maxHp, t.maxHp - t.hp) / t.hp) * (0.5 + worstThreat) + (move.cure ? 0.1 * CURABLE.filter((k) => t.status[k]).length : 0)
-        else if (move.effect === 'shield') v = t.status.shield ? 0 : ((1 - shieldAmount(t, move)) + (move.reflect || 0) * shieldAmount(t, move)) * worstThreat * turns(c, foes, move)
+        else if (move.effect === 'shield') v = (t.status.shield ? 0 : ((1 - shieldAmount(t, move)) + (move.reflect || 0) * shieldAmount(t, move)) * worstThreat * turns(c, foes, move)) + (move.stage ? stageValue(fight, c, t, move, foes, worstThreat) : 0)
       }
       out.push({ action: { kind: 'move', move: move.name, target }, score: v - cost })
     }
@@ -244,8 +251,9 @@ function hitValue(fight, c, f, move, threatOf) {
   if (move.element === 'Water' && f.status.burn) v -= (DOT.burn * f.maxHp * (f.status.burn - fight.round)) / f.hp
   if (move.inflict && !f.status[move.inflict.status]) v += inflictChance(move.inflict, f) * inflictValue(fight, c, move, move.inflict.status, f, threatOf)
   if (move.effect === 'blind' && !f.status.blind) v += BLIND_MISS * threatOf * turns(c, [f], move) + dreadValue(fight, c, f)
-  if (move.effect === 'mark' && !f.status.mark) v += leverage(fight, c, f, 'mark') * 0.85
+  if (move.effect === 'mark' && !f.status.mark) v += leverage(fight, c, f, 'mark') * 0.85 * MARK_HITS * 0.8
   if (move.effect === 'root' && !f.status.root) v += (f.side === 'wild' || fight.kind === 'challenge' ? 0.2 : 0.4) + leverage(fight, c, f, 'root') * 0.85 + (1 - ROOT_X) * threatOf * turns(c, [f], move)
+  if (move.stage) v += stageValue(fight, c, f, move, [f], threatOf)
   if (move.effect === 'fear' && f.hp - (move.power > 0 ? expected(fight, c, f, move) : 0) < fearBelow(f) * f.maxHp) v += 0.5 + threatOf
   return v * (0.5 + threatOf)
 }
@@ -258,6 +266,16 @@ const goesFirst = (c, f, move) => { const p = phaseOf(c, { kind: 'move', move: m
 const healAmount = (t, move) => (move.amount || HEAL) * WEARY ** (t.heals || 0)
 // The damage multiplier `move` would leave on `t` as a shield now: each shield `t` has cast leaves less.
 const shieldAmount = (t, move) => 1 - (1 - (move.amount || SHIELD_X)) * WEARY ** (t.shields || 0)
+// What `move`'s stage rider is worth on `t` over STAGE_ROUNDS: the foe's hits cut, or `c`'s own hits (or defence) raised; nothing at the cap.
+function stageValue(fight, c, t, move, foes, threatOf) {
+  const { stat, by } = move.stage
+  const was = t.stages[stat], now = Math.max(-STAGE_CAP, Math.min(STAGE_CAP, was + by))
+  if (now === was) return 0
+  const ratio = stageX(now) / stageX(was)
+  if (t.side !== c.side) return stat === 'atk' ? (1 - ratio) * threatOf * STAGE_ROUNDS : (1 / ratio - 1) * bestShare(fight, c, t) * STAGE_ROUNDS
+  if (stat === 'def') return (1 - 1 / ratio) * threatOf * STAGE_ROUNDS
+  return (ratio - 1) * Math.max(0, ...foes.map((f) => bestShare(fight, c, f))) * STAGE_ROUNDS * (0.5 + threatOf)
+}
 const fearBelow = (f) => (f.status.blind ? DREAD_BELOW : FEAR_BELOW)
 // A status that can't land: the soaked don't catch fire; chill always lands on the soaked.
 const inflictChance = (inf, f) => (inf.status === 'burn' && f.status.soaked ? 0 : inf.status === 'chill' && f.status.soaked ? 1 : inf.chance)
@@ -412,7 +430,7 @@ function bump(fight, wildId, playerId, by) {
 }
 
 function swap(fight, c, a, say) {
-  if (c.out) c.out = false
+  if (c.out) { c.out = false; c.stages = { atk: 0, def: 0 } }
   else c.refilled = true
   const into = fight.creatures.get(a.in)
   into.out = true
@@ -479,7 +497,7 @@ function act(fight, c, a, say) {
       const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
       for (let h = 0; h < (move.hits || 1) && t.hp > 0; h++) {
         const roll = ROLL[0] + draw(fight) * (ROLL[1] - ROLL[0])
-        const edge = statusEdge(move, t, h === 0)
+        const edge = statusEdge(c, move, t, h === 0)
         const crit = edge.crit || (move.crit ? draw(fight) < move.crit : false)
         let d = damage(c, t, move, { stance, spread: move.target === 'foes' ? SPREAD : 1, roll })
         if (crit) d = Math.round(d * CRIT_X)
@@ -490,13 +508,13 @@ function act(fight, c, a, say) {
         t.hp -= d
         dealt += d
         say({ type: 'hit', id: c.id, move: move.name, target: t.id, damage: d, x: matchup(move.element, t.elements), crit })
-        if (h === 0 && t.status.mark) { delete t.status.mark; if (edge.crit) say({ type: 'exposed', id: c.id, move: move.name, target: t.id }) }
+        if (h === 0 && t.status.mark) { if (--t.marks <= 0) delete t.status.mark; if (edge.crit) say({ type: 'exposed', id: c.id, move: move.name, target: t.id }) }
         if (h === 0 && move.element === 'Stone' && t.status.chill) {
           delete t.status.chill
           t.status.sunder = fight.round + SPAN.sunder
           say({ type: 'shatter', id: c.id, move: move.name, target: t.id })
         }
-        if (t.status.shield && t.shieldReflect) {
+        if (t.status.shield && t.shieldReflect && !edge.marked) {
           const back = Math.min(c.hp - 1, Math.round(t.shieldReflect * d))
           if (back > 0) { c.hp -= back; say({ type: 'reflect', id: t.id, target: c.id, damage: back }) }
         }
@@ -528,9 +546,10 @@ function act(fight, c, a, say) {
       t.shieldReflect = move.reflect || 0
       t.shields = (t.shields || 0) + 1
     }
-    else if (move.effect) t.status[move.effect] = fight.round + SPAN[move.effect]
+    else if (move.effect) { t.status[move.effect] = fight.round + SPAN[move.effect]; if (move.effect === 'mark') t.marks = MARK_HITS }
     if (move.cure) { for (const k of CURABLE) delete t.status[k]; t.poisonStacks = 0 }
     if (move.effect) say({ type: 'effect', id: c.id, move: move.name, effect: move.effect, target: t.id })
+    if (move.stage && t.out && t.hp > 0) restage(fight, c, t, move, say)
     const inf = move.inflict
     if (inf && foe && t.hp > 0 && t.out) {
       const chance = inflictChance(inf, t)
@@ -541,6 +560,14 @@ function act(fight, c, a, say) {
     }
     if (t.hp === 0 && t.out) leave(fight, t, 'spent', say)
   }
+}
+
+// Moves `t`'s attack or defence by the move's stage rider, within the cap.
+function restage(fight, c, t, move, say) {
+  const { stat, by } = move.stage
+  const from = t.stages[stat]
+  t.stages[stat] = Math.max(-STAGE_CAP, Math.min(STAGE_CAP, from + by))
+  say({ type: 'stage', id: c.id, move: move.name, target: t.id, stat, from, to: t.stages[stat] })
 }
 
 // Lands `status` on `t`; poison on the already poisoned stacks (up to STACKS) and starts its span over.

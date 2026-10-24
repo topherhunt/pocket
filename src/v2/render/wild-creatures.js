@@ -144,6 +144,7 @@ export class WildCreatures {
     let verts = 0, idx = 0
     for (const f of forms) for (const L of f.lods) { verts += L.verts; idx += L.tris * 3 }
     this.mesh = new THREE.BatchedMesh(max, verts, idx)
+    this.mesh.name = 'wild-creatures'
     this.mesh.frustumCulled = false
     this.mesh.perObjectFrustumCulled = false
     this.mesh.sortObjects = false
@@ -289,6 +290,8 @@ export class WildCreatures {
       this.live.delete(id)
     }
     this.stats.drawn = this.live.size
+    // A BatchedMesh with every instance hidden still issues its multi-draw.
+    this.mesh.visible = this.live.size > 0
     this.instTex.needsUpdate = true
   }
 
