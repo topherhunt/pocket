@@ -39,7 +39,7 @@ import { CARD_M, CRITTER_GLB, GLINT, hueTurnTint, setTierTint } from '../src/v2/
 import { taken } from '../src/v2/taken.js'
 import { TEX_PX_MAX, TEX_PX_SMALL } from '../tools/creatures/creature-roster.mjs'
 import { webpSize } from '../tools/tripo-pack.mjs'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -167,7 +167,7 @@ const asset = {
 
 // --- construction and the shader hook -----------------------------------------
 const scene = new THREE.Scene()
-const crabs = new Crabs(scene, height, water, { seed: 11, rocks, cards: new LitterCards(4096), assets: asset })
+const crabs = new Crabs(scene, height, water, { seed: 11, rocks, cards: new SharedCards(4096), assets: asset })
 check(crabs.loaded && crabs.mesh.visible && Math.abs(crabs.span - 1) < 1e-6, 'asset set: visible, span 1', `span ${crabs.span}`)
 {
   const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>\n', fragmentShader: '#include <common>\n#include <map_fragment>\n#include <roughnessmap_fragment>\n#include <lights_fragment_end>\n#include <dithering_fragment>\n' }
@@ -182,7 +182,7 @@ check(crabs.loaded && crabs.mesh.visible && Math.abs(crabs.span - 1) < 1e-6, 'as
   check(shader.vertexShader.includes('attribute vec2 aLegs') && shader.vertexShader.includes('legW') && shader.vertexShader.includes('transformed.y +='), 'leg wiggle spliced into begin_vertex')
   check(crabs.mesh.geometry.getAttribute('aLegs').isInstancedBufferAttribute, 'aLegs is per instance')
   // The hue turn: read per instance on the mesh and applied to the sampled map before it is lit; the pool's card carries no aHue and takes it as an instanceColor tint.
-  check(crabs.mesh.geometry.getAttribute('aHue') === crabs.hue && crabs.hue.isInstancedBufferAttribute && !crabs.litterCards.meshes.meshes[0].geometry.getAttribute('aHue'), 'hue rides in aHue on the mesh and not on the pool\'s card')
+  check(crabs.mesh.geometry.getAttribute('aHue') === crabs.hue && crabs.hue.isInstancedBufferAttribute && !crabs.sharedCards.meshes.meshes[0].geometry.getAttribute('aHue'), 'hue rides in aHue on the mesh and not on the pool\'s card')
   check(shader.vertexShader.includes('attribute float aHue;') && shader.vertexShader.includes('vHue = aHue;') && /<map_fragment>\s*\{[^}]*cross\( hueK, diffuseColor\.rgb \)/.test(shader.fragmentShader), 'the hue turns the sampled colour after map_fragment')
   // The glint: a Standard at the hand-set wet roughness, no metalness, three's own roughness sampler left alone, the lobe scaled by GLINT.
   check(crabs.material.isMeshStandardMaterial && crabs.material.roughness === WET_ROUGHNESS && WET_ROUGHNESS > 0 && WET_ROUGHNESS < 1 && crabs.material.metalness === 0, 'a Standard material at WET_ROUGHNESS with no metalness', `${crabs.material.type} roughness ${crabs.material.roughness}`)
@@ -199,7 +199,7 @@ live = BOULDERS
 const SEEDS = 16
 const pool = []
 for (let seed = 1; seed <= SEEDS; seed++) {
-  const k = new Crabs(scene, height, water, { seed, rocks, cards: new LitterCards(4096), assets: asset })
+  const k = new Crabs(scene, height, water, { seed, rocks, cards: new SharedCards(4096), assets: asset })
   k.place(15, 0)
   check(k.overflow === 0 && k.saturated === 0, `seed ${seed}: nothing was dropped for want of room`)
   for (const c of alive(k)) pool.push({ x: c.x, y: c.y, z: c.z, size: c.size, hue: c.hue, depth: c.depth })
@@ -245,7 +245,7 @@ check(alive().length === 0, 'nothing away from the lake')
 {
   // The first frame empties the buffers; after that a frame with no crab uploads nothing.
   for (let i = 0; i < 2; i++) crabs.update(200, LEVEL + 1.6, 200, (T += DT))
-  const versions = () => [crabs.mesh.instanceMatrix.version, crabs.legs.version, crabs.hue.version, crabs.litterCards.meshes.meshes[0].instanceMatrix.version, crabs.litterCards.meshes.meshes[0].instanceColor.version].join(',')
+  const versions = () => [crabs.mesh.instanceMatrix.version, crabs.legs.version, crabs.hue.version, crabs.sharedCards.meshes.meshes[0].instanceMatrix.version, crabs.sharedCards.meshes.meshes[0].instanceColor.version].join(',')
   const v0 = versions()
   for (let i = 0; i < 72; i++) crabs.update(200, LEVEL + 1.6, 200, (T += DT))
   check(versions() === v0 && crabs.mesh.count === 0, 'and a second of frames there re-uploads no buffer', `versions ${v0}`)
@@ -366,7 +366,7 @@ const sinkOf = (c) => SINK * 0.3 * c.size
 
 // --- the top card: far crabs leave the mesh for the card, under the same matrix ----
 {
-  const lc = crabs.litterCards
+  const lc = crabs.sharedCards
   const pic = crabs.cardPicture
   const { halfX, halfZ } = crabs.bounds
   check(pic >= 0 && lc.mode[pic].x === 2 && lc.box[pic].z > halfX && lc.box[pic].w > halfZ && crabs.cards.layer.every((v) => v === pic) && lc.claimed === 96, 'every slot\'s card instance wears the one top picture, sized to the body\'s length by its breadth, and the pool was told the crowd it needs', `kind ${lc.mode[pic].x}, claimed ${lc.claimed}`)
@@ -378,9 +378,9 @@ const sinkOf = (c) => SINK * 0.3 * c.size
   const tintNear = (p, q) => Math.abs(p.r - q.r) < 1e-6 && Math.abs(p.g - q.g) < 1e-6 && Math.abs(p.b - q.b) < 1e-6
   const near = [], far = []
   for (let seed = 1; seed <= SEEDS; seed++) {
-    const k = new Crabs(scene, height, water, { seed, rocks, cards: new LitterCards(4096), assets: asset })
+    const k = new Crabs(scene, height, water, { seed, rocks, cards: new SharedCards(4096), assets: asset })
     // A sandy picture of opaque texels, standing in for the bake.
-    const px = k.litterCards.pixels(k.cardPicture)
+    const px = k.sharedCards.pixels(k.cardPicture)
     for (let i = 0; i < px.length; i += 4) px.set([200, 150, 90, 255], i)
     k.setCard()
     k.place(15, 0)
@@ -423,7 +423,7 @@ check(alive().length === snapA.length, 'a tile whose rocks landed after the scan
   // The first seed that puts a crab on the floor stone AND one on the beach.
   let k = null
   for (let seed = 1; seed <= 16 && !k; seed++) {
-    const t = new Crabs(scene, height, water, { seed, rocks, cards: new LitterCards(4096), assets: asset })
+    const t = new Crabs(scene, height, water, { seed, rocks, cards: new SharedCards(4096), assets: asset })
     t.place(15, 0)
     if (alive(t).some((c) => c.y < c.perch.level) && alive(t).some((c) => !(c.y < c.perch.level))) k = t
     else t.dispose()
@@ -449,7 +449,7 @@ check(alive().length === snapA.length, 'a tile whose rocks landed after the scan
 // Before the hands below: `taken` is a module-global, and a crab caught there would be missing from every shore rolled after.
 {
   const pose = (of) => alive(of).map((c) => `${c.key}|${c.x.toFixed(9)},${c.y.toFixed(9)},${c.z.toFixed(9)}|${c.yaw.toFixed(9)}|${c.state}`).sort().join('\n')
-  const make = () => new Crabs(scene, height, water, { seed: 4, rocks, cards: new LitterCards(4096), assets: asset })
+  const make = () => new Crabs(scene, height, water, { seed: 4, rocks, cards: new SharedCards(4096), assets: asset })
   const slow = make(); slow.place(15, 0, 4000)
   const fast = make(); fast.place(15, 0, 4000)
   // One at 24 fps from the shore's first second; one at 144 with a stutter every seventh frame, joining at the same second.
@@ -504,7 +504,7 @@ check(alive().length === snapA.length, 'a tile whose rocks landed after the scan
   let k = null
   let seed = 0
   while (!k && ++seed <= 16) {
-    const t = new Crabs(scene, height, water, { seed, rocks, cards: new LitterCards(4096), assets: asset })
+    const t = new Crabs(scene, height, water, { seed, rocks, cards: new SharedCards(4096), assets: asset })
     t.place(15, 0)
     if (alive(t).some((c) => c.y >= LEVEL)) k = t
     else t.dispose()
@@ -533,7 +533,7 @@ check(alive().length === snapA.length, 'a tile whose rocks landed after the scan
   check(wrong, 'and throws for another kind')
   check(c.perch === null && !perch.crabs.includes(c) && alive(k).length === before - 1, 'and the crab is off its stone')
   // The same world again: every crab but that one.
-  const again = new Crabs(scene, height, water, { seed, rocks, cards: new LitterCards(4096), assets: asset })
+  const again = new Crabs(scene, height, water, { seed, rocks, cards: new SharedCards(4096), assets: asset })
   again.place(15, 0)
   const key = (of) => alive(of).map((g) => `${g.x.toFixed(3)},${g.z.toFixed(3)},${g.size.toFixed(3)}`).sort()
   check(JSON.stringify(key(again)) === JSON.stringify(key(k)) && alive(again).length === before - 1, 'the perch regrows without it, and nothing else moved', `${alive(again).length} of ${before}`)
@@ -571,7 +571,7 @@ check(alive().length === snapA.length, 'a tile whose rocks landed after the scan
 // --- at an eighth of her size a crab near her comes for her and bites; grown, it goes home ---
 {
   const hits = []
-  const k = new Crabs(scene, height, water, { seed: 11, rocks, cards: new LitterCards(4096), assets: asset, harm: (n) => hits.push(n) })
+  const k = new Crabs(scene, height, water, { seed: 11, rocks, cards: new SharedCards(4096), assets: asset, harm: (n) => hits.push(n) })
   k.update(15, HEAD_Y(), 0, (T += DT))
   const c = alive(k)[0]
   const her = { x: c.x + 2, y: c.y + 0.2, z: c.z }

@@ -30,7 +30,7 @@
 // then checks the lush rule itself -- a quarter carpet on plain ground, full
 // within reach of water or a boulder.
 
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import * as THREE from 'three'
 
 import { Ferns, FERN_TUNING, FERN_PERCH_STRIDE } from '../src/v2/render/ferns.js'
@@ -69,7 +69,7 @@ const water = { isSubmerged: () => false, levelAt: () => null, shoreDistAt: () =
 const layers = { dirtAt: () => 0, snow: { base: 780, band: 90 }, paths: { nearest: () => null }, fields: { occupiesAt: () => false } }
 const textures = buildTextureArray()
 
-const build = (w = water, opts = {}) => new Ferns(new THREE.Scene(), field, w, layers, textures, { seed: 7, cards: new LitterCards(8192), ...opts })
+const build = (w = water, opts = {}) => new Ferns(new THREE.Scene(), field, w, layers, textures, { seed: 7, cards: new SharedCards(8192), ...opts })
 
 /** The three counts that have to agree, or an id has gone missing. */
 const audit = (ferns) => {
@@ -263,7 +263,7 @@ plain.place(0, 0)
   const FEATHER = 8
   const { pathClearance } = FERN_TUNING.PLACEMENT
   const roaded = { ...layers, paths: { nearest: (x, z, kind) => (kind === 'road' && Math.abs(x) <= HW + FEATHER ? { dist: Math.abs(x), halfWidth: HW } : null) } }
-  const verge = new Ferns(new THREE.Scene(), field, { ...water, shoreDistAt: (x, z, reach) => reach }, roaded, textures, { seed: 7, cards: new LitterCards(8192) })
+  const verge = new Ferns(new THREE.Scene(), field, { ...water, shoreDistAt: (x, z, reach) => reach }, roaded, textures, { seed: 7, cards: new SharedCards(8192) })
   verge.place(0, 0)
   const on = countIn(verge, -HW - pathClearance, HW + pathClearance, -R, R)
   const band = countIn(verge, HW + pathClearance, HW + LUSH.roadReach, -R, R)
@@ -431,11 +431,11 @@ console.log('\n6. the ferns a room plants\n')
   const flood = { isSubmerged: () => true, levelAt: () => GROUND + 5, shoreDistAt: () => 0 }
   const plants = [{ x: 3.5, z: 4.25, scale: 1.1 }, { x: -6.5, z: 2.5, scale: 2, y: GROUND + 7 }, { x: 40.5, z: -18.5, scale: 0.9 }]
   const { sink } = FERN_TUNING.PLACEMENT
-  const nothing = new Ferns(new THREE.Scene(), steep, flood, layers, textures, { seed: 7, cards: new LitterCards(8192) })
+  const nothing = new Ferns(new THREE.Scene(), steep, flood, layers, textures, { seed: 7, cards: new SharedCards(8192) })
   nothing.place(0, 0)
   check(nothing.placed === 0, 'no wild fern takes ground this steep, this high and this wet', `${nothing.placed} placed`)
   taken.clear()
-  const bed = new Ferns(new THREE.Scene(), steep, flood, layers, textures, { seed: 7, cards: new LitterCards(8192), plants })
+  const bed = new Ferns(new THREE.Scene(), steep, flood, layers, textures, { seed: 7, cards: new SharedCards(8192), plants })
   bed.place(0, 0)
   const standing = plants.map((p) => {
     for (const tile of bed.tiles.values()) for (let k = 0; k < tile.n; k++) {
@@ -453,7 +453,7 @@ console.log('\n6. the ferns a room plants\n')
   // A nest layer's ferns are the same plants, asked for a tile at a time.
   taken.clear()
   const nests = { fernsIn: (x0, z0, x1, z1, out) => { out.push(...plants.filter((p) => p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1)); return out }, fernsBound: () => 5 }
-  const nested = new Ferns(new THREE.Scene(), steep, flood, layers, textures, { seed: 7, cards: new LitterCards(8192), nests })
+  const nested = new Ferns(new THREE.Scene(), steep, flood, layers, textures, { seed: 7, cards: new SharedCards(8192), nests })
   nested.place(0, 0)
   const at = (b) => [...b.tiles.values()].flatMap((t) => Array.from(t.ids.subarray(0, t.n), (id) => [b.instX[id], b.instY[id], b.instZ[id], b.instScale[id]].join())).sort().join(' ')
   check(nested.placed === plants.length && at(nested) === at(bed) && nested.maxInstances === nothing.maxInstances + 5, 'a nest\'s ferns stand as the room\'s plants do, the pool grown by the nests\' bound', `${nested.placed} placed, pool ${nested.maxInstances}`)
@@ -463,7 +463,7 @@ console.log('\n6. the ferns a room plants\n')
   const wild = build()
   wild.place(0, 0)
   taken.clear()
-  const both = new Ferns(new THREE.Scene(), field, water, layers, textures, { seed: 7, cards: new LitterCards(8192), plants })
+  const both = new Ferns(new THREE.Scene(), field, water, layers, textures, { seed: 7, cards: new SharedCards(8192), plants })
   both.place(0, 0)
   let moved = 0, wildN = 0
   for (const tile of wild.tiles.values()) {
@@ -503,7 +503,7 @@ console.log('\n6. the ferns a room plants\n')
 // ---------------------------------------------------------------------------
 console.log('\n7. the far cards are the shared pool\'s\n')
 {
-  const pool = new LitterCards(8192)
+  const pool = new SharedCards(8192)
   const ferns = new Ferns(new THREE.Scene(), field, water, layers, textures, { seed: 7, cards: pool })
   ferns.place(0, 0)
   let t = 0

@@ -51,7 +51,7 @@
 // while it moves.
 //
 // Past CARD_M from her head a crab is its top card (critters.js CRAB_VIEWS), one
-// quad lying flat at the body's middle, an instance of the shared litter-card
+// quad lying flat at the body's middle, an instance of the shared card
 // pool under the same matrix and hue the body would have had, legs still; once
 // the card's picture is baked, the mesh and the pool together hold every live crab.
 // ---------------------------------------------------------------------------
@@ -84,7 +84,7 @@ export const ROCK_FRACTION = 0.2
 export const PER_PERCH = 0.5
 const PERCH_CAP = 7
 export const MAX = 160
-// The pool instances claimed for the cards (litter-cards.js claim): bookkeeping for the worst crowd on the card rung at once, not a reservation.
+// The pool instances claimed for the cards (shared-cards.js claim): bookkeeping for the worst crowd on the card rung at once, not a reservation.
 const CARD_CLAIM = 96
 // Wet shell: the one roughness the whole crab glints at (critters.js's glint), set by eye near the mean of the Tripo map it replaces.
 export const WET_ROUGHNESS = 0.7
@@ -155,11 +155,11 @@ export class Crabs {
    * @param water   WaterSurfaces: lakeLevelAt, lakeShoreDistAt
    * @param opts.rocks   Rocks: perchesInto and blockTopAt(x, z, min, false)
    * @param opts.assets  a parsed asset (critters.js shape) for a gate; the world fetches the GLB
-   * @param opts.cards   the shared LitterCards: the far crabs are its instances, one per slot
+   * @param opts.cards   the shared SharedCards: the far crabs are its instances, one per slot
    * @param opts.harm    (n, why) => her hurt by a crab's bite (HUNT)
    */
   constructor(scene, height, water, { seed = 1, rocks, assets = null, cards = null, harm = null } = {}) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Crabs needs the LitterCards its far card is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Crabs needs the SharedCards its far card is drawn by')
     if (!height || typeof height.heightAt !== 'function' || typeof height.heightAndSlopeAt !== 'function') {
       throw new Error('Crabs needs a height field with heightAt and heightAndSlopeAt')
     }
@@ -206,9 +206,9 @@ export class Crabs {
     this.legs.setUsage(THREE.DynamicDrawUsage)
     this.mesh.geometry.setAttribute('aLegs', this.legs)
     this.hue = makeHueAttribute(this.mesh, MAX)
-    // The far crabs, one litter-card instance per slot (a slot's id is its card's); drawn once the picture is baked, and until then every crab is the mesh.
+    // The far crabs, one shared-card instance per slot (a slot's id is its card's); drawn once the picture is baked, and until then every crab is the mesh.
     cards.claim('crabs', CARD_CLAIM)
-    this.litterCards = cards
+    this.sharedCards = cards
     this.cardPicture = -1
     this.cardReady = false
     this.cardCount = 0
@@ -289,7 +289,7 @@ export class Crabs {
     const ext = critterCardExtents(this.bounds)
     this.cardLift = (ext.y0 + ext.y1) / 2
     if (this.cardPicture < 0) {
-      this.cardPicture = this.litterCards.addPicture({ kind: 'fixed', cx: 0, cy: 0, hw: ext.hx, hh: ext.hz })
+      this.cardPicture = this.sharedCards.addPicture({ kind: 'fixed', cx: 0, cy: 0, hw: ext.hx, hh: ext.hz })
       for (let i = 0; i < MAX; i++) this.cards.setLayerShiftAt(i, this.cardPicture)
     }
     this.loaded = true
@@ -299,14 +299,14 @@ export class Crabs {
   bakeCard(renderer) {
     if (!this.loaded) throw new Error('Crabs.bakeCard: the asset has not landed')
     const texture = bakeCritterCard(renderer, this.mesh.geometry, this.material.map, this.bounds, CRAB_VIEWS)
-    this.litterCards.setCritterPixels(this.cardPicture, texture.image.data)
+    this.sharedCards.setCritterPixels(this.cardPicture, texture.image.data)
     texture.dispose()
     this.setCard()
   }
 
   /** Start drawing the far crabs (the picture is in the pool). Each card's hue turn is a tint on the picture's mean linear colour, so it is exact for that colour and approximate across the picture. */
   setCard() {
-    const px = this.litterCards.pixels(this.cardPicture)
+    const px = this.sharedCards.pixels(this.cardPicture)
     const mean = { r: 0, g: 0, b: 0 }
     let n = 0
     for (let i = 0; i < px.length; i += 4) {

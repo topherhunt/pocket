@@ -17,7 +17,7 @@ import { ROAD, STONE_BRIDGE } from '../src/v2/layers/roads.js'
 import { Heap } from '../src/v2/layers/route.js'
 import { footprint } from '../src/v2/layers/water-bodies.js'
 import { BRIDGE_BANDS, Bridges } from '../src/v2/render/bridges.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { parseStoneBridge, stoneBridgeDeckAt } from '../src/bridges/stone-bridge.js'
 import { buildTextureArray } from '../src/textures.js'
 
@@ -245,8 +245,8 @@ for (const b of bridges.filter((b) => b.river !== null)) {
 check(skew < 0.1, 'every bridge crosses its river square', `worst |cos| ${skew.toFixed(3)}`)
 
 // The mesh as placed: each span's ends meet a road tip or the next span's end, and the walker stands on its deck.
-const litterCards = new LitterCards(64)
-const layer = new Bridges(new THREE.Scene(), { bridges, stone, textures: buildTextureArray(), patch: (m) => m, water: { riverLiftAt: () => 0 }, cards: litterCards })
+const sharedCards = new SharedCards(64)
+const layer = new Bridges(new THREE.Scene(), { bridges, stone, textures: buildTextureArray(), patch: (m) => m, water: { riverLiftAt: () => 0 }, cards: sharedCards })
 let gap = 0
 let deckOk = true
 let lakeSpans = 0
@@ -274,7 +274,7 @@ for (const b of bridges) {
 check(gap < 0.05, 'every bridge end meets its road tip in plan and height', `worst ${gap.toFixed(3)} m`)
 check(deckOk, 'the walker stands on the deck at every bridge crest')
 check(underDeck <= 0, 'no ground rises through a lake bridge deck', `${lakeSpans} lake spans; ground at most ${underDeck.toFixed(2)} m against the deck`)
-// The far band is the bridge's photograph on the shared litter cards, not a mesh of its own: nothing until the picture is in, then a card lying at the deck.
+// The far band is the bridge's photograph on the shared cards, not a mesh of its own: nothing until the picture is in, then a card lying at the deck.
 const far = layer.items[0]
 const farEye = { x: far.x + (BRIDGE_BANDS.lod1 + BRIDGE_BANDS.far) / 2, z: far.z }
 layer.update(farEye)

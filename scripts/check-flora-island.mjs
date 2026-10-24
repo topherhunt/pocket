@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { readFileSync } from 'node:fs'
 import { SEED } from '../src/v2/config.js'
 import { Trees } from '../src/v2/render/trees.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { buildTextureArray } from '../src/textures.js'
 import { loadFloraBank } from '../src/props/flora-bank.js'
 import { BiomeQuery } from '../src/v3/query.js'
@@ -34,7 +34,7 @@ const bank = await loadFloraBank()
 const texArray = buildTextureArray()
 // A fresh scatter per site: one moved there would keep the tiles it grew at the last site's distances.
 const grow = () => new Trees(new THREE.Scene(), field, { isSubmerged: (x, z) => coast.at(x, z) < 0 }, texArray, {
-  seed: SEED, cards: new LitterCards(12288), flora: { bank, biomes, coast },
+  seed: SEED, cards: new SharedCards(12288), flora: { bank, biomes, coast },
 })
 
 const share = new Float32Array(BIOMES.length)

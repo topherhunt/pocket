@@ -4,7 +4,7 @@ import { LAYER } from '../textures.js'
 
 // ---------------------------------------------------------------------------
 // The mushroom variant bank: every mushroom mesh in the world, baked once at
-// load, plus the picture of each that the shared far card shows (render/litter-cards.js).
+// load, plus the picture of each that the shared far card shows (render/shared-cards.js).
 //
 // Same shape as fern-bank.js and tree-bank.js and for the same reasons -- no
 // offline step, no asset file, a cross product small enough that the variety a
@@ -252,7 +252,7 @@ function cardFrame(species, seed) {
  * picked up a measured `span` -- max(height, spread) -- that mushroomVariants()
  * on its own cannot supply. Every tier is the same length, so a band index and a
  * variant id are independent lookups. `cards[v]` is the extents of the shared
- * far card (litter-cards.js addPicture) for variant `v`, sized to that variant's
+ * far card (shared-cards.js addPicture) for variant `v`, sized to that variant's
  * measured height, so a mesh and the card that replaces it are the same size at
  * the instant they swap.
  *
@@ -317,7 +317,7 @@ export function buildMushroomBank({ seed = 1 } = {}) {
     // geometry ids with nothing to cross-dissolve it.
     const k = mesh.userData.mushroom.height / s.frameHeight
 
-    // The card: the species' frame scaled to this variant, standing on y = 0 (litter-cards.js's cardPicture, spun).
+    // The card: the species' frame scaled to this variant, standing on y = 0 (shared-cards.js's cardPicture, spun).
     cards.push({ kind: 'spun', cx: 0, cy: (s.ext.height * k) / 2, hw: (s.ext.width * k) / 2, hh: (s.ext.height * k) / 2 })
   })
 

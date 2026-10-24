@@ -87,7 +87,7 @@ import { preloadTerrainDetail } from '../terrain/grit-texture.js'
 import { Rocks } from './render/rocks.js'
 import { Mushrooms, TILE as MUSHROOM_TILE } from './render/mushrooms.js'
 import { Deadwood, TILE as DEADWOOD_TILE, loadDeadwoodBank } from './render/deadwood.js'
-import { LitterCards } from './render/litter-cards.js'
+import { SharedCards } from './render/shared-cards.js'
 import { Sticks, KIND as STICK, TIP as STICK_TIP } from './render/sticks.js'
 import { Forage, CaveVeins, WreckSalvage, KIND as FORAGE_KIND, VEIN_KIND, SALVAGE_KIND } from './render/forage.js'
 import { Bones, loadBonesBank } from './render/bones.js'
@@ -1079,7 +1079,7 @@ function stepCorruption(dt) {
     const c = zoneClearing.c
     if (!c.beaten.includes(z.id) && d < GUARDIAN_SEE_M) {
       const g = guardianEncounter(z)
-      guardians.entries.push({ id: g.id.slice(3), species: g.form, tier: g.tier, level: g.level, x: z.seed.x, z: z.seed.z, heading: Math.atan2(feet.z - z.seed.z, feet.x - z.seed.x), state: 'idle', corrupt: z.id, scale: CLEARING.guardian.scale })
+      guardians.entries.push({ id: g.id.slice(3), species: g.form, tier: g.tier, level: g.level, x: z.seed.x, z: z.seed.z, heading: Math.atan2(feet.z - z.seed.z, feet.x - z.seed.x), state: 'idle', corrupt: z.id, scale: CLEARING.size })
       if (d < GUARDIAN_ENGAGE_M && !fightCtl.active && fightHost.here()) fightCtl.begin(g)
     }
     if (!c.carried.includes(z.id) && d < nearest) { nearest = d; seedAt = z }
@@ -1857,7 +1857,7 @@ function applyQuestToggle(key) {
     case 'litter':
       applyLitterVisibility()
       break
-    case 'cardsHalf': litterCards.setHalf(!enabled); break
+    case 'cardsHalf': sharedCards.setHalf(!enabled); break
     case 'litterPebbles': case 'litterSticks': case 'litterMushrooms': case 'litterDeadwood': case 'litterBones': applyLitterVisibility(); break
     case 'litterHalf': halveDraw(litter.batch, !enabled); break
     case 'litterDiscard': dropDiscard(litter.material, !enabled); break
@@ -3543,7 +3543,7 @@ let rocks = null
 let litter = null
 let mushrooms = null
 let deadwood = null
-let litterCards = null
+let sharedCards = null
 let sticks = null
 // The wild ingredients and loot caches of the island, and the wrecks' salvage as a hands source (render/forage.js).
 let forage = null
@@ -4329,14 +4329,14 @@ function disposeRoom() {
   if (caveMouths) { caveMouths.dispose(); caveMouths = null }
   for (const layer of [
     leafkin, villagers, hobs, entrances, creatureNet, handsNet, hands, snowmen, wildlife, wildCreatures, spiders, fireflies, grasshoppers, butterflies, crabs, frogs, fishLeap, fish,
-    boats, rowboats, carrots, bones, mushrooms, litter, grass, ferns, trees, deadwood, litterCards, sticks, forage, veins, wildfire, rocks, roomProps, lamps, hearth, stools, boulders, shell, markers, terrainWire, terrain,
+    boats, rowboats, carrots, bones, mushrooms, litter, grass, ferns, trees, deadwood, sharedCards, sticks, forage, veins, wildfire, rocks, roomProps, lamps, hearth, stools, boulders, shell, markers, terrainWire, terrain,
   ]) gone(layer)
   buildScheduler.clear()
   if (overworld !== null && waterSurfaces === overworld.waterSurfaces) waterSurfaces.detach()
   else gone(waterSurfaces)
   lighting.clearLamps()
   leafkin = villagers = hobs = entrances = creatureNet = handsNet = hands = snowmen = wildlife = wildCreatures = spiders = fireflies = grasshoppers = butterflies = crabs = frogs = fishLeap = fish = null
-  boats = rowboats = carrots = bones = mushrooms = litter = grass = ferns = trees = deadwood = litterCards = sticks = forage = veins = salvage = wildfire = rocks = roomProps = lamps = hearth = stools = boulders = shell = markers = waterSurfaces = terrainWire = terrain = null
+  boats = rowboats = carrots = bones = mushrooms = litter = grass = ferns = trees = deadwood = sharedCards = sticks = forage = veins = salvage = wildfire = rocks = roomProps = lamps = hearth = stools = boulders = shell = markers = waterSurfaces = terrainWire = terrain = null
   roofPlants = []
   terrainTint = player = walk = height = layers = roomSpec = roomHeightmap = null
   camera.remove(deskHand)
@@ -5438,14 +5438,14 @@ async function buildRoom(room, at) {
   let plots = room.village ? roomSpec.gardens.map((g) => ({ x: g.x, z: g.z, r: g.r, spots: gardenSpots(g) }))
     : townPlan ? townPlan.towns.flatMap((t) => t.works.filter((w) => w.kind === 'field').map((w) => ({ x: w.x, z: w.z, r: Math.max(...w.outline.map(([lx, lz]) => Math.hypot(lx, lz))), spots: fieldSpots(w) })))
     : []
-  // One quad mesh draws every far litter card (stumps, logs, bones, mushrooms); 2048 is the most it draws at once (the beds' worst cases run near 550 deadwood and 500 mushrooms); a full mesh warns and shows nothing more.
-  litterCards = new LitterCards(12288 + PALISADE_CARDS + (room.island ? FLORA_POOL_CARDS : 0))
-  scene.add(litterCards.group)
-  window.v2cards = litterCards // console: `v2cards.stats`
+  // One quad mesh draws every far shared card (stumps, logs, bones, mushrooms); 2048 is the most it draws at once (the beds' worst cases run near 550 deadwood and 500 mushrooms); a full mesh warns and shows nothing more.
+  sharedCards = new SharedCards(12288 + PALISADE_CARDS + (room.island ? FLORA_POOL_CARDS : 0))
+  scene.add(sharedCards.group)
+  window.v2cards = sharedCards // console: `v2cards.stats`
   window.v2treeFacing = (k) => { cardFacing.value = k } // console: tree cards' sun-facing, 0 flat to 1 CARD_NORMAL
   window.v2treeMeshGain = (g) => { treeMeshGain.value = g } // console: LOD0/LOD1 tree albedo
-  lighting.patch(litterCards.material, { mode: 'vertex', cacheKey: 'v2-litter-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' }, goo: gooLook.shader('stain') })
-  deadwood = new Deadwood(scene, height, waterSurfaces, layers, { seed, bank: await banks.deadwood, biome, bounds, cards: litterCards })
+  lighting.patch(sharedCards.material, { mode: 'vertex', cacheKey: 'v2-shared-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' }, goo: gooLook.shader('stain') })
+  deadwood = new Deadwood(scene, height, waterSurfaces, layers, { seed, bank: await banks.deadwood, biome, bounds, cards: sharedCards })
   // ONE KEY FOR EVERY GENERATED PROP, here and at the bones: their
   // materials differ by map alone (render/gen-props.js keys the program on its
   // card flags), so one program serves every mesh variant and each call is a
@@ -5527,7 +5527,7 @@ async function buildRoom(room, at) {
     const patch = (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey })
     signposts = new Signposts(scene, { signs: [...roadPlan.signs, ...(worldRoutes === null ? [] : worldRoutes.exits())], names: townPlan.towns.map((t) => t.name), field: height, patch })
     signposts.update({ x: spawn.x, y: height.heightAt(spawn.x, spawn.z), z: spawn.z })
-    bridges = new Bridges(scene, { bridges: roadPlan.bridges, stone: await loadStoneBridge(), textures: propTextures, patch, water: waterSurfaces, cards: litterCards })
+    bridges = new Bridges(scene, { bridges: roadPlan.bridges, stone: await loadStoneBridge(), textures: propTextures, patch, water: waterSurfaces, cards: sharedCards })
     bridges.update(spawn)
     roadLines = buildRoadLines(roadPlan, townPlan.towns)
     roadLines.visible = questToggles.roadLines
@@ -5536,7 +5536,7 @@ async function buildRoom(room, at) {
   }
   if (biome.labyrinths) {
     labyrinthLoot.attach({ seed, labyrinths: biome.labyrinths })
-    palisades = new Palisades(scene, { labyrinths: biome.labyrinths, field: height, textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), cards: litterCards, loot: labyrinthLoot, light: lighting.uniforms })
+    palisades = new Palisades(scene, { labyrinths: biome.labyrinths, field: height, textures: propTextures, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), cards: sharedCards, loot: labyrinthLoot, light: lighting.uniforms })
     palisades.update(spawn, fireNow())
     window.v2palisades = palisades // console: `v2palisades.stats`
   }
@@ -5573,7 +5573,7 @@ async function buildRoom(room, at) {
     plants: room.village ? [...roomSpec.decor.trees, ...roomSpec.wood] : [],
     // The glade mouths' screens (entrances.js SCREEN).
     plantRoom: room.village ? 0 : SCREEN_POOL,
-    cards: litterCards,
+    cards: sharedCards,
     // The island's species by biome (render/flora.js ISLAND); elsewhere the old world's pine law.
     flora: room.island ? { bank: await loadFloraBank(), biomes: islandBake.biomes, coast: islandBake.coast } : null,
   })
@@ -5679,7 +5679,7 @@ async function buildRoom(room, at) {
     walk.addStone(towns)
     if (townProps) walk.addStone(townProps)
     const journeys = roadPlan ? new Journeys(townPlan.towns, roadPlan, { seed, bodies: TOWNSFOLK.bodies }) : null
-    townsfolk = new Townsfolk(scene, { towns: townPlan.towns, walk, field: height, bank: rocks.bank, textures: propTextures, cards: litterCards, seed, journeys, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), bond: striderBond, eat: (lure) => hands.eatLure(lure, 'strider'), harm, hourAt: (s) => clock.hourAt(s) })
+    townsfolk = new Townsfolk(scene, { towns: townPlan.towns, walk, field: height, bank: rocks.bank, textures: propTextures, cards: sharedCards, seed, journeys, patch: (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey }), bond: striderBond, eat: (lure) => hands.eatLure(lure, 'strider'), harm, hourAt: (s) => clock.hourAt(s) })
     for (const m of townsfolk.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-townsfolk' })
     if (townsfolk.striders) for (const m of townsfolk.striders.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-striders' })
     walk.addStone(townsfolk)
@@ -5731,7 +5731,7 @@ async function buildRoom(room, at) {
   // flattening as well as the path exclusions.
   await bootStep('ferns')
   // The village's own ferns come in as plants: the ones leaning on a wall, and the ones seated on a roof, which carry their own y.
-  ferns = new Ferns(scene, height, waterSurfaces, layers, propTextures, { seed, rocks, bounds, cards: litterCards, plants: room.village ? [...roomSpec.decor.ferns, ...roofPlants] : [], undergrowth: trees.flora.length ? trees : null })
+  ferns = new Ferns(scene, height, waterSurfaces, layers, propTextures, { seed, rocks, bounds, cards: sharedCards, plants: room.village ? [...roomSpec.decor.ferns, ...roofPlants] : [], undergrowth: trees.flora.length ? trees : null })
   lighting.patch(ferns.material, { mode: 'vertex', cacheKey: 'v2-prop-bb', goo: gooLook.shader('stain') })
   ferns.syncSnowLine(layers)
   ferns.place(spawn.x, spawn.z)
@@ -5824,7 +5824,7 @@ async function buildRoom(room, at) {
   await bootStep('mushrooms')
   // A village grows no mushroom and no bone (DESIGN.md §30): the layers still
   // exist so a mushroom she carried in stays hers.
-  mushrooms = new Mushrooms(scene, height, waterSurfaces, layers, propTextures, [trees, rocks], { seed, none: !!room.village, bounds, cards: litterCards })
+  mushrooms = new Mushrooms(scene, height, waterSurfaces, layers, propTextures, [trees, rocks], { seed, none: !!room.village, bounds, cards: sharedCards })
   // Its own cacheKey: three keys its program cache on this string, and this material's flags differ from the ferns'.
   lighting.patch(mushrooms.material, { mode: 'vertex', cacheKey: 'v2-mushroom-bb', goo: gooLook.shader('stain') })
   // So a clump and the ground it stands on cross the snow line together, and so
@@ -5856,7 +5856,7 @@ async function buildRoom(room, at) {
   // The bones: a rare find on any ground (render/bones.js), on the litter row
   // with the dead wood.
   await bootStep('bones')
-  bones = new Bones(scene, height, waterSurfaces, layers, { seed, bank: await banks.bones, none: !!room.village, bounds, cards: litterCards })
+  bones = new Bones(scene, height, waterSurfaces, layers, { seed, bank: await banks.bones, none: !!room.village, bounds, cards: sharedCards })
   for (const m of bones.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
   bones.place(spawn.x, spawn.z)
   bones.bakeCards(renderer)
@@ -5871,7 +5871,7 @@ async function buildRoom(room, at) {
   // trees and rocks already standing, like the mushrooms; every tile in a
   // village, and its gardens planted in rows on top of the wild bed.
   await bootStep('carrots')
-  carrots = new Carrots(scene, height, waterSurfaces, layers, rocks, { seed, bank: await banks.carrots, keep: room.village ? 1 : undefined, bounds, plots, labyrinths: palisades === null ? null : palisades.labyrinths, cards: litterCards })
+  carrots = new Carrots(scene, height, waterSurfaces, layers, rocks, { seed, bank: await banks.carrots, keep: room.village ? 1 : undefined, bounds, plots, labyrinths: palisades === null ? null : palisades.labyrinths, cards: sharedCards })
   for (const m of carrots.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
   carrots.bakeCards(renderer)
   carrots.place(spawn.x, spawn.z)
@@ -5887,7 +5887,7 @@ async function buildRoom(room, at) {
   await bootStep('rowboats')
   // A village's pond is a puddle with no shoreline to moor on: `none` grows no
   // tile and photographs no card, which is a quarter second of GPU readback.
-  rowboats = new Rowboats(scene, height, waterSurfaces, { seed, bank: await banks.rowboats, none: !!room.village, bounds, cards: litterCards })
+  rowboats = new Rowboats(scene, height, waterSurfaces, { seed, bank: await banks.rowboats, none: !!room.village, bounds, cards: sharedCards })
   for (const m of rowboats.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
   rowboats.place(spawn.x, spawn.z)
   rowboats.bakeCards(renderer)
@@ -5928,7 +5928,7 @@ async function buildRoom(room, at) {
   window.v2frogs = frogs
   await bootStep('crabs')
   // The crab's cross card is photographed off its GLB, so the bake waits on the load.
-  crabs = new Crabs(scene, height, waterSurfaces, { seed, rocks, cards: litterCards, harm })
+  crabs = new Crabs(scene, height, waterSurfaces, { seed, rocks, cards: sharedCards, harm })
   lighting.patch(crabs.material, { mode: 'vertex', cacheKey: 'v2-crabs' })
   crabs.place(spawn.x, spawn.z, clock.seconds)
   crabs.ready.then(() => { if (build === roomBuild) crabs.bakeCard(renderer) })
@@ -5965,7 +5965,7 @@ async function buildRoom(room, at) {
   // a scatter that climbs the trees and the rocks, so after both. One material
   // for the mesh, its legs in the vertex shader, and one for the card.
   await bootStep('spiders')
-  spiders = new Spiders(scene, height, waterSurfaces, { seed, trees, rocks, cards: litterCards, harm })
+  spiders = new Spiders(scene, height, waterSurfaces, { seed, trees, rocks, cards: sharedCards, harm })
   lighting.patch(spiders.material, { mode: 'vertex', cacheKey: 'v2-spiders' })
   spiders.place(spawn.x, spawn.z)
   spiders.ready.then(() => { if (build === roomBuild) spiders.bakeCard(renderer) })
@@ -5980,7 +5980,7 @@ async function buildRoom(room, at) {
   await bootStep('wildlife')
   // Nothing wild spawns by a town's buildings or in a labyrinth (DESIGN.md §41).
   const wildAvoid = towns || palisades ? (x, z) => (towns !== null && towns.nearBuildingAt(x, z, 20)) || (palisades !== null && palisades.labyrinths.keepOutAt(x, z, 2)) : null
-  wildlife = new Wildlife(scene, height, waterSurfaces, { seed, walk, cards: litterCards, dayness: (s) => clock.daynessAt(s), species: room.village ? ['fox', 'hare'] : null, avoid: wildAvoid, eat: (lure, sp) => hands.eatLure(lure, sp), harm })
+  wildlife = new Wildlife(scene, height, waterSurfaces, { seed, walk, cards: sharedCards, dayness: (s) => clock.daynessAt(s), species: room.village ? ['fox', 'hare'] : null, avoid: wildAvoid, eat: (lure, sp) => hands.eatLure(lure, sp), harm })
   for (const m of wildlife.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-wildlife' })
   wildlife.ready.then(() => {
     if (build !== roomBuild) return
@@ -5991,7 +5991,7 @@ async function buildRoom(room, at) {
   })
   window.v2wildlife = wildlife
   if (!room.village) {
-    wildStriders = new WildStriders(scene, { walk, cards: litterCards, avoid: wildAvoid, crowd: townsfolk ? townsfolk.crowd : null, harm, eat: (lure) => hands.eatLure(lure, 'strider'), bond: striderBond, returned: (key) => townsfolk.unlend(key), lend: (key) => townsfolk.lendKey(key) })
+    wildStriders = new WildStriders(scene, { walk, cards: sharedCards, avoid: wildAvoid, crowd: townsfolk ? townsfolk.crowd : null, harm, eat: (lure) => hands.eatLure(lure, 'strider'), bond: striderBond, returned: (key) => townsfolk.unlend(key), lend: (key) => townsfolk.lendKey(key) })
     for (const m of wildStriders.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-striders' })
     walk.addBody(wildStriders)
     window.v2wildStriders = wildStriders // console: `v2wildStriders.stats`
@@ -6074,7 +6074,7 @@ async function buildRoom(room, at) {
           return zoneClearing.isCleared(zone.id) ? null : { id: zone.id, step: zonePressure(zone) }
         }
       }
-      wildCreatures = new WildCreatures(scene, world, assets, { cards: litterCards, extras: [labyrinthPatrol, trainers, openingBeast, questFoe, guardians].filter((p) => p !== null) })
+      wildCreatures = new WildCreatures(scene, world, assets, { cards: sharedCards, extras: [labyrinthPatrol, trainers, openingBeast, questFoe, guardians].filter((p) => p !== null) })
       wildCreatures.bakeCards(renderer)
       if (forage) forage.relay()
       for (const m of wildCreatures.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-wild-creatures' })
@@ -6158,14 +6158,14 @@ async function buildRoom(room, at) {
   // the one each screen is walked over.
   await bootStep('entrances')
   const ground = room.village ? null : new LeafkinGround({ field: height, water: waterSurfaces, trees, rocks, deadwood, mushrooms })
-  entrances = new Entrances(scene, height, waterSurfaces, rocks, { seed, bank: await banks.mouth, fixed: room.village ? [roomSpec.exit] : null, ground, trees, ferns, cards: litterCards })
+  entrances = new Entrances(scene, height, waterSurfaces, rocks, { seed, bank: await banks.mouth, fixed: room.village ? [roomSpec.exit] : null, ground, trees, ferns, cards: sharedCards })
   for (const m of entrances.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
   entrances.bakeCards(renderer)
   entrances.place(spawn.x, spawn.z)
   walk.addStone(entrances)
   console.log(`[v2] entrances ${entrances.stats.placed} mouths in ${entrances.placeMs.toFixed(1)} ms, refused ${JSON.stringify(entrances.stats.rejected)}`)
   if (caveSites !== null) {
-    caveMouths = new CaveMouths(caveSites.mouths, scene, height, waterSurfaces, rocks, await banks.mouth, litterCards)
+    caveMouths = new CaveMouths(caveSites.mouths, scene, height, waterSurfaces, rocks, await banks.mouth, sharedCards)
     caveMouths.arches.bakeCards(renderer)
     for (const m of caveMouths.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-gen-prop' })
   }
@@ -6393,7 +6393,7 @@ async function buildRoom(room, at) {
       grass, litter, mushrooms, deadwood, sticks, bones, carrots, frogs, crabs, butterflies, grasshoppers,
       fireflies, spiders, wildlife, snowmen, leafkin, villagers, hobs, townsfolk, townsfolk?.striders,
     ].filter(Boolean).map((l) => l.batch),
-    litterCards.group,
+    sharedCards.group,
     ...(townProps ? [townProps.group] : []),
     ...ferns.meshes.slice(0, ferns.ringCount)
   )

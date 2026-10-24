@@ -195,7 +195,7 @@ function dissolve(shader) {
  *
  * Lambert, unless `gloss` is a roughness: then a Standard at it, metalness 0,
  * wearing the wet creatures' glint (critters.js) -- the sun's lobe at half --
- * for a hide that gleams, like a dragon's scales. The fade pair follows suit
+ * for a hide that gleams, like a frog's skin. The fade pair follows suit
  * (makePuppetMaterials), so a puppet is the same surface dissolving or settled.
  *
  * The caller patches it with the world's lighting; lighting.js chains

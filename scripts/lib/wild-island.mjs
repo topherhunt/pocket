@@ -27,5 +27,5 @@ export async function loadWildIsland() {
   const site = siteQuery({ biome, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => coast.at(x, z), roadM: threads.roadM, townM: threads.townM, height,
     snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => cover.coverAt(x, z), water: habitat.water, opening: plan.spawn })
   const queries = { site, roadM: threads.roadM, coastM: (x, z) => coast.at(x, z), height, waterLevel: habitat.waterLevel }
-  return { ...queries, island, coast, plan, threads, newWorld: (opts = {}) => new WildWorld({ seed: SEED, bodies: rosterBodies(), ...queries, ...opts }) }
+  return { ...queries, island, coast, plan, threads, field, layers, biome, newWorld: (opts = {}) => new WildWorld({ seed: SEED, bodies: rosterBodies(), ...queries, ...opts }) }
 }

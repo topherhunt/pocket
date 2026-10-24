@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 import { createGenPropMaterial, propCull } from './gen-props.js'
 import { ladderTier, loadCritterGlb } from './critters.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { CARROT_DEFAULTS, buildCarrotLeaves } from '../../props/carrot.js'
 import { PropArena } from './prop-arena.js'
 import { RimFade } from './rim.js'
@@ -26,7 +26,7 @@ import { CARROTS, DEAD_ENDS_MAX, LABYRINTH } from '../layers/labyrinths.js'
 // vertical.
 //
 // TWO RUNGS. A carrot is ~0.6 m of leaves and 128 triangles. It is the mesh to
-// NEAR_M and an instance of the shared litter quad (litter-cards.js) beyond,
+// NEAR_M and an instance of the shared litter quad (shared-cards.js) beyond,
 // dissolved out through the rim at the props' cull (gen-props.js propCull, 72
 // sizes: ~54 m). The swap is a hard cut and the card does not sway. Every
 // carrot owns an id in the card view for as long as it stands; the rim drives
@@ -230,7 +230,7 @@ export class Carrots {
    * @param labyrinths  Labyrinths or null; a tile also grows the carrots of the dead ends it holds (Labyrinths carrotsOf).
    */
   constructor(scene, field, water, layers, rocks, { seed = 1, radius = null, bank = null, keep = KEEP, bounds = null, plots = [], labyrinths = null, cards = null } = {}) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Carrots: needs the LitterCards its far card is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Carrots: needs the SharedCards its far card is drawn by')
     if (!bank || !Array.isArray(bank.tiers) || !bank.map) throw new Error('Carrots: needs the bank from loadCarrotsBank')
     if (!field || typeof field.heightAt !== 'function' || typeof field.heightAndSlopeAt !== 'function' || typeof field.snowLineAt !== 'function') {
       throw new Error('Carrots: needs a V2Height with heightAt, heightAndSlopeAt and snowLineAt')
@@ -316,7 +316,7 @@ export class Carrots {
       height: box.max.y + this.cardDrop,
     }
     cards.claim('carrots', this.maxInstances)
-    this.litterCards = cards
+    this.sharedCards = cards
     this.cardPicture = cards.addPicture(cardPicture('spun', this.cardBounds))
     this.cards = PropArena.over(cards.meshes, this.maxInstances, 'v2-carrots-card')
 
@@ -705,7 +705,7 @@ export class Carrots {
   /** Photograph variant 0, root and all, into the carrot's picture. */
   bakeCards(renderer) {
     const geometry = this.bank.tiers[0].geometries[0].clone().translate(0, this.cardDrop, 0)
-    this.litterCards.bake(renderer, this.cardPicture, geometry, this.bank.map, this.cardBounds, 'spun')
+    this.sharedCards.bake(renderer, this.cardPicture, geometry, this.bank.map, this.cardBounds, 'spun')
     geometry.dispose()
   }
 

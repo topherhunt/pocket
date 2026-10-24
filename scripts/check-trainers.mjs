@@ -6,7 +6,7 @@ import { TRAINERS, TEMPERS, afterWin, chatOf, counterOf, encounterOf, has, point
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 import { WildCreatures } from '../src/v2/render/wild-creatures.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { Trainers, TrainerScreen } from '../src/v2/trainers.js'
 import { TIER_ORDER } from '../src/pocket/habitat.js'
 import { openShop } from '../src/v2/shops/economy.js'
@@ -197,7 +197,7 @@ const at = (t, s) => { const o = {}; walkAt(t, s, o); return o }
   const flat = { creatures: [], byId: new Map(), height: () => 0, update() {} }
   const { host } = world()
   const tr = new Trainers({ seed: 7, roster, ctx, host })
-  const wc = new WildCreatures(new THREE.Scene(), flat, { roster: JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8')), geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [tr], cards: new LitterCards(4096) })
+  const wc = new WildCreatures(new THREE.Scene(), flat, { roster: JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8')), geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [tr], cards: new SharedCards(4096) })
   const p = at(challenger, 100)
   const you = { x: p.x + 20, z: p.z, yaw: 0 }
   tr.update(you, 100, 0.016)

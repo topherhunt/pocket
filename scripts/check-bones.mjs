@@ -15,7 +15,7 @@ import * as THREE from 'three'
 import {
   Bones, RUNGS, SKELETON_LENGTH, SKELETON_LENGTH_CAP, SKULL_SIZE, bonesBankFrom,
 } from '../src/v2/render/bones.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { GEN_PROP_LODS, PROP_MESH_TIERS, PROP_STEPS, propCull, propReach } from '../src/v2/render/gen-props.js'
 import { LOD_DEG, LOD_HYSTERESIS, distAt, ladderTier } from '../src/v2/render/critters.js'
 import { readShippedLadder } from './lib/gen-prop-node.mjs'
@@ -43,7 +43,7 @@ const flatField = (h, snowLine = 900) => ({
   bands: { altLo: 0, altSpan: 100 },
 })
 const place = (field, water, seed = 5) => {
-  const b = new Bones(new THREE.Scene(), field, water, LAYERS, { seed, bank: shippedBank(), cards: new LitterCards(4096) })
+  const b = new Bones(new THREE.Scene(), field, water, LAYERS, { seed, bank: shippedBank(), cards: new SharedCards(4096) })
   b.place(0, 0)
   return b
 }

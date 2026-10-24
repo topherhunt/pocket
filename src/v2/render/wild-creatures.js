@@ -2,9 +2,9 @@ import * as THREE from 'three'
 import { CARD_RUNGS, LOD_DEG, LOD_STEP, distAt, ladderTier } from './critters.js'
 import { CardRung } from './card-rung.js'
 import { levelScale } from '../../pocket/stats.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 
-// The roster on the island (design/pocket/wildlife/renderer.md): a creature in view is LOD 0 of its species, one InstancedMesh per species made when the first of it comes near (a species with none near is not drawn), or past its mesh a heading card of the shared LitterCards pool (card-rung.js). Geometry, bone-pose texels and the colour atlas come from tools/creatures/ship-roster.mjs (public/creatures/roster/); the vertex shader skins from the pose texture, each instance's clips riding in per-instance attributes.
+// The roster on the island (design/pocket/wildlife/renderer.md): a creature in view is LOD 0 of its species, one InstancedMesh per species made when the first of it comes near (a species with none near is not drawn), or past its mesh a heading card of the shared SharedCards pool (card-rung.js). Geometry, bone-pose texels and the colour atlas come from tools/creatures/ship-roster.mjs (public/creatures/roster/); the vertex shader skins from the pose texture, each instance's clips riding in per-instance attributes.
 // What moves and what notices her is src/pocket/wild-world.js; this file only draws it.
 
 export const DRAW = {
@@ -143,7 +143,7 @@ export class WildCreatures {
    * @param scene   gets the mesh
    * @param world   a WildWorld
    * @param assets  { roster, geo, anim, atlas } from loadRoster()
-   * @param cards   the shared LitterCards the far creatures are drawn by
+   * @param cards   the shared SharedCards the far creatures are drawn by
    * @param extras  providers whose `list(out)` gives { id, species, tier, level, x, z, heading, state } (labyrinth patrols, trainers' parties),
    *                heading as atan2(x, z) and state patrol, idle, noticed, chasing or engaged
    */
@@ -172,7 +172,7 @@ export class WildCreatures {
     this.mesh = new THREE.Group()
     this.mesh.name = 'wild-creatures'
     this.pools = new Map()
-    if (!cards || typeof cards.claim !== 'function') throw new Error('WildCreatures: needs the LitterCards its far creatures are drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('WildCreatures: needs the SharedCards its far creatures are drawn by')
     this.cards = cards
     this.rung = new CardRung(cards, 'wild-creatures', CARD_IDS, 'v2-wild-creatures-card')
     this.pictures = new Map() // form key -> picture index

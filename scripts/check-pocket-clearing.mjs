@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-clearing.mjs
 
-import { CLEARING, corruptScale, allCleared, createClearing, defeatGuardian, deposit, guardianOf, isCleared, learnCleared, load, noteFight, pressure, save, seedLiftable, strainOver, takeSeed, zoneLevel } from '../src/pocket/clearing.js'
+import { CLEARING, allCleared, createClearing, defeatGuardian, deposit, guardianOf, isCleared, learnCleared, load, noteFight, pressure, save, seedLiftable, strainOver, takeSeed, zoneLevel } from '../src/pocket/clearing.js'
 import { readFileSync } from 'node:fs'
 import { FORMS } from '../src/pocket/stats.js'
 import { HABITATS, UNSEEN } from '../src/pocket/habitat.js'
@@ -25,13 +25,7 @@ const zones = [
 ]
 
 // --- size ---
-{
-  const us = Array.from({ length: 20000 }, (_, k) => (k + 0.5) / 20000), sizes = us.map(corruptScale)
-  const mean = sizes.reduce((a, b) => a + b, 0) / sizes.length
-  check(Math.min(...sizes) >= 1.25 && Math.max(...sizes) <= 2.0, 'a corrupt creature is 1.25 to 2.0 times its size')
-  check(Math.abs(mean - 1.5) < 0.01, 'a corrupt creature averages 1.5 times its size', mean.toFixed(3))
-  check(CLEARING.guardian.scale === CLEARING.size.min + CLEARING.size.span, 'a Guardian stands at the top of that range')
-}
+check(CLEARING.size === 1.25, 'a corrupt creature is a quarter bigger than its level makes it')
 
 // --- pressure ---
 {
@@ -50,7 +44,7 @@ check(zoneLevel(10, 3) > zoneLevel(10, 0), 'each pressure step raises zone level
 check(zoneLevel(99, 4) === 100, 'zone levels stop at 100')
 {
   const g = guardianOf(zones[0], 0), top = wildBand(FORMS[form].tier)[1]
-  check(g.form === form && g.id === 'guardian:forest0' && g.scale === CLEARING.guardian.scale, 'a Guardian is its zone\'s form, id\'d by zone, scaled up')
+  check(g.form === form && g.id === 'guardian:forest0' && g.scale === CLEARING.size, 'a Guardian is its zone\'s form, id\'d by zone, scaled up')
   check(g.level >= top && g.level >= levelAt(FORMS[form].tier, CLEARING.guardian.band), 'a Guardian stands at the top of its tier\'s wild band or higher')
   check(guardianOf(zones[0], 4).level > g.level, 'pressure raises a Guardian\'s level')
   check(throws(() => guardianOf({ id: 'x', guardian: { family: 'f', form: 'no-such-form' } }, 0)), 'a Guardian of an unknown form throws')

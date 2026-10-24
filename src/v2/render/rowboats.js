@@ -4,7 +4,7 @@ import { boundedRadius, tileOutOfBounds } from './tile-pool.js'
 
 import { PROP_STEPS, createGenPropMaterial, ladderBounds, ladderGeometries, propReach } from './gen-props.js'
 import { LOD_DEG, distAt, ladderTier, loadCritterGlb } from './critters.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { PROP_FADE_SECONDS, dissolvesOn, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '../../material.js'
 import { PropArena } from './prop-arena.js'
 import { RimFade } from './rim.js'
@@ -25,8 +25,8 @@ import { RimFade } from './rim.js'
 //
 // THE PICK IS SHIPPED WITHOUT A LADDER, so the tiers are the pick and its card:
 // the mesh holds to the props' second rung and the card past it to the props'
-// card reach. The card is an axial picture in the shared litter-card quad
-// (litter-cards.js), upright along the keel, turned a quarter and rolled half the way
+// card reach. The card is an axial picture in the shared card quad
+// (shared-cards.js), upright along the keel, turned a quarter and rolled half the way
 // toward her eye (CARD_TURN, CARD_ROLL). Tripo laid this hull DIAGONALLY in its own frame (the keel runs
 // about 42 degrees off X), so `hullYaw` finds the keel's axis from the lowest
 // vertices -- the oars overhang the gunwales and would pull a whole-mesh fit
@@ -443,11 +443,11 @@ export class Rowboats {
    * @param field    V2Height. Needs heightAt, heightAndSlopeAt.
    * @param water    WaterSurfaces. Needs levelAt, lakeLevelAt, lakeShoreDistAt.
    * @param bank     rowboatsBankFrom's answer. Required.
-   * @param cards    LitterCards, the shared quad the far tier is drawn by. Required.
+   * @param cards    SharedCards, the shared quad the far tier is drawn by. Required.
    */
   constructor(scene, field, water, { seed = 1, radius = null, bank = null, none = false, bounds = null, cards = null } = {}) {
     if (!bank || !Array.isArray(bank.tiers) || !bank.bounds || !bank.card) throw new Error('Rowboats: needs the bank from loadRowboatsBank (or rowboatsBankFrom)')
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Rowboats: needs the LitterCards its far tier is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Rowboats: needs the SharedCards its far tier is drawn by')
     if (!field || typeof field.heightAndSlopeAt !== 'function' || typeof field.heightAt !== 'function') {
       throw new Error('Rowboats: needs a V2Height with heightAt and heightAndSlopeAt')
     }

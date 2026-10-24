@@ -6,7 +6,7 @@ import { bakeImpostor, impostorCardExtents } from './impostor.js'
 import { CARD_EXPOSURE } from './tree-bank.js'
 
 // The biome flora (design/pocket/flora/species.md) as prop-material geometry, one mesh per species, plus
-// a far card per species for the shared LitterCards pool. public/flora/ is written by
+// a far card per species for the shared SharedCards pool. public/flora/ is written by
 // tools/trees/flora-export.mjs; its layers are registered in textures.js FLORA_LAYERS.
 
 /**
@@ -51,7 +51,7 @@ function decode(buf, { vertices: v, indices: n, wideIndex }, layers) {
 
 const frameOf = ({ radius, height }) => ({ width: radius * 2, height })
 
-/** A species' LitterCards `addPicture` box: a spun canopy card standing on the foot. Known before the bake, so the pool's picture can be claimed before the images land; the caller adds its tilt. */
+/** A species' SharedCards `addPicture` box: a spun canopy card standing on the foot. Known before the bake, so the pool's picture can be claimed before the images land; the caller adds its tilt. */
 export function floraCard(species) {
   const ext = impostorCardExtents(frameOf(species))
   return { kind: 'spun', canopy: true, cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 }
@@ -75,7 +75,7 @@ function clumpFrame({ count, spacing, members }) {
   return { width: count * spacing + 2 * r, height: h + CLUMP_LIFT }
 }
 
-/** A clump's LitterCards `addPicture` box, as floraCard's. */
+/** A clump's SharedCards `addPicture` box, as floraCard's. */
 export function floraClumpCard(clump) {
   const ext = impostorCardExtents(clumpFrame(clump))
   return { kind: 'spun', canopy: true, cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 }

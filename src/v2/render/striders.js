@@ -4,7 +4,7 @@ import { LAYER } from '../../textures.js'
 import { CARD_RUNGS, LOD_DEG, LOD_RUNGS, LOD_STEP, distAt, ladderTier } from './critters.js'
 import { Puppet, lodFadeS, cloneBones, groundFeet, loadSkinnedAsset, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
 import { makePuppet, tintFor, tintOf, tintRange } from './baked-puppet.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { PropArena } from './prop-arena.js'
 import { addGeometry } from './signposts.js'
 import { PADDLE, paddleHz, striderClips } from './strider-clips.js'
@@ -33,11 +33,11 @@ export const STRIDER = {
 /** A strider's size against the shipped body, from `u` in 0..1. */
 export const striderSize = (u) => STRIDER.size.mean * (STRIDER.size.vary[0] + (STRIDER.size.vary[1] - STRIDER.size.vary[0]) * u)
 
-// The arc ladder (critters.js ladderTier): the body's LOD 0 puppet out to 4 times the distance it subtends LOD_DEG of arc, then the side card (litter-cards.js HEADING) out to the wildlife cards' cull, the CARD_RUNGS ladder's last reach; RUNGS is undrawn. No mid tier: DESIGN.md §5.
+// The arc ladder (critters.js ladderTier): the body's LOD 0 puppet out to 4 times the distance it subtends LOD_DEG of arc, then the side card (shared-cards.js HEADING) out to the wildlife cards' cull, the CARD_RUNGS ladder's last reach; RUNGS is undrawn. No mid tier: DESIGN.md §5.
 const STEPS = [LOD_STEP ** 2, LOD_STEP ** (CARD_RUNGS - 1)]
 const CARD_RUNG = 1
 const RUNGS = 2
-// Shared-pool ids per layer (LitterCards.claim): more than the live striders of either layer.
+// Shared-pool ids per layer (SharedCards.claim): more than the live striders of either layer.
 const CARD_IDS = 64
 
 const PLANTED = new Set(['idle'])
@@ -192,9 +192,9 @@ async function loadStrider(url) {
 }
 
 export class Striders {
-  /** `walk` is the WalkSurface their feet stand on; `cards` the shared LitterCards their card rung is drawn by. */
+  /** `walk` is the WalkSurface their feet stand on; `cards` the shared SharedCards their card rung is drawn by. */
   constructor(scene, { walk, cards }) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Striders needs the LitterCards its far card is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Striders needs the SharedCards its far card is drawn by')
     this.scene = scene
     this.walk = walk
     this.batch = new THREE.Group()
@@ -215,7 +215,7 @@ export class Striders {
     this.starved = 0
     // The card rung: ids in the shared pool, its pictures (bakeCards; -1 until then, and the rung draws nothing), the mounts holding a card, and the cards dissolving out { id, at }.
     cards.claim('striders', CARD_IDS)
-    this.litterCards = cards
+    this.sharedCards = cards
     this.cardView = PropArena.over(cards.meshes, CARD_IDS, 'v2-strider-card')
     for (let i = 0; i < CARD_IDS; i++) {
       this.cardView.addInstance(0)
@@ -265,8 +265,8 @@ export class Striders {
       p.play('idle')
       p.step(0)
       p.group.updateMatrixWorld(true)
-      const i = this.litterCards.addPicture(cardPicture('heading', bounds))
-      this.litterCards.bake(renderer, i, p.group, a.map, bounds, 'heading')
+      const i = this.sharedCards.addPicture(cardPicture('heading', bounds))
+      this.sharedCards.bake(renderer, i, p.group, a.map, bounds, 'heading')
       p.release()
       p.skeleton.dispose()
       flat.dispose()

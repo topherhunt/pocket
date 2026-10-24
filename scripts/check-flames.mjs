@@ -6,7 +6,7 @@
 
 import { Flames } from '../src/v2/render/fire.js'
 import { billboardVertex } from '../src/v2/render/critters.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { HEAD_EYE, setHeadEye, bindHeadEye, HEAD_EYE_GLSL } from '../src/head-eye.js'
 
 let failures = 0
@@ -32,7 +32,7 @@ console.log('the billboards')
     check(glsl.includes('uHeadEyeOn') && !/cameraPosition\.xz/.test(glsl), `a critter card turns toward the head${mixed ? ' (mixed)' : ''}`)
   }
   const shader = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <map_fragment>\n#include <normal_fragment_begin>\n#include <dithering_fragment>' }
-  new LitterCards(8).material.onBeforeCompile(shader)
+  new SharedCards(8).material.onBeforeCompile(shader)
   check(shader.uniforms.uHeadEye === HEAD_EYE.uHeadEye && /uniform vec3 uHeadEye;/.test(shader.vertexShader), 'the shared card pool declares and binds the head')
 }
 

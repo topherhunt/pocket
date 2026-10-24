@@ -16,7 +16,7 @@ import {
 } from '../src/v2/render/rowboats.js'
 import { PROP_STEPS, propReach } from '../src/v2/render/gen-props.js'
 import { LOD_DEG, LOD_HYSTERESIS, critterCardExtents, distAt } from '../src/v2/render/critters.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { GEN_PROPS_DIR, readShippedAsset } from './lib/gen-prop-node.mjs'
 import path from 'node:path'
 
@@ -53,7 +53,7 @@ const DRY = {
   field: { heightAt: () => 40, heightAndSlopeAt: () => ({ h: 40, tan: 0 }) },
   water: { levelAt: () => null, lakeLevelAt: () => null, lakeShoreDistAt: (x, z, reach) => reach },
 }
-const place = (world, { seed = 5, radius = null, cards = new LitterCards(4096) } = {}) => {
+const place = (world, { seed = 5, radius = null, cards = new SharedCards(4096) } = {}) => {
   const r = new Rowboats(new THREE.Scene(), world.field, world.water, { seed, radius, bank: shippedBank(), cards })
   r.place(0, 0)
   return r
@@ -185,7 +185,7 @@ const eachBoat = (r, fn) => {
 {
   console.log('\nit steps to its card at its own apparent size, and is the same world every time')
   const world = coast(40, 1.0)
-  const cards = new LitterCards(4096)
+  const cards = new SharedCards(4096)
   const a = place(world, { seed: 3, radius: 1200, cards })
   const keyOf = (r) => {
     const keys = []
@@ -218,7 +218,7 @@ const eachBoat = (r, fn) => {
   check(seen >= 4, 'walked enough moored boats to measure the ladder', `${seen} instance-frames`)
   check(wrong.length === 0, 'no boat is a card while its mesh is still due', wrong.length === 0 ? `mesh to ${propReach(LENGTH[1], 1).toFixed(0)} m on a ${LENGTH[1]} m boat` : wrong.slice(0, 3).join('; '))
   check(a.tris > 0, 'and the frame counts the triangles it draws', `${a.tris}`)
-  // The far tier is drawn by the shared litter-card quad wearing the boat's picture, not by a mesh of the boats' own.
+  // The far tier is drawn by the shared card quad wearing the boat's picture, not by a mesh of the boats' own.
   let carded = 0
   let wrongPicture = 0
   eachBoat(a, (id) => {

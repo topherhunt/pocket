@@ -13,7 +13,7 @@ import * as THREE from 'three'
 import path from 'node:path'
 import { CARROT_TUNING, Carrots, carrotsBankFrom } from '../src/v2/render/carrots.js'
 import { propCull } from '../src/v2/render/gen-props.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { taken } from '../src/v2/taken.js'
 import { Labyrinths } from '../src/v2/layers/labyrinths.js'
 import { GEN_PROPS_DIR, readShippedAsset } from './lib/gen-prop-node.mjs'
@@ -40,7 +40,7 @@ const flatField = (h) => ({
 })
 const NO_ROCKS = { blockTopAt: () => -Infinity }
 const place = (rocks = NO_ROCKS, seed = 5) => {
-  const c = new Carrots(new THREE.Scene(), flatField(100), DRY, LAYERS, rocks, { seed, bank: bank(), cards: new LitterCards(4096) })
+  const c = new Carrots(new THREE.Scene(), flatField(100), DRY, LAYERS, rocks, { seed, bank: bank(), cards: new SharedCards(4096) })
   c.place(0, 0)
   return c
 }
@@ -148,10 +148,10 @@ console.log('carrots: the bunch')
   check(near.length > 0 && far.length > 0, 'the bed spans both rungs from the origin', `${near.length} near, ${far.length} far`)
   check(near.every((p) => c.batch.vis[p.id] === 1 && c.cards.vis[p.id] === 0), 'a near carrot is its mesh and not its card')
   check(far.every((p) => c.batch.vis[p.id] === 0 && c.cards.vis[p.id] === 1), 'a far carrot is its card and not its mesh')
-  const stats = c.litterCards.stats
+  const stats = c.sharedCards.stats
   check(stats.used === live.filter((p) => c.cards.vis[p.id] === 1).length && stats.used >= far.length, 'the far cards are instances of the shared pool', `${stats.used} used`)
   c.setShown(false)
-  check(live.every((p) => c.cards.vis[p.id] === 0) && c.litterCards.stats.used === 0 && !c.batch.visible, 'setShown(false) hides the cards and the mesh alike')
+  check(live.every((p) => c.cards.vis[p.id] === 0) && c.sharedCards.stats.used === 0 && !c.batch.visible, 'setShown(false) hides the cards and the mesh alike')
   c.setShown(true)
   check(far.every((p) => c.cards.vis[p.id] === 1) && c.batch.visible, 'and setShown(true) puts them back')
   const walker = near[0]
@@ -181,7 +181,7 @@ console.log('carrots: the labyrinth')
   const s = labyrinths.siteOf(0, 0)
   const steep = { ...flatField(100), heightAndSlopeAt: () => ({ h: 100, tan: 5 }) }
   taken.clear()
-  const c = new Carrots(new THREE.Scene(), steep, DRY, LAYERS, NO_ROCKS, { seed: 5, bank: bank(), labyrinths, cards: new LitterCards(4096) })
+  const c = new Carrots(new THREE.Scene(), steep, DRY, LAYERS, NO_ROCKS, { seed: 5, bank: bank(), labyrinths, cards: new SharedCards(4096) })
   c.place(s.cx, s.cz)
   const want = labyrinths.carrotsOf(s)
   const grown = plantsOf(c)

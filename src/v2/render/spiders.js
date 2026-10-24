@@ -28,7 +28,7 @@
 //   GROUND_ROAM_M from its point, back toward it.
 //
 // NO SPIDER HAS A SKELETON. Every spider is an instance of the one near
-// InstancedMesh or of the shared litter-card pool (litter-cards.js, one draw
+// InstancedMesh or of the shared card pool (shared-cards.js, one draw
 // call for every layer's far cards), on the world's arc ladder
 // (critters.js critterTier, CARD_RUNGS) by its own size: over the four mesh
 // rungs the shipped GLB's tier MESH_TIER as plain instanced geometry -- the
@@ -118,7 +118,7 @@ import {
 } from './critters.js'
 import { loadSkinnedAsset } from './puppet.js'
 import { PropArena } from './prop-arena.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { PERCH_STRIDE } from './rocks.js'
 import { TRUNK_STRIDE } from './trees.js'
 import { WALK } from '../walk.js'
@@ -336,12 +336,12 @@ export class Spiders {
    * @param water   WaterSurfaces: isSubmerged (a host under water carries none) and levelAt (a wet face seats nobody)
    * @param opts.trees  Trees: trunksInto and trunkProfile
    * @param opts.rocks  Rocks: perchesInto and rayAt
-   * @param opts.cards  the shared LitterCards: the far spiders are its instances, one per slot
+   * @param opts.cards  the shared SharedCards: the far spiders are its instances, one per slot
    * @param opts.assets a loaded asset (loadSpiderGlb's shape) for a gate; the world fetches the GLB
    * @param opts.harm   (n, why) => her hurt by a spider's bite (HUNT)
    */
   constructor(scene, height, water, { seed = 1, trees, rocks, assets = null, cards = null, harm = null } = {}) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Spiders needs the LitterCards its far card is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Spiders needs the SharedCards its far card is drawn by')
     if (!height || typeof height.heightAt !== 'function' || typeof height.snowLineAt !== 'function') throw new Error('Spiders needs a height field with heightAt and snowLineAt')
     if (!water || typeof water.levelAt !== 'function' || typeof water.isSubmerged !== 'function') throw new Error('Spiders needs WaterSurfaces, for levelAt and isSubmerged')
     if (!trees || typeof trees.trunksInto !== 'function' || !Array.isArray(trees.trunkProfile)) throw new Error('Spiders needs Trees, for trunksInto and trunkProfile')
@@ -398,7 +398,7 @@ export class Spiders {
     this.counts = new Uint16Array(LOD_TIERS)
     // The far spiders, as instances of the shared litter quad, one per slot (a slot's id is its card's); drawn once the picture is baked, and until then every spider in range is a mesh and the rest are not drawn.
     cards.claim('spiders', CARD_CLAIM)
-    this.litterCards = cards
+    this.sharedCards = cards
     this.cardPicture = -1
     this.cardReady = false
     this.cardCount = 0
@@ -504,7 +504,7 @@ export class Spiders {
     const ext = critterCardExtents(this.bounds)
     this.cardLift = (ext.y0 + ext.y1) / 2
     if (this.cardPicture < 0) {
-      this.cardPicture = this.litterCards.addPicture({ kind: 'fixed', cx: 0, cy: 0, hw: ext.hx, hh: ext.hz })
+      this.cardPicture = this.sharedCards.addPicture({ kind: 'fixed', cx: 0, cy: 0, hw: ext.hx, hh: ext.hz })
       for (let i = 0; i < MAX; i++) this.cards.setLayerShiftAt(i, this.cardPicture)
     }
     this.loaded = true
@@ -514,7 +514,7 @@ export class Spiders {
   bakeCard(renderer) {
     if (!this.loaded) throw new Error('Spiders.bakeCard: the asset has not landed')
     const texture = bakeCritterCard(renderer, this.asset.tiers[0], this.asset.map, this.bounds, ['top'])
-    this.litterCards.setCritterPixels(this.cardPicture, texture.image.data)
+    this.sharedCards.setCritterPixels(this.cardPicture, texture.image.data)
     texture.dispose()
     this.setCard()
   }

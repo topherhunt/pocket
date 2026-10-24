@@ -47,7 +47,7 @@ import { Rocks } from '../src/v2/render/rocks.js'
 import { Ferns } from '../src/v2/render/ferns.js'
 import { Litter } from '../src/v2/render/litter.js'
 import { Deadwood, deadwoodBankFrom } from '../src/v2/render/deadwood.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { Mushrooms } from '../src/v2/render/mushrooms.js'
 import { buildTextureArray, LAYER_COUNT } from '../src/textures.js'
 import { setPropClock } from '../src/material.js'
@@ -77,11 +77,11 @@ const deadwoodBank = deadwoodBankFrom({
   log: readShippedLadder('log-fallen', { longAxisZ: true }),
 })
 const S = () => new THREE.Scene()
-const cards = () => new LitterCards(400000)
+const cards = () => new SharedCards(400000)
 
 const MAKE = {
-  ferns: () => new Ferns(S(), field, water, layers, textures, { seed: 7, cards: new LitterCards(12288) }),
-  trees: () => new Trees(S(), field, water, textures, { cards: new LitterCards(12288), seed: 7 }),
+  ferns: () => new Ferns(S(), field, water, layers, textures, { seed: 7, cards: new SharedCards(12288) }),
+  trees: () => new Trees(S(), field, water, textures, { cards: new SharedCards(12288), seed: 7 }),
   grass: () => new Grass(S(), field, water, layers.paths, textures, { seed: 7, style: 'tufts', layers }),
   rocks: () => new Rocks(S(), field, water, layers, textures, { seed: 7 }),
   litter: () => new Litter(S(), field, water, layers, textures, { seed: 7 }),

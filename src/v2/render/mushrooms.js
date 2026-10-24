@@ -271,7 +271,7 @@ export class Mushrooms {
     anchors,
     { seed = 1, radius = DRAW_RADIUS, fullRadius = FULL_RADIUS, none = false, bounds = null, cards = null } = {}
   ) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Mushrooms: needs the shared LitterCards (litter-cards.js)')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Mushrooms: needs the shared SharedCards (shared-cards.js)')
     if (typeof field.heightAt !== 'function' || typeof field.heightAndSlopeAt !== 'function') {
       throw new Error('Mushrooms: field needs heightAt and heightAndSlopeAt')
     }

@@ -30,19 +30,6 @@
 // pose and replays the ticks since, and an animal asleep past its card range
 // is simply not stepped: waking it is the same placement.
 //
-// A DRAGON'S STRIKE IS IN THE SCORE. The dragons (render/dragons.js) plan
-// their hunts against the stags' FREE plans -- the chapter as the paragraph
-// above has it, read through roster(), spawnAt() and poseAt(), for a stag
-// woken or not, resident or not (the tile rolled on demand, _tileOf) -- and
-// answer `hunter(key, t0, t1)`: the world time a stoop on that stag ends
-// within the window, or null. A stag's chapter is its free plan cut at that
-// moment, the phrase it is in shortened to end where the body is, and a `dead`
-// phrase from there to the chapter's end. Entering it the animal is put to
-// sleep with `deadUntil` on its spawn, so nothing wakes it and no lure moves
-// it, and the dragon's kill(key) takes it as cargo: the live slot if there is
-// one, otherwise a slot dressed from the spawn. The chapter's turn is a new
-// stag at home. The dragons' plan never asks the cut plan, so nothing recurses.
-//
 // BEHAVIOUR IS THE CLIP LIBRARY, SPELT OUT. A phrase is a queue of (clip,
 // seconds) steps rather than a state machine, because that is what the
 // library actually is: a graze is eat-down, then a run of eat-loop chews, then
@@ -143,7 +130,7 @@ import { stepLodFade, Puppet, groundFeet, loadSkinnedAsset, makePuppetMaterials,
 import { makePuppet, tintFor, tintRange } from './baked-puppet.js'
 import { EAT, atMost } from '../eating.js'
 import { setPropSolidAt } from '../../material.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { PropArena } from './prop-arena.js'
 
 export const TILE = 32
@@ -165,8 +152,6 @@ export const DENSITY = 1 / 3000
 // thing and are sized for the MESH range alone: a starved animal is not drawn.
 export const MAX = 64
 export const PUPPETS = 20
-// Card ids past one a slot, for dropped kills still dissolving after their slot has gone back: a dragon drops one at a time.
-const KILL_CARDS = 8
 
 // Ground an animal will not stand on: steeper than this, or this close under the snow line.
 export const MAX_SLOPE = (35 * Math.PI) / 180
@@ -245,9 +230,6 @@ export const FACE_DY = 0.8
 const GAZE_S = [1.5, 4]
 // The authority publishes a live animal's anchor every ANCHOR_S; a peer's anchor older than ANCHOR_STALE_S with no hand in sight ends the lure here; a peer's animal is nudged onto each anchor over CORRECT_S.
 export const ANCHOR_S = 1
-// Tiles rolled for the dragons past the resident set, and the stags' free plans kept for them.
-const ROLLED_TILES = 1024
-const FREE_PLANS = 256
 export const ANCHOR_STALE_S = 3
 export const CORRECT_S = 1
 const NO_LURES = []
@@ -262,14 +244,6 @@ export const FEAR = { look: 0.5, lookS: 2.5, againS: 30, hunt: { fits: 0.25, m: 
 // Every clip the shipped file must carry. One-shots play once and hold their last frame; the rest cycle.
 export const CLIPS = ['idle', 'alert', 'walk', 'trot', 'run', 'hop', 'bound', 'sit', 'lie', 'dig', 'eat-down', 'eat-loop', 'eat-up', 'dead']
 export const ONE_SHOT = new Set(['eat-down', 'eat-up', 'sit', 'lie', 'dead'])
-// A seized body is drawn about the point the talons hold -- the top of its
-// back, this fraction of its STANDING height up, which is where the `dead`
-// pose's sagging spine tops out (the stag's back, hips tilted down and neck
-// hanging, measures 0.50 of the idle height) -- and a body laid on the nest is
-// rolled onto its flank and lifted this fraction of its width so the flank and
-// not the spine rests on the floor.
-export const GRIP = 0.5
-export const LAIN = 0.35
 // The clips whose four feet stay put, so a standing body's feet are put on the
 // ground under each (puppet.js FootIK). Measured off the shipped clips: a dig
 // lifts a forefoot, a sit and a lie fold the legs, and no gait is planted.
@@ -341,9 +315,6 @@ const _quat = new THREE.Quaternion()
 const _pos = new THREE.Vector3()
 const _scl = new THREE.Vector3()
 const _mat = new THREE.Matrix4()
-// A quarter roll about the body's own forward axis: a standing body laid on its flank.
-const _lay = new THREE.Matrix4().makeRotationX(Math.PI / 2)
-const _hang = new THREE.Matrix4()
 const _dim = new THREE.Color()
 const _norm = { x: 0, y: 1, z: 0 }
 const _tickPose = { x: 0, z: 0, heading: 0 }
@@ -388,10 +359,10 @@ export class Wildlife {
    * @param opts.species the SPECIES keys this room holds; every one when absent
    * @param opts.eat  (lure, species key) => true once her hand holding it has lost it (hands.js eatLure); a wary animal with her carrot at its face calls it
    * @param opts.harm  (n, why) => her hurt by a maddened animal's strike (MAD)
-   * @param opts.cards  the shared LitterCards the card rung is drawn by
+   * @param opts.cards  the shared SharedCards the card rung is drawn by
    */
   constructor(scene, height, water, { seed = 1, walk, dayness = null, assets = null, species = null, avoid = null, eat = null, harm = null, cards } = {}) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Wildlife needs the LitterCards its card rung is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Wildlife needs the SharedCards its card rung is drawn by')
     if (!height || typeof height.heightAt !== 'function' || typeof height.normalAt !== 'function' || typeof height.snowLineAt !== 'function') {
       throw new Error('Wildlife needs a height field with heightAt, normalAt and snowLineAt')
     }
@@ -415,10 +386,6 @@ export class Wildlife {
     this.seed = seed
     this.dayness = dayness ?? (() => 1)
     this.score = new Score((key, chapter, rand) => this._plan(key, chapter, rand))
-    // The plans before the dragons' cut, for the dragons: a chapter or two a stag, for as many stags as they consider.
-    this.freeScore = new Score((key, chapter, rand) => this._planFree(key, chapter, rand), { keep: 2, cap: FREE_PLANS })
-    // (key, t0, t1) -> the world time a dragon's stoop on that animal ends within [t0, t1), or null. Set by the dragons; none, and nothing is ever struck.
-    this.hunter = null
 
     this.batch = new THREE.Group()
     this.batch.name = 'v2-wildlife'
@@ -462,7 +429,7 @@ export class Wildlife {
           // Whether the card is the thing this animal should be drawing, and how
           // far through the dissolve into or out of that it is (1 is settled).
           cardWant: false, cardP: 1,
-          // Where its card was last drawn: drawn again on the frames a card animal is not stepped, and the dissolve on a seized one's drop.
+          // Where its card was last drawn: drawn again on the frames a card animal is not stepped, 
           cardMat: new THREE.Matrix4(),
           // Its id in the card pool while a card is drawn (-1 otherwise), and the frame it was last drawn on.
           card: -1, cardDrawn: -1,
@@ -475,8 +442,6 @@ export class Wildlife {
     })
 
     this.tiles = new Map()
-    // tileKey -> the roll of a tile that is not resident, for the dragons' questions; the longest unasked forgotten past ROLLED_TILES.
-    this.rolled = new Map()
     // Every woken animal by its key, and the room's latest anchor by key (apply), kept through sleep so a waking animal is born where the room has it.
     this.byKey = new Map()
     this.anchored = new Map()
@@ -495,10 +460,10 @@ export class Wildlife {
     this.behind = 0
     // Puppets outliving the animal they were: whatever unloaded with its tile, dissolving on the spot.
     this.fading = []
-    // The card rung: ids in the shared pool, enough for every slot plus the dropped kills still dissolving ({ id, p }); the animals holding one.
-    const cardIds = this.species.length * MAX + KILL_CARDS
+    // The card rung: ids in the shared pool, one a slot; the animals holding one.
+    const cardIds = this.species.length * MAX
     cards.claim('wildlife', cardIds)
-    this.litterCards = cards
+    this.sharedCards = cards
     this.cardView = PropArena.over(cards.meshes, cardIds, 'v2-wildlife-card')
     for (let i = 0; i < cardIds; i++) {
       this.cardView.addInstance(0)
@@ -506,7 +471,6 @@ export class Wildlife {
     }
     this.cardIds = Array.from({ length: cardIds }, (_, i) => i)
     this.carded = new Set()
-    this.fadingCards = []
     // Her chanterelle's dark (madden), which the pooled cards take as a colour.
     this.dark = 0
     this.lures = NO_LURES
@@ -575,8 +539,8 @@ export class Wildlife {
       p.group.updateMatrixWorld(true)
       // In the unit frame the puppet's meshes are in, so one `k` scales both and the handover is the same animal at the same size; as wide as the body's longest side, since the one picture stands in for every side of it.
       const bounds = { halfX: asset.span / 2, halfZ: asset.width / 2, height: asset.height }
-      sp.picture = this.litterCards.addPicture(cardPicture('heading', bounds))
-      this.litterCards.bake(renderer, sp.picture, p.group, asset.map, bounds, 'heading')
+      sp.picture = this.sharedCards.addPicture(cardPicture('heading', bounds))
+      this.sharedCards.bake(renderer, sp.picture, p.group, asset.map, bounds, 'heading')
       p.release()
       p.skeleton.dispose()
       flat.dispose()
@@ -623,50 +587,24 @@ export class Wildlife {
         const lodSize = size * sp.bulk
         t.spawns.push({
           sp, key: `${sp.prefix}:${tx},${tz}:${i}`, x, y, z, nx: _norm.x, ny: _norm.y, nz: _norm.z, size, heading,
-          // The one home object its plans are from, whether the plan came before or after it woke: a chapter's first phrase is from it by identity.
+          // The one home object its plans are from: a chapter's first phrase is from it by identity.
           home: { x, z, heading },
           // Where the mesh gives way to the card, where the card gives way to nothing, and where the placement stops being worth remembering.
           cull: lodReach(lodSize, 2), card: cullRange(lodSize, CARD_RUNGS), forget: forgetRange(lodSize, CARD_RUNGS),
-          // Struck by a dragon: not woken until the world time its chapter turns.
-          lodSize, slot: null, deadUntil: 0,
+          lodSize, slot: null,
         })
       }
     }
     return t
   }
 
-  /** The tile becoming resident: the roll the dragons may already have asked for, else a fresh one. */
-  _grow(tx, tz) {
-    const key = tileKey(tx, tz)
-    const had = this.rolled.get(key)
-    if (had) { this.rolled.delete(key); return had }
-    return this._roll(tx, tz)
-  }
-
-  /** The tile (tx, tz) resident or not: the resident one, or the same roll from a bounded cache. */
-  _tileOf(tx, tz) {
-    const key = tileKey(tx, tz)
-    const t = this.tiles.get(key) ?? this.rolled.get(key)
-    if (t) return t
-    const rolled = this._roll(tx, tz)
-    if (this.rolled.size >= ROLLED_TILES) this.rolled.delete(this.rolled.keys().next().value)
-    this.rolled.set(key, rolled)
-    return rolled
-  }
-
-  /** The spawn keyed `key`, woken or not, resident or not; a key no tile rolled throws. */
-  _spawnOf(key) {
-    const m = /^[a-z]+:(-?\d+),(-?\d+):\d+$/.exec(key)
-    const s = m && this._tileOf(Number(m[1]), Number(m[2])).spawns.find((c) => c.key === key)
-    if (!s) throw new Error(`Wildlife: no animal keyed ${key}`)
-    return s
-  }
-
-  /** What a plan needs of the animal `key` -- its home, its species, its scale -- from the live animal or from its spawn. */
+  /** What a plan needs of the animal `key` -- its home, its species, its scale -- from the live animal or from its spawn on a resident tile; a key neither has throws. */
   _whoOf(key) {
     const c = this.byKey.get(key)
     if (c) return c
-    const s = this._spawnOf(key)
+    const m = /^[a-z]+:(-?\d+),(-?\d+):\d+$/.exec(key)
+    const s = m && this.tiles.get(tileKey(Number(m[1]), Number(m[2])))?.spawns.find((o) => o.key === key)
+    if (!s) throw new Error(`Wildlife: no animal keyed ${key}`)
     return { home: s.home, sp: s.sp, k: s.size / s.sp.asset.span }
   }
 
@@ -729,13 +667,10 @@ export class Wildlife {
     for (const t of this.tiles.values()) this._leave(t, false)
     for (const f of this.fading) this._park(f.puppet, f.sp)
     this.fading.length = 0
-    for (const f of this.fadingCards) this._freeCard(f.id)
-    this.fadingCards.length = 0
     this.tiles.clear()
-    this.rolled.clear()
     this.overflow = 0
     if (!this.loaded) return
-    walkTiles(this.tiles, cx, cz, TILE, RADIUS, (tx, tz) => this._grow(tx, tz), (t) => this._leave(t))
+    walkTiles(this.tiles, cx, cz, TILE, RADIUS, (tx, tz) => this._roll(tx, tz), (t) => this._leave(t))
     this.walkedX = cx
     this.walkedZ = cz
   }
@@ -745,7 +680,7 @@ export class Wildlife {
     const puppets = {}
     // Drawn animals and the triangles they cost, split by MESH rung, so which rung a creature is on is a number to read and not a thing to squint at. The card rung has no tier and is counted on its own.
     const lod = Array.from({ length: RUNG_CARD }, () => ({ n: 0, tris: 0 }))
-    const cards = this.carded.size + this.fadingCards.length
+    const cards = this.carded.size
     for (const sp of this.species) {
       alive[sp.key] = MAX - sp.free.length
       puppets[sp.key] = sp.puppets.length - sp.freePuppets.length
@@ -783,171 +718,6 @@ export class Wildlife {
   /** A wary animal's contented call, or another voice of its species', from where it stands. */
   _say(c, { sound, rule, rate } = c.sp.call) {
     this.said.push({ sound, rule, x: c.sx, y: c.y, z: c.sz, rate: between(c.live.rand, rate) })
-  }
-
-  // -------------------------------------------------------------------------
-  // PREY. The dragons (render/dragons.js) hunt the stags, and what they need
-  // of this layer is a few verbs: the stags to roll a hunt over and where the
-  // free plan has one at a moment (roster, spawnAt, poseAt), take it (kill),
-  // draw it hanging from the talons (carry) and let it go (drop). A taken stag
-  // is a slot with no spawn: it is off every tile and off its score, so
-  // nothing here walks it, tiers it or lists it for the ear, and its spawn
-  // sleeps to its chapter's turn so the tile does not wake a second stag where
-  // the first stood. The slot and its puppet stay this layer's -- the pool
-  // logic does not leak -- and come back to the pools on `drop`.
-  // -------------------------------------------------------------------------
-
-  /** The stags whose spawns lie within `range` of (x, z), resident or not, `{ key, x, z }` each in key order: what a dragon's hunt is rolled over. */
-  roster(x, z, range, into = []) {
-    const r2 = range * range
-    for (let tx = Math.floor((x - range) / TILE); tx <= Math.floor((x + range) / TILE); tx++) {
-      for (let tz = Math.floor((z - range) / TILE); tz <= Math.floor((z + range) / TILE); tz++) {
-        for (const s of this._tileOf(tx, tz).spawns) {
-          if (s.sp.key === 'stag' && (s.x - x) ** 2 + (s.z - z) ** 2 <= r2) into.push({ key: s.key, x: s.x, z: s.z })
-        }
-      }
-    }
-    into.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-    return into
-  }
-
-  /** Where the animal `key` stands when nothing has moved it. */
-  spawnAt(key) {
-    const s = this._spawnOf(key)
-    return { x: s.x, z: s.z }
-  }
-
-  /** Where the free plan has the animal `key` at world time `T`, `{ x, y, z, heading }` on the height field: the pose a stepped body would hold at that tick. */
-  poseAt(key, T, into = { x: 0, y: 0, z: 0, heading: 0 }) {
-    const at = this.freeScore.at(key, T)
-    poseIn(at.phrase, tickOf(T) - tickAfter(at.start), into)
-    into.y = this.height.heightAt(into.x, into.z)
-    return into
-  }
-
-  /**
-   * The stag `key` taken by a dragon at world time `now`, as cargo: a slot off
-   * its spawn, gone limp (`dead`, which holds its last frame) -- the live slot
-   * where the stag is awake, else one dressed from the spawn -- or null when the
-   * pool is out. The spawn is not woken again until its chapter turns: the
-   * moment its cut plan says, or, struck off its plan, the chapter's end.
-   */
-  kill(key, now) {
-    const s = this._spawnOf(key)
-    const at = this.score.at(key, now)
-    s.deadUntil = at.phrase.kind === 'dead' ? at.start + at.phrase.dur : chapterOf(now, key, this.score.chapterS).start + this.score.chapterS
-    if (s.slot) return this._seize(s.slot)
-    this.score.forget(key)
-    const c = s.sp.free.pop()
-    if (!c) { this.overflow++; return null }
-    c.sp = s.sp
-    c.spawn = null
-    c.key = s.key
-    c.size = s.size
-    c.k = s.size / s.sp.asset.span
-    c.lod = RUNG_NONE
-    c.puppet = null
-    c.cardWant = false
-    c.cardP = 1
-    return this._limp(c, s)
-  }
-
-  /** A live stag out of the world: off its spawn, off every list, its slot the caller's. */
-  _seize(c) {
-    if (c.spawn === null) throw new Error('Wildlife.seize: that animal is not in the world')
-    const s = c.spawn
-    s.slot = null
-    c.spawn = null
-    this.byKey.delete(c.key)
-    this.score.forget(c.key)
-    return this._limp(c, s)
-  }
-
-  /** The slot on the dead clip from its start, held its whole length, so a puppet taking it over mid-carry plays the slump and clamps. */
-  _limp(c, s) {
-    c.lodSize = s.lodSize
-    c.act = 'dead'
-    c.live = c.rejoin = c.lure = null
-    c.queue.length = 0
-    c.clip = 'dead'
-    c.cue++
-    c.dur = c.sp.durations.dead
-    c.stepStart = NaN
-    c.cycle = c.dur
-    c.speed = 0
-    return c
-  }
-
-  /**
-   * One frame of a seized stag drawn from `matrix` -- the carrier's talons, or
-   * a point on the nest floor -- `dist` metres from her head: its own species'
-   * mesh rungs while the ladder says mesh, and past them its card, standing
-   * upright under the talons (or on the nest spot) for as long as the carrier
-   * is drawn (`shown`) -- the kill's own card reach does not apply, because a
-   * dragon she can see carrying nothing is the wrong picture at any range.
-   * Hanging, the body's back is at the matrix and the rest of it sags below;
-   * `lain`, the mesh is rolled onto its flank with the flank on the matrix.
-   * Called after update(), whose sweep would otherwise take the card back.
-   */
-  carry(c, matrix, dist, dt, lain = false, shown = true) {
-    if (c.spawn !== null || c.act !== 'dead') throw new Error('Wildlife.carry: that animal was not seized')
-    const tier = meshCardRung(c.lodSize, dist, c.lod, RUNG_CARD)
-    c.lod = tier
-    matrix.decompose(_pos, _quat, _scl)
-    c.x = _pos.x; c.y = _pos.y; c.z = _pos.z
-    const { width, height } = c.sp.asset
-    this._wantCard(c, tier === RUNG_CARD && shown)
-    if (c.cardP < 1) c.cardP = stepLodFade(c.cardP, dt)
-    if (c.cardWant || c.cardP < 1) {
-      // Upright on the nest spot, or its feet GRIP of its height under the talons, where the mesh's would be.
-      this._cardAt(c, lain ? c.cardMat.copy(matrix) : c.cardMat.multiplyMatrices(matrix, _hang.makeTranslation(0, -GRIP * height, 0)))
-    }
-    if (tier >= RUNG_CARD) {
-      if (!c.puppet) return
-      c.puppet.show(-1)
-      c.puppet.step(dt)
-      if (c.puppet.done) this._releasePuppet(c)
-      return
-    }
-    const puppet = this._takePuppet(c, 0)
-    if (!puppet) return
-    puppet.show(tier)
-    puppet.play(c.clip, c.cue)
-    // Carried, there is no ground under its feet.
-    puppet.unplant()
-    puppet.step(dt)
-    // Body-local offsets, so the matrix's own scale and yaw carry them.
-    const body = lain
-      ? _mat.makeTranslation(0, LAIN * width, 0).multiply(_lay)
-      : _mat.makeTranslation(0, -GRIP * height, 0)
-    puppet.group.matrix.multiplyMatrices(matrix, body)
-    puppet.group.matrixWorldNeedsUpdate = true
-  }
-
-  /** A seized stag let go: its body -- puppet or card -- dissolves where it is (or vanishes, with `fade` off, when the ground has gone) and the slot goes back to the pool. */
-  drop(c, fade = true) {
-    if (c.spawn !== null || c.act !== 'dead') throw new Error('Wildlife.drop: that animal was not seized')
-    if (fade && c.puppet) {
-      c.puppet.show(-1)
-      this.fading.push({ sp: c.sp, puppet: c.puppet })
-      c.puppet = null
-    } else {
-      this._releasePuppet(c)
-    }
-    if (fade && c.card >= 0) {
-      // Where carry() last drew it; a card still arriving is sent out from as far as it got.
-      this._wantCard(c, false)
-      this.fadingCards.push({ id: c.card, p: c.cardP })
-      this.carded.delete(c)
-      c.card = -1
-    } else {
-      this._uncard(c)
-    }
-    c.cardWant = false
-    c.cardP = 1
-    c.act = 'stand'
-    c.lod = RUNG_NONE
-    c.sp.free.push(c)
   }
 
   // -------------------------------------------------------------------------
@@ -1065,48 +835,8 @@ export class Wildlife {
     return turnTicks(swing(from.heading, bearing(from, to))) * TICK_S + dist / mps
   }
 
-  /** The chapter `chapter` of animal `key`: its free plan, cut at the dragons' strike if one falls in it. */
+  /** The chapter `chapter` of animal `key`: phrases by the species' weights, the night's thumb on the resting one, from home and while the way home still fits, then the walk home and a stand at the home pose to the chapter's end. */
   _plan(key, chapter, rand) {
-    const phrases = this._planFree(key, chapter, rand)
-    if (!this.hunter) return phrases
-    const chapterS = this.score.chapterS
-    const start = chapter * chapterS + (keyHash(key) % chapterS)
-    const strike = this.hunter(key, start, start + chapterS)
-    if (strike === null) return phrases
-    if (!(strike >= start && strike < start + chapterS)) throw new Error(`Wildlife: a strike on ${key} at ${strike} is outside its chapter from ${start}`)
-    return this._cut(phrases, start, strike)
-  }
-
-  /** `phrases` from the chapter starting at world time `start`, cut at world time `strike`: whole up to it, the phrase it falls in ended where the body is at the tick before, and `dead` from there to the chapter's end. */
-  _cut(phrases, start, strike) {
-    const out = []
-    let t = 0
-    let pose = phrases[0].from
-    for (const ph of phrases) {
-      if (t + ph.dur <= strike - start + 1e-9) {
-        out.push(ph)
-        t += ph.dur
-        pose = ph.to
-        continue
-      }
-      const dur = strike - start - t
-      const to = poseIn(ph, tickAfter(strike) - 1 - tickAfter(start + t), { x: 0, z: 0, heading: 0 })
-      const steps = []
-      for (let left = dur, i = 0; left > 1e-9 && i < ph.steps.length; i++) {
-        steps.push([ph.steps[i][0], Math.min(ph.steps[i][1], left)])
-        left -= ph.steps[i][1]
-      }
-      out.push({ ...ph, dur, to, steps })
-      pose = to
-      break
-    }
-    const dur = this.score.chapterS - (strike - start)
-    out.push({ kind: 'dead', dur, from: pose, to: pose, aim: pose.heading, steps: [['dead', dur]] })
-    return out
-  }
-
-  /** The chapter `chapter` of animal `key` with no dragon in it: phrases by the species' weights, the night's thumb on the resting one, from home and while the way home still fits, then the walk home and a stand at the home pose to the chapter's end. */
-  _planFree(key, chapter, rand) {
     const c = this._whoOf(key)
     const chapterS = this.score.chapterS
     const start = chapter * chapterS + (keyHash(key) % chapterS)
@@ -1670,7 +1400,6 @@ export class Wildlife {
       // The boundary tick may fall an ulp short of the end: the next phrase is looked up at the end itself.
       this._enter(c, this._phraseAt(c, Math.max(now, c.phraseEnd)))
     }
-    if (c.act === 'dead') { this._posed(c, k - c.phraseTick0); return }
     if (this._maddens(c)) { this._golive(c, 'mad', null, null, now); return }
     const lure = this._lure(c)
     if (lure !== null) { this._golive(c, 'lure', lure, lure.by ?? null, now); return }
@@ -1759,13 +1488,13 @@ export class Wildlife {
     this._cardAt(c, c.cardMat.compose(_pos, _quat, _scl))
   }
 
-  /** The card on `mat` -- a carried kill's is the carrier's matrix, not the slot's place and heading -- with the slot's dissolve, taking a pool id if it has none. Nothing until the species' picture is baked. */
+  /** The card on `mat` with the slot's dissolve, taking a pool id if it has none. Nothing until the species' picture is baked. */
   _cardAt(c, mat) {
     const picture = c.sp.picture
     if (picture < 0) return
     const V = this.cardView
     if (c.card < 0) {
-      if (!this.cardIds.length) throw new Error(`Wildlife: all ${this.species.length * MAX + KILL_CARDS} card ids are out`)
+      if (!this.cardIds.length) throw new Error(`Wildlife: all ${this.species.length * MAX} card ids are out`)
       c.card = this.cardIds.pop()
       V.setLayerShiftAt(c.card, picture)
       this.carded.add(c)
@@ -1813,7 +1542,7 @@ export class Wildlife {
     this.head.y = hy
     this.head.z = hz
     if (Math.hypot(hx - this.walkedX, hz - this.walkedZ) > WALK_M) {
-      walkTiles(this.tiles, hx, hz, TILE, RADIUS, (tx, tz) => this._grow(tx, tz), (t) => this._leave(t))
+      walkTiles(this.tiles, hx, hz, TILE, RADIUS, (tx, tz) => this._roll(tx, tz), (t) => this._leave(t))
       this.walkedX = hx
       this.walkedZ = hz
     }
@@ -1836,7 +1565,6 @@ export class Wildlife {
     const want = tickOf(now)
     for (const t of this.tiles.values()) {
       for (const s of t.spawns) {
-        if (now < s.deadUntil) continue
         // Asleep, it is measured from home; awake, from wherever the score has walked it.
         const live = s.slot
         const dx = (live ? live.x : s.x) - hx
@@ -1868,11 +1596,6 @@ export class Wildlife {
           continue
         }
 
-        if (!live) {
-          // Struck this chapter: not woken, and not measured again until its chapter turns.
-          const at = this.score.at(s.key, now)
-          if (at.phrase.kind === 'dead') { s.deadUntil = at.start + at.phrase.dur; this.score.forget(s.key); continue }
-        }
         const c = live ?? this._wake(s, now)
         if (!c) continue
         c.lod = tier
@@ -1885,8 +1608,6 @@ export class Wildlife {
         if (want - c.rec.tick > CATCH_UP_TICKS) this._replace(c, now)
         this.replayed += stepTo(c.rec, now, (k) => this._step(c, k))
         if (c.rec.tick < want) this.behind++
-        // Struck: the body is the dragon's from here (kill), and its spawn sleeps until its chapter turns.
-        if (c.act === 'dead') { s.deadUntil = c.phraseEnd; this._sleep(s); continue }
         const wasX = c.x
         const wasZ = c.z
         this._pose(c)
@@ -1936,16 +1657,6 @@ export class Wildlife {
         puppet.group.matrix.copy(_mat)
         puppet.group.matrixWorldNeedsUpdate = true
       }
-    }
-
-    // The cards of dropped kills finishing their dissolve where they were let go.
-    for (let i = this.fadingCards.length - 1; i >= 0; i--) {
-      const f = this.fadingCards[i]
-      f.p = stepLodFade(f.p, dt)
-      if (f.p < 1) { setCardFadeAt(this.cardView, f.id, -(1 - f.p)); continue }
-      this._freeCard(f.id)
-      this.fadingCards[i] = this.fadingCards[this.fadingCards.length - 1]
-      this.fadingCards.pop()
     }
   }
 

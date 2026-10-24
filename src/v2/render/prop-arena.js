@@ -301,7 +301,7 @@ export class PropArena extends THREE.Group {
    * @param tiers, caps, material, name, opts   as PropMeshes, for the standalone
    *                      form; `opts.shared` is the shared form and the rest are
    *                      then ignored (see `over`).
-   * @param opts.cards    a PropMeshes (litter-cards.js) that draws the geometry
+   * @param opts.cards    a PropMeshes (shared-cards.js) that draws the geometry
    *                      ids from `cardBase` up, one id per mesh of that set, so
    *                      several layers' far cards are one draw call. The set is
    *                      built with `layerShift`: the instance's picture is
@@ -393,7 +393,7 @@ export class PropArena extends THREE.Group {
   }
 
   /**
-   * Draw none of this view's instances while `shown` is false, whichever mesh set holds them, and put back what was asked when it is true again. A group's `visible` cannot do this for a view over a set other layers share (the litter cards).
+   * Draw none of this view's instances while `shown` is false, whichever mesh set holds them, and put back what was asked when it is true again. A group's `visible` cannot do this for a view over a set other layers share (the shared cards).
    */
   setShown(shown) {
     if (!this._want) {

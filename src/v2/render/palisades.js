@@ -167,7 +167,7 @@ export function fixtureKit() {
 }
 
 export class Palisades {
-  /** `labyrinths` is the biome's Labyrinths, `field` the ground the posts stand on, `cards` the LitterCards that draw the posts' far band, `loot` the room's LabyrinthLoot (a looted labyrinth's torches are out and its chest open), `light` lighting.js's uniforms, whose labyrinth glow this keeps. */
+  /** `labyrinths` is the biome's Labyrinths, `field` the ground the posts stand on, `cards` the SharedCards that draw the posts' far band, `loot` the room's LabyrinthLoot (a looted labyrinth's torches are out and its chest open), `light` lighting.js's uniforms, whose labyrinth glow this keeps. */
   constructor(scene, { labyrinths, field, textures, patch, cards, loot, light }) {
     if (POST.radius !== POST_R) throw new Error(`Palisades: the post's radius ${POST.radius} is not the labyrinths' wall half width ${POST_R}`)
     if (POST.height !== POST_HEIGHT) throw new Error(`Palisades: the post's height ${POST.height} is not the labyrinths' ${POST_HEIGHT}`)
@@ -187,7 +187,7 @@ export class Palisades {
     this.material.side = THREE.FrontSide
     patch(this.material, 'v2-palisade')
     this.lods = [0, 1].map((lod) => Array.from({ length: VARIANTS }, (_, v) => buildPalisadePost({ lod, seed: v + 1 })))
-    this.litterCards = cards
+    this.sharedCards = cards
     const ext = impostorCardExtents(POST_CARD_FRAME)
     this.cardPicture = cards.addPicture({ kind: 'spun', cx: 0, cy: ext.height / 2 - ext.sink, hw: ext.width / 2, hh: ext.height / 2 })
     cards.claim('palisades', PALISADE_CARDS)
@@ -531,7 +531,7 @@ export class Palisades {
   /** Photograph a LOD0 post side-on into the post card, and the typical labyrinth into its card, and start drawing both. Once per room, after the atlas' images are in. */
   bakeCard(renderer) {
     const { pixels } = bakeImpostor(renderer, this.lods[0][0], this.textures, null, { ...POST_CARD_FRAME, vertexColors: true })
-    this.litterCards.setPixels(this.cardPicture, tonePostCard(pixels))
+    this.sharedCards.setPixels(this.cardPicture, tonePostCard(pixels))
     this.cardReady = true
     const model = typicalModel(this.labyrinths, this.lods[1], this.templates)
     const E = FAR_CARD.elevation, F = { reach: model.reach, height: TOWER.height, half: model.reach }
@@ -540,7 +540,7 @@ export class Palisades {
     const azimuth = Math.atan2(model.mouth[0], model.mouth[1]) + FAR_CARD.gate
     const far = bakeImpostorView(renderer, model.geometry, this.textures, { half: F.half, bottom: F.bottom, top: F.top, elevation: E, azimuth, size: TEX_SIZE, vertexColors: true })
     model.geometry.dispose()
-    this.litterCards.setPixels(this.farPicture, tonePostCard(far))
+    this.sharedCards.setPixels(this.farPicture, tonePostCard(far))
     this.farFrame = F
     this._eye.set(Infinity, 0, Infinity)
   }

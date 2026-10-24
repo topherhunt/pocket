@@ -1253,7 +1253,7 @@ function billboardGrowVertex({ from, to, scale, sink, top }) {
 const RIM_DARKEN = /* glsl */ `mix( 0.72, 1.0,
           smoothstep( -0.35, 0.15, dot( normal, normalize( vViewPosition ) ) ) )`
 
-// How far a tree card's normal turns from straight up toward the eye: 0 lights it as a top whichever way she looks, 1 as the litter cards' CARD_NORMAL (bright with the sun behind her, dark looking into it). One value for the single cards and the clumps, so the two tiers never disagree. Live: `v2treeFacing(k)`.
+// How far a tree card's normal turns from straight up toward the eye: 0 lights it as a top whichever way she looks, 1 as the shared cards' CARD_NORMAL (bright with the sun behind her, dark looking into it). One value for the single cards and the clumps, so the two tiers never disagree. Live: `v2treeFacing(k)`.
 export const cardFacing = { value: 0.25 }
 // The mesh tiers' albedo beside those cards: a crown of leaves catches a low sun its cards cannot, so the meshes are toned down to sit with the cards. Live: `v2treeMeshGain(g)`.
 export const treeMeshGain = { value: 0.9 }

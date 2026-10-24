@@ -121,13 +121,13 @@ Every member takes its height from the field itself, not from the anchor: the y 
 |---|---|---|
 | 0 | mesh at radial 16, 60-66 tris | to 2 x `distAt(span, LOD_DEG)` |
 | 1 | mesh at radial 6, 30-36 tris | to 8 x, the animals' last mesh rung |
-| 2 | the shared litter card: a spun quad, 2 tris | the card rung out to `propCull(span)` |
+| 2 | the shared card: a spun quad, 2 tris | the card rung out to `propCull(span)` |
 
 **The bands are view-arc rungs over the prop's own span, not metres or pixels.** A span is `max(height, spread)`; a rung swaps when the span subtends the same angle (`LOD_DEG`, `MUSHROOM_STEPS` = 2, 8, 16, hysteresis `LOD_HYSTERESIS`, as the animals do in `critters.js`), so a 8 cm cap and a cave mushroom a metre tall swap at the same apparent size. The two mesh tiers share the animals' four mesh rungs, so a mesh holds until the cap subtends `LOD_DEG / 8` (a 30 cm parasol: mesh to 3 m, coarse mesh to 12 m, card to 23 m), the deer's own rule. The far end is `propCull(span)`.
 
 There is no crossed-planes tier between the coarse mesh and the card, which is where a tree and a fern both have one: a mushroom's mesh holds out to where the whole prop is a few pixels, past the size at which a second plane's silhouette is legible.
 
-**The card is not a mushroom geometry.** The bank returns only per-variant extents (`cards`); the picture is a flat-albedo bake of the species, copied from its atlas layer into a slot of the pool in `render/litter-cards.js`, whose one InstancedMesh draws every far litter card (deadwood, bones, mushrooms). The card is lit by that pool's Lambert, and the old rule that kept the triangle's parallax error under §5's budget no longer applies.
+**The card is not a mushroom geometry.** The bank returns only per-variant extents (`cards`); the picture is a flat-albedo bake of the species, copied from its atlas layer into a slot of the pool in `render/shared-cards.js`, whose one InstancedMesh draws every far shared card (deadwood, bones, mushrooms). The card is lit by that pool's Lambert, and the old rule that kept the triangle's parallax error under §5's budget no longer applies.
 
 ### Pool sizing
 

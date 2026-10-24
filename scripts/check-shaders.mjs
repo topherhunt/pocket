@@ -29,7 +29,7 @@ import { createPlainTerrainMaterial, createTerrainMaterial } from '../src/terrai
 import { createBladeMaterial } from '../src/props/grass-blades.js'
 import { Fish } from '../src/v2/render/fish.js'
 import { GLINT, glint, hueVary } from '../src/v2/render/critters.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { createGenPropMaterial } from '../src/v2/render/gen-props.js'
 import { Grasshoppers } from '../src/v2/render/grasshoppers.js'
 import { Wreaths } from '../src/v2/render/wreaths.js'
@@ -937,10 +937,10 @@ for (const wind of [true, false]) for (const instancedFade of [false, true]) {
   if (!frag.includes('cross( hueK, diffuseColor.rgb )')) MISSING_MARKS.push(`${label} frag: the hue turn`)
 }
 
-// The shared card pool (litter-cards.js): every card kind in one program, a Lambert cutout over the picture array, patched as main.js patches it.
+// The shared card pool (shared-cards.js): every card kind in one program, a Lambert cutout over the picture array, patched as main.js patches it.
 {
-  const material = new LitterCards(8).material
-  new WorldLighting().patch(material, { mode: 'vertex', cacheKey: 'check-litter-card', liftAlbedo: { mix: 1, gain: 7, weight: 'vCardCanopy' } })
+  const material = new SharedCards(8).material
+  new WorldLighting().patch(material, { mode: 'vertex', cacheKey: 'check-shared-card', liftAlbedo: { mix: 1, gain: 7, weight: 'vCardCanopy' } })
   const lib = THREE.ShaderLib.lambert
   const shader = {
     uniforms: THREE.UniformsUtils.clone(lib.uniforms),
@@ -950,7 +950,7 @@ for (const wind of [true, false]) for (const instancedFade of [false, true]) {
   }
   material.onBeforeCompile(shader, { capabilities: { isWebGL2: true } })
   const defines = ['#define USE_INSTANCING', '#define USE_INSTANCING_COLOR', '#define USE_ALPHATEST', '#define DOUBLE_SIDED', '#define USE_FOG', '#define FOG_EXP2']
-  const label = 'litter card pool     '
+  const label = 'shared card pool     '
   const vert = finish(shader.vertexShader)
   const frag = finish(shader.fragmentShader)
   SHADERS.push([`${label}  vert`, 'vert', builtinPrologue('vert', defines), vert])

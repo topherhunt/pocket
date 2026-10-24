@@ -41,7 +41,7 @@ import { taken, TOLERANCE_M } from '../taken.js'
 //   cue below.
 //
 //   ONE ARENA PER RING. Two meshes -- LOD0 and LOD2 -- and the far card, which
-//   is an instance of the shared litter quad (litter-cards.js) and costs no
+//   is an instance of the shared litter quad (shared-cards.js) and costs no
 //   call of its own. An instance CHANGES TIER BY MOVING between them.
 //
 //   THE CARD VIEW IS EVERY FERN'S HOME. Its ids are the bed's ids: `tile.ids`,
@@ -438,7 +438,7 @@ export class Ferns {
     textureArray,
     { seed = 1, density = DENSITY, radius = DRAW_RADIUS, fullRadius = FULL_RADIUS, rocks = null, bounds = null, plants = [], nests = null, cards = null, undergrowth = null } = {}
   ) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Ferns: needs the LitterCards its far card is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Ferns: needs the SharedCards its far card is drawn by')
     if (undergrowth && typeof undergrowth.undergrowthAt !== 'function') throw new Error('Ferns: `undergrowth` lacks undergrowthAt')
     if (!field || typeof field.heightAndSlopeAt !== 'function' || typeof field.heightAt !== 'function') {
       throw new Error('Ferns: needs a V2Height with heightAt and heightAndSlopeAt')
@@ -588,7 +588,7 @@ export class Ferns {
     const box = card.geometry.boundingBox
     // Pitched toward an eye above it the way the tree cards are, so a fern bed seen from a ridge is fronds and not edges.
     this.cardPicture = cards.addPicture({ kind: 'spun', cx: 0, cy: (box.min.y + box.max.y) / 2, hw: (box.max.x - box.min.x) / 2, hh: (box.max.y - box.min.y) / 2, tilt: CARD_TILT })
-    this.litterCards = cards
+    this.sharedCards = cards
     this.cards = PropArena.over(cards.meshes, this.maxInstances, 'v2-ferns-card')
 
     // THE MESH RINGS, finest first, each with a pool sized to its OWN disc at
@@ -1628,8 +1628,8 @@ export class Ferns {
   /** Copy the atlas' photographed layer into this room's card pool; the pool is new every room, so this runs every room. */
   fillCards() {
     const t0 = performance.now()
-    const stride = this.litterCards.stride
-    this.litterCards.setPixels(this.cardPicture, this.textureArray.image.data.subarray(SHIP_CARD_LAYER * stride, (SHIP_CARD_LAYER + 1) * stride))
+    const stride = this.sharedCards.stride
+    this.sharedCards.setPixels(this.cardPicture, this.textureArray.image.data.subarray(SHIP_CARD_LAYER * stride, (SHIP_CARD_LAYER + 1) * stride))
     this.cardBakeMs = performance.now() - t0
   }
 

@@ -2,7 +2,7 @@ import THREE from './three-instance.js'
 import { buildTextureArray, loadImageLayers, LAYER, TEX_SIZE } from './textures.js'
 import { buildTreeBank, bakeTreeImpostors } from './props/tree-bank.js'
 import { bakeTreeClumps, treeClumpCards } from './props/tree-clump.js'
-import { LitterCards } from './v2/render/litter-cards.js'
+import { SharedCards } from './v2/render/shared-cards.js'
 import { PropArena } from './v2/render/prop-arena.js'
 import { createPropMaterial } from './material.js'
 import { mulberry32 } from './sim/mathx.js'
@@ -90,7 +90,7 @@ async function run() {
   const clumps = bakeTreeClumps(renderer, tex, bank).filter((c) => c.species === 'pine')
   tex.needsUpdate = true
 
-  const pool = new LitterCards(8192)
+  const pool = new SharedCards(8192)
   const pictures = clumps.map((c) => {
     const i = pool.addPicture({ kind: 'spun', cx: 0, cy: pineCardBox.cardHeight / 2, hw: pineCardBox.cardWidth / 2, hh: pineCardBox.cardHeight / 2, tilt: 0.5 })
     pool.setPixels(i, c.pixels)

@@ -22,7 +22,7 @@ import { CavernQuery } from '../src/v3/caverns.js'
 import { loadIslandField } from './lib/island-field.mjs'
 import { loadWildIsland } from './lib/wild-island.mjs'
 import { WildCreatures } from '../src/v2/render/wild-creatures.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
 
@@ -235,7 +235,7 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   const ratio = (c) => c.scale / levelScale(c.level)
   check(plain.creatures.length > 5 && plain.creatures.every((c) => c.corrupt === null && Math.abs(ratio(c) - 1) < 1e-12), 'a wild creature is 1% bigger per level over level 1 (level 1 is 1.0x)', `${plain.creatures.length} creatures, levels ${Math.min(...plain.creatures.map((c) => c.level))}-${Math.max(...plain.creatures.map((c) => c.level))}`)
   check(plain.creatures.some((c) => c.level > 1 && c.scale > 1), 'a creature above level 1 is drawn larger than 1.0x')
-  check(zoned.creatures.length > 5 && zoned.creatures.every((c) => c.corrupt === 'z' && ratio(c) >= 1.25 - 1e-9 && ratio(c) <= 2.0 + 1e-9), 'a corrupt creature is its level scale times 1.25 to 2.0', `${zoned.creatures.length} creatures`)
+  check(zoned.creatures.length > 5 && zoned.creatures.every((c) => c.corrupt === 'z' && Math.abs(ratio(c) - 1.25) < 1e-9), 'a corrupt creature is its level scale times 1.25', `${zoned.creatures.length} creatures`)
   check(zoned.creatures.every((c) => Math.abs(c.attackM - Math.min(4, Math.max(1.4, 1.4 + 0.35 * plain.bodies[c.key].sizeM * c.scale))) < 1e-9), 'a creature\'s reach follows its level-scaled size')
   check(Math.abs(levelScale(1) - 1) < 1e-12 && Math.abs(levelScale(50) - 1.49) < 1e-12 && Math.abs(levelScale(100) - 1.99) < 1e-12, 'the level scale is 1.0 at level 1, 1.49 at 50 and 1.99 at the cap of 100')
 }
@@ -286,7 +286,7 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   const dir = new URL('../public/creatures/roster/', import.meta.url)
   const buf = (f) => { const b = readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
   const rosterJson = JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8'))
-  const cards = new LitterCards(4096)
+  const cards = new SharedCards(4096)
   const wc = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 4, cards })
   const you = spots(1, 19, wild)[0]
   wc.world.warm({ ...you, yaw: 0 }, T(0))
@@ -301,7 +301,7 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
 
   // A creature past its mesh's reach is a card of the pool, once its species has a picture; until then it stays a mesh.
   const far = { ...you, x: you.x + 60 }
-  const wcFar = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 40, cards: new LitterCards(4096) })
+  const wcFar = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 40, cards: new SharedCards(4096) })
   wcFar.world.warm({ ...you, yaw: 0 }, T(0))
   for (let k = 0; k < 10; k++) wcFar.update({ ...you, yaw: 0 }, T(k * 0.1), 0.1)
   const before = wcFar.stats.cards

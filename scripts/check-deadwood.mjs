@@ -68,7 +68,7 @@ import {
 } from '../src/props/deadwood-bank.js'
 import { impostorCardExtents } from '../src/props/impostor.js'
 import { Deadwood, RUNGS, SNAG_HEIGHT, LOG_LENGTH, deadwoodBankFrom } from '../src/v2/render/deadwood.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { GEN_PROP_LODS, PROP_MESH_TIERS, PROP_STEPS, propCull, propReach } from '../src/v2/render/gen-props.js'
 import { LOD_DEG, LOD_HYSTERESIS, distAt, ladderTier } from '../src/v2/render/critters.js'
 import { readShippedLadder } from './lib/gen-prop-node.mjs'
@@ -952,7 +952,7 @@ const MOCK_LAYERS = {
       snowLineAt: () => 900,
       bands: { altLo: 0, altSpan: 100 },
     }
-    const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 7, bank: shippedBank(), cards: new LitterCards(4096) })
+    const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 7, bank: shippedBank(), cards: new SharedCards(4096) })
     dw.place(0, 0)
     if (dw.placed === 0) floating.push(`${g.name}: nothing placed at all`)
 
@@ -1044,7 +1044,7 @@ const MOCK_LAYERS = {
   const TILE = 25
   const PAD = 0.5
   const make = (opts) => new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS,
-    { seed: SEED, bank: shippedBank(), cards: new LitterCards(4096), ...opts })
+    { seed: SEED, bank: shippedBank(), cards: new SharedCards(4096), ...opts })
 
   // Every placed piece's plan footprint, read back off the batch's own arrays:
   // the core axis in plan (a stump has half 0) and the core radius at the
@@ -1219,7 +1219,7 @@ const MOCK_LAYERS = {
     snowLineAt: () => 900,
     bands: { altLo: 0, altSpan: 100 },
   }
-  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new LitterCards(4096) })
+  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new SharedCards(4096) })
   dw.place(0, 0)
 
   const m = new THREE.Matrix4()
@@ -1278,7 +1278,7 @@ const MOCK_LAYERS = {
 {
   console.log('\nits variants draw through one program')
   const dw = new Deadwood(new THREE.Scene(), { heightAt: () => 40, heightAndSlopeAt: () => ({ h: 40, tan: 0 }), snowLineAt: () => 900, bands: { altLo: 0, altSpan: 100 } },
-    MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new LitterCards(4096) })
+    MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new SharedCards(4096) })
   const meshKeys = new Set(dw.meshMaterials.map((m) => m.customProgramCacheKey()))
   check(meshKeys.size === 1 && dw.meshMaterials.length === 2, 'one program key across the mesh variants', [...meshKeys].join(', '))
 }
@@ -1297,7 +1297,7 @@ const MOCK_LAYERS = {
     snowLineAt: () => 900,
     bands: { altLo: 0, altSpan: 100 },
   }
-  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new LitterCards(4096) })
+  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new SharedCards(4096) })
   dw.place(0, 0)
 
   const m = new THREE.Matrix4()
@@ -1371,7 +1371,7 @@ const MOCK_LAYERS = {
     snowLineAt: () => 900,
     bands: { altLo: 0, altSpan: 100 },
   }
-  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new LitterCards(4096) })
+  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 11, bank: shippedBank(), cards: new SharedCards(4096) })
   dw.place(0, 0)
 
   const spans = new Float64Array(16)
@@ -1554,7 +1554,7 @@ const MOCK_LAYERS = {
     snowLineAt: () => 900,
     bands: { altLo: 0, altSpan: 100 },
   }
-  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 23, bank: shippedBank(), cards: new LitterCards(4096) })
+  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 23, bank: shippedBank(), cards: new SharedCards(4096) })
   dw.place(0, 0)
   // Her eye, over the mock field's ground: a walk at 1.6 over ground at 40 is
   // 38 m under it, and no piece is ever within its mesh band of that.
@@ -1674,7 +1674,7 @@ const MOCK_LAYERS = {
     snowLineAt: () => 900,
     bands: { altLo: 0, altSpan: 100 },
   }
-  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 23, bank: shippedBank(), cards: new LitterCards(4096) })
+  const dw = new Deadwood(new THREE.Scene(), field, MOCK_WATER, MOCK_LAYERS, { seed: 23, bank: shippedBank(), cards: new SharedCards(4096) })
   dw.place(0, 0)
   // Her eye over the mock field's ground, as above.
   const EYE = 41.6
@@ -1783,7 +1783,7 @@ const MOCK_LAYERS = {
   }
 
   const run = (water, layers) => {
-    const d = new Deadwood(new THREE.Scene(), field, water, layers, { seed: 21, bank: shippedBank(), cards: new LitterCards(4096), fullRadius: LAKE + 30 })
+    const d = new Deadwood(new THREE.Scene(), field, water, layers, { seed: 21, bank: shippedBank(), cards: new SharedCards(4096), fullRadius: LAKE + 30 })
     d.place(0, 0)
     return d
   }

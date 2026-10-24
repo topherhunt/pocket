@@ -8,7 +8,7 @@
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
-import { corruptScale, zoneLevel } from './clearing.js'
+import { CLEARING, zoneLevel } from './clearing.js'
 import { levelScale } from './stats.js'
 import { STARTLE_M, notices, packFor, senseM } from './encounter.js'
 
@@ -45,6 +45,9 @@ const hash = (...k) => {
 }
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
+/** How far a creature of `size` metres (roster sizeM times its level and corruption scale) wanders from its home. */
+export const leashOf = (size) => clamp(3 + 2.2 * Math.sqrt(size), 4, 12)
+
 /** `{ day, hour, seconds }` from a WorldClock reading. */
 export const timeOf = (clock) => {
   const day = Math.floor(clock.elapsed / 24)
@@ -78,6 +81,17 @@ export class WildWorld {
   get creatures() { return this.list }
 
   nearby(x, z, r) { return this.list.filter((c) => !c.dying && Math.hypot(c.x - x, c.z - z) <= r) }
+
+  /** Forget every creature, cell and removal, and the clock they were made against: the next update streams the roster afresh from the new time. */
+  reset() {
+    this.cells.clear()
+    this.list.length = 0
+    this.byId.clear()
+    this.gone.clear()
+    this.pins.clear()
+    this.day = null
+    this.hour = null
+  }
 
   /** Every settled creature as { id, species, tier, level, x, z, state }, sorted by id. */
   dump() {
@@ -217,13 +231,13 @@ export class WildWorld {
     const level = zone === null ? m.level : zoneLevel(m.baseLevel, zone.step)
     const tierIndex = TIER_ORDER.indexOf(m.tier)
     const seedKey = [this.seed, ...id.split(',').map(Number)]
-    const scale = levelScale(level) * (zone === null ? 1 : corruptScale(hash(...seedKey, 0x5c11)()))
+    const scale = levelScale(level) * (zone === null ? 1 : CLEARING.size)
     const size = body.sizeM * scale
     return {
       id, key, group, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: !g.active, rests: !g.active, home: { x: hx, z: hz }, seedKey,
-      leash: clamp(3 + 2.2 * Math.sqrt(size), 4, 12), restless: reaction === 'ignore' ? 0.35 : 0.7,
+      leash: leashOf(size), restless: reaction === 'ignore' ? 0.35 : 0.7,
       walkV: clamp(0.7 + 0.35 * Math.sqrt(size), 0.5, 1.6), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
       sense: senseM(reaction, tierIndex), attackM: clamp(1.4 + 0.35 * size, 1.4, 4),
       lift: PLAN_LIFT[body.plan] ?? 0, phase: hash(...seedKey, 0x7a1c)() * 100,

@@ -168,7 +168,7 @@ export const TOWNSFOLK = {
 
 export const CLIPS = ['idle', 'walk', 'sit-in', 'sit-idle', 'sit-out', 'wave', 'beckon', 'ride', 'ride-idle', 'gather', 'strike', ...TALKS]
 
-// Shared-pool ids for the people past their mesh (LitterCards.claim): more than the people alive within the card rung's reach.
+// Shared-pool ids for the people past their mesh (SharedCards.claim): more than the people alive within the card rung's reach.
 const CARD_IDS = 256
 const WHITE = new THREE.Color(1, 1, 1)
 const STEP_S = 2
@@ -1255,7 +1255,7 @@ export class Townsfolk {
    * @param opts.field     V2Height: heightAt, for the hearths
    * @param opts.bank      buildRockBank()'s answer, for the fire ring
    * @param opts.textures  the prop atlas
-   * @param opts.cards     the shared LitterCards the far striders are drawn by
+   * @param opts.cards     the shared SharedCards the far striders are drawn by
    * @param opts.patch     (material, cacheKey) => material, the lighting patch
    * @param opts.seed      the world's seed
    * @param opts.journeys  journeys.js Journeys over the roads, if any: the striders at the rails and the travellers
@@ -1327,7 +1327,7 @@ export class Townsfolk {
     // Its materials are the caller's to light, as these are.
     this.striders = journeys ? new Striders(scene, { walk, cards }) : null
     // The people past their mesh are cards of the shared pool; `pictures` is body (or body:named) -> its picture index, once photographed.
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Townsfolk: needs the LitterCards its far people are drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Townsfolk: needs the SharedCards its far people are drawn by')
     this.cards = cards
     this.rung = new CardRung(cards, 'townsfolk', CARD_IDS, 'v2-townsfolk-card')
     this.pictures = new Map()

@@ -6,7 +6,7 @@ import {
   propReach,
 } from './gen-props.js'
 import { LOD_DEG, LOD_HYSTERESIS, distAt, ladderTier } from './critters.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { PROP_FADE_SECONDS, dissolvesOn, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '../../material.js'
 import { PropArena } from './prop-arena.js'
 import { RimFade } from './rim.js'
@@ -48,7 +48,7 @@ import { smoothstep } from '../../sim/mathx.js'
 //    is culled at its own size's range through the rim's per-instance
 //    gone-distance (rim.js); the tile grid reaches as far as the biggest piece
 //    in the bank is drawn.
-//    The far card is the shared litter quad (litter-cards.js): a stump's is
+//    The far card is the shared litter quad (shared-cards.js): a stump's is
 //    spun to her; a log's turns only about the log's own length, because a log
 //    has a heading and a card spun about Y while the mesh pointed along its yaw
 //    made every swap read as the log turning.
@@ -316,7 +316,7 @@ const VARIANTS = [
   { name: 'stump', kind: 'snag', url: GEN_PROP_GLB.stump, longAxisZ: false },
   { name: 'log', kind: 'log', url: GEN_PROP_GLB.log, longAxisZ: true },
 ]
-// The far tier (litter-cards.js): a stump's quad spun to her, a log's turned about its own axis.
+// The far tier (shared-cards.js): a stump's quad spun to her, a log's turned about its own axis.
 const cardKind = (v) => (v.kind === 'log' ? 'axial' : 'spun')
 
 // The band of a standing piece's height the walker is measured over.
@@ -395,7 +395,7 @@ function logCore(geo, bounds) {
 /**
  * The bank from the two shipped ladders (gen-props.js's loadGenProp, keyed by
  * VARIANTS' names): mesh tiers pick-first, every tier's geometries in slot
- * order, a card picture per variant (`cards`, litter-cards.js's cardPicture), and per variant the metres `_seat` works in -- a
+ * order, a card picture per variant (`cards`, shared-cards.js's cardPicture), and per variant the metres `_seat` works in -- a
  * stump's radius is its widest half so its rim is sampled where the rim is,
  * a log's its core's so the slope burial is the belly's -- the radius the
  * walker meets it at (`solid`: a stump's trunk, see trunkRadius, a log's
@@ -461,7 +461,7 @@ export class Deadwood {
     { seed = 1, density = DENSITY, radius = null, fullRadius = null, bank = null, biome = null, bounds = null, cards = null } = {}
   ) {
     if (!cards || typeof cards.claim !== 'function') {
-      throw new Error('Deadwood: needs the LitterCards its far tier is drawn by')
+      throw new Error('Deadwood: needs the SharedCards its far tier is drawn by')
     }
     if (!bank || !Array.isArray(bank.tiers) || !Array.isArray(bank.variants)) {
       throw new Error('Deadwood: needs the bank from loadDeadwoodBank (or deadwoodBankFrom)')

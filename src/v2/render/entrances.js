@@ -2,7 +2,7 @@ import THREE from '../../three-instance.js'
 
 import { GEN_PROP_LODS, PROP_RUNGS, createGenPropMaterial, ladderTris, loadGenProp, propCull } from './gen-props.js'
 import { ladderTier } from './critters.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { keyHash } from '../../sim/score.js'
 import { PropArena } from './prop-arena.js'
@@ -32,7 +32,7 @@ import { WALK } from '../walk.js'
 // of stone shows inside the ring.
 //
 // Drawn on ENTRANCE_REACH_M's ladder: the shipped T0 and T2, then a FIXED card
-// of the arch and its hole seen from the front (litter-cards.js), set
+// of the arch and its hole seen from the front (shared-cards.js), set
 // CARD_OUT_M out of the face so it never fights the stone. An arch is on a
 // wall, and a card spun to her would stand out of it. A rung switch is a
 // plain swap -- a few dozen instances, none nearer than a boulder apart. A screen's stone is the rocks' own boulder on the rocks' own
@@ -201,11 +201,11 @@ export class Entrances {
    * @param opts.fixed  a room's own mouths in place of the rocks' hollows: `[{ key, x, z, nx, nz }]`, the face point and its outward normal, seated once.
    * @param opts.ground  LeafkinGround (cell, forget), which every screen is walked over; required unless `fixed`.
    * @param opts.trees  Trees (plant, unplant, plantShape, addStone, restone), booted with `plantRoom` SCREEN_POOL, for the screen's pines and to stand on its stones; required unless `fixed`.
-   * @param opts.cards  the LitterCards that draws the far rung; required.
+   * @param opts.cards  the SharedCards that draws the far rung; required.
    * @param opts.ferns  Ferns, optional: the screen's stones are stone to them as to the trees (addStone, restone).
    */
   constructor(scene, field, water, rocks, { seed = 1, radius = null, bank = null, fixed = null, ground = null, trees = null, ferns = null, cards = null } = {}) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Entrances: needs the LitterCards its far rung is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Entrances: needs the SharedCards its far rung is drawn by')
     if (!bank || !Array.isArray(bank.tiers)) throw new Error('Entrances: needs the bank from loadMouthBank (or mouthBankFrom)')
     if (!field || typeof field.heightAt !== 'function') throw new Error('Entrances: needs a V2Height with heightAt')
     if (!water || typeof water.isSubmerged !== 'function') throw new Error('Entrances: needs WaterSurfaces with isSubmerged')

@@ -398,7 +398,7 @@ export const LAYER = {
   // the rock cards, in the first of the run's free layers.
   IMPOSTOR_HEARTH: 80,
 
-  // 72..79 ARE FREE: the forest clump cards that stood here are pictures in the litter card pool now (props/tree-clump.js).
+  // 72..79 ARE FREE: the forest clump cards that stood here are pictures in the shared card pool now (props/tree-clump.js).
 
   // Crab sheet, same reasoning as the mushroom's: a crab's shape is geometry
   // (props/crab.js) and its texture is a mottled shell colour, cheap

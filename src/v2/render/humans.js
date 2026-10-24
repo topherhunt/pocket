@@ -53,7 +53,7 @@ const HUMAN_STEPS = [LOD_STEP, LOD_STEP ** (CARD_RUNGS - 1)]
 export const humanRung = (size, dist, prev) => ladderTier(distAt(size, LOD_DEG), HUMAN_STEPS, HUMAN_RUNGS, dist, prev)
 
 /**
- * The picture of `look` for the shared LitterCards: the front of a person standing in `idle`, wearing the look's colours, photographed once, added as a spun card (so it faces her), and its index returned. `asset` is a loaded people's mesh (loadPeopleMesh). The look rides in the bounds because the bake cache hashes geometry, pose and bounds, not the material's colours.
+ * The picture of `look` for the shared SharedCards: the front of a person standing in `idle`, wearing the look's colours, photographed once, added as a spun card (so it faces her), and its index returned. `asset` is a loaded people's mesh (loadPeopleMesh). The look rides in the bounds because the bake cache hashes geometry, pose and bounds, not the material's colours.
  */
 export function bakeHumanCard(renderer, cards, asset, look) {
   const box = new THREE.Box3().setFromBufferAttribute(asset.tiers[0].attributes.position)

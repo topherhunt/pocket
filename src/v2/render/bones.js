@@ -6,7 +6,7 @@ import {
   GEN_PROP_GLB, GEN_PROP_LODS, PROP_RUNGS, PROP_STEPS, createGenPropMaterial, loadGenProp, propCull, propMeshTiers,
 } from './gen-props.js'
 import { LOD_DEG, distAt, ladderTier } from './critters.js'
-import { cardPicture } from './litter-cards.js'
+import { cardPicture } from './shared-cards.js'
 import { PROP_FADE_SECONDS, dissolvesOn, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '../../material.js'
 import { PropArena } from './prop-arena.js'
 import { RimFade } from './rim.js'
@@ -24,7 +24,7 @@ import { shade } from '../terrain/chunk-mesh-v2.js'
 // one is past its own cull -- there is nothing to grade and nothing to budget.
 // The skull's card is spun to her; the skeleton's turns about its own axis,
 // since a lying thing has a heading and a spun card would show its broadside
-// from every side (litter-cards.js).
+// from every side (shared-cards.js).
 //
 // A SKELETON LIES DOWN AND IS METRES LONG, so it is seated the way the fallen
 // log is (deadwood.js's `_seat`): pitched along its own Z to the ground under
@@ -175,7 +175,7 @@ export class Bones {
    *                 draw is a bug, not a state.
    */
   constructor(scene, field, water, layers, { seed = 1, radius = null, bank = null, none = false, bounds = null, cards = null } = {}) {
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Bones: needs the LitterCards its far tier is drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Bones: needs the SharedCards its far tier is drawn by')
     if (!bank || !Array.isArray(bank.tiers) || !Array.isArray(bank.variants)) {
       throw new Error('Bones: needs the bank from loadBonesBank (or bonesBankFrom)')
     }
@@ -232,7 +232,7 @@ export class Bones {
       if (!(this.vLong[v] > 1e-3 && this.vLod[v] > 1e-3)) throw new Error(`Bones: variant ${v} has no extent to scale by`)
     }
 
-    // The far tier is the shared card quad (litter-cards.js), one id past the mesh tiers; it draws nothing until `bakeCards` photographs its picture.
+    // The far tier is the shared card quad (shared-cards.js), one id past the mesh tiers; it draws nothing until `bakeCards` photographs its picture.
     this.cards = cards
     this.cardTier = bank.tiers.length
     this.tierCount = this.cardTier + 1

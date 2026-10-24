@@ -7,7 +7,7 @@ import { AXIS_VIEWS, CARD_TIER, HEADING_CARD_VERTEX, SPUN_VIEWS, bakeCritterCard
 import { PropMeshes } from './prop-arena.js'
 
 // ---------------------------------------------------------------------------
-// THE LITTER CARDS. Every far card of the ground litter (stumps, logs, skeletons, skulls, mushrooms) is one instance of ONE unit quad in ONE InstancedMesh, so the whole band is a single draw call however many kinds there are. A layer's instance carries its picture index in `aLayerShift` (PropArena `cards`); the quad's extents come from a uniform row per picture and its picture from a layer of one 128 px array.
+// THE SHARED CARDS. Every far card of the ground litter (stumps, logs, skeletons, skulls, mushrooms) is one instance of ONE unit quad in ONE InstancedMesh, so the whole band is a single draw call however many kinds there are. A layer's instance carries its picture index in `aLayerShift` (PropArena `cards`); the quad's extents come from a uniform row per picture and its picture from a layer of one 128 px array.
 //
 // A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) or HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule).
 //
@@ -95,12 +95,12 @@ export function cardPicture(kind, bounds, core = { x: 0, y: 0 }) {
   return { kind, cx: 0, cy: (ext.y0 + ext.y1) / 2, hw: ext.hx, hh: (ext.y1 - ext.y0) / 2 }
 }
 
-export class LitterCards {
+export class SharedCards {
   /**
    * @param capacity  instances the one mesh can hold, drawn at once across every layer.
    */
   constructor(capacity) {
-    if (!(capacity > 0)) throw new Error(`LitterCards: need a positive capacity, got ${capacity}`)
+    if (!(capacity > 0)) throw new Error(`SharedCards: need a positive capacity, got ${capacity}`)
     this.capacity = capacity
     this.claimed = 0
     this.owners = []
@@ -125,9 +125,9 @@ export class LitterCards {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3))
     geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3))
     geo.setIndex([0, 1, 2, 0, 2, 3])
-    this.meshes = new PropMeshes([{ geometries: [geo] }], [capacity], this.material, 'v2-litter-cards', { layerShift: true })
+    this.meshes = new PropMeshes([{ geometries: [geo] }], [capacity], this.material, 'v2-shared-cards', { layerShift: true })
     this.group = new THREE.Group()
-    this.group.name = 'v2-litter-cards'
+    this.group.name = 'v2-shared-cards'
     for (const mesh of this.meshes.meshes) this.group.add(mesh)
     this.deviceLayers = null
     this.meshes.meshes[0].onBeforeRender = (renderer) => this._checkDevice(renderer)
@@ -138,12 +138,12 @@ export class LitterCards {
       const gl = renderer.getContext()
       this.deviceLayers = gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)
     }
-    if (this.room > this.deviceLayers) throw new Error(`LitterCards: ${this.pictures} pictures need ${this.room} layers; this device's array texture holds ${this.deviceLayers}`)
+    if (this.room > this.deviceLayers) throw new Error(`SharedCards: ${this.pictures} pictures need ${this.room} layers; this device's array texture holds ${this.deviceLayers}`)
   }
 
   /** Double the picture stack and its table, keeping what is in them. The textures keep their identity, so the material's uniforms still point at them; dispose drops the GPU storage, which the next upload reallocates at the new depth. */
   _grow() {
-    if (this.room >= MAX_PICTURES) throw new Error(`LitterCards: ${MAX_PICTURES} pictures is the table's size`)
+    if (this.room >= MAX_PICTURES) throw new Error(`SharedCards: ${MAX_PICTURES} pictures is the table's size`)
     const room = this.room * 2
     const pics = new Uint8Array(this.stride * room)
     pics.set(this.texture.image.data)
@@ -178,15 +178,15 @@ export class LitterCards {
 
   /** A new picture slot from `cardPicture`'s answer; returns its index, the value a layer writes with `setLayerShiftAt`. `tilt` pitches a spun card toward an eye above it by that fraction of her elevation (critters.js billboardVertex); `roll` and `turn` are the shares of the roll about its length and the turn about Y toward her an axial card takes (header). `canopy` lights a spun card as a tree card (header). */
   addPicture({ kind, cx, cy, hw, hh, tilt = 0, roll = 1, turn = 0, canopy = false }) {
-    if (!['spun', 'axial', 'fixed', 'heading'].includes(kind)) throw new Error(`LitterCards: a picture is 'spun', 'axial', 'fixed' or 'heading', not ${kind}`)
-    if (!(hw > 0) || !(hh > 0)) throw new Error(`LitterCards: need a positive half width and height, got ${hw} x ${hh}`)
-    if (!(tilt >= 0 && tilt <= 1)) throw new Error(`LitterCards: tilt must be in [0, 1], got ${tilt}`)
-    if (tilt && kind !== 'spun') throw new Error(`LitterCards: only a spun picture tilts, not ${kind}`)
-    if (!(roll >= 0 && roll <= 1)) throw new Error(`LitterCards: roll must be in [0, 1], got ${roll}`)
-    if (roll !== 1 && kind !== 'axial') throw new Error(`LitterCards: only an axial picture rolls, not ${kind}`)
-    if (!(turn >= 0 && turn <= 1)) throw new Error(`LitterCards: turn must be in [0, 1], got ${turn}`)
-    if (turn && kind !== 'axial') throw new Error(`LitterCards: only an axial picture turns, not ${kind}`)
-    if (canopy && kind !== 'spun') throw new Error(`LitterCards: only a spun picture is a canopy, not ${kind}`)
+    if (!['spun', 'axial', 'fixed', 'heading'].includes(kind)) throw new Error(`SharedCards: a picture is 'spun', 'axial', 'fixed' or 'heading', not ${kind}`)
+    if (!(hw > 0) || !(hh > 0)) throw new Error(`SharedCards: need a positive half width and height, got ${hw} x ${hh}`)
+    if (!(tilt >= 0 && tilt <= 1)) throw new Error(`SharedCards: tilt must be in [0, 1], got ${tilt}`)
+    if (tilt && kind !== 'spun') throw new Error(`SharedCards: only a spun picture tilts, not ${kind}`)
+    if (!(roll >= 0 && roll <= 1)) throw new Error(`SharedCards: roll must be in [0, 1], got ${roll}`)
+    if (roll !== 1 && kind !== 'axial') throw new Error(`SharedCards: only an axial picture rolls, not ${kind}`)
+    if (!(turn >= 0 && turn <= 1)) throw new Error(`SharedCards: turn must be in [0, 1], got ${turn}`)
+    if (turn && kind !== 'axial') throw new Error(`SharedCards: only an axial picture turns, not ${kind}`)
+    if (canopy && kind !== 'spun') throw new Error(`SharedCards: only a spun picture is a canopy, not ${kind}`)
     if (this.pictures === this.room) this._grow()
     const i = this.pictures++
     const t = this.table.image.data
@@ -217,7 +217,7 @@ export class LitterCards {
 
   /** Copy texels already top row first (another layer of the prop atlas) into picture `i`. */
   setPixels(i, data) {
-    if (data.length !== this.stride) throw new Error(`LitterCards: a picture is ${TEX_SIZE} px square, got ${data.length / 4} texels`)
+    if (data.length !== this.stride) throw new Error(`SharedCards: a picture is ${TEX_SIZE} px square, got ${data.length / 4} texels`)
     this.pixels(i).set(data)
     this.upload()
   }
@@ -225,7 +225,7 @@ export class LitterCards {
   /** Copy a critter bake (bottom row first, TEX_SIZE square) into picture `i`. */
   setCritterPixels(i, data) {
     const row = TEX_SIZE * 4
-    if (data.length !== this.stride) throw new Error(`LitterCards: a critter card is ${TEX_SIZE} px square, got ${data.length / 4} texels`)
+    if (data.length !== this.stride) throw new Error(`SharedCards: a critter card is ${TEX_SIZE} px square, got ${data.length / 4} texels`)
     const dst = this.pixels(i)
     for (let y = 0; y < TEX_SIZE; y++) dst.set(data.subarray(y * row, (y + 1) * row), (TEX_SIZE - 1 - y) * row)
     this.upload()
@@ -233,7 +233,7 @@ export class LitterCards {
 
   /** Photograph `geometry` (wearing `map`), or an Object3D already posed and wearing its own unlit material (bakeCritterCard), into picture `i`, as the `kind` of card it was added as. `views` (one view name, `bounds` taken as is) replaces the kind's own view: a person's spun card is its front. */
   bake(renderer, i, geometry, map, bounds, kind, views = null) {
-    if (views !== null && views.length !== 1) throw new Error('LitterCards.bake: a picture is one view')
+    if (views !== null && views.length !== 1) throw new Error('SharedCards.bake: a picture is one view')
     const texture = views !== null
       ? bakeCritterCard(renderer, geometry, map, bounds, views)
       : bakeCritterCard(renderer, geometry, map, kind === 'spun' || kind === 'heading' ? spunBounds(bounds) : bounds, kind === 'axial' ? AXIS_VIEWS : SPUN_VIEWS)
@@ -262,7 +262,7 @@ export class LitterCards {
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${facingNormal('( vCardCanopy > 0.5 ? uCardFacing : 1.0 )')}`)
       tierTintSplice(shader, CARD_TIER)
     }
-    material.customProgramCacheKey = () => 'litter-card'
+    material.customProgramCacheKey = () => 'shared-card'
     return material
   }
 

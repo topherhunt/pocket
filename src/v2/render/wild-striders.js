@@ -1067,19 +1067,6 @@ export class WildStriders {
     return null
   }
 
-  /** This client's striders a dragon may chase (dragons.js quarry), into `into`: `{ key, x, y, z }`, never her mount or one adrift. */
-  prey(into) {
-    for (const m of this.live.values()) if (m.by === null && m !== this.ridden && m.state !== 'swim') into.push({ key: m.key, x: m.pose.x, y: m.pose.y, z: m.pose.z })
-    return into
-  }
-
-  /** Strider `key`, one prey() listed, bolting from a dragon at (x, z): panic, aimed straight away from it. */
-  fright(key, x, z) {
-    const m = this.live.get(key)
-    if (!m || m.by !== null || m === this.ridden) throw new Error(`WildStriders.fright: ${key} is not a strider this client may send bolting`)
-    this._enter(m, 'panic', Math.atan2(z - m.pose.z, m.pose.x - x))
-  }
-
   /** The friendly strider whose back `hand` touches from the side, or null. */
   mountableAt(hand, head) {
     for (const m of this.live.values()) {

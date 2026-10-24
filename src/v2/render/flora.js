@@ -25,7 +25,7 @@ import { PLACEMENT, TREELINE, BIOME, forestKeepAt, forestScaleAt } from '../laye
 // layers/forest.js's: a candidate draws its biome class from the BiomeQuery's
 // soft weights, so borders intermix, then a species from that class's ramps.
 // A flora species has one mesh tier (FLORA_BAND) and its far card is always a
-// LitterCards picture: its single, or its clump in the clump band, so the
+// SharedCards picture: its single, or its clump in the clump band, so the
 // whole far flora field is the pool's one draw. Everything below is the old
 // world's forest and holds for the pine on the island as written.
 //
@@ -200,7 +200,7 @@ import { PLACEMENT, TREELINE, BIOME, forestKeepAt, forestScaleAt } from '../laye
 // through out to 150 m -- less the rim's 7.5% and the level quantisation,
 // which the gate measures at 0.86-0.98 of full -- and thins as 3/d beyond.
 // Not one instance is added: a clump is a single card's slot wearing a
-// bigger picture, and it lives in the shared LitterCards pool (a claim of
+// bigger picture, and it lives in the shared SharedCards pool (a claim of
 // maxInstances * clumpMax; the world holds ~4k clumps at once, so the pool
 // is sized 12,288 in main.js), where it keeps no snow whitening and no wind.
 //
@@ -682,7 +682,7 @@ const FLORA_BAND = 16
 // The widest trunk radius any tree may stand at: sticks.js pads its trunk search by it.
 export const TRUNK_MAX_M = 2
 
-// LitterCards slots the island's flora claims beyond main.js's own: every flora tree out of its mesh
+// SharedCards slots the island's flora claims beyond main.js's own: every flora tree out of its mesh
 // band is a pool card. The constructor throws if its claim outgrows this.
 export const FLORA_POOL_CARDS = 49152
 
@@ -779,7 +779,7 @@ export class Flora {
    *                      the forest crowds the verge (ROAD).
    * @param opts.plants   Trees standing at construction: `{ x, z, scale, sink? }`, `sink` metres in place of the SINK_M roll.
    * @param opts.plantRoom How many trees `plant` may stand at once.
-   * @param opts.cards    The shared LitterCards: the clump tier is its instances, one picture per species and variant, so no mesh of the arena draws them.
+   * @param opts.cards    The shared SharedCards: the clump tier is its instances, one picture per species and variant, so no mesh of the arena draws them.
    * @param opts.flora    The island: `{ bank, biomes, coast }`, loadFloraBank()'s species, the BiomeQuery and the CoastDistance. Plants it by ISLAND; without it the law is layers/forest.js's.
    */
   constructor(
@@ -812,7 +812,7 @@ export class Flora {
       falloff = ISLAND.falloff
       density = Math.max(...Object.values(ISLAND.classes).map((c) => c.plants.reduce((s, p) => s + plantPeak(p.d) * reachGain(p.reach, fullRadius, falloff), 0)))
     }
-    if (!cards || typeof cards.claim !== 'function') throw new Error('Flora: needs the LitterCards its clump cards are drawn by')
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Flora: needs the SharedCards its clump cards are drawn by')
     if (!field || typeof field.scatterAt !== 'function') {
       throw new Error('Flora: needs a V2Height with scatterAt')
     }
@@ -941,7 +941,7 @@ export class Flora {
       // The ragged edge and the holed mat ride on the near tier alone
       // (tree-bank.js), so nothing past 8 m is touched by either.
       hemFray: HEM_FRAY,
-      // The single cards light as the clump pictures do (litter-cards.js CANOPY).
+      // The single cards light as the clump pictures do (shared-cards.js CANOPY).
       billboardFacing: cardFacing,
       meshGain: treeMeshGain,
     })
@@ -976,7 +976,7 @@ export class Flora {
     // The clump tier is the card pool's one quad: every species' geometry id is the pool's first, and the picture is the instance's layer shift (`_shiftFor`).
     this.tierIds.push(new Array(this.variantCount).fill(cardBase))
     this.tierTris.push(new Array(this.variantCount).fill(cards.cardTris))
-    this.litterCards = cards
+    this.sharedCards = cards
     // At most clumpMax of any tile's trees wear the clump card, and a fade's ghost may wear one too.
     // On the island every flora tree out of its mesh band is a pool card.
     const claim = this.flora.length ? this.maxInstances + FADE_MAX_INFLIGHT : Math.ceil(this.maxInstances * this.clumpMax) + FADE_MAX_INFLIGHT
@@ -3055,15 +3055,15 @@ export class Flora {
     this.bank.variants.forEach((v, vi) => {
       const mine = clumps.filter((k) => k.species === v.species)
       if (mine.length !== CLUMP_VARIANTS) throw new Error(`Flora.fillCards: ${v.species} has ${mine.length} clump pictures, not ${CLUMP_VARIANTS}`)
-      for (const c of mine) this.litterCards.setPixels(this.clumpPicture[vi][c.variant], c.pixels)
+      for (const c of mine) this.sharedCards.setPixels(this.clumpPicture[vi][c.variant], c.pixels)
     })
     if (this.flora.length && !flora) throw new Error('Flora.fillCards: the island needs photographFlora\'s pictures')
     this.flora.forEach((s, i) => {
       const single = flora.singles.find((c) => c.id === s.id)
       const clump = flora.clumps.find((c) => c.id === this.floraClumps[i].id)
       if (!single || !clump) throw new Error(`Flora.fillCards: no ${single ? 'clump' : 'card'} picture of ${s.id}`)
-      this.litterCards.setPixels(this.floraPicture[i][0], single.pixels)
-      this.litterCards.setPixels(this.floraPicture[i][1], clump.pixels)
+      this.sharedCards.setPixels(this.floraPicture[i][0], single.pixels)
+      this.sharedCards.setPixels(this.floraPicture[i][1], clump.pixels)
     })
   }
 

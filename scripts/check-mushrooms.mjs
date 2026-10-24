@@ -54,7 +54,7 @@
 // there are a different family -- nothing about one mushroom is wrong, and the
 // ladder around it is:
 //
-//   THE CARD IS A PICTURE, NOT A GEOMETRY. The far tier is the shared litter card (render/litter-cards.js), spun in its own shader; the bank hands back only per-variant extents, built at each variant's measured height. Section 12 gates them.
+//   THE CARD IS A PICTURE, NOT A GEOMETRY. The far tier is the shared card (render/shared-cards.js), spun in its own shader; the bank hands back only per-variant extents, built at each variant's measured height. Section 12 gates them.
 
 import * as THREE from 'three'
 import { MUSHROOM_DEFAULTS, buildMushroom, mushroomTriangles } from '../src/props/mushroom.js'
@@ -72,7 +72,7 @@ import { PROP_STEPS, propCull } from '../src/v2/render/gen-props.js'
 import { LAYER, LAYER_COUNT, buildTextureArray } from '../src/textures.js'
 import { MUSHROOM_STEPS, Mushrooms, tintFor } from '../src/v2/render/mushrooms.js'
 import { LOD_DEG, distAt } from '../src/v2/render/critters.js'
-import { LitterCards } from '../src/v2/render/litter-cards.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { taken, TOLERANCE_M } from '../src/v2/taken.js'
 import { readFileSync } from 'node:fs'
 
@@ -1270,9 +1270,9 @@ const DISTINCT = []
 }
 
 // ---------------------------------------------------------------------------
-// 12. One photograph per species, shown by the shared litter card.
+// 12. One photograph per species, shown by the shared card.
 //
-// Five atlas layers hold the bake (the atlas is also the bake's texture source); the far card is a picture in render/litter-cards.js, so a variant carries only extents. Every card is spun, stands on y = 0, and is centred over its origin.
+// Five atlas layers hold the bake (the atlas is also the bake's texture source); the far card is a picture in render/shared-cards.js, so a variant carries only extents. Every card is spun, stands on y = 0, and is centred over its origin.
 // ---------------------------------------------------------------------------
 
 console.log('\nimpostor layers and cards')
@@ -1291,7 +1291,7 @@ console.log('\nimpostor layers and cards')
   check(bad.length === 0, 'every variant\'s card is a spun picture standing on y = 0',
     bad.length === 0 ? `${BANK.cards.length} cards, widths ${BANK.cards.map((c) => (2 * c.hw).toFixed(2)).join(' ')} m` : bad.map(({ i }) => VARIANTS[i].species).join(', '))
 
-  const pool = new LitterCards(4096)
+  const pool = new SharedCards(4096)
   const pictures = BANK.cards.map((c) => pool.addPicture(c))
   check(pool.cardTris === 2 && new Set(pictures).size === pictures.length,
     'and each takes its own picture slot in the pool, a quad of two triangles', `${pictures.join(' ')}`)
@@ -1378,7 +1378,7 @@ console.log('\ndistance bands')
     },
   }
   const grow = () => {
-    const m = new Mushrooms(new THREE.Scene(), field, water, layers, textures, [grove], { seed: 7, cards: new LitterCards(4096) })
+    const m = new Mushrooms(new THREE.Scene(), field, water, layers, textures, [grove], { seed: 7, cards: new SharedCards(4096) })
     m.place(0, 0)
     // One sweep turns the fresh placements solid; until then the rim hides them from a hand.
     m.update(0, GROUND + 1.6, 0)
@@ -1478,7 +1478,7 @@ console.log('\ndistance bands')
   room2.fillCards()
   const blank = room2.cardPicture.filter((i) => room2.cards.pixels(i)[0] !== 200)
   check(blank.length === 0, 'fillCards copies the photographed atlas layers into a fresh pool\'s pictures', `${blank.length} blank of ${room2.cardPicture.length}`)
-  const tight = new LitterCards(1)
+  const tight = new SharedCards(1)
   tight.claim('a', 1)
   let overflowed = null
   try { tight.claim('b', 5) } catch (err) { overflowed = err }

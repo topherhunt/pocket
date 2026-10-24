@@ -3,7 +3,7 @@
 // every creature of one look and tier is ONE InstancedMesh draw, skinned in
 // the vertex shader from a per-instance (row, row, blend). No mixer, no bone
 // texture upload, no per-animal draw. Given up against Puppet: foot IK, clip
-// crossfades, and the solvers (dragon tail lag, wild strider head turn), which
+// crossfades, and the solvers (wild strider head turn), which
 // `solverStub` stands in for. design/27-creature-pipeline.md §Baked
 // puppets has the layout and the swap.
 // ---------------------------------------------------------------------------

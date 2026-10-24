@@ -23,7 +23,7 @@ import { CARD_EXPOSURE } from './tree-bank.js'
 // rather than mostly the sky between trees, which is what makes its fill worth
 // paying. `bakeTreeClumps` photographs CLUMP_VARIANTS such clumps per planted
 // species, framed to the SAME extents, and returns the pixels: the pictures
-// live in the shared litter card pool (litter-cards.js), where the instance
+// live in the shared card pool (shared-cards.js), where the instance
 // picks its variant with its picture index. The lift makes the card's bottom
 // edge ragged instead of a ruler line, which hides the card standing on
 // ground that rises or falls across its footprint.
@@ -132,7 +132,7 @@ export function treeClumpCards(bank) {
  * bark and leaf from `texArray` but writes nothing into it. Returns one
  * record per photograph, species-major:
  * `{ species, variant, seed, pixels, width, height, coverage, meanLuma, trees }`,
- * `pixels` top row first as LitterCards.setPixels takes them.
+ * `pixels` top row first as SharedCards.setPixels takes them.
  */
 export function bakeTreeClumps(renderer, texArray, bank, { count = CLUMP_TREES } = {}) {
   const out = []

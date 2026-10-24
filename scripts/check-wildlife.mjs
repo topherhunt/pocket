@@ -34,7 +34,7 @@
 import * as THREE from 'three'
 import fs from 'node:fs'
 import {
-  Wildlife, SPECIES, CLIPS, ONE_SHOT, PLANTED, GRIP, LAIN, TILE, RADIUS, DENSITY, MAX, NIGHT_REST, PUPPETS, MAX_SLOPE, SNOW_MARGIN, TETHER_M, TURN_RATE, CARD_BODY_M, PROBE_EVERY, CARD_EVERY,
+  Wildlife, SPECIES, CLIPS, ONE_SHOT, PLANTED, TILE, RADIUS, DENSITY, MAX, NIGHT_REST, PUPPETS, MAX_SLOPE, SNOW_MARGIN, TETHER_M, TURN_RATE, CARD_BODY_M, PROBE_EVERY, CARD_EVERY,
   LURE_M, LURE_FORGET_M, RESUME_M, FACE_M, SAMPLE_M, ANCHOR_S, ANCHOR_STALE_S, FLEE_M, STARTLE_S, FLEE_CLEAR_M, FLEE_S, FEAR,
 } from '../src/v2/render/wildlife.js'
 import { CARD_RUNGS, CRITTER_GLB, CULL_KEEP, LOD_DEG, LOD_HYSTERESIS, LOD_RUNGS, LOD_STEP, critterTier, cullRange, forgetRange, lodReach, meshCardRung, RUNG_CARD, RUNG_NONE, setTierTint } from '../src/v2/render/critters.js'
@@ -44,7 +44,7 @@ import { CREATURES, shipTexPx } from '../tools/creatures/creature-roster.mjs'
 import { readAccessor, readGlb } from '../tools/creatures/apply-rig-edit.mjs'
 import { webpSize } from '../tools/tripo-pack.mjs'
 import { setPuppetMode } from '../src/v2/render/baked-puppet.js'
-import { LitterCards, cardPicture } from '../src/v2/render/litter-cards.js'
+import { SharedCards, cardPicture } from '../src/v2/render/shared-cards.js'
 import { PROP_FADE_SECONDS, getPropClock } from '../src/material.js'
 
 // These gates read the skinned Puppet's own parts (its bones, its IK, its tier meshes); check-baked-puppet.mjs covers the baked body.
@@ -225,8 +225,8 @@ const scene = new THREE.Scene()
 // `eat` is hands.js eatLure: whether her carrot was hers to give.
 // Each species gets a stand-in pool picture, as bakeCards() would, so its cards are drawn without a renderer.
 const make = (seed, world = { walk, water, height }, dayness = null, eat = () => true) => {
-  const w = new Wildlife(scene, world.height ?? fieldOf(world.walk), world.water, { seed, walk: world.walk, dayness, eat, assets: assets(), cards: new LitterCards(4096) })
-  for (const sp of w.species) sp.picture = w.litterCards.addPicture(cardPicture('heading', { halfX: sp.asset.span / 2, halfZ: sp.asset.width / 2, height: sp.asset.height }))
+  const w = new Wildlife(scene, world.height ?? fieldOf(world.walk), world.water, { seed, walk: world.walk, dayness, eat, assets: assets(), cards: new SharedCards(4096) })
+  for (const sp of w.species) sp.picture = w.sharedCards.addPicture(cardPicture('heading', { halfX: sp.asset.span / 2, halfZ: sp.asset.width / 2, height: sp.asset.height }))
   return w
 }
 // The animals of `sp` drawn as a pool card this frame; one not redrawn keeps its id until the next update() sweeps it.
@@ -245,8 +245,8 @@ check(w.loaded && w.species.length === 3 && w.species.map((s) => s.key).join(','
 check(w.species.every((sp) => sp.puppets.length === PUPPETS && sp.freePuppets.length === PUPPETS && sp.slots.length === MAX && sp.free.length === MAX), `${PUPPETS} puppets and ${MAX} slots a species, all free`)
 check(w.materials.length === 3 * (PUPPETS * 2 + 1), 'ONE settled material a species and a dissolving pair a puppet, all offered to the lighting')
 check(w.species.every((sp) => sp.materials.every((m) => m.plain.customProgramCacheKey() === `wildlife-${sp.key}` && m.in.customProgramCacheKey() === `wildlife-${sp.key}-fade` && m.out.customProgramCacheKey() === `wildlife-${sp.key}-fade`)) && new Set(w.materials.map((m) => m.customProgramCacheKey())).size === 6, 'two programs a species and not one a puppet: a settled one with no discard in it at all, and the dissolve both halves of a fade share')
-check(new Set(w.species.map((sp) => sp.picture)).size === 3 && w.species.every((sp) => sp.picture >= 0) && w.litterCards.owners.includes(`wildlife:${3 * MAX + 8}`), 'the cards are pictures in the shared litter-card pool, one a species, and the layer has claimed its ids there')
-check(w.batch.children.length === 0 && w.carded.size === 0 && w.cardIds.length === 3 * MAX + 8, 'the batch holds only the puppets it lends out, none yet, and no pool card is taken until an animal is drawn as one')
+check(new Set(w.species.map((sp) => sp.picture)).size === 3 && w.species.every((sp) => sp.picture >= 0) && w.sharedCards.owners.includes(`wildlife:${3 * MAX}`), 'the cards are pictures in the shared card pool, one a species, and the layer has claimed its ids there')
+check(w.batch.children.length === 0 && w.carded.size === 0 && w.cardIds.length === 3 * MAX, 'the batch holds only the puppets it lends out, none yet, and no pool card is taken until an animal is drawn as one')
 check(w.species.every((sp) => sp.puppets.every((p) => p.skeleton !== sp.asset.skeleton && p.skeleton.bones.length === STAND_IN_BONES && p.meshes.length === LOD_RUNGS && p.meshes.every((m) => m.skeleton === p.skeleton && !m.visible) && !p.group.matrixAutoUpdate && p.actions.size === CLIPS.length)), 'each puppet has its own copy of the skeleton, every shared tier bound to it, none shown, and an action per clip')
 check(w.species.every((sp) => sp.puppets.every((p) => [...p.actions].every(([name, a]) => (ONE_SHOT.has(name) ? a.loop === THREE.LoopOnce && a.clampWhenFinished : a.loop === THREE.LoopRepeat)))), `${[...ONE_SHOT].join(', ')} play once and hold, the rest cycle`)
 {
@@ -1526,262 +1526,6 @@ const differ = (p, q) => {
   check(drawn.length > 0, 'animals are drawn again around her')
   w.place(0, 0)
   check(!w.fading.length && w.species.every((sp) => sp.freePuppets.length === PUPPETS) && drawn.every((a) => !a.puppet), 'a place() takes every puppet back at once, fading ones included -- the ground they stood on has moved')
-}
-// --- the dragon's verbs: roster, spawnAt, poseAt, kill, carry, drop ----------------
-//
-// A killed stag is a slot with no spawn, off every tile and every list, drawn
-// only where its carrier puts it: hanging by the back from the talons, or
-// rolled onto its flank on the nest floor. Its spawn sleeps to its chapter's turn.
-{
-  const k = make(7)
-  k.place(0, 0)
-  const dt = 1 / 60
-  const c = beside(k, 'stag')
-  const t0 = timeOf(k)
-  const stags = scatter(k).filter((s) => s.sp.key === 'stag')
-  const resident = k.tiles.size
-  const near = k.roster(c.spawn.x, c.spawn.z, 60)
-  const expect = stags.filter((s) => Math.hypot(s.x - c.spawn.x, s.z - c.spawn.z) <= 60).map((s) => s.key).sort()
-  check(near.length >= 2 && near.map((r) => r.key).join() === expect.join() && near.every((r) => { const s = stags.find((o) => o.key === r.key); return r.x === s.x && r.z === s.z }), 'roster() lists every stag spawn within range, in key order, each at its spawn point', `${near.length} of ${stags.length} resident stags within 60 m`)
-  const one = k.roster(c.spawn.x, c.spawn.z, 0.01)
-  check(one.length === 1 && one[0].key === c.key, 'asked from on top of one, that one alone')
-  const wide = k.roster(RADIUS + 300, 0, 100)
-  check(wide.length > 0 && wide.every((r) => r.key.startsWith('st:') && !stags.some((s) => s.key === r.key)) && k.tiles.size === resident && k.rolled.size > 0, 'asked past the resident tiles it rolls those without making them resident, from a bounded cache, and lists only stags', `${wide.length} stags over ${k.rolled.size} rolled tiles`)
-  const far = wide[0]
-  check(k.spawnAt(c.key).x === c.spawn.x && k.spawnAt(c.key).z === c.spawn.z && k.spawnAt(far.key).x === far.x, 'spawnAt() is the spawn point, resident or rolled')
-  let threw = ''
-  try { k.spawnAt('st:0,0:99') } catch (e) { threw = e.message }
-  check(threw.includes('no animal keyed'), 'and a key no tile rolled throws', threw)
-
-  // poseAt: the free plan, closed form, is where the stepped body is.
-  for (let f = 0; f < 90; f++) step(k, c.spawn.x, c.spawn.y + 1.6, c.spawn.z, dt)
-  const at = k.poseAt(c.key, timeOf(k))
-  check(Math.abs(at.x - c.sx) < 1e-9 && Math.abs(at.z - c.sz) < 1e-9 && Math.abs(at.heading - c.sh) < 1e-9 && at.y === height.heightAt(at.x, at.z), 'poseAt() at the clock is the tick pose the stepped body holds, on the height field', `${Math.hypot(at.x - c.sx, at.z - c.sz).toExponential(1)} m off`)
-  const farPose = k.poseAt(far.key, 12345.6)
-  check(Math.hypot(farPose.x - far.x, farPose.z - far.z) <= TETHER_M + 1e-6 && k.tiles.size === resident && !alive(k).some((a) => a.key === far.key), 'a stag on no resident tile has a pose too, inside its tether, without waking or a tile', `${Math.hypot(farPose.x - far.x, farPose.z - far.z).toFixed(1)} m from home`)
-
-  // kill: the live slot where the stag is awake.
-  threw = ''
-  try { k.kill('st:0,0:99', timeOf(k)) } catch (e) { threw = e.message }
-  check(threw.includes('no animal keyed'), 'killing a key no tile rolled throws', threw)
-  const spawn = c.spawn
-  const { height: bodyH, width } = c.sp.asset
-  const before = k.bodies([]).length
-  const tk = timeOf(k)
-  const got = k.kill(c.key, tk)
-  check(got === c && c.spawn === null && spawn.slot === null && c.act === 'dead', 'kill() hands back the live slot, off its spawn, and the spawn has no slot')
-  check(spawn.deadUntil === chapterOf(tk, c.key, CHAPTER_S).start + CHAPTER_S && !k.score.cache.has(c.key), 'struck off its plan, the spawn sleeps to its chapter\'s end and its plan is forgotten', `${(spawn.deadUntil - tk).toFixed(1)} s`)
-  check(c.clip === 'dead' && c.dur === c.sp.durations.dead && Number.isNaN(c.stepStart) && c.queue.length === 0 && c.speed === 0, 'the slot is on the dead clip from its start, held its whole length, nothing queued behind it', `${c.dur.toFixed(2)} s`)
-  check(!k.bodies([]).includes(c) && k.bodies([]).length === before - 1, 'and it is off the list the ear reads')
-  check(!k.species[0].free.includes(c), 'but not back in the pool: it is cargo now')
-  for (let f = 0; f < 120; f++) step(k, spawn.x, spawn.y + 1.6, spawn.z, dt)
-  check(spawn.slot === null && !alive(k).some((a) => a.spawn === spawn) && k.roster(spawn.x, spawn.z, 0.01).length === 1, 'two seconds of her standing on the dead spawn wake no second stag there, though the roster still names it -- the dragons plan over spawns, not bodies')
-  jump(k, spawn.deadUntil + 0.05)
-  step(k, spawn.x, spawn.y + 1.6, spawn.z, 0)
-  check(spawn.slot !== null && spawn.slot !== c && k.score.at(spawn.key, timeOf(k)).phrases[0].from === spawn.home, 'its chapter turned, a stag wakes there again on a new slot, planned from home')
-  k._sleep(spawn)
-
-  // kill: a stag asleep past its cull is dressed from its spawn.
-  const asleep = stags.find((s) => s.slot === null && s !== spawn && s.deadUntil <= timeOf(k))
-  const t4 = timeOf(k)
-  const c4 = k.kill(asleep.key, t4)
-  check(c4 !== null && c4.spawn === null && c4.key === asleep.key && c4.act === 'dead' && c4.clip === 'dead' && c4.k === asleep.size / asleep.sp.asset.span && c4.lodSize === asleep.lodSize, 'a stag asleep on its spawn is killed too: a pool slot dressed from the spawn, limp')
-  check(asleep.deadUntil === chapterOf(t4, asleep.key, CHAPTER_S).start + CHAPTER_S && !k.species[0].free.includes(c4) && !k.bodies([]).includes(c4), 'its spawn asleep to the chapter\'s end, the slot cargo and off the ear\'s list')
-  k.drop(c4, false)
-  check(k.species[0].free.includes(c4), 'dropped, the slot is back in the pool')
-
-  // Hanging: a yawed, scaled carrier matrix, the body's own frame under it.
-  const M = new THREE.Matrix4().compose(new THREE.Vector3(12, 30, -7), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.8), new THREE.Vector3(c.k, c.k, c.k))
-  k.carry(c, M, 10, dt)
-  const p = c.puppet
-  check(p !== null && c.lod < RUNG_CARD && c.x === 12 && c.y === 30 && c.z === -7 && p.to === c.lod, 'carried ten metres off, the kill takes a puppet on a mesh rung and the slot sits at the matrix', p && `tier ${p.to}`)
-  const gripLocal = new THREE.Vector3(0, GRIP * bodyH, 0).applyMatrix4(p.group.matrix)
-  check(gripLocal.distanceTo(new THREE.Vector3(12, 30, -7)) < 1e-9, `hanging, the point ${GRIP} of its height up its body -- the back the talons hold -- is exactly at the matrix, and the rest sags below`, `grip lands ${gripLocal.distanceTo(new THREE.Vector3(12, 30, -7)).toExponential(1)} m off`)
-  const upHung = new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrix)
-  check(Math.abs(upHung.y - 1) < 1e-9, 'its up is the world up: it hangs, it does not roll')
-  check(p.actions.get('dead').isRunning() && p.ik !== null && p.ik.wTo === 0 && p.group.matrix.elements[0] !== 1, 'the puppet plays the dead clip with its feet unplanted -- there is no ground to plant on -- and wears the matrix\'s yaw and scale', `weight to ${p.ik?.wTo}`)
-  const feetFrames = Math.ceil(c.dur * 60) + 5
-  for (let f = 0; f < feetFrames; f++) k.carry(c, M, 10, dt)
-  const a = p.actions.get('dead')
-  check(a.paused && a.time >= c.dur - 1e-6, 'past its length the slump holds its last frame', `time ${a.time.toFixed(3)} of ${c.dur.toFixed(3)}`)
-
-  // Lain: the same matrix on the nest floor, the body on its flank.
-  k.carry(c, M, 10, dt, true)
-  const upLain = new THREE.Vector3(0, 1, 0).transformDirection(p.group.matrix)
-  check(Math.abs(upLain.y) < 1e-9, 'lain, the body\'s up is horizontal: it is on its side', `up.y ${upLain.y.toExponential(1)}`)
-  const flank = [new THREE.Vector3(0.3, 0.5 * bodyH, LAIN * width), new THREE.Vector3(-0.3, 0.1 * bodyH, LAIN * width)].map((v) => v.applyMatrix4(p.group.matrix))
-  check(flank.every((f) => Math.abs(f.y - 30) < 1e-9), `and the flank ${LAIN} of its width out is on the matrix's floor along the whole body`, flank.map((f) => (f.y - 30).toExponential(1)).join(' '))
-  const spine = new THREE.Vector3(0, 0.5 * bodyH, 0).applyMatrix4(p.group.matrix)
-  check(spine.y > 30 + 1e-6 && Math.abs(spine.y - 30 - LAIN * width * c.k) < 1e-9, 'so the spine is above the floor by that much of the width, at the body\'s scale', `${(spine.y - 30).toFixed(3)} m`)
-  const fwd = new THREE.Vector3(1, 0, 0).transformDirection(p.group.matrix)
-  check(Math.abs(fwd.y) < 1e-9 && Math.abs(Math.atan2(-fwd.z, fwd.x) - 0.8) < 1e-9, 'and it lies along the matrix\'s heading', `${Math.atan2(-fwd.z, fwd.x).toFixed(3)} rad`)
-
-  // Far: past the mesh rungs the puppet dissolves and goes back to the pool, the slot stays cargo -- and its CARD takes over, under the talons, held as far as the carrier is drawn, which is past the stag's own card reach.
-  const sp = k.species[0]
-  // Each carry is a frame after an update() whose step here is nothing but its sweep of the cards last frame did not redraw.
-  const carry = (...args) => { for (const a of k.carded) if (a.cardDrawn !== k.frame) k._uncard(a); k.frame++; k.carry(c, ...args) }
-  const drawn = () => c.card >= 0 && c.cardDrawn === k.frame && k.cardView.getVisibleAt(c.card)
-  const fade = () => fadeOf(k.cardView.fade[c.card])
-  carry(M, 1e4, dt)
-  check(c.lod === RUNG_CARD && p.to === -1, 'carried out past the last mesh rung, its puppet is sent out', `lod ${c.lod}`)
-  check(c.cardWant && c.cardP < 1 && drawn() && k.cardView.layer[c.card] === sp.picture && Math.abs(fade() - c.cardP) < 0.01, 'and its card comes in on the same dissolve, a pool card wearing its species\' picture, drawn since update() has already run this frame', `fade ${fade().toFixed(3)}`)
-  const cm = new THREE.Matrix4()
-  k.cardView.getMatrixAt(c.card, cm)
-  const cardGrip = new THREE.Vector3(0, GRIP * bodyH, 0).applyMatrix4(cm)
-  const cardUp = new THREE.Vector3(0, 1, 0).transformDirection(cm)
-  const cardScl = new THREE.Vector3().setFromMatrixScale(cm)
-  check(cardGrip.distanceTo(new THREE.Vector3(12, 30, -7)) < 1e-5 && Math.abs(cardUp.y - 1) < 1e-6 && Math.abs(cardScl.x - c.k) < 1e-6, `the card stands upright at the body's size with the point ${GRIP} of its height up at the matrix, exactly where the mesh hung`, `grip ${cardGrip.distanceTo(new THREE.Vector3(12, 30, -7)).toExponential(1)} m off`)
-  for (let f = 0; f < Math.ceil(LOD_FADE_S * 60) + 2; f++) carry(M, 1e4, dt)
-  check(c.puppet === null && sp.freePuppets.includes(p) && c.act === 'dead' && c.spawn === null, 'and once it has dissolved the puppet is back in the pool while the slot is still the dragon\'s')
-  check(c.cardP === 1 && c.cardWant && drawn() && k.cardView.fade[c.card] === 1 && 1e4 > cullRange(c.lodSize, CARD_RUNGS), `while the card is settled and whole, ${(1e4 / cullRange(c.lodSize, CARD_RUNGS)).toFixed(0)} times the stag's own card reach out: a kill in sight under a dragon is never dropped from the picture`)
-  k.cardView.getMatrixAt(c.card, cm)
-  check(new THREE.Vector3(0, GRIP * bodyH, 0).applyMatrix4(cm).distanceTo(new THREE.Vector3(12, 30, -7)) < 1e-5, 'still under the talons')
-  carry(M, 1e4, dt, true)
-  k.cardView.getMatrixAt(c.card, cm)
-  check(new THREE.Vector3().setFromMatrixPosition(cm).distanceTo(new THREE.Vector3(12, 30, -7)) < 1e-5 && Math.abs(new THREE.Vector3(0, 1, 0).transformDirection(cm).y - 1) < 1e-6, 'lain, the card stands upright on the matrix -- a spun quad has no flank to roll onto')
-  // The carrier out of sight: the card goes with it, on the dissolve.
-  carry(M, 1e4, dt, false, false)
-  check(!c.cardWant && c.cardP < 1 && drawn() && fade() < 0, 'told its carrier is not drawn, the card is sent out through the dissolve rather than dropped', `fade ${fade().toFixed(3)}`)
-  for (let f = 0; f < Math.ceil(LOD_FADE_S * 60) + 2; f++) carry(M, 1e4, dt, false, false)
-  carry(M, 1e4, dt, false, false)
-  check(!c.cardWant && c.cardP === 1 && c.card < 0 && !k.carded.has(c), 'and once out its pool card is given back')
-  carry(M, 1e4, dt, false, true)
-  check(c.cardWant && c.cardP < 1 && drawn(), 'the carrier back in sight, the card comes back in')
-  k.setShown(false)
-  carry(M, 1e4, dt)
-  check(c.card >= 0 && c.cardDrawn === k.frame && !k.cardView.getVisibleAt(c.card) && !k.batch.visible, 'a hidden layer keeps the card it is handed but the pool does not draw it')
-  k.setShown(true)
-  check(k.cardView.getVisibleAt(c.card) && k.batch.visible, 'and shown again, draws it')
-  carry(M, 10, dt)
-  check(c.puppet !== null && c.puppet.actions.get('dead').isRunning(), 'brought back within reach it takes a puppet again, on the dead clip')
-
-  // Drop, fading: the puppet dissolves where it hangs; the slot goes home.
-  const fadingBefore = k.fading.length
-  const drop = c.puppet
-  k.drop(c)
-  check(c.puppet === null && k.fading.length === fadingBefore + 1 && k.fading[k.fading.length - 1].puppet === drop && drop.to === -1, 'drop() leaves the body dissolving where it was let go')
-  check(k.species[0].free.includes(c) && c.act === 'stand' && c.lod === RUNG_NONE && c.spawn === null && !c.cardWant && c.cardP === 1 && c.card < 0, 'and the slot is back in the pool, empty, its card state cleared')
-
-  // Drop at card range: the card dissolves where it was let go, its pool card held for LOD_FADE_S, without the slot.
-  {
-    k.place(0, 0)
-    const c3 = beside(k, 'stag')
-    k.kill(c3.key, timeOf(k))
-    for (let f = 0; f < Math.ceil(LOD_FADE_S * 60) + 2; f++) { k.frame++; k.carry(c3, M, 1e4, dt) }
-    check(c3.cardWant && c3.cardP === 1 && !c3.puppet && c3.card >= 0, 'a kill carried at card range is a settled card')
-    const id = c3.card
-    k.drop(c3)
-    check(k.fadingCards.length === 1 && k.fadingCards[0].id === id && k.fadingCards[0].p === 0 && !c3.cardWant && c3.cardP === 1 && c3.card < 0 && !k.carded.has(c3), 'dropped there, its card is left dissolving where it hung, from the start of the ramp, and the slot\'s own card state is cleared')
-    k.cardView.getMatrixAt(id, cm)
-    check(new THREE.Vector3(0, GRIP * bodyH, 0).applyMatrix4(cm).distanceTo(new THREE.Vector3(12, 30, -7)) < 1e-5, 'under the talons that let it go')
-    let frames = 0
-    let seen = 0
-    while (k.fadingCards.length && frames < 100) {
-      step(k, 1e5, 0, 1e5, dt)
-      frames++
-      // A fade-in stamp is the high side; its last frame's sliver is under the stamp's float32 resolution, so read the kind, not the decoded sign.
-      if (k.fadingCards.length && k.cardView.getVisibleAt(id) && k.cardView.fade[id] < -2560) seen++
-    }
-    check(Math.abs(frames / 60 - LOD_FADE_S) < 3 / 60 && seen === frames - 1 && !k.cardView.getVisibleAt(id) && k.cardView.fade[id] === 1 && k.cardIds.includes(id), 'the card fades out over LOD_FADE_S on the high side of the hash, drawn every frame of it, and its id is hidden, solid and back in the free list the frame the ramp ends', `${frames} frames, ${seen} drawn leaving`)
-  }
-  threw = ''
-  try { k.carry(c, M, 10, dt) } catch (e) { threw = e.message }
-  check(threw.includes('not seized'), 'carrying a dropped slot throws', threw)
-  threw = ''
-  try { k.drop(c) } catch (e) { threw = e.message }
-  check(threw.includes('not seized'), 'and so does dropping it twice', threw)
-
-  // Drop with no fade: the ground under it has gone, the puppet goes straight back.
-  k.place(0, 0)
-  const c2 = beside(k, 'stag')
-  k.kill(c2.key, timeOf(k))
-  k.carry(c2, M, 10, dt)
-  const p2 = c2.puppet
-  const fading2 = k.fading.length
-  k.drop(c2, false)
-  check(p2 !== null && c2.puppet === null && k.fading.length === fading2 && k.species[0].freePuppets.includes(p2) && k.species[0].free.includes(c2), 'drop(c, false) vanishes the body and returns the puppet at once')
-  k.dispose()
-}
-
-// --- a dragon's strike is in the score --------------------------------------------
-//
-// The dragons ask the free plan where a stag will be and tell this layer, through
-// `hunter`, when they take it; the stag's own plan is the free plan cut there, the
-// body where the free plan had it the tick before, then `dead` to the chapter's
-// end. Every client derives the same cut, and one arriving after the strike never
-// wakes the stag at all.
-{
-  const walkReads = { n: 0 }
-  const spy = { ...walk, heightAt: (...a) => { walkReads.n++; return walk.heightAt(...a) }, normalAt: (...a) => { walkReads.n++; return walk.normalAt(...a) } }
-  const k = make(7, { walk: spy, water, height })
-  k.place(0, 0)
-  const s = scatter(k).find((o) => o.sp.key === 'stag')
-  const ch = chapterOf(1000, s.key, CHAPTER_S)
-  const T0 = ch.start + 10
-  const strike = T0 + 200
-  const asked = []
-  k.hunter = (key, a, b) => { asked.push([key, a, b]); return key === s.key && a <= strike && strike < b ? strike : null }
-  jump(k, T0)
-  walkReads.n = 0
-  const free = k.freeScore.at(s.key, T0)
-  check(walkReads.n === 0 && free.phrases.length > 1, 'a plan is made from the height field and the water alone: not one read of the walker\'s ground, which the room does not share', `${walkReads.n} walk reads`)
-  step(k, s.x, s.y + 1.6, s.z, 0)
-  const c = s.slot
-  check(c !== null && asked.length >= 1 && asked.every(([key, a, b]) => b - a === CHAPTER_S && (key !== s.key || a === ch.start)), 'waking a stag asks the hunter over the chapter it is planned for, start to start', `${asked.length} asked`)
-  const ps = k.score.at(s.key, T0).phrases
-  const last = ps[ps.length - 1]
-  const total = ps.reduce((t, ph) => t + ph.dur, 0)
-  check(last.kind === 'dead' && last.steps.length === 1 && last.steps[0][0] === 'dead' && Math.abs(last.dur - (ch.start + CHAPTER_S - strike)) < 1e-9 && Math.abs(total - CHAPTER_S) < 1e-9, 'the chapter is cut at the strike: a dead phrase from there to its end, the whole still a chapter long', `dead ${last.dur.toFixed(1)} s of ${total.toFixed(1)}`)
-  const cutAt = ps.slice(0, -1).reduce((t, ph) => t + ph.dur, 0)
-  const wasFree = k.freeScore.at(s.key, strike).phrase
-  const cutPh = ps[ps.length - 2]
-  check(Math.abs(ch.start + cutAt - strike) < 1e-9 && cutPh.kind === wasFree.kind && cutPh.dur < wasFree.dur && cutPh.steps.reduce((t, st) => t + st[1], 0) <= cutPh.dur + 1e-9, 'the phrase the strike falls in ends there, its steps trimmed to fit', `${cutPh.kind} ${cutPh.dur.toFixed(2)} of ${wasFree.dur.toFixed(2)} s`)
-  const before = k.poseAt(s.key, strike - TICK_S)
-  check(last.from === last.to && Math.abs(last.from.x - before.x) < 1e-9 && Math.abs(last.from.z - before.z) < 1e-9 && Math.abs(last.from.heading - before.heading) < 1e-9 && cutPh.to === last.from, 'and it dies where the free plan had it the tick before, standing still from there', `${Math.hypot(last.from.x - before.x, last.from.z - before.z).toExponential(1)} m off`)
-  check(ps.slice(0, -2).every((ph, i) => ph.kind === free.phrases[i].kind && ph.dur === free.phrases[i].dur && ph.to.x === free.phrases[i].to.x && ph.to.z === free.phrases[i].to.z), 'the phrases before it are the free plan\'s own')
-
-  // Two clients, one cut.
-  const k2 = make(7)
-  k2.place(0, 0)
-  k2.hunter = k.hunter
-  jump(k2, T0 + 37.3)
-  const ps2 = k2.score.at(s.key, T0 + 37.3).phrases
-  check(ps2.length === ps.length && ps2.every((ph, i) => ph.kind === ps[i].kind && ph.dur === ps[i].dur && ph.to.x === ps[i].to.x && ph.to.z === ps[i].to.z), 'a second client asked at another moment derives the same cut chapter')
-
-  // Walked into the strike, the woken stag is the dragon's: it sleeps until the chapter turns.
-  const free0 = k.species[0].free.length
-  jump(k, strike + 0.5)
-  step(k, s.x, s.y + 1.6, s.z, 0)
-  check(s.slot === null && k.species[0].free.length === free0 + 1 && k.species[0].free.includes(c) && s.deadUntil === ch.start + CHAPTER_S, 'stepped past the strike, the stag sleeps with its slot pooled, dead until its chapter turns', `${(s.deadUntil - strike).toFixed(1)} s`)
-  step(k, s.x, s.y + 1.6, s.z, 1)
-  check(s.slot === null, 'and a frame on it wakes nothing')
-  jump(k, ch.start + CHAPTER_S + 0.05)
-  step(k, s.x, s.y + 1.6, s.z, 0)
-  check(s.slot !== null && k.score.at(s.key, timeOf(k)).phrases[0].from === s.home && k.score.at(s.key, timeOf(k)).phrases.every((ph) => ph.kind !== 'dead'), 'its chapter turned, it wakes at home on a chapter with no strike in it')
-
-  // A joiner arriving after the strike.
-  const k3 = make(7)
-  k3.place(0, 0)
-  k3.hunter = k.hunter
-  const s3 = scatter(k3).find((o) => o.key === s.key)
-  jump(k3, strike + 90)
-  step(k3, s3.x, s3.y + 1.6, s3.z, 0)
-  check(s3.slot === null && s3.deadUntil === ch.start + CHAPTER_S && !k3.score.cache.has(s.key), 'a client joining after the strike never wakes the stag: its spawn is measured once, found dead, and its plan is not kept')
-  step(k3, s3.x, s3.y + 1.6, s3.z, 1)
-  check(s3.slot === null && alive(k3).length > 0, 'and it stays asleep while the others wake around her', `${alive(k3).length} awake`)
-  const t3 = timeOf(k3)
-  const cargo = k3.kill(s.key, t3)
-  check(cargo !== null && cargo.act === 'dead' && cargo.spawn === null && s3.deadUntil === ch.start + CHAPTER_S, 'killed there by the dragon that struck it, a carcass is dressed from the spawn and the spawn sleeps to the same turn')
-  k3.drop(cargo, false)
-
-  // A strike outside the chapter it is asked for is a bug in the dragons, said so.
-  const k4 = make(7)
-  k4.place(0, 0)
-  k4.hunter = () => ch.start - 1
-  let threw = ''
-  try { k4.score.at(s.key, T0) } catch (e) { threw = e.message }
-  check(threw.includes('outside its chapter'), 'a hunter naming a strike outside the chapter throws', threw)
-  k.dispose(); k2.dispose(); k3.dispose(); k4.dispose()
 }
 
 // --- the ear hears the herd ------------------------------------------------------

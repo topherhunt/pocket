@@ -735,6 +735,14 @@ export class WorldClock {
     this._recompute()
   }
 
+  // Holds the world at `elapsed` in-world hours as of `now` (debug scenarios): sky, wild roster and creature time all start from it.
+  pin(elapsed, now = Date.now() + this.offsetMs) {
+    this.startHour = elapsed
+    this.anchorMs = now
+    this.skipHours = 0
+    this.tick(now)
+  }
+
   // Adopt the room's anchor and skip count, and this machine's offset from the relay's clock. Takes effect on the next tick().
   sync({ anchorMs, skipHours, offsetMs = 0 }) {
     this.anchorMs = anchorMs

@@ -2,7 +2,7 @@ import { PROP_FADE_SECONDS, dissolvesOn, getPropClock, setPropFadeTimerAt, setPr
 import { PropArena } from './prop-arena.js'
 
 /**
- * A layer's far-card rung in the shared LitterCards draw: `n` pool ids claimed for `owner`, handed to the bodies (`m`) of the layer that are past their meshes. A card dissolves in when a body takes one and out when it gives it back (the dissolve rides the pool's prop clock); the id is reusable once the dissolve is over. The body's `card` (id or -1) and `cardAt` (the clock stamp it dissolved in at, -1 for no dissolve) are this class's fields on it.
+ * A layer's far-card rung in the shared SharedCards draw: `n` pool ids claimed for `owner`, handed to the bodies (`m`) of the layer that are past their meshes. A card dissolves in when a body takes one and out when it gives it back (the dissolve rides the pool's prop clock); the id is reusable once the dissolve is over. The body's `card` (id or -1) and `cardAt` (the clock stamp it dissolved in at, -1 for no dissolve) are this class's fields on it.
  *
  * Per frame: `begin()`, `on(m, ...)` for every body that wants a card, `end()`; a body that took none this frame gives its card back there.
  */

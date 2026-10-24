@@ -1,4 +1,4 @@
-// The road bridges (DESIGN.md §35): the shipped stone bridge (design/34-bridges.md §The shipped mesh) at every crossing planRoads bridged, scaled to the crossing and swapped by distance between its LOD0 and LOD1 meshes and, in the far band, a top-down photograph on the shared litter cards (one draw call for every far bridge). Stone to the walker: the deck, and the parapets to their top.
+// The road bridges (DESIGN.md §35): the shipped stone bridge (design/34-bridges.md §The shipped mesh) at every crossing planRoads bridged, scaled to the crossing and swapped by distance between its LOD0 and LOD1 meshes and, in the far band, a top-down photograph on the shared cards (one draw call for every far bridge). Stone to the walker: the deck, and the parapets to their top.
 import THREE from '../../three-instance.js'
 import { createPropMaterial } from '../../material.js'
 import { stoneBridgeDeckAt } from '../../bridges/stone-bridge.js'
@@ -13,7 +13,7 @@ const _m = new THREE.Matrix4()
 const _p = new THREE.Vector3()
 
 export class Bridges {
-  /** `bridges` from planRoads; `stone` is loadStoneBridge()'s { lods, meta }; `water` the WaterSurfaces whose river lift the drawn bridge rides; `cards` the LitterCards that draw the far band as a top-down photograph. */
+  /** `bridges` from planRoads; `stone` is loadStoneBridge()'s { lods, meta }; `water` the WaterSurfaces whose river lift the drawn bridge rides; `cards` the SharedCards that draw the far band as a top-down photograph. */
   constructor(scene, { bridges, stone, textures, patch, water, cards }) {
     this.scene = scene
     this.water = water
@@ -39,7 +39,7 @@ export class Bridges {
     const ext = plateCardExtents(this.plate)
     this.lods[2].computeBoundingBox()
     this.lay = new THREE.Matrix4().makeTranslation(0, this.lods[2].boundingBox.max.y, 0).multiply(new THREE.Matrix4().makeRotationX(-Math.PI / 2))
-    this.litterCards = cards
+    this.sharedCards = cards
     this.cardPicture = cards.addPicture({ kind: 'fixed', cx: 0, cy: 0, hw: ext.width / 2, hh: ext.depth / 2 })
     cards.claim('bridges', this.items.length)
     this.cards = PropArena.over(cards.meshes, this.items.length, 'v2-bridges-card')
@@ -75,7 +75,7 @@ export class Bridges {
     const lod0 = this.lods[0]
     lod0.computeBoundingBox()
     const { pixels } = bakeImpostorPlate(renderer, lod0, this.textures, null, { ...this.plate, height: lod0.boundingBox.max.y, vertexColors: true, unlit: true })
-    this.litterCards.setPixels(this.cardPicture, pixels)
+    this.sharedCards.setPixels(this.cardPicture, pixels)
     this.setCard()
   }
 
