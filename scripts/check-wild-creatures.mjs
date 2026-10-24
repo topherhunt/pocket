@@ -27,6 +27,7 @@ import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
 import { WILD } from '../src/pocket/wild-world.js'
+import { flies, flyOnly, hoverM } from '../src/pocket/posture.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -531,6 +532,39 @@ for (const reaction of ['defend', 'display']) {
     const fell = hold(undefined, 3), slid = Math.hypot(c.x - was.x, c.z - was.z)
     check(Math.abs(up - 2) < 0.05 && down < 0.05 && fell < 0.05 && slid < 0.01, 'a pinned flyer eases to its fight height, lands when pinned at 0 and falls where it was when it faints aloft', `${c.form}: ${up.toFixed(2)} m, ${down.toFixed(2)} m, fainted ${fell.toFixed(2)} m after sliding ${slid.toFixed(2)} m`)
   }
+  {
+    // A fight's end lets a pinned creature go: it eases to its schedule's height, never jumps to it.
+    const w = WI.newWorld(), at = { x: 0, z: 0, yaw: 0 }
+    let c = null, t = 0.1
+    for (const spot of spots(80, 23, wild)) {
+      Object.assign(at, spot); w.warm(at, T(t)); w.update(at, T(t), 0.1)
+      c = w.creatures.find((o) => o.flies && o.lands && !o.dying)
+      if (c) break
+    }
+    w.freeze([c.id])
+    for (let k = 0; k < 30; k++) { w.pin(c.id, c.x, c.z, 0, 3.5); t += 0.1; w.update(at, T(t), 0.1) }
+    w.unpin(c.id); w.release([c.id])
+    let worst = 0, last = c.air
+    for (let k = 0; k < 40; k++) { t += 0.1; w.update(at, T(t), 0.1); worst = Math.max(worst, Math.abs(c.air - last)); last = c.air }
+    check(worst < 0.3 * 3.5 + 0.05 && !c.settle, 'a flyer let go after a fight eases from its fight height to its schedule\'s', `${c.form}: biggest 0.1 s step ${worst.toFixed(2)} m from 3.5 m, now ${c.air.toFixed(2)} m`)
+
+    // A beaten creature scampers off away from her, faster than it hunts, and is gone once it fades.
+    const b = w.creatures.find((o) => !o.flies && !o.swims && !o.dying && o.mode === 'wander')
+    w.freeze([b.id]); w.pin(b.id, b.x, b.z, 0); t += 0.1; w.update(at, T(t), 0.1)
+    const from = { x: b.x + 2, z: b.z }, start = { x: b.x, z: b.z }, hunt = b.runV
+    w.bolt([b.id], from)
+    let away = true, prev = Math.hypot(b.x - from.x, b.z - from.z), steps = 0
+    for (let k = 0; k < 30; k++) {
+      t += 0.1; w.update(at, T(t), 0.1)
+      const d = Math.hypot(b.x - from.x, b.z - from.z)
+      if (d < prev - 1e-6 || d - prev > b.runV * 0.1 + 1e-6) away = false
+      if (b.anim === 'run') steps++
+      prev = d
+    }
+    const ran = Math.hypot(b.x - start.x, b.z - start.z)
+    for (let k = 0; k < 30; k++) { t += 0.1; w.update(at, T(t), 0.1) }
+    check(away && steps === 30 && ran / 3 > 0.9 * hunt * WILD.boltX && !w.byId.has(b.id), 'a beaten creature runs off away from her at its bolt speed, never snapping, and is gone after it fades', `${b.form}: ${(ran / 3).toFixed(1)} m/s against a hunt speed of ${hunt.toFixed(1)}, ${w.byId.has(b.id) ? 'still there' : 'culled'}`)
+  }
   const hs = [...herds.values()].filter((h) => h.ids.length >= 3)
   const worst = Math.max(...hs.map((h) => h.worst))
   check(hs.length >= 3 && worst <= 40, 'herd members stay within 40 m', `${hs.length} herds of 3 or more over 400 s, widest ${worst.toFixed(1)} m`)
@@ -590,6 +624,25 @@ for (const reaction of ['defend', 'display']) {
   check(wcFar.rung.view.getVisibleAt && [...wcFar.rung.held].every((e) => e.card >= 0 && wcFar.rung.view.getVisibleAt(e.card)), 'a held card is a visible instance of the pool')
   check([...wcFar.live.values()].filter((e) => e.card >= 0).every((e) => e.rung === 1), 'only creatures on the card rung hold a card')
   check([...wcFar.live.values()].filter((e) => e.rung === 0).every((e) => e.card < 0), 'a creature on the mesh rung holds no card')
+
+  // Extras (labyrinth patrols, trainers' parties) hold themselves like the wild: a fly-only form hovers, a fight's pin lifts or lands one.
+  const bodies = Object.values(wcFar.bodies)
+  const floater = bodies.find((b) => flyOnly(b)), walker = bodies.find((b) => !flies(b))
+  const listed = [floater, walker].map((b, i) => ({ id: `x${i}`, species: b.id, tier: 'C', level: 10, x: you.x + i, z: you.z, heading: 0, state: 'idle' }))
+  const wcX = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [{ list: (out) => { out.length = 0; out.push(...listed) } }], cards: new SharedCards(4096) })
+  const step = (secs, t0) => { for (let k = 0; k < secs * 10; k++) wcX.update({ ...you, yaw: 0 }, T(t0 + k * 0.1), 0.1) }
+  step(1, 0)
+  const fa = wcX.pseudo.get('lp:x0'), wa = wcX.pseudo.get('lp:x1'), ground = (a) => wcX.world.height(a.x, a.z)
+  const hover = hoverM(wcX.sizeOf('lp:x0'))
+  check(Math.abs(fa.air - hover) < 0.01 && Math.abs(fa.y - ground(fa) - hover) < 0.01 && wa.air === 0, 'an extras fly-only form hovers and a walker stands', `${floater.id} ${fa.air.toFixed(2)} m, ${walker.id} ${wa.air} m`)
+  wcX.pinPseudo('lp:x1', wa.x, wa.z, 0, 'alert', 1, 1.5)
+  step(0.1, 1)
+  const first = wa.air
+  step(3, 1.1)
+  const up = wa.air
+  wcX.pinPseudo('lp:x1', wa.x, wa.z, 0, 'faint', 4, 0)
+  step(3, 4)
+  check(first > 0 && first < 0.5 && Math.abs(up - 1.5) < 0.02 && wa.air < 0.02, 'a fight\'s pin eases an extras creature up to its height and back down when it faints', `first step ${first.toFixed(2)} m, then ${up.toFixed(2)} m, fainted ${wa.air.toFixed(2)} m`)
 }
 
 {
@@ -611,6 +664,16 @@ for (const reaction of ['defend', 'display']) {
   check('HCSFA'.split('').every((t, i, all) => i === 0 || seen[all[i - 1]] < seen[t]), 'the median size seen at a tier\'s mid wild level rises H < C < S < F < A', Object.entries(seen).map(([t, m]) => `${t} ${m.toFixed(2)}`).join(', '))
   const overlap = [...'HCSF'].map((t, i) => [t, sizes[t].filter((s) => s > Math.min(...sizes['CSFA'[i]])).length])
   check(overlap.every(([, n]) => n >= 3), 'sizes overlap across every tier: at least three forms of each tier outsize the next tier\'s smallest', overlap.map(([t, n]) => `${t} ${n}`).join(', '))
+}
+
+// Glow: every form the rig kit gave a glow ships its colour and a per-LOD emissive mask that lights some of it.
+{
+  const R = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8'))
+  const geo = readFileSync(new URL('../public/creatures/roster/geo.bin', import.meta.url))
+  const glowing = Object.entries(R.forms).filter(([, f]) => f.glow)
+  const bad = glowing.filter(([, f]) => !(f.glow.strength > 0) || f.lods.some((l) => !('glw' in l) || !geo.subarray(l.glw, l.glw + l.verts).some((v) => v > 0))).map(([k]) => k)
+  const stray = Object.entries(R.forms).filter(([, f]) => !f.glow && f.lods.some((l) => 'glw' in l)).map(([k]) => k)
+  check(glowing.length >= 10 && !bad.length && !stray.length, 'glow forms ship a lit emissive mask on every LOD, and only they do', `${glowing.length} glow forms${bad.length ? `, unlit ${bad}` : ''}${stray.length ? `, stray ${stray}` : ''}`)
 }
 
 const count = {}

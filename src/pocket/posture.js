@@ -3,6 +3,8 @@ import { hash32 } from '../sim/score.js'
 
 export const AIR_EASE = 2.5 // a body rising, landing or falling covers this share of the remaining height a second
 export const SWAP_P = 0.3 // the share of fight rounds a creature that both flies and stands spends in its other posture
+export const SPELL_S = [30, 120] // a follower that both flies and walks holds each posture this long
+export const STILL_S = 60 // she standing still this long leans such a follower to land, down to a quarter of its wish to fly
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
 export const flies = (body) => 'fly' in body.clips
@@ -30,4 +32,16 @@ export function aloftInRound(body, id, round, asleep) {
   if (typeof body.hover !== 'boolean') throw new Error('aloftInRound: a flying form with no hover preference')
   const swap = (hash32(idHash(id), round) >>> 0) / 4294967296 < SWAP_P
   return body.hover !== swap
+}
+
+/**
+ * A follower that both flies and walks, in its spell `k`: whether it is aloft and for how many seconds, seeded on id and k.
+ * Its roster `hover` preference leans it one way; she having stood still `stillS` seconds leans it to land.
+ */
+export function followSpell(body, id, k, stillS) {
+  if (typeof body.hover !== 'boolean') throw new Error('followSpell: a flying form with no hover preference')
+  const h = idHash(id)
+  const wish = (body.hover ? 0.65 : 0.35) * clamp(1 - stillS / STILL_S, 0.25, 1)
+  const roll = (hash32(h, k, 0x5f3a) >>> 0) / 4294967296, len = (hash32(h, k, 0x91c7) >>> 0) / 4294967296
+  return { aloft: roll < wish, holdS: SPELL_S[0] + (SPELL_S[1] - SPELL_S[0]) * len }
 }

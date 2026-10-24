@@ -36,7 +36,7 @@ const WEIGHT_TOL = 1e-3
 /**
  * `mesh` is `{ positions, normals, uvs, indices, joints, weights }` of plain
  * arrays -- `joints` and `weights` four per vertex, the glTF JOINTS_0/WEIGHTS_0
- * layout. `fractions` are of the input's triangle count.
+ * layout. Each tier's `sourceVertex` maps its vertices to the input's (null on the input itself), for any other per-vertex attribute. `fractions` are of the input's triangle count.
  *
  * Returns the whole ladder INCLUDING the input as tier 0, so a caller writes
  * `tiers` and does not special-case the top. Each tier has the same six arrays
@@ -67,7 +67,7 @@ export function skinnedLadder(mesh, fractions = TIER_FRACTIONS, opts = {}) {
   const tiers = decimateLadder({ positions, normals, uvs, indices }, targets, { uvMode: 'auto', ...opts })
 
   return [
-    { positions, normals, uvs, indices, joints, weights, stats: null },
+    { positions, normals, uvs, indices, joints, weights, sourceVertex: null, stats: null },
     ...tiers.map((t) => {
       const n = t.positions.length / 3
       const J = new joints.constructor(n * 4)
@@ -84,7 +84,7 @@ export function skinnedLadder(mesh, fractions = TIER_FRACTIONS, opts = {}) {
       // texture to read -- one atlas, one map -- so it ships as the tier's uv.
       const uv = t.uvs ?? t.sampleUvs
       if (!uv) throw new Error('skinnedLadder: a tier came back with no texture coordinates at all')
-      return { positions: t.positions, normals: t.normals, uvs: uv, indices: t.indices, joints: J, weights: W, stats: t.stats }
+      return { positions: t.positions, normals: t.normals, uvs: uv, indices: t.indices, joints: J, weights: W, sourceVertex: t.sourceVertex, stats: t.stats }
     }),
   ]
 }

@@ -876,7 +876,7 @@ console.log('\nthe real ground')
   const mouthBank = mouthBankFrom(readShippedLadder('cave-mouth'))
   /** One client's world grown about (x, z): its own rocks, dead wood, trees, caps and mouths. */
   const grow = (x, z) => {
-    const rocks = new Rocks(S(), field, waterS, layers, tex, { seed: SEED, bank: buildRockBank() })
+    const rocks = new Rocks(S(), field, waterS, layers, tex, { seed: SEED, bank: buildRockBank(), cards: new SharedCards(16384) })
     rocks.syncBands(layers)
     rocks.place(x, z)
     const deadwood = new Deadwood(S(), field, waterS, layers, { seed: SEED, bank: deadBank, biome: biome(), cards: new SharedCards(4096) })

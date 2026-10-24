@@ -54,6 +54,7 @@ import {
   buildRockBank, rockCardGeometry, rockParams, CAP, ENVIRONMENTS, ENV_TINTS, ROCK_BAND_COUNT, TINTS, TINT_GAIN,
 } from '../src/props/rock-bank.js'
 import { Rocks, FIXED_STONES, LIFT_BEDS, ROCK_STAND_MIN, BLOCK_SETTLE_MAX, SPAN_STRIDE, BARREN_ABOVE_SNOW } from '../src/v2/render/rocks.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { pickProp } from '../src/v2/edit/pick.js'
 import {
   LAYER, TILE_METRES, IMAGE_LAYERS, TEX_SIZE, SNOW_LAYERS, SNOW_ROCK_LAYERS, SNOW_WOOD_LAYERS, MOSS_LAYERS,
@@ -1806,7 +1807,7 @@ console.log('\nscatter')
   const layers = { flattenAt: () => 0, dirtAt: () => 0, shoreAt: () => 0, snow: { base: 780, band: 90 } }
 
   const build = (w) => {
-    const r = new Rocks(new THREE.Scene(), w.field, w.water, layers, texArray, { seed: 7 })
+    const r = new Rocks(new THREE.Scene(), w.field, w.water, layers, texArray, { seed: 7, cards: new SharedCards(16384) })
     r.place(0, 0)
     return r
   }
@@ -1826,7 +1827,7 @@ console.log('\nscatter')
   // THE CANYON'S CRAGS: a bed that exists only with the island's BiomeQuery, stands only where it says canyon, and adds instances to the four tier meshes rather than draws. A stub query puts canyon (class 4) on x > 0 and forest on the rest; the camera stands 300 m inside the canyon, so the bed's 600 m disc holds the border.
   {
     const stub = { half: 5000, at: (x, z, out) => { out.fill(0); out[x > 0 ? 4 : 1] = 1; return x > 0 ? 4 : 1 } }
-    const canyon = new Rocks(new THREE.Scene(), forest.field, forest.water, layers, texArray, { seed: 7, islandBiomes: stub })
+    const canyon = new Rocks(new THREE.Scene(), forest.field, forest.water, layers, texArray, { seed: 7, islandBiomes: stub, cards: new SharedCards(16384) })
     canyon.place(300, 0)
     const crags = canyon.beds.find((b) => b.cfg.name === 'crags')
     check(crags !== undefined && canyon.beds.length === forestRocks.beds.length + 1, 'with a BiomeQuery the table gains the crags bed', canyon.beds.map((b) => b.cfg.name).join(', '))
@@ -1841,19 +1842,20 @@ console.log('\nscatter')
     check(ids.every((id) => crags.instScale[id] * width >= 3.99), 'every crag is at least 4 m across, tall enough to block the sight line', `smallest ${(Math.min(...ids.map((id) => crags.instScale[id])) * width).toFixed(2)} m`)
   }
   check(
-    forestRocks.meshes.meshes.every((m, t) => m.material === (t === ROCK_BAND_COUNT - 1 ? forestRocks.cardMaterial : forestRocks.material)),
-    'one material across every bed and every mesh tier, and the card\'s own on the card',
-    'two programs serve them all'
+    forestRocks.meshes.meshes.every((m) => m.material === forestRocks.material),
+    'one material across every bed and every mesh tier',
+    'one program serves them all'
   )
-  // SEVEN BEDS, THREE DRAW CALLS: one InstancedMesh per tier, shared by every bed
-  // through a view of its own, and the bed's tier ids index those meshes. Named
-  // by count so a bed that quietly grew meshes of its own would fail here.
+  // SEVEN BEDS, TWO DRAW CALLS: one InstancedMesh per mesh tier, shared by every
+  // bed through a view of its own, and the bed's mesh tier ids index those
+  // meshes; the far band is the room's SharedCards. Named by count so a bed that
+  // quietly grew meshes of its own would fail here.
   check(
-    forestRocks.meshes.meshes.length === ROCK_BAND_COUNT &&
-      forestRocks.batch.children.length === ROCK_BAND_COUNT &&
+    forestRocks.meshes.meshes.length === ROCK_BAND_COUNT - 1 &&
+      forestRocks.batch.children.length === ROCK_BAND_COUNT - 1 &&
       forestRocks.beds.every((b) => b.batch.meshes === forestRocks.meshes.meshes &&
-        Array.from(b.tierIds).every((g, t) => g === t)),
-    'the layer is one mesh per tier whatever the bed count, so seven beds cost three draw calls',
+        Array.from(b.tierIds).slice(0, ROCK_BAND_COUNT - 1).every((g, t) => g === t)),
+    'the layer is one mesh per mesh tier whatever the bed count, so seven beds cost two draw calls',
     `${forestRocks.meshes.meshes.length} meshes for ${forestRocks.beds.length} beds`
   )
   // AND EACH TIER'S CAP IS THE SUM OF WHAT THE BEDS BOUNDED FOR IT, plus the
@@ -1922,8 +1924,8 @@ console.log('\nscatter')
   // no bed opts out.
   const coarse = ROCK_BAND_COUNT - 1
   check(
-    forestRocks.beds.every((b) => b.tierTris[coarse] === 8),
-    'every bed really does draw the 8-triangle card at its outermost band',
+    forestRocks.beds.every((b) => b.tierTris[coarse] === 2 && b.tierIds[coarse] === coarse * forestRocks.meshes.variantCount),
+    'every bed really does draw the shared 2-triangle card at its outermost band',
     forestRocks.beds.map((b) => `${b.cfg.name} ${b.tierTris[coarse]}`).join('  ')
   )
 
@@ -2161,7 +2163,7 @@ console.log('\nscatter')
     const FEATHER = 8
     const ROAD_CLEARANCE = Number(readFileSync(new URL('../src/v2/render/rocks.js', import.meta.url), 'utf8').match(/const ROAD_CLEARANCE = ([\d.]+)/)[1])
     const paths = { nearest: (x, z, kind) => (kind === 'road' && Math.abs(z) <= HW + FEATHER ? { dist: Math.abs(z), halfWidth: HW } : null) }
-    const roaded = new Rocks(new THREE.Scene(), forest.field, forest.water, { ...layers, paths }, texArray, { seed: 7 })
+    const roaded = new Rocks(new THREE.Scene(), forest.field, forest.water, { ...layers, paths }, texArray, { seed: 7, cards: new SharedCards(16384) })
     roaded.place(0, 0)
     let stones = 0
     let over = 0

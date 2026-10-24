@@ -14,7 +14,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 - **Packs join.** When a fight starts, wild creatures of the same family within detection range of you join it, up to **three** wild creatures in all. A Duskmane leading Greypups is one pack.
 - **You match them, no more.** You send out one creature per wild one at most, from the six your Pocket is tuned to: one against a lone wolf, up to three against three.
-- **A spent wild creature flees; its packmates fight on.** You can tame one only once its packmates are spent or gone.
+- **A spent wild creature flees; its packmates fight on.** It scrambles up and scampers off away from you, faster than it ever hunts, and is gone a few seconds later. You can tame one only once its packmates are spent or gone.
 
 ## The round
 

@@ -1,12 +1,13 @@
 import THREE from './three-instance.js'
 import { buildTextureArray, loadImageLayers } from './textures.js'
-import { bakeRockImpostor, buildRockBank, ROCK_BAND_COUNT } from './props/rock-bank.js'
+import { bakeRockImpostor, buildRockBank, ROCK_IMPOSTOR_LAYERS } from './props/rock-bank.js'
 import { createPropMaterial } from './material.js'
-import { rockCardMaterial } from './v2/render/rocks.js'
+import { addRockPicture } from './v2/render/rocks.js'
+import { SharedCards } from './v2/render/shared-cards.js'
 
 // ---------------------------------------------------------------------------
 // The far rock probe (rock-far-probe.html): one boulder drawn as its LOD0
-// mesh and as its far tier, the card, under the same light and the same eye in
+// mesh and as its far tier, its ROCK picture in the SharedCards, under the same light and the same eye in
 // the same instance matrices, and the two pictures measured against each
 // other: mean colour, mean brightness, and the ground the silhouette covers.
 // The card is the baked photograph stood up to the eye and sized to the box
@@ -74,13 +75,21 @@ async function run() {
   const bank = buildRockBank()
   const shape = bank.shapes.boulder
   const meshGeo = shape.tiers[0]
-  const farGeo = shape.tiers[ROCK_BAND_COUNT - 1]
   const measured = shape.measured
 
   const material = createPropMaterial(tex, { side: THREE.FrontSide, bump: true })
-  if (shape.card !== 'spun') throw new Error(`the boulder's card is '${shape.card}', and this rig stands up a spun one`)
-  // The card material reads a fade slot per instance; 1 never fades.
-  farGeo.setAttribute('aPropFade', new THREE.InstancedBufferAttribute(new Float32Array(N).fill(1), 1))
+  // The shipped path: one picture in a card pool, copied from the atlas layer the bake wrote (Rocks.fillCards), every instance
+  // on it, unfaded and untinted.
+  const pool = new SharedCards(N)
+  const picture = addRockPicture(pool, shape)
+  const layer = ROCK_IMPOSTOR_LAYERS.boulder
+  pool.setPixels(picture, tex.image.data.subarray(layer * pool.stride, (layer + 1) * pool.stride))
+  const cards = pool.meshes.meshes[0]
+  const cardGeo = cards.geometry
+  cardGeo.getAttribute('aLayerShift').array.fill(picture)
+  cardGeo.getAttribute('aPropFade').array.fill(1)
+  cards.instanceColor.array.fill(1)
+  cards.count = N
 
   // THE SAME PLACEMENTS FOR BOTH: every quarter-turn roll the bed can draw,
   // twice over, at a yaw each; the second half on the hillside, tilted to its
@@ -92,7 +101,6 @@ async function run() {
   const rand = mulberry32(7)
   const span = Math.max(measured.width, measured.height, measured.depth) * 2.2
   const meshes = new THREE.InstancedMesh(meshGeo, material, N)
-  const cards = new THREE.InstancedMesh(farGeo, rockCardMaterial(tex), N)
   meshes.frustumCulled = false
   cards.frustumCulled = false
   const m = new THREE.Matrix4()
@@ -196,7 +204,7 @@ async function run() {
   }
   return {
     renderer: renderer.getContext().getParameter(renderer.getContext().RENDERER),
-    far: { tier: farGeo.userData.rock.tier, triangles: farGeo.userData.rock.triangles },
+    far: { tier: 'shared card', triangles: cardGeo.index.count / 3, kind: pool.mode[picture].x },
     measured: { width: measured.width, height: measured.height, depth: measured.depth },
     placements,
     rows,

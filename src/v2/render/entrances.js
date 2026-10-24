@@ -278,7 +278,7 @@ export class Entrances {
       a.setVisibleAt(id, false)
       free[SCREEN_POOL - 1 - i] = id
     }
-    this.stones = { arena: a, ids, free, freeCount: SCREEN_POOL, tier: new Int8Array(SCREEN_POOL).fill(-1), tris: ladderTris(boulder.tiers) }
+    this.stones = { arena: a, ids, free, freeCount: SCREEN_POOL, tier: new Int8Array(SCREEN_POOL).fill(-1), tris: boulder.tris }
 
     // key -> site, the resident mouths; `memory` keeps a site's `state` past its eviction, for the leafkin's cooldown.
     this.resident = new Map()

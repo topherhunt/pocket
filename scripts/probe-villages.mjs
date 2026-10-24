@@ -46,7 +46,7 @@ height.setLayers(layers)
 const water = new WaterSurfaces({ water: { material: new THREE.ShaderMaterial(), group: new THREE.Group() }, layers, field: height })
 water.rebuild()
 
-const rocks = new Rocks(new THREE.Scene(), height, water, layers, buildTextureArray(), { seed: SEED })
+const rocks = new Rocks(new THREE.Scene(), height, water, layers, buildTextureArray(), { seed: SEED, cards: new SharedCards(16384) })
 const hollowBed = rocks.beds.find((b) => b.cfg.hollow)
 // The screens walked over the field, water and rocks alone: the census counts mouths, not which end of a screen is open.
 const trees = new Trees(new THREE.Scene(), height, water, buildTextureArray(), { cards: new SharedCards(12288), seed: SEED, plantRoom: SCREEN_POOL })

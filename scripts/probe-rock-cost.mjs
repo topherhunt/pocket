@@ -23,6 +23,7 @@
 import * as THREE from 'three'
 
 import { Rocks } from '../src/v2/render/rocks.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { buildTextureArray } from '../src/textures.js'
 import { Heightmap } from '../src/v2/height/heightmap.js'
 import { V2Height, WORLD_SEED } from '../src/v2/height/field.js'
@@ -49,7 +50,7 @@ for (let i = 0; i < 4000; i++) {
 spots.sort((a, b) => b.tan - a.tan)
 
 for (const s of [spots[0], spots[400]]) {
-  const rocks = new Rocks(new THREE.Scene(), field, dryWater, layers, texArray, { seed: 7 })
+  const rocks = new Rocks(new THREE.Scene(), field, dryWater, layers, texArray, { seed: 7, cards: new SharedCards(16384) })
   console.log(`\n=== ${s.x}, ${s.z} -- a ${((Math.atan(s.tan) * 180) / Math.PI).toFixed(0)} degree face ===`)
   console.log('  bed            ms    drawn      cand   samples    relief/asked  radius  ladder p10/50/90/max')
   let totMs = 0

@@ -31,6 +31,7 @@
 import * as THREE from 'three'
 
 import { Rocks } from '../src/v2/render/rocks.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { buildTextureArray } from '../src/textures.js'
 import { Heightmap } from '../src/v2/height/heightmap.js'
 import { V2Height, WORLD_SEED } from '../src/v2/height/field.js'
@@ -268,7 +269,7 @@ for (let i = 0; i < 4000; i++) {
 spots.sort((a, b) => b.tan - a.tan)
 
 for (const s of [spots[0], spots[40], spots[400]]) {
-  const rocks = new Rocks(new THREE.Scene(), field, dryWater, layers, texArray, { seed: 7 })
+  const rocks = new Rocks(new THREE.Scene(), field, dryWater, layers, texArray, { seed: 7, cards: new SharedCards(16384) })
   const t = performance.now()
   rocks.place(s.x, s.z)
   const ms = performance.now() - t

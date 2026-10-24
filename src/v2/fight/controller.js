@@ -2,7 +2,7 @@
 import THREE from '../../three-instance.js'
 import { KNEEL, stage } from '../../pocket/field.js'
 import { levelScale } from '../../pocket/stats.js'
-import { aloftInRound, easeAir, flies, flyOnly, hoverM } from '../../pocket/posture.js'
+import { aloftInRound, easeAir, flies, flyOnly, followSpell, hoverM } from '../../pocket/posture.js'
 import { DRAW_M, INVITE_M, PER_SIDE, REARM_M, invited } from '../../pocket/netplay.js'
 import { hash32 } from '../../sim/score.js'
 import { FightNet } from './net.js'
@@ -36,6 +36,8 @@ export class FightController {
     this.screen = null // the Pocket table, when it is the panel's page
     this.enc = null
     this.fainted = new Set()
+    this.spells = new Map() // follower id -> { k, aloft, until }: the posture spell a follower that flies and walks is in
+    this.still = null // { x, z, at }: where and since when she has stood within a metre
     this.stamp = ''
     this.anchoredRound = -1
     this.kneelHold = 0
@@ -107,7 +109,7 @@ export class FightController {
       },
       round: (sf, { events, resolved }) => {
         const s = this.session
-        if (s === null || s.shared.sf !== sf) { this.#clips(events); return }
+        if (s === null || s.shared.sf !== sf) { this.#clips(events, sf.at); return }
         s.landed(events, resolved)
         if (s.done) this.#end()
         else this.#refresh(true)
@@ -215,10 +217,17 @@ export class FightController {
     this.panel.draw(view)
   }
 
-  #clips(list) {
+  // `at`: where a beaten creature bolts away from; a shared fight's spot, so every client sends it the same way, else her feet.
+  #clips(list, at = null) {
     const wc = this.host.wc()
     if (wc === null) return
     const now = this.host.seconds()
+    const from = () => {
+      if (at !== null) return at
+      if (this.session !== null && this.session.shared !== null) return this.session.shared.sf.at
+      this.host.feet(_pos)
+      return _pos
+    }
     const play = (id, clip) => {
       if (wc.world.byId.has(id)) wc.world.play(id, clip)
       else if (wc.actors.has(id)) wc.playActor(id, clip, now)
@@ -228,9 +237,11 @@ export class FightController {
       if ((e.type === 'hit' || e.type === 'effect') && e.target !== undefined) { play(e.id, 'attack'); if (e.type === 'hit') play(e.target, 'hit') }
       else if (e.type === 'hit-player') play(e.id, 'attack')
       else if (e.type === 'spent' || e.type === 'fled' || e.type === 'tamed') {
-        if (wc.world.byId.has(e.id)) wc.world.remove([e.id], { faint: e.type === 'spent' })
+        // A beaten or fleeing wild creature scampers off away from her; a tamed one is simply gone.
+        if (wc.world.byId.has(e.id) && e.type !== 'tamed') wc.world.bolt([e.id], from())
+        else if (wc.world.byId.has(e.id)) wc.world.remove([e.id], { faint: false })
         else if (wc.actors.has(e.id)) { this.fainted.add(e.id); wc.animActor(e.id, e.type === 'spent' ? 'faint' : 'idle', now) }
-        else if (wc.pseudo.has(e.id)) { const a = wc.pseudo.get(e.id); wc.pinPseudo(e.id, a.x, a.z, a.heading, e.type === 'spent' ? 'faint' : 'idle', now) }
+        else if (wc.pseudo.has(e.id)) { const a = wc.pseudo.get(e.id); wc.pinPseudo(e.id, a.x, a.z, a.heading, e.type === 'spent' ? 'faint' : 'idle', now, e.type === 'spent' ? 0 : a.air) }
       }
     }
   }
@@ -238,9 +249,9 @@ export class FightController {
   // The creatures go back to their day, whichever the world still holds.
   #free(wc, ids) {
     for (const id of ids) {
+      wc.unpinPseudo(id)
       if (!wc.world.byId.has(id)) continue
       wc.world.unpin(id)
-      wc.unpinPseudo(id)
       wc.release([id])
     }
   }
@@ -329,7 +340,10 @@ export class FightController {
           // A foe the fight took without her world striking it (a shared fight's, or one drawn in) is still on its wander schedule, which would overwrite the pose.
           if (wc.world.byId.get(w.id).mode !== 'engaged') wc.world.freeze([w.id])
           this.#hold(wc, f, w.id, p, asleep)
-        } else if (wc.pseudo.has(w.id)) wc.pinPseudo(w.id, p.x, p.z, heading(p.face), asleep ? 'sleep' : 'alert', now)
+        } else if (wc.pseudo.has(w.id)) {
+          const aloft = aloftInRound(wc.bodies[wc.pseudo.get(w.id).key], w.id, f.round, asleep)
+          wc.pinPseudo(w.id, p.x, p.z, heading(p.face), asleep ? 'sleep' : 'alert', now, aloft ? hoverM(wc.sizeOf(w.id)) : 0)
+        }
       }
       for (const c of line) this.#walkActor(wc, c, at.get(c.id), dt, now, f.round)
     }
@@ -353,7 +367,7 @@ export class FightController {
 
   // A creature the fight has lost must not walk in alive when its cell streams in late.
   #lose(wc, ids) {
-    for (const id of ids) if (wc.world.byId.has(id) && wc.world.byId.get(id).mode !== 'gone') wc.world.remove([id], { faint: false })
+    for (const id of ids) if (wc.world.byId.has(id) && wc.world.byId.get(id).dying === null) wc.world.remove([id], { faint: false })
   }
 
   /** Fights she is not in, played out where they stand: the wild ones held in place and the players' creatures drawn in. */
@@ -433,6 +447,7 @@ export class FightController {
     const now = this.host.seconds()
     if (!this.host.here()) { for (const id of [...wc.actors.keys()]) wc.dropActor(id); return }
     this.host.feet(_pos)
+    if (this.still === null || Math.hypot(_pos.x - this.still.x, _pos.z - this.still.z) > 1) this.still = { x: _pos.x, z: _pos.z, at: now }
     const walking = [...this.party.pocket.walking].map((id) => this.party.get(id))
     for (const id of [...wc.actors.keys()]) if (!walking.some((c) => c.id === id) && !sharedPid(id)) wc.dropActor(id)
     walking.forEach((c, i) => {
@@ -449,8 +464,22 @@ export class FightController {
         a.heading = Math.atan2(dz, dx)
         wc.animActor(c.id, d > leash + 4 ? 'run' : 'walk', now)
       } else wc.animActor(c.id, 'idle', now)
-      easeAir(a, flyOnly(wc.bodies[a.key]) ? hoverM(wc.sizeOf(c.id)) : 0, dt)
+      easeAir(a, this.#aloft(wc.bodies[a.key], c.id, now) ? hoverM(wc.sizeOf(c.id)) : 0, dt)
       a.y = wc.world.height(a.x, a.z) + a.air
     })
+    for (const id of this.spells.keys()) if (!wc.actors.has(id)) this.spells.delete(id)
+  }
+
+  #aloft(body, id, now) {
+    if (flyOnly(body)) return true
+    if (!flies(body)) return false
+    let s = this.spells.get(id)
+    if (s === undefined || now >= s.until) {
+      const k = s === undefined ? Math.floor(now) : s.k + 1
+      const { aloft, holdS } = followSpell(body, id, k, now - this.still.at)
+      s = { k, aloft, until: now + holdS }
+      this.spells.set(id, s)
+    }
+    return s.aloft
   }
 }

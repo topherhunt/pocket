@@ -1,7 +1,7 @@
 import THREE from '../../three-instance.js'
 import { LIFT_REACH, QUANT, STONE_PAD, boundedRadius, eyeLift, levelFor, poolBound, tileOutOfBounds } from './tile-pool.js'
 
-import { buildRockBank, ENVIRONMENTS, ENV_TINTS, ROCK_BAND_COUNT, TINT_GAIN } from '../../props/rock-bank.js'
+import { buildRockBank, ENVIRONMENTS, ENV_TINTS, ROCK_BAND_COUNT, ROCK_IMPOSTOR_LAYERS, TINT_GAIN } from '../../props/rock-bank.js'
 import { ROCK_LOD_AT, ROCK_LOD_HYSTERESIS, ROCK_LOD_FAR_MAX, ROCK_LOD_GONE_MAX, rockLodSize } from '../../props/rock.js'
 import {
   createPropMaterial, setSnowLine, setMossLine, setSnowVary, setMossVary, setPropSolidAt,
@@ -11,9 +11,9 @@ import { PropArena, PropMeshes } from './prop-arena.js'
 import { RimFade, RIM_AT, RIM_PHASES, RIM_SLACK_MIN, tilePhase } from './rim.js'
 import { shade } from '../terrain/chunk-mesh-v2.js'
 import { smoothstep } from '../../sim/mathx.js'
-import { ROCK_TILE_MEAN } from '../../textures.js'
+import { ROCK_TILE_MEAN, TEX_SIZE } from '../../textures.js'
 import { taken, TOLERANCE_M } from '../taken.js'
-import { HEAD_EYE_DECL, HEAD_EYE_GLSL, bindHeadEye } from '../../head-eye.js'
+import { impostorCardExtents } from '../../props/impostor.js'
 import { BiomeField } from '../layers/biome.js'
 import { forestKeepAt } from '../layers/forest.js'
 import { BIOMES } from '../../v3/biomes.js'
@@ -58,13 +58,11 @@ import { BIOMES } from '../../v3/biomes.js'
 // same bed; giants owe a 1.25 km LOD reach at a density the boulders bed could
 // not afford over that disc, and `radius` and `density` are per bed.
 //
-// SIX BEDS, FOUR DRAW CALLS. A bed is a scatter, not a mesh: every bed places
-// the same four tier geometries, so `Rocks` builds ONE PropMeshes -- one
-// InstancedMesh per tier, capped at the sum of the beds' own tier bounds -- and
-// each bed holds a PropArena VIEW over it with its own pool of ids. Six views
-// share the four meshes as six batches would have shared one material, and
-// §5's one-material rule holds as it did: one material object, one program,
-// one atlas, whatever the bed.
+// EVERY BED, TWO DRAW CALLS. A bed is a scatter, not a mesh: every bed places
+// the same mesh tiers, so `Rocks` builds ONE PropMeshes -- one InstancedMesh per
+// mesh tier, capped at the sum of the beds' own tier bounds -- and each bed holds
+// a PropArena VIEW over it with its own pool of ids. The far band is a ROCK
+// picture in the room's SharedCards, drawn in that pool's one draw.
 //
 // WHERE A ROCK GOES IS DECIDED BY WHERE IT IS, not by a roll. A candidate is
 // classified into one of four ENVIRONMENTS -- river, peak, cliff, forest -- from
@@ -1401,45 +1399,11 @@ const CARD_ROUND = 3
 // holds the hill rows' coverage to the mesh's.
 const CARD_PUSH = 0.65
 
-/**
- * The material that draws a 'spun' card (rock-bank.js rockCardGeometry): the
- * stone material's program with the card stood up in world space, facing the
- * head about the instance's box centre and sized to the extent across the view
- * of the ellipsoid in that box (a box's own extent grows 1.41x on a diagonal),
- * and pushed CARD_PUSH of the way to its near face, then carried back into the instance's frame so three's own transform,
- * tint and fade apply unchanged. Assumes the rock group's modelMatrix carries
- * no rotation, since the normal is built in world space.
- */
-export function rockCardMaterial(textureArray) {
-  const material = createPropMaterial(textureArray, { side: THREE.DoubleSide, instancedFade: true })
-  const prev = material.onBeforeCompile
-  material.onBeforeCompile = (shader, renderer) => {
-    prev.call(material, shader, renderer)
-    bindHeadEye(shader.uniforms)
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        attribute vec3 cardBox;
-        ${HEAD_EYE_DECL}`)
-      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-        mat4 cardM = modelMatrix * instanceMatrix;
-        vec3 cardC = ( cardM * vec4( 0.0, cardBox.y, 0.0, 1.0 ) ).xyz;
-        vec3 cardD = normalize( ${HEAD_EYE_GLSL} - cardC );
-        vec3 cardR = cross( vec3( 0.0, 1.0, 0.0 ), cardD );
-        cardR = dot( cardR, cardR ) > 1e-8 ? normalize( cardR ) : vec3( 1.0, 0.0, 0.0 );
-        vec3 cardU = cross( cardD, cardR );
-        mat3 cardA = mat3( cardM );
-        vec3 cardW = cardC + cardD * ${CARD_PUSH.toFixed(3)} * length( ( cardD * cardA ) * cardBox )
-          + cardR * position.x * length( ( cardR * cardA ) * cardBox )
-          + cardU * position.y * length( ( cardU * cardA ) * cardBox );
-        vec3 cardLocal = ( inverse( cardM ) * vec4( cardW, 1.0 ) ).xyz;
-        objectNormal = transpose( mat3( instanceMatrix ) )
-          * normalize( ( cardR * position.x + cardU * position.y ) * ${CARD_ROUND.toFixed(3)} + cardD );`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        transformed = cardLocal;`)
-  }
-  const key = material.customProgramCacheKey
-  material.customProgramCacheKey = () => `${key()}-rockcard`
-  return material
+/** A shape's far band as a SharedCards ROCK picture, framed as rock-bank.js bakeRockImpostor photographs a spun card. */
+export function addRockPicture(cards, shape) {
+  if (shape.card !== 'spun') throw new Error(`Rocks: the shared cards draw a spun rock card, and ${shape.name}'s is '${shape.card}'`)
+  const m = shape.measured
+  return cards.addRockPicture({ hx: m.width / 2, hy: m.height / 2, hz: m.depth / 2 }, CARD_PUSH, impostorCardExtents({ width: 1, height: 1 }), CARD_ROUND)
 }
 
 /**
@@ -2000,11 +1964,11 @@ class RockBed {
     // What this bed asks of each tier's shared mesh; `Rocks` sums them.
     this.tierCaps = this._tierCaps()
 
-    // THE TIER TABLE, one triangle count per band; the arena ids come with
-    // `attach`. The last slot is the 8-triangle card and NO BED DECLINES IT.
+    // THE TIER TABLE, one triangle count per band; the arena ids and the last
+    // slot, the shared card, come with `attach`. NO BED DECLINES THE CARD.
     const geos = this.shape.tiers
     this.tierTris = new Int32Array(ROCK_BAND_COUNT)
-    for (let t = 0; t < ROCK_BAND_COUNT; t++) {
+    for (let t = 0; t < ROCK_BAND_COUNT - 1; t++) {
       // Throw rather than count 0: a silent 0 here would show up as a triangle
       // budget that quietly stops counting.
       const meta = geos[t].userData.rock
@@ -2148,12 +2112,17 @@ class RockBed {
 
   /**
    * Take a view over the shared mesh set, in which this bed's shape is variant
-   * `variant` of every tier.
+   * `variant` of every mesh tier, and whose far band is picture `picture` of
+   * SharedCards `cards`.
    */
-  attach(shared, variant) {
-    this.batch = PropArena.over(shared, this.maxInstances, `v2-rocks-${this.cfg.name}`)
+  attach(shared, variant, cards, picture) {
+    const cardBase = (ROCK_BAND_COUNT - 1) * shared.variantCount
+    this.batch = PropArena.over(shared, this.maxInstances, `v2-rocks-${this.cfg.name}`, { cards: cards.meshes, cardBase })
     this.tierIds = new Int32Array(ROCK_BAND_COUNT)
-    for (let t = 0; t < ROCK_BAND_COUNT; t++) this.tierIds[t] = t * shared.variantCount + variant
+    for (let t = 0; t < ROCK_BAND_COUNT - 1; t++) this.tierIds[t] = t * shared.variantCount + variant
+    this.tierIds[ROCK_BAND_COUNT - 1] = cardBase
+    this.tierTris[ROCK_BAND_COUNT - 1] = cards.cardTris
+    for (let i = 0; i < this.maxInstances; i++) this.batch.setLayerShiftAt(i, picture)
 
     // BORN ON THE CARD, matching what `_growTile` writes: a pool id that somehow
     // reached the arena visible before it was placed would otherwise land in the
@@ -4731,6 +4700,8 @@ const LOOSE_BEDS = new Set(['boulders', 'scree', 'giants'])
 export const LIFT_BEDS = new Set(['scree', 'shore'])
 // The placed stones a world holds at most: two Entrances' SCREEN_POOL (the world's mouths and CaveMouths') and a village's decor boulders. Rocks.stones throws past it.
 export const FIXED_STONES = 320
+// The far rocks' room in the room's SharedCards: a flight over the shipped world peaks near 4100 drawn at once.
+export const ROCK_CARDS = 6144
 const LOOSE_COUNT_CAP = 256
 const looseScratch = new Float32Array(LOOSE_COUNT_CAP * 4)
 
@@ -4756,8 +4727,10 @@ export class Rocks {
    * @param opts.pins     [x, z] points the hollow bed seats its boulders at, one per 300 m tile (a hidden people's glades).
    * @param opts.islandBiomes  The island's BiomeQuery; the beds with a `biome` (the canyon's crags) exist only when it is given.
    * @param opts.fixed    room on every tier for the placed stones `stones()` hands out (boulders.js, entrances.js); see FIXED_STONES.
+   * @param opts.cards    the room's SharedCards, which draws the far band; required. Its pictures are blank until `fillCards`.
    */
-  constructor(scene, field, water, layers, textureArray, { seed = 1, ground = null, hollows = true, bank = null, bounds = null, keepOut = null, islandBiomes = null, pins = [], fixed = FIXED_STONES } = {}) {
+  constructor(scene, field, water, layers, textureArray, { seed = 1, ground = null, hollows = true, bank = null, bounds = null, keepOut = null, islandBiomes = null, pins = [], fixed = FIXED_STONES, cards = null } = {}) {
+    if (!cards || typeof cards.addRockPicture !== 'function') throw new Error('Rocks: needs the SharedCards its far band is drawn by')
     if (!field || typeof field.scatterAt !== 'function') throw new Error('Rocks: needs a V2Height with scatterAt')
     if (!water || typeof water.levelAt !== 'function' || typeof water.shoreDistAt !== 'function') {
       throw new Error('Rocks: needs WaterSurfaces with levelAt and shoreDistAt')
@@ -4776,8 +4749,7 @@ export class Rocks {
     if (bank === null) bank = buildRockBank()
     this.bank = bank
 
-    // ONE material for every bed's meshes, and `cardMaterial` for the spun far
-    // tier: two programs and one atlas whatever the bed.
+    // ONE material for every bed's meshes: one program and one atlas whatever the bed.
     //
     // FRONT FACES ONLY, alone among the prop materials. Every other one draws
     // cutout foliage, where both sides of a leaf are the same leaf; a rock is a
@@ -4799,7 +4771,7 @@ export class Rocks {
       bump: true,
       instancedFade: true,
     })
-    this.cardMaterial = rockCardMaterial(textureArray)
+    this.textureArray = textureArray
 
     // A room (DESIGN.md §30) has no hollow bed: no village inside a village.
     const beds = BEDS.filter((cfg) => (hollows || !cfg.hollow) && (islandBiomes !== null || cfg.biome === undefined))
@@ -4820,29 +4792,40 @@ export class Rocks {
     hollow = hollows ? this.beds.find((b) => b.cfg.hollow) : null
     this._hollowCol = new Float64Array(SPAN_STRIDE)
 
-    // ONE MESH PER TIER FOR THE WHOLE LAYER, capped at the sum of what every bed
-    // bounded for that tier (`_tierCaps`): each bed's cap already holds its own
-    // population and its ghosts' room, so the sum holds the union. A bed's shape
-    // is a variant column of the set, and today every bed takes the boulder, so
-    // the set is three meshes and the cap's geometries go undrawn and disposed.
+    // ONE MESH PER MESH TIER FOR THE WHOLE LAYER, capped at the sum of what every
+    // bed bounded for that tier (`_tierCaps`): each bed's cap already holds its
+    // own population and its ghosts' room, so the sum holds the union. A bed's
+    // shape is a variant column of the set, and today every bed takes the
+    // boulder, so the set is two meshes and the cap's geometries, and every
+    // shape's own card geometry, go undrawn and disposed. The card band's sum is
+    // what the layer claims of the shared cards.
     const shapes = []
     for (const bed of this.beds) if (!shapes.includes(bed.shape)) shapes.push(bed.shape)
+    const meshTiers = ROCK_BAND_COUNT - 1
     const caps = new Array(ROCK_BAND_COUNT).fill(fixed)
     this._fixedLeft = fixed
     for (const bed of this.beds) for (let t = 0; t < ROCK_BAND_COUNT; t++) caps[t] += bed.tierCaps[t]
     this.meshes = new PropMeshes(
-      Array.from({ length: ROCK_BAND_COUNT }, (_, t) => ({ geometries: shapes.map((sh) => sh.tiers[t]) })),
-      caps,
-      (t, v) => (t === ROCK_BAND_COUNT - 1 && shapes[v].card === 'spun' ? this.cardMaterial : this.material),
+      Array.from({ length: meshTiers }, (_, t) => ({ geometries: shapes.map((sh) => sh.tiers[t]) })),
+      caps.slice(0, meshTiers),
+      this.material,
       'v2-rocks'
     )
+    this.cards = cards
+    cards.claim('rocks', caps[meshTiers])
+    this.cardPicture = shapes.map((sh) => addRockPicture(cards, sh))
+    this.shapes = shapes
     this.batch = new THREE.Group()
     this.batch.name = 'v2-rocks'
     this.batch.frustumCulled = false
     for (const mesh of this.meshes.meshes) this.batch.add(mesh)
-    for (const bed of this.beds) bed.attach(this.meshes, shapes.indexOf(bed.shape))
+    for (const bed of this.beds) {
+      const v = shapes.indexOf(bed.shape)
+      bed.attach(this.meshes, v, cards, this.cardPicture[v])
+    }
+    this.views = this.beds.map((bed) => bed.batch)
     scene.add(this.batch)
-    const drawn = new Set(shapes.flatMap((sh) => sh.tiers))
+    const drawn = new Set(shapes.flatMap((sh) => sh.tiers.slice(0, meshTiers)))
     for (const g of bank.geometries) if (!drawn.has(g)) g.dispose()
 
     this.buildMs = performance.now() - t0
@@ -5156,20 +5139,38 @@ export class Rocks {
     return false
   }
 
-  /** The boulder every bed takes, its tiers and measured extents, and the one stone material. */
+  /** The boulder every bed takes, its tiers, each band's triangles (the last the shared card), measured extents, and the one stone material. */
   boulder() {
-    const shape = this.beds[0].shape
-    return { tiers: shape.tiers, measured: shape.measured, material: this.material }
+    const bed = this.beds[0]
+    return { tiers: bed.shape.tiers, tris: Array.from(bed.tierTris), measured: bed.shape.measured, material: this.material }
   }
 
   /**
-   * A view of `pool` placed boulders drawn in the rocks' own meshes, so they cost no draw call of their own: `{ arena, ids }`, `ids[t]` the geometry id of tier t (the last the card). Out of the room `opts.fixed` reserved.
+   * A view of `pool` placed boulders drawn in the rocks' own meshes and cards, so they cost no draw call of their own: `{ arena, ids }`, `ids[t]` the geometry id of tier t (the last the card). Out of the room `opts.fixed` reserved. It shows and hides with the rocks (`setShown`).
    */
   stones(pool, name) {
     if (pool > this._fixedLeft) throw new Error(`Rocks.stones: ${name} wants ${pool}, and ${this._fixedLeft} of opts.fixed are left`)
     this._fixedLeft -= pool
     const bed = this.beds[0]
-    return { arena: PropArena.over(this.meshes, pool, name), ids: bed.tierIds.slice() }
+    const arena = PropArena.over(this.meshes, pool, name, { cards: this.cards.meshes, cardBase: bed.tierIds[ROCK_BAND_COUNT - 1] })
+    for (let i = 0; i < pool; i++) arena.setLayerShiftAt(i, this.cardPicture[this.shapes.indexOf(bed.shape)])
+    this.views.push(arena)
+    return { arena, ids: bed.tierIds.slice() }
+  }
+
+  /** Draw every bed and placed stone or none: the far cards are shared instances, so the group's `visible` alone would leave them. */
+  setShown(shown) {
+    this.batch.visible = shown
+    for (const view of this.views) view.setShown(shown)
+  }
+
+  /** Copy each shape's photograph (rock-bank.js bakeRockImpostor, into the prop atlas) into its picture; the pool is new every room, so this runs every room. */
+  fillCards() {
+    const stride = TEX_SIZE * TEX_SIZE * 4
+    this.shapes.forEach((sh, v) => {
+      const layer = ROCK_IMPOSTOR_LAYERS[sh.name]
+      this.cards.setPixels(this.cardPicture[v], this.textureArray.image.data.subarray(layer * stride, (layer + 1) * stride))
+    })
   }
 
   /** The boulder() drawn with matrix elements `e`: its stone on the vertical through `ex, ez` metres off its origin, as a shared [bottom, top] in world metres, or null over none. For entrances.js. */
@@ -5617,6 +5618,5 @@ export class Rocks {
   dispose() {
     this.meshes.dispose()
     this.material.dispose()
-    this.cardMaterial.dispose()
   }
 }

@@ -8,6 +8,7 @@ import { planWorld } from '../src/v2/layers/world-plan.js'
 import { SETTLEMENTS, hiddenSites, settlementsOccupyAt } from '../src/v2/layers/settlements.js'
 import { buildSettlement } from '../src/v2/render/dwellings/index.js'
 import { Rocks } from '../src/v2/render/rocks.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { buildTextureArray } from '../src/textures.js'
 import { loadIslandField } from './lib/island-field.mjs'
 
@@ -41,7 +42,7 @@ const water = {
 }
 const texArray = buildTextureArray()
 const grow = (pins, at) => {
-  const rocks = new Rocks(new THREE.Scene(), field, water, layers, texArray, { seed: SEED, pins })
+  const rocks = new Rocks(new THREE.Scene(), field, water, layers, texArray, { seed: SEED, pins, cards: new SharedCards(16384) })
   rocks.place(at.x, at.z)
   return rocks
 }

@@ -25,6 +25,7 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 
 import { Rocks } from '../src/v2/render/rocks.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { buildTextureArray } from '../src/textures.js'
 import { Heightmap } from '../src/v2/height/heightmap.js'
 import { V2Height, WORLD_SEED } from '../src/v2/height/field.js'
@@ -66,7 +67,7 @@ const scene = new THREE.Scene()
 // material every swept bed reuses, the three non-scree beds (which the spacing
 // metric counts and which no lever here moves), and the RockBed class itself,
 // which rocks.js does not export.
-const base = new Rocks(scene, countingField, ridge.water, layers, texArray, { seed: 7, seeds: 2 })
+const base = new Rocks(scene, countingField, ridge.water, layers, texArray, { seed: 7, seeds: 2, cards: new SharedCards(16384) })
 const RockBed = Object.getPrototypeOf(base.beds[0]).constructor
 const SCREE = base.beds.findIndex((b) => b.cfg.name === 'scree')
 const cfg = base.beds[SCREE].cfg

@@ -20,6 +20,8 @@ export const WILD = {
   epoch: 28, // wander epoch, seconds
   walkShare: 0.85, // longest walk, of an epoch
   fade: 1.2, // seconds to scale in or out
+  boltS: 3.5, // a beaten or fleeing creature runs this long before it fades
+  boltX: 1.6, // at this multiple of its run speed
   alert: [0.7, 1.4], // seconds from noticing to acting; a display holds `displayS`, a stalker `holdS`
   displayS: 1.8,
   holdS: [1, 2],
@@ -49,6 +51,7 @@ export const WILD = {
 // Perch height ranges (m); a flyer that can walk also lands (HOP_M of ground wander, in 4 s beats).
 const AIR = { flyer: [0.6, 3.9], floater: [0.6, 2.4] }
 const HOP_M = 2.5
+const BOLT_VEER = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]
 const REACTING = new Set(['alert', 'hold', 'stalk', 'hunt', 'back'])
 const CALLS = new Set(['stalk', 'flee', 'display'])
 // Cumulative shares of the beats at a waypoint [graze, look, rest]; the rest is a stand.
@@ -133,7 +136,12 @@ export class WildWorld {
   /** Hold a creature at a spot and heading (a fight's staging) until unpinned; its schedule resumes from where the day has it. `air` eases it to that height (null: the schedule's). */
   pin(id, x, z, heading, air = null) { this.#some(id); this.pins.set(id, { x, z, heading, air }) }
 
-  unpin(id) { this.pins.delete(id) }
+  /** Let go of a pin; the creature eases from its pinned height to its schedule's rather than jumping. */
+  unpin(id) {
+    this.pins.delete(id)
+    const c = this.byId.get(id)
+    if (c) c.settle = true
+  }
 
   /** Let a held creature go back to its day, deaf to you for WILD.calmS. */
   release(ids) {
@@ -150,6 +158,24 @@ export class WildWorld {
       c.anim = faint ? 'faint' : 'idle'
       c.animAt = this.now
       c.dying = this.now + (faint ? this.bodies[c.key].clips.faint.dur : 0)
+    }
+  }
+
+  /** A beaten or fleeing creature scrambles off away from `from` ({x, z}), fast, and fades out WILD.boltS later. */
+  bolt(ids, from) {
+    for (const c of this.#some(ids)) {
+      const s = this.#sched(c, this.now)
+      this.gone.add(c.id)
+      this.pins.delete(c.id)
+      c.off.x = c.x - s.x
+      c.off.z = c.z - s.z
+      c.mode = 'bolt'
+      c.boltFrom = { x: from.x, z: from.z }
+      c.runV *= WILD.boltX
+      c.anim = 'run'
+      c.animAt = this.now
+      c.oneShot = null
+      c.dying = this.now + WILD.boltS
     }
   }
 
@@ -282,7 +308,7 @@ export class WildWorld {
       leash: leashOf(size), restless: clamp((reaction === 'ignore' ? 0.35 : 0.7) * tempo, 0.1, 0.95),
       walkV: clamp((0.7 + 0.35 * Math.sqrt(size)) * (0.75 + 0.25 * tempo), 0.5, 1.7), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
       sense: senseM(reaction, tierIndex), attackM: clamp(1.4 + 0.35 * size, 1.4, 4),
-      threatM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(16 + 2 * size, 17, 30), rushM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(6 + 1.5 * size, 7, 14), phase: hash(...seedKey, 0x7a1c)() * 100, air: 0, calledAt: -1e9, from: null,
+      threatM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(16 + 2 * size, 17, 30), rushM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(6 + 1.5 * size, 7, 14), phase: hash(...seedKey, 0x7a1c)() * 100, air: 0, calledAt: -1e9, from: null, settle: false, boltFrom: null,
       mode: 'wander', off: { x: 0, z: 0 }, x: hx, z: hz, y: 0, heading: hash(...seedKey, 0x4d)() * 2 * Math.PI, anim: 'idle', animAt: this.now,
       born: this.now, dying: null, oneShot: null, oneShotAt: 0, t: 0, sensed: false, seen: false, calmUntil: 0, epochK: null, wps: null, rejoin: null, px: hx, pz: hz,
       sch: { x: hx, z: hz, heading: 0, anim: 'idle', air: 0, rest: false },
@@ -502,6 +528,15 @@ export class WildWorld {
 
     if (c.mode === 'gone' || c.mode === 'engaged') {
       if (c.mode === 'engaged' && !this.pins.has(c.id)) face(you.x, you.z)
+    } else if (c.mode === 'bolt') {
+      // Straight away from her, veering round water or the coast while that still takes it further off.
+      const away = Math.atan2(c.z - c.boltFrom.z, c.x - c.boltFrom.x), r = c.runV * dt
+      const veer = BOLT_VEER.find((v) => this.#ok(c.swims, c.x + r * Math.cos(away + v), c.z + r * Math.sin(away + v)))
+      if (veer !== undefined) {
+        c.heading = away + veer
+        move(c.x + 10 * Math.cos(c.heading), c.z + 10 * Math.sin(c.heading), c.runV)
+      }
+      anim('run')
     } else if (c.mode === 'wander') {
       const out = fights ? this.#circle(c.x, c.z, c.size) : -1
       if (out >= 0) {
@@ -593,11 +628,14 @@ export class WildWorld {
       const wl = this.waterLevel(c.x, c.z)
       c.y = Math.max(ground + 0.05, (wl ?? ground) - Math.min(0.4, 0.25 * this.bodies[c.key].sizeM * c.scale))
     } else {
-      // A pinned height or a faint is eased toward, so a flyer rises, lands or falls rather than jumping.
-      const eased = c.mode === 'gone' || (pin && pin.air !== null)
-      const want = c.resting || c.mode === 'gone' ? 0 : eased ? pin.air : s.air
+      // A pinned height, a faint, a bolt or the first beats after a pin is let go are eased toward, so a flyer rises, lands
+      // or falls rather than jumping. A bolting flyer takes off; one that cannot fly runs on the ground.
+      const pinned = pin && pin.air !== null
+      const eased = c.mode === 'gone' || c.mode === 'bolt' || pinned || c.settle
+      const want = c.resting || c.mode === 'gone' ? 0 : c.mode === 'bolt' ? (c.flies ? Math.max(s.air, 2.5) : 0) : pinned ? pin.air : s.air
       if (eased) easeAir(c, want, dt)
       else c.air = want
+      if (c.settle && !pin && Math.abs(c.air - want) < 0.02) c.settle = false
       c.y = ground + c.air
     }
     if (c.oneShot && this.now - c.oneShotAt >= this.bodies[c.key].clips[c.oneShot].dur) c.oneShot = null

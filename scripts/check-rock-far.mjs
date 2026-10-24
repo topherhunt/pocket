@@ -1,4 +1,4 @@
-// A far boulder's card, checked against the mesh it replaces: one
+// A far boulder's shared card (a SharedCards ROCK picture), checked against the mesh it replaces: one
 // rock drawn both ways under the same light, the same eye and the same
 // instance matrices (rock-far-probe.html), the two pictures' mean colour,
 // mean brightness and covered ground compared.
@@ -112,7 +112,7 @@ if (failed) {
 
 console.log(`far rock probe on ${report.renderer}`)
 console.log(`boulder ${report.measured.width.toFixed(2)} x ${report.measured.height.toFixed(2)} x ${report.measured.depth.toFixed(2)} m`)
-check(report.far.tier === 'card' && report.far.triangles === 8, 'the far tier drawn is the eight-triangle card', `${report.far.tier}, ${report.far.triangles} triangles`)
+check(report.far.tier === 'shared card' && report.far.kind === 5 && report.far.triangles === 2, 'the far tier drawn is a ROCK picture on the shared cards\' quad', `${report.far.tier}, kind ${report.far.kind}, ${report.far.triangles} triangles`)
 
 for (const row of report.rows) {
   const { mesh, far } = row

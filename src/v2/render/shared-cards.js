@@ -9,7 +9,7 @@ import { PropMeshes } from './prop-arena.js'
 // ---------------------------------------------------------------------------
 // THE SHARED CARDS. Every far card of the ground litter (stumps, logs, skeletons, skulls, mushrooms) is one instance of ONE unit quad in ONE InstancedMesh, so the whole band is a single draw call however many kinds there are. A layer's instance carries its picture index in `aLayerShift` (PropArena `cards`); the quad's extents come from a uniform row per picture and its picture from a layer of one 128 px array.
 //
-// A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) or HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule).
+// A picture is SPUN (the quad turns about the instance's Y to face her, billboardVertex), CANOPY (spun, and lit as a tree card is: material.js facingNormal at the trees' cardFacing and the trees' albedo-weighted night lift, so a clump matches the single cards around it; every other picture is facingNormal at 1, CARD_NORMAL), AXIAL (the piece lies along its own Z and its card stands along it: turned about Y from the piece's X toward her by its picture's turn share, then rolled about its axis from upright toward her by its roll share; a log takes no turn and the whole roll, a boat half the roll and a quarter of the turn, so a boat seen from above leans toward her and never lies flat on the water, and one seen end-on shows some of its side), FIXED (the quad stays in the XY plane the instance matrix put it in: a face on a wall) HEADING (the side view along the instance's +X, turned toward her only as far as keeps it within 45 degrees of face-on: critters.js HEADING_CARD_VERTEX, the wildlife cards' rule) or ROCK (stood up in world space facing her about the box centre of a rolled, squashed solid, sized to its ellipsoid across the view, pushed toward her and shaded as a lump: `addRockPicture`).
 //
 // Pictures are stored top row first (the prop atlas's order); critter bakes arrive bottom row first and `setCritterPixels` flips them.
 //
@@ -24,6 +24,7 @@ const AXIAL = 1
 const FIXED = 2
 const CANOPY = 3
 const HEADING = 4
+const ROCK = 5
 
 const VERTEX_COMMON = /* glsl */ `
   #define PROP_FADE_ATTRIBUTE
@@ -35,9 +36,14 @@ const VERTEX_COMMON = /* glsl */ `
   varying vec2 vCardUv;
   flat varying float vCardLayer;
   flat varying float vCardCanopy;
+  flat varying float vCardRock;
+  flat varying vec3 vCardFront;
+  flat varying vec3 vCardSx;
+  flat varying vec3 vCardSy;
+  varying vec2 vCardFan;
   ${HEAD_EYE_DECL}`
 
-// Table row 0 is the box (cx, cy, halfWidth, halfHeight) in the instance's frame; row 1 the mode (kind, tilt or roll share, turn share, 0). Spun and fixed: the picture stands in the XY plane centred at (cx, cy). Axial: the picture runs along -Z through (cx, cy, 0), turned about Y and rolled about its own length toward the eye by the two shares. A turn share under 1 flips sides as she crosses the keel's line end-on: both oblique views are equally right there.
+// Table row 0 is the box (cx, cy, halfWidth, halfHeight) in the instance's frame; row 1 the mode (kind, tilt or roll share, turn share, 0). A rock's rows are (hx, hy, hz, push) and (kind, frame width, frame height, round): see addRockPicture. Spun and fixed: the picture stands in the XY plane centred at (cx, cy). Axial: the picture runs along -Z through (cx, cy, 0), turned about Y and rolled about its own length toward the eye by the two shares. A turn share under 1 flips sides as she crosses the keel's line end-on: both oblique views are equally right there.
 const VERTEX_BODY = /* glsl */ `
   {
     float cardId = floor( aLayerShift + 0.5 );
@@ -47,8 +53,32 @@ const VERTEX_BODY = /* glsl */ `
     float ck = cm.x;
     vCardLayer = cardId;
     vCardCanopy = abs( ck - 3.0 ) < 0.5 ? 1.0 : 0.0;
+    vCardRock = 0.0;
+    vCardFront = vec3( 0.0 );
+    vCardSx = vec3( 0.0 );
+    vCardSy = vec3( 0.0 );
+    vCardFan = vec2( 0.0 );
     vCardUv = vec2( position.x + 0.5, 0.5 - position.y );
-    if ( abs( ck - 2.0 ) < 0.5 ) {
+    if ( abs( ck - 5.0 ) < 0.5 ) {
+      // Assumes the group's modelMatrix carries no rotation: the card is built in world space and carried back.
+      mat4 cim = modelMatrix * instanceMatrix;
+      mat3 cia = mat3( cim );
+      vec3 cc = ( cim * vec4( 0.0, cb.y, 0.0, 1.0 ) ).xyz;
+      vec3 cd = normalize( ${HEAD_EYE_GLSL} - cc );
+      vec3 cr = cross( vec3( 0.0, 1.0, 0.0 ), cd );
+      cr = dot( cr, cr ) > 1e-8 ? normalize( cr ) : vec3( 1.0, 0.0, 0.0 );
+      vec3 cu = cross( cd, cr );
+      vec2 cq = vec2( 2.0 * position.x * cm.y, -1.0 + ( 2.0 * position.y + 1.0 ) * cm.z );
+      vec3 cw = cc + cd * cb.w * length( ( cd * cia ) * cb.xyz )
+        + cr * cq.x * length( ( cr * cia ) * cb.xyz )
+        + cu * cq.y * length( ( cu * cia ) * cb.xyz );
+      transformed = ( inverse( cim ) * vec4( cw, 1.0 ) ).xyz;
+      vCardRock = 1.0;
+      vCardFront = mat3( viewMatrix ) * ( cd + cu * ( cm.z - 1.0 ) * cm.w );
+      vCardSx = mat3( viewMatrix ) * cr * cm.y * cm.w;
+      vCardSy = mat3( viewMatrix ) * cu * cm.z * cm.w;
+      vCardFan = 2.0 * position.xy;
+    } else if ( abs( ck - 2.0 ) < 0.5 ) {
       transformed = vec3( cb.x + 2.0 * position.x * cb.z, cb.y + 2.0 * position.y * cb.w, 0.0 );
     } else if ( abs( ck - 4.0 ) < 0.5 ) {
       transformed = vec3( cb.x + 2.0 * position.x * cb.z, cb.y + 2.0 * position.y * cb.w, 0.0 );
@@ -77,6 +107,11 @@ const FRAGMENT_COMMON = /* glsl */ `
   varying vec2 vCardUv;
   flat varying float vCardLayer;
   flat varying float vCardCanopy;
+  flat varying float vCardRock;
+  flat varying vec3 vCardFront;
+  flat varying vec3 vCardSx;
+  flat varying vec3 vCardSy;
+  varying vec2 vCardFan;
   uniform float uCardFacing;
   uniform highp sampler2DArray uCardPics;
   ${IGN_GLSL}`
@@ -196,6 +231,21 @@ export class SharedCards {
     return i
   }
 
+  /** A ROCK picture: `box` the half extents of the solid's ellipsoid in its own frame, origin at the foot; `push` how far toward her the card stands, as a share of that ellipsoid's depth along the view; `frame` the photograph's width and height in units of the box's half extents (impostorCardExtents of a unit box, the bottom edge at the foot); `round` how far the normal leans out toward the card's rim, so it shades as the solid's visible hemisphere does. */
+  addRockPicture({ hx, hy, hz }, push, frame, round) {
+    if (!(hx > 0) || !(hy > 0) || !(hz > 0)) throw new Error(`SharedCards: a rock needs positive half extents, got ${hx} x ${hy} x ${hz}`)
+    if (!(push >= 0 && push <= 1)) throw new Error(`SharedCards: a rock's push must be in [0, 1], got ${push}`)
+    if (!(frame.width > 0) || !(frame.height > 0)) throw new Error(`SharedCards: a rock needs a positive frame, got ${frame.width} x ${frame.height}`)
+    if (!(round >= 0)) throw new Error(`SharedCards: a rock's round must be non-negative, got ${round}`)
+    if (this.pictures === this.room) this._grow()
+    const i = this.pictures++
+    const t = this.table.image.data
+    t.set([hx, hy, hz, push], i * 4)
+    t.set([ROCK, frame.width, frame.height, round], (this.room + i) * 4)
+    this.table.needsUpdate = true
+    return i
+  }
+
   /** The table's rows as fresh Vector4s, for the gates: `box[i]` and `mode[i]` per picture. */
   get box() {
     return this._rows(0)
@@ -259,7 +309,8 @@ export class SharedCards {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${FRAGMENT_COMMON}`)
         .replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor *= texture( uCardPics, vec3( vCardUv, vCardLayer ) );\n${FADE_FRAGMENT}`)
-        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${facingNormal('( vCardCanopy > 0.5 ? uCardFacing : 1.0 )')}`)
+        // A rock's rounded normal is interpolated exactly as the bake-matched 3x3 fan's normalized vertex normals were (centre, edge midpoints, corners): lerping the raw vector across the quad tilts the middle too far and the card reads 15% dark under a front sun.
+        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nif ( vCardRock > 0.5 ) { vec2 cfa = abs( vCardFan ); bool cfx = cfa.x >= cfa.y; float cft = max( cfa.x, cfa.y ); vec3 cfj = cfx ? sign( vCardFan.x ) * vCardSx : sign( vCardFan.y ) * vCardSy; vec3 cfn = cfx ? sign( vCardFan.y ) * vCardSy : sign( vCardFan.x ) * vCardSx; normal = normalize( mix( normalize( vCardFront ), mix( normalize( vCardFront + cfj ), normalize( vCardFront + cfj + cfn ), min( cfa.x, cfa.y ) / max( cft, 1e-4 ) ), cft ) ); }\nelse ${facingNormal('( vCardCanopy > 0.5 ? uCardFacing : 1.0 )')}`)
       tierTintSplice(shader, CARD_TIER)
     }
     material.customProgramCacheKey = () => 'shared-card'

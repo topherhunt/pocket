@@ -24,6 +24,7 @@
 import * as THREE from 'three'
 
 import { Rocks } from '../src/v2/render/rocks.js'
+import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { WaterSurfaces } from '../src/v2/render/water-surfaces.js'
 import { buildTextureArray } from '../src/textures.js'
 import { setPropClock } from '../src/material.js'
@@ -49,7 +50,7 @@ height.setLayers(layers)
 const water = new WaterSurfaces({ water: { material: new THREE.ShaderMaterial(), group: new THREE.Group() }, layers, field: height })
 water.rebuild()
 
-const rocks = new Rocks(new THREE.Scene(), height, water, layers, buildTextureArray(), { seed: SEED })
+const rocks = new Rocks(new THREE.Scene(), height, water, layers, buildTextureArray(), { seed: SEED, cards: new SharedCards(16384) })
 
 const peak = rocks.beds.map(() => ({ used: 0, x: 0, z: 0 }))
 const lo = -WORLD_HALF + MARGIN

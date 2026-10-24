@@ -5,7 +5,7 @@
 
 import { readFileSync } from 'node:fs'
 import { startFight } from '../src/pocket/combat.js'
-import { aloftInRound } from '../src/pocket/posture.js'
+import { SPELL_S, STILL_S, aloftInRound, followSpell } from '../src/pocket/posture.js'
 import { KNEEL } from '../src/pocket/field.js'
 import { FOLD } from '../src/pocket/respect.js'
 import { FORMS, fighter } from '../src/pocket/stats.js'
@@ -342,6 +342,12 @@ check(threw, 'a second creature cannot be sealed without a free slot')
   const hov = share(rounds('solarch')), std = share(rounds('stumpowl'))
   check(hov > 0.6 && hov < 0.8 && std > 0.2 && std < 0.4, 'a flyer keeps its roster preference most rounds and swaps for some: solarch hovers, stumpowl stands', `solarch aloft ${(100 * hov).toFixed(0)}%, stumpowl aloft ${(100 * std).toFixed(0)}%`)
   check(rounds('solarch', true).every((x) => !x), 'a flyer that can stand lands while asleep')
+  const spells = (form, stillS) => Array.from({ length: 400 }, (_, k) => followSpell(body[form], `f:${form}`, k, stillS))
+  const aloft = (a) => a.filter((x) => x.aloft).length / a.length
+  const lens = [...spells('solarch', 0), ...spells('stumpowl', 0)].map((x) => x.holdS)
+  check(Math.min(...lens) >= SPELL_S[0] && Math.max(...lens) <= SPELL_S[1] && Math.max(...lens) - Math.min(...lens) > 60, `a follower that flies and walks holds each posture ${SPELL_S[0]}-${SPELL_S[1]} s`, `${Math.min(...lens).toFixed(0)} to ${Math.max(...lens).toFixed(0)} s`)
+  const [hovM, stdM, hovStill] = [aloft(spells('solarch', 0)), aloft(spells('stumpowl', 0)), aloft(spells('solarch', STILL_S))]
+  check(hovM > stdM + 0.15 && hovStill < hovM * 0.5, 'such a follower leans to its roster preference, and to land once she has stood still a while', `solarch aloft ${(100 * hovM).toFixed(0)}% walking, ${(100 * hovStill).toFixed(0)}% once she stands; stumpowl ${(100 * stdM).toFixed(0)}%`)
 }
 
 // --- the save

@@ -48,7 +48,7 @@ const texArray = buildTextureArray()
 
 /** A world grown about (cx, cz): the rocks, the trees the screens' pines are planted in (never placed, so no wood of their own), and the entrances. */
 const boot = (cx, cz, { seed = 7, radius = null } = {}) => {
-  const rocks = new Rocks(new THREE.Scene(), field, water, layers, texArray, { seed })
+  const rocks = new Rocks(new THREE.Scene(), field, water, layers, texArray, { seed, cards: new SharedCards(16384) })
   rocks.place(cx, cz)
   const scene = new THREE.Scene()
   const trees = new Trees(new THREE.Scene(), field, water, texArray, { cards: new SharedCards(12288), seed, plantRoom: SCREEN_POOL })
@@ -349,7 +349,7 @@ console.log('\nthe face')
 console.log('\nthe screens\' stones grow what a boulder does')
 {
   const site0 = boot(-900, -900, { radius: 450 }).e.sites()[0]
-  const rocks = new Rocks(new THREE.Scene(), field, water, layers, texArray, { seed: 7 })
+  const rocks = new Rocks(new THREE.Scene(), field, water, layers, texArray, { seed: 7, cards: new SharedCards(16384) })
   rocks.place(site0.x, site0.z)
   const trees = new Trees(new THREE.Scene(), field, water, texArray, { cards: new SharedCards(12288), seed: 7, rocks, plantRoom: SCREEN_POOL })
   trees.place(site0.x, site0.z)

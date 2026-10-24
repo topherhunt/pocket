@@ -84,7 +84,7 @@ import { Grass, TILE as GRASS_TILE } from './render/grass.js'
 import { TerrainTint } from '../terrain/terrain-tint.js'
 import { createPlainTerrainMaterial } from '../terrain/terrain-material.js'
 import { preloadTerrainDetail } from '../terrain/grit-texture.js'
-import { Rocks } from './render/rocks.js'
+import { Rocks, ROCK_CARDS } from './render/rocks.js'
 import { Mushrooms, TILE as MUSHROOM_TILE } from './render/mushrooms.js'
 import { Deadwood, TILE as DEADWOOD_TILE, loadDeadwoodBank } from './render/deadwood.js'
 import { SharedCards } from './render/shared-cards.js'
@@ -2054,7 +2054,7 @@ function applyLitterVisibility() {
 }
 
 function applyRockVisibility() {
-  rocks.batch.visible = questToggles.boulders
+  rocks.setShown(questToggles.boulders)
   // The village mouths are on their boulders' faces, so they go with the row.
   if (entrances) entrances.batch.visible = entrances.shown = questToggles.boulders
 }
@@ -4382,6 +4382,7 @@ function bakeImpostors() {
   // there is nothing per-bed about it -- a bed picks a shape and the shape's
   // picture serves every bed that picked it, so it lives on the bank.
   const rockCards = once('rocks', () => bakeRockImpostor(renderer, propTextures))
+  rocks.fillCards()
   // NOT on that list: the hearth builds a card MESH of its own each time, so its
   // bake is per-hearth and not per-atlas; the bridges' picture lives in this room's card pool.
   if (bridges) bridges.bakeCard(renderer)
@@ -5543,10 +5544,16 @@ async function buildRoom(room, at) {
   // ground. The menu's rock rows do not weaken it -- the toggle only sets
   // `batch.visible` and the beds are placed and stepped either way, so what the
   // trees see does not change when the rocks are switched off.
+  // One quad mesh draws every far shared card (rocks, stumps, logs, bones, mushrooms...); a full mesh warns and shows nothing more.
+  sharedCards = new SharedCards(12288 + ROCK_CARDS + PALISADE_CARDS + (room.island ? FLORA_POOL_CARDS : 0))
+  scene.add(sharedCards.group)
+  window.v2cards = sharedCards // console: `v2cards.stats`
+  window.v2treeFacing = (k) => { cardFacing.value = k } // console: tree cards' sun-facing, 0 flat to 1 CARD_NORMAL
+  window.v2treeMeshGain = (g) => { treeMeshGain.value = g } // console: LOD0/LOD1 tree albedo
+  lighting.patch(sharedCards.material, { mode: 'vertex', cacheKey: 'v2-shared-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' }, goo: gooLook.shader('stain') })
   await bootStep('rocks')
-  rocks = new Rocks(scene, height, waterSurfaces, layers, propTextures, { seed, ground: terrain, hollows: room.hollows, bank, bounds, islandBiomes: room.island ? islandBake.biomes : null, pins: room.island ? hiddenSites(room.settlements).map((h) => [h.x, h.z]) : [], keepOut: townPlan ? (x, z, r) => townsOccupyAt(townPlan.towns, x, z, r) || layers.clefts.occupiesAt(x, z, r) || (room.island && settlementsOccupyAt(room.settlements, x, z, r)) : null })
+  rocks = new Rocks(scene, height, waterSurfaces, layers, propTextures, { seed, ground: terrain, hollows: room.hollows, bank, bounds, islandBiomes: room.island ? islandBake.biomes : null, pins: room.island ? hiddenSites(room.settlements).map((h) => [h.x, h.z]) : [], keepOut: townPlan ? (x, z, r) => townsOccupyAt(townPlan.towns, x, z, r) || layers.clefts.occupiesAt(x, z, r) || (room.island && settlementsOccupyAt(room.settlements, x, z, r)) : null, cards: sharedCards })
   lighting.patch(rocks.material, { mode: 'vertex', cacheKey: 'v2-rock', goo: gooLook.shader('stain') })
-  lighting.patch(rocks.cardMaterial, { mode: 'vertex', cacheKey: 'v2-rock-card' })
   rocks.syncBands(layers)
   rocks.place(spawn.x, spawn.z)
   const rs = rocks.stats
@@ -5575,13 +5582,6 @@ async function buildRoom(room, at) {
   let plots = room.village ? roomSpec.gardens.map((g) => ({ x: g.x, z: g.z, r: g.r, spots: gardenSpots(g) }))
     : townPlan ? townPlan.towns.flatMap((t) => t.works.filter((w) => w.kind === 'field').map((w) => ({ x: w.x, z: w.z, r: Math.max(...w.outline.map(([lx, lz]) => Math.hypot(lx, lz))), spots: fieldSpots(w) })))
     : []
-  // One quad mesh draws every far shared card (stumps, logs, bones, mushrooms); 2048 is the most it draws at once (the beds' worst cases run near 550 deadwood and 500 mushrooms); a full mesh warns and shows nothing more.
-  sharedCards = new SharedCards(12288 + PALISADE_CARDS + (room.island ? FLORA_POOL_CARDS : 0))
-  scene.add(sharedCards.group)
-  window.v2cards = sharedCards // console: `v2cards.stats`
-  window.v2treeFacing = (k) => { cardFacing.value = k } // console: tree cards' sun-facing, 0 flat to 1 CARD_NORMAL
-  window.v2treeMeshGain = (g) => { treeMeshGain.value = g } // console: LOD0/LOD1 tree albedo
-  lighting.patch(sharedCards.material, { mode: 'vertex', cacheKey: 'v2-shared-card', liftAlbedo: { ...TREE_LIFT, weight: 'vCardCanopy' }, goo: gooLook.shader('stain') })
   deadwood = new Deadwood(scene, height, waterSurfaces, layers, { seed, bank: await banks.deadwood, biome, bounds, cards: sharedCards })
   // ONE KEY FOR EVERY GENERATED PROP, here and at the bones: their
   // materials differ by map alone (render/gen-props.js keys the program on its

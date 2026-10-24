@@ -4,7 +4,7 @@
 // src/v2/render/wild-creatures.js draws, one InstancedMesh per species:
 //
 //   roster.json  per-form manifest (size, LOD blocks, clip table, atlas slot)
-//   geo.bin      quantised geometry, two LODs per form, atlas UVs baked in
+//   geo.bin      quantised geometry, two LODs per form, atlas UVs baked in, a glow form's emissive mask
 //   anim.bin     bone-pose texels (RGBA16F): per joint a quaternion and a translation
 //   atlas.webp   one colour atlas, a 256 px tile per form
 //
@@ -202,14 +202,16 @@ function worldOf(rig, pose) {
 function pickMesh(rig) {
   const cands = rig.json.nodes.filter((n) => n.mesh !== undefined && n.skin !== undefined).map((n) => {
     const prim = rig.json.meshes[n.mesh].primitives[0]
-    return { name: n.name, prim, tris: rig.json.accessors[prim.indices].count / 3 }
+    return { name: n.name, mesh: rig.json.meshes[n.mesh], prim, tris: rig.json.accessors[prim.indices].count / 3 }
   })
   if (!cands.length) throw new Error(`${rig.file}: no skinned mesh node`)
   cands.sort((a, b) => Math.abs(a.tris - LOD0_TRIS) - Math.abs(b.tris - LOD0_TRIS))
-  const { prim, name } = cands[0]
+  const { prim, name, mesh } = cands[0]
   const at = (a) => readAccessor(rig.json, rig.bin, a)
+  const glow = mesh.extras?.glow ?? null
+  if (glow && prim.attributes._GLOW === undefined) throw new Error(`${rig.file}: mesh ${name} has a glow but no _GLOW mask`)
   return {
-    name, material: prim.material,
+    name, material: prim.material, glow, glowMask: glow ? at(prim.attributes._GLOW) : null,
     positions: at(prim.attributes.POSITION), normals: at(prim.attributes.NORMAL), uvs: at(prim.attributes.TEXCOORD_0),
     indices: at(prim.indices), joints: at(prim.attributes.JOINTS_0), weights: at(prim.attributes.WEIGHTS_0),
   }
@@ -354,11 +356,13 @@ function shipOne(id) {
       }
       wgt[i * 4 + big] += 255 - sum
     }
+    // Glow forms only: the rig kit's per-vertex emissive mask, 0-255.
+    const glw = src.glow ? Uint8Array.from({ length: n }, (_, i) => Math.round(src.glowMask[lod.sourceVertex ? lod.sourceVertex[i] : i] * 255)) : null
     const idx = Uint16Array.from(lod.indices)
     if (n > 65535) throw new Error(`${id}: ${n} vertices does not fit a 16-bit index`)
     lodMeta.push({
       verts: n, tris: idx.length / 3, uvOut, lo, hi,
-      pos: geo.push(pos), nrm: geo.push(nrm), uv: geo.push(uv), jnt: geo.push(jnt), wgt: geo.push(wgt), idx: geo.push(idx),
+      pos: geo.push(pos), nrm: geo.push(nrm), uv: geo.push(uv), jnt: geo.push(jnt), wgt: geo.push(wgt), idx: geo.push(idx), ...(glw ? { glw: geo.push(glw) } : {}),
     })
   }
 
@@ -482,7 +486,7 @@ function shipOne(id) {
   const radius = Math.hypot(Math.max(Math.abs(min[0]), Math.abs(max[0])), max[1], Math.max(Math.abs(min[2]), Math.abs(max[2])))
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
     id, tier: form.tier, plan: planOf(map), sizeM: form.sizeM, fit: form.fit, sized: form.sized,
-    joints: J, slot, bounds: { min, max, radius }, speeds, clips, ...(clips.fly ? { hover } : {}), lods: lodMeta, weightsFixed, restErr,
+    joints: J, slot, bounds: { min, max, radius }, speeds, clips, ...(clips.fly ? { hover } : {}), ...(src.glow ? { glow: src.glow } : {}), lods: lodMeta, weightsFixed, restErr,
   }))
   console.log(`${id}: ${planOf(map)} ${form.sizeM}m J${J} lods ${lodMeta.map((l) => l.tris).join('/')} tris, ${baked.size} clips baked, ${(anim.length * 2 / 1024).toFixed(0)} KB anim`)
 }
@@ -504,7 +508,7 @@ function assemble() {
     const a = fs.readFileSync(path.join(dir, 'anim.bin'))
     const texelBase = animAt / 8
     for (const c of Object.values(meta.clips)) c.start += texelBase
-    for (const l of meta.lods) for (const k of ['pos', 'nrm', 'uv', 'jnt', 'wgt', 'idx']) l[k] += geoAt
+    for (const l of meta.lods) for (const k of ['pos', 'nrm', 'uv', 'jnt', 'wgt', 'idx', 'glw']) if (k in l) l[k] += geoAt
     geo.push(g); anim.push(a)
     geoAt += g.length; animAt += a.length
     delete meta.weightsFixed

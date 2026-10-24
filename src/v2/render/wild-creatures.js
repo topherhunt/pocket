@@ -3,6 +3,8 @@ import { CARD_RUNGS, LOD_DEG, LOD_HYSTERESIS, LOD_STEP, distAt, ladderTier, lodR
 import { CardRung } from './card-rung.js'
 import { levelScale } from '../../pocket/stats.js'
 import { cardPicture } from './shared-cards.js'
+import { glowKey, glowShader, glowTime } from '../../creature-glow.js'
+import { easeAir, flyOnly, hoverM } from '../../pocket/posture.js'
 
 // The roster on the island (design/pocket/wildlife/renderer.md): a creature in view is LOD 0 of its species, one InstancedMesh per species made when the first of it comes near (a species with none near is not drawn), or past its mesh a heading card of the shared SharedCards pool (card-rung.js). Geometry, bone-pose texels and the colour atlas come from tools/creatures/ship-roster.mjs (public/creatures/roster/); the vertex shader skins from the pose texture, each instance's clips riding in per-instance attributes.
 // What moves and what notices her is src/pocket/wild-world.js; this file only draws it.
@@ -100,7 +102,8 @@ const SKIN = /* glsl */ `
   objectNormal = normalize( wcN );
 `
 
-function makeMaterial(atlas, pose) {
+/** The roster's skinning Lambert; a form with a `glow` gets its own, whose emissive costs only that species' fragments. */
+function makeMaterial(atlas, pose, glow = null) {
   const material = new THREE.MeshLambertMaterial({ map: atlas })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPose = { value: pose }
@@ -108,8 +111,9 @@ function makeMaterial(atlas, pose) {
       .replace('#include <common>', `#include <common>\n${VERT_DECLS}`)
       .replace('#include <skinbase_vertex>', SKIN)
       .replace('#include <skinning_vertex>', 'transformed = wcP;')
+    if (glow) glowShader(shader, glow)
   }
-  material.customProgramCacheKey = () => 'wild-creatures'
+  material.customProgramCacheKey = () => (glow ? `wild-creatures-${glowKey(glow)}` : 'wild-creatures')
   return material
 }
 
@@ -125,6 +129,7 @@ function lodGeometry(geo, L) {
   g.setAttribute('aJoint', new THREE.BufferAttribute(new Uint8Array(geo, L.jnt, L.verts * 4), 4, false))
   g.setAttribute('aWeight', new THREE.BufferAttribute(new Uint8Array(geo, L.wgt, L.verts * 4), 4, true))
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(geo, L.idx, L.tris * 3), 1))
+  if ('glw' in L) g.setAttribute('_glow', new THREE.BufferAttribute(new Uint8Array(geo, L.glw, L.verts), 1, true))
   return g
 }
 
@@ -168,7 +173,8 @@ export class WildCreatures {
     pose.minFilter = pose.magFilter = THREE.NearestFilter
     pose.needsUpdate = true
     this.material = makeMaterial(atlas, pose)
-    this.materials = [this.material]
+    this.glowMaterials = new Map(Object.entries(this.bodies).filter(([, b]) => b.glow).map(([key, b]) => [key, makeMaterial(atlas, pose, b.glow)]))
+    this.materials = [this.material, ...this.glowMaterials.values()]
 
     // The meshes group: one InstancedMesh per species, made when the first one is placed near.
     this.mesh = new THREE.Group()
@@ -238,13 +244,13 @@ export class WildCreatures {
     a.oneShotAt = now
   }
 
-  /** A fight holds an extras actor `id` at (x, z) facing `heading` in `anim`; the provider's own place and clip wait until `unpinPseudo`. */
-  pinPseudo(id, x, z, heading, anim, now) {
+  /** A fight holds an extras actor `id` at (x, z) facing `heading` in `anim`, eased to `air` m up; the provider's own place and clip wait until `unpinPseudo`. */
+  pinPseudo(id, x, z, heading, anim, now, air = 0) {
     const a = this.pseudo.get(id)
     if (a.anim !== anim) { a.anim = anim; a.animAt = now }
     a.pin = true
+    a.pinAir = air
     a.x = x; a.z = z; a.heading = heading
-    a.y = this.world.height(x, z)
   }
   unpinPseudo(id) {
     const a = this.pseudo.get(id)
@@ -258,7 +264,8 @@ export class WildCreatures {
   }
 
   /** The labyrinth patrols' entries as actors shaped like WildWorld creatures. */
-  #pseudo(now) {
+  // Extras have no height of their own: a fly-only form hovers, the rest stand, and a fight's pin sets it; all eased.
+  #pseudo(now, dt) {
     const seen = new Set()
     const STATE = { patrol: 'walk', idle: 'idle', noticed: 'alert', chasing: 'walk', engaged: 'attack' }
     for (const p of this.extras) {
@@ -269,17 +276,24 @@ export class WildCreatures {
         const id = `lp:${e.id}`
         seen.add(id)
         let a = this.pseudo.get(id)
-        if (!a) { a = { id, key, form: e.species, tier: e.tier, level: e.level, walkV: 1.2, runV: 3, mode: 'wander', born: now, dying: null, oneShot: null, oneShotAt: 0, anim: null, animAt: now, pin: false }; this.pseudo.set(id, a) }
-        if (a.pin) continue
+        if (!a) { a = { id, key, form: e.species, tier: e.tier, level: e.level, walkV: 1.2, runV: 3, mode: 'wander', born: now, dying: null, oneShot: null, oneShotAt: 0, anim: null, animAt: now, pin: false, pinAir: 0, air: null }; this.pseudo.set(id, a) }
+        if (a.pin) { this.#air(a, a.pinAir, dt); continue }
         const anim = STATE[e.state]
         if (a.anim !== anim) { a.anim = anim; a.animAt = now }
         a.x = e.x; a.z = e.z; a.heading = Math.PI / 2 - e.heading
         a.corrupt = e.corrupt === undefined ? null : e.corrupt
         a.scale = levelScale(e.level) * (e.scale === undefined ? 1 : e.scale)
-        a.y = this.world.height(e.x, e.z)
+        const body = this.bodies[key]
+        this.#air(a, flyOnly(body) ? hoverM(body.sizeM * a.scale) : 0, dt)
       }
     }
     for (const id of this.pseudo.keys()) if (!seen.has(id)) this.pseudo.delete(id)
+  }
+
+  #air(a, want, dt) {
+    if (a.air === null) a.air = want
+    else easeAir(a, want, dt)
+    a.y = this.world.height(a.x, a.z) + a.air
   }
 
   /** Photograph the species' cards (made as they are first wanted); after the pool exists. */
@@ -297,7 +311,7 @@ export class WildCreatures {
     const b = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 4), 4).setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('aInstA', a)
     geometry.setAttribute('aInstB', b)
-    const mesh = new THREE.InstancedMesh(geometry, this.material, this.max)
+    const mesh = new THREE.InstancedMesh(geometry, this.glowMaterials.get(key) ?? this.material, this.max)
     mesh.name = `wild-creatures-${key}`
     mesh.frustumCulled = false
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
@@ -360,7 +374,8 @@ export class WildCreatures {
   update(you, time, dt, camera = null) {
     if (!this.solo) this.world.update(you, time, dt)
     const now = time.seconds
-    if (!this.solo) this.#pseudo(now)
+    glowTime.value += dt
+    if (!this.solo) this.#pseudo(now, dt)
     if (camera) _f.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
     const cands = []
     const lists = this.solo ? [this.actors.values()] : [this.world.creatures, this.pseudo.values(), this.actors.values()]
@@ -402,7 +417,7 @@ export class WildCreatures {
     const clip = body.clips[name]
     if (!clip) throw new Error(`wild-creatures: ${c.form} has no ${name} clip`)
     const ref = name === 'walk' ? body.speeds.walk : name === 'run' ? body.speeds.run : null
-    const speed = ref ? clamp((name === 'walk' ? c.walkV : c.runV) / ref, 0.6, 1.6) : 1
+    const speed = ref ? clamp((name === 'walk' ? c.walkV : c.runV) / ref, 0.6, 1.6) : c.mode === 'bolt' ? 1.5 : 1
     const t = Math.max(0, now - since) * clip.rate * speed
     const at = clip.loop ? (t / clip.dur) % 1 * clip.frames : Math.min(clip.frames - 1, t * this.roster.fps)
     return { start: clip.start, frames: clip.loop ? clip.frames : -clip.frames, at }
@@ -460,6 +475,6 @@ export class WildCreatures {
     this.mesh.removeFromParent()
     this.rung.dispose()
     for (const pool of this.pools.values()) { pool.mesh.geometry.dispose(); pool.mesh.dispose() }
-    this.material.dispose()
+    for (const m of this.materials) m.dispose()
   }
 }

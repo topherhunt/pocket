@@ -1,6 +1,5 @@
 import THREE from '../../three-instance.js'
 
-import { ladderTris } from './gen-props.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { ROCK_LOD_AT, ROCK_LOD_HYSTERESIS, rockLodSize } from '../../props/rock.js'
 
@@ -43,7 +42,7 @@ export class Boulders {
     const { arena, ids } = rocks.stones(boulders.length, 'v2-boulders')
     this.batch = arena
     this.ids = ids
-    this.tris = ladderTris(shape.tiers)
+    this.tris = shape.tris
     this.tierAt = new Int8Array(boulders.length).fill(-1)
     this.drawn = 0
 
