@@ -17,7 +17,7 @@ const SQUARE = 100
 
 /** `island` is islandPlaces()'s answer. */
 export function createWorld(island, seed) {
-  const { places, spawn, towns, coast, tiers, threads, biome } = island
+  const { places, spawn, towns, coast, tiers, threads, biome, zones, vault } = island
   const surface = places.filter((p) => !p.cave)
   const caves = places.filter((p) => p.cave)
   const opening = { x: spawn.x, z: spawn.z }
@@ -67,5 +67,5 @@ export function createWorld(island, seed) {
     return { danger: sum / (n + 1), biome: biome(from.x, from.z) }
   }
 
-  return { places, surface, caves, byDanger, towns, near, opening, ring, site, surfaceGroup, caveGroup, nearestTown, roadDanger, dist }
+  return { places, zones, vault, surface, caves, byDanger, towns, near, opening, ring, site, surfaceGroup, caveGroup, nearestTown, roadDanger, dist }
 }

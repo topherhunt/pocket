@@ -1,12 +1,13 @@
 # §35 -- Roads, names, bridges and signposts
 
-The overworld's towns (§32) are joined by one web of winding dirt roads, planned at boot from the heightmap, the layers, the towns and SEED, so every client lays the same ones and nothing is saved. There are no hand-drawn overworld roads: `public/world/layers.json` carries `"roads": []`. Where a road crosses a river it stops on each bank and the shipped stone bridge (§34) joins the two tips. Where roads fork, a signpost on a cairn names the nearest towns.
+The overworld's towns (§32) are joined by one web of winding dirt roads, planned at boot from the heightmap, the layers, the towns and SEED, so every client lays the same ones and nothing is saved. There are no hand-drawn overworld roads: `public/world/layers.json` carries `"roads": []`. Where a road crosses a river it stops on each bank and the shipped stone bridge (§34) joins the two tips. Where roads fork, a signpost on a cairn names the nearest towns, and every town exit has one too.
 
 ## The files
 
 | piece | where |
 |---|---|
 | names (three-free) | `src/v2/layers/names.js` `nameTowns` |
+| routes and exit signposts (three-free) | `src/v2/layers/routes.js` `RoadRoutes` |
 | network, bridges' and signs' placement (three-free) | `src/v2/layers/roads.js` `planRoads`, `ROAD`, `STONE_BRIDGE` |
 | which towns pair, and the bearings their stubs leave on (three-free) | `src/v2/layers/town-links.js` `LINK`, `neighbourPairs`, `townBearings` |
 | bridge meshes and walk layer | `src/v2/render/bridges.js` `Bridges`, `BRIDGE_BANDS` |
@@ -16,7 +17,7 @@ The overworld's towns (§32) are joined by one web of winding dirt roads, planne
 
 ## Names
 
-Each town gets one Nordic compound, prefix plus suffix, unique across the map. `features` lists what the town stands near, strongest first: the sea or a lake within 300 m, a river within 300 m, the snow line, a cliff (slope over 1.2) within 180 m, a valley (35 m under the 400 m ring), and always `plain` last. The suffix names the strongest (Selvik, Gråhammar, Djupdal), and the prefix comes from another of the town's features half the time, else from the plain pool. A name already taken, or one whose halves repeat (Steinstein), is rolled again, widening to any feature after 20 tries.
+Town names are per-biome grammars in `names.js`, unique and deterministic from the seed; see [pocket/systems/town-names.md](pocket/systems/town-names.md). The signposts at every town exit are described there too.
 
 ## The network
 

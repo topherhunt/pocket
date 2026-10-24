@@ -4,7 +4,7 @@
 
 **Read first:** bible §4 (what the Corruption is, testimony), §6 (corrupted creatures), §7 (the three goals); DESIGN §05 (rendering), §07 (terrain material); then [../systems/corruption.md](../systems/corruption.md), which holds every number and finding below.
 
-**Owns:** `design/pocket/systems/corruption.md`, `src/pocket/corruption.js`, `src/v2/render/corruption.js` (`GooLook`), `scripts/check-pocket-corruption.mjs` (in `npm run check-pocket`). Shared, and touched only for the goo: `src/lighting.js` `patch`'s `goo` option, and in `src/v2/main.js` the `gooLook` setup after `new Water`, the island's `planIslandCorruption` call after `siteCaves`, `gooLook.update` in the frame loop, and the `goo:` options on the plain terrain rung and the plant and rock patches. Flora's island renderer passes `goo: gooLook.shader('stain')` to its own patches (agreed with the flora session).
+**Owns:** `design/pocket/systems/corruption.md`, `src/pocket/corruption.js`, `src/v2/render/corruption.js` (`GooLook`), `scripts/check-pocket-corruption.mjs`, `src/pocket/clearing.js`, `src/pocket/vault.js`, `src/v2/zone-clearing.js` and their gates `check-pocket-clearing.mjs` and `check-pocket-vault.mjs` (all in `npm run check-pocket`). Shared, and touched only for the goo: `src/lighting.js` `patch`'s `goo` option, and in `src/v2/main.js` the `gooLook` setup after `new Water`, the island's `planIslandCorruption` call after `siteCaves`, `gooLook.update` in the frame loop, and the `goo:` options on the plain terrain rung and the plant and rock patches. Flora's island renderer passes `goo: gooLook.shader('stain')` to its own patches (agreed with the flora session).
 
 ## Deliverables, in order
 
@@ -15,12 +15,12 @@
    - The cavern look, which needs the cave renderer to lay `caveGoo` depths on walls and floors.
    - The Guardians' bodies, designed in the systems doc and to be built with the creatures stream.
    - A gate for `GooLook.recede`'s encoding.
-3. **Clearing** -- not started. Fight to the seed, defeat the Guardian, carry the seed to the Vault. The zone then recedes visibly (`v2goo.recede(zone, progress)` already plays it back) and stays cleared for every peer: that needs the progress in the room's netplay state.
-4. **Pressure** -- not started. Whether zones spread over time, and whether Pocket use nearby speeds them (§4's true piece says it strains the seal).
+3. **Clearing** -- in. Wild creatures in an uncleared zone are stronger and hostile, a Guardian guards the seed at the heart, beating it lets her lift the seed, and pouring the seed into the Vault's well recedes the zone (`v2goo.recede`), saved with the game and shared with peers through the `taken` registry. The Vault is sited, drawn and furnished (`src/pocket/vault.js`). Rules and numbers: systems doc, Clearing.
+4. **Pressure** -- in, minimal and deterministic: a zone's pressure step rises with world time, with fights fought in it and once after the door's flare, and raises its wild creatures and its Guardian. Zones do not spread.
 
 ## Done when
 
-One forest zone can be entered, fought through and cleared, and the goo recedes.
+One forest zone can be entered, fought through and cleared, and the goo recedes. Met: a zone is entered, its Guardian beaten, its seed carried to the Vault and the goo recedes, headless in the sim (`journey` with `finale`) and wired in the game.
 
 ## Depends on
 
@@ -28,5 +28,5 @@ Terrain (biome map, the island bake), creatures (Guardian bases and bodies), flo
 
 ## Open questions
 
-- Does spread tie to the players' Pocket use? It would make the game's irony (§4) mechanical rather than only told.
-- Where in netplay does a zone's clearing progress live?
+- Does spread tie to the players' Pocket use? Pressure counts fights fought in a zone as its stand-in (systems doc, Clearing); zones do not spread.
+- Corrupt fights are solo (not shared in netplay), and the cavern zones are plan-only: no Guardian or seed is placed in a corrupted cave.

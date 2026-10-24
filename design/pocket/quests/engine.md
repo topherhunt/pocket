@@ -24,9 +24,9 @@ Dead ends are impossible by construction: a free lead naming the target always e
 
 `main.js` is a state machine over plain facts. The world reports events; `record(m, ev)` folds one into the facts and returns `{ main, newly }`, never mutating its input. A beat is done once its `needs` beats are done and its predicate holds over the facts, so an event that arrives early is kept and counts the moment its beat opens. The state is JSON: `save` and `load` round-trip it, and `load` throws on a wrong version, a missing or unknown fact, or a beat done without its needs.
 
-There are 67 beats. Opening: `wake`, `survivor`, `pocket`, `starter`, `beast`, `village`, `slot`, `flare`. Shipmate: `ship.chest`, `ship.mark`, `ship.village`, `ship.hermit`, `ship.choice` (a starter at Respect 50 or more is kept). Humans: `humans.intro`, `humans.guild`, `humans.piece`. For each nonhuman people: `meet`, `gap`, `book`, `friend`, `warm`, `leader`, then `crisis` (the Bonewardens have `consent` instead) and `piece`. Late: `apex.<biome>`, `door.ready`, `door.open`, `keystone`, `mend`, `end`.
+There are 73 beats. Opening: `wake`, `survivor`, `pocket`, `starter`, `beast`, `village`, `slot`, `flare`. Shipmate: `ship.chest`, `ship.mark`, `ship.village`, `ship.hermit`, `ship.choice` (a starter at Respect 50 or more is kept). Humans: `humans.intro`, `humans.guild`, `humans.piece`. For each nonhuman people: `meet`, `gap`, `book`, `friend`, `warm`, `leader`, then `crisis` (the Bonewardens have `consent` instead) and `piece`. Late: `apex.<biome>`, the corruption beats `corruption.entered`, `guardian`, `seed`, `vault.reached`, `heal.first` and `clean` (the last zone healed), then `door.ready` (the six apexes), `door.open`, `keystone`, `mend`, `end`. Neither `door.ready` nor `end` waits on `clean`.
 
-Events: `woke`, `survivor-met`, `pocket-answered`, `pocket-opened`, `beast-resolved`, `village-reached`, `slot-bought`, `chest-searched`, `mark-read`, `maker-village-reached`, `hermit-met`, `creature-chose`, `letter-given`, `people-met`, `language-gap`, `phrasebook-found`, `befriended`, `standing`, `leader-met`, `crisis-solved`, `piece`, `testimony`, `apex-tamed`, `door-opened`, `keystone-found`, `mended`, plus the flare events `told`, `flare-ingredient` and `flare-crafted`. Each carries a whole `minute`; people events carry `people`.
+Events: `woke`, `survivor-met`, `pocket-answered`, `pocket-opened`, `beast-resolved`, `village-reached`, `slot-bought`, `chest-searched`, `mark-read`, `maker-village-reached`, `hermit-met`, `creature-chose`, `letter-given`, `people-met`, `language-gap`, `phrasebook-found`, `befriended`, `standing`, `leader-met`, `crisis-solved`, `piece`, `testimony`, `apex-tamed`, `zone-entered`, `guardian-defeated`, `seed-taken`, `vault-reached`, `zone-healed`, `door-opened`, `keystone-found`, `mended`, plus the flare events `told`, `flare-ingredient` and `flare-crafted`. Each carries a whole `minute`; people events carry `people`.
 
 Rules worth knowing:
 
@@ -82,8 +82,11 @@ Every event of `EVENT_TYPES` has a firing site; `scripts/check-quest-places.mjs`
 | `leader-met` | speaker option `leader` once `<people>.warm`; the guild town's elder for the humans |
 | `crisis-solved`, `testimony`, `piece` | speaker options `remedy`, `testimony`, `story`; the guild elder tells the humans' piece once the town is warm |
 | `apex-tamed` | `v2quests.questEvent` from the fight and taming systems (not this line's) |
-| `door-opened` | arrival at the Rememberers' shaft with `door.ready` done |
-| `keystone-found`, `mended` | Rememberers speaker options `keystone` and `mend:<biome>` |
+| `zone-entered`, `guardian-defeated`, `seed-taken` | `stepCorruption` and the `fightHost.done` hook in main.js, over `src/pocket/clearing.js`; each carries the `zone` id |
+| `vault-reached`, `door-opened` | arrival at the Vault (`_arrive`); the door event fires on the return once `door.ready` is done, and the Vault's door stays locked until `door.open` |
+| `zone-healed` | the Vault speaker's `deposit:<zone>` option; carries `zone` and the integer `left` |
+| `keystone-found` | touching the keystone in the Vault hall (the `keystone` speaker's `touch` option) |
+| `mended` | Rememberers speaker option `mend:<biome>` |
 | `told`, `flare-ingredient`, `flare-crafted` | the alchemist's line, the purse sync, the alchemist's craft |
 
 ## Places and speakers

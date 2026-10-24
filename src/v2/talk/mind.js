@@ -5,7 +5,7 @@ import { hash32 } from '../../sim/score.js'
 import { TRADES } from '../layers/trades.js'
 import { SOUR } from './manners.js'
 
-const SALT = { town: 7101, mind: 7102, ties: 7103, leafkin: 7104, voice: 7105, sour: 7106 }
+const SALT = { mind: 7102, ties: 7103, leafkin: 7104, voice: 7105, sour: 7106 }
 
 export const TRAITS = ['honesty', 'accuracy', 'chattiness', 'boast', 'wariness', 'greed', 'kindness']
 
@@ -53,8 +53,6 @@ const NAMES = [
   'Sten', 'Brynja', 'Kare', 'Freydis', 'Ulf', 'Gunnhild', 'Ivar', 'Thora', 'Rune', 'Dagny', 'Finn', 'Signe', 'Hakon', 'Embla', 'Odd', 'Liv',
   'Tomas', 'Wenna', 'Mara', 'Edvin', 'Runa', 'Alvar', 'Kelda', 'Jorun', 'Bodil', 'Esben', 'Hedda', 'Ketil', 'Maren', 'Njal', 'Vigdis', 'Yngve',
 ]
-const TOWN_HEAD = ['Brack', 'Ost', 'Hollin', 'Gray', 'Ash', 'Thorn', 'Elder', 'Fenn', 'Kettle', 'Mire', 'Wolf', 'Stone', 'Birch', 'Raven', 'Cold', 'Haw']
-const TOWN_TAIL = ['water', 'ry', 'stead', 'by', 'ford', 'mere', 'holt', 'wick', 'dale', 'fell', 'heim', 'vik', 'ness', 'garth']
 const LEAFKIN_NAMES = ['Pip', 'Nub', 'Tuk', 'Mossle', 'Burr', 'Snib', 'Quill', 'Dob', 'Fennick', 'Wort', 'Grub', 'Tansy', 'Lumm', 'Skib', 'Hob', 'Peck']
 
 const pick = (rand, list) => list[(rand() * list.length) | 0]
@@ -69,15 +67,6 @@ function temperament(rand, leans) {
     t[k] = clamp01(v)
   }
   return t
-}
-
-/** Town `index`'s name, the same on every client. */
-export function townName(seed, index) {
-  const rand = mulberry32(hash32(seed, SALT.town, index))
-  const head = pick(rand, TOWN_HEAD)
-  let tail = pick(rand, TOWN_TAIL)
-  if (head.toLowerCase().endsWith(tail[0])) tail = TOWN_TAIL[(TOWN_TAIL.indexOf(tail) + 1) % TOWN_TAIL.length]
-  return head + tail
 }
 
 /** A mind for each of the town's folk (layers/towns.js `town.folk`), in folk order: `{ id, kind, name, body, trade, cls, home, work, household, friends, rival, traits, voice }`, ties as folk indexes. */

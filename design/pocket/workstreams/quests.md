@@ -14,7 +14,7 @@
 3. **The opening, playable.** **Not started**, waiting on its parts: terrain's opening cove (the island bake sites one; it may sit ~150 m from the jungle, Topher 2026-10-21), the fresh wreck (shipwrecks), the survivor (peoples deliverable 6), the forest fight (combat-taming, in progress as `src/pocket/encounter.js` and `src/v2/pocket-fight.js`), the starter pool of 20 (creatures), and the first village (architecture, props). `/` now boots the v3 island, so build against that.
 4. **The spine per people.** **Drafted, awaiting Topher's read:** [../quests/spine.md](../quests/spine.md).
 5. **The six apex quests.** **Drafted, awaiting Topher's read:** [../quests/apex.md](../quests/apex.md).
-6. **The ending.** **Drafted, awaiting Topher's decision:** [../quests/ending.md](../quests/ending.md).
+6. **The ending.** **Drafted, awaiting Topher's decision:** [../quests/ending.md](../quests/ending.md). **Built as far as the keystone:** the corruption beats, the Vault, the door and the keystone are in the main line (`quests/main.js`, 73 beats), the Vault and keystone speakers are in `places.js`, and the sim plays the line to `end`. The apex bound into the keystone stays in the party for now.
 
 `spine.md` and `apex.md` were edited on disk by someone else at 19:50 on 2026-10-20 after Claude wrote them. A grep showed the content intact, but nobody has diffed it.
 

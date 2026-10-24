@@ -1,10 +1,12 @@
-// The hermit's hut (design/pocket/quests/shipmate.md, peoples/dwellings.md): one stone hut under a snow roof (thatch outside the snow biome) by a snow cave mouth or at the end of a lone hermitage's path, its gable door facing out of the hill (`site.yaw`), a chimney and a woodpile; the folk entry is where the old man stands at the door. Nothing here is a people; `buildSettlement` takes it as `people: 'hermit'`.
+// The hermit's hut (design/pocket/quests/shipmate.md, peoples/dwellings.md): one stone hut under a snow roof (thatch outside the snow biome) by a snow cave mouth or at the end of a lone hermitage's path, its gable door facing out of the hill (`site.yaw`), a chimney, a woodpile and a bench by the door; the folk entries are the three spots of his day (hermit-day.js: `hermit` at the door, `hermit-wood`, `hermit-bench`). Nothing here is a people; `buildSettlement` takes it as `people: 'hermit'`.
 import { Build, MAT, warpFor } from './kit.js'
 
 const HX = 3, HZ = 2.2, WALL = 2.4, RISE = 1.3
 const DOOR = { w: 1.1, h: 2.0 }
 /** Metres past the door at which he stands. */
 const STAND = 1.5
+/** The bench's seat height over the ground. */
+const BENCH = 0.45
 
 /** A stone chimney stack of half width `half` on the frame yaw `yaw`, standing at (x, z) from the ground `lo` up to `top`. */
 export function chimney(b, yaw, x, z, lo, top, half = 0.45) {
@@ -48,9 +50,13 @@ export function buildHermit(site, ctx) {
   woodpile(b, yaw, [0, 1, 2].map((k) => at(-0.4, HZ + 0.45 + k * 0.4)), 1.2, 0.18)
   b.foot(0, 0, HX + 1)
   b.lamps.push({ x: site.x + at(HX + 0.8, 0)[0], y: site.y + hi + 1.6, z: site.z + at(HX + 0.8, 0)[1], r: 9 })
-  // He is drawn as a townsfolk guest (PocketHost.speakers), standing where this entry says.
-  const [fx, fz] = at(HX + STAND, 0)
-  const fy = b.gy(fx, fz)
-  b.folk.push({ role: 'hermit', x: fx, y: fy, z: fz, yaw: yaw + Math.PI })
+  // A plank bench against the front wall; he is drawn as a townsfolk guest (PocketHost.speakers) at these spots, facing out (+u) on the bench, toward the hut at the door and the pile at the wood.
+  const [bx, bz] = at(HX + 0.55, -1.5), bt = b.gy(bx, bz) + BENCH
+  const [p0x, p0z] = at(HX + 0.55, -0.9), [p1x, p1z] = at(HX + 0.55, -2.1)
+  b.beam([p0x, bt, p0z], [p1x, bt, p1z], 0.1, MAT.wood, 6)
+  const [fx, fz] = at(HX + STAND, 0), [wx, wz] = at(0.6, HZ + 1.9)
+  b.folk.push({ role: 'hermit', x: fx, y: b.gy(fx, fz), z: fz, yaw: yaw + Math.PI })
+  b.folk.push({ role: 'hermit-wood', x: wx, y: b.gy(wx, wz), z: wz, yaw: yaw - Math.PI / 2 })
+  b.folk.push({ role: 'hermit-bench', x: bx, y: bt, z: bz, yaw })
   return b.result(warpFor(site.seed, 0.05))
 }

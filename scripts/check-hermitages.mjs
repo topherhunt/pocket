@@ -16,7 +16,11 @@ import { SURFACE } from '../src/pocket/habitat.js'
 import { CAVE_HERMITS, caveEntries, groupSystems, siteCaveHermits, siteCellars } from '../src/v2/caves/sites.js'
 import { planCave } from '../src/v2/caves/build.js'
 import { planCavernZones } from '../src/pocket/corruption.js'
+import { GREET_M, hermitAt } from '../src/v2/render/dwellings/hermit-day.js'
 import { caveHermitDoor } from '../src/v2/render/dwellings/hermit.js'
+import { GROVE, groveDoor, groveFrame } from '../src/v2/caves/grove.js'
+import { columnAt } from '../src/v2/caves/props.js'
+import { waterBodies } from '../src/v2/caves/walk.js'
 import { BiomeQuery } from '../src/v3/query.js'
 import { CavernQuery } from '../src/v3/caverns.js'
 import { loadIslandField } from './lib/island-field.mjs'
@@ -90,6 +94,22 @@ const goo = planIslandCorruption({ seed: SEED, biome, coast, field, layers, town
 for (const s of sites) check(!corruptionNear(goo, s.x, s.z, HERMITAGE.goo - 20), `${s.id} stands ${HERMITAGE.goo - 20} m or more clear of every corrupted cell`)
 check(corruptionNear(goo, plan.hermitages.sites[0].x, plan.hermitages.sites[0].z, 1e5), 'the corruption probe sees the zones at all')
 
+// A hermit's day over `spots`: indoors at night, out by day at all three spots, sitting on the bench, turning to her when she is near, walking between spots.
+function daySchedule(id, spots, seed) {
+  const far = { x: 1e5, z: 1e5 }, hours = Array.from({ length: 480 }, (_, k) => k * 0.05)
+  const at = hours.map((h) => hermitAt(spots, seed, h, far))
+  check(at.filter((w) => w.hidden).every((w) => w.spot === 'in') && hermitAt(spots, seed, 2, far).hidden && hermitAt(spots, seed, 23.5, far).hidden && !hermitAt(spots, seed, 12, far).hidden, `${id}'s hermit is indoors at night and out at noon`)
+  check(['door', 'wood', 'bench'].every((n) => at.some((w) => w.spot === n && !w.moving)), `${id}'s hermit spends the day at his door, his woodpile and his bench`)
+  const sat = at.filter((w) => w.seat !== null)
+  check(sat.length > 0 && sat.every((w) => w.spot === 'bench' && w.seat === spots.bench.y && !w.moving), `${id}'s hermit sits only on the bench, at its seat height`)
+  const walking = at.filter((w) => w.moving)
+  check(walking.length > 0 && walking.every((w) => !w.hidden && w.seat === null), `${id}'s hermit walks between his spots, never seated or hidden`)
+  const w = hermitAt(spots, seed, 10.3, { x: spots.wood.x + 3, z: spots.wood.z - 2 })
+  check(!w.moving && Math.abs(Math.atan2(-2, 3) - w.yaw) < 1e-9, `${id}'s hermit turns to face her within ${GREET_M} m`)
+  const hours2 = hours.filter((h, k) => k > 0 && at[k].hidden !== at[k - 1].hidden)
+  check(hours2.length === 2, `${id}'s hermit goes in once and comes out once a day`, `${hours2.length} changes`)
+}
+
 // Lies a hurt player on bed spot `spot`, sleeps her, wakes her, and reports whether the sleep healed her.
 function healsOnBed(spot) {
   const bed = { x: spot.x, z: spot.z, top: spot.top, floor: spot.floor, yaw: spot.yaw, len: spot.len, wid: spot.wid }
@@ -121,8 +141,11 @@ for (const s of sites) {
   check(healed.lying && healed.asleep && healed.woke && healed.hp === MAX_HP, `${s.id}: lying on its bed sleeps, wakes and heals to full`, `lying ${healed.lying}, asleep ${healed.asleep}, woke ${healed.woke}, ${healed.hp} HP`)
   const seats = room.spots.filter((q) => q.kind === 'seat')
   check(seats.length >= 2 && seats.every((q) => room.inside(q.x, q.z)), `${s.id}'s interior has at least two seats`, `${seats.length}`)
-  check(a.folk.length === 1 && a.folk[0].role === 'hermit' && Number.isFinite(a.folk[0].yaw), `${s.id} has its one hermit at the door`)
-  check(Math.hypot(a.folk[0].x - s.x, a.folk[0].z - s.z) < HERMIT.r, `${s.id}'s hermit stands inside the hut's disc`)
+  const roles = a.folk.map((f) => f.role).sort()
+  check(JSON.stringify(roles) === JSON.stringify(['hermit', 'hermit-bench', 'hermit-wood']) && a.folk.every((f) => Number.isFinite(f.yaw)), `${s.id} has the three spots of its hermit's day: door, woodpile, bench`, roles.join(', '))
+  check(a.folk.every((f) => Math.hypot(f.x - s.x, f.z - s.z) < HERMIT.r), `${s.id}'s hermit spots lie inside the hut's disc`)
+  const spots = { door: a.folk.find((f) => f.role === 'hermit'), wood: a.folk.find((f) => f.role === 'hermit-wood'), bench: a.folk.find((f) => f.role === 'hermit-bench') }
+  daySchedule(s.id, spots, s.seed)
 }
 
 // --- the caverns: two hermits' doors in two different cliff systems, never in a corrupted cave, each with the surface room's bed and seats ---
@@ -142,9 +165,37 @@ for (const h of cave) {
   const built = planCave({ seed: sys.seed, entries: caveEntries(sys, plan.mouths, cellars), ground: sys.ground })
   const index = sys.mouths.length + sys.cellars.length
   const door = built.doors[index]
-  check(door !== undefined && door.cellar === true && Math.hypot(door.x - h.x, door.z - h.z) > 0 && door.dx === h.dx && door.dz === h.dz, `${h.id}'s door is the system's last, a door in the rock face she arrives in front of`, `door ${index} of ${built.doors.length}`)
+  const grove = built.graph.nodes.find((n) => n.kind === 'mouth' && n.entry === index)
+  check(grove !== undefined && grove.grove === true && door.node === grove.i, `${h.id}'s entry is a grove node of its own, the system's last door`, `door ${index} of ${built.doors.length}`)
+  const { face } = groveDoor(grove), { at } = groveFrame(grove)
+  check(door.cellar === true && door.dx === h.dx && door.dz === h.dz && Math.abs(Math.hypot(door.x - face.x, door.z - face.z) - GROVE.arrive) < 1e-6 && door.mx === face.x && door.mz === face.z, `${h.id}'s door record arrives her ${GROVE.arrive} m before the hut door and leaves through it`)
+  const edge = built.graph.edges.find((e) => e.a === grove.i || e.b === grove.i)
+  check(built.graph.edges.filter((e) => e.a === grove.i || e.b === grove.i).length === 1 && Math.hypot(edge.pts.at(-1).x - edge.pts[0].x, edge.pts.at(-1).z - edge.pts[0].z) >= GROVE.run * 0.8, `${h.id}'s grove is a dead end at the end of one long passage`, `${GROVE.run} m spur`)
+  const floorAt = (x, z) => columnAt(built.field, x, z, grove.y + 1.2)
+  const doorCol = floorAt(door.x, door.z), midCol = floorAt(grove.x, grove.z)
+  check(doorCol !== null && midCol !== null && doorCol.roof - doorCol.floor > 2.2, `${h.id}'s door front and grove middle are open floor with headroom`)
+  const hutDoors = built.props.hutDoors
+  check(hutDoors.length === 1 && hutDoors[0].node === grove.i && Math.hypot(hutDoors[0].x - face.x, hutDoors[0].z - face.z) < 1e-6, `${h.id}'s hut has one door, in its front wall`)
+  const walls = built.props.ruins.filter((r) => r.color !== undefined)
+  check(walls.length >= 15 && built.props.obstacles.filter((o) => Math.hypot(o.x - grove.x, o.z - grove.z) < GROVE.hut.hx + 1).length >= 30, `${h.id}'s hut is walled (rows and obstacles) so she stops at the stone`, `${walls.length} rows`)
+  const torch = built.props.torches.find((t) => Math.hypot(t.x - face.x, t.z - face.z) < 2.5)
+  check(torch !== undefined, `${h.id}'s hut has a torch beside its door`)
+  const pool = waterBodies(built.graph).find((b) => b.node === grove.i)
+  check(pool !== undefined && pool.levelAt(grove.bowl.x, grove.bowl.z) !== null && pool.bed < pool.level - 0.5, `${h.id}'s grove holds a pool at least half a metre deep in its bowl`)
+  const near = (r) => (q) => Math.hypot(q.x - grove.x, q.z - grove.z) < Math.max(grove.rx, grove.rz) + 1 && r(q)
+  const mush = built.props.mush.filter(near(() => true)), ferns = built.props.ferns.filter(near(() => true)), grass = built.props.grass.filter(near(() => true))
+  check(mush.filter((m) => m.glow !== null).length >= 10 && ferns.length >= 10 && grass.length >= 10, `${h.id}'s grove has glowing mushrooms, ferns and grass`, `${mush.length} caps, ${ferns.length} ferns, ${grass.length} grass`)
+  const frame = (q) => { const u = (q.x - grove.x) * grove.dx + (q.z - grove.z) * grove.dz, v = -(q.x - grove.x) * grove.dz + (q.z - grove.z) * grove.dx; return [u, v] }
+  const inside = (q) => { const [u, v] = frame(q); return Math.abs(u) < GROVE.hut.hx + 0.3 && Math.abs(v) < GROVE.hut.hz + 0.3 }
+  check(![...mush, ...ferns, ...grass].some(inside), `${h.id}'s hut stands clear of growth through its walls`)
+  const gs = built.props.hermits
+  check(gs.length === 1 && gs[0].node === grove.i, `${h.id}'s grove carries its hermit's spots`)
+  const sp = gs[0].spots
+  check(Object.values(sp).every((q) => Number.isFinite(q.x + q.y + q.z + q.yaw) && floorAt(q.x, q.z) !== null && q.y >= floorAt(q.x, q.z).floor - 1e-9 && !inside(q) && Math.hypot(q.x - grove.x, q.z - grove.z) < GROVE.rx), `${h.id}'s hermit stands on the grove floor outside his hut at all three spots`)
+  check(Math.abs(sp.bench.y - floorAt(sp.bench.x, sp.bench.z).floor - 0.45) < 1e-9, `${h.id}'s bench seat is 0.45 m over the floor`)
+  daySchedule(h.id, sp, h.seed)
   const mouthGap = Math.min(...sys.mouths.map((k) => Math.hypot(plan.mouths[k].x - h.x, plan.mouths[k].z - h.z)))
-  check(mouthGap >= 40, `${h.id}'s door is well in from every mouth of its system`, `${mouthGap.toFixed(0)} m`)
+  check(mouthGap >= 40, `${h.id}'s grove is well in from every mouth of its system`, `${mouthGap.toFixed(0)} m`)
   const room = rollDwelling(caveHermitDoor(h, 0))
   check(room.folk.some((f) => f.role === 'hermit') && room.spots.some((q) => q.kind === 'bed') && room.spots.filter((q) => q.kind === 'seat').length >= 2, `${h.id}'s room is the hermit's, with his bed and at least two seats`)
   const cured = healsOnBed(room.spots.find((q) => q.kind === 'bed'))

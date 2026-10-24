@@ -14,7 +14,8 @@ import { START } from '../src/pocket/respect.js'
 import { START_RING } from '../src/pocket/danger.js'
 import { STARTERS, STARTER_LEVEL } from '../src/v2/fight/party.js'
 import { FORMS, MOVES, fighter } from '../src/pocket/stats.js'
-import { journey } from '../src/pocket/sim/journey.js'
+import { BEAT_IDS } from '../src/pocket/quests/main.js'
+import { GAPS, journey } from '../src/pocket/sim/journey.js'
 import { playOut } from '../src/pocket/sim/policy.js'
 import { createWorld } from '../src/pocket/sim/world.js'
 import { islandPlaces } from './lib/island-places.mjs'
@@ -179,6 +180,14 @@ check(ring.wins / ring.total >= 0.85, 'a level-2 starter at starting Respect bea
 check(ring.worst >= 0.7, 'and no single starter loses more than 30% of them', `worst starter ${(ring.worst * 100).toFixed(0)}%`)
 const past = tally(START_RING.level + 6)
 check(past.wins / past.total < ring.wins / ring.total, 'the same starter does worse against level-7 hatchlings, so the ring is the safe ground and the danger rises past it', `${past.wins}/${past.total}`)
+
+// --- the finale: a start-to-finish journey reaches the ending (corruption.md, ending.md)
+const finales = [1, 2, 3].map((seed) => journey({ seed, minutes: 120, style: 'tamer', world: createWorld(island, seed), finale: true }))
+const missing = (r) => BEAT_IDS.filter((b) => !r.main.includes(b) && b !== 'flare')
+check(finales.every((r) => missing(r).length === 0 && r.main.includes('end')), 'a tamer journey played through the finale ends the main line, every beat but the flare gun done', finales.map((r) => missing(r).join(',') || 'end').join(' | '))
+check(finales.every((r) => r.finale.zones > 0 && r.finale.guardians === r.finale.zones && r.finale.healed === r.finale.zones), 'the finale beats every Guardian, carries every seed to the Vault and heals every zone', finales.map((r) => `${r.finale.healed}/${r.finale.zones}`).join(' '))
+check(JSON.stringify(journey({ seed: 1, minutes: 120, style: 'tamer', world: createWorld(island, 1), finale: true }).log) === JSON.stringify(finales[0].log), 'a finale journey replays identically from its seed')
+check(GAPS.every((g) => !/corruption|keystone|ending/.test(g) || /finale/.test(g)), 'the sim\'s listed gaps no longer claim corruption, the keystone or the ending are unplayed')
 
 console.log(failures ? `\n${failures} failing` : '\nall ok')
 process.exit(failures ? 1 : 0)

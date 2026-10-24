@@ -57,7 +57,7 @@ export function menu(fight, pid) {
     // A slot a spent or feared creature left can be filled once.
     refill: mine.filter((c) => !c.out && c.gone && !c.refilled).map((c) => c.id),
     foes: wild.map((w) => w.id),
-    tame: !lone ? { legal: false, why: 'packmates still stand' } : !p.freeSlot ? { legal: false, why: 'no free slot' } : { legal: true, target: lone.id, chance: tameChance(fight.wildRespect.get(lone.id).get(pid), lone.hp, lone.maxHp, lone.wildness) },
+    tame: !lone ? { legal: false, why: 'packmates still stand' } : fight.corrupt ? { legal: false, why: 'the corruption holds it' } : !p.freeSlot ? { legal: false, why: 'no free slot' } : { legal: true, target: lone.id, chance: tameChance(fight.wildRespect.get(lone.id).get(pid), lone.hp, lone.maxHp, lone.wildness) },
     flee: rooted ? { legal: false, why: 'a creature is rooted' } : { legal: true },
   }
 }

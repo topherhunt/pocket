@@ -3,13 +3,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { clamp, mulberry32 } from '../../sim/mathx.js'
 import { JOURNEYS } from './journeys.js'
 import { CHAPTER_S, TICK_HZ, TICK_S, chapterOf, hash32, keyHash, swing, tickAfter, tickOf } from '../../sim/score.js'
-import { critterTier } from './critters.js'
+import { CardRung } from './card-rung.js'
 import { HEARTH, Hearth, hearthKit } from './hearth.js'
 import { lodFadeS, cloneBones, groundFeet, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
 import { makePuppet } from './baked-puppet.js'
 import { snap } from '../creature-net.js'
 import { ANCHOR_S, ANCHOR_STALE_S, CORRECT_S } from './snowmen.js'
-import { HUMAN_MESH, PEOPLE_MESHES, PEOPLE_TIERS, bodyGender, bodyLook, dressPlain, loadPeopleMesh, paintPuppet } from './humans.js'
+import { HUMAN_MESH, HUMAN_RUNGS, PEOPLE_MESHES, bakeHumanCard, bodyGender, bodyLook, dressPlain, humanRung, loadPeopleMesh, paintPuppet } from './humans.js'
 import { atFace, dashAim, fromSide, Striders, loadStriderGlb, mountFields, STRIDER, striderSize, walled } from './striders.js'
 import { touchesSaddle, WILD } from './wild-striders.js'
 import { EAT } from '../eating.js'
@@ -168,7 +168,9 @@ export const TOWNSFOLK = {
 
 export const CLIPS = ['idle', 'walk', 'sit-in', 'sit-idle', 'sit-out', 'wave', 'beckon', 'ride', 'ride-idle', 'gather', 'strike', ...TALKS]
 
-const LOD_TIERS = PEOPLE_TIERS
+// Shared-pool ids for the people past their mesh (LitterCards.claim): more than the people alive within the card rung's reach.
+const CARD_IDS = 256
+const WHITE = new THREE.Color(1, 1, 1)
 const STEP_S = 2
 // The guests the story names, drawn with humans.js NAMED looks.
 const NAMED_GUESTS = { 'speaker:survivor': 'survivor', 'speaker:hermit': 'hermit' }
@@ -1295,7 +1297,7 @@ export class Townsfolk {
     this.batch.name = 'v2-townsfolk'
     scene.add(this.batch)
     this.materials = []
-    // One settled material per people's mesh, so every townsperson of a gender is one draw a tier; a role differs by its look (humans.js).
+    // One settled material per people's mesh, so every townsperson of a gender is one draw; a role differs by its look (humans.js).
     this.plains = new Map(PEOPLE_MESHES.map((mesh) => [mesh, makeSettledMaterial(`people-${mesh}`)]))
     this.materials.push(...this.plains.values())
     this.pools = TOWNSFOLK.bodies.map((id) => {
@@ -1324,6 +1326,12 @@ export class Townsfolk {
     }))
     // Its materials are the caller's to light, as these are.
     this.striders = journeys ? new Striders(scene, { walk, cards }) : null
+    // The people past their mesh are cards of the shared pool; `pictures` is body (or body:named) -> its picture index, once photographed.
+    if (!cards || typeof cards.claim !== 'function') throw new Error('Townsfolk: needs the LitterCards its far people are drawn by')
+    this.cards = cards
+    this.rung = new CardRung(cards, 'townsfolk', CARD_IDS, 'v2-townsfolk-card')
+    this.pictures = new Map()
+    this.renderer = null
     this.bodies = null
     this.hearthScale = 1
     // The perf trace's split of the layer (main.js townsPeople, townsStriders, townsFires): a part off is neither stepped nor drawn.
@@ -1333,6 +1341,7 @@ export class Townsfolk {
     // The travellers on the roads near her, `${journey}:${member}` -> { j, k, c, m } (a person, and its mount if it rides).
     this.road = new Map()
     this.roadAt = -Infinity
+    this.guestAt = -Infinity
     this.onRoad = []
     this.ids = 0
     this.frame = 0
@@ -1363,6 +1372,21 @@ export class Townsfolk {
   /** Photograph the striders' card (Striders.bakeCards); after `ready`. */
   bakeCards(renderer) {
     if (this.striders) this.striders.bakeCards(renderer)
+    this.renderer = renderer
+    TOWNSFOLK.bodies.forEach((_, b) => this._picture({ body: b, named: null }))
+  }
+
+  /** The shared-pool picture of body `c.body` (and the named look `c.named` on it), photographed on first use; -1 before bakeCards. */
+  _picture(c) {
+    if (this.renderer === null) return -1
+    const key = c.named === null ? `${c.body}` : `${c.body}:${c.named}`
+    let i = this.pictures.get(key)
+    if (i === undefined) {
+      const id = TOWNSFOLK.bodies[c.body]
+      i = bakeHumanCard(this.renderer, this.cards, this.bodies[c.body].asset, bodyLook(id, hash32(this.seed, c.body, 0xca2d), c.named))
+      this.pictures.set(key, i)
+    }
+    return i
   }
 
   setAssets(assets, heights, strider = null) {
@@ -1418,7 +1442,7 @@ export class Townsfolk {
 
   /** `graph` is its town's (townGraph), null for a traveller off the road. */
   _entity(c, graph = null) {
-    return Object.assign(c, { graph, pose: { x: 0, y: 0, z: 0, heading: 0, k: c.k, speed: 0, clip: 'idle', hop: 0 }, lod: LOD_TIERS, puppet: null, greet: null, lag: false, saddle: null, cool: 0, gcue: 0, shove: { x: 0, z: 0 } })
+    return Object.assign(c, { graph, pose: { x: 0, y: 0, z: 0, heading: 0, k: c.k, speed: 0, clip: 'idle', hop: 0 }, lod: HUMAN_RUNGS, puppet: null, card: -1, cardAt: -1, greet: null, lag: false, saddle: null, cool: 0, gcue: 0, shove: { x: 0, z: 0 } })
   }
 
   _wake(i) {
@@ -1468,7 +1492,7 @@ export class Townsfolk {
   /** Once a frame: towns woken and let go by her distance, each alive one stepped to the clock (those catching up sharing the replay budget), the travellers near her on the roads, and all of it drawn nearest first, the striders before their riders. */
   update(feet, head, seconds, dt, t, lures = []) {
     if (!this.loaded) {
-      if (this._near(head, seconds)) this.lazy.want()
+      if (this._near(head, seconds) || this._guestNear(seconds)) this.lazy.want()
       return
     }
     this.now = seconds
@@ -1494,9 +1518,9 @@ export class Townsfolk {
       for (const c of parts.people ? life.all : []) {
         if (c.hidden && !c.puppet && !c.greet && !c.lag) continue
         // Past the ladder with no puppet there is nothing to pose or draw; the sim's own position is enough to know when she comes back into range.
-        if (c.lod === LOD_TIERS && !c.puppet && c.greet === null && !c.lag) {
-          c.lod =critterTier(c.size, Math.hypot(c.x - head.x, c.y - head.y, c.z - head.z), c.lod, LOD_TIERS)
-          if (c.lod === LOD_TIERS) continue
+        if (c.lod === HUMAN_RUNGS && !c.puppet && c.greet === null && !c.lag) {
+          c.lod = humanRung(c.size, Math.hypot(c.x - head.x, c.y - head.y, c.z - head.z), c.lod)
+          if (c.lod === HUMAN_RUNGS) continue
         }
         this._pose(c, life.alpha, feet, seconds, dt)
         c.dist = Math.hypot(c.pose.x - head.x, c.pose.y - head.y, c.pose.z - head.z)
@@ -1523,11 +1547,36 @@ export class Townsfolk {
     if (this.guests !== null && parts.people) this._guests(head, dt, drawn)
     drawn.sort((a, b) => a.dist - b.dist)
     this.ranks.fill(0)
+    this.rung.begin()
     for (const c of drawn) this._draw(c, dt)
+    this.rung.end()
     this.shown.length = 0
     for (const c of drawn) if (c.puppet) this.shown.push(c)
     this._tools()
     if (this.striders) this.striders.end()
+  }
+
+  /** Whether the provider lists a guest, once a second: a hermit's hut far from every town still needs the bodies. */
+  _guestNear(seconds) {
+    if (this.guests === null || seconds < this.guestAt) return false
+    this.guestAt = seconds + 1
+    this.guests.guests(this.guestBuf)
+    return this.guestBuf.length > 0
+  }
+
+  /** Underground or in a house nothing of the town steps, but its guests (a hermit in his grove or his room) are posed and drawn as above. */
+  drawGuests(head, dt) {
+    if (this.guests === null || !this.parts.people) return
+    if (!this.loaded) { this.lazy.want(); return }
+    const drawn = []
+    this._guests(head, dt, drawn)
+    this.ranks.fill(0)
+    this.rung.begin()
+    for (const c of drawn) this._draw(c, dt)
+    this.rung.end()
+    this.shown.length = 0
+    for (const c of drawn) if (c.puppet) this.shown.push(c)
+    this._tools()
   }
 
   /** A town or a traveller within LOAD_LEAD_M of waking, checked as often as the road is: time to fetch the bodies before anyone needs one. */
@@ -1939,7 +1988,7 @@ export class Townsfolk {
     }
   }
 
-  /** The guests' entities, made and let go as the provider lists them, posed straight from its places. A guest with `seat` (the world height of a seat top) sits there. */
+  /** The guests' entities, made and let go as the provider lists them, posed straight from its places. A guest with `seat` (the world height of a seat top) sits there; one with `y` stands at that height instead of the overworld's ground (a cave's); `named` picks a humans.js NAMED look. */
   _guests(head, dt, drawn) {
     this.guests.guests(this.guestBuf)
     const seen = new Set()
@@ -1949,15 +1998,15 @@ export class Townsfolk {
       if (c === undefined) {
         const b = TOWNSFOLK.bodies.indexOf(g.body), body = this.bodies[b]
         if (b < 0) throw new Error(`Townsfolk: guest ${g.id} has no body ${g.body}`)
-        c = this._entity({ id: this.ids++, body: b, size: body.heightM, k: body.heightM / body.height, vkey: hash32(this.seed, 0x6e57, keyHash(g.id)), named: g.id in NAMED_GUESTS ? NAMED_GUESTS[g.id] : null, hidden: false, mount: null })
+        c = this._entity({ id: this.ids++, body: b, size: body.heightM, k: body.heightM / body.height, vkey: hash32(this.seed, 0x6e57, keyHash(g.id)), named: g.named !== undefined ? g.named : g.id in NAMED_GUESTS ? NAMED_GUESTS[g.id] : null, hidden: false, mount: null })
         Object.assign(c.pose, { cue: 0, from: -1, scale: 1, x: g.x, z: g.z })
-        c.pose.y = this.walk.heightAt(g.x, g.z, -Infinity)
+        c.pose.y = g.y !== undefined ? g.y : this.walk.heightAt(g.x, g.z, -Infinity)
         this.guestFolk.set(g.id, c)
       }
       const pose = c.pose, body = this.bodies[c.body]
       pose.x = g.x
       pose.z = g.z
-      pose.y = g.seat === undefined ? this.walk.heightAt(g.x, g.z, pose.y) : g.seat - body.sitY * c.k
+      pose.y = g.seat !== undefined ? g.seat - body.sitY * c.k : g.y !== undefined ? g.y : this.walk.heightAt(g.x, g.z, pose.y)
       pose.heading = g.heading
       pose.clip = g.seat !== undefined ? 'sit-idle' : g.moving ? 'walk' : 'idle'
       pose.speed = g.moving ? g.speed : 0
@@ -2095,30 +2144,37 @@ export class Townsfolk {
   _draw(c, dt) {
     const pose = c.pose
     pose.k = c.k
-    c.lod = critterTier(c.size, c.dist, c.lod, LOD_TIERS)
+    c.lod = humanRung(c.size, c.dist, c.lod)
     const gone = c.hidden && c.greet === null && !c.lag
     // A traveller wears its journey member's body for the chapter, from another pool.
     if (c.puppet && c.puppet.pool !== c.body) this._release(c)
-    // Past its body's pool in nearness, a holder fades out and frees its puppet for someone nearer.
-    const want = gone || c.lod === LOD_TIERS || this.ranks[c.body]++ >= TOWNSFOLK.puppets ? -1 : c.lod
+    // Past its body's pool in nearness, a holder gives its mesh to someone nearer and is a card.
+    let want = gone || c.lod !== 0 || this.ranks[c.body]++ >= TOWNSFOLK.puppets ? -1 : 0
     if (want !== -1 && !c.puppet) {
       const p = this.pools[c.body].free.pop()
-      if (!p) { this.starved++; return }
-      c.puppet = p
-      paintPuppet(p, bodyLook(TOWNSFOLK.bodies[c.body], c.vkey, c.named))
-      this.batch.add(p.group)
-      p.play(pose.clip, pose.cue, pose.from >= 0 ? pose.from : 0)
+      if (p) {
+        c.puppet = p
+        paintPuppet(p, bodyLook(TOWNSFOLK.bodies[c.body], c.vkey, c.named))
+        this.batch.add(p.group)
+        p.play(pose.clip, pose.cue, pose.from >= 0 ? pose.from : 0)
+      } else { this.starved++; want = -1 }
     }
-    const puppet = c.puppet
-    if (!puppet) return
-    puppet.show(want, gone ? DOOR_FADE_S : lodFadeS())
-    puppet.mixer.timeScale = c.pace * pose.scale
+    if (!c.puppet && c.lod === HUMAN_RUNGS) return
     const mount = c.saddle !== null ? c.saddle : c.mount
     if (pose.hop > 0 && mount) this._saddle(c, mount)
     _pos.set(pose.x, pose.y, pose.z)
     _quat.setFromAxisAngle(UP, pose.heading)
     _scl.setScalar(c.k)
     _mat.compose(_pos, _quat, _scl)
+    // Past the mesh, the card: dissolved in over a mesh that cuts out once it is whole, and dissolved out from over a mesh that cuts in.
+    const had = c.card >= 0
+    const picture = !gone && want === -1 && c.lod < HUMAN_RUNGS ? this._picture(c) : -1
+    const card = picture >= 0 && this.rung.on(c, picture, _mat, WHITE)
+    const puppet = c.puppet
+    if (!puppet) return
+    if (card) { if (this.rung.whole(c)) puppet.show(-1, 0) }
+    else puppet.show(want, gone ? DOOR_FADE_S : had && want !== -1 ? 0 : lodFadeS())
+    puppet.mixer.timeScale = c.pace * pose.scale
     puppet.play(pose.clip, pose.cue, pose.from)
     groundFeet(puppet, pose, this.walk, PLANTED, (this.frame + c.id) % 6 === 0)
     puppet.step(dt)

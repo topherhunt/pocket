@@ -84,6 +84,9 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
       - Each biome has 3-6 corruption zones. To clear a zone, you need to first enter it with sufficiently strong creatures to face its unpredictable corrupted ones, explore/fight your way to the center, fight the Guardian who is tasked with guarding that corruption-seed, then take the seed and place it in the Vault at the top center of the island.
     - Final goal: Tame all 150 creature types. The more you tame, the more regions of the Vault you open up, with access to detailed lore about the island and creatures. Taming all creature types from a specific biome unlocks the vault region for that biome; taming all 150 unlocks the central archive.
 - Things to address:
+  - Review issues my marathon Claude orchestrator has been flagging for me, that I didn't manage to get a full understanding of:
+    - "So my estimate of "about 22" was too optimistic. Getting there now needs your tree decision (fewer close-up tree shapes, -1 to -3)" - what's this about? Are too many tree sorts being rendered as meshes?
+  - About two-thirds of the sound effects sound good and the other ones need a redo. And I'm actually very excited about these sound effects and this approach because it means that we can rapidly build out a large library of diverse sounds and create a bed from them.
   - Review the creature roster per region, sorted from hatchling to apex. Ensure the level of visual badassery (and size) roughly scales with tier.
   - "Every town has one to three quest givers" - every town should have at least 2 procedural quests starting from it. We want this to feel like a big lush world.
   - Fix terrain.
@@ -255,6 +258,8 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
 - [ ] Idea for a creepy rare wilderness encounter: on misty days, ghosts that pull you into an alternate dimension, where you start hearing creepy sounds and see hints of something sinister following you, and no matter where you go, the world is empty, there's no creatures or NPCs anywhere.
 - [ ] Cheap API-fed TTS so NPCs can actually speak to you with realistic voices.
 - [ ] Water sfx by pond size: play `water-lapping-wave-1.mp3` only where a lake is large enough for a wave to break on its shore, and `water-lapping-quiet-1.mp3` alone on small ponds (for now the village lake alone is quiet, via `Ambience`'s `waves` option).
+- [ ] (Topher) Review the generated creature SFX in `tools/sfx/work/`: listen through, retune the prompts in `tools/sfx/manifest.json` for the weak ones, delete those files and rerun `node tools/sfx/generate.mjs` (it only fetches missing files, ~1 cent each).
+- [ ] Background music via Suno: pick the moods (per biome, town, cave, labyrinth, fight, corruption, ending), generate and curate tracks, and wire a music layer that crossfades by place.
 
 - [ ] Keep the gen-prop GLBs loaded across a room swap. `loadGenProp` (render/gen-props.js) re-fetches and re-decodes every GLB on each room build -- walking into the glade and back out reloads the same meshes twice, which is still a few hundred ms of the swap. Cache each bank by URL for the life of the session. The blocker: eight beds (deadwood, bones, carrots, rowboats, entrances, roosts, lamps, room-props) free bank-owned geometry and maps in their own `dispose()`, so the cache needs the banks to own their assets and the beds to stop disposing what they borrowed.
 

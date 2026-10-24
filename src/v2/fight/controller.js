@@ -55,7 +55,7 @@ export class FightController {
     h.began()
     h.feet(_pos)
     const wc = h.wc()
-    const sharable = this.net !== null && this.net.n !== null && enc.trainer === undefined && enc.pack.length <= 3 && enc.pack.every((p) => WILD_ID.test(p.id)) && wc !== null
+    const sharable = this.net !== null && this.net.n !== null && enc.trainer === undefined && !enc.corrupt && enc.pack.length <= 3 && enc.pack.every((p) => WILD_ID.test(p.id)) && wc !== null
     if (sharable) {
       const wild = enc.pack.map((p) => ({ id: p.id, form: p.form, level: p.level, x: wc.world.byId.get(p.id).x, z: wc.world.byId.get(p.id).z }))
       const seed = hash32(enc.id.length, enc.level, Math.round(enc.x), Math.round(enc.z), h.day())

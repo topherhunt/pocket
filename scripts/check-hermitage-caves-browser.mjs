@@ -1,4 +1,4 @@
-// A real game page walking into a cave hermit's door and back (design/pocket/peoples/dwellings.md, Hermitages): the door test opens the hermit's room, leaving it returns her to the same cave door under the rock, not to the surface, and a surface hermit hut still returns her to the open ground.
+// A real game page in a cave hermit's grove (design/pocket/peoples/dwellings.md, Hermitages): his hut stands in the grove with the hermit drawn before it, walking into the hut's door opens his room with him seated in it, and leaving it returns her to the grove in front of the same door, not to the surface.
 //
 //   node scripts/check-hermitage-caves-browser.mjs     (writes tmp/hermitage-cave-door.png)
 //
@@ -25,6 +25,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit(130)
 const up = async (url) => { try { return (await fetch(url)).ok } catch { return false } }
 const waitFor = async (what, fn, ms) => {
   const t0 = Date.now()
+  console.log(`  ... waiting for ${what}`)
   while (Date.now() - t0 < ms) { if (await fn()) return; await sleep(500) }
   throw new Error(`timed out waiting for ${what}`)
 }
@@ -62,6 +63,12 @@ try {
   writeFileSync(new URL('../tmp/hermitage-cave-door.png', import.meta.url), Buffer.from(shot.data, 'base64'))
   const before = await state()
   check(before.cave !== null && before.cave.sys === h.system && before.feet.y < CAVE_OY / 2, 'she stands in the hermit\'s cave before his door', JSON.stringify(before.cave))
+  const grove = JSON.parse(await page.evaluate(`JSON.stringify(v2caves().build.plan.graph.nodes.filter((n) => n.grove === true).map((n) => ({ i: n.i, entry: n.entry })))`))
+  check(grove.length === 1 && grove[0].entry === door, 'the cave\'s hermit door is its grove\'s hut door', JSON.stringify(grove))
+  const drawn = () => page.evaluate(`(() => { const c = v2townsfolk.guestFolk.get('speaker:${h.id}'); return c === undefined ? null : { y: c.pose.y, hidden: c.hidden, puppet: !!c.puppet } })()`)
+  await waitFor('the hermit to be drawn', async () => (await drawn()) !== null, 120000).catch(() => {})
+  const figure = await drawn()
+  check(figure !== null && figure.y < CAVE_OY / 2 && figure.y > CAVE_OY - 5, 'the hermit is drawn standing in the grove under the cave\'s heights', JSON.stringify(figure))
 
   // Walk at the door: the cave's door test opens his room.
   page.events.length = 0
@@ -75,6 +82,9 @@ try {
   console.log('  after the walk, feet', JSON.stringify(inside.feet))
   check(logs().some((t) => t.includes(`dwelling ${h.id}:0 hermit`)) && inside.cave === null, 'walking into the door opens the hermit\'s room and leaves the cave', logs().filter((t) => t.includes('dwelling')).join(' | '))
   check(inside.feet.y > -1000, 'his room stands in the overworld\'s heights, not under the cave\'s', `y ${inside.feet.y.toFixed(0)}`)
+  await waitFor('the hermit to be drawn in his room', async () => (await drawn()) !== null, 60000).catch(() => {})
+  const seated = await drawn()
+  check(seated !== null && Math.abs(seated.y - inside.feet.y) < 3, 'he sits in his room with her', JSON.stringify(seated))
 
   // Out: back into the same cave by the same door, under the rock.
   page.events.length = 0

@@ -38,6 +38,9 @@ const SIGNATURE = {
   Stumpowl: ['shadow grip', 'ambush'], Hoodoo: ['darkness', 'ambush'], Pebblekin: ['darkness', 'ambush'], Dirgetoad: ['ink cloud', 'smother'], Mawgarden: ['spore puff', 'smother'],
   Murkling: ['howl', 'siphon'], Rimeworm: ['chill stare', 'frostbite'], Sandhydra: ['web', 'bog mire'],
   Fenlure: ['howl', 'siphon'], Wispmother: ['howl', 'siphon'], Fogwing: ['howl', 'siphon'], Pallid: ['howl', 'siphon'], Icewisp: ['howl', 'siphon'],
+  Nightvane: ['darkness', 'hypnosis'], Abyssweaver: ['darkness', 'hypnosis'], Murmur: ['darkness', 'hypnosis'], Mirajack: ['darkness', 'hypnosis'],
+  Mirenymph: ['ink cloud', 'lullaby'], Olmling: ['ink cloud', 'lullaby'], Undertow: ['ink cloud', 'lullaby'],
+  Puffcap: ['spore puff', 'drowse spores'], Capstalker: ['spore puff', 'drowse spores'], Lumenmoth: ['spore puff', 'drowse spores'], Lumenbell: ['spore puff', 'drowse spores'],
   Cutterswarm: ['spore puff', 'spore burst'], Mycelid: ['spore puff', 'spore burst'],
 }
 

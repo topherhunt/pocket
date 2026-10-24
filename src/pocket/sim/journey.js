@@ -3,11 +3,12 @@
 import { PLAYER_HIT, PLAYER_HP, startFight } from '../combat.js'
 import { levelAt, mixAt } from '../danger.js'
 import { eggAt, collect, deposit, emptyBook, HUNTS, pickUp, reactionOf } from '../egg-book.js'
+import { createClearing, defeatGuardian, deposit as pourSeed, guardianOf, pressure, takeSeed } from '../clearing.js'
 import { packFor } from '../encounter.js'
 import { evolvesNow } from '../evolution.js'
 import { FieldFight } from '../field.js'
 import { INN } from '../items/index.js'
-import { KEEP_RESPECT, createMain, record } from '../quests/main.js'
+import { KEEP_RESPECT, PIECE_TIER, createMain, record } from '../quests/main.js'
 import { BONDED, START } from '../respect.js'
 import { FORMS, fighter, formStats } from '../stats.js'
 import { afterWin, partyOf, spoilsOf } from '../trainers.js'
@@ -27,6 +28,7 @@ export const PLAY = {
   speed: 5, stepMin: 0.2, setupMin: 0.4, roundMin: 0.12, gatherMin: 0.3, wakeMin: 1, restMin: 0.5, hermitMin: 4,
   cellR: 192, stint: 10, reachM: 2500, townEveryMin: 30, hpTown: 35, forageShare: 0.25, bite: EAT.heal, chaseHits: 1,
   trainerPerM: 0.5 / 1500, trainerMax: 3, recklessDanger: [0.4, 0.9], avoidAbove: 3, dareBelow: 1, dareShare: 0.5, reach: 0.1, ambush: 0.3,
+  finaleLevel: 100, finaleTries: 40, seedsPerTrip: 5,
   ringLevel: 5, ringMax: 15, hermitAt: 60, condition: 0.2, eggCap: 3, sampleMin: 5, reserveCoin: INN.room,
 }
 
@@ -38,22 +40,24 @@ export const BAND_LABELS = ['0-.2', '.2-.4', '.4-.6', '.6-1']
 export const GAPS = [
   'swimmers: the sim has no water, so water families never spawn',
   'cover, slope and snow line are stand-ins from 100 m hash noise (world.js), not the bake',
-  'apexes are steered clear of: no apex-tamed events, no keystone or ending',
-  'peoples, language, phrasebooks, side quests and the Rememberers are not played',
+  'the ladder steers clear of apexes; the finale (journey option `finale`) fires the six apex-tamed events without playing the apex quests, and starts from a stand-in party (six top-tier forms at PLAY.finaleLevel, fully evolved), since the ladder does not reach it',
+  'peoples, language, phrasebooks, side quests and the Rememberers are not played: the finale fires their quest events',
   'labyrinth and plinth loot, wreck salvage and the Fold swap menu are not played',
-  'corruption has no sim counterpart',
+  'the finale plays Guardian fights and seed trips on the real rules but not the zone strain, the wild creatures hostile inside a zone, or peers',
+  'the flare gun is not crafted, so the flare beat stays open',
   'recipes taught by peoples are not learned: only the start recipes and experiments',
   'the enchanter retune fee and the inn meal are not bought',
   'trainers fight on the straight line between towns, not on roads',
 ]
 
+const BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const TIERS = 'HCSFA'
 
 /**
  * Play `minutes` play-minutes on `world` (sim/world.js). `style` is 'tamer' (noble while taming what it can, else ruthless), 'noble' (noble, tames what it can), 'ruthless' (never tames) or 'reckless' (ruthless, walks danger PLAY.recklessDanger whatever its level, avoids nothing, uses no potions, only runs when a fight stalls). Returns the report; throws on any broken invariant.
  */
-export function journey({ seed, minutes, style = 'tamer', world }) {
+export function journey({ seed, minutes, style = 'tamer', world, finale = false }) {
   const r = mulberry32(seed)
   const pick = (list) => list[Math.floor(r() * list.length)]
   const party = new Party()
@@ -113,14 +117,14 @@ export function journey({ seed, minutes, style = 'tamer', world }) {
   }
 
   // A fight over `members` (wild [{ form, level }]). Returns { result: 'won' | 'fled' | 'blackout' | 'stalled' | 'nobody', tamed, fight }.
-  const fightOver = (members, { danger, trainer = false, why, at }) => {
+  const fightOver = (members, { danger, trainer = false, untameable = false, why, at }) => {
     const out = party.out(Math.min(members.length, 3))
-    if (out.length === 0) { rep.skipped++; return { result: 'nobody' } }
+    if (out.length === 0) { rep.skipped++; return { result: 'nobody', tamed: null } }
     party.rotate(day())
     const lone = members.length === 1
-    const intent = style === 'reckless' ? 'reckless' : !trainer && style !== 'ruthless' && lone && party.free > 0 && !party.pocket.held().has(members[0].form) ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
+    const intent = style === 'reckless' ? 'reckless' : !trainer && !untameable && style !== 'ruthless' && lone && party.free > 0 && !party.pocket.held().has(members[0].form) ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
     const wild = members.map((m, i) => fighter(`w${i}`, m.form, m.level))
-    const f = startFight({ seed: fightSeed++, players: [{ id: 'you', side: 'A', stance: intent === 'ruthless' || intent === 'reckless' ? 'ruthless' : 'noble', freeSlot: party.free > 0 && !trainer, six: party.six(), out }], wild })
+    const f = startFight({ seed: fightSeed++, players: [{ id: 'you', side: 'A', stance: intent === 'ruthless' || intent === 'reckless' ? 'ruthless' : 'noble', freeSlot: party.free > 0 && !trainer && !untameable, six: party.six(), out }], wild, corrupt: untameable })
     f.players.get('you').hp = hp
     const ff = new FieldFight({ fight: f, pid: 'you', at })
     const hpBefore = hp
@@ -347,6 +351,81 @@ export function journey({ seed, minutes, style = 'tamer', world }) {
     return near.length ? pick(near) : under.length ? nearest(under.slice(-60)) : world.byDanger[0]
   }
 
+  // --- the finale: the six apexes, the Guardians and their seeds, the Vault, the keystone (design/pocket/quests/ending.md). Peoples are fired as quest events, not played.
+  const walkPeople = (p, tier) => {
+    for (const ev of [{ type: 'people-met', people: p }, { type: 'language-gap', people: p }, { type: 'phrasebook-found', people: p, tier: 'basic' }, { type: 'befriended', people: p }, { type: 'standing', people: p, value: 12 }, { type: 'leader-met', people: p }]) quest(ev)
+    if (p !== 'bonewardens') quest({ type: 'crisis-solved', people: p })
+    if (p !== 'bonewardens') quest({ type: 'piece', people: p, tier })
+  }
+  const restore = () => { party.healAll(); hp = PLAYER_HP; spend(PLAY.restMin) }
+  // Fights `members` until won, resting between tries; throws when the party cannot win.
+  const winOver = (members, opts) => {
+    for (let k = 0; k < PLAY.finaleTries; k++) {
+      const out = fightOver(members, { danger: 1, ...opts })
+      if (out.result === 'won') return out
+      restore()
+    }
+    throw new Error(`journey: lost ${PLAY.finaleTries} fights to ${opts.why}; last fight ${JSON.stringify(rep.fights.at(-1))}`)
+  }
+  const runFinale = () => {
+    if (!('ship.village' in main.done)) quest({ type: 'maker-village-reached' })
+    if (!hermitDone) { quest({ type: 'hermit-met' }); quest({ type: 'creature-chose', respect: KEEP_RESPECT }) }
+    quest({ type: 'letter-given' })
+    quest({ type: 'leader-met', people: 'humans' })
+    quest({ type: 'piece', people: 'humans', tier: 'basic' })
+    for (const p of ['leafkin', 'windsworn', 'mirefolk']) walkPeople(p, PIECE_TIER[p])
+    walkPeople('bonewardens', 'basic')
+    quest({ type: 'piece', people: 'bonewardens', tier: 'basic' })
+    quest({ type: 'testimony' })
+    for (const c of [...party.creatures.values()]) if (!c.starter) party.release(c.id)
+    party.syncSlots(Math.max(party.pocket.slots, 6))
+    const top = Object.values(FORMS).filter((F) => F.tier === 'F')
+    while (party.free > 0) party.add(top.splice(Math.floor(r() * top.length), 1)[0].form, PLAY.finaleLevel, 80)
+    for (const c of party.creatures.values()) {
+      while (FORMS[c.form].into && FORMS[FORMS[c.form].into].tier !== 'A') c.form = FORMS[c.form].into
+      party.pocket.evolved(c.id, c.form)
+      c.level = Math.max(c.level, PLAY.finaleLevel)
+      c.maxHp = formStats(c.form, c.level).maxHp
+      c.hp = c.maxHp
+    }
+    party.retuneBest()
+    note(`the finale: a party of ${party.creatures.size} at level ${PLAY.finaleLevel}, fully evolved`)
+    for (const b of BIOMES) quest({ type: 'apex-tamed', biome: b })
+    note('the six apexes are tamed (fired as events: their quests are not played)')
+    const clr = createClearing(), vault = world.vault
+    let carried = 0
+    rep.finale = { zones: world.zones.length, guardians: 0, healed: 0 }
+    const pourAll = () => {
+      travel(vault)
+      quest({ type: 'vault-reached' })
+      for (const id of [...clr.carried]) {
+        pourSeed(clr, id)
+        rep.finale.healed++
+        quest({ type: 'zone-healed', zone: id, left: world.zones.length - clr.cleared.length })
+      }
+      carried = 0
+    }
+    for (const z of world.zones) {
+      travel(z.seed)
+      quest({ type: 'zone-entered' })
+      const g = guardianOf(z, pressure(clr, z.id, T.play, false))
+      winOver([{ form: g.form, level: g.level, tier: g.tier }], { untameable: true, why: `${z.id}'s Guardian`, at: z.seed })
+      defeatGuardian(clr, world.zones, z.id)
+      rep.finale.guardians++
+      quest({ type: 'guardian-defeated', zone: z.id })
+      takeSeed(clr, world.zones, z.id)
+      quest({ type: 'seed-taken', zone: z.id })
+      if (++carried >= PLAY.seedsPerTrip) pourAll()
+    }
+    if (carried > 0) pourAll()
+    note(`healed ${rep.finale.healed} zones`)
+    quest({ type: 'door-opened' })
+    walkPeople('rememberers', 'fluent')
+    quest({ type: 'keystone-found' })
+    quest({ type: 'piece', people: 'rememberers', tier: PIECE_TIER.rememberers })
+    quest({ type: 'mended', apex: BIOMES[0] })
+  }
+
   // --- the opening: the cove, the starter, the beast, the ring
   const starter = starterForm(seed)
   quest({ type: 'woke' })
@@ -391,6 +470,7 @@ export function journey({ seed, minutes, style = 'tamer', world }) {
     evolve()
     hermit()
   }
+  if (finale && party.creatures.size > 0) runFinale()
   if (party.creatures.size === 0) rep.stranded = +T.play.toFixed(1)
   rep.hours = +(T.hours - CLOCK.startHour).toFixed(1)
   rep.play = +T.play.toFixed(1)

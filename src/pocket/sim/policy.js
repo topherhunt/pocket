@@ -16,6 +16,7 @@ const FLEE_BELOW = 0.35
 const PRESSED_BELOW = 0.6 // a tamer whose creature is under this share of its HP, against a foe still above WEAR_TO, fights to win
 const HEAL_AT = 0.4 // a hurt creature of hers below this share of its HP gets a heal potion, if she carries one
 const CALM_BELOW = 80 // a tamer offers a calming draught to a lone foe whose Respect is under this
+const SLEEP_SWAP_GAIN = 1.3 // a bench creature must hit this much harder than the one out to be sent in against sleepers
 const HEALS = [['potion-lesser', 0.25], ['potion', 0.5], ['potion-greater', 1]]
 
 const out = (fight, pid) => [...fight.creatures.values()].filter((c) => c.owner === pid && c.out)
@@ -97,6 +98,14 @@ export function picks(fight, pid, intent, kit = null) {
     return { stance: 'noble', actions }
   }
   if (losing || (fight.round >= GIVE_UP && !mine.some((c) => c.status.root))) return { flee: true, actions: {} }
+  // Every foe asleep for two more rounds: a creature with no buildup to lose gives way to a bench creature that hits far harder, who acts a free round after the swap.
+  const sleeping = wild.length > 0 && wild.every((w) => w.status.sleep >= fight.round + 2)
+  for (const c of mine) {
+    if (c.id in actions || !sleeping || c.status.root || c.stages.atk > 0 || c.stages.def > 0 || spare.length === 0) continue
+    const hit = (x) => Math.max(...wild.map((w) => maxHit(x, w) / w.hp))
+    const best = spare.reduce((b, x) => (hit(x) > hit(b) ? x : b))
+    if (hit(best) > hit(c) * SLEEP_SWAP_GAIN) { actions[c.id] = { kind: 'swap', in: best.id }; spare.splice(spare.indexOf(best), 1) }
+  }
   for (const c of mine) if (!(c.id in actions)) actions[c.id] = choose(fight, c)
   return { stance: intent === 'ruthless' || intent === 'reckless' || pressed ? 'ruthless' : 'noble', actions }
 }

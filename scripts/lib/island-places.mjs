@@ -1,7 +1,9 @@
 // Real places on the baked v3 island with their danger (src/pocket/danger.js), for the danger gate and the playtest
 // sim: a seeded scatter of dry surface points, and a place in each cave system under a mouth. Needs `npm run bake:v3`.
 
-import { SEED } from '../../src/v2/config.js'
+import { SEED, WORLD_HALF } from '../../src/v2/config.js'
+import { corruptionAt, planIslandCorruption } from '../../src/pocket/corruption.js'
+import { siteVault } from '../../src/pocket/vault.js'
 import { planWorld } from '../../src/v2/layers/world-plan.js'
 import { BiomeQuery } from '../../src/v3/query.js'
 import { CavernQuery } from '../../src/v3/caverns.js'
@@ -35,5 +37,10 @@ export async function islandPlaces({ seed = SEED, surface = 4000 } = {}) {
     const p = { x: m.x, z: m.z, biome: c.biome, tier: tiers.at(m.x, m.z), cave: true, coastM: coast.at(m.x, m.z), roadM: null, townM: null, deep: c.deep }
     places.push({ ...p, danger: dangerAt(p) })
   }
-  return { places, spawn: plan.spawn, towns, coast, caverns, tiers, threads, biome }
+  const surface_ = (x, z) => field.heightAt(x, z)
+  const wet = (x, z) => { const l = layers.waterLevelAt(x, z); return l !== null && surface_(x, z) < l + 0.3 }
+  const { zones, grid } = planIslandCorruption({ seed, biome, coast, field, layers, towns, opening: plan.spawn, half: WORLD_HALF })
+  const avoid = [...plan.settlements, ...towns].map((o) => ({ x: o.x, z: o.z }))
+  const vault = siteVault({ half: WORLD_HALF, spawn: plan.spawn, heightAt: surface_, land: (x, z) => coast.at(x, z) >= 0 && !wet(x, z), goo: (x, z) => corruptionAt(grid, x, z) !== null, avoid })
+  return { places, spawn: plan.spawn, towns, coast, caverns, tiers, threads, biome, zones, vault }
 }

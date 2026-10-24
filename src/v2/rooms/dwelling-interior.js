@@ -2,7 +2,7 @@
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 
-export const KINDS = ['roost', 'longhouse', 'hold', 'cell', 'hermit']
+export const KINDS = ['roost', 'longhouse', 'hold', 'cell', 'hermit', 'vault']
 const PI = Math.PI
 // Plan cells are this wide: every rect edge lies on one, so the shell can be walked cell by cell.
 export const CELL = 0.5
@@ -81,7 +81,7 @@ export function rollDwelling(door) {
   if (!KINDS.includes(kind)) throw new Error(`rollDwelling: no interior for ${kind}`)
   const rng = mulberry32(hash32(door.seed, 0x6d1, KINDS.indexOf(kind)))
   const args = { people: door.people, kind, variant: door.variant, seed: door.seed }
-  const room = { roost, longhouse, hold, cell, hermit }[kind](args, rng, door)
+  const room = { roost, longhouse, hold, cell, hermit, vault }[kind](args, rng, door)
   for (const f of room.folk) if (!room.inside(f.x, f.z)) throw new Error(`rollDwelling: a ${kind} resident stands off the floor`)
   return room
 }
@@ -238,7 +238,25 @@ function hermit(args, rng, d) {
   room.window(-hx + 0.02, 1.5, 1.0, [1, 0, 0], 0.5, 0.6)
   room.window(hx - 0.02, 1.5, -1.2, [-1, 0, 0], 0.5, 0.6)
   room.window(0, 1.9, -hz + 0.02, [0, 0, 1], 0.5, 0.5)
-  room.folk.push({ role: 'hermit', pose: 'seated', x: hx - 2.1, y: 0.3, z: 0.2, yaw: PI / 2 })
+  room.folk.push({ role: 'hermit', pose: 'seated', x: hx - 2.1, y: 0.46, z: 0.2, yaw: 0 })
+  return room
+}
+
+// The Vault's hall (design/pocket/systems/corruption.md, Vault): a cold, wide hall of black stone, an apex's rune pillar to a side wall each, the keystone on its ledge at the back over a glyph disc. No one lives here.
+function vault(args, rng, d) {
+  const hx = 5, hz = 7, wallH = 5.2, rise = 1.6
+  const room = new Room(args, { round: 0, rects: [rect(-hx, hx, -hz, hz)] }, (x) => wallH + rise * Math.max(0, 1 - (x / hx) ** 2), { z: hz, w: d.w, h: d.h }, wallH)
+  room.span = { hx, hz, rise }
+  room.item({ kind: 'glyph-disc', x: 0, z: -2.2, r: 1.9 })
+  room.item({ kind: 'ledge', x: 0, z: -hz + 1.2, hx: 1.3, hz: 0.9 }, [1.3, 0.9, 0.45])
+  room.item({ kind: 'tablets', x: -hx + 0.7, z: -hz + 0.9, n: 7 }, [0.4, 0.3, 0.3])
+  for (const sx of [-1, 1]) for (const z of [-4.2, 0, 4.2]) room.item({ kind: 'rune-pillar', x: sx * 3.6, z, h: 4.4 }, [0.3, 0.3, 4.4])
+  for (const x of [-1.6, 1.6]) { room.item({ kind: 'stool', x, z: 1.2, r: 0.25, h: 0.44 }, [0.25, 0.25, 0.44]); room.seat(x, 1.2, 0.44, 0, -2.2 - 1.2) }
+  room.item({ kind: 'glyph-wall', n: 14, seed: rng() })
+  room.item({ kind: 'rings', x: hx - 0.08, z: -2.2 })
+  room.light(0, 0.2, -2.2, 1.4, 4.2)
+  room.light(0, 1.4, 3.2, 0.8, 3.0)
+  room.window(0, wallH + rise - 0.03, -2.2, [0, -1, 0], 1.6, 3.0, 'sky')
   return room
 }
 

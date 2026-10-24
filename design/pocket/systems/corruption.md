@@ -2,7 +2,7 @@
 
 The goo's zones, seeds and Guardians, and how they recede. Builds on bible §4 (the Corruption, about a seventh of each biome affected), §6 (corrupted creatures ~2x fiercer, untameable until their seed is cleared), §7 goal 2; brief: [../workstreams/corruption.md](../workstreams/corruption.md). The rules are `src/pocket/corruption.js`, pure, held to this doc on the baked island by `scripts/check-pocket-corruption.mjs`.
 
-Status: the zone plan is drafted (deliverable 1), surface and caverns, and the boot plans it on the island. The surface look is drafted (deliverable 2); the cavern look, the Guardians' bodies, clearing and pressure are not built. The numbers are first tuning, not decisions.
+Status: the zone plan is drafted (deliverable 1), surface and caverns, and the boot plans it on the island. The surface look is drafted (deliverable 2); the cavern look is not built. Clearing, the Vault and pressure (deliverables 3 and 4) are built on the surface zones, headless in `src/pocket/clearing.js` and `src/pocket/vault.js` and wired in `src/v2/main.js`. The numbers are first tuning, not decisions.
 
 ## The zone plan
 
@@ -42,11 +42,27 @@ From a distance a zone reads as a black blanket under a rust-dark canopy, with a
 
 **Quest cost** (unmeasured): the plain ground pays three texture fetches per vertex and one per fragment, the stain two per vertex, and the water three per fragment. No new draw calls.
 
-**Guardians** (design; the creature renderer is the creatures stream's): a Guardian is its base form, stained like the plants, with the ground's veins glowing on its body through `creature-glow.js`'s emissive slot, at about 1.3x scale with red eyes. It stays the same rig and clips, so it reads as that creature corrupted, not a new species.
+**Guardians:** drawn as the base form's own roster body at 1.3x scale with a per-instance red tint (`wild-creatures.js`, `CORRUPT_TINT`): the same rig and clips, so it reads as that creature corrupted, not a new species. No new art. A glowing seed mesh (`zone-seed`) hangs at the heart of the nearest zone whose seed she can still lift.
 
-**Caverns:** not built. The cave renderer needs `caveGoo`'s node depths laid onto its walls and floor.
+**Caverns:** not built. The cave renderer needs `caveGoo`'s node depths laid onto its walls and floor. Cavern zones are plan-only: no Guardian or seed is placed in them, and `allCleared` counts surface zones only.
+
+## Clearing
+
+`src/pocket/clearing.js` is the rules, three-free, held by `scripts/check-pocket-clearing.mjs`. The state is `{ beaten, carried, cleared, fights }`, saved with the game (`clearing` in the save doc) and shared through `src/v2/zone-clearing.js`.
+
+- **Uncleared zone:** its wild creatures are `wildMul` 1.3 times the level the ground rolls (plus 0.05 per pressure step), hostile and untameable (`enc.corrupt` sets `startFight`'s `corrupt`: the Tame button reads "the corruption holds it" and a forced attempt says "The corruption won't let go of it"; the fight is solo, not shared in netplay). Standing in it costs HP at `strain.perMin` 5 a minute at depth 1, scaled by depth, and never takes her under 40.
+- **Guardian:** `guardianOf(zone, step)` is the zone's planned form at `band` 1.0 of its tier's danger (at least the top of the wild band) plus 4 levels a step, at scale 1.3. It stands at the seed, appears within sight, and engages as she nears it. Beating it (`result.winner === 'players'`, no flee or blackout) marks the zone `beaten`.
+- **Seed:** with the Guardian down she lifts the seed by walking within `seedM` 6 of it. Seeds are carried, any number at once, and a blackout keeps them: nothing takes a seed from `carried` but the well, so she wakes in town still holding what she lifted.
+- **Pressure:** `pressure(c, zone, minutes, flared)` is one step per 60 world minutes, one per 4 fights fought in the zone, and one once the door's flare has gone, at most 4. It raises the zone's wild level and its Guardian's. Zones never spread.
+- **Healing:** at the Vault's well she pours a carried seed in (the Vault speaker's `deposit:<zone>`). The zone is `cleared`, `v2goo.recede` plays over about 8 s, the clear is announced to the room's `taken` registry (`cleared` at the seed's position), and a peer's `ZoneClearing.poll` learns it from there. A load validates every id against the plan and throws on a ghost zone.
+
+## The Vault
+
+`siteVault` picks the highest flat, dry, goo-free bench she can walk to, clear of every settlement and town (`VAULT`: 16 m grid, slope 1.0, spread under 5 m, 70 m clear). On seed 20260824 that is (-168, 72), 610 m up, in the snow. `siteVaultRecord` makes it a drawn settlement site with a procedural exterior (`render/dwellings/vault.js`: a paved round, a stair up it, one door, a seed well outside the door) and a hall behind the door (`rooms/dwelling-interior.js`, kind `vault`: rune pillars and the keystone's ledge). The record's biome is fixed at `snow`.
+
+The door is locked until the `door.open` beat; walking into it before then shows "The door does not move. It waits on the six." Before it, the well takes seeds, and the well's basin with its lit pool is the body of the Vault's outside speaker. The keystone is touched in the hall, not found by arrival, because the hall is its own frame.
 
 ## Open
 
-- **Cavern look**, and the Guardians' bodies (above).
-- **Spread:** whether zones grow back or creep over time, and whether Pocket use nearby speeds them (brief deliverable 4).
+- **Cavern look** and cavern Guardians (above), and corrupt fights shared in netplay.
+- **Spread:** zones do not grow back or creep. Pressure is the whole of deliverable 4.

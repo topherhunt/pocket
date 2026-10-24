@@ -16,8 +16,12 @@ export const SETTLEMENTS = {
 export const HERMIT = { r: 9, cull: 300, hidden: false }
 const HERMIT_OUT = 13
 
+/** The Vault (design/pocket/systems/corruption.md, Vault): one more site on the bench pocket/vault.js picks, drawn like a settlement. The seed well stands `WELL_U` m out of its door, on the door axis. */
+export const VAULT = { r: 22, cull: 700, hidden: false }
+export const WELL_U = 13
+
 /** The footprint spec of site `s`: the hermit's, the opening hut's or its people's. */
-export const specOf = (s) => (s.people === 'hermit' ? HERMIT : s.people === 'hut' ? HUT : SETTLEMENTS[s.people])
+export const specOf = (s) => (s.people === 'hermit' ? HERMIT : s.people === 'hut' ? HUT : s.people === 'vault' ? VAULT : SETTLEMENTS[s.people])
 
 const GRID = 32
 const TAU = 2 * Math.PI
@@ -160,6 +164,14 @@ export function siteHermit({ seed, mouths, biome, surface, from, sites, wetAt })
   }
   throw new Error('siteHermit: no snow cave mouth has level clear ground for a hut')
 }
+
+/** The Vault's site `{ id: 'vault', people: 'vault', biome: 'snow', x, y, z, r, yaw, seed }` at the bench `at` ({ x, z, y }), its door turned to `from` (the opening). */
+export function siteVaultRecord({ seed, at, from }) {
+  return { id: 'vault', people: 'vault', biome: 'snow', x: at.x, y: at.y, z: at.z, r: VAULT.r, yaw: Math.atan2(from.z - at.z, from.x - at.x), seed: Math.floor(hash(seed, at.x, at.z, 97)() * 1e9) }
+}
+
+/** The world (x, z) of the Vault's seed well. */
+export const vaultWell = (site) => ({ x: site.x + Math.cos(site.yaw) * WELL_U, z: site.z + Math.sin(site.yaw) * WELL_U })
 
 /** The sites of the hidden peoples: those that are entered, not drawn. */
 export function hiddenSites(sites) {

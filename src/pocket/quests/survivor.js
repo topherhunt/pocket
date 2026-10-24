@@ -1,6 +1,6 @@
 // The survivor with the hurt leg (design/pocket/quests/opening.md beats 2-5): what he says at the cove, then at the hut where he rests. Plain content: his opening speech, his tips on fighting and growing and taming, and his reminders to follow the road. places.js dispatches `openSurvivor` and `chooseSurvivor`; pure, PocketHost applies the replies.
 
-const reply = (text, options = []) => ({ text, options, events: [], trust: [], take: [], flags: [], night: false })
+const reply = (text, options = []) => ({ text, options, events: [], trust: [], take: [], flags: [], night: false, deposit: null })
 
 const TOLD = 'Another survivor sits on an upturned crate at the tideline, one trouser leg torn and dark, soaked and short with you. "The ship is done for. I wrenched my leg coming ashore and I am not walking far on it. The one under the sailcloth did not make it. Corin, he said his name was. An islander, always talking about going home."'
 const OFFER = '"Here is his Pocket, still on its cord. You will need what is in it. There is an old trainer\'s hut up the slope in the trees, door to the shore. I will rest my leg there. Come and find me when you have your bearings, and I will tell you what I know about fighting and taming. Will you walk me up?"'

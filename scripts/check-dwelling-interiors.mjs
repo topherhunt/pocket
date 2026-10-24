@@ -19,6 +19,7 @@ const SIZES = {
   longhouse: (s) => ({ people: 'mirefolk', w: 1.5, h: 2.2, hx: 4 + (s % 4), hz: 2.6 + (s % 3) * 0.5 }),
   hold: () => ({ people: 'bonewardens', w: 3, h: 4 }),
   cell: () => ({ people: 'rememberers', w: 1.4, h: 2.4, hx: 2.1, hz: 1.8 }),
+  vault: () => ({ people: 'vault', w: 2.4, h: 4.2, hx: 7, hz: 6 }),
   hermit: (s) => ({ people: 'hermit', w: 1.2, h: 2.1, hx: 2.6 + (s % 3) * 0.4, hz: 2 + (s % 3) * 0.3 }),
 }
 const SEEDS = 24

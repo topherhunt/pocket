@@ -143,7 +143,7 @@ export function planTownsAndRoads({ ground, surface, layers, seed, keepClear = [
   layers.addGenerated(roadPlan.records)
   const townPlan = layoutTowns({ sites, roadPlan, surface, layers, seed })
   layers.addGenerated(townPlan.records)
-  nameTowns(townPlan.towns, { ground, layers, seed })
+  nameTowns(townPlan.towns, { seed })
   return { townPlan, roadPlan }
 }
 

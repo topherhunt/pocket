@@ -11,9 +11,11 @@ import { RECIPE, FEE, missing } from '../../pocket/quests/flare.js'
 import { hash32 } from '../../sim/score.js'
 import { hutLayout } from '../layers/hut.js'
 import { TIP_TOPICS, TipBook, saying, stateOf, tipsOf } from './tips.js'
+import { TOWN_NAMES_VERSION, migrateTownNames } from './migrate-town-names.js'
+import { directions } from './directions.js'
 
 // How near a place the player is counted as having reached it, metres past a town's own radius or flat for the rest.
-const REACH = { town: 40, settlement: 60, cave: 50, site: 45 }
+const REACH = { town: 40, settlement: 60, cave: 50, site: 45, vault: 60 }
 const NONHUMAN_ROLES = ['elder', 'trader', 'hunter', 'healer']
 const NAMES = ['Ash', 'Brin', 'Corr', 'Dell', 'Esk', 'Fenn', 'Garo', 'Hale', 'Iri', 'Joss', 'Kell', 'Lumo', 'Mere', 'Nox', 'Orra', 'Pell']
 const CAVE_HEAD = ['Weeping', 'Hollow', 'Cinder', 'Whisper', 'Raven', 'Salt', 'Drowned', 'Lantern', 'Gull', 'Bone', 'Moth']
@@ -30,6 +32,9 @@ export const POTTER_PACE = 0.7
 export const SEAT_H = 0.44
 export const BEAST_AFTER_S = 20
 const FOUND_KEPT = 6
+// Townsfolk with nothing else to say give directions this often (percent of their epochs), to one of this many nearest places.
+const DIRECTIONS_PERCENT = 30
+const DIRECTIONS_NEAREST = 3
 // A quest's deadline allows for walking at this pace, metres per world minute (one real second).
 const WALK_M_PER_MINUTE = 1.5
 // A found quest's scene stands this far east of the place, metres.
@@ -64,9 +69,9 @@ const pick = (list, ...salt) => list[hash32(...salt) % list.length]
 
 export class PocketHost {
   /**
-   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `recluses` the lone hermit huts' sites (`{id}`, none off the island), `hut` the opening hut's site (layers/hut.js) or null, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
+   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `recluses` the lone hermit huts' sites (`{id}`, none off the island), `hut` the opening hut's site (layers/hut.js) or null, `routes` the island's RoadRoutes (layers/routes.js) or null, `labyrinthLooted(site)` whether a labyrinth's treasure is taken, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
    */
-  constructor(world, { biomeOf, settlements, caves, sites, hermit, recluses = [], hut = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
+  constructor(world, { biomeOf, settlements, caves, sites, hermit, recluses = [], hut = null, routes = null, labyrinthLooted = () => false, vault = null, clearing = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
     this.world = world
     this.deliver = deliver
     this.held = held
@@ -77,6 +82,10 @@ export class PocketHost {
     this.take = take
     this.night = night
     this.hermit = hermit
+    this.routes = routes
+    this.labyrinthLooted = labyrinthLooted
+    this.vault = vault
+    this.clearing = clearing
     this.opening = opening
     this.hut = hut === null ? null : { site: hut, ...hutLayout(hut) }
     this._paths = this.hut === null ? null : survivorPaths(opening, this.hut)
@@ -110,6 +119,7 @@ export class PocketHost {
       ...(hut === null ? [] : [{ id: 'diary', kind: 'diary', people: null, name: 'The trainer\'s diary', body: null }]),
       ...this.facts.settlements.filter((s) => s.people !== 'humans').map((s) => ({ id: s.id, kind: 'people', people: s.people, name: s.npcs[0].name, body: SPEAKER_BODY[s.people] })),
       ...(hermit === null ? [] : [{ id: 'hermit', kind: 'hermit', people: null, name: 'The hermit', body: SPEAKER_BODY.hermit }]),
+      ...(vault === null ? [] : [{ id: 'vault', kind: 'vault', people: null, name: 'The seed well', body: null }, { id: 'keystone', kind: 'keystone', people: null, name: 'The keystone ledge', body: null }]),
       ...recluses.map((r) => ({ id: r.id, kind: 'recluse', people: null, name: 'A hermit', body: SPEAKER_BODY.hermit })),
     ]
     this.restore(state)
@@ -144,7 +154,8 @@ export class PocketHost {
       this.questEvent('woke')
       return
     }
-    this.quests.restore(state.quests)
+    if (state.townNames !== undefined && state.townNames !== TOWN_NAMES_VERSION) throw new Error(`PocketHost: save has town names version ${state.townNames}, this build reads ${TOWN_NAMES_VERSION}`)
+    this.quests.restore(state.townNames === undefined ? migrateTownNames(state.quests, this.world.seed, this.world.towns.map((t) => t.name)) : state.quests)
     merge(this.log, state.log.map(decode))
     this.seq = state.seq
     this.minute = state.minute
@@ -157,7 +168,7 @@ export class PocketHost {
   }
 
   save() {
-    return { quests: this.quests.save(), log: this.log.events.map(encode), seq: this.seq, minute: this.minute, flags: [...this.flags], owed: this.owed, seen: this.seen, found: this.found, marks: this.marks, tips: this.tips === null ? null : this.tips.save() }
+    return { townNames: TOWN_NAMES_VERSION, quests: this.quests.save(), log: this.log.events.map(encode), seq: this.seq, minute: this.minute, flags: [...this.flags], owed: this.owed, seen: this.seen, found: this.found, marks: this.marks, tips: this.tips === null ? null : this.tips.save() }
   }
 
   /** The tier of `people`'s tongue she holds: a phrasebook's, or for the Rememberers, whatever the hermit has taught her. */
@@ -181,9 +192,25 @@ export class PocketHost {
     this.minute = Math.floor(seconds)
     const hook = this._humanHook(npcId)
     const lines = [...hook, ...this.quests.linesFor(npcId, epochOf(seconds), this.minute, coins)]
+    if (lines.length === 0) lines.push(...this._directions(npcId, seconds))
     const gifts = this._settle()
     if (lines.length > 0 && gifts.length > 0) lines.push({ ...lines[lines.length - 1], text: gifts.join(' '), moment: lines[lines.length - 1].moment })
     return lines
+  }
+
+  /** Townsfolk with nothing else to say sometimes point her to a nearby hermit or an unlooted labyrinth: `[line]` or `[]`, fixed per (person, epoch). */
+  _directions(npcId, seconds) {
+    if (this.routes === null) return []
+    const npc = this.quests.npcs.get(npcId)
+    const index = this.world.towns.findIndex((t) => t.town.id === npc.town)
+    if (index < 0) return []
+    const at = this.world.towns[index].minds.findIndex((m) => m.id === npcId)
+    const roll = hash32(index, at, epochOf(seconds), 5511)
+    if (roll % 100 >= DIRECTIONS_PERCENT) return []
+    const fresh = this.routes.routesFrom(index).filter((r) => r.dest.kind === 'hermit' || !this.labyrinthLooted(r.dest.site)).slice(0, DIRECTIONS_NEAREST)
+    if (fresh.length === 0) return []
+    const { text, toward } = directions(this.routes.plan(index, fresh[(roll >>> 8) % fresh.length]), this.world.towns.map((t) => t.name), roll >>> 16)
+    return [{ text, gesture: 'talk-point', toward, claim: null, mood: 'neutral', unlocks: null, about: null, quest: null, moment: 'answer.sure' }]
   }
 
   // The humans' side of the main line: the first enchanter reads the maker's mark and sends her to the maker's town, whose enchanter sends her on to the hermit, and the largest town's elder is the guild's leader and holds its piece.
@@ -353,6 +380,7 @@ export class PocketHost {
         ...this.facts.settlements.map((s) => ({ id: s.id, x: s.x, z: s.z, kind: s.people === 'humans' ? 'town' : 'settlement', people: s.people, reach: s.people === 'humans' ? towns.get(s.id) + REACH.town : REACH.settlement })),
         ...this.facts.caves.map((c) => ({ id: c.id, x: c.x, z: c.z, kind: 'cave', reach: REACH.cave })),
         ...this.facts.sites.map((s) => ({ id: s.id, x: s.x, z: s.z, kind: 'site', reach: REACH.site })),
+        ...(this.vault === null ? [] : [{ id: 'vault', x: this.vault.x, z: this.vault.z, kind: 'vault', reach: REACH.vault }]),
       ]
     }
     return this._placeList
@@ -366,8 +394,11 @@ export class PocketHost {
     }
     if (p.kind === 'town' && f.mark && !f.makerVillage && p.id === this.makerTown.id) this.questEvent('maker-village-reached')
     if (p.kind === 'settlement') {
-      if (p.people === 'rememberers' && 'door.ready' in this.quests.main.done && !f.doorOpened) this.questEvent('door-opened')
       if (!f.met[p.people]) this.questEvent('people-met', { people: p.people })
+    }
+    if (p.kind === 'vault') {
+      this.questEvent('vault-reached')
+      if ('door.ready' in this.quests.main.done && !f.doorOpened) this.questEvent('door-opened')
     }
     for (const l of this.quests.visit(p.id, this.minute)) this.found = [...this.found, l.text].slice(-FOUND_KEPT)
   }
@@ -462,7 +493,7 @@ export class PocketHost {
   }
 
   _state() {
-    return { main: this.quests.main, standing: this._player().standing, held: this.held(), flags: this.flags, tier: (p) => this._tier(p) }
+    return { main: this.quests.main, standing: this._player().standing, held: this.held(), flags: this.flags, tier: (p) => this._tier(p), ...(this.clearing === null ? { carried: [], zones: 0, healed: 0 } : { carried: this.clearing.carried(), zones: this.clearing.zoneCount(), healed: this.clearing.healedCount() }) }
   }
 
   _speaker(id) {
@@ -477,6 +508,7 @@ export class PocketHost {
     for (const t of r.trust) this._trust(t.act, null, this._trustTown(spk, t.people))
     for (const item of r.take) this.take(item)
     for (const flag of r.flags) this.flags.add(flag)
+    if (r.deposit !== null) this.questEvent('zone-healed', { zone: r.deposit, left: this.clearing.heal(r.deposit) })
     this._settle()
   }
 

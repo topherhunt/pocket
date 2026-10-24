@@ -71,8 +71,11 @@ let slots = 8
 let host
 const COVE = { x: -2950, z: -520, nx: 1, nz: 0 }
 const HUT = { id: 'hut', people: 'hut', biome: 'forest', x: COVE.x + 60, y: 5, z: COVE.z + 20, r: 9, yaw: Math.atan2(-20, -60), floor: 5.12, seed: 1 }
+const VAULT_AT = { x: -1000, z: -1000 }
+const carried = [], healed = new Set()
+const clearing = { carried: () => [...carried], zoneCount: () => 1, healedCount: () => healed.size, heal: (z) => { carried.splice(carried.indexOf(z), 1); healed.add(z); return 1 - healed.size } }
 const build = (opening = COVE, extra = {}) => new PocketHost(world, {
-  ...extra, opening, hut: HUT,
+  vault: VAULT_AT, clearing, ...extra, opening, hut: HUT,
   biomeOf: (p) => biomes[Math.abs(Math.round(p.x + p.z)) % biomes.length], settlements, caves: [{ x: -2000, z: 1500 }], sites: [{ id: 'wreck:0', name: 'the old wreck', kind: 'wreck', x: -3000, z: -1500 }],
   hermit, held: () => held, slots: () => slots, take: (id) => { held[id]-- }, deliver: (l) => mail.push(l),
   night: () => { nights++; host.questEvent('hermit-met'); host.questEvent('creature-chose', { respect: 80 }) },
@@ -301,10 +304,25 @@ for (const p of ['leafkin', 'windsworn', 'mirefolk', 'bonewardens']) {
   }
   expect(`${p}.piece`, `${p}: their piece is collected`)
 }
+host.questEvent('zone-entered', { zone: 'snow0' })
+host.questEvent('guardian-defeated', { zone: 'snow0' })
+host.questEvent('seed-taken', { zone: 'snow0' })
+carried.push('snow0')
+at(VAULT_AT.x, VAULT_AT.z)
+expect('vault.reached', 'reaching the Vault is the legend of it')
+check(!done('door.open'), 'reaching the Vault with the door not ready opens nothing')
+check(host.speak('vault', t).options.some((o) => o.id === 'deposit:snow0'), 'the well offers to take a carried seed')
+choose('vault', 'deposit:snow0')
+expect('heal.first', 'pouring a seed into the well heals its zone')
+expect('clean', 'with no zone left the ground is clean')
+check(host.speak('vault', t).options.length === 0, 'the well offers nothing once her hands are empty')
 for (const b of biomes) host.questEvent('apex-tamed', { biome: b })
 expect('door.ready', 'six apexes ready the door')
+host.inside.delete('vault')
+tick(); host.update(t, 0, 0)
+at(VAULT_AT.x, VAULT_AT.z)
+expect('door.open', 'returning to the Vault with the door ready opens it')
 const rid = visit('rememberers')
-expect('door.open', 'reaching the Rememberers\' shaft with the door ready opens it')
 expect('rememberers.meet', 'and meets them')
 host.speak(rid, t)
 expect('rememberers.gap', 'rememberers: the first hearing is the language gap')
@@ -321,8 +339,9 @@ held[REMEDY.rememberers] = 1
 choose(rid, 'remedy')
 choose(rid, 'story')
 expect('rememberers.piece', 'rememberers: told fluent, their piece is collected')
-choose(rid, 'keystone')
-expect('keystone', 'the Rememberers lead her to the keystone')
+check(!has(rid, 'keystone'), 'the Rememberers no longer offer the keystone')
+choose('keystone', 'touch')
+expect('keystone', 'lifting the keystone from the hall\'s ledge finds it')
 choose(rid, 'mend:snow')
 expect('mend', 'the keystone binds a tamed apex')
 expect('end', 'the main line ends')

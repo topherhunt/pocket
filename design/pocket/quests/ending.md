@@ -28,6 +28,10 @@ After the mending, the seeps stop flaring, and each seed you carry to the Vault 
 
 The irony stays unresolved (bible §4): you did all of it with a Pocket, the tool that leans on the seal. The Rememberers say so once, at Fluent, and never again.
 
+## As built
+
+The Vault, the seed well and the keystone's hall exist ([../systems/corruption.md](../systems/corruption.md), Clearing and The Vault). The main line runs `corruption.entered`, `guardian`, `seed`, `vault.reached`, `heal.first` and `clean` (every zone healed), then `door.ready` when the six apexes are tamed. Returning to the Vault after that fires `door-opened` and unlocks its door, and the pressure step the flare adds (`flared`) is the seeps flaring. The hall's ledge is the keystone (`keystone-found` on touching it); the Rememberers' `mend:<biome>` fires `mended`. `end` completes. The Vault's outside speaker (the well) is a voice with no body. The mended apex is not yet removed from the party, the last warden and the 150th form are not built, and the archives' wings are not built. The headless `journey` with `finale` plays the whole line to `end`.
+
 ## The decision for Topher
 
 **Does one of your six apexes have to stay in the keystone?** It's the darkest beat in the game, and it's where the testimony has been pointing (the Bonewardens' piece). Alternatives, in falling order of weight:

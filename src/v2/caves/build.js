@@ -5,6 +5,7 @@ import { CaveField, mouthFlare, FLARE_M } from './field.js'
 import { placeProps, columnAt } from './props.js'
 import { waterBodies } from './walk.js'
 import { settleWaters } from './water.js'
+import { groveDoor } from './grove.js'
 
 // The daylight leaking in at a mouth: a light at each of its flare's points and every DAY_STEP metres past the mouth, fading from the sky plane to nothing DAY_M in, so the way out reads from down the passage. Baked as `day` lights, which the room tints by the hour (CaveRoom.setDay); a cellar's door lets none in.
 const DAYLIGHT = { color: [1, 1, 1], reach: 6, power: 0.9, day: true }
@@ -25,6 +26,17 @@ export function planCave({ seed, entries, ground = null }) {
   for (const n of graph.nodes) {
     if (n.kind !== 'mouth') continue
     const { dx, dz, cellar } = entries[n.entry]
+    if (n.grove === true) {
+      // A grove's door is its hut's: she arrives in front of it and leaves through it.
+      const { face, arrive } = groveDoor(n)
+      const at = (p) => {
+        const col = columnAt(field, p.x, p.z, n.y + 1.2)
+        if (col === null) throw new Error(`planCave: grove ${n.entry}'s door spot is in rock`)
+        return col.floor
+      }
+      doors[n.entry] = { node: n.i, x: arrive.x, y: at(arrive), z: arrive.z, dx, dz, cellar: true, mx: face.x, my: at(face), mz: face.z }
+      continue
+    }
     if (!cellar) {
       const flare = mouthFlare(n).pts.slice(1).map((p) => ({ x: p.x, y: p.y, z: p.z, d: -Math.hypot(p.x - n.x, p.z - n.z) }))
       for (let d = DAY_STEP; d < DAY_M; d += DAY_STEP) flare.push({ x: n.x + dx * d, y: n.y, z: n.z + dz * d, d })

@@ -7,6 +7,7 @@
 import { mulberry32 } from '../../sim/mathx.js'
 import { PALETTES, GLOWS } from './regions.js'
 import { Noise3 } from './noise3.js'
+import { GROVE, groveBowl } from './grove.js'
 
 // Steepest walk grade (rise over run) a passage is given; well under the 50 degree limit with the floor's rubble on it.
 export const GRADE_MAX = 0.42
@@ -54,16 +55,26 @@ export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
   const rand = mulberry32(seed)
   const rr = (a, b) => a + (b - a) * rand()
   const nodes = []
-  const add = (n) => { n.i = nodes.length; n.region = -1; n.dish = 0; nodes.push(n); return n }
+  const add = (n) => { n.i = nodes.length; n.region = -1; n.dish = 0; n.bowl = null; nodes.push(n); return n }
 
   // The mouths and their throats.
   const throats = []
   for (let e = 0; e < entries.length; e++) {
     const { x, z, dx, dz } = entries[e]
+    // A hermit's grove (grove.js) is a mouth node of its own size, its throat at the far end of a long spur.
+    if (entries[e].grove === true) {
+      const g = add({ kind: 'mouth', entry: e, x, z, y: 0, rx: GROVE.rx, rz: GROVE.rz, rot: Math.atan2(dz, dx), h: GROVE.h, dx, dz, cellar: true, grove: true })
+      g.bowl = groveBowl(g, mulberry32(seed ^ 0x6a0e)() < 0.5 ? 1 : -1)
+      g.spur = { x: x + dx * GROVE.run, z: z + dz * GROVE.run }
+      throats.push(add({ kind: 'junction', entry: -1, x: g.spur.x, z: g.spur.z, y: 0, rx: 3, rz: 3, rot: 0, h: 3.4 }))
+      continue
+    }
     add({ kind: 'mouth', entry: e, x, z, y: 0, rx: 1.4, rz: 1.4, rot: 0, h: 2.7, dx, dz, cellar: entries[e].cellar === true })
     throats.push(add({ kind: 'junction', entry: -1, x: x + dx * 14, z: z + dz * 14, y: 0, rx: 3, rz: 3, rot: 0, h: 3.4 }))
   }
 
+  // Plan metres from p to mouth m: a grove's whole spur counts, so the body keeps clear of it.
+  const mouthDist = (m, p) => (m.grove === true ? segDist(p, m, m.spur) : Math.hypot(m.x - p.x, m.z - p.z))
   // The body: darts in a disc round the throats, at SPACING, as many as the disc holds.
   const cx = throats.reduce((s, n) => s + n.x, 0) / throats.length
   const cz = throats.reduce((s, n) => s + n.z, 0) / throats.length
@@ -72,12 +83,12 @@ export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
   for (let tries = 0; tries < 6000 && nodes.length < want + 2 * entries.length; tries++) {
     const a = rand() * Math.PI * 2, r = R * Math.sqrt(rand())
     const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r
-    if (nodes.some((n) => Math.hypot(n.x - x, n.z - z) < (n.kind === 'mouth' ? SPACING * 1.4 : SPACING))) continue
+    if (nodes.some((n) => (n.kind === 'mouth' ? mouthDist(n, { x, z }) < SPACING * 1.4 : Math.hypot(n.x - x, n.z - z) < SPACING))) continue
     add({ kind: 'junction', entry: -1, x, z, y: 0, rx: 3, rz: 3, rot: 0, h: 3.4 })
   }
 
   // Caverns where the darts are furthest from any mouth, and the nodes they swallow dropped.
-  const fromMouth = (n) => Math.min(...nodes.filter((m) => m.kind === 'mouth').map((m) => Math.hypot(m.x - n.x, m.z - n.z)))
+  const fromMouth = (n) => Math.min(...nodes.filter((m) => m.kind === 'mouth').map((m) => mouthDist(m, n)))
   const body = nodes.filter((n) => n.kind === 'junction' && !throats.includes(n))
   const byFar = [...body].sort((a, b) => fromMouth(b) - fromMouth(a))
   // The first, where there is room, is a great cavern (§3): 30 to 200 m long, its roof out of a torch's sight, kept 35 m clear of every mouth.
@@ -321,6 +332,8 @@ export function buildGraph({ seed, entries, deep = 0, palettes = null }) {
     const level = wet() < 0.5 ? n.y - 0.25 : n.y + wr(FLOOD[0], FLOOD[1])
     pools.push({ node: n.i, x: n.x, z: n.z, level, r: Math.min(n.rx, n.rz) * (n.kind === 'cavern' ? 0.62 : 0.66), depth: n.dish + level - n.y })
   }
+  // A grove's pool lies in its bowl (field.js), its water a little under the floor line.
+  for (const n of nodes) if (n.grove === true) pools.push({ node: n.i, x: n.bowl.x, z: n.bowl.z, level: n.y + GROVE.bowl.level, r: n.bowl.r, depth: n.bowl.depth + GROVE.bowl.level })
   // Drowned passages: now and then a deep pool's bowl opens under its surface onto a braid that swims out under the rim and climbs to a higher node, its floor walkable once it is out of the water.
   for (const A of nodes) {
     if (!A.pool || A.dish < DROWN_DISH || degree[A.i] >= cap(A) || wet() > 0.5) continue

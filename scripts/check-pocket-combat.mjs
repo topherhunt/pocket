@@ -2,8 +2,10 @@
 //
 //   node scripts/check-pocket-combat.mjs
 
-import { BASIC, CHILL_X, CRIT_X, DOT, MARK_HITS, MARK_X, PLAYER_CAP, SPAN, STAGE_CAP, SUNDER_X, choose, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { ALERT_ROUNDS, BASIC, CHILL_X, CRIT_X, DOT, MARK_HITS, MARK_X, PLAYER_CAP, SLEEP_ROUNDS, SPAN, STAGE_CAP, SUNDER_X, WAKE_HIT, choose, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { picks } from '../src/pocket/sim/policy.js'
 import { tameChance } from '../src/pocket/respect.js'
+import { menu } from '../src/pocket/field.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -36,6 +38,8 @@ const MOVES = {
   splash: { name: 'splash', element: 'Water', power: 40, cost: 10, target: 'foe' },
   gust: { name: 'gust', element: 'Wind', power: 40, cost: 10, target: 'foe' },
   frostwet: { name: 'frostwet', element: 'Frost', power: 40, cost: 10, target: 'foe', inflict: { status: 'chill', chance: 0.0001 } },
+  tag: { name: 'tag', element: 'Sinew', power: 0, cost: 0, target: 'foe', effect: 'mark' },
+  hush: { name: 'hush', element: 'Gloom', power: 0, cost: 0, target: 'foe', effect: 'sleep' },
   mend: { name: 'mend', element: 'Flora', power: 0, cost: 15, target: 'ally', effect: 'heal' },
 }
 const creature = (id, { level = 20, elements = ['Sinew'], moves = ['bite'], tier = 'C', respect = 60, speed = 1, temperament = 'cunning' } = {}) => {
@@ -133,6 +137,11 @@ check(r.get('p') === 25 && r.get('q') === 15, 'a wild creature\'s Respect is per
 const refused = solo(6, [creature('a')], [creature('w')])
 refused.players.get('p').freeSlot = false
 check(resolveRound(refused, new Map([['p', { tame: 'w', actions: { a: { kind: 'hold' } } }]])).some((e) => e.type === 'tame-refused'), 'with no free slot, taming is refused before the roll')
+
+const hexed = solo(6, [creature('a')], [creature('w')])
+hexed.corrupt = true
+const hexedEv = resolveRound(hexed, new Map([['p', { tame: 'w', actions: { a: { kind: 'hold' } } }]]))
+check(hexedEv.some((e) => e.type === 'tame-refused' && e.why === 'corrupt') && menu(hexed, 'p').tame.legal === false && /corruption/.test(menu(hexed, 'p').tame.why), 'in a corrupt fight, taming is refused for the corruption even with a free slot')
 
 // Obedience: at the starter's 10 Respect about 32% of its orders are its own.
 let disobeyed = 0
@@ -274,6 +283,113 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   sf.wildRespect.get('w').set('p', 0)
   const sfEv = resolveRound(sf, order('a', { kind: 'move', move: 'spores', target: 'w' }))
   check(sfEv.findIndex((e) => e.type === 'effect' && e.id === 'a') < sfEv.findIndex((e) => (e.type === 'hit' || e.type === 'miss') && e.id === 'w'), 'a support move lands before a much faster foe attacks (and its blind spoils the attack)', sfEv.map((e) => e.type).join())
+  // Effects belong to the creature they are on: its caster swapping out changes nothing, only its own swap clears its stages.
+  {
+    const f = solo(60, [big('a', { elements: ['Wind'], moves: ['howl', 'tag'], speed: 2 }), big('b', { elements: ['Wind'], moves: ['bite'] })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 0.5 })])
+    const w = f.creatures.get('w')
+    const cast = (id, move) => resolveRound(f, new Map([['p', { actions: { [id]: { kind: 'move', move, target: 'w' } } }]]))
+    cast('a', 'howl')
+    cast('a', 'tag')
+    resolveRound(f, new Map([['p', { actions: { a: { kind: 'swap', in: 'b' } } }]]))
+    check(w.stages.atk === -1 && w.status.mark > f.round && w.marks === MARK_HITS && f.creatures.get('b').out && !f.creatures.get('a').out, 'a foe\'s lowered attack and mark outlast its caster being swapped out', JSON.stringify({ stages: w.stages, mark: w.status.mark, marks: w.marks }))
+    const before = w.hp
+    const ev = resolveRound(f, new Map([['p', { actions: { b: bite('w') } }]]))
+    check(w.marks === MARK_HITS - 1 && ev.some((e) => e.type === 'hit' && e.id === 'b' && e.target === 'w') && w.hp < before, 'and the swapped-in creature\'s hit spends the mark the first one laid', `marks ${w.marks}`)
+    const own = solo(61, [creature('a'), creature('b')], [creature('w', { temperament: 'fierce', moves: ['bite'] })])
+    own.creatures.get('a').stages.atk = -2
+    own.creatures.get('a').stages.def = 2
+    resolveRound(own, order('a', { kind: 'swap', in: 'b' }))
+    resolveRound(own, new Map([['p', { actions: { b: { kind: 'swap', in: 'a' } } }]]))
+    check(own.creatures.get('a').out && own.creatures.get('a').stages.atk === 0 && own.creatures.get('a').stages.def === 0, 'a creature\'s own stages, lowered or raised, are gone once it has been swapped out and back in')
+  }
+  // Sleep (combat.md, Sleep): the sleeper skips turns for 1..SLEEP_ROUNDS rounds, a big hit wakes it, and waking leaves it alert.
+  {
+    const hushRun = (seed, rounds) => {
+      const f = solo(seed, [big('a', { elements: ['Wind'], moves: ['hush', 'bite'], speed: 0.5 })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 3 })])
+      const ev = []
+      for (let r = 0; r < rounds; r++) ev.push(...resolveRound(f, order('a', r === 0 ? { kind: 'move', move: 'hush', target: 'w' } : { kind: 'hold' }, f)).map((e) => ({ ...e, round: f.round })))
+      return { f, ev }
+    }
+    const lens = []
+    let struck = 0
+    for (let s = 0; s < 300; s++) {
+      const { ev } = hushRun(5000 + s, 6)
+      const slept = ev.filter((e) => e.type === 'asleep' && e.id === 'w').map((e) => e.round)
+      const woke = ev.find((e) => e.type === 'wake' && e.id === 'w')
+      lens.push(slept.length)
+      if (!woke || woke.cause !== 'rested' || slept.some((r) => ev.some((e) => e.type === 'hit' && e.id === 'w' && e.round === r))) struck++
+    }
+    const seen = [1, 2, 3].map((n) => lens.filter((l) => l === n).length)
+    check(Math.min(...lens) === 1 && Math.max(...lens) === SLEEP_ROUNDS && seen.every((n) => n > 40), 'a sleep skips the sleeper\'s turns for one to three rounds, the one it lands in first, each length common', seen.join(' '))
+    check(struck === 0, 'a sleeper never acts while asleep and wakes by itself when the sleep runs out', `${struck} of 300 broke it`)
+    const landed = hushRun(5001, 1).ev
+    check(landed.findIndex((e) => e.type === 'sleep') < landed.findIndex((e) => e.type === 'asleep') && !landed.some((e) => e.type === 'hit' && e.id === 'w'), 'a sleep lands before a much faster foe\'s turn and costs it that turn', landed.map((e) => e.type).join())
+
+    const sleeper = (seed, mine) => {
+      const f = solo(seed, [creature('a', { elements: ['Wind'], moves: mine, speed: 0.5 })], [creature('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 3 })])
+      f.wildRespect.get('w').set('p', 0)
+      f.creatures.get('w').status.sleep = 99
+      return f
+    }
+    const chip = sleeper(70, ['bite']), chipEv = resolveRound(chip, order('a', bite('w')))
+    check(chipEv.some((e) => e.type === 'hit' && e.id === 'a') && chip.creatures.get('w').status.sleep === 99 && !chipEv.some((e) => e.type === 'wake'), 'a chip hit under a quarter of its HP leaves the sleeper asleep')
+    const big1 = sleeper(71, ['maul']), bigEv = resolveRound(big1, order('a', { kind: 'move', move: 'maul', target: 'w' }))
+    const bigHit = bigEv.find((e) => e.type === 'hit' && e.id === 'a')
+    check(bigHit.damage >= WAKE_HIT * big1.creatures.get('w').maxHp && bigEv.some((e) => e.type === 'wake' && e.cause === 'hit') && !big1.creatures.get('w').status.sleep, 'a hit of a quarter of its HP wakes it', `${bigHit.damage} of ${big1.creatures.get('w').maxHp}`)
+    const dotted = sleeper(72, ['bite'])
+    dotted.creatures.get('w').status.burn = 9
+    dotted.creatures.get('w').hp = dotted.creatures.get('w').maxHp
+    resolveRound(dotted, order('a', { kind: 'hold' }))
+    check(dotted.creatures.get('w').status.sleep === 99 && dotted.log.some((e) => e.type === 'dot'), 'damage over time does not wake a sleeper')
+
+    // Anti-lock: wake immunity, and every sleep it has had shortens the longest next one.
+    let worstShare = 0, lockBroken = 0
+    for (let s = 0; s < 60; s++) {
+      const f = solo(6000 + s, [big('a', { elements: ['Wind'], moves: ['hush'], speed: 0.5 })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 3 })])
+      const ev = []
+      for (let r = 0; r < 30; r++) ev.push(...resolveRound(f, order('a', { kind: 'move', move: 'hush', target: 'w' }, f)).map((e) => ({ ...e, round: f.round })))
+      const sleeps = ev.filter((e) => e.type === 'sleep').map((e) => e.rounds)
+      const asleepRounds = ev.filter((e) => e.type === 'asleep').length
+      worstShare = Math.max(worstShare, asleepRounds / 30)
+      if (sleeps.some((n, i) => n > Math.max(1, SLEEP_ROUNDS - i)) || !ev.some((e) => e.type === 'resist' && e.round > 3)) lockBroken++
+      let lastWake = -Infinity
+      for (const e of ev) {
+        if (e.type === 'wake' && e.id === 'w') lastWake = e.round
+        if (e.type === 'sleep' && e.round - lastWake <= ALERT_ROUNDS) lockBroken++
+      }
+    }
+    check(lockBroken === 0, 'it cannot be chain-slept: it resists for a couple of rounds after waking, and each sleep it has had shortens the next', `${lockBroken} of 60 fights`)
+    check(worstShare < 0.5, 'a caster who recasts every round keeps the foe asleep under half the fight', `worst ${(worstShare * 100).toFixed(0)}%`)
+
+    // The sleep outlasts its caster being swapped out, and the sleeper's turns are skipped meanwhile.
+    let found = null
+    for (let s = 0; s < 60 && !found; s++) {
+      const f = solo(7000 + s, [big('a', { elements: ['Wind'], moves: ['hush'], speed: 0.5 }), big('b', { elements: ['Wind'], moves: ['bite'] })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 3 })])
+      const ev = resolveRound(f, order('a', { kind: 'move', move: 'hush', target: 'w' }))
+      if (ev.some((e) => e.type === 'sleep' && e.rounds === 3)) found = f
+    }
+    const f3 = found
+    const sw = resolveRound(f3, new Map([['p', { actions: { a: { kind: 'swap', in: 'b' } } }]]))
+    const nx = resolveRound(f3, new Map([['p', { actions: { b: bite('w') } }]]))
+    check(f3 && sw.some((e) => e.type === 'asleep' && e.id === 'w') && nx.some((e) => e.type === 'asleep' && e.id === 'w') && !nx.some((e) => e.type === 'hit' && e.id === 'w'), 'the foe stays asleep after its caster is swapped for another, who gets a free round', sw.map((e) => e.type).join() + ' | ' + nx.map((e) => e.type).join())
+
+    // The scorer: a sleep is worth casting on an awake threat only, buildup beats a waking blow against a sleeper, and the sim player sends in a hitter.
+    const sc = (mine, theirs, prime) => {
+      const f = solo(80, [creature('a', { elements: ['Wind'], moves: mine, speed: 0.5 })], [creature('w', { elements: ['Wind'], temperament: 'fierce', moves: theirs, speed: 3 })])
+      f.wildRespect.get('w').set('p', 0)
+      prime(f, f.creatures.get('a'), f.creatures.get('w'))
+      return f
+    }
+    const val = (f, c, name) => Math.max(...score(f, c).filter((x) => x.action.move === name).map((x) => x.score))
+    const awake = sc(['bite'], ['hush', 'bite'], () => {}), already = sc(['bite'], ['hush', 'bite'], (f, a) => { a.status.sleep = f.round + 3 })
+    check(val(awake, awake.creatures.get('w'), 'hush') > val(awake, awake.creatures.get('w'), 'bite') && val(already, already.creatures.get('w'), 'hush') < val(already, already.creatures.get('w'), 'bite'), 'the scorer casts sleep on an awake foe and not on one already asleep', `${val(awake, awake.creatures.get('w'), 'hush').toFixed(2)} vs ${val(already, already.creatures.get('w'), 'hush').toFixed(2)}`)
+    const calm = sc(['bite'], ['brace', 'maul'], (f, a) => { a.status.sleep = f.round + 3 })
+    check(val(calm, calm.creatures.get('w'), 'brace') > val(calm, calm.creatures.get('w'), 'maul'), 'against a foe asleep for rounds yet, the scorer builds up (brace) rather than wake it with a heavy blow', `brace ${val(calm, calm.creatures.get('w'), 'brace').toFixed(2)} maul ${val(calm, calm.creatures.get('w'), 'maul').toFixed(2)}`)
+    const team = startFight({ seed: 81, players: [{ id: 'p', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('a', { level: 10, moves: ['bite'] }), creature('b', { level: 30, moves: ['maul'] })], out: ['a'] }], wild: [creature('w', { level: 20, temperament: 'fierce' })] })
+    team.creatures.get('w').status.sleep = team.round + 4
+    const plan = picks(team, 'p', 'ruthless')
+    check(plan.actions.a && plan.actions.a.kind === 'swap' && plan.actions.a.in === 'b', 'the simulated player swaps a hitter in against a foe asleep for rounds yet', JSON.stringify(plan.actions))
+  }
   const again = one(21, ['scorch'], ['bite'], 'scorch', 3)
   check(JSON.stringify(again.f.log) === JSON.stringify(b.f.log), 'a fight with riders resolves identically from the same seed and picks')
 }

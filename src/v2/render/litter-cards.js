@@ -231,9 +231,12 @@ export class LitterCards {
     this.upload()
   }
 
-  /** Photograph `geometry` (wearing `map`), or an Object3D already posed and wearing its own unlit material (bakeCritterCard), into picture `i`, as the `kind` of card it was added as. */
-  bake(renderer, i, geometry, map, bounds, kind) {
-    const texture = bakeCritterCard(renderer, geometry, map, kind === 'spun' || kind === 'heading' ? spunBounds(bounds) : bounds, kind === 'axial' ? AXIS_VIEWS : SPUN_VIEWS)
+  /** Photograph `geometry` (wearing `map`), or an Object3D already posed and wearing its own unlit material (bakeCritterCard), into picture `i`, as the `kind` of card it was added as. `views` (one view name, `bounds` taken as is) replaces the kind's own view: a person's spun card is its front. */
+  bake(renderer, i, geometry, map, bounds, kind, views = null) {
+    if (views !== null && views.length !== 1) throw new Error('LitterCards.bake: a picture is one view')
+    const texture = views !== null
+      ? bakeCritterCard(renderer, geometry, map, bounds, views)
+      : bakeCritterCard(renderer, geometry, map, kind === 'spun' || kind === 'heading' ? spunBounds(bounds) : bounds, kind === 'axial' ? AXIS_VIEWS : SPUN_VIEWS)
     this.setCritterPixels(i, texture.image.data)
     texture.dispose()
   }

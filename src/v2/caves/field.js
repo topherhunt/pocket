@@ -81,8 +81,8 @@ export class CaveField {
     for (const n of graph.nodes) {
       const oct = roomOct(n), reach = oct > 0 ? SHAPE_CARVE : 0, r = Math.max(n.rx, n.rz) + reach
       prims.push({
-        node: true, rough: 1, group: n.i, region: n.region, x: n.x, y: n.y, z: n.z, c: Math.cos(n.rot), s: Math.sin(n.rot), rx: n.rx, rz: n.rz, h: n.h, dish: n.dish, cavern: n.kind === 'cavern' && !n.great, owner: n, oct, bias: SHAPE_BIAS * reachOf(oct), deep: (1 + SHAPE_BIAS) * reachOf(oct), rise: Math.min(SHAPE_RISE, 0.5 * n.h),
-        x0: n.x - r, x1: n.x + r, z0: n.z - r, z1: n.z + r, y0: n.y - Math.max(n.dish, -lowOf(n)) - 1, y1: n.y + n.h * 1.05 + reach,
+        node: true, rough: 1, group: n.i, region: n.region, x: n.x, y: n.y, z: n.z, c: Math.cos(n.rot), s: Math.sin(n.rot), rx: n.rx, rz: n.rz, h: n.h, dish: n.dish, bowl: n.bowl, cavern: n.kind === 'cavern' && !n.great, owner: n, oct, bias: SHAPE_BIAS * reachOf(oct), deep: (1 + SHAPE_BIAS) * reachOf(oct), rise: Math.min(SHAPE_RISE, 0.5 * n.h),
+        x0: n.x - r, x1: n.x + r, z0: n.z - r, z1: n.z + r, y0: n.y - Math.max(n.dish, n.bowl === null ? 0 : n.bowl.depth, -lowOf(n)) - 1, y1: n.y + n.h * 1.05 + reach,
       })
     }
     // A passage's octaves are its widest cross-section's, the same along its whole run so its segments meet without a step.
@@ -111,12 +111,12 @@ export class CaveField {
     for (const l of graph.lobes) {
       const n = graph.nodes[l.node], oct = roomOct(l), reach = oct > 0 ? SHAPE_CARVE : 0, r = Math.max(l.rx, l.rz) + reach
       prims.push({
-        node: true, rough: 1, group: group++, region: l.region, x: l.x, y: l.y, z: l.z, c: Math.cos(l.rot), s: Math.sin(l.rot), rx: l.rx, rz: l.rz, h: l.h, dish: 0, cavern: false, owner: n, oct, bias: SHAPE_BIAS * reachOf(oct), deep: (1 + SHAPE_BIAS) * reachOf(oct), rise: Math.min(SHAPE_RISE, 0.5 * l.h),
+        node: true, rough: 1, group: group++, region: l.region, x: l.x, y: l.y, z: l.z, c: Math.cos(l.rot), s: Math.sin(l.rot), rx: l.rx, rz: l.rz, h: l.h, dish: 0, bowl: null, cavern: false, owner: n, oct, bias: SHAPE_BIAS * reachOf(oct), deep: (1 + SHAPE_BIAS) * reachOf(oct), rise: Math.min(SHAPE_RISE, 0.5 * l.h),
         x0: l.x - r, x1: l.x + r, z0: l.z - r, z1: l.z + r, y0: l.y + lowOf(n) - 1, y1: l.y + l.h * 1.05 + reach,
       })
     }
     for (const o of graph.nooks) run(o.pts, group++, () => o.region, 1)
-    for (const n of graph.nodes) if (n.kind === 'mouth') run(mouthFlare(n).pts, group++, () => n.region, 1)
+    for (const n of graph.nodes) if (n.kind === 'mouth' && n.grove !== true) run(mouthFlare(n).pts, group++, () => n.region, 1)
     const pad = BLEND + ROUGH
     for (const p of prims) { p.x0 -= pad; p.x1 += pad; p.z0 -= pad; p.z1 += pad; p.y0 -= pad; p.y1 += pad }
     this.prims = prims
@@ -244,6 +244,10 @@ export class CaveField {
     const rho2 = lx * lx + lz * lz
     let floor = p.y + this._floorBump(x, z) + reliefAt(p.owner, x, z)
     if (p.dish > 0) floor -= p.dish * Math.max(0, 1 - rho2 / 0.4356)
+    if (p.bowl !== null) {
+      const b = p.bowl, d2 = ((x - b.x) ** 2 + (z - b.z) ** 2) / (b.r * b.r)
+      if (d2 < 1) floor -= b.depth * (1 - d2)
+    }
     // Swells in a cavern's floor, gone by its rim so a passage's ramp starts level with it.
     if (p.cavern) floor += 0.5 * this.floorNoise.at2(x * 0.11, z * 0.11) * Math.min(1, rho2 * 2, Math.max(0, (0.81 - rho2) / 0.3))
     this._v = y - floor

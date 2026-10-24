@@ -498,7 +498,7 @@ export class CaveRoom {
       const at = (v) => (Math.floor(v / CHUNK) + 0.5) * CHUNK
       this.skies.push({ mesh, region: n.region, x: at(end.x), y: at((y0 + y1) / 2), z: at(end.z) })
     }
-    const cellars = mouths.filter((m) => m.cellar), door = cellarDoor()
+    const cellars = mouths.filter((m) => m.cellar && m.grove !== true), door = cellarDoor()
     // A door wears the light of the rock it is set against: the passage's cap, marched to behind its middle.
     const place = (color) => (n) => {
       const { end } = mouthFlare(n), y = end.y + DOOR.h / 2 - DOOR.sunk
@@ -508,8 +508,15 @@ export class CaveRoom {
       tmpM.compose(tmpP.set(end.x, end.y - DOOR.sunk, end.z), tmpQ, tmpS.set(1, 1, 1))
       return { color, lit: this._rock(end.x - n.dx * s, y, end.z - n.dz * s) }
     }
-    this._instanced(door.wood, cellars, place(DOOR_WOOD), this.woodMaterial)
-    this._instanced(door.iron, cellars, place(DOOR_IRON), this.propMaterial)
+    // A grove hut's door stands free in its front wall, lit by what is before it.
+    const hut = (color) => (d) => {
+      tmpQ.setFromEuler(tmpE.set(0, Math.atan2(d.dx, d.dz), 0))
+      tmpM.compose(tmpP.set(d.x, d.y - DOOR.sunk, d.z), tmpQ, tmpS.set(1, 1, 1))
+      return { color, lit: this._rock(d.x + d.dx * 0.8, d.y + DOOR.h / 2, d.z + d.dz * 0.8) }
+    }
+    const huts = this.plan.props.hutDoors
+    this._instanced(door.wood, [...cellars, ...huts], (n) => (n.kind === 'mouth' ? place(DOOR_WOOD)(n) : hut(DOOR_WOOD)(n)), this.woodMaterial)
+    this._instanced(door.iron, [...cellars, ...huts], (n) => (n.kind === 'mouth' ? place(DOOR_IRON)(n) : hut(DOOR_IRON)(n)), this.propMaterial)
   }
 
   /** The hour on the mouths: `dayness` 0 (night) to 1 (day) tints the daylight baked round them from night blue to white. */
@@ -793,7 +800,7 @@ export class CaveRoom {
     // Ruins: blocks, a lintel spanning its gap.
     this._instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), props.ruins, (b) => {
       set(b.x, b.y, b.z, b.yaw, b.tilt, 0, b.span ?? b.w, b.h, b.w)
-      return { color: [0.13, 0.12, 0.105], lit: this._rock(b.x, b.y, b.z) }
+      return { color: b.color === undefined ? [0.13, 0.12, 0.105] : b.color, lit: this._rock(b.x, b.y, b.z) }
     })
 
     // Stones: a boulder row's `y` is 0.3 r under the floor it lies on, a pebble row's the floor. Both wear the rock surface under them, a shade either way, and update() re-picks which are drawn and at what rung. The sample climbs out of rock first: rockAt from inside the wall finds every light shadowed and its AO floored, so the stone goes dark beside a glowing floor.

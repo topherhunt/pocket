@@ -25,8 +25,14 @@ export const SUNDER_X = 1.25 // damage a sundered creature takes
 export const ROOT_X = 0.65 // damage a rooted creature deals
 export const CHILL_X = 0.7 // speed of a chilled creature
 export const DOT = { burn: 0.06, poison: 0.05 } // max-HP share lost at the end of each round it lasts; never spends a creature
-// A status set in round r lasts through round r + span (a dot ticks at the end of each of them).
+// A status set in round r lasts through round r + span (a dot ticks at the end of each of them). Sleep is rolled instead (SLEEP_ROUNDS).
+// Every status, stage and mark belongs to the creature it is on: casting it ties it to nothing, so it outlasts a swap of the caster and ends only with its span or its own cure.
 export const SPAN = { blind: 2, mark: 3, root: 2, shield: 2, chill: 2, sunder: 2, soaked: 2, burn: 2, poison: 3 }
+// Sleep: the target skips its turns for 1..SLEEP_ROUNDS rounds counting the one it lands in, and wakes early from one hit of WAKE_HIT of its max HP (a dot never wakes it).
+// Waking leaves it alert for ALERT_ROUNDS, immune to sleep; each sleep it has had that fight lowers the next one's longest roll by a round, to one.
+export const SLEEP_ROUNDS = 3
+export const WAKE_HIT = 0.25
+export const ALERT_ROUNDS = 2
 // Interactions between statuses and elements (combat.md, Interactions).
 export const HEAVY = 90 // power from which a hit is a heavy: a heavy on a marked foe is a sure crit
 export const SHATTER_X = 1.4 // a Stone hit on a chilled foe
@@ -87,13 +93,13 @@ function draw(fight) {
 const pick = (fight, list) => list[Math.floor(draw(fight) * list.length)]
 
 /**
- * A fight. `players`: [{ id, side, stance, freeSlot, six: [fighter], out: [fighter ids] }]; `wild`: [fighter]. A
+ * A fight; `corrupt` makes every wild creature in it untameable. `players`: [{ id, side, stance, freeSlot, six: [fighter], out: [fighter ids] }]; `wild`: [fighter]. A
  * fighter is { id, form, tier, elements, level, maxHp, hp, might, guard, speed, moves, respect?, wildness?, temperament? }.
  */
-export function startFight({ seed, kind = 'wild', players, wild = [] }) {
+export function startFight({ seed, kind = 'wild', players, wild = [], corrupt = false }) {
   if (!Number.isInteger(seed) || seed < 0) throw new Error(`startFight: seed ${seed}`)
   if (kind === 'wild' && wild.length === 0) throw new Error('startFight: a wild fight with no wild creatures')
-  const fight = { seed, kind, draws: 0, round: 0, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
+  const fight = { seed, kind, corrupt, draws: 0, round: 0, picking: false, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
   for (const p of players) enroll(fight, p)
   for (const c of wild) enrollWild(fight, c)
   return fight
@@ -102,7 +108,7 @@ export function startFight({ seed, kind = 'wild', players, wild = [] }) {
 function enrollCreature(fight, c, side, owner, out) {
   if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
   if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
-  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, poisonStacks: 0, marks: 0, stages: { atk: 0, def: 0 }, fought: out, gone: null })
+  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, poisonStacks: 0, marks: 0, stages: { atk: 0, def: 0 }, sleeps: 0, alert: 0, fought: out, gone: null })
 }
 
 function enroll(fight, p) {
@@ -197,6 +203,7 @@ function expected(fight, c, f, move) {
 
 // The most damage `f` could do to `c`'s side next round: what makes a target worth hurting, or worth blinding.
 function threat(fight, f, side) {
+  if (asleep(fight, f)) return 0
   let worst = 0
   for (const m of legalMoves(f)) if (m.power > 0) for (const t of field(fight)) if (t.side === side) worst = Math.max(worst, expected(fight, f, t, m) / t.hp)
   return Math.min(1, worst)
@@ -254,8 +261,28 @@ function hitValue(fight, c, f, move, threatOf) {
   if (move.effect === 'mark' && !f.status.mark) v += leverage(fight, c, f, 'mark') * 0.85 * MARK_HITS * 0.8
   if (move.effect === 'root' && !f.status.root) v += (f.side === 'wild' || fight.kind === 'challenge' ? 0.2 : 0.4) + leverage(fight, c, f, 'root') * 0.85 + (1 - ROOT_X) * threatOf * turns(c, [f], move)
   if (move.stage) v += stageValue(fight, c, f, move, [f], threatOf)
+  if (move.effect === 'sleep' && canSleep(fight, f)) v += (move.acc || 1) * threatOf * (1 + (sleepMean(f) - 1) * SLEEP_PAYS)
+  if (move.power > 0 && asleep(fight, f) && sleepLeft(fight, f) > 0 && expectedHit(fight, c, f, move) >= WAKE_HIT * f.maxHp && expected(fight, c, f, move) < f.hp) v -= sleepLeft(fight, f) * WAKE_COST
   if (move.effect === 'fear' && f.hp - (move.power > 0 ? expected(fight, c, f, move) : 0) < fearBelow(f) * f.maxHp) v += 0.5 + threatOf
   return v * (0.5 + threatOf)
+}
+
+// What a sleeping foe is worth to leave asleep: the rest of its sleep is free turns for my buildup, and a hit big enough to wake it spends them.
+const SLEEP_PAYS = 0.6
+const WAKE_COST = 0.5
+const SLEEPER_THREAT = 0.4 // the threat a sleeper is counted at when valuing buildup against its waking
+// The round a pick is for: resolveRound has already counted it while the wild side and the disobedient choose, a player's picks come before it.
+const upcoming = (fight) => fight.round + (fight.picking ? 0 : 1)
+const asleep = (fight, f) => f.status.sleep >= upcoming(fight)
+const sleepLeft = (fight, f) => f.status.sleep - upcoming(fight)
+const canSleep = (fight, f) => !f.status.sleep && f.alert < upcoming(fight)
+const sleepCap = (f) => Math.max(1, SLEEP_ROUNDS - f.sleeps)
+const sleepMean = (f) => (1 + sleepCap(f)) / 2
+// One hit of `move` at its mean roll, statuses and all: what wakes a sleeper.
+const expectedHit = (fight, c, f, move) => {
+  const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
+  const spread = move.target === 'foes' ? SPREAD : 1
+  return damage(c, f, move, { stance, spread, roll: MEAN_ROLL }) * statusEdge(c, move, f, true).x
 }
 
 // Foe rounds a two-round blind or shield covers: both if `c` acts before every foe in `foes` this round, else only the next.
@@ -273,8 +300,12 @@ function stageValue(fight, c, t, move, foes, threatOf) {
   if (now === was) return 0
   const ratio = stageX(now) / stageX(was)
   if (t.side !== c.side) return stat === 'atk' ? (1 - ratio) * threatOf * STAGE_ROUNDS : (1 / ratio - 1) * bestShare(fight, c, t) * STAGE_ROUNDS
-  if (stat === 'def') return (1 - 1 / ratio) * threatOf * STAGE_ROUNDS
-  return (ratio - 1) * Math.max(0, ...foes.map((f) => bestShare(fight, c, f))) * STAGE_ROUNDS * (0.5 + threatOf)
+  // Against sleepers the foes' threat is nil now but returns when they wake: buildup is worth the threat they'll pose, and more the longer it stays free.
+  const sleepers = foes.length > 0 && foes.every((f) => asleep(fight, f))
+  const free = sleepers ? 1 + SLEEP_PAYS * Math.min(...foes.map((f) => sleepLeft(fight, f))) : 1
+  const danger = sleepers ? Math.max(threatOf, SLEEPER_THREAT) : threatOf
+  if (stat === 'def') return (1 - 1 / ratio) * danger * STAGE_ROUNDS * free
+  return (ratio - 1) * Math.max(0, ...foes.map((f) => bestShare(fight, c, f))) * STAGE_ROUNDS * (0.5 + danger) * free
 }
 const fearBelow = (f) => (f.status.blind ? DREAD_BELOW : FEAR_BELOW)
 // A status that can't land: the soaked don't catch fire; chill always lands on the soaked.
@@ -328,6 +359,7 @@ export function choose(fight, c) {
 export function resolveRound(fight, picks) {
   if (fight.over) throw new Error('resolveRound: the fight is over')
   fight.round++
+  fight.picking = true
   const events = []
   const say = (e) => { events.push(e); fight.log.push({ round: fight.round, ...e }) }
   const acts = []
@@ -372,6 +404,7 @@ export function resolveRound(fight, picks) {
     const a = choose(fight, c)
     acts.push({ c, a, phase: a.kind === 'flee' ? 4 : phaseOf(c, a) })
   }
+  fight.picking = false
   for (const x of acts) x.tie = draw(fight)
   acts.sort((x, y) => x.phase - y.phase || speedOf(y.c) - speedOf(x.c) || x.tie - y.tie)
 
@@ -382,6 +415,7 @@ export function resolveRound(fight, picks) {
   for (const { c, a } of acts.filter((x) => x.phase <= 2)) {
     if (a.kind === 'swap') { swap(fight, c, a, say); continue }
     if (!c.out) continue
+    if (a.kind !== 'item' && c.status.sleep >= fight.round) { say({ type: 'asleep', id: c.id }); continue }
     if (a.kind === 'item') item(fight, c, a, say)
     else if (a.kind === 'hold') {
       c.stamina = Math.min(STAMINA, c.stamina + HOLD_STAMINA)
@@ -396,7 +430,7 @@ export function resolveRound(fight, picks) {
   const respectFor = (id) => { const r = fight.wildRespect.get(fight.players.get(id).tame); return r ? r.get(id) : 0 }
   const ordered = tameOrder(tamers.map((p) => p.id), respectFor, (id) => rolls.get(id))
   for (const id of ordered) tame(fight, fight.players.get(id), say)
-  for (const { c } of acts.filter((x) => x.phase === 4)) if (c.out) leave(fight, c, 'fled', say)
+  for (const { c } of acts.filter((x) => x.phase === 4)) if (c.out && !(c.status.sleep >= fight.round)) leave(fight, c, 'fled', say)
   for (const p of players) if (p.flee) {
     for (const c of field(fight)) if (c.owner === p.id) c.out = false
     p.present = false
@@ -409,11 +443,30 @@ export function resolveRound(fight, picks) {
     say({ type: 'dot', id: c.id, status: k, damage: d })
   }
   for (const c of fight.creatures.values()) {
-    for (const k of Object.keys(c.status)) if (c.status[k] <= fight.round) delete c.status[k]
+    for (const k of Object.keys(c.status)) if (c.status[k] <= fight.round) {
+      delete c.status[k]
+      if (k === 'sleep') wake(fight, c, 'rested', say)
+    }
     if (!c.status.poison) c.poisonStacks = 0
   }
   end(fight, say)
   return events
+}
+
+// A sleeper wakes and shrugs off sleep for ALERT_ROUNDS.
+function wake(fight, c, cause, say) {
+  delete c.status.sleep
+  c.alert = fight.round + ALERT_ROUNDS
+  if (c.out) say({ type: 'wake', id: c.id, cause })
+}
+
+// Puts `t` to sleep for a seeded 1..cap rounds, the round it lands in the first; the alert and the sleeps it has had resist it.
+function lull(fight, c, move, t, say) {
+  if (t.status.sleep || t.alert >= fight.round) return say({ type: 'resist', id: c.id, move: move.name, target: t.id })
+  const rounds = 1 + Math.floor(draw(fight) * Math.max(1, SLEEP_ROUNDS - t.sleeps))
+  t.sleeps++
+  t.status.sleep = fight.round + rounds - 1
+  say({ type: 'sleep', id: c.id, move: move.name, target: t.id, rounds })
 }
 
 const speedOf = (c) => c.speed * (c.status.chill || c.status.root ? CHILL_X : 1)
@@ -508,6 +561,7 @@ function act(fight, c, a, say) {
         t.hp -= d
         dealt += d
         say({ type: 'hit', id: c.id, move: move.name, target: t.id, damage: d, x: matchup(move.element, t.elements), crit })
+        if (t.status.sleep && d >= WAKE_HIT * t.maxHp) wake(fight, t, 'hit', say)
         if (h === 0 && t.status.mark) { if (--t.marks <= 0) delete t.status.mark; if (edge.crit) say({ type: 'exposed', id: c.id, move: move.name, target: t.id }) }
         if (h === 0 && move.element === 'Stone' && t.status.chill) {
           delete t.status.chill
@@ -546,6 +600,7 @@ function act(fight, c, a, say) {
       t.shieldReflect = move.reflect || 0
       t.shields = (t.shields || 0) + 1
     }
+    else if (move.effect === 'sleep') lull(fight, c, move, t, say)
     else if (move.effect) { t.status[move.effect] = fight.round + SPAN[move.effect]; if (move.effect === 'mark') t.marks = MARK_HITS }
     if (move.cure) { for (const k of CURABLE) delete t.status[k]; t.poisonStacks = 0 }
     if (move.effect) say({ type: 'effect', id: c.id, move: move.name, effect: move.effect, target: t.id })
@@ -600,6 +655,7 @@ function hitPlayer(fight, c, p, say) {
 
 function leave(fight, c, why, say) {
   c.out = false
+  c.stages = { atk: 0, def: 0 }
   c.gone = why
   if (why === 'spent' && c.side !== 'wild') c.respect = bound(c.respect + OWN.spent)
   say({ type: why, id: c.id })
@@ -609,7 +665,8 @@ function tame(fight, p, say) {
   const w = fight.creatures.get(p.tame)
   if (!w || w.side !== 'wild' || !w.out) return say({ type: 'tame-missed', player: p.id, target: p.tame })
   if (standing(fight, 'wild').length > 1) throw new Error(`tame: ${w.id} isn't alone (its packmates must be gone)`)
-  if (!p.freeSlot) return say({ type: 'tame-refused', player: p.id, target: w.id })
+  if (fight.corrupt) return say({ type: 'tame-refused', player: p.id, target: w.id, why: 'corrupt' })
+  if (!p.freeSlot) return say({ type: 'tame-refused', player: p.id, target: w.id, why: 'slot' })
   const chance = tameChance(fight.wildRespect.get(w.id).get(p.id), w.hp, w.maxHp, w.wildness)
   if (draw(fight) < chance) {
     w.out = false

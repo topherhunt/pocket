@@ -121,6 +121,7 @@ function lodGeometry(geo, L) {
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0)
+const CORRUPT_TINT = new THREE.Color(1.5, 0.3, 0.3), WHITE = new THREE.Color(1, 1, 1)
 const _f = new THREE.Frustum(), _pv = new THREE.Matrix4(), _ball = new THREE.Sphere()
 
 export class WildCreatures {
@@ -173,6 +174,7 @@ export class WildCreatures {
     }
     this.live = new Map() // actor id -> { inst, anim, animAt, prev, prevAt, xfAt, stamp }
     this.pseudo = new Map() // extras' actors by id
+    this.tinted = false
     this.actors = new Map() // her own creatures, placed by the caller (src/v2/fight, src/v2/fold)
     this.solo = false // draw only the actors and leave the world unstepped (the Fold)
     this.stamp = 0
@@ -258,6 +260,8 @@ export class WildCreatures {
         const anim = STATE[e.state]
         if (a.anim !== anim) { a.anim = anim; a.animAt = now }
         a.x = e.x; a.z = e.z; a.heading = Math.PI / 2 - e.heading
+        a.corrupt = e.corrupt === undefined ? null : e.corrupt
+        a.scale = e.scale === undefined ? 1 : e.scale
         a.y = this.world.height(e.x, e.z)
       }
     }
@@ -309,7 +313,7 @@ export class WildCreatures {
     let e = this.live.get(c.id)
     if (!e) {
       if (!this.free.length) return
-      e = { inst: this.free.pop(), anim: null, animAt: 0, prev: null, prevAt: 0, xfAt: -1e9, stamp: 0, lod: -1, key: c.key }
+      e = { inst: this.free.pop(), tint: -1, anim: null, animAt: 0, prev: null, prevAt: 0, xfAt: -1e9, stamp: 0, lod: -1, key: c.key }
       this.live.set(c.id, e)
       this.mesh.setVisibleAt(e.inst, true)
     }
@@ -325,11 +329,18 @@ export class WildCreatures {
     const lod = d < DRAW.lodM ? 0 : 1
     if (e.lod !== lod || e.key !== c.key) { this.mesh.setGeometryIdAt(e.inst, this.lods[c.key][lod]); e.lod = lod; e.key = c.key }
 
+    // Creatures of a corruption zone (c.corrupt a zone id) are tinted red; the batch's colours are touched only once one has been seen.
+    const tint = c.corrupt === undefined || c.corrupt === null ? 0 : 1
+    if (e.tint !== tint && (tint === 1 || this.tinted)) {
+      this.mesh.setColorAt(e.inst, tint === 1 ? CORRUPT_TINT : WHITE)
+      this.tinted = true
+    }
+    e.tint = tint
     const grow = clamp((now - c.born) / 1.2, 0, 1)
     const fade = c.dying === null ? 1 : clamp(1 - (now - c.dying) / 1.2, 0, 1)
     const s = Math.min(grow, fade)
     _q.setFromAxisAngle(_up, -c.heading)
-    this.mesh.setMatrixAt(e.inst, _m.compose(_p.set(c.x, c.y, c.z), _q, _s.setScalar(Math.max(s, 1e-4))))
+    this.mesh.setMatrixAt(e.inst, _m.compose(_p.set(c.x, c.y, c.z), _q, _s.setScalar(Math.max(s, 1e-4) * (c.scale === undefined ? 1 : c.scale))))
 
     const A = this.#clipOf(c, body, e.anim, e.animAt, now)
     const blend = e.prev === null ? 0 : clamp(1 - (now - e.xfAt) / DRAW.blendS, 0, 1)

@@ -16,6 +16,7 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 | -- | [maybe-ideas.md](maybe-ideas.md) | Ideas queued for the bible, and parked ones; not canon |
 | -- | [systems/trainers.md](systems/trainers.md) | The travelling trainers: roster, temperaments, fights, tips, trades |
 | -- | [systems/tips.md](systems/tips.md) | Every mechanic a player needs, as things NPCs say unasked or when asked; fact versus hearsay |
+| -- | [systems/town-names.md](systems/town-names.md) | Procedural per-biome town names, exit signposts, townsfolk directions to labyrinths and hermits |
 | -- | [workstreams/](workstreams/README.md) | One brief per workstream, and the concept art in [art/](art/) |
 
 ## Decided (Topher, 2026-10-20)

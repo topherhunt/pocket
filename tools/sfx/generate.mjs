@@ -73,7 +73,8 @@ async function callApi(job) {
     body: JSON.stringify({ text: `${job.text}. ${SUFFIX}`, duration_seconds: job.seconds, prompt_influence: 0.5 }),
   })
   if (!res.ok) {
-    const err = new Error(`HTTP ${res.status}`)
+    // ElevenLabs answers 401 both for a bad key and for an account out of credits (`quota_exceeded`); the body says which.
+    const err = new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 300)}`)
     err.status = res.status
     throw err
   }

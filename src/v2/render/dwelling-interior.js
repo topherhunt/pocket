@@ -13,7 +13,7 @@ const STEP = 0.6
 // The metres of floor, wall and ceiling texture per repeat.
 const FLOOR_M = 2.0, WALL_M = 2.0, LEAD_M = 0.5
 // Emissive script and runes: the glyph mesh's light is `e` of its colour whatever the room's.
-const GLOW = { cell: { c: [0.55, 0.32, 1.0], e: 1.15 }, hold: { c: [0.4, 0.72, 1.0], e: 1.0 } }
+const GLOW = { cell: { c: [0.55, 0.32, 1.0], e: 1.15 }, hold: { c: [0.4, 0.72, 1.0], e: 1.0 }, vault: { c: [0.45, 0.95, 0.8], e: 1.2 } }
 const SHADE = { amb: 0.2, glass: 1.2, corner: 0.5, candle: 2.4, cap: 1.8, spill: 2.0, spillM: 1.2, beamM: 1.6 }
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 
@@ -23,6 +23,7 @@ const PAL = {
   longhouse: { wood: [0.09, 0.25, 0.25], floor: rgb(0.1, 0.25, 0.22), wall: rgb(0.14, 0.3, 0.38), roof: rgb(0.13, 0.32, 0.32), maps: { floor: 'straw', wall: 'straw', roof: 'straw' } },
   hold: { wood: [0.1, 0.12, 0.4], floor: rgb(0.58, 0.07, 0.4), wall: rgb(0.58, 0.08, 0.5), roof: rgb(0.58, 0.08, 0.36), maps: { floor: 'flag', wall: 'flag', roof: 'flag' } },
   cell: { wood: [0.72, 0.1, 0.1], floor: rgb(0.72, 0.2, 0.14), wall: rgb(0.72, 0.22, 0.2), roof: rgb(0.72, 0.22, 0.14), fill: 1.4, maps: { floor: 'flag', wall: 'flag', roof: 'flag' } },
+  vault: { wood: [0.55, 0.2, 0.2], floor: rgb(0.58, 0.16, 0.16), wall: rgb(0.58, 0.18, 0.2), roof: rgb(0.58, 0.18, 0.14), fill: 1.3, maps: { floor: 'flag', wall: 'flag', roof: 'flag' } },
   hermit: { wood: [0.07, 0.38, 0.24], floor: rgb(0.07, 0.3, 0.24), wall: rgb(0.09, 0.15, 0.45), roof: rgb(0.07, 0.35, 0.22), maps: { floor: 'plank', wall: 'flag', roof: 'plank' } },
 }
 const RUST = rgb(0.05, 0.6, 0.34), BONE = rgb(0.12, 0.22, 0.62), FUR = rgb(0.1, 0.1, 0.68), TEAL = rgb(0.47, 0.4, 0.3), REED = rgb(0.13, 0.4, 0.45), SOIL = rgb(0.07, 0.3, 0.14)

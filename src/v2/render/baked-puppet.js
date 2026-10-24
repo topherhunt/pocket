@@ -354,6 +354,31 @@ export function varyMaterial(plain, { texture, columns, luma }) {
   varies.set(plain, { uVary: { value: texture }, uRegionLuma: { value: new THREE.Vector4(...luma) }, columns })
 }
 
+/**
+ * An unlit material over `map` wearing one paint at a time (the VARIETY splice with its colours as uniforms), for photographing a far card of a varied look. `wear(paint)` takes a puppet's `paint`; the same material is worn again for the next look.
+ */
+export function varyFlat(map, { texture, columns, luma }) {
+  const u = {
+    uVary: { value: texture }, uRegionLuma: { value: new THREE.Vector4(...luma) },
+    uVaryA: { value: new THREE.Vector4() }, uVaryB: { value: new THREE.Vector4() }, uVaryC: { value: new THREE.Vector4() }, uVaryTint: { value: new THREE.Vector3(1, 1, 1) },
+  }
+  const material = new THREE.MeshBasicMaterial({ map, toneMapped: false })
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, u)
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nuniform vec4 uVaryA;\nuniform vec4 uVaryB;\nuniform vec4 uVaryC;\nuniform vec3 uVaryTint;\n#define vVaryA uVaryA\n#define vVaryB uVaryB\n#define vVaryC uVaryC\n#define vColor uVaryTint\nuniform sampler2D uVary;\nuniform vec4 uRegionLuma;\nconst float VARY_COLUMNS = ${columns.toFixed(1)};\nconst float VARY_LAYER_STEP = ${VARY_LAYER_STEP.toFixed(1)};`)
+      .replace('#include <color_fragment>', VARY_FRAGMENT)
+  }
+  material.customProgramCacheKey = () => 'vary-flat'
+  const wear = ({ skin: s, hair: h, cloth: c, accent: a, layer }) => {
+    u.uVaryA.value.set(s.r, s.g, s.b, h.r)
+    u.uVaryB.value.set(h.g, h.b, c.r, c.g)
+    u.uVaryC.value.set(c.b, a.r, a.g, a.b)
+    u.uVaryTint.value.set(1 + layer * VARY_LAYER_STEP, 1, 1)
+  }
+  return { material, wear }
+}
+
 /** A puppet's per-instance variety: the four region colours (linear) and the overlay layer, 0 for none. */
 export function newPaint() {
   return { skin: new THREE.Color(1, 1, 1), hair: new THREE.Color(1, 1, 1), cloth: new THREE.Color(1, 1, 1), accent: new THREE.Color(1, 1, 1), layer: 0 }

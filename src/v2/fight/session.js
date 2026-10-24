@@ -45,8 +45,9 @@ export class FightSession {
     else {
       this.fight = startFight({
         seed,
-        players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0, six: party.six(), out: party.out(3) }],
+        players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0 && !enc.corrupt, six: party.six(), out: party.out(3) }],
         wild: enc.pack.map((p) => fighter(p.id, p.form, p.level)),
+        corrupt: !!enc.corrupt,
       })
       this.fight.players.get('you').hp = playerHp
     }
@@ -104,7 +105,11 @@ export class FightSession {
       case 'disobey': return `${n(e.id)} ignores you`
       case 'miss': return `${n(e.id)} misses`
       case 'fizzle': return `${n(e.id)}'s ${e.move} fizzles`
-      case 'effect': return `${n(e.id)}'s ${e.move} takes hold`
+      case 'effect': return e.effect === 'sleep' ? `${n(e.id)} uses ${e.move}` : `${n(e.id)}'s ${e.move} takes hold`
+      case 'sleep': return `${n(e.target)} drifts off to sleep`
+      case 'resist': return `${n(e.target)} is wide awake and shrugs off ${e.move}`
+      case 'asleep': return `${n(e.id)} sleeps on`
+      case 'wake': return e.cause === 'hit' ? `${n(e.id)} jolts awake` : `${n(e.id)} wakes up`
       case 'hold': return `${n(e.id)} holds back`
       case 'swap': return `${n(e.in)} steps in for ${n(e.id)}`
       case 'item': return `${e.item} on ${n(e.target)}`
@@ -113,7 +118,7 @@ export class FightSession {
       case 'feared': return `${n(e.id)} is too frightened to fight`
       case 'tamed': return e.player === this.pid ? `${n(e.id)} joins you (${Math.round(e.chance * 100)}%)` : `${n(e.id)} is tamed by another`
       case 'tame-failed': return e.player === this.pid ? `${n(e.id)} breaks away and strikes you` : `${n(e.id)} breaks away from another`
-      case 'tame-refused': return e.player === this.pid ? 'Your Pocket has no free slot' : null
+      case 'tame-refused': return e.player === this.pid ? (e.why === 'corrupt' ? "The corruption won't let go of it" : 'Your Pocket has no free slot') : null
       case 'tame-missed': return e.player === this.pid ? 'It slipped away' : null
       case 'hit-player': return e.player === this.pid ? `${n(e.id)} strikes you: ${e.damage}` : `${n(e.id)} strikes another: ${e.damage}`
       case 'hit-you': return `${n(e.id)} catches you: ${e.damage}`

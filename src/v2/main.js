@@ -26,12 +26,16 @@ import { Wrecks } from './render/wrecks.js'
 import { Settlements } from './render/settlements.js'
 import { SettlementFolk } from './render/settlement-folk.js'
 import { OpeningBeast } from './opening-beast.js'
-import { hiddenSites, settlementsOccupyAt, siteHermit } from './layers/settlements.js'
+import { hiddenSites, settlementsOccupyAt, siteHermit, siteVaultRecord, vaultWell } from './layers/settlements.js'
+import { siteVault } from '../pocket/vault.js'
+import { ZoneClearing } from './zone-clearing.js'
+import { CLEARING, defeatGuardian, guardianOf, noteFight, pressure, seedLiftable, strainOver, takeSeed } from '../pocket/clearing.js'
 import { hutLayout, siteHut } from './layers/hut.js'
 import { TOWNSFOLK, Townsfolk } from './render/townsfolk.js'
 import { WILD, WildStriders } from './render/wild-striders.js'
 import { Journeys } from './render/journeys.js'
 import { Signposts } from './render/signposts.js'
+import { RoadRoutes } from './layers/routes.js'
 import { Bridges } from './render/bridges.js'
 import { Palisades, PALISADE_CARDS } from './render/palisades.js'
 import { Climb } from './climb.js'
@@ -202,6 +206,7 @@ import { WarnMark } from './render/warn-mark.js'
 import { Bites, EAT, Effects, atMost, buzzBuffer, edible, reversedBuffer } from './eating.js'
 import { siteCellars, groupSystems, caveEntries, siteCaveHermits } from './caves/sites.js'
 import { caveHermitDoor } from './render/dwellings/hermit.js'
+import { hermitAt } from './render/dwellings/hermit-day.js'
 import { planCave, EXIT_R } from './caves/build.js'
 import { CaveWalk } from './caves/walk.js'
 import { CaveMouths } from './render/cave-mouths.js'
@@ -1018,6 +1023,92 @@ function questEncounter({ id, biome }) {
   questFoe.foe = { id: 'questfoe', species: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL, x, z, heading: Math.atan2(rig.position.z - z, rig.position.x - x), state: 'engaged' }
   return { id: QUEST_FOE_ID, family: F.family, form: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL, danger: 1, roadM: Infinity, rewardMul: 1, reaction: 'stalk', x, z, pack: [{ id: QUEST_FOE_ID, form: F.form, tier: F.tier, level: QUEST_FIGHT_LEVEL }] }
 }
+// CORRUPTION ZONES (src/pocket/clearing.js, design/pocket/systems/corruption.md): the strain of standing in the goo, each zone's Guardian and the seed it guards, and the healing the Vault's well does.
+const GUARDIAN_SEE_M = 160
+const GUARDIAN_ENGAGE_M = 14
+const SEED_SEE_M = 140
+const RECEDE_S = 8
+// The Guardians in view, as WildCreatures' extras (render/wild-creatures.js).
+const guardians = { entries: [], list(out) { out.length = 0; for (const e of this.entries) out.push(e); return out } }
+let strainOwed = 0
+let seedGlow = null
+let corruptionPoll = 0
+// Zone index -> the seconds its healing began.
+const receding = new Map()
+const zonePressure = (zone) => pressure(zoneClearing.c, zone.id, clock.elapsed * 60, pocketHost !== null && 'door.ready' in pocketHost.quests.main.done)
+function guardianEncounter(zone) {
+  const g = guardianOf(zone, zonePressure(zone))
+  const id = `lp:${g.id}`
+  return { id, family: g.family, form: g.form, tier: g.tier, level: g.level, danger: 1, roadM: Infinity, rewardMul: 2, reaction: 'stalk', x: zone.seed.x, z: zone.seed.z, pack: [{ id, form: g.form, tier: g.tier, level: g.level }], corrupt: zone.id, guardian: true }
+}
+/** A fight in a zone is over: it strains the seal, and a Guardian beaten frees its seed. */
+function corruptionFightDone(result, enc) {
+  if (zoneClearing.isCleared(enc.corrupt)) return
+  noteFight(zoneClearing.c, enc.corrupt)
+  if (enc.guardian !== true || result.winner !== 'players' || result.fled || result.blackout || zoneClearing.c.beaten.includes(enc.corrupt)) return
+  defeatGuardian(zoneClearing.c, corruption.zones, enc.corrupt)
+  pocketHost.questEvent('guardian-defeated', { zone: enc.corrupt })
+  pickHint.show('The Guardian falls. Its seed lies bare in the dark.')
+}
+/** The goo drawn as the clearing has it: healed zones gone, the rest whole. */
+function syncClearing() {
+  const plan = gooLook.plan
+  if (plan === null) return
+  receding.clear()
+  plan.zones.forEach((z, i) => {
+    const done = zoneClearing.isCleared(z.id)
+    if (done || plan.progress[i] !== 0) gooLook.recede(i, done ? 1 : 0)
+  })
+}
+/** Each frame on the island: strain in the goo, the first step into a zone, its Guardian and seed, and a healing zone's goo drawing back. */
+function stepCorruption(dt) {
+  if (corruption === null || !room.island || pocketHost === null) return
+  const now = performance.now() / 1000
+  for (const [i, t0] of receding) {
+    const k = Math.min(1, (now - t0) / RECEDE_S)
+    gooLook.recede(i, k)
+    if (k === 1) receding.delete(i)
+  }
+  if ((corruptionPoll += dt) >= 1) { corruptionPoll = 0; zoneClearing.poll() }
+  const feet = player.originPosition()
+  const { zones, grid } = corruption
+  guardians.entries.length = 0
+  let seedAt = null
+  let nearest = SEED_SEE_M
+  for (const z of zones) {
+    if (zoneClearing.isCleared(z.id)) continue
+    const d = Math.hypot(feet.x - z.seed.x, feet.z - z.seed.z)
+    const c = zoneClearing.c
+    if (!c.beaten.includes(z.id) && d < GUARDIAN_SEE_M) {
+      const g = guardianEncounter(z)
+      guardians.entries.push({ id: g.id.slice(3), species: g.form, tier: g.tier, level: g.level, x: z.seed.x, z: z.seed.z, heading: Math.atan2(feet.z - z.seed.z, feet.x - z.seed.x), state: 'idle', corrupt: z.id, scale: CLEARING.guardian.scale })
+      if (d < GUARDIAN_ENGAGE_M && !fightCtl.active && fightHost.here()) fightCtl.begin(g)
+    }
+    if (!c.carried.includes(z.id) && d < nearest) { nearest = d; seedAt = z }
+    if (seedLiftable(c, z.id) && d < CLEARING.seedM && fightHost.here()) {
+      takeSeed(c, zones, z.id)
+      pocketHost.questEvent('seed-taken', { zone: z.id })
+      pickHint.show('You lift the seed. It is warm, and it pulls toward the mountain.')
+    }
+  }
+  if (seedGlow === null) {
+    seedGlow = new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 1), new THREE.MeshBasicMaterial({ color: 0xff4630 }))
+    seedGlow.name = 'zone-seed'
+    scene.add(seedGlow)
+  }
+  seedGlow.visible = seedAt !== null
+  if (seedAt !== null) seedGlow.position.set(seedAt.seed.x, height.heightAt(seedAt.seed.x, seedAt.seed.z) + 1.1 + 0.15 * Math.sin(now * 2), seedAt.seed.z)
+  if (!fightHost.here() || Math.abs(feet.x) >= grid.half || Math.abs(feet.z) >= grid.half) return
+  const hit = corruptionAt(grid, feet.x, feet.z)
+  if (hit === null || zoneClearing.isCleared(zones[hit.zone].id)) return
+  if (!pocketHost.quests.main.facts.zoneEntered) pocketHost.questEvent('zone-entered', { zone: zones[hit.zone].id })
+  strainOwed += strainOver(dt, hit.depth, health.hp)
+  if (strainOwed >= 1) {
+    const n = Math.floor(strainOwed)
+    strainOwed -= n
+    harm(Math.min(n, health.hp - 1), 'the dark ground')
+  }
+}
 // Speakers farther than this from her are not drawn, so the figures cost a few puppets at most.
 const SPEAKER_FIGURE_M = 120
 let paintQuestList = null
@@ -1063,6 +1154,7 @@ const fightHost = {
       return
     }
     if (pocketHost === null) return
+    if (enc.corrupt) corruptionFightDone(result, enc)
     if (enc.id === QUEST_FOE_ID) {
       questFoe.foe = null
       pocketHost.questFight(result.winner === 'players' && !result.fled && !result.blackout)
@@ -1078,6 +1170,13 @@ const talkRapport = new Rapport()
 const talkLog = new QuestLog()
 // The labyrinths whose treasure is looted, by `rx,rz`, saved and shared through `taken`: their drums are still and their torches out for good.
 const labyrinthLoot = new LabyrinthLoot({ taken })
+// The corruption zones she has healed (src/pocket/clearing.js), saved and shared through `taken`.
+const zoneClearing = new ZoneClearing({ taken })
+window.v2clearing = zoneClearing // console: `v2clearing.c.beaten.push('desert3')` makes that seed liftable
+zoneClearing.onCleared = (id) => {
+  receding.set(corruption.zones.findIndex((z) => z.id === id), performance.now() / 1000)
+  pickHint.show('The dark lets go of the ground.')
+}
 labyrinthLoot.onLoot = (s, contents) => foundItems({ kind: 'treasure', items: contents })
 const drumsHere = { s: null, near: 0, middle: false }
 const drumsAt = { x: 0, y: 0, z: 0, near: 0 }
@@ -1120,6 +1219,7 @@ function saveGame() {
     party: party.save(),
     restTown,
     labyrinthsLooted: labyrinthLoot.save(),
+    clearing: zoneClearing.save(),
   }
   if (indoors && !indoors.dwelling && sleptIn === null) throw new Error('v2: a save in a house names no bed she slept in')
   for (const key of HAND_KEYS) {
@@ -1167,6 +1267,9 @@ function applySave(doc) {
   restTown = doc.restTown === undefined ? null : doc.restTown
   // A save from before the treasure kept the labyrinths she had stood in the middle of as `drumsStilled`: they count as looted.
   labyrinthLoot.load([...new Set([...(doc.labyrinthsLooted ?? []), ...(doc.drumsStilled ?? [])])])
+  // A save from before the corruption endgame has healed nothing.
+  zoneClearing.load(doc.clearing === undefined ? null : doc.clearing)
+  syncClearing()
 }
 
 /** The alchemist's crafted flare gun into the first free backpack slot, unless she has one in the backpack or a hand already; false when there is no room for it. */
@@ -1270,6 +1373,8 @@ function newGame() {
   talkRapport.of.clear()
   talkLog.of.clear()
   labyrinthLoot.clear()
+  zoneClearing.load(null)
+  syncClearing()
   giveFlint()
   paintBackpack()
   const start = ROOMS.overworld.spawn
@@ -2884,6 +2989,15 @@ function buildQuestPanel() {
       }
       if (!hands) return
       const key = el === leftHandEl ? 'left' : 'right'
+      // The ladder has the trigger first: an empty hand on a rung climbs (readInput), and a pointer at a ladder's top from its deck mounts it.
+      if (climb !== null && player.th === walk && hands.holding(key) === null) {
+        const rc = el.components.raycaster
+        if (climb.onRung((key === 'left' ? leftGrip : rightGrip).getWorldPosition(climbHand))) return
+        if (rc) {
+          rc.updateOriginDirection()
+          if (climb.mountTop(rc.raycaster.ray.origin, rc.raycaster.ray.direction)) return
+        }
+      }
       // A finger at a tamed strider's jowl takes its rein; on a friendly one's back, from its side, it puts her on it.
       const finger = hands.pointOf(key, new THREE.Vector3())
       if (takeRein((layer, tamed) => layer.leadableAt(finger, tamed), key)) return
@@ -2959,6 +3073,7 @@ function buildQuestPanel() {
     const reach = BED_REACH_M * herScale()
     const bed = sleep.state === 'awake' ? worldBeds().find((b) => b.free && (rayHitsBed(b, raycaster.ray.origin, raycaster.ray.direction) ?? Infinity) <= reach) : undefined
     if (bed) { lieDown(bed, false); return }
+    if (climb !== null && player.th === walk && climb.mountTop(raycaster.ray.origin, raycaster.ray.direction)) return
     if (takeRein((layer, tamed) => layer.leadableOnRay(raycaster.ray.origin, raycaster.ray.direction, DESK_CLICK_M * herScale(), tamed), 'desk')) return
     if (mountStrider((layer) => layer.mountableOnRay(raycaster.ray.origin, raycaster.ray.direction, DESK_CLICK_M * herScale(), handsHead()))) return
     if (holdsGun('desk')) fireFlare('desk', raycaster.ray.direction)
@@ -3561,6 +3676,8 @@ let overworld = null
 // The fetch of the baked towns and roads (world/plan.json), started beside the heightmap's on an overworld build that lays them.
 let baked = null
 let signposts = null
+// The island's road routes (layers/routes.js): the exit signposts' arms and the townsfolk's directions. Null off the island.
+let worldRoutes = null
 let bridges = null
 let palisades = null
 let labyrinthPatrol = null
@@ -4213,6 +4330,7 @@ function disposeRoom() {
   if (townsfolk) { townsfolk.dispose(); townsfolk = null; townHearths = null }
   if (wildStriders) { wildStriders.dispose(); wildStriders = null }
   if (signposts) { signposts.dispose(); signposts = null }
+  worldRoutes = null
   if (bridges) { bridges.dispose(); bridges = null }
   if (palisades) { palisades.dispose(); palisades = null; climb = null; window.v2palisades = null }
   labyrinthPatrol = null
@@ -4629,6 +4747,10 @@ function houseTest(blink) {
   return false
 }
 
+/** Whether the Vault's door is open: the main line's door.open beat. */
+let vaultKnockAt = -1e9
+const vaultOpen = () => pocketHost !== null && 'door.open' in pocketHost.quests.main.done
+
 /** After the step, on the island: the nonhuman dwelling door (Settlements.doors) her feet just went in at. True when one did. */
 function dwellingTest(blink) {
   const feet = player.originPosition()
@@ -4640,6 +4762,11 @@ function dwellingTest(blink) {
       const out = (feet.x - d.x) * d.nx + (feet.z - d.z) * d.nz, side = Math.abs((feet.x - d.x) * d.nz - (feet.z - d.z) * d.nx)
       const through = blink ? Math.hypot(out, side) <= HOUSE_DOOR.blink : side <= Math.max(HOUSE_DOOR.side, d.w / 2 - 0.15) && out >= -HOUSE_DOOR.walk && out <= DWELLING_DOOR.out && step > 0 && -(sx * d.nx + sz * d.nz) / step >= HOUSE_DOOR.into
       if (!through) continue
+      if (d.kind === 'vault' && !vaultOpen()) {
+        if (performance.now() - vaultKnockAt > 4000) pickHint.show('The door does not move. It waits on the six.')
+        vaultKnockAt = performance.now()
+        continue
+      }
       enterHouse(() => openDwelling(d)).catch(reportRuntimeError)
       return true
     }
@@ -4679,7 +4806,7 @@ let caveSites = null
 let caveMouths = null
 // The system she is in or going into, planned and meshed only under the entry fade (planCave holds the main thread 0.25-1 s): { sys, plan, room, near (resolves once the chunks round her arrival are in) }.
 let caveBuild = null
-// The cave she is in: { sys, door (her way in), back (the apron before its mouth), walk, outside }, or null.
+// The cave she is in: { sys, plan, door (her way in), back (the apron before its mouth), walk, outside }, or null.
 let cave = null
 let caveWorker = null
 let caveJob = 0
@@ -4797,7 +4924,7 @@ async function enterCave(sys, door, back) {
   await near
   const inner = new CaveWalk(plan.field, plan.graph, plan.props.obstacles, CAVE_OY)
   scene.add(room.group)
-  cave = { sys, door, back, walk: inner, outside: walk }
+  cave = { sys, plan, door, back, walk: inner, outside: walk }
   if (sound) sound.setIndoors(true)
   hideTeleport()
   const d = plan.doors[door]
@@ -4896,6 +5023,7 @@ function hideOutside(keep, hidden) {
 function stepIndoors() {
   houseKeep.clear()
   keepUnderRoof(houseKeep).add(indoors.view.group).add(indoors.residents.group)
+  if (indoors.room.kind === 'hermit') houseKeep.add(townsfolk.batch)
   hideOutside(houseKeep, houseHidden)
 }
 
@@ -4903,6 +5031,7 @@ function stepIndoors() {
 function stepCave(head, t) {
   caveKeep.clear()
   keepUnderRoof(caveKeep).add(caveBuild.room.group).add(fish.batch)
+  if (cave.sys.hermits.length > 0) caveKeep.add(townsfolk.batch)
   if (veins !== null) { veins.update(true); caveKeep.add(veins.batch) }
   hideOutside(caveKeep, caveHidden)
   caveBuild.room.setDay(dayness)
@@ -5150,6 +5279,7 @@ async function buildRoom(room, at) {
           room.spawn = spawn
           room.wrecks = wreckSites
           room.settlements = [...settlementSites, ...hermitages.sites]
+          worldRoutes = RoadRoutes.fromPlan({ townPlan, roadPlan, trailPlan, labyrinthPlan, hermitages })
         }
       } else if (room.island) {
         // Laying it needs every fine tile and the coast and biome queries, which a client does not hold.
@@ -5181,7 +5311,16 @@ async function buildRoom(room, at) {
     corruption = planIslandCorruption({ seed, biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, coast: islandBake.coast, field: height, layers, towns: townPlan.towns, opening: room.spawn, half: WORLD_HALF })
     console.log(`[v2] corruption: ${corruption.zones.length} zones planned in ${(performance.now() - t0).toFixed(0)} ms`)
   }
+  // The Vault: the highest dry bench outside every zone, clear of every settlement and town (pocket/vault.js).
+  if (room.island && !room.settlements.some((o) => o.id === 'vault')) {
+    const surface = (x, z) => height.heightAt(x, z)
+    const land = (x, z) => { const l = layers.waterLevelAt(x, z); return islandBake.coast.at(x, z) >= 0 && !(l !== null && surface(x, z) < l + 0.3) }
+    const at = siteVault({ half: WORLD_HALF, spawn: room.spawn, heightAt: surface, land, goo: (x, z) => corruptionAt(corruption.grid, x, z) !== null, avoid: [...room.settlements, ...townPlan.towns] })
+    room.settlements = [...room.settlements, siteVaultRecord({ seed, at, from: room.spawn })]
+  }
   gooLook.setPlan(room.island ? corruption : null)
+  if (room.island) zoneClearing.attach(corruption.zones)
+  syncClearing()
   const bands = height.bands
   console.log(
     `[v2] ${room.id} ${heightmap.width}x${heightmap.height} texels, ${heightmap.texelSize.toFixed(2)} m/texel, ` +
@@ -5414,8 +5553,8 @@ async function buildRoom(room, at) {
   if (roadPlan) {
     await bootStep('roads')
     const patch = (m, cacheKey) => lighting.patch(m, { mode: 'vertex', cacheKey })
-    signposts = new Signposts(scene, { signs: roadPlan.signs, names: townPlan.towns.map((t) => t.name), field: height, textures: propTextures, patch })
-    signposts.update(spawn.x, spawn.z)
+    signposts = new Signposts(scene, { signs: [...roadPlan.signs, ...(worldRoutes === null ? [] : worldRoutes.exits())], names: townPlan.towns.map((t) => t.name), field: height, patch })
+    signposts.update({ x: spawn.x, y: height.heightAt(spawn.x, spawn.z), z: spawn.z })
     bridges = new Bridges(scene, { bridges: roadPlan.bridges, stone: await loadStoneBridge(), textures: propTextures, patch, water: waterSurfaces, cards: litterCards })
     bridges.update(spawn)
     roadLines = buildRoadLines(roadPlan, townPlan.towns)
@@ -5954,7 +6093,16 @@ async function buildRoom(room, at) {
         openingBeast = new OpeningBeast({ site: hut, door: hutLayout(hut).door })
         openingBeast.onResolve = (how) => pocketHost.questEvent('beast-resolved', { how })
       }
-      wildCreatures = new WildCreatures(scene, world, assets, { extras: [labyrinthPatrol, trainers, openingBeast, questFoe].filter((p) => p !== null) })
+      if (room.island) {
+        world.corruptAt = (x, z) => {
+          if (Math.abs(x) >= corruption.grid.half || Math.abs(z) >= corruption.grid.half) return null
+          const hit = corruptionAt(corruption.grid, x, z)
+          if (hit === null) return null
+          const zone = corruption.zones[hit.zone]
+          return zoneClearing.isCleared(zone.id) ? null : { id: zone.id, step: zonePressure(zone) }
+        }
+      }
+      wildCreatures = new WildCreatures(scene, world, assets, { extras: [labyrinthPatrol, trainers, openingBeast, questFoe, guardians].filter((p) => p !== null) })
       if (forage) forage.relay()
       for (const m of wildCreatures.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-wild-creatures' })
       wildCreatures.onEncounter((e) => {
@@ -6104,10 +6252,14 @@ async function buildRoom(room, at) {
     const biomeOf = room.island ? (p) => ISLAND_BIOMES[islandBake.biomes.at(p.x, p.z)].id : () => 'forest'
     pocketHost = new PocketHost(conversations.world, {
       biomeOf,
-      settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit' && o.people !== 'hut') : [],
+      settlements: room.island ? room.settlements.filter((o) => o.people !== 'hermit' && o.people !== 'hut' && o.people !== 'vault') : [],
       hermit: room.island ? room.settlements.find((o) => o.id === 'hermit') : null,
+      routes: worldRoutes,
+      labyrinthLooted: (s) => labyrinthLoot.has(s),
       recluses: room.island ? [...room.settlements.filter((o) => o.people === 'hermit' && o.id !== 'hermit'), ...caveSites.hermits] : [],
       hut: room.island ? room.settlements.find((o) => o.people === 'hut') : null,
+      vault: room.island ? room.settlements.find((o) => o.id === 'vault') : null,
+      clearing: room.island ? zoneClearing : null,
       caves: caveSites !== null ? caveSites.mouths : [],
       sites: room.island ? room.wrecks.map((w) => ({ id: `wreck:${w.id}`, name: 'the old wreck', kind: 'wreck', x: w.x, z: w.z })) : [],
       held: () => shopHost.purse.items,
@@ -6123,9 +6275,13 @@ async function buildRoom(room, at) {
       state: pocketDoc,
     })
     conversations.pocket = pocketHost
-    // Where each speaker stands: the survivor a few paces inland of the spawn, a settlement's first built folk spot, else its site; a cave hermit's seat once she is in his room.
+    // Where each speaker stands: the survivor a few paces inland of the spawn, a settlement's first built folk spot, else its site; a hermit where his day has him (hermit-day.js: at his hut or grove by hour, in his room's seat once she is inside).
+    const hermitPlace = (k, spots, seed, dy) => {
+      const w = hermitAt(spots, seed, clock.hour, pocketHost.at)
+      return { id: k.id, people: k.people, body: k.body, x: w.x, y: w.y + dy, z: w.z, heading: w.hidden ? null : w.yaw, moving: w.moving, speed: w.moving ? 1.2 : 0, seat: w.seat === null ? null : w.seat + dy, named: 'hermit' }
+    }
     const sceneSpots = () => pocketHost.scenes().map((k) => ({ id: k.id, people: null, body: null, x: k.x, y: height.heightAt(k.x, k.z), z: k.z, heading: null }))
-    const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().filter((k) => !k.id.startsWith('cavehermit:') || (indoors && indoors.dwelling === `${k.id}:0`)).map((k) => {
+    const speakerPlaces = () => [...sceneSpots(), ...pocketHost.present().filter((k) => (!k.id.startsWith('cavehermit:') || (indoors && indoors.dwelling === `${k.id}:0`) || (cave !== null && cave.sys.hermits.some((h) => h.id === k.id))) && (k.kind === 'keystone' ? indoors && indoors.room.kind === 'vault' : k.kind !== 'vault' || !indoors)).map((k) => {
       if (k.kind === 'survivor') {
         const s = pocketHost.survivorPlace()
         return { id: k.id, people: null, body: k.body, x: s.x, y: s.seat === null ? height.heightAt(s.x, s.z) : s.seat, z: s.z, heading: s.heading, moving: s.moving, speed: s.speed, seat: s.seat }
@@ -6134,14 +6290,33 @@ async function buildRoom(room, at) {
         const d = pocketHost.hut.diary
         return { id: k.id, people: null, body: null, x: d.x, y: pocketHost.hut.chair.seat + 0.8, z: d.z, heading: null }
       }
-      if (k.id.startsWith('cavehermit:')) {
-        // A cave hermit speaks only inside his room, where he sits; the cave's x, z lie under the open ground.
+      if (k.kind === 'vault') {
+        const w = vaultWell(room.settlements.find((o) => o.id === 'vault'))
+        return { id: k.id, people: null, body: null, x: w.x, y: height.heightAt(w.x, w.z) + 1, z: w.z, heading: null }
+      }
+      if (k.kind === 'keystone') {
+        // The hall's ledge (rooms/dwelling-interior.js vault) in the room's own frame, 250 m under the door.
+        const e = indoors.e
+        return { id: k.id, people: null, body: null, x: e.x, y: e.y + 250 + 1, z: e.z - 5.8, heading: null }
+      }
+      const home = k.kind === 'recluse' && indoors !== null && indoors.dwelling === `${k.id}:0`
+      if (k.id.startsWith('cavehermit:') && !home) {
+        const h = cave.sys.hermits.find((q) => q.id === k.id)
+        return hermitPlace(k, cave.plan.props.hermits[0].spots, h.seed, CAVE_OY)
+      }
+      if (home) {
+        // Inside his room he sits on his seat; the room's x, z lie under the open ground.
         const o = indoors.view.group.position, f = indoors.room.folk.find((q) => q.role === 'hermit')
-        return { id: k.id, people: k.people, body: k.body, x: o.x + f.x, y: o.y + f.y, z: o.z + f.z, heading: null }
+        const x = o.x + f.x, z = o.z + f.z, at = pocketHost.at
+        return { id: k.id, people: k.people, body: k.body, x, y: o.y + f.y, z, heading: Math.atan2(at.z - z, at.x - x), seat: o.y + f.y, named: 'hermit' }
       }
       const site = room.settlements.find((o) => o.id === k.id)
       const built = settlements === null ? undefined : settlements.sites.find((o) => o.id === k.id && o.built !== null)
       if (built === undefined || built.folk.length === 0) return { id: k.id, people: k.people, body: k.body, x: site.x, y: site.y, z: site.z, heading: null }
+      if (k.kind === 'recluse') {
+        const spot = (role) => built.folk.find((f) => f.role === role)
+        return hermitPlace(k, { door: spot('hermit'), wood: spot('hermit-wood'), bench: spot('hermit-bench') }, site.seed, 0)
+      }
       const at = built.folk[0]
       if (at.yaw === undefined) throw new Error(`v2: ${k.id}'s first folk entry has no yaw`)
       return { id: k.id, people: k.people, body: k.body, x: at.x, y: at.y, z: at.z, heading: at.yaw }
@@ -6158,6 +6333,7 @@ async function buildRoom(room, at) {
           if (k.people !== null || k.heading === null || Math.hypot(k.x - x, k.z - z) >= SPEAKER_FIGURE_M) continue
           const g = { id: `speaker:${k.id}`, body: k.body, x: k.x, z: k.z, heading: k.heading + Math.PI / 2, moving: k.moving === true, speed: k.moving === true ? k.speed : 0 }
           if (k.seat !== undefined && k.seat !== null) g.seat = k.seat
+          if (k.named !== undefined) { g.named = k.named; g.y = k.y }
           out.push(g)
         }
       },
@@ -7010,7 +7186,8 @@ addEventListener('keydown', (e) => {
   for (const a of actions) held.add(a)
 
   if (fresh.includes('timeSkip')) skipTime()
-  if (fresh.includes('grab') && hands && hands.press('desk', handsHead()) === 'pick') playPick()
+  const mounted = fresh.includes('grab') && climb !== null && player.th === walk && !renderer.xr.isPresenting && climb.mountTop(camera.getWorldPosition(climbHand), camera.getWorldDirection(climbDir))
+  if (fresh.includes('grab') && !mounted && hands && hands.press('desk', handsHead()) === 'pick') playPick()
   if (fresh.includes('drop') && hands) hands.drop('desk', handsHead())
   if (fresh.includes('stow') && hands) hands.stowPress('desk')
   if (fresh.includes('flareColor') && hands && holdsGun('desk')) cycleFlareColor('desk')
@@ -7699,6 +7876,7 @@ function peerHeadsNow() {
 // because the fallback below decodes a raw gamepad that Input never saw.
 // A world hand's position for a ladder grip (climb.grip).
 const climbHand = new THREE.Vector3()
+const climbDir = new THREE.Vector3()
 // Landing on a palisade's points: the HP it costs, and the metres she is pushed off across the wall.
 const WALL_TOP = { harm: 30, shove: 0.55 }
 const wallAcross = { x: 0, z: 0 }
@@ -8408,8 +8586,9 @@ function readInput(dt) {
     if (hands) {
       for (const hand of ['left', 'right']) {
         const grip = st[hand].buttons.GRIP
-        const rung = climb !== null && player.th === walk && climb.grip(hand, !!grip?.pressed, !!grip?.justPressed, hands.holding(hand) === null, (hand === 'left' ? leftGrip : rightGrip).getWorldPosition(climbHand))
-        if (grip?.justPressed && !rung) hands.drop(hand, handsHead())
+        const trigger = st[hand].buttons.TRIGGER
+        if (climb !== null && player.th === walk) climb.grip(hand, !!trigger?.pressed, !!trigger?.justPressed, hands.holding(hand) === null, (hand === 'left' ? leftGrip : rightGrip).getWorldPosition(climbHand))
+        if (grip?.justPressed) hands.drop(hand, handsHead())
         if (st[hand].buttons.PRIMARY?.justPressed && holdsGun(hand)) cycleFlareColor(hand)
         else if (st[hand].buttons.PRIMARY?.justPressed && hands.holding(hand) === null && wildStriders && wildStriders.riding) wildStriders.dismount(player)
       }
@@ -8813,7 +8992,7 @@ function tick() {
       if (moveInput.ride) wildStriders.ride(dt, moveInput.ride, player)
       else wildStriders.sit(dt, player)
     } else {
-      if (climb !== null) climb.rope(dt, moveInput)
+      if (climb !== null) { climb.rope(dt, moveInput); climb.settle(dt, moveInput) }
       if (climb !== null && player.th === walk && !renderer.xr.isPresenting) {
         const yaw = player.headYaw()
         climb.desk(dt, moveInput, Math.sin(yaw), Math.cos(yaw))
@@ -8993,9 +9172,13 @@ function tick() {
   // capture, wet or dry, and the hook itself decides whether there is murk to lift.
   airHook.state = state
   if (questToggles.reflections && cave === null && !indoors && fold === null) worldProbe.update(renderer, scene, headTmp, waterY, dt, airHook, camera.getWorldDirection(probeLook))
-  if (cave !== null) stepCave(headTmp, now / 1000)
-  else if (indoors) stepIndoors()
-  else if (fold !== null) stepFold(dt)
+  if (cave !== null) {
+    if (townsfolk && questToggles.townsfolk && cave.sys.hermits.length > 0) townsfolk.drawGuests(headTmp, dt)
+    stepCave(headTmp, now / 1000)
+  } else if (indoors) {
+    if (townsfolk && questToggles.townsfolk && indoors.room.kind === 'hermit') townsfolk.drawGuests(headTmp, dt)
+    stepIndoors()
+  } else if (fold !== null) stepFold(dt)
   spikes.lap('probes')
 
   // A-Frame renders the scene itself after every registered component's tick()
@@ -9140,6 +9323,7 @@ function stepOverworld(dt, now) {
   // The roster's wild creatures: her head and look direction (an x-z angle, forward = cos, sin) against the room's clock.
   party.tick(clock.elapsed)
   if (shopHost !== null) party.syncSlots(shopHost.pocket.slots)
+  stepCorruption(dt)
   if (fightCtl !== null) fightCtl.update(dt)
   if (wildCreatures) wildCreatures.update({ x: headTmp.x, z: headTmp.z, yaw: Math.PI / 2 - player.headYaw() }, timeOf(clock), dt, camera)
   if (wildHint) wildHint.update(dt)

@@ -31,7 +31,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
-**Resolution order:** Swap and Item first; then **support moves** (power 0: blind, shield, heal), so they land before the round's blows; then priority moves; then Moves and Holds, fastest Speed first across every creature on the field, with a rooted creature's move after the rest of them; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act.
+**Resolution order:** Swap and Item first; then **support moves** (power 0: blind, shield, heal), so they land before the round's blows; then priority moves; then Moves and Holds, fastest Speed first across every creature on the field, with a rooted creature's move after the rest of them; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act, nor does a sleeping one (Side effects).
 
 **Targets:** a move hits one foe, one ally, itself, or all foes. An all-foes move does 0.75x to each. When a move's foe is spent before the move lands, it goes to another standing foe on the seeded roll; an ally-targeted move with its ally gone fails.
 
@@ -68,7 +68,7 @@ Because world uses take move slots, choosing four moves trades exploring against
 | Gloom | 78, 90% accuracy, 20% crit | 118, slow, 90% accuracy, 20% crit | 55, 30% blind |
 | Sinew | 72, 12% recoil | 112, slow, 15% crit | 58, 12% recoil |
 
-Signatures: hot coals (sure burn), tidal crash (125, slow, 85%), spore burst, shatter (sure sunder), flurry (3 x 28), frostbite (sure chill), bog mire (roots), siphon (drains 50%), pounce (priority, 30% crit), rend (2 x 45, recoil), bulwark (shield 0.4x, returns 40%), overgrow (heal 50%), ambush (100, priority, 80%), smother (75, sure poison, recoil).
+Signatures: hot coals (sure burn), tidal crash (125, slow, 85%), spore burst, shatter (sure sunder), flurry (3 x 28), frostbite (sure chill), bog mire (roots), hypnosis, lullaby and drowse spores (sleep), siphon (drains 50%), pounce (priority, 30% crit), rend (2 x 45, recoil), bulwark (shield 0.4x, returns 40%), overgrow (heal 50%), ambush (100, priority, 80%), smother (75, sure poison, recoil).
 
 ### Side effects
 
@@ -79,11 +79,14 @@ Fights last three to four rounds, so every effect is sized for that: a few round
 | Debuff | **blind** | 2 rounds: the target's foe-moves miss 35% of the time (`BLIND_MISS`); never against a rooted foe |
 | Debuff | **mark** | 3 rounds: each of the next `MARK_HITS` (2) moves that hit the foe does `MARK_X` (1.6x) and goes through its shield, and a heavy one crits; the second hit spends the mark |
 | Debuff | **root** | 2 rounds: can't Swap, Flee or dodge, deals `ROOT_X` 0.65x, moves after the other normal moves |
+| Debuff | **sleep** | The target skips its turns for 1 to 3 rounds, the one it lands in first (a support move, so before the round's blows; `SLEEP_ROUNDS`, rolled on the fight's seed). One hit of 25% of its max HP wakes it (`WAKE_HIT`; a dot never does), and the waking blow still lands. A creature that wakes, by hit or by itself, is **alert** for two rounds (`ALERT_ROUNDS`) and shrugs off sleep, and each sleep it has had that fight lowers the longest roll of the next by a round, to one: a recasting caster keeps a foe down well under half the fight. Held by Gloom's hypnosis, Water's lullaby and Flora's drowse spores, signatures at 75-80% accuracy |
 | Debuff | **fear** | Routs a foe under 25% HP (40% if blind); a healthier foe stays but its attack drops a stage |
 | Buff | **shield** | 2 rounds: hits on the user do `amount` (0.5-0.85x); a Stone shield also returns a share of the damage. Stone and Frost shields raise the user's defence a stage, Fire and Sinew shields its attack. Each shield or heal already cast that fight is 0.75x the last (`WEARY`) |
 | Buff | **heal** | `amount` of max HP (0.22-0.4; `HEAL` 0.25 default), with the same wearing-down |
-| Stage | **attack, defence** | A rider on shield and fear moves: moves a creature's attack or defence by one step for the rest of the fight, -3 to +3 (`STAGE_CAP`), until it is swapped out. A step multiplies by 1.3, 1.55, 1.75 (`STAGE`); a drop divides by the same, so each step is worth less than the last. Fear lowers the foe's attack, a Stone or Frost shield raises the user's defence, a Fire or Sinew shield its attack |
+| Stage | **attack, defence** | A rider on shield and fear moves: moves a creature's attack or defence by one step, -3 to +3 (`STAGE_CAP`), until that creature is swapped out or leaves the field. A step multiplies by 1.3, 1.55, 1.75 (`STAGE`); a drop divides by the same, so each step is worth less than the last. Fear lowers the foe's attack, a Stone or Frost shield raises the user's defence, a Fire or Sinew shield its attack |
 | Status | **burn, poison, chill, sunder, soaked** | See Moves; poison stacks to three, each stack adding 50% to its tick (`STACKS`, `STACK_DOT`) |
+
+**Effects belong to the creature they are on, not to who cast them.** A stage, mark, sleep or status on a foe stays when the caster swaps out: it runs its own span (or its own cure, or the foe's own swap, for stages) and the swapped-in creature profits from it. That is the point of a debuffing creature: lay the effect, swap in a hitter or a buildup creature, and use the turns it buys. Statuses count rounds on the fight's clock, so one on a benched creature runs out while it waits; its stages do not come back with it.
 
 Moves fall in three groups: pure damage (no rider), damage with a side effect (an `inflict` rider, or a battle effect on a move with power such as mark, root and fear), and pure support (power 0).
 
@@ -101,6 +104,8 @@ Moves fall in three groups: pure damage (no rider), damage with a side effect (a
 | **Mark** then a hit on a shielded foe | The marked hit ignores the shield and its reflect |
 | **Fear** on a healthy foe | **Intimidate**: its attack drops a stage; repeated fear stacks to -3 |
 | **Shield** (Stone, Frost) or war cry (Fire, Sinew) | **Setup**: a stage that outlasts the shield, so an early turn pays back the whole 1v1 |
+| **Sleep** then a chip hit (under 25% of max HP) | The sleeper stays down: only a big blow wakes it, so the sleeper's side builds up (stages, shields) or hits softly while it sleeps |
+| **Sleep**, then swap | The caster is swapped for a hitter or a buildup creature while the sleep runs; the foe's turns are still skipped |
 | **Root** | **Pin**: no dodge (accuracy-gated moves land), no escape, a weakened rooted attacker acting last |
 | **Blind** then fear | **Dread**: fear's threshold rises from 25% to 40% HP |
 | Hit on a reflecting **shield** (Stone, bulwark) | **Reflect**: the attacker takes a share of the damage, never below 1 HP |
@@ -110,7 +115,7 @@ Moves fall in three groups: pure damage (no rider), damage with a side effect (a
 
 ### Strong and weak
 
-Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides, mean fight under 4 rounds, none stalled): a move's **worth** is its holders' win-rate points lost when it is struck from their kits. Against an all-attack kit of the same forms, the stock kits win 55% (was 37% before effects were rebalanced), picking a support move in 38% of move-rounds. Blind is capped at 35% and shield and root kept moderate on purpose: a stronger blind or shield lets the weaker side neutralise a 2x element edge or a tier lead, which `check-pocket-stats` holds to 80-99% and 60%.
+Measured by `scripts/sim-pocket-moves.mjs` (every same-tier pairing of all 150 forms, scorer on both sides, mean fight under 3 rounds, none stalled): a move's **worth** is its holders' win-rate points lost when it is struck from their kits. `scripts/sim-pocket-support.mjs` plays each stock kit against the same form with its power-0 moves struck: the stock kits win 52% and spend 16% of their move picks on a power-0 move, with every fight ending inside the cap (these are one-on-ones, where sleep can only buy a free round or two: hypnosis is worth +9 points to its holders, drowse spores and lullaby +5, and the swap play it exists for is only in the journey sim's policy). Blind is capped at 35% and shield and root kept moderate on purpose: a stronger blind or shield lets the weaker side neutralise a 2x element edge or a tier lead, which `check-pocket-stats` holds to 80-99% and 60%.
 
 | | Moves | Why |
 |---|---|---|
@@ -128,12 +133,12 @@ It knows what a watching player would know: its own moves and Stamina, every cre
 
 - **Damage** is the formula's expected value against that target, as a fraction of the target's remaining HP, capped at 1, plus a bonus for spending it outright. It's weighted by the target's **threat**: the most damage that target could do to this creature's side next round.
 - **Stamina** spent costs value in proportion to how little would be left.
-- **Effects** each have a scoring rule: blind is worth the threat it removes over the rounds it covers (two if the creature acts before every foe), plus dread against a foe fear could rout; heal and shield the damage they'd absorb against the worst threat; mark and root the leverage they give the creature's own hits (a mark counts both of its hits); a stage rider the hits it cuts or adds over the next three rounds, nothing at the cap; shield and heal wear off with each cast; a Water move against a burn is charged the burn it douses and a Wind hit on one is credited the fan.
+- **Effects** each have a scoring rule: blind is worth the threat it removes over the rounds it covers (two if the creature acts before every foe), plus dread against a foe fear could rout; heal and shield the damage they'd absorb against the worst threat; mark and root the leverage they give the creature's own hits (a mark counts both of its hits); a stage rider the hits it cuts or adds over the next three rounds, nothing at the cap; sleep the foe turns it skips (its threat counts as nil while it sleeps), less than it would be worth if the creature's own big hit would wake it at once, which is charged to a waking blow as the free rounds it throws away, and buildup against a sleeper is valued at the threat the sleeper returns with, more the longer it stays down; shield and heal wear off with each cast; a Water move against a burn is charged the burn it douses and a Wind hit on one is credited the fan.
 - **Hold** scores what its Stamina buys back. **Flee** scores by HP and temperament, and only once the creature is losing.
 - **Trust:** a wild creature's Respect for the player it trusts most ([respect.md](respect.md)), as a share of 100, is taken off its Flee score and added to its Hold score (`TRUST_STAYS`, `TRUST_HOLDS`). A foe you have treated well stands its ground and watches instead of bolting, which is what lets a noble player wear a cautious creature down and tame it; one met at its starting 20 still runs from the first hard hit.
 - Picks within 10% of the best are drawn on the seeded roll, so it isn't predictable, but always plays well.
 
-The same scorer can play your side, which is how fights get simulated for tuning (below).
+The same scorer can play your side, which is how fights get simulated for tuning (below). The wild side never swaps; the sim's player policy (`src/pocket/sim/policy.js`) swaps a bench creature that hits 30% harder in for one with no stages to lose while every foe sleeps two more rounds.
 
 ## Tuning against the AI
 

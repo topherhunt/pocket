@@ -8,6 +8,7 @@ import { onRock, rayRock } from './chalk.js'
 import { reliefAt } from './graph.js'
 import { mouthFlare, FLARE_M } from './field.js'
 import { waterBodies } from './walk.js'
+import { GROVE, groveFrame, groveDoor, hermitSpots, hutFootprint, hutRows } from './grove.js'
 
 // A stalagmite this tall is a trunk to her.
 export const MITE_BLOCKS = 1.0
@@ -36,7 +37,7 @@ function surface(field, x, z, y, dir, reach) {
 export function placeProps(graph, field, seed) {
   const rand = mulberry32(seed ^ 0x9f05)
   const rr = (a, b) => a + (b - a) * rand()
-  const out = { mites: [], tites: [], mush: [], boulders: [], ferns: [], grass: [], torches: [], ruins: [], chalk: [], veins: [], obstacles: [], lights: [], pebbles: [] }
+  const out = { mites: [], tites: [], mush: [], boulders: [], ferns: [], grass: [], torches: [], ruins: [], hutDoors: [], hermits: [], chalk: [], veins: [], obstacles: [], lights: [], pebbles: [] }
   const lines = graph.nodes.map(() => [])
   for (const e of graph.edges) { lines[e.a].push(e.pts); lines[e.b].push(e.pts) }
   const clear = (n, x, z, pad) => lines[n.i].every((pts) => pts.every((p, k) => k + 1 >= pts.length || segDist(x, z, p, pts[k + 1]) > CLEAR + pad))
@@ -134,9 +135,76 @@ export function placeProps(graph, field, seed) {
     }
   }
 
+  // A hermit's grove (grove.js): the hut as ruins rows with its door and a torch beside it, and the chamber grown over with glowing caps, ferns and grass round the pool. The way from the spur to the door and the door's front stay clear.
+  const groveDressing = (n) => {
+    const { at } = groveFrame(n), { hx, hz } = GROVE.hut
+    const floorAt = (x, z) => {
+      const col = columnAt(field, x, z, n.y + 1.2)
+      if (col === null) throw new Error(`caves/props: grove ${n.i} has rock under its hut at ${x.toFixed(1)}, ${z.toFixed(1)}`)
+      return col.floor
+    }
+    const y0 = Math.min(...hutFootprint(n).map(([x, z]) => floorAt(x, z)))
+    const hut = hutRows(n, y0, floorAt)
+    out.ruins.push(...hut.rows)
+    for (const p of hut.posts) block(p.x, p.z, 0.15, y0 - 1, y0 + GROVE.hut.wall)
+    const { face } = groveDoor(n)
+    out.hermits.push({ node: n.i, spots: hermitSpots(n, (x, z) => floorAt(x, z)) })
+    out.hutDoors.push({ node: n.i, x: face.x, y: floorAt(face.x, face.z), z: face.z, dx: n.dx, dz: n.dz })
+    // The torch leans out of the front wall beside the door, its foot set in the stone.
+    const [tx, tz] = at(hx, GROVE.hut.door / 2 + 0.5), ty = y0 + 1.6
+    const ax = n.dx * Math.sin(TORCH_LEAN), ay = Math.cos(TORCH_LEAN), az = n.dz * Math.sin(TORCH_LEAN)
+    out.torches.push({ x: tx - ax * TORCH_SINK, y: ty - ay * TORCH_SINK, z: tz - az * TORCH_SINK, nx: n.dx, nz: n.dz, out: TORCH_SINK })
+    out.lights.push({ x: tx + n.dx * 0.4, y: ty + 0.45, z: tz + n.dz * 0.4, ...TORCHLIGHT })
+    const glow = regionGlow[n.region]
+    // Local plan spot of a point, and whether it is on the hut, the doorstep's way or the spur's line.
+    const free = (x, z, pad) => {
+      const u = (x - n.x) * n.dx + (z - n.z) * n.dz, v = -(x - n.x) * n.dz + (z - n.z) * n.dx
+      if (Math.abs(u) < hx + 0.6 + pad && Math.abs(v) < hz + 0.6 + pad) return false
+      if (u > 0 && Math.abs(v) < 1.6 + pad) return false
+      return clear(n, x, z, pad)
+    }
+    const scatter = (count, rho0, rho1, each) => {
+      for (let k = 0; k < count; k++) {
+        const a = rand() * Math.PI * 2, rho = Math.sqrt(rr(rho0 * rho0, rho1 * rho1))
+        const [x, z] = at(Math.cos(a) * rho * n.rx, Math.sin(a) * rho * n.rz)
+        const p = stand(n, x, z)
+        if (p !== null && !drowned(p.x, p.y, p.z)) each(p)
+      }
+    }
+    scatter(34, 0.2, 0.95, (p) => {
+      if (!free(p.x, p.z, 0)) return
+      const h = rr(0.12, 0.55), lit = rand() < 0.7
+      out.mush.push({ x: p.x, y: p.y, z: p.z, h, lean: rr(-0.15, 0.15), yaw: rand() * 6.28, glow: lit ? glow : null, seed: rand(), region: n.region, up: UP })
+      if (lit) out.lights.push({ x: p.x, y: p.y + h, z: p.z, color: glow, reach: 3 + 5 * h, power: 0.22 })
+    })
+    scatter(7, 0.55, 0.9, (p) => {
+      const h = rr(1.4, 3.2)
+      if (!free(p.x, p.z, h * 0.6)) return
+      out.mush.push({ x: p.x, y: p.y, z: p.z, h, lean: rr(-0.1, 0.1), yaw: rand() * 6.28, glow, seed: rand(), region: n.region, up: UP })
+      block(p.x, p.z, Math.max(0.12, h * 0.07), p.y, p.y + h)
+      out.lights.push({ x: p.x, y: p.y + h, z: p.z, color: glow, reach: 9 + 1.5 * h, power: 0.5 })
+    })
+    const fern = (p, s) => out.ferns.push({ x: p.x, y: p.y - 0.02, z: p.z, yaw: rand() * 6.28, s })
+    scatter(34, 0.15, 0.95, (p) => { if (free(p.x, p.z, 0)) fern(p, rr(0.6, 1.15)) })
+    scatter(40, 0.1, 0.97, (p) => { if (free(p.x, p.z, 0)) out.grass.push({ x: p.x, y: p.y - 0.02, z: p.z, yaw: rand() * 6.28, s: rr(0.6, 1.15) }) })
+    // The pool's rim: ferns and grass crowding the shore.
+    for (let k = 0; k < 26; k++) {
+      const a = rand() * Math.PI * 2, d = n.bowl.r + rr(0.1, 1.6)
+      const p = stand(n, n.bowl.x + Math.cos(a) * d, n.bowl.z + Math.sin(a) * d)
+      if (p === null || drowned(p.x, p.y, p.z) || !free(p.x, p.z, 0)) continue
+      if (k % 3 === 0) fern(p, rr(0.7, 1.2)); else out.grass.push({ x: p.x, y: p.y - 0.02, z: p.z, yaw: rand() * 6.28, s: rr(0.6, 1.15) })
+    }
+    scatter(6, 0.3, 0.9, (p) => { if (free(p.x, p.z, 0.4)) { const r = rr(0.15, 0.5); stone(p.x, p.y - 0.3 * r, p.z, r); if (r > 0.5) block(p.x, p.z, r * 0.9, p.y, p.y + r) } })
+    const mid = columnAt(field, n.x, n.z, n.y + 1.2)
+    out.lights.push({ x: n.x, y: mid.floor + 2.8, z: n.z, color: glow, reach: 18, power: 0.45 })
+    strew(n.x, y0, n.z)
+  }
+
   for (const n of graph.nodes) {
     if (n.kind === 'mouth') {
-      if (n.cellar) {
+      if (n.grove === true) {
+        groveDressing(n)
+      } else if (n.cellar) {
         cellarTorches(n)
         // The door is a wall: a row of posts just behind its face, the passage's rock running on past it, so she stops short of the face by about her radius.
         const { end } = mouthFlare(n)

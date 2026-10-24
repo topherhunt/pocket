@@ -1,6 +1,6 @@
 // The trainer's diary on the table in the abandoned hut by the opening cove (design/pocket/quests/opening.md): a few pages of in-world advice and the story of whoever left. Plain content; places.js dispatches `openDiary` and `chooseDiary`. Pure; PocketHost applies the replies.
 
-const reply = (text, options = []) => ({ text, options, events: [], trust: [], take: [], flags: [], night: false })
+const reply = (text, options = []) => ({ text, options, events: [], trust: [], take: [], flags: [], night: false, deposit: null })
 
 /** The pages in reading order: `id`, the `label` of its option and its `text`. */
 export const PAGES = [

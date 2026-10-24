@@ -1,7 +1,7 @@
 // Draw-call audit: boots ?world=island in headless Chrome, visits representative spots (towns, each biome's wild core, corruption zones, labyrinth cores, settlements, caves, interiors, the leafkin glade) and counts main-pass GL draws per frame, the worst of four headings (one eye on desktop; shadow-pass and offscreen-target draws are listed but not counted against the limit). Lists the top contributors per spot by object path.
 // Slow (boot ~1-2 min on SwiftShader, ~10 s a spot), so it is NOT in check-pocket; run it by hand:
 //   node scripts/check-draw-budget.mjs [--limit 25] [--only name,name] [--port 9421] [--vite 5421]
-// Run with NODE_TLS_REJECT_UNAUTHORIZED=0 (the dev server's certificate is self-signed). Needs a dev server (npx vite --port 5421) serving the repo's vite.config.js so /world-v3/plan.json exists. Exits non-zero when a spot is over the limit.
+// Run with NODE_TLS_REJECT_UNAUTHORIZED=0 (the dev server's certificate is self-signed). Needs a dev server (npx vite --port 5421) serving the repo's vite.config.js so /world-v3/plan.json exists. Exits non-zero when a spot is over the limit or a baked puppet is live more than 200 m from the camera.
 import { launchChrome } from '../tmp/headless-chrome.mjs'
 import { Page, sleep } from './lib/cdp.mjs'
 import { loadIslandField } from './lib/island-field.mjs'
@@ -54,6 +54,8 @@ if (!scaffoldSite) throw new Error('check-draw-budget: the plan holds no scaffol
 add('labyrinth-scaffold', 'ground', Math.round(scaffoldSite.cx), Math.round(scaffoldSite.cz))
 add('corruption', 'corruption', 0, 0)
 add('cave-0', 'cave', 0, 0, { k: 0 })
+// A cave hermit's grove: in by its system's first mouth, then to the hut door's front.
+add('cave-grove', 'cave', 0, 0, { grove: true })
 const t0 = plan.towns.findIndex((q) => q.biome === 'forest')
 for (const kind of ['inn', 'cottage', 'longhouse']) {
   const i = plan.towns[t0].buildings.findIndex((b) => b.kind === kind)
@@ -64,6 +66,10 @@ for (const [people, door] of [['windsworn', 'roost'], ['mirefolk', 'longhouse'],
   const s = plan.settlements.find((q) => q.people === people)
   if (s) add(`dwelling-${door}`, 'dwelling', Math.round(s.x), Math.round(s.z), { door })
 }
+// The Vault from its stair, and its hall; a Guardian at its zone's heart, drawn as a scaled red-tinted wild creature.
+add('vault-exterior', 'vault', 0, 0)
+add('vault-hall', 'dwelling', 0, 0, { door: 'vault', vault: true })
+add('guardian', 'guardian', 0, 0)
 add('leafkin-glade', 'leafkin', 0, 0)
 add('trainer-pack', 'trainer', 0, 0)
 const run = spots.filter((s) => ONLY === null || ONLY.includes(s.name))
@@ -74,6 +80,25 @@ const HOOK = `(() => {
   for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) { const o = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { c.n++; return o.apply(this, a) } }
   const g = WebGL2RenderingContext.prototype.getExtension
   WebGL2RenderingContext.prototype.getExtension = function (n) { const e = g.call(this, n); if (e && n === 'WEBGL_multi_draw' && !e.__w) { for (const k of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL', 'multiDrawElementsInstancedWEBGL', 'multiDrawArraysInstancedWEBGL']) { const o = e[k]; e[k] = function (...a) { c.n++; return o.apply(this, a) } } e.__w = 1 } return e }
+  // Every BakedPuppet registry set, found by its members, so a puppet that outlives its range can be listed.
+  const sets = new Set(); window.__bakedSets = sets
+  const add = Set.prototype.add
+  Set.prototype.add = function (v) { if (v && v.baked === true && v.vat && v.group) sets.add(this); return add.call(this, v) }
+})()`
+
+// Live baked puppets farther than LINGER_M from the camera: a puppet the owning layer never released, drawn from kilometres away.
+const LINGER_M = 200
+const LINGER = `(() => {
+  const cam = document.querySelector('a-scene').camera, ep = cam.getWorldPosition(new cam.position.constructor()), far = {}
+  for (const set of window.__bakedSets) for (const p of set) {
+    if (p.done) continue
+    const e = p.group.matrixWorld.elements, d = Math.hypot(e[12] - ep.x, e[13] - ep.y, e[14] - ep.z)
+    if (d <= ${LINGER_M}) continue
+    const names = []; for (let o = p.group; o; o = o.parent) if (o.name) names.push(o.name)
+    const k = names.slice(0, 2).reverse().join('/') + ' to=' + p.to
+    far[k] = (far[k] || 0) + 1
+  }
+  return JSON.stringify(far)
 })()`
 
 const SAMPLE = `new Promise((res) => {
@@ -120,7 +145,7 @@ try {
   await page.send('Page.navigate', { url: `https://127.0.0.1:${VITE}/?world=island` })
   const boot = Date.now()
   for (;;) {
-    if (Date.now() - boot > 400000) throw new Error(`boot timeout: ${JSON.stringify(page.errors())}`)
+    if (Date.now() - boot > 400000) throw new Error(`boot timeout: ${JSON.stringify(page.errors()).slice(0, 3000)}`)
     try { if (await page.evaluate(`!!document.getElementById('boot')?.classList.contains('gone') && !!window.v2wildCreatures`)) break } catch {}
     await sleep(1000)
   }
@@ -139,8 +164,13 @@ try {
   const tp = (x, z) => page.evaluate(`v2player.setFlying(true); v2player.rig.position.set(${x}, v2walk.heightAt(${x}, ${z}) + 2, ${z}); 0`)
   for (const s of run) {
     let x = s.x, z = s.z, name = s.name
+    if (s.kind === 'vault' || s.vault) {
+      const v = JSON.parse(await page.evaluate(`(() => { const o = v2settlements.sites.find((q) => q.id === 'vault'); if (!o) throw new Error('no vault site'); return JSON.stringify({ x: o.x, z: o.z }) })()`))
+      x = Math.round(v.x); z = Math.round(v.z)
+    }
+    if (s.kind === 'guardian') { x = Math.round(zones.at(-1).x + 8); z = Math.round(zones.at(-1).z); name = `guardian-${zones.at(-1).id}` }
     if (s.kind === 'corruption') { x = Math.round(zones[0].x); z = Math.round(zones[0].z); name = `corruption-${zones[0].id}` }
-    if (s.kind === 'ground' || s.kind === 'corruption') { await tp(x, z); await settle(9000) }
+    if (s.kind === 'ground' || s.kind === 'corruption' || s.kind === 'vault' || s.kind === 'guardian') { await tp(x, z); await settle(9000) }
     if (s.kind === 'trainer') {
       // The trainer with the biggest party, 5 m beside it; its schedule walks it on, so the second hop lands where it has got to.
       const at = async () => JSON.parse(await page.evaluate(`(() => { const T = v2trainers; if (!T) throw new Error('no v2trainers'); const t = T.roster.reduce((a, b) => (b.party.length > a.party.length ? b : a)); const p = T.at(t); return JSON.stringify({ id: t.id, x: p.x, z: p.z, party: t.party.length }) })()`))
@@ -150,15 +180,22 @@ try {
       await tp(tr.x + 5, tr.z); await settle(4000)
       name = `trainer-pack(${tr.party})`
     }
-    if (s.kind === 'cave') { await page.evaluate(`v2cave(${s.k}); 0`); await settle(9000) }
+    if (s.kind === 'cave') {
+      const k = s.grove ? await page.evaluate(`v2caves().sites.systems[v2caves().sites.hermits[0].system].mouths[0]`) : s.k
+      await page.evaluate(`v2cave(${k}); 0`)
+      await settle(9000)
+      if (s.grove) { await page.evaluate(`(() => { const d = v2caves().build.plan.doors.at(-1); v2player.teleportTo(d.x, d.z, d.y - 2000); v2player.rig.rotateY(Math.atan2(-d.dx, -d.dz) - v2player.headYaw()); 0 })()`); await settle(4000) }
+    }
     if (s.kind === 'house') { await page.evaluate(`v2house(${s.t}, ${s.i}); 0`); await settle(9000) }
     if (s.kind === 'dwelling') { await tp(x, z); for (let i = 0; i < 60 && !(await page.evaluate(`v2settlements.doors.some((d) => d.kind === '${s.door}')`)); i++) await sleep(1000); await settle(4000); await page.evaluate(`v2dwelling(v2settlements.doors.find((d) => d.kind === '${s.door}').id); 0`); await settle(9000) }
     if (s.kind === 'leafkin') { await page.evaluate(`v2enter(); 0`); await settle(12000) }
     const m = await measure()
     const top = Object.entries(m.tally).filter(([k, v]) => v > 0 && !k.startsWith('OFFSCREEN ')).sort((a, b) => b[1] - a[1]).slice(0, 40)
-    rows.push({ name, n: m.n, all: m.all, tris: m.tris, top })
+    const lingering = JSON.parse(await page.evaluate(LINGER))
+    rows.push({ name, n: m.n, all: m.all, tris: m.tris, top, lingering })
     console.log(`${m.n <= LIMIT ? 'ok  ' : 'OVER'} ${name.padEnd(28)} ${String(m.n).padStart(3)} main (${m.all} all) ${m.tris} tris  heading ${m.heading}`)
     console.log(`       ${top.map(([k, v]) => `${k}=${v}`).join('\n       ')}`)
+    if (Object.keys(lingering).length) console.log(`LINGER ${name}: ${JSON.stringify(lingering)}`)
     if (s.kind === 'cave') await page.evaluate(`v2cave(null); 0`).catch(() => {})
     if (s.kind === 'house') await page.evaluate(`v2house(null); 0`).catch(() => {})
     if (s.kind === 'dwelling') await page.evaluate(`v2dwelling(null); 0`).catch(() => {})
@@ -169,5 +206,8 @@ try {
   if (errs.length) console.log('page errors:', JSON.stringify(errs).slice(0, 600))
 } finally { chrome.kill() }
 const over = rows.filter((r) => r.n > LIMIT)
+const lingered = rows.filter((r) => Object.keys(r.lingering).length)
 console.log(`${rows.length - over.length}/${rows.length} spots within ${LIMIT} draws`)
-if (over.length) { console.log(`FAIL ${over.length} spots over ${LIMIT}: ${over.map((r) => `${r.name}=${r.n}`).join(', ')}`); process.exit(1) }
+if (lingered.length) console.log(`FAIL ${lingered.length} spots keep baked puppets past ${LINGER_M} m: ${lingered.map((r) => `${r.name}=${JSON.stringify(r.lingering)}`).join(', ')}`)
+if (over.length) console.log(`FAIL ${over.length} spots over ${LIMIT}: ${over.map((r) => `${r.name}=${r.n}`).join(', ')}`)
+if (over.length || lingered.length) process.exit(1)

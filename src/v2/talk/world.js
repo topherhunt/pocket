@@ -1,6 +1,6 @@
 // What there is to talk about (_notes/conversation-and-quests.md): the towns, their buildings and their people as named things with places, built from layers/towns.js `planTowns` and the seed. Every answer an NPC gives is a claim about one of these, so it can be checked by walking there. Three-free.
 
-import { castMinds, townName } from './mind.js'
+import { castMinds } from './mind.js'
 
 // North is -z (sim/horizon.js), east +x.
 const COMPASS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest']
@@ -24,7 +24,10 @@ export class TalkWorld {
   /** `towns` as planTowns returns them, in order. */
   constructor(seed, towns) {
     this.seed = seed
-    this.towns = towns.map((town, index) => ({ town, index, name: townName(seed, index), minds: castMinds(seed, town, index) }))
+    this.towns = towns.map((town, index) => {
+      if (typeof town.name !== 'string') throw new Error(`TalkWorld: town ${index} has no name (layers/names.js nameTowns)`)
+      return { town, index, name: town.name, minds: castMinds(seed, town, index) }
+    })
     this.people = new Map()
     for (const t of this.towns) for (const m of t.minds) this.people.set(m.id, m)
   }

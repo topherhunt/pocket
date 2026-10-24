@@ -31,7 +31,7 @@ const STORY = {
 const STAND = { hostile: 'They glare at you.', cold: 'They keep well away.', wary: 'They watch you, not unkindly.', warm: 'They greet you as someone known.', trusted: 'They greet you as kin.' }
 const HEARD = { none: 'You understand none of it.', basic: 'You follow a few simple words.', advanced: 'You follow most of it.', fluent: 'You follow every word.' }
 
-const reply = (text, options = []) => ({ text, options, events: [], trust: [], take: [], flags: [], night: false })
+const reply = (text, options = []) => ({ text, options, events: [], trust: [], take: [], flags: [], night: false, deposit: null })
 const rank = (tier) => (tier === null ? -1 : TIERS.indexOf(tier))
 const isWarm = (st, p) => ['warm', 'trusted'].includes(band(st.standing[p]).name)
 const gifts = (st, p) => [...st.flags].filter((f) => f.startsWith(`gift:${p}:`)).length
@@ -57,7 +57,6 @@ function peopleOptions(spk, st) {
     } else if (!f.pieces.includes(p)) opts.push({ id: 'story', label: 'Hear the old story' })
   }
   if (p === 'rememberers') {
-    if ('door.open' in done && !f.keystone) opts.push({ id: 'keystone', label: 'Go below to the keystone' })
     if (f.keystone && f.pieces.includes(p) && f.bound === null) for (const b of f.apexes) opts.push({ id: `mend:${b}`, label: `Bind the ${b} apex` })
   }
   return opts
@@ -118,10 +117,6 @@ function choosePeople(spk, st, id) {
       said(rank(tier) >= rank(PIECE_TIER[p]) ? `You hear ${STORY[p]}, and you understand it.` : `They tell it, but you understand too little to keep it. Come back knowing more of their words.`)
       break
     }
-    case 'keystone':
-      r.events.push({ type: 'keystone-found' })
-      said('They lead you down the shaft to a chamber of black stone. In its middle, humming, lies the keystone.')
-      break
     case 'mend':
       r.events.push({ type: 'mended', apex: arg })
       said(`You set the keystone against the ${arg} apex's seal. The strain stills, and the cities below are quiet.`)
@@ -136,6 +131,39 @@ function choosePeople(spk, st, id) {
       throw new Error(`places: ${spk.id} has no option ${id}`)
   }
   r.options = []
+  return r
+}
+
+/** The Vault's seed well, outside its door: names the zones left, takes the seeds she carries (`st.carried`, zone ids; `st.healed` how many zones are healed of `st.zones`). */
+function openVault(st) {
+  const { done } = st.main, left = st.zones - st.healed
+  const door = 'door.open' in done ? 'The Vault\'s door stands open.' : 'The Vault\'s door is shut, its seam humming faintly.'
+  const state = left === 0 ? 'The well is still; the dark has gone from every zone.' : `The well still hungers: ${left} of ${st.zones} dark places remain.`
+  const r = reply(`A black basin brims with pale light in front of the door. ${door} ${state}`)
+  for (const z of st.carried) r.options.push({ id: `deposit:${z}`, label: `Pour in the ${z} seed` })
+  return r
+}
+
+function chooseVault(st, id) {
+  const [kind, arg] = id.split(':')
+  if (kind !== 'deposit' || !st.carried.includes(arg)) throw new Error(`places: the Vault well has no option ${id}`)
+  const r = reply('The seed sinks into the well and the light climbs. Far off, the dark lets go of the ground.')
+  r.deposit = arg
+  return r
+}
+
+/** The hall's ledge, where the keystone lies: touching it is finding it. */
+function openKeystone(st) {
+  const { done, facts: f } = st.main
+  if (!('door.open' in done)) return reply('The hall is dark and the ledge bare.')
+  if (!f.keystone) return reply('On a ledge of black stone lies the keystone, humming, as the Rememberers said.', [{ id: 'touch', label: 'Take the keystone' }])
+  return reply('The ledge is empty. The keystone is in your keeping.')
+}
+
+function chooseKeystone(st, id) {
+  if (id !== 'touch') throw new Error(`places: the keystone has no option ${id}`)
+  const r = reply('It is warm, and heavier than it looks. Something far below the floor goes quiet as you lift it.')
+  r.events.push({ type: 'keystone-found' })
   return r
 }
 
@@ -211,6 +239,8 @@ export function open(spk, st) {
   if (spk.kind === 'survivor') return openSurvivor(st)
   if (spk.kind === 'diary') return openDiary()
   if (spk.kind === 'recluse') return openRecluse(spk)
+  if (spk.kind === 'vault') return openVault(st)
+  if (spk.kind === 'keystone') return openKeystone(st)
   return spk.kind === 'hermit' ? openHermit(st) : openPeople(spk, st)
 }
 
@@ -219,5 +249,7 @@ export function choose(spk, st, id) {
   if (spk.kind === 'survivor') return chooseSurvivor(st, id)
   if (spk.kind === 'diary') return chooseDiary(id)
   if (spk.kind === 'recluse') throw new Error(`places: a recluse has no option ${id}`)
+  if (spk.kind === 'vault') return chooseVault(st, id)
+  if (spk.kind === 'keystone') return chooseKeystone(st, id)
   return spk.kind === 'hermit' ? chooseHermit(st, id) : choosePeople(spk, st, id)
 }

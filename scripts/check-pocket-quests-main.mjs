@@ -139,6 +139,26 @@ const untamed = play(createMain(), { type: 'apex-tamed', biome: 'forest' }).m
 check(throws(() => record(untamed, { type: 'mended', apex: 'snow', minute: 800 })), 'mending with an apex never tamed throws')
 check(!done(world, 'mend') && !done(world, 'end'), 'the mend waits for the Rememberers\' piece')
 
+// The corruption line: zone, Guardian, seed, Vault, well.
+{
+  let c = play(m, { type: 'village-reached' }).m
+  c = play(c, { type: 'seed-taken', zone: 'snow1' }, { type: 'zone-healed', zone: 'snow1', left: 3 }).m
+  check(!done(c, 'seed') && !done(c, 'heal.first') && c.facts.seeds.includes('snow1'), 'a seed or a healing that comes before its earlier beats is kept but counts for nothing yet')
+  c = play(c, { type: 'zone-entered' }, { type: 'guardian-defeated', zone: 'snow1' }).m
+  check(done(c, 'corruption.entered') && done(c, 'guardian') && done(c, 'seed') && !done(c, 'heal.first'), 'entering a zone and beating a Guardian open the seed beat, which the kept seed completes, but the well waits for the Vault')
+  c = play(c, { type: 'vault-reached' }).m
+  check(done(c, 'vault.reached') && done(c, 'heal.first') && !done(c, 'clean') && c.facts.left === 3, 'reaching the Vault completes the kept first healing, and clean waits for the last zone')
+  c = play(c, { type: 'zone-healed', zone: 'snow2', left: 0 }).m
+  check(done(c, 'clean') && c.facts.healed.join() === 'snow1,snow2', 'the last zone healed completes clean')
+  check(goals(play(m, { type: 'village-reached' }).m).some((g) => g.beat === 'corruption.entered') && goals(play(m, { type: 'village-reached' }).m).some((g) => g.beat === 'vault.reached'), 'from the first village the goals mention the black ground and the Vault legend')
+  check(throws(() => record(m, { type: 'zone-healed', zone: 'snow1', left: -1, minute: 5 })) && throws(() => record(m, { type: 'guardian-defeated', minute: 5 })), 'a healing with no count or a Guardian with no zone throws')
+  const old = JSON.parse(save(m))
+  old.version = 1
+  for (const k of ['zoneEntered', 'guardians', 'seeds', 'vaultReached', 'healed', 'left']) delete old.facts[k]
+  const migrated = load(JSON.stringify(old))
+  check(JSON.stringify(migrated) === JSON.stringify(m), 'a version 1 save loads migrated to the current shape')
+}
+
 // Unknown or malformed events throw, never pass silently.
 check(throws(() => record(m, { type: 'dance', minute: 900 })), 'an unknown event throws')
 check(throws(() => record(m, { type: 'woke' })), 'an event with no whole minute throws')
@@ -165,6 +185,7 @@ const full = (() => {
   x = walk(x, 'bonewardens', 'basic')
   x = play(x, { type: 'piece', people: 'bonewardens', tier: 'basic' }, { type: 'testimony' }).m
   for (const b of BIOMES) x = play(x, { type: 'apex-tamed', biome: b }).m
+  x = play(x, { type: 'zone-entered' }, { type: 'guardian-defeated', zone: 'forest0' }, { type: 'seed-taken', zone: 'forest0' }, { type: 'vault-reached' }, { type: 'zone-healed', zone: 'forest0', left: 0 }).m
   x = play(x, { type: 'door-opened' }).m
   const half = load(save(x))
   x = walk(half, 'rememberers', 'fluent')

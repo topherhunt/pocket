@@ -21,7 +21,7 @@ import { CARROTS, CRACK, DEAD_ENDS_MAX, POST_FACE, POST_GIRTH, POST_HEIGHT, POST
 import { Palisades } from '../src/v2/render/palisades.js'
 import { WalkSurface } from '../src/v2/walk.js'
 import { LOCOMOTION, Player } from '../src/player.js'
-import { Climb } from '../src/v2/climb.js'
+import { CLIMB, Climb } from '../src/v2/climb.js'
 import { PLANK, PLANK_NODE, SCAFFOLD, frameOf, graphOf, inHatch, levelY, nodeOf, reachFrom } from '../src/v2/layers/scaffold.js'
 import { scaffoldLadders, scaffoldRope } from '../src/v2/render/scaffold-parts.js'
 import { SEED, WORLD_HALF } from '../src/v2/config.js'
@@ -271,6 +271,33 @@ for (let si = 0; si < sites.length; si += EVERY) {
   check(shut === 0, `${label}: and with the gate plugged, none`, `${shut} reached`)
 }
 
+// A headset hand's trigger held on a rung at (hx, hz), drawn `sign` (1 up, -1 down) 2 cm a frame, with the step off the top settled after, until `done()`; the worst fall and the longest stride of a frame.
+const ride = (climb, player, rig, hx, hz, sign, done) => {
+  const DT = 1 / 60, hand = new THREE.Vector3(hx, 0, hz), idle = () => ({ move: 0, strafe: 0, lift: 0, turn: 0, unstick: false, instant: true })
+  const y0 = rig.position.y
+  let fell = 0, stride = 0, i = 0
+  for (; i < 3000 && !done(); i++) {
+    hand.y = rig.position.y + 1 - sign * 0.02 * i
+    climb.grip('right', true, i === 0, true, hand)
+    const input = idle(), x = rig.position.x, z = rig.position.z
+    climb.settle(DT, input)
+    player.update(DT, input)
+    rig.updateMatrixWorld(true)
+    fell = Math.max(fell, player.fell)
+    stride = Math.max(stride, Math.hypot(rig.position.x - x, rig.position.z - z))
+  }
+  climb.grip('right', false, false, true, hand)
+  return { fell, stride, frames: i, y0 }
+}
+// Mounts ladder `l` from its deck with a gaze from the head toward its top lip; the head's forward as a cosine against facing the ladder.
+const mountFromDeck = (climb, player, rig, camera, l, away = false) => {
+  const eye = camera.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(l.x - eye.x, l.top - eye.y, l.z - eye.z).normalize()
+  if (away) dir.negate()
+  const mounted = climb.mountTop(eye, dir)
+  const fwd = camera.getWorldDirection(new THREE.Vector3())
+  return { mounted, facing: -(fwd.x * l.ux + fwd.z * l.uz) / Math.hypot(fwd.x, fwd.z) }
+}
+
 console.log('\nthe climber on the towers')
 {
   const DT = 1 / 60
@@ -287,6 +314,7 @@ console.log('\nthe climber on the towers')
     let fell = 0
     for (let t = 0; t < secs && !until(); t += DT) {
       const input = { ...still(), move }
+      climb.settle(DT, input)
       climb.desk(DT, input, fx, fz)
       player.update(DT, input)
       rig.updateMatrixWorld(true)
@@ -322,12 +350,34 @@ console.log('\nthe climber on the towers')
     for (let t2 = 0; t2 < 1; t2 += DT) player.update(DT, still())
     if (Math.abs(rig.position.y - y0 - 0.8) < 0.02 && player.held) pulls++
   }
+  // The trigger and the deck, per tower: aimed away it mounts nothing; aimed at the ladder it puts her 1 m down at the foot line facing it; the trigger draws her down to the ground unhurt, then up onto the deck by a stride-limited step off.
+  let aimedOff = 0, mounts = 0, trigDown = 0, trigUp = 0, steps = 0
+  for (const t of m.towers) {
+    const deck = field.heightAt(t.x, t.z) + TOWER.deck
+    const fx = t.x + t.ux * TOWER.foot, fz = t.z + t.uz * TOWER.foot, ground = field.heightAt(fx, fz)
+    const l = { x: fx, z: fz, ux: t.ux, uz: t.uz, top: deck }
+    const hx = t.x + t.ux * TOWER.ladderOut, hz = t.z + t.uz * TOWER.ladderOut
+    player.teleportTo(t.x, t.z, deck)
+    rig.rotation.set(0, 2, 0)
+    if (!mountFromDeck(climb, player, rig, camera, l, true).mounted && !player.held) aimedOff++
+    const mt = mountFromDeck(climb, player, rig, camera, l)
+    if (mt.mounted && player.held && Math.abs(player.standY - (deck - 1)) < 1e-6 && Math.hypot(rig.position.x - fx, rig.position.z - fz) < 1e-6 && mt.facing > 0.999) mounts++
+    const down = ride(climb, player, rig, hx, hz, -1, () => !player.held)
+    if (down.fell === 0 && Math.abs(player.standY - ground) < 0.1 && Math.hypot(rig.position.x - fx, rig.position.z - fz) < 1e-6) trigDown++
+    const up = ride(climb, player, rig, hx, hz, 1, () => !player.held && Math.abs(player.standY - deck) < 0.05)
+    if (up.fell === 0 && Math.abs(player.standY - deck) < 0.05 && Math.hypot(rig.position.x - t.x, rig.position.z - t.z) < 1e-6) trigUp++
+    if (up.stride < (2 * TOWER.foot) / (CLIMB.step * 60)) steps++
+  }
   const n = m.towers.length
   const across = { x: 0, z: 0 }, [wx, wz] = m.lines[0].xz, wy = field.heightAt(wx, wz) + POST_HEIGHT
   check(palisades.onWallTop(wx, wz, wy, across) && Math.abs(Math.hypot(across.x, across.z) - 1) < 1e-6 && !palisades.onWallTop(wx, wz, wy - 1, across) && !palisades.onWallTop(wx + 1, wz, wy, across),
     'feet at a wall\'s top are on its points, with the unit across it; a metre lower or a metre off, not')
   check(ups === n, 'every tower: walked up its ladder onto its deck, unhurt', `${ups}/${n}`)
   check(downs === n, 'and walked off its deck down the ladder to its foot, unhurt', `${downs}/${n}`)
+  check(aimedOff === n, 'a gaze aimed away from a ladder\'s top mounts nothing, from the deck', `${aimedOff}/${n}`)
+  check(mounts === n, 'from the deck, a gaze at the ladder\'s top puts her 1 m down at its foot line, held and facing it', `${mounts}/${n}`)
+  check(trigDown === n, 'the trigger held on a rung draws her down from the mount to the ground at the foot, unhurt', `${trigDown}/${n}`)
+  check(trigUp === n && steps === n, 'and the trigger draws her up onto the deck, the step off a slide no faster than twice its mean pace, unhurt', `${trigUp}/${n} up, ${steps}/${n} smooth`)
   check(pulls === n, 'a gripped rung drawn down 0.8 m lifts her 0.8 m, held when the hand lets go', `${pulls}/${n}`)
   check(holds === n && drops === n, 'held 4 m up, she stays; walking back off the ladder is a fall from there', `${holds}/${n} held, ${drops}/${n} fell`)
 }
@@ -396,6 +446,7 @@ console.log('\nthe scaffold towers')
     let fell = 0
     for (let t = 0; t < secs && !until(); t += DT) {
       const input = { ...still(), move: 1 }
+      climb.settle(DT, input)
       climb.desk(DT, input, fx, fz)
       player.update(DT, input)
       rig.updateMatrixWorld(true)
@@ -413,6 +464,19 @@ console.log('\nthe scaffold towers')
     const downFell = walkFor(dx / dl, dz / dl, 15, () => !player.held && player.standY < l.top - 1)
     if (downFell === 0 && Math.abs(player.standY - l.bottom) < 0.1) downs++
   }
+  let mounts = 0, trigDown = 0, trigUp = 0
+  for (const l of ladders) {
+    player.teleportTo(l.exitX, l.exitZ, l.top)
+    rig.rotation.set(0, 1, 0)
+    const mt = mountFromDeck(climb, player, rig, camera, l)
+    if (mt.mounted && player.held && Math.abs(player.standY - (l.top - 1)) < 1e-6 && Math.hypot(rig.position.x - l.x, rig.position.z - l.z) < 1e-6 && mt.facing > 0.999) mounts++
+    const down = ride(climb, player, rig, l.px, l.pz, -1, () => !player.held)
+    if (down.fell === 0 && Math.abs(player.standY - l.bottom) < 0.1) trigDown++
+    const up = ride(climb, player, rig, l.px, l.pz, 1, () => !player.held && Math.abs(player.standY - l.top) < 0.05)
+    if (up.fell === 0 && Math.abs(player.standY - l.top) < 0.05 && Math.hypot(rig.position.x - l.exitX, rig.position.z - l.exitZ) < 1e-6) trigUp++
+  }
+  check(mounts === ladders.length, 'every ladder of a scaffold: a gaze at it from its floor puts her 1 m down at its foot line, held and facing it', `${mounts}/${ladders.length}`)
+  check(trigDown === ladders.length && trigUp === ladders.length, 'and the trigger draws her down to its foot and back up onto the floor, unhurt', `${trigDown}/${ladders.length} down, ${trigUp}/${ladders.length} up`)
   check(ups === ladders.length, 'every ladder of a scaffold: walked up onto its upper floor, unhurt', `${ups}/${ladders.length}`)
   check(downs === ladders.length, 'and walked off that floor down the ladder to its foot, unhurt', `${downs}/${ladders.length}`)
 

@@ -41,7 +41,7 @@ const CELLAR_SPACING = 40
 // A cellar joins the nearest cliff system whose centre is this near, on LINK_ODDS; chalk packs its points about that centre (caves/chalk.js), so this stays well inside its ±655 m.
 export const CELLAR_LINK_M = 250
 
-// The cave hermitages (design/pocket/peoples/dwellings.md, Hermitages): this many cliff systems, HERMIT_APART metres from one another, each hold one hermit's cellar-style door, HERMIT_RING.in to out metres from the system's centre and at least HERMIT_RING.clear from each of its mouths.
+// The cave hermitages (design/pocket/peoples/dwellings.md, Hermitages): this many cliff systems, HERMIT_APART metres from one another, each hold one hermit's grove at the dead end of a long passage (caves/graph.js, grove.js), HERMIT_RING.in to out metres from the system's centre and at least HERMIT_RING.clear from each of its mouths.
 export const CAVE_HERMITS = 2
 const HERMIT_APART = 800
 const HERMIT_RING = { in: 30, out: 70, clear: 40 }
@@ -138,12 +138,12 @@ export function caveEntries(sys, mouths, cellars) {
   return [
     ...sys.mouths.map((k) => ({ x: mouths[k].x, z: mouths[k].z, dx: -mouths[k].nx, dz: -mouths[k].nz })),
     ...sys.cellars.map((k) => ({ x: cellars[k].x, z: cellars[k].z, dx: cellars[k].dx, dz: cellars[k].dz, cellar: true })),
-    ...sys.hermits.map((h) => ({ x: h.x, z: h.z, dx: h.dx, dz: h.dz, cellar: true })),
+    ...sys.hermits.map((h) => ({ x: h.x, z: h.z, dx: h.dx, dz: h.dz, cellar: true, grove: true })),
   ]
 }
 
 /**
- * The lone hermits' doors in the caves: CAVE_HERMITS cliff systems with no town cellar, in the hash's order and HERMIT_APART metres from each other, each given `hermits: [{ id: 'cavehermit:k', k, system, x, z, dx, dz, seed }]` (k the hermit's number over the island, (x, z) the door's node in the system's plan, (dx, dz) the way the passage leads in). Run before planCavernZones, which leaves these systems clean. Returns the hermits. Throws when the systems cannot hold them.
+ * The lone hermits' doors in the caves: CAVE_HERMITS cliff systems with no town cellar, in the hash's order and HERMIT_APART metres from each other, each given `hermits: [{ id: 'cavehermit:k', k, system, x, z, dx, dz, seed }]` (k the hermit's number over the island, (x, z) the grove's middle in the system's plan, (dx, dz) the way the passage leads in from it and the way the hut's door faces). Run before planCavernZones, which leaves these systems clean. Returns the hermits. Throws when the systems cannot hold them.
  */
 export function siteCaveHermits(systems, mouths, seed) {
   const open = systems

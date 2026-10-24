@@ -8,6 +8,7 @@
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
+import { zoneLevel } from './clearing.js'
 import { STARTLE_M, notices, packFor, senseM } from './encounter.js'
 
 export const WILD = {
@@ -66,6 +67,7 @@ export class WildWorld {
     this.now = 0
     this.gone = new Set() // ids removed today; the cell refill must not remake them
     this.pins = new Map() // id -> { x, z, heading } held there instead of the schedule
+    this.corruptAt = null // (x, z) -> { id, step } inside an uncleared corruption zone, else null: its creatures are fiercer, hostile and untameable
   }
 
   onEncounter(cb) { this.encounterCbs.push(cb) }
@@ -209,12 +211,14 @@ export class WildWorld {
     let hx = m.x, hz = m.z
     if (!this.#ok(swims, hx, hz)) { hx = g.x; hz = g.z }
     if (!this.#ok(swims, hx, hz)) return null
-    const reaction = reactionOf(g.family, m.form)
+    const zone = this.corruptAt === null ? null : this.corruptAt(hx, hz)
+    const reaction = zone === null ? reactionOf(g.family, m.form) : 'stalk'
+    const level = zone === null ? m.level : zoneLevel(m.level, zone.step)
     const tierIndex = TIER_ORDER.indexOf(m.tier)
     const size = body.sizeM
     const seedKey = [this.seed, ...id.split(',').map(Number)]
     return {
-      id, key, group, family: g.family, form: m.form, tier: m.tier, level: m.level, danger: g.danger, reaction, swims,
+      id, key, group, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: !g.active, rests: !g.active, home: { x: hx, z: hz }, seedKey,
       leash: clamp(3 + 2.2 * Math.sqrt(size), 4, 12), restless: reaction === 'ignore' ? 0.35 : 0.7,
@@ -396,7 +400,7 @@ export class WildWorld {
     for (const p of pack) { p.mode = 'engaged'; p.anim = p === c ? 'attack' : 'alert'; p.animAt = this.now }
     const event = {
       id: c.id, family: c.family, form: c.form, tier: c.tier, level: c.level, danger: c.danger, roadM: c.roadM,
-      rewardMul: c.rewardMul, reaction: c.reaction, x: c.x, z: c.z,
+      rewardMul: c.rewardMul, reaction: c.reaction, x: c.x, z: c.z, corrupt: c.corrupt,
       pack: pack.map((p) => ({ id: p.id, form: p.form, tier: p.tier, level: p.level })),
     }
     for (const cb of this.encounterCbs) cb(event)

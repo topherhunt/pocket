@@ -3,7 +3,7 @@
 // plays its own way (ELEMENT_STYLE). Riders are plain fields that combat.js resolves once each: acc, crit, prio, hits,
 // drain, recoil, inflict, amount, cure, reflect. scripts/gen-pocket-stats.mjs picks the four per form (stats-data.js).
 
-import { BASIC, BLIND_MISS, DREAD_BELOW, FEAR_BELOW, HEAL, MARK_HITS, MARK_X, ROOT_X, SHIELD_X } from './combat.js'
+import { ALERT_ROUNDS, BASIC, BLIND_MISS, DREAD_BELOW, FEAR_BELOW, HEAL, MARK_HITS, MARK_X, ROOT_X, SHIELD_X, SLEEP_ROUNDS, WAKE_HIT } from './combat.js'
 import { ELEMENTS } from './elements.js'
 
 const ATTACKS = {
@@ -96,6 +96,9 @@ const SIGNATURES = [
   { name: 'bulwark', element: 'Stone', power: 0, cost: 25, target: 'self', effect: 'shield', amount: 0.5, reflect: 0.4, stage: { stat: 'def', by: 1 } },
   { name: 'overgrow', element: 'Flora', power: 0, cost: 30, target: 'self', effect: 'heal', amount: 0.4 },
   { name: 'ambush', element: 'Gloom', power: 100, cost: 28, target: 'foe', prio: true, acc: 0.8 },
+  { name: 'hypnosis', element: 'Gloom', power: 0, cost: 20, target: 'foe', effect: 'sleep', acc: 0.75 },
+  { name: 'lullaby', element: 'Water', power: 0, cost: 18, target: 'foe', effect: 'sleep', acc: 0.8 },
+  { name: 'drowse spores', element: 'Flora', power: 0, cost: 18, target: 'foe', effect: 'sleep', acc: 0.8 },
   { name: 'smother', element: 'Venom', power: 75, cost: 26, target: 'foe', inflict: { status: 'poison', chance: 1 }, recoil: 0.1 },
 ]
 
@@ -118,7 +121,7 @@ function describe(mv) {
   const out = []
   if (mv.effect === 'heal') out.push(`heals ${pct(mv.amount || HEAL)}${mv.cure ? ', cures' : ''}`)
   else if (mv.effect === 'shield') out.push(`2 rounds: hits do ${pct(mv.amount || SHIELD_X)}${mv.reflect ? `, returns ${pct(mv.reflect)}` : ''}`)
-  else if (mv.effect) out.push({ blind: `2 rounds: its moves miss ${pct(BLIND_MISS)} of the time`, mark: `3 rounds: next ${MARK_HITS} hits do ${MARK_X}x through shields, a heavy one crits`, root: `2 rounds: cannot swap, flee or dodge, deals ${pct(ROOT_X)} and acts last`, fear: `frightens a foe under ${pct(FEAR_BELOW)} HP (${pct(DREAD_BELOW)} if blind)` }[mv.effect])
+  else if (mv.effect) out.push({ blind: `2 rounds: its moves miss ${pct(BLIND_MISS)} of the time`, mark: `3 rounds: next ${MARK_HITS} hits do ${MARK_X}x through shields, a heavy one crits`, root: `2 rounds: cannot swap, flee or dodge, deals ${pct(ROOT_X)} and acts last`, sleep: `sleeps it 1-${SLEEP_ROUNDS} rounds, skipping its turns: a hit of ${pct(WAKE_HIT)} of its HP wakes it, then it resists sleep ${ALERT_ROUNDS} rounds`, fear: `frightens a foe under ${pct(FEAR_BELOW)} HP (${pct(DREAD_BELOW)} if blind)` }[mv.effect])
   if (mv.stage) out.push(`${mv.stage.stat === 'atk' ? 'attack' : 'defence'} ${mv.stage.by > 0 ? '+' : ''}${mv.stage.by} for the fight${mv.target === 'foe' ? ' (its)' : ''}`)
   if (mv.power > 0) out.push(`${mv.hits ? `${mv.hits} x ` : ''}${mv.power} power${mv.target === 'foes' ? ', all foes' : ''}`)
   if (mv.slow) out.push('slow')

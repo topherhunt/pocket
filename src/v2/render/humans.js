@@ -2,7 +2,7 @@
 // THE PEOPLES' MESHES AND THEIR LOOKS (design/pocket/workstreams/peoples.md, design/pocket/peoples/variety.md).
 // One shipped mesh per people and gender (public/creatures/<id>.glb, an atlas-textured GLB with the `human` clip set) and its variety atlas
 // (<id>.vary.webp, tools/peoples/paint-variety.mjs), loaded by `loadPeopleMesh`. Every person drawn through a mesh is one instance of
-// one draw per tier; what makes them differ is a LOOK: four region colours, an overlay layer and a scale, written to a baked puppet's
+// one draw; what makes them differ is a LOOK: four region colours, an overlay layer and a scale, written to a baked puppet's
 // `paint` by `paintPuppet`.
 //
 //   humanLook({ gender, skin, tints: { hair, cloth, accent }, layer, scale })   a look from hex colours
@@ -13,8 +13,9 @@
 import THREE from '../../three-instance.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
-import { loadSkinnedAsset } from './puppet.js'
-import { varyMaterial } from './baked-puppet.js'
+import { Puppet, loadSkinnedAsset } from './puppet.js'
+import { varyFlat, varyMaterial } from './baked-puppet.js'
+import { CARD_RUNGS, LOD_DEG, LOD_STEP, critterCardExtents, distAt, ladderTier } from './critters.js'
 
 /** The clips every people's mesh carries, as the world plays them. */
 export const HUMAN_CLIPS = [
@@ -22,15 +23,15 @@ export const HUMAN_CLIPS = [
   'sit-in', 'sit-idle', 'sit-out', 'lie-in', 'lie-idle', 'lie-out', 'eat-in', 'eat-idle', 'eat-out', 'cower-in', 'cower-idle', 'cower-out',
   'talk-gesture', 'talk-point', 'talk-nod', 'talk-shrug',
 ]
-/** Tiers a people's mesh ships: 2000, 1000 and 500 triangles. */
-export const PEOPLE_TIERS = 3
+// A people's GLB ships three tiers (2000, 1000, 500 triangles); only the 2000 is drawn. Triangles are far under the frame budget and draws are not, so a person is one tier, one draw a gender, and the shared card pool stands in past it.
+const SHIPPED_TIERS = 3
 export const HUMAN_MESH = { male: 'human-male-a', female: 'human-female-a' }
 /** Layer names in the order of the vary atlas's columns after the mask (tools/peoples/paint-variety.mjs LAYERS). */
 export const LAYERS = ['grime', 'freckles', 'tattoo', 'wear', 'beard', 'elder']
 
 /** A people's mesh: the loaded asset plus `vary`, `{ texture, columns, luma, layers }`, which dressPlain puts on a settled material. */
 export async function loadPeopleMesh(id) {
-  const asset = await loadSkinnedAsset(`creatures/${id}.glb`, { tiers: PEOPLE_TIERS, clips: HUMAN_CLIPS, extras: 'biped' })
+  const asset = await loadSkinnedAsset(`creatures/${id}.glb`, { tiers: SHIPPED_TIERS, clips: HUMAN_CLIPS, extras: 'biped' })
   if (!(asset.extras.height > 0)) throw new Error(`${id}: no turned height in its extras -- re-ship it`)
   if (asset.extras.legs.length !== 2) throw new Error(`${id}: no two legs in its extras -- re-ship it`)
   const res = await fetch(`creatures/${id}.vary.json`)
@@ -42,7 +43,36 @@ export async function loadPeopleMesh(id) {
   texture.flipY = false
   texture.generateMipmaps = false
   texture.minFilter = texture.magFilter = THREE.LinearFilter
-  return { ...asset, ...asset.extras, vary: { texture, columns: meta.columns, luma: meta.regionLuma, color: meta.regionColor } }
+  for (const spare of asset.tiers.slice(1)) spare.dispose()
+  return { ...asset, tiers: asset.tiers.slice(0, 1), ...asset.extras, vary: { texture, columns: meta.columns, luma: meta.regionLuma, color: meta.regionColor } }
+}
+
+// A person is drawn as the mesh (at most 36 of them at TOWNSFOLK.puppets a body, about 72k triangles, against frames that already carry 200-400k) out to twice the distance a person subtends LOD_DEG of arc, then as a card of the shared pool out to the wildlife cards' reach, then not at all. `humanRung` is 0 for the mesh, 1 for the card, HUMAN_RUNGS for neither.
+export const HUMAN_RUNGS = 2
+const HUMAN_STEPS = [LOD_STEP, LOD_STEP ** (CARD_RUNGS - 1)]
+export const humanRung = (size, dist, prev) => ladderTier(distAt(size, LOD_DEG), HUMAN_STEPS, HUMAN_RUNGS, dist, prev)
+
+/**
+ * The picture of `look` for the shared LitterCards: the front of a person standing in `idle`, wearing the look's colours, photographed once, added as a spun card (so it faces her), and its index returned. `asset` is a loaded people's mesh (loadPeopleMesh). The look rides in the bounds because the bake cache hashes geometry, pose and bounds, not the material's colours.
+ */
+export function bakeHumanCard(renderer, cards, asset, look) {
+  const box = new THREE.Box3().setFromBufferAttribute(asset.tiers[0].attributes.position)
+  const bounds = { halfX: Math.max(Math.abs(box.min.x), Math.abs(box.max.x)), halfZ: Math.max(Math.abs(box.min.z), Math.abs(box.max.z)), height: asset.height, look: [look.skin, look.hair, look.cloth, look.accent, look.layer] }
+  const { material, wear } = varyFlat(asset.map, asset.vary)
+  const toLinear = (hex) => new THREE.Color().setHex(hex, THREE.SRGBColorSpace)
+  wear({ skin: toLinear(look.skin), hair: toLinear(look.hair), cloth: toLinear(look.cloth), accent: toLinear(look.accent), layer: look.layer === null ? 0 : LAYERS.indexOf(look.layer) + 1 })
+  const p = new Puppet(asset, { plain: material, in: material, out: material, uCut: { value: 1 } }, {})
+  p.show(0)
+  p.play('idle')
+  p.step(0)
+  p.group.updateMatrixWorld(true)
+  const ext = critterCardExtents(bounds)
+  const i = cards.addPicture({ kind: 'spun', cx: 0, cy: (ext.y0 + ext.y1) / 2, hw: ext.hz, hh: (ext.y1 - ext.y0) / 2 })
+  cards.bake(renderer, i, p.group, asset.map, bounds, 'spun', ['front'])
+  p.release()
+  p.skeleton.dispose()
+  material.dispose()
+  return i
 }
 
 /** The mesh ids, one settled material each: every puppet of a mesh is worn through its one. */

@@ -4,7 +4,7 @@ import { band, PEOPLES } from '../trust.js'
 import { TIERS } from '../language.js'
 import { checkFlare, createFlare, flareLines, flareStep } from './flare.js'
 
-export const VERSION = 1
+export const VERSION = 2
 const NONHUMAN = PEOPLES.filter((p) => p !== 'humans')
 const BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 /** Standing bands at which a people's folk open up to you. */
@@ -29,6 +29,7 @@ export function createMain() {
       met: byPeople(false), gap: byPeople(false), books: Object.fromEntries(PEOPLES.map((p) => [p, []])), friend: byPeople(false),
       standing: byPeople(0), leader: byPeople(false), crisis: byPeople(false), pieces: [], misheard: byPeople(0), refused: 0, consent: false,
       apexes: [], doorOpened: false, keystone: false, bound: null,
+      zoneEntered: false, guardians: [], seeds: [], vaultReached: false, healed: [], left: null,
     },
     flare: createFlare(),
     done: {},
@@ -38,6 +39,11 @@ export function createMain() {
 const people = (ev) => {
   if (!PEOPLES.includes(ev.people)) throw new Error(`main: event ${ev.type} names unknown people ${ev.people}`)
   return ev.people
+}
+
+const zone = (ev) => {
+  if (typeof ev.zone !== 'string' || ev.zone === '') throw new Error(`main: event ${ev.type} names no zone`)
+  return ev.zone
 }
 
 /** How each event type changes the facts; `ev.minute` is stamped on newly done beats by `record`. */
@@ -97,6 +103,15 @@ const EVENTS = {
     if (!BIOMES.includes(ev.biome)) throw new Error(`main: apex of unknown biome ${ev.biome}`)
     if (!f.apexes.includes(ev.biome)) f.apexes.push(ev.biome)
   },
+  'zone-entered': (f) => { f.zoneEntered = true },
+  'guardian-defeated': (f, ev) => { if (!f.guardians.includes(zone(ev))) f.guardians.push(ev.zone) },
+  'seed-taken': (f, ev) => { if (!f.seeds.includes(zone(ev))) f.seeds.push(ev.zone) },
+  'vault-reached': (f) => { f.vaultReached = true },
+  'zone-healed': (f, ev) => {
+    if (!Number.isInteger(ev.left) || ev.left < 0) throw new Error(`main: zones left ${ev.left}`)
+    if (!f.healed.includes(zone(ev))) f.healed.push(ev.zone)
+    f.left = ev.left
+  },
   'door-opened': (f) => { f.doorOpened = true },
   'keystone-found': (f) => { f.keystone = true },
   mended: (f, ev) => {
@@ -150,6 +165,12 @@ for (const p of NONHUMAN) {
 
 const APEX_NEEDS = { forest: ['village'], swamp: ['village'], jungle: ['mirefolk.meet'], desert: ['humans.guild'], canyon: ['windsworn.crisis'], snow: ['bonewardens.consent'] }
 for (const b of BIOMES) beat(`apex.${b}`, APEX_NEEDS[b], (f) => f.apexes.includes(b), `The ${b}'s apex is still out there.`)
+beat('corruption.entered', ['village'], (f) => f.zoneEntered, 'The ground is going black in places.')
+beat('guardian', ['corruption.entered'], (f) => f.guardians.length > 0, 'Something stands guard over the dark ground.')
+beat('seed', ['guardian'], (f) => f.seeds.length > 0, 'A seed, taken from the dark.')
+beat('vault.reached', ['village'], (f) => f.vaultReached, 'The legend of the Vault: a door the Builders shut.')
+beat('heal.first', ['seed', 'vault.reached'], (f) => f.healed.length > 0, 'The Vault\'s well takes seeds, even shut.')
+beat('clean', ['heal.first'], (f) => f.left === 0, 'Some of the ground is clean again.')
 beat('door.ready', BIOMES.map((b) => `apex.${b}`), doneAll, 'Six apexes, one door.')
 beat('door.open', ['door.ready'], (f) => f.doorOpened)
 beat('keystone', ['door.open'], (f) => f.keystone)
@@ -214,8 +235,12 @@ export const save = (m) => JSON.stringify(m)
 export function load(text) {
   const m = JSON.parse(text)
   const bad = (why) => { throw new Error(`main: bad save: ${why}`) }
-  if (m.version !== VERSION) bad(`version ${m.version}`)
+  if (m.version !== VERSION && m.version !== 1) bad(`version ${m.version}`)
   const fresh = createMain()
+  if (m.version === 1) {
+    for (const k of ['zoneEntered', 'guardians', 'seeds', 'vaultReached', 'healed', 'left']) m.facts[k] = fresh.facts[k]
+    m.version = VERSION
+  }
   for (const k of Object.keys(fresh.facts)) if (!(k in m.facts)) bad(`missing fact ${k}`)
   for (const k of Object.keys(m.facts)) if (!(k in fresh.facts)) bad(`unknown fact ${k}`)
   checkFlare(m.flare)
