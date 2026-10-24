@@ -107,7 +107,7 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   report('afternoon: a client that joined ten minutes late draws the same creatures in the same places and clips', differ(A, B, { x: 30, z: 0 }, 160))
 }
 
-// A stays through dusk into the night; B arrives in the dead of night. Creatures that bed down at night must be abed on both.
+// A stays through dusk into the night; B arrives in the dead of night. Nest guards bed down at night and everything else is afoot, the same on both.
 {
   const hour0 = 15
   const A = new Client(HOME, 30, hour0, T0)
@@ -115,7 +115,7 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   const B = new Client({ x: 40, z: 20 }, 30, hour0, T0 + SECONDS_PER_HOUR * 9)
   A.runTo(T0 + SECONDS_PER_HOUR * 9 + 5)
   B.runTo(T0 + SECONDS_PER_HOUR * 9 + 5)
-  report('night: a client that stayed through dusk and one that arrived at midnight draw the same creatures abed and afoot', differ(A, B, { x: 20, z: 10 }, 120))
+  report('night: a client that stayed through dusk and one that arrived at midnight draw the same creatures, guards abed and the rest afoot', differ(A, B, { x: 20, z: 10 }, 120))
 }
 
 // ... and on through the morning.
@@ -129,7 +129,7 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   report('morning: a client that slept through the night in the world and one that arrived at noon draw the same creatures', differ(A, B, { x: 0, z: 15 }, 120))
 }
 
-// A's player walks up to the creatures at night, wakes and alarms them, then leaves; once they have calmed they are back on the room's schedule on both clients.
+// A's player walks up to a creature at night and alarms it, then leaves; once it has calmed it is back on the room's schedule on both clients.
 {
   const hour0 = 1
   const A = new Client(HOME, 30, hour0, T0)
@@ -138,16 +138,16 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   A.world.onEncounter((e) => A.world.release(e.pack.map((p) => p.id)))
   A.runTo(T0 + 20)
   B.runTo(T0 + 20)
-  const near = A.world.creatures.filter((c) => c.resting).sort((x, y) => Math.hypot(x.x, x.z) - Math.hypot(y.x, y.z))[0]
-  check(!!near, 'night: there are creatures abed near the origin to wake')
+  const near = A.world.creatures.filter((c) => c.mode === 'wander' && !c.resting).sort((x, y) => Math.hypot(x.x, x.z) - Math.hypot(y.x, y.z))[0]
+  check(!!near, 'night: there are creatures afoot near the origin to alarm')
   A.runTo(T0 + 21, { x: near.x + 1.5 * Math.cos(near.heading), z: near.z + 1.5 * Math.sin(near.heading) })
-  check(near.mode !== 'wander' || near.calmUntil > 0, 'night: her stepping up in front of it wakes it', near.mode)
+  check(near.mode !== 'wander' || near.calmUntil > 0, 'night: her stepping up in front of it alarms it', near.mode)
   A.runTo(T0 + 120, { x: near.x - 200, z: near.z })
   A.runTo(T0 + 120 + WILD.calmS + 5)
   B.runTo(T0 + 120 + WILD.calmS + 5)
-  check(near.resting && near.mode === 'wander', 'night: the one she woke has gone back to bed', `resting ${near.resting} mode ${near.mode} dying ${near.dying}`)
+  check(near.mode === 'wander' && Math.hypot(near.off.x, near.off.z) < 0.05, 'night: the one she alarmed has gone back to its schedule', `mode ${near.mode} off ${Math.hypot(near.off.x, near.off.z).toFixed(2)} dying ${near.dying}`)
   const d = differ(A, B, near, 60)
-  check(d.n > 0 && d.bad.length === 0, 'night: creatures A woke and left are back on the room\'s schedule, as they are for B', d.bad.length ? `${d.bad.length} differ, e.g. ${d.bad.slice(0, 3).join('; ')}` : `${d.n} creatures`)
+  check(d.n > 0 && d.bad.length === 0, 'night: creatures A alarmed and left are back on the room\'s schedule, as they are for B', d.bad.length ? `${d.bad.length} differ, e.g. ${d.bad.slice(0, 3).join('; ')}` : `${d.n} creatures`)
 }
 
 console.log(failures ? `\n${failures} failing` : '\nall ok')

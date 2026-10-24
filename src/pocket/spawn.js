@@ -229,9 +229,8 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
   }
   const active = inHours(H.hours, hour)
   const nest = H.nest && rand() < SPAWN.nest ? nestNear(rand, family, at, site) : null
-  const shown = active ? members : members.slice(0, Math.ceil(n / 2))
-  if (nest?.guarded) (shown[0].x = nest.x), (shown[0].z = nest.z)
-  return { family, x: at.x, z: at.z, danger, active, regime, day: rollDay, members: shown, nest }
+  if (nest?.guarded) (members[0].x = nest.x), (members[0].z = nest.z), (members[0].guard = true)
+  return { family, x: at.x, z: at.z, danger, active, regime, day: rollDay, members, nest }
 }
 
 // The best tucked-in nest ground of SPAWN.tries points round a group, or null; a guarded nest has the leader on it.

@@ -48,7 +48,7 @@ const RSS_CAP = 4 * 1024 ** 3
 const SCALE_TOL = 0.04
 const REST_TOL = 0.02
 
-const SIZE_BY_TIER = { H: 0.5, C: 1, S: 2, F: 3, A: 8 }
+const SIZE_BY_TIER = { H: 0.35, C: 0.92, S: 1.1, F: 1.6, A: 2.8 }
 
 /** Canonical runtime states, each an ordered list of source clips; the first the body plan has wins. */
 const CANON = {

@@ -109,6 +109,7 @@ import { LabyrinthPatrol, regionQuery } from './labyrinth-patrol.js'
 import { WildCreatures, loadRoster, rustleBuffer } from './render/wild-creatures.js'
 import { SenseHint } from './render/wild-hint.js'
 import { WildWorld, timeOf } from '../pocket/wild-world.js'
+import { SCENARIOS, docOf, elapsedOf, placeOf } from './debug/scenarios.js'
 import { WaterIndex, siteQuery, cellGroup, groupsNear, SPAWN as SPAWN_RULES } from '../pocket/spawn.js'
 import { rosterOf } from '../pocket/trainers.js'
 import { Trainers } from './trainers.js'
@@ -968,6 +969,7 @@ let questView = 'backpack'
 let questTabs = null
 let questSettingsGrid = null
 let questDebugGrid = null
+let questScenarioGrid = null
 let questViewGroups = null
 let questHitMeshes = []
 let paintBackpack = null
@@ -991,9 +993,11 @@ const BACKPACK_PHOTO_PX = 192
 // browser's localStorage and nowhere else -- nothing goes to a server -- and a
 // refresh boots straight into it (see the spawn in bootWorld). Her health is
 // not in it: she saves only on waking, when it is full.
-const SAVE_KEY = ISLAND ? 'v2.save.2.island' : 'v2.save.2'
-const hasSave = () => localStorage.getItem(SAVE_KEY) !== null
-const readSave = () => { const raw = localStorage.getItem(SAVE_KEY); return raw === null ? null : JSON.parse(raw) }
+const REAL_SAVE_KEY = ISLAND ? 'v2.save.2.island' : 'v2.save.2'
+// A debug scenario (debug/scenarios.js) plays out in its own slot, so the real save is never written while one runs.
+let saveKey = REAL_SAVE_KEY
+const hasSave = () => localStorage.getItem(saveKey) !== null
+const readSave = () => { const raw = localStorage.getItem(saveKey); return raw === null ? null : JSON.parse(raw) }
 // Which villagers trust which player, she among them as `trust.player` (trust.js).
 const trust = new Trust()
 // Every chalk stroke on every cave's walls she knows of, hers by trust.player (caves/chalk.js).
@@ -1185,7 +1189,8 @@ let talkMic = null
 const talkGaze = new THREE.Vector3()
 const talkHead = new THREE.Vector3()
 
-function saveGame() {
+/** The save doc of her state now; throws in a house with no bed slept in. */
+function makeSaveDoc() {
   // The rig only ever turns about Y (snap turns, recenter), so its quaternion
   // is a yaw and this is exact; rig.rotation's Euler would fold past 90 deg.
   const q = rig.quaternion
@@ -1226,7 +1231,12 @@ function saveGame() {
     const rec = hands.holding(key)
     if (rec !== null) doc.held[key] = hands.pack(rec)
   }
-  localStorage.setItem(SAVE_KEY, JSON.stringify(doc))
+  return doc
+}
+
+function saveGame() {
+  const doc = makeSaveDoc()
+  localStorage.setItem(saveKey, JSON.stringify(doc))
   console.log(`[v2] saved at ${doc.x.toFixed(0)}, ${doc.z.toFixed(0)}, ${clock.clockText}`)
   refreshQuestRow('load')
 }
@@ -1346,12 +1356,125 @@ async function menuNewGame() {
   await fade(0)
 }
 
+// --- debug scenarios (debug/scenarios.js, design/pocket/systems/debug-scenarios.md) ---
+// A jump plays in its own save slot, so her real save is never written; her own state is held in memory as `scenarioSnapshot` and put back by the last button. A reload boots into the untouched real save.
+const SCENARIO_SAVE_KEY = `${REAL_SAVE_KEY}.scenario`
+let scenarioActive = null
+let scenarioSnapshot = null
+let scenarioBusy = false
+let scenarioSite = null
+
+const scenarioLabel = (i) => (i === SCENARIOS.length ? 'back to my game' : `${scenarioActive === SCENARIOS[i].id ? '> ' : ''}${SCENARIOS[i].label}`)
+const repaintScenarios = () => { for (let i = 0; i < SCENARIO_CELLS; i++) questScenarioGrid.repaint(i) }
+
+/** Why a scenario cannot be entered now, or null. */
+function scenarioBlocked() {
+  if (netplay.time !== null) return 'Scenarios are off in a room: the clock and the wild are shared.'
+  if (!ISLAND || pocketHost === null || wildCreatures === null || scenarioSite === null) return 'Scenarios need the island world, fully loaded.'
+  if (cave !== null) return 'Leave the cave first.'
+  if (fold !== null) return 'Leave the Fold first.'
+  if (fightCtl.active) return 'Finish the fight first.'
+  if (scenarioBusy || reviving || doorBusy || !ready) return 'Not now.'
+  return null
+}
+
+/** The world as scenarios.js's resolvers read it, from the live island. */
+function scenarioCtx() {
+  const vault = currentRoom.settlements.find((o) => o.id === 'vault')
+  if (vault === undefined) throw new Error('v2: scenarios: the island has no Vault')
+  return {
+    seed: SEED, half: WORLD_HALF, spawn: currentRoom.spawn, height: (x, z) => height.heightAt(x, z), site: scenarioSite,
+    bodies: wildCreatures.world.bodies, towns: townPlan.towns, hermitages: currentRoom.settlements.filter((o) => o.people === 'hermit'),
+    labyrinths: { sites: palisades.labyrinths.sitesIn(-WORLD_HALF, -WORLD_HALF, WORLD_HALF, WORLD_HALF), mazeOf: (site) => palisades.labyrinths.mazeOf(site) },
+    mouths: caveSites.mouths, zones: corruption.zones,
+    zoneAt: (x, z) => (Math.abs(x) >= corruption.grid.half || Math.abs(z) >= corruption.grid.half ? null : corruptionAt(corruption.grid, x, z)),
+    vault: { x: vault.x, y: vault.y, z: vault.z },
+  }
+}
+
+// The wild roster rolled afresh for the clock and place she now has.
+function settleWild(x, z) {
+  const world = wildCreatures.world
+  world.reset()
+  world.warm({ x, z, yaw: Math.PI / 2 - player.headYaw() }, timeOf(clock))
+}
+
+async function jumpToScenario(sc) {
+  const why = scenarioBlocked()
+  if (why !== null) { pickHint.show(why); return }
+  const ctx = scenarioCtx()
+  const place = placeOf(ctx, sc)
+  const st = sc.state(ctx, place)
+  scenarioBusy = true
+  makeBlackout()
+  ready = false
+  try {
+    await fade(1)
+    if (scenarioSnapshot === null) scenarioSnapshot = makeSaveDoc()
+    saveKey = SCENARIO_SAVE_KEY
+    await revive(null)
+    await revive(docOf(makeSaveDoc(), sc, place, st))
+    faceAlong(place.fx, place.fz)
+    clock.pin(elapsedOf(sc))
+    clock.weather = WEATHER.presets.clear
+    pendingHour = null
+    settleWild(place.x, place.z)
+    scenarioActive = sc.id
+    scenarioPlace = place
+    repaintScenarios()
+    placeQuestPanel()
+    console.log(`[v2] scenario ${sc.id} at ${place.x.toFixed(0)}, ${place.z.toFixed(0)}`)
+    if (sc.enter !== undefined) await enterHouse(() => openDwelling(settlements.doors.find((d) => d.kind === sc.enter.dwelling)))
+  } finally {
+    scenarioBusy = false
+    ready = true
+    await fade(0)
+  }
+}
+
+// Console and gate hook: `v2scenarios.jump('<id>')`, `.leave()`, `.state()`.
+let scenarioPlace = null
+window.v2scenarios = {
+  ids: SCENARIOS.map((sc) => sc.id),
+  jump: (id) => jumpToScenario(SCENARIOS.find((sc) => sc.id === id)),
+  leave: () => leaveScenario(),
+  state: () => ({ active: scenarioActive, held: scenarioSnapshot !== null, saveKey, place: scenarioPlace, fighting: fightCtl.active, indoors: indoors === null ? null : indoors.dwelling ?? null, guardians: guardians.entries.map(({ id, x, z, state }) => ({ id, x, z, state })), feet: player.originPosition(), hour: clock.hour, forms: [...party.pocket.six].map((id) => party.get(id).form), walking: [...party.pocket.walking].map((id) => party.get(id).form) }),
+}
+
+/** The last button: her own game back, from the snapshot taken at the first jump. */
+async function leaveScenario() {
+  if (scenarioSnapshot === null) { pickHint.show('You are already in your own game.'); return }
+  const why = scenarioBlocked()
+  if (why !== null) { pickHint.show(why); return }
+  scenarioBusy = true
+  makeBlackout()
+  ready = false
+  try {
+    await fade(1)
+    saveKey = REAL_SAVE_KEY
+    const doc = scenarioSnapshot
+    scenarioSnapshot = null
+    await revive(doc)
+    clock.weather = null
+    pendingHour = null
+    settleWild(doc.x, doc.z)
+    scenarioActive = null
+    scenarioPlace = null
+    repaintScenarios()
+    placeQuestPanel()
+  } finally {
+    scenarioBusy = false
+    ready = true
+    await fade(0)
+  }
+}
+
 // The start as a first boot has it: the overworld's spawn at CLOCK.startHour, facing the way
 // the world opens, the sky clear of flares, hands empty and a flint
 // the only thing in the backpack -- what she held is let go where she stood,
 // but a gun in hand is gone with the old one. The saved game is wiped.
 function newGame() {
-  localStorage.removeItem(SAVE_KEY)
+  localStorage.removeItem(saveKey)
   restoreHour(CLOCK.startHour)
   for (const key of HAND_KEYS) {
     const rec = hands.holding(key)
@@ -2024,7 +2147,10 @@ const QUEST_SLOTS_TOP = QUEST_VIEW_TOP - QUEST_SLOTS_H / 2
 const QUEST_HELP_H = 1.40
 // Where a view's plate ends: a grid's last row with 5 cm to spare.
 const questGridBottom = (top, rows, rowH, btnH) => top - (rows - 1) * rowH - btnH / 2 - 0.05
-const questDebugBottom = () => questGridBottom(QUEST_ROW_TOP, questRowsPerCol(), QUEST_ROW_H, QUEST_BTN_H)
+// The scenario buttons (debug/scenarios.js) sit in a grid under the toggles: one cell each, and a last one back to her own game.
+const SCENARIO_CELLS = SCENARIOS.length + 1
+const QUEST_SCENARIO_TOP = QUEST_ROW_TOP - questRowsPerCol() * QUEST_ROW_H - 0.04
+const questDebugBottom = () => questGridBottom(QUEST_SCENARIO_TOP, Math.ceil(SCENARIO_CELLS / QUEST_PANEL_COLS), QUEST_ROW_H, QUEST_BTN_H)
 const QUEST_SETTINGS_BOTTOM = questGridBottom(QUEST_SETTING_TOP, Math.ceil(QUEST_SETTING_ROWS.length / QUEST_SETTING_COLS), QUEST_SETTING_ROW_H, QUEST_SETTING_BTN_H)
 const QUEST_BACKPACK_BOTTOM = QUEST_SLOTS_TOP - QUEST_SLOTS_H * 1.5
 const QUEST_HELP_BOTTOM = QUEST_VIEW_TOP - QUEST_HELP_H - 0.05
@@ -2723,6 +2849,12 @@ function buildDebugView() {
     paint: (ctx, i, x, y, w, h) => paintQuestCell(ctx, x, y, w, h, questRowLabel(QUEST_TOGGLE_ROWS[i]), QUEST_MONO(26)),
   })
   group.add(questDebugGrid.mesh)
+  questScenarioGrid = buildQuestGrid({
+    count: SCENARIO_CELLS, cols: QUEST_PANEL_COLS,
+    colW: QUEST_PANEL_COL_W, gap: QUEST_PANEL_COL_GAP, rowH: QUEST_ROW_H, btnH: QUEST_BTN_H, top: QUEST_SCENARIO_TOP,
+    paint: (ctx, i, x, y, w, h) => paintQuestCell(ctx, x, y, w, h, scenarioLabel(i), QUEST_MONO(26), i === SCENARIOS.length ? '#4a2a2a' : scenarioActive === SCENARIOS[i].id ? '#2c6a45' : '#2a3f5f'),
+  })
+  group.add(questScenarioGrid.mesh)
   return group
 }
 
@@ -2865,7 +2997,7 @@ function setQuestView(view) {
   if (view === 'items') paintItems()
   if (view === 'quests') paintQuestList(pocketHost !== null ? pocketHost.tab() : ['No quests are kept out here.'])
   if (view === 'settings') questHitMeshes.push(questSettingsGrid.mesh)
-  if (view === 'debug') questHitMeshes.push(questDebugGrid.mesh)
+  if (view === 'debug') questHitMeshes.push(questDebugGrid.mesh, questScenarioGrid.mesh)
   // The stats are drawn only while the debug view is up, so catch them up now
   // rather than a quarter-second later.
   updateQuestStats()
@@ -3099,6 +3231,8 @@ function questActionAt(hit) {
   if (s >= 0) return () => activateQuestButton(QUEST_SETTING_ROWS[s].key)
   const d = questDebugGrid.indexAt(hit)
   if (d >= 0) return () => activateQuestButton(QUEST_TOGGLE_ROWS[d].key)
+  const sc = questScenarioGrid.indexAt(hit)
+  if (sc >= 0) return () => (sc === SCENARIOS.length ? leaveScenario() : jumpToScenario(SCENARIOS[sc])).catch(reportRuntimeError)
   return null
 }
 
@@ -6038,7 +6172,7 @@ async function buildRoom(room, at) {
     const threads = safeThreads({ roads: roadPlan.ways.filter((w) => w.pts).flatMap((w) => w.pts), towns: townPlan.towns })
     const tiers = new TierField(islandBake.biomes, ISLAND_BIOMES.map((b) => b.id))
     const habitat = swampHabitat(height, { waterLevel: (x, z) => layers.waterLevelAt(x, z), water: new WaterIndex(islandBake.result.doc) })
-    const site = siteQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => islandBake.coast.at(x, z), roadM: threads.roadM, townM: threads.townM,
+    const site = scenarioSite = siteQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: (x, z) => tiers.at(x, z), coastM: (x, z) => islandBake.coast.at(x, z), roadM: threads.roadM, townM: threads.townM,
       height: (x, z) => height.heightAt(x, z), snowLine: (x, z) => layers.snowLineAt(x, z), waterLevel: habitat.waterLevel, cover: (x, z) => biome.coverAt(x, z), water: habitat.water, opening: room.spawn })
     if (townsfolk !== null && townsfolk.journeys !== null) {
       const regionAt = regionQuery({ biome: (x, z) => ISLAND_BIOMES[islandBake.biomes.at(x, z)].id, tier: tiers, coast: islandBake.coast, threads })

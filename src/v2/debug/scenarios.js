@@ -120,16 +120,23 @@ const placeCave = (ctx) => {
   return at
 }
 
+// Outside the Vault's 60 m reach with the Vault in plain view: the terrain between her eye and its door stays below the sight line.
 const placeSummit = (ctx) => {
   const v = ctx.vault
   let best = null
-  for (let k = 0; k < 16; k++) {
-    const a = (k * TAU) / 16, x = v.x + 72 * Math.cos(a), z = v.z + 72 * Math.sin(a)
+  for (let r = 64; r <= 78; r += 2) for (let k = 0; k < 24; k++) {
+    const a = (k * TAU) / 24, x = v.x + r * Math.cos(a), z = v.z + r * Math.sin(a)
     if (!standable(ctx, x, z)) continue
+    const eye = ctx.height(x, z) + 1.7, aim = v.y + 6
+    let clear = true
+    for (let t = 1; t < 20; t++) {
+      const u = t / 20
+      if (ctx.height(x + (v.x - x) * u, z + (v.z - z) * u) > eye + (aim - eye) * u - 0.5) { clear = false; break }
+    }
     const rise = Math.abs(ctx.height(x, z) - v.y)
-    if (best === null || rise < best.rise) best = { x, z, rise }
+    if (clear && (best === null || rise < best.rise)) best = { x, z, rise }
   }
-  if (best === null) fail('vault-summit', 'no standable place 72 m from the Vault')
+  if (best === null) fail('vault-summit', 'no standable place 64-78 m from the Vault with its door in view')
   return { x: best.x, z: best.z, ...face(best.x, best.z, v.x, v.z) }
 }
 

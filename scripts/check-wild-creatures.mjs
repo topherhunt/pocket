@@ -10,10 +10,11 @@ import { readFileSync } from 'node:fs'
 import * as THREE from 'three'
 
 import { ALL_DAY, GROUNDS, HABITATS, HOURS, REACTIONS, SURFACE, TIER_ORDER, UNSEEN, WATER, WOODED, inHours, reactionOf } from '../src/pocket/habitat.js'
-import { BIOME_TIER, START_RING, TierField, safeThreads } from '../src/pocket/danger.js'
+import { BIOME_TIER, START_RING, TierField, safeThreads, wildBand } from '../src/pocket/danger.js'
 import { SPAWN, WaterIndex, cellGroup, groupAt, regimeAt, siteQuery } from '../src/pocket/spawn.js'
 import { SEED } from '../src/v2/config.js'
 import { levelScale } from '../src/pocket/stats.js'
+import { CLEARING } from '../src/pocket/clearing.js'
 import { planWorld } from '../src/v2/layers/world-plan.js'
 import { BiomeField } from '../src/v2/layers/biome.js'
 import { BiomeQuery } from '../src/v3/query.js'
@@ -264,6 +265,29 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   check(km > 3 && n / km >= 3, 'no journey through wild country goes far without a fight', `${(n / km).toFixed(1)} encounters per km over ${km.toFixed(1)} km`)
 }
 
+// While a fight is on, no other creature turns on her: a second encounter would make FightController.begin throw.
+{
+  let fights = 0, second = 0, held = 0
+  for (const [i, { x, z }] of spots(8, 7, wild).entries()) {
+    const w = WI.newWorld(), yaw = i * 0.8, you = { x, z, yaw }
+    let fight = null
+    w.onEncounter((e) => {
+      if (fight) { second++; return }
+      fight = e
+      fights++
+      w.freeze(e.pack.map((p) => p.id))
+    })
+    w.warm(you, T(0))
+    let t = 0
+    for (let s = 0; s < 2000 && !fight && WI.coastM(you.x, you.z) >= 0; t += 0.2) {
+      you.x += Math.cos(yaw) * 0.29; you.z += Math.sin(yaw) * 0.29; s += 0.29
+      w.update(you, T(t), 0.2)
+    }
+    if (fight) for (let k = 0; k < 600; k++, t += 0.2) { w.update(you, T(t), 0.2); held++ }
+  }
+  check(fights >= 4 && second === 0, 'no second creature strikes while a fight is on', `${fights} fights, ${second} second encounters in ${held * 0.2 | 0} s held`)
+}
+
 // Off the road the creatures a spot holds are stronger than beside it.
 {
   const mean = (pts) => { let sum = 0, cnt = 0; for (const p of pts) { const w = WI.newWorld(); w.warm({ ...p, yaw: 0 }, T(0)); for (const c of w.creatures) if (Math.hypot(c.x - p.x, c.z - p.z) < 120) { sum += c.level; cnt++ } } return sum / cnt }
@@ -313,6 +337,20 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   check(wcFar.rung.view.getVisibleAt && [...wcFar.rung.held].every((e) => e.card >= 0 && wcFar.rung.view.getVisibleAt(e.card)), 'a held card is a visible instance of the pool')
   check([...wcFar.live.values()].filter((e) => e.card >= 0).every((e) => e.rung === 1), 'only creatures on the card rung hold a card')
   check([...wcFar.live.values()].filter((e) => e.rung === 0).every((e) => e.card < 0), 'a creature on the mesh rung holds no card')
+}
+
+{
+  const forms = Object.values(JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms)
+  const CEILING_M = 10.5
+  const biggest = forms.reduce((a, f) => (f.sizeM > a.sizeM ? f : a))
+  const maxCorrupt = biggest.sizeM * levelScale(100) * CLEARING.size
+  check(maxCorrupt <= CEILING_M, `no creature is drawn past ${CEILING_M} m, a corrupt level 100 one included`, `${biggest.id} ${maxCorrupt.toFixed(2)} m`)
+  const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
+  const seen = Object.fromEntries([...'HCSFA'].map((t) => {
+    const [lo, hi] = wildBand(t)
+    return [t, median(forms.filter((f) => f.tier === t).map((f) => f.sizeM * levelScale((lo + hi) / 2)))]
+  }))
+  check('HCSFA'.split('').every((t, i, all) => i === 0 || seen[all[i - 1]] < seen[t]), 'the median size seen at a tier\'s mid wild level rises H < C < S < F < A', Object.entries(seen).map(([t, m]) => `${t} ${m.toFixed(2)}`).join(', '))
 }
 
 const count = {}

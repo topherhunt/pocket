@@ -17,6 +17,7 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 | -- | [systems/trainers.md](systems/trainers.md) | The travelling trainers: roster, temperaments, fights, tips, trades |
 | -- | [systems/tips.md](systems/tips.md) | Every mechanic a player needs, as things NPCs say unasked or when asked; fact versus hearsay |
 | -- | [systems/town-names.md](systems/town-names.md) | Procedural per-biome town names, exit signposts, townsfolk directions to labyrinths and hermits |
+| -- | [systems/debug-scenarios.md](systems/debug-scenarios.md) | The debug panel's scenario buttons: bookmarked game moments, save safety, how to add one |
 | -- | [workstreams/](workstreams/README.md) | One brief per workstream, and the concept art in [art/](art/) |
 
 ## Decided (Topher, 2026-10-20)

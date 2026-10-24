@@ -2,8 +2,9 @@
 // each creature on a schedule that is a pure function of the shared clock, and runs the awareness that turns a stalker
 // into an encounter. Headless; src/v2/render/wild-creatures.js only draws what this holds.
 //
-// Netplay: ids, species, levels and the scheduled position are functions of (seed, day, hour, cell) and the room's
-// `seconds`, never of local time or Math.random. Engagement (`off`, `mode`) is local to the client that provoked it.
+// Netplay: ids, species, levels and the whole schedule (place, clip, perch height, drink trip, herd drift) are functions of
+// (seed, ids, the room's `seconds`), never of local time or Math.random. Reactions (`off`, `mode`) are local to the client
+// that provoked them; a fight, own or a peer's, is read off the engaged creatures (`fx`).
 
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
@@ -18,14 +19,23 @@ export const WILD = {
   epoch: 28, // wander epoch, seconds
   walkShare: 0.85, // longest walk, of an epoch
   fade: 1.2, // seconds to scale in or out
-  alert: [0.7, 1.4], // seconds from noticing to acting; a display holds `displayS`
+  alert: [0.7, 1.4], // seconds from noticing to acting; a display holds `displayS`, a stalker `holdS`
   displayS: 1.8,
+  holdS: [1, 2],
   holdAt: { defend: 0.55, display: 0.6 }, // of its sense, how close you must come before a holder charges
   giveUp: 2, // a hunter quits past this many senses
   huntMaxS: 25,
-  fleeMaxS: 14,
-  cornerS: 5, // a runner still within `cornerM` after this long turns on you
-  cornerM: 4,
+  stalkV: 1.25, // stalk speed, of walkV
+  stalkMaxS: 45,
+  backV: 0.5, // prey backs away at this share of walkV, facing you
+  backCalm: 1.3, // and calms once you are this many senses off
+  backMaxS: 30,
+  callGapS: 40, // one call per creature per this long
+  fightM: 15, // creatures not in a fight keep this far from one, plus their own size, and do not notice anyone in it
+  restSense: 0.3, // a resting creature still notices within this share of its sense
+  driftM: 6, // a herd's centre moves this far a wander epoch
+  herdReach: 6, // and a member roams this far round the centre
+  drinkR: [8, 14, 20, 26], // shore searched at these ranges from the group's centre
   calmS: 25, // after release, no notice for this long
   rustleM: 40,
   seenM: 50,
@@ -34,7 +44,13 @@ export const WILD = {
   hunger: 1.5, // reward multiplier per unit of danger
 }
 
-const PLAN_LIFT = { flyer: 3.5, floater: 1.6 }
+// Perch height ranges (m) by plan; a flyer also lands (HOP_M of ground wander, in 4 s beats).
+const AIR = { flyer: [0.6, 3.9], floater: [0.6, 2.4] }
+const HOP_M = 2.5
+const REACTING = new Set(['alert', 'hold', 'stalk', 'hunt', 'back'])
+const CALLS = new Set(['stalk', 'flee', 'display'])
+// Cumulative shares of the beats at a waypoint [graze, look, rest]; the rest is a stand.
+const BEATS = { herb: [0.35, 0.5, 0.65], pred: [0.1, 0.35, 0.55] }
 // Families whose every ground is water stay in it (spawn.js `swims`).
 const SWIMS = new Set(Object.entries(HABITATS).filter(([, H]) => H.ground.every((g) => WATER.includes(g))).map(([f]) => f))
 
@@ -43,7 +59,15 @@ const hash = (...k) => {
   for (const v of k) h = Math.imul(h ^ (v | 0), 0x01000193) ^ (h >>> 13)
   return mulberry32(h >>> 0)
 }
+// Allocation-free hash to [0, 1) for per-frame draws; `hash` (a mulberry32 stream) is for once-per-epoch ones.
+const hf = (a, b, c, d) => {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b | 0, 0xc2b2ae35) ^ Math.imul(c | 0, 0x27d4eb2f) ^ Math.imul(d | 0, 0x165667b1)
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39)
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
+}
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
+const smooth = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u))
 
 /** How far a creature of `size` metres (roster sizeM times its level and corruption scale) wanders from its home. */
 export const leashOf = (size) => clamp(3 + 2.2 * Math.sqrt(size), 4, 12)
@@ -71,6 +95,8 @@ export class WildWorld {
     this.now = 0
     this.gone = new Set() // ids removed this roll day or the last; the cell refill must not remake them
     this.pins = new Map() // id -> { x, z, heading } held there instead of the schedule
+    this.fx = [] // x, z of every engaged creature: the fights this client knows of, its own and a peer's
+    this.youFight = false // she is within fightM of one
     this.corruptAt = null // (x, z) -> { id, step } inside an uncleared corruption zone, else null: its creatures are fiercer, hostile and untameable
   }
 
@@ -162,6 +188,7 @@ export class WildWorld {
     this.day = time.day
     this.hour = hourI
     this.#stream(you, { day: time.day, hour: hourI }, stale, budget)
+    this.#fights(you)
     for (const c of this.list) this.#step(c, you, dt)
     this.#cull(you)
     this.#senses(you)
@@ -197,8 +224,8 @@ export class WildWorld {
     const members = []
     for (const old of cell?.members ?? []) {
       if (fresh.has(old.id)) {
-        // Whether it beds down follows the hour for every client alike, whenever the creature was made.
-        old.rests = !g.active
+        // Whether a guard beds down follows the hour for every client alike, whenever the creature was made.
+        old.rests = !!fresh.get(old.id).guard && !g.active
         if (old.mode === 'wander') old.resting = old.rests
         members.push(old)
         fresh.delete(old.id)
@@ -233,16 +260,29 @@ export class WildWorld {
     const seedKey = [this.seed, ...id.split(',').map(Number)]
     const scale = levelScale(level) * (zone === null ? 1 : CLEARING.size)
     const size = body.sizeM * scale
+    const H = HABITATS[g.family]
+    const [gi, gj, gday] = group.split(',').map(Number), night = group.endsWith(',night')
+    // Slow and steady when big, quick and restless when small, flighty when prey, deliberate when a hunter.
+    const tempo = clamp(1.25 - 0.18 * Math.sqrt(size) - 0.05 * tierIndex + (reaction === 'flee' ? 0.15 : reaction === 'stalk' ? -0.1 : 0), 0.65, 1.4)
+    // A family out of its tag's hour (a nocturnal one by day) is awake and watchful rather than grazing or dozing.
+    const offTag = H.active !== (night ? 'night' : 'day')
+    const beats = BEATS[H.diet].slice()
+    if (offTag) { beats[1] += 0.2; beats[2] = beats[1] }
+    else { beats[2] = beats[1] + (beats[2] - beats[1]) * clamp(1.6 - tempo, 0, 1.5) }
+    const guard = !!m.guard
     return {
-      id, key, group, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale,
+      id, key, group, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale, size,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
-      resting: !g.active, rests: !g.active, home: { x: hx, z: hz }, seedKey,
-      leash: leashOf(size), restless: reaction === 'ignore' ? 0.35 : 0.7,
-      walkV: clamp(0.7 + 0.35 * Math.sqrt(size), 0.5, 1.6), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
+      resting: guard && !g.active, rests: guard && !g.active, guard, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
+      herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: { x: g.x, z: g.z }, beats, tempo,
+      drinkP: H.diet === 'herb' ? 0.14 : 0.07, flies: body.plan === 'flyer', floats: body.plan === 'floater',
+      leash: leashOf(size), restless: clamp((reaction === 'ignore' ? 0.35 : 0.7) * tempo, 0.1, 0.95),
+      walkV: clamp((0.7 + 0.35 * Math.sqrt(size)) * (0.75 + 0.25 * tempo), 0.5, 1.7), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
       sense: senseM(reaction, tierIndex), attackM: clamp(1.4 + 0.35 * size, 1.4, 4),
-      lift: PLAN_LIFT[body.plan] ?? 0, phase: hash(...seedKey, 0x7a1c)() * 100,
+      threatM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(2.5 + 0.5 * size, 3, 6), rushM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(3 + size, 4, 8), phase: hash(...seedKey, 0x7a1c)() * 100, air: 0, calledAt: -1e9, from: null,
       mode: 'wander', off: { x: 0, z: 0 }, x: hx, z: hz, y: 0, heading: hash(...seedKey, 0x4d)() * 2 * Math.PI, anim: 'idle', animAt: this.now,
       born: this.now, dying: null, oneShot: null, oneShotAt: 0, t: 0, sensed: false, seen: false, calmUntil: 0, epochK: null, wps: null,
+      sch: { x: hx, z: hz, heading: 0, anim: 'idle', air: 0, rest: false },
     }
   }
 
@@ -259,20 +299,65 @@ export class WildWorld {
 
   // --- the wander schedule ------------------------------------------------------------------------------------------
 
-  #waypoint(c, k) {
-    const rand = hash(...c.seedKey, k, 0x3b)
-    const reach = c.leash * (rand() < c.restless ? 1 : 0.15)
-    for (let n = 0; n < 6; n++) {
-      const a = rand() * 2 * Math.PI, r = reach * Math.sqrt(rand())
-      const x = c.home.x + r * Math.cos(a), z = c.home.z + r * Math.sin(a)
-      if (this.#ok(c.swims, x, z)) return { x, z, graze: hash(...c.seedKey, k, 0x9e)() < 0.3 }
-    }
-    return { x: c.home.x, z: c.home.z, graze: false }
+  #wet(x, z) {
+    const wl = this.waterLevel(x, z)
+    return (wl !== null && wl > this.height(x, z)) || this.coastM(x, z) < 0
   }
 
-  /** Where the schedule has `c` at `t`: { x, z, heading, walking, graze }. Pure in (c, t). */
+  /** The dry ground beside the nearest water within drinkR of (hx, hz), found from the angle `a0`: { x, z, face } or null. */
+  #shore(hx, hz, a0) {
+    for (let n = 0; n < 8; n++) {
+      const ang = a0 + (n * Math.PI) / 4, ca = Math.cos(ang), sa = Math.sin(ang)
+      for (const r of WILD.drinkR) {
+        if (!this.#wet(hx + r * ca, hz + r * sa)) continue
+        for (let q = r - 2; q >= 0; q -= 2) if (this.#ok(false, hx + q * ca, hz + q * sa)) return { x: hx + q * ca, z: hz + q * sa, face: ang }
+        return null
+      }
+    }
+    return null
+  }
+
+  /** Epoch `k`'s waypoint: where, what it does on arrival (graze, look, rest, drink, stand, or ground for a landing flyer) and the flyer's height. Pure in (c, k). */
+  #waypoint(c, k) {
+    const rand = hash(...c.seedKey, k, 0x3b)
+    const roam = rand() < c.restless
+    const roll = rand()
+    const dir = rand() * 2 * Math.PI
+    const [lo, hi] = c.flies ? AIR.flyer : c.floats ? AIR.floater : [0, 0]
+    const wp = { x: c.home.x, z: c.home.z, kind: 'stand', graze: false, dir, h: lo + (hi - lo) * rand(), land: c.flies && rand() < 0.3, rs: 10 + 20 * rand(), lp: rand() * 2 * Math.PI, face: dir }
+    wp.kind = c.flies ? (wp.land ? 'ground' : roll < 0.35 ? 'look' : 'stand') : roll < c.beats[0] ? 'graze' : roll < c.beats[1] ? 'look' : roll < c.beats[2] ? 'rest' : 'stand'
+    // A herd moves as one: a drifting centre, each member roaming a few metres round it (or the group drinks).
+    let cx = c.home.x, cz = c.home.z, reach = c.leash * (roam && wp.kind !== 'rest' ? 1 : 0.15)
+    if (c.herd) {
+      const r = hash(...c.gseed, k, 0xd1)
+      const a = r() * 2 * Math.PI, d = WILD.driftM * Math.sqrt(r())
+      cx = c.anchor.x + d * Math.cos(a)
+      cz = c.anchor.z + d * Math.sin(a)
+      reach = Math.min(reach, WILD.herdReach)
+      if (!c.swims && r() < c.drinkP) {
+        const shore = this.#shore(cx, cz, r() * 2 * Math.PI)
+        if (shore) { cx = shore.x; cz = shore.z; reach = Math.min(reach, 3); wp.kind = 'drink'; wp.face = shore.face }
+      }
+    } else if (!c.swims && !c.flies && wp.kind !== 'rest' && hash(...c.seedKey, k, 0xd2)() < c.drinkP) {
+      const shore = this.#shore(cx, cz, rand() * 2 * Math.PI)
+      if (shore) { cx = shore.x; cz = shore.z; reach = Math.min(reach, 3); wp.kind = 'drink'; wp.face = shore.face }
+    }
+    for (let n = 0; n < 6; n++) {
+      const a = rand() * 2 * Math.PI, r = reach * Math.sqrt(rand())
+      const x = cx + r * Math.cos(a), z = cz + r * Math.sin(a)
+      if (this.#ok(c.swims, x, z)) { wp.x = x; wp.z = z; return wp }
+    }
+    wp.kind = wp.kind === 'drink' || wp.kind === 'rest' ? 'stand' : wp.kind
+    return wp
+  }
+
+  /** Where the schedule has `c` at `t`, in `c.sch`: { x, z, heading, anim, air, rest }. Pure in (c, t). */
   #sched(c, t) {
-    if (c.resting) return { x: c.home.x, z: c.home.z, heading: c.heading, walking: false, graze: false }
+    const s = c.sch
+    if (c.resting) {
+      s.x = c.home.x; s.z = c.home.z; s.heading = c.heading; s.anim = 'sleep'; s.air = 0; s.rest = true
+      return s
+    }
     const E = WILD.epoch, k = Math.floor((t + c.phase) / E)
     if (c.epochK !== k) {
       c.wps = { a: c.epochK === k - 1 ? c.wps.b : this.#waypoint(c, k - 1), b: this.#waypoint(c, k) }
@@ -280,77 +365,169 @@ export class WildWorld {
     }
     const { a, b } = c.wps
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz)
-    const walkS = Math.min(WILD.walkShare * E, d / c.walkV)
+    const aloft = c.flies || c.floats
+    // A flyer's trip is also its climb or descent: a metre takes about a second.
+    const dh = aloft ? Math.abs((b.land ? 0 : b.h) - (a.land ? 0 : a.h)) : 0
+    const walkS = Math.min(WILD.walkShare * E, Math.max(d / c.walkV, dh))
     const into = t + c.phase - k * E
     const u = walkS > 0 ? Math.min(1, into / walkS) : 1
-    const heading = d > 0.3 ? Math.atan2(dz, dx) : c.heading
-    return { x: a.x + dx * u, z: a.z + dz * u, heading, walking: d > 0.3 && u < 1, graze: u >= 1 && b.graze }
+    const heading = d > 0.3 ? Math.atan2(dz, dx) : b.dir
+    const bob = aloft ? 0.1 * Math.sin(t * 2 + c.phase) : 0
+    s.x = a.x + dx * u; s.z = a.z + dz * u; s.heading = heading; s.rest = false
+    if ((d > 0.3 || dh > 0.05) && u < 1) {
+      s.anim = 'walk'
+      s.air = 0
+      if (aloft) {
+        // Cruise height eases between the two perches; a landing flyer comes down over the last seconds, a taking-off one climbs over the first.
+        let h = a.h + (b.h - a.h) * smooth(u) + bob
+        if (a.land) h *= smooth(into / Math.min(2.2, walkS * 0.5))
+        if (b.land) h *= smooth((walkS - into) / Math.min(2.5, walkS * 0.5))
+        s.air = h
+      }
+      return s
+    }
+    const at = into - walkS, len = E - walkS
+    s.anim = 'idle'
+    s.air = b.land ? 0 : b.h + bob
+    if (c.flies && b.land) {
+      // On the ground: 4 s beats of a hop (a flap-hop to a spot within HOP_M), a peck, or a stand; eased in from the landing and out to the takeoff.
+      const J = Math.min(Math.floor(at / 4), 6)
+      let px = 0, pz = 0
+      for (let j = 0; j < J; j++) if (hf(c.hid, k, j, 3) < 0.5) { const r = HOP_M * hf(c.hid, k, j, 2), g = hf(c.hid, k, j, 1) * 2 * Math.PI; px = r * Math.cos(g); pz = r * Math.sin(g) }
+      const f = at - J * 4, env = smooth(at / 3) * smooth((len - at) / 3)
+      s.air = 0
+      if (hf(c.hid, k, J, 3) < 0.5) {
+        const r = HOP_M * hf(c.hid, k, J, 2), g = hf(c.hid, k, J, 1) * 2 * Math.PI
+        const qx = r * Math.cos(g), qz = r * Math.sin(g), v = Math.min(1, f / 0.9)
+        if (v < 1) { s.anim = 'walk'; s.air = 0.25 * Math.sin(Math.PI * v); s.heading = Math.atan2(qz - pz, qx - px) }
+        else s.anim = hf(c.hid, k, J, 4) < 0.5 ? 'graze' : 'idle'
+        px += (qx - px) * v; pz += (qz - pz) * v
+      } else s.anim = hf(c.hid, k, J, 4) < 0.5 ? 'graze' : 'idle'
+      s.x += px * env; s.z += pz * env; s.air *= env
+      return s
+    }
+    switch (b.kind) {
+      case 'graze': s.anim = 'graze'; break
+      case 'drink': s.anim = 'graze'; s.heading = b.face; break
+      case 'look': s.anim = 'alert'; s.heading = heading + 1.4 * Math.sin((2 * Math.PI * at) / 7 + b.lp); break
+      case 'rest':
+        s.rest = at < b.rs
+        s.anim = s.rest ? 'sleep' : 'idle'
+        break
+    }
+    return s
   }
 
   // --- behaviour ----------------------------------------------------------------------------------------------------
 
+  /** Refresh `fx` from the engaged creatures: the fights this client holds, its own and a peer's (net.js freezes and pins a watched fight's foes). */
+  #fights(you) {
+    const fx = this.fx
+    fx.length = 0
+    for (const c of this.list) if (c.mode === 'engaged' && c.dying === null) fx.push(c.x, c.z)
+    this.youFight = false
+    for (let i = 0; i < fx.length; i += 2) if (Math.hypot(you.x - fx[i], you.z - fx[i + 1]) < WILD.fightM) this.youFight = true
+  }
+
+  /** Index into `fx` of the nearest fight whose circle (fightM plus `size`) holds (x, z), else -1. */
+  #circle(x, z, size) {
+    const fx = this.fx
+    let at = -1, best = WILD.fightM + size
+    for (let i = 0; i < fx.length; i += 2) {
+      const d = Math.hypot(x - fx[i], z - fx[i + 1])
+      if (d < best) { best = d; at = i }
+    }
+    return at
+  }
+
   #step(c, you, dt) {
     const s = this.#sched(c, this.now)
     const reaction = c.reaction
-    const toYou = () => Math.hypot(you.x - c.x, you.z - c.z)
     const face = (x, z) => { c.heading = Math.atan2(z - c.z, x - c.x) }
+    // Moves c by v*dt toward (tx, tz) in the world, however far the schedule has drifted from it meanwhile.
     const move = (tx, tz, v) => {
       const dx = tx - c.x, dz = tz - c.z, d = Math.hypot(dx, dz)
       if (d < 1e-6) return
       const step = Math.min(d, v * dt)
-      const nx = c.off.x + (dx / d) * step, nz = c.off.z + (dz / d) * step
-      if (this.#ok(c.swims, s.x + nx, s.z + nz)) { c.off.x = nx; c.off.z = nz }
+      const nx = c.x + (dx / d) * step, nz = c.z + (dz / d) * step
+      if (this.#ok(c.swims, nx, nz)) { c.off.x = nx - s.x; c.off.z = nz - s.z }
     }
     const anim = (name) => { if (c.anim !== name) { c.anim = name; c.animAt = this.now } }
     c.t += dt
-    const d = toYou()
+    const d = Math.hypot(you.x - c.x, you.z - c.z)
+    const fights = this.fx.length > 0
+    // Nobody outside a fight notices anyone in it, and whatever was stalking, fleeing or charging stands down.
+    const hushed = fights && (this.youFight || this.#circle(c.x, c.z, c.size) >= 0)
+    if (hushed && REACTING.has(c.mode)) this.#calm(c)
 
     if (c.mode === 'gone' || c.mode === 'engaged') {
       if (c.mode === 'engaged' && !this.pins.has(c.id)) face(you.x, you.z)
     } else if (c.mode === 'wander') {
       const offLen = Math.hypot(c.off.x, c.off.z)
-      if (offLen > 0.05) {
-        const step = Math.min(offLen, c.walkV * 1.5 * dt)
-        c.heading = Math.atan2(-c.off.z, -c.off.x)
-        c.off.x -= (c.off.x / offLen) * step
-        c.off.z -= (c.off.z / offLen) * step
+      const out = fights ? this.#circle(c.x, c.z, c.size) : -1
+      if (out >= 0) {
+        // Inside a fight's circle: walk out, calmly.
+        const ax = c.x - this.fx[out], az = c.z - this.fx[out + 1]
+        c.heading = Math.atan2(az, ax)
+        move(c.x + ax, c.z + az, c.walkV)
         anim('walk')
+      } else if (offLen > 0.05) {
+        const step = Math.min(offLen, c.walkV * 1.5 * dt)
+        const nx = c.x - (c.off.x / offLen) * step, nz = c.z - (c.off.z / offLen) * step
+        if (fights && this.#circle(nx, nz, c.size) >= 0) {
+          c.off.x = c.x - s.x
+          c.off.z = c.z - s.z
+          anim('idle')
+        } else {
+          c.heading = Math.atan2(-c.off.z, -c.off.x)
+          c.off.x = nx - s.x
+          c.off.z = nz - s.z
+          anim('walk')
+        }
       } else {
         c.off.x = c.off.z = 0
         c.heading = s.heading
-        anim(c.resting ? 'sleep' : s.walking ? 'walk' : s.graze ? 'graze' : 'idle')
+        anim(s.anim)
       }
-      if (this.now >= c.calmUntil) {
-        const sense = c.resting ? STARTLE_M : reaction === 'ignore' ? STARTLE_M : c.sense
-        if (notices({ x: c.x, z: c.z, heading: c.heading }, you, sense)) this.#alarm(c)
+      if (this.now >= c.calmUntil && !hushed) {
+        const sense = c.resting || reaction === 'ignore' ? STARTLE_M : s.rest ? Math.max(STARTLE_M, c.sense * WILD.restSense) : c.sense
+        if (notices({ x: c.x, z: c.z, heading: c.heading }, you, sense)) this.#alarm(c, d)
       }
     } else if (c.mode === 'alert') {
       face(you.x, you.z)
       anim('alert')
-      if (c.t >= c.alertFor) {
-        if (reaction === 'flee') this.#to(c, 'flee')
-        else if (reaction === 'stalk' || reaction === 'ignore') this.#to(c, 'hunt')
-        else this.#to(c, 'hold')
-      }
+      if (c.t >= c.alertFor) this.#to(c, reaction === 'flee' ? 'back' : reaction === 'stalk' ? 'stalk' : reaction === 'ignore' ? 'hunt' : 'hold')
     } else if (c.mode === 'hold') {
       face(you.x, you.z)
       anim('alert')
       if (d < c.sense * WILD.holdAt[reaction]) this.#to(c, 'hunt')
       else if (d > c.sense * WILD.giveUp || c.t > 20) this.#calm(c)
+    } else if (c.mode === 'stalk') {
+      face(you.x, you.z)
+      anim('walk')
+      if (d <= c.rushM) this.#to(c, 'hunt')
+      else {
+        move(you.x, you.z, c.walkV * WILD.stalkV)
+        if (d > c.sense * WILD.giveUp || c.t > WILD.stalkMaxS) this.#calm(c)
+      }
     } else if (c.mode === 'hunt') {
       face(you.x, you.z)
       anim('run')
       if (d <= c.attackM) this.#strike(c, you)
+      else if (c.from === 'back' && d > c.threatM * 2) this.#to(c, 'back')
       else {
         move(you.x, you.z, c.runV)
         if (d > c.sense * WILD.giveUp || c.t > WILD.huntMaxS) this.#calm(c)
       }
-    } else if (c.mode === 'flee') {
-      c.heading = Math.atan2(c.z - you.z, c.x - you.x)
-      anim('run')
-      move(c.x + Math.cos(c.heading) * 10, c.z + Math.sin(c.heading) * 10, c.runV)
-      if (c.t > WILD.cornerS && d < WILD.cornerM) this.#to(c, 'hunt')
-      else if (d > c.sense * 1.7 || c.t > WILD.fleeMaxS) this.#calm(c)
+    } else if (c.mode === 'back') {
+      // Prey backs away slowly, facing you, and charges only once you are inside its threat radius.
+      face(you.x, you.z)
+      anim('walk')
+      if (d <= c.threatM) this.#to(c, 'hunt')
+      else {
+        move(2 * c.x - you.x, 2 * c.z - you.z, c.walkV * WILD.backV)
+        if (d > c.sense * WILD.backCalm || c.t > WILD.backMaxS) this.#calm(c)
+      }
     }
 
     const pin = this.pins.get(c.id)
@@ -366,7 +543,10 @@ export class WildWorld {
     if (c.swims) {
       const wl = this.waterLevel(c.x, c.z)
       c.y = Math.max(ground + 0.05, (wl ?? ground) - Math.min(0.4, 0.25 * this.bodies[c.key].sizeM * c.scale))
-    } else c.y = ground + c.lift
+    } else {
+      c.air = c.resting ? 0 : s.air
+      c.y = ground + c.air
+    }
     if (c.oneShot && this.now - c.oneShotAt >= this.bodies[c.key].clips[c.oneShot].dur) c.oneShot = null
   }
 
@@ -388,7 +568,7 @@ export class WildWorld {
     return n
   }
 
-  #to(c, mode) { c.mode = mode; c.t = 0 }
+  #to(c, mode) { c.from = c.mode; c.mode = mode; c.t = 0 }
 
   #calm(c) {
     this.pins.delete(c.id)
@@ -398,14 +578,19 @@ export class WildWorld {
     c.calmUntil = this.now + WILD.calmS
   }
 
-  /** Noticed: this one and its group (within 30 m) turn, each after its own beat. */
-  #alarm(c) {
+  /** Noticed at `dist`: this one calls (if its kind does) and its group (within 30 m) turns, each after its own beat. */
+  #alarm(c, dist) {
     for (const o of this.list) {
       if (o.mode !== 'wander' || o.group !== c.group || (o !== c && Math.hypot(o.x - c.x, o.z - c.z) > 30)) continue
       this.#to(o, 'alert')
       const r = hash(...o.seedKey, 0xa1)()
-      o.alertFor = (o.reaction === 'display' ? WILD.displayS : WILD.alert[0] + (WILD.alert[1] - WILD.alert[0]) * r) * (o === c ? 1 : 1.2)
+      const [lo, hi] = o.reaction === 'stalk' ? WILD.holdS : WILD.alert
+      o.alertFor = (o.reaction === 'display' ? WILD.displayS : lo + (hi - lo) * r) * (o === c ? 1 : 1.2)
       o.resting = false
+    }
+    if (CALLS.has(c.reaction) && this.now - c.calledAt >= WILD.callGapS) {
+      c.calledAt = this.now
+      for (const cb of this.senseCbs) cb({ kind: 'call', id: c.id, reaction: c.reaction, dist })
     }
   }
 
@@ -413,7 +598,8 @@ export class WildWorld {
     const lead = { id: c.id, family: c.family, x: c.x, z: c.z }
     const near = this.list.filter((o) => o.mode !== 'engaged' && o.mode !== 'gone' && !o.dying)
     const pack = packFor(lead, near, you).map((p) => this.byId.get(p.id))
-    for (const p of pack) { p.mode = 'engaged'; p.anim = p === c ? 'attack' : 'alert'; p.animAt = this.now }
+    for (const p of pack) { p.mode = 'engaged'; p.anim = p === c ? 'attack' : 'alert'; p.animAt = this.now; this.fx.push(p.x, p.z) }
+    this.youFight = true
     const event = {
       id: c.id, family: c.family, form: c.form, tier: c.tier, level: c.level, danger: c.danger, roadM: c.roadM,
       rewardMul: c.rewardMul, reaction: c.reaction, x: c.x, z: c.z, corrupt: c.corrupt,
