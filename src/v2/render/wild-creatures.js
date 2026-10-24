@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CARD_RUNGS, LOD_DEG, LOD_STEP, distAt, ladderTier } from './critters.js'
+import { CARD_RUNGS, LOD_DEG, LOD_HYSTERESIS, LOD_STEP, distAt, ladderTier, lodReach } from './critters.js'
 import { CardRung } from './card-rung.js'
 import { levelScale } from '../../pocket/stats.js'
 import { cardPicture } from './shared-cards.js'
@@ -366,6 +366,8 @@ export class WildCreatures {
       const d = Math.hypot(c.x - you.x, c.z - you.z)
       if (d > DRAW.drawM) continue
       const body = this.bodies[c.key]
+      // Past its card's reach a body is nothing, and must not take one of the `max` places a nearer visible one could.
+      if (d > lodReach(body.sizeM * (c.scale === undefined ? 1 : c.scale), CARD_RUNGS - 1) * (1 + LOD_HYSTERESIS)) continue
       if (camera && !_f.intersectsSphere(_ball.set(_p.set(c.x, c.y + body.sizeM * 0.5 * (c.scale === undefined ? 1 : c.scale), c.z), body.sizeM * (c.scale === undefined ? 1 : c.scale) * 0.8 + 1))) continue
       cands.push({ c, d, body })
     }

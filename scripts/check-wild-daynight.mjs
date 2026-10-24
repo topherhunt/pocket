@@ -11,6 +11,7 @@ import { TierField } from '../src/pocket/danger.js'
 import { HABITATS, HOURS } from '../src/pocket/habitat.js'
 import { SPAWN, cellGroup, groupAt, regimeAt } from '../src/pocket/spawn.js'
 import { SEED } from '../src/v2/config.js'
+import { mulberry32 } from '../src/sim/mathx.js'
 import { loadWildIsland } from './lib/wild-island.mjs'
 
 let failures = 0
@@ -114,6 +115,29 @@ for (let k = 0; k < cells.length; k++) for (const g of [noon[k], midnight[k]]) i
   ids.add(id)
 }
 check(clash === 0 && SPAWN.nightSlot > 20, 'day and night members of a cell take different slots')
+
+// --- out of hours: a creature of the other tag is up and about; only a nest guard is abed
+{
+  const rnd = mulberry32(9)
+  const out = { day: { off: 0, awake: 0, abed: [], guards: 0 }, night: { off: 0, awake: 0, abed: [], guards: 0 } }
+  for (let n = 0; n < 16; n++) {
+    let x, z
+    do { x = (rnd() * 2 - 1) * wild.coast.half * 0.8; z = (rnd() * 2 - 1) * wild.coast.half * 0.8 } while (wild.coastM(x, z) < 100 || wild.roadM(x, z) < 100)
+    for (const [regime, hour] of [['day', 12], ['night', 0]]) {
+      const w = wild.newWorld(), you = { x, z, yaw: 0 }
+      w.warm(you, { day: 3, hour, seconds: hour * 150 })
+      for (let k = 1; k <= 5; k++) w.update(you, { day: 3, hour, seconds: hour * 150 + 0.1 * k }, 0.1)
+      const o = out[regime]
+      for (const c of w.creatures) {
+        if (HABITATS[c.family].active === regime) continue
+        o.off++
+        if (c.resting) { if (c.guard) o.guards++; else o.abed.push(c.id) } else o.awake++
+      }
+    }
+  }
+  check(out.day.off > 50 && out.day.abed.length === 0 && out.day.awake > 0, 'nocturnal awake by day: nocturnal creatures out in the day are awake, not abed', `${out.day.off} of them, ${out.day.awake} awake, ${out.day.guards} nest guards abed, ${out.day.abed.length} others abed`)
+  check(out.night.off > 50 && out.night.abed.length === 0 && out.night.awake > 0, 'diurnal awake by night: diurnal creatures out at night are awake, not abed', `${out.night.off} of them, ${out.night.awake} awake, ${out.night.guards} nest guards abed, ${out.night.abed.length} others abed`)
+}
 
 if (failures) {
   console.log(`\n${failures} FAILED`)

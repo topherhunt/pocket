@@ -10,7 +10,7 @@ Code: `src/v2/debug/scenarios.js` (data and resolvers, three-free), wiring in `s
 | -- | -- | -- | -- |
 | forest-fight | forest fight | 10 | A forest wild creature that defends or stalks, 27 m ahead; walking forward starts a fight. The first cell outward from the cove whose lead holds through four world hours |
 | labyrinth-door | labyrinth door | 14 | 10 m past the gate-mouth of the labyrinth nearest the cove, facing the gate; rope and oil in the purse |
-| vault-summit | vault summit | 12 | 72 m from the Vault (outside its 60 m reach), six apex creatures, `door.ready` done so the door opens as she arrives |
+| vault-summit | vault summit | 12 | The nearest ring point 64-120 m from the Vault (outside its 60 m reach) with the plinth rim in sight, six apex creatures, `door.ready` done so the door opens as she arrives |
 | cave-mouth | cave mouth | 15 | 10 m out from the cave mouth nearest the cove, facing in; pickaxe, oil, rope, glowstone |
 | town-dusk | town at dusk | 18 | On the first road into the town nearest the cove, facing its square |
 | vault-hall | vault hall | 12 | Inside the Vault after the reveal: door open, keystone found, one Guardian beaten and its seed carried to the well |
@@ -26,7 +26,7 @@ A jump never writes the real save. The first jump takes a snapshot of her state 
 
 ## Adding one
 
-Add a record to `SCENARIOS`: `{ id, label, hour, place(ctx), state(ctx, place) }`.
+Add a record to `SCENARIOS`: `{ id, label, hour, place(ctx), state(ctx, place) }`, plus `wild: true` when the wild round her is the point (the others clear the wild within 80 m so nothing starts a fight on arrival).
 
 - `place` finds the spot from `ctx` (the baked world: `site`, `height`, `zones`, `towns`, `mouths`, `labyrinths`, `vault`, ...) and returns `{ x, z, fx, fz }`, the feet and a unit facing. Search from the data (the `wildSpot` helper uses `spawn.js` `cellGroup`); never write coordinates. Fail with `fail(id, why)` when nothing fits.
 - `state` returns `stateOf({ party, coins, items, events, clearing })`: a `partyOf` roster, purse items by id, the main-line events folded by `quests/main.js`, and an optional clearing.

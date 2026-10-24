@@ -14,7 +14,7 @@ import { HABITATS, HOURS, TIER_ORDER, WATER, WOODED, inHours } from './habitat.j
 // of them by the family's first form (eggs.md, Finding one). A surface group is of the day or the night regime (spawn.md,
 // Day and night): `mix` of groups have the family tag that regime favours, a night group's levels are `nightLevel` times
 // the day's (capped at its tier's top), and its members' `slot`s start at `nightSlot` so their ids never meet the day's.
-export const SPAWN = { cell: 64, odds: 0.35, snap: 25, reach: 40, bank: 30, steep: [0.8, 1.5], rough: [0.3, 0.8], high: [150, -50], far: [150, 300], nook: [0.2, 1, 4],
+export const SPAWN = { cell: 48, odds: 0.75, roadQuiet: [0.4, 200], snap: 25, reach: 40, bank: 30, steep: [0.8, 1.5], rough: [0.3, 0.8], high: [150, -50], far: [150, 300], nook: [0.2, 1, 4],
   rank: [1, 0.7, 0.5], nest: 0.3, brood: 40, tries: 16, tucked: 0.5, egg: 0.75, guarded: [0.3, 0.45, 0.6, 0.75, 0.9], mix: 0.85, nightLevel: 1.2, nightSlot: 100 }
 
 const TIER = (t) => TIER_ORDER.indexOf(t)
@@ -169,7 +169,9 @@ export function groupAt(seed, key, s, { day, hour }, site = null) {
   const { regime, day: rollDay } = s.cave ? { regime: 'day', day } : regimeAt(seed, key, day, hour)
   const rand = hash(seed, ...key, rollDay)
   const fits = FAMILIES.map((f) => ({ f, fit: fitOf(f.family, s) })).filter((c) => c.fit > 0)
-  if (!fits.length || rand() >= SPAWN.odds * Math.max(...fits.map((c) => c.fit))) return null
+  // Thinner by the roads, full a few hundred metres off them (caves have no roads).
+  const quiet = s.cave ? 1 : SPAWN.roadQuiet[0] + (1 - SPAWN.roadQuiet[0]) * smoothstep(0, SPAWN.roadQuiet[1], s.roadM)
+  if (!fits.length || rand() >= SPAWN.odds * Math.max(...fits.map((c) => c.fit)) * quiet) return null
 
   const danger = dangerAt(s)
   // Inside the starting ring the roll is a level-1 hatchling and no family without one stands there.

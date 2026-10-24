@@ -1393,10 +1393,12 @@ function scenarioCtx() {
 }
 
 // The wild roster rolled afresh for the clock and place she now has.
-function settleWild(x, z) {
+const CALM_M = 80 // a scenario without `wild` clears the wild this far round her, so nothing starts a fight on arrival
+function settleWild(x, z, keepWild) {
   const world = wildCreatures.world
   world.reset()
   world.warm({ x, z, yaw: Math.PI / 2 - player.headYaw() }, timeOf(clock))
+  if (!keepWild) world.remove(world.nearby(x, z, CALM_M).map((c) => c.id), { faint: false })
 }
 
 async function jumpToScenario(sc) {
@@ -1418,7 +1420,7 @@ async function jumpToScenario(sc) {
     clock.pin(elapsedOf(sc))
     clock.weather = WEATHER.presets.clear
     pendingHour = null
-    settleWild(place.x, place.z)
+    settleWild(place.x, place.z, sc.wild === true)
     scenarioActive = sc.id
     scenarioPlace = place
     repaintScenarios()
@@ -1438,7 +1440,7 @@ window.v2scenarios = {
   ids: SCENARIOS.map((sc) => sc.id),
   jump: (id) => jumpToScenario(SCENARIOS.find((sc) => sc.id === id)),
   leave: () => leaveScenario(),
-  state: () => ({ active: scenarioActive, held: scenarioSnapshot !== null, saveKey, place: scenarioPlace, fighting: fightCtl.active, indoors: indoors === null ? null : indoors.dwelling ?? null, guardians: guardians.entries.map(({ id, x, z, state }) => ({ id, x, z, state })), feet: player.originPosition(), hour: clock.hour, forms: [...party.pocket.six].map((id) => party.get(id).form), walking: [...party.pocket.walking].map((id) => party.get(id).form) }),
+  state: () => ({ active: scenarioActive, blocked: scenarioBlocked(), held: scenarioSnapshot !== null, saveKey, place: scenarioPlace, fighting: fightCtl.active, indoors: indoors === null ? null : indoors.dwelling ?? null, guardians: guardians.entries.map(({ id, x, z, state }) => ({ id, x, z, state })), feet: player.originPosition(), hour: clock.hour, forms: [...party.pocket.six].map((id) => party.get(id).form), walking: [...party.pocket.walking].map((id) => party.get(id).form) }),
 }
 
 /** The last button: her own game back, from the snapshot taken at the first jump. */
@@ -1457,7 +1459,7 @@ async function leaveScenario() {
     await revive(doc)
     clock.weather = null
     pendingHour = null
-    settleWild(doc.x, doc.z)
+    settleWild(doc.x, doc.z, true)
     scenarioActive = null
     scenarioPlace = null
     repaintScenarios()
@@ -6219,6 +6221,11 @@ async function buildRoom(room, at) {
       wildCreatures.onSense((s) => {
         if (s.kind === 'seen') { if (!fightCtl.active) wildHint.show(`${s.form}, level ${s.level}`); return }
         const c = wildCreatures.world.byId.get(s.id)
+        if (s.kind === 'call') {
+          // A predator yips, prey grunts, a display creature shrieks; bigger bodies pitch lower.
+          if (ambience && c) sound.play({ stalk: 'foxYip', flee: 'deerGrunt', display: 'crow' }[s.reaction], { bus: 'near', rate: Math.min(1.5, Math.max(0.6, 1.3 - 0.15 * c.size)), at: { x: c.x, y: c.y, z: c.z }, distance: s.dist })
+          return
+        }
         if (ambience && c) sound.play('wildRustle', { bus: 'near', gain: 0.5 * (1 - s.dist / 40) ** 2, at: { x: c.x, y: c.y, z: c.z }, distance: s.dist })
       })
       window.v2wildCreatures = wildCreatures

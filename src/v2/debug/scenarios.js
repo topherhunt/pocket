@@ -85,10 +85,10 @@ function wildSpot(ctx, id, { from, hours, regime, reactions, biome, cover, dist,
       if (ctx.zones.some((z) => near(z.seed, lead) < ZONE_CLEAR_M)) continue
       const stand = ringPoint(lead.x, lead.z, dist, 8, (x, z) => {
         const p = ctx.site(x, z), m = ctx.site((x + lead.x) / 2, (z + lead.z) / 2)
-        return standable(ctx, x, z) && p.biome === biome && p.cover >= cover * 0.6 && m.dry === 1 && m.slope < 0.6
+        return standable(ctx, x, z) && p.biome === biome && p.cover >= cover * 0.6 && m.dry === 1 && m.slope < 0.6 && Math.abs(ctx.height(x, z) - ctx.height(lead.x, lead.z)) <= 5
       })
       if (stand === null) continue
-      return { x: stand[0], z: stand[1], ...face(stand[0], stand[1], lead.x, lead.z), lead }
+      return { x: stand[0], z: stand[1], ...face(stand[0], stand[1], lead.x, lead.z), lead, reaction: reactionOf(g.family, lead.form) }
     }
   }
   return fail(id, `no ${regime} ${reactions.join('/')} creature in ${biome} within ${SPOT_RINGS} cells of the cove`)
@@ -120,23 +120,25 @@ const placeCave = (ctx) => {
   return at
 }
 
-// Outside the Vault's 60 m reach with the Vault in plain view: the terrain between her eye and its door stays below the sight line.
+// Outside the Vault's 60 m reach with the Vault in plain view: the terrain between her eye and the plinth rim stays below the sight line.
+const VAULT_R = 22 // layers/settlements.js VAULT.r
 const placeSummit = (ctx) => {
   const v = ctx.vault
   let best = null
-  for (let r = 64; r <= 78; r += 2) for (let k = 0; k < 24; k++) {
+  for (let r = 64; r <= 120; r += 4) for (let k = 0; k < 24; k++) {
     const a = (k * TAU) / 24, x = v.x + r * Math.cos(a), z = v.z + r * Math.sin(a)
     if (!standable(ctx, x, z)) continue
-    const eye = ctx.height(x, z) + 1.7, aim = v.y + 6
+    const eye = ctx.height(x, z) + 1.7, aim = v.y + 1
     let clear = true
+    const rim = (r - VAULT_R) / r
     for (let t = 1; t < 20; t++) {
-      const u = t / 20
+      const u = (t / 20) * rim
       if (ctx.height(x + (v.x - x) * u, z + (v.z - z) * u) > eye + (aim - eye) * u - 0.5) { clear = false; break }
     }
     const rise = Math.abs(ctx.height(x, z) - v.y)
-    if (clear && (best === null || rise < best.rise)) best = { x, z, rise }
+    if (clear && (best === null || r < best.r || (r === best.r && rise < best.rise))) best = { x, z, r, rise }
   }
-  if (best === null) fail('vault-summit', 'no standable place 64-78 m from the Vault with its door in view')
+  if (best === null) fail('vault-summit', 'no standable place 64-120 m from the Vault with its plinth in view')
   return { x: best.x, z: best.z, ...face(best.x, best.z, v.x, v.z) }
 }
 
@@ -247,7 +249,7 @@ const early = (ctx, id, extra = {}) => {
 
 export const SCENARIOS = [
   {
-    id: 'forest-fight', label: 'forest fight', hour: 10,
+    id: 'forest-fight', label: 'forest fight', hour: 10, wild: true,
     place: (ctx) => wildSpot(ctx, 'forest-fight', { from: elapsedOf({ hour: 10 }), hours: 4, regime: 'day', reactions: ['defend', 'stalk'], biome: 'forest', cover: 0.3, dist: 27, leash: 7 }),
     state: (ctx) => early(ctx, 'forest-fight'),
   },
@@ -298,7 +300,7 @@ export const SCENARIOS = [
     },
   },
   {
-    id: 'night-wilds', label: 'night in the forest', hour: 22,
+    id: 'night-wilds', label: 'night in the forest', hour: 22, wild: true,
     place: (ctx) => wildSpot(ctx, 'night-wilds', { from: elapsedOf({ hour: 22 }), hours: 4, regime: 'night', reactions: ['stalk', 'defend'], biome: 'forest', cover: 0.5, dist: 30, leash: 7 }),
     state: (ctx) => early(ctx, 'night-wilds', { items: { food: 3, potion: 3, 'night-sight-drops': 2, 'lantern-oil': 2, 'sealed-pocket': 3 } }),
   },

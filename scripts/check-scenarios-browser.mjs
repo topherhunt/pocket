@@ -75,7 +75,7 @@ for (const id of run) {
   await sleep(SETTLE_MS[id] ?? SETTLE_DEFAULT_MS)
   const s = await state()
   const here = { x: s.feet.x, z: s.feet.z }
-  check(s.active === id, `${id}: it is the active scenario`)
+  check(s.active === id, `${id}: it is the active scenario`, s.active === id ? '' : `active ${s.active}, blocked: ${s.blocked}`)
   check(s.saveKey.endsWith('.scenario'), `${id}: it plays in the scenario slot, not the real one`, s.saveKey)
   if (!SCENARIOS.find((sc) => sc.id === id).enter) check(dist(here, s.place) < 2, `${id}: she stands at the resolved place`, `${dist(here, s.place).toFixed(2)} m off`)
   const want = SCENARIOS.find((sc) => sc.id === id).hour
@@ -97,7 +97,7 @@ for (const id of run) {
   }
   if (id === 'vault-summit') {
     const v = await page.evaluate(`(() => { const o = v2settlements.sites.find((s) => s.id === 'vault'); return { x: o.x, z: o.z } })()`)
-    check(dist(here, v) > 60 && dist(here, v) < 80, 'vault-summit: the Vault is in view and its door not yet reached', `${dist(here, v).toFixed(1)} m`)
+    check(dist(here, v) > 60 && dist(here, v) < 125, 'vault-summit: the Vault is in view and its door not yet reached', `${dist(here, v).toFixed(1)} m`)
   }
   if (id === 'vault-hall') check(s.indoors !== null && s.indoors.startsWith('vault'), 'vault-hall: she is inside the Vault hall', `${s.indoors}`)
   if (id === 'zone-guardian') {

@@ -10,8 +10,9 @@ export const UNSEEN_S = 5
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
-// How far ahead a creature notices you, by how it takes you (habitat.js REACTIONS), widened a little per tier. It sees
-// a half circle in the way it faces and hears a bump from behind; a sleeper or an `ignore` is startled only that close.
+// How far ahead a creature notices you, by how it takes you (habitat.js REACTIONS), widened a little per tier. A hunter or
+// holder sees a half circle in the way it faces and hears a bump from behind; prey (`flee`) senses all round; a sleeper or
+// an `ignore` is startled only that close.
 export const SENSE_M = { stalk: 53, defend: 31, display: 40, flee: 44, ignore: 15 }
 export const BUMP_M = 2.5
 export const STARTLE_M = 3.5
@@ -19,11 +20,12 @@ export const senseM = (reaction, tierIndex) => SENSE_M[reaction] * (0.9 + 0.08 *
 
 /**
  * Whether a creature at `c` { x, z, heading } (heading the angle of its facing in the x-z plane, forward = cos, sin)
- * notices `you`: inside `sense` metres and the half circle ahead, or inside BUMP_M all round.
+ * notices `you`: inside `sense` metres and the half circle ahead (all round when `round`), or inside BUMP_M all round.
  */
-export function notices(c, you, sense) {
+export function notices(c, you, sense, round = false) {
   const dx = you.x - c.x, dz = you.z - c.z, d = Math.hypot(dx, dz)
   if (d <= BUMP_M) return true
+  if (round) return d <= sense
   return d <= sense && Math.cos(c.heading) * dx + Math.sin(c.heading) * dz > 0
 }
 

@@ -11,6 +11,7 @@ import { INN } from '../items/index.js'
 import { KEEP_RESPECT, PIECE_TIER, createMain, record } from '../quests/main.js'
 import { BONDED, START } from '../respect.js'
 import { FORMS, fighter, formStats } from '../stats.js'
+import { SPAWN } from '../spawn.js'
 import { afterWin, partyOf, spoilsOf } from '../trainers.js'
 import { CLOCK, celestial } from '../../clock.js'
 import { mulberry32 } from '../../sim/mathx.js'
@@ -26,7 +27,7 @@ import { playField } from './policy.js'
 // The pacing of a playthrough, in play-minutes and metres. These are the sim's own: how a player spends a minute, not the game's rules.
 export const PLAY = {
   speed: 5, stepMin: 0.2, setupMin: 0.4, roundMin: 0.12, gatherMin: 0.3, wakeMin: 1, restMin: 0.5, hermitMin: 4,
-  cellR: 192, stint: 10, reachM: 2500, townEveryMin: 30, hpTown: 35, forageShare: 0.25, bite: EAT.heal, chaseHits: 1,
+  cellR: 192, stint: 10, reachM: 2500, townEveryMin: 30, hpTown: 35, forageShare: 0.25, groupShare: 0.45, bite: EAT.heal, chaseHits: 1,
   trainerPerM: 0.5 / 1500, trainerMax: 3, recklessDanger: [0.4, 0.9], avoidAbove: 3, dareBelow: 1, dareShare: 0.5, reach: 0.1, ambush: 0.3,
   finaleLevel: 100, finaleTries: 40, seedsPerTrip: 5,
   ringLevel: 5, ringMax: 15, hermitAt: 60, condition: 0.2, eggCap: 3, sampleMin: 5, reserveCoin: INN.room,
@@ -104,17 +105,17 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
 
   // Travel `to` over `legs`: time at PLAY.speed, and the wild groups and trainers on the way, cell by cell along the line.
   const travel = (to, { road = false } = {}) => {
-    const from = pos, d = dist(from, to), n = Math.max(1, Math.ceil(d / 64))
+    const from = pos, d = dist(from, to), n = Math.max(1, Math.ceil(d / SPAWN.cell))
     const dang = road ? world.roadDanger(from, to) : null
     let trainers = 0
     if (road) for (let u = r(); trainers < PLAY.trainerMax && u < 1 - Math.exp(-PLAY.trainerPerM * d); u = 1) trainers++
     for (let k = 1; k <= n; k++) {
       pos = { x: from.x + ((to.x - from.x) * k) / n, z: from.z + ((to.z - from.z) * k) / n }
       spend(d / n / PLAY.speed / 60)
-      const i = Math.floor(pos.x / 64), j = Math.floor(pos.z / 64)
+      const i = Math.floor(pos.x / SPAWN.cell), j = Math.floor(pos.z / SPAWN.cell)
       const g = world.surfaceGroup(i, j, time(), road)
       if (g) rep.seek.groups++
-      if (g && g.active) meet(g, i, j, `${i},${j},${day()}`)
+      if (g && g.active && r() < PLAY.groupShare) meet(g, i, j, `${i},${j},${day()}`)
     }
     for (let t = 0; t < trainers; t++) trainerFight(dang)
   }
@@ -220,13 +221,13 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
         key = `c${ground.index},${c},${day()}`
       } else {
         const x = ground.x + (r() * 2 - 1) * PLAY.cellR, z = ground.z + (r() * 2 - 1) * PLAY.cellR
-        const i = Math.floor(x / 64), j = Math.floor(z / 64)
+        const i = Math.floor(x / SPAWN.cell), j = Math.floor(z / SPAWN.cell)
         g = world.surfaceGroup(i, j, time())
         key = `${i},${j},${day()}`
         if (g) { g.i = i; g.j = j }
       }
       if (g) rep.seek.groups++
-      if (g && g.active) meet(g, g.i ?? 0, g.j ?? 0, key)
+      if (g && g.active && r() < PLAY.groupShare) meet(g, g.i ?? 0, g.j ?? 0, key)
       else if (r() < PLAY.forageShare) gather(ground)
       if (needTown()) return
     }

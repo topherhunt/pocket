@@ -14,7 +14,7 @@ import { levelScale } from './stats.js'
 import { STARTLE_M, notices, packFor, senseM } from './encounter.js'
 
 export const WILD = {
-  radius: 220, // groups live this far round the player
+  radius: 170, // groups live this far round the player
   perFrame: 4, // cells asked per update, past the first warm()
   epoch: 28, // wander epoch, seconds
   walkShare: 0.85, // longest walk, of an epoch
@@ -25,12 +25,13 @@ export const WILD = {
   holdAt: { defend: 0.55, display: 0.6 }, // of its sense, how close you must come before a holder charges
   giveUp: 2, // a hunter quits past this many senses
   huntMaxS: 25,
-  stalkV: 1.25, // stalk speed, of walkV
+  stalkV: 2, // stalk speed, of walkV
   stalkMaxS: 45,
   backV: 0.5, // prey backs away at this share of walkV, facing you
   backCalm: 1.3, // and calms once you are this many senses off
   backMaxS: 30,
   callGapS: 40, // one call per creature per this long
+  snapM: 40, // a creature this far from its schedule when released is put back at once
   fightM: 15, // creatures not in a fight keep this far from one, plus their own size, and do not notice anyone in it
   restSense: 0.3, // a resting creature still notices within this share of its sense
   driftM: 6, // a herd's centre moves this far a wander epoch
@@ -279,9 +280,9 @@ export class WildWorld {
       leash: leashOf(size), restless: clamp((reaction === 'ignore' ? 0.35 : 0.7) * tempo, 0.1, 0.95),
       walkV: clamp((0.7 + 0.35 * Math.sqrt(size)) * (0.75 + 0.25 * tempo), 0.5, 1.7), runV: clamp(2.6 + 0.5 * tierIndex + 0.4 * Math.sqrt(size), 2.5, 6),
       sense: senseM(reaction, tierIndex), attackM: clamp(1.4 + 0.35 * size, 1.4, 4),
-      threatM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(2.5 + 0.5 * size, 3, 6), rushM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(3 + size, 4, 8), phase: hash(...seedKey, 0x7a1c)() * 100, air: 0, calledAt: -1e9, from: null,
+      threatM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(16 + 2 * size, 17, 30), rushM: clamp(1.4 + 0.35 * size, 1.4, 4) + clamp(6 + 1.5 * size, 7, 14), phase: hash(...seedKey, 0x7a1c)() * 100, air: 0, calledAt: -1e9, from: null,
       mode: 'wander', off: { x: 0, z: 0 }, x: hx, z: hz, y: 0, heading: hash(...seedKey, 0x4d)() * 2 * Math.PI, anim: 'idle', animAt: this.now,
-      born: this.now, dying: null, oneShot: null, oneShotAt: 0, t: 0, sensed: false, seen: false, calmUntil: 0, epochK: null, wps: null,
+      born: this.now, dying: null, oneShot: null, oneShotAt: 0, t: 0, sensed: false, seen: false, calmUntil: 0, epochK: null, wps: null, rejoin: null, px: hx, pz: hz,
       sch: { x: hx, z: hz, heading: 0, anim: 'idle', air: 0, rest: false },
     }
   }
@@ -411,11 +412,47 @@ export class WildWorld {
       case 'drink': s.anim = 'graze'; s.heading = b.face; break
       case 'look': s.anim = 'alert'; s.heading = heading + 1.4 * Math.sin((2 * Math.PI * at) / 7 + b.lp); break
       case 'rest':
-        s.rest = at < b.rs
+        s.rest = at < Math.min(b.rs, len - 1)
         s.anim = s.rest ? 'sleep' : 'idle'
         break
     }
     return s
+  }
+
+  // --- interrupts: leaving the schedule and rejoining it ---------------------------------------------------------------
+
+  /**
+   * The creatures this client has pulled off the schedule, as records another client can adopt with applyInterrupt:
+   * { id, x, z, heading, mode, ox, oz, dur, releasedAt }. (ox, oz) is the offset from where the schedule has it at
+   * `releasedAt`, easing to zero over `dur` s along the schedule; `releasedAt` is null while it is still held off it
+   * (the receiver starts the ease on arrival).
+   */
+  interrupts() {
+    const out = []
+    for (const c of this.list) {
+      if (c.dying !== null || c.mode === 'gone' || c.id.startsWith('lp:')) continue
+      if (c.rejoin !== null) out.push({ id: c.id, x: c.x, z: c.z, heading: c.heading, mode: 'wander', ox: c.rejoin.ox, oz: c.rejoin.oz, dur: c.rejoin.dur, releasedAt: c.rejoin.at })
+      else if (c.mode !== 'wander' || Math.hypot(c.off.x, c.off.z) > 0.05) out.push({ id: c.id, x: c.x, z: c.z, heading: c.heading, mode: c.mode, ox: c.off.x, oz: c.off.z, dur: this.#easeS(Math.hypot(c.off.x, c.off.z), c), releasedAt: null })
+    }
+    return out
+  }
+
+  /** Adopt another client's record of `rec.id`: it eases back to the schedule exactly as it does there. Throws on a creature this client does not hold. */
+  applyInterrupt(rec) {
+    const c = this.byId.get(rec.id)
+    if (!c) throw new Error(`applyInterrupt: no creature ${rec.id}`)
+    if (c.mode !== 'wander') return
+    c.rejoin = { ox: rec.ox, oz: rec.oz, at: rec.releasedAt === null ? this.now : rec.releasedAt, dur: rec.dur }
+    c.calmUntil = Math.max(c.calmUntil, c.rejoin.at + WILD.calmS)
+  }
+
+  #easeS(len, c) { return clamp(len / (0.5 * c.walkV), 10, 30) }
+
+  /** Start the ease from the creature's present offset (a creature further than WILD.snapM from its schedule is simply put back). */
+  #rejoin(c) {
+    const len = Math.hypot(c.off.x, c.off.z)
+    if (len > 0.05 && len < WILD.snapM) c.rejoin = { ox: c.off.x, oz: c.off.z, at: this.now, dur: this.#easeS(len, c) }
+    else { c.rejoin = null; c.off.x = c.off.z = 0 }
   }
 
   // --- behaviour ----------------------------------------------------------------------------------------------------
@@ -463,35 +500,42 @@ export class WildWorld {
     if (c.mode === 'gone' || c.mode === 'engaged') {
       if (c.mode === 'engaged' && !this.pins.has(c.id)) face(you.x, you.z)
     } else if (c.mode === 'wander') {
-      const offLen = Math.hypot(c.off.x, c.off.z)
       const out = fights ? this.#circle(c.x, c.z, c.size) : -1
       if (out >= 0) {
         // Inside a fight's circle: walk out, calmly.
         const ax = c.x - this.fx[out], az = c.z - this.fx[out + 1]
         c.heading = Math.atan2(az, ax)
+        c.rejoin = null
         move(c.x + ax, c.z + az, c.walkV)
         anim('walk')
-      } else if (offLen > 0.05) {
-        const step = Math.min(offLen, c.walkV * 1.5 * dt)
-        const nx = c.x - (c.off.x / offLen) * step, nz = c.z - (c.off.z / offLen) * step
-        if (fights && this.#circle(nx, nz, c.size) >= 0) {
-          c.off.x = c.x - s.x
-          c.off.z = c.z - s.z
-          anim('idle')
-        } else {
-          c.heading = Math.atan2(-c.off.z, -c.off.x)
-          c.off.x = nx - s.x
-          c.off.z = nz - s.z
-          anim('walk')
-        }
       } else {
-        c.off.x = c.off.z = 0
-        c.heading = s.heading
-        anim(s.anim)
+        if (c.rejoin === null && Math.hypot(c.off.x, c.off.z) > 0.05) this.#rejoin(c)
+        let held = false
+        if (c.rejoin !== null) {
+          const r = c.rejoin, e = 1 - smooth((this.now - r.at) / r.dur)
+          if (fights && this.#circle(s.x + r.ox * e, s.z + r.oz * e, c.size) >= 0) {
+            // Easing back would take it into a fight's circle: it stands where it is.
+            c.off.x = c.x - s.x
+            c.off.z = c.z - s.z
+            c.rejoin = null
+            held = true
+            anim('idle')
+          } else {
+            c.off.x = r.ox * e
+            c.off.z = r.oz * e
+            if (e === 0) c.rejoin = null
+          }
+        }
+        if (!held) {
+          // Eased back along its schedule: it walks whenever the catch-up or the schedule moves it.
+          const vx = (s.x + c.off.x - c.px) / dt, vz = (s.z + c.off.z - c.pz) / dt
+          if (c.rejoin !== null && vx * vx + vz * vz > 0.04) { c.heading = Math.atan2(vz, vx); anim('walk') }
+          else { c.heading = s.heading; anim(s.anim) }
+        }
       }
       if (this.now >= c.calmUntil && !hushed) {
         const sense = c.resting || reaction === 'ignore' ? STARTLE_M : s.rest ? Math.max(STARTLE_M, c.sense * WILD.restSense) : c.sense
-        if (notices({ x: c.x, z: c.z, heading: c.heading }, you, sense)) this.#alarm(c, d)
+        if (notices({ x: c.x, z: c.z, heading: c.heading }, you, sense, reaction === 'flee')) this.#alarm(c, d)
       }
     } else if (c.mode === 'alert') {
       face(you.x, you.z)
@@ -539,6 +583,8 @@ export class WildWorld {
       c.x = s.x + c.off.x
       c.z = s.z + c.off.z
     }
+    c.px = c.x
+    c.pz = c.z
     const ground = this.height(c.x, c.z)
     if (c.swims) {
       const wl = this.waterLevel(c.x, c.z)
@@ -568,10 +614,14 @@ export class WildWorld {
     return n
   }
 
-  #to(c, mode) { c.from = c.mode; c.mode = mode; c.t = 0 }
+  #to(c, mode) { c.from = c.mode; c.mode = mode; c.t = 0; c.rejoin = null }
 
   #calm(c) {
     this.pins.delete(c.id)
+    const s = this.#sched(c, this.now)
+    c.off.x = c.x - s.x
+    c.off.z = c.z - s.z
+    this.#rejoin(c)
     c.mode = 'wander'
     c.resting = c.rests
     c.t = 0

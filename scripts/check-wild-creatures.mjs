@@ -26,6 +26,7 @@ import { WildCreatures } from '../src/v2/render/wild-creatures.js'
 import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
+import { WILD } from '../src/pocket/wild-world.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -120,6 +121,8 @@ let cells = 0
 for (let day = 0; day < DAYS; day++) {
   const hour = (6 + day * 5) % 24
   for (let j = -N; j < N; j++) for (let i = -N; i < N; i++) {
+    // A cell that reaches past the field's edge is open sea.
+    if (Math.max(Math.abs(i), Math.abs(i + 1), Math.abs(j), Math.abs(j + 1)) * SPAWN.cell >= coast.half) continue
     if (day === 0 && site((i + 0.5) * SPAWN.cell, (j + 0.5) * SPAWN.cell).coastM >= 0) cells++
     const g = cellGroup(SEED, site, i, j, { day, hour })
     if (g) groups.push({ ...g, hour, day, cell: [i, j], at: site(g.x, g.z) })
@@ -288,6 +291,232 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
   check(fights >= 4 && second === 0, 'no second creature strikes while a fight is on', `${fights} fights, ${second} second encounters in ${held * 0.2 | 0} s held`)
 }
 
+// --- reactions by personality, calls, rest, the schedule: design/pocket/wildlife/renderer.md, Reactions and Life
+/** A fresh world with an awake, walking, ground-bound creature of `reaction` 90 m or more from where the world was warmed: [world, creature]. Every other creature is deaf, so it alone reacts. */
+const awakeOf = (reaction, seed, anim = 'walk') => {
+  for (const spot of spots(80, seed, wild)) {
+    const w = WI.newWorld()
+    w.warm({ ...spot, yaw: 0 }, T(0))
+    for (let k = 1; k <= 3; k++) w.update({ ...spot, yaw: 0 }, T(0.1 * k), 0.1)
+    const c = w.creatures.find((o) => o.reaction === reaction && o.mode === 'wander' && o.anim === anim && !o.guard && !o.resting && !o.swims && !o.flies && !o.floats && o.calmUntil === 0
+      && Math.hypot(o.x - spot.x, o.z - spot.z) > 90)
+    if (c) {
+      for (const o of w.creatures) if (o !== c) o.calmUntil = Infinity
+      return [w, c]
+    }
+  }
+  throw new Error(`no awake ${reaction} creature found`)
+}
+/** Runs `w` with the player standing at `you` for `secs`, calling `each(t)` after every 0.1 s frame; returns the sense events and the encounter. */
+const stand = (w, you, secs, each) => {
+  const calls = []
+  let hit = null
+  w.onSense((e) => { if (e.kind === 'call') calls.push(e) })
+  w.onEncounter((e) => { hit = e })
+  for (let k = 1; k <= secs * 10; k++) { w.update(you, T(0.3 + 0.1 * k), 0.1); each(0.1 * k) }
+  return { calls, get hit() { return hit } }
+}
+const runs = (modes) => modes.filter((m, i) => i === 0 || m !== modes[i - 1])
+const angleTo = (c, you) => Math.abs(Math.atan2(Math.sin(Math.atan2(you.z - c.z, you.x - c.x) - c.heading), Math.cos(Math.atan2(you.z - c.z, you.x - c.x) - c.heading)))
+
+{
+  const [w, c] = awakeOf('flee', 21)
+  const D = (c.threatM + c.sense) / 2
+  const you = { x: c.x - Math.cos(c.heading) * D, z: c.z - Math.sin(c.heading) * D, yaw: 0 } // behind it: prey senses all round
+  const modes = [], back = []
+  let last = { x: c.x, z: c.z }
+  const r = stand(w, you, 9, () => {
+    modes.push(c.mode)
+    if (c.mode === 'back') { back.push({ v: Math.hypot(c.x - last.x, c.z - last.z) / 0.1, face: angleTo(c, you) }) }
+    last = { x: c.x, z: c.z }
+  })
+  const sp = back.reduce((s, b) => s + b.v, 0) / Math.max(1, back.length)
+  const mine = r.calls.filter((e) => e.id === c.id)
+  check(runs(modes).filter((m) => m !== 'wander').slice(0, 2).join() === 'alert,back' && !modes.includes('hunt') && mine.length === 1 && mine[0].reaction === 'flee',
+    'prey that notices her behind it calls, then backs away and does not charge outside its threat radius', `${runs(modes).join('>')}, ${mine.length} call, threat ${c.threatM.toFixed(0)} m, she stands at ${D.toFixed(0)} m`)
+  check(back.length > 30 && sp >= 0.3 * c.walkV && sp <= 0.6 * c.walkV && back.every((b) => b.face < 0.2), 'back away then charge when close: the backing walk is slow, about half walk speed, and faces her', `${back.length} frames, ${sp.toFixed(2)} m/s of walk ${c.walkV.toFixed(2)}, worst facing error ${Math.max(...back.map((b) => b.face)).toFixed(2)} rad`)
+  // ... and she walks up to it: inside the threat radius it charges and strikes.
+  const seq = []
+  let t0 = 0
+  w.onEncounter(() => {})
+  for (let k = 1; k <= 600 && c.mode !== 'engaged'; k++) {
+    const dx = c.x - you.x, dz = c.z - you.z, d = Math.hypot(dx, dz)
+    you.x += (dx / d) * 0.14; you.z += (dz / d) * 0.14
+    w.update(you, T(10 + 0.1 * k), 0.1)
+    if (seq.at(-1)?.[0] !== c.mode) seq.push([c.mode, d])
+  }
+  const hunt = seq.find(([m]) => m === 'hunt')
+  check(!!hunt && hunt[1] <= c.threatM + 1.6 && seq.at(-1)[0] === 'engaged', 'back away then charge when close: once she is inside its threat radius it charges and strikes', `${seq.map(([m, d]) => `${m}@${d.toFixed(0)}`).join('>')}, threat ${c.threatM.toFixed(1)} m`)
+}
+
+{
+  const [w, c] = awakeOf('stalk', 22)
+  const D = 0.7 * c.sense
+  const you = { x: c.x + Math.cos(c.heading) * D, z: c.z + Math.sin(c.heading) * D, yaw: 0 } // in front of it: a predator senses the half circle it faces
+  const modes = [], at = []
+  let last = { x: c.x, z: c.z }
+  const r = stand(w, you, 40, () => {
+    modes.push(c.mode)
+    at.push({ m: c.mode, v: Math.hypot(c.x - last.x, c.z - last.z) / 0.1, d: Math.hypot(c.x - you.x, c.z - you.z) })
+    last = { x: c.x, z: c.z }
+  })
+  const seq = runs(modes)
+  const dur = (m) => at.filter((a) => a.m === m).length * 0.1
+  const meanV = (m) => { const a = at.filter((x) => x.m === m); return a.reduce((s, x) => s + x.v, 0) / Math.max(1, a.length) }
+  const rushAt = at.find((a) => a.m === 'hunt')
+  check(seq.filter((m) => m !== 'wander').join('>') === 'alert>stalk>hunt>engaged' && r.calls.length === 1 && r.calls[0].reaction === 'stalk' && !!r.hit, 'predator call-hold-stalk-rush: it calls, holds, stalks, rushes and strikes, in that order', `${seq.join('>')}, ${r.calls.length} call`)
+  check(dur('alert') >= WILD.holdS[0] - 0.15 && dur('alert') <= WILD.holdS[1] + 0.15, 'predator call-hold-stalk-rush: the alert hold lasts 1 to 2 s', `${dur('alert').toFixed(1)} s`)
+  check(Math.abs(meanV('stalk') / (c.walkV * WILD.stalkV) - 1) < 0.25 && meanV('hunt') > meanV('stalk') && !!rushAt && rushAt.d <= c.rushM + 1.6, 'predator call-hold-stalk-rush: the stalk is the walk clip at stalk speed and the rush starts from pounce range', `stalk ${meanV('stalk').toFixed(2)} m/s, rush ${meanV('hunt').toFixed(2)} m/s from ${rushAt.d.toFixed(1)} m (rush range ${c.rushM.toFixed(1)})`)
+}
+
+for (const reaction of ['defend', 'display']) {
+  const [w, c] = awakeOf(reaction, 23)
+  const D = 0.85 * c.sense
+  const you = { x: c.x + Math.cos(c.heading) * D, z: c.z + Math.sin(c.heading) * D, yaw: 0 }
+  const modes = []
+  const home = { x: c.x, z: c.z }
+  const r = stand(w, you, 8, () => modes.push(c.mode))
+  const drift = Math.hypot(c.x - home.x, c.z - home.z)
+  check(runs(modes).filter((m) => m !== 'wander').slice(0, 2).join('>') === 'alert>hold' && !modes.includes('hunt') && (reaction === 'defend' ? r.calls.length === 0 : r.calls.length === 1), `a ${reaction} creature holds its ground while she stands off`, `${runs(modes).join('>')}, ${r.calls.length} call, sense ${c.sense.toFixed(0)} m, she stands at ${D.toFixed(0)} m`)
+  let struck = false
+  w.onEncounter(() => { struck = true })
+  for (let k = 1; k <= 600 && !struck; k++) {
+    const dx = c.x - you.x, dz = c.z - you.z, d = Math.hypot(dx, dz)
+    you.x += (dx / d) * 0.14; you.z += (dz / d) * 0.14
+    w.update(you, T(20 + 0.1 * k), 0.1)
+  }
+  check(struck && c.mode === 'engaged', `a ${reaction} creature charges once she comes close`, `held ${drift.toFixed(1)} m off its place meanwhile`)
+}
+
+{
+  const [w, c] = awakeOf('stalk', 24, 'sleep')
+  const front = (D) => ({ x: c.x + Math.cos(c.heading) * D, z: c.z + Math.sin(c.heading) * D, yaw: 0 })
+  const far = front(0.6 * c.sense), close = front(0.15 * c.sense)
+  let woke = false
+  for (let k = 1; k <= 15; k++) { w.update(far, T(0.3 + 0.1 * k), 0.1); woke = woke || c.mode !== 'wander' }
+  const farRested = c.anim === 'sleep'
+  check(farRested && !woke, 'a creature at rest does not notice her at 60% of its sense', `${c.mode}/${c.anim}, sense ${c.sense.toFixed(0)} m`)
+  const x0 = c.x, z0 = c.z
+  const you = { x: x0 + Math.cos(c.heading) * 0.15 * c.sense, z: z0 + Math.sin(c.heading) * 0.15 * c.sense, yaw: 0 }
+  for (let k = 1; k <= 15; k++) w.update(you, T(2 + 0.1 * k), 0.1)
+  check(c.mode !== 'wander' || c.calmUntil > 0, 'a creature at rest still notices her up close', `${c.mode}, she stands at ${(0.15 * c.sense).toFixed(1)} m of sense ${c.sense.toFixed(0)}`)
+}
+
+// While a fight is on, nothing notices inside its circle and whatever stands in it walks out.
+{
+  let fights = 0, insideTotal = 0, bad = []
+  for (const [i, spot] of spots(24, 31, wild).entries()) {
+    if (fights >= 3) break
+    const w = WI.newWorld(), yaw = i * 0.8, you = { ...spot, yaw }
+    let hit = null
+    w.onEncounter((e) => { hit = e })
+    w.warm(you, T(0))
+    let t = 0
+    for (let s = 0; s < 1500 && !hit && WI.coastM(you.x, you.z) >= 0; t += 0.2) { you.x += Math.cos(yaw) * 0.29; you.z += Math.sin(yaw) * 0.29; s += 0.29; w.update(you, T(t), 0.2) }
+    if (!hit) continue
+    const engaged = w.creatures.filter((c) => c.mode === 'engaged')
+    const inCircle = (c) => engaged.some((e) => Math.hypot(c.x - e.x, c.z - e.z) < WILD.fightM + c.size)
+    const inside = w.creatures.filter((c) => c.mode === 'wander' && c.dying === null && inCircle(c))
+    if (!inside.length) continue
+    fights++
+    insideTotal += inside.length
+    let noticed = 0
+    for (let k = 0; k < 400; k++, t += 0.2) {
+      w.update(you, T(t), 0.2)
+      noticed += w.creatures.filter((c) => c.mode !== 'wander' && c.mode !== 'engaged' && c.dying === null).length
+    }
+    const stuck = inside.filter((c) => inCircle(c))
+    if (noticed > 0 || stuck.length) bad.push(`fight ${i}: ${noticed} reacted, ${stuck.length} of ${inside.length} still inside`)
+  }
+  check(fights >= 2 && bad.length === 0, 'no notice inside a fight\'s circle: nothing reacts to her during a fight and what stood in the circle walks out of it', bad.length ? bad.join('; ') : `${fights} fights, ${insideTotal} creatures walked out`)
+}
+
+// The schedule is a function of the room's time alone: a slow client and a fast one agree on every creature out of notice range.
+{
+  const spot = spots(1, 41, wild)[0], you = { ...spot, yaw: 0 }
+  const fast = WI.newWorld(), slow = WI.newWorld()
+  fast.warm(you, T(0)); slow.warm(you, T(0))
+  for (let t = 0.05; t <= 30.001; t += 0.05) fast.update(you, T(t), 0.05)
+  for (let t = 1; t <= 30.001; t += 1) slow.update(you, T(t), 1)
+  let n = 0, worst = 0
+  for (const a of fast.creatures) {
+    const b = slow.byId.get(a.id), d = Math.hypot(a.x - you.x, a.z - you.z)
+    if (d < 100 || d > 160 || !b || a.mode !== 'wander') continue
+    n++
+    worst = Math.max(worst, Math.hypot(a.x - b.x, a.z - b.z))
+  }
+  check(n > 5 && worst <= 0.05, 'schedule closed-form: positions at 30 s agree between a 20 Hz and a 1 Hz client', `${n} creatures, worst ${worst.toFixed(3)} m`)
+}
+
+// A herbivore group sometimes walks down to the water and drinks: it stands at the shore, facing the water, grazing clip.
+{
+  const wet = (x, z) => { const wl = WI.waterLevel(x, z); return (wl !== null && wl > WI.height(x, z)) || WI.coastM(x, z) < 0 }
+  const shoreSpot = (x, z) => WI.coastM(x, z) >= 40 && WI.coastM(x, z) < 160 && WI.roadM(x, z) >= 200
+  let drinkers = 0, sampled = 0
+  const ids = new Set()
+  for (const spot of spots(8, 61, shoreSpot)) {
+    const w = WI.newWorld(), you = { ...spot, yaw: 0 }
+    w.warm(you, T(0))
+    for (let t = 0.5; t <= 600; t += 0.5) {
+      w.update(you, T(t), 0.5)
+      for (const c of w.creatures) {
+        if (c.mode !== 'wander' || c.anim !== 'graze' || c.swims || c.flies || Math.hypot(c.x - spot.x, c.z - spot.z) < 100) continue
+        sampled++
+        const ahead = wet(c.x + 6 * Math.cos(c.heading), c.z + 6 * Math.sin(c.heading)) || wet(c.x + 3 * Math.cos(c.heading), c.z + 3 * Math.sin(c.heading))
+        if (ahead && !wet(c.x, c.z)) { drinkers++; ids.add(c.id) }
+      }
+    }
+  }
+  check(ids.size >= 3, 'drink trips: grazing creatures are sometimes seen at the shore facing the water', `${ids.size} creatures, ${drinkers} of ${sampled} grazing samples`)
+}
+
+// Life on the schedule: flyers perch at varied heights and also land, herds hold together, idle beats vary.
+{
+  const flyers = [], herds = new Map(), sleeps = [], anims = new Set(), speeds = new Map()
+  for (const spot of spots(14, 51, wild)) {
+    const w = WI.newWorld(), you = { ...spot, yaw: 0 }
+    w.warm(you, T(0))
+    const far = w.creatures.filter((c) => c.mode === 'wander' && Math.hypot(c.x - spot.x, c.z - spot.z) > 100 && !c.guard)
+    const track = new Map(far.map((c) => [c.id, { c, air: [], lastAnim: null, since: 0 }]))
+    for (const c of far) if (c.herd) { if (!herds.has(c.group)) herds.set(c.group, { ids: [], worst: 0 }); herds.get(c.group).ids.push(c.id) }
+    for (let t = 0.5; t <= 400; t += 0.5) {
+      w.update(you, T(t), 0.5)
+      for (const [id, tr] of track) {
+        const c = tr.c
+        if (c.mode !== 'wander') continue
+        if (c.flies) tr.air.push(c.y - WI.height(c.x, c.z))
+        anims.add(c.anim)
+        if (c.anim !== tr.lastAnim) {
+          if (tr.lastAnim === 'sleep' && tr.since > 0) sleeps.push(t - tr.since)
+          tr.lastAnim = c.anim
+          tr.since = c.anim === 'sleep' && t > 1 ? t : 0
+        }
+      }
+      for (const h of herds.values()) {
+        const m = h.ids.map((id) => w.byId.get(id)).filter((c) => c && c.mode === 'wander' && !c.dying)
+        for (const a of m) for (const b of m) h.worst = Math.max(h.worst, Math.hypot(a.x - b.x, a.z - b.z))
+      }
+    }
+    for (const tr of track.values()) {
+      if (tr.c.flies && tr.air.length) flyers.push(tr.air)
+      if (!speeds.has(tr.c.form)) speeds.set(tr.c.form, tr.c.tempo)
+    }
+  }
+  const all = flyers.flat(), aloft = all.filter((h) => h > 0.3)
+  const share = (f) => all.filter(f).length / all.length
+  const climbing = aloft.filter((h) => h < 0.5).length / aloft.length
+  check(flyers.length >= 5 && Math.max(...all) <= 4.001 && climbing < 0.1 && share((h) => h <= 0.3) >= 0.05 && share((h) => h <= 0.3) <= 0.5 && flyers.some((a) => Math.max(...a) - Math.min(...a.filter((h) => h > 0.5)) > 1.5),
+    'flyer heights within 0.5-4 m and some ground time', `${flyers.length} flyers, ${all.length} samples: ${(100 * share((h) => h <= 0.3)).toFixed(0)}% on the ground (hops under 0.3 m), ${(100 * climbing).toFixed(1)}% of the airborne ones in an eased takeoff or landing under 0.5 m, highest ${Math.max(...all).toFixed(2)} m`)
+  const hs = [...herds.values()].filter((h) => h.ids.length >= 3)
+  const worst = Math.max(...hs.map((h) => h.worst))
+  check(hs.length >= 3 && worst <= 40, 'herd members stay within 40 m', `${hs.length} herds of 3 or more over 400 s, widest ${worst.toFixed(1)} m`)
+  check(anims.has('alert') && anims.has('sleep') && anims.has('graze') && anims.has('walk') && anims.has('idle'), 'idle variety: creatures on the schedule look around, graze, walk, stand and sleep', [...anims].join(', '))
+  const long = sleeps.filter((s) => s >= 9.5).length / sleeps.length
+  check(sleeps.length >= 30 && Math.max(...sleeps) <= 30.5 && long >= 0.6, 'idle variety: a rest sleeps up to 30 s, mostly 10 s or more', `${sleeps.length} complete rests, ${Math.min(...sleeps).toFixed(1)} to ${Math.max(...sleeps).toFixed(1)} s, ${(100 * long).toFixed(0)}% of them 10 s or more`)
+  const tempos = [...speeds.values()]
+  check(Math.max(...tempos) - Math.min(...tempos) > 0.3, 'per-species tempo: creatures differ in how briskly they go about the day', `${Math.min(...tempos).toFixed(2)} to ${Math.max(...tempos).toFixed(2)}`)
+}
+
 // Off the road the creatures a spot holds are stronger than beside it.
 {
   const mean = (pts) => { let sum = 0, cnt = 0; for (const p of pts) { const w = WI.newWorld(); w.warm({ ...p, yaw: 0 }, T(0)); for (const c of w.creatures) if (Math.hypot(c.x - p.x, c.z - p.z) < 120) { sum += c.level; cnt++ } } return sum / cnt }
@@ -341,10 +570,14 @@ const near = (x, z) => WI.roadM(x, z) < 60 && WI.coastM(x, z) >= 60
 
 {
   const forms = Object.values(JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms)
-  const CEILING_M = 10.5
-  const biggest = forms.reduce((a, f) => (f.sizeM > a.sizeM ? f : a))
-  const maxCorrupt = biggest.sizeM * levelScale(100) * CLEARING.size
+  const CEILING_M = 10.5, FLOOR_M = 0.2
+  // The longest extent of the shipped mesh, not sizeM: a form fitted by height can be longer than it is tall.
+  const longest = (f) => Math.max(...f.bounds.max.map((v, i) => v - f.bounds.min[i]))
+  const biggest = forms.reduce((a, f) => (longest(f) > longest(a) ? f : a))
+  const maxCorrupt = longest(biggest) * levelScale(100) * CLEARING.size
   check(maxCorrupt <= CEILING_M, `no creature is drawn past ${CEILING_M} m, a corrupt level 100 one included`, `${biggest.id} ${maxCorrupt.toFixed(2)} m`)
+  const smallest = forms.reduce((a, f) => (f.sizeM < a.sizeM ? f : a))
+  check(smallest.sizeM >= FLOOR_M, `no creature is under ${FLOOR_M} m, a level 1 one included`, `${smallest.id} ${smallest.sizeM} m`)
   const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)]
   const seen = Object.fromEntries([...'HCSFA'].map((t) => {
     const [lo, hi] = wildBand(t)

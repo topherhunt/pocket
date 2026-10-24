@@ -82,8 +82,9 @@ const TOL_M = 0.05
 function differ(a, b, around, r) {
   const A = a.seen(around, r), B = b.seen(around, r)
   const bad = []
-  // A creature a player has alarmed, chased off or been caught by is that client's to show; the night's predators come to a standing player.
-  const provoked = (c) => c.mode !== 'wander'
+  // A creature a player has alarmed, chased off or been caught by is that client's to show; the night's predators come to a standing player,
+  // until it has eased back onto the schedule (WildWorld.interrupts / applyInterrupt carry that to a peer).
+  const provoked = (c) => c.mode !== 'wander' || c.rejoin !== null || Math.hypot(c.off.x, c.off.z) > 0.05
   for (const [id, x] of A) if (!B.has(id) && !provoked(x)) bad.push(`${id} only on A`)
   for (const [id, y] of B) if (!A.has(id) && !provoked(y)) bad.push(`${id} only on B`)
   for (const [id, x] of A) {
@@ -133,7 +134,7 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
 {
   const hour0 = 1
   const A = new Client(HOME, 30, hour0, T0)
-  const B = new Client({ x: 200, z: 0 }, 30, hour0, T0)
+  const B = new Client({ x: 140, z: 0 }, 30, hour0, T0)
   // A fight she is drawn into ends at once: the pack is let go.
   A.world.onEncounter((e) => A.world.release(e.pack.map((p) => p.id)))
   A.runTo(T0 + 20)
@@ -142,12 +143,46 @@ const report = (label, d) => check(d.n > 10 && d.bad.length === 0, label, d.bad.
   check(!!near, 'night: there are creatures afoot near the origin to alarm')
   A.runTo(T0 + 21, { x: near.x + 1.5 * Math.cos(near.heading), z: near.z + 1.5 * Math.sin(near.heading) })
   check(near.mode !== 'wander' || near.calmUntil > 0, 'night: her stepping up in front of it alarms it', near.mode)
-  A.runTo(T0 + 120, { x: near.x - 200, z: near.z })
+  A.runTo(T0 + 120, { x: near.x - 150, z: near.z })
   A.runTo(T0 + 120 + WILD.calmS + 5)
   B.runTo(T0 + 120 + WILD.calmS + 5)
   check(near.mode === 'wander' && Math.hypot(near.off.x, near.off.z) < 0.05, 'night: the one she alarmed has gone back to its schedule', `mode ${near.mode} off ${Math.hypot(near.off.x, near.off.z).toFixed(2)} dying ${near.dying}`)
   const d = differ(A, B, near, 60)
   check(d.n > 0 && d.bad.length === 0, 'night: creatures A alarmed and left are back on the room\'s schedule, as they are for B', d.bad.length ? `${d.bad.length} differ, e.g. ${d.bad.slice(0, 3).join('; ')}` : `${d.n} creatures`)
+}
+
+// A pulls a creature off the schedule and lets it go; B, who is elsewhere, adopts A's interrupt record and the creature rejoins the schedule in the same places on both.
+{
+  const hour0 = 1
+  const A = new Client(HOME, 30, hour0, T0)
+  const B = new Client({ x: 140, z: 0 }, 17, hour0, T0)
+  A.world.onEncounter((e) => A.world.release(e.pack.map((p) => p.id)))
+  A.runTo(T0 + 20)
+  B.runTo(T0 + 20)
+  const near = A.world.creatures.filter((c) => c.mode === 'wander' && !c.resting).sort((x, y) => Math.hypot(x.x, x.z) - Math.hypot(y.x, y.z))[0]
+  const away = { x: near.x - 150, z: near.z }
+  let t = T0 + 20
+  A.runTo(++t, { x: near.x + 1.5 * Math.cos(near.heading), z: near.z + 1.5 * Math.sin(near.heading) })
+  while (near.rejoin === null && t < T0 + 60) A.runTo(++t, away)
+  check(near.rejoin !== null, 'interrupt: a creature A let go of is easing back to its schedule', `mode ${near.mode}`)
+  B.runTo(t)
+  const bc = B.world.byId.get(near.id)
+  const before = Math.hypot(near.x - bc.x, near.z - bc.z)
+  const rec = A.world.interrupts().find((r) => r.id === near.id)
+  check(!!rec && rec.releasedAt !== null && rec.dur >= 10 && rec.dur <= 30, 'interrupt: the record names the creature, when it was let go and a 10 to 30 s catch-up', JSON.stringify(rec))
+  check(before > 0.5, 'interrupt: before B adopts the record B draws the creature elsewhere', `${before.toFixed(2)} m apart`)
+  B.world.applyInterrupt(JSON.parse(JSON.stringify(rec)))
+  let worst = 0, speedMax = 0, last = { x: near.x, z: near.z }
+  for (let k = 1; k <= 35; k++) {
+    A.runTo(t + k, away)
+    B.runTo(t + k)
+    worst = Math.max(worst, Math.hypot(near.x - bc.x, near.z - bc.z))
+    speedMax = Math.max(speedMax, Math.hypot(near.x - last.x, near.z - last.z))
+    last = { x: near.x, z: near.z }
+  }
+  check(worst <= TOL_M, 'interrupt: after B applies the record both clients report the creature at the same place for the next 35 s', `worst ${worst.toFixed(3)} m`)
+  check(near.rejoin === null && Math.hypot(near.off.x, near.off.z) === 0, 'interrupt: the creature is back on the schedule once the catch-up has run', `off ${Math.hypot(near.off.x, near.off.z).toFixed(2)}`)
+  check(speedMax < 3, 'interrupt: it never beelines back, moving under 3 m a second all the way', `${speedMax.toFixed(2)} m/s`)
 }
 
 console.log(failures ? `\n${failures} failing` : '\nall ok')
