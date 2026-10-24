@@ -93,7 +93,7 @@
     },
     {
       "id": "thornking-toon",
-      "prompt": "A towering 2.8 m six-legged elk with jagged black thorn-tree antlers spreading 3 m wide, bark armour on its chest and legs, dark red thorns down its spine and glowing amber eyes."
+      "prompt": "A towering 2.8 m elk with an extra-long level body, half again as long as a normal elk's, carried on exactly six legs, three on each side: a front pair under the shoulders, a middle pair under the middle of the belly and a hind pair under the hips, with a wide gap between each pair so all six legs and all six hooves are plainly visible, planted on the ground; jagged black thorn-tree antlers spreading 3 m wide, bark armour on its chest and legs, dark red thorns down its spine and glowing amber eyes."
     },
     {
       "id": "puffcap-toon",
@@ -165,7 +165,7 @@
     },
     {
       "id": "mirebastion-toon",
-      "prompt": "A 3.5 m crab carrying a ruined stone tower on its back, jagged stone-spiked claws, barnacles and reeds on its legs, glowing eyes in the tower windows."
+      "prompt": "A 3.5 m crab carrying a ruined stone tower on its back, standing tall on eight long jointed walking legs, four on each side, every leg reaching down so its tip touches the ground and lifts the body well clear of it; two jagged stone-spiked claws held up and forward in front of its face, off the ground; barnacles and reeds on its legs, glowing eyes in the tower windows. Left and right sides mirror each other."
     },
     {
       "id": "pitcherjaw-toon",
@@ -465,7 +465,7 @@
     },
     {
       "id": "shardreaper-toon",
-      "prompt": "A 3 m mantis of jagged glacier ice glowing blue inside, with four scythe arms and a crest of icicle blades."
+      "prompt": "A 3 m mantis of jagged glacier ice glowing blue inside, standing on four long walking legs, two on each side, with four scythe arms, two on each side, one upper and one lower, all four folded identically against its chest like a praying mantis at rest, and a crest of icicle blades; perfectly bilaterally symmetric, every left limb posed exactly as its right twin."
     },
     {
       "id": "peakstalker-toon",
@@ -561,7 +561,7 @@
     },
     {
       "id": "abyssweaver-toon",
-      "prompt": "An eyeless spider with a 4 m leg span, black with silver bands, eight jagged blade legs, a second pair of grasping arms."
+      "prompt": "An eyeless spider with a 4 m leg span, black with silver bands, standing on exactly eight jagged blade legs, four on each side, each one whole and evenly arched down to the ground, plus one single pair of short grasping arms held forward beside its jaws, off the ground; perfectly bilaterally symmetric, its left side the mirror image of its right."
     },
     {
       "id": "tunnelkit-toon",

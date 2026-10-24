@@ -363,7 +363,9 @@
   "clipTweaks": {
     "attack": {
       "scale": {
-        "root": 0.5
+        "root": 0.5,
+        "head": 0.6,
+        "arms": 0.5
       },
       "crouch": 0.08
     },
@@ -377,6 +379,18 @@
       "limits": {
         "fold": 2.9,
         "hipLimit": 1.6
+      }
+    },
+    "eat": {
+      "scale": {
+        "root": 0.5,
+        "head": 0.5,
+        "arms": 0
+      }
+    },
+    "flinch": {
+      "scale": {
+        "head": 0.5
       }
     }
   }

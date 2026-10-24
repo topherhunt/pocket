@@ -19,6 +19,7 @@ const RUNGS = 2
 const STEPS = [LOD_STEP ** 2, LOD_STEP ** (CARD_RUNGS - 1)]
 const CARD_IDS = DRAW.max + 32
 const AIR_FLY_M = 0.4
+const FLOWN = new Set(['idle', 'walk', 'run', 'alert', 'graze'])
 
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v)
 
@@ -213,7 +214,7 @@ export class WildCreatures {
     const key = form.toLowerCase()
     const body = this.bodies[key]
     if (!body) throw new Error(`wild-creatures: no roster body for ${form}`)
-    a = { id, key, form, tier: 'H', level, scale: levelScale(level), x: 0, y: 0, z: 0, heading: 0, walkV: body.speeds.walk, runV: body.speeds.run, mode: 'wander', born: -1e9, dying: null, oneShot: null, oneShotAt: 0, anim: 'idle', animAt: 0 }
+    a = { id, key, form, tier: 'H', level, scale: levelScale(level), x: 0, y: 0, z: 0, heading: 0, walkV: body.speeds.walk, runV: body.speeds.run, mode: 'wander', born: -1e9, dying: null, oneShot: null, oneShotAt: 0, anim: 'idle', animAt: 0, air: 0 }
     this.actors.set(id, a)
     return a
   }
@@ -419,8 +420,8 @@ export class WildCreatures {
     }
     e.stamp = this.stamp
     if (c.oneShot && now - c.oneShotAt >= body.clips[c.oneShot].dur) c.oneShot = null
-    // Aloft above a hop's height, a form with a fly clip flies whatever loop the world gave it.
-    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly ? 'fly' : c.anim
+    // Aloft above a hop's height, a form with a fly clip flies whatever moving or standing loop the world gave it; asleep or fainting it keeps that clip.
+    const name = c.oneShot ? c.oneShot : c.air > AIR_FLY_M && body.clips.fly && FLOWN.has(c.anim) ? 'fly' : c.anim
     const since = c.oneShot ? c.oneShotAt : c.animAt
     if (e.anim !== name || e.animAt !== since) {
       if (e.anim !== null) { e.prev = e.anim; e.prevAt = e.animAt; e.xfAt = now }

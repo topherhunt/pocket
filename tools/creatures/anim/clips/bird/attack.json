@@ -23,7 +23,7 @@
         "root": {
           "lift": -0.06,
           "fore": -0.14,
-          "pitch": -0.3
+          "pitch": -0.15
         },
         "spine": {
           "pitch": -0.2
@@ -32,7 +32,7 @@
           "pitch": -0.6
         },
         "tail": {
-          "pitch": -0.25
+          "pitch": 0.5
         },
         "wings": {
           "spread": 1.22,
@@ -46,7 +46,7 @@
         "root": {
           "lift": -0.06,
           "fore": -0.16,
-          "pitch": -0.34
+          "pitch": -0.17
         },
         "spine": {
           "pitch": -0.22
@@ -55,7 +55,7 @@
           "pitch": -0.65
         },
         "tail": {
-          "pitch": -0.3
+          "pitch": 0.55
         },
         "wings": {
           "spread": 1.35,

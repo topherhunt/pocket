@@ -215,6 +215,51 @@
    ]
   },
   {
+   "name": "Coxa5.L",
+   "parent": "Hips",
+   "at": [
+    -0.3,
+    0.24,
+    -0.17
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Femur5.L",
+   "parent": "Coxa5.L",
+   "at": [
+    -0.34,
+    0.2,
+    -0.24
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Tibia5.L",
+   "parent": "Femur5.L",
+   "at": [
+    -0.38,
+    0.12,
+    -0.28
+   ],
+   "mirror": true
+  },
+  {
+   "name": "Foot5.L",
+   "parent": "Tibia5.L",
+   "at": [
+    -0.41,
+    0.045,
+    -0.3
+   ],
+   "mirror": true,
+   "tip": [
+    -0.43,
+    0.01,
+    -0.32
+   ]
+  },
+  {
    "name": "Chel1.L",
    "parent": "Head",
    "at": [
@@ -315,6 +360,16 @@
     "Foot4.L"
    ],
    "mirror": "leg4Right"
+  },
+  {
+   "id": "leg5Left",
+   "chain": [
+    "Coxa5.L",
+    "Femur5.L",
+    "Tibia5.L",
+    "Foot5.L"
+   ],
+   "mirror": "leg5Right"
   }
  ],
  "arms": [
@@ -346,11 +401,54 @@
   }
  ],
  "clipTweaks": {
+  "walk": {
+   "phases": {
+    "leg1Left": 0,
+    "leg3Left": 0.06,
+    "leg5Left": 0.12,
+    "leg2Right": 0.03,
+    "leg4Right": 0.09,
+    "leg1Right": 0.5,
+    "leg3Right": 0.56,
+    "leg5Right": 0.62,
+    "leg2Left": 0.53,
+    "leg4Left": 0.59
+   }
+  },
+  "run": {
+   "phases": {
+    "leg1Left": 0,
+    "leg3Left": 0.03,
+    "leg5Left": 0.06,
+    "leg2Right": 0.015,
+    "leg4Right": 0.045,
+    "leg1Right": 0.5,
+    "leg3Right": 0.53,
+    "leg5Right": 0.56,
+    "leg2Left": 0.515,
+    "leg4Left": 0.545
+   }
+  },
   "attack": {
-   "crouch": 0.06,
+   "crouch": 0.1,
    "scale": {
     "root": 0.8,
-    "spine": 0.7
+    "spine": 0.7,
+    "head": 0.6,
+    "arms": 0.5
+   }
+  },
+  "eat": {
+   "scale": {
+    "root": 0.5,
+    "head": 0.5,
+    "arms": 0
+   }
+  },
+  "flinch": {
+   "scale": {
+    "root": 0.5,
+    "head": 0.5
    }
   }
  }

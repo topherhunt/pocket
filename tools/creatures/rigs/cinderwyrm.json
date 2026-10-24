@@ -328,5 +328,6 @@
       ],
       "soft": 0.03
     }
-  ]
+  ],
+  "glow": { "color": [1, 0.28, 0.03], "strength": 1.5, "warm": true }
 }

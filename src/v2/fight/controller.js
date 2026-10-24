@@ -2,6 +2,7 @@
 import THREE from '../../three-instance.js'
 import { KNEEL, stage } from '../../pocket/field.js'
 import { levelScale } from '../../pocket/stats.js'
+import { aloftInRound, easeAir, flies, flyOnly, hoverM } from '../../pocket/posture.js'
 import { DRAW_M, INVITE_M, PER_SIDE, REARM_M, invited } from '../../pocket/netplay.js'
 import { hash32 } from '../../sim/score.js'
 import { FightNet } from './net.js'
@@ -323,21 +324,21 @@ export class FightController {
       const at = stage(s.shared === null ? { x: _pos.x, z: _pos.z } : s.shared.sf.at, wild, line.map((c) => c.id), { aside: s.mode === 'kneel', sizes: this.#sizes(wc, wild, line) })
       for (const w of wild) {
         const p = at.get(w.id)
+        const asleep = f.creatures.get(w.id).status.sleep !== undefined
         if (wc.world.byId.has(w.id)) {
           // A foe the fight took without her world striking it (a shared fight's, or one drawn in) is still on its wander schedule, which would overwrite the pose.
           if (wc.world.byId.get(w.id).mode !== 'engaged') wc.world.freeze([w.id])
-          wc.world.pin(w.id, p.x, p.z, heading(p.face))
-          wc.world.pose(w.id, 'alert')
-        } else if (wc.pseudo.has(w.id)) wc.pinPseudo(w.id, p.x, p.z, heading(p.face), 'alert', now)
+          this.#hold(wc, f, w.id, p, asleep)
+        } else if (wc.pseudo.has(w.id)) wc.pinPseudo(w.id, p.x, p.z, heading(p.face), asleep ? 'sleep' : 'alert', now)
       }
-      for (const c of line) this.#walkActor(wc, c, at.get(c.id), dt, now)
+      for (const c of line) this.#walkActor(wc, c, at.get(c.id), dt, now, f.round)
     }
     for (const id of chasing) {
       const w = wc.world.byId.get(id)
       if (!w) continue
       const d = Math.hypot(_pos.x - w.x, _pos.z - w.z)
       const k = Math.min(1, (w.runV * dt) / Math.max(d, 1e-6))
-      wc.world.pin(id, w.x + (_pos.x - w.x) * k, w.z + (_pos.z - w.z) * k, Math.atan2(_pos.z - w.z, _pos.x - w.x))
+      wc.world.pin(id, w.x + (_pos.x - w.x) * k, w.z + (_pos.z - w.z) * k, Math.atan2(_pos.z - w.z, _pos.x - w.x), flies(wc.bodies[w.key]) ? hoverM(wc.sizeOf(id)) : 0)
       wc.world.pose(id, 'run')
     }
     for (const id of [...wc.actors.keys()]) if (!line.some((c) => c.id === id) && !this.fainted.has(id)) wc.dropActor(id)
@@ -369,11 +370,9 @@ export class FightController {
         for (const w of wild) {
           if (!wc.world.byId.has(w.id)) continue
           if (wc.world.byId.get(w.id).mode !== 'engaged') wc.world.freeze([w.id])
-          const p = at.get(w.id)
-          wc.world.pin(w.id, p.x, p.z, heading(p.face))
-          wc.world.pose(w.id, 'alert')
+          this.#hold(wc, sf.fight, w.id, at.get(w.id), sf.fight.creatures.get(w.id).status.sleep !== undefined)
         }
-        for (const c of others) { this.#walkActor(wc, c, at.get(c.id), dt, now); keep.add(c.id) }
+        for (const c of others) { this.#walkActor(wc, c, at.get(c.id), dt, now, sf.fight.round); keep.add(c.id) }
       }
     }
     for (const id of [...wc.actors.keys()]) if (sharedPid(id) && !keep.has(id) && !this.fainted.has(id)) wc.dropActor(id)
@@ -403,9 +402,17 @@ export class FightController {
     }
   }
 
-  #walkActor(wc, c, to, dt, now) {
+  /** A wild foe of `fight` pinned at its staged spot `p`, hovering or standing for the round (posture.js), asleep in its sleep clip. */
+  #hold(wc, fight, id, p, asleep) {
+    const aloft = aloftInRound(wc.bodies[wc.world.byId.get(id).key], id, fight.round, asleep)
+    wc.world.pin(id, p.x, p.z, heading(p.face), aloft ? hoverM(wc.sizeOf(id)) : 0)
+    wc.world.pose(id, asleep ? 'sleep' : 'alert')
+  }
+
+  #walkActor(wc, c, to, dt, now, round) {
     const a = wc.actor(c.id, c.form, c.level)
-    if (this.fainted.has(c.id)) return
+    const ground = wc.world.height(a.x, a.z)
+    if (this.fainted.has(c.id)) { easeAir(a, 0, dt); a.y = ground + a.air; return }
     if (c.gone) { this.fainted.add(c.id); wc.animActor(c.id, 'faint', now); return }
     const dx = to.x - a.x, dz = to.z - a.z, d = Math.hypot(dx, dz)
     if (d > FOLLOW.snap) { a.x = to.x; a.z = to.z } else if (d > 0.05) {
@@ -413,9 +420,11 @@ export class FightController {
       a.x += dx * k
       a.z += dz * k
     }
-    a.y = wc.world.height(a.x, a.z)
+    const asleep = c.status.sleep !== undefined
+    easeAir(a, aloftInRound(wc.bodies[a.key], c.id, round, asleep) ? hoverM(wc.sizeOf(c.id)) : 0, dt)
+    a.y = wc.world.height(a.x, a.z) + a.air
     a.heading = d > 0.3 ? Math.atan2(dz, dx) : heading(to.face)
-    wc.animActor(c.id, d > 0.3 ? 'run' : 'idle', now)
+    wc.animActor(c.id, d > 0.3 ? 'run' : asleep ? 'sleep' : 'idle', now)
   }
 
   /** Between fights: her fit walkers trail her at a leash that Respect shortens; the rest are not drawn. */
@@ -440,7 +449,8 @@ export class FightController {
         a.heading = Math.atan2(dz, dx)
         wc.animActor(c.id, d > leash + 4 ? 'run' : 'walk', now)
       } else wc.animActor(c.id, 'idle', now)
-      a.y = wc.world.height(a.x, a.z)
+      easeAir(a, flyOnly(wc.bodies[a.key]) ? hoverM(wc.sizeOf(c.id)) : 0, dt)
+      a.y = wc.world.height(a.x, a.z) + a.air
     })
   }
 }

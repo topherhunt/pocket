@@ -313,7 +313,8 @@
   "attack": {
    "scale": {
     "root": 0.3,
-    "spine": 0.3
+    "spine": 0.3,
+    "legs": 0.3
    }
   }
  },

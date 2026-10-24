@@ -1,21 +1,13 @@
 {
  "id": "abyssweaver",
  "plan": "spider",
- "frame": {
-  "yaw": 89,
-  "shift": [
-   0.002,
-   0.1266,
-   0.0027
-  ]
- },
  "joints": [
   {
    "name": "Hips",
    "parent": null,
    "at": [
-    -0.25,
-    0.14,
+    -0.23,
+    0.19,
     0
    ]
   },
@@ -23,8 +15,8 @@
    "name": "Chest",
    "parent": "Hips",
    "at": [
-    0.05,
-    0.15,
+    -0.02,
+    0.19,
     0
    ]
   },
@@ -32,63 +24,22 @@
    "name": "Head",
    "parent": "Chest",
    "at": [
-    0.2,
-    0.14,
+    0.1,
+    0.19,
     0
    ],
    "tip": [
-    0.29,
-    0.12,
+    0.18,
+    0.16,
     0
-   ]
-  },
-  {
-   "name": "XCoxa.L",
-   "parent": "Hips",
-   "at": [
-    -0.12,
-    0.2,
-    -0.1
-   ]
-  },
-  {
-   "name": "XFemur.L",
-   "parent": "XCoxa.L",
-   "at": [
-    -0.141,
-    0.208,
-    -0.273
-   ]
-  },
-  {
-   "name": "XTibia.L",
-   "parent": "XFemur.L",
-   "at": [
-    -0.233,
-    0.13,
-    -0.353
-   ]
-  },
-  {
-   "name": "XFoot.L",
-   "parent": "XTibia.L",
-   "at": [
-    -0.28,
-    0.01,
-    -0.4
-   ],
-   "tip": [
-    -0.29,
-    0,
-    -0.41
    ]
   },
   {
    "name": "Coxa1.L",
    "parent": "Chest",
    "at": [
-    0.2,
-    0.2,
+    0.07,
+    0.22,
     -0.1
    ],
    "mirror": true
@@ -97,9 +48,9 @@
    "name": "Femur1.L",
    "parent": "Coxa1.L",
    "at": [
-    0.248,
-    0.208,
-    -0.243
+    0.19,
+    0.31,
+    -0.2
    ],
    "mirror": true
   },
@@ -107,9 +58,9 @@
    "name": "Tibia1.L",
    "parent": "Femur1.L",
    "at": [
-    0.336,
-    0.09,
-    -0.33
+    0.28,
+    0.2,
+    -0.26
    ],
    "mirror": true
   },
@@ -117,14 +68,14 @@
    "name": "Foot1.L",
    "parent": "Tibia1.L",
    "at": [
-    0.353,
+    0.33,
     0.01,
-    -0.349
+    -0.285
    ],
    "tip": [
-    0.36,
+    0.33,
     0,
-    -0.355
+    -0.295
    ],
    "mirror": true
   },
@@ -132,9 +83,9 @@
    "name": "Coxa2.L",
    "parent": "Chest",
    "at": [
-    0.12,
-    0.2,
-    -0.1
+    0.02,
+    0.22,
+    -0.12
    ],
    "mirror": true
   },
@@ -142,9 +93,9 @@
    "name": "Femur2.L",
    "parent": "Coxa2.L",
    "at": [
-    0.134,
-    0.208,
-    -0.292
+    0.07,
+    0.31,
+    -0.28
    ],
    "mirror": true
   },
@@ -152,9 +103,9 @@
    "name": "Tibia2.L",
    "parent": "Femur2.L",
    "at": [
-    0.18,
-    0.09,
-    -0.423
+    0.12,
+    0.2,
+    -0.38
    ],
    "mirror": true
   },
@@ -162,24 +113,24 @@
    "name": "Foot2.L",
    "parent": "Tibia2.L",
    "at": [
-    0.193,
+    0.165,
     0.01,
-    -0.458
+    -0.44
    ],
    "tip": [
-    0.196,
+    0.165,
     0,
-    -0.466
+    -0.45
    ],
    "mirror": true
   },
   {
    "name": "Coxa3.L",
-   "parent": "Hips",
+   "parent": "Chest",
    "at": [
-    -0.04,
-    0.2,
-    -0.1
+    -0.05,
+    0.22,
+    -0.12
    ],
    "mirror": true
   },
@@ -187,9 +138,9 @@
    "name": "Femur3.L",
    "parent": "Coxa3.L",
    "at": [
-    -0.053,
-    0.208,
-    -0.301
+    -0.07,
+    0.31,
+    -0.28
    ],
    "mirror": true
   },
@@ -197,9 +148,9 @@
    "name": "Tibia3.L",
    "parent": "Femur3.L",
    "at": [
-    -0.075,
-    0.09,
-    -0.43
+    -0.06,
+    0.2,
+    -0.4
    ],
    "mirror": true
   },
@@ -207,23 +158,23 @@
    "name": "Foot3.L",
    "parent": "Tibia3.L",
    "at": [
-    -0.073,
+    -0.055,
     0.01,
-    -0.5
+    -0.495
    ],
    "tip": [
-    -0.073,
+    -0.055,
     0,
-    -0.51
+    -0.505
    ],
    "mirror": true
   },
   {
    "name": "Coxa4.L",
-   "parent": "Hips",
+   "parent": "Chest",
    "at": [
-    -0.2,
-    0.2,
+    -0.13,
+    0.22,
     -0.1
    ],
    "mirror": true
@@ -232,9 +183,9 @@
    "name": "Femur4.L",
    "parent": "Coxa4.L",
    "at": [
-    -0.245,
-    0.208,
-    -0.195
+    -0.22,
+    0.3,
+    -0.22
    ],
    "mirror": true
   },
@@ -242,9 +193,9 @@
    "name": "Tibia4.L",
    "parent": "Femur4.L",
    "at": [
-    -0.32,
-    0.07,
-    -0.3
+    -0.27,
+    0.18,
+    -0.33
    ],
    "mirror": true
   },
@@ -252,14 +203,14 @@
    "name": "Foot4.L",
    "parent": "Tibia4.L",
    "at": [
-    -0.37,
+    -0.295,
     0.01,
-    -0.3
+    -0.42
    ],
    "tip": [
-    -0.38,
+    -0.295,
     0,
-    -0.31
+    -0.43
    ],
    "mirror": true
   },
@@ -267,9 +218,9 @@
    "name": "Arm1.L",
    "parent": "Chest",
    "at": [
-    0.18,
-    0.18,
-    -0.09
+    0.06,
+    0.17,
+    -0.06
    ],
    "mirror": true
   },
@@ -277,9 +228,9 @@
    "name": "Arm2.L",
    "parent": "Arm1.L",
    "at": [
-    0.31,
-    0.17,
-    -0.085
+    0.14,
+    0.15,
+    -0.08
    ],
    "mirror": true
   },
@@ -287,18 +238,37 @@
    "name": "Arm3.L",
    "parent": "Arm2.L",
    "at": [
-    0.371,
-    0.091,
-    -0.096
+    0.19,
+    0.1,
+    -0.07
    ],
+   "mirror": true,
    "tip": [
-    0.358,
-    0.021,
-    -0.054
-   ],
-   "mirror": true
+    0.19,
+    0.06,
+    -0.065
+   ]
   }
  ],
+ "clips": [
+  "idle",
+  "walk",
+  "run",
+  "alert",
+  "eat",
+  "sleep-in",
+  "sleep-idle",
+  "attack",
+  "flinch"
+ ],
+ "frame": {
+  "yaw": 90,
+  "shift": [
+   0.0014,
+   0.1747,
+   -0.0005
+  ]
+ },
  "spine": [
   "Hips",
   "Chest"
@@ -360,16 +330,5 @@
    ],
    "mirror": "armRight"
   }
- ],
- "clips": [
-  "idle",
-  "walk",
-  "run",
-  "alert",
-  "eat",
-  "sleep-in",
-  "sleep-idle",
-  "attack",
-  "flinch"
  ]
 }

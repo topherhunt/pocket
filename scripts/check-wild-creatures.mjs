@@ -511,6 +511,26 @@ for (const reaction of ['defend', 'display']) {
   const top = all.reduce((m, h) => Math.max(m, h), 0)
   check(flyers.length >= 5 && top <= 4.001 && climbing < 0.1 && share((h) => h <= 0.3) >= 0.05 && share((h) => h <= 0.3) <= 0.5 && flyers.some((a) => Math.max(...a) - Math.min(...a.filter((h) => h > 0.5)) > 1.5),
     'flyer heights within 0.5-4 m and some ground time', `${flyers.length} flyers, ${all.length} samples: ${(100 * share((h) => h <= 0.3)).toFixed(0)}% on the ground (hops under 0.3 m), ${(100 * climbing).toFixed(1)}% of the airborne ones in an eased takeoff or landing under 0.5 m, highest ${top.toFixed(2)} m`)
+  {
+    // A fight pins a flyer at a height: it eases up to it, lands when pinned at 0, and falls when it faints aloft.
+    let w = null, c = null, at = null
+    for (const spot of spots(80, 23, wild)) {
+      w = WI.newWorld(); at = { ...spot, yaw: 0 }
+      w.warm(at, T(0)); w.update(at, T(0.1), 0.1)
+      c = w.creatures.find((o) => o.flies && o.lands && !o.dying)
+      if (c) break
+    }
+    if (!c) throw new Error('no flyer found to pin')
+    let t = 0.1
+    const hold = (air, secs) => { for (let k = 0; k < secs * 10; k++) { if (air !== undefined) w.pin(c.id, c.x, c.z, 0, air); t += 0.1; w.update(at, T(t), 0.1) } return c.air }
+    w.freeze([c.id])
+    const up = hold(2, 3), down = hold(0, 3)
+    hold(2, 3)
+    const was = { x: c.x, z: c.z }
+    w.remove([c.id])
+    const fell = hold(undefined, 3), slid = Math.hypot(c.x - was.x, c.z - was.z)
+    check(Math.abs(up - 2) < 0.05 && down < 0.05 && fell < 0.05 && slid < 0.01, 'a pinned flyer eases to its fight height, lands when pinned at 0 and falls where it was when it faints aloft', `${c.form}: ${up.toFixed(2)} m, ${down.toFixed(2)} m, fainted ${fell.toFixed(2)} m after sliding ${slid.toFixed(2)} m`)
+  }
   const hs = [...herds.values()].filter((h) => h.ids.length >= 3)
   const worst = Math.max(...hs.map((h) => h.worst))
   check(hs.length >= 3 && worst <= 40, 'herd members stay within 40 m', `${hs.length} herds of 3 or more over 400 s, widest ${worst.toFixed(1)} m`)

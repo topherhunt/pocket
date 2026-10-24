@@ -365,5 +365,26 @@
   "sleep-idle",
   "attack",
   "flinch"
- ]
+ ],
+ "clipTweaks": {
+  "eat": {
+   "scale": {
+    "root": 0.5,
+    "head": 0.5,
+    "arms": 0
+   }
+  },
+  "flinch": {
+   "scale": {
+    "root": 0.5,
+    "head": 0.5
+   }
+  },
+  "attack": {
+   "scale": {
+    "head": 0.6,
+    "arms": 0.5
+   }
+  }
+ }
 }

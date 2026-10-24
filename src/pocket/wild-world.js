@@ -6,6 +6,7 @@
 // (seed, ids, the room's `seconds`), never of local time or Math.random. Reactions (`off`, `mode`) are local to the client
 // that provoked them; a fight, own or a peer's, is read off the engaged creatures (`fx`).
 
+import { easeAir } from './posture.js'
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
@@ -129,8 +130,8 @@ export class WildWorld {
   /** Hold a creature (or every id in the list) still and facing you: a fight has it. */
   freeze(ids) { for (const c of this.#some(ids)) { c.mode = 'engaged'; c.anim = 'alert'; c.animAt = this.now } }
 
-  /** Hold a creature at a spot and heading (a fight's staging) until unpinned; its schedule resumes from where the day has it. */
-  pin(id, x, z, heading) { this.#some(id); this.pins.set(id, { x, z, heading }) }
+  /** Hold a creature at a spot and heading (a fight's staging) until unpinned; its schedule resumes from where the day has it. `air` eases it to that height (null: the schedule's). */
+  pin(id, x, z, heading, air = null) { this.#some(id); this.pins.set(id, { x, z, heading, air }) }
 
   unpin(id) { this.pins.delete(id) }
 
@@ -143,7 +144,8 @@ export class WildWorld {
   remove(ids, { faint = true } = {}) {
     for (const c of this.#some(ids)) {
       this.gone.add(c.id)
-      this.pins.delete(c.id)
+      // Held where it is until culled: without a pin it would snap back to its schedule's spot to faint.
+      this.pins.set(c.id, { x: c.x, z: c.z, heading: c.heading, air: null })
       c.mode = 'gone'
       c.anim = faint ? 'faint' : 'idle'
       c.animAt = this.now
@@ -293,6 +295,7 @@ export class WildWorld {
       if (c.dying !== null && this.now - c.dying >= WILD.fade) {
         this.list.splice(n, 1)
         this.byId.delete(c.id)
+        this.pins.delete(c.id)
         for (const cell of this.cells.values()) { const at = cell.members.indexOf(c); if (at >= 0) cell.members.splice(at, 1) }
       } else if (c.mode === 'engaged' && Math.hypot(c.x - you.x, c.z - you.z) > WILD.forget) this.#calm(c)
     }
@@ -590,7 +593,11 @@ export class WildWorld {
       const wl = this.waterLevel(c.x, c.z)
       c.y = Math.max(ground + 0.05, (wl ?? ground) - Math.min(0.4, 0.25 * this.bodies[c.key].sizeM * c.scale))
     } else {
-      c.air = c.resting ? 0 : s.air
+      // A pinned height or a faint is eased toward, so a flyer rises, lands or falls rather than jumping.
+      const eased = c.mode === 'gone' || (pin && pin.air !== null)
+      const want = c.resting || c.mode === 'gone' ? 0 : eased ? pin.air : s.air
+      if (eased) easeAir(c, want, dt)
+      else c.air = want
       c.y = ground + c.air
     }
     if (c.oneShot && this.now - c.oneShotAt >= this.bodies[c.key].clips[c.oneShot].dur) c.oneShot = null

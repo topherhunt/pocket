@@ -19,6 +19,7 @@
 //     stay rigid and unit scale and fit a quaternion plus a translation.
 //   - Clips are the authored anim-<clip>.glb tracks sampled at FPS; the runtime's
 //     canonical states (CANON) are aliases onto whatever clip the body plan has.
+//   - A ground clip that sinks below y = 0 is lifted per frame (the ground clamp in shipOne).
 //   - Each form is its own process, held under RSS_CAP.
 // ---------------------------------------------------------------------------
 
@@ -67,6 +68,14 @@ const REQUIRED = ['idle', 'walk', 'attack']
 /** Ground clips: a form with `fly` and none of these can only fly, so it fights aloft. */
 const GROUNDED = ['walk', 'slither', 'trot', 'hop', 'run']
 const RUN_ALIAS_RATE = 1.7
+/** Source clips played off the ground, which the ground clamp leaves alone. */
+const AIRBORNE = new Set(['fly', 'glide', 'hover', 'drift', 'pulse', 'swim'])
+/** A ground clip may sink this far (fraction of sizeM) into the grass before the clamp lifts the body. */
+const SINK_TOL = 0.015
+/** Lying-down clips, which the clamp may lift off folded feet; any other clip lifts no further than its feet allow. */
+const LYING = new Set(['sleep-in', 'sleep-idle', 'lie'])
+/** A clamp lift past this (fraction of sizeM) is an authoring fault worth a WARN. */
+const LIFT_WARN = 0.05
 
 // --- roster set and sizes ----------------------------------------------------
 
@@ -309,7 +318,7 @@ function shipOne(id) {
   const tx = (slot % ATLAS_COLS) * TILE, ty = Math.floor(slot / ATLAS_COLS) * TILE
   const rows = Math.ceil(formIds().length / ATLAS_COLS)
   const AW = ATLAS_COLS * TILE, AH = rows * TILE
-  let min = null, max = null
+  let min = null, max = null, lod0 = null
   for (const lod of lods) {
     const n = lod.positions.length / 3
     const P = new Float32Array(n * 3), N = new Float32Array(n * 3)
@@ -319,7 +328,7 @@ function shipOne(id) {
     }
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
     for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], P[i * 3 + a]); hi[a] = Math.max(hi[a], P[i * 3 + a]) }
-    if (!min) { min = lo; max = hi }
+    if (!min) { min = lo; max = hi; lod0 = { n, P, joints: lod.joints, weights: lod.weights } }
     const pos = new Uint16Array(n * 3)
     for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) pos[i * 3 + a] = Math.round(((P[i * 3 + a] - lo[a]) / Math.max(hi[a] - lo[a], 1e-6)) * 65535)
     const nrm = new Int8Array(n * 4)
@@ -359,6 +368,34 @@ function shipOne(id) {
   const baked = new Map()
   const clips = {}
   let sizeScaleErr = 0
+  // Ground clamp: a frame whose LOD0 skin dips below the ground lifts the whole body out of it, which is
+  // what a lie-down wants and an IK'd leg cannot do. Outside LYING the lift stops before the lowest foot
+  // vertex (one weighted mostly to a leg's last joint or its toe) leaves the ground, so a planted stance
+  // stays planted and a head dipped into the grass stays dipped. Floating-only bodies skip it.
+  const clamped = !['fish', 'floater'].includes(planOf(map))
+  const footJ = new Set((map.legs ?? []).map((l) => l.chain.at(-1)))
+  for (const [nm, n] of rig.names) if (footJ.has(rig.json.nodes[rig.parent[n]]?.name)) footJ.add(nm)
+  const isFoot = new Uint8Array(lod0.n)
+  for (let v = 0; v < lod0.n; v++) {
+    let w = 0
+    for (let a = 0; a < 4; a++) if (footJ.has(rig.json.nodes[rig.skin.joints[lod0.joints[v * 4 + a]]].name)) w += lod0.weights[v * 4 + a]
+    isFoot[v] = w > 0.5 ? 1 : 0
+  }
+  const hasFeet = isFoot.some((x) => x)
+  const lowest = (ms) => {
+    let y = Infinity, foot = Infinity
+    for (let v = 0; v < lod0.n; v++) {
+      const px = lod0.P[v * 3], py = lod0.P[v * 3 + 1], pz = lod0.P[v * 3 + 2]
+      let s = 0
+      for (let a = 0; a < 4; a++) {
+        const w = lod0.weights[v * 4 + a]
+        if (w > 0) { const m = ms[lod0.joints[v * 4 + a]]; s += w * (m[1] * px + m[4] * py + m[7] * pz + m[10]) }
+      }
+      if (s < y) y = s
+      if (isFoot[v] && s < foot) foot = s
+    }
+    return { y, foot }
+  }
   const bakeClip = (clip, loop) => {
     const key = `${clip}/${loop}`
     if (baked.has(key)) return baked.get(key)
@@ -368,14 +405,24 @@ function shipOne(id) {
     const frames = loop ? Math.max(6, Math.round(dur * FPS)) : Math.max(4, Math.round(dur * FPS)) + 1
     const start = anim.length / 4
     const prev = new Array(J).fill(null)
+    const ground = clamped && !AIRBORNE.has(clip)
+    let maxLift = 0
     for (let f = 0; f < frames; f++) {
       const time = loop ? t0 + (f * dur) / frames : t0 + (f * dur) / (frames - 1)
       const pose = rig.rest.map((p) => ({ translation: p.translation, rotation: p.rotation, scale: p.scale }))
       for (const tr of tracks) pose[tr.node] = { ...pose[tr.node], [tr.path]: sampleTrack(tr, time) }
       const world = worldOf(rig, pose)
-      rig.skin.joints.forEach((n, j) => {
-        const m = mul(F, mul(world[n], mul(rig.ibm[j], Finv)))
+      const ms = rig.skin.joints.map((n, j) => mul(F, mul(world[n], mul(rig.ibm[j], Finv))))
+      let lift = 0
+      if (ground) {
+        const lo = lowest(ms)
+        lift = Math.max(0, -lo.y - SINK_TOL * form.sizeM)
+        if (hasFeet && !LYING.has(clip)) lift = Math.min(lift, Math.max(0, SINK_TOL * form.sizeM - lo.foot))
+      }
+      maxLift = Math.max(maxLift, lift)
+      ms.forEach((m, j) => {
         const d = decompose(m)
+        d.translation[1] += lift
         for (const sc of d.scale) sizeScaleErr = Math.max(sizeScaleErr, Math.abs(sc - 1))
         let q = d.rotation
         if (prev[j] && q[0] * prev[j][0] + q[1] * prev[j][1] + q[2] * prev[j][2] + q[3] * prev[j][3] < 0) q = q.map((v) => -v)
@@ -384,6 +431,7 @@ function shipOne(id) {
         anim.push(half(d.translation[0]), half(d.translation[1]), half(d.translation[2]), 0)
       })
     }
+    if (maxLift > LIFT_WARN * form.sizeM) console.log(`WARN ${id} ${clip}: clamp lifts the body ${(maxLift * 100).toFixed(1)}cm out of the ground`)
     const entry = { start, frames, dur, loop }
     baked.set(key, entry)
     return entry

@@ -54,6 +54,10 @@ What a watcher sees of an undisturbed creature, all closed-form (above): herds k
 
 **Density.** Spawn is 48 m cells at odds 0.75 (spawn.md), about 400 to 1000 creatures a km². Prey's all-round sense and wide threat radius, and a predator's faster stalk and longer pounce, bring the day and night encounter distances close: a blind straight walk off-road, walks from random land points at 1.4 m/s (`tmp/wild-density2.mjs`), first fight median by biome (noon / midnight): canyon 37 / 31 m, desert 24 / 13, forest 44 / 33, jungle 30 / 62, snow 15 / 22, swamp 93 / 32. Stretches within 200 m of a road thin to 40% by design. About 95 creatures are live round the player at the 170 m radius, 0.12 ms a frame in `WildWorld.update` on a desktop. A creature beyond its card's reach is not a draw candidate, so tiny far bodies do not use up the `max` places. Mean level 16 within 60 m of a road, 36 off it, up to the high 60s in the far snow and canyon.
 
+## Posture
+
+`src/pocket/posture.js` says whether a body is aloft. A fly-only form (a floater, or a flyer whose walk is its fly clip) is never on the ground, asleep or not, and hovers at her side as a walker. In a fight a form that both flies and stands holds its roster `hover` preference (5c's `ship-roster` sets it per form) and spends a seeded 30% of rounds in the other posture, seeded on creature id and round so a shared fight draws the same; asleep it lands and plays its sleep clip. A form with no `fly` clip always stands. Fight height is `hoverM`, 0.6 of the drawn length within 0.8-2.5 m; a pinned height, a landing and a faint all ease (`AIR_EASE`). A fainting creature is held where it stood until culled. Labyrinth patrols (extras actors) take the sleep clip but no height. Gates: `check-fight.mjs` (posture rules), `check-wild-creatures.mjs` (pinned height, landing, faint in place).
+
 ## Detection cue (E8)
 
 Inside `WILD.rustleM` (40 m) of an unseen creature, once per creature, a procedural rustle plays from its direction (`rustleBuffer`, noise bursts, near bus). When she looks within `seenCone` of one inside `seenM` (50 m), the HUD shows its species and level for 3.5 s (`SenseHint`).

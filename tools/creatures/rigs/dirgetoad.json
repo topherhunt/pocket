@@ -175,6 +175,7 @@
   "clips": [
     "idle",
     "sit",
+  "hop",
     "alert",
     "eat-down",
     "eat-loop",
@@ -313,5 +314,13 @@
         }
       ]
     }
+  },
+ "clipTweaks": {
+  "hop": {
+   "stride": 0.2,
+   "stepHeight": 0.1,
+   "crouch": 0.12,
+   "bodyBob": 0.03
   }
+ }
 }

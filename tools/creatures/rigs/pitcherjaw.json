@@ -156,6 +156,38 @@
     0,
     -0.147
    ]
+  },
+  {
+   "name": "L0Upper",
+   "parent": "Hips",
+   "at": [
+    0.08,
+    0.18,
+    0
+   ]
+  },
+  {
+   "name": "L0Knee",
+   "parent": "L0Upper",
+   "at": [
+    0.2,
+    0.12,
+    0
+   ]
+  },
+  {
+   "name": "L0Foot",
+   "parent": "L0Knee",
+   "at": [
+    0.31,
+    0.05,
+    0
+   ],
+   "tip": [
+    0.38,
+    0.01,
+    0
+   ]
   }
  ],
  "clips": [
@@ -185,6 +217,13 @@
   "Head"
  ],
  "tail": [],
+ "ripple": [
+  [
+   "L0Upper",
+   "L0Knee",
+   "L0Foot"
+  ]
+ ],
  "legs": [
   {
    "id": "leg1Left",
@@ -217,13 +256,20 @@
  "clipTweaks": {
   "flinch": {
    "scale": {
-    "root": 0.5,
+    "root": 0.25,
     "legs": 0.5
    }
   },
   "walk": {
    "stride": 0.08,
-   "crouch": 0.06
+   "crouch": 0.06,
+   "rippleLift": 0.4
+  },
+  "eat": {
+   "scale": {
+    "root": 0.3,
+    "spine": 0.3
+   }
   },
   "sleep-in": {
    "scale": {
@@ -247,8 +293,8 @@
   },
   "attack": {
    "scale": {
-    "root": 0.4,
-    "spine": 0.5,
+    "root": 0.25,
+    "spine": 0.35,
     "legs": 0.5
    }
   }

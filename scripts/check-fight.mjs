@@ -3,7 +3,9 @@
 //
 //   node scripts/check-fight.mjs
 
+import { readFileSync } from 'node:fs'
 import { startFight } from '../src/pocket/combat.js'
+import { aloftInRound } from '../src/pocket/posture.js'
 import { KNEEL } from '../src/pocket/field.js'
 import { FOLD } from '../src/pocket/respect.js'
 import { FORMS, fighter } from '../src/pocket/stats.js'
@@ -328,6 +330,18 @@ check(threw, 'a second creature cannot be sealed without a free slot')
   check(surface.length >= 6 && surface.every((f) => ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow'].includes(apexBiome(f))), 'a surface apex counts for its biome in the quest', `${surface.length} forms`)
   check(cave.length > 0 && cave.every((f) => f.biome === 'caverns'), 'an apex of the caverns counts for no quest biome', cave.map((f) => f.form).join(', '))
   check(apexBiome(FORMS.Puffcap) === null, 'a lesser form never counts as an apex')
+}
+
+// --- posture: who hovers and who stands in a fight
+{
+  const body = Object.fromEntries(Object.entries(JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms).map(([k, v]) => [k.toLowerCase(), v]))
+  const rounds = (form, asleep = false) => Array.from({ length: 200 }, (_, r) => aloftInRound(body[form], `w:${form}`, r, asleep))
+  const share = (a) => a.filter(Boolean).length / a.length
+  check(rounds('lumenbell').every(Boolean) && rounds('lumenbell', true).every(Boolean) && rounds('icewisp', true).every(Boolean), 'a fly-only form (lumenbell) and a floater (icewisp) are aloft every round, asleep or not')
+  check(rounds('stridekit').every((x) => !x), 'a form with no fly clip (stridekit) stands every round')
+  const hov = share(rounds('solarch')), std = share(rounds('stumpowl'))
+  check(hov > 0.6 && hov < 0.8 && std > 0.2 && std < 0.4, 'a flyer keeps its roster preference most rounds and swaps for some: solarch hovers, stumpowl stands', `solarch aloft ${(100 * hov).toFixed(0)}%, stumpowl aloft ${(100 * std).toFixed(0)}%`)
+  check(rounds('solarch', true).every((x) => !x), 'a flyer that can stand lands while asleep')
 }
 
 // --- the save
