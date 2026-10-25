@@ -127,9 +127,9 @@ import { BIOMES } from '../../v3/biomes.js'
 // STILL NOT ITS LADDER RUNNING OUT -- the ladder picks the mesh at each rung of
 // the size, the rank decides where past the last rung the rock is dropped.
 //
-// THE CARD TAKES THE SAME PLACEMENT MATRIX AS THE MESHES: rockCardMaterial
-// stands it up to the head about the placed box, so the bed rolls, sinks and
-// tints it once like any tier. check-rock-far holds it to the mesh.
+// THE CARD TAKES THE SAME PLACEMENT MATRIX AS THE MESHES: SharedCards' ROCK
+// picture stands it up to the head about the placed box, so the bed rolls, sinks
+// and tints it once like any tier. check-rock-far holds it to the mesh.
 // ---------------------------------------------------------------------------
 
 // The beds. Each is an independent scatter of the same one boulder; what a bed
@@ -4825,7 +4825,7 @@ export class Rocks {
     }
     this.views = this.beds.map((bed) => bed.batch)
     scene.add(this.batch)
-    const drawn = new Set(shapes.flatMap((sh) => sh.tiers.slice(0, meshTiers)))
+    const drawn = new Set(shapes.flatMap((sh) => sh.tiers))
     for (const g of bank.geometries) if (!drawn.has(g)) g.dispose()
 
     this.buildMs = performance.now() - t0

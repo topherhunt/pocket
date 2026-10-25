@@ -45,8 +45,8 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
 // The mesh tiers, coarsest last. `faces` is per SHARD on the sampled solids --
 // a 3-shard outcrop at T80 is 240 triangles -- which is why `shards` is the most
 // expensive slider on the bench by a wide margin and the budget panel prints
-// the product. Past the last rung a rock is a card (rock-bank.js
-// `rockCardGeometry`), not a mesh.
+// the product. Past the last rung a rock is a card (v2/render/rocks.js
+// `addRockPicture`), not a mesh.
 //
 // EVERY ROCK SHIPS BOTH, whatever size it is. The size argument lives
 // entirely in ROCK_LOD_AT's thresholds, never in which meshes a shape owns --

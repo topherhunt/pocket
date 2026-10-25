@@ -1,6 +1,6 @@
 import THREE from '../three-instance.js'
 import { buildRock, ROCK_TIERS, ROCK_DEFAULTS } from './rock.js'
-import { bakeImpostor, bakeImpostorPlate, impostorCardExtents, plateCardExtents } from './impostor.js'
+import { bakeImpostor, bakeImpostorPlate } from './impostor.js'
 import { LAYER, ROCK_TILE_MEAN } from '../textures.js'
 
 // ---------------------------------------------------------------------------
@@ -322,57 +322,10 @@ function widestAzimuth(geo, steps = 180) {
 }
 
 /**
- * How many tiers a shape reports: ROCK_TIERS' meshes, then the card. One
- * number for both shapes: a bed indexes its tier table by band, and a cap that
- * reported a shorter ladder would need a second one.
+ * How many bands the ladder has: ROCK_TIERS' meshes, then the card, which is a
+ * SharedCards picture (v2/render/rocks.js addRockPicture) and not a bank geometry.
  */
 export const ROCK_BAND_COUNT = ROCK_TIERS.length + 1
-
-/**
- * The far tier of a shape measured `measured`, drawing its photograph in `layer`.
- *
- * 'spun' is a 3x3 fan the card material (v2/render/rocks.js) stands up facing the
- * head about the rock's box centre and sizes to the box's extent across that
- * view: `position` holds the card's own coordinates, x across and y up in units
- * of that half extent with the bake's margin multiplied in, and `cardBox` the
- * box's half extents. 'plate' is a quad laid flat at half height in the rock's
- * own frame, matching bakeImpostorPlate's top-down shot, and needs no patch.
- */
-export function rockCardGeometry(measured, layer, card) {
-  const hx = measured.width / 2, hy = measured.height / 2, hz = measured.depth / 2
-  const pos = [], uv = [], box = [], index = []
-  let normal
-  if (card === 'spun') {
-    const { width: mw, height: mh } = impostorCardExtents({ width: 1, height: 1 })
-    const at = [[0, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]
-    for (const [px, py] of at) {
-      pos.push(px * mw, -1 + (py + 1) * mh, 0)
-      uv.push((px + 1) / 2, (1 - py) / 2)
-      box.push(hx, hy, hz)
-    }
-    for (let i = 1; i <= 8; i++) index.push(0, i, (i % 8) + 1)
-    normal = new Array(at.length).fill([0, 0, 1]).flat()
-  } else if (card === 'plate') {
-    const { width: cw, depth: cd } = plateCardExtents({ width: measured.width, depth: measured.depth })
-    for (const [px, pz] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) {
-      pos.push((px * cw) / 2, hy, (pz * cd) / 2)
-      uv.push((px + 1) / 2, (pz + 1) / 2)
-    }
-    index.push(0, 1, 2, 0, 2, 3)
-    normal = [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]
-  } else {
-    throw new Error(`rockCardGeometry: no card kind '${card}'`)
-  }
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
-  geo.setAttribute('uvProj', new THREE.Float32BufferAttribute(uv, 2))
-  geo.setAttribute('texLayer', new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill(layer), 1))
-  if (card === 'spun') geo.setAttribute('cardBox', new THREE.Float32BufferAttribute(box, 3))
-  geo.setIndex(index)
-  geo.userData.rock = { triangles: index.length / 3, vertices: pos.length / 3, tier: 'card', card, measured }
-  return geo
-}
 
 /**
  * Build the bank: every shape in ROCK_SHAPES at every tier.
@@ -380,9 +333,9 @@ export function rockCardGeometry(measured, layer, card) {
  * Returns `{ shapes, geometries, triangles, bytes }`.
  *
  *   `shapes` is keyed by name -- `shapes.boulder`, `shapes.cap` -- each
- *   `{ name, seed, measured, skirt, card, tiers }`, where `tiers` is ALWAYS
- *   ROCK_BAND_COUNT long so a band index is a straight lookup, and `card` is the
- *   last tier's kind ('spun' or 'plate'). A bed names the shape it wants.
+ *   `{ name, seed, measured, skirt, card, tiers }`, where `tiers` is ROCK_TIERS'
+ *   meshes and `card` how the photograph is shot ('spun' or 'plate'). A bed
+ *   names the shape it wants.
  *
  *   `geometries` is every geometry the bank made. The caller owns them and MUST
  *   dispose the ones no mesh took: v2/render/rocks.js draws only the shapes a bed
@@ -403,7 +356,6 @@ export function buildRockBank({ seed = null } = {}) {
     const params = seed === null ? spec.params() : spec.params(seed)
     const tiers = ROCK_TIERS.map((_, tier) => buildRock({ ...params, tier }))
     const measured = tiers[0].userData.rock.measured
-    tiers.push(rockCardGeometry(measured, spec.layer, spec.card))
     for (const g of tiers) {
       geometries.push(g)
       triangles += g.userData.rock.triangles

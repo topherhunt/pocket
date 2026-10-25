@@ -6216,6 +6216,8 @@ async function buildRoom(room, at) {
       if (forage) forage.relay()
       for (const m of wildCreatures.materials) lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-wild-creatures' })
       wildCreatures.onEncounter((e) => {
+        // The world hushes strikes only within fightM of a fight, and nothing holds her there: walked away mid-fight, she can be struck again.
+        if (fightCtl.active) { wildCreatures.release(e.pack.map((p) => p.id)); return }
         console.log(`[v2] wild encounter: ${e.form} lv${e.level} (${e.tier}, danger ${e.danger.toFixed(2)}, x${e.rewardMul.toFixed(2)}) with ${e.pack.length} in the pack`)
         fightCtl.begin(e)
       })

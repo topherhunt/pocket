@@ -51,9 +51,9 @@ import * as THREE from 'three'
 
 import { buildRock, ROCK_TIERS, ROCK_LOD_AT, ROCK_LOD_FAR_MAX, rockLodSize, ROCK_DEFAULTS, BOX_MARGIN } from '../src/props/rock.js'
 import {
-  buildRockBank, rockCardGeometry, rockParams, CAP, ENVIRONMENTS, ENV_TINTS, ROCK_BAND_COUNT, TINTS, TINT_GAIN,
+  buildRockBank, rockParams, CAP, ENVIRONMENTS, ENV_TINTS, ROCK_BAND_COUNT, TINTS, TINT_GAIN,
 } from '../src/props/rock-bank.js'
-import { Rocks, FIXED_STONES, LIFT_BEDS, ROCK_STAND_MIN, BLOCK_SETTLE_MAX, SPAN_STRIDE, BARREN_ABOVE_SNOW } from '../src/v2/render/rocks.js'
+import { Rocks, addRockPicture, FIXED_STONES, LIFT_BEDS, ROCK_STAND_MIN, BLOCK_SETTLE_MAX, SPAN_STRIDE, BARREN_ABOVE_SNOW } from '../src/v2/render/rocks.js'
 import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { pickProp } from '../src/v2/edit/pick.js'
 import {
@@ -308,28 +308,22 @@ console.log(`       ${builds} builds, ${totalTris} triangles`)
 // 1b. The far tier is a card the size of the rock's own box.
 // ---------------------------------------------------------------------------
 //
-// Past its last mesh every rock is one card (rock-bank.js rockCardGeometry): a
-// spun fan the card material turns to the eye and sizes from `cardBox`, or the
-// cap's flat plate. What is held here is what the shader is handed; the picture
-// on it is check-rock-far's.
+// Past its last mesh every rock is one ROCK picture in the room's SharedCards
+// (v2/render/rocks.js addRockPicture). What is held here is what the shader is
+// handed; the picture on it is check-rock-far's.
 console.log('\ncard tier')
 {
   const m = { width: 2.4, height: 1.1, depth: 1.7 }
-  const spun = rockCardGeometry(m, 5, 'spun')
-  const box = spun.getAttribute('cardBox').array, uv = spun.getAttribute('uvProj').array
-  check(spun.getAttribute('position').count === 9 && spun.index.count === 24 && spun.userData.rock.tier === 'card',
-    'the spun card is a fan of eight triangles about its centre', `${spun.getAttribute('position').count} verts, ${spun.index.count / 3} tris`)
-  check(box.every((v, i) => v === Math.fround([m.width / 2, m.height / 2, m.depth / 2][i % 3])),
-    'every vertex carries the measured half extents the shader sizes it by', `${box.slice(0, 3).join(', ')}`)
-  check(uv.every((v) => v >= 0 && v <= 1) && spun.getAttribute('texLayer').array.every((l) => l === 5),
-    'its picture spans the photograph on the layer it was handed')
-  const plate = rockCardGeometry(m, 5, 'plate')
-  const pp = plate.getAttribute('position').array
-  check(plate.getAttribute('position').count === 4 && pp.every((v, i) => i % 3 !== 1 || v === Math.fround(m.height / 2)),
-    'the plate is one quad lying at half the rock\'s height', `${pp.length / 3} verts`)
-  check(ROCK_BAND_COUNT === ROCK_TIERS.length + 1, 'the bank\'s bands are the mesh tiers and the card', `${ROCK_BAND_COUNT} bands, ${ROCK_TIERS.length} meshes`)
-  spun.dispose()
-  plate.dispose()
+  const pool = new SharedCards(16)
+  const pic = addRockPicture(pool, { card: 'spun', measured: m })
+  const box = pool.box[pic], mode = pool.mode[pic]
+  check(mode.x === 5 && Math.abs(mode.w - 3) < 1e-6, 'the spun card is a ROCK picture, its normals rounded by CARD_ROUND', `kind ${mode.x}, round ${mode.w}`)
+  check([box.x, box.y, box.z].every((v, i) => v === Math.fround([m.width / 2, m.height / 2, m.depth / 2][i])) && Math.abs(box.w - 0.65) < 1e-6,
+    'it carries the measured half extents the shader sizes it by, and CARD_PUSH', `${box.x}, ${box.y}, ${box.z}, push ${box.w}`)
+  let threw = false
+  try { addRockPicture(pool, { card: 'plate', measured: m }) } catch { threw = true }
+  check(threw, 'a plate shape is refused, since no bed draws one')
+  check(ROCK_BAND_COUNT === ROCK_TIERS.length + 1, 'the ladder\'s bands are the mesh tiers and the card', `${ROCK_BAND_COUNT} bands, ${ROCK_TIERS.length} meshes`)
 }
 
 // ---------------------------------------------------------------------------
@@ -1579,17 +1573,15 @@ console.log('\nthe one rock')
   check(Object.keys(bank.shapes).join(',') === 'boulder,cap', 'the bank ships the boulder and the cap',
     Object.keys(bank.shapes).join(', '))
   for (const [name, shape] of Object.entries(bank.shapes)) {
-    check(shape.tiers.length === ROCK_BAND_COUNT && shape.tiers.every((g) => g.userData.rock),
-      `the ${name} has a rectangular tier table of meshes`, `${shape.tiers.length} bands`)
+    check(shape.tiers.length === ROCK_TIERS.length && shape.tiers.every((g) => g.userData.rock),
+      `the ${name} has a rectangular tier table of meshes`, `${shape.tiers.length} tiers`)
   }
 
-  // EVERY BAND IS ITS OWN GEOMETRY, not a short ladder padded out by repeating
-  // its last entry. That padding is what the old size classes needed -- a
-  // pebble shipped two meshes and had its third band aliased to its second --
-  // and there is nothing left to alias, so the promise flips.
+  // EVERY MESH TIER IS ITS OWN GEOMETRY, not a short ladder padded out by
+  // repeating its last entry.
   const mesh = bank.shapes.boulder.tiers
-  check(new Set(mesh).size === ROCK_BAND_COUNT,
-    'the rock builds all four tiers for itself -- no padding by reference',
+  check(new Set(mesh).size === ROCK_TIERS.length,
+    'the rock builds every mesh tier for itself -- no padding by reference',
     `${new Set(mesh).size} distinct meshes`)
   const unique = new Set(Object.values(bank.shapes).flatMap((sh) => sh.tiers)).size
   check(unique === bank.geometries.length, 'geometries and tier references agree', `${unique} in the arena`)

@@ -10,8 +10,8 @@ SSH_PORT="${SSH_PORT:-22}"
 SERVICE_NAME="${SERVICE_NAME:-pocket}"
 SERVICE_USER="${SERVICE_USER:-pocket}"
 DOMAIN="${DOMAIN:-pocket.topherhunt.com}"
-# Reserved now for the future netplay relay.
-APP_PORT="${APP_PORT:-3004}"
+# The netplay relay's localhost port; Aurora holds 3004 on the shared VPS.
+APP_PORT="${APP_PORT:-3006}"
 REMOTE_DIR="${REMOTE_DIR:-/srv/${SERVICE_NAME}}"
 REGISTRY_DIR="${REGISTRY_DIR:-/srv/registry}"
 
