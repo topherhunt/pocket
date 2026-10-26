@@ -28,7 +28,7 @@ class Builder {
     const n = q.clone().normalize().multiplyScalar(0.8).addScaledVector(UP, 0.35).normalize()
     const outer = Math.min(1, q.length())
     const top = Math.min(1, Math.max(0, (q.y + 0.9) / 1.6))
-    const ao = (0.28 + 0.72 * Math.pow(outer, 1.3)) * (0.6 + 0.4 * top)
+    const ao = (0.5 + 0.5 * Math.pow(outer, 1.3)) * (0.68 + 0.32 * top) // floor 0.34
     const sun = outer * top
     const v = 0.9 + 0.2 * rng(), h = rng() - 0.5
     const k = ao * v

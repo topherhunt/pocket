@@ -90,13 +90,14 @@ Cut by the cap: prickly pear and thornscrub (Cinderfox set thornscrub alight; dr
 
 | Slot | Species | Route | Used by |
 |---|---|---|---|
-| Canopy | **Juniper**: a twisted silver deadwood trunk with dark tufted foliage on the live side; the largest stand alone on pinnacles | mesh | Windsworn aeries; Gyreking's spire |
+| Canopy | **Joshua tree**, the common one: a shaggy trunk forking into 5-8 limbs, each tipped by a ball of spike leaves over a hanging beard of dead ones | built in code (`flora-proc.js` `joshua`, sealed wood, one triangle per leaf), its bark and leaf tiles painted in code too | |
+| Canopy | **Juniper**, rare: a twisted silver deadwood trunk with dark tufted foliage on the live side; the largest stand alone on pinnacles | mesh | Windsworn aeries; Gyreking's spire |
 | Small | ✦ **Stonecup**: a squat succulent with a red-rock rind that passes for a pebble by day and opens a scarlet flower at dusk | mesh: the open flower is a second picture, or a second geometry if it must change shape | Mimicry, like Hoodoo |
 | Small | **Wellbarrel** (shared with the desert), a squat barrel plant at 0.8-1.3x | mesh | |
 | Small | ✦ **Ladder vine**: woody ropes hanging tens of metres down sheer faces | new: hanging-strand generator | **Proposal:** climbable |
 | Free | Dry bunch grass | free: grass bed, straw tint | |
 
-The canyon has no scrub mesh; its second small plant is the wellbarrel, and tall crag rocks (`scatter.md`, Canyon rocks) block sight lines. The ladder vine and free small flora are unbuilt. One canopy slot is open. Cut by the cap: sage and cliff rosette.
+The canyon has no scrub mesh; its second small plant is the wellbarrel, and tall crag rocks (`scatter.md`, Canyon rocks) block sight lines. The ladder vine and free small flora are unbuilt. Cut by the cap: sage and cliff rosette.
 
 ## Snow
 

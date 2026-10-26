@@ -17,7 +17,7 @@ for (const seed of seeds) {
   const skel = buildOakSkeleton({ seed })
   const wood = buildOakWood(skel)
   check(finite(wood), `seed ${seed}: wood has non-finite attributes`)
-  check(triCount(wood) < 600, `seed ${seed}: wood is ${triCount(wood)} tris, budget 600`)
+  check(triCount(wood) < 2200, `seed ${seed}: wood is ${triCount(wood)} tris, budget 2200`)
   wood.computeBoundingBox()
   check(Math.abs(wood.boundingBox.max.y - 10) < 3, `seed ${seed}: crown top ${wood.boundingBox.max.y.toFixed(1)} m is far from the 10 m height`)
   check(hash(buildOakWood(buildOakSkeleton({ seed }))) === hash(wood), `seed ${seed}: generator is not deterministic`)
@@ -36,7 +36,7 @@ for (const seed of seeds) {
     const { geometry, opaque } = st.build(skel, seed)
     check(finite(geometry) && (!opaque || finite(opaque)), `seed ${seed} strategy ${st.id}: non-finite attributes`)
     const total = triCount(geometry) + triCount(wood) + (opaque ? triCount(opaque) : 0)
-    check(triCount(geometry) > 50 && total < 3000, `seed ${seed} strategy ${st.id}: ${total} total tris out of range`)
+    check(triCount(geometry) > 50 && total < 4000, `seed ${seed} strategy ${st.id}: ${total} total tris out of range`)
   }
 }
 check(woodHashes.size === seeds.length, 'different seeds produced identical trees')

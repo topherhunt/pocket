@@ -12,12 +12,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintTier, LAYER_PX } from './flora-paint.js'
 import { fruitCards } from './flora-fruit.js'
-import { strangler, palm } from './flora-proc.js'
+import { strangler, palm, joshua, joshuaTiles } from './flora-proc.js'
 import { FLORA, floraLayers } from './flora-species.js'
 
 const tileUrl = (id) => `/design/pocket/art/flora-tiles/${id}-128.png`
 const meshUrl = (id, file) => `/tools/creatures/work/flora-${id}/meshes/${file}`
-const PROC_SEED = { 'palm-proc': 5, 'strangler-proc': 3 }
+const PROC_SEED = { 'palm-proc': 5, 'strangler-proc': 3, 'joshua-proc': 7 }
+// The tile painters of the `painted` proc species, by build.
+const PAINTED = { joshua: joshuaTiles }
 // The band above the lowest vertex whose centre is the foot.
 const FOOT_BAND = 0.03
 
@@ -26,8 +28,14 @@ const tex = new THREE.TextureLoader()
 async function build(id) {
   const s = FLORA[id]
   if (s.method === 'proc') {
-    const maps = Object.fromEntries(await Promise.all(Object.entries(s.tiles).map(async ([k, t]) => [k, await tex.loadAsync(tileUrl(t))])))
-    const r = { strangler, palm }[s.build]({ ...maps, seed: PROC_SEED[id] })
+    const painted = s.painted && PAINTED[s.build]()
+    const map = async (t) => {
+      if (!painted) return tex.loadAsync(tileUrl(t))
+      if (!painted[t]) throw new Error(`${id}: ${s.build}Tiles paints no ${t}`)
+      return painted[t]
+    }
+    const maps = Object.fromEntries(await Promise.all(Object.entries(s.tiles).map(async ([k, t]) => [k, await map(t)])))
+    const r = { strangler, palm, joshua }[s.build]({ ...maps, seed: PROC_SEED[id] })
     return { geometry: r.object.children[0].geometry, sources: Object.keys(s.tiles).map((k) => maps[k].image), toMetres: 1 }
   }
   const scene = (await new GLTFLoader().loadAsync(meshUrl(id, s.tier))).scene

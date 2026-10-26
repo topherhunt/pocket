@@ -3,9 +3,8 @@ import { SEED } from '../v2/config.js'
 import { BIOMES } from '../v3/biomes.js'
 import { loadMacro } from './macro.js'
 import { planGraph } from './graph.js'
+import { EDGE_COLOUR, LOCK_COLOUR } from './palette.js'
 
-export const EDGE_COLOUR = { path: '#e8e8e8', pass: '#ffd84a', bridge: '#4ad8ff', climb: '#ff9a3a', drop: '#ff4a5a', cave: '#c27bff' }
-export const LOCK_COLOUR = { people: '#ffd84a', ability: '#7dff8a', item: '#ffffff' }
 const PLACE_LETTER = { wreck: 'W', vault: 'V', town: 'T', settlement: 'S', labyrinth: 'L' }
 const MODES = ['biome', 'sphere', 'level', 'overgrowth']
 

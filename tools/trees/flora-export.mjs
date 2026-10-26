@@ -4,7 +4,7 @@
 //   node tools/trees/flora-export.mjs [origin=http://localhost:5173]
 
 import { spawn } from 'node:child_process'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -66,14 +66,17 @@ if (state === 'error') throw new Error(`flora-export: ${await evaluate('window.F
 
 const { species, layers } = await evaluate('window.FLORA_EXPORT')
 mkdirSync(OUT, { recursive: true })
-const meta = {}
+// Merged into the file, not rewritten: tools/trees/flora-ground.mjs owns rows here too. A species dropped
+// from flora-species.js keeps its row until it is deleted by hand.
+const metaPath = resolve(OUT, 'flora.json')
+const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : {}
 for (const [sid, { bin, meta: m }] of Object.entries(species)) {
   writeFileSync(resolve(OUT, `${sid}.bin`), Buffer.from(bin, 'base64'))
   meta[sid] = m
   console.log(`${sid}: ${m.vertices} vertices, ${m.indices / 3} tris, ${m.height} m tall, ${m.radius} m reach`)
 }
 for (const [name, url] of Object.entries(layers)) writeFileSync(resolve(OUT, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'))
-writeFileSync(resolve(OUT, 'flora.json'), `${JSON.stringify(meta, null, 1)}\n`)
+writeFileSync(metaPath, `${JSON.stringify(meta, null, 1)}\n`)
 console.log(`${Object.keys(layers).length} layers -> ${OUT}`)
 ws.close()
 process.exit(0)

@@ -48,6 +48,19 @@
   "height": 9.884,
   "radius": 5.222
  },
+ "joshua-proc": {
+  "biome": "Canyon",
+  "layers": [
+   "joshua-bark",
+   "joshua-leaf",
+   "joshua-bark"
+  ],
+  "vertices": 2425,
+  "indices": 4716,
+  "wideIndex": false,
+  "height": 9.83,
+  "radius": 3.821
+ },
  "lanternfruit-4": {
   "biome": "Jungle",
   "layers": [

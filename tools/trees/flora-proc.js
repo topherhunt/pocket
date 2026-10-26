@@ -286,7 +286,7 @@ export function palm({ bark, frond, seed = 5, heightM = 10, fronds = 36, barkTil
  * That holds only while every ring is a face of the hull, so a fork that fails it moves the children
  * out and tries again, and the build throws if the finished wood has any open or shared-thrice edge.
  */
-export function joshua({ bark, leaf, seed = 7, heightM = 12, heads = 0, leavesPerHead = 120, barkTile = 1.2 }) {
+export function joshua({ bark, leaf, beard = bark, seed = 7, heightM = 12, heads = 0, leavesPerHead = 120, barkTile = 1.2 }) {
   const rand = mulberry32(seed)
   const tips = heads || 5 + Math.floor(rand() * 4)
   const up = [0, 1, 0]
@@ -463,8 +463,8 @@ export function joshua({ bark, leaf, seed = 7, heightM = 12, heads = 0, leavesPe
     return g
   }
 
-  // The beard repeats the bark as its own layer: it must sit past shellFrom to keep its authored normals.
-  const parts = [{ geometry: wood, map: bark, tone: 0.9 }, { geometry: sheet(live), map: leaf, tone: 1 }, { geometry: sheet(dry), map: bark, tone: 0.9 }]
+  // The beard is its own layer (the bark again) so it sits past shellFrom and keeps its authored normals.
+  const parts = [{ geometry: wood, map: bark, tone: 0.9 }, { geometry: sheet(live), map: leaf, tone: 1 }, { geometry: sheet(dry), map: beard, tone: 0.9 }]
   const body = assemble(parts, { depth: 1, shellFrom: 1 })
   const group = new THREE.Group()
   group.add(body)
@@ -501,7 +501,8 @@ function woodGeometry(tris, seed) {
 
 /**
  * The Joshua tree's two layers, painted in code: a seamless shaggy bark of dead leaves shingled
- * downward (v runs up the limb, so a leaf's tip is toward v = 0), and the leaf tile `joshua` maps.
+ * downward (v runs up the limb, so a leaf's tip is toward v = 0), and the leaf tile `joshua` maps; keyed
+ * by the tile names flora-species.js gives them.
  */
 export function joshuaTiles(seed = 1) {
   const rand = mulberry32(seed)
@@ -534,5 +535,5 @@ export function joshuaTiles(seed = 1) {
   // A pale midrib down the leaf's centre line.
   l.fillStyle = 'rgba(255,255,220,0.18)'
   l.fillRect(N / 2 - 2, 0, 4, N)
-  return { bark: { image: bc }, leaf: { image: lc } }
+  return { 'joshua-bark': { image: bc }, 'joshua-leaf': { image: lc } }
 }

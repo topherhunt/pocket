@@ -11,20 +11,20 @@ export const OAK_DEFAULTS = {
   trunkTaper: 0.55,     // top ring radius as a fraction of the waist
   trunkCrook: 0.3,      // per-ring random turn, radians
   trunkLen: 5.6,        // clear bole to the first fork at ~3 m, then the crown forks, metres
-  trunkSides: 12,       // needs >= 2 per root lobe to show the flare
+  trunkSides: 24,       // spaced densest on the root lobes
   ringHeights: [-0.2, 0.25, 1.0, 2.1, 3.2, 4.4, 5.6],
-  flare: 1.5,           // extra radius at the foot, as a fraction of the waist
-  flareHeight: 1.15,    // e-folding height of the flare, metres
-  roots: 4,             // lobes in the flare and buttress roots
-  rootLen: 1.5,
+  woodHeights: [-0.4, -0.15, 0.05, 0.25, 0.5, 0.8, 1.2, 1.7, 2.4, 3.2, 3.8, 4.4, 5.0, 5.6], // trunk rings, resampled from ringHeights
+  roots: 5,             // buttress lobes in the trunk's foot rings
+  rootReach: 1.2,       // a lobe's outward reach at ground level, metres
+  rootFall: 0.45,       // e-folding height of that reach, metres
   limbs: 6,
   limbLen: 0.5,        // longest limb as a fraction of height
   limbSegs: 3,
-  limbSides: 4,
+  limbSides: 8,
   limbCrook: 0.3,
   limbBend: 0.3,        // steady per-joint curl so each limb arcs instead of zig-zagging
   limbRise: 0.09,       // upward turn per joint, so limbs leave sideways and finish reaching up
-  twigSides: 3,
+  twigSides: 5,
 }
 
 const UP = new THREE.Vector3(0, 1, 0)
@@ -111,28 +111,13 @@ export function buildOakSkeleton(options = {}) {
   const top = trunk.nodes[trunk.nodes.length - 1]
   limb(top.p, new THREE.Vector3((rng() - 0.5) * 0.7, 1, (rng() - 0.5) * 0.7).normalize(), p.height * 0.24, top.r * 0.9, 0)
 
-  // Roots on the lobe maxima of the flare; they dive into the ground.
-  const phase = rng() * Math.PI
-  const base = trunk.nodes[1]
-  for (let k = 0; k < p.roots; k++) {
-    const th = 2 * (k * Math.PI - phase) / p.roots + (rng() - 0.5) * 0.15
-    const out = new THREE.Vector3(Math.cos(th), 0, Math.sin(th))
-    const side = new THREE.Vector3(-out.z, 0, out.x)
-    const rb = p.trunkRadius * (1 + p.flare * 0.8)
-    const len = p.rootLen * (0.75 + rng() * 0.5)
-    const bendR = (rng() - 0.5) * 0.5 * len
-    const c = new THREE.Vector3(base.p.x, 0, base.p.z)
-    const at = (d, y, sd = 0) => c.clone().addScaledVector(out, d).addScaledVector(side, sd).setY(y)
-    branches.push({
-      depth: 3,
-      sides: 4,
-      nodes: [
-        { p: at(rb * 0.55, 0.9), r: p.trunkRadius * 0.5 },
-        { p: at(rb * 0.95 + len * 0.4, 0.2, bendR * 0.4), r: p.trunkRadius * 0.3 },
-        { p: at(rb + len, -0.3, bendR), r: p.trunkRadius * 0.07 },
-      ],
-    })
-  }
+  // Buttress lobes, each at its own azimuth, reach and width.
+  const az1 = rng() * Math.PI * 2
+  const roots = Array.from({ length: p.roots }, (_, k) => ({
+    a: az1 + (k + (rng() - 0.5) * 0.5) * 2 * Math.PI / p.roots,
+    reach: p.rootReach * (0.6 + rng() * 0.6),
+    w: 0.32 + rng() * 0.18,
+  }))
 
   // The crown: an ellipsoid fitted to the outer anchors, centred on them.
   const box = new THREE.Box3()
@@ -144,24 +129,41 @@ export function buildOakSkeleton(options = {}) {
     radii: new THREE.Vector3(size.x / 2 + 0.9, size.y / 2 + 0.9, size.z / 2 + 0.9),
     minY: box.min.y - 0.3,
   }
-  return { params: p, branches, anchors, crown, flarePhase: phase }
+  return { params: p, branches, anchors, crown, roots }
 }
 
 // --- wood -------------------------------------------------------------------
 
-/** Radius multiplier of the trunk's root flare at height h, azimuth th. */
-function flareAt(p, phase, h, th) {
-  if (h < 0) return 1 + p.flare * 1.6
-  const lobe = 0.25 + 0.75 * Math.pow(Math.abs(Math.cos(p.roots * th / 2 + phase)), 1.5)
-  return 1 + p.flare * Math.exp(-h / p.flareHeight) * (0.3 + lobe)
+/** Catmull-Rom point on a branch's node polyline, t in [0, nodes - 1]. */
+function along(ns, t) {
+  const i = Math.min(ns.length - 2, Math.floor(t)), f = t - i
+  const p0 = ns[Math.max(0, i - 1)].p, p1 = ns[i].p, p2 = ns[i + 1].p, p3 = ns[Math.min(ns.length - 1, i + 2)].p
+  const f2 = f * f, f3 = f2 * f
+  const p = new THREE.Vector3()
+    .addScaledVector(p0, -0.5 * f3 + f2 - 0.5 * f).addScaledVector(p1, 1.5 * f3 - 2.5 * f2 + 1)
+    .addScaledVector(p2, -1.5 * f3 + 2 * f2 + 0.5 * f).addScaledVector(p3, 0.5 * f3 - 0.5 * f2)
+  return { p, r: ns[i].r + (ns[i + 1].r - ns[i].r) * f }
+}
+
+/** Sum of the buttress lobes at world azimuth th, 1 on a lobe's crest at full reach. */
+function lobes(roots, th) {
+  let s = 0
+  for (const rt of roots) {
+    const d = Math.atan2(Math.sin(th - rt.a), Math.cos(th - rt.a)) / rt.w
+    s += rt.reach * Math.exp(-d * d)
+  }
+  return s
 }
 
 /**
- * The bark mesh: one indexed BufferGeometry, attributes position/normal/uv/color. Rings along each branch with
- * transported frames; the foot's radius follows `flareAt`. Vertex colour is baked shade, darker inside the crown.
+ * The bark mesh: one indexed BufferGeometry, attributes position/normal/uv/color. Each branch is a tube of lumpy
+ * rings (radius jitter plus a 3-5 lobed wobble) on a Catmull-Rom curve through its nodes, capped to a point; limbs
+ * start inside their parent and widen into a collar. The trunk's rings are horizontal, and its foot rings swell out
+ * along the buttress lobes (`roots`), so the root crown is one surface with the trunk. Vertex colour is baked shade.
  */
 export function buildOakWood(skel) {
-  const { params: p, crown } = skel
+  const { params: p, crown, roots } = skel
+  const rng = mulberry32(p.seed * 4801 + 7)
   const pos = [], nrm = [], uv = [], col = [], idx = []
 
   const shade = (v) => {
@@ -170,57 +172,100 @@ export function buildOakWood(skel) {
     return 1 - (1 - inside) * smooth(crown.minY, crown.minY + 2, v.y)
   }
 
+  // Trunk ring azimuths, spaced by a density that peaks on the lobes so each lobe gets several vertices.
+  const TS = p.trunkSides, cdf = [0]
+  const M = 720
+  for (let i = 1; i <= M; i++) cdf.push(cdf[i - 1] + 1 + 3 * lobes(roots, (i - 0.5) / M * 2 * Math.PI) / p.rootReach)
+  const trunkAz = Array.from({ length: TS + 1 }, (_, j) => {
+    const target = (j / TS) * cdf[M]
+    let i = 1
+    while (i < M && cdf[i] < target) i++
+    return ((i - 1 + (target - cdf[i - 1]) / (cdf[i] - cdf[i - 1])) / M) * 2 * Math.PI
+  })
+
   for (const br of skel.branches) {
-    const S = br.sides
+    const trunk = br.depth === -1
     const ns = br.nodes
-    const trunkLike = br.depth === -1
-    const uRep = trunkLike ? 3 : 1
-    let e1 = null
-    let v0 = pos.length / 3
-    let arc = 0
-    for (let i = 0; i < ns.length; i++) {
-      const a = ns[Math.max(0, i - 1)].p, b = ns[Math.min(ns.length - 1, i + 1)].p
+    const S = br.sides
+    // Ring centres and base radii along the branch.
+    const samples = []
+    if (trunk) {
+      const hs = ns.map((n) => n.h)
+      for (const h of p.woodHeights) {
+        if (h <= hs[0]) { samples.push({ p: ns[0].p.clone().setY(h), r: ns[0].r, h }); continue }
+        let i = 0
+        while (i < hs.length - 2 && hs[i + 1] < h) i++
+        const smp = along(ns, i + (h - hs[i]) / (hs[i + 1] - hs[i]))
+        samples.push({ ...smp, h })
+      }
+    } else {
+      const sub = 2
+      for (let k = 0; k <= (ns.length - 1) * sub; k++) samples.push(along(ns, k / sub))
+    }
+    const rep = trunk ? 3 : 2
+    const tileH = (2 * Math.PI * samples[0].r) / rep
+    const v0 = pos.length / 3
+    const rings = []
+    let e1 = null, arc = 0
+    samples.forEach((smp, i) => {
+      const a = samples[Math.max(0, i - 1)].p, b = samples[Math.min(samples.length - 1, i + 1)].p
       const tan = b.clone().sub(a).normalize()
       if (!e1) e1 = perp(tan, () => 0.37)
       else e1.addScaledVector(tan, -e1.dot(tan)).normalize()
       const e2 = tan.clone().cross(e1)
-      if (i > 0) arc += ns[i].p.distanceTo(ns[i - 1].p)
-      // The slope of the radius tilts the normal, so the flare shades as a flare.
-      const nx = ns[Math.min(ns.length - 1, i + 1)], pv = ns[Math.max(0, i - 1)]
-      const dr = (pv.r - nx.r) / Math.max(1e-3, nx.p.distanceTo(pv.p))
-      const sh = shade(ns[i].p)
+      if (i > 0) arc += smp.p.distanceTo(samples[i - 1].p)
+      const s = i / (samples.length - 1)
+      // Joshua-style lumps; the cap ring is plain so the point closes cleanly.
+      const k = i === samples.length - 1 ? 1 : 0.9 + rng() * 0.2
+      const wob = [0.07 + rng() * 0.05, 3 + Math.floor(rng() * 3), rng() * 6.28]
+      const ring = []
       for (let j = 0; j <= S; j++) {
-        const th = (j / S) * Math.PI * 2
-        const rad = e1.clone().multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th))
-        // Trunk ring angles are in world azimuth so the lobes line up with the roots.
-        const wth = Math.atan2(rad.z, rad.x)
-        let r = ns[i].r
-        if (trunkLike) r *= flareAt(p, skel.flarePhase, ns[i].h, wth)
-        const v = ns[i].p.clone().addScaledVector(rad, r)
-        const n = rad.clone().addScaledVector(tan, dr).normalize()
-        pos.push(v.x, v.y, v.z)
-        nrm.push(n.x, n.y, n.z)
-        uv.push((j / S) * uRep, arc / 1.3)
-        const g = sh * (trunkLike ? 0.8 + 0.2 * smooth(0, 2, ns[i].h) : 1)
-        col.push(g, g, g)
+        const th = trunk ? trunkAz[j] : (j / S) * Math.PI * 2
+        const rad = trunk ? new THREE.Vector3(Math.cos(th), 0, -Math.sin(th))
+          : e1.clone().multiplyScalar(Math.cos(th)).addScaledVector(e2, Math.sin(th))
+        let r = smp.r * k * (1 + wob[0] * Math.sin(wob[1] * th + wob[2]))
+        if (trunk) r += smp.r * 0.3 * Math.exp(-Math.max(0, smp.h) / 0.8) + lobes(roots, th) * Math.min(1.6, Math.exp(-smp.h / p.rootFall))
+        else r *= 1 + 0.35 * Math.exp(-s * 8)
+        ring.push(smp.p.clone().addScaledVector(rad, r))
       }
-    }
-    for (let i = 0; i < ns.length - 1; i++) {
+      rings.push(ring)
+      const sh = shade(smp.p) * (trunk ? 0.8 + 0.2 * smooth(0, 2, smp.h) : 1)
+      ring.forEach((v, j) => {
+        pos.push(v.x, v.y, v.z)
+        uv.push(((trunk ? trunkAz[j] : (j / S) * Math.PI * 2) / (2 * Math.PI)) * rep, arc / tileH)
+        col.push(sh, sh, sh)
+      })
+    })
+    // Normals from the surface's own differences, so lumps and lobes shade.
+    const R = rings.length
+    rings.forEach((ring, i) => {
+      const lo = rings[Math.max(0, i - 1)], hi = rings[Math.min(R - 1, i + 1)]
+      const c = samples[i].p
+      for (let j = 0; j <= S; j++) {
+        const jm = (j + S - 1) % S, jp = (j + 1) % S
+        const dTh = ring[jp].clone().sub(ring[jm]), dS = hi[j % S].clone().sub(lo[j % S])
+        const n = dTh.cross(dS).normalize()
+        if (n.dot(ring[j].clone().sub(c)) < 0) n.negate()
+        nrm.push(n.x, n.y, n.z)
+      }
+    })
+    for (let i = 0; i < R - 1; i++) {
       for (let j = 0; j < S; j++) {
         const a = v0 + i * (S + 1) + j, b = a + 1, c = a + S + 1, d = c + 1
         idx.push(a, b, c, b, d, c)
       }
     }
     // Close the end to a point.
-    const last = ns[ns.length - 1], prev = ns[ns.length - 2]
+    const last = samples[R - 1], prev = samples[R - 2]
     const apex = last.p.clone().addScaledVector(last.p.clone().sub(prev.p).normalize(), last.r * 0.6)
     const ai = pos.length / 3
+    const an = last.p.clone().sub(prev.p).normalize()
     pos.push(apex.x, apex.y, apex.z)
-    nrm.push(0, 1, 0)
-    uv.push(0.5, arc / 1.3 + 0.2)
+    nrm.push(an.x, an.y, an.z)
+    uv.push(0.5, arc / tileH + 0.2)
     const g = shade(last.p)
     col.push(g, g, g)
-    const ring = v0 + (ns.length - 1) * (S + 1)
+    const ring = v0 + (R - 1) * (S + 1)
     for (let j = 0; j < S; j++) idx.push(ring + j, ring + j + 1, ai)
   }
 

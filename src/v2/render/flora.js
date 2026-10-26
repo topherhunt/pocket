@@ -638,7 +638,8 @@ const ISLAND = {
     canyon: {
       slope: 35,
       plants: [
-        { id: 'juniper-2', d: 0.0002 },
+        { id: 'joshua-proc', d: 0.001 },
+        { id: 'juniper-2', d: 0.00004 },
         { id: 'stonecup-1', d: 0.012, reach: 80 },
         { id: 'wellbarrel-1', d: 0.003, scale: [0.8, 1.3], reach: 80 },
         { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
@@ -658,6 +659,7 @@ const FLORA_FORM = {
   'strangler-proc': { trunk: 2.0, crownBase: 0.4, scale: [0.5, 0.95], wind: 0.5, limb: 3 },
   'palm-proc': { trunk: 0.25, crownBase: 0.85, scale: [0.8, 1.25], wind: 2.5, limb: 0.6 },
   'lanternfruit-4': { trunk: 0.2, crownBase: 0.4, scale: [0.8, 1.2], wind: 1.3, limb: 0.5 },
+  'joshua-proc': { trunk: 0.65, crownBase: 0.3, scale: [0.8, 1.4] },
   'juniper-2': { trunk: 0.25, crownBase: 0.25, scale: [0.85, 1.7] },
   'bristlecone-1': { trunk: 0.6, crownBase: 0.3, scale: [0.6, 1.0] },
   'drowned-1': { trunk: 0.4, crownBase: 0.4, scale: [0.6, 1.0] },

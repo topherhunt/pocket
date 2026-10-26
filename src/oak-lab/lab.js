@@ -6,10 +6,10 @@ import { makeFoliageAtlas, loadTexture, ATLAS } from './textures.js'
 import { makeFoliageMaterial, makeWoodMaterial, WIND, LIGHT, TOD } from './materials.js'
 import { loadShippedOak, buildScoopOak, texBytes } from './references.js'
 
-// The oak lab: reference row (shipped mesh oak, earlier scoop oak) plus one row per foliage strategy, 4 seeds each.
+// The oak lab: reference row (shipped mesh oak, earlier scoop oak) plus one row per foliage strategy, all at one seed.
 
 const HEIGHT = 10
-const SEEDS = [1, 2, 3, 4]
+const REFS = 4
 const SPACING = 12
 const ROW_GAP = 40
 const q = new URLSearchParams(location.search)
@@ -27,8 +27,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 1)
 const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1)
 scene.add(sun, hemi)
 const groundMat = new THREE.MeshLambertMaterial({ color: 0x6c8a3f })
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), groundMat)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), groundMat)
 ground.rotation.x = -Math.PI / 2
+ground.position.z = 100
 scene.add(ground)
 
 // A soft dark disc under each tree stands in for shadows, which the Quest build does not draw.
@@ -64,14 +65,14 @@ function setTod(name) {
 }
 
 const atlas = makeFoliageAtlas()
-const barkTex = loadTexture('/trees/bark_oak.png')
+const barkTex = loadTexture('/trees/bark_oak_lab.png')
 const woodMat = makeWoodMaterial(barkTex)
 const FACES = ['fixed', 'camera']
 const foliageMats = Object.fromEntries(FACES.map((f) => [f, makeFoliageMaterial(atlas, f)]))
 const countMats = Object.fromEntries(FACES.map((f) => [f, makeFoliageMaterial(atlas, f, 'count')]))
 const opaqueMat = makeFoliageMaterial(atlas, 'fixed', 'solid')
 const allMats = [woodMat, opaqueMat, ...Object.values(foliageMats)]
-const BARK_BYTES = texBytes(128, 128), ATLAS_BYTES = texBytes(ATLAS, ATLAS)
+const BARK_BYTES = texBytes(256, 256), ATLAS_BYTES = texBytes(ATLAS, ATLAS)
 const astc = (w, h) => Math.round(w * h * 16 / 36 * 4 / 3)
 
 const rows = []
@@ -82,13 +83,14 @@ const placeTree = (obj, x, z, blobR) => {
   b.scale.setScalar(blobR * 2)
   b.position.set(x, 0.03, z)
   scene.add(b)
+  return [obj, b]
 }
-const xOf = (i) => (i - (SEEDS.length - 1) / 2) * SPACING
+const xOf = (i) => (i - (REFS - 1) / 2) * SPACING
 
 // Reference row.
 {
   const shipped = await loadShippedOak(HEIGHT)
-  const scoops = SEEDS.slice(0, 3).map((s) => buildScoopOak(s * 1000 + 7, 9))
+  const scoops = [1, 2, 3].map((s) => buildScoopOak(s * 1000 + 7, 9))
   placeTree(shipped.group, xOf(0), 0, 5)
   scoops.forEach((s, i) => placeTree(s.group, xOf(i + 1), 0, 4))
   rows.push({
@@ -142,10 +144,15 @@ function measureFill(woodGeo, opaqueGeo, leafGeo, face) {
   return { shaded: shaded / 4, kept: kept / 4, tree: tree / 4, loose: opaque ? loose / 4 : shaded / 4 }
 }
 
-// Strategy rows.
-STRATEGIES.forEach((st, ri) => {
-  const row = { id: st.id, label: st.label, z: (ri + 1) * ROW_GAP, note: st.note, variants: [] }
-  SEEDS.forEach((seed, i) => {
+// Strategy rows: one tree each, at x = 0, rebuilt on reroll.
+let seed = Number(q.get('seed') ?? 1)
+let built = []
+function buildRows() {
+  for (const o of built) scene.remove(o)
+  built = []
+  rows.length = 1
+  STRATEGIES.forEach((st, ri) => {
+    const row = { id: st.id, label: st.label, z: (ri + 1) * ROW_GAP, note: st.note, variants: [] }
     const skel = buildOakSkeleton({ seed, height: HEIGHT })
     const wood = new THREE.Mesh(buildOakWood(skel), woodMat)
     const { geometry, face, opaque } = st.build(skel, seed)
@@ -158,24 +165,25 @@ STRATEGIES.forEach((st, ri) => {
     const opaqueMesh = opaque && new THREE.Mesh(opaque, opaqueMat)
     if (opaqueMesh) g.add(opaqueMesh)
     const opaqueTris = opaque ? opaque.index.count / 3 : 0
-    placeTree(g, xOf(i), row.z, skel.crown.radii.x)
+    built.push(...placeTree(g, 0, row.z, skel.crown.radii.x))
     row.variants.push({
       name: `seed ${seed}`,
       tris: wood.geometry.index.count / 3 + opaqueTris + geometry.index.count / 3,
       woodTris: wood.geometry.index.count / 3,
       leafTris: opaqueTris + geometry.index.count / 3,
       draws: opaqueMesh ? 3 : 2, gameDraws: opaqueMesh ? 2 : 1,
-      tex: BARK_BYTES + ATLAS_BYTES, texAstc: astc(128, 128) + astc(ATLAS, ATLAS),
+      tex: BARK_BYTES + ATLAS_BYTES, texAstc: astc(256, 256) + astc(ATLAS, ATLAS),
       meshes: opaqueMesh ? [wood, opaqueMesh, leaves] : [wood, leaves],
       fill: measureFill(wood.geometry, opaque, geometry, face),
     })
+    rows.push(row)
   })
-  rows.push(row)
-})
+  renderHud()
+}
 
 // --- HUD --------------------------------------------------------------------
 
-const hud = document.getElementById('hud')
+const $ = (id) => document.getElementById(id)
 const kb = (b) => (b / 1024).toFixed(0)
 const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length
 const fillLine = (r) => {
@@ -184,40 +192,49 @@ const fillLine = (r) => {
   const loose = f('loose') > f('shaded') ? ` (up to ${(f('loose') / 1000).toFixed(1)}k)` : ''
   return `<div class="qa-fill">alpha-tested frags <b>${(f('shaded') / 1000).toFixed(1)}k</b>${loose}, ${(f('shaded') / f('tree')).toFixed(2)} per tree px, ${Math.round(100 * (1 - f('kept') / f('shaded')))}% discarded</div>`
 }
-hud.innerHTML = rows.map((r) => {
-  const t = r.variants.map((v) => v.tris)
-  const woodLeaf = r.variants[0].woodTris !== undefined
-    ? `<div class="dim">wood ${Math.round(mean(r.variants.map((v) => v.woodTris)))} + foliage ${Math.round(mean(r.variants.map((v) => v.leafTris)))} (mean)</div>` : ''
-  return `<section class="qa-row" data-row="${r.id}"><h3>${r.id === 'ref' ? '' : r.id + ' '}${r.label}</h3>
-    <div>tris <b>${Math.round(mean(t))}</b> mean (${t.map(Math.round).join(', ')})</div>${woodLeaf}
-    <div>draws ${r.variants[0].draws} here, ${r.variants[0].gameDraws} with a layered material</div>${fillLine(r)}
-    <div>tex ${kb(r.variants[0].tex)} KB RGBA8, ~${kb(r.variants[0].texAstc)} KB ASTC 6x6</div>
-    <div class="dim">${r.note}</div></section>`
-}).join('')
-
 const labels = document.getElementById('labels')
-const labelEls = rows.flatMap((r) => r.variants.map((v, i) => {
-  const el = document.createElement('div')
-  el.textContent = `${v.name} -- ${Math.round(v.tris)} tris`
-  labels.appendChild(el)
-  return { el, pos: new THREE.Vector3(xOf(i), HEIGHT + 1.5, r.z) }
-}))
+let labelEls = []
+const xAt = (r, i) => (r.id === 'ref' ? xOf(i) : 0)
+function renderHud() {
+  $('seed').textContent = seed
+  $('rows').innerHTML = rows.map((r) => {
+    const t = r.variants.map((v) => v.tris)
+    const v0 = r.variants[0]
+    const woodLeaf = v0.woodTris !== undefined ? `<div class="dim">wood ${v0.woodTris} + foliage ${v0.leafTris}</div>` : ''
+    const tris = t.length > 1 ? `<b>${Math.round(mean(t))}</b> mean (${t.map(Math.round).join(', ')})` : `<b>${t[0]}</b>`
+    return `<section class="qa-row" data-row="${r.id}"><h3>${r.id === 'ref' ? '' : r.id + ' '}${r.label}</h3>
+      <div>tris ${tris}</div>${woodLeaf}
+      <div>draws ${v0.draws} here, ${v0.gameDraws} with a layered material</div>${fillLine(r)}
+      <div>tex ${kb(v0.tex)} KB RGBA8, ~${kb(v0.texAstc)} KB ASTC 6x6</div>
+      <div class="dim">${r.note}</div></section>`
+  }).join('')
+  labels.replaceChildren()
+  labelEls = rows.flatMap((r) => r.variants.map((v, i) => {
+    const el = document.createElement('div')
+    el.textContent = `${v.name} -- ${Math.round(v.tris)} tris`
+    labels.appendChild(el)
+    return { el, pos: new THREE.Vector3(xAt(r, i), HEIGHT + 1.5, r.z) }
+  }))
+}
+buildRows()
 
 const VIEWS = {
   overview: [[0, 100, 250], [0, 0, 75]],
   front: [[0, 16, 20], [0, 4, 0]],
+  row0: [[0, 8, 34], [0, 5, 0]],
 }
-rows.forEach((r, i) => { VIEWS[`row${i}`] = [[0, 8, r.z + 34], [0, 5, r.z]] })
+STRATEGIES.forEach((st, i) => { VIEWS[`row${i + 1}`] = [[0, 7, (i + 1) * ROW_GAP + 26], [0, 5, (i + 1) * ROW_GAP]] })
 function setView(name) {
   const v = VIEWS[name]
   if (!v) throw new Error(`unknown view ${name}`)
   camera.position.set(...v[0])
   controls.target.set(...v[1])
   controls.update()
+  $('view').value = name
 }
-/** Frames one tree: row index, seed index, and an optional lower/closer camera. */
+/** Frames one tree: row index, reference index (row 0 only), and an optional lower/closer camera. */
 function focusTree(ri, si, { dist = 22, height = 5, azim = 0 } = {}) {
-  const x = xOf(si), z = rows[ri].z
+  const x = xAt(rows[ri], si), z = rows[ri].z
   controls.target.set(x, 5, z)
   camera.position.set(x + Math.sin(azim) * dist, height, z + Math.cos(azim) * dist)
   controls.update()
@@ -227,7 +244,12 @@ function setWire(on) {
   for (const m of [...allMats, ...rows.flatMap((r) => r.variants.flatMap((v) => v.meshes.map((m) => m.material)))]) m.wireframe = on
 }
 
-const $ = (id) => document.getElementById(id)
+$('reroll').onclick = () => {
+  seed = 1 + Math.floor(Math.random() * 9999)
+  q.set('seed', seed)
+  history.replaceState(null, '', `?${q}`)
+  buildRows()
+}
 $('wind').onchange = (e) => { WIND.uWind.value = e.target.checked ? 1 : 0 }
 $('tod').onchange = (e) => setTod(e.target.value)
 $('wire').onchange = (e) => setWire(e.target.checked)
@@ -247,7 +269,7 @@ if (q.has('wire')) { setWire(true); $('wire').checked = true }
 if (q.has('tree')) {
   const [ri, si, dist, h, az] = q.get('tree').split(',').map(Number)
   focusTree(ri, si, { dist: dist || 22, height: h || 5, azim: az || 0 })
-} else setView(q.get('view') ?? 'overview')
+} else setView(q.get('view') ?? `row${STRATEGIES.length}`)
 if (q.has('nohud')) document.body.classList.add('nohud')
 
 const clock = new THREE.Clock()

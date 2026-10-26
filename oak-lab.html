@@ -14,6 +14,7 @@
       #hud section { border-top: 1px solid #1b2c44; padding-bottom: 4px; }
       .dim { color: var(--dim); }
       #bar { position: fixed; right: 8px; top: 8px; background: var(--panel); padding: 8px 10px; border-radius: 6px; display: flex; gap: 12px; align-items: center; }
+      #hud button { font: inherit; background: #0e1726; color: var(--ink); border: 1px solid #2b4a72; border-radius: 3px; cursor: pointer; }
       #bar select { font: inherit; background: #0e1726; color: var(--ink); border: 1px solid #2b4a72; }
       #labels div { position: fixed; left: 0; top: 0; white-space: nowrap; pointer-events: none; background: rgba(8,14,26,.7); padding: 1px 5px; border-radius: 3px; font-size: 11px; }
       #info { position: fixed; right: 8px; bottom: 8px; background: var(--panel); padding: 4px 8px; border-radius: 6px; }
@@ -21,7 +22,7 @@
     </style>
   </head>
   <body>
-    <div id="hud"><b>Oak lab</b></div>
+    <div id="hud"><b>Oak lab</b><div class="qa-seed">seed <b id="seed"></b> <button id="reroll" class="qa-reroll">reroll</button></div><div id="rows"></div></div>
     <div id="bar">
       <label><input type="checkbox" id="wind" checked /> wind</label>
       <label><input type="checkbox" id="wire" /> wireframe</label>

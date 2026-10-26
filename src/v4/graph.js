@@ -455,7 +455,7 @@ function sphereHops(rooms, edges, fresh, prev, start) {
   return d
 }
 
-class Heap {
+export class Heap {
   constructor() { this.d = []; this.k = [] }
   get size() { return this.d.length }
   push(d, k) {

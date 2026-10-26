@@ -8,7 +8,8 @@
  *   meshed from design/pocket/art/flora-mesh/<id>.jpg) repainted. Bark is a tile, or `barkPack: k` keeps
  *   the TRELLIS bake's bark charts repacked into k layers; with no `leaf` every face is bark, so the whole
  *   bake is kept. `foliage` swaps the crown for a generated one.
- * method `proc` (flora-proc.js): built in code; `tiles` maps each part to its tile.
+ * method `proc` (flora-proc.js): built in code; `tiles` maps each part to its tile, or with `painted` to
+ *   a layer the builder's own tile painter (flora-export.js PAINTED) draws in code.
  * `fruit`: facing fruit cards (flora-fruit.js), drawn in code, folded into the same draw.
  * Tile lists put the shipping pick first; the rest are alternates the review page offers.
  */
@@ -25,6 +26,7 @@ export const FLORA = {
   },
   'strangler-proc': { biome: 'Jungle', method: 'proc', build: 'strangler', image: 'strangler-1', tiles: { bark: 'strangler-vine-1', leaf: 'strangler-leaf-1', vine: 'strangler-vine-2' } },
   'palm-proc': { biome: 'Jungle', method: 'proc', build: 'palm', image: 'palm-1', tiles: { bark: 'palm-bark-1', frond: 'palm-frond-2' } },
+  'joshua-proc': { biome: 'Canyon', method: 'proc', build: 'joshua', painted: true, tiles: { bark: 'joshua-bark', leaf: 'joshua-leaf', beard: 'joshua-bark' } },
   'lanternfruit-4': {
     biome: 'Jungle', method: 'paint', tier: '0-lod1.glb', heightM: 4,
     bark: ['lanternfruit-bark-2', 'lanternfruit-bark-1'], leaf: ['lanternfruit-leaf-2', 'lanternfruit-leaf-1'], barkTile: 0.5, leafTile: 0.8,
@@ -55,7 +57,7 @@ export const FLORA = {
 export function floraLayers(id) {
   const s = FLORA[id]
   if (!s) throw new Error(`flora: no species ${id}`)
-  const tile = (t, why) => ({ name: t, from: `flora-tiles/${t}-128.png`, why })
+  const tile = (t, why) => ({ name: t, from: s.painted ? `painted in code by flora-proc.js ${s.build}Tiles` : `flora-tiles/${t}-128.png`, why })
   if (s.method === 'proc') return Object.entries(s.tiles).map(([part, t]) => tile(t, `${part} part`))
   const layers = s.barkPack
     ? Array.from({ length: s.barkPack }, (_, k) => ({ name: `${id}-bark-${k}`, from: `TRELLIS bake of ${s.tier}, packed by packBark`, why: `bark charts, layer ${k + 1} of ${s.barkPack}` }))
