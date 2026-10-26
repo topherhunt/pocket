@@ -279,14 +279,14 @@ export function palm({ bark, frond, seed = 5, heightM = 10, fronds = 36, barkTil
  * Joshua tree: a shaggy trunk that forks in pairs, each limb leaning out then curving up, until there
  * are `heads` tips (5 to 8 when not given), each a ball of spiky leaves with a skirt of dead ones
  * hanging below it. Every leaf is one triangle, its base on the limb and its tip out along its spike;
- * the leaf tile is two leaves side by side, live in u < 0.5 and dead in u > 0.5.
+ * live leaves take the leaf tile, dead ones the bark stretched 2x along their length.
  *
  * The wood is one closed surface: each fork is the convex hull of the parent's last ring and the two
  * children's first rings, less the three ring caps, so the hull's sides meet each tube edge to edge.
  * That holds only while every ring is a face of the hull, so a fork that fails it moves the children
  * out and tries again, and the build throws if the finished wood has any open or shared-thrice edge.
  */
-export function joshua({ bark, leaf, seed = 7, heightM = 12, heads = 0, leavesPerHead = 240, barkTile = 1.2 }) {
+export function joshua({ bark, leaf, seed = 7, heightM = 12, heads = 0, leavesPerHead = 120, barkTile = 1.2 }) {
   const rand = mulberry32(seed)
   const tips = heads || 5 + Math.floor(rand() * 4)
   const up = [0, 1, 0]
@@ -422,7 +422,7 @@ export function joshua({ bark, leaf, seed = 7, heightM = 12, heads = 0, leavesPe
 
   // Each head: leaves sprout from the last stretch of the limb, pointing everywhere outward; those
   // aimed back down the limb are dead, fold flat against it and hang as the skirt.
-  const pos = [], uv = [], nrm = []
+  const live = { pos: [], uv: [], nrm: [] }, dry = { pos: [], uv: [], nrm: [] }
   const L = heightM * 0.085
   for (const h of heads3) {
     const side = norm(cross(h.dir, Math.abs(h.dir[1]) > 0.9 ? [1, 0, 0] : up))
@@ -444,22 +444,31 @@ export function joshua({ bark, leaf, seed = 7, heightM = 12, heads = 0, leavesPe
       const roll = rand() * 6.28
       const across = norm(add3(scale3(norm(cross(dir, side)), Math.cos(roll)), scale3(norm(cross(dir, cross(dir, side))), Math.sin(roll))))
       const w = len * 0.11
-      const u0 = dead ? 0.5 : 0
-      pos.push(...add3(base, scale3(across, -w)), ...add3(base, scale3(across, w)), ...tip)
-      uv.push(u0 + 0.06, 0, u0 + 0.44, 0, u0 + 0.25, 1)
+      const to = dead ? dry : live
+      to.pos.push(...add3(base, scale3(across, -w)), ...add3(base, scale3(across, w)), ...tip)
+      // The bark's shingle tips point to low v, so a hanging leaf runs from high v at its base down.
+      if (dead) {
+        const u0 = rand(), v0 = rand(), du = w / barkTile, dv = len / (2 * barkTile)
+        to.uv.push(u0 - du, v0 + dv, u0 + du, v0 + dv, u0, v0)
+      } else to.uv.push(0.12, 0, 0.88, 0, 0.5, 1)
       const out = norm(add3(dead ? [dir[0], 0, dir[2]] : dir, [0, 0.3, 0]))
-      for (let j = 0; j < 3; j++) nrm.push(...out)
+      for (let j = 0; j < 3; j++) to.nrm.push(...out)
     }
   }
-  const spikes = new THREE.BufferGeometry()
-  spikes.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-  spikes.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
-  spikes.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
+  const sheet = ({ pos, uv, nrm }) => {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3))
+    return g
+  }
 
-  const body = assemble([{ geometry: wood, map: bark, tone: 0.9 }, { geometry: spikes, map: leaf, tone: 1 }], { depth: 1, shellFrom: 1 })
+  // The beard repeats the bark as its own layer: it must sit past shellFrom to keep its authored normals.
+  const parts = [{ geometry: wood, map: bark, tone: 0.9 }, { geometry: sheet(live), map: leaf, tone: 1 }, { geometry: sheet(dry), map: bark, tone: 0.9 }]
+  const body = assemble(parts, { depth: 1, shellFrom: 1 })
   const group = new THREE.Group()
   group.add(body)
-  return { object: group, tris: { trunk: tris({ geometry: wood }), leaves: pos.length / 9 }, heads: tips }
+  return { object: group, tris: { trunk: tris({ geometry: wood }), leaves: (live.pos.length + dry.pos.length) / 9 }, heads: tips }
 }
 
 /**
@@ -518,16 +527,12 @@ export function joshuaTiles(seed = 1) {
     }
   }
   const [lc, l] = canvas()
-  const ramp = (x0, stops) => {
-    const g = l.createLinearGradient(0, 0, 0, N)
-    stops.forEach(([t, c]) => g.addColorStop(t, c))
-    l.fillStyle = g
-    l.fillRect(x0, 0, N / 2, N)
-    // A pale midrib down the leaf's centre line.
-    l.fillStyle = 'rgba(255,255,220,0.18)'
-    l.fillRect(x0 + N / 4 - 1, 0, 2, N)
-  }
-  ramp(0, [[0, '#5d6a2c'], [0.3, '#93a53c'], [0.75, '#d2d665'], [1, '#e8dd96']])
-  ramp(N / 2, [[0, '#4a3b2a'], [0.5, '#8a7454'], [1, '#b8a27c']])
+  const g = l.createLinearGradient(0, 0, 0, N)
+  for (const [t, c] of [[0, '#5d6a2c'], [0.35, '#8a9c38'], [0.85, '#b3bb4c'], [1, '#a39a5e']]) g.addColorStop(t, c)
+  l.fillStyle = g
+  l.fillRect(0, 0, N, N)
+  // A pale midrib down the leaf's centre line.
+  l.fillStyle = 'rgba(255,255,220,0.18)'
+  l.fillRect(N / 2 - 2, 0, 4, N)
   return { bark: { image: bc }, leaf: { image: lc } }
 }

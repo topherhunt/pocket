@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mulberry32 } from '../sim/mathx.js'
-import { tileRect, PENTA_RING } from './textures.js'
+import { tileRect, PENTA, RIM } from './textures.js'
 
 // Foliage strategies. Each takes a skeleton (oak.js) and returns { geometry, face, opaque }. All geometry carries
 // position, normal (the BAKED CROWN normal the foliage shader lights with, not the card's), tint (shade x hue
@@ -71,16 +71,20 @@ class Builder {
   }
 
   /**
-   * The penta tile on PENTA_RING at c in the plane of half-vectors hu, hv: the 3-triangle pentagon centre into
-   * `this.opaque`, the 5 rim triangles here. The roll comes from c, not the rng, so a cored tree keeps A's layout.
+   * The penta tile at c in the plane of half-vectors hu, hv: the 3-triangle PENTA centre into `this.opaque`, the
+   * 15-triangle ring from it out to RIM here. The roll comes from c, not the rng, so a cored tree keeps A's layout.
    */
   pentaCard(c, hu, hv, s) {
     const [u0, v0, u1, v1] = tileRect('penta')
     const roll = c.x * 7.3 + c.y * 3.1 + c.z * 5.7, cs = Math.cos(roll), sn = Math.sin(roll)
     const put = (b, [x, y]) => b.vert(c.clone().addScaledVector(hu, x * cs - y * sn).addScaledVector(hv, x * sn + y * cs), s, u0 + (u1 - u0) * (x + 1) / 2, v0 + (v1 - v0) * (y + 1) / 2)
     const i = this.pos.length / 3, o = this.opaque.pos.length / 3
-    for (const p of PENTA_RING) put(this, p)
-    for (let k = 0; k < 10; k += 2) { put(this.opaque, PENTA_RING[k]); this.tri(i + k, i + k + 1, i + (k + 2) % 10) }
+    for (const p of [...PENTA, ...RIM]) put(this, p)
+    for (const p of PENTA) put(this.opaque, p)
+    for (let k = 0; k < 5; k++) {
+      const a = i + k, b = i + (k + 1) % 5, r = i + 5 + 2 * k
+      this.tri(a, r, r + 1); this.tri(a, r + 1, b); this.tri(b, r + 1, i + 5 + (2 * k + 2) % 10)
+    }
     for (let k = 1; k < 4; k++) this.opaque.tri(o, o + k, o + k + 1)
   }
 
@@ -256,5 +260,5 @@ export const STRATEGIES = [
   { id: 'B', label: 'Billboard puffs', build: billboardPuffs, note: 'One camera-facing quad per puff, shader-rolled. Cheapest, flattest from close.' },
   { id: 'C', label: 'Shell lobes', build: shellLobes, note: 'Seven lumpy ico shells in a dense alpha tile; leaves read in the silhouette holes.' },
   { id: 'D', label: 'Hybrid', build: hybrid, note: 'Four coarse core lobes under a fringe of crossed cards on the outer tips.' },
-  { id: 'E', label: 'Cored cards', build: (skel, seed) => tipCrosses(skel, seed, true), note: "A's cards as 8-triangle pentagon blobs: an opaque centre drawn first, alpha-tested only on the 5-triangle rim." },
+  { id: 'E', label: 'Cored cards', build: (skel, seed) => tipCrosses(skel, seed, true), note: "A's cards as 18-triangle blobs: an opaque pentagon centre drawn first, alpha-tested only on the 15-triangle rim." },
 ]

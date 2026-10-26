@@ -7,12 +7,11 @@ import { mulberry32 } from '../sim/mathx.js'
 export const TILE = 256
 export const ATLAS = TILE * 2
 export const TILES = { clump: [0, 1], puff: [1, 1], dense: [0, 0], penta: [1, 0] }
-// The cored card's outline in tile-local coordinates (half-tile 1, y up): the opaque centre's pentagon corners at
-// radius 0.7 alternating with the alpha-tested rim's outer corners at 0.98.
-export const PENTA_RING = Array.from({ length: 10 }, (_, i) => {
-  const r = i % 2 ? 0.98 : 0.7, a = Math.PI / 2 + i * Math.PI / 5
-  return [r * Math.cos(a), r * Math.sin(a)]
-})
+// The cored card in tile-local coordinates (half-tile 1, y up): the opaque centre's pentagon (radius 0.7) and the
+// alpha-tested rim's outer decagon (0.99, around a 0.94 circle), its even corners in line with the pentagon's.
+const ring = (n, r) => Array.from({ length: n }, (_, i) => [r * Math.cos(Math.PI / 2 + i * 2 * Math.PI / n), r * Math.sin(Math.PI / 2 + i * 2 * Math.PI / n)])
+export const PENTA = ring(5, 0.7)
+export const RIM = ring(10, 0.99)
 const INSET = 1.5 / ATLAS
 
 /** UV rect [u0, v0, u1, v1] of a tile, inset so mips do not bleed across tiles. */
@@ -119,23 +118,23 @@ export function makeFoliageAtlas() {
       return [x, y, r() * 6.28, r()]
     })
   }
-  // penta: the cored card's blob. Solid out to the ring's pentagon (dark where no leaf lies), every leaf inside the
-  // ring's star, so the opaque centre shows no sky and the alpha-tested rim shears no leaf.
+  // penta: the cored card's blob, outlined like clump. Solid out to PENTA (backed where no leaf lies), so the opaque
+  // centre shows no sky; every leaf inside RIM, so the alpha-tested rim shears none.
   {
     const [ox, oy] = origin('penta'), h = T / 2
     const px = ([x, y]) => [ox + h + x * h, oy + h - y * h]
     const inside = (x, y) => {
       let k = false
       for (let i = 0, j = 9; i < 10; j = i++) {
-        const [xi, yi] = PENTA_RING[i], [xj, yj] = PENTA_RING[j]
+        const [xi, yi] = RIM[i], [xj, yj] = RIM[j]
         if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) k = !k
       }
       return k
     }
     ctx.beginPath()
-    for (let i = 0; i < 10; i += 2) ctx.lineTo(...px(PENTA_RING[i]))
+    for (const p of PENTA) ctx.lineTo(...px(p))
     ctx.closePath()
-    ctx.fillStyle = GREENS[0]
+    ctx.fillStyle = GREENS[2]
     ctx.fill()
     // Outline samples of a leaf of length 1 along +x (leaf() below).
     const OUTLINE = [[1, 0], [0.8, 0.2], [0.8, -0.2], [0.5, 0.36], [0.5, -0.36], [0.25, 0.3], [0.25, -0.3]]
@@ -145,7 +144,10 @@ export function makeFoliageAtlas() {
       // Leaves near the middle point any way: all pointing outward, they leave the centre bare.
       const ang = Math.hypot(x, y) < 0.4 ? rng() * 6.28 : Math.atan2(y, x) + (rng() - 0.5) * 1.6, L = (28 + rng() * 16) / h
       const dx = Math.cos(ang), dy = Math.sin(ang)
-      if (!inside(x, y) || !OUTLINE.every(([t, w]) => inside(x + L * (t * dx - w * dy), y + L * (t * dy + w * dx)))) continue
+      // clump's gently five-lobed edge.
+      const lim = 0.99 * (0.91 + 0.09 * Math.sin(Math.atan2(y, x) * 5 + 1))
+      const ok = (px, py) => inside(px, py) && Math.hypot(px, py) < lim
+      if (!ok(x, y) || !OUTLINE.every(([t, w]) => ok(x + L * (t * dx - w * dy), y + L * (t * dy + w * dx)))) continue
       items.push([x, y, ang, L, 1 - Math.hypot(x, y) * 0.6 + y * 0.4 + rng() * 0.15])
     }
     items.sort((p, q) => p[4] - q[4])

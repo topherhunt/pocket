@@ -36,7 +36,7 @@ for (const seed of seeds) {
     const { geometry, opaque } = st.build(skel, seed)
     check(finite(geometry) && (!opaque || finite(opaque)), `seed ${seed} strategy ${st.id}: non-finite attributes`)
     const total = triCount(geometry) + triCount(wood) + (opaque ? triCount(opaque) : 0)
-    check(triCount(geometry) > 50 && total < 1500, `seed ${seed} strategy ${st.id}: ${total} total tris out of range`)
+    check(triCount(geometry) > 50 && total < 3000, `seed ${seed} strategy ${st.id}: ${total} total tris out of range`)
   }
 }
 check(woodHashes.size === seeds.length, 'different seeds produced identical trees')
