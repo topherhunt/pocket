@@ -1,6 +1,6 @@
 import { Noise } from '../sim/noise.js'
 import { hash32 } from '../sim/score.js'
-import { ROOM } from './room.js'
+import { LO } from './room.js'
 import { smoothstep } from './fields.js'
 
 // A room plan to triangle soup (bible §8): each grid triangle is clipped into the low, floor and high bands of V, and every band boundary becomes a sheer face from one band's height to the other's. Vertices on a boundary are keyed by grid edge, so faces and surfaces meet exactly. Lighting (sun shadow, sky occlusion, canopy) is baked into vertex colours. Three-free.
@@ -19,7 +19,7 @@ const LEVELS = [0.5, 1.5]
 const band = (v) => (v < 0.5 ? 0 : v > 1.5 ? 2 : 1)
 
 export function meshRoom(plan) {
-  const { w, h, g, x0, z0, V, F, Hh, Hl, sd, dPath, canopy, biome } = plan
+  const { w, h, g, x0, z0, V, F, Hh, Hl, sd, dPath, canopy, biome, loKind, waterY } = plan
   const N = w * h
   const noise = new Noise(hash32(plan.seed, 0x3e5))
   const S = new Float32Array(N)
@@ -34,6 +34,7 @@ export function meshRoom(plan) {
     const v = 0.9 + 0.2 * noise.simplex2(x / 7, z / 7)
     let c
     if (b === 1) { const p = Math.max(0, 1 - dPath[k] / 1.2); c = mix(ground, path, p * 0.85) } else if (b === 2) c = top
+    else if (loKind[k] === LO.hollow) c = ground
     else c = mix(mix(LOOK.low, ground, 0.35), ground, smoothstep(0, 30, -sd[k])) // past a border drop the low band is the neighbour's land, not a pit
     const l = light[k] * (b === 1 ? 1 - 0.55 * canopy[k] : 1)
     return [c[0] * v * l, c[1] * v * l, c[2] * v * l]
@@ -65,10 +66,9 @@ export function meshRoom(plan) {
         return [pt.x, yOf(bd, pt), pt.z, ...colourOf(bd, k, pt.x, pt.z)]
       }))
       fan(L, ids)
-      const wetHere = bd === 0 && (vs.some((k) => plan.loRiver[k]) || (plan.wet && vs.every((k) => sd[k] > 0)))
-      if (wetHere) {
+      if (bd === 0 && vs.some((k) => loKind[k] === LO.river || loKind[k] === LO.water)) {
         const W = layers.water
-        fan(W, poly.map((pt) => W.vertex(pt.key, () => [pt.x, F[pt.p] + (F[pt.q] - F[pt.p]) * pt.t - ROOM.waterBelow, pt.z, 0, 0, 0])))
+        fan(W, poly.map((pt) => W.vertex(pt.key, () => [pt.x, waterY[pt.p] + (waterY[pt.q] - waterY[pt.p]) * pt.t, pt.z, 0, 0, 0])))
       }
     }
     for (const L of LEVELS) wallSegment(vs, L)

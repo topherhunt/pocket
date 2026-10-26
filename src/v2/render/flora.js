@@ -597,7 +597,7 @@ const ISLAND = {
     forest: {
       slope: 42,
       plants: [
-        { id: 'oak-trunk-3', d: 0.0014 },
+        { id: 'oak-proc', d: 0.0014 },
         { id: 'pine', d: { base: 0.0005, w: 0.009, by: 'above', from: -250, to: -50 } },
         { id: 'palm-proc', d: { base: 0, w: 0.002, by: 'coast', from: 25, to: 6 } },
         { id: 'antlerbush-1', d: 0.01, reach: 80 },
@@ -654,7 +654,7 @@ const ISLAND = {
 // at `wind` times its amplitude, the trunk held below `limb` metres off the axis. No `wind` stands still.
 // The trunk at the top of its range must stay inside sticks.js TRUNK_MAX_M; the constructor checks.
 const FLORA_FORM = {
-  'oak-trunk-3': { trunk: 1.0, crownBase: 0.3, scale: [0.45, 0.8], wind: 0.65, limb: 2 },
+  'oak-proc': { trunk: 0.6, crownBase: 0.3, scale: [0.75, 1.25], wind: 0.65, limb: 1.5 },
   'mangrove-3': { trunk: 0.7, crownBase: 0.35, scale: [0.45, 0.75], wind: 0.5, limb: 1.5 },
   'strangler-proc': { trunk: 2.0, crownBase: 0.4, scale: [0.5, 0.95], wind: 0.5, limb: 3 },
   'palm-proc': { trunk: 0.25, crownBase: 0.85, scale: [0.8, 1.25], wind: 2.5, limb: 0.6 },

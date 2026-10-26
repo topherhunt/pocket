@@ -13,11 +13,12 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paintTier, LAYER_PX } from './flora-paint.js'
 import { fruitCards } from './flora-fruit.js'
 import { strangler, palm, joshua, joshuaTiles } from './flora-proc.js'
+import { oak } from './flora-oak.js'
 import { FLORA, floraLayers } from './flora-species.js'
 
 const tileUrl = (id) => `/design/pocket/art/flora-tiles/${id}-128.png`
 const meshUrl = (id, file) => `/tools/creatures/work/flora-${id}/meshes/${file}`
-const PROC_SEED = { 'palm-proc': 5, 'strangler-proc': 3, 'joshua-proc': 7 }
+const PROC_SEED = { 'palm-proc': 5, 'strangler-proc': 3, 'joshua-proc': 7, 'oak-proc': 1 }
 // The tile painters of the `painted` proc species, by build.
 const PAINTED = { joshua: joshuaTiles }
 // The band above the lowest vertex whose centre is the foot.
@@ -30,13 +31,14 @@ async function build(id) {
   if (s.method === 'proc') {
     const painted = s.painted && PAINTED[s.build]()
     const map = async (t) => {
-      if (!painted) return tex.loadAsync(tileUrl(t))
+      if (!painted) return tex.loadAsync(s.trees ? `/trees/${t}.png` : tileUrl(t))
       if (!painted[t]) throw new Error(`${id}: ${s.build}Tiles paints no ${t}`)
       return painted[t]
     }
     const maps = Object.fromEntries(await Promise.all(Object.entries(s.tiles).map(async ([k, t]) => [k, await map(t)])))
-    const r = { strangler, palm, joshua }[s.build]({ ...maps, seed: PROC_SEED[id] })
-    return { geometry: r.object.children[0].geometry, sources: Object.keys(s.tiles).map((k) => maps[k].image), toMetres: 1 }
+    const r = { strangler, palm, joshua, oak }[s.build]({ ...maps, seed: PROC_SEED[id] })
+    const cutout = new Set(s.cutout ?? [])
+    return { geometry: r.object.children[0].geometry, sources: Object.keys(s.tiles).map((k) => maps[k].image), cutout: Object.keys(s.tiles).map((k) => cutout.has(k)), toMetres: 1 }
   }
   const scene = (await new GLTFLoader().loadAsync(meshUrl(id, s.tier))).scene
   const fruit = s.fruit ? fruitCards(scene, { heightM: s.heightM, count: s.fruit.count }) : null
@@ -45,7 +47,7 @@ async function build(id) {
     heightM: s.heightM, bark: s.barkPack ? { pack: s.barkPack } : { map: bark, tileMetres: s.barkTile },
     leaf: leaf && { map: leaf, tileMetres: s.leafTile }, foliage: s.foliage ?? null, fruit, ...(s.leafTest && { leafTest: s.leafTest }),
   })
-  return { geometry: r.object.children[0].geometry, sources: r.sources, toMetres: r.toMetres }
+  return { geometry: r.object.children[0].geometry, sources: r.sources, cutout: [], toMetres: r.toMetres }
 }
 
 /** Non-indexed geometry in model units to welded metres, foot on the origin, cards crossed. */
@@ -114,14 +116,14 @@ function pack(g) {
   return { b64: btoa(bin), vertices: v, indices: idx.length, wide }
 }
 
-/** A layer as an opaque 128 px png: the prop material alpha-tests, and these layers are solid surfaces. */
-function layerPng(src) {
+/** A layer as a 128 px png, opaque unless `cutout`: the prop material alpha-tests, and most layers are solid surfaces. */
+function layerPng(src, cutout) {
   const c = document.createElement('canvas')
   c.width = c.height = LAYER_PX
   const ctx = c.getContext('2d', { willReadFrequently: true })
   ctx.drawImage(src, 0, 0, LAYER_PX, LAYER_PX)
   const img = ctx.getImageData(0, 0, LAYER_PX, LAYER_PX)
-  for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255
+  if (!cutout) for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255
   ctx.putImageData(img, 0, 0)
   return c.toDataURL('image/png')
 }
@@ -129,7 +131,7 @@ function layerPng(src) {
 async function run() {
   const species = {}, layers = {}
   for (const id of Object.keys(FLORA)) {
-    const { geometry, sources, toMetres } = await build(id)
+    const { geometry, sources, cutout, toMetres } = await build(id)
     const names = floraLayers(id).map((l) => l.name)
     if (names.length !== sources.length) throw new Error(`${id}: ${sources.length} layers built, manifest lists ${names.length}`)
     const g = layout(geometry, toMetres)
@@ -140,7 +142,7 @@ async function run() {
       meta: { biome: FLORA[id].biome, layers: names, vertices: packed.vertices, indices: packed.indices, wideIndex: packed.wide,
         height: +max.y.toFixed(3), radius: +Math.max(-min.x, max.x, -min.z, max.z).toFixed(3) },
     }
-    sources.forEach((src, k) => { layers[`${id}-${k}`] = layerPng(src) })
+    sources.forEach((src, k) => { layers[`${id}-${k}`] = layerPng(src, cutout[k]) })
   }
   return { species, layers }
 }

@@ -14,8 +14,8 @@ const RAW = [
   ['fern-heart', 'fern heart', ['forest'], 'plant', 'common', { Flora: 2, vital: 1 }, 'fern', 'The tight green coil at a fern\'s centre, bitter and clean.', 'a tightly coiled fern crozier, bright green'],
   ['pine-pitch', 'pine pitch', ['forest', 'snow'], 'plant', 'common', { binding: 2, Fire: 1 }, 'pine', 'Amber resin that burns hot and sticks to everything; the flare gun\'s charge is bound with it.', 'a glossy amber blob of hardened resin clinging to a flake of bark'],
   ['agaric-cap', 'agaric cap', ['forest'], 'plant', 'uncommon', { Venom: 2, drowsy: 1 }, 'forest-floor', 'A red cap with white warts. It dulls a creature\'s temper and a human\'s sense.', 'a bright red mushroom cap dotted with white warts, whole with its stem'],
-  ['ironroot', 'ironroot', ['forest'], 'plant', 'uncommon', { bracing: 2, Stone: 1 }, 'oak-trunk-3', 'A knotted oak root, hard as the ground it grips.', 'a knotted dark root with grey mineral crust'],
-  ['oak-gall', 'oak gall', ['forest'], 'plant', 'common', { binding: 1, Gloom: 1 }, 'oak-trunk-3', 'A hard brown ball the oak grows around a wasp; ink and tonic both come from it.', 'a round hard brown gall with a pinhole, on a twig'],
+  ['ironroot', 'ironroot', ['forest'], 'plant', 'uncommon', { bracing: 2, Stone: 1 }, 'oak-proc', 'A knotted oak root, hard as the ground it grips.', 'a knotted dark root with grey mineral crust'],
+  ['oak-gall', 'oak gall', ['forest'], 'plant', 'common', { binding: 1, Gloom: 1 }, 'oak-proc', 'A hard brown ball the oak grows around a wasp; ink and tonic both come from it.', 'a round hard brown gall with a pinhole, on a twig'],
   ['thistle-seed', 'thistle seed', ['forest', 'canyon'], 'plant', 'common', { bracing: 1, Wind: 1 }, 'thistle', 'Downy seed-heads that ride any breeze.', 'a spiky purple thistle head going to white down'],
   // swamp
   ['pitcher-nectar', 'pitcher nectar', ['swamp'], 'plant', 'uncommon', { soothing: 1, Venom: 1 }, 'gulletwort-3', 'Sweet, sticky, and a little poisonous: the gulletwort\'s bait.', 'a green pitcher plant with a purple lip, dripping amber nectar'],

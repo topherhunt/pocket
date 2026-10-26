@@ -8,18 +8,15 @@
  *   meshed from design/pocket/art/flora-mesh/<id>.jpg) repainted. Bark is a tile, or `barkPack: k` keeps
  *   the TRELLIS bake's bark charts repacked into k layers; with no `leaf` every face is bark, so the whole
  *   bake is kept. `foliage` swaps the crown for a generated one.
- * method `proc` (flora-proc.js): built in code; `tiles` maps each part to its tile, or with `painted` to
- *   a layer the builder's own tile painter (flora-export.js PAINTED) draws in code.
+ * method `proc` (flora-proc.js, flora-oak.js): built in code; `tiles` maps each part to its tile, with `trees`
+ *   to public/trees/<name>.png instead, or with `painted` to a layer the builder's own tile painter
+ *   (flora-export.js PAINTED) draws in code. `cutout` parts keep their alpha; every other layer is made opaque.
  * `fruit`: facing fruit cards (flora-fruit.js), drawn in code, folded into the same draw.
  * Tile lists put the shipping pick first; the rest are alternates the review page offers.
  */
 
 export const FLORA = {
-  'oak-trunk-3': {
-    biome: 'Forest', method: 'paint', tier: '0-lod3.glb', heightM: 16,
-    bark: ['oak-bark-1', 'oak-bark-2'], leaf: ['oak-leaf-1', 'oak-leaf-2'], barkTile: 2.4, leafTile: 3,
-    foliage: { tris: 2000, from: 0.45, radius: 2.2, round: 0.4, fold: 1.6, foldScale: 2.2, cell: 0.6, cover: 1.6, tipCover: true, dome: 3 },
-  },
+  'oak-proc': { biome: 'Forest', method: 'proc', build: 'oak', tiles: { bark: 'bark_oak_lab', leaf: 'oak_lab_leaves' }, trees: true, cutout: ['leaf'] },
   'mangrove-3': {
     biome: 'Swamp', method: 'paint', tier: '0-lod1.glb', heightM: 9,
     bark: ['mangrove-bark-2', 'mangrove-bark-1'], leaf: ['mangrove-leaf-1', 'mangrove-leaf-2'], barkTile: 1, leafTile: 2,
@@ -57,7 +54,7 @@ export const FLORA = {
 export function floraLayers(id) {
   const s = FLORA[id]
   if (!s) throw new Error(`flora: no species ${id}`)
-  const tile = (t, why) => ({ name: t, from: s.painted ? `painted in code by flora-proc.js ${s.build}Tiles` : `flora-tiles/${t}-128.png`, why })
+  const tile = (t, why) => ({ name: t, from: s.painted ? `painted in code by flora-proc.js ${s.build}Tiles` : s.trees ? `public/trees/${t}.png` : `flora-tiles/${t}-128.png`, why })
   if (s.method === 'proc') return Object.entries(s.tiles).map(([part, t]) => tile(t, `${part} part`))
   const layers = s.barkPack
     ? Array.from({ length: s.barkPack }, (_, k) => ({ name: `${id}-bark-${k}`, from: `TRELLIS bake of ${s.tier}, packed by packBark`, why: `bark charts, layer ${k + 1} of ${s.barkPack}` }))

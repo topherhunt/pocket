@@ -1,8 +1,8 @@
-// v4 rooms (bible §8) on a sample covering landmarks, caves, rivers and both ends of a drop: deterministic, every exit, landmark and cave mouth joined on foot, no walking out of the room except down an exit channel, every band edge a sheer step, enough obstacle to make it a room, and a finite mesh.
+// v4 rooms (bible §8) on a sample covering landmarks, caves, rivers and both ends of a drop: deterministic, at most 30 path nodes, a corridor's feature, treasures and lair, every node but a waypoint joined on foot, no walking out of the room except down an exit channel, every band edge a sheer step, a room mostly open but broken up, and a finite mesh.
 
 import { loadMacroNode } from './lib/v4-macro.mjs'
 import { planGraph } from '../src/v4/graph.js'
-import { planRoom, ROOM } from '../src/v4/room.js'
+import { planRoom, ROOM, LO } from '../src/v4/room.js'
 import { meshRoom } from '../src/v4/room-mesh.js'
 import { segDist } from '../src/v4/fields.js'
 
@@ -23,9 +23,12 @@ first((r) => r.biome === 'desert')
 for (const id of pick) {
   const p = planRoom(graph, macro, id)
   const r = graph.rooms[id]
-  const { w, h, V, F, Hh, Hl, sd, walk } = p
+  const { w, h, V, F, Hh, Hl, sd, walk, loKind } = p
   const N = w * h
-  console.log(`room ${id}: ${r.biome} ${r.place?.kind ?? '-'}${r.cave != null ? ' cave' : ''}, exits ${p.exits.map((e) => `${e.kind}/${e.dir}`).join(' ')}, ${p.ms.toFixed(0)} ms`)
+  console.log(`room ${id}: ${r.biome} ${r.place?.kind ?? '-'}${r.cave != null ? ' cave' : ''}, ${p.params.floorHa.toFixed(1)} ha, exits ${p.exits.map((e) => `${e.kind}/${e.dir}`).join(' ')}, barriers ${p.strokes.map((s) => s.kind).join(' ') || '-'}, ${p.blobs.length} blobs, ${p.ms.toFixed(0)} ms`)
+
+  check(p.nodes.length <= ROOM.maxNodes, `${p.nodes.length} path nodes (<= ${ROOM.maxNodes})`)
+  if (!r.place) check(p.feature && p.treasures.length >= 2 && p.lair, `corridor has a feature (${p.feature?.kind}), ${p.treasures.length} treasures and a lair`)
 
   const q = [p.nodes[0].k], seen = new Uint8Array(N)
   seen[q[0]] = 1
@@ -33,11 +36,11 @@ for (const id of pick) {
     const k = q.pop(), x = k % w, z = (k / w) | 0
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const a = x + dx, b = z + dz, n = b * w + a
-      if (a >= 0 && b >= 0 && a < w && b < h && walk[n] && !seen[n]) { seen[n] = 1; q.push(n) }
+      if (a >= 0 && b >= 0 && a < w && b < h && walk[n] === walk[k] && !seen[n]) { seen[n] = 1; q.push(n) }
     }
   }
   const cut = p.nodes.filter((n) => n.kind !== 'way' && !seen[n.k])
-  check(cut.length === 0, `exits, landmark and cave joined on foot (${p.nodes.filter((n) => n.kind !== 'way').length} nodes; cut: ${cut.map((n) => n.kind).join(',') || 'none'})`)
+  check(cut.length === 0, `exits, landmark, cave, feature and hidden spots joined on foot (${p.nodes.filter((n) => n.kind !== 'way').length} nodes; cut: ${cut.map((n) => n.kind).join(',') || 'none'})`)
 
   let leak = 0
   for (let k = 0; k < N; k++) {
@@ -56,14 +59,14 @@ for (const id of pick) {
       const b = band(V[n])
       if (b === 1) continue
       edges++
-      if (b === 2 ? Hh[n] - F[k] < ROOM.minStep - 0.01 : F[k] - Hl[n] < (p.loRiver[n] ? ROOM.minBank : ROOM.minStep) - 0.01) short++
+      if (b === 2 ? Hh[n] - F[k] < ROOM.minStep - 0.01 : F[k] - Hl[n] < (loKind[n] === LO.river || loKind[n] === LO.water ? ROOM.minBank : ROOM.minStep) - 0.01) short++
     }
   }
   check(short === 0, `floor meets wall or drop with a sheer step of ${ROOM.minStep} m or more, river beds ${ROOM.minBank} m (${short} of ${edges} short)`)
 
-  let inside = 0, blocked = 0
-  for (let k = 0; k < N; k++) if (sd[k] > 0) { inside++; if (band(V[k]) !== 1) blocked++ }
-  check(blocked / inside >= 0.15, `obstacles cover ${(100 * blocked / inside).toFixed(0)}% of the inside (>= 15%)`)
+  let inside = 0, open = 0
+  for (let k = 0; k < N; k++) if (sd[k] > 0) { inside++; if (walk[k]) open++ }
+  if (r.place?.kind !== 'labyrinth') check(open / inside >= 0.55 && open / inside <= 0.9, `standable ground is ${(100 * open / inside).toFixed(0)}% of the inside (55-90%)`)
 }
 
 const again = planRoom(graph, macro, 17), once = planRoom(graph, macro, 17)

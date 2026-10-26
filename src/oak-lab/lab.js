@@ -4,12 +4,12 @@ import { buildOakSkeleton, buildOakWood } from './oak.js'
 import { STRATEGIES } from './foliage.js'
 import { makeFoliageAtlas, loadTexture, ATLAS } from './textures.js'
 import { makeFoliageMaterial, makeWoodMaterial, WIND, LIGHT, TOD } from './materials.js'
-import { loadShippedOak, buildScoopOak, texBytes } from './references.js'
+import { buildScoopOak, texBytes } from './references.js'
 
-// The oak lab: reference row (shipped mesh oak, earlier scoop oak) plus one row per foliage strategy, all at one seed.
+// The oak lab: reference row (earlier scoop oak) plus one row per foliage strategy, all at one seed.
 
 const HEIGHT = 10
-const REFS = 4
+const REFS = 3
 const SPACING = 12
 const ROW_GAP = 40
 const q = new URLSearchParams(location.search)
@@ -89,15 +89,12 @@ const xOf = (i) => (i - (REFS - 1) / 2) * SPACING
 
 // Reference row.
 {
-  const shipped = await loadShippedOak(HEIGHT)
   const scoops = [1, 2, 3].map((s) => buildScoopOak(s * 1000 + 7, 9))
-  placeTree(shipped.group, xOf(0), 0, 5)
-  scoops.forEach((s, i) => placeTree(s.group, xOf(i + 1), 0, 4))
+  scoops.forEach((s, i) => placeTree(s.group, xOf(i), 0, 4))
   rows.push({
     id: 'ref', label: 'Reference', z: 0,
-    note: 'Left: shipped TRELLIS mesh oak (scaled to 10 m; the game scales it 0.45-0.8 of 18.5 m). Right: earlier scoop oak, props/tree-oak.js.',
+    note: 'The earlier scoop oak, props/tree-oak.js.',
     variants: [
-      { name: 'shipped', tris: shipped.tris, draws: shipped.draws, gameDraws: shipped.gameDraws, tex: shipped.texBytes, texAstc: 2 * astc(128, 128), meshes: shipped.group.children },
       ...scoops.map((s, i) => ({ name: `scoop ${i + 1}`, tris: s.tris, draws: s.draws, gameDraws: s.gameDraws, tex: s.texBytes, texAstc: 2 * astc(128, 128), meshes: s.group.children })),
     ],
   })

@@ -1,16 +1,4 @@
 {
- "oak-trunk-3": {
-  "biome": "Forest",
-  "layers": [
-   "oak-bark-1",
-   "oak-leaf-1"
-  ],
-  "vertices": 3198,
-  "indices": 7269,
-  "wideIndex": false,
-  "height": 18.51,
-  "radius": 12.167
- },
  "mangrove-3": {
   "biome": "Swamp",
   "layers": [
@@ -292,5 +280,17 @@
   "wideIndex": false,
   "height": 0.54,
   "radius": 1.45
+ },
+ "oak-proc": {
+  "biome": "Forest",
+  "layers": [
+   "bark_oak_lab",
+   "oak_lab_leaves"
+  ],
+  "vertices": 2450,
+  "indices": 10110,
+  "wideIndex": false,
+  "height": 11.143,
+  "radius": 6.857
  }
 }

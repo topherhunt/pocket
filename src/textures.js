@@ -515,7 +515,7 @@ export const LAYER_COUNT = 174
  * order; layer k's pixels are public/flora/<id>-<k>.png, written by tools/trees/flora-export.mjs.
  */
 export const FLORA_LAYERS = {
-  'oak-trunk-3': [LAYER.FLORA_OAK_BARK, LAYER.FLORA_OAK_LEAF],
+  'oak-proc': [LAYER.FLORA_OAK_BARK, LAYER.FLORA_OAK_LEAF],
   'mangrove-3': [LAYER.FLORA_MANGROVE_BARK, LAYER.FLORA_MANGROVE_LEAF],
   'strangler-proc': [LAYER.FLORA_STRANGLER_BARK, LAYER.FLORA_STRANGLER_LEAF, LAYER.FLORA_STRANGLER_VINE],
   'palm-proc': [LAYER.FLORA_PALM_BARK, LAYER.FLORA_PALM_FROND],
