@@ -220,7 +220,9 @@ function chooseEdges(rooms, borders, rand) {
     for (const e of edges) { out[e.a].push(e.b); out[e.b].push(e.a) }
     return out
   }
-  for (const c of rest.sort(() => rand() - 0.5)) {
+  // A comparator that calls rand() sorts differently per engine, and co-op peers must build the same graph: shuffle instead.
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]] }
+  for (const c of rest) {
     if (degree[c.a] >= GRAPH.maxDegree || degree[c.b] >= GRAPH.maxDegree) continue
     const drop = Math.abs(c.steep.step) > GRAPH.dropStep
     if (drop && rand() < GRAPH.dropOdds) { add(c, c.steep, 'drop', true); edges.at(-1).loop = true; continue }
@@ -308,7 +310,7 @@ function placeCaves(rooms, edges, hops, rand) {
   const adj = rooms.map(() => [])
   for (const e of edges) { adj[e.a].push(e.b); adj[e.b].push(e.a) }
   const caves = []
-  const rugged = rooms.filter((r) => r.relief > 12 || r.biome === 'canyon').sort((a, b) => b.relief - a.relief + (rand() - 0.5) * 20)
+  const rugged = rooms.filter((r) => r.relief > 12 || r.biome === 'canyon').map((r) => [r.relief + rand() * 20, r]).sort((a, b) => b[0] - a[0]).map(([, r]) => r)
   for (const r of rugged) {
     if (caves.length >= Math.round(rooms.length / 10)) break
     if (caves.some((c) => c.mouths.includes(r.id))) continue

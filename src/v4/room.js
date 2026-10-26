@@ -12,6 +12,7 @@ export const ROOM = {
   fadeIn: 15, fadeOut: 50, keep: 70,
   border: [4, 9], wall: [5, 12], mesa: [3.5, 8], pit: [4, 7], drop: 8, trench: 3.5, waterBelow: 1.2,
   dropStep: 12, // a neighbour this much lower than the room along their border is a cliff edge, not a wall
+  minStep: 3.2, minBank: 2.2, // sheer minimum from floor to any wall or drop top, and to a river bed
   spacing: [38, 70], labyrinthSpacing: 26,
   pathHalf: [1.6, 2.6], clearance: [2, 6], exitHalf: 3.5,
   loopOdds: [0.1, 0.35], gladeOdds: 0.25, glade: [8, 18],
@@ -310,6 +311,20 @@ export function planRoom(graph, macro, id, { cell = ROOM.cell } = {}) {
     const pitBot = range(ROOM.pit, n01(x, z, 30, 19))
     const sum = loB + loO + r
     Hl[k] = F[k] - (sum > 0 ? (loB * dropBot + loO * pitBot + r * ROOM.trench) / sum : pitBot)
+  }
+  // Blend weights and floor slope can sag a step under the sheer minimum; measure it against the highest (lowest) neighbouring floor.
+  const Hh0 = Hh.slice(), Hl0 = Hl.slice()
+  for (let k = 0; k < N; k++) {
+    if (sd[k] <= 0 || (V[k] >= 0.5 && V[k] <= 1.5)) continue
+    const x = k % w, z = (k / w) | 0
+    let fMax = F[k], fMin = F[k]
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = x + dx, b = z + dz
+      if (a < 0 || b < 0 || a >= w || b >= h) continue
+      fMax = Math.max(fMax, F[b * w + a]); fMin = Math.min(fMin, F[b * w + a])
+    }
+    if (V[k] > 1.5) Hh[k] = Math.max(Hh0[k], fMax + ROOM.minStep)
+    else Hl[k] = Math.min(Hl0[k], fMin - (loRiver[k] ? ROOM.minBank : ROOM.minStep))
   }
 
   // Walkable: floor-band nodes inside, plus bridges where paths cross a river.

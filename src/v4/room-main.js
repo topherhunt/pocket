@@ -13,6 +13,7 @@ const params = new URLSearchParams(location.search)
 const $ = (id) => document.getElementById(id)
 const state = { seed: +(params.get('seed') ?? 1), rooms: +(params.get('rooms') ?? 90), room: params.get('room') === null ? null : +params.get('room') }
 const show = { paths: true, trees: true, backdrop: true, markers: true }
+for (const k of params.get('hide')?.split(',') ?? []) { if (!(k in show)) throw new Error(`hide: unknown layer ${k}`); show[k] = false }
 const SKY = { forest: 0x9fb4c0, jungle: 0x8fa89a, swamp: 0x8c9488, snow: 0xc8d4e0, canyon: 0xd8b89a, desert: 0xe6d6b0 }
 
 const stage = $('stage')
@@ -339,7 +340,8 @@ const toggles = $('toggles')
 for (const k of Object.keys(show)) {
   const b = document.createElement('button')
   b.textContent = k
-  b.className = `qa-toggle-${k} on`
+  b.className = `qa-toggle-${k}`
+  b.classList.toggle('on', show[k])
   b.onclick = () => { show[k] = !show[k]; b.classList.toggle('on', show[k]); if (groups[k]) groups[k].visible = show[k] }
   toggles.append(b)
 }

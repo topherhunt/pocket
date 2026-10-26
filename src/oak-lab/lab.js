@@ -64,7 +64,7 @@ function setTod(name) {
   groundMat.color.set(t.ground)
 }
 
-const atlas = makeFoliageAtlas()
+const atlas = await makeFoliageAtlas()
 const barkTex = loadTexture('/trees/bark_oak_lab.png')
 const woodMat = makeWoodMaterial(barkTex)
 const FACES = ['fixed', 'camera']

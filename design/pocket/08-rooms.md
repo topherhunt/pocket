@@ -1,6 +1,6 @@
 # 8. Rooms
 
-**(proposal, v0)** The world is a graph of bounded rooms, not one open island. Once decided, this replaces §2's Progression and For the engine sections and its biome-wedge layout; §2 keeps the climate, the biomes' looks and the coast.
+**(in progress, v1)** The world is a graph of bounded rooms, not one open island. Once it ships, this replaces §2's Progression and For the engine sections and its biome-wedge layout; §2 keeps the climate, the biomes' looks and the coast. Code: `src/v4/`. Labs: `v4-world.html` (the graph) and `v4-room.html` (one room). Gates: `scripts/check-v4-graph.mjs`, `scripts/check-v4-rooms.mjs`.
 
 ## Why
 
@@ -9,87 +9,68 @@ The open island fails in two ways that the open layout makes worse:
 - **Too few distinct places per minute travelled.** Biomes are five wedges filled by one generator each, so a half-hour walk holds three memorable moments.
 - **No constraint, so no thresholds.** You can route around anything, so no gate is ever a reveal and no obstacle is ever earned.
 
-And the terrain itself disappoints up close: a heightfield can't make abrupt verticals, ledges or overhangs, so cliffs are boring and river banks are uniformly rounded. The caves, made from a signed distance field, feel natural and adventurous on one tiling texture. In the playtest, the labyrinths were the one thing that felt good: a bounded place, a goal at its centre, and a reveal from the tower. Rooms generalise the labyrinth.
-
-Touchstones: Zanzarah, Majora's Mask, Pokemon routes, and Shadow's stitched rooms.
+The v3 terrain also disappoints up close: a heightfield can't make abrupt verticals, so cliffs are boring and river banks uniformly rounded. In the playtest the labyrinths were the one thing that felt good: a bounded place, a goal at its centre, a reveal from the tower. Rooms generalise the labyrinth. Touchstones: Zanzarah, Majora's Mask, Pokemon routes.
 
 ## Shape
 
-- **The macro map** is the island at about 256² (27 m texels), from v3's climate and biomes. It does three jobs: it decides where rooms are and what they're like, it draws the skyline seen from inside a room, and it's the honeycomb on the map screen. Nobody walks on it.
-- **The graph:** one room per Voronoi cell of the macro map's land, joined by typed exits. N rooms is a knob, tuned by the sim (start around 60, try 120).
-- **A room** has its own procedurally generated terrain, generated from its cell, its seed and its exits. You enter it through a fade, like a cave system. It has walls round its border and often obstacles inside it.
-- **One biome per room.** Within ~30 m of an exit, the palette and scatter blend toward the neighbouring room's biome, so the exit itself says "this way climbs into the snow".
-- Underground systems (§39) and building interiors are nodes of the same graph, reached from exits in a room.
+- **The macro map** is v3's bake read down to 257² at 32 m texels (`macro.js`). It lays out the rooms and draws the backdrop. Nobody walks on it, and it never carries room borders: from above it is the island, not a honeycomb.
+- **The graph:** one room per region of the macro map's land, joined by typed exits. N rooms is a knob, to be tuned by the sim.
+- **Only the current room renders.** You change rooms through a fade. Around it, the macro terrain with the room's texels cut out is the skyline; 128 px far cards are the fallback if that reads badly. A room's drop edges are where the vistas are.
+- **One biome per room.** Within ~30 m of an exit the palette and scatter blend toward the neighbour's biome (not built yet).
+- **A map screen, maybe:** the graph drawn over the macro map, revealed as you go.
 
-## The graph
+## The graph (`graph.js`)
 
-Generated in node, deterministic per seed, before any room is built.
+Deterministic per seed, in node or the browser, ~50 ms. Co-op peers build it independently, so nothing in it may depend on engine-defined behaviour (a sort comparator that calls `rand()` is the trap).
 
-1. **Sites.** Poisson-disc points over land, with spacing set by biome and relief: dense and small in canyon and jungle, sparse and vast in desert and swamp. Then one or two Lloyd relaxations, and the cells are clipped to the coast. Cell area spreads widely (for example 0.02-0.6 km²); the vast desert erg where you get lost is one big cell.
-2. **Attributes from the macro map.** Each cell records its majority biome, its mean height and relief, its macro slope and aspect, and what crosses it: a big height step (a cliff band), a river, the coast, a peak. These choose the room's archetype and its features. A cell straddling a macro cliff gets a cliff inside it.
-3. **Candidate edges** come from the Voronoi adjacency (Delaunay). Each candidate gets a kind from what lies on the border the two cells share: a large height step becomes a one-way drop (down) or a climb that needs an ability (up), a river becomes a bridge or a ford, a biome change becomes a pass, and a level border becomes a plain gap.
-4. **Keep a subset.** A spanning structure from the start (the opening cove) to the goals, plus deliberate loops, with the rest of the candidates dropped. Loops matter: they make shortcuts, one-way drops that return you somewhere familiar, and the "oh, this is where that comes out" moment. Technique: cyclic lock-and-key generation (Joris Dormans' mission and space graphs; the cycles in *Unexplored*), where a lock is placed on the graph only after its key is reachable before it.
-5. **Places.** Towns, peoples' settlements, labyrinths, cave mouths, aeries, Builder ruins and the Vault are assigned to rooms by the same rules the site registry uses today (towns within 1 km of the coast, and so on). A cave system can join two rooms underground, which is a shortcut you find.
-6. **Levels.** Each room gets a level band from its biome tier and its gated depth (the locks between it and the start). The rule that makes you backtrack: **when a lock opens, the rooms behind it are above the level you're expected to be at that moment.** The side branches you've already opened supply the XP to catch up.
+1. **Regions.** Sites weighted by biome density and a size noise, grown by geodesic Dijkstra over the land (climbing and river crossings cost extra), three Lloyd passes. Median room is ~20-26 ha at 90-120 rooms.
+2. **Edges** from shared borders: a river becomes a bridge, a big height step a climb (some become one-way drops), a biome change a pass, otherwise a path. A spanning tree plus loops (at least 3 hops apart) and extra drops, so you get shortcuts and "this is where that comes out".
+3. **Places.** The wreck in the opening cove, the first village near it, towns, one settlement per people, labyrinths, the vault, each landmark at least two hops from the next so one or two plain rooms (corridors) lie between. Caves open from rugged rooms; about half come out a few rooms away, a shortcut found underground.
+4. **Locks and keys** by simulated progression: a lock goes on an edge only once its key is reachable without it, so the graph is solvable by construction. Keys are plausible, and not twice in a row the same kind: standing with a people, a creature of the right element (Stone breaks rockfall, Frost freezes a crossing), or an item from someone who would have it (a rope ladder for a climb, a ferryman's token for a bridge, a hermit's map of an old trail, a guide hired at the inn). Never a literal key for a literal lock.
+5. **Spheres and levels.** Each lock opens a sphere that starts above the median level of the ground before it, so you backtrack to side branches for XP. A creature should level every 2-4 fights.
+6. **Overgrowth** per room from its biome, with noise: how dense the trees, how narrow the paths, how few the loops.
 
-### Gates
+## A room (`room.js`, `room-mesh.js`)
 
-| Kind | Opens with | Notes |
-|---|---|---|
-| Plain | Nothing | Most edges |
-| One-way drop | Nothing, downward only | A ledge you jump off; the way back is elsewhere |
-| Ability | A creature of the right element walking out | Stone breaks rockfall, Frost freezes a crossing, Wind glides a gap, Gloom sees through a dark grove. Taming opens the world. |
-| People | Standing with whoever holds it | Windsworn passes, Bonewarden gates, palisade gates against the corruption (§5) |
-| Key | A thing carried | Rare; a quest's payoff |
-| Corruption | Clearing a zone | Sparse before the Vault; once the door has let the strain through (§7), it spreads and closes routes you already know |
+A room is planned on a 2 m grid over its region plus a 96 m margin, then meshed. Planning a room takes ~0.5-1.5 s; meshing ~0.3-0.8 s for 400k-1M triangles.
 
-## A room
+- **Its own path graph decides the obstacles.** Nodes are the exits, the landmark, the cave mouth and Poisson waypoints (closer in labyrinths, some widened into glades); links are an MST plus short loops, routed by noisy A* and smoothed. Everything farther than a clearance from those paths is obstacle, masked by noise: a room is a network of routes between walls, not a blob with exits.
+- **Three bands, no floating rock.** Each grid node is low (a pit, trench or drop), floor, or high (a mesa or wall). The mesher clips every grid triangle into bands and stands a sheer face on each boundary, keyed by grid edge, so the mesh is watertight and nothing hangs in the air. Every face is at least 3.2 m (river banks 2.2 m).
+- **The border** is a wall 4-9 m into the room, or a drop where the neighbour (or the sea) lies more than 12 m below. A one-way drop's high side is forced to an edge you can jump off.
+- **Rivers** come from the macro map's river lines. Where one enters under a wall it can come in as a waterfall; where it leaves over a drop it falls over the edge with a view. Paths cross them on bridges, shared where paths share a trunk.
+- **Baked light:** sun shadow, sky occlusion and canopy are baked into vertex colours, so a dense forest room is darker on its floor.
+- **Teleport-proof:** `walk` marks floor nodes plus bridges. The arc (`src/xr-controls.js` `_showTeleport`) must test it, so you can't land on a wall top or out of the room. Unreachable ledges inside are deliberate.
 
-**Inputs:** the cell's polygon, macro relief and features, biome, archetype, level band, exits (their kind, their position on the border, their neighbour's biome), its places of interest, and whether a road runs through it and between which exits.
+`check-v4-rooms` samples ten rooms (wreck, vault, towns, caves, drops, snow, desert) and checks that each is deterministic, every exit, landmark and cave mouth is joined on foot, nothing walkable lies outside except exit channels, every face is sheer, obstacles cover at least 15%, and the mesh is finite.
 
-**Output:** a walkable floor (a heightfield where the ground is gentle), walls and rock built as an SDF and meshed by the caves' surface nets, so ledges, overhangs, sheer banks and arches come cheap, then scatter from the existing generators, the exit portals, and spawn groups.
+## The tuning device
 
-- **Walls are teleport-proof.** The arc (`src/xr-controls.js` `_showTeleport`: up to ~10 m out, ~1 m of lift) lands where it first dips below `Walk.heightAt`, which is single-valued, so overhangs and stacked ledges need the arc to march the room's walk surface the way `CaveWalk` does, and never land on a wall's top or past it. Inside, unreachable ledges are deliberate: a visible goal you reach some other way.
-- **Inside obstacles** make the room's own small graph: chasms, rock spines, water, thickets, palisade labyrinths. A room is a place you explore, not a corridor you cross.
-- **Scale:** the room's footprint is its cell, times a factor k near 1, so the skyline you see from inside agrees with the map.
-- **Archetypes** are the main creative work. Two per biome to start, for example: forest grove hollow and forest ravine; swamp braided channels; canyon slot maze and mesa top; desert erg and salt flat; jungle gorge with plunge pool; snow cirque and glacier tongue. Plus town rooms and labyrinth rooms, which can sit in any biome. Each room also gets one hero landmark, a creature group found only there, and one secret.
-
-## The view out
-
-The skyline beyond a room's walls is the macro map, drawn low-resolution, with the room's own cell cut out of it and the near band hidden behind the walls. From a high point (a labyrinth tower, a peak room) you see the whole island laid out: the peaks, the honeycomb's ridgelines, and the far lights of towns placed where their rooms are. A town you can see has an exit leading roughly toward it.
+An ability or instrument: tune it to a thing (a creature kind, a place, a co-op partner) and it gets louder toward the nearest instance. It is graph-aware: it points at the door on the fastest open path, not through walls, which is also how co-op players find each other.
 
 ## Netplay
 
-Each peer is in one room, and the relay keys its rooms by the graph's node id. A room is deterministic from the world seed and its id, so every peer generates the same room, the way cave systems work now (§39). Wild creatures simulate per room. Peers can be in different rooms; a "go to my partner" action follows the graph.
+Each peer is in one room, and the relay keys rooms by graph node id. A room is deterministic from the world seed and its id, so every peer generates the same one. Wild creatures simulate per room. Peers can be in different rooms; the tuning device leads them together.
 
 ## Tuning by simulation
 
-The playtest sim (systems/playtest-sim.md) plays the graph instead of the baked island's cells: rooms in place of `cellGroup`, travel time per edge, locks opening as keys come in. Targets:
-
-- One of your creatures levels up roughly every 2-4 fights.
-- Every lock opens onto rooms above your level, and the sim shows you backtracking to side branches before going through.
-- Minutes per room, and minutes between new things, land in a band (to be set from the headset).
-
-The knobs it tunes: N rooms, the cell-size spread per biome, the loop count, the gate mix, and the level bands.
+The playtest sim (systems/playtest-sim.md) plays the graph: rooms in place of `cellGroup`, travel time per edge, locks opening as keys come in. Targets: a level-up every 2-4 fights, every lock opening onto rooms above your level with backtracking before it, and minutes per room in a band set from the headset. Knobs: N rooms, the size spread per biome, loops, the gate mix, level bands.
 
 ## What carries over
 
-**Kept:** v3's climate and biome classes (now the macro map), the cave field, mesh and walk (now room walls and floors), every scatter generator, town layout, labyrinths, bridges, palisades, the combat and the sim.
-
-**Retired once rooms ship:** walking on v3's fine tiles and their streaming, the island-wide road web (roads become exits joined across a room), and v3's cliff bands, ledges and drawn rivers (rivers become a feature inside each room, banks sculpted).
+**Kept:** v3's climate and biomes (now the macro map), every scatter generator, town layout, labyrinths, bridges, palisades, combat and the sim. **Retired once rooms ship:** v3's fine tiles and streaming, the island-wide road web, v3's cliff bands and drawn rivers.
 
 ## Build order
 
-1. **The graph generator and a viewer.** Node module plus a page: the honeycomb over the macro map, edges coloured by kind, rooms by biome and level, places marked, seed and N as sliders.
-2. **A room lab.** Pick a node, generate its room, fly and teleport around it in the browser. Start with three archetypes.
-3. **Two rooms joined in the game**, with portals, netplay and the skyline.
+1. ~~The graph generator and its viewer.~~
+2. ~~The room lab:~~ the path graph, bands, rivers, light. Next: real scatter (the flora pipeline) in place of placeholder trees, exit blends, and the backdrop seam.
+3. **Two rooms joined in the game**, with the fade, teleport against `walk`, netplay and the backdrop.
 4. **The sim on the graph.**
-5. **The rest of the archetypes**, then the switch.
+5. **The tuning device**, routed over the graph.
 
 ## Open questions
 
-1. **Rooms on the map screen:** the full honeycomb from the start, or revealed cell by cell as you visit?
-2. **Skyline seam:** how high must border walls be for the macro skyline to read as continuous, and is a room in a bowl the default?
-3. **Neighbours seen over walls:** from a tower, do the near neighbouring rooms show as their own low-LOD meshes, or only as the macro map?
-4. **Room size in walking terms:** with teleport hops of at most ~10 m, what's the smallest room that still feels like a place, and the largest before it feels empty?
-5. **Can a room be revisited and changed?** Corruption spreading, a bridge built by a quest, a season?
+1. **"Most corridors should contain..."** (the note was cut off).
+2. **Room size:** rooms are 13-70 ha at 90 rooms. With teleport hops of ~10 m, is that too big? Smaller rooms means more of them for the same island.
+3. **Water amount:** wet biomes (swamp, jungle, forest) flood every pit, which reads as wetland; is that wanted in forest?
+4. **Corners** where a border changes from wall to drop jump in height.
+5. **Can a room change?** Corruption spreading, a bridge a quest builds, a season.

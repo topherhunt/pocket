@@ -104,7 +104,7 @@ export function buildOakSkeleton(options = {}) {
     const u = k / Math.max(1, p.limbs - 1)
     const n = forkNodes[Math.min(forkNodes.length - 1, Math.floor(u * forkNodes.length))]
     const az = az0 + k * 2.399 + (rng() - 0.5) * 0.6
-    const pitch = (1.55 - 0.65 * u) + (rng() - 0.5) * 0.25 // from vertical
+    const pitch = (1.0 - 0.4 * u) + (rng() - 0.5) * 0.2 // from vertical
     const d = new THREE.Vector3(Math.sin(pitch) * Math.cos(az), Math.cos(pitch), Math.sin(pitch) * Math.sin(az))
     limb(n.p, d, p.height * p.limbLen * (1 - 0.4 * u) * (0.85 + rng() * 0.3), n.r * 0.8, 0)
   }

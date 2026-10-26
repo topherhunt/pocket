@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mulberry32 } from '../sim/mathx.js'
 
-// The foliage atlas, painted on a canvas: 2x2 tiles of TILE px. Tiles: clump, puff, dense, penta.
+// The foliage atlas, on a canvas: 2x2 tiles of TILE px. Tiles: clump, puff, dense (painted), penta (a photo).
 // Transparent texels carry a mid green so mip levels bleed green, not black.
 
 export const TILE = 256
@@ -79,7 +79,10 @@ function scatter(ctx, ox, oy, rng, count, size, region) {
   ctx.restore()
 }
 
-export function makeFoliageAtlas() {
+export async function makeFoliageAtlas() {
+  const penta = new Image()
+  penta.src = '/trees/oak_lab_leaves.png'
+  await penta.decode()
   const c = document.createElement('canvas')
   c.width = c.height = ATLAS
   const ctx = c.getContext('2d')
@@ -118,41 +121,9 @@ export function makeFoliageAtlas() {
       return [x, y, r() * 6.28, r()]
     })
   }
-  // penta: the cored card's blob, outlined like clump. Solid out to PENTA (backed where no leaf lies), so the opaque
-  // centre shows no sky; every leaf inside RIM, so the alpha-tested rim shears none.
-  {
-    const [ox, oy] = origin('penta'), h = T / 2
-    const px = ([x, y]) => [ox + h + x * h, oy + h - y * h]
-    const inside = (x, y) => {
-      let k = false
-      for (let i = 0, j = 9; i < 10; j = i++) {
-        const [xi, yi] = RIM[i], [xj, yj] = RIM[j]
-        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) k = !k
-      }
-      return k
-    }
-    ctx.beginPath()
-    for (const p of PENTA) ctx.lineTo(...px(p))
-    ctx.closePath()
-    ctx.fillStyle = GREENS[2]
-    ctx.fill()
-    // Outline samples of a leaf of length 1 along +x (leaf() below).
-    const OUTLINE = [[1, 0], [0.8, 0.2], [0.8, -0.2], [0.5, 0.36], [0.5, -0.36], [0.25, 0.3], [0.25, -0.3]]
-    const items = []
-    while (items.length < 400) {
-      const x = rng() * 2 - 1, y = rng() * 2 - 1
-      // Leaves near the middle point any way: all pointing outward, they leave the centre bare.
-      const ang = Math.hypot(x, y) < 0.4 ? rng() * 6.28 : Math.atan2(y, x) + (rng() - 0.5) * 1.6, L = (28 + rng() * 16) / h
-      const dx = Math.cos(ang), dy = Math.sin(ang)
-      // clump's gently five-lobed edge.
-      const lim = 0.99 * (0.91 + 0.09 * Math.sin(Math.atan2(y, x) * 5 + 1))
-      const ok = (px, py) => inside(px, py) && Math.hypot(px, py) < lim
-      if (!ok(x, y) || !OUTLINE.every(([t, w]) => ok(x + L * (t * dx - w * dy), y + L * (t * dy + w * dx)))) continue
-      items.push([x, y, ang, L, 1 - Math.hypot(x, y) * 0.6 + y * 0.4 + rng() * 0.15])
-    }
-    items.sort((p, q) => p[4] - q[4])
-    for (const [x, y, ang, L, d] of items) leaf(ctx, ...px([x, y]), -ang, L * h, GREENS[Math.min(GREENS.length - 1, Math.floor(d * GREENS.length))])
-  }
+  // penta: the cored card's blob, a keyed oak-leaf photo (tmp/oak-blob.mjs). Solid out to PENTA (a backing disc of
+  // radius 0.72), so the opaque centre shows no sky; every leaf inside a 0.93 circle, so the alpha-tested rim shears none.
+  ctx.drawImage(penta, ...origin('penta'))
 
   const img = ctx.getImageData(0, 0, ATLAS, ATLAS)
   for (let i = 0; i < img.data.length; i += 4) {
