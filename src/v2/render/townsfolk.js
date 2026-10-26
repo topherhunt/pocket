@@ -6,7 +6,7 @@ import { CHAPTER_S, TICK_HZ, TICK_S, chapterOf, hash32, keyHash, swing, tickAfte
 import { CardRung } from './card-rung.js'
 import { HEARTH, Hearth, hearthKit } from './hearth.js'
 import { lodFadeS, cloneBones, groundFeet, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
-import { makePuppet } from './baked-puppet.js'
+import { makePuppet, setBakedClock } from './baked-puppet.js'
 import { snap } from '../creature-net.js'
 import { ANCHOR_S, ANCHOR_STALE_S, CORRECT_S } from './snowmen.js'
 import { HUMAN_MESH, HUMAN_RUNGS, PEOPLE_MESHES, bakeHumanCard, bodyGender, bodyLook, dressPlain, humanRung, loadPeopleMesh, paintPuppet } from './humans.js'
@@ -1237,6 +1237,10 @@ const _mat = new THREE.Matrix4()
 const _hand = new THREE.Vector3()
 const _head = new THREE.Vector3()
 const _shoveOut = { x: 0, z: 0, r: 0 }
+const _vel = new THREE.Vector3()
+const _at = { x: 0, y: 0, z: 0, heading: 0 }
+/** A coast's pose `p` within a few mm (and a little more upright, the ground's bend along a stride) of the sim's (x, y, z, heading). */
+const onLine = (p, x, y, z, h) => Math.abs(p.x - x) < 0.005 && Math.abs(p.z - z) < 0.005 && Math.abs(p.y - y) < 0.02 && Math.abs(swing(p.heading, h)) < 0.002
 const _side = new THREE.Vector3()
 const _along = new THREE.Vector3()
 const _across = new THREE.Vector3()
@@ -1442,7 +1446,7 @@ export class Townsfolk {
 
   /** `graph` is its town's (townGraph), null for a traveller off the road. */
   _entity(c, graph = null) {
-    return Object.assign(c, { graph, pose: { x: 0, y: 0, z: 0, heading: 0, k: c.k, speed: 0, clip: 'idle', hop: 0 }, lod: HUMAN_RUNGS, puppet: null, card: -1, cardAt: -1, greet: null, lag: false, saddle: null, cool: 0, gcue: 0, shove: { x: 0, z: 0 } })
+    return Object.assign(c, { graph, pose: { x: 0, y: 0, z: 0, heading: 0, k: c.k, speed: 0, clip: 'idle', hop: 0 }, lod: HUMAN_RUNGS, puppet: null, card: -1, cardAt: -1, greet: null, lag: false, saddle: null, cool: 0, gcue: 0, shove: { x: 0, z: 0 }, glide: -1, coastTick: -1, coasted: -1, coast: { clip: '', cue: 0, from: 0, pace: 0 } })
   }
 
   _wake(i) {
@@ -1497,6 +1501,7 @@ export class Townsfolk {
     }
     this.now = seconds
     this.frame++
+    setBakedClock(seconds)
     const [wake, sleep] = TOWNSFOLK.live
     this.towns.forEach((town, i) => {
       const d = Math.hypot(town.x - head.x, town.z - head.z) - town.radius
@@ -1522,6 +1527,9 @@ export class Townsfolk {
           c.lod = humanRung(c.size, Math.hypot(c.x - head.x, c.y - head.y, c.z - head.z), c.lod)
           if (c.lod === HUMAN_RUNGS) continue
         }
+        // A coasting body (_glide) is posed and drawn only on a tick, which may bend its line; between, it only holds its rank.
+        if (c.puppet !== null && c.puppet.coasting && c.coastTick === life.tick && c.greet === null && !c.lag) { c.coasted = this.frame; drawn.push(c); continue }
+        c.glide = life.tick
         this._pose(c, life.alpha, feet, seconds, dt)
         c.dist = Math.hypot(c.pose.x - head.x, c.pose.y - head.y, c.pose.z - head.z)
         drawn.push(c)
@@ -2144,6 +2152,7 @@ export class Townsfolk {
   }
 
   _draw(c, dt) {
+    if (c.coasted === this.frame) { this.ranks[c.body]++; return }
     const pose = c.pose
     pose.k = c.k
     c.lod = humanRung(c.size, c.dist, c.lod)
@@ -2176,6 +2185,8 @@ export class Townsfolk {
     if (!puppet) return
     if (card) { if (this.rung.whole(c)) puppet.show(-1, 0) }
     else puppet.show(want, gone ? DOOR_FADE_S : had && want !== -1 ? 0 : lodFadeS())
+    if (this._glide(c, puppet)) return
+    if (puppet.coasting) puppet.land(this.now)
     puppet.mixer.timeScale = c.pace * pose.scale
     puppet.play(pose.clip, pose.cue, pose.from)
     groundFeet(puppet, pose, this.walk, PLANTED, (this.frame + c.id) % 6 === 0)
@@ -2183,6 +2194,34 @@ export class Townsfolk {
     puppet.group.matrix.copy(_mat)
     puppet.group.matrixWorldNeedsUpdate = true
     if (puppet.done) this._release(c)
+  }
+
+  /**
+   * A settled baked body walking its town's sim with nothing per frame about it
+   * (no greet, catch-up, shove, saddle or tool) coasts (BakedPuppet.coast) on
+   * the line through its sim's last two ticks, the frame's lerp run on: laid
+   * again only when a tick leaves that line or changes its clip, so a straight
+   * walk, a stand or a steady turn costs no write. Town folk only (`glide`).
+   */
+  _glide(c, puppet) {
+    const pose = c.pose, s = c.shove, was = c.coast
+    c.coastTick = -1
+    if (!puppet.baked || c.glide < 0 || c.card >= 0 || puppet.fade < 1 || c.greet !== null || c.lag || c.hop > 0 || c.phop > 0 || Math.abs(s.x) + Math.abs(s.z) >= 1e-4 || (c.job !== null && TOOL_OF[c.job.kind] !== undefined)) return false
+    const T = c.glide * TICK_S
+    if (puppet.coasting && was.clip === c.clip && was.cue === c.cue && was.from === c.from && was.pace === c.pace && onLine(puppet.coastAt(T, _at), c.px, c.py, c.pz, c.ph) && onLine(puppet.coastAt(T + TICK_S, _at), c.x, c.y, c.z, c.heading)) {
+      c.coastTick = c.glide
+      return true
+    }
+    puppet.land(this.now)
+    puppet.mixer.timeScale = c.pace
+    puppet.play(c.clip, c.cue, c.from)
+    puppet.group.matrix.copy(_mat)
+    puppet.group.matrixWorldNeedsUpdate = true
+    _vel.set((c.x - c.px) * TICK_HZ, (c.y - c.py) * TICK_HZ, (c.z - c.pz) * TICK_HZ)
+    puppet.coast(this.now, pose, _vel, swing(c.ph, c.heading) * TICK_HZ, c.k)
+    was.clip = c.clip; was.cue = c.cue; was.from = c.from; was.pace = c.pace
+    c.coastTick = c.glide
+    return true
   }
 
   /** Each smith and woodcutter drawn on its round with its hammer or axe in the right fist: the handle off the forearm a quarter turn below its line, swung in the body's forward plane as the strike swings the arm. */

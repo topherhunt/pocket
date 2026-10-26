@@ -61,7 +61,14 @@ varying vec3 vN;
 varying vec3 vTint;
 void main() {
   vec4 t = texture2D(map, vUv);
+#ifdef COUNT
+  // Overdraw meter: R counts every leaf fragment shaded, G those the alpha test keeps.
+  gl_FragColor = vec4(1.0 / 255.0, t.a < 0.5 ? 0.0 : 1.0 / 255.0, 0.0, 1.0);
+  return;
+#endif
+#ifndef SOLID
   if (t.a < 0.5) discard;
+#endif
   vec3 n = normalize(vN);
   float w = clamp(dot(n, uSunDir) * 0.5 + 0.5, 0.0, 1.0);
   vec3 lit = mix(uGndCol, uSkyCol, n.y * 0.5 + 0.5) + uSunCol * w * w;
@@ -70,13 +77,21 @@ void main() {
 }
 `
 
-export function makeFoliageMaterial(map, billboard) {
+/**
+ * `face` as foliage.js returns it. `mode`: 'cut' (alpha-tested leaves), 'solid' (no alpha test, for `opaque`
+ * foliage) or 'count' (the overdraw meter's additive variant).
+ */
+export function makeFoliageMaterial(map, face, mode = 'cut') {
+  const defines = { fixed: {}, camera: { BILLBOARD: 1 } }[face]
+  if (!defines) throw new Error(`unknown face ${face}`)
+  if (!['cut', 'solid', 'count'].includes(mode)) throw new Error(`unknown mode ${mode}`)
   return new THREE.ShaderMaterial({
     uniforms: { map: { value: map }, ...WIND, ...LIGHT },
-    defines: billboard ? { BILLBOARD: 1 } : {},
+    defines: { ...defines, ...(mode === 'solid' ? { SOLID: 1 } : mode === 'count' ? { COUNT: 1 } : {}) },
     vertexShader: VERT,
     fragmentShader: FRAG,
     side: THREE.DoubleSide,
+    ...(mode === 'count' ? { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false } : {}),
   })
 }
 

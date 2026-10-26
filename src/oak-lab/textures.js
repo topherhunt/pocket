@@ -1,12 +1,18 @@
 import * as THREE from 'three'
 import { mulberry32 } from '../sim/mathx.js'
 
-// The foliage atlas, painted on a canvas: 2x2 tiles of TILE px. Tiles: clump, puff, dense, sprig.
+// The foliage atlas, painted on a canvas: 2x2 tiles of TILE px. Tiles: clump, puff, dense, penta.
 // Transparent texels carry a mid green so mip levels bleed green, not black.
 
 export const TILE = 256
 export const ATLAS = TILE * 2
-export const TILES = { clump: [0, 1], puff: [1, 1], dense: [0, 0], sprig: [1, 0] }
+export const TILES = { clump: [0, 1], puff: [1, 1], dense: [0, 0], penta: [1, 0] }
+// The cored card's outline in tile-local coordinates (half-tile 1, y up): the opaque centre's pentagon corners at
+// radius 0.7 alternating with the alpha-tested rim's outer corners at 0.98.
+export const PENTA_RING = Array.from({ length: 10 }, (_, i) => {
+  const r = i % 2 ? 0.98 : 0.7, a = Math.PI / 2 + i * Math.PI / 5
+  return [r * Math.cos(a), r * Math.sin(a)]
+})
 const INSET = 1.5 / ATLAS
 
 /** UV rect [u0, v0, u1, v1] of a tile, inset so mips do not bleed across tiles. */
@@ -62,10 +68,16 @@ function scatter(ctx, ox, oy, rng, count, size, region) {
     if (r) items.push(r)
   }
   items.sort((a, b) => a[3] - b[3])
+  // Clipped to the tile: a leaf spilling into the neighbour shows there as a straight-edged shard.
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(ox, oy, TILE, TILE)
+  ctx.clip()
   for (const [x, y, ang, d] of items) {
     const g = Math.min(GREENS.length - 1, Math.floor(d * GREENS.length * (0.85 + rng() * 0.3)))
     leaf(ctx, ox + x, oy + y, ang + (rng() - 0.5) * 1.4, size * (0.8 + rng() * 0.5), GREENS[g])
   }
+  ctx.restore()
 }
 
 export function makeFoliageAtlas() {
@@ -77,12 +89,13 @@ export function makeFoliageAtlas() {
   // Canvas y is down; tile cy=1 is the top row in texture space, so it is drawn in the top half.
   const origin = (name) => { const [cx, cy] = TILES[name]; return [cx * T, (1 - cy) * T] }
 
+  // clump and puff keep their longest leaves inside 0.94 of the half-tile: past the tile edge they shear off straight.
   // clump: a round leafy bunch with a ragged edge, leaves radiating from a centre.
   {
     const [ox, oy] = origin('clump')
     scatter(ctx, ox, oy, rng, 260, 34, (r) => {
       const a = r() * Math.PI * 2, d = Math.pow(r(), 0.6)
-      const rad = T * 0.31 * (0.9 + 0.1 * Math.sin(a * 5 + 1))
+      const rad = T * 0.29 * (0.9 + 0.1 * Math.sin(a * 5 + 1))
       const x = T / 2 + Math.cos(a) * rad * d, y = T / 2 + Math.sin(a) * rad * d
       return [x, y, a + (r() - 0.5) * 3.5, 1 - d * 0.6 - (y - T / 2) / T * 0.8 + r() * 0.15]
     })
@@ -92,7 +105,7 @@ export function makeFoliageAtlas() {
     const [ox, oy] = origin('puff')
     scatter(ctx, ox, oy, rng, 420, 32, (r) => {
       const a = r() * Math.PI * 2, d = Math.pow(r(), 0.5)
-      const rad = T * 0.33 * (0.88 + 0.12 * Math.sin(a * 4 + 2) + 0.06 * Math.sin(a * 9))
+      const rad = T * 0.27 * (0.88 + 0.12 * Math.sin(a * 4 + 2) + 0.06 * Math.sin(a * 9))
       const x = T / 2 + Math.cos(a) * rad * d, y = T / 2 + Math.sin(a) * rad * d * 0.9
       return [x, y, a + (r() - 0.5) * 3.5, 0.1 + 0.6 * (1 - y / T) + 0.3 * r()]
     })
@@ -106,21 +119,37 @@ export function makeFoliageAtlas() {
       return [x, y, r() * 6.28, r()]
     })
   }
-  // sprig: a twig running up the tile with leaves along it.
+  // penta: the cored card's blob. Solid out to the ring's pentagon (dark where no leaf lies), every leaf inside the
+  // ring's star, so the opaque centre shows no sky and the alpha-tested rim shears no leaf.
   {
-    const [ox, oy] = origin('sprig')
-    ctx.strokeStyle = '#4a3622'
-    ctx.lineWidth = 5
+    const [ox, oy] = origin('penta'), h = T / 2
+    const px = ([x, y]) => [ox + h + x * h, oy + h - y * h]
+    const inside = (x, y) => {
+      let k = false
+      for (let i = 0, j = 9; i < 10; j = i++) {
+        const [xi, yi] = PENTA_RING[i], [xj, yj] = PENTA_RING[j]
+        if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) k = !k
+      }
+      return k
+    }
     ctx.beginPath()
-    ctx.moveTo(ox + T * 0.5, oy + T)
-    ctx.quadraticCurveTo(ox + T * 0.45, oy + T * 0.5, ox + T * 0.52, oy + T * 0.05)
-    ctx.stroke()
-    scatter(ctx, ox, oy, rng, 90, 40, (r) => {
-      const t = r()
-      const y = T * 0.96 - t * T * 0.9
-      const sg = r() < 0.5 ? -1 : 1
-      return [T * 0.5 + sg * T * 0.05, y, -Math.PI / 2 + sg * (0.9 - t * 0.4) + (r() - 0.5) * 0.5, 0.15 + t * 0.6 + r() * 0.25]
-    })
+    for (let i = 0; i < 10; i += 2) ctx.lineTo(...px(PENTA_RING[i]))
+    ctx.closePath()
+    ctx.fillStyle = GREENS[0]
+    ctx.fill()
+    // Outline samples of a leaf of length 1 along +x (leaf() below).
+    const OUTLINE = [[1, 0], [0.8, 0.2], [0.8, -0.2], [0.5, 0.36], [0.5, -0.36], [0.25, 0.3], [0.25, -0.3]]
+    const items = []
+    while (items.length < 400) {
+      const x = rng() * 2 - 1, y = rng() * 2 - 1
+      // Leaves near the middle point any way: all pointing outward, they leave the centre bare.
+      const ang = Math.hypot(x, y) < 0.4 ? rng() * 6.28 : Math.atan2(y, x) + (rng() - 0.5) * 1.6, L = (28 + rng() * 16) / h
+      const dx = Math.cos(ang), dy = Math.sin(ang)
+      if (!inside(x, y) || !OUTLINE.every(([t, w]) => inside(x + L * (t * dx - w * dy), y + L * (t * dy + w * dx)))) continue
+      items.push([x, y, ang, L, 1 - Math.hypot(x, y) * 0.6 + y * 0.4 + rng() * 0.15])
+    }
+    items.sort((p, q) => p[4] - q[4])
+    for (const [x, y, ang, L, d] of items) leaf(ctx, ...px([x, y]), -ang, L * h, GREENS[Math.min(GREENS.length - 1, Math.floor(d * GREENS.length))])
   }
 
   const img = ctx.getImageData(0, 0, ATLAS, ATLAS)

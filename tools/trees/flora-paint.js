@@ -18,11 +18,13 @@ export const LEAF = 1
  * texture is a 128 px layer of one array, and the per-vertex `texLayer` picks the layer. `sources` are
  * drawables (images, canvases), resized to the layer size. Double-sided, but the first `oneSided`
  * layers (bark) drop their back faces as single-sided would, and layers from `unlitFrom` on draw unlit.
+ * Layers from `shellFrom` on light by their authored normal from either side, as the engine's prop
+ * material lights every layer (src/material.js, "BOTH SIDES OF A CUTOUT").
  * `cards`: vertices with a nonzero `offset` attribute are vertical cards that yaw to face the camera,
  * `offset` being the corner's signed half width.
  */
 export const LAYER_PX = 128
-export function layerMaterial(sources, { oneSided = 1, cards = false, unlitFrom = sources.length } = {}) {
+export function layerMaterial(sources, { oneSided = 1, cards = false, unlitFrom = sources.length, shellFrom = sources.length } = {}) {
   const data = new Uint8Array(LAYER_PX * LAYER_PX * 4 * sources.length)
   const c = document.createElement('canvas')
   c.width = c.height = LAYER_PX
@@ -58,6 +60,7 @@ export function layerMaterial(sources, { oneSided = 1, cards = false, unlitFrom 
       .replace('#include <map_fragment>', `
         if (vTexLayer < ${oneSided}.0 - 0.5 && !gl_FrontFacing) discard;
         diffuseColor *= texture(uFlora, vec3(vFloraUv, floor(vTexLayer + 0.5)));`)
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nif (vTexLayer > ${shellFrom}.0 - 0.5) normal *= faceDirection;`)
       .replace('#include <opaque_fragment>', `if (vTexLayer > ${unlitFrom}.0 - 0.5) outgoingLight = diffuseColor.rgb;\n#include <opaque_fragment>`)
   }
   return mat

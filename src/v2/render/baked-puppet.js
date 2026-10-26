@@ -199,22 +199,45 @@ function rowsAt(clip, time, out) {
 // THE SHADER. Three's skinning chunks, fed from the texture instead of the
 // bone uniforms; the program is otherwise the settled material's, lighting
 // patch and all. USE_SKINNING is never defined, so skinIndex and skinWeight
-// are declared here.
+// are declared here. aVat is (start + n * 4096, negative to hold the end,
+// frame at t0, frames a second, t0) and aMove (creature-space m/s, rad/s)
+// since t0 against uClock: a coasting body (BakedPuppet.coast) plays and
+// walks with no CPU write; every other body writes a still frame and zeros.
 // ---------------------------------------------------------------------------
 const VAT_PARS = /* glsl */ `
 uniform highp sampler2D uVat;
+uniform float uClock;
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
-attribute vec3 aVat;
+attribute vec4 aVat;
+attribute vec4 aMove;
+int vatA;
+int vatB;
+float vatS;
+mat3 vatTurn;
+vec3 vatGo;
+void vatBegin() {
+  float p = abs( aVat.x ), n = floor( p / 4096.0 ), start = p - n * 4096.0, t = uClock - aVat.w;
+  float f = aVat.y + aVat.z * t;
+  f = aVat.x < 0.0 ? clamp( f, 0.0, n ) : mod( f, n );
+  float r = min( floor( f ), n );
+  vatA = int( start + r );
+  vatB = int( start + min( r + 1.0, n ) );
+  vatS = f - r;
+  float c = cos( aMove.w * t ), s = sin( aMove.w * t );
+  vatTurn = mat3( c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c );
+  vatGo = aMove.xyz * t;
+}
 mat4 vatBone( float i ) {
-  int x = int( i + 0.5 ) * 3, a = int( aVat.x ), b = int( aVat.y );
-  vec4 r0 = mix( texelFetch( uVat, ivec2( x, a ), 0 ), texelFetch( uVat, ivec2( x, b ), 0 ), aVat.z );
-  vec4 r1 = mix( texelFetch( uVat, ivec2( x + 1, a ), 0 ), texelFetch( uVat, ivec2( x + 1, b ), 0 ), aVat.z );
-  vec4 r2 = mix( texelFetch( uVat, ivec2( x + 2, a ), 0 ), texelFetch( uVat, ivec2( x + 2, b ), 0 ), aVat.z );
+  int x = int( i + 0.5 ) * 3;
+  vec4 r0 = mix( texelFetch( uVat, ivec2( x, vatA ), 0 ), texelFetch( uVat, ivec2( x, vatB ), 0 ), vatS );
+  vec4 r1 = mix( texelFetch( uVat, ivec2( x + 1, vatA ), 0 ), texelFetch( uVat, ivec2( x + 1, vatB ), 0 ), vatS );
+  vec4 r2 = mix( texelFetch( uVat, ivec2( x + 2, vatA ), 0 ), texelFetch( uVat, ivec2( x + 2, vatB ), 0 ), vatS );
   return transpose( mat4( r0, r1, r2, vec4( 0.0, 0.0, 0.0, 1.0 ) ) );
 }
 `
 const VAT_BASE = /* glsl */ `
+vatBegin();
 mat4 boneMatX = vatBone( skinIndex.x );
 mat4 boneMatY = vatBone( skinIndex.y );
 mat4 boneMatZ = vatBone( skinIndex.z );
@@ -222,12 +245,12 @@ mat4 boneMatW = vatBone( skinIndex.w );
 `
 const VAT_NORMAL = /* glsl */ `
 mat4 skinMatrix = skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW;
-objectNormal = vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz;
+objectNormal = vatTurn * vec4( skinMatrix * vec4( objectNormal, 0.0 ) ).xyz;
 `
 const VAT_SKIN = /* glsl */ `
 {
   vec4 v = vec4( transformed, 1.0 );
-  transformed = ( boneMatX * v * skinWeight.x + boneMatY * v * skinWeight.y + boneMatZ * v * skinWeight.z + boneMatW * v * skinWeight.w ).xyz;
+  transformed = vatTurn * ( boneMatX * v * skinWeight.x + boneMatY * v * skinWeight.y + boneMatZ * v * skinWeight.z + boneMatW * v * skinWeight.w ).xyz + vatGo;
 }
 `
 
@@ -238,8 +261,8 @@ const VAT_SKIN = /* glsl */ `
 // code), each region takes its instance colour at the painted brightness, and
 // the instance's layer index picks a column of overlay strokes (beard, freckles,
 // grime...) painted in the same UV space. Per instance: aVaryA/B/C pack the four
-// colours, instanceColor the tint with the layer index added to its red. 15 vertex attributes in all, one under
-// Quest's 16 -- another per-instance channel needs one of these repacked.
+// colours, instanceColor the tint with the layer index added to its red. 16 vertex attributes in all, Chromium's
+// WebGL cap -- another per-instance channel needs one of these repacked.
 // ---------------------------------------------------------------------------
 /** The tint's red stays under this, so a layer index rides above it in the same channel. */
 const VARY_LAYER_STEP = 8
@@ -294,6 +317,7 @@ const VARY_FRAGMENT = /* glsl */ `
  */
 function vatSplice(shader, uVat, fade, lit = true, vary = null) {
   shader.uniforms.uVat = uVat
+  shader.uniforms.uClock = uClock
   const swap = (src, chunk, by) => {
     if (!src.includes(chunk)) throw new Error(`BakedPuppet: the shader has no ${chunk}`)
     return src.replace(chunk, by)
@@ -386,6 +410,18 @@ export function newPaint() {
 const tintLooks = new Map() // vat -> look, the tier-tint row's
 const active = new Set()
 
+// The coasting clock: uClock is `clock` less an epoch moved up every REBASE_S, so float32 keeps millisecond steps; a move rewrites every coasting body's t0 once.
+const REBASE_S = 256
+let clock = 0, epoch = 0
+const uClock = { value: 0 }
+
+/** The clock coasting bodies (BakedPuppet.coast) are reckoned on, set once a frame before the scene draws. */
+export function setBakedClock(seconds) {
+  clock = seconds
+  if (seconds - epoch > REBASE_S || seconds < epoch) epoch = seconds
+  uClock.value = clock - epoch
+}
+
 function twin(plain, vat) {
   const m = new plain.constructor()
   m.copy(plain)
@@ -459,7 +495,7 @@ function makeBatch(tier, material, fade, vary, cap) {
   for (const name in tier.attributes) geometry.setAttribute(name, tier.attributes[name])
   // A wild strider's bare tier is its full one drawn short of the tack: dropped here, every wild one wears a saddle.
   geometry.setDrawRange(tier.drawRange.start, tier.drawRange.count)
-  const b = { geometry, material, fade, vary, cap: 0, n: 0, mesh: null, vat: null, fadeAttr: null, varyAttrs: null, dirty: 0 }
+  const b = { geometry, material, fade, vary, cap: 0, n: 0, mesh: null, vat: null, move: null, fadeAttr: null, varyAttrs: null, dirty: 0 }
   grow(b, cap)
   return b
 }
@@ -469,8 +505,10 @@ function grow(b, cap) {
   const dyn = (n, size) => new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage)
   b.cap = cap
   b.dirty = DIRTY_ALL
-  b.vat = dyn(cap, 3)
+  b.vat = dyn(cap, 4)
   b.geometry.setAttribute('aVat', b.vat)
+  b.move = dyn(cap, 4)
+  b.geometry.setAttribute('aMove', b.move)
   if (b.fade) {
     b.fadeAttr = dyn(cap, 2)
     b.geometry.setAttribute('aFade', b.fadeAttr)
@@ -495,21 +533,43 @@ function grow(b, cap) {
 }
 
 const _rows = [0, 0, 0]
-// Which of a batch's buffers a frame changed; an unchanged one is not re-uploaded (a standing townsman's matrix, colour and rows repeat).
-const D_MATRIX = 1, D_COLOR = 2, D_VAT = 4, D_FADE = 8, D_VARY = 16, DIRTY_ALL = 31
+// Which of a batch's buffers a frame changed; an unchanged one is not re-uploaded (a standing or coasting townsman's matrix, colour, clip and move repeat).
+const D_MATRIX = 1, D_COLOR = 2, D_VAT = 4, D_FADE = 8, D_VARY = 16, D_MOVE = 32, DIRTY_ALL = 63
 const _m16 = new Float32Array(16)
 const f32 = Math.fround
 const _col = new THREE.Color()
 const _vary = new Float32Array(12)
+const _vat = [0, 0, 0, 0]
+const STILL = [0, 0, 0, 0]
 const touched = new Set()
 
-function put(b, matrix, rows, color, cut, side, paint) {
+/** p's aVat (see THE SHADER), into `out`: a coasting body's clip from its t0 on, any other's frame now. Rows stay under MAX_ROWS = 4096, so start + n * 4096 is exact in a float. */
+function vatOf(p, out) {
+  const a = p.current, clip = a ? a._clip : p._rest
+  const perS = clip.duration > 0 ? clip.n / clip.duration : 0
+  out[0] = (clip.start + clip.n * 4096) * (p.coasting && !a.once ? 1 : -1)
+  out[1] = (a ? a.time : 0) * perS
+  out[2] = p.coasting ? p.mixer.timeScale * a.timeScale * perS : 0
+  out[3] = p.coasting ? p.t0 - epoch : 0
+  return out
+}
+
+/** `v`'s four floats into instance `i` of `attr`, flagging `flag` in b.dirty if any changed. */
+function put4(b, attr, i, v, flag) {
+  const a = attr.array, o = i * 4
+  if (a[o] === f32(v[0]) && a[o + 1] === f32(v[1]) && a[o + 2] === f32(v[2]) && a[o + 3] === f32(v[3])) return
+  a[o] = v[0]; a[o + 1] = v[1]; a[o + 2] = v[2]; a[o + 3] = v[3]
+  b.dirty |= flag
+}
+
+function put(b, matrix, vat, move, color, cut, side, paint) {
   if (b.n === b.cap) {
-    const keep = { m: b.mesh.instanceMatrix.array.slice(0, b.n * 16), c: b.mesh.instanceColor.array.slice(0, b.n * 3), v: b.vat.array.slice(0, b.n * 3), f: b.fadeAttr?.array.slice(0, b.n * 2), y: b.varyAttrs?.map((a) => a.array.slice(0, b.n * 4)) }
+    const keep = { m: b.mesh.instanceMatrix.array.slice(0, b.n * 16), c: b.mesh.instanceColor.array.slice(0, b.n * 3), v: b.vat.array.slice(0, b.n * 4), mv: b.move.array.slice(0, b.n * 4), f: b.fadeAttr?.array.slice(0, b.n * 2), y: b.varyAttrs?.map((a) => a.array.slice(0, b.n * 4)) }
     grow(b, b.cap * 2)
     b.mesh.instanceMatrix.array.set(keep.m)
     b.mesh.instanceColor.array.set(keep.c)
     b.vat.array.set(keep.v)
+    b.move.array.set(keep.mv)
     if (b.fade) b.fadeAttr.array.set(keep.f)
     if (b.vary) keep.y.forEach((k, j) => b.varyAttrs[j].array.set(k))
   }
@@ -522,11 +582,8 @@ function put(b, matrix, rows, color, cut, side, paint) {
     ca[i * 3] = color.r; ca[i * 3 + 1] = color.g; ca[i * 3 + 2] = color.b
     b.dirty |= D_COLOR
   }
-  const va = b.vat.array
-  if (va[i * 3] !== f32(rows[0]) || va[i * 3 + 1] !== f32(rows[1]) || va[i * 3 + 2] !== f32(rows[2])) {
-    va[i * 3] = rows[0]; va[i * 3 + 1] = rows[1]; va[i * 3 + 2] = rows[2]
-    b.dirty |= D_VAT
-  }
+  put4(b, b.vat, i, vat, D_VAT)
+  put4(b, b.move, i, move, D_MOVE)
   if (b.fade) {
     const fa = b.fadeAttr.array
     if (fa[i * 2] !== f32(cut) || fa[i * 2 + 1] !== f32(side)) {
@@ -571,6 +628,7 @@ export function cullBakedTo(camera) { view = camera }
 
 function inView(p) {
   _sphere.copy(p.vat.sphere).applyMatrix4(p.group.matrixWorld)
+  if (p.coasting) _sphere.center.addScaledVector(p.vel, clock - p.t0)
   _sphere.radius += CULL_PAD + CULL_TURN * _sphere.center.distanceTo(_eye)
   return _frustum.intersectsSphere(_sphere)
 }
@@ -596,19 +654,19 @@ export function flushBaked() {
     if (!drawn(p.group)) continue
     p.group.updateWorldMatrix(true, false)
     if (view && !inView(p)) continue
-    const clip = p.current ? p.current._clip : p._rest
-    rowsAt(clip, p.current ? p.current.time : 0, _rows)
+    vatOf(p, _vat)
+    const move = p.coasting ? p.move : STILL
     const settled = p.fade >= 1
     if (tint) {
       if (p.to < 0) continue
-      put(batchFor(tintLookFor(p.vat), p.meshes[p.to].geometry), p.group.matrixWorld, _rows, TIER_TINTS[p.to].color, 1, 1, null)
+      put(batchFor(tintLookFor(p.vat), p.meshes[p.to].geometry), p.group.matrixWorld, _vat, move, TIER_TINTS[p.to].color, 1, 1, null)
       continue
     }
     const look = lookFor(p.mats.plain, p.vat)
     _col.copy(p.mats.plain.color).multiply(p.tint)
     if (look.vary) _col.r += p.paint.layer * VARY_LAYER_STEP
-    if (p.to >= 0) put(batchFor(look, p.meshes[p.to].geometry), p.group.matrixWorld, _rows, _col, settled ? 1 : p.fade, 1, p.paint)
-    if (!settled && p.from >= 0) put(batchFor(look, p.meshes[p.from].geometry), p.group.matrixWorld, _rows, _col, p.fade, -1, p.paint)
+    if (p.to >= 0) put(batchFor(look, p.meshes[p.to].geometry), p.group.matrixWorld, _vat, move, _col, settled ? 1 : p.fade, 1, p.paint)
+    if (!settled && p.from >= 0) put(batchFor(look, p.meshes[p.from].geometry), p.group.matrixWorld, _vat, move, _col, p.fade, -1, p.paint)
   }
   for (const b of live) if (!touched.has(b)) { b.mesh.count = 0; b.mesh.visible = false }
   for (const b of touched) {
@@ -617,6 +675,7 @@ export function flushBaked() {
     if (b.dirty & D_MATRIX) b.mesh.instanceMatrix.needsUpdate = true
     if (b.dirty & D_COLOR) b.mesh.instanceColor.needsUpdate = true
     if (b.dirty & D_VAT) b.vat.needsUpdate = true
+    if (b.dirty & D_MOVE) b.move.needsUpdate = true
     if (b.fade && b.dirty & D_FADE) b.fadeAttr.needsUpdate = true
     if (b.vary && b.dirty & D_VARY) for (const a of b.varyAttrs) a.needsUpdate = true
     b.dirty = 0
@@ -701,9 +760,54 @@ export class BakedPuppet {
     this.to = -1
     this.fade = 1
     this.fadeS = 0
+    this.coasting = false
+    this.t0 = 0
+    this.origin = { x: 0, y: 0, z: 0, heading: 0 }
+    this.vel = new THREE.Vector3()
+    this.turn = 0
+    this.move = [0, 0, 0, 0]
   }
 
   get tier() { return this.to }
+
+  /**
+   * From `t0` on the GPU plays the current clip and moves the body at world
+   * velocity `vel` and turn rate `turn` (rad/s) from `origin` ({ x, y, z, heading },
+   * where group.matrix, scale `k`, must stand it at t0) with no further write;
+   * the bones (BakedBone) and `current.time` hold t0's until land(). Settled
+   * bodies only: a dissolve is stepped.
+   */
+  coast(t0, origin, vel, turn, k) {
+    if (!this.current || this.fade < 1) throw new Error('BakedPuppet.coast: nothing playing, or mid-dissolve')
+    this.coasting = true
+    this.t0 = t0
+    Object.assign(this.origin, origin)
+    this.vel.copy(vel)
+    this.turn = turn
+    // The shader moves the creature-space vertex, under group.matrix: vel turned by -heading, over the scale.
+    const c = Math.cos(origin.heading), s = Math.sin(origin.heading)
+    this.move[0] = (c * vel.x - s * vel.z) / k
+    this.move[1] = vel.y / k
+    this.move[2] = (s * vel.x + c * vel.z) / k
+    this.move[3] = turn
+  }
+
+  /** Where the coast puts the body at `t`, into `out` { x, y, z, heading }. */
+  coastAt(t, out) {
+    const o = this.origin, d = t - this.t0
+    out.x = o.x + this.vel.x * d
+    out.y = o.y + this.vel.y * d
+    out.z = o.z + this.vel.z * d
+    out.heading = o.heading + this.turn * d
+    return out
+  }
+
+  /** Off the coast at `t`: the clip's clock brought on to t, stepped by step() from here. group.matrix is the caller's to bring on. */
+  land(t) {
+    if (!this.coasting) return
+    this.coasting = false
+    this._advance(t - this.t0)
+  }
 
   get done() { return this.to === -1 && this.fade >= 1 }
 
@@ -712,6 +816,7 @@ export class BakedPuppet {
     const next = this.actions.get(name)
     if (!next) throw new Error(`BakedPuppet: no clip named ${name}`)
     if (this.current === next && this.cue === cue) return
+    if (this.coasting) throw new Error('BakedPuppet.play: coasting -- land() first')
     this.cue = cue
     next.time = at >= 0 ? at % next._clip.duration : 0
     this.current = next
@@ -746,17 +851,22 @@ export class BakedPuppet {
 
   /** The clip's clock and the dissolve. A loop wraps either way; a one-shot holds its end, as clampWhenFinished does. */
   step(dt) {
-    const a = this.current
-    if (a) {
-      const d = a._clip.duration
-      const t = a.time + dt * this.mixer.timeScale * a.timeScale
-      a.time = a.once ? Math.min(Math.max(t, 0), d) : d > 0 ? ((t % d) + d) % d : 0
-    }
+    if (this.coasting) throw new Error('BakedPuppet.step: coasting -- land() first')
+    this._advance(dt)
     if (this.fade < 1) this.fade = Math.min(1, this.fade + dt / this.fadeS)
     if (this.done) active.delete(this)
   }
 
+  _advance(dt) {
+    const a = this.current
+    if (!a) return
+    const d = a._clip.duration
+    const t = a.time + dt * this.mixer.timeScale * a.timeScale
+    a.time = a.once ? Math.min(Math.max(t, 0), d) : d > 0 ? ((t % d) + d) % d : 0
+  }
+
   release() {
+    this.coasting = false
     this.current = null
     this.cue = -1
     this.from = -1

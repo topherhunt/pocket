@@ -5,7 +5,7 @@
 // What can go wrong without throwing: a texture laid out one way and read another (a body drawn as a crumpled star); a sample that wraps into the next clip; a bone a layer reads that is not where the drawn body has it (a saddle or a grip off the animal); a fade or tint drawn through the wrong batch; a puppet that never leaves the active set.
 
 import * as THREE from 'three'
-import { BakedPuppet, bakedBatches, bakedRoot, cullBakedTo, flushBaked, makePuppet, puppetMode, rollTint, setPuppetMode, solverStub, tintFor, tintRange } from '../src/v2/render/baked-puppet.js'
+import { BakedPuppet, bakedBatches, bakedRoot, cullBakedTo, flushBaked, makePuppet, puppetMode, rollTint, setBakedClock, setPuppetMode, solverStub, tintFor, tintRange } from '../src/v2/render/baked-puppet.js'
 import { Puppet, makePuppetMaterials, makeSettledMaterial, poseSphere } from '../src/v2/render/puppet.js'
 import { TIER_TINTS, setTierTint } from '../src/v2/render/critters.js'
 import { mulberry32 } from '../src/sim/mathx.js'
@@ -121,10 +121,14 @@ console.log('the bones')
   bp.skeleton.dispose(); bp.release(); sk.release()
 }
 
-/** One vertex as the vertex shader skins it: the instance's (row, row, blend) read out of the texture. */
-function shaderSkin(p, b, inst, geometry, i) {
+/** One vertex as the vertex shader skins and moves it at `uClock` (the clock less its epoch): the instance's aVat and aMove read as VAT_PARS reads them. */
+function shaderSkin(p, b, inst, geometry, i, uClock = 0) {
   const data = p.vat.texture.image.data, w = p.vat.texture.image.width
-  const r0 = b.mesh.geometry.getAttribute('aVat').getX(inst), r1 = b.mesh.geometry.getAttribute('aVat').getY(inst), s = b.mesh.geometry.getAttribute('aVat').getZ(inst)
+  const va = b.mesh.geometry.getAttribute('aVat'), mv = b.mesh.geometry.getAttribute('aMove')
+  const packed = va.getX(inst), n = Math.floor(Math.abs(packed) / 4096), start = Math.abs(packed) - n * 4096, t = uClock - va.getW(inst)
+  let f = va.getY(inst) + va.getZ(inst) * t
+  f = packed < 0 ? Math.min(Math.max(f, 0), n) : f - n * Math.floor(f / n)
+  const r = Math.min(Math.floor(f), n), r0 = start + r, r1 = start + Math.min(r + 1, n), s = f - r
   const v = new THREE.Vector3().fromBufferAttribute(geometry.getAttribute('position'), i)
   const out = new THREE.Vector3()
   const idx = geometry.getAttribute('skinIndex'), wt = geometry.getAttribute('skinWeight')
@@ -138,7 +142,7 @@ function shaderSkin(p, b, inst, geometry, i) {
     out.y += weight * (m[1][0] * v.x + m[1][1] * v.y + m[1][2] * v.z + m[1][3])
     out.z += weight * (m[2][0] * v.x + m[2][1] * v.y + m[2][2] * v.z + m[2][3])
   }
-  return out
+  return out.applyAxisAngle(new THREE.Vector3(0, 1, 0), mv.getW(inst) * t).add(new THREE.Vector3(mv.getX(inst), mv.getY(inst), mv.getZ(inst)).multiplyScalar(t))
 }
 
 console.log('the batches')
@@ -239,6 +243,65 @@ console.log('the batches')
   plain.dispose()
   flushBaked()
   check(bakedRoot.children.length < before && bakedBatches().length === 0, 'disposing the plain drops its look, its batches and its puppets', `${before} -> ${bakedRoot.children.length}`)
+}
+
+console.log('the coast')
+{
+  const cmats = () => makePuppetMaterials('check-coast', makeSettledMaterial('check-coast'))
+  const a = new BakedPuppet(asset, cmats()), b = new BakedPuppet(asset, cmats())
+  const k = 1.3, origin = { x: 3, y: 0.1, z: -2, heading: 0.7 }, vel = new THREE.Vector3(0.8, 0.05, -0.4), turn = 0.6
+  const place = (p, at) => { p.group.matrix.compose(new THREE.Vector3(at.x, at.y, at.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), at.heading), new THREE.Vector3(k, k, k)); p.group.matrixWorldNeedsUpdate = true }
+  for (const p of [a, b]) { scene.add(p.group); p.show(0, 0); p.play('wave'); p.step(0.2) }
+  setBakedClock(100)
+  place(a, origin)
+  a.coast(100, origin, vel, turn, k)
+  flushBaked()
+  // Each in a batch of its own (two plains), so a's batch's buffer versions are its own uploads.
+  const mine = () => bakedBatches().find((x) => x.mesh.instanceMatrix.array[12] === Math.fround(origin.x))
+  const other = () => bakedBatches().find((x) => x !== mine())
+  const at0 = mine().mesh.geometry, versions = () => ['aVat', 'aMove'].map((n) => at0.getAttribute(n).version).concat(mine().mesh.instanceMatrix.version)
+  const v0 = versions()
+  const geo = asset.tiers[0], count = geo.getAttribute('position').count
+  /** The worst gap between the coasting body and `b`, stepped and placed by hand to the same clock. */
+  const gap = (seconds, stepS) => {
+    setBakedClock(seconds)
+    b.step(stepS)
+    place(b, a.coastAt(seconds, {}))
+    flushBaked()
+    const x = mine(), y = other()
+    // uClock is the clock less its epoch, and a's aVat.w its t0 less the same.
+    const u = seconds - a.t0 + x.mesh.geometry.getAttribute('aVat').getW(0)
+    let worst = 0
+    for (let i = 0; i < count; i++) {
+      const pa = shaderSkin(a, x, 0, geo, i, u).applyMatrix4(new THREE.Matrix4().fromArray(x.mesh.instanceMatrix.array, 0))
+      const pb = shaderSkin(b, y, 0, geo, i, u).applyMatrix4(new THREE.Matrix4().fromArray(y.mesh.instanceMatrix.array, 0))
+      worst = Math.max(worst, pa.distanceTo(pb))
+    }
+    return worst
+  }
+  const w1 = gap(101.37, 1.37)
+  check(w1 < 5e-3, 'a coasting body plays round its loop and walks and turns on the GPU to where a stepped one stands', `worst ${w1.toExponential(1)} m`)
+  const v1 = versions()
+  check(v1.every((v, i) => v === v0[i]), 'and nothing of it is uploaded while it coasts', `${v0} -> ${v1}`)
+  const w2 = gap(400, 400 - 101.37)
+  check(w2 < 5e-3 && at0.getAttribute('aVat').getW(0) === 100 - 400, 'past the clock\'s rebase its t0 is rewritten and it still stands there', `worst ${w2.toExponential(1)} m`)
+  check(throws(() => a.step(0.1)) && throws(() => a.play('drop', 9)), 'a coasting body is not stepped or re-cued until it lands')
+  a.land(400)
+  check(!a.coasting && Math.abs(a.current.time - b.current.time) < 1e-6, 'landing brings its clip on to the clock', `${a.current.time.toFixed(4)} vs ${b.current.time.toFixed(4)}`)
+
+  const c = new BakedPuppet(asset, cmats())
+  scene.add(c.group); c.show(0, 0); c.play('wave')
+  place(c, { x: 0, y: 0, z: 0, heading: 0 })
+  c.coast(400, { x: 0, y: 0, z: 0, heading: 0 }, new THREE.Vector3(10, 0, 0), 0, k)
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100)
+  cam.position.set(50, 1, 5); cam.lookAt(50, 1, 0); cam.updateMatrixWorld(); cam.updateProjectionMatrix()
+  cullBakedTo(cam)
+  setBakedClock(405)
+  flushBaked()
+  const seen = bakedBatches().some((x) => Array.from({ length: x.n }, (_, i) => x.mesh.instanceMatrix.array[i * 16 + 12]).includes(0))
+  check(seen, 'a coasting body is culled where it has walked to, not where it set off')
+  cullBakedTo(null)
+  for (const p of [a, b, c]) { p.release(); scene.remove(p.group) }
 }
 
 console.log('the colours')

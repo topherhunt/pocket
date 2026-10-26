@@ -66,8 +66,11 @@ function setTod(name) {
 const atlas = makeFoliageAtlas()
 const barkTex = loadTexture('/trees/bark_oak.png')
 const woodMat = makeWoodMaterial(barkTex)
-const foliageMats = { false: makeFoliageMaterial(atlas, false), true: makeFoliageMaterial(atlas, true) }
-const allMats = [woodMat, foliageMats.false, foliageMats.true]
+const FACES = ['fixed', 'camera']
+const foliageMats = Object.fromEntries(FACES.map((f) => [f, makeFoliageMaterial(atlas, f)]))
+const countMats = Object.fromEntries(FACES.map((f) => [f, makeFoliageMaterial(atlas, f, 'count')]))
+const opaqueMat = makeFoliageMaterial(atlas, 'fixed', 'solid')
+const allMats = [woodMat, opaqueMat, ...Object.values(foliageMats)]
 const BARK_BYTES = texBytes(128, 128), ATLAS_BYTES = texBytes(ATLAS, ATLAS)
 const astc = (w, h) => Math.round(w * h * 16 / 36 * 4 / 3)
 
@@ -98,26 +101,73 @@ const xOf = (i) => (i - (SEEDS.length - 1) / 2) * SPACING
   })
 }
 
+// --- Overdraw meter ---------------------------------------------------------
+// Renders one tree alone from 4 azimuths at 25 m into FILL x FILL px: opaque layers write depth, then every leaf
+// fragment that survives the depth test against them adds 1 to R, and 1 to G if the alpha test would keep it.
+// Leaves write no depth here, so leaf-on-leaf layers all count: an alpha-tested draw can't hide its own later
+// fragments early, so on the headset they all get shaded too. Opaque foliage hides leaves per pixel here, but the
+// headset rejects them early only by coarse LRZ blocks, so `loose` repeats the count with only the wood hiding
+// leaves: the headset sits between `shaded` and `loose`.
+
+const FILL = 256
+const fillTarget = new THREE.WebGLRenderTarget(FILL, FILL)
+const fillCam = new THREE.PerspectiveCamera(45, 1, 0.5, 200)
+const fillPx = new Uint8Array(FILL * FILL * 4)
+const depthMat = new THREE.MeshBasicMaterial({ color: 0x0000ff })
+function measureFill(woodGeo, opaqueGeo, leafGeo, face) {
+  const sc = new THREE.Scene()
+  const opaque = opaqueGeo && new THREE.Mesh(opaqueGeo, depthMat)
+  sc.add(new THREE.Mesh(woodGeo, depthMat), new THREE.Mesh(leafGeo, countMats[face]))
+  if (opaque) sc.add(opaque)
+  for (const m of sc.children) m.frustumCulled = false
+  let shaded = 0, kept = 0, tree = 0, loose = 0
+  for (let k = 0; k < 8; k++) {
+    if (opaque) opaque.visible = k < 4
+    else if (k === 4) break
+    const a = k * Math.PI / 2 + 0.4
+    fillCam.position.set(Math.sin(a) * 25, 5, Math.cos(a) * 25)
+    fillCam.lookAt(0, 5, 0)
+    renderer.setRenderTarget(fillTarget)
+    renderer.setClearColor(0x000000, 0)
+    renderer.clear()
+    renderer.render(sc, fillCam)
+    renderer.readRenderTargetPixels(fillTarget, 0, 0, FILL, FILL, fillPx)
+    for (let i = 0; i < fillPx.length; i += 4) {
+      if (k >= 4) { loose += fillPx[i]; continue }
+      shaded += fillPx[i]; kept += fillPx[i + 1]
+      if (fillPx[i + 1] || fillPx[i + 2]) tree++
+    }
+  }
+  renderer.setRenderTarget(null)
+  return { shaded: shaded / 4, kept: kept / 4, tree: tree / 4, loose: opaque ? loose / 4 : shaded / 4 }
+}
+
 // Strategy rows.
 STRATEGIES.forEach((st, ri) => {
   const row = { id: st.id, label: st.label, z: (ri + 1) * ROW_GAP, note: st.note, variants: [] }
   SEEDS.forEach((seed, i) => {
     const skel = buildOakSkeleton({ seed, height: HEIGHT })
     const wood = new THREE.Mesh(buildOakWood(skel), woodMat)
-    const { geometry, billboard } = st.build(skel, seed)
-    const leaves = new THREE.Mesh(geometry, foliageMats[billboard])
+    const { geometry, face, opaque } = st.build(skel, seed)
+    const leaves = new THREE.Mesh(geometry, foliageMats[face])
+    // Opaque layers draw before the alpha-tested leaves so their depth hides the cards behind them.
+    leaves.renderOrder = 1
     wood.frustumCulled = leaves.frustumCulled = false
     const g = new THREE.Group()
     g.add(wood, leaves)
+    const opaqueMesh = opaque && new THREE.Mesh(opaque, opaqueMat)
+    if (opaqueMesh) g.add(opaqueMesh)
+    const opaqueTris = opaque ? opaque.index.count / 3 : 0
     placeTree(g, xOf(i), row.z, skel.crown.radii.x)
     row.variants.push({
       name: `seed ${seed}`,
-      tris: wood.geometry.index.count / 3 + geometry.index.count / 3,
+      tris: wood.geometry.index.count / 3 + opaqueTris + geometry.index.count / 3,
       woodTris: wood.geometry.index.count / 3,
-      leafTris: geometry.index.count / 3,
-      draws: 2, gameDraws: 1,
+      leafTris: opaqueTris + geometry.index.count / 3,
+      draws: opaqueMesh ? 3 : 2, gameDraws: opaqueMesh ? 2 : 1,
       tex: BARK_BYTES + ATLAS_BYTES, texAstc: astc(128, 128) + astc(ATLAS, ATLAS),
-      meshes: [wood, leaves],
+      meshes: opaqueMesh ? [wood, opaqueMesh, leaves] : [wood, leaves],
+      fill: measureFill(wood.geometry, opaque, geometry, face),
     })
   })
   rows.push(row)
@@ -128,13 +178,19 @@ STRATEGIES.forEach((st, ri) => {
 const hud = document.getElementById('hud')
 const kb = (b) => (b / 1024).toFixed(0)
 const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length
+const fillLine = (r) => {
+  if (!r.variants[0].fill) return ''
+  const f = (k) => mean(r.variants.map((v) => v.fill[k]))
+  const loose = f('loose') > f('shaded') ? ` (up to ${(f('loose') / 1000).toFixed(1)}k)` : ''
+  return `<div class="qa-fill">alpha-tested frags <b>${(f('shaded') / 1000).toFixed(1)}k</b>${loose}, ${(f('shaded') / f('tree')).toFixed(2)} per tree px, ${Math.round(100 * (1 - f('kept') / f('shaded')))}% discarded</div>`
+}
 hud.innerHTML = rows.map((r) => {
   const t = r.variants.map((v) => v.tris)
   const woodLeaf = r.variants[0].woodTris !== undefined
     ? `<div class="dim">wood ${Math.round(mean(r.variants.map((v) => v.woodTris)))} + foliage ${Math.round(mean(r.variants.map((v) => v.leafTris)))} (mean)</div>` : ''
   return `<section class="qa-row" data-row="${r.id}"><h3>${r.id === 'ref' ? '' : r.id + ' '}${r.label}</h3>
     <div>tris <b>${Math.round(mean(t))}</b> mean (${t.map(Math.round).join(', ')})</div>${woodLeaf}
-    <div>draws ${r.variants[0].draws} here, ${r.variants[0].gameDraws} with a layered material</div>
+    <div>draws ${r.variants[0].draws} here, ${r.variants[0].gameDraws} with a layered material</div>${fillLine(r)}
     <div>tex ${kb(r.variants[0].tex)} KB RGBA8, ~${kb(r.variants[0].texAstc)} KB ASTC 6x6</div>
     <div class="dim">${r.note}</div></section>`
 }).join('')
@@ -210,4 +266,4 @@ renderer.setAnimationLoop(() => {
   window.__shot = true
 })
 
-window.oakLab = { setView, focusTree, setTod, rows, camera, controls }
+window.oakLab = { setView, focusTree, setTod, rows, camera, controls, measureFill }

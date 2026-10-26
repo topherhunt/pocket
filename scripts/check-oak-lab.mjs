@@ -33,9 +33,10 @@ for (const seed of seeds) {
   check(spread(0, 0.5) > 1.0,`seed ${seed}: ground radius ${spread(0, 0.5).toFixed(2)} m shows no root flare over a 0.5 m trunk`)
 
   for (const st of STRATEGIES) {
-    const { geometry } = st.build(skel, seed)
-    check(finite(geometry), `seed ${seed} strategy ${st.id}: non-finite attributes`)
-    check(triCount(geometry) > 50 && triCount(geometry) + triCount(wood) < 1500, `seed ${seed} strategy ${st.id}: ${triCount(geometry) + triCount(wood)} total tris out of range`)
+    const { geometry, opaque } = st.build(skel, seed)
+    check(finite(geometry) && (!opaque || finite(opaque)), `seed ${seed} strategy ${st.id}: non-finite attributes`)
+    const total = triCount(geometry) + triCount(wood) + (opaque ? triCount(opaque) : 0)
+    check(triCount(geometry) > 50 && total < 1500, `seed ${seed} strategy ${st.id}: ${total} total tris out of range`)
   }
 }
 check(woodHashes.size === seeds.length, 'different seeds produced identical trees')
