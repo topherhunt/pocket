@@ -1,6 +1,7 @@
-// Placeholder scatter for the landform lab: a walkable conifer forest on the floor (glades left round the nodes) and on wall tops, bushes packed into thickets so they read as walls. Real flora comes from the flora pipeline. Three-free.
+// Placeholder scatter for the landform lab: a walkable forest at the biome's density on the floor (glades left round the nodes) and on wall tops, bushes packed into thickets so they read as walls. Real flora comes from the flora pipeline. Three-free.
 import { KIND } from './sculpt.js'
 import { hash32 } from '../sim/score.js'
+import { styleOf } from './style.js'
 
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
 
@@ -19,7 +20,7 @@ function topAt(field, grid, x, z) {
 export function scatter(field, grid) {
   const { n, D, F, trail, kind, lab } = field
   const trees = [], bushes = []
-  const s = lab.seed
+  const s = lab.seed, odds = styleOf(lab.biome).trees
   const G = 5.5
   for (let gz = 0; gz < n / G; gz++) {
     for (let gx = 0; gx < n / G; gx++) {
@@ -27,7 +28,7 @@ export function scatter(field, grid) {
       const k = Math.round(z) * n + Math.round(x)
       const floor = D[k] < -1.5 && trail[k] > 2.5 && kind[k] === KIND.FLOOR && !lab.nodes.some((d) => Math.hypot(x - d.at[0], z - d.at[1]) < 9)
       const top = kind[k] === KIND.WALL && D[k] > 3
-      if (!(floor ? u01(s, gx, gz, 3) < 0.6 : top && u01(s, gx, gz, 3) < 0.55)) continue
+      if (!(floor ? u01(s, gx, gz, 3) < odds.floor : top && u01(s, gx, gz, 3) < odds.top)) continue
       const y = topAt(field, grid, x, z)
       if (floor && Math.abs(y - F[k]) > 0.5) continue // under an overhang
       trees.push(x, y, z, 0.8 + 0.5 * u01(s, gx, gz, 4))

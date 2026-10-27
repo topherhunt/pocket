@@ -2,6 +2,7 @@
 // Every node owns an area, its cell in a domain-warped Voronoi, and that area is floor. Obstacles live only along the boundaries between areas: a bare cliff where the two floors differ by CLIFF or more, otherwise a thicket (level) or a rock ridge (not). An edge opens a gap in its boundary, or is a ladder or rope on its cliff, or a deck over a ravine.
 import { Noise } from '../sim/noise.js'
 import { hash32 } from '../sim/score.js'
+import { styleOf } from './style.js'
 
 export const KIND = { FLOOR: 0, WALL: 1, DROP: 2, RAVINE: 3, THICKET: 4, SLOPE: 5 }
 // §9 Musts 6: what the body can do (`body`, `safe`) and the bands the generator keeps to (`step`, `ledge`, `death`).
@@ -73,14 +74,13 @@ function polyDist(pts, x, z) {
   return best
 }
 
-export function sculpt(lab) {
-  const n = lab.size + 1, N = n * n, seed = lab.seed
-  const noise = new Noise(hash32(seed, 0x5c1))
+/** Each node's area, its cell in a warped Voronoi. own: the area a pixel is in; run: the area across its nearest boundary, S the distance to it; run3 and S3 the next, which matter where three areas meet. */
+export function areas(lab) {
+  const n = lab.size + 1, N = n * n
+  const noise = new Noise(hash32(lab.seed, 0x5c1))
   const nodes = lab.nodes, R = nodes.length
-  const byId = new Map(nodes.map((d) => [d.id, d])), rid = new Map(nodes.map((d, r) => [d.id, r]))
   if (R > 255) throw new Error('over 255 nodes')
-
-  // Areas: Voronoi cells in warped space. The warp's octaves (80, 28, 9 m) give every boundary its meander; their summed slope stays under 1, so no cell folds into pieces.
+  // The: Voronoi cells in warped space. The warp's octaves (80, 28, 9 m) give every boundary its meander; their summed slope stays under 1, so no cell folds into pieces.
   const W = [0, 0]
   const warp = (x, z) => {
     W[0] = x + 12 * noise.simplex2(x / 80, z / 80 + 11) + 4 * noise.simplex2(x / 28 + 5, z / 28) + 1.2 * noise.simplex2(x / 9, z / 9 - 3)
@@ -89,7 +89,6 @@ export function sculpt(lab) {
   }
   const sx = new Float32Array(R), sz = new Float32Array(R)
   nodes.forEach((d, r) => { warp(d.at[0], d.at[1]); sx[r] = W[0]; sz[r] = W[1] })
-  // own: the area a pixel is in; run: the area across its nearest boundary, S the distance to it; run3 and S3 the next, which matter where three areas meet.
   const own = new Uint8Array(N), run = new Uint8Array(N), run3 = new Uint8Array(N), S = new Float32Array(N), S3 = new Float32Array(N)
   for (let k = 0; k < N; k++) {
     warp(k % n, (k / n) | 0)
@@ -100,6 +99,15 @@ export function sculpt(lab) {
     }
     own[k] = r1; run[k] = r2; run3[k] = r3; S[k] = (d2 - d1) / 2; S3[k] = (d3 - d1) / 2
   }
+  return { warp, W, sx, sz, own, run, run3, S, S3 }
+}
+
+export function sculpt(lab) {
+  const n = lab.size + 1, N = n * n, seed = lab.seed, st = styleOf(lab.biome)
+  const noise = new Noise(hash32(seed, 0x5c1))
+  const nodes = lab.nodes
+  const byId = new Map(nodes.map((d) => [d.id, d])), rid = new Map(nodes.map((d, r) => [d.id, r]))
+  const { warp, W, sx, sz, own, run, run3, S, S3 } = areas(lab)
 
   const pairKey = (a, b) => (a < b ? a * 256 + b : b * 256 + a)
   const byPair = new Map()
@@ -111,21 +119,41 @@ export function sculpt(lab) {
     byPair.set(pairKey(a, b), L)
     return L
   })
-  // Each edge's gap: where its two areas' boundary passes nearest the midpoint of their nodes, clear of any third area if it can be (a junction's other boundaries would close it), with the boundary's normal from a to b.
+  // Each edge's gap: where its two areas' boundary passes nearest the midpoint of their nodes, clear of any third area if it can be (a junction's other boundaries would close it), with the boundary's normal from a to b. A ladder or rope also wants its own areas all the way out to 6 m either side along that normal, past its feet at 3 m, clear of the border wall: at a tongue of one area the normal crosses straight back out, leaving a foot in a slot cut off from its node. A path's way from the gap to each node likewise stays off their seam past the skirt, which keeps its ridge where the floors still differ.
   for (const L of links) {
     if (L.e.kind === 'bridge') continue
     const A = nodes[L.a].at, B = nodes[L.b].at, mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2, key = pairKey(L.a, L.b), clear = (L.e.w ?? 4) / 2 + 5
+    const g = (px, pz) => { warp(px, pz); return Math.hypot(W[0] - sx[L.a], W[1] - sz[L.a]) - Math.hypot(W[0] - sx[L.b], W[1] - sz[L.b]) }
+    const normal = (x, z) => { const nx = g(x + 0.5, z) - g(x - 0.5, z), nz = g(x, z + 0.5) - g(x, z - 0.5), l = Math.hypot(nx, nz); return [nx / l, nz / l] }
+    const feet = (x, z) => {
+      const [nx, nz] = normal(x, z), at = (t) => {
+        const fx = Math.round(x + nx * t), fz = Math.round(z + nz * t)
+        return fx < 6 || fz < 6 || fx > n - 7 || fz > n - 7 ? -1 : own[fz * n + fx]
+      }
+      for (let t = 1; t <= 6; t++) if (at(-t) !== L.a || at(t) !== L.b) return false
+      return true
+    }
+    const hops = L.e.kind === 'ladder' || L.e.kind === 'rope'
+    const flat = ((L.e.w ?? 0) / 2) * 1.35 + 1
+    const straight = (x, z) => [A, B].every(([px, pz]) => {
+      const len = Math.hypot(px - x, pz - z)
+      for (let t = flat; t < len; t += 1) {
+        const q = Math.round(z + ((pz - z) * t) / len) * n + Math.round(x + ((px - x) * t) / len)
+        if (S[q] < 3 && pairKey(own[q], run[q]) === key) return false
+      }
+      return true
+    })
     let best = Infinity, bk = -1
     for (let k = 0; k < N; k++) {
       if (S[k] >= 1 || pairKey(own[k], run[k]) !== key) continue
-      const dd = (k % n - mx) ** 2 + (((k / n) | 0) - mz) ** 2 + (S3[k] < clear ? 1e6 : 0)
+      let dd = (k % n - mx) ** 2 + (((k / n) | 0) - mz) ** 2 + (S3[k] < clear ? 1e6 : 0)
+      if (dd >= best) continue
+      if (hops ? !feet(k % n, (k / n) | 0) : (L.e.kind === 'path' || L.e.kind === 'hidden') && !straight(k % n, (k / n) | 0)) dd += 1e5
       if (dd < best) { best = dd; bk = k }
     }
     if (bk < 0) throw new Error(`edge ${L.e.a}-${L.e.b}: the two areas do not touch`)
-    const x = bk % n, z = (bk / n) | 0
-    const g = (px, pz) => { warp(px, pz); return Math.hypot(W[0] - sx[L.a], W[1] - sz[L.a]) - Math.hypot(W[0] - sx[L.b], W[1] - sz[L.b]) }
-    const nx = g(x + 0.5, z) - g(x - 0.5, z), nz = g(x, z + 0.5) - g(x, z - 0.5), l = Math.hypot(nx, nz)
-    L.gap = { x, z, nx: nx / l, nz: nz / l, half: L.e.w / 2 }
+    const x = bk % n, z = (bk / n) | 0, [nx, nz] = normal(x, z)
+    L.gap = { x, z, nx, nz, half: L.e.w / 2, flat }
   }
 
   // An area's floor: its node's level, a swell shared by every area (so it never opens a step between two), and a skirt round each path gap that ramps it to meet the far side. Its octaves' peak grades (0.34 + 0.19 + 0.13) plus a skirt's 0.27 stay under the 0.8 m step band; steeper, and the gate finds forbidden steps mid-floor.
@@ -135,7 +163,7 @@ export function sculpt(lab) {
     const { e, a, b, gap } = L, dy = nodes[b].y - nodes[a].y
     if (e.kind === 'path' || e.kind === 'hidden') {
       if (Math.abs(dy) > 6) throw new Error(`edge ${e.a}-${e.b}: a path climbs at most 6 m, not ${Math.abs(dy)}`)
-      const flat = gap.half * 1.35 + 1, reach = Math.max(6, Math.abs(dy) / 2 / GRADE)
+      const flat = gap.flat, reach = Math.max(6, Math.abs(dy) / 2 / GRADE)
       skirts[a].push([gap.x, gap.z, dy / 2, flat, reach]); skirts[b].push([gap.x, gap.z, -dy / 2, flat, reach])
     } else if (e.kind === 'drop' && (-dy < MOVE.ledge || -dy > MOVE.safe)) throw new Error(`edge ${e.a}-${e.b}: drops ${-dy} m, not ${MOVE.ledge}-${MOVE.safe}`)
   }
@@ -208,11 +236,11 @@ export function sculpt(lab) {
     const mid = L.deck ? [deckPoint(L.deck, 0), deckPoint(L.deck, 1)] : [[L.gap.x, L.gap.z]]
     return [A, ...mid, B].map(([x, z]) => [...warp(x, z)])
   })
-  const trail = new Float32Array(N)
+  const trail = new Float32Array(N), trailOf = new Int16Array(N)
   for (let k = 0; k < N; k++) {
     warp(k % n, (k / n) | 0)
     let best = Infinity
-    for (const pts of routes) best = Math.min(best, polyDist(pts, W[0], W[1]))
+    routes.forEach((pts, r) => { const d = polyDist(pts, W[0], W[1]); if (d < best) { best = d; trailOf[k] = r } })
     trail[k] = best
   }
 
@@ -223,17 +251,18 @@ export function sculpt(lab) {
 
   // Karsts: stone pillars standing in the open, kept clear of nodes, gaps, trails, the cave and the area's edge.
   const pillars = []
-  for (let gz = 0; gz * 22 < n; gz++) {
-    for (let gx = 0; gx * 22 < n; gx++) {
-      if (u01(seed, gx, gz, 11) > 0.45) continue
-      const x = (gx + 0.2 + 0.6 * u01(seed, gx, gz, 12)) * 22, z = (gz + 0.2 + 0.6 * u01(seed, gx, gz, 13)) * 22, r = 1.5 + 2.5 * u01(seed, gx, gz, 14)
+  const P = st.pillars
+  for (let gz = 0; gz * P.grid < n; gz++) {
+    for (let gx = 0; gx * P.grid < n; gx++) {
+      if (u01(seed, gx, gz, 11) > P.odds) continue
+      const x = (gx + 0.2 + 0.6 * u01(seed, gx, gz, 12)) * P.grid, z = (gz + 0.2 + 0.6 * u01(seed, gx, gz, 13)) * P.grid, r = P.r[0] + (P.r[1] - P.r[0]) * u01(seed, gx, gz, 14)
       if (x < 10 || z < 10 || x > n - 11 || z > n - 11) continue
       const k = Math.round(z) * n + Math.round(x)
       if (S[k] < r + 6 || trail[k] < r + 4 || force[k] || deckY[k] === deckY[k]) continue
       if (nodes.some((d) => Math.hypot(x - d.at[0], z - d.at[1]) < r + 8)) continue
       if (links.some((L) => L.gap && Math.hypot(x - L.gap.x, z - L.gap.z) < L.gap.half * 1.4 + r + 5)) continue
       if (cave && Math.hypot(x - cave.x, z - cave.z) < cave.len + r + 6) continue
-      pillars.push({ x, z, r, h: 8 + 16 * u01(seed, gx, gz, 15) })
+      pillars.push({ x, z, r, h: P.h[0] + (P.h[1] - P.h[0]) * u01(seed, gx, gz, 15) })
     }
   }
 
@@ -244,20 +273,29 @@ export function sculpt(lab) {
   const busy = (i, j) => Math.min(
     ...links.map((L) => (L.gap ? Math.hypot(i - L.gap.x, j - L.gap.z) - (L.gap.half || 2) : Math.min(...[0, 1].map((u) => { const [x, z] = deckPoint(L.deck, u); return Math.hypot(i - x, j - z) })))),
     ...nodes.map((d) => Math.hypot(i - d.at[0], j - d.at[1]) - 6))
-  // A cliff's profile by region: its foot set out 1-10 m so the face slopes back, plumb with lean, or bulging well out. Each pixel takes the setback of the nearest boundary pixel of its pair, so it is constant across a slope and the slope's grade stays over 1.6 m per pixel, which the gate counts as too steep to stand on. (S is warped and can grow well under 1 m per pixel, hence gS.)
+  // A cliff's profile by region: its foot set out 1-10 m so the face slopes back, plumb with lean, or bulging well out. Each pixel takes the setback of the nearest boundary pixel of its pair, so it is constant across a slope and the slope's grade stays over 1.6 m per pixel, which the gate counts as too steep to stand on. (S is warped and can grow well under 1 m per pixel, hence gS, its least gradient over the slope's reach.)
   const atEdge = new Float32Array(N).fill(-1), cliffH = (k, x, z) => Math.abs(areaF(own[k], x, z) - areaF(run[k], x, z))
+  const gradS = new Float32Array(N).fill(1)
+  for (let k = n; k < N - n; k++) {
+    const d = (q) => Math.abs(S[q] - S[k])
+    if (k % n && k % n < n - 1) gradS[k] = Math.hypot((d(k + 1) + d(k - 1)) / 2, (d(k + n) + d(k - n)) / 2)
+  }
   for (let k = n; k < N - n; k++) {
     const i = k % n, j = (k / n) | 0
     if (S[k] >= 0.75 || i === 0 || i === n - 1 || cliffH(k, i, j) < CLIFF) continue
-    const p = noise.fbm(i / 90 + 7, j / 90 - 13, 2), d = (q) => Math.abs(S[q] - S[k])
-    const gS = Math.hypot((d(k + 1) + d(k - 1)) / 2, (d(k + n) + d(k - n)) / 2)
-    const want = (1 + 9 * clamp((-p - 0.08) / 0.2, 0, 1)) * (0.6 + 0.8 * clamp(0.5 + 0.7 * noise.simplex2(i / 6, j / 6 + 70), 0, 1))
-    atEdge[k] = p < -0.08 ? clamp(Math.min(want, ((cliffH(k, i, j) - 3.5) * gS) / 1.6, (busy(i, j) - 6) / 2), 0, 10) : 0
+    const p = noise.fbm(i / 90 + 7, j / 90 - 13, 2)
+    let gS = gradS[k]
+    const key = pairKey(own[k], run[k])
+    for (let b = Math.max(1, j - 8); b <= Math.min(n - 2, j + 8); b += 2) {
+      for (let a = Math.max(1, i - 8); a <= Math.min(n - 2, i + 8); a += 2) { const q = b * n + a; if (S[q] < 10 && pairKey(own[q], run[q]) === key) gS = Math.min(gS, gradS[q]) }
+    }
+    const want = (1 + 9 * clamp((st.slopeAt - p) / 0.2, 0, 1)) * (0.6 + 0.8 * clamp(0.5 + 0.7 * noise.simplex2(i / 6, j / 6 + 70), 0, 1))
+    atEdge[k] = p < st.slopeAt ? clamp(Math.min(want, ((cliffH(k, i, j) - CLIFF - 2.5) * gS) / 1.6, (busy(i, j) - 6) / 2), 0, 10) : 0
   }
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0
     if (S[k] >= CLIFF_R + 10 || cliffH(k, i, j) < CLIFF) continue
-    bulge[k] = clamp((noise.fbm(i / 90 + 7, j / 90 - 13, 2) - 0.02) / 0.2, 0, 1)
+    bulge[k] = clamp((noise.fbm(i / 90 + 7, j / 90 - 13, 2) - st.bulgeAt) / 0.2, 0, 1)
     let bd = Infinity, key = pairKey(own[k], run[k])
     for (let b = Math.max(0, j - 12); b <= Math.min(n - 1, j + 12); b++) {
       for (let a = Math.max(0, i - 12); a <= Math.min(n - 1, i + 12); a++) {
@@ -279,20 +317,25 @@ export function sculpt(lab) {
     // A gap or a deck's landing clears every level pair's band there, since a third area's boundary can run through it. A pair that steps keeps its ridge, or the clearing would open a forbidden step or a one-way drop.
     const inGap = (L) => {
       if (!GAPPED.has(L.e.kind)) return false
-      const { x, z, nx, nz, half } = L.gap, along = (i - x) * nx + (j - z) * nz, across = (i - x) * nz - (j - z) * nx
+      // Along the normal, a band's width is in S, which grows at as little as half the pixel rate where the nodes sit askew to their boundary.
+      const { x, z, nx, nz, half } = L.gap, al = Math.abs((i - x) * nx + (j - z) * nz), along = Math.min(al, Math.max(S[k], al / 2)), across = (i - x) * nz - (j - z) * nx
       return Math.hypot(across / half, along / Math.max(half, 4)) < 1 + 0.3 * noise.simplex2(i / 7 + L.i * 13, j / 7)
     }
     const clear = links.some((L) => L.deck ? (frame(L.deck, i, j), fr.u > -0.3 && fr.u < 1.3 && Math.abs(fr.e) < fr.hw + 4) : inGap(L))
     const width = 1.4 * clamp(0.5 + 0.8 * noise.fbm(i / 20 + 31, j / 20, 3), 0, 1), room = busy(i, j)
-    // A ridge's half-thickness: mostly 1.5-4 m with lumps out to 10, thinning to 1.5 by a gap or node.
-    const ridge = Math.min(1.5 + 8.5 * clamp(0.5 + 1.1 * noise.fbm(i / 45 + 31, j / 45, 3), 0, 1) ** 2, 1.5 + Math.max(0, room - 4) / 2)
+    // A ridge's half-thickness: mostly 1.5-4 m with lumps out to 1.5 + st.ridge (forest 10), thinning to 1.5 by a gap or node.
+    const ridge = Math.min(1.5 + st.ridge * clamp(0.5 + 1.1 * noise.fbm(i / 45 + 31, j / 45, 3), 0, 1) ** 2, 1.5 + Math.max(0, room - 4) / 2)
     if (back[k] && Fr[k] > fa && S[k] < back[k] && !kk) kk = KIND.SLOPE
     for (const [b, s] of [[run[k], S[k]], [run3[k], S3[k]]]) {
       if (s > 4) continue
       const fb = areaF(b, i, j), L = byPair.get(pairKey(a, b))
-      if (L && s < 1.5 && !L.deck && inGap(L)) { const d = L.a === a ? fa - fb : fb - fa; L.lo = Math.min(L.lo, d); L.hi = Math.max(L.hi, d) }
-      if (kk || (clear && Math.abs(fa - fb) <= MOVE.step) || Math.abs(fa - fb) >= CLIFF) continue
-      const level = Math.abs(fa - fb) <= MOVE.step && u01(seed, pairKey(a, b), 16) < 0.75
+      // Measured only where the skirts lie flat: where a boundary curls back, inGap reaches further out along the normal than the way across.
+      if (L && s < 1.5 && !L.deck && inGap(L) && Math.hypot(i - L.gap.x, j - L.gap.z) < L.gap.flat) { const d = L.a === a ? fa - fb : fb - fa; L.lo = Math.min(L.lo, d); L.hi = Math.max(L.hi, d) }
+      // A path's own level seam also stays off its trail past the gap, where a thick ridge or thicket band would pinch the way shut. Cleared seams keep 0.3 m inside the step band, as the floors also shift from pixel to pixel.
+      const onTrail = L && (L.e.kind === 'path' || L.e.kind === 'hidden') && trailOf[k] === L.i && trail[k] < L.gap.half
+      if (kk || ((clear || onTrail) && Math.abs(fa - fb) <= MOVE.step - 0.3) || Math.abs(fa - fb) >= CLIFF) continue
+      if (u01(seed, pairKey(a, b), 17) < st.ravine[0]) { if (s < st.ravine[1] * (1 + 0.3 * noise.simplex2(i / 11, j / 11 + 23))) kk = KIND.RAVINE; continue }
+      const level = Math.abs(fa - fb) <= MOVE.step && u01(seed, pairKey(a, b), 16) < st.thicket
       if (s < (level ? 1.3 + width : ridge)) kk = level ? KIND.THICKET : KIND.WALL
     }
     kind[k] = kk
@@ -328,7 +371,7 @@ export function sculpt(lab) {
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0, f = F[k], kk = kind[k]
     const l = Math.min(lo[k] === lo[k] ? lo[k] : f, f), u = Math.max(hi[k] === hi[k] ? hi[k] : f, f)
-    if (kk === KIND.WALL) O[k] = u + MOVE.death + 1 + Math.max(lift[k], 16 * clamp(0.5 + 0.8 * noise.fbm(i / 38 + 3, j / 38 - 2, 2), 0, 1) ** 1.5 + 2 * noise.fbm(i / 23 - 5, j / 23 + 9, 2))
+    if (kk === KIND.WALL) O[k] = u + MOVE.death + 1 + Math.max(lift[k], st.wallTop * clamp(0.5 + 0.8 * noise.fbm(i / 38 + 3, j / 38 - 2, 2), 0, 1) ** 1.5 + 2 * noise.fbm(i / 23 - 5, j / 23 + 9, 2))
     else if (kk === KIND.RAVINE) O[k] = l - RAVINE_DEPTH
     else if (kk === KIND.DROP) O[k] = l - MOVE.death - 2
     else O[k] = f
@@ -391,7 +434,7 @@ export function sculpt(lab) {
     cell.id = id
     cell.lean = u01(id, 3) < 0.15 ? 0 : 1.2 + 3.3 * u01(id, 4)
     cell.recess = 1.2 * u01(id, 5)
-    cell.top = 5 * u01(id, 6)
+    cell.top = st.jag * u01(id, 6)
     return cell
   }
 
@@ -402,8 +445,8 @@ export function sculpt(lab) {
     let v = Math.min(c.F - y, -c.D - u)
     // A face is plumb up to 2.5 m over its foot: a notch or ledge lower down would be a step in the forbidden band. Above that it flares out, reaching full lean 85% of the way up so the lip keeps a thickness rather than ending in a knife edge.
     // A body of half-thickness g keeps its neck at least half its widest: lean is capped at g/2 and the strata and recess (in -2.5..+1.3 m) scale by s, so g - 2.5s >= (g + 1.3s + g/2) / 2. Uncapped, a pinnacle's notch cuts clean through and its top floats.
-    // A cliff with a setback instead slopes from its foot, set out by `back`, to a plumb top metre.
-    let face = c.mono * c.back * clamp((c.Ow - 1 - y) / Math.max(1, c.Ow - c.foot - 3.5), 0, 1)
+    // A cliff with a setback instead slopes from its foot, set out by `back`, to a plumb crown CLIFF tall. A shorter crown leaves the lip a step in a forbidden band down to whichever face column under it is not a slide, as at a corner.
+    let face = c.mono * c.back * clamp((c.Ow - CLIFF - y) / Math.max(1, c.Ow - c.foot - CLIFF - 2.5), 0, 1)
     if (y >= c.foot + 2.5) {
       const b = Math.floor(y / BAND), r = clamp((y - c.foot - 2.5) / Math.max(2.5, 0.85 * (c.Ow - c.foot - 2.5)), 0, 1), sc = clamp(c.girth / 12.6, 0, 1)
       const lean = Math.min(cell.lean * (1 + 1.2 * c.bulge), c.girth / 2, 0.6 * (c.Ow - c.foot)) * clamp(1 - c.back, 0, 1)

@@ -1,12 +1,8 @@
 // Meshes the sculpted field on its 1 m lattice and bakes light into vertex colours. Surface nets as in src/v2/caves/mesh.js, but each vertex solves a small QEF over its edge crossings' planes (pulled toward their mean), so a wall's lip stays a corner instead of a bevel. Three-free.
 import { hash32 } from '../sim/score.js'
+import { styleOf } from './style.js'
 
-export const LOOK = {
-  sun: [0.55, 0.62, -0.56],
-  grass: [0.33, 0.45, 0.18],
-  rock: [0.52, 0.52, 0.5],
-  path: [0.5, 0.42, 0.3],
-}
+export const LOOK = { sun: [0.55, 0.62, -0.56] }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
@@ -127,9 +123,10 @@ export function gridAt(field, grid, x, y, z) {
   return l0 * (1 - ty) + l1 * ty
 }
 
-// Sky occlusion, sun shadow, grass on what faces up, a trail's worn earth, strata tints on rock, ravines and the cave's back shading to black.
+// Sky occlusion, sun shadow, the biome's ground on what faces up, a trail's worn earth, strata tints on rock (banded between two colours where the biome has rock2), ravines and the cave's back shading to black.
 function bake(field, grid, position, normal, color) {
   const { n, F, trail, rav, cave } = field
+  const look = styleOf(field.lab.biome).look
   const [sx, sy, sz] = LOOK.sun, sl = Math.hypot(sx, sy, sz)
   for (let v = 0; v < position.length / 3; v++) {
     const o = v * 3, x = position[o], y = position[o + 1], z = position[o + 2]
@@ -148,11 +145,12 @@ function bake(field, grid, position, normal, color) {
     const k = clamp(Math.round(z), 0, n - 1) * n + clamp(Math.round(x), 0, n - 1)
     const band = (hash32(Math.floor(y / 3), 77) >>> 0) / 4294967296
     const rt = 0.88 + 0.2 * band
-    const g = smooth(0.55, 0.8, nyy)
-    let r = LOOK.rock[0] * rt + (LOOK.grass[0] - LOOK.rock[0] * rt) * g
-    let gg = LOOK.rock[1] * rt + (LOOK.grass[1] - LOOK.rock[1] * rt) * g
-    let b = LOOK.rock[2] * rt * 0.97 + (LOOK.grass[2] - LOOK.rock[2] * rt * 0.97) * g
-    if (g > 0.5 && trail[k] < 1.1 && Math.abs(y - F[k]) < 0.6) { r = LOOK.path[0]; gg = LOOK.path[1]; b = LOOK.path[2] }
+    const g = smooth(0.55, 0.8, nyy), grass = look.grass
+    const rock = look.rock2 ? look.rock.map((c, a) => c + (look.rock2[a] - c) * ((hash32(Math.floor(y / 1.7), 78) >>> 0) / 4294967296) ** 2) : look.rock
+    let r = rock[0] * rt + (grass[0] - rock[0] * rt) * g
+    let gg = rock[1] * rt + (grass[1] - rock[1] * rt) * g
+    let b = rock[2] * rt * 0.97 + (grass[2] - rock[2] * rt * 0.97) * g
+    if (g > 0.5 && trail[k] < 1.1 && Math.abs(y - F[k]) < 0.6) { r = look.path[0]; gg = look.path[1]; b = look.path[2] }
     let dark = 1
     if (rav[k] === rav[k]) dark = 1 - clamp((F[k] - 6 - y) / 12, 0, 1)
     if (cave) {

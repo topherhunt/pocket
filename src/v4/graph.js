@@ -35,7 +35,8 @@ const ITEMS = [
   { what: 'a guide hired at the inn', for: ['path', 'pass', 'climb', 'bridge'], giver: 'town' },
 ]
 
-export function planGraph(macro, { seed = 1, rooms = GRAPH.rooms } = {}) {
+// minExits: a room with fewer exits takes any spare border as a loop, past the odds and the hop minimum.
+export function planGraph(macro, { seed = 1, rooms = GRAPH.rooms, minExits = 0 } = {}) {
   const rand = mulberry32(hash32(seed, 0x40a7))
   const noise = new Noise(hash32(seed, 0x51e5))
   const { n, cell } = macro
@@ -54,7 +55,7 @@ export function planGraph(macro, { seed = 1, rooms = GRAPH.rooms } = {}) {
 
   const roomsOut = describeRooms(macro, label, sites, rand, noise)
   const borders = sharedBorders(macro, label)
-  const edges = chooseEdges(roomsOut, borders, rand)
+  const edges = chooseEdges(roomsOut, borders, rand, minExits)
   for (const e of edges) { roomsOut[e.a].exits.push(e.id); roomsOut[e.b].exits.push(e.id) }
   const start = pickStart(roomsOut)
   const hops = hopsFrom(roomsOut, edges, start)
@@ -187,7 +188,7 @@ function sharedBorders(macro, label) {
   return [...map.values()].filter((b) => b.pairs.length >= GRAPH.minBorder)
 }
 
-function chooseEdges(rooms, borders, rand) {
+function chooseEdges(rooms, borders, rand, minExits) {
   const parent = rooms.map((r) => r.id)
   const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])))
   const cands = borders.map((b) => {
@@ -226,8 +227,9 @@ function chooseEdges(rooms, borders, rand) {
     if (degree[c.a] >= GRAPH.maxDegree || degree[c.b] >= GRAPH.maxDegree) continue
     const drop = Math.abs(c.steep.step) > GRAPH.dropStep
     if (drop && rand() < GRAPH.dropOdds) { add(c, c.steep, 'drop', true); edges.at(-1).loop = true; continue }
-    if (rand() >= GRAPH.loopOdds) continue
-    if (bfs(adj(), c.a)[c.b] < GRAPH.loopMinHops) continue
+    const short = Math.min(degree[c.a], degree[c.b]) < minExits
+    if (!short && rand() >= GRAPH.loopOdds) continue
+    if (!short && bfs(adj(), c.a)[c.b] < GRAPH.loopMinHops) continue
     add(c, c.gentle, kindOf(c, c.gentle), false)
     edges.at(-1).loop = true
   }

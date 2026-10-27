@@ -1,9 +1,12 @@
-// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, no rock floating free, the cave's back wall dark, and real air under the bridge.
+// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, no rock floating free, the cave's back wall dark, and real air under the bridge. Then the same walk over the patch restyled per biome and over rooms fitted to the macro terrain, steep and flat (build step 3).
 
 import { LAB } from '../src/v5/lab-graph.js'
 import { sculpt, KIND } from '../src/v5/sculpt.js'
 import { meshField, gridAt } from '../src/v5/mesh.js'
 import { verify } from '../src/v5/verify.js'
+import { ROOM5, roomLab, sculptRoom } from '../src/v5/room-lab.js'
+import { planGraph } from '../src/v4/graph.js'
+import { loadMacroNode } from './lib/v4-macro.mjs'
 
 let failed = 0
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++ }
@@ -91,6 +94,26 @@ for (const dk of field.decks) {
   for (let h = Math.floor(y - 2.5 - yMin); h >= 0; h--) if (grid[k * ny + h] >= 0) { below = yMin + h; break }
   const s = gate.spans, onDeck = [...s.top.subarray(s.start[k], s.start[k + 1])].some((h) => Math.abs(h - y) < 0.3)
   check(onDeck && y - below >= 10, `bridge ${dk.e.a}-${dk.e.b}: standable deck with ${(y - below).toFixed(1)} m of air under its middle`)
+}
+
+// The walk alone, as above, for another patch.
+function walkGate(name, f) {
+  const g = verify(f, f.fillGrid()), bad = []
+  if (g.mismatches.length) bad.push(`${g.mismatches.length} mismatches, first ${g.mismatches.slice(0, 3).join('; ')}`)
+  if (g.forbidden.length) bad.push(`${g.forbidden.length} forbidden steps, first ${JSON.stringify(g.forbidden.slice(0, 2))}`)
+  if (g.leaks.length) bad.push(`${g.leaks.length} leaks`)
+  if (g.stranded.length > g.floor * 0.003) bad.push(`${g.stranded.length} of ${g.floor} px stranded`)
+  check(!bad.length, `${name}: walks as its graph says${bad.length ? ' -- ' + bad.join(', ') : ''}`)
+}
+for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled ${biome}`, sculpt({ ...LAB, biome }))
+
+const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits })
+const many = graph.rooms.filter((r) => r.exits.length >= 3).length
+check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
+// Seed 1's two steepest-fitted rooms (snow, canyon: 120-140 m of floors) and two flat ones (swamp, forest).
+for (const id of [31, 6, 74, 5]) {
+  const { lab, field: f } = sculptRoom(roomLab(graph, macro, id))
+  walkGate(`room ${id} (${lab.biome}, ${lab.room.relief.toFixed(0)} m of floors)`, f)
 }
 
 console.log(failed ? `${failed} FAILED` : 'all ok')
