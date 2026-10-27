@@ -3,6 +3,8 @@ export const LAB = {
   seed: 5,
   size: 256,
   biome: 'forest',
+  hills: 0,
+  bound: null, // a room's territory (room-lab.js); the patch has its border wall instead
   nodes: [
     { id: 's0', at: [36, 4], y: 10, kind: 'exit' },
     { id: 'n1', at: [44, 40], y: 10, kind: 'glade' },

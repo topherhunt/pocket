@@ -110,10 +110,25 @@ for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled $
 const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits })
 const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
-// Seed 1's two steepest-fitted rooms (snow, canyon: 120-140 m of floors) and two flat ones (swamp, forest).
+// Every room's plan: at most R5.ropes ropes; outside canyon and desert, slopes (paths climbing 3 m or more) outnumber ladders and ropes overall and in most rooms, where the macro grade allows; arches in canyons.
+{
+  let ropes = 0, slopes = 0, climbs = 0, sloped = 0, rooms = 0, canyons = 0, arched = 0
+  for (const r of graph.rooms) {
+    const lab = roomLab(graph, macro, r.id), y = Object.fromEntries(lab.nodes.map((d) => [d.id, d.y])), count = (f) => lab.edges.filter(f).length
+    ropes = Math.max(ropes, count((e) => e.kind === 'rope'))
+    if (lab.biome === 'canyon' || lab.biome === 'desert') { canyons++; if (count((e) => e.kind === 'bridge')) arched++; continue }
+    const s = count((e) => (e.kind === 'path' || e.kind === 'hidden') && Math.abs(y[e.a] - y[e.b]) >= 3), c = count((e) => e.kind === 'ladder' || e.kind === 'rope')
+    rooms++; slopes += s; climbs += c; if (s > c) sloped++
+  }
+  check(ropes <= ROOM5.ropes, `no room has over ${ROOM5.ropes} ropes (most ${ropes})`)
+  check(slopes > climbs && sloped >= rooms * 0.7, `slopes outnumber climbs outside canyons: ${slopes} to ${climbs}, and in ${sloped} of ${rooms} rooms`)
+  check(arched >= canyons / 3, `canyon rooms have stone arches: ${arched} of ${canyons}`)
+}
+// Seed 1's two steepest-fitted rooms (snow, canyon: 120-140 m of floors) and two flat ones (swamp, forest); 74 lies on the coast.
 for (const id of [31, 6, 74, 5]) {
   const { lab, field: f } = sculptRoom(roomLab(graph, macro, id))
   walkGate(`room ${id} (${lab.biome}, ${lab.room.relief.toFixed(0)} m of floors)`, f)
+  if (id === 74) check(f.kind.some((k) => k === KIND.WATER) && Number.isFinite(f.waterY), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water at ${f.waterY.toFixed(1)} m`)
 }
 
 console.log(failed ? `${failed} FAILED` : 'all ok')

@@ -1,14 +1,14 @@
 // Writes public/flora/ (<id>.bin, flora.json, <layer>.png) from tools/trees/flora-export.html, booted in
 // headless Chrome against the running dev server.
 //
-//   node tools/trees/flora-export.mjs [origin=http://localhost:5173]
+//   node tools/trees/flora-export.mjs [origin=http://localhost:6271]
 
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '../..')
-const ORIGIN = process.argv[2] ?? 'http://localhost:5173'
+const ORIGIN = process.argv[2] ?? 'http://localhost:6271'
 const CDP_PORT = 9363
 const DEADLINE_MS = 300000
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'

@@ -6,12 +6,15 @@
 //   wallTop   how high wall tops climb past the 6 m minimum, and jag the per-joint-cell spread on top
 //   slopeAt, bulgeAt  the region-noise thresholds under which cliffs slope back and over which they bulge out
 //   trees     odds of a tree per 5.5 m cell on the floor and on wall tops, and how it is drawn
+//   ramp      in a fitted room, the most a path may climb between shelves (over 6 m it is a long ramp); canyons keep to 3 m, so their shelves join by cliff
+//   hills     a fitted room's 180 m swell over every floor (m)
+//   bridges   odds a fitted room's level pair of areas is split by a ravine and crossed by a stone arch
 export const STYLE = {
   forest: {
     thicket: 0.75, ravine: [0, 0], ridge: 8.5,
     pillars: { grid: 22, odds: 0.45, r: [1.5, 4], h: [8, 24] },
     wallTop: 16, jag: 5, slopeAt: -0.08, bulgeAt: 0.02,
-    trees: { floor: 0.6, top: 0.55, form: 'conifer' },
+    trees: { floor: 0.6, top: 0.55, form: 'conifer' }, ramp: 12, hills: 6, bridges: 0,
     look: { sky: [0.62, 0.71, 0.75], grass: [0.33, 0.45, 0.18], rock: [0.52, 0.52, 0.5], path: [0.5, 0.42, 0.3], crown: [0.12, 0.22, 0.1], bush: [0.15, 0.26, 0.1] },
   },
   // Zhangjiajie: slim towers crowding the gorges, wooded tops, undergrowth walls.
@@ -19,7 +22,7 @@ export const STYLE = {
     thicket: 0.95, ravine: [0, 0], ridge: 5,
     pillars: { grid: 15, odds: 0.8, r: [2.5, 5.5], h: [22, 50] },
     wallTop: 26, jag: 4, slopeAt: -0.3, bulgeAt: 0.1,
-    trees: { floor: 0.75, top: 0.85, form: 'broadleaf' },
+    trees: { floor: 0.75, top: 0.85, form: 'broadleaf' }, ramp: 12, hills: 5, bridges: 0,
     look: { sky: [0.66, 0.74, 0.7], grass: [0.2, 0.42, 0.12], rock: [0.44, 0.47, 0.4], path: [0.42, 0.33, 0.22], crown: [0.1, 0.3, 0.08], bush: [0.12, 0.32, 0.08] },
   },
   // Mesas and buttes: thick flat-topped walls, sheer and bulging faces in banded red rock, slot ravines for seams, scrub.
@@ -27,7 +30,7 @@ export const STYLE = {
     thicket: 0.2, ravine: [0.45, 3], ridge: 13,
     pillars: { grid: 30, odds: 0.4, r: [5, 9], h: [14, 30] },
     wallTop: 12, jag: 0.6, slopeAt: -0.45, bulgeAt: -0.12,
-    trees: { floor: 0.12, top: 0.05, form: 'scrub' },
+    trees: { floor: 0.12, top: 0.05, form: 'scrub' }, ramp: 3, hills: 0, bridges: 0.6,
     look: { sky: [0.86, 0.78, 0.66], grass: [0.74, 0.55, 0.36], rock: [0.66, 0.36, 0.22], rock2: [0.84, 0.68, 0.5], path: [0.8, 0.66, 0.48], crown: [0.32, 0.36, 0.18], bush: [0.4, 0.4, 0.22] },
   },
   // Snow peaks: tall jagged crests, more sloping faces, ravines, sparse dark conifers on white.
@@ -35,11 +38,11 @@ export const STYLE = {
     thicket: 0.5, ravine: [0.2, 3.5], ridge: 9,
     pillars: { grid: 24, odds: 0.35, r: [2, 4.5], h: [14, 34] },
     wallTop: 34, jag: 10, slopeAt: 0.06, bulgeAt: 0.16,
-    trees: { floor: 0.25, top: 0.2, form: 'conifer' },
+    trees: { floor: 0.25, top: 0.2, form: 'conifer' }, ramp: 12, hills: 7, bridges: 0.2,
     look: { sky: [0.74, 0.8, 0.87], grass: [0.9, 0.92, 0.95], rock: [0.48, 0.5, 0.55], path: [0.72, 0.74, 0.78], crown: [0.08, 0.16, 0.12], bush: [0.7, 0.75, 0.78] },
   },
 }
-STYLE.swamp = { ...STYLE.forest, thicket: 0.9, wallTop: 10, look: { ...STYLE.forest.look, grass: [0.28, 0.36, 0.17], rock: [0.4, 0.42, 0.36] } }
+STYLE.swamp = { ...STYLE.forest, thicket: 0.9, wallTop: 10, hills: 2, look: { ...STYLE.forest.look, grass: [0.28, 0.36, 0.17], rock: [0.4, 0.42, 0.36] } }
 STYLE.desert = { ...STYLE.canyon, thicket: 0, trees: { floor: 0.03, top: 0, form: 'scrub' }, look: { ...STYLE.canyon.look, grass: [0.86, 0.72, 0.5] } }
 
 export function styleOf(biome) {

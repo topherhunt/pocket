@@ -4,18 +4,21 @@ import { Noise } from '../sim/noise.js'
 import { hash32 } from '../sim/score.js'
 import { styleOf } from './style.js'
 
-export const KIND = { FLOOR: 0, WALL: 1, DROP: 2, RAVINE: 3, THICKET: 4, SLOPE: 5 }
+export const KIND = { FLOOR: 0, WALL: 1, DROP: 2, RAVINE: 3, THICKET: 4, SLOPE: 5, WATER: 6, BEYOND: 7 }
 // §9 Musts 6: what the body can do (`body`, `safe`) and the bands the generator keeps to (`step`, `ledge`, `death`).
 export const MOVE = { step: 0.8, body: 1.5, ledge: 1.8, safe: 3, death: 5, head: 1.8 }
 const CLIFF = MOVE.death + 0.5 // two floors this far apart meet at a bare cliff
 const CLIFF_R = 10 // how far either side of a cliff its face is described
-const GRADE = 0.12 // mean grade of the skirt a path's gap ramps its two floors over
+const GRADE = 0.12 // mean grade of the skirt a path's gap ramps its two floors over, up to a 6 m climb
+const RAMP = 12 // the most a path may climb
 const NEAR = 10 // an obstacle stays out of the forbidden bands of every floor this close
 const BESIDE = 6 // how far a floor pixel looks for the obstacle beside it (lean, lip)
 const JOINT = 7 // joint cell spacing
 const BAND = 3 // strata band height
 const NONE = -60 // a wall distance meaning "no wall here"
 const RAVINE_DEPTH = 20
+const SEAM_RAVINE = 4 // half-width of the ravine a bridge makes of its own seam
+const BOUND = 12 // width of the band round a room's territory, past which its neighbour's ground stands out of reach
 const GAPPED = new Set(['path', 'hidden', 'drop'])
 
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
@@ -42,7 +45,7 @@ function filter(src, n, r, pick) {
 }
 
 // Exact squared distance from each pixel to the nearest pixel in the set (Felzenszwalb-Huttenlocher, separable).
-function dist2(inSet, n) {
+export function dist2(inSet, n) {
   const out = new Float64Array(n * n), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1)
   for (let k = 0; k < n * n; k++) out[k] = inSet[k] ? 0 : 1e20
   const line = (base, step) => {
@@ -74,7 +77,7 @@ function polyDist(pts, x, z) {
   return best
 }
 
-/** Each node's area, its cell in a warped Voronoi. own: the area a pixel is in; run: the area across its nearest boundary, S the distance to it; run3 and S3 the next, which matter where three areas meet. */
+/** Each node's area, its cell in a warped Voronoi. own: the area a pixel is in; run: the area across its nearest boundary, S the distance to it; run3 and S3 the next, which matter where three areas meet. In a territory a cell can spill past a sea inlet or a gap in the edge into a piece its node cannot walk to; seam(k) is false on a boundary with such a piece on either side. */
 export function areas(lab) {
   const n = lab.size + 1, N = n * n
   const noise = new Noise(hash32(lab.seed, 0x5c1))
@@ -99,15 +102,36 @@ export function areas(lab) {
     }
     own[k] = r1; run[k] = r2; run3[k] = r3; S[k] = (d2 - d1) / 2; S3[k] = (d3 - d1) / 2
   }
-  return { warp, W, sx, sz, own, run, run3, S, S3 }
+  const home = new Uint8Array(N).fill(1), bound = lab.bound
+  if (bound) {
+    home.fill(0)
+    const stack = nodes.map((d) => Math.round(d.at[1]) * n + Math.round(d.at[0]))
+    for (const k of stack) home[k] = 1
+    while (stack.length) {
+      const k = stack.pop(), i = k % n
+      for (const q of [i > 0 ? k - 1 : -1, i < n - 1 ? k + 1 : -1, k - n, k + n]) {
+        if (q < 0 || q >= N || home[q] || own[q] !== own[k] || bound.d[q] > 0) continue
+        home[q] = 1; stack.push(q)
+      }
+    }
+  }
+  const seam = (k) => {
+    if (!bound) return true
+    if (!home[k]) return false
+    const i = k % n
+    for (const q of [i > 0 ? k - 1 : -1, i < n - 1 ? k + 1 : -1, k - n, k + n, k - 2 * n, k + 2 * n, i > 1 ? k - 2 : -1, i < n - 2 ? k + 2 : -1]) if (q >= 0 && q < N && own[q] === run[k] && home[q]) return true
+    return false
+  }
+  return { warp, W, sx, sz, own, run, run3, S, S3, seam }
 }
 
 export function sculpt(lab) {
   const n = lab.size + 1, N = n * n, seed = lab.seed, st = styleOf(lab.biome)
   const noise = new Noise(hash32(seed, 0x5c1))
-  const nodes = lab.nodes
+  const nodes = lab.nodes, bound = lab.bound
+  if (bound === undefined) throw new Error('lab.bound: a room territory, or null for the bordered patch, is required')
   const byId = new Map(nodes.map((d) => [d.id, d])), rid = new Map(nodes.map((d, r) => [d.id, r]))
-  const { warp, W, sx, sz, own, run, run3, S, S3 } = areas(lab)
+  const { warp, W, sx, sz, own, run, run3, S, S3, seam } = areas(lab)
 
   const pairKey = (a, b) => (a < b ? a * 256 + b : b * 256 + a)
   const byPair = new Map()
@@ -128,7 +152,7 @@ export function sculpt(lab) {
     const feet = (x, z) => {
       const [nx, nz] = normal(x, z), at = (t) => {
         const fx = Math.round(x + nx * t), fz = Math.round(z + nz * t)
-        return fx < 6 || fz < 6 || fx > n - 7 || fz > n - 7 ? -1 : own[fz * n + fx]
+        return fx < 6 || fz < 6 || fx > n - 7 || fz > n - 7 || (bound && bound.d[fz * n + fx] > -1) ? -1 : own[fz * n + fx]
       }
       for (let t = 1; t <= 6; t++) if (at(-t) !== L.a || at(t) !== L.b) return false
       return true
@@ -145,7 +169,7 @@ export function sculpt(lab) {
     })
     let best = Infinity, bk = -1
     for (let k = 0; k < N; k++) {
-      if (S[k] >= 1 || pairKey(own[k], run[k]) !== key) continue
+      if (S[k] >= 1 || pairKey(own[k], run[k]) !== key || (bound && bound.d[k] > -clear) || !seam(k)) continue
       let dd = (k % n - mx) ** 2 + (((k / n) | 0) - mz) ** 2 + (S3[k] < clear ? 1e6 : 0)
       if (dd >= best) continue
       if (hops ? !feet(k % n, (k / n) | 0) : (L.e.kind === 'path' || L.e.kind === 'hidden') && !straight(k % n, (k / n) | 0)) dd += 1e5
@@ -156,19 +180,42 @@ export function sculpt(lab) {
     L.gap = { x, z, nx, nz, half: L.e.w / 2, flat }
   }
 
-  // An area's floor: its node's level, a swell shared by every area (so it never opens a step between two), and a skirt round each path gap that ramps it to meet the far side. Its octaves' peak grades (0.34 + 0.19 + 0.13) plus a skirt's 0.27 stay under the 0.8 m step band; steeper, and the gate finds forbidden steps mid-floor.
-  const swell = (x, z) => 3.5 * noise.fbm(x / 70 + 17, z / 70 - 4, 2) + 0.6 * noise.fbm(x / 22 - 8, z / 22 + 3, 2) + 0.15 * noise.simplex2(x / 7 + 2, z / 7 - 11)
-  const skirts = nodes.map(() => [])
+  // An area's floor: its node's level, a swell shared by every area (so it never opens a step between two), and a skirt round each path gap that ramps it to meet the far side. Its octaves' peak grades (0.34 + 0.19 + 0.13, and hills up to 7 m add about 0.25) plus a skirt's 0.27 stay under the 0.8 m step band; steeper, and the gate finds forbidden steps mid-floor.
+  if (typeof lab.hills !== 'number') throw new Error('lab.hills: the 180 m swell, in metres, is required')
+  const swell = (x, z) => lab.hills * noise.fbm(x / 180 - 23, z / 180 + 41, 2) + 3.5 * noise.fbm(x / 70 + 17, z / 70 - 4, 2) + 0.6 * noise.fbm(x / 22 - 8, z / 22 + 3, 2) + 0.15 * noise.simplex2(x / 7 + 2, z / 7 - 11)
+  // An area with a long ramp (over 6 m) can't take radial skirts, which overlap its other gaps and tilt them. It is pinned instead: each gap holds its meeting height (a ladder's or drop's its node's level) and the floor between blends them by inverse square distance, rise / (1 + (u / R)^2) alone, whose peak grade 0.65 rise / R stays at the skirt's 0.27, faded out by 3R so the rest of the area stays level and its cliffs keep their height.
+  const skirts = nodes.map(() => []), pins = nodes.map(() => [])
   for (const L of links) {
     const { e, a, b, gap } = L, dy = nodes[b].y - nodes[a].y
     if (e.kind === 'path' || e.kind === 'hidden') {
-      if (Math.abs(dy) > 6) throw new Error(`edge ${e.a}-${e.b}: a path climbs at most 6 m, not ${Math.abs(dy)}`)
-      const flat = gap.flat, reach = Math.max(6, Math.abs(dy) / 2 / GRADE)
+      if (Math.abs(dy) > RAMP) throw new Error(`edge ${e.a}-${e.b} (${e.kind}): a path climbs at most ${RAMP} m, not ${Math.abs(dy)}`)
+      const flat = gap.flat, reach = Math.max(6, Math.min(3, Math.abs(dy) / 2) / GRADE)
       skirts[a].push([gap.x, gap.z, dy / 2, flat, reach]); skirts[b].push([gap.x, gap.z, -dy / 2, flat, reach])
     } else if (e.kind === 'drop' && (-dy < MOVE.ledge || -dy > MOVE.safe)) throw new Error(`edge ${e.a}-${e.b}: drops ${-dy} m, not ${MOVE.ledge}-${MOVE.safe}`)
+    if (!gap) continue
+    const ramp = e.kind === 'path' || e.kind === 'hidden', R = ramp ? Math.max(6, (2.4 * Math.abs(dy)) / 2) : 8
+    pins[a].push([gap.x, gap.z, ramp ? dy / 2 : 0, gap.flat, R, L]); pins[b].push([gap.x, gap.z, ramp ? -dy / 2 : 0, gap.flat, R, L])
+  }
+  // Two pins closer than their heights allow at grade 0.25 would steepen the floor between past the step band, so the steeper ramp fails.
+  for (const [r, list] of pins.entries()) {
+    if (!list.some((p) => Math.abs(p[2]) > 3)) { pins[r] = null; continue }
+    for (const p of list) for (const q of list) {
+      const room = Math.hypot(p[0] - q[0], p[1] - q[1]) - p[3] - q[3]
+      if (p !== q && Math.abs(p[2]) >= Math.abs(q[2]) && Math.abs(p[2] - q[2]) > 0.25 * room) throw new Error(`edge ${p[5].e.a}-${p[5].e.b} (${p[5].e.kind}): its ramp climbs ${Math.abs(p[2] - q[2]).toFixed(1)} m in ${room.toFixed(0)} m to edge ${q[5].e.a}-${q[5].e.b}`)
+    }
   }
   function areaF(r, x, z) {
     let f = nodes[r].y + swell(x, z)
+    if (pins[r]) {
+      let num = 0, den = 1
+      for (const [gx, gz, rise, flat, R] of pins[r]) {
+        const u = Math.hypot(x - gx, z - gz) - flat
+        if (u <= 0) return f + rise
+        const t = Math.min(1, u / (3 * R)), w = ((R * R) / (u * u)) * (1 - t * t * (3 - 2 * t))
+        num += rise * w; den += w
+      }
+      return f + num / den
+    }
     for (const [gx, gz, rise, flat, reach] of skirts[r]) {
       const t = clamp(1 - (Math.hypot(x - gx, z - gz) - flat) / reach, 0, 1)
       f += rise * t * t * (3 - 2 * t)
@@ -186,24 +233,30 @@ export function sculpt(lab) {
     }
   })
 
-  // Bridges: a deck along the line between the nodes over the ravine it crosses, 3 m onto the floor each side, bowed sideways and varying in width.
-  const decks = []
+  // Bridges: a deck along the line between the nodes over the ravine it crosses, 3 m onto the floor each side, bowed sideways and varying in width. With no ravine stroke on its line, its own two areas' seam becomes the ravine (`seam`, SEAM_RAVINE wide).
+  const decks = [], seamRavine = new Set()
   const deckBend = (dk, u) => dk.bend * Math.sin(Math.PI * u) * (1 + 0.3 * noise.simplex2(u * 3, dk.i * 3.7))
   for (const L of links) {
     if (L.e.kind !== 'bridge') continue
     const A = nodes[L.a].at, B = nodes[L.b].at, dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz)
+    const key = pairKey(L.a, L.b)
     let first = -1, last = -1
-    for (let t = 0; t <= 1; t += 0.25 / len) {
-      if (force[Math.round(A[1] + dz * t) * n + Math.round(A[0] + dx * t)] !== KIND.RAVINE) continue
-      if (first < 0) first = t
-      last = t
+    const scan = (hit) => {
+      for (let t = 0; t <= 1; t += 0.25 / len) {
+        const q = Math.round(A[1] + dz * t) * n + Math.round(A[0] + dx * t)
+        if (!hit(q)) continue
+        if (first < 0) first = t
+        last = t
+      }
     }
-    if (first < 0) throw new Error(`bridge ${L.e.a}-${L.e.b}: crosses no ravine`)
+    scan((q) => force[q] === KIND.RAVINE)
+    if (first < 0) { seamRavine.add(key); scan((q) => pairKey(own[q], run[q]) === key && S[q] < SEAM_RAVINE) }
+    if (first < 0) throw new Error(`edge ${L.e.a}-${L.e.b} (bridge): crosses no ravine`)
     const t0 = first - 3 / len, t1 = last + 3 / len, span = (t1 - t0) * len
     const dk = { e: L.e, i: L.i, ax: A[0], az: A[1], dx, dz, len, t0, t1, span, hw: L.e.w / 2, bend: (u01(seed, L.i, 9) < 0.5 ? -1 : 1) * (0.08 + 0.08 * u01(seed, L.i, 10)) * span }
     dk.y0 = areaF(L.a, A[0] + dx * t0, A[1] + dz * t0)
     dk.y1 = areaF(L.b, A[0] + dx * t1, A[1] + dz * t1)
-    if (Math.abs(dk.y1 - dk.y0) / span > 0.1) throw new Error(`bridge ${L.e.a}-${L.e.b}: grade ${((dk.y1 - dk.y0) / span).toFixed(2)} is over 0.1`)
+    if (Math.abs(dk.y1 - dk.y0) / span > 0.1) throw new Error(`edge ${L.e.a}-${L.e.b} (bridge): grade ${((dk.y1 - dk.y0) / span).toFixed(2)} is over 0.1`)
     decks.push(dk)
     L.deck = dk
   }
@@ -258,7 +311,7 @@ export function sculpt(lab) {
       const x = (gx + 0.2 + 0.6 * u01(seed, gx, gz, 12)) * P.grid, z = (gz + 0.2 + 0.6 * u01(seed, gx, gz, 13)) * P.grid, r = P.r[0] + (P.r[1] - P.r[0]) * u01(seed, gx, gz, 14)
       if (x < 10 || z < 10 || x > n - 11 || z > n - 11) continue
       const k = Math.round(z) * n + Math.round(x)
-      if (S[k] < r + 6 || trail[k] < r + 4 || force[k] || deckY[k] === deckY[k]) continue
+      if (S[k] < r + 6 || trail[k] < r + 4 || force[k] || deckY[k] === deckY[k] || (bound && bound.d[k] > -r - 4)) continue
       if (nodes.some((d) => Math.hypot(x - d.at[0], z - d.at[1]) < r + 8)) continue
       if (links.some((L) => L.gap && Math.hypot(x - L.gap.x, z - L.gap.z) < L.gap.half * 1.4 + r + 5)) continue
       if (cave && Math.hypot(x - cave.x, z - cave.z) < cave.len + r + 6) continue
@@ -304,11 +357,23 @@ export function sculpt(lab) {
       }
     }
   }
+  // Past a territory's edge (bound.d > 0): the sea, and on land a band BOUND wide that rises as a cliff where the neighbour's ground stands a cliff over the floor, falls away where it stands a cliff under, and is otherwise a thicket, ridge or ravine in runs of about 45 m; past the band, the neighbour's ground itself, out of reach. An exit's doorway stays floor.
+  const doorway = (i, j) => exits.some((d) => Math.hypot(i - d.at[0], j - d.at[1]) < 7)
+  const edgeKind = (k, i, j, f) => {
+    if (bound.sea[k]) return KIND.WATER
+    if (bound.d[k] > BOUND * (1 + 0.3 * noise.simplex2(i / 13 + 61, j / 13))) return KIND.BEYOND
+    const dh = bound.ground[k] - f
+    if (dh >= CLIFF) return KIND.WALL
+    if (dh <= -CLIFF) return KIND.DROP
+    const u = u01(seed, Math.floor((i + 15 * noise.simplex2(i / 30, j / 30 + 7)) / 45), Math.floor((j + 15 * noise.simplex2(i / 30 + 7, j / 30)) / 45), 19)
+    return u < st.ravine[0] ? KIND.RAVINE : u < st.ravine[0] + (1 - st.ravine[0]) * st.thicket ? KIND.THICKET : KIND.WALL
+  }
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0, a = own[k], fa = areaF(a, i, j)
     F[k] = fa; Fr[k] = areaF(run[k], i, j)
+    if (bound && bound.d[k] > 0 && !doorway(i, j)) { kind[k] = edgeKind(k, i, j, fa); continue }
     let kk = force[k]
-    if (!kk && (i < 4 || j < 4 || i > n - 5 || j > n - 5) && !exits.some((d) => Math.hypot(i - d.at[0], j - d.at[1]) < 7)) kk = KIND.WALL
+    if (!kk && !bound && (i < 4 || j < 4 || i > n - 5 || j > n - 5) && !doorway(i, j)) kk = KIND.WALL
     if (!kk) {
       for (const p of pillars) {
         if (Math.hypot(i - p.x, j - p.z) < p.r * (1 + 0.25 * noise.simplex2(i / 3, j / 3 + 50))) { kk = KIND.WALL; lift[k] = p.h }
@@ -321,7 +386,7 @@ export function sculpt(lab) {
       const { x, z, nx, nz, half } = L.gap, al = Math.abs((i - x) * nx + (j - z) * nz), along = Math.min(al, Math.max(S[k], al / 2)), across = (i - x) * nz - (j - z) * nx
       return Math.hypot(across / half, along / Math.max(half, 4)) < 1 + 0.3 * noise.simplex2(i / 7 + L.i * 13, j / 7)
     }
-    const clear = links.some((L) => L.deck ? (frame(L.deck, i, j), fr.u > -0.3 && fr.u < 1.3 && Math.abs(fr.e) < fr.hw + 4) : inGap(L))
+    const clearBy = links.find((L) => L.deck ? (frame(L.deck, i, j), fr.u > -0.3 && fr.u < 1.3 && Math.abs(fr.e) < fr.hw + 4) : inGap(L))
     const width = 1.4 * clamp(0.5 + 0.8 * noise.fbm(i / 20 + 31, j / 20, 3), 0, 1), room = busy(i, j)
     // A ridge's half-thickness: mostly 1.5-4 m with lumps out to 1.5 + st.ridge (forest 10), thinning to 1.5 by a gap or node.
     const ridge = Math.min(1.5 + st.ridge * clamp(0.5 + 1.1 * noise.fbm(i / 45 + 31, j / 45, 3), 0, 1) ** 2, 1.5 + Math.max(0, room - 4) / 2)
@@ -333,8 +398,9 @@ export function sculpt(lab) {
       if (L && s < 1.5 && !L.deck && inGap(L) && Math.hypot(i - L.gap.x, j - L.gap.z) < L.gap.flat) { const d = L.a === a ? fa - fb : fb - fa; L.lo = Math.min(L.lo, d); L.hi = Math.max(L.hi, d) }
       // A path's own level seam also stays off its trail past the gap, where a thick ridge or thicket band would pinch the way shut. Cleared seams keep 0.3 m inside the step band, as the floors also shift from pixel to pixel.
       const onTrail = L && (L.e.kind === 'path' || L.e.kind === 'hidden') && trailOf[k] === L.i && trail[k] < L.gap.half
+      const seam = seamRavine.has(pairKey(a, b)), clear = clearBy && !(seam && clearBy === L)
       if (kk || ((clear || onTrail) && Math.abs(fa - fb) <= MOVE.step - 0.3) || Math.abs(fa - fb) >= CLIFF) continue
-      if (u01(seed, pairKey(a, b), 17) < st.ravine[0]) { if (s < st.ravine[1] * (1 + 0.3 * noise.simplex2(i / 11, j / 11 + 23))) kk = KIND.RAVINE; continue }
+      if (seam || u01(seed, pairKey(a, b), 17) < st.ravine[0]) { if (s < (seam ? SEAM_RAVINE : st.ravine[1]) * (1 + 0.3 * noise.simplex2(i / 11, j / 11 + 23))) kk = KIND.RAVINE; continue }
       const level = Math.abs(fa - fb) <= MOVE.step && u01(seed, pairKey(a, b), 16) < st.thicket
       if (s < (level ? 1.3 + width : ridge)) kk = level ? KIND.THICKET : KIND.WALL
     }
@@ -367,13 +433,24 @@ export function sculpt(lab) {
   const lo = filter(L0, n, NEAR, -1), hi = filter(L0, n, NEAR, 1)
 
   // Pass 2: each obstacle's height, at least `death` above or below every floor near it, so no step to it is ambiguous.
+  // The sea's surface: sea level, or under every floor within 12 m of the water if any sits lower. The neighbour's ground is held within 40 m of the floors, which keeps the lattice short.
+  let waterY = Infinity, ground = null
+  if (bound) {
+    const toWater = dist2(kind.map((kk) => (kk === KIND.WATER ? 1 : 0)), n)
+    waterY = bound.seaY
+    for (let k = 0; k < N; k++) if (isFloor[k] && toWater[k] < 144) waterY = Math.min(waterY, F[k] - 1.5)
+    const ys = nodes.map((d) => d.y)
+    ground = bound.ground.map((g) => clamp(g, Math.min(...ys) - 40, Math.max(...ys) + 40))
+  }
   const O = new Float32Array(N)
   for (let k = 0; k < N; k++) {
-    const i = k % n, j = (k / n) | 0, f = F[k], kk = kind[k]
+    const i = k % n, j = (k / n) | 0, f = F[k], kk = kind[k], out = bound && bound.d[k] > 0
     const l = Math.min(lo[k] === lo[k] ? lo[k] : f, f), u = Math.max(hi[k] === hi[k] ? hi[k] : f, f)
-    if (kk === KIND.WALL) O[k] = u + MOVE.death + 1 + Math.max(lift[k], st.wallTop * clamp(0.5 + 0.8 * noise.fbm(i / 38 + 3, j / 38 - 2, 2), 0, 1) ** 1.5 + 2 * noise.fbm(i / 23 - 5, j / 23 + 9, 2))
+    if (kk === KIND.WALL) O[k] = Math.max(out ? ground[k] : -Infinity, u + MOVE.death + 1 + Math.max(lift[k], st.wallTop * clamp(0.5 + 0.8 * noise.fbm(i / 38 + 3, j / 38 - 2, 2), 0, 1) ** 1.5 + 2 * noise.fbm(i / 23 - 5, j / 23 + 9, 2)))
     else if (kk === KIND.RAVINE) O[k] = l - RAVINE_DEPTH
-    else if (kk === KIND.DROP) O[k] = l - MOVE.death - 2
+    else if (kk === KIND.DROP) O[k] = Math.min(out ? ground[k] : Infinity, l - MOVE.death - 2)
+    else if (kk === KIND.WATER) O[k] = Math.min(waterY - 3, l - MOVE.death - 2)
+    else if (kk === KIND.BEYOND) O[k] = ground[k]
     else O[k] = f
   }
 
@@ -403,7 +480,7 @@ export function sculpt(lab) {
     }
     if (q < 0) continue
     if (kind[q] === KIND.WALL) { Ow[k] = O[q]; Dw[k] = D[k]; girth[k] = wallD[q] }
-    else if (kind[q] === KIND.DROP || kind[q] === KIND.RAVINE) {
+    else if (kind[q] === KIND.DROP || kind[q] === KIND.RAVINE || kind[q] === KIND.WATER) {
       Ow[k] = Ol[k] = O[q]
       lip[k] = 2.5 * clamp(0.5 + 0.9 * noise.simplex2(i / 17 + 40, j / 17), 0, 1)
     }
@@ -555,5 +632,5 @@ export function sculpt(lab) {
     return pts
   }
 
-  return { lab, n, N, ny, yMin, yMax, D, F, own, trail, kind, O, rav, deckY, decks, links, cave, byId, at, fillGrid, inCave, deckPoint, route }
+  return { lab, n, N, ny, yMin, yMax, D, F, own, trail, kind, O, rav, deckY, decks, links, cave, waterY, byId, at, fillGrid, inCave, deckPoint, route }
 }

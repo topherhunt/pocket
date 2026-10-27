@@ -91,6 +91,12 @@ const groups = {}
   geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mesh.color.map((v) => Math.pow(Math.max(0, v), 2.2))), 3))
   geo.setIndex(new THREE.BufferAttribute(mesh.index, 1))
   groups.terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }))
+  // The sea, run out past the patch to the fog.
+  if (Number.isFinite(field.waterY)) {
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a5d78, transparent: true, opacity: 0.85 }))
+    sea.position.set(lab.size / 2, field.waterY, lab.size / 2)
+    groups.terrain.add(sea)
+  }
 }
 
 const floorAt = (x, z) => field.F[Math.round(z) * field.n + Math.round(x)]
@@ -208,7 +214,7 @@ groups.walk = walk()
 groups.faults = faults()
 for (const [k, g] of Object.entries(groups)) { g.visible = show[k] ?? true; scene.add(g) }
 
-const kinds = [0, 0, 0, 0, 0, 0]
+const kinds = [0, 0, 0, 0, 0, 0, 0, 0]
 for (const k of field.kind) kinds[k]++
 const pct = (v) => `${((v / field.N) * 100).toFixed(0)}%`
 const floorY = field.F.filter((_, k) => field.kind[k] === 0), yLo = Math.min(...floorY), yHi = Math.max(...floorY)
@@ -227,7 +233,8 @@ $('stats').textContent = [
   `${lab.size} m ${lab.biome} patch, lattice ${field.n}x${field.ny}x${field.n} at 1 m, y ${field.yMin}..${field.yMax}`,
   `floors span ${yLo.toFixed(0)}..${yHi.toFixed(0)} m (${(yHi - yLo).toFixed(0)} m)`,
   `edges: ${Object.entries(lab.edges.reduce((m, e) => ((m[e.kind] = (m[e.kind] ?? 0) + 1), m), {})).map(([k, v]) => `${k} ${v}`).join(', ')}`,
-  `floor ${pct(kinds[0])}, wall ${pct(kinds[1])}, drop ${pct(kinds[2])}, ravine ${pct(kinds[3])}, thicket ${pct(kinds[4])}, sloped face ${pct(kinds[5])}`,
+  `slopes (paths climbing 3 m or more) ${lab.edges.filter((e) => (e.kind === 'path' || e.kind === 'hidden') && Math.abs(field.byId.get(e.a).y - field.byId.get(e.b).y) >= 3).length} vs ladders and ropes ${lab.edges.filter((e) => e.kind === 'ladder' || e.kind === 'rope').length}`,
+  `floor ${pct(kinds[0])}, wall ${pct(kinds[1])}, drop ${pct(kinds[2])}, ravine ${pct(kinds[3])}, thicket ${pct(kinds[4])}, sloped face ${pct(kinds[5])}, sea ${pct(kinds[6])}, beyond the edge ${pct(kinds[7])}`,
   `${(mesh.index.length / 3000).toFixed(0)}k tris, ${(mesh.position.length / 3000).toFixed(0)}k verts`,
   `${flora.trees.length / 4} trees, ${flora.bushes.length / 4} bushes`,
   `sculpt ${(t1 - t0).toFixed(0)} ms, mesh ${(t2 - t1).toFixed(0)} ms, walk ${(t3 - t2).toFixed(0)} ms`,

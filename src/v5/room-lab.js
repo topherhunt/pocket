@@ -1,21 +1,23 @@
-// A v5 room fitted to the macro terrain (bible §9 build step 3): one room of v4's graph stretched over the 256 m lab patch, its exits on the patch's edge toward the rooms they lead to, and a walk graph whose floors follow the macro slope. Heights scale about the room's mean with the plan, as v4's rooms do, so a slope keeps its grade. Three-free.
+// A v5 room fitted to the macro terrain (bible §9 build step 3): one room of v4's graph stretched over the 256 m lab patch in its own outline, its exits where its borders with the rooms they lead to are, the sea and its neighbours' ground beyond, and a walk graph whose floors follow the macro slope. Heights scale about the room's mean with the plan, as v4's rooms do, so a slope keeps its grade. Three-free.
 import { mulberry32 } from '../sim/mathx.js'
+import { Noise } from '../sim/noise.js'
 import { hash32 } from '../sim/score.js'
-import { areas, sculpt } from './sculpt.js'
+import { areas, dist2, sculpt } from './sculpt.js'
+import { styleOf } from './style.js'
 
 export const ROOM5 = {
-  size: 256, spacing: 64, jitter: 13, // interior nodes on a jittered grid
+  size: 256, spacing: 44, // interior nodes picked farthest-first over the territory until the next would sit under this from every node, so narrow arms get them too
   terrace: 9, ledge: 2.4, wobble: 0.15, // floors snap to terraces of the macro slope this tall, or a ledge above one, then spread this much (m): any two floors then differ by under 0.5, by a drop, or by a cliff, never by a forbidden step where three areas meet
-  corner: 30, exitGap: 50, exitClear: 34, // exits stay this far from a corner and from each other; interior nodes this far from an exit
-  path: 3, cliff: 6, // floor differences a path may climb and a ladder or rope needs; a ledge apart is also a drop
-  touch: 8, clear: 9, // boundary pixels this far clear of any third area before two areas count as touching (a path's gap needs half its width plus 5 m)
-  loopOdds: 0.45, ropeOdds: 0.8, dropOdds: 0.6, hiddenOdds: 0.5,
+  inset: 10, exitGap: 30, exitClear: 34, inner: 14, // exits sit this far inside the territory's edge and at least this far apart; interior nodes this far from an exit and from the edge
+  cliff: 6, // the floor difference a ladder or rope needs; a ledge apart is also a drop, and the biome's ramp sets what a path may climb
+  touch: 8, clear: 7, rimClear: 7, // boundary pixels this far clear of any third area, and of the territory's edge, before two areas count as touching (a path's gap needs half its width plus 5 m)
+  loopOdds: 0.45, ropeOdds: 0.8, dropOdds: 0.6, hiddenOdds: 0.5, ropes: 2, // at most this many ropes, as one-way ways read as a chore
   minExits: 3, // planGraph's: a room with fewer takes any spare border as an exit
 }
 
 /** The lab (lab-graph.js's shape) for room `id` of `graph` on `macro`, with `room` describing the fit. */
 export function roomLab(graph, macro, id) {
-  const room = graph.rooms[id], R5 = ROOM5, size = R5.size, mid = size / 2
+  const room = graph.rooms[id], R5 = ROOM5, size = R5.size, mid = size / 2, st = styleOf(room.biome)
   const rand = mulberry32(hash32(room.seed, 0x5a0))
   const [cx, cz] = room.centroid
   let ext = 0
@@ -30,66 +32,103 @@ export function roomLab(graph, macro, id) {
     return R5.terrace * (Math.floor(t) + (r >= 2 / 3 ? 1 : 0)) + (r >= 1 / 3 && r < 2 / 3 ? R5.ledge : 0) + wob
   }
 
-  // Exits: each v4 exit's bearing from the centroid, carried to the patch edge and spread along it.
-  const side = size - 2 * R5.corner
-  const exits = room.exits.map((eid) => {
-    const e = graph.edges[eid], a = Math.atan2(e.at[1] - cz, e.at[0] - cx), dx = Math.cos(a), dz = Math.sin(a)
-    const t = mid / Math.max(Math.abs(dx), Math.abs(dz)), x = mid + dx * t, z = mid + dz * t
-    const along = (v) => Math.min(side, Math.max(0, v - R5.corner))
-    const q = Math.abs(dz) >= Math.abs(dx) ? (dz < 0 ? along(x) : 2 * side + side - along(x)) : (dx > 0 ? side + along(z) : 3 * side + side - along(z))
-    return { e, q, to: e.a === id ? e.b : e.a }
-  }).sort((u, v) => u.q - v.q)
-  // Spread forward, then back from where the last would lap the first, so a cluster opens both ways round the loop.
-  const loop = 4 * side
-  if (exits.length * R5.exitGap > loop) throw new Error(`room ${id}: ${exits.length} exits do not fit round the patch`)
-  for (let p = 1; p < exits.length; p++) exits[p].q = Math.max(exits[p].q, exits[p - 1].q + R5.exitGap)
-  for (let p = exits.length - 1; p >= 0; p--) exits[p].q = Math.min(exits[p].q, p === exits.length - 1 ? exits[0].q + loop - R5.exitGap : exits[p + 1].q - R5.exitGap)
-  const nodes = exits.map(({ e, q, to }, p) => {
-    const qq = ((q % loop) + loop) % loop, sd = Math.floor(qq / side), u = R5.corner + (qq % side)
-    const at = [[u, 4], [size - 4, u], [size - u, size - 4], [4, size - u]][sd]
-    return { id: `x${p}`, at, y: level(at, 0), kind: 'exit', to, via: e.kind }
-  })
-  const g = R5.spacing
-  for (let j = 0; j < size / g; j++) {
-    for (let i = 0; i < size / g; i++) {
-      const at = [(i + 0.5) * g + R5.jitter * (2 * rand() - 1), (j + 0.5) * g + R5.jitter * (2 * rand() - 1)]
-      const y = level(at, R5.wobble * (2 * rand() - 1))
-      if (nodes.some((d) => d.kind === 'exit' && Math.hypot(d.at[0] - at[0], d.at[1] - at[1]) < R5.exitClear)) continue
-      nodes.push({ id: `n${nodes.length}`, at, y, kind: 'glade' })
-    }
+  const n = size + 1, bound = territory(graph, macro, id, room.seed, ([x, z]) => [cx + (x - mid) / s, cz + (z - mid) / s], n)
+  bound.ground = new Float32Array(n * n).map((_, k) => H(k % n, (k / n) | 0))
+  bound.seaY = -room.height.mean * s
+  const d = (at) => {
+    const i = Math.round(at[0]), j = Math.round(at[1])
+    return i >= 0 && j >= 0 && i < n && j < n ? bound.d[j * n + i] : Infinity
   }
 
-  // Which areas touch, along enough boundary clear of a third area for a gap, and how wide a gap that clearance allows. Two exits never join. An inner node whose area touches nothing goes; an exit that touches nothing gets a glade in front of it, in place of any inner node near there. Then the areas are drawn again.
-  const n = size + 1
-  let pairs
+  // Exits: each v4 exit's place on the border, mapped onto the patch and walked down the territory's distance field until it is R5.inset inside, then, if an exit already placed is under R5.exitGap away, moved to the nearest point that far inside clear of them all.
+  let rim
+  const reshape = (inside) => {
+    bound.d = shape(inside, n)
+    rim = []
+    for (let k = 0; k < n * n; k++) if (Math.abs(bound.d[k] + R5.inset) < 0.75) rim.push([k % n, (k / n) | 0])
+  }
+  reshape(bound.d.map((v) => (v <= 0 ? 1 : 0)))
+  let nodes = []
+  for (const [p, eid] of room.exits.entries()) {
+    const e = graph.edges[eid], to = e.a === id ? e.b : e.a
+    let at = [(e.at[0] - cx) * s + mid, (e.at[1] - cz) * s + mid].map((v) => Math.min(n - 1, Math.max(0, Math.round(v))))
+    while (d(at) > -R5.inset) {
+      let best = at
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const q = [at[0] + di, at[1] + dj]; if (d(q) < d(best)) best = q }
+      if (best === at) throw new Error(`room ${id}: exit to room ${to} finds no way inside`)
+      at = best
+    }
+    const far = (q) => nodes.every((x) => Math.hypot(x.at[0] - q[0], x.at[1] - q[1]) >= R5.exitGap)
+    if (!far(at)) {
+      const free = rim.filter(far)
+      if (!free.length) throw new Error(`room ${id}: no room on the rim for the exit to room ${to}`)
+      at = free.reduce((m, q) => (Math.hypot(q[0] - at[0], q[1] - at[1]) < Math.hypot(m[0] - at[0], m[1] - at[1]) ? q : m))
+    }
+    nodes.push({ id: `x${p}`, at, y: level(at, 0), kind: 'exit', to, via: e.kind })
+  }
+  const spots = []
+  for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (d([i, j]) <= -R5.inner) spots.push([i, j])
+  const gapTo = spots.map((q) => Math.min(...nodes.map((x) => Math.hypot(x.at[0] - q[0], x.at[1] - q[1]) - (R5.exitClear - R5.spacing))))
   for (;;) {
-    const A = areas({ seed: room.seed, size, nodes }), touch = new Map()
+    let best = -1
+    for (let q = 0; q < spots.length; q++) if (best < 0 || gapTo[q] > gapTo[best]) best = q
+    if (best < 0 || gapTo[best] < R5.spacing) break
+    const at = spots[best]
+    nodes.push({ id: `n${nodes.length}`, at, y: level(at, R5.wobble * (2 * rand() - 1)), kind: 'glade' })
+    spots.forEach((q, o) => { gapTo[o] = Math.min(gapTo[o], Math.hypot(at[0] - q[0], at[1] - q[1])) })
+  }
+
+  // Which areas touch, along enough boundary clear of a third area for a gap, and how wide a gap that clearance allows. Two exits never join. An inner node whose area touches nothing goes; an exit that touches nothing gets a glade up to 40 m further into the territory, in place of any inner node near there. An exit still alone, or whose glade would crowd another's, or cut off from most of the nodes by gaps no band bridges, moves along the rim to beside the joined floors, up to 3 times; inner nodes cut off go, and the land of every area cut off leaves the territory. Then the areas are drawn again.
+  const gap = (a, b) => Math.abs(nodes[a].y - nodes[b].y)
+  const band = (a, b) => (gap(a, b) <= st.ramp ? 'path' : gap(a, b) >= R5.cliff ? 'cliff' : null)
+  const apart = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), moved = nodes.map(() => 0)
+  const shift = (r, joined) => {
+    if (++moved[r] > 3) throw new Error(`room ${id}: exit ${nodes[r].id} touches no area`)
+    const by = nodes.filter((x) => x.kind === 'glade' && !x.id.startsWith('f') && joined(x))
+    const near = (q) => Math.min(...by.map((x) => apart(x.at, q)))
+    const free = rim.filter((q) => nodes.every((x, o) => o === r || x.kind !== 'exit' || apart(x.at, q) >= R5.exitGap) && near(q) >= 20)
+    if (!free.length) throw new Error(`room ${id}: no rim beside the joined floors for exit ${nodes[r].id}`)
+    const cost = (q) => apart(q, nodes[r].at) + 3 * Math.max(0, near(q) - 30)
+    const at = free.reduce((m, q) => (cost(q) < cost(m) ? q : m))
+    Object.assign(nodes[r], { at, y: level(at, 0) })
+    nodes = nodes.filter((x) => x.id !== `f${r}` && !(x.kind === 'glade' && apart(x.at, at) < 20))
+  }
+  let pairs, A
+  for (;;) {
+    A = areas({ seed: room.seed, size, nodes, bound })
+    const touch = new Map()
     for (let k = 0; k < n * n; k++) {
       const i = k % n, j = (k / n) | 0
-      if (A.S[k] >= 1 || A.S3[k] < R5.clear || i < 6 || j < 6 || i > n - 7 || j > n - 7) continue
+      if (A.S[k] >= 1 || A.S3[k] < R5.clear || bound.d[k] > -R5.rimClear || !A.seam(k)) continue
       const a = Math.min(A.own[k], A.run[k]), b = Math.max(A.own[k], A.run[k]), key = a * 256 + b
       if (nodes[a].kind === 'exit' && nodes[b].kind === 'exit') continue
       const t = touch.get(key) ?? { c: 0, clear: 0 }
-      t.c++; t.clear = Math.max(t.clear, A.S3[k])
+      t.c++; t.clear = Math.max(t.clear, Math.min(A.S3[k], -bound.d[k]))
       touch.set(key, t)
     }
     pairs = [...touch].filter(([, t]) => t.c >= R5.touch).map(([key, t]) => [key >> 8, key & 255, t.clear])
     const lone = nodes.findIndex((d, r) => !pairs.some(([a, b]) => a === r || b === r))
-    if (lone < 0) break
+    if (lone < 0) {
+      const parent = nodes.map((_, r) => r), find = (r) => (parent[r] === r ? r : (parent[r] = find(parent[r])))
+      for (const [a, b] of pairs) if (band(a, b)) parent[find(a)] = find(b)
+      const roots = nodes.map((_, r) => find(r)), count = (c) => roots.filter((x) => x === c).length
+      const home = roots.reduce((m, c) => (count(c) > count(m) ? c : m))
+      if (roots.every((c) => c === home)) break
+      const exits = roots.map((_, r) => r).filter((r) => nodes[r].kind === 'exit'), joined = new Set(nodes.filter((_, r) => roots[r] === home))
+      reshape(bound.d.map((v, k) => (v <= 0 && roots[A.own[k]] === home ? 1 : 0)))
+      nodes = nodes.filter((x, r) => x.kind === 'exit' || roots[r] === home)
+      for (const r of exits) if (roots[r] !== home) shift(r, (x) => joined.has(x))
+      continue
+    }
     if (nodes[lone].kind !== 'exit') { nodes.splice(lone, 1); continue }
-    const x = nodes[lone].at, l = Math.hypot(mid - x[0], mid - x[1]), at = [x[0] + ((mid - x[0]) * 40) / l, x[1] + ((mid - x[1]) * 40) / l]
-    if (nodes.some((d) => d.id === `f${lone}`)) throw new Error(`room ${id}: exit ${nodes[lone].id} touches no area`)
-    for (let r = nodes.length - 1; r >= 0; r--) if (nodes[r].kind === 'glade' && Math.hypot(nodes[r].at[0] - at[0], nodes[r].at[1] - at[1]) < 30) nodes.splice(r, 1)
+    let at = nodes[lone].at
+    for (let t = 0; t < 40; t++) at = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([di, dj]) => [at[0] + di, at[1] + dj]).reduce((m, q) => (d(q) < d(m) ? q : m), at)
+    if (nodes.some((d) => d.id === `f${lone}` || (d.id.startsWith('f') && apart(d.at, at) < 30))) { const joined = new Set(nodes.filter((_, q) => pairs.some(([a, b]) => a === q || b === q))); shift(lone, (x) => joined.has(x)); continue }
+    for (let r = nodes.length - 1; r >= 0; r--) if (nodes[r].kind === 'glade' && apart(nodes[r].at, at) < 30) nodes.splice(r, 1)
     nodes.push({ id: `f${lone}`, at, y: level(at, 0), kind: 'glade' })
   }
-  const gap = (a, b) => Math.abs(nodes[a].y - nodes[b].y)
-  const band = (a, b) => (gap(a, b) <= R5.path ? 'path' : gap(a, b) >= R5.cliff ? 'cliff' : null)
 
-  const parent = nodes.map((_, r) => r), find = (r) => (parent[r] === r ? r : (parent[r] = find(parent[r])))
-  for (const [a, b] of pairs) if (band(a, b)) parent[find(a)] = find(b)
-  if (nodes.some((_, r) => find(r) !== find(0))) throw new Error(`room ${id}: floors between the bands split the areas`)
-
-  // A tree of paths and ladders (paths preferred), loops of path, ropes down cliffs, drops down ledges, hidden spurs to leaves.
+  // A tree of paths and ladders (paths preferred), loops of path, ropes down cliffs, drops down ledges, hidden spurs (narrow, so climbing at most 3 m) to leaves.
   const edges = [], used = new Set(), adj = nodes.map(() => [])
   const add = (a, b, kind, w) => {
     edges.push(w === undefined ? { a: nodes[a].id, b: nodes[b].id, kind } : { a: nodes[a].id, b: nodes[b].id, kind, w })
@@ -98,13 +137,14 @@ export function roomLab(graph, macro, id) {
   const hi = (a, b) => (nodes[a].y >= nodes[b].y ? [a, b] : [b, a])
   const clearOf = new Map(pairs.map(([a, b, c]) => [a * 256 + b, c]))
   const width = (a, b) => Math.max(3, Math.min(Math.round(8 + 8 * rand()), Math.floor(2 * (clearOf.get(Math.min(a, b) * 256 + Math.max(a, b)) - 5.5))))
-  parent.forEach((_, r) => { parent[r] = r })
-  const ranked = pairs.filter(([a, b]) => band(a, b)).map(([a, b]) => ({ a, b, cost: band(a, b) === 'path' ? 1 + gap(a, b) / 4 + rand() : 4 + rand() })).sort((u, v) => u.cost - v.cost)
+  const parent = nodes.map((_, r) => r), find = (r) => (parent[r] === r ? r : (parent[r] = find(parent[r])))
+  const ranked = pairs.filter(([a, b]) => band(a, b)).map(([a, b]) => ({ a, b, cost: band(a, b) === 'path' ? 1 + Math.min(3, gap(a, b)) / 4 + Math.max(0, gap(a, b) - 3) / 16 + rand() : 4 + rand() })).sort((u, v) => u.cost - v.cost)
   for (const { a, b } of ranked) {
     if (find(a) === find(b)) continue
     parent[find(a)] = find(b)
     band(a, b) === 'path' ? add(a, b, 'path', width(a, b)) : add(a, b, 'ladder')
   }
+  const ropes = () => edges.filter((x) => x.kind === 'rope').length
   const hops = (from, to) => {
     const seen = new Map([[from, 0]]), q = [from]
     while (q.length) { const r = q.shift(); for (const m of adj[r]) if (!seen.has(m)) { seen.set(m, seen.get(r) + 1); q.push(m) } }
@@ -115,30 +155,104 @@ export function roomLab(graph, macro, id) {
     const d = gap(a, b), kind = band(a, b)
     if (Math.abs(d - R5.ledge) < 0.6 && rand() < R5.dropOdds) add(...hi(a, b), 'drop', width(a, b))
     else if (kind === 'path' && hops(a, b) >= 3 && rand() < R5.loopOdds) add(a, b, 'path', width(a, b))
-    else if (kind === 'cliff' && rand() < R5.ropeOdds) add(...hi(a, b), 'rope')
+    else if (kind === 'cliff' && rand() < R5.ropeOdds && ropes() < R5.ropes) add(...hi(a, b), 'rope')
   }
-  // A ladder becomes a rope down wherever some other way still climbs back, so a slope reads as one-way drops with a few ladders up it.
+  // A ladder becomes a rope down wherever some other way still climbs back, up to the room's ropes.
   for (const e of edges.filter((x) => x.kind === 'ladder').sort(() => rand() - 0.5)) {
+    if (ropes() >= R5.ropes) break
     const [a, b] = hi(nodes.findIndex((d) => d.id === e.a), nodes.findIndex((d) => d.id === e.b))
     Object.assign(e, { a: nodes[a].id, b: nodes[b].id, kind: 'rope' })
     if (!strong(nodes, edges)) e.kind = 'ladder'
   }
+  // Slopes (paths climbing 3 m or more) outnumber ladders and ropes wherever spare pairs allow.
+  const climbs = edges.filter((x) => x.kind === 'ladder' || x.kind === 'rope').length
+  let slopes = edges.filter((x) => x.kind === 'path' && Math.abs(nodes.find((d) => d.id === x.a).y - nodes.find((d) => d.id === x.b).y) >= 3).length
+  for (const [a, b] of pairs.filter(([a, b]) => !used.has(a * 256 + b) && band(a, b) === 'path' && gap(a, b) >= 3).sort((u, v) => gap(...v) - gap(...u))) {
+    if (slopes > climbs) break
+    add(a, b, 'path', width(a, b)); slopes++
+  }
   for (const [r, d] of nodes.entries()) {
     if (d.kind !== 'glade' || adj[r].length !== 1) continue
     const e = edges.find((x) => x.a === d.id || x.b === d.id)
-    if (e.kind === 'path' && rand() < R5.hiddenOdds) { e.kind = 'hidden'; e.w = 2.4; d.kind = 'treasure' }
+    if (e.kind === 'path' && rand() < R5.hiddenOdds && gap(nodes.findIndex((x) => x.id === e.a), nodes.findIndex((x) => x.id === e.b)) <= 3) { e.kind = 'hidden'; e.w = 2.4; d.kind = 'treasure' }
+  }
+  // Stone arches: a level pair whose straight line between nodes crosses only their own seam, away from any third area, may be split by a ravine and bridged, whether a path joined them or not.
+  const brand = mulberry32(hash32(room.seed, 0xb41))
+  const arch = (a, b) => {
+    if (gap(a, b) > 0.5 || nodes[a].kind === 'exit' || nodes[b].kind === 'exit') return false
+    const [ax, az] = nodes[a].at, [bx, bz] = nodes[b].at, len = Math.hypot(bx - ax, bz - az)
+    let crossings = 0, prev = a
+    for (let t = 0; t <= len; t++) {
+      const k = Math.round(az + ((bz - az) * t) / len) * n + Math.round(ax + ((bx - ax) * t) / len)
+      if ((A.own[k] !== a && A.own[k] !== b) || bound.d[k] > -4) return false
+      if (A.own[k] !== prev) { crossings++; prev = A.own[k]; if (A.S3[k] < 12) return false }
+    }
+    return crossings === 1
+  }
+  for (const [a, b] of pairs) {
+    if (!(brand() < st.bridges) || !arch(a, b)) continue
+    const e = edges.find((x) => (x.a === nodes[a].id && x.b === nodes[b].id) || (x.a === nodes[b].id && x.b === nodes[a].id))
+    if (e && e.kind !== 'path') continue
+    if (e) Object.assign(e, { kind: 'bridge', w: 4 + Math.round(3 * brand()) })
+    else add(a, b, 'bridge', 4 + Math.round(3 * brand()))
   }
   const inner = nodes.filter((d) => d.kind === 'glade')
   if (inner.length) inner.reduce((m, d) => (d.y > m.y ? d : m)).kind = 'feature'
   if (inner.length > 1) inner[Math.floor(rand() * inner.length)].kind = 'lair'
 
   return {
-    seed: room.seed, size, biome: room.biome, nodes, edges, strokes: [], cave: null,
+    seed: room.seed, size, biome: room.biome, hills: st.hills, bound, nodes, edges, strokes: [], cave: null,
     room: { id, scale: s, relief: Math.max(...nodes.map((d) => d.y)) - Math.min(...nodes.map((d) => d.y)) },
   }
 }
 
-/** Sculpts a room's lab, dropping any loop, rope or drop whose seam the floors there do not honour (as sculpt reports it); a tree edge failing is a real fault and throws. Returns { lab, field, dropped }. */
+// The room's territory on the patch, `world` mapping a patch point to the macro map: a pixel is inside where the room's share of the four texels round it, wobbled, passes half, opened by 12 m (so no neck or spur under 24 m wide survives), kept to its largest piece with its holes filled and 6 m clear of the patch's edge; sea where the sea's share does. d is the signed distance to the territory's edge, negative inside.
+function territory(graph, macro, id, seed, world, n) {
+  const N = n * n, noise = new Noise(hash32(seed, 0x7e2)), inside = new Uint8Array(N), sea = new Uint8Array(N)
+  const share = (x, z, test) => {
+    const fx = Math.min(macro.n - 1.001, Math.max(0, (x - macro.origin) / macro.cell)), fz = Math.min(macro.n - 1.001, Math.max(0, (z - macro.origin) / macro.cell))
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, t = (a, b) => (test(graph.label[(j + b) * macro.n + i + a]) ? 1 : 0)
+    return (t(0, 0) * (1 - u) + t(1, 0) * u) * (1 - v) + (t(0, 1) * (1 - u) + t(1, 1) * u) * v
+  }
+  for (let k = 0; k < N; k++) {
+    const i = k % n, j = (k / n) | 0, [x, z] = world([i, j]), wob = 0.22 * noise.fbm(i / 24, j / 24, 2)
+    inside[k] = i >= 6 && j >= 6 && i <= n - 7 && j <= n - 7 && share(x, z, (l) => l === id) + wob > 0.5 ? 1 : 0
+    sea[k] = share(x, z, (l) => l < 0) + wob > 0.5 ? 1 : 0
+  }
+  const grow = (set, r) => dist2(set, n).map((q) => (q <= r * r ? 1 : 0))
+  inside.set(grow(grow(inside.map((v) => 1 - v), 12).map((v) => 1 - v), 12))
+  const d = shape(inside, n)
+  for (let k = 0; k < N; k++) if (d[k] <= 0) sea[k] = 0
+  return { d, sea }
+}
+
+// A territory's signed distance to its edge (negative inside), once it is kept to its largest piece with its holes filled.
+function shape(inside, n) {
+  const N = n * n
+  const pieces = (want) => {
+    const comp = new Int32Array(N).fill(-1), sizes = []
+    for (let k0 = 0; k0 < N; k0++) {
+      if (inside[k0] !== want || comp[k0] >= 0) continue
+      const c = sizes.length, stack = [k0]
+      comp[k0] = c; sizes.push(0)
+      while (stack.length) {
+        const k = stack.pop(), i = k % n
+        sizes[c]++
+        for (const q of [i > 0 ? k - 1 : -1, i < n - 1 ? k + 1 : -1, k - n, k + n]) if (q >= 0 && q < N && inside[q] === want && comp[q] < 0) { comp[q] = c; stack.push(q) }
+      }
+    }
+    return { comp, main: sizes.indexOf(Math.max(...sizes)) }
+  }
+  const keep = pieces(1)
+  for (let k = 0; k < N; k++) if (inside[k] && keep.comp[k] !== keep.main) inside[k] = 0
+  const out = pieces(0)
+  for (let k = 0; k < N; k++) if (!inside[k] && out.comp[k] !== out.comp[0]) inside[k] = 1
+  const toIn = dist2(inside, n), toOut = dist2(inside.map((v) => 1 - v), n), d = new Float32Array(N)
+  for (let k = 0; k < N; k++) d[k] = inside[k] ? 0.5 - Math.sqrt(toOut[k]) : Math.sqrt(toIn[k]) - 0.5
+  return d
+}
+
+/** Sculpts a room's lab, dropping any edge sculpt reports the floors there do not honour while the room stays connected without it. An edge it can't spare falls back: an arch to the path it was cut across, a ramp too crowded to sculpt to a ladder up its cliff; anything else throws. Returns { lab, field, dropped }. */
 export function sculptRoom(lab) {
   const dropped = []
   for (;;) {
@@ -147,9 +261,12 @@ export function sculptRoom(lab) {
     } catch (err) {
       const m = /^edge (\S+)-(\S+) \((\w+)\)/.exec(err.message)
       const e = m && lab.edges.find((x) => x.a === m[1] && x.b === m[2])
-      if (!e || !isSpare(lab, e)) throw err
-      dropped.push(`${e.a}-${e.b} ${e.kind}: ${err.message.slice(m[0].length + 2)}`)
-      lab = { ...lab, edges: lab.edges.filter((x) => x !== e) }
+      if (!e) throw err
+      const y = (id) => lab.nodes.find((d) => d.id === id).y
+      const kind = isSpare(lab, e) ? null : e.kind === 'bridge' ? 'path' : (e.kind === 'path' || e.kind === 'hidden') && Math.abs(y(e.a) - y(e.b)) >= ROOM5.cliff ? 'ladder' : undefined
+      if (kind === undefined) throw err
+      dropped.push(`${e.a}-${e.b} ${e.kind}${kind ? ' to ' + kind : ''}: ${err.message.slice(m[0].length + 2)}`)
+      lab = { ...lab, edges: kind ? lab.edges.map((x) => (x === e ? { ...e, kind } : x)) : lab.edges.filter((x) => x !== e) }
     }
   }
 }

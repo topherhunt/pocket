@@ -1,5 +1,6 @@
 // Meshes the sculpted field on its 1 m lattice and bakes light into vertex colours. Surface nets as in src/v2/caves/mesh.js, but each vertex solves a small QEF over its edge crossings' planes (pulled toward their mean), so a wall's lip stays a corner instead of a bevel. Three-free.
 import { hash32 } from '../sim/score.js'
+import { KIND } from './sculpt.js'
 import { styleOf } from './style.js'
 
 export const LOOK = { sun: [0.55, 0.62, -0.56] }
@@ -123,9 +124,9 @@ export function gridAt(field, grid, x, y, z) {
   return l0 * (1 - ty) + l1 * ty
 }
 
-// Sky occlusion, sun shadow, the biome's ground on what faces up, a trail's worn earth, strata tints on rock (banded between two colours where the biome has rock2), ravines and the cave's back shading to black.
+// Sky occlusion, sun shadow, the biome's ground on what faces up, a trail's worn earth, strata tints on rock (banded between two colours where the biome has rock2), ravines and the cave's back shading to black, and the neighbours' ground past a territory's edge hazed toward the sky.
 function bake(field, grid, position, normal, color) {
-  const { n, F, trail, rav, cave } = field
+  const { n, F, trail, rav, cave, kind } = field
   const look = styleOf(field.lab.biome).look
   const [sx, sy, sz] = LOOK.sun, sl = Math.hypot(sx, sy, sz)
   for (let v = 0; v < position.length / 3; v++) {
@@ -157,7 +158,7 @@ function bake(field, grid, position, normal, color) {
       const rx = x - cave.x, rz = z - cave.z, a = rx * cave.dx + rz * cave.dz, e = Math.abs(rx * cave.dz - rz * cave.dx)
       if (e < cave.half + 0.8 && y < cave.y + 5 && a > cave.open) dark = Math.min(dark, 1 - clamp((a - cave.open) / 5, 0, 1))
     }
-    const lv = light * dark
-    color[o] = r * lv; color[o + 1] = gg * lv; color[o + 2] = b * lv
+    const lv = light * dark, haze = kind[k] === KIND.BEYOND ? 0.35 : 0
+    color[o] = r * lv + (look.sky[0] - r * lv) * haze; color[o + 1] = gg * lv + (look.sky[1] - gg * lv) * haze; color[o + 2] = b * lv + (look.sky[2] - b * lv) * haze
   }
 }

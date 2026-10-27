@@ -34,11 +34,11 @@ npm install
 npm start
 ```
 
-`npm start` and `npm run dev` serve plain HTTP on port 5173; `npm run dev:https` serves the same thing with a self-signed certificate, which the Quest over LAN needs (WebXR needs a secure context, and only `localhost` counts as one without HTTPS).
+`npm start` and `npm run dev` serve plain HTTP on port 6271; `npm run dev:https` serves the same thing with a self-signed certificate, which the Quest over LAN needs (WebXR needs a secure context, and only `localhost` counts as one without HTTPS).
 
-- **Desktop:** `npm start`, then open `http://localhost:5173/`. Move with WASD or the arrow keys, `T` teleports, `G` grabs, `E` drops. Space and Shift fly up and down for surveying the map; click plants a measuring beam.
-- **Quest, over LAN:** `npm run dev:https`, then open `https://<your-lan-ip>:5173/` in Quest Browser, click through "Advanced" then "Proceed", and press Enter VR.
-- **Quest, over USB (no cert warning):** enable developer mode, run `adb reverse tcp:5173 tcp:5173`, and open `http://localhost:5173` on the headset.
+- **Desktop:** `npm start`, then open `http://localhost:6271/`. Move with WASD or the arrow keys, `T` teleports, `G` grabs, `E` drops. Space and Shift fly up and down for surveying the map; click plants a measuring beam.
+- **Quest, over LAN:** `npm run dev:https`, then open `https://<your-lan-ip>:6271/` in Quest Browser, click through "Advanced" then "Proceed", and press Enter VR.
+- **Quest, over USB (no cert warning):** enable developer mode, run `adb reverse tcp:6271 tcp:6271`, and open `http://localhost:6271` on the headset.
 
 `/` is the world, and `/?editor` is the same world with the authoring panel over it.
 
@@ -46,7 +46,7 @@ npm start
 
 | Command | What it does |
 | --- | --- |
-| `npm start`, `npm run dev` | Dev server on `0.0.0.0:5173` (HTTP, no HMR; reload the page) |
+| `npm start`, `npm run dev` | Dev server on `0.0.0.0:6271` (HTTP, no HMR; reload the page) |
 | `npm run dev:https` | The same dev server over HTTPS, for the Quest over LAN |
 | `npm run build` | Production build into `dist/`. Run it after every code change to confirm nothing broke |
 | `npm run preview` | Serve the built `dist/` |
@@ -64,7 +64,7 @@ npm run relay
 VITE_WS_URL=ws://localhost:3004/ws npm run dev
 ```
 
-For a headset, add `adb reverse tcp:3004 tcp:3004` next to the 5173 one. The relay carries pose, hand presence and avatar id only, and keeps nothing.
+For a headset, add `adb reverse tcp:3004 tcp:3004` next to the 6271 one. The relay carries pose, hand presence and avatar id only, and keeps nothing.
 
 ## Where things live
 
