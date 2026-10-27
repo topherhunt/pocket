@@ -128,8 +128,8 @@ export function sculpt(lab) {
     L.gap = { x, z, nx: nx / l, nz: nz / l, half: L.e.w / 2 }
   }
 
-  // An area's floor: its node's level, a swell shared by every area (so it never opens a step between two), and a skirt round each path gap that ramps it to meet the far side.
-  const swell = (x, z) => 1.5 * noise.fbm(x / 45 + 17, z / 45 - 4, 2)
+  // An area's floor: its node's level, a swell shared by every area (so it never opens a step between two), and a skirt round each path gap that ramps it to meet the far side. Its octaves' peak grades (0.34 + 0.19 + 0.13) plus a skirt's 0.27 stay under the 0.8 m step band; steeper, and the gate finds forbidden steps mid-floor.
+  const swell = (x, z) => 3.5 * noise.fbm(x / 70 + 17, z / 70 - 4, 2) + 0.6 * noise.fbm(x / 22 - 8, z / 22 + 3, 2) + 0.15 * noise.simplex2(x / 7 + 2, z / 7 - 11)
   const skirts = nodes.map(() => [])
   for (const L of links) {
     const { e, a, b, gap } = L, dy = nodes[b].y - nodes[a].y
@@ -306,17 +306,19 @@ export function sculpt(lab) {
   }
 
   // Pass 3: the field's per-pixel inputs. Ow is the top of the rock body beside or over a pixel and Dw the distance into it, Ol the low ground under it, lip how far a floor's edge overhangs the ravine beside it, foot the floor a face rises from (it is plumb below foot + 2.5), and mono 1 on a cliff, whose face only ever leans outward as it rises, so it holds no shelf.
-  const Ow = new Float32Array(N), Ol = new Float32Array(N), Dw = new Float32Array(N).fill(NONE), lip = new Float32Array(N), foot = new Float32Array(N), mono = new Float32Array(N)
+  // girth is the half-thickness of the wall body a pixel's face belongs to (its deepest point nearby), which caps how far that face may flare and notch.
+  const Ow = new Float32Array(N), Ol = new Float32Array(N), Dw = new Float32Array(N).fill(NONE), lip = new Float32Array(N), foot = new Float32Array(N), mono = new Float32Array(N), girth = new Float32Array(N)
+  const wallD = filter(D.map((d, k) => (kind[k] === KIND.WALL ? d : NaN)), n, 4, 1)
   for (let k = 0; k < N; k++) {
     const kk = kind[k], i = k % n, j = (k / n) | 0
     foot[k] = hi[k] === hi[k] ? Math.max(hi[k], F[k]) : F[k]
-    if (kk === KIND.WALL) { Ow[k] = O[k]; Ol[k] = F[k]; Dw[k] = D[k]; continue }
+    if (kk === KIND.WALL) { Ow[k] = O[k]; Ol[k] = F[k]; Dw[k] = D[k]; girth[k] = wallD[k]; continue }
     if (kk === KIND.THICKET) { Ow[k] = Ol[k] = F[k]; continue }
     if (kk !== KIND.FLOOR) { Ow[k] = Ol[k] = O[k]; continue }
     Ow[k] = Ol[k] = F[k] - 30
     const cliff = Math.abs(F[k] - Fr[k]) >= CLIFF && S[k] < CLIFF_R ? S[k] : Infinity
     if (cliff < -D[k]) {
-      Ow[k] = Math.max(F[k], Fr[k]); Ol[k] = foot[k] = Math.min(F[k], Fr[k]); Dw[k] = F[k] > Fr[k] ? S[k] : -S[k]; mono[k] = 1
+      Ow[k] = Math.max(F[k], Fr[k]); Ol[k] = foot[k] = Math.min(F[k], Fr[k]); Dw[k] = F[k] > Fr[k] ? S[k] : -S[k]; mono[k] = 1; girth[k] = 99
       continue
     }
     if (D[k] < -BESIDE) continue
@@ -328,7 +330,7 @@ export function sculpt(lab) {
       }
     }
     if (q < 0) continue
-    if (kind[q] === KIND.WALL) { Ow[k] = O[q]; Dw[k] = D[k] }
+    if (kind[q] === KIND.WALL) { Ow[k] = O[q]; Dw[k] = D[k]; girth[k] = wallD[q] }
     else if (kind[q] === KIND.DROP || kind[q] === KIND.RAVINE) {
       Ow[k] = Ol[k] = O[q]
       lip[k] = 2.5 * clamp(0.5 + 0.9 * noise.simplex2(i / 17 + 40, j / 17), 0, 1)
@@ -370,10 +372,11 @@ export function sculpt(lab) {
     const u = c.lip > 0 ? c.lip * clamp((c.F - 1.2 - y) / 4, 0, 1) : 0
     let v = Math.min(c.F - y, -c.D - u)
     // A face is plumb up to 2.5 m over its foot: a notch or ledge lower down would be a step in the forbidden band. Above that it flares out, reaching full lean 85% of the way up so the lip keeps a thickness rather than ending in a knife edge.
+    // A body of half-thickness g keeps its neck at least half its widest: lean is capped at g/2 and the strata and recess (in -2.5..+1.3 m) scale by s, so g - 2.5s >= (g + 1.3s + g/2) / 2. Uncapped, a pinnacle's notch cuts clean through and its top floats.
     let face = 0
     if (y >= c.foot + 2.5) {
-      const b = Math.floor(y / BAND), r = clamp((y - c.foot - 2.5) / Math.max(2.5, 0.85 * (c.Ow - c.foot - 2.5)), 0, 1)
-      face = (1 - c.mono) * ((u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess) + cell.lean * r * r
+      const b = Math.floor(y / BAND), r = clamp((y - c.foot - 2.5) / Math.max(2.5, 0.85 * (c.Ow - c.foot - 2.5)), 0, 1), sc = clamp(c.girth / 12.6, 0, 1)
+      face = (1 - c.mono) * sc * ((u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess) + Math.min(cell.lean, c.girth / 2) * r * r
     }
     v = Math.max(v, Math.min(c.Ow + cell.top * (1 - c.mono) - y, c.Dw + face))
     return Math.max(v, c.Ol - y)
@@ -397,8 +400,8 @@ export function sculpt(lab) {
     return v
   }
 
-  const KEYS = ['F', 'D', 'Dw', 'Ow', 'Ol', 'lip', 'foot', 'mono']
-  const ARR = [F, D, Dw, Ow, Ol, lip, foot, mono]
+  const KEYS = ['F', 'D', 'Dw', 'Ow', 'Ol', 'lip', 'foot', 'mono', 'girth']
+  const ARR = [F, D, Dw, Ow, Ol, lip, foot, mono, girth]
   const c = Object.fromEntries(KEYS.map((key) => [key, 0]))
   function sample(x, z) {
     const fx = clamp(x, 0, n - 1.001), fz = clamp(z, 0, n - 1.001)
@@ -430,7 +433,30 @@ export function sculpt(lab) {
         grid[base + y] = more ? extra(v, i, yMin + y, j) : v
       }
     }
+    dropCrumbs(grid)
     return grid
+  }
+
+  // A flare's tip or a jutting stratum beside a recessed joint cell can leave a few solid cells joined to the rock only below lattice scale, which mesh as floating crumbs. Clusters of up to 16 cells that the bottom layer cannot reach (6-connected) become air; anything bigger (an unnecked pinnacle's top is 24+) stays for the gate to fail.
+  function dropCrumbs(grid) {
+    const seen = new Uint8Array(grid.length), stack = []
+    const flood = (from, mark) => {
+      const got = [from]
+      seen[from] = mark; stack.push(from)
+      while (stack.length) {
+        const q = stack.pop(), y = q % ny, k = (q - y) / ny, i = k % n
+        for (const d of [y > 0 ? -1 : 0, y < ny - 1 ? 1 : 0, i > 0 ? -ny : 0, i < n - 1 ? ny : 0, k >= n ? -n * ny : 0, k < N - n ? n * ny : 0]) {
+          if (d && !seen[q + d] && grid[q + d] >= 0) { seen[q + d] = mark; stack.push(q + d); if (mark === 2) got.push(q + d) }
+        }
+      }
+      return got
+    }
+    for (let k = 0; k < N; k++) if (grid[k * ny] >= 0 && !seen[k * ny]) flood(k * ny, 1)
+    for (let q = 0; q < grid.length; q++) {
+      if (grid[q] < 0 || seen[q]) continue
+      const got = flood(q, 2)
+      if (got.length <= 16) for (const r of got) grid[r] = -0.01
+    }
   }
 
   /** Whether (x, z) lies over the cave's tunnel. */

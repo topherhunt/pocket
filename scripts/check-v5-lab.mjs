@@ -1,4 +1,4 @@
-// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, the cave's back wall dark, and real air under the bridge.
+// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, no rock floating free, the cave's back wall dark, and real air under the bridge.
 
 import { LAB } from '../src/v5/lab-graph.js'
 import { sculpt, KIND } from '../src/v5/sculpt.js'
@@ -57,6 +57,22 @@ for (let k = 0; k < field.N; k++) {
   if (topOf(k) > field.F[k] - 15) shallow++
 }
 check(ravine > 500 && shallow === 0, `ravine floors at least 15 m under their rims (${ravine} px, ${shallow} shallow)`)
+
+// Floating rock: solid lattice cells the bottom layer cannot reach through solid neighbours (6-connected, as the mesh joins them).
+{
+  const solid = (c) => grid[c] >= 0, seen = new Uint8Array(grid.length), stack = []
+  for (let k = 0; k < field.N; k++) if (solid(k * ny)) { seen[k * ny] = 1; stack.push(k * ny) }
+  while (stack.length) {
+    const c = stack.pop(), y = c % ny, k = (c - y) / ny, i = k % n
+    for (const d of [y > 0 ? -1 : 0, y < ny - 1 ? 1 : 0, i > 0 ? -ny : 0, i < n - 1 ? ny : 0, k >= n ? -n * ny : 0, k < field.N - n ? n * ny : 0]) {
+      if (d && !seen[c + d] && solid(c + d)) { seen[c + d] = 1; stack.push(c + d) }
+    }
+  }
+  const loose = []
+  for (let c = 0; c < grid.length; c++) if (solid(c) && !seen[c]) loose.push(c)
+  const where = loose.slice(0, 4).map((c) => { const y = c % ny, k = (c - y) / ny; return [k % n, yMin + y, (k / n) | 0] })
+  check(loose.length === 0, `no rock floating free: ${loose.length} loose cells${loose.length ? ', first ' + JSON.stringify(where) : ''}`)
+}
 
 const cave = field.cave
 let back = 0, bright = 0

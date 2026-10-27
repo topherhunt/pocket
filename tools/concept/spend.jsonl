@@ -1098,3 +1098,4 @@
 {"at":"2026-10-24T15:16:02.148Z","manifest":"mesh-sources-toon","id":"thornking-toon","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-27T09:11:42.402Z","manifest":"aurora-items-mesh","id":"shield","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-10-27T09:11:45.032Z","manifest":"aurora-items-mesh","id":"sword","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-10-27T11:38:05.431Z","manifest":"aurora-items-mesh","id":"flare-charges","model":"black-forest-labs/flux-3-image","cost":0.048}

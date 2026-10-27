@@ -15,7 +15,7 @@ export const LAB = {
     { id: 'n8', at: [228, 108], y: 14, kind: 'way' },
     { id: 'n9', at: [38, 162], y: 26, kind: 'treasure' },
     { id: 'n10', at: [104, 160], y: 27, kind: 'way' },
-    { id: 'n11', at: [196, 166], y: 27, kind: 'way' },
+    { id: 'n11', at: [196, 166], y: 30, kind: 'way' },
     { id: 'n12', at: [76, 218], y: 31, kind: 'glade' },
     { id: 'n13', at: [30, 226], y: 31, kind: 'treasure' },
     { id: 'n14', at: [164, 228], y: 35, kind: 'lair' },

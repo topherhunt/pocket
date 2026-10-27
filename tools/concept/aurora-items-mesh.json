@@ -10,6 +10,10 @@
     {
       "id": "shield",
       "prompt": "A 0.6 m round wooden shield of oak planks with an iron rim and a domed iron boss in the middle, painted faded blue."
+    },
+    {
+      "id": "flare-charges",
+      "prompt": "A 0.2 m squat glass jar with a cork stopper tied down with twine, filled to the brim with marble-sized spheres of glowing orange fire, bright orange-yellow light shining from inside the clear glass."
     }
   ]
 }
