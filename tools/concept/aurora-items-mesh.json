@@ -1,0 +1,15 @@
+{
+  "style": "Photorealistic, weathered and hand-made, in true muted natural colour with dense fine surface detail: grain, cracks, worn edges and dirt. A single object, alone, centred and photographed whole in a seamless neutral light-grey studio cyclorama where floor and background are one continuous flat grey. It rests on the floor with its underside flat on the ground, seen three-quarters from the side and slightly above eye level, the whole object visible with a clear margin of empty background on all sides. It is one closed solid object with every part attached. Soft even shadowless light, sharp focus across the whole subject. Nothing else in frame: no scenery, no other objects, no text.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image",
+  "images": [
+    {
+      "id": "sword",
+      "prompt": "A 0.9 m straight double-edged arming sword with a plain steel blade, a simple iron crossguard, a grip wrapped in dark leather and a round iron pommel."
+    },
+    {
+      "id": "shield",
+      "prompt": "A 0.6 m round wooden shield of oak planks with an iron rim and a domed iron boss in the middle, painted faded blue."
+    }
+  ]
+}
