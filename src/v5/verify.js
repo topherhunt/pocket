@@ -15,7 +15,7 @@ function crossing(field, x, y, z) {
   return (a + b) / 2
 }
 
-/** Every standable surface in each lattice column: tops of rock with at least MOVE.head of air above. Thicket columns hold none. */
+/** Every surface in each lattice column the body might stand on: tops of rock with at least MOVE.head of air above, flagged where too steep. Thicket columns hold none. */
 export function spans(field, grid) {
   const { n, N, ny, yMin, kind } = field
   const start = new Int32Array(N + 1), top = [], ceil = []
@@ -34,7 +34,24 @@ export function spans(field, grid) {
     }
   }
   start[N] = top.length
-  return { start, top: new Float32Array(top), ceil: new Float32Array(ceil), n }
+  const sp = { start, top: new Float32Array(top), ceil: new Float32Array(ceil), n }
+  // A slide: a top whose flatter neighbour along each axis still leaves it steeper than 45 degrees, as on a cliff's sloped face. The body slides off it, so it is neither walked nor a step.
+  sp.slide = new Uint8Array(top.length)
+  const rise = (k, q, h) => {
+    if (q < 0 || q >= N) return Infinity
+    let d = Infinity
+    for (let t = start[q]; t < start[q + 1]; t++) d = Math.min(d, Math.abs(sp.top[t] - h))
+    return d
+  }
+  for (let k = 0; k < N; k++) {
+    const x = k % n
+    for (let s = start[k]; s < start[k + 1]; s++) {
+      const h = sp.top[s]
+      const gx = Math.min(x < n - 1 ? rise(k, k + 1, h) : Infinity, x > 0 ? rise(k, k - 1, h) : Infinity), gz = Math.min(rise(k, k + n, h), rise(k, k - n, h))
+      sp.slide[s] = Math.hypot(gx, gz) > 1 ? 1 : 0
+    }
+  }
+  return sp
 }
 
 // The span in column (x, z) nearest height y, within `tol`; -1 if none.
@@ -85,7 +102,7 @@ export function verify(field, grid) {
         if (q < 0 || q >= n * n || (o === 1 && x === n - 1) || (o === -1 && x === 0)) continue
         for (let t = sp.start[q]; t < sp.start[q + 1]; t++) {
           const dh = sp.top[t] - h
-          if (seen[t] || dh > MOVE.body || dh < -MOVE.safe) continue
+          if (seen[t] || sp.slide[t] || dh > MOVE.body || dh < -MOVE.safe) continue
           if (Math.min(c, sp.ceil[t]) - Math.max(h, sp.top[t]) < MOVE.head) continue
           seen[t] = 1
           queue.push(t)
@@ -125,6 +142,7 @@ export function verify(field, grid) {
       if (q < 0 || q >= n * n || (o === 1 && x === n - 1) || (o === -1 && x === 0)) continue
       for (let t = sp.start[q]; t < sp.start[q + 1]; t++) {
         const dh = sp.top[t] - h
+        if (sp.slide[t]) continue
         if ((Math.abs(dh) > MOVE.step && Math.abs(dh) < MOVE.ledge) || (dh < -MOVE.safe && dh > -MOVE.death)) forbidden.push([x, h, z, +dh.toFixed(2)])
       }
     }

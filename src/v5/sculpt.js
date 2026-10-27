@@ -3,7 +3,7 @@
 import { Noise } from '../sim/noise.js'
 import { hash32 } from '../sim/score.js'
 
-export const KIND = { FLOOR: 0, WALL: 1, DROP: 2, RAVINE: 3, THICKET: 4 }
+export const KIND = { FLOOR: 0, WALL: 1, DROP: 2, RAVINE: 3, THICKET: 4, SLOPE: 5 }
 // §9 Musts 6: what the body can do (`body`, `safe`) and the bands the generator keeps to (`step`, `ledge`, `death`).
 export const MOVE = { step: 0.8, body: 1.5, ledge: 1.8, safe: 3, death: 5, head: 1.8 }
 const CLIFF = MOVE.death + 0.5 // two floors this far apart meet at a bare cliff
@@ -238,8 +238,34 @@ export function sculpt(lab) {
   }
 
   // Pass 1: each pixel's floor and kind.
-  const F = new Float32Array(N), Fr = new Float32Array(N), kind = new Uint8Array(N), lift = new Float32Array(N)
+  const F = new Float32Array(N), Fr = new Float32Array(N), kind = new Uint8Array(N), lift = new Float32Array(N), back = new Float32Array(N), bulge = new Float32Array(N)
   const exits = nodes.filter((d) => d.kind === 'exit')
+  // Distance to the nearest gap, deck end, node or ladder foot, where a thick ridge or a sloped cliff foot would block the way.
+  const busy = (i, j) => Math.min(
+    ...links.map((L) => (L.gap ? Math.hypot(i - L.gap.x, j - L.gap.z) - (L.gap.half || 2) : Math.min(...[0, 1].map((u) => { const [x, z] = deckPoint(L.deck, u); return Math.hypot(i - x, j - z) })))),
+    ...nodes.map((d) => Math.hypot(i - d.at[0], j - d.at[1]) - 6))
+  // A cliff's profile by region: its foot set out 1-10 m so the face slopes back, plumb with lean, or bulging well out. Each pixel takes the setback of the nearest boundary pixel of its pair, so it is constant across a slope and the slope's grade stays over 1.6 m per pixel, which the gate counts as too steep to stand on. (S is warped and can grow well under 1 m per pixel, hence gS.)
+  const atEdge = new Float32Array(N).fill(-1), cliffH = (k, x, z) => Math.abs(areaF(own[k], x, z) - areaF(run[k], x, z))
+  for (let k = n; k < N - n; k++) {
+    const i = k % n, j = (k / n) | 0
+    if (S[k] >= 0.75 || i === 0 || i === n - 1 || cliffH(k, i, j) < CLIFF) continue
+    const p = noise.fbm(i / 90 + 7, j / 90 - 13, 2), d = (q) => Math.abs(S[q] - S[k])
+    const gS = Math.hypot((d(k + 1) + d(k - 1)) / 2, (d(k + n) + d(k - n)) / 2)
+    const want = (1 + 9 * clamp((-p - 0.08) / 0.2, 0, 1)) * (0.6 + 0.8 * clamp(0.5 + 0.7 * noise.simplex2(i / 6, j / 6 + 70), 0, 1))
+    atEdge[k] = p < -0.08 ? clamp(Math.min(want, ((cliffH(k, i, j) - 3.5) * gS) / 1.6, (busy(i, j) - 6) / 2), 0, 10) : 0
+  }
+  for (let k = 0; k < N; k++) {
+    const i = k % n, j = (k / n) | 0
+    if (S[k] >= CLIFF_R + 10 || cliffH(k, i, j) < CLIFF) continue
+    bulge[k] = clamp((noise.fbm(i / 90 + 7, j / 90 - 13, 2) - 0.02) / 0.2, 0, 1)
+    let bd = Infinity, key = pairKey(own[k], run[k])
+    for (let b = Math.max(0, j - 12); b <= Math.min(n - 1, j + 12); b++) {
+      for (let a = Math.max(0, i - 12); a <= Math.min(n - 1, i + 12); a++) {
+        const q = b * n + a, dd = (a - i) ** 2 + (b - j) ** 2
+        if (atEdge[q] >= 0 && dd < bd && pairKey(own[q], run[q]) === key) { bd = dd; back[k] = atEdge[q] }
+      }
+    }
+  }
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0, a = own[k], fa = areaF(a, i, j)
     F[k] = fa; Fr[k] = areaF(run[k], i, j)
@@ -257,14 +283,17 @@ export function sculpt(lab) {
       return Math.hypot(across / half, along / Math.max(half, 4)) < 1 + 0.3 * noise.simplex2(i / 7 + L.i * 13, j / 7)
     }
     const clear = links.some((L) => L.deck ? (frame(L.deck, i, j), fr.u > -0.3 && fr.u < 1.3 && Math.abs(fr.e) < fr.hw + 4) : inGap(L))
-    const width = 1.4 * clamp(0.5 + 0.8 * noise.fbm(i / 20 + 31, j / 20, 3), 0, 1)
+    const width = 1.4 * clamp(0.5 + 0.8 * noise.fbm(i / 20 + 31, j / 20, 3), 0, 1), room = busy(i, j)
+    // A ridge's half-thickness: mostly 1.5-4 m with lumps out to 10, thinning to 1.5 by a gap or node.
+    const ridge = Math.min(1.5 + 8.5 * clamp(0.5 + 1.1 * noise.fbm(i / 45 + 31, j / 45, 3), 0, 1) ** 2, 1.5 + Math.max(0, room - 4) / 2)
+    if (back[k] && Fr[k] > fa && S[k] < back[k] && !kk) kk = KIND.SLOPE
     for (const [b, s] of [[run[k], S[k]], [run3[k], S3[k]]]) {
       if (s > 4) continue
       const fb = areaF(b, i, j), L = byPair.get(pairKey(a, b))
       if (L && s < 1.5 && !L.deck && inGap(L)) { const d = L.a === a ? fa - fb : fb - fa; L.lo = Math.min(L.lo, d); L.hi = Math.max(L.hi, d) }
       if (kk || (clear && Math.abs(fa - fb) <= MOVE.step) || Math.abs(fa - fb) >= CLIFF) continue
       const level = Math.abs(fa - fb) <= MOVE.step && u01(seed, pairKey(a, b), 16) < 0.75
-      if (s < (level ? 1.3 : 1) + width) kk = level ? KIND.THICKET : KIND.WALL
+      if (s < (level ? 1.3 + width : ridge)) kk = level ? KIND.THICKET : KIND.WALL
     }
     kind[k] = kk
   }
@@ -283,9 +312,9 @@ export function sculpt(lab) {
     } else bad('unknown kind')
   }
 
-  // Signed distance to the floor's edge, negative on it.
+  // Signed distance to the floor's edge, negative on it. A cliff's sloped foot counts as floor here, so the floor beside it keeps the cliff's face.
   const isFloor = new Uint8Array(N)
-  for (let k = 0; k < N; k++) isFloor[k] = kind[k] === KIND.FLOOR ? 1 : 0
+  for (let k = 0; k < N; k++) isFloor[k] = kind[k] === KIND.FLOOR || kind[k] === KIND.SLOPE ? 1 : 0
   const toFloor = dist2(isFloor, n), toRest = dist2(isFloor.map((v) => 1 - v), n), D = new Float32Array(N)
   for (let k = 0; k < N; k++) D[k] = isFloor[k] ? 0.5 - Math.sqrt(toRest[k]) : Math.sqrt(toFloor[k]) - 0.5
 
@@ -314,9 +343,9 @@ export function sculpt(lab) {
     foot[k] = hi[k] === hi[k] ? Math.max(hi[k], F[k]) : F[k]
     if (kk === KIND.WALL) { Ow[k] = O[k]; Ol[k] = F[k]; Dw[k] = D[k]; girth[k] = wallD[k]; continue }
     if (kk === KIND.THICKET) { Ow[k] = Ol[k] = F[k]; continue }
-    if (kk !== KIND.FLOOR) { Ow[k] = Ol[k] = O[k]; continue }
+    if (kk !== KIND.FLOOR && kk !== KIND.SLOPE) { Ow[k] = Ol[k] = O[k]; continue }
     Ow[k] = Ol[k] = F[k] - 30
-    const cliff = Math.abs(F[k] - Fr[k]) >= CLIFF && S[k] < CLIFF_R ? S[k] : Infinity
+    const cliff = Math.abs(F[k] - Fr[k]) >= CLIFF && S[k] < CLIFF_R + back[k] ? S[k] - back[k] : Infinity
     if (cliff < -D[k]) {
       Ow[k] = Math.max(F[k], Fr[k]); Ol[k] = foot[k] = Math.min(F[k], Fr[k]); Dw[k] = F[k] > Fr[k] ? S[k] : -S[k]; mono[k] = 1; girth[k] = 99
       continue
@@ -373,10 +402,12 @@ export function sculpt(lab) {
     let v = Math.min(c.F - y, -c.D - u)
     // A face is plumb up to 2.5 m over its foot: a notch or ledge lower down would be a step in the forbidden band. Above that it flares out, reaching full lean 85% of the way up so the lip keeps a thickness rather than ending in a knife edge.
     // A body of half-thickness g keeps its neck at least half its widest: lean is capped at g/2 and the strata and recess (in -2.5..+1.3 m) scale by s, so g - 2.5s >= (g + 1.3s + g/2) / 2. Uncapped, a pinnacle's notch cuts clean through and its top floats.
-    let face = 0
+    // A cliff with a setback instead slopes from its foot, set out by `back`, to a plumb top metre.
+    let face = c.mono * c.back * clamp((c.Ow - 1 - y) / Math.max(1, c.Ow - c.foot - 3.5), 0, 1)
     if (y >= c.foot + 2.5) {
       const b = Math.floor(y / BAND), r = clamp((y - c.foot - 2.5) / Math.max(2.5, 0.85 * (c.Ow - c.foot - 2.5)), 0, 1), sc = clamp(c.girth / 12.6, 0, 1)
-      face = (1 - c.mono) * sc * ((u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess) + Math.min(cell.lean, c.girth / 2) * r * r
+      const lean = Math.min(cell.lean * (1 + 1.2 * c.bulge), c.girth / 2, 0.6 * (c.Ow - c.foot)) * clamp(1 - c.back, 0, 1)
+      face += (1 - c.mono) * sc * ((u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess) + lean * r ** (2 - 0.5 * c.bulge)
     }
     v = Math.max(v, Math.min(c.Ow + cell.top * (1 - c.mono) - y, c.Dw + face))
     return Math.max(v, c.Ol - y)
@@ -400,8 +431,8 @@ export function sculpt(lab) {
     return v
   }
 
-  const KEYS = ['F', 'D', 'Dw', 'Ow', 'Ol', 'lip', 'foot', 'mono', 'girth']
-  const ARR = [F, D, Dw, Ow, Ol, lip, foot, mono, girth]
+  const KEYS = ['F', 'D', 'Dw', 'Ow', 'Ol', 'lip', 'foot', 'mono', 'girth', 'back', 'bulge']
+  const ARR = [F, D, Dw, Ow, Ol, lip, foot, mono, girth, back, bulge]
   const c = Object.fromEntries(KEYS.map((key) => [key, 0]))
   function sample(x, z) {
     const fx = clamp(x, 0, n - 1.001), fz = clamp(z, 0, n - 1.001)
