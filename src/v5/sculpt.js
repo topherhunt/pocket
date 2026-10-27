@@ -23,6 +23,8 @@ const GAPPED = new Set(['path', 'hidden', 'drop'])
 
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
+// A peak's footprint at offset (dx, dz): a rounded triangle turned by `turn`, under 1 inside radius r.
+const peakQ = (dx, dz, r, turn) => 0.6 * Math.max(...[0, 1, 2].map((c) => dx * Math.cos(turn + (c * 2 * Math.PI) / 3) + dz * Math.sin(turn + (c * 2 * Math.PI) / 3))) / (0.6 * r) + (0.4 * Math.hypot(dx, dz)) / r
 
 // Separable square min or max over radius r, ignoring NaN; NaN where the window holds none.
 function filter(src, n, r, pick) {
@@ -315,12 +317,12 @@ export function sculpt(lab) {
       if (nodes.some((d) => Math.hypot(x - d.at[0], z - d.at[1]) < r + 8)) continue
       if (links.some((L) => L.gap && Math.hypot(x - L.gap.x, z - L.gap.z) < L.gap.half * 1.4 + r + 5)) continue
       if (cave && Math.hypot(x - cave.x, z - cave.z) < cave.len + r + 6) continue
-      pillars.push({ x, z, r, h: P.h[0] + (P.h[1] - P.h[0]) * u01(seed, gx, gz, 15) })
+      pillars.push({ x, z, r, h: P.h[0] + (P.h[1] - P.h[0]) * u01(seed, gx, gz, 15), turn: (2 * Math.PI * u01(seed, gx, gz, 16)) / 3 })
     }
   }
 
   // Pass 1: each pixel's floor and kind.
-  const F = new Float32Array(N), Fr = new Float32Array(N), kind = new Uint8Array(N), lift = new Float32Array(N), back = new Float32Array(N), bulge = new Float32Array(N)
+  const F = new Float32Array(N), Fr = new Float32Array(N), kind = new Uint8Array(N), lift = new Float32Array(N), peak = new Uint8Array(N), back = new Float32Array(N), bulge = new Float32Array(N)
   const exits = nodes.filter((d) => d.kind === 'exit')
   // Distance to the nearest gap, deck end, node or ladder foot, where a thick ridge or a sloped cliff foot would block the way.
   const busy = (i, j) => Math.min(
@@ -376,7 +378,11 @@ export function sculpt(lab) {
     if (!kk && !bound && (i < 4 || j < 4 || i > n - 5 || j > n - 5) && !doorway(i, j)) kk = KIND.WALL
     if (!kk) {
       for (const p of pillars) {
-        if (Math.hypot(i - p.x, j - p.z) < p.r * (1 + 0.25 * noise.simplex2(i / 3, j / 3 + 50))) { kk = KIND.WALL; lift[k] = p.h }
+        const dx = i - p.x, dz = j - p.z
+        if (!P.taper) { if (Math.hypot(dx, dz) < p.r * (1 + 0.25 * noise.simplex2(i / 3, j / 3 + 50))) { kk = KIND.WALL; lift[k] = p.h }; continue }
+        // A peak: a rounded triangle in plan, its height falling linearly from the summit to P.taper of it at the rim, lumped by noise.
+        const q = peakQ(dx, dz, p.r, p.turn) * (1 + 0.15 * noise.simplex2(i / 6, j / 6 + 50))
+        if (q < 1) { kk = KIND.WALL; peak[k] = 1; lift[k] = Math.max(lift[k], p.h * (P.taper + (1 - P.taper) * (1 - q)) * (1 + 0.12 * noise.simplex2(i / 4 + 20, j / 4))) }
       }
     }
     // A gap or a deck's landing clears every level pair's band there, since a third area's boundary can run through it. A pair that steps keeps its ridge, or the clearing would open a forbidden step or a one-way drop.
@@ -442,11 +448,24 @@ export function sculpt(lab) {
     const ys = nodes.map((d) => d.y)
     ground = bound.ground.map((g) => clamp(g, Math.min(...ys) - 40, Math.max(...ys) + 40))
   }
-  const O = new Float32Array(N)
+  // Wall tops rise into broad three-sided peaks on a jittered grid, where the biome has them.
+  const peaksAt = (i, j) => {
+    if (!st.peaks) return 0
+    const { grid: G, h } = st.peaks, gx = Math.floor(i / G), gz = Math.floor(j / G)
+    let top = 0
+    for (let b = gz - 1; b <= gz + 1; b++) {
+      for (let a = gx - 1; a <= gx + 1; a++) {
+        const q = peakQ(i - (a + 0.2 + 0.6 * u01(seed, a, b, 21)) * G, j - (b + 0.2 + 0.6 * u01(seed, a, b, 22)) * G, 0.75 * G, (2 * Math.PI * u01(seed, a, b, 23)) / 3)
+        top = Math.max(top, h * (0.5 + 0.5 * u01(seed, a, b, 24)) * (1 - Math.min(1, q)))
+      }
+    }
+    return top * (1 + 0.12 * noise.simplex2(i / 4 + 20, j / 4))
+  }
+  const O = new Float32Array(N), wallD = filter(D.map((d, k) => (kind[k] === KIND.WALL ? d : NaN)), n, 4, 1)
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0, f = F[k], kk = kind[k], out = bound && bound.d[k] > 0
     const l = Math.min(lo[k] === lo[k] ? lo[k] : f, f), u = Math.max(hi[k] === hi[k] ? hi[k] : f, f)
-    if (kk === KIND.WALL) O[k] = Math.max(out ? ground[k] : -Infinity, u + MOVE.death + 1 + Math.max(lift[k], st.wallTop * clamp(0.5 + 0.8 * noise.fbm(i / 38 + 3, j / 38 - 2, 2), 0, 1) ** 1.5 + 2 * noise.fbm(i / 23 - 5, j / 23 + 9, 2)))
+    if (kk === KIND.WALL) O[k] = Math.max(out ? ground[k] : -Infinity, u + MOVE.death + 1 + (peak[k] ? lift[k] : Math.min(st.stature ? st.stature * wallD[k] : Infinity, Math.max(lift[k], st.wallTop * clamp(0.5 + 0.8 * noise.fbm(i / 38 + 3, j / 38 - 2, 2), 0, 1) ** 1.5 + 2 * noise.fbm(i / 23 - 5, j / 23 + 9, 2)) + peaksAt(i, j))))
     else if (kk === KIND.RAVINE) O[k] = l - RAVINE_DEPTH
     else if (kk === KIND.DROP) O[k] = Math.min(out ? ground[k] : Infinity, l - MOVE.death - 2)
     else if (kk === KIND.WATER) O[k] = Math.min(waterY - 3, l - MOVE.death - 2)
@@ -457,7 +476,6 @@ export function sculpt(lab) {
   // Pass 3: the field's per-pixel inputs. Ow is the top of the rock body beside or over a pixel and Dw the distance into it, Ol the low ground under it, lip how far a floor's edge overhangs the ravine beside it, foot the floor a face rises from (it is plumb below foot + 2.5), and mono 1 on a cliff, whose face only ever leans outward as it rises, so it holds no shelf.
   // girth is the half-thickness of the wall body a pixel's face belongs to (its deepest point nearby), which caps how far that face may flare and notch.
   const Ow = new Float32Array(N), Ol = new Float32Array(N), Dw = new Float32Array(N).fill(NONE), lip = new Float32Array(N), foot = new Float32Array(N), mono = new Float32Array(N), girth = new Float32Array(N)
-  const wallD = filter(D.map((d, k) => (kind[k] === KIND.WALL ? d : NaN)), n, 4, 1)
   for (let k = 0; k < N; k++) {
     const kk = kind[k], i = k % n, j = (k / n) | 0
     foot[k] = hi[k] === hi[k] ? Math.max(hi[k], F[k]) : F[k]

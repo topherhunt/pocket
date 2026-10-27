@@ -11,7 +11,7 @@ export const ROOM5 = {
   inset: 10, exitGap: 30, exitClear: 34, inner: 14, // exits sit this far inside the territory's edge and at least this far apart; interior nodes this far from an exit and from the edge
   cliff: 6, // the floor difference a ladder or rope needs; a ledge apart is also a drop, and the biome's ramp sets what a path may climb
   touch: 8, clear: 7, rimClear: 7, // boundary pixels this far clear of any third area, and of the territory's edge, before two areas count as touching (a path's gap needs half its width plus 5 m)
-  loopOdds: 0.45, ropeOdds: 0.8, dropOdds: 0.6, hiddenOdds: 0.5, ropes: 2, // at most this many ropes, as one-way ways read as a chore
+  loopOdds: 0.45, ropeOdds: 0.8, dropOdds: 0.6, hiddenOdds: 0.5,
   minExits: 3, // planGraph's: a room with fewer takes any spare border as an exit
 }
 
@@ -155,11 +155,11 @@ export function roomLab(graph, macro, id) {
     const d = gap(a, b), kind = band(a, b)
     if (Math.abs(d - R5.ledge) < 0.6 && rand() < R5.dropOdds) add(...hi(a, b), 'drop', width(a, b))
     else if (kind === 'path' && hops(a, b) >= 3 && rand() < R5.loopOdds) add(a, b, 'path', width(a, b))
-    else if (kind === 'cliff' && rand() < R5.ropeOdds && ropes() < R5.ropes) add(...hi(a, b), 'rope')
+    else if (kind === 'cliff' && rand() < R5.ropeOdds && ropes() < st.ropes) add(...hi(a, b), 'rope')
   }
   // A ladder becomes a rope down wherever some other way still climbs back, up to the room's ropes.
   for (const e of edges.filter((x) => x.kind === 'ladder').sort(() => rand() - 0.5)) {
-    if (ropes() >= R5.ropes) break
+    if (ropes() >= st.ropes) break
     const [a, b] = hi(nodes.findIndex((d) => d.id === e.a), nodes.findIndex((d) => d.id === e.b))
     Object.assign(e, { a: nodes[a].id, b: nodes[b].id, kind: 'rope' })
     if (!strong(nodes, edges)) e.kind = 'ladder'
