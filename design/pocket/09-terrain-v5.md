@@ -1,6 +1,6 @@
 # 9. Terrain v5 -- a sculpted 3D island
 
-**(vision, v0 -- not built)** One continuous 2 km island whose ground is a 3D signed distance field, sculpted at dev time from a graph of where you may walk, baked into LOD mesh tiles and streamed to the headset. It keeps what worked in §8's rooms (bounded spaces, a few ways in and out, a mazelike path graph, sheer impassable edges) and drops what didn't (the fade between rooms, the room mesh laid over a heightfield, the backdrop that isn't the world). Prior art in this repo: §8 rooms (`src/v4/`), DESIGN §39 caves (SDF + surface nets + seam-locked LOD), §43 remesh (quadric collapse), §31 terrain v3 (macro jitter, biomes, bake and tile paging), §18/§05 (skirted quadtree LOD).
+**(vision, v0 -- forest landform lab and its gate built)** Code: `src/v5/`. Lab: `v5-lab.html`. Gate: `scripts/check-v5-lab.mjs`. One continuous 2 km island whose ground is a 3D signed distance field, sculpted at dev time from a graph of where you may walk, baked into LOD mesh tiles and streamed to the headset. It keeps what worked in §8's rooms (bounded spaces, a few ways in and out, a mazelike path graph, sheer impassable edges) and drops what didn't (the fade between rooms, the room mesh laid over a heightfield, the backdrop that isn't the world). Prior art in this repo: §8 rooms (`src/v4/`), DESIGN §39 caves (SDF + surface nets + seam-locked LOD), §43 remesh (quadric collapse), §31 terrain v3 (macro jitter, biomes, bake and tile paging), §18/§05 (skirted quadtree LOD).
 
 ## The impression we are after
 
@@ -31,12 +31,14 @@ BotW's **triangle rule** applies at every scale: an obstacle you can see over or
    | 5 m+ | a death drop | a wall, until the parasail |
 
    The parasail comes only from the Vault (§7). After it, every 5 m+ edge becomes a one-way way down, so the graph should be designed with those post-Vault shortcuts in mind.
+
+   A cliff edge need not carve a path. It may instead be a **ladder** (two-way, up or down a cliff of any height) or a **rope** to rappel down (one-way, the coil you drop and ride from atop a labyrinth tower, DESIGN §41 The rope).
 7. **Most regions are mazes; a few are open.** The desert is wide, flat and rolling, with challenges of another kind (heat, distance, sandstorms, things under the sand). Everything else is mazelike and riddled with obstacles that fit its biome.
 8. **Baked, not generated on the headset.** The Quest never runs the generator.
 
 ## Shape
 
-- **The box is 2048 m square** (Topher: v3's 8192 m cut by about 4 on each side; to be grown back if it proves too small). The island sits in it with sea round it. **(proposal)** Summit about 200-250 m, so relief per metre walked rises as the island shrinks.
+- **The box is 2048 m square** (Topher: v3's 8192 m cut by about 4 on each side; to be grown back if it proves too small). The island sits in it with sea round it. **Summit about 400-500 m** (Topher). Walkable floors stay reasonably flat: the relief is taken up by cliffs, drops and overhangs between terraces, not by slopes you walk.
 - **One continuous world** (Topher). v4's room architecture is dropped: no room rendered alone, no fade, no backdrop. The only fades are into a cave or a building. A region is a stretch of the island whose border is sculpted impassable except at its exits, so it reads as a room on foot and as one island from a peak. Regions remain the coarse layer of the graph (biome, locks, progression, the sim). Netplay keys by position, not by room id.
 - **About 20-40 regions.** v4's rooms cover 2.5-12 ha. A 2 km box with roughly half of it land is about 200 ha. Vertical stacking (paths under bridges, ledges over ravines) adds floor without adding footprint.
 
@@ -46,7 +48,7 @@ Keep both of v4's layers for authoring, and flatten them into one **walk graph**
 
 - **The room graph** (`src/v4/graph.js`, scaled): regions, typed exits, locks and keys by simulated progression, spheres. It decides what the player can reach and when.
 - **The path graph per room** (v4 `room.js`): exits, landmark, feature, treasures, lair, waypoints, MST plus loops, hidden spurs.
-- **The walk graph** joins every room's path graph through its exits into one island-wide graph. Each node has a floor height and radius. Each edge has a width profile, a grade and a kind: path, bridge, drop (one-way, under 5 m), parasail drop (5 m+, after the Vault), climb (gated), hidden or locked. The sculptor reads only this graph.
+- **The walk graph** joins every room's path graph through its exits into one island-wide graph. Each node has a floor height and radius. Each edge has a width profile, a grade and a kind: path, bridge, drop (one-way, 1.8-3 m), parasail drop (5 m+, after the Vault), ladder (two-way), rope (one-way down), hidden or locked. The sculptor reads only this graph.
 
 Why two layers and not one: the room graph is where progression is solvable by construction (§8 step 4), which a flat graph of hundreds of nodes would make hard to reason about. The path graph is what gets carved. One graph for carving keeps cross-room edges and the borders between rooms from being special cases.
 
@@ -58,7 +60,7 @@ The lab dials in the forest first, Mondstadt's look, before the others.
 - **Jungle:** Zhangjiajie pillars. Slim sheer towers with wooded flat tops, paths threading the gorges between them.
 - **Canyon:** mesas, sheer buttes and rock arches. The land bridges are most common here.
 - **Swamp:** low and flat. About half of it lies under a sheet of swamp water you can see into only up close, cut by 2 m-deep impassable channels. Towering ur-mangroves all round block the view, so it is easy to get lost despite the flat.
-- **Desert:** large flat mesas with occasional drops and ravines, open rather than mazelike. The hazard is hallucination. Distant geometry shimmers and now and then swings around you, dissolving into place in 90-degree steps, and each such jump turns your heading by a random 30 degrees, so it is easy to lose your way.
+- **Desert:** large flat mesas with occasional drops and ravines, open rather than mazelike. The hazard is hallucination. Distant geometry shimmers and now and then swings around you, dissolving into place in 90-degree steps, and each such jump turns your heading by a random 30 degrees, so it is easy to lose your way. The swing starts only 50-80 m out: nearer geometry, and a co-op peer close enough to see, stay true.
 
 **Trees are trees or bushes, never between.** Every pine and oak is placed as one of two things:
 
@@ -106,15 +108,9 @@ Tiles are sliced in 2D only (XZ quadtree) and each is full height. Leaf tiles of
 
 ## Build order
 
-1. **Landform lab, forest first.** One 256 m patch of forest from a hand-written walk graph, sculpted, meshed at 1 m and flown: leaning walls, overhanging lips, ravines shading to black, drops in the allowed bands, bush walls, a carved cave mouth. Then the other biomes' vocabulary (tower, butte, arch, land bridge, channel). All of it before anything is wired to the island. This is the riskiest step: whether SDF sculpting gives Genshin's jutting rock or blobs.
-2. **The verification gate** on the lab patch: reachable regions equal the graph.
+1. **Landform lab, forest first.** One 256 m patch of forest from a hand-written walk graph, sculpted, meshed at 1 m and flown: leaning walls, overhanging lips, ravines shading to black, drops in the allowed bands, bush walls, a carved cave mouth. Then the other biomes' vocabulary (tower, butte, arch, land bridge, channel). All of it before anything is wired to the island. This is the riskiest step: whether SDF sculpting gives Genshin's jutting rock or blobs. **Forest built** (`lab-graph.js`, `sculpt.js`, `mesh.js`); scatter is placeholder. Known flaws: one-pixel wall slivers mesh as needle spires; ravine sides are plumb, without the lean near the lip. A wall is plumb for 2.5 m over the highest floor near it, or a notch in its foot becomes a forbidden-band step.
+2. **The verification gate** on the lab patch: reachable regions equal the graph. **Built** (`verify.js`): spans per lattice column with crossings bisected on the field, a flood at the body's limits plus ladder and rope hops, reach compared with the graph's closure, forbidden-band steps and leaks off the floor counted.
 3. **One room from v4's planner**, its path graph sculpted instead of banded.
 4. **The island:** the macro base at 2 km, the room graph, the walk graph, the full 1 m bake.
 5. **LOD pyramid, seams, encoding and streaming.** Then measure on the Quest: triangles, decode time, memory.
 6. **Walk, teleport and placement** on spans. Then into the game.
-
-## Open questions
-
-1. **Summit height:** this doc proposes 200-250 m.
-2. **Desert hallucination in co-op:** do peers see each other's true positions while the scenery swings?
-3. **Is anything climbable** (vines, ladders as keys), or is every wall over 1.5 m a hard wall?

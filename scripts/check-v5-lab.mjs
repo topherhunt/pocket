@@ -1,0 +1,70 @@
+// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, ravines deep, the cave's back wall dark, and real air under the bridge.
+
+import { LAB } from '../src/v5/lab-graph.js'
+import { sculpt, KIND } from '../src/v5/sculpt.js'
+import { meshField, gridAt } from '../src/v5/mesh.js'
+import { verify } from '../src/v5/verify.js'
+
+let failed = 0
+const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++ }
+
+const field = sculpt(LAB), grid = field.fillGrid(), mesh = meshField(field, grid)
+const again = sculpt(LAB), grid2 = again.fillGrid(), mesh2 = meshField(again, grid2)
+check(grid.every((v, i) => v === grid2[i]) && mesh.position.length === mesh2.position.length && mesh.position.every((v, i) => v === mesh2.position[i]), 'deterministic: the same lattice and mesh twice')
+check(mesh.position.every(Number.isFinite) && mesh.color.every(Number.isFinite) && mesh.index.length > 0, `finite mesh, ${(mesh.index.length / 3000).toFixed(0)}k tris`)
+
+// Winding: a step off each face along its normal lands in air, a step back in rock. Probed in the lattice the mesh was built from, since the field holds sub-metre joints and strata the 1 m mesh cannot.
+const lattice = (x, y, z) => gridAt(field, grid, x, y, z)
+let facing = 0, inverted = 0, sampled = 0
+for (let t = 0; t < mesh.index.length; t += 3 * 97) {
+  const [a, b, c] = [mesh.index[t] * 3, mesh.index[t + 1] * 3, mesh.index[t + 2] * 3], P = mesh.position
+  const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
+  const l = Math.hypot(nx, ny, nz)
+  if (l < 1e-6) continue
+  nx /= l; ny /= l; nz /= l
+  const cx = (P[a] + P[b] + P[c]) / 3, cy = (P[a + 1] + P[b + 1] + P[c + 1]) / 3, cz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3
+  sampled++
+  const out = lattice(cx + nx * 0.4, cy + ny * 0.4, cz + nz * 0.4) < 0, inn = lattice(cx - nx * 0.4, cy - ny * 0.4, cz - nz * 0.4) >= 0
+  if (out && inn) facing++
+  if (!out && !inn) inverted++
+}
+check(facing / sampled > 0.95 && inverted / sampled < 0.01, `faces wound toward the air: ${((facing / sampled) * 100).toFixed(1)}% of ${sampled} sampled, ${inverted} inverted`)
+
+const gate = verify(field, grid)
+check(gate.mismatches.length === 0, `every node reaches exactly its graph closure${gate.mismatches.length ? ': ' + gate.mismatches.slice(0, 8).join('; ') : ''}`)
+check(gate.forbidden.length === 0, `no step in a forbidden band beside walkable ground (${gate.forbidden.length}${gate.forbidden.length ? ', first ' + JSON.stringify(gate.forbidden.slice(0, 4)) : ''})`)
+check(gate.leaks.length === 0, `no walkable ground off the intended floor (${gate.leaks.length}${gate.leaks.length ? ', first ' + JSON.stringify(gate.leaks.slice(0, 4)) : ''})`)
+
+// The topmost surface over a column.
+const { n, ny, yMin } = field
+const topOf = (k) => { for (let y = ny - 2; y >= 0; y--) if (grid[k * ny + y] >= 0 && grid[k * ny + y + 1] < 0) return yMin + y; return -Infinity }
+let ravine = 0, shallow = 0
+for (let k = 0; k < field.N; k++) {
+  if (field.kind[k] !== KIND.RAVINE || field.deckY[k] === field.deckY[k]) continue
+  ravine++
+  if (topOf(k) > field.F[k] - 15) shallow++
+}
+check(ravine > 500 && shallow === 0, `ravine floors at least 15 m under their rims (${ravine} px, ${shallow} shallow)`)
+
+const cave = field.cave
+let back = 0, bright = 0
+for (let v = 0; v < mesh.position.length / 3; v++) {
+  const x = mesh.position[v * 3], y = mesh.position[v * 3 + 1], z = mesh.position[v * 3 + 2]
+  const rx = x - cave.x, rz = z - cave.z, a = rx * cave.dx + rz * cave.dz, e = Math.abs(rx * cave.dz - rz * cave.dx)
+  if (a < cave.len - 1.5 || a > cave.len + 0.5 || e > cave.half || y < cave.y + 0.5 || y > cave.y + 3) continue
+  back++
+  if (mesh.color[v * 3] + mesh.color[v * 3 + 1] + mesh.color[v * 3 + 2] > 0.06) bright++
+}
+check(back > 4 && bright === 0, `the cave's back wall shades to black (${back} vertices, ${bright} lit)`)
+
+for (const dk of field.decks) {
+  const t = (dk.t0 + dk.t1) / 2, k = Math.round(dk.az + dk.dz * t) * n + Math.round(dk.ax + dk.dx * t)
+  let below = -Infinity
+  for (let y = Math.floor(dk.y - 2.5 - yMin); y >= 0; y--) if (grid[k * ny + y] >= 0) { below = yMin + y; break }
+  const s = gate.spans, onDeck = [...s.top.subarray(s.start[k], s.start[k + 1])].some((h) => Math.abs(h - dk.y) < 0.3)
+  check(onDeck && dk.y - below >= 10, `bridge ${dk.e.a}-${dk.e.b}: standable deck with ${(dk.y - below).toFixed(1)} m of air under its middle`)
+}
+
+console.log(failed ? `${failed} FAILED` : 'all ok')
+process.exit(failed ? 1 : 0)

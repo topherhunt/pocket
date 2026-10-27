@@ -40,6 +40,7 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 - Each nonhuman people has its own language, learned through phrasebooks in three tiers (Basic, Advanced, Fluent) and through use.
 - Eggs: every family lays them; taking one provokes the parents' kind unpredictably. An egg can't hatch in a Pocket: you leave it with a caretaker, trading what you can pay against how far you trust them, and a swap may go unnoticed.
 - The opening is the shipwreck, with another survivor who gives you a dead shipmate's Pocket and sets out inland whether or not you follow.
+- No swords or shields in Pocket (Topher, 2026-10-27). The sword and shield renders in `art/aurora-items-mesh/` are for Aurora.
 - NPCs look realistic, in the Horizon Zero Dawn style. Each people and gender is one instanced mesh; individuals differ by per-instance tints and skin variants. Humans, Bonewardens and Rememberers share the human skeleton; Windsworn may need their own legs. Every animation is authored for the game, never retargeted from a library.
 
 ## Open questions for Topher
