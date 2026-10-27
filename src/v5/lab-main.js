@@ -73,27 +73,22 @@ const groups = {}
   groups.terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }))
 }
 
-// Where each ladder or rope edge steps: the point at `split`, the edge's unit direction, and its top and foot heights.
-function stepOf(e) {
-  const a = field.byId.get(e.a), b = field.byId.get(e.b)
-  const dx = b.at[0] - a.at[0], dz = b.at[1] - a.at[1], len = Math.hypot(dx, dz), t = e.split ?? 0.5
-  return { x: a.at[0] + dx * t, z: a.at[1] + dz * t, ux: dx / len, uz: dz / len, ya: a.y, yb: b.y }
-}
+const floorAt = (x, z) => field.F[Math.round(z) * field.n + Math.round(x)]
 
 function graphLayer() {
   const g = new THREE.Group()
-  for (const e of LAB.edges) {
-    const s = field.segs.find((q) => q.e === e), pts = []
-    for (let t = 0; t <= 1.0001; t += 0.01) pts.push(new THREE.Vector3(s.ax + s.dx * t, field.segY(s, t) + 0.5, s.az + s.dz * t))
-    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: EDGE[e.kind], depthTest: false, transparent: true, opacity: 0.8 })))
+  for (const L of field.links) {
+    const pts = field.route(L).map(([x, y, z]) => new THREE.Vector3(x, y + 0.5, z))
+    g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: EDGE[L.e.kind], depthTest: false, transparent: true, opacity: 0.8 })))
   }
   const dot = new THREE.SphereGeometry(1, 10, 8)
   for (const d of LAB.nodes) {
     const m = new THREE.Mesh(dot, new THREE.MeshBasicMaterial({ color: NODE[d.kind], depthTest: false }))
-    m.position.set(d.at[0], d.y + 1, d.at[1])
+    const y = floorAt(...d.at)
+    m.position.set(d.at[0], y + 1, d.at[1])
     m.renderOrder = 5
     const sp = label(`${d.id} ${d.kind}`, '#' + NODE[d.kind].toString(16).padStart(6, '0'))
-    sp.position.set(d.at[0], d.y + 6, d.at[1])
+    sp.position.set(d.at[0], y + 6, d.at[1])
     g.add(m, sp)
   }
   return g
@@ -103,13 +98,14 @@ function graphLayer() {
 function props() {
   const g = new THREE.Group()
   const wood = new THREE.MeshLambertMaterial({ color: 0x7a5a3a }), hemp = new THREE.MeshLambertMaterial({ color: 0xc8b48a })
-  for (const e of LAB.edges) {
+  for (const { e, gap } of field.links) {
     if (e.kind !== 'ladder' && e.kind !== 'rope') continue
-    const st = stepOf(e), lo = Math.min(st.ya, st.yb), hi = Math.max(st.ya, st.yb)
-    const toLow = st.ya < st.yb ? -1 : 1 // along the edge, which way the foot lies
+    // The floors 3 m either side of the cliff along its normal (a to b), as the gate's hop reads them.
+    const ya = floorAt(gap.x - gap.nx * 3, gap.z - gap.nz * 3), yb = floorAt(gap.x + gap.nx * 3, gap.z + gap.nz * 3)
+    const lo = Math.min(ya, yb), hi = Math.max(ya, yb), toLow = ya < yb ? -1 : 1
     const p = new THREE.Group()
-    p.position.set(st.x, 0, st.z)
-    p.rotation.y = Math.atan2(st.ux * toLow, st.uz * toLow)
+    p.position.set(gap.x, 0, gap.z)
+    p.rotation.y = Math.atan2(gap.nx * toLow, gap.nz * toLow)
     if (e.kind === 'ladder') {
       const h = hi - lo + 1
       for (const side of [-0.3, 0.3]) {
@@ -173,7 +169,7 @@ function walk() {
 
 function faults() {
   const g = new THREE.Group(), ball = new THREE.SphereGeometry(0.6, 8, 6)
-  for (const [list, colour] of [[gate.forbidden, 0xff2020], [gate.leaks, 0xff00ff]]) {
+  for (const [list, colour] of [[gate.forbidden, 0xff2020], [gate.leaks, 0xff00ff], [gate.stranded, 0xffa020]]) {
     for (const [x, y, z] of list) {
       const m = new THREE.Mesh(ball, new THREE.MeshBasicMaterial({ color: colour, depthTest: false }))
       m.position.set(x, y + 0.5, z)
@@ -195,12 +191,13 @@ const kinds = [0, 0, 0, 0, 0]
 for (const k of field.kind) kinds[k]++
 const pct = (v) => `${((v / field.N) * 100).toFixed(0)}%`
 $('legend').innerHTML = Object.entries(EDGE).map(([k, c]) => `<span style="color:#${c.toString(16).padStart(6, '0')}">${k}</span>`).join(' ')
-const ok = gate.mismatches.length === 0 && gate.forbidden.length === 0 && gate.leaks.length === 0
+const ok = gate.mismatches.length === 0 && gate.forbidden.length === 0 && gate.leaks.length === 0 && gate.stranded.length <= gate.floor * 0.003
 $('gate').innerHTML = [
   `<div class="qa-gate-verdict" style="color:${ok ? '#6dff7a' : '#ff4a4a'}">${ok ? 'PASS' : 'FAIL'}</div>`,
   `reach vs graph: ${gate.mismatches.length} mismatches${gate.mismatches.length ? ' -- ' + gate.mismatches.slice(0, 6).join('; ') : ''}`,
   `forbidden-band steps: ${gate.forbidden.length} (red)`,
   `leaks off the floor: ${gate.leaks.length} (magenta)`,
+  `stranded floor: ${gate.stranded.length} of ${gate.floor} px (orange)`,
   `${gate.reachedCount} reached spans`,
 ].join('<br>')
 $('stats').textContent = [

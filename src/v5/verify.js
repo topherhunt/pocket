@@ -50,29 +50,28 @@ function spanNear(sp, x, z, y, tol) {
 
 /** Walks the field from every node and compares with the graph. Returns the counts the gate checks and the spots behind them. */
 export function verify(field, grid) {
-  const { lab, n, D, deckY, byId } = field
+  const { lab, n, D, F, kind, deckY, links } = field
   const sp = spans(field, grid)
   const col = new Int32Array(sp.top.length)
   for (let k = 0; k < n * n; k++) for (let s = sp.start[k]; s < sp.start[k + 1]; s++) col[s] = k
+  const floorAt = (x, z) => F[Math.round(z) * n + Math.round(x)]
 
   const nodeSpan = new Map()
   for (const d of lab.nodes) {
-    const s = spanNear(sp, d.at[0], d.at[1], d.y, 0.6)
+    const s = spanNear(sp, d.at[0], d.at[1], floorAt(d.at[0], d.at[1]), 0.6)
     if (s < 0) throw new Error(`node ${d.id}: no standable span at its centre`)
     nodeSpan.set(d.id, s)
   }
-  // Ladders and ropes: a hop between the spans just either side of the edge's step.
-  const links = new Map()
-  const link = (a, b) => { if (!links.has(a)) links.set(a, []); links.get(a).push(b) }
-  for (const e of lab.edges) {
+  // Ladders and ropes: a hop between the floors 3 m either side of the cliff at the edge's gap.
+  const hops = new Map()
+  const hop = (a, b) => { if (!hops.has(a)) hops.set(a, []); hops.get(a).push(b) }
+  for (const { e, gap } of links) {
     if (e.kind !== 'ladder' && e.kind !== 'rope') continue
-    const a = byId.get(e.a), b = byId.get(e.b)
-    const dx = b.at[0] - a.at[0], dz = b.at[1] - a.at[1], len = Math.hypot(dx, dz), split = e.split ?? 0.5
-    const ta = split - 1.5 / len, tb = split + 1.5 / len
-    const sa = spanNear(sp, a.at[0] + dx * ta, a.at[1] + dz * ta, a.y, 0.6)
-    const sb = spanNear(sp, a.at[0] + dx * tb, a.at[1] + dz * tb, b.y, 0.6)
-    if (sa < 0 || sb < 0) throw new Error(`edge ${e.a}-${e.b} (${e.kind}): no span at its ${sa < 0 ? 'top' : 'foot'}`)
-    if (e.kind === 'ladder') { link(sa, sb); link(sb, sa) } else link(a.y > b.y ? sa : sb, a.y > b.y ? sb : sa)
+    const ax = gap.x - gap.nx * 3, az = gap.z - gap.nz * 3, bx = gap.x + gap.nx * 3, bz = gap.z + gap.nz * 3
+    const sa = spanNear(sp, ax, az, floorAt(ax, az), 0.6), sb = spanNear(sp, bx, bz, floorAt(bx, bz), 0.6)
+    if (sa < 0 || sb < 0) throw new Error(`edge ${e.a}-${e.b} (${e.kind}): no span on its ${sa < 0 ? e.a : e.b} side`)
+    const aHigh = sp.top[sa] > sp.top[sb]
+    if (e.kind === 'ladder') { hop(sa, sb); hop(sb, sa) } else hop(aHigh ? sa : sb, aHigh ? sb : sa)
   }
 
   const NB = [1, -1, n, -n]
@@ -92,7 +91,7 @@ export function verify(field, grid) {
           queue.push(t)
         }
       }
-      for (const t of links.get(s) || []) if (!seen[t]) { seen[t] = 1; queue.push(t) }
+      for (const t of hops.get(s) || []) if (!seen[t]) { seen[t] = 1; queue.push(t) }
     }
     return seen
   }
@@ -130,7 +129,17 @@ export function verify(field, grid) {
       }
     }
   }
+  // Floor the walk never reaches: every area is meant to be walked, high and low.
+  const stranded = []
+  let floor = 0
+  for (let k = 0; k < n * n; k++) {
+    if (kind[k] !== KIND.FLOOR) continue
+    floor++
+    let got = false
+    for (let s = sp.start[k]; s < sp.start[k + 1] && !got; s++) got = reached[s] === 1 && Math.abs(sp.top[s] - F[k]) < 0.6
+    if (!got) stranded.push([k % n, F[k], (k / n) | 0])
+  }
   let reachedCount = 0
   for (const r of reached) reachedCount += r
-  return { spans: sp, nodeSpan, reached, reachedCount, mismatches, forbidden, leaks }
+  return { spans: sp, nodeSpan, reached, reachedCount, mismatches, forbidden, leaks, stranded, floor }
 }

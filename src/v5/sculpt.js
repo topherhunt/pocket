@@ -1,41 +1,24 @@
 // The landform lab's sculptor (bible §9 pipeline steps 3-4): a walk graph to a 1 m intent raster, then to a 3D rock field that is rock where it is >= 0 and roughly a distance in metres. All CSG is hard min/max, so edges stay sharp. Three-free; runs in node.
+// Every node owns an area, its cell in a domain-warped Voronoi, and that area is floor. Obstacles live only along the boundaries between areas: a bare cliff where the two floors differ by CLIFF or more, otherwise a thicket (level) or a rock ridge (not). An edge opens a gap in its boundary, or is a ladder or rope on its cliff, or a deck over a ravine.
 import { Noise } from '../sim/noise.js'
 import { hash32 } from '../sim/score.js'
 
 export const KIND = { FLOOR: 0, WALL: 1, DROP: 2, RAVINE: 3, THICKET: 4 }
 // §9 Musts 6: what the body can do (`body`, `safe`) and the bands the generator keeps to (`step`, `ledge`, `death`).
 export const MOVE = { step: 0.8, body: 1.5, ledge: 1.8, safe: 3, death: 5, head: 1.8 }
+const CLIFF = MOVE.death + 0.5 // two floors this far apart meet at a bare cliff
+const CLIFF_R = 10 // how far either side of a cliff its face is described
+const GRADE = 0.12 // mean grade of the skirt a path's gap ramps its two floors over
 const NEAR = 10 // an obstacle stays out of the forbidden bands of every floor this close
 const BESIDE = 6 // how far a floor pixel looks for the obstacle beside it (lean, lip)
 const JOINT = 7 // joint cell spacing
 const BAND = 3 // strata band height
 const NONE = -60 // a wall distance meaning "no wall here"
 const RAVINE_DEPTH = 20
+const GAPPED = new Set(['path', 'hidden', 'drop'])
 
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
-
-function checkEdge(s) {
-  const { e, a, b } = s, dy = b.y - a.y, run = s.len - a.r - b.r
-  const bad = (m) => { throw new Error(`edge ${e.a}-${e.b} (${e.kind}): ${m}`) }
-  if (run <= 0) bad('its nodes overlap')
-  if (e.kind === 'path' || e.kind === 'hidden') { if (Math.abs(dy) / run > 0.2) bad(`grade ${(dy / run).toFixed(2)} is over 0.2`) }
-  else if (e.kind === 'bridge') { if (dy !== 0) bad('a bridge is level') }
-  else if (e.kind === 'drop') { if (-dy < MOVE.ledge || -dy > MOVE.safe) bad(`drops ${-dy} m, not ${MOVE.ledge}-${MOVE.safe}`) }
-  else if (e.kind === 'rope') { if (-dy < MOVE.death) bad(`drops ${-dy} m, under ${MOVE.death}`) }
-  else if (e.kind === 'ladder') { if (Math.abs(dy) < MOVE.death) bad(`climbs ${Math.abs(dy)} m, under ${MOVE.death}`) }
-  else bad('unknown kind')
-}
-
-// Floor height along an edge at t (0 at a, 1 at b): a ramp between the clearings' rims, or a step at `split`.
-function segY(s, t) {
-  const { e, a, b } = s
-  if (e.kind === 'path' || e.kind === 'hidden' || e.kind === 'bridge') {
-    const ta = a.r / s.len, tb = 1 - b.r / s.len
-    return a.y + (b.y - a.y) * clamp((t - ta) / (tb - ta), 0, 1)
-  }
-  return t < s.split ? a.y : b.y
-}
 
 // Separable square min or max over radius r, ignoring NaN; NaN where the window holds none.
 function filter(src, n, r, pick) {
@@ -57,12 +40,34 @@ function filter(src, n, r, pick) {
   return out
 }
 
-// Signed distance to a polyline's centre, minus nothing: the caller compares it with the stroke's half-width.
+// Exact squared distance from each pixel to the nearest pixel in the set (Felzenszwalb-Huttenlocher, separable).
+function dist2(inSet, n) {
+  const out = new Float64Array(n * n), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1)
+  for (let k = 0; k < n * n; k++) out[k] = inSet[k] ? 0 : 1e20
+  const line = (base, step) => {
+    for (let q = 0; q < n; q++) f[q] = out[base + q * step]
+    let h = 0
+    v[0] = 0; z[0] = -Infinity; z[1] = Infinity
+    for (let q = 1; q < n; q++) {
+      let s = (f[q] + q * q - f[v[h]] - v[h] * v[h]) / (2 * (q - v[h]))
+      while (s <= z[h]) { h--; s = (f[q] + q * q - f[v[h]] - v[h] * v[h]) / (2 * (q - v[h])) }
+      h++; v[h] = q; z[h] = s; z[h + 1] = Infinity
+    }
+    h = 0
+    for (let q = 0; q < n; q++) { while (z[h + 1] < q) h++; d[q] = (q - v[h]) ** 2 + f[v[h]] }
+    for (let q = 0; q < n; q++) out[base + q * step] = d[q]
+  }
+  for (let i = 0; i < n; i++) line(i, n)
+  for (let j = 0; j < n; j++) line(j * n, 1)
+  return out
+}
+
+// Distance from (x, z) to a polyline.
 function polyDist(pts, x, z) {
   let best = Infinity
   for (let p = 0; p + 1 < pts.length; p++) {
     const [ax, az] = pts[p], [bx, bz] = pts[p + 1], dx = bx - ax, dz = bz - az
-    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1)
+    const t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1)
     best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t))
   }
   return best
@@ -71,54 +76,77 @@ function polyDist(pts, x, z) {
 export function sculpt(lab) {
   const n = lab.size + 1, N = n * n, seed = lab.seed
   const noise = new Noise(hash32(seed, 0x5c1))
-  const byId = new Map(lab.nodes.map((d) => [d.id, d]))
-  const segs = [], decks = []
-  lab.edges.forEach((e, i) => {
-    const a = byId.get(e.a), b = byId.get(e.b)
-    if (!a || !b) throw new Error(`edge ${e.a}-${e.b}: unknown node`)
-    const dx = b.at[0] - a.at[0], dz = b.at[1] - a.at[1]
-    const s = { e, i, a, b, ax: a.at[0], az: a.at[1], dx, dz, len: Math.hypot(dx, dz), lo: 0, hi: 1, split: e.split ?? 0.5 }
-    checkEdge(s)
-    if (e.kind === 'bridge') {
-      const [t0, t1] = e.span
-      segs.push({ ...s, hi: t0 }, { ...s, lo: t1 })
-      decks.push({ ...s, t0, t1, y: a.y, hw: e.w / 2 })
-    } else segs.push(s)
-  })
+  const nodes = lab.nodes, R = nodes.length
+  const byId = new Map(nodes.map((d) => [d.id, d])), rid = new Map(nodes.map((d, r) => [d.id, r]))
+  if (R > 255) throw new Error('over 255 nodes')
 
-  // Pass 1, analytic: signed distance to the floor (clearings and corridors), its height, the trail centre, and the macro height the obstacles take their side from.
-  const D = new Float32Array(N), F = new Float32Array(N), trail = new Float32Array(N), H = new Float32Array(N), deckY = new Float32Array(N).fill(NaN)
-  for (let j = 0; j < n; j++) {
-    for (let i = 0; i < n; i++) {
-      const k = j * n + i
-      let best = Infinity, fy = 0, cl = Infinity, sw = 0, sy = 0
-      for (const d of lab.nodes) {
-        const dx = i - d.at[0], dz = j - d.at[1], r = Math.hypot(dx, dz) || 1e-6
-        const sd = r - d.r * (1 + 0.15 * noise.simplex2((dx / r) * 1.3 + d.at[0], (dz / r) * 1.3 + d.at[1]))
-        if (sd < best) { best = sd; fy = d.y }
-        const w = 1 / (r * r + 300)
-        sw += w; sy += w * d.y
-      }
-      for (const s of segs) {
-        const t = clamp(((i - s.ax) * s.dx + (j - s.az) * s.dz) / (s.len * s.len), s.lo, s.hi)
-        const dist = Math.hypot(i - s.ax - s.dx * t, j - s.az - s.dz * t)
-        const sd = dist - (s.e.w / 2) * (1 + (s.e.kind === 'hidden' ? 0.08 : 0.3) * noise.simplex2((t * s.len) / 14, s.i * 7.31))
-        if (sd < best) { best = sd; fy = segY(s, t) }
-        if (dist < cl) cl = dist
-      }
-      for (const dk of decks) {
-        const t = ((i - dk.ax) * dk.dx + (j - dk.az) * dk.dz) / (dk.len * dk.len)
-        if (t >= dk.t0 && t <= dk.t1 && Math.hypot(i - dk.ax - dk.dx * t, j - dk.az - dk.dz * t) < dk.hw) deckY[k] = dk.y
-      }
-      D[k] = best; F[k] = fy; trail[k] = cl
-      H[k] = sy / sw + 7 * noise.fbm(i / 55 + 3.1, j / 55 - 1.7, 3)
+  // Areas: Voronoi cells in warped space. The warp's octaves (80, 28, 9 m) give every boundary its meander; their summed slope stays under 1, so no cell folds into pieces.
+  const W = [0, 0]
+  const warp = (x, z) => {
+    W[0] = x + 12 * noise.simplex2(x / 80, z / 80 + 11) + 4 * noise.simplex2(x / 28 + 5, z / 28) + 1.2 * noise.simplex2(x / 9, z / 9 - 3)
+    W[1] = z + 12 * noise.simplex2(x / 80 - 7, z / 80) + 4 * noise.simplex2(x / 28, z / 28 + 9) + 1.2 * noise.simplex2(x / 9 + 4, z / 9)
+    return W
+  }
+  const sx = new Float32Array(R), sz = new Float32Array(R)
+  nodes.forEach((d, r) => { warp(d.at[0], d.at[1]); sx[r] = W[0]; sz[r] = W[1] })
+  // own: the area a pixel is in; run: the area across its nearest boundary, S the distance to it; run3 and S3 the next, which matter where three areas meet.
+  const own = new Uint8Array(N), run = new Uint8Array(N), run3 = new Uint8Array(N), S = new Float32Array(N), S3 = new Float32Array(N)
+  for (let k = 0; k < N; k++) {
+    warp(k % n, (k / n) | 0)
+    let d1 = Infinity, d2 = Infinity, d3 = Infinity, r1 = 0, r2 = 0, r3 = 0
+    for (let r = 0; r < R; r++) {
+      const d = Math.hypot(W[0] - sx[r], W[1] - sz[r])
+      if (d < d1) { d3 = d2; r3 = r2; d2 = d1; r2 = r1; d1 = d; r1 = r } else if (d < d2) { d3 = d2; r3 = r2; d2 = d; r2 = r } else if (d < d3) { d3 = d; r3 = r }
     }
+    own[k] = r1; run[k] = r2; run3[k] = r3; S[k] = (d2 - d1) / 2; S3[k] = (d3 - d1) / 2
   }
 
-  // The floor levels near each pixel, bridge decks included, so an obstacle can stay clear of all of them.
-  const S = new Float32Array(N)
-  for (let k = 0; k < N; k++) S[k] = D[k] < 0 ? F[k] : deckY[k]
-  const lo = filter(S, n, NEAR, -1), hi = filter(S, n, NEAR, 1)
+  const pairKey = (a, b) => (a < b ? a * 256 + b : b * 256 + a)
+  const byPair = new Map()
+  const links = lab.edges.map((e, i) => {
+    const a = rid.get(e.a), b = rid.get(e.b)
+    if (a === undefined || b === undefined) throw new Error(`edge ${e.a}-${e.b}: unknown node`)
+    const L = { e, i, a, b, gap: null, deck: null, lo: Infinity, hi: -Infinity }
+    if (byPair.has(pairKey(a, b))) throw new Error(`edge ${e.a}-${e.b}: a second edge between the same areas`)
+    byPair.set(pairKey(a, b), L)
+    return L
+  })
+  // Each edge's gap: where its two areas' boundary passes nearest the midpoint of their nodes, clear of any third area if it can be (a junction's other boundaries would close it), with the boundary's normal from a to b.
+  for (const L of links) {
+    if (L.e.kind === 'bridge') continue
+    const A = nodes[L.a].at, B = nodes[L.b].at, mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2, key = pairKey(L.a, L.b), clear = (L.e.w ?? 4) / 2 + 5
+    let best = Infinity, bk = -1
+    for (let k = 0; k < N; k++) {
+      if (S[k] >= 1 || pairKey(own[k], run[k]) !== key) continue
+      const dd = (k % n - mx) ** 2 + (((k / n) | 0) - mz) ** 2 + (S3[k] < clear ? 1e6 : 0)
+      if (dd < best) { best = dd; bk = k }
+    }
+    if (bk < 0) throw new Error(`edge ${L.e.a}-${L.e.b}: the two areas do not touch`)
+    const x = bk % n, z = (bk / n) | 0
+    const g = (px, pz) => { warp(px, pz); return Math.hypot(W[0] - sx[L.a], W[1] - sz[L.a]) - Math.hypot(W[0] - sx[L.b], W[1] - sz[L.b]) }
+    const nx = g(x + 0.5, z) - g(x - 0.5, z), nz = g(x, z + 0.5) - g(x, z - 0.5), l = Math.hypot(nx, nz)
+    L.gap = { x, z, nx: nx / l, nz: nz / l, half: L.e.w / 2 }
+  }
+
+  // An area's floor: its node's level, a swell shared by every area (so it never opens a step between two), and a skirt round each path gap that ramps it to meet the far side.
+  const swell = (x, z) => 1.5 * noise.fbm(x / 45 + 17, z / 45 - 4, 2)
+  const skirts = nodes.map(() => [])
+  for (const L of links) {
+    const { e, a, b, gap } = L, dy = nodes[b].y - nodes[a].y
+    if (e.kind === 'path' || e.kind === 'hidden') {
+      if (Math.abs(dy) > 6) throw new Error(`edge ${e.a}-${e.b}: a path climbs at most 6 m, not ${Math.abs(dy)}`)
+      const flat = gap.half * 1.35 + 1, reach = Math.max(6, Math.abs(dy) / 2 / GRADE)
+      skirts[a].push([gap.x, gap.z, dy / 2, flat, reach]); skirts[b].push([gap.x, gap.z, -dy / 2, flat, reach])
+    } else if (e.kind === 'drop' && (-dy < MOVE.ledge || -dy > MOVE.safe)) throw new Error(`edge ${e.a}-${e.b}: drops ${-dy} m, not ${MOVE.ledge}-${MOVE.safe}`)
+  }
+  function areaF(r, x, z) {
+    let f = nodes[r].y + swell(x, z)
+    for (const [gx, gz, rise, flat, reach] of skirts[r]) {
+      const t = clamp(1 - (Math.hypot(x - gx, z - gz) - flat) / reach, 0, 1)
+      f += rise * t * t * (3 - 2 * t)
+    }
+    return f
+  }
 
   const force = new Uint8Array(N)
   lab.strokes.forEach((st, si) => {
@@ -130,50 +158,180 @@ export function sculpt(lab) {
     }
   })
 
-  // Pass 2: each off-floor pixel's obstacle. Uphill of its floor a wall, downhill a drop, level a thicket; every one at least `death` above or below every floor near it, so no step between them is ambiguous.
-  const kind = new Uint8Array(N), O = new Float32Array(N)
+  // Bridges: a deck along the line between the nodes over the ravine it crosses, 3 m onto the floor each side, bowed sideways and varying in width.
+  const decks = []
+  const deckBend = (dk, u) => dk.bend * Math.sin(Math.PI * u) * (1 + 0.3 * noise.simplex2(u * 3, dk.i * 3.7))
+  for (const L of links) {
+    if (L.e.kind !== 'bridge') continue
+    const A = nodes[L.a].at, B = nodes[L.b].at, dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz)
+    let first = -1, last = -1
+    for (let t = 0; t <= 1; t += 0.25 / len) {
+      if (force[Math.round(A[1] + dz * t) * n + Math.round(A[0] + dx * t)] !== KIND.RAVINE) continue
+      if (first < 0) first = t
+      last = t
+    }
+    if (first < 0) throw new Error(`bridge ${L.e.a}-${L.e.b}: crosses no ravine`)
+    const t0 = first - 3 / len, t1 = last + 3 / len, span = (t1 - t0) * len
+    const dk = { e: L.e, i: L.i, ax: A[0], az: A[1], dx, dz, len, t0, t1, span, hw: L.e.w / 2, bend: (u01(seed, L.i, 9) < 0.5 ? -1 : 1) * (0.08 + 0.08 * u01(seed, L.i, 10)) * span }
+    dk.y0 = areaF(L.a, A[0] + dx * t0, A[1] + dz * t0)
+    dk.y1 = areaF(L.b, A[0] + dx * t1, A[1] + dz * t1)
+    if (Math.abs(dk.y1 - dk.y0) / span > 0.1) throw new Error(`bridge ${L.e.a}-${L.e.b}: grade ${((dk.y1 - dk.y0) / span).toFixed(2)} is over 0.1`)
+    decks.push(dk)
+    L.deck = dk
+  }
+  // (x, z) in a deck's frame: u from 0 to 1 along it, e across from its bowed centreline, and its half-width and height there.
+  const fr = { u: 0, e: 0, hw: 0, y: 0 }
+  function frame(dk, x, z) {
+    const t = ((x - dk.ax) * dk.dx + (z - dk.az) * dk.dz) / (dk.len * dk.len), u = (t - dk.t0) / (dk.t1 - dk.t0), uc = clamp(u, 0, 1)
+    fr.u = u
+    fr.e = ((x - dk.ax) * dk.dz - (z - dk.az) * dk.dx) / dk.len - deckBend(dk, uc)
+    fr.hw = dk.hw * (1 + 0.3 * noise.simplex2(uc * 4 + 9, dk.i * 5.1))
+    fr.y = dk.y0 + (dk.y1 - dk.y0) * uc
+    return fr
+  }
+  /** The point at u (0-1) along a deck's centreline: [x, z, y]. */
+  function deckPoint(dk, u) {
+    const t = dk.t0 + (dk.t1 - dk.t0) * u, b = deckBend(dk, u)
+    return [dk.ax + dk.dx * t + (b * dk.dz) / dk.len, dk.az + dk.dz * t - (b * dk.dx) / dk.len, dk.y0 + (dk.y1 - dk.y0) * u]
+  }
+  const deckY = new Float32Array(N).fill(NaN)
+  for (const dk of decks) {
+    for (let k = 0; k < N; k++) {
+      const f = frame(dk, k % n, (k / n) | 0)
+      if (f.u >= 0 && f.u <= 1 && Math.abs(f.e) < f.hw) deckY[k] = f.y
+    }
+  }
+
+  // The worn trail: each edge's route through its gap (or across its deck), measured in warped space so it curves.
+  const routes = links.map((L) => {
+    const A = nodes[L.a].at, B = nodes[L.b].at
+    const mid = L.deck ? [deckPoint(L.deck, 0), deckPoint(L.deck, 1)] : [[L.gap.x, L.gap.z]]
+    return [A, ...mid, B].map(([x, z]) => [...warp(x, z)])
+  })
+  const trail = new Float32Array(N)
   for (let k = 0; k < N; k++) {
-    const i = k % n, j = (k / n) | 0
-    if (D[k] < 0) { kind[k] = KIND.FLOOR; O[k] = F[k]; continue }
-    const f = F[k], l = Math.min(lo[k] === lo[k] ? lo[k] : f, f), u = Math.max(hi[k] === hi[k] ? hi[k] : f, f)
-    const rough = noise.fbm(i / 23 - 5, j / 23 + 9, 2), h = H[k]
-    let fk = force[k]
-    if (!fk && deckY[k] === deckY[k]) fk = KIND.DROP // a deck spans open air, never a wall
-    if (!fk && (i < 4 || j < 4 || i > n - 5 || j > n - 5)) fk = KIND.WALL
-    const d = h - f
-    const k2 = fk || (d > 2 ? KIND.WALL : d < -2 ? KIND.DROP : KIND.THICKET)
-    kind[k] = k2
-    if (k2 === KIND.RAVINE) O[k] = l - RAVINE_DEPTH
-    else if (k2 === KIND.WALL) O[k] = fk ? Math.max(h + 8 + 3 * rough, u + 8) : clamp(h + 6 + 4 * rough, u + MOVE.death, u + 16)
-    else if (k2 === KIND.DROP) O[k] = Math.floor(clamp(h - 6 + 3 * rough, l - 15, l - MOVE.death) / 2.5) * 2.5 // terraced, not rolling
+    warp(k % n, (k / n) | 0)
+    let best = Infinity
+    for (const pts of routes) best = Math.min(best, polyDist(pts, W[0], W[1]))
+    trail[k] = best
+  }
+
+  const cave = lab.cave ? (() => {
+    const [x, z] = lab.cave.at, [dx, dz] = lab.cave.dir, dl = Math.hypot(dx, dz), k = Math.round(z) * n + Math.round(x)
+    return { x, z, dx: dx / dl, dz: dz / dl, y: areaF(own[k], x, z), open: 1.5, len: 10, half: 2 }
+  })() : null
+
+  // Karsts: stone pillars standing in the open, kept clear of nodes, gaps, trails, the cave and the area's edge.
+  const pillars = []
+  for (let gz = 0; gz * 22 < n; gz++) {
+    for (let gx = 0; gx * 22 < n; gx++) {
+      if (u01(seed, gx, gz, 11) > 0.45) continue
+      const x = (gx + 0.2 + 0.6 * u01(seed, gx, gz, 12)) * 22, z = (gz + 0.2 + 0.6 * u01(seed, gx, gz, 13)) * 22, r = 1.5 + 2.5 * u01(seed, gx, gz, 14)
+      if (x < 10 || z < 10 || x > n - 11 || z > n - 11) continue
+      const k = Math.round(z) * n + Math.round(x)
+      if (S[k] < r + 6 || trail[k] < r + 4 || force[k] || deckY[k] === deckY[k]) continue
+      if (nodes.some((d) => Math.hypot(x - d.at[0], z - d.at[1]) < r + 8)) continue
+      if (links.some((L) => L.gap && Math.hypot(x - L.gap.x, z - L.gap.z) < L.gap.half * 1.4 + r + 5)) continue
+      if (cave && Math.hypot(x - cave.x, z - cave.z) < cave.len + r + 6) continue
+      pillars.push({ x, z, r, h: 8 + 16 * u01(seed, gx, gz, 15) })
+    }
+  }
+
+  // Pass 1: each pixel's floor and kind.
+  const F = new Float32Array(N), Fr = new Float32Array(N), kind = new Uint8Array(N), lift = new Float32Array(N)
+  const exits = nodes.filter((d) => d.kind === 'exit')
+  for (let k = 0; k < N; k++) {
+    const i = k % n, j = (k / n) | 0, a = own[k], fa = areaF(a, i, j)
+    F[k] = fa; Fr[k] = areaF(run[k], i, j)
+    let kk = force[k]
+    if (!kk && (i < 4 || j < 4 || i > n - 5 || j > n - 5) && !exits.some((d) => Math.hypot(i - d.at[0], j - d.at[1]) < 7)) kk = KIND.WALL
+    if (!kk) {
+      for (const p of pillars) {
+        if (Math.hypot(i - p.x, j - p.z) < p.r * (1 + 0.25 * noise.simplex2(i / 3, j / 3 + 50))) { kk = KIND.WALL; lift[k] = p.h }
+      }
+    }
+    // A gap or a deck's landing clears every level pair's band there, since a third area's boundary can run through it. A pair that steps keeps its ridge, or the clearing would open a forbidden step or a one-way drop.
+    const inGap = (L) => {
+      if (!GAPPED.has(L.e.kind)) return false
+      const { x, z, nx, nz, half } = L.gap, along = (i - x) * nx + (j - z) * nz, across = (i - x) * nz - (j - z) * nx
+      return Math.hypot(across / half, along / Math.max(half, 4)) < 1 + 0.3 * noise.simplex2(i / 7 + L.i * 13, j / 7)
+    }
+    const clear = links.some((L) => L.deck ? (frame(L.deck, i, j), fr.u > -0.3 && fr.u < 1.3 && Math.abs(fr.e) < fr.hw + 4) : inGap(L))
+    const width = 1.4 * clamp(0.5 + 0.8 * noise.fbm(i / 20 + 31, j / 20, 3), 0, 1)
+    for (const [b, s] of [[run[k], S[k]], [run3[k], S3[k]]]) {
+      if (s > 4) continue
+      const fb = areaF(b, i, j), L = byPair.get(pairKey(a, b))
+      if (L && s < 1.5 && !L.deck && inGap(L)) { const d = L.a === a ? fa - fb : fb - fa; L.lo = Math.min(L.lo, d); L.hi = Math.max(L.hi, d) }
+      if (kk || (clear && Math.abs(fa - fb) <= MOVE.step) || Math.abs(fa - fb) >= CLIFF) continue
+      const level = Math.abs(fa - fb) <= MOVE.step && u01(seed, pairKey(a, b), 16) < 0.75
+      if (s < (level ? 1.3 : 1) + width) kk = level ? KIND.THICKET : KIND.WALL
+    }
+    kind[k] = kk
+  }
+
+  // Each edge against what the floors it joins actually do there.
+  for (const L of links) {
+    const { e } = L, at = (x, z) => Math.round(z) * n + Math.round(x)
+    const bad = (m) => { throw new Error(`edge ${e.a}-${e.b} (${e.kind}): ${m}`) }
+    if (e.kind === 'path' || e.kind === 'hidden') { if (!(Math.max(-L.lo, L.hi) <= MOVE.step)) bad(`its gap steps ${L.lo.toFixed(2)}..${L.hi.toFixed(2)} m`) }
+    else if (e.kind === 'drop') { if (!(L.lo >= MOVE.ledge && L.hi <= MOVE.safe)) bad(`its gap drops ${L.lo.toFixed(2)}..${L.hi.toFixed(2)} m, not ${MOVE.ledge}-${MOVE.safe}`) }
+    else if (e.kind === 'ladder' || e.kind === 'rope') {
+      const k = at(L.gap.x, L.gap.z)
+      if (Math.abs(F[k] - Fr[k]) < CLIFF) bad(`its cliff is ${Math.abs(F[k] - Fr[k]).toFixed(2)} m, under ${CLIFF}`)
+    } else if (e.kind === 'bridge') {
+      for (const u of [0, 1]) { const [x, z] = deckPoint(L.deck, u); if (kind[at(x, z)] !== KIND.FLOOR) bad(`its deck ends off the floor at ${x.toFixed(0)}, ${z.toFixed(0)}`) }
+    } else bad('unknown kind')
+  }
+
+  // Signed distance to the floor's edge, negative on it.
+  const isFloor = new Uint8Array(N)
+  for (let k = 0; k < N; k++) isFloor[k] = kind[k] === KIND.FLOOR ? 1 : 0
+  const toFloor = dist2(isFloor, n), toRest = dist2(isFloor.map((v) => 1 - v), n), D = new Float32Array(N)
+  for (let k = 0; k < N; k++) D[k] = isFloor[k] ? 0.5 - Math.sqrt(toRest[k]) : Math.sqrt(toFloor[k]) - 0.5
+
+  // The floor levels near each pixel, bridge decks included, so an obstacle can stay clear of all of them.
+  const L0 = new Float32Array(N)
+  for (let k = 0; k < N; k++) L0[k] = isFloor[k] ? F[k] : deckY[k]
+  const lo = filter(L0, n, NEAR, -1), hi = filter(L0, n, NEAR, 1)
+
+  // Pass 2: each obstacle's height, at least `death` above or below every floor near it, so no step to it is ambiguous.
+  const O = new Float32Array(N)
+  for (let k = 0; k < N; k++) {
+    const i = k % n, j = (k / n) | 0, f = F[k], kk = kind[k]
+    const l = Math.min(lo[k] === lo[k] ? lo[k] : f, f), u = Math.max(hi[k] === hi[k] ? hi[k] : f, f)
+    if (kk === KIND.WALL) O[k] = u + MOVE.death + 1 + Math.max(lift[k], 16 * clamp(0.5 + 0.8 * noise.fbm(i / 38 + 3, j / 38 - 2, 2), 0, 1) ** 1.5 + 2 * noise.fbm(i / 23 - 5, j / 23 + 9, 2))
+    else if (kk === KIND.RAVINE) O[k] = l - RAVINE_DEPTH
+    else if (kk === KIND.DROP) O[k] = l - MOVE.death - 2
     else O[k] = f
   }
 
-  // Pass 3: the field's per-pixel inputs. Ow is the top of the wall that leans over a pixel, Ol the low ground under it, Dw the distance into that wall, lip how far a floor's edge overhangs the drop beside it, foot the highest floor nearby (a wall is plumb below foot + 2.5).
-  const Ow = new Float32Array(N), Ol = new Float32Array(N), Dw = new Float32Array(N).fill(NONE), lip = new Float32Array(N), foot = new Float32Array(N)
+  // Pass 3: the field's per-pixel inputs. Ow is the top of the rock body beside or over a pixel and Dw the distance into it, Ol the low ground under it, lip how far a floor's edge overhangs the ravine beside it, foot the floor a face rises from (it is plumb below foot + 2.5), and mono 1 on a cliff, whose face only ever leans outward as it rises, so it holds no shelf.
+  const Ow = new Float32Array(N), Ol = new Float32Array(N), Dw = new Float32Array(N).fill(NONE), lip = new Float32Array(N), foot = new Float32Array(N), mono = new Float32Array(N)
   for (let k = 0; k < N; k++) {
-    const kk = kind[k]
+    const kk = kind[k], i = k % n, j = (k / n) | 0
     foot[k] = hi[k] === hi[k] ? Math.max(hi[k], F[k]) : F[k]
-    if (kk === KIND.WALL) { Ow[k] = O[k]; Ol[k] = F[k]; Dw[k] = D[k] }
-    else if (kk === KIND.THICKET) { Ow[k] = F[k]; Ol[k] = F[k] }
-    else if (kk !== KIND.FLOOR) { Ow[k] = O[k]; Ol[k] = O[k] }
-    else {
-      Ow[k] = Ol[k] = F[k] - 30
-      if (D[k] < -BESIDE) continue
-      const i = k % n, j = (k / n) | 0
-      let bd = Infinity, q = -1
-      for (let b = Math.max(0, j - BESIDE); b <= Math.min(n - 1, j + BESIDE); b++) {
-        for (let a = Math.max(0, i - BESIDE); a <= Math.min(n - 1, i + BESIDE); a++) {
-          const m = b * n + a, dd = (a - i) ** 2 + (b - j) ** 2
-          if (kind[m] !== KIND.FLOOR && dd < bd) { bd = dd; q = m }
-        }
+    if (kk === KIND.WALL) { Ow[k] = O[k]; Ol[k] = F[k]; Dw[k] = D[k]; continue }
+    if (kk === KIND.THICKET) { Ow[k] = Ol[k] = F[k]; continue }
+    if (kk !== KIND.FLOOR) { Ow[k] = Ol[k] = O[k]; continue }
+    Ow[k] = Ol[k] = F[k] - 30
+    const cliff = Math.abs(F[k] - Fr[k]) >= CLIFF && S[k] < CLIFF_R ? S[k] : Infinity
+    if (cliff < -D[k]) {
+      Ow[k] = Math.max(F[k], Fr[k]); Ol[k] = foot[k] = Math.min(F[k], Fr[k]); Dw[k] = F[k] > Fr[k] ? S[k] : -S[k]; mono[k] = 1
+      continue
+    }
+    if (D[k] < -BESIDE) continue
+    let bd = Infinity, q = -1
+    for (let b = Math.max(0, j - BESIDE); b <= Math.min(n - 1, j + BESIDE); b++) {
+      for (let a = Math.max(0, i - BESIDE); a <= Math.min(n - 1, i + BESIDE); a++) {
+        const m = b * n + a, dd = (a - i) ** 2 + (b - j) ** 2
+        if (kind[m] !== KIND.FLOOR && dd < bd) { bd = dd; q = m }
       }
-      if (q < 0) continue
-      if (kind[q] === KIND.WALL) { Ow[k] = O[q]; Dw[k] = D[k] }
-      else if (kind[q] === KIND.DROP || kind[q] === KIND.RAVINE) {
-        Ow[k] = Ol[k] = O[q]
-        lip[k] = 2.5 * clamp(0.5 + 0.9 * noise.simplex2(i / 17 + 40, j / 17), 0, 1)
-      }
+    }
+    if (q < 0) continue
+    if (kind[q] === KIND.WALL) { Ow[k] = O[q]; Dw[k] = D[k] }
+    else if (kind[q] === KIND.DROP || kind[q] === KIND.RAVINE) {
+      Ow[k] = Ol[k] = O[q]
+      lip[k] = 2.5 * clamp(0.5 + 0.9 * noise.simplex2(i / 17 + 40, j / 17), 0, 1)
     }
   }
   const ravF = new Float32Array(N)
@@ -185,14 +343,7 @@ export function sculpt(lab) {
     y0 = Math.min(y0, kind[k] === KIND.FLOOR ? F[k] : O[k])
     y1 = Math.max(y1, Ow[k], F[k])
   }
-  const yMin = Math.floor(y0) - 3, yMax = Math.ceil(y1) + 6, ny = yMax - yMin + 1
-
-  // A cave mouth: a tunnel cut level into the wall behind its node, ending in rock (§9 What v5 changes: caves).
-  let cave = null
-  if (lab.cave) {
-    const nd = byId.get(lab.cave.node), [dx, dz] = lab.cave.dir, dl = Math.hypot(dx, dz)
-    cave = { x: nd.at[0], z: nd.at[1], dx: dx / dl, dz: dz / dl, y: nd.y, open: nd.r, len: nd.r + 8, half: 2 }
-  }
+  const yMin = Math.floor(y0) - 3, yMax = Math.ceil(y1) + 8, ny = yMax - yMin + 1
 
   // Joint cells: a jittered grid whose cells each recess, lean and top out by their own amount, so walls break into blocks.
   const cell = { id: 0, lean: 0, recess: 0, top: 0 }
@@ -207,9 +358,9 @@ export function sculpt(lab) {
       }
     }
     cell.id = id
-    cell.lean = u01(id, 3) < 0.35 ? 0 : 1 + 3 * u01(id, 4)
+    cell.lean = u01(id, 3) < 0.15 ? 0 : 1.2 + 3.3 * u01(id, 4)
     cell.recess = 1.2 * u01(id, 5)
-    cell.top = 3 * u01(id, 6)
+    cell.top = 5 * u01(id, 6)
     return cell
   }
 
@@ -218,23 +369,22 @@ export function sculpt(lab) {
     // The undercut starts over a metre down, or the 1 m lattice misses the shelf above it and the floor's edge reads low.
     const u = c.lip > 0 ? c.lip * clamp((c.F - 1.2 - y) / 4, 0, 1) : 0
     let v = Math.min(c.F - y, -c.D - u)
-    // A wall is plumb up to 2.5 m over the highest floor near it: a notch or ledge lower down would be a step in the forbidden band, from that floor or from the one below it.
+    // A face is plumb up to 2.5 m over its foot: a notch or ledge lower down would be a step in the forbidden band. Above that it flares out, reaching full lean 85% of the way up so the lip keeps a thickness rather than ending in a knife edge.
     let face = 0
     if (y >= c.foot + 2.5) {
-      const b = Math.floor(y / BAND)
-      face = (u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess + cell.lean * clamp((y - c.foot - 3.5) / 8, 0, 1)
+      const b = Math.floor(y / BAND), r = clamp((y - c.foot - 2.5) / Math.max(2.5, 0.85 * (c.Ow - c.foot - 2.5)), 0, 1)
+      face = (1 - c.mono) * ((u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess) + cell.lean * r * r
     }
-    v = Math.max(v, Math.min(c.Ow + cell.top - y, c.Dw + face))
+    v = Math.max(v, Math.min(c.Ow + cell.top * (1 - c.mono) - y, c.Dw + face))
     return Math.max(v, c.Ol - y)
   }
 
   function extra(v, x, y, z) {
     for (const dk of decks) {
-      const t = ((x - dk.ax) * dk.dx + (z - dk.az) * dk.dz) / (dk.len * dk.len)
-      if (t < dk.t0 - 0.04 || t > dk.t1 + 0.04) continue
-      const e = Math.hypot(x - dk.ax - dk.dx * t, z - dk.az - dk.dz * t)
-      const tm = (dk.t0 + dk.t1) / 2, half = (dk.t1 - dk.t0) / 2 + 0.04, q = (t - tm) / half
-      const dv = Math.min(dk.hw - e, dk.y - y, y - (dk.y - 1.6 - 9 * q * q), (half - Math.abs(t - tm)) * dk.len)
+      const f = frame(dk, x, z)
+      if (f.u < -0.05 || f.u > 1.05) continue
+      const q = f.u * 2 - 1
+      const dv = Math.min(f.hw - Math.abs(f.e), f.y - y, y - (f.y - 1.6 - 9 * q * q), ((1.04 - Math.abs(q)) * dk.span) / 2)
       if (dv > v) v = dv
     }
     if (cave) {
@@ -247,8 +397,8 @@ export function sculpt(lab) {
     return v
   }
 
-  const KEYS = ['F', 'D', 'Dw', 'Ow', 'Ol', 'lip', 'foot']
-  const ARR = [F, D, Dw, Ow, Ol, lip, foot]
+  const KEYS = ['F', 'D', 'Dw', 'Ow', 'Ol', 'lip', 'foot', 'mono']
+  const ARR = [F, D, Dw, Ow, Ol, lip, foot, mono]
   const c = Object.fromEntries(KEYS.map((key) => [key, 0]))
   function sample(x, z) {
     const fx = clamp(x, 0, n - 1.001), fz = clamp(z, 0, n - 1.001)
@@ -269,10 +419,7 @@ export function sculpt(lab) {
   /** The field on the 1 m lattice, column-major: value at (i, yMin + y, j) is grid[(j * n + i) * ny + y]. */
   function fillGrid() {
     const grid = new Float32Array(N * ny)
-    const box = (x, z) => decks.some((dk) => {
-      const t = ((x - dk.ax) * dk.dx + (z - dk.az) * dk.dz) / (dk.len * dk.len)
-      return t > dk.t0 - 0.06 && t < dk.t1 + 0.06 && Math.hypot(x - dk.ax - dk.dx * t, z - dk.az - dk.dz * t) < dk.hw + 2
-    }) || (cave && Math.hypot(x - cave.x, z - cave.z) < cave.len + 3)
+    const box = (x, z) => decks.some((dk) => { const f = frame(dk, x, z); return f.u > -0.06 && f.u < 1.06 && Math.abs(f.e) < f.hw + 2 }) || (cave && Math.hypot(x - cave.x, z - cave.z) < cave.len + 3)
     for (let k = 0; k < N; k++) {
       const i = k % n, j = (k / n) | 0
       for (let a = 0; a < ARR.length; a++) c[KEYS[a]] = ARR[a][k]
@@ -293,5 +440,20 @@ export function sculpt(lab) {
     return a > -1 && a < cave.len && Math.abs(rx * cave.dz - rz * cave.dx) < cave.half
   }
 
-  return { lab, n, N, ny, yMin, yMax, D, F, trail, kind, O, rav, deckY, decks, segs, cave, byId, at, fillGrid, segY, inCave }
+  /** An edge's route for drawing: [x, y, z] points from its a node through its gap or along its deck to its b node. */
+  function route(L) {
+    const A = nodes[L.a].at, B = nodes[L.b].at, pts = []
+    const leg = (p, q, r) => {
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1])
+      for (let s = 0; s <= len; s += 1) { const x = p[0] + ((q[0] - p[0]) * s) / len, z = p[1] + ((q[1] - p[1]) * s) / len; pts.push([x, areaF(r, x, z), z]) }
+    }
+    if (L.deck) {
+      leg(A, deckPoint(L.deck, 0), L.a)
+      for (let u = 0; u <= 1; u += 0.02) pts.push(((p) => [p[0], p[2], p[1]])(deckPoint(L.deck, u)))
+      leg(deckPoint(L.deck, 1), B, L.b)
+    } else { leg(A, [L.gap.x, L.gap.z], L.a); leg([L.gap.x, L.gap.z], B, L.b) }
+    return pts
+  }
+
+  return { lab, n, N, ny, yMin, yMax, D, F, own, trail, kind, O, rav, deckY, decks, links, cave, byId, at, fillGrid, inCave, deckPoint, route }
 }

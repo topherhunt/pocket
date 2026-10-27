@@ -1,4 +1,4 @@
-// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, ravines deep, the cave's back wall dark, and real air under the bridge.
+// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, the cave's back wall dark, and real air under the bridge.
 
 import { LAB } from '../src/v5/lab-graph.js'
 import { sculpt, KIND } from '../src/v5/sculpt.js'
@@ -36,6 +36,17 @@ check(gate.mismatches.length === 0, `every node reaches exactly its graph closur
 check(gate.forbidden.length === 0, `no step in a forbidden band beside walkable ground (${gate.forbidden.length}${gate.forbidden.length ? ', first ' + JSON.stringify(gate.forbidden.slice(0, 4)) : ''})`)
 check(gate.leaks.length === 0, `no walkable ground off the intended floor (${gate.leaks.length}${gate.leaks.length ? ', first ' + JSON.stringify(gate.leaks.slice(0, 4)) : ''})`)
 
+// The patch's 4 m border wall stands in for its neighbours, so the share is of the inside.
+let inside = 0, open = 0
+for (let k = 0; k < field.N; k++) {
+  const i = k % field.n, j = (k / field.n) | 0
+  if (i < 4 || j < 4 || i > field.n - 5 || j > field.n - 5) continue
+  inside++
+  if (field.kind[k] === KIND.FLOOR) open++
+}
+check(open / inside >= 0.8, `at least 80% of the patch is floor: ${((open / inside) * 100).toFixed(1)}%`)
+check(gate.stranded.length <= gate.floor * 0.003, `the walk reaches all the floor: ${gate.stranded.length} of ${gate.floor} px stranded${gate.stranded.length ? ', first ' + JSON.stringify(gate.stranded.slice(0, 4).map(([x, y, z]) => [x, +y.toFixed(1), z])) : ''}`)
+
 // The topmost surface over a column.
 const { n, ny, yMin } = field
 const topOf = (k) => { for (let y = ny - 2; y >= 0; y--) if (grid[k * ny + y] >= 0 && grid[k * ny + y + 1] < 0) return yMin + y; return -Infinity }
@@ -59,11 +70,11 @@ for (let v = 0; v < mesh.position.length / 3; v++) {
 check(back > 4 && bright === 0, `the cave's back wall shades to black (${back} vertices, ${bright} lit)`)
 
 for (const dk of field.decks) {
-  const t = (dk.t0 + dk.t1) / 2, k = Math.round(dk.az + dk.dz * t) * n + Math.round(dk.ax + dk.dx * t)
+  const [x, z, y] = field.deckPoint(dk, 0.5), k = Math.round(z) * n + Math.round(x)
   let below = -Infinity
-  for (let y = Math.floor(dk.y - 2.5 - yMin); y >= 0; y--) if (grid[k * ny + y] >= 0) { below = yMin + y; break }
-  const s = gate.spans, onDeck = [...s.top.subarray(s.start[k], s.start[k + 1])].some((h) => Math.abs(h - dk.y) < 0.3)
-  check(onDeck && dk.y - below >= 10, `bridge ${dk.e.a}-${dk.e.b}: standable deck with ${(dk.y - below).toFixed(1)} m of air under its middle`)
+  for (let h = Math.floor(y - 2.5 - yMin); h >= 0; h--) if (grid[k * ny + h] >= 0) { below = yMin + h; break }
+  const s = gate.spans, onDeck = [...s.top.subarray(s.start[k], s.start[k + 1])].some((h) => Math.abs(h - y) < 0.3)
+  check(onDeck && y - below >= 10, `bridge ${dk.e.a}-${dk.e.b}: standable deck with ${(y - below).toFixed(1)} m of air under its middle`)
 }
 
 console.log(failed ? `${failed} FAILED` : 'all ok')
