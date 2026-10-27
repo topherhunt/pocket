@@ -1,6 +1,6 @@
 # 8. Rooms
 
-**(in progress, v1)** The world is a graph of bounded rooms, not one open island. Once it ships, this replaces §2's Progression and For the engine sections and its biome-wedge layout; §2 keeps the climate, the biomes' looks and the coast. Code: `src/v4/`. Labs: `v4-world.html` (the graph) and `v4-room.html` (one room). Gates: `scripts/check-v4-graph.mjs`, `scripts/check-v4-rooms.mjs`.
+**(superseded by §9 for the world's architecture, 2026-10-27)** §9 keeps the graph, locks and path planning below and drops the rooms rendered alone, the fades and the backdrop: v5 is one continuous sculpted island. **(in progress, v1)** The world is a graph of bounded rooms, not one open island. Once it ships, this replaces §2's Progression and For the engine sections and its biome-wedge layout; §2 keeps the climate, the biomes' looks and the coast. Code: `src/v4/`. Labs: `v4-world.html` (the graph) and `v4-room.html` (one room). Gates: `scripts/check-v4-graph.mjs`, `scripts/check-v4-rooms.mjs`.
 
 ## Why
 

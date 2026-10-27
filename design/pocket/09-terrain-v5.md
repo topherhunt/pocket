@@ -20,15 +20,25 @@ BotW's **triangle rule** applies at every scale: an obstacle you can see over or
 3. **Gated and hidden edges.** An edge may be locked behind an ability, a tough fight, an NPC favour or an item (§8 locks and keys). An edge may be **hidden**: tucked into the jagged scenery so that it is effectively not there until you find it.
 4. **Obstacles are real geometry**, sculpted into the ground the graph implies, not a mesh overlaid on terrain. The vocabulary that worked in v4: sheer cliffs up or down, impassable deep rivers, ravines that fade into bottomless black, jagged boulder piles you can't climb, dense impassable undergrowth.
 5. **Cliffs honour the slope.** Downhill of a path, the edge is a drop of 5-15 m; uphill, a wall rising 5-15 m, often leaning out or arching overhead.
-6. **A drop of 5 m or more is deadly** unless you hold the parasail, which you get only by reaching the Vault (§7). Before then, every drop of 5 m+ is a wall in the graph; after, it becomes a one-way edge, so the graph should be designed with those post-Vault shortcuts in mind.
+6. **Every edge reads at a glance as one of three kinds** (Topher, 2026-10-27). The body can step up 1.5 m, but the generator never asks more than 0.8 m. Heights between the bands are forbidden, so no edge is ambiguous:
+
+   | height | what it is | in the graph |
+   |---|---|---|
+   | 0-0.8 m | a step, up or down | two-way |
+   | 0.8-1.8 m | never generated | -- |
+   | 1.8-3 m | a ledge you can drop down safely but not climb | one-way |
+   | 3-5 m | never generated | -- |
+   | 5 m+ | a death drop | a wall, until the parasail |
+
+   The parasail comes only from the Vault (§7). After it, every 5 m+ edge becomes a one-way way down, so the graph should be designed with those post-Vault shortcuts in mind.
 7. **Most regions are mazes; a few are open.** The desert is wide, flat and rolling, with challenges of another kind (heat, distance, sandstorms, things under the sand). Everything else is mazelike and riddled with obstacles that fit its biome.
 8. **Baked, not generated on the headset.** The Quest never runs the generator.
 
 ## Shape
 
-- **The box is 2048 m square** (a quarter of v3's 8192 m on each side). The island sits in it with sea round it. **(proposal)** Summit about 200-250 m, so relief per metre walked rises as the island shrinks.
-- **One continuous world.** There are no fades between rooms. A room is a region of the island whose border is sculpted impassable except at its exits, so it reads as a room on foot and as one island from a peak. **(proposal)** Rooms stay the unit of biome, locks, progression, netplay keys and the sim.
-- **Room count.** v4's rooms cover 2.5-12 ha. A 2 km box with roughly half of it land is about 200 ha, so 20-40 rooms. That is far fewer than v4's 90-120, but each one is denser, and vertical stacking (paths under bridges, ledges over ravines) adds floor without adding footprint.
+- **The box is 2048 m square** (Topher: v3's 8192 m cut by about 4 on each side; to be grown back if it proves too small). The island sits in it with sea round it. **(proposal)** Summit about 200-250 m, so relief per metre walked rises as the island shrinks.
+- **One continuous world** (Topher). v4's room architecture is dropped: no room rendered alone, no fade, no backdrop. The only fades are into a cave or a building. A region is a stretch of the island whose border is sculpted impassable except at its exits, so it reads as a room on foot and as one island from a peak. Regions remain the coarse layer of the graph (biome, locks, progression, the sim). Netplay keys by position, not by room id.
+- **About 20-40 regions.** v4's rooms cover 2.5-12 ha. A 2 km box with roughly half of it land is about 200 ha. Vertical stacking (paths under bridges, ledges over ravines) adds floor without adding footprint.
 
 ## The two graphs
 
@@ -40,6 +50,23 @@ Keep both of v4's layers for authoring, and flatten them into one **walk graph**
 
 Why two layers and not one: the room graph is where progression is solvable by construction (§8 step 4), which a flat graph of hundreds of nodes would make hard to reason about. The path graph is what gets carved. One graph for carving keeps cross-room edges and the borders between rooms from being special cases.
 
+## Biomes (Topher, 2026-10-27)
+
+The lab dials in the forest first, Mondstadt's look, before the others.
+
+- **Forest and snow:** riddled with sheer drops and ravines, and walls of dense bushes. Mondstadt's jutting cliffs and overhanging lips.
+- **Jungle:** Zhangjiajie pillars. Slim sheer towers with wooded flat tops, paths threading the gorges between them.
+- **Canyon:** mesas, sheer buttes and rock arches. The land bridges are most common here.
+- **Swamp:** low and flat. About half of it lies under a sheet of swamp water you can see into only up close, cut by 2 m-deep impassable channels. Towering ur-mangroves all round block the view, so it is easy to get lost despite the flat.
+- **Desert:** large flat mesas with occasional drops and ravines, open rather than mazelike. The hazard is hallucination. Distant geometry shimmers and now and then swings around you, dissolving into place in 90-degree steps, and each such jump turns your heading by a random 30 degrees, so it is easy to lose your way.
+
+**Trees are trees or bushes, never between.** Every pine and oak is placed as one of two things:
+
+- a **bush**, sunk until its foliage touches the ground, which is impassable and the material of foliage walls
+- a **tree**, towering, with its lowest foliage 1.8-4 m overhead, which you pass under
+
+Palms grow only within 10 m of the coast, and no other tree mixes in among them.
+
 ## Pipeline (all dev-time, node)
 
 1. **Macro base.** Island mask and base elevation from v3's jitter octaves, rescaled: 512 m down to 8 m. This is the inspiration, not the ground. It sets where the land is high and low and which way each place slopes. Climate and biomes as v3 step C (rain shadow, warmth by bearing), scaled to the box.
@@ -50,9 +77,9 @@ Why two layers and not one: the room graph is where progression is solvable by c
    - **Arches and land bridges.** Where walls lean over a corridor from both sides, or where a bridge edge crosses a lower path, a slab spans the gap with at least 4 m of clearance over the walk graph's floor. Most common in the canyon.
    - **Fracture, not noise.** Rock is cut by jittered half-spaces (cleaved blocks, vertical joints) and banded by strata (each band juts or recedes at random, so its lips overhang). Domain warping is kept low-amplitude. Blobby noise is the failure mode.
    - **Karst towers** (canyon, jungle) follow the real formation: a plateau cut along a near-vertical joint graph, with walls retreating fastest at their base (undercut) and caprock keeping flat tops that hold trees. Close joints leave slim towers, wide joints leave mesas. A natural bridge is a tunnel whose roof is cut away except for one span.
-   - **Ravines.** Deep cuts (30 m+) that narrow as they fall, with a floor that shades to black. The player never lands on it.
+   - **Ravines** are about 20 m deep. Their walls lean in or out near the lip and then fall exactly plumb. Baked colour shades to pitch black with depth, so a ravine reads as bottomless, lost in shadow. The player never lands on its floor.
    - **Boulder tumbles**: piles of fractured blocks with gaps too small to stand in.
-5. **Verify against the graph.** Extract the standable surface from the field (stacked spans per column, as `CaveWalk` does, DESIGN §39 §7) and flood it under the movement rules (step-up limit, survivable drop, lethal 5 m). **The reachable regions must equal the walk graph**: every edge walkable, and no connection the graph lacks. This is the gate that makes "no shortcuts willy-nilly" a property of the build, not a hope. It also checks that hidden edges are hidden, for example that no trail colour or clear sightline gives them away.
+5. **Verify against the graph.** Extract the standable surface from the field (stacked spans per column, as `CaveWalk` does, DESIGN §39 §7) and flood it under the movement rules (Musts 6: the body's 1.5 m step, drops up to 3 m survivable, 5 m lethal). Assert that no edge falls in a forbidden band (0.8-1.8 m or 3-5 m). **The reachable regions must equal the walk graph**: every edge walkable, and no connection the graph lacks. This is the gate that makes "no shortcuts willy-nilly" a property of the build, not a hope. It also checks that hidden edges are hidden, for example that no trail colour or clear sightline gives them away.
 6. **Mesh.** Dual contouring (or surface nets with a QEF vertex, DC-lite) at 1 m in 2D-sliced columns. DC keeps the sharp creases that make rock read as jutting, where plain surface nets round every edge by about a voxel (§39 uses nets at 0.5 m, where it does not show).
 7. **LOD pyramid.** Quadric edge collapse (Garland-Heckbert) from the 1 m mesh down a ladder of error targets, with tile borders locked to a canonical boundary (Seams, below). §43's creature pipeline proved this collapse, though §43 itself runs it in Blender after a raster seal. The SDF mesh is watertight already, so v5 needs only the collapse, and meshoptimizer's (WASM, in node, `LockBorder`) avoids a Blender process per tile. Collapse preserves silhouettes and protrusions, which is exactly what v2/v3's every-other-vertex decimation loses.
 8. **Bake attributes.** Per-vertex colour from biome and material (rock, grass, sand, snow), sun shadow, sky openness, AO, canopy (as v4). Rock faces need a triplanar texture, since overhangs have no "up" to project from. Triplanar costs 3 samples on Quest, so limit it to steep faces.
@@ -72,14 +99,14 @@ Tiles are sliced in 2D only (XZ quadtree) and each is full height. Leaf tiles of
 
 - **Walk and teleport.** Stacked floors everywhere (paths under bridges, ledges over ravines), so `walk` becomes per-column spans and every query carries a height hint, as `CaveWalk` does. The teleport arc must refuse hops the movement rules refuse.
 - **Placement.** Scatter samples the standable spans, so ledges and tower tops can carry trees. Obstacles of foliage come from placement with density and species chosen to block.
-- **Pines need reworking** so that a canopy is either over 1.8 m (you pass under it) or down to the ground (you cannot), letting foliage form walls. No mid-height crowns at head height.
+- **Pine and oak placement** follows the bush-or-tree rule (Biomes): each needs a sink depth for its bush form and a scale floor that lifts its lowest foliage to 1.8 m for its tree form. The pine's crown starts low, so it may need reworking before it can be a tree.
 - **Rivers get creative leeway**, as in the room transitions. A river is a walk-graph feature, not the output of a drainage solve. It runs in a deep bank (impassable) along a barrier, falls over drops as waterfalls, and may vanish into a ravine or a sinkhole. Disappearing rivers are real karst behaviour, so the leeway also reads as true.
-- **Caves meet the surface for real.** A cave mouth can be an actual hole in a cliff of the same field. **(proposal)** The mouth and its first ~20 m flare are part of the terrain SDF, and the system itself stays at `CAVE_OY` behind a fade in the dark (§39).
+- **Caves meet the surface for real** (Topher). A cave mouth is carved into the terrain field: a 5 m tunnel whose back wall is baked black, so it reads as passage fading into pitch dark. The fade into the system (§39, at `CAVE_OY`) happens there. Aurora is reworking its caves to be about 2x larger and much deeper (uncommitted in `aurora-game/src/v2/caves/` as of 2026-10-27, `SPACING` 15 to 26 m among other changes). Port that revision here once it lands.
 - **Retired once v5 ships:** v3's heightfield tiles and v2's quadtree terrain renderer for the island, v4's room mesh, backdrop and fades. **Kept:** v3's climate and biomes, v4's graph and path planning, every scatter generator, caves, towns, labyrinths.
 
 ## Build order
 
-1. **Landform lab.** One 256 m patch from a hand-written walk graph, sculpted, meshed at 1 m and flown. Judge the vocabulary (leaning wall, arch, land bridge, ravine, tower, tumble) per biome before anything is wired to the island. This is the riskiest step: whether SDF sculpting gives Genshin's jutting rock or blobs.
+1. **Landform lab, forest first.** One 256 m patch of forest from a hand-written walk graph, sculpted, meshed at 1 m and flown: leaning walls, overhanging lips, ravines shading to black, drops in the allowed bands, bush walls, a carved cave mouth. Then the other biomes' vocabulary (tower, butte, arch, land bridge, channel). All of it before anything is wired to the island. This is the riskiest step: whether SDF sculpting gives Genshin's jutting rock or blobs.
 2. **The verification gate** on the lab patch: reachable regions equal the graph.
 3. **One room from v4's planner**, its path graph sculpted instead of banded.
 4. **The island:** the macro base at 2 km, the room graph, the walk graph, the full 1 m bake.
@@ -88,8 +115,6 @@ Tiles are sliced in 2D only (XZ quadtree) and each is full height. Leaf tiles of
 
 ## Open questions
 
-1. **2 km: the box or the island?** This doc assumes the box (2048 m), so the land is perhaps 1.5 km across.
-2. **Continuous or faded?** This doc assumes no fades, so rooms are sculpted regions of one world. That changes §8's netplay (keyed by room id) to keying by position or region.
-3. **Movement rules.** The highest step-up, the highest drop you survive (so drops of 1-5 m are one-way edges) and whether anything is climbable. v4 used a 3.2 m sheer minimum for faces. v5's lethal line is 5 m.
-4. **Summit and relief:** how tall the island stands, and how deep a ravine goes before it reads as bottomless.
-5. **Which biome the lab sculpts first:** the forest (the start, Mondstadt's look) or the canyon (arches and land bridges, Liyue's)?
+1. **Summit height:** this doc proposes 200-250 m.
+2. **Desert hallucination in co-op:** do peers see each other's true positions while the scenery swings?
+3. **Is anything climbable** (vines, ladders as keys), or is every wall over 1.5 m a hard wall?
