@@ -2,7 +2,7 @@
 import { mulberry32 } from '../sim/mathx.js'
 import { Noise } from '../sim/noise.js'
 import { hash32 } from '../sim/score.js'
-import { areas, dist2, sculpt } from './sculpt.js'
+import { PIN_GRADE, areas, dist2, gapOf, sculpt } from './sculpt.js'
 import { styleOf } from './style.js'
 
 export const ROOM5 = {
@@ -128,7 +128,7 @@ export function roomLab(graph, macro, id) {
     nodes.push({ id: `f${lone}`, at, y: level(at, 0), kind: 'glade' })
   }
 
-  // A tree of paths and ladders (paths preferred), loops of path, ropes down cliffs, drops down ledges, hidden spurs (narrow, so climbing at most 3 m) to leaves.
+  // A tree of paths and ladders (paths preferred), loops of path, ropes down cliffs, drops down ledges, hidden spurs (narrow, so climbing at most 3 m) to leaves, every gap clear enough of the area's others that sculpt's ramps fit.
   const edges = [], used = new Set(), adj = nodes.map(() => [])
   const add = (a, b, kind, w) => {
     edges.push(w === undefined ? { a: nodes[a].id, b: nodes[b].id, kind } : { a: nodes[a].id, b: nodes[b].id, kind, w })
@@ -137,12 +137,56 @@ export function roomLab(graph, macro, id) {
   const hi = (a, b) => (nodes[a].y >= nodes[b].y ? [a, b] : [b, a])
   const clearOf = new Map(pairs.map(([a, b, c]) => [a * 256 + b, c]))
   const width = (a, b) => Math.max(3, Math.min(Math.round(8 + 8 * rand()), Math.floor(2 * (clearOf.get(Math.min(a, b) * 256 + Math.max(a, b)) - 5.5))))
+  // Each gap's pin as sculpt sets it, and whether one more fits beside an area's others as sculpt's PIN_GRADE requires.
+  const pinsAt = nodes.map(() => []), gaps = new Map(), lab = { nodes, bound, size }
+  const gapAt = (a, b, kind, w) => {
+    const key = `${a} ${b} ${kind} ${w}`
+    if (!gaps.has(key)) { try { gaps.set(key, gapOf(lab, A, a, b, { a: nodes[a].id, b: nodes[b].id, kind, w })) } catch { gaps.set(key, null) } }
+    return gaps.get(key)
+  }
+  const excess = (a, b, kind, w, rise) => {
+    const g = gapAt(a, b, kind, w)
+    if (!g) return Infinity
+    return Math.max(0, ...[[a, rise], [b, -rise]].flatMap(([r, h]) => (Math.abs(h) <= 3 && !pinsAt[r].some((q) => Math.abs(q[2]) > 3) ? [] : pinsAt[r].map((q) => Math.abs(h - q[2]) - 0.1 - PIN_GRADE * Math.max(0, Math.hypot(g.x - q[0], g.z - q[1]) - g.flat - q[3])))))
+  }
+  const fits = (a, b, kind, w, rise) => excess(a, b, kind, w, rise) === 0
+  const pin = (a, b, kind, w, rise) => { const g = gapAt(a, b, kind, w); pinsAt[a].push([g.x, g.z, rise, g.flat]); pinsAt[b].push([g.x, g.z, -rise, g.flat]) }
   const parent = nodes.map((_, r) => r), find = (r) => (parent[r] === r ? r : (parent[r] = find(parent[r])))
-  const ranked = pairs.filter(([a, b]) => band(a, b)).map(([a, b]) => ({ a, b, cost: band(a, b) === 'path' ? 1 + Math.min(3, gap(a, b)) / 4 + Math.max(0, gap(a, b) - 3) / 16 + rand() : 4 + rand() })).sort((u, v) => u.cost - v.cost)
-  for (const { a, b } of ranked) {
-    if (find(a) === find(b)) continue
-    parent[find(a)] = find(b)
-    band(a, b) === 'path' ? add(a, b, 'path', width(a, b)) : add(a, b, 'ladder')
+  if (Number.isFinite(st.ladders)) {
+    // Floors follow the macro slope only as far as paths can climb it: a tree of the pairs nearest in macro height, from the median node out, each path climbing as near its far node's terrace as the pins allow, so floors cut and fill away from the macro terrain; the st.ladders steepest tree pairs past a path's reach climb by ladder where a path falls short. Where no climb fits, a spare ladder takes it, else the path that crowds its pins least (sculptRoom then copes).
+    const macro = nodes.map((x) => x.y), wob = nodes.map((x) => x.y - level(x.at, 0)), tree = nodes.map(() => [])
+    for (const [a, b] of pairs.map(([a, b]) => [a, b, gap(a, b) + rand()]).sort((u, v) => u[2] - v[2])) {
+      if (find(a) === find(b)) continue
+      parent[find(a)] = find(b); tree[a].push(b); tree[b].push(a)
+    }
+    const steep = new Set(pairs.filter(([a, b]) => tree[a].includes(b) && gap(a, b) > st.ramp).sort((u, v) => gap(...v) - gap(...u)).slice(0, st.ladders).map(([a, b]) => a * 256 + b))
+    const root = nodes.map((_, r) => r).sort((p, q) => macro[p] - macro[q])[nodes.length >> 1], done = new Set([root]), queue = [root]
+    nodes[root].y = macro[root]
+    while (queue.length) {
+      const p = queue.shift(), base = nodes[p].y - wob[p]
+      for (const c of tree[p]) {
+        if (done.has(c)) continue
+        done.add(c); queue.push(c)
+        const want = macro[c] - wob[c], w = width(p, c), terraces = []
+        for (let t = Math.floor((base - st.ramp) / R5.terrace) - 1; t * R5.terrace <= base + st.ramp; t++) terraces.push(t * R5.terrace, t * R5.terrace + R5.ledge)
+        const near = terraces.filter((v) => Math.abs(v - base) <= st.ramp + 0.01).sort((u, v) => Math.abs(u - want) - Math.abs(v - want)), rise = (v) => (v + wob[c] - nodes[p].y) / 2
+        let to = near.find((v) => fits(p, c, 'path', w, rise(v)))
+        const ladders = edges.filter((x) => x.kind === 'ladder').length
+        if ((to === undefined || Math.abs(to - want) > 0.5) && ladders < st.ladders && ((steep.has(Math.min(p, c) * 256 + Math.max(p, c)) && Math.abs(want - base) >= R5.cliff) || to === undefined) && fits(p, c, 'ladder', undefined, 0)) {
+          const v = Math.abs(want - base) >= R5.cliff ? want : terraces.filter((t) => Math.abs(t - base) >= R5.cliff).sort((u, t) => Math.abs(u - want) - Math.abs(t - want))[0]
+          nodes[c].y = v + wob[c]; add(p, c, 'ladder'); pin(p, c, 'ladder', undefined, 0); continue
+        }
+        to ??= near.reduce((u, v) => (excess(p, c, 'path', w, rise(v)) < excess(p, c, 'path', w, rise(u)) ? v : u))
+        nodes[c].y = to + wob[c]; add(p, c, 'path', w); pin(p, c, 'path', w, (nodes[c].y - nodes[p].y) / 2)
+      }
+    }
+  } else {
+    const ranked = pairs.filter(([a, b]) => band(a, b)).map(([a, b]) => ({ a, b, cost: band(a, b) === 'path' ? 1 + Math.min(3, gap(a, b)) / 4 + Math.max(0, gap(a, b) - 3) / 16 + rand() : 4 + rand() })).sort((u, v) => u.cost - v.cost)
+    for (const { a, b } of ranked) {
+      if (find(a) === find(b)) continue
+      parent[find(a)] = find(b)
+      band(a, b) === 'path' ? add(a, b, 'path', width(a, b)) : add(a, b, 'ladder')
+    }
   }
   const ropes = () => edges.filter((x) => x.kind === 'rope').length
   const hops = (from, to) => {
@@ -152,10 +196,10 @@ export function roomLab(graph, macro, id) {
   }
   for (const [a, b] of pairs) {
     if (used.has(a * 256 + b)) continue
-    const d = gap(a, b), kind = band(a, b)
-    if (Math.abs(d - R5.ledge) < 0.6 && rand() < R5.dropOdds) add(...hi(a, b), 'drop', width(a, b))
-    else if (kind === 'path' && hops(a, b) >= 3 && rand() < R5.loopOdds) add(a, b, 'path', width(a, b))
-    else if (kind === 'cliff' && rand() < R5.ropeOdds && ropes() < st.ropes) add(...hi(a, b), 'rope')
+    const d = gap(a, b), kind = band(a, b), w = width(a, b), rise = (nodes[b].y - nodes[a].y) / 2
+    if (Math.abs(d - R5.ledge) < 0.6 && rand() < R5.dropOdds && fits(a, b, 'drop', w, 0)) { add(...hi(a, b), 'drop', w); pin(a, b, 'drop', w, 0) }
+    else if (kind === 'path' && hops(a, b) >= 3 && rand() < R5.loopOdds && fits(a, b, 'path', w, rise)) { add(a, b, 'path', w); pin(a, b, 'path', w, rise) }
+    else if (kind === 'cliff' && rand() < R5.ropeOdds && ropes() < st.ropes && fits(a, b, 'rope', undefined, 0)) { add(...hi(a, b), 'rope'); pin(a, b, 'rope', undefined, 0) }
   }
   // A ladder becomes a rope down wherever some other way still climbs back, up to the room's ropes.
   for (const e of edges.filter((x) => x.kind === 'ladder').sort(() => rand() - 0.5)) {
@@ -163,13 +207,6 @@ export function roomLab(graph, macro, id) {
     const [a, b] = hi(nodes.findIndex((d) => d.id === e.a), nodes.findIndex((d) => d.id === e.b))
     Object.assign(e, { a: nodes[a].id, b: nodes[b].id, kind: 'rope' })
     if (!strong(nodes, edges)) e.kind = 'ladder'
-  }
-  // Slopes (paths climbing 3 m or more) outnumber ladders and ropes wherever spare pairs allow.
-  const climbs = edges.filter((x) => x.kind === 'ladder' || x.kind === 'rope').length
-  let slopes = edges.filter((x) => x.kind === 'path' && Math.abs(nodes.find((d) => d.id === x.a).y - nodes.find((d) => d.id === x.b).y) >= 3).length
-  for (const [a, b] of pairs.filter(([a, b]) => !used.has(a * 256 + b) && band(a, b) === 'path' && gap(a, b) >= 3).sort((u, v) => gap(...v) - gap(...u))) {
-    if (slopes > climbs) break
-    add(a, b, 'path', width(a, b)); slopes++
   }
   for (const [r, d] of nodes.entries()) {
     if (d.kind !== 'glade' || adj[r].length !== 1) continue
@@ -252,19 +289,19 @@ function shape(inside, n) {
   return d
 }
 
-/** Sculpts a room's lab, dropping any edge sculpt reports the floors there do not honour while the room stays connected without it. An edge it can't spare falls back: an arch to the path it was cut across, a ramp too crowded to sculpt to a ladder up its cliff; anything else throws. Returns { lab, field, dropped }. */
+/** Sculpts a room's lab, dropping any edge sculpt reports the floors there do not honour while the room stays connected without it. An edge it can't spare falls back: an arch to the path it was cut across, a ramp too crowded to sculpt to a ladder up its cliff while the biome allows one more; failing that, the edge a crowded ramp was measured against gets the same treatment; anything else throws. Returns { lab, field, dropped }. */
 export function sculptRoom(lab) {
-  const dropped = []
+  const dropped = [], cap = styleOf(lab.biome).ladders
   for (;;) {
     try {
       return { lab, field: sculpt(lab), dropped }
     } catch (err) {
-      const m = /^edge (\S+)-(\S+) \((\w+)\)/.exec(err.message)
-      const e = m && lab.edges.find((x) => x.a === m[1] && x.b === m[2])
+      const m = /^edge (\S+)-(\S+) \((\w+)\)/.exec(err.message), other = / to edge (\S+)-(\S+)$/.exec(err.message)
+      const y = (id) => lab.nodes.find((d) => d.id === id).y, ladders = lab.edges.filter((x) => x.kind === 'ladder').length
+      const fallback = (e) => (isSpare(lab, e) ? null : e.kind === 'bridge' ? 'path' : (e.kind === 'path' || e.kind === 'hidden') && Math.abs(y(e.a) - y(e.b)) >= ROOM5.cliff && ladders < cap ? 'ladder' : undefined)
+      const e = [m, other].map((x) => x && lab.edges.find((q) => q.a === x[1] && q.b === x[2])).find((x) => x && fallback(x) !== undefined)
       if (!e) throw err
-      const y = (id) => lab.nodes.find((d) => d.id === id).y
-      const kind = isSpare(lab, e) ? null : e.kind === 'bridge' ? 'path' : (e.kind === 'path' || e.kind === 'hidden') && Math.abs(y(e.a) - y(e.b)) >= ROOM5.cliff ? 'ladder' : undefined
-      if (kind === undefined) throw err
+      const kind = fallback(e)
       dropped.push(`${e.a}-${e.b} ${e.kind}${kind ? ' to ' + kind : ''}: ${err.message.slice(m[0].length + 2)}`)
       lab = { ...lab, edges: kind ? lab.edges.map((x) => (x === e ? { ...e, kind } : x)) : lab.edges.filter((x) => x !== e) }
     }

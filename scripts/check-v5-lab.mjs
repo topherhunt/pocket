@@ -111,24 +111,25 @@ for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled $
 const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits })
 const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
-// Every room's plan: no more ropes than its biome allows; outside the climbing biomes (canyon, desert, jungle), slopes (paths climbing 3 m or more) outnumber ladders and ropes overall and in most rooms, where the macro grade allows; arches in canyons.
+// Every room's plan: no more ladders or ropes than its biome allows; outside canyon and desert, slopes (paths climbing 3 m or more) outnumber ladders and ropes overall and in most rooms; arches in canyons.
 {
   let over = [], slopes = 0, climbs = 0, sloped = 0, rooms = 0, canyons = 0, arched = 0
   for (const r of graph.rooms) {
-    const lab = roomLab(graph, macro, r.id), y = Object.fromEntries(lab.nodes.map((d) => [d.id, d.y])), count = (f) => lab.edges.filter(f).length
-    if (count((e) => e.kind === 'rope') > styleOf(lab.biome).ropes) over.push(r.id)
+    const lab = roomLab(graph, macro, r.id), st = styleOf(lab.biome), y = Object.fromEntries(lab.nodes.map((d) => [d.id, d.y])), count = (f) => lab.edges.filter(f).length
+    const ladders = count((e) => e.kind === 'ladder'), ropes = count((e) => e.kind === 'rope')
+    if (ladders > st.ladders || ropes > st.ropes) over.push(r.id)
     if (lab.biome === 'canyon' || lab.biome === 'desert') { canyons++; if (count((e) => e.kind === 'bridge')) arched++; continue }
-    if (lab.biome === 'jungle') continue
-    const s = count((e) => (e.kind === 'path' || e.kind === 'hidden') && Math.abs(y[e.a] - y[e.b]) >= 3), c = count((e) => e.kind === 'ladder' || e.kind === 'rope')
-    rooms++; slopes += s; climbs += c; if (s > c) sloped++
+    const s = count((e) => (e.kind === 'path' || e.kind === 'hidden') && Math.abs(y[e.a] - y[e.b]) >= 3)
+    rooms++; slopes += s; climbs += ladders + ropes; if (s > ladders + ropes) sloped++
   }
-  check(!over.length, `no room has more ropes than its biome allows${over.length ? ': rooms ' + over.join(', ') : ''}`)
-  check(slopes > climbs && sloped >= rooms * 0.7, `slopes outnumber climbs outside the climbing biomes: ${slopes} to ${climbs}, and in ${sloped} of ${rooms} rooms`)
+  check(!over.length, `no room has more ladders or ropes than its biome allows${over.length ? ': rooms ' + over.join(', ') : ''}`)
+  check(slopes > 2 * climbs && sloped >= rooms * 0.85, `slopes outnumber climbs outside canyon and desert: ${slopes} to ${climbs}, and in ${sloped} of ${rooms} rooms`)
   check(arched >= canyons / 3, `canyon rooms have stone arches: ${arched} of ${canyons}`)
 }
-// Seed 1's two steepest-fitted rooms (snow, canyon: 120-140 m of floors) and two flat ones (swamp, forest); 74 lies on the coast.
-for (const id of [31, 6, 74, 5]) {
-  const { lab, field: f } = sculptRoom(roomLab(graph, macro, id))
+// Seed 1's steepest-fitted rooms (forest, snow, canyon: 63-79 m of floors once cut and filled) and two flat ones (swamp, forest); 74 lies on the coast.
+for (const id of [44, 76, 33, 74, 5]) {
+  const { lab, field: f } = sculptRoom(roomLab(graph, macro, id)), st = styleOf(lab.biome), count = (k) => lab.edges.filter((e) => e.kind === k).length
+  check(count('ladder') <= st.ladders && count('rope') <= st.ropes, `room ${id} as sculpted keeps its biome's climbs: ${count('ladder')} ladders, ${count('rope')} ropes`)
   walkGate(`room ${id} (${lab.biome}, ${lab.room.relief.toFixed(0)} m of floors)`, f)
   if (id === 74) check(f.kind.some((k) => k === KIND.WATER) && Number.isFinite(f.waterY), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water at ${f.waterY.toFixed(1)} m`)
 }
