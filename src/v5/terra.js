@@ -15,7 +15,7 @@ export const TERRA = {
   inner: 20, // glades keep this far from every border and shore, low corridors 4 m less; the high sheet needs TERRA.clear + 2.5 more than its width (see Eh)
   spacing: 34, // glades go farthest-first until the next would sit under this from every node
   wide: 4.5, // the widest corridor's half-width
-  high: [8, 12], // the high sheet's height above the low one: lethal to fall, headroom under a deck
+  high: [9.5, 12], // the high sheet's height above the low one: lethal to fall, headroom under a deck, and at least a metre of its face free to lean back (leaning starts 2.5 m up and stops death + 1 m below the top)
   walled: 0.8, // the share of faces between corridors walled off
   band: 1.8, lean: 0.58, // a rugged face turns every `band` metres of height, leaning back or out by up to `lean` (30 degrees)
 }
@@ -179,7 +179,7 @@ export function terraRoom(graph, macro, id) {
       if (kind === 'ridge') { const hw = 3.5 + wa; if (as < hw + 4) obs(k, Math.min(hw - as, dd - TERRA.door), g + 7 + 7 * wb, g, Math.min(1.2, hw / 2)) }
       else if (kind === 'ravine') { const e = Math.max(as - (4 + wa), TERRA.door - dd); face(k, e, g - 20, g, 2); if (e < 0.5) cut[k] = 1 }
       else if (kind === 'river') { const e = Math.max(as - (5 + wa), TERRA.door - dd); face(k, e, g - 6.5, g, 2); if (e < 0.5) cut[k] = 2 }
-      else if (as < 3.5 && dd > TERRA.door) pre[k] = KIND.THICKET
+      else if (as < 2.6 && dd > TERRA.door) pre[k] = KIND.THICKET
     }
   }
 
@@ -409,23 +409,84 @@ export function terraRoom(graph, macro, id) {
     c.oe.w = Math.max(c.oe.w, c.dhw + 1.5)
   }
 
-  // The drawing as corridors (a node is a disc, an edge a capsule): a pixel's sheet is its nearest corridor's, except that a crossed low path keeps its whole width under the bridge. Between corridors lie faces; TERRA.walled of them are walled with rock or thicket short of their corridors and of the high sheet's face (further below it, where it overhangs), and each wall runs on through the border band as thicket.
-  const els = []
-  for (const d of nodes) els.push({ A: d.at, B: d.at, w: d.r, s: d.sheet })
-  for (const e of plan.edges) els.push({ A: P[e.a], B: P[e.b], w: e.w, s: e.sheet, under: e.under })
-  for (const d of nodes) if (d.kind === 'exit') els.push({ A: d.at, B: d.door.at, w: 4.5, s: 0 })
-  for (const h of plan.hops) els.push({ A: P[h.a], B: h.M, w: 2.5, s: 1 }, { A: h.M, B: P[h.b], w: 2.5, s: 0 })
+  // Each corridor's centreline, every 3 m: a path bends under noise, then is pushed off other corridors and nodes so walkable space spreads evenly, straight only near its deck (09-terrain-v5.md "Two sheets", meander). A path that closes on another corridor or node more than 3 m nearer than it stood straight, and inside their clearance, eases back toward straight.
+  const lines = []
+  const addLine = (A, B, w, s, ends, e) => {
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]), K = Math.max(1, Math.round(L / 3)), nx = -(B[1] - A[1]) / L, nz = (B[0] - A[0]) / L
+    let sX = Infinity, q = 0
+    if (e?.cross) { const c = e.cross; sX = ((c.X[0] - A[0]) * (B[0] - A[0]) + (c.X[1] - A[1]) * (B[1] - A[1])) / L; q = (Math.max(c.oe.w, c.ue.w) + 2) / c.sin + 6 }
+    const amp = e ? Math.min(0.15 * L, 5) * (0.7 + 0.6 * rand()) : 0, f = Math.max(1, (L / 14) * (0.7 + 0.6 * rand())), ph = 2 * Math.PI * rand(), base = [], pin = []
+    for (let t = 0; t <= K; t++) {
+      base.push([A[0] + ((B[0] - A[0]) * t) / K, A[1] + ((B[1] - A[1]) * t) / K])
+      pin.push(e ? Math.sin((Math.PI * t) / K) * smoothstep(q, q + 12, Math.abs((t / K) * L - sX)) : 0)
+    }
+    const pts = base.map(([x, z], t) => { const o = pin[t] * (amp * Math.sin((Math.PI * f * t) / K + ph) + 1.5 * wobble.simplex2((ox + x) / 9 + 61, (oz + z) / 9 - 13)); return [x + nx * o, z + nz * o] })
+    lines.push({ base, pts, pin, w, s, ends, e, under: e?.under, room: ends.some((v) => v >= 0 && isExit(v)) ? 1 : s ? TERRA.clear + 5 : TERRA.inner - 4 })
+    if (e) e.line = lines.at(-1)
+  }
+  for (const e of plan.edges) addLine(P[e.a], P[e.b], e.w, e.sheet, [e.a, e.b], e)
+  for (const [v, d] of nodes.entries()) if (d.kind === 'exit') addLine(d.at, d.door.at, 4.5, 0, [v, -1])
+  for (const h of plan.hops) addLine(P[h.a], h.M, 2.5, 1, [h.a, -1]), addLine(h.M, P[h.b], 2.5, 0, [-1, h.b])
+  const roomFor = (ln, p, from) => { const k = pix(...p); return label[k] === id && (near[k] >= ln.room || near[k] >= near[pix(...from)]) }
+  for (const ln of lines) ln.pts = ln.pts.map((p, t) => (roomFor(ln, p, ln.base[t]) ? p : ln.base[t]))
+  const R = 0.45 * d0, bend = lines.map((ln) => ln.pts.map((p) => [...p]))
+  for (let it = 0; it < 30; it++) for (const ln of lines) {
+    if (!ln.e) continue
+    for (let t = 1; t < ln.pts.length - 1; t++) {
+      const [x, z] = ln.pts[t]
+      let fx = 0, fz = 0
+      for (const o of lines) if (o !== ln) for (const [px, pz] of o.pts) { const dx = x - px, dz = z - pz, l = Math.hypot(dx, dz); if (l < R && l > 0) { fx += ((R - l) / R) * (dx / l); fz += ((R - l) / R) * (dz / l) } }
+      for (const [v, d] of nodes.entries()) if (!ln.ends.includes(v)) { const dx = x - d.at[0], dz = z - d.at[1], l = Math.hypot(dx, dz); if (l < R + d.r && l > 0) { fx += (2 * (R + d.r - l) / R) * (dx / l); fz += (2 * (R + d.r - l) / R) * (dz / l) } }
+      const m = Math.hypot(fx, fz), st2 = (ln.pin[t] * Math.min(0.6, 0.3 * m)) / (m || 1)
+      const B = bend[lines.indexOf(ln)], sm = (a) => 0.15 * ((ln.pts[t - 1][a] - B[t - 1][a] + ln.pts[t + 1][a] - B[t + 1][a]) / 2 - (ln.pts[t][a] - B[t][a]))
+      const p = [x + fx * st2 + sm(0), z + fz * st2 + sm(1)]
+      if (roomFor(ln, p, ln.pts[t])) ln.pts[t] = p
+    }
+  }
+  const gapOf = (ln, o, use) => {
+    let g = Infinity
+    const shared = ln.ends.filter((v) => v >= 0 && o.ends.includes(v)), keep = (p) => shared.every((v) => Math.hypot(p[0] - P[v][0], p[1] - P[v][1]) > nodes[v].r + Math.max(ln.w, o.w) + 3)
+    for (const p of use(ln)) if (keep(p)) for (const q of use(o)) if (keep(q)) g = Math.min(g, Math.hypot(p[0] - q[0], p[1] - q[1]))
+    return g
+  }
+  const nodeGap = (ln, v, use) => Math.min(...use(ln).map((p) => Math.hypot(p[0] - P[v][0], p[1] - P[v][1])))
+  const bent = lines.map((ln) => ln.pts)
+  for (let pass = 0; pass < 6; pass++) {
+    const bad = new Set()
+    for (const [x, ln] of lines.entries()) {
+      for (const o of lines.slice(x + 1)) if ((ln.e || o.e) && !(ln.e?.cross && ln.e.cross === o.e?.cross) && gapOf(ln, o, (l) => l.pts) < Math.min(gapOf(ln, o, (l) => l.base) - 3, ln.w + o.w + 6)) { bad.add(ln); bad.add(o) }
+      if (ln.e) for (const v of nodes.keys()) if (!ln.ends.includes(v) && nodeGap(ln, v, (l) => l.pts) < Math.min(nodeGap(ln, v, (l) => l.base) - 3, nodes[v].r + ln.w + 5)) bad.add(ln)
+    }
+    if (!bad.size) break
+    const k = pass < 5 ? 0.5 ** (pass + 1) : 0
+    for (const ln of bad) if (ln.e) ln.pts = bent[lines.indexOf(ln)].map((p, t) => [ln.base[t][0] + k * (p[0] - ln.base[t][0]), ln.base[t][1] + k * (p[1] - ln.base[t][1])])
+  }
+
+  // The drawing as corridors (a node is a disc, an edge its bent centreline): a pixel's sheet is its nearest corridor's, except that a crossed low path keeps its whole width under the bridge. SD is a pixel's distance from a seam, where the regions nearest two corridors on the same sheet that do not touch meet (the high face already parts the sheets); walls stand only along seams, so floor fills the rest.
+  const segs = [], G = lines.length + V, touch = Array.from({ length: G }, (_, g) => new Set([g]))
+  lines.forEach((ln, g) => {
+    for (let t = 0; t + 1 < ln.pts.length; t++) segs.push({ A: ln.pts[t], B: ln.pts[t + 1], w: ln.w, s: ln.s, under: ln.under, g })
+    for (const v of ln.ends) if (v >= 0) { touch[g].add(lines.length + v); touch[lines.length + v].add(g) }
+    if (ln.ends[1] === -1 && lines[g + 1]?.ends[0] === -1) { touch[g].add(g + 1); touch[g + 1].add(g) }
+  })
+  for (const [v, d] of nodes.entries()) segs.push({ A: d.at, B: d.at, w: d.r, s: d.sheet, g: lines.length + v })
+  const sheetOf = [...lines.map((ln) => ln.s), ...nodes.map((d) => d.sheet)]
   const quiet = [...plan.cross.map((c) => [...c.X, (Math.max(c.oe.w, c.ue.w) + 2) / c.sin]), ...plan.hops.map((h) => [...h.M, 5])]
-  const dm = new Float32Array(N).fill(-99), Eh = new Float32Array(N).fill(-99), RH = new Float32Array(N), TL = new Float32Array(N), S = new Uint8Array(N)
+  const dm = new Float32Array(N).fill(-99), Eh = new Float32Array(N).fill(-99), RH = new Float32Array(N), TL = new Float32Array(N), S = new Uint8Array(N), NG = new Int16Array(N).fill(-1), gmin = new Float64Array(G)
   for (let k = 0; k < N; k++) {
     if (label[k] !== id) continue
     const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j
     let lo = Infinity, hi = Infinity, un = Infinity
-    for (const el of els) {
+    gmin.fill(Infinity)
+    for (const el of segs) {
       const d = segD(i, j, el.A, el.B) - el.w
+      if (d < gmin[el.g]) gmin[el.g] = d
       if (el.s) hi = Math.min(hi, d)
       else { lo = Math.min(lo, d); if (el.under) un = Math.min(un, d) }
     }
+    let g1 = 0
+    for (let g = 1; g < G; g++) if (gmin[g] < gmin[g1]) g1 = g
+    NG[k] = g1
     let calm = 1
     for (const [x, z, r] of quiet) calm = Math.min(calm, smoothstep(r, r + 8, Math.hypot(i - x, j - z)))
     dm[k] = Math.min(lo, hi) + 1.5 * calm * wobble.simplex2(gx / 13 + 17, gz / 13 - 9)
@@ -435,8 +496,12 @@ export function terraRoom(graph, macro, id) {
     S[k] = Eh[k] > 0 ? 1 : 0
     Hr[k] = G0[k] + Hs; Er[k] = Eh[k]
   }
+  const seam = new Uint8Array(N)
+  for (let k = n; k < N - n; k++) if (label[k] === id) for (const q of [k + 1, k + n]) if (label[q] === id && !touch[NG[k]].has(NG[q]) && sheetOf[NG[k]] === sheetOf[NG[q]]) seam[k] = seam[q] = 1
+  const SD = Float32Array.from(dist2(seam, n), Math.sqrt)
   // TL is a lean in metres of Er per metre of height; Er climbs slower than 1 m/m where the corridors meet at an angle, and there the same TL would lean further.
   for (let k = n; k < N - n; k++) if (TL[k] > 0) TL[k] *= Math.min(1, Math.hypot(Eh[k + 1] - Eh[k - 1], Eh[k + n] - Eh[k - n]) / 2)
+  // Between corridors lie faces; TERRA.walled of them get a rock or thicket wall along their seam, clear of corridors and of the high sheet's face (further below it, where it overhangs), each wall running on through the border band as thicket. A thicket wall is about two bushes thick, now and then three.
   const fc = new Int32Array(N).fill(-1), faces = [], inFace = (k) => label[k] === id && near[k] >= TERRA.clear && dm[k] >= 0
   for (let k0 = 0; k0 < N; k0++) {
     if (!inFace(k0) || fc[k0] >= 0) continue
@@ -451,7 +516,7 @@ export function terraRoom(graph, macro, id) {
     faces.push({ px, wall: null })
   }
   const real = faces.filter((f) => f.px >= 40)
-  shuffle(real, rand).forEach((f, q) => { f.wall = q < Math.round((1 - TERRA.walled) * real.length) ? null : rand() < 0.4 * st.thicket ? 'thicket' : 'rock' })
+  shuffle(real, rand).forEach((f, q) => { f.wall = q < Math.round((1 - TERRA.walled) * real.length) ? null : rand() < 0.7 * st.thicket ? 'thicket' : 'rock' })
   const band = new Int32Array(N).fill(-1), queue = []
   for (let k = 0; k < N; k++) if (fc[k] >= 0 && faces[fc[k]].wall) { band[k] = fc[k]; queue.push(k) }
   for (let h = 0; h < queue.length; h++) {
@@ -461,7 +526,9 @@ export function terraRoom(graph, macro, id) {
   for (let k = 0; k < N; k++) {
     const f = band[k] >= 0 ? faces[band[k]] : null
     if (!f) continue
-    const gx = ox + (k % n), gz = oz + ((k / n) | 0), wb = 0.5 + 0.5 * wobble.simplex2(gx / 9, gz / 9 + 50), wd = Math.min(dm[k], Math.abs(Eh[k]) - (S[k] ? 0 : 3.6 + TL[k] * Hs / 2)) - 2.5 - 1.5 * (0.5 + 0.5 * wobble.simplex2(gx / 7 + 3, gz / 7 - 8))
+    const gx = ox + (k % n), gz = oz + ((k / n) | 0), wb = 0.5 + 0.5 * wobble.simplex2(gx / 9, gz / 9 + 50), wn = 0.5 + 0.5 * wobble.simplex2(gx / 7 + 3, gz / 7 - 8)
+    const half = f.wall === 'rock' && fc[k] >= 0 ? 2.2 + 2 * wn : 1.2 + wn + 2.4 * Math.max(0, wobble.simplex2(gx / 11 - 40, gz / 11 + 2) - 0.6)
+    const wd = Math.min(half - SD[k], dm[k] - 1.5, Math.abs(Eh[k]) - (S[k] ? 0 : 3.6 + TL[k] * Hs / 2) - 2.5)
     if (fc[k] >= 0 && f.wall === 'rock') obs(k, Math.min(wd, near[k] - TERRA.clear), G0[k] + Hs + 4 + 5 * wb, G0[k] + S[k] * Hs, 1.2)
     else if (wd > 0 && E[k] > 0 && Ow[k] < -1) pre[k] = KIND.THICKET
   }
@@ -623,16 +690,25 @@ export function terraRoom(graph, macro, id) {
     edges.push(e)
     links.push({ e, i: edges.length - 1, a, b, gap: null, ...extra })
   }
-  for (const e of plan.edges) link(e.a, e.b, e.cross && !e.under ? 'bridge' : 'path', +(2 * e.w).toFixed(1), e.cross && !e.under ? { deck: e.cross.deck } : {})
+  for (const e of plan.edges) link(e.a, e.b, e.cross && !e.under ? 'bridge' : 'path', +(2 * e.w).toFixed(1), { line: e.line, ...(e.cross && !e.under ? { deck: e.cross.deck } : {}) })
   for (const h of plan.hops) link(h.a, h.b, h.kind, 2, { gap: h.gap })
   const crossings = plan.cross.map((c) => ({ over: plan.edges.indexOf(c.oe), under: plan.edges.indexOf(c.ue), at: c.X }))
 
   const floorAt = (x, z) => F[pix(x, z)]
   function route(L) {
-    const A = nodes[L.a].at, B = nodes[L.b].at, pts = []
-    const leg = (p, q) => { const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; for (let t = 0; t <= len; t++) { const x = p[0] + ((q[0] - p[0]) * t) / len, z = p[1] + ((q[1] - p[1]) * t) / len; pts.push([x, floorAt(x, z), z]) } }
-    if (L.deck) { leg(A, L.deck.P0); for (let u = 0; u <= 1.0001; u += 0.02) { const [x, z, y] = deckPoint(L.deck, u); pts.push([x, y, z]) } leg(L.deck.P1, B) }
-    else leg(A, B)
+    const pts = [], way = L.line ? L.line.pts : [nodes[L.a].at, nodes[L.b].at]
+    const leg = (p, q) => { const len = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; for (let t = 0; t < len; t++) { const x = p[0] + ((q[0] - p[0]) * t) / len, z = p[1] + ((q[1] - p[1]) * t) / len; pts.push([x, floorAt(x, z), z]) } }
+    const walk = (W) => { for (let t = 0; t + 1 < W.length; t++) leg(W[t], W[t + 1]) }
+    if (L.deck) {
+      // The bent line runs straight through its deck, so it splits cleanly at the deck's ends.
+      const dk = L.deck, A = way[0], near0 = Math.hypot(A[0] - dk.P0[0], A[1] - dk.P0[1]) < Math.hypot(A[0] - dk.P1[0], A[1] - dk.P1[1]), [Q0, Q1] = near0 ? [dk.P0, dk.P1] : [dk.P1, dk.P0]
+      const ax = [Q1[0] - Q0[0], Q1[1] - Q0[1]], u = (p) => (p[0] - Q0[0]) * ax[0] + (p[1] - Q0[1]) * ax[1]
+      walk([...way.filter((p) => u(p) < 0), Q0])
+      for (let s = 0; s <= 50; s++) { const [x, z, y] = deckPoint(dk, near0 ? s / 50 : 1 - s / 50); pts.push([x, y, z]) }
+      walk([Q1, ...way.filter((p) => u(p) > dk.len * dk.len)])
+    } else walk(way)
+    const end = way.at(-1)
+    pts.push([end[0], floorAt(...end), end[1]])
     return pts
   }
   const onTrail = new Uint8Array(N)

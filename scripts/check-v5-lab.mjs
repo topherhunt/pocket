@@ -1,7 +1,7 @@
 // The v5 landform lab (bible §9 build steps 1-4): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, no rock floating free, the cave's back wall dark, and real air under the bridge. Then the same walk over the patch restyled per biome and over rooms fitted to the macro terrain, steep and flat (build step 3), and the island's seams: most exits meet the room beyond's door, and a matched doorway stands open at the cell line (build step 4).
 
 import { LAB } from '../src/v5/lab-graph.js'
-import { sculpt, KIND, MOVE } from '../src/v5/sculpt.js'
+import { sculpt, KIND, MOVE, dist2 } from '../src/v5/sculpt.js'
 import { meshField, gridAt } from '../src/v5/mesh.js'
 import { verify } from '../src/v5/verify.js'
 import { ROOM5 } from '../src/v5/room-lab.js'
@@ -113,10 +113,10 @@ for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled $
 const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits })
 const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
-// Rooms on two sheets (09-terrain-v5.md "Two sheets"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest), and forest 15; 74 lies on the coast.
+// Rooms on two sheets (09-terrain-v5.md "Two sheets"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest), forest 15 and jungle 30; 74 lies on the coast.
 const built = new Map(), room = (id) => { if (!built.has(id)) built.set(id, terraRoom(graph, macro, id).field); return built.get(id) }
 const kinds = new Set()
-for (const id of [44, 76, 33, 74, 5, 15]) {
+for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   const f = room(id), { lab, terra } = f, grid = walkGate(`room ${id} (${lab.biome})`, f), top = topSurface(f, grid), sp = verify(f, grid).spans
   terra.borders.forEach((b) => kinds.add(b))
   check(!lab.room.lost.length && terra.traps === 0, `room ${id} has an exit beside every door and no ground walked into but not out of (${lab.room.lost.length} lost, ${terra.traps} trapped spans)`)
@@ -135,6 +135,15 @@ for (const id of [44, 76, 33, 74, 5, 15]) {
   const glades = lab.nodes.filter((d) => d.kind !== 'exit'), gap = glades.map((d) => Math.min(...glades.filter((o) => o !== d).map((o) => Math.hypot(o.at[0] - d.at[0], o.at[1] - d.at[1]))))
   const mean = gap.reduce((a, b) => a + b) / gap.length, cv = Math.sqrt(gap.reduce((a, b) => a + (b - mean) ** 2, 0) / gap.length) / mean
   check(cv <= 0.3, `room ${id}'s glades spread evenly: nearest-neighbour spacing ${mean.toFixed(0)} m, varying ${(cv * 100).toFixed(0)}%`)
+  const bends = f.links.filter((L) => !L.gap).map((L) => { const p = f.route(L); let s = 0; for (let t = 1; t < p.length; t++) s += Math.hypot(p[t][0] - p[t - 1][0], p[t][2] - p[t - 1][2]); return s / Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[2] - p[0][2]) })
+  const bend = bends.reduce((a, b) => a + b) / bends.length
+  check(bend >= 1.05, `room ${id}'s paths meander: ${bend.toFixed(3)} times as long as straight, on average`)
+  // Thicket is two bushes (about 5 m) thick, now and then three: few of its pixels lie over 3.6 m from its edge.
+  const edge = Float32Array.from(dist2(Array.from(f.kind, (k) => (k === KIND.THICKET ? 0 : 1)), f.n), Math.sqrt)
+  let own = 0, open = 0, thick = 0, deep = 0
+  for (let k = 0; k < f.N; k++) if (terra.label[k] === id) { own++; if (f.kind[k] === KIND.FLOOR) open++; else if (f.kind[k] === KIND.THICKET) { thick++; if (edge[k] > 3.6) deep++ } }
+  check(open >= 0.7 * own, `room ${id}'s floor fills its space: ${((100 * open) / own).toFixed(0)}% of its ground`)
+  check(deep <= 0.05 * thick, `room ${id}'s thicket stays two bushes thick: ${deep} of ${thick} px deeper than 3.6 m`)
   // The room's own steep faces, normals within 30 deg of level, by area: leaning back, sheer (within 10 deg) and overhanging each take a fair share.
   const mesh = meshField(f, grid), P = mesh.position, I = mesh.index, bins = [0, 0, 0]
   for (let t = 0; t < I.length; t += 3) {
