@@ -1,5 +1,5 @@
 // The landform lab (v5-lab.html): a patch sculpted, meshed and walked, with its graph, ladders and ropes, placeholder trees, the reach the gate walked and any faults it found. Double-click to stand where you clicked.
-// The patch is the hand-written LAB (?biome= restyles it), or with ?room= one room of the v5 room map fitted to the macro terrain.
+// The patch is the hand-written LAB (?biome= restyles it), or with ?room= one room of the v5 island's continuous ground (terra.js).
 import THREE from '../three-instance.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { SEED } from '../v2/config.js'
@@ -7,7 +7,8 @@ import { loadMacro } from '../v4/macro.js'
 import { planGraph } from '../v4/graph.js'
 import { LAB } from './lab-graph.js'
 import { sculpt } from './sculpt.js'
-import { ROOM5, roomLab, sculptRoom } from './room-lab.js'
+import { ROOM5 } from './room-lab.js'
+import { terraRoom } from './terra.js'
 import { styleOf } from './style.js'
 import { LOOK, meshField } from './mesh.js'
 import { verify } from './verify.js'
@@ -30,7 +31,7 @@ if (roomId !== null) {
   const macro = await loadMacro({ seed: SEED, get: (p) => fetch(p), root: `/world-v3/${SEED}` })
   graph = planGraph(macro, { seed, rooms, minExits: ROOM5.minExits })
   if (!graph.rooms[roomId]) throw new Error(`room ${roomId}: no such room among ${graph.rooms.length}`)
-  ;({ lab, field, dropped } = sculptRoom(roomLab(graph, macro, roomId)))
+  ;({ lab, field, dropped } = terraRoom(graph, macro, roomId))
 } else {
   lab = params.has('biome') ? { ...LAB, biome: params.get('biome') } : LAB
   field = sculpt(lab)

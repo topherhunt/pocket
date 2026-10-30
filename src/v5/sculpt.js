@@ -695,5 +695,6 @@ export function sculpt(lab) {
     return pts
   }
 
-  return { lab, n, N, ny, yMin, yMax, D, F, own, trail, kind, O, rav, deckY, decks, links, cave, waterY, byId, at, fillGrid, inCave, deckPoint, route }
+  const look = st.look
+  return { lab, n, N, ny, yMin, yMax, D, F, own, trail, kind, O, rav, deckY, decks, links, cave, waterY, byId, at, fillGrid, inCave, deckPoint, route, lookAt: () => look }
 }

@@ -5,7 +5,8 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { planGraph } from '../src/v4/graph.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
-import { ROOM5, roomLab, sculptRoom } from '../src/v5/room-lab.js'
+import { ROOM5 } from '../src/v5/room-lab.js'
+import { terraRoom } from '../src/v5/terra.js'
 import { meshField } from '../src/v5/mesh.js'
 import { scatter } from '../src/v5/scatter.js'
 import { ownership, topSurface, topColour } from '../src/v5/island.js'
@@ -17,7 +18,7 @@ mkdirSync(OUT, { recursive: true })
 if (opt('--room') !== undefined) {
   // One room: write its binary and print its index entry as JSON.
   const id = +opt('--room'), macro = await loadMacroNode(), graph = planGraph(macro, { seed: SEED, rooms: ROOMS, minExits: ROOM5.minExits })
-  const { lab, field, dropped } = sculptRoom(roomLab(graph, macro, id)), grid = field.fillGrid()
+  const { lab, field, dropped } = terraRoom(graph, macro, id), grid = field.fillGrid()
   const mesh = meshField(field, grid, { haze: false }), own = ownership(lab), top = topSurface(field, grid), rgb = topColour(field, top, mesh), flora = scatter(field, grid)
   const n = field.n, [ox, oz] = lab.room.origin
   const keep = (list) => {

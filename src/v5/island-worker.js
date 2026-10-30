@@ -2,7 +2,8 @@
 import { SEED } from '../v2/config.js'
 import { loadMacro } from '../v4/macro.js'
 import { planGraph } from '../v4/graph.js'
-import { ROOM5, roomLab, sculptRoom } from './room-lab.js'
+import { ROOM5 } from './room-lab.js'
+import { terraRoom } from './terra.js'
 import { meshField } from './mesh.js'
 import { ownership } from './island.js'
 
@@ -11,7 +12,7 @@ onmessage = ({ data }) => build(data).catch((err) => postMessage({ id: data.id, 
 async function build({ id, seed, rooms }) {
   world ??= loadMacro({ seed: SEED, get: (p) => fetch(p), root: `/world-v3/${SEED}` }).then((macro) => ({ macro, graph: planGraph(macro, { seed, rooms, minExits: ROOM5.minExits }) }))
   const { macro, graph } = await world
-  const { lab, field } = sculptRoom(roomLab(graph, macro, id)), grid = field.fillGrid(), mesh = meshField(field, grid, { haze: false }), own = ownership(lab)
+  const { lab, field } = terraRoom(graph, macro, id), grid = field.fillGrid(), mesh = meshField(field, grid, { haze: false }), own = ownership(lab)
   const n = field.n, [ox, oz] = lab.room.origin, P = mesh.position, I = mesh.index, index = []
   for (let t = 0; t < I.length; t += 3) {
     const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3]

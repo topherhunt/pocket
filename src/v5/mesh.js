@@ -1,7 +1,6 @@
 // Meshes the sculpted field on its 1 m lattice and bakes light into vertex colours. Surface nets as in src/v2/caves/mesh.js, but each vertex solves a small QEF over its edge crossings' planes (pulled toward their mean), so a wall's lip stays a corner instead of a bevel. Three-free.
 import { hash32 } from '../sim/score.js'
 import { KIND } from './sculpt.js'
-import { styleOf } from './style.js'
 
 export const LOOK = { sun: [0.55, 0.62, -0.56] }
 
@@ -127,7 +126,6 @@ export function gridAt(field, grid, x, y, z) {
 // Sky occlusion, sun shadow, the biome's ground on what faces up, a trail's worn earth, strata tints on rock (banded between two colours where the biome has rock2), ravines and the cave's back shading to black, and the neighbours' ground past a territory's edge hazed toward the sky.
 function bake(field, grid, position, normal, color, hazed) {
   const { n, F, trail, rav, cave, kind } = field
-  const look = styleOf(field.lab.biome).look
   const [sx, sy, sz] = LOOK.sun, sl = Math.hypot(sx, sy, sz)
   for (let v = 0; v < position.length / 3; v++) {
     const o = v * 3, x = position[o], y = position[o + 1], z = position[o + 2]
@@ -143,7 +141,7 @@ function bake(field, grid, position, normal, color, hazed) {
     const facing = Math.max(0, (nx * sx + nyy * sy + nz * sz) / sl)
     const light = ao * (0.55 + 0.6 * facing * lit)
 
-    const k = clamp(Math.round(z), 0, n - 1) * n + clamp(Math.round(x), 0, n - 1)
+    const k = clamp(Math.round(z), 0, n - 1) * n + clamp(Math.round(x), 0, n - 1), look = field.lookAt(k, y)
     const band = (hash32(Math.floor(y / 3), 77) >>> 0) / 4294967296
     const rt = 0.88 + 0.2 * band
     const g = smooth(0.55, 0.8, nyy), grass = look.grass
