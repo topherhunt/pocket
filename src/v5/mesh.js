@@ -8,8 +8,8 @@ export const LOOK = { sun: [0.55, 0.62, -0.56] }
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 
-/** { position, normal, color, index } for `field`, sampled into `grid` by field.fillGrid(). */
-export function meshField(field, grid) {
+/** { position, normal, color, index } for `field`, sampled into `grid` by field.fillGrid(); haze false leaves the ground past a territory's edge unhazed, as the island draws it. */
+export function meshField(field, grid, { haze = true } = {}) {
   const { n, ny, yMin } = field
   const G = (i, y, j) => grid[(j * n + i) * ny + y]
   const CX = n - 1, CY = ny - 1
@@ -96,7 +96,7 @@ export function meshField(field, grid) {
     const o = v * 3, l = Math.hypot(normal[o], normal[o + 1], normal[o + 2]) || 1
     normal[o] /= l; normal[o + 1] /= l; normal[o + 2] /= l
   }
-  bake(field, grid, position, normal, color)
+  bake(field, grid, position, normal, color, haze)
   return { position, normal, color, index: new Uint32Array(index) }
 }
 
@@ -125,7 +125,7 @@ export function gridAt(field, grid, x, y, z) {
 }
 
 // Sky occlusion, sun shadow, the biome's ground on what faces up, a trail's worn earth, strata tints on rock (banded between two colours where the biome has rock2), ravines and the cave's back shading to black, and the neighbours' ground past a territory's edge hazed toward the sky.
-function bake(field, grid, position, normal, color) {
+function bake(field, grid, position, normal, color, hazed) {
   const { n, F, trail, rav, cave, kind } = field
   const look = styleOf(field.lab.biome).look
   const [sx, sy, sz] = LOOK.sun, sl = Math.hypot(sx, sy, sz)
@@ -158,7 +158,7 @@ function bake(field, grid, position, normal, color) {
       const rx = x - cave.x, rz = z - cave.z, a = rx * cave.dx + rz * cave.dz, e = Math.abs(rx * cave.dz - rz * cave.dx)
       if (e < cave.half + 0.8 && y < cave.y + 5 && a > cave.open) dark = Math.min(dark, 1 - clamp((a - cave.open) / 5, 0, 1))
     }
-    const lv = light * dark, haze = kind[k] === KIND.BEYOND ? 0.35 : 0
+    const lv = light * dark, haze = hazed && kind[k] === KIND.BEYOND ? 0.35 : 0
     color[o] = r * lv + (look.sky[0] - r * lv) * haze; color[o + 1] = gg * lv + (look.sky[1] - gg * lv) * haze; color[o + 2] = b * lv + (look.sky[2] - b * lv) * haze
   }
 }

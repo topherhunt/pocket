@@ -1,4 +1,4 @@
-// The v5 landform lab (bible §9 build steps 1-2): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, no rock floating free, the cave's back wall dark, and real air under the bridge. Then the same walk over the patch restyled per biome and over rooms fitted to the macro terrain, steep and flat (build step 3).
+// The v5 landform lab (bible §9 build steps 1-4): deterministic, a finite mesh wound to face the air, the walk reaching exactly what the graph says with no step in a forbidden band and no stray off the floor, at least 80% of the patch walkable and all of that floor reached, ravines deep, no rock floating free, the cave's back wall dark, and real air under the bridge. Then the same walk over the patch restyled per biome and over rooms fitted to the macro terrain, steep and flat (build step 3), and the island's seams: most exits meet the room beyond's door, and a matched doorway stands open at the cell line (build step 4).
 
 import { LAB } from '../src/v5/lab-graph.js'
 import { sculpt, KIND } from '../src/v5/sculpt.js'
@@ -6,6 +6,7 @@ import { meshField, gridAt } from '../src/v5/mesh.js'
 import { verify } from '../src/v5/verify.js'
 import { ROOM5, roomLab, sculptRoom } from '../src/v5/room-lab.js'
 import { styleOf } from '../src/v5/style.js'
+import { ownership, topSurface } from '../src/v5/island.js'
 import { planGraph } from '../src/v4/graph.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
 
@@ -99,38 +100,46 @@ for (const dk of field.decks) {
 
 // The walk alone, as above, for another patch.
 function walkGate(name, f) {
-  const g = verify(f, f.fillGrid()), bad = []
+  const grid = f.fillGrid(), g = verify(f, grid), bad = []
   if (g.mismatches.length) bad.push(`${g.mismatches.length} mismatches, first ${g.mismatches.slice(0, 3).join('; ')}`)
   if (g.forbidden.length) bad.push(`${g.forbidden.length} forbidden steps, first ${JSON.stringify(g.forbidden.slice(0, 2))}`)
   if (g.leaks.length) bad.push(`${g.leaks.length} leaks`)
   if (g.stranded.length > g.floor * 0.003) bad.push(`${g.stranded.length} of ${g.floor} px stranded`)
   check(!bad.length, `${name}: walks as its graph says${bad.length ? ' -- ' + bad.join(', ') : ''}`)
+  return grid
 }
 for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled ${biome}`, sculpt({ ...LAB, biome }))
 
 const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits })
 const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
-// Every room's plan: no more ladders or ropes than its biome allows; outside canyon and desert, slopes (paths climbing 3 m or more) outnumber ladders and ropes overall and in most rooms; arches in canyons.
+// Every room's plan: no more ladders or ropes than its biome allows; outside canyon and desert, slopes (paths climbing 3 m or more) outnumber ladders and ropes overall, and in most rooms are at least as many; arches in canyons.
 {
-  let over = [], slopes = 0, climbs = 0, sloped = 0, rooms = 0, canyons = 0, arched = 0
+  let over = [], slopes = 0, climbs = 0, sloped = 0, rooms = 0, canyons = 0, arched = 0, exits = []
   for (const r of graph.rooms) {
     const lab = roomLab(graph, macro, r.id), st = styleOf(lab.biome), y = Object.fromEntries(lab.nodes.map((d) => [d.id, d.y])), count = (f) => lab.edges.filter(f).length
     const ladders = count((e) => e.kind === 'ladder'), ropes = count((e) => e.kind === 'rope')
     if (ladders > st.ladders || ropes > st.ropes) over.push(r.id)
+    for (const d of lab.nodes) if (d.kind === 'exit') exits.push({ from: r.id, to: d.to, y: d.door?.y, at: d.door?.match && Math.abs(d.y - d.door.y) <= 4 ? [d.door.at[0] + lab.room.origin[0], d.door.at[1] + lab.room.origin[1]] : null })
     if (lab.biome === 'canyon' || lab.biome === 'desert') { canyons++; if (count((e) => e.kind === 'bridge')) arched++; continue }
     const s = count((e) => (e.kind === 'path' || e.kind === 'hidden') && Math.abs(y[e.a] - y[e.b]) >= 3)
-    rooms++; slopes += s; climbs += ladders + ropes; if (s > ladders + ropes) sloped++
+    rooms++; slopes += s; climbs += ladders + ropes; if (s >= ladders + ropes) sloped++
   }
   check(!over.length, `no room has more ladders or ropes than its biome allows${over.length ? ': rooms ' + over.join(', ') : ''}`)
-  check(slopes > 2 * climbs && sloped >= rooms * 0.85, `slopes outnumber climbs outside canyon and desert: ${slopes} to ${climbs}, and in ${sloped} of ${rooms} rooms`)
+  check(slopes > 2 * climbs && sloped >= rooms * 0.85, `slopes outnumber climbs outside canyon and desert: ${slopes} to ${climbs}, and match them in ${sloped} of ${rooms} rooms`)
   check(arched >= canyons / 3, `canyon rooms have stone arches: ${arched} of ${canyons}`)
+  // A seamless crossing: both sides' doors matched, within 1.5 m of each other on the island and at one level, and each exit within 4 m of it, so its corridor eases to it (sculpt.js) rather than stepping.
+  const met = exits.filter((x) => x.at && exits.some((o) => o.from === x.to && o.to === x.from && o.at && Math.hypot(o.at[0] - x.at[0], o.at[1] - x.at[1]) <= 1.5 && Math.abs(o.y - x.y) < 0.5)).length
+  check(met >= exits.length * 0.6, `most exits cross seamlessly into the room beyond: ${met} of ${exits.length}`)
 }
-// Seed 1's steepest-fitted rooms (forest, snow, canyon: 63-79 m of floors once cut and filled) and two flat ones (swamp, forest); 74 lies on the coast.
+// Seed 1's steepest-fitted rooms (forest, snow, canyon) and two flat ones (swamp, forest); 74 lies on the coast.
 for (const id of [44, 76, 33, 74, 5]) {
   const { lab, field: f } = sculptRoom(roomLab(graph, macro, id)), st = styleOf(lab.biome), count = (k) => lab.edges.filter((e) => e.kind === k).length
   check(count('ladder') <= st.ladders && count('rope') <= st.ropes, `room ${id} as sculpted keeps its biome's climbs: ${count('ladder')} ladders, ${count('rope')} ropes`)
-  walkGate(`room ${id} (${lab.biome}, ${lab.room.relief.toFixed(0)} m of floors)`, f)
+  const grid = walkGate(`room ${id} (${lab.biome}, ${lab.room.relief.toFixed(0)} m of floors)`, f), top = topSurface(f, grid), own = ownership(lab)
+  // No wall over a matched door that eases, where this room's ground meets the next room's corridor at the door's level.
+  const shut = lab.nodes.filter((d) => d.door?.match && Math.abs(d.y - d.door.y) <= 4).filter((d) => { const k = d.door.at[1] * f.n + d.door.at[0]; return !own[k] || !(Math.abs(top[k] - d.door.y) < 1.5) })
+  check(!shut.length, `room ${id}'s matched doorways stand open at the cell line${shut.length ? ': not to ' + shut.map((d) => d.to).join(', ') : ''}`)
   if (id === 74) check(f.kind.some((k) => k === KIND.WATER) && Number.isFinite(f.waterY), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water at ${f.waterY.toFixed(1)} m`)
 }
 

@@ -92,7 +92,7 @@ function describe(id) {
   ].join('\n')
 }
 
-const roomHref = (id) => `/v5-lab.html?seed=${seed}&rooms=${rooms}&room=${id}`
+const roomHref = (id, lab) => `/${lab ? 'v5-lab' : 'v5-island'}.html?seed=${seed}&rooms=${rooms}&room=${id}`
 canvas.onmousemove = (ev) => {
   const id = roomAt(ev)
   if (id === hover) return
@@ -100,6 +100,6 @@ canvas.onmousemove = (ev) => {
   draw()
   if (id >= 0) $('info').textContent = describe(id)
 }
-canvas.onclick = (ev) => { const id = roomAt(ev); if (id >= 0) location.href = roomHref(id) }
+canvas.onclick = (ev) => { const id = roomAt(ev); if (id >= 0) location.href = roomHref(id, ev.shiftKey) }
 draw()
 window.__shot = true

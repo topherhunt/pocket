@@ -19,7 +19,7 @@ const BAND = 3 // strata band height
 const NONE = -60 // a wall distance meaning "no wall here"
 const RAVINE_DEPTH = 20
 const SEAM_RAVINE = 4 // half-width of the ravine a bridge makes of its own seam
-const BOUND = 12 // width of the band round a room's territory, past which its neighbour's ground stands out of reach
+const BOUND = 16 // width of the band round a room's territory, past which its neighbour's ground stands out of reach: at its narrowest, past a door on the cell line ROOM5.seam out
 const GAPPED = new Set(['path', 'hidden', 'drop'])
 
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
@@ -361,11 +361,26 @@ export function sculpt(lab) {
       }
     }
   }
-  // Past a territory's edge (bound.d > 0): the sea, and on land a band BOUND wide that rises as a cliff where the neighbour's ground stands a cliff over the floor, falls away where it stands a cliff under, and is otherwise a thicket, ridge or ravine in runs of about 45 m; past the band, the neighbour's ground itself, out of reach. An exit's doorway stays floor.
+  // Past a territory's edge (bound.d > 0): the sea, and on land a band BOUND wide that rises as a cliff where the neighbour's ground stands a cliff over the floor, falls away where it stands a cliff under, and is otherwise a thicket, ridge or ravine in runs of about 45 m; past the band, the neighbour's ground itself, out of reach. An exit's doorway stays floor: 7 m round it, or with a matched door, a corridor out to the door and 3 m on, walled past that (so the island, clipping at the cell line, keeps the cap's face out of the doorway), whose floor eases from the exit's area to the door's level across the band so it meets the room beyond's corridor there, unless the exit sits over 4 m off that level (then the doorway steps at the cell line).
   const doorway = (i, j) => exits.some((d) => Math.hypot(i - d.at[0], j - d.at[1]) < 7)
-  const edgeKind = (k, i, j, f) => {
+  const corridors = exits.filter((d) => d.door && d.door.match).map((d) => {
+    const [ax, az] = d.at, [bx, bz] = d.door.at, len = Math.hypot(bx - ax, bz - az)
+    return { r: rid.get(d.id), ax, az, dx: (bx - ax) / len, dz: (bz - az) / len, len, ease: Math.abs(d.door.y - d.y) <= 4, y: d.door.y, reach: Math.max(1, bound.d[bz * n + bx]) }
+  })
+  // The corridor (i, j) lies in, 'end' in its cap past the door, 'near' within 10 m of one (where the band stays band, as a door can stand further out than BEYOND begins), or null.
+  const corridor = (i, j) => {
+    let near = null
+    for (const c of corridors) {
+      const t = (i - c.ax) * c.dx + (j - c.az) * c.dz, e = Math.abs((i - c.ax) * c.dz - (j - c.az) * c.dx)
+      if (t < 0 || t > c.len + 8) continue
+      if (e < 3.5 + 0.8 * noise.simplex2(t / 6 + c.r * 7, 3)) return t <= c.len + 3 ? c : 'end'
+      if (e < 10) near = 'near'
+    }
+    return near
+  }
+  const edgeKind = (k, i, j, f, near) => {
     if (bound.sea[k]) return KIND.WATER
-    if (bound.d[k] > BOUND * (1 + 0.3 * noise.simplex2(i / 13 + 61, j / 13))) return KIND.BEYOND
+    if (!near && bound.d[k] > BOUND * (1 + 0.3 * noise.simplex2(i / 13 + 61, j / 13))) return KIND.BEYOND
     const dh = bound.ground[k] - f
     if (dh >= CLIFF) return KIND.WALL
     if (dh <= -CLIFF) return KIND.DROP
@@ -375,7 +390,12 @@ export function sculpt(lab) {
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0, a = own[k], fa = areaF(a, i, j)
     F[k] = fa; Fr[k] = areaF(run[k], i, j)
-    if (bound && bound.d[k] > 0 && !doorway(i, j)) { kind[k] = edgeKind(k, i, j, fa); continue }
+    if (bound && bound.d[k] > 0) {
+      const c = corridor(i, j)
+      if (c === 'end') { kind[k] = KIND.WALL; continue }
+      if (c && c !== 'near') { const f = areaF(c.r, i, j), t = clamp(bound.d[k] / c.reach, 0, 1); F[k] = c.ease ? f + (c.y - f) * t * t * (3 - 2 * t) : f; continue }
+      if (!doorway(i, j)) { kind[k] = edgeKind(k, i, j, fa, c); continue }
+    }
     let kk = force[k]
     if (!kk && !bound && (i < 4 || j < 4 || i > n - 5 || j > n - 5) && !doorway(i, j)) kk = KIND.WALL
     if (!kk) {
@@ -564,11 +584,13 @@ export function sculpt(lab) {
     // A face is plumb up to 2.5 m over its foot: a notch or ledge lower down would be a step in the forbidden band. Above that it flares out, reaching full lean 85% of the way up so the lip keeps a thickness rather than ending in a knife edge.
     // A body of half-thickness g keeps its neck at least half its widest: lean is capped at g/2 and the strata and recess (in -2.5..+1.3 m) scale by s, so g - 2.5s >= (g + 1.3s + g/2) / 2. Uncapped, a pinnacle's notch cuts clean through and its top floats.
     // A cliff with a setback instead slopes from its foot, set out by `back`, to a plumb crown CLIFF tall. A shorter crown leaves the lip a step in a forbidden band down to whichever face column under it is not a slide, as at a corner.
+    // A body's faces batter back by st.batter per metre of rise, at most so far that its crest closes to an edge at its full height.
+    const bat = st.batter ? (1 - c.mono) * Math.min(st.batter, (0.9 * c.girth) / Math.max(1, c.Ow - c.foot - 2.5)) : 0
     let face = c.mono * c.back * clamp((c.Ow - CLIFF - y) / Math.max(1, c.Ow - c.foot - CLIFF - 2.5), 0, 1)
     if (y >= c.foot + 2.5) {
       const b = Math.floor(y / BAND), r = clamp((y - c.foot - 2.5) / Math.max(2.5, 0.85 * (c.Ow - c.foot - 2.5)), 0, 1), sc = clamp(c.girth / 12.6, 0, 1)
       const lean = Math.min(cell.lean * (1 + 1.2 * c.bulge), c.girth / 2, 0.6 * (c.Ow - c.foot)) * clamp(1 - c.back, 0, 1)
-      face += (1 - c.mono) * sc * ((u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess) + lean * r ** (2 - 0.5 * c.bulge)
+      face += (1 - c.mono) * sc * ((u01(seed, b, 7) * 2 - 1) * 0.9 + (u01(cell.id, b, 8) * 2 - 1) * 0.4 - cell.recess) + lean * r ** (2 - 0.5 * c.bulge) - bat * (y - c.foot - 2.5)
     }
     v = Math.max(v, Math.min(c.Ow + cell.top * (1 - c.mono) - y, c.Dw + face))
     return Math.max(v, c.Ol - y)

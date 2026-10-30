@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pocket -- v5 island</title>
+    <style>
+      :root { --panel: rgba(8,14,26,.92); --edge: #2b4a72; --ink: #cfe3ff; --dim: #7f96b8; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; overflow: hidden; background: #05080f; color: var(--ink); font: 12px/1.5 monospace; display: flex; }
+      h2 { margin: 12px 0 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); font-weight: normal; border-top: 1px solid #1b2c44; padding-top: 10px; }
+      button { font: inherit; color: var(--ink); background: #0e1726; border: 1px solid var(--edge); border-radius: 3px; padding: 3px 5px; cursor: pointer; }
+      button.on { background: #1d3a5f; border-color: #4a7fbf; color: #eaf3ff; }
+      a { color: #8fc2ff; }
+      #panel { flex: 0 0 300px; display: flex; flex-direction: column; border-right: 1px solid var(--edge); background: var(--panel); overflow-y: auto; padding: 8px 10px; }
+      .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+      #stage { flex: 1 1 auto; position: relative; min-width: 0; }
+      #map { position: absolute; right: 10px; bottom: 10px; border: 1px solid var(--edge); background: rgba(5,8,15,.8); cursor: crosshair; }
+      #here, #stats, #faults { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="panel">
+      <div class="row"><a id="world" class="qa-world" href="/v5-world.html">&larr; world map of rooms</a></div>
+      <div style="color:#eaf3ff;letter-spacing:.06em">V5 ISLAND</div>
+      <div style="color:var(--dim)">bible §9 build step 4: every room of the room map at once, each drawn at its own detail by distance, the one you stand in at full detail</div>
+      <h2>here</h2>
+      <div id="here" class="qa-here"></div>
+      <div class="row" style="margin-top:6px"><button id="overview" class="qa-overview">overview</button><button id="walk" class="qa-walk">walk</button></div>
+      <div style="color:var(--dim)">click a room on the map to stand at its entrance; double-click the ground to stand there; drag to look; WASD to move (shift runs)</div>
+      <h2>stats</h2>
+      <div id="stats" class="qa-stats"></div>
+      <h2>faults</h2>
+      <div id="faults" class="qa-faults"></div>
+    </div>
+    <div id="stage"><canvas id="map" class="qa-map"></canvas></div>
+    <script type="module" src="/src/v5/island-main.js"></script>
+  </body>
+</html>

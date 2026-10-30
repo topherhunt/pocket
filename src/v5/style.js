@@ -4,7 +4,7 @@
 //   ridge     how far a ridge's lumps reach past its 1.5 m half-thickness core
 //   pillars   karst towers on a jittered grid: spacing, odds per cell, radius and height ranges; a taper makes each a lumpy three-sided peak instead, its top that share of its height
 //   wallTop   how high wall tops climb past the 6 m minimum, and jag the per-joint-cell spread on top; peaks raise them into broad three-sided peaks (spacing, tallest); stature caps that rise at so many times the body's half-thickness, so thin ridges stay low
-//   slopeAt, bulgeAt  the region-noise thresholds under which cliffs slope back and over which they bulge out
+//   slopeAt, bulgeAt  the region-noise thresholds under which cliffs slope back and over which they bulge out; batter, how far a ridge's faces lean back per metre of rise
 //   trees     odds of a tree per 5.5 m cell on the floor and on wall tops, and how it is drawn
 //   ramp      in a fitted room, the most a path may climb between shelves (over 6 m it is a long ramp); canyons keep to 3 m, so their shelves join by cliff
 //   hills     a fitted room's 180 m swell over every floor (m)
@@ -34,11 +34,11 @@ export const STYLE = {
     trees: { floor: 0.12, top: 0.05, form: 'scrub' }, ramp: 3, hills: 0, bridges: 0.6, ladders: Infinity, ropes: Infinity,
     look: { sky: [0.86, 0.78, 0.66], grass: [0.74, 0.55, 0.36], rock: [0.66, 0.36, 0.22], rock2: [0.84, 0.68, 0.5], path: [0.8, 0.66, 0.48], crown: [0.32, 0.36, 0.18], bush: [0.4, 0.4, 0.22] },
   },
-  // Snow peaks: tall jagged crests, more sloping faces, ravines, sparse dark conifers on white.
+  // Snow: jagged crests whose faces lean back, cliffs sloping nearly everywhere, ravines, sparse dark conifers on white.
   snow: {
     thicket: 0.5, ravine: [0.2, 3.5], ridge: 13,
-    pillars: { grid: 44, odds: 0.3, r: [7, 12], h: [14, 30], taper: 0.15 },
-    wallTop: 24, jag: 2, peaks: { grid: 30, h: 16 }, stature: 3, slopeAt: 0.06, bulgeAt: 0.16,
+    pillars: { grid: 44, odds: 0.2, r: [7, 12], h: [10, 18], taper: 0.15 },
+    wallTop: 10, jag: 3, peaks: { grid: 30, h: 9 }, stature: 2, slopeAt: 0.4, bulgeAt: 0.6, batter: 0.55,
     trees: { floor: 0.25, top: 0.2, form: 'conifer' }, ramp: 12, hills: 7, bridges: 0.2, ladders: 2, ropes: 1,
     look: { sky: [0.74, 0.8, 0.87], grass: [0.9, 0.92, 0.95], rock: [0.48, 0.5, 0.55], path: [0.72, 0.74, 0.78], crown: [0.08, 0.16, 0.12], bush: [0.7, 0.75, 0.78] },
   },

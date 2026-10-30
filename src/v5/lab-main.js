@@ -248,7 +248,7 @@ if (roomId !== null) {
   $('where-head').textContent = 'room'
   $('where').innerHTML = `<a class="qa-prev" href="${hrefOf((roomId + graph.rooms.length - 1) % graph.rooms.length)}">&larr; room ${(roomId + graph.rooms.length - 1) % graph.rooms.length}</a> <a class="qa-next" href="${hrefOf((roomId + 1) % graph.rooms.length)}">room ${(roomId + 1) % graph.rooms.length} &rarr;</a>`
   $('room').innerHTML = [
-    `${r.biome}, macro heights ${r.height.min.toFixed(0)}..${r.height.max.toFixed(0)} m, so ${((r.height.max - r.height.min) * lab.room.scale).toFixed(0)} m over the patch`,
+    `${r.biome}, macro heights ${r.height.min.toFixed(0)}..${r.height.max.toFixed(0)} m, so ${((r.height.max - r.height.min) * lab.room.scale * ROOM5.relief).toFixed(0)} m over the patch`,
     `${lab.nodes.filter((d) => d.kind === 'exit').length} exits:`,
     ...lab.nodes.filter((d) => d.kind === 'exit').map((d) => `  ${d.id} (${d.via}) -> <a href="${hrefOf(d.to)}">room ${d.to}</a> (${graph.rooms[d.to].biome})`),
   ].join('\n')
