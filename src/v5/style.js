@@ -11,7 +11,7 @@
 //   bridges   odds a fitted room's level pair of areas is split by a ravine and crossed by a stone arch
 //   ladders, ropes  the most a fitted room may have; under Infinity its floors cut and fill so paths climb between the rest (room-lab.js), while canyons keep their cliffs
 //   border    on the continuous island (terra.js), weights of each kind of room border; a border's two biomes' weights add
-//   decks     weights of what crosses a terra.js trench: a fallen log, planks, a rope bridge, a stone arch
+//   decks     weights of what carries a terra.js high path over a low one: a fallen log, planks, a rope bridge, a stone arch
 export const STYLE = {
   forest: {
     thicket: 0.75, ravine: [0, 0], ridge: 8.5,

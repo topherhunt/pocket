@@ -113,22 +113,28 @@ for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled $
 const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits })
 const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
-// Rooms on the continuous ground (09-terrain-v5.md "Continuous ground"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest); 74 lies on the coast.
+// Rooms on two sheets (09-terrain-v5.md "Two sheets"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest), and forest 15; 74 lies on the coast.
 const built = new Map(), room = (id) => { if (!built.has(id)) built.set(id, terraRoom(graph, macro, id).field); return built.get(id) }
 const kinds = new Set()
-for (const id of [44, 76, 33, 74, 5]) {
+for (const id of [44, 76, 33, 74, 5, 15]) {
   const f = room(id), { lab, terra } = f, grid = walkGate(`room ${id} (${lab.biome})`, f), top = topSurface(f, grid), sp = verify(f, grid).spans
   terra.borders.forEach((b) => kinds.add(b))
   check(!lab.room.lost.length && terra.traps === 0, `room ${id} has an exit beside every door and no ground walked into but not out of (${lab.room.lost.length} lost, ${terra.traps} trapped spans)`)
   const big = terra.pieces.filter((c) => c >= 200).length
-  check(big <= 2, `room ${id}'s floor is at most 2 walkable surfaces: ${big} of ${terra.pieces.length} pieces of 200 m2 or more`)
-  const drops = lab.edges.filter((e) => e.kind === 'drop').length
+  check(big === 2, `room ${id}'s floor is two walkable sheets: ${big} of ${terra.pieces.length} pieces of 200 m2 or more`)
+  const ropes = lab.edges.filter((e) => e.kind === 'rope').length
   // A crossover: a deck standing at least MOVE.death over walkable ground under its middle.
   const over = f.decks.filter((dk) => {
     const [x, z, y] = f.deckPoint(dk, 0.5), k = Math.round(z) * f.n + Math.round(x), tops = [...sp.top.subarray(sp.start[k], sp.start[k + 1])]
     return tops.some((h) => Math.abs(h - y) < 0.3) && tops.some((h) => y - h >= MOVE.death)
   }).length
-  check(drops >= 2 && over >= 2, `room ${id} has one-way drops and crossovers: ${drops} drops, ${over} of ${f.decks.length} decks over a lower path`)
+  check(ropes >= 2 && over >= 2 && over <= 3, `room ${id} has one-way ropes and crossovers: ${ropes} ropes, ${over} of ${f.decks.length} decks over a lower path`)
+  const crooked = terra.crossings.flatMap((c) => [c.over, c.under].filter((i) => !honest(lab, i, c.at)).map((i) => `${lab.edges[i].a}-${lab.edges[i].b}`))
+  check(!crooked.length, `room ${id}'s crossed paths loop back or run on past the crossing${crooked.length ? ': not ' + crooked.join(', ') : ''}`)
+  check(terra.faces.walled >= 0.7 * terra.faces.count, `room ${id} walls most gaps between its paths: ${terra.faces.walled} of ${terra.faces.count}`)
+  const glades = lab.nodes.filter((d) => d.kind !== 'exit'), gap = glades.map((d) => Math.min(...glades.filter((o) => o !== d).map((o) => Math.hypot(o.at[0] - d.at[0], o.at[1] - d.at[1]))))
+  const mean = gap.reduce((a, b) => a + b) / gap.length, cv = Math.sqrt(gap.reduce((a, b) => a + (b - mean) ** 2, 0) / gap.length) / mean
+  check(cv <= 0.3, `room ${id}'s glades spread evenly: nearest-neighbour spacing ${mean.toFixed(0)} m, varying ${(cv * 100).toFixed(0)}%`)
   // The room's own steep faces, normals within 30 deg of level, by area: leaning back, sheer (within 10 deg) and overhanging each take a fair share.
   const mesh = meshField(f, grid), P = mesh.position, I = mesh.index, bins = [0, 0, 0]
   for (let t = 0; t < I.length; t += 3) {
@@ -157,6 +163,26 @@ for (const id of [44, 33]) {
     for (let y = a.F[k] - 6; y <= a.F[k] + 12; y += 1.5) { worst = Math.max(worst, Math.abs(C(a.at(i, y, j)) - C(b.at(x, y, z)))); probed++ }
   }
   check(probed > 2000 && worst < 1e-3, `rooms ${id} and ${to} agree along their seam: worst ${worst.toExponential(1)} over ${probed} probes`)
+}
+
+// A crossed path is honest (09-terrain-v5.md "Two sheets") if it lies on a loop, or each side of the crossing leads out of the room or runs on, its farthest walk from the crossing, at least as far as the other side came from its last junction.
+function honest(lab, i, X) {
+  const e = lab.edges[i], at = new Map(lab.nodes.map((d) => [d.id, d.at])), adj = new Map(lab.nodes.map((d) => [d.id, []]))
+  lab.edges.forEach((f, j) => { if (j !== i) { adj.get(f.a).push(f.b); adj.get(f.b).push(f.a) } })
+  const len = (u, v) => Math.hypot(at.get(u)[0] - at.get(v)[0], at.get(u)[1] - at.get(v)[1]), fromX = (v) => Math.hypot(X[0] - at.get(v)[0], X[1] - at.get(v)[1])
+  const side = (s) => {
+    const D = new Map([[s, fromX(s)]]), open = [s]
+    while (open.length) { open.sort((u, v) => D.get(v) - D.get(u)); const v = open.pop(); for (const o of adj.get(v)) if (!D.has(o) || D.get(v) + len(v, o) < D.get(o)) { D.set(o, D.get(v) + len(v, o)); open.push(o) } }
+    return D
+  }
+  const came = (s, from) => {
+    let c = fromX(s), prev = from
+    for (let v = s, seen = new Set([s]); ; ) { const o = adj.get(v).filter((u) => u !== prev); if (o.length !== 1 || seen.has(o[0])) return c; c += len(v, o[0]); prev = v; v = o[0]; seen.add(v) }
+  }
+  const A = side(e.a)
+  if (A.has(e.b)) return true
+  const B = side(e.b), ok = (S, other, from) => [...S.keys()].some((v) => lab.nodes.find((d) => d.id === v).kind === 'exit') || Math.max(...S.values()) >= came(other, from)
+  return ok(A, e.b, e.a) && ok(B, e.a, e.b)
 }
 
 console.log(failed ? `${failed} FAILED` : 'all ok')
