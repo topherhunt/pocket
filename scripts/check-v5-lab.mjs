@@ -5,7 +5,8 @@ import { sculpt, KIND, MOVE, dist2 } from '../src/v5/sculpt.js'
 import { meshField, gridAt } from '../src/v5/mesh.js'
 import { verify } from '../src/v5/verify.js'
 import { ROOM5 } from '../src/v5/room-lab.js'
-import { terraRoom } from '../src/v5/terra.js'
+import { terraRoom, CROSS_LEAST } from '../src/v5/terra.js'
+import { styleOf } from '../src/v5/style.js'
 import { topSurface } from '../src/v5/island.js'
 import { planGraph } from '../src/v4/graph.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
@@ -113,22 +114,24 @@ for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled $
 const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits })
 const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
-// Rooms on two sheets (09-terrain-v5.md "Two sheets"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest), forest 15 and jungle 30; 74 lies on the coast.
+// Rooms on one sheet (09-terrain-v5.md "One sheet"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest), forest 15 and jungle 30; 74 lies on the coast.
 const built = new Map(), room = (id) => { if (!built.has(id)) built.set(id, terraRoom(graph, macro, id).field); return built.get(id) }
-const kinds = new Set(), tiers = []
+const kinds = new Set()
 for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   const f = room(id), { lab, terra } = f, grid = walkGate(`room ${id} (${lab.biome})`, f), top = topSurface(f, grid), sp = verify(f, grid).spans
   terra.borders.forEach((b) => kinds.add(b))
   check(!lab.room.lost.length && terra.traps === 0, `room ${id} has an exit beside every door and no ground walked into but not out of (${lab.room.lost.length} lost, ${terra.traps} trapped spans)`)
-  const big = terra.pieces.filter((c) => c >= 200).length
-  check(big === 2, `room ${id}'s floor is two walkable sheets: ${big} of ${terra.pieces.length} pieces of 200 m2 or more`)
-  const ropes = lab.edges.filter((e) => e.kind === 'rope').length
+  // One sheet, and no pocket of floor walled off by cliffs all round (a canyon's may be).
+  const big = terra.pieces.filter((c) => c >= 200).length, pockets = terra.pieces.filter((c) => c >= 40 && c < 200).length
+  check(big === 1 && (lab.biome === 'canyon' || !pockets), `room ${id}'s floor is one walkable sheet: ${big} of ${terra.pieces.length} pieces of 200 m2 or more, ${pockets} wrapped pockets of 40 m2 or more`)
+  const hops = lab.edges.filter((e) => e.kind === 'rope' || e.kind === 'ladder').length
   // A crossover: a deck standing at least MOVE.death over walkable ground under its middle.
   const over = f.decks.filter((dk) => {
     const [x, z, y] = f.deckPoint(dk, 0.5), k = Math.round(z) * f.n + Math.round(x), tops = [...sp.top.subarray(sp.start[k], sp.start[k + 1])]
     return tops.some((h) => Math.abs(h - y) < 0.3) && tops.some((h) => y - h >= MOVE.death)
   }).length
-  check(ropes >= 2 && over >= 2 && over <= 3, `room ${id} has one-way ropes and crossovers: ${ropes} ropes, ${over} of ${f.decks.length} decks over a lower path`)
+  check(over >= CROSS_LEAST[lab.biome] && over <= 3, `room ${id} (${lab.biome}) has ${CROSS_LEAST[lab.biome]} to 3 crossovers: ${over} of ${f.decks.length} decks over a lower path`)
+  check(hops + (terra.drops > 0) >= 1, `room ${id} has a ladder, rope or harmless drop: ${hops} ladders and ropes, ${terra.drops} m of 1.8-3 m drop`)
   const crooked = terra.crossings.flatMap((c) => [c.over, c.under].filter((i) => !honest(lab, i, c.at)).map((i) => `${lab.edges[i].a}-${lab.edges[i].b}`))
   check(!crooked.length, `room ${id}'s crossed paths loop back or run on past the crossing${crooked.length ? ': not ' + crooked.join(', ') : ''}`)
   check(terra.faces.walled >= 0.7 * terra.faces.count, `room ${id} walls most gaps between its paths: ${terra.faces.walled} of ${terra.faces.count}`)
@@ -141,29 +144,19 @@ for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   // Thicket is two bushes (about 5 m) thick, now and then three: few of its pixels lie over 3.6 m from its edge.
   const edge = Float32Array.from(dist2(Array.from(f.kind, (k) => (k === KIND.THICKET ? 0 : 1)), f.n), Math.sqrt)
   let own = 0, open = 0, thick = 0, deep = 0
-  const hs = []
-  for (let k = 0; k < f.N; k++) if (terra.label[k] === id) { own++; if (f.kind[k] === KIND.FLOOR) { open++; hs.push(f.F[k]) } else if (f.kind[k] === KIND.THICKET) { thick++; if (edge[k] > 3.6) deep++ } }
+  for (let k = 0; k < f.N; k++) if (terra.label[k] === id) { own++; if (f.kind[k] === KIND.FLOOR) open++; else if (f.kind[k] === KIND.THICKET) { thick++; if (edge[k] > 3.6) deep++ } }
   check(open >= 0.7 * own, `room ${id}'s floor fills its space: ${((100 * open) / own).toFixed(0)}% of its ground`)
   check(deep <= 0.05 * thick, `room ${id}'s thicket stays two bushes thick: ${deep} of ${thick} px deeper than 3.6 m`)
-  // Three tiers: a fifth of the floor stands at least 5 m clear of both its lowest and its highest fifth.
-  hs.sort((a, b) => a - b)
-  const q20 = hs[Math.floor(0.2 * hs.length)], q80 = hs[Math.floor(0.8 * hs.length)]
-  if (lab.biome !== 'swamp' && lab.biome !== 'desert') tiers.push([id, Math.round((100 * hs.filter((y) => y >= q20 + 5 && y <= q80 - 5).length) / hs.length)])
-  // The room's own steep faces, normals within 30 deg of level, by area: leaning back, sheer (within 10 deg) and overhanging each take a fair share.
-  const mesh = meshField(f, grid), P = mesh.position, I = mesh.index, bins = [0, 0, 0]
-  for (let t = 0; t < I.length; t += 3) {
-    const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3], ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz), s = ny / (l || 1)
-    if (Math.abs(s) <= 0.5 && terra.label[Math.round(P[a + 2]) * f.n + Math.round(P[a])] === id) bins[s > 0.17 ? 0 : s < -0.17 ? 2 : 1] += l / 2
-  }
-  const sum = bins[0] + bins[1] + bins[2], pct = bins.map((v) => Math.round((100 * v) / sum))
-  check(pct.every((p) => p >= 20), `room ${id}'s cliffs lean back, stand sheer and overhang: ${pct.join('/')}% of ${Math.round(sum)} m2 of steep face`)
+  const cl = cliffs(f, id, top), pc = (A) => A.map((v) => Math.round((100 * v) / A.reduce((x, y) => x + y)))
+  const hp = pc(cl.heights)
+  check(hp.every((p) => p >= 15), `room ${id}'s cliffs below ledges spread in height: ${hp.join('/')}% of ${cl.heights.reduce((x, y) => x + y)} m of cliff foot 1.8-3.5, 3.5-6.5 and over 6.5 m high`)
+  const w = styleOf(lab.biome).cliffs, want = pc([w.back, w.sheer, w.over]), lp = pc(cl.lean)
+  check(lp.every((p, q) => Math.abs(p - want[q]) <= 15), `room ${id}'s cliffs lean back, stand sheer and overhang as ${lab.biome} weighs them: ${lp.join('/')}% against ${want.join('/')}%`)
   const shut = lab.nodes.filter((d) => d.kind === 'exit' && !(Math.abs(top[d.door.at[1] * f.n + d.door.at[0]] - d.door.y) < 1.5))
   check(!shut.length, `room ${id}'s doorways stand open at the cell line${shut.length ? ': not to ' + shut.map((d) => d.to).join(', ') : ''}`)
   if (id === 74) check(f.kind.some((k) => k === KIND.WATER), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water`)
 }
 check(kinds.size >= 4, `borders vary: ${[...kinds].join(', ')}`)
-check(tiers.filter(([, p]) => p >= 20).length >= tiers.length / 2, `at least half the rooms but swamp and desert stand on three tiers (a fifth of floor 5 m clear of the lowest and highest fifths): ${tiers.map(([id, p]) => `${id} ${p}%`).join(', ')}`)
 // Seams: two neighbouring rooms' fields agree within 8 m of the line they share (where both draw), inside both patches, wherever the value is within 3 m of the surface (deeper air or rock is never meshed).
 for (const id of [44, 33]) {
   const a = room(id), to = a.lab.nodes.find((d) => d.kind === 'exit').to, b = room(to), [ax, az] = a.lab.room.origin, [bx, bz] = b.lab.room.origin, la = a.terra.label, lb = b.terra.label
@@ -180,7 +173,29 @@ for (const id of [44, 33]) {
   check(probed > 2000 && worst < 1e-3, `rooms ${id} and ${to} agree along their seam: worst ${worst.toExponential(1)} over ${probed} probes`)
 }
 
-// A crossed path is honest (09-terrain-v5.md "Two sheets") if it lies on a loop, or each side of the crossing leads out of the room or runs on, its farthest walk from the crossing, at least as far as the other side came from its last junction.
+// A room's cliffs, by metre of foot on its floor: each a rise of 1.8 m or more climbed straight from the foot until the slope eases (a deck overhead is no cliff). Heights count cliffs topped by floor (ledges); lean classes every cliff, rock and ridge as overhanging (somewhere above a quarter of its height it juts out past that height's face by a tenth of its height, at least 0.75 m), else leaning back (its face 30% further back per metre between a quarter and three quarters up), else sheer.
+function cliffs(f, id, top) {
+  const n = f.n, heights = [0, 0, 0], lean = [0, 0, 0]
+  for (let k = n; k < f.N - n; k++) {
+    if (f.terra.label[k] !== id || f.kind[k] !== KIND.FLOOR) continue
+    const i = k % n, j = (k / n) | 0
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const d = di + dj * n
+      if (!(top[k + d] - f.F[k] > MOVE.step)) continue
+      let c = k + d, s = 1
+      for (; s < 25 && c + d >= 0 && c + d < f.N && top[c + d] - top[c] > 0.4; s++) c += d
+      const h = top[c] - f.F[k]
+      if (h < MOVE.ledge || (f.kind[c] === KIND.FLOOR && h > f.F[c] - f.F[k] + 0.5)) continue
+      if (f.kind[c] === KIND.FLOOR) heights[h < 3.5 ? 0 : h < 6.5 ? 1 : 2]++
+      const reach = (y) => { for (let t = -3; t <= s + 3; t += 0.25) if (f.at(i + di * t, y, j + dj * t) >= 0) return t; return s + 3 }
+      const r25 = reach(f.F[k] + 0.25 * h), out = r25 - Math.min(...[0.5, 0.65, 0.8, 0.95].map((q) => reach(f.F[k] + q * h)))
+      lean[out > Math.max(0.75, 0.1 * h) ? 2 : (reach(f.F[k] + 0.75 * h) - r25) / (0.5 * h) > 0.3 ? 0 : 1]++
+    }
+  }
+  return { heights, lean }
+}
+
+// A crossed path is honest (09-terrain-v5.md "One sheet") if it lies on a loop, or each side of the crossing leads out of the room or runs on, its farthest walk from the crossing, at least as far as the other side came from its last junction.
 function honest(lab, i, X) {
   const e = lab.edges[i], at = new Map(lab.nodes.map((d) => [d.id, d.at])), adj = new Map(lab.nodes.map((d) => [d.id, []]))
   lab.edges.forEach((f, j) => { if (j !== i) { adj.get(f.a).push(f.b); adj.get(f.b).push(f.a) } })
