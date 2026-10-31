@@ -115,7 +115,7 @@ const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
 // Rooms on two sheets (09-terrain-v5.md "Two sheets"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest), forest 15 and jungle 30; 74 lies on the coast.
 const built = new Map(), room = (id) => { if (!built.has(id)) built.set(id, terraRoom(graph, macro, id).field); return built.get(id) }
-const kinds = new Set()
+const kinds = new Set(), tiers = []
 for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   const f = room(id), { lab, terra } = f, grid = walkGate(`room ${id} (${lab.biome})`, f), top = topSurface(f, grid), sp = verify(f, grid).spans
   terra.borders.forEach((b) => kinds.add(b))
@@ -141,9 +141,14 @@ for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   // Thicket is two bushes (about 5 m) thick, now and then three: few of its pixels lie over 3.6 m from its edge.
   const edge = Float32Array.from(dist2(Array.from(f.kind, (k) => (k === KIND.THICKET ? 0 : 1)), f.n), Math.sqrt)
   let own = 0, open = 0, thick = 0, deep = 0
-  for (let k = 0; k < f.N; k++) if (terra.label[k] === id) { own++; if (f.kind[k] === KIND.FLOOR) open++; else if (f.kind[k] === KIND.THICKET) { thick++; if (edge[k] > 3.6) deep++ } }
+  const hs = []
+  for (let k = 0; k < f.N; k++) if (terra.label[k] === id) { own++; if (f.kind[k] === KIND.FLOOR) { open++; hs.push(f.F[k]) } else if (f.kind[k] === KIND.THICKET) { thick++; if (edge[k] > 3.6) deep++ } }
   check(open >= 0.7 * own, `room ${id}'s floor fills its space: ${((100 * open) / own).toFixed(0)}% of its ground`)
   check(deep <= 0.05 * thick, `room ${id}'s thicket stays two bushes thick: ${deep} of ${thick} px deeper than 3.6 m`)
+  // Three tiers: a fifth of the floor stands at least 5 m clear of both its lowest and its highest fifth.
+  hs.sort((a, b) => a - b)
+  const q20 = hs[Math.floor(0.2 * hs.length)], q80 = hs[Math.floor(0.8 * hs.length)]
+  if (lab.biome !== 'swamp' && lab.biome !== 'desert') tiers.push([id, Math.round((100 * hs.filter((y) => y >= q20 + 5 && y <= q80 - 5).length) / hs.length)])
   // The room's own steep faces, normals within 30 deg of level, by area: leaning back, sheer (within 10 deg) and overhanging each take a fair share.
   const mesh = meshField(f, grid), P = mesh.position, I = mesh.index, bins = [0, 0, 0]
   for (let t = 0; t < I.length; t += 3) {
@@ -158,6 +163,7 @@ for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   if (id === 74) check(f.kind.some((k) => k === KIND.WATER), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water`)
 }
 check(kinds.size >= 4, `borders vary: ${[...kinds].join(', ')}`)
+check(tiers.filter(([, p]) => p >= 20).length >= tiers.length / 2, `at least half the rooms but swamp and desert stand on three tiers (a fifth of floor 5 m clear of the lowest and highest fifths): ${tiers.map(([id, p]) => `${id} ${p}%`).join(', ')}`)
 // Seams: two neighbouring rooms' fields agree within 8 m of the line they share (where both draw), inside both patches, wherever the value is within 3 m of the surface (deeper air or rock is never meshed).
 for (const id of [44, 33]) {
   const a = room(id), to = a.lab.nodes.find((d) => d.kind === 'exit').to, b = room(to), [ax, az] = a.lab.room.origin, [bx, bz] = b.lab.room.origin, la = a.terra.label, lb = b.terra.label
