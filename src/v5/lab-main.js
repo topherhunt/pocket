@@ -1,5 +1,5 @@
-// The landform lab (v5-lab.html): a patch sculpted, meshed and walked, with its graph, ladders and ropes, placeholder trees, the reach the gate walked and any faults it found. Double-click to stand where you clicked.
-// The patch is the hand-written LAB (?biome= restyles it), or with ?room= one room of the v5 island's continuous ground (terra.js).
+// The landform lab (v5-lab.html): a patch sculpted, meshed and walked, with its graph, ladders and ropes, the tree bank's pines and oaks (cards past 100 m), the reach the gate walked and any faults it found. Double-click to stand where you clicked.
+// The patch is the hand-written LAB (?biome= restyles it), or with ?room= one room of the v5 island's continuous ground (terra.js), built live and ringed by the baked meshes of the rooms its exits lead to; click one to go there.
 import THREE from '../three-instance.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { SEED } from '../v2/config.js'
@@ -13,6 +13,8 @@ import { styleOf } from './style.js'
 import { LOOK, meshField } from './mesh.js'
 import { verify } from './verify.js'
 import { scatter } from './scatter.js'
+import { heightMesh, decodeRoom } from './lab-bake.js'
+import { createLabTrees } from './lab-trees.js'
 
 const params = new URLSearchParams(location.search)
 const $ = (id) => document.getElementById(id)
@@ -29,7 +31,7 @@ const roomId = params.has('room') ? +params.get('room') : null
 const seed = +(params.get('seed') ?? 1), rooms = +(params.get('rooms') ?? 90)
 if (roomId !== null) {
   const macro = await loadMacro({ seed: SEED, get: (p) => fetch(p), root: `/world-v3/${SEED}` })
-  graph = planGraph(macro, { seed, rooms, minExits: ROOM5.minExits })
+  graph = planGraph(macro, { seed, rooms, minExits: ROOM5.minExits, shares: ROOM5.shares })
   if (!graph.rooms[roomId]) throw new Error(`room ${roomId}: no such room among ${graph.rooms.length}`)
   ;({ lab, field, dropped } = terraRoom(graph, macro, roomId))
 } else {
@@ -44,8 +46,8 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio))
 stage.append(renderer.domElement)
 const scene = new THREE.Scene()
 scene.background = new THREE.Color().setRGB(...look.sky)
-scene.fog = new THREE.Fog(scene.background, 250, 900)
-const camera = new THREE.PerspectiveCamera(60, 1, 0.2, 3000)
+scene.fog = roomId !== null ? new THREE.Fog(scene.background, 600, 2600) : new THREE.Fog(scene.background, 250, 900)
+const camera = new THREE.PerspectiveCamera(60, 1, 0.2, 4000)
 const controls = new OrbitControls(camera, renderer.domElement)
 controls.enableDamping = true
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3020, 1.1))
@@ -94,7 +96,7 @@ const groups = {}
   groups.terrain = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }))
   // The sea, run out past the patch to the fog.
   if (Number.isFinite(field.waterY)) {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a5d78, transparent: true, opacity: 0.85 }))
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x2a5d78, transparent: true, opacity: 0.85 }))
     sea.position.set(lab.size / 2, field.waterY, lab.size / 2)
     groups.terrain.add(sea)
   }
@@ -157,23 +159,25 @@ function props() {
   return g
 }
 
+let labTrees = null
+const pendingTrees = []
+function addTrees(form, list, dx, dz) { if (labTrees) labTrees.add(form, list, dx, dz); else pendingTrees.push([form, list, dx, dz]) }
+
+// Bank trees (lab-trees.js) for conifer and broadleaf biomes, once its atlas is baked; scrub has no bank tree and stays a low-poly bush.
 function trees() {
   const g = new THREE.Group()
-  const n = flora.trees.length / 4
   const form = styleOf(lab.biome).trees.form
-  const trunk = form === 'scrub' ? new THREE.CylinderGeometry(0.1, 0.18, 1.6, 5).translate(0, 0.8, 0) : new THREE.CylinderGeometry(0.25, 0.4, 16, 5).translate(0, 8, 0)
-  const crown = { conifer: () => new THREE.ConeGeometry(3.4, 13, 7).translate(0, 3 + 6.5, 0), broadleaf: () => new THREE.IcosahedronGeometry(4.6, 1).scale(1, 0.75, 1).translate(0, 15, 0), scrub: () => new THREE.IcosahedronGeometry(1.4, 1).scale(1, 0.7, 1).translate(0, 1.5, 0) }[form]()
-  const mt = new THREE.InstancedMesh(trunk, new THREE.MeshLambertMaterial({ color: 0x4a3626 }), n)
-  const mc = new THREE.InstancedMesh(crown, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n)
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0)
-  for (let t = 0; t < n; t++) {
-    const [x, y, z, sc] = flora.trees.subarray(t * 4, t * 4 + 4)
-    q.setFromAxisAngle(up, t * 2.4)
-    m.compose(v.set(x, y - 0.2, z), q, s.set(sc, sc, sc))
-    mt.setMatrixAt(t, m); mc.setMatrixAt(t, m)
-    mc.setColorAt(t, c.setRGB(...linear(look.crown.map((u) => u * (0.85 + 0.3 * ((t * 0.618) % 1))))))
-  }
-  g.add(mt, mc)
+  if (form === 'scrub') {
+    const n = flora.trees.length / 4
+    const mc = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.4, 1).scale(1, 0.7, 1).translate(0, 1.5, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), n)
+    for (let t = 0; t < n; t++) {
+      const [x, y, z, sc] = flora.trees.subarray(t * 4, t * 4 + 4)
+      mc.setMatrixAt(t, m.compose(v.set(x, y - 0.2, z), q.setFromAxisAngle(up, t * 2.4), s.set(sc, sc, sc)))
+      mc.setColorAt(t, c.setRGB(...linear(look.crown.map((u) => u * (0.85 + 0.3 * ((t * 0.618) % 1))))))
+    }
+    g.add(mc)
+  } else addTrees(form, flora.trees, 0, 0)
   const nb = flora.bushes.length / 4
   const mb = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...linear(look.bush)), flatShading: true }), nb)
   for (let t = 0; t < nb; t++) {
@@ -211,6 +215,12 @@ function faults() {
 groups.terrain.add(props())
 groups.graph = graphLayer()
 groups.trees = trees()
+const treesReady = createLabTrees(renderer).then((t) => {
+  labTrees = t
+  groups.trees.add(t.group)
+  for (const a of pendingTrees.splice(0)) t.add(...a)
+  $('stats').textContent += `\n${t.count()} bank trees (pine/oak), cards past 100 m`
+})
 groups.walk = walk()
 groups.faults = faults()
 for (const [k, g] of Object.entries(groups)) { g.visible = show[k] ?? true; scene.add(g) }
@@ -260,11 +270,58 @@ if (roomId !== null) {
 }
 
 function overview() {
-  const mid = (yLo + yHi) / 2
-  controls.target.set(128, mid, 128)
-  camera.position.set(128 + 150, mid + 140 + (yHi - yLo) / 2, 128 + 210)
+  const mid = (yLo + yHi) / 2, c = roomId !== null ? lab.size / 2 : 128, k = roomId !== null ? lab.size / 256 : 1
+  controls.target.set(c, mid, c)
+  camera.position.set(c + 150 * k, mid + (140 + (yHi - yLo) / 2) * k, c + 210 * k)
   controls.update()
 }
+
+// The rooms its exits lead to, from their baked meshes at a 2 m stride, in this room's frame (island coordinates less its origin). Their ground may overlap this room's fringe, so it is pushed back in depth to let the live mesh win.
+const neighbours = new THREE.Group()
+scene.add(neighbours)
+const neighbourMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
+async function loadNeighbours() {
+  const [ox, oz] = lab.room.origin, ids = [...new Set(lab.nodes.filter((d) => d.kind === 'exit').map((d) => d.to))]
+  neighbours.position.set(-ox, 0, -oz)
+  const idx = await fetch('/world-v5/index.json')
+  if (!idx.ok) { console.warn('no island bake (public/world-v5/index.json): neighbour rooms not drawn'); return }
+  const entries = (await idx.json()).rooms
+  await Promise.all(ids.map(async (id) => {
+    const r = entries.find((e) => e.id === id), res = r ? await fetch(`/world-v5/r${id}.bin`) : null
+    if (!res?.ok) { console.warn(`room ${id}: no baked mesh, neighbour not drawn`); return }
+    const room = decodeRoom(r, await res.arrayBuffer()), mesh = heightMesh(room, 2, neighbourMaterial)
+    mesh.userData.room = id
+    let sum = 0, cnt = 0
+    for (let k = 0; k < room.top.length; k += 64) if (room.own[k] === 1 && room.top[k] === room.top[k]) { sum += room.top[k]; cnt++ }
+    const tag = label(`room ${id} ${room.biome}`, '#ffffff')
+    tag.scale.multiplyScalar(3)
+    tag.position.set(room.centre[0], sum / cnt + 50, room.centre[1])
+    tag.userData.room = id
+    neighbours.add(mesh, tag)
+    addTrees(styleOf(room.biome).trees.form, room.treeData, -ox, -oz)
+  }))
+}
+
+// A single click on a neighbour (mesh or label) opens its lab; it waits out a double-click, which stands you where you clicked.
+const dom = renderer.domElement
+let downAt = null, pending = 0
+const pickNeighbour = (ev) => {
+  const rect = dom.getBoundingClientRect(), ray = new THREE.Raycaster()
+  ray.setFromCamera(new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1), camera)
+  const near = ray.intersectObject(groups.terrain, false)[0], hit = ray.intersectObject(neighbours, true)[0]
+  return hit && (!near || hit.distance < near.distance || hit.object.isSprite) ? hit.object.userData.room : null
+}
+if (roomId !== null) {
+  dom.addEventListener('pointerdown', (ev) => { downAt = [ev.clientX, ev.clientY] })
+  dom.addEventListener('click', (ev) => {
+    if (!downAt || Math.hypot(ev.clientX - downAt[0], ev.clientY - downAt[1]) > 4) return
+    const id = pickNeighbour(ev)
+    if (id !== null) pending = setTimeout(() => { location.href = `/v5-lab.html?seed=${seed}&rooms=${rooms}&room=${id}` }, 250)
+  })
+  dom.addEventListener('dblclick', () => clearTimeout(pending), true)
+  dom.addEventListener('pointermove', (ev) => { if (!ev.buttons) dom.style.cursor = pickNeighbour(ev) !== null ? 'pointer' : '' })
+}
+const neighboursReady = roomId !== null ? loadNeighbours() : Promise.resolve()
 renderer.domElement.addEventListener('dblclick', (ev) => {
   const rect = renderer.domElement.getBoundingClientRect()
   const ray = new THREE.Raycaster()
@@ -292,5 +349,5 @@ resize()
 overview()
 const cam = params.get('cam')?.split(',').map(Number)
 if (cam?.length === 6) { camera.position.set(...cam.slice(0, 3)); controls.target.set(...cam.slice(3)); controls.update() }
-requestAnimationFrame(() => requestAnimationFrame(() => { window.__shot = true }))
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera) })
+Promise.all([neighboursReady, treesReady]).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.__shot = true })))
+renderer.setAnimationLoop(() => { controls.update(); labTrees?.update(camera.position); renderer.render(scene, camera) })

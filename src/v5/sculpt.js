@@ -6,7 +6,7 @@ import { styleOf } from './style.js'
 
 export const KIND = { FLOOR: 0, WALL: 1, DROP: 2, RAVINE: 3, THICKET: 4, SLOPE: 5, WATER: 6, BEYOND: 7 }
 // §9 Musts 6: what the body can do (`body`, `safe`) and the bands the generator keeps to (`step`, `ledge`, `death`).
-export const MOVE = { step: 0.8, body: 1.5, ledge: 1.8, safe: 3, death: 5, head: 1.8 }
+export const MOVE = { step: 0.8, body: 1.5, ledge: 1.8, safe: 3, death: 4, head: 1.8 }
 const CLIFF = MOVE.death + 0.5 // two floors this far apart meet at a bare cliff
 const CLIFF_R = 10 // how far either side of a cliff its face is described
 const GRADE = 0.12 // mean grade of the skirt a path's gap ramps its two floors over, up to a 6 m climb

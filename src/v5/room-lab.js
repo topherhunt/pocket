@@ -15,6 +15,7 @@ export const ROOM5 = {
   loopOdds: 0.45, ropeOdds: 0.8, dropOdds: 0.6, hiddenOdds: 0.5,
   relief: 0.5, // heights scale at this share of the island's scale: at 1 the summit stands 230 m and the steepest rooms stack 60-120 m of floors
   minExits: 3, // planGraph's: a room with fewer takes any spare border as an exit
+  shares: { snow: [0.15, ['forest']], desert: [0.18, ['forest', 'jungle']] }, // planGraph's: snow and desert grow over neighbouring forest (and jungle) to these shares of land
 }
 
 /** The lab (lab-graph.js's shape) for room `id` of `graph` on `macro`, with `room` describing the fit: patch pixel (i, j) is island point (origin + i, origin + j), in metres. */

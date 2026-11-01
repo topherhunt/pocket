@@ -36,7 +36,7 @@ const ITEMS = [
 ]
 
 // minExits: a room with fewer exits takes any spare border as a loop, past the odds and the hop minimum.
-export function planGraph(macro, { seed = 1, rooms = GRAPH.rooms, minExits = 0 } = {}) {
+export function planGraph(macro, { seed = 1, rooms = GRAPH.rooms, minExits = 0, shares = null } = {}) {
   const rand = mulberry32(hash32(seed, 0x40a7))
   const noise = new Noise(hash32(seed, 0x51e5))
   const { n, cell } = macro
@@ -55,6 +55,7 @@ export function planGraph(macro, { seed = 1, rooms = GRAPH.rooms, minExits = 0 }
 
   const roomsOut = describeRooms(macro, label, sites, rand, noise)
   const borders = sharedBorders(macro, label)
+  if (shares) rebalance(roomsOut, borders, shares)
   const edges = chooseEdges(roomsOut, borders, rand, minExits)
   for (const e of edges) { roomsOut[e.a].exits.push(e.id); roomsOut[e.b].exits.push(e.id) }
   const start = pickStart(roomsOut)
@@ -164,6 +165,21 @@ function describeRooms(macro, label, sites, rand, noise) {
     r.seed = hash32(r.id, 0x7007, Math.round(r.site[0]), Math.round(r.site[1]))
   }
   return rooms
+}
+
+/** Grows each biome in `shares` ({ biome: [share of land, from biomes] }) to that share of land by converting neighbouring rooms of the `from` biomes, highest first for snow and lowest first otherwise, so the macro's own biomes stay as baked. */
+function rebalance(rooms, borders, shares) {
+  const land = rooms.reduce((a, r) => a + r.area, 0)
+  for (const [biome, [share, from]] of Object.entries(shares)) {
+    const near = (r) => borders.some((b) => (b.a === r.id || b.b === r.id) && rooms[b.a === r.id ? b.b : b.a].biome === biome)
+    for (let got = rooms.reduce((a, r) => a + (r.biome === biome ? r.area : 0), 0); got < share * land; ) {
+      const cands = rooms.filter((r) => from.includes(r.biome) && near(r)).sort((a, b) => (biome === 'snow' ? b.height.mean - a.height.mean : a.height.mean - b.height.mean))
+      if (!cands.length) break
+      const r = cands[0], [mean, spread] = OVERGROWTH[biome]
+      r.biome = biome; r.tier = TIER[biome]; r.overgrowth = clamp01(mean + spread * (2 * ((hash32(r.seed, 0xb10e) >>> 0) / 4294967296) - 1))
+      got += r.area
+    }
+  }
 }
 
 /** Every pair of rooms that touch, with the texel pairs along their border. */

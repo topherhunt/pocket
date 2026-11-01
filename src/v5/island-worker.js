@@ -10,7 +10,7 @@ import { ownership } from './island.js'
 let world = null
 onmessage = ({ data }) => build(data).catch((err) => postMessage({ id: data.id, error: err.stack ?? String(err) }))
 async function build({ id, seed, rooms }) {
-  world ??= loadMacro({ seed: SEED, get: (p) => fetch(p), root: `/world-v3/${SEED}` }).then((macro) => ({ macro, graph: planGraph(macro, { seed, rooms, minExits: ROOM5.minExits }) }))
+  world ??= loadMacro({ seed: SEED, get: (p) => fetch(p), root: `/world-v3/${SEED}` }).then((macro) => ({ macro, graph: planGraph(macro, { seed, rooms, minExits: ROOM5.minExits, shares: ROOM5.shares }) }))
   const { macro, graph } = await world
   const { lab, field } = terraRoom(graph, macro, id), grid = field.fillGrid(), mesh = meshField(field, grid, { haze: false }), own = ownership(lab)
   const n = field.n, [ox, oz] = lab.room.origin, P = mesh.position, I = mesh.index, index = []

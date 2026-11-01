@@ -1,4 +1,4 @@
-// The v5 room map (v5-world.html): v4's room graph, every room given at least 3 exits, coloured by biome or by how steep its macro slope is. Click a room to open its v5 landform in v5-lab.html.
+// The v5 room map (v5-world.html): v4's room graph, every room given at least 3 exits, coloured by biome or by how steep its macro slope is. Click a room to open its v5 landform in v5-lab.html (shift-click: the island walkthrough).
 import { SEED } from '../v2/config.js'
 import { BIOMES } from '../v3/biomes.js'
 import { loadMacro } from '../v4/macro.js'
@@ -15,7 +15,7 @@ let mode = params.get('mode') ?? 'biome'
 if (!MODES.includes(mode)) throw new Error(`mode: unknown ${mode}`)
 
 const macro = await loadMacro({ seed: SEED, get: (p) => fetch(p), root: `/world-v3/${SEED}` })
-const graph = planGraph(macro, { seed, rooms, minExits: ROOM5.minExits })
+const graph = planGraph(macro, { seed, rooms, minExits: ROOM5.minExits, shares: ROOM5.shares })
 // A room's grade: its height's spread (v4's relief, a standard deviation) over its width. v5 scales heights with the plan, so the grade survives the fit.
 const grade = (r) => r.relief / Math.sqrt(r.area)
 const maxGrade = Math.max(...graph.rooms.map(grade))
@@ -92,7 +92,7 @@ function describe(id) {
   ].join('\n')
 }
 
-const roomHref = (id, lab) => `/${lab ? 'v5-lab' : 'v5-island'}.html?seed=${seed}&rooms=${rooms}&room=${id}`
+const roomHref = (id, island) => `/${island ? 'v5-island' : 'v5-lab'}.html?seed=${seed}&rooms=${rooms}&room=${id}`
 canvas.onmousemove = (ev) => {
   const id = roomAt(ev)
   if (id === hover) return

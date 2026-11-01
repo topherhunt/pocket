@@ -17,7 +17,7 @@ mkdirSync(OUT, { recursive: true })
 
 if (opt('--room') !== undefined) {
   // One room: write its binary and print its index entry as JSON.
-  const id = +opt('--room'), macro = await loadMacroNode(), graph = planGraph(macro, { seed: SEED, rooms: ROOMS, minExits: ROOM5.minExits })
+  const id = +opt('--room'), macro = await loadMacroNode(), graph = planGraph(macro, { seed: SEED, rooms: ROOMS, minExits: ROOM5.minExits, shares: ROOM5.shares })
   const { lab, field, dropped } = terraRoom(graph, macro, id), grid = field.fillGrid()
   const mesh = meshField(field, grid, { haze: false }), own = ownership(lab), top = topSurface(field, grid), rgb = topColour(field, top, mesh), flora = scatter(field, grid)
   const n = field.n, [ox, oz] = lab.room.origin
