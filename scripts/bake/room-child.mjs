@@ -1,5 +1,5 @@
 // Stage 2 (terra) for one room, in its own process: terraRoom, fillGrid, spans, meshField and scatter, written to the stage cache as the pieces the later stages assemble (design/pocket/systems/v5-client.md §A Bake).
-//   node scripts/bake/room-child.mjs --seed 1 --rooms 90 --relief 0.5 --room 55 --dir <terra cache dir>
+//   node scripts/bake/room-child.mjs --seed 1 --rooms 42 --relief 0.5 --room 5 --dir <terra cache dir>
 // Per room it writes room-<id>.ground (top, ownership, nodes, edges, paths for siting), room-<id>.flora (owned scatter), and per tile the room touches a mesh piece (ownership-clipped, cut on the tile planes) and a walk piece (the room's owned columns).
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -15,7 +15,7 @@ import { TILE } from '../../src/world/format.js'
 import { parseArgs, writeBundle, markDone, FAR_STEP } from './lib.mjs'
 import { clipToTiles } from './clip.mjs'
 
-const o = parseArgs(process.argv.slice(2), { seed: 1, rooms: 90, relief: ROOM5.relief, room: -1, dir: '' })
+const o = parseArgs(process.argv.slice(2), { seed: 1, rooms: 42, relief: ROOM5.relief, room: -1, dir: '' })
 if (o.room < 0 || !o.dir) throw new Error('room-child: needs --room and --dir')
 ROOM5.relief = o.relief
 

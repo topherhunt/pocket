@@ -153,13 +153,17 @@ check(foe.level === bad[0].level && foe.maxHp === fighter('x', bad[0].form, bad[
 const scene = new THREE.Scene()
 const body = createBodies(THREE)
 const view = mountGuardianBodies({ scene, bodies: body, roster, beaten: (id) => game.progress.guardians.has(id) })
-view.sync()
+view.sync(first.x, first.z)
 const mesh = scene.children[roster.findIndex((g) => g.id === first.id)]
 check(scene.children.length === roster.length && roster.every((g, i) => Math.hypot(scene.children[i].position.x - g.x, scene.children[i].position.z - g.z) < 1e-9), 'one body stands at each guardian\'s place')
 check(mesh.visible === false && roster.filter((g) => g.id !== first.id).every((g) => scene.children[roster.indexOf(g)].visible), 'only the beaten guardian\'s body is hidden')
 const badMesh = scene.children[roster.findIndex((g) => g.corrupt)]
 check(badMesh.material.color.getHex() === 0x050505 && badMesh.material.emissive.getHex() !== 0, 'the corrupted guardian\'s body is black and glowing')
-view.dispose(); body.dispose()
+view.dispose()
+const near = mountGuardianBodies({ scene, bodies: body, roster, beaten: () => false, drawM: 100 })
+near.sync(first.x, first.z)
+check(roster.every((g, i) => scene.children[i].visible === Math.hypot(g.x - first.x, g.z - first.z) <= 100), 'a body farther than drawM from her is hidden, a nearer one drawn')
+near.dispose(); body.dispose()
 
 // ---- wild creatures in the goo fight as corrupt
 const inGoo = game.wild.corruptAt !== null

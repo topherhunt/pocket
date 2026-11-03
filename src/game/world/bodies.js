@@ -45,9 +45,9 @@ export function createBodies(THREE) {
 }
 
 /**
- * The guardians standing at their doors: one body each from `roster` (guardians.js), hidden once beaten. Returns `{ sync(), dispose() }`; call `sync()` each frame.
+ * The guardians standing at their doors: one body each from `roster` (guardians.js), hidden once beaten or farther than `drawM` from her. Returns `{ sync(x, z), dispose() }`; call `sync` each frame with her position.
  */
-export function mountGuardianBodies({ scene, bodies, roster, beaten }) {
+export function mountGuardianBodies({ scene, bodies, roster, beaten, drawM = Infinity }) {
   const meshes = roster.map((g) => {
     const m = bodies.make({ elements: g.elements, size: g.size, corrupt: g.corrupt })
     bodies.place(m, g.x, g.y, g.z, (3 * Math.PI) / 2 - g.yaw) // g.yaw points at the door; the body faces back into its room
@@ -55,7 +55,7 @@ export function mountGuardianBodies({ scene, bodies, roster, beaten }) {
     return [g, m]
   })
   return {
-    sync() { for (const [g, m] of meshes) m.visible = !beaten(g.id) },
+    sync(x, z) { for (const [g, m] of meshes) m.visible = !beaten(g.id) && Math.hypot(g.x - x, g.z - z) <= drawM },
     dispose() { for (const [, m] of meshes) scene.remove(m) },
   }
 }

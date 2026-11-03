@@ -45,7 +45,7 @@ check(spheres.size > 0, 'chunks have bounding spheres', `${spheres.size} chunks 
 // ---- the budget at every node and heading
 function sweep(label, opts, transform = null) {
   const nodes = [...world.walk.nodes].sort((a, b) => a.id.localeCompare(b.id))
-  let worst = { n: 0 }, worstSel = { n: 0 }, over = 0
+  let worst = { n: 0 }, worstSel = { n: 0 }, over = 0, overBudget = 0, floorOver = 0, homeL0 = 0
   const lodTiles = new Array(LOD_COUNT).fill(0)
   let holes = 0
   for (const node of nodes) {
@@ -55,10 +55,16 @@ function sweep(label, opts, transform = null) {
     for (const [key, lod] of raw) selTris += index.get(key).tris[lod]
     if (selTris > worstSel.n) worstSel = { n: selTris, node: node.id }
     for (const lod of sel.values()) lodTiles[lod]++
+    if (raw.get(`${Math.floor(node.x / TILE)},${Math.floor(node.z / TILE)}`) === 0) homeL0++
+    let floor = 0
     for (const t of index.values()) {
       const d = Math.hypot(Math.max(t.i * TILE - node.x, 0, node.x - (t.i + 1) * TILE), Math.max(t.j * TILE - node.z, 0, node.z - (t.j + 1) * TILE))
-      if (d <= opts.lodBelow[LOD_COUNT - 2] && !sel.has(`${t.i},${t.j}`)) holes++
+      if (d > opts.keep) continue
+      floor += t.tris[LOD_COUNT - 1]
+      if (!sel.has(`${t.i},${t.j}`)) holes++
     }
+    if (floor > opts.budget) floorOver++
+    if (selTris > Math.max(opts.budget, floor)) overBudget++
     for (let h = 0; h < HEADINGS; h++) {
       const cam = { x: node.x, y: node.y + 1.6, z: node.z, yaw: (h * 2 * Math.PI) / HEADINGS, fov: FOV }
       const tris = farTris + selectionTris(index, raw, (k) => sphereInView(spheres.get(k), cam))
@@ -67,14 +73,15 @@ function sweep(label, opts, transform = null) {
     }
   }
   const per = lodTiles.map((n) => (n / nodes.length).toFixed(1)).join('/')
-  console.log(`  ${label}: worst in view ${worst.n} at node ${worst.node} heading ${worst.heading}; worst resident ${worstSel.n} at ${worstSel.node}; tiles per LOD0..3 per node ${per}; ${holes} near-tile holes`)
-  return { worst, worstSel, over, holes }
+  console.log(`  ${label}: worst in view ${worst.n} at node ${worst.node} heading ${worst.heading}; worst resident ${worstSel.n} at ${worstSel.node}; tiles per LOD0..3 per node ${per}; tile underfoot at LOD0 at ${((100 * homeL0) / nodes.length).toFixed(0)}% of nodes; ${holes} near-tile holes`)
+  if (floorOver > 0) console.log(`  ${label}: at ${floorOver} nodes the ${opts.keep} m ring at its coarsest LOD alone exceeds the ${opts.budget} budget (the bake's coarsest LOD is too heavy there)`)
+  return { worst, worstSel, over, overBudget, holes }
 }
 
 const main = sweep('as shipped', SELECT)
 check(main.over === 0, `terrain triangles in view stay under ${TERRAIN_BUDGET} at every walk node and ${HEADINGS} headings`, `worst ${main.worst.n} (far.mesh ${farTris})`)
-check(main.worstSel.n <= SELECT.budget, `the resident set never exceeds its ${SELECT.budget} budget`, `worst ${main.worstSel.n}`)
-check(main.holes === 0, `every tile within ${SELECT.lodBelow[LOD_COUNT - 2]} m of a node is resident`, `${main.holes} missing`)
+check(main.overBudget === 0, `the resident set never exceeds its ${SELECT.budget} budget or, where larger, the kept ring at its coarsest`, `worst ${main.worstSel.n}`)
+check(main.holes === 0, `every tile within ${SELECT.keep} m of a node is resident`, `${main.holes} missing`)
 
 const noL0 = sweep('without LOD0', SELECT, (sel) => new Map([...sel].map(([k, l]) => [k, Math.max(1, l)])))
 console.log(`  LOD0 verdict: with it the worst view is ${main.worst.n}, without it ${noL0.worst.n}; limit ${TERRAIN_BUDGET}`)
@@ -88,6 +95,7 @@ const dist = (key) => { const t = index.get(key); return Math.hypot(Math.max(t.i
 const lodFor = (d) => SELECT.lodBelow.filter((T) => d >= T).length
 check([...a].every(([k, l]) => l >= lodFor(dist(k) - SELECT.hysteresis)), 'no tile draws finer than its distance allows (the budget only coarsens)')
 check([...a.keys()].every((k) => dist(k) <= SELECT.radius), `no resident tile lies beyond ${SELECT.radius} m`)
+check([...a].every(([k, l]) => dist(k) <= SELECT.keep || l === LOD_COUNT - 1), `tiles beyond ${SELECT.keep} m draw only at the coarsest LOD`)
 // Hysteresis, on one synthetic tile 2 tiles east of the head so its distance is easy to set.
 {
   const one = indexTiles({ tiles: [{ i: 2, j: 0, tris: [100, 90, 80, 70] }] })

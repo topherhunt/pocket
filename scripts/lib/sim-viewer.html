@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playthrough viewer</title>
+<style>
+:root { --bg:#14161b; --panel:#1d2027; --line:#2d323c; --fg:#dde1e8; --dim:#8a93a3; --won:#5dc46a; --lost:#e05a4f; --fled:#e0b341; --tamed:#46b8e0; --blackout:#000; --beat:#b07be0; --rest:#7e8aa0; --town:#e08a3a; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.35 system-ui, sans-serif; display:flex; flex-direction:column; height:100vh; }
+header { padding:6px 12px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+header h1 { font-size:15px; margin:0; }
+.dim { color:var(--dim); }
+.banner { background:#5a1f1a; color:#ffd9d4; padding:6px 12px; display:none; }
+main { flex:1; display:flex; min-height:0; }
+.left { flex:1; display:flex; flex-direction:column; min-width:0; }
+.mapwrap { flex:1; position:relative; min-height:200px; }
+canvas { display:block; }
+.qa-map { width:100%; height:100%; cursor:grab; }
+.hud { position:absolute; left:8px; top:8px; background:#14161bcc; padding:4px 8px; border-radius:4px; pointer-events:none; }
+.controls { display:flex; gap:10px; align-items:center; padding:6px 12px; border-top:1px solid var(--line); flex-wrap:wrap; }
+.controls input[type=range] { flex:1; min-width:200px; }
+button, select { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:3px 10px; font:inherit; cursor:pointer; }
+.qa-timeline { width:100%; height:112px; cursor:crosshair; border-top:1px solid var(--line); }
+aside { width:380px; border-left:1px solid var(--line); overflow-y:auto; padding:8px; display:flex; flex-direction:column; gap:10px; }
+aside h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 4px; }
+.cards { display:flex; flex-wrap:wrap; gap:6px; }
+.card { width:112px; border-radius:6px; padding:5px 6px; border:2px solid #0006; color:#10131a; position:relative; }
+.card .glyph { font-size:24px; font-weight:700; opacity:.55; line-height:1; }
+.card .nm { font-weight:700; font-size:12px; }
+.card .meta { font-size:11px; }
+.card .bar { height:5px; background:#0004; border-radius:3px; margin-top:3px; overflow:hidden; }
+.card .bar i { display:block; height:100%; background:#1e8f3a; }
+.card.hurt .bar i { background:#c0392b; }
+.card.wild { border-style:dashed; }
+.card.fainted { opacity:.45; }
+.fight { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 8px; }
+.fight .turn { margin-top:5px; border-top:1px dotted var(--line); padding-top:3px; }
+.fight .turn b { color:var(--dim); font-weight:600; }
+.l-p { color:#8fd694; } .l-w { color:#f0a49c; } .l-n { color:var(--dim); }
+.pill { display:inline-block; padding:0 6px; border-radius:8px; color:#10131a; font-weight:700; font-size:11px; }
+.events { max-height:360px; overflow-y:auto; border:1px solid var(--line); border-radius:6px; }
+.ev { padding:2px 6px; cursor:pointer; border-bottom:1px solid #0003; display:flex; gap:6px; }
+.ev:hover { background:#ffffff10; }
+.ev.now { background:#3a4a6a; }
+.ev.future { opacity:.4; }
+.ev .tm { color:var(--dim); min-width:48px; text-align:right; }
+.filters label { margin-right:8px; cursor:pointer; }
+@media (max-width: 900px) { main { flex-direction:column; } aside { width:auto; max-height:40vh; border-left:0; border-top:1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="qa-title">Playthrough</h1>
+  <span class="qa-status"></span>
+  <span class="dim qa-gen"></span>
+</header>
+<div class="banner qa-error"></div>
+<main>
+  <div class="left">
+    <div class="mapwrap"><canvas class="qa-map"></canvas><div class="hud qa-hud"></div></div>
+    <div class="controls">
+      <button class="qa-play">Play</button>
+      <select class="qa-speed"><option value="2">2 min/s</option><option value="10" selected>10 min/s</option><option value="40">40 min/s</option><option value="150">150 min/s</option></select>
+      <input type="range" class="qa-scrubber" min="0" max="1" step="0.01" value="0">
+      <span class="qa-time"></span>
+      <label class="dim">trail <select class="qa-trail"><option value="15">15 min</option><option value="60" selected>1 h</option><option value="240">4 h</option><option value="100000">all</option></select></label>
+      <button class="qa-end">Jump to end</button><button class="qa-fit">Fit map</button><button class="qa-tlfit">Fit timeline</button>
+    </div>
+    <canvas class="qa-timeline"></canvas>
+  </div>
+  <aside>
+    <section><h2>Her party</h2><div class="cards qa-party"></div></section>
+    <section><h2>Wild creatures near her</h2><div class="cards qa-wild"></div></section>
+    <section class="qa-fight-detail"></section>
+    <section>
+      <h2>Story</h2>
+      <div class="filters dim qa-filters"></div>
+      <div class="events qa-events"></div>
+    </section>
+  </aside>
+</main>
+<script id="trace" type="application/json">/*TRACE*/null</script>
+<script>
+'use strict'
+const D = JSON.parse(document.getElementById('trace').textContent)
+const $ = (s) => document.querySelector(s)
+const OUTCOME = { won: '#5dc46a', lost: '#e05a4f', fled: '#e0b341', tamed: '#46b8e0', blackout: '#000' }
+const BIOME = { forest: '#4a7c3e', jungle: '#288054', swamp: '#586440', desert: '#ccb26e', canyon: '#b06c46', snow: '#d8dee6' }
+const ELEM = { Fire: '#e8805a', Water: '#5aa0e8', Flora: '#78c068', Stone: '#b0a088', Wind: '#a8dce0', Frost: '#a8dcf4', Venom: '#b878d8', Gloom: '#8a78a8', Sinew: '#d88898' }
+const EV_COLOR = { room: '#6a7488', rest: '#7e8aa0', town: '#e08a3a', beat: '#b07be0', hurt: '#c06060', error: '#ff3030' }
+const fmt = (m) => `${Math.floor(m / 60)}h ${String(Math.floor(m % 60)).padStart(2, '0')}m`
+
+const pos = D.pos, events = D.events
+const tMax = Math.max(D.minutes, pos.length ? pos[pos.length - 1][0] : 0, 1)
+const fights = events.filter((e) => e.k === 'fight')
+const roomOf = new Map(D.rooms.map((r) => [r.id, r]))
+const img = new Image()
+img.onload = () => draw()
+img.src = D.map.png
+
+const state = { T: D.status === 'running' ? tMax : 0, trail: 60, sel: null, play: false, view: null, tl: [0, tMax], filters: { fight: true, room: true, rest: true, beat: true, town: true } }
+
+// ---- Lookups
+
+function upper(arr, t, key) { // last index with key(arr[i]) <= t, or -1
+  let lo = 0, hi = arr.length - 1, r = -1
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (key(arr[m]) <= t) { r = m; lo = m + 1 } else hi = m - 1 }
+  return r
+}
+function playerAt(T) {
+  if (!pos.length) return { x: D.places.spawn[0], z: D.places.spawn[1], room: null, i: -1, yaw: 0 }
+  const i = Math.max(0, upper(pos, T, (p) => p[0]))
+  const a = pos[i], b = pos[Math.min(i + 1, pos.length - 1)]
+  const near = b[0] > a[0] && Math.hypot(b[1] - a[1], b[2] - a[2]) < 60
+  const k = near ? Math.min(1, Math.max(0, (T - a[0]) / (b[0] - a[0]))) : 0
+  const prev = pos[Math.max(0, i - 1)]
+  return { x: a[1] + (b[1] - a[1]) * k, z: a[2] + (b[2] - a[2]) * k, room: a[3] < 0 ? null : a[3], i, yaw: Math.atan2(a[1] - prev[1], a[2] - prev[2]) }
+}
+function fightAt(T) { return fights.find((f) => T >= f.t && T <= f.t1 + 0.01) ?? null }
+function partyAt(T) { const i = upper(D.party, T, (p) => p.t); return i < 0 ? null : D.party[i] }
+function nearAt(T) { const i = upper(D.near, T, (p) => p[0]); return i < 0 ? [] : D.near[i][1] }
+
+// ---- Map
+
+const map = $('.qa-map'), mctx = map.getContext('2d')
+function sizeCanvas(c) { const r = c.getBoundingClientRect(), d = window.devicePixelRatio || 1; c.width = Math.max(1, r.width * d); c.height = Math.max(1, r.height * d); return d }
+function fitMap() { const r = map.getBoundingClientRect(), W = D.map.w * D.map.m, H = D.map.h * D.map.m; const s = Math.min(r.width / W, r.height / H); state.view = { s, cx: D.map.x0 + W / 2, cz: D.map.z0 + H / 2 } }
+const toScreen = (x, z, r) => [(x - state.view.cx) * state.view.s + r.width / 2, (z - state.view.cz) * state.view.s + r.height / 2]
+
+function draw() {
+  const d = sizeCanvas(map), r = map.getBoundingClientRect()
+  if (!state.view) fitMap()
+  const v = state.view, T = state.T, me = playerAt(T)
+  mctx.setTransform(d, 0, 0, d, 0, 0)
+  mctx.fillStyle = '#0c1018'; mctx.fillRect(0, 0, r.width, r.height)
+  if (img.complete && img.naturalWidth) {
+    const [sx, sz] = toScreen(D.map.x0, D.map.z0, r)
+    mctx.imageSmoothingEnabled = true
+    mctx.drawImage(img, sx, sz, D.map.w * D.map.m * v.s, D.map.h * D.map.m * v.s)
+  }
+  // roads
+  mctx.strokeStyle = '#d8c89a88'; mctx.lineWidth = Math.max(1, v.s * 3)
+  for (const road of D.roads) { mctx.beginPath(); road.forEach((p, i) => { const [x, z] = toScreen(p[0], p[1], r); i ? mctx.lineTo(x, z) : mctx.moveTo(x, z) }); mctx.stroke() }
+  // room labels: bright once she has been there
+  const seen = new Set(); for (const e of events) if (e.k === 'room' && e.t <= T && e.to !== null) seen.add(e.to)
+  mctx.textAlign = 'center'
+  for (const rm of D.rooms) {
+    const [x, z] = toScreen((rm.box[0] + rm.box[2]) / 2, (rm.box[1] + rm.box[3]) / 2, r)
+    if (x < -50 || z < -20 || x > r.width + 50 || z > r.height + 20) continue
+    const on = seen.has(rm.id)
+    mctx.font = `${on ? 'bold ' : ''}${Math.max(9, Math.min(15, v.s * 70))}px system-ui`
+    mctx.fillStyle = on ? '#ffffffee' : '#ffffff40'
+    mctx.fillText(`${rm.id}${rm.hard ? '!' : ''}${rm.corrupt ? 'x' : ''}`, x, z)
+    if (v.s > 0.45) { mctx.font = '10px system-ui'; mctx.fillText(`L${rm.lo}-${rm.hi} ${rm.biome}`, x, z + 12) }
+  }
+  // places
+  const beaten = new Set(fights.filter((f) => f.guardian !== null && f.t <= T && (f.outcome === 'won' || f.outcome === 'tamed')).map((f) => f.guardian))
+  const mark = (x, z, shape, col, label) => {
+    const [px, pz] = toScreen(x, z, r); mctx.fillStyle = col; mctx.strokeStyle = '#000'; mctx.lineWidth = 1.5; mctx.beginPath()
+    if (shape === 'sq') mctx.rect(px - 5, pz - 5, 10, 10); else if (shape === 'tri') { mctx.moveTo(px, pz - 6); mctx.lineTo(px + 6, pz + 5); mctx.lineTo(px - 6, pz + 5); mctx.closePath() } else mctx.arc(px, pz, 5, 0, 7)
+    mctx.fill(); mctx.stroke()
+    if (label && v.s > (shape === 'tri' ? 0.45 : 0.22)) { mctx.fillStyle = '#fff'; mctx.font = '10px system-ui'; mctx.textAlign = 'left'; mctx.fillText(label, px + 8, pz + 3) }
+  }
+  mark(D.places.hut[0], D.places.hut[1], 'sq', '#c9a066', 'hut')
+  for (const t of D.places.towns) mark(t.x, t.z, 'sq', '#e08a3a', t.id)
+  mark(D.places.vault[0], D.places.vault[1], 'tri', '#8fd8ff', 'Vault')
+  for (const p of D.places.portals) mark(p.x, p.z, 'tri', '#b07be0', p.id)
+  for (const g of D.places.guardians) mark(g.x, g.z, 'tri', beaten.has(g.id) ? '#5dc46a' : g.corrupt ? '#6a2a6a' : '#e05a4f', `G${g.id} L${g.level}`)
+  // whole path, faint
+  if (pos.length) {
+    const end = Math.max(0, upper(pos, T, (p) => p[0]))
+    mctx.strokeStyle = '#ffffff30'; mctx.lineWidth = 1; mctx.beginPath()
+    for (let i = 0; i <= end; i++) { const p = pos[i], [x, z] = toScreen(p[1], p[2], r), q = pos[i - 1]; (i === 0 || Math.hypot(p[1] - q[1], p[2] - q[2]) > 60) ? mctx.moveTo(x, z) : mctx.lineTo(x, z) }
+    mctx.stroke()
+    // recent trail fading with age
+    const start = Math.max(0, upper(pos, T - state.trail, (p) => p[0]))
+    mctx.lineWidth = 3; mctx.lineCap = 'round'
+    for (let i = Math.max(1, start); i <= end; i++) {
+      const p = pos[i], q = pos[i - 1]
+      if (Math.hypot(p[1] - q[1], p[2] - q[2]) > 60) continue
+      const age = Math.min(1, (T - p[0]) / state.trail)
+      mctx.strokeStyle = `rgba(255,230,90,${(0.95 - 0.85 * age).toFixed(2)})`
+      const [x0, z0] = toScreen(q[1], q[2], r), [x1, z1] = toScreen(p[1], p[2], r)
+      mctx.beginPath(); mctx.moveTo(x0, z0); mctx.lineTo(x1, z1); mctx.stroke()
+    }
+  }
+  // fights so far
+  for (const f of fights) {
+    if (f.t > T) continue
+    const [x, z] = toScreen(f.x, f.z, r)
+    mctx.fillStyle = OUTCOME[f.outcome]; mctx.strokeStyle = f === state.sel ? '#fff' : f.outcome === 'blackout' ? '#e05a4f' : '#0008'; mctx.lineWidth = f === state.sel ? 3 : 1
+    mctx.beginPath(); mctx.arc(x, z, f.guardian !== null ? 6 : 3.5, 0, 7); mctx.fill(); mctx.stroke()
+  }
+  // wild creatures near her now
+  const fight = fightAt(T)
+  const wild = fight ? fight.pack.map((p) => [p.form, p.level, fight.x, fight.z]) : nearAt(T)
+  mctx.font = '10px system-ui'; mctx.textAlign = 'left'
+  for (const w of wild) {
+    const [x, z] = toScreen(w[2], w[3], r), el = (D.forms[w[0]]?.el ?? [])[0]
+    mctx.fillStyle = ELEM[el] ?? '#aaa'; mctx.strokeStyle = '#000'; mctx.lineWidth = 1
+    mctx.fillRect(x - 3, z - 3, 6, 6); mctx.strokeRect(x - 3, z - 3, 6, 6)
+    if (v.s > 0.5) { mctx.fillStyle = '#fff'; mctx.fillText(`${w[0]} L${w[1]}`, x + 6, z + 3) }
+  }
+  // her
+  const [mx, mz] = toScreen(me.x, me.z, r)
+  mctx.strokeStyle = fight ? '#e05a4f' : '#000'; mctx.lineWidth = 3; mctx.fillStyle = '#fff'
+  mctx.beginPath(); mctx.arc(mx, mz, 7, 0, 7); mctx.fill(); mctx.stroke()
+  mctx.strokeStyle = '#000'; mctx.lineWidth = 2; mctx.beginPath(); mctx.moveTo(mx, mz); mctx.lineTo(mx + Math.sin(me.yaw) * 14, mz + Math.cos(me.yaw) * 14); mctx.stroke()
+  map.dataset.px = me.x.toFixed(1); map.dataset.pz = me.z.toFixed(1); map.dataset.t = T.toFixed(2)
+  const rm = me.room === null ? null : roomOf.get(me.room)
+  $('.qa-hud').textContent = `min ${T.toFixed(1)} (${fmt(T)})  ${rm ? `room ${rm.id} ${rm.biome}, levels ${rm.lo}-${rm.hi}` : 'open water'}  x ${me.x.toFixed(0)} z ${me.z.toFixed(0)}`
+}
+
+let drag = null
+map.addEventListener('mousedown', (e) => { drag = { x: e.clientX, z: e.clientY, moved: false }; map.style.cursor = 'grabbing' })
+window.addEventListener('mouseup', (e) => {
+  map.style.cursor = 'grab'
+  if (drag && !drag.moved) {
+    const r = map.getBoundingClientRect(), mx = e.clientX - r.left, mz = e.clientY - r.top
+    let best = null, bd = 10
+    for (const f of fights) { if (f.t > state.T) continue; const [x, z] = toScreen(f.x, f.z, r), dd = Math.hypot(x - mx, z - mz); if (dd < bd) { bd = dd; best = f } }
+    if (best) selectFight(best, false)
+  }
+  drag = null
+})
+window.addEventListener('mousemove', (e) => {
+  if (!drag) return
+  const dx = e.clientX - drag.x, dz = e.clientY - drag.z
+  if (Math.abs(dx) + Math.abs(dz) > 3) drag.moved = true
+  state.view.cx -= dx / state.view.s; state.view.cz -= dz / state.view.s
+  drag.x = e.clientX; drag.z = e.clientY; draw()
+})
+map.addEventListener('wheel', (e) => {
+  e.preventDefault()
+  const r = map.getBoundingClientRect(), mx = e.clientX - r.left, mz = e.clientY - r.top, v = state.view
+  const wx = (mx - r.width / 2) / v.s + v.cx, wz = (mz - r.height / 2) / v.s + v.cz
+  v.s = Math.min(6, Math.max(0.02, v.s * Math.exp(-e.deltaY * 0.0015)))
+  v.cx = wx - (mx - r.width / 2) / v.s; v.cz = wz - (mz - r.height / 2) / v.s
+  draw()
+}, { passive: false })
+
+// ---- Cards
+
+function card(f, o = {}) {
+  const el = (D.forms[f.form]?.el ?? [])[0], tier = D.forms[f.form]?.tier ?? ''
+  const c = document.createElement('div')
+  c.className = `card ${o.wild ? 'wild qa-wild-card' : 'qa-party-card'}${f.hp !== undefined && f.hp <= 0 ? ' fainted' : ''}`
+  c.style.background = ELEM[el] ?? '#a0a4ae'
+  const els = (D.forms[f.form]?.el ?? []).join('/')
+  c.innerHTML = '<div class="glyph"></div><div class="nm"></div><div class="meta"></div>'
+  c.querySelector('.glyph').textContent = f.form[0]
+  c.querySelector('.nm').textContent = f.form
+  c.querySelector('.meta').textContent = `L${f.level} ${tier} ${els}${o.note ? ` ${o.note}` : ''}`
+  if (f.hp !== undefined) {
+    const b = document.createElement('div'); b.className = `bar${f.hp / f.max < 0.4 ? ' low' : ''}`
+    b.innerHTML = '<i></i>'; b.firstChild.style.width = `${Math.max(0, Math.min(100, (f.hp / f.max) * 100))}%`
+    if (f.hp / f.max < 0.4) c.classList.add('hurt')
+    c.appendChild(b)
+  }
+  return c
+}
+
+function panels() {
+  const T = state.T, p = partyAt(T), fight = fightAt(T)
+  const party = $('.qa-party'); party.replaceChildren()
+  if (p) { for (const c of p.creatures) party.appendChild(card(c)); const s = document.createElement('div'); s.className = 'dim'; s.style.width = '100%'; s.textContent = `her hp ${p.hp}/100, ${p.coins} coin`; party.appendChild(s) }
+  const wild = $('.qa-wild'); wild.replaceChildren()
+  if (fight) for (const w of fight.pack) wild.appendChild(card(w, { wild: true, note: 'in the fight' }))
+  else for (const w of nearAt(T)) wild.appendChild(card({ form: w[0], level: w[1] }, { wild: true, note: w[4] ?? '' }))
+  if (!wild.children.length) wild.textContent = 'none within 45 m'
+  const now = fight ?? state.sel
+  if (now && !state.pinned) showFight(now)
+  highlightEvents()
+}
+
+// ---- Fight detail
+
+function selectFight(f, moveT) { state.sel = f; state.pinned = true; if (moveT) setT(f.t); showFight(f); draw() }
+function showFight(f) {
+  const box = $('.qa-fight-detail'); box.replaceChildren()
+  const d = document.createElement('div'); d.className = 'fight'
+  const h = document.createElement('div')
+  const pill = document.createElement('span'); pill.className = 'pill'; pill.style.background = OUTCOME[f.outcome]; pill.style.color = f.outcome === 'blackout' ? '#e05a4f' : '#10131a'; pill.textContent = f.outcome.toUpperCase()
+  h.append(pill, ` min ${f.t.toFixed(1)} room ${f.room ?? '-'}${f.guardian !== null ? `  guardian ${f.guardian}` : ''}${f.corrupt ? '  corrupted' : ''}`)
+  const sum = document.createElement('div'); sum.className = 'dim'
+  sum.textContent = `${f.pack.map((p) => `${p.form} L${p.level}`).join(', ')} against ${f.party0.map((c) => `${c.form} L${c.level} ${c.hp}/${c.max}`).join(', ')}; ${f.turnCount} turns, dealt ${f.dealt}, took ${f.taken}, her hp ${f.hp0} to ${f.hp1 ?? '?'}${f.tamed ? `, tamed ${f.tamed}` : ''}${f.levels.length ? `, level up ${f.levels.join(', ')}` : ''}`
+  d.append(h, sum)
+  for (const t of f.turns) {
+    const tb = document.createElement('div'); tb.className = 'turn'
+    if (t.turn) { const b = document.createElement('b'); b.textContent = `turn ${t.n}`; tb.appendChild(b) }
+    for (const [side, text] of t.lines) { const l = document.createElement('div'); l.className = `l-${side}`; l.textContent = text; tb.appendChild(l) }
+    d.appendChild(tb)
+  }
+  const title = document.createElement('h2'); title.textContent = 'Fight, turn by turn'
+  box.append(title, d)
+}
+
+// ---- Event list
+
+const visible = () => events.filter((e) => state.filters[e.k === 'fight' ? 'fight' : e.k === 'room' ? 'room' : e.k === 'rest' ? 'rest' : e.k === 'beat' || e.k === 'error' ? 'beat' : 'town'])
+const evColor = (e) => (e.k === 'fight' ? OUTCOME[e.outcome] : EV_COLOR[e.k] ?? '#999')
+const list = $('.qa-events')
+function buildEvents() {
+  list.replaceChildren()
+  const vis = visible()
+  const frag = document.createDocumentFragment()
+  vis.forEach((e) => {
+    const row = document.createElement('div'); row.className = 'ev'; row.dataset.t = e.t
+    const dot = document.createElement('span'); dot.textContent = '●'; dot.style.color = evColor(e)
+    const tm = document.createElement('span'); tm.className = 'tm'; tm.textContent = e.t.toFixed(1)
+    const tx = document.createElement('span'); tx.textContent = `${e.k === 'fight' ? `${e.guardian !== null ? 'guardian ' : ''}${e.pack.map((p) => `${p.form} L${p.level}`).join(', ')}: ` : ''}${e.text}`
+    row.append(dot, tm, tx)
+    row.addEventListener('click', () => { if (e.k === 'fight') selectFight(e, true); else setT(e.t) })
+    e.row = row
+    frag.appendChild(row)
+  })
+  list.appendChild(frag)
+  highlightEvents()
+}
+let lastNow = null
+function highlightEvents() {
+  const vis = visible(), i = upper(vis, state.T, (e) => e.t)
+  const now = i >= 0 ? vis[i] : null
+  if (now === lastNow) return
+  lastNow = now
+  vis.forEach((e, k) => { if (e.row) e.row.className = `ev${k === i ? ' now' : ''}${k > i ? ' future' : ''}` })
+  if (now && now.row) list.scrollTop = now.row.offsetTop - list.clientHeight / 2 - list.offsetTop
+}
+const fl = $('.qa-filters')
+for (const k of ['fight', 'room', 'rest', 'beat', 'town']) {
+  const lab = document.createElement('label'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = state.filters[k]
+  cb.addEventListener('change', () => { state.filters[k] = cb.checked; lastNow = null; buildEvents() })
+  lab.append(cb, ` ${k}`); fl.appendChild(lab)
+}
+
+// ---- Timeline
+
+const tl = $('.qa-timeline'), tctx = tl.getContext('2d')
+const tx = (t, r) => ((t - state.tl[0]) / (state.tl[1] - state.tl[0])) * r.width
+const tAt = (x, r) => state.tl[0] + (x / r.width) * (state.tl[1] - state.tl[0])
+function drawTimeline() {
+  const d = sizeCanvas(tl), r = tl.getBoundingClientRect()
+  tctx.setTransform(d, 0, 0, d, 0, 0)
+  tctx.fillStyle = '#10131a'; tctx.fillRect(0, 0, r.width, r.height)
+  const roomEvents = events.filter((e) => e.k === 'room')
+  tctx.font = '10px system-ui'
+  roomEvents.forEach((e, i) => {
+    const end = i + 1 < roomEvents.length ? roomEvents[i + 1].t : tMax
+    const x0 = tx(e.t, r), x1 = tx(end, r)
+    if (x1 < 0 || x0 > r.width) return
+    const rm = e.to === null ? null : roomOf.get(e.to)
+    tctx.fillStyle = rm ? BIOME[rm.biome] : '#1e3a66'; tctx.fillRect(x0, 22, Math.max(1, x1 - x0), 16)
+    tctx.fillStyle = '#0006'; tctx.fillRect(x0, 22, 1, 16)
+    if (x1 - x0 > 18) { tctx.fillStyle = '#000'; tctx.fillText(e.to === null ? '~' : String(e.to), x0 + 3, 34) }
+  })
+  tctx.fillStyle = '#8a93a3'; tctx.fillText('rooms', 4, 18)
+  const span = state.tl[1] - state.tl[0], step = [1, 5, 10, 30, 60, 120, 300, 600].find((s) => span / s < 14) ?? 600
+  tctx.fillStyle = '#8a93a3'
+  for (let t = Math.ceil(state.tl[0] / step) * step; t < state.tl[1]; t += step) { const x = tx(t, r); tctx.fillRect(x, 0, 1, 6); tctx.fillText(step >= 60 ? fmt(t) : `${t}m`, x + 2, 10) }
+  events.forEach((e) => {
+    if (e.k === 'room') return
+    const x = tx(e.t, r); if (x < -6 || x > r.width + 6) return
+    tctx.fillStyle = evColor(e)
+    if (e.k === 'fight') {
+      const big = e.guardian !== null
+      tctx.fillRect(x - 1, big ? 44 : 52, 3, big ? 40 : 24)
+      if (e.outcome === 'blackout') { tctx.strokeStyle = '#e05a4f'; tctx.strokeRect(x - 3, 44, 7, 40) }
+    } else if (e.k === 'beat' || e.k === 'error') { tctx.beginPath(); tctx.moveTo(x, 88); tctx.lineTo(x + 5, 95); tctx.lineTo(x, 102); tctx.lineTo(x - 5, 95); tctx.fill(); if (r.width > 0 && e.k === 'beat' && (state.tl[1] - state.tl[0]) < 700) tctx.fillText(e.beat, x + 7, 98) }
+    else tctx.fillRect(x - 1, 86, 3, 8)
+  })
+  const x = tx(state.T, r)
+  tctx.fillStyle = '#fff'; tctx.fillRect(x - 1, 0, 2, r.height)
+  tl.dataset.view = state.tl.map((v) => v.toFixed(1)).join(',')
+}
+let tdrag = false
+function tlPick(e) {
+  const r = tl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top
+  let hit = null, bd = 6
+  for (const f of fights) { const dd = Math.abs(tx(f.t, r) - x); if (dd < bd && y > 40) { bd = dd; hit = f } }
+  if (hit && !tdrag) { selectFight(hit, true); return }
+  setT(tAt(x, r))
+}
+tl.addEventListener('mousedown', (e) => { tdrag = false; tlPick(e); tdrag = true })
+window.addEventListener('mousemove', (e) => { if (tdrag) tlPick(e) })
+window.addEventListener('mouseup', () => { tdrag = false })
+tl.addEventListener('wheel', (e) => {
+  e.preventDefault()
+  const r = tl.getBoundingClientRect(), c = tAt(e.clientX - r.left, r), k = Math.exp(e.deltaY * 0.002)
+  state.tl = [Math.max(0, c - (c - state.tl[0]) * k), Math.min(tMax, c + (state.tl[1] - c) * k)]
+  drawTimeline()
+}, { passive: false })
+
+// ---- Time
+
+const scrub = $('.qa-scrubber')
+scrub.max = tMax
+function setT(t) {
+  state.T = Math.min(tMax, Math.max(0, t))
+  state.pinned = false
+  scrub.value = state.T
+  $('.qa-time').textContent = `min ${state.T.toFixed(1)} / ${tMax.toFixed(0)}`
+  if (state.T < state.tl[0] || state.T > state.tl[1]) { const w = state.tl[1] - state.tl[0]; state.tl = [Math.max(0, state.T - w / 2), Math.min(tMax, state.T + w / 2)] }
+  draw(); drawTimeline(); panels()
+}
+scrub.addEventListener('input', () => setT(Number(scrub.value)))
+$('.qa-trail').addEventListener('change', (e) => { state.trail = Number(e.target.value); draw() })
+$('.qa-end').addEventListener('click', () => setT(tMax))
+$('.qa-fit').addEventListener('click', () => { fitMap(); draw() })
+$('.qa-tlfit').addEventListener('click', () => { state.tl = [0, tMax]; drawTimeline() })
+let last = 0
+function tick(now) {
+  if (!state.play) return
+  setT(state.T + ((now - last) / 1000) * Number($('.qa-speed').value))
+  last = now
+  if (state.T >= tMax) { state.play = false; $('.qa-play').textContent = 'Play'; return }
+  requestAnimationFrame(tick)
+}
+$('.qa-play').addEventListener('click', () => {
+  state.play = !state.play
+  $('.qa-play').textContent = state.play ? 'Pause' : 'Play'
+  if (state.play) { if (state.T >= tMax) setT(0); last = performance.now(); requestAnimationFrame(tick) }
+})
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return
+  const big = e.shiftKey ? 30 : 3
+  if (e.key === 'ArrowRight') setT(state.T + big); else if (e.key === 'ArrowLeft') setT(state.T - big)
+  else if (e.key === ' ') { e.preventDefault(); $('.qa-play').click() }
+})
+window.addEventListener('resize', () => { draw(); drawTimeline() })
+
+// ---- Header
+
+$('.qa-title').textContent = `Playthrough ${D.runId}`
+const f = D.fights
+$('.qa-status').textContent = `${D.status.toUpperCase()}  ${D.minutes.toFixed(0)} played min (${fmt(D.minutes)}), ${D.wall.toFixed(0)} s wall, ${D.beaten.length} guardians beaten${f ? `, fights ${f.all}: won ${f.won} lost ${f.lost} fled ${f.fled} tamed ${f.tamed}` : ''}`
+$('.qa-gen').textContent = `package ${D.key}, written ${D.generated}${D.status === 'running' ? ' (still running: refresh for more)' : ''}`
+if (D.error) { const b = $('.qa-error'); b.style.display = 'block'; b.textContent = `The run stopped with an error: ${D.error}` }
+buildEvents()
+setT(state.T)
+</script>
+</body>
+</html>

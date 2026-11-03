@@ -97,7 +97,7 @@ src/v5/move.js               the movement rule
 - **Corruption:** wholly corrupted rooms and zones from `world.json` plus `corrupt.bin`; clearing through `v2/zone-clearing.js`.
 - **Vault:** opening the door sets `progress.parasail` and `progress.portals`.
 - **Portals:** 3 per biome in `world.json` as medium places, inert (humming) until `progress.portals`; then any portal opens into the portal realm, a separate small room baked like a cavern (a microcosm of the island) whose paths join one doorway per portal. Entering swaps the ground provider under a fade, as caves and interiors do.
-- **Save** (`localStorage` `pocket.v5.save`): `{v, world: key, pos, bed, clock, vitals, unlocks, guardians, looted, pocket, party, held, backpack, trust, talk, language, shops, trainers, restTown, clearing, flares}`. Every id is a content id. A changed world key moves you to your bed by content id and keeps your progress. v2 saves are not migrated.
+- **Save** (`localStorage` `pocket.v5.save`): `{v, world: key, pos, bed, clock, vitals, unlocks, guardians, looted, pocket, party, held, backpack, trust, talk, language, shops, trainers, restTown, clearing, flares}`. Every id is a content id. A changed world key archives the old save under `pocket.v5.save.<oldkey>` and starts fresh with a one-line notice (`save.js openSave`): content ids are not stable across rebakes yet. v2 saves are not migrated.
 
 ## Testing
 
@@ -115,17 +115,28 @@ The game is proven by an AI player and a layered suite (`00-requirements.md` Bui
 5. **On Quest:** `scripts/trace-report.mjs` on the scripted tour at 80-90 fps.
 6. **Regressions:** each bug fix lands with a test that reproduced it; a bot trace that found a bug is kept as a replayed fixture.
 
+## Netplay: two browsers (M4 plan)
+
+The node twins prove one log gives one state. Over the relay each client runs its own `PocketGame` for its own player, so peers share no log: they agree only where shared state is a pure function of the package, the room clock and the relay's fight log (`systems/netplay.md`). Steps, in order:
+
+1. **Room time, not summed frames.** `tick {dt}` feeds `clock.advance` (game.js `#tick`), so two peers at 60 and 17 fps hold different `clock.seconds` and flip `roomWild` hours on different frames. `tick` carries the room's seconds from `WorldClock.tick` on the relay's anchor and offset (`net.js` `time`, `offsetMs`); a fight's kneel and chase take the difference. Gate first in node: a twins stage of two games at different frame rates on one anchor that agree on dealt groups and creatures (fails today).
+2. **Sleep in a room.** `sleepAt` skips the clock locally; in a room it sends the relay's `skip`, granted when every client sleeps, and the event lands at the room's new `skipHours`.
+3. **Wild engagement** stays local, its catch-up shared: wire `src/v2/wild-net.js` (`wc:<id>` anchors, `applyInterrupt`) into `src/game/main.js`.
+4. **Wild fights** move from `FightHost`'s local `FightSession` to `FightNet` (`src/v2/fight/net.js`): claims and one ordered log at the relay. Guardian fights stay one player's own, as trainer fights are.
+5. **Per player and local:** party, purse, progress, bed and save. Peers see poses and avatars through `net.js`.
+6. **Gates.** `check-fight-net` re-run with encounters from a `PocketGame`'s `WildWorld` over the package. A browser driver in the shape of `check-netplay-browser.mjs` (private relay and Vite, two headless Chromes on `game.html`, B joining 20 s late) diffs a `window` dump of each page's wild creatures within 24 m, dealt groups and clock hour under that script's position tolerance; then A starts a wild fight, B sees it pinned, joins, and three rounds end in equal fight logs.
+
 ## Milestones
 
-| M | Deliverable | Exit gate |
-|---|---|---|
-| M0 | `move.js`, the staged bake, `format.js`, a 2-room fixture package | `check-move`, `check-world-package`, `check-v5-lab` green with `verify` on `move.js`, size report |
-| M1 | `game.html`, XR shell, streaming and LOD, `SpanWalk`, Player seams | fuzz walker, `check-world-view`, `check-game-browser`, `check-game-imports` |
-| M2 | Thinnest full game: survivor, Pocket, hut bed, wild fight and tame, first town, guardians, swamp swim quest, Vault | main-line bot, journey balance on `world.json` |
-| M3 | Cutover: `index.html` is the game; v2 deleted by reachability; gates re-pointed | `npm run check-game`, `npm run build`, imports gate |
-| M4 | Netplay: two players in one world over the relay, same creatures in the same place, watch and join each other's fights | twins gate (two `PocketGame`s, then two browsers) diffing creatures, fights and places; `check-fight-net` on v5 |
-| M5 | Deepen in parallel: real flora, towns and interiors, trainers, wrecks, docks, portals and the portal realm, peoples and language, apex quests, audio | completionist bot, `check-world-matrix`, twins gate |
-| M6 | Plays well on Quest | Quest trace at 80-90 fps on the tour |
+| M | Deliverable | Exit gate | Status (package 945fa25a068c7106, 90 rooms) |
+|---|---|---|---|
+| M0 | `move.js`, the staged bake, `format.js`, a 2-room fixture package | `check-move`, `check-world-package`, `check-v5-lab` green with `verify` on `move.js`, size report | Built. `check-move`, `check-world-format`, fixture package green; the full package fails L3 border strays, LOD0 winding 97.8%, 2 tile seams, door sides 3.6 m apart; `check-v5-lab` fails crossovers or ledges in rooms 5, 30, 33, 44, 74, 76 |
+| M1 | `game.html`, XR shell, streaming and LOD, `SpanWalk`, Player seams | fuzz walker, `check-world-view`, `check-game-browser`, `check-game-imports` | Built. Walker, browser (32 of 45 calls) and imports green; `check-world-view` fails residency (1964 tiles missing at the 80000 budget) |
+| M2 | Thinnest full game: survivor, Pocket, hut bed, wild fight and tame, first town, guardians, swamp swim quest, Vault | main-line bot, journey balance on `world.json` | Every piece wired and gated alone; the main-line bot stalls after 3 guardians and one guardian door reads open, both on terra thickets plugging doors. The vault key is a stub, the elder a stand-in, walls visual only |
+| M3 | Cutover: `index.html` is the game; v2 deleted by reachability; gates re-pointed | `npm run check-game`, `npm run build`, imports gate | Needs M2 green first, then: `index.html` boots `src/game/main.js`; delete v2 files unreachable from it (PocketHost, talk, fight and layer modules it imports stay); re-point or retire gates that import deleted v2 code |
+| M4 | Netplay: two players in one world over the relay, same creatures in the same place, watch and join each other's fights | twins gate (two `PocketGame`s, then two browsers) diffing creatures, fights and places; `check-fight-net` on v5 | Twins gate green on two PocketGames over every event type, the opening and a late game through a guardian, the inn, swim, the Vault and a portal, save and load included. The browser stage is planned (Netplay: two browsers), not built |
+| M5 | Deepen in parallel: real flora, towns and interiors, trainers, wrecks, docks, portals and the portal realm, peoples and language, apex quests, audio | completionist bot, `check-world-matrix`, twins gate | Not started |
+| M6 | Plays well on Quest | Quest trace at 80-90 fps on the tour | Not started |
 
 ## Risks
 

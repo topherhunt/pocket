@@ -1,4 +1,4 @@
-// Fits a human town into a v5 room's own graph (design/pocket/systems/room-content.md "Quest places"): houses tucked against cliffs beside the paths, several together across the glades round the room's middle, no cleared 90 m disc. Pure, three-free, deterministic from the seed.
+// Fits a human town into a v5 room's own graph (design/pocket/systems/room-content.md "Quest places"): houses tucked against cliffs beside the paths, several together across the glades round an anchor (the room's middle, or a corner toward its border), no cleared 90 m disc. Pure, three-free, deterministic from the seed.
 import { planBuilding } from '../buildings/plan.js'
 import { hash32 } from '../sim/score.js'
 import { mulberry32 } from '../sim/mathx.js'
@@ -9,9 +9,9 @@ import { toWorld } from '../v2/layers/trades.js'
 export const TOWNS = {
   trades: [['inn', ['inn', 'longhouse', 'cottage']], ['potions', ['cottage', 'hut']], ['enchanter', ['cottage', 'hut']], ['handler', ['cottage', 'hut']], ['trader', ['cottage', 'hut']]], // trade, then the kinds tried for it, biggest first; the first four are required
   required: 4,
-  count: [6, 15], // buildings in all, scaled by the free floor round the middle
+  count: [6, 15], // buildings in all, scaled by the free floor round the anchor
   perArea: 120, // m2 of free floor per building
-  reach: [45, 95], // metres from the room's middle searched for the cluster, then for what did not fit
+  reach: [45, 95], // metres from the anchor searched for the cluster, then for what did not fit
   plans: 6, // plan seeds tried per kind and the smallest box that fits kept
   spread: 1.0, // the most the ground may vary under a footprint
   wallRise: 1.8, // ground this far over the floor behind a house is its cliff
@@ -24,7 +24,7 @@ export const TOWNS = {
   hop: 3.5, // radius kept clear round a ladder, rope or drop
   junction: 3, // radius kept clear round a node, where its paths meet
   pen: 4, // the creature handler's pen yard, a square
-  drift: 50, // the most the cluster's seed may move from the room's middle
+  drift: 50, // the most the cluster's seed may move from the anchor
   roomy: 22, // radius over which free floor is counted for it
   pull: 5, // seatable pixels a metre of drift costs
   yaws: 16,
@@ -113,7 +113,7 @@ function drawPlan(biome, kind, seed, rank) {
 }
 
 /**
- * Fits a town round `anchor` ([x, z] island metres, the room's middle) on the floor of room grid `G` (places.js gridOf, with `paths`):
+ * Fits a town round `anchor` ([x, z] island metres) on the floor of room grid `G` (places.js gridOf, with `paths`):
  * `{ buildings, plaza, safe, signposts, missing }`.
  * - buildings: { kind, trade, sign, x, z, y, yaw, w, d, box, door, seed, style, roof, backed, pen } -- (x, z) is the plan's origin, local +Z (the door side) pointing (sin yaw, cos yaw) as in v2 towns.js; `box` the local [x0, x1, z0, z1] footprint, `door` the world point at the step; `backed` true when a cliff stands behind it; `pen` the handler's yard { x, z, w, d } or null.
  * - plaza: the glade nearest the cluster's middle, { node, x, z, r }; safe: { x, z, r } covering every footprint; signposts: { node, x, y, z, boards: [{ to, bearing }] } at forks in the cluster and at the room's exits; missing: trades that found no seat.
@@ -125,7 +125,7 @@ export function fitTown({ G, anchor, town, seed }) {
   const at = (x, z) => (G.ok(x, z) ? G.px(x, z) : -1)
   const look = (lx, lz, p) => toWorld(p.x, p.z, p.yaw, lx, lz)
 
-  // The cluster grows from the roomiest floor near the room's middle: most seatable pixels (reachable, off the corridors) within `roomy` m, less a pull toward the middle.
+  // The cluster grows from the roomiest floor near the anchor: most seatable pixels (reachable, off the corridors) within `roomy` m, less a pull toward the anchor.
   const roomy = T.roomy
   let bestA = null
   for (let dz = -T.drift; dz <= T.drift; dz += 5) for (let dx = -T.drift; dx <= T.drift; dx += 5) {
@@ -136,10 +136,10 @@ export function fitTown({ G, anchor, town, seed }) {
     const score = c - T.pull * Math.hypot(dx, dz)
     if (bestA === null || score > bestA.score) bestA = { score, x, z }
   }
-  if (bestA === null) throw new Error(`towns: room ${G.id} has no reachable floor near its middle`)
+  if (bestA === null) throw new Error(`towns: room ${G.id} has no reachable floor near its town anchor`)
   anchor = [bestA.x, bestA.z]
 
-  // Free floor round the middle sets the count.
+  // Free floor round the anchor sets the count.
   let free = 0
   for (let k = 0; k < n * n; k++) if (reach[k] && !cor[k] && Math.hypot(G.ox + (k % n) - anchor[0], G.oz + ((k / n) | 0) - anchor[1]) < T.reach[0]) free++
   const want = Math.max(T.count[0], Math.min(T.count[1], Math.round(free / T.perArea)))

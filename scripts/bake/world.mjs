@@ -1,6 +1,6 @@
 // The world bake (design/pocket/systems/v5-client.md §A Bake): stages plan, terra, site, dress, pack, each cached by the hash of its inputs, assembled into a package at public/world/<key>/.
 //
-//   node scripts/bake/world.mjs [--seed 1] [--rooms 90] [--relief r] [--only fixture|id,id,..] [--out dir] [--jobs 3] [--rss 4096]
+//   node scripts/bake/world.mjs [--seed 1] [--rooms 42] [--relief r] [--only fixture|id,id,..] [--out dir] [--jobs 3] [--rss 4096]
 //
 // A full bake also moves public/world/latest.json to the new key and deletes the older keyed folders there.
 // --only fixture bakes the opening room, the first town's room and one neighbour (default out tmp/world-fixture). Terra and pack run in child processes, each polled for resident memory and killed past --rss MB.
@@ -25,7 +25,7 @@ import { dressFlora, CANOPY } from './dress.mjs'
 const ps = promisify(execFile)
 export const LODS = [0, 0.25, 1, 4] // metres of simplification error per LOD; LOD0 is the welded source
 export const BORDER_ERR = [0, 0, 0, 0.1] // metres a tile border may be thinned by per LOD (the crack against a finer neighbour); 0 keeps every plane vertex
-const o = parseArgs(process.argv.slice(2), { seed: 1, rooms: 90, relief: ROOM5.relief, only: '', out: '', jobs: 3, rss: 4096 })
+const o = parseArgs(process.argv.slice(2), { seed: 1, rooms: 42, relief: ROOM5.relief, only: '', out: '', jobs: 3, rss: 4096 })
 ROOM5.relief = o.relief
 const T0 = Date.now()
 const log = (...a) => console.error(`[${((Date.now() - T0) / 1000).toFixed(1)}s]`, ...a)

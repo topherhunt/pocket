@@ -166,6 +166,8 @@ for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   if (!lp.every((p, q) => Math.abs(p - want[q]) <= 15)) console.log(`  warn room ${id}'s cliffs lean back, stand sheer and overhang as ${lab.biome} weighs them: ${lp.join('/')}% against ${want.join('/')}% (a target, not a gate)`)
   const shut = lab.nodes.filter((d) => d.kind === 'exit' && !(Math.abs(top[d.door.at[1] * f.n + d.door.at[0]] - d.door.y) < 1.5))
   check(!shut.length, `room ${id}'s doorways stand open at the cell line${shut.length ? ': not to ' + shut.map((d) => d.to).join(', ') : ''}`)
+  const plugged = doorsUnreached(f, id)
+  check(!plugged.length, `room ${id}'s floor walks from its first exit to within 2 m of every door point${plugged.length ? ': not to ' + plugged.join(', ') : ''}`)
   if (id === 74) check(f.kind.some((k) => k === KIND.WATER), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water`)
   const sea = underSea(f, id, verify(f, grid))
   check(!sea.walked && !sea.route, `room ${id} stays above the sea: ${sea.text}`)
@@ -227,6 +229,21 @@ for (const id of [44, 33]) {
     for (let y = a.F[k] - 6; y <= a.F[k] + 12; y += 1.5) { worst = Math.max(worst, Math.abs(C(a.at(i, y, j)) - C(b.at(x, y, z)))); probed++ }
   }
   check(probed > 2000 && worst < 1e-3, `rooms ${id} and ${to} agree along their seam: worst ${worst.toExponential(1)} over ${probed} probes`)
+}
+
+// The rooms an exit leads to whose door point the room's own floor, flooded from its first exit (8-neighbour, MOVE.step, no cut corners), comes no nearer than 2 m to: a door plugged on this side.
+function doorsUnreached(f, id) {
+  const { n, kind, F } = f, floor = (k) => kind[k] === KIND.FLOOR && f.terra.label[k] === id, seen = new Uint8Array(f.N), x0 = f.lab.nodes[0].at, st = [x0[1] * n + x0[0]]
+  seen[st[0]] = 1
+  while (st.length) {
+    const k = st.pop(), i = k % n, j = (k / n) | 0
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const q = (j + dj) * n + i + di
+      if (i + di < 0 || j + dj < 0 || i + di >= n || j + dj >= n || seen[q] || !floor(q) || Math.abs(F[q] - F[k]) > MOVE.step || (di && dj && (!floor(k + di) || !floor(k + dj * n)))) continue
+      seen[q] = 1; st.push(q)
+    }
+  }
+  return f.lab.nodes.filter((d) => d.kind === 'exit' && ![...Array(25).keys()].some((t) => { const k = (d.door.at[1] + ((t / 5) | 0) - 2) * n + d.door.at[0] + (t % 5) - 2; return seen[k] && Math.hypot((t % 5) - 2, ((t / 5) | 0) - 2) <= 2 })).map((d) => d.to)
 }
 
 // A room's cliffs, by metre of foot on its floor: each a rise of 1.8 m or more climbed straight from the foot while each metre rises more than a step (a deck overhead is no cliff). Ledge and heights count cliffs topped by floor; lean, only cliffs of MOVE.death or more (the rugged face of a shorter drop reads as leaning back whatever its profile), classes every cliff, rock and ridge as overhanging (somewhere above a quarter of its height it juts out past that height's face by a tenth of its height, at least 0.75 m), else leaning back (its face 30% further back per metre between a quarter and three quarters up), else sheer.

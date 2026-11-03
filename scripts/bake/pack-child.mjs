@@ -13,6 +13,7 @@ const plan = JSON.parse(readFileSync(o.plan, 'utf8'))
 mkdirSync(o.out, { recursive: true })
 const SEA = 0
 const WATER_TINT = [60, 122, 140]
+const SPLIT_TOL = 0.02 // m a neighbour's plane vertex may sit off a border edge and still split it: the 1 cm y quantization
 const corruptRooms = new Set(plan.corruptRooms)
 
 const tileRooms = new Map(plan.tiles.map((t) => [`${t.i},${t.j}`, t.rooms]))
@@ -97,7 +98,9 @@ function weld(i, j, rooms) {
           mids = verts.filter((v) => v.along === la && v.y > ylo && v.y < yhi)
           if (ya > yb) mids.reverse()
         } else {
-          mids = verts.filter((v) => v.along > lo && v.along < hi)
+          // Only the neighbour's vertices on this edge: another surface on the plane (a fold, a cliff's foot) would zigzag the chain and flip the split triangles.
+          const ya = pos[a * 3 + 1], yb = pos[b * 3 + 1], ds = (lb - la) * step, len = Math.hypot(ds, yb - ya)
+          mids = verts.filter((v) => v.along > lo && v.along < hi && Math.abs(((v.along - la) * step) * (yb - ya) - (v.y / 100 - ya) * ds) / len <= SPLIT_TOL)
           if (la > lb) mids.reverse()
         }
         if (!mids.length) continue

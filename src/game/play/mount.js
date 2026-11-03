@@ -29,12 +29,15 @@ import { BED_REACH_M } from '../../v2/vitals.js'
 import { createBodies, mountGuardianBodies } from '../world/bodies.js'
 import { buildTownMesh, firstTownOf } from '../world/buildings.js'
 import { mountLandmarks } from '../world/landmarks.js'
+import { SELECT } from '../world/select.js'
 import { WILD as SPAWN } from '../../pocket/wild-world.js'
 import { WILD } from '../../v5/wild.js'
 
 // WildWorld asks for every cell whose nearest point is within its radius, and wild-source computes every room whose box touches such a cell, so a room must be in once its box is within radius + a cell diagonal.
 const PREFETCH_M = SPAWN.radius + WILD.cell * Math.SQRT2 + 1
 const SAVE_EVERY_S = 30
+/** Guardian bodies and portals draw within the resident terrain's radius; past it only far.mesh stands, and each would be a draw call of a few pixels. */
+const DRAW_M = SELECT.radius
 const LOAD_BATCH = 16
 const PANEL = { w: 0.9, h: 0.72, px: 640, ahead: 1.1, rowPx: 44 }
 const LEAVE = '__leave'
@@ -49,10 +52,10 @@ export async function mountPlay(ctx) {
   const game = new PocketGame({ world: { ...source.world, seed: source.world.seed }, ground, rule, clock: new WorldClock({ anchorMs: 0 }), save, bodies, cover, corrupt })
   const vault = installVault(game, { key: game.vaultKey })
   const guardBodies = createBodies(THREE)
-  const guardView = mountGuardianBodies({ scene, bodies: guardBodies, roster: game.guardians.roster, beaten: (id) => game.guardians.beaten(id) })
+  const guardView = mountGuardianBodies({ scene, bodies: guardBodies, roster: game.guardians.roster, beaten: (id) => game.guardians.beaten(id), drawM: DRAW_M })
   const town = buildTownMesh(THREE, firstTownOf(game.world))
   scene.add(town)
-  const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portals: vault.portalsOpen } })
+  const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portals: vault.portalsOpen }, drawM: DRAW_M })
   const asked = new Set()
   let warmed = false, saveIn = SAVE_EVERY_S, wasSelect = false, talk = null
 
@@ -280,8 +283,8 @@ export async function mountPlay(ctx) {
     game.update(dt)
     const due = game.guardians.due()
     if (due !== null) game.challenge(due)
-    guardView.sync()
-    landmarks.update(dt)
+    guardView.sync(at.x, at.z)
+    landmarks.update(dt, at.x, at.z)
     saveIn -= dt
     if (saveIn <= 0 && !game.fight.on) { saveIn = SAVE_EVERY_S; game.save() }
 

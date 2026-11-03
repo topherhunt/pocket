@@ -2,12 +2,13 @@
 import { TILE } from '../../world/format.js'
 
 export const LOD_COUNT = 4
-export const CHUNK_TILES = 4 // a drawn chunk is CHUNK_TILES x CHUNK_TILES tiles: the unit of frustum culling and of rebuilds
+export const CHUNK_TILES = 2 // a drawn chunk is CHUNK_TILES x CHUNK_TILES tiles: the unit of frustum culling and of rebuilds; 4 culls too coarsely to hold the in-view ceiling
 export const SELECT = {
-  radius: 320, // m from the head to a tile's near edge; beyond it far.mesh alone shows
+  keep: 256, // m from the head to a tile's near edge; every tile this near is resident, at least at the coarsest LOD
+  radius: 320, // beyond keep, tiles out to here join at the coarsest LOD while the budget allows; past them far.mesh alone shows
   lodBelow: [48, 128, 256], // a tile nearer than lodBelow[k] draws at LOD k, else the last LOD
   hysteresis: 16, // m a tile must pass its threshold by before it changes LOD
-  budget: 80_000, // triangles over all resident tiles; culling by chunk keeps what is in view under the 120k terrain ceiling with far.mesh
+  budget: 90_000, // triangles over all resident tiles, which the kept ring at its coarsest may exceed; with far.mesh and chunk culling it holds the 120k terrain ceiling in view
 }
 
 /** The manifest's tiles keyed 'i,j'. */
@@ -29,7 +30,8 @@ function nearEdge(t, x, z) {
 }
 
 /**
- * The resident tiles for a head at (x, z): Map 'i,j' -> lod. `prev` is the last selection (or null); a tile moves to another LOD only once it is `hysteresis` past that LOD's threshold. Tiles are taken nearest first; each takes the finest LOD the budget still allows after reserving the coarsest LOD for the tiles behind it, and a tile the budget cannot hold even at the coarsest LOD is left to far.mesh.
+ * The resident tiles for a head at (x, z): Map 'i,j' -> lod. `prev` is the last selection (or null); a tile moves to another LOD only once it is `hysteresis` past that LOD's threshold.
+ * Every tile within `keep` is reserved at the coarsest LOD; then, nearest first, each takes the finest LOD its distance allows that the budget still holds after that reserve. Tiles between `keep` and `radius` fill what budget is left, nearest first, at the coarsest LOD.
  */
 export function selectTiles(index, x, z, prev = null, o = SELECT) {
   const near = []
@@ -39,16 +41,19 @@ export function selectTiles(index, x, z, prev = null, o = SELECT) {
   }
   near.sort((a, b) => a.d - b.d || a.t.i - b.t.i || a.t.j - b.t.j)
   const coarse = LOD_COUNT - 1
-  let held = 0
-  let kept = 0
-  while (kept < near.length && held + near[kept].t.tris[coarse] <= o.budget) held += near[kept++].t.tris[coarse]
+  let reserve = 0
+  for (const { t, d } of near) if (d <= o.keep) reserve += t.tris[coarse]
   const out = new Map()
   let used = 0
-  let reserve = held
-  for (let k = 0; k < kept; k++) {
-    const { t, d } = near[k]
-    reserve -= t.tris[coarse]
+  for (const { t, d } of near) {
     const key = `${t.i},${t.j}`
+    if (d > o.keep) {
+      if (used + t.tris[coarse] > o.budget) break
+      used += t.tris[coarse]
+      out.set(key, coarse)
+      continue
+    }
+    reserve -= t.tris[coarse]
     let lod = prev !== null && prev.has(key) ? prev.get(key) : coarse
     while (lod > 0 && d < o.lodBelow[lod - 1] - o.hysteresis) lod--
     while (lod < coarse && d > o.lodBelow[lod] + o.hysteresis) lod++

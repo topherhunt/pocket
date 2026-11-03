@@ -61,20 +61,13 @@ for (const t of manifest.tiles) {
   if (f && (f.i !== t.i || f.j !== t.j)) throw new Error(`flora ${name} names tile ${f.i},${f.j}`)
 }
 check(true, `${manifest.tiles.length} tiles decode through format.js and mesh.js; triangles per LOD ${meshTris.join(' / ')}`)
-// Whether the border points `pl` (Map key -> [x, z, y]) pass within `tol` m of the border point (x, z, y): the distance, in the plane's (along, height) coordinates, to the segment between the nearest points either side along the same plane (`onX`: the plane is x = const).
-const within = (pl, onX, x, z, y, tol) => {
-  const al = onX ? 1 : 0, a0 = onX ? z : x
-  const pts = [...pl.values()].filter((p) => p[onX ? 0 : 1] === (onX ? x : z))
-  const lo = pts.filter((p) => p[al] <= a0), hi = pts.filter((p) => p[al] >= a0)
-  if (!lo.length || !hi.length) return false
-  const aLo = Math.max(...lo.map((p) => p[al])), aHi = Math.min(...hi.map((p) => p[al]))
-  for (const p of lo.filter((q) => q[al] === aLo)) for (const q of hi.filter((r) => r[al] === aHi)) {
-    const ux = q[al] - p[al], uy = q[2] - p[2], len2 = ux * ux + uy * uy
-    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((a0 - p[al]) * ux + (y - p[2]) * uy) / len2))
-    if (Math.hypot(p[al] + ux * t - a0, p[2] + uy * t - y) <= tol + 1e-3) return true
-  }
-  return false
-}
+// Whether the border edges `pl.segs` hold on the plane through the point [x, z, y] pass within `tol` m of it, measured in the plane's (along, height) coordinates. A plane can carry several surfaces (a cliff's top and its foot), so only real edges count, never an interpolation between neighbouring points.
+const planeKeys = ([x, z]) => [`x${x}`, `z${z}`]
+const within = (pl, [x, z, y], tol) => planeKeys([x, z]).some((key) => (pl.segs.get(key) ?? []).some(([a1, y1, a2, y2]) => {
+  const a0 = key[0] === 'x' ? z : x, ux = a2 - a1, uy = y2 - y1, len2 = ux * ux + uy * uy
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((a0 - a1) * ux + (y - y1) * uy) / len2))
+  return Math.hypot(a1 + ux * t - a0, y1 + uy * t - y) <= tol + 1e-3
+}))
 const T_JUNCTION = 0.02 // m a border vertex may sit off the neighbouring edge that skips it: a collapse leaves collinear vertices only on one side
 const bad = { range: [], shrink: [], border: [], wind: [] }
 const key3 = (m, v) => `${Math.round((m.x0 + m.pos[v * 3] * m.hstep) * 512)},${m.ybase + m.pos[v * 3 + 1]},${Math.round((m.z0 + m.pos[v * 3 + 2] * m.hstep) * 512)}`
@@ -98,7 +91,18 @@ const plane = (m, i, j) => {
       if (uses.get(key) === 1) uses.set(`e${key}`, [a, b])
     }
   }
-  for (const [key, n] of uses) if (typeof key === 'number' && n === 1) for (const v of uses.get(`e${key}`)) out.set(key3(m, v), [X(v), Z(v), (m.ybase + m.pos[v * 3 + 1]) / 100])
+  const Y = (v) => (m.ybase + m.pos[v * 3 + 1]) / 100
+  out.segs = new Map()
+  for (const [key, n] of uses) if (typeof key === 'number' && n === 1) {
+    const [a, b] = uses.get(`e${key}`)
+    for (let w = 0; w < 4; w++) {
+      if (!onPl(a, w) || !onPl(b, w)) continue
+      const k = w < 2 ? `x${X(a)}` : `z${Z(a)}`
+      if (!out.segs.has(k)) out.segs.set(k, [])
+      out.segs.get(k).push(w < 2 ? [Z(a), Y(a), Z(b), Y(b)] : [X(a), Y(a), X(b), Y(b)])
+    }
+    for (const v of [a, b]) out.set(key3(m, v), [X(v), Z(v), Y(v)])
+  }
   return out
 }
 const planes = new Map()
@@ -120,15 +124,13 @@ for (const [k, lod] of dq) {
   for (let l = 1; l < levels; l++) {
     const pl = planes.get(`${k},${l}`), tol = manifest.borderErr[l]
     if ([...pl.keys()].some((q) => !p0.has(q) && !p0.all.has(q))) { bad.border.push(`${k} L${l} adds a border vertex`); continue }
-    const onX = (x) => x === i * TILE || x === (i + 1) * TILE
-    // A lone vertex both tiles of a border drop is a feature the simplification removed whole; the seam check proves the two sides agree.
-    const droppedByBoth = (q, x, z, l) => { const nb = planes.get(`${x === i * TILE ? i - 1 : x === (i + 1) * TILE ? i + 1 : i},${z === j * TILE ? j - 1 : z === (j + 1) * TILE ? j + 1 : j},${l}`); return nb !== undefined && !nb.has(q) && !nb.all.has(q) }
-    if ([...p0].some(([q, [x, z, y]]) => !pl.has(q) && !pl.all.has(q) && !within(pl, onX(x), x, z, y, Math.max(tol, T_JUNCTION, manifest.lods[l])) && !droppedByBoth(q, x, z, l))) bad.border.push(`${k} L${l} strays over ${Math.max(tol, T_JUNCTION, manifest.lods[l])} m`)
+    const stray = [...p0].filter(([q, p]) => !pl.has(q) && !pl.all.has(q) && !within(pl, p, Math.max(tol, T_JUNCTION)))
+    if (stray.length) bad.border.push(`${k} L${l}: ${stray.length} dropped border points over ${Math.max(tol, T_JUNCTION)} m off the thinned border`)
   }
 }
 check(bad.range.length === 0, 'every vertex of every LOD lies inside its tile', bad.range.slice(0, 3).join())
 check(bad.shrink.length === 0, 'triangle counts never grow from one LOD to the next', bad.shrink.slice(0, 3).join())
-check(bad.border.length === 0, `each LOD's border is LOD0's border (borderErr ${manifest.borderErr.join('/')}): thinned LODs only drop vertices, and the points they drop lie within the LOD's simplification error of the thinned border`, bad.border.slice(0, 3).join())
+check(bad.border.length === 0, `each LOD's border is LOD0's border (borderErr ${manifest.borderErr.join('/')}): thinned LODs only drop vertices, and the points they drop lie within borderErr (or 2 cm) of the thinned border's edges`, bad.border.slice(0, 3).join())
 check(upward / faces > 0.98, 'LOD0 triangles wind counter-clockwise about their vertex normals (front faces out) for 98%+ of faces', `${(100 * upward / faces).toFixed(2)}%`)
 check(meshTris[levels - 1] <= 0.2 * meshTris[0], `the coarsest LOD holds at most 20% of LOD0's triangles`, `${(100 * meshTris[levels - 1] / meshTris[0]).toFixed(1)}%`)
 const regionAtColumn = (X, Z) => { const t = walk.get(`${Math.floor(X / TILE)},${Math.floor(Z / TILE)}`); return t ? t.region[(Z - Math.floor(Z / TILE) * TILE) * TILE + (X - Math.floor(X / TILE) * TILE)] : NONE }
@@ -145,13 +147,13 @@ for (const [k] of dq) {
       if (!A.length || !B.length) continue
       const along = ([, [x, z]]) => (di ? z : x), lo = Math.max(Math.min(...A.map(along)), Math.min(...B.map(along))), hi = Math.min(Math.max(...A.map(along)), Math.max(...B.map(along)))
       const inB = new Set(B.map(([q]) => q)), inA = new Set(A.map(([q]) => q))
-      const mapA = new Map(A), mapB = new Map(B), onX = di === 1
+      const plA = planes.get(`${k},${l}`), plB = planes.get(`${nk},${l}`)
       // A vertex the neighbour holds on the plane without it ending a border edge (a wall lying in the plane lands in one tile only) leaves no crack.
-      const allA = planes.get(`${k},${l}`).all, allB = planes.get(`${nk},${l}`).all
+      const allA = plA.all, allB = plB.all
       // A vertex ending a wall that lies in the plane is closed by that wall: the neighbour's lower surface meets the wall's foot.
-      const wallA = planes.get(`${k},${l}`).wall, wallB = planes.get(`${nk},${l}`).wall
-      const off = (q, other) => !within(other, onX, q[1][0], q[1][1], q[1][2], Math.max(manifest.borderErr[l], T_JUNCTION, manifest.lods[l]))
-      const miss = [...A.filter((a) => along(a) >= lo && along(a) <= hi && !inB.has(a[0]) && !allB.has(a[0]) && !wallA.has(a[0]) && off(a, mapB)), ...B.filter((b) => along(b) >= lo && along(b) <= hi && !inA.has(b[0]) && !allA.has(b[0]) && !wallB.has(b[0]) && off(b, mapA))]
+      const wallA = plA.wall, wallB = plB.wall
+      const off = (q, other) => !within(other, q[1], Math.max(manifest.borderErr[l], T_JUNCTION))
+      const miss = [...A.filter((a) => along(a) >= lo && along(a) <= hi && !inB.has(a[0]) && !allB.has(a[0]) && !wallA.has(a[0]) && off(a, plB)), ...B.filter((b) => along(b) >= lo && along(b) <= hi && !inA.has(b[0]) && !allA.has(b[0]) && !wallB.has(b[0]) && off(b, plA))]
       seamPairs++
       // A mismatch where the two sides of the plane belong to different rooms is a room seam (two separate fields), not a tile fault.
       const roomSeam = ([, [x, z]]) => { const r1 = regionAtColumn(di ? x - 1 : Math.round(x), di ? Math.round(z) : z - 1), r2 = regionAtColumn(di ? x : Math.round(x), di ? Math.round(z) : z); return r1 !== NONE && r2 !== NONE && r1 !== r2 }
@@ -161,7 +163,7 @@ for (const [k] of dq) {
     }
   }
 }
-check(seamMiss === 0, `tile seams: neighbouring tiles carry the same border vertices at every LOD, or lie within the LOD's simplification error of the other's border (${seamPairs} borders, ${seamVerts} plane vertices, ${seamMiss} unmatched, ${roomSeams} more differ where two rooms meet)`, seamBad.slice(0, 3).join('; '))
+check(seamMiss === 0, `tile seams: neighbouring tiles carry the same border vertices at every LOD, or lie within borderErr (or 2 cm) of the other's border edges (${seamPairs} borders, ${seamVerts} plane vertices, ${seamMiss} unmatched, ${roomSeams} more differ where two rooms meet)`, seamBad.slice(0, 3).join('; '))
 {
   let worst = 0, worstAt = ''
   for (const [k] of dq) {

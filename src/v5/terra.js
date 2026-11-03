@@ -238,6 +238,12 @@ function terraOnce(graph, macro, id, variant, banned) {
     for (const q of doors) if (q.a === Math.min(a, b) && q.b === Math.max(a, b)) d = Math.min(d, Math.hypot(i - q.at[0], j - q.at[1]))
     return d
   }
+  // A door's opening through a ridge, ravine or river is a slot TERRA.door wide each way along the border and running straight across it, judged by a pixel's offset along the border from the door (its distance q across set aside): a disc round the door point would leave the wall's 2 m clearance pinching the way in from either room.
+  const along = (a, b, i, j, q) => {
+    let d = Infinity
+    for (const p of doors) if (p.a === Math.min(a, b) && p.b === Math.max(a, b)) d = Math.min(d, Math.sqrt(Math.max(0, (i - p.at[0]) ** 2 + (j - p.at[1]) ** 2 - q * q)))
+    return d
+  }
 
   // Step borders: between two rooms whose centres stand 4 m or more apart, a pair picks a step by both biomes' `border` weights; the ground then bends up on the higher side and down on the lower, each by half the step over 60 m, so the line, the rooms' own shared line so neither keeps a sliver at the other's height, is one cliff of 4.2-10 m that helps the rooms climb; its profile comes from both biomes' `cliffs` weights per 45 m cell, leaning back laying the higher side back to a jagged 1.2-1.75 grade (overhangs stand sheer). It fades to nothing at the door and near any third room or the sea, so it is decided from island coordinates alone.
   const heightOf = (l) => base(graph.rooms[l].centroid[0] * s, graph.rooms[l].centroid[1] * s), stepPair = new Map()
@@ -345,7 +351,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     for (const M of ids) {
       if (M < 0 || M === L || dist.get(M)[k] >= 14) continue
       // The border between L and M: a signed distance across their shared line, wobbled, and its kind, both from island coordinates alone.
-      const sb = (L < M ? 1 : -1) * (dist.get(M)[k] - 0.5) - 1.5 * wobble.simplex2(gx / 20, gz / 20), as = Math.abs(sb), dd = dDoor(L, M, i, j)
+      const sb = (L < M ? 1 : -1) * (dist.get(M)[k] - 0.5) - 1.5 * wobble.simplex2(gx / 20, gz / 20), as = Math.abs(sb), dd = dDoor(L, M, i, j), da = along(L, M, i, j, dist.get(M)[k])
       const wa = wobble.simplex2(gx / 30 + 5.3, gz / 30 - 2.1), wb = 0.5 + 0.5 * wobble.simplex2(gx / 9 - 7.7, gz / 9 + 3.9)
       const cxk = Math.floor((gx + 20 * cells.simplex2(gx / 60, gz / 60)) / 45), czk = Math.floor((gz + 20 * cells.simplex2(gx / 60 + 40, gz / 60 - 40)) / 45)
       const wsum = {}, csum = {}
@@ -355,9 +361,9 @@ function terraOnce(graph, macro, id, variant, banned) {
       }
       const kind = isStep(L, M) ? 'step' : weighted(BORDER_KINDS, wsum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb0))
       used.add(kind)
-      if (kind === 'ridge') { const hw = 3.5 + wa; if (as < hw + 4) obs(k, Math.min(hw - as, dd - TERRA.door), g + 7 + 7 * wb, g, Math.min(1.2, hw / 2), grade(weighted(PROFILES, csum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb1)), gx, gz)) }
-      else if (kind === 'ravine') { const e = Math.max(as - (4 + wa), TERRA.door - dd); face(k, e, g - 20, g, 2); if (e < 0.5) cut[k] = 1 }
-      else if (kind === 'river') { const e = Math.max(as - (5 + wa), TERRA.door - dd); face(k, e, g - 6.5, g, 2); if (e < 0.5) cut[k] = 2 }
+      if (kind === 'ridge') { const hw = 3.5 + wa; if (as < hw + 4) obs(k, Math.min(hw - as, da - TERRA.door), g + 7 + 7 * wb, g, Math.min(1.2, hw / 2), grade(weighted(PROFILES, csum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb1)), gx, gz)) }
+      else if (kind === 'ravine') { const e = Math.max(as - (4 + wa), TERRA.door - da); face(k, e, g - 20, g, 2); if (e < 0.5) cut[k] = 1 }
+      else if (kind === 'river') { const e = Math.max(as - (5 + wa), TERRA.door - da); face(k, e, g - 6.5, g, 2); if (e < 0.5) cut[k] = 2 }
       else if (kind === 'thicket' && as < 2.6 && dd > TERRA.door) pre[k] = KIND.THICKET
     }
   }

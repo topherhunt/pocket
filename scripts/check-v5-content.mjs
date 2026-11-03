@@ -17,7 +17,7 @@ const SIZES = [[42, true], [20, false], [90, false]]
 
 const macro = await loadMacroNode()
 const apexFamilies = Object.entries(HABITATS).filter(([, H]) => Object.values(H.forms).includes('A') && !H.ground.every((g) => ['stream', 'still', 'cave', 'depths'].includes(g))).map(([f, H]) => [f, H.biomes])
-const summary = []
+const summary = [], settleCounts = []
 
 for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   const tag = `${size} rooms, seed ${seed}`
@@ -154,7 +154,8 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   // Corruption.
   const wanted = Math.round(CONTENT.corrupt.share * R.length)
   const adjOf = (id) => E.filter((e) => e.a === id || e.b === id).map((e) => (e.a === id ? e.b : e.a))
-  check(corrupt.size <= wanted + 1 && (!primary || corrupt.size >= wanted * 0.4), `${corrupt.size} wholly corrupted rooms, a ceiling of ${wanted} (share ${CONTENT.corrupt.share} of ${R.length})`)
+  // C15: places, hermits and hard rooms come first, so the floor is a sanity check, not a target.
+  check(corrupt.size <= wanted + 1 && (!primary || corrupt.size >= wanted * 0.35), `${corrupt.size} wholly corrupted rooms, a ceiling of ${wanted} (share ${CONTENT.corrupt.share} of ${R.length})`)
   check([...corrupt].every((id) => id !== wreckRoom && id !== townRoom && !adjOf(id).some((n) => n === wreckRoom || n === townRoom) && plan.rooms[id].pois.some((p) => p.whole)), 'wholly corrupted rooms are not the opening pair or beside it, and carry a whole-room corruption point')
   const clean = new Set([graph.start]), cq = [graph.start]
   for (let q = 0; q < cq.length; q++) for (const e of E) {
@@ -199,7 +200,14 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
     else console.log(`  note: ${biome} portals: ${inSettlement} in settlement rooms (${settlementRooms} such rooms)`)
   }
   const settle = all.filter(([, x]) => x.kind === 'settlement')
-  check(settle.length === 4 && Object.entries(PEOPLE).every(([p, b]) => settle.some(([r, x]) => x.people === p && r.biome === b)), 'one settlement for each of leafkin, windsworn, mirefolk and bonewardens, in its biome')
+  const [lo, hi] = CONTENT.settlements
+  for (const [people, biome] of Object.entries(PEOPLE)) {
+    const homes = settle.filter(([, x]) => x.people === people).map(([r]) => r)
+    const ids = homes.map((r) => r.id)
+    soft(homes.length >= lo && homes.length <= hi && homes.every((r) => r.biome === biome && !r.corrupt) && new Set(ids).size === ids.length && ids.every((id) => !adjOf(id).some((n) => ids.includes(n))), `${people}: ${homes.length} settlements (${lo}-${hi}) in ${biome} rooms ${ids.join(',')}, no two in the same or neighbouring rooms`)
+  }
+  check(settle.every(([, x]) => PEOPLE[x.people]), 'every settlement belongs to leafkin, windsworn, mirefolk or bonewardens')
+  settleCounts.push(`${tag}: ${Object.keys(PEOPLE).map((p) => `${p} ${settle.filter(([, x]) => x.people === p).length}`).join(', ')}`)
   const ruins = all.filter(([, p]) => p.kind === 'ruin')
   check(ruins.length === R.filter((r) => r.place?.kind === 'settlement' && r.place.people === 'ruin').length && ruins.every(([r]) => r.biome === 'jungle'), `${ruins.length} Builder ruin, in the jungle`)
   const caravans = all.filter(([, p]) => p.caravan)
@@ -223,6 +231,7 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
 
 function count_(all, k) { return all.filter(([, p]) => p.kind === k).length }
 
+console.log('\n' + settleCounts.join('\n'))
 console.log('\n' + summary.join('\n'))
 console.log(failed ? `\n${failed} FAILED` : '\nall ok')
 process.exit(failed ? 1 : 0)

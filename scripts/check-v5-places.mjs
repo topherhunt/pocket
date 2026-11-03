@@ -1,8 +1,8 @@
 // The v5 quest places (design/pocket/systems/room-content.md "Quest places"): src/v5/places.js sites each place of the content plan on its room's walk graph and ground, in records the v2 quest engine reads. Grounds are sculpted live (terraRoom, 1-7 s a room), so the gate never reads a stale bake.
 //
-//   node scripts/check-v5-places.mjs [--seeds 1,2,3]
+//   node scripts/check-v5-places.mjs [--seeds 1,2,3] [--rooms 42]
 //
-// Seed 1 sites every place room of the 90-room island; the other seeds site the opening pair only.
+// Seed 1 sites every place room of the island; the other seeds site the opening pair only.
 
 import { planGraph } from '../src/v4/graph.js'
 import { ROOM5 } from '../src/v5/room-lab.js'
@@ -30,11 +30,14 @@ const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'
 
 const arg = process.argv.indexOf('--seeds')
 const SEEDS = arg > 0 ? process.argv[arg + 1].split(',').map(Number) : [1, 2]
+const argR = process.argv.indexOf('--rooms')
+const ROOMS = argR > 0 ? Number(process.argv[argR + 1]) : 42
 const macro = await loadMacroNode()
+const outer = [] // towns whose cluster sits in the outer half of its room, over every seed
 
 for (const seed of SEEDS) {
-  console.log(`seed ${seed}, 90 rooms`)
-  const graph = planGraph(macro, { seed, rooms: 90, minExits: ROOM5.minExits, shares: ROOM5.shares })
+  console.log(`seed ${seed}, ${ROOMS} rooms`)
+  const graph = planGraph(macro, { seed, rooms: ROOMS, minExits: ROOM5.minExits, shares: ROOM5.shares })
   const full = planContent(graph, { seed })
   const { wreckRoom, townRoom } = full.opening
   const content = seed === 1 ? full : { ...full, rooms: full.rooms.map((r) => (r.id === wreckRoom || r.id === townRoom ? r : { ...r, places: [], pois: [] })), guardians: [] }
@@ -151,8 +154,8 @@ for (const seed of SEEDS) {
     for (let k = 0; k < n * n; k++) if (g.own[k] === 1) { sx += k % n; sz += (k / n) | 0; m++ }
     const mid = Math.hypot(t.disc.x - g.origin[0] - sx / m, t.disc.z - g.origin[1] - sz / m)
     const rEq = Math.sqrt(m / Math.PI)
-    check(mid <= 0.5 * rEq, `${tag}: the cluster sits in the middle of the room`, `${mid.toFixed(0)} m from the owned area's centre, room radius ${rEq.toFixed(0)} m`)
-    console.log(`  note: ${tag}: ${B.filter((b) => b.backed).length} of ${B.length} against a cliff, ${t.signposts.length} signposts, plaza glade ${t.plaza.node}, pens ${B.filter((b) => b.pen).length}`)
+    if (mid > 0.5 * rEq) outer.push(`seed ${seed} ${t.id}`)
+    console.log(`  note: ${tag}: ${t.tucked ? 'tucked' : 'central'} anchor, cluster ${mid.toFixed(0)} m from the owned centre (room radius ${rEq.toFixed(0)} m), ${B.filter((b) => b.backed).length} of ${B.length} against a cliff, ${t.signposts.length} signposts, plaza glade ${t.plaza.node}, pens ${B.filter((b) => b.pen).length}`)
     check(t.signposts.every((s) => g.own[px(g, [s.x, s.z])] === 1 && !B.some((b) => inside(b, [s.x, s.z], 0.5)) && pathDist(g, s.x, s.z) > -TOWNS.trim), `${tag}: signposts stand on floor beside the paths, not in a building`)
   }
   if (counts.length) console.log(`  buildings per town: min ${Math.min(...counts)}, median ${[...counts].sort((a, b) => a - b)[counts.length >> 1]}, max ${Math.max(...counts)} over ${counts.length} towns`)
@@ -210,5 +213,7 @@ for (const seed of SEEDS) {
   check(facts.settlements.length === laid.length + settlements.length && facts.caves.length === P.mouths.length, 'validateFacts accepts the towns, settlements and caves')
 }
 
+// Some towns are tucked toward their room's border (00-requirements.md "Towns are tucked into the room's graph").
+check(outer.length > 0, 'over the seeds run, at least one town sits in the outer half of its room', outer.join(', '))
 console.log(failed ? `\n${failed} FAIL` : '\nall ok')
 process.exit(failed ? 1 : 0)

@@ -1,4 +1,4 @@
-// The terrain view: merged .mesh chunks (one vertex-coloured mesh per 4x4 tiles, built by the decode worker), far.mesh beneath them, the sea. stream.js decides what is resident; this holds the meshes. A flat ground is a plain disc.
+// The terrain view: merged .mesh chunks (one vertex-coloured mesh per CHUNK_TILES x CHUNK_TILES tiles, built by the decode worker), far.mesh beneath them, the sea. stream.js decides what is resident; this holds the meshes. A flat ground is a plain disc.
 import THREE from '../../three-instance.js'
 
 const FLAT_RADIUS = 400

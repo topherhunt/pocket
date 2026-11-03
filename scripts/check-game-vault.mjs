@@ -1,4 +1,4 @@
-// The Vault and the portals (design/pocket/systems/v5-client.md §C): over the baked package the Vault stands in a snow room with no settlement far up the room graph; its door opens only at the door with the key and then grants the parasail and the portals; the portals are 3 a biome in distinct rooms, inert before and open after; the landmark meshes build and swap state.
+// The Vault and the portals (design/pocket/systems/v5-client.md §C): over the baked package the Vault stands in a snow room with no settlement far up the room graph; its door opens only at the door with the key and then grants the parasail and the portals; the portals are 3 a biome in distinct rooms, inert before and open after; the landmark meshes are two-draw Old Ones stone with glowing runes, and swap state.
 //
 //   node scripts/check-game-vault.mjs
 
@@ -95,20 +95,37 @@ const mute = (f) => { const w = console.warn; console.warn = () => {}; try { ret
   const game = newGame(YES)
   const v = installVault(game, { key: YES })
   const scene = new THREE.Scene()
-  let alloys = 0
   const hum = { started: [], stopped: [], start(id) { this.started.push(id) }, stop(id) { this.stopped.push(id) } }
-  const lm = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portals: v.portalsOpen }, alloy: () => { alloys++; return new THREE.MeshBasicMaterial({ color: 0x111111 }) }, hum })
+  const lm = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portals: v.portalsOpen }, hum })
   check(lm.portals.size === portals.length && hum.started.length === portals.length, 'one doorway and one hum per portal', `${lm.portals.size} doorways, ${hum.started.length} hums`)
-  check(alloys === portals.length + 4, 'every alloy surface comes from the swappable alloy()', `${alloys} materials`)
+  const meshes = (o) => { const out = []; o.traverse((m) => { if (m.isMesh) out.push(m) }); return out }
+  const stoneMeshes = meshes(lm.group).filter((m) => m.name !== 'pane')
+  check(meshes(lm.vault).length === 2 && [...lm.portals.values()].every((g) => meshes(g).length === 2), 'the door and each portal are two draws apiece')
+  const lit = (t) => { let n = 0; for (let i = 0; i < t.image.data.length; i += 4) if (t.image.data[i] > 128) n++; return n / (t.image.data.length / 4) }
+  const runeFrac = lit(lm.stone.door.emissiveMap)
+  check(stoneMeshes.every((m) => m.material === lm.stone.door || m.material === lm.stone.portal) && [lm.stone.door, lm.stone.portal].every((s) => s.isMeshStandardMaterial && s.metalness === 0 && s.roughness >= 0.8 && s.color.getHSL({}).l < 0.45 && s.color.getHSL({}).s < 0.15 && s.vertexColors && s.map !== null), 'every Old Ones surface is dark-gray rough stone, not metal', `${stoneMeshes.length} stone meshes`)
+  check([lm.stone.door, lm.stone.portal].every((s) => s.emissiveMap !== null && s.emissive.getHex() !== 0 && s.emissiveIntensity > 0) && runeFrac > 0.005 && runeFrac < 0.1, 'the stone glows only where its runes and cracks are', `${(runeFrac * 100).toFixed(1)}% of texels lit`)
+  check(stoneMeshes.every((m) => m.geometry.getAttribute('uv') !== undefined && m.geometry.getAttribute('color') !== undefined), 'the stone geometry carries rune UVs and per-facet shade')
+  const lmB = mountLandmarks({ THREE, scene: new THREE.Scene(), world, open: { vault: () => false, portals: () => false } })
+  check(lmB.stone.door.emissiveMap.image.data.every((b, i) => b === lm.stone.door.emissiveMap.image.data[i]) && meshes(lmB.vault)[0].geometry.getAttribute('position').array.every((p, i) => p === meshes(lm.vault)[0].geometry.getAttribute('position').array[i]), 'the stone is deterministic: two mounts build the same runes and facets')
+  lmB.update(0, vault.x, vault.z); const humLow = lmB.stone.portal.emissiveIntensity
+  lmB.update(2, vault.x, vault.z); const humHigh = lmB.stone.portal.emissiveIntensity
+  check(humHigh > humLow + 0.3, 'an inert portal\'s runes pulse with its hum', `${humLow.toFixed(2)} -> ${humHigh.toFixed(2)}`)
+  lmB.dispose()
   check(lm.vault.position.x === vault.x && lm.vault.position.z === vault.z, 'the door stands on the Vault site')
   const paneOf = (id) => lm.portals.get(id).getObjectByName('pane')
-  lm.update(0.1)
+  lm.update(0.1, vault.x, vault.z)
   const inert = paneOf(portals[0].id).material
   const slab0 = lm.vault.userData.slab.position.y
   at(game, vault); v.tryOpen()
-  lm.update(0.1)
+  lm.update(0.1, vault.x, vault.z)
   check(paneOf(portals[0].id).material !== inert && lm.vault.userData.slab.position.y < slab0, 'after the Vault the panes read as open and the slab sinks')
+  const far = [...lm.portals.values()].filter((g) => Math.hypot(g.position.x - vault.x, g.position.z - vault.z) > 300)
   lm.dispose()
+  const lm2 = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portals: v.portalsOpen }, drawM: 300 })
+  lm2.update(0.1, vault.x, vault.z)
+  check(far.length > 0 && [...lm2.portals.values()].every((g) => g.visible === Math.hypot(g.position.x - vault.x, g.position.z - vault.z) <= 300), 'a portal farther than drawM from her is hidden, a nearer one drawn', `${far.length} far`)
+  lm2.dispose()
   check(scene.children.length === 0 && hum.stopped.length === portals.length, 'dispose removes the landmarks and stops the hums')
 }
 

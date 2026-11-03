@@ -227,6 +227,10 @@ export function simplify(mesh, locked, error, planeBits) {
     let common = 0
     for (const u of na) if (nb.has(u)) common++
     if (common !== shared.length) continue
+    // Where the input is already non-manifold the link condition is not enough: no edge of the merged fan may end up under three faces, which buries a border edge in a fold.
+    const fan = new Map()
+    for (const f of new Set([...fa, ...fb])) if (!shared.includes(f)) for (let c = 0; c < 3; c++) { const u = face[f * 3 + c]; if (u !== a && u !== b) fan.set(u, (fan.get(u) ?? 0) + 1) }
+    if ([...fan.values()].some((n) => n > 2)) continue
     const pick = best(a, b)
     // Reject a collapse that flips or crushes a surviving face.
     let ok = true

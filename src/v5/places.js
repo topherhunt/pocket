@@ -18,6 +18,7 @@ export const PLACES = {
   doorStep: 3, // a guardian stands this far from its exit node toward the door
   glade: { large: 0.85 }, // a settlement or ruin takes a glade at least this share of the room's largest
   trees: { count: [4, 8], reach: [4.8, 12], apart: 3, path: 1.5, door: 0.6 }, // trees round the hut: how many, metres from its middle, from each other and from a path, and the half angle (rad) of the doorway left open
+  tuck: { share: 0.5, out: 0.6, look: 24, room: 14, open: 0.35, apart: 40, tries: 3 }, // towns tucked toward the border: the share drawn, the least distance from the owned centre (in room radii), the metres a wall ray looks, the radius and least walkable share of floor round the anchor, the metres between anchors tried, and how many
 }
 const TAU = 2 * Math.PI
 // The foliage generators' ids (v2 flora.js CLASSES) a biome's hut trees draw from, the commonest first.
@@ -165,6 +166,29 @@ function siteHutTrees(G, hut, seed) {
   return out
 }
 
+/** Anchors for a town tucked toward the room's border, best first: reachable floor at least PLACES.tuck.out room radii from the owned centre, ranked by how many of 16 rays meet a wall or the room's edge within `look` m (a corner shuts more) plus its open floor, each `apart` m from the last. */
+function tuckAnchors(G) {
+  const U = PLACES.tuck, { n } = G
+  let owned = 0
+  for (let k = 0; k < n * n; k++) if (G.own[k] === 1) owned++
+  const rEq = Math.sqrt(owned / Math.PI), cands = []
+  for (let j = 4; j < n - 4; j += 4) for (let i = 4; i < n - 4; i += 4) {
+    const x = G.ox + i, z = G.oz + j
+    if (!G.reach[j * n + i] || Math.hypot(x - G.centre[0], z - G.centre[1]) < U.out * rEq) continue
+    const room = G.reachIn(i, j, U.room) / (Math.PI * U.room * U.room)
+    if (room < U.open) continue
+    let shut = 0
+    for (let a = 0; a < 16; a++) {
+      const c = Math.cos((a / 16) * TAU), s = Math.sin((a / 16) * TAU)
+      for (let t = 2; t <= U.look; t++) if (!G.ok(x + c * t, z + s * t) || !G.walk[G.px(x + c * t, z + s * t)]) { shut++; break }
+    }
+    cands.push({ x, z, score: shut / 16 + room })
+  }
+  const out = []
+  for (const c of cands.sort((a, b) => b.score - a.score)) if (out.length < U.tries && out.every(([x, z]) => Math.hypot(x - c.x, z - c.z) >= U.apart)) out.push([c.x, c.z])
+  return out
+}
+
 // The glade nodes of G (not exits), by rule.
 const glades = (G, taken) => G.nodes.filter((d) => d.kind !== 'exit' && !taken.has(d))
 const dCentre = (G, d) => Math.hypot(d.x - G.centre[0], d.z - G.centre[1])
@@ -213,7 +237,7 @@ function siteMouth(G, d, id) {
  * Returns `{ spawn, wreck, survivor, hut, towns, settlements, hermitages, labyrinths, mouths, vault, portals, zones, guardians, safe }`, each record carrying its `room` and in the shape of the world plan's:
  * - `spawn` { id: 'opening', x, y, z, nx, nz } (nx, nz pointing inland); `survivor` { x, y, z, yaw, seat, log } at spawn + SURVIVOR_PACES inland; `hut` as hut.js siteHut returns it.
  * - `wreck` is the opening hull's record, as siteWrecks' { id, state, setting, x, z, nx, nz } without spacing or rock (content plans no other wreck); `ruins` { id, x, y, z, biome }.
- * - `towns` { id, x, y, z, biome, first, glade } as planTowns' sites (no layout or name); `settlements` as siteSettlements' records; `hermitages` as siteHermitages' with `foot`; `vault` as siteVaultRecord's.
+ * - `towns` { id, x, y, z, biome, first, glade, tucked } as planTowns' sites (no layout or name), tucked when fitted toward the room's border; `settlements` as siteSettlements' records; `hermitages` as siteHermitages' with `foot`; `vault` as siteVaultRecord's.
  * - `labyrinths` { id, x, y, z, reach } and `mouths` { id, x, y, z, nx, nz } (nx, nz pointing out of the hill).
  * - `portals` { id, biome, x, y, z, room, glade, r } on the most central glade; `zones` { id, room, x, y, z, r, glades, seed: { node, x, y, z }, guard } one per corruption poi that is not a whole room: the seed glade (where its guardian stands), up to `glades` of them, and the disc round them.
  * - `guardians` each content guardian with { x, y, z, yaw, door } at the exit node of its edge toward the door, in `guardian.room`.
@@ -255,12 +279,18 @@ export function sitePlaces({ graph, content, ground, seed }) {
     for (const p of room.places) if (![...ORDER, 'wreck', 'survivor', 'hut'].includes(p.kind)) throw new Error(`places: room ${room.id} holds an unknown place ${p.kind}`)
     for (const kind of ORDER) for (const p of room.places.filter((q) => q.kind === kind)) {
       if (kind === 'town') {
-        const fit = fitTown({ G, anchor: G.centre, town: { biome: room.biome }, seed })
+        // A seeded share of towns is tucked toward the border; one whose required trades do not all fit there takes the middle.
+        let fit = null, tucked = false
+        if (mulberry32(hash32(seed, room.id, 0x70c6))() < PLACES.tuck.share) for (const a of tuckAnchors(G)) {
+          const f = fitTown({ G, anchor: a, town: { biome: room.biome }, seed })
+          if (!f.missing.length) { fit = f; tucked = true; break }
+        }
+        if (fit === null) fit = fitTown({ G, anchor: G.centre, town: { biome: room.biome }, seed })
         const mid = G.byId.get(fit.plaza.node), disc = fit.safe
         taken.add(mid)
         for (const d of glades(G, taken)) if (Math.hypot(d.x - disc.x, d.z - disc.z) < disc.r) { taken.add(d); inTown.add(d) }
         const { safe: _, ...rest } = fit
-        const t = { id: `town${townIx++}`, x: mid.x, y: mid.y, z: mid.z, biome: room.biome, first: p.first === true, caravan: p.caravan === true, glade: mid.id, room: room.id, disc, ...rest }
+        const t = { id: `town${townIx++}`, x: mid.x, y: mid.y, z: mid.z, biome: room.biome, first: p.first === true, caravan: p.caravan === true, glade: mid.id, room: room.id, disc, tucked, ...rest }
         towns.push(t)
         safe(G, t.id, 'town', disc.x, disc.z, disc.r)
       } else if (kind === 'settlement') {
