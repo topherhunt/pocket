@@ -1,4 +1,4 @@
-// The v5 per-room wild creatures (src/v5/wild.js): deterministic, every non-safe room populated, nothing in a safe disc or off the floor, families of the room's biome, levels and tiers rising with the room's level, the starting ring's lone hatchlings, and guardians as single fixed creatures. Runs on the baked island under public/world-v5/ (a flat synthetic floor without it) and on src/v5/content.js's plan (a fixture of the same shape without it).
+// The v5 per-room wild creatures (src/v5/wild.js): deterministic, every non-safe room populated, nothing in a safe disc or off the floor, families of the room's biome, levels and tiers rising with the room's level, the starting ring's lone hatchlings, guardians as single fixed creatures, formidable creatures in hard rooms, and one fixed apex lair per apex family. Runs on src/v5/content.js's plan for the 90-room graph over the baked island under public/world-v5/ (a flat synthetic floor without it); the bake is a 90-room one, so this gate stays at 90 rooms.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { decodeRoom } from '../src/v5/lab-bake.js'
@@ -6,6 +6,7 @@ import { ROOM5 } from '../src/v5/room-lab.js'
 import { planGraph } from '../src/v4/graph.js'
 import { HABITATS, TIER_ORDER } from '../src/pocket/habitat.js'
 import { START_RING } from '../src/pocket/danger.js'
+import { planContent } from '../src/v5/content.js'
 import { roomWild, bakeFloor, WILD } from '../src/v5/wild.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
 
@@ -13,7 +14,7 @@ let failed = 0
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++ }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
-const BAKE = new URL('../public/world-v5/', import.meta.url), CONTENT = new URL('../src/v5/content.js', import.meta.url)
+const BAKE = new URL('../public/world-v5/', import.meta.url)
 const SEED = 1
 
 const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits, shares: ROOM5.shares })
@@ -44,30 +45,8 @@ for (const room of graph.rooms) {
   }
 }
 
-// The content plan: the real one if it has landed, else the same shape from the graph.
-let content, fixture = false
-if (existsSync(CONTENT)) content = (await import(CONTENT.href)).planContent(graph, { seed: 1 })
-else {
-  fixture = true
-  console.log('  note: src/v5/content.js is missing, running on a fixture plan')
-  const wreck = graph.start, town = graph.rooms[wreck].exits[0].to ?? graph.rooms[wreck].exits[0]
-  content = {
-    opening: { wreckRoom: wreck, townRoom: typeof town === 'number' ? town : town.to, edge: 0 },
-    rooms: graph.rooms.map((r) => ({ id: r.id, biome: r.biome, tier: r.tier, sphere: r.sphere, level: { lo: Math.max(1, r.level - 1), hi: r.level + 1 }, safe: false, coast: false, shore: false, places: [] })),
-    guardians: [], locks: [],
-  }
-}
-if (!content.guardians.length) {
-  console.log('  note: the plan has no guardians, checking four fixture guardians (level 30, common and seasoned)')
-  for (const r of graph.rooms) {
-    if (content.guardians.length >= 4 || content.guardians.some((g) => g.biome === r.biome)) continue
-    const e = floors.get(r.id).doors[0]
-    if (e) content.guardians.push({ id: content.guardians.length, edge: content.guardians.length, room: r.id, beyond: e.to, level: 30, tier: content.guardians.length % 2 ? 'seasoned' : 'common', biome: r.biome })
-  }
-}
+const content = planContent(graph, { seed: SEED })
 const { wreckRoom, townRoom } = content.opening
-const townR = content.rooms.find((r) => r.id === townRoom)
-if (fixture) townR.safe = true
 console.log(`  ${content.rooms.length} rooms, wreck ${wreckRoom}, town ${townRoom}, ${content.guardians.length} guardians`)
 
 // A safe disc round the room's floor point nearest its middle (a town stand-in) in every room.
@@ -115,10 +94,10 @@ check(misfit === 0, 'every group is a family with habitat fit over 0 for its roo
 
 // Levels and tiers against the room's level.
 const stat = (r) => {
-  const ms = all.get(r.id).groups.flatMap((g) => g.members)
+  const ms = all.get(r.id).groups.filter((g) => !g.lair).flatMap((g) => g.members)
   return { r, groups: all.get(r.id).groups.length, med: median(ms.map((m) => m.level)), tiers: mean(ms.map((m) => TIER_ORDER.indexOf(m.tier))), upper: ms.filter((m) => m.tier !== 'H').length / ms.length, inBand: ms.filter((m) => m.level >= r.level.lo - 3 && m.level <= r.level.hi + 3).length / ms.length, ms }
 }
-const rows = wild.filter((r) => !(r.id === wreckRoom)).map(stat)
+const rows = wild.filter((r) => r.id !== wreckRoom && !r.hard).map(stat)
 const mid = (r) => (r.level.lo + r.level.hi) / 2
 const corr = (xs, ys) => { const mx = mean(xs), my = mean(ys); return xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / Math.sqrt(xs.reduce((a, x) => a + (x - mx) ** 2, 0) * ys.reduce((a, y) => a + (y - my) ** 2, 0)) }
 const rc = corr(rows.map((s) => mid(s.r)), rows.map((s) => s.med))
@@ -138,6 +117,24 @@ const gs = [0, 4].map((d) => content.guardians.map((g) => run(g.room, { day: d, 
 check(content.guardians.length > 0 && gs[0].every((x) => x.length === 1) && JSON.stringify(gs[0]) === JSON.stringify(gs[1]), `each of ${content.guardians.length} guardians is built once and is the same on another day and hour`)
 check(content.guardians.every((g, i) => { const x = gs[0][i][0]; return x.members.length === 1 && x.members[0].level === g.level && x.members[0].tier === { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }[g.tier] && x.fixed && HABITATS[x.family].biomes.includes(g.biome) }), 'each guardian is one creature at its stated level and tier, of a family of its biome')
 check(content.guardians.every((g, i) => { const x = gs[0][i][0], d = floors.get(g.room).doors.find((q) => q.to === g.beyond); return Math.abs(Math.hypot(x.x - d.at[0], x.z - d.at[1]) - WILD.guardStep) < 1e-6 }), `each guardian stands ${WILD.guardStep} m inside its door`)
+
+check(content.guardians.every((g, i) => gs[0][i][0].corrupt === g.corrupt && gs[0][i][0].visible === g.visible), 'each guardian carries its corrupted and visible flags')
+
+// Hard rooms and apex lairs, swept over eight days.
+const days = [0, 1, 2, 3, 4, 5, 6, 7]
+const sweep = (r) => days.flatMap((d) => run(r.id, { day: d, hour: 12 }).groups)
+const hardRooms = content.rooms.filter((r) => r.hard)
+const share = (rs, tiers) => { const ms = rs.flatMap((r) => sweep(r).filter((g) => !g.lair).flatMap((g) => g.members)); return ms.filter((m) => tiers.includes(m.tier)).length / ms.length }
+const biomes = [...new Set(content.rooms.map((r) => r.biome))]
+const calm = (b) => wild.filter((r) => r.biome === b && !r.hard && !r.corrupt && r.id !== wreckRoom)
+check(biomes.every((b) => share(hardRooms.filter((r) => r.biome === b), ['F']) > share(calm(b), ['F'])), `hard rooms roll more formidable members than the rest of their biome: ${biomes.map((b) => `${b} ${(share(hardRooms.filter((r) => r.biome === b), ['F']) * 100).toFixed(0)}% vs ${(share(calm(b), ['F']) * 100).toFixed(0)}%`).join(', ')}`)
+check(hardRooms.every((r) => sweep(r).some((g) => g.members.some((m) => m.tier === 'F' || m.tier === 'A'))), `each of ${hardRooms.length} hard rooms rolls a formidable or apex member within eight days`)
+const lairs = content.rooms.flatMap((r) => r.apex.map((family) => ({ r, family })))
+check(lairs.length === 6 && new Set(lairs.map((l) => l.family)).size === 6, `six apex families each have a lair room: ${lairs.map((l) => `${l.family}@${l.r.id}`).join(' ')}`)
+const lairGroups = lairs.map(({ r, family }) => ({ r, family, gs: days.map((d) => run(r.id, { day: d, hour: 12 }).groups.filter((g) => g.lair && g.family === family)) }))
+check(lairGroups.every((l) => l.r.hard && l.gs.every((g) => g.length === 1 && g[0].members.length === 1 && g[0].members[0].tier === 'A' && g[0].members[0].level >= 80)) && lairGroups.every((l) => JSON.stringify(l.gs[0]) === JSON.stringify(l.gs[7])), 'each apex family spawns one fixed tier-A creature of level 80+ in its hard room, every day')
+check(lairGroups.every(({ r, gs: [[g]] }) => { const m = g.members[0]; return floors.get(r.id).standable(m.x, m.z) === m.y && !discs.get(r.id).some((d) => Math.hypot(m.x - d.x, m.z - d.z) <= d.r) }), 'every lair stands on standable ground outside the safe discs')
+check(content.rooms.every((r) => r.hard || all.get(r.id).groups.every((g) => !g.lair)), 'no lair outside a hard room')
 
 // What a reader wants to see.
 console.log('\n  biome   rooms  lvl     groups/room  median lvl  inband  H/C/S/F/A %')

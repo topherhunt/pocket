@@ -194,7 +194,7 @@ for (const id of [graph.start, 74, 30]) { // A rocky shore's lip stands a droppa
   const bad = lip.filter((y) => (y > MOVE.step && y < MOVE.ledge) || (y > MOVE.safe && y < MOVE.death)).length
   check(bad <= 0.1 * lip.length && (TERRA.banks || lip.every((y) => y < MOVE.death)), `room ${id}'s rocky shore drops 1.8-3 m to the sea: ${bad} of ${lip.length} lip px in a forbidden band${TERRA.banks ? '' : ', none 4 m or more'}`)
 }
-{ // The opening: a wreck glade on the start room's sand, a straight floor walk from it down into the sea (a line, not verify's flood), and a level hut glade 10-20 m from the shore.
+{ // The opening: a wreck glade on the start room's sand, a straight floor walk from it down into the sea (a line, not verify's flood), and a level hut glade 10-30 m from the shore.
   const f = room(graph.start), t = f.terra, n = f.n, lab = f.lab, wreck = lab.nodes.find((d) => d.place === 'wreck'), hut = lab.nodes.find((d) => d.place === 'hut')
   const sg = (x, z) => t.signed[Math.round(z) * n + Math.round(x)]
   let [x, z] = wreck.at, walked = true, wet = false
@@ -207,7 +207,7 @@ for (const id of [graph.start, 74, 30]) { // A rocky shore's lip stands a droppa
   }
   check(wreck.y < 1.5 && walked && wet && lab.edges.some((e) => e.a === wreck.id || e.b === wreck.id), `room ${graph.start}'s wreck glade stands on its beach and walks down into the sea: y ${wreck.y.toFixed(2)}, ${walked && wet ? 'walked' : 'blocked'}`)
   const hs = sg(...hut.at), lv = disc(f, hut)
-  check(hs >= 10 && hs <= 20 && lv.level >= 0.9, `room ${graph.start}'s hut glade is level, 10-20 m from the shore: ${hs.toFixed(1)} m, ${(100 * lv.level).toFixed(0)}% within 0.75 m`)
+  check(hs >= 10 && hs <= 30 && lv.level >= 0.9, `room ${graph.start}'s hut glade is level, 10-30 m from the shore: ${hs.toFixed(1)} m, ${(100 * lv.level).toFixed(0)}% within 0.75 m`)
 }
 for (const id of [1, 8, 29]) { // Towns and settlements: the place glade's disc is floor, 90% of it within 0.75 m of its centre, at least 20 m (settlements 14 m) across in radius, reached by 2 paths.
   const f = room(id), d = f.lab.nodes.find((q) => q.place === graph.rooms[id].place.kind), lv = disc(f, d), deg = f.lab.edges.filter((e) => e.a === d.id || e.b === d.id).length

@@ -14,7 +14,7 @@ export const TERRA = {
   rise: 0.03, inland: [30, 350], // the plain's climb per metre from the coast; mountains ease in over this distance inland
   shore: 1.5, seaFloor: -7, // land stands at least this far above the sea
   shelf: 14, // a beach's sand runs this far out under the water before the sea floor drops away
-  banks: false, // high banks (style.js shore `high`, cliffs of 4.6 m to `tall` into the sea) stand only with this on: a 4 m+ drop kills (R9), so they await Topher's call (00-requirements.md C2)
+  banks: false, // high banks (style.js shore `high`, cliffs of 4.6 m to `tall` into the sea) stand only with this on. 00-requirements.md allows them (water depth cancels as much fall; the player is held back from deadly edges until swimming), but verify.js still reads the sea floor as rock, so it stays off until verify credits water depth
   door: 7, // half-width of a door's opening through its border
   clear: 13, // rock walls keep this far from every border and shore, outside the seam both rooms must agree on
   fade: [12, 30], // terraces grow in over this distance from every border and shore, so both rooms see the bare base ground at their seam
@@ -279,7 +279,7 @@ export function terraRoom(graph, macro, id) {
     coastW[k] = w; sandW[k] = (1 - w) * (1 - smoothstep(16, 30, d))
     G0[k] = label[k] < 0 ? w * top + (1 - w) * hb : w * (top + (G0[k] - top) * smoothstep(5, 30, d)) + (1 - w) * (hb + (G0[k] - hb) * smoothstep(8, 30, d))
   }
-  // Places (09-terrain-v5.md "One sheet", Places): a town or settlement (graph `place`) takes a disc at the room's deepest point, up to 28 m (20 m) across as its depth allows, its ground levelled to its mean and its terraces held at the centre's (flat); the start room a wreck node on its beach 8-11 m up from the waterline and a hut node 10-20 m in, 22-45 m along, levelled and unterraced, as far from other rooms as it can. Each becomes a glade node carrying `place`.
+  // Places (09-terrain-v5.md "One sheet", Places): a town or settlement (graph `place`) takes a disc at the room's deepest point, up to 28 m (20 m) across as its depth allows, its ground levelled to its mean and its terraces held at the centre's (flat); the start room a wreck node on its beach 8-11 m up from the waterline and a hut node 13-17 m in (00-requirements.md allows 10-30), 22-45 m along, levelled and unterraced, as far from other rooms as it can. Each becomes a glade node carrying `place`.
   const sites = [], flatW = new Float32Array(N), flatRim = new Float32Array(N)
   const landOff = (k) => { let d = Infinity; for (const l of ids) if (l >= 0 && l !== id) d = Math.min(d, dist.get(l)[k]); return d }
   const argmax = (score) => { let b = -1, bs = -Infinity; for (let k = 0; k < N; k++) { if (label[k] !== id) continue; const v = score(k); if (v > bs) { bs = v; b = k } } return b }
@@ -292,7 +292,7 @@ export function terraRoom(graph, macro, id) {
     const w = argmax((q) => (signed[q] >= 8 && signed[q] <= 11 ? Math.min(landOff(q), 80) : -Infinity))
     if (w < 0) throw new Error(`room ${id}: the start room has no beach for its wreck`)
     const wa = pAt(w), h = argmax((q) => { const g = Math.hypot((q % n) - wa[0], ((q / n) | 0) - wa[1]); return signed[q] >= 13 && signed[q] <= 17 && g >= 22 && g <= 45 && near[q] >= 12 ? Math.min(landOff(q), 60) - 0.2 * Math.abs(g - 28) : -Infinity })
-    if (h < 0) throw new Error(`room ${id}: the start room has no ground for its hut 10-20 m from the shore`)
+    if (h < 0) throw new Error(`room ${id}: the start room has no ground for its hut 13-17 m from the shore`)
     sites.push({ place: 'wreck', at: wa, r: 6, shore: true }, { place: 'hut', at: pAt(h), r: 5, shore: true, blend: 8, rim: 0 })
   }
   for (const p of sites) {

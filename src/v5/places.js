@@ -6,9 +6,9 @@ import { HUT, PLAN } from '../v2/layers/hut.js'
 import { SETTLEMENTS, HERMIT, VAULT } from '../v2/layers/settlements.js'
 import { OPENING } from '../v2/layers/world-plan.js'
 import { SURVIVOR_PACES } from '../v2/talk/pocket-host.js'
+import { fitTown, corridors } from './towns.js'
 
 export const PLACES = {
-  town: 90, // safe-disc radius of a town: layoutTowns on flat ground reaches 43-85 m from the centre
   cove: { shore: [1.2, 2.6], high: 4, open: 25 }, // the opening's tideline band (m from the first sea pixel), the most it stands above the sea, and the radius whose walkable share ranks beaches
   wreckAlong: 4, // the hull's metres along the shore from the spawn
   hut: { reach: [10, 58], level: [1, 1.6, 2.4], shore: [10, 30] }, // metres from the wreck, the ground spreads tried over LEVEL.r (hut.js), and the metres from the sea it stands in
@@ -16,12 +16,15 @@ export const PLACES = {
   log: 0.5, // survivor's seat above the ground
   hermitDoor: 6, // HERMITAGE.door
   doorStep: 3, // a guardian stands this far from its exit node toward the door
-  glade: { large: 0.85 }, // a town or settlement takes a glade at least this share of the room's largest
+  glade: { large: 0.85 }, // a settlement or ruin takes a glade at least this share of the room's largest
+  trees: { count: [4, 8], reach: [4.8, 12], apart: 3, path: 1.5, door: 0.6 }, // trees round the hut: how many, metres from its middle, from each other and from a path, and the half angle (rad) of the doorway left open
 }
 const TAU = 2 * Math.PI
+// The foliage generators' ids (v2 flora.js CLASSES) a biome's hut trees draw from, the commonest first.
+const TREES = { forest: ['oak-proc', 'pine'], jungle: ['strangler-proc', 'lanternfruit-4'], swamp: ['mangrove-3', 'drowned-1'], snow: ['pine', 'bristlecone-1'], canyon: ['joshua-proc', 'juniper-2'], desert: ['candelabra-1'] }
 
-/** The grids a room's siting reads: `land` (the room's own dry pixels), `walk` (land whose four neighbours are land within MOVE.step), `reach` (walk pixels connected to a graph node), `shore` (metres to the sea), `nodes` in island metres with their degree, the owned area's `centre`. `g` is { origin, n, top, own, nodes, edges }: decodeRoom's top and own with the lab's nodes (patch pixels) and edges. */
-function gridOf(g) {
+/** The grids a room's siting reads: `land` (the room's own dry pixels), `walk` (land whose four neighbours are land within MOVE.step), `reach` (walk pixels connected to a graph node), `shore` (metres to the sea), `nodes` in island metres with their degree, the owned area's `centre`. `g` is { origin, n, top, own, nodes, edges, paths, trees? }: decodeRoom's top and own with the lab's nodes (patch pixels), edges and the routed `paths`. */
+export function gridOf(g) {
   const { origin: [ox, oz], n, top, own } = g, N = n * n
   const land = new Uint8Array(N), walk = new Uint8Array(N), reach = new Uint8Array(N), sea = new Uint8Array(N)
   for (let k = 0; k < N; k++) {
@@ -58,7 +61,7 @@ function gridOf(g) {
     const a = Math.max(0, i - r), b = Math.max(0, j - r), c = Math.min(n, i + r + 1), d = Math.min(n, j + r + 1)
     return acc[d * (n + 1) + c] - acc[b * (n + 1) + c] - acc[d * (n + 1) + a] + acc[b * (n + 1) + a]
   }
-  const G = { id: g.id, n, ox, oz, top, own, land, walk, reach, shore, nodes, byId, adj, centre: [ox + sx / m, oz + sz / m], reachIn }
+  const G = { id: g.id, paths: g.paths, trees: g.trees, n, ox, oz, top, own, land, walk, reach, shore, nodes, byId, adj, centre: [ox + sx / m, oz + sz / m], reachIn }
   G.px = (x, z) => Math.round(z - oz) * n + Math.round(x - ox)
   G.ok = (x, z) => { const i = Math.round(x - ox), j = Math.round(z - oz); return i >= 0 && j >= 0 && i < n && j < n }
   G.y = (x, z) => top[G.px(x, z)]
@@ -134,6 +137,33 @@ function siteOpeningHut(G, cove, seed) {
   throw new Error(`places: no level reachable ground ${H.reach.join('-')} m from the wreck in room ${G.id} for the hut`)
 }
 
+/** The trees nestled round the hut as [{ x, z, y, kind, existing }]: the room's own cover (`G.trees`, [x, y, z, scale] in patch pixels) within PLACES.trees.reach of its middle, then planted ones, spread round it, on reachable floor off every path corridor, with its doorway left open. Throws when it cannot reach the least count. */
+function siteHutTrees(G, hut, seed) {
+  const T = PLACES.trees, rand = mulberry32(hash32(seed, G.id, 0x7ee5)), { cor, dCor } = corridors(G), kinds = TREES[G.biome]
+  if (kinds === undefined) throw new Error(`places: no hut trees for biome ${G.biome}`)
+  const kind = () => (kinds.length === 1 || rand() < 0.7 ? kinds[0] : kinds[1])
+  const want = T.count[0] + Math.floor(rand() * (T.count[1] - T.count[0] + 1)), out = []
+  const clear = (x, z) => {
+    const d = Math.hypot(x - hut.x, z - hut.z), k = G.ok(x, z) ? G.px(x, z) : -1
+    if (k < 0 || !G.reach[k] || cor[k] || dCor[k] < T.path || d < T.reach[0] || d > T.reach[1]) return false
+    if (d < 10 && Math.abs(Math.atan2(Math.sin(Math.atan2(z - hut.z, x - hut.x) - hut.yaw), Math.cos(Math.atan2(z - hut.z, x - hut.x) - hut.yaw))) < T.door) return false
+    return !out.some((o) => Math.hypot(o.x - x, o.z - z) < T.apart)
+  }
+  const T4 = G.trees ?? []
+  for (let q = 0; q < T4.length && out.length < T.count[1]; q += 4) {
+    const x = G.ox + T4[q], z = G.oz + T4[q + 2]
+    if (clear(x, z)) out.push({ x, z, y: T4[q + 1], kind: kind(), existing: true })
+  }
+  const spots = []
+  for (let t = 0; t < 1500; t++) {
+    const a = rand() * TAU, d = T.reach[0] + rand() * (T.reach[1] - T.reach[0])
+    spots.push({ x: hut.x + Math.cos(a) * d, z: hut.z + Math.sin(a) * d, rank: d + rand() * 4 })
+  }
+  for (const { x, z } of spots.sort((a, b) => a.rank - b.rank)) if (out.length < want && clear(x, z) && G.walk[G.px(x, z)]) out.push({ x, z, y: G.y(x, z), kind: kind(), existing: false })
+  if (out.length < T.count[0]) throw new Error(`places: only ${out.length} of ${T.count[0]} trees fit round the hut of room ${G.id}`)
+  return out
+}
+
 // The glade nodes of G (not exits), by rule.
 const glades = (G, taken) => G.nodes.filter((d) => d.kind !== 'exit' && !taken.has(d))
 const dCentre = (G, d) => Math.hypot(d.x - G.centre[0], d.z - G.centre[1])
@@ -188,7 +218,7 @@ function siteMouth(G, d, id) {
  * - `safe` { [roomId]: [{ id, kind, x, z, r }] } discs the wild spawner keeps clear.
  */
 export function sitePlaces({ graph, content, ground, seed }) {
-  const out = { spawn: null, wreck: null, survivor: null, hut: null, towns: [], settlements: [], ruins: [], hermitages: [], labyrinths: [], mouths: [], vault: null, guardians: [], safe: {} }
+  const out = { spawn: null, hutTrees: [], wreck: null, survivor: null, hut: null, towns: [], settlements: [], ruins: [], hermitages: [], labyrinths: [], mouths: [], vault: null, guardians: [], safe: {} }
   const grids = new Map()
   const grid = (id) => {
     if (!grids.has(id)) {
@@ -213,6 +243,7 @@ export function sitePlaces({ graph, content, ground, seed }) {
         safe(G, 'opening', 'opening', cove.spawn.x, cove.spawn.z, OPENING.clear)
         if (kinds.includes('hut')) {
           out.hut = siteOpeningHut(G, cove, seed)
+          out.hutTrees = siteHutTrees(G, out.hut, seed)
           safe(G, 'hut', 'hut', out.hut.x, out.hut.z, HUT.r + 20)
         }
       } else throw new Error(`places: the wreck belongs in the wreck room ${content.opening.wreckRoom}, not ${room.id}`)
@@ -221,10 +252,14 @@ export function sitePlaces({ graph, content, ground, seed }) {
     for (const p of room.places) if (![...ORDER, 'wreck', 'survivor', 'hut'].includes(p.kind)) throw new Error(`places: room ${room.id} holds an unknown place ${p.kind}`)
     for (const kind of ORDER) for (const p of room.places.filter((q) => q.kind === kind)) {
       if (kind === 'town') {
-        const d = takeGlade(G, taken, centralLarge(G), 'a town')
-        const t = { id: `town${townIx++}`, x: d.x, y: d.y, z: d.z, biome: room.biome, first: p.first === true, caravan: p.caravan === true, glade: d.id, flat: d.r, room: room.id }
+        const fit = fitTown({ G, anchor: G.centre, town: { biome: room.biome }, seed })
+        const mid = G.byId.get(fit.plaza.node), disc = fit.safe
+        taken.add(mid)
+        for (const d of glades(G, taken)) if (Math.hypot(d.x - disc.x, d.z - disc.z) < disc.r) taken.add(d)
+        const { safe: _, ...rest } = fit
+        const t = { id: `town${townIx++}`, x: mid.x, y: mid.y, z: mid.z, biome: room.biome, first: p.first === true, caravan: p.caravan === true, glade: mid.id, room: room.id, disc, ...rest }
         towns.push(t)
-        safe(G, t.id, 'town', t.x, t.z, PLACES.town)
+        safe(G, t.id, 'town', disc.x, disc.z, disc.r)
       } else if (kind === 'settlement') {
         const S = SETTLEMENTS[p.people]
         if (S === undefined) throw new Error(`places: room ${room.id} holds a settlement of unknown people ${p.people}`)
@@ -253,7 +288,7 @@ export function sitePlaces({ graph, content, ground, seed }) {
     }
   }
   out.towns = towns.sort((a, b) => b.first - a.first || a.room - b.room).map((t, i) => ({ ...t, id: `town${i}` }))
-  for (const s of out.safe[content.opening.townRoom] ?? []) if (s.kind === 'town') s.id = out.towns.find((t) => t.room === content.opening.townRoom && t.x === s.x).id
+  for (const s of out.safe[content.opening.townRoom] ?? []) if (s.kind === 'town') s.id = out.towns.find((t) => t.room === content.opening.townRoom && t.disc.x === s.x).id
   for (const g of content.guardians) {
     if (g.room === undefined || g.edge === undefined) throw new Error('places: a guardian needs the room it stands in and its edge')
     const G = grid(g.room), e = graph.edges[g.edge], to = e.a === g.room ? e.b : e.a

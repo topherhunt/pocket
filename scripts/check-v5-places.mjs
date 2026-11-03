@@ -10,6 +10,9 @@ import { terraRoom } from '../src/v5/terra.js'
 import { ownership, topSurface } from '../src/v5/island.js'
 import { planContent } from '../src/v5/content.js'
 import { sitePlaces, PLACES } from '../src/v5/places.js'
+import { TOWNS } from '../src/v5/towns.js'
+import { scatter } from '../src/v5/scatter.js'
+import { toWorld } from '../src/v2/layers/trades.js'
 import { MOVE } from '../src/v5/sculpt.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
 import { layoutTowns } from '../src/v2/layers/towns.js'
@@ -39,7 +42,9 @@ for (const seed of SEEDS) {
   const ground = (id) => {
     if (!cache.has(id)) {
       const { lab, field } = terraRoom(graph, macro, id)
-      cache.set(id, { id, biome: lab.biome, origin: lab.room.origin, n: field.n, top: topSurface(field, field.fillGrid()), own: ownership(lab), nodes: lab.nodes, edges: lab.edges })
+      const paths = field.links.map((L) => ({ a: L.e.a, b: L.e.b, kind: L.e.kind, w: L.e.w, pts: field.route(L).map(([x, , z]) => [x, z]) }))
+      const trees = id === wreckRoom ? scatter(field, field.fillGrid()).trees : undefined
+      cache.set(id, { id, biome: lab.biome, origin: lab.room.origin, n: field.n, top: topSurface(field, field.fillGrid()), own: ownership(lab), nodes: lab.nodes, edges: lab.edges, paths, trees })
     }
     return cache.get(id)
   }
@@ -88,15 +93,61 @@ for (const seed of SEEDS) {
   const spread = Math.max(...hs) - Math.min(...hs)
   check(spread <= PLACES.hut.level.at(-1) && P.hut.floor >= Math.max(...hs) && P.hut.floor - Math.max(...hs) < 0.2, 'the hut stands on near-level dry ground with its floor at the highest ground under it', `spread ${spread.toFixed(2)} m`)
 
-  // The town sits at the most central large glade of its room.
+  // The hut's trees: 3-8 round it on floor that is no path.
+  const pathDist = (g, x, z) => { let m = Infinity; for (const p of g.paths) for (let t = 1; t < p.pts.length; t++) { const [ax, az] = p.pts[t - 1], [bx, bz] = p.pts[t], px = x - g.origin[0], pz = z - g.origin[1], dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(px - ax - u * dx, pz - az - u * dz) - p.w / 2) } return m }
+  const HT = P.hutTrees
+  const flat = (g, x, z) => { const k = Math.round(z - g.origin[1]) * g.n + Math.round(x - g.origin[0]); return [k, k - 1, k + 1, k - g.n, k + g.n].every((q) => g.own[q] === 1 && g.top[q] > 0) }
+  check(HT.length >= 3 && HT.length <= 8, 'the hut has 3-8 trees round it', `${HT.length} (${HT.filter((t) => t.existing).length} of the room's own cover, kinds ${[...new Set(HT.map((t) => t.kind))].join(',')})`)
+  check(HT.every((t) => { const d = Math.hypot(t.x - P.hut.x, t.z - P.hut.z); return d >= 3 && d <= 12 }), 'every hut tree stands 3-12 m from the hut', HT.map((t) => Math.hypot(t.x - P.hut.x, t.z - P.hut.z).toFixed(1)).join(' '))
+  check(HT.every((t) => pathDist(hg, t.x, t.z) > 0 && flat(hg, t.x, t.z)), 'no hut tree stands on a path corridor, in the sea or on a ledge', HT.map((t) => pathDist(hg, t.x, t.z).toFixed(1)).join(' '))
+  check(HT.every((t, a) => HT.every((u, b) => a === b || Math.hypot(t.x - u.x, t.z - u.z) >= PLACES.trees.apart - 1e-6)), 'hut trees keep their distance from each other')
+  const sea0 = sea(P.hut, 30)
+  check(sea0 >= PLACES.hut.shore[0] - 1.5 && HT.length >= 3, 'the hut keeps its shore band with 3+ trees round it', `${sea0.toFixed(1)} m from the sea`)
+
+  // Towns are fitted into their room's graph (src/v5/towns.js): rebuilt here from the footprints and the raw paths, not from towns.js's own masks.
+  const foot = (b, m = 0, front = 0) => { const pts = [], [x0, x1, z0, z1] = b.box; for (let lz = z0 - m; lz <= z1 + front + 1e-6; lz += 0.5) for (let lx = x0 - m; lx <= x1 + m + 1e-6; lx += 0.5) pts.push(toWorld(b.x, b.z, b.yaw, lx, lz)); return pts }
+  const inside = (b, [x, z], pad = 0) => { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.yaw), s = Math.sin(b.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c; return lx >= b.box[0] - pad && lx <= b.box[1] + pad && lz >= b.box[2] - pad && lz <= b.box[3] + pad }
+  const px = (g, [x, z]) => Math.round(z - g.origin[1]) * g.n + Math.round(x - g.origin[0])
+  const counts = []
   for (const t of P.towns) {
-    const g = cache.get(t.room), nodes = g.nodes.filter((d) => d.kind !== 'exit' && d.kind !== 'lair'), big = Math.max(...nodes.map((d) => d.r))
+    const g = cache.get(t.room), B = t.buildings, tag = `${t.id}${t.first ? ' (the first)' : ''} room ${t.room}`
+    counts.push(B.length)
+    const trades = ['inn', 'potions', 'enchanter', 'handler']
+    check(t.missing.length === 0 && trades.every((tr) => B.some((b) => b.trade === tr)), `${tag}: the inn, alchemist, enchanter and creature handler all fit`, `${B.length} buildings: ${B.map((b) => b.trade ?? b.kind[0]).join(' ')}${t.missing.length ? `; MISSING ${t.missing.join()}` : ''}`)
+    check(B.length >= TOWNS.count[0] && B.length <= TOWNS.count[1], `${tag}: ${TOWNS.count.join('-')} buildings`, `${B.length}`)
+    const bad = (what, f) => { const hit = B.map((b, i) => (f(b, i) ? i : -1)).filter((i) => i >= 0); check(hit.length === 0, `${tag}: no building ${what}`, hit.map((i) => `${B[i].trade ?? B[i].kind}#${i}`).join()); }
+    bad('stands on a path corridor', (b) => foot(b).some(([x, z]) => pathDist(g, x, z) <= 0))
+    bad('overlaps another building', (b, i) => B.some((o, j) => j !== i && foot(b).some((p) => inside(o, p))))
+    bad('blocks an exit or its doorway', (b) => foot(b).some(([x, z]) => g.nodes.some((d) => d.kind === 'exit' && (Math.hypot(x - g.origin[0] - d.at[0], z - g.origin[1] - d.at[1]) < d.r || Math.hypot(x - g.origin[0] - d.door.at[0], z - g.origin[1] - d.door.at[1]) < 3))))
+    bad('stands in the sea or off the walkable floor', (b) => foot(b).some((p) => { const k = px(g, p), n = g.n; return ![k, k - 1, k + 1, k - n, k + n].every((q) => g.own[q] === 1 && g.top[q] > 0 && Number.isFinite(g.top[q])) }))
+    bad('overhangs a drop (ground 1.6 m round it falls more than a step)', (b) => foot(b, 1.6, 1.6).some((p) => !inside(b, p, 0) && ((q) => g.own[q] === 2 || g.top[q] < b.y - 1.8)(px(g, p))))
+    bad('stands on ground varying more than the level rule', (b) => { const h = foot(b).map((p) => g.top[px(g, p)]); return Math.max(...h) - Math.min(...h) > TOWNS.spread + 0.01 || Math.abs(Math.max(...h) - b.y) > 0.01 })
+    bad('has its door blocked (3 m in front of it is not clear walkable floor)', (b, i) => { const dx = Math.sin(b.yaw), dz = Math.cos(b.yaw); for (let d = 0.5; d <= 3; d += 0.5) { const p = [b.door.x + dx * d, b.door.z + dz * d]; if (g.own[px(g, p)] !== 1 || B.some((o, j) => j !== i && inside(o, p))) return true } return false })
+    bad('faces away from every path (no path within 12 m straight out of the door)', (b) => { const dx = Math.sin(b.yaw), dz = Math.cos(b.yaw); for (let d = 0; d <= 12; d += 0.5) if (pathDist(g, b.door.x + dx * d, b.door.z + dz * d) <= 0) return false; return true })
+    bad('has no floor under its pen or its pen overlaps a path', (b) => b.trade === 'handler' && b.pen !== null && [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0]].some(([a, c]) => g.own[px(g, [b.pen.x + a, b.pen.z + c])] !== 1 || pathDist(g, b.pen.x + a, b.pen.z + c) <= 0))
+    // Everything stays connected: walkable floor less the footprints still joins every node and every door.
+    const n = g.n, walkable = (k) => g.own[k] === 1 && g.top[k] > 0 && [k - 1, k + 1, k - n, k + n].every((q) => g.own[q] === 1 && Math.abs(g.top[q] - g.top[k]) <= MOVE.step)
+    const blocked = new Uint8Array(n * n)
+    for (const b of B) for (const p of foot(b, 0.5)) blocked[px(g, p)] = 1
+    const seen = new Uint8Array(n * n), start = g.nodes.find((d) => d.kind === 'exit'), st = [Math.round(g.origin[1] + start.at[1] - g.origin[1]) * n + Math.round(start.at[0])]
+    seen[st[0]] = 1
+    while (st.length) { const k = st.pop(); for (const q of [k - 1, k + 1, k - n, k + n]) if (!seen[q] && !blocked[q] && walkable(q)) { seen[q] = 1; st.push(q) } }
+    const cut = g.nodes.filter((d) => ![0, 1, -1, n, -n].some((o) => seen[Math.round(d.at[1]) * n + Math.round(d.at[0]) + o])).map((d) => d.id)
+    check(cut.length === 0, `${tag}: with the buildings standing, the floor still joins every node`, cut.join())
+    const lost = B.filter((b) => !seen[px(g, [b.door.x + Math.sin(b.yaw) * 1.5, b.door.z + Math.cos(b.yaw) * 1.5])]).length
+    check(lost === 0, `${tag}: every door can be reached on foot from the room's exits`, `${lost} cut off`)
+    const r = Math.max(...B.flatMap((b) => foot(b).map(([x, z]) => Math.hypot(x - t.disc.x, z - t.disc.z))))
+    const ss = P.safe[t.room].find((s) => s.id === t.id)
+    check(ss !== undefined && ss.r >= r && ss.r < 120, `${tag}: the safe disc covers the cluster`, `cluster reaches ${r.toFixed(0)} m, disc ${ss?.r.toFixed(0)} m`)
     let sx = 0, sz = 0, m = 0
-    for (let k = 0; k < g.n * g.n; k++) if (g.own[k] === 1) { sx += k % g.n; sz += (k / g.n) | 0; m++ }
-    const centre = [g.origin[0] + sx / m, g.origin[1] + sz / m]
-    const best = nodes.filter((d) => d.r >= PLACES.glade.large * big).map((d) => ({ d, c: Math.hypot(g.origin[0] + d.at[0] - centre[0], g.origin[1] + d.at[1] - centre[1]) })).sort((a, b) => a.c - b.c)[0].d
-    check(t.glade === best.id && Math.abs(t.x - (g.origin[0] + best.at[0])) < 1e-6, `${t.id}${t.first ? ' (the first)' : ''} sits at the most central large glade of room ${t.room}`, `glade r ${best.r.toFixed(1)} m, town footprint ${PLACES.town} m`)
+    for (let k = 0; k < n * n; k++) if (g.own[k] === 1) { sx += k % n; sz += (k / n) | 0; m++ }
+    const mid = Math.hypot(t.disc.x - g.origin[0] - sx / m, t.disc.z - g.origin[1] - sz / m)
+    const rEq = Math.sqrt(m / Math.PI)
+    check(mid <= 0.4 * rEq, `${tag}: the cluster sits in the middle of the room`, `${mid.toFixed(0)} m from the owned area's centre, room radius ${rEq.toFixed(0)} m`)
+    console.log(`  note: ${tag}: ${B.filter((b) => b.backed).length} of ${B.length} against a cliff, ${t.signposts.length} signposts, plaza glade ${t.plaza.node}, pens ${B.filter((b) => b.pen).length}`)
+    check(t.signposts.every((s) => g.own[px(g, [s.x, s.z])] === 1 && !B.some((b) => inside(b, [s.x, s.z], 0.5)) && pathDist(g, s.x, s.z) > -TOWNS.trim), `${tag}: signposts stand on floor beside the paths, not in a building`)
   }
+  if (counts.length) console.log(`  buildings per town: min ${Math.min(...counts)}, median ${[...counts].sort((a, b) => a - b)[counts.length >> 1]}, max ${Math.max(...counts)} over ${counts.length} towns`)
   check(P.towns[0].first === true && P.towns[0].room === townRoom && P.towns.filter((t) => t.first).length === 1, 'town0 is the first town, in the town room')
 
   // Places in one room keep a blank glade between them.
@@ -118,15 +169,13 @@ for (const seed of SEEDS) {
   // Safe discs.
   const safes = Object.entries(P.safe).flatMap(([room, list]) => list.map((s) => ({ ...s, room: +room })))
   check(safes.length > 0 && safes.every((s) => s.r > 0 && Number.isFinite(s.x) && Number.isFinite(s.z)) && safes.some((s) => s.kind === 'town') && safes.some((s) => s.kind === 'opening'), `${safes.length} safe discs with a positive radius, including the opening and the town`)
-  const short = P.towns.filter((t) => t.flat * 2 < PLACES.town)
-  console.log(`  note: ${short.length} of ${P.towns.length} town glades are narrower than the ${PLACES.town} m footprint (largest ${Math.max(...P.towns.map((t) => t.flat)).toFixed(1)} m radius); the terrain glade must grow`)
 
   // The quest engine takes the records: layout the towns where they stand, then the host and its facts.
   const g0 = cache.get(wreckRoom)
   const surfaceOf = (x, z) => { for (const g of cache.values()) { const i = Math.round(x - g.origin[0]), j = Math.round(z - g.origin[1]); if (i >= 0 && j >= 0 && i < g.n && j < g.n && g.own[j * g.n + i] === 1) return g.top[j * g.n + i] } return 5 }
   const layers = { paths: { riverLevelAt: () => null, nearest: () => null }, snow: { base: 1e9 }, lakes: { lakes: new Map() } }
   // PocketHost wants a cast across several towns (enchanter, alchemist, ...); a seed with fewer sited towns borrows stand-ins on flat ground far from the island.
-  const sites = P.towns.map((t) => ({ id: t.id, x: t.x, y: t.y, z: t.z, biome: t.biome }))
+  const sites = P.towns.map((t) => ({ id: t.id, x: t.x, y: t.y, z: t.z, biome: t.biome })) // v2's layout stands in for the host's names and shops until the client reads the fitted buildings
   for (let k = sites.length; k < 6; k++) sites.push({ id: `town${k}`, x: 90000 + k * 600, y: 5, z: 90000, biome: 'forest' })
   const laid = layoutTowns({ sites, roadPlan: { nodes: [], ways: [] }, surface: surfaceOf, layers, seed }).towns
   nameTowns(laid, { seed })

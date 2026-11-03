@@ -103,6 +103,11 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 - Each people and gender is one instanced mesh; individuals differ by per-instance tints and skin variants. Every people is on the human plan, with bird legs, tails and tentacles as extra bones (`workstreams/peoples.md`).
 - Every animation is authored for the game, never retargeted from a library.
 
+## Building the game
+
+- **One playable game, end to end, on v5** (2026-11-03): this session's coordinator is accountable for stitching the v5 world, content and the existing systems into a game that plays well from the shipwreck onward. There has never been a playable game, so breaking the current client is no concern; choose the cleanest, most correct, most resilient and maintainable build, not the least disruptive one.
+- **Budget** (2026-11-03): Ultracode (multi-agent workflows) is authorized for this, plus up to $10 of discretionary API spend on new assets (images, meshes, ElevenLabs sound effects and voice-overs).
+
 ## Standing rulings (2026-10-20 unless dated)
 
 - Tone: Horizon Zero Dawn in feeling, not in look. Majestic, deadly, breathtaking; epic like Skyrim without its gore; not Pokemon-cute.

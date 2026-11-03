@@ -7,8 +7,8 @@ import { HABITATS, TIER_ORDER, WOODED, inHours } from '../pocket/habitat.js'
 import { SPAWN, fitOf, regimeAt } from '../pocket/spawn.js'
 import { OVERGROWTH } from '../v4/graph.js'
 
-// `cell` metres per square holding at most one group (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A room of level L rolls tiers from danger L / `levelPerDanger` (+ `biomeTier` per biome tier above 1) through MIX; a tier whose first wild level is over `tierSlack` above the band's top is out of the roll. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands.
-export const WILD = { cell: 32, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3 }
+// `cell` metres per square holding at most one group (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A room of level L rolls tiers from danger L / `levelPerDanger` (+ `biomeTier` per biome tier above 1) through MIX; a tier whose first wild level is over `tierSlack` above the band's top is out of the roll. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. A `hard` room rolls from danger `hardDanger` with every tier open (formidable and apex included); a wholly `corrupt` room adds `corruptDanger`. `lairStep` is the grid (m) a room's apex lairs are sited on.
+export const WILD = { cell: 32, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16 }
 
 const TIER_OF_NAME = { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }
 const TIER = (t) => TIER_ORDER.indexOf(t)
@@ -36,14 +36,17 @@ export function bakeFloor(room) {
   }
 }
 
-const dangerOf = (room) => Math.min(1, (room.level.lo + room.level.hi) / 2 / WILD.levelPerDanger + WILD.biomeTier * (room.tier - 1))
+const dangerOf = (room) => {
+  const d = Math.min(1, (room.level.lo + room.level.hi) / 2 / WILD.levelPerDanger + WILD.biomeTier * (room.tier - 1) + (room.corrupt ? WILD.corruptDanger : 0))
+  return room.hard ? Math.max(d, WILD.hardDanger) : d
+}
 
-// Tier shares for `room`: MIX at its danger, without tiers that start wild far above its band, renormalised.
+// Tier shares for `room`: MIX at its danger, without tiers that start wild far above its band (a hard room keeps them all), renormalised.
 function tierMix(room) {
   const mix = mixAt(dangerOf(room)), out = []
   let sum = 0
   for (const t of TIER_ORDER) {
-    const w = wildBand(t)[0] <= room.level.hi + WILD.tierSlack ? mix[t] : 0
+    const w = room.hard || wildBand(t)[0] <= room.level.hi + WILD.tierSlack ? mix[t] : 0
     out.push([t, w])
     sum += w
   }
@@ -87,7 +90,24 @@ export function roomWild({ content, roomId, seed, day, hour, standable, bounds, 
     const g = cellGroup(ctx, i, j)
     if (g) groups.push(g)
   }
+  for (const family of room.apex) groups.push(lairAt(ctx, family, bounds))
   return { groups, guardians }
+}
+
+// An apex family's lair: one fixed group on the room's remotest standable ground (farthest from any safe disc), the same every day and hour.
+function lairAt(ctx, family, [x0, z0, x1, z1]) {
+  const { room, seed, standable, safe } = ctx, H = HABITATS[family]
+  const form = Object.entries(H.forms).find(([, t]) => t === 'A')[0]
+  let best = null
+  for (let z = z0; z < z1; z += WILD.lairStep) for (let x = x0; x < x1; x += WILD.lairStep) {
+    const y = standable(x, z)
+    if (y === null) continue
+    const far = (safe.length ? Math.min(...safe.map((d) => Math.hypot(x - d.x, z - d.z) - d.r)) : WILD.farM) + hash(seed, x, z, 0x1a1)() * WILD.lairStep
+    if (!best || far > best.far) best = { x, y, z, far }
+  }
+  if (!best) throw new Error(`wild: hard room ${room.id} has no standable ground for the ${family} lair`)
+  const [a, b] = wildBand('A'), level = Math.round(a + (b - a) * hash(seed, room.id, 0x1a2)())
+  return { family, fit: 1, x: best.x, y: best.y, z: best.z, active: true, regime: 'lair', day: 0, lair: true, members: [{ form, tier: 'A', level, baseLevel: level, slot: 200, x: best.x, y: best.y, z: best.z }] }
 }
 
 // The floor heights at the lower and upper `WILD.high` quantiles, sampled every 16 m: `high` ground is the upper floor.
@@ -200,7 +220,7 @@ export function guardianAt(guardian, door, { seed }) {
   if (!(l > 0)) throw new Error(`wild: guardian ${guardian.id} door is at the room's centre`)
   const m = { form: forms.find((f) => f.tier === tier).form, tier, level: guardian.level, baseLevel: guardian.level, slot: 0 }
   return {
-    id: `guardian:${guardian.id}`, guardian: guardian.id, family, fixed: true, edge: guardian.edge, beyond: guardian.beyond,
+    id: `guardian:${guardian.id}`, guardian: guardian.id, family, fixed: true, corrupt: guardian.corrupt === true, visible: guardian.visible === true, edge: guardian.edge, beyond: guardian.beyond,
     x: door.x + (dx / l) * WILD.guardStep, y: door.y, z: door.z + (dz / l) * WILD.guardStep, yaw: Math.atan2(dx, dz), members: [{ ...m, x: door.x + (dx / l) * WILD.guardStep, y: door.y, z: door.z + (dz / l) * WILD.guardStep }],
   }
 }
