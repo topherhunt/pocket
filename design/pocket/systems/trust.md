@@ -40,7 +40,7 @@ Where an act happened (`place`) and what it was done with (`subject`) carry the 
 
 Each witness walks the news home, and from there it spreads along the **social ties** between settlements, at walking speed over each tie's straight-line length. A settlement hears it by the earliest route from any witness, and it counts once however many carry it. Witnesses always get home (Topher): nobody is stopped on the road.
 
-`SPEED` is **5 m per world minute** for every people, flyers included (Topher). One world minute is a real second, so news crosses the 7-8 km island in about a world day, and a night's sleep moves it about 2.4 km.
+`SPEED` is **5 m per world minute** for every people, flyers included (Topher). One world minute is a real second, so news crosses the 2-3 km island in under half a world day, and a night's sleep moves it about 2.4 km.
 
 **Ties** (proposal):
 

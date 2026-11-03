@@ -14,6 +14,16 @@ export function decodeRoom(r, buf) {
   return room
 }
 
+/** A dock (terra.js `docks`, offset by `origin`) as planks on posts down to the sea floor: a stand-in for the procedural one. */
+export function dockMesh({ at, dir, len, y }, origin = [0, 0]) {
+  const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0x7a5a3a })
+  g.position.set(origin[0] + at[0], y, origin[1] + at[1])
+  g.rotation.y = Math.atan2(dir[0], dir[1])
+  for (let t = 0; t < len; t += 0.5) g.add(new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.08, 0.4), wood).translateZ(t + 0.25))
+  for (let t = 0.5; t < len; t += 3) for (const sx of [-1.1, 1.1]) g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, y + 8), wood).translateX(sx).translateY(-(y + 8) / 2 + 0.3).translateZ(t))
+  return g
+}
+
 // Room r's top surface at stride s: quads anchored on island points that are multiples of s, kept where the room owns the anchor, so every room's quads tile the island at every stride without overlap. Where a kept quad's neighbour is not kept, its edge drops SKIRT m as a wall in both windings, hiding the step to whatever the next room draws there.
 export function heightMesh(r, s, material) {
   const { n, top, rgb, own } = r, [ox, oz] = r.origin

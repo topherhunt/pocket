@@ -1,0 +1,206 @@
+// Wild creatures per v5 room (design/pocket/systems/room-content.md, Wild creatures): spawn.js's cell rule with the
+// tier and level driven by the room's level band instead of v3's TierField. Pure, three-free, deterministic.
+
+import { mulberry32, smoothstep } from '../sim/mathx.js'
+import { START_RING, mixAt, wildBand } from '../pocket/danger.js'
+import { HABITATS, TIER_ORDER, WOODED, inHours } from '../pocket/habitat.js'
+import { SPAWN, fitOf, regimeAt } from '../pocket/spawn.js'
+import { OVERGROWTH } from '../v4/graph.js'
+
+// `cell` metres per square holding at most one group (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A room of level L rolls tiers from danger L / `levelPerDanger` (+ `biomeTier` per biome tier above 1) through MIX; a tier whose first wild level is over `tierSlack` above the band's top is out of the roll. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands.
+export const WILD = { cell: 32, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3 }
+
+const TIER_OF_NAME = { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }
+const TIER = (t) => TIER_ORDER.indexOf(t)
+const FAMILIES = Object.entries(HABITATS).map(([family, H]) => {
+  const forms = Object.entries(H.forms).map(([form, tier]) => ({ form, tier })).sort((a, b) => TIER(a.tier) - TIER(b.tier))
+  return { family, H, forms }
+})
+
+function hash(...k) {
+  let h = 0x811c9dc5
+  for (const v of k) h = Math.imul(h ^ (v | 0), 0x01000193) ^ (h >>> 13)
+  return mulberry32(h >>> 0)
+}
+
+/** A decoded bake room's floor sampler: `standable(x, z)` is the surface height where the room owns dry, gentle ground, else null. */
+export function bakeFloor(room) {
+  const { n, top, own } = room, [ox, oz] = room.origin
+  const at = (i, j) => (i < 0 || j < 0 || i >= n || j >= n || !own[j * n + i] ? null : top[j * n + i])
+  return (x, z) => {
+    const i = Math.round(x - ox), j = Math.round(z - oz), y = at(i, j)
+    if (y === null || !(y > WILD.sea)) return null
+    const a = at(i - 1, j), b = at(i + 1, j), c = at(i, j - 1), d = at(i, j + 1)
+    if (a === null || b === null || c === null || d === null) return null
+    return Math.hypot(b - a, d - c) / 2 <= WILD.slope ? y : null
+  }
+}
+
+const dangerOf = (room) => Math.min(1, (room.level.lo + room.level.hi) / 2 / WILD.levelPerDanger + WILD.biomeTier * (room.tier - 1))
+
+// Tier shares for `room`: MIX at its danger, without tiers that start wild far above its band, renormalised.
+function tierMix(room) {
+  const mix = mixAt(dangerOf(room)), out = []
+  let sum = 0
+  for (const t of TIER_ORDER) {
+    const w = wildBand(t)[0] <= room.level.hi + WILD.tierSlack ? mix[t] : 0
+    out.push([t, w])
+    sum += w
+  }
+  if (!(sum > 0)) throw new Error(`wild: room ${room.id} has no tier in its mix`)
+  return out.map(([t, w]) => [t, w / sum])
+}
+
+function rollTier(mix, rand) {
+  let u = rand()
+  for (const [t, w] of mix) if ((u -= w) < 0) return t
+  return mix.filter(([, w]) => w > 0).at(-1)[0]
+}
+
+// A level near the room's band (triangular about its middle), lifted to the tier's first wild level.
+function rollLevel(room, tier, rand) {
+  const { lo, hi } = room.level, [a, b] = wildBand(tier)
+  return Math.min(b, Math.max(a, Math.round(lo + ((hi - lo) * (rand() + rand())) / 2)))
+}
+
+/**
+ * The creatures of one room at `day`, `hour`: `{ groups, guardians }`.
+ * `content` is planContent's result; `standable(x, z)` the room's floor height or null; `bounds` `[x0, z0, x1, z1]` the room's
+ * extent; `safe` discs `{ x, z, r }` no creature stands in (a room with `safe` true and none is wholly safe); `cover(x, z)`
+ * tree cover 0..1 (default: the biome's mean overgrowth); `doors` the room's exits `{ to, at: [x, z], y }`, one per guardian.
+ * A group is `{ family, fit, x, y, z, active, regime, day, members: [{ form, tier, level, baseLevel, slot, x, y, z }] }`.
+ */
+export function roomWild({ content, roomId, seed, day, hour, standable, bounds, safe = [], cover = null, doors = [] }) {
+  const room = content.rooms.find((r) => r.id === roomId)
+  if (!room) throw new Error(`wild: no room ${roomId} in the content`)
+  const guardians = content.guardians.filter((g) => g.room === roomId).map((g) => {
+    const door = doors.find((d) => d.to === g.beyond)
+    if (!door) throw new Error(`wild: room ${roomId} has no door to ${g.beyond} for guardian ${g.id}`)
+    return guardianAt(g, { x: door.at[0], z: door.at[1], y: door.y, inside: [bounds[0] / 2 + bounds[2] / 2, bounds[1] / 2 + bounds[3] / 2] }, { seed })
+  })
+  if (room.safe && !safe.length) return { groups: [], guardians }
+  const ring = roomId === content.opening.wreckRoom || roomId === content.opening.townRoom
+  const ctx = { room, seed, time: { day, hour }, standable, safe, ring, mix: tierMix(room), cover: cover ?? (() => OVERGROWTH[room.biome][0]), high: highWindow(standable, bounds) }
+  const groups = []
+  const C = WILD.cell
+  for (let j = Math.floor(bounds[1] / C); j <= Math.floor(bounds[3] / C); j++) for (let i = Math.floor(bounds[0] / C); i <= Math.floor(bounds[2] / C); i++) {
+    const g = cellGroup(ctx, i, j)
+    if (g) groups.push(g)
+  }
+  return { groups, guardians }
+}
+
+// The floor heights at the lower and upper `WILD.high` quantiles, sampled every 16 m: `high` ground is the upper floor.
+function highWindow(standable, [x0, z0, x1, z1]) {
+  const ys = []
+  for (let z = z0; z < z1; z += 16) for (let x = x0; x < x1; x += 16) {
+    const y = standable(x, z)
+    if (y !== null) ys.push(y)
+  }
+  if (!ys.length) return [0, 1]
+  ys.sort((a, b) => a - b)
+  return WILD.high.map((q) => ys[Math.min(ys.length - 1, Math.floor(q * ys.length))])
+}
+
+const nearSafe = (safe, x, z, pad) => safe.some((d) => Math.hypot(x - d.x, z - d.z) <= d.r + pad)
+
+function siteOf(ctx, x, z, y) {
+  const { room, standable, safe } = ctx, D = 8
+  const around = [standable(x + D, z), standable(x - D, z), standable(x, z + D), standable(x, z - D)]
+  // A missing neighbour is a drop: the rim of a plateau is steep ground.
+  const slope = around.includes(null) ? SPAWN.steep[1] : Math.hypot(around[0] - around[1], around[2] - around[3]) / (2 * D)
+  const far = safe.length ? Math.min(...safe.map((d) => Math.hypot(x - d.x, z - d.z) - d.r)) : WILD.farM
+  return {
+    x, z, biome: room.biome, cave: false, dry: 1, water: null, waterM: 1e9,
+    cover: WOODED.includes(room.biome) ? ctx.cover(x, z) : 0,
+    steep: smoothstep(...SPAWN.steep, slope),
+    high: smoothstep(ctx.high[0], ctx.high[1], y),
+    far: smoothstep(...SPAWN.far, far),
+  }
+}
+
+function cellGroup(ctx, i, j) {
+  const { seed, time, standable, safe } = ctx
+  const jitter = hash(seed, i, j, regimeAt(seed, [i, j], time.day, time.hour).day, 0x5eed)
+  const x = (i + jitter()) * WILD.cell, z = (j + jitter()) * WILD.cell
+  const y = standable(x, z)
+  if (y === null || nearSafe(safe, x, z, 0)) return null
+  return groupAt(ctx, [i, j], siteOf(ctx, x, z, y), y)
+}
+
+function groupAt(ctx, key, s, y) {
+  const { seed, room, time, ring, mix, standable, safe } = ctx
+  const { regime, day: rollDay } = regimeAt(seed, key, time.day, time.hour)
+  const rand = hash(seed, ...key, rollDay)
+  const fits = FAMILIES.map((f) => ({ f, fit: fitOf(f.family, s) })).filter((c) => c.fit > 0)
+  if (!fits.length || rand() >= SPAWN.odds * Math.max(...fits.map((c) => c.fit))) return null
+
+  const rolled = ring ? 'H' : rollTier(mix, rand)
+  const steps = ring ? ['H'] : [...TIER_ORDER.slice(0, TIER(rolled) + 1).reverse(), ...TIER_ORDER.slice(TIER(rolled) + 1)]
+  let tier, pool
+  for (tier of steps) if ((pool = fits.filter((c) => c.f.forms.some((m) => m.tier === tier))).length) break
+  if (!pool.length) return null
+  const night = regime === 'night'
+  const favoured = hash(seed, ...key, rollDay, 0xd1e7)() < SPAWN.mix ? (night ? 'night' : 'day') : night ? 'day' : 'night'
+  const tagged = pool.filter((c) => c.f.H.active === favoured)
+  if (tagged.length) pool = tagged
+  let u = rand() * pool.reduce((a, c) => a + c.fit, 0), pick = pool[0]
+  for (const c of pool) if ((u -= c.fit) < 0) { pick = c; break }
+  const { family, H, forms } = pick.f
+
+  const size = H.group[0] + Math.floor(rand() * (H.group[1] - H.group[0] + 1))
+  const n = ring ? Math.min(size, START_RING.pack) : size
+  const spread = 2 + 1.5 * Math.sqrt(n)
+  if (nearSafe(safe, s.x, s.z, spread)) return null
+  const lead = forms.find((m) => m.tier === tier)
+  const members = [{ form: lead.form, tier, level: ring ? START_RING.level : rollLevel(room, tier, rand) }]
+  for (let k = 1; k < n; k++) {
+    if (ring) {
+      const hatch = forms.filter((m) => m.tier === 'H' && m.form !== H.led)
+      const m = hatch.length ? hatch[hatch.length - 1] : lead
+      members.push({ form: m.form, tier: 'H', level: START_RING.level })
+      continue
+    }
+    const r = rollTier(mix, rand)
+    const below = forms.filter((m) => TIER(m.tier) <= Math.min(TIER(r), TIER(tier)) && m.form !== H.led)
+    const m = below.length ? below[below.length - 1] : forms.find((f) => f.form !== H.led) ?? forms[0]
+    members.push({ form: m.form, tier: m.tier, level: rollLevel(room, m.tier, rand) })
+  }
+  for (const m of members) {
+    m.baseLevel = m.level
+    if (night && !ring) m.level = Math.min(wildBand(m.tier)[1], Math.max(m.level, Math.min(Math.round(m.level * SPAWN.nightLevel), Math.max(room.level.hi, wildBand(m.tier)[0]))))
+  }
+  members.forEach((m, k) => { m.slot = (night ? SPAWN.nightSlot : 0) + k })
+  // Everything is drawn before the hour is read, so the hour changes only who shows, never where. A member whose spot is
+  // not floor or is in a safe disc stands at the leader's.
+  members.forEach((m, k) => {
+    const a = rand() * 2 * Math.PI, r = k === 0 ? 0 : spread * Math.sqrt(rand())
+    const x = s.x + r * Math.cos(a), z = s.z + r * Math.sin(a), h = standable(x, z)
+    const ok = k > 0 && h !== null && !nearSafe(safe, x, z, 0)
+    m.x = ok ? x : s.x
+    m.z = ok ? z : s.z
+    m.y = ok ? h : y
+  })
+  return { family, fit: pick.fit, x: s.x, y, z: s.z, active: inHours(H.hours, time.hour), regime, day: rollDay, members }
+}
+
+/**
+ * The guardian standing at a door: one fixed creature of the guardian's tier (planContent's name: hatchling to apex) and level, from a surface family of
+ * its biome with a form of that tier, the same for every seed-day. `door` is `{ x, z, y, inside }`; it stands `WILD.guardStep` m
+ * toward `inside` (an `[x, z]` point in the room) and faces it, with `yaw` the heading in radians (atan2(dx, dz)).
+ */
+export function guardianAt(guardian, door, { seed }) {
+  for (const k of ['id', 'tier', 'level', 'biome']) if (guardian[k] === undefined) throw new Error(`wild: guardian lacks ${k}`)
+  const tier = TIER_OF_NAME[guardian.tier]
+  if (!tier) throw new Error(`wild: guardian ${guardian.id} has tier ${guardian.tier}`)
+  const fits = FAMILIES.filter((f) => f.H.biomes.includes(guardian.biome) && f.forms.some((m) => m.tier === tier) && !f.H.ground.every((g) => ['stream', 'still', 'cave', 'depths'].includes(g)))
+  if (!fits.length) throw new Error(`wild: no family of tier ${tier} in ${guardian.biome} for guardian ${guardian.id}`)
+  const { family, forms } = fits[Math.floor(hash(seed, guardian.id, 0x6a7d)() * fits.length)]
+  const [ix, iz] = door.inside, dx = ix - door.x, dz = iz - door.z, l = Math.hypot(dx, dz)
+  if (!(l > 0)) throw new Error(`wild: guardian ${guardian.id} door is at the room's centre`)
+  const m = { form: forms.find((f) => f.tier === tier).form, tier, level: guardian.level, baseLevel: guardian.level, slot: 0 }
+  return {
+    id: `guardian:${guardian.id}`, guardian: guardian.id, family, fixed: true, edge: guardian.edge, beyond: guardian.beyond,
+    x: door.x + (dx / l) * WILD.guardStep, y: door.y, z: door.z + (dz / l) * WILD.guardStep, yaw: Math.atan2(dx, dz), members: [{ ...m, x: door.x + (dx / l) * WILD.guardStep, y: door.y, z: door.z + (dz / l) * WILD.guardStep }],
+  }
+}

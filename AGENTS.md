@@ -8,6 +8,10 @@ small graphics such as pixel art, generate them deterministically in code instea
 assets appropriate to their runtime use: small, stylized, and cheap to load when they are intended
 for the Quest client.
 
+## Topher's rulings
+
+Every explicit request or ruling from Topher goes into `design/pocket/00-requirements.md` the same session, under its subject. If it conflicts with that file or any bible doc, change neither: add it to that file's Open conflicts table and flag it to Topher in chat, unmissably, and ask how to reconcile.
+
 ## The comment ratchet
 
 Comments in this repo run about 43% of non-blank JS lines, and they got there one well-meaning session at a time. That ratio is the reason a single discovery question can cost 100K tokens: answering "how does rock LOD work?" means reading `rocks.js` + `rock-bank.js` + `check-rocks.mjs`, and most of what gets read is prose. Every line you add is a line every future session pays to read.

@@ -35,6 +35,8 @@ if (opt('--room') !== undefined) {
   console.log(JSON.stringify({
     id, biome: lab.biome, origin: [ox, oz], n, centre: [ox + sx / m, oz + sz / m], trees: trees.length / 4, bushes: bushes.length / 4,
     exits: exits.map((d) => ({ at: [ox + d.at[0], oz + d.at[1]], y: +field.F[d.at[1] * n + d.at[0]].toFixed(2), to: d.to, via: d.via, door: d.door ? { at: [ox + d.door.at[0], oz + d.door.at[1]], y: +d.door.y.toFixed(2), match: d.door.match } : null })),
+    places: lab.places.map((p) => ({ ...p, at: [ox + p.at[0], oz + p.at[1]], y: +p.y.toFixed(2) })),
+    docks: lab.docks.map((d) => ({ at: [+(ox + d.at[0]).toFixed(2), +(oz + d.at[1]).toFixed(2)], dir: d.dir.map((v) => +v.toFixed(3)), len: +d.len.toFixed(2), y: +d.y.toFixed(2) })),
     lost: lab.room.lost, dropped, tris: mesh.index.length / 3,
   }))
   process.exit(0)

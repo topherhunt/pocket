@@ -13,6 +13,8 @@ export const TERRA = {
   grade: 0.1, steep: 0.26, // the base ground's steepest slope on a plain and under full mountains
   rise: 0.03, inland: [30, 350], // the plain's climb per metre from the coast; mountains ease in over this distance inland
   shore: 1.5, seaFloor: -7, // land stands at least this far above the sea
+  shelf: 14, // a beach's sand runs this far out under the water before the sea floor drops away
+  banks: false, // high banks (style.js shore `high`, cliffs of 4.6 m to `tall` into the sea) stand only with this on: a 4 m+ drop kills (R9), so they await Topher's call (00-requirements.md C2)
   door: 7, // half-width of a door's opening through its border
   clear: 13, // rock walls keep this far from every border and shore, outside the seam both rooms must agree on
   fade: [12, 30], // terraces grow in over this distance from every border and shore, so both rooms see the bare base ground at their seam
@@ -28,7 +30,7 @@ export const DECK_KINDS = ['log', 'planks', 'rope', 'stone']
 export const CROSS_LEAST = { desert: 0, swamp: 0, canyon: 3, jungle: 3, forest: 3, snow: 3 } // the fewest crossings a room of each biome holds
 const WOOD = [0.45, 0.32, 0.2], WATER = [0.16, 0.3, 0.38]
 
-const swell = new Noise(0x7e40), wobble = new Noise(0x7e41), facet = new Noise(0x7e42), cells = new Noise(0x7e43)
+const swell = new Noise(0x7e40), wobble = new Noise(0x7e41), facet = new Noise(0x7e42), cells = new Noise(0x7e43), coastN = new Noise(0x7e44)
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const tri = (x) => 4 * Math.abs(x - Math.floor(x) - 0.5) - 1
@@ -39,6 +41,19 @@ const weighted = (keys, w, u) => {
   let acc = 0
   for (const k of keys) { acc += (w[k] ?? 0) / total; if (u < acc) return k }
   return keys.findLast((k) => w[k] > 0)
+}
+
+// The coast at island point (gx, gz) under shore dials (style.js `shore`, blended across room borders): w, how rocky (0 beach, 1 rock), and the rock's height over the sea. The coast noise's rank (its CDF) is what crosses the thresholds, so `rocky` is the share of coast that turns rocky and `high` the share of that standing as high banks (only under TERRA.banks); a bank starts at 4.6 m beside its 1.9-2.5 m ledge, never a 3-4 m drop.
+let coastCdf = null
+export function shoreAt(gx, gz, { rocky, high, tall }) {
+  coastCdf ??= Float32Array.from({ length: 4001 }, (_, i) => coastN.simplex2(4000 * u01(0x7e44, i, 0), 4000 * u01(0x7e44, i, 1))).sort()
+  const v = coastN.simplex2(gx / 70, gz / 70)
+  let a = 0, b = coastCdf.length
+  while (a < b) { const m = (a + b) >> 1; if (coastCdf[m] < v) a = m + 1; else b = m }
+  const r = a / coastCdf.length, tb = 1 - rocky, th = TERRA.banks ? Math.max(1 - rocky * high, tb + 0.3) : 2
+  // The fade on `rocky` keeps a beach biome (rocky 0) all sand; it is slow because a beach room's mix with a rocky neighbour 20 m off climbs about 0.04 per metre, and a faster fade steps the waterline a forbidden metre between pixels.
+  const w = clamp((r - tb) / 0.3 + 0.5, 0, 1) * smoothstep(0, 0.4, rocky)
+  return { w, top: r >= th ? 4.6 + (tall - 4.6) * smoothstep(th, th + 0.25, r) : 2.2 + 0.25 * wobble.simplex2(gx / 40 - 3, gz / 40 + 8) }
 }
 
 const bases = new WeakMap()
@@ -164,7 +179,18 @@ export function terraRoom(graph, macro, id) {
   const ids = [...new Set(label)], dist = new Map(), near = new Float32Array(N).fill(Infinity)
   for (const l of ids) dist.set(l, Float32Array.from(dist2(label.map((v) => (v === l ? 1 : 0)), n), Math.sqrt))
   for (const l of ids) { const d = dist.get(l); for (let k = 0; k < N; k++) if (label[k] !== l && d[k] < near[k]) near[k] = d[k] }
-  const toLand = Float32Array.from(dist2(label.map((v) => (v >= 0 ? 1 : 0)), n), Math.sqrt)
+  // Distances to land and sea, from a window 48 m wider than the patch so a neighbour's patch reads the same coast.
+  const M0 = 48, nb = n + 2 * M0, wide = Uint8Array.from({ length: nb * nb }, (_, q) => (labelAt((ox - M0 + (q % nb)) / s, (oz - M0 + ((q / nb) | 0)) / s) >= 0 ? 1 : 0))
+  const crop = (A) => Float32Array.from({ length: N }, (_, k) => Math.sqrt(A[(((k / n) | 0) + M0) * nb + (k % n) + M0]))
+  const toLand = crop(dist2(wide, nb)), toSea = crop(dist2(wide.map((v) => 1 - v), nb))
+  // Per pixel, its land room (the nearest, for the sea) and the nearest other, and how far its dials blend toward that other's: half way where the two stand equally near, so out at sea too.
+  const own = new Int16Array(N), other = new Int16Array(N), blend = new Float32Array(N)
+  for (let k = 0; k < N; k++) {
+    let L = label[k], dL = L < 0 ? Infinity : 0, M = -1, dM = Infinity
+    if (L < 0) for (const l of ids) if (l >= 0 && dist.get(l)[k] < dL) { dL = dist.get(l)[k]; L = l }
+    for (const l of ids) if (l >= 0 && l !== L && dist.get(l)[k] < dM) { dM = dist.get(l)[k]; M = l }
+    own[k] = L; other[k] = M; blend[k] = M >= 0 ? 0.5 * (1 - smoothstep(0, 20, dM - dL)) : 0
+  }
   const biomeOf = (l) => graph.rooms[l].biome
   const sample = (A, x, z) => {
     const fx = clamp(x, 0, n - 1.001), fz = clamp(z, 0, n - 1.001), i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, k = j * n + i
@@ -229,6 +255,58 @@ export function terraRoom(graph, macro, id) {
   // The room's hump: ridges of up to 1.6 times the biome's `hump` metres (troughs in 40% of rooms), rising over 5 m per metre of hump from where the terraces reach full strength (a grade the terraces turn into cliffs), so even a level room climbs and falls for its cliff lines to cross; the seam sees only the base ground.
   const hump = st.hump * (u01(room.seed, 0x7e9) < 0.6 ? 1 : -1)
   for (let k = 0; k < N; k++) if (label[k] === id) G0[k] = Math.max(G0[k] + hump * (0.4 + 1.2 * (1 - Math.abs(wobble.simplex2((ox + (k % n)) / 45 - 31, (oz + ((k / n) | 0)) / 45 + 17)))) * smoothstep(TERRA.fade[1], TERRA.fade[1] + 5 * st.hump, near[k]), TERRA.shore)
+  // The coast (09-terrain-v5.md "One sheet", Coast), across signed distance d from the waterline (inland positive): beach sand rising `slope` per metre from 0.3 m, under the water to TERRA.shelf out and deepening past 6 m, easing into the ground 8-30 m inland; rock standing at shoreAt's height to 5 m in, easing in by 30 m, its face at the waterline. The start room is all beach.
+  const dials = (l) => (l === graph.start ? { ...styleOf(biomeOf(l)).shore, rocky: 0 } : styleOf(biomeOf(l)).shore)
+  const coastW = new Float32Array(N), sandW = new Float32Array(N), signed = Float32Array.from(label, (l, k) => (l < 0 ? 0.5 - toLand[k] : toSea[k] - 0.5))
+  for (let k = 0; k < N; k++) {
+    const d = signed[k]
+    if (d > 30 || own[k] < 0) continue
+    // Every land room within 20 m of the nearest weighs in, so the mix runs on where three rooms' seas meet.
+    let d0 = Infinity, wsum = 0
+    for (const l of ids) if (l >= 0) d0 = Math.min(d0, dist.get(l)[k])
+    const acc = { rocky: 0, high: 0, tall: 0, slope: 0 }
+    for (const l of ids) {
+      if (l < 0) continue
+      const wl = 1 - smoothstep(0, 20, dist.get(l)[k] - d0)
+      if (!wl) continue
+      const dl = dials(l)
+      for (const p in acc) acc[p] += wl * dl[p]
+      wsum += wl
+    }
+    const mix = (p) => acc[p] / wsum
+    const { w, top } = shoreAt(ox + (k % n), oz + ((k / n) | 0), { rocky: mix('rocky'), high: mix('high'), tall: mix('tall') })
+    const hb = 0.3 + mix('slope') * d + 0.08 * Math.min(0, d + 6)
+    coastW[k] = w; sandW[k] = (1 - w) * (1 - smoothstep(16, 30, d))
+    G0[k] = label[k] < 0 ? w * top + (1 - w) * hb : w * (top + (G0[k] - top) * smoothstep(5, 30, d)) + (1 - w) * (hb + (G0[k] - hb) * smoothstep(8, 30, d))
+  }
+  // Places (09-terrain-v5.md "One sheet", Places): a town or settlement (graph `place`) takes a disc at the room's deepest point, up to 28 m (20 m) across as its depth allows, its ground levelled to its mean and its terraces held at the centre's (flat); the start room a wreck node on its beach 8-11 m up from the waterline and a hut node 10-20 m in, 22-45 m along, levelled and unterraced, as far from other rooms as it can. Each becomes a glade node carrying `place`.
+  const sites = [], flatW = new Float32Array(N), flatRim = new Float32Array(N)
+  const landOff = (k) => { let d = Infinity; for (const l of ids) if (l >= 0 && l !== id) d = Math.min(d, dist.get(l)[k]); return d }
+  const argmax = (score) => { let b = -1, bs = -Infinity; for (let k = 0; k < N; k++) { if (label[k] !== id) continue; const v = score(k); if (v > bs) { bs = v; b = k } } return b }
+  const pAt = (k) => [k % n, (k / n) | 0]
+  if (room.place?.kind === 'town' || room.place?.kind === 'settlement') {
+    const k = argmax((q) => near[q])
+    sites.push({ place: room.place.kind, at: pAt(k), r: clamp(near[k] - 22, 10, room.place.kind === 'town' ? 28 : 20), blend: 12, rim: smoothstep(TERRA.fade[0], TERRA.fade[1], near[k]) })
+  }
+  if (id === graph.start) {
+    const w = argmax((q) => (signed[q] >= 8 && signed[q] <= 11 ? Math.min(landOff(q), 80) : -Infinity))
+    if (w < 0) throw new Error(`room ${id}: the start room has no beach for its wreck`)
+    const wa = pAt(w), h = argmax((q) => { const g = Math.hypot((q % n) - wa[0], ((q / n) | 0) - wa[1]); return signed[q] >= 13 && signed[q] <= 17 && g >= 22 && g <= 45 && near[q] >= 12 ? Math.min(landOff(q), 60) - 0.2 * Math.abs(g - 28) : -Infinity })
+    if (h < 0) throw new Error(`room ${id}: the start room has no ground for its hut 10-20 m from the shore`)
+    sites.push({ place: 'wreck', at: wa, r: 6, shore: true }, { place: 'hut', at: pAt(h), r: 5, shore: true, blend: 8, rim: 0 })
+  }
+  for (const p of sites) {
+    if (!p.blend) continue
+    let sum = 0, cnt = 0
+    for (let k = 0; k < N; k++) if (label[k] === id && Math.hypot((k % n) - p.at[0], ((k / n) | 0) - p.at[1]) <= p.r) { sum += G0[k]; cnt++ }
+    p.y = sum / cnt
+    for (let k = 0; k < N; k++) {
+      if (label[k] !== id) continue
+      const w = 1 - smoothstep(p.r, p.r + p.blend, Math.hypot((k % n) - p.at[0], ((k / n) | 0) - p.at[1]))
+      if (w > flatW[k]) { flatW[k] = w; flatRim[k] = p.rim }
+      G0[k] += (p.y - G0[k]) * w
+    }
+  }
 
   // Per pixel, combined as solids: the ground H, its cliffs leaning out over their feet to Hr where Er + lip > 0 (see `lip`); less a cut from Hi down to Lo where E < 0 (its rugged offset when rug; rug 2 where the cut's floor is never walked, so its foot may lean back too); plus an obstacle up to Ot where Ow > 0, rising from Ob with its offset held to Oc, or leaning back Og per metre where Og > 0 (a spiky crest), or leaning out over head height where Og < 0 (sheer at Og 0, its offset held to half Oc). Ground and cuts are separate layers because the nearest cut decides a pixel's cut, which must not decide its ground.
   const Lo = Float32Array.from(G0), Hi = Float32Array.from(G0), E = new Float32Array(N).fill(99), rug = new Float32Array(N)
@@ -242,9 +320,10 @@ export function terraRoom(graph, macro, id) {
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, L = label[k], g = G0[k]
     phi[k] = facet.simplex2(gx / 120, gz / 120)
-    if (L < 0) { face(k, -(toLand[k] - 0.5), TERRA.seaFloor, g, 2); continue }
-    const sea = dist.get(-1)
-    if (sea && sea[k] < 14) face(k, sea[k] - 0.5, TERRA.seaFloor, g, 2)
+    // The sea floor drops away plumb past a beach's shelf (rugged under rock).
+    const e = signed[k] + (1 - coastW[k]) * TERRA.shelf
+    if (e < 14) face(k, e, TERRA.seaFloor, g, coastW[k] > 0.5 ? 2 : 0)
+    if (L < 0) continue
     for (const M of ids) {
       if (M < 0 || M === L || dist.get(M)[k] >= 14) continue
       // The border between L and M: a signed distance across their shared line, wobbled, and its kind, both from island coordinates alone.
@@ -281,6 +360,8 @@ export function terraRoom(graph, macro, id) {
     nodes.push({ id: `x${p}`, at: [best % n, (best / n) | 0], kind: 'exit', to, via: e.kind, door: { at: door.at, y: +G0[door.at[1] * n + door.at[0]].toFixed(2), match: true }, r: 5 })
   }
   if (!nodes.length) throw new Error(`room ${id}: no exit has room beside its door`)
+  for (const p of sites) nodes.push({ at: [...p.at], kind: 'glade', place: p.place, r: p.r, ...(p.shore ? { shore: true } : {}) })
+  const gapPast = (d, l) => l - Math.max(0, d.r - 8)
   // Glades farthest-first, the spacing (and under 26 m their size with it, leaving room for cliffs between) shrinking until at least 10 fit, then pushed apart until even.
   const inside = (x, z) => { const k = pix(x, z); return label[k] === id && near[k] >= TERRA.inner }
   const spots = []
@@ -289,7 +370,7 @@ export function terraRoom(graph, macro, id) {
   let d0 = TERRA.spacing, glades
   for (;;) {
     glades = []
-    const gapTo = spots.map(([i, j]) => Math.min(...nodes.map((d) => Math.hypot(i - d.at[0], j - d.at[1]))))
+    const gapTo = spots.map(([i, j]) => Math.min(...nodes.map((d) => gapPast(d, Math.hypot(i - d.at[0], j - d.at[1])))))
     for (;;) {
       let b = 0
       for (let q = 1; q < spots.length; q++) if (gapTo[q] > gapTo[b]) b = q
@@ -305,8 +386,8 @@ export function terraRoom(graph, macro, id) {
   for (let it = 0; it < 60; it++) for (const d of glades) {
     let fx = 0, fz = 0
     for (const o of nodes) {
-      const dx = d.at[0] - o.at[0], dz = d.at[1] - o.at[1], l = Math.hypot(dx, dz)
-      if (o !== d && l < 1.2 * d0) { const f = (1.2 * d0 - Math.max(l, 1)) / d0; fx += (dx / (l || 1)) * f; fz += (dz / (l || 1)) * f }
+      const dx = d.at[0] - o.at[0], dz = d.at[1] - o.at[1], l = Math.hypot(dx, dz), lg = gapPast(o, l)
+      if (o !== d && lg < 1.2 * d0) { const f = (1.2 * d0 - Math.max(lg, 1)) / d0; fx += (dx / (l || 1)) * f; fz += (dz / (l || 1)) * f }
     }
     const m = Math.hypot(fx, fz), s2 = Math.min(1.5, 3 * m) / (m || 1), x = d.at[0] + fx * s2, z = d.at[1] + fz * s2
     if (inside(x, z)) d.at = [x, z]
@@ -318,12 +399,13 @@ export function terraRoom(graph, macro, id) {
   const P =nodes.map((d) => d.at), V = nodes.length, isExit = (v) => nodes[v].kind === 'exit', inner = nodes.map((_, v) => v).filter((v) => !isExit(v))
   const len = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]), pick = (A) => A[Math.floor(rand() * A.length)]
   // A corridor a-b of half-width up to TERRA.wide: on the room's ground, clear of the border band unless it is an exit's spur, and 5 m clear of every other node (bar exits, for a spur) (3 m of the nodes `by` a crossing, whose paths may run longer).
+  const loose = (v) => isExit(v) || nodes[v].shore
   const segOK = (a, b, by = []) => {
     const L = len(a, b)
-    if (L > (by.length ? 2.7 : isExit(a) || isExit(b) ? 3 : 2) * d0 || (isExit(a) && isExit(b))) return false
+    if (gapPast(nodes[a], gapPast(nodes[b], L)) > (by.length ? 2.7 : isExit(a) || isExit(b) ? 3 : 2) * d0 || (isExit(a) && isExit(b))) return false
     for (let t = 0; t <= L; t += 2) {
       const k = pix(P[a][0] + ((P[b][0] - P[a][0]) * t) / L, P[a][1] + ((P[b][1] - P[a][1]) * t) / L)
-      if (label[k] !== id || near[k] < (isExit(a) || isExit(b) ? 1 : TERRA.inner - 4)) return false
+      if (label[k] !== id || near[k] < (loose(a) || loose(b) ? 1 : TERRA.inner - 4)) return false
     }
     return nodes.every((o, c) => c === a || c === b || (o.kind === 'exit' && (isExit(a) || isExit(b))) || segD(o.at[0], o.at[1], P[a], P[b]) >= o.r + TERRA.wide + (by.includes(c) ? 3 : 5))
   }
@@ -342,8 +424,8 @@ export function terraRoom(graph, macro, id) {
   for (let k = 0; k < N; k++) {
     if (label[k] !== id) continue
     const gx = ox + (k % n), gz = oz + ((k / n) | 0)
-    U[k] = G0[k] + 1.2 * swell.simplex2(gx / 60 + 13.1, gz / 60 - 7.7)
-    if (room.biome === 'snow') U[k] += 0.3 * (1 - 2 * Math.abs(facet.simplex2(gx / 11 + 3.3, gz / 11 - 8.1)))
+    U[k] = G0[k] + (1 - flatW[k]) * 1.2 * swell.simplex2(gx / 60 + 13.1, gz / 60 - 7.7)
+    if (room.biome === 'snow') U[k] += (1 - flatW[k]) * 0.3 * (1 - 2 * Math.abs(facet.simplex2(gx / 11 + 3.3, gz / 11 - 8.1)))
     Hr0[k] += smoothstep(TERRA.fade[0], TERRA.fade[1], near[k]) * terrace(U[k], gx, gz).T
   }
   // Crossings: two corridors between glades that cross squarely, clear of their four ends, where one stands level across the other on the raw terraces (its abutments within 3 m on Hr0) and the other's glades stand 20 m off, room for a ravine to run on past the deck; that ravine then sinks the low path (see `ravine`), so every deck spans a gap between cliffs that run on along it. The plan drops the other corridors they cut.
@@ -459,7 +541,7 @@ export function terraRoom(graph, macro, id) {
       pin.push(e ? Math.sin((Math.PI * t) / K) * smoothstep(q, q + 12, Math.abs((t / K) * L - sX)) : 0)
     }
     const pts = base.map(([x, z], t) => { const o = pin[t] * (amp * Math.sin((Math.PI * f * t) / K + ph) + 1.5 * wobble.simplex2((ox + x) / 9 + 61, (oz + z) / 9 - 13)); return [x + nx * o, z + nz * o] })
-    lines.push({ base, pts, pin, w, ends, e, under: e?.under, room: ends.some((v) => v >= 0 && isExit(v)) ? 1 : TERRA.inner - 4 })
+    lines.push({ base, pts, pin, w, ends, e, under: e?.under, room: ends.some((v) => v >= 0 && loose(v)) ? 1 : TERRA.inner - 4 })
     if (e) e.line = lines.at(-1)
   }
   for (const e of plan.edges) addLine(P[e.a], P[e.b], e.w, [e.a, e.b], e)
@@ -551,15 +633,16 @@ export function terraRoom(graph, macro, id) {
   for (const [v, d] of nodes.entries()) { const t = tread.get(head(v)) ?? { sum: 0, cnt: 0, span: 0, ds: [] }; t.sum += U[pix(...d.at)]; t.cnt++; t.ds.push(d); tread.set(head(v), t) }
   for (const t of tread.values()) {
     t.uc = t.sum / t.cnt
-    const a = LV.of(t.uc)
-    t.mid = (LV.L[a] + LV.L[a + 1]) / 2
+    const a = LV.of(t.uc), dL = LV.L[a + 1] - LV.L[a]
     for (const d of t.ds) for (let jj = Math.max(0, Math.floor(d.at[1] - d.r - 2)); jj <= Math.min(n - 1, d.at[1] + d.r + 2); jj++) for (let ii = Math.max(0, Math.floor(d.at[0] - d.r - 2)); ii <= Math.min(n - 1, d.at[0] + d.r + 2); ii++) if (label[jj * n + ii] === id) t.span = Math.max(t.span, Math.abs(U[jj * n + ii] - t.uc))
-    t.lam = Math.min(1, (0.4 * (LV.L[a + 1] - LV.L[a])) / Math.max(1e-3, t.span))
+    t.lam = Math.min(1, (0.4 * dL) / Math.max(1e-3, t.span))
+    // Centred only as far as its span needs: lifted to the tread's middle, a glade on flat ground stands as a mound over the open treads around it.
+    t.mid = clamp(t.uc, LV.L[a] + 0.1 * dL + t.lam * t.span, LV.L[a + 1] - 0.1 * dL - t.lam * t.span)
   }
   const T = new Float32Array(N), jb0 = new Float32Array(N), pr = new Uint8Array(N), gB = new Float32Array(N).fill(Infinity)
   for (let k = 0; k < N; k++) {
     if (label[k] !== id) continue
-    const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, rim = smoothstep(TERRA.fade[0], TERRA.fade[1], near[k])
+    const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, r0 = smoothstep(TERRA.fade[0], TERRA.fade[1], near[k]), rim = r0 + (flatRim[k] - r0) * flatW[k]
     let wn = 0, vn = 0
     nodes.forEach((d, v) => { const w = 1 - smoothstep(d.r + 2, d.r + 2 + reach[v], Math.hypot(i - d.at[0], j - d.at[1])); if (w > wn) { wn = w; vn = v } })
     const tc = tread.get(head(vn)), { a, T: t0 } = terrace(wn ? U[k] + wn * (tc.mid + tc.lam * (U[k] - tc.uc) - U[k]) : U[k], gx, gz)
@@ -621,10 +704,11 @@ export function terraRoom(graph, macro, id) {
     }
   }
   for (let k = 0; k < N; k++) if (slots[k] < Infinity) Xc[k] = Math.min(0, slots[k] - G0[k] - T[k])
-  // H, the ground: the terraces (each faded further by keep), with every back-leaning cliff of 5 m or more laid back to its grade gB by a lower envelope. A face pixel lowered under 1.15 m snaps back to its tread, so a rim and the face below it always differ by a slide.
+  // H, the ground: the terraces (each faded further by keep), never under TERRA.shore (or a beach's own rise, before any ravine sank it), ravines and slots included, so no path runs under the sea, with every back-leaning cliff of 5 m or more laid back to its grade gB by a lower envelope. A face pixel lowered under 1.15 m snaps back to its tread, so a rim and the face below it always differ by a slide.
   const keep = new Float32Array(N).fill(1), H = new Float32Array(N), jb = new Float32Array(N)
+  const dry = Float32Array.from(sink, (v, k) => Math.min(TERRA.shore, G0[k] + v))
   const shape = () => {
-    for (let k = 0; k < N; k++) { H[k] = G0[k] + keep[k] * T[k] + Xc[k]; jb[k] = keep[k] * jb0[k] }
+    for (let k = 0; k < N; k++) { H[k] = Math.max(G0[k] + keep[k] * T[k] + Xc[k], dry[k]); jb[k] = keep[k] * jb0[k] }
     const W = Float32Array.from(H)
     for (let changed = true; changed; ) {
       changed = false
@@ -635,7 +719,7 @@ export function terraRoom(graph, macro, id) {
       }
     }
     for (let k = 0; k < N; k++) if (W[k] - H[k] < 1.15) H[k] = W[k]
-    // No cliff of 3-4 m: a foot under one of 3-3.5 m rises to leave 2.8 m, under 3.5-4 m falls to leave 4.3 m, the ground around it (its own side, within 6 m) eased along.
+    // No cliff of 3-4 m: a foot under one of 3-3.5 m rises to leave 2.8 m, under 3.5-4 m falls to leave 4.3 m (rises if that would sink it under dry), the ground around it (its own side, within 6 m) eased along.
     for (let pass = 0; pass < 4; pass++) {
       const up = new Float32Array(N), dn = new Float32Array(N)
       for (let k = n; k < N - n; k++) {
@@ -646,7 +730,7 @@ export function terraRoom(graph, macro, id) {
           let c = k + d
           for (let s = 1; s < 25 && c + d >= 0 && c + d < N && H[c + d] - H[c] > MOVE.step; s++) c += d
           const J = H[c] - H[k]
-          if (J >= 3 && J < 3.5) raise = Math.max(raise, J - 2.8)
+          if ((J >= 3 && J < 3.5) || (J >= 3.5 && J < MOVE.death && H[k] - (4.3 - J) < dry[k])) raise = Math.max(raise, J - 2.8)
           else if (J >= 3.5 && J < MOVE.death) lower = Math.max(lower, 4.3 - J)
         }
         if (!raise && !lower) continue
@@ -657,7 +741,7 @@ export function terraRoom(graph, macro, id) {
           up[q] = Math.max(up[q], w * raise); dn[q] = Math.max(dn[q], w * lower)
         }
       }
-      for (let k = 0; k < N; k++) H[k] += up[k] - dn[k]
+      for (let k = 0; k < N; k++) H[k] = Math.max(H[k] + up[k] - dn[k], dry[k])
     }
   }
   shape()
@@ -1010,7 +1094,7 @@ export function terraRoom(graph, macro, id) {
     d.y = F[k]
     if (kind[k] !== KIND.FLOOR) throw new Error(`room ${id}: node at ${d.at} is not on the floor`)
   }
-  const glade = nodes.filter((d) => d.kind === 'glade')
+  const glade = nodes.filter((d) => d.kind === 'glade' && !d.place)
   pick(glade).kind = 'feature'
   pick(glade.filter((d) => d.kind === 'glade')).kind = 'lair'
   nodes.forEach((d, r) => { if (d.kind !== 'exit') d.id = `${d.kind[0]}${r}` })
@@ -1049,16 +1133,28 @@ export function terraRoom(graph, macro, id) {
     for (let t = 0; t <= len + 4; t++) onTrail[pix(d.at[0] + ((dx - d.at[0]) * t) / len, d.at[1] + ((dz - d.at[1]) * t) / len)] = 1
   }
   const trail = Float32Array.from(dist2(onTrail, n), Math.sqrt)
+  // Docks: one per 300 m of the room's waterline, give or take one by the room's seed (many rooms none), each where a path comes within 15 m of the water, clear of other rooms and 60 m from another dock, running 9-13 m straight out to sea from 3 m up the shore, its deck at the shore's floor and at least 0.9 m over the sea. Drawn only (lab-bake.js dockMesh); the walk never steps on it.
+  const shoreline = []
+  for (let k = n; k < N - n; k++) if (label[k] === id && signed[k] >= 0 && signed[k] < 1 && kind[k] === KIND.FLOOR && trail[k] <= 15 && landOff(k) >= 15) shoreline.push(k)
+  let coastLen = 0
+  for (let k = 0; k < N; k++) if (label[k] === id && signed[k] >= 0 && signed[k] < 1) coastLen++
+  const docks = [], want = Math.floor(coastLen / 300 + u01(room.seed, 0xd0c))
+  for (const k of shoreline.sort((a, b) => trail[a] - trail[b] || a - b)) {
+    if (docks.length >= want) break
+    const i = k % n, j = (k / n) | 0
+    if (docks.some((d) => Math.hypot(d.at[0] - i, d.at[1] - j) < 60)) continue
+    const gx = sample(signed, i + 5, j) - sample(signed, i - 5, j), gz = sample(signed, i, j + 5) - sample(signed, i, j - 5), g = Math.hypot(gx, gz) || 1
+    docks.push({ at: [i + (3 * gx) / g, j + (3 * gz) / g], dir: [-gx / g, -gz / g], len: 9 + 4 * u01(room.seed, k, 0xd0d), y: Math.max(F[k], 0.9) })
+  }
 
   // Each pixel's look: its room's biome, blended half way to the nearest other room's at their shared line, so colour crosses a border without a seam; wood on wooden decks, water in rivers.
   const looks = new Float32Array(N * 15), parts = ['grass', 'rock', 'rock2', 'path', 'sky']
+  const shoreRGB = new Float32Array(N * 6)
   for (let k = 0; k < N; k++) {
-    let L = label[k], dL = Infinity
-    if (L < 0) for (const l of ids) if (l >= 0 && dist.get(l)[k] < dL) { dL = dist.get(l)[k]; L = l }
-    let M = -1, dM = Infinity
-    for (const l of ids) if (l >= 0 && l !== L && dist.get(l)[k] < dM) { dM = dist.get(l)[k]; M = l }
-    const a = styleOf(biomeOf(L)).look, b = M >= 0 ? styleOf(biomeOf(M)).look : a, w = M >= 0 ? 0.5 * (1 - smoothstep(0, 20, dM)) : 0
-    parts.forEach((p, o) => { const pa = a[p] ?? a.rock, pb = b[p] ?? b.rock; for (let ch = 0; ch < 3; ch++) looks[k * 15 + o * 3 + ch] = pa[ch] + (pb[ch] - pa[ch]) * w })
+    const L = own[k], M = other[k], w = blend[k], a = styleOf(biomeOf(L)), b = M >= 0 ? styleOf(biomeOf(M)) : a
+    parts.forEach((p, o) => { const pa = a.look[p] ?? a.look.rock, pb = b.look[p] ?? b.look.rock; for (let ch = 0; ch < 3; ch++) looks[k * 15 + o * 3 + ch] = pa[ch] + (pb[ch] - pa[ch]) * w })
+    const ra = a.shore.rock ?? a.look.rock, rb = b.shore.rock ?? b.look.rock
+    for (let ch = 0; ch < 3; ch++) { shoreRGB[k * 6 + ch] = a.shore.sand[ch] + (b.shore.sand[ch] - a.shore.sand[ch]) * w; shoreRGB[k * 6 + 3 + ch] = ra[ch] + (rb[ch] - ra[ch]) * w }
   }
   const look = Object.fromEntries(parts.map((p) => [p, [0, 0, 0]]))
   field.lookAt = (k, y) => {
@@ -1066,14 +1162,19 @@ export function terraRoom(graph, macro, id) {
     const dk = deckOf[k] >= 0 ? decks[deckOf[k]] : null, paint = (rgb) => { for (const p of ['grass', 'rock', 'rock2']) for (let ch = 0; ch < 3; ch++) look[p][ch] = rgb[ch] }
     if (dk && dk.kind !== 'stone' && y <= deckY[k] + 0.2 && y >= deckY[k] - 1.6) paint(WOOD)
     else if (cut[k] === 2 && y < Lo[k] + 1.2) paint(WATER)
+    // Sand on a beach up to 1.5 m over its own ground's rise; the coast's rock up to 1 m over its rim, faded 6-14 m inland.
+    else if (sandW[k] > 0 && y < 0.3 + Math.max(0, signed[k]) * 0.07 + 1.5) for (const p of ['grass', 'rock', 'rock2', 'path']) for (let ch = 0; ch < 3; ch++) look[p][ch] += (shoreRGB[k * 6 + ch] - look[p][ch]) * sandW[k]
+    const rw = coastW[k] * (1 - smoothstep(6, 14, signed[k]))
+    if (rw > 0 && !dk) for (const p of ['rock', 'rock2']) for (let ch = 0; ch < 3; ch++) look[p][ch] += (shoreRGB[k * 6 + 3 + ch] - look[p][ch]) * rw
     return look
   }
 
   const lab = {
-    seed: room.seed, size, biome: room.biome, hills: st.hills, bound: { label }, nodes, edges, strokes: [], cave: null,
+    seed: room.seed, size, biome: room.biome, hills: st.hills, bound: { label }, nodes, edges, strokes: [], cave: null, docks,
+    places: nodes.filter((d) => d.place).map((d) => ({ kind: d.place, node: d.id, at: d.at, r: d.r, y: d.y })),
     room: { id, scale: s, origin: [ox, oz], lost, relief: Math.max(...nodes.map((d) => d.y)) - Math.min(...nodes.map((d) => d.y)) },
   }
-  Object.assign(field, { lab, trail, links, route, byId: new Map(nodes.map((d) => [d.id, d])), terra: { label, doors, borders: [...used], crossings, drops, wraps, barriers, stepPx, faces: { count: real.length, walled: real.filter((f) => f.wall).length }, traps, near, pieces, G0, H } })
+  Object.assign(field, { lab, trail, links, route, byId: new Map(nodes.map((d) => [d.id, d])), terra: { label, doors, borders: [...used], crossings, drops, wraps, barriers, stepPx, faces: { count: real.length, walled: real.filter((f) => f.wall).length }, traps, near, pieces, G0, H, coast: coastW, signed } })
   return { lab, field, dropped: [] }
 }
 

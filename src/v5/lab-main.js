@@ -13,7 +13,7 @@ import { styleOf } from './style.js'
 import { LOOK, meshField } from './mesh.js'
 import { verify } from './verify.js'
 import { scatter } from './scatter.js'
-import { heightMesh, decodeRoom } from './lab-bake.js'
+import { heightMesh, decodeRoom, dockMesh } from './lab-bake.js'
 import { createLabTrees } from './lab-trees.js'
 
 const params = new URLSearchParams(location.search)
@@ -213,6 +213,7 @@ function faults() {
 }
 
 groups.terrain.add(props())
+for (const d of lab.docks ?? []) groups.terrain.add(dockMesh(d))
 groups.graph = graphLayer()
 groups.trees = trees()
 const treesReady = createLabTrees(renderer).then((t) => {

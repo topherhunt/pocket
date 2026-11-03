@@ -4,12 +4,13 @@ import { LAB } from '../src/v5/lab-graph.js'
 import { sculpt, KIND, MOVE, dist2 } from '../src/v5/sculpt.js'
 import { meshField, gridAt } from '../src/v5/mesh.js'
 import { verify } from '../src/v5/verify.js'
-import { ROOM5 } from '../src/v5/room-lab.js'
-import { terraRoom, CROSS_LEAST } from '../src/v5/terra.js'
+import { ROOM5, islandLabel } from '../src/v5/room-lab.js'
+import { terraRoom, CROSS_LEAST, shoreAt, TERRA } from '../src/v5/terra.js'
 import { styleOf } from '../src/v5/style.js'
 import { topSurface } from '../src/v5/island.js'
 import { planGraph } from '../src/v4/graph.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
+import { underSea } from './lib/v5-dry.mjs'
 
 let failed = 0
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++ }
@@ -166,9 +167,52 @@ for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   const shut = lab.nodes.filter((d) => d.kind === 'exit' && !(Math.abs(top[d.door.at[1] * f.n + d.door.at[0]] - d.door.y) < 1.5))
   check(!shut.length, `room ${id}'s doorways stand open at the cell line${shut.length ? ': not to ' + shut.map((d) => d.to).join(', ') : ''}`)
   if (id === 74) check(f.kind.some((k) => k === KIND.WATER), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water`)
+  const sea = underSea(f, id, verify(f, grid))
+  check(!sea.walked && !sea.route, `room ${id} stays above the sea: ${sea.text}`)
+}
+{ // The 45-room plan's coastal forest 5 crossed a sunk ravine under the sea; scripts/check-v5-dry.mjs sweeps every room.
+  const g45 = planGraph(macro, { seed: 1, rooms: 45, minExits: ROOM5.minExits, shares: ROOM5.shares }), f = terraRoom(g45, macro, 5).field, w = underSea(f, 5, verify(f, f.fillGrid()))
+  check(!w.walked && !w.route, `rooms=45 room 5 (${f.lab.biome}) stays above the sea: ${w.text}`)
 }
 check(kinds.size >= 4 && kinds.has('step'), `borders vary, with a step cliff between a higher and a lower room: ${[...kinds].join(', ')}`)
 check(dropRooms >= ropeRooms, `rooms take a 1.8-3 m drop for their one-way hop at least as often as a rope: ${dropRooms} drops, ${ropeRooms} ropes in 7 rooms`)
+// Shores and places (09-terrain-v5.md "One sheet", Coast and Places).
+{ // The share of coast rocky: island points every 4 m with sea 4 m off, each under its own room's dials (no border blend), so a share of points, not of metres.
+  const L = islandLabel(graph, macro), s = ROOM5.scale, g0 = macro.origin * s, g1 = g0 + (macro.n - 1) * macro.cell * s
+  let pts = 0, rock = 0
+  for (let gz = g0; gz < g1; gz += 4) for (let gx = g0; gx < g1; gx += 4) {
+    const l = L(gx / s, gz / s)
+    if (l < 0 || ![[4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => L((gx + a) / s, (gz + b) / s) < 0)) continue
+    const sh = styleOf(graph.rooms[l].biome).shore
+    pts++; rock += shoreAt(gx, gz, l === graph.start ? { ...sh, rocky: 0 } : sh).w > 0.5
+  }
+  check(rock >= 0.4 * pts && rock <= 0.6 * pts, `the coast is about half beach, half rocky: ${((100 * rock) / pts).toFixed(0)}% rocky of ${pts} coast points`)
+}
+for (const id of [graph.start, 74, 30]) { // A rocky shore's lip stands a droppable 1.8-3 m over the sea, never 0.8-1.8 or 3-4 (R9); the share allows the lip's ends, where it eases into beach. Lip: the room's floor 0-2 m in from the waterline where the coast is rocky.
+  const f = room(id), t = f.terra, lip = []
+  for (let k = 0; k < f.N; k++) if (t.label[k] === id && t.coast[k] > 0.9 && t.signed[k] >= 0 && t.signed[k] < 2 && f.kind[k] === KIND.FLOOR) lip.push(f.F[k])
+  const bad = lip.filter((y) => (y > MOVE.step && y < MOVE.ledge) || (y > MOVE.safe && y < MOVE.death)).length
+  check(bad <= 0.1 * lip.length && (TERRA.banks || lip.every((y) => y < MOVE.death)), `room ${id}'s rocky shore drops 1.8-3 m to the sea: ${bad} of ${lip.length} lip px in a forbidden band${TERRA.banks ? '' : ', none 4 m or more'}`)
+}
+{ // The opening: a wreck glade on the start room's sand, a straight floor walk from it down into the sea (a line, not verify's flood), and a level hut glade 10-20 m from the shore.
+  const f = room(graph.start), t = f.terra, n = f.n, lab = f.lab, wreck = lab.nodes.find((d) => d.place === 'wreck'), hut = lab.nodes.find((d) => d.place === 'hut')
+  const sg = (x, z) => t.signed[Math.round(z) * n + Math.round(x)]
+  let [x, z] = wreck.at, walked = true, wet = false
+  for (let q = 0; q < 40 && !wet; q++) {
+    const gx = sg(x + 2, z) - sg(x - 2, z), gz = sg(x, z + 2) - sg(x, z - 2), g = Math.hypot(gx, gz) || 1, k0 = Math.round(z) * n + Math.round(x)
+    x -= gx / g; z -= gz / g
+    const k = Math.round(z) * n + Math.round(x)
+    if (f.kind[k] === KIND.WATER) wet = true
+    else if (f.kind[k] !== KIND.FLOOR || Math.abs(f.F[k] - f.F[k0]) > MOVE.step) walked = false
+  }
+  check(wreck.y < 1.5 && walked && wet && lab.edges.some((e) => e.a === wreck.id || e.b === wreck.id), `room ${graph.start}'s wreck glade stands on its beach and walks down into the sea: y ${wreck.y.toFixed(2)}, ${walked && wet ? 'walked' : 'blocked'}`)
+  const hs = sg(...hut.at), lv = disc(f, hut)
+  check(hs >= 10 && hs <= 20 && lv.level >= 0.9, `room ${graph.start}'s hut glade is level, 10-20 m from the shore: ${hs.toFixed(1)} m, ${(100 * lv.level).toFixed(0)}% within 0.75 m`)
+}
+for (const id of [1, 8, 29]) { // Towns and settlements: the place glade's disc is floor, 90% of it within 0.75 m of its centre, at least 20 m (settlements 14 m) across in radius, reached by 2 paths.
+  const f = room(id), d = f.lab.nodes.find((q) => q.place === graph.rooms[id].place.kind), lv = disc(f, d), deg = f.lab.edges.filter((e) => e.a === d.id || e.b === d.id).length
+  check(d.r >= (d.place === 'town' ? 20 : 14) && lv.floor >= 0.95 && lv.level >= 0.9 && deg >= 2, `room ${id}'s ${d.place} glade is flat: radius ${d.r.toFixed(0)} m, ${(100 * lv.floor).toFixed(0)}% floor, ${(100 * lv.level).toFixed(0)}% within 0.75 m, ${deg} paths`)
+}
 // Seams: two neighbouring rooms' fields agree within 8 m of the line they share (where both draw), inside both patches, wherever the value is within 3 m of the surface (deeper air or rock is never meshed).
 for (const id of [44, 33]) {
   const a = room(id), to = a.lab.nodes.find((d) => d.kind === 'exit').to, b = room(to), [ax, az] = a.lab.room.origin, [bx, bz] = b.lab.room.origin, la = a.terra.label, lb = b.terra.label
@@ -186,6 +230,15 @@ for (const id of [44, 33]) {
 }
 
 // A room's cliffs, by metre of foot on its floor: each a rise of 1.8 m or more climbed straight from the foot while each metre rises more than a step (a deck overhead is no cliff). Ledge and heights count cliffs topped by floor; lean, only cliffs of MOVE.death or more (the rugged face of a shorter drop reads as leaning back whatever its profile), classes every cliff, rock and ridge as overhanging (somewhere above a quarter of its height it juts out past that height's face by a tenth of its height, at least 0.75 m), else leaning back (its face 30% further back per metre between a quarter and three quarters up), else sheer.
+function disc(f, d) {
+  let c = 0, floor = 0, level = 0
+  for (let j = -d.r; j <= d.r; j++) for (let i = -d.r; i <= d.r; i++) {
+    if (i * i + j * j > d.r * d.r) continue
+    const k = Math.round(d.at[1] + j) * f.n + Math.round(d.at[0] + i)
+    c++; floor += f.kind[k] === KIND.FLOOR; level += Math.abs(f.F[k] - d.y) <= 0.75
+  }
+  return { floor: floor / c, level: level / c }
+}
 function cliffs(f, id, top) {
   const n = f.n, heights = [0, 0, 0], lean = [0, 0, 0]
   let ledge = 0

@@ -3,7 +3,7 @@ import THREE from '../three-instance.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { styleOf } from './style.js'
 import { LOOK } from './mesh.js'
-import { SKIRT, decodeRoom, heightMesh as bakeMesh } from './lab-bake.js'
+import { SKIRT, decodeRoom, dockMesh, heightMesh as bakeMesh } from './lab-bake.js'
 
 const params = new URLSearchParams(location.search)
 const $ = (id) => document.getElementById(id)
@@ -80,6 +80,7 @@ function treesOf(r) {
     mb.setMatrixAt(t, m.compose(v.set(x, y + s * 0.6, z), q.setFromAxisAngle(up, t * 2.4), sc.set(s, s * 1.1, s)))
   }
   g.add(mt, mc, mb)
+  for (const d of r.docks) g.add(dockMesh(d))
   return g
 }
 
