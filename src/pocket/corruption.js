@@ -3,7 +3,7 @@
 import { mulberry32 } from '../sim/mathx.js'
 import { hash32 } from '../sim/score.js'
 import { Noise } from '../sim/noise.js'
-import { boxBlur } from '../v3/generate.js'
+import { boxBlur } from '../sim/blur.js'
 import { HABITATS, SURFACE, TIER_ORDER, UNSEEN, WATER } from './habitat.js'
 
 export const CORRUPTION = {

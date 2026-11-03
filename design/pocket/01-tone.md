@@ -9,4 +9,4 @@
 - **The player is a stranger.** A shipwreck survivor with nothing, owed nothing. Trust is earned one person at a time.
 - **Majesty is a budget item.** Vistas, weather, dawn light and silhouettes of apex creatures on far ridges are where the art budget goes. The Quest 2 constraints in `DESIGN.md` still decide how.
 
-**Not Pokemon:** no cheerful gym circuit, no cartoon proportions, no creature that exists only to be a pun. **Not Skyrim:** no gore, and no real-time twitch combat. Fights are structured, turn by turn, and decided by preparation and judgment.
+**Not Pokemon:** no cheerful gym circuit, no cutesy or anime proportions, no creature that exists only to be a pun. The look is stylized and somewhat cartoonish, because Horizon's realism needs texture and polygon budgets the Quest 2 lacks; the attitude stays grounded and serious. **Not Skyrim:** no gore, and no real-time twitch combat. Fights are structured, turn by turn, and decided by preparation and judgment.

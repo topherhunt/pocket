@@ -146,10 +146,28 @@ export class Player {
    * through, so her eye height, her stride across the room and her hands all
    * shrink with it; every metre LOCOMOTION states is hers, so it is scaled
    * here too. `terrainHeight` carries its own (WalkSurface's `scale`).
+   *
+   * `bounds` is { x0, x1, z0, z1 }, the rectangle her rig stays in (the legacy world's edge by default). `rule` is { hop, ctx }: move.js's hop and its { parasail, swim }, which replaces the slope rule with it; the ground must then answer spanAt and crossesCorner (world/ground.js), and `hurt` is the hit points the last landing cost. Without a rule she walks as she always has.
    */
-  constructor(rig, camera, terrainHeight, { scale = 1 } = {}) {
+  constructor(rig, camera, terrainHeight, { scale = 1, bounds = null, rule = null } = {}) {
     this.rig = rig
     this.camera = camera
+    if (bounds === null) bounds = { x0: -WORLD_HALF + 32, x1: WORLD_HALF - 32, z0: -WORLD_HALF + 32, z1: WORLD_HALF - 32 }
+    if (!(Number.isFinite(bounds.x0) && Number.isFinite(bounds.x1) && Number.isFinite(bounds.z0) && Number.isFinite(bounds.z1) && bounds.x0 < bounds.x1 && bounds.z0 < bounds.z1)) {
+      throw new Error(`Player: bounds need finite x0 < x1 and z0 < z1, not ${JSON.stringify(bounds)}`)
+    }
+    if (rule !== null && (typeof rule.hop !== 'function' || typeof rule.ctx !== 'object' || rule.ctx === null)) throw new Error('Player: a rule is { hop, ctx }')
+    this.bounds = bounds
+    this.rule = rule
+    this.hurt = 0
+    this._pendingHurt = 0
+    this._stepHurt = 0
+    this.pathHurt = 0
+    this.pathY = null
+    this._sa = {}
+    this._sm = {}
+    this._sb = {}
+    this._su = {}
     this.setScale(scale)
     this.setGround(terrainHeight)
     this._obstacle = { x: 0, z: 0, r: 0 }
@@ -201,6 +219,7 @@ export class Player {
   /** Her size against the world, from now (see the constructor); her walk surface takes its own (WalkSurface.setScale). */
   setScale(scale) {
     if (!(scale > 0)) throw new Error(`Player: scale must be positive, not ${scale}`)
+    if (this.rule !== null && scale !== 1) throw new Error(`Player: the movement rule is in whole metres, not scale ${scale}`)
     this.scale = scale
     this.rig.scale.setScalar(scale)
   }
@@ -214,6 +233,7 @@ export class Player {
    * (WalkSurface.waterAt), so a house's walk is dry.
    */
   setGround(terrainHeight) {
+    if (this.rule !== null && (typeof terrainHeight.spanAt !== 'function' || typeof terrainHeight.crossesCorner !== 'function')) throw new Error('Player.setGround: a rule needs a ground with spanAt and crossesCorner')
     this.th = terrainHeight
     this.obstacles = typeof terrainHeight.obstacleAt === 'function' ? terrainHeight : null
     this.capsule = typeof terrainHeight.fits === 'function' ? terrainHeight : null
@@ -223,7 +243,7 @@ export class Player {
   }
 
   _waterAt(x, z) {
-    return this.water === null ? null : this.water.waterAt(x, z)
+    return this.water === null ? null : this.water.waterAt(x, z, this.standY)
   }
 
   /** Where her feet float with her eye swimEyeClear over a surface at `level`. */
@@ -240,6 +260,7 @@ export class Player {
     const p = this.rig.position
     this.swimming = this.held = false
     this._fallTop = null
+    this._pendingHurt = 0
     this.smoothY = this.standY = p.y = ground
     const level = this._waterAt(p.x, p.z)
     if (level === null) return
@@ -252,6 +273,7 @@ export class Player {
   _startSwim(headUp, y) {
     this.swimming = true
     this._fallTop = null
+    this._pendingHurt = 0
     this._headUp = headUp
     this.swimY = y
     this._bobGain = 0
@@ -345,6 +367,7 @@ export class Player {
     this.speed = 0
     this.fell = 0
     this._fallTop = null
+    this._pendingHurt = 0
     const head = this.headPosition().clone()
     this._q.setFromAxisAngle(UP, Math.atan2(Math.cos(heading), -Math.sin(heading)) - this.headYaw())
     this.rig.position.sub(head).applyQuaternion(this._q).add(head)
@@ -360,6 +383,7 @@ export class Player {
     this.flying = this.swimming = false
     this.speed = 0
     this._fallTop = null
+    this._pendingHurt = 0
     this.held = true
     this.smoothY = this.standY = this.rig.position.y = y
   }
@@ -371,6 +395,7 @@ export class Player {
     p.z += dz
     this.held = false
     this._fallTop = null
+    this._pendingHurt = 0
     this.standY = this.th.heightAt(p.x, p.z, this.standY)
   }
 
@@ -518,6 +543,7 @@ export class Player {
   //         turn: raw stick X, unstick: bool, instant: bool}
   update(dt, input) {
     this.fell = 0
+    this.hurt = 0
     // Travel runs before anything else and consumes the frame. Input is ignored
     // rather than blended: see the note on it being a rail in LOCOMOTION.
     if (this.travel) {
@@ -600,6 +626,8 @@ export class Player {
     this.rig.position.y = this.smoothY
     if (!steep && this._fallTop !== null && this.smoothY - bottom < L.fallArrive * this.scale) {
       if (!deep) this.fell = (this._fallTop - ground) / this.scale
+      this.hurt = this._pendingHurt
+      this._pendingHurt = 0
       this._fallTop = null
     }
 
@@ -649,15 +677,15 @@ export class Player {
       const n = this._step.length()
       if (n > 1e-6) {
         this._step.multiplyScalar((this.speed * dt) / n)
-        const nx = THREE.MathUtils.clamp(p.x + this._step.x, -WORLD_HALF + 32, WORLD_HALF - 32)
-        const nz = THREE.MathUtils.clamp(p.z + this._step.z, -WORLD_HALF + 32, WORLD_HALF - 32)
+        const nx = THREE.MathUtils.clamp(p.x + this._step.x, this.bounds.x0, this.bounds.x1)
+        const nz = THREE.MathUtils.clamp(p.z + this._step.z, this.bounds.z0, this.bounds.z1)
         // A mantle out of the water: onto anything within her reach of her
         // feet, or of the surface by half that.
         const bank = this.th.heightAt(nx, nz, this.swimY)
         const wall = bank > Math.max(this.swimY + this.th.reach, level + 0.5 * this.th.reach)
         const trunk = this.obstacles && !this.obstacles.obstacleAt(p.x, p.z, this._obstacle) &&
           this.obstacles.obstacleAt(nx, nz, this._obstacle)
-        this.blocked = wall || !!trunk
+        this.blocked = wall || !!trunk || (this.rule !== null && Number.isNaN(this._ruleStep(p.x, p.z, this.standY, nx - p.x, nz - p.z)))
         if (!this.blocked) {
           p.x = nx
           p.z = nz
@@ -735,8 +763,8 @@ export class Player {
     const p = this.rig.position
     const headUp = this.headPosition().y - p.y
     const x0 = p.x, y0 = p.y, z0 = p.z
-    p.x = THREE.MathUtils.clamp(p.x + this._step.x, -WORLD_HALF + 32, WORLD_HALF - 32)
-    p.z = THREE.MathUtils.clamp(p.z + this._step.z, -WORLD_HALF + 32, WORLD_HALF - 32)
+    p.x = THREE.MathUtils.clamp(p.x + this._step.x, this.bounds.x0, this.bounds.x1)
+    p.z = THREE.MathUtils.clamp(p.z + this._step.z, this.bounds.z0, this.bounds.z1)
     p.y += this._step.y
 
     if (typeof this.th.solidAt === 'function') {
@@ -968,14 +996,15 @@ export class Player {
 
     this.blocked = false
     if (!sidled) this._sidle = 0
-    const nx = THREE.MathUtils.clamp(this.rig.position.x + dx, -WORLD_HALF + 32, WORLD_HALF - 32)
-    const nz = THREE.MathUtils.clamp(this.rig.position.z + dz, -WORLD_HALF + 32, WORLD_HALF - 32)
+    const nx = THREE.MathUtils.clamp(this.rig.position.x + dx, this.bounds.x0, this.bounds.x1)
+    const nz = THREE.MathUtils.clamp(this.rig.position.z + dz, this.bounds.z0, this.bounds.z1)
     this.rig.position.x = nx
     this.rig.position.z = nz
     // The ground at the far end of the step is the ground she now stands on,
     // and what update() asks the next one from -- a mantle onto a ledge is
     // decided here, not by the damped follower.
     this.standY = h1
+    this._pendingHurt += this._stepHurt
   }
 
   // The fraction of the step (dx, dz) she can take before it is refused -- by
@@ -1060,6 +1089,8 @@ export class Player {
     // topmost surface at the start; the headroom along the way is her capsule
     // at PATH_SHOULDER of her ring.
     let y = this.th.heightAt(x, z, y0)
+    this.pathHurt = 0
+    this.pathY = null
     // Starting in a trunk, a body or stone at her head, every rule is waived
     // until the path first comes clear, as _enters waives a step: else the
     // first sample is still inside and nothing could get her out. It must
@@ -1070,9 +1101,9 @@ export class Player {
       if (step > 1e-6) {
         h = this._walkable(x, z, y, dx, dz, step)
         if (Number.isNaN(h)) {
-          if (!leaving) return false
+          if (!leaving || this.rule !== null) return false // the waiver is for stone and trunks, never for a refused hop
           h = this.th.heightAt(x + dx, z + dz, y)
-        }
+        } else if (this.rule !== null) this.pathHurt += this._stepHurt
       }
       x += dx
       z += dz
@@ -1082,7 +1113,9 @@ export class Player {
       } else leaving = false
       y = h
     }
-    return !leaving
+    if (leaving) return false
+    this.pathY = y
+    return true
   }
 
   // Whether (x, z) is in a trunk or a body, or her capsule there (PATH_SHOULDER of her ring) with feet at the higher of `y` and `h` meets stone.
@@ -1109,6 +1142,7 @@ export class Player {
    * asked from her feet, so a stone over her head is not ground at either end.
    */
   _walkable(x, z, y, dx, dz, dist) {
+    if (this.rule !== null) return this._ruleStep(x, z, y, dx, dz)
     const h0 = this.th.heightAt(x, z, y)
     const h1 = this.th.heightAt(x + dx, z + dz, h0)
     if ((h1 - h0) / dist <= this._maxTan) return h1
@@ -1118,7 +1152,35 @@ export class Player {
     return (h2 - h0) / stride <= this._maxTan ? h1 : NaN
   }
 
+  // The rule's step from (x, z), feet at `y`, along (dx, dz): the ground at its far end, or NaN when move.js's hop refuses it. Sets _stepHurt to what it costs. A step across a column corner goes through one of the two columns beside it, as the bake's four-neighbour flood does. A frame is 2 cm, so most steps stay in a span and hop nothing.
+  _ruleStep(x, z, y, dx, dz) {
+    const th = this.th
+    const x2 = x + dx, z2 = z + dz
+    this._stepHurt = 0
+    const a = th.spanAt(x, z, y, this._sa)
+    if (a === null) return th.spanAt(x2, z2, y, this._sb) === null ? NaN : this._sb.top // standing in rock: any way out, as _enters waives
+    if (!th.crossesCorner(x, z, x2, z2)) return this._hopTo(a, x2, z2, this._sb) ? this._sb.top : NaN
+    for (let k = 0; k < 2; k++) {
+      this._stepHurt = 0
+      const mx = k === 0 ? x2 : x, mz = k === 0 ? z : z2
+      if (this._hopTo(a, mx, mz, this._sm) && this._hopTo(this._sm, x2, z2, this._sb)) return this._sb.top
+    }
+    this._stepHurt = 0
+    return NaN
+  }
+
+  // Whether move.js's hop lets the span `a` go on to the one at (x, z); adds its hurt to _stepHurt, writes that span to `out`.
+  _hopTo(a, x, z, out) {
+    if (this.th.spanAt(x, z, a.level, out) === null) return false
+    if (out.id === a.id) return true
+    const r = this.rule.hop(a, out, this.rule.ctx)
+    if (!r.ok) return false
+    if (r.hurt !== undefined) this._stepHurt += r.hurt
+    return true
+  }
+
   _unstick(origin) {
+    if (this.rule !== null) return this._unstickSpan(origin)
     if (this.th.slopeAt(origin.x, origin.z) <= (LOCOMOTION.maxSlopeDeg * Math.PI) / 180) return
     for (let r = 3; r <= 80; r += 3) {
       for (let a = 0; a < 16; a++) {
@@ -1128,6 +1190,32 @@ export class Player {
         if (this.th.slopeAt(tx, tz) <= (LOCOMOTION.maxSlopeDeg * Math.PI) / 180) {
           this.rig.position.x += tx - origin.x
           this.rig.position.z += tz - origin.z
+          this.speed = 0
+          return
+        }
+      }
+    }
+    console.warn('unstick found no walkable cell within 80 m')
+  }
+
+  // Rule mode: she is on a slide span or in rock. Moved to the nearest ground she could walk to for free (pathClear vouches), else, since a slide region is itself unwalkable, to the nearest span she can stand on.
+  _unstickSpan(origin) {
+    const th = this.th, s = this._su
+    const y = this.standY
+    if (th.spanAt(origin.x, origin.z, y, s) !== null && !s.slide) return
+    for (const vouched of [true, false]) {
+      for (let r = 3; r <= 80; r += 3) {
+        for (let a = 0; a < 16; a++) {
+          const ang = (a / 16) * Math.PI * 2 + r * 0.37
+          const tx = origin.x + Math.cos(ang) * r
+          const tz = origin.z + Math.sin(ang) * r
+          if (tx < this.bounds.x0 || tx > this.bounds.x1 || tz < this.bounds.z0 || tz > this.bounds.z1) continue
+          if (th.spanAt(tx, tz, y, s) === null || s.slide) continue
+          const top = s.top
+          if (vouched ? !this.pathClear(origin.x, origin.z, tx, tz, y) || this.pathHurt !== 0 : !th.fits(tx, tz, top, null)) continue
+          this.rig.position.x += tx - origin.x
+          this.rig.position.z += tz - origin.z
+          this.standY = vouched ? this.pathY : top
           this.speed = 0
           return
         }

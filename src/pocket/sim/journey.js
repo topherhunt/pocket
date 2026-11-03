@@ -61,6 +61,7 @@ const TIERS = 'HCSFA'
  */
 export function journey({ seed, minutes, style = 'tamer', world, finale = false }) {
   const r = mulberry32(seed)
+  const CELL = 'cell' in world ? world.cell : SPAWN.cell
   const pick = (list) => list[Math.floor(r() * list.length)]
   const party = new Party()
   const S = startKit(createPurse())
@@ -105,20 +106,36 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
   const pay = (k, n) => { S.purse = give(S.purse, {}, -n); rep.spent[k] += n }
 
   // Travel `to` over `legs`: time at PLAY.speed, and the wild groups and trainers on the way, cell by cell along the line.
-  const travel = (to, { road = false } = {}) => {
-    const from = pos, d = dist(from, to), n = Math.max(1, Math.ceil(d / SPAWN.cell))
+  // A world with `legs` (sim/room-world.js) routes the walk door to door through its rooms, a leg's `door` is a Guardian to beat to pass and its `room` is announced to the world on arrival; returns false when a Guardian stops her.
+  const travel = (to, opts = {}) => {
+    for (const leg of world.legs ? world.legs(pos, to) : [to]) if (!walk(leg, opts)) return false
+    return true
+  }
+  const gate = (door) => {
+    if (world.beaten(door.id)) return true
+    const out = fightOver([door.member], { danger: Math.min(1, door.member.level / 60), untameable: true, why: `Guardian ${door.id}`, at: door.at })
+    if (out.result !== 'won') { world.failed(door.id); return false }
+    world.beat(door.id)
+    first(`guardian:${door.id}`)
+    return true
+  }
+  const walk = (to, { road = false }) => {
+    const from = pos, d = dist(from, to), n = Math.max(1, Math.ceil(d / CELL))
     const dang = road ? world.roadDanger(from, to) : null
     let trainers = 0
     if (road) for (let u = r(); trainers < PLAY.trainerMax && u < 1 - Math.exp(-PLAY.trainerPerM * d); u = 1) trainers++
     for (let k = 1; k <= n; k++) {
       pos = { x: from.x + ((to.x - from.x) * k) / n, z: from.z + ((to.z - from.z) * k) / n }
       spend(d / n / PLAY.speed / 60)
-      const i = Math.floor(pos.x / SPAWN.cell), j = Math.floor(pos.z / SPAWN.cell)
+      const i = Math.floor(pos.x / CELL), j = Math.floor(pos.z / CELL)
       const g = world.surfaceGroup(i, j, time(), road)
       if (g) rep.seek.groups++
       if (g && g.active) meet(g, i, j, `${i},${j},${day()}`, false)
     }
     for (let t = 0; t < trainers; t++) trainerFight(dang)
+    if (to.door && !gate(to.door)) return false
+    if (to.room !== undefined) for (const ev of world.arrive(to.room, to)) first(ev)
+    return true
   }
 
   // A fight over `members` (wild [{ form, level }]). Returns { result: 'won' | 'fled' | 'blackout' | 'stalled' | 'nobody', tamed, fight }.
@@ -227,7 +244,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
         key = `c${ground.index},${c},${day()}`
       } else {
         const x = ground.x + (r() * 2 - 1) * PLAY.cellR, z = ground.z + (r() * 2 - 1) * PLAY.cellR
-        const i = Math.floor(x / SPAWN.cell), j = Math.floor(z / SPAWN.cell)
+        const i = Math.floor(x / CELL), j = Math.floor(z / CELL)
         g = world.surfaceGroup(i, j, time())
         key = `${i},${j},${day()}`
         if (g) { g.i = i; g.j = j }
@@ -352,13 +369,15 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
 
   // The ground for this stint: within reach, under the most danger the party dares (DAY.dareShare of what turns up sits dareBelow or more under its level).
   const groundNow = () => {
+    const { goals, ladder } = world.grounds ? world.grounds(partyLevel()) : { goals: [], ladder: world.byDanger }
+    if (goals.length && style !== 'reckless') return nearest(goals)
     if (style === 'reckless') return pick(world.byDanger.filter((p) => p.danger >= PLAY.recklessDanger[0] && p.danger <= PLAY.recklessDanger[1]))
     const easy = (d) => Object.entries(mixAt(d)).reduce((s, [t, w]) => s + (t !== 'A' && levelAt(t, d) <= partyLevel() - PLAY.dareBelow ? w : 0), 0)
     let dare = 0
     for (let d = 0.01; d <= 1; d += 0.01) if (easy(d) >= PLAY.dareShare) dare = d
-    const under = world.byDanger.filter((p) => p.danger <= dare)
+    const under = ladder.filter((p) => p.danger <= dare)
     const near = under.filter((p) => p.danger >= dare - PLAY.reach && dist(p, pos) <= PLAY.reachM)
-    return near.length ? pick(near) : under.length ? nearest(under.slice(-60)) : world.byDanger[0]
+    return near.length ? pick(near) : under.length ? nearest(under.slice(-60)) : ladder[0]
   }
 
   // --- the finale: the six apexes, the Guardians and their seeds, the Vault, the keystone (design/pocket/quests/ending.md). Peoples are fired as quest events, not played.
@@ -402,9 +421,11 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
     note(`the finale: a party of ${party.creatures.size} at level ${PLAY.finaleLevel}, fully evolved`)
     for (const b of BIOMES) quest({ type: 'apex-tamed', biome: b })
     note('the six apexes are tamed (fired as events: their quests are not played)')
+    if (world.finale) world.finale()
     const clr = createClearing(), vault = world.vault
     // The mid-game turn: the six apexes open the door, and the keystone says opening it was only the beginning.
     travel(vault)
+    first('vault')
     quest({ type: 'vault-reached' })
     quest({ type: 'door-opened' })
     quest({ type: 'keystone-found' })
@@ -458,7 +479,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
   }
   let hermitDone = false
   const hermit = () => {
-    if (hermitDone || T.play < PLAY.hermitAt || !(party.creatures.size > 1 || [...party.creatures.values()].some((c) => c.starter && c.respect >= KEEP_RESPECT && party.pocket.walking.has(c.id)))) return
+    if (hermitDone || T.play < PLAY.hermitAt || (world.walkable && !world.walkable(world.near[1])) || !(party.creatures.size > 1 || [...party.creatures.values()].some((c) => c.starter && c.respect >= KEEP_RESPECT && party.pocket.walking.has(c.id)))) return
     hermitDone = true
     visitTown(world.near[1])
     spend(PLAY.hermitMin)
@@ -470,19 +491,19 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
 
   // --- the road to the first town, then the ladder
   if (T.play < minutes) visitTown(world.near[0])
-  for (let turn = 0; T.play < minutes && party.creatures.size > 0; turn++) {
+  for (let turn = 0; T.play < minutes && party.creatures.size > 0 && !(world.complete && world.complete()); turn++) {
     if (turn > 20000) throw new Error(`journey: ${turn} turns by minute ${T.play.toFixed(1)}, time is not advancing`)
     if (needTown()) heal()
     else if (needsBed() && S.purse.coins >= INN.room + 5) visitTown(nearest(townsWith('innkeeper')))
     else {
       const g = groundNow()
       note(`to a ${g.cave ? 'cave' : g.biome} ground at danger ${g.danger.toFixed(2)}, ${Math.round(dist(pos, g))} m`)
-      travel(g)
-      hunt(g)
+      if (travel(g)) hunt(g)
     }
     evolve()
     hermit()
   }
+  if (world.complete && world.complete()) first('mainline')
   if (finale && party.creatures.size > 0) runFinale()
   if (party.creatures.size === 0) rep.stranded = +T.play.toFixed(1)
   rep.hours = +(T.hours - CLOCK.startHour).toFixed(1)

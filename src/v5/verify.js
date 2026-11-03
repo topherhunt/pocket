@@ -1,5 +1,6 @@
 // The landform lab's gate (bible §9 build step 2): walk the meshed field as the body can and check that it reaches exactly what the walk graph says, steps only in the allowed bands, and never strays off the intended floor. Three-free.
 import { KIND, MOVE } from './sculpt.js'
+import { hop } from './move.js'
 
 // Directed: which edge kinds can be walked b to a as well as a to b.
 const BOTH = new Set(['path', 'hidden', 'bridge', 'ladder'])
@@ -81,29 +82,32 @@ export function verify(field, grid) {
   }
   // Ladders and ropes: a hop between the floors 3 m either side of the cliff at the edge's gap.
   const hops = new Map()
-  const hop = (a, b) => { if (!hops.has(a)) hops.set(a, []); hops.get(a).push(b) }
+  const link = (a, b) => { if (!hops.has(a)) hops.set(a, []); hops.get(a).push(b) }
   for (const { e, gap } of links) {
     if (e.kind !== 'ladder' && e.kind !== 'rope') continue
     const ax = gap.x - gap.nx * 3, az = gap.z - gap.nz * 3, bx = gap.x + gap.nx * 3, bz = gap.z + gap.nz * 3
     const sa = spanNear(sp, ax, az, floorAt(ax, az), 0.6), sb = spanNear(sp, bx, bz, floorAt(bx, bz), 0.6)
     if (sa < 0 || sb < 0) throw new Error(`edge ${e.a}-${e.b} (${e.kind}): no span on its ${sa < 0 ? e.a : e.b} side`)
     const aHigh = sp.top[sa] > sp.top[sb]
-    if (e.kind === 'ladder') { hop(sa, sb); hop(sb, sa) } else hop(aHigh ? sa : sb, aHigh ? sb : sa)
+    if (e.kind === 'ladder') { link(sa, sb); link(sb, sa) } else link(aHigh ? sa : sb, aHigh ? sb : sa)
   }
 
   const NB = [1, -1, n, -n]
+  // The body as it starts out, under move.js's rule: dry, so terra's water is not yet in the walk.
+  const DRY = { parasail: false, swim: false }, A = { top: 0, ceil: 0, slide: 0, water: null }, B = { top: 0, ceil: 0, slide: 0, water: null }
   function flood(from) {
     const seen = new Uint8Array(sp.top.length), queue = [from]
     seen[from] = 1
     while (queue.length) {
-      const s = queue.pop(), k = col[s], h = sp.top[s], c = sp.ceil[s], x = k % n
+      const s = queue.pop(), k = col[s], x = k % n
+      A.top = sp.top[s]; A.ceil = sp.ceil[s]
       for (const o of NB) {
         const q = k + o
         if (q < 0 || q >= n * n || (o === 1 && x === n - 1) || (o === -1 && x === 0)) continue
         for (let t = sp.start[q]; t < sp.start[q + 1]; t++) {
-          const dh = sp.top[t] - h
-          if (seen[t] || sp.slide[t] || dh > MOVE.body || dh < -MOVE.safe) continue
-          if (Math.min(c, sp.ceil[t]) - Math.max(h, sp.top[t]) < MOVE.head) continue
+          if (seen[t]) continue
+          B.top = sp.top[t]; B.ceil = sp.ceil[t]; B.slide = sp.slide[t]
+          if (!hop(A, B, DRY).ok) continue
           seen[t] = 1
           queue.push(t)
         }

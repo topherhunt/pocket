@@ -1,7 +1,7 @@
 // Where each family lives, when it's out and how it takes you, design/pocket/wildlife/habitats.md.
 // scripts/check-wild-creatures.mjs holds it to the doc and the roster.
 
-import { BIOMES } from '../v3/biomes.js'
+import { BIOMES } from './biomes.js'
 
 export const HOURS = { dawn: [5, 8], day: [8, 17], dusk: [17, 20], night: [20, 5] }
 export const ALL_DAY = ['dawn', 'day', 'dusk', 'night']

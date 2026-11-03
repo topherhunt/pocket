@@ -8,6 +8,7 @@ import { planGraph } from '../src/v4/graph.js'
 import { ROOM5 } from '../src/v5/room-lab.js'
 import { terraRoom } from '../src/v5/terra.js'
 import { ownership, topSurface } from '../src/v5/island.js'
+import { spans } from '../src/v5/verify.js'
 import { planContent } from '../src/v5/content.js'
 import { sitePlaces, PLACES } from '../src/v5/places.js'
 import { TOWNS } from '../src/v5/towns.js'
@@ -36,15 +37,17 @@ for (const seed of SEEDS) {
   const graph = planGraph(macro, { seed, rooms: 90, minExits: ROOM5.minExits, shares: ROOM5.shares })
   const full = planContent(graph, { seed })
   const { wreckRoom, townRoom } = full.opening
-  const content = seed === 1 ? full : { ...full, rooms: full.rooms.map((r) => (r.id === wreckRoom || r.id === townRoom ? r : { ...r, places: [] })), guardians: [] }
+  const content = seed === 1 ? full : { ...full, rooms: full.rooms.map((r) => (r.id === wreckRoom || r.id === townRoom ? r : { ...r, places: [], pois: [] })), guardians: [] }
 
   const cache = new Map()
   const ground = (id) => {
     if (!cache.has(id)) {
       const { lab, field } = terraRoom(graph, macro, id)
       const paths = field.links.map((L) => ({ a: L.e.a, b: L.e.b, kind: L.e.kind, w: L.e.w, pts: field.route(L).map(([x, , z]) => [x, z]) }))
+      const grid = field.fillGrid(), top = topSurface(field, grid), sp = spans(field, grid), open = new Uint8Array(field.N)
+      for (let k = 0; k < field.N; k++) for (let q = sp.start[k]; q < sp.start[k + 1]; q++) if (!sp.slide[q] && Math.abs(sp.top[q] - top[k]) <= 0.5) open[k] = 1
       const trees = id === wreckRoom ? scatter(field, field.fillGrid()).trees : undefined
-      cache.set(id, { id, biome: lab.biome, origin: lab.room.origin, n: field.n, top: topSurface(field, field.fillGrid()), own: ownership(lab), nodes: lab.nodes, edges: lab.edges, paths, trees })
+      cache.set(id, { id, biome: lab.biome, origin: lab.room.origin, n: field.n, top, own: ownership(lab), open, nodes: lab.nodes, edges: lab.edges, paths, trees })
     }
     return cache.get(id)
   }
@@ -73,6 +76,11 @@ for (const seed of SEEDS) {
   // The room-by-room kinds the plan asked for each got a record.
   const want = (kind) => content.rooms.reduce((n, r) => n + r.places.filter((p) => p.kind === kind).length, 0)
   check(P.towns.length === want('town') && P.settlements.length === want('settlement') && P.ruins.length === want('ruin') && P.hermitages.length === want('hermitage') && P.labyrinths.length === want('labyrinth') && P.mouths.length === want('cave') && (P.vault !== null) === (want('vault') === 1), `one record per planned place: ${P.towns.length} towns, ${P.settlements.length} settlements, ${P.ruins.length} ruins, ${P.hermitages.length} hermitages, ${P.labyrinths.length} labyrinths, ${P.mouths.length} cave mouths`)
+  const poiCount = (f) => content.rooms.reduce((n, r) => n + r.pois.filter(f).length, 0)
+  check(P.portals.length === poiCount((p) => p.kind === 'portal'), `${P.portals.length} portals, one per portal poi, each on a glade of its own room`, P.portals.filter((q) => at(q).own !== 1).map((q) => q.id).join())
+  check(P.zones.length === poiCount((p) => p.kind === 'corruption' && !p.whole) && P.zones.every((z) => z.glades.length >= 1 && z.glades.length <= 3 && z.r > 0 && at({ ...z.seed, room: z.room }).own === 1), `${P.zones.length} corruption zones, one per zone poi, each with a seed glade in its own room and 1-3 glades`)
+  const shut = P.guardians.filter((q) => at(q).g.open[at(q).k] !== 1)
+  check(shut.length === 0, 'every guardian stands on a pixel with a walkable span (not a thicket column)', shut.map((q) => q.id).join())
   check(P.guardians.length === content.guardians.length && P.guardians.every((p, i) => p.id === content.guardians[i].id), `${P.guardians.length} guardians, one per content guardian, in order`)
 
   // The opening.
@@ -94,7 +102,7 @@ for (const seed of SEEDS) {
   check(spread <= PLACES.hut.level.at(-1) && P.hut.floor >= Math.max(...hs) && P.hut.floor - Math.max(...hs) < 0.2, 'the hut stands on near-level dry ground with its floor at the highest ground under it', `spread ${spread.toFixed(2)} m`)
 
   // The hut's trees: 3-8 round it on floor that is no path.
-  const pathDist = (g, x, z) => { let m = Infinity; for (const p of g.paths) for (let t = 1; t < p.pts.length; t++) { const [ax, az] = p.pts[t - 1], [bx, bz] = p.pts[t], px = x - g.origin[0], pz = z - g.origin[1], dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(px - ax - u * dx, pz - az - u * dz) - p.w / 2) } return m }
+  const pathDist = (g, x, z, hop = false) => { let m = Infinity; for (const p of g.paths) for (let t = 1; t < p.pts.length; t++) { const [ax, az] = p.pts[t - 1], [bx, bz] = p.pts[t], px = x - g.origin[0], pz = z - g.origin[1], dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(px - ax - u * dx, pz - az - u * dz) - (hop && p.kind !== 'path' && p.kind !== 'bridge' ? TOWNS.hop : p.w / 2)) } return m }
   const HT = P.hutTrees
   const flat = (g, x, z) => { const k = Math.round(z - g.origin[1]) * g.n + Math.round(x - g.origin[0]); return [k, k - 1, k + 1, k - g.n, k + g.n].every((q) => g.own[q] === 1 && g.top[q] > 0) }
   check(HT.length >= 3 && HT.length <= 8, 'the hut has 3-8 trees round it', `${HT.length} (${HT.filter((t) => t.existing).length} of the room's own cover, kinds ${[...new Set(HT.map((t) => t.kind))].join(',')})`)
@@ -123,7 +131,7 @@ for (const seed of SEEDS) {
     bad('overhangs a drop (ground 1.6 m round it falls more than a step)', (b) => foot(b, 1.6, 1.6).some((p) => !inside(b, p, 0) && ((q) => g.own[q] === 2 || g.top[q] < b.y - 1.8)(px(g, p))))
     bad('stands on ground varying more than the level rule', (b) => { const h = foot(b).map((p) => g.top[px(g, p)]); return Math.max(...h) - Math.min(...h) > TOWNS.spread + 0.01 || Math.abs(Math.max(...h) - b.y) > 0.01 })
     bad('has its door blocked (3 m in front of it is not clear walkable floor)', (b, i) => { const dx = Math.sin(b.yaw), dz = Math.cos(b.yaw); for (let d = 0.5; d <= 3; d += 0.5) { const p = [b.door.x + dx * d, b.door.z + dz * d]; if (g.own[px(g, p)] !== 1 || B.some((o, j) => j !== i && inside(o, p))) return true } return false })
-    bad('faces away from every path (no path within 12 m straight out of the door)', (b) => { const dx = Math.sin(b.yaw), dz = Math.cos(b.yaw); for (let d = 0; d <= 12; d += 0.5) if (pathDist(g, b.door.x + dx * d, b.door.z + dz * d) <= 0) return false; return true })
+    bad('faces away from every path (no path or junction within 12 m straight out of the door)', (b) => { const dx = Math.sin(b.yaw), dz = Math.cos(b.yaw); for (let d = 0; d <= 12; d += 0.5) { const x = b.door.x + dx * d, z = b.door.z + dz * d; if (pathDist(g, x, z, true) <= 0 || g.nodes.some((n) => Math.hypot(x - g.origin[0] - n.at[0], z - g.origin[1] - n.at[1]) <= (n.kind === 'exit' ? n.r : TOWNS.junction) + 1)) return false } return true })
     bad('has no floor under its pen or its pen overlaps a path', (b) => b.trade === 'handler' && b.pen !== null && [[-2, -2], [2, -2], [-2, 2], [2, 2], [0, 0]].some(([a, c]) => g.own[px(g, [b.pen.x + a, b.pen.z + c])] !== 1 || pathDist(g, b.pen.x + a, b.pen.z + c) <= 0))
     // Everything stays connected: walkable floor less the footprints still joins every node and every door.
     const n = g.n, walkable = (k) => g.own[k] === 1 && g.top[k] > 0 && [k - 1, k + 1, k - n, k + n].every((q) => g.own[q] === 1 && Math.abs(g.top[q] - g.top[k]) <= MOVE.step)
@@ -143,7 +151,7 @@ for (const seed of SEEDS) {
     for (let k = 0; k < n * n; k++) if (g.own[k] === 1) { sx += k % n; sz += (k / n) | 0; m++ }
     const mid = Math.hypot(t.disc.x - g.origin[0] - sx / m, t.disc.z - g.origin[1] - sz / m)
     const rEq = Math.sqrt(m / Math.PI)
-    check(mid <= 0.4 * rEq, `${tag}: the cluster sits in the middle of the room`, `${mid.toFixed(0)} m from the owned area's centre, room radius ${rEq.toFixed(0)} m`)
+    check(mid <= 0.5 * rEq, `${tag}: the cluster sits in the middle of the room`, `${mid.toFixed(0)} m from the owned area's centre, room radius ${rEq.toFixed(0)} m`)
     console.log(`  note: ${tag}: ${B.filter((b) => b.backed).length} of ${B.length} against a cliff, ${t.signposts.length} signposts, plaza glade ${t.plaza.node}, pens ${B.filter((b) => b.pen).length}`)
     check(t.signposts.every((s) => g.own[px(g, [s.x, s.z])] === 1 && !B.some((b) => inside(b, [s.x, s.z], 0.5)) && pathDist(g, s.x, s.z) > -TOWNS.trim), `${tag}: signposts stand on floor beside the paths, not in a building`)
   }

@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mountPlay test page</title>
+<!-- Mounts src/game/play/mount.js over the baked package with no renderer; scripts/check-game-talk.mjs drives window.__play. -->
+<body>
+<script type="module">
+import THREE from '/src/three-instance.js'
+import { loadSource } from '/src/game/world/source.js'
+import { createPointer } from '/src/game/xr/pointer.js'
+import { decodeWalkTile, tileName } from '/src/world/format.js'
+import { mountPlay } from '/src/game/play/mount.js'
+
+const source = await loadSource(new URLSearchParams(location.search).get('pkg'))
+const { tiles, base } = source
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500)
+const pointer = createPointer()
+const bodies = (await (await fetch('/creatures/roster/roster.json')).json()).forms
+const stored = { text: null }
+const spawn = source.world.places.spawn
+const pose = { x: spawn.x, y: spawn.y, z: spawn.z, yaw: 0, headY: 1.7, standY: 1.7 }
+const loadTile = async (i, j) => {
+  const name = tileName(i, j)
+  const res = await fetch(`${base}tiles/${name}.walk`)
+  if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`)
+  tiles.set(name, decodeWalkTile(new Uint8Array(await res.arrayBuffer())))
+}
+const play = await mountPlay({ THREE, scene, camera, pointer, source, tiles, loadTile, bodies, cover: null, save: { read: () => stored.text, write: (s) => { stored.text = s } }, pose: () => ({ ...pose }) })
+window.__play = { play, pose, camera, scene, pointer, THREE, stored }
+</script>

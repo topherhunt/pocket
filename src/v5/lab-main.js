@@ -100,6 +100,18 @@ const groups = {}
     sea.position.set(lab.size / 2, field.waterY, lab.size / 2)
     groups.terrain.add(sea)
   }
+  if (field.swamp) {
+    const { W } = field.swamp, pos = []
+    for (let k = 0; k < field.N; k++) {
+      if (W[k] !== W[k]) continue
+      const x = k % field.n, z = (k / field.n) | 0
+      pos.push(x - 0.5, W[k], z - 0.5, x - 0.5, W[k], z + 0.5, x + 0.5, W[k], z - 0.5, x + 0.5, W[k], z - 0.5, x - 0.5, W[k], z + 0.5, x + 0.5, W[k], z + 0.5)
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3))
+    geo.computeVertexNormals()
+    groups.terrain.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x3f5f4a, transparent: true, opacity: 0.8 })))
+  }
 }
 
 const floorAt = (x, z) => field.F[Math.round(z) * field.n + Math.round(x)]

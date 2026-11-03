@@ -6,6 +6,7 @@ import { KIND, MOVE, dist2 } from './sculpt.js'
 import { ROOM5, islandLabel } from './room-lab.js'
 import { styleOf } from './style.js'
 import { spans } from './verify.js'
+import { SWAMP_WATER, carveSwamp } from './swamp-water.js'
 import { JITTER, octaveAt, octaveTable } from '../v3/island.js'
 import { SEED } from '../v2/config.js'
 
@@ -18,6 +19,7 @@ export const TERRA = {
   door: 7, // half-width of a door's opening through its border
   clear: 13, // rock walls keep this far from every border and shore, outside the seam both rooms must agree on
   fade: [12, 30], // terraces grow in over this distance from every border and shore, so both rooms see the bare base ground at their seam
+  neck: 8, spit: 4, // a replanned room joins its glade clusters over the widest ground that links them, a corridor never nearer a border than `neck` (an exit's `spit` on a thin spit)
   inner: 20, // glades keep this far from every border and shore, corridors 4 m less
   spacing: 34, // glades go farthest-first until the next would sit under this from every node
   wide: 4.5, // the widest corridor's half-width
@@ -161,7 +163,23 @@ function hpop(h) {
 
 /** Room `id` of `graph` on `macro`: { lab, field, dropped }. Patch pixel (i, j) is island point (origin + i, origin + j), in metres, on the same patch roomLab fits. */
 export function terraRoom(graph, macro, id) {
-  const room = graph.rooms[id], s = ROOM5.scale, st = styleOf(room.biome), rand = mulberry32(hash32(room.seed, 0x7e5))
+  const banned = new Set()
+  for (;;) {
+    let fail
+    for (let variant = 0; variant < SPACING_VARIANTS.length; variant++) {
+      try { return terraOnce(graph, macro, id, variant, banned) } catch (e) { if (!e.replan) throw e; fail = e }
+    }
+    if (fail.exit === undefined || banned.has(fail.exit)) throw fail
+    banned.add(fail.exit)
+  }
+}
+
+// A walk graph or node floor that fails for one glade layout is replanned with the next spacing and sub-seed; variant 0 is the base plan, so rooms that build keep their ground. When every layout strands the same exit (its door stands on a sliver no ground joins to the room), that exit is lost, as one with no room beside its door is.
+const SPACING_VARIANTS = [1, 0.92, 1.1, 0.85, 1.2, 0.78, 1.3, 0.7]
+const replan = (msg, exit) => Object.assign(new Error(msg), { replan: true, exit })
+
+function terraOnce(graph, macro, id, variant, banned) {
+  const room = graph.rooms[id], s = ROOM5.scale, st = styleOf(room.biome), rand = mulberry32(hash32(room.seed, 0x7e5, ...(variant ? [variant] : [])))
   const [cx, cz] = room.centroid
   let ext = 0
   for (let k = 0; k < graph.label.length; k++) {
@@ -356,7 +374,7 @@ export function terraRoom(graph, macro, id) {
       const d = Math.hypot((k % n) - door.at[0], ((k / n) | 0) - door.at[1])
       if (d < bd && (!strict || clear3(k))) { bd = d; best = k }
     }
-    if (best < 0) { lost.push(to); continue }
+    if (best < 0 || banned.has(p)) { lost.push(to); continue }
     nodes.push({ id: `x${p}`, at: [best % n, (best / n) | 0], kind: 'exit', to, via: e.kind, door: { at: door.at, y: +G0[door.at[1] * n + door.at[0]].toFixed(2), match: true }, r: 5 })
   }
   if (!nodes.length) throw new Error(`room ${id}: no exit has room beside its door`)
@@ -367,7 +385,7 @@ export function terraRoom(graph, macro, id) {
   const spots = []
   for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (inside(i, j)) spots.push([i, j])
   if (spots.length < 20) throw new Error(`room ${id}: too small for a walk graph`)
-  let d0 = TERRA.spacing, glades
+  let d0 = TERRA.spacing * SPACING_VARIANTS[variant], glades
   for (;;) {
     glades = []
     const gapTo = spots.map(([i, j]) => Math.min(...nodes.map((d) => gapPast(d, Math.hypot(i - d.at[0], j - d.at[1])))))
@@ -394,20 +412,94 @@ export function terraRoom(graph, macro, id) {
   }
   for (const d of glades) d.at = d.at.map(Math.round)
   // A glade no corridor's ground reaches could never join the sheet.
-  const open = (A, B) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let t = 0; t <= L; t += 2) { const k = pix(A[0] + ((B[0] - A[0]) * t) / L, A[1] + ((B[1] - A[1]) * t) / L); if (label[k] !== id || near[k] < TERRA.inner - 4) return false } return L <= 2 * d0 }
+  const open = (A, B, floor = TERRA.inner - 4) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let t = 0; t <= L; t += 2) { const k = pix(A[0] + ((B[0] - A[0]) * t) / L, A[1] + ((B[1] - A[1]) * t) / L); if (label[k] !== id || near[k] < floor) return false } return L <= 2 * d0 }
   for (const d of glades) if (!glades.some((o) => o !== d && open(d.at, o.at))) nodes.splice(nodes.indexOf(d), 1)
-  const P =nodes.map((d) => d.at), V = nodes.length, isExit = (v) => nodes[v].kind === 'exit', inner = nodes.map((_, v) => v).filter((v) => !isExit(v))
+  let P, V, inner
+  const isExit = (v) => nodes[v].kind === 'exit'
+  const sync = () => { P = nodes.map((d) => d.at); V = nodes.length; inner = nodes.map((_, v) => v).filter((v) => !isExit(v)) }
+  sync()
   const len = (a, b) => Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]), pick = (A) => A[Math.floor(rand() * A.length)]
-  // A corridor a-b of half-width up to TERRA.wide: on the room's ground, clear of the border band unless it is an exit's spur, and 5 m clear of every other node (bar exits, for a spur) (3 m of the nodes `by` a crossing, whose paths may run longer).
+  // A corridor a-b of half-width up to TERRA.wide: on the room's ground, clear of the border band unless it is an exit's spur, and 5 m clear of every other node (1 m of a neck waypoint, 0 of a loose node beside a neck waypoint's corridor; bar exits, for a spur) (3 m of the nodes `by` a crossing, whose paths may run longer).
   const loose = (v) => isExit(v) || nodes[v].shore
   const segOK = (a, b, by = []) => {
     const L = len(a, b)
     if (gapPast(nodes[a], gapPast(nodes[b], L)) > (by.length ? 2.7 : isExit(a) || isExit(b) ? 3 : 2) * d0 || (isExit(a) && isExit(b))) return false
     for (let t = 0; t <= L; t += 2) {
       const k = pix(P[a][0] + ((P[b][0] - P[a][0]) * t) / L, P[a][1] + ((P[b][1] - P[a][1]) * t) / L)
-      if (label[k] !== id || near[k] < (loose(a) || loose(b) ? 1 : TERRA.inner - 4)) return false
+      if (label[k] !== id || near[k] < (loose(a) || loose(b) ? 1 : nodes[a].neck || nodes[b].neck ? Math.min(nodes[a].neck ?? 99, nodes[b].neck ?? 99) : TERRA.inner - 4)) return false
     }
-    return nodes.every((o, c) => c === a || c === b || (o.kind === 'exit' && (isExit(a) || isExit(b))) || segD(o.at[0], o.at[1], P[a], P[b]) >= o.r + TERRA.wide + (by.includes(c) ? 3 : 5))
+    return nodes.every((o, c) => c === a || c === b || (o.kind === 'exit' && (isExit(a) || isExit(b))) || segD(o.at[0], o.at[1], P[a], P[b]) >= o.r + TERRA.wide + (o.neck ? 1 : loose(c) && (nodes[a].neck || nodes[b].neck) ? 0 : by.includes(c) ? 3 : 5))
+  }
+  // A replanned layout (variant > 0) mends what the base layout leaves apart with waypoint glades (r 3) that `chain` lays along the widest ground linking two nodes; a waypoint below the usual border clearance carries its `neck` floor, which segOK then holds its corridors to.
+  const near16 = TERRA.inner - 4
+  const nodeAt = (c) => nodes.findIndex((o) => o.at[0] === c[0] && o.at[1] === c[1])
+  const chain = (route, floor, from, to) => {
+    const base = nodes.length, wp = (c) => ({ at: [...c], kind: 'glade', r: 3, ...(floor < near16 ? { neck: floor } : {}) })
+    const step = (i) => (i === 0 ? from : i === route.length - 1 ? to : -1)
+    const link = (i, j) => {
+      const chord = Math.hypot(route[i][0] - route[j][0], route[i][1] - route[j][1])
+      if (chord > 1.7 * d0 || chord < 9) return false
+      const a = step(i) >= 0 ? step(i) : (nodes.push(wp(route[i])), nodes.length - 1), b = step(j) >= 0 ? step(j) : (nodes.push(wp(route[j])), nodes.length - 1)
+      sync()
+      const ok = segOK(a, b)
+      nodes.length = base; sync()
+      return ok
+    }
+    const last = route.length - 1, cand = [0]
+    for (let i = 2; i < last; i += 2) cand.push(i)
+    cand.push(last)
+    const hops = new Map([[0, 0]]), prev = new Map()
+    for (const j of cand.slice(1)) for (const i of cand) if (i < j && hops.has(i) && hops.get(i) + 1 < (hops.get(j) ?? Infinity) && link(i, j)) { hops.set(j, hops.get(i) + 1); prev.set(j, i) }
+    if (!hops.has(last)) return false
+    const picks = []
+    for (let q = prev.get(last); q > 0; q = prev.get(q)) picks.unshift(q)
+    for (const q of picks) nodes.push(wp(route[q]))
+    sync()
+    const seq = [from, ...picks.map((_, k) => base + k), to]
+    if (seq.every((v, k) => k === 0 || segOK(seq[k - 1], v))) return true
+    nodes.length = base; sync()
+    return false
+  }
+  // Tries `lay(route, floor)` on the shortest route over ground at least `f` from every border (f from 16 down to `lowest`, the widest first) from any of `from` to the first cell `goal` accepts; true once a floor lays.
+  const shortest = (from, goal, lowest, lay, avoid = []) => {
+    const clear = (k) => avoid.every((o) => Math.hypot(o.at[0] - (k % n), o.at[1] - ((k / n) | 0)) >= o.r + TERRA.wide)
+    for (let f = near16; f >= lowest; f--) {
+      const prev = new Int32Array(N).fill(-2), queue = []
+      for (const at of from) { const k = pix(...at); prev[k] = -1; queue.push(k) }
+      for (let h = 0; h < queue.length; h++) {
+        const k = queue[h]
+        if (goal(k)) { const route = []; for (let q = k; q >= 0; q = prev[q]) route.push([q % n, (q / n) | 0]); if (lay(route.reverse(), f)) return true; break }
+        for (const q of [k + 1, k - 1, k + n, k - n]) if (q >= 0 && q < N && prev[q] === -2 && label[q] === id && near[q] >= f && clear(q)) { prev[q] = k; queue.push(q) }
+      }
+    }
+    return false
+  }
+  for (let round = 0; variant && round < 8; round++) {
+    const ng = inner.filter((v) => !nodes[v].shore), comp = new Map(ng.map((v) => [v, v])), root = (v) => (comp.get(v) === v ? v : (comp.set(v, root(comp.get(v))), comp.get(v)))
+    for (const a of ng) for (const b of ng) if (a < b && root(a) !== root(b) && segOK(a, b)) comp.set(root(a), root(b))
+    const mine = ng.filter((v) => root(v) === root(ng[0]))
+    if (mine.length === ng.length) break
+    const goals = new Map(ng.filter((v) => root(v) !== root(ng[0])).map((v) => [pix(...P[v]), P[v]]))
+    if (!shortest(mine.map((v) => P[v]), (k) => goals.has(k), TERRA.neck, (route, floor) => chain(route, floor, nodeAt(route[0]), nodeAt(route.at(-1))), nodes.filter((o) => o.kind === 'exit' || o.shore))) break
+  }
+  // An exit no glade can run a spur to gets glades laid from the nearest ground that a straight spur reaches, else waypoints along the shortest ground from the exit itself to the nearest glade.
+  for (const x of variant ? nodes.filter((d) => d.kind === 'exit') : []) {
+    const xi = nodes.indexOf(x), avoid = nodes.filter((o) => (o.kind === 'exit' && o !== x) || o.shore)
+    if (inner.some((v) => segOK(xi, v))) continue
+    const reach = (k) => {
+      const c = [k % n, (k / n) | 0], L = Math.hypot(c[0] - x.at[0], c[1] - x.at[1])
+      if (L > 2.9 * d0 || !nodes.every((o) => o.kind === 'exit' || Math.hypot(o.at[0] - c[0], o.at[1] - c[1]) >= 16)) return false
+      for (let t = 0; t <= L; t += 2) { const q = pix(x.at[0] + ((c[0] - x.at[0]) * t) / L, x.at[1] + ((c[1] - x.at[1]) * t) / L); if (label[q] !== id || near[q] < 1) return false }
+      return true
+    }
+    const spur = (route, floor) => {
+      nodes.push({ at: route.at(-1), kind: 'glade', r: 3, ...(floor < near16 ? { neck: floor } : {}) }); sync()
+      if (chain(route, floor, nodeAt(route[0]), nodes.length - 1)) return true
+      nodes.pop(); sync()
+      return false
+    }
+    const ends = new Set(inner.filter((v) => !nodes[v].shore).map((v) => pix(...P[v])))
+    shortest(inner.filter((v) => !nodes[v].shore).map((v) => P[v]), reach, TERRA.spit, spur, avoid) || shortest([x.at], (k) => ends.has(k), 2, (route, floor) => chain(route, floor, xi, nodeAt(route.at(-1))), avoid)
   }
   const dmap = new Map()
   for (const t of delaunay(P)) for (const [u, v] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) {
@@ -443,6 +535,7 @@ export function terraRoom(graph, macro, id) {
     quads.push({ A, B, over, under, X: X.p, sin: Math.abs(X.sin) })
   }
   const exitTo = nodes.map((_, x) => isExit(x) ? inner.filter((v) => segOK(x, v)).sort((u, v) => len(x, u) - len(x, v)) : [])
+  let stranded
   const tryPlan = (least) => {
     const chosen = [], most = least > 0 ? least + Math.floor(2 * rand()) : least < 0 ? 0 : 1 + Math.floor(3 * rand())
     for (const c of shuffle(quads, rand)) {
@@ -454,7 +547,7 @@ export function terraRoom(graph, macro, id) {
     const spurs = []
     for (const x of nodes.keys()) {
       if (!isExit(x)) continue
-      if (!exitTo[x].length) return null
+      if (!exitTo[x].length) { stranded = +nodes[x].id.slice(1); return null }
       spurs.push({ a: x, b: exitTo[x][0] })
     }
     const edges = dEdges.filter((e) => e.ok).map((e) => ({ a: e.a, b: e.b }))
@@ -520,7 +613,7 @@ export function terraRoom(graph, macro, id) {
   // A room too small for its biome's crossings, 24 m apart, settles for fewer, down to none, keeping every other rule; the gate holds each biome to its least.
   let plan = null
   for (let least = CROSS_LEAST[room.biome]; least >= -1 && !plan; least--) for (let a = 0; a < 800 && !plan; a++) plan = tryPlan(least)
-  if (!plan) throw new Error(`room ${id}: no walk graph with honest crossings fits its ${inner.length} glades`)
+  if (!plan) throw replan(`room ${id}: no walk graph with honest crossings fits its ${inner.length} glades`, stranded)
   for (const e of plan.edges) e.w = 2.5 + 2 * rand()
   const deckKind = () => weighted(DECK_KINDS, st.decks, rand())
   for (const c of plan.cross) {
@@ -879,6 +972,11 @@ export function terraRoom(graph, macro, id) {
       Os[p] = ov ? 0.4 + 0.35 * sv : 0.3 * sv; Ocap[p] = ov ? Math.min(2.5, TERRA.lean * (J - 5)) : Math.min(1, 0.2 * (J - 5))
     }
   }
+  // Swamp water (swamp-water.js) is cut into the walked ground before the columns read H.
+  const swamp = SWAMP_WATER.on && room.biome === 'swamp'
+    ? carveSwamp({ n, id, seed: room.seed, H, ok: (k) => walk(k) && Er[k] < -90 && pre[k] !== KIND.THICKET, lines: lines.map((l) => l.pts), nodes, cross: plan.cross.map((x) => x.X) })
+    : null
+  if (swamp) for (let k = 0; k < N; k++) if (Er[k] < -90) Hr[k] = H[k]
   for (let k = 0; k < N; k++) {
     if (E[k] === 99) Lo[k] = Hi[k] = H[k]
     if (rocky[k] !== rocky[k]) continue
@@ -952,7 +1050,7 @@ export function terraRoom(graph, macro, id) {
 
   // What the body walks: the spans verify sees, flooded by its rules (ladders and ropes included) from the first exit; floor is the room's walked ground, D the signed distance to walked ground anywhere on the patch.
   const kind = pre, F = new Float32Array(N), D = new Float32Array(N)
-  const field = { lab: null, n, N, ny, yMin, yMax, D, F, kind, trail: null, rav: null, deckY, decks, links: null, cave: null, waterY: 0, byId: null, at, fillGrid: () => grid, inCave: () => false, deckPoint, route: null, lookAt: null }
+  const field = { lab: null, n, N, ny, yMin, yMax, D, F, kind, trail: null, rav: null, deckY, decks, links: null, cave: null, waterY: 0, byId: null, at, fillGrid: () => grid, inCave: () => false, deckPoint, route: null, lookAt: null, swamp }
   let sp, SN, col
   const readSpans = () => { sp = spans(field, grid); SN = sp.top.length; col = new Int32Array(SN); for (let k = 0; k < N; k++) for (let q = sp.start[k]; q < sp.start[k + 1]; q++) col[q] = k }
   readSpans()
@@ -1092,7 +1190,7 @@ export function terraRoom(graph, macro, id) {
     let k = pix(...d.at)
     for (let r = 1; r <= 3 && kind[k] !== KIND.FLOOR; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { const q = pix(d.at[0] + dx, d.at[1] + dz); if (kind[k] !== KIND.FLOOR && kind[q] === KIND.FLOOR && dx * dx + dz * dz <= r * r) { k = q; d.at = [q % n, (q / n) | 0] } }
     d.y = F[k]
-    if (kind[k] !== KIND.FLOOR) throw new Error(`room ${id}: node at ${d.at} is not on the floor`)
+    if (kind[k] !== KIND.FLOOR) throw replan(`room ${id}: node at ${d.at} is not on the floor`, d.kind === 'exit' ? +d.id.slice(1) : undefined)
   }
   const glade = nodes.filter((d) => d.kind === 'glade' && !d.place)
   pick(glade).kind = 'feature'

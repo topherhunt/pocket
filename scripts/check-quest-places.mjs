@@ -30,7 +30,7 @@ const check = (ok, label, detail = '') => {
 }
 
 // Every engine event is named in a client file that fires it.
-const CLIENT = ['src/v2/talk/pocket-host.js', 'src/pocket/quests/places.js', 'src/v2/main.js', 'src/pocket/quests/flare.js']
+const CLIENT = ['src/v2/talk/pocket-host.js', 'src/pocket/quests/places.js', 'src/v2/main.js', 'src/pocket/quests/flare.js', 'src/game/play/game.js']
 const sources = CLIENT.map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'))
 for (const type of EVENT_TYPES) {
   const site = CLIENT.find((f, i) => new RegExp(`(questEvent\\(|type: |\\[|teaches: )'${type}'`).test(sources[i]))

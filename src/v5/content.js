@@ -14,8 +14,11 @@ export const CONTENT = {
   // A guardian stands `over` levels over the higher band top of the two rooms it joins: 2, plus 1 per `overJump` levels the far side climbs, up to 4. A corrupted one is always +4. `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
   guard: { overMin: 2, overMax: 4, overJump: 6, corruptOver: 4, visibleJump: 8, formidableFrom: 25 },
   poi: { min: 2, max: 3, mediumMax: 3 }, // major plus medium per room: wanted range (the cap binds optional kinds only), and mediums alone
+  portalsPerBiome: 3,
+  swimShare: 0.36, // share of the clean guardians beaten before the swim quest opens: ledger Movement and water, 50-75% of the way to the Vault, tuned on check-v5-play
+  vaultClimb: 3, // the vault's room is at most this far under the top snow level
   hermitsPerBiome: 2, hermitApart: 2, // hops between a biome's two hermit huts
-  corrupt: { share: 0.07, zoneShare: 0.4, glades: [1, 3] }, // wholly corrupted rooms as a share of rooms; zone-bearing rooms as a share of each biome's rooms
+  corrupt: { share: 0.3, biomeMax: 0.5, zoneOdds: [0.35, 0.25], glades: [1, 3], zoneOver: 4 }, // wholly corrupted rooms as a share of rooms and at most `biomeMax` of any biome's; odds a clean wild room holds a first, then a second zone; a zone's seed guardian stands this far over the band top
   hard: { share: 0.15 }, // rooms per biome where formidable and apex creatures spawn (at least 1)
   homestead: { townOdds: 0.5, wildShare: 0.07 },
   trainerShare: 0.12,
@@ -26,12 +29,14 @@ export const CONTENT = {
 }
 
 const PEOPLE_OF = { forest: 'leafkin', canyon: 'windsworn', swamp: 'mirefolk', snow: 'bonewardens' }
+const COAST_HERMITS = new Set(['swamp', 'desert'])
 const BIOMES = ['forest', 'swamp', 'canyon', 'jungle', 'desert', 'snow']
 
 // Size of each point of interest. `fort` is reserved: no plan places it.
 export const POI_SIZE = {
   town: 'major', settlement: 'major', ruin: 'major',
-  vault: 'medium', wreck: 'medium', hut: 'medium', hermitage: 'medium', homestead: 'medium', cave: 'medium', labyrinth: 'medium', corruption: 'medium', trainer: 'medium', shipwreck: 'medium', dock: 'medium', fort: 'medium',
+  vault: 'major',
+  wreck: 'medium', portal: 'medium', hut: 'medium', hermitage: 'medium', homestead: 'medium', cave: 'medium', labyrinth: 'medium', corruption: 'medium', swimquest: 'medium', trainer: 'medium', shipwreck: 'medium', dock: 'medium', fort: 'medium',
   loot: 'minor', nest: 'minor', survivor: 'none',
 }
 // The kinds src/v5/places.js sites; the rest are planned counts only.
@@ -50,14 +55,6 @@ export function planContent(graph, { seed = 1 } = {}) {
   const ring = new Set([opening.wreckRoom, opening.townRoom])
   const raw = rawLevels(graph, adj, opening)
   const cut = cutRooms(adj, start)
-  const corrupt = pickCorrupt(graph, adj, ring, raw, cut, rr, shortfalls)
-  const { guards, level } = planGuards(graph, raw, ring, corrupt)
-
-  const bands = rooms.map((r) => (ring.has(r.id) ? { lo: 1, hi: CONTENT.ringLevel } : { lo: Math.max(1, level[r.id] - CONTENT.half), hi: level[r.id] + CONTENT.half }))
-  const guardians = guardRecords(graph, bands, guards)
-  const outLocks = [...locks, ...guardians.map((g, i) => ({ id: locks.length + i, edge: g.edge, kind: 'guardian', guardian: g.id, what: `a level ${g.level} ${g.tier} creature stands guard`, key: null, order: null }))]
-  checkReach(graph, guardians)
-
   const pois = rooms.map(() => [])
   const shore = (r) => (r.coast > 0 ? (r.id === start || r.flatness > 0.5 ? 'beach' : 'rocky') : null)
   const count = (id, sizes) => pois[id].filter((p) => sizes.includes(POI_SIZE[p.kind])).length
@@ -69,28 +66,47 @@ export function planContent(graph, { seed = 1 } = {}) {
   // Optional medium kinds respect both caps; forced kinds (opening, graph places, caves, hermits) do not.
   const canAdd = (id) => count(id, ['medium']) < CONTENT.poi.mediumMax && total(id) < CONTENT.poi.max
   const add = (id, p) => { pois[id].push(p); return p }
-  const glades = (id) => CONTENT.corrupt.glades[0] + Math.floor(rr(id, 0x61a) * (CONTENT.corrupt.glades[1] - CONTENT.corrupt.glades[0] + 1))
+  const glades = (id, k = 0) => CONTENT.corrupt.glades[0] + Math.floor(rr(id, 0x61a + k) * (CONTENT.corrupt.glades[1] - CONTENT.corrupt.glades[0] + 1))
+  const seedGuard = (band) => { const level = band.hi + CONTENT.corrupt.zoneOver; return { level, tier: level >= CONTENT.guard.formidableFrom ? 'formidable' : 'seasoned' } }
 
-  // Opening: the wreck room holds wreck, survivor, hut and a corruption zone; the first town is a room away.
+  // Opening: the wreck room holds wreck, survivor, hut (and a corruption zone, added once levels are known); the first town is a room away.
   add(opening.wreckRoom, { kind: 'wreck' }); add(opening.wreckRoom, { kind: 'survivor' }); add(opening.wreckRoom, { kind: 'hut' })
-  add(opening.wreckRoom, { kind: 'corruption', glades: glades(opening.wreckRoom) })
   add(opening.townRoom, { kind: 'town', first: true, people: 'human' })
 
-  const vaultRoom = placeGraphPlaces(graph, pois, add, level, opening, corrupt)
-  placeCaves(graph, add, bands)
+  // Graph places, caves and hermit huts are sited first, on raw levels, so corruption works around them.
+  const rawBands = rooms.map((r) => ({ lo: Math.max(1, raw[r.id] - CONTENT.half), hi: raw[r.id] + CONTENT.half }))
+  const vaultRoom = placeGraphPlaces(graph, adj, pois, add, raw, opening, new Set())
+  placeCaves(graph, add, rawBands)
+  placeHermits(graph, adj, pois, add, rawBands, ring, has, rr, shortfalls)
+
+  const hard = pickHard(graph, adj, ring, raw, cut, new Set(), vaultRoom, major, (id) => has(id, 'hermitage'), shortfalls)
+  const corrupt = pickCorrupt(graph, adj, ring, raw, pois, hard, rr)
+  const { guards, level } = planGuards(graph, raw, ring, corrupt)
+  const bands = rooms.map((r) => (ring.has(r.id) ? { lo: 1, hi: CONTENT.ringLevel } : { lo: Math.max(1, level[r.id] - CONTENT.half), hi: level[r.id] + CONTENT.half }))
+  const guardians = guardRecords(graph, bands, guards)
+  const outLocks = [...locks, ...guardians.map((g, i) => ({ id: locks.length + i, edge: g.edge, kind: 'guardian', guardian: g.id, what: `a level ${g.level} ${g.tier} creature stands guard`, key: null, order: null }))]
+  checkReach(graph, guardians)
+  add(opening.wreckRoom, { kind: 'corruption', glades: glades(opening.wreckRoom), guard: seedGuard(bands[opening.wreckRoom]) })
   for (const id of corrupt) add(id, { kind: 'corruption', whole: true, glades: 0 })
 
-  const hard = pickHard(graph, adj, ring, raw, cut, corrupt, vaultRoom, major, shortfalls)
   const apex = assignApex(graph, hard, shortfalls)
-  placeHermits(graph, adj, pois, add, bands, ring, corrupt, hard, major, has, rr, shortfalls)
 
-  const zoneOk = (id) => !ring.has(id) && !safeRoom(id) && !corrupt.has(id) && !has(id, 'corruption') && canAdd(id)
+  // Corruption zones: medium points of 1-3 glades, each with one guardian on its seed. The wreck room's is added above.
+  const zoneOk = (id) => !ring.has(id) && !safeRoom(id) && !corrupt.has(id) && canAdd(id)
+  for (const r of rooms) for (let k = 0; k < CONTENT.corrupt.zoneOdds.length && zoneOk(r.id) && rr(r.id, 0x20e + k) < CONTENT.corrupt.zoneOdds[k]; k++) add(r.id, { kind: 'corruption', glades: glades(r.id, k), guard: seedGuard(bands[r.id]) })
+
+  // The swimming questline (C9): one medium point in the swamp's highest clean room that has space. The swamp is tier 2, so by room level alone it sits in the first third of the ladder; the quest instead opens after `after` clean guardians are beaten (`swimShare` of them, any order), so the unlock lands mid-game wherever the room is.
+  const clean = guardians.filter((g) => !g.corrupt && !corrupt.has(g.room) && !corrupt.has(g.beyond))
+  const swampHome = rooms.filter((r) => r.biome === 'swamp' && !corrupt.has(r.id) && !ring.has(r.id) && count(r.id, ['medium']) < CONTENT.poi.mediumMax).sort((a, b) => hard.has(a.id) - hard.has(b.id) || safeRoom(a.id) - safeRoom(b.id) || bands[b.id].hi - bands[a.id].hi || a.id - b.id)[0]
+  if (swampHome) add(swampHome.id, { kind: 'swimquest', after: Math.round(CONTENT.swimShare * clean.length) })
+  else shortfalls.push({ rule: 'swimquest', biome: 'swamp' })
+
+  // Portals: three per biome in three different rooms, settlement rooms first, then any clean room that has space.
   for (const biome of BIOMES) {
-    const inBiome = rooms.filter((r) => r.biome === biome)
-    const want = Math.max(1, Math.round(CONTENT.corrupt.zoneShare * inBiome.length)) - inBiome.filter((r) => has(r.id, 'corruption')).length
-    const pool = inBiome.filter((r) => zoneOk(r.id)).sort((a, b) => rr(b.id, 0x20e) - rr(a.id, 0x20e) || a.id - b.id)
-    for (const r of pool.slice(0, Math.max(0, want))) add(r.id, { kind: 'corruption', glades: glades(r.id) })
-    if (pool.length < want) shortfalls.push({ rule: 'zones', biome, want, have: pool.length })
+    const free = rooms.filter((r) => r.biome === biome && !ring.has(r.id) && !corrupt.has(r.id) && canAdd(r.id)).sort((a, b) => safeRoom(b.id) - safeRoom(a.id) || !!shore(a) - !!shore(b) || hard.has(a.id) - hard.has(b.id) || rr(a.id, 0x907) - rr(b.id, 0x907) || a.id - b.id)
+    if (!rooms.some((r) => r.biome === biome)) continue
+    for (const r of free.slice(0, CONTENT.portalsPerBiome)) add(r.id, { kind: 'portal' })
+    if (free.length < CONTENT.portalsPerBiome) shortfalls.push({ rule: 'portals', biome, want: CONTENT.portalsPerBiome, have: free.length })
   }
 
   // Homesteads: often with a human town, sometimes alone in the gentler wilds.
@@ -197,19 +213,22 @@ function cutRooms(adj, start) {
   return cut
 }
 
-/** Rooms that are corrupted throughout: bare of graph places, not a chokepoint, not next to the opening pair or each other, spread over biomes, deeper rooms first. */
-function pickCorrupt(graph, adj, ring, raw, cut, rr, shortfalls) {
+/** Rooms that are corrupted throughout: holding at most a labyrinth or a cave mouth once the places, hermit huts and hard rooms are sited, not the ring or beside it, spread over biomes, deeper rooms first. The rooms left clean stay reachable from the wreck without crossing corruption (one-way edges and locks counted), so the route to the first town, the guardian ladder and the hermits never need a corrupted room. */
+function pickCorrupt(graph, adj, ring, raw, pois, hard, rr) {
   const { rooms } = graph
   const want = Math.round(CONTENT.corrupt.share * rooms.length)
-  const snowTop = Math.max(...rooms.filter((r) => r.biome === 'snow').map((r) => raw[r.id]))
-  const eligible = (r) => !ring.has(r.id) && r.place === null && !cut.has(r.id) && !adj[r.id].some((n) => ring.has(n)) && !(r.biome === 'snow' && raw[r.id] >= snowTop)
-  const picked = new Set()
+  const eligible = (r) => !ring.has(r.id) && !hard.has(r.id) && pois[r.id].every((p) => (p.kind === 'cave' && !p.rememberers) || p.kind === 'labyrinth') && perBiomeLeft(r) && !adj[r.id].some((n) => ring.has(n))
+  const size = Object.fromEntries(BIOMES.map((b) => [b, rooms.filter((r) => r.biome === b).length]))
+  const picked = new Set(), tried = new Set()
   const perBiome = Object.fromEntries(BIOMES.map((b) => [b, 0]))
+  const perBiomeLeft = (r) => perBiome[r.biome] < Math.floor(CONTENT.corrupt.biomeMax * size[r.biome])
+  const stillOpen = (id) => { const gone = new Set([...picked, id]); return reachable(graph, gone).size === rooms.length - gone.size }
   while (picked.size < want) {
-    const pool = rooms.filter((r) => eligible(r) && !picked.has(r.id) && !adj[r.id].some((n) => picked.has(n)))
-    if (!pool.length) { shortfalls.push({ rule: 'corrupt-rooms', want, have: picked.size }); break }
+    const pool = rooms.filter((r) => eligible(r) && !picked.has(r.id) && !tried.has(r.id))
+    if (!pool.length) break
     const fewest = Math.min(...[...new Set(pool.map((r) => r.biome))].map((b) => perBiome[b]))
     const best = pool.filter((r) => perBiome[r.biome] === fewest).reduce((m, r) => (raw[r.id] + 4 * rr(r.id, 0xc0a) > raw[m.id] + 4 * rr(m.id, 0xc0a) ? r : m))
+    if (!stillOpen(best.id)) { tried.add(best.id); continue }
     picked.add(best.id)
     perBiome[best.biome]++
   }
@@ -258,33 +277,45 @@ function guardRecords(graph, bands, guards) {
   })
 }
 
-/** Every room must open: locks by their key rooms, guardians by being beaten. */
-function checkReach(graph, guardians) {
-  const { rooms, edges, locks, start } = graph
+/** The rooms reachable from the start with every guardian beaten: a one-way edge only a to b, a lock only once its key room is reached, never through a room in `gone`. */
+function reachable(graph, gone = new Set()) {
+  const { edges, locks, start } = graph
   const reach = new Set([start])
   for (let changed = true; changed; ) {
     changed = false
     for (const e of edges) {
       if (e.lock !== null && !reach.has(locks[e.lock].key)) continue
-      if (reach.has(e.a) && !reach.has(e.b)) { reach.add(e.b); changed = true } else if (reach.has(e.b) && !reach.has(e.a) && !e.oneWay) { reach.add(e.a); changed = true }
+      for (const [from, to] of e.oneWay ? [[e.a, e.b]] : [[e.a, e.b], [e.b, e.a]]) if (reach.has(from) && !reach.has(to) && !gone.has(to)) { reach.add(to); changed = true }
     }
   }
+  return reach
+}
+
+/** Every room must open: locks by their key rooms, guardians by being beaten. */
+function checkReach(graph, guardians) {
+  const { rooms } = graph
+  const reach = reachable(graph)
   if (reach.size !== rooms.length) throw new Error(`content: locks and guardians leave ${rooms.length - reach.size} of ${rooms.length} rooms unreachable (${guardians.length} guardians)`)
 }
 
-/** Graph places kept where graph.js put them; the vault moves to the highest-level snow room outside corruption. Returns the vault's room. */
-function placeGraphPlaces(graph, pois, add, level, opening, corrupt) {
+/** The room a missing people's settlement takes: bare, inland first, most of its biome. */
+function settlementHome(rooms, biome, free) {
+  return rooms.filter((r) => r.biome === biome && free(r)).sort((a, b) => (a.coast > 0) - (b.coast > 0) || b.biomeShare - a.biomeShare || a.id - b.id)[0]
+}
+
+/** Graph places kept where graph.js put them. The vault (major) takes the snow room farthest from the wreck (in rooms) among those within `vaultClimb` levels of the snow top, never a town or ruin room; a people's settlement graph.js put there is moved to a bare room of its biome. Returns the vault's room. */
+function placeGraphPlaces(graph, adj, pois, add, level, opening, corrupt) {
   const { rooms } = graph
-  const snow = rooms.filter((r) => r.biome === 'snow' && !corrupt.has(r.id))
+  const snow = rooms.filter((r) => r.biome === 'snow' && !corrupt.has(r.id) && !(r.place && (r.place.kind === 'town' || (r.place.kind === 'settlement' && (r.place.people === 'caravan' || r.place.people === 'ruin')))))
   if (!snow.length) throw new Error('content: no snow room for the vault')
-  const taken = (r) => r.place !== null && r.place.kind !== 'vault'
-  const vault = snow.reduce((m, r) => {
-    const better = level[r.id] - level[m.id] || (taken(m) ? 1 : 0) - (taken(r) ? 1 : 0) || r.height.mean - m.height.mean
-    return better > 0 ? r : m
-  })
+  const fromStart = hopsOf(adj, opening.wreckRoom)
+  const top = Math.max(...snow.map((r) => level[r.id]))
+  const deep = snow.filter((r) => level[r.id] >= top - CONTENT.vaultClimb)
+  const vault = deep.reduce((m, r) => ((fromStart[r.id] - fromStart[m.id] || level[r.id] - level[m.id] || r.height.mean - m.height.mean) > 0 ? r : m))
   for (const r of rooms) {
     const p = r.place
     if (!p || p.kind === 'wreck' || p.kind === 'vault') continue
+    if (r.id === vault.id && p.kind === 'settlement') continue
     if (p.kind === 'town') {
       if (r.id !== opening.townRoom) add(r.id, { kind: 'town', people: 'human' })
     } else if (p.kind === 'settlement') {
@@ -298,7 +329,7 @@ function placeGraphPlaces(graph, pois, add, level, opening, corrupt) {
   // graph.js skips a people when no free inland room of its biome sits two hops clear of other places.
   for (const [biome, people] of Object.entries(PEOPLE_OF)) {
     if (pois.some((list) => list.some((p) => p.kind === 'settlement' && p.people === people))) continue
-    const home = rooms.filter((r) => r.biome === biome && !pois[r.id].length && !corrupt.has(r.id) && r.id !== opening.wreckRoom).sort((a, b) => (a.coast > 0) - (b.coast > 0) || b.biomeShare - a.biomeShare || a.id - b.id)[0]
+    const home = settlementHome(rooms, biome, (r) => !pois[r.id].length && !corrupt.has(r.id) && r.id !== opening.wreckRoom)
     if (!home) throw new Error(`content: no free ${biome} room for the ${people} settlement`)
     add(home.id, { kind: 'settlement', people })
   }
@@ -320,8 +351,8 @@ function placeCaves(graph, add, bands) {
   }
 }
 
-/** Hard rooms per biome: no major place, not wholly corrupted, not a chokepoint, deep and inland first. */
-function pickHard(graph, adj, ring, raw, cut, corrupt, vaultRoom, major, shortfalls) {
+/** Hard rooms per biome: no major place, not wholly corrupted, not a chokepoint, deep and inland first; a room holding a hermit hut is taken only when the biome has no other (the swamp's coastal huts). */
+function pickHard(graph, adj, ring, raw, cut, corrupt, vaultRoom, major, hermit, shortfalls) {
   const { rooms, start } = graph
   const fromStart = hopsOf(adj, start)
   const hard = new Set()
@@ -330,7 +361,7 @@ function pickHard(graph, adj, ring, raw, cut, corrupt, vaultRoom, major, shortfa
     if (!inBiome.length) continue
     const want = Math.max(1, Math.round(CONTENT.hard.share * inBiome.length))
     const base = (r) => !ring.has(r.id) && !major(r.id) && !corrupt.has(r.id) && r.id !== vaultRoom
-    const score = (r) => raw[r.id] + 0.3 * fromStart[r.id] - (r.coast > 0 ? 2 : 0)
+    const score = (r) => raw[r.id] + 0.3 * fromStart[r.id] - (r.coast > 0 ? 2 : 0) - (hermit(r.id) ? 100 : 0)
     const open = inBiome.filter((r) => base(r) && !cut.has(r.id)).sort((a, b) => score(b) - score(a) || a.id - b.id)
     const pool = open.length >= want ? open : [...open, ...inBiome.filter((r) => base(r) && cut.has(r.id)).sort((a, b) => score(b) - score(a) || a.id - b.id)]
     for (const r of pool.slice(0, want)) hard.add(r.id)
@@ -351,12 +382,11 @@ function assignApex(graph, hard, shortfalls) {
   return lairs
 }
 
-/** Two hermit huts per biome (the graph's own vault room, a "hermit's map" key giver, is preferred), in two inland rooms with no major place, apart from each other. The one who speaks for the Rememberers sits 2-4 hops from their cave. A biome short of inland rooms uses its least coastal ones. */
-function placeHermits(graph, adj, pois, add, bands, ring, corrupt, hard, major, has, rr, shortfalls) {
+/** Two hermit huts per biome, in two different inland rooms (no coast texel) that hold no town or ruin; a settlement room may host one. The one who speaks for the Rememberers sits 2-4 hops from their cave. Swamp and desert (C14) fall back to the coastal room with the least shore (`hermit-coastal`); any other biome short of inland rooms reports a `hermits` shortfall with its inland count. */
+function placeHermits(graph, adj, pois, add, bands, ring, has, rr, shortfalls) {
   const { rooms } = graph
   const used = new Set()
-  const coastShare = (r) => r.coast / r.texels
-  const ok = (r) => !ring.has(r.id) && !major(r.id) && !corrupt.has(r.id) && !used.has(r.id)
+  const ok = (r) => !ring.has(r.id) && !used.has(r.id) && !pois[r.id].some((p) => p.kind === 'town' || p.kind === 'ruin')
   const door = pois.findIndex((list) => list.some((p) => p.rememberers))
   const dist = hopsOf(adj, door)
   const speaker = rooms.filter((r) => ok(r) && r.coast === 0 && dist[r.id] >= 2 && dist[r.id] <= 4 && bands[r.id].hi <= bands[door].hi).sort((a, b) => dist[a.id] - dist[b.id] || a.id - b.id)[0]
@@ -367,15 +397,16 @@ function placeHermits(graph, adj, pois, add, bands, ring, corrupt, hard, major, 
     const inBiome = rooms.filter((r) => r.biome === biome)
     const placed = () => inBiome.filter((r) => has(r.id, 'hermitage'))
     while (placed().length < CONTENT.hermitsPerBiome) {
+      const inland = inBiome.filter((r) => ok(r) && r.coast === 0)
+      // C14: only these biomes may fall back to the coastal room with the least shore (a hut glade far from the sea).
+      const coastal = COAST_HERMITS.has(biome) ? inBiome.filter(ok).sort((a, b) => a.coast / a.texels - b.coast / b.texels || a.id - b.id).slice(0, 1) : []
+      const pool = inland.length ? inland : coastal
+      if (!pool.length) { shortfalls.push({ rule: 'hermits', biome, want: CONTENT.hermitsPerBiome, have: placed().length, inland: inBiome.filter((r) => r.coast === 0).length }); break }
+      if (!inland.length) shortfalls.push({ rule: 'hermit-coastal', biome, room: pool[0].id })
       const have = placed().map((r) => hopsOf(adj, r.id))
-      const pool = inBiome.filter(ok)
-      if (!pool.length) { shortfalls.push({ rule: 'hermits', biome, want: CONTENT.hermitsPerBiome, have: placed().length }); break }
-      const inland = pool.filter((r) => r.coast === 0)
-      const field = inland.length ? inland : [...pool].sort((a, b) => coastShare(a) - coastShare(b) || a.id - b.id).slice(0, 3)
-      if (!inland.length) shortfalls.push({ rule: 'hermit-inland', biome, room: field[0].id, coastShare: +coastShare(field[0]).toFixed(3) })
-      const apart = field.filter((r) => have.every((d) => d[r.id] >= CONTENT.hermitApart))
-      const score = (r) => (r.place?.kind === 'vault' ? 1 : 0) + (hard.has(r.id) ? -2 : 0) - pois[r.id].length * 0.6 + rr(r.id, 0x4e2)
-      const pick = (apart.length ? apart : field).reduce((m, r) => (score(r) > score(m) ? r : m))
+      const apart = pool.filter((r) => have.every((d) => d[r.id] >= CONTENT.hermitApart))
+      const score = (r) => (r.place?.kind === 'vault' ? 1 : 0) - pois[r.id].length * 0.6 + rr(r.id, 0x4e2)
+      const pick = (apart.length ? apart : pool).reduce((m, r) => (score(r) > score(m) ? r : m))
       add(pick.id, { kind: 'hermitage', hermit: true })
       used.add(pick.id)
     }

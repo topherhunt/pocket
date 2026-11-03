@@ -1,0 +1,49 @@
+// The group source WildWorld streams from (design/pocket/systems/v5-client.md §C Wild): roomWild per room, cached per room per game hour, cut into WILD.cell cells. Deterministic from the seed and the clock, so netplay sends nothing. Three-free.
+
+import { roomWild, WILD } from '../../v5/wild.js'
+
+// wild.js keeps dangerOf private; this is its formula.
+const dangerOf = (room) => {
+  const d = Math.min(1, (room.level.lo + room.level.hi) / 2 / WILD.levelPerDanger + WILD.biomeTier * (room.tier - 1) + (room.corrupt ? WILD.corruptDanger : 0))
+  return room.hard ? Math.max(d, WILD.hardDanger) : d
+}
+
+/**
+ * `{ groups(i, j, time), cell }` for WildWorld. `world` is world.json; `ground.bounds(roomId)` is `[x0, z0, x1, z1]` (cheap) and `ground.standable(roomId)` the room's `(x, z) -> floor y | null` (loaded on first ask).
+ * `cover(x, z)` is tree cover 0..1 (the cover raster; null: the biome's mean). Each group carries its room's `danger`, which WildWorld prices rewards by. A room is computed once per `(day, floor(hour))`; only the latest result is kept.
+ */
+export function wildSource({ world, ground, cover = null }) {
+  const { content, seed } = world
+  const cache = new Map() // room id -> { stamp, cells: Map<'i,j', group[]> }
+
+  const doorsOf = (roomId) => world.places.guardians.filter((g) => g.room === roomId).map((g) => ({ to: content.guardians.find((c) => c.id === g.id).beyond, at: [g.door.x, g.door.z], y: g.door.y }))
+
+  const cellsOf = (roomId, day, hour) => {
+    const stamp = `${day},${hour}`
+    const hit = cache.get(roomId)
+    if (hit !== undefined && hit.stamp === stamp) return hit.cells
+    const { groups } = roomWild({ content, roomId, seed, day, hour, standable: ground.standable(roomId), bounds: ground.bounds(roomId), safe: world.places.safe[roomId] ?? [], cover, doors: doorsOf(roomId) })
+    const danger = dangerOf(content.rooms[roomId])
+    const cells = new Map()
+    for (const g of groups) {
+      const k = `${Math.floor(g.x / WILD.cell)},${Math.floor(g.z / WILD.cell)}`
+      if (!cells.has(k)) cells.set(k, [])
+      cells.get(k).push({ ...g, danger })
+    }
+    cache.set(roomId, { stamp, cells })
+    return cells
+  }
+
+  return {
+    cell: WILD.cell,
+    groups(i, j, time) {
+      const C = WILD.cell, out = []
+      for (const { id } of world.graph.rooms) {
+        const [x0, z0, x1, z1] = ground.bounds(id)
+        if (x1 < i * C || x0 > (i + 1) * C || z1 < j * C || z0 > (j + 1) * C) continue
+        out.push(...(cellsOf(id, time.day, time.hour).get(`${i},${j}`) ?? []))
+      }
+      return out
+    },
+  }
+}

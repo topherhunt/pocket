@@ -11,33 +11,32 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 ## Open conflicts (awaiting Topher)
 
-| # | Conflict | Sides | Question |
+| # | Request | Conflicts with | Question |
 |---|---|---|---|
-| C8 | **Coastal hermit hut** | Topher 2026-11-03: hermit huts are always inland, never coastal. Same day: the opening's abandoned hermit hut stands 10-30 m from the shore. | Is the opening hut the one exception (or not a "hermit hut" in the POI sense)? |
-| C9 | **When you can swim** | §7 goal 1: swimming is one of two unlocks "both early to mid game", then breathing underwater. Topher 2026-11-03: no swimming until about three-quarters of the way to the Vault, and only through a tamed water creature that is out with you. | Move swimming late as stated? Does breathing underwater stay, and when? |
-| C10 | **Corruption zone count** | §7 goal 2: 3-6 corrupted zones per biome; `workstreams/corruption.md` (2026-10-23): about five per biome, 15% of its land. Topher 2026-11-03: a zone is a medium point of interest of 1-3 glades, some rooms are wholly corrupted, and the start room has one. | Keep 3-6 zones per biome, or let the room plan set the count? Do wholly corrupted rooms count as zones (cleared by a seed like the others)? |
-| C11 | **Points of interest per room** | Topher 2026-11-03 said in turn: 2-3 per room; 1-2 medium and/or 1 major; medium 1-3 per room. | Proposed: 1-3 medium, at most 1 major, 2-3 medium-plus-major in all, minor uncapped. Right? |
-| C13 | **Cartoonish vs. the tone doc** | Topher 2026-11-03: stylized, cartoonish look. §1 Tone: "Not Pokemon: no cartoon proportions", and charm "from character, not cuteness". | Is §1 about proportions and attitude (stylized surfaces, still grounded shapes), or should it be rewritten for the cartoonish look? |
-| C12 | **Harmless drop height** | Topher 2026-11-03: under 2 m doesn't hurt; a 3 m drop hurts. R9: 1.8-2.5 m is harmless, 2.5-3 m minor damage. | Does a drop start hurting at 2 m or 2.5 m? |
+| C16 | Portals are "the same black angular alloy architecture" as the Vault (2026-11-03) | `art/index.html` concept captions: the Vault is "an immense ancient stone door" and "a vast circular stone chamber of precise grey stone" | Is the Vault black alloy (and the stone captions retired), or stone outside with alloy within, or are portals alloy and the Vault stone? |
+
+C1-C15 settled by Topher, 2026-11-03.
 
 ## World and rooms
 
 - **One continuous sculpted island of bounded rooms** joined by exits (2026-10-27; `09-terrain-v5.md`), about 2-3 km across, replacing the 7-8 km heightmap island (2026-10-20).
 - **The terrain musts** (2026-10-27; §9 Musts): the world is a graph of pathways, not a plain; rooms are 80%+ walkable; every edge reads as a step, a droppable ledge or a death drop; the parasail comes only from the Vault.
-- **One continuous world** (2026-10-27; §9 Shape): no room rendered alone, fades only into caves and buildings, netplay keyed by position. The box is 2048 m, summit 400-500 m (built: 2.7 km island, summit about 116 m, as a trial).
+- **One continuous world** (2026-10-27; §9 Shape): no room rendered alone, fades only into caves and buildings, netplay keyed by position. The box is 2048 m, summit 400-500 m (built: 2.7 km island, summit about 57 m measured, as a trial).
 - **Room structure:** the locked criteria R1-R18 (2026-10-30, revised 10-31; `09-terrain-v5.md` "One sheet").
 - **About 42 surface rooms, 7 per biome** (2026-11-03), caverns and the underworld planned separately later. The count is a tuning knob (Topher may try 20 or 90): every per-room quota and placement rule scales with it.
 - **Built to survive re-rolls** (2026-11-03): rerolling the world map, changing the room count, or doubling the elevation must not break creature placement, the difficulty gradient, the progression ladder or reachability. Nothing keys on a room id, a fixed size or a fixed height.
 - **The island reads as a mountain range from afar** (2026-11-03, a goal under work): at macro scale like v3, a jumble of towering peaks, so you can look up and see snow towering in the distance; rooms should honour their region's elevation. The room-scale feel stays first.
-- **Points of interest come in three sizes** (2026-11-03; see C11, `systems/room-content.md`):
-  - **Major**, at most 1 per room: a town or a people's settlement.
-  - **Medium**, 1-3 per room: hermit hut, homestead farm, cave entrance, labyrinth, corruption zone, injured-trainer side quest, and later forts and castles.
+- **Points of interest come in three sizes** (2026-11-03; `systems/room-content.md`), 2-3 medium-plus-major per room in all:
+  - **Major**, at most 1 per room: a town, a people's settlement, or the Vault.
+  - **Medium**, 1-3 per room: hermit hut, homestead farm, cave entrance, labyrinth, corruption zone, injured-trainer side quest, portal, and later forts and castles.
   - **Minor**, several per room (4-5 or more, no cap), tucked into corners: loot (chests and pick-ups that respawn), creature nests.
   - Besides these, a room has creature gates, ladders, ropes and water (rivers, waterfalls).
 - **No room lacks a point of interest; a room with a settlement has at least one more** (2026-11-03).
 - **Points of interest in one room are separated by at least one blank node** of the room's path graph (2026-11-03), with occasional exceptions. Replaces §8's "each landmark at least two hops from the next" (rooms apart).
-- **Two hermits per biome** (2026-11-03): every surface biome, snow included, has two hermit huts in two different rooms, neither room coastal.
-- **Placement rules** (2026-11-03): hermit huts always inland, never coastal (see C8), never in a town's room; labyrinths never in a town's room; homestead farms (a house with a field or two) often in a human town's room, sometimes alone in the wilds; forts and castles inland, never in a human town's room.
+- **Two hermits per biome** (2026-11-03): every surface biome, snow included, has two hermit huts in two different rooms, neither room coastal. Exception: the swamp, and the desert when it runs short of inland rooms, may place hermits in coastal rooms (Topher, C14).
+- **Placement rules** (2026-11-03): hermit huts always inland, never coastal (the opening's abandoned hut by the wreck is the one exception, for now), never in a town's room; labyrinths never in a town's room; homestead farms (a house with a field or two) often in a human town's room, sometimes alone in the wilds; forts and castles inland, never in a human town's room.
+- **The Vault is a major point of interest, never in a room with a settlement, and reaching it is a trek** (2026-11-03): it sits far from the start in rooms, at the end of a long climb.
+- **Portals** (2026-11-03): medium points of interest, 3 per biome, never two in one room, usually in a room with a human town or a people's settlement. Built of the same black angular alloy as the Vault (but see C16). Until the Vault, each is an inert diamond-shaped doorway humming gently. The Vault gives a device or ability that unlocks them; after that, any portal you approach opens into the **portal realm**, a separate small room, a microcosm of the whole island, whose paths lead from one doorway to another. No earlier portal notes exist in `design/` or `_notes/`.
 - **Towns are tucked into the room's graph** (2026-11-03): houses against cliffs beside paths, several together, using the room's glades and paths as they are. No 90 m clearing. **A town sits in the middle of its room.**
 - **Walked ground and paths never dip below sea level**, ravines and slots included (2026-11-03, rooms 86 and 5).
 - **Deserts are by and large very flat** (2026-11-03, room 86): some hilliness, never a regular pattern of every glade a mound with dipping paths between.
@@ -47,11 +46,13 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 ## Movement and water
 
-- **Drops** (2026-11-03, settling §9 Musts 6 on R9): 4 m or more kills; no cliff stands 3-4 m (the ground is sculpted to 2-3 m or 4-5 m); a 3 m drop hurts; under 2 m doesn't (see C12). The parasail (from the Vault) survives 4 m+.
-- **No swimming at first** (2026-11-03): you can't enter the water. Swimming comes late, near the Vault, from a tamed water creature that is out with you (see C9).
-- **Until then you're blocked** from stepping off a ledge that would kill you or drop you into water.
+- **Drops** (2026-11-03, settling §9 Musts 6 on R9): 4 m or more kills; no cliff stands 3-4 m (the ground is sculpted to 2-3 m or 4-5 m); up to 2.5 m does no damage, 2.5-3 m does minor damage. The parasail (from the Vault) survives 4 m+.
+- **No swimming at first** (2026-11-03): you can't enter the water. Swimming comes from a tamed water creature that is out with you, about 50-75% of the way to the Vault, and only in the swamp: the progression ladder forces it there, through a swamp questline you can't finish without it. Overturns §7 goal 1's "early to mid game" (breathing underwater: not yet re-ruled).
+- **Until then you're blocked** from stepping off a ledge that would kill you or drop you into water deeper than 1 m.
 - **Water cushions a fall** (2026-11-03): the water's depth is taken off the fall's height (5 m into 2 m of water counts as 3 m).
-- **Swamp water** (2026-11-03): channels carved a couple of metres deep criss-cross the swamp, with pools; much of the land is under a few centimetres of water, the ground bumping above it and dipping below, so you can't see ahead whether a deep channel bars the way. Water a few cm deep is walkable; over 1 m deep is not. Channels and pools are where water creatures live.
+- **Wading** (2026-11-03): you can walk into any water under 1 m deep, anywhere; deeper needs swimming.
+- **Swamp water** (2026-11-03): channels carved a couple of metres deep criss-cross the swamp, with pools; much of the land is under a few centimetres of water, the ground bumping above it and dipping below, so you can't see ahead whether a deep channel bars the way. Channels and pools are where water creatures live.
+- **Water and mangroves all around you in the swamp** (2026-11-03): as the forest always has trees round you, wherever you stand in the swamp there are mangroves and water in view. The ground is pocked with divots sinking into shallow water (under 1 m), and water creatures, hatchlings included, float and swim in them.
 
 ## Coast
 
@@ -67,7 +68,7 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 - **Start on a sandy beach in a coastal forest room** (2026-11-03), with the shipwreck on it.
 - **The first town is one room away**, over a clean, routable path (2026-11-03). No distance in metres applies.
 - **The survivor** (2026-11-03; `quests/opening.md`): he sits on a log near the wreck and calls you over. Talking to him gives you the Pocket with your first creature in it; he urges you to let it out and check on it, and tells you it lost its trainer in the wreck, so it's in shock and needs gentle handling. Then optional questions about training and more. It is a welcome and tutorial that feels natural to the shipwreck, never heavy-handed, never forcing you through. He has hurt his leg and stays in the hut for a while; he does not set out inland.
-- **The abandoned hermit hut stands 10-30 m from the shore with trees nestled round it** (2026-11-03): sleep there to heal. Read the generated terrain for its site, but freely plant a few extra trees round it to make it fit, as long as nothing blocks a path. See C8.
+- **The abandoned hermit hut stands 10-30 m from the shore with trees nestled round it** (2026-11-03): sleep there to heal. Read the generated terrain for its site, but freely plant a few extra trees round it to make it fit, as long as nothing blocks a path.
 - **The start room has at least one corruption zone**, so you learn early to avoid the black glowing ground (2026-11-03).
 - **Inland from the cove, the forest is a dense, foreboding wall** with no clearing (2026-10-21).
 
@@ -87,9 +88,9 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 ## Corruption
 
-- **Corruption zones are medium points of interest** of 1-3 glades within a room (2026-11-03). See C10.
-- **Some rooms are wholly corrupted from the start** (2026-11-03): their borders blend into corruption as you go in, and the guardian on the way in is corrupted too, a hard fight.
-- **Zone sizing and spread** (2026-10-23; `workstreams/corruption.md`): sizes vary; the goo bleeds a little past biome borders (suppressed, not stopped); the deepest cave systems are the fiercest ground. See C10 for the count.
+- **Up to about 30% of rooms are wholly corrupted from the start** (2026-11-03): 30% is a ceiling the planner approaches where the graph allows, after keeping the clean rooms connected to the wreck and leaving room for hermits, places and hard rooms (Topher, C15). You can't go in at first without dying quickly. Their borders blend into corruption as you go in, and the guardian on the way in is corrupted too, a hard fight.
+- **Corruption zones are medium points of interest** (2026-11-03): rooms often have one or two, each covering 1-3 glades, corrupting the creatures in it, with one guardian guarding its corruption seed. The room plan sets the count; this overturns §7 goal 2's "3-6 per biome" and `workstreams/corruption.md`'s "about five a biome, 15% of its land".
+- **Zone spread** (2026-10-23; `workstreams/corruption.md`): the goo bleeds a little past biome borders (suppressed, not stopped); the deepest cave systems are the fiercest ground.
 
 ## Flora and scatter
 
@@ -99,13 +100,16 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 ## Art
 
-- **Stylized and cartoonish, not realistic** (2026-11-03): the Horizon Zero Dawn look doesn't suit the Quest 2. Humanoids and the sentient peoples look much better stylized. Not "low poly" either: some creatures came out too overtly low-poly; keep that phrase out of prompts.
+- **Stylized and somewhat cartoonish, not realistic** (2026-11-03): the Horizon Zero Dawn look needs texture and polygon budgets the Quest 2 doesn't have. The tone stays serious: §1's "not Pokemon" guards against cutesy and anime, not against stylization. Humanoids and the sentient peoples look much better stylized. Not "low poly" either: some creatures came out too overtly low-poly; keep that phrase out of prompts.
 - Each people and gender is one instanced mesh; individuals differ by per-instance tints and skin variants. Every people is on the human plan, with bird legs, tails and tentacles as extra bones (`workstreams/peoples.md`).
 - Every animation is authored for the game, never retargeted from a library.
 
 ## Building the game
 
 - **One playable game, end to end, on v5** (2026-11-03): this session's coordinator is accountable for stitching the v5 world, content and the existing systems into a game that plays well from the shipwreck onward. There has never been a playable game, so breaking the current client is no concern; choose the cleanest, most correct, most resilient and maintainable build, not the least disruptive one.
+- **A playthrough simulation proves the game** (2026-11-03): an AI player walks every room, explores every part of the game and completes it end to end, confirming the systems link up. Alongside it, a test suite captures the brittle spots and failure modes and encodes the feature expectations, so future changes can't break things unnoticed.
+- **Netplay is a must-have right after the game works** (2026-11-03): left out of the first playable, but the architecture plans for it from the start. Two players (Topher and his sister) share one world and see the same creatures in the same places doing the same things; when one fights, the other can watch and lend support. Joining fights was decided 2026-10-20 (`systems/netplay.md`).
+- **No A-Frame, watched** (2026-11-03): the client is plain three.js and WebXR. On Aurora, rendering and head tracking were hard until A-Frame made them easy, so keep checking whether dropping it costs us.
 - **Budget** (2026-11-03): Ultracode (multi-agent workflows) is authorized for this, plus up to $10 of discretionary API spend on new assets (images, meshes, ElevenLabs sound effects and voice-overs).
 
 ## Standing rulings (2026-10-20 unless dated)

@@ -87,6 +87,12 @@ Palms grow only within 10 m of the coast, and no other tree mixes in among them.
 8. **Bake attributes.** Per-vertex colour from biome and material (rock, grass, sand, snow), sun shadow, sky openness, AO, canopy (as v4). Rock faces need a triplanar texture, since overhangs have no "up" to project from. Triplanar costs 3 samples on Quest, so limit it to steep faces.
 9. **Package.** Each tile's mesh (quantised 16-bit positions, octahedral normals, meshopt-encoded) plus its walk spans.
 
+## Swamp water
+
+`src/v5/swamp-water.js`, called from `terra.js` behind `SWAMP_WATER.on` (on by default; off, a swamp room has `field.swamp === null` and its terrain is today's). After the walk graph and the legalizer, open walked ground at least 1.5 m above the sea (clear of exit and place discs, crossings and steep ground) is cut into flat-level bodies: 2-4 wandering channels 1.5-2.1 m deep, then pools and divots 0.55-0.85 m deep (4-6.5 m radius) added wherever walked ground stands more than 9 m from water. Each body's level is the median ground under it, so the ground sits above and below its water plane. Within 3.2 m of a path or node the water is capped at 0.7 m, so every exit-to-exit route stays wadeable (`MOVE.wade` 1.0); a 0.6 per px grade limiter keeps beds legal for the dry flood. `field.swamp = { W, K, bodies }` holds the water surface per pixel (NaN dry) and its kind (1 pool, 2 channel); depth is `W - F`.
+
+Consumers: `scatter.js` stands up to 400 mangroves on the water's edge and shallows and drowns ordinary trees past 0.25 m; `wild.js` `roomWild({ water })` (a `waterSampler(field)`) lets still/stream families spawn in water of 0.3-0.8 m that is at least 5 m across; `lab-main.js` draws the surface. Gate: `scripts/check-v5-swamp.mjs`. The bake and `src/world` do not write swamp water yet.
+
 ## Tiles, LOD and seams
 
 Tiles are sliced in 2D only (XZ quadtree) and each is full height. Leaf tiles of perhaps 64 m hold the 1 m mesh, and each level up doubles the tile and the error target.

@@ -86,10 +86,13 @@ export const timeOf = (clock) => {
 /**
  * `bodies` is roster.json's `forms`, keyed by lowercase form: { plan, sizeM, speeds, clips }; a form with a `fly` clip flies, and one whose walk is that clip never lands. `site`, `roadM`, `coastM`,
  * `height` and `waterLevel` are the island's queries (see siteQuery); `waterLevel` is null off the lakes.
+ * `groups(i, j, time)` is the group source: the groups (spawn.js's shape, each with a `danger`) whose cell is (i, j) of `cell` metres at `time` { day, hour }. Default: spawn.js's one cellGroup of `site`.
  */
 export class WildWorld {
-  constructor({ seed, site, roadM, coastM, height, waterLevel, bodies, radius = WILD.radius }) {
-    Object.assign(this, { seed, site, roadM, coastM, height, waterLevel, bodies, radius })
+  constructor({ seed, site, roadM, coastM, height, waterLevel, bodies, radius = WILD.radius, groups = null, cell = SPAWN.cell }) {
+    if (groups === null && site === undefined) throw new Error('WildWorld: pass a group source or a site')
+    Object.assign(this, { seed, site, roadM, coastM, height, waterLevel, bodies, radius, cell })
+    this.groups = groups === null ? (i, j, time) => { const g = cellGroup(seed, site, i, j, time); return g === null ? [] : [g] } : groups
     this.cells = new Map()
     this.list = []
     this.byId = new Map()
@@ -226,7 +229,7 @@ export class WildWorld {
   // --- streaming -------------------------------------------------------------------------------------------------
 
   #stream(you, time, stale, budget) {
-    const C = SPAWN.cell, R = this.radius
+    const C = this.cell, R = this.radius
     const need = []
     for (let j = Math.floor((you.z - R) / C); j <= Math.floor((you.z + R) / C); j++) for (let i = Math.floor((you.x - R) / C); i <= Math.floor((you.x + R) / C); i++) {
       const dx = Math.max(i * C - you.x, 0, you.x - (i + 1) * C), dz = Math.max(j * C - you.z, 0, you.z - (j + 1) * C)
@@ -247,20 +250,20 @@ export class WildWorld {
   }
 
   #fill(k, i, j, time, cell) {
-    const g = cellGroup(this.seed, this.site, i, j, time)
     const fresh = new Map()
-    if (g) g.members.forEach((m) => fresh.set(`${i},${j},${g.day},${m.slot}`, m))
+    for (const g of this.groups(i, j, time)) for (const m of g.members) fresh.set(`${i},${j},${g.day},${m.slot}`, { g, m })
     const members = []
     for (const old of cell?.members ?? []) {
       if (fresh.has(old.id)) {
         // Whether a guard beds down follows the hour for every client alike, whenever the creature was made.
-        old.rests = !!fresh.get(old.id).guard && !g.active
+        const { g, m } = fresh.get(old.id)
+        old.rests = !!m.guard && !g.active
         if (old.mode === 'wander') old.resting = old.rests
         members.push(old)
         fresh.delete(old.id)
       } else if (old.mode !== 'engaged') old.dying = this.now
     }
-    for (const [id, m] of fresh) {
+    for (const [id, { g, m }] of fresh) {
       if (this.byId.has(id) || this.gone.has(id)) continue
       const c = this.#make(id, g, m, `${i},${j},${g.day},${g.regime}`)
       if (c) { members.push(c); this.list.push(c); this.byId.set(id, c) }

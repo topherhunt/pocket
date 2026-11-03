@@ -1,0 +1,138 @@
+# The v5 game client
+
+Status: architecture adopted 2026-11-03 under Topher's mandate (`00-requirements.md` Building the game). Owner: the v5 coordinator session. This doc is the plan of record for turning the v5 terrain into one playable game, wreck to Vault, on Quest 2 and desktop. The proposals and the critic's refutation list it came from are session scratch, not kept.
+
+## Principles
+
+- **The bake is the world.** Everything geometric or judgemental is decided once in node and shipped as a package; the client decodes, draws, applies the movement rule, and computes seeded state (wild groups, minds, prices) from the package, the clock and the save. Nothing in the client keys on a room id, room count, size or height: those come from the manifest.
+- **One rule, everywhere.** `src/v5/move.js` is the only movement rule. The bake's flood (`verify.js`), the gates, the Player, teleport and the AI player all call it, so the gate that proves the island walkable proves it under the rule the player walks by.
+- **Game state is three-free.** `src/game/play/` runs identically in the browser and in node. That is what lets an AI player play the real game headless (Testing below).
+- **Built for netplay from the start** (`00-requirements.md` Building the game: a must-have right after the game works). Two players share one world and see the same creatures doing the same things. So: every shared thing is a pure function of the package, the room clock and an ordered event log (wild groups from `roomWild` per room per game hour; fights already an event log, `systems/netplay.md`); nothing shared reads `Math.random`, frame time or Map order; `PocketGame` changes state only by applying events, local input being one source and the relay the other; positions and ids are content ids or world positions, never room-local or client-local. The twins gate runs two `PocketGame`s in node from M2 and diffs what they hold.
+- **Reuse systems, not the v2 frame.** v2 runs 21-22 ms a frame; the target is 12.5 ms. The pure systems come across; v2's terrain, scatter and main.js do not.
+
+## A. The world package
+
+`public/world/<key>/`, gitignored, rebuilt by the bake, cached client-side in Cache Storage. `key = hash(format, seed, rooms, relief, source hash of src/v5 and the generator files it imports, macro hash)`.
+
+| File | Contents |
+|---|---|
+| `manifest.json` | format, key, seed, rooms, relief, sea level, bounds, tile grid, per-file bytes and hash, per-tile triangles per LOD |
+| `world.json` | room graph (biome, tier, level band, doors, locks); the island walk graph (every room's `lab.nodes`/`lab.edges` joined through doors, edge kinds path, bridge, drop, ladder, rope, hidden); `planContent`; sited places (spawn, wreck, survivor, hut and its trees, towns from `fitTown`, settlements, hermitages, mouths, labyrinths, vault, portals, guardians, safe discs); docks; wrecks; roads and signposts; corruption zones and wholly corrupted rooms |
+| `tiles/t<i>_<j>.walk` | per 1 m column: stacked spans as `verify.spans` (`{top, ceil, slide}`, i16 cm), `kind` and flags (corrupt, road, door), a region byte (owning room, for content lookups only), an index into the tile's water table `{y, kind}`; the tile's hop list (ladder, rope, drop ends) |
+| `tiles/t<i>_<j>.L<k>.mesh` | ownership-clipped terrain, collapsed per LOD with locked nested borders and a flange (`09-terrain-v5.md` §9 steps 7-9); quantized positions and normals, vertex colour |
+| `tiles/t<i>_<j>.flora` | `{species, form, x, y, z, scale, yaw}` and trunk discs |
+| `tiles/t<i>_<j>.water` | swamp pool and channel sheets: flat quads at each wet column's water level, one tint; the table they draw lives in `.walk`, which the walk needs without them. Rivers have no water yet |
+| `far.mesh` | the whole island at coarse error, always resident: the mountain range from afar |
+| `cover.bin`, `corrupt.bin` | coarse rasters for `roomWild` cover and `corruptAt` |
+
+**Tiles, not rooms, carry geometry and walk data.** Rooms run 201-565 m, so per-room streaming would make cost depend on the room count. A walk query is `(x, z)` to tile to column.
+
+**Package format** (`src/world/format.js`, gated by `scripts/check-world-format.mjs`). The code is the byte-level spec; these are the choices it pins:
+
+- Tiles are 64 m on a grid fixed at island (0, 0); column (X, Z) is the whole metre nearest (x, z), as `verify.spans` samples, and tile indices go negative. Files are `t<i>_<j>`.
+- `.walk` heights are i16 cm about a per-tile middle height (an i32 in the header), so a tile reaches any altitude but spans at most ±327 m; a ceiling of open sky is the reserved 32767. Region and water index 255 mean none; flags are bits corrupt 1, road 2, door 4. A hop lives in the tile of its `a` end: a ladder goes both ways, a rope or a drop `a` to `b`.
+- Depth over a span is `water.y - top`. A tile's table holds at most 254 `{y, kind}` entries: `sea` under sea level, and in swamp rooms `pool` or `channel` at `field.swamp.W` (kind from `K`). River water does not exist yet.
+- `world.json` joins two rooms at a door joint: the bake floods dry ground under `hop()` from one exit node to the first column of the other room that steps both ways, and adds a `door` node on each of those two columns (FLAG.door within 2 m) with edges exit, door, door, exit; the two door nodes are within 2 m in height. `roads` are the minimum spanning tree of the towns over path, bridge and door edges (`pts` [x, y, z]; FLAG.road within 1 m). `corruption.zones` are discs over the 1-3 glades of each partial corruption poi, with the seed node and guard; FLAG.corrupt and `corrupt.bin` cover wholly corrupted rooms and zone discs. `places.portals` holds 3 portals per biome, `roomBounds` one box per baked room. `wrecks` past the opening's and `signposts` are present and empty; `places.vault` is null in a package without the summit.
+- `.flora` numbers are float32; species and forms are string tables in the tile.
+
+**Bake** (`scripts/bake/world.mjs --seed --rooms --relief`), staged and cached by input hash, data flowing one way:
+
+1. **plan:** `planGraph`, `planContent`. The only stage that reads the v3/v4 macro.
+2. **terra:** one process per room under the 4 GB RSS watchdog: `terraRoom`, `fillGrid`, `spans`, `meshField`, scatter. Keeps what today's bake discards (spans, kind, nodes, edges, links).
+3. **site:** `sitePlaces` reading stage-2 ground, `fitTown`, portals and zones. Siting never deforms terrain. The bake then joins doors and lays roads as walk-graph shortest paths (world.mjs), and hands the flag cells to pack.
+4. **dress:** flora keep-outs, hut trees, species mapped to the real generator banks.
+5. **pack:** tiles, LOD collapse, encoding; manifest last. Quantized buffers first; meshopt encoding only if the size gate demands it (it would add a bake-only dependency).
+
+The source today is 29.8M triangles over 90 rooms (up to 880k a room), 3.7x the §9 estimate, so the collapse ratio and package size are measured by gate, not assumed.
+
+## B. The client
+
+Plain three.js and WebXR; no A-Frame. `Hands.addHand` takes any `Object3D` and `Input` reads XR input sources directly, so A-Frame was only main.js's wiring. **Watch item** (Topher): on Aurora, rendering and head tracking were hard until A-Frame made them effortless. `check-game-browser` exercises both controller paths under the WebXR emulator, and the first headset session is an explicit M1 exit check; if session setup, reference spaces, controllers or panels cost more than a few hours of friction, revisit.
+
+```
+game.html                    -> src/game/main.js   composition root: construct and wire only (<=300 lines)
+src/game/xr/session.js       renderer, session, local-floor, foveation, fbscale 1.0, desktop fallback
+src/game/xr/controllers.js   controllers and grips -> Hands.addHand, Input
+src/game/xr/pointer.js       panel raycast
+src/game/loop.js             fixed phase order, per-phase timers into v2/perf-suite
+src/world/format.js          three-free decoders and the package schema; throws on key or format mismatch
+src/world/package.js         fetch, Cache Storage, worker decode
+src/world/ground.js          SpanWalk: the CaveWalk-shaped ground provider over .walk tiles
+src/game/world/stream.js     quadtree residency (64-512 m tiles, angular-size LOD, hysteresis), per-frame upload budget
+src/game/world/{terrain,flora,water,props}.js   views
+src/game/play/*              PocketGame and its seams; three-free
+src/game/bot/*               the AI player (Testing)
+src/v5/move.js               the movement rule
+```
+
+**Movement** (`move.js`, from `00-requirements.md` Movement and water). `hop(from, to, ctx)` returns `ok`, `hurt(n)` or `refuse:{climb|death|water|slide|head}`:
+
+- climb up to `MOVE.body` 1.5 m; headroom at least `MOVE.head`;
+- down to 2.5 m harmless, 2.5-3 m minor damage; 3-4 m is never generated, so anything over 3 m is refused unless `ctx.parasail`, which survives any height;
+- landing in water takes the depth off the fall;
+- standing water up to 1.0 m deep is walkable; deeper is refused unless `ctx.swim`. Swimming is unlocked in the swamp, about 50-75% of the way to the Vault, and once unlocked works in all water.
+
+**Ground.** `SpanWalk` follows `CaveWalk` (`src/v2/caves/walk.js`), which already gives `Player` stacked floors (`heightAt(x,z,y)`, `solidAt`, `ceilingAt`, `fits`, `slopeAt`, `obstacleAt`, `waterAt`). `WalkSurface` is not used: it needs v2's sea-floor field and rocks. Flora trunks are obstacles; thickets hold no span.
+
+**Player seams.** Constructor options `bounds` (replacing `WORLD_HALF`) and `rule`; `_walkable` calls `rule.hop` instead of its slope test. Teleport lands only where `pathClear` walks under `_walkable`, so it obeys the rule with no code of its own. `vitals` takes fall damage from `hurt(n)`; `FALL.safeM` goes. If `_unstick` or the contour slide fight hard refusals (the walk fuzz finds out), the fallback is a fresh `src/game/body.js`.
+
+**Budget.** Ceilings 350k triangles, 45 draws, 12k instances (`budget.js`). Terrain at most 120k triangles and about 12-20 draws on one material. Flora is an `InstancedMesh` per species and tier in the `createLabTrees` pattern plus `SharedCards`, at most 1,000 cards; no BatchedMesh. Target 80-90 fps at fbscale 1.0.
+
+**Reuse.**
+
+- As-is: `src/pocket/*`; `v2/talk`, `v2/fight`, `v2/shops`; `v2/render/{wild-creatures,baked-puppet,shared-cards}`, PropArena, interiors; clock, sky, stars, water material, lighting; `input.js`, `eye-level.js`, `hands.js`, `climb.js`; `net.js` and the relay.
+- Behind a seam: `Player`, `vitals`, `WildWorld` (group source replaces `cellGroup`/`SPAWN.cell`), `PocketHost` (places from `world.json`), the `FightController` host, `Trainers` (routes from roads), `corruption.js` (`boxBlur` moves to `src/sim/`).
+- Deleted at cutover (M3), by reachability from `game.html`, the bake and the kept gates, proven by `check-game-imports`: `v2/main.js`, `quest-main*.js`, `questv3-main.js`, `xr-controls.js`, A-Frame, v2 terrain/height/edit/world-plan runtime, `v5/island-worker.js`, the v3 runtime fetches. First the constants v5 imports from v2 (`OPENING`, `HUT`, `PLAN`, `SETTLEMENTS`, `HERMIT`, `VAULT`, `regionPlan`, `toWorld`, `SEED`) move into `src/v5/` or `src/pocket/`. The generator's own v3/v4 imports stay as bake dependencies.
+
+## C. Gameplay wiring
+
+`PocketGame` (`src/game/play/game.js`) owns all game state, built from `{world, ground, rule, clock, save}`.
+
+- **Quests and talk:** `PocketHost` gets its places from `world.json` (opening, hut, towns as a `TalkWorld`, settlements, mouths, hermits, vault, routes); `createMain` unchanged. The package gate asserts its preconditions: a human town with an enchanter, one with an elder, the opening.
+- **Fights and taming:** `fight-host.js` implements the `FightController` host over `Player`, `vitals`, `Party` and clock.
+- **Wild:** `wild-source.js` calls `roomWild` per resident room, cached per room per game hour, deterministic so netplay sends nothing.
+- **Guardians and locks:** records from `world.json`; beaten guardians in the save; `progress.js` opens locks and holds the unlocks (swim, parasail) that `move.js` reads.
+- **Towns:** inn beds heal, sleep and save; a blackout wakes you at your last bed. Shops, enchanter, alchemist run their existing modules.
+- **Trainers** walk road polylines; **settlements, trust, language** keyed by place content id.
+- **Corruption:** wholly corrupted rooms and zones from `world.json` plus `corrupt.bin`; clearing through `v2/zone-clearing.js`.
+- **Vault:** opening the door sets `progress.parasail` and `progress.portals`.
+- **Portals:** 3 per biome in `world.json` as medium places, inert (humming) until `progress.portals`; then any portal opens into the portal realm, a separate small room baked like a cavern (a microcosm of the island) whose paths join one doorway per portal. Entering swaps the ground provider under a fade, as caves and interiors do.
+- **Save** (`localStorage` `pocket.v5.save`): `{v, world: key, pos, bed, clock, vitals, unlocks, guardians, looted, pocket, party, held, backpack, trust, talk, language, shops, trainers, restTown, clearing, flares}`. Every id is a content id. A changed world key moves you to your bed by content id and keeps your progress. v2 saves are not migrated.
+
+## Testing
+
+The game is proven by an AI player and a layered suite (`00-requirements.md` Building the game). One gate runner, `npm run check-game`, runs every layer below; each milestone adds to it.
+
+1. **World gates, over the package** (node, through `format.js`). `check-world-package`: hashes, budgets, byte-identical rebakes; the island-joined span flood under `move.js` equals the walk graph's closure; door seams agree; nothing walked under the sea; spawn to first town with no lock, water or death edge; every place, guardian, building and signpost on a reachable span in its own region; `PocketHost` preconditions; guardians solvable in order. `check-world-view`: at every walk node and 8 headings, terrain under 120k triangles and its draw share. `check-world-matrix`: stages 1-3 over seeds 1-4 x rooms {20, 42, 90} x relief {1, 2}, then the walk, content and balance gates: the reroll ruling as a gate. Ledger rules are asserted directly: two hermits per biome inland (the opening hut excepted), a guardian on every biome door, every apex species spawns, about 30% of rooms wholly corrupted and none on the route to the first town, hut 10-30 m from shore.
+2. **System tables** (node, fast): `check-move` lists the ledger's cases (2.4 m harmless, 2.8 m minor, 4.2 m refused and fine with parasail, 5 m into 2 m of water counts as 3 m, 1.2 m water refused without swim, allowed after). Existing `check-pocket-*` system gates stay where they test pure rules.
+3. **The AI player** (`src/game/bot/`, node). It drives `PocketGame`, `SpanWalk` and `Player` through the same intents a human's input produces (move, teleport, talk choice, fight choice, tame, buy, sleep), routing on the walk graph and fighting through `sim/policy.js`. Modes:
+   - **main line:** wreck to Vault; asserts the beats in order, swim unlocked in the swamp at 50-75% of the way, door opens, parasail granted;
+   - **completionist:** visits every room and every point of interest, fires every quest beat, beats every guardian, enters every non-corrupted room; reports anything unreached;
+   - **fuzz walker:** random legal and illegal hops; `move.js` never broken, nothing falls through the ground, no stuck state;
+   - **balance:** many seeded runs of the abstract journey sim (`src/pocket/sim/journey.js`, re-pointed from the v3 bake to `world.json`) for pacing: first win, first town, blackouts, the gradient.
+   Every run writes a trace; a stuck bot reports where and why. Save and load round-trips at every bed.
+4. **Browser** (`check-game-browser`, CDP against the dev server): boot, walk a scripted tour, no console error, `renderer.info` under budget at sampled spots, screenshots for review.
+5. **On Quest:** `scripts/trace-report.mjs` on the scripted tour at 80-90 fps.
+6. **Regressions:** each bug fix lands with a test that reproduced it; a bot trace that found a bug is kept as a replayed fixture.
+
+## Milestones
+
+| M | Deliverable | Exit gate |
+|---|---|---|
+| M0 | `move.js`, the staged bake, `format.js`, a 2-room fixture package | `check-move`, `check-world-package`, `check-v5-lab` green with `verify` on `move.js`, size report |
+| M1 | `game.html`, XR shell, streaming and LOD, `SpanWalk`, Player seams | fuzz walker, `check-world-view`, `check-game-browser`, `check-game-imports` |
+| M2 | Thinnest full game: survivor, Pocket, hut bed, wild fight and tame, first town, guardians, swamp swim quest, Vault | main-line bot, journey balance on `world.json` |
+| M3 | Cutover: `index.html` is the game; v2 deleted by reachability; gates re-pointed | `npm run check-game`, `npm run build`, imports gate |
+| M4 | Netplay: two players in one world over the relay, same creatures in the same place, watch and join each other's fights | twins gate (two `PocketGame`s, then two browsers) diffing creatures, fights and places; `check-fight-net` on v5 |
+| M5 | Deepen in parallel: real flora, towns and interiors, trainers, wrecks, docks, portals and the portal realm, peoples and language, apex quests, audio | completionist bot, `check-world-matrix`, twins gate |
+| M6 | Plays well on Quest | Quest trace at 80-90 fps on the tour |
+
+## Risks
+
+- Terrain triangles: 41 rooms bake to 11.77M / 1.48M / 1.01M / 0.95M triangles per LOD and 137 / 18.7 / 13.2 / 12.5 MB (LOD0 is 75% of 181 MB of mesh). LOD0 ships: a tile is 159 KB at LOD0 against 22 KB at LOD1, the client streams per tile, and dropping it would replace the near ring with 1.7 triangles per m2. Total package 217 MB. Never a resolution cut.
+- River water is absent; swamp water is in the package.
+- Door joints: 5 of 74 door pairs of the 41-room bake find no dry crossing within 150 m of the door (rooms 0-23, 2-38, 15-41, 27-29, 35-39); they keep an exit-to-exit door edge and the bake logs `DOOR GAP`. The terrain leaves thicket columns at those seams, so the span flood cannot cross them and `check-world-package` fails the closure check (room 23 and room 32 behind it are unreachable from the wreck) until terra fixes the exit mouths.
+- Tile seams: 55 of 555,571 LOD0 plane vertices have no partner across the plane, all inside one room on sheer cliff folds; the package gate fails on them.
+- The keyed package folder is not part of `dist/`: vite.config.js drops `dist/world/<key>/` and keeps `latest.json`. The game fetches `/world/latest.json` then `/world/<key>/...`, so a deployment serves that folder at `/world/<key>/` beside `dist/`. A full bake deletes the older keyed folders under `public/world/`.
+- The Player refusal seam may fight `_unstick` and the contour slide.
+- `src/v5` is under concurrent edit; the package gate pins the shapes the client reads.

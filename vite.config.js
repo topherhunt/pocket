@@ -1,5 +1,5 @@
 import { dirname, join, relative, resolve } from 'node:path'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFile } from 'node:child_process'
 import { defineConfig, loadEnv } from 'vite'
 import { decodePng } from './src/v2/height/png.js'
@@ -1703,6 +1703,21 @@ function threeIsTheInstance() {
   }
 }
 
+// The baked world package (public/world/<16 hex key>/, hundreds of MB, scripts/bake/world.mjs) stays out of dist/: the build keeps public/world/latest.json and the v2 world files, and drops the keyed folders. The game fetches /world/latest.json, then /world/<key>/..., so a deployment serves the folder named by latest.json at /world/<key>/ itself (design/pocket/systems/v5-client.md Package format).
+function worldPackageSkip() {
+  let dist
+  return {
+    name: 'aurora:world-package-skip',
+    apply: 'build',
+    configResolved(config) { dist = resolve(config.root, config.build.outDir) },
+    closeBundle() {
+      const dir = join(dist, 'world')
+      if (!existsSync(dir)) return
+      for (const f of readdirSync(dir)) if (/^[0-9a-f]{16}$/.test(f)) rmSync(join(dir, f), { recursive: true })
+    },
+  }
+}
+
 // HTTPS by default: gate scripts that spawn vite navigate to https://. `npm run dev` and
 // `npm start` set POCKET_HTTP=1 for plain http://localhost on desktop.
 const useHttps = process.env.POCKET_HTTP !== '1'
@@ -1711,7 +1726,7 @@ const useHttps = process.env.POCKET_HTTP !== '1'
 // catalogue of what each one answers is DESIGN.md §17.
 export default defineConfig({
   base: './',
-  plugins: [...(useHttps ? [basicSsl()] : []), propOriginals(), worldDoc(), worldPlan(), clientLog(), perfTraces(), worldHeight(), charactersSave(), sheetGen(), fishGen(), creatureGen(), treeGen(), propGen(), bareRoutes(), unknownRouteGuard(), threeIsTheInstance()],
+  plugins: [...(useHttps ? [basicSsl()] : []), propOriginals(), worldDoc(), worldPlan(), clientLog(), perfTraces(), worldHeight(), charactersSave(), sheetGen(), fishGen(), creatureGen(), treeGen(), propGen(), bareRoutes(), unknownRouteGuard(), threeIsTheInstance(), worldPackageSkip()],
   // HMR IS OFF ON PURPOSE, and the refresh is yours: Cmd-R.
   //
   // None of these pages accepts a hot update -- there is no `import.meta.hot`

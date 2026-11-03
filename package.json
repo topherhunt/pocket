@@ -9,6 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "relay": "npm start --prefix server",
+    "check-game": "node scripts/check-game.mjs",
     "check-net": "node scripts/check-net.mjs",
     "check-creature-net": "node scripts/check-creature-net.mjs",
     "check-weather": "node scripts/check-weather.mjs",

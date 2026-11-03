@@ -6,6 +6,7 @@ import { START_RING, mixAt, wildBand } from '../pocket/danger.js'
 import { HABITATS, TIER_ORDER, WOODED, inHours } from '../pocket/habitat.js'
 import { SPAWN, fitOf, regimeAt } from '../pocket/spawn.js'
 import { OVERGROWTH } from '../v4/graph.js'
+import { waterTerms } from './swamp-water.js'
 
 // `cell` metres per square holding at most one group (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A room of level L rolls tiers from danger L / `levelPerDanger` (+ `biomeTier` per biome tier above 1) through MIX; a tier whose first wild level is over `tierSlack` above the band's top is out of the roll. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. A `hard` room rolls from danger `hardDanger` with every tier open (formidable and apex included); a wholly `corrupt` room adds `corruptDanger`. `lairStep` is the grid (m) a room's apex lairs are sited on.
 export const WILD = { cell: 32, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16 }
@@ -36,7 +37,8 @@ export function bakeFloor(room) {
   }
 }
 
-const dangerOf = (room) => {
+/** The danger a room rolls its tiers at, so a ground's danger orders rooms the way their creatures do. */
+export const dangerOf = (room) => {
   const d = Math.min(1, (room.level.lo + room.level.hi) / 2 / WILD.levelPerDanger + WILD.biomeTier * (room.tier - 1) + (room.corrupt ? WILD.corruptDanger : 0))
   return room.hard ? Math.max(d, WILD.hardDanger) : d
 }
@@ -70,10 +72,10 @@ function rollLevel(room, tier, rand) {
  * The creatures of one room at `day`, `hour`: `{ groups, guardians }`.
  * `content` is planContent's result; `standable(x, z)` the room's floor height or null; `bounds` `[x0, z0, x1, z1]` the room's
  * extent; `safe` discs `{ x, z, r }` no creature stands in (a room with `safe` true and none is wholly safe); `cover(x, z)`
- * tree cover 0..1 (default: the biome's mean overgrowth); `doors` the room's exits `{ to, at: [x, z], y }`, one per guardian.
+ * tree cover 0..1 (default: the biome's mean overgrowth); `water(x, z)` (swamp-water.js waterSampler; null: no water) lets water-ground families spawn in pools and channels; `doors` the room's exits `{ to, at: [x, z], y }`, one per guardian.
  * A group is `{ family, fit, x, y, z, active, regime, day, members: [{ form, tier, level, baseLevel, slot, x, y, z }] }`.
  */
-export function roomWild({ content, roomId, seed, day, hour, standable, bounds, safe = [], cover = null, doors = [] }) {
+export function roomWild({ content, roomId, seed, day, hour, standable, bounds, safe = [], cover = null, water = null, doors = [] }) {
   const room = content.rooms.find((r) => r.id === roomId)
   if (!room) throw new Error(`wild: no room ${roomId} in the content`)
   const guardians = content.guardians.filter((g) => g.room === roomId).map((g) => {
@@ -83,7 +85,7 @@ export function roomWild({ content, roomId, seed, day, hour, standable, bounds, 
   })
   if (room.safe && !safe.length) return { groups: [], guardians }
   const ring = roomId === content.opening.wreckRoom || roomId === content.opening.townRoom
-  const ctx = { room, seed, time: { day, hour }, standable, safe, ring, mix: tierMix(room), cover: cover ?? (() => OVERGROWTH[room.biome][0]), high: highWindow(standable, bounds) }
+  const ctx = { room, seed, time: { day, hour }, standable, safe, ring, mix: tierMix(room), cover: cover ?? (() => OVERGROWTH[room.biome][0]), water, high: highWindow(standable, bounds) }
   const groups = []
   const C = WILD.cell
   for (let j = Math.floor(bounds[1] / C); j <= Math.floor(bounds[3] / C); j++) for (let i = Math.floor(bounds[0] / C); i <= Math.floor(bounds[2] / C); i++) {
@@ -131,7 +133,7 @@ function siteOf(ctx, x, z, y) {
   const slope = around.includes(null) ? SPAWN.steep[1] : Math.hypot(around[0] - around[1], around[2] - around[3]) / (2 * D)
   const far = safe.length ? Math.min(...safe.map((d) => Math.hypot(x - d.x, z - d.z) - d.r)) : WILD.farM
   return {
-    x, z, biome: room.biome, cave: false, dry: 1, water: null, waterM: 1e9,
+    x, z, biome: room.biome, cave: false, ...(ctx.water ? waterTerms(ctx.water(x, z)) : { dry: 1, water: null, waterM: 1e9 }),
     cover: WOODED.includes(room.biome) ? ctx.cover(x, z) : 0,
     steep: smoothstep(...SPAWN.steep, slope),
     high: smoothstep(ctx.high[0], ctx.high[1], y),

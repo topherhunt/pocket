@@ -23,9 +23,10 @@ const TAU = 2 * Math.PI
 // The foliage generators' ids (v2 flora.js CLASSES) a biome's hut trees draw from, the commonest first.
 const TREES = { forest: ['oak-proc', 'pine'], jungle: ['strangler-proc', 'lanternfruit-4'], swamp: ['mangrove-3', 'drowned-1'], snow: ['pine', 'bristlecone-1'], canyon: ['joshua-proc', 'juniper-2'], desert: ['candelabra-1'] }
 
-/** The grids a room's siting reads: `land` (the room's own dry pixels), `walk` (land whose four neighbours are land within MOVE.step), `reach` (walk pixels connected to a graph node), `shore` (metres to the sea), `nodes` in island metres with their degree, the owned area's `centre`. `g` is { origin, n, top, own, nodes, edges, paths, trees? }: decodeRoom's top and own with the lab's nodes (patch pixels), edges and the routed `paths`. */
+/** The grids a room's siting reads: `land` (the room's own dry pixels), `walk` (land whose four neighbours are land within MOVE.step), `reach` (walk pixels connected to a graph node), `open` (pixels holding a walkable span, so no thicket), `shore` (metres to the sea), `nodes` in island metres with their degree, the owned area's `centre`. `g` is { origin, n, top, own, open, nodes, edges, paths, trees? }: decodeRoom's top and own, the `open` mask spans() leaves (1 where a non-slide span stands at the top), with the lab's nodes (patch pixels), edges and the routed `paths`. */
 export function gridOf(g) {
-  const { origin: [ox, oz], n, top, own } = g, N = n * n
+  const { origin: [ox, oz], n, top, own, open } = g, N = n * n
+  if (!(open instanceof Uint8Array) || open.length !== N) throw new Error(`places: room ${g.id} ground has no open mask`)
   const land = new Uint8Array(N), walk = new Uint8Array(N), reach = new Uint8Array(N), sea = new Uint8Array(N)
   for (let k = 0; k < N; k++) {
     land[k] = own[k] === 1 && top[k] > 0 ? 1 : 0
@@ -61,7 +62,7 @@ export function gridOf(g) {
     const a = Math.max(0, i - r), b = Math.max(0, j - r), c = Math.min(n, i + r + 1), d = Math.min(n, j + r + 1)
     return acc[d * (n + 1) + c] - acc[b * (n + 1) + c] - acc[d * (n + 1) + a] + acc[b * (n + 1) + a]
   }
-  const G = { id: g.id, paths: g.paths, trees: g.trees, n, ox, oz, top, own, land, walk, reach, shore, nodes, byId, adj, centre: [ox + sx / m, oz + sz / m], reachIn }
+  const G = { id: g.id, paths: g.paths, trees: g.trees, n, ox, oz, top, own, open, land, walk, reach, shore, nodes, byId, adj, centre: [ox + sx / m, oz + sz / m], reachIn }
   G.px = (x, z) => Math.round(z - oz) * n + Math.round(x - ox)
   G.ok = (x, z) => { const i = Math.round(x - ox), j = Math.round(z - oz); return i >= 0 && j >= 0 && i < n && j < n }
   G.y = (x, z) => top[G.px(x, z)]
@@ -207,18 +208,19 @@ function siteMouth(G, d, id) {
 /**
  * Every place of `content` (planContent's result) sited on its room's ground, plus the safe discs.
  *
- * `graph` is the v4 room graph. `ground(roomId)` returns that room's { id, biome, origin, n, top, own, nodes, edges }: decodeRoom's top and own (island heights, 1 m pixels) with the lab's nodes and edges (terraRoom's `lab`). It is asked only for rooms that hold a place or a guardian.
+ * `graph` is the v4 room graph. `ground(roomId)` returns that room's { id, biome, origin, n, top, own, open, nodes, edges }: decodeRoom's top and own (island heights, 1 m pixels) with the lab's nodes and edges (terraRoom's `lab`). It is asked only for rooms that hold a place or a guardian.
  *
- * Returns `{ spawn, wreck, survivor, hut, towns, settlements, hermitages, labyrinths, mouths, vault, guardians, safe }`, each record carrying its `room` and in the shape of the world plan's:
+ * Returns `{ spawn, wreck, survivor, hut, towns, settlements, hermitages, labyrinths, mouths, vault, portals, zones, guardians, safe }`, each record carrying its `room` and in the shape of the world plan's:
  * - `spawn` { id: 'opening', x, y, z, nx, nz } (nx, nz pointing inland); `survivor` { x, y, z, yaw, seat, log } at spawn + SURVIVOR_PACES inland; `hut` as hut.js siteHut returns it.
  * - `wreck` is the opening hull's record, as siteWrecks' { id, state, setting, x, z, nx, nz } without spacing or rock (content plans no other wreck); `ruins` { id, x, y, z, biome }.
  * - `towns` { id, x, y, z, biome, first, glade } as planTowns' sites (no layout or name); `settlements` as siteSettlements' records; `hermitages` as siteHermitages' with `foot`; `vault` as siteVaultRecord's.
  * - `labyrinths` { id, x, y, z, reach } and `mouths` { id, x, y, z, nx, nz } (nx, nz pointing out of the hill).
+ * - `portals` { id, biome, x, y, z, room, glade, r } on the most central glade; `zones` { id, room, x, y, z, r, glades, seed: { node, x, y, z }, guard } one per corruption poi that is not a whole room: the seed glade (where its guardian stands), up to `glades` of them, and the disc round them.
  * - `guardians` each content guardian with { x, y, z, yaw, door } at the exit node of its edge toward the door, in `guardian.room`.
  * - `safe` { [roomId]: [{ id, kind, x, z, r }] } discs the wild spawner keeps clear.
  */
 export function sitePlaces({ graph, content, ground, seed }) {
-  const out = { spawn: null, hutTrees: [], wreck: null, survivor: null, hut: null, towns: [], settlements: [], ruins: [], hermitages: [], labyrinths: [], mouths: [], vault: null, guardians: [], safe: {} }
+  const out = { spawn: null, hutTrees: [], wreck: null, survivor: null, hut: null, towns: [], settlements: [], ruins: [], hermitages: [], labyrinths: [], mouths: [], vault: null, portals: [], zones: [], guardians: [], safe: {} }
   const grids = new Map()
   const grid = (id) => {
     if (!grids.has(id)) {
@@ -233,9 +235,10 @@ export function sitePlaces({ graph, content, ground, seed }) {
   let townIx = 0, hermIx = 0
   const towns = []
   for (const room of [...content.rooms].sort((a, b) => a.id - b.id)) {
-    if (!room.places.length) continue
+    const portals = room.pois.filter((p) => p.kind === 'portal'), zones = room.pois.filter((p) => p.kind === 'corruption' && !p.whole)
+    if (!room.places.length && !portals.length && !zones.length) continue
     const G = grid(room.id), rand = mulberry32(hash32(seed, room.id, 0x91ac))
-    const taken = new Set(), kinds = room.places.map((p) => p.kind)
+    const taken = new Set(), inTown = new Set(), kinds = room.places.map((p) => p.kind)
     if (kinds.includes('wreck')) {
       if (room.id === content.opening.wreckRoom) {
         const cove = siteCove(G, rand)
@@ -255,7 +258,7 @@ export function sitePlaces({ graph, content, ground, seed }) {
         const fit = fitTown({ G, anchor: G.centre, town: { biome: room.biome }, seed })
         const mid = G.byId.get(fit.plaza.node), disc = fit.safe
         taken.add(mid)
-        for (const d of glades(G, taken)) if (Math.hypot(d.x - disc.x, d.z - disc.z) < disc.r) taken.add(d)
+        for (const d of glades(G, taken)) if (Math.hypot(d.x - disc.x, d.z - disc.z) < disc.r) { taken.add(d); inTown.add(d) }
         const { safe: _, ...rest } = fit
         const t = { id: `town${townIx++}`, x: mid.x, y: mid.y, z: mid.z, biome: room.biome, first: p.first === true, caravan: p.caravan === true, glade: mid.id, room: room.id, disc, ...rest }
         towns.push(t)
@@ -286,21 +289,37 @@ export function sitePlaces({ graph, content, ground, seed }) {
         safe(G, id, 'hermitage', d.x, d.z, HERMIT.r)
       }
     }
+    // A town's disc can claim every glade of a small room: its portal then stands on one of the disc's outer glades.
+    for (const p of portals) {
+      if (!glades(G, taken).length) for (const d of inTown) taken.delete(d)
+      const d = takeGlade(G, taken, by((o) => (o.kind === 'lair' ? 1e6 : 0) + dCentre(G, o)), 'a portal')
+      out.portals.push({ id: `portal${out.portals.length}`, biome: room.biome, x: d.x, y: d.y, z: d.z, r: d.r, room: room.id, glade: d.id })
+    }
+    for (const p of zones) {
+      const seedAt = takeGlade(G, taken, by((o) => (o.kind === 'lair' ? 0 : 1e6) + dCentre(G, o)), 'a corruption zone')
+      const members = [seedAt]
+      for (const d of glades(G, taken).sort((a, b) => Math.hypot(a.x - seedAt.x, a.z - seedAt.z) - Math.hypot(b.x - seedAt.x, b.z - seedAt.z))) {
+        if (members.length >= p.glades) break
+        members.push(d); taken.add(d)
+      }
+      const cx = members.reduce((s, d) => s + d.x, 0) / members.length, cz = members.reduce((s, d) => s + d.z, 0) / members.length
+      out.zones.push({ id: `zone${out.zones.length}`, room: room.id, x: cx, y: G.y(cx, cz), z: cz, r: Math.max(...members.map((d) => Math.hypot(d.x - cx, d.z - cz) + d.r)), glades: members.map((d) => d.id), seed: { node: seedAt.id, x: seedAt.x, y: seedAt.y, z: seedAt.z }, guard: p.guard })
+    }
   }
   out.towns = towns.sort((a, b) => b.first - a.first || a.room - b.room).map((t, i) => ({ ...t, id: `town${i}` }))
-  for (const s of out.safe[content.opening.townRoom] ?? []) if (s.kind === 'town') s.id = out.towns.find((t) => t.room === content.opening.townRoom && t.disc.x === s.x).id
+  for (const t of out.towns) out.safe[t.room].find((s) => s.kind === 'town' && s.x === t.disc.x && s.z === t.disc.z).id = t.id
   for (const g of content.guardians) {
     if (g.room === undefined || g.edge === undefined) throw new Error('places: a guardian needs the room it stands in and its edge')
     const G = grid(g.room), e = graph.edges[g.edge], to = e.a === g.room ? e.b : e.a
     const x = G.nodes.find((d) => d.kind === 'exit' && d.to === to)
     if (x === undefined) throw new Error(`places: room ${g.room} has no exit to ${to} for the guardian of edge ${g.edge}`)
     const dx = x.door.at[0] - x.i, dz = x.door.at[1] - x.j, l = Math.hypot(dx, dz)
-    // Reachable floor nearest PLACES.doorStep toward the door from the exit node, searched within 8 m.
+    // Reachable open floor (a walkable span stands there) nearest PLACES.doorStep toward the door from the exit node, searched within 8 m.
     const wx = x.x + (dx / l) * PLACES.doorStep, wz = x.z + (dz / l) * PLACES.doorStep
     let gx, gz, bd = Infinity
     for (let oz = -8; oz <= 8; oz++) for (let ox = -8; ox <= 8; ox++) {
       const px = Math.round(wx) + ox, pz = Math.round(wz) + oz, d = Math.hypot(px - wx, pz - wz)
-      if (d < bd && stand(G, px, pz) && G.walk[G.px(px, pz)] === 1) { bd = d; gx = px; gz = pz }
+      if (d < bd && stand(G, px, pz) && G.walk[G.px(px, pz)] === 1 && G.open[G.px(px, pz)] === 1) { bd = d; gx = px; gz = pz }
     }
     if (bd === Infinity) throw new Error(`places: no walkable floor within 8 m of the door of edge ${g.edge} in room ${g.room}`)
     out.guardians.push({ ...g, x: gx, y: G.y(gx, gz), z: gz, yaw: Math.atan2(dz, dx), door: { x: G.ox + x.door.at[0], z: G.oz + x.door.at[1], y: x.door.y } })

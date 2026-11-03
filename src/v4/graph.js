@@ -1,7 +1,7 @@
 import { clamp01, mulberry32 } from '../sim/mathx.js'
 import { hash32 } from '../sim/score.js'
 import { Noise } from '../sim/noise.js'
-import { BIOMES } from '../v3/biomes.js'
+import { BIOMES } from '../pocket/biomes.js'
 
 // The room graph (bible §8): rooms are geodesic Voronoi cells of the macro map's land, joined by typed exits, with places, locks and keys, spheres and levels. Deterministic per seed. Three-free.
 

@@ -2,10 +2,18 @@
 // scripts/check-vitals.mjs can hold them to account. main.js wires them to the
 // player, the HUD (render/vitals-hud.js), the relay and the save.
 
+import { MOVE, fallHurt } from '../v5/move.js'
+
 export const MAX_HP = 100
-// A fall up to `safeM` of her own metres (`riddenM` on a strider's back) is free; every metre past it costs `hpPerM`.
-export const FALL = { safeM: 4, riddenM: 8, hpPerM: 5 }
-export const fallDamage = (m, safe = FALL.safeM) => Math.round(Math.max(0, m - safe) * FALL.hpPerM)
+// The fall price is move.js's: free to MOVE.harmless of her own metres (twice that, `riddenM`, on a strider's back), then fallHurt, and death past MOVE.minor where hop refuses the fall.
+export const FALL = { safeM: MOVE.harmless, riddenM: 2 * MOVE.harmless }
+export const fallDamage = (m, safe = FALL.safeM) => {
+  const cushioned = m - (safe - MOVE.harmless)
+  if (cushioned > MOVE.minor) return MAX_HP
+  return fallHurt(Math.max(0, cushioned))
+}
+// What the landing `player` just made cost: move.js's hurt when she walks by the rule, else the price of what she fell.
+export const landingHarm = (player) => (player.rule === null ? fallDamage(player.fell) : player.hurt)
 
 export class Health {
   constructor() {

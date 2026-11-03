@@ -2,6 +2,7 @@
 import { KIND, dist2 } from './sculpt.js'
 import { hash32 } from '../sim/score.js'
 import { styleOf } from './style.js'
+import { MANGROVE, swampFields } from './swamp-water.js'
 
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
 
@@ -16,10 +17,10 @@ function topAt(field, grid, x, z) {
   throw new Error(`no ground at ${x}, ${z}`)
 }
 
-/** { trees, bushes }: Float32Arrays of [x, y, z, scale] and [x, y, z, radius]. */
+/** { trees, bushes, mangroves }: Float32Arrays of [x, y, z, scale], [x, y, z, radius] and [x, y, z, scale]; a swamp's mangroves stand in its trees too. */
 export function scatter(field, grid) {
   const { n, D, F, trail, kind, lab } = field
-  const trees = [], bushes = []
+  const trees = [], bushes = [], mangroves = [], wet = field.swamp ? swampFields(field) : null
   const s = lab.seed, odds = styleOf(lab.biome).trees
   const G = 5.5, out2 = dist2(Array.from(kind, (k) => (k === KIND.BEYOND ? 0 : 1)), n)
   for (let gz = 0; gz < n / G; gz++) {
@@ -31,6 +32,7 @@ export function scatter(field, grid) {
       if (!(floor ? u01(s, gx, gz, 3) < odds.floor : top && u01(s, gx, gz, 3) < odds.top)) continue
       const y = topAt(field, grid, x, z)
       if (floor && Math.abs(y - F[k]) > 0.5) continue // under an overhang
+      if (wet && wet.depth[k] > MANGROVE.drown) continue
       trees.push(x, y, z, 0.8 + 0.5 * u01(s, gx, gz, 4))
     }
   }
@@ -42,5 +44,19 @@ export function scatter(field, grid) {
       bushes.push(x, F[k], z, 1.5 + 0.7 * u01(s, gx, gz, 7))
     }
   }
-  return { trees: new Float32Array(trees), bushes: new Float32Array(bushes) }
+  if (wet) {
+    // Mangroves hold the water's edge and shallows, off the path line, thinned to MANGROVE.cap.
+    for (let gz = 0; gz < n / MANGROVE.grid; gz++) for (let gx = 0; gx < n / MANGROVE.grid; gx++) {
+      const x = Math.min(n - 1, (gx + 0.15 + 0.7 * u01(s, gx, gz, 11)) * MANGROVE.grid), z = Math.min(n - 1, (gz + 0.15 + 0.7 * u01(s, gx, gz, 12)) * MANGROVE.grid)
+      const k = Math.round(z) * n + Math.round(x)
+      if (kind[k] !== KIND.FLOOR || trail[k] <= 2.5 || D[k] >= -1.5 || wet.depth[k] > MANGROVE.max || wet.dist[k] > MANGROVE.edge || u01(s, gx, gz, 13) >= MANGROVE.odds) continue
+      if (lab.nodes.some((d) => Math.hypot(x - d.at[0], z - d.at[1]) < (d.place ? d.r + 2 : 6))) continue
+      const y = topAt(field, grid, x, z)
+      if (Math.abs(y - F[k]) > 0.5) continue
+      mangroves.push([x, y, z, 1 + 0.6 * u01(s, gx, gz, 14)])
+    }
+    mangroves.sort((a, b) => u01(s, a[0] * 7, a[2] * 7, 15) - u01(s, b[0] * 7, b[2] * 7, 15)).splice(MANGROVE.cap)
+    for (const m of mangroves) trees.push(...m)
+  }
+  return { trees: new Float32Array(trees), bushes: new Float32Array(bushes), mangroves: new Float32Array(mangroves.flat()) }
 }

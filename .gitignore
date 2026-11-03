@@ -18,3 +18,5 @@ devops/deploy.env
 .claude/settings.local.json
 chrome-profile
 Trace-*
+public/world/*/
+public/world/latest.json

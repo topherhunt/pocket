@@ -1,0 +1,247 @@
+// PocketGame: all of the v5 game's state, constructible headless (design/pocket/systems/v5-client.md §C). Three-free; a renderer reads `player`, `wild`, `fight.session.view()` and the host's speakers, and calls `update(dt)`.
+//
+// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed}, hurt {n}, slots {n}, challenge {id} (guardians.js), town-talk {id}, buy-slot {}, tend {} (town.js), swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
+//
+// Injected: `world` world.json (src/world/format.js); `ground` { surface(x, z), roomAt(x, z) -> room id | null, bounds(room) -> [x0, z0, x1, z1], standable(room) -> (x, z) -> y | null, coastM(x, z), waterLevel(x, z) -> y | null };
+// `rule` src/v5/move.js; `clock` a WorldClock (advanced by `update`); `save` { read() -> string | null, write(string) }; `bodies` roster.json's `forms`; `cover` (x, z) -> tree cover 0..1 or null; `corrupt` the decoded corrupt.bin or null; `vaultKey` (game) -> boolean, vault.js's vaultKeyHeld unless a test stubs it.
+
+import { Party, STARTER_LEVEL, STARTER_RESPECT, apexBiome, starterForm } from '../../v2/fight/party.js'
+import { FORMS } from '../../pocket/stats.js'
+import { WildWorld, timeOf } from '../../pocket/wild-world.js'
+import { Health } from '../../v2/vitals.js'
+import { createPurse, give } from '../../v2/shops/economy.js'
+import { PocketHost } from '../../v2/talk/pocket-host.js'
+import { validateWorld } from '../../world/format.js'
+import { FightHost } from './fight-host.js'
+import { installGuardians } from './guardians.js'
+import { Progress } from './progress.js'
+import { questWorld } from './quest-world.js'
+import { bedAt, sleepAt } from './rest.js'
+import { SAVE_VERSION, readSave, writeSave } from './save.js'
+import { makeSwimEvents } from './swim.js'
+import { TOWN_EVENTS } from './town.js'
+import { makeVaultEvents, vaultKeyHeld } from './vault.js'
+import { wildSource } from './wild-source.js'
+
+/** How near a speaker she must stand to talk, metres. */
+export const TALK_M = 6
+const WALK_MPS = 1.4
+const STAND_EYE_M = 1.7
+const never = (what) => () => { throw new Error(`PocketGame: ${what} is not wired`) }
+
+export class PocketGame {
+  constructor({ world, ground, rule, clock, save, bodies, cover = null, corrupt = null, vaultKey = vaultKeyHeld }) {
+    validateWorld(world, world.key)
+    Object.assign(this, { world, ground, rule, clock, store: save })
+    const doc = readSave(save)
+    this.mail = []
+    this.progress = new Progress()
+    this.health = new Health()
+    this.purse = createPurse()
+    this.party = new Party()
+    this.party.syncSlots(1)
+    this.party.add(starterForm(world.seed), STARTER_LEVEL, STARTER_RESPECT, null, true)
+    this.bed = null
+    this.log = []
+    const { spawn } = world.places
+    this.player = { x: spawn.x, y: spawn.y, z: spawn.z, yaw: 0 }
+    this.pose = { headY: STAND_EYE_M, standY: STAND_EYE_M }
+
+    const quest = questWorld(world, ground)
+    this.host = new PocketHost(quest.world, {
+      ...quest.hostOpts,
+      held: () => this.purse.items, slots: () => this.party.pocket.slots, slotsFree: () => this.party.free,
+      take: (item) => { this.purse = give(this.purse, { [item]: -1 }) },
+      deliver: (letter) => this.mail.push(letter), night: never('the hermit\'s night'), fight: never('a quest fight'),
+      state: doc === null ? null : doc.pocket,
+    })
+
+    const source = wildSource({ world, ground, cover })
+    this.wild = new WildWorld({
+      seed: world.seed, groups: source.groups, cell: source.cell, bodies,
+      roadM: roadDistance(world), coastM: ground.coastM, height: ground.surface, waterLevel: ground.waterLevel,
+    })
+    this.fight = new FightHost({
+      party: this.party, health: this.health, wild: this.wild, seed: world.seed, speed: WALK_MPS,
+      day: () => Math.floor(clock.elapsed / 24), seconds: () => clock.seconds,
+      purse: { get: () => this.purse, take: (id) => { this.purse = give(this.purse, { [id]: -1 }) }, pay: (coins) => { this.purse = give(this.purse, {}, coins) } },
+      done: (result, enc) => this.#fightDone(result, enc),
+    })
+    // A second group striking mid-fight is calmed; it may strike again once the fight is over.
+    this.wild.onEncounter((enc) => (this.fight.on ? this.wild.release(enc.pack.map((p) => p.id)) : this.fight.begin(enc, this.player)))
+    this.guardians = installGuardians(this, { corrupt })
+    this.vaultKey = vaultKey
+    this.rules = { ...TOWN_EVENTS, ...makeSwimEvents(), ...makeVaultEvents({ key: vaultKey }) }
+
+    if (doc !== null) this.#load(doc)
+  }
+
+  #load(doc) {
+    this.party = Party.load(doc.party)
+    this.fight.party = this.party
+    this.progress.restore(doc)
+    this.health.hp = doc.vitals.hp
+    this.purse = { coins: doc.purse.coins, items: { ...doc.purse.items } }
+    const c = doc.clock
+    Object.assign(this.clock, { elapsed: c.elapsed, seconds: c.seconds, skips: c.skips, skipHours: c.skipHours })
+    this.clock.advance(0)
+    this.bed = doc.bed
+    if (doc.world !== this.world.key) throw new Error(`PocketGame: the save is of world ${doc.world}, this is ${this.world.key} (save.js openSave archives it first)`)
+    this.player = { ...doc.pos }
+  }
+
+  #toBed() {
+    const b = bedAt(this.world, this.bed)
+    this.player = { x: b.x, y: b.floor, z: b.z, yaw: this.player.yaw }
+  }
+
+  /** Applies one event (see the header), appends it to `log` once it has applied, and returns its result. */
+  apply(ev) {
+    const r = this.#run(ev)
+    this.log.push(ev)
+    return r
+  }
+
+  #run(ev) {
+    switch (ev.type) {
+      case 'tick': return this.#tick(ev.dt)
+      case 'warm': return this.wild.warm({ x: this.player.x, z: this.player.z, yaw: this.player.yaw }, timeOf(this.clock))
+      case 'move': return void Object.assign(this.player, { x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw })
+      case 'pose': return void Object.assign(this.pose, { headY: ev.headY, standY: ev.standY })
+      case 'speak': this.#near(ev.id); return this.host.speak(ev.id, this.clock.seconds)
+      case 'choose': this.#near(ev.id); return this.host.choose(ev.id, ev.option, this.clock.seconds)
+      case 'press': return this.fight.press(ev.id)
+      case 'sleep': return this.#sleep(ev.bed)
+      case 'hurt': return void this.health.harm(ev.n)
+      case 'slots': return this.party.syncSlots(ev.n)
+      case 'challenge': return this.guardians.challenge(ev.id)
+      default:
+        if (Object.hasOwn(this.rules, ev.type)) return this.rules[ev.type](this, ev)
+        throw new Error(`PocketGame: no event type ${ev.type}`)
+    }
+  }
+
+  // The clock, the quest layer (her arrivals), the wild round her and any fight's kneel and chase. A guardian's challenge is the frame loop's `challenge` event (guardians.due), not part of the tick.
+  #tick(dt) {
+    this.clock.advance(dt)
+    const { x, z, yaw } = this.player
+    this.host.update(this.clock.seconds, x, z)
+    this.wild.update({ x, z, yaw }, timeOf(this.clock), dt)
+    if (this.fight.on) this.fight.update(dt, { x, z, headY: this.pose.headY, standY: this.pose.standY })
+  }
+
+  /** One frame of `dt` seconds. */
+  update(dt) {
+    this.apply({ type: 'tick', dt })
+  }
+
+  /** Streams every wild cell round her at once. */
+  warm() {
+    this.apply({ type: 'warm' })
+  }
+
+  /** She stands at (x, y, z) facing `yaw`. */
+  teleport(x, y, z, yaw = this.player.yaw) {
+    this.apply({ type: 'move', x, y, z, yaw })
+  }
+
+  /** One step between spans under the movement rule and what she has unlocked; a hurtful fall costs hit points. */
+  hop(from, to) {
+    const r = this.rule.hop(from, to, this.progress.ctx)
+    if (r.ok && r.hurt !== undefined) this.apply({ type: 'hurt', n: r.hurt })
+    return r
+  }
+
+  /** The Pocket holds `n` creatures (a bought slot). */
+  slots(n) {
+    return this.apply({ type: 'slots', n })
+  }
+
+  #speakerAt(id) {
+    if (id === 'survivor') return this.host.survivorPlace()
+    const s = this.host.facts.settlements.find((q) => q.id === id)
+    if (s === undefined) throw new Error(`PocketGame: no place known for speaker ${id}`)
+    return s
+  }
+
+  #near(id) {
+    const at = this.#speakerAt(id)
+    const d = Math.hypot(at.x - this.player.x, at.z - this.player.z)
+    if (d > TALK_M) throw new Error(`PocketGame: ${d.toFixed(1)} m from ${id}, talk reach is ${TALK_M}`)
+  }
+
+  /** Speaker `id` hailed: `{ name, text, options }`. */
+  speak(id) {
+    return this.apply({ type: 'speak', id })
+  }
+
+  /** Option `optionId` of speaker `id` chosen. */
+  choose(id, optionId) {
+    return this.apply({ type: 'choose', id, option: optionId })
+  }
+
+  /** A button of the fight's view. */
+  press(id) {
+    return this.apply({ type: 'press', id })
+  }
+
+  /** She lies in `bed` ({place, bed}; hut bed `i` given a number): healed, the night passed to the morning, the game saved; returns the hours slept. */
+  sleep(bed = 0) {
+    return this.apply({ type: 'sleep', bed: typeof bed === 'number' ? { place: 'hut', bed } : bed })
+  }
+
+  /** Guardian `id` (guardians.due) challenges her: its fight begins. */
+  challenge(id) {
+    return this.apply({ type: 'challenge', id })
+  }
+
+  #sleep(bed) {
+    const hours = sleepAt({ world: this.world, bed, at: this.player, health: this.health, party: this.party, clock: this.clock })
+    this.bed = bed
+    this.#toBed()
+    this.save()
+    return hours
+  }
+
+  #fightDone(result, enc) {
+    this.guardians.fightDone(result, enc)
+    if (result.tamed !== null) {
+      const biome = apexBiome(FORMS[this.party.get(result.tamed).form])
+      if (biome !== null) this.host.questEvent('apex-tamed', { biome })
+    }
+    if (result.blackout) this.#wake()
+  }
+
+  // A lost fight wakes her at her last bed, healed; before any bed, at the opening.
+  #wake() {
+    this.health.heal()
+    this.party.healAll()
+    if (this.bed !== null) this.#toBed()
+    else {
+      const { spawn } = this.world.places
+      Object.assign(this.player, { x: spawn.x, y: spawn.y, z: spawn.z })
+    }
+  }
+
+  /** The save document of the game now (JSON-able). */
+  snapshot() {
+    const c = this.clock
+    return {
+      v: SAVE_VERSION, world: this.world.key, pos: { ...this.player }, bed: this.bed,
+      clock: { elapsed: c.elapsed, seconds: c.seconds, skips: c.skips, skipHours: c.skipHours },
+      vitals: { hp: this.health.hp }, ...this.progress.save(),
+      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } },
+    }
+  }
+
+  save() {
+    if (this.fight.on) throw new Error('PocketGame: no saving mid-fight')
+    writeSave(this.store, this.snapshot())
+  }
+}
+
+// Metres from (x, z) to the nearest road point; Infinity with no roads.
+function roadDistance(world) {
+  const pts = world.roads.flatMap((r) => r.pts)
+  return (x, z) => pts.reduce((best, p) => Math.min(best, Math.hypot(p[0] - x, p[2] - z)), Infinity)
+}

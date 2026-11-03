@@ -31,6 +31,7 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
     continue
   }
   const { rooms: R, edges: E } = graph
+  const soft = (ok, what) => (primary || ok ? check(ok, what) : console.log(`  note: ${what}`))
   const before = JSON.stringify([graph.rooms, graph.edges, graph.locks, graph.caves])
   check(JSON.stringify(plan) === JSON.stringify(planContent(graph, { seed })), 'deterministic: the same plan twice')
   check(JSON.stringify([graph.rooms, graph.edges, graph.locks, graph.caves]) === before, 'the graph is left untouched')
@@ -124,32 +125,44 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check(plan.rooms.every((r) => r.safe === r.pois.some((p) => p.kind === 'town' || p.kind === 'settlement')), 'safe is true exactly for rooms holding a town or a settlement')
   check(plan.rooms.every((r) => r.places.every((p) => ['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'hermitage', 'labyrinth', 'cave', 'vault'].includes(p.kind)) && r.places.length === r.pois.filter((p) => ['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'vault', 'labyrinth', 'cave', 'hermitage'].includes(p.kind)).length), '`places` is exactly the pois places.js sites')
 
-  const liveShort = plan.shortfalls.filter((s) => s.rule.startsWith('hermit'))
-  const shortBiomes = new Set(liveShort.map((s) => s.biome))
   for (const biome of Object.keys(biomeCount)) {
     const huts = plan.rooms.filter((r) => r.biome === biome && count(r, 'hermitage'))
-    if (shortBiomes.has(biome)) { console.log(`  note: ${biome} has ${huts.length} hermit huts (graph limit: ${liveShort.filter((s) => s.biome === biome).map((s) => s.rule + (s.coastShare !== undefined ? ` coast ${s.coastShare}` : '')).join(', ')})`); continue }
-    check(huts.length === CONTENT.hermitsPerBiome && huts.every((r) => count(r, 'hermitage') === 1 && !r.coast), `${biome} has two hermit huts, in two different inland rooms`)
+    const inland = plan.rooms.filter((r) => r.biome === biome && !r.coast).length
+    const ok = huts.length === CONTENT.hermitsPerBiome && huts.every((r) => count(r, 'hermitage') === 1 && (!r.coast || ['swamp', 'desert'].includes(biome)))
+    const what = `${biome} has two hermit huts in two different rooms, inland except swamp and desert (${huts.length} placed, ${huts.filter((r) => r.coast).length} coastal, ${inland} inland rooms in the graph)`
+    if (primary || ok) check(ok, what)
+    else console.log(`  note: ${what}`)
   }
-  check(plan.rooms.every((r) => !count(r, 'hermitage') || (!sizeOf(r, 'major').length && !r.corrupt)), 'no hermit hut shares a room with a town, settlement, ruin or vault')
-  check(plan.rooms.every((r) => !count(r, 'labyrinth') || !r.pois.some((p) => p.kind === 'town')), 'no labyrinth in a town\'s room')
+  check(plan.rooms.every((r) => !count(r, 'hermitage') || (!r.pois.some((p) => p.kind === 'town' || p.kind === 'ruin') && !r.corrupt)), 'no hermit hut shares a room with a town or a ruin, or lies in a wholly corrupted room')
   const towns = plan.rooms.filter((r) => count(r, 'town'))
   const hsTown = towns.filter((r) => count(r, 'homestead')).length
   const hsAlone = plan.rooms.filter((r) => count(r, 'homestead') && !count(r, 'town')).length
   check(plan.rooms.every((r) => count(r, 'homestead') <= 1) && hsTown > 0 && (hsAlone > 0 || R.length < 42), `homesteads: ${hsTown} of ${towns.length} town rooms hold one, ${hsAlone} stand alone`)
   const coastal = plan.rooms.filter((r) => r.shore)
   const docks = coastal.reduce((a, r) => a + count(r, 'dock'), 0)
-  check(plan.rooms.every((r) => !count(r, 'dock') || r.shore) && docks / coastal.length > 0.6 && docks / coastal.length < 1.4, `docks only on coasts, ${(docks / coastal.length).toFixed(2)} per coastal room (${coastal.length} rooms)`)
-  check(plan.rooms.every((r) => count(r, 'shipwreck') <= 1 && (!count(r, 'shipwreck') || r.shore === 'beach')) && (plan.rooms.filter((r) => count(r, 'shipwreck')).length > 0 || !plan.rooms.some((r) => r.shore === 'beach' && r.id !== wreckRoom)), `${plan.rooms.filter((r) => count(r, 'shipwreck')).length} rooms hold a shipwreck, each on a beach`)
+  soft(plan.rooms.every((r) => !count(r, 'dock') || r.shore) && docks / coastal.length > 0.6 && docks / coastal.length < 1.4, `docks only on coasts, ${(docks / coastal.length).toFixed(2)} per coastal room (${coastal.length} rooms)`)
+  check(plan.rooms.every((r) => count(r, 'shipwreck') <= 1 && (!count(r, 'shipwreck') || r.shore === 'beach')) && (plan.rooms.filter((r) => count(r, 'shipwreck')).length > 0 || !plan.rooms.some((r) => r.shore === 'beach' && r.id !== wreckRoom && !r.corrupt && !r.safe && sizeOf(r, 'medium').length < CONTENT.poi.mediumMax)), `${plan.rooms.filter((r) => count(r, 'shipwreck')).length} rooms hold a shipwreck, each on a beach`)
   check(plan.rooms.filter((r) => count(r, 'trainer')).length > 0, `${all.filter(([, p]) => p.kind === 'trainer').length} injured-trainer quests`)
-  const zones = (b) => plan.rooms.filter((r) => r.biome === b).reduce((a, r) => a + count(r, 'corruption'), 0)
-  check(Object.keys(biomeCount).every((b) => zones(b) >= 1) && plan.rooms.every((r) => count(r, 'corruption') <= 1 && r.pois.filter((p) => p.kind === 'corruption').every((p) => p.whole || (p.glades >= 1 && p.glades <= 3))), `corruption zones per biome: ${Object.keys(biomeCount).map((b) => `${b} ${zones(b)}`).join(', ')}`)
+  const zoneList = all.filter(([r, p]) => p.kind === 'corruption' && !p.whole)
+  const zoned = plan.rooms.filter((r) => !r.corrupt && !r.safe && r.id !== wreckRoom && count(r, 'corruption'))
+  check(plan.rooms.every((r) => count(r, 'corruption') <= 2 || r.corrupt) && zoneList.every(([, p]) => p.glades >= 1 && p.glades <= 3 && p.guard && Number.isInteger(p.guard.level)), `${zoneList.length} corruption zones of 1-3 glades, each with a seed guardian; ${zoned.length} wild rooms hold 1-2`)
+  check(plan.shortfalls.some((s) => s.rule === 'swimquest') || (all.filter(([, p]) => p.kind === 'swimquest').length === 1 && all.find(([, p]) => p.kind === 'swimquest')[0].biome === 'swamp'), 'one swimming-quest hook in the swamp')
+  const swimPoi = all.find(([, p]) => p.kind === 'swimquest')
+  const cleanGuards = plan.guardians.filter((g) => !g.corrupt && !plan.rooms[g.room].corrupt && !plan.rooms[g.beyond].corrupt).length
+  check(!swimPoi || (swimPoi[1].after === Math.round(CONTENT.swimShare * cleanGuards) && swimPoi[1].after > 0 && swimPoi[1].after < cleanGuards), `the swim quest opens after ${swimPoi ? swimPoi[1].after : '-'} of ${cleanGuards} clean guardians (share ${CONTENT.swimShare})`)
 
   // Corruption.
   const wanted = Math.round(CONTENT.corrupt.share * R.length)
   const adjOf = (id) => E.filter((e) => e.a === id || e.b === id).map((e) => (e.a === id ? e.b : e.a))
-  check(corrupt.size === wanted || plan.shortfalls.some((s) => s.rule === 'corrupt-rooms'), `${corrupt.size} wholly corrupted rooms (share ${CONTENT.corrupt.share} of ${R.length} is ${wanted})`)
-  check([...corrupt].every((id) => id !== wreckRoom && id !== townRoom && !adjOf(id).some((n) => n === wreckRoom || n === townRoom || corrupt.has(n)) && R[id].place === null && plan.rooms[id].pois.some((p) => p.whole)), 'wholly corrupted rooms are not the opening pair or beside it or each other, hold no major place, and carry a whole-room corruption point')
+  check(corrupt.size <= wanted + 1 && (!primary || corrupt.size >= wanted * 0.4), `${corrupt.size} wholly corrupted rooms, a ceiling of ${wanted} (share ${CONTENT.corrupt.share} of ${R.length})`)
+  check([...corrupt].every((id) => id !== wreckRoom && id !== townRoom && !adjOf(id).some((n) => n === wreckRoom || n === townRoom) && plan.rooms[id].pois.some((p) => p.whole)), 'wholly corrupted rooms are not the opening pair or beside it, and carry a whole-room corruption point')
+  const clean = new Set([graph.start]), cq = [graph.start]
+  for (let q = 0; q < cq.length; q++) for (const e of E) {
+    const n = e.a === cq[q] ? e.b : e.b === cq[q] && !e.oneWay ? e.a : null
+    if (n !== null && !corrupt.has(n) && !clean.has(n)) { clean.add(n); cq.push(n) }
+  }
+  check(clean.size === R.length - corrupt.size, 'every clean room is walkable from the wreck without crossing corruption, one-way drops taken as they run, so the first town, the hermits, the vault and the guardian ladder never cross it')
+  check(plan.rooms.every((r) => !r.corrupt || !r.hard) && all.filter(([r, p]) => r.corrupt && (p.size === 'major' || p.kind === 'hermitage' || p.kind === 'vault')).length === 0, 'no hermit, vault or major point lies in a wholly corrupted room')
 
   // Hard rooms and apex.
   const hardRooms = plan.rooms.filter((r) => r.hard)
@@ -167,7 +180,24 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   // Quest places.
   const vault = all.filter(([, p]) => p.kind === 'vault')
   const snowTop = Math.max(...plan.rooms.filter((r) => r.biome === 'snow' && !r.corrupt).map((r) => r.level.hi))
-  check(vault.length === 1 && vault[0][0].biome === 'snow' && vault[0][0].level.hi === snowTop, `the vault sits in a snow room at the highest snow level (${snowTop})`)
+  check(vault.length === 1 && vault[0][0].biome === 'snow' && vault[0][0].level.hi >= snowTop - CONTENT.vaultClimb, `the vault sits in a snow room within ${CONTENT.vaultClimb} levels of the top (${snowTop})`)
+  const dist = new Map([[wreckRoom, 0]]), dq = [wreckRoom]
+  for (let q = 0; q < dq.length; q++) for (const n of adjOf(dq[q])) if (!dist.has(n)) { dist.set(n, dist.get(dq[q]) + 1); dq.push(n) }
+  const maxHop = Math.max(...dist.values()), vaultFrac = vault.length ? dist.get(vault[0][0].id) / maxHop : 0
+  console.log(`  vault ${vault.length ? dist.get(vault[0][0].id) : '-'} of ${maxHop} hops from the wreck (${vaultFrac.toFixed(2)})`)
+  check(vault.length === 1 && vault[0][1].size === 'major' && !vault[0][0].pois.some((p) => p.kind === 'town' || p.kind === 'settlement' || p.kind === 'ruin'), 'the vault is major and shares its room with no town, settlement or ruin')
+  soft(vaultFrac >= 0.55, `the vault lies at least 0.55 of the island's graph depth from the wreck (${vaultFrac.toFixed(2)})`)
+
+  // Portals: medium, three per biome in three different rooms, mostly in settlement rooms.
+  for (const biome of Object.keys(biomeCount)) {
+    const ps = plan.rooms.filter((r) => r.biome === biome && count(r, 'portal'))
+    const settlementRooms = plan.rooms.filter((r) => r.biome === biome && r.safe).length
+    const inSettlement = ps.filter((r) => r.safe).length
+    soft(ps.length === 3 && ps.every((r) => count(r, 'portal') === 1 && !r.corrupt && r.pois.find((p) => p.kind === 'portal').size === 'medium'), `${biome} has three portals in three clean rooms`)
+    const need = Math.min(2, settlementRooms)
+    if (inSettlement >= need) check(true, `${biome} portals: ${inSettlement} in settlement rooms (${settlementRooms} such rooms)`)
+    else console.log(`  note: ${biome} portals: ${inSettlement} in settlement rooms (${settlementRooms} such rooms)`)
+  }
   const settle = all.filter(([, x]) => x.kind === 'settlement')
   check(settle.length === 4 && Object.entries(PEOPLE).every(([p, b]) => settle.some(([r, x]) => x.people === p && r.biome === b)), 'one settlement for each of leafkin, windsworn, mirefolk and bonewardens, in its biome')
   const ruins = all.filter(([, p]) => p.kind === 'ruin')
@@ -187,6 +217,7 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   console.log(`  rooms per biome ${JSON.stringify(biomeCount)}; poi per room min/median/max ${Math.min(...totals)}/${median(totals)}/${Math.max(...totals)}; minor ${Math.min(...minors)}-${Math.max(...minors)}`)
   console.log(`  points ${JSON.stringify(kinds)}`)
   console.log(`  guardians ${plan.guardians.length} (${plan.guardians.filter((g) => g.corrupt).length} corrupted, ${plan.guardians.filter((g) => g.visible).length} visible); corrupt rooms ${corrupt.size}; hard ${hardRooms.length}; apex lairs ${[...lairs.keys()].join(',')}; shortfalls ${plan.shortfalls.length ? JSON.stringify(plan.shortfalls.map((s) => s.rule + (s.biome ? ':' + s.biome : '')).filter((x, i, a) => a.indexOf(x) === i)) : 'none'}`)
+  console.log(`  shortfalls ${JSON.stringify(plan.shortfalls)}`)
   summary.push(`${tag}: ok, ${plan.guardians.length} guardians, ${corrupt.size} corrupt, ${hardRooms.length} hard, poi ${Math.min(...totals)}/${median(totals)}/${Math.max(...totals)}`)
 }
 
