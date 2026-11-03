@@ -80,13 +80,13 @@ Same mechanism for each nonhuman people, adapted from shadow-game §3:
 Two different systems, deliberately:
 
 1. **Creature Respect** is a number (0-100), per creature, earned in combat and by acts (TASKS). It decides taming.
-2. **A people's trust in you** is partly a number, but **only what's been witnessed counts, and it takes time to arrive.** **(proposal)**
+2. **A people's trust in you** is partly a number, but **only what's been witnessed counts, and it counts at once.** **(proposal)**
    - **Every notable act is an event**: what you did, where, when, and who saw it. Sealing a creature, walking a Fire creature through a Bonewarden hall, rescuing a child, stealing an egg.
    - **Unwitnessed acts didn't happen**, as far as reputation goes. A sealing nobody saw costs nothing, which makes stealth and choosing your moment part of diplomacy.
-   - **News travels at walking speed.** Each settlement's standing for you is the sum of the events it has *heard about*: an event reaches a settlement once (distance from where it happened) ÷ (walking speed) has passed since it happened, carried along that people's social ties. So a crime far away can be outrun for a while, and a good deed takes days to reach the town that would reward it.
+   - **News is known at once** (Topher, 2026-11-03). Each settlement's standing for you is the sum of the witnessed events that reach it along its people's social ties, and an event reaches every such settlement the moment it happens. Nothing can be outrun.
    - **Each people weighs an act by its own stance**: a Windsworn is outraged by a sealing that a Mirefolk wouldn't notice; a rescue counts with everyone.
    - **The number opens doors; a person opens the last one.** Standing decides how a settlement treats you (prices, welcome, who'll talk). Leaders are reached only through **sponsors**, people the leader already trusts who vouch for you (shadow-game §8). Some sponsors are humble and unexpected; some influential-looking people are decoys.
-   - **Betrayal is remembered:** take a promised secret, an egg, or a sacred thing and get seen with it, and word gets home.
+   - **Betrayal is remembered:** take a promised secret, an egg, or a sacred thing and get seen with it, and everyone who would care knows.
    - Gifts, help and rescue build trust fastest. Rescuing someone works even before you share a language.
 
-The model is an event log plus a deterministic arrival rule, so any client can recompute any settlement's standing from the same log, which suits netplay. The trust-system workstream turns this into data structures.
+The model is an event log plus a deterministic reach rule, so any client can recompute any settlement's standing from the same log, which suits netplay. The trust-system workstream turns this into data structures.

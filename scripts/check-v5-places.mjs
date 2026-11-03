@@ -140,16 +140,21 @@ for (const seed of SEEDS) {
     const n = g.n, walkable = (k) => g.own[k] === 1 && g.top[k] > 0 && [k - 1, k + 1, k - n, k + n].every((q) => g.own[q] === 1 && Math.abs(g.top[q] - g.top[k]) <= MOVE.step)
     const blocked = new Uint8Array(n * n)
     for (const b of B) for (const p of foot(b, 0.5)) blocked[px(g, p)] = 1
-    const seen = new Uint8Array(n * n), start = g.nodes.find((d) => d.kind === 'exit'), st = [Math.round(g.origin[1] + start.at[1] - g.origin[1]) * n + Math.round(start.at[0])]
-    seen[st[0]] = 1
-    while (st.length) { const k = st.pop(); for (const q of [k - 1, k + 1, k - n, k + n]) if (!seen[q] && !blocked[q] && walkable(q)) { seen[q] = 1; st.push(q) } }
-    const cut = g.nodes.filter((d) => ![0, 1, -1, n, -n].some((o) => seen[Math.round(d.at[1]) * n + Math.round(d.at[0]) + o])).map((d) => d.id)
-    check(cut.length === 0, `${tag}: with the buildings standing, the floor still joins every node`, cut.join())
+    const flood = (blocked) => {
+      const seen = new Uint8Array(n * n), start = g.nodes.find((d) => d.kind === 'exit'), st = [Math.round(start.at[1]) * n + Math.round(start.at[0])]
+      seen[st[0]] = 1
+      while (st.length) { const k = st.pop(); for (const q of [k - 1, k + 1, k - n, k + n]) if (!seen[q] && !blocked[q] && walkable(q)) { seen[q] = 1; st.push(q) } }
+      return seen
+    }
+    // A node the bare floor never joined (reached by a ladder or rope only) is not the town's doing.
+    const joins = (seen) => g.nodes.filter((d) => [0, 1, -1, n, -n].some((o) => seen[Math.round(d.at[1]) * n + Math.round(d.at[0]) + o])).map((d) => d.id)
+    const seen = flood(blocked), now = new Set(joins(seen)), cut = joins(flood(new Uint8Array(n * n))).filter((id) => !now.has(id))
+    check(cut.length === 0, `${tag}: with the buildings standing, the floor still joins every node the bare floor joins`, cut.join())
     const lost = B.filter((b) => !seen[px(g, [b.door.x + Math.sin(b.yaw) * 1.5, b.door.z + Math.cos(b.yaw) * 1.5])]).length
     check(lost === 0, `${tag}: every door can be reached on foot from the room's exits`, `${lost} cut off`)
     const r = Math.max(...B.flatMap((b) => foot(b).map(([x, z]) => Math.hypot(x - t.disc.x, z - t.disc.z))))
     const ss = P.safe[t.room].find((s) => s.id === t.id)
-    check(ss !== undefined && ss.r >= r && ss.r < 120, `${tag}: the safe disc covers the cluster`, `cluster reaches ${r.toFixed(0)} m, disc ${ss?.r.toFixed(0)} m`)
+    check(ss !== undefined && ss.r >= r && ss.r <= TOWNS.safeMax, `${tag}: the safe disc covers the cluster`, `cluster reaches ${r.toFixed(0)} m, disc ${ss?.r.toFixed(0)} m`)
     let sx = 0, sz = 0, m = 0
     for (let k = 0; k < n * n; k++) if (g.own[k] === 1) { sx += k % n; sz += (k / n) | 0; m++ }
     const mid = Math.hypot(t.disc.x - g.origin[0] - sx / m, t.disc.z - g.origin[1] - sz / m)
@@ -185,9 +190,9 @@ for (const seed of SEEDS) {
   const g0 = cache.get(wreckRoom)
   const surfaceOf = (x, z) => { for (const g of cache.values()) { const i = Math.round(x - g.origin[0]), j = Math.round(z - g.origin[1]); if (i >= 0 && j >= 0 && i < g.n && j < g.n && g.own[j * g.n + i] === 1) return g.top[j * g.n + i] } return 5 }
   const layers = { paths: { riverLevelAt: () => null, nearest: () => null }, snow: { base: 1e9 }, lakes: { lakes: new Map() } }
-  // PocketHost wants a cast across several towns (enchanter, alchemist, ...); a seed with fewer sited towns borrows stand-ins on flat ground far from the island.
+  // PocketHost wants a cast across several towns (enchanter, alchemist, ...); a seed with fewer sited towns borrows stand-ins up to a 42-room island's ten (seed 4 draws no enchanter over six) on flat ground far from the island.
   const sites = P.towns.map((t) => ({ id: t.id, x: t.x, y: t.y, z: t.z, biome: t.biome })) // v2's layout stands in for the host's names and shops until the client reads the fitted buildings
-  for (let k = sites.length; k < 6; k++) sites.push({ id: `town${k}`, x: 90000 + k * 600, y: 5, z: 90000, biome: 'forest' })
+  for (let k = sites.length; k < 10; k++) sites.push({ id: `town${k}`, x: 90000 + k * 600, y: 5, z: 90000, biome: 'forest' })
   const laid = layoutTowns({ sites, roadPlan: { nodes: [], ways: [] }, surface: surfaceOf, layers, seed }).towns
   nameTowns(laid, { seed })
   const settlements = P.settlements.map((s) => ({ ...s }))

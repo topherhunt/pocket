@@ -325,12 +325,12 @@ export class Bot {
     return best === null ? null : best.g
   }
 
-  /** Walks up to guardian `g` until it challenges her and fights it. Returns 'beaten', 'lost', or 'rest' when the wild on the way blacked her out or left her or every walker spent first (where a bed is within reach). */
+  /** Walks up to guardian `g` until it challenges her and fights it. Returns 'beaten', 'lost', or 'rest' when the wild on the way blacked her out or left a rest due (#restDue) where a bed is within reach. */
   #meet(g) {
     const { game } = this
     if (this.#restDue()) this.#rest()
     const before = this.fights.guardian
-    const spent = () => (game.health.hp < REST_HP || game.party.out(PARTY).length === 0) && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z))
+    const spent = () => this.#restDue() && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z))
     const out = this.#leg({ x: g.x, z: g.z }, g.id, spent)
     if (out !== 'ok' && this.fights.guardian === before) return 'rest'
     // Back within REARM_S of a lost fight with it, she waits for its challenge.

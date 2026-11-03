@@ -29,6 +29,7 @@ export const TOWNS = {
   pull: 5, // seatable pixels a metre of drift costs
   yaws: 16,
   disc: 14, // safe disc margin past the outermost corner
+  safeMax: 120, // the widest safe disc a fit may take; a wider one sprawls
   step: 2,
 }
 
@@ -164,7 +165,8 @@ export function fitTown({ G, anchor, town, seed }) {
       for (let t = 0; t <= T.lane; t += 0.5) {
         const k = at(fx + dx * t, fz + dz * t)
         if (k < 0 || !walk[k] || !open[k] || occ[k] === 1) return null
-        if (cor[k]) return Math.max(t, 0.5)
+        // A corridor pixel the lane only grazes is no path to walk out onto.
+        if (cor[k] && cor[at(fx + dx * (t + 1), fz + dz * (t + 1))] === 1) return Math.max(t, 0.5)
         if (occ[k] === 2) return null
       }
       return null
@@ -191,14 +193,26 @@ export function fitTown({ G, anchor, town, seed }) {
     for (let t = 0; t <= len; t += 0.5) for (const s of [-0.7, 0, 0.7]) { const k = at(fx + dx * t - dz * s, fz + dz * t + dx * s); if (k >= 0 && occ[k] === 0) occ[k] = 2 }
   }
 
-  // Best frame for plan `pl` within `radius` of the anchor: lower scores win.
-  const best = (pl, radius, pen) => {
+  // Footprints and half a metre round them may cut no node off the floor that joins it to the room's first exit (check-v5-places floods the same).
+  const solid = new Uint8Array(n * n), exit0 = G.nodes.find((d) => d.kind === 'exit')
+  const joined = () => {
+    const seen = new Uint8Array(n * n), st = [Math.round(exit0.j) * n + Math.round(exit0.i)]
+    seen[st[0]] = 1
+    while (st.length) { const k = st.pop(); for (const q of [k - 1, k + 1, k - n, k + n]) if (!seen[q] && walk[q] && !solid[q]) { seen[q] = 1; st.push(q) } }
+    return G.nodes.filter((d) => [0, 1, -1, n, -n].some((o) => seen[Math.round(d.j) * n + Math.round(d.i) + o])).length
+  }
+  const reached = joined()
+  const block = (pl, p) => { const [x0, x1, z0, z1] = pl.box; each(p, x0 - 0.5, x1 + 0.5, z0 - 0.5, z1, (k) => { solid[k] = 1 }) }
+  const cuts = (pl, p) => { const was = solid.slice(); block(pl, p); const c = joined() < reached; solid.set(was); return c }
+
+  // Best frame for plan `pl` within `radius` of the anchor, away from the `banned` spots: lower scores win.
+  const best = (pl, radius, pen, banned) => {
     const [x0, x1, z0, z1] = pl.box, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, [cx, cz] = centroid()
     let win = null
     const r = Math.ceil(radius)
     for (let b = -r; b <= r; b += T.step) for (let a = -r; a <= r; a += T.step) {
       const x = Math.round(anchor[0]) + a + (rand() - 0.5), z = Math.round(anchor[1]) + b + (rand() - 0.5), k = at(x, z)
-      if (k < 0 || !reach[k] || !walk[k] || cor[k] || dCor[k] > T.lane + Math.max(pl.w, pl.d) || Math.hypot(a, b) > radius) continue
+      if (k < 0 || !reach[k] || !walk[k] || cor[k] || dCor[k] > T.lane + Math.max(pl.w, pl.d) || Math.hypot(a, b) > radius || banned.some(([u, v]) => Math.hypot(x - u, z - v) < 4)) continue
       for (let q = 0; q < T.yaws; q++) {
         const yaw = ((q + rand() * 0.5) / T.yaws) * TAU, [ax, az] = toWorld(0, 0, yaw, mx, mz), p = { x: x - ax, z: z - az, yaw }
         const s = seat(pl, p)
@@ -210,19 +224,23 @@ export function fitTown({ G, anchor, town, seed }) {
           penBox = penSeat(pl, p, s.hi)
           if (penBox === null) continue
         }
-        if (win === null || score < win.score) win = { score, p, s, pen: penBox }
+        if (win === null || score < win.score) win = { score, p, s, pen: penBox, at: [x, z] }
       }
     }
     return win
   }
 
-  // The handler's pen yard: a square `gap` off a side or the back, on level floor.
+  // The handler's pen yard: a square, world-axis aligned as its record is read, its middle `P / sqrt 2` plus 0.8 m off a side or the back (so no turn of the house meets it), on level floor clear of the path's edge.
   const penSeat = (pl, p, hi) => {
-    const [x0, x1, z0, z1] = pl.box, P = T.pen
-    for (const [lx, lz] of [[x1 + 0.8 + P / 2, (z0 + z1) / 2], [x0 - 0.8 - P / 2, (z0 + z1) / 2], [(x0 + x1) / 2, z0 - 0.8 - P / 2]]) {
+    const [x0, x1, z0, z1] = pl.box, P = T.pen, off = 0.8 + P * Math.SQRT1_2
+    for (const [lx, lz] of [[x1 + off, (z0 + z1) / 2], [x0 - off, (z0 + z1) / 2], [(x0 + x1) / 2, z0 - off]]) {
+      const [x, z] = look(lx, lz, p)
       let ok = true
-      each(p, lx - P / 2, lx + P / 2, lz - P / 2, lz + P / 2, (k) => { if (!walk[k] || cor[k] || occ[k] || Math.abs(top[k] - hi) > 0.8) { ok = false; return false } })
-      if (ok) { const [x, z] = look(lx, lz, p); return { x, z, w: P, d: P } }
+      for (let b = -P / 2; b <= P / 2 + 1e-6 && ok; b += 0.5) for (let a = -P / 2; a <= P / 2 + 1e-6 && ok; a += 0.5) {
+        const k = at(x + a, z + b)
+        if (k < 0 || !walk[k] || dCor[k] < 1 || occ[k] || Math.abs(top[k] - hi) > 0.8) ok = false
+      }
+      if (ok) return { x, z, w: P, d: P }
     }
     return null
   }
@@ -242,8 +260,14 @@ export function fitTown({ G, anchor, town, seed }) {
         for (let s = 0; s < T.plans; s++) plans.push(drawPlan(town.biome, kind, hash32(seed, G.id, index, s) >>> 0, Math.min(1, Math.max(0, rank))))
         plans.sort((a, b) => a.w * a.d - b.w * b.d)
         for (const pl of plans) {
-          const win = best(pl, radius, want1.trade === 'handler')
-          if (win !== null) { hit = { pl, win }; break }
+          const banned = []
+          for (let t = 0; t < 4 && hit === null; t++) {
+            const win = best(pl, radius, want1.trade === 'handler', banned)
+            if (win === null) break
+            if (cuts(pl, win.p)) banned.push(win.at)
+            else hit = { pl, win }
+          }
+          if (hit) break
         }
         if (hit) break
       }
@@ -253,6 +277,7 @@ export function fitTown({ G, anchor, town, seed }) {
     if (!hit) { if (want1.trade !== null) missing.push(want1.trade); continue }
     const { pl, win } = hit, { p, s } = win
     mark(pl, p, s.lane)
+    block(pl, p)
     const [dx, dz] = look(pl.door, pl.front + 0.3, p)
     placed.push({ kind: pl.kind, trade: want1.trade ?? undefined, sign: want1.trade ? SIGN[want1.trade] : undefined, x: p.x, z: p.z, y: s.hi, yaw: p.yaw, w: pl.w, d: pl.d, box: pl.box, door: { x: dx, z: dz }, seed: pl.seed, style: pl.style, roof: pl.roof, backed: s.backed, pen: win.pen })
     if (win.pen) { const { x, z, w } = win.pen; for (let b = -w / 2 - 0.8; b <= w / 2 + 0.8; b += 0.7) for (let a = -w / 2 - 0.8; a <= w / 2 + 0.8; a += 0.7) { const k = at(x + a, z + b); if (k >= 0) occ[k] = 1 } }

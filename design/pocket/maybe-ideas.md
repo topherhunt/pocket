@@ -10,7 +10,7 @@ Ideas Topher wants in the game, waiting to be worked into the bible and the brie
   - An egg's human caretaker writes now and then, and tells you when it hatches. Today `systems/eggs.md` has you find out only when you come back to the keeper.
   - Quests built on correspondence: someone goes off to do their part and promises to write when they're ready to meet. Their message is how the quest advances and tells you where to go next.
 
-  Lands in: quests (a correspondence block in `quests/blocks.md`), combat-taming (`systems/eggs.md`), trust-languages (who knows you well enough to write; whether a letter travels at bible §5's walking speed of news), architecture and props (the box and the building it's in). Open: is the trading post its own building or part of the inn. Source: Topher, 2026-10-20 and 2026-10-21.
+  Lands in: quests (a correspondence block in `quests/blocks.md`), combat-taming (`systems/eggs.md`), trust-languages (who knows you well enough to write), architecture and props (the box and the building it's in). Open: is the trading post its own building or part of the inn. Source: Topher, 2026-10-20 and 2026-10-21.
 
 - **Sniffing out nests.** Some way to sense the direction of the nearest nest, so a player who wants an egg can go looking instead of only stumbling on one. Lands in: combat-taming (`systems/eggs.md`), wildlife (nest placement). Open: whether it's a creature's skill, an item or a sense you learn. Source: Topher, 2026-10-21.
 

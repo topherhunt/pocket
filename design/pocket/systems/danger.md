@@ -30,6 +30,10 @@ On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, 
 
 Within `START_RING.m` (400 m) of the opening cove, every surface group is a lone level-1 hatchling (`START_RING.pack` 1), whatever danger says (`spawn.js` `groupAt`; a family without a hatchling is not found there). The starter is a level-2 hatchling (`fight/party.js` `STARTER_LEVEL`), so the first fights are safe XP, and the hut's beds mend between them. Past the ring the gradient above resumes. `check-wild-creatures` holds the ring; `check-fight` and `check-pocket-play` hold that a level-2 starter beats it 85% of the time, none below 70%.
 
+## Town doors
+
+Topher's ruling (2026-11-03): wild creatures right near a town's entrance are about **20% lower level** than the gradient above would roll there, so a player stuck in a town above their strength always has some easy fights at the door. It applies after the gradient, on top of the village-edge discount, which lowers danger (the tier mix) but not this level cut. Not built: the radius around each entrance (first tuning: about 100 m) and where the cut is applied (`levelAt`, or the v5 room wild roll) are open.
+
 ## What turns up
 
 **The mix:** each tier's share of encounters, read linearly between these:

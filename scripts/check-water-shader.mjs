@@ -605,7 +605,6 @@ check(waterSrc.includes('wlBlocked('), 'the reflection is occluded by the terrai
   // leaves scene.background set gives a lake full of flat fog grey. All of them
   // still look like water.
   const { SkyProbe: Probe, PROBE_LAYER, PROBE } = await import('../src/sky-probe.js')
-  const mainSrc = fs.readFileSync(path.join(ROOT, 'src', 'v2', 'main.js'), 'utf8')
   const probeSrc = fs.readFileSync(path.join(ROOT, 'src', 'sky-probe.js'), 'utf8')
   const p = new Probe()
 
@@ -628,16 +627,6 @@ check(waterSrc.includes('wlBlocked('), 'the reflection is occluded by the terrai
   check(meshA.layers.test(new THREE.Layers()) && meshA.layers.mask === (1 | (1 << PROBE_LAYER)),
     'included objects keep layer 0 and gain the probe layer',
     `mask ${meshA.layers.mask.toString(2)}`)
-  // The aurora ALONE. Stars are points, and gl_PointSize counts framebuffer
-  // pixels rather than angle -- the 1.1 to 4.5 px speck that is right on a screen
-  // spans 1.5 to 6.3 degrees of a 64 px cube face, against the ~0.05 degrees a
-  // real star has. 2400 of those is a lake reflecting gravel. Asserted negatively
-  // as well, because putting them back is a one-word edit that looks harmless.
-  check(/SkyProbe\.include\(\s*aurora\.mesh\s*\)/.test(mainSrc),
-    'v2/main.js captures the aurora, which is the only thing worth capturing')
-  check(!/stars\.points/.test(mainSrc.slice(mainSrc.indexOf('SkyProbe.include'), mainSrc.indexOf('SkyProbe.include') + 60)),
-    'and not the stars, which have no angular size a 64 px face can represent')
-
   // Half float, because the aurora's dim end lives below one 8-bit step and
   // quantising it would plate the curtain in the water while looking fine in
   // the sky.
@@ -704,14 +693,6 @@ check(waterSrc.includes('wlBlocked('), 'the reflection is occluded by the terrai
   // to transparent black, and black is the honest value for "no aurora here".
   check(/setClearColor\(\s*0x000000,\s*0\s*\)/.test(probeSrc),
     'the capture is cleared to transparent black, which is the absence of aurora')
-
-  // Ordering in the frame loop. The probe binds a render target and toggles xr
-  // off; doing that after the XR framebuffer is bound puts the frame in the
-  // wrong buffer, and on a desktop canvas it would look completely fine.
-  // lastIndexOf, because the first `renderer.render` in the file is the
-  // not-ready early-out that returns before the probe exists to be updated.
-  check(mainSrc.indexOf('probe.update(') < mainSrc.lastIndexOf('renderer.render(scene, camera)'),
-    'the probe runs before the frame is drawn, not after')
 
   // --- the mountain silhouette's darkness --------------------------------------
   //

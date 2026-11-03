@@ -2,14 +2,14 @@
 //
 // Events (`TOWN_EVENTS`): town-talk {id}, buy-slot {}, tend {}. Sleeping at the inn is the game's own `sleep` event with bed { place: <town id>, bed: <index> } (play/rest.js reads the beds from world/buildings.js). PocketGame.#run routes them; every sleep saves.
 //
-// The package's towns carry no people: the elder is the first town's mind in the v2 layout (host.world, a TalkWorld) -- its elder (the jarlsthane), else its healer -- standing at the plaza. The enchanter's `sold` count is `slots - 1`: one enchanter sells slots until the others have their own counters.
+// The package's towns carry no people: the elder is the first town's mind in the v2 layout (host.world, a TalkWorld) -- its elder (the jarlsthane), else its healer, else its innkeeper -- standing at the plaza. The enchanter's `sold` count is `slots - 1`: one enchanter sells slots until the others have their own counters.
 
 import { TEND_FEE, buySlot, createEnchanter, slotOffer, tend } from '../../v2/shops/economy.js'
 import { bedLayout, buildingOf, firstTownOf } from '../world/buildings.js'
 
 /** How near a building's door or the elder she must stand to use it, metres. */
 export const TOWN_REACH_M = 6
-const ELDER_TITLES = ['elder', 'healer'] // TalkWorld TITLES: elder is the jarlsthane
+const ELDER_TITLES = ['elder', 'healer', 'innkeeper'] // TalkWorld TITLES: elder is the jarlsthane; every laid town has an innkeeper
 /** The elder stands this far east of the plaza's middle, metres. */
 const ELDER_ASIDE_M = 1.5
 

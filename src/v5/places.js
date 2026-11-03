@@ -5,8 +5,9 @@ import { MOVE, dist2 } from './sculpt.js'
 import { HUT, PLAN } from '../v2/layers/hut.js'
 import { SETTLEMENTS, HERMIT, VAULT } from '../v2/layers/settlements.js'
 import { OPENING } from '../v2/layers/world-plan.js'
+import { WRECK } from '../v2/layers/wrecks.js'
 import { SURVIVOR_PACES } from '../v2/talk/pocket-host.js'
-import { fitTown, corridors } from './towns.js'
+import { fitTown, corridors, TOWNS } from './towns.js'
 
 export const PLACES = {
   cove: { shore: [1.2, 2.6], high: 4, open: 25 }, // the opening's tideline band (m from the first sea pixel), the most it stands above the sea, and the radius whose walkable share ranks beaches
@@ -77,6 +78,21 @@ function inland(G, i, j) {
   return l < 1 ? null : { nx: gx / l, nz: gz / l }
 }
 
+// True when every line inland across the shore the hull and its cargo fan cover (WRECK.offset +- WRECK.fan m along layoutOpeningWreck's +t) meets dry ground then the sea within the opening's clearing, as its tideAt asks.
+function tidelines(G, x, z, u) {
+  for (let l = WRECK.offset - WRECK.fan; l <= WRECK.offset + WRECK.fan; l += 2) {
+    let dry = false, hit = false
+    for (let s = OPENING.clear / 2; s > -OPENING.clear && !hit; s--) {
+      const px = x + u.nx * s - u.nz * l, pz = z + u.nz * s + u.nx * l
+      if (!G.ok(px, pz)) return false
+      if (G.shore[G.px(px, pz)] > 0) dry = true
+      else if (dry) hit = true
+    }
+    if (!hit) return false
+  }
+  return true
+}
+
 // A spot reachable on foot, or false.
 const stand = (G, x, z) => G.ok(x, z) && G.reach[G.px(x, z)] === 1
 
@@ -90,7 +106,7 @@ function siteCove(G, rand) {
     const u = inland(G, i, j)
     if (u === null) continue
     const x = G.ox + i, z = G.oz + j, sx = x + u.nx * SURVIVOR_PACES, sz = z + u.nz * SURVIVOR_PACES
-    if (!stand(G, sx, sz) || G.shore[G.px(sx, sz)] > 10 || G.shore[G.px(sx, sz)] < 3) continue
+    if (!stand(G, sx, sz) || G.shore[G.px(sx, sz)] > 10 || G.shore[G.px(sx, sz)] < 3 || !tidelines(G, x, z, u)) continue
     for (const side of [1, -1]) {
       const wx = x - u.nz * side * PLACES.wreckAlong, wz = z + u.nx * side * PLACES.wreckAlong
       if (!stand(G, wx, wz) || G.shore[G.px(wx, wz)] > 4.5 || G.top[G.px(wx, wz)] > C.high) continue
@@ -99,7 +115,7 @@ function siteCove(G, rand) {
       if (best === null || score < best.score) best = { score, x, z, u, side, wx, wz, sx, sz }
     }
   }
-  if (best === null) throw new Error(`places: room ${G.id} has no beach for the opening cove (reachable ground ${C.shore[0]}-${C.shore[1]} m from the sea, under ${C.high} m, with room for the wreck and the survivor)`)
+  if (best === null) throw new Error(`places: room ${G.id} has no beach for the opening cove (reachable ground ${C.shore[0]}-${C.shore[1]} m from the sea, under ${C.high} m, with room for the wreck and the survivor and a tideline along the hull)`)
   const { x, z, u, wx, wz, sx, sz, side } = best
   const spawn = { id: 'opening', x, z, nx: u.nx, nz: u.nz, y: G.y(x, z), room: G.id }
   const yaw = Math.atan2(-u.nx * side, -u.nz * side) // the log lies along the shore, the survivor facing the sea
@@ -279,13 +295,15 @@ export function sitePlaces({ graph, content, ground, seed }) {
     for (const p of room.places) if (![...ORDER, 'wreck', 'survivor', 'hut'].includes(p.kind)) throw new Error(`places: room ${room.id} holds an unknown place ${p.kind}`)
     for (const kind of ORDER) for (const p of room.places.filter((q) => q.kind === kind)) {
       if (kind === 'town') {
-        // A seeded share of towns is tucked toward the border; one whose required trades do not all fit there takes the middle.
-        let fit = null, tucked = false
-        if (mulberry32(hash32(seed, room.id, 0x70c6))() < PLACES.tuck.share) for (const a of tuckAnchors(G)) {
+        // A seeded share of towns tries the border anchors first, the rest the middle first; the first fit with every required trade and a compact disc wins, else the middle's fit stands (and fails the gate).
+        const tuck = tuckAnchors(G).map((a) => ({ a, tucked: true })), mid0 = { a: G.centre, tucked: false }
+        let fit = null, tucked = false, central = null
+        for (const { a, tucked: tk } of mulberry32(hash32(seed, room.id, 0x70c6))() < PLACES.tuck.share ? [...tuck, mid0] : [mid0, ...tuck]) {
           const f = fitTown({ G, anchor: a, town: { biome: room.biome }, seed })
-          if (!f.missing.length) { fit = f; tucked = true; break }
+          if (!tk) central = f
+          if (!f.missing.length && f.safe.r <= TOWNS.safeMax) { fit = f; tucked = tk; break }
         }
-        if (fit === null) fit = fitTown({ G, anchor: G.centre, town: { biome: room.biome }, seed })
+        if (fit === null) fit = central
         const mid = G.byId.get(fit.plaza.node), disc = fit.safe
         taken.add(mid)
         for (const d of glades(G, taken)) if (Math.hypot(d.x - disc.x, d.z - disc.z) < disc.r) { taken.add(d); inTown.add(d) }

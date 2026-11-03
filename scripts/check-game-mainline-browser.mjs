@@ -1,4 +1,4 @@
-// The main-line bot (src/game/bot/) plays the real game page (game.html on the baked package) from the wreck through the first town to the first guardian beaten, through window.__game (design/pocket/systems/v5-client.md §C): the beats come in order, the page throws nothing, and each beat is photographed to tmp/mainline/.
+// The main-line bot (src/game/bot/) plays the real game page (index.html on the baked package) from the wreck through the first town to the first guardian beaten, through window.__game (design/pocket/systems/v5-client.md §C): the beats come in order, the page throws nothing, and each beat is photographed to tmp/mainline/.
 //
 //   node scripts/check-game-mainline-browser.mjs
 //
@@ -49,10 +49,10 @@ try {
   await page.send('Network.enable')
   await page.send('Emulation.setDeviceMetricsOverride', { width: 960, height: 600, deviceScaleFactor: 1, mobile: false })
   // A cold Vite pre-bundles dependencies and reloads the page once; take that before judging.
-  await page.send('Page.navigate', { url: `${BASE}/game.html?pkg=flat` })
+  await page.send('Page.navigate', { url: `${BASE}/?pkg=flat` })
   await waitFor(() => page.evaluate('window.__shot === true').catch(() => false), 120000)
   page.events.length = 0
-  await page.send('Page.navigate', { url: `${BASE}/game.html?save=off` })
+  await page.send('Page.navigate', { url: `${BASE}/?save=off` })
   const ready = await waitFor(() => page.evaluate('window.__shot === true && window.__game.play !== null').catch(() => false), 180000)
   check(ready, 'the baked package boots with PocketGame mounted')
   if (!ready) console.log((await page.evaluate("document.getElementById('error').textContent").catch(() => '')) || '    (no page error text)')

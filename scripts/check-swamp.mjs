@@ -65,7 +65,7 @@ const sample = [...wetSpots.slice(0, 40), [0, -2000], [800, -2400], [-1300, -205
 let worst = 0
 for (const [x, z] of sample) for (const cell of [0, 2, 8]) worst = Math.max(worst, Math.abs(field.heightAt(x, z, cell) - second.heightAt(x, z, cell)))
 check(worst === 0, 'a field built the worker way walks the same surface at 40+ swamp points', `worst ${worst}`)
-for (const f of ['src/v2/terrain/worker.js', 'src/v2/main.js', 'src/v3/main.js', 'scripts/lib/island-field.mjs']) {
+for (const f of ['src/v2/terrain/worker.js', 'src/v3/main.js', 'scripts/lib/island-field.mjs']) {
   check(fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').includes('islandDetail('), `${f} builds its detail through islandDetail`)
 }
 

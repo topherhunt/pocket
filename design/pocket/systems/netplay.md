@@ -2,7 +2,7 @@
 
 Two halves: everyone seeing the same world (Twin clients, last), and fights with more than one player: one player joining another's fight against wild creatures, two players fighting each other, and what everyone else sees. Builds on [combat.md](combat.md); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). The rules live in `src/pocket/netplay.js`, held to this doc by `scripts/check-pocket-netplay.mjs`; the shared world by `scripts/check-netplay-twins.mjs`. The wire rides the existing relay (`src/net.js`, `server/src/main.js`) and the creature-sync model (`_notes/creature-sync.md`).
 
-Status: joining decided with Topher, 2026-10-20; wild fights over the wire are built, the challenge is a proposal.
+Status: joining decided with Topher, 2026-10-20, and its co-op balance 2026-11-03 (the 50% draw-in, joinable trainer fights), which `src/pocket/netplay.js` does not implement yet; wild fights over the wire are built, the challenge is a proposal.
 
 ## Seeing a fight
 
@@ -17,7 +17,9 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 
 ### Who fights whom
 
-- **Ganging up draws the wild in.** Alone, only a creature's own family joins it (combat.md, packs). Once a second player joins, any wild creature within **30 m** of the fight joins too, whatever its family, nearest first, until the wild side has at least one creature per player (and never more than three). Two players on a lone wolf with a boar nearby fight two against two. If nothing wild is near, they got lucky.
+- **Ganging up may draw the wild in** (Topher, 2026-11-03). Alone, only a creature's own family joins it (combat.md, packs). Each time a player joins, the fight's seeded roll gives a **50%** chance that the nearest other wild creature within **30 m** joins too, whatever its family (never more than three wild a side). So about half the time a joiner simply helps, and half the time the fight gets more chaotic. If the roll hits but nothing wild is near, they got lucky.
+- **Guardians are no exception.** A room gate or biome-door guardian is joined like any wild creature, with the same gamble. No level sync or scaling, ever (00-requirements.md).
+- **Joining a trainer's fight** (Topher, 2026-11-03): allowed, with no consent needed, as for wild. When a player joins, the trainer always sends out a second creature from their party, if they have one, so the fight goes faster but two near-level foes at once can still bruise both players. Trainers never tame or are tamed from; the rest is [trainers.md](trainers.md).
 - **The players' side matches the wild count in all**, not each: their creatures out together are no more than the wild ones, except that every player has at least one out. Two players against two wild send one each; the lucky pair against one still sends one each.
 - **A joiner's own detection range draws its packs in** too, by combat.md's rule.
 - **Every other wild creature must be gone before one can be tamed**, joined strangers included, as packmates must be alone.
@@ -31,7 +33,7 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 
 ### Leaving
 
-- **Fleeing is per player.** Your creatures go back in your Pocket and you run; the others fight on, and a wild creature still in the fight doesn't chase you.
+- **Fleeing is per player.** Your creatures go back in your Pocket and you run; the others fight on, and no foe, wild or trainer, chases you: it turns on the players who remain (Topher, 2026-11-03). The last player to flee is alone by then, so a wild foe rolls to chase them as in combat.md, Fleeing. Fleeing a trainer costs reputation the same whether or not a partner stays.
 - **The fight ends** when every wild creature is spent, tamed or fled, or every player has fled or blacked out.
 
 ## Two players fighting (proposal)
@@ -47,14 +49,14 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 
 **A fight is an ordered log of events, and every client replays it.** The relay (`server/src/fights.js`) never plays a fight: it orders the clients' `fight` messages (start, join, picks, kneel, lock, leave, end) into one log per room and sends each client the events it hasn't seen, so a client that connects late replays the whole log and holds the same fight. Each client applies the events to a `SharedFight` (`src/pocket/shared-fight.js`, over `combat.js`). A round is a pure function of the fight's seed and every pick (combat.md, The round), and the wild scorer reads only the fight's state and seeded roll, so no client ever sends a wild creature's pick or any state, only picks. That makes the scorer a determinism contract: it may read only the fight's state and seeded roll, never frame time or Map order. `scripts/check-fight-net.mjs` drives several clients through the real relay and asserts identical fight logs. In two real browser pages, `tmp/fight-net-drive.mjs` (by hand, about four minutes, screenshots to `tmp/fightnetshot/`) has A fight outside B's streamed area, B fly in, see the pinned foe and the invitation, join, and play three rounds to equal logs.
 
-- **A fight is a claim.** Starting one claims its wild creatures at the relay; a second start on a claimed creature is refused with the fight that holds it, and that client joins it instead. A player in a fight cannot start another. Claims end with the fight. Only the overworld's wild creatures are shared; a trainer's fight, the opening beast and the quest foe stay one player's own.
+- **A fight is a claim.** Starting one claims its wild creatures at the relay; a second start on a claimed creature is refused with the fight that holds it, and that client joins it instead. A player in a fight cannot start another. Claims end with the fight. The overworld's wild creatures and trainers are shared; the opening beast and the quest foe stay one player's own.
 - **The seed** is hashed from the encounter and the day by the starter and travels in the start event, as do the foes' places and the starter's six.
 - **One message per player per round**, holding that player's stance and picks. A round resolves when every present player's pick is in. A pick the rules refuse becomes a Hold on every client alike.
 - **The round clock.** Alone, a round waits for you for as long as you like. With two or more players, it locks **20 s** after its first pick arrives, and a player who hasn't chosen Holds with every creature they have out; a player kneeling to Tame is given 45 s. The fight's authority (its host, or once the host is gone the lowest remaining client number) sends the `lock`.
 - **Watching and late arrivals.** Events reach every client in the room whatever its distance, so a client that walks into streaming range mid-fight, or connects mid-fight, already holds the fight as it stands. What it draws is `SharedFight.scene()`: the foes still in it where the fight began, the ones already lost (removed from its world, never drawn alive), and the players' creatures with their current HP.
 - **Leaving.** A player who flees, or runs out of the area, sends `leave`; a player who sends no message for 10 s is dropped. Either way that player's side has fled (their creatures are out, the others fight on); the last one out ends the fight and frees its creatures.
 
-Not yet: the challenge (Two players fighting) has no wire, a trainer's fight is not shared, and a controller pulse for the invitation is not wired (the wrist shows it).
+Not yet: the challenge (Two players fighting) has no wire, a trainer's fight is not shared (trainer `beaten` and `standing` are per save, trainers.md), the 50% draw-in replaces the old top-up only in this doc, and a controller pulse for the invitation is not wired (the wrist shows it).
 
 ## Twin clients
 

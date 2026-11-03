@@ -13,7 +13,7 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 | # | Request | Conflicts with | Question |
 |---|---|---|---|
-C1-C17 settled by Topher, 2026-11-03.
+C1-C19 settled by Topher, 2026-11-03.
 
 ## World and rooms
 
@@ -83,7 +83,20 @@ C1-C17 settled by Topher, 2026-11-03.
   - Hard creatures guard their nests; creatures also guard cave entrances and treasure chests.
   - A border passage between biomes is also tougher ground (`systems/danger.md` Gates).
 - **Wild trainers** (2026-11-03): the wilds are full of travelling trainers, some who challenge you on sight, some who want to talk, some who need help fighting off a wild creature (`systems/trainers.md`).
+- **Easy fights at a town's door** (2026-11-03; `systems/danger.md` Town doors): wild creatures right near a town entrance are about 20% lower level than the danger gradient mandates, so a player who feels stuck in a town has some easy fights at the door.
+- **Fleeing a wild fight is always a gamble** (2026-11-03, C18; `systems/combat.md` Fleeing): each wild creature chases you with a 50% chance on average, inflected by its personality from 25% (timid) to 75% (aggressive). There are no sure escapes, wounded foes included. In a shared fight, a player who flees while a partner fights on is never chased: the foes turn on the players who remain (`systems/netplay.md` Leaving). The real-world cost of abandoning your partner is punishment enough; no special mechanics.
 - **Danger tuning** (2026-10-21; `systems/danger.md`): hatchlings reach level 60; a quarter of hatchlings draw evenly from level 1 up; a band is not a cap; XP by worth.
+- **Pacing benchmarks** (2026-11-03, to be tested against balance; call out contradictions): by the first town you have usually tamed a second creature and both are level 3-5; your first creature takes at least 3 hours of play to reach level 30; beelining, the Vault takes 10-30 hours to reach and another 5-6 hours to tame the apex creatures that open it, and your strongest is then about level 50-60; level 100 takes much longer. After the Vault: the parasail, the portals, and the game turns to cleansing the corrupted zones.
+- **A diverse roster wins** (2026-11-03): the mechanics strongly reward taming many kinds and sending out the right element for each foe; bulldozing with one overpowered creature is clearly slower. Slower levelling helps.
+- **A good fight is one you outlevel** (2026-11-03): you take on a wild creature only when your strongest is a level or two above it; that is a solid win on average, maybe a bruising one that sends you limping back to town, and fleeing for your life is rare.
+- **Disobedience stays within one order in two** (2026-11-03, C19): `systems/respect.md`'s formula (at most 40%, at Respect 0) stands. Clear, easy ways to win a creature's respect are open from the start of the game, so you can win your first creature over as you explore together, well before the first town. Feeding your creature raises its Respect by 1 every time, and talking to it by 1 once per in-game hour (overturns `respect.md`'s once-a-day +3 feed and +1 talk).
+
+## Reputation
+
+- **Fleeing a trainer fight severely damages your reputation** (2026-11-03). You can flee; it costs you honour. It is known everywhere at once, no witnesses needed. Every NPC respects and helps you less from then on.
+- **A good, honourable reputation is strongly incentivized** (2026-11-03; `systems/trust.md` Treatment): the game pushes you to repair a damaged one quickly. With a bad reputation people don't take you seriously and won't help you, prices are higher, and trainers scorn you, treat you poorly and act more aggressively toward you in the wild. Several such mechanics exist, and NPCs in every town are happy to tell you about them (`systems/tips.md`).
+- **Quest-givers shut you out** (2026-11-03): many quests begin with an NPC asking for your help, and with a bad reputation they won't cooperate, including the dialogue options that open key questlines. You must repair your reputation before they respect you enough to ask.
+- **News is known immediately** (2026-11-03; `systems/trust.md` Reach): when you do something that counts as news, or news happens, it is known at once. No walking-speed travel: it is too opaque to show up well, and in practice indistinguishable from instant. Overturns "news takes time to travel" (2026-10-20, Standing rulings).
 
 ## Corruption
 
@@ -107,9 +120,15 @@ C1-C17 settled by Topher, 2026-11-03.
 
 - **One playable game, end to end, on v5** (2026-11-03): this session's coordinator is accountable for stitching the v5 world, content and the existing systems into a game that plays well from the shipwreck onward. There has never been a playable game, so breaking the current client is no concern; choose the cleanest, most correct, most resilient and maintainable build, not the least disruptive one.
 - **A playthrough simulation proves the game** (2026-11-03): an AI player walks every room, explores every part of the game and completes it end to end, confirming the systems link up. Alongside it, a test suite captures the brittle spots and failure modes and encodes the feature expectations, so future changes can't break things unnoticed.
+- **The playthrough bot plays like a learning player** (2026-11-03): it starts knowing nothing of wild creatures' moves and elements, learns each kind when it meets and fights it, and uses that memory to choose fights. It picks fights it outlevels by a level or two and backs off to farm when it doesn't. It almost never flees: a flee means it misjudged an unfamiliar foe (e.g. an elemental counter at a gate), and it remembers that next time. Constant fleeing means the bot is miscalibrated. When it gets stuck, the fault can be the world's pathing or the bot's own route-finding.
 - **A playthrough viewer** (2026-11-03): playthroughs will run often, so each one writes a running log Topher can tail, and a static HTML page, refreshed about once a minute while the run goes, that shows it top-down and simply: the player where she is and where she has been lately, creatures as flat top-down cards (a Dwarf Fortress or RimWorld map, no 3D), and a timeline below to scrub back through what she explored, which creatures she met, how each fight went and which moves she used. Its job is to sanity-check that the run looks like fun play.
 - **Netplay is a must-have right after the game works** (2026-11-03): left out of the first playable, but the architecture plans for it from the start. Two players (Topher and his sister) share one world and see the same creatures in the same places doing the same things; when one fights, the other can watch and lend support. Joining fights was decided 2026-10-20 (`systems/netplay.md`).
-- **Co-op helps, but never strands a solo player** (2026-11-03): travelling and fighting together should be a real incentive, somewhat easier, but not 2x or 4x easier. Outpacing your solo strength together is acceptable; what must never happen is a player logging in alone somewhere (e.g. a high mountain town reached with a partner) and being unable to leave because every way out is above their level. Mechanism still open.
+- **Fighting together** (2026-11-03; `systems/netplay.md` Who fights whom). Co-op should be a real incentive, somewhat easier, not 2x or 4x easier:
+  - **Joining a wild fight:** each time a player joins a friend's fight against wild creatures, with 50% probability another wild creature joins too. About half the time you help; the other half it gets more chaotic. Replaces the 2026-10-20 rule that the wild always topped up to one creature per player.
+  - **Joining a trainer fight:** you may join a friend's fight against a trainer, and the trainer then always sends out a second creature from their Pocket, if they have one. Faster, but not easier in the short term: two near-level foes at once, and the trainer may carry healing potions.
+  - **Guardians are no exception:** room gates and biome-door guardians can be co-opped like any wild creature, with the same 50% gamble.
+  - **No level sync or scaling, ever.** The world is designed around difficulty gradients, so players learn early where the easy and hard regions are and where to tread carefully.
+- **Stranding is the player's risk** (2026-11-03): getting ahead of your solo strength together is fine. A player who logs in alone somewhere too hard (e.g. a high mountain town reached with a partner) just has to be careful; the rules above give fair warning of what level you need. No recall item, and fleeing is never sure (Creatures and difficulty). The safety valve is the easy ground at town doors (Creatures and difficulty).
 - **No A-Frame, watched** (2026-11-03): the client is plain three.js and WebXR. On Aurora, rendering and head tracking were hard until A-Frame made them easy, so keep checking whether dropping it costs us.
 - **Budget** (2026-11-03): Ultracode (multi-agent workflows) is authorized for this, plus up to $10 of discretionary API spend on new assets (images, meshes, ElevenLabs sound effects and voice-overs).
 
@@ -125,7 +144,7 @@ C1-C17 settled by Topher, 2026-11-03.
 - Humans tame creatures and Pockets are common among them. Outside towns, travelers fight travelers and loot the loser.
 - Humans live in coastal villages, almost always within 1 km of the sea; the nonhuman peoples live inland. Leafkin (forest), avians (canyon), saurians (swamp), a yeti-like people (snow), and a reclusive, hard-to-find cavern civilization that outsiders call the Unlit: Lovecraftian, bodies of pure black, tentacle arms, only their glowing eyes visible.
 - Each people has its own stance on the Pocket, with real consequences for its trust and cooperation, its own typical kind of settlement, several names for itself used by context, and its own names for the others.
-- Trust is partly numeric, but only witnessed acts count, and news takes time to travel.
+- Trust is partly numeric, but only witnessed acts count. News is known at once (2026-11-03, Reputation).
 - The Corruption's cause is told incompatibly; each people holds one true piece. After you enter the Vault, its keystone is broken, and only the cavern people can mend it.
 - Each nonhuman people has its own language, learned through phrasebooks in three tiers (Basic, Advanced, Fluent) and through use.
 - Eggs: every family lays them; taking one provokes the parents' kind unpredictably. An egg can't hatch in a Pocket: you leave it with a caretaker, trading what you can pay against how far you trust them, and a swap may go unnoticed.
@@ -136,3 +155,4 @@ C1-C17 settled by Topher, 2026-11-03.
 
 - **Forts and castles** (2026-11-03): medium points of interest, inland, never in a human town's room.
 - More point-of-interest kinds to choose from: `maybe-ideas.md` "Room fillers".
+- **Co-op rewards that aren't raw power** (2026-11-03, for Topher to weigh): taming together (one player holds the creature while the other tames it); combo moves that exist only when two players' creatures share a fight; co-op-only encounters (rare creatures or nests that appear, or stand and fight, only with two players near); shared finds (a chest or cave either player finds is revealed to both).

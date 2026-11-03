@@ -1,4 +1,4 @@
-// The game boots in a real browser (game.html, design/pocket/systems/v5-client.md Testing layer 4): no page exception, console error or failed request, a scripted desktop walk moves Player the way the keys and the look say, on flat ground a scripted 2.8 m ledge costs hp per move.js fallHurt, a 4.5 m cliff is refused and a teleport lob lands at pathY, and renderer.info stays under the Quest budget. Writes a screenshot per case to tmp/.
+// The game boots in a real browser (index.html, design/pocket/systems/v5-client.md Testing layer 4): no page exception, console error or failed request, a scripted desktop walk moves Player the way the keys and the look say, on flat ground a scripted 2.8 m ledge costs hp per move.js fallHurt, a 4.5 m cliff is refused and a teleport lob lands at pathY, and renderer.info stays under the Quest budget. Writes a screenshot per case to tmp/.
 //
 //   node scripts/check-game-browser.mjs            flat stub ground (?pkg=flat), the package at GAME_PKG or tmp/world-fixture/ when one exists, and the baked package public/world/latest.json names (no ?pkg=) when it exists
 //
@@ -38,7 +38,7 @@ const waitFor = async (fn, ms) => {
   return false
 }
 
-// `query` is game.html's ?pkg=, null for none; `play` false boots with ?play=off; `shot` names the screenshot.
+// `query` is the page's ?pkg=, null for none; `play` false boots with ?play=off; `shot` names the screenshot.
 const cases = [{ label: 'flat stub ground', query: 'flat', play: false, shot: 'flat' }]
 const pkgDir = process.env.GAME_PKG ?? (existsSync(resolve(ROOT, 'tmp/world-fixture/manifest.json')) ? 'tmp/world-fixture' : null)
 if (pkgDir !== null) cases.push({ label: `package ${pkgDir} (walk only: the fixture has one town, too few for PocketGame)`, query: `/${pkgDir}/`, play: false, shot: 'package' })
@@ -108,11 +108,11 @@ try {
   await page.send('Network.enable')
   await page.send('Emulation.setDeviceMetricsOverride', { width: 960, height: 600, deviceScaleFactor: 1, mobile: false })
   // A cold Vite pre-bundles dependencies and reloads the page once; take that before judging a case.
-  await page.send('Page.navigate', { url: `${BASE}/game.html?pkg=flat` })
+  await page.send('Page.navigate', { url: `${BASE}/?pkg=flat` })
   await waitFor(() => page.evaluate('window.__shot === true').catch(() => false), 120000)
   for (const { label, query, play, shot: shotName } of cases) {
     page.events.length = 0
-    await page.send('Page.navigate', { url: `${BASE}/game.html?save=off${query === null ? '' : `&pkg=${encodeURIComponent(query)}`}${play ? '' : '&play=off'}` })
+    await page.send('Page.navigate', { url: `${BASE}/?save=off${query === null ? '' : `&pkg=${encodeURIComponent(query)}`}${play ? '' : '&play=off'}` })
     const ready = await waitFor(() => page.evaluate('window.__shot === true').catch(() => false), 120000)
     check(ready, `${label}: boots to a first frame`)
     if (!ready) { console.log(page.events.slice(0, 8).map((e) => JSON.stringify(e.params).slice(0, 300)).join('\n')); console.log((await page.evaluate("document.getElementById('error').textContent").catch(() => '')) || '    (no page error text)'); continue }
@@ -167,7 +167,7 @@ try {
     const at = JSON.parse(readFileSync(resolve(ROOT, `public/world/${key}/world.json`), 'utf8')).places.hermitages[0].foot
     await page.evaluate(`(() => { const d = __game.play.game.snapshot(); d.pos = { x: ${at.x}, y: ${at.y}, z: ${at.z}, yaw: 0 }; localStorage.setItem('pocket.v5.save', JSON.stringify(d)) })()`)
     page.events.length = 0
-    await page.send('Page.navigate', { url: `${BASE}/game.html` })
+    await page.send('Page.navigate', { url: `${BASE}/` })
     const ready = await waitFor(() => page.evaluate('window.__shot === true').catch(() => false), 120000)
     const p = ready ? await pose(page) : null
     const err = await page.evaluate("(() => { localStorage.removeItem('pocket.v5.save'); return document.getElementById('error').textContent })()").catch((e) => e.message)

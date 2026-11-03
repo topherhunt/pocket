@@ -1,4 +1,4 @@
-// The game's composition root (game.html): construct and wire only. Design: design/pocket/systems/v5-client.md §B, §C.
+// The game's composition root (index.html): construct and wire only. Design: design/pocket/systems/v5-client.md §B, §C.
 import THREE from '../three-instance.js'
 import { TRI_BUDGET, CALL_BUDGET } from '../budget.js'
 import { Player, LOCOMOTION } from '../player.js'

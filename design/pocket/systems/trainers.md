@@ -23,7 +23,7 @@ Within 3.2 m an offer panel opens on the fight panel (`TrainerScreen`, a `{view,
 
 ## Fighting
 
-Fight starts a normal fight with `encounterOf`: the whole party is the pack, ids `lp:tr:...` so the wild world never releases or removes them, and `trainer` is set on the encounter. A trainer's creatures cannot be tamed (the Tame button is disabled, "not theirs"). The controller stages the pack like a wild foe (`WildCreatures.pinPseudo` holds each member where `stage()` puts it, facing her) and plays attack, hit and faint clips on it (`playPseudo`); a fainted member holds its faint clip until the fight ends, then the party rejoins its trainer. Fleeing or losing sets the 180 s cooldown.
+Fight starts a normal fight with `encounterOf`: the whole party is the pack, ids `lp:tr:...` so the wild world never releases or removes them, and `trainer` is set on the encounter. A trainer's creatures cannot be tamed (the Tame button is disabled, "not theirs"). The controller stages the pack like a wild foe (`WildCreatures.pinPseudo` holds each member where `stage()` puts it, facing her) and plays attack, hit and faint clips on it (`playPseudo`); a fainted member holds its faint clip until the fight ends, then the party rejoins its trainer. Fleeing or losing sets the 180 s cooldown. Fleeing a trainer also severely damages your reputation (Topher, 2026-11-03; `00-requirements.md` Reputation); not built, and trust.md has no act for it yet.
 
 A win:
 

@@ -16,8 +16,8 @@ Exit       { condition (a verb's outcome, or the world moving first), next segme
 ```
 
 - **Truths are rolled at the hook's birth**, from SEED plus world state (who lives nearby, which creatures nest where, which seeds are uncleared, what the player has already done). Every client rolls the same truths, so netplay players share one quest.
-- **Evidence is how you learn the truth**, and it lies the way §4's testimony does: most of it is chaff, some is stale (true when it was said, news travels at walking speed), some is a lie with a motive. Evidence lives in the world as NPC facts, physical clues and creature behaviour. The menu's **Quests tab** lists each open hook in one line (`{town}: {name} is missing`) so you remember it exists, and never says what to do next.
-- **Exits fan out.** Each truth leads somewhere else: a person missing in the forest can turn into a Mirefolk paddock, a cave, a wreck or a seed. A segment can also end because **the world got there first**: someone else found them, the news arrived, the egg hatched, the corruption spread.
+- **Evidence is how you learn the truth**, and it lies the way §4's testimony does: most of it is chaff, some is stale (true when it was said), some is a lie with a motive. Evidence lives in the world as NPC facts, physical clues and creature behaviour. The menu's **Quests tab** lists each open hook in one line (`{town}: {name} is missing`) so you remember it exists, and never says what to do next.
+- **Exits fan out.** Each truth leads somewhere else: a person missing in the forest can turn into a Mirefolk paddock, a cave, a wreck or a seed. A segment can also end because **the world got there first**: someone else found them, the egg hatched, the corruption spread.
 - **Every outcome is an event in the trust log** (bible §5): who saw what you did decides what the quest cost or earned you, and with whom. A quest done unseen is a quest only you know you did.
 
 ## Hooks: how a quest reaches you
@@ -30,13 +30,13 @@ A hook is a situation the world is in, not an offer. Nobody says "help me and I'
 | **Someone wants a thing** | A stated need (shadow-game §8 The Need) | It's for what they say; it's for something they won't say; it's to hurt someone; they already have it and want a second |
 | **A thing with no story** | An object that raises a question: a sealed Pocket from a wreck, an egg, a key with no door (shadow-game §8), a Builder relic, a letter in a language you can't read | Its owner is alive and looking; its owner is dead and others want it; it's bait; it's sacred to a people who'll see you with it |
 | **Something is wrong with a creature** | Parents keening at a nest, a herd where it shouldn't be, a creature acting rabid, a beast on a road | Its egg was taken; it's fleeing a seed's spread; it's being driven by a tamer; it's sick; it's guarding something new |
-| **You're suspected** | Cold welcome, prices up, a village that's heard something | Someone saw you do it; someone saw someone like you; a lie walked here ahead of you; it's true and you've forgotten what you did there |
+| **You're suspected** | Cold welcome, prices up, a village that's heard something | Someone saw you do it; someone saw someone like you; someone lied about you; it's true and you've forgotten what you did there |
 | **Two sides are at odds** | Two people who won't share a room, a people blocking a road | A real grievance; a misunderstanding a fact would fix; one side is being played by a third (shadow-game §8 The Rift, The Conspiracy) |
-| **News is coming** | Someone tells you a thing that happened far away | It's true and heading somewhere it'll do harm; it's false and will do the same; it's about you |
+| **News is coming** | Someone tells you a thing that happened far away | It's true and will do harm; it's false and will do the same; it's about you |
 
 ## Verbs: what you do
 
-Each verb is tagged with the systems it touches: **trust** (event log, witnesses, arrival rule), **lang** (languages, phrasebooks), **npc** (peoples, NPC types and facts), **combat**, **taming** (Respect, slots, sealing), **eggs**, **place** (terrain, architecture, wrecks, ruins), **items** (valuables, §42), **corrupt** (corruption seeds and Guardians), **time** (day, night, weather, incubation, news speed).
+Each verb is tagged with the systems it touches: **trust** (event log, witnesses, reach), **lang** (languages, phrasebooks), **npc** (peoples, NPC types and facts), **combat**, **taming** (Respect, slots, sealing), **eggs**, **place** (terrain, architecture, wrecks, ruins), **items** (valuables, §42), **corrupt** (corruption seeds and Guardians), **time** (day, night, weather, incubation).
 
 | Verb | What it is | Ways it resolves (at most one is a fight) | Systems |
 |---|---|---|---|
@@ -45,13 +45,12 @@ Each verb is tagged with the systems it touches: **trust** (event log, witnesses
 | **Rescue** | Someone or something is in danger now. Counts with every people, and works before you share a language (bible §5) | Fight off the threat; distract or lure it; get them out unseen; they don't want rescuing | combat, trust, place |
 | **Escort** | Bring someone (or a creature, or an egg) through danger. **They witness everything you do on the way**, and they talk | Arrive; they leave you over something you did; they're not who they said; they get you somewhere you didn't mean to go | trust, combat, npc |
 | **Take or return an egg** | An egg moves between nest, you, caretaker and claimant. Parents react by family roll (bible §6) | Return it unseen; return it seen; keep it; leave it with a caretaker who swaps it, keeps it or raises it well | eggs, trust, taming, time |
-| **Carry word** | Get a fact somewhere: a letter, a warning, a confession, a lie. Racing news that's already walking | Arrive first; arrive second and find it believed; withhold it; change it on the way | trust, lang, time |
-| **Stop word** | Keep a witness, a letter or a rumour from reaching home before it does harm (trust-languages open question) | Persuade; bribe; outrun them with the truth; let it arrive and face it | trust, npc, time |
+| **Carry word** | Get a fact somewhere: a letter, a warning, a confession, a lie | Deliver it; withhold it; change it on the way | trust, lang |
 | **Broker** | Stand between two people or two peoples and carry what each won't say to the other (shadow-game §8 The Rift). Needs both languages | Mend it; make it worse; let one side use you; find a third party behind it | trust, lang, npc |
 | **Win a sponsor** | Find who the leader actually trusts and get them to vouch for you, past the **decoy**: loud, generous, well liked, and outside the leader's confidence (bible §5; shadow-game §8 Act B) | The real sponsor vouches; the decoy vouches and it buys nothing with the leader but plenty elsewhere; you come in the bad way, by being caught | trust, npc |
 | **Face a beast** | A creature menacing something. Never only a health bar (shadow-game §8 The Beast) | Fight; **tame it, if you've a free slot**; feed it; lure it onto someone else's problem; use it; route around | combat, taming, place |
 | **Show yourself** | Be seen doing the thing a people judges: creatures out in a Windsworn aerie, Venom away from a glade, no Fire in a Bonewarden hall, no light among the Rememberers | Read as respect; read as insult; unseen and so worth nothing | trust, taming, npc |
-| **Keep a secret** | You're told something on a promise. Later you find the thing, or get the chance to use it | Keep it; break it unseen; break it seen, and become a pariah when word gets home (TASKS: the dragon-egg betrayal) | trust, npc, items |
+| **Keep a secret** | You're told something on a promise. Later you find the thing, or get the chance to use it | Keep it; break it unseen; break it seen, and become a pariah at once (TASKS: the dragon-egg betrayal) | trust, npc, items |
 | **Hand off** | Leave something with someone and trust them: an egg, a creature, a person, a relic. Payment against judged trust (bible §6 caretakers) | Kept well; kept and loved too much to return; swapped, unannounced | eggs, trust, npc, time |
 | **Delve** | Go somewhere under a rule you have to learn there: the dark without fire, a shaft that needs rope, a seep zone that turns creatures | Through; turned back; through by breaking the rule, and someone saw | place, corrupt, combat, items |
 | **Clear a seed** | Fight to a seed, beat its Guardian, carry the seed to the Vault (bible §7) | Cleared; the Guardian was someone's lost creature; the seed is carried and something wants it | corrupt, combat, place |
@@ -67,7 +66,7 @@ Any segment can carry one or more of these. They're rolled with the truth, so a 
 | **The asker is wrong** | About what happened, who did it, or what they want. Not lying, just wrong |
 | **The asker is lying** | With a motive the evidence can uncover |
 | **The object is alive** | The thing you're returning has opinions: a child who won't come, an egg whose parents follow, a creature that won't stay sealed calm |
-| **A clock is running** | Incubation, news on the road, a seed's spread, nightfall, a storm |
+| **A clock is running** | Incubation, a seed's spread, nightfall, a storm |
 | **It crosses a people** | The answer lives in another people's territory, so it needs their language, their trust, or getting in unseen |
 | **It was you** | Something you did earlier, maybe in another quest, is the cause |
 | **The reward isn't what was promised** | Better, worse, or something you'll only understand later |

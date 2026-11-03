@@ -27,12 +27,8 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
 ### Tasks
 
 - Reinvent this as an open-world Pokemoid game:
-  - This will no longer be called Aurora. It will be called Pocket.
-  - you shipwreck on the shore of a massive island teeming with strange creatures. On the shore, you find
   - It's a mix of D&D fantasy adventure world, with different races and complex lore and chilling underground areas, combined with Pokemon RPG mechanics, where there's a very structured combat & progression system but without the realtime stress and blood/gore of a Skyrim clone.
     - Fantasy elements: medieval aesthetic, magical spells, potions/elixirs, mythical beasts, various humanoid races.
-  - Have Claude generate a bunch of creatures fitting the various biomes. The creatures serve simultaneously as: decoration, potential, enemies/combat system,
-  - Biomes are progression gates, and further from town/roads is typically more dangerous. Caves are more dangerous.
   - Instead of pokéballs, you have your Pocket, a magical talisman that allows you to seal creatures in another dimension -- but only if they have sufficient Respect and sufficient Trust in you.
     - The Pocket is a glowing pouch covered in beautiful arcane symbols.
     - There are different combat styles: ruthless or noble. You can "fight ruthless", which deals standard damage (helping you survive the harsh wilds) but enemy creatures (and human trainers) lose Respect for you; or you can "fight noble", in which case you'll do ~half damage but creatures grow more Respect for you. This is a playstyle you pick at the start of each battle, and you can switch mid-combat too.
@@ -83,7 +79,7 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
       - There's a questline (inspired by ../shadow-game) where you need to travel to each region, talk with village elders and help the towns and win their trust, and gradually be granted information and tools to learn more about how the corruption works and how to fight it back.
       - Each biome has 3-6 corruption zones. To clear a zone, you need to first enter it with sufficiently strong creatures to face its unpredictable corrupted ones, explore/fight your way to the center, fight the Guardian who is tasked with guarding that corruption-seed, then take the seed and place it in the Vault at the top center of the island.
     - Final goal: Tame all 150 creature types. The more you tame, the more regions of the Vault you open up, with access to detailed lore about the island and creatures. Taming all creature types from a specific biome unlocks the vault region for that biome; taming all 150 unlocks the central archive.
-- Revisit v5 terrain generation
+- [ ] Revisit v5 terrain generation
   - The latest v5 rooms look great in a micro sense, but they don't give us enough elevation change at the macro level. Let's (1) generate the macro terrain of the island, with octaves of jitter at the 512m, 256m, 128m, 64m, 32m, 16m, 8m, 4m, 2m, and 1m level like what we had in the v3 island generator; then define biomes, define room boundaries, and generate each room's mesh, honoring that macro terrain elevation & slope while preserving the "mostly flat walkable surfaces with ledges and other barriers in between" & room pathing graph. Elevation gains should mostly be achieved by cliffs with gently sloping paths working their way around and up them (so the whole room is still usually 1 surface)
   - Ensure constraints are enforced:
     - whole room's walkable surface is 1 contiguous surface (can be blocked by shrubbery barriers where needed to honor the pathability graph). A bridge does not count as "contiguous surface" even though it's walkable. Canyons are excepted from this, each canyon room can have 2-4 separated walkable/reachable surfaces, connected by bridges / ladders / ropes / drops.
@@ -96,8 +92,7 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
 - [ ] Combat: Maybe put a visible glowing pulsating ring on the ground (ie just make a ring of terrain triangles glow) so you can see the boundary of the combat zone? And if you cross outside of that, that's taken as the "flee signal" and will trigger your creatures to follow you (and the opponent to pursue you).
   - You can flee from Trainer combat, and the trainer won't chase after you, but doing so devastates your Rep. NPCs in town won't take you seriously thereafter until you restore your Rep, which requires doing sidequests.
 - [ ] Review the creature roster per region, sorted from hatchling to apex. Ensure the level of visual badassery (and size) roughly scales with tier. Some may need to be swapped.
-- Things to address:
-  - Problem: I can't figure out how to add traveling together as a mechanic and fighting together against enemies as a mechanic without breaking the game difficulty ladder. If you travel and fight together, that makes everything 2x as easy, so you can't
+- [ ] Things to address:
   - "Every town has one to three quest givers" - every town should have at least 2 procedural quests starting from it. We want this to feel like a big lush world.
   - Fix terrain.
     - Beaches should be gradually angled up to 2m, so you don't get puddles of ocean. It shouldn't hover within 1m of sea level.

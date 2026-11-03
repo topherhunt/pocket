@@ -102,7 +102,7 @@ Once the survivor is settled, a Duskmane (level 7) shows at the treeline behind 
 
 ### 7. The first village
 
-A fishing village on the windward forest coast, used to finding wreck survivors: they're kind in a practised way. **It already knows about the wreck**: a fisher saw the hull at first light, so the news got here ahead of you. If the survivor arrived first, it also knows what they said about you, which is the first time the player sees news travel (bible §5).
+A fishing village on the windward forest coast, used to finding wreck survivors: they're kind in a practised way. **It already knows about the wreck**: a fisher saw the hull at first light. It also knows what the survivor said about you, the first time the player sees that news is known at once (bible §5).
 
 Here you meet the four trades:
 
@@ -117,7 +117,7 @@ The survivor stays at the hut, healing his leg. His larger role is left to the s
 - **Architecture:** the first village, forest-coast human style, with the four trades as buildings or stalls you can walk into.
 - **Props:** inn, alchemist and enchanter interiors and dressing (props deliverable 2 puts the forest coast first for this reason).
 - **Peoples:** the four trade NPCs, plus enough villagers to feel like a place.
-- **Trust-languages:** the wreck event and the survivor's account arriving before you do: the arrival rule working on its first, smallest case.
+- **Trust-languages:** the wreck event and the survivor's account known in town before you arrive: the reach rule working on its first, smallest case.
 - **Combat-taming:** buying a slot.
 
 ## First hooks after the opening

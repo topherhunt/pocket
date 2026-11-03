@@ -129,6 +129,8 @@ export function createRoomWorld({ graph, content, seed, shape }) {
   // Where she last stood in a room's own bounds: a door point sits on two rooms' discs, so a walk that stopped there must remember which side it was on.
   let here = null
   const startRoom = (p) => (here && dist(here, p) < 1 ? here.room : roomAt(p).id)
+  // The room each Guardian's door was last walked up to from: a lost fight leaves her on that side, which is not always the Guardian's own room.
+  const approach = new Map()
   const ready = (g) => beatenSet.has(g.id) || all || g.level - ROOMS.ready + (fails.get(g.id) ?? 0) <= lvl
   const lockOpen = (e, known) => e.lock === null || all || known.has(locks[e.lock].key)
   // Directed steps out of `id` the player may take: oneWay only a to b, wholly corrupted rooms only in the finale, a Guardian's door only `usable`, a lock only once its key room is known.
@@ -168,17 +170,18 @@ export function createRoomWorld({ graph, content, seed, shape }) {
     return { goals: goals.filter((x) => (x.via ? x.via.g.level : 0) <= weakest + ROOMS.order), ladder: [...known].filter((id) => !wholly(id)).map((id) => grounds[id]).sort((a, b) => a.danger - b.danger) }
   }
 
-  // The cheapest run of directed steps `{ from, e, g, to }` from room `a` to room `b` over doors she may use.
-  const route = (a, b) => {
+  // The cheapest run of directed steps `{ from, e, g, to }` from room `a` to room `b` over doors she may use. When none does (a one-way drop left her where only Guardians she is not ready for lead out), over any Guardian's door.
+  const route = (a, b) => routeBy(a, b, ready) ?? routeBy(a, b, () => true) ?? (() => { throw new Error(`room-world: no route from room ${a} to room ${b} at level ${lvl}`) })()
+  const routeBy = (a, b, usable) => {
     const known = explore(all ? () => true : ready)
     const best = new Map([[a, { cost: 0, via: null }]]), done = new Set()
     for (;;) {
       let cur = null
       for (const [id, v] of best) if (!done.has(id) && (cur === null || v.cost < best.get(cur).cost)) cur = id
-      if (cur === null) throw new Error(`room-world: no route from room ${a} to room ${b} at level ${lvl}`)
+      if (cur === null) return null
       if (cur === b) break
       done.add(cur)
-      for (const { e, to: nx, g } of steps(cur, ready, known)) {
+      for (const { e, to: nx, g } of steps(cur, usable, known)) {
         const d = door(e), cost = best.get(cur).cost + dist(R[cur], d) + dist(d, R[nx]) + (g && !beatenSet.has(g.id) ? ROOMS.doorCost : 0)
         if (!best.has(nx) || cost < best.get(nx).cost) best.set(nx, { cost, via: { from: cur, e, g, to: nx } })
       }
@@ -196,6 +199,7 @@ export function createRoomWorld({ graph, content, seed, shape }) {
       const { from: src, e, g } = to.via, dest = e.a === src ? e.b : e.a
       path = [...route(a, src), { from: src, e, g, to: dest }, ...route(dest, b)]
     } else path = route(a, b)
+    for (const { from: src, g } of path) if (g) approach.set(g.id, src)
     return [...path.map(({ e, g, to: room }) => ({ ...door(e), door: g, room })), { x: to.x, z: to.z, room: b }]
   }
 
@@ -216,7 +220,8 @@ export function createRoomWorld({ graph, content, seed, shape }) {
     failed(id) {
       fails.set(id, (fails.get(id) ?? 0) + 1)
       const g = guardians.find((x) => x.id === id)
-      here = { room: g.room, ...shape.doors[g.edge] }
+      if (!approach.has(id)) throw new Error(`room-world: Guardian ${id} failed without a walk up to its door`)
+      here = { room: approach.get(id), ...shape.doors[g.edge] }
     },
     arrive(id, p) { here = { room: id, x: p.x, z: p.z }; if (swimRoom.length && swimRoom[0].id === id && !swum && swimOpen()) { swum = true; return ['swim'] } return [] },
     finale() { all = true },

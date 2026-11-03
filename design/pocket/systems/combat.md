@@ -161,8 +161,8 @@ If you send out no creature, or every one is spent, the wild creatures attack **
 
 Fleeing spends your round: your creatures take the round's blows, then go back in the Pocket, and you run, physically, in the world. What follows depends on each wild creature:
 
-- **Timid or wounded** (below half HP): it doesn't follow.
-- **Aggressive:** it chases if it's faster than you on that ground, and hits you on the tier table each time it reaches you.
+- **Whether it chases** is the fight's seeded roll, never sure either way (Topher, 2026-11-03): 50% on average, set by temperament between 25% and 75% (first tuning: cautious 25%, cunning 50%, fierce 75%). Being wounded doesn't spare you.
+- **A chaser** gains on you only where it's faster than you on that ground, and hits you on the tier table each time it reaches you.
 - You've escaped one when you're outside its **leash** (40 m, more for hunters such as Greymane packs) or out of its sight for 5 s. Water, cliffs and doors all count: a swimmer can't follow you up a bank, a ground creature can't follow you across a river.
 
 You can send creatures back out during the chase, which starts a new fight.

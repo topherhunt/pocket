@@ -216,7 +216,7 @@ function terraOnce(graph, macro, id, variant, banned) {
   }
   const pix = (x, z) => clamp(Math.round(z), 0, n - 1) * n + clamp(Math.round(x), 0, n - 1)
 
-  // Doors: per graph edge between two rooms on the patch, the pixel of their shared line nearest the edge's place, kept 20 m off any third room where it can (a door on a narrow tongue between two others leaves no way in past their borders), judged in island coordinates so both rooms pick the same one.
+  // Doors: per graph edge between two rooms on the patch, the pixel of their shared line nearest the edge's place, kept 20 m off any third room where it can (a door on a narrow tongue between two others leaves no way in past their borders), judged in island coordinates so both rooms pick the same one. A pair whose whole line stands within TERRA.door + 2 m of a third room gets no door, so both rooms lose that exit alike: the third border's wall would pinch its way in.
   const doors = [], lost = []
   for (const e of graph.edges) {
     if (!dist.has(e.a) || !dist.has(e.b)) continue
@@ -229,19 +229,32 @@ function terraOnce(graph, macro, id, variant, banned) {
       let third = Infinity
       for (const q of ids) if (q !== e.a && q !== e.b) third = Math.min(third, dist.get(q)[k])
       const gx = ox + i, gz = oz + j, c = Math.hypot(gx - e.at[0] * s, gz - e.at[1] * s) + 6 * Math.max(0, 20 - third)
-      if (!best || c < best.c || (c === best.c && (gz < best.gz || (gz === best.gz && gx < best.gx)))) best = { c, gx, gz, at: [i, j] }
+      if (!best || c < best.c || (c === best.c && (gz < best.gz || (gz === best.gz && gx < best.gx)))) best = { c, gx, gz, at: [i, j], third }
     }
-    if (best) doors.push({ e: e.id, a: Math.min(e.a, e.b), b: Math.max(e.a, e.b), at: best.at })
+    if (!best || best.third < TERRA.door + 2) continue
+    // Its axis: from the two rooms' ground within 10 m of the door, b's side toward a's.
+    let ux = 0, uz = 0
+    for (let dz = -10; dz <= 10; dz++) for (let dx = -10; dx <= 10; dx++) {
+      const i = best.at[0] + dx, j = best.at[1] + dz, l = i >= 0 && j >= 0 && i < n && j < n && dx * dx + dz * dz <= 100 ? label[j * n + i] : -1
+      if (l === Math.min(e.a, e.b)) { ux += dx; uz += dz } else if (l === Math.max(e.a, e.b)) { ux -= dx; uz -= dz }
+    }
+    const ul = Math.hypot(ux, uz)
+    if (!ul) throw new Error(`room ${id}: door ${e.id} has no side to either room`)
+    doors.push({ e: e.id, a: Math.min(e.a, e.b), b: Math.max(e.a, e.b), at: best.at, u: [ux / ul, uz / ul] })
   }
   const dDoor = (a, b, i, j) => {
     let d = Infinity
     for (const q of doors) if (q.a === Math.min(a, b) && q.b === Math.max(a, b)) d = Math.min(d, Math.hypot(i - q.at[0], j - q.at[1]))
     return d
   }
-  // A door's opening through a ridge, ravine or river is a slot TERRA.door wide each way along the border and running straight across it, judged by a pixel's offset along the border from the door (its distance q across set aside): a disc round the door point would leave the wall's 2 m clearance pinching the way in from either room.
-  const along = (a, b, i, j, q) => {
+  // A door's opening through a ridge, ravine or river is a slot TERRA.door wide each way of its axis, running straight across the border for 20 m each way: a disc round the door point would leave the wall's 2 m clearance pinching the way in, worst where the door sits in a notch of the border.
+  const along = (a, b, i, j) => {
     let d = Infinity
-    for (const p of doors) if (p.a === Math.min(a, b) && p.b === Math.max(a, b)) d = Math.min(d, Math.sqrt(Math.max(0, (i - p.at[0]) ** 2 + (j - p.at[1]) ** 2 - q * q)))
+    for (const p of doors) {
+      if (p.a !== Math.min(a, b) || p.b !== Math.max(a, b)) continue
+      const x = i - p.at[0], z = j - p.at[1]
+      if (Math.abs(x * p.u[0] + z * p.u[1]) <= 20) d = Math.min(d, Math.abs(x * p.u[1] - z * p.u[0]))
+    }
     return d
   }
 
@@ -351,7 +364,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     for (const M of ids) {
       if (M < 0 || M === L || dist.get(M)[k] >= 14) continue
       // The border between L and M: a signed distance across their shared line, wobbled, and its kind, both from island coordinates alone.
-      const sb = (L < M ? 1 : -1) * (dist.get(M)[k] - 0.5) - 1.5 * wobble.simplex2(gx / 20, gz / 20), as = Math.abs(sb), dd = dDoor(L, M, i, j), da = along(L, M, i, j, dist.get(M)[k])
+      const sb = (L < M ? 1 : -1) * (dist.get(M)[k] - 0.5) - 1.5 * wobble.simplex2(gx / 20, gz / 20), as = Math.abs(sb), dd = dDoor(L, M, i, j), da = along(L, M, i, j)
       const wa = wobble.simplex2(gx / 30 + 5.3, gz / 30 - 2.1), wb = 0.5 + 0.5 * wobble.simplex2(gx / 9 - 7.7, gz / 9 + 3.9)
       const cxk = Math.floor((gx + 20 * cells.simplex2(gx / 60, gz / 60)) / 45), czk = Math.floor((gz + 20 * cells.simplex2(gx / 60 + 40, gz / 60 - 40)) / 45)
       const wsum = {}, csum = {}
@@ -488,20 +501,21 @@ function terraOnce(graph, macro, id, variant, banned) {
     const goals = new Map(ng.filter((v) => root(v) !== root(ng[0])).map((v) => [pix(...P[v]), P[v]]))
     if (!shortest(mine.map((v) => P[v]), (k) => goals.has(k), TERRA.neck, (route, floor) => chain(route, floor, nodeAt(route[0]), nodeAt(route.at(-1))), nodes.filter((o) => o.kind === 'exit' || o.shore))) break
   }
-  // An exit no glade can run a spur to gets glades laid from the nearest ground that a straight spur reaches, else waypoints along the shortest ground from the exit itself to the nearest glade.
+  // An exit no glade can run a spur to gets glades laid from the nearest ground that a straight spur reaches clear of the other glades (as segOK holds it), else waypoints along the shortest ground from the exit itself to the nearest glade.
   for (const x of variant ? nodes.filter((d) => d.kind === 'exit') : []) {
     const xi = nodes.indexOf(x), avoid = nodes.filter((o) => (o.kind === 'exit' && o !== x) || o.shore)
     if (inner.some((v) => segOK(xi, v))) continue
     const reach = (k) => {
       const c = [k % n, (k / n) | 0], L = Math.hypot(c[0] - x.at[0], c[1] - x.at[1])
-      if (L > 2.9 * d0 || !nodes.every((o) => o.kind === 'exit' || Math.hypot(o.at[0] - c[0], o.at[1] - c[1]) >= 16)) return false
+      if (L > 2.9 * d0 || !nodes.every((o) => o.kind === 'exit' || (Math.hypot(o.at[0] - c[0], o.at[1] - c[1]) >= 16 && segD(o.at[0], o.at[1], x.at, c) >= o.r + TERRA.wide + 5))) return false
       for (let t = 0; t <= L; t += 2) { const q = pix(x.at[0] + ((c[0] - x.at[0]) * t) / L, x.at[1] + ((c[1] - x.at[1]) * t) / L); if (label[q] !== id || near[q] < 1) return false }
       return true
     }
     const spur = (route, floor) => {
+      const g = nodes.length
       nodes.push({ at: route.at(-1), kind: 'glade', r: 3, ...(floor < near16 ? { neck: floor } : {}) }); sync()
-      if (chain(route, floor, nodeAt(route[0]), nodes.length - 1)) return true
-      nodes.pop(); sync()
+      if (chain(route, floor, nodeAt(route[0]), g) && segOK(xi, g)) return true
+      nodes.length = g; sync()
       return false
     }
     const ends = new Set(inner.filter((v) => !nodes[v].shore).map((v) => pix(...P[v])))

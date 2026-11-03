@@ -43,7 +43,7 @@ Roles from `../quests/spine.md` (leader, sponsor, decoy) and bible §6 (eggs, sl
 
 | Type | Job in the systems | Look, loop |
 |---|---|---|
-| Villager | Witnesses acts and carries news at walking speed (bible §5 Trust); a lonely one keeps an egg for free and may not give it back | regional dress; `human/work-*` by chore |
+| Villager | Witnesses acts (bible §5 Trust); a lonely one keeps an egg for free and may not give it back | regional dress; `human/work-*` by chore |
 | Tamer | Fights you on the road by the wild scorer, and the loser is looted (combat.md, Open questions) | creature charm at the belt; `human/stand-guard` |
 | Enchanter | Makes Pockets, adds slots, retunes your six, reads relics (bible §6). The first village's is the human **sponsor** | dark apron, lens on a cord; `human/bench` |
 | Guildmaster of enchanters | The human **leader**, in the largest port | the richest dress in the region; `human/stand` |

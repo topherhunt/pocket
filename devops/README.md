@@ -23,7 +23,7 @@ systemd service per tenant.
 5. Build locally and publish:
 
    ```sh
-   ./devops/deploy.sh
+   npm run deploy
    ```
 
 `host-setup.sh` is host-wide and should not be run casually: it installs shared packages, leaves

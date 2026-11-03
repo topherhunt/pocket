@@ -7,7 +7,7 @@ Status: shape decided with Topher, 2026-10-20. Amounts are starting points for t
 ## Where it starts
 
 - **A wild creature** starts each encounter at **20**. Its Respect lasts for that encounter only: a creature that flees forgets you.
-- **The starter**, a dead shipmate's creature, starts at **10** (bible §7, quests/opening.md). In the game a new save rolls it from the 24 gentle surface forms of the first tier (`STARTERS`, `src/v2/fight/party.js`) at level 5; `window.v2party.chose()` reports its Respect to the quest line as `creature-chose`, for the hermit scene to call.
+- **The starter**, a dead shipmate's creature, starts at **10** (bible §7, quests/opening.md). In the game a new save rolls it from the 24 gentle surface forms of the first tier (`STARTERS`, `src/v2/fight/party.js`) at level 2 (`STARTER_LEVEL`); `window.v2party.chose()` reports its Respect to the quest line as `creature-chose`, for the hermit scene to call.
 - **A creature you released** (pocket.md) remembers you and starts at **10** when you meet it again.
 - **A hatchling** comes to you at **50** ([eggs.md](eggs.md)).
 
@@ -50,8 +50,8 @@ A failed roll: it hits you once on the tier table (combat.md, You as the target)
 | A fight won with it on the field, noble | +3 (fierce temperaments: +1) |
 | A fight won with it on the field, ruthless | +1 (fierce temperaments: +3) |
 | Healing it when it's hurt, by item | +2 |
-| Feeding it a food it likes | +3, once an in-game day |
-| Talking to it (TASKS) | +1, once an in-game day |
+| Feeding it a food it likes | +1, every time (`00-requirements.md`, 2026-11-03) |
+| Talking to it (TASKS) | +1, once an in-game hour (`00-requirements.md`, 2026-11-03) |
 | Walking it out beside you | +1 per in-game hour, up to +4 a day |
 | Using its world move | +1, once an in-game day |
 | **A fight with one long unpicked** (below) | +2 to every tamed creature |
