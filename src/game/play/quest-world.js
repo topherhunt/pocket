@@ -27,6 +27,8 @@ export function questWorld(world, ground) {
     world: new TalkWorld(seed, laid),
     hostOpts: {
       biomeOf, settlements, caves: places.mouths.map((m) => ({ x: m.x, z: m.z })), sites: [], hermit: null, recluses: [],
+      // She reaches a town on entering its fitted disc, not v2's laid radius plus margin (95 m for the first town, which takes in the wreck's survivor).
+      townReach: new Map(places.towns.map((t) => [t.id, Math.hypot(t.disc.x - t.x, t.disc.z - t.z) + t.disc.r])),
       hut: places.hut, opening: places.spawn, vault: places.vault === null ? null : { x: places.vault.x, z: places.vault.z },
     },
   }

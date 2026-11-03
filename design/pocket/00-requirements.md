@@ -13,9 +13,7 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 | # | Request | Conflicts with | Question |
 |---|---|---|---|
-| C16 | Portals are "the same black angular alloy architecture" as the Vault (2026-11-03) | `art/index.html` concept captions: the Vault is "an immense ancient stone door" and "a vast circular stone chamber of precise grey stone" | Is the Vault black alloy (and the stone captions retired), or stone outside with alloy within, or are portals alloy and the Vault stone? |
-
-C1-C15 settled by Topher, 2026-11-03.
+C1-C17 settled by Topher, 2026-11-03.
 
 ## World and rooms
 
@@ -23,7 +21,7 @@ C1-C15 settled by Topher, 2026-11-03.
 - **The terrain musts** (2026-10-27; §9 Musts): the world is a graph of pathways, not a plain; rooms are 80%+ walkable; every edge reads as a step, a droppable ledge or a death drop; the parasail comes only from the Vault.
 - **One continuous world** (2026-10-27; §9 Shape): no room rendered alone, fades only into caves and buildings, netplay keyed by position. The box is 2048 m, summit 400-500 m (built: 2.7 km island, summit about 57 m measured, as a trial).
 - **Room structure:** the locked criteria R1-R18 (2026-10-30, revised 10-31; `09-terrain-v5.md` "One sheet").
-- **About 42 surface rooms, 7 per biome** (2026-11-03), caverns and the underworld planned separately later. The count is a tuning knob (Topher may try 20 or 90): every per-room quota and placement rule scales with it.
+- **About 42 surface rooms, 7 per biome** (2026-11-03), caverns and the underworld planned separately later; 40-ish is the target, not 20-ish. The count is a tuning knob (Topher may try 20 or 90): every per-room quota and placement rule scales with it.
 - **Built to survive re-rolls** (2026-11-03): rerolling the world map, changing the room count, or doubling the elevation must not break creature placement, the difficulty gradient, the progression ladder or reachability. Nothing keys on a room id, a fixed size or a fixed height.
 - **The island reads as a mountain range from afar** (2026-11-03, a goal under work): at macro scale like v3, a jumble of towering peaks, so you can look up and see snow towering in the distance; rooms should honour their region's elevation. The room-scale feel stays first.
 - **Points of interest come in three sizes** (2026-11-03; `systems/room-content.md`), 2-3 medium-plus-major per room in all:
@@ -35,9 +33,10 @@ C1-C15 settled by Topher, 2026-11-03.
 - **Points of interest in one room are separated by at least one blank node** of the room's path graph (2026-11-03), with occasional exceptions. Replaces §8's "each landmark at least two hops from the next" (rooms apart).
 - **Two hermits per biome** (2026-11-03): every surface biome, snow included, has two hermit huts in two different rooms, neither room coastal. Exception: the swamp, and the desert when it runs short of inland rooms, may place hermits in coastal rooms (Topher, C14).
 - **Placement rules** (2026-11-03): hermit huts always inland, never coastal (the opening's abandoned hut by the wreck is the one exception, for now), never in a town's room; labyrinths never in a town's room; homestead farms (a house with a field or two) often in a human town's room, sometimes alone in the wilds; forts and castles inland, never in a human town's room.
+- **Every people has 2-3 settlements** (2026-11-03, C17; overturns "one settlement per people" in `08-rooms.md`), in different, non-neighbouring rooms of its biome. The count varies by seed; only 2 when space is tight.
 - **The Vault is a major point of interest, never in a room with a settlement, and reaching it is a trek** (2026-11-03): it sits far from the start in rooms, at the end of a long climb.
-- **Portals** (2026-11-03): medium points of interest, 3 per biome, never two in one room, usually in a room with a human town or a people's settlement. Built of the same black angular alloy as the Vault (but see C16). Until the Vault, each is an inert diamond-shaped doorway humming gently. The Vault gives a device or ability that unlocks them; after that, any portal you approach opens into the **portal realm**, a separate small room, a microcosm of the whole island, whose paths lead from one doorway to another. No earlier portal notes exist in `design/` or `_notes/`.
-- **Towns are tucked into the room's graph** (2026-11-03): houses against cliffs beside paths, several together, using the room's glades and paths as they are. No 90 m clearing. **A town sits in the middle of its room.**
+- **Portals** (2026-11-03): medium points of interest, 3 per biome, never two in one room, usually in a room with a human town or a people's settlement. Built like the Vault and all Old Ones architecture: angular dark-gray stone, with glowing runes on parts of it or glowing cracks; not metal (C16). Until the Vault, each is an inert diamond-shaped doorway humming gently. The Vault gives a device or ability that unlocks them; after that, any portal you approach opens into the **portal realm**, a separate small room, a microcosm of the whole island, whose paths lead from one doorway to another. No earlier portal notes exist in `design/` or `_notes/`.
+- **Towns are tucked into the room's graph** (2026-11-03): houses against cliffs beside paths, several together, using the room's glades and paths as they are. No 90 m clearing. A town need not sit in the middle of its room; some are tucked near its border, nestled into a corner (retracts the earlier middle rule).
 - **Walked ground and paths never dip below sea level**, ravines and slots included (2026-11-03, rooms 86 and 5).
 - **Deserts are by and large very flat** (2026-11-03, room 86): some hilliness, never a regular pattern of every glade a mound with dipping paths between.
 - **At least 5 cave mouths per biome**, fewer allowed in the swamp (2026-10-21; `workstreams/world-map.md`).

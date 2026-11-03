@@ -1,4 +1,4 @@
-// The Vault door and the portals as placeholder geometry (design/pocket/systems/v5-client.md §C Vault and Portals). Black angular alloy is open conflict C16 in 00-requirements.md, so every alloy surface takes its material from `alloy()`.
+// The Vault door and the portals as placeholder geometry (design/pocket/systems/v5-client.md §C Vault and Portals). Old Ones architecture is angular dark-gray stone with glowing runes or cracks, not metal (00-requirements.md Portals, C16); every such surface takes its material from `alloy()`, which the art pass replaces.
 
 /** The hook for a portal's looped hum; the sound itself is not built. */
 export const silentHum = { start() {}, stop() {} }
@@ -7,8 +7,8 @@ const DIAMOND_R = 2.4 // half-diagonal of a portal, metres
 const BAR = 0.45 // width of the diamond's frame
 const DEPTH = 0.5
 
-// Black angular alloy stand-in; replace by passing `alloy` to mountLandmarks.
-export const placeholderAlloy = (THREE) => new THREE.MeshStandardMaterial({ color: 0x0b0b0e, metalness: 0.9, roughness: 0.35, flatShading: true })
+// Dark-gray stone with a faint rune glow, until the runes are drawn.
+export const placeholderAlloy = (THREE) => new THREE.MeshStandardMaterial({ color: 0x3a3b3f, emissive: 0x0e2a3a, metalness: 0, roughness: 0.85, flatShading: true })
 
 function diamondRing(THREE) {
   const diamond = (r) => [[0, r], [r, 0], [0, -r], [-r, 0]]

@@ -202,7 +202,7 @@ async function boot() {
     }],
   ])
 
-  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, play, source, ground, hurts, notice: saved === null ? null : saved.notice }
+  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, walkTiles, play, source, ground, hurts, notice: saved === null ? null : saved.notice }
   loop.start()
 }
 

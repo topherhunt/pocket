@@ -1,42 +1,77 @@
-// The main-line bot (src/game/bot/) walks a headless PocketGame from the wreck to the first town over the baked package (design/pocket/systems/v5-client.md §C), through public actions only.
+// The main-line bot (src/game/bot/) plays a headless PocketGame over the baked package from the wreck to the Vault's portal (design/pocket/systems/v5-client.md §C), through public actions only.
 //
 //   node scripts/check-game-bot.mjs
 //
-// The package is public/world/latest.json's. A package that does not validate fails the check with the validator's message: rebake first.
+// The package is public/world/latest.json's. A package that does not validate fails the check with the validator's message: rebake first. About two minutes; one process under 1 GB.
 
 import { readFileSync } from 'node:fs'
 import { readPackage } from './lib/world-package.mjs'
-import { rasterAt } from '../src/world/raster.js'
+import { decodeRaster, rasterAt } from '../src/world/raster.js'
 import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { Bot } from '../src/game/bot/bot.js'
 
+/** The beats before the guardians, in order; then every required guardian with the swim among them, the Vault and the portal. */
+const OPENING = ['wreck', 'survivor', 'pocket', 'hut-bed', 'first-win', 'town', 'inn', 'enchanter', 'first-tame']
+/** The swim's minute over the Vault's (check-v5-play's share). */
+const SWIM_SHARE = [0.5, 0.75]
+/** PocketGame's event types (game.js header). */
+const EVENTS = new Set(['tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'buy-slot', 'tend', 'swimquest', 'vault-open', 'portal-enter'])
+const MAX_TICKS = 3_000_000
+
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
 const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms
+const memory = () => { let text = null; return { read: () => text, write: (s) => { text = s } } }
 
 let pkg = null
 try { pkg = readPackage() } catch (e) { check(false, 'the baked package validates', e.message) }
 if (pkg !== null) {
-  const { world, cover } = pkg
+  const { world } = pkg
   check(true, `the baked package ${world.key} validates: ${world.graph.rooms.length} rooms`)
   const ground = worldGround(pkg)
-  const memory = () => { let text = null; return { read: () => text, write: (s) => { text = s } } }
-  const game = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: memory(), bodies, cover: (x, z) => rasterAt(cover, x, z) / 255 })
-  const town = world.places.towns.find((t) => t.first)
-  const { spawn } = world.places
-  const apart = Math.hypot(spawn.x - town.disc.x, spawn.z - town.disc.z) - town.disc.r
-  check(apart > 0, 'the wreck lies outside the first town\'s disc, so the walk is a journey', `${apart.toFixed(0)} m beyond the rim`)
-  let r = null, err = null
-  try { r = new Bot(game, ground).run() } catch (e) { err = e }
-  check(err === null, 'the bot walks from the wreck to the first town', err ? err.message : `${r.legs} legs, ${r.fights} fights, ${r.blackouts} blackouts, ${r.minutes.toFixed(1)} min`)
+  const cover = (x, z) => rasterAt(pkg.cover, x, z) / 255
+  const corrupt = decodeRaster(new Uint8Array(readFileSync(`${pkg.base}/corrupt.bin`)))
+  const store = memory()
+  // GAP: M2 cannot earn the Vault key (bot.js header), so it is stubbed as held.
+  const vaultKey = () => true
+  const game = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: store, bodies, cover, corrupt, vaultKey })
+  const bot = new Bot(game, ground, { maxTicks: MAX_TICKS })
+  const t0 = performance.now()
+  let err = null
+  try { bot.run() } catch (e) { err = e }
+  const { beats, fights } = bot
+  check(err === null, 'the bot plays from the wreck to the portal without an exception', err ? err.message : `${bot.minutes.toFixed(0)} played min, ${((performance.now() - t0) / 1000).toFixed(0)} s, fights ${JSON.stringify(fights)}`)
+  console.log(`  beats ${beats.map((b) => `${b.name}${b.name === 'guardian' ? ` ${b.detail.split(' ')[0]}` : ''}@${b.minute.toFixed(0)}`).join(' ')}`)
+
+  const names = beats.map((b) => b.name)
+  check(OPENING.every((n, i) => names[i] === n), 'the opening beats come in order', names.slice(0, OPENING.length).join(' > '))
+  const tail = names.slice(OPENING.length)
+  const required = bot.required.map((g) => g.id).sort((a, b) => a - b)
+  const beaten = beats.filter((b) => b.name === 'guardian').map((b) => Number(b.detail.split(' ')[0])).sort((a, b) => a - b)
+  check(beaten.length === required.length && beaten.every((id, i) => id === required[i]), `every required guardian is beaten, once each (${required.length})`, beaten.join(','))
+  check(tail.filter((n) => n === 'swim').length === 1 && tail.every((n) => ['guardian', 'swim', 'vault', 'portal'].includes(n)) && tail.at(-2) === 'vault' && tail.at(-1) === 'portal', 'after the opening: guardians with one swim among them, then the Vault, then the portal', tail.join(' ').replace(/(guardian )+/g, 'guardian* '))
+
+  const at = (n) => { const b = beats.find((q) => q.name === n); return b === undefined ? null : b.minute }
+  const swim = at('swim'), vault = at('vault')
+  const share = swim === null || vault === null ? null : swim / vault
+  check(share !== null && share >= SWIM_SHARE[0] && share <= SWIM_SHARE[1], `the swim falls ${SWIM_SHARE[0] * 100}-${SWIM_SHARE[1] * 100}% of the way to the Vault`, share === null ? 'no swim or no Vault' : `minute ${swim} of ${vault}: ${(share * 100).toFixed(0)}%`)
+  check(game.progress.unlocks.swim === true, 'the swim quest unlocked swimming')
+
+  const types = new Set(game.log.map((e) => e.type))
+  check([...types].every((t) => EVENTS.has(t)), 'every action the bot took is a PocketGame event in the log', [...types].sort().join(','))
+  check(['challenge', 'sleep', 'town-talk', 'buy-slot', 'swimquest', 'vault-open', 'portal-enter'].every((t) => types.has(t)), 'the log holds the main line\'s events: challenge, sleep, town-talk, buy-slot, swimquest, vault-open, portal-enter')
+
   if (err === null) {
-    check(game.world.places.towns.length > 0 && Math.hypot(game.player.x - town.disc.x, game.player.z - town.disc.z) <= town.disc.r, 'she stands inside the first town\'s disc', `${town.disc.r} m`)
-    check(game.host.facts.opened === true || game.host.seen.opened !== undefined, 'the Pocket was opened on the way')
-    check(game.log.every((e) => ['tick', 'move', 'speak', 'choose', 'press'].includes(e.type)), 'every action the bot took is an event in the game log')
+    game.save()
+    const back = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: store, bodies, cover, corrupt, vaultKey })
+    const a = JSON.stringify(game.snapshot()), b = JSON.stringify(back.snapshot())
+    check(a === b, 'the final save loads back into a game with the same snapshot', `${a.length} chars`)
+    check(back.progress.guardians.size === game.progress.guardians.size && back.progress.unlocks.swim === true, 'the loaded game holds her beaten guardians and the swim', `${back.progress.guardians.size} guardians`)
   }
 }
+console.log(`  rss ${(process.memoryUsage().rss / 1e6).toFixed(0)} MB`)
 console.log(failed ? `\n${failed} FAIL` : '\nall ok')
 process.exit(failed ? 1 : 0)

@@ -72,10 +72,11 @@ const pick = (list, ...salt) => list[hash32(...salt) % list.length]
 
 export class PocketHost {
   /**
-   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `recluses` the lone hermit huts' sites (`{id}`, none off the island), `hut` the opening hut's site (layers/hut.js) or null, `routes` the island's RoadRoutes (layers/routes.js) or null, `terrain` its `{ height(x, z), wet(x, z), biome(x, z), corrupt(x, z, r) }` queries or null (directions then name no geography), `labyrinthLooted(site)` whether a labyrinth's treasure is taken, `opening` the opening cove (`{x, z, nx, nz}`) or null. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
+   * `world` the TalkWorld of the room's towns. `biomeOf({x, z})` names a quest biome. `settlements` the nonhuman peoples' sites (`{id, people, biome, x, z}`), `caves` the cave mouths (`{x, z}`), `sites` the named places (`{id, name, kind, x, z}`), `hermit` his hut's site (`{x, z}`) or null off the island, `recluses` the lone hermit huts' sites (`{id}`, none off the island), `hut` the opening hut's site (layers/hut.js) or null, `routes` the island's RoadRoutes (layers/routes.js) or null, `terrain` its `{ height(x, z), wet(x, z), biome(x, z), corrupt(x, z, r) }` queries or null (directions then name no geography), `labyrinthLooted(site)` whether a labyrinth's treasure is taken, `opening` the opening cove (`{x, z, nx, nz}`) or null. `townReach` maps a town id to how near its centre counts as arriving, or is null for its laid radius plus REACH.town. `held()` is the purse's `{ item: count }`, `slots()` its Pocket's slot count, `take(item)` removes one item from it. `deliver({from, text})` puts a letter on the inn's mail table. `night()` passes the night at the hermit's fire and settles the starter (main.js chooseStarter). `state` is a previous `save()` or null. `known` is the talk engine's saved Set of what she has heard (tips.js keeps what she was told in it) and `tipState()` the game state tips fire on (tips.js BASE_STATE, the fields the host cannot see); without `known` the speakers offer no tips.
    */
-  constructor(world, { biomeOf, settlements, caves, sites, hermit, recluses = [], hut = null, routes = null, terrain = null, labyrinthLooted = () => false, vault = null, clearing = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null }) {
+  constructor(world, { biomeOf, settlements, caves, sites, hermit, recluses = [], hut = null, routes = null, terrain = null, labyrinthLooted = () => false, vault = null, clearing = null, opening, held, slots, slotsFree, take, deliver, night, fight, known = null, tipState = () => ({}), state = null, townReach = null }) {
     this.world = world
+    this.townReach = townReach
     this.deliver = deliver
     this.held = held
     this.slots = slots
@@ -386,13 +387,19 @@ export class PocketHost {
     if (this._placeList === undefined) {
       const towns = new Map(this.world.towns.map((t) => [t.town.id, t.town.radius]))
       this._placeList = [
-        ...this.facts.settlements.map((s) => ({ id: s.id, x: s.x, z: s.z, kind: s.people === 'humans' ? 'town' : 'settlement', people: s.people, reach: s.people === 'humans' ? towns.get(s.id) + REACH.town : REACH.settlement })),
+        ...this.facts.settlements.map((s) => ({ id: s.id, x: s.x, z: s.z, kind: s.people === 'humans' ? 'town' : 'settlement', people: s.people, reach: s.people === 'humans' ? this._townReach(s.id, towns) : REACH.settlement })),
         ...this.facts.caves.map((c) => ({ id: c.id, x: c.x, z: c.z, kind: 'cave', reach: REACH.cave })),
         ...this.facts.sites.map((s) => ({ id: s.id, x: s.x, z: s.z, kind: 'site', reach: REACH.site })),
         ...(this.vault === null ? [] : [{ id: 'vault', x: this.vault.x, z: this.vault.z, kind: 'vault', reach: REACH.vault }]),
       ]
     }
     return this._placeList
+  }
+
+  _townReach(id, laid) {
+    if (this.townReach === null) return laid.get(id) + REACH.town
+    if (!this.townReach.has(id)) throw new Error(`PocketHost: townReach has no town ${id}`)
+    return this.townReach.get(id)
   }
 
   _arrive(p) {

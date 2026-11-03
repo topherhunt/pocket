@@ -119,7 +119,7 @@ function drawPlan(biome, kind, seed, rank) {
  * - plaza: the glade nearest the cluster's middle, { node, x, z, r }; safe: { x, z, r } covering every footprint; signposts: { node, x, y, z, boards: [{ to, bearing }] } at forks in the cluster and at the room's exits; missing: trades that found no seat.
  */
 export function fitTown({ G, anchor, town, seed }) {
-  const T = TOWNS, { n, top, walk, reach, land } = G, { cor, dCor } = corridors(G)
+  const T = TOWNS, { n, top, walk, reach, land, open } = G, { cor, dCor } = corridors(G)
   const rand = mulberry32(hash32(seed, G.id, 0x70a3)), high = highAround(top, n)
   const occ = new Uint8Array(n * n) // 1 a footprint and its gap, 2 a door lane
   const at = (x, z) => (G.ok(x, z) ? G.px(x, z) : -1)
@@ -156,14 +156,14 @@ export function fitTown({ G, anchor, town, seed }) {
     return true
   }
 
-  // A seat for a plan at frame p: its footprint on level reachable floor off every corridor, floor round it but for a cliff behind, a clear lane out of its door to a path. Returns { hi, backed, lane } or null.
+  // A seat for a plan at frame p: its footprint on level reachable open floor (no thicket, so she can walk in to an inn's beds) off every corridor, floor round it but for a cliff behind, a clear lane out of its door to a path. Returns { hi, backed, lane } or null.
   const seat = (pl, p) => {
     const [x0, x1, z0, z1] = pl.box, M = T.margin
     const ray = (() => {
       const [fx, fz] = look(pl.door, z1 + 0.6, p), dx = Math.sin(p.yaw), dz = Math.cos(p.yaw)
       for (let t = 0; t <= T.lane; t += 0.5) {
         const k = at(fx + dx * t, fz + dz * t)
-        if (k < 0 || !walk[k] || occ[k] === 1) return null
+        if (k < 0 || !walk[k] || !open[k] || occ[k] === 1) return null
         if (cor[k]) return Math.max(t, 0.5)
         if (occ[k] === 2) return null
       }
@@ -171,7 +171,7 @@ export function fitTown({ G, anchor, town, seed }) {
     })()
     if (ray === null) return null
     let hi = -Infinity, lo = Infinity
-    if (!each(p, x0, x1, z0, z1, (k) => { if (!reach[k] || !walk[k] || cor[k] || occ[k]) return false; hi = Math.max(hi, top[k]); lo = Math.min(lo, top[k]) })) return null
+    if (!each(p, x0, x1, z0, z1, (k) => { if (!reach[k] || !walk[k] || !open[k] || cor[k] || occ[k]) return false; hi = Math.max(hi, top[k]); lo = Math.min(lo, top[k]) })) return null
     if (hi - lo > T.spread) return null
     // The ring round the footprint: floor within a step of it, or a cliff (backed when it is the one behind).
     let backed = false

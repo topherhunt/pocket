@@ -1,6 +1,8 @@
-// Main-line routing for the bot: the cheapest walk over world.walk between two nodes using only the links she can take with no unlock.
+// Main-line routing for the bot: which rooms she may enter (the graph, gated as the sim's room-world gates it) and the cheapest walk over world.walk inside them.
 
 const OPEN_KINDS = new Set(['path', 'bridge', 'ladder', 'door', 'drop'])
+/** A metre walked in a `hard` room (every tier rolls there, v5/wild.js) costs this many anywhere else. */
+const HARD_COST = 4
 
 /** The walk node id nearest (x, z), among `room`'s nodes when `room` is not null. Throws when none. */
 export function nearestNode(world, x, z, room = null) {
@@ -10,34 +12,152 @@ export function nearestNode(world, x, z, room = null) {
     const d = Math.hypot(n.x - x, n.z - z)
     if (d < bd) { bd = d; best = n }
   }
-  if (best === null) throw new Error(`nearestNode: no walk node near ${x.toFixed(1)}, ${z.toFixed(1)}`)
+  if (best === null) throw new Error(`nearestNode: no walk node near ${x.toFixed(1)}, ${z.toFixed(1)}${room === null ? '' : ` in room ${room}`}`)
   return best.id
 }
 
 /**
- * The node ids from `from` to `to` (inclusive) by Dijkstra over open links. Links are two-way except 'drop', which runs a to b only.
- * Throws when `to` is unreachable without an unlock.
+ * The room graph's gates as src/pocket/sim/room-world.js keeps them: a oneWay edge runs a to b only, a wholly corrupted room is shut until the finale, a guardian's door opens once Progress holds its lock, and any other lock once its key room is known (the game does not enforce those; the sim's rule stands in).
+ * `beaten(id)` is whether guardian `id` is beaten.
  */
-export function route(world, from, to) {
+export class Gates {
+  constructor(world, beaten) {
+    this.world = world
+    this.beaten = beaten
+    this.edges = world.graph.edges
+    this.locks = world.content.locks
+    this.guardOf = new Map(world.content.guardians.map((g) => [g.edge, g]))
+    this.wholly = new Set(world.corruption.rooms)
+    this.hard = new Set(world.content.rooms.filter((r) => r.hard).map((r) => r.id))
+    this.byPair = new Map(this.edges.map((e) => [pair(e.a, e.b), e]))
+    this.refresh()
+  }
+
+  /** Re-reads what is beaten: the rooms she can know now, and `back`, those she can walk to a bed from (the hut's room or a town's; a one-way drop can lead into rooms that are not). */
+  refresh() {
+    const { start } = this.world.graph
+    this.known = new Set([start])
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const id of [...this.known]) for (const { to } of this.steps(id)) if (!this.known.has(to)) { this.known.add(to); grew = true }
+    }
+    this.back = new Set([start, ...this.world.places.towns.map((t) => t.room).filter((r) => this.known.has(r) && !this.wholly.has(r))])
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const id of this.known) if (!this.back.has(id) && this.steps(id).some(({ to }) => this.back.has(to))) { this.back.add(id); grew = true }
+    }
+  }
+
+  /** Whether she may cross graph edge `e` out of room `from`; `through` is a guardian she is going to meet at that door. */
+  crosses(e, from, through = null) {
+    if (e.a !== from && e.b !== from) throw new Error(`Gates: edge ${e.id} does not touch room ${from}`)
+    if (e.oneWay && e.a !== from) return false
+    if (this.wholly.has(e.a === from ? e.b : e.a)) return false
+    const g = this.guardOf.get(e.id)
+    if (g !== undefined && !this.beaten(g.id) && g.id !== through) return false
+    if (e.lock === null) return true
+    const l = this.locks[e.lock]
+    return l.kind === 'guardian' ? g !== undefined && (this.beaten(g.id) || g.id === through) : this.known.has(l.key)
+  }
+
+  /** The rooms she can walk to from room `from` now. */
+  reach(from) {
+    const out = new Set([from]), todo = [from]
+    while (todo.length > 0) for (const { to } of this.steps(todo.pop())) if (!out.has(to)) { out.add(to); todo.push(to) }
+    return out
+  }
+
+  steps(id) {
+    return this.edges.filter((e) => (e.a === id || e.b === id) && this.crosses(e, id)).map((e) => ({ e, to: e.a === id ? e.b : e.a }))
+  }
+
+  /** The graph edge a walk door edge stands for. */
+  edgeOf(ra, rb) {
+    const e = this.byPair.get(pair(ra, rb))
+    if (e === undefined) throw new Error(`Gates: no graph edge between rooms ${ra} and ${rb}`)
+    return e
+  }
+}
+
+const pair = (a, b) => (a < b ? `${a}-${b}` : `${b}-${a}`)
+
+/** World.walk as adjacency, built once per world: node id -> [{ to, w, kind }]; a 'drop' runs a to b only. */
+export function walkGraph(world) {
+  const nodes = new Map(world.walk.nodes.map((n) => [n.id, n]))
   const adj = new Map(world.walk.nodes.map((n) => [n.id, []]))
   for (const e of world.walk.edges) {
     if (!OPEN_KINDS.has(e.kind)) continue
-    adj.get(e.a).push({ to: e.b, w: e.w })
-    if (e.kind !== 'drop') adj.get(e.b).push({ to: e.a, w: e.w })
+    adj.get(e.a).push({ to: e.b, w: e.w, kind: e.kind })
+    if (e.kind !== 'drop') adj.get(e.b).push({ to: e.a, w: e.w, kind: e.kind })
   }
-  const dist = new Map([[from, 0]]), prev = new Map(), done = new Set()
-  for (;;) {
-    let cur = null
-    for (const [id, d] of dist) if (!done.has(id) && (cur === null || d < dist.get(cur) || (d === dist.get(cur) && id < cur))) cur = id
-    if (cur === null) throw new Error(`route: ${to} is not reachable from ${from} without an unlock`)
-    if (cur === to) break
-    done.add(cur)
-    for (const { to: nx, w } of adj.get(cur)) {
-      const nd = dist.get(cur) + w
-      if (!dist.has(nx) || nd < dist.get(nx)) { dist.set(nx, nd); prev.set(nx, cur) }
+  return { nodes, adj }
+}
+
+/**
+ * The node ids from `from` to `to` (inclusive), cheapest by Dijkstra over open links (a hard room's at HARD_COST); a door link crosses only where `gates` allows (`through` the guardian she is going to meet), and never out of `gates.back` into a room she could not walk back from, unless `to` is a node there.
+ * `to` is a node id or a predicate on nodes (the nearest match wins). Returns null when it is out of reach.
+ */
+export function route(walk, gates, from, to, through = null) {
+  const { nodes, adj } = walk
+  const goal = typeof to === 'function' ? (id) => to(nodes.get(id)) : (id) => id === to
+  const sink = typeof to === 'function' ? null : nodes.get(to).room
+  const dist = new Map([[from, 0]]), prev = new Map(), heap = [[0, from]]
+  let end = null
+  while (heap.length > 0) {
+    const [d, cur] = pop(heap)
+    if (d > dist.get(cur)) continue
+    if (goal(cur)) { end = cur; break }
+    const ra = nodes.get(cur).room
+    for (const { to: nx, w, kind } of adj.get(cur)) {
+      if (kind === 'door') {
+        const rb = nodes.get(nx).room
+        if (!gates.crosses(gates.edgeOf(ra, rb), ra, through)) continue
+        if (gates.back.has(ra) && !gates.back.has(rb) && rb !== sink) continue
+      }
+      const nd = d + (gates.hard.has(nodes.get(nx).room) ? w * HARD_COST : w)
+      if (!dist.has(nx) || nd < dist.get(nx)) { dist.set(nx, nd); prev.set(nx, cur); push(heap, [nd, nx]) }
     }
   }
-  const out = [to]
+  if (end === null) return null
+  const out = [end]
   while (out[0] !== from) out.unshift(prev.get(out[0]))
   return out
+}
+
+/** What route's Dijkstra paid for the node ids `ids`. */
+export function pathCost(walk, gates, ids) {
+  let cost = 0
+  for (let i = 1; i < ids.length; i++) {
+    const link = walk.adj.get(ids[i - 1]).filter((l) => l.to === ids[i]).reduce((b, l) => (l.w < b.w ? l : b))
+    cost += gates.hard.has(walk.nodes.get(ids[i]).room) ? link.w * HARD_COST : link.w
+  }
+  return cost
+}
+
+// A binary min-heap of [cost, id]; ties break on id so the order never depends on insertion.
+const less = (a, b) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])
+function push(h, v) {
+  h.push(v)
+  for (let i = h.length - 1; i > 0; ) {
+    const p = (i - 1) >> 1
+    if (!less(h[i], h[p])) break
+    ;[h[i], h[p]] = [h[p], h[i]]
+    i = p
+  }
+}
+function pop(h) {
+  const top = h[0], last = h.pop()
+  if (h.length > 0) {
+    h[0] = last
+    for (let i = 0; ; ) {
+      const l = 2 * i + 1, r = l + 1
+      let m = i
+      if (l < h.length && less(h[l], h[m])) m = l
+      if (r < h.length && less(h[r], h[m])) m = r
+      if (m === i) break
+      ;[h[i], h[m]] = [h[m], h[i]]
+      i = m
+    }
+  }
+  return top
 }

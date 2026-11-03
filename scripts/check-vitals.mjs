@@ -56,8 +56,9 @@ const cliff = (drop) => ({ heightAt: (x) => (x < 10 ? GROUND : GROUND - drop) })
 console.log('\n=== vitals checks ===\n')
 
 console.log('falling')
-check(fallDamage(FALL.safeM) === 0 && fallDamage(9) === 25 && fallDamage(20) === 80 && fallDamage(24) === MAX_HP, 'a fall costs nothing to 4 m and 5 HP a metre past it, so she survives 20 m', `9 m: ${fallDamage(9)}, 20 m: ${fallDamage(20)}, 24 m: ${fallDamage(24)}`)
-check(FALL.riddenM === 2 * FALL.safeM && fallDamage(8, FALL.riddenM) === 0 && fallDamage(12, FALL.riddenM) === 20, 'on a strider a fall is free to twice that, 8 m', `12 m: ${fallDamage(12, FALL.riddenM)}`)
+// 00-requirements.md Drops: free to 2.5 m, 10-20 HP to 3 m, 4 m or more kills (no ledge stands 3-4 m).
+check(FALL.safeM === 2.5 && fallDamage(2.5) === 0 && fallDamage(2.75) === 15 && fallDamage(3) === 20 && fallDamage(4) === MAX_HP && fallDamage(9) === MAX_HP, 'a fall costs nothing to 2.5 m, 10-20 HP to 3 m, and 4 m kills her', `2.75 m: ${fallDamage(2.75)}, 3 m: ${fallDamage(3)}, 4 m: ${fallDamage(4)}`)
+check(FALL.riddenM === 2 * FALL.safeM && fallDamage(5, FALL.riddenM) === 0 && fallDamage(5.5, FALL.riddenM) === 20 && fallDamage(7, FALL.riddenM) === MAX_HP, 'on a strider a fall is free to twice that, 5 m', `5.5 m: ${fallDamage(5.5, FALL.riddenM)}, 7 m: ${fallDamage(7, FALL.riddenM)}`)
 {
   // A ridden leap off a 12 m drop through the real hop and _fall on a stub mount: aimTeleport leaps from WILD.hop.cap under its feet.
   const P = WildStriders.prototype, hurts = []
@@ -75,15 +76,19 @@ check(FALL.riddenM === 2 * FALL.safeM && fallDamage(8, FALL.riddenM) === 0 && fa
   const { p, fell, landY } = walkOff(cliff(9))
   check(p.standY === GROUND - 9 && Math.abs(fell - 9) < 1e-6, 'walking off a 9 m cliff is a fall of 9 m', `fell ${fell.toFixed(3)}, feet at ${p.standY}`)
   check(landY - (GROUND - 9) < LOCOMOTION.fallArrive, 'priced once her eye has come down, not as she steps off', `feet at ${landY?.toFixed(2)} as it lands`)
-  check(fallDamage(fell) === 25, 'which costs her 25 HP', `${fallDamage(fell)}`)
+  check(fallDamage(fell) === MAX_HP, 'which kills her', `${fallDamage(fell)}`)
 }
 {
-  const { fell } = walkOff(cliff(4))
-  check(fallDamage(fell) === 0, 'a 4 m drop costs nothing', `fell ${fell.toFixed(3)}`)
+  const { fell } = walkOff(cliff(2.5))
+  check(Math.abs(fell - 2.5) < 1e-6 && fallDamage(fell) === 0, 'a 2.5 m drop costs nothing', `fell ${fell.toFixed(3)}`)
 }
 {
-  const { fell } = walkOff(cliff(4), { scale: 0.5 })
-  check(Math.abs(fell - 8) < 1e-6 && fallDamage(fell) === 20, 'at half size a 4 m drop is 8 of her metres, 20 HP', `fell ${fell.toFixed(3)}`)
+  const { fell } = walkOff(cliff(2.75))
+  check(Math.abs(fell - 2.75) < 1e-6 && fallDamage(fell) === 15, 'a 2.75 m drop costs 15 HP', `fell ${fell.toFixed(3)}`)
+}
+{
+  const { fell } = walkOff(cliff(1.5), { scale: 0.5 })
+  check(Math.abs(fell - 3) < 1e-6 && fallDamage(fell) === 20, 'at half size a 1.5 m drop is 3 of her metres, 20 HP', `fell ${fell.toFixed(3)}`)
 }
 {
   const slope = Math.tan((30 * Math.PI) / 180)

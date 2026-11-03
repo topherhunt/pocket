@@ -598,7 +598,7 @@ export class WildWorld {
     } else if (c.mode === 'hunt') {
       face(you.x, you.z)
       anim('run')
-      if (d <= c.attackM) this.#strike(c, you)
+      if (d <= c.attackM && c.dying === null) this.#strike(c, you)
       else if (c.from === 'back' && d > c.threatM * 2) this.#to(c, 'back')
       else {
         move(you.x, you.z, c.runV)

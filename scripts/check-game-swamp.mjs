@@ -79,9 +79,13 @@ const newGame = () => {
   return game
 }
 const { room, after } = swimQuestOf(world)
-const home = world.places.hermitages.find((h) => h.room === room)
 check(swampRooms.has(room), 'the swimquest point is in a swamp room', `room ${room}, after ${after} guardians`)
-if (home === undefined) throw new Error(`check-game-swamp: no hermitage in swimquest room ${room} to stand at`)
+// The quest is the whole room (swim.js), so she stands at any dry standable column of it.
+const home = (() => {
+  const [x0, z0, x1, z1] = ground.bounds(room), at = ground.standable(room)
+  for (let x = Math.ceil(x0); x <= x1; x += 2) for (let z = Math.ceil(z0); z <= z1; z += 2) { const y = at(x, z); if (y !== null) return { x, y, z } }
+  throw new Error(`check-game-swamp: swimquest room ${room} has no standable column`)
+})()
 
 const DRY = { top: 0 }
 const WADE = { top: 0, water: 0.6 }
