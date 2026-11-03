@@ -8,14 +8,14 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import THREE from '../src/three-instance.js'
 import { readPackage } from './lib/world-package.mjs'
-import { NONE, tileName } from '../src/world/format.js'
+import { NONE, TILE, tileName } from '../src/world/format.js'
 import * as rule from '../src/v5/move.js'
 import { FORMS } from '../src/pocket/stats.js'
 import { Party, STARTER_RESPECT } from '../src/v2/fight/party.js'
 import { Progress } from '../src/game/play/progress.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { makeSwimEvents, swimQuestOf, swimRefusal, waterCreatureOut } from '../src/game/play/swim.js'
-import { createWater, waterGeometry } from '../src/game/world/water.js'
+import { RADIUS_M, createWater, mountWater, waterGeometry } from '../src/game/world/water.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -61,6 +61,20 @@ check(waterFiles.length > 0, 'the package ships .water meshes', `${waterFiles.le
   check(view.tiles.size === 1 && view.tris() === g.index.count / 3 && scene.getObjectByName('water').children.length === 1, 'setTile adds one mesh to the water group')
   view.dropTile(i, j)
   check(view.tiles.size === 0 && view.group.children.length === 0, 'dropTile removes it')
+}
+{
+  // Standing still, with every load landing between two frames: streaming must not stall at the in-flight cap.
+  const [i, j] = waterFiles[0].slice(1).split('_').map(Number)
+  const head = { x: (i + 0.5) * TILE, z: (j + 0.5) * TILE }
+  const within = (n) => { const [a, b] = n.slice(1).split('_').map(Number); return a >= Math.floor((head.x - RADIUS_M) / TILE) && a <= Math.floor((head.x + RADIUS_M) / TILE) && b >= Math.floor((head.z - RADIUS_M) / TILE) && b <= Math.floor((head.z + RADIUS_M) / TILE) }
+  const want = waterFiles.filter(within).length
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url) => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) } }
+  const scene = new THREE.Scene()
+  const water = mountWater({ scene, source: { base: `${base}/`, manifest } })
+  for (let f = 0; f < 4 * want + 8; f++) { water.update(head); await new Promise((r) => setTimeout(r, 0)) }
+  globalThis.fetch = realFetch
+  check(want > 4 && water.tiles.size === want, 'standing still, every .water tile within reach streams in', `${water.tiles.size} of ${want}`)
 }
 
 // ---- the movement rule and the quest, on a game over the ground

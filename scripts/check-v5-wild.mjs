@@ -127,7 +127,8 @@ const hardRooms = content.rooms.filter((r) => r.hard)
 const share = (rs, tiers) => { const ms = rs.flatMap((r) => sweep(r).filter((g) => !g.lair).flatMap((g) => g.members)); return ms.filter((m) => tiers.includes(m.tier)).length / ms.length }
 const biomes = [...new Set(content.rooms.map((r) => r.biome))]
 const calm = (b) => wild.filter((r) => r.biome === b && !r.hard && !r.corrupt && r.id !== wreckRoom)
-check(biomes.every((b) => share(hardRooms.filter((r) => r.biome === b), ['F']) > share(calm(b), ['F'])), `hard rooms roll more formidable members than the rest of their biome: ${biomes.map((b) => `${b} ${(share(hardRooms.filter((r) => r.biome === b), ['F']) * 100).toFixed(0)}% vs ${(share(calm(b), ['F']) * 100).toFixed(0)}%`).join(', ')}`)
+const compared = biomes.filter((b) => calm(b).length > 0) // a biome whose every wild room is hard or corrupt has nothing to compare against; it is named, not passed
+check(compared.every((b) => share(hardRooms.filter((r) => r.biome === b), ['F']) > share(calm(b), ['F'])), `hard rooms roll more formidable members than the rest of their biome: ${compared.map((b) => `${b} ${(share(hardRooms.filter((r) => r.biome === b), ['F']) * 100).toFixed(0)}% vs ${(share(calm(b), ['F']) * 100).toFixed(0)}%`).join(', ')}${compared.length < biomes.length ? `; no calm room to compare in ${biomes.filter((b) => !compared.includes(b)).join(', ')}` : ''}`)
 check(hardRooms.every((r) => sweep(r).some((g) => g.members.some((m) => m.tier === 'F' || m.tier === 'A'))), `each of ${hardRooms.length} hard rooms rolls a formidable or apex member within eight days`)
 const lairs = content.rooms.flatMap((r) => r.apex.map((family) => ({ r, family })))
 check(lairs.length === 6 && new Set(lairs.map((l) => l.family)).size === 6, `six apex families each have a lair room: ${lairs.map((l) => `${l.family}@${l.r.id}`).join(' ')}`)

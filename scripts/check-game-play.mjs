@@ -69,8 +69,10 @@ function tameRun(seed) {
   game.teleport(sv.x, ground.surface(sv.x, sv.z), sv.z)
   game.warm()
   const live = () => game.wild.creatures.filter((c) => c.mode !== 'gone' && c.dying === null)
-  const loners = live().filter((c) => live().filter((o) => o.group === c.group).length === 1 && live().every((o) => o === c || Math.hypot(o.x - c.x, o.z - c.z) > 40))
-  loners.sort((a, b) => TIER_RANK(a.tier) - TIER_RANK(b.tier) || Math.hypot(a.x - sv.x, a.z - sv.z) - Math.hypot(b.x - sv.x, b.z - sv.z))
+  // Lone groups, most isolated first: the cove's hatchlings stand 15-50 m apart, so a neighbour can join; the met group's own size is checked below.
+  const gap = (c) => Math.min(...live().filter((o) => o !== c).map((o) => Math.hypot(o.x - c.x, o.z - c.z)))
+  const loners = live().filter((c) => live().filter((o) => o.group === c.group).length === 1)
+  loners.sort((a, b) => TIER_RANK(a.tier) - TIER_RANK(b.tier) || gap(b) - gap(a))
   let enc = null
   game.wild.onEncounter((e) => { enc = e })
   for (const c of loners.slice(0, 6)) {

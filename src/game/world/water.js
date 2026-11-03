@@ -4,7 +4,7 @@ import { TILE, tileName } from '../../world/format.js'
 import { decodeMesh, dequantize } from '../../world/mesh.js'
 
 const OPACITY = 0.72
-const RADIUS_M = 200
+export const RADIUS_M = 200
 const MAX_IN_FLIGHT = 4
 const MOVE_EPS_M = 8
 
@@ -70,6 +70,7 @@ export function mountWater({ scene, source }) {
   let inflight = 0
   let error = null
   let at = null
+  let behind = false // a tile was left unrequested at the in-flight cap; without this, loads that all land between two frames stall streaming until she moves
   const need = (i, j) => manifest.files[`tiles/${tileName(i, j)}.water`]
   async function load(i, j, key) {
     const path = `tiles/${tileName(i, j)}.water`
@@ -85,8 +86,9 @@ export function mountWater({ scene, source }) {
     update(head) {
       if (error !== null) throw error
       const moved = at === null || Math.hypot(head.x - at.x, head.z - at.z) >= MOVE_EPS_M
-      if (!moved && inflight === 0) return
+      if (!moved && inflight === 0 && !behind) return
       at = { x: head.x, z: head.z }
+      behind = false
       const i0 = Math.floor((head.x - RADIUS_M) / TILE), i1 = Math.floor((head.x + RADIUS_M) / TILE)
       const j0 = Math.floor((head.z - RADIUS_M) / TILE), j1 = Math.floor((head.z + RADIUS_M) / TILE)
       for (const key of [...state.keys()]) {
@@ -98,7 +100,7 @@ export function mountWater({ scene, source }) {
           const key = `${i},${j}`
           if (state.has(key)) continue
           if (need(i, j) === undefined) { state.set(key, 'none'); continue }
-          if (inflight >= MAX_IN_FLIGHT) continue
+          if (inflight >= MAX_IN_FLIGHT) { behind = true; continue }
           state.set(key, 'pending')
           inflight++
           load(i, j, key).then(() => { inflight-- }, (e) => { inflight--; error = e })
