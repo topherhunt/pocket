@@ -40,6 +40,7 @@ export async function createLabTrees(renderer) {
     })
     last = null
   }
+  rebuild() // update() indexes meshes every frame, even in a scrub room that never calls add()
 
   return {
     group,
