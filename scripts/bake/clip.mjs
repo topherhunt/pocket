@@ -1,7 +1,7 @@
 // Cuts an indexed triangle mesh along the 64 m tile planes (x = 64 i, z = 64 j) into one piece per tile. Cut vertices lie exactly on the plane and are shared by every triangle that meets it, so two tiles' borders carry the same points. Node only.
 import { TILE } from '../../src/world/format.js'
 
-const STRIDE = 9 // x y z, normal xyz, colour rgb (0-255), per vertex while clipping
+const STRIDE = 12 // x y z, normal xyz, colour rgb (0-255), ground A B w, per vertex while clipping
 
 function clipPoly(poly, axis, value, keepAbove) {
   const out = []
@@ -12,6 +12,9 @@ function clipPoly(poly, axis, value, keepAbove) {
     if ((da > 0 && db < 0) || (da < 0 && db > 0)) {
       const t = da / (da - db), v = new Float64Array(STRIDE)
       for (let c = 0; c < STRIDE; c++) v[c] = a.v[c] + (b.v[c] - a.v[c]) * t
+      // Layer ids do not interpolate: a cut vertex takes the nearer end's pair, so its weight stays a weight between those two layers.
+      const near = t < 0.5 ? a.v : b.v
+      v[9] = near[9]; v[10] = near[10]; v[11] = near[11]
       v[axis] = value
       out.push({ v, id: -1 })
     }
@@ -20,11 +23,11 @@ function clipPoly(poly, axis, value, keepAbove) {
 }
 
 /**
- * `mesh` { position, normal, color (0-1), index }, `keep(cx, cz)` choosing triangles by centroid, positions shifted by (ox, oz) into island metres.
- * Returns Map "i,j" -> { i, j, position: Float32Array, normal: Int8Array (snorm), color: Uint8Array, index: Uint32Array }.
+ * `mesh` { position, normal, color (0-1), ground (3 bytes a vertex), index }, `keep(cx, cz)` choosing triangles by centroid, positions shifted by (ox, oz) into island metres.
+ * Returns Map "i,j" -> { i, j, position: Float32Array, normal: Int8Array (snorm), color: Uint8Array, ground: Uint8Array, index: Uint32Array }.
  */
 export function clipToTiles(mesh, ox, oz, keep) {
-  const { position: P, normal: N, color: C, index: I } = mesh
+  const { position: P, normal: N, color: C, ground: Gr, index: I } = mesh
   const tiles = new Map()
   const tile = (i, j) => {
     const key = `${i},${j}`
@@ -37,6 +40,7 @@ export function clipToTiles(mesh, ox, oz, keep) {
     v[0] = P[o] + ox; v[1] = P[o + 1]; v[2] = P[o + 2] + oz
     v[3] = N[o]; v[4] = N[o + 1]; v[5] = N[o + 2]
     v[6] = C[o] * 255; v[7] = C[o + 1] * 255; v[8] = C[o + 2] * 255
+    v[9] = Gr[o]; v[10] = Gr[o + 1]; v[11] = Gr[o + 2]
     return { v, id }
   }
   const slot = (t, pv) => {
@@ -80,13 +84,14 @@ export function clipToTiles(mesh, ox, oz, keep) {
   }
   const out = new Map()
   for (const [key, t] of tiles) {
-    const V = t.verts.length, position = new Float32Array(V * 3), normal = new Int8Array(V * 3), color = new Uint8Array(V * 3)
+    const V = t.verts.length, position = new Float32Array(V * 3), normal = new Int8Array(V * 3), color = new Uint8Array(V * 3), ground = new Uint8Array(V * 3)
     t.verts.forEach((v, s) => {
       position.set([v[0], v[1], v[2]], s * 3)
       const l = Math.hypot(v[3], v[4], v[5]) || 1
+      ground.set([v[9], v[10], Math.round(v[11])], s * 3)
       for (let c = 0; c < 3; c++) { normal[s * 3 + c] = Math.round((v[3 + c] / l) * 127); color[s * 3 + c] = Math.max(0, Math.min(255, Math.round(v[6 + c]))) }
     })
-    out.set(key, { i: t.i, j: t.j, position, normal, color, index: Uint32Array.from(t.idx) })
+    out.set(key, { i: t.i, j: t.j, position, normal, color, ground, index: Uint32Array.from(t.idx) })
   }
   return out
 }

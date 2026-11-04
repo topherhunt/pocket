@@ -8,22 +8,21 @@ import { createFlora } from './flora.js'
 const MOVE_EPS_M = 4 // head travel that re-runs the tile selection
 const MAX_CHUNKS_IN_FLIGHT = 3
 const MAX_FLORA_IN_FLIGHT = 8
-const FLORA_RADIUS_M = 240
-const FLORA_MAX = 8_000 // of the 12k instance budget; the rest is for creatures and props
+const FLORA_RADIUS_M = 320 // flora.js BUDGET.radiusM
 const FLORA_MOVE_M = 12
 const FLORA_REBUILD_EVERY = 30 // updates between rebuilds while flora tiles are still arriving
 
 const chunkOrigin = (ci, cj) => ({ x: ci * CHUNK_TILES * TILE, z: cj * CHUNK_TILES * TILE })
 
 /**
- * @param {{ scene: import('three').Scene, source: object|null }} ctx  `source` is loadSource's result (src/game/world/source.js: base, manifest), null for the flat stub
+ * @param {{ scene: import('three').Scene, source: object|null, lighting: import('../../lighting.js').WorldLighting }} ctx  `source` is loadSource's result (src/game/world/source.js: base, manifest), null for the flat stub; `lighting` patches the terrain material
  * @returns {{ terrain, flora, ready: Promise<void>, floraTile(i, j): Promise<{groups, trunks}|null>, update(head: {x:number,z:number}): void, idle(): boolean, tris(): number, instances(): number, stats(): object, dispose(): void }}
  * `ready` resolves when the package is open and far.mesh is up; nothing else is drawn until update has run with a head. update throws what a failed load threw.
  */
 export function mountWorldView(ctx) {
-  const { scene, source } = ctx
-  const terrain = createTerrain(scene, source)
-  const flora = createFlora(scene)
+  const { scene, source, renderer = null, lighting = null } = ctx
+  const terrain = createTerrain(scene, source, lighting)
+  const flora = createFlora(scene, { renderer, source, lighting })
   const tris = () => terrain.tris() + flora.tris()
   if (source === null) {
     return { terrain, flora, pkg: null, ready: Promise.resolve(), floraTile: () => Promise.resolve(null), update() {}, idle: () => true, tris, instances: () => 0, stats: () => ({ tris: tris() }), dispose() {} }
@@ -44,7 +43,9 @@ export function mountWorldView(ctx) {
   const fail = (e) => { error = e }
   const ready = WorldPackage.open(source.base, manifest).then(async (p) => {
     pkg = p
+    await terrain.groundReady
     terrain.setFar(await p.far())
+    await flora.ready
   })
   ready.catch(fail)
 
@@ -67,7 +68,8 @@ export function mountWorldView(ctx) {
 
   function pumpChunks() {
     if (inflight.size >= MAX_CHUNKS_IN_FLIGHT) return
-    const todo = [...wants].filter(([k, w]) => built.get(k) !== w.sig && inflight.get(k) !== w.sig)
+    // A chunk that has arrived but is not yet applied (one per update) is not asked for again.
+    const todo = [...wants].filter(([k, w]) => built.get(k) !== w.sig && inflight.get(k) !== w.sig && !arrivals.some((a) => a.k === k && a.sig === w.sig))
     const away = (w) => {
       const o = chunkOrigin(w.ci, w.cj), half = (CHUNK_TILES * TILE) / 2
       return Math.abs(o.x + half - lastHead.x) + Math.abs(o.z + half - lastHead.z)
@@ -123,30 +125,14 @@ export function mountWorldView(ctx) {
     floraSince = updates
     floraAt = { x: head.x, z: head.z }
     floraDirty = floraPending > 0 || floraTiles.size === 0
-    const cand = []
+    const near = new Map()
     for (let i = i0; i <= i1; i++) {
       for (let j = j0; j <= j1; j++) {
         const groups = floraTiles.get(`${i},${j}`)
-        if (groups === undefined || groups === null || groups === 'pending') continue
-        for (const g of groups) {
-          for (let o = 0; o < g.data.length; o += 5) {
-            const d2 = (g.data[o] - head.x) ** 2 + (g.data[o + 2] - head.z) ** 2
-            if (d2 <= FLORA_RADIUS_M ** 2) cand.push({ g, o, d2 })
-          }
-        }
+        if (groups !== undefined && groups !== null && groups !== 'pending') near.set(`${i},${j}`, groups)
       }
     }
-    if (cand.length > FLORA_MAX) {
-      cand.sort((a, b) => a.d2 - b.d2 || (a.g.key < b.g.key ? -1 : a.g.key > b.g.key ? 1 : 0) || a.o - b.o)
-      cand.length = FLORA_MAX
-    }
-    const items = new Map()
-    for (const { g, o } of cand) {
-      if (!items.has(g.key)) items.set(g.key, [])
-      const a = items.get(g.key)
-      for (let q = 0; q < 5; q++) a.push(g.data[o + q])
-    }
-    flora.set(items)
+    flora.setTiles(near)
   }
 
   return {
@@ -156,7 +142,7 @@ export function mountWorldView(ctx) {
     ready,
     /** One tile's flora ({ groups, trunks } or null), through the same fetch the view draws from; resolves once the package is open. */
     floraTile: (i, j) => ready.then(() => pkg.flora(i, j)),
-    update(head) {
+    update(head, camera) {
       if (error !== null) throw error
       updates++
       if (pkg === null) return
@@ -164,6 +150,7 @@ export function mountWorldView(ctx) {
       applyArrival()
       pumpChunks()
       floraStep(head)
+      flora.update(head, camera)
     },
     /** True once everything wanted for the last head is drawn and nothing is on its way. */
     idle() {
@@ -173,7 +160,7 @@ export function mountWorldView(ctx) {
     },
     tris,
     instances: () => flora.instances(),
-    stats: () => ({ tris: tris(), terrainTris: terrain.tris(), floraTris: flora.tris(), instances: flora.instances(), chunks: terrain.chunks.size, resident: sel === null ? 0 : sel.size, requests: pkg === null ? 0 : pkg.requests.length }),
+    stats: () => ({ tris: tris(), terrainTris: terrain.tris(), floraTris: flora.tris(), floraDraws: flora.draws(), cards: flora.cards(), flora: flora.stats(), instances: flora.instances(), chunks: terrain.chunks.size, resident: sel === null ? 0 : sel.size, requests: pkg === null ? 0 : pkg.requests.length }),
     dispose() { if (pkg !== null) pkg.dispose() },
   }
 }

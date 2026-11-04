@@ -1,0 +1,426 @@
+{
+  "head": "Image edit. The reference is a 2x2 character turnaround sheet of one {who}: front view (top left), side view facing left (top right), back view (bottom left), side view facing right (bottom right). Repaint the figure keeping every pose, silhouette, proportion, position and camera angle EXACTLY as in the reference, same plain light grey background, flat even lighting with no cast shadows, stylized hand-painted game texture look. Repaint the clothing, skin tone and hair as described. Keep the face fully painted in the front and side views: two open eyes with dark pupils, brows, nose and mouth, all clearly visible, and hands painted as plain clean skin. Clothing: ",
+  "tail": " Consistent clothing across all four views, nothing held in the hands.",
+  "looks": {
+    "survivor": {
+      "mesh": "human-male-a",
+      "who": "stocky man",
+      "clothes": "a tattered ragged off-white linen shirt slung over his right shoulder (viewer's left in the front view) and torn, with the other shoulder and arm completely bare tanned skin; a rough brown rope belt, dirty brown trousers cut off at the knee, strips of cloth wrapped round the shins; weathered, salt-stained, shipwreck survivor.",
+      "set": "unique",
+      "role": "survivor"
+    },
+    "m-farmer": {
+      "mesh": "human-male-a",
+      "who": "stocky man",
+      "clothes": "a short-sleeved moss-green coarse wool tunic with a laced V collar, a long brown leather work apron over it with a front pocket, dark tan trousers tied below the knee with twine, leather ankle wraps; clean, patched, a working farmer.",
+      "set": "common",
+      "role": "farmer"
+    },
+    "m-sailor": {
+      "mesh": "human-male-a",
+      "who": "stocky man",
+      "clothes": "a sleeveless knitted jersey with navy blue and cream horizontal stripes, a faded red neckerchief, a wide black leather belt with a brass buckle, rolled-up cream canvas trousers; bare forearms with rope-and-leather wristbands; a seafaring fisherman.",
+      "set": "common",
+      "role": "sailor"
+    },
+    "m-hunter": {
+      "mesh": "human-male-a",
+      "who": "stocky man",
+      "clothes": "a dark brown leather jerkin with a thick grey fur collar and fur-trimmed shoulders over a rust-red long-sleeved undershirt, a diagonal leather strap across the chest with small pouches, dark forest-green trousers tucked into tall laced leather boots, leather bracers on both forearms; a woodland hunter.",
+      "set": "forest",
+      "role": "hunter"
+    },
+    "f-weaver": {
+      "mesh": "human-female-a",
+      "who": "stocky woman",
+      "clothes": "a long-sleeved indigo-blue linen dress with white embroidered hem and cuffs, a cream apron tied at the waist, a yellow ochre sash, cream leg wraps; neat and cared for, a village weaver.",
+      "set": "common",
+      "role": "weaver"
+    },
+    "f-herbalist": {
+      "mesh": "human-female-a",
+      "who": "stocky woman",
+      "clothes": "a sleeveless ochre-yellow wrap dress with a deep green sash, a brown wool shawl over both shoulders fastened with a bone pin, small herb pouches and bundled dried herbs hanging from the belt, green cloth wraps on the shins; a village herbalist and healer.",
+      "set": "forest",
+      "role": "herbalist"
+    },
+    "f-ranger": {
+      "mesh": "human-female-a",
+      "who": "stocky woman",
+      "clothes": "a short rust-red tunic with dark brown leather shoulder pads, a studded leather belt, dark charcoal leggings, tall laced leather boots, leather bracers on both forearms with a green cloak-scrap tied at one shoulder; a wilderness ranger.",
+      "set": "forest",
+      "role": "ranger"
+    },
+    "m-hermit": {
+      "mesh": "human-male-a",
+      "who": "stocky man with pale weathered skin and long white hair and a long white beard",
+      "set": "unique",
+      "role": "hermit",
+      "clothes": "a long undyed grey-brown hooded wool robe worn thin and patched at the elbows, a frayed rope belt hung with small bone charms and a dried herb bundle, bare shins, rough sandals; solitary, old, a recluse."
+    },
+    "m-villager": {
+      "mesh": "human-male-a",
+      "who": "stocky man with light tan skin and short brown hair",
+      "set": "common",
+      "role": "villager",
+      "clothes": "a plain oatmeal linen long-sleeved shirt with a laced neck, a dull brown wool vest, grey-brown homespun trousers, simple leather shoes; mended, ordinary, a village man."
+    },
+    "m-enchanter": {
+      "mesh": "human-male-a",
+      "who": "stocky man with olive skin, short black hair going grey and a neat beard",
+      "set": "common",
+      "role": "enchanter",
+      "clothes": "a long-sleeved deep slate-blue tunic, a dark leather bench apron with many narrow tool loops, a brass lens on a cord round the neck, charcoal trousers, soft black shoes; careful, learned, a Pocket maker."
+    },
+    "m-forest-woodcutter": {
+      "mesh": "human-male-a",
+      "who": "stocky man with ruddy skin and a short red beard",
+      "set": "forest",
+      "role": "woodcutter",
+      "clothes": "a red-brown checked wool shirt with rolled sleeves, broad leather braces, heavy moss-green trousers, thick laced boots, sawdust on the cuffs; a forest woodsman."
+    },
+    "m-forest-fisher": {
+      "mesh": "human-male-a",
+      "who": "stocky man with light skin and sandy hair",
+      "set": "forest",
+      "role": "fisher",
+      "clothes": "an undyed oiled-wool sweater, a moss-green hood lying back on the shoulders, a tarred canvas wading apron, rolled trousers, tall waxed boots; a coast fisher of the forest shore."
+    },
+    "m-forest-guard": {
+      "mesh": "human-male-a",
+      "who": "stocky man with tan skin and cropped dark hair",
+      "set": "forest",
+      "role": "guard",
+      "clothes": "a dark green padded gambeson with a stitched diamond pattern, a brown leather belt with a brass charm at the hip, a tabard with a pale tree badge on the chest, brown leggings, leather boots; a village watchman."
+    },
+    "m-snow-villager": {
+      "mesh": "human-male-a",
+      "who": "stocky man with pale wind-reddened skin and a thick blond beard",
+      "set": "snow",
+      "role": "villager",
+      "clothes": "a heavy grey wool coat to the thigh, a thick grey wolf-fur collar and fur cuffs, dark brown wool trousers, big fur-lined boots; layered and warm, a northern villager."
+    },
+    "m-snow-trapper": {
+      "mesh": "human-male-a",
+      "who": "stocky man with pale skin and a dark braided beard",
+      "set": "snow",
+      "role": "trapper",
+      "clothes": "a shaggy dark brown bear-fur mantle over a hide jerkin with bone toggles, rows of small white pelts tied at the belt, fur leggings bound with leather thongs, huge fur boots; a northern trapper."
+    },
+    "m-snow-smith": {
+      "mesh": "human-male-a",
+      "who": "stocky man with pale soot-marked skin and a shaved head",
+      "set": "snow",
+      "role": "blacksmith",
+      "clothes": "a charcoal wool shirt under a thick scorched hide apron with a white fur trim at the neck, heavy leather gauntlets to the elbow, dark trousers, iron-shod fur boots; a northern smith."
+    },
+    "m-snow-guard": {
+      "mesh": "human-male-a",
+      "who": "stocky man with pale skin and long grey-blond hair",
+      "set": "snow",
+      "role": "guard",
+      "clothes": "a blue-grey wool surcoat over scale-stitched hide armour, a white fur cape collar across the shoulders, a wide studded belt, fur-topped boots; a northern thane."
+    },
+    "m-swamp-villager": {
+      "mesh": "human-male-a",
+      "who": "stocky man with sallow olive skin and lank dark hair",
+      "set": "swamp",
+      "role": "villager",
+      "clothes": "a patched olive linen shirt with mismatched squares of cloth, a mud-stained sash, loose knee trousers, long strips of grey cloth wrapped round the shins, bare muddy feet; a marsh villager."
+    },
+    "m-swamp-netman": {
+      "mesh": "human-male-a",
+      "who": "stocky man with dark tan skin and a shaved head with a thin moustache",
+      "set": "swamp",
+      "role": "fisher",
+      "clothes": "a sleeveless reed-woven vest over bare arms, a coil of netting painted across one shoulder and chest, a mud-brown loincloth over shin wraps, wooden beads at the neck; a marsh fisher."
+    },
+    "m-swamp-eeler": {
+      "mesh": "human-male-a",
+      "who": "stocky man with weathered brown skin and greying curly hair",
+      "set": "swamp",
+      "role": "trapper",
+      "clothes": "a waxed dark green fishskin jacket with a scaled texture, a wide belt of woven rushes with eel traps, olive wading leggings to the hip, a bleached bone clasp; a marsh trapper."
+    },
+    "m-swamp-healer": {
+      "mesh": "human-male-a",
+      "who": "stocky man with brown skin and long black hair tied back",
+      "set": "swamp",
+      "role": "healer",
+      "clothes": "a long pale moss-grey linen wrap crossed over the chest, a green sash stuffed with reed tubes and leaf packets, stained fingers, cloth shin wraps, a string of river pearls; a marsh healer."
+    },
+    "m-jungle-villager": {
+      "mesh": "human-male-a",
+      "who": "stocky man with deep brown skin and short black curls",
+      "set": "jungle",
+      "role": "villager",
+      "clothes": "a light sun-faded cream linen sleeveless shirt open at the chest, a woven red and yellow sash, pale knee-length wrap trousers, bare arms, rope sandals; a jungle villager."
+    },
+    "m-jungle-hunter": {
+      "mesh": "human-male-a",
+      "who": "stocky man with dark brown skin, black hair and white painted stripes on the arms",
+      "set": "jungle",
+      "role": "hunter",
+      "clothes": "a bare chest with a diagonal woven-grass baldric, a leaf-green kilt of overlapping stitched panels, carved wooden bracers, bone anklets, bare feet; a jungle hunter."
+    },
+    "m-jungle-gatherer": {
+      "mesh": "human-male-a",
+      "who": "stocky man with deep brown skin and a faded yellow head cloth",
+      "set": "jungle",
+      "role": "farmer",
+      "clothes": "a loose sleeveless faded orange linen tunic, a wide woven palm-fibre belt with fruit pouches, pale calf-length trousers, sandals with crossed straps; a jungle orchard keeper."
+    },
+    "m-jungle-shaman": {
+      "mesh": "human-male-a",
+      "who": "stocky man with very dark skin and long black braids with feathers",
+      "set": "jungle",
+      "role": "alchemist",
+      "clothes": "a sleeveless indigo-dyed bark-cloth robe painted with white spiral patterns, strings of seeds and teeth across the chest, a wide feathered sash, bare feet; a jungle herb priest."
+    },
+    "m-canyon-villager": {
+      "mesh": "human-male-a",
+      "who": "stocky man with tan skin and short dusty hair",
+      "set": "canyon",
+      "role": "villager",
+      "clothes": "layered ochre and rust dust-coloured wool shirts, a long rust scarf wrapped round the neck, a wide brown belt, dusty trousers, cracked leather boots; a canyon villager."
+    },
+    "m-canyon-miner": {
+      "mesh": "human-male-a",
+      "who": "stocky man with brown soot-streaked skin and a heavy black moustache",
+      "set": "canyon",
+      "role": "miner",
+      "clothes": "a sleeveless grey leather jerkin with shoulder pads, a stained rust scarf over the neck, thick work gloves, a tool belt with chisels, grey trousers, reinforced boots; a canyon miner."
+    },
+    "m-canyon-rider": {
+      "mesh": "human-male-a",
+      "who": "stocky man with sun-browned skin and a short grey beard",
+      "set": "canyon",
+      "role": "shepherd",
+      "clothes": "a long rust-red duster coat with a split tail painted on the tunic, a mouth scarf pulled down at the throat, a bandolier of pouches, ochre trousers, tall riding boots; a canyon herder."
+    },
+    "m-canyon-guard": {
+      "mesh": "human-male-a",
+      "who": "stocky man with tan skin and cropped black hair",
+      "set": "canyon",
+      "role": "guard",
+      "clothes": "a boiled-leather cuirass in ochre and dark red bands, layered leather shoulder plates, a dust-coloured kilt of hanging straps, wrapped forearms, heavy sandals; a canyon sentry."
+    },
+    "m-desert-villager": {
+      "mesh": "human-male-a",
+      "who": "stocky man with warm brown skin and a head cloth covering the hair",
+      "set": "desert",
+      "role": "villager",
+      "clothes": "loose bleached sand-coloured wrap robes crossing at the chest, a sand head cloth with a tail over one shoulder, a wide faded blue sash, loose trousers, sandals; a desert villager."
+    },
+    "m-desert-trader": {
+      "mesh": "human-male-a",
+      "who": "stocky man with warm brown skin, a trimmed black beard and a deep blue head cloth",
+      "set": "desert",
+      "role": "caravan-trader",
+      "clothes": "a rich long indigo and cream striped caftan with gold-thread trim at the neck and hem, a wide patterned sash with a ledger pouch, soft pointed slippers; a prosperous caravan trader."
+    },
+    "m-desert-rider": {
+      "mesh": "human-male-a",
+      "who": "stocky man with deep brown skin and a head cloth to the eyes",
+      "set": "desert",
+      "role": "tamer",
+      "clothes": "a charcoal blue veil and head wrap covering all but the eyes, a long dark blue robe, a broad leather belt with a creature charm at the hip, loose pale trousers, wrapped ankles, sandals; a desert caravan tamer."
+    },
+    "m-desert-potter": {
+      "mesh": "human-male-a",
+      "who": "stocky man with brown skin and a cropped grey beard",
+      "set": "desert",
+      "role": "artisan",
+      "clothes": "a sleeveless bleached linen tunic with clay-smeared hands and forearms, a terracotta-coloured apron with a sand-coloured geometric border, a thin head band, loose pale trousers, sandals; a desert potter."
+    },
+    "f-hermit": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with pale lined skin and long silver hair",
+      "set": "unique",
+      "role": "hermit",
+      "clothes": "a long patched grey-green hooded wool robe, a frayed rope belt hung with feathers and small bone charms, a faded shawl across the shoulders, bare ankles, rough sandals; old, solitary, a recluse."
+    },
+    "f-villager": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with light tan skin and a brown braid",
+      "set": "common",
+      "role": "villager",
+      "clothes": "a plain oatmeal linen dress with long sleeves, a dull rust wool bodice laced at the front, a plain brown skirt line painted down the legs, simple leather shoes; mended, ordinary, a village woman."
+    },
+    "f-innkeeper": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with freckled fair skin and red-brown hair",
+      "set": "common",
+      "role": "innkeeper",
+      "clothes": "a warm brick-red dress with rolled sleeves, a long cream apron with a stained hem, a ring of keys at the belt, a cream kerchief at the neck, dark shoes; a cheerful innkeeper."
+    },
+    "f-enchanter": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with olive skin and black hair going grey in a tight bun",
+      "set": "common",
+      "role": "enchanter",
+      "clothes": "a long-sleeved plum tunic dress, a dark leather bench apron with narrow tool loops, a brass lens on a cord round the neck, charcoal leggings, soft black shoes; precise, learned, a Pocket maker."
+    },
+    "f-alchemist": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with tan skin and dark curly hair",
+      "set": "common",
+      "role": "alchemist",
+      "clothes": "a deep violet dress with stained rolled cuffs, a green apron splashed with coloured spots, a bandolier of tiny glass vials across the chest, dark leggings, buckled shoes; an alchemist."
+    },
+    "f-forest-fisher": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with light skin and sandy braids",
+      "set": "forest",
+      "role": "fisher",
+      "clothes": "a blue-grey wool sweater dress with rolled sleeves, a tarred canvas apron, a moss-green hood lying back on the shoulders, rolled leggings, tall waxed boots; a coast fisher of the forest shore."
+    },
+    "f-forest-shepherd": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with rosy skin and chestnut hair",
+      "set": "forest",
+      "role": "shepherd",
+      "clothes": "a moss-green wool overdress with a brown leather laced bodice, an undyed cream shawl crossed at the chest and tied behind, a sheepskin pouch, brown boots; a forest shepherd."
+    },
+    "f-snow-villager": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with pale wind-reddened skin and blonde braids",
+      "set": "snow",
+      "role": "villager",
+      "clothes": "a thick grey wool dress to the shin with a white rabbit-fur collar and fur cuffs, a dark embroidered band at the hem, a leather belt with small pouches, big fur-lined boots; a northern villager."
+    },
+    "f-snow-furwife": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with pale skin and dark brown braids",
+      "set": "snow",
+      "role": "trapper",
+      "clothes": "a long shaggy dark brown bear-fur coat fastened with bone toggles, a white pelt collar, hide leggings with thongs, huge fur boots; a northern trapper."
+    },
+    "f-snow-weaver": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with pale skin and silver-blonde hair in coiled braids",
+      "set": "snow",
+      "role": "weaver",
+      "clothes": "a blue-grey felted wool tunic dress with bold cream geometric knit bands on the chest and hem, white fur cuffs, a red woven belt, fur-topped boots; a northern weaver."
+    },
+    "f-snow-shieldmaiden": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with pale skin, a red braid and blue war paint under the eyes",
+      "set": "snow",
+      "role": "shieldmaiden",
+      "clothes": "a dark red wool tunic under a scale-stitched hide cuirass, a white fur collar across the shoulders, a studded belt, grey wool leggings, fur-topped boots; a northern shieldmaiden."
+    },
+    "f-swamp-villager": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with sallow olive skin and lank dark hair",
+      "set": "swamp",
+      "role": "villager",
+      "clothes": "a patched olive and mud-brown linen dress made of mismatched squares, a reed-woven belt, long grey wraps round the shins, bare muddy feet; a marsh villager."
+    },
+    "f-swamp-netmaker": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with dark tan skin and hair tied up in a cloth",
+      "set": "swamp",
+      "role": "fisher",
+      "clothes": "a sleeveless dun linen shift, netting painted draped over one shoulder and the hip, a sash of wooden floats, shin wraps, bare feet; a marsh net maker."
+    },
+    "f-swamp-reedcutter": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with weathered brown skin and greying curly hair",
+      "set": "swamp",
+      "role": "farmer",
+      "clothes": "a wide-laced green fishskin bodice over a pale olive shift, a belt of rushes with a curved knife, wading leggings to the knee; a marsh reed cutter."
+    },
+    "f-swamp-healer": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with brown skin and long black hair threaded with green beads",
+      "set": "swamp",
+      "role": "healer",
+      "clothes": "a long pale moss-grey wrap dress crossed over the chest, a sash stuffed with reed tubes and leaf packets, a necklace of river pearls, cloth shin wraps; a marsh healer."
+    },
+    "f-jungle-villager": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with deep brown skin and short black curls",
+      "set": "jungle",
+      "role": "villager",
+      "clothes": "a light sun-faded cream linen sleeveless wrap dress, a woven red and yellow sash, bare arms with copper bangles, rope sandals; a jungle villager."
+    },
+    "f-jungle-hunter": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with dark brown skin, black braids and white painted stripes on the arms",
+      "set": "jungle",
+      "role": "hunter",
+      "clothes": "a leaf-green stitched top and short kilt of overlapping panels, a diagonal woven-grass baldric, carved wooden bracers, bone anklets, bare feet; a jungle hunter."
+    },
+    "f-jungle-gatherer": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with deep brown skin and a faded orange head cloth",
+      "set": "jungle",
+      "role": "farmer",
+      "clothes": "a loose sleeveless faded yellow linen dress, a wide palm-fibre belt with fruit pouches, a coral bead necklace, sandals with crossed straps; a jungle orchard keeper."
+    },
+    "f-jungle-shaman": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with very dark skin and long braids with feathers",
+      "set": "jungle",
+      "role": "alchemist",
+      "clothes": "a sleeveless indigo bark-cloth dress painted with white spirals, strings of seeds and teeth across the chest, a feathered sash, bare feet; a jungle herb priestess."
+    },
+    "f-canyon-villager": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with tan skin and dusty brown hair tied back",
+      "set": "canyon",
+      "role": "villager",
+      "clothes": "layered ochre and rust wool dress with a long rust scarf wrapped round the neck, a wide brown belt, dusty leggings, cracked leather boots; a canyon villager."
+    },
+    "f-canyon-prospector": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with brown dust-streaked skin and cropped black hair",
+      "set": "canyon",
+      "role": "miner",
+      "clothes": "a sleeveless grey leather jerkin dress, a stained scarf at the neck, thick work gloves, a tool belt with small picks, reinforced boots; a canyon prospector."
+    },
+    "f-canyon-rider": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with sun-browned skin and a grey-streaked braid",
+      "set": "canyon",
+      "role": "shepherd",
+      "clothes": "a long rust-red riding coat, a mouth scarf pulled down at the throat, a bandolier of pouches, ochre leggings, tall boots; a canyon herder."
+    },
+    "f-canyon-sentry": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with tan skin and black hair shaved at the sides",
+      "set": "canyon",
+      "role": "guard",
+      "clothes": "a boiled-leather cuirass in ochre and dark red bands, layered shoulder plates, a dust-coloured kilt of hanging straps, wrapped forearms, heavy sandals; a canyon sentry."
+    },
+    "f-desert-villager": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with warm brown skin and a sand head cloth",
+      "set": "desert",
+      "role": "villager",
+      "clothes": "loose bleached wrap robes crossing at the chest, a sand-coloured head cloth with a tail over one shoulder, a faded blue sash, sandals; a desert villager."
+    },
+    "f-desert-trader": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with warm brown skin, kohl-lined eyes and a deep red head cloth",
+      "set": "desert",
+      "role": "caravan-trader",
+      "clothes": "a rich long crimson and cream striped caftan with gold-thread trim, a wide patterned sash with a ledger pouch, gold ear hoops, soft slippers; a prosperous caravan trader."
+    },
+    "f-desert-rider": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with deep brown skin and a head cloth to the eyes",
+      "set": "desert",
+      "role": "tamer",
+      "clothes": "a charcoal blue veil and head wrap covering all but the eyes, a long dark blue robe, a leather belt with a creature charm at the hip, wrapped ankles, sandals; a desert caravan tamer."
+    },
+    "f-desert-dyer": {
+      "mesh": "human-female-a",
+      "who": "stocky woman with brown skin and hair wrapped in a bright cloth",
+      "set": "desert",
+      "role": "artisan",
+      "clothes": "a sleeveless bleached linen dress with indigo-stained hands and forearms, a terracotta apron with a sand geometric border, a thin brass armband, sandals; a desert dyer."
+    }
+  }
+}

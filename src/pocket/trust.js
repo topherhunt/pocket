@@ -2,11 +2,15 @@
 //
 // Everything here is a determinism contract (netplay): the same events, in any arrival order, give every client the same
 // standing. So times are integer world minutes, positions integer metres, and nothing reads Map or insertion order.
+// News is instant: an event counts from the minute it happens at every settlement its witnesses' homes tie to.
 
 import { ELEMENTS } from './elements.js'
 
 /** What a player can be seen doing. `subject` per act is in trust.md, Acts. */
-export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say', 'vouch'])
+export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say', 'vouch', 'flee'])
+
+/** Acts everyone knows of the moment they happen, witnesses or none (a trainer fight fled, 00-requirements Reputation). */
+export const PUBLIC = new Set(['flee'])
 
 export const PEOPLES = ['humans', 'leafkin', 'windsworn', 'mirefolk', 'bonewardens', 'rememberers']
 const row = (...w) => Object.fromEntries(PEOPLES.map((p, i) => [p, w[i]]))
@@ -35,6 +39,7 @@ export const WEIGHTS = {
   betray: row(-25, -25, -25, -25, -25, -25),
   say: row(0, 0, 0, 0, 0, 0),
   vouch: row(5, 5, 5, 5, 5, 5),
+  flee: row(-30, -30, -30, -30, -30, -30),
 }
 
 /** Each creature out of an honoured or hated element (bible §5), on top of `show`. */
@@ -56,9 +61,6 @@ export const LIKES = { leafkin: ['shiny'], bonewardens: ['flower'] }
 export const AT_HOME = 2
 
 const DAY = 24 * 60
-
-/** News travels at one pace for every people: metres per world minute (one real second). */
-export const SPEED = 5
 
 /** Which peoples trade with which: news crosses between peoples only here (proposal). Ties are symmetric. */
 export const TRADES = { leafkin: ['humans'], mirefolk: ['humans'], bonewardens: ['humans'], windsworn: [], rememberers: [], humans: [] }
@@ -132,21 +134,21 @@ export function decode(a) {
 }
 
 // Math.sqrt, not Math.hypot: hypot is approximated differently per engine, sqrt is exactly rounded everywhere.
-const walk = (ax, az, bx, bz) => Math.ceil(Math.sqrt((ax - bx) ** 2 + (az - bz) ** 2) / SPEED)
+const dist = (ax, az, bx, bz) => Math.sqrt((ax - bx) ** 2 + (az - bz) ** 2)
 
 /**
  * The social ties between settlements, built once per world: every two settlements of one people, and each settlement
- * of a trading people to the nearest settlement of each people it trades with. `minutes[a][b]` is the walk from a to b
- * along ties, Infinity where no ties connect them. `places` maps settlement id to { people, x, z }.
+ * of a trading people to the nearest settlement of each people it trades with. `tied[a][b]` is whether a reaches b
+ * along ties (a reaches itself). `places` maps settlement id to { people, x, z }.
  */
 export function network(places, trades = TRADES) {
   const ids = Object.keys(places).sort()
   const n = ids.length
   const index = new Map(ids.map((id, i) => [id, i]))
-  const m = ids.map((a, i) => ids.map((b, j) => (i === j ? 0 : Infinity)))
+  const m = ids.map((a, i) => ids.map((b, j) => i === j))
   const tie = (i, j) => {
     const p = places[ids[i]], q = places[ids[j]]
-    m[i][j] = m[j][i] = walk(p.x, p.z, q.x, q.z)
+    m[i][j] = m[j][i] = true
   }
   for (let i = 0; i < n; i++) {
     const p = places[ids[i]]
@@ -157,31 +159,31 @@ export function network(places, trades = TRADES) {
       for (let j = 0; j < n; j++) {
         const q = places[ids[j]]
         if (q.people !== other) continue
-        const d = walk(p.x, p.z, q.x, q.z)
+        const d = dist(p.x, p.z, q.x, q.z)
         if (d < near) { best = j; near = d }
       }
       if (best >= 0) tie(i, best)
     }
   }
-  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m[i][k] + m[k][j] < m[i][j]) m[i][j] = m[i][k] + m[k][j]
-  return { places, index, minutes: m }
+  for (let k = 0; k < n; k++) for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (m[i][k] && m[k][j]) m[i][j] = true
+  return { places, index, tied: m }
 }
 
 /**
- * The world minute news of `e` first reaches settlement `id`, or Infinity. Each witness walks it home, and from there
- * it spreads along ties; the earliest route counts, and the news counts once however many carry it.
+ * The world minute news of `e` reaches settlement `id`: the minute it happened (`e.t`) when a PUBLIC act, or when any
+ * witness's home ties to `id`; else Infinity. The news counts once however many saw it.
  */
 export function arrival(e, id, net) {
   const to = net.index.get(id)
   if (to === undefined) throw new Error(`trust: unknown settlement ${id}`)
-  let best = Infinity
+  if (PUBLIC.has(e.act)) return e.t
+  let known = false
   for (const w of e.witnesses) {
     const from = net.index.get(w.home)
     if (from === undefined) throw new Error(`trust: witness ${w.npc} lives at unknown settlement ${w.home}`)
-    const home = net.places[w.home]
-    best = Math.min(best, e.t + walk(e.x, e.z, home.x, home.z) + net.minutes[from][to])
+    if (net.tied[from][to]) known = true
   }
-  return best
+  return known ? e.t : Infinity
 }
 
 /** The events settlement `id` has heard of by world minute `now`, in log order. */

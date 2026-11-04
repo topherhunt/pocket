@@ -210,7 +210,7 @@ export class WildWorld {
     this.update(you, time, 0, Infinity)
   }
 
-  /** One step. `you` is { x, z, yaw } (yaw the look direction as an x-z angle), `time` from timeOf(). */
+  /** One step. `you` is { x, z, yaw, aloft? } (yaw the look direction as an x-z angle; `aloft` while she surveys from the air: the wild streams and lives round her but nothing notices or engages her), `time` from timeOf(). */
   update(you, time, dt, budget = WILD.perFrame) {
     dt = Math.min(dt, 0.25)
     this.now = time.seconds
@@ -526,7 +526,7 @@ export class WildWorld {
     const d = Math.hypot(you.x - c.x, you.z - c.z)
     const fights = this.fx.length > 0
     // Nobody outside a fight notices anyone in it, and whatever was stalking, fleeing or charging stands down.
-    const hushed = fights && (this.youFight || this.#circle(c.x, c.z, c.size) >= 0)
+    const hushed = you.aloft === true || (fights && (this.youFight || this.#circle(c.x, c.z, c.size) >= 0))
     if (hushed && REACTING.has(c.mode)) this.#calm(c)
 
     if (c.mode === 'gone' || c.mode === 'engaged') {

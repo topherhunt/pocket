@@ -7,7 +7,7 @@ export const LOOK = { sun: [0.55, 0.62, -0.56] }
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 
-/** { position, normal, color, index } for `field`, sampled into `grid` by field.fillGrid(); haze false leaves the ground past a territory's edge unhazed, as the island draws it. */
+/** { position, normal, color, ground, index } for `field` (ground: 3 bytes a vertex from field.groundAt, null where the field has none, as in the lab pages), sampled into `grid` by field.fillGrid(); haze false leaves the ground past a territory's edge unhazed, as the island draws it. */
 export function meshField(field, grid, { haze = true } = {}) {
   const { n, ny, yMin } = field
   const G = (i, y, j) => grid[(j * n + i) * ny + y]
@@ -95,8 +95,9 @@ export function meshField(field, grid, { haze = true } = {}) {
     const o = v * 3, l = Math.hypot(normal[o], normal[o + 1], normal[o + 2]) || 1
     normal[o] /= l; normal[o + 1] /= l; normal[o + 2] /= l
   }
-  bake(field, grid, position, normal, color, haze)
-  return { position, normal, color, index: new Uint32Array(index) }
+  const ground = field.groundAt ? new Uint8Array(count * 3) : null
+  bake(field, grid, position, normal, color, ground, haze)
+  return { position, normal, color, ground, index: new Uint32Array(index) }
 }
 
 function solve3(A, B) {
@@ -123,8 +124,8 @@ export function gridAt(field, grid, x, y, z) {
   return l0 * (1 - ty) + l1 * ty
 }
 
-// Sky occlusion, sun shadow, the biome's ground on what faces up, a trail's worn earth, strata tints on rock (banded between two colours where the biome has rock2), ravines and the cave's back shading to black, and the neighbours' ground past a territory's edge hazed toward the sky.
-function bake(field, grid, position, normal, color, hazed) {
+// Sky occlusion, sun shadow, the biome's ground on what faces up (and each vertex's ground layers), a trail's worn earth, strata tints on rock (banded between two colours where the biome has rock2), ravines and the cave's back shading to black, and the neighbours' ground past a territory's edge hazed toward the sky.
+function bake(field, grid, position, normal, color, ground, hazed) {
   const { n, F, trail, rav, cave, kind } = field
   const [sx, sy, sz] = LOOK.sun, sl = Math.hypot(sx, sy, sz)
   for (let v = 0; v < position.length / 3; v++) {
@@ -149,7 +150,9 @@ function bake(field, grid, position, normal, color, hazed) {
     let r = rock[0] * rt + (grass[0] - rock[0] * rt) * g
     let gg = rock[1] * rt + (grass[1] - rock[1] * rt) * g
     let b = rock[2] * rt * 0.97 + (grass[2] - rock[2] * rt * 0.97) * g
-    if (g > 0.5 && trail[k] < 1.1 && Math.abs(y - F[k]) < 0.6) { r = look.path[0]; gg = look.path[1]; b = look.path[2] }
+    const onPath = g > 0.5 && trail[k] < 1.1 && Math.abs(y - F[k]) < 0.6
+    if (onPath) { r = look.path[0]; gg = look.path[1]; b = look.path[2] }
+    if (ground) ground.set(field.groundAt(k, y, onPath), o)
     let dark = 1
     if (rav[k] === rav[k]) dark = 1 - clamp((F[k] - 6 - y) / 12, 0, 1)
     if (cave) {

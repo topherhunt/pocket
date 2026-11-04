@@ -307,6 +307,14 @@ const VARY_FRAGMENT = /* glsl */ `
   diffuseColor.rgb *= lit;
 }
 `
+// A wardrobe's skin replaces the painted atlas whole; the layer index picks it from the array.
+const SKIN_FRAGMENT = (vScale) => /* glsl */ `
+{
+  float layer = floor( vColor.r / VARY_LAYER_STEP );
+  vec3 lit = vec3( vColor.r - layer * VARY_LAYER_STEP, vColor.gb );
+  diffuseColor.rgb = texture( uSkins, vec3( vMapUv.x, vMapUv.y * ${vScale.toFixed(4)}, layer ) ).rgb * lit;
+}
+`
 
 /**
  * The splice. `fade` adds the per-instance dissolve: puppet.js `dissolve` with
@@ -332,8 +340,9 @@ function vatSplice(shader, uVat, fade, lit = true, vary = null) {
     shader.uniforms.uVary = vary.uVary
     shader.uniforms.uRegionLuma = vary.uRegionLuma
     let fs = shader.fragmentShader
-    fs = swap(fs, '#include <common>', `#include <common>\n${VARY_FRAGMENT_PARS(vary.columns)}`)
-    fs = swap(fs, '#include <color_fragment>', VARY_FRAGMENT)
+    if (vary.skins) shader.uniforms.uSkins = vary.skins.uSkins
+    fs = swap(fs, '#include <common>', `#include <common>\n${VARY_FRAGMENT_PARS(vary.columns)}${vary.skins ? 'uniform highp sampler2DArray uSkins;\n' : ''}`)
+    fs = swap(fs, '#include <color_fragment>', vary.skins ? SKIN_FRAGMENT(vary.skins.vScale) : VARY_FRAGMENT)
     shader.fragmentShader = fs
   }
   if (fade) {
@@ -368,14 +377,14 @@ bakedRoot.updateMatrixWorld = function (force) {
 }
 
 const looks = new Map() // plain -> look
-const varies = new WeakMap() // plain -> { uVary, uRegionLuma, columns }, the materials that recolour per instance
+const varies = new WeakMap() // plain -> { uVary, uRegionLuma, columns, skins }, the materials that recolour per instance
 
 /**
- * Makes `plain` recolour per instance (see VARIETY above). `texture` is the vary atlas, `columns` its tile count (mask, then the layers), `luma` the mean linear brightness of the painted texture under each mask region (tools/peoples/paint-variety.mjs). Every puppet worn through `plain` then carries a `paint`.
+ * Makes `plain` recolour per instance (see VARIETY above). `texture` is the vary atlas, `columns` its tile count (mask, then the layers), `luma` the mean linear brightness of the painted texture under each mask region (tools/peoples/paint-variety.mjs). Every puppet worn through `plain` then carries a `paint`. With `wardrobe` (humans.js loadWardrobe) a puppet's `paint.layer` is its skin's index in the wardrobe instead, and the colours do nothing.
  */
-export function varyMaterial(plain, { texture, columns, luma }) {
+export function varyMaterial(plain, { texture, columns, luma }, wardrobe = null) {
   if (looks.has(plain)) throw new Error('varyMaterial: the material is already in use')
-  varies.set(plain, { uVary: { value: texture }, uRegionLuma: { value: new THREE.Vector4(...luma) }, columns })
+  varies.set(plain, { uVary: { value: texture }, uRegionLuma: { value: new THREE.Vector4(...luma) }, columns, skins: wardrobe && { uSkins: { value: wardrobe.texture }, vScale: wardrobe.vScale } })
 }
 
 /**

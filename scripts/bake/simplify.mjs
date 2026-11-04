@@ -42,6 +42,9 @@ export function thinBorders(position, index, planes, tol) {
   const P = position, V = P.length / 3, { byPlane: open } = openPlaneEdges(P, index, planes)
   const on = (v, p) => P[v * 3 + p.axis] === p.value
   const into = new Int32Array(V).fill(-1)
+  // Corners of triangles lying wholly in a plane (a cliff face there lands in one tile only) stay: thinning them away collapses the face, which leaves the border vertices beside it unexcused against the neighbour.
+  const inWall = new Uint8Array(V)
+  for (let f = 0; f < index.length; f += 3) if (planes.some((p) => [0, 1, 2].every((c) => on(index[f + c], p)))) for (let c = 0; c < 3; c++) inWall[index[f + c]] = 1
   planes.forEach((p, k) => {
     const al = 2 - p.axis, adj = new Map()
     for (const [a, b] of open[k]) {
@@ -50,10 +53,10 @@ export function thinBorders(position, index, planes, tol) {
     }
     // Both tiles judge the values the file stores, so a borderline deviation is judged the same on each side.
     const along = (v) => Math.round(P[v * 3 + al] / TILE_HSTEP) * TILE_HSTEP, y = (v) => Math.round(P[v * 3 + 1] * 100) / 100
-    // Kept for good: not exactly two plane neighbours, a corner, a vertical step. Only the plane's own chain decides, so both tiles agree.
+    // Kept for good: not exactly two plane neighbours, a corner, a vertical step, a wall corner. Only the plane's own chain decides, so both tiles agree.
     const pinned = (v) => {
       const n = adj.get(v)
-      return n.length !== 2 || planes.filter((q) => on(v, q)).length > 1 || n.some((u) => along(u) === along(v))
+      return n.length !== 2 || inWall[v] || planes.filter((q) => on(v, q)).length > 1 || n.some((u) => along(u) === along(v))
     }
     const seen = new Set()
     const starts = [...adj.keys()].filter((v) => adj.get(v).length !== 2).sort((a, b) => along(a) - along(b) || y(a) - y(b))
@@ -146,11 +149,11 @@ class Heap {
 }
 
 /**
- * `mesh` { position: Float32Array, normal: Int8Array, color: Uint8Array, index: Uint32Array }, `locked` per vertex, `planeBits(x, y, z)` the tile planes a point lies on (a bit mask) so no collapse leaves a face lying wholly in a plane, which would close a border edge on one side only. Collapses edges while the area-weighted mean squared distance of the result to the faces it replaces stays under `error` squared (metres). Returns a compacted mesh of the same shape.
+ * `mesh` { position: Float32Array, normal: Int8Array, color: Uint8Array, ground: Uint8Array (layer A, B, weight; a merged vertex keeps one end's), index: Uint32Array }, `locked` per vertex, `planeBits(x, y, z)` the tile planes a point lies on (a bit mask) so no collapse leaves a face lying wholly in a plane, which would close a border edge on one side only. Collapses edges while the area-weighted mean squared distance of the result to the faces it replaces stays under `error` squared (metres). Returns a compacted mesh of the same shape.
  */
 export function simplify(mesh, locked, error, planeBits) {
   const V = mesh.position.length / 3
-  const pos = Float64Array.from(mesh.position), nrm = Float64Array.from(mesh.normal), col = Float64Array.from(mesh.color)
+  const pos = Float64Array.from(mesh.position), nrm = Float64Array.from(mesh.normal), col = Float64Array.from(mesh.color), gnd = Uint8Array.from(mesh.ground)
   const F = mesh.index.length / 3, face = Int32Array.from(mesh.index), alive = new Uint8Array(F).fill(1)
   const vf = Array.from({ length: V }, () => []), lock = Uint8Array.from(locked)
   for (let f = 0; f < F; f++) for (let c = 0; c < 3; c++) vf[face[f * 3 + c]].push(f)
@@ -256,7 +259,7 @@ export function simplify(mesh, locked, error, planeBits) {
     pos[a * 3] = pick.p[0]; pos[a * 3 + 1] = pick.p[1]; pos[a * 3 + 2] = pick.p[2]
     for (let k = 0; k < 10; k++) Q[a * 10 + k] += Q[b * 10 + k]
     area[a] += area[b]
-    if (pick.w === 1) for (let c = 0; c < 3; c++) { nrm[a * 3 + c] = nrm[b * 3 + c]; col[a * 3 + c] = col[b * 3 + c] }
+    if (pick.w === 1) for (let c = 0; c < 3; c++) { nrm[a * 3 + c] = nrm[b * 3 + c]; col[a * 3 + c] = col[b * 3 + c]; gnd[a * 3 + c] = gnd[b * 3 + c] }
     else if (pick.w === 2) for (let c = 0; c < 3; c++) { nrm[a * 3 + c] = (nrm[a * 3 + c] + nrm[b * 3 + c]) / 2; col[a * 3 + c] = (col[a * 3 + c] + col[b * 3 + c]) / 2 }
     lock[a] = lock[a] | lock[b]
     ver[a]++
@@ -274,10 +277,10 @@ export function simplify(mesh, locked, error, planeBits) {
     for (const v of [a, b, c]) if (map[v] < 0) { map[v] = keepV.length; keepV.push(v) }
     idx.push(map[a], map[b], map[c])
   }
-  const position = new Float32Array(keepV.length * 3), normal = new Int8Array(keepV.length * 3), color = new Uint8Array(keepV.length * 3), isLocked = new Uint8Array(keepV.length)
+  const position = new Float32Array(keepV.length * 3), normal = new Int8Array(keepV.length * 3), color = new Uint8Array(keepV.length * 3), ground = new Uint8Array(keepV.length * 3), isLocked = new Uint8Array(keepV.length)
   keepV.forEach((v, s) => {
-    for (let c = 0; c < 3; c++) { position[s * 3 + c] = pos[v * 3 + c]; normal[s * 3 + c] = Math.round(nrm[v * 3 + c]); color[s * 3 + c] = Math.round(col[v * 3 + c]) }
+    for (let c = 0; c < 3; c++) { position[s * 3 + c] = pos[v * 3 + c]; normal[s * 3 + c] = Math.round(nrm[v * 3 + c]); color[s * 3 + c] = Math.round(col[v * 3 + c]); ground[s * 3 + c] = gnd[v * 3 + c] }
     isLocked[s] = lock[v]
   })
-  return { position, normal, color, index: Uint32Array.from(idx), locked: isLocked }
+  return { position, normal, color, ground, index: Uint32Array.from(idx), locked: isLocked }
 }

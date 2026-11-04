@@ -158,7 +158,9 @@ function groupAt(ctx, key, s, y) {
   if (!fits.length || rand() >= SPAWN.odds * Math.max(...fits.map((c) => c.fit))) return null
 
   const rolled = ring ? 'H' : rollTier(mix, rand)
-  const steps = ring ? ['H'] : [...TIER_ORDER.slice(0, TIER(rolled) + 1).reverse(), ...TIER_ORDER.slice(TIER(rolled) + 1)]
+  // A spot no family of the rolled tier fits falls to lower tiers, then to higher ones the room's mix allows: never to a tier the mix cut, or a night-only hunter (Strangler, L45+) stands in an L14 room.
+  const inMix = (t) => mix.find(([q]) => q === t)[1] > 0
+  const steps = ring ? ['H'] : [...TIER_ORDER.slice(0, TIER(rolled) + 1).reverse(), ...TIER_ORDER.slice(TIER(rolled) + 1).filter(inMix)]
   let tier, pool
   for (tier of steps) if ((pool = fits.filter((c) => c.f.forms.some((m) => m.tier === tier))).length) break
   if (!pool.length) return null

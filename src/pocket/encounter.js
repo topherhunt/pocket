@@ -39,13 +39,25 @@ export function packFor(lead, nearby, you) {
   return [lead, ...kin.slice(0, PACK_MAX - 1)]
 }
 
+// The chance a wild creature takes up the chase when you flee, by temperament: fleeing is always a gamble (combat.md, Fleeing).
+export const CHASE_CHANCE = { cautious: 0.25, cunning: 0.5, fierce: 0.75 }
+
+/** The seeded draw in [0, 1) that decides whether creature `id` chases in the fight seeded `seed`. */
+export function chaseRoll(seed, id) {
+  let h = seed >>> 0
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x01000193) >>> 0
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32
+}
+
 /**
- * Whether a wild creature follows you when you flee: not a cautious one, not one below half HP, and only one faster
- * than you on this ground. `yourSpeed` and `its.groundSpeed` are m/s.
+ * Whether a wild creature follows you when you flee: its `roll` (chaseRoll) is under its temperament's CHASE_CHANCE, wounded or not,
+ * and it is faster than you on this ground. `yourSpeed` and `its.groundSpeed` are m/s.
  */
-export function chases(its, yourSpeed) {
-  if (its.temperament === 'cautious' || its.hp < its.maxHp / 2) return false
-  return its.groundSpeed > yourSpeed
+export function chases(its, yourSpeed, roll) {
+  if (!(its.temperament in CHASE_CHANCE)) throw new Error(`chases: no chase chance for temperament ${its.temperament}`)
+  return roll < CHASE_CHANCE[its.temperament] && its.groundSpeed > yourSpeed
 }
 
 export const leashOf = (family) => (HUNTERS.has(family) ? HUNTER_LEASH_M : LEASH_M)

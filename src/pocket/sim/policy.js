@@ -3,7 +3,7 @@
 // swapping in from the six, taming and fleeing.
 
 import { CRIT_X, ROLL, choose, damage, resolveRound, statusEdge } from '../combat.js'
-import { chases } from '../encounter.js'
+import { chaseRoll, chases } from '../encounter.js'
 import { tameChance } from '../respect.js'
 
 export const MAX_ROUNDS = 80
@@ -146,7 +146,7 @@ export function playField(ff, intent, kit = null) {
       const at = new Map([[ff.target, { x: ff.at.x, z: ff.at.z }]])
       ff.update(0.1, { you: { x: ff.at.x, z: ff.at.z, headY: 0, standY: 1 }, wildAt: at, sees: () => true, groundSpeed: () => 0, yourSpeed: 0 })
     } else if (ff.phase === 'chase') {
-      for (const c of fight.creatures.values()) if (c.side === 'wild' && c.out && chases({ ...c, groundSpeed: c.speed / 8 }, CHASE_SPEED)) chasers.push({ id: c.id, tier: c.tier, family: c.family })
+      for (const c of fight.creatures.values()) if (c.side === 'wild' && c.out && chases({ ...c, groundSpeed: c.speed / 8 }, CHASE_SPEED, chaseRoll(fight.seed, c.id))) chasers.push({ id: c.id, tier: c.tier, family: c.family })
       ff.update(0.1, { you: { x: ff.at.x + 1e4, z: ff.at.z, headY: 1, standY: 1 }, wildAt: new Map(), sees: () => false, groundSpeed: () => 0, yourSpeed: CHASE_SPEED })
     } else throw new Error(`playField: phase ${ff.phase}`)
   }

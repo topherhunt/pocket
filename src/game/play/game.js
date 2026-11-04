@@ -1,6 +1,6 @@
 // PocketGame: all of the v5 game's state, constructible headless (design/pocket/systems/v5-client.md §C). Three-free; a renderer reads `player`, `wild`, `fight.session.view()` and the host's speakers, and calls `update(dt)`.
 //
-// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed}, hurt {n}, slots {n}, challenge {id} (guardians.js), town-talk {id}, buy-slot {}, tend {} (town.js), swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
+// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed}, hurt {n}, slots {n}, challenge {id} (guardians.js), town-talk {id}, buy-slot {}, tend {} (town.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
 //
 // Injected: `world` world.json (src/world/format.js); `ground` { surface(x, z), roomAt(x, z) -> room id | null, bounds(room) -> [x0, z0, x1, z1], standable(room) -> (x, z) -> y | null, coastM(x, z), waterLevel(x, z) -> y | null };
 // `rule` src/v5/move.js; `clock` a WorldClock (advanced by `update`); `save` { read() -> string | null, write(string) }; `bodies` roster.json's `forms`; `cover` (x, z) -> tree cover 0..1 or null; `corrupt` the decoded corrupt.bin or null; `vaultKey` (game) -> boolean, vault.js's vaultKeyHeld unless a test stubs it.
@@ -12,6 +12,8 @@ import { Health } from '../../v2/vitals.js'
 import { createPurse, give } from '../../v2/shops/economy.js'
 import { PocketHost } from '../../v2/talk/pocket-host.js'
 import { validateWorld } from '../../world/format.js'
+import { CARE_EVENTS } from './care.js'
+import { evolveWalkers } from './evolve.js'
 import { FightHost } from './fight-host.js'
 import { installGuardians } from './guardians.js'
 import { Progress } from './progress.js'
@@ -71,7 +73,8 @@ export class PocketGame {
     this.wild.onEncounter((enc) => (this.fight.on ? this.wild.release(enc.pack.map((p) => p.id)) : this.fight.begin(enc, this.player)))
     this.guardians = installGuardians(this, { corrupt })
     this.vaultKey = vaultKey
-    this.rules = { ...TOWN_EVENTS, ...makeSwimEvents(), ...makeVaultEvents({ key: vaultKey }) }
+    this.surveying = false
+    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...makeSwimEvents(), ...makeVaultEvents({ key: vaultKey }) }
 
     if (doc !== null) this.#load(doc)
   }
@@ -115,19 +118,35 @@ export class PocketGame {
       case 'hurt': return void this.health.harm(ev.n)
       case 'slots': return this.party.syncSlots(ev.n)
       case 'challenge': return this.guardians.challenge(ev.id)
+      case 'survey': return this.#survey(ev.on)
       default:
         if (Object.hasOwn(this.rules, ev.type)) return this.rules[ev.type](this, ev)
         throw new Error(`PocketGame: no event type ${ev.type}`)
     }
   }
 
-  // The clock, the quest layer (her arrivals), the wild round her and any fight's kneel and chase. A guardian's challenge is the frame loop's `challenge` event (guardians.due), not part of the tick.
+  // The clock, her walking creatures' hours, the quest layer (her arrivals), the wild round her and any fight's kneel and chase. A guardian's challenge is the frame loop's `challenge` event (guardians.due), not part of the tick.
   #tick(dt) {
     this.clock.advance(dt)
+    this.party.tick(this.clock.elapsed)
     const { x, z, yaw } = this.player
     this.host.update(this.clock.seconds, x, z)
-    this.wild.update({ x, z, yaw }, timeOf(this.clock), dt)
+    this.wild.update({ x, z, yaw, aloft: this.surveying }, timeOf(this.clock), dt)
     if (this.fight.on) this.fight.update(dt, { x, z, headY: this.pose.headY, standY: this.pose.standY })
+    else evolveWalkers(this)
+  }
+
+  /** The biome of the room she stands in, null in open water. */
+  roomBiome() {
+    const room = this.ground.roomAt(this.player.x, this.player.z)
+    return room === null ? null : this.world.graph.rooms[room].biome
+  }
+
+  // Survey flight (the desktop fly mode): the wild round her streams but never engages, no guardian challenges, and `player.y` stays on the ground under her. Refused mid-fight.
+  #survey(on) {
+    if (typeof on !== 'boolean') throw new Error(`PocketGame: survey wants a boolean, got ${on}`)
+    if (on && this.fight.on) throw new Error('PocketGame: no survey flight mid-fight')
+    this.surveying = on
   }
 
   /** One frame of `dt` seconds. */
@@ -199,6 +218,7 @@ export class PocketGame {
     const hours = sleepAt({ world: this.world, bed, at: this.player, health: this.health, party: this.party, clock: this.clock })
     this.bed = bed
     this.#toBed()
+    if (bed.place !== 'hut') evolveWalkers(this, true)
     this.save()
     return hours
   }

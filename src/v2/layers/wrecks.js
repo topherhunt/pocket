@@ -2,7 +2,7 @@
 
 import { smoothstep } from '../../sim/mathx.js'
 import { WORLD_HALF } from '../config.js'
-import { OPENING } from './world-plan.js'
+import { OPENING } from './opening.js'
 
 // Each piece's longest side in metres and how many remesh tiers shipped (a remesh drops a tier no seal holds). Every piece is laid with its long axis on local +x (render/wrecks.js turns the mast's off z); a hull half's intact end, stem or transom, is its +x end. The props' crates, barrels, sacks and rope coils are town-props.js's TOWN_PROPS.
 export const WRECK_KIT = {

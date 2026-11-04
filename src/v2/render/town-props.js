@@ -15,7 +15,7 @@ import { boxesOverlap, TOWN } from '../layers/towns.js'
 import { loadCritterGlb } from './critters.js'
 import { ladderGeometries } from './gen-props.js'
 import { CRAFTED } from './craft-props.js'
-import { TOWN_BANDS } from './towns.js'
+import { TOWN_BANDS } from './town-bands.js'
 
 // Each prop's longest side in metres (list.md Size) and how many tiers shipped: a remesh drops a tier no seal holds.
 // A `from` prop is another's mesh under a `tint` multiplied over its map.
@@ -79,7 +79,7 @@ export const TOWN_PROPS = {
   'bench-enchanter': { size: 1.8, tiers: 3 },
 }
 // Each biome's kit (list.md per coast): doorstep clutter, the door piece a house may take in place of its bench, the market's [id, count]s round the clearing, and the landing's boats (one each) and its [id, count]s along the shore.
-const KITS = {
+export const KITS = {
   forest: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'], door: null, trough: true, market: [['forest-well', 1], ['forest-stall', 1], ['lantern-post', 3], ['bench', 2], ['handcart', 1]], boats: ['forest-boat', 'forest-boat'], shore: [['forest-drying-rack', 1], ['fish-trap', 2], ['rope-coil', 1], ['barrel', 1], ['lantern-post', 1]] },
   swamp: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]], boats: ['swamp-punt', 'swamp-punt'], shore: [['swamp-net-rack', 1], ['swamp-mooring-post', 2], ['fish-trap', 2], ['rope-coil', 1]] },
   jungle: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]], boats: ['jungle-dugout', 'jungle-outrigger'], shore: [['jungle-drying-rack', 1], ['fish-trap', 2], ['rope-coil', 1], ['jungle-torch', 1]] },

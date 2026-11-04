@@ -5,6 +5,7 @@ import { hash32 } from '../sim/score.js'
 import { KIND, MOVE, dist2 } from './sculpt.js'
 import { ROOM5, islandLabel } from './room-lab.js'
 import { styleOf } from './style.js'
+import { LAYER, biomeLayer, snapGround } from '../world/ground-layers.js'
 import { spans } from './verify.js'
 import { SWAMP_WATER, carveSwamp } from './swamp-water.js'
 import { JITTER, octaveAt, octaveTable } from '../v3/island.js'
@@ -1285,6 +1286,19 @@ function terraOnce(graph, macro, id, variant, banned) {
     const rw = coastW[k] * (1 - smoothstep(6, 14, signed[k]))
     if (rw > 0 && !dk) for (const p of ['rock', 'rock2']) for (let ch = 0; ch < 3; ch++) look[p][ch] += (shoreRGB[k * 6 + 3 + ch] - look[p][ch]) * rw
     return look
+  }
+  // The vertex's ground layers [A, B, w of B in 0-255] at pixel k, height y: a deck, a water bed, a trail, a beach or the coast's rock is one layer, else the room's biome blended toward the nearest other room's.
+  const GL = { wood: LAYER.wood, mud: LAYER.mud, path: LAYER.path, sand: LAYER.sand, rock: LAYER.rock }
+  field.groundAt = (k, y, onPath) => {
+    const dk = deckOf[k] >= 0 ? decks[deckOf[k]] : null
+    if (dk && dk.kind !== 'stone' && y <= deckY[k] + 0.2 && y >= deckY[k] - 1.6) return snapGround(GL.wood, GL.wood, 0)
+    if (cut[k] === 2 && y < Lo[k] + 1.2) return snapGround(GL.mud, GL.mud, 0)
+    if (onPath) return snapGround(GL.path, GL.path, 0)
+    if (sandW[k] > 0 && y < 0.3 + Math.max(0, signed[k]) * 0.07 + 1.5 && sandW[k] >= 0.5) return snapGround(GL.sand, GL.sand, 0)
+    if (coastW[k] * (1 - smoothstep(6, 14, signed[k])) >= 0.5 && !dk) return snapGround(GL.rock, GL.rock, 0)
+    const a = biomeLayer(biomeOf(own[k])), b = other[k] >= 0 ? biomeLayer(biomeOf(other[k])) : a
+    if (sandW[k] > 0 && y < 0.3 + Math.max(0, signed[k]) * 0.07 + 1.5) return snapGround(a, GL.sand, sandW[k] * 255 * 2)
+    return snapGround(a, b, blend[k] * 255)
   }
 
   const lab = {

@@ -32,34 +32,20 @@ Within `START_RING.m` (400 m) of the opening cove, every surface group is a lone
 
 ## Town doors
 
-Topher's ruling (2026-11-03): wild creatures right near a town's entrance are about **20% lower level** than the gradient above would roll there, so a player stuck in a town above their strength always has some easy fights at the door. It applies after the gradient, on top of the village-edge discount, which lowers danger (the tier mix) but not this level cut. Not built: the radius around each entrance (first tuning: about 100 m) and where the cut is applied (`levelAt`, or the v5 room wild roll) are open.
-
-## What turns up
-
-**The mix:** each tier's share of encounters, read linearly between these:
-
-| Danger | Hatchling | Common | Seasoned | Formidable | Apex |
-|---|---|---|---|---|---|
-| 0 | 90% | 10% | | | |
-| 0.1 | 75% | 21% | 3% | 1% | |
-| 0.2 | 60% | 28.5% | 8% | 3% | 0.5% |
-| 0.4 | 45% | 32% | 15% | 6% | 2% |
-| 0.6 | 35% | 30% | 20% | 11% | 4% |
-| 0.8 | 28% | 24% | 25% | 18% | 5% |
-| 1 | 25% | 15% | 25% | 30% | 5% |
-
-Hatchlings never drop below a quarter. Every tier is in by 0.2, the forest's most remote ground, so each biome's surface holds them all: an apex is 0.5% of what turns up in the forest's deepest woods, past a ring of higher-level creatures. Within 100 m of a forest road, the coast or a village they stay under 1 in 400 encounters; where the forest meets a harder biome the share ramps up toward that biome's, which Topher accepts (an apex at a forest-jungle border 84 m from the coast).
-
-**The level:** a creature's level runs from its tier's first wild level at danger 0 to a top at danger 1, at the danger's fraction of the way, spread ±0.12 (triangular). The tops pass each tier's evolution band, because a band is not a cap: a creature whose condition never came grows on unevolved. Tops: hatchling 60, common 70, seasoned 80, formidable 90, apex 100. A hatchling is mostly level 1-12 in the forest, about 13-24 in the swamp and canyon, 25-36 in the jungle and desert, 37-48 in the snow, and up to 60 in the deepest caverns. A quarter of hatchlings anywhere (`LEVELS.lowTail`) are drawn evenly from level 1 up to that, so danger stretches the hatchling range upward without lifting its floor (Topher, 2026-10-21).
+Topher's ruling (2026-11-03): wild creatures right near a town's entrance are about **20% lower level** than the gradient above would roll there, so a player stuck in a town above their strength always has some easy fights at the door. It applies after the gradient, on top of the village-edge discount, which lowers danger (the tier mix) but not this level cut. Built in `src/game/play/wild-source.js` (`TOWN_DOOR`): a group within `TOWN_DOOR.m` (100 m) of a town's safe disc edge (the v5 world has no entrance point) has every member's `level` and `baseLevel` cut by `TOWN_DOOR.cut` (0.2), floored at 1. `check-game-rules` holds it.
 
 `wildRoll(danger, rand) -> { tier, level }`. The wildlife stream picks the family and form of that tier from the habitat.
 
-## XP: worth, not level
+## XP: relative to the foe
 
-Adopted for now (Topher, 2026-10-21; to revisit): XP stays linear but tells a level-1 apex from a level-1 hatchling.
+Topher's ruling (2026-11-04): a win's XP depends on the foe's power relative to the creature earning it, and each level costs more than the last. Damage and HP numbers are unchanged. Every constant is in the `XP` table in `src/v2/fight/party.js`, each with its meaning beside it.
 
-- **XP by worth:** beating a foe gives `XP.perWorth` (8) × its worth, the mean of its four stats with HP counted in stat units (`worth` in `src/pocket/sim/forest.js`). Stats are linear in level, so worth is too, and it carries the form's profile: a tanky form is worth more than a frail one at the same level. The next level still takes 8 × level.
-- **A tier term in the stats:** `TIER_STATS` scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.5, so a level-1 apex is half again as strong, and worth half again as much, as a level-1 hatchling. It is a sim placeholder; `statsAt` has no tier term until the creatures stream sets the stat curves.
+- **A win** pays `perWorth` (8) x the foe's worth (`worth` in `src/pocket/stats.js`: the mean of might, guard, speed and HP in stat units) x `min(cap, (foe worth / your worth)^exponent)`, with `exponent` 2 and `cap` 1.5. An equal foe pays 8 x its worth; a foe at half your power pays a quarter of that; a far stronger foe pays 1.5 times it. Several wild foes add up, and the sum splits over the creatures that fought.
+- **A level** costs `perWorth` x (2L + 0.25 L^2) XP at level L, so the cost grows faster than linearly. An even fight pays about 23% of a level at L10, 9.5% at L30, 3% at L100; level 30 by beating level-5 foes takes about 7,000 wins (`check-game-rules`).
+- **Walking** pays an hour as `walkShare` (0.1) of a win over a same-form level-`walkFoeLevel` (6) foe, by the same ratio: it feeds a hatchling and fades once the walker outgrows level 6. `PocketGame` ticks the Party from the world clock, so walking pays in play.
+- **A tier term in the stats:** `TIER_STATS` scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.75, so a level-1 apex is 1.75 times as strong, and worth 1.75 times as much, as a level-1 hatchling. It is a sim placeholder; `statsAt` has no tier term until the creatures stream sets the stat curves.
+
+The journey table below was measured under the earlier linear rule (8 x level to next). Under this rule the sim's careful journeys sit at level 6 after the first hour, 9 after four and 11 after eight (`check-pocket-play`), and no journey evolves in eight hours (most forms evolve at level 36): the pacing is now far slower and is an open tuning question for Topher.
 
 The sim's party picks each stint's ground: the most dangerous place where 50% of what turns up is at least 1 level under its top creature (`PLAY.dareShare` 0.5, `PLAY.dareBelow` 1 in journey.js; were 0.6 and 2). `XP.perWorth` moved from 3 to 8 when `LEVEL_BASE` fell from 6 to 1.5, which shrank worth. Ten careful players over eight play-hours (1 play-minute = 1 in-world hour):
 
@@ -72,5 +58,5 @@ The first evolution comes at about hour 6, since most forms evolve at level 36 (
 
 ## Open questions
 
-- **XP rate:** worth and the tier term are adopted for now; Topher will revisit them.
+- **XP rate:** the constants in the `XP` table are a first pick; the sim journeys have not been re-run under them.
 - **Which tops:** 60/70/80/90/100 is a first pick; Topher keeps the hatchling top at 60.

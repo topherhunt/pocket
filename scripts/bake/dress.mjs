@@ -9,7 +9,17 @@ import { readBundle } from './lib.mjs'
 export const TREE_SPECIES = { forest: ['oak-proc', 'pine'], jungle: ['strangler-proc', 'lanternfruit-4'], swamp: ['mangrove-3', 'drowned-1'], snow: ['pine', 'bristlecone-1'], canyon: ['joshua-proc', 'juniper-2'], desert: ['candelabra-1'] }
 export const TRUNK = 0.35 // trunk disc radius per unit of tree scale (m)
 export const CANOPY = 2.2 // canopy radius per unit of tree scale (m), for the cover raster
-const BUSH = { species: 'thicket', form: 'bush' }
+// Understory per biome: [flora-bank species, draw weight]. Each stands at its native size scaled by the baked bush scale over BUSH_SCALE (the scatter's median bush).
+export const UNDERSTORY = {
+  forest: [['antlerbush-1', 1]],
+  jungle: [['snapjaw-1', 2], ['trumpetbloom-1', 2], ['fiddlecrown-1', 2], ['stripeleaf-1', 2], ['flamebract-1', 1]],
+  swamp: [['gulletwort-3', 2], ['mistpuff-1', 3]],
+  snow: [['snowcandle-1', 1]],
+  canyon: [['stonecup-1', 1]],
+  desert: [['saltspire-4', 2], ['wellbarrel-1', 1]],
+}
+const BUSH_FORM = 'bush'
+const BUSH_SCALE = 1.85
 // A swamp's own trees are drowned broadleaves; its mangroves (src/v5/scatter.js, at the water's edge) stand on stilt roots.
 const SWAMP = { plain: { species: 'drowned-1', form: 'broadleaf' }, mangrove: { species: 'mangrove-3', form: 'mangrove' } }
 
@@ -52,7 +62,15 @@ export function dressFlora({ terraDir, rooms, biomeOf, places, seed }) {
       else add(T[t], T[t + 1], T[t + 2], T[t + 3], bank[u01(seed, Math.round(T[t] * 10), Math.round(T[t + 2] * 10), 0x2b) < 0.7 ? 0 : bank.length - 1], form, true)
     }
     for (let t = 0; t < M.length; t += 4) if (clear(M[t], M[t + 2])) add(M[t], M[t + 1], M[t + 2], M[t + 3], SWAMP.mangrove.species, SWAMP.mangrove.form, true)
-    for (let t = 0; t < B.length; t += 4) if (clear(B[t], B[t + 2])) add(B[t], B[t + 1], B[t + 2], B[t + 3], BUSH.species, BUSH.form, false)
+    const plants = UNDERSTORY[biome]
+    if (plants === undefined) throw new Error(`dress: no understory for biome ${biome}`)
+    const weight = plants.reduce((a, p) => a + p[1], 0)
+    for (let t = 0; t < B.length; t += 4) {
+      if (!clear(B[t], B[t + 2])) continue
+      let roll = u01(seed, Math.round(B[t] * 10), Math.round(B[t + 2] * 10), 0x3c) * weight
+      const species = (plants.find((p) => (roll -= p[1]) < 0) ?? plants[plants.length - 1])[0]
+      add(B[t], B[t + 1], B[t + 2], B[t + 3] / BUSH_SCALE, species, BUSH_FORM, false)
+    }
   }
   for (const h of places.hutTrees) add(h.x, h.y, h.z, 1, h.kind, styleOf(biomeOf(places.hut.room)).trees.form, true)
   for (const t of tiles.values()) {

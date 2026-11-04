@@ -12,14 +12,19 @@ import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { Bot } from '../src/game/bot/bot.js'
+import { FORMS } from '../src/pocket/stats.js'
 
 /** The beats before the guardians, in order; then every required guardian with the swim among them, the Vault and the portal. */
 const OPENING = ['wreck', 'survivor', 'pocket', 'hut-bed', 'first-win', 'town', 'inn', 'enchanter', 'first-tame']
 /** The swim's minute over the Vault's (check-v5-play's share). */
 const SWIM_SHARE = [0.5, 0.75]
 /** PocketGame's event types (game.js header). */
-const EVENTS = new Set(['tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'buy-slot', 'tend', 'swimquest', 'vault-open', 'portal-enter'])
+const EVENTS = new Set(['tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'buy-slot', 'creature-talk', 'creature-lead', 'creature-release', 'creature-feed', 'tend', 'swimquest', 'vault-open', 'portal-enter'])
 const MAX_TICKS = 3_000_000
+/** The first creature takes at least this long to L30 (00-requirements, pacing). */
+const L30_MINUTES = 180
+/** The ruling "Tier beats level": a party of low tiers plateaus, so she finishes on high tiers. */
+const TOP_TIERS = new Set(['F', 'A'])
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -59,6 +64,11 @@ if (pkg !== null) {
   const share = swim === null || vault === null ? null : swim / vault
   check(share !== null && share >= SWIM_SHARE[0] && share <= SWIM_SHARE[1], `the swim falls ${SWIM_SHARE[0] * 100}-${SWIM_SHARE[1] * 100}% of the way to the Vault`, share === null ? 'no swim or no Vault' : `minute ${swim} of ${vault}: ${(share * 100).toFixed(0)}%`)
   check(game.progress.unlocks.swim === true, 'the swim quest unlocked swimming')
+  const thirty = beats.find((b) => b.top >= 30)
+  const before = beats.filter((b) => b.top < 30).at(-1)
+  check(thirty !== undefined && before.minute >= L30_MINUTES, `no creature reaches L30 in the first ${L30_MINUTES} played minutes`, `L${before.top} still at minute ${before.minute}`)
+  const best = [...game.party.creatures.values()].sort((a, b) => b.level - a.level).slice(0, 2)
+  check(TOP_TIERS.has(FORMS[best[0].form].tier) && FORMS[best[1].form].tier !== 'H', 'her best creature at the end is tier F or A and the next is past hatchling', best.map((c) => `${c.form} ${FORMS[c.form].tier} L${c.level}`).join(', '))
 
   const types = new Set(game.log.map((e) => e.type))
   check([...types].every((t) => EVENTS.has(t)), 'every action the bot took is a PocketGame event in the log', [...types].sort().join(','))

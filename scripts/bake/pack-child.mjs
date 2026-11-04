@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { TILE, COLUMNS, NONE, FLAG, encodeWalkTile } from '../../src/world/format.js'
 import { TILE_HSTEP, quantize, encodeMesh } from '../../src/world/mesh.js'
+import { LAYER } from '../../src/world/ground-layers.js'
 import { parseArgs, readBundle, atomicWrite } from './lib.mjs'
 import { simplify, lockedVertices, thinBorders } from './simplify.mjs'
 
@@ -18,7 +19,7 @@ const corruptRooms = new Set(plan.corruptRooms)
 
 const tileRooms = new Map(plan.tiles.map((t) => [`${t.i},${t.j}`, t.rooms]))
 
-/** The vertices neighbour tile (ni, nj) holds on the plane where its axis `axis` (0 x, 2 z) sits at `plane` m: { along (quantized steps along the plane), y cm, nrm, col }. */
+/** The vertices neighbour tile (ni, nj) holds on the plane where its axis `axis` (0 x, 2 z) sits at `plane` m: { along (quantized steps along the plane), y cm, nrm, col, ground }. */
 function planeVerts(ni, nj, axis, plane) {
   const rooms = tileRooms.get(`${ni},${nj}`), out = new Map()
   if (!rooms) return []
@@ -26,11 +27,11 @@ function planeVerts(ni, nj, axis, plane) {
   for (const r of rooms) {
     let b
     try { b = readBundle(join(o.cache, `room-${r}`, `${ni}_${nj}.mesh`)) } catch (e) { if (e.code === 'ENOENT') continue; throw e }
-    const { position: P, normal: N, color: C } = b.arrays
+    const { position: P, normal: N, color: C, ground: Gr } = b.arrays
     for (let v = 0; v < P.length / 3; v++) {
       if (Math.round(P[v * 3 + axis] / TILE_HSTEP) !== qPlane) continue
       const along = Math.round(P[v * 3 + other] / TILE_HSTEP), y = Math.round(P[v * 3 + 1] * 100), key = `${along},${y}`
-      if (!out.has(key)) out.set(key, { along, y, nrm: [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], col: [C[v * 3], C[v * 3 + 1], C[v * 3 + 2]] })
+      if (!out.has(key)) out.set(key, { along, y, nrm: [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], col: [C[v * 3], C[v * 3 + 1], C[v * 3 + 2]], ground: [Gr[v * 3], Gr[v * 3 + 1], Gr[v * 3 + 2]] })
     }
   }
   return [...out.values()].sort((a, b) => a.along - b.along || a.y - b.y)
@@ -38,7 +39,7 @@ function planeVerts(ni, nj, axis, plane) {
 
 /** The tile's welded L0 mesh from every room's piece: vertices that quantize to the same point are one. Plane edges are split at the neighbour tile's plane vertices, so both sides of a tile edge carry the same points (no cracks). */
 function weld(i, j, rooms) {
-  const pos = [], nrm = [], col = [], index = []
+  const pos = [], nrm = [], col = [], gnd = [], index = []
   const byKey = new Map()
   let minY = Infinity, maxY = -Infinity
   const parts = []
@@ -68,6 +69,7 @@ function weld(i, j, rooms) {
         pos.push(x0 + qx * TILE_HSTEP, (qy + ymin) / 100, z0 + qz * TILE_HSTEP)
         nrm.push(a.normal[v * 3], a.normal[v * 3 + 1], a.normal[v * 3 + 2])
         col.push(a.color[v * 3], a.color[v * 3 + 1], a.color[v * 3 + 2])
+        gnd.push(a.ground[v * 3], a.ground[v * 3 + 1], a.ground[v * 3 + 2])
       }
       remap[v] = s
     }
@@ -113,7 +115,7 @@ function weld(i, j, rooms) {
             s = pos.length / 3
             byKey.set(key, s)
             pos.push(x0 + qx * step, (qy + ymin) / 100, z0 + qz * step)
-            nrm.push(...m.nrm); col.push(...m.col)
+            nrm.push(...m.nrm); col.push(...m.col); gnd.push(...m.ground)
           }
           if (s !== chain[chain.length - 1]) chain.push(s)
         }
@@ -126,7 +128,7 @@ function weld(i, j, rooms) {
     index.length = 0
     for (const v of next) index.push(v)
   }
-  return { position: Float32Array.from(pos), normal: Int8Array.from(nrm), color: Uint8Array.from(col), index: Uint32Array.from(index), ymin }
+  return { position: Float32Array.from(pos), normal: Int8Array.from(nrm), color: Uint8Array.from(col), ground: Uint8Array.from(gnd), index: Uint32Array.from(index), ymin }
 }
 
 function packMesh(t) {
@@ -181,7 +183,7 @@ function waterMesh(t, per, water, waters) {
   }
   if (!pos.length) return 0
   const V = pos.length / 3
-  const q = quantize({ position: Float32Array.from(pos), normal: Int8Array.from({ length: V * 3 }, (_, k) => (k % 3 === 1 ? 127 : 0)), color: Uint8Array.from({ length: V * 3 }, (_, k) => WATER_TINT[k % 3]) }, { x0, z0, hstep: TILE_HSTEP, ybase: Math.floor(minY * 100) })
+  const q = quantize({ position: Float32Array.from(pos), normal: Int8Array.from({ length: V * 3 }, (_, k) => (k % 3 === 1 ? 127 : 0)), color: Uint8Array.from({ length: V * 3 }, (_, k) => WATER_TINT[k % 3]), ground: Uint8Array.from({ length: V * 3 }, (_, k) => (k % 3 === 2 ? 0 : LAYER.mud)) }, { x0, z0, hstep: TILE_HSTEP, ybase: Math.floor(minY * 100) })
   const enc = encodeMesh({ ...q, index: V > 65535 ? Uint32Array.from(index) : Uint16Array.from(index) })
   atomicWrite(join(o.out, `t${t.i}_${t.j}.water`), enc)
   return enc.length

@@ -15,7 +15,7 @@ export function createSession(parent, params) {
   renderer.xr.setFramebufferScaleFactor(fbscale)
   renderer.xr.setFoveation(FOVEATION)
   parent.append(renderer.domElement)
-  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 4000)
+  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 20000)
   addEventListener('resize', () => {
     if (renderer.xr.isPresenting) return
     renderer.setSize(innerWidth, innerHeight)

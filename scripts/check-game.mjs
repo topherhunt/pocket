@@ -8,7 +8,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
 const ROOT = resolve(import.meta.dirname, '..')
-const GATES = ['check-move', 'check-world-format', 'check-world-package', 'check-world-view', 'check-game-walk', 'check-game-play', 'check-game-twins', 'check-v5-play', 'check-game-guardians', 'check-game-town', 'check-game-swamp', 'check-game-vault', 'check-game-bot', 'check-game-imports', 'check-game-browser', 'check-game-talk', 'check-game-tour', 'check-game-mainline-browser']
+const GATES = ['check-move', 'check-world-format', 'check-world-package', 'check-world-view', 'check-game-walk', 'check-game-play', 'check-game-rules', 'check-game-twins', 'check-v5-play', 'check-game-guardians', 'check-game-town', 'check-game-swamp', 'check-game-vault', 'check-game-bot', 'check-game-imports', 'check-game-browser', 'check-game-boot-browser', 'check-game-talk', 'check-game-tour', 'check-game-mainline-browser']
 const TAIL_LINES = 6
 const unlisted = readdirSync(resolve(ROOT, 'scripts')).filter((f) => /^check-game-.+\.mjs$/.test(f)).map((f) => f.slice(0, -4)).filter((n) => !GATES.includes(n))
 if (unlisted.length > 0) throw new Error(`check-game: ${unlisted.join(', ')} not in GATES; every check-game-* gate runs here`)

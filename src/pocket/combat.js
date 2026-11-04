@@ -44,6 +44,10 @@ export const stageX = (n) => (n >= 0 ? STAGE[n] : 1 / STAGE[-n])
 export const DREAD_BELOW = 0.4 // fear's HP threshold against a blinded foe
 export const STACKS = 3 // poison stacks this deep, each adding STACK_DOT of the base tick
 export const STACK_DOT = 0.5
+/** A tier F or A creature shrugs off a hold from any lower tier: holds would let a party of low tiers lock out its stats, and tier would stop mattering (00-requirements, "Tier beats level"). */
+const HOLDS = new Set(['sleep', 'blind', 'root'])
+const TIER_RANK = { H: 0, C: 1, S: 2, F: 3, A: 4 }
+const shrugs = (t, status, by) => TIER_RANK[t.tier] >= TIER_RANK.F && TIER_RANK[by.tier] < TIER_RANK[t.tier] && HOLDS.has(status)
 const CURABLE = ['burn', 'poison', 'chill', 'sunder', 'blind']
 export const NEAR_BEST = 0.1
 export const TEMPERAMENT_FLEE = { cautious: 1.2, cunning: 0.7, fierce: 0.3 }
@@ -257,11 +261,11 @@ function hitValue(fight, c, f, move, threatOf) {
   }
   if (move.element === 'Water' && f.status.burn) v -= (DOT.burn * f.maxHp * (f.status.burn - fight.round)) / f.hp
   if (move.inflict && !f.status[move.inflict.status]) v += inflictChance(move.inflict, f) * inflictValue(fight, c, move, move.inflict.status, f, threatOf)
-  if (move.effect === 'blind' && !f.status.blind) v += BLIND_MISS * threatOf * turns(c, [f], move) + dreadValue(fight, c, f)
+  if (move.effect === 'blind' && !f.status.blind && !shrugs(f, 'blind', c)) v += BLIND_MISS * threatOf * turns(c, [f], move) + dreadValue(fight, c, f)
   if (move.effect === 'mark' && !f.status.mark) v += leverage(fight, c, f, 'mark') * 0.85 * MARK_HITS * 0.8
-  if (move.effect === 'root' && !f.status.root) v += (f.side === 'wild' || fight.kind === 'challenge' ? 0.2 : 0.4) + leverage(fight, c, f, 'root') * 0.85 + (1 - ROOT_X) * threatOf * turns(c, [f], move)
+  if (move.effect === 'root' && !f.status.root && !shrugs(f, 'root', c)) v += (f.side === 'wild' || fight.kind === 'challenge' ? 0.2 : 0.4) + leverage(fight, c, f, 'root') * 0.85 + (1 - ROOT_X) * threatOf * turns(c, [f], move)
   if (move.stage) v += stageValue(fight, c, f, move, [f], threatOf)
-  if (move.effect === 'sleep' && canSleep(fight, f)) v += (move.acc || 1) * threatOf * (1 + (sleepMean(f) - 1) * SLEEP_PAYS)
+  if (move.effect === 'sleep' && canSleep(fight, c, f)) v += (move.acc || 1) * threatOf * (1 + (sleepMean(f) - 1) * SLEEP_PAYS)
   if (move.power > 0 && asleep(fight, f) && sleepLeft(fight, f) > 0 && expectedHit(fight, c, f, move) >= WAKE_HIT * f.maxHp && expected(fight, c, f, move) < f.hp) v -= sleepLeft(fight, f) * WAKE_COST
   if (move.effect === 'fear' && f.hp - (move.power > 0 ? expected(fight, c, f, move) : 0) < fearBelow(f) * f.maxHp) v += 0.5 + threatOf
   return v * (0.5 + threatOf)
@@ -275,7 +279,7 @@ const SLEEPER_THREAT = 0.4 // the threat a sleeper is counted at when valuing bu
 const upcoming = (fight) => fight.round + (fight.picking ? 0 : 1)
 const asleep = (fight, f) => f.status.sleep >= upcoming(fight)
 const sleepLeft = (fight, f) => f.status.sleep - upcoming(fight)
-const canSleep = (fight, f) => !f.status.sleep && f.alert < upcoming(fight)
+const canSleep = (fight, c, f) => !shrugs(f, 'sleep', c) && !f.status.sleep && f.alert < upcoming(fight)
 const sleepCap = (f) => Math.max(1, SLEEP_ROUNDS - f.sleeps)
 const sleepMean = (f) => (1 + sleepCap(f)) / 2
 // One hit of `move` at its mean roll, statuses and all: what wakes a sleeper.
@@ -331,6 +335,7 @@ function leverage(fight, c, f, status) {
 
 // What landing `status` on `f` is worth, in the units of a hit's share of the foe's HP.
 function inflictValue(fight, c, move, status, f, threatOf) {
+  if (shrugs(f, status, c)) return 0
   if (status === 'poison') {
     const next = Math.min(STACKS, (f.poisonStacks || 0) + 1)
     return Math.min(1, (DOT.poison * (1 + STACK_DOT * (next - 1)) * (SPAN.poison + 1) * f.maxHp) / f.hp) * 0.8
@@ -462,7 +467,7 @@ function wake(fight, c, cause, say) {
 
 // Puts `t` to sleep for a seeded 1..cap rounds, the round it lands in the first; the alert and the sleeps it has had resist it.
 function lull(fight, c, move, t, say) {
-  if (t.status.sleep || t.alert >= fight.round) return say({ type: 'resist', id: c.id, move: move.name, target: t.id })
+  if (shrugs(t, 'sleep', c) || t.status.sleep || t.alert >= fight.round) return say({ type: 'resist', id: c.id, move: move.name, target: t.id })
   const rounds = 1 + Math.floor(draw(fight) * Math.max(1, SLEEP_ROUNDS - t.sleeps))
   t.sleeps++
   t.status.sleep = fight.round + rounds - 1
@@ -511,7 +516,7 @@ function brew(fight, c, t, e) {
     if (t.side !== 'wild') throw new Error('item: a gift is for a wild creature')
     bump(fight, t.id, c.owner, e.respect)
   } else if (e.k === 'wildness') t.wildness = Math.max(0, t.wildness + e.delta)
-  else if (e.k === 'root') t.status.root = fight.round + 1
+  else if (e.k === 'root' && !shrugs(t, 'root', c)) t.status.root = fight.round + 1
   else if (e.k === 'cure') { delete t.status[e.status]; if (e.status === 'poison') t.poisonStacks = 0 }
   else if (e.k === 'ward') t.ward = { element: e.element, until: fight.round + e.rounds, x: e.x }
   else throw new Error(`item: ${e.k} is not an effect on the field`)
@@ -601,6 +606,7 @@ function act(fight, c, a, say) {
       t.shields = (t.shields || 0) + 1
     }
     else if (move.effect === 'sleep') lull(fight, c, move, t, say)
+    else if (shrugs(t, move.effect, c)) say({ type: 'resist', id: c.id, move: move.name, target: t.id })
     else if (move.effect) { t.status[move.effect] = fight.round + SPAN[move.effect]; if (move.effect === 'mark') t.marks = MARK_HITS }
     if (move.cure) { for (const k of CURABLE) delete t.status[k]; t.poisonStacks = 0 }
     if (move.effect) say({ type: 'effect', id: c.id, move: move.name, effect: move.effect, target: t.id })
@@ -627,6 +633,7 @@ function restage(fight, c, t, move, say) {
 
 // Lands `status` on `t`; poison on the already poisoned stacks (up to STACKS) and starts its span over.
 function afflict(fight, c, move, t, status, say) {
+  if (shrugs(t, status, c)) return say({ type: 'resist', id: c.id, move: move.name, target: t.id })
   t.status[status] = fight.round + SPAN[status]
   if (status === 'poison') t.poisonStacks = Math.min(STACKS, (t.poisonStacks || 0) + 1)
   say({ type: 'status', id: c.id, move: move.name, target: t.id, status, stacks: status === 'poison' ? t.poisonStacks : undefined })

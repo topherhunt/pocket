@@ -394,5 +394,23 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   check(JSON.stringify(again.f.log) === JSON.stringify(b.f.log), 'a fight with riders resolves identically from the same seed and picks')
 }
 
+// Tier beats level: the two top tiers shrug off the holds that would lock any foe out of its stats.
+{
+  const hit = (tier, move, by = 'C') => {
+    const big = (id, o) => ({ ...creature(id, o), hp: 9999, maxHp: 9999 })
+    const f = solo(71, [big('a', { elements: ['Wind'], moves: [move], speed: 3, tier: by })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 0.5, tier })])
+    const ev = resolveRound(f, order('a', { kind: 'move', move, target: 'w' }, f))
+    return { held: f.creatures.get('w').status[MOVES[move].effect], said: ev.some((e) => e.type === 'resist' && e.target === 'w') }
+  }
+  for (const [move, status] of [['hush', 'sleep'], ['spores', 'blind']]) {
+    check(hit('S', move).held, `${status} lands on a tier S foe`)
+    for (const tier of ['F', 'A']) {
+      const r = hit(tier, move)
+      check(!r.held && r.said, `a tier ${tier} foe shrugs off ${status} from a lower tier and the fight says so`, JSON.stringify(r))
+    }
+    check(hit('F', move, 'F').held, `${status} from a tier F creature lands on a tier F foe`)
+  }
+}
+
 console.log(failures ? `\n${failures} FAIL` : '\nall ok')
 process.exit(failures ? 1 : 0)

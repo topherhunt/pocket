@@ -112,14 +112,14 @@ function walkGate(name, f) {
 }
 for (const biome of ['jungle', 'canyon', 'snow']) walkGate(`the patch restyled ${biome}`, sculpt({ ...LAB, biome }))
 
-const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits, shares: ROOM5.shares })
+const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 42, minExits: ROOM5.minExits, shares: ROOM5.shares })
 const many = graph.rooms.filter((r) => r.exits.length >= 3).length
 check(many >= graph.rooms.length * 0.9, `most rooms have at least 3 exits: ${many} of ${graph.rooms.length}`)
-// Rooms on one sheet (09-terrain-v5.md "One sheet"): seed 1's steepest (forest, snow, canyon) and two flat ones (swamp, forest), forest 15 and jungle 30; 74 lies on the coast.
+// Rooms on one sheet (09-terrain-v5.md "One sheet"): seed 1's 42-room graph: the steepest forest (11), snow (18) and canyon (6), the flat swamp (34) and forest (30), the jungle settlement room 15, the wreck room 5, and the rocky-coast desert room 21.
 const built = new Map(), room = (id) => { if (!built.has(id)) built.set(id, terraRoom(graph, macro, id).field); return built.get(id) }
 const kinds = new Set(), LEDGE_LEAST = { swamp: 0.3, desert: 0.3 } // the least ledge per metre of path, 0.5 elsewhere
 let dropRooms = 0, ropeRooms = 0
-for (const id of [44, 76, 33, 74, 5, 15, 30]) {
+for (const id of [11, 18, 6, 34, 30, 21, 5, 15]) {
   const f = room(id), { lab, terra } = f, grid = walkGate(`room ${id} (${lab.biome})`, f), top = topSurface(f, grid), sp = verify(f, grid).spans
   terra.borders.forEach((b) => kinds.add(b))
   check(!lab.room.lost.length && terra.traps === 0, `room ${id} has an exit beside every door and no ground walked into but not out of (${lab.room.lost.length} lost, ${terra.traps} trapped spans)`)
@@ -168,7 +168,7 @@ for (const id of [44, 76, 33, 74, 5, 15, 30]) {
   check(!shut.length, `room ${id}'s doorways stand open at the cell line${shut.length ? ': not to ' + shut.map((d) => d.to).join(', ') : ''}`)
   const plugged = doorsUnreached(f, id)
   check(!plugged.length, `room ${id}'s floor walks from each exit to within 2 m of its door point${plugged.length ? ': not to ' + plugged.join(', ') : ''}`)
-  if (id === 74) check(f.kind.some((k) => k === KIND.WATER), `room 74 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water`)
+  if (id === 21) check(f.kind.some((k) => k === KIND.WATER), `room 21 meets the sea: ${f.kind.filter((k) => k === KIND.WATER).length} px of water`)
   const sea = underSea(f, id, verify(f, grid))
   check(!sea.walked && !sea.route, `room ${id} stays above the sea: ${sea.text}`)
 }
@@ -190,7 +190,7 @@ check(dropRooms >= ropeRooms, `rooms take a 1.8-3 m drop for their one-way hop a
   }
   check(rock >= 0.4 * pts && rock <= 0.6 * pts, `the coast is about half beach, half rocky: ${((100 * rock) / pts).toFixed(0)}% rocky of ${pts} coast points`)
 }
-for (const id of [graph.start, 74, 30]) { // A rocky shore's lip stands a droppable 1.8-3 m over the sea, never 0.8-1.8 or 3-4 (R9); the share allows the lip's ends, where it eases into beach. Lip: the room's floor 0-2 m in from the waterline where the coast is rocky.
+for (const id of [graph.start, 21, 30]) { // A rocky shore's lip stands a droppable 1.8-3 m over the sea, never 0.8-1.8 or 3-4 (R9); the share allows the lip's ends, where it eases into beach. Lip: the room's floor 0-2 m in from the waterline where the coast is rocky.
   const f = room(id), t = f.terra, lip = []
   for (let k = 0; k < f.N; k++) if (t.label[k] === id && t.coast[k] > 0.9 && t.signed[k] >= 0 && t.signed[k] < 2 && f.kind[k] === KIND.FLOOR) lip.push(f.F[k])
   const bad = lip.filter((y) => (y > MOVE.step && y < MOVE.ledge) || (y > MOVE.safe && y < MOVE.death)).length
@@ -211,12 +211,12 @@ for (const id of [graph.start, 74, 30]) { // A rocky shore's lip stands a droppa
   const hs = sg(...hut.at), lv = disc(f, hut)
   check(hs >= 10 && hs <= 30 && lv.level >= 0.9, `room ${graph.start}'s hut glade is level, 10-30 m from the shore: ${hs.toFixed(1)} m, ${(100 * lv.level).toFixed(0)}% within 0.75 m`)
 }
-for (const id of [1, 8, 29]) { // Towns and settlements: the place glade's disc is floor, 90% of it within 0.75 m of its centre, at least 20 m (settlements 14 m) across in radius, reached by 2 paths.
+for (const id of [12, 16, 15]) { // Towns and settlements: the place glade's disc is floor, 90% of it within 0.75 m of its centre, at least 20 m (settlements 14 m) across in radius, reached by 2 paths.
   const f = room(id), d = f.lab.nodes.find((q) => q.place === graph.rooms[id].place.kind), lv = disc(f, d), deg = f.lab.edges.filter((e) => e.a === d.id || e.b === d.id).length
   check(d.r >= (d.place === 'town' ? 20 : 14) && lv.floor >= 0.95 && lv.level >= 0.9 && deg >= 2, `room ${id}'s ${d.place} glade is flat: radius ${d.r.toFixed(0)} m, ${(100 * lv.floor).toFixed(0)}% floor, ${(100 * lv.level).toFixed(0)}% within 0.75 m, ${deg} paths`)
 }
 // Seams: two neighbouring rooms' fields agree within 8 m of the line they share (where both draw), inside both patches, wherever the value is within 3 m of the surface (deeper air or rock is never meshed).
-for (const id of [44, 33]) {
+for (const id of [11, 33]) {
   const a = room(id), to = a.lab.nodes.find((d) => d.kind === 'exit').to, b = room(to), [ax, az] = a.lab.room.origin, [bx, bz] = b.lab.room.origin, la = a.terra.label, lb = b.terra.label
   const inside = (f, i, j) => i >= 16 && j >= 16 && i <= f.n - 17 && j <= f.n - 17, C = (v) => Math.max(-3, Math.min(3, v))
   let probed = 0, worst = 0

@@ -1,9 +1,10 @@
-// mountPlay: runs PocketGame in the browser (design/pocket/systems/v5-client.md §C). Wild creatures draw as placeholder boxes, guardians as bodies at their doors, the first town and the Vault and portals as meshes; talk, the services where she stands (beds, the town, the swim quest, the Vault) and the fight's buttons share one panel that the pointer ray (or the keys E and 1-9) drives. All game state changes go through PocketGame.apply.
+// mountPlay: runs PocketGame in the browser (design/pocket/systems/v5-client.md §C). Wild creatures and guardians draw as roster meshes (world/creatures.js), the towns, wrecks, settlements, people and the Vault and portals as meshes; talk, the services where she stands (beds, the town, the swim quest, the Vault) and the fight's buttons share one panel that the pointer ray (or the keys E and 1-9) drives. All game state changes go through PocketGame.apply.
 //
 // ctx (every field required):
 //   THREE        the three namespace (src/three-instance.js)
 //   scene        the Scene; the bodies and the panel are added to it
 //   camera       the PerspectiveCamera; the panel opens in front of it
+//   renderer     the WebGLRenderer (the far cards are photographed with it)
 //   pointer      src/game/xr/pointer.js's { panels, cast(node) }
 //   source       the loaded package { base, manifest, world } (world/source.js loadSource)
 //   tiles        Map of tile name -> decoded WalkTile that the integrator's ground also reads; mountPlay never writes it
@@ -21,13 +22,19 @@ import { tileName, tileOf } from '../../world/format.js'
 import { PocketGame, TALK_M } from './game.js'
 import { siteTiles, worldGround } from './adapter.js'
 import { bedAt } from './rest.js'
+import { careOffers } from './care.js'
 import { swimRefusal } from './swim.js'
 import { elderOf, innBed, townOffers } from './town.js'
 import { installVault } from './vault.js'
 import { hutLayout } from '../../v2/layers/hut.js'
 import { BED_REACH_M } from '../../v2/vitals.js'
-import { createBodies, mountGuardianBodies } from '../world/bodies.js'
-import { buildTownMesh, firstTownOf } from '../world/buildings.js'
+import { mountCreatures } from '../world/creatures.js'
+import { tickCards } from '../world/card-pool.js'
+import { buildTownMesh } from '../world/buildings.js'
+import { layTownProps } from '../world/town-props.js'
+import { Wrecks } from '../world/wrecks.js'
+import { Settlements } from '../world/settlements.js'
+import { mountPeople } from '../world/people.js'
 import { mountLandmarks } from '../world/landmarks.js'
 import { SELECT } from '../world/select.js'
 import { WILD as SPAWN } from '../../pocket/wild-world.js'
@@ -39,25 +46,32 @@ const SAVE_EVERY_S = 30
 /** Guardian bodies and portals draw within the resident terrain's radius; past it only far.mesh stands, and each would be a draw call of a few pixels. */
 const DRAW_M = SELECT.radius
 const LOAD_BATCH = 16
+/** A town's buildings draw within this many metres of its centre beyond its disc. */
+const TOWN_DRAW_M = 450
 const PANEL = { w: 0.9, h: 0.72, px: 640, ahead: 1.1, rowPx: 44 }
 const LEAVE = '__leave'
 const HAIL = '__hail'
 
 export async function mountPlay(ctx) {
-  const { THREE, scene, camera, pointer, source, tiles, loadTile, bodies, cover, corrupt, save, pose } = ctx
+  const { THREE, scene, camera, renderer, pointer, source, tiles, loadTile, bodies, cover, corrupt, save, pose } = ctx
   // Construction lays the towns on the ground, so the tiles under them are in first (adapter.js siteTiles).
   const first = siteTiles(source.world, source.manifest).filter((t) => !tiles.has(tileName(t.i, t.j)))
   for (let k = 0; k < first.length; k += LOAD_BATCH) await Promise.all(first.slice(k, k + LOAD_BATCH).map((t) => loadTile(t.i, t.j)))
   const ground = worldGround({ world: source.world, manifest: source.manifest, tiles })
   const game = new PocketGame({ world: { ...source.world, seed: source.world.seed }, ground, rule, clock: new WorldClock({ anchorMs: 0 }), save, bodies, cover, corrupt })
   const vault = installVault(game, { key: game.vaultKey })
-  const guardBodies = createBodies(THREE)
-  const guardView = mountGuardianBodies({ scene, bodies: guardBodies, roster: game.guardians.roster, beaten: (id) => game.guardians.beaten(id), drawM: DRAW_M })
-  const town = buildTownMesh(THREE, firstTownOf(game.world))
-  scene.add(town)
+  const creatures = await mountCreatures({ THREE, scene, renderer, game, drawM: DRAW_M })
+  const { places } = game.world
+  const towns = places.towns.map((t) => ({ t, mesh: buildTownMesh(THREE, t) }))
+  for (const { mesh } of towns) scene.add(mesh)
+  const wrecks = await Wrecks.create(scene, { opening: places.wreck, sites: game.world.wrecks, ground })
+  const townProps = await Wrecks.groups(scene, { ground, groups: places.towns.map(layTownProps) })
+  const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
+  const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages], ground, ready: settleReady })
+  const people = await mountPeople({ scene, camera, world: game.world, ground })
   const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portals: vault.portalsOpen }, drawM: DRAW_M })
   const asked = new Set()
-  let warmed = false, saveIn = SAVE_EVERY_S, wasSelect = false, talk = null
+  let warmed = false, saveIn = SAVE_EVERY_S, wasSelect = false, talk = null, care = false // `care`: the C key shows the feed and talk rows for her walking creatures
 
   // ---- tile residency: the player's room and the rooms round her must be fully in before the game steps
   const missing = () => {
@@ -78,28 +92,6 @@ export async function mountPlay(ctx) {
       asked.add(name)
       loadTile(t.i, t.j).catch((e) => { throw new Error(`mountPlay: tile ${name}: ${e.message}`) })
     }
-  }
-
-  // ---- wild bodies: one box per live creature, keyed by id
-  const boxGeo = new THREE.BoxGeometry(0.5, 0.45, 1)
-  const meshes = new Map()
-  const tint = (tier) => new THREE.Color().setHSL((tier.charCodeAt(0) * 0.137) % 1, 0.55, 0.5)
-  const drawWild = () => {
-    const seen = new Set()
-    for (const c of game.wild.creatures) {
-      if (c.mode === 'gone' || c.dying !== null) continue
-      seen.add(c.id)
-      let m = meshes.get(c.id)
-      if (m === undefined) {
-        m = new THREE.Mesh(boxGeo, new THREE.MeshLambertMaterial({ color: tint(c.tier) }))
-        m.scale.setScalar(c.size)
-        meshes.set(c.id, m)
-        scene.add(m)
-      }
-      m.position.set(c.x, c.y + 0.225 * c.size, c.z)
-      m.rotation.y = c.heading
-    }
-    for (const [id, m] of meshes) if (!seen.has(id)) { scene.remove(m); m.material.dispose(); meshes.delete(id) }
   }
 
   // ---- the panel: a canvas plane holding the talk or the fight's buttons
@@ -163,6 +155,7 @@ export async function mountPlay(ctx) {
     if (talk !== null && Math.hypot(talk.x - game.player.x, talk.z - game.player.z) > TALK_M) talk = null
     if (talk !== null) return { title: talk.name, lines: [talk.text], options: [...talk.options.map((o) => ({ ...o, detail: '', enabled: true })), { id: LEAVE, label: 'Leave', detail: '', enabled: true }] }
     offered = services()
+    if (care) for (const o of careOffers(game)) offered.set(o.id, { label: o.label, detail: o.detail, enabled: o.enabled, run: () => ({ name: 'Your creatures', text: `Respect is ${game.apply(o.event)} now.` }) })
     const s = nearest()
     const options = [...(s === null ? [] : [{ id: HAIL, label: 'Talk', detail: '', enabled: true }]), ...[...offered].map(([id, o]) => ({ id, label: o.label, detail: o.detail, enabled: o.enabled }))]
     if (options.length === 0) return null
@@ -234,7 +227,9 @@ export async function mountPlay(ctx) {
     if (row !== undefined && row.enabled) choose(row.id)
   }
   const onKey = (e) => {
-    if (e.repeat || !panel.visible) return
+    if (e.repeat) return
+    if (e.key === 'c' || e.key === 'C') { if (!game.fight.on) care = !care; return }
+    if (!panel.visible) return
     if (e.key === 'e' || e.key === 'E') pick(0)
     else if (e.key >= '1' && e.key <= '9') pick(Number(e.key) - 1)
   }
@@ -267,8 +262,10 @@ export async function mountPlay(ctx) {
   }
 
   // ---- the frame
+  let drawClock = 0 // seconds of frames drawn: animation phase only, never game state
   function update(dt, { select, aimNode }) {
     if (!Number.isFinite(dt) || dt < 0) throw new Error(`mountPlay: dt ${dt}`)
+    drawClock += dt
     const p = pose()
     const at = game.player
     if (p.x !== at.x || p.y !== at.y || p.z !== at.z || p.yaw !== at.yaw) game.apply({ type: 'move', x: p.x, y: p.y, z: p.z, yaw: p.yaw })
@@ -283,10 +280,14 @@ export async function mountPlay(ctx) {
     game.update(dt)
     const due = game.guardians.due()
     if (due !== null) game.challenge(due)
-    guardView.sync(at.x, at.z)
     landmarks.update(dt, at.x, at.z)
+    for (const { t, mesh } of towns) mesh.visible = Math.hypot(t.x - at.x, t.z - at.z) < t.disc.r + TOWN_DRAW_M
+    wrecks.update(at.x, at.z)
+    townProps.update(at.x, at.z)
+    settlements.update(at.x, at.z)
+    people.update(at.x, at.z, drawClock, dt)
     saveIn -= dt
-    if (saveIn <= 0 && !game.fight.on) { saveIn = SAVE_EVERY_S; game.save() }
+    if (saveIn <= 0 && !game.fight.on && !game.surveying) { saveIn = SAVE_EVERY_S; game.save() }
 
     refreshPanel()
     if (select && !wasSelect && panel.visible && aimNode !== null) {
@@ -294,20 +295,21 @@ export async function mountPlay(ctx) {
       if (r !== null) { choose(r.id); refreshPanel() }
     }
     wasSelect = select
-    drawWild()
+    tickCards(drawClock)
+    creatures.update(dt, { x: at.x, z: at.z, yaw: at.yaw }, camera)
   }
 
   function dispose() {
     window.removeEventListener('keydown', onKey)
     pointer.panels.delete(panel)
     scene.remove(panel)
-    for (const m of meshes.values()) { scene.remove(m); m.material.dispose() }
-    meshes.clear()
-    boxGeo.dispose()
-    guardView.dispose()
-    guardBodies.dispose()
+    creatures.dispose()
     landmarks.dispose()
-    scene.remove(town)
+    for (const { mesh } of towns) scene.remove(mesh)
+    wrecks.dispose()
+    townProps.dispose()
+    settlements.dispose()
+    people.dispose()
     texture.dispose()
     panel.geometry.dispose()
     panel.material.dispose()

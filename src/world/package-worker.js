@@ -38,7 +38,7 @@ async function init(msg) {
 async function terrain(msg) {
   const meshes = await Promise.all(msg.paths.map(async (p) => decodeMesh(await bytesOf(p))))
   const m = mergeMeshes(meshes, msg.origin)
-  return { value: m, transfer: [m.position.buffer, m.normal.buffer, m.color.buffer, m.index.buffer] }
+  return { value: m, transfer: [m.position.buffer, m.normal.buffer, m.color.buffer, m.ground.buffer, m.index.buffer] }
 }
 
 // One tile's flora: `groups` (items by `species/form`, 5 floats each: x, y, z, scale, yaw) and `trunks` ({ x, z, r } obstacles for the walk).

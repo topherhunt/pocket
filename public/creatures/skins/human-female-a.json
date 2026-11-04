@@ -1,0 +1,157 @@
+{
+ "tile": 256,
+ "cols": 6,
+ "vScale": 1.75,
+ "looks": [
+  {
+   "name": "f-weaver",
+   "set": "common",
+   "role": "weaver"
+  },
+  {
+   "name": "f-herbalist",
+   "set": "forest",
+   "role": "herbalist"
+  },
+  {
+   "name": "f-ranger",
+   "set": "forest",
+   "role": "ranger"
+  },
+  {
+   "name": "f-hermit",
+   "set": "unique",
+   "role": "hermit"
+  },
+  {
+   "name": "f-villager",
+   "set": "common",
+   "role": "villager"
+  },
+  {
+   "name": "f-innkeeper",
+   "set": "common",
+   "role": "innkeeper"
+  },
+  {
+   "name": "f-enchanter",
+   "set": "common",
+   "role": "enchanter"
+  },
+  {
+   "name": "f-alchemist",
+   "set": "common",
+   "role": "alchemist"
+  },
+  {
+   "name": "f-forest-fisher",
+   "set": "forest",
+   "role": "fisher"
+  },
+  {
+   "name": "f-forest-shepherd",
+   "set": "forest",
+   "role": "shepherd"
+  },
+  {
+   "name": "f-snow-villager",
+   "set": "snow",
+   "role": "villager"
+  },
+  {
+   "name": "f-snow-furwife",
+   "set": "snow",
+   "role": "trapper"
+  },
+  {
+   "name": "f-snow-weaver",
+   "set": "snow",
+   "role": "weaver"
+  },
+  {
+   "name": "f-snow-shieldmaiden",
+   "set": "snow",
+   "role": "shieldmaiden"
+  },
+  {
+   "name": "f-swamp-villager",
+   "set": "swamp",
+   "role": "villager"
+  },
+  {
+   "name": "f-swamp-netmaker",
+   "set": "swamp",
+   "role": "fisher"
+  },
+  {
+   "name": "f-swamp-reedcutter",
+   "set": "swamp",
+   "role": "farmer"
+  },
+  {
+   "name": "f-swamp-healer",
+   "set": "swamp",
+   "role": "healer"
+  },
+  {
+   "name": "f-jungle-villager",
+   "set": "jungle",
+   "role": "villager"
+  },
+  {
+   "name": "f-jungle-hunter",
+   "set": "jungle",
+   "role": "hunter"
+  },
+  {
+   "name": "f-jungle-gatherer",
+   "set": "jungle",
+   "role": "farmer"
+  },
+  {
+   "name": "f-jungle-shaman",
+   "set": "jungle",
+   "role": "alchemist"
+  },
+  {
+   "name": "f-canyon-villager",
+   "set": "canyon",
+   "role": "villager"
+  },
+  {
+   "name": "f-canyon-prospector",
+   "set": "canyon",
+   "role": "miner"
+  },
+  {
+   "name": "f-canyon-rider",
+   "set": "canyon",
+   "role": "shepherd"
+  },
+  {
+   "name": "f-canyon-sentry",
+   "set": "canyon",
+   "role": "guard"
+  },
+  {
+   "name": "f-desert-villager",
+   "set": "desert",
+   "role": "villager"
+  },
+  {
+   "name": "f-desert-trader",
+   "set": "desert",
+   "role": "caravan-trader"
+  },
+  {
+   "name": "f-desert-rider",
+   "set": "desert",
+   "role": "tamer"
+  },
+  {
+   "name": "f-desert-dyer",
+   "set": "desert",
+   "role": "artisan"
+  }
+ ]
+}

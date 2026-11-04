@@ -14,7 +14,7 @@ import { loadMacroNode } from './lib/v4-macro.mjs'
 
 let failed = 0
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++ }
-const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits, shares: ROOM5.shares })
+const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 42, minExits: ROOM5.minExits, shares: ROOM5.shares })
 const only = process.argv[2] ? new Set(process.argv.slice(2).map(Number)) : null
 const content = planContent(graph, { seed: 1 })
 const swamps = graph.rooms.filter((r) => r.biome === 'swamp' && (!only || only.has(r.id)))

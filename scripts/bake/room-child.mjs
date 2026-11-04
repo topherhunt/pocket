@@ -39,7 +39,7 @@ const pieces = clipToTiles(mesh, ox, oz, (cx, cz) => own[pix(cx, cz)] !== 0)
 const tiles = new Set()
 let tris = 0
 for (const [key, p] of pieces) {
-  writeBundle(join(dir, `${p.i}_${p.j}.mesh`), { i: p.i, j: p.j }, { position: p.position, normal: p.normal, color: p.color, index: p.index })
+  writeBundle(join(dir, `${p.i}_${p.j}.mesh`), { i: p.i, j: p.j }, { position: p.position, normal: p.normal, color: p.color, ground: p.ground, index: p.index })
   tiles.add(key)
   tris += p.index.length / 3
 }

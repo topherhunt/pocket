@@ -2,8 +2,9 @@
 // (v2/render/critters.js) look up the bytes they are about to render by a hash
 // of what they photograph, and a production build loads those bytes from
 // /cards.bin, which scripts/bake-cards.mjs writes into dist at deploy by booting
-// that same build with ?bakecards. A miss bakes live and is counted in the boot
-// report. THE HASH COVERS THE SUBJECT, CAMERA AND LIGHT, NOT THE SHADERS OR THE
+// that same build with ?bakecards (src/game/debug/bake-cards.js). A species
+// photographed through `photograph` throws on a miss in a production build; a
+// miss elsewhere bakes live and is counted. THE HASH COVERS THE SUBJECT, CAMERA AND LIGHT, NOT THE SHADERS OR THE
 // ATLAS IT SAMPLES: a file baked by an older build would serve stale pictures
 // without a single miss, so it is only ever valid for the build it was baked from.
 
@@ -12,6 +13,7 @@ import { earlyFetch } from '../v2/early-fetch.js'
 const baked = new Map()
 const recorded = new Map()
 const stats = { baked: 0, live: 0 }
+const species = []
 // 'off' bakes everything live and hashes nothing (dev), 'use' serves the file, 'record' collects for the deploy's bake.
 let mode = 'off'
 
@@ -52,6 +54,18 @@ export function bakedCard(key) {
 export function keepCard(key, px) {
   if (mode === 'record') recorded.set(key, px.slice())
 }
+
+/** Runs `fn`, one species' photograph(s). Serving the file, a card that missed it throws by name; recording, `label` joins `cardSpecies()`. */
+export function photograph(label, fn) {
+  const missed = stats.live
+  const out = fn()
+  if (mode === 'use' && stats.live !== missed) throw new Error(`card-cache: no pre-baked card for ${label}; cards.bin was not baked from this build (run scripts/bake-cards.mjs)`)
+  if (mode === 'record') species.push(label)
+  return out
+}
+
+/** The labels `photograph` recorded, in order. */
+export const cardSpecies = () => [...species]
 
 export const cardStats = () => ({ mode, ...stats, recorded: recorded.size })
 

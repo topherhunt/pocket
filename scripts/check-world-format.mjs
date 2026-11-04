@@ -50,7 +50,7 @@ const world = {
     settlements: [], ruins: [], hermitages: [], labyrinths: [], mouths: [], portals: [], vault: null, guardians: [],
     safe: { 0: [{ id: 'opening', kind: 'opening', x: 1, z: 3, r: 20 }], 1: [{ id: 'town0', kind: 'town', x: 90, z: 20, r: 40 }] },
   },
-  docks: [{ room: 0, x: 1, y: 1, z: 1, dx: 1, dz: 0, len: 10 }], wrecks: [], roads: [], signposts: [], roomBounds: [{ room: 0, x0: 0, z0: 0, x1: 63, z1: 63 }, { room: 1, x0: 64, z0: 0, x1: 127, z1: 63 }], corruption: { rooms: [], zones: [] },
+  docks: [{ room: 0, x: 1, y: 1, z: 1, dx: 1, dz: 0, len: 10 }], wrecks: [], roads: [], signposts: [], roomBounds: [{ room: 0, x0: 0, z0: 0, x1: 63, z1: 63, loops: [[0, 0, 0, 63, 0, 0, 63, 0, 63, 0, 0, 63]] }, { room: 1, x0: 64, z0: 0, x1: 127, z1: 63, loops: [] }], corruption: { rooms: [], zones: [] },
 }
 check(validateWorld(clone(world), 'k1') !== undefined, 'a two-room world with the vault, roads and zones empty passes')
 const worldFault = (edit, has) => { const w = clone(world); edit(w); return throws(() => validateWorld(w, null), has) }

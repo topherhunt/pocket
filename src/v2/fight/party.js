@@ -8,9 +8,30 @@ import { localId } from '../../pocket/shared-fight.js'
 import { fighter, formStats, worth, FORMS } from '../../pocket/stats.js'
 import { BIOMES } from '../../pocket/quests/facts.js'
 
-// Placeholders shared with the headless journey (src/pocket/sim/journey.js XP).
-export const XP = { toNext: (level) => 8 * level, perWorth: 8, perWalkHour: 2 }
+// XP (design/pocket/systems/danger.md, XP). Every number the balance pass tunes is in this table.
+export const XP = {
+  perWorth: 8, // XP per point of the foe's worth (stats.js worth) when it is your equal in power
+  exponent: 2, // a win pays (foe worth / your worth) ^ exponent times that: punching down falls steeply
+  cap: 1.5, // the most that multiplier reaches, for a foe well above you
+  levelLinear: 2, // a level costs perWorth * (levelLinear * L + levelQuad * L^2) XP: each costs more than the last, faster than linear
+  levelQuad: 0.25,
+  walkFoeLevel: 6, // a walked hour pays as a win over a foe of the walker's own form at this level...
+  walkShare: 0.1, // ...times this, so walking stops paying once the walker has outgrown that level
+  toNext: (level) => XP.perWorth * (XP.levelLinear * level + XP.levelQuad * level * level),
+}
 export const MAX_LEVEL = 100
+
+const powerOf = (form, level) => worth(formStats(form, level))
+const multiplier = (foe, mine) => Math.min(XP.cap, (foe / mine) ** XP.exponent)
+
+/** XP a win over a foe of `foeWorth` pays creature `c`: its worth times the multiplier of the foe's power relative to c's own. */
+export const winXp = (c, foeWorth) => XP.perWorth * foeWorth * multiplier(foeWorth, powerOf(c.form, c.level))
+
+/** XP an in-world hour of walking pays creature `c`. */
+export const walkXp = (c) => {
+  const foe = powerOf(c.form, XP.walkFoeLevel)
+  return XP.perWorth * XP.walkShare * foe * multiplier(foe, powerOf(c.form, c.level))
+}
 
 export class Party {
   constructor() {
@@ -19,6 +40,7 @@ export class Party {
     this.next = 1
     this.hour = null // the in-world hour of the last tick()
     this.lastWith = new Map() // id -> in-world day it last fought
+    this.lead = [] // the ids she chose to walk first, in order
   }
 
   /** The slot count is the enchanter's to sell (ShopHost keeps it); the Pocket here follows it. */
@@ -42,7 +64,7 @@ export class Party {
     const id = `m${this.next++}`
     const s = formStats(form, level)
     this.pocket.seal(id, form)
-    this.creatures.set(id, { id, form, level, xp: 0, maxHp: s.maxHp, hp: hp === null ? s.maxHp : Math.min(hp, s.maxHp), respect: bound(respect), starter })
+    this.creatures.set(id, { id, form, level, xp: 0, maxHp: s.maxHp, hp: hp === null ? s.maxHp : Math.min(hp, s.maxHp), respect: bound(respect), starter, talkedAt: null })
     if (this.pocket.six.has(id) && this.pocket.walking.size < WALKING) this.pocket.callOut(id)
     return id
   }
@@ -53,6 +75,7 @@ export class Party {
     this.pocket.release(id)
     this.creatures.delete(id)
     this.lastWith.delete(id)
+    this.lead = this.lead.filter((l) => l !== id)
     this.rewalk()
   }
 
@@ -81,11 +104,19 @@ export class Party {
     return [...this.pocket.walking].map((id) => this.get(id)).filter((c) => this.fit(c)).slice(0, n).map((c) => c.id)
   }
 
-  /** The three best-levelled fit creatures of the six walk beside her; the hurt rest in the Fold. */
+  /** The fit creatures she chose to lead walk beside her, then the best-levelled fit ones of the six, three in all; the hurt rest in the Fold. */
   rewalk() {
     for (const id of [...this.pocket.walking]) this.pocket.recall(id)
-    const ready = [...this.pocket.six].map((id) => this.get(id)).filter((c) => this.fit(c)).sort((a, b) => b.level - a.level)
+    const rank = (c) => { const i = this.lead.indexOf(c.id); return i < 0 ? this.lead.length : i }
+    const ready = [...this.pocket.six].map((id) => this.get(id)).filter((c) => this.fit(c)).sort((a, b) => rank(a) - rank(b) || b.level - a.level)
     for (const c of ready.slice(0, WALKING)) this.pocket.callOut(c.id)
+  }
+
+  /** She chooses who walks first: `ids`, in order, all of the six. */
+  setLead(ids) {
+    for (const id of ids) if (!this.pocket.six.has(id)) throw new Error(`Party.setLead: ${id} is not of the six`)
+    this.lead = ids
+    this.rewalk()
   }
 
   /** A fight starts on in-world `day`: a six unseen for ROTATION.unseenDays lifts everyone's Respect once. */
@@ -97,6 +128,15 @@ export class Party {
       this.lastWith.set(id, day)
     }
     if (lift) for (const c of this.creatures.values()) c.respect = bound(c.respect + ROTATION.gain)
+  }
+
+  /** It becomes its next form, keeping level and Respect, healed in full. */
+  evolve(id) {
+    const c = this.get(id)
+    c.form = FORMS[c.form].into
+    this.pocket.evolved(id, c.form)
+    c.maxHp = formStats(c.form, c.level).maxHp
+    c.hp = c.maxHp
   }
 
   gainXp(c, xp) {
@@ -114,7 +154,7 @@ export class Party {
   /**
    * Writes a finished fight back: HP and Respect of every creature that took part, XP to the winners' fighters, a tamed
    * creature added. `fight` is combat.js's, `result` FieldFight.result(), `wild` the wild fighters it began with, `pid` her id in
-   * it (a shared fight's creature ids are `pid/id`). Every player who fought gets the wild's full worth, split over their own.
+   * it (a shared fight's creature ids are `pid/id`). Each of a player's creatures that fought earns the wild's full XP (winXp).
    * Returns { levels: [{ id, to }], tamed: id | null, blackout }.
    */
   settle(fight, result, wild, pid = 'you') {
@@ -122,10 +162,10 @@ export class Party {
     const levels = []
     if (result.winner === 'players' && !result.fled) {
       const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought && c.gone !== 'spent')
-      const xp = wild.reduce((s, w) => s + worth(w) * XP.perWorth, 0)
       for (const f of fought) {
         const c = this.get(localId(pid, f.id))
-        if (this.gainXp(c, Math.ceil(xp / fought.length)) > 0) levels.push({ id: c.id, to: c.level })
+        const xp = wild.reduce((s, w) => s + winXp(c, worth(w)), 0)
+        if (this.gainXp(c, xp) > 0) levels.push({ id: c.id, to: c.level })
       }
     }
     const tamed = result.tamed ? this.add(result.tamed.form, result.tamed.level, result.tamed.respect, result.tamed.hp) : null
@@ -133,6 +173,26 @@ export class Party {
     if (blackout) this.healAll()
     this.rewalk()
     return { levels, tamed, blackout }
+  }
+
+  /** Feeding `id` a food it likes: Respect +OWN.food, every time. */
+  feed(id) {
+    const c = this.get(id)
+    c.respect = bound(c.respect + OWN.food)
+  }
+
+  /** Whether `id` will hear another word at in-world `hour` (clock.elapsed): one talk per OWN.talkEveryH hours. */
+  canTalk(id, hour) {
+    const c = this.get(id)
+    return c.talkedAt === null || hour >= c.talkedAt + OWN.talkEveryH
+  }
+
+  /** Talking to `id` at in-world `hour`: Respect +OWN.talk; throws when it was talked to less than OWN.talkEveryH hours ago. */
+  talk(id, hour) {
+    if (!this.canTalk(id, hour)) throw new Error(`Party.talk: ${id} was talked to at hour ${this.get(id).talkedAt.toFixed(2)}, again from ${(this.get(id).talkedAt + OWN.talkEveryH).toFixed(2)}`)
+    const c = this.get(id)
+    c.talkedAt = hour
+    c.respect = bound(c.respect + OWN.talk)
   }
 
   /** The inn bed or the handler: everyone to full health. */
@@ -165,7 +225,7 @@ export class Party {
     for (const c of this.creatures.values()) {
       if (this.pocket.walking.has(c.id)) {
         c.respect = bound(c.respect + (OWN.walkPerDay * dh) / 24)
-        this.gainXp(c, XP.perWalkHour * dh)
+        this.gainXp(c, walkXp(c) * dh)
       } else {
         c.respect = afterFold(c.respect, dh / 24)
         c.hp = foldHeal(c.hp, c.maxHp, dh)
@@ -195,7 +255,7 @@ export class Party {
     return {
       next: this.next, hour: this.hour, slots: this.pocket.slots,
       creatures: [...this.creatures.values()].map((c) => ({ ...c })),
-      six: [...this.pocket.six], walking: [...this.pocket.walking], lastWith: [...this.lastWith],
+      six: [...this.pocket.six], walking: [...this.pocket.walking], lead: [...this.lead], lastWith: [...this.lastWith],
     }
   }
 
@@ -205,8 +265,10 @@ export class Party {
     p.next = doc.next
     p.hour = doc.hour
     p.pocket.slots = doc.slots
+    p.lead = doc.lead
     for (const c of doc.creatures) {
       if (!FORMS[c.form]) throw new Error(`Party.load: no form ${c.form}`)
+      if (!('talkedAt' in c)) throw new Error(`Party.load: creature ${c.id} has no talkedAt (a save from before talking was timed)`)
       p.pocket.seal(c.id, c.form)
       p.creatures.set(c.id, { ...c })
     }

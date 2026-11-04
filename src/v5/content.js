@@ -11,6 +11,8 @@ export const CONTENT = {
   half: 2, // a room's band is its level +- this
   slack: 4, // across an open edge a room is at most this far over its neighbour
   ringLevel: 2, // the opening pair's wild ceiling
+  // The guardian ladder: clean guardians are met in order of difficulty and stand at evenly rising levels from `first` to `last`; the rooms a guardian opens start at its level and climb `hopStep` per hop up to `span` over it; the opening region climbs `startStep` per hop to `startTop`. The levels she needs to beat the next guardian are always on offer in the rooms already open.
+  ladder: { first: 14, last: 52, startTop: 10, startStep: 3, span: 2 },
   // A guardian stands `over` levels over the higher band top of the two rooms it joins: 2, plus 1 per `overJump` levels the far side climbs, up to 4. A corrupted one is always +4. `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
   guard: { overMin: 2, overMax: 4, overJump: 6, corruptOver: 4, visibleJump: 8, formidableFrom: 25 },
   poi: { min: 2, max: 3, mediumMax: 3 }, // major plus medium per room: wanted range (the cap binds optional kinds only), and mediums alone
@@ -44,7 +46,14 @@ export const POI_SIZE = {
 const SITED = new Set(['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'vault', 'labyrinth', 'cave', 'hermitage'])
 const APEX = Object.entries(HABITATS).filter(([, H]) => Object.values(H.forms).includes('A') && !H.ground.every((g) => ['stream', 'still', 'cave', 'depths'].includes(g))).map(([family, H]) => ({ family, biomes: H.biomes })).sort((a, b) => (a.family < b.family ? -1 : 1))
 
-export function planContent(graph, { seed = 1 } = {}) {
+/** Ids of the edges the room labs wall off: `lostBy` maps a room id to the neighbour ids whose exits that room lost; an exit lost at either end blocks the edge. */
+export function lostEdges(graph, lostBy) {
+  return new Set(graph.edges.filter((e) => (lostBy.get(e.a) ?? []).includes(e.b) || (lostBy.get(e.b) ?? []).includes(e.a)).map((e) => e.id))
+}
+
+/** The plan treats the edges in `lost` (ids) as absent: no guardian stands on one, levels and reachability ignore it. */
+export function planContent(fullGraph, { seed = 1, lost = new Set() } = {}) {
+  const graph = lost.size ? { ...fullGraph, edges: fullGraph.edges.filter((e) => !lost.has(e.id)) } : fullGraph
   const { rooms, edges, locks, start } = graph
   const N = rooms.length
   const rr = (id, tag) => mulberry32(hash32(seed, id, tag))()
@@ -82,9 +91,9 @@ export function planContent(graph, { seed = 1 } = {}) {
 
   const hard = pickHard(graph, adj, ring, raw, cut, new Set(), vaultRoom, major, (id) => has(id, 'hermitage'), shortfalls)
   const corrupt = pickCorrupt(graph, adj, ring, raw, pois, hard, rr)
-  const { guards, level } = planGuards(graph, raw, ring, corrupt)
+  const { guards, level, ladder } = planGuards(graph, raw, ring, corrupt, opening)
   const bands = rooms.map((r) => (ring.has(r.id) ? { lo: 1, hi: CONTENT.ringLevel } : { lo: Math.max(1, level[r.id] - CONTENT.half), hi: level[r.id] + CONTENT.half }))
-  const guardians = guardRecords(graph, bands, guards)
+  const guardians = guardRecords(graph, bands, guards, ladder)
   const outLocks = [...locks, ...guardians.map((g, i) => ({ id: locks.length + i, edge: g.edge, kind: 'guardian', guardian: g.id, what: `a level ${g.level} ${g.tier} creature stands guard`, key: null, order: null }))]
   checkReach(graph, guardians)
   add(opening.wreckRoom, { kind: 'corruption', glades: glades(opening.wreckRoom), guard: seedGuard(bands[opening.wreckRoom]) })
@@ -251,7 +260,7 @@ function relaxLevels(graph, raw, shut) {
 }
 
 /** A guardian on every unlocked door (one-way drops included, entered from `a`) between different biomes, and on every such door into a wholly corrupted room (that one is corrupted too). The wreck-to-town door joins two forest rooms, so it is never held. */
-function planGuards(graph, raw, ring, corrupt) {
+function planGuards(graph, raw, ring, corrupt, opening) {
   const { rooms, edges } = graph
   const guards = []
   for (const e of edges) {
@@ -264,16 +273,82 @@ function planGuards(graph, raw, ring, corrupt) {
     else [near, beyond] = raw[e.a] <= raw[e.b] ? [e.a, e.b] : [e.b, e.a]
     guards.push({ edge: e.id, near, beyond, corrupt: corruptDoor })
   }
-  const level = relaxLevels(graph, raw, new Set(guards.map((g) => g.edge)))
-  return { guards, level }
+  const { level, ladder } = ladderLevels(graph, raw, guards, corrupt, opening)
+  return { guards, level, ladder }
 }
 
-function guardRecords(graph, bands, guards) {
+/** Room levels and clean-guardian levels on the guardian ladder (CONTENT.ladder). Guardians are taken in order of raw difficulty among those with a side already open; the first stands at `first`, each later one at an even share of the climb left to `last`, at least one over the open side's band top. Rooms behind the first guardian to open them climb from its level. A wholly corrupted room, and at the end any room no clean guardian opens, takes its level from an open neighbour. Returns `ladder`, the Map of edge id to guardian level. */
+function ladderLevels(graph, raw, guards, corrupt, opening) {
+  const L = CONTENT.ladder, { rooms, edges, start } = graph
+  const relaxed = relaxLevels(graph, raw, new Set(guards.map((g) => g.edge)))
+  const shut = new Set(guards.map((g) => g.edge))
+  const clean = guards.filter((g) => !g.corrupt)
+  const edgeOf = new Map(edges.map((e) => [e.id, e]))
+  const level = new Array(rooms.length).fill(null)
+  const flood = (entries, base, cap, step = CONTENT.hopStep) => {
+    const dist = new Map(entries.map((id) => [id, 0]))
+    const queue = [...entries]
+    for (let q = 0; q < queue.length; q++) {
+      const from = queue[q]
+      level[from] = Math.min(cap, Math.round(base + dist.get(from) * step))
+      for (const e of edges) {
+        if (shut.has(e.id) || e.lock !== null) continue
+        const to = e.a === from ? e.b : e.b === from && !e.oneWay ? e.a : null
+        if (to === null || level[to] !== null || dist.has(to)) continue
+        dist.set(to, dist.get(from) + 1)
+        queue.push(to)
+      }
+    }
+  }
+  flood([start], 1, L.startTop, L.startStep)
+  // A room stands `half` over the lowest open room that can enter it; behind a lock it stands no lower than the key's room. Clean guardian doors pass nothing.
+  const cleanDoor = new Set(clean.map((g) => g.edge))
+  const spread = (only = corrupt) => {
+    let changed = false
+    for (const r of rooms) {
+      if (level[r.id] !== null || !only.has(r.id)) continue
+      const from = edges.filter((e) => !cleanDoor.has(e.id) && (e.b === r.id || (e.a === r.id && !e.oneWay))).map((e) => ({ n: e.a === r.id ? e.b : e.a, key: e.lock === null ? null : graph.locks[e.lock].key })).filter((x) => level[x.n] !== null && (x.key === null || level[x.key] !== null))
+      if (from.length) { level[r.id] = Math.min(...from.map((x) => Math.max(level[x.n], x.key === null ? 0 : level[x.key]))) + CONTENT.half; changed = true }
+    }
+    return changed
+  }
+  const ladder = new Map()
+  let prev = L.first
+  const todo = new Set(clean)
+  const n = clean.length
+  while (todo.size) {
+    const open = [...todo].filter((g) => {
+      const e = edgeOf.get(g.edge)
+      return level[e.a] !== null || (!e.oneWay && level[e.b] !== null)
+    })
+    if (!open.length) { if (spread()) continue; break }
+    const key = (g) => Math.max(raw[edgeOf.get(g.edge).a], raw[edgeOf.get(g.edge).b])
+    const g = open.reduce((m, c) => (key(c) < key(m) || (key(c) === key(m) && c.edge < m.edge) ? c : m))
+    todo.delete(g)
+    const e = edgeOf.get(g.edge)
+    const [from, to] = level[e.a] !== null ? [e.a, e.b] : [e.b, e.a]
+    const k = ladder.size
+    const want = k === 0 ? L.first : Math.round(prev + (L.last - prev) / (n - k))
+    const top = level[from] + CONTENT.half
+    const at = Math.max(want, top + 1)
+    ladder.set(g.edge, at)
+    prev = at
+    if (level[to] === null) flood([to], at, at + L.span)
+  }
+  const all = new Set(rooms.map((r) => r.id))
+  while (spread(all));
+  for (const r of rooms) if (level[r.id] === null) level[r.id] = relaxed[r.id]
+  level[opening.wreckRoom] = level[opening.townRoom] = 1
+  for (const g of todo) ladder.set(g.edge, Math.max(L.first, level[g.near] + CONTENT.half + 1))
+  return { level, ladder }
+}
+
+function guardRecords(graph, bands, guards, ladder) {
   const G = CONTENT.guard
   return guards.map((g, id) => {
     const near = bands[g.near], beyond = bands[g.beyond]
     const over = g.corrupt ? G.corruptOver : Math.min(G.overMax, G.overMin + Math.floor(Math.max(0, beyond.hi - near.hi) / G.overJump))
-    const level = Math.max(near.hi, beyond.hi) + over
+    const level = g.corrupt ? Math.max(near.hi, beyond.hi) + over : ladder.get(g.edge)
     return { id, edge: g.edge, room: g.near, beyond: g.beyond, level, tier: level >= G.formidableFrom ? 'formidable' : 'seasoned', biome: graph.rooms[g.near].biome, corrupt: g.corrupt, visible: beyond.lo - near.hi >= G.visibleJump }
   })
 }

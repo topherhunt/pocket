@@ -39,6 +39,17 @@ The bands overlap, so a high-level common can outfight a low seasoned. A stage e
 - **It counts as every form it has been while yours** ([pocket.md](pocket.md), What counts as held): raising a Sproutfawn into a Thornking holds all three of its family's forms.
 - **No branches.** Each stage has one next form, so the roster stays at 150.
 
+## Conditions in the v5 game
+
+`src/game/play/evolve.js` tests a stage's kind (`by`), since only the forest table below names specific conditions and the game has no evolution items yet. A proposal, to be replaced as conditions are authored. Forms that evolve into an apex wait for the quest.
+
+| Kind | Holds when |
+|---|---|
+| Bonded | Respect 90 or more |
+| Time | Dawn, 05:00 to 07:00 |
+| Place | She stands in a room of its home biome (caverns count as canyon, waters as swamp) |
+| Item, Ritual | She wakes in an inn bed |
+
 ## Learning the condition
 
 **Hints, never a list.** No menu names a family's condition. You learn it from:

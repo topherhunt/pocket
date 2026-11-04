@@ -1,7 +1,8 @@
 // The world bake (design/pocket/systems/v5-client.md §A Bake): stages plan, terra, site, dress, pack, each cached by the hash of its inputs, assembled into a package at public/world/<key>/.
 //
-//   node scripts/bake/world.mjs [--seed 1] [--rooms 42] [--relief r] [--only fixture|id,id,..] [--out dir] [--jobs 3] [--rss 4096]
+//   node scripts/bake/world.mjs [--seed 1] [--rooms 42] [--relief r] [--only fixture|id,id,..] [--out dir] [--jobs 3] [--rss 4096] [--check 1]
 //
+// --check 1 bakes nothing: it exits 0 when every stage is cached and the package for this key is in place (and is public/world/latest.json for a full bake), else exits 3 naming the first stale stage. scripts/ensure-bake.mjs runs it.
 // A full bake also moves public/world/latest.json to the new key and deletes the older keyed folders there.
 // --only fixture bakes the opening room, the first town's room and one neighbour (default out tmp/world-fixture). Terra and pack run in child processes, each polled for resident memory and killed past --rss MB.
 import { join, resolve } from 'node:path'
@@ -10,7 +11,7 @@ import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { planGraph } from '../../src/v4/graph.js'
 import { ROOM5 } from '../../src/v5/room-lab.js'
-import { planContent } from '../../src/v5/content.js'
+import { planContent, lostEdges } from '../../src/v5/content.js'
 import { sitePlaces } from '../../src/v5/places.js'
 import { FORMAT, TILE, FLAG, NONE, validateWorld, validateManifest, encodeFloraTile, tileName } from '../../src/world/format.js'
 import { TILE_HSTEP, quantize, encodeMesh } from '../../src/world/mesh.js'
@@ -21,15 +22,17 @@ import { BAKE_DIR } from '../../src/v3/bake.js'
 import { loadMacroNode } from '../lib/v4-macro.mjs'
 import { ROOT, FAR_STEP, parseArgs, hashBytes, hashText, hashSources, macroHash, readBundle, atomicWrite, stageDir, isDone, markDone } from './lib.mjs'
 import { dressFlora, CANOPY } from './dress.mjs'
+import { biomeLayer } from '../../src/world/ground-layers.js'
 
 const ps = promisify(execFile)
 export const LODS = [0, 0.25, 1, 4] // metres of simplification error per LOD; LOD0 is the welded source
 export const BORDER_ERR = [0, 0, 0, 0.1] // metres a tile border may be thinned by per LOD (the crack against a finer neighbour); 0 keeps every plane vertex
-const o = parseArgs(process.argv.slice(2), { seed: 1, rooms: 42, relief: ROOM5.relief, only: '', out: '', jobs: 3, rss: 4096 })
+const o = parseArgs(process.argv.slice(2), { seed: 1, rooms: 42, relief: ROOM5.relief, only: '', out: '', jobs: 3, rss: 4096, check: 0 })
 ROOM5.relief = o.relief
 const T0 = Date.now()
 const log = (...a) => console.error(`[${((Date.now() - T0) / 1000).toFixed(1)}s]`, ...a)
 const timings = {}
+const stale = (why) => { console.log(`stale: ${why}`); process.exit(3) }
 let peakChildMB = 0
 
 // ---- plan: the graph and the content plan, and which rooms this package bakes.
@@ -49,15 +52,14 @@ for (const r of baked) if (!graph.rooms[r]) throw new Error(`bake: room ${r} is 
 if (!baked.includes(wreckRoom) || !baked.includes(townRoom)) throw new Error(`bake: the opening needs rooms ${wreckRoom} and ${townRoom}`)
 const bakedSet = new Set(baked)
 const partial = baked.length < graph.rooms.length
-const content = partial ? { ...full, rooms: full.rooms.map((r) => (bakedSet.has(r.id) && (r.id === wreckRoom || r.id === townRoom || o.only !== 'fixture') ? r : { ...r, places: [], pois: [] })), guardians: full.guardians.filter((g) => bakedSet.has(g.room) && o.only !== 'fixture') } : full
+// The plan is rerun once terra says which exits the room labs wall off (a guardian never stands on one); the opening does not depend on that, so terra's cache key can use it.
+const narrow = (plan) => (partial ? { ...plan, rooms: plan.rooms.map((r) => (bakedSet.has(r.id) && (r.id === wreckRoom || r.id === townRoom || o.only !== 'fixture') ? r : { ...r, places: [], pois: [] })), guardians: plan.guardians.filter((g) => bakedSet.has(g.room) && o.only !== 'fixture') } : plan)
 
 // ---- hashes.
 const SRC = hashSources(['src/v4', 'src/v5', 'src/sim', 'src/v2/layers', 'src/world', 'scripts/lib'])
 const MACRO = macroHash(join(ROOT, 'public', BAKE_DIR, String(MACRO_SEED)))
 const H = {}
 H.terra = hashText('terra', FORMAT, o.seed, o.rooms, o.relief, SRC, MACRO, hashSources(['scripts/bake/room-child.mjs', 'scripts/bake/clip.mjs', 'scripts/bake/lib.mjs']))
-H.site = hashText('site', H.terra, baked.join(), JSON.stringify(content.opening), hashSources(['scripts/bake/world.mjs']), partial && o.only === 'fixture' ? 'fixture' : '')
-H.dress = hashText('dress', H.site, hashSources(['scripts/bake/dress.mjs']))
 
 // ---- child processes under an RSS watchdog.
 function runChild(args) {
@@ -103,15 +105,22 @@ const terraDir = stageDir('terra', H.terra)
   const t = Date.now()
   mkdirSync(terraDir, { recursive: true })
   const todo = baked.filter((r) => !isDone(terraDir, `room-${r}`))
+  if (o.check && todo.length) stale(`terra has ${todo.length} of ${baked.length} rooms to bake`)
   const stats = await pool(todo.map((r) => [here('room-child.mjs'), '--seed', o.seed, '--rooms', o.rooms, '--relief', o.relief, '--room', r, '--dir', terraDir]))
   stats.forEach(([s]) => log(`  room ${s.id} ${s.biome}: ${s.tris} tris, ${s.columns} columns, ${s.ms} ms, ${s.maxRssMB} MB`))
   timings.terraRooms = todo.length
   stamp('terra', t)
 }
 const ground = new Map(baked.map((r) => [r, readBundle(join(terraDir, `room-${r}.ground`))]))
+const lost = lostEdges(graph, new Map([...ground].map(([r, g]) => [r, g.meta.lost])))
+const content = narrow(planContent(graph, { seed: o.seed, lost }))
+if (JSON.stringify(content.opening) !== JSON.stringify(full.opening)) throw new Error('bake: walled exits changed the opening')
+H.site = hashText('site', H.terra, baked.join(), JSON.stringify(content.opening), [...lost].sort((p, q) => p - q).join(), hashSources(['scripts/bake/world.mjs']), partial && o.only === 'fixture' ? 'fixture' : '')
+H.dress = hashText('dress', H.site, hashSources(['scripts/bake/dress.mjs']))
 
 // ---- site: sitePlaces on the stored grounds.
 const siteDir = stageDir('site', H.site)
+if (o.check && !isDone(siteDir, 'places')) stale('site stage')
 if (!isDone(siteDir, 'places')) {
   const t = Date.now()
   mkdirSync(siteDir, { recursive: true })
@@ -301,16 +310,65 @@ for (const d of doorPaint) paint(d.x, d.z, 2, FLAG.door)
 for (const t of tileList) t.flags = [...flagCells.get(`${t.i},${t.j}`)].sort((p, q) => p[0] - q[0])
 const zones = places.zones
 const corruptRooms = baked.filter((r) => content.rooms[r].corrupt)
+// The closed outlines of a room's owned land (own === 1), island metres, as flat [x, y, z, ...] loops: pixel-edge boundary traced clockwise, then thinned to LOOP_ERR m. y is the top surface under the edge (0 where there is none).
+const LOOP_ERR = 1.5
+function traceLoops(own, top, n, ox, oz) {
+  const next = new Map(), edges = []
+  const add = (ax, az, bx, bz, y) => { const e = { ax, az, bx, bz, y, used: false }; edges.push(e); const key = ax * (n + 1) + az; if (!next.has(key)) next.set(key, []); next.get(key).push(e) }
+  const land = (x, z) => x >= 0 && z >= 0 && x < n && z < n && own[z * n + x] === 1
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    if (!land(x, z)) continue
+    const y = top[z * n + x] === top[z * n + x] ? top[z * n + x] : 0
+    if (!land(x, z - 1)) add(x, z, x + 1, z, y)
+    if (!land(x + 1, z)) add(x + 1, z, x + 1, z + 1, y)
+    if (!land(x, z + 1)) add(x + 1, z + 1, x, z + 1, y)
+    if (!land(x - 1, z)) add(x, z + 1, x, z, y)
+  }
+  const loops = []
+  for (const e0 of edges) {
+    if (e0.used) continue
+    const pts = []
+    let e = e0
+    for (;;) {
+      e.used = true
+      pts.push([e.ax, e.y, e.az])
+      const nx = next.get(e.bx * (n + 1) + e.bz).find((q) => !q.used)
+      if (nx === undefined) break
+      e = nx
+    }
+    loops.push(pts)
+  }
+  const keep = (pts) => {
+    const m = pts.length, flag = new Uint8Array(m)
+    const dp = (a, b) => {
+      let far = -1, fd = LOOP_ERR
+      const [ax, , az] = pts[a % m], [bx, , bz] = pts[b % m], L = Math.hypot(bx - ax, bz - az)
+      for (let i = a + 1; i < b; i++) {
+        const [px, , pz] = pts[i % m]
+        const d = L === 0 ? Math.hypot(px - ax, pz - az) : Math.abs((bx - ax) * (az - pz) - (ax - px) * (bz - az)) / L
+        if (d > fd) { fd = d; far = i }
+      }
+      if (far >= 0) { flag[far % m] = 1; dp(a, far); dp(far, b) }
+    }
+    let mid = 0, md = -1
+    for (let i = 1; i < m; i++) { const d = Math.hypot(pts[i][0] - pts[0][0], pts[i][2] - pts[0][2]); if (d > md) { md = d; mid = i } }
+    flag[0] = 1; flag[mid] = 1
+    dp(0, mid); dp(mid, m)
+    return pts.filter((_, i) => flag[i])
+  }
+  return loops.filter((p) => p.length >= 4).map((p) => keep(p).flatMap(([x, y, z]) => [ox + x, Math.round(y * 10) / 10, oz + z]))
+}
 const roomBounds = baked.map((r) => {
   const g = ground.get(r), n = g.meta.n, [ox, oz] = g.meta.origin
   let x0 = n, z0 = n, x1 = -1, z1 = -1
   for (let k = 0; k < n * n; k++) if (g.arrays.own[k] !== 0) { const x = k % n, z = (k / n) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z) }
   if (x1 < 0) throw new Error(`bake: room ${r} owns no pixel`)
-  return { room: r, x0: ox + x0, z0: oz + z0, x1: ox + x1 + 1, z1: oz + z1 + 1 }
+  return { room: r, x0: ox + x0, z0: oz + z0, x1: ox + x1 + 1, z1: oz + z1 + 1, loops: traceLoops(g.arrays.own, g.arrays.top, n, ox, oz) }
 })
 
 // ---- dress: flora tiles, the cover raster and the corruption raster.
 const dressDir = stageDir('dress', H.dress)
+if (o.check && !isDone(dressDir, 'stage')) stale('dress stage')
 if (!isDone(dressDir, 'stage')) {
   const t = Date.now()
   mkdirSync(dressDir, { recursive: true })
@@ -354,6 +412,19 @@ const KEY = hashText('package', H.dress, H.pack, hashSources(['scripts/bake/worl
 const OUT = resolve(o.out || (o.only === 'fixture' ? join(ROOT, 'tmp/world-fixture') : join(ROOT, 'public/world', KEY)))
 log(`key ${KEY}, ${baked.length} of ${graph.rooms.length} rooms, out ${OUT}`)
 const packDir = stageDir('pack', H.pack)
+if (o.check) {
+  if (!isDone(packDir, 'stage')) stale('pack stage')
+  let have = null
+  try { have = JSON.parse(readFileSync(join(OUT, 'manifest.json'), 'utf8')).key } catch { /* absent */ }
+  if (have !== KEY) stale(`no package for key ${KEY} at ${OUT}`)
+  if (!OUT.startsWith(join(ROOT, 'tmp'))) {
+    let latest = null
+    try { latest = JSON.parse(readFileSync(join(ROOT, 'public/world/latest.json'), 'utf8')).key } catch { /* absent */ }
+    if (latest !== KEY) stale(`public/world/latest.json names ${latest}, want ${KEY}`)
+  }
+  console.log(`current: ${KEY}`)
+  process.exit(0)
+}
 if (!isDone(packDir, 'stage')) {
   const t = Date.now()
   mkdirSync(packDir, { recursive: true })
@@ -373,15 +444,15 @@ function buildFar() {
   const pts = new Map()
   for (const g of ground.values()) {
     const F = g.arrays.far
-    for (let q = 0; q < F.length; q += 6) pts.set(`${F[q] / FAR_STEP},${F[q + 2] / FAR_STEP}`, { x: F[q], y: F[q + 1], z: F[q + 2], c: [F[q + 3], F[q + 4], F[q + 5]] })
+    for (let q = 0; q < F.length; q += 6) pts.set(`${F[q] / FAR_STEP},${F[q + 2] / FAR_STEP}`, { x: F[q], y: F[q + 1], z: F[q + 2], c: [F[q + 3], F[q + 4], F[q + 5]], layer: biomeLayer(g.meta.biome) })
   }
   const keys = [...pts.keys()].sort((a, b) => { const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number); return ax - bx || az - bz })
   const id = new Map(keys.map((k, n) => [k, n]))
-  const position = new Float32Array(keys.length * 3), normal = new Int8Array(keys.length * 3), color = new Uint8Array(keys.length * 3)
+  const position = new Float32Array(keys.length * 3), normal = new Int8Array(keys.length * 3), color = new Uint8Array(keys.length * 3), layers = new Uint8Array(keys.length * 3)
   const yAt = (p, dx, dz) => { const q = pts.get(`${p.x / FAR_STEP + dx},${p.z / FAR_STEP + dz}`); return q ? q.y : p.y }
   keys.forEach((k, n) => {
     const p = pts.get(k)
-    position.set([p.x, p.y, p.z], n * 3); color.set(p.c, n * 3)
+    position.set([p.x, p.y, p.z], n * 3); color.set(p.c, n * 3); layers.set([p.layer, p.layer, 0], n * 3)
     const gx = (yAt(p, 1, 0) - yAt(p, -1, 0)) / (2 * FAR_STEP), gz = (yAt(p, 0, 1) - yAt(p, 0, -1)) / (2 * FAR_STEP), l = Math.hypot(gx, 1, gz)
     normal.set([Math.round((-gx / l) * 127), Math.round((1 / l) * 127), Math.round((-gz / l) * 127)], n * 3)
   })
@@ -393,7 +464,7 @@ function buildFar() {
   }
   let minY = Infinity
   for (let v = 1; v < position.length; v += 3) minY = Math.min(minY, position[v])
-  const q = quantize({ position, normal, color }, { x0: bounds.x0, z0: bounds.z0, hstep: 0.25, ybase: Math.floor(minY * 100) })
+  const q = quantize({ position, normal, color, ground: layers }, { x0: bounds.x0, z0: bounds.z0, hstep: 0.25, ybase: Math.floor(minY * 100) })
   return { bytes: encodeMesh({ ...q, index: keys.length > 65535 ? Uint32Array.from(index) : Uint16Array.from(index) }), tris: index.length / 3 }
 }
 const far = buildFar()

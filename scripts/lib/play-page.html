@@ -1,7 +1,8 @@
 <!doctype html>
 <meta charset="utf-8">
+<base href="/">
 <title>mountPlay test page</title>
-<!-- Mounts src/game/play/mount.js over the baked package with no renderer; scripts/check-game-talk.mjs drives window.__play. -->
+<!-- Mounts src/game/play/mount.js over the baked package with an offscreen renderer for the card photographs; scripts/check-game-talk.mjs drives window.__play. -->
 <body>
 <script type="module">
 import THREE from '/src/three-instance.js'
@@ -14,6 +15,7 @@ const source = await loadSource(new URLSearchParams(location.search).get('pkg'))
 const { tiles, base } = source
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(70, 1, 0.1, 500)
+const renderer = new THREE.WebGLRenderer()
 const pointer = createPointer()
 const bodies = (await (await fetch('/creatures/roster/roster.json')).json()).forms
 const stored = { text: null }
@@ -25,6 +27,6 @@ const loadTile = async (i, j) => {
   if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`)
   tiles.set(name, decodeWalkTile(new Uint8Array(await res.arrayBuffer())))
 }
-const play = await mountPlay({ THREE, scene, camera, pointer, source, tiles, loadTile, bodies, cover: null, save: { read: () => stored.text, write: (s) => { stored.text = s } }, pose: () => ({ ...pose }) })
+const play = await mountPlay({ THREE, scene, camera, renderer, pointer, source, tiles, loadTile, bodies, cover: null, save: { read: () => stored.text, write: (s) => { stored.text = s } }, pose: () => ({ ...pose }) })
 window.__play = { play, pose, camera, scene, pointer, THREE, stored }
 </script>

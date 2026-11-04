@@ -3,6 +3,9 @@
 const OPEN_KINDS = new Set(['path', 'bridge', 'ladder', 'door', 'drop'])
 /** A metre walked in a `hard` room (every tier rolls there, v5/wild.js) costs this many anywhere else. */
 const HARD_COST = 4
+/** A metre within SHUN_M of where something far past her beat her costs this many: she walks round a lair she has learned, and through only when no way round exists. */
+const SHUN_COST = 40
+const SHUN_M = 60
 
 /** The walk node id nearest (x, z), among `room`'s nodes when `room` is not null. Throws when none. */
 export function nearestNode(world, x, z, room = null) {
@@ -30,6 +33,7 @@ export class Gates {
     this.wholly = new Set(world.corruption.rooms)
     this.hard = new Set(world.content.rooms.filter((r) => r.hard).map((r) => r.id))
     this.byPair = new Map(this.edges.map((e) => [pair(e.a, e.b), e]))
+    this.shunned = new Set()
     this.refresh()
   }
 
@@ -48,27 +52,51 @@ export class Gates {
     }
   }
 
-  /** Whether she may cross graph edge `e` out of room `from`; `through` is a guardian she is going to meet at that door. */
+  /** She lost at (x, z) to something far past her: walks round it from now on. */
+  shun(x, z) {
+    for (const n of this.world.walk.nodes) if (Math.hypot(n.x - x, n.z - z) <= SHUN_M) this.shunned.add(n.id)
+  }
+
+  /** What a metre into node `n` costs. */
+  costAt(n) {
+    return (this.hard.has(n.room) ? HARD_COST : 1) * (this.shunned.has(n.id) ? SHUN_COST : 1)
+  }
+
+  /** Whether she may cross graph edge `e` out of room `from`; `through` is a guardian she is going to meet at that door, or a Set of them. */
   crosses(e, from, through = null) {
     if (e.a !== from && e.b !== from) throw new Error(`Gates: edge ${e.id} does not touch room ${from}`)
     if (e.oneWay && e.a !== from) return false
     if (this.wholly.has(e.a === from ? e.b : e.a)) return false
     const g = this.guardOf.get(e.id)
-    if (g !== undefined && !this.beaten(g.id) && g.id !== through) return false
+    const meets = g !== undefined && (through instanceof Set ? through.has(g.id) : g.id === through)
+    if (g !== undefined && !this.beaten(g.id) && !meets) return false
     if (e.lock === null) return true
     const l = this.locks[e.lock]
-    return l.kind === 'guardian' ? g !== undefined && (this.beaten(g.id) || g.id === through) : this.known.has(l.key)
+    return l.kind === 'guardian' ? g !== undefined && (this.beaten(g.id) || meets) : this.known.has(l.key)
   }
 
-  /** The rooms she can walk to from room `from` now. */
-  reach(from) {
+  /** The rooms she can walk to from room `from` now, or with guardian `through` beaten. */
+  reach(from, through = null) {
     const out = new Set([from]), todo = [from]
-    while (todo.length > 0) for (const { to } of this.steps(todo.pop())) if (!out.has(to)) { out.add(to); todo.push(to) }
+    while (todo.length > 0) for (const { to } of this.steps(todo.pop(), through)) if (!out.has(to)) { out.add(to); todo.push(to) }
     return out
   }
 
-  steps(id) {
-    return this.edges.filter((e) => (e.a === id || e.b === id) && this.crosses(e, id)).map((e) => ({ e, to: e.a === id ? e.b : e.a }))
+  /** The unbeaten guardians on the fewest-rooms way from room `from` to room `to` when she may fight the guardians in `able`, or null with no such way. A way can take several: no single one of them need open it. */
+  doors(from, to, able) {
+    const came = new Map([[from, null]]), todo = [from]
+    for (let i = 0; i < todo.length && !came.has(to); i++) for (const { e, to: next } of this.steps(todo[i], able)) if (!came.has(next)) { came.set(next, { room: todo[i], e }); todo.push(next) }
+    if (!came.has(to)) return null
+    const out = new Set()
+    for (let step = came.get(to); step !== null; step = came.get(step.room)) {
+      const g = this.guardOf.get(step.e.id)
+      if (g !== undefined && !this.beaten(g.id)) out.add(g.id)
+    }
+    return out
+  }
+
+  steps(id, through = null) {
+    return this.edges.filter((e) => (e.a === id || e.b === id) && this.crosses(e, id, through)).map((e) => ({ e, to: e.a === id ? e.b : e.a }))
   }
 
   /** The graph edge a walk door edge stands for. */
@@ -114,7 +142,7 @@ export function route(walk, gates, from, to, through = null) {
         if (!gates.crosses(gates.edgeOf(ra, rb), ra, through)) continue
         if (gates.back.has(ra) && !gates.back.has(rb) && rb !== sink) continue
       }
-      const nd = d + (gates.hard.has(nodes.get(nx).room) ? w * HARD_COST : w)
+      const nd = d + w * gates.costAt(nodes.get(nx))
       if (!dist.has(nx) || nd < dist.get(nx)) { dist.set(nx, nd); prev.set(nx, cur); push(heap, [nd, nx]) }
     }
   }
@@ -129,7 +157,7 @@ export function pathCost(walk, gates, ids) {
   let cost = 0
   for (let i = 1; i < ids.length; i++) {
     const link = walk.adj.get(ids[i - 1]).filter((l) => l.to === ids[i]).reduce((b, l) => (l.w < b.w ? l : b))
-    cost += gates.hard.has(walk.nodes.get(ids[i]).room) ? link.w * HARD_COST : link.w
+    cost += link.w * gates.costAt(walk.nodes.get(ids[i]))
   }
   return cost
 }

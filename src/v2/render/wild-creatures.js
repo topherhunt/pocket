@@ -3,6 +3,7 @@ import { CARD_RUNGS, LOD_DEG, LOD_HYSTERESIS, LOD_STEP, distAt, ladderTier, lodR
 import { CardRung } from './card-rung.js'
 import { levelScale } from '../../pocket/stats.js'
 import { cardPicture } from './shared-cards.js'
+import { photograph } from '../../props/card-cache.js'
 import { glowKey, glowShader, glowTime } from '../../creature-glow.js'
 import { easeAir, flyOnly, hoverM } from '../../pocket/posture.js'
 
@@ -185,6 +186,7 @@ export class WildCreatures {
     this.rung = new CardRung(cards, 'wild-creatures', CARD_IDS, 'v2-wild-creatures-card')
     this.pictures = new Map() // form key -> picture index
     this.renderer = null
+    this.allBaked = false
     this.bakes = 0
     this.live = new Map() // actor id -> { rung, anim, animAt, prev, prevAt, xfAt, stamp, card, cardAt, cardSeen }
     this.pseudo = new Map() // extras' actors by id
@@ -325,17 +327,30 @@ export class WildCreatures {
     return pool
   }
 
-  /** The shared-pool picture of species `key`, photographed on first use: its LOD 0 posed in `idle`, as a heading card. -1 until there is a renderer, or while this frame's bakes are spent. */
+  /** The shared-pool picture of species `key`, photographed on first use as a heading card. -1 until there is a renderer, or while this frame's bakes are spent. */
   #picture(key) {
     let i = this.pictures.get(key)
     if (i !== undefined) return i
+    if (this.allBaked) throw new Error(`WildCreatures: no card for species ${key}; bakeAll() photographed only the roster's forms`)
     if (this.renderer === null || this.bakes >= DRAW.cardBakesPerFrame) return -1
     this.bakes++
+    return this.#photograph(key)
+  }
+
+  /** Photograph every form in the roster now, so no creature is ever a mesh for want of its card. Needs the renderer (`bakeCards`). */
+  bakeAll() {
+    if (this.renderer === null) throw new Error('WildCreatures.bakeAll: bakeCards(renderer) first')
+    for (const key of Object.keys(this.bodies)) if (!this.pictures.has(key)) this.#photograph(key)
+    this.allBaked = true
+  }
+
+  /** Species `key`'s LOD 0 posed in `idle`, photographed into a new heading picture. */
+  #photograph(key) {
     const body = this.bodies[key]
     const bounds = { halfX: Math.max(Math.abs(body.bounds.min[0]), Math.abs(body.bounds.max[0])), halfZ: Math.max(Math.abs(body.bounds.min[2]), Math.abs(body.bounds.max[2])), height: body.bounds.max[1] }
     const geometry = this.#posed(body)
-    i = this.cards.addPicture(cardPicture('heading', bounds))
-    this.cards.bake(this.renderer, i, geometry, this.atlas, bounds, 'heading')
+    const i = this.cards.addPicture(cardPicture('heading', bounds))
+    photograph(`creature/${key}`, () => this.cards.bake(this.renderer, i, geometry, this.atlas, bounds, 'heading'))
     geometry.dispose()
     this.pictures.set(key, i)
     return i

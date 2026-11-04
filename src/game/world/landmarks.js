@@ -175,7 +175,7 @@ function vaultDoor(THREE, stone) {
 }
 
 /**
- * Adds the Vault door (when `world.places.vault` is not null) and one diamond doorway per `places.portals` to `scene`.
+ * Adds the Vault door (when `world.places.vault` is not null) and one diamond doorway per `places.portals` to `scene`, each facing its room's centre (the way in from the exits).
  * `open` is `{ vault: () => boolean, portals: () => boolean }` (installVault's vaultOpen and portalsOpen); `hum` is silentHum's shape.
  * Returns `{ group, vault, portals: Map id -> Group, stone: { door, portal }, update(dt, x, z), dispose() }` with (x, z) her position. Inert, a portal's runes and dark pane pulse slowly (the hum); open, the runes burn steady and the pane glows. A portal farther than `drawM` is hidden; the door's slab sinks into the ground when open.
  */
@@ -207,6 +207,9 @@ export function mountLandmarks({ THREE, scene, world, open, hum = silentHum, dra
     pane.name = 'pane'
     g.add(r, pane)
     g.position.set(p.x, p.y + DIAMOND_R, p.z)
+    const box = world.roomBounds.find((b) => b.room === p.room)
+    if (box === undefined) throw new Error(`mountLandmarks: portal ${p.id} room ${p.room} has no bounds`)
+    g.rotation.y = Math.atan2((box.x0 + box.x1) / 2 - p.x, (box.z0 + box.z1) / 2 - p.z)
     group.add(g)
     portals.set(p.id, g)
     hum.start(p.id, p.x, p.y, p.z)

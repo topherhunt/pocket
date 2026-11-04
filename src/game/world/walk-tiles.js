@@ -4,7 +4,7 @@ import { emptyWalkTile } from '../../world/ground.js'
 import { EDGE_INSET_M } from './source.js'
 
 const RING = 2 // tiles loaded round hers, Chebyshev
-const DROP_RING = RING + 1 // tiles farther than this leave the ground; one tile of slack against a head hovering on a tile edge
+const SLACK = 1 // tiles beyond the ring that stay resident, against a head hovering on a tile edge
 
 /** `source` is loadSource's result; its `tiles` map is shared with the play adapter. `world` is mountWorldView's result, whose floraTile is the one fetch path for .flora. `bounds` is the object Player holds, moved in place. */
 export function createWalkTiles({ ground, bounds, source, world }) {
@@ -42,19 +42,19 @@ export function createWalkTiles({ ground, bounds, source, world }) {
     return true
   }
 
-  /** Asks for the ring round (x, z) and, once the tile under it is resident, sets bounds to the resident rectangle about it and returns true. Throws what a failed load threw. */
-  function update(x, z) {
+  /** Asks for the `ring` tiles round (x, z) and, once the tile under it is resident, sets bounds to the resident rectangle about it and returns true. Tiles more than ring + SLACK from it leave the ground. Throws what a failed load threw. */
+  function update(x, z, ring = RING) {
     if (error !== null) throw error
     const h = tileOf(x, z)
-    for (let dj = -RING; dj <= RING; dj++) for (let di = -RING; di <= RING; di++) load(h.i + di, h.j + dj)
+    for (let dj = -ring; dj <= ring; dj++) for (let di = -ring; di <= ring; di++) load(h.i + di, h.j + dj)
     for (const [name, t] of added) {
-      if (Math.max(Math.abs(t.i - h.i), Math.abs(t.j - h.j)) <= DROP_RING) continue
+      if (Math.max(Math.abs(t.i - h.i), Math.abs(t.j - h.j)) <= ring + SLACK) continue
       ground.dropTile(t.i, t.j); ground.dropFlora(t.i, t.j)
       added.delete(name); loads.delete(name)
     }
     if (!ground.hasTile(h.i, h.j)) return false
     let i0 = h.i, i1 = h.i, j0 = h.j, j1 = h.j
-    for (let k = 0; k < RING; k++) {
+    for (let k = 0; k < ring; k++) {
       if (resident(i0 - 1, i0 - 1, j0, j1)) i0--
       if (resident(i1 + 1, i1 + 1, j0, j1)) i1++
       if (resident(i0, i1, j0 - 1, j0 - 1)) j0--

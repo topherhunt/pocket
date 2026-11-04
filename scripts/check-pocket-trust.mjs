@@ -4,7 +4,7 @@
 //   node scripts/check-pocket-trust.mjs
 
 import { readFileSync } from 'node:fs'
-import { PEOPLES, SPEED, STANCE, START, WEIGHTS, arrival, band, caretakerTrust, leaderAccess, talks, createLog, decode, encode, heard, merge, network, standing, weight } from '../src/pocket/trust.js'
+import { PEOPLES, PUBLIC, STANCE, START, WEIGHTS, arrival, band, caretakerTrust, leaderAccess, talks, createLog, decode, encode, heard, merge, network, standing, weight } from '../src/pocket/trust.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -12,7 +12,6 @@ const check = (ok, label, detail = '') => {
   console.log(`${ok ? '  ok  ' : ' FAIL '} ${label}${detail ? `   ${detail}` : ''}`)
 }
 const throws = (f) => { try { f() } catch { return true } return false }
-const mins = (m) => Math.ceil(m / SPEED)
 
 // A canyon pass at the origin. Two aeries, two glades, two villages, and a Rememberer city nobody trades with.
 const places = {
@@ -34,26 +33,24 @@ const ev = (actor, seq, act, t, witnesses, extra = {}) => ({ actor, seq, act, t,
 // The done-when case: a sealing costs the Windsworn 15.
 const sealed = ev('p1', 0, 'seal', 100, [sentinel], { subject: 'foxmoth' })
 const log = merge(createLog(), [sealed])
-const home = 100 + mins(1300)
-check(arrival(sealed, 'aerie1', net) === home, 'news reaches the witness\'s home after distance / walking speed', `${home}`)
-check(standing(log, 'aerie1', home - 1, net) === START.windsworn, 'a sealing before a sentinel costs nothing before the news arrives')
-check(standing(log, 'aerie1', home, net) === START.windsworn - 15, 'and costs at the aerie the minute it does')
-check(arrival(sealed, 'aerie2', net) === home + mins(5000), 'it spreads from there to the people\'s other settlements at walking speed')
+check(arrival(sealed, 'aerie1', net) === 100, 'news reaches the witness\'s home the minute it happens')
+check(standing(log, 'aerie1', 99, net) === START.windsworn, 'a sealing before a sentinel costs nothing before it happens')
+check(standing(log, 'aerie1', 100, net) === START.windsworn - 15, 'and costs at the aerie the minute it does')
+check(arrival(sealed, 'aerie2', net) === 100, 'it reaches the people\'s other settlements at once, with no walking time')
 check(['glade1', 'village1', 'deep1'].every((s) => arrival(sealed, s, net) === Infinity), 'the Windsworn trade with no one, so their news stays among the aeries')
 
 const seen = ev('p2', 0, 'rescue', 0, [forager])
-const toGlade = mins(2600)
-check(arrival(seen, 'glade2', net) === toGlade + mins(4000), 'leafkin news reaches the other glade')
-check(arrival(seen, 'village1', net) === toGlade + mins(3000), 'and crosses to the nearest human village by trade')
-check(arrival(seen, 'village2', net) === toGlade + mins(3000) + mins(3600), 'and on to further villages through it, not directly')
+check(arrival(seen, 'glade2', net) === 0, 'leafkin news reaches the other glade at once')
+check(arrival(seen, 'village1', net) === 0, 'and crosses to the nearest human village by trade')
+check(arrival(seen, 'village2', net) === 0, 'and on to further villages through it, not directly')
 check(arrival(seen, 'deep1', net) === Infinity && arrival(seen, 'aerie1', net) === Infinity, 'but never to a people with no ties to it')
-check(net.minutes.every((row, i) => row.every((m, j) => m === net.minutes[j][i])), 'ties are symmetric')
+check(net.tied.every((row, i) => row.every((m, j) => m === net.tied[j][i])), 'ties are symmetric')
 
 const unseen = ev('p1', 1, 'seal', 200, [])
 check(Object.keys(places).every((s) => arrival(unseen, s, net) === Infinity), 'an unwitnessed act reaches nowhere')
 
 const twice = ev('p1', 2, 'seal', 300, [{ npc: 'sentinel2', home: 'aerie2' }, sentinel], { x: 1300, z: 4000 })
-check(arrival(twice, 'aerie1', net) === 300 + mins(4000), 'witnesses from two aeries: each settlement hears from the first to reach it',
+check(arrival(twice, 'aerie1', net) === 300, 'witnesses from two aeries: each settlement hears once, the minute it happens',
   `${arrival(twice, 'aerie1', net)}`)
 check(standing(merge(createLog(), [twice]), 'aerie1', 1e9, net) === START.windsworn - 15, 'and it counts once there')
 
@@ -119,7 +116,12 @@ check(access(ev('p9', 0, 'show', 10, [{ npc: 'forager1', home: 'glade1' }], { ..
 check(!access(ev('p9', 0, 'show', 10, [{ npc: 'forager1', home: 'glade1' }], { ...inGlade, subject: 'Venom,Flora' })).summoned, 'Venom with Flora beside it isn\'t harm enough')
 check(!access(ev('p9', 0, 'seal', 10, [{ npc: 'forager1', home: 'glade1' }], { subject: 'foxmoth' })).summoned, 'harm done outside the glade, however grave, isn\'t the bad way in')
 const far = (now) => leaderAccess(merge(createLog(), [vouch(0, 'trickster1')]), { home: 'glade2', sponsors: ['trickster1'] }, now, net).sponsored
-check(!far(10) && far(10 + mins(4000)), 'a vouch counts at another glade only once the news arrives')
+check(far(10), 'a vouch counts at another glade the minute it happens')
+
+// Fleeing a trainer fight is known everywhere at once, no witnesses needed (00-requirements Reputation).
+const fled = ev('p1', 5, 'flee', 400, [], { subject: 'trainer' })
+check(PUBLIC.has('flee') && Object.keys(places).every((s) => arrival(fled, s, net) === 400), 'a fled trainer fight reaches every settlement the minute it happens, with no witness')
+check(Object.keys(places).every((s) => standing(merge(createLog(), [fled]), s, 400, net) === START[places[s].people] - 30), 'and costs every people 30 standing')
 
 // Netplay: two clients receive the same events in different orders and duplicated.
 const events = [
@@ -134,7 +136,7 @@ check(order(a) === order(b), 'log order is the same however events arrive', orde
 check(order(a) === 'p2.0 a.0 p1.0 p2.1 p1.1 p1.2', 'ordered by time, then actor, then seq')
 const same = [0, 400, 1000, 2000, 5000].every((t) => Object.keys(places).every((s) => standing(a, s, t, net) === standing(b, s, t, net)))
 check(same, 'both clients compute the same standing at every settlement and time')
-check(heard(a, 'aerie1', 100, net).map((e) => e.act).join() === 'show', 'witnessed at the settlement itself: heard the same minute')
+check(heard(a, 'aerie1', 100, net).map((e) => e.act).join() === 'gift,seal,show', 'everything its sentinel saw at minute 100 is heard that minute, in log order')
 
 const wire = events.map(encode)
 check(JSON.stringify(merge(createLog(), wire.map(decode)).events) === JSON.stringify(a.events), 'the wire form round-trips')

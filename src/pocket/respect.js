@@ -8,7 +8,7 @@ export const WILD = { noble: 5, ruthless: -5, hold: 5, gift: 10 }
 
 export const OWN = {
   winNoble: 3, winRuthless: 1, // fierce temperaments swap these two
-  heal: 2, food: 3, talk: 1, walkPerHour: 1, walkPerDay: 4, worldMove: 1,
+  heal: 2, food: 1, talk: 1, talkEveryH: 1, walkPerHour: 1, walkPerDay: 4, worldMove: 1,
   spent: -5, sentHurt: -3, ownFamily: -5,
 }
 

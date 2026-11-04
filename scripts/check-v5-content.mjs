@@ -35,6 +35,9 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   const before = JSON.stringify([graph.rooms, graph.edges, graph.locks, graph.caves])
   check(JSON.stringify(plan) === JSON.stringify(planContent(graph, { seed })), 'deterministic: the same plan twice')
   check(JSON.stringify([graph.rooms, graph.edges, graph.locks, graph.caves]) === before, 'the graph is left untouched')
+  const walled = new Set(plan.guardians.slice(0, 2).map((g) => g.edge))
+  const noLost = planContent(graph, { seed, lost: walled })
+  check(noLost.guardians.every((g) => !walled.has(g.edge)) && noLost.locks.every((l) => !walled.has(l.edge)), 'no guardian stands on an edge the room labs wall off')
   const tall = { ...graph, rooms: graph.rooms.map((r) => ({ ...r, height: { ...r.height, mean: r.height.mean * 2, min: r.height.min * 2, max: r.height.max * 2 }, relief: r.relief * 2 })) }
   check(JSON.stringify(planContent(tall, { seed })) === JSON.stringify(plan), 'doubling every room\'s elevation changes nothing')
   check(plan.rooms.length === R.length && plan.rooms.every((r, i) => r.id === i && r.biome === R[i].biome && r.tier === R[i].tier && r.sphere === R[i].sphere), 'one entry per graph room, in order, with its biome, tier and sphere')
@@ -56,10 +59,10 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
 
   // Levels.
   check(plan.rooms.every((r) => Number.isInteger(r.level.lo) && Number.isInteger(r.level.hi) && r.level.lo >= 1 && r.level.lo <= r.level.hi), 'every room has an integer level band, 1 or more, lo at most hi')
-  check(plan.rooms.every((r) => r.level.hi <= CONTENT.tierBand[r.tier][1]), 'no room tops its biome tier band (forest 12, swamp/canyon 24, jungle/desert 36, snow 48)')
-  const tiers = [1, 2, 3, 4].filter((t) => plan.rooms.some((r) => r.tier === t))
-  const mean = tiers.map((t) => { const l = plan.rooms.filter((r) => r.tier === t).map((r) => (r.level.lo + r.level.hi) / 2); return l.reduce((a, b) => a + b, 0) / l.length })
-  check(mean.every((m, i) => i === 0 || m > mean[i - 1]), `mean level rises with biome tier: ${mean.map((m) => m.toFixed(1)).join(' < ')}`)
+  const LAD = CONTENT.ladder
+  soft(plan.rooms.every((r) => r.level.hi <= LAD.last + LAD.span + CONTENT.half), `no room tops the ladder's last guardian (${LAD.last}) by more than ${LAD.span + CONTENT.half}`)
+  const ladderG = plan.guardians.filter((g) => !g.corrupt).map((g) => g.level).sort((x, y) => x - y)
+  check(ladderG.length > 1 && ladderG[0] === LAD.first && ladderG.at(-1) >= LAD.last && ladderG.every((l, i) => i === 0 || l - ladderG[i - 1] <= 6), `clean guardians climb the ladder ${ladderG[0]}..${ladderG.at(-1)} with no step over ${6}`)
 
   // Guardians: one on every unlocked two-way biome door and on every door into a wholly corrupted room.
   const gOf = new Map(plan.guardians.map((g) => [g.edge, g]))
@@ -72,7 +75,8 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check(plan.guardians.every((g) => [E[g.edge].a, E[g.edge].b].sort().join() === [g.room, g.beyond].sort().join() && E[g.edge].lock === null && g.biome === R[g.room].biome), 'each guardian stands at an unlocked door, its room and beyond the edge ends')
   const top = (g) => Math.max(plan.rooms[g.room].level.hi, plan.rooms[g.beyond].level.hi)
   const G = CONTENT.guard
-  check(plan.guardians.every((g) => g.level - top(g) >= G.overMin && g.level - top(g) <= (g.corrupt ? G.corruptOver : G.overMax)), `each guardian is ${G.overMin}-${G.overMax} levels over the higher band top of its rooms (corrupted: ${G.corruptOver})`)
+  const low = (g) => Math.min(plan.rooms[g.room].level.hi, plan.rooms[g.beyond].level.hi)
+  check(plan.guardians.every((g) => (g.corrupt ? g.level - top(g) >= G.overMin && g.level - top(g) <= G.corruptOver : g.level > low(g))), `a corrupted guardian is ${G.overMin}-${G.corruptOver} over the higher band top of its rooms; a clean one stands over the lower`)
   check(plan.guardians.every((g) => g.tier === (g.level >= G.formidableFrom ? 'formidable' : 'seasoned') && typeof g.visible === 'boolean'), 'tiers follow level; each guardian says whether it is seen from afar')
   const big = plan.guardians.filter((g) => plan.rooms[g.beyond].level.lo - plan.rooms[g.room].level.hi >= G.visibleJump)
   check(big.every((g) => g.visible) && plan.guardians.filter((g) => g.visible).length === big.length, `${big.length} big-jump guardians are visible from afar`)

@@ -93,13 +93,15 @@ const plane = (m, i, j) => {
   }
   const Y = (v) => (m.ybase + m.pos[v * 3 + 1]) / 100
   out.segs = new Map()
+  out.ends = new Map()
   for (const [key, n] of uses) if (typeof key === 'number' && n === 1) {
     const [a, b] = uses.get(`e${key}`)
     for (let w = 0; w < 4; w++) {
       if (!onPl(a, w) || !onPl(b, w)) continue
       const k = w < 2 ? `x${X(a)}` : `z${Z(a)}`
-      if (!out.segs.has(k)) out.segs.set(k, [])
+      if (!out.segs.has(k)) { out.segs.set(k, []); out.ends.set(k, new Set()) }
       out.segs.get(k).push(w < 2 ? [Z(a), Y(a), Z(b), Y(b)] : [X(a), Y(a), X(b), Y(b)])
+      out.ends.get(k).add(key3(m, a)).add(key3(m, b))
     }
     for (const v of [a, b]) out.set(key3(m, v), [X(v), Z(v), Y(v)])
   }
@@ -143,7 +145,10 @@ for (const [k] of dq) {
     const nk = `${i + di},${j + dj}`
     if (!dq.has(nk)) continue
     for (let l = 0; l < levels; l++) {
-      const A = [...planes.get(`${k},${l}`)].filter(([, [x, z]]) => (di ? x === (i + 1) * TILE : z === (j + 1) * TILE)), B = [...planes.get(`${nk},${l}`)].filter(([, [x, z]]) => (di ? x === (i + 1) * TILE : z === (j + 1) * TILE))
+      // A vertex belongs to the seam plane only as the end of a border edge lying in it: a corner vertex whose edges lie in the perpendicular plane is that plane's seam, checked against the tile across it.
+      const seamKey = di ? `x${(i + 1) * TILE}` : `z${(j + 1) * TILE}`
+      const onSeam = (pl) => [...pl].filter(([q, [x, z]]) => (di ? x === (i + 1) * TILE : z === (j + 1) * TILE) && (pl.ends.get(seamKey)?.has(q) ?? false))
+      const A = onSeam(planes.get(`${k},${l}`)), B = onSeam(planes.get(`${nk},${l}`))
       if (!A.length || !B.length) continue
       const along = ([, [x, z]]) => (di ? z : x), lo = Math.max(Math.min(...A.map(along)), Math.min(...B.map(along))), hi = Math.min(Math.max(...A.map(along)), Math.max(...B.map(along)))
       const inB = new Set(B.map(([q]) => q)), inA = new Set(A.map(([q]) => q))

@@ -1,4 +1,5 @@
 // The towns' buildings (DESIGN.md §32), laid out by layers/towns.js. A town swaps tier whole, by the distance to its edge: near it is ONE merged mesh (detail 2 within near, detail 1 within mid), each tier merged once and cached until evict; from mid out to `far`, its buildings are 14-triangle box-and-gables in ONE InstancedMesh shared by every town, tinted per instance, and past `far` none is drawn. So the town the player stands in costs one draw call, and every distant town together costs one more.
+import { TOWN_BANDS } from './town-bands.js'
 import THREE from '../../three-instance.js'
 import { createPropMaterial } from '../../material.js'
 import { LAYER } from '../../textures.js'
@@ -8,7 +9,7 @@ import { townsOccupyAt } from '../layers/towns.js'
 import { tradeArrays, tradeSolids } from './trades.js'
 import { doorSill, stoopY } from './townsfolk.js'
 
-export const TOWN_BANDS = { near: 60, mid: 140, far: 1500, hysteresis: 4, prebuild: 300, evict: 420 }
+export { TOWN_BANDS }
 // Frame budget for building geometry: a detail-2 building runs about 1.6 ms on desktop and several times that on the Quest, so no more than one of those a frame.
 const BUILD_MS = 4
 

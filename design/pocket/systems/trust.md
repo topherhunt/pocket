@@ -2,7 +2,7 @@
 
 A people's trust in you: only witnessed acts count, and they count at once (bible §5, Trust). Creature Respect is a different system ([respect.md](respect.md)) that this one never touches. Brief: [../workstreams/trust-languages.md](../workstreams/trust-languages.md). The rules live in `src/pocket/trust.js`, held to this doc by `scripts/check-pocket-trust.mjs`.
 
-Status: built (log, weights, treatment, leaders), not yet wired into play: the relay doesn't carry events and the nonhuman settlements aren't sited. Instant news is Topher's (2026-11-03), but `trust.js` still delays each event by walking time along the ties (`SPEED`, `network`), and `check-pocket-trust` holds that delay; both must change to match Reach below. The rest is proposal.
+Status: built (log, weights, treatment, leaders, instant news), not yet wired into play: the relay doesn't carry events and the nonhuman settlements aren't sited. The `flee` act exists but no v5 fight records it yet (a v5 guardian fight carries `trainer` but is not a human trainer's; no human trainer fight exists in `src/game`). The rest is proposal.
 
 ## The event log
 
@@ -35,6 +35,7 @@ Where an act happened (`place`) and what it was done with (`subject`) carry the 
 | `betray` | the promise | A kept secret broken in sight |
 | `say` | the dialogue choice | What you said, where it matters to someone not present (quests/opening.md: "come / don't") |
 | `vouch` | the NPC who vouched | Someone speaks for you, in front of whoever witnesses it (below, Leaders) |
+| `flee` | `trainer` | A trainer fight fled (00-requirements, Reputation). Public: it reaches every settlement the minute it happens, witnesses or none |
 
 ### Reach
 
@@ -89,6 +90,7 @@ What each people makes of an act (proposal; the gate holds `WEIGHTS` in `src/poc
 | `betray` | -25 | -25 | -25 | -25 | -25 | -25 |
 | `say` | 0 | 0 | 0 | 0 | 0 | 0 |
 | `vouch` | 5 | 5 | 5 | 5 | 5 | 5 |
+| `flee` | -30 | -30 | -30 | -30 | -30 | -30 |
 
 - **Elements.** On top of `show`, each creature out of an element a people honours adds **+3**, and each of one it hates **-8** (bible §5's table, which the gate reads): Venom in a glade, Stone before an aerie, Frost in a paddock, Fire in a hall or among the Rememberers.
 - **Liked gifts** count double: shiny things to the Leafkin, flowers to the Bonewardens.

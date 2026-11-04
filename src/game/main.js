@@ -22,8 +22,15 @@ import { mountWater } from './world/water.js'
 import { mountPlay } from './play/mount.js'
 import { guardRule, sealWalkGround } from './play/guardians.js'
 import { localSave, memorySave, openSave } from './play/save.js'
+import { createSurvey } from './xr/survey.js'
+import { createOverlay } from './debug/overlay.js'
+import { createDebugPanel } from './debug/panel.js'
+import { createFade } from './debug/fade.js'
+import { runCardBake } from './debug/bake-cards.js'
+import { cardStats, loadBakedCards } from '../props/card-cache.js'
 
 const HUD_EVERY_S = 0.25
+const FLY_RING = 4 // walk tiles kept resident round her while surveying; the ring bounds how fast she may fly
 const params = new URLSearchParams(location.search)
 
 async function fetchOk(url) {
@@ -33,13 +40,17 @@ async function fetchOk(url) {
 }
 
 async function boot() {
+  if (params.has('bakecards')) return runCardBake(params)
+  // A production build serves its far cards from the deploy's bake; a missing file throws here, never a silent live bake.
+  if (import.meta.env.PROD) await loadBakedCards('/cards.bin')
+  window.__cards = { stats: cardStats }
   const source = await loadSource(params.get('pkg'))
   const { ground, bounds, spawn } = createGround(source)
 
   const { renderer, camera, fbscale } = createSession(document.body, params)
   const scene = new THREE.Scene()
-  createStage(scene)
-  const world = mountWorldView({ scene, source })
+  const stage = createStage(scene, renderer)
+  const world = mountWorldView({ scene, source, renderer, lighting: stage.lighting })
   const rig = new THREE.Group()
   camera.rotation.order = 'YXZ'
   rig.add(camera)
@@ -55,7 +66,7 @@ async function boot() {
   const raster = async (name) => decodeRaster(new Uint8Array(await (await fetchOk(`${source.base}${name}`)).arrayBuffer()))
   // ?play=off walks the package without PocketGame: a fixture too small to host it (one town, no elder) still boots.
   const play = source === null || params.get('play') === 'off' ? null : await mountPlay({
-    THREE, scene, camera, pointer, source, tiles: source.tiles, loadTile: walkTiles.load,
+    THREE, scene, camera, renderer, pointer, source, tiles: source.tiles, loadTile: walkTiles.load,
     bodies: (await (await fetchOk('/creatures/roster/roster.json')).json()).forms,
     cover: ((r) => (x, z) => rasterAt(r, x, z) / 255)(await raster('cover.bin')),
     corrupt: await raster('corrupt.bin'),
@@ -94,8 +105,27 @@ async function boot() {
   const arcLine = createArcLine(scene)
   const hud = createHud(document.getElementById('hud'))
 
+  // Survey flight, the debug overlay and the boot fade are desktop tools on a baked package; the flat stub has none of them.
+  const survey = source === null ? null : createSurvey({ player, ground, sea: source.manifest.sea, game: play === null ? null : play.game })
+  const overlay = source === null ? null : createOverlay({ THREE, scene, world: source.world })
+  const fade = createFade({ THREE, camera })
+  const newGame = () => {
+    if (saved !== null) saved.store.clear()
+    renderer.setAnimationLoop(null)
+    location.reload()
+  }
+  const panel = source === null ? null : createDebugPanel({ overlay, newGame, fly: survey })
+  // Altitude over the ground and speed since the last read-out.
+  const lastFly = { x: 0, y: 0, z: 0, t: 0 }
+  const flightText = () => {
+    const p = rig.position, dt = loop.time - lastFly.t
+    const v = dt > 0 ? Math.hypot(p.x - lastFly.x, p.y - lastFly.y, p.z - lastFly.z) / dt : 0
+    Object.assign(lastFly, { x: p.x, y: p.y, z: p.z, t: loop.time })
+    return survey.active ? `flying  alt ${(p.y - survey.floorAt(p.x, p.z)).toFixed(0)} m\nspeed ${v.toFixed(0)} m/s` : 'walking'
+  }
+
   let hudIn = 0
-  let input = { move: 0, strafe: 0, lift: 0, turn: 0, unstick: false, instant: true }
+  let input ={ move: 0, strafe: 0, lift: 0, turn: 0, unstick: false, instant: true }
   let aiming = false, select = false
   let lastAim = null
   // Where PocketGame moved her (a bed, a blackout's wake) until the ground there is resident.
@@ -107,7 +137,8 @@ async function boot() {
     if (moveTo !== null) return { ...moveTo, headY: LOCOMOTION.eyeHeight, standY: LOCOMOTION.eyeHeight }
     camera.getWorldPosition(headPos)
     const p = rig.position
-    return { x: p.x, y: p.y, z: p.z, yaw: Math.PI / 2 - player.headYaw(), headY: headPos.y - p.y, standY: LOCOMOTION.eyeHeight }
+    // Surveying, PocketGame sees her on the ground under her.
+    return { x: p.x, y: survey !== null && survey.active ? survey.floorAt(p.x, p.z) : p.y, z: p.z, yaw: Math.PI / 2 - player.headYaw(), headY: headPos.y - p.y, standY: LOCOMOTION.eyeHeight }
   }
 
   // Heading from the head itself, so a thumbstick walks where she looks.
@@ -130,7 +161,12 @@ async function boot() {
       const presenting = renderer.xr.isPresenting
       const c = controllers.update()
       const d = presenting ? c : desktop.intent()
-      input = { move: d.move, strafe: d.strafe, lift: 0, turn: presenting ? c.turn : 0, unstick: false, instant: true }
+      if (!presenting && survey !== null) {
+        if (d.space === 'fly') survey.takeoff()
+        else if (d.space === 'land') survey.land()
+      }
+      const flying = !presenting && survey !== null && survey.active
+      input = { move: d.move, strafe: d.strafe, lift: flying ? d.lift : 0, turn: presenting ? c.turn : 0, unstick: false, instant: true }
       if (presenting && c.recenter) player.recenterXR(renderer)
       if (!presenting) {
         camera.position.set(0, LOCOMOTION.eyeHeight, 0)
@@ -158,15 +194,16 @@ async function boot() {
       player.update(dt, input)
       harm(landingHarm(player))
     }],
-    ['world', () => {
+    ['world', (dt) => {
       const p = moveTo === null ? rig.position : moveTo
-      if (walkTiles !== null && walkTiles.update(p.x, p.z) && moveTo !== null) {
+      if (walkTiles !== null && walkTiles.update(p.x, p.z, survey.active ? FLY_RING : undefined) && moveTo !== null) {
         player.teleportTo(moveTo.x, moveTo.z, moveTo.y)
         moveTo = null
       }
       camera.getWorldPosition(headPos)
-      world.update(headPos)
+      world.update(headPos, camera)
       water.update(headPos)
+      stage.update(headPos, dt, play === null ? null : play.game.clock)
     }],
     ['play', (dt) => {
       if (play === null) return
@@ -197,12 +234,14 @@ async function boot() {
       })
     }],
     ['render', () => {
+      fade.update(world.idle() && loop.frames >= 2, performance.now())
+      if (panel !== null) panel.update(flightText())
       renderer.render(scene, camera)
       if (loop.frames >= 1) window.__shot = true
     }],
   ])
 
-  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, walkTiles, play, source, ground, hurts, notice: saved === null ? null : saved.notice }
+  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, walkTiles, play, source, ground, hurts, survey, overlay, fade, panel, notice: saved === null ? null : saved.notice }
   loop.start()
 }
 

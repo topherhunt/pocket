@@ -79,7 +79,7 @@ export class Guardians {
   /** The unbeaten guardian within ENGAGE_M of her that should challenge her now, or null. The caller applies a `challenge` event for it. */
   due() {
     const { game } = this
-    if (game.fight.on) return null
+    if (game.fight.on || game.surveying) return null
     for (const g of this.roster) {
       if (this.beaten(g.id) || game.clock.seconds < (this.rearmAt.get(g.id) ?? -Infinity)) continue
       if (Math.hypot(g.x - game.player.x, g.z - game.player.z) <= ENGAGE_M) return g.id

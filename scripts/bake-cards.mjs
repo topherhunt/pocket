@@ -1,18 +1,19 @@
 // Bake the far cards into dist/cards.bin for the build in dist (see props/card-cache.js).
-// Serves dist with `vite preview`, boots it with ?bakecards in headless Chrome on
-// the real GPU, waits until no new card has been photographed for SETTLE_MS, and
-// writes what the page recorded. devops/deploy.sh runs it right after the build.
+// Serves dist with `vite preview`, boots it with ?bakecards (src/game/debug/bake-cards.js)
+// in headless Chrome on the real GPU, waits for the page to say every card is photographed,
+// checks the species it photographed against the banks on disk (scripts/lib/card-species.mjs,
+// a miss throws), and writes what the page recorded. devops/deploy.sh runs it right after the build.
 //
 //   node scripts/bake-cards.mjs
 
 import { spawn } from 'node:child_process'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { assertCardsComplete } from './lib/card-species.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
-const PREVIEW_PORT = 4179
-const CDP_PORT = 9361
-const SETTLE_MS = 5000
+const PREVIEW_PORT = Number(process.env.CARDS_PREVIEW_PORT ?? 4179)
+const CDP_PORT = Number(process.env.CARDS_CDP_PORT ?? 9361)
 const DEADLINE_MS = 120000
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const PROFILE = '/tmp/aurora-bake-cards-profile'
@@ -49,7 +50,7 @@ const origin = `https://localhost:${PREVIEW_PORT}`
 await poll('vite preview', () => new Promise((res) => {
   // basic-ssl's certificate is self-signed, so the probe goes over plain TCP and only asks that the port answers.
   import('node:net').then(({ connect }) => {
-    const s = connect(PREVIEW_PORT, '127.0.0.1', () => { s.end(); res(true) })
+    const s = connect(PREVIEW_PORT, 'localhost', () => { s.end(); res(true) })
     s.on('error', () => res(false))
   })
 }))
@@ -85,20 +86,19 @@ await send('Page.enable')
 await send('Page.navigate', { url: `${origin}/?bakecards` })
 
 const t0 = Date.now()
-let last = -1
-let lastChange = Date.now()
 for (;;) {
-  if (errors.length) throw new Error(`bake-cards: the page threw during boot:\n${errors.join('\n')}`)
-  const s = await evaluate(`window.__cards ? { ...window.__cards.stats(), booted: document.getElementById('boot').classList.contains('gone') } : null`)
-  if (s && s.recorded !== last) {
-    last = s.recorded
-    lastChange = Date.now()
-  }
-  if (s?.booted && Date.now() - lastChange > SETTLE_MS) break
-  if (Date.now() - t0 > DEADLINE_MS) throw new Error(`bake-cards: the boot did not settle in ${DEADLINE_MS / 1000} s (last stats ${JSON.stringify(s)})`)
+  if (errors.length) throw new Error(`bake-cards: the page threw during the bake:\n${errors.join('\n')}`)
+  const err = await evaluate(`document.getElementById('error').textContent`)
+  if (err) throw new Error(`bake-cards: the game's error box shows:\n${err}`)
+  if (await evaluate('window.__cards?.done === true')) break
+  if (Date.now() - t0 > DEADLINE_MS) throw new Error(`bake-cards: the bake did not finish in ${DEADLINE_MS / 1000} s (stats ${JSON.stringify(await evaluate('window.__cards?.stats()'))})`)
   await sleep(500)
 }
-if (last === 0) throw new Error('bake-cards: the boot photographed no cards')
+const labels = await evaluate('window.__cards.species()')
+const species = assertCardsComplete(labels)
+const stats = await evaluate('window.__cards.stats()')
+if (stats.recorded < species) throw new Error(`bake-cards: ${species} species but only ${stats.recorded} cards recorded`)
+const last = stats.recorded
 
 const b64 = await evaluate(`(async () => {
   const gz = await new Response(new Blob([window.__cards.pack()]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
@@ -109,6 +109,6 @@ const b64 = await evaluate(`(async () => {
 })()`)
 const buf = Buffer.from(b64, 'base64')
 writeFileSync(OUT, buf)
-console.log(`bake-cards: ${last} cards, ${(buf.length / 2 ** 20).toFixed(1)} MB gzipped -> dist/cards.bin (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
+console.log(`bake-cards: ${species} species (${labels.filter((l) => l.startsWith('flora/')).length} flora, ${labels.filter((l) => l.startsWith('creature/')).length} creatures), ${last} cards, ${(buf.length / 2 ** 20).toFixed(1)} MB gzipped -> dist/cards.bin (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
 ws.close()
 process.exit(0)

@@ -16,7 +16,7 @@ const CDP_PORT = Number(process.env.GAME_TOUR_CDP_PORT ?? 9489)
 const BASE = `http://127.0.0.1:${VITE_PORT}`
 const TOUR_ROOMS = 8
 const HEADINGS = 4
-const SETTLE_MS = 120_000
+const STALL_MS = 30_000 // a settle fails after this long with no file read, chunk or triangle change
 const WALK_STEP_M = 8
 const WALK_STEPS = 20
 const TERRAIN_BUDGET = 120_000
@@ -81,11 +81,12 @@ try {
   const ready = await waitFor(() => page.evaluate('window.__tourReady === true').catch(() => false), 120000)
   check(ready, 'the tour page boots and opens the package')
   if (!ready) {
-    console.log(page.events.slice(0, 8).map((e) => JSON.stringify(e.params).slice(0, 300)).join('\n'))
+    const why = page.events.filter((e) => e.method === 'Runtime.exceptionThrown' || (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error') || (e.method === 'Network.responseReceived' && e.params.response.status >= 400))
+    console.log(why.slice(0, 6).map((e) => JSON.stringify(e.params).slice(0, 500)).join('\n'))
     throw new Error('page did not boot')
   }
 
-  const settle = (x, y, z, yaw) => page.evaluate(`__tour.settle(${x}, ${y}, ${z}, ${yaw}, ${SETTLE_MS})`)
+  const settle = (x, y, z, yaw) => page.evaluate(`__tour.settle(${x}, ${y}, ${z}, ${yaw}, ${STALL_MS})`)
   const frame = (x, y, z, yaw) => page.evaluate(`__tour.frame(${x}, ${y}, ${z}, ${yaw})`)
   let sawFlora = false, sawChunks = 0
   for (const [n, { room, node }] of stops.entries()) {
@@ -132,6 +133,10 @@ try {
   const reqs = await page.evaluate('__tour.requests()')
   const bad = reqs.filter((r) => r.status >= 400)
   check(reqs.length > 0 && bad.length === 0, 'no package file request failed in the decode worker', `${reqs.length} requests${bad.length ? `, failed: ${bad.slice(0, 4).map((r) => `${r.status} ${r.path}`).join(' ')}` : ''}`)
+  const perPath = new Map()
+  for (const r of reqs) perPath.set(r.path, (perPath.get(r.path) ?? 0) + 1)
+  const worstPaths = [...perPath].sort((p, q) => q[1] - p[1]).slice(0, 3)
+  console.log(`  requests: ${reqs.length} reads of ${perPath.size} files; most read: ${worstPaths.map(([p, n]) => `${p} x${n}`).join(', ')}`)
   const problems = []
   for (const e of page.events) {
     if (e.method === 'Runtime.exceptionThrown') problems.push(`threw: ${e.params.exceptionDetails.exception?.description?.split('\n').slice(0, 2).join(' ') ?? e.params.exceptionDetails.text}`)

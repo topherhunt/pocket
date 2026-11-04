@@ -1,6 +1,6 @@
 // The world package's formats (design/pocket/systems/v5-client.md §A and its "Package format"): the manifest, world.json, and the .walk and .flora tile codecs. Three-free, for node and the browser. Every check throws with the path of what is wrong.
 
-export const FORMAT = 1
+export const FORMAT = 2
 export const TILE = 64 // metres per tile side, one column per whole metre
 
 // Column (X, Z) is the whole-metre point nearest (x, z), as verify.js's spanNear rounds, and tile (i, j) holds X in [64i, 64i + 64).
@@ -85,7 +85,7 @@ export function validateManifest(m, key) {
  * @typedef {{ room: number, x: number, y: number, z: number, dx: number, dz: number, len: number }} Dock
  * @typedef {{ id: string, a: string, b: string, pts: number[][] }} Road  a, b: walk node ids; pts [x, y, z]
  * @typedef {{ room: number, x: number, y: number, z: number, boards: { to: string, bearing: number }[] }} Signpost
- * @typedef {{ room: number, x0: number, z0: number, x1: number, z1: number }} RoomBounds  the box round the room's owned columns
+ * @typedef {{ room: number, x0: number, z0: number, x1: number, z1: number, loops: number[][] }} RoomBounds  the box round the room's owned columns, and the closed outlines of its owned land (own === 1) as flat [x, y, z, ...] loops
  * @typedef {{ id: string, room: number, x: number, y: number, z: number, r: number, glades: string[], seed: { node: string, x: number, y: number, z: number }, guard: { level: number, tier: string } }} Zone  a corruption zone: a disc over 1-3 glades, its guardian on the seed glade
  * `content` is planContent's result and `places` sitePlaces's (src/v5/content.js, places.js); the checks below pin the fields the client reads.
  * Present and possibly empty: wrecks (beyond the opening's), signposts. `places.vault` is null in a package without the snow summit; `places.portals` holds the planned portal places of the baked rooms.
@@ -132,7 +132,7 @@ const WORLD = rec({
   wrecks: arr(place({ nx: num, nz: num })),
   roads: arr(rec({ id: str, a: str, b: str, pts: arr(vec(3)) })),
   signposts: arr(rec({ room: int, ...XYZ, boards })),
-  roomBounds: arr(rec({ room: int, x0: num, z0: num, x1: num, z1: num })),
+  roomBounds: arr(rec({ room: int, x0: num, z0: num, x1: num, z1: num, loops: arr(arr(num)) })),
   corruption: rec({ rooms: arr(int), zones: arr(rec({ id: str, room: int, ...XYZ, r: num, glades: arr(str), seed: rec({ node: str, ...XYZ }), guard: rec({ level: num, tier: str }) })) }),
 })
 

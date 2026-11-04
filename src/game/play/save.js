@@ -3,7 +3,7 @@
 // `store` is localStorage-shaped: `read()` the string or null, `write(string)`. `openSave` also needs `has(name)`, `archive(name, text)` and `clear()`; `localSave` and `memorySave` have them.
 
 export const SAVE_KEY = 'pocket.v5.save'
-export const SAVE_VERSION = 1
+export const SAVE_VERSION = 2
 // pos {x, y, z, yaw}; bed {place, bed} (a content id and the bed's index there); clock, vitals, unlocks, guardians, locks, pocket (PocketHost.save), party (Party.save), purse {coins, items}.
 const FIELDS = ['v', 'world', 'pos', 'bed', 'clock', 'vitals', 'unlocks', 'guardians', 'locks', 'pocket', 'party', 'purse']
 

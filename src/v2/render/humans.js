@@ -75,14 +75,54 @@ export function bakeHumanCard(renderer, cards, asset, look) {
   return i
 }
 
+/** A human mesh's wardrobe (design/pocket/systems/npc-skins.md): `{ texture, vScale, looks }`, `looks` the skins' { name, set, role } in the order of the array's layers. */
+export async function loadWardrobe(id) {
+  const get = async (file) => {
+    const res = await fetch(`creatures/skins/${file}`)
+    if (!res.ok) throw new Error(`${file} answered ${res.status} -- run scripts/skins/pack.mjs`)
+    return res
+  }
+  const { tile, cols, vScale, looks } = await (await get(`${id}.json`)).json()
+  const sheet = await createImageBitmap(await (await get(`${id}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+  const ctx = new OffscreenCanvas(tile, tile).getContext('2d', { willReadFrequently: true })
+  const data = new Uint8Array(tile * tile * 4 * looks.length)
+  looks.forEach((_, i) => {
+    ctx.drawImage(sheet, -(i % cols) * tile, -Math.floor(i / cols) * tile)
+    data.set(ctx.getImageData(0, 0, tile, tile).data, i * tile * tile * 4)
+  })
+  sheet.close()
+  const texture = new THREE.DataArrayTexture(data, tile, tile, looks.length)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.minFilter = THREE.LinearMipmapLinearFilter
+  texture.magFilter = THREE.LinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  return { texture, vScale, looks }
+}
+
 /** The mesh ids, one settled material each: every puppet of a mesh is worn through its one. */
 export const PEOPLE_MESHES = Object.values(HUMAN_MESH)
 
-/** Puts a loaded mesh's colour map and variety atlas on its settled material, before any puppet of it is drawn. */
-export function dressPlain(plain, asset) {
+/** Puts a loaded mesh's colour map and variety atlas (and its `wardrobe`, for humans) on its settled material, before any puppet of it is drawn. */
+export function dressPlain(plain, asset, wardrobe = null) {
   plain.map = asset.map
   plain.needsUpdate = true
-  varyMaterial(plain, asset.vary)
+  varyMaterial(plain, asset.vary, wardrobe)
+}
+
+// The roles a town building's trade is staffed by, best first (design/pocket/peoples/humans.md).
+const TRADE_ROLES = { inn: ['innkeeper'], potions: ['alchemist', 'healer', 'herbalist'], enchanter: ['enchanter'], handler: ['tamer', 'shepherd', 'hunter'], trader: ['caravan-trader'] }
+
+/** The skin a townsperson wears: their trade's where this wardrobe has one in the town's biome or `common`, else a biome skin rolled from `key`. Throws when the wardrobe has no skins for `biome`. */
+export function townOutfit(looks, biome, trade, key) {
+  const local = looks.filter((l) => l.set === biome)
+  if (local.length === 0) throw new Error(`humans: no skins for the biome ${biome}`)
+  const roles = TRADE_ROLES[trade]
+  if (roles === undefined) throw new Error(`humans: no roles for the trade ${trade}`)
+  const staff = [...local, ...looks.filter((l) => l.set === 'common')]
+  const role = roles.find((r) => staff.some((l) => l.role === r))
+  const from = role === undefined ? local : staff.filter((l) => l.role === role)
+  return from[hash32(key, 0x5c1f) % from.length].name
 }
 
 // ---------------------------------------------------------------------------
@@ -164,7 +204,7 @@ const THEME = {
   'child-villager-2': { gender: 'female', cloth: 0xc98a3a, accent: 0x6b4423, layer: 'freckles' },
 }
 
-/** The named characters, fixed on the shared meshes: the opening's survivor (a woman, sunburnt, short fair hair, torn clothes; the opening's speaker stands on the fisherman's body) and the hermit (pale and weathered, white hair, the violet in his eyes). */
+/** The named characters, fixed on the shared meshes: the opening's survivor (a man, sunburnt, in a tattered shirt over one shoulder) and the hermit (pale and weathered, white hair, the violet in his eyes). */
 export const NAMED = {
   survivor: humanLook({ gender: 'male', skin: 0xd08a64, tints: { hair: 0x8c6a34, cloth: 0x8d7f66, accent: 0x4a2f1c }, layer: 'wear' }),
   hermit: humanLook({ gender: 'male', skin: 0xe6c3a4, tints: { hair: 0xe4e0d8, cloth: 0x5a4a3a, accent: 0x2e2a28 }, layer: 'elder', scale: 1.02 }),

@@ -1,48 +1,27 @@
-// The v5 per-room wild creatures (src/v5/wild.js): deterministic, every non-safe room populated, nothing in a safe disc or off the floor, families of the room's biome, levels and tiers rising with the room's level, the starting ring's lone hatchlings, guardians as single fixed creatures, formidable creatures in hard rooms, and one fixed apex lair per apex family. Runs on src/v5/content.js's plan for the 90-room graph over the baked island under public/world-v5/ (a flat synthetic floor without it); the bake is a 90-room one, so this gate stays at 90 rooms.
+// The v5 per-room wild creatures (src/v5/wild.js): deterministic, every non-safe room populated, nothing in a safe disc or off the floor, families of the room's biome, levels and tiers rising with the room's level, the starting ring's lone hatchlings, guardians as single fixed creatures, formidable creatures in hard rooms, and one fixed apex lair per apex family. Runs on src/v5/content.js's plan for the 42-room graph over a flat synthetic floor.
 
-import { existsSync, readFileSync } from 'node:fs'
-import { decodeRoom } from '../src/v5/lab-bake.js'
 import { ROOM5 } from '../src/v5/room-lab.js'
 import { planGraph } from '../src/v4/graph.js'
 import { HABITATS, TIER_ORDER } from '../src/pocket/habitat.js'
 import { START_RING } from '../src/pocket/danger.js'
 import { planContent } from '../src/v5/content.js'
-import { roomWild, bakeFloor, WILD } from '../src/v5/wild.js'
+import { roomWild, WILD } from '../src/v5/wild.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
 
 let failed = 0
 const check = (ok, what) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failed++ }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length
-const BAKE = new URL('../public/world-v5/', import.meta.url)
 const SEED = 1
 
-const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 90, minExits: ROOM5.minExits, shares: ROOM5.shares })
-const baked = existsSync(new URL('index.json', BAKE))
-const index = baked ? JSON.parse(readFileSync(new URL('index.json', BAKE))) : null
-if (!baked) console.log('  note: public/world-v5/ is missing, running on a synthetic flat floor')
+const macro = await loadMacroNode(), graph = planGraph(macro, { seed: 1, rooms: 42, minExits: ROOM5.minExits, shares: ROOM5.shares })
 
-// Rooms: the bake's floor and a tree-cover estimate, or a flat 400 m square.
+// Rooms: a flat 400 m square with half tree cover.
 const floors = new Map()
 for (const room of graph.rooms) {
-  if (baked) {
-    const r = index.rooms.find((q) => q.id === room.id)
-    const d = decodeRoom(r, readFileSync(new URL(`r${r.id}.bin`, BAKE)).buffer.slice(0))
-    const cells = new Map()
-    for (let k = 0; k < d.treeData.length; k += 4) {
-      const key = `${Math.floor(d.treeData[k] / 16)},${Math.floor(d.treeData[k + 2] / 16)}`
-      cells.set(key, (cells.get(key) ?? 0) + 1)
-    }
-    const cover = (x, z) => {
-      let c = 0
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) c += cells.get(`${Math.floor(x / 16) + i},${Math.floor(z / 16) + j}`) ?? 0
-      return Math.min(1, c / 8)
-    }
-    floors.set(room.id, { standable: bakeFloor(d), bounds: [r.origin[0], r.origin[1], r.origin[0] + r.n, r.origin[1] + r.n], cover, doors: r.exits.map((e) => ({ to: e.to, at: e.door.at, y: e.door.y })) })
-  } else {
-    const ox = room.id * 1000
-    floors.set(room.id, { standable: () => 5, bounds: [ox, 0, ox + 400, 400], cover: () => 0.5, doors: room.exits.map((e) => ({ to: e.to, at: [ox + 5, 200], y: 5 })) })
-  }
+  const ox = room.id * 1000
+  const doors = graph.edges.filter((e) => e.a === room.id || e.b === room.id).map((e) => ({ to: e.a === room.id ? e.b : e.a, at: [ox + 5, 200], y: 5 }))
+  floors.set(room.id, { standable: () => 5, bounds: [ox, 0, ox + 400, 400], cover: () => 0.5, doors })
 }
 
 const content = planContent(graph, { seed: SEED })
@@ -107,6 +86,9 @@ check(low.length > 0 && high.length > 0 && median(high.map((s) => s.med)) > medi
 const bandShare = mean(rows.flatMap((s) => s.ms.map((m) => (m.level >= s.r.level.lo - 3 && m.level <= s.r.level.hi + 3 ? 1 : 0))))
 check(bandShare >= 0.7, `${(bandShare * 100).toFixed(0)}% of members are within 3 levels of their room's band (at least 70%)`)
 check(mean(high.map((s) => s.upper)) > mean(low.map((s) => s.upper)) + 0.1 && mean(high.map((s) => s.tiers)) > mean(low.map((s) => s.tiers)), `higher rooms hold more above-hatchling members: ${(mean(high.map((s) => s.upper)) * 100).toFixed(0)}% vs ${(mean(low.map((s) => s.upper)) * 100).toFixed(0)}%`)
+
+const over = wild.filter((r) => !r.hard).flatMap((r) => [0, 1, 2].flatMap((day) => [0, 3, 6, 9, 12, 15, 18, 21].flatMap((hour) => run(r.id, { day, hour }).groups.flatMap((g) => g.members.filter((m) => m.level > r.level.hi + WILD.tierSlack).map((m) => `${m.form} L${m.level} in room ${r.id} (L${r.level.lo}-${r.level.hi})`)))))
+check(over.length === 0, `no creature in an ordinary room stands over its band by more than ${WILD.tierSlack}, any hour${over.length ? `; ${over.length}, e.g. ${over[0]}` : ''}`)
 
 const ring = [wreckRoom, townRoom].map((id) => [id, run(id).groups])
 const ringMembers = ring.flatMap(([, g]) => g.flatMap((q) => q.members))

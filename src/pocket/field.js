@@ -3,7 +3,7 @@
 // running game feeds it positions and wrist picks and moves the bodies; scripts/check-pocket-field.mjs drives it headless.
 
 import { PLAYER_CAP, PLAYER_HIT, PLAYER_SPREAD, resolveRound } from './combat.js'
-import { chases, escaped } from './encounter.js'
+import { chaseRoll, chases, escaped } from './encounter.js'
 import { tameChance } from './respect.js'
 
 // Placeholders until the headset says otherwise.
@@ -121,7 +121,7 @@ export class FieldFight {
     if (this.phase !== 'chase') return []
     if (!this.chasers) {
       this.chasers = [...this.fight.creatures.values()]
-        .filter((c) => c.side === 'wild' && c.out && chases({ ...c, groundSpeed: groundSpeed(c.id) }, yourSpeed))
+        .filter((c) => c.side === 'wild' && c.out && chases({ ...c, groundSpeed: groundSpeed(c.id) }, yourSpeed, chaseRoll(this.fight.seed, c.id)))
         .map((c) => ({ id: c.id, family: c.family, tier: c.tier, unseenS: 0, sinceHit: CHASE.everyS }))
     }
     const events = []
