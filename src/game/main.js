@@ -23,6 +23,7 @@ import { mountPlay } from './play/mount.js'
 import { guardRule, sealWalkGround } from './play/guardians.js'
 import { localSave, memorySave, openSave } from './play/save.js'
 import { createSurvey } from './xr/survey.js'
+import { joinRoom } from './net/room.js'
 import { createOverlay } from './debug/overlay.js'
 import { createDebugPanel } from './debug/panel.js'
 import { createFade } from './debug/fade.js'
@@ -77,9 +78,9 @@ async function boot() {
   const health = play === null ? new Health() : play.game.health
   const unlocks = play === null ? { swim: false, parasail: false } : null
   const plain = { hop, get ctx() { return play === null ? unlocks : play.game.progress.ctx } }
-  // Unbeaten guardians seal the ground just past their doors (guardians.js).
+  // Unbeaten guardians and shut locks seal the ground at their doors (guardians.js, locks.js).
   const rule = play === null ? plain : guardRule(plain)
-  if (play !== null) sealWalkGround(ground, play.game.guardians)
+  if (play !== null) sealWalkGround(ground, play.game)
 
   const player = new Player(rig, camera, ground, { bounds, rule })
   const start = play === null ? spawn : play.game.player
@@ -109,6 +110,11 @@ async function boot() {
   const survey = source === null ? null : createSurvey({ player, ground, sea: source.manifest.sea, game: play === null ? null : play.game })
   const overlay = source === null ? null : createOverlay({ THREE, scene, world: source.world })
   const fade = createFade({ THREE, camera })
+  // ?room=NAME joins that relay room (?relay=ws://host:port/ws names the relay; else this host's /ws); without it the game is solo.
+  const net = play === null || !params.has('room') ? null : joinRoom({
+    game: play.game, camera, scene, ground, lighting: stage.lighting, rig, room: params.get('room'), url: params.get('relay') ?? import.meta.env.VITE_WS_URL ?? undefined,
+    presenting: () => renderer.xr.isPresenting, grips: [controllers.nodes.left, controllers.nodes.right],
+  })
   const newGame = () => {
     if (saved !== null) saved.store.clear()
     renderer.setAnimationLoop(null)
@@ -205,12 +211,14 @@ async function boot() {
       water.update(headPos)
       stage.update(headPos, dt, play === null ? null : play.game.clock)
     }],
+    ['net-in', () => { if (net !== null) net.before() }],
     ['play', (dt) => {
       if (play === null) return
       play.update(dt, { select, aimNode: aimNode() })
       const g = play.game.player, p = rig.position
       if (moveTo === null && (g.x !== p.x || g.z !== p.z)) moveTo = { x: g.x, y: g.y, z: g.z, yaw: g.yaw }
     }],
+    ['net-out', (dt) => { if (net !== null) net.after(performance.now(), dt) }],
     ['rig', (dt) => {
       if (!renderer.xr.isPresenting) return
       const pitch = Math.asin(camera.getWorldDirection(dir).y)
@@ -241,7 +249,7 @@ async function boot() {
     }],
   ])
 
-  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, walkTiles, play, source, ground, hurts, survey, overlay, fade, panel, notice: saved === null ? null : saved.notice }
+  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, walkTiles, play, source, ground, hurts, survey, overlay, net, fade, panel, notice: saved === null ? null : saved.notice }
   loop.start()
 }
 

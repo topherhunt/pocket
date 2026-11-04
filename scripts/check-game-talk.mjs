@@ -77,7 +77,7 @@ try {
   check(await shown() === false, 'at the spawn nobody is in earshot, so there is no panel')
   const sv = await ev('(() => { const p = __play.play.game.host.survivorPlace(); return { x: p.x, z: p.z } })()')
   await ev(`(async () => { Object.assign(__play.pose, { x: ${sv.x + 2}, z: ${sv.z} }); await __frame(); const g = __play.play.game; __play.pose.y = g.ground.surface(${sv.x + 2}, ${sv.z}); await __frame(); return true })()`)
-  check(await shown() === true && (await rows()).join() === '__hail', 'within earshot of the survivor the panel offers Talk', (await rows()).join())
+  check(await shown() === true && (await rows()).join() === '__hail,__care', 'within earshot of the survivor the panel offers Talk and the creatures toggle', (await rows()).join())
 
   await key('e')
 await frame()

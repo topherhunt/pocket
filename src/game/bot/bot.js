@@ -12,6 +12,7 @@ import { HUNTER_LEASH_M } from '../../pocket/encounter.js'
 import { bedAt } from '../play/rest.js'
 import { elderOf, innBed, townOffers, townStations, TOWN_REACH_M } from '../play/town.js'
 import { swimQuestOf, swimRefusal } from '../play/swim.js'
+import { riteHermit } from '../play/rite.js'
 import { REARM_S } from '../play/guardians.js'
 import { doorTouchers } from '../play/vault.js'
 import { townBedAt, firstTownOf } from '../world/buildings.js'
@@ -38,8 +39,14 @@ const potential = (form) => worth(formStats(form, EVEN_LEVEL))
 /** A rest is due when fewer than REST_FIT of her best levelled creatures hold REST_WALKER of their HP (a fresh bench creature walking out in their place must not read as fit, and one fragile creature must not send a strong party home), or her own HP falls below REST_HP. */
 const REST_WALKER = 0.55
 const REST_FIT = 2
+const WORN_WALKER = 0.3
+/** How far she walks to a fight she picks, and the band of a foe's worth over her strongest fit creature's: under PREY_MOST she wins, over PREY_LEAST it still pays. */
+const PREY_M = 30
+const PREY_NEAR = 4 // this close and no fight: it will not engage, and walking to it would spend no time
+const PREY_MOST = 0.85
+const PREY_LEAST = 0.4
 const REST_HP = 40
-/** A guardian off the way back to an open swim quest counts as this much further: one-way drops can cut her off from the swamp until doors reopen it, sometimes two in a row. */
+/** A guardian off the way back to an open swim quest, or one only a walk through a hard room reaches, counts as this much further: one-way drops can cut her off from the swamp until doors reopen it, sometimes two in a row. */
 const OFF_THE_QUEST = 256
 /** She grinds where the room's typical creature is at least this many levels under her best creature. */
 const GRIND_UNDER = 1
@@ -53,10 +60,34 @@ const MERCY_LEVELS = 6
 const RUN_BELOW = 0.3
 /** Ticks between her checks for a creature to talk to or feed. */
 const CARE_EVERY = 600
+/** Walks the wild may turn back before she stops trying a door and grinds, until her best level rises or TURNED_MIN played minutes pass: a road her team cannot cross is lost time, however often she tries it. */
+const TURNED_MAX = 2
+const TURNED_MIN = 40
 /** Levels over a guardian that earlier losses can ask of her best creature: past these she only rotates her lead, or a room with no XP left would hold her for ever. */
 const FAIL_LEVELS = 3
 /** She takes on a lair at this many levels over it: an apex at her own level is a 5% tame (scripts/check-pocket-taming.mjs). */
 const APEX_OVER = 4
+/** How many of her best make the team that crosses a hard room, and how far under a lair's level the last of them may stand. */
+const APEX_TEAM = 4
+const APEX_TEAM_UNDER = 8
+/** Levels the team must gain, summed, before she walks again to a lair that beat her. */
+const APEX_RETRY = 8
+/** A creature this far behind her best trains, if its form's potential is at least this share of her best's. */
+const TRAIN_GAP = 12
+const LAG_POTENTIAL = 0.7
+/** How far under a room's typical foe a lagging creature still leads: it earns its share even if it falls, and the carries finish the fight. */
+const TRAIN_UNDER = 10
+/** A forward bed is worth the detour when it cuts this share off the walk to a target. */
+const STAGE_CUT = 0.4
+/** A forward town she failed to reach waits for this much more of `#might`. */
+const STAGE_RETRY = 2
+/** Her best level before she walks through a hard room to reach a door: what roams them runs far past their band. */
+const BOLD_AT = 45
+/** She steers clear of a creature she can see within SIGHT_M that stands FEAR_LEVELS or more over her best, and remembers the place until she has outgrown it. */
+const SIGHT_M = 40
+const FEAR_LEVELS = 10
+/** Ticks between her looks round. */
+const LOOK_EVERY = 10
 /** Walks to a lair before she calls it stuck. */
 const APEX_TRIES = 200
 
@@ -76,16 +107,22 @@ export class Bot {
     this.seenEvents = null
     this.world = game.world
     this.walk = walkGraph(this.world)
-    this.gates = new Gates(this.world, (id) => game.guardians.beaten(id))
+    this.gates = new Gates(this.world, (id) => game.guardians.beaten(id), (l) => game.locks.open(l))
     this.ticks = 0
     this.fights = { all: 0, won: 0, lost: 0, fled: 0, spent: 0, tamed: 0, guardian: 0 }
     this.beats = []
     this.fails = new Map()
     this.turned = new Map() // guardian -> walks the wild turned back since her best level last rose
     this.turnedAt = 0
+    this.turnedMin = 0
     this.patrolK = 0
     this.swum = false
+    this.bed = 'hut'
+    this.stageTried = new Map()
     this.foe = null // the guardian she is walking up to: her lead is picked against it
+    this.quarry = null // the lair she is walking to
+    this.lairTried = new Map() // lair room -> her team's might when it last turned her back
+    this.dropped = new Set() // forms she released for a better kind, not to be tamed back
     this.apexing = false // past the guardians: she tames only the six
     const { room, after } = swimQuestOf(this.world)
     this.required = beeline(this.world, [room, this.world.places.vault.room, ...this.world.content.rooms.filter((r) => r.apex.length > 0).map((r) => r.id)], after)
@@ -137,20 +174,35 @@ export class Bot {
       if (this.#restDue() && this.#rest()) continue
       if (this.#wantsSlot()) { this.#buySlots(); continue }
       if (!this.swum && this.#swimOpen()) { yield this.#swim(); continue }
-      if (!this.swum && this.#seeksWater() && this.#swamps().length > 0) { this.#grind(); continue }
+      this.gates.refresh()
+      const key = this.#nextKey()
+      if (key !== null) {
+        const at = this.world.walk.nodes.find((n) => n.room === key)
+        if (!this.#stage(at)) this.#leg(at)
+        continue
+      }
+      if (!this.swum && this.#seeksWater() && this.#swamps().some((id) => this.#typical(id) <= this.#top() - GRIND_UNDER)) { this.#grind(); continue }
+      const lair = this.#lairDue()
+      if (lair !== null) {
+        if (this.#stage(lair)) continue
+        this.#walkToLair(lair)
+        this.lairTried.set(lair.room, this.#might())
+        if (this.#holds(lair.form)) yield this.#beat('apex', `${lair.form} L${lair.level} room ${lair.room}`)
+        continue
+      }
       const g = this.#nextGuardian()
       if (g !== null) {
         const out = this.#meet(g)
         if (out === 'beaten') { this.gates.refresh(); yield this.#beat('guardian', `${g.id} L${g.level} room ${g.room}->${g.beyond}`) }
         else if (out === 'lost') this.fails.set(g.id, (this.fails.get(g.id) ?? 0) + 1)
-        else this.turned.set(g.id, (this.turned.get(g.id) ?? 0) + 1)
+        else if (out === 'rest') this.turned.set(g.id, (this.turned.get(g.id) ?? 0) + 1)
         continue
       }
       this.#grind()
     }
 
     this.apexing = true
-    for (const lair of game.lairs().sort((a, b) => a.level - b.level || a.room - b.room)) {
+    for (const lair of game.lairs().filter((l) => !this.#holds(l.form)).sort((a, b) => a.level - b.level || a.room - b.room)) {
       const tries = this.#tameApex(lair)
       yield this.#beat('apex', `${lair.form} L${lair.level} room ${lair.room}, ${tries} walks`)
     }
@@ -199,13 +251,16 @@ export class Bot {
     return nearestNode(this.world, game.player.x, game.player.z, room)
   }
 
-  // A route from where she stands to `to` (a node id or predicate): from the nearest node of her room that has one, since a room's walk can fall in pieces joined only by rope (not walked). Null when none does.
+  // A route from where she stands to `to` (a node id or predicate): from the nearest node of her room that has one, since a room's walk can fall in pieces joined only by rope (not walked), and round every hard room unless nothing else reaches it. Null when none does.
   #routeFrom(to, through = null) {
     const { x, z } = this.game.player, room = this.ground.roomAt(x, z)
     const near = this.world.walk.nodes.filter((n) => n.room === room).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z) || (a.id < b.id ? -1 : 1))
-    for (const n of near) {
-      const ids = route(this.walk, this.gates, n.id, to, through)
-      if (ids !== null) return ids
+    for (const bold of [false, true]) {
+      this.gates.bold = bold
+      for (const n of near) {
+        const ids = route(this.walk, this.gates, n.id, to, through)
+        if (ids !== null) return ids
+      }
     }
     return null
   }
@@ -246,7 +301,10 @@ export class Bot {
         if (d < 0.01) break
         const k = Math.min(1, STEP_M / d), x = game.player.x + dx * k, z = game.player.z + dz * k
         this.#step(x, z, Math.atan2(dx, dz))
-        if (!game.fight.on) continue
+        if (!game.fight.on) {
+          if (this.ticks % LOOK_EVERY === 0 && this.#spotsDanger()) return 'ran'
+          continue
+        }
         const r = this.#fight()
         if (r === 'blackout') return 'blackout'
         if (stop !== null && stop()) return 'rest'
@@ -256,9 +314,42 @@ export class Bot {
     return 'ok'
   }
 
+  // Whether a look round shows her dangerous ground she had not marked (memory for the routes in `gates`).
+  #spotsDanger() {
+    const { game, gates } = this, floor = this.#top() + FEAR_LEVELS
+    gates.outgrow(floor)
+    let fresh = 0
+    for (const c of game.wild.byId.values()) if (c.level >= floor && Math.hypot(c.x - game.player.x, c.z - game.player.z) <= SIGHT_M) fresh += gates.shun(c.x, c.z, c.level)
+    return fresh > 0
+  }
+
   #step(x, z, yaw) {
+    const from = this.ground.roomAt(this.game.player.x, this.game.player.z), to = this.ground.roomAt(x, z)
+    if (from !== to && from !== null && to !== null) this.#throughLock(from, to)
     this.game.teleport(x, this.ground.surface(x, z), z, yaw)
     this.#tick()
+  }
+
+  // The bot teleports, so nothing but this holds her to the seals a player's walk refuses (locks.js).
+  #throughLock(from, to) {
+    const e = this.gates.byPair.get(from < to ? `${from}-${to}` : `${to}-${from}`)
+    if (e === undefined || e.lock === null) return
+    const l = this.gates.locks[e.lock]
+    if (l.kind !== 'guardian' && !this.game.locks.open(l)) throw new Error(`Bot: walked through shut lock ${l.id} from room ${from} to ${to}: ${this.#status()}`)
+  }
+
+  // The nearest key room she can reach calmly and hold her own in, for a lock still shut.
+  #nextKey() {
+    const { game } = this
+    const calm = this.gates.calmReach(this.ground.roomAt(game.player.x, game.player.z))
+    const keys = game.locks.list.filter((l) => l.kind !== 'ability' && !game.locks.open(l) && calm.has(l.key) && this.#typical(l.key) <= this.#top()).map((l) => l.key)
+    return keys.length === 0 ? null : keys[0]
+  }
+
+  /** Whether she needs a creature of an element to pass an ability lock still shut. */
+  #lockWants(form) {
+    const { locks } = this.game
+    return locks.list.some((l) => l.kind === 'ability' && !locks.open(l) && FORMS[form].elements.includes(l.element))
   }
 
   // A frame as the client's: the game's tick, then any guardian's challenge (mount.js update).
@@ -274,7 +365,7 @@ export class Bot {
     }
   }
 
-  // Tier beats level (00-requirements, "Tier beats level"): her two strongest carry the fights and the highest-tier creature behind them walks beside them to train up, and a full Pocket drops its weakest kind once she has fought a better one.
+  // Tier beats level (00-requirements, "Tier beats level"): her two strongest carry the fights, the highest-tier creature behind them leads where it can hold the room, so it takes the XP (one creature meets a lone foe, and only what fought earns), and a full Pocket drops its weakest kind once she has fought a better one, keeping one of each element an ability lock asks.
   #team() {
     const { party } = this.game
     const all = [...party.creatures.values()]
@@ -283,15 +374,37 @@ export class Bot {
     const rest = all.filter((c) => !carries.includes(c)).sort((a, b) => readyToEvolve(b) - readyToEvolve(a) || potential(b.form) - potential(a.form) || b.level - a.level || (a.id < b.id ? -1 : 1))
     const water = all.filter((c) => isWater(c.form))
     const swimmer = !this.swum && this.#swimOpen() && !carries.some((c) => isWater(c.form)) ? water.sort((a, b) => b.level - a.level).slice(0, 1) : []
-    const front = this.foe === null ? [] : this.#leadAgainst(this.foe, all)
-    const lead = [...new Set([...front, ...swimmer, ...carries, ...rest.filter((c) => !swimmer.includes(c)).slice(0, 1)])].slice(0, WALKING).map((c) => c.id)
+    const here = this.ground.roomAt(this.game.player.x, this.game.player.z)
+    const atDoor = this.foe !== null && (here === this.foe.room || here === this.foe.beyond) // the wild on the way to it are the carries' to meet
+    const front = atDoor ? this.#leadAgainst(this.foe, all) : this.quarry !== null ? this.#tamerFor(this.quarry, all) : []
+    const lag = this.#lagging(rest).filter((c) => !swimmer.includes(c))
+    const trainee = (lag.length > 0 ? lag : rest.filter((c) => !swimmer.includes(c))).slice(0, 1)
+    const training = trainee.filter((c) => front.length === 0 && this.foe === null && (lag.includes(c) ? c.level >= this.#typical(here) - TRAIN_UNDER : c.level >= this.#typical(here) && carries.some((k) => potential(c.form) > potential(k.form))))
+    const lead = [...new Set([...front, ...swimmer, ...training, ...carries, ...trainee])].slice(0, WALKING).map((c) => c.id)
     if (lead.join() !== party.lead.join()) this.game.apply({ type: 'creature-lead', ids: lead })
 
     if (this.apexing || party.free > 0 || party.pocket.slots < PARTY) return
-    const spare = rest.filter((c) => !(water.length === 1 && isWater(c.form)))
+    const needed = new Set(this.game.locks.list.filter((l) => l.kind === 'ability').map((l) => l.element))
+    const spare = rest.filter((c) => !FORMS[c.form].elements.some((e) => needed.has(e) && all.filter((o) => FORMS[o.form].elements.includes(e)).length === 1))
     if (spare.length === 0) return
     const weakest = spare.at(-1)
-    if (this.memory.fought().some((f) => !all.some((c) => c.form === f) && potential(f) >= UPGRADE * potential(weakest.form))) this.game.apply({ type: 'creature-release', id: weakest.id })
+    if (this.memory.fought().some((f) => !all.some((c) => c.form === f) && potential(f) >= UPGRADE * potential(weakest.form))) {
+      this.dropped.add(weakest.form)
+      this.game.apply({ type: 'creature-release', id: weakest.id })
+    }
+  }
+
+  // Those left TRAIN_GAP behind her best that could yet stand with her two carries, lowest first: levels come cheapest low down, and these are what make a few strong creatures a team.
+  #lagging(rest) {
+    const all = [...this.game.party.creatures.values()], top = this.#top()
+    const least = Math.min(...all.filter((c) => c.level === top).map((c) => potential(c.form)))
+    return rest.filter((c) => top - c.level >= TRAIN_GAP && potential(c.form) >= least * LAG_POTENTIAL).sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : 1))
+  }
+
+  // Past TAME_REACH even a pulled blow spends the apex she came to tame, so her highest creature still inside it leads.
+  #tamerFor(lair, all) {
+    const near = all.filter((c) => this.game.party.fit(c) && c.level <= lair.level + TAME_REACH).sort((a, b) => b.level - a.level || (a.id < b.id ? -1 : 1))
+    return near.slice(0, 1)
   }
 
   // One creature meets a lone foe, and the wrong one is spent before it acts: she leads with whichever wins the exchange of best blows, the first blow going to the faster, and each time that loses, the next best.
@@ -318,13 +431,12 @@ export class Bot {
   /** One patrol leg in the room she should grind in: the clean room she can walk to (and back to a bed from) whose typical creature (by what she has seen there, else the plan) stands highest while still GRIND_UNDER levels under her best creature, with the better element edge breaking ties; none that low, the weakest room. A room holding a kind she fled from, until she has outgrown it, or a `hard` room (every tier rolls there, v5/wild.js WILD.hardDanger) is passed over. While she lacks a Water creature and has a slot for one, a known swamp is preferred (the swim needs one). */
   #grind() {
     if (this.#restDue() && this.#rest()) return
-    const top = this.#top(), rooms = this.world.content.rooms
-    const clean = this.#clean(), swamps = this.#swamps()
+    const top = this.#top()
+    const clean = this.#clean(), swamps = this.#swamps().filter((id) => this.#typical(id) <= top - GRIND_UNDER)
     const pool = swamps.length > 0 && this.#seeksWater() ? swamps : clean
     const calm = pool.filter((id) => !this.memory.frightening(id, top))
     const open = calm.length > 0 ? calm : pool
-    const walking = Math.max(1, this.#walkers().length)
-    const typical = (id) => { const b = this.memory.band(id, rooms[id].level); return (b.lo + b.hi) / 2 + PACK_LEVELS * Math.max(0, this.memory.pack(id) - walking) }
+    const typical = (id) => this.#typical(id)
     const fit = open.filter((id) => typical(id) <= top - GRIND_UNDER)
     const walkers = this.#walkers()
     const edge = (id) => this.memory.roomEdge(id, walkers)
@@ -332,14 +444,38 @@ export class Bot {
     const room = (fit.length > 0 ? fit : open).reduce((b, id) => (better(id, b) ? id : b))
     const nodes = this.world.walk.nodes.filter((n) => n.room === room && n.kind === 'glade')
     if (nodes.length === 0) throw new Error(`Bot: room ${room} has no glade nodes to patrol`)
-    this.#leg(nodes[(this.patrolK++ * 7919) % nodes.length], null, () => this.#restDue())
+    const safe = nodes.filter((n) => !this.gates.shunned.has(n.id))
+    const patrol = safe.length > 0 ? safe : nodes
+    const prey = this.#prey()
+    if (prey !== null) { this.#walkLine([prey], () => this.#restDue()); return }
+    this.#leg(patrol[(this.patrolK++ * 7919) % patrol.length], null, () => this.#restDue())
+  }
+
+  // The nearest creature in sight she knows she can beat and that still pays: most of the wild ignores her, so a player walks up to the fights she wants rather than waits for the ones that want her.
+  #prey() {
+    const { game, ground } = this, { x, z } = game.player, top = this.#top()
+    const fit = [...game.party.creatures.values()].filter((c) => game.party.fit(c)).map((c) => worth(formStats(c.form, c.level)))
+    if (fit.length === 0) return null
+    const best = Math.max(...fit)
+    const wants = (c) => {
+      const w = worth(formStats(c.form, c.level))
+      return w <= best * PREY_MOST && w >= best * PREY_LEAST && !c.swims && !this.memory.feared(c.form, top) && ground.waterLevel(c.x, c.z) === null
+    }
+    const near = [...game.wild.byId.values()].filter((c) => { const d = Math.hypot(c.x - x, c.z - z); return d > PREY_NEAR && d <= PREY_M && wants(c) })
+    return near.length === 0 ? null : near.reduce((b, c) => (Math.hypot(c.x - x, c.z - z) < Math.hypot(b.x - x, b.z - z) ? c : b))
+  }
+
+  // The level a room's creatures stand at for her, by what she has seen there or the plan, and how outnumbered its packs leave her.
+  #typical(id) {
+    const b = this.memory.band(id, this.world.content.rooms[id].level)
+    return (b.lo + b.hi) / 2 + PACK_LEVELS * Math.max(0, this.memory.pack(id) - Math.max(1, this.#walkers().length))
   }
 
   // The clean rooms she can walk to and back to a bed from (or the one she is in), ascending.
   #clean() {
     const rooms = this.world.content.rooms, { gates, game } = this
     const here = this.ground.roomAt(game.player.x, game.player.z)
-    const clean = [...gates.reach(here)].filter((id) => !gates.wholly.has(id) && !rooms[id].hard && (gates.back.has(id) || id === here)).sort((a, b) => a - b)
+    const clean = [...gates.calmReach(here)].filter((id) => !gates.wholly.has(id) && !rooms[id].hard && (gates.back.has(id) || id === here)).sort((a, b) => a - b)
     return clean.length === 0 ? [here] : clean
   }
 
@@ -362,6 +498,13 @@ export class Bot {
     return game.health.hp < REST_HP || (unfit && [...game.party.creatures.values()].some((c) => c.hp < c.maxHp))
   }
 
+  // Whether a long walk should turn back: few enough can still fight that the door ahead is out of reach, not merely that she would rest if a bed were near.
+  #worn() {
+    const { game } = this
+    const able = [...game.party.pocket.six].map((id) => game.party.get(id)).filter((c) => c.hp / c.maxHp >= WORN_WALKER).length
+    return game.health.hp < REST_HP || able < REST_FIT
+  }
+
   /** Sleeps in the bed she can walk to soonest: the hut's, or an inn's in a town she knows. False, without a step, when none is within reach (a one-way drop left her where only a guardian's door leads on). */
   #rest() {
     const { game, world } = this
@@ -372,7 +515,30 @@ export class Bot {
     if (ids === null) return false
     const b = byNode.get(ids.at(-1))
     // A blackout on the way wakes her healed in her last bed, which is rest enough: retrying the far bed can loop on one hunter (a hard room's leak) forever.
-    if (this.#leg(b.at) === 'ok') game.sleep(b.bed)
+    if (this.#leg(b.at) === 'ok') { game.sleep(b.bed); this.bed = b.bed.place }
+    return true
+  }
+
+  /**
+   * Moves her base toward a far target: a blackout wakes her in her last bed, so a party that wears out on the way only gets further by sleeping further on. Walks to the known town that cuts most off the walk, if that is over STAGE_CUT of it and she did not last sleep there, and sleeps; a town she failed to reach waits until the team has grown. True when she walked.
+   */
+  #stage(target, through = null) {
+    const { game, world, walk, gates } = this
+    const goal = nearestNode(world, target.x, target.z, target.room)
+    const ids = this.#routeFrom(goal, through)
+    if (ids === null) return false
+    const whole = pathCost(walk, gates, ids)
+    let best = null, least = whole * (1 - STAGE_CUT)
+    for (const t of world.places.towns) {
+      if (t.id === this.bed || !gates.known.has(t.room) || gates.wholly.has(t.room) || this.#might() < (this.stageTried.get(t.id) ?? -Infinity) + STAGE_RETRY) continue
+      const at = townBedAt(world, { place: t.id, bed: 0 }), node = nearestNode(world, at.x, at.z, t.room)
+      const there = route(walk, gates, ids[0], node), on = route(walk, gates, node, goal, through)
+      if (there === null || on === null) continue
+      const left = pathCost(walk, gates, on)
+      if (left < least) { least = left; best = { place: t.id, at } }
+    }
+    if (best === null) return false
+    if (this.#leg(best.at) === 'ok') { game.sleep({ place: best.place, bed: 0 }); this.bed = best.place } else this.stageTried.set(best.place, this.#might())
     return true
   }
 
@@ -424,22 +590,22 @@ export class Bot {
 
   // ---- Guardians
 
-  /** The required guardian she is ready for (her best creature at its level plus one per earlier loss, room-world's `ready`) that is cheapest to walk up to, each walk the wild turned back doubling its cost until her best level rises (a hard room's leak can hold a road shut for hours). */
+  /** The required guardian she is ready for (her best creature at its level plus one per earlier loss, room-world's `ready`) that is cheapest to walk up to, each walk the wild turned back doubling its cost, up to TURNED_MAX. */
   #nextGuardian() {
     const { game } = this
     const top = this.#top()
-    if (top !== this.turnedAt) { this.turned.clear(); this.turnedAt = top }
+    if (top !== this.turnedAt || this.minutes - this.turnedMin > TURNED_MIN) { this.turned.clear(); this.turnedAt = top; this.turnedMin = this.minutes }
     const { room, after } = swimQuestOf(this.world)
     const here = this.ground.roomAt(game.player.x, game.player.z)
     const open = this.required.filter((g) => !game.guardians.beaten(g.id) && g.level <= top)
     const way = !this.swum && game.progress.guardians.size >= after && !this.gates.reach(here).has(room) ? this.gates.doors(here, room, new Set(open.map((g) => g.id))) : null
     let best = null
     for (const g of this.required) {
-      if (game.guardians.beaten(g.id) || g.level + Math.min(FAIL_LEVELS, this.fails.get(g.id) ?? 0) > top) continue
+      if (game.guardians.beaten(g.id) || g.level + Math.min(FAIL_LEVELS, this.fails.get(g.id) ?? 0) > top || (this.turned.get(g.id) ?? 0) >= TURNED_MAX) continue
       const ids = this.#routeFrom(nearestNode(this.world, g.x, g.z, g.room), g.id)
-      if (ids === null) continue
+      if (ids === null || (this.gates.bold && top < BOLD_AT)) continue
       const cost = pathCost(this.walk, this.gates, ids)
-      const tried = cost * 2 ** (this.turned.get(g.id) ?? 0) * (way !== null && !way.has(g.id) ? OFF_THE_QUEST : 1)
+      const tried = cost * 2 ** (this.turned.get(g.id) ?? 0) * (way !== null && !way.has(g.id) ? OFF_THE_QUEST : 1) * (this.gates.bold ? OFF_THE_QUEST : 1)
       if (best === null || tried < best.cost) best = { g, cost: tried }
     }
     return best === null ? null : best.g
@@ -448,13 +614,14 @@ export class Bot {
   /** Walks up to guardian `g` until it challenges her and fights it. Returns 'beaten', 'lost', or 'rest' when the wild on the way blacked her out or left a rest due (#restDue) where a bed is within reach. */
   #meet(g) {
     const { game } = this
+    if (this.#stage({ x: g.x, z: g.z, room: g.room }, g.id)) return 'staged'
     if (this.#restDue()) this.#rest()
     this.foe = g
     this.#team()
     const before = this.fights.guardian
-    const spent = () => this.#restDue() && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z))
+    const spent = () => this.#worn() && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z))
     const out = this.#leg({ x: g.x, z: g.z }, g.id, spent)
-    if (out !== 'ok' && this.fights.guardian === before) return 'rest'
+    if (out !== 'ok' && this.fights.guardian === before) { this.foe = null; return 'rest' }
     // Back within REARM_S of a lost fight with it, she waits for its challenge.
     for (let t = 0; out === 'ok' && !game.fight.on && !game.guardians.beaten(g.id) && t * DT <= REARM_S; t++) this.#tick()
     if (game.fight.on) this.#fight()
@@ -466,21 +633,50 @@ export class Bot {
 
   // ---- The apexes
 
-  /** Grinds to APEX_OVER over the lair, frees a place in her six, and walks to it until the apex joins her. Returns the walks it took. */
+  #holds(form) {
+    return [...this.game.party.creatures.values()].some((c) => c.form === form)
+  }
+
+  #might() {
+    return [...this.game.party.creatures.values()].map((c) => c.level).sort((a, b) => b - a).slice(0, APEX_TEAM).reduce((a, b) => a + b, 0)
+  }
+
+  // The lowest lair she can walk to now with a team that can cross a hard room: an apex out-tiers all she has, so it comes before the doors still ahead. A failed walk waits until the team has grown.
+  #lairDue() {
+    const top = this.#top()
+    const levels = [...this.game.party.creatures.values()].map((c) => c.level).sort((a, b) => b - a)
+    const team = levels[APEX_TEAM - 1] ?? 0, might = this.#might()
+    const ready = (l) => top >= l.level + APEX_OVER && team >= l.level - APEX_TEAM_UNDER && might >= (this.lairTried.get(l.room) ?? -Infinity) + APEX_RETRY
+    const due = this.game.lairs().filter((l) => (!l.pool || this.game.progress.unlocks.swim) && !this.#holds(l.form) && ready(l) && this.#routeFrom(nearestNode(this.world, l.x, l.z, l.room)) !== null)
+    return due.length === 0 ? null : due.reduce((a, b) => (b.level < a.level ? b : a))
+  }
+
+  /** Grinds to APEX_OVER over the lair, and walks to it until the apex joins her. Returns the walks it took. */
   #tameApex(lair) {
-    const { game } = this
-    const held = () => [...game.party.creatures.values()].some((c) => c.form === lair.form)
     let tries = 0
-    while (!held()) {
+    while (!this.#holds(lair.form)) {
       if (this.#restDue() && this.#rest()) continue
       if (this.#top() < lair.level + APEX_OVER) { this.#grind(); continue }
       if (++tries > APEX_TRIES) throw new Error(`Bot: ${APEX_TRIES} walks to the ${lair.form} without taming it: ${this.#status()}`)
-      this.#makeRoom()
-      const before = this.fights.all
-      this.#leg(lair)
-      if (this.fights.all === before) this.#rest() // it is gone until the next roll day
+      if (this.#walkToLair(lair) === 0) this.#rest() // it is gone until the next roll day
     }
     return tries
+  }
+
+  // One walk to the lair, a place freed in her six; the rite first for a pool lair. Returns the fights it took.
+  #walkToLair(lair) {
+    const { game } = this
+    if (lair.pool && !game.progress.unlocks.rite) {
+      this.#goTo(riteHermit(this.world))
+      game.apply({ type: 'rite' })
+    }
+    this.#makeRoom()
+    this.quarry = lair
+    this.#team()
+    const before = this.fights.all
+    this.#leg(lair)
+    this.quarry = null
+    return this.fights.all - before
   }
 
   // Six places for the six: the slots first, then the weakest creature that is no apex goes home.
@@ -488,7 +684,10 @@ export class Bot {
     const { party } = this.game
     if (party.free > 0) return
     if (party.pocket.slots < PARTY && this.#buySlots()) return
-    const spare = [...party.creatures.values()].filter((c) => FORMS[c.form].tier !== 'A').sort((a, b) => worth(formStats(a.form, a.level)) - worth(formStats(b.form, b.level)) || (a.id < b.id ? -1 : 1))
+    const needed = this.game.locks.list.filter((l) => l.kind === 'ability').map((l) => l.element)
+    const all = [...party.creatures.values()]
+    const sole = (c) => FORMS[c.form].elements.some((e) => needed.includes(e) && all.filter((o) => FORMS[o.form].elements.includes(e)).length === 1)
+    const spare = all.filter((c) => FORMS[c.form].tier !== 'A' && !sole(c)).sort((a, b) => worth(formStats(a.form, a.level)) - worth(formStats(b.form, b.level)) || (a.id < b.id ? -1 : 1))
     if (spare.length === 0) throw new Error(`Bot: no creature to release for an apex: ${this.#status()}`)
     this.game.apply({ type: 'creature-release', id: spare[0].id })
   }
@@ -522,7 +721,7 @@ export class Bot {
         if (r.tamed !== null) this.fights.tamed++
         const outcome = r.blackout ? 'lost' : r.fled ? 'fled' : r.winner === 'players' ? 'won' : 'lost'
         if (sent) for (const form of new Set(enc.pack.map((p) => p.form))) memory.learn(form, moves.get(form) ?? [], outcome, this.#top())
-        if (r.blackout && !guardian && Math.max(...enc.pack.map((p) => p.level)) >= this.#top() + MERCY_LEVELS) this.gates.shun(x, z)
+        if (r.blackout && !guardian && Math.max(...enc.pack.map((p) => p.level)) >= this.#top() + MERCY_LEVELS) this.gates.shun(x, z, Math.max(...enc.pack.map((p) => p.level)))
         if (r.blackout) { this.fights.lost++; return 'blackout' }
         if (r.fled) { this.fights[sent ? 'fled' : 'spent']++; return 'fled' }
         if (r.winner === 'players') { this.fights.won++; return 'won' }
@@ -565,16 +764,17 @@ export class Bot {
     return party.free > 0 && ![...party.creatures.values()].some((c) => isWater(c.form))
   }
 
-  // A clean creature of a form she lacks, into a free slot: a lone one, or a pack of one Water form or of a kind she knows outranks all she holds, at any level (the policy tames the last left standing). The last slot waits for a Water creature (the swim). A varied roster also takes a lone kind she has not fought, or one whose elements she lacks; a single roster takes only the Water creature.
+  // Walking to a door she keeps her strength: a tame is a long fight that spends the party. Otherwise a clean creature of a form she lacks and never dropped, into a free slot: a lone one, or a pack of one kind she knows outranks one she holds, at any level, even a kind that beats her (tier beats level, so what she flees is what she needs; TAME_ABOVE keeps the far stronger out). Otherwise a kind she fears is left alone. A Water form or the element a shut lock asks always fits, and the last slot waits for a Water one (the swim). A varied roster also takes a lone kind she has not fought, or one whose elements she lacks; a single roster takes only the Water creature.
   #wantsTame(enc) {
     const { party } = this.game
     const form = enc.pack[0].form
-    if (party.free === 0 || enc.corrupt || enc.pack.some((p) => p.form !== form)) return false
-    if ([...party.creatures.values()].some((c) => c.form === form) || enc.pack[0].level > this.#top() + TAME_ABOVE) return false
-    if (this.apexing) return FORMS[form].tier === 'A'
-    if (isWater(form)) return true
-    if (this.roster === 'single') return false
-    if (this.memory.knows(form) && [...party.creatures.values()].every((c) => potential(form) >= UPGRADE * potential(c.form))) return true
+    if (party.free === 0 || this.foe !== null || enc.corrupt || enc.pack.some((p) => p.form !== form)) return false
+    if ([...party.creatures.values()].some((c) => c.form === form) || enc.pack[0].level > this.#top() + TAME_ABOVE || this.dropped.has(form)) return false
+    if (this.apexing || this.quarry !== null) return FORMS[form].tier === 'A'
+    if (this.roster === 'single') return isWater(form)
+    if (this.memory.knows(form) && [...party.creatures.values()].some((c) => potential(form) >= UPGRADE * potential(c.form))) return true
+    if (this.memory.feared(form, this.#top())) return false
+    if (isWater(form) || this.#lockWants(form)) return true
     if (enc.pack[0].level < this.#top() - TAME_REACH) return false
     if (enc.pack.length !== 1 || (party.free === 1 && this.#seeksWater())) return false
     const held = new Set([...party.creatures.values()].flatMap((c) => FORMS[c.form].elements))

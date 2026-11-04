@@ -3,6 +3,7 @@
 // A guardian stands inside its room at its door (world.places.guardians). Until progress records the win, the half disc just past the door is sealed: the walking ground marks its spans (`sealWalkGround`) and the movement rule refuses a hop into them (`guardRule`). Meeting one is the `challenge` event; the fight runs through FightHost like a wild one, and a win goes to Progress.beat, which the save already holds.
 
 import { guardianAt } from '../../v5/wild.js'
+import { isQuestFighter } from './quest-fight.js'
 import { FORMS, levelScale } from '../../pocket/stats.js'
 import { CLEARING } from '../../pocket/clearing.js'
 import { WILD as WILD_WORLD } from '../../pocket/wild-world.js'
@@ -17,6 +18,7 @@ export const REARM_S = 30
 
 const ID = 'guardian:'
 const isGuardianId = (id) => id.startsWith(ID)
+const isStanding = (id) => isGuardianId(id) || isQuestFighter(id)
 const REFUSED = Object.freeze({ ok: false, why: 'guardian' })
 
 /**
@@ -35,15 +37,15 @@ export function guardianRoster(world, bodies) {
   })
 }
 
-/** WildWorld's side of FightHost for ids that are guardians: they are not in the WildWorld, so they stand still and are never removed. */
+/** WildWorld's side of FightHost for ids that are guardians or a quest's foe: they are not in the WildWorld, so they stand still and are never removed. */
 class GuardianWild {
   constructor(wild, guardians) {
     this.wild = wild
-    this.byId = { get: (id) => (isGuardianId(id) ? guardians.stand(id) : wild.byId.get(id)) }
+    this.byId = { get: (id) => (isStanding(id) ? guardians.stand(id) : wild.byId.get(id)) }
   }
-  remove(ids, opts) { this.wild.remove(ids.filter((id) => !isGuardianId(id)), opts) }
-  bolt(ids, from) { this.wild.bolt(ids.filter((id) => !isGuardianId(id)), from) }
-  release(ids) { this.wild.release(ids.filter((id) => !isGuardianId(id))) }
+  remove(ids, opts) { this.wild.remove(ids.filter((id) => !isStanding(id)), opts) }
+  bolt(ids, from) { this.wild.bolt(ids.filter((id) => !isStanding(id)), from) }
+  release(ids) { this.wild.release(ids.filter((id) => !isStanding(id))) }
 }
 
 export class Guardians {
@@ -52,6 +54,7 @@ export class Guardians {
     this.roster = guardianRoster(game.world, game.wild.bodies)
     this.byId = new Map(this.roster.map((g) => [g.id, g]))
     this.rearmAt = new Map()
+    this.questAt = { x: 0, z: 0 } // where the quest fight now on stands, set by PocketGame#questFight
     game.fight.wild = new GuardianWild(game.wild, this)
   }
 
@@ -59,8 +62,9 @@ export class Guardians {
     return this.game.progress.guardians.has(id)
   }
 
-  /** Where a guardian's fighter stands, for FightHost. */
+  /** Where a guardian's or a quest foe's fighter stands, for FightHost. */
   stand(fighterId) {
+    if (isQuestFighter(fighterId)) return { x: this.questAt.x, z: this.questAt.z, runV: 0 }
     const g = this.byId.get(Number(fighterId.slice(ID.length)))
     if (g === undefined) throw new Error(`guardians: no guardian ${fighterId}`)
     return { x: g.x, z: g.z, runV: 0 }
@@ -79,7 +83,7 @@ export class Guardians {
   /** The unbeaten guardian within ENGAGE_M of her that should challenge her now, or null. The caller applies a `challenge` event for it. */
   due() {
     const { game } = this
-    if (game.fight.on || game.surveying) return null
+    if (game.fight.busy || game.surveying) return null
     for (const g of this.roster) {
       if (this.beaten(g.id) || game.clock.seconds < (this.rearmAt.get(g.id) ?? -Infinity)) continue
       if (Math.hypot(g.x - game.player.x, g.z - game.player.z) <= ENGAGE_M) return g.id
@@ -97,6 +101,16 @@ export class Guardians {
       x: g.x, z: g.z, corrupt: g.corrupt ? `door${g.id}` : null, trainer: { guardian: g.id },
       pack: [{ id: g.fighterId, form: g.form, tier: g.tier, level: g.level }],
     }
+  }
+
+  /** The encounter of the guardian whose fighter id is `fighterId`, or null for any other id. */
+  encounterOfFighter(fighterId) {
+    return isGuardianId(fighterId) ? this.encounter(Number(fighterId.slice(ID.length))) : null
+  }
+
+  /** The relay would not hold her fight with guardian `enc.guardian`: it challenges again after REARM_S, not every frame. */
+  refused(enc) {
+    if (enc.guardian !== undefined) this.rearmAt.set(enc.guardian, this.game.clock.seconds + REARM_S)
   }
 
   /** The `challenge` event: she meets guardian `id` and the fight begins. Throws unless it stands unbeaten within ENGAGE_M and no fight is on. */
@@ -124,12 +138,12 @@ export class Guardians {
   }
 }
 
-/** Marks every span `spanAt` returns on the SpanWalk `walk` with `sealed`: the id of the guardian whose half disc it is in, else -1. Mutates `walk`. */
-export function sealWalkGround(walk, guardians) {
+/** Marks every span `spanAt` returns on the SpanWalk `walk` with `sealed`: what `seals.sealedAt` says holds it, else -1. Mutates `walk`. */
+export function sealWalkGround(walk, seals) {
   const spanAt = walk.spanAt.bind(walk)
   walk.spanAt = (x, z, y, out) => {
     const s = spanAt(x, z, y, out)
-    if (s !== null) s.sealed = guardians.sealedAt(x, z)
+    if (s !== null) s.sealed = seals.sealedAt(x, z)
     return s
   }
   return walk

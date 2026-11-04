@@ -2,7 +2,7 @@
 
 Two halves: everyone seeing the same world (Twin clients, last), and fights with more than one player: one player joining another's fight against wild creatures, two players fighting each other, and what everyone else sees. Builds on [combat.md](combat.md); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md). The rules live in `src/pocket/netplay.js`, held to this doc by `scripts/check-pocket-netplay.mjs`; the shared world by `scripts/check-netplay-twins.mjs`. The wire rides the existing relay (`src/net.js`, `server/src/main.js`) and the creature-sync model (`_notes/creature-sync.md`).
 
-Status: joining decided with Topher, 2026-10-20, and its co-op balance 2026-11-03 (the 50% draw-in, joinable trainer fights), which `src/pocket/netplay.js` does not implement yet; wild fights over the wire are built, the challenge is a proposal.
+Status: joining decided with Topher, 2026-10-20, and its co-op balance 2026-11-03 (the 50% draw-in, joinable trainer fights), the 50% draw-in is implemented in `src/pocket/netplay.js` and wired in the v5 client for wild and guardian fights (`check-game-fights`); joinable trainer fights are not built; the challenge is a proposal.
 
 ## Seeing a fight
 

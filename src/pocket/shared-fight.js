@@ -3,7 +3,8 @@
 // events in the same order, so every client's combat.js log is the same. Pure; scripts/check-fight-net.mjs drives it.
 
 import { addPlayer, dropPlayer, resolveRound, startFight } from './combat.js'
-import { DRAW_M, KNEEL_S, PER_SIDE, ROUND_S, drawIn, lockRound } from './netplay.js'
+import { MOVES } from './moves.js'
+import { DRAW_M, KNEEL_S, PER_SIDE, ROUND_S, drawIn, drawRoll, lockRound } from './netplay.js'
 import { fighter } from './stats.js'
 
 export const pidOf = (n) => `p${n}`
@@ -13,10 +14,15 @@ export const localId = (pid, id) => (id.startsWith(`${pid}/`) ? id.slice(pid.len
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
-// A roster is { six: [{ id, form, level, hp, respect }], out: [id], freeSlot, hp }: all a fighter is beyond (form, level).
+// A roster is { six: [{ id, form, level, hp, respect, moves: [4 names] }], out: [id], freeSlot, hp }: all a fighter is beyond (form, level).
 function playerOf(pid, r) {
-  const six = r.six.map((c) => fighter(fightId(pid, c.id), c.form, c.level, { hp: c.hp, respect: c.respect }))
+  const six = r.six.map((c) => fighter(fightId(pid, c.id), c.form, c.level, { hp: c.hp, respect: c.respect, moves: c.moves.map(moveOf) }))
   return { id: pid, side: 'A', stance: 'noble', freeSlot: r.freeSlot, six, out: r.out.map((id) => fightId(pid, id)) }
+}
+
+const moveOf = (name) => {
+  if (!MOVES[name]) throw new Error(`SharedFight: no move ${name}`)
+  return MOVES[name]
 }
 
 const wildOf = (w) => fighter(w.id, w.form, w.level)
@@ -151,10 +157,10 @@ export class SharedFight {
     return Math.max(1, Math.min(wantOut, wild - others))
   }
 
-  /** The wild creatures a joiner draws in from `candidates` ({ id, form, level, x, z }): within DRAW_M of the fight, any family, nearest first (netplay.md, Ganging up). */
+  /** The wild creatures the next joiner draws in from `candidates` ({ id, form, level, x, z }): the nearest within DRAW_M of the fight, any family, when the seeded roll for that join says so (netplay.md, Ganging up). */
   drawnIn(candidates) {
     const standing = [...this.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).length
-    const near = candidates.filter((c) => !this.fight.creatures.has(c.id) && dist(c, this.at) <= DRAW_M).sort((a, b) => dist(a, this.at) - dist(b, this.at))
-    return near.slice(0, drawIn(this.present.length + 1, standing, near.length))
+    const near = candidates.filter((c) => !this.fight.creatures.has(c.id) && dist(c, this.at) <= DRAW_M).sort((a, b) => dist(a, this.at) - dist(b, this.at) || (a.id < b.id ? -1 : 1))
+    return near.slice(0, drawIn(drawRoll(this.fight.seed, this.members.size), standing, near.length))
   }
 }

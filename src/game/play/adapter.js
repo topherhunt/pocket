@@ -11,6 +11,8 @@ import { MOVE } from '../../v5/move.js'
 export const TOWN_M = 128
 /** How far round every other place the host samples, metres. */
 const SPOT_M = 4
+const WATER_ROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]]
+const WATER_RINGS = [2, 4, 8, 16, 30]
 
 /**
  * The manifest tiles `[{ i, j }]` that must be resident before a PocketGame is constructed (questWorld.js): those within TOWN_M of a town site, which the town layout probes, and the tile under every other place the host asks the room of (settlements, cave mouths, the hut, the spawn, the vault).
@@ -120,6 +122,26 @@ export function worldGround({ world, manifest, tiles }) {
         if (w === NONE || s < 0) return null
         const y = tile.waters[w].y
         return y - tile.top[s] > MOVE.wade ? y : null
+      }
+    },
+    // What spawn reads of the fresh water at a column (swamp-water.js waterTerms): `depth` 0 where dry, `y` the surface, `kind` as GROUND_FIT names it, `wide` when most of its 2 m neighbours are wet too, `dist` the nearest water by coarse rings. The sea is not spawn water.
+    water(room) {
+      const own = box(room)
+      const wet = (x, z) => {
+        const X = Math.round(x), Z = Math.round(z)
+        if (!inBox(own, X, Z)) return null
+        col(X, Z)
+        if (tile === null || tile.region[c] !== room) return null
+        const w = tile.water[c], s = topSpan()
+        if (w === NONE || s < 0 || tile.waters[w].kind === 'sea') return null
+        const { y, kind } = tile.waters[w], depth = y - tile.top[s]
+        return depth > 0 ? { depth, y, kind: kind === 'river' || kind === 'channel' ? 'stream' : 'still' } : null
+      }
+      return (x, z) => {
+        const here = wet(x, z)
+        if (here !== null) return { ...here, dist: 0, wide: WATER_ROUND.filter(([a, b]) => wet(x + 2 * a, z + 2 * b) !== null).length >= 3 }
+        const dist = WATER_RINGS.find((r) => WATER_ROUND.some(([a, b]) => wet(x + r * a, z + r * b) !== null)) ?? 1e9
+        return { depth: 0, kind: 'still', wide: false, dist }
       }
     },
     coastM(x, z) {

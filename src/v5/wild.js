@@ -44,12 +44,12 @@ export const dangerOf = (room) => {
   return room.hard ? Math.max(d, WILD.hardDanger) : d
 }
 
-// Tier shares for `room`: MIX at its danger, without tier A (an apex lives only in its lair) or tiers that start wild far above its band (a hard room keeps them), renormalised.
+// Tier shares for `room`: MIX at its danger, without tiers that start wild far above its band, renormalised. A hard room keeps every tier, so only there does an apex roll, at MIX's rare share.
 function tierMix(room) {
   const mix = mixAt(dangerOf(room)), out = []
   let sum = 0
   for (const t of TIER_ORDER) {
-    const w = t !== 'A' && (room.hard || wildBand(t)[0] <= room.level.hi + WILD.tierSlack) ? mix[t] : 0
+    const w = room.hard || (t !== 'A' && wildBand(t)[0] <= room.level.hi + WILD.tierSlack) ? mix[t] : 0
     out.push([t, w])
     sum += w
   }
@@ -157,11 +157,19 @@ function siteOf(ctx, x, z, y) {
   }
 }
 
+// The floor at (x, z), or the water surface where it is wet (`water` samples carry `y` in the client): water-ground families stand there, and fitOf keeps the rest out.
+function spotOf({ standable, water }, x, z) {
+  const y = standable(x, z)
+  if (y !== null || water === null) return y
+  const w = water(x, z)
+  return w.depth > 0 && w.y !== undefined ? w.y : null
+}
+
 function cellGroup(ctx, i, j) {
   const { seed, time, standable, safe } = ctx
   const jitter = hash(seed, i, j, regimeAt(seed, [i, j], time.day, time.hour).day, 0x5eed)
   const x = (i + jitter()) * WILD.cell, z = (j + jitter()) * WILD.cell
-  const y = standable(x, z)
+  const y = spotOf(ctx, x, z)
   if (y === null || nearSafe(safe, x, z, 0)) return null
   return groupAt(ctx, [i, j], siteOf(ctx, x, z, y), y)
 }
@@ -188,7 +196,7 @@ function groupAt(ctx, key, s, y) {
   for (const c of pool) if ((u -= c.fit) < 0) { pick = c; break }
   const { family, H, forms } = pick.f
 
-  const size = H.group[0] + Math.floor(rand() * (H.group[1] - H.group[0] + 1))
+  const size = tier === 'A' ? 1 : H.group[0] + Math.floor(rand() * (H.group[1] - H.group[0] + 1))
   const n = ring ? Math.min(size, START_RING.pack) : size
   const spread = 2 + 1.5 * Math.sqrt(n)
   if (nearSafe(safe, s.x, s.z, spread)) return null
@@ -215,7 +223,7 @@ function groupAt(ctx, key, s, y) {
   // not floor or is in a safe disc stands at the leader's.
   members.forEach((m, k) => {
     const a = rand() * 2 * Math.PI, r = k === 0 ? 0 : spread * Math.sqrt(rand())
-    const x = s.x + r * Math.cos(a), z = s.z + r * Math.sin(a), h = standable(x, z)
+    const x = s.x + r * Math.cos(a), z = s.z + r * Math.sin(a), h = spotOf(ctx, x, z)
     const ok = k > 0 && h !== null && !nearSafe(safe, x, z, 0)
     m.x = ok ? x : s.x
     m.z = ok ? z : s.z

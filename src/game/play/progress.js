@@ -1,6 +1,6 @@
 // What she has unlocked and beaten (design/pocket/systems/v5-client.md §C): the swim and parasail unlocks move.js reads, the portals, the guardians beaten and the locks open. Three-free.
 
-const UNLOCKS = ['swim', 'parasail', 'portals']
+const UNLOCKS = ['swim', 'parasail', 'portals', 'rite']
 
 export class Progress {
   constructor() {

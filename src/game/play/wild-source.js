@@ -15,7 +15,7 @@ const dangerOf = (room) => {
  * `{ groups(i, j, time), cell }` for WildWorld. `world` is world.json; `ground.bounds(roomId)` is `[x0, z0, x1, z1]` (cheap) and `ground.standable(roomId)` the room's `(x, z) -> floor y | null` (loaded on first ask).
  * `cover(x, z)` is tree cover 0..1 (the cover raster; null: the biome's mean). Each group carries its room's `danger`, which WildWorld prices rewards by; groups within TOWN_DOOR.m of a town's safe disc have every member's level cut. A room is computed once per `(day, floor(hour))`; only the latest result is kept.
  */
-export function wildSource({ world, ground, cover = null }) {
+export function wildSource({ world, ground, cover = null, woken }) {
   const { content, seed } = world
   const towns = Object.values(world.places.safe).flat().filter((d) => d.kind === 'town')
   const atDoor = (g) => towns.some((t) => Math.hypot(g.x - t.x, g.z - t.z) - t.r <= TOWN_DOOR.m)
@@ -27,7 +27,7 @@ export function wildSource({ world, ground, cover = null }) {
     const stamp = `${day},${hour}`
     const hit = cache.get(roomId)
     if (hit !== undefined && hit.stamp === stamp) return hit.cells
-    const { groups } = roomWild({ content, roomId, seed, day, hour, standable: ground.standable(roomId), swimOnly: ground.swimOnly(roomId), bounds: ground.bounds(roomId), safe: world.places.safe[roomId] ?? [], cover, doors: doorsOf(roomId) })
+    const { groups } = roomWild({ content, roomId, seed, day, hour, standable: ground.standable(roomId), swimOnly: ground.swimOnly(roomId), water: ground.water(roomId), bounds: ground.bounds(roomId), safe: world.places.safe[roomId] ?? [], cover, doors: doorsOf(roomId) })
     const danger = dangerOf(content.rooms[roomId])
     const cells = new Map()
     for (const g of groups) {
@@ -42,19 +42,19 @@ export function wildSource({ world, ground, cover = null }) {
 
   return {
     cell: WILD.cell,
-    /** The six apex lairs as `{ room, form, level, x, z }`: a lair stands whatever the day. */
+    /** The six apex lairs as `{ room, form, level, x, z, pool }`: a lair stands whatever the day, but a pool lair's apex sleeps out of the world until `woken()` (rite.js). */
     lairs: () => content.rooms.filter((r) => r.apex.length > 0).map((r) => {
       const g = [...cellsOf(r.id, 0, 12).values()].flat().find((q) => q.lair)
       if (g === undefined) throw new Error(`wild-source: apex room ${r.id} has no lair`)
       const [m] = g.members
-      return { room: r.id, form: m.form, level: m.level, x: g.x, z: g.z }
+      return { room: r.id, form: m.form, level: m.level, x: g.x, z: g.z, pool: g.pool }
     }),
     groups(i, j, time) {
       const C = WILD.cell, out = []
       for (const { id } of world.graph.rooms) {
         const [x0, z0, x1, z1] = ground.bounds(id)
         if (x1 < i * C || x0 > (i + 1) * C || z1 < j * C || z0 > (j + 1) * C) continue
-        out.push(...(cellsOf(id, time.day, time.hour).get(`${i},${j}`) ?? []))
+        out.push(...(cellsOf(id, time.day, time.hour).get(`${i},${j}`) ?? []).filter((g) => !g.pool || woken()))
       }
       return out
     },

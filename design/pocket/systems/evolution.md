@@ -34,7 +34,7 @@ The bands overlap, so a high-level common can outfight a low seasoned. A stage e
 
 - **It's automatic.** When a creature is at its level and its condition holds, it evolves. You can't refuse it, though you control a lot: an item is yours to give, and a creature you keep sealed won't change.
 - **Only while it's out.** Nothing grows in the Fold, so a sealed creature never evolves, however long it sits at its level. Call it out in the blizzard and it changes there.
-- **Never mid-fight.** A creature that reaches its condition during a fight evolves when the fight ends.
+- **Never mid-fight.** A creature that reaches its condition during a fight evolves when the fight ends. The v5 game announces each change in a dismissible panel notice ("Greypup has become Duskmane!").
 - **What carries over:** its Respect, its four moves, and its level. Its stats, elements and the moves it can learn become the new form's, and it's healed in full.
 - **It counts as every form it has been while yours** ([pocket.md](pocket.md), What counts as held): raising a Sproutfawn into a Thornking holds all three of its family's forms.
 - **No branches.** Each stage has one next form, so the roster stays at 150.
@@ -55,6 +55,7 @@ The bands overlap, so a high-level common can outfight a low seasoned. A stage e
 **Hints, never a list.** No menu names a family's condition. You learn it from:
 
 - **People**, mentioning it in passing: some reliably, some as tall tales (TASKS, ambient hints). Towns need plenty of these, so the player learns that some creatures change only when something particular happens, without any line putting it in those terms.
+- **People, from the game's state:** once a walker is at its level but its condition does not hold, townsfolk raise a fact tip naming the kind (`evolve-bonded`, `evolve-dawn`, `evolve-home`, `evolve-sleep`; `evolve.js` `waitingKinds` feeds `tipState.waiting`).
 - **The creature itself**, once it's at its level: restless near the right place, pulling toward it, watching the sky before the weather it needs.
 - **The Vault archive**, whose family lore confirms it once you've opened that biome's wing.
 

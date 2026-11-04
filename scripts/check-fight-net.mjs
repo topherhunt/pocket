@@ -6,7 +6,9 @@
 import { spawn } from 'node:child_process'
 
 import { menu, stage } from '../src/pocket/field.js'
-import { PER_SIDE, ROUND_S } from '../src/pocket/netplay.js'
+import { MOVES } from '../src/pocket/moves.js'
+import { fightId } from '../src/pocket/shared-fight.js'
+import { DRAW_CHANCE, PER_SIDE, ROUND_S, drawRoll } from '../src/pocket/netplay.js'
 import { Netplay } from '../src/net.js'
 import { FightNet } from '../src/v2/fight/net.js'
 import { Party, STARTERS } from '../src/v2/fight/party.js'
@@ -60,6 +62,9 @@ async function until(done, label, dt = 0.02, ms = 3000) {
 }
 const connected = (p) => until(() => p.net.n !== null, 'a client is welcomed with its number')
 
+// Seeds whose first joiner's roll draws a stranger in, and one whose roll does not.
+const HIT = [...Array(200).keys()].find((k) => drawRoll(k, 1) < DRAW_CHANCE)
+const MISS = [...Array(200).keys()].find((k) => drawRoll(k, 1) >= DRAW_CHANCE)
 const wild = (id, x = 0) => ({ id, form: STARTERS[2], level: 5, x, z: 0 })
 // The first legal single-foe move of player `pid`'s first creature, as a pick.
 function attackPick(sf, pid) {
@@ -79,10 +84,10 @@ try {
   await connected(A); await connected(B)
   check(A.net.n !== B.net.n && Number.isInteger(A.net.n) && Number.isInteger(B.net.n), 'each client is given its own number by the relay')
 
-  check(A.fn.start({ seed: 77, at: { x: 0, z: 10 }, wild: [wild('5,6,1,0')], roster: A.roster() }) === true, 'starting a fight is sent')
+  check(A.fn.start({ seed: HIT, at: { x: 0, z: 10 }, wild: [wild('5,6,1,0')], roster: A.roster() }) === true, 'starting a fight is sent')
   await until(() => A.seen.start.length > 0 && B.seen.start.length > 0, 'both clients hear the fight begin')
   check(A.seen.start[0].mine === true && B.seen.start[0].mine === false, 'the start is flagged as hers only for the client that began it')
-  check(A.sf.id === B.sf.id && A.sf.fight.seed === 77 && B.sf.fight.seed === 77, 'the fight and its seed are shared')
+  check(A.sf.id === B.sf.id && A.sf.fight.seed === HIT && B.sf.fight.seed === HIT, 'the fight and its seed are shared')
   check([...B.sf.fight.creatures.values()].filter((c) => c.side === 'wild').length === 1, 'the watcher holds the wild creature')
 
   B.fn.start({ seed: 5, at: { x: 1, z: 11 }, wild: [wild('5,6,1,0')], roster: B.roster() })
@@ -106,7 +111,7 @@ try {
   // --- joining -----------------------------------------------------------------------------------------------------------
   const pb = B.fn.pid
   const near = [wild('5,6,1,2', 4)]
-  check(A.sf.drawnIn(near).length === 1 && A.sf.drawnIn([wild('5,6,1,3', 31)]).length === 0, 'a joiner draws in a wild creature within 30 m, not one beyond it')
+  check(A.sf.drawnIn(near).length === 1 && A.sf.drawnIn([wild('5,6,1,3', 31)]).length === 0, 'a joiner whose roll hits draws in a wild creature within 30 m, not one beyond it')
   B.fn.join(B.sf, B.roster(A.sf.outFor(3)), A.sf.drawnIn(near))
   await until(() => B.seen.join.some((j) => j.n === B.net.n) && A.seen.join.some((j) => j.n === B.net.n), 'both clients hear the join')
   check(A.sf.present.length === 2 && B.sf.present.length === 2, 'the joiner is in the fight on both clients')
@@ -184,6 +189,20 @@ try {
   A.fn.start({ seed: 3, at: { x: 0, z: 0 }, wild: [wild('5,6,1,0')], roster: A.roster() })
   await until(() => A.seen.start.length > 1, 'its creatures can be fought again')
   check(A.seen.start.at(-1).mine === true, 'the claim on a finished fight\'s creatures is released')
+
+  // --- the roll that misses draws no one --------------------------------------------------------------------------------------
+  {
+    const [P, Q] = [new Peer('fights-3'), new Peer('fights-3')]
+    await connected(P); await connected(Q)
+    const own = P.party.six()[0]
+    const taught = Object.keys(MOVES).slice(-4)
+    P.party.get(own.id).moves = taught
+    P.fn.start({ seed: MISS, at: { x: 0, z: 10 }, wild: [wild('7,7,1,0')], roster: P.roster() })
+    await until(() => Q.fn.fights.size === 1, 'the second client hears the fight')
+    check(Q.sf.drawnIn([wild('7,7,1,2', 4)]).length === 0, 'a joiner whose roll misses draws in nothing, however near a stranger stands')
+    const theirs = Q.sf.fight.creatures.get(fightId(P.fn.pid, own.id))
+    check(JSON.stringify(theirs.moves.map((m) => m.name)) === JSON.stringify(taught) && JSON.stringify(theirs.moves.map((m) => m.name)) !== JSON.stringify(own.moves.map((m) => m.name)), 'a creature fights with the moves it carries, on every client, not its form\'s default four')
+  }
 
   // --- full side ------------------------------------------------------------------------------------------------------------
   const R = 'fights-2'

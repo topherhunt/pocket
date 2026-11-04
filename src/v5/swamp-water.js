@@ -10,7 +10,7 @@ export const SW = {
   reach: 9, landMin: 1.5, cut: 2.8, bedMin: 0.5, grade: 0.6, ford: 0.7, fordR: 3.2, film: 1.3, spare: 7,
   pool: { r: [4, 6.5], depth: [0.55, 0.85] },
   chan: { count: [2, 4], len: [26, 48], hw: [1.7, 2.6], depth: [1.5, 2.1], seg: 4 },
-  film_depth: 0.03, hatch: [0.3, 0.8], wide: 0.2,
+  film_depth: 0.03, hatch: [0.15, 0.8], wide: 0.15,
 }
 
 // Mangroves: drown the ordinary trees past `drown` m of water; stand on a `grid` m lottery at `odds` where the water is under `max` deep and within `edge` m, at most `cap` a room.
@@ -157,10 +157,10 @@ export function waterSampler(field) {
   }
 }
 
-// The spawn terms (spawn.js GROUND_FIT) a swamp site takes from a water sample: ground under water of 0.15 m or more is not dry; a water-ground family takes only water in its depth band that is wide enough for it.
+// The spawn terms (spawn.js GROUND_FIT) a site takes from a water sample: ground under water of 0.15 m or more is not dry; a water-ground family takes water from `SW.hatch[0]` deep down, wide enough for it.
 export function waterTerms(w) {
   if (w.depth >= 0.15) {
-    const fits = w.depth >= SW.hatch[0] && w.depth <= SW.hatch[1] && w.wide
+    const fits = w.depth >= SW.hatch[0] && w.wide
     return { dry: 0, water: fits ? w.kind : null, waterM: 0 }
   }
   return { dry: 1, water: null, waterM: w.dist }

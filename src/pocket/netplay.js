@@ -11,8 +11,18 @@ export const CHALLENGE_XP = 0.5
 export const DRAW_M = 30
 export const WILD_MAX = 3
 
-/** How many more wild creatures a shared fight draws in from within DRAW_M, any family: enough for one per player. */
-export const drawIn = (players, wild, nearby) => (players < 2 ? 0 : Math.max(0, Math.min(players, WILD_MAX, wild + nearby) - wild))
+export const DRAW_CHANCE = 0.5
+
+/** The seeded roll for the `joined`-th player to join a fight: a pure function of the fight's seed and the count, apart from combat.js's draws. */
+export function drawRoll(seed, joined) {
+  let h = Math.imul((seed ^ Math.imul(joined + 0x51ed27, 0x9e3779b9)) >>> 0, 0xc2b2ae35) >>> 0
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32
+}
+
+/** How many more wild creatures a joiner draws in: one when the roll falls under DRAW_CHANCE, there is room under WILD_MAX and one stands within DRAW_M, else none. */
+export const drawIn = (roll, wild, nearby) => (roll < DRAW_CHANCE && wild < WILD_MAX && nearby > 0 ? 1 : 0)
 
 /** How many creatures each player may have out: together no more than the wild ones, and at least one each. */
 export function sendCaps(players, wild) {

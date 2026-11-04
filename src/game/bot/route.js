@@ -3,7 +3,7 @@
 const OPEN_KINDS = new Set(['path', 'bridge', 'ladder', 'door', 'drop'])
 /** A metre walked in a `hard` room (every tier rolls there, v5/wild.js) costs this many anywhere else. */
 const HARD_COST = 4
-/** A metre within SHUN_M of where something far past her beat her costs this many: she walks round a lair she has learned, and through only when no way round exists. */
+/** A metre within SHUN_M of where she saw something far past her costs this many: she walks round it, and through only when no way round exists. */
 const SHUN_COST = 40
 const SHUN_M = 60
 
@@ -20,7 +20,7 @@ export function nearestNode(world, x, z, room = null) {
 }
 
 /**
- * The room graph's gates as src/pocket/sim/room-world.js keeps them: a oneWay edge runs a to b only, a wholly corrupted room is shut until the finale, a guardian's door opens once Progress holds its lock, and any other lock once its key room is known (the game does not enforce those; the sim's rule stands in).
+ * The room graph's gates: a oneWay edge runs a to b only, a wholly corrupted room is shut until the finale, a guardian's door opens once it is beaten, and any other lock by `opens(lock)`: live play passes the game's Locks, and the default, for planning, counts a lock open once its key room is known.
  * `beaten(id)` is whether guardian `id` is beaten.
  */
 /** The clean guardians a beeline must beat: the lowest door in reach until every room of `targets` is known, then each one not needed dropped, highest first, keeping at least `least`. */
@@ -29,7 +29,8 @@ export function beeline(world, targets, least) {
   // A one-way drop can strand her from a target `known` still lists, so every room she can stand in must reach every target.
   const opens = () => {
     gates.refresh()
-    if (!targets.every((room) => gates.known.has(room))) return false
+    const calm = gates.calmReach(world.graph.start)
+    if (!targets.every((room) => calm.has(room) && gates.known.has(room))) return false
     return [...gates.known].every((from) => { const out = gates.reach(from); return targets.every((room) => out.has(room)) })
   }
   const doors = world.places.guardians.filter((g) => !g.corrupt && !gates.wholly.has(g.room) && !gates.wholly.has(g.beyond)).sort((a, b) => a.level - b.level)
@@ -47,16 +48,18 @@ export function beeline(world, targets, least) {
 }
 
 export class Gates {
-  constructor(world, beaten) {
+  constructor(world, beaten, opens = (l) => this.known.has(l.key)) {
     this.world = world
     this.beaten = beaten
+    this.opens = opens
     this.edges = world.graph.edges
     this.locks = world.content.locks
     this.guardOf = new Map(world.content.guardians.map((g) => [g.edge, g]))
     this.wholly = new Set(world.corruption.rooms)
     this.hard = new Set(world.content.rooms.filter((r) => r.hard).map((r) => r.id))
     this.byPair = new Map(this.edges.map((e) => [pair(e.a, e.b), e]))
-    this.shunned = new Set()
+    this.bold = false // she may cross a hard room on the way somewhere else
+    this.shunned = new Map() // walk node id -> the level she is steering clear of there
     this.refresh()
   }
 
@@ -75,9 +78,20 @@ export class Gates {
     }
   }
 
-  /** She lost at (x, z) to something far past her: walks round it from now on. */
-  shun(x, z) {
-    for (const n of this.world.walk.nodes) if (Math.hypot(n.x - x, n.z - z) <= SHUN_M) this.shunned.add(n.id)
+  /** Marks the walk nodes round (x, z) as holding something of `level`. Returns how many she had not marked at that level. */
+  shun(x, z, level) {
+    let fresh = 0
+    for (const n of this.world.walk.nodes) {
+      if (Math.hypot(n.x - x, n.z - z) > SHUN_M || this.shunned.get(n.id) >= level) continue
+      this.shunned.set(n.id, level)
+      fresh++
+    }
+    return fresh
+  }
+
+  /** Forgets what stands under `level`: she has outgrown it. */
+  outgrow(level) {
+    for (const [id, at] of this.shunned) if (at < level) this.shunned.delete(id)
   }
 
   /** What a metre into node `n` costs. */
@@ -95,7 +109,18 @@ export class Gates {
     if (g !== undefined && !this.beaten(g.id) && !meets) return false
     if (e.lock === null) return true
     const l = this.locks[e.lock]
-    return l.kind === 'guardian' ? g !== undefined && (this.beaten(g.id) || meets) : this.known.has(l.key)
+    return l.kind === 'guardian' ? g !== undefined && (this.beaten(g.id) || meets) : this.opens(l)
+  }
+
+  /** The rooms she can walk to from `from` without crossing a hard room: she can end in one, not walk on through it. */
+  calmReach(from) {
+    const out = new Set([from]), todo = [from]
+    while (todo.length > 0) {
+      const id = todo.pop()
+      if (id !== from && this.hard.has(id)) continue
+      for (const { to } of this.steps(id)) if (!out.has(to)) { out.add(to); todo.push(to) }
+    }
+    return out
   }
 
   /** The rooms she can walk to from room `from` now, or with guardian `through` beaten. */
@@ -145,7 +170,7 @@ export function walkGraph(world) {
 }
 
 /**
- * The node ids from `from` to `to` (inclusive), cheapest by Dijkstra over open links (a hard room's at HARD_COST); a door link crosses only where `gates` allows (`through` the guardian she is going to meet), and never out of `gates.back` into a room she could not walk back from, unless `to` is a node there.
+ * The node ids from `from` to `to` (inclusive), cheapest by Dijkstra over open links (a hard room's at HARD_COST); a door link crosses only where `gates` allows (`through` the guardian she is going to meet), never out of `gates.back` into a room she could not walk back from, and into a hard room only unless `gates.bold`, unless `to` is a node there.
  * `to` is a node id or a predicate on nodes (the nearest match wins). Returns null when it is out of reach.
  */
 export function route(walk, gates, from, to, through = null) {
@@ -164,6 +189,7 @@ export function route(walk, gates, from, to, through = null) {
         const rb = nodes.get(nx).room
         if (!gates.crosses(gates.edgeOf(ra, rb), ra, through)) continue
         if (gates.back.has(ra) && !gates.back.has(rb) && rb !== sink) continue
+        if (!gates.bold && gates.hard.has(rb) && !gates.hard.has(ra) && rb !== sink) continue
       }
       const nd = d + w * gates.costAt(nodes.get(nx))
       if (!dist.has(nx) || nd < dist.get(nx)) { dist.set(nx, nd); prev.set(nx, cur); push(heap, [nd, nx]) }

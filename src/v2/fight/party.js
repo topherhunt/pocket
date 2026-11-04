@@ -5,7 +5,7 @@
 import { Pocket, SIX, WALKING, foldHeal } from '../../pocket/pocket.js'
 import { OWN, ROTATION, START, afterFold, bound } from '../../pocket/respect.js'
 import { localId } from '../../pocket/shared-fight.js'
-import { fighter, formStats, worth, FORMS } from '../../pocket/stats.js'
+import { fighter, formStats, worth, FORMS, MOVES } from '../../pocket/stats.js'
 import { BIOMES } from '../../pocket/quests/facts.js'
 
 // XP (design/pocket/systems/danger.md, XP). Every number the balance pass tunes is in this table.
@@ -14,7 +14,7 @@ export const XP = {
   exponent: 2, // a win pays (foe worth / your worth) ^ exponent times that: punching down falls steeply
   cap: 1.5, // the most that multiplier reaches, for a foe well above you
   levelLinear: 2, // a level costs perWorth * (levelLinear * L + levelQuad * L^2) XP: each costs more than the last, faster than linear
-  levelQuad: 0.25,
+  levelQuad: 0.1,
   walkFoeLevel: 6, // a walked hour pays as a win over a foe of the walker's own form at this level...
   walkShare: 0.1, // ...times this, so walking stops paying once the walker has outgrown that level
   toNext: (level) => XP.perWorth * (XP.levelLinear * level + XP.levelQuad * level * level),
@@ -64,7 +64,7 @@ export class Party {
     const id = `m${this.next++}`
     const s = formStats(form, level)
     this.pocket.seal(id, form)
-    this.creatures.set(id, { id, form, level, xp: 0, maxHp: s.maxHp, hp: hp === null ? s.maxHp : Math.min(hp, s.maxHp), respect: bound(respect), starter, talkedAt: null })
+    this.creatures.set(id, { id, form, level, xp: 0, moves: [...FORMS[form].moves], maxHp: s.maxHp, hp: hp === null ? s.maxHp : Math.min(hp, s.maxHp), respect: bound(respect), starter, talkedAt: null })
     if (this.pocket.six.has(id) && this.pocket.walking.size < WALKING) this.pocket.callOut(id)
     return id
   }
@@ -96,7 +96,7 @@ export class Party {
 
   /** Her six as combat fighters, at their current HP and Respect. */
   six() {
-    return [...this.pocket.six].map((id) => this.get(id)).map((c) => fighter(c.id, c.form, c.level, { hp: c.hp, respect: c.respect }))
+    return [...this.pocket.six].map((id) => this.get(id)).map((c) => fighter(c.id, c.form, c.level, { hp: c.hp, respect: c.respect, moves: c.moves.map((n) => MOVES[n]) }))
   }
 
   /** The walkers fit to come out first, at most `n`. */
@@ -130,7 +130,7 @@ export class Party {
     if (lift) for (const c of this.creatures.values()) c.respect = bound(c.respect + ROTATION.gain)
   }
 
-  /** It becomes its next form, keeping level and Respect, healed in full. */
+  /** It becomes its next form, keeping level, Respect and its four moves, healed in full. */
   evolve(id) {
     const c = this.get(id)
     c.form = FORMS[c.form].into
@@ -269,6 +269,7 @@ export class Party {
     for (const c of doc.creatures) {
       if (!FORMS[c.form]) throw new Error(`Party.load: no form ${c.form}`)
       if (!('talkedAt' in c)) throw new Error(`Party.load: creature ${c.id} has no talkedAt (a save from before talking was timed)`)
+      if (!Array.isArray(c.moves)) throw new Error(`Party.load: creature ${c.id} has no moves (a save from before moves carried over evolution)`)
       p.pocket.seal(c.id, c.form)
       p.creatures.set(c.id, { ...c })
     }

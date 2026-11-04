@@ -5,18 +5,20 @@ import { FORMS } from '../../pocket/stats.js'
 
 /** Wild levels seen in a room before its seen band replaces the plan's. */
 const BAND_AFTER = 4
-/** Levels over a form she fled from before she risks it again. */
+/** Levels over a form that beat her before she risks it again. */
 const FLED_MARGIN = 3
+/** Fear a fight she fled or lost adds; a win takes one off, so a kind that mostly beats her stays feared through a lucky win. */
+const FEAR_STEP = 2
 
 export class Memory {
   constructor() {
-    this.forms = new Map() // form -> { met, moves: Set, elements: string[] | null, won, lost, fled, fledAt }
+    this.forms = new Map() // form -> { met, moves: Set, elements: string[] | null, won, lost, fled, fear, fledAt }
     this.rooms = new Map() // room -> { seen: number[], forms: Set, packs: number[] }
   }
 
   #of(form) {
     let f = this.forms.get(form)
-    if (f === undefined) { f = { met: 0, moves: new Set(), elements: null, won: 0, lost: 0, fled: 0, fledAt: -Infinity }; this.forms.set(form, f) }
+    if (f === undefined) { f = { met: 0, moves: new Set(), elements: null, won: 0, lost: 0, fled: 0, fear: 0, fledAt: -Infinity }; this.forms.set(form, f) }
     return f
   }
 
@@ -33,8 +35,10 @@ export class Memory {
     const f = this.#of(form)
     f.elements = FORMS[form].elements
     for (const m of moves) f.moves.add(m)
-    if (outcome === 'won') { f.won++; f.fledAt = -Infinity }
-    else if (outcome === 'fled') { f.fled++; f.fledAt = top } else f.lost++
+    if (outcome === 'won') { f.won++; f.fear = Math.max(0, f.fear - 1); return }
+    f[outcome]++
+    f.fear += FEAR_STEP
+    f.fledAt = top
   }
 
   knows(form) {
@@ -59,10 +63,16 @@ export class Memory {
     return r === undefined || r.packs.length === 0 ? 1 : r.packs.reduce((a, b) => a + b, 0) / r.packs.length
   }
 
-  /** Whether a form she fled from lives in `room` and she has neither beaten it since nor grown FLED_MARGIN levels. */
+  /** Whether she fears `form`: it beats her more than she beats it and she has not grown FLED_MARGIN levels since it last did. */
+  feared(form, top) {
+    const f = this.forms.get(form)
+    return f !== undefined && f.fear > 0 && top < f.fledAt + FLED_MARGIN
+  }
+
+  /** Whether a form she fears lives in `room`. */
   frightening(room, top) {
     const r = this.rooms.get(room)
-    return r !== undefined && [...r.forms].some((form) => this.forms.get(form).fled > 0 && top < this.forms.get(form).fledAt + FLED_MARGIN)
+    return r !== undefined && [...r.forms].some((form) => this.feared(form, top))
   }
 
   /** How well her walkers (each `{ elements: string[] }`) fare against a kind she knows, as the best walker's attack multiplier over the hardest blow back; 1 for a kind she has not fought. */

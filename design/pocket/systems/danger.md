@@ -2,7 +2,7 @@
 
 One danger value, 0 to 1, at any point on the island, and what it sets: the mix of tiers met there and where their levels sit in each tier's wild band. Builds on bible §2 Progression and [evolution.md](evolution.md) (the bands); brief: [../workstreams/combat-taming.md](../workstreams/combat-taming.md) deliverable 7. The rules are `src/pocket/danger.js`, pure, held to this doc on the baked island by `scripts/check-pocket-danger.mjs`. The wildlife stream reads `dangerAt` and `wildRoll` ([../workstreams/wildlife.md](../workstreams/wildlife.md)); the playtest sim walks real places with it ([playtest-sim.md](playtest-sim.md)).
 
-Status: drafted to Topher's rulings of 2026-10-21: hatchlings everywhere, higher-level where danger is higher and mixed with higher tiers; a tier's band is not a cap; every tier, apexes too, on every biome's surface; borders ramp; XP by worth, for now. The numbers are first tuning, not decisions.
+Status: drafted to Topher's rulings of 2026-10-21: hatchlings everywhere, higher-level where danger is higher and mixed with higher tiers; a tier's band is not a cap; every tier, apexes too, on every biome's surface; borders ramp. XP is relative to the foe (2026-11-04). The numbers are first tuning, not decisions.
 
 ## The danger value
 
@@ -41,22 +41,13 @@ Topher's ruling (2026-11-03): wild creatures right near a town's entrance are ab
 Topher's ruling (2026-11-04): a win's XP depends on the foe's power relative to the creature earning it, and each level costs more than the last. Damage and HP numbers are unchanged. Every constant is in the `XP` table in `src/v2/fight/party.js`, each with its meaning beside it.
 
 - **A win** pays `perWorth` (8) x the foe's worth (`worth` in `src/pocket/stats.js`: the mean of might, guard, speed and HP in stat units) x `min(cap, (foe worth / your worth)^exponent)`, with `exponent` 2 and `cap` 1.5. An equal foe pays 8 x its worth; a foe at half your power pays a quarter of that; a far stronger foe pays 1.5 times it. Several wild foes add up, and the sum splits over the creatures that fought.
-- **A level** costs `perWorth` x (2L + 0.25 L^2) XP at level L, so the cost grows faster than linearly. An even fight pays about 23% of a level at L10, 9.5% at L30, 3% at L100; level 30 by beating level-5 foes takes about 7,000 wins (`check-game-rules`).
+- **A level** costs `perWorth` x (2L + 0.1 L^2) XP at level L, so the cost grows faster than linearly. `perWorth` is in both a win and a level, so it cancels: `levelQuad` is what sets the pace.
 - **Walking** pays an hour as `walkShare` (0.1) of a win over a same-form level-`walkFoeLevel` (6) foe, by the same ratio: it feeds a hatchling and fades once the walker outgrows level 6. `PocketGame` ticks the Party from the world clock, so walking pays in play.
-- **A tier term in the stats:** `TIER_STATS` scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.75, so a level-1 apex is 1.75 times as strong, and worth 1.75 times as much, as a level-1 hatchling. It is a sim placeholder; `statsAt` has no tier term until the creatures stream sets the stat curves.
+- **A tier term in the stats:** `TIER_STATS` (`src/pocket/stats.js`) scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.75, so a level-1 apex is 1.75 times as strong, and worth 1.75 times as much, as a level-1 hatchling.
 
-The journey table below was measured under the earlier linear rule (8 x level to next). Under this rule the sim's careful journeys sit at level 6 after the first hour, 9 after four and 11 after eight (`check-pocket-play`), and no journey evolves in eight hours (most forms evolve at level 36): the pacing is now far slower and is an open tuning question for Topher.
-
-The sim's party picks each stint's ground: the most dangerous place where 50% of what turns up is at least 1 level under its top creature (`PLAY.dareShare` 0.5, `PLAY.dareBelow` 1 in journey.js; were 0.6 and 2). `XP.perWorth` moved from 3 to 8 when `LEVEL_BASE` fell from 6 to 1.5, which shrank worth. Ten careful players over eight play-hours (1 play-minute = 1 in-world hour):
-
-| Hour | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
-|---|---|---|---|---|---|---|---|---|
-| Top level (median) | 11 | 15 | 20 | 23 | 25 | 28 | 33 | 37 |
-| Mean danger fought | 0.06 | 0.08 | 0.16 | 0.18 | 0.21 | 0.23 | 0.30 | 0.34 |
-
-The first evolution comes at about hour 6, since most forms evolve at level 36 (`evolveLevel`). Blackouts run 0.1-0.2 a careful run; reckless play sits at danger 0.5 and level 13 after 8 hours. Raising `perWorth` to 14 reaches danger 0.32 at hour 4 but blacks out 0.5 a run. [playtest-sim.md](playtest-sim.md) holds the full journeys.
+The pace on the v5 map is measured by the bot's runs (`scripts/sim-run.mjs`, [v5-client.md](v5-client.md)), not the older journey sim.
 
 ## Open questions
 
-- **XP rate:** the constants in the `XP` table are a first pick; the sim journeys have not been re-run under them.
+- **XP rate:** the constants in the `XP` table are a first pick, held to Topher's pacing benchmarks by the bot's runs.
 - **Which tops:** 60/70/80/90/100 is a first pick; Topher keeps the hatchling top at 60.

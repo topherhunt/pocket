@@ -16,6 +16,10 @@ import { Progress } from '../src/game/play/progress.js'
 import { wildSource } from '../src/game/play/wild-source.js'
 import { STARTLE_M } from '../src/pocket/encounter.js'
 import { worldGround } from '../src/game/play/adapter.js'
+import { PocketGame } from '../src/game/play/game.js'
+import { WorldClock } from '../src/clock.js'
+import { memorySave } from '../src/game/play/save.js'
+import { HABITATS, WATER } from '../src/pocket/habitat.js'
 import { makeSwimEvents, swimQuestOf, swimRefusal, waterCreatureOut } from '../src/game/play/swim.js'
 import { RADIUS_M, createWater, mountWater, waterGeometry } from '../src/game/world/water.js'
 
@@ -150,4 +154,37 @@ const FIT = { water: form(isWater), dry: form((f) => !isWater(f)) }
 }
 
 console.log(failed === 0 ? '\ncheck-game-swamp: PASS' : `\ncheck-game-swamp: ${failed} FAIL`)
+// Water-ground families live in the water, in any biome with fresh water, and a swimmer fights a player who stays on the bank.
+{
+  const swimmer = (family) => HABITATS[family].ground.every((g) => WATER.includes(g))
+  const wets = (family) => HABITATS[family].ground.some((g) => WATER.includes(g))
+  const source = wildSource({ world, ground })
+  const wet = []
+  for (const r of world.graph.rooms) {
+    const [x0, z0, x1, z1] = ground.bounds(r.id), water = ground.water(r.id)
+    for (let day = 0; day < 4; day++) for (let i = Math.floor(x0 / source.cell); i * source.cell <= x1; i++) for (let j = Math.floor(z0 / source.cell); j * source.cell <= z1; j++) for (const g of source.groups(i, j, { day, hour: 12 })) if (!g.lair && water(g.x, g.z).depth >= 0.15) wet.push({ g, room: r.id, day })
+  }
+  const inPools = wet.filter(({ g }) => swimmer(g.family))
+  check(inPools.length > 0, 'wild groups of all-water families stand in fresh water', `${inPools.length} of ${wet.length} wet groups, in rooms ${[...new Set(inPools.map((w) => w.room))].join(',')}`)
+  check(wet.every(({ g }) => wets(g.family)), 'no land family stands in water', [...new Set(wet.filter(({ g }) => !wets(g.family)).map(({ g }) => g.family))].join(','))
+  const bank = (w) => {
+    const at = ground.standable(w.room)
+    for (const r of [4, 6, 8, 10]) for (let a = 0; a < 16; a++) {
+      const x = w.g.x + r * Math.cos((a * Math.PI) / 8), z = w.g.z + r * Math.sin((a * Math.PI) / 8), y = at(x, z)
+      if (y !== null) return { x, y, z }
+    }
+    return null
+  }
+  const shore = inPools.map((w) => ({ w, at: bank(w) })).filter((q) => q.at !== null)
+  let fought = null
+  for (const { w, at } of shore.slice(0, 12)) {
+    const game = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: memorySave(), bodies: JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms, cover: () => 0 })
+    game.clock.day = w.day
+    game.teleport(at.x, at.y, at.z)
+    for (let t = 0; t < 900 && !game.fight.on; t++) game.update(0.1)
+    if (game.fight.on) { fought = { family: w.g.family, at, standable: ground.standable(w.room)(game.player.x, game.player.z) }; break }
+  }
+  check(fought !== null && fought.standable !== null, 'a swimmer brings on a fight with a player standing on the bank', fought === null ? `${shore.length} banks tried` : `${fought.family} at ${fought.at.x.toFixed(0)}, ${fought.at.z.toFixed(0)}`)
+}
+
 process.exit(failed === 0 ? 0 : 1)

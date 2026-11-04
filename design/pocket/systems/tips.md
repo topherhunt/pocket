@@ -39,6 +39,10 @@ Knower tokens: a body (`hunter`), `cls:<class>`, `adult`, `leafkin` (needs `lk`)
 | `xp-levels` | hunter, trapper, woodcutter, cls:guard, blacksmith, innkeeper | has-creature | fact |
 | `evolve-conditions` | alchemist, herbalist, healer, skald, hermit | seasoned | fact |
 | `evolve-hints` | skald, herbalist, hunter, hermit | seasoned | hearsay-eligible |
+| `evolve-bonded` | herbalist, hunter, shepherd, healer | a walker at its evolve level waits on Respect | fact |
+| `evolve-dawn` | skald, herbalist, hunter, shepherd | a walker at its level waits on dawn | fact |
+| `evolve-home` | hunter, herbalist, shepherd, skald | a walker at its level waits on its home biome | fact |
+| `evolve-sleep` | innkeeper, healer, alchemist, skald | a walker at its level waits on an inn bed | fact |
 | `sealed-no-growth` | hunter, shepherd, healer, innkeeper | crowded | fact |
 
 ### taming -- taming

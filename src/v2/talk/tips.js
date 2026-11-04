@@ -66,6 +66,14 @@ const ENTRIES = [
     raise: [['seasoned', (s) => s.topLevel >= 10, { topLevel: 12, held: 1 }]] },
   { id: 'evolve-hints', tall: { anchor: 'creature', says: ['a creature that has dreamed under the full moon wakes up changed.'] }, topic: 'growing', say: 'Ask around, and watch your creature. Folk who know it will tell you what it wants to become, and sometimes it shows you itself.', by: ['skald', 'herbalist', 'hunter', 'hermit'],
     raise: [['seasoned', (s) => s.topLevel >= 15, { topLevel: 16, held: 1 }]] },
+  { id: 'evolve-bonded', topic: 'growing', say: 'Some creatures will only change for someone they trust with their whole heart. Feed it what it likes, talk to it, and keep it walking beside you.', by: ['herbalist', 'hunter', 'shepherd', 'healer'], opens: ['respect'],
+    raise: [['waiting-bonded', (s) => s.waiting.includes('bonded'), { waiting: ['bonded'], held: 1 }]] },
+  { id: 'evolve-dawn', topic: 'growing', say: 'Some creatures change only at first light. If yours has grown and still waits, keep it out and stay on the road through the dawn.', by: ['skald', 'herbalist', 'hunter', 'shepherd'],
+    raise: [['waiting-time', (s) => s.waiting.includes('time'), { waiting: ['time'], held: 1 }]] },
+  { id: 'evolve-home', topic: 'growing', say: 'Some creatures change only on the ground they came from. If yours has grown and still waits, walk it through the land of its own kind.', by: ['hunter', 'herbalist', 'shepherd', 'skald'],
+    raise: [['waiting-place', (s) => s.waiting.includes('place'), { waiting: ['place'], held: 1 }]] },
+  { id: 'evolve-sleep', topic: 'growing', say: 'Some creatures change in their sleep. If yours has grown and still waits, keep it beside you and take a bed at an inn.', by: ['innkeeper', 'healer', 'alchemist', 'skald'],
+    raise: [['waiting-bed', (s) => s.waiting.includes('bed'), { waiting: ['bed'], held: 1 }]] },
   { id: 'sealed-no-growth', topic: 'growing', say: 'The ones sealed in the Pocket sleep. They do not level and they do not evolve. Give them a turn walking beside you.', by: ['hunter', 'shepherd', 'healer', 'innkeeper'], opens: ['pocket'],
     raise: [['crowded', (s) => s.held >= 4 && s.walking < s.held, { held: 4, walking: 3 }]] },
 
@@ -238,7 +246,7 @@ export const humanWho = (mind, seed) => ({ kind: 'human', body: mind.body, cls: 
 
 // What a quiet, settled state looks like: nothing in it fires a tip.
 export const BASE_STATE = {
-  minute: 0, hour: 12, night: false, coins: 0, items: {}, held: 0, slots: 2, free: 0, hurt: 0, spent: 0, topLevel: 0, walking: 0, minRespect: 100, egg: false,
+  minute: 0, hour: 12, night: false, coins: 0, items: {}, held: 0, slots: 2, free: 0, hurt: 0, spent: 0, topLevel: 0, walking: 0, waiting: [], minRespect: 100, egg: false,
   shrunk: false, danger: 0, gate: 0, roadM: 1e9, corrupt: false, caveM: 1e9, mazeM: 1e9, flareGun: false,
   townReached: true, sinceOpened: null, salvaged: true, gap: [], met: [], glades: 0, lowest: 0,
 }

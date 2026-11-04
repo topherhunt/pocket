@@ -23,6 +23,7 @@ import { PocketGame, TALK_M } from './game.js'
 import { siteTiles, worldGround } from './adapter.js'
 import { bedAt } from './rest.js'
 import { careOffers } from './care.js'
+import { Notices } from './notices.js'
 import { swimRefusal } from './swim.js'
 import { elderOf, innBed, townOffers } from './town.js'
 import { APEXES, doorLit, doorTouchers, installVault } from './vault.js'
@@ -37,6 +38,7 @@ import { Settlements } from '../world/settlements.js'
 import { mountPeople } from '../world/people.js'
 import { mountLandmarks } from '../world/landmarks.js'
 import { SELECT } from '../world/select.js'
+import { riteHermit } from './rite.js'
 import { WILD as SPAWN } from '../../pocket/wild-world.js'
 import { WILD } from '../../v5/wild.js'
 
@@ -51,6 +53,9 @@ const TOWN_DRAW_M = 450
 const PANEL = { w: 0.9, h: 0.72, px: 640, ahead: 1.1, rowPx: 44 }
 const LEAVE = '__leave'
 const HAIL = '__hail'
+const CARE = '__care'
+const GOOD = '__good'
+const JOIN = '__join'
 
 export async function mountPlay(ctx) {
   const { THREE, scene, camera, renderer, pointer, source, tiles, loadTile, bodies, cover, corrupt, save, pose } = ctx
@@ -76,7 +81,8 @@ export async function mountPlay(ctx) {
   }
   const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portals: vault.portalsOpen }, door: { plates: APEXES.map((a) => ({ biome: a.biome, layer: cardLayer(a.form) })), pics: creatures.wc.cards.texture, touched: () => game.progress.touched }, drawM: DRAW_M })
   const asked = new Set()
-  let warmed = false, saveIn = SAVE_EVERY_S, wasSelect = false, talk = null, care = false // `care`: the C key shows the feed and talk rows for her walking creatures
+  const notices = new Notices()
+  let warmed = false, saveIn = SAVE_EVERY_S, wasSelect = false, talk = null, care = false, drawClock = 0 // `care`: the C key or the Your creatures row shows the creature rows (feed, talk, lead, release, the enchanter's retune); drawClock: seconds of frames drawn, animation phase and notice timing, never game state
 
   // ---- tile residency: the player's room and the rooms round her must be fully in before the game steps
   const missing = () => {
@@ -116,6 +122,8 @@ export async function mountPlay(ctx) {
   const speakers = () => {
     const out = [{ id: 'survivor', name: 'the survivor', ...game.host.survivorPlace() }, { id: elder.id, name: elder.name, x: elder.x, z: elder.z, elder: true }]
     for (const s of game.host.facts.settlements) out.push({ id: s.id, name: s.id, x: s.x, z: s.z })
+    for (const s of game.host.scenes()) out.push({ id: s.id, name: s.name, x: s.x, z: s.z })
+    if (game.progress.unlocks.swim && !game.progress.unlocks.rite) { const h = riteHermit(game.world); out.push({ id: 'rite', name: 'the swamp hermit', rite: true, x: h.x, z: h.z }) }
     return out
   }
   const nearest = () => {
@@ -162,11 +170,15 @@ export async function mountPlay(ctx) {
     }
     if (talk !== null && Math.hypot(talk.x - game.player.x, talk.z - game.player.z) > TALK_M) talk = null
     if (talk !== null) return { title: talk.name, lines: [talk.text], options: [...talk.options.map((o) => ({ ...o, detail: '', enabled: true })), { id: LEAVE, label: 'Leave', detail: '', enabled: true }] }
+    const notice = notices.current(drawClock)
+    if (notice !== null) return { title: 'Your creatures', lines: [notice], options: [{ id: GOOD, label: 'Good', detail: '', enabled: true }] }
     offered = services()
-    if (care) for (const o of careOffers(game)) offered.set(o.id, { label: o.label, detail: o.detail, enabled: o.enabled, run: () => ({ name: 'Your creatures', text: `Respect is ${game.apply(o.event)} now.` }) })
+    if (care) for (const o of careOffers(game)) offered.set(o.id, { label: o.label, detail: o.detail, enabled: o.enabled, run: () => ({ name: 'Your creatures', text: o.say(game.apply(o.event)) }) })
     const s = nearest()
-    const options = [...(s === null ? [] : [{ id: HAIL, label: 'Talk', detail: '', enabled: true }]), ...[...offered].map(([id, o]) => ({ id, label: o.label, detail: o.detail, enabled: o.enabled }))]
-    if (options.length === 0) return null
+    const invite = game.fight.share === null ? null : game.fight.share.invitation(game.player)
+    const options = [...(invite === null ? [] : [{ id: JOIN, label: 'Join the fight', detail: `${invite.present.length} in it`, enabled: true }]), ...(s === null ? [] : [{ id: HAIL, label: 'Talk', detail: '', enabled: true }]), ...[...offered].map(([id, o]) => ({ id, label: o.label, detail: o.detail, enabled: o.enabled }))]
+    if (options.length === 0 && !care) return null
+    options.push({ id: CARE, label: care ? 'Close creatures' : 'Your creatures', detail: '', enabled: true })
     return { title: s === null ? 'Here' : s.name, lines: [], options, who: s === null ? null : s.id }
   }
 
@@ -222,8 +234,12 @@ export async function mountPlay(ctx) {
     if (id === HAIL) {
       const s = nearest()
       if (s === null) throw new Error('mountPlay: nothing in earshot to talk to')
-      talk = s.elder ? { ...here, id: s.id, ...game.apply({ type: 'town-talk', id: s.id }), options: [] } : { ...here, id: s.id, ...game.speak(s.id) }
+      if (s.rite) talk = { ...here, id: s.id, ...game.apply({ type: 'rite' }), options: [] }
+      else talk = s.elder ? { ...here, id: s.id, ...game.apply({ type: 'town-talk', id: s.id }), options: [] } : { ...here, id: s.id, ...game.speak(s.id) }
     } else if (id === LEAVE) talk = null
+    else if (id === CARE) care = !care
+    else if (id === GOOD) notices.dismiss()
+    else if (id === JOIN) game.apply({ type: 'join-fight', id: game.fight.share.invitation(game.player).id })
     else if (game.fight.on) game.press(id)
     else if (offered.has(id)) talk = { ...here, id, ...offered.get(id).run(), options: [] }
     else talk = { ...talk, ...game.choose(talk.id, id) }
@@ -270,10 +286,10 @@ export async function mountPlay(ctx) {
   }
 
   // ---- the frame
-  let drawClock = 0 // seconds of frames drawn: animation phase only, never game state
   function update(dt, { select, aimNode }) {
     if (!Number.isFinite(dt) || dt < 0) throw new Error(`mountPlay: dt ${dt}`)
     drawClock += dt
+    for (const n of game.takeNotices()) notices.add(n)
     const p = pose()
     const at = game.player
     if (p.x !== at.x || p.y !== at.y || p.z !== at.z || p.yaw !== at.yaw) game.apply({ type: 'move', x: p.x, y: p.y, z: p.z, yaw: p.yaw })
@@ -295,7 +311,7 @@ export async function mountPlay(ctx) {
     settlements.update(at.x, at.z)
     people.update(at.x, at.z, drawClock, dt)
     saveIn -= dt
-    if (saveIn <= 0 && !game.fight.on && !game.surveying) { saveIn = SAVE_EVERY_S; game.save() }
+    if (saveIn <= 0 && !game.fight.busy && !game.surveying) { saveIn = SAVE_EVERY_S; game.save() }
 
     refreshPanel()
     if (select && !wasSelect && panel.visible && aimNode !== null) {

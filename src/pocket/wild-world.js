@@ -26,6 +26,7 @@ export const WILD = {
   displayS: 1.8,
   holdS: [1, 2],
   holdAt: { defend: 0.55, display: 0.6 }, // of its sense, how close you must come before a holder charges
+  shoreReach: 8, // metres a swimmer strikes past its attack range, so it can bring on a fight with you on the bank
   giveUp: 2, // a hunter quits past this many senses
   huntMaxS: 25,
   stalkV: 2, // stalk speed, of walkV
@@ -598,7 +599,7 @@ export class WildWorld {
     } else if (c.mode === 'hunt') {
       face(you.x, you.z)
       anim('run')
-      if (d <= c.attackM && c.dying === null) this.#strike(c, you)
+      if (d <= (c.swims ? c.attackM + WILD.shoreReach : c.attackM) && c.dying === null) this.#strike(c, you)
       else if (c.from === 'back' && d > c.threatM * 2) this.#to(c, 'back')
       else {
         move(you.x, you.z, c.runV)

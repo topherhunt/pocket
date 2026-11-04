@@ -14,7 +14,8 @@ export function newFights() {
 
 const FORM = /^[\w -]{1,40}$/
 const CREATURE = /^[\w-]{1,16}$/
-const WILD_ID = /^[0-9,-]{1,48}$/
+const WILD_ID = /^(?:[0-9,-]{1,48}|guardian:\d{1,4})$/
+const MOVE = /^[\w -]{1,40}$/
 const PICK_MAX = 1500
 
 const num = Number.isFinite
@@ -24,7 +25,7 @@ const validWilds = (list, min) => Array.isArray(list) && list.length >= min && l
 
 function validRoster(r) {
   return r && Array.isArray(r.six) && r.six.length >= 1 && r.six.length <= 6 &&
-    r.six.every((c) => c && CREATURE.test(c.id) && FORM.test(c.form) && int(c.level) && c.level >= 1 && c.level <= 100 && int(c.hp) && c.hp >= 0 && num(c.respect)) &&
+    r.six.every((c) => c && CREATURE.test(c.id) && FORM.test(c.form) && int(c.level) && c.level >= 1 && c.level <= 100 && int(c.hp) && c.hp >= 0 && num(c.respect) && Array.isArray(c.moves) && c.moves.length === 4 && c.moves.every((n) => MOVE.test(n))) &&
     new Set(r.six.map((c) => c.id)).size === r.six.length &&
     Array.isArray(r.out) && r.out.length <= 3 && r.out.every((id) => r.six.some((c) => c.id === id)) &&
     typeof r.freeSlot === 'boolean' && int(r.hp) && r.hp >= 0 && r.hp <= 1000

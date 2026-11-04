@@ -28,7 +28,7 @@ const at = (level) => ({ form, level })
   // Bug first: a flat per-foe XP let a level-30 creature keep levelling on level-5 foes.
   const foe = power(5)
   const per = winXp(at(30), foe)
-  check(per < XP.toNext(30) / 1000, 'a level-30 creature gains under 0.1% of a level from a level-5 foe', `${per.toFixed(2)} of ${XP.toNext(30)}`)
+  check(per < XP.toNext(30) / 500, 'a level-30 creature gains under 0.2% of a level from a level-5 foe', `${per.toFixed(2)} of ${XP.toNext(30)}`)
   const c = { ...at(5), xp: 0 }
   const p = new Party()
   let wins = 0

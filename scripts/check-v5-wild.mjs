@@ -112,7 +112,10 @@ const calm = (b) => wild.filter((r) => r.biome === b && !r.hard && !r.corrupt &&
 const compared = biomes.filter((b) => calm(b).length > 0) // a biome whose every wild room is hard or corrupt has nothing to compare against; it is named, not passed
 check(compared.every((b) => share(hardRooms.filter((r) => r.biome === b), ['F']) > share(calm(b), ['F'])), `hard rooms roll more formidable members than the rest of their biome: ${compared.map((b) => `${b} ${(share(hardRooms.filter((r) => r.biome === b), ['F']) * 100).toFixed(0)}% vs ${(share(calm(b), ['F']) * 100).toFixed(0)}%`).join(', ')}${compared.length < biomes.length ? `; no calm room to compare in ${biomes.filter((b) => !compared.includes(b)).join(', ')}` : ''}`)
 check(hardRooms.every((r) => sweep(r).some((g) => g.members.some((m) => m.tier === 'F'))), `each of ${hardRooms.length} hard rooms rolls a formidable member within eight days`)
-check(wild.every((r) => sweep(r).filter((g) => !g.lair).every((g) => g.members.every((m) => m.tier !== 'A'))), 'an apex form is only ever met in its lair')
+const apexGroups = (rs) => rs.flatMap((r) => sweep(r).filter((g) => !g.lair && g.members.some((m) => m.tier === 'A')))
+check(apexGroups(wild.filter((r) => !r.hard)).length === 0, 'outside a hard room an apex form is met in no wild group')
+const roamers = apexGroups(hardRooms), groupsSeen = hardRooms.flatMap((r) => sweep(r).filter((g) => !g.lair)).length
+check(roamers.length > 0 && roamers.length / groupsSeen < 0.1 && roamers.every((g) => g.members.length === 1), `an apex roams hard rooms rarely and alone: ${roamers.length} of ${groupsSeen} groups`)
 const lairs = content.rooms.flatMap((r) => r.apex.map((family) => ({ r, family })))
 check(lairs.length === 6 && new Set(lairs.map((l) => l.family)).size === 6, `six apex families each have a lair room: ${lairs.map((l) => `${l.family}@${l.r.id}`).join(' ')}`)
 const lairGroups = lairs.map(({ r, family }) => ({ r, family, gs: days.map((d) => run(r.id, { day: d, hour: 12 }).groups.filter((g) => g.lair && g.family === family)) }))

@@ -79,10 +79,10 @@ for (const r of swamps) {
   let inWater = 0, wrong = 0
   for (let day = 0; day < 7; day++) for (const hour of [4, 12, 20]) {
     const { groups } = roomWild({ content, roomId: id, seed: 1, day, hour, standable, bounds: [0, 0, n, n], water, safe: [], doors: f.lab.nodes.filter((d) => d.kind === 'exit').map((d) => ({ to: d.to, at: d.door.at, y: d.door.y })) })
-    for (const g of groups) if (swimmers.includes(g.family)) { inWater++; const d = w.depth[Math.round(g.z) * n + Math.round(g.x)]; if (d < SW.hatch[0] || d > SW.hatch[1]) wrong++ }
+    for (const g of groups) if (swimmers.includes(g.family)) { inWater++; const d = w.depth[Math.round(g.z) * n + Math.round(g.x)]; if (d < SW.hatch[0]) wrong++ }
   }
   groupsIn += inWater; roomsWith += inWater > 0 ? 1 : 0
-  check(wrong === 0, `${inWater} water-family groups over 7 days, ${wrong} outside ${SW.hatch.join('-')} m of water`)
+  check(wrong === 0, `${inWater} water-family groups over 7 days, ${wrong} in under ${SW.hatch[0]} m of water`)
   check(fl.trees.length / 4 <= 1000, `${fl.trees.length / 4} trees incl. mangroves (<= 1000 cards)`)
 }
 

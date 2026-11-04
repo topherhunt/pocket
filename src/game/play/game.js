@@ -1,6 +1,8 @@
 // PocketGame: all of the v5 game's state, constructible headless (design/pocket/systems/v5-client.md §C). Three-free; a renderer reads `player`, `wild`, `fight.session.view()` and the host's speakers, and calls `update(dt)`.
 //
-// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed}, hurt {n}, slots {n}, challenge {id} (guardians.js), town-talk {id}, buy-slot {}, tend {} (town.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
+// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt, now?}, room-clock {anchorMs, skipHours}, wake {}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed, room?}, hurt {n}, slots {n}, challenge {id} (guardians.js), join-fight {id} (a room's fight she is invited to, fight-share.js), town-talk {id}, buy-slot {}, tend {} (town.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
+//
+// In a room (`room` set by the net layer: { live() -> bool, now() -> ms on the relay's clock }) `tick` carries the room's `now` and the clock reads it instead of summing frames, so peers at any frame rate hold the same seconds; `sleep` carries `room` and leaves the clock to the relay (`sleeping` is set until `wake`).
 //
 // Injected: `world` world.json (src/world/format.js); `ground` { surface(x, z), roomAt(x, z) -> room id | null, bounds(room) -> [x0, z0, x1, z1], standable(room) -> (x, z) -> y | null, coastM(x, z), waterLevel(x, z) -> y | null };
 // `rule` src/v5/move.js; `clock` a WorldClock (advanced by `update`); `save` { read() -> string | null, write(string) }; `bodies` roster.json's `forms`; `cover` (x, z) -> tree cover 0..1 or null; `corrupt` the decoded corrupt.bin or null.
@@ -14,10 +16,12 @@ import { createPurse, give } from '../../v2/shops/economy.js'
 import { PocketHost } from '../../v2/talk/pocket-host.js'
 import { validateWorld } from '../../world/format.js'
 import { CARE_EVENTS } from './care.js'
-import { evolveWalkers } from './evolve.js'
+import { evolveWalkers, waitingKinds } from './evolve.js'
 import { FightHost } from './fight-host.js'
 import { installGuardians } from './guardians.js'
+import { Locks } from './locks.js'
 import { Progress } from './progress.js'
+import { questEncounter } from './quest-fight.js'
 import { questWorld } from './quest-world.js'
 import { bedAt, passNight, sleepAt } from './rest.js'
 import { KEEP_RESPECT } from '../../pocket/quests/main.js'
@@ -26,12 +30,12 @@ import { makeSwimEvents } from './swim.js'
 import { TOWN_EVENTS } from './town.js'
 import { VAULT_EVENTS } from './vault.js'
 import { wildSource } from './wild-source.js'
+import { learnRite } from './rite.js'
 
 /** How near a speaker she must stand to talk, metres. */
 export const TALK_M = 6
 const WALK_MPS = 1.4
 const STAND_EYE_M = 1.7
-const never = (what) => () => { throw new Error(`PocketGame: ${what} is not wired`) }
 
 export class PocketGame {
   constructor({ world, ground, rule, clock, save, bodies, cover = null, corrupt = null }) {
@@ -39,6 +43,9 @@ export class PocketGame {
     Object.assign(this, { world, ground, rule, clock, store: save })
     const doc = readSave(save)
     this.mail = []
+    this.room = null
+    this.sleeping = null
+    this.notices = []
     this.progress = new Progress()
     this.health = new Health()
     this.purse = createPurse()
@@ -56,11 +63,12 @@ export class PocketGame {
       ...quest.hostOpts,
       held: () => this.purse.items, slots: () => this.party.pocket.slots, slotsFree: () => this.party.free,
       take: (item) => { this.purse = give(this.purse, { [item]: -1 }) },
-      deliver: (letter) => this.mail.push(letter), night: () => { passNight(this); this.host.questEvent('creature-chose', { respect: this.party.resolveStarter(KEEP_RESPECT).respect }) }, fight: never('a quest fight'),
+      deliver: (letter) => this.mail.push(letter), night: () => { passNight(this); this.host.questEvent('creature-chose', { respect: this.party.resolveStarter(KEEP_RESPECT).respect }) }, fight: (spec) => this.#questFight(spec),
+      tipState: () => this.#tipState(),
       state: doc === null ? null : doc.pocket,
     })
 
-    const source = wildSource({ world, ground, cover })
+    const source = wildSource({ world, ground, cover, woken: () => this.progress.unlocks.rite })
     this.lairs = source.lairs
     this.wild = new WildWorld({
       seed: world.seed, groups: source.groups, cell: source.cell, bodies,
@@ -73,12 +81,27 @@ export class PocketGame {
       done: (result, enc) => this.#fightDone(result, enc),
     })
     // A second group striking mid-fight is calmed; it may strike again once the fight is over.
-    this.wild.onEncounter((enc) => (this.fight.on ? this.wild.release(enc.pack.map((p) => p.id)) : this.fight.begin(enc, this.player)))
+    this.wild.onEncounter((enc) => (this.fight.busy ? this.wild.release(enc.pack.map((p) => p.id)) : this.fight.begin(enc, this.player)))
     this.guardians = installGuardians(this, { corrupt })
+    this.locks = new Locks(this)
     this.surveying = false
     this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS }
 
     if (doc !== null) this.#load(doc)
+  }
+
+  // What tips.js fires on that the party decides (BASE_STATE names the rest, which the v5 game leaves quiet).
+  #tipState() {
+    const { party } = this, all = [...party.creatures.values()]
+    return {
+      held: all.length, slots: party.pocket.slots, free: party.free, walking: party.pocket.walking.size, topLevel: Math.max(0, ...all.map((c) => c.level)),
+      hurt: all.filter((c) => c.hp < c.maxHp).length, spent: all.filter((c) => c.hp === 0).length, minRespect: Math.min(100, ...all.map((c) => c.respect)), waiting: waitingKinds(this),
+    }
+  }
+
+  /** The notices since the last call, oldest first: lines for the HUD ("Greypup has become Duskmane!"). Local to this client, never saved. */
+  takeNotices() {
+    return this.notices.splice(0)
   }
 
   #load(doc) {
@@ -109,17 +132,21 @@ export class PocketGame {
 
   #run(ev) {
     switch (ev.type) {
-      case 'tick': return this.#tick(ev.dt)
+      case 'tick': return this.#tick(ev.dt, ev.now)
+      case 'room-clock': return this.clock.sync({ anchorMs: ev.anchorMs, skipHours: ev.skipHours })
+      case 'wake': return void (this.sleeping = null)
       case 'warm': return this.wild.warm({ x: this.player.x, z: this.player.z, yaw: this.player.yaw }, timeOf(this.clock))
       case 'move': return void Object.assign(this.player, { x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw })
       case 'pose': return void Object.assign(this.pose, { headY: ev.headY, standY: ev.standY })
+      case 'rite': return learnRite(this)
       case 'speak': this.#near(ev.id); return this.host.speak(ev.id, this.clock.seconds)
       case 'choose': this.#near(ev.id); return this.host.choose(ev.id, ev.option, this.clock.seconds)
       case 'press': return this.fight.press(ev.id)
-      case 'sleep': return this.#sleep(ev.bed)
+      case 'sleep': return this.#sleep(ev.bed, ev.room === true)
       case 'hurt': return void this.health.harm(ev.n)
       case 'slots': return this.party.syncSlots(ev.n)
       case 'challenge': return this.guardians.challenge(ev.id)
+      case 'join-fight': return this.fight.share.join(ev.id, this.player)
       case 'survey': return this.#survey(ev.on)
       default:
         if (Object.hasOwn(this.rules, ev.type)) return this.rules[ev.type](this, ev)
@@ -128,14 +155,22 @@ export class PocketGame {
   }
 
   // The clock, her walking creatures' hours, the quest layer (her arrivals), the wild round her and any fight's kneel and chase. A guardian's challenge is the frame loop's `challenge` event (guardians.due), not part of the tick.
-  #tick(dt) {
-    this.clock.advance(dt)
+  #tick(dt, now) {
+    if (now === undefined) this.clock.advance(dt)
+    else this.clock.tick(now)
     this.party.tick(this.clock.elapsed)
     const { x, z, yaw } = this.player
     this.host.update(this.clock.seconds, x, z)
     this.wild.update({ x, z, yaw, aloft: this.surveying }, timeOf(this.clock), dt)
     if (this.fight.on) this.fight.update(dt, { x, z, headY: this.pose.headY, standY: this.pose.standY })
     else evolveWalkers(this)
+    this.locks.update()
+  }
+
+  /** What seals the ground at (x, z): a guardian's id, a lock's seal id, or -1. */
+  sealedAt(x, z) {
+    const g = this.guardians.sealedAt(x, z)
+    return g >= 0 ? g : this.locks.sealedAt(x, z)
   }
 
   /** The biome of the room she stands in, null in open water. */
@@ -147,13 +182,13 @@ export class PocketGame {
   // Survey flight (the desktop fly mode): the wild round her streams but never engages, no guardian challenges, and `player.y` stays on the ground under her. Refused mid-fight.
   #survey(on) {
     if (typeof on !== 'boolean') throw new Error(`PocketGame: survey wants a boolean, got ${on}`)
-    if (on && this.fight.on) throw new Error('PocketGame: no survey flight mid-fight')
+    if (on && this.fight.busy) throw new Error('PocketGame: no survey flight mid-fight')
     this.surveying = on
   }
 
   /** One frame of `dt` seconds. */
   update(dt) {
-    this.apply({ type: 'tick', dt })
+    this.apply(this.room !== null && this.room.live() ? { type: 'tick', dt, now: this.room.now() } : { type: 'tick', dt })
   }
 
   /** Streams every wild cell round her at once. */
@@ -180,6 +215,11 @@ export class PocketGame {
 
   #speakerAt(id) {
     if (id === 'survivor') return this.host.survivorPlace()
+    if (id.startsWith('quest:')) {
+      const scene = this.host.scenes().find((q) => q.id === id)
+      if (scene === undefined) throw new Error(`PocketGame: ${id} is not a scene she can stand in`)
+      return scene
+    }
     const s = this.host.facts.settlements.find((q) => q.id === id)
     if (s === undefined) throw new Error(`PocketGame: no place known for speaker ${id}`)
     return s
@@ -208,7 +248,7 @@ export class PocketGame {
 
   /** She lies in `bed` ({place, bed}; hut bed `i` given a number): healed, the night passed to the morning, the game saved; returns the hours slept. */
   sleep(bed = 0) {
-    return this.apply({ type: 'sleep', bed: typeof bed === 'number' ? { place: 'hut', bed } : bed })
+    return this.apply({ type: 'sleep', bed: typeof bed === 'number' ? { place: 'hut', bed } : bed, room: this.room !== null && this.room.live() })
   }
 
   /** Guardian `id` (guardians.due) challenges her: its fight begins. */
@@ -216,8 +256,9 @@ export class PocketGame {
     return this.apply({ type: 'challenge', id })
   }
 
-  #sleep(bed) {
-    const hours = sleepAt({ world: this.world, bed, at: this.player, health: this.health, party: this.party, clock: this.clock })
+  #sleep(bed, room) {
+    const hours = sleepAt({ world: this.world, bed, at: this.player, health: this.health, party: this.party, clock: this.clock, skip: !room })
+    this.sleeping = room ? { hours } : null
     this.bed = bed
     this.#toBed()
     if (bed.place !== 'hut') evolveWalkers(this, true)
@@ -225,8 +266,17 @@ export class PocketGame {
     return hours
   }
 
+  // The host's `fight` hook: a quest resolution turns on her and the fight begins where she stands.
+  #questFight(spec) {
+    const level = Math.max(...[...this.party.creatures.values()].map((c) => c.level))
+    const { x, z } = this.#speakerAt(spec.id)
+    this.guardians.questAt = { x, z }
+    this.fight.begin(questEncounter(spec, { seed: this.world.seed, level, x, z }), this.player)
+  }
+
   #fightDone(result, enc) {
     this.guardians.fightDone(result, enc)
+    if (enc.quest !== undefined) this.host.questFight(result.winner === 'players' && !result.fled)
     if (result.tamed !== null) {
       const biome = apexBiome(FORMS[this.party.get(result.tamed).form])
       if (biome !== null) this.host.questEvent('apex-tamed', { biome })
@@ -257,7 +307,7 @@ export class PocketGame {
   }
 
   save() {
-    if (this.fight.on) throw new Error('PocketGame: no saving mid-fight')
+    if (this.fight.busy) throw new Error('PocketGame: no saving mid-fight')
     writeSave(this.store, this.snapshot())
   }
 }

@@ -19,10 +19,10 @@ const STATUS_NOTE = (k) => {
   return STATUSES[k]
 }
 
-/** Her six, as the roster a shared fight's start or join event carries: a creature is (id, form, level) with its HP and Respect. `cap` is how many to send out. */
+/** Her six, as the roster a shared fight's start or join event carries: a creature is (id, form, level) with its HP, Respect and its four moves' names. `cap` is how many to send out. */
 export function rosterOf(party, playerHp, cap = 3) {
   return {
-    six: party.six().map((c) => ({ id: c.id, form: c.form, level: c.level, hp: c.hp, respect: c.respect })),
+    six: party.six().map((c) => ({ id: c.id, form: c.form, level: c.level, hp: c.hp, respect: c.respect, moves: c.moves.map((m) => m.name) })),
     out: party.out(cap), freeSlot: party.free > 0, hp: playerHp,
   }
 }
