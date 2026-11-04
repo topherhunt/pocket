@@ -25,6 +25,8 @@ import { bedAt } from './rest.js'
 import { careOffers } from './care.js'
 import { Notices } from './notices.js'
 import { swimRefusal } from './swim.js'
+import { PICK_REACH_M } from './shop.js'
+import { openStall, stallPress, stallView } from './stall.js'
 import { elderOf, innBed, townOffers } from './town.js'
 import { APEXES, doorLit, doorTouchers, installVault } from './vault.js'
 import { hutLayout } from '../../v2/layers/hut.js'
@@ -34,6 +36,8 @@ import { tickCards } from '../world/card-pool.js'
 import { buildTownMesh } from '../world/buildings.js'
 import { layTownProps } from '../world/town-props.js'
 import { Wrecks } from '../world/wrecks.js'
+import { ForageMarks } from '../world/forage-marks.js'
+import { ITEMS } from '../../pocket/items/index.js'
 import { Settlements } from '../world/settlements.js'
 import { mountPeople } from '../world/people.js'
 import { mountLandmarks } from '../world/landmarks.js'
@@ -52,6 +56,8 @@ const LOAD_BATCH = 16
 const TOWN_DRAW_M = 450
 const PANEL = { w: 0.9, h: 0.72, px: 640, ahead: 1.1, rowPx: 44 }
 const LEAVE = '__leave'
+/** Seconds the line of what she gathered stays up. */
+const GATHERED_S = 2.5
 const HAIL = '__hail'
 const CARE = '__care'
 const GOOD = '__good'
@@ -116,6 +122,8 @@ export async function mountPlay(ctx) {
   panel.name = 'qa-play-panel'
   scene.add(panel)
   let rows = [] // [{ id, y0, y1, enabled }] in canvas pixels
+  const marks = new ForageMarks(scene, game)
+  let stall = null // stall.js's state, with the x, z she opened it at
   let shown = ''
 
   const elder = elderOf(game)
@@ -148,6 +156,9 @@ export async function mountPlay(ctx) {
     if (near(bedAt(game.world, inn), BED_REACH_M)) out.set('bed:inn', { label: 'Sleep at the inn', detail: '', enabled: true, run: () => slept(game.sleep(inn)) })
     const offers = townOffers(game)
     const afford = (fee) => game.purse.coins >= fee
+    if (offers.reach.potions) out.set('stall:alchemist', { label: 'The alchemist', detail: 'potions and the brewing stand', enabled: true, stall: 'alchemist' })
+    if (offers.reach.trader) out.set('stall:trader', { label: 'The trading post', detail: '', enabled: true, stall: 'trader' })
+    if (offers.reach.handler) out.set('stall:handler', { label: 'The handler\'s shelves', detail: '', enabled: true, stall: 'handler' })
     if (offers.reach.enchanter) out.set('buy-slot', { label: 'Buy a Pocket slot', detail: `${offers.slot.fee} coins`, enabled: offers.slot.left && afford(offers.slot.fee), run: () => ({ name: 'The enchanter', text: `Your Pocket holds ${game.apply({ type: 'buy-slot' })} now.` }) })
     if (offers.reach.handler) out.set('tend', { label: 'Tend my creatures', detail: `${offers.tend.fee} coins`, enabled: afford(offers.tend.fee), run: () => (game.apply({ type: 'tend' }), { name: 'The handler', text: 'Your creatures are tended and well.' }) })
     const swim = swimRefusal(game)
@@ -168,7 +179,9 @@ export async function mountPlay(ctx) {
       const v = game.fight.session.view()
       return { title: v.title, lines: [...v.lines.map((l) => l.text), ...v.notes], options: v.buttons, fight: true }
     }
-    if (talk !== null && Math.hypot(talk.x - game.player.x, talk.z - game.player.z) > TALK_M) talk = null
+    if (talk !== null && (Math.hypot(talk.x - game.player.x, talk.z - game.player.z) > TALK_M || (talk.until !== undefined && drawClock > talk.until))) talk = null
+    if (stall !== null && Math.hypot(stall.x - game.player.x, stall.z - game.player.z) > TALK_M) stall = null
+    if (stall !== null) return stallView(game, stall)
     if (talk !== null) return { title: talk.name, lines: [talk.text], options: [...talk.options.map((o) => ({ ...o, detail: '', enabled: true })), { id: LEAVE, label: 'Leave', detail: '', enabled: true }] }
     const notice = notices.current(drawClock)
     if (notice !== null) return { title: 'Your creatures', lines: [notice], options: [{ id: GOOD, label: 'Good', detail: '', enabled: true }] }
@@ -241,8 +254,20 @@ export async function mountPlay(ctx) {
     else if (id === GOOD) notices.dismiss()
     else if (id === JOIN) game.apply({ type: 'join-fight', id: game.fight.share.invitation(game.player).id })
     else if (game.fight.on) game.press(id)
+    else if (stall !== null) { if (!stallPress(game, stall, id)) stall = null }
+    else if (offered.get(id)?.stall !== undefined) stall = { ...openStall(offered.get(id).stall), ...here }
     else if (offered.has(id)) talk = { ...here, id, ...offered.get(id).run(), options: [] }
     else talk = { ...talk, ...game.choose(talk.id, id) }
+    shown = ''
+  }
+
+  // She picks the nearest spot in reach; the panel says what she got and goes by itself.
+  const gather = () => {
+    const { x, z } = game.player
+    const spot = game.trade.spots(x, z, PICK_REACH_M)[0]
+    if (spot === undefined) return
+    const found = game.apply({ type: 'forage', key: spot.key })
+    talk = { x, z, id: 'forage', name: 'Gathered', text: found.map((f) => `${f.n} ${f.item === 'coin' ? 'coin' : ITEMS[f.item].name}`).join(', '), options: [], until: drawClock + GATHERED_S }
     shown = ''
   }
 
@@ -253,7 +278,7 @@ export async function mountPlay(ctx) {
   const onKey = (e) => {
     if (e.repeat) return
     if (e.key === 'c' || e.key === 'C') { if (!game.fight.on) care = !care; return }
-    if (!panel.visible) return
+    if (!panel.visible) { if ((e.key === 'e' || e.key === 'E') && !game.fight.on) gather(); return }
     if (e.key === 'e' || e.key === 'E') pick(0)
     else if (e.key >= '1' && e.key <= '9') pick(Number(e.key) - 1)
   }
@@ -307,6 +332,7 @@ export async function mountPlay(ctx) {
     landmarks.update(dt, at.x, at.z)
     for (const { t, mesh } of towns) mesh.visible = Math.hypot(t.x - at.x, t.z - at.z) < t.disc.r + TOWN_DRAW_M
     wrecks.update(at.x, at.z)
+    marks.update()
     townProps.update(at.x, at.z)
     settlements.update(at.x, at.z)
     people.update(at.x, at.z, drawClock, dt)
@@ -317,7 +343,7 @@ export async function mountPlay(ctx) {
     if (select && !wasSelect && panel.visible && aimNode !== null) {
       const r = rowHit(aimNode)
       if (r !== null) { choose(r.id); refreshPanel() }
-    }
+    } else if (select && !wasSelect && !panel.visible && !game.fight.on) gather()
     wasSelect = select
     tickCards(drawClock)
     creatures.update(dt, { x: at.x, z: at.z, yaw: at.yaw }, camera)
@@ -331,6 +357,7 @@ export async function mountPlay(ctx) {
     landmarks.dispose()
     for (const { mesh } of towns) scene.remove(mesh)
     wrecks.dispose()
+    marks.dispose()
     townProps.dispose()
     settlements.dispose()
     people.dispose()

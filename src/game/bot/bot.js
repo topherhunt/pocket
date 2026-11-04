@@ -17,6 +17,11 @@ import { REARM_S } from '../play/guardians.js'
 import { doorTouchers } from '../play/vault.js'
 import { townBedAt, firstTownOf } from '../world/buildings.js'
 import { careOffers } from '../play/care.js'
+import { PICK_REACH_M, remedyFor } from '../play/shop.js'
+import { ITEMS } from '../../pocket/items/index.js'
+import { RECIPES, TRAIT_OF, brew } from '../../pocket/items/recipes.js'
+import { mixes } from '../../pocket/sim/kit.js'
+import { brewables, flaskShort, sellOffers } from '../../v2/shops/economy.js'
 import { Memory } from './memory.js'
 import { beeline, Gates, nearestNode, pathCost, route, walkGraph } from './route.js'
 
@@ -48,7 +53,7 @@ const PREY_LEAST = 0.4
 const REST_HP = 40
 /** A guardian off the way back to an open swim quest, or one only a walk through a hard room reaches, counts as this much further: one-way drops can cut her off from the swamp until doors reopen it, sometimes two in a row. */
 const OFF_THE_QUEST = 256
-/** She grinds where the room's typical creature is at least this many levels under her best creature. */
+/** She grinds where the room's typical creature is at least this many levels under what her carries hold (#hold). */
 const GRIND_UNDER = 1
 /** Levels a room's typical foe counts for per creature in a pack beyond the walkers she fields. */
 const PACK_LEVELS = 2
@@ -83,13 +88,29 @@ const STAGE_CUT = 0.4
 const STAGE_RETRY = 2
 /** Her best level before she walks through a hard room to reach a door: what roams them runs far past their band. */
 const BOLD_AT = 45
-/** She steers clear of a creature she can see within SIGHT_M that stands FEAR_LEVELS or more over her best, and remembers the place until she has outgrown it. */
+/** She steers clear of a creature she can see within SIGHT_M that stands FEAR_LEVELS over her best, an apex reading APEX_LEVELS over its own level: tier beats level. She remembers the place until she has outgrown it. */
 const SIGHT_M = 40
 const FEAR_LEVELS = 10
+const APEX_LEVELS = 30
+const threatOf = (c) => c.level + (FORMS[c.form].tier === 'A' ? APEX_LEVELS : 0)
 /** Ticks between her looks round. */
 const LOOK_EVERY = 10
 /** Walks to a lair before she calls it stuck. */
 const APEX_TRIES = 200
+/** What she keeps in the purse, strongest bought first; what her coin leaves short she brews. */
+const POTIONS = { 'potion-greater': 3, 'rouse-tonic': 3, potion: 5, 'potion-lesser': 8, sapsolve: 2 }
+/** Ingredients a known healing recipe can use (the start recipes): what she stops to pick and keeps from the keeper. */
+const HEALERS = (() => {
+  const known = new Set(RECIPES.filter((r) => r.learn === 'start').map((r) => r.id)), ids = Object.keys(TRAIT_OF), out = new Set()
+  for (const a of ids) for (const b of ids) if (a <= b) { const r = brew([a, b], known); if (r.ok && r.product in POTIONS) out.add(a).add(b) }
+  return out
+})()
+/** How many of each healer she carries before she stops picking it. */
+const HEALER_HELD = 12
+/** Ticks a pick takes her. */
+const PICK_TICKS = 20
+/** Mixes tried per brew. */
+const MIX_CAP = 200
 
 const isWater = (form) => FORMS[form].elements.includes('Water')
 /** Whether `c` has the levels for its next form short of an apex, which comes only by quest. Only a walker evolves, so this one must walk. */
@@ -110,6 +131,7 @@ export class Bot {
     this.gates = new Gates(this.world, (id) => game.guardians.beaten(id), (l) => game.locks.open(l))
     this.ticks = 0
     this.fights = { all: 0, won: 0, lost: 0, fled: 0, spent: 0, tamed: 0, guardian: 0 }
+    this.brewed = 0
     this.beats = []
     this.fails = new Map()
     this.turned = new Map() // guardian -> walks the wild turned back since her best level last rose
@@ -118,6 +140,7 @@ export class Bot {
     this.patrolK = 0
     this.swum = false
     this.bed = 'hut'
+    this.swimTried = -Infinity
     this.stageTried = new Map()
     this.foe = null // the guardian she is walking up to: her lead is picked against it
     this.quarry = null // the lair she is walking to
@@ -157,12 +180,14 @@ export class Bot {
     while (this.fights.won === 0) this.#grind()
     yield this.#beat('first-win', `${this.fights.all} fights`)
 
-    const town = firstTownOf(world), stations = new Map(townStations(game).map((s) => [s.id, s]))
+    const town = firstTownOf(world), stations = new Map(townStations(game, town).map((s) => [s.id, s]))
     this.#goToStation(stations.get('elder'))
     const talk = game.apply({ type: 'town-talk', id: elderOf(game).id })
     yield this.#beat('town', `${town.id}: ${talk.name}`)
     this.#goTo(townBedAt(world, { place: town.id, bed: 0 }))
     game.sleep(innBed(game))
+    this.bed = town.id
+    this.#supply(town)
     yield this.#beat('inn')
     while (!this.#buySlots()) this.#grind()
     yield this.#beat('enchanter', `${game.party.pocket.slots} slots`)
@@ -173,7 +198,10 @@ export class Bot {
     while (!this.required.every((g) => game.guardians.beaten(g.id)) || !this.swum) {
       if (this.#restDue() && this.#rest()) continue
       if (this.#wantsSlot()) { this.#buySlots(); continue }
-      if (!this.swum && this.#swimOpen()) { yield this.#swim(); continue }
+      if (this.#swimDue()) {
+        if (this.#swim()) yield this.#beat('swim', `room ${swimQuestOf(world).room}, ${game.progress.guardians.size} guardians beaten`)
+        continue
+      }
       this.gates.refresh()
       const key = this.#nextKey()
       if (key !== null) {
@@ -236,11 +264,17 @@ export class Bot {
   #status() {
     const { game } = this
     const top = this.#top()
-    return `room ${this.ground.roomAt(game.player.x, game.player.z)}, top L${top}, party ${[...game.party.creatures.values()].map((c) => `${c.form} L${c.level}`).join(', ')}, beaten ${[...game.progress.guardians].join(',') || 'none'}, known rooms ${[...this.gates.known].sort((a, b) => a - b).join(',')}, swum ${this.swum}, coins ${game.purse.coins}, fights ${JSON.stringify(this.fights)}`
+    return `room ${this.ground.roomAt(game.player.x, game.player.z)}, top L${top}, party ${[...game.party.creatures.values()].map((c) => `${c.form} L${c.level}`).join(', ')}, beaten ${[...game.progress.guardians].join(',') || 'none'}, known rooms ${[...this.gates.known].sort((a, b) => a - b).join(',')}, swum ${this.swum}, coins ${game.purse.coins}, brewed ${this.brewed}, items ${Object.entries(game.purse.items).map(([k, n]) => `${k} ${n}`).join(' ')}, fights ${JSON.stringify(this.fights)}`
   }
 
   #top() {
     return Math.max(...[...this.game.party.creatures.values()].map((c) => c.level))
+  }
+
+  // The level her team holds a room at: the mean of her CARRIES best. One strong creature over a weak team does not hold it, and a bed in a room that overmatches the team costs more than the room pays.
+  #hold() {
+    const levels = [...this.game.party.creatures.values()].map((c) => c.level).sort((a, b) => b - a).slice(0, CARRIES)
+    return levels.reduce((a, b) => a + b, 0) / levels.length
   }
 
   // ---- Places
@@ -301,10 +335,11 @@ export class Bot {
         if (d < 0.01) break
         const k = Math.min(1, STEP_M / d), x = game.player.x + dx * k, z = game.player.z + dz * k
         this.#step(x, z, Math.atan2(dx, dz))
-        if (!game.fight.on) {
-          if (this.ticks % LOOK_EVERY === 0 && this.#spotsDanger()) return 'ran'
-          continue
+        if (!game.fight.on && this.ticks % LOOK_EVERY === 0) {
+          if (this.#spotsDanger()) return 'ran'
+          this.#pick()
         }
+        if (!game.fight.on) continue
         const r = this.#fight()
         if (r === 'blackout') return 'blackout'
         if (stop !== null && stop()) return 'rest'
@@ -314,12 +349,22 @@ export class Bot {
     return 'ok'
   }
 
+  // She stops for a spot in reach that holds a healer she is short of, or a cache.
+  #pick() {
+    const { game } = this, { x, z } = game.player, { items } = game.purse
+    const wanted = (f) => f.item === 'coin' || (HEALERS.has(f.item) && (items[f.item] ?? 0) < HEALER_HELD)
+    const spot = game.trade.spots(x, z, PICK_REACH_M).find((s) => s.items.some(wanted))
+    if (spot === undefined) return
+    game.apply({ type: 'forage', key: spot.key })
+    for (let t = 0; t < PICK_TICKS && !game.fight.on; t++) this.#tick()
+  }
+
   // Whether a look round shows her dangerous ground she had not marked (memory for the routes in `gates`).
   #spotsDanger() {
     const { game, gates } = this, floor = this.#top() + FEAR_LEVELS
     gates.outgrow(floor)
     let fresh = 0
-    for (const c of game.wild.byId.values()) if (c.level >= floor && Math.hypot(c.x - game.player.x, c.z - game.player.z) <= SIGHT_M) fresh += gates.shun(c.x, c.z, c.level)
+    for (const c of game.wild.byId.values()) if (threatOf(c) >= floor && Math.hypot(c.x - game.player.x, c.z - game.player.z) <= SIGHT_M) fresh += gates.shun(c.x, c.z, threatOf(c))
     return fresh > 0
   }
 
@@ -428,7 +473,7 @@ export class Bot {
 
   // ---- Growing
 
-  /** One patrol leg in the room she should grind in: the clean room she can walk to (and back to a bed from) whose typical creature (by what she has seen there, else the plan) stands highest while still GRIND_UNDER levels under her best creature, with the better element edge breaking ties; none that low, the weakest room. A room holding a kind she fled from, until she has outgrown it, or a `hard` room (every tier rolls there, v5/wild.js WILD.hardDanger) is passed over. While she lacks a Water creature and has a slot for one, a known swamp is preferred (the swim needs one). */
+  /** One patrol leg in the room she should grind in: the clean room she can walk to (and back to a bed from) whose typical creature (by what she has seen there, else the plan) stands highest while still GRIND_UNDER levels under #hold, with the better element edge breaking ties; none that low, the weakest room. A room holding a kind she fled from, until she has outgrown it, or a `hard` room (every tier rolls there, v5/wild.js WILD.hardDanger) is passed over. While she lacks a Water creature and has a slot for one, a known swamp is preferred (the swim needs one). */
   #grind() {
     if (this.#restDue() && this.#rest()) return
     const top = this.#top()
@@ -437,7 +482,7 @@ export class Bot {
     const calm = pool.filter((id) => !this.memory.frightening(id, top))
     const open = calm.length > 0 ? calm : pool
     const typical = (id) => this.#typical(id)
-    const fit = open.filter((id) => typical(id) <= top - GRIND_UNDER)
+    const fit = open.filter((id) => typical(id) <= this.#hold() - GRIND_UNDER)
     const walkers = this.#walkers()
     const edge = (id) => this.memory.roomEdge(id, walkers)
     const better = fit.length > 0 ? (a, b) => typical(a) > typical(b) || (typical(a) === typical(b) && edge(a) > edge(b)) : (a, b) => typical(a) < typical(b)
@@ -505,9 +550,28 @@ export class Bot {
     return game.health.hp < REST_HP || able < REST_FIT
   }
 
-  /** Sleeps in the bed she can walk to soonest: the hut's, or an inn's in a town she knows. False, without a step, when none is within reach (a one-way drop left her where only a guardian's door leads on). */
+  // She gives her strongest worn creatures what she carries, so a bed may wait.
+  #sip() {
+    const { game } = this, { party } = game
+    const worn = [...party.pocket.six].map((id) => party.get(id)).sort((x, y) => y.level - x.level).slice(0, WALKING)
+    for (const c of worn) {
+      while (c.hp / c.maxHp < REST_WALKER) {
+        const item = remedyFor(game, c)
+        if (item === null) break
+        game.apply({ type: 'use-item', item, id: c.id })
+      }
+    }
+  }
+
+  /** Back in form on what she carries, or else #toBed. */
   #rest() {
-    const { game, world } = this
+    this.#sip()
+    return this.#restDue() ? this.#toBed() : true
+  }
+
+  /** Sleeps in the bed she can walk to soonest: the hut's, or an inn's in a town she knows, and stocks up there. False, without a step, when none is within reach (a one-way drop left her where only a guardian's door leads on). */
+  #toBed() {
+    const { world } = this
     const towns = world.places.towns.filter((t) => this.gates.known.has(t.room) && !this.gates.wholly.has(t.room))
     const beds = [{ bed: { place: 'hut', bed: 0 }, at: bedAt(world, { place: 'hut', bed: 0 }) }, ...towns.map((t) => ({ bed: { place: t.id, bed: 0 }, at: townBedAt(world, { place: t.id, bed: 0 }) }))]
     const byNode = new Map(beds.map((q) => [nearestNode(world, q.at.x, q.at.z, this.ground.roomAt(q.at.x, q.at.z)), q]))
@@ -515,15 +579,82 @@ export class Bot {
     if (ids === null) return false
     const b = byNode.get(ids.at(-1))
     // A blackout on the way wakes her healed in her last bed, which is rest enough: retrying the far bed can loop on one hunter (a hard room's leak) forever.
-    if (this.#leg(b.at) === 'ok') { game.sleep(b.bed); this.bed = b.bed.place }
+    if (this.#leg(b.at) === 'ok') this.#sleepAt(b.bed.place)
     return true
+  }
+
+  #sleepAt(place) {
+    this.game.sleep({ place, bed: 0 })
+    this.bed = place
+    const town = this.world.places.towns.find((t) => t.id === place)
+    if (town !== undefined) this.#supply(town)
+  }
+
+  // A morning in town: the enchanter while the Pocket is short, then the alchemist. Slots come first, and until the Pocket is full their next fee stays in the purse.
+  #supply(town) {
+    const { game } = this
+    this.#buySlots(town)
+    const reserve = game.party.pocket.slots < PARTY ? townOffers(game, town).slot.fee : 0
+    const shop = () => game.trade.stall('alchemist', town)
+    const short = (id) => POTIONS[id] - (game.purse.items[id] ?? 0)
+    const held = () => brewables(game.purse).filter((id) => HEALERS.has(id))
+    if (!Object.keys(POTIONS).some((id) => short(id) > 0)) return
+    if (!shop().stock.some((e) => short(e.id) > 0 && game.purse.coins - e.price >= reserve) && held().length === 0) return
+    if (this.#goToStationOf(town, 'potions') === null) return
+    for (const id of Object.keys(POTIONS)) {
+      for (;;) {
+        const e = shop().stock.find((x) => x.id === id)
+        if (short(id) <= 0 || e === undefined || e.n < 1 || game.purse.coins - e.price < reserve) break
+        game.apply({ type: 'shop-buy', role: 'alchemist', item: id })
+      }
+    }
+    this.#brew(short, shop, reserve)
+    this.#sellSpare()
+  }
+
+  // The stand: every known mix of what she holds that makes a potion she is short of, the strongest first, a flask bought when one is needed.
+  #brew(short, shop, reserve) {
+    const { game } = this
+    for (;;) {
+      const ids = brewables(game.purse), mix = this.#bestMix(ids, short)
+      if (mix === null) return
+      if (flaskShort(game.purse, mix, game.trade.known)) {
+        const e = shop().stock.find((x) => x.id === 'flask')
+        if (e === undefined || e.n < 1 || game.purse.coins - e.price < reserve) return
+        game.apply({ type: 'shop-buy', role: 'alchemist', item: 'flask' })
+      }
+      const r = game.apply({ type: 'brew', mix })
+      if (!r.ok) throw new Error(`Bot: mix ${mix} failed at the stand: ${r.reason}`)
+      this.brewed++
+    }
+  }
+
+  #bestMix(ids, short) {
+    const { purse, trade } = this.game, order = Object.keys(POTIONS)
+    let best = null, rank = Infinity
+    for (const mix of mixes(ids.filter((id) => HEALERS.has(id)), purse.items, MIX_CAP)) {
+      const r = brew(mix, trade.known)
+      if (r.ok && r.product in POTIONS && short(r.product) > 0 && order.indexOf(r.product) < rank) { best = mix; rank = order.indexOf(r.product) }
+    }
+    return best
+  }
+
+  // At the alchemist's door: ingredients no healing mix wants go for coin.
+  #sellSpare() {
+    const { game } = this
+    for (const o of sellOffers(game.purse, game.trade.stall('alchemist'))) if (ITEMS[o.id].kind === 'ingredient' && !HEALERS.has(o.id)) game.apply({ type: 'shop-sell', role: 'alchemist', item: o.id, n: o.n })
+  }
+
+  #goToStationOf(town, id) {
+    const s = townStations(this.game, town).find((q) => q.id === id)
+    return this.#leg(s) === 'ok' ? s : null
   }
 
   /**
    * Moves her base toward a far target: a blackout wakes her in her last bed, so a party that wears out on the way only gets further by sleeping further on. Walks to the known town that cuts most off the walk, if that is over STAGE_CUT of it and she did not last sleep there, and sleeps; a town she failed to reach waits until the team has grown. True when she walked.
    */
   #stage(target, through = null) {
-    const { game, world, walk, gates } = this
+    const { world, walk, gates } = this
     const goal = nearestNode(world, target.x, target.z, target.room)
     const ids = this.#routeFrom(goal, through)
     if (ids === null) return false
@@ -538,23 +669,30 @@ export class Bot {
       if (left < least) { least = left; best = { place: t.id, at } }
     }
     if (best === null) return false
-    if (this.#leg(best.at) === 'ok') { game.sleep({ place: best.place, bed: 0 }); this.bed = best.place } else this.stageTried.set(best.place, this.#might())
+    if (this.#leg(best.at) === 'ok') this.#sleepAt(best.place)
+    else this.stageTried.set(best.place, this.#might())
     return true
   }
 
-  // She wants another slot when none is free, the Pocket is not full and a slot is in her means.
-  #wantsSlot() {
-    const { game } = this
-    const offer = townOffers(game).slot
-    return game.party.free === 0 && game.party.pocket.slots < PARTY && offer.left && game.purse.coins >= offer.fee
+  // Her base: the town she last slept in, else the first.
+  #homeTown() {
+    const { world } = this
+    return world.places.towns.find((t) => t.id === this.bed) ?? firstTownOf(world)
   }
 
-  /** Buys slots at the first town's enchanter up to PARTY while coins allow; true when the Pocket has a free slot. */
-  #buySlots() {
+  // She wants another slot when none is free, the Pocket is not full, a slot is in her means and her base's enchanter is within a walk.
+  #wantsSlot() {
+    const { game } = this, town = this.#homeTown()
+    const offer = townOffers(game, town).slot
+    return game.party.free === 0 && game.party.pocket.slots < PARTY && offer.left && game.purse.coins >= offer.fee && this.#routeFrom(nearestNode(this.world, town.x, town.z, town.room)) !== null
+  }
+
+  /** Buys slots at `town`'s enchanter up to PARTY while coins allow; true when the Pocket has a free slot. */
+  #buySlots(town = this.#homeTown()) {
     const { game } = this
-    const offer = () => townOffers(game).slot
+    const offer = () => townOffers(game, town).slot
     if (game.party.free === 0 && game.party.pocket.slots < PARTY && game.purse.coins >= offer().fee && offer().left) {
-      this.#goToStation(townStations(game).find((s) => s.id === 'enchanter'))
+      this.#goToStation(townStations(game, town).find((s) => s.id === 'enchanter'))
       while (game.party.pocket.slots < PARTY && game.purse.coins >= offer().fee && offer().left) game.apply({ type: 'buy-slot' })
     }
     return game.party.free > 0
@@ -570,20 +708,26 @@ export class Bot {
     return game.progress.guardians.size >= after && hasWater && this.gates.reach(here).has(room)
   }
 
-  // Her Water creature must be fit beside her in the room (swim.js waterCreatureOut), so a fight on the way that hurts it sends her back to bed first.
+  // A walk the wild turned back waits until the team has grown.
+  #swimDue() {
+    return !this.swum && this.#swimOpen() && this.#might() >= this.swimTried + STAGE_RETRY
+  }
+
+  // She moves her bed forward first, so one crossing of a hard room is paid once. Her Water creature must be fit beside her in the room (swim.js waterCreatureOut), so a fight on the way that hurts it sends her back to bed first. True once she has learned; false when the walk failed.
   #swim() {
     const { game, world } = this
     const { room } = swimQuestOf(world)
     const at = world.walk.nodes.find((n) => n.room === room && n.kind === 'feature')
     for (let tries = 0; tries < 20; tries++) {
-      this.#rest()
-      this.#goTo(at)
+      if (this.#stage(at)) continue
+      this.#toBed()
+      if (this.#leg(at) !== 'ok') { this.swimTried = this.#might(); return false }
       const why = swimRefusal(game)
       if (why === 'creature') continue
       if (why !== null) throw new Error(`Bot: in room ${room} the swim quest refuses (${why}): ${this.#status()}`)
       game.apply({ type: 'swimquest' })
       this.swum = true
-      return this.#beat('swim', `room ${room}, ${game.progress.guardians.size} guardians beaten`)
+      return true
     }
     throw new Error(`Bot: twenty walks to room ${room} without a fit Water creature beside her: ${this.#status()}`)
   }
@@ -657,10 +801,25 @@ export class Bot {
     while (!this.#holds(lair.form)) {
       if (this.#restDue() && this.#rest()) continue
       if (this.#top() < lair.level + APEX_OVER) { this.#grind(); continue }
+      this.#clearWay(lair.room)
       if (++tries > APEX_TRIES) throw new Error(`Bot: ${APEX_TRIES} walks to the ${lair.form} without taming it: ${this.#status()}`)
       if (this.#walkToLair(lair) === 0) this.#rest() // it is gone until the next roll day
     }
     return tries
+  }
+
+  // Meets the doors off the beeline that stand between her and `room`, nearest first: one-way drops can leave a lair behind doors the main line never asked for.
+  #clearWay(room) {
+    const { game, gates, world } = this, doors = world.places.guardians, all = new Set(doors.map((g) => g.id))
+    for (;;) {
+      gates.refresh()
+      const here = this.ground.roomAt(game.player.x, game.player.z)
+      if (gates.reach(here).has(room)) return
+      const way = gates.doors(here, room, all)
+      if (way === null) throw new Error(`Bot: no doors lead to room ${room}: ${this.#status()}`)
+      const id = [...way].at(-1)
+      if (this.#meet(doors.find((g) => g.id === id)) === 'lost') this.#rest()
+    }
   }
 
   // One walk to the lair, a place freed in her six; the rite first for a pool lair. Returns the fights it took.
@@ -670,7 +829,7 @@ export class Bot {
       this.#goTo(riteHermit(this.world))
       game.apply({ type: 'rite' })
     }
-    this.#makeRoom()
+    this.#makeRoom(lair.form)
     this.quarry = lair
     this.#team()
     const before = this.fights.all
@@ -679,14 +838,15 @@ export class Bot {
     return this.fights.all - before
   }
 
-  // Six places for the six: the slots first, then the weakest creature that is no apex goes home.
-  #makeRoom() {
+  // Six places for the six: the slots first, then the weakest creature that is no apex goes home, keeping one of each element an ability lock asks, counting the apex she is walking to.
+  #makeRoom(form) {
     const { party } = this.game
     if (party.free > 0) return
     if (party.pocket.slots < PARTY && this.#buySlots()) return
     const needed = this.game.locks.list.filter((l) => l.kind === 'ability').map((l) => l.element)
     const all = [...party.creatures.values()]
-    const sole = (c) => FORMS[c.form].elements.some((e) => needed.includes(e) && all.filter((o) => FORMS[o.form].elements.includes(e)).length === 1)
+    const forms = [...all.map((c) => c.form), form]
+    const sole = (c) => FORMS[c.form].elements.some((e) => needed.includes(e) && forms.filter((f) => FORMS[f].elements.includes(e)).length === 1)
     const spare = all.filter((c) => FORMS[c.form].tier !== 'A' && !sole(c)).sort((a, b) => worth(formStats(a.form, a.level)) - worth(formStats(b.form, b.level)) || (a.id < b.id ? -1 : 1))
     if (spare.length === 0) throw new Error(`Bot: no creature to release for an apex: ${this.#status()}`)
     this.game.apply({ type: 'creature-release', id: spare[0].id })
@@ -721,7 +881,8 @@ export class Bot {
         if (r.tamed !== null) this.fights.tamed++
         const outcome = r.blackout ? 'lost' : r.fled ? 'fled' : r.winner === 'players' ? 'won' : 'lost'
         if (sent) for (const form of new Set(enc.pack.map((p) => p.form))) memory.learn(form, moves.get(form) ?? [], outcome, this.#top())
-        if (r.blackout && !guardian && Math.max(...enc.pack.map((p) => p.level)) >= this.#top() + MERCY_LEVELS) this.gates.shun(x, z, Math.max(...enc.pack.map((p) => p.level)))
+        const felled = Math.max(...enc.pack.map(threatOf))
+        if (r.blackout && !guardian && felled >= this.#top() + MERCY_LEVELS) this.gates.shun(x, z, felled)
         if (r.blackout) { this.fights.lost++; return 'blackout' }
         if (r.fled) { this.fights[sent ? 'fled' : 'spent']++; return 'fled' }
         if (r.winner === 'players') { this.fights.won++; return 'won' }
@@ -732,14 +893,20 @@ export class Bot {
       if (s.mode === 'chase') { this.#run(s); continue }
       if (s.mode === 'wait') { this.#tick(); continue }
       if (planned !== s.fight.round) {
-        // picks draws on the fight's seeded counter: plan on a copy so nothing changes outside an event.
-        plan = picks(structuredClone(s.fight), s.pid, intent, null)
+        // picks draws on the fight's seeded counter, and takes from the kit: plan on copies so nothing changes outside an event.
+        plan = picks(structuredClone(s.fight), s.pid, intent, this.#kit())
         if (plan.flee && !this.#mustRun(s)) plan = picks(structuredClone(s.fight), s.pid, 'reckless', null)
         planned = s.fight.round
       }
       game.press(nextPress(s, plan))
     }
     throw new Error(`Bot: a fight ran ${FIGHT_PRESSES} presses without ending`)
+  }
+
+  // policy.js's kit over a copy of her purse: the Item press spends the real one.
+  #kit() {
+    const held = { ...this.game.purse.items }
+    return { count: (id) => held[id] ?? 0, take: (id) => { held[id]-- } }
   }
 
   // The moves the wild creatures have used so far, by form: what she sees them do.
@@ -832,6 +999,8 @@ export function nextPress(s, plan) {
     const a = plan.actions[cur.id]
     return a !== undefined && offered.has(`tgt:${a.target}`) ? `tgt:${a.target}` : [...offered].find((id) => id.startsWith('tgt:'))
   }
+  if (s.mode === 'item') return pick(`item:${plan.actions[cur.id].item}`, 'back')
+  if (s.mode === 'itemTarget') return pick(`tgt:${plan.actions[cur.id].target}`, 'back')
   if (s.mode !== 'root') return 'back'
   const gap = m.refill[0]
   if (gap !== undefined && offered.has('fill') && plan.actions[gap] !== undefined && plan.actions[gap].kind === 'swap') return 'fill'
@@ -839,6 +1008,7 @@ export function nextPress(s, plan) {
   const a = plan.actions[cur.id]
   if (a !== undefined && a.kind === 'move') return pick(`move:${a.move}`, 'hold')
   if (a !== undefined && a.kind === 'swap') return pick('swap', 'hold')
+  if (a !== undefined && a.kind === 'item') return pick('item', 'hold')
   return 'hold'
 }
 

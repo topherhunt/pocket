@@ -50,7 +50,7 @@ const game = newGame(store)
 // ---- the elder
 const elder = elderOf(game)
 const stations = townStations(game)
-check(stations.length === 4 && stations.every((s) => Number.isFinite(s.x) && Number.isFinite(s.z)), 'the town has four stations: elder, inn, enchanter, handler')
+check(stations.length === 6 && stations.every((s) => Number.isFinite(s.x) && Number.isFinite(s.z)), 'the first town has six stations: elder, inn, enchanter, handler, alchemist, trading post')
 check(throws(() => game.apply({ type: 'town-talk', id: elder.id })) !== null && game.log.every((e) => e.type !== 'town-talk'), 'the elder cannot be reached from the spawn, and the refused talk is not logged')
 stand(game, elder.x + 2, elder.z)
 const said = game.apply({ type: 'town-talk', id: elder.id })

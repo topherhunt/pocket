@@ -59,7 +59,7 @@ export class Gates {
     this.hard = new Set(world.content.rooms.filter((r) => r.hard).map((r) => r.id))
     this.byPair = new Map(this.edges.map((e) => [pair(e.a, e.b), e]))
     this.bold = false // she may cross a hard room on the way somewhere else
-    this.shunned = new Map() // walk node id -> the level she is steering clear of there
+    this.shunned = new Map() // walk node id -> the threat she is steering clear of there
     this.refresh()
   }
 
@@ -78,20 +78,20 @@ export class Gates {
     }
   }
 
-  /** Marks the walk nodes round (x, z) as holding something of `level`. Returns how many she had not marked at that level. */
-  shun(x, z, level) {
+  /** Marks the walk nodes round (x, z) as holding something of `threat`. Returns how many she had not marked that high. */
+  shun(x, z, threat) {
     let fresh = 0
     for (const n of this.world.walk.nodes) {
-      if (Math.hypot(n.x - x, n.z - z) > SHUN_M || this.shunned.get(n.id) >= level) continue
-      this.shunned.set(n.id, level)
+      if (Math.hypot(n.x - x, n.z - z) > SHUN_M || this.shunned.get(n.id) >= threat) continue
+      this.shunned.set(n.id, threat)
       fresh++
     }
     return fresh
   }
 
-  /** Forgets what stands under `level`: she has outgrown it. */
-  outgrow(level) {
-    for (const [id, at] of this.shunned) if (at < level) this.shunned.delete(id)
+  /** Forgets what stands under `threat`: she has outgrown it. */
+  outgrow(threat) {
+    for (const [id, at] of this.shunned) if (at < threat) this.shunned.delete(id)
   }
 
   /** What a metre into node `n` costs. */

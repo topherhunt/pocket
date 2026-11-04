@@ -25,7 +25,7 @@ export function forage(S, { seed, ground, day, rand, key }) {
 }
 
 // Every mix of 2-4 held ingredient ids (a held id as often as she holds it), at most `cap` of them.
-function mixes(ids, held, cap) {
+export function mixes(ids, held, cap) {
   const out = []
   const walk = (from, mix) => {
     if (out.length >= cap) return

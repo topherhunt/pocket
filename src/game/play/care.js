@@ -7,6 +7,7 @@ import { FORMS } from '../../pocket/stats.js'
 import { ITEMS } from '../../pocket/items/index.js'
 import { give } from '../../v2/shops/economy.js'
 import { SIX } from '../../pocket/pocket.js'
+import { remedyFor } from './shop.js'
 import { townOffers } from './town.js'
 
 /** The egg kinds a food item feeds, or [] for an item that is not a creature food. */
@@ -64,6 +65,8 @@ export function careOffers(game) {
   }
   const { party } = game
   for (const id of party.pocket.six) {
+    const c = party.get(id), item = remedyFor(game, c)
+    if (item !== null) out.push({ id: `use:${id}:${item}`, label: `Give ${c.form} ${ITEMS[item].name}`, detail: `${c.hp} of ${c.maxHp} HP`, enabled: true, event: { type: 'use-item', item, id }, say: () => `${c.form} has ${c.hp} of ${c.maxHp} HP now.` })
     if (!party.pocket.walking.has(id)) out.push({ id: `lead:${id}`, label: `Walk with ${party.get(id).form}`, detail: `level ${party.get(id).level}`, enabled: party.fit(party.get(id)), event: { type: 'creature-lead', ids: [id, ...party.lead.filter((l) => l !== id)] }, say: () => `${party.get(id).form} walks beside you now.` })
   }
   if (party.creatures.size > 1) for (const c of party.creatures.values()) out.push({ id: `release:${c.id}`, label: `Release ${c.form}`, detail: `level ${c.level}`, enabled: true, event: { type: 'creature-release', id: c.id }, say: () => `${c.form} goes free.` })

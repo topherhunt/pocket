@@ -41,7 +41,9 @@ export function createFlora(scene, { renderer = null, source = null, lighting = 
   let at = null // { x, z, yaw } of the last selection
   const stat = { lod0Tris: 0, lod0: 0, cards: 0, considered: 0, capped: 0 }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s3 = new THREE.Vector3(), p3 = new THREE.Vector3()
-  const white = new THREE.Color(1, 1, 1)
+  const white = new THREE.Color(1, 1, 1), tint = new THREE.Color()
+  const sized = (scale, look) => (look === null ? s3.setScalar(scale) : s3.set(scale * look.x, scale * look.y, scale * look.z))
+  const tinted = (look) => tint.setRGB(look.tint[0], look.tint[1], look.tint[2])
 
   view.ready = loadFoliageArt({ renderer, scene, lighting }).then((a) => {
     art = a
@@ -118,18 +120,22 @@ export function createFlora(scene, { renderer = null, source = null, lighting = 
       const m = grow(id, list.length)
       list.forEach((c, k) => {
         const o = c.o, a = c.a
-        m.setMatrixAt(k, m4.compose(p3.set(a[o], a[o + 1], a[o + 2]), q.setFromAxisAngle(UP, a[o + 4]), s3.setScalar(a[o + 3])))
+        const look = c.sp.look === undefined ? null : c.sp.look(a[o], a[o + 2])
+        m.setMatrixAt(k, m4.compose(p3.set(a[o], a[o + 1], a[o + 2]), q.setFromAxisAngle(UP, a[o + 4]), sized(a[o + 3], look)))
+        if (look !== null) m.setColorAt(k, tinted(look))
       })
       m.count = list.length
       m.visible = true
       m.instanceMatrix.needsUpdate = true
+      if (m.instanceColor !== null) m.instanceColor.needsUpdate = true
     }
     for (const [id, m] of meshes) if (!mesh.has(id)) { m.count = 0; m.visible = false }
     cards.forEach((c, k) => {
       const a = c.a, o = c.o
       cardView.setLayerShiftAt(k, c.sp.picture)
-      cardView.setMatrixAt(k, m4.compose(p3.set(a[o], a[o + 1], a[o + 2]), q.identity(), s3.setScalar(a[o + 3])))
-      cardView.setColorAt(k, white)
+      const look = c.sp.look === undefined ? null : c.sp.look(a[o], a[o + 2])
+      cardView.setMatrixAt(k, m4.compose(p3.set(a[o], a[o + 1], a[o + 2]), q.identity(), sized(a[o + 3], look)))
+      cardView.setColorAt(k, look === null ? white : tinted(look))
       cardView.setVisibleAt(k, true)
     })
     for (let k = cards.length; k < BUDGET.cards; k++) cardView.setVisibleAt(k, false)

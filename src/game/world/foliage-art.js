@@ -1,11 +1,12 @@
-// The foliage's art for the game client: the prop atlas, one geometry per species (flora bank, the tree bank's pine, the ship fern), the shared prop material, and each species' far card photographed into the one SharedCards pool (card-pool.js). Species are `{ id, geometry, height, radius, tris, picture }`; geometry stands on y = 0 at metres. Design: design/pocket/systems/v5-client.md §B Foliage.
+// The foliage's art for the game client: the prop atlas, one geometry per species (flora bank, the tree bank's pine, the ship fern), the shared prop material, and each species' far card photographed into the one SharedCards pool (card-pool.js). Species are `{ id, geometry, height, radius, tris, picture, look? }`; geometry stands on y = 0 at metres, and `look(x, z)` when present gives an instance's proportions and tint. Design: design/pocket/systems/v5-client.md §B Foliage.
 import THREE from '../../three-instance.js'
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
-import { buildTextureArray, loadImageLayers, LAYER } from '../../textures.js'
+import { buildTextureArray, loadImageLayers } from '../../textures.js'
 import { createPropMaterial } from '../../material.js'
 import { loadFloraBank, floraCard, bakeFloraCards } from '../../props/flora-bank.js'
 import { buildTreeBank } from '../../props/tree-bank.js'
 import { buildShipFernTiers } from '../../props/fern-bank.js'
+import { ROCK_DEFAULTS, buildRock } from '../../props/rock.js'
+import { ENV_TINTS, TINT_GAIN, rockParams } from '../../props/rock-bank.js'
 import { photograph } from '../../props/card-cache.js'
 import { sharedCardsFor } from './card-pool.js'
 
@@ -15,6 +16,17 @@ export const PINE_HEIGHT_M = 14
 export const FERN_TIER = 1 // FERN_TIERS index of the near fern mesh
 
 const fill = (n, v) => new Float32Array(n).fill(v)
+
+const BOULDER_WIDTH_M = 1.8
+const BOULDER_SPREAD = { x: 0.2, y: 0.35, z: 0.2 } // each axis scales 1 +/- this
+
+/** One boulder's proportions and stone tint, a pure function of where it stands: `{ x, y, z, tint: [r, g, b] }`. */
+export function boulderLook(px, pz) {
+  const roll = (salt) => { const v = Math.sin(px * 12.9898 + pz * 78.233 + salt) * 43758.5453; return v - Math.floor(v) }
+  const axis = (salt, spread) => 1 + spread * (2 * roll(salt) - 1)
+  const tints = ENV_TINTS.forest
+  return { x: axis(1, BOULDER_SPREAD.x), y: axis(2, BOULDER_SPREAD.y), z: axis(3, BOULDER_SPREAD.z), tint: TINT_GAIN[tints[Math.floor(roll(4) * tints.length)]] }
+}
 
 /** A bank geometry made to carry the prop material's whole attribute set. */
 function propAttributes(g) {
@@ -34,27 +46,13 @@ function pineSpecies() {
   return { id: 'pine', geometry: propAttributes(geometry), height: PINE_HEIGHT_M, radius: u.crownWidth * k / 2 }
 }
 
-// A low faceted boulder, 1 m tall and 1.8 m across at scale 1, half sunk into the ground, in the rock layer.
+// The one Aurora boulder (rock-bank.js), 1.8 m across at scale 1; `look` is what varies it, instance by instance.
 function boulderSpecies() {
-  const ico = new THREE.IcosahedronGeometry(1, 1)
-  ico.deleteAttribute('uv')
-  ico.deleteAttribute('normal')
-  const g = mergeVertices(ico, 1e-4)
-  const pos = g.attributes.position, uv = new Float32Array(pos.count * 2)
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    const r = 0.8 + 0.3 * Math.abs(Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453 % 1)
-    pos.setXYZ(i, x * r, Math.max(y, -0.25) * r * 0.7, z * r)
-    uv[i * 2] = x * r * 0.5
-    uv[i * 2 + 1] = z * r * 0.5
-  }
-  g.computeVertexNormals()
-  g.setAttribute('uvProj', new THREE.BufferAttribute(uv, 2))
-  g.setAttribute('texLayer', new THREE.BufferAttribute(fill(pos.count, LAYER.ROCK), 1))
-  g.setAttribute('color', new THREE.BufferAttribute(fill(pos.count * 3, 0.85), 3))
-  g.computeBoundingBox()
-  const b = g.boundingBox
-  return { id: 'boulder', geometry: propAttributes(g), height: b.max.y, radius: Math.max(b.max.x, b.max.z) }
+  const geometry = propAttributes(buildRock(rockParams()))
+  geometry.scale(BOULDER_WIDTH_M / ROCK_DEFAULTS.size, BOULDER_WIDTH_M / ROCK_DEFAULTS.size, BOULDER_WIDTH_M / ROCK_DEFAULTS.size)
+  geometry.computeBoundingBox()
+  const b = geometry.boundingBox
+  return { id: 'boulder', geometry, height: b.max.y, radius: Math.max(b.max.x, b.max.z), look: boulderLook }
 }
 
 function fernSpecies() {

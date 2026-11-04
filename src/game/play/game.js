@@ -1,6 +1,6 @@
 // PocketGame: all of the v5 game's state, constructible headless (design/pocket/systems/v5-client.md §C). Three-free; a renderer reads `player`, `wild`, `fight.session.view()` and the host's speakers, and calls `update(dt)`.
 //
-// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt, now?}, room-clock {anchorMs, skipHours}, wake {}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed, room?}, hurt {n}, slots {n}, challenge {id} (guardians.js), join-fight {id} (a room's fight she is invited to, fight-share.js), town-talk {id}, buy-slot {}, tend {} (town.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
+// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt, now?}, room-clock {anchorMs, skipHours}, wake {}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed, room?}, hurt {n}, slots {n}, challenge {id} (guardians.js), join-fight {id} (a room's fight she is invited to, fight-share.js), town-talk {id}, buy-slot {}, tend {} (town.js), shop-buy, shop-sell, brew, use-item, forage (shop.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
 //
 // In a room (`room` set by the net layer: { live() -> bool, now() -> ms on the relay's clock }) `tick` carries the room's `now` and the clock reads it instead of summing frames, so peers at any frame rate hold the same seconds; `sleep` carries `room` and leaves the clock to the relay (`sleeping` is set until `wake`).
 //
@@ -26,6 +26,7 @@ import { questWorld } from './quest-world.js'
 import { bedAt, passNight, sleepAt } from './rest.js'
 import { KEEP_RESPECT } from '../../pocket/quests/main.js'
 import { SAVE_VERSION, readSave, writeSave } from './save.js'
+import { TRADE_EVENTS, Trade } from './shop.js'
 import { makeSwimEvents } from './swim.js'
 import { TOWN_EVENTS } from './town.js'
 import { VAULT_EVENTS } from './vault.js'
@@ -84,8 +85,9 @@ export class PocketGame {
     this.wild.onEncounter((enc) => (this.fight.busy ? this.wild.release(enc.pack.map((p) => p.id)) : this.fight.begin(enc, this.player)))
     this.guardians = installGuardians(this, { corrupt })
     this.locks = new Locks(this)
+    this.trade = new Trade(this)
     this.surveying = false
-    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS }
+    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...TRADE_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS }
 
     if (doc !== null) this.#load(doc)
   }
@@ -108,6 +110,7 @@ export class PocketGame {
     this.party = Party.load(doc.party)
     this.fight.party = this.party
     this.progress.restore(doc)
+    this.trade.restore(doc.trade)
     this.health.hp = doc.vitals.hp
     this.purse = { coins: doc.purse.coins, items: { ...doc.purse.items } }
     const c = doc.clock
@@ -302,7 +305,7 @@ export class PocketGame {
       v: SAVE_VERSION, world: this.world.key, pos: { ...this.player }, bed: this.bed,
       clock: { elapsed: c.elapsed, seconds: c.seconds, skips: c.skips, skipHours: c.skipHours },
       vitals: { hp: this.health.hp }, ...this.progress.save(),
-      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } },
+      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } }, trade: this.trade.save(),
     }
   }
 
