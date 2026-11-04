@@ -3,8 +3,9 @@
 // State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed}, hurt {n}, slots {n}, challenge {id} (guardians.js), town-talk {id}, buy-slot {}, tend {} (town.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {}, portal-enter {id} (vault.js). A refused event throws and is not logged.
 //
 // Injected: `world` world.json (src/world/format.js); `ground` { surface(x, z), roomAt(x, z) -> room id | null, bounds(room) -> [x0, z0, x1, z1], standable(room) -> (x, z) -> y | null, coastM(x, z), waterLevel(x, z) -> y | null };
-// `rule` src/v5/move.js; `clock` a WorldClock (advanced by `update`); `save` { read() -> string | null, write(string) }; `bodies` roster.json's `forms`; `cover` (x, z) -> tree cover 0..1 or null; `corrupt` the decoded corrupt.bin or null; `vaultKey` (game) -> boolean, vault.js's vaultKeyHeld unless a test stubs it.
+// `rule` src/v5/move.js; `clock` a WorldClock (advanced by `update`); `save` { read() -> string | null, write(string) }; `bodies` roster.json's `forms`; `cover` (x, z) -> tree cover 0..1 or null; `corrupt` the decoded corrupt.bin or null.
 
+import { START_SLOTS } from '../../pocket/pocket.js'
 import { Party, STARTER_LEVEL, STARTER_RESPECT, apexBiome, starterForm } from '../../v2/fight/party.js'
 import { FORMS } from '../../pocket/stats.js'
 import { WildWorld, timeOf } from '../../pocket/wild-world.js'
@@ -18,11 +19,12 @@ import { FightHost } from './fight-host.js'
 import { installGuardians } from './guardians.js'
 import { Progress } from './progress.js'
 import { questWorld } from './quest-world.js'
-import { bedAt, sleepAt } from './rest.js'
+import { bedAt, passNight, sleepAt } from './rest.js'
+import { KEEP_RESPECT } from '../../pocket/quests/main.js'
 import { SAVE_VERSION, readSave, writeSave } from './save.js'
 import { makeSwimEvents } from './swim.js'
 import { TOWN_EVENTS } from './town.js'
-import { makeVaultEvents, vaultKeyHeld } from './vault.js'
+import { VAULT_EVENTS } from './vault.js'
 import { wildSource } from './wild-source.js'
 
 /** How near a speaker she must stand to talk, metres. */
@@ -32,7 +34,7 @@ const STAND_EYE_M = 1.7
 const never = (what) => () => { throw new Error(`PocketGame: ${what} is not wired`) }
 
 export class PocketGame {
-  constructor({ world, ground, rule, clock, save, bodies, cover = null, corrupt = null, vaultKey = vaultKeyHeld }) {
+  constructor({ world, ground, rule, clock, save, bodies, cover = null, corrupt = null }) {
     validateWorld(world, world.key)
     Object.assign(this, { world, ground, rule, clock, store: save })
     const doc = readSave(save)
@@ -41,7 +43,7 @@ export class PocketGame {
     this.health = new Health()
     this.purse = createPurse()
     this.party = new Party()
-    this.party.syncSlots(1)
+    this.party.syncSlots(START_SLOTS)
     this.party.add(starterForm(world.seed), STARTER_LEVEL, STARTER_RESPECT, null, true)
     this.bed = null
     this.log = []
@@ -54,11 +56,12 @@ export class PocketGame {
       ...quest.hostOpts,
       held: () => this.purse.items, slots: () => this.party.pocket.slots, slotsFree: () => this.party.free,
       take: (item) => { this.purse = give(this.purse, { [item]: -1 }) },
-      deliver: (letter) => this.mail.push(letter), night: never('the hermit\'s night'), fight: never('a quest fight'),
+      deliver: (letter) => this.mail.push(letter), night: () => { passNight(this); this.host.questEvent('creature-chose', { respect: this.party.resolveStarter(KEEP_RESPECT).respect }) }, fight: never('a quest fight'),
       state: doc === null ? null : doc.pocket,
     })
 
     const source = wildSource({ world, ground, cover })
+    this.lairs = source.lairs
     this.wild = new WildWorld({
       seed: world.seed, groups: source.groups, cell: source.cell, bodies,
       roadM: roadDistance(world), coastM: ground.coastM, height: ground.surface, waterLevel: ground.waterLevel,
@@ -72,9 +75,8 @@ export class PocketGame {
     // A second group striking mid-fight is calmed; it may strike again once the fight is over.
     this.wild.onEncounter((enc) => (this.fight.on ? this.wild.release(enc.pack.map((p) => p.id)) : this.fight.begin(enc, this.player)))
     this.guardians = installGuardians(this, { corrupt })
-    this.vaultKey = vaultKey
     this.surveying = false
-    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...makeSwimEvents(), ...makeVaultEvents({ key: vaultKey }) }
+    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS }
 
     if (doc !== null) this.#load(doc)
   }

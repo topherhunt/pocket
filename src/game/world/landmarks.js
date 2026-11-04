@@ -151,35 +151,105 @@ function diamondPane(THREE) {
   return new THREE.ShapeGeometry(shape)
 }
 
-// Two tapered pylons, an overhanging lintel and a triangular pediment as one geometry; the slab apart, since it sinks.
-function vaultDoor(THREE, stone) {
-  const box = (w, h, d, x, y, z, taper = 1) => {
-    const g = new THREE.BoxGeometry(w, h, d)
-    const p = g.getAttribute('position')
-    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * taper, p.getY(i), p.getZ(i) * taper)
-    return g.translate(x, y, z)
+// The door: two leaves, each a quadrangle rising from its outer edge to the peak along the split, hinged at the outer edge.
+const LEAF = { w: 5.5, outer: 9, peak: 14, thick: 0.8 }
+/** Where the three plates sit on a leaf, outer edge to split as a share of its width and metres up. */
+const PLATE_AT = [[0.27, 3.2], [0.73, 3.2], [0.72, 7.6]]
+const PLATE_M = 2.7
+const SWING_OPEN_RAD = 1.9
+const SWING_RAD_S = 0.6
+const GLOW_S = 2.4
+
+// One quad per plate per face. A picture's texels are stored top row first, so its top is v = 0.
+function plateGeometry(THREE, plates, firstSlot, side) {
+  const pos = [], uv = [], slot = [], layer = [], index = []
+  plates.forEach((p, k) => {
+    const [share, y] = PLATE_AT[k]
+    const x = side * LEAF.w * share
+    for (const face of [1, -1]) {
+      const n = pos.length / 3
+      const z = face * (LEAF.thick / 2 + 0.02)
+      for (const [u, v] of [[0, 1], [1, 1], [1, 0], [0, 0]]) {
+        pos.push(x + (u - 0.5) * PLATE_M * face, y + (0.5 - v) * PLATE_M, z)
+        uv.push(u, v); slot.push(firstSlot + k); layer.push(p.layer)
+      }
+      index.push(n, n + 1, n + 2, n, n + 2, n + 3)
+    }
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setAttribute('aSlot', new THREE.Float32BufferAttribute(slot, 1))
+  g.setAttribute('aLayer', new THREE.Float32BufferAttribute(layer, 1))
+  g.setIndex(index)
+  return g
+}
+
+// The far cards themselves, read from the shared pool's stack: black until the slot's glow is set, then a pulsing green.
+function plateMaterial(THREE, pics) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uPics: { value: pics }, uGlow: { value: new Float32Array(6) }, uPulse: { value: 0 } },
+    vertexShader: `
+      attribute float aSlot;
+      attribute float aLayer;
+      uniform float uGlow[6];
+      varying vec2 vUv;
+      varying float vLayer;
+      varying float vGlow;
+      void main() {
+        vUv = uv;
+        vLayer = aLayer;
+        vGlow = uGlow[int(aSlot + 0.5)];
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2DArray uPics;
+      uniform float uPulse;
+      varying vec2 vUv;
+      varying float vLayer;
+      varying float vGlow;
+      void main() {
+        vec4 t = texture(uPics, vec3(vUv, floor(vLayer + 0.5)));
+        if (t.a < 0.5) discard;
+        vec3 black = t.rgb * 0.06;
+        vec3 green = vec3(0.2, 1.0, 0.42) * (0.45 + 1.1 * uPulse) * (0.45 + dot(t.rgb, vec3(0.5, 0.8, 0.3)));
+        gl_FragColor = vec4(mix(black, green, vGlow), 1.0);
+        #include <colorspace_fragment>
+      }`,
+  })
+}
+
+// `plates` is the six { biome, layer }, three to a leaf.
+function vaultDoor(THREE, stone, plates, pics) {
+  const material = plateMaterial(THREE, pics)
+  const leaf = (side, firstSlot) => {
+    const shape = new THREE.Shape()
+    outline(shape, side > 0 ? [[0, 0], [LEAF.w, 0], [LEAF.w, LEAF.peak], [0, LEAF.outer]] : [[0, 0], [0, LEAF.outer], [-LEAF.w, LEAF.peak], [-LEAF.w, 0]])
+    const body = new THREE.ExtrudeGeometry(shape, { depth: LEAF.thick, bevelEnabled: false }).translate(0, 0, -LEAF.thick / 2)
+    const pivot = new THREE.Group()
+    pivot.name = `leaf-${side > 0 ? 'left' : 'right'}`
+    pivot.position.x = -side * LEAF.w
+    const mesh = new THREE.Mesh(weather(THREE, [body], 0.05, [1.5 * side, -0.5]), stone)
+    const cards = new THREE.Mesh(plateGeometry(THREE, plates.slice(firstSlot, firstSlot + 3), firstSlot, side), material)
+    cards.name = 'pane'
+    pivot.add(mesh, cards)
+    return pivot
   }
-  const ped = new THREE.Shape()
-  outline(ped, [[-7, 0], [7, 0], [0, 2.8]])
-  const pediment = new THREE.ExtrudeGeometry(ped, { depth: 3, bevelEnabled: false }).translate(0, 14, -1.5)
-  const frame = new THREE.Mesh(weather(THREE, [box(2.4, 12, 3.2, -5.2, 6, 0, 0.8), box(2.4, 12, 3.2, 5.2, 6, 0, 0.8), box(14, 2, 3.6, 0, 13, 0), pediment], 0.08, [1.5, -0.5]), stone)
-  frame.name = 'frame'
-  const slab = new THREE.Mesh(weather(THREE, [new THREE.BoxGeometry(8, 12, 1.2)], 0.05, [3.3, 4]), stone)
-  slab.name = 'slab'
-  slab.position.set(0, 6, 0)
   const g = new THREE.Group()
   g.name = 'vault-door'
-  g.add(frame, slab)
-  g.userData.slab = slab
+  const leaves = [leaf(1, 0), leaf(-1, 3)]
+  g.add(...leaves)
+  g.userData.leaves = leaves
+  g.userData.plates = material
   return g
 }
 
 /**
  * Adds the Vault door (when `world.places.vault` is not null) and one diamond doorway per `places.portals` to `scene`, each facing its room's centre (the way in from the exits).
- * `open` is `{ vault: () => boolean, portals: () => boolean }` (installVault's vaultOpen and portalsOpen); `hum` is silentHum's shape.
- * Returns `{ group, vault, portals: Map id -> Group, stone: { door, portal }, update(dt, x, z), dispose() }` with (x, z) her position. Inert, a portal's runes and dark pane pulse slowly (the hum); open, the runes burn steady and the pane glows. A portal farther than `drawM` is hidden; the door's slab sinks into the ground when open.
+ * `open` is `{ vault: () => boolean, portals: () => boolean }` (installVault's vaultOpen and portalsOpen); `door` is `{ plates: [{ biome, layer }], pics, touched: () => Set of biomes }`, the six far cards as layers of the array texture `pics`; `hum` is silentHum's shape.
+ * Returns `{ group, vault, portals: Map id -> Group, stone: { door, portal }, update(dt, x, z), dispose() }` with (x, z) her position. Inert, a portal's runes and dark pane pulse slowly (the hum); open, the runes burn steady and the pane glows. A portal farther than `drawM` is hidden; the door's leaves swing back when open.
  */
-export function mountLandmarks({ THREE, scene, world, open, hum = silentHum, drawM = Infinity }) {
+export function mountLandmarks({ THREE, scene, world, open, door: plated, hum = silentHum, drawM = Infinity }) {
   const group = new THREE.Group()
   group.name = 'landmarks'
   const tex = stoneTextures(THREE)
@@ -192,7 +262,7 @@ export function mountLandmarks({ THREE, scene, world, open, hum = silentHum, dra
   const { vault } = world.places
   let door = null
   if (vault !== null) {
-    door = vaultDoor(THREE, stone.door)
+    door = vaultDoor(THREE, stone.door, plated.plates, plated.pics)
     door.position.set(vault.x, vault.y, vault.z)
     door.rotation.y = vault.yaw
     group.add(door)
@@ -230,12 +300,23 @@ export function mountLandmarks({ THREE, scene, world, open, hum = silentHum, dra
       stone.portal.emissiveIntensity = on ? 1.6 : 0.55 + 0.6 * pulse
       inertPane.color.lerpColors(DARK, HUMMING, pulse)
       openPane.opacity = 0.45 + 0.15 * Math.sin(t * 2)
-      if (door !== null) door.userData.slab.position.y = open.vault() ? -6 : 6
+      if (door !== null) {
+        const [left, right] = door.userData.leaves
+        left.rotation.y = open.vault() ? Math.min(SWING_OPEN_RAD, left.rotation.y + SWING_RAD_S * dt) : 0
+        right.rotation.y = -left.rotation.y
+        const { uGlow, uPulse } = door.userData.plates.uniforms
+        const touched = plated.touched()
+        plated.plates.forEach((p, i) => { uGlow.value[i] = touched.has(p.biome) ? 1 : 0 })
+        uPulse.value = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / GLOW_S)
+      }
     },
     dispose() {
       scene.remove(group)
       for (const p of portals.keys()) hum.stop(p)
-      if (door !== null) door.traverse((o) => { if (o.geometry !== undefined) o.geometry.dispose() })
+      if (door !== null) {
+        door.traverse((o) => { if (o.geometry !== undefined) o.geometry.dispose() })
+        door.userData.plates.dispose()
+      }
       ring.dispose(); paneGeo.dispose(); inertPane.dispose(); openPane.dispose()
       stone.door.dispose(); stone.portal.dispose(); tex.grain.dispose(); tex.runes.dispose()
     },

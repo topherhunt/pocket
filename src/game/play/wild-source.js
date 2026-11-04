@@ -27,7 +27,7 @@ export function wildSource({ world, ground, cover = null }) {
     const stamp = `${day},${hour}`
     const hit = cache.get(roomId)
     if (hit !== undefined && hit.stamp === stamp) return hit.cells
-    const { groups } = roomWild({ content, roomId, seed, day, hour, standable: ground.standable(roomId), bounds: ground.bounds(roomId), safe: world.places.safe[roomId] ?? [], cover, doors: doorsOf(roomId) })
+    const { groups } = roomWild({ content, roomId, seed, day, hour, standable: ground.standable(roomId), swimOnly: ground.swimOnly(roomId), bounds: ground.bounds(roomId), safe: world.places.safe[roomId] ?? [], cover, doors: doorsOf(roomId) })
     const danger = dangerOf(content.rooms[roomId])
     const cells = new Map()
     for (const g of groups) {
@@ -42,6 +42,13 @@ export function wildSource({ world, ground, cover = null }) {
 
   return {
     cell: WILD.cell,
+    /** The six apex lairs as `{ room, form, level, x, z }`: a lair stands whatever the day. */
+    lairs: () => content.rooms.filter((r) => r.apex.length > 0).map((r) => {
+      const g = [...cellsOf(r.id, 0, 12).values()].flat().find((q) => q.lair)
+      if (g === undefined) throw new Error(`wild-source: apex room ${r.id} has no lair`)
+      const [m] = g.members
+      return { room: r.id, form: m.form, level: m.level, x: g.x, z: g.z }
+    }),
     groups(i, j, time) {
       const C = WILD.cell, out = []
       for (const { id } of world.graph.rooms) {

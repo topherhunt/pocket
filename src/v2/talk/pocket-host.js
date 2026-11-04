@@ -412,10 +412,7 @@ export class PocketHost {
     if (p.kind === 'settlement') {
       if (!f.met[p.people]) this.questEvent('people-met', { people: p.people })
     }
-    if (p.kind === 'vault') {
-      this.questEvent('vault-reached')
-      if ('door.ready' in this.quests.main.done && !f.doorOpened) this.questEvent('door-opened')
-    }
+    if (p.kind === 'vault') this.questEvent('vault-reached')
     for (const l of this.quests.visit(p.id, this.minute)) this.found = [...this.found, l.text].slice(-FOUND_KEPT)
   }
 

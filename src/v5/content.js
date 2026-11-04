@@ -14,7 +14,7 @@ export const CONTENT = {
   // The guardian ladder: clean guardians are met in order of difficulty and stand at evenly rising levels from `first` to `last`; the rooms a guardian opens start at its level and climb `hopStep` per hop up to `span` over it; the opening region climbs `startStep` per hop to `startTop`. The levels she needs to beat the next guardian are always on offer in the rooms already open.
   ladder: { first: 14, last: 52, startTop: 10, startStep: 3, span: 2 },
   // A guardian stands `over` levels over the higher band top of the two rooms it joins: 2, plus 1 per `overJump` levels the far side climbs, up to 4. A corrupted one is always +4. `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
-  guard: { overMin: 2, overMax: 4, overJump: 6, corruptOver: 4, visibleJump: 8, formidableFrom: 25 },
+  guard: { overMin: 2, overMax: 4, overJump: 6, corruptOver: 4, visibleJump: 8, seasonedFrom: 25, formidableFrom: 42 },
   poi: { min: 2, max: 3, mediumMax: 3 }, // major plus medium per room: wanted range (the cap binds optional kinds only), and mediums alone
   portalsPerBiome: 3,
   settlements: [2, 3], // per people, seeded (C17)
@@ -30,6 +30,9 @@ export const CONTENT = {
   minor: { count: [4, 6], nestShare: 0.4, chestShare: 0.4 },
   blockers: { path: [1, 2], patrolShare: 0.5, over: 1, nestOdds: 0.7, caveOdds: 0.75, chestOdds: 0.6, guardOver: [2, 4] },
 }
+
+/** The tier of a guardian or blocker at `level`: the tier a party of that level can answer one creature to one (room-content.md, Guardians). */
+export const guardTier = (level) => (level >= CONTENT.guard.formidableFrom ? 'formidable' : level >= CONTENT.guard.seasonedFrom ? 'seasoned' : 'common')
 
 const PEOPLE_OF = { forest: 'leafkin', canyon: 'windsworn', swamp: 'mirefolk', snow: 'bonewardens' }
 const COAST_HERMITS = new Set(['swamp', 'desert'])
@@ -77,7 +80,7 @@ export function planContent(fullGraph, { seed = 1, lost = new Set() } = {}) {
   const canAdd = (id) => count(id, ['medium']) < CONTENT.poi.mediumMax && total(id) < CONTENT.poi.max
   const add = (id, p) => { pois[id].push(p); return p }
   const glades = (id, k = 0) => CONTENT.corrupt.glades[0] + Math.floor(rr(id, 0x61a + k) * (CONTENT.corrupt.glades[1] - CONTENT.corrupt.glades[0] + 1))
-  const seedGuard = (band) => { const level = band.hi + CONTENT.corrupt.zoneOver; return { level, tier: level >= CONTENT.guard.formidableFrom ? 'formidable' : 'seasoned' } }
+  const seedGuard = (band) => { const level = band.hi + CONTENT.corrupt.zoneOver; return { level, tier: guardTier(level) } }
 
   // Opening: the wreck room holds wreck, survivor, hut (and a corruption zone, added once levels are known); the first town is a room away.
   add(opening.wreckRoom, { kind: 'wreck' }); add(opening.wreckRoom, { kind: 'survivor' }); add(opening.wreckRoom, { kind: 'hut' })
@@ -349,7 +352,7 @@ function guardRecords(graph, bands, guards, ladder) {
     const near = bands[g.near], beyond = bands[g.beyond]
     const over = g.corrupt ? G.corruptOver : Math.min(G.overMax, G.overMin + Math.floor(Math.max(0, beyond.hi - near.hi) / G.overJump))
     const level = g.corrupt ? Math.max(near.hi, beyond.hi) + over : ladder.get(g.edge)
-    return { id, edge: g.edge, room: g.near, beyond: g.beyond, level, tier: level >= G.formidableFrom ? 'formidable' : 'seasoned', biome: graph.rooms[g.near].biome, corrupt: g.corrupt, visible: beyond.lo - near.hi >= G.visibleJump }
+    return { id, edge: g.edge, room: g.near, beyond: g.beyond, level, tier: guardTier(level), biome: graph.rooms[g.near].biome, corrupt: g.corrupt, visible: beyond.lo - near.hi >= G.visibleJump }
   })
 }
 
@@ -513,18 +516,17 @@ function planMinor(r, list, ring, safe, band, rr) {
 function planBlockers(r, list, ring, safe, band, rr) {
   if (ring.has(r.id)) return []
   const B = CONTENT.blockers, out = []
-  const tier = (level) => (level >= CONTENT.guard.formidableFrom ? 'formidable' : 'seasoned')
   const guardLevel = (k) => band.hi + B.guardOver[0] + Math.floor(rr(r.id, 0x9a0 + k) * (B.guardOver[1] - B.guardOver[0] + 1))
   let k = 0
   if (!safe) {
     const n = B.path[0] + Math.floor(rr(r.id, 0x9b0) * (B.path[1] - B.path[0] + 1))
-    for (let i = 0; i < n; i++, k++) { const level = band.hi + B.over; out.push({ kind: rr(r.id, 0x9c0 + i) < B.patrolShare ? 'patrol' : 'block', level, tier: tier(level) }) }
+    for (let i = 0; i < n; i++, k++) { const level = band.hi + B.over; out.push({ kind: rr(r.id, 0x9c0 + i) < B.patrolShare ? 'patrol' : 'block', level, tier: guardTier(level) }) }
   }
   let chests = 0
   for (const p of list) {
-    if (p.kind === 'loot' && chests++ < Math.round(CONTENT.minor.chestShare * list.filter((q) => q.kind === 'loot').length) && rr(r.id, 0x9d0 + k) < B.chestOdds) { const level = guardLevel(k++); out.push({ kind: 'chest', level, tier: tier(level) }) }
-    else if (p.kind === 'nest' && rr(r.id, 0x9e0 + k) < B.nestOdds) { const level = guardLevel(k++); out.push({ kind: 'nest', level, tier: tier(level) }) }
-    else if (p.kind === 'cave' && rr(r.id, 0x9f0 + k) < B.caveOdds) { const level = guardLevel(k++); out.push({ kind: 'cave', level, tier: tier(level) }) }
+    if (p.kind === 'loot' && chests++ < Math.round(CONTENT.minor.chestShare * list.filter((q) => q.kind === 'loot').length) && rr(r.id, 0x9d0 + k) < B.chestOdds) { const level = guardLevel(k++); out.push({ kind: 'chest', level, tier: guardTier(level) }) }
+    else if (p.kind === 'nest' && rr(r.id, 0x9e0 + k) < B.nestOdds) { const level = guardLevel(k++); out.push({ kind: 'nest', level, tier: guardTier(level) }) }
+    else if (p.kind === 'cave' && rr(r.id, 0x9f0 + k) < B.caveOdds) { const level = guardLevel(k++); out.push({ kind: 'cave', level, tier: guardTier(level) }) }
   }
   return out
 }

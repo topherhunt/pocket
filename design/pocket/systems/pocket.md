@@ -13,7 +13,7 @@ The Fold is outside time. A sealed creature doesn't age, grow or gain experience
 ## Slots
 
 - **Every tamed creature takes a slot**, and with no free slot you can't tame (the creature refuses before the roll).
-- **A new Pocket has one slot**, which the starter fills (bible §7).
+- **A new Pocket has two slots**: the starter fills one, so you can tame a second creature before the first town, but not a third until you pay an enchanter.
 - **The goal needs all 150 forms held at once** (bible §7): each biome's archive wing opens when its full set is held together, and stays open; the central archive needs all 150 at once.
 - **What counts as held:** a tamed creature counts for every form it has been while yours. One you raised from a Sproutfawn into a Thornking holds all three forms of its family; a Thornking tamed wild holds only Thornking. A full game needs between 90 creatures (every family raised from its first form) and 150 (every form tamed as it is).
 - **You can release a creature** to free its slot. It goes back to its home ground and remembers you: find it and you can tame it again, from 10.
@@ -22,7 +22,7 @@ The Fold is outside time. A sealed creature doesn't age, grow or gain experience
 
 Only enchanters add slots, and enchanters are human, in human towns.
 
-- **Price:** slot `n` costs `10 + 5 × (n - 2)` coin. Slot 2 costs 10, slot 30 costs 150, slot 150 costs 750; all 149 together about 56,600 coin. (A gem sells for 40-100, design/42-valuables.md.)
+- **Price:** slot `n` costs `10 + 5 × (n - 3)` coin. Slot 3 costs 10, slot 30 costs 145, slot 150 costs 745; all 148 together about 55,900 coin. (A gem sells for 40-100, design/42-valuables.md.)
 - **Each enchanter can add 5 slots**, plus **5 more for every Builder relic you bring them to study**. They keep the relic for their work. With ~15 human towns, about 15 relics across the island close the gap to 150.
 
 ## Your six

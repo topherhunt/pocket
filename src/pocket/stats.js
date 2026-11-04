@@ -3,7 +3,7 @@
 // holds the balance. A form is { form, family, biome, tier, stage, elements, archetype, profile: { hp, might, guard,
 // speed }, moves: [4 names in MOVES], temperament, wildness, pack, into, by, egg }.
 
-import { HP_PER_STAT, statsAt } from './combat.js'
+import { statsAt, worth } from './combat.js'
 import { MOVES } from './moves.js'
 import { DATA } from './stats-data.js'
 
@@ -27,8 +27,7 @@ export function formStats(form, level) {
   return { maxHp: Math.round(s.maxHp * k), might: s.might * k, guard: s.guard * k, speed: s.speed * k }
 }
 
-/** What beating a fighter is worth: the mean of its stats, HP counted in stat units. Linear in level. */
-export const worth = (f) => (f.might + f.guard + f.speed + f.maxHp / HP_PER_STAT) / 4
+export { worth }
 
 /** A fighter of `form` at `level`, at full health, for combat.js. */
 export function fighter(id, form, level, extra = {}) {

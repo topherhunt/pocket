@@ -7,6 +7,7 @@ export class Progress {
     this.unlocks = Object.fromEntries(UNLOCKS.map((k) => [k, false]))
     this.guardians = new Set()
     this.locks = new Set()
+    this.touched = new Set() // the biomes whose apex has touched the Vault's door
   }
 
   /** move.js's ctx. */
@@ -38,13 +39,14 @@ export class Progress {
   }
 
   save() {
-    return { unlocks: { ...this.unlocks }, guardians: [...this.guardians].sort((a, b) => a - b), locks: [...this.locks].sort((a, b) => a - b) }
+    return { unlocks: { ...this.unlocks }, guardians: [...this.guardians].sort((a, b) => a - b), locks: [...this.locks].sort((a, b) => a - b), touched: [...this.touched].sort() }
   }
 
-  restore({ unlocks, guardians, locks }) {
+  restore({ unlocks, guardians, locks, touched }) {
     for (const k of UNLOCKS) if (typeof unlocks[k] !== 'boolean') throw new Error(`Progress: save lacks unlock ${k}`)
     this.unlocks = { ...unlocks }
     this.guardians = new Set(guardians)
     this.locks = new Set(locks)
+    this.touched = new Set(touched)
   }
 }

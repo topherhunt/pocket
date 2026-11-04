@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-combat.mjs
 
-import { ALERT_ROUNDS, BASIC, CHILL_X, CRIT_X, DOT, MARK_HITS, MARK_X, PLAYER_CAP, SLEEP_ROUNDS, SPAN, STAGE_CAP, SUNDER_X, WAKE_HIT, choose, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { ALERT_ROUNDS, BASIC, CHILL_X, CRIT_X, DOT, MARK_HITS, MARK_X, PLAYER_CAP, SLEEP_ROUNDS, SPAN, STAGE_CAP, SUNDER_X, WAKE_HIT, choose, pulledTo, shrugChance, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
 import { picks } from '../src/pocket/sim/policy.js'
 import { tameChance } from '../src/pocket/respect.js'
 import { menu } from '../src/pocket/field.js'
@@ -129,7 +129,7 @@ const urge = (R) => {
 }
 check(urge(80).flee < urge(20).flee && urge(80).hold > urge(20).hold, 'a hurt cautious foe flees less and Holds more at 80 Respect than at 20', `flee ${urge(20).flee.toFixed(2)} -> ${urge(80).flee.toFixed(2)}`)
 
-const coop = startFight({ seed: 5, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six: [creature('a')], out: ['a'] }, { id: 'q', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('b')], out: ['b'] }], wild: [creature('w', { level: 60, temperament: 'fierce' }), creature('w2', { level: 60, temperament: 'fierce' })] })
+const coop = startFight({ seed: 5, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six: [creature('a')], out: ['a'] }, { id: 'q', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('b')], out: ['b'] }], wild: [creature('w', { level: 20, temperament: 'fierce' }), creature('w2', { level: 60, temperament: 'fierce' })] })
 resolveRound(coop, new Map([['p', { actions: { a: bite('w') } }], ['q', { actions: { b: bite('w') } }]]))
 const r = coop.wildRespect.get('w')
 check(r.get('p') === 25 && r.get('q') === 15, 'a wild creature\'s Respect is per player: noble raises it for one, ruthless lowers it for the other', `${r.get('p')} ${r.get('q')}`)
@@ -305,7 +305,7 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   // Sleep (combat.md, Sleep): the sleeper skips turns for 1..SLEEP_ROUNDS rounds, a big hit wakes it, and waking leaves it alert.
   {
     const hushRun = (seed, rounds) => {
-      const f = solo(seed, [big('a', { elements: ['Wind'], moves: ['hush', 'bite'], speed: 0.5 })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 3 })])
+      const f = solo(seed, [big('a', { elements: ['Wind'], moves: ['hush', 'bite'] })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'] })])
       const ev = []
       for (let r = 0; r < rounds; r++) ev.push(...resolveRound(f, order('a', r === 0 ? { kind: 'move', move: 'hush', target: 'w' } : { kind: 'hold' }, f)).map((e) => ({ ...e, round: f.round })))
       return { f, ev }
@@ -394,22 +394,54 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   check(JSON.stringify(again.f.log) === JSON.stringify(b.f.log), 'a fight with riders resolves identically from the same seed and picks')
 }
 
-// Tier beats level: the two top tiers shrug off the holds that would lock any foe out of its stats.
+// Effect moves work by relative stats: a stronger foe has a chance to shrug one off and throws off sooner what lands; tier itself is never read.
 {
-  const hit = (tier, move, by = 'C') => {
-    const big = (id, o) => ({ ...creature(id, o), hp: 9999, maxHp: 9999 })
-    const f = solo(71, [big('a', { elements: ['Wind'], moves: [move], speed: 3, tier: by })], [big('w', { elements: ['Wind'], temperament: 'fierce', moves: ['bite'], speed: 0.5, tier })])
+  const scaled = (id, level, x, o = {}) => {
+    const c = creature(id, { level, elements: ['Wind'], temperament: 'fierce', speed: 1, ...o })
+    return { ...c, might: c.might * x, guard: c.guard * x, speed: c.speed * x, maxHp: Math.round(c.maxHp * x * 50), hp: Math.round(c.maxHp * x * 50) }
+  }
+  const near = (a, b, tol = 1e-3) => Math.abs(a - b) < tol
+  check(shrugChance(scaled('a', 50, 1), scaled('b', 50, 1)) === 0, 'an equal never shrugs off an effect')
+  check(shrugChance(scaled('a', 30, 1), scaled('b', 50, 1)) === 0, 'nor does a weaker creature')
+  check(shrugChance(scaled('a', 50, 1, { tier: 'H' }), scaled('b', 50, 1, { tier: 'A' })) === 0, 'tier alone changes nothing: equal stats, no shrug')
+  check(near(shrugChance(scaled('a', 50, 1.35), scaled('b', 50, 1)), 0.35 / 0.75, 0.01), 'stats 35% over the caster shrug off about 47%')
+  check(shrugChance(scaled('a', 50, 1.75), scaled('b', 50, 1)) === 0.95, 'an apex of the same level over a hatchling is at the cap, never certain')
+  check(shrugChance(scaled('a', 56, 1), scaled('b', 33, 1)) > shrugChance(scaled('a', 40, 1), scaled('b', 33, 1)), 'relative level counts too')
+  const cast = (seed, move, x) => {
+    const f = solo(seed, [scaled('a', 50, 1, { moves: [move] })], [scaled('w', 50, x, { moves: ['bite'] })])
     const ev = resolveRound(f, order('a', { kind: 'move', move, target: 'w' }, f))
-    return { held: f.creatures.get('w').status[MOVES[move].effect], said: ev.some((e) => e.type === 'resist' && e.target === 'w') }
+    return { until: f.creatures.get('w').status[MOVES[move].effect], said: ev.some((e) => e.type === 'resist' && e.target === 'w') }
   }
+  const runs = (x, move) => Array.from({ length: 400 }, (_, i) => cast(i + 1, move, x))
   for (const [move, status] of [['hush', 'sleep'], ['spores', 'blind']]) {
-    check(hit('S', move).held, `${status} lands on a tier S foe`)
-    for (const tier of ['F', 'A']) {
-      const r = hit(tier, move)
-      check(!r.held && r.said, `a tier ${tier} foe shrugs off ${status} from a lower tier and the fight says so`, JSON.stringify(r))
-    }
-    check(hit('F', move, 'F').held, `${status} from a tier F creature lands on a tier F foe`)
+    check(runs(1, move).every((r) => !r.said), `${status} always lands on an equal`)
+    const r = runs(1.35, move), shrugged = r.filter((x) => x.said).length / r.length
+    check(near(shrugged, 0.467, 0.07), `a foe 35% stronger shrugs off ${status} about that often and the fight says so`, shrugged.toFixed(2))
+    check(r.filter((x) => x.said).every((x) => x.until === undefined), `what it shrugs off leaves no ${status}`)
   }
+  const span = (x) => Math.max(...runs(x, 'spores').map((r) => r.until ?? 0))
+  check(span(1) === 1 + SPAN.blind && span(1.35) === 2, 'what lands on a stronger foe wears off sooner', `${span(1)} vs ${span(1.35)}`)
+}
+
+// The pulled blow (combat.md, Stance)
+{
+  const big = () => creature('a', { level: 60, moves: ['bite'] })
+  const round = (f) => resolveRound(f, new Map([['p', { actions: { a: { kind: 'move', move: 'bite', target: 'w' } } }]]))
+  const noble = solo(1, [big()], [creature('w', { level: 5 })], { stance: 'noble' })
+  round(noble)
+  const w = noble.creatures.get('w')
+  check(w.hp === pulledTo(w) && w.gone === null, 'a noble blow that would kill a wild creature stops at the floor', `${w.hp} of ${w.maxHp}`)
+  round(noble)
+  check(w.gone === 'spent', 'a second noble blow on a creature at the floor spends it')
+  const ruthless = solo(2, [big()], [creature('w', { level: 5 })])
+  round(ruthless)
+  check(ruthless.creatures.get('w').gone === 'spent', 'a ruthless blow is not pulled')
+  const dirty = startFight({ seed: 3, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: false, six: [big()], out: ['a'] }], wild: [creature('w', { level: 5 })], corrupt: true })
+  round(dirty)
+  check(dirty.creatures.get('w').gone === 'spent', 'a corrupted foe is not pulled')
+  const full = startFight({ seed: 4, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: false, six: [big()], out: ['a'] }], wild: [creature('w', { level: 5 })] })
+  round(full)
+  check(full.creatures.get('w').gone === 'spent', 'with a full Pocket there is no tame to save the blow for')
 }
 
 console.log(failures ? `\n${failures} FAIL` : '\nall ok')

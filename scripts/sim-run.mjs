@@ -38,7 +38,7 @@ const cover = (x, z) => rasterAt(pkg.cover, x, z) / 255
 const corrupt = decodeRaster(new Uint8Array(readFileSync(`${pkg.base}/corrupt.bin`)))
 const bodies = JSON.parse(readFileSync(resolve(ROOT, 'public/creatures/roster/roster.json'), 'utf8')).forms
 let saved = null
-const game = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: { read: () => saved, write: (s) => { saved = s } }, bodies, cover, corrupt, vaultKey: () => true })
+const game = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: { read: () => saved, write: (s) => { saved = s } }, bodies, cover, corrupt })
 const bot = new Bot(game, ground, { maxTicks: MAX_TICKS })
 
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '-')
@@ -287,6 +287,7 @@ game.apply = (ev) => {
     case 'buy-slot': emit({ k: 'town' }, `buys a Pocket slot at the enchanter (${game.party.pocket.slots} slots, ${game.purse.coins} coin left)`); break
     case 'tend': emit({ k: 'town' }, 'has her creatures tended'); break
     case 'swimquest': emit({ k: 'beat', beat: 'swimquest' }, 'swims the swim quest: swimming unlocked'); break
+    case 'door-touch': emit({ k: 'beat', beat: 'door-touch' }, `an apex touches the door (${game.progress.touched.size} of 6 lit)`); break
     case 'vault-open': emit({ k: 'beat', beat: 'vault-open' }, 'opens the Vault'); break
     case 'portal-enter': emit({ k: 'beat', beat: 'portal-enter' }, `steps into portal ${ev.id}`); break
     case 'hurt': emit({ k: 'hurt', n: ev.n }, `falls hard: ${ev.n} hp`); break

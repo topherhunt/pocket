@@ -16,6 +16,7 @@ import { timeOf } from '../src/pocket/wild-world.js'
 import { FORMS } from '../src/pocket/stats.js'
 import { give } from '../src/v2/shops/economy.js'
 import { starterForm } from '../src/v2/fight/party.js'
+import { APEXES } from '../src/game/play/vault.js'
 import { decodeRaster, rasterAt } from '../src/world/raster.js'
 import { hutLayout } from '../src/v2/layers/hut.js'
 
@@ -41,9 +42,7 @@ const corrupt = decodeRaster(new Uint8Array(readFileSync(`${pkg.base}/corrupt.bi
 const ground = worldGround(pkg)
 const cover = (x, z) => rasterAt(pkg.cover, x, z) / 255
 const memory = (text = null) => ({ read: () => text, write: (s) => { text = s } })
-// The Vault's key is stubbed open for both twins: the real one needs six apexes tamed through the quest chain.
-const YES = () => true
-const make = (save = memory(), vaultKey = undefined) => new PocketGame({ world: { ...pkg.world, seed: SEED }, ground, rule, clock: new WorldClock({ anchorMs: 0 }), save, bodies, cover, corrupt, ...(vaultKey === undefined ? {} : { vaultKey }) })
+const make = (save = memory()) => new PocketGame({ world: { ...pkg.world, seed: SEED }, ground, rule, clock: new WorldClock({ anchorMs: 0 }), save, bodies, cover, corrupt })
 const live = (g) => g.wild.creatures.filter((c) => c.mode !== 'gone' && c.dying === null)
 
 // What a peer must agree on: the clock, her place, the creatures, the fight on screen, the save, and the groups the source deals round her.
@@ -170,9 +169,11 @@ const seedDoc = armed(() => {
   const g = make()
   const clean = g.guardians.roster.filter((q) => !q.corrupt).sort((a, b) => a.level - b.level || a.id - b.id)
   for (const q of clean.slice(1, after)) g.progress.beat(q.id, pkg.world.content)
-  g.party.syncSlots(3)
+  g.party.syncSlots(4)
   g.party.add(starterForm(SEED), 100, 50)
   g.party.add(WATER_FORM, 30, 50)
+  g.party.add(APEXES[0].form, 60, 80) // the last plate: the others are lit in the save
+  for (const a of APEXES.slice(1)) g.progress.touched.add(a.biome)
   g.purse = give(g.purse, {}, 1000)
   return { text: JSON.stringify(g.snapshot()), first: clean[0] }
 })
@@ -184,10 +185,10 @@ const swimHome = (() => {
 })()
 
 const late = { marks: [], log: null, savedAt: -1, saved: null }
-const LATE_TYPES = ['hurt', 'town-talk', 'buy-slot', 'tend', 'challenge', 'swimquest', 'vault-open', 'portal-enter']
+const LATE_TYPES = ['hurt', 'town-talk', 'buy-slot', 'tend', 'challenge', 'swimquest', 'door-touch', 'vault-open', 'portal-enter']
 armed(() => {
-  const A = make(memory(seedDoc.text), YES)
-  check(A.progress.guardians.size === after - 1 && A.party.creatures.size === 3 && A.purse.coins >= 1000, `the late game loads from its save: ${A.progress.guardians.size} guardians beaten, ${A.party.creatures.size} creatures, ${A.purse.coins} coins`)
+  const A = make(memory(seedDoc.text))
+  check(A.progress.guardians.size === after - 1 && A.party.creatures.size === 4 && A.purse.coins >= 1000, `the late game loads from its save: ${A.progress.guardians.size} guardians beaten, ${A.party.creatures.size} creatures, ${A.purse.coins} coins`)
   const mark = (name) => late.marks.push({ name, n: A.log.length, state: stateOf(A) })
   const stand = (x, z) => A.teleport(x, ground.surface(x, z), z)
   const at = new Map(townStations(A).map((s) => [s.id, s]))
@@ -225,6 +226,7 @@ armed(() => {
   A.apply({ type: 'swimquest' })
   const { vault, portals } = pkg.world.places
   A.teleport(vault.x, vault.y, vault.z)
+  A.apply({ type: 'door-touch', id: [...A.party.creatures.values()].find((c) => c.form === APEXES[0].form).id })
   A.apply({ type: 'vault-open' })
   A.teleport(portals[0].x, portals[0].y, portals[0].z)
   applyQuiet(A, { type: 'portal-enter', id: portals[0].id })
@@ -237,7 +239,7 @@ armed(() => {
 console.log(`  checkpoints: ${late.marks.map((m) => `${m.name} @${m.n}`).join(', ')}`)
 
 {
-  const { T, diverged, captured } = replay(make(memory(seedDoc.text), YES), late.log, late.marks, { capture: late.savedAt })
+  const { T, diverged, captured } = replay(make(memory(seedDoc.text)), late.log, late.marks, { capture: late.savedAt })
   check(diverged.length === 0, 'a twin fed the late game\'s log holds the same state at every checkpoint', diverged.join())
   const last = late.marks.at(-1)
   check(stateOf(T) === last.state, `the late game's final states are byte-identical: ${last.state.length} bytes`)
@@ -245,13 +247,14 @@ console.log(`  checkpoints: ${late.marks.map((m) => `${m.name} @${m.n}`).join(',
 
   // Two games loaded from the inn's save (one each side's) and fed the rest of the log end byte-identical, and with the save of the game that never stopped.
   const rest = late.log.slice(late.savedAt)
-  const resume = (text) => armed(() => { const R = make(memory(text), YES); for (const ev of rest) applyQuiet(R, ev); return R })
+  const resume = (text) => armed(() => { const R = make(memory(text)); for (const ev of rest) applyQuiet(R, ev); return R })
   const R1 = resume(late.saved), R2 = resume(captured)
   check(stateOf(R1) === stateOf(R2), `two games loaded from the inn's save and fed the last ${rest.length} events end byte-identical`)
   check(JSON.stringify(R1.snapshot()) === JSON.stringify(JSON.parse(last.state).save), 'a game resumed from the inn\'s save ends with the same save as the one that never stopped', differing(JSON.stringify(R1.snapshot()), JSON.stringify(JSON.parse(last.state).save)))
 
   const hole = late.log.findIndex((e) => e.type === 'buy-slot')
-  const missed = replay(make(memory(seedDoc.text), YES), late.log, late.marks, { skip: hole })
+  let missed // a later event the twin can no longer take diverges as surely as a differing state
+  try { missed = replay(make(memory(seedDoc.text)), late.log, late.marks, { skip: hole }) } catch (e) { missed = { diverged: [e.message] } }
   check(missed.diverged.length > 0, 'a twin that misses the buy-slot event diverges from the local game', `event ${hole}: ${missed.diverged.join('; ')}`)
 }
 

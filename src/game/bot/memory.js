@@ -33,7 +33,7 @@ export class Memory {
     const f = this.#of(form)
     f.elements = FORMS[form].elements
     for (const m of moves) f.moves.add(m)
-    if (outcome === 'won') f.won++
+    if (outcome === 'won') { f.won++; f.fledAt = -Infinity }
     else if (outcome === 'fled') { f.fled++; f.fledAt = top } else f.lost++
   }
 
@@ -59,7 +59,7 @@ export class Memory {
     return r === undefined || r.packs.length === 0 ? 1 : r.packs.reduce((a, b) => a + b, 0) / r.packs.length
   }
 
-  /** Whether a form she fled from lives in `room` and she has not grown FLED_MARGIN levels since. */
+  /** Whether a form she fled from lives in `room` and she has neither beaten it since nor grown FLED_MARGIN levels. */
   frightening(room, top) {
     const r = this.rooms.get(room)
     return r !== undefined && [...r.forms].some((form) => this.forms.get(form).fled > 0 && top < this.forms.get(form).fledAt + FLED_MARGIN)

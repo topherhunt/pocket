@@ -62,7 +62,7 @@ export const HABITATS = {
   Peatling: { forms: { Peatling: 'C' }, biomes: ['swamp'], ground: ['open', 'edge'], group: [1, 3], hours: ALL_DAY, diet: 'herb', active: 'day', reacts: 'flee', nest: ['bank', 'wood'] },
   Fogwing: { forms: { Fogwing: 'S' }, biomes: ['swamp'], ground: ['open', 'edge'], group: [1, 1], hours: ['night'], diet: 'herb', active: 'night', reacts: 'ignore', nest: ['wood'] },
   Cinderbog: { forms: { Cinderbog: 'S' }, biomes: ['swamp'], ground: ['bank', 'open'], group: [1, 1], hours: ALL_DAY, diet: 'herb', active: 'day', reacts: 'defend', nest: ['open', 'bank'] },
-  Morrowmaw: { forms: { Morrowmaw: 'A' }, biomes: ['swamp'], ground: ['still', 'far'], group: [1, 1], hours: ALL_DAY, diet: 'herb', active: 'day', reacts: 'ignore', nest: ['still'] },
+  Morrowmaw: { forms: { Morrowmaw: 'A' }, biomes: ['swamp'], ground: ['still', 'far'], group: [1, 1], hours: ALL_DAY, diet: 'herb', active: 'day', reacts: 'ignore', nest: ['still'], lair: 'pool' },
   // jungle
   Greatcoil: { forms: { Coilet: 'H', Vinecoil: 'S', Greatcoil: 'A' }, biomes: ['jungle'], ground: ['wood', 'bank'], group: [1, 1], hours: ALL_DAY, diet: 'pred', active: 'day', reacts: { Coilet: 'flee', Vinecoil: 'stalk', Greatcoil: 'display' }, nest: ['bank'] },
   Nightpelt: { forms: { Dapplekit: 'H', Nightpelt: 'F' }, biomes: ['jungle'], ground: ['bank', 'wood'], group: [1, 1], hours: ['dusk', 'night'], diet: 'pred', active: 'night', reacts: { Dapplekit: 'flee', Nightpelt: 'stalk' } },

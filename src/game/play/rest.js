@@ -18,6 +18,11 @@ export function bedAt(world, bed) {
 export function sleepAt({ world, bed, at, health, party, clock }) {
   const b = bedAt(world, bed)
   if (Math.hypot(at.x - b.x, at.z - b.z) > BED_REACH_M) throw new Error(`rest: ${Math.hypot(at.x - b.x, at.z - b.z).toFixed(1)} m from the bed, reach is ${BED_REACH_M}`)
+  return passNight({ health, party, clock })
+}
+
+/** Heals her and her party and skips the clock to the next morning. Returns the hours passed. */
+export function passNight({ health, party, clock }) {
   health.heal()
   party.healAll()
   const to = (MORNING_HOUR - clock.hour + 24) % 24

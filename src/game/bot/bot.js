@@ -1,21 +1,23 @@
 // The main-line bot (design/pocket/systems/v5-client.md §C): plays a headless PocketGame from the wreck to the Vault through its public actions (apply and the methods over it), planning rooms as the sim's room-world does. It plays as a learning player (memory.js): it fights where its best creature stands above the room's creatures, tames to keep a varied roster, talks to and feeds its walkers, and runs only from a fight it is losing. Reads state freely; changes it only by events. No Math.random, no wall clock.
 //
-// `steps()` yields at each beat, so a browser driver can photograph them; `run()` drains it. Two stand-ins, reported as design gaps: the Vault key is the constructor's `vaultKey` (M2 cannot earn it), and the tame comes after the enchanter, since the starter fills the Pocket's one slot. `roster: 'single'` tames only the Water creature the swim needs.
+// `steps()` yields at each beat, so a browser driver can photograph them; `run()` drains it. `roster: 'single'` tames only the Water creature the swim needs.
 
-import { picks } from '../../pocket/sim/policy.js'
+import { TAME_ABOVE, picks } from '../../pocket/sim/policy.js'
 import { menu } from '../../pocket/field.js'
 import { WALKING } from '../../pocket/pocket.js'
 import { evolveLevel } from '../../pocket/evolution.js'
-import { FORMS, formStats, worth } from '../../pocket/stats.js'
+import { damage } from '../../pocket/combat.js'
+import { FORMS, fighter, formStats, worth } from '../../pocket/stats.js'
 import { HUNTER_LEASH_M } from '../../pocket/encounter.js'
 import { bedAt } from '../play/rest.js'
 import { elderOf, innBed, townOffers, townStations, TOWN_REACH_M } from '../play/town.js'
 import { swimQuestOf, swimRefusal } from '../play/swim.js'
 import { REARM_S } from '../play/guardians.js'
+import { doorTouchers } from '../play/vault.js'
 import { townBedAt, firstTownOf } from '../world/buildings.js'
 import { careOffers } from '../play/care.js'
 import { Memory } from './memory.js'
-import { Gates, nearestNode, pathCost, route, walkGraph } from './route.js'
+import { beeline, Gates, nearestNode, pathCost, route, walkGraph } from './route.js'
 
 const DT = 0.1
 const STEP_M = 1.4 * DT
@@ -51,6 +53,12 @@ const MERCY_LEVELS = 6
 const RUN_BELOW = 0.3
 /** Ticks between her checks for a creature to talk to or feed. */
 const CARE_EVERY = 600
+/** Levels over a guardian that earlier losses can ask of her best creature: past these she only rotates her lead, or a room with no XP left would hold her for ever. */
+const FAIL_LEVELS = 3
+/** She takes on a lair at this many levels over it: an apex at her own level is a 5% tame (scripts/check-pocket-taming.mjs). */
+const APEX_OVER = 4
+/** Walks to a lair before she calls it stuck. */
+const APEX_TRIES = 200
 
 const isWater = (form) => FORMS[form].elements.includes('Water')
 /** Whether `c` has the levels for its next form short of an apex, which comes only by quest. Only a walker evolves, so this one must walk. */
@@ -77,8 +85,10 @@ export class Bot {
     this.turnedAt = 0
     this.patrolK = 0
     this.swum = false
-    const wholly = this.gates.wholly
-    this.required = this.world.places.guardians.filter((g) => !g.corrupt && !wholly.has(g.room) && !wholly.has(g.beyond))
+    this.foe = null // the guardian she is walking up to: her lead is picked against it
+    this.apexing = false // past the guardians: she tames only the six
+    const { room, after } = swimQuestOf(this.world)
+    this.required = beeline(this.world, [room, this.world.places.vault.room, ...this.world.content.rooms.filter((r) => r.apex.length > 0).map((r) => r.id)], after)
   }
 
   /** Played minutes: ticks of play, not hours slept. */
@@ -139,8 +149,15 @@ export class Bot {
       this.#grind()
     }
 
+    this.apexing = true
+    for (const lair of game.lairs().sort((a, b) => a.level - b.level || a.room - b.room)) {
+      const tries = this.#tameApex(lair)
+      yield this.#beat('apex', `${lair.form} L${lair.level} room ${lair.room}, ${tries} walks`)
+    }
+
     const vault = world.places.vault
     this.#goTo(vault)
+    for (const id of doorTouchers(game)) game.apply({ type: 'door-touch', id })
     game.apply({ type: 'vault-open' })
     yield this.#beat('vault')
     const portal = this.#nearestBy(world.places.portals)
@@ -266,14 +283,28 @@ export class Bot {
     const rest = all.filter((c) => !carries.includes(c)).sort((a, b) => readyToEvolve(b) - readyToEvolve(a) || potential(b.form) - potential(a.form) || b.level - a.level || (a.id < b.id ? -1 : 1))
     const water = all.filter((c) => isWater(c.form))
     const swimmer = !this.swum && this.#swimOpen() && !carries.some((c) => isWater(c.form)) ? water.sort((a, b) => b.level - a.level).slice(0, 1) : []
-    const lead = [...swimmer, ...carries, ...rest.filter((c) => !swimmer.includes(c)).slice(0, 1)].slice(0, WALKING).map((c) => c.id)
+    const front = this.foe === null ? [] : this.#leadAgainst(this.foe, all)
+    const lead = [...new Set([...front, ...swimmer, ...carries, ...rest.filter((c) => !swimmer.includes(c)).slice(0, 1)])].slice(0, WALKING).map((c) => c.id)
     if (lead.join() !== party.lead.join()) this.game.apply({ type: 'creature-lead', ids: lead })
 
-    if (party.free > 0 || party.pocket.slots < PARTY) return
+    if (this.apexing || party.free > 0 || party.pocket.slots < PARTY) return
     const spare = rest.filter((c) => !(water.length === 1 && isWater(c.form)))
     if (spare.length === 0) return
     const weakest = spare.at(-1)
     if (this.memory.fought().some((f) => !all.some((c) => c.form === f) && potential(f) >= UPGRADE * potential(weakest.form))) this.game.apply({ type: 'creature-release', id: weakest.id })
+  }
+
+  // One creature meets a lone foe, and the wrong one is spent before it acts: she leads with whichever wins the exchange of best blows, the first blow going to the faster, and each time that loses, the next best.
+  #leadAgainst(g, all) {
+    const foe = fighter('foe', this.game.guardians.byId.get(g.id).form, g.level, {})
+    const best = (x, y) => Math.max(...x.moves.filter((m) => m.power > 0).map((m) => damage(x, y, m, { roll: 1 })))
+    const edge = (c) => {
+      const mine = fighter(c.id, c.form, c.level, {})
+      const hits = (x, y) => Math.ceil(y.maxHp / best(x, y))
+      return hits(foe, mine) - hits(mine, foe) + (mine.speed > foe.speed ? 0.5 : 0)
+    }
+    const ranked = all.filter((c) => this.game.party.fit(c)).sort((a, b) => edge(b) - edge(a) || (a.id < b.id ? -1 : 1))
+    return ranked.length === 0 ? [] : [ranked[(this.fails.get(g.id) ?? 0) % ranked.length]] // none fit: a wild fight on the way spent them all
   }
 
   // Talks to each walking creature that will hear her and feeds it a food it likes when she holds one.
@@ -404,7 +435,7 @@ export class Bot {
     const way = !this.swum && game.progress.guardians.size >= after && !this.gates.reach(here).has(room) ? this.gates.doors(here, room, new Set(open.map((g) => g.id))) : null
     let best = null
     for (const g of this.required) {
-      if (game.guardians.beaten(g.id) || g.level + (this.fails.get(g.id) ?? 0) > top) continue
+      if (game.guardians.beaten(g.id) || g.level + Math.min(FAIL_LEVELS, this.fails.get(g.id) ?? 0) > top) continue
       const ids = this.#routeFrom(nearestNode(this.world, g.x, g.z, g.room), g.id)
       if (ids === null) continue
       const cost = pathCost(this.walk, this.gates, ids)
@@ -418,6 +449,8 @@ export class Bot {
   #meet(g) {
     const { game } = this
     if (this.#restDue()) this.#rest()
+    this.foe = g
+    this.#team()
     const before = this.fights.guardian
     const spent = () => this.#restDue() && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z))
     const out = this.#leg({ x: g.x, z: g.z }, g.id, spent)
@@ -425,9 +458,39 @@ export class Bot {
     // Back within REARM_S of a lost fight with it, she waits for its challenge.
     for (let t = 0; out === 'ok' && !game.fight.on && !game.guardians.beaten(g.id) && t * DT <= REARM_S; t++) this.#tick()
     if (game.fight.on) this.#fight()
+    this.foe = null
     if (game.guardians.beaten(g.id)) return 'beaten'
     if (this.fights.guardian === before) throw new Error(`Bot: reached guardian ${g.id} without its challenge`)
     return 'lost'
+  }
+
+  // ---- The apexes
+
+  /** Grinds to APEX_OVER over the lair, frees a place in her six, and walks to it until the apex joins her. Returns the walks it took. */
+  #tameApex(lair) {
+    const { game } = this
+    const held = () => [...game.party.creatures.values()].some((c) => c.form === lair.form)
+    let tries = 0
+    while (!held()) {
+      if (this.#restDue() && this.#rest()) continue
+      if (this.#top() < lair.level + APEX_OVER) { this.#grind(); continue }
+      if (++tries > APEX_TRIES) throw new Error(`Bot: ${APEX_TRIES} walks to the ${lair.form} without taming it: ${this.#status()}`)
+      this.#makeRoom()
+      const before = this.fights.all
+      this.#leg(lair)
+      if (this.fights.all === before) this.#rest() // it is gone until the next roll day
+    }
+    return tries
+  }
+
+  // Six places for the six: the slots first, then the weakest creature that is no apex goes home.
+  #makeRoom() {
+    const { party } = this.game
+    if (party.free > 0) return
+    if (party.pocket.slots < PARTY && this.#buySlots()) return
+    const spare = [...party.creatures.values()].filter((c) => FORMS[c.form].tier !== 'A').sort((a, b) => worth(formStats(a.form, a.level)) - worth(formStats(b.form, b.level)) || (a.id < b.id ? -1 : 1))
+    if (spare.length === 0) throw new Error(`Bot: no creature to release for an apex: ${this.#status()}`)
+    this.game.apply({ type: 'creature-release', id: spare[0].id })
   }
 
   // ---- Fights
@@ -507,7 +570,8 @@ export class Bot {
     const { party } = this.game
     const form = enc.pack[0].form
     if (party.free === 0 || enc.corrupt || enc.pack.some((p) => p.form !== form)) return false
-    if ([...party.creatures.values()].some((c) => c.form === form)) return false
+    if ([...party.creatures.values()].some((c) => c.form === form) || enc.pack[0].level > this.#top() + TAME_ABOVE) return false
+    if (this.apexing) return FORMS[form].tier === 'A'
     if (isWater(form)) return true
     if (this.roster === 'single') return false
     if (this.memory.knows(form) && [...party.creatures.values()].every((c) => potential(form) >= UPGRADE * potential(c.form))) return true

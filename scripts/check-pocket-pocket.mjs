@@ -14,15 +14,17 @@ const throws = (fn) => {
   return false
 }
 
-check(slotPrice(2) === 10 && slotPrice(30) === 150 && slotPrice(150) === 750, 'slots 2, 30 and 150 cost 10, 150 and 750')
+check(slotPrice(3) === 10 && slotPrice(30) === 145 && slotPrice(150) === 745, 'slots 3, 30 and 150 cost 10, 145 and 745')
 let total = 0
-for (let n = 2; n <= 150; n++) total += slotPrice(n)
-check(Math.abs(total - 56600) < 100, 'all 149 slots cost about 56,600 coin', `${total}`)
+for (let n = 3; n <= 150; n++) total += slotPrice(n)
+check(Math.abs(total - 55900) < 100, 'all 148 slots cost about 55,900 coin', `${total}`)
 check(enchanterCap(0) === 5 && enchanterCap(3) === 20, 'an enchanter adds 5, and 5 more per relic studied')
 
 const p = new Pocket()
 p.seal('starter', 'Greypup')
-check(p.slots === 1 && p.free === 0 && p.six.has('starter'), 'a new Pocket has one slot, and the starter fills it and joins the six')
+check(p.slots === 2 && p.free === 1 && p.six.has('starter'), 'a new Pocket has two slots; the starter fills one and joins the six')
+p.seal('second', 'Sproutfawn')
+check(p.free === 0, 'a second creature fits before any enchanter')
 check(throws(() => p.seal('wolf', 'Greypup')),'with no free slot, nothing more can be sealed')
 
 const town = { sold: 0, relics: 0 }

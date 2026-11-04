@@ -23,7 +23,7 @@ import { TEND_FEE, buySlot, createEnchanter, createPurse, give, openShop, receiv
 import { rolesOf } from '../../v2/shops/roles.js'
 import { SLEEP } from '../../v2/vitals.js'
 import { STOCK, brewBench, forage, sellSpare, startKit, stockUp } from './kit.js'
-import { playField } from './policy.js'
+import { TAME_ABOVE, playField } from './policy.js'
 
 // The pacing of a playthrough, in play-minutes and metres. These are the sim's own: how a player spends a minute, not the game's rules.
 export const PLAY = {
@@ -144,7 +144,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
     if (out.length === 0) { rep.skipped++; return { result: 'nobody', tamed: null } }
     party.rotate(day())
     const lone = members.length === 1
-    const intent = style === 'reckless' ? 'reckless' : !trainer && !untameable && style !== 'ruthless' && lone && party.free > 0 && !party.pocket.held().has(members[0].form) ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
+    const intent = style === 'reckless' ? 'reckless' : !trainer && !untameable && style !== 'ruthless' && lone && party.free > 0 && !party.pocket.held().has(members[0].form) && members[0].level <= topLevel() + TAME_ABOVE ? 'tame' : style === 'noble' ? 'noble' : 'ruthless'
     const wild = members.map((m, i) => fighter(`w${i}`, m.form, m.level))
     const f = startFight({ seed: fightSeed++, players: [{ id: 'you', side: 'A', stance: intent === 'ruthless' || intent === 'reckless' ? 'ruthless' : 'noble', freeSlot: party.free > 0 && !trainer && !untameable, six: party.six(), out }], wild, corrupt: untameable })
     f.players.get('you').hp = hp
@@ -293,7 +293,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
       const ench = enchanters.get(town.id)
       for (;;) {
         const o = slotOffer(party.pocket, ench)
-        if (party.free > 0 || !o.left || S.purse.coins - o.fee < PLAY.reserveCoin) break
+        if (party.free > 1 || !o.left || S.purse.coins - o.fee < PLAY.reserveCoin) break // one spare, so the next tame needs no walk back
         S.purse = buySlot(S.purse, party.pocket, ench)
         rep.spent.slot += o.fee
         rep.slotsBought++
@@ -408,8 +408,8 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
     quest({ type: 'testimony' })
     for (const c of [...party.creatures.values()]) if (!c.starter) party.release(c.id)
     party.syncSlots(Math.max(party.pocket.slots, 6))
-    const top = Object.values(FORMS).filter((F) => F.tier === 'F')
-    while (party.free > 0) party.add(top.splice(Math.floor(r() * top.length), 1)[0].form, PLAY.finaleLevel, 80)
+    const top = Object.values(FORMS).filter((F) => F.tier === 'A')
+    while (party.creatures.size < 6) party.add(top.splice(Math.floor(r() * top.length), 1)[0].form, PLAY.finaleLevel, 80)
     for (const c of party.creatures.values()) {
       while (FORMS[c.form].into && FORMS[FORMS[c.form].into].tier !== 'A') c.form = FORMS[c.form].into
       party.pocket.evolved(c.id, c.form)

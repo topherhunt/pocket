@@ -281,7 +281,7 @@ export class WildWorld {
     const key = m.form.toLowerCase()
     const body = this.bodies[key]
     if (!body) throw new Error(`wild-world: no roster body for ${m.form}`)
-    const swims = SWIMS.has(g.family)
+    const swims = SWIMS.has(g.family) || g.pool === true
     let hx = m.x, hz = m.z
     if (!this.#ok(swims, hx, hz)) { hx = g.x; hz = g.z }
     if (!this.#ok(swims, hx, hz)) return null

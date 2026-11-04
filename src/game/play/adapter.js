@@ -5,6 +5,7 @@
 
 import { NONE, TILE, columnOf, tileName } from '../../world/format.js'
 import { WILD } from '../../v5/wild.js'
+import { MOVE } from '../../v5/move.js'
 
 /** How far round a town site the layout samples the ground, metres. */
 export const TOWN_M = 128
@@ -105,6 +106,20 @@ export function worldGround({ world, manifest, tiles }) {
         const a = ownedFloor(room, X - 1, Z), b = ownedFloor(room, X + 1, Z), d = ownedFloor(room, X, Z - 1), e = ownedFloor(room, X, Z + 1)
         if (a === null || b === null || d === null || e === null) return null
         return Math.hypot(b - a, e - d) / 2 <= WILD.slope ? y : null
+      }
+    },
+    // The water surface where `room` owns a column too deep to wade, else null: what only a swimmer reaches.
+    swimOnly(room) {
+      const own = box(room)
+      return (x, z) => {
+        const X = Math.round(x), Z = Math.round(z)
+        if (!inBox(own, X, Z)) return null
+        col(X, Z)
+        if (tile === null || tile.region[c] !== room) return null
+        const w = tile.water[c], s = topSpan()
+        if (w === NONE || s < 0) return null
+        const y = tile.waters[w].y
+        return y - tile.top[s] > MOVE.wade ? y : null
       }
     },
     coastM(x, z) {

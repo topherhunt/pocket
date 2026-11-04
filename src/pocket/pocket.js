@@ -1,6 +1,7 @@
 // The Pocket's rules, design/pocket/systems/pocket.md: slots, the enchanter's prices, the six, and who walks beside you.
 // scripts/check-pocket-pocket.mjs holds them to the doc.
 
+export const START_SLOTS = 2
 export const SLOT = { first: 10, step: 5, perEnchanter: 5, perRelic: 5 }
 export const SIX = 6
 export const WALKING = 3
@@ -19,10 +20,10 @@ export function retuneFee(seed) {
   return RETUNE.min + Math.floor((r / RETUNE.charging) * (RETUNE.max - RETUNE.min + 1))
 }
 
-/** Coin for slot `n` (2 is the first one bought). */
+/** Coin for slot `n` (3 is the first one bought). */
 export function slotPrice(n) {
-  if (!Number.isInteger(n) || n < 2) throw new Error(`slotPrice: slot ${n}`)
-  return SLOT.first + SLOT.step * (n - 2)
+  if (!Number.isInteger(n) || n <= START_SLOTS) throw new Error(`slotPrice: slot ${n}`)
+  return SLOT.first + SLOT.step * (n - START_SLOTS - 1)
 }
 
 /** How many slots one enchanter can add in all, given the relics you've brought them. */
@@ -30,7 +31,7 @@ export const enchanterCap = (relics) => SLOT.perEnchanter + SLOT.perRelic * reli
 
 export class Pocket {
   constructor() {
-    this.slots = 1
+    this.slots = START_SLOTS
     this.tamed = new Map() // id -> the forms it has been while yours
     this.six = new Set()
     this.walking = new Set()

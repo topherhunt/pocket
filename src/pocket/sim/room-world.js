@@ -1,7 +1,7 @@
 // The v5 room graph as the journey sim walks it (design/pocket/systems/playtest-sim.md, v5 world): the same interface as world.js, over a room graph + planContent + roomWild, from planGraph or from a baked world.json (`planShape` and `worldShape` give each the rooms' discs and doors). The player walks the rooms along the graph, door to door; wild groups come from roomWild on a disc standing in for each room's floor; Guardians stand on the biome doors and are fought on the way through; wholly corrupted rooms wait for the finale; the swim unlock is entering the swamp's swimquest room. Pure and three-free.
 
 import { WILD, dangerOf, guardianAt, roomWild } from '../../v5/wild.js'
-import { CONTENT } from '../../v5/content.js'
+import { CONTENT, guardTier } from '../../v5/content.js'
 import { ROOM5 } from '../../v5/room-lab.js'
 import { BIOME_TIER } from '../danger.js'
 
@@ -118,7 +118,7 @@ export function createRoomWorld({ graph, content, seed, shape }) {
   for (const r of R) r.c.pois.filter((p) => p.kind === 'corruption').forEach((p, k) => {
     const a = (r.id * 2.399 + k * 1.7), at = { x: r.x + Math.cos(a) * r.rad * 0.4, z: r.z + Math.sin(a) * r.rad * 0.4 }
     const level = p.whole ? r.c.level.hi + CONTENT.corrupt.zoneOver : p.guard.level
-    const tier = p.whole ? (level >= CONTENT.guard.formidableFrom ? 'formidable' : 'seasoned') : p.guard.tier
+    const tier = p.whole ? guardTier(level) : p.guard.tier
     const id = p.whole ? `room${r.id}` : `glade${r.id}_${k}`
     const g = guardianAt({ id, tier, level, biome: r.c.biome }, { x: at.x + 5, z: at.z, y: SEA_OFFSET, inside: [at.x, at.z - 10] }, { seed }), m = g.members[0]
     zones.push({ id, room: r.id, whole: p.whole === true, biome: r.c.biome, seed: { x: at.x, z: at.z, room: r.id }, guardian: { form: m.form, family: g.family } })

@@ -19,7 +19,7 @@ const OPENING = ['wreck', 'survivor', 'pocket', 'hut-bed', 'first-win', 'town', 
 /** The swim's minute over the Vault's (check-v5-play's share). */
 const SWIM_SHARE = [0.5, 0.75]
 /** PocketGame's event types (game.js header). */
-const EVENTS = new Set(['tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'buy-slot', 'creature-talk', 'creature-lead', 'creature-release', 'creature-feed', 'tend', 'swimquest', 'vault-open', 'portal-enter'])
+const EVENTS = new Set(['tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'door-touch', 'buy-slot', 'creature-talk', 'creature-lead', 'creature-release', 'creature-feed', 'tend', 'swimquest', 'vault-open', 'portal-enter'])
 const MAX_TICKS = 3_000_000
 /** The first creature takes at least this long to L30 (00-requirements, pacing). */
 const L30_MINUTES = 180
@@ -41,8 +41,7 @@ if (pkg !== null) {
   const corrupt = decodeRaster(new Uint8Array(readFileSync(`${pkg.base}/corrupt.bin`)))
   const store = memory()
   // GAP: M2 cannot earn the Vault key (bot.js header), so it is stubbed as held.
-  const vaultKey = () => true
-  const game = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: store, bodies, cover, corrupt, vaultKey })
+  const game = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: store, bodies, cover, corrupt })
   const bot = new Bot(game, ground, { maxTicks: MAX_TICKS })
   const t0 = performance.now()
   let err = null
@@ -76,7 +75,7 @@ if (pkg !== null) {
 
   if (err === null) {
     game.save()
-    const back = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: store, bodies, cover, corrupt, vaultKey })
+    const back = new PocketGame({ world, ground, rule, clock: new WorldClock(), save: store, bodies, cover, corrupt })
     const a = JSON.stringify(game.snapshot()), b = JSON.stringify(back.snapshot())
     check(a === b, 'the final save loads back into a game with the same snapshot', `${a.length} chars`)
     check(back.progress.guardians.size === game.progress.guardians.size && back.progress.unlocks.swim === true, 'the loaded game holds her beaten guardians and the swim', `${back.progress.guardians.size} guardians`)

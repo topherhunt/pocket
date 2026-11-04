@@ -25,7 +25,7 @@ import { bedAt } from './rest.js'
 import { careOffers } from './care.js'
 import { swimRefusal } from './swim.js'
 import { elderOf, innBed, townOffers } from './town.js'
-import { installVault } from './vault.js'
+import { APEXES, doorLit, doorTouchers, installVault } from './vault.js'
 import { hutLayout } from '../../v2/layers/hut.js'
 import { BED_REACH_M } from '../../v2/vitals.js'
 import { mountCreatures } from '../world/creatures.js'
@@ -59,7 +59,7 @@ export async function mountPlay(ctx) {
   for (let k = 0; k < first.length; k += LOAD_BATCH) await Promise.all(first.slice(k, k + LOAD_BATCH).map((t) => loadTile(t.i, t.j)))
   const ground = worldGround({ world: source.world, manifest: source.manifest, tiles })
   const game = new PocketGame({ world: { ...source.world, seed: source.world.seed }, ground, rule, clock: new WorldClock({ anchorMs: 0 }), save, bodies, cover, corrupt })
-  const vault = installVault(game, { key: game.vaultKey })
+  const vault = installVault(game)
   const creatures = await mountCreatures({ THREE, scene, renderer, game, drawM: DRAW_M })
   const { places } = game.world
   const towns = places.towns.map((t) => ({ t, mesh: buildTownMesh(THREE, t) }))
@@ -69,7 +69,12 @@ export async function mountPlay(ctx) {
   const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
   const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages], ground, ready: settleReady })
   const people = await mountPeople({ scene, camera, world: game.world, ground })
-  const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portals: vault.portalsOpen }, drawM: DRAW_M })
+  const cardLayer = (form) => {
+    const layer = creatures.wc.pictures.get(form.toLowerCase())
+    if (layer === undefined) throw new Error(`mount: no far card for ${form}`)
+    return layer
+  }
+  const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portals: vault.portalsOpen }, door: { plates: APEXES.map((a) => ({ biome: a.biome, layer: cardLayer(a.form) })), pics: creatures.wc.cards.texture, touched: () => game.progress.touched }, drawM: DRAW_M })
   const asked = new Set()
   let warmed = false, saveIn = SAVE_EVERY_S, wasSelect = false, talk = null, care = false // `care`: the C key shows the feed and talk rows for her walking creatures
 
@@ -140,7 +145,10 @@ export async function mountPlay(ctx) {
     const swim = swimRefusal(game)
     const swimNeeds = { creature: 'a Water creature out', guardians: 'more guardians beaten' }
     if (swim !== 'done' && swim !== 'room') out.set('swimquest', { label: 'Learn to swim', detail: swim === null ? '' : `needs ${swimNeeds[swim]}`, enabled: swim === null, run: () => (game.apply({ type: 'swimquest' }), { name: 'The swamp', text: 'You can swim now.' }) })
-    if (vault.nearVault() && !vault.vaultOpen()) out.set('vault-open', { label: 'Open the Vault door', detail: '', enabled: game.vaultKey(game), run: () => (game.apply({ type: 'vault-open' }), { name: 'The Vault', text: 'The door sinks open: the parasail and the portals are yours.' }) })
+    if (vault.nearVault() && !vault.vaultOpen()) {
+      for (const id of doorTouchers(game)) out.set(`door-touch:${id}`, { label: `${game.party.get(id).form} touches the door`, detail: '', enabled: true, run: () => (game.apply({ type: 'door-touch', id }), { name: 'The Vault', text: `Its plate wakes, green under the black stone.` }) })
+      out.set('vault-open', { label: 'Open the Vault door', detail: `${game.progress.touched.size} of 6 lit`, enabled: doorLit(game), run: () => (game.apply({ type: 'vault-open' }), { name: 'The Vault', text: 'The door sinks open: the parasail and the portals are yours.' }) })
+    }
     const portal = vault.portalsOpen() ? vault.nearPortal() : null
     if (portal !== null) out.set('portal-enter', { label: 'Enter the portal', detail: '', enabled: true, run: () => ({ name: 'The portal', text: `Beyond it: ${vault.tryEnter().why}.` }) })
     return out

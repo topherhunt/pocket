@@ -21,7 +21,7 @@ const floors = new Map()
 for (const room of graph.rooms) {
   const ox = room.id * 1000
   const doors = graph.edges.filter((e) => e.a === room.id || e.b === room.id).map((e) => ({ to: e.a === room.id ? e.b : e.a, at: [ox + 5, 200], y: 5 }))
-  floors.set(room.id, { standable: () => 5, bounds: [ox, 0, ox + 400, 400], cover: () => 0.5, doors })
+  floors.set(room.id, { standable: (x, z) => 5 + z / 40, bounds: [ox, 0, ox + 400, 400], cover: () => 0.5, doors })
 }
 
 const content = planContent(graph, { seed: SEED })
@@ -111,11 +111,12 @@ const biomes = [...new Set(content.rooms.map((r) => r.biome))]
 const calm = (b) => wild.filter((r) => r.biome === b && !r.hard && !r.corrupt && r.id !== wreckRoom)
 const compared = biomes.filter((b) => calm(b).length > 0) // a biome whose every wild room is hard or corrupt has nothing to compare against; it is named, not passed
 check(compared.every((b) => share(hardRooms.filter((r) => r.biome === b), ['F']) > share(calm(b), ['F'])), `hard rooms roll more formidable members than the rest of their biome: ${compared.map((b) => `${b} ${(share(hardRooms.filter((r) => r.biome === b), ['F']) * 100).toFixed(0)}% vs ${(share(calm(b), ['F']) * 100).toFixed(0)}%`).join(', ')}${compared.length < biomes.length ? `; no calm room to compare in ${biomes.filter((b) => !compared.includes(b)).join(', ')}` : ''}`)
-check(hardRooms.every((r) => sweep(r).some((g) => g.members.some((m) => m.tier === 'F' || m.tier === 'A'))), `each of ${hardRooms.length} hard rooms rolls a formidable or apex member within eight days`)
+check(hardRooms.every((r) => sweep(r).some((g) => g.members.some((m) => m.tier === 'F'))), `each of ${hardRooms.length} hard rooms rolls a formidable member within eight days`)
+check(wild.every((r) => sweep(r).filter((g) => !g.lair).every((g) => g.members.every((m) => m.tier !== 'A'))), 'an apex form is only ever met in its lair')
 const lairs = content.rooms.flatMap((r) => r.apex.map((family) => ({ r, family })))
 check(lairs.length === 6 && new Set(lairs.map((l) => l.family)).size === 6, `six apex families each have a lair room: ${lairs.map((l) => `${l.family}@${l.r.id}`).join(' ')}`)
 const lairGroups = lairs.map(({ r, family }) => ({ r, family, gs: days.map((d) => run(r.id, { day: d, hour: 12 }).groups.filter((g) => g.lair && g.family === family)) }))
-check(lairGroups.every((l) => l.r.hard && l.gs.every((g) => g.length === 1 && g[0].members.length === 1 && g[0].members[0].tier === 'A' && g[0].members[0].level >= 80)) && lairGroups.every((l) => JSON.stringify(l.gs[0]) === JSON.stringify(l.gs[7])), 'each apex family spawns one fixed tier-A creature of level 80+ in its hard room, every day')
+check(lairGroups.every((l) => l.r.hard && l.gs.every((g) => g.length === 1 && g[0].members.length === 1 && g[0].members[0].tier === 'A' && g[0].members[0].level >= WILD.lair[0] && g[0].members[0].level <= WILD.lair[1])) && lairGroups.every((l) => JSON.stringify(l.gs[0]) === JSON.stringify(l.gs[7])), 'each apex family spawns one fixed tier-A creature in the lair band in its hard room, every day')
 check(lairGroups.every(({ r, gs: [[g]] }) => { const m = g.members[0]; return floors.get(r.id).standable(m.x, m.z) === m.y && !discs.get(r.id).some((d) => Math.hypot(m.x - d.x, m.z - d.z) <= d.r) }), 'every lair stands on standable ground outside the safe discs')
 check(content.rooms.every((r) => r.hard || all.get(r.id).groups.every((g) => !g.lair)), 'no lair outside a hard room')
 

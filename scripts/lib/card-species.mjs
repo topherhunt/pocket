@@ -1,13 +1,13 @@
 // The far cards the game must have, read from the banks on disk and the bake's species tables, independent of the page that photographs them. Labels match src/props/card-cache.js `photograph`: `flora/<id>`, `creature/<form>`.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { TREE_SPECIES, UNDERSTORY } from '../bake/dress.mjs'
+import { TREE_SPECIES, UNDERSTORY, BOULDER } from '../bake/dress.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const json = (f) => JSON.parse(readFileSync(resolve(ROOT, f), 'utf8'))
 
-// Not in flora.json: foliage-art.js builds these from the tree bank and the ship fern.
-const BUILT_FLORA = ['pine', 'fern']
+// Not in flora.json: foliage-art.js builds these from the tree bank, the ship fern and the boulder.
+const BUILT_FLORA = ['pine', 'fern', 'boulder']
 
 /** `{ all, used }`: every label the page must photograph, and the labels the baked world can place (a subset of `all`, or the bake is broken). */
 export function expectedCards() {
@@ -16,6 +16,7 @@ export function expectedCards() {
   const used = new Set()
   for (const ids of Object.values(TREE_SPECIES)) for (const id of ids) used.add(`flora/${id}`)
   for (const plants of Object.values(UNDERSTORY)) for (const [id] of plants) used.add(`flora/${id}`)
+  used.add(`flora/${BOULDER.species}`)
   return { all: [...flora, ...creatures], used: [...used] }
 }
 

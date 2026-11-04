@@ -87,14 +87,15 @@ const stockAt = (role, trust = 0) => openShop(role, { seed: 77, day: 3, trust, b
   check(throws(() => rest(createPurse(INN.room - 1), h)), 'a room beyond the purse throws')
   check(tend(createPurse(10)).coins === 10 - TEND_FEE && throws(() => tend(createPurse(TEND_FEE - 1))), `the handler's tending costs ${TEND_FEE}`)
   const pocket = new Pocket()
+  const start = pocket.slots
   const en = createEnchanter(5)
   const offer = slotOffer(pocket, en)
   const q = buySlot(createPurse(100), pocket, en)
-  check(pocket.slots === 2 && q.coins === 100 - offer.fee && en.sold === 1, 'a slot from the enchanter adds one Pocket slot for its price', `${offer.fee} coin`)
+  check(pocket.slots === start + 1 && q.coins === 100 - offer.fee && en.sold === 1, 'a slot from the enchanter adds one Pocket slot for its price', `${offer.fee} coin`)
   check(throws(() => buySlot(createPurse(0), new Pocket(), createEnchanter(5))), 'a slot beyond the purse throws')
   const doc = JSON.parse(JSON.stringify(savePurse(q, pocket, new Map([['t0:1', en]]))))
   const back = loadPurse(doc)
-  check(back.purse.coins === q.coins && back.pocket.slots === 2 && back.sold['t0:1'] === 1, 'the purse, the Pocket slots and the enchanter counts survive a save round trip')
+  check(back.purse.coins === q.coins && back.pocket.slots === start + 1 && back.sold['t0:1'] === 1, 'the purse, the Pocket slots and the enchanter counts survive a save round trip')
 }
 
 if (failures) {

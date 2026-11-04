@@ -108,7 +108,7 @@ const WORLD = rec({
   content: rec({
     opening: rec({ wreckRoom: int, townRoom: int, edge: int }),
     rooms: arr(rec({ id: int, biome: str, tier: int, level, coast: bool, safe: bool, corrupt: bool, hard: bool, apex: arr(str), pois: arr(rec({ kind: str, size: str })) })),
-    guardians: arr(rec({ id: int, edge: int, room: int, beyond: int, level: num, tier: oneOf('seasoned', 'formidable'), biome: str, corrupt: bool, visible: bool })),
+    guardians: arr(rec({ id: int, edge: int, room: int, beyond: int, level: num, tier: oneOf('common', 'seasoned', 'formidable'), biome: str, corrupt: bool, visible: bool })),
     locks: arr(rec({ id: int, edge: int, kind: maybe(str) })),
   }),
   places: rec({

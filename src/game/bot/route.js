@@ -23,6 +23,29 @@ export function nearestNode(world, x, z, room = null) {
  * The room graph's gates as src/pocket/sim/room-world.js keeps them: a oneWay edge runs a to b only, a wholly corrupted room is shut until the finale, a guardian's door opens once Progress holds its lock, and any other lock once its key room is known (the game does not enforce those; the sim's rule stands in).
  * `beaten(id)` is whether guardian `id` is beaten.
  */
+/** The clean guardians a beeline must beat: the lowest door in reach until every room of `targets` is known, then each one not needed dropped, highest first, keeping at least `least`. */
+export function beeline(world, targets, least) {
+  const beaten = new Set(), gates = new Gates(world, (id) => beaten.has(id))
+  // A one-way drop can strand her from a target `known` still lists, so every room she can stand in must reach every target.
+  const opens = () => {
+    gates.refresh()
+    if (!targets.every((room) => gates.known.has(room))) return false
+    return [...gates.known].every((from) => { const out = gates.reach(from); return targets.every((room) => out.has(room)) })
+  }
+  const doors = world.places.guardians.filter((g) => !g.corrupt && !gates.wholly.has(g.room) && !gates.wholly.has(g.beyond)).sort((a, b) => a.level - b.level)
+  while (!opens()) {
+    const next = doors.find((g) => !beaten.has(g.id) && (gates.known.has(g.room) || gates.known.has(g.beyond)))
+    if (next === undefined) throw new Error(`beeline: rooms ${targets.filter((r) => !gates.known.has(r)).join(', ')} stay shut with every clean door beaten`)
+    beaten.add(next.id)
+  }
+  for (const g of doors.toReversed()) {
+    if (beaten.size <= least) break
+    if (!beaten.delete(g.id)) continue
+    if (!opens()) beaten.add(g.id)
+  }
+  return doors.filter((g) => beaten.has(g.id))
+}
+
 export class Gates {
   constructor(world, beaten) {
     this.world = world

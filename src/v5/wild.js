@@ -7,9 +7,10 @@ import { HABITATS, TIER_ORDER, WOODED, inHours } from '../pocket/habitat.js'
 import { SPAWN, fitOf, regimeAt } from '../pocket/spawn.js'
 import { OVERGROWTH } from '../v4/graph.js'
 import { waterTerms } from './swamp-water.js'
+import { dist2 } from './sculpt.js'
 
 // `cell` metres per square holding at most one group (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A room of level L rolls tiers from danger L / `levelPerDanger` (+ `biomeTier` per biome tier above 1) through MIX; a tier whose first wild level is over `tierSlack` above the band's top is out of the roll. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. A `hard` room rolls from danger `hardDanger` with every tier open (formidable and apex included); a wholly `corrupt` room adds `corruptDanger`. `lairStep` is the grid (m) a room's apex lairs are sited on.
-export const WILD = { cell: 32, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16 }
+export const WILD = { cell: 32, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, lair: [50, 60], poolStep: 4 }
 
 const TIER_OF_NAME = { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }
 const TIER = (t) => TIER_ORDER.indexOf(t)
@@ -43,12 +44,12 @@ export const dangerOf = (room) => {
   return room.hard ? Math.max(d, WILD.hardDanger) : d
 }
 
-// Tier shares for `room`: MIX at its danger, without tiers that start wild far above its band (a hard room keeps them all), renormalised.
+// Tier shares for `room`: MIX at its danger, without tier A (an apex lives only in its lair) or tiers that start wild far above its band (a hard room keeps them), renormalised.
 function tierMix(room) {
   const mix = mixAt(dangerOf(room)), out = []
   let sum = 0
   for (const t of TIER_ORDER) {
-    const w = room.hard || wildBand(t)[0] <= room.level.hi + WILD.tierSlack ? mix[t] : 0
+    const w = t !== 'A' && (room.hard || wildBand(t)[0] <= room.level.hi + WILD.tierSlack) ? mix[t] : 0
     out.push([t, w])
     sum += w
   }
@@ -72,10 +73,10 @@ function rollLevel(room, tier, rand) {
  * The creatures of one room at `day`, `hour`: `{ groups, guardians }`.
  * `content` is planContent's result; `standable(x, z)` the room's floor height or null; `bounds` `[x0, z0, x1, z1]` the room's
  * extent; `safe` discs `{ x, z, r }` no creature stands in (a room with `safe` true and none is wholly safe); `cover(x, z)`
- * tree cover 0..1 (default: the biome's mean overgrowth); `water(x, z)` (swamp-water.js waterSampler; null: no water) lets water-ground families spawn in pools and channels; `doors` the room's exits `{ to, at: [x, z], y }`, one per guardian.
+ * tree cover 0..1 (default: the biome's mean overgrowth); `water(x, z)` (swamp-water.js waterSampler; null: no water) lets water-ground families spawn in pools and channels; `swimOnly(x, z)` the water surface where the room's column is too deep to wade (else null), which a pool lair needs (null: the room's water is unknown and the lair stands on land); `doors` the room's exits `{ to, at: [x, z], y }`, one per guardian.
  * A group is `{ family, fit, x, y, z, active, regime, day, members: [{ form, tier, level, baseLevel, slot, x, y, z }] }`.
  */
-export function roomWild({ content, roomId, seed, day, hour, standable, bounds, safe = [], cover = null, water = null, doors = [] }) {
+export function roomWild({ content, roomId, seed, day, hour, standable, bounds, safe = [], cover = null, water = null, swimOnly = null, doors = [] }) {
   const room = content.rooms.find((r) => r.id === roomId)
   if (!room) throw new Error(`wild: no room ${roomId} in the content`)
   const guardians = content.guardians.filter((g) => g.room === roomId).map((g) => {
@@ -85,7 +86,7 @@ export function roomWild({ content, roomId, seed, day, hour, standable, bounds, 
   })
   if (room.safe && !safe.length) return { groups: [], guardians }
   const ring = roomId === content.opening.wreckRoom || roomId === content.opening.townRoom
-  const ctx = { room, seed, time: { day, hour }, standable, safe, ring, mix: tierMix(room), cover: cover ?? (() => OVERGROWTH[room.biome][0]), water, high: highWindow(standable, bounds) }
+  const ctx = { room, seed, time: { day, hour }, standable, safe, ring, mix: tierMix(room), cover: cover ?? (() => OVERGROWTH[room.biome][0]), water, swimOnly, high: highWindow(standable, bounds) }
   const groups = []
   const C = WILD.cell
   for (let j = Math.floor(bounds[1] / C); j <= Math.floor(bounds[3] / C); j++) for (let i = Math.floor(bounds[0] / C); i <= Math.floor(bounds[2] / C); i++) {
@@ -96,20 +97,35 @@ export function roomWild({ content, roomId, seed, day, hour, standable, bounds, 
   return { groups, guardians }
 }
 
-// An apex family's lair: one fixed group on the room's remotest standable ground (farthest from any safe disc), the same every day and hour.
-function lairAt(ctx, family, [x0, z0, x1, z1]) {
-  const { room, seed, standable, safe } = ctx, H = HABITATS[family]
+// The column of too-deep water farthest from anything wadeable, so only a swimmer reaches it.
+function poolOf({ room, swimOnly }, [x0, z0, x1, z1]) {
+  const S = WILD.poolStep, n = Math.ceil(Math.max(x1 - x0, z1 - z0) / S) + 2 // one dry cell of margin all round: dist2 sees nothing past its grid
+  const dry = new Uint8Array(n * n).fill(1)
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) if (swimOnly(x0 + (i - 1) * S, z0 + (j - 1) * S) !== null) dry[j * n + i] = 0
+  const far = dist2(dry, n)
+  let at = 0
+  for (let k = 0; k < n * n; k++) if (far[k] > far[at]) at = k
+  if (far[at] === 0) throw new Error(`wild: room ${room.id} has no water too deep to wade for a pool lair`)
+  const x = x0 + ((at % n) - 1) * S, z = z0 + (Math.floor(at / n) - 1) * S
+  return { x, y: swimOnly(x, z), z }
+}
+
+// An apex family's lair: one fixed group the same every day and hour, on the room's remotest standable ground (farthest from any safe disc), or asleep in its deepest water when its habitat lairs in a `pool`.
+function lairAt(ctx, family, bounds) {
+  const { room, seed, standable, safe } = ctx, H = HABITATS[family], [x0, z0, x1, z1] = bounds
   const form = Object.entries(H.forms).find(([, t]) => t === 'A')[0]
-  let best = null
-  for (let z = z0; z < z1; z += WILD.lairStep) for (let x = x0; x < x1; x += WILD.lairStep) {
+  const pool = H.lair === 'pool' && ctx.swimOnly !== null
+  let best = pool ? poolOf(ctx, bounds) : null
+  if (!pool) for (let z = z0; z < z1; z += WILD.lairStep) for (let x = x0; x < x1; x += WILD.lairStep) {
     const y = standable(x, z)
     if (y === null) continue
     const far = (safe.length ? Math.min(...safe.map((d) => Math.hypot(x - d.x, z - d.z) - d.r)) : WILD.farM) + hash(seed, x, z, 0x1a1)() * WILD.lairStep
     if (!best || far > best.far) best = { x, y, z, far }
   }
   if (!best) throw new Error(`wild: hard room ${room.id} has no standable ground for the ${family} lair`)
-  const [a, b] = wildBand('A'), level = Math.round(a + (b - a) * hash(seed, room.id, 0x1a2)())
-  return { family, fit: 1, x: best.x, y: best.y, z: best.z, active: true, regime: 'lair', day: 0, lair: true, members: [{ form, tier: 'A', level, baseLevel: level, slot: 200, x: best.x, y: best.y, z: best.z }] }
+  const [a, b] = WILD.lair, level = Math.round(a + (b - a) * hash(seed, room.id, 0x1a2)())
+  const m = { form, tier: 'A', level, baseLevel: level, slot: 200, x: best.x, y: best.y, z: best.z }
+  return { family, fit: 1, x: best.x, y: best.y, z: best.z, active: !pool, regime: 'lair', day: 0, lair: true, pool, members: [pool ? { ...m, guard: true } : m] }
 }
 
 // The floor heights at the lower and upper `WILD.high` quantiles, sampled every 16 m: `high` ground is the upper floor.

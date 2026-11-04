@@ -2,7 +2,7 @@
 
 import { planGraph } from '../src/v4/graph.js'
 import { ROOM5 } from '../src/v5/room-lab.js'
-import { CONTENT, planContent } from '../src/v5/content.js'
+import { CONTENT, guardTier, planContent } from '../src/v5/content.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
 import { HABITATS } from '../src/pocket/habitat.js'
 
@@ -77,7 +77,7 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   const G = CONTENT.guard
   const low = (g) => Math.min(plan.rooms[g.room].level.hi, plan.rooms[g.beyond].level.hi)
   check(plan.guardians.every((g) => (g.corrupt ? g.level - top(g) >= G.overMin && g.level - top(g) <= G.corruptOver : g.level > low(g))), `a corrupted guardian is ${G.overMin}-${G.corruptOver} over the higher band top of its rooms; a clean one stands over the lower`)
-  check(plan.guardians.every((g) => g.tier === (g.level >= G.formidableFrom ? 'formidable' : 'seasoned') && typeof g.visible === 'boolean'), 'tiers follow level; each guardian says whether it is seen from afar')
+  check(plan.guardians.every((g) => g.tier === guardTier(g.level) && typeof g.visible === 'boolean'), 'tiers follow level; each guardian says whether it is seen from afar')
   const big = plan.guardians.filter((g) => plan.rooms[g.beyond].level.lo - plan.rooms[g.room].level.hi >= G.visibleJump)
   check(big.every((g) => g.visible) && plan.guardians.filter((g) => g.visible).length === big.length, `${big.length} big-jump guardians are visible from afar`)
   check(plan.locks.length === graph.locks.length + plan.guardians.length && plan.locks.every((l) => typeof l.kind === 'string'), 'locks are graph.locks plus one guardian lock each, all with a kind')

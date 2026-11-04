@@ -30,7 +30,7 @@ const check = (ok, label, detail = '') => {
 }
 
 // Every engine event is named in a client file that fires it.
-const CLIENT = ['src/v2/talk/pocket-host.js', 'src/pocket/quests/places.js', 'src/pocket/quests/flare.js', 'src/game/play/game.js']
+const CLIENT = ['src/v2/talk/pocket-host.js', 'src/pocket/quests/places.js', 'src/pocket/quests/flare.js', 'src/game/play/game.js', 'src/game/play/town.js', 'src/game/play/vault.js']
 const sources = CLIENT.map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'))
 for (const type of EVENT_TYPES) {
   const site = CLIENT.find((f, i) => new RegExp(`(questEvent\\(|type: |\\[|teaches: )'${type}'`).test(sources[i]))
@@ -314,10 +314,9 @@ check(!done('door.open'), 'reaching the Vault with the door not ready opens noth
 check(/Open it/.test(host.speak('hermit', t).text), 'before the door opens the hermit promises that opening it mends everything')
 for (const b of biomes) host.questEvent('apex-tamed', { biome: b })
 expect('door.ready', 'six apexes ready the door')
-host.inside.delete('vault')
-tick(); host.update(t, 0, 0)
-at(VAULT_AT.x, VAULT_AT.z)
-expect('door.open', 'returning to the Vault with the door ready opens it')
+check(!done('door.open'), 'walking back to a ready door opens nothing: the game opens it')
+host.questEvent('door-opened')
+expect('door.open', 'the game opening the door is the beat')
 const rid = visit('rememberers')
 expect('rememberers.meet', 'and meets them')
 host.speak(rid, t)

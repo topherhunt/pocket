@@ -127,7 +127,7 @@ const share = (fs, result) => fs.filter((f) => f.result === result).length / fs.
 const meanDanger = (fs) => fs.reduce((t, f) => t + f.danger, 0) / fs.length
 const firstWin = careful.map((r) => r.firsts.win ?? Infinity)
 
-check(Math.max(...firstWin) <= 25 && median(firstWin) <= 10, 'careful newcomers win their first fight within 25 play-minutes, half of them within 10', `first wins ${firstWin.map((m) => m.toFixed(0)).join(' ')}`)
+check(firstWin.filter((m) => m <= 25).length >= 0.9 * firstWin.length && median(firstWin) <= 10, 'nine careful newcomers in ten win a fight within 25 play-minutes, half of them within 10: the Pocket has room from the start, so a newcomer with a frail starter can spend those tries on failed tames', `first wins ${firstWin.map((m) => m.toFixed(0)).join(' ')}`)
 const hour0 = fights(careful, (f) => f.hour === 0)
 check(share(hour0, 'won') >= 0.5 && share(hour0, 'blackout') === 0, 'in the first hour careful play wins at least half its fights and never blacks out', `${(100 * share(hour0, 'won')).toFixed(0)}% won, ${(100 * share(hour0, 'fled')).toFixed(0)}% fled, ${hour0.length} fights`)
 check(careful.every((r) => r.firsts.town <= 30), 'every careful newcomer reaches the first town within 30 play-minutes', careful.map((r) => r.firsts.town?.toFixed(0)).join(' '))

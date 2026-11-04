@@ -13,6 +13,8 @@ import * as rule from '../src/v5/move.js'
 import { FORMS } from '../src/pocket/stats.js'
 import { Party, STARTER_RESPECT } from '../src/v2/fight/party.js'
 import { Progress } from '../src/game/play/progress.js'
+import { wildSource } from '../src/game/play/wild-source.js'
+import { STARTLE_M } from '../src/pocket/encounter.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { makeSwimEvents, swimQuestOf, swimRefusal, waterCreatureOut } from '../src/game/play/swim.js'
 import { RADIUS_M, createWater, mountWater, waterGeometry } from '../src/game/world/water.js'
@@ -100,6 +102,17 @@ const home = (() => {
   for (let x = Math.ceil(x0); x <= x1; x += 2) for (let z = Math.ceil(z0); z <= z1; z += 2) { const y = at(x, z); if (y !== null) return { x, y, z } }
   throw new Error(`check-game-swamp: swimquest room ${room} has no standable column`)
 })()
+
+// Morrowmaw sleeps where only a swimmer can wake it: a resting creature notices at STARTLE_M, and every column within POOL_CLEAR_M of the lair is too deep to wade.
+const POOL_CLEAR_M = STARTLE_M + 1.5
+{
+  const source = wildSource({ world, ground })
+  const lair = source.lairs().find((l) => l.form === 'Morrowmaw')
+  const deep = ground.swimOnly(lair.room)
+  let shallow = 0
+  for (let x = -POOL_CLEAR_M; x <= POOL_CLEAR_M; x++) for (let z = -POOL_CLEAR_M; z <= POOL_CLEAR_M; z++) if (Math.hypot(x, z) <= POOL_CLEAR_M && deep(lair.x + x, lair.z + z) === null) shallow++
+  check(shallow === 0, `Morrowmaw L${lair.level} sleeps ${POOL_CLEAR_M} m or more out in room ${lair.room}'s deep water`, `${shallow} columns inside that reach are wadeable, at ${lair.x}, ${lair.z}`)
+}
 
 const DRY = { top: 0 }
 const WADE = { top: 0, water: 0.6 }

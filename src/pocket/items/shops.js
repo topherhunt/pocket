@@ -2,7 +2,7 @@
 // Buy and sell prices derive from an item's base value and the shopkeeper's trust in you (0-100); stock is seeded by (shop seed, day).
 
 import { rand, pickWeighted, intIn } from './rng.js'
-import { slotPrice, retuneFee } from '../pocket.js'
+import { START_SLOTS, slotPrice, retuneFee } from '../pocket.js'
 import { CRAFT } from './recipes.js'
 import { ITEMS } from './catalog.js'
 import { INGREDIENTS } from './ingredients.js'
@@ -65,7 +65,7 @@ export const SHOPS = {
 }
 
 /** Services, priced in coin. The enchanter's come from pocket.js; craft fees from recipes.js. */
-export function services(shop, { enchanterSeed = 0, slotsBought = 1 } = {}) {
+export function services(shop, { enchanterSeed = 0, slotsBought = START_SLOTS } = {}) {
   if (shop === 'inn') return [{ id: 'room', fee: INN.room }, { id: 'meal', fee: INN.meal }]
   if (shop === 'handler') return Object.entries(RELEARN_MOVE).map(([tier, fee]) => ({ id: `relearn-${tier}`, fee }))
   if (shop === 'enchanter') return [{ id: 'slot', fee: slotPrice(slotsBought + 1) }, { id: 'retune', fee: retuneFee(enchanterSeed) }]

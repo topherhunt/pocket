@@ -76,13 +76,13 @@ check(afterSleep.bed.place === town.id && afterSleep.pos.x === game.player.x, 'a
 
 // ---- the enchanter
 const ench = townStations(game).find((s) => s.id === 'enchanter')
-check(throws(() => game.apply({ type: 'buy-slot' })) !== null && game.party.pocket.slots === 1, 'the enchanter cannot be reached from the inn\'s bed')
+check(throws(() => game.apply({ type: 'buy-slot' })) !== null && game.party.pocket.slots === 2, 'the enchanter cannot be reached from the inn\'s bed')
 stand(game, ench.x, ench.z)
 const offer = townOffers(game)
 const coins = game.purse.coins
 const slots = game.apply({ type: 'buy-slot' })
-check(offer.slot.fee > 0 && slots === 2 && game.party.pocket.slots === 2 && game.purse.coins === coins - offer.slot.fee, 'buying a slot adds one Pocket slot and takes its fee', `${coins} -> ${game.purse.coins} coins, ${slots} slots`)
-check(throws(() => game.apply({ type: 'buy-slot' }))?.includes('slot costs') && game.party.pocket.slots === 2, 'a second slot she cannot afford throws and changes nothing', `${game.purse.coins} coins vs ${townOffers(game).slot.fee}`)
+check(offer.slot.fee > 0 && slots === 3 && game.party.pocket.slots === 3 && game.purse.coins === coins - offer.slot.fee, 'buying a slot adds one Pocket slot and takes its fee', `${coins} -> ${game.purse.coins} coins, ${slots} slots`)
+check(throws(() => game.apply({ type: 'buy-slot' }))?.includes('slot costs') && game.party.pocket.slots === 3, 'a second slot she cannot afford throws and changes nothing', `${game.purse.coins} coins vs ${townOffers(game).slot.fee}`)
 
 // ---- the handler
 const hand = townStations(game).find((s) => s.id === 'handler')
@@ -105,7 +105,7 @@ game.save()
 const raw = store.read()
 const again = newGame(store)
 check(JSON.stringify(again.snapshot()) === raw, 'a new game from the save holds the same state')
-check(again.bed.place === town.id && Math.hypot(again.player.x - bed.x, again.player.z - bed.z) < 0.05 && again.party.pocket.slots === 2 && again.purse.coins === game.purse.coins, 'it resumes in the inn with the bought slot and the purse')
+check(again.bed.place === town.id && Math.hypot(again.player.x - bed.x, again.player.z - bed.z) < 0.05 && again.party.pocket.slots === 3 && again.purse.coins === game.purse.coins, 'it resumes in the inn with the bought slot and the purse')
 check(townOffers(again).slot.left && townOffers(again).reach.inn === true, 'the resumed game offers the enchanter\'s next slot and the inn is in reach', `reach ${TOWN_REACH_M} m`)
 
 // ---- a save of another world key
@@ -115,7 +115,7 @@ check(opened.notice !== null && opened.notice.includes('deadbeef00000000') && op
 check(otherStore.kept.get(archiveName('deadbeef00000000')) !== undefined && JSON.parse(otherStore.kept.get(archiveName('deadbeef00000000'))).bed.place === town.id && otherStore.read() === null, 'the old save is archived whole under pocket.v5.save.<oldkey> and the main save is cleared')
 let fresh = null
 const err = throws(() => { fresh = newGame(opened.store) })
-check(err === null && fresh.bed === null && fresh.purse.coins === 20 && fresh.party.pocket.slots === 1 && Math.hypot(fresh.player.x - world.places.spawn.x, fresh.player.z - world.places.spawn.z) < 0.01, 'the game boots fresh at the opening, without throwing', err ?? '')
+check(err === null && fresh.bed === null && fresh.purse.coins === 20 && fresh.party.pocket.slots === 2 && Math.hypot(fresh.player.x - world.places.spawn.x, fresh.player.z - world.places.spawn.z) < 0.01, 'the game boots fresh at the opening, without throwing', err ?? '')
 const second = memorySave(raw.replace(`"world":"${world.key}"`, '"world":"deadbeef00000000"'))
 second.kept.set(archiveName('deadbeef00000000'), 'earlier')
 openSave(second, world.key)

@@ -45,7 +45,7 @@ export class FightSession {
     else {
       this.fight = startFight({
         seed,
-        players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0 && !enc.corrupt, six: party.six(), out: party.out(3) }],
+        players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0 && !enc.corrupt, six: party.six(), out: party.out(enc.pack.length) }],
         wild: enc.pack.map((p) => fighter(p.id, p.form, p.level)),
         corrupt: !!enc.corrupt,
       })

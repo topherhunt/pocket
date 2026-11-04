@@ -2,8 +2,9 @@
 //
 // Events (`TOWN_EVENTS`): town-talk {id}, buy-slot {}, tend {}. Sleeping at the inn is the game's own `sleep` event with bed { place: <town id>, bed: <index> } (play/rest.js reads the beds from world/buildings.js). PocketGame.#run routes them; every sleep saves.
 //
-// The package's towns carry no people: the elder is the first town's mind in the v2 layout (host.world, a TalkWorld) -- its elder (the jarlsthane), else its healer, else its innkeeper -- standing at the plaza. The enchanter's `sold` count is `slots - 1`: one enchanter sells slots until the others have their own counters.
+// The package's towns carry no people: the elder is the first town's mind in the v2 layout (host.world, a TalkWorld) -- its elder (the jarlsthane), else its healer, else its innkeeper -- standing at the plaza. The enchanter's `sold` count is `slots - START_SLOTS`: one enchanter sells slots until the others have their own counters.
 
+import { START_SLOTS } from '../../pocket/pocket.js'
 import { TEND_FEE, buySlot, createEnchanter, slotOffer, tend } from '../../v2/shops/economy.js'
 import { bedLayout, buildingOf, firstTownOf } from '../world/buildings.js'
 
@@ -48,7 +49,7 @@ function near(game, id) {
 
 function enchanterOf(game) {
   const e = createEnchanter(buildingOf(firstTownOf(game.world), 'enchanter').seed)
-  e.sold = game.party.pocket.slots - 1
+  e.sold = game.party.pocket.slots - START_SLOTS
   return e
 }
 
@@ -80,6 +81,7 @@ export const TOWN_EVENTS = {
   'buy-slot'(game) {
     near(game, 'enchanter')
     game.purse = buySlot(game.purse, game.party.pocket, enchanterOf(game))
+    game.host.questEvent('slot-bought')
     return game.party.pocket.slots
   },
 
