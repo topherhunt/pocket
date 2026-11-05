@@ -78,6 +78,7 @@ export class PocketGame {
       seed: world.seed, groups: source.groups, cell: source.cell, bodies,
       roadM: roadDistance(world), coastM: ground.coastM, height: ground.surface, waterLevel: ground.waterLevel,
     })
+    this.safeDiscs = Object.values(world.places.safe).flat()
     this.wild.onBeaten = (c) => this.stock.beaten(c.room, c.roll, c.share)
     this.fight = new FightHost({
       party: this.party, health: this.health, wild: this.wild, seed: world.seed, speed: WALK_MPS,
@@ -171,7 +172,7 @@ export class PocketGame {
     this.party.tick(this.clock.elapsed)
     const { x, z, yaw } = this.player
     this.host.update(this.clock.seconds, x, z)
-    this.wild.update({ x, z, yaw, aloft: this.surveying, top: this.party.top() }, timeOf(this.clock), dt)
+    this.wild.update({ x, z, yaw, aloft: this.surveying || this.safeDiscs.some((d) => Math.hypot(d.x - x, d.z - z) <= d.r), top: this.party.top() }, timeOf(this.clock), dt)
     if (this.fight.on) this.fight.update(dt, { x, z, headY: this.pose.headY, standY: this.pose.standY })
     else evolveWalkers(this)
     this.locks.update()

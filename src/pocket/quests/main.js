@@ -1,6 +1,6 @@
 // The main questline as a save/load-serializable state machine (design/pocket/quests/engine.md, Main line; spine.md, opening.md, apex.md, ending.md, shipmate.md). The world reports events; `record` folds each into plain facts; a beat is done once its `needs` beats are done and its predicate holds over the facts, so an event that arrives early is kept and counts the moment its beat opens. Nothing here reads the world.
 
-import { band, PEOPLES } from '../trust.js'
+import { PEOPLES, START, TOP, WARM } from '../trust.js'
 import { TIERS } from '../language.js'
 import { checkFlare, createFlare, flareLines, flareStep } from './flare.js'
 
@@ -8,7 +8,6 @@ export const VERSION = 2
 const NONHUMAN = PEOPLES.filter((p) => p !== 'humans')
 const BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 /** Standing bands at which a people's folk open up to you. */
-const WARM = ['warm', 'trusted']
 /** The tier a people's true piece is told in; windsworn and mirefolk show theirs, so a Basic reader sees it. */
 export const PIECE_TIER = { humans: 'basic', leafkin: 'advanced', windsworn: 'basic', mirefolk: 'basic', bonewardens: 'basic', rememberers: 'fluent' }
 /** Distinct other pieces the Bonewardens' eldest needs laid beside theirs (spine.md). */
@@ -27,7 +26,7 @@ export function createMain() {
       chest: false, mark: false, makerVillage: false, hermit: false, kept: null,
       intro: false,
       met: byPeople(false), gap: byPeople(false), books: Object.fromEntries(PEOPLES.map((p) => [p, []])), friend: byPeople(false),
-      standing: byPeople(0), leader: byPeople(false), crisis: byPeople(false), pieces: [], misheard: byPeople(0), refused: 0, consent: false,
+      standing: { ...START }, leader: byPeople(false), crisis: byPeople(false), pieces: [], misheard: byPeople(0), refused: 0, consent: false,
       apexes: [], doorOpened: false, keystone: false, bound: null,
       zoneEntered: false, guardians: [], seeds: [], vaultReached: false, healed: [], left: null,
     },
@@ -79,7 +78,7 @@ const EVENTS = {
   },
   befriended: (f, ev) => { f.friend[people(ev)] = true },
   standing: (f, ev) => {
-    if (!(ev.value >= -100 && ev.value <= 100)) throw new Error(`main: standing ${ev.value}`)
+    if (!(ev.value >= 0 && ev.value <= TOP)) throw new Error(`main: standing ${ev.value}`)
     f.standing[people(ev)] = ev.value
   },
   'leader-met': (f, ev) => { f.leader[people(ev)] = true },
@@ -156,7 +155,7 @@ for (const p of NONHUMAN) {
   beat(`${p}.gap`, [`${p}.meet`], (f) => f.gap[p], `${LABEL[p]}: they speak, but not to you.`)
   beat(`${p}.book`, [`${p}.gap`], (f) => f.books[p].length > 0, p === 'rememberers' ? null : `${LABEL[p]}: someone must have written their words down.`)
   beat(`${p}.friend`, p === 'rememberers' ? [`${p}.meet`, 'ship.choice'] : [`${p}.meet`], (f) => f.friend[p], `${LABEL[p]}: who vouches for a stranger?`)
-  beat(`${p}.warm`, [`${p}.friend`], (f) => WARM.includes(band(f.standing[p]).name), `${LABEL[p]}: they still keep their distance.`)
+  beat(`${p}.warm`, [`${p}.friend`], (f) => f.standing[p] >= WARM, `${LABEL[p]}: they still keep their distance.`)
   beat(`${p}.leader`, [`${p}.warm`], (f) => f.leader[p], `${LABEL[p]}: their leader does not see just anyone.`)
   if (p === 'bonewardens') beat('bonewardens.consent', ['bonewardens.leader'], (f) => f.consent, 'The Bonewardens: you are their trouble.')
   else beat(`${p}.crisis`, [`${p}.leader`], (f) => f.crisis[p], `${LABEL[p]}: their leader is consumed by something.`)

@@ -24,8 +24,8 @@ export const TALK_M = 6
 export const REARM_S = 1800
 /** A room's cast. */
 export const CAST = [8, 12]
-/** Honour, 0..100 (trust.md, Honour): the lines that bite, and what moves it. Under `watched` a challenger's reach doubles; under `cornered` they force the fight and she cannot flee it. */
-export const HONOUR = { start: 80, watched: 50, cornered: 25, refused: -8, won: 2, helped: 8 }
+/** The lines her honour with trainers' people crosses (trust.md, Honour): under `watched` a challenger's reach doubles; under `cornered` they force the fight and she cannot flee it. */
+export const HONOUR = { people: 'humans', watched: 50, cornered: 25 }
 /** How far clear of the road from the wreck to the first town the opening pair's trainers stand, beyond notice reach. */
 const OPENING_CLEAR_M = 8
 /** Of the rooms past the opening, how many hold a planned road gate: one trainer fixed on a way at this share up the room's band (trainers.md, Road gates). */
@@ -124,15 +124,15 @@ function groundOf(world, ground, room) {
   const { wreckRoom, townRoom } = world.content.opening
   const road = room === wreckRoom || room === townRoom ? openingRoad(world) : []
   // A road or door node can stand well over its room's border, and a trainer only calls out from their own room's ground.
-  const placeable = (p) => ground.roomAt(p.x, p.z) === room && safe.every((s) => Math.hypot(s.x - p.x, s.z - p.z) >= s.r + NOTICE_M) && road.every((q) => farM(q, p) >= NOTICE_M + OPENING_CLEAR_M)
+  const placeable = (p) => ground.owns(room, p.x, p.z) && safe.every((s) => Math.hypot(s.x - p.x, s.z - p.z) >= s.r + NOTICE_M) && road.every((q) => farM(q, p) >= NOTICE_M + OPENING_CLEAR_M)
   const ways = waysOf(world, room).filter(placeable).map((p, k) => ({ ...p, id: k, glade: false }))
   const inside = ways.filter((p) => doors.every((d) => farM(d, p) >= GATE_M))
   // Way points lie tens of metres apart, so a gate is GATE_M down the line from a door to its nearest one.
   const gates = doors.filter((d) => d.kind === 'door' && inside.length > 0).map((d, k) => {
     const to = inside.reduce((best, p) => (farM(d, p) < farM(d, best) ? p : best)), t = GATE_M / farM(d, to)
     const x = d.x + (to.x - d.x) * t, z = d.z + (to.z - d.z) * t
-    return { x, y: ground.surface(x, z), z, id: ways.length + k, glade: false }
-  }).filter(placeable)
+    return { x, z, id: ways.length + k, glade: false }
+  }).filter(placeable).map((p) => ({ ...p, y: ground.surface(p.x, p.z) }))
   return { ways: [...gates, ...inside], gates, glades: quietNodes(world, room).filter(placeable).map((n) => ({ ...n, glade: true })), field: wayField(world, room) }
 }
 
@@ -162,6 +162,7 @@ export class Trainers {
     this.stock = new Stock() // of each room's cast that holds no key
     this.placed = new Map() // id -> where each trainer last stood, so an open panel outlives a roll
     this.now = { stamp: null, list: [], where: new Map() }
+    this.resident = new Set() // rooms whose tiles are in; tiles never leave
     this.beaten = new Map() // n -> the roll a trainer was beaten in, KEPT for a key holder; they pay once a roll
     this.asked = new Set() // n of each trainer whose question she answered
     this.told = new Set() // n of each trainer who told her their recipe
@@ -169,7 +170,6 @@ export class Trainers {
     this.rearmAt = new Map()
     this.challenged = null // the trainer whose challenge she has not answered
     this.fights = 0
-    this.honour = HONOUR.start
   }
 
   // Who of room `room`'s cast stands in `roll`: key holders on their own fixed spots, then the rest the room's stock has left, a fresh draw and fresh ground each roll. Beaten ones stay until the roll turns.
@@ -194,12 +194,14 @@ export class Trainers {
     return line
   }
 
-  // Everyone standing now, recounted each quarter of a game hour.
+  // Everyone standing now, recounted each quarter of a game hour and whenever a room's tiles stream in. A room still out stands nobody; its line is a pure function of the world, so that changes nothing but when it is computed.
   #standing() {
     const { game, now } = this, { day, hour } = timeOf(game.clock), stamp = day * 96 + Math.floor(hour * 4)
+    const rooms = game.world.content.rooms.filter((r) => !r.corrupt)
+    for (const r of rooms) if (!this.resident.has(r.id) && game.ground.roomIn(r.id)) { this.resident.add(r.id); now.stamp = null }
     if (now.stamp === stamp) return now
+    const list = rooms.filter((r) => this.resident.has(r.id)).flatMap((r) => this.#lineOf(r.id, rollOf(game.world.seed, r.id, day, hour)))
     now.stamp = stamp
-    const list = game.world.content.rooms.filter((r) => !r.corrupt).flatMap((r) => this.#lineOf(r.id, rollOf(game.world.seed, r.id, day, hour)))
     if (list.some((t, k) => t !== now.list[k]) || list.length !== now.list.length) {
       now.list = list
       now.where = new Map(list.map((t) => [t.id, t]))
@@ -249,9 +251,13 @@ export class Trainers {
     return this.honour < HONOUR.cornered
   }
 
-  #honour(by) {
+  get honour() {
+    return this.game.host.honour(HONOUR.people)
+  }
+
+  #act(act, subject, t) {
     const was = this.honour
-    this.honour = Math.max(0, Math.min(100, was + by))
+    this.game.host.publicAct(act, subject, t.x, t.z)
     for (const [line, text] of [[HONOUR.watched, 'Word of you has spread. Trainers will single you out from further off.'], [HONOUR.cornered, 'Your name is mud. Trainers will force a fight on you now, and you will not get away.']]) {
       if (was >= line && this.honour < line) this.game.notices.push(text)
     }
@@ -276,8 +282,7 @@ export class Trainers {
 
   // Refusing and fleeing are the one public act (trust.md): known everywhere at once.
   #dishonour(t) {
-    this.game.host.publicAct('flee', 'trainer', t.x, t.z)
-    this.#honour(HONOUR.refused)
+    this.#act('flee', 'trainer', t)
     this.rearmAt.set(t.n, this.game.clock.seconds + REARM_S)
   }
 
@@ -344,11 +349,11 @@ export class Trainers {
     if (result.winner === 'players' && !result.fled) {
       if (enc.helping === true) {
         this.helped.add(t.n)
-        this.#honour(HONOUR.helped)
+        this.#act('aid', null, t)
       } else {
         this.beaten.set(t.n, fixedPost(t) ? KEPT : enc.trainerRoll)
         if (!fixedPost(t)) this.stock.beaten(t.room, enc.trainerRoll)
-        this.#honour(HONOUR.won)
+        this.#act('duel', null, t)
       }
       game.purse = receive(game.purse, rollLoot(`chest-${enc.tier}`, game.world.seed, [t.n, enc.trainerRoll], Math.floor(game.clock.elapsed / 24)))
       if (t.holds !== null) game.locks.gain(t.holds)
@@ -357,7 +362,7 @@ export class Trainers {
   }
 
   save() {
-    return { beaten: [...this.beaten], stock: this.stock.save(), asked: [...this.asked], told: [...this.told], helped: [...this.helped], fights: this.fights, honour: this.honour }
+    return { beaten: [...this.beaten], stock: this.stock.save(), asked: [...this.asked], told: [...this.told], helped: [...this.helped], fights: this.fights }
   }
 
   restore(doc) {
@@ -369,7 +374,6 @@ export class Trainers {
     this.told = new Set(doc.told)
     this.helped = new Set(doc.helped)
     this.fights = doc.fights
-    this.honour = doc.honour
   }
 
   #plea(t) {

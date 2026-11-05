@@ -2,12 +2,15 @@
 
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
+import { CONFIDANT, SWORN, WARM } from '../trust.js'
 import { PRONOUNS, dist, placeIndex } from './facts.js'
 import { CAPTORS, CHILD_NAMES, CLAIMS, CLUE_THINGS, ENDINGS, GIVERS, HOOKS, KIN, MOTIVES, MOMENTS, REWARDS, TRUTHS, TWIST_TEXT } from './vocab.js'
 
 const SALT = 7301
 /** Standing a people's own folk need before they give a stranger a lead or a hearing. */
-export const STAND_OK = 10
+export const STAND_OK = WARM
+/** The share of quests that cross to another people held behind a Confidant's or a Sworn's standing. */
+const HELD_BACK = { confidant: 0.3, sworn: 0.1 }
 /** Minutes a quest stays open before the world moves first: [min, max]. */
 export const LIFE = [90, 360]
 const DECOY_NOTE = {
@@ -129,7 +132,7 @@ function build(facts, player, places, rand, seed, hookId, truthId, town, skip, c
   }
   const say = (t, extra = {}) => fill(t, { ...vars, ...extra })
   const id = `q:${seed}`
-  const needsStanding = crosses !== null && crosses !== 'humans' ? { standing: { people: crosses, min: STAND_OK } } : null
+  const needsStanding = crosses !== null && crosses !== 'humans' ? { standing: { people: crosses, min: reserveOf(rand()) } } : null
 
   // Complications.
   const complications = []
@@ -259,6 +262,12 @@ export function validateQuest(q, facts) {
   for (const e of Object.values(q.endings)) if (!MOMENTS.has(e.moment) || /[{}]/.test(e.text)) bad(`ending ${e.id} is unfilled or has an unknown moment`)
   for (const t of [q.title, q.remind, q.foundText, q.storyText, ...q.offer.map((o) => o.text), ...q.leads.map((l) => l.text)]) if (/[{}]/.test(t)) bad(`unfilled line "${t}"`)
   if (!Number.isInteger(q.exit.afterMin) || q.exit.afterMin <= 0) bad('world exit has no whole-minute deadline')
+}
+
+// How much of a people's trust a quest crossing to them asks for.
+function reserveOf(roll) {
+  if (roll < HELD_BACK.sworn) return SWORN
+  return roll < HELD_BACK.sworn + HELD_BACK.confidant ? CONFIDANT : STAND_OK
 }
 
 const meets = (needs, player) => needs === null || (

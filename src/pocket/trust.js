@@ -7,41 +7,46 @@
 import { ELEMENTS } from './elements.js'
 
 /** What a player can be seen doing. `subject` per act is in trust.md, Acts. */
-export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say', 'vouch', 'flee', 'advice'])
+export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say', 'vouch', 'flee', 'advice', 'duel', 'aid'])
 
 /** Acts everyone knows of the moment they happen, witnesses or none (a trainer fight fled, 00-requirements Reputation). */
-export const PUBLIC = new Set(['flee', 'advice'])
+export const PUBLIC = new Set(['flee', 'advice', 'duel', 'aid'])
+
+/** Acts that mend a bad name but earn no trust: they lift standing as far as the people's start and no further. */
+export const MENDS = new Set(['duel'])
 
 export const PEOPLES = ['humans', 'leafkin', 'windsworn', 'mirefolk', 'bonewardens', 'rememberers']
 const row = (...w) => Object.fromEntries(PEOPLES.map((p, i) => [p, w[i]]))
 
-/** Standing is held to ±RANGE, and starts per people. */
-export const RANGE = 100
-export const START = row(0, -5, -10, 0, 0, -30)
+/** Standing is held to 0..TOP, and starts per people. 0 is everyone hating you; 50 is a stranger they have no view of. */
+export const TOP = 100
+export const START = row(50, 47.5, 45, 50, 50, 35)
 
 /**
  * What each people makes of an act, in PEOPLES order; the table in trust.md, Weights, is checked against this.
  * An `act:subject` key overrides its act for that subject. `show` is per creature out, before honours and hates.
  */
 export const WEIGHTS = {
-  seal: row(0, -8, -15, 0, 0, -5),
-  show: row(0, 1, 2, 0, 0, 0),
-  light: row(0, 0, 0, 0, 0, -40),
-  'fight:noble': row(0, 1, 3, -2, 1, 0),
-  'fight:ruthless': row(1, -2, -1, 4, 0, 0),
-  apex: row(10, -8, -15, 10, -60, -5),
-  'apex:rite': row(10, 0, -15, 10, 20, -5),
-  rescue: row(15, 15, 15, 15, 15, 15),
-  help: row(5, 5, 5, 5, 5, 5),
-  gift: row(3, 3, 3, 3, 3, 3),
-  theft: row(-10, -10, -10, -10, -10, -10),
-  egg: row(0, -5, -5, 0, -3, 0),
-  betray: row(-25, -25, -25, -25, -25, -25),
+  seal: row(0, -4, -7.5, 0, 0, -2.5),
+  show: row(0, 0.5, 1, 0, 0, 0),
+  light: row(0, 0, 0, 0, 0, -20),
+  'fight:noble': row(0, 0.5, 1.5, -1, 0.5, 0),
+  'fight:ruthless': row(0.5, -1, -0.5, 2, 0, 0),
+  apex: row(5, -4, -7.5, 5, -30, -2.5),
+  'apex:rite': row(5, 0, -7.5, 5, 10, -2.5),
+  rescue: row(7.5, 7.5, 7.5, 7.5, 7.5, 7.5),
+  help: row(2.5, 2.5, 2.5, 2.5, 2.5, 2.5),
+  gift: row(1.5, 1.5, 1.5, 1.5, 1.5, 1.5),
+  theft: row(-5, -5, -5, -5, -5, -5),
+  egg: row(0, -2.5, -2.5, 0, -1.5, 0),
+  betray: row(-12.5, -12.5, -12.5, -12.5, -12.5, -12.5),
   say: row(0, 0, 0, 0, 0, 0),
-  vouch: row(5, 5, 5, 5, 5, 5),
-  flee: row(-30, -30, -30, -30, -30, -30),
-  'advice:good': row(2, 2, 2, 2, 2, 2),
-  'advice:bad': row(-6, -6, -6, -6, -6, -6),
+  vouch: row(2.5, 2.5, 2.5, 2.5, 2.5, 2.5),
+  flee: row(-15, -15, -15, -15, -15, -15),
+  'advice:good': row(1, 1, 1, 1, 1, 1),
+  'advice:bad': row(-3, -3, -3, -3, -3, -3),
+  duel: row(1, 1, 1, 1, 1, 1),
+  aid: row(2.5, 2.5, 2.5, 2.5, 2.5, 2.5),
 }
 
 /** Each creature out of an honoured or hated element (bible §5), on top of `show`. */
@@ -53,8 +58,8 @@ export const STANCE = {
   bonewardens: { honours: ['Frost'], hates: ['Fire'] },
   rememberers: { honours: ['Gloom'], hates: ['Fire'] },
 }
-export const HONOUR = 3
-export const HATE = -8
+export const HONOUR = 1.5
+export const HATE = -4
 
 /** A gift of what a people loves counts double. */
 export const LIKES = { leafkin: ['shiny'], bonewardens: ['flower'] }
@@ -217,7 +222,7 @@ export function weight(e, s, net) {
 }
 
 /**
- * A settlement's standing at `now`: its people's start plus the weight of everything it has heard, held to ±RANGE at
+ * A settlement's standing at `now`: its people's start plus the weight of everything it has heard, held to 0..TOP at
  * each step. Being seen with creatures out counts once per settlement visited per world day, so walking in and out
  * of an aerie earns nothing more.
  */
@@ -232,28 +237,35 @@ export function standing(log, id, now, net) {
       if (shown.has(key)) continue
       shown.add(key)
     }
-    v = Math.max(-RANGE, Math.min(RANGE, v + weight(e, s, net)))
+    const w = weight(e, s, net)
+    v = MENDS.has(e.act) ? Math.max(v, Math.min(START[s.people], v + w)) : Math.max(0, Math.min(TOP, v + w))
   }
   return v
 }
 
 /** How a settlement treats you, by standing: trust.md, Treatment. `price` multiplies what you pay; null is no trade. */
 export const BANDS = [
-  { name: 'hostile', from: -RANGE, price: null, posture: 'anger' },
-  { name: 'cold', from: -49, price: 1.3, posture: 'anger' },
-  { name: 'wary', from: -10, price: 1.1, posture: null },
-  { name: 'warm', from: 10, price: 1, posture: 'welcome' },
-  { name: 'trusted', from: 40, price: 0.85, posture: 'welcome' },
+  { name: 'hostile', from: 0, price: null, posture: 'anger' },
+  { name: 'cold', from: 25, price: 1.3, posture: 'anger' },
+  { name: 'wary', from: 45, price: 1.1, posture: null },
+  { name: 'warm', from: 55, price: 1, posture: 'welcome' },
+  { name: 'trusted', from: 70, price: 0.85, posture: 'welcome' },
+  { name: 'confidant', from: 80, price: 0.85, posture: 'welcome' },
+  { name: 'sworn', from: 90, price: 0.85, posture: 'welcome' },
 ]
+
+export const WARM = 55
+export const CONFIDANT = 80
+export const SWORN = 90
 
 /** The band a standing falls in. */
 export function band(v) {
-  if (!(v >= -RANGE && v <= RANGE)) throw new Error(`trust: standing ${v}`)
+  if (!(v >= 0 && v <= TOP)) throw new Error(`trust: standing ${v}`)
   return BANDS.findLast((b) => v >= b.from)
 }
 
 /** The band from which each kind of NPC will talk to you. A leader never talks by standing alone. */
-export const TALKS = { stranger: 'hostile', trader: 'cold', folk: 'wary', guarded: 'warm', keeper: 'trusted' }
+export const TALKS = { stranger: 'hostile', trader: 'cold', folk: 'wary', guarded: 'warm', keeper: 'confidant', inner: 'sworn' }
 
 export function talks(reserve, v) {
   const from = BANDS.find((b) => b.name === TALKS[reserve])
@@ -261,14 +273,8 @@ export function talks(reserve, v) {
   return band(v).from >= from.from
 }
 
-/** A caretaker's trust in you for eggs.js (0-100, 50 typical) from their settlement's standing. */
-export function caretakerTrust(v) {
-  if (!(v >= -RANGE && v <= RANGE)) throw new Error(`trust: standing ${v}`)
-  return 50 + v / 2
-}
-
 /** Seen doing at least this much harm inside a settlement, you're brought before its leader: the bad way in. */
-export const BAD_WAY = -12
+export const BAD_WAY = -6
 
 /**
  * How you can reach a leader by `now`: `sponsored` once one of their sponsors has vouched for you in front of them

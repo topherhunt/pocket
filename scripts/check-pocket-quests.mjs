@@ -107,8 +107,8 @@ for (const { q } of crossing) {
   const bonus = q.leads.find((l) => l.requires !== null)
   if (bonus === undefined) continue
   bonusChecked++
-  const trusted = { ...neutralPlayer(), standing: { ...neutralPlayer().standing, [q.crosses]: 15 }, languages: { ...neutralPlayer().languages, [q.crosses]: 'basic' } }
-  const onlyTrust = { ...neutralPlayer(), standing: { ...neutralPlayer().standing, [q.crosses]: 15 } }
+  const trusted = { ...neutralPlayer(), standing: { ...neutralPlayer().standing, [q.crosses]: 95 }, languages: { ...neutralPlayer().languages, [q.crosses]: 'basic' } }
+  const onlyTrust = { ...neutralPlayer(), standing: { ...neutralPlayer().standing, [q.crosses]: 95 } }
   if (leadOpen(bonus, player) || leadOpen(bonus, onlyTrust) || !leadOpen(bonus, trusted)) gatedOk = false
   const gated = q.resolutions.filter((r) => r.needs !== null && r.needs.standing !== undefined)
   if (gated.some((r) => available(q, player).includes(r)) || !gated.every((r) => available(q, trusted).includes(r))) gatedOk = false

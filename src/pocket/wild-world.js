@@ -226,7 +226,7 @@ export class WildWorld {
     this.update(you, time, 0, Infinity)
   }
 
-  /** One step. `you` is { x, z, yaw, aloft? } (yaw the look direction as an x-z angle; `aloft` while she surveys from the air: the wild streams and lives round her but nothing notices or engages her), `time` from timeOf(). */
+  /** One step. `you` is { x, z, yaw, aloft? } (yaw the look direction as an x-z angle; `aloft` while she surveys from the air or stands in a safe disc: the wild streams and lives round her but nothing notices or engages her), `time` from timeOf(). */
   update(you, time, dt, budget = WILD.perFrame) {
     dt = Math.min(dt, 0.25)
     this.now = time.seconds

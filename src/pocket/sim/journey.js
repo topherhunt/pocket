@@ -14,6 +14,7 @@ import { FORMS, fighter, formStats } from '../stats.js'
 import { reactionOf as reactsTo } from '../habitat.js'
 import { SPAWN } from '../spawn.js'
 import { afterWin, partyOf, spoilsOf } from '../trainers.js'
+import { WARM } from '../trust.js'
 import { CLOCK, celestial } from '../../clock.js'
 import { mulberry32 } from '../../sim/mathx.js'
 import { COIN_PER_WIN } from '../../v2/fight/session.js'
@@ -382,7 +383,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
 
   // --- the finale: the six apexes, the Guardians and their seeds, the Vault, the keystone (design/pocket/quests/ending.md). Peoples are fired as quest events, not played.
   const walkPeople = (p, tier) => {
-    for (const ev of [{ type: 'people-met', people: p }, { type: 'language-gap', people: p }, { type: 'phrasebook-found', people: p, tier: 'basic' }, { type: 'befriended', people: p }, { type: 'standing', people: p, value: 12 }, { type: 'leader-met', people: p }]) quest(ev)
+    for (const ev of [{ type: 'people-met', people: p }, { type: 'language-gap', people: p }, { type: 'phrasebook-found', people: p, tier: 'basic' }, { type: 'befriended', people: p }, { type: 'standing', people: p, value: WARM }, { type: 'leader-met', people: p }]) quest(ev)
     if (p !== 'bonewardens') quest({ type: 'crisis-solved', people: p })
     if (p !== 'bonewardens') quest({ type: 'piece', people: p, tier })
   }

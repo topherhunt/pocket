@@ -89,3 +89,21 @@ The worst first win is minute 11. Mean danger of the ground a careful player fig
 - What a creature's Respect is just after it's tamed: the sim carries over the wild creature's Respect for you, which the rules don't specify.
 - "Timid" creatures play as the cautious temperament in `encounter.js`; detection range (20 m) and the hunter leash (60 m) are placeholders.
 - Evolution conditions outside the forest are placeholders hashed from the form name.
+
+## Door calibration (main-line bot, 2026-11-05)
+
+A door the bot regularly reaches 10 levels over is not working as a gate (00-requirements). Party mean is the fairer reading, since the top creature runs far ahead of a team still catching new tames.
+
+| Door | Top | Party mean | Fights so far |
+|---|---|---|---|
+| L22 | 30 | 25 | 544 |
+| L32 | 46 | 39 | 965 |
+| L40 | 64 | 49 | 1175 |
+| L45 | 84 | 69 | 1542 |
+| L50 | 88 | 72 | 1577 |
+| L51 | 97 | 70 | 1666 |
+| L54 | 100 | 75 | 1736 |
+
+The first three doors hold on party mean; L45 and up do not. Doubling or tripling the level cost's quadratic term (`XP.levelQuad` .10, .16) does not close this: at .10 the L45 door still sees top 84, mean 67, and it costs 1000 more fights to get there, and at .16 the run reaches only one door in 590 s of wall clock. Slowing XP buys fights, not gate pressure.
+
+The apex hunt is the bot's weakest stretch: 4800 fights after the last door against 1736 before it. Of 22 meetings with one apex, 12 ended with the apex killed and 7 in a blackout.

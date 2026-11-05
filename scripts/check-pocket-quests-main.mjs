@@ -78,19 +78,19 @@ check(goals(m).some((g) => g.beat === 'leafkin.friend') && !goals(m).some((g) =>
 
 // Friend, warmth, leader, crisis, piece for each nonhuman people but the Rememberers.
 const walk = (m, p, tier) => {
-  const evs = [{ type: 'people-met', people: p }, { type: 'language-gap', people: p }, { type: 'phrasebook-found', people: p, tier: 'basic' }, { type: 'befriended', people: p }, { type: 'standing', people: p, value: 12 }, { type: 'leader-met', people: p }]
+  const evs = [{ type: 'people-met', people: p }, { type: 'language-gap', people: p }, { type: 'phrasebook-found', people: p, tier: 'basic' }, { type: 'befriended', people: p }, { type: 'standing', people: p, value: 56 }, { type: 'leader-met', people: p }]
   if (p !== 'bonewardens') evs.push({ type: 'crisis-solved', people: p })
   if (p !== 'bonewardens') evs.push({ type: 'piece', people: p, tier })
   return play(m, ...evs).m
 }
 m = walk(m, 'leafkin', PIECE_TIER.leafkin)
 check(done(m, 'leafkin.piece') && done(m, 'leafkin.crisis') && done(m, 'leafkin.warm'), 'a warm friend\'s leader, crisis and piece follow')
-check(!throws(() => record(m, { type: 'standing', people: 'windsworn', value: -100, minute: 500 })) && throws(() => record(m, { type: 'standing', people: 'windsworn', value: 101, minute: 500 })), 'standing takes -100 to 100 and throws beyond')
+check(!throws(() => record(m, { type: 'standing', people: 'windsworn', value: 0, minute: 500 })) && throws(() => record(m, { type: 'standing', people: 'windsworn', value: 101, minute: 500 })), 'standing takes 0 to 100 and throws beyond')
 let cold = play(createMain(), { type: 'people-met', people: 'mirefolk' }).m
 cold = play(cold, { type: 'woke' }, { type: 'survivor-met' }, { type: 'pocket-answered', choice: 'come' }, { type: 'pocket-opened' }, { type: 'beast-resolved', how: 'fight' }, { type: 'village-reached' }, { type: 'language-gap', people: 'mirefolk' }, { type: 'befriended', people: 'mirefolk' }, { type: 'standing', people: 'mirefolk', value: 5 }).m
 check(done(cold, 'mirefolk.friend') && !done(cold, 'mirefolk.warm'), 'a friend whose standing is below warm is not yet warm')
-cold = play(cold, { type: 'standing', people: 'mirefolk', value: 10 }).m
-check(done(cold, 'mirefolk.warm'), 'standing 10, the warm band, opens warm')
+cold = play(cold, { type: 'standing', people: 'mirefolk', value: 55 }).m
+check(done(cold, 'mirefolk.warm'), 'standing 55, the warm band, opens warm')
 
 // A piece told below its tier is misheard.
 const mis = play(m, { type: 'piece', people: 'windsworn', tier: null }).m

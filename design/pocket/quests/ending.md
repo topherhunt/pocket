@@ -12,7 +12,7 @@ The six apexes stand at the door ([apex.md](apex.md)), and their presence opens 
 
 Coiled around the keystone, holding the crack together with its body, is **the caverns' apex: the Vault's last warden** (bible §6). It has been there since the Tearing. It doesn't fight you. It's dying, and it has been for a very long time.
 
-Only the Rememberers can mend the keystone (bible §4), so you go down: the hermit ([shipmate.md](shipmate.md)), Fluent Rememberer, standing below zero with the people whose cities your opening is shaking ([spine.md](spine.md)).
+Only the Rememberers can mend the keystone (bible §4), so you go down: the hermit ([shipmate.md](shipmate.md)), Fluent Rememberer, standing cold with the people whose cities your opening is shaking ([spine.md](spine.md)).
 
 ## The mending
 

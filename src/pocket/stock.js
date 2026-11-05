@@ -15,25 +15,24 @@ export class Stock {
     this.rooms = new Map() // room -> { base: missing at the start of `roll`, fresh: beaten since, roll }
   }
 
-  #at(room, roll) {
-    let r = this.rooms.get(room)
-    if (r === undefined) { r = { base: 0, fresh: 0, roll }; this.rooms.set(room, r) }
-    if (roll > r.roll) {
-      r.base = (r.base + r.fresh) * (1 - RESTOCK) ** (roll - r.roll)
-      r.fresh = 0
-      r.roll = roll
-    }
-    return r
+  // What stands is a function of what was beaten: a read writes nothing, so a save never depends on which rooms have streamed in.
+  #missing(r, roll) {
+    return (r.base + r.fresh) * (1 - RESTOCK) ** (roll - r.roll)
   }
 
   /** `n` of room `room`'s content was beaten in `roll`. */
   beaten(room, roll, n = 1) {
-    this.#at(room, roll).fresh += n
+    const r = this.rooms.get(room)
+    if (r === undefined) this.rooms.set(room, { base: 0, fresh: n, roll })
+    else if (roll > r.roll) this.rooms.set(room, { base: this.#missing(r, roll), fresh: n, roll })
+    else r.fresh += n
   }
 
   /** How many of room `room`'s `of` stand in `roll`. */
   standing(room, roll, of) {
-    return Math.max(0, of - Math.round(this.#at(room, roll).base))
+    const r = this.rooms.get(room)
+    if (r === undefined) return of
+    return Math.max(0, of - Math.round(roll > r.roll ? this.#missing(r, roll) : r.base))
   }
 
   save() {

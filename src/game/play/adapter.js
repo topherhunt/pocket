@@ -29,7 +29,7 @@ export function siteTiles(world, manifest) {
 }
 
 /**
- * `{ surface, roomAt, bounds, standable, coastM, waterLevel, tilesOf, roomsNear }` over `tiles` (see the header).
+ * `{ surface, roomAt, owns, roomIn, bounds, standable, coastM, waterLevel, tilesOf, roomsNear }` over `tiles` (see the header).
  * surface(x, z): the topmost floor, sea level where there is none. roomAt(x, z): the owning room id or null. bounds(room): the room's box. standable(room): `(x, z) -> floor y | null`, the dry, gentle, topmost ground the room owns (v5/wild.js bakeFloor's rule).
  * coastM(x, z): positive on land, negative at sea; its size is the metres of floor above or below sea level. waterLevel(x, z): the water surface over the column, null where dry.
  * tilesOf(room): the manifest tiles `[{ i, j }]` the room's box touches. roomsNear(x, z, r): ids of rooms whose box meets the disc.
@@ -96,6 +96,16 @@ export function worldGround({ world, manifest, tiles }) {
     roomAt(x, z) {
       col(x, z)
       return tile === null || tile.region[c] === NONE ? null : tile.region[c]
+    },
+    /** Whether (x, z) is `room`'s ground. Unlike roomAt it never reads a tile outside the room's box. */
+    owns(room, x, z) {
+      if (!inBox(box(room), x, z)) return false
+      col(x, z)
+      return tile !== null && tile.region[c] === room
+    },
+    /** Whether every tile of `room` is in, so `owns` and `surface` can read anywhere on it. */
+    roomIn(room) {
+      return this.tilesOf(room).every((t) => { const name = tileName(t.i, t.j); return tiles.has(name) || !known.has(name) })
     },
     bounds: box,
     standable(room) {

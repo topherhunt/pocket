@@ -8,13 +8,13 @@ import { decodeRaster, rasterAt } from '../src/world/raster.js'
 import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
-import { worldGround } from '../src/game/play/adapter.js'
+import { siteTiles, worldGround } from '../src/game/play/adapter.js'
 import { REGROW_HOURS } from '../src/game/play/shop.js'
 import { chestsOf, openingRoad, waysOf } from '../src/game/play/sites.js'
 import { CAST, HONOUR, NOTICE_M, WALK_OFF_M } from '../src/game/play/trainers.js'
 import { rollOf } from '../src/pocket/stock.js'
 import { timeOf } from '../src/pocket/wild-world.js'
-import { standing } from '../src/pocket/trust.js'
+import { WEIGHTS, standing } from '../src/pocket/trust.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -29,6 +29,7 @@ const newGame = (save = memory()) => new PocketGame({ world, ground, rule, clock
 const stand = (g, x, z) => g.teleport(x, ground.surface(x, z), z)
 const near = (g, t, m = 3) => stand(g, t.x + m, t.z)
 const trust = (g) => { const town = world.places.towns[0], id = g.host.trustId.get(town.id); return standing(g.host.log, id, g.host.minute, g.host.net) }
+const shame = (g, n) => { for (let k = 0; k < n; k++) g.host.publicAct('flee', 'trainer', g.player.x, g.player.z) }
 const say = (g, id, option) => g.apply({ type: 'trainer-choose', id, option })
 
 const disk0 = memory()
@@ -37,6 +38,17 @@ const game = newGame()
 const { roster } = game.trainers
 const room = (t) => world.content.rooms[t.room]
 const count = (role) => roster.filter((t) => t.role === role).length
+
+// ---- streaming: a browser holds only the tiles near her, and the roster must not read the rest
+const sited = new Set(siteTiles(world, pkg.manifest).map((t) => `t${t.i}_${t.j}`))
+const farRoom = roster.map((t) => t.room).find((r) => ground.tilesOf(r).some((t) => !sited.has(`t${t.i}_${t.j}`)))
+const nearTiles = new Map(pkg.tiles)
+for (const t of ground.tilesOf(farRoom)) if (!sited.has(`t${t.i}_${t.j}`)) nearTiles.delete(`t${t.i}_${t.j}`)
+const partGround = worldGround({ ...pkg, tiles: nearTiles }), streamed = new PocketGame({ world, ground: partGround, rule, clock: new WorldClock(), save: memory(), bodies, cover: (x, z) => rasterAt(cover, x, z) / 255, corrupt })
+check(!refused(() => streamed.trainers.roster, /not loaded/), 'a room whose tiles have not streamed in does not throw')
+check(streamed.trainers.roster.length > 0 && !streamed.trainers.roster.some((t) => t.room === farRoom), 'and it stands nobody until they are')
+for (const [k, v] of pkg.tiles) nearTiles.set(k, v)
+check(JSON.stringify(streamed.trainers.roster.map((t) => t.id).sort()) === JSON.stringify(roster.map((t) => t.id).sort()), 'its trainers stand as soon as its tiles are in, in the same quarter hour')
 
 // ---- the roster
 const ROLES = ['challenger', 'needy', 'chatter', 'wanderer', 'pro']
@@ -256,35 +268,39 @@ check(fainted.purse.coins === 50 && down.hp === down.maxHp, 'and pays the full p
 
 // ---- honour: refusing costs it; under 50 their reach doubles; under 25 they force the fight and she cannot get away
 const proud = newGame(), caller = roster.find((t) => t.role === 'challenger' && t.holds === null && !t.gate && ground.roomAt(t.x + NOTICE_M + 1, t.z) === t.room && ground.roomAt(t.x + 2 * NOTICE_M - 1, t.z) === t.room && !roster.some((o) => o !== t && o.role === 'challenger' && o.room === t.room && Math.hypot(o.x - t.x - 2 * NOTICE_M + 1, o.z - t.z) <= 2 * NOTICE_M + 2))
-check(proud.trainers.honour === HONOUR.start, `honour starts at ${HONOUR.start}`)
+check(proud.trainers.honour === 50, 'her honour with the trainers\' people starts at 50')
 near(proud, caller, NOTICE_M - 1)
 proud.apply({ type: 'trainer-hail', id: caller.id })
 say(proud, caller.id, 'refuse')
-check(proud.trainers.honour === HONOUR.start + HONOUR.refused, 'a refusal costs honour', `${proud.trainers.honour}`)
+check(proud.trainers.honour === 50 + WEIGHTS.flee.humans, 'a refusal costs honour', `${proud.trainers.honour}`)
+check(proud.trainers.reach === 2 * NOTICE_M, 'one refusal already doubles their reach')
+check(!proud.trainers.cornered, 'but one refusal does not corner her')
 const dim = newGame()
 near(dim, caller, 2 * NOTICE_M - 1)
 check(dim.trainers.due() === null, `at ${HONOUR.watched} and up a challenger does not call from past ${NOTICE_M} m`)
-dim.trainers.honour = HONOUR.watched - 1
+shame(dim, 1)
 check(dim.trainers.due() === caller.id, `below ${HONOUR.watched} they call from twice as far`)
 check(dim.trainers.reach === 2 * NOTICE_M, 'their reach is double')
 const low = newGame()
 near(low, caller, NOTICE_M - 1)
-low.trainers.honour = HONOUR.cornered - 1
+shame(low, 2)
+check(low.trainers.honour < HONOUR.cornered, 'a second refusal takes her under the cornered line', `${low.trainers.honour}`)
 const forced = low.apply({ type: 'trainer-hail', id: caller.id })
 check(low.fight.on && forced.options.length === 0, `below ${HONOUR.cornered} the hail is the fight: nothing to refuse`)
 const fleeBtn = low.fight.session.view().buttons.find((b) => b.id === 'flee')
 check(fleeBtn !== undefined && fleeBtn.enabled === false, 'and the Flee button is shut', JSON.stringify(fleeBtn))
-const saved = low.trainers.save()
-const again = newGame()
-again.trainers.restore(saved)
-check(again.trainers.honour === low.trainers.honour, 'honour survives a save')
+const mended = newGame()
+shame(mended, 1)
+near(mended, caller, NOTICE_M - 1)
+const lowName = mended.trainers.honour
+for (let k = 0; k < 40; k++) mended.host.publicAct('duel', null, caller.x, caller.z)
+check(mended.trainers.honour === 50 && lowName < 50, 'beating challengers mends her name to where it started and no further', `${lowName} to ${mended.trainers.honour}`)
 
 // ---- a trainer in trouble: their creatures fight beside hers, once, for spoils and honour
 const needy = roster.find((t) => t.role === 'needy')
 check(needy !== undefined, 'a trainer in trouble stands somewhere')
 const helper = newGame()
 for (const c of helper.party.creatures.values()) { c.level = needy.level + 30; c.maxHp = c.hp = 9999; c.might = 9999 }
-helper.trainers.honour = 50
 near(helper, needy)
 const plea = helper.apply({ type: 'trainer-talk', id: needy.id })
 check(plea.options.some((o) => o.id === 'help') && !plea.options.some((o) => o.id === 'fight'), 'they ask for help, not a fight', plea.text)
@@ -306,7 +322,7 @@ for (let k = 0; k < 400 && helper.fight.on; k++) {
 }
 check(actedAlly, 'the allies act on their own')
 check(ended, 'and together they win')
-check(helper.trainers.honour === 50 + HONOUR.helped, 'helping earns honour', `${helper.trainers.honour}`)
+check(helper.trainers.honour === 50 + WEIGHTS.aid.humans, 'helping earns honour', `${helper.trainers.honour}`)
 near(helper, needy)
 check(helper.apply({ type: 'trainer-talk', id: needy.id }).options.every((o) => o.id !== 'help'), 'and they need it once')
 check(refused(() => say(helper, needy.id, 'help'), /needs no help/), 'the event refuses a second helping')

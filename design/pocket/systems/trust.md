@@ -2,7 +2,7 @@
 
 A people's trust in you: only witnessed acts count, and they count at once (bible §5, Trust). Creature Respect is a different system ([respect.md](respect.md)) that this one never touches. Brief: [../workstreams/trust-languages.md](../workstreams/trust-languages.md). The rules live in `src/pocket/trust.js`, held to this doc by `scripts/check-pocket-trust.mjs`.
 
-Status: built (log, weights, treatment, leaders, instant news), not yet wired into play: the relay doesn't carry events and the nonhuman settlements aren't sited. The `flee` act exists but no v5 fight records it yet (a v5 guardian fight carries `trainer` but is not a human trainer's; no human trainer fight exists in `src/game`). The rest is proposal.
+Status: built (log, weights, treatment, leaders, instant news) and read by play: trainer fights record `flee`, `duel` and `aid`, and standing drives prices, quest reserves and the trainers' bites. The relay doesn't carry events yet. The rest is proposal.
 
 ## The event log
 
@@ -62,13 +62,13 @@ Every client holds the same log and computes every settlement's standing itself,
 
 ## Standing
 
-A settlement's standing is its people's start plus the weight of every event that reaches it, in log order, held to **-100..100** at each step. Being seen with creatures out (`show`) counts once per settlement visited per world day, so walking in and out of an aerie earns nothing more.
+A settlement's standing is its people's start plus the weight of every event that reaches it, in log order, held to **0..100** at each step. This is your **honour** with that people: 0 means everyone hates you, 50 is a stranger they have no view of, and a people's honour is its best-disposed settlement's standing. Being seen with creatures out (`show`) counts once per settlement visited per world day, so walking in and out of an aerie earns nothing more.
 
 | | Humans | Leafkin | Windsworn | Mirefolk | Bonewardens | Rememberers |
 |---|---|---|---|---|---|---|
-| Start | 0 | -5 | -10 | 0 | 0 | -30 |
+| Start | 50 | 47.5 | 45 | 50 | 50 | 35 |
 
-The Rememberers start below zero (quests/spine.md); the Leafkin and Windsworn start wary of a Sealer.
+The Rememberers start far below a stranger (quests/spine.md); the Leafkin and Windsworn start wary of a Sealer.
 
 ### Weights
 
@@ -76,43 +76,48 @@ What each people makes of an act (proposal; the gate holds `WEIGHTS` in `src/poc
 
 | Act | Humans | Leafkin | Windsworn | Mirefolk | Bonewardens | Rememberers |
 |---|---|---|---|---|---|---|
-| `seal` | 0 | -8 | -15 | 0 | 0 | -5 |
-| `show`, per creature out | 0 | 1 | 2 | 0 | 0 | 0 |
-| `light` | 0 | 0 | 0 | 0 | 0 | -40 |
-| `fight:noble` | 0 | 1 | 3 | -2 | 1 | 0 |
-| `fight:ruthless` | 1 | -2 | -1 | 4 | 0 | 0 |
-| `apex` | 10 | -8 | -15 | 10 | -60 | -5 |
-| `apex:rite` | 10 | 0 | -15 | 10 | 20 | -5 |
-| `rescue` | 15 | 15 | 15 | 15 | 15 | 15 |
-| `help` | 5 | 5 | 5 | 5 | 5 | 5 |
-| `gift` | 3 | 3 | 3 | 3 | 3 | 3 |
-| `theft` | -10 | -10 | -10 | -10 | -10 | -10 |
-| `egg` | 0 | -5 | -5 | 0 | -3 | 0 |
-| `betray` | -25 | -25 | -25 | -25 | -25 | -25 |
+| `seal` | 0 | -4 | -7.5 | 0 | 0 | -2.5 |
+| `show`, per creature out | 0 | 0.5 | 1 | 0 | 0 | 0 |
+| `light` | 0 | 0 | 0 | 0 | 0 | -20 |
+| `fight:noble` | 0 | 0.5 | 1.5 | -1 | 0.5 | 0 |
+| `fight:ruthless` | 0.5 | -1 | -0.5 | 2 | 0 | 0 |
+| `apex` | 5 | -4 | -7.5 | 5 | -30 | -2.5 |
+| `apex:rite` | 5 | 0 | -7.5 | 5 | 10 | -2.5 |
+| `rescue` | 7.5 | 7.5 | 7.5 | 7.5 | 7.5 | 7.5 |
+| `help` | 2.5 | 2.5 | 2.5 | 2.5 | 2.5 | 2.5 |
+| `gift` | 1.5 | 1.5 | 1.5 | 1.5 | 1.5 | 1.5 |
+| `theft` | -5 | -5 | -5 | -5 | -5 | -5 |
+| `egg` | 0 | -2.5 | -2.5 | 0 | -1.5 | 0 |
+| `betray` | -12.5 | -12.5 | -12.5 | -12.5 | -12.5 | -12.5 |
 | `say` | 0 | 0 | 0 | 0 | 0 | 0 |
-| `vouch` | 5 | 5 | 5 | 5 | 5 | 5 |
-| `flee` | -30 | -30 | -30 | -30 | -30 | -30 |
-| `advice:good` | 2 | 2 | 2 | 2 | 2 | 2 |
-| `advice:bad` | -6 | -6 | -6 | -6 | -6 | -6 |
+| `vouch` | 2.5 | 2.5 | 2.5 | 2.5 | 2.5 | 2.5 |
+| `flee` | -15 | -15 | -15 | -15 | -15 | -15 |
+| `advice:good` | 1 | 1 | 1 | 1 | 1 | 1 |
+| `advice:bad` | -3 | -3 | -3 | -3 | -3 | -3 |
+| `duel` | 1 | 1 | 1 | 1 | 1 | 1 |
+| `aid` | 2.5 | 2.5 | 2.5 | 2.5 | 2.5 | 2.5 |
 
-- **Elements.** On top of `show`, each creature out of an element a people honours adds **+3**, and each of one it hates **-8** (bible §5's table, which the gate reads): Venom in a glade, Stone before an aerie, Frost in a paddock, Fire in a hall or among the Rememberers.
+- **Elements.** On top of `show`, each creature out of an element a people honours adds **+1.5**, and each of one it hates **-4** (bible §5's table, which the gate reads): Venom in a glade, Stone before an aerie, Frost in a paddock, Fire in a hall or among the Rememberers.
 - **Liked gifts** count double: shiny things to the Leafkin, flowers to the Bonewardens.
+- **`duel`** is beating a challenger, and it mends a bad name without earning trust: it lifts standing only as far as that people's start. **`aid`** is getting a trainer out of trouble. Both are public, like `flee`.
 - **`say`** weighs nothing here: a line that matters to someone carries its own weight, set by the quest that writes it.
 - **Taking from a Mirefolk paddock** is `theft` with an egg as its subject; `egg` is taking one from a wild nest.
 
-Worked: sealing a wild creature in a sentinel's sight costs **-15** at that aerie and every other aerie at once. Walking a Venom creature and a Flora creature into a glade is (1 + 1 - 8 + 3) × 2 = **-6** there.
+Worked: sealing a wild creature in a sentinel's sight costs **-7.5** at that aerie and every other aerie at once. Walking a Venom creature and a Flora creature into a glade is (0.5 + 0.5 - 4 + 1.5) × 2 = **-3** there.
 
 ## Treatment
 
-Standing decides how a settlement treats you, in five bands (proposal). NPCs show the band in their posture before any number shows (peoples/README.md).
+Standing decides how a settlement treats you, in seven bands (proposal). NPCs show the band in their posture before any number shows (peoples/README.md).
 
 | Band | Standing | Prices | Posture |
 |---|---|---|---|
-| Hostile | -100 to -50 | No trade | Anger |
-| Cold | -49 to -11 | x1.3 | Anger |
-| Wary | -10 to 9 | x1.1 | Neither |
-| Warm | 10 to 39 | x1 | Welcome |
-| Trusted | 40 to 100 | x0.85 | Welcome |
+| Hostile | under 25 | No trade | Anger |
+| Cold | 25 to under 45 | x1.3 | Anger |
+| Wary | 45 to under 55 | x1.1 | Neither |
+| Warm | 55 to under 70 | x1 | Welcome |
+| Trusted | 70 to under 80 | x0.85 | Welcome |
+| Confidant | 80 to under 90 | x0.85 | Welcome |
+| Sworn | 90 to 100 | x0.85 | Welcome |
 
 **Who'll talk.** Every NPC has a reserve, the band from which they'll talk to you:
 
@@ -122,21 +127,22 @@ Standing decides how a settlement treats you, in five bands (proposal). NPCs sho
 | `trader` | Cold | Pedlars, traders, alchemists, breeders |
 | `folk` | Wary | Villagers, foragers, ordinary people |
 | `guarded` | Warm | Elders, gatekeepers, the people around a leader |
-| `keeper` | Trusted | Whoever holds a people's true piece |
+| `keeper` | Confidant | Whoever holds a people's true piece |
+| `inner` | Sworn | Whoever keeps what a people tells no outsider |
 
-So a stranger walks into a Windsworn aerie at -10, just inside Wary: its people will talk, guardedly. The Rememberers start Cold, where nobody talks but the stranded, and it takes +20 of witnessed good to be spoken to.
+So a stranger walks into a Windsworn aerie at 45, just inside Wary: its people will talk, guardedly. The Rememberers start Cold at 35, where nobody talks but the stranded, and it takes +10 of witnessed good to be spoken to. You have to win a people's trust before they share much: a quest that crosses to another people asks Warm, 30% of them Confidant and 10% Sworn.
 
-**Caretakers.** A caretaker's trust in you for eggs (eggs.md, 0-100) is `50 + standing / 2`, from their settlement's standing: typical at 0, never cheating at 100.
+**Caretakers.** A caretaker's trust in you for eggs (eggs.md, 0-100) is their settlement's standing: typical at 50, never cheating at 100.
 
 ### Leaders
 
 A leader never talks by standing alone (shadow-game §8, Act B). Two ways in:
 
 - **Sponsored:** one of the leader's sponsors vouches for you in front of them: a `vouch` event naming the sponsor, heard at the leader's home. What earns the vouch is the sponsor's quest. A decoy's vouch is the same act naming someone not on the leader's list: it buys nothing with the leader and its weight with everyone else.
-- **Summoned**, the bad way in: the leader's settlement hears of you doing it harm inside it, any single event weighing **-12 or worse** there (Venom walked into a glade, sealing inside it, Fire in a hall, any light among the Rememberers). You're brought before the leader at your current standing, which is the worst opening there is.
+- **Summoned**, the bad way in: the leader's settlement hears of you doing it harm inside it, any single event weighing **-6 or worse** there (Venom walked into a glade, sealing inside it, Fire in a hall, any light among the Rememberers). You're brought before the leader at your current standing, which is the worst opening there is.
 
 The sideways route (solve the crisis unmet and the leader comes looking, quests/spine.md) is the quest's to trigger.
 
 ## Open questions
 
-- **Fleeing a trainer and the honour incentives** (Topher, 2026-11-03; `00-requirements.md` Reputation): fleeing a trainer fight must severely damage reputation, known everywhere at once with no witnesses needed, and a bad one must cost enough (help refused, quest-givers who won't ask for your help, dearer prices, trainers scornful and more aggressive in the wild) that players repair it quickly, with town NPCs explaining each cost as tips. The honour number is built (trainers.md, Honour); how it meets this log's standing is open conflict C33, as are the rest of those costs (help refused, prices, quest-givers).
+- **Fleeing a trainer and the honour incentives** (Topher, 2026-11-03; `00-requirements.md` Reputation): fleeing a trainer fight must severely damage reputation, known everywhere at once with no witnesses needed, and a bad one must cost enough (help refused, quest-givers who won't ask for your help, dearer prices, trainers scornful and more aggressive in the wild) that players repair it quickly, with town NPCs explaining each cost as tips. Standing is that number (C33): honour with a people is your best settlement's standing with them. The trainers' bites and dearer prices are built; help refused and scornful quest-givers are not.

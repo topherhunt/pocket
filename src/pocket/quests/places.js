@@ -1,7 +1,7 @@
 // The scripted speakers at the places of the main line (design/pocket/quests/engine.md, Client triggers): the survivor (survivor.js), the hut's diary (diary.js), one at each nonhuman settlement and the hermit at his hearth. `open` is what a speaker says on being hailed, `choose` what an option does. Each returns `{ text, options, events, trust, take, flags, night }`: the main-line events to record, trust acts to log (`people` names whose nearest settlement hears it), items to take from the purse, flags to set and whether the night passes. Pure; PocketHost applies it.
 
 import { PHRASEBOOKS, TIERS } from '../language.js'
-import { band } from '../trust.js'
+import { WARM, band } from '../trust.js'
 import { TRADES } from '../items/loot.js'
 import { PIECE_TIER } from './main.js'
 import { openSurvivor, chooseSurvivor } from './survivor.js'
@@ -38,12 +38,12 @@ const VAULT_HINT = {
   hermit: '"There is a door in the snow that the Builders shut," he says. "You have the hands for it. Open it, and all this will mend. I would stake my life."',
 }
 const REVEAL = 'It is warm, and heavier than it looks. Something far below the floor goes quiet as you lift it. Then the pillars speak, in the Builders\' own hand, and you read them: the door was never the cure. The Vault only holds the well. The dark is seeds, loosed across the land, each held by a Guardian. Go back out, break the Guardians, carry the seeds here and pour them into the well, until every zone is clean. Opening the door was only the beginning.'
-const STAND = { hostile: 'They glare at you.', cold: 'They keep well away.', wary: 'They watch you, not unkindly.', warm: 'They greet you as someone known.', trusted: 'They greet you as kin.' }
+const STAND = { hostile: 'They glare at you.', cold: 'They keep well away.', wary: 'They watch you, not unkindly.', warm: 'They greet you as someone known.', trusted: 'They greet you as kin.', confidant: 'They greet you as kin.', sworn: 'They greet you as kin.' }
 const HEARD = { none: 'You understand none of it.', basic: 'You follow a few simple words.', advanced: 'You follow most of it.', fluent: 'You follow every word.' }
 
 const reply = (text, options = []) => ({ text, options, events: [], trust: [], take: [], flags: [], night: false, deposit: null })
 const rank = (tier) => (tier === null ? -1 : TIERS.indexOf(tier))
-const isWarm = (st, p) => ['warm', 'trusted'].includes(band(st.standing[p]).name)
+const isWarm = (st, p) => st.standing[p] >= WARM
 const gifts = (st, p) => [...st.flags].filter((f) => f.startsWith(`gift:${p}:`)).length
 const nice = (item) => item.replace(/-/g, ' ')
 

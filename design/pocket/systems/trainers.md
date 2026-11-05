@@ -35,7 +35,7 @@ A third of the rooms past the opening hold one fixed challenger on a way, at 80%
 
 ## Honour
 
-One number, 0-100, starting at 80 (`HONOUR`; how it meets the per-people standing of trust.md is open conflict C33). Refusing a challenger costs 8, beating one gives 2, helping a trainer in trouble 8. Under 50 trainers notice you from twice as far. Under 25 they corner you: you can neither refuse nor flee (`fight.pinned`).
+Honour is your standing with a people ([trust.md](trust.md)), and trainers read the humans' (`HONOUR.people`). It starts at 50. Refusing or fleeing costs 15 and is known everywhere at once; beating a challenger gives 1 but only mends, never lifting you past where you started; helping a trainer in trouble gives 2.5 and earns real trust. Under 50 trainers notice you from twice as far, so any net loss doubles their reach. Under 25 they corner you: you can neither refuse nor flee (`fight.pinned`).
 
 ## Asking you
 

@@ -9,14 +9,14 @@
 
 import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
-import { PEOPLES } from '../trust.js'
+import { PEOPLES, START } from '../trust.js'
 
 export const BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 export const SITE_KINDS = ['wreck', 'ruin', 'nest', 'seep', 'pool', 'glade', 'camp', 'shaft', 'spire', 'orchard', 'ford']
 export const ROLES = ['inn', 'alchemist', 'enchanter', 'handler', 'elder', 'farmer', 'fisher', 'hunter', 'smith', 'trader', 'child', 'skald', 'healer', 'crank', 'grump']
 export const PRONOUNS = { he: { he: 'he', him: 'him', his: 'his' }, she: { he: 'she', him: 'her', his: 'her' }, they: { he: 'they', him: 'them', his: 'their' } }
 
-export const neutralPlayer = () => ({ standing: Object.fromEntries(PEOPLES.map((p) => [p, 0])), languages: Object.fromEntries(PEOPLES.map((p) => [p, null])), items: [], flags: [] })
+export const neutralPlayer = () => ({ standing: Object.fromEntries(PEOPLES.map((p) => [p, START[p]])), languages: Object.fromEntries(PEOPLES.map((p) => [p, null])), items: [], flags: [] })
 
 export const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.z - b.z) ** 2)
 

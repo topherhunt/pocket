@@ -203,9 +203,9 @@ const ENTRIES = [
 
   // -- standing -------------------------------------------------------------------------------------------------
   { id: 'trust-bands', topic: 'standing', say: 'A people either trusts you or does not. Hostile ones will not trade with you at all, cold ones charge a third more, and a trusted friend gets a little off.', by: ['innkeeper', 'jarlsthane', 'skald', 'blacksmith', 'alchemist'], opens: ['coin'],
-    raise: [['cold', (s) => s.lowest < -10, { lowest: -20 }]] },
+    raise: [['cold', (s) => s.lowest < 45, { lowest: 35 }]] },
   { id: 'trust-witness', topic: 'standing', say: 'Only what is seen counts, and news walks no faster than a person. Do wrong where nobody sees and nobody knows; do wrong in front of the whole town and everyone will.', by: ['cls:guard', 'skald', 'innkeeper', 'thief'],
-    raise: [['cold', (s) => s.lowest < 0, { lowest: -5 }]] },
+    raise: [['cold', (s) => s.lowest < 50, { lowest: 47 }]] },
   { id: 'trust-gifts', topic: 'standing', say: 'Each people has a gift they like. Flowers for the Bonewardens, a shiny for the Leafkin, berries for the Windsworn. A gift they like counts for twice as much.', by: ['skald', 'herbalist', 'hermit', 'people:bonewardens', 'people:windsworn'], voices: { bonewardens: 'Bring flowers. Bones are patient, and flowers are a kindness.', windsworn: 'A berry from the high slopes pleases us. We will remember who brought it.' },
     raise: [['met-people', (s) => s.met.length > 0, { met: ['windsworn'] }]] },
   { id: 'no-light', topic: 'standing', say: 'The Rememberers cannot abide light or fire, and the Bonewardens\' halls forbid fire. Leave your torch and your flare gun outside their doors.', by: ['hermit', 'skald', 'people:rememberers', 'people:bonewardens'], voices: { rememberers: 'Light is pain to us. Put out what you carry before you come close.', bonewardens: 'No fire in the halls of the dead. Put it out or be put out.' },
@@ -248,7 +248,7 @@ export const humanWho = (mind, seed) => ({ kind: 'human', body: mind.body, cls: 
 export const BASE_STATE = {
   minute: 0, hour: 12, night: false, coins: 0, items: {}, held: 0, slots: 2, free: 0, hurt: 0, spent: 0, topLevel: 0, walking: 0, waiting: [], minRespect: 100, egg: false,
   shrunk: false, danger: 0, gate: 0, roadM: 1e9, corrupt: false, caveM: 1e9, mazeM: 1e9, flareGun: false,
-  townReached: true, sinceOpened: null, salvaged: true, gap: [], met: [], glades: 0, lowest: 0,
+  townReached: true, sinceOpened: null, salvaged: true, gap: [], met: [], glades: 0, lowest: 50,
 }
 
 /** `override` laid over the quiet state, with `night` derived from the hour. */

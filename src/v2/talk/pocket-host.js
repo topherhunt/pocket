@@ -3,7 +3,7 @@
 import { PocketQuests, factsFromTalkWorld, epochOf } from './quests.js'
 import { FORMS } from '../../pocket/stats.js'
 import { ITEMS, candidates } from '../../pocket/items/index.js'
-import { PEOPLES, START, createLog, merge, network, standing, encode, decode } from '../../pocket/trust.js'
+import { PEOPLES, START, WARM, createLog, merge, network, standing, encode, decode } from '../../pocket/trust.js'
 import { PHRASEBOOKS, TIERS, heldTier } from '../../pocket/language.js'
 import { open as speakerOpen, choose as speakerChoose } from '../../pocket/quests/places.js'
 import { compass } from './world.js'
@@ -145,6 +145,7 @@ export class PocketHost {
   /** A saved game's quests, trust, flags and debts, or a new game's. */
   restore(state) {
     this.log = createLog()
+    this.honours = { stamp: null, by: new Map() }
     this.minute = 0
     this.seq = 0
     this.flags = new Set()
@@ -182,14 +183,20 @@ export class PocketHost {
     return heldTier(this.quests.main.facts.books[people].map((tier) => ({ people, tier })), people)
   }
 
+  /** Her honour with a people: their best-disposed settlement's standing, recomputed only when the log or the minute moves. */
+  honour(people) {
+    const stamp = `${this.log.events.length}:${this.minute}`
+    if (this.honours.stamp !== stamp) this.honours = { stamp, by: new Map() }
+    if (!this.honours.by.has(people)) {
+      const here = this.facts.settlements.filter((s) => s.people === people)
+      this.honours.by.set(people, here.length === 0 ? START[people] : Math.max(...here.map((s) => standing(this.log, this.trustId.get(s.id), this.minute, this.net))))
+    }
+    return this.honours.by.get(people)
+  }
+
   _player() {
     const books = PEOPLES.filter((p) => p in PHRASEBOOKS && PHRASEBOOKS[p].length > 0).flatMap((p) => this.quests.main.facts.books[p].map((tier) => ({ people: p, tier })))
-    const standings = {}
-    for (const p of PEOPLES) {
-      const here = this.facts.settlements.filter((s) => s.people === p)
-      standings[p] = here.length === 0 ? START[p] : Math.max(...here.map((s) => standing(this.log, this.trustId.get(s.id), this.minute, this.net)))
-    }
-    return { standing: standings, languages: Object.fromEntries(PEOPLES.map((p) => [p, p === 'rememberers' ? this._tier(p) : heldTier(books, p)])), items: Object.keys(this.held()), flags: [...this.flags] }
+    return { standing: Object.fromEntries(PEOPLES.map((p) => [p, this.honour(p)])), languages: Object.fromEntries(PEOPLES.map((p) => [p, p === 'rememberers' ? this._tier(p) : heldTier(books, p)])), items: Object.keys(this.held()), flags: [...this.flags] }
   }
 
   /** What `npcId` says to her now at `seconds`, as dialog lines (`quest` lines first, then what the effects gave her); `coins` is her purse. */
@@ -248,7 +255,7 @@ export class PocketHost {
         return [say('You carry the guild\'s letter. The enchanters keep ledgers of every Pocket made. Do right by this town and I will read you the part that matters.', null, 'errand.recall')]
       }
       if (!('humans.piece' in done)) {
-        const warm = standing(this.log, this.trustId.get(town.id), this.minute, this.net) >= 10
+        const warm = standing(this.log, this.trustId.get(town.id), this.minute, this.net) >= WARM
         if (!warm) return [say('The town has not decided about you yet. Do right by it, and come back.', null, 'errand.recall')]
         this.questEvent('piece', { people: 'humans', tier: 'basic' })
         return [say('The ledger says the Pockets were made to hold the old strain in, not to hold creatures. That is the guild\'s half of the story.', null, 'errand.recall')]
@@ -429,7 +436,7 @@ export class PocketHost {
     const standings = this._player().standing
     for (const p of PEOPLES) {
       const v = Math.round(standings[p])
-      if (v !== (this.seen[`standing:${p}`] ?? 0)) {
+      if (v !== (this.seen[`standing:${p}`] ?? START[p])) {
         this.seen[`standing:${p}`] = v
         this.questEvent('standing', { people: p, value: v })
       }
@@ -612,10 +619,10 @@ export class PocketHost {
     return this._tipReply(spk, { name: spk.name, text: r.night ? text + next.text : text, options: next.options }, false)
   }
 
-  /** The shop host's 0-100 trust for a counter key `<town index>:<building>`: the humans' standing at that town, -100..100 shifted. */
+  /** The shop host's 0-100 trust for a counter key `<town index>:<building>`: the humans' standing at that town. */
   shopTrust(key) {
     const town = this.facts.settlements[Number(key.split(':')[0])]
-    return (standing(this.log, this.trustId.get(town.id), this.minute, this.net) + 100) / 2
+    return standing(this.log, this.trustId.get(town.id), this.minute, this.net)
   }
 
   /** The coin and items quests owe her purse, cleared; null when nothing is owed. */
