@@ -136,6 +136,7 @@ async function boot() {
   let lastAim = null
   // Where PocketGame moved her (a bed, a blackout's wake) until the ground there is resident.
   let moveTo = null
+  let spaceOn = false
   const dir = new THREE.Vector3()
   const headPos = new THREE.Vector3()
   const head = { x: 0, y: 0, z: 0, yaw: 0 }
@@ -201,8 +202,17 @@ async function boot() {
       harm(landingHarm(player))
     }],
     ['world', (dt) => {
+      // The travelspace is its own small ground (portals.js): she walks it on the model's columns and no real tile streams.
+      const inSpace = play !== null && play.game.travel !== null
+      if (inSpace !== spaceOn) {
+        spaceOn = inSpace
+        player.setGround(inSpace ? play.space.ground : ground)
+        player.bounds = inSpace ? play.space.bounds : bounds
+      }
       const p = moveTo === null ? rig.position : moveTo
-      if (walkTiles !== null && walkTiles.update(p.x, p.z, survey.active ? FLY_RING : undefined) && moveTo !== null) {
+      if (spaceOn) {
+        if (moveTo !== null) { player.teleportTo(moveTo.x, moveTo.z); moveTo = null }
+      } else if (walkTiles !== null && walkTiles.update(p.x, p.z, survey.active ? FLY_RING : undefined) && moveTo !== null) {
         player.teleportTo(moveTo.x, moveTo.z, moveTo.y)
         moveTo = null
       }

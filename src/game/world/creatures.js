@@ -5,6 +5,8 @@ import { timeOf } from '../../pocket/wild-world.js'
 import { sharedCardsFor } from './card-pool.js'
 
 const COMPANION_M = 2
+const TROUBLE_M = 3.5 // how far from a trainer what set on them closes in
+const STATE = { walk: 'patrol', threaten: 'engaged' }
 
 /** The guardians still standing, as WildCreatures' extras: heading is atan2(x, z) of the way each faces, back into its room. */
 export function guardianExtras(guardians, drawnNear) {
@@ -19,16 +21,25 @@ export function guardianExtras(guardians, drawnNear) {
   }
 }
 
-/** Each trainer's lead creature standing beside them until they are beaten, as WildCreatures' extras. */
+/** The creatures out beside each trainer (trainers.js walkers) on a ring round them, walking as they walk, and whatever a scuffle set on one, as WildCreatures' extras. */
 export function trainerExtras(trainers, ground, drawnNear) {
   return {
     list(out) {
       out.length = 0
       for (const t of trainers.roster) {
-        const x = t.x + COMPANION_M
-        if (trainers.down(t) || !drawnNear(t) || !ground.loaded(x, t.z)) continue
-        const lead = t.party[0]
-        out.push({ id: `trainer-${t.n}`, species: lead.form, tier: lead.tier, level: lead.level, x, z: t.z, heading: 0, state: 'idle', corrupt: null })
+        if (!drawnNear(t)) continue
+        const beside = trainers.walkers(t), state = STATE[t.pose] ?? 'idle', heading = t.heading ?? 0
+        beside.forEach((p, k) => {
+          const a = (k * 2 * Math.PI) / beside.length, x = t.x + COMPANION_M * Math.cos(a), z = t.z + COMPANION_M * Math.sin(a)
+          if (ground.loaded(x, z)) out.push({ id: `trainer-${t.n}-${k}`, species: p.form, tier: p.tier, level: p.level, x, z, heading, state, corrupt: null })
+        })
+      }
+      const on = trainers.scuffling()
+      if (on !== null && drawnNear(on.t)) {
+        on.pack.forEach((p, k) => {
+          const a = (k * 2 * Math.PI) / on.pack.length + 0.4, x = on.t.x + TROUBLE_M * Math.cos(a), z = on.t.z + TROUBLE_M * Math.sin(a)
+          if (ground.loaded(x, z)) out.push({ id: `trouble-${k}`, species: p.form, tier: p.tier, level: p.level, x, z, heading: Math.atan2(on.t.x - x, on.t.z - z), state: 'engaged', corrupt: null })
+        })
       }
     },
   }

@@ -1,6 +1,6 @@
-// What she has unlocked and beaten (design/pocket/systems/v5-client.md §C): the swim and parasail unlocks move.js reads, the portals, the guardians beaten and the locks open. Three-free.
+// What she has unlocked and beaten (design/pocket/systems/v5-client.md §C): the swim and parasail unlocks move.js reads, the portals opened, the guardians beaten and the locks open. Three-free.
 
-const UNLOCKS = ['swim', 'parasail', 'portals', 'rite']
+const UNLOCKS = ['swim', 'parasail', 'rite']
 
 export class Progress {
   constructor() {
@@ -8,6 +8,7 @@ export class Progress {
     this.guardians = new Set()
     this.locks = new Set()
     this.touched = new Set() // the biomes whose apex has touched the Vault's door
+    this.portals = new Set() // ids of the portals opened by casting at their runes (portals.js)
   }
 
   /** move.js's ctx. */
@@ -28,10 +29,9 @@ export class Progress {
     for (const l of content.locks) if (l.kind === 'guardian' && l.edge === g.edge) this.locks.add(l.id)
   }
 
-  /** The Vault's door: the parasail, and the portals hum. */
+  /** The Vault's door: the parasail. */
   vaultOpened() {
     this.unlock('parasail')
-    this.unlock('portals')
   }
 
   isOpen(lockId) {
@@ -39,14 +39,15 @@ export class Progress {
   }
 
   save() {
-    return { unlocks: { ...this.unlocks }, guardians: [...this.guardians].sort((a, b) => a - b), locks: [...this.locks].sort((a, b) => a - b), touched: [...this.touched].sort() }
+    return { unlocks: { ...this.unlocks }, guardians: [...this.guardians].sort((a, b) => a - b), locks: [...this.locks].sort((a, b) => a - b), touched: [...this.touched].sort(), portals: [...this.portals].sort() }
   }
 
-  restore({ unlocks, guardians, locks, touched }) {
+  restore({ unlocks, guardians, locks, touched, portals }) {
     for (const k of UNLOCKS) if (typeof unlocks[k] !== 'boolean') throw new Error(`Progress: save lacks unlock ${k}`)
     this.unlocks = { ...unlocks }
     this.guardians = new Set(guardians)
     this.locks = new Set(locks)
     this.touched = new Set(touched)
+    this.portals = new Set(portals)
   }
 }

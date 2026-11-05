@@ -1,5 +1,7 @@
 // The Vault door and the portals (design/pocket/systems/v5-client.md §C Vault and Portals). Old Ones architecture is angular dark-gray stone with glowing runes and cracks, not metal (00-requirements.md Portals, C16): faceted geometry with per-facet vertex shade, a generated grain map and a generated rune/crack emissive map, all deterministic. Two draws for the door (frame, slab) and two per portal (ring, pane).
 
+import { runeOf } from '../play/portals.js'
+
 /** The hook for a portal's looped hum; the sound itself is not built. */
 export const silentHum = { start() {}, stop() {} }
 
@@ -8,6 +10,8 @@ const BAR = 0.45 // width of the diamond's frame
 const DEPTH = 0.5
 const TEX = 256 // texels a side of the grain and rune maps
 const TILE_M = 8 // metres of stone one map tile spans
+/** The glow of each element's rune, on portals and in the travelspace. */
+export const RUNE_COLOR = { Fire: 0xff6a2a, Water: 0x3a9bff, Flora: 0x5fe05f, Stone: 0xd2a45e, Wind: 0xd8f0ff, Frost: 0x8ff0ff, Venom: 0xb15cff, Gloom: 0x8a6bd0, Sinew: 0xff5c8a }
 const RUNE_GLOW = 0x5fd4ff
 const HUM_S = 4 // seconds per pulse of the inert hum
 
@@ -246,17 +250,17 @@ function vaultDoor(THREE, stone, plates, pics) {
 
 /**
  * Adds the Vault door (when `world.places.vault` is not null) and one diamond doorway per `places.portals` to `scene`, each facing its room's centre (the way in from the exits).
- * `open` is `{ vault: () => boolean, portals: () => boolean }` (installVault's vaultOpen and portalsOpen); `door` is `{ plates: [{ biome, layer }], pics, touched: () => Set of biomes }`, the six far cards as layers of the array texture `pics`; `hum` is silentHum's shape.
- * Returns `{ group, vault, portals: Map id -> Group, stone: { door, portal }, update(dt, x, z), dispose() }` with (x, z) her position. Inert, a portal's runes and dark pane pulse slowly (the hum); open, the runes burn steady and the pane glows. A portal farther than `drawM` is hidden; the door's leaves swing back when open.
+ * `open` is `{ vault: () => boolean, portal: (id) => boolean }` (installVault's vaultOpen; whether portal `id` is in progress.portals); each portal's runes and pane take the colour of its biome's element (`RUNE_COLOR`); `door` is `{ plates: [{ biome, layer }], pics, touched: () => Set of biomes }`, the six far cards as layers of the array texture `pics`; `hum` is silentHum's shape.
+ * Returns `{ group, vault, portals: Map id -> Group, stone: { door, portal, each: Map id -> the portal's own stone }, update(dt, x, z), dispose() }` with (x, z) her position. Shut, a portal's runes and dark pane pulse dimly (the hum); open, its runes burn steady and its pane glows, each portal on its own. A portal farther than `drawM` is hidden; the door's leaves swing back when open.
  */
 export function mountLandmarks({ THREE, scene, world, open, door: plated, hum = silentHum, drawM = Infinity }) {
   const group = new THREE.Group()
   group.name = 'landmarks'
   const tex = stoneTextures(THREE)
-  const stone = { door: oldOnesStone(THREE, tex), portal: oldOnesStone(THREE, tex) }
+  const stone = { door: oldOnesStone(THREE, tex), portal: oldOnesStone(THREE, tex), each: new Map() }
   const ring = diamondRing(THREE), paneGeo = diamondPane(THREE)
   const inertPane = new THREE.MeshBasicMaterial({ color: 0x050507, side: THREE.DoubleSide })
-  const openPane = new THREE.MeshBasicMaterial({ color: 0x8fd8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+  const openPanes = new Map()
   const DARK = new THREE.Color(0x040507), HUMMING = new THREE.Color(0x0c2633)
 
   const { vault } = world.places
@@ -271,7 +275,12 @@ export function mountLandmarks({ THREE, scene, world, open, door: plated, hum = 
   for (const p of world.places.portals) {
     const g = new THREE.Group()
     g.name = `portal-${p.id}`
-    const r = new THREE.Mesh(ring, stone.portal)
+    const tint = RUNE_COLOR[runeOf(p)]
+    const own = stone.portal.clone()
+    own.emissive.setHex(tint)
+    stone.each.set(p.id, own)
+    openPanes.set(p.id, new THREE.MeshBasicMaterial({ color: tint, side: THREE.DoubleSide, transparent: true, opacity: 0.55 }))
+    const r = new THREE.Mesh(ring, own)
     r.name = 'ring'
     const pane = new THREE.Mesh(paneGeo, inertPane)
     pane.name = 'pane'
@@ -291,15 +300,15 @@ export function mountLandmarks({ THREE, scene, world, open, door: plated, hum = 
     group, vault: door, portals, stone,
     update(dt, x, z) {
       t += dt
-      const on = open.portals()
-      for (const g of portals.values()) {
-        g.getObjectByName('pane').material = on ? openPane : inertPane
+      const pulse = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / HUM_S)
+      for (const [id, g] of portals) {
+        const on = open.portal(id)
+        g.getObjectByName('pane').material = on ? openPanes.get(id) : inertPane
+        stone.each.get(id).emissiveIntensity = on ? 1.6 : 0.12 + 0.4 * pulse
         g.visible = Math.hypot(g.position.x - x, g.position.z - z) <= drawM
       }
-      const pulse = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / HUM_S)
-      stone.portal.emissiveIntensity = on ? 1.6 : 0.55 + 0.6 * pulse
       inertPane.color.lerpColors(DARK, HUMMING, pulse)
-      openPane.opacity = 0.45 + 0.15 * Math.sin(t * 2)
+      for (const m of openPanes.values()) m.opacity = 0.45 + 0.15 * Math.sin(t * 2)
       if (door !== null) {
         const [left, right] = door.userData.leaves
         left.rotation.y = open.vault() ? Math.min(SWING_OPEN_RAD, left.rotation.y + SWING_RAD_S * dt) : 0
@@ -317,7 +326,9 @@ export function mountLandmarks({ THREE, scene, world, open, door: plated, hum = 
         door.traverse((o) => { if (o.geometry !== undefined) o.geometry.dispose() })
         door.userData.plates.dispose()
       }
-      ring.dispose(); paneGeo.dispose(); inertPane.dispose(); openPane.dispose()
+      ring.dispose(); paneGeo.dispose(); inertPane.dispose()
+      for (const m of openPanes.values()) m.dispose()
+      for (const m of stone.each.values()) m.dispose()
       stone.door.dispose(); stone.portal.dispose(); tex.grain.dispose(); tex.runes.dispose()
     },
   }

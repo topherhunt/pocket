@@ -1,4 +1,4 @@
-// The Vault and the portals (design/pocket/systems/v5-client.md §C): over the baked package the Vault stands in a snow room with no settlement far up the room graph; its door opens only at the door with the key and then grants the parasail and the portals; the portals are 3 a biome in distinct rooms, inert before and open after; the landmark meshes are two-draw Old Ones stone with glowing runes, and swap state.
+// The Vault and the portals (design/pocket/systems/v5-client.md §C): over the baked package the Vault stands in a snow room with no settlement far up the room graph; its door opens only at the door with the key and then grants the parasail; the portals are 3 a biome in distinct rooms and open by their own rune (check-game-portals.mjs), not by the Vault; the landmark meshes are two-draw Old Ones stone with glowing runes, and swap state per portal.
 //
 //   node scripts/check-game-vault.mjs
 
@@ -11,8 +11,9 @@ import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { siteTiles, worldGround } from '../src/game/play/adapter.js'
-import { APEXES, PORTAL_REACH_M, VAULT_REACH_M, doorLit, doorTouchers, installVault } from '../src/game/play/vault.js'
-import { mountLandmarks } from '../src/game/world/landmarks.js'
+import { APEXES, VAULT_REACH_M, doorLit, doorTouchers, installVault } from '../src/game/play/vault.js'
+import { PORTAL_RUNE } from '../src/game/play/portals.js'
+import { RUNE_COLOR, mountLandmarks } from '../src/game/world/landmarks.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -60,20 +61,16 @@ function apexes(game, leave = 0) {
   for (const id of ids.slice(0, ids.length - leave)) game.apply({ type: 'door-touch', id })
   return ids
 }
-const mute = (f) => { const w = console.warn; console.warn = () => {}; try { return f() } finally { console.warn = w } }
 
 {
   const game = newGame()
   const v = installVault(game)
-  check(!v.vaultOpen() && !v.portalsOpen() && game.hop(...CLIFF).ok === false && game.hop(...CLIFF).why === 'death', 'before the Vault a 6 m drop is refused as death and the portals are inert', JSON.stringify(game.hop(...CLIFF)))
+  check(!v.vaultOpen() && game.hop(...CLIFF).ok === false && game.hop(...CLIFF).why === 'death', 'before the Vault a 6 m drop is refused as death', JSON.stringify(game.hop(...CLIFF)))
   at(game, { x: vault.x + 50, y: vault.y, z: vault.z })
   check(/m from the door/.test(throws(() => game.apply({ type: 'vault-open' }))), 'the door refuses from beyond reach')
   at(game, vault)
   check(!v.tryOpen() && /0 of 6 plates lit/.test(throws(() => game.apply({ type: 'vault-open' }))), 'at the door with no plate lit it stays shut and nothing is logged', `log ${game.log.filter((e) => e.type === 'vault-open').length}`)
-  check(!game.progress.unlocks.parasail && !game.progress.unlocks.portals, 'a refused door grants neither unlock')
-  const p0 = portals[0]
-  at(game, p0)
-  check(/inert/.test(throws(() => game.apply({ type: 'portal-enter', id: p0.id }))), 'an inert portal cannot be entered')
+  check(!game.progress.unlocks.parasail, 'a refused door grants no unlock')
 }
 
 {
@@ -100,20 +97,11 @@ const mute = (f) => { const w = console.warn; console.warn = () => {}; try { ret
   check(new Set(game.progress.save().touched).size === 6 && (() => { const q = newGame().progress; q.restore(game.progress.save()); return q.touched.size === 6 })(), 'the lit plates survive a save')
   check(v.tryOpen() === true, 'with all six lit, tryOpen opens it')
   check(game.host.quests.main.facts.doorOpened === true, 'opening it is the quest event')
-  check(game.progress.unlocks.parasail && game.progress.unlocks.portals && v.vaultOpen() && v.portalsOpen(), 'opening the Vault grants the parasail and the portals')
+  check(game.progress.unlocks.parasail && v.vaultOpen() && game.progress.portals.size === 0 && !('portals' in game.progress.unlocks), 'opening the Vault grants the parasail and opens no portal')
   check(game.hop(...CLIFF).ok === true, 'after the Vault the same 6 m drop is allowed', JSON.stringify(game.hop(...CLIFF)))
   check(/already open/.test(throws(() => game.apply({ type: 'vault-open' }))), 'the door opens once')
   check(game.log.filter((e) => e.type === 'vault-open').length === 1, 'the opening is one logged event')
-  const p0 = portals[0]
-  at(game, { x: p0.x + 30, y: p0.y, z: p0.z })
-  check(v.nearPortal() === null && v.tryEnter() === null, 'away from every portal nothing is entered')
-  at(game, p0)
-  check(v.nearPortal().id === p0.id && PORTAL_REACH_M > 0, 'standing at a portal finds it')
-  const r = mute(() => v.tryEnter())
-  check(r.realm === false && r.why === 'portal realm not built', 'entering an open portal reports the realm unbuilt', JSON.stringify(r))
-  check(game.log.some((e) => e.type === 'portal-enter' && e.id === p0.id), 'the entry is a logged event, not silent')
-  const saved = game.snapshot()
-  check(saved.unlocks.parasail && saved.unlocks.portals, 'the unlocks are in the save')
+  check(game.snapshot().unlocks.parasail, 'the parasail is in the save')
 }
 
 // ---- the meshes
@@ -123,7 +111,7 @@ const mute = (f) => { const w = console.warn; console.warn = () => {}; try { ret
   const scene = new THREE.Scene()
   const door = (g) => ({ plates: APEXES.map((a, i) => ({ biome: a.biome, layer: i })), pics: new THREE.DataArrayTexture(new Uint8Array(4 * 6), 1, 1, 6), touched: () => g.progress.touched })
   const hum = { started: [], stopped: [], start(id) { this.started.push(id) }, stop(id) { this.stopped.push(id) } }
-  const lm = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portals: v.portalsOpen }, door: door(game), hum })
+  const lm = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portal: (id) => game.progress.portals.has(id) }, door: door(game), hum })
   check(lm.portals.size === portals.length && hum.started.length === portals.length, 'one doorway and one hum per portal', `${lm.portals.size} doorways, ${hum.started.length} hums`)
   const meshes = (o) => { const out = []; o.traverse((m) => { if (m.isMesh) out.push(m) }); return out }
   const stoneMeshes = meshes(lm.group).filter((m) => m.name !== 'pane')
@@ -134,13 +122,14 @@ const mute = (f) => { const w = console.warn; console.warn = () => {}; try { ret
   check(yAt(leftLeaf.children[0], 5.5) > yAt(leftLeaf.children[0], 0) + 4 && leafBox.max.y > 13, 'a leaf rises from its outer edge to the peak along the split', `${yAt(leftLeaf.children[0], 0).toFixed(1)} -> ${yAt(leftLeaf.children[0], 5.5).toFixed(1)} m`)
   const lit = (t) => { let n = 0; for (let i = 0; i < t.image.data.length; i += 4) if (t.image.data[i] > 128) n++; return n / (t.image.data.length / 4) }
   const runeFrac = lit(lm.stone.door.emissiveMap)
-  check(stoneMeshes.every((m) => m.material === lm.stone.door || m.material === lm.stone.portal) && [lm.stone.door, lm.stone.portal].every((s) => s.isMeshStandardMaterial && s.metalness === 0 && s.roughness >= 0.8 && s.color.getHSL({}).l < 0.45 && s.color.getHSL({}).s < 0.15 && s.vertexColors && s.map !== null), 'every Old Ones surface is dark-gray rough stone, not metal', `${stoneMeshes.length} stone meshes`)
-  check([lm.stone.door, lm.stone.portal].every((s) => s.emissiveMap !== null && s.emissive.getHex() !== 0 && s.emissiveIntensity > 0) && runeFrac > 0.005 && runeFrac < 0.1, 'the stone glows only where its runes and cracks are', `${(runeFrac * 100).toFixed(1)}% of texels lit`)
+  check(stoneMeshes.every((m) => m.material === lm.stone.door || [...lm.stone.each.values()].includes(m.material)) && [lm.stone.door, ...lm.stone.each.values()].every((s) => s.isMeshStandardMaterial && s.metalness === 0 && s.roughness >= 0.8 && s.color.getHSL({}).l < 0.45 && s.color.getHSL({}).s < 0.15 && s.vertexColors && s.map !== null), 'every Old Ones surface is dark-gray rough stone, not metal', `${stoneMeshes.length} stone meshes`)
+  check([lm.stone.door, ...lm.stone.each.values()].every((s) => s.emissiveMap !== null && s.emissive.getHex() !== 0 && s.emissiveIntensity > 0) && runeFrac > 0.005 && runeFrac < 0.1, 'the stone glows only where its runes and cracks are', `${(runeFrac * 100).toFixed(1)}% of texels lit`)
   check(stoneMeshes.every((m) => m.geometry.getAttribute('uv') !== undefined && m.geometry.getAttribute('color') !== undefined), 'the stone geometry carries rune UVs and per-facet shade')
-  const lmB = mountLandmarks({ THREE, scene: new THREE.Scene(), world, open: { vault: () => false, portals: () => false }, door: door(game) })
+  const lmB = mountLandmarks({ THREE, scene: new THREE.Scene(), world, open: { vault: () => false, portal: () => false }, door: door(game) })
   check(lmB.stone.door.emissiveMap.image.data.every((b, i) => b === lm.stone.door.emissiveMap.image.data[i]) && meshes(lmB.vault)[0].geometry.getAttribute('position').array.every((p, i) => p === meshes(lm.vault)[0].geometry.getAttribute('position').array[i]), 'the stone is deterministic: two mounts build the same runes and facets')
-  lmB.update(0, vault.x, vault.z); const humLow = lmB.stone.portal.emissiveIntensity
-  lmB.update(2, vault.x, vault.z); const humHigh = lmB.stone.portal.emissiveIntensity
+  const shut = lmB.stone.each.get(portals[0].id)
+  lmB.update(0, vault.x, vault.z); const humLow = shut.emissiveIntensity
+  lmB.update(2, vault.x, vault.z); const humHigh = shut.emissiveIntensity
   check(humHigh > humLow + 0.3, 'an inert portal\'s runes pulse with its hum', `${humLow.toFixed(2)} -> ${humHigh.toFixed(2)}`)
   lmB.dispose()
   check(lm.vault.position.x === vault.x && lm.vault.position.z === vault.z, 'the door stands on the Vault site')
@@ -158,10 +147,14 @@ const mute = (f) => { const w = console.warn; console.warn = () => {}; try { ret
   for (const id of ids.slice(1)) game.apply({ type: 'door-touch', id })
   v.tryOpen()
   lm.update(0.1, vault.x, vault.z)
-  check(paneOf(portals[0].id).material !== inert && leftLeaf.rotation.y > 0 && lm.vault.userData.leaves[1].rotation.y < 0, 'after the Vault the panes read as open and the leaves swing back')
+  check(paneOf(portals[0].id).material === inert && leftLeaf.rotation.y > 0 && lm.vault.userData.leaves[1].rotation.y < 0, 'after the Vault the leaves swing back and the portal panes stay shut')
+  game.progress.portals.add(portals[0].id)
+  lm.update(0.1, vault.x, vault.z)
+  const openStone = lm.stone.each.get(portals[0].id), shutStone = lm.stone.each.get(portals[1].id)
+  check(paneOf(portals[0].id).material !== inert && paneOf(portals[1].id).material === inert && openStone.emissiveIntensity > shutStone.emissiveIntensity + 0.8 && openStone.emissive.getHex() === new THREE.Color(RUNE_COLOR[PORTAL_RUNE[portals[0].biome]]).getHex(), 'an opened portal alone reads open: its pane swaps and its runes burn in its element\'s tint')
   const far = [...lm.portals.values()].filter((g) => Math.hypot(g.position.x - vault.x, g.position.z - vault.z) > 300)
   lm.dispose()
-  const lm2 = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portals: v.portalsOpen }, door: door(game), drawM: 300 })
+  const lm2 = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portal: (id) => game.progress.portals.has(id) }, door: door(game), drawM: 300 })
   lm2.update(0.1, vault.x, vault.z)
   check(far.length > 0 && [...lm2.portals.values()].every((g) => g.visible === Math.hypot(g.position.x - vault.x, g.position.z - vault.z) <= 300), 'a portal farther than drawM from her is hidden, a nearer one drawn', `${far.length} far`)
   lm2.dispose()

@@ -6,11 +6,11 @@ import { hash32 } from '../../sim/score.js'
 
 export class FightHost {
   /**
-   * `party`, `health`, `wild` (WildWorld), `seed`; `day()` and `seconds()` the clock; `purse` { get(), set(p) } the coins and items; `speed` her walking m/s; `done(result, enc)` what the game does with a finished fight.
+   * `party`, `health`, `wild` (WildWorld), `seed`; `day()` and `seconds()` the clock; `purse` { get(), set(p) } the coins and items; `speed` her walking m/s; `done(result, enc)` what the game does with a finished fight; `result.fallen` the allies' creatures it cost them. `company(enc, you)` the creatures of whoever walks with her that stand beside her in `enc`.
    * `harm(n)` is Health.harm; a fight never kills her (the blackout is the session's), so a hit leaves at least 1 hp.
    */
-  constructor({ party, health, wild, seed, day, seconds, purse, speed, done }) {
-    Object.assign(this, { party, health, wild, seed, day, seconds, purse, speed, done })
+  constructor({ party, health, wild, seed, day, seconds, purse, speed, done, company }) {
+    Object.assign(this, { party, health, wild, seed, day, seconds, purse, speed, done, company })
     this.session = null
     this.enc = null
     this.events = []
@@ -26,6 +26,8 @@ export class FightHost {
   begin(enc, you) {
     if (this.busy) throw new Error('FightHost: a fight is already on')
     this.#gang(enc, you)
+    const beside = this.company(enc, you)
+    if (beside.length > 0) enc.allies = [...(enc.allies ?? []), ...beside]
     if (this.share !== null && this.share.ready && enc.quest === undefined && !this.spent) {
       this.share.begin(enc, you)
       return null
@@ -118,6 +120,7 @@ export class FightHost {
     this.enc = null
     const { result } = s
     if (result.coins > 0) this.purse.pay(result.coins)
-    this.done(result, enc)
+    const fallen = (enc.allies ?? []).filter((a) => s.fight.creatures.get(a.id).hp === 0).map((a) => a.id)
+    this.done({ ...result, fallen }, enc)
   }
 }

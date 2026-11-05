@@ -80,10 +80,11 @@ export function picks(fight, pid, intent, kit = null) {
 
   // A tamer being hurt by a foe that outlevels her, while it still stands tall, stops being gentle and fights to win. Against her level or below she stays noble (a full blow would only kill what she came to tame) until it has felled one of hers or the fight is going against her: then she gives up the tame and finishes it rather than run from something she outlevels.
   const lone = intent === 'tame' && wild.length === 1
-  const above = lone && wild[0].level > Math.max(...mine.map((c) => c.level))
+  const apex = lone && wild[0].tier === 'A' // she came for this one: a creature lost is the price, and a full blow answers with a full blow
+  const above = lone && !apex && wild[0].level > Math.max(...mine.map((c) => c.level))
   const odds = lone ? tameChance(fight.wildRespect.get(wild[0].id).get(pid), wild[0].hp, wild[0].maxHp, wild[0].wildness) : 0
   const felled = [...fight.creatures.values()].some((c) => c.owner === pid && c.gone && c.hp < 1)
-  const finish = lone && !above && (losing || felled || (spare.length === 0 && mine.every((c) => hurt(c) < LAST_LEGS) && odds < TAME_DESPERATE))
+  const finish = lone && !above && (losing || (felled && !apex) || (spare.length === 0 && mine.every((c) => hurt(c) < LAST_LEGS) && odds < TAME_DESPERATE))
   const pressed = finish || (lone && above && mine.some((c) => hurt(c) < PRESSED_BELOW) && hurt(wild[0]) > PRESSED_FOE)
   if (lone && p.freeSlot && !pressed) {
     const w = wild[0]

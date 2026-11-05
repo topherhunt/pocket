@@ -53,7 +53,7 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check([door.a, door.b].sort().join() === [wreckRoom, townRoom].sort().join() && door.kind === 'path' && !door.oneWay && door.lock === null, `the first town ${townRoom} is one room from the wreck over a clean two-way path edge ${edge}`)
   check(!plan.guardians.some((g) => g.edge === edge) && !plan.locks.some((l) => l.edge === edge), 'the wreck-to-town door has no lock and no guardian')
   check(town.pois.some((p) => p.kind === 'town' && p.first && p.people === 'human') && plan.rooms.filter((r) => r.pois.some((p) => p.first)).length === 1 && town.safe && !town.pois.some((p) => p.kind === 'labyrinth'), 'exactly one first town, human, in the town room, which is safe')
-  check(wreck.level.hi <= 2 && town.level.hi <= 2 && wreck.level.lo === 1 && !wreck.corrupt && !town.corrupt, 'the opening pair has wild levels 1-2 and no wholly corrupted room')
+  check(wreck.level.lo === 1 && town.level.lo === 1 && wreck.level.hi - wreck.level.lo >= CONTENT.rise[0] && wreck.level.hi - wreck.level.lo <= CONTENT.rise[1] && !wreck.corrupt && !town.corrupt, 'the opening pair starts at level 1, its corners 5-8 above, and neither is wholly corrupted')
   const outDoors = E.filter((e) => (e.a === wreckRoom || e.b === wreckRoom || e.a === townRoom || e.b === townRoom) && e.id !== edge && e.lock === null && !e.oneWay && R[e.a].biome !== R[e.b].biome)
   check(outDoors.every((e) => plan.guardians.some((g) => g.edge === e.id)), `${outDoors.length} other biome doors of the opening pair are each guarded`)
 

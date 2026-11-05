@@ -9,9 +9,8 @@ export const CONTENT = {
   tierBand: { 1: [1, 12], 2: [13, 24], 3: [25, 36], 4: [37, 48] },
   hopStep: 1.5, // levels per hop inside a tier, from the tier's entry rooms
   half: 2, // a room is at most this far over the lowest open room that can enter it
-  rise: [5, 10], // a room's band runs from its level on the roads up this many levels to its far corners (danger.md, The gradient)
+  rise: [5, 8], // a room's band runs from its level on the roads up this many levels to its far corners (danger.md, The gradient)
   slack: 4, // across an open edge a room is at most this far over its neighbour
-  ringLevel: 2, // the opening pair's wild ceiling
   // The guardian ladder: clean guardians are met in order of difficulty and rise from `first` to `last`, steep early and flattening by `bow` (the party's own curve in the sim, flat near the level cap), at most `step` apart; the rooms a guardian opens start at its level and climb `hopStep` per hop up to `span` over it; the opening region climbs `startStep` per hop to `startTop`. The levels she needs to beat the next guardian are always on offer in the rooms already open.
   ladder: { first: 22, last: 52, step: 18, bow: 2.2, startTop: 16, startStep: 5, span: 2 },
   // `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
@@ -97,7 +96,7 @@ export function planContent(fullGraph, { seed = 1, lost = new Set() } = {}) {
   const corrupt = pickCorrupt(graph, adj, ring, raw, pois, hard, rr)
   const { guards, level } = planGuards(graph, raw, ring, corrupt, opening)
   const riseOf = (id) => CONTENT.rise[0] + Math.floor(rr(id, 0x715e) * (CONTENT.rise[1] - CONTENT.rise[0] + 1))
-  const bands = rooms.map((r) => (ring.has(r.id) ? { lo: 1, hi: CONTENT.ringLevel } : { lo: Math.max(1, level[r.id]), hi: Math.max(1, level[r.id]) + riseOf(r.id) }))
+  const bands = rooms.map((r) => { const lo = ring.has(r.id) ? 1 : Math.max(1, level[r.id]); return { lo, hi: lo + riseOf(r.id) } })
   const guardians = guardRecords(graph, bands, guards)
   const outLocks = [...locks, ...guardians.map((g, i) => ({ id: locks.length + i, edge: g.edge, kind: 'guardian', guardian: g.id, what: `a level ${g.level} ${g.tier} creature stands guard`, key: null, order: null }))]
   checkReach(graph, guardians)

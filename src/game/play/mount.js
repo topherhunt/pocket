@@ -41,6 +41,10 @@ import { ITEMS } from '../../pocket/items/index.js'
 import { Settlements } from '../world/settlements.js'
 import { mountPeople } from '../world/people.js'
 import { mountLandmarks } from '../world/landmarks.js'
+import { mountTravelspace } from '../world/travelspace.js'
+import { buildModel, modelGround } from '../world/travel-model.js'
+import { decodeMesh, dequantize } from '../../world/mesh.js'
+import { LAND_M, TRAVEL_REACH_M, casters, nearPortal, runeOf, toSpace } from './portals.js'
 import { SELECT } from '../world/select.js'
 import { riteHermit } from './rite.js'
 import { WILD as SPAWN } from '../../pocket/wild-world.js'
@@ -79,13 +83,19 @@ export async function mountPlay(ctx) {
   const townProps = await Wrecks.groups(scene, { ground, groups: places.towns.map(layTownProps) })
   const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
   const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages], ground, ready: settleReady })
-  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers()], whereabouts: () => game.trainers.whereabouts() })
+  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers()], whereabouts: () => game.trainers.whereabouts(), movers: () => game.trainers.movers() })
   const cardLayer = (form) => {
     const layer = creatures.wc.pictures.get(form.toLowerCase())
     if (layer === undefined) throw new Error(`mount: no far card for ${form}`)
     return layer
   }
-  const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portals: vault.portalsOpen }, door: { plates: APEXES.map((a) => ({ biome: a.biome, layer: cardLayer(a.form) })), pics: creatures.wc.cards.texture, touched: () => game.progress.touched }, drawM: DRAW_M })
+  const landmarks = mountLandmarks({ THREE, scene, world: game.world, open: { vault: vault.vaultOpen, portal: (id) => game.progress.portals.has(id) }, door: { plates: APEXES.map((a) => ({ biome: a.biome, layer: cardLayer(a.form) })), pics: creatures.wc.cards.texture, touched: () => game.progress.touched }, drawM: DRAW_M })
+  const farRes = await fetch(`${source.base}far.mesh`)
+  if (!farRes.ok) throw new Error(`mountPlay: ${source.base}far.mesh: HTTP ${farRes.status}`)
+  const far = decodeMesh(new Uint8Array(await farRes.arrayBuffer()))
+  const model = buildModel({ ...dequantize(far), index: far.index }, source.manifest.bounds)
+  const spaceGround = modelGround(model)
+  const space = mountTravelspace({ THREE, scene, world: game.world, model, opened: () => game.progress.portals })
   const asked = new Set()
   const notices = new Notices()
   let warmed = false, saveIn = SAVE_EVERY_S, wasSelect = false, talk = null, care = false, drawClock = 0 // `care`: the C key or the Your creatures row shows the creature rows (feed, talk, lead, release, the enchanter's retune); drawClock: seconds of frames drawn, animation phase and notice timing, never game state
@@ -145,6 +155,41 @@ export async function mountPlay(ctx) {
     return best
   }
 
+  // The tiles `landingBeside` reads round a portal: she can step out beside it only once they are in.
+  const landTiles = (p) => {
+    const out = new Map()
+    for (const [dx, dz] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const o = tileOf(p.x + dx * (LAND_M + 2), p.z + dz * (LAND_M + 2))
+      if (source.manifest.tiles.some((t) => t.i === o.i && t.j === o.j)) out.set(tileName(o.i, o.j), o)
+    }
+    return [...out.values()]
+  }
+  const landReady = (p) => landTiles(p).every((t) => tiles.has(tileName(t.i, t.j)))
+  const portalName = (p) => `the ${p.biome} portal`
+
+  // At a door: cast at a shut rune or enter an open one. In the travelspace: travel to an opened portal within reach, or back the way she came.
+  const portalOffers = (out) => {
+    const { portals } = game.progress
+    if (game.travel !== null) {
+      const { x, z } = game.player
+      for (const p of game.world.places.portals) {
+        const at = toSpace(p.x, p.z)
+        if (!portals.has(p.id) || Math.hypot(at.x - x, at.z - z) > TRAVEL_REACH_M) continue
+        out.set(`portal-travel:${p.id}`, { label: `Travel to ${portalName(p)}`, detail: `room ${p.room}`, enabled: landReady(p), run: () => (game.apply({ type: 'portal-travel', to: p.id }), { name: 'The travelspace', text: `You step out beside ${portalName(p)}.` }) })
+      }
+      const home = game.world.places.portals.find((p) => p.id === game.travel.from)
+      if (!out.has(`portal-travel:${home.id}`)) out.set(`portal-travel:${home.id}`, { label: `Go back through ${portalName(home)}`, detail: '', enabled: landReady(home), run: () => (game.apply({ type: 'portal-travel', to: home.id }), { name: 'The travelspace', text: `You step out beside ${portalName(home)}.` }) })
+      return
+    }
+    const p = nearPortal(game)
+    if (p === null) return
+    if (portals.has(p.id)) { out.set('portal-enter', { label: 'Enter the portal', detail: '', enabled: true, run: () => (game.apply({ type: 'portal-enter', id: p.id }), { name: 'The portal', text: 'The doorway takes you into the travelspace.' }) }); return }
+    const element = runeOf(p)
+    const who = casters(game, p)
+    if (who.length === 0) out.set('portal-rune', { label: `The door bears the rune of ${element}`, detail: `no creature of yours knows a ${element} move`, enabled: false })
+    for (const c of who) out.set(`portal-cast:${c.id}`, { label: `${game.party.get(c.id).form} casts ${c.move}`, detail: element, enabled: true, run: () => (game.apply({ type: 'portal-cast', id: p.id, creature: c.id, move: c.move }), { name: 'The portal', text: `The rune of ${element} answers. The door is open to you, for good.` }) })
+  }
+
   // What she can do where she stands besides talking: id -> { label, detail, enabled, run() -> { name, text } }.
   let offered = new Map()
   const services = () => {
@@ -167,10 +212,9 @@ export async function mountPlay(ctx) {
     if (swim !== 'done' && swim !== 'room') out.set('swimquest', { label: 'Learn to swim', detail: swim === null ? '' : `needs ${swimNeeds[swim]}`, enabled: swim === null, run: () => (game.apply({ type: 'swimquest' }), { name: 'The swamp', text: 'You can swim now.' }) })
     if (vault.nearVault() && !vault.vaultOpen()) {
       for (const id of doorTouchers(game)) out.set(`door-touch:${id}`, { label: `${game.party.get(id).form} touches the door`, detail: '', enabled: true, run: () => (game.apply({ type: 'door-touch', id }), { name: 'The Vault', text: `Its plate wakes, green under the black stone.` }) })
-      out.set('vault-open', { label: 'Open the Vault door', detail: `${game.progress.touched.size} of 6 lit`, enabled: doorLit(game), run: () => (game.apply({ type: 'vault-open' }), { name: 'The Vault', text: 'The door sinks open: the parasail and the portals are yours.' }) })
+      out.set('vault-open', { label: 'Open the Vault door', detail: `${game.progress.touched.size} of 6 lit`, enabled: doorLit(game), run: () => (game.apply({ type: 'vault-open' }), { name: 'The Vault', text: 'The door sinks open: the parasail is yours.' }) })
     }
-    const portal = vault.portalsOpen() ? vault.nearPortal() : null
-    if (portal !== null) out.set('portal-enter', { label: 'Enter the portal', detail: '', enabled: true, run: () => ({ name: 'The portal', text: `Beyond it: ${vault.tryEnter().why}.` }) })
+    portalOffers(out)
     return out
   }
 
@@ -325,6 +369,8 @@ export async function mountPlay(ctx) {
     if (p.x !== at.x || p.y !== at.y || p.z !== at.z || p.yaw !== at.yaw) game.apply({ type: 'move', x: p.x, y: p.y, z: p.z, yaw: p.yaw })
     if (p.headY !== game.pose.headY || p.standY !== game.pose.standY) game.apply({ type: 'pose', headY: p.headY, standY: p.standY })
 
+    space.update(game.travel !== null)
+    if (game.travel !== null) for (const p of game.world.places.portals) if (game.progress.portals.has(p.id)) prefetch(landTiles(p))
     const want = missing()
     if (want.length > 0) {
       prefetch(want)
@@ -367,6 +413,7 @@ export async function mountPlay(ctx) {
     scene.remove(panel)
     creatures.dispose()
     landmarks.dispose()
+    space.dispose()
     for (const { mesh } of towns) scene.remove(mesh)
     wrecks.dispose()
     marks.dispose()
@@ -378,5 +425,5 @@ export async function mountPlay(ctx) {
     panel.material.dispose()
   }
 
-  return { game, update, ui: { panel, canvas, rows: () => rows.map((r) => ({ ...r })), size: { w: PANEL.w, h: PANEL.h } }, hurt: (n) => game.apply({ type: 'hurt', n }), dispose }
+  return { game, update, space: { ground: spaceGround.walk, bounds: spaceGround.bounds }, ui: { panel, canvas, rows: () => rows.map((r) => ({ ...r })), size: { w: PANEL.w, h: PANEL.h } }, hurt: (n) => game.apply({ type: 'hurt', n }), dispose }
 }

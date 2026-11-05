@@ -12,7 +12,21 @@ Who of the cast stands, where and with what party is drawn anew each roll of the
 - **Key holders** stand on fixed spots outside the stock and stay beaten for good.
 - **Level:** the danger gradient at their spot plus 1-2. A pro is 8 higher again.
 - **Party:** 1 creature under L10, 2 under L25, else 3; a pro keeps 4. Forms come from the room's biome at the highest tier whose wild band has begun, never an apex. One leads at full level and each of the rest is a level lower.
-- **Name and body:** a first name "of the <biome>" and a town human in a biome outfit (`people.js`). Their lead creature stands 2 m away until they are beaten.
+- **Name and body:** a first name "of the <biome>" and a town human in a biome outfit, or their people's own mesh (`people.js`). Their lead creature stands 2 m away until they are beaten.
+
+## The peoples
+
+Half the trainers of a room with a settlement are of its people (`SETTLED_SHARE`), and 30% in rooms of the same biome next door (`NEIGHBOUR_SHARE`). Rememberers keep no trainers. `src/game/play/trainer-peoples.js` holds each people's names, roles, lines and how they keep their creatures:
+
+| People | Creatures (`walks`) | Own words |
+|---|---|---|
+| Humans | sealed, the lead walks | |
+| Leafkin | never sealed: all walk beside them and all fight at once | Stompers |
+| Windsworn | the same | Sealers |
+| Mirefolk | sealed, none walk; one more than most, as stock | softskins |
+| Bonewardens | sealed, the lead walks | the Brief |
+
+Their roles run 75% challenger, 6% needy, 7% chatter, 7% wanderer, 5% pro: three in four call you out on sight, against 70% of humans before the road rules, and chatters are rarer. Honour is read per people, so Leafkin (47.5) and Windsworn (45) start under the `watched` line and call from twice as far.
 
 ## Roles
 
@@ -22,12 +36,18 @@ Rolled per trainer, 0.7 / 0.15 / 0.08 / 0.07. Rooms whose roads are under L5 tur
 |---|---|
 | challenger | Calls you out on sight within 28 m: Accept or Refuse, no leaving. Refusing, walking 34 m off, or fleeing the fight is the public `flee` act ([trust.md](trust.md)). Calls again after 30 game minutes until beaten |
 | chatter | Talks; you can feel them out and challenge them, or not, for free |
-| wanderer | Decor who loves the life. Will not fight. May ask you for a tip or tell you a recipe |
+| wanderer | Walks the room's ways at 0.7 m/s with pauses of 5-20 s, and stops for you within 8 m. Will not fight. May ask you for a tip or tell you a recipe |
 | pro | Never calls you out: that would be cruel. Names their lead and how many they keep, and fights if you ask |
 
 ## Trainers in trouble
 
 About 8% of the cast are `needy`: trapped, stuck, or set on a wild creature they cannot take alone (`TROUBLES`, three flavours). They call to you as you pass. Say yes and you fight the wild creatures with them at your side, their party out as allies; say no and it costs nothing. Winning gives honour +8, fleeing the fight costs honour. Those foes cannot be tamed.
+
+Every 30 s a calm trainer 25-70 m from you has a 1% chance of a **scuffle** (`SCUFFLE`): a wild creature of the room sets on them for 2 minutes and you may join. A join fights it beside them; afterwards one in four snaps at you for interfering and pays nothing, the rest thank you with honour and spoils. Left alone it ends by itself.
+
+## Travelling together
+
+A trainer who is not a challenger, needy, or holding a key may offer to walk with you (`travels`); one at a time. `src/game/play/company.js`: they follow on your trail, drift to nearby ways and come back, jump to you past 40 m, and on entering a clean room rise to its low level plus 1. Their party joins your wild fights as allies within 30 m, but stays out of guardian, apex, quest and duel fights. A creature of theirs that falls rests 5 minutes, or until you give a potion. You can give them potions and supplies; every 4 minutes they may hand you potions or food, at 10% plus 15% per gift up to 60%. Gifts earn no honour. Ask to part and they go home once you are 30 m away.
 
 ## Road gates
 
@@ -35,7 +55,7 @@ A third of the rooms past the opening hold one fixed challenger on a way, at 80%
 
 ## Honour
 
-Honour is your standing with a people ([trust.md](trust.md)), and trainers read the humans' (`HONOUR.people`). It starts at 50. Refusing or fleeing costs 15 and is known everywhere at once; beating a challenger gives 1 but only mends, never lifting you past where you started; helping a trainer in trouble gives 2.5 and earns real trust. Under 50 trainers notice you from twice as far, so any net loss doubles their reach. Under 25 they corner you: you can neither refuse nor flee (`fight.pinned`).
+Honour is your standing with a people ([trust.md](trust.md)), and each trainer reads their own people's. It starts at 50. Refusing or fleeing costs 15 and is known everywhere at once; beating a challenger gives 1 but only mends, never lifting you past where you started; helping a trainer in trouble gives 2.5 and earns real trust. Under 50 trainers notice you from twice as far, so any net loss doubles their reach. Under 25 they corner you: you can neither refuse nor flee (`fight.pinned`).
 
 ## Asking you
 
@@ -53,10 +73,9 @@ A win marks the trainer beaten for the roll and pays once: double XP (`TRAINER_X
 
 ## Save
 
-`Trainers.save()` is `{ beaten, stock, asked, told, fights }`: beaten pairs a cast number with its roll, the rest are cast numbers, the counter seeds each rematch. The rearm clock is not saved.
+`Trainers.save()` is `{ beaten, stock, asked, told, fights, company }`: beaten pairs a cast number with its roll, the rest are cast numbers, the counter seeds each rematch. The rearm clock is not saved.
 
 ## Open
 
-- Trainers stand still within a roll; walking between spots is unbuilt.
 - Which doors become gauntlets of 4-6 creatures with potions (C26), and whether trainers heal in a fight at all.
 - Creature swaps between trainers and her.

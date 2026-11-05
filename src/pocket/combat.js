@@ -97,6 +97,9 @@ export function damage(attacker, defender, move, { stance = 'ruthless', spread =
   return Math.max(1, Math.round(K * move.power * attacker.might * (attacker.might / defender.guard) * element * own * spread * st * roll))
 }
 
+// A wild apex is testing you, not hunting you: it pulls its blows at a side fighting noble, and hits with everything once you stop (combat.md, Apexes).
+const blowStance = (fight, c, t) => (c.owner ? fight.players.get(c.owner).stance : c.tier === 'A' && t.owner ? fight.players.get(t.owner).stance : 'ruthless')
+
 // Counter-based seeded draws: the n-th draw of a fight is a pure function of its seed and n.
 function draw(fight) {
   const n = fight.draws++
@@ -220,8 +223,7 @@ export function statusEdge(a, move, t, first = true) {
 // The damage a hit of `move` is expected to do to `f`, statuses and all (a rooted foe can't be dodged, nor does blindness fumble the blow).
 function expected(fight, c, f, move) {
   const spread = move.target === 'foes' ? SPREAD : 1
-  const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
-  const base = damage(c, f, move, { stance, spread, roll: MEAN_ROLL })
+  const base = damage(c, f, move, { stance: blowStance(fight, c, f), spread, roll: MEAN_ROLL })
   let total = 0
   for (let h = 0; h < (move.hits || 1); h++) {
     const { x, crit } = statusEdge(c, move, f, h === 0)
@@ -312,9 +314,8 @@ const sleepCap = (f) => Math.max(1, SLEEP_ROUNDS - f.sleeps)
 const sleepMean = (f) => (1 + sleepCap(f)) / 2
 // One hit of `move` at its mean roll, statuses and all: what wakes a sleeper.
 const expectedHit = (fight, c, f, move) => {
-  const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
   const spread = move.target === 'foes' ? SPREAD : 1
-  return damage(c, f, move, { stance, spread, roll: MEAN_ROLL }) * statusEdge(c, move, f, true).x
+  return damage(c, f, move, { stance: blowStance(fight, c, f), spread, roll: MEAN_ROLL }) * statusEdge(c, move, f, true).x
 }
 
 // Foe rounds a two-round blind or shield covers: both if `c` acts before every foe in `foes` this round, else only the next.
@@ -609,7 +610,7 @@ function act(fight, c, a, say) {
     if (foe && move.acc && !t.status.root && draw(fight) >= move.acc) { say({ type: 'miss', id: c.id, move: move.name }); continue }
     let dealt = 0
     if (move.power > 0 && foe) {
-      const stance = c.owner ? fight.players.get(c.owner).stance : 'ruthless'
+      const stance = blowStance(fight, c, t)
       const stop = stance === 'noble' && t.side === 'wild' && !fight.corrupt && fight.players.get(c.owner).freeSlot && t.hp > pulledTo(t) ? pulledTo(t) : 0
       for (let h = 0; h < (move.hits || 1) && t.hp > stop; h++) {
         const roll = ROLL[0] + draw(fight) * (ROLL[1] - ROLL[0])

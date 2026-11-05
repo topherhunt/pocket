@@ -28,9 +28,9 @@ On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, 
 
 ## The gradient
 
-Topher's ruling (2026-11-04): a room's roads stand at its baseline and the danger climbs with distance from them, so a room's corners average 5-10 levels over its roads. A room's baseline is `level.lo` and its `level.hi` is the baseline plus 5-10 by room (`rise` in `src/v5/content.js`); neighbouring rooms have different baselines.
+Topher's ruling (2026-11-04): a room's roads stand at its baseline and the danger climbs with distance from them, so a room's corners stand 5-8 levels over its roads, in every room including the first. A room's baseline is `level.lo` and its `level.hi` is the baseline plus 5-8 by room (`rise` in `src/v5/content.js`); neighbouring rooms have different baselines.
 
-`wayField(world, room)` (`src/game/play/sites.js`) gives every point 0 on a road or a walk between doors and 1 at `MIN_FAR_M` (60 m) or the room's farthest point, whichever is further. A wild group's level is `lo + (hi - lo) * far`, spread 2 levels by chance; its danger, and with it the coin of a win, rises the same way; the higher tiers lean to the far ground (`WILD.hardFar`). Chests rank remotest first and trainers take their level from the same field, so the corners pay better. Gate: `scripts/check-game-levels.mjs`.
+`wayField(world, room)` (`src/game/play/sites.js`) gives every point 0 on a road or a walk between doors and 1 at 70% of the way to `MIN_FAR_M` (60 m) or the room's farthest point, whichever is further. A wild group's level is `lo + (hi - lo) * far`, spread 2 levels by chance; its danger, and with it the coin of a win, rises the same way; the higher tiers lean to the far ground (`WILD.hardFar`). Chests rank remotest first and trainers take their level from the same field, so the corners pay better. Gate: `scripts/check-game-levels.mjs`.
 
 ## Restock
 
@@ -40,7 +40,9 @@ A room's day has two **rolls**, `rollOf(seed, room, day, hour)` in `src/pocket/s
 
 ## The starting ring
 
-Within `START_RING.m` (400 m) of the opening cove, every surface group is a lone level-1 hatchling (`START_RING.pack` 1), whatever danger says (`spawn.js` `groupAt`; a family without a hatchling is not found there). The starter is a level-2 hatchling (`fight/party.js` `STARTER_LEVEL`), so the first fights are safe XP, and the hut's beds mend between them. Past the ring the gradient above resumes. `check-wild-creatures` holds the ring; `check-fight` and `check-pocket-play` hold that a level-2 starter beats it 85% of the time, none below 70%.
+In the opening pair of rooms every surface group is a lone hatchling (`START_RING.pack` 1), at the room's gradient like anywhere else, so its corners hold level 6-9 hatchlings and its road the first fights. The starter is a level-2 hatchling (`fight/party.js` `STARTER_LEVEL`) and the hut's beds mend between fights.
+
+Now and then the room's top turns up on its road (`WILD.stray` in `src/v5/wild.js`): 2% of groups within a quarter of the way out, past the opening pair.
 
 ## Town doors
 

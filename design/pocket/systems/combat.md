@@ -35,6 +35,8 @@ Strangers near a wild fight come to it (`src/pocket/gather.js`, seeded, so a sha
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
+**Apexes:** a wild apex's blows at a player's creature take that player's stance (`blowStance`), so a noble hunter is hit at half strength. A team a couple of levels up can tame one in a few tries (`scripts/check-pocket-taming.mjs`).
+
 **The pulled blow:** with a free Pocket slot, a noble move on a wild creature above 8% of its HP (`NOBLE_FLOOR`) stops at that 8%, however hard it hits and however many hits it has, so fighting noble never kills by accident. A further noble blow on a creature already that low spends it as usual, so a noble fight can still end by force. Ruthless blows, corrupted foes and a full Pocket are not pulled; burn and poison tick as usual.
 
 **Resolution order:** Swap and Item first; then **support moves** (power 0: blind, shield, heal), so they land before the round's blows; then priority moves; then Moves and Holds, fastest Speed first across every creature on the field, with a rooted creature's move after the rest of them; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act, nor does a sleeping one (Side effects).

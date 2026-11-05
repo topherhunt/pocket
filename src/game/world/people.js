@@ -1,13 +1,16 @@
-// Human people on the shared meshes (design/pocket/systems/v5-client.md §C People): the survivor sitting on his driftwood log by the wreck, and a few townsfolk standing at doors. One settled material and one instanced draw per gender; a person is mesh-drawn within SHOW_M and absent past it. A look's `layer` and colours are per-instance (humans.js paintPuppet), the seam the skins work writes through.
+// People on the shared meshes (design/pocket/systems/v5-client.md §C People): the survivor sitting on his driftwood log by the wreck, a few townsfolk standing at doors, and the trainers, the nonhuman peoples' on their own meshes, loaded when one first comes near. One settled material and one instanced draw per mesh; a person is mesh-drawn within SHOW_M and absent past it. A look's `layer` and colours are per-instance (humans.js paintPuppet), the seam the skins work writes through.
 
 import THREE from '../../three-instance.js'
 import { cloneBones, makePuppetMaterials, makeSettledMaterial } from '../../v2/render/puppet.js'
 import { bakedRoot, cullBakedTo, makePuppet, setBakedClock } from '../../v2/render/baked-puppet.js'
-import { HUMAN_MESH, NAMED, dressPlain, loadPeopleMesh, loadWardrobe, paintPuppet, rollHumanLook, townOutfit } from '../../v2/render/humans.js'
+import { HUMAN_MESH, NAMED, dressPlain, loadPeopleMesh, loadWardrobe, nativeLook, paintPuppet, rollHumanLook, townOutfit } from '../../v2/render/humans.js'
+import { PEOPLES } from '../play/trainer-peoples.js'
 import { hash32 } from '../../sim/score.js'
 
 const SHOW_M = 70
 const POOL = { male: 8, female: 6 }
+const NATIVE_POOL = 4 // of one nonhuman mesh in sight at once
+const FACE = -Math.PI / 2 // the meshes look down their +X; a heading is atan2(x, z) of the way they face
 const HUMAN_M = 1.75 // a person's height before the look's scale
 const THIGH = 0.05
 const FOLK_PER_TOWN = 5
@@ -47,6 +50,11 @@ export function peopleOf(world, ground, wardrobes, trainers) {
   }
   for (const t of trainers) {
     const gender = t.seed % 2 === 0 ? 'male' : 'female'
+    const { meshes } = PEOPLES[t.people ?? 'humans']
+    if (meshes !== null) {
+      out.push({ id: t.id, mesh: meshes[t.seed % meshes.length], seedKey: t.seed, look: null, clip: 'idle', x: t.x, y: t.y, z: t.z, roams: true, heading: (t.seed % 628) / 100, seat: 0 })
+      continue
+    }
     out.push({ id: t.id, gender, look: rollHumanLook(t.seed, gender), outfit: townOutfit(wardrobes[gender], t.biome, 'trader', t.seed), clip: 'idle', x: t.x, y: t.y, z: t.z, roams: t.x === undefined, heading: (t.seed % 628) / 100, seat: 0 })
   }
   return out
@@ -63,9 +71,9 @@ function logMesh(survivor) {
 }
 
 /**
- * Adds the people to `scene`; `whereabouts()` says where each trainer in `trainers` without an x stands now (id -> { x, y, z }), a new Map when anyone moved. Returns { update(x, z, seconds, dt), stats, dispose() }; call update every frame after the camera moved. `camera` culls the baked bodies to its frustum.
+ * Adds the people to `scene`; `whereabouts()` says where each trainer in `trainers` without an x stands now (id -> { x, y, z }), a new Map when the line changed, and `movers()` who is on their feet now (x, y, z, heading, pose each frame). Returns { update(x, z, seconds, dt), stats, dispose() }; call update every frame after the camera moved. `camera` culls the baked bodies to its frustum.
  */
-export async function mountPeople({ scene, camera, world, ground, trainers, whereabouts }) {
+export async function mountPeople({ scene, camera, world, ground, trainers, whereabouts, movers }) {
   const meshes = {}
   for (const g of ['male', 'female']) meshes[g] = await loadPeopleMesh(HUMAN_MESH[g])
   const wardrobes = {}
@@ -84,7 +92,22 @@ export async function mountPeople({ scene, camera, world, ground, trainers, wher
       materials.push(mats.in, mats.out)
       return makePuppet(asset, mats, { clipFade: 0.25 })
     })
-    pools[g] = { asset, sitY: underside(asset, 'sit-idle'), free: puppets }
+    pools[g] = { asset, sitY: underside(asset, 'sit-idle'), free: puppets, sizeM: HUMAN_M }
+  }
+  // A nonhuman mesh streams in the first time one of its people comes near; until then they are not drawn.
+  const loading = new Set()
+  async function loadNative(mesh) {
+    loading.add(mesh)
+    const asset = await loadPeopleMesh(mesh)
+    const plain = makeSettledMaterial(`people-${mesh}`)
+    dressPlain(plain, asset)
+    materials.push(plain)
+    const puppets = Array.from({ length: NATIVE_POOL }, () => {
+      const mats = makePuppetMaterials(`people-${mesh}`, plain)
+      materials.push(mats.in, mats.out)
+      return makePuppet(asset, mats, { clipFade: 0.25 })
+    })
+    pools[mesh] = { asset, sitY: underside(asset, 'sit-idle'), free: puppets, sizeM: asset.sizeM }
   }
   scene.add(bakedRoot)
   cullBakedTo(camera)
@@ -92,13 +115,14 @@ export async function mountPeople({ scene, camera, world, ground, trainers, wher
   scene.add(log)
 
   let placed = null // the whereabouts the roaming trainers stand at
-  const people = peopleOf(world, ground, { male: wardrobes.male.looks, female: wardrobes.female.looks }, trainers).map((p) => ({ ...p, puppet: null, d: Infinity }))
+  const people = peopleOf(world, ground, { male: wardrobes.male.looks, female: wardrobes.female.looks }, trainers).map((p) => ({ ...p, pool: p.mesh ?? p.gender, puppet: null, d: Infinity }))
+  const byId = new Map(people.map((p) => [p.id, p]))
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
 
   function release(p) {
     p.puppet.release()
     bakedRoot.remove(p.puppet.group)
-    pools[p.gender].free.push(p.puppet)
+    pools[p.pool].free.push(p.puppet)
     p.puppet = null
   }
 
@@ -112,29 +136,48 @@ export async function mountPeople({ scene, camera, world, ground, trainers, wher
         for (const p of people) {
           if (!p.roams) continue
           const t = where.get(p.id)
-          Object.assign(p, t === undefined ? { x: Infinity, z: Infinity } : { x: t.x, y: t.y, z: t.z })
+          Object.assign(p, t === undefined ? { x: Infinity, z: Infinity } : { x: t.x, y: t.y, z: t.z }, { clip: 'idle' })
+        }
+      }
+      for (const t of movers()) {
+        const p = byId.get(t.id)
+        p.x = t.x
+        p.y = t.y
+        p.z = t.z
+        p.heading = t.heading ?? p.heading
+        if (p.clip !== t.pose) {
+          p.clip = t.pose
+          if (p.puppet !== null) p.puppet.play(p.clip)
         }
       }
       for (const p of people) p.d = Math.hypot(p.x - x, p.z - z)
       const near = people.filter((p) => p.d < SHOW_M).sort((a, b) => a.d - b.d)
       for (const p of people) if (p.puppet !== null && !near.includes(p)) release(p)
       for (const p of near) {
+        const pool = pools[p.pool]
+        if (pool === undefined) {
+          if (!loading.has(p.pool)) loadNative(p.pool)
+          continue
+        }
         if (p.puppet === null) {
-          const pool = pools[p.gender]
           const puppet = pool.free.pop()
           if (puppet === undefined) continue
           p.puppet = puppet
-          paintPuppet(puppet, p.look)
-          puppet.paint.layer = wardrobes[p.gender].looks.findIndex((l) => l.name === p.outfit)
-          if (puppet.paint.layer < 0) throw new Error(`people: ${p.id} wears ${p.outfit}, which the wardrobe lacks`)
+          if (p.mesh === undefined) {
+            paintPuppet(puppet, p.look)
+            puppet.paint.layer = wardrobes[p.gender].looks.findIndex((l) => l.name === p.outfit)
+            if (puppet.paint.layer < 0) throw new Error(`people: ${p.id} wears ${p.outfit}, which the wardrobe lacks`)
+          } else {
+            if (p.look === null) p.look = nativeLook(p.mesh.includes('-female-') ? 'female' : 'male', pool.asset.vary, p.seedKey, 'folk')
+            paintPuppet(puppet, p.look)
+          }
           bakedRoot.add(puppet.group)
           puppet.play(p.clip)
           puppet.show(0, 0)
         }
-        const pool = pools[p.gender]
-        const k = (HUMAN_M * p.look.scale) / pool.asset.height
+        const k = (pool.sizeM * p.look.scale) / pool.asset.height
         const y = p.y + p.seat - (p.clip === 'sit-idle' ? pool.sitY * k : 0)
-        q.setFromAxisAngle(up, p.heading)
+        q.setFromAxisAngle(up, p.heading + FACE)
         m.compose(pos.set(p.x, y, p.z), q, s.setScalar(k))
         p.puppet.group.matrix.copy(m)
         p.puppet.group.matrixWorldNeedsUpdate = true

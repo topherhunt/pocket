@@ -3,9 +3,9 @@
 // `store` is localStorage-shaped: `read()` the string or null, `write(string)`. `openSave` also needs `has(name)`, `archive(name, text)` and `clear()`; `localSave` and `memorySave` have them.
 
 export const SAVE_KEY = 'pocket.v5.save'
-export const SAVE_VERSION = 7
-// pos {x, y, z, yaw}; bed {place, bed} (a content id and the bed's index there); clock, vitals, unlocks, guardians, locks, pocket (PocketHost.save), party (Party.save), purse {coins, items}, trade (Trade.save), trainers (Trainers.save), wild (Stock.save).
-const FIELDS = ['v', 'world', 'pos', 'bed', 'clock', 'vitals', 'unlocks', 'guardians', 'locks', 'pocket', 'party', 'purse', 'trade', 'trainers', 'wild']
+export const SAVE_VERSION = 8
+// pos {x, y, z, yaw}; bed {place, bed} (a content id and the bed's index there); clock, vitals, unlocks, guardians, locks, touched (biomes lit on the Vault's door), portals (ids opened), pocket (PocketHost.save), party (Party.save), purse {coins, items}, trade (Trade.save), trainers (Trainers.save), wild (Stock.save).
+const FIELDS = ['v', 'world', 'pos', 'bed', 'clock', 'vitals', 'unlocks', 'guardians', 'locks', 'touched', 'portals', 'pocket', 'party', 'purse', 'trade', 'trainers', 'wild']
 
 /** Throws unless `doc` is a save of this version with every field. */
 export function checkSave(doc) {

@@ -16,6 +16,7 @@ import { swimQuestOf, swimRefusal } from '../play/swim.js'
 import { riteHermit } from '../play/rite.js'
 import { REARM_S } from '../play/guardians.js'
 import { doorTouchers } from '../play/vault.js'
+import { casters } from '../play/portals.js'
 import { townBedAt, firstTownOf } from '../world/buildings.js'
 import { wayField } from '../play/sites.js'
 import { careOffers } from '../play/care.js'
@@ -48,10 +49,8 @@ const potential = (form) => worth(formStats(form, EVEN_LEVEL))
 const REST_WALKER = 0.55
 const REST_FIT = 2
 const REST_SIX = 0.5 // ... or the six together hold less than this of their HP
-const WORN_SIX = 0.35
 /** Levels over the lowest ready door she will still take a nearer door at, so she climbs rung by rung. */
 const LADDER_NEAR = 6
-const WORN_WALKER = 0.3
 /** How far she walks to a fight she picks, and the band of a foe's worth over her strongest fit creature's: under PREY_MOST she wins, over PREY_LEAST it still pays. */
 const PREY_M = 30
 const PREY_NEAR = 4 // this close and no fight: it will not engage, and walking to it would spend no time
@@ -83,8 +82,9 @@ const DOOR_TRIES = 3
 const PUSH_M = 140
 /** Levels over a guardian that earlier losses can ask of her best creature: past these she only rotates her lead, or a room with no XP left would hold her for ever. */
 const FAIL_LEVELS = 3
-/** She takes on a lair at this many levels over it: an apex at her own level is a 5% tame (scripts/check-pocket-taming.mjs). */
-const APEX_OVER = 4
+/** She takes on a lair at this many levels over it, a tame in a couple of tries (scripts/check-pocket-taming.mjs). */
+const APEX_OVER = 2
+const APEX_FRONT = 3
 /** How many of her best make the team that crosses a hard room, and how far under a lair's level the last of them may stand. */
 const APEX_TEAM = 4
 const APEX_TEAM_UNDER = 8
@@ -278,12 +278,18 @@ export class Bot {
     for (const id of doorTouchers(game)) game.apply({ type: 'door-touch', id })
     game.apply({ type: 'vault-open' })
     yield this.#beat('vault')
-    const portal = this.#nearestBy(world.places.portals)
+    const castable = world.places.portals.filter((p) => casters(game, p).length > 0)
+    if (castable.length === 0) {
+      yield this.#beat('portal', 'no creature held knows a move of any portal rune')
+      return
+    }
+    const portal = this.#nearestBy(castable)
     this.#goTo(portal)
-    const warn = console.warn
-    console.warn = () => {}
-    try { game.apply({ type: 'portal-enter', id: portal.id }) } finally { console.warn = warn }
-    yield this.#beat('portal', portal.id)
+    const { id, move } = casters(game, portal)[0]
+    game.apply({ type: 'portal-cast', id: portal.id, creature: id, move })
+    game.apply({ type: 'portal-enter', id: portal.id })
+    game.apply({ type: 'portal-travel', to: portal.id })
+    yield this.#beat('portal', `${portal.id} by ${move}`)
   }
 
   #meetSurvivor() {
@@ -481,7 +487,7 @@ export class Bot {
     const swimmer = !this.swum && this.#swimOpen() && !carries.some((c) => isWater(c.form)) ? water.sort((a, b) => b.level - a.level).slice(0, 1) : []
     const here = this.ground.roomAt(this.game.player.x, this.game.player.z)
     const atDoor = this.foe !== null && (here === this.foe.room || here === this.foe.beyond) // the wild on the way to it are the carries' to meet
-    const front = atDoor && this.game.guardians.byId.get(this.foe.id).keeper === null ? this.#leadAgainst(this.foe, all) : this.quarry !== null ? this.#tamerFor(this.quarry, all) : []
+    const front = atDoor && this.game.guardians.byId.get(this.foe.id).keeper === null ? this.#leadAgainst(this.foe, all) : this.quarry !== null ? this.#tamerFor(all) : []
     const lag = this.#lagging(rest).filter((c) => !swimmer.includes(c))
     const trainee = (lag.length > 0 ? lag : rest.filter((c) => !swimmer.includes(c))).slice(0, 1)
     const training = trainee.filter((c) => front.length === 0 && this.foe === null && (lag.includes(c) ? c.level >= this.#typical(here) - TRAIN_UNDER : c.level >= this.#typical(here) && carries.some((k) => potential(c.form) > potential(k.form))))
@@ -508,10 +514,9 @@ export class Bot {
     return rest.filter((c) => top - c.level >= TRAIN_GAP && potential(c.form) >= least * LAG_POTENTIAL).sort((a, b) => a.level - b.level || (a.id < b.id ? -1 : 1))
   }
 
-  // Past TAME_REACH even a pulled blow spends the apex she came to tame, so her highest creature still inside it leads.
-  #tamerFor(lair, all) {
-    const near = all.filter((c) => this.game.party.fit(c) && c.level <= lair.level + TAME_REACH).sort((a, b) => b.level - a.level || (a.id < b.id ? -1 : 1))
-    return near.slice(0, 1)
+  // Her three strongest fit creatures go in: Holds add up, and a pulled blow never spends the apex.
+  #tamerFor(all) {
+    return all.filter((c) => this.game.party.fit(c)).sort((a, b) => b.level - a.level || (a.id < b.id ? -1 : 1)).slice(0, APEX_FRONT)
   }
 
   // One creature meets a lone foe, and the wrong one is spent before it acts: she leads with whichever wins the exchange of best blows, the first blow going to the faster, and each time that loses, the next best.
@@ -628,13 +633,6 @@ export class Bot {
   #sixShare() {
     const six = [...this.game.party.pocket.six].map((id) => this.game.party.get(id))
     return six.reduce((n, c) => n + c.hp, 0) / six.reduce((n, c) => n + c.maxHp, 0)
-  }
-
-  // Whether a long walk should turn back: few enough can still fight that the door ahead is out of reach, not merely that she would rest if a bed were near.
-  #worn() {
-    const { game } = this
-    const able = [...game.party.pocket.six].map((id) => game.party.get(id)).filter((c) => c.hp / c.maxHp >= WORN_WALKER).length
-    return game.health.hp < REST_HP || able < REST_FIT || this.#sixShare() < WORN_SIX
   }
 
   // She gives her strongest worn creatures what she carries, so a bed may wait.
@@ -885,8 +883,7 @@ export class Bot {
     this.foe = g
     this.#team()
     const before = this.fights.guardian
-    const fresh = game.guardians.byId.get(g.id).keeper !== null && this.#hold() < g.level + KEEPER_OVER // a whole team waits there, and it takes her fresh until she outgrows it
-    const spent = () => (fresh ? this.#restDue() : this.#worn()) && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z)) && Math.hypot(game.player.x - g.x, game.player.z - g.z) > PUSH_M
+    const spent = () => this.#restDue() && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z)) && Math.hypot(game.player.x - g.x, game.player.z - g.z) > PUSH_M
     const out = this.#leg({ x: g.x, z: g.z }, g.id, spent)
     if (out !== 'ok' && this.fights.guardian === before) { this.foe = null; return 'rest' }
     // Back within REARM_S of a lost fight with it, she waits for its challenge.

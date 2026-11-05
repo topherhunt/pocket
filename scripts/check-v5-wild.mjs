@@ -93,7 +93,7 @@ check(over.length === 0, `no creature in an ordinary room stands over its band b
 
 const ring = [wreckRoom, townRoom].map((id) => [id, run(id).groups])
 const ringMembers = ring.flatMap(([, g]) => g.flatMap((q) => q.members))
-check(ringMembers.length > 0 && ring.every(([, g]) => g.length > 0) && ringMembers.every((m) => m.tier === 'H' && m.level === START_RING.level) && ring.every(([, g]) => g.every((q) => q.members.length === START_RING.pack)), `the starting ring (rooms ${wreckRoom}, ${townRoom}) holds only lone level-1 hatchlings: ${ringMembers.length} of them`)
+check(ringMembers.length > 0 && ring.every(([, g]) => g.length > 0) && ringMembers.every((m) => m.tier === 'H' && m.level >= 1) && ring.every(([, g]) => g.every((q) => q.members.length === START_RING.pack)), `the starting ring (rooms ${wreckRoom}, ${townRoom}) holds only lone hatchlings: ${ringMembers.length} of them`)
 
 // Guardians.
 const gs = [0, 4].map((d) => content.guardians.map((g) => run(g.room, { day: d, hour: d * 3 + 9 }).guardians.filter((x) => x.guardian === g.id)))

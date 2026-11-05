@@ -7,6 +7,7 @@ const SAFE_CLEAR_M = 15
 const CHEST_APART_M = 25
 const CHEST_SEED = 5519
 const MIN_FAR_M = 60
+const CORNER = 0.7 // share of the way out where a room's gradient tops out, so its corners stand at the top and not one point of them
 const ROAD_STEP = 8
 /** The key's first number: no forage cell lies this far out. */
 const CHEST_CELL = 1e6
@@ -84,7 +85,7 @@ export function wayField(world, room) {
   if (ways.length === 0) throw new Error(`sites: room ${room} has no ways`)
   const off = (x, z) => Math.sqrt(ways.reduce((m, p) => Math.min(m, (p.x - x) ** 2 + (p.z - z) ** 2), Infinity))
   const far = Math.max(MIN_FAR_M, ...world.walk.nodes.filter((n) => n.room === room).map((n) => off(n.x, n.z)))
-  return (x, z) => Math.min(1, off(x, z) / far)
+  return (x, z) => Math.min(1, off(x, z) / (far * CORNER))
 }
 
 /** The glades of room `room` clear of its doors and safe discs, each with its `degree` on the walk graph. */

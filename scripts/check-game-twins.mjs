@@ -17,6 +17,7 @@ import { FORMS } from '../src/pocket/stats.js'
 import { give } from '../src/v2/shops/economy.js'
 import { starterForm } from '../src/v2/fight/party.js'
 import { APEXES } from '../src/game/play/vault.js'
+import { casters } from '../src/game/play/portals.js'
 import { decodeRaster, rasterAt } from '../src/world/raster.js'
 import { hutLayout } from '../src/v2/layers/hut.js'
 
@@ -62,8 +63,6 @@ const trap = (what) => () => { throw new Error(`${what} read while the games run
 const arm = () => { Math.random = trap('Math.random'); Date.now = trap('Date.now'); performance.now = trap('performance.now') }
 const disarm = () => { Math.random = real.random; Date.now = real.now; performance.now = real.perf }
 const armed = (f) => { arm(); try { return f() } finally { disarm() } }
-// portal-enter warns that the realm is unbuilt; that warning is expected here.
-const applyQuiet = (g, ev) => { if (ev.type !== 'portal-enter') return g.apply(ev); const w = console.warn; console.warn = () => {}; try { return g.apply(ev) } finally { console.warn = w } }
 
 // One button per call, chosen from the fight's own view: tame when offered (win or lose, the roll ends the fight), else done, the first target, the first move, hold.
 function fightPress(g) {
@@ -98,7 +97,7 @@ function replay(T, log, marks, { skip = -1, capture = -1 } = {}) {
   return armed(() => {
     const diverged = []
     let at = 0, captured = null
-    const step = () => { if (at !== skip) applyQuiet(T, log[at]); at++; if (at === capture) captured = T.store.read() }
+    const step = () => { if (at !== skip) T.apply(log[at]); at++; if (at === capture) captured = T.store.read() }
     for (const m of marks) {
       while (at < m.n) step()
       const now = stateOf(T)
@@ -185,7 +184,7 @@ const swimHome = (() => {
 })()
 
 const late = { marks: [], log: null, savedAt: -1, saved: null }
-const LATE_TYPES = ['hurt', 'town-talk', 'buy-slot', 'tend', 'challenge', 'swimquest', 'door-touch', 'vault-open', 'portal-enter']
+const LATE_TYPES = ['hurt', 'town-talk', 'buy-slot', 'tend', 'challenge', 'swimquest', 'door-touch', 'vault-open', 'portal-cast', 'portal-enter', 'portal-travel']
 armed(() => {
   const A = make(memory(seedDoc.text))
   check(A.progress.guardians.size === after - 1 && A.party.creatures.size === 4 && A.purse.coins >= 1000, `the late game loads from its save: ${A.progress.guardians.size} guardians beaten, ${A.party.creatures.size} creatures, ${A.purse.coins} coins`)
@@ -228,10 +227,16 @@ armed(() => {
   A.teleport(vault.x, vault.y, vault.z)
   A.apply({ type: 'door-touch', id: [...A.party.creatures.values()].find((c) => c.form === APEXES[0].form).id })
   A.apply({ type: 'vault-open' })
-  A.teleport(portals[0].x, portals[0].y, portals[0].z)
-  applyQuiet(A, { type: 'portal-enter', id: portals[0].id })
-  check(A.progress.unlocks.swim && A.progress.unlocks.parasail && A.progress.unlocks.portals, 'the late game ends with swim, the parasail and the portals unlocked')
-  mark('the Vault opened and a portal entered')
+  const door = portals.find((p) => casters(A, p).length > 0)
+  check(door !== undefined, 'a creature of the late game party knows a move of some portal rune', [...A.party.creatures.values()].map((c) => `${c.form}: ${c.moves.join('/')}`).join('; '))
+  A.teleport(door.x, door.y, door.z)
+  const { id: caster, move } = casters(A, door)[0]
+  A.apply({ type: 'portal-cast', id: door.id, creature: caster, move })
+  A.apply({ type: 'portal-enter', id: door.id })
+  check(A.travel !== null && A.player.x > 1000, 'entering an opened portal puts her in the travelspace')
+  A.apply({ type: 'portal-travel', to: door.id })
+  check(A.travel === null && A.progress.portals.has(door.id) && A.progress.unlocks.swim && A.progress.unlocks.parasail, 'the late game ends with the portal open, back on the island, swim and the parasail unlocked')
+  mark('the Vault opened and a portal cast, entered and left')
   late.log = JSON.parse(JSON.stringify(A.log))
   const types = new Set(late.log.map((e) => e.type))
   check(LATE_TYPES.every((t) => types.has(t)), `the late game's ${late.log.length} events hold every late event type`, LATE_TYPES.filter((t) => !types.has(t)).join() || [...types].join())
@@ -247,7 +252,7 @@ console.log(`  checkpoints: ${late.marks.map((m) => `${m.name} @${m.n}`).join(',
 
   // Two games loaded from the inn's save (one each side's) and fed the rest of the log end byte-identical, and with the save of the game that never stopped.
   const rest = late.log.slice(late.savedAt)
-  const resume = (text) => armed(() => { const R = make(memory(text)); for (const ev of rest) applyQuiet(R, ev); return R })
+  const resume = (text) => armed(() => { const R = make(memory(text)); for (const ev of rest) R.apply(ev); return R })
   const R1 = resume(late.saved), R2 = resume(captured)
   check(stateOf(R1) === stateOf(R2), `two games loaded from the inn's save and fed the last ${rest.length} events end byte-identical`)
   check(JSON.stringify(R1.snapshot()) === JSON.stringify(JSON.parse(last.state).save), 'a game resumed from the inn\'s save ends with the same save as the one that never stopped', differing(JSON.stringify(R1.snapshot()), JSON.stringify(JSON.parse(last.state).save)))

@@ -289,7 +289,9 @@ game.apply = (ev) => {
     case 'swimquest': emit({ k: 'beat', beat: 'swimquest' }, 'swims the swim quest: swimming unlocked'); break
     case 'door-touch': emit({ k: 'beat', beat: 'door-touch' }, `an apex touches the door (${game.progress.touched.size} of 6 lit)`); break
     case 'vault-open': emit({ k: 'beat', beat: 'vault-open' }, 'opens the Vault'); break
+    case 'portal-cast': emit({ k: 'beat', beat: 'portal-cast' }, `opens portal ${ev.id} with ${ev.move}`); break
     case 'portal-enter': emit({ k: 'beat', beat: 'portal-enter' }, `steps into portal ${ev.id}`); break
+    case 'portal-travel': emit({ k: 'beat', beat: 'portal-travel' }, `travels to portal ${ev.to}`); break
     case 'hurt': emit({ k: 'hurt', n: ev.n }, `falls hard: ${ev.n} hp`); break
     default:
   }

@@ -10,7 +10,7 @@ import { waterTerms } from './swamp-water.js'
 import { dist2 } from './sculpt.js'
 
 // `cell` metres per square holding at most one group, `fill` the share of fit squares that hold one (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A spot's level is the room's band at the spot's place on the gradient, give or take `levelSpread`; `levelPerDanger` and `biomeTier` turn levels into the danger rewards are priced by. The tiers open at a spot are those whose first wild level is at most `tierSlack` over the spot's level and whose top is at most `tierStale` under it, evenly shared. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. Past `hardFar` of the way out a `hard` room opens formidables at `hardF` times a tier's share and, at `apexShare`, apexes; a hard room's danger is at least `hardDanger`, and a wholly `corrupt` room adds `corruptDanger`. A room draws from `kinds` families. `lairStep` is the grid (m) a room's apex lairs are sited on.
-export const WILD = { cell: 20, fill: 0.6, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, tierStale: 8, levelSpread: 2, hardFar: 0.5, hardF: 2, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, lair: [62, 78], poolStep: 4 }
+export const WILD = { cell: 20, fill: 0.6, stray: { odds: 0.02, road: 0.25 }, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 0, tierStale: 8, levelSpread: 1, hardFar: 0.5, hardF: 2, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, lair: [62, 78], poolStep: 4 }
 
 const TIER_OF_NAME = { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }
 const TIER = (t) => TIER_ORDER.indexOf(t)
@@ -85,10 +85,10 @@ function rollTier(mix, rand) {
   return mix.filter(([, w]) => w > 0).at(-1)[0]
 }
 
-// A level near `level` (triangular), never under the room's baseline, lifted to the tier's first wild level.
+// A level near `level` (triangular), inside the room's band (a hard room has no ceiling), lifted to the tier's first wild level.
 function rollLevel(room, level, tier, rand) {
   const [a, b] = wildBand(tier)
-  return Math.min(b, Math.max(a, room.level.lo, Math.round(level + (rand() + rand() - 1) * WILD.levelSpread)))
+  return Math.min(room.hard ? b : Math.min(b, room.level.hi), Math.max(a, room.level.lo, Math.round(level + (rand() + rand() - 1) * WILD.levelSpread)))
 }
 
 /**
@@ -223,14 +223,9 @@ function groupAt(ctx, key, s, y) {
   const spread = 2 + 1.5 * Math.sqrt(n)
   if (nearSafe(safe, s.x, s.z, spread)) return null
   const lead = forms.find((m) => m.tier === tier)
-  const members = [{ form: lead.form, tier, level: ring ? START_RING.level : rollLevel(room, here, tier, rand) }]
+  const stray = !ring && far < WILD.stray.road && hash(seed, ...key, roll, 0x57a7)() < WILD.stray.odds // now and then the room's top turns up on its road
+  const members = [{ form: lead.form, tier, level: rollLevel(room, stray ? room.level.hi : here, tier, rand) }]
   for (let k = 1; k < n; k++) {
-    if (ring) {
-      const hatch = forms.filter((m) => m.tier === 'H' && m.form !== H.led)
-      const m = hatch.length ? hatch[hatch.length - 1] : lead
-      members.push({ form: m.form, tier: 'H', level: START_RING.level })
-      continue
-    }
     const r = rollTier(mix, rand)
     const below = forms.filter((m) => TIER(m.tier) <= Math.min(TIER(r), TIER(tier)) && m.form !== H.led)
     const m = below.length ? below[below.length - 1] : forms.find((f) => f.form !== H.led) ?? forms[0]

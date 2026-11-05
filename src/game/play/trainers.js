@@ -12,7 +12,9 @@ import { apexBiome } from '../../v2/fight/party.js'
 import { receive } from '../../v2/shops/economy.js'
 import { Stock, rollOf } from '../../pocket/stock.js'
 import { timeOf } from '../../pocket/wild-world.js'
+import { Company, stepTo } from './company.js'
 import { openingRoad, quietNodes, spread, waysOf, wayField } from './sites.js'
+import { PEOPLES, TRAINER_PEOPLES } from './trainer-peoples.js'
 
 /** How near a challenger must be to call her out, metres. */
 export const NOTICE_M = 28
@@ -24,8 +26,8 @@ export const TALK_M = 6
 export const REARM_S = 1800
 /** A room's cast. */
 export const CAST = [8, 12]
-/** The lines her honour with trainers' people crosses (trust.md, Honour): under `watched` a challenger's reach doubles; under `cornered` they force the fight and she cannot flee it. */
-export const HONOUR = { people: 'humans', watched: 50, cornered: 25 }
+/** The lines her honour with a trainer's people crosses (trust.md, Honour): under `watched` a challenger's reach doubles; under `cornered` they force the fight and she cannot flee it. */
+export const HONOUR = { watched: 50, cornered: 25 }
 /** How far clear of the road from the wreck to the first town the opening pair's trainers stand, beyond notice reach. */
 const OPENING_CLEAR_M = 8
 /** Of the rooms past the opening, how many hold a planned road gate: one trainer fixed on a way at this share up the room's band (trainers.md, Road gates). */
@@ -40,17 +42,19 @@ const PRO_FROM = 20
 const KEPT = -1 // the roll a key holder stays beaten in: all of them
 const SEED = 7717
 const ID = 'trainer:'
-const ROLES = [['challenger', 0.62], ['needy', 0.08], ['chatter', 0.15], ['wanderer', 0.08], ['pro', 0.07]]
+const SETTLED_SHARE = 0.5 // of a settlement room's cast, how many are that people's
+const NEIGHBOUR_SHARE = 0.3 // and of a neighbouring room of the same biome
+const WANDER = { mps: 0.7, nearM: 150, pauseS: [5, 20], heedM: 8 }
+const SCUFFLE = { everyS: 30, odds: 0.01, nearM: [25, 70], forS: 120, madOdds: 0.25 }
 const TROUBLES = ['trapped', 'stuck', 'hunting']
-export const NAMES = ['Ansel', 'Bryn', 'Cato', 'Dara', 'Ezra', 'Fen', 'Greer', 'Hale', 'Isa', 'Joss', 'Kit', 'Lark', 'Marlo', 'Nell', 'Orin', 'Pell', 'Quill', 'Rue', 'Sorrel', 'Tam', 'Una', 'Vesper', 'Wren', 'Yarrow']
 const SPOIL_MUL = 4
 const TROUBLE_OVER = 2 // levels what has a trainer in trouble stands above them
 
 export const isTrainerFighter = (id) => id.startsWith(ID)
 
-const partySize = (level, role) => {
+const partySize = (level, role, people) => {
   if (role === 'pro') return 4
-  return level < 10 ? 1 : level < 25 ? 2 : 3
+  return (level < 10 ? 1 : level < 25 ? 2 : 3) + PEOPLES[people].more
 }
 
 /** The forms a trainer of this level and biome keeps: the highest tier whose wild band has begun, as a quest's foe. */
@@ -61,11 +65,11 @@ export function poolOf(biome, level) {
   return open.filter((f) => TIERS[f.tier].wild[0] === top).sort((a, b) => (a.form < b.form ? -1 : 1))
 }
 
-function partyOf(seed, n, biome, level, role) {
-  const pool = poolOf(biome, level), size = partySize(level, role)
+function partyOf(seed, n, biome, level, role, people) {
+  const pool = poolOf(biome, level), size = partySize(level, role, people), sealed = PEOPLES[people].walks !== 'all'
   return Array.from({ length: size }, (_, k) => {
     const F = pool[hash32(seed, n, k, SEED) % pool.length]
-    return { id: `${ID}${n}:${k}`, form: F.form, tier: F.tier, level: Math.max(1, level - k), ...(k > 0 ? { reserve: true } : {}) }
+    return { id: `${ID}${n}:${k}`, form: F.form, tier: F.tier, level: Math.max(1, level - k), ...(k > 0 && sealed ? { reserve: true } : {}) }
   })
 }
 
@@ -81,11 +85,26 @@ function askOf(seed, n, biome) {
   return { form: F.form, good, options }
 }
 
-/** The cast of `world`: { n, id, room, biome, name, role, asks, teaches, holds, gate, trouble, seed }, CAST a room outside corrupted ones, the first of a key room challengers who each `holds` one lock's key, then in some rooms a `gate`. A pure function of the world. */
+// room -> { people, share } for each room a nonhuman people's trainers walk: settlement rooms, then their neighbours of the same biome.
+function foreignRooms(world) {
+  const { graph, places } = world, out = new Map()
+  const homes = places.settlements.filter((s) => s.people in PEOPLES)
+  for (const s of homes) out.set(s.room, { people: s.people, share: SETTLED_SHARE })
+  for (const s of homes) {
+    for (const e of graph.edges) {
+      const other = e.a === s.room ? e.b : e.b === s.room ? e.a : null
+      if (other !== null && !out.has(other) && graph.rooms[other].biome === graph.rooms[s.room].biome) out.set(other, { people: s.people, share: NEIGHBOUR_SHARE })
+    }
+  }
+  return out
+}
+
+/** The cast of `world`: { n, id, room, biome, people, name, role, asks, teaches, travels, holds, gate, trouble, seed }, CAST a room outside corrupted ones, the first of a key room challengers who each `holds` one lock's key, then in some rooms a `gate`. A pure function of the world. */
 export function trainerRoster(world) {
   const { seed, content, graph } = world
   const taught = RECIPES.filter((r) => r.learn === 'taught').sort((a, b) => (a.id < b.id ? -1 : 1))
   const opening = [content.opening.wreckRoom, content.opening.townRoom]
+  const foreign = foreignRooms(world)
   const out = []
   for (const room of content.rooms) {
     if (room.corrupt) continue
@@ -95,19 +114,23 @@ export function trainerRoster(world) {
     const gated = !opening.includes(room.id) && hash32(seed, room.id, 2, SEED) / 2 ** 32 < GATE_ROOMS
     for (let k = 0; k < count; k++) {
       const n = out.length
+      const folk = foreign.get(room.id)
+      const people = folk !== undefined && hash32(seed, n, 10, SEED) / 2 ** 32 < folk.share ? folk.people : 'humans'
+      const { names, title, roles } = PEOPLES[people]
       const roll = hash32(seed, n, 3, SEED) / 2 ** 32
       let sum = 0
-      let role = ROLES.find(([, w]) => (sum += w) > roll)[0]
-      if (role === 'pro' && room.level.lo < PRO_FROM) role = 'chatter'
+      let role = roles.find(([, w]) => (sum += w) > roll)[0]
+      if (role === 'pro' && room.level.lo < PRO_FROM) role = people === 'humans' ? 'chatter' : 'challenger'
       const holds = k < held.length ? held[k].id : null
       const gate = k === held.length && gated
       if (holds !== null || gate) role = 'challenger'
       const talks = role === 'chatter' || role === 'wanderer'
       out.push({
-        n, id: `${ID}${n}`, room: room.id, biome, role, seed: hash32(seed, n, 5, SEED),
-        name: `${NAMES[hash32(seed, n, 6, SEED) % NAMES.length]} of the ${biome}`,
+        n, id: `${ID}${n}`, room: room.id, biome, people, role, seed: hash32(seed, n, 5, SEED),
+        name: `${names[hash32(seed, n, 6, SEED) % names.length]} of ${title === null ? `the ${biome}` : title}`,
         asks: talks ? askOf(seed, n, biome) : null,
         teaches: talks && hash32(seed, n, 7, SEED) % 3 === 0 ? taught[hash32(seed, n, 8, SEED) % taught.length].id : null,
+        travels: holds === null && !gate && role !== 'pro' && hash32(seed, n, 12, SEED) % (talks ? 2 : 5) === 0,
         holds, gate,
         trouble: role === 'needy' ? TROUBLES[hash32(seed, n, 9, SEED) % TROUBLES.length] : null,
       })
@@ -170,6 +193,11 @@ export class Trainers {
     this.rearmAt = new Map()
     this.challenged = null // the trainer whose challenge she has not answered
     this.fights = 0
+    this.company = new Company(game, () => { this.now.stamp = null })
+    this.paths = new Map() // room -> walk node id -> the nodes a wanderer may step to
+    this.scuffle = null // { n, until }: the trainer fighting the wild near her
+    this.scuffleStep = 0
+    this.seconds = null // the clock at the last update
   }
 
   // Who of room `room`'s cast stands in `roll`: key holders on their own fixed spots, then the rest the room's stock has left, a fresh draw and fresh ground each roll. Beaten ones stay until the roll turns.
@@ -187,7 +215,7 @@ export class Trainers {
     const line = [...held, ...up].slice(0, spots.length).map((t, k) => {
       const p = spots[k], r = fixedPost(t) ? 0 : roll
       const level = Math.round(lo + (hi - lo) * (t.gate ? GATE_BAND : ground.field(p.x, p.z))) + 1 + hash32(seed, t.n, r, 4, SEED) % 2 + (t.role === 'pro' ? PRO_ABOVE : 0)
-      return { ...t, roll: r, level, x: p.x, y: p.y, z: p.z, party: partyOf(hash32(seed, r), t.n, t.biome, level, t.role) }
+      return { ...t, roll: r, level, x: p.x, y: p.y, z: p.z, party: partyOf(hash32(seed, r), t.n, t.biome, level, t.role, t.people) }
     })
     this.lines.set(room, { roll, line })
     for (const t of line) this.placed.set(t.id, t)
@@ -200,7 +228,11 @@ export class Trainers {
     const rooms = game.world.content.rooms.filter((r) => !r.corrupt)
     for (const r of rooms) if (!this.resident.has(r.id) && game.ground.roomIn(r.id)) { this.resident.add(r.id); now.stamp = null }
     if (now.stamp === stamp) return now
-    const list = rooms.filter((r) => this.resident.has(r.id)).flatMap((r) => this.#lineOf(r.id, rollOf(game.world.seed, r.id, day, hour)))
+    const list = rooms.filter((r) => this.resident.has(r.id)).flatMap((r) => this.#lineOf(r.id, rollOf(game.world.seed, r.id, day, hour))).filter((t) => !this.company.has(t))
+    if (this.company.c !== null) {
+      list.push(this.company.c)
+      this.placed.set(this.company.c.id, this.company.c)
+    }
     now.stamp = stamp
     if (list.some((t, k) => t !== now.list[k]) || list.length !== now.list.length) {
       now.list = list
@@ -214,9 +246,29 @@ export class Trainers {
     return this.#standing().list
   }
 
-  /** id -> trainer for everyone standing; the same Map until someone moves. */
+  /** id -> trainer for everyone standing; the same Map until the line changes. */
   whereabouts() {
     return this.#standing().where
+  }
+
+  /** Who is walking or fighting on their own feet, their x, y, z, heading and pose read each frame. */
+  movers() {
+    return this.roster.filter((t) => t.pose !== undefined)
+  }
+
+  /** The creatures out of the Pocket beside `t`, by how their people keep them. */
+  walkers(t) {
+    const going = this.company.has(t)
+    if (this.down(t) && !going) return []
+    const party = going ? this.company.fit() : t.party, { walks } = PEOPLES[t.people]
+    return walks === 'all' ? party : walks === 'lead' ? party.slice(0, 1) : []
+  }
+
+  /** What is attacking the trainer in the fight near her, as { t, pack }, or null. */
+  scuffling() {
+    if (this.scuffle === null) return null
+    const t = this.get(this.cast[this.scuffle.n].id)
+    return { t, pack: this.#trouble(t) }
   }
 
   get(id) {
@@ -242,30 +294,33 @@ export class Trainers {
     return t === undefined ? null : t
   }
 
-  /** How near a challenger must be to call her out: her honour sets it. */
-  get reach() {
-    return this.honour < HONOUR.watched ? NOTICE_M * 2 : NOTICE_M
+  /** How near a challenger of `people` must be to call her out: her honour with them sets it. */
+  reach(people) {
+    return this.honour(people) < HONOUR.watched ? NOTICE_M * 2 : NOTICE_M
   }
 
-  get cornered() {
-    return this.honour < HONOUR.cornered
+  cornered(people) {
+    return this.honour(people) < HONOUR.cornered
   }
 
-  get honour() {
-    return this.game.host.honour(HONOUR.people)
+  honour(people) {
+    return this.game.host.honour(people)
   }
 
   #act(act, subject, t) {
-    const was = this.honour
+    const was = new Map(TRAINER_PEOPLES.map((p) => [p, this.honour(p)]))
     this.game.host.publicAct(act, subject, t.x, t.z)
-    for (const [line, text] of [[HONOUR.watched, 'Word of you has spread. Trainers will single you out from further off.'], [HONOUR.cornered, 'Your name is mud. Trainers will force a fight on you now, and you will not get away.']]) {
-      if (was >= line && this.honour < line) this.game.notices.push(text)
+    for (const p of TRAINER_PEOPLES) {
+      const { plural } = PEOPLES[p]
+      for (const [line, text] of [[HONOUR.watched, `Word of you has spread among ${plural}. Their trainers will single you out from further off.`], [HONOUR.cornered, `Your name is mud among ${plural}. Their trainers will force a fight on you now, and you will not get away.`]]) {
+        if (was.get(p) >= line && this.honour(p) < line) this.game.notices.push(text)
+      }
     }
   }
 
   /** Whether `t` will call her out when she comes near. */
   ready(t) {
-    return !this.down(t) && this.game.clock.seconds >= (this.rearmAt.get(t.n) ?? -Infinity)
+    return !this.down(t) && !this.company.has(t) && this.game.clock.seconds >= (this.rearmAt.get(t.n) ?? -Infinity)
   }
 
   /** The challenger within `reach` who should call her out now, or null. The caller applies `trainer-hail`. */
@@ -275,7 +330,7 @@ export class Trainers {
     const room = game.ground.roomAt(game.player.x, game.player.z)
     for (const t of this.roster) {
       if (t.room !== room || t.role !== 'challenger' || !this.ready(t)) continue
-      if (this.#distance(t) <= this.reach) return t.id
+      if (this.#distance(t) <= this.reach(t.people)) return t.id
     }
     return null
   }
@@ -286,16 +341,100 @@ export class Trainers {
     this.rearmAt.set(t.n, this.game.clock.seconds + REARM_S)
   }
 
-  /** Each frame: walking off from a challenge refuses it; a fight that took her away from it drops it. */
-  update() {
+  // Walking off from a challenge refuses it; a fight that took her away from it drops it.
+  #answer() {
     const t = this.challenged
     if (t === null) return
     if (this.game.fight.busy) {
       this.challenged = null
       this.rearmAt.set(t.n, this.game.clock.seconds + REARM_S)
-    } else if (this.#distance(t) > this.reach + WALK_OFF_M - NOTICE_M) {
+    } else if (this.#distance(t) > this.reach(t.people) + WALK_OFF_M - NOTICE_M) {
       this.challenged = null
       this.#dishonour(t)
+    }
+  }
+
+  // Room `room`'s walk graph without its doors or town ground, so a wanderer stays home.
+  #pathsOf(room) {
+    if (!this.paths.has(room)) {
+      const { walk, places } = this.game.world, safe = places.safe[room] ?? []
+      const inside = (n) => n.room === room && n.kind !== 'door' && n.kind !== 'exit' && this.game.ground.owns(room, n.x, n.z) && safe.every((s) => Math.hypot(s.x - n.x, s.z - n.z) >= s.r)
+      const nodes = new Map(walk.nodes.filter(inside).map((n) => [n.id, { node: n, next: [] }]))
+      for (const e of walk.edges) {
+        if (e.kind === 'door' || !nodes.has(e.a) || !nodes.has(e.b)) continue
+        nodes.get(e.a).next.push(nodes.get(e.b))
+        nodes.get(e.b).next.push(nodes.get(e.a))
+      }
+      this.paths.set(room, [...nodes.values()].filter((p) => p.next.length > 0))
+    }
+    return this.paths.get(room)
+  }
+
+  // A wanderer near her ambles from node to node of their room, stopping a while at each and for anyone who comes up to them.
+  #wander(t, dt, seconds) {
+    if (t.walk === undefined) {
+      const paths = this.#pathsOf(t.room)
+      if (paths.length === 0) { t.walk = null; return }
+      t.pose = 'idle'
+      t.walk = { to: paths.reduce((a, b) => (Math.hypot(b.node.x - t.x, b.node.z - t.z) < Math.hypot(a.node.x - t.x, a.node.z - t.z) ? b : a)), from: null, until: 0, k: 0 }
+    }
+    const w = t.walk
+    if (w === null) return
+    if (this.#distance(t) <= WANDER.heedM) {
+      t.pose = 'idle'
+      t.heading = Math.atan2(this.game.player.x - t.x, this.game.player.z - t.z)
+    } else if (seconds < w.until) t.pose = 'idle'
+    else {
+      t.pose = 'walk'
+      if (!stepTo(t, w.to.node, WANDER.mps * dt, this.game.ground)) return
+      const h = hash32(t.seed, w.k++, SEED), { pauseS } = WANDER
+      const onward = w.to.next.filter((p) => p !== w.from)
+      const next = (onward.length > 0 ? onward : w.to.next)
+      w.from = w.to
+      w.to = next[h % next.length]
+      w.until = seconds + pauseS[0] + hash32(h, 1) % (pauseS[1] - pauseS[0])
+    }
+  }
+
+  // Now and then a trainer in earshot is set on by the room's wild; one with her can be, however near.
+  #scuffles(seconds) {
+    const step = Math.floor(seconds / SCUFFLE.everyS)
+    if (step === this.scuffleStep) return
+    this.scuffleStep = step
+    const { game } = this, on = this.scuffle
+    if (on !== null) {
+      if (seconds >= on.until) this.#scuffleOver()
+      return
+    }
+    const room = game.ground.roomAt(game.player.x, game.player.z)
+    const t = this.roster.find((q) => {
+      const d = this.#distance(q), { nearM } = SCUFFLE, going = this.company.has(q)
+      return (q.room === room || going) && !fixedPost(q) && q.role !== 'needy' && (going || !this.down(q)) && (going || d >= nearM[0]) && d <= nearM[1] && hash32(game.world.seed, q.n, step, 15, SEED) / 2 ** 32 < SCUFFLE.odds
+    })
+    if (t === undefined) return
+    this.scuffle = { n: t.n, until: seconds + SCUFFLE.forS }
+    t.pose = 'threaten'
+    game.notices.push(`${t.name} is fighting off something nearby.`)
+  }
+
+  #scuffleOver() {
+    const t = this.get(this.cast[this.scuffle.n].id)
+    this.scuffle = null
+    t.pose = 'idle'
+  }
+
+  /** Each frame: challenges she left unanswered, then whoever walks or fights near her. */
+  update() {
+    const { game } = this, seconds = game.clock.seconds, dt = this.seconds === null ? 0 : seconds - this.seconds
+    this.seconds = seconds
+    this.#answer()
+    const busy = game.fight.busy
+    const fighting = this.scuffle === null ? null : this.scuffle.n
+    this.company.update(dt, seconds, this.company.c !== null && (busy || this.company.c.n === fighting))
+    if (busy || dt <= 0) return
+    this.#scuffles(seconds)
+    for (const t of this.roster) {
+      if (t.role === 'wanderer' && t.n !== fighting && !this.company.has(t) && this.#distance(t) <= WANDER.nearM) this.#wander(t, dt, seconds)
     }
   }
 
@@ -310,7 +449,7 @@ export class Trainers {
     const lead = leaderOf(t), danger = Math.min(1, t.level / 60)
     return {
       id: `${SEED},${t.n},${this.fights++}`, trainerN: t.n, trainerRoll: t.roll, xpMul: TRAINER_XP, family: FORMS[lead.form].family, form: lead.form, tier: lead.tier, level: lead.level, danger, roadM: 0, rewardMul: 1 + SPOIL_MUL * danger, reaction: 'stalk',
-      x: t.x, z: t.z, corrupt: null, trainer: { id: t.id }, pack: t.party.map((p) => ({ ...p })), pinned: this.cornered, ...(this.cornered ? { line: `${t.name} has you cornered` } : {}),
+      x: t.x, z: t.z, corrupt: null, trainer: { id: t.id }, pack: t.party.map((p) => ({ ...p })), pinned: this.cornered(t.people), ...(this.cornered(t.people) ? { line: `${t.name} has you cornered` } : {}),
     }
   }
 
@@ -325,8 +464,8 @@ export class Trainers {
 
   /** The fight `t` needs her in: their creatures stand with hers against what has them in trouble. */
   helpEncounter(t) {
-    const pack = this.#trouble(t)
-    return { ...this.encounter(t), pinned: false, pack, allies: t.party.map(({ id, form, level }) => ({ id, form, level })), helping: true, form: pack[0].form, tier: pack[0].tier, level: pack[0].level, family: FORMS[pack[0].form].family }
+    const pack = this.#trouble(t), party = this.company.has(t) ? this.company.fit() : t.party
+    return { ...this.encounter(t), pinned: false, pack, allies: party.map(({ id, form, level }) => ({ id, form, level })), helping: true, scuffle: this.scuffle !== null && this.scuffle.n === t.n, form: pack[0].form, tier: pack[0].tier, level: pack[0].level, family: FORMS[pack[0].form].family }
   }
 
   /** The encounter of the trainer's fight whose fighter id is `fighterId`, or null for any other id: a friend's fight she joins. */
@@ -344,10 +483,19 @@ export class Trainers {
 
   /** A fight finished: a win pays the spoils once; a flight costs her honour; a loss only rearms them. */
   fightDone(result, enc) {
+    this.company.fought(result.fallen)
     if (enc.trainerN === undefined) return
     const { game } = this, t = this.get(this.cast[enc.trainerN].id)
+    if (enc.scuffle) this.#scuffleOver()
     if (result.winner === 'players' && !result.fled) {
-      if (enc.helping === true) {
+      if (enc.scuffle) {
+        if (hash32(game.world.seed, t.n, this.fights, SEED) / 2 ** 32 < SCUFFLE.madOdds) {
+          game.notices.push(`${t.name}: That was my fight! Keep your creatures out of it next time.`)
+          return
+        }
+        game.notices.push(`${t.name}: Thank you. I will not forget that.`)
+        this.#act('aid', null, t)
+      } else if (enc.helping === true) {
         this.helped.add(t.n)
         this.#act('aid', null, t)
       } else {
@@ -362,7 +510,7 @@ export class Trainers {
   }
 
   save() {
-    return { beaten: [...this.beaten], stock: this.stock.save(), asked: [...this.asked], told: [...this.told], helped: [...this.helped], fights: this.fights }
+    return { beaten: [...this.beaten], stock: this.stock.save(), asked: [...this.asked], told: [...this.told], helped: [...this.helped], fights: this.fights, company: this.company.save() }
   }
 
   restore(doc) {
@@ -374,6 +522,7 @@ export class Trainers {
     this.told = new Set(doc.told)
     this.helped = new Set(doc.helped)
     this.fights = doc.fights
+    this.company.restore(doc.company)
   }
 
   #plea(t) {
@@ -391,15 +540,17 @@ export class Trainers {
   #greeting(t) {
     if (this.helped.has(t.n)) return 'I would not be standing here but for you. Thank you.'
     if (t.role === 'needy') return this.#plea(t)
-    if (this.down(t)) return t.role === 'wanderer' ? 'Good to see you on the path again.' : 'You fought well. Mind how you go.'
+    if (this.down(t)) return t.role === 'wanderer' ? 'Good to see you on the path again.' : PEOPLES[t.people].beaten
     if (t.role === 'pro') return this.#hint(t)
-    if (t.role === 'wanderer') return `I have walked the ${t.biome} for years and I would not trade a day of it.`
+    if (t.role === 'wanderer') return PEOPLES[t.people].wander(t.biome)
     const lead = leaderOf(t)
     return t.role === 'challenger' ? 'Fair fight, fair spoils. Any time.' : `I was just resting my ${lead.form}. It could use the practice, if you are of a mind to try us.`
   }
 
   /** What trainer `t` says now, as the panel's { name, text, options }. */
   panel(t) {
+    if (this.scuffle !== null && this.scuffle.n === t.n) return { name: t.name, text: 'They are all over me! Stand with me or stand clear!', options: [{ id: 'join', label: 'Join the fight' }] }
+    if (this.company.has(t)) return this.company.panel(t)
     if (t.asks !== null && !this.asked.has(t.n)) {
       return {
         name: t.name, text: `You look like you know your creatures. How do I beat a ${t.asks.form}? I keep losing to them.`,
@@ -410,20 +561,22 @@ export class Trainers {
     if (t.role === 'needy' && !this.helped.has(t.n)) options.push({ id: 'help', label: 'Help them' })
     else if (t.role !== 'needy' && t.role !== 'wanderer' && !this.down(t)) options.push({ id: 'fight', label: t.role === 'pro' ? 'Ask for a fight' : 'Challenge them' })
     if (t.teaches !== null && !this.told.has(t.n) && !this.game.trade.known.has(t.teaches)) options.push({ id: 'recipe', label: 'Know any brews?' })
-    return { name: t.name, text: this.#greeting(t), options }
+    const settled = t.role === 'needy' ? this.helped.has(t.n) : t.role !== 'challenger' || this.down(t)
+    if (this.company.offers(t, settled)) options.push({ id: 'travel', label: 'Travel together' })
+    return { name: t.name, text: `${this.#greeting(t)}${options.some((o) => o.id === 'travel') ? ' Which way are you headed? I would not mind the company.' : ''}`, options }
   }
 
   hail(t) {
     if (t.role !== 'challenger' || this.down(t)) throw new Error(`trainers: ${t.id} has no challenge for her`)
-    if (this.#distance(t) > this.reach) throw new Error(`trainers: ${this.#distance(t).toFixed(1)} m from ${t.id}, notice reach is ${this.reach}`)
-    if (this.cornered) return this.#begin(t, this.encounter(t))
+    if (this.#distance(t) > this.reach(t.people)) throw new Error(`trainers: ${this.#distance(t).toFixed(1)} m from ${t.id}, notice reach is ${this.reach(t.people)}`)
+    if (this.cornered(t.people)) return this.#begin(t, this.encounter(t))
     this.challenged = t
     return this.hailPanel(t)
   }
 
   /** The panel of the challenge she has not answered. */
   hailPanel(t) {
-    const line = t.holds === null ? `You there! My ${leaderOf(t).form} wants a fight, and I want your coin.` : `You want ${this.game.locks.list.find((l) => l.id === t.holds).what}? I have it. Beat my ${leaderOf(t).form} and it is yours.`
+    const line = t.holds === null ? PEOPLES[t.people].hail(leaderOf(t).form) : `You want ${this.game.locks.list.find((l) => l.id === t.holds).what}? I have it. Beat my ${leaderOf(t).form} and it is yours.`
     return { name: t.name, text: line, forced: true, options: [{ id: 'accept', label: 'Accept' }, { id: 'refuse', label: 'Refuse' }] }
   }
 
@@ -450,6 +603,24 @@ export class Trainers {
     if (option === 'help') {
       if (t.role !== 'needy' || this.helped.has(t.n)) throw new Error(`trainers: ${t.id} needs no help`)
       return this.#begin(t, this.helpEncounter(t))
+    }
+    if (option === 'join') {
+      if (this.scuffle === null || this.scuffle.n !== t.n) throw new Error(`trainers: ${t.id} is in no fight`)
+      return this.#begin(t, this.helpEncounter(t))
+    }
+    if (option === 'travel') {
+      if (!this.company.offers(t, true) || !t.travels) throw new Error(`trainers: ${t.id} will not travel with her`)
+      this.company.start(t)
+      this.now.stamp = null
+      return { name: t.name, text: 'Good. Lead on.', options: [] }
+    }
+    if (option === 'part') {
+      if (!this.company.has(t)) throw new Error(`trainers: ${t.id} is not travelling with her`)
+      return this.company.part()
+    }
+    if (option.startsWith('give:')) {
+      if (!this.company.has(t)) throw new Error(`trainers: ${t.id} is not travelling with her`)
+      return this.company.give(option.slice('give:'.length))
     }
     if (option === 'recipe') {
       if (t.teaches === null) throw new Error(`trainers: ${t.id} knows no recipe`)

@@ -4,7 +4,8 @@
 
 import { guardianAt } from '../../v5/wild.js'
 import { isQuestFighter } from './quest-fight.js'
-import { NAMES, isTrainerFighter, poolOf } from './trainers.js'
+import { PEOPLES } from './trainer-peoples.js'
+import { isTrainerFighter, poolOf } from './trainers.js'
 import { rollLoot } from '../../pocket/items/index.js'
 import { FORMS, levelScale } from '../../pocket/stats.js'
 import { CLEARING } from '../../pocket/clearing.js'
@@ -48,7 +49,7 @@ function keeperOf(world, g, form, tier, dir) {
     return { id: k === 0 ? `${ID}${g.id}` : `${ID}${g.id}:${k}`, form: F.form, tier: F.tier, level: Math.max(1, g.level - k), ...(k > 1 ? { reserve: true } : {}) }
   })
   const x = g.x - dir.z * KEEPER_BESIDE_M, z = g.z + dir.x * KEEPER_BESIDE_M
-  return { id: `keeper:${g.id}`, name: `${NAMES[seed % NAMES.length]} of the ${g.biome}`, biome: g.biome, seed, x, y: g.y, z, party, potions: 1 + Math.floor(g.level / 20) }
+  return { id: `keeper:${g.id}`, name: `${PEOPLES.humans.names[seed % PEOPLES.humans.names.length]} of the ${g.biome}`, biome: g.biome, seed, x, y: g.y, z, party, potions: 1 + Math.floor(g.level / 20) }
 }
 
 /**
