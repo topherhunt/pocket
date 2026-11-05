@@ -2,6 +2,7 @@
 //
 //   node scripts/check-game-rite.mjs
 
+import { Stock } from '../src/pocket/stock.js'
 import { readFileSync } from 'node:fs'
 import { readPackage } from './lib/world-package.mjs'
 import { decodeRaster, rasterAt } from '../src/world/raster.js'
@@ -29,7 +30,7 @@ check(h.room === lair.room, `the hermit lives in the pool lair's room: ${h.room}
 check(!game.progress.unlocks.rite, 'a new game has not learned the rite')
 
 let woken = false
-const src = wildSource({ world, ground, cover: (x, z) => rasterAt(cover, x, z) / 255, woken: () => woken })
+const src = wildSource({ world, ground, cover: (x, z) => rasterAt(cover, x, z) / 255, woken: () => woken, stock: new Stock() })
 const at = () => src.groups(Math.floor(lair.x / WILD.cell), Math.floor(lair.z / WILD.cell), { day: 0, hour: 12 }).filter((g) => g.pool)
 check(at().length === 0, 'the pool lair is out of the world before the rite')
 woken = true

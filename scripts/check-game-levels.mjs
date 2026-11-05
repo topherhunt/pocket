@@ -1,47 +1,46 @@
-// The level test over the baked package (design/pocket/systems/danger.md): nothing over a room's band on its safest way, terrors elsewhere.
+// The danger gradient over the baked package (design/pocket/systems/danger.md, The gradient): each room's roads stand at its baseline and its far corners 5-10 levels over it.
 //
 //   node scripts/check-game-levels.mjs
 
 import { readPackage } from './lib/world-package.mjs'
 import { rasterAt } from '../src/world/raster.js'
 import { worldGround } from '../src/game/play/adapter.js'
-import { waysOf } from '../src/game/play/sites.js'
-import { SAFE_WAY, wildSource } from '../src/game/play/wild-source.js'
+import { wildSource } from '../src/game/play/wild-source.js'
+import { Stock } from '../src/pocket/stock.js'
+import { CONTENT } from '../src/v5/content.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
 const pkg = readPackage()
 const { world, cover } = pkg
 const ground = worldGround(pkg)
-const source = wildSource({ world, ground, cover: (x, z) => rasterAt(cover, x, z) / 255, woken: () => true })
+const source = wildSource({ world, ground, cover: (x, z) => rasterAt(cover, x, z) / 255, woken: () => true, stock: new Stock() })
 const C = source.cell
-const DAYS = [0, 1, 2, 3], HOURS = [6, 12, 22]
+const DAYS = [0, 1, 2, 3], HOURS = [12, 22]
+const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length
 
-let walked = 0, kept = 0
-const bad = new Map()
+const roads = [], corners = [], rises = []
 for (const room of world.content.rooms) {
-  const ways = waysOf(world, room.id)
-  const b = world.roomBounds.find((q) => q.room === room.id)
-  const seen = new Set()
+  if (room.hard || room.corrupt || room.level.hi <= CONTENT.ringLevel) continue
+  const b = world.roomBounds.find((q) => q.room === room.id), near = [], far = []
   for (const day of DAYS) for (const hour of HOURS) {
     for (let i = Math.floor(b.x0 / C); i <= Math.floor(b.x1 / C); i++) for (let j = Math.floor(b.z0 / C); j <= Math.floor(b.z1 / C); j++) {
       for (const g of source.groups(i, j, { day, hour })) {
-        if (g.lair || g.x < b.x0 || g.x > b.x1 || g.z < b.z0 || g.z > b.z1 || ground.roomAt(g.x, g.z) !== room.id) continue
-        const key = `${day},${hour},${g.x},${g.z}`
-        if (seen.has(key)) continue
-        seen.add(key)
-        const top = Math.max(...g.members.map((m) => m.level))
-        const over = top > room.level.hi + SAFE_WAY.above
-        const onWay = ways.some((p) => Math.hypot(p.x - g.x, p.z - g.z) <= SAFE_WAY.m)
-        if (onWay) walked++
-        if (over && onWay) bad.set(room.id, (bad.get(room.id) ?? 0) + 1)
-        if (over && !onWay) kept++
+        if (g.lair || g.room !== room.id) continue
+        const lead = g.members[0].level
+        if (g.far <= 0.2) near.push(lead)
+        if (g.far >= 0.7) far.push(lead)
       }
     }
   }
+  if (near.length < 4 || far.length < 4) continue
+  roads.push(mean(near) - room.level.lo)
+  corners.push(mean(far) - room.level.lo)
+  rises.push(mean(far) - mean(near))
 }
-check(walked > 500, 'the safest ways still hold wild groups', `${walked} groups`)
-check(bad.size === 0, `no group over a room's band +${SAFE_WAY.above} stands within ${SAFE_WAY.m} m of its safest way`, JSON.stringify([...bad]))
-check(kept > 0, 'terrors still roam the rest of the rooms', `${kept} groups`)
+check(rises.length >= 15, 'rooms with both roads and corners held wild', `${rises.length} rooms`)
+check(mean(roads) <= 3, 'wild by the roads stands near the room\'s baseline', `+${mean(roads).toFixed(1)} on average`)
+check(mean(rises) >= 3.5 && mean(rises) <= 10, 'the far corners stand well over the roads', `+${mean(rises).toFixed(1)} on average, ${Math.min(...rises).toFixed(1)} to ${Math.max(...rises).toFixed(1)}`)
+check(world.content.guardians.every((g) => [g.room, g.beyond].some((id) => g.level === world.content.rooms[id].level.lo)), 'a door guardian stands at the baseline of a room it opens')
 console.log(failed === 0 ? 'ok' : `${failed} FAIL`)
 process.exit(failed === 0 ? 0 : 1)

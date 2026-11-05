@@ -47,7 +47,7 @@ export function peopleOf(world, ground, wardrobes, trainers) {
   }
   for (const t of trainers) {
     const gender = t.seed % 2 === 0 ? 'male' : 'female'
-    out.push({ id: t.id, gender, look: rollHumanLook(t.seed, gender), outfit: townOutfit(wardrobes[gender], t.biome, 'trader', t.seed), clip: 'idle', x: t.x, y: t.y, z: t.z, heading: (t.seed % 628) / 100, seat: 0 })
+    out.push({ id: t.id, gender, look: rollHumanLook(t.seed, gender), outfit: townOutfit(wardrobes[gender], t.biome, 'trader', t.seed), clip: 'idle', x: t.x, y: t.y, z: t.z, roams: t.x === undefined, heading: (t.seed % 628) / 100, seat: 0 })
   }
   return out
 }
@@ -63,9 +63,9 @@ function logMesh(survivor) {
 }
 
 /**
- * Adds the people to `scene`. Returns { update(x, z, seconds, dt), stats, dispose() }; call update every frame after the camera moved. `camera` culls the baked bodies to its frustum.
+ * Adds the people to `scene`; `whereabouts()` says where each trainer in `trainers` without an x stands now (id -> { x, y, z }), a new Map when anyone moved. Returns { update(x, z, seconds, dt), stats, dispose() }; call update every frame after the camera moved. `camera` culls the baked bodies to its frustum.
  */
-export async function mountPeople({ scene, camera, world, ground, trainers }) {
+export async function mountPeople({ scene, camera, world, ground, trainers, whereabouts }) {
   const meshes = {}
   for (const g of ['male', 'female']) meshes[g] = await loadPeopleMesh(HUMAN_MESH[g])
   const wardrobes = {}
@@ -91,6 +91,7 @@ export async function mountPeople({ scene, camera, world, ground, trainers }) {
   const log = logMesh(world.places.survivor)
   scene.add(log)
 
+  let placed = null // the whereabouts the roaming trainers stand at
   const people = peopleOf(world, ground, { male: wardrobes.male.looks, female: wardrobes.female.looks }, trainers).map((p) => ({ ...p, puppet: null, d: Infinity }))
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
 
@@ -105,6 +106,15 @@ export async function mountPeople({ scene, camera, world, ground, trainers }) {
     stats: () => ({ people: people.length, shown: people.filter((p) => p.puppet !== null).length }),
     update(x, z, seconds, dt) {
       setBakedClock(seconds)
+      const where = whereabouts()
+      if (where !== placed) {
+        placed = where
+        for (const p of people) {
+          if (!p.roams) continue
+          const t = where.get(p.id)
+          Object.assign(p, t === undefined ? { x: Infinity, z: Infinity } : { x: t.x, y: t.y, z: t.z })
+        }
+      }
       for (const p of people) p.d = Math.hypot(p.x - x, p.z - z)
       const near = people.filter((p) => p.d < SHOW_M).sort((a, b) => a.d - b.d)
       for (const p of people) if (p.puppet !== null && !near.includes(p)) release(p)

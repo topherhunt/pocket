@@ -334,7 +334,7 @@ try {
 samplePos(true)
 if (err !== null) {
   trace.error = err.message
-  emit({ k: 'error' }, `RUN ENDED WITH AN ERROR: ${err.message}`)
+  emit({ k: 'error' }, `RUN ENDED WITH AN ERROR: ${err.stack}`)
 }
 writeAll(err === null ? 'done' : 'error')
 log(`-- ${err === null ? 'finished' : 'stopped'}: ${bot.minutes.toFixed(0)} played minutes, wall ${wall().toFixed(0)} s, fights ${JSON.stringify(bot.fights)}`)

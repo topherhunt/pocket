@@ -4,6 +4,7 @@
 //
 // PocketGame has no 'swimquest' case until the integrator wires it (src/game/play/swim.js header); the quest runs here on a stand-in for the slice of PocketGame it reads.
 
+import { Stock } from '../src/pocket/stock.js'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import THREE from '../src/three-instance.js'
@@ -110,7 +111,7 @@ const home = (() => {
 // Morrowmaw sleeps where only a swimmer can wake it: a resting creature notices at STARTLE_M, and every column within POOL_CLEAR_M of the lair is too deep to wade.
 const POOL_CLEAR_M = STARTLE_M + 1.5
 {
-  const source = wildSource({ world, ground, woken: () => false })
+  const source = wildSource({ world, ground, woken: () => false, stock: new Stock() })
   const lair = source.lairs().find((l) => l.form === 'Morrowmaw')
   const deep = ground.swimOnly(lair.room)
   let shallow = 0
@@ -158,7 +159,7 @@ console.log(failed === 0 ? '\ncheck-game-swamp: PASS' : `\ncheck-game-swamp: ${f
 {
   const swimmer = (family) => HABITATS[family].ground.every((g) => WATER.includes(g))
   const wets = (family) => HABITATS[family].ground.some((g) => WATER.includes(g))
-  const source = wildSource({ world, ground, woken: () => false })
+  const source = wildSource({ world, ground, woken: () => false, stock: new Stock() })
   const wet = []
   for (const r of world.graph.rooms) {
     const [x0, z0, x1, z1] = ground.bounds(r.id), water = ground.water(r.id)

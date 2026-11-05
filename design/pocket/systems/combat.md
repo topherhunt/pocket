@@ -12,9 +12,13 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 ## Who fights
 
-- **Packs join.** When a fight starts, wild creatures of the same family within detection range of you join it, up to **three** wild creatures in all. A Duskmane leading Greypups is one pack.
-- **You match them, no more.** You send out one creature per wild one at most, from the six your Pocket is tuned to: one against a lone wolf, up to three against three.
+- **Packs join.** When a fight starts, wild creatures of the same family within detection range of you join it. A Duskmane leading Greypups is one pack.
+- **You choose how many go out.** Up to six of yours from the six your Pocket is tuned to, one to one or six against one; **Gathering** below is the price of outnumbering.
 - **A spent wild creature flees; its packmates fight on.** It scrambles up and scampers off away from you, faster than it ever hunts, and is gone a few seconds later. You can tame one only once its packmates are spent or gone.
+
+### Gathering
+
+Strangers near a wild fight come to it (`src/pocket/gather.js`, seeded, so a shared fight rolls the same). Within 30 m, each creature weaker than your best may gang up as the fight opens (0.05 per level below you, at most 0.6), and after each round one may join (0.015 per level, at most 0.2, compounded with 0.3 / 0.5 / 0.65 / 0.75 / 0.8 for each creature you have out beyond the wild's). No stranger more than 2 levels over your best joins. The wild side stops at six. A guardian, a trainer and a quest's foe stand alone; a trainer sends more from their party onto a field where they are outnumbered.
 
 ## The round
 
@@ -151,12 +155,16 @@ Because the wild scorer plays as well as it cheaply can, how often it picks a mo
 
 - **Every wild creature is spent, tamed or fled.** A **fear** move against a foe below a quarter of its HP makes it break and run.
 - **Taming:** the Tame action succeeds, or fails and the creature hits you and runs ([respect.md](respect.md)).
-- **Your creatures are spent:** send others from your six, up to the wild count. If none are left, the wild ones turn on you.
+- **Your creatures are spent:** send others from your six, up to the wild count. If none are left you black out (below).
 - **Flee** (below).
+
+## Blackout
+
+When a fight leaves you with no creature above 0 HP you go down with them, whoever else stands: a spent party cannot wander on (Topher, 2026-11-04). A creature under half HP will not come out, so a fight that opens with none of yours fit to send ends at once the same way; limp home unseen or pay for it (`session.js` `#sentHome`; a shared fight does not check yet). It costs half your coin and every creature's banked XP, keeps levels and new tames, and wakes you healed at your last bed, or at the opening before any bed (`game.js` `#wake`). Losing the fight any other way costs the same.
 
 ## You as the target
 
-If you send out no creature, or every one is spent, the wild creatures attack **you**. You have 100 HP (`MAX_HP`, `src/v2/vitals.js`) and no defence but running. Each hit is capped at **50 HP** (TASKS), so nothing kills you in one blow. Creature-to-creature damage has no cap.
+If every creature you sent out is spent mid-fight, or you have none yet, the wild creatures attack **you**. You have 100 HP (`MAX_HP`, `src/v2/vitals.js`) and no defence but running. Each hit is capped at **50 HP** (TASKS), so nothing kills you in one blow. Creature-to-creature damage has no cap.
 
 **Damage to you by tier:** hatchling 5, common 10, seasoned 20, formidable 35, apex 50, each ±20% on the roll, then capped at 50. A failed taming attempt hits you once on this table before the creature runs. At 0 HP in a fight you black out and wake in town as above.
 

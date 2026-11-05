@@ -13,7 +13,6 @@ import { Netplay } from '../src/net.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { FightShare } from '../src/game/play/fight-share.js'
-import { trainerRoster } from '../src/game/play/trainers.js'
 import { decodeRaster, rasterAt } from '../src/world/raster.js'
 import { readPackage } from './lib/world-package.mjs'
 import { spawn } from 'node:child_process'
@@ -145,7 +144,7 @@ check(enc.pack.every((p) => inFight.includes(p.id)), 'every one of the gang is i
 check(enc.pack.slice(1).every((p) => solo.wild.byId.get(p.id).mode === 'engaged'), 'and on the map every stranger is held', opener)
 
 const lone = player(), ids = [...lone.party.creatures.keys()]
-const tr = lone.trainers.encounter(trainerRoster(lone.world)[0])
+const tr = lone.trainers.encounter(lone.trainers.roster[0])
 const trainerPack = tr.pack.length
 lone.fight.begin(tr, lone.player)
 check(tr.pack.length === trainerPack, "no stranger joins a trainer's fight as it opens", `${trainerPack} on their side, ${ids.length} hers`)

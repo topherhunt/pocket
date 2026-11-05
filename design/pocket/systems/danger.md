@@ -26,9 +26,17 @@ A gate is a road passage on a biome border where the road gets no safety discoun
 
 On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-0.86, the deepest under the jungle, since no cave mouth opens in the snow. The opening cove sits about 150 m from the jungle, which Topher accepts: the cove itself is forest at 0.14 or under, and the ground behind it climbs toward the jungle's danger within a few hundred metres.
 
-## The level test
+## The gradient
 
-On the safest way through a room, its roads and the shortest walks between its doors, no wild group stands more than 2 levels over the room's band, so a fight 3 or more above your best on that way says you came too early. Terrors keep to the rest of the room: `wildSource` drops an over-band group within 40 m of the way (`SAFE_WAY`, `sites.js waysOf`), and leaves apex lairs alone. Gate: `scripts/check-game-levels.mjs`.
+Topher's ruling (2026-11-04): a room's roads stand at its baseline and the danger climbs with distance from them, so a room's corners average 5-10 levels over its roads. A room's baseline is `level.lo` and its `level.hi` is the baseline plus 5-10 by room (`rise` in `src/v5/content.js`); neighbouring rooms have different baselines.
+
+`wayField(world, room)` (`src/game/play/sites.js`) gives every point 0 on a road or a walk between doors and 1 at `MIN_FAR_M` (60 m) or the room's farthest point, whichever is further. A wild group's level is `lo + (hi - lo) * far`, spread 2 levels by chance; its danger, and with it the coin of a win, rises the same way; the higher tiers lean to the far ground (`WILD.hardFar`). Chests rank remotest first and trainers take their level from the same field, so the corners pay better. Gate: `scripts/check-game-levels.mjs`.
+
+## Restock
+
+Topher's rulings (2026-11-04): each dusk and dawn brings back only about a quarter of what was beaten, and each brings a new draw of who stands where.
+
+A room's day has two **rolls**, `rollOf(seed, room, day, hour)` in `src/pocket/stock.js`. The roll seeds positions, kinds and levels, so wild and trainers move every roll. Stock counts how much of the room stands: a beaten creature or trainer takes from this roll's `fresh`, and at each later roll `fresh` recovers `RESTOCK` (0.25) of what is missing, so a cleared room stands at 25%, 44%, 58%, 68%. Each candidate has a rank for its roll and the first `standing` of them are up, so a smaller stock is always a subset of a larger one. A day is 24 minutes of play, so a cleared room is back near 70% after two days. Apex lairs are outside the stock. Stock saves with the game; on a shared room each client keeps its own.
 
 ## The starting ring
 
@@ -53,5 +61,5 @@ The pace on the v5 map is measured by the bot's runs (`scripts/sim-run.mjs`, [v5
 
 ## Open questions
 
-- **XP rate:** the constants in the `XP` table are a first pick, held to Topher's pacing benchmarks by the bot's runs.
+- **XP rate:** the constants in the `XP` table are a first pick, not yet held to Topher's pacing benchmarks: the bot's complete run takes 62 h and 2,213 fights against 30 h. She outgrows the ladder (L41 at the L32 door), and contact, one fight per about 75 m, is what holds her back. Thinning groups near roads alone (odds x0.3) starved early XP and made it far worse: 89 h, unfinished.
 - **Which tops:** 60/70/80/90/100 is a first pick; Topher keeps the hatchling top at 60.

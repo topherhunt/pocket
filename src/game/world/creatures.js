@@ -25,7 +25,7 @@ export function trainerExtras(trainers, ground, drawnNear) {
       out.length = 0
       for (const t of trainers.roster) {
         const x = t.x + COMPANION_M
-        if (trainers.beaten.has(t.n) || !drawnNear(t) || !ground.loaded(x, t.z)) continue
+        if (trainers.down(t) || !drawnNear(t) || !ground.loaded(x, t.z)) continue
         const lead = t.party[0]
         out.push({ id: `trainer-${t.n}`, species: lead.form, tier: lead.tier, level: lead.level, x, z: t.z, heading: 0, state: 'idle', corrupt: null })
       }

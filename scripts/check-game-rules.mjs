@@ -8,6 +8,8 @@ import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
+import { Stock } from '../src/pocket/stock.js'
+import { wayField } from '../src/game/play/sites.js'
 import { wildSource, TOWN_DOOR } from '../src/game/play/wild-source.js'
 import { roomWild, WILD } from '../src/v5/wild.js'
 import { rasterAt } from '../src/world/raster.js'
@@ -125,8 +127,8 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
 {
   const towns = Object.values(pworld.places.safe).flat().filter((d) => d.kind === 'town')
   const bare = { ...pworld, places: { ...pworld.places, safe: Object.fromEntries(Object.entries(pworld.places.safe).map(([k, v]) => [k, v.filter((d) => d.kind !== 'town')])) } }
-  const withTowns = wildSource({ world: { ...pworld, seed: 1 }, ground, cover: null, woken: () => false })
-  const without = wildSource({ world: { ...bare, seed: 1 }, ground, cover: null, woken: () => false })
+  const withTowns = wildSource({ world: { ...pworld, seed: 1 }, ground, cover: null, woken: () => false, stock: new Stock() })
+  const without = wildSource({ world: { ...bare, seed: 1 }, ground, cover: null, woken: () => false, stock: new Stock() })
   const time = { day: 1, hour: 12 }
   const C = withTowns.cell
   let near = 0, cut = 0, bad = 0, far = 0, farSame = 0
@@ -159,7 +161,7 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
   let seen = 0
   for (const r of pworld.content.rooms.filter((q) => !q.hard)) {
     for (const day of [0, 1, 2]) for (let hour = 0; hour < 24; hour += 3) {
-      const { groups } = roomWild({ content: pworld.content, roomId: r.id, seed: pworld.seed, day, hour, standable: ground.standable(r.id), bounds: ground.bounds(r.id), safe: pworld.places.safe[r.id] ?? [], cover, doors: doorsOf(r.id) })
+      const { groups } = roomWild({ content: pworld.content, roomId: r.id, seed: pworld.seed, day, hour, field: wayField(pworld, r.id), standable: ground.standable(r.id), bounds: ground.bounds(r.id), safe: pworld.places.safe[r.id] ?? [], cover, doors: doorsOf(r.id) })
       for (const m of groups.flatMap((g) => g.members)) { seen++; if (m.level > r.level.hi + WILD.tierSlack) over.push(`room ${r.id} L${r.level.hi}: ${m.form} L${m.level} day ${day} hour ${hour}`) }
     }
   }

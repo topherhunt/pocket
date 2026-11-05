@@ -30,6 +30,7 @@ import { TRADE_EVENTS, Trade } from './shop.js'
 import { makeSwimEvents } from './swim.js'
 import { TOWN_EVENTS } from './town.js'
 import { TRAINER_EVENTS, Trainers } from './trainers.js'
+import { Stock } from '../../pocket/stock.js'
 import { VAULT_EVENTS } from './vault.js'
 import { wildSource } from './wild-source.js'
 import { learnRite } from './rite.js'
@@ -70,12 +71,14 @@ export class PocketGame {
       state: doc === null ? null : doc.pocket,
     })
 
-    const source = wildSource({ world, ground, cover, woken: () => this.progress.unlocks.rite })
+    this.stock = new Stock()
+    const source = wildSource({ world, ground, cover, stock: this.stock, woken: () => this.progress.unlocks.rite })
     this.lairs = source.lairs
     this.wild = new WildWorld({
       seed: world.seed, groups: source.groups, cell: source.cell, bodies,
       roadM: roadDistance(world), coastM: ground.coastM, height: ground.surface, waterLevel: ground.waterLevel,
     })
+    this.wild.onBeaten = (c) => this.stock.beaten(c.room, c.roll, c.share)
     this.fight = new FightHost({
       party: this.party, health: this.health, wild: this.wild, seed: world.seed, speed: WALK_MPS,
       day: () => Math.floor(clock.elapsed / 24), seconds: () => clock.seconds,
@@ -114,6 +117,7 @@ export class PocketGame {
     this.progress.restore(doc)
     this.trade.restore(doc.trade)
     this.trainers.restore(doc.trainers)
+    this.stock.restore(doc.wild)
     this.health.hp = doc.vitals.hp
     this.purse = { coins: doc.purse.coins, items: { ...doc.purse.items } }
     const c = doc.clock
@@ -312,7 +316,7 @@ export class PocketGame {
       v: SAVE_VERSION, world: this.world.key, pos: { ...this.player }, bed: this.bed,
       clock: { elapsed: c.elapsed, seconds: c.seconds, skips: c.skips, skipHours: c.skipHours },
       vitals: { hp: this.health.hp }, ...this.progress.save(),
-      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } }, trade: this.trade.save(), trainers: this.trainers.save(),
+      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } }, trade: this.trade.save(), trainers: this.trainers.save(), wild: this.stock.save(),
     }
   }
 

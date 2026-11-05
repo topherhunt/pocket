@@ -64,6 +64,17 @@ export class FightSession {
     this.pending = null
     this.notes = ['A fight begins.']
     this.result = null
+    if (shared === null && party.creatures.size > 0 && party.out(1).length === 0) this.#sentHome()
+  }
+
+  // Creatures but none fit to send: she cannot walk on, and the fight ends as it opens in a blackout.
+  #sentHome() {
+    const you = this.fight.players.get(this.pid)
+    you.hp = 0
+    you.present = false
+    this.#take([{ type: 'blackout', player: this.pid }])
+    this.ff.phase = 'over'
+    this.#over()
   }
 
   /** Every wild creature the fight has held, drawn in or not. */
@@ -209,7 +220,7 @@ export class FightSession {
   // `fled` says she left a shared fight that goes on without her: it is a flight, whatever combat.js has her down as yet.
   #over(fled = false) {
     const res = { ...this.ff.result(), ...(fled ? { fled: true } : {}) }
-    const settled = this.party.settle(this.fight, res, this.wild, this.pid)
+    const settled = this.party.settle(this.fight, res, this.wild, this.pid, this.enc.xpMul)
     const won = res.winner === 'players' && !res.fled
     const coins = won ? Math.round(COIN_PER_WIN * this.enc.rewardMul) : 0
     this.result = { ...res, ...settled, coins, hp: this.fight.players.get(this.pid).hp, stance: this.fight.players.get(this.pid).stance }

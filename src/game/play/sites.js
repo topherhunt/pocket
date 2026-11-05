@@ -6,13 +6,14 @@ const DOOR_CLEAR_M = 30
 const SAFE_CLEAR_M = 15
 const CHEST_APART_M = 25
 const CHEST_SEED = 5519
+const MIN_FAR_M = 60
 const ROAD_STEP = 8
 /** The key's first number: no forage cell lies this far out. */
 const CHEST_CELL = 1e6
 
 const TABLE_BY_LEVEL = [[16, 'chest-H'], [36, 'chest-C'], [56, 'chest-S'], [Infinity, 'chest-F']]
 
-/** The ground of room `room` a careful walker keeps to, as [{ x, z }]: its roads and the shortest walks between its doors and exits. */
+/** The ground of room `room` a careful walker keeps to, as [{ x, y, z }]: its roads and the shortest walks between its doors and exits. */
 export function waysOf(world, room) {
   const { nodes, edges } = world.walk
   const here = new Map(nodes.filter((n) => n.room === room).map((n) => [n.id, n]))
@@ -41,8 +42,17 @@ export function waysOf(world, room) {
     for (const end of ends) for (let id = end.id; id !== undefined && !on.has(id); id = back.get(id)) on.add(id)
   }
   const { x0, z0, x1, z1 } = world.roomBounds.find((b) => b.room === room)
-  const roads = world.roads.flatMap((r) => r.pts.filter((p, i) => i % ROAD_STEP === 0 && p[0] >= x0 && p[0] <= x1 && p[2] >= z0 && p[2] <= z1).map(([x, , z]) => ({ x, z })))
+  const roads = world.roads.flatMap((r) => r.pts.filter((p, i) => i % ROAD_STEP === 0 && p[0] >= x0 && p[0] <= x1 && p[2] >= z0 && p[2] <= z1).map(([x, y, z]) => ({ x, y, z })))
   return [...[...on].map((id) => here.get(id)), ...roads]
+}
+
+/** How far (x, z) lies from room `room`'s ways, 0 on them to 1 at its remotest walk node: the room's danger gradient (danger.md, The gradient). */
+export function wayField(world, room) {
+  const ways = waysOf(world, room)
+  if (ways.length === 0) throw new Error(`sites: room ${room} has no ways`)
+  const off = (x, z) => Math.sqrt(ways.reduce((m, p) => Math.min(m, (p.x - x) ** 2 + (p.z - z) ** 2), Infinity))
+  const far = Math.max(MIN_FAR_M, ...world.walk.nodes.filter((n) => n.room === room).map((n) => off(n.x, n.z)))
+  return (x, z) => Math.min(1, off(x, z) / far)
 }
 
 /** The glades of room `room` clear of its doors and safe discs, each with its `degree` on the walk graph. */
@@ -68,12 +78,13 @@ export function spread(nodes, count, apart, rank) {
   return out
 }
 
-/** One chest per loot point of interest: dead ends first, as [{ key, room, x, y, z, table }]. */
+/** One chest per loot point of interest: the ground remotest from the roads first, as [{ key, room, x, y, z, table }]. */
 export function chestsOf(world) {
   return world.content.rooms.flatMap((room) => {
     const count = room.pois.filter((p) => p.kind === 'loot').length
     const table = TABLE_BY_LEVEL.find(([top]) => room.level.hi < top)[1]
-    const rank = (n) => (n.degree === 1 ? 0 : 2 ** 32) + hash32(world.seed, n.id, CHEST_SEED)
+    const far = wayField(world, room.id)
+    const rank = (n) => -far(n.x, n.z) - (n.degree === 1 ? 0.2 : 0) - hash32(world.seed, n.id, CHEST_SEED) / 2 ** 36
     return spread(quietNodes(world, room.id), count, CHEST_APART_M, rank).map((n, k) => ({ key: [CHEST_CELL, room.id, k], room: room.id, x: n.x, y: n.y, z: n.z, table }))
   })
 }

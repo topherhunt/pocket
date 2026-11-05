@@ -55,7 +55,7 @@ if (pkg !== null) {
   const tail = names.slice(OPENING.length)
   const required = bot.required.map((g) => g.id).sort((a, b) => a - b)
   const beaten = beats.filter((b) => b.name === 'guardian').map((b) => Number(b.detail.split(' ')[0])).sort((a, b) => a - b)
-  check(beaten.length === required.length && beaten.every((id, i) => id === required[i]), `every required guardian is beaten, once each (${required.length})`, beaten.join(','))
+  check(new Set(beaten).size === beaten.length && required.every((id) => beaten.includes(id)), `every required guardian is beaten, and none twice (${required.length} required, ${beaten.length} taken on the climb)`, beaten.join(','))
   check(tail.filter((n) => n === 'swim').length === 1 && tail.every((n) => ['guardian', 'swim', 'apex', 'vault', 'portal'].includes(n)) && tail.at(-2) === 'vault' && tail.at(-1) === 'portal', 'after the opening: guardians and apexes with one swim among them, then the Vault, then the portal', tail.join(' ').replace(/(guardian )+/g, 'guardian* '))
 
   const at = (n) => { const b = beats.find((q) => q.name === n); return b === undefined ? null : b.minute }

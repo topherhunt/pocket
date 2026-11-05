@@ -12,7 +12,7 @@ import { Netplay } from '../src/net.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { FightShare } from '../src/game/play/fight-share.js'
-import { DRAW_CHANCE, INVITE_M, drawRoll } from '../src/pocket/netplay.js'
+import { DRAW_CHANCE, DRAW_M, INVITE_M, drawRoll } from '../src/pocket/netplay.js'
 import { decodeRaster, rasterAt } from '../src/world/raster.js'
 
 globalThis.location = { protocol: 'ws:', host: '127.0.0.1' }
@@ -103,7 +103,6 @@ try {
   A.g.teleport(away(0).x, ground.surface(away(0).x, away(0).z), away(0).z)
   B.g.teleport(away(3).x, ground.surface(away(3).x, away(3).z), away(3).z)
   await until([A, B], () => true, '')
-  const mate = lowest.find((o) => o !== foe && Math.hypot(o.x - A.g.player.x, o.z - A.g.player.z) < 25) ?? null
 
   A.g.wild.freeze([foe.id])
   const enc = encOf(foe)
@@ -123,7 +122,7 @@ try {
   check(B.g.fight.busy && !B.g.fight.on, 'a join asks the relay first')
   await until([A, B], () => B.g.fight.on && A.share.mine.present.length === 2, 'B joins')
   const roll = drawRoll(sf.fight.seed, 1)
-  const wantMate = roll < DRAW_CHANCE && mate !== null && Math.hypot(mate.x - sf.at.x, mate.z - sf.at.z) <= 30
+  const wantMate = roll < DRAW_CHANCE && lowest.some((o) => o !== foe && Math.hypot(o.x - sf.at.x, o.z - sf.at.z) <= DRAW_M)
   check(sf.wild.size === (wantMate ? 2 : 1) && B.share.fn.fights.get(sf.id).wild.size === sf.wild.size, `the seeded roll ${roll.toFixed(2)} ${wantMate ? 'draws a second creature in' : 'draws no one in'}`, `${sf.wild.size} wild`)
   check(B.g.fight.session.shared.pid !== A.g.fight.session.shared.pid, 'each player has her own id in the fight')
 
@@ -160,7 +159,8 @@ try {
         if (b) p.g.press(b.id)
         else if (s.mode === 'root') order(p.g)
       }
-      await until(ps, () => true, '')
+      let ticked = false // until ticks nothing once its test holds
+      await until(ps, () => { const t = ticked; ticked = true; return t }, '')
     }
   }
   await finish([A, B])

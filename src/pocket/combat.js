@@ -741,10 +741,19 @@ function tame(fight, p, say) {
   leave(fight, w, 'fled', say)
 }
 
+// No creature left to stand behind: she goes down with them (combat.md, Blackout), so nobody fights on or walks on spent.
+function fallen(fight, p, say) {
+  if ([...fight.creatures.values()].some((c) => c.owner === p.id && c.hp > 0)) return
+  p.hp = 0
+  p.present = false
+  say({ type: 'blackout', player: p.id })
+}
+
 function end(fight, say) {
   const players = [...fight.players.values()]
   let winner = null
   if (fight.kind === 'wild') {
+    for (const p of players) if (p.present) fallen(fight, p, say)
     if (standing(fight, 'wild').length === 0) {
       const next = sendNext(fight)
       if (next === null) winner = 'players'

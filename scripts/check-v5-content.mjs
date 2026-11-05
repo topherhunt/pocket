@@ -60,9 +60,10 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   // Levels.
   check(plan.rooms.every((r) => Number.isInteger(r.level.lo) && Number.isInteger(r.level.hi) && r.level.lo >= 1 && r.level.lo <= r.level.hi), 'every room has an integer level band, 1 or more, lo at most hi')
   const LAD = CONTENT.ladder
-  soft(plan.rooms.every((r) => r.level.hi <= LAD.last + LAD.span + CONTENT.half), `no room tops the ladder's last guardian (${LAD.last}) by more than ${LAD.span + CONTENT.half}`)
+  soft(plan.rooms.every((r) => r.level.lo <= LAD.last + LAD.span + CONTENT.half), `no room's baseline tops the ladder's last guardian (${LAD.last}) by more than ${LAD.span + CONTENT.half}`)
   const ladderG = plan.guardians.filter((g) => !g.corrupt).map((g) => g.level).sort((x, y) => x - y)
-  check(ladderG.length > 1 && ladderG[0] === LAD.first && ladderG.at(-1) >= LAD.last && ladderG.every((l, i) => i === 0 || l - ladderG[i - 1] <= 6), `clean guardians climb the ladder ${ladderG[0]}..${ladderG.at(-1)} with no step over ${6}`)
+  check(ladderG.length > 1 && ladderG[0] === LAD.first && ladderG.every((l, i) => i === 0 || l - ladderG[i - 1] <= LAD.step), `clean guardians climb from ${ladderG[0]} to ${ladderG.at(-1)} with no step over ${LAD.step}`)
+  soft(ladderG.at(-1) >= LAD.last, `clean guardians reach ${LAD.last} (top ${ladderG.at(-1)})`)
 
   // Guardians: one on every unlocked two-way biome door and on every door into a wholly corrupted room.
   const gOf = new Map(plan.guardians.map((g) => [g.edge, g]))
@@ -73,10 +74,9 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check(biomeDoors.every((e) => gOf.has(e.id)), `all ${biomeDoors.length} unlocked biome doors are guarded`)
   check(corruptDoors.every((e) => gOf.get(e.id)?.corrupt) && plan.guardians.filter((g) => g.corrupt).length === corruptDoors.length, `the ${corruptDoors.length} doors into wholly corrupted rooms hold corrupted guardians, and only those do`)
   check(plan.guardians.every((g) => [E[g.edge].a, E[g.edge].b].sort().join() === [g.room, g.beyond].sort().join() && E[g.edge].lock === null && g.biome === R[g.room].biome), 'each guardian stands at an unlocked door, its room and beyond the edge ends')
-  const top = (g) => Math.max(plan.rooms[g.room].level.hi, plan.rooms[g.beyond].level.hi)
   const G = CONTENT.guard
-  const low = (g) => Math.min(plan.rooms[g.room].level.hi, plan.rooms[g.beyond].level.hi)
-  check(plan.guardians.every((g) => (g.corrupt ? g.level - top(g) >= G.overMin && g.level - top(g) <= G.corruptOver : g.level > low(g))), `a corrupted guardian is ${G.overMin}-${G.corruptOver} over the higher band top of its rooms; a clean one stands over the lower`)
+  const lows = (g) => [plan.rooms[g.room].level.lo, plan.rooms[g.beyond].level.lo]
+  check(plan.guardians.every((g) => (g.corrupt ? g.level === plan.rooms[g.beyond].level.lo : g.level === Math.max(...lows(g)))), 'a guardian stands at the baseline of the room it opens: a corrupted one the room behind it, a clean one the higher of its two')
   check(plan.guardians.every((g) => g.tier === guardTier(g.level) && typeof g.visible === 'boolean'), 'tiers follow level; each guardian says whether it is seen from afar')
   const big = plan.guardians.filter((g) => plan.rooms[g.beyond].level.lo - plan.rooms[g.room].level.hi >= G.visibleJump)
   check(big.every((g) => g.visible) && plan.guardians.filter((g) => g.visible).length === big.length, `${big.length} big-jump guardians are visible from afar`)
@@ -184,8 +184,8 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
 
   // Quest places.
   const vault = all.filter(([, p]) => p.kind === 'vault')
-  const snowTop = Math.max(...plan.rooms.filter((r) => r.biome === 'snow' && !r.corrupt).map((r) => r.level.hi))
-  check(vault.length === 1 && vault[0][0].biome === 'snow' && vault[0][0].level.hi >= snowTop - CONTENT.vaultClimb, `the vault sits in a snow room within ${CONTENT.vaultClimb} levels of the top (${snowTop})`)
+  const snowTop = Math.max(...plan.rooms.filter((r) => r.biome === 'snow' && !r.corrupt).map((r) => r.level.lo))
+  check(vault.length === 1 && vault[0][0].biome === 'snow' && vault[0][0].level.lo >= snowTop - CONTENT.vaultClimb, `the vault sits in a snow room within ${CONTENT.vaultClimb} levels of the top (${snowTop})`)
   const dist = new Map([[wreckRoom, 0]]), dq = [wreckRoom]
   for (let q = 0; q < dq.length; q++) for (const n of adjOf(dq[q])) if (!dist.has(n)) { dist.set(n, dist.get(dq[q]) + 1); dq.push(n) }
   const maxHop = Math.max(...dist.values()), vaultFrac = vault.length ? dist.get(vault[0][0].id) / maxHop : 0

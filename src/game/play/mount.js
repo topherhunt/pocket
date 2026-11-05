@@ -79,7 +79,7 @@ export async function mountPlay(ctx) {
   const townProps = await Wrecks.groups(scene, { ground, groups: places.towns.map(layTownProps) })
   const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
   const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages], ground, ready: settleReady })
-  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.roster, ...game.guardians.keepers()] })
+  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers()], whereabouts: () => game.trainers.whereabouts() })
   const cardLayer = (form) => {
     const layer = creatures.wc.pictures.get(form.toLowerCase())
     if (layer === undefined) throw new Error(`mount: no far card for ${form}`)

@@ -74,7 +74,7 @@ export function createRoomWorld({ graph, content, seed, shape }) {
     if (cells) return cells
     if (wildCache.size > 4000) wildCache.clear()
     const safe = r.c.safe ? [{ x: r.x, z: r.z, r: ROOMS.safeR }] : []
-    const { groups } = roomWild({ content, roomId: r.id, seed, day, hour, standable: standable(r), bounds: bounds(r), safe, doors: doorsOf(r) })
+    const { groups } = roomWild({ content, roomId: r.id, seed, day, hour, field: () => 0.5, standable: standable(r), bounds: bounds(r), safe, doors: doorsOf(r) })
     const danger = dangerOf(r.c)
     cells = new Map(groups.map((g) => [`${Math.floor(g.x / WILD.cell)},${Math.floor(g.z / WILD.cell)}`, { ...g, danger }]))
     wildCache.set(key, cells)

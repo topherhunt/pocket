@@ -103,7 +103,8 @@ export class WildWorld {
     this.day = null
     this.hour = null
     this.now = 0
-    this.gone = new Set() // ids removed this roll day or the last; the cell refill must not remake them
+    this.gone = new Set() // ids removed this roll or the few before it; the cell refill must not remake them
+    this.onBeaten = null // (creature) -> void, once for each creature taken out of the world: the room's stock counts them
     this.pins = new Map() // id -> { x, z, heading } held there instead of the schedule
     this.fx = [] // x, z of every engaged creature: the fights this client knows of, its own and a peer's
     this.youFight = false // she is within fightM of one
@@ -160,10 +161,16 @@ export class WildWorld {
     for (const c of this.#some(ids)) if (c.mode === 'engaged') this.#calm(c)
   }
 
+  #beat(c) {
+    if (this.gone.has(c.id)) return
+    this.gone.add(c.id)
+    if (this.onBeaten !== null) this.onBeaten(c)
+  }
+
   /** Take a fainted, tamed or caught creature out for the rest of its day; `faint` plays the clip first. */
   remove(ids, { faint = true } = {}) {
     for (const c of this.#some(ids)) {
-      this.gone.add(c.id)
+      this.#beat(c)
       // Held where it is until culled: without a pin it would snap back to its schedule's spot to faint.
       this.pins.set(c.id, { x: c.x, z: c.z, heading: c.heading, air: null })
       c.mode = 'gone'
@@ -177,7 +184,7 @@ export class WildWorld {
   bolt(ids, from) {
     for (const c of this.#some(ids)) {
       const s = this.#sched(c, this.now)
-      this.gone.add(c.id)
+      this.#beat(c)
       this.pins.delete(c.id)
       c.off.x = c.x - s.x
       c.off.z = c.z - s.z
@@ -224,7 +231,7 @@ export class WildWorld {
     dt = Math.min(dt, 0.25)
     this.now = time.seconds
     const hourI = Math.floor(time.hour)
-    for (const id of this.gone) if (Number(id.split(',')[2]) < time.day - 1) this.gone.delete(id)
+    for (const id of this.gone) if (Number(id.split(',')[2]) < 2 * (time.day - 1)) this.gone.delete(id)
     const stale = time.day !== this.day || hourI !== this.hour
     this.day = time.day
     this.hour = hourI
@@ -260,7 +267,7 @@ export class WildWorld {
 
   #fill(k, i, j, time, cell) {
     const fresh = new Map()
-    for (const g of this.groups(i, j, time)) for (const m of g.members) fresh.set(`${i},${j},${g.day},${m.slot}`, { g, m })
+    for (const g of this.groups(i, j, time)) for (const m of g.members) fresh.set(`${i},${j},${g.roll},${m.slot}`, { g, m })
     const members = []
     for (const old of cell?.members ?? []) {
       if (fresh.has(old.id)) {
@@ -312,7 +319,7 @@ export class WildWorld {
     else { beats[2] = beats[1] + (beats[2] - beats[1]) * clamp(1.6 - tempo, 0, 1.5) }
     const guard = !!m.guard
     return {
-      id, key, group, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale, size,
+      id, key, group, room: g.room, roll: g.roll, share: g.share, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale, size,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
       resting: guard && !g.active, rests: guard && !g.active, guard, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
       herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: { x: g.x, z: g.z }, beats, tempo,

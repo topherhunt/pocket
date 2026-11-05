@@ -23,7 +23,7 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 - **The players' side matches the wild count in all**, not each: their creatures out together are no more than the wild ones, except that every player has at least one out. Two players against two wild send one each; the lucky pair against one still sends one each.
 - **A joiner's own detection range draws its packs in** too, by combat.md's rule.
 - **Every other wild creature must be gone before one can be tamed**, joined strangers included, as packmates must be alone.
-- **Wild creatures choose among every player's creatures**, by the same scorer, and turn on any player whose creatures are all spent. Each player's 50 HP cap per hit holds.
+- **Wild creatures choose among every player's creatures**, by the same scorer, and a player whose creatures are all spent blacks out and leaves the fight (combat.md, Blackout). Each player's 50 HP cap per hit holds.
 
 ### Respect and taming
 
@@ -57,6 +57,10 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 - **Leaving.** A player who flees, or runs out of the area, sends `leave`; a player who sends no message for 10 s is dropped. Either way that player's side has fled (their creatures are out, the others fight on); the last one out ends the fight and frees its creatures.
 
 Not yet: the challenge (Two players fighting) has no wire, a trainer's fight is not shared (trainer `beaten` and `standing` are per save, trainers.md), the 50% draw-in replaces the old top-up only in this doc, and a controller pulse for the invitation is not wired (the wrist shows it).
+
+## Restock
+
+Each client keeps its own wild and trainer stock ([danger.md](danger.md), Restock). The rolls and ranks are shared, so what one sees of a room nests inside what the other sees, but a creature one player beat still stands for the other: stock does not cross the wire.
 
 ## Twin clients
 

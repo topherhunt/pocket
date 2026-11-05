@@ -8,13 +8,14 @@ export const CONTENT = {
   // Wild level range of each biome tier (danger.md "What turns up").
   tierBand: { 1: [1, 12], 2: [13, 24], 3: [25, 36], 4: [37, 48] },
   hopStep: 1.5, // levels per hop inside a tier, from the tier's entry rooms
-  half: 2, // a room's band is its level +- this
+  half: 2, // a room is at most this far over the lowest open room that can enter it
+  rise: [5, 10], // a room's band runs from its level on the roads up this many levels to its far corners (danger.md, The gradient)
   slack: 4, // across an open edge a room is at most this far over its neighbour
   ringLevel: 2, // the opening pair's wild ceiling
-  // The guardian ladder: clean guardians are met in order of difficulty and stand at evenly rising levels from `first` to `last`; the rooms a guardian opens start at its level and climb `hopStep` per hop up to `span` over it; the opening region climbs `startStep` per hop to `startTop`. The levels she needs to beat the next guardian are always on offer in the rooms already open.
-  ladder: { first: 14, last: 52, startTop: 10, startStep: 3, span: 2 },
-  // A guardian stands `over` levels over the higher band top of the two rooms it joins: 2, plus 1 per `overJump` levels the far side climbs, up to 4. A corrupted one is always +4. `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
-  guard: { overMin: 2, overMax: 4, overJump: 6, corruptOver: 4, visibleJump: 8, seasonedFrom: 25, formidableFrom: 42 },
+  // The guardian ladder: clean guardians are met in order of difficulty and stand at evenly rising levels from `first` toward `last`, at most `step` apart; the rooms a guardian opens start at its level and climb `hopStep` per hop up to `span` over it; the opening region climbs `startStep` per hop to `startTop`. The levels she needs to beat the next guardian are always on offer in the rooms already open.
+  ladder: { first: 14, last: 52, step: 6, startTop: 10, startStep: 3, span: 2 },
+  // `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
+  guard: { visibleJump: 8, seasonedFrom: 25, formidableFrom: 42 },
   poi: { min: 2, max: 3, mediumMax: 3 }, // major plus medium per room: wanted range (the cap binds optional kinds only), and mediums alone
   portalsPerBiome: 3,
   settlements: [2, 3], // per people, seeded (C17)
@@ -94,9 +95,10 @@ export function planContent(fullGraph, { seed = 1, lost = new Set() } = {}) {
 
   const hard = pickHard(graph, adj, ring, raw, cut, new Set(), vaultRoom, major, (id) => has(id, 'hermitage'), shortfalls)
   const corrupt = pickCorrupt(graph, adj, ring, raw, pois, hard, rr)
-  const { guards, level, ladder } = planGuards(graph, raw, ring, corrupt, opening)
-  const bands = rooms.map((r) => (ring.has(r.id) ? { lo: 1, hi: CONTENT.ringLevel } : { lo: Math.max(1, level[r.id] - CONTENT.half), hi: level[r.id] + CONTENT.half }))
-  const guardians = guardRecords(graph, bands, guards, ladder)
+  const { guards, level } = planGuards(graph, raw, ring, corrupt, opening)
+  const riseOf = (id) => CONTENT.rise[0] + Math.floor(rr(id, 0x715e) * (CONTENT.rise[1] - CONTENT.rise[0] + 1))
+  const bands = rooms.map((r) => (ring.has(r.id) ? { lo: 1, hi: CONTENT.ringLevel } : { lo: Math.max(1, level[r.id]), hi: Math.max(1, level[r.id]) + riseOf(r.id) }))
+  const guardians = guardRecords(graph, bands, guards)
   const outLocks = [...locks, ...guardians.map((g, i) => ({ id: locks.length + i, edge: g.edge, kind: 'guardian', guardian: g.id, what: `a level ${g.level} ${g.tier} creature stands guard`, key: null, order: null }))]
   checkReach(graph, guardians)
   add(opening.wreckRoom, { kind: 'corruption', glades: glades(opening.wreckRoom), guard: seedGuard(bands[opening.wreckRoom]) })
@@ -276,12 +278,15 @@ function planGuards(graph, raw, ring, corrupt, opening) {
     else [near, beyond] = raw[e.a] <= raw[e.b] ? [e.a, e.b] : [e.b, e.a]
     guards.push({ edge: e.id, near, beyond, corrupt: corruptDoor })
   }
-  const { level, ladder } = ladderLevels(graph, raw, guards, corrupt, opening)
-  return { guards, level, ladder }
+  const level = ladderLevels(graph, raw, guards, corrupt, opening)
+  return { guards, level }
 }
 
-/** Room levels and clean-guardian levels on the guardian ladder (CONTENT.ladder). Guardians are taken in order of raw difficulty among those with a side already open; the first stands at `first`, each later one at an even share of the climb left to `last`, at least one over the open side's band top. Rooms behind the first guardian to open them climb from its level. A wholly corrupted room, and at the end any room no clean guardian opens, takes its level from an open neighbour. Returns `ladder`, the Map of edge id to guardian level. */
-function ladderLevels(graph, raw, guards, corrupt, opening) {
+// Only guardians that open a new room step the ladder, and which do is fixed by the graph, so a first pass counts them.
+const ladderLevels = (graph, raw, guards, corrupt, opening) => ladderPass(graph, raw, guards, corrupt, opening, ladderPass(graph, raw, guards, corrupt, opening, guards.length).rungs).level
+
+/** Room levels and clean-guardian levels on the guardian ladder (CONTENT.ladder). Guardians are taken in order of raw difficulty among those with a side already open; the first stands at `first`, each later one at an even share of the climb left to `last`, at least one over the open side's band top. Rooms behind the first guardian to open them climb from its level. A wholly corrupted room, and at the end any room no clean guardian opens, takes its level from an open neighbour. Returns `opens`, the Map of each clean guardian's edge id to the room it opens. */
+function ladderPass(graph, raw, guards, corrupt, opening, rungs) {
   const L = CONTENT.ladder, { rooms, edges, start } = graph
   const relaxed = relaxLevels(graph, raw, new Set(guards.map((g) => g.edge)))
   const shut = new Set(guards.map((g) => g.edge))
@@ -315,10 +320,8 @@ function ladderLevels(graph, raw, guards, corrupt, opening) {
     }
     return changed
   }
-  const ladder = new Map()
-  let prev = L.first
+  let prev = L.first, risen = 0
   const todo = new Set(clean)
-  const n = clean.length
   while (todo.size) {
     const open = [...todo].filter((g) => {
       const e = edgeOf.get(g.edge)
@@ -330,28 +333,24 @@ function ladderLevels(graph, raw, guards, corrupt, opening) {
     todo.delete(g)
     const e = edgeOf.get(g.edge)
     const [from, to] = level[e.a] !== null ? [e.a, e.b] : [e.b, e.a]
-    const k = ladder.size
-    const want = k === 0 ? L.first : Math.round(prev + (L.last - prev) / (n - k))
+    const want = risen === 0 ? L.first : prev + Math.min(L.step, Math.round((L.last - prev) / Math.max(1, rungs - risen)))
     const top = level[from] + CONTENT.half
     const at = Math.max(want, top + 1)
-    ladder.set(g.edge, at)
-    prev = at
-    if (level[to] === null) flood([to], at, at + L.span)
+    if (level[to] === null) { prev = at; risen++; flood([to], at, at + L.span) }
   }
   const all = new Set(rooms.map((r) => r.id))
   while (spread(all));
   for (const r of rooms) if (level[r.id] === null) level[r.id] = relaxed[r.id]
   level[opening.wreckRoom] = level[opening.townRoom] = 1
-  for (const g of todo) ladder.set(g.edge, Math.max(L.first, level[g.near] + CONTENT.half + 1))
-  return { level, ladder }
+  return { level, rungs: risen }
 }
 
-function guardRecords(graph, bands, guards, ladder) {
+// A guardian stands at the baseline of the room it opens, so beating it says she can hold the main path there, not master the corners. A clean door opens upward, whichever side she came from.
+function guardRecords(graph, bands, guards) {
   const G = CONTENT.guard
   return guards.map((g, id) => {
     const near = bands[g.near], beyond = bands[g.beyond]
-    const over = g.corrupt ? G.corruptOver : Math.min(G.overMax, G.overMin + Math.floor(Math.max(0, beyond.hi - near.hi) / G.overJump))
-    const level = g.corrupt ? Math.max(near.hi, beyond.hi) + over : ladder.get(g.edge)
+    const level = g.corrupt ? beyond.lo : Math.max(near.lo, beyond.lo)
     return { id, edge: g.edge, room: g.near, beyond: g.beyond, level, tier: guardTier(level), biome: graph.rooms[g.near].biome, corrupt: g.corrupt, visible: beyond.lo - near.hi >= G.visibleJump }
   })
 }

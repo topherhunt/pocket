@@ -41,7 +41,7 @@ for (const room of content.rooms) {
   if (!best) throw new Error(`check-v5-wild: room ${room.id} has no floor`)
   discs.set(room.id, [best])
 }
-const run = (id, o = {}) => roomWild({ content, roomId: id, seed: SEED, day: 0, hour: 12, ...floors.get(id), safe: discs.get(id), ...o })
+const run = (id, o = {}) => roomWild({ content, roomId: id, seed: SEED, day: 0, hour: 12, field: () => 0.5, ...floors.get(id), safe: discs.get(id), ...o })
 const all = new Map(content.rooms.map((r) => [r.id, run(r.id)]))
 const wild = content.rooms.filter((r) => !r.safe)
 

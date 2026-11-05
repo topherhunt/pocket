@@ -76,9 +76,11 @@ for (const r of swamps) {
   check(M > 0 && near20 / walk >= G.share, `${M} mangroves; ${(100 * near20 / walk).toFixed(1)}% of walkable px within ${G.mangrove} m of one (>= ${100 * G.share}%)`)
   // roomWild over the room's pixels: water-ground groups stand in water of hatchling depth, over a week of days and hours.
   const water = waterSampler(f), standable = (x, z) => { const k = Math.round(z) * n + Math.round(x); return x < 0 || z < 0 || x >= n || z >= n || !own(k) ? null : F[k] }
+  // No discs reads as wholly safe, so a town room gets one at the middle, as its town has in the client.
+  const townDisc = content.rooms.find((r) => r.id === id).safe ? [{ x: n / 2, z: n / 2, r: 40 }] : []
   let inWater = 0, wrong = 0
   for (let day = 0; day < 7; day++) for (const hour of [4, 12, 20]) {
-    const { groups } = roomWild({ content, roomId: id, seed: 1, day, hour, standable, bounds: [0, 0, n, n], water, safe: [], doors: f.lab.nodes.filter((d) => d.kind === 'exit').map((d) => ({ to: d.to, at: d.door.at, y: d.door.y })) })
+    const { groups } = roomWild({ content, roomId: id, seed: 1, day, hour, field: () => 0.5, standable, bounds: [0, 0, n, n], water, safe: townDisc, doors: f.lab.nodes.filter((d) => d.kind === 'exit').map((d) => ({ to: d.to, at: d.door.at, y: d.door.y })) })
     for (const g of groups) if (swimmers.includes(g.family)) { inWater++; const d = w.depth[Math.round(g.z) * n + Math.round(g.x)]; if (d < SW.hatch[0]) wrong++ }
   }
   groupsIn += inWater; roomsWith += inWater > 0 ? 1 : 0

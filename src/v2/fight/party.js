@@ -161,22 +161,23 @@ export class Party {
   /**
    * Writes a finished fight back: HP and Respect of every creature that took part, XP to the winners' fighters, a tamed
    * creature added. `fight` is combat.js's, `result` FieldFight.result(), `wild` the wild fighters it began with, `pid` her id in
-   * it (a shared fight's creature ids are `pid/id`). Each of a player's creatures that fought earns the wild's full XP (winXp).
+   * it (a shared fight's creature ids are `pid/id`). Each of a player's creatures that fought earns the wild's full XP (winXp) times `xpMul`. A party with nothing left standing is a blackout however the fight ended.
    * Returns { levels: [{ id, to }], tamed: id | null, blackout }.
    */
-  settle(fight, result, wild, pid = 'you') {
+  settle(fight, result, wild, pid = 'you', xpMul = 1) {
     for (const m of result.mine) Object.assign(this.get(localId(pid, m.id)), { hp: Math.max(0, m.hp), respect: bound(m.respect) })
     const levels = []
     if (result.winner === 'players' && !result.fled) {
       const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought && c.gone !== 'spent')
       for (const f of fought) {
         const c = this.get(localId(pid, f.id))
-        const xp = wild.reduce((s, w) => s + winXp(c, worth(w)), 0)
+        const xp = xpMul * wild.reduce((s, w) => s + winXp(c, worth(w)), 0)
         if (this.gainXp(c, xp) > 0) levels.push({ id: c.id, to: c.level })
       }
     }
     const tamed = result.tamed ? this.add(result.tamed.form, result.tamed.level, result.tamed.respect, result.tamed.hp) : null
-    const blackout = fight.players.get(pid).hp === 0
+    const all = [...this.creatures.values()]
+    const blackout = fight.players.get(pid).hp === 0 || (all.length > 0 && all.every((c) => c.hp <= 0))
     if (blackout) this.healAll()
     this.rewalk()
     return { levels, tamed, blackout }
