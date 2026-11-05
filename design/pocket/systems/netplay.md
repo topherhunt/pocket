@@ -51,12 +51,14 @@ A fight happens in place in the world (combat.md), so anyone near it sees it: th
 
 - **A fight is a claim.** Starting one claims its wild creatures at the relay; a second start on a claimed creature is refused with the fight that holds it, and that client joins it instead. A player in a fight cannot start another. Claims end with the fight. The overworld's wild creatures and trainers are shared; the opening beast and the quest foe stay one player's own.
 - **The seed** is hashed from the encounter and the day by the starter and travels in the start event, as do the foes' places and the starter's six.
+- **The rules** travel in the start event too: `reserve` (a trainer's creatures not yet out), `allies` (a trainer in trouble, on the players' side), `sharp`, `pinned`, `corrupt`, `potions`. Trainers and keepers go through the relay like any wild fight. After each resolved round a sharp fight sends the next creature when the players' side outnumbers it and spends a potion on the worst hurt, the same on every client; no stranger comes. So a friend who joins a trainer fight meets the second creature at the end of the next round. Cornered (`pinned`) binds everyone in the fight, the joiner having chosen it. Spoils and honour settle per client.
+- **A spent player** (every creature fainted) is not invited, and her own start skips the relay: she goes home at once.
 - **One message per player per round**, holding that player's stance and picks. A round resolves when every present player's pick is in. A pick the rules refuse becomes a Hold on every client alike.
 - **The round clock.** Alone, a round waits for you for as long as you like. With two or more players, it locks **20 s** after its first pick arrives, and a player who hasn't chosen Holds with every creature they have out; a player kneeling to Tame is given 45 s. The fight's authority (its host, or once the host is gone the lowest remaining client number) sends the `lock`.
 - **Watching and late arrivals.** Events reach every client in the room whatever its distance, so a client that walks into streaming range mid-fight, or connects mid-fight, already holds the fight as it stands. What it draws is `SharedFight.scene()`: the foes still in it where the fight began, the ones already lost (removed from its world, never drawn alive), and the players' creatures with their current HP.
 - **Leaving.** A player who flees, or runs out of the area, sends `leave`; a player who sends no message for 10 s is dropped. Either way that player's side has fled (their creatures are out, the others fight on); the last one out ends the fight and frees its creatures.
 
-Not yet: the challenge (Two players fighting) has no wire, a trainer's fight is not shared (trainer `beaten` and `standing` are per save, trainers.md), the 50% draw-in replaces the old top-up only in this doc, and a controller pulse for the invitation is not wired (the wrist shows it).
+Not yet: the challenge (Two players fighting) has no wire, the 50% draw-in replaces the old top-up only in this doc, and a controller pulse for the invitation is not wired (the wrist shows it).
 
 ## Restock
 

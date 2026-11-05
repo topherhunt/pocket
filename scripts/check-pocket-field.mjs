@@ -68,6 +68,8 @@ if (walked) {
 }
 
 // --- the menu against a pack
+const kinOf = (corrupt) => packFor({ id: 'c0', family: 'Greymane', x: 0, z: 0, corrupt }, [1, 2, 3, 4].map((n) => ({ id: `c${n}`, family: 'Greymane', x: n, z: 0 })), { x: 0, z: 0 }).length
+check(kinOf(true) === 2 && kinOf(false) > 2, 'corrupted creatures come in twos at most, plain kin as a pack', `${kinOf(true)} v ${kinOf(false)}`)
 const pack = packFor({ id: 'w0', family: 'Greymane', x: 0, z: 0 }, [{ id: 'w1', family: 'Greymane', x: 3, z: 2 }, { id: 'w2', family: 'Greymane', x: 0, z: 40 }], { x: 0, z: 12 })
 const runFight = (forms, wildForm, level, ids) => startFight({ seed: 5, players: [{ id: 'you', side: 'A', stance: 'ruthless', freeSlot: true, six: six(5, forms), out: ['m0'] }], wild: ids.map((id) => fighter(id, wildForm, level)) })
 const f = runFight(['Bristlet', 'Downling'], 'Greypup', 20, pack.map((c) => c.id))

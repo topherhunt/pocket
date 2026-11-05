@@ -12,6 +12,7 @@ import { DRAW_CHANCE, PER_SIDE, ROUND_S, drawRoll } from '../src/pocket/netplay.
 import { Netplay } from '../src/net.js'
 import { FightNet } from '../src/v2/fight/net.js'
 import { Party, STARTERS } from '../src/v2/fight/party.js'
+import { fighter } from '../src/pocket/stats.js'
 import { rosterOf } from '../src/v2/fight/session.js'
 
 globalThis.location = { protocol: 'ws:', host: '127.0.0.1' }
@@ -76,6 +77,7 @@ function attackPick(sf, pid) {
 }
 const flee = { stance: 'noble', flee: true, actions: {} }
 const logOf = (sf) => JSON.stringify(sf.fight.log)
+const fighterHp = (id) => fighter(id, STARTERS[2], 5).maxHp
 
 try {
   await wait(300)
@@ -221,6 +223,54 @@ try {
   check(PER_SIDE === 3 && seated === 3 && F[3].seen.denied.at(-1).ev.why === 'full', `up to ${PER_SIDE} players a side: the fourth is refused`, `seated ${seated}`)
   const logs = new Set(F.map((p) => logOf(p.sf)))
   check(logs.size === 1, 'all four clients hold the same fight log')
+
+  // --- what a real party and a trainer put on the wire ---------------------------------------------------------------
+  const RULES = { reserve: [], allies: [], sharp: false, pinned: false, corrupt: false, potions: 0 }
+  const T = [new Peer('fights-t'), new Peer('fights-t')]
+  for (const p of T) await connected(p)
+  const [host, friend] = T
+  const lead = host.party.get(host.party.out(1)[0])
+  lead.hp = 5.292
+  host.party.syncSlots(6)
+  for (let k = 2; k < 6; k++) host.party.add(STARTERS[k % STARTERS.length], 6, 50)
+  const foes = (ids) => ids.map((id) => ({ ...wild(id), level: 5 }))
+  host.fn.start({ seed: 21, at: { x: 0, z: 0 }, wild: foes(['trainer:3:0', 'guardian:7:1', 'guardian:7:2', 'guardian:7', 'trainer:3:1', 'trainer:3:w2']), roster: host.roster(6) })
+  await until(() => friend.fn.fights.size === 1, 'a party with hurt creatures, six out, against trainer and keeper ids is held by the relay')
+  check(host.sf.fight.creatures.get(fightId(host.fn.pid, lead.id))?.hp === 5, 'a hurt creature keeps its HP, whole points, on the wire', String([...host.sf.fight.creatures.keys()]))
+  host.fn.leave(host.sf)
+  await until(() => friend.fn.fights.size === 0, 'the first trainer fight closes')
+  lead.hp = lead.maxHp
+
+  host.fn.start({ seed: 22, at: { x: 0, z: 0 }, wild: foes(['trainer:4:0']), roster: host.roster(2), rules: { ...RULES, reserve: foes(['trainer:4:1', 'trainer:4:2']), sharp: true, pinned: true, potions: 2 } })
+  await until(() => friend.fn.fights.size === 1 && host.sf !== undefined, 'a trainer fight starts')
+  const wildOut = (sf) => [...sf.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).length
+  const tf = host.sf
+  check(wildOut(tf) === 1 && wildOut(friend.sf) === 1, 'a trainer begins with one creature out, on every client')
+  check(tf.gathering([{ ...wild('1,2,3,4'), x: 1, z: 0 }]) === null && tf.drawnIn([{ ...wild('1,2,3,4'), x: 1, z: 0 }]).length === 0, 'no stranger comes to a trainer fight')
+  check(menu(tf.fight, host.fn.pid).flee.legal === false, 'a cornered player is told she cannot flee')
+  host.fn.publish(tf, { ...attackPick(tf, host.fn.pid), flee: true })
+  await until(() => tf.fight.round === 1, 'a round of the trainer fight resolves')
+  check(tf.fight.players.get(host.fn.pid).present && !tf.over, 'a Run from a cornered fight does not happen')
+  check(wildOut(tf) === 2 && wildOut(friend.sf) === 2, 'outnumbered, the trainer sends the next out, on every client')
+  const hurt = tf.fight.creatures.get('trainer:4:0')
+  check(logOf(tf) === logOf(friend.sf), 'the trainer fight log is the same on both clients', `foe at ${hurt.hp.toFixed(0)}/${hurt.maxHp}`)
+  host.fn.leave(tf)
+  await until(() => friend.fn.fights.size === 0, 'the trainer fight closes')
+
+  host.fn.start({ seed: 23, at: { x: 0, z: 0 }, wild: foes(['trainer:5:w0']), roster: host.roster(2), rules: { ...RULES, allies: foes(['trainer:5:0']), sharp: true } })
+  await until(() => friend.fn.fights.size === 1 && host.sf !== undefined, 'a help fight starts')
+  const ally = friend.sf.fight.creatures.get('trainer:5:0')
+  check(ally.side === 'A' && ally.owner === null && ally.out, 'the trainer in trouble fights on the players\' side, on every client')
+  host.fn.publish(host.sf, attackPick(host.sf, host.fn.pid))
+  await until(() => host.sf.fight.round === 1, 'a round of the help fight resolves')
+  check(logOf(host.sf).includes('trainer:5:0') && logOf(host.sf) === logOf(friend.sf), 'the ally acts in the round, the same on both clients')
+  host.fn.leave(host.sf)
+  await until(() => friend.fn.fights.size === 0, 'the help fight closes')
+
+  host.fn.start({ seed: 24, at: { x: 0, z: 0 }, wild: [{ ...wild('8,8,8,8'), corrupt: true }], roster: host.roster(1), rules: { ...RULES, corrupt: true } })
+  await until(() => friend.fn.fights.size === 1 && host.sf !== undefined, 'a corrupted fight starts')
+  check(menu(friend.sf.fight, `p${host.net.n}`).tame.legal === false, 'a corrupted shared fight cannot be tamed from')
+  check(friend.sf.fight.creatures.get('8,8,8,8').maxHp === fighterHp('8,8,8,8') * 2, 'a corrupted foe has its doubled stats on every client')
 } finally {
   for (const p of peers) { p.net.closed = true; try { p.net.socket.close() } catch {} }
   server.kill()

@@ -4,7 +4,7 @@ People who live out in the rooms with a small party of tamed creatures. Wild cre
 
 ## Roster
 
-`trainerRoster(world)` is a pure function of the baked world, so every client builds the same **cast**. Every room outside the corrupted ones keeps 8-12 trainers; a room whose roads are under L5 keeps 2-3 and no challengers, since the opening is for learning (`CAST`, `CAST_OPENING`).
+`trainerRoster(world)` is a pure function of the baked world, so every client builds the same **cast**. Every room outside the corrupted ones keeps 8-12 trainers; the opening rooms hold the same, but no challenger stands near the walk from the wreck to the first town (`openingRoad`, Topher 2026-11-05).
 
 Who of the cast stands, where and with what party is drawn anew each roll of the room, and how many by its stock ([danger.md](danger.md), Restock): a beaten trainer stands until the roll turns and the room then comes back a quarter a roll.
 
@@ -25,7 +25,17 @@ Rolled per trainer, 0.7 / 0.15 / 0.08 / 0.07. Rooms whose roads are under L5 tur
 | wanderer | Decor who loves the life. Will not fight. May ask you for a tip or tell you a recipe |
 | pro | Never calls you out: that would be cruel. Names their lead and how many they keep, and fights if you ask |
 
-Side-quest trainers are the quest system's speakers (`quests/`), not this roster.
+## Trainers in trouble
+
+About 8% of the cast are `needy`: trapped, stuck, or set on a wild creature they cannot take alone (`TROUBLES`, three flavours). They call to you as you pass. Say yes and you fight the wild creatures with them at your side, their party out as allies; say no and it costs nothing. Winning gives honour +8, fleeing the fight costs honour. Those foes cannot be tamed.
+
+## Road gates
+
+A third of the rooms past the opening hold one fixed challenger on a way, at 80% up the room's band, beaten once for good (`GATE_ROOMS`, `GATE_BAND`). This is the planner's deliberate exception to mild roads.
+
+## Honour
+
+One number, 0-100, starting at 80 (`HONOUR`; how it meets the per-people standing of trust.md is open conflict C33). Refusing a challenger costs 8, beating one gives 2, helping a trainer in trouble 8. Under 50 trainers notice you from twice as far. Under 25 they corner you: you can neither refuse nor flee (`fight.pinned`).
 
 ## Asking you
 
@@ -37,7 +47,7 @@ A third of chatters and wanderers know a `taught` recipe ([brewing.md](brewing.m
 
 ## Fighting
 
-`encounter(t)` starts a normal fight with `trainer` set on the encounter: one creature out and the rest in reserve, each sent out as the last falls ([combat.md](combat.md)). Their creatures cannot be tamed. Trainer fights stay local to her client (`enc.local`).
+`encounter(t)` starts a normal fight with `trainer` set on the encounter: one creature out and the rest in reserve, each sent out as the last falls ([combat.md](combat.md)). Their creatures cannot be tamed. Trainer fights are shared over the relay (netplay.md).
 
 A win marks the trainer beaten for the roll and pays once: double XP (`TRAINER_XP`) over the whole party, reserves included, coin at `rewardMul = 1 + 4 * danger` where danger is level / 60, and spoils from the `chest-<lead tier>` table rolled by trainer and roll. A loss costs what any loss costs ([combat.md](combat.md), Blackout) and the trainer may call again.
 

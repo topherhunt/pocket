@@ -4,8 +4,7 @@ import { levelAt, wildBand } from './danger.js'
 import { FORMS } from './stats.js'
 
 export const CLEARING = {
-  size: 1.25, // a corrupt creature, Guardians included, is this much bigger than its level makes it
-  wildMul: 1.3, // an uncleared zone's wild creatures are this much higher a level than the ground's roll, hostile and untameable
+  size: 1.25, // a corrupt creature, Guardians included, is this much bigger than a clean one of its level
   guardian: { band: 1.0, perStep: 4 }, // a Guardian: at its tier's `band` of danger (top of the wild band), `perStep` levels higher per pressure step
   strain: { perMin: 5, floor: 40 }, // HP a minute lost at depth 1 (scaled by depth), never taking her under `floor`
   pressure: { cap: 4, minutesPer: 60, usesPer: 4, flare: 1 }, // steps: one per `minutesPer` in the world, one per `usesPer` fights in the zone, one after the door's flare; at most `cap`
@@ -33,9 +32,6 @@ export function noteFight(c, zoneId) {
 }
 
 export const isCleared = (c, zoneId) => c.cleared.includes(zoneId)
-
-/** The level of a wild creature rolled at `level` inside an uncleared zone at `step` pressure. */
-export const zoneLevel = (level, step) => Math.min(100, Math.ceil(level * (CLEARING.wildMul + 0.05 * step)))
 
 /** The Guardian of `zone` (a planCorruption zone) at `step` pressure: its form, tier, level and scale. */
 export function guardianOf(zone, step) {

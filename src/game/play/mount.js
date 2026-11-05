@@ -335,7 +335,10 @@ export async function mountPlay(ctx) {
     const due = game.guardians.due()
     if (due !== null) game.challenge(due)
     const calling = game.trainers.due()
-    if (calling !== null) talk = { x: at.x, z: at.z, id: calling, trainer: true, ...game.apply({ type: 'trainer-hail', id: calling }) }
+    if (calling !== null) {
+      const said = game.apply({ type: 'trainer-hail', id: calling })
+      if (!game.fight.busy) talk = { x: at.x, z: at.z, id: calling, trainer: true, ...said }
+    }
     if (talk !== null && talk.forced === true && game.trainers.challenged === null) talk = null // she walked off: that was her answer
     if (talk === null && game.trainers.challenged !== null) talk = { x: at.x, z: at.z, id: game.trainers.challenged.id, trainer: true, forced: true, ...game.trainers.hailPanel(game.trainers.challenged) }
     landmarks.update(dt, at.x, at.z)

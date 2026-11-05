@@ -29,14 +29,16 @@ export function notices(c, you, sense, round = false) {
   return d <= sense && Math.cos(c.heading) * dx + Math.sin(c.heading) * dz > 0
 }
 
+export const CORRUPT_PACK = 2 // doubled stats are about four times the strength: a corrupted six is no fight at any level
+
 /**
  * The wild side of a fight `lead` starts: it, and the nearest of its family within detection range of `you`, up to
- * PACK_MAX. `nearby` is every wild creature around, each { id, family, x, z }.
+ * PACK_MAX, or CORRUPT_PACK when the lead is corrupted. `nearby` is every wild creature around, each { id, family, x, z }.
  */
 export function packFor(lead, nearby, you) {
   const kin = nearby.filter((c) => c.id !== lead.id && c.family === lead.family && dist(c, you) <= DETECT_M)
   kin.sort((a, b) => dist(a, you) - dist(b, you))
-  return [lead, ...kin.slice(0, PACK_MAX - 1)]
+  return [lead, ...kin.slice(0, (lead.corrupt ? CORRUPT_PACK : PACK_MAX) - 1)]
 }
 
 // The chance a wild creature takes up the chase when you flee, by temperament: fleeing is always a gamble (combat.md, Fleeing).

@@ -12,8 +12,8 @@ export const CONTENT = {
   rise: [5, 10], // a room's band runs from its level on the roads up this many levels to its far corners (danger.md, The gradient)
   slack: 4, // across an open edge a room is at most this far over its neighbour
   ringLevel: 2, // the opening pair's wild ceiling
-  // The guardian ladder: clean guardians are met in order of difficulty and stand at evenly rising levels from `first` toward `last`, at most `step` apart; the rooms a guardian opens start at its level and climb `hopStep` per hop up to `span` over it; the opening region climbs `startStep` per hop to `startTop`. The levels she needs to beat the next guardian are always on offer in the rooms already open.
-  ladder: { first: 14, last: 52, step: 6, startTop: 10, startStep: 3, span: 2 },
+  // The guardian ladder: clean guardians are met in order of difficulty and rise from `first` to `last`, steep early and flattening by `bow` (the party's own curve in the sim, flat near the level cap), at most `step` apart; the rooms a guardian opens start at its level and climb `hopStep` per hop up to `span` over it; the opening region climbs `startStep` per hop to `startTop`. The levels she needs to beat the next guardian are always on offer in the rooms already open.
+  ladder: { first: 22, last: 52, step: 18, bow: 2.2, startTop: 16, startStep: 5, span: 2 },
   // `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
   guard: { visibleJump: 8, seasonedFrom: 25, formidableFrom: 42 },
   poi: { min: 2, max: 3, mediumMax: 3 }, // major plus medium per room: wanted range (the cap binds optional kinds only), and mediums alone
@@ -22,7 +22,7 @@ export const CONTENT = {
   swimShare: 0.36, // share of the clean guardians beaten before the swim quest opens: ledger Movement and water, 50-75% of the way to the Vault, tuned on check-v5-play
   vaultClimb: 3, // the vault's room is at most this far under the top snow level
   hermitsPerBiome: 2, hermitApart: 2, // hops between a biome's two hermit huts
-  corrupt: { share: 0.3, biomeMax: 0.5, zoneOdds: [0.35, 0.25], glades: [1, 3], zoneOver: 4 }, // wholly corrupted rooms as a share of rooms and at most `biomeMax` of any biome's; odds a clean wild room holds a first, then a second zone; a zone's seed guardian stands this far over the band top
+  corrupt: { share: 0.3, biomeMax: 0.5, zoneOdds: [0.35, 0.25], glades: [1, 3] }, // wholly corrupted rooms as a share of rooms and at most `biomeMax` of any biome's; odds a clean wild room holds a first, then a second zone
   hard: { share: 0.15 }, // rooms per biome where formidable and apex creatures spawn (at least 1)
   homestead: { townOdds: 0.5, wildShare: 0.07 },
   trainerShare: 0.12,
@@ -81,7 +81,7 @@ export function planContent(fullGraph, { seed = 1, lost = new Set() } = {}) {
   const canAdd = (id) => count(id, ['medium']) < CONTENT.poi.mediumMax && total(id) < CONTENT.poi.max
   const add = (id, p) => { pois[id].push(p); return p }
   const glades = (id, k = 0) => CONTENT.corrupt.glades[0] + Math.floor(rr(id, 0x61a + k) * (CONTENT.corrupt.glades[1] - CONTENT.corrupt.glades[0] + 1))
-  const seedGuard = (band) => { const level = band.hi + CONTENT.corrupt.zoneOver; return { level, tier: guardTier(level) } }
+  const seedGuard = (band) => ({ level: band.lo, tier: guardTier(band.lo) })
 
   // Opening: the wreck room holds wreck, survivor, hut (and a corruption zone, added once levels are known); the first town is a room away.
   add(opening.wreckRoom, { kind: 'wreck' }); add(opening.wreckRoom, { kind: 'survivor' }); add(opening.wreckRoom, { kind: 'hut' })
@@ -333,9 +333,9 @@ function ladderPass(graph, raw, guards, corrupt, opening, rungs) {
     todo.delete(g)
     const e = edgeOf.get(g.edge)
     const [from, to] = level[e.a] !== null ? [e.a, e.b] : [e.b, e.a]
-    const want = risen === 0 ? L.first : prev + Math.min(L.step, Math.round((L.last - prev) / Math.max(1, rungs - risen)))
+    const want = Math.min(prev + L.step, Math.round(L.first + (L.last - L.first) * (1 - (1 - Math.min(1, risen / Math.max(1, rungs - 1))) ** L.bow)))
     const top = level[from] + CONTENT.half
-    const at = Math.max(want, top + 1)
+    const at = Math.min(L.last, Math.max(want, top + 1))
     if (level[to] === null) { prev = at; risen++; flood([to], at, at + L.span) }
   }
   const all = new Set(rooms.map((r) => r.id))

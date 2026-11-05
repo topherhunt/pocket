@@ -15,7 +15,7 @@ import { ENGAGE_M, REARM_S, SEAL_M, guardRule, guardianRoster, sealWalkGround } 
 import * as THREE from 'three'
 import { bodyLook, createBodies, mountGuardianBodies } from '../src/game/world/bodies.js'
 import { CLEARING } from '../src/pocket/clearing.js'
-import { fighter } from '../src/pocket/stats.js'
+import { fighter, wildFighter } from '../src/pocket/stats.js'
 import { starterForm } from '../src/v2/fight/party.js'
 
 let failed = 0
@@ -91,6 +91,7 @@ for (let n = 0; n < 200 && game.fight.on; n++) {
   else game.fight.update(0.1, you())
 }
 check(!game.fight.on && !guardians.beaten(first.id), 'fleeing ends the fight without the win')
+game.teleport(first.x, first.y, first.z) // the flight may have blacked her out and sent her home
 check(guardians.due() === null, 'a guardian she fled does not challenge again at once')
 game.clock.advance(REARM_S + 1)
 check(guardians.due() === first.id, `after ${REARM_S} s it challenges again`)
@@ -106,7 +107,7 @@ const session = game.fight.session
 let presses = 0
 for (; presses < 400 && game.fight.on; presses++) {
   const buttons = session.view().buttons.filter((b) => b.enabled)
-  const pick = session.mode === 'over' ? buttons.find((b) => b.id === 'done') : buttons.find((b) => b.id.startsWith('tgt:')) ?? buttons.find((b) => b.id.startsWith('move:')) ?? buttons.find((b) => b.id === 'hold')
+  const pick = session.mode === 'over' ? buttons.find((b) => b.id === 'done') : buttons.find((b) => b.id.startsWith('tgt:')) ?? buttons.find((b) => b.id.startsWith('move:')) ?? buttons.find((b) => b.id === 'hold') ?? buttons.find((b) => b.id === 'fill' || b.id.startsWith('in:')) ?? buttons.find((b) => b.id === 'brace')
   if (pick === undefined) throw new Error(`stuck in mode ${session.mode}: ${JSON.stringify(buttons.map((b) => b.id))}`)
   game.press(pick.id)
 }
@@ -132,8 +133,8 @@ check(g2.sealedAt(first.door.x + first.dir.x * 2, first.door.z + first.dir.z * 2
 const bad = roster.filter((g) => g.corrupt)
 check(bad.length > 0, `the package has corrupted guardians: ${bad.length} of ${roster.length}`)
 for (const g of bad.slice(0, 3)) {
-  const hard = fighter('x', g.form, g.level), easy = fighter('x', g.form, g.level - 4)
-  check(hard.maxHp > easy.maxHp && hard.might > easy.might && hard.guard > easy.guard, `corrupt guardian ${g.id} (${g.form} L${g.level}) out-stats the same creature four levels down`, `hp ${hard.maxHp} vs ${easy.maxHp}, might ${hard.might.toFixed(1)} vs ${easy.might.toFixed(1)}`)
+  const hard = wildFighter({ id: 'x', form: g.form, level: g.level, corrupt: true }), easy = fighter('x', g.form, g.level)
+  check(hard.maxHp === 2 * easy.maxHp && hard.might === 2 * easy.might && hard.guard === 2 * easy.guard, `corrupt guardian ${g.id} (${g.form} L${g.level}) doubles the stats of the same creature clean`, `hp ${hard.maxHp} vs ${easy.maxHp}, might ${hard.might.toFixed(1)} vs ${easy.might.toFixed(1)}`)
   const twin = roster.find((q) => q.form === g.form && !q.corrupt)
   if (twin !== undefined) check(Math.abs(g.size / twin.size - (CLEARING.size * (1 + 0.01 * (g.level - 1))) / (1 + 0.01 * (twin.level - 1))) < 1e-9, `corrupt guardian ${g.id} is ${CLEARING.size}x bigger than its level makes it`)
 }
@@ -147,7 +148,7 @@ check(s3.fight.corrupt === true && s3.enc.corrupt !== null, 'a corrupted guardia
 const tame = s3.view().buttons.find((b) => b.id === 'tame')
 check(tame.enabled === false, 'a corrupted guardian cannot be tamed')
 const foe = [...s3.fight.creatures.values()].find((c) => c.side === 'wild')
-check(foe.level === bad[0].level && foe.maxHp === fighter('x', bad[0].form, bad[0].level).maxHp, 'the fight enrols the corrupted guardian at its planned level', `L${foe.level} hp ${foe.maxHp}`)
+check(foe.level === bad[0].level && foe.maxHp === 2 * fighter('x', bad[0].form, bad[0].level).maxHp, 'the fight enrols the corrupted guardian at its planned level and doubled stats', `L${foe.level} hp ${foe.maxHp}`)
 
 // ---- the placeholder bodies stand at their doors and vanish when beaten
 const scene = new THREE.Scene()
@@ -170,7 +171,7 @@ const inGoo = game.wild.corruptAt !== null
 let gooPoint = null
 for (let i = 0; i < corrupt.w && gooPoint === null; i++) for (let j = 0; j < corrupt.h; j++) if (corrupt.data[j * corrupt.w + i] === 255) { gooPoint = [corrupt.x0 + (i + 0.5) * corrupt.cell, corrupt.z0 + (j + 0.5) * corrupt.cell]; break }
 const zone = game.wild.corruptAt(...gooPoint)
-check(inGoo && zone !== null && zone.step === 0, `corrupt.bin goo at (${gooPoint.map((v) => v.toFixed(0))}) makes WildWorld.corruptAt answer a zone`, zone ? zone.id : 'null')
+check(inGoo && zone !== null, `corrupt.bin goo at (${gooPoint.map((v) => v.toFixed(0))}) makes WildWorld.corruptAt answer a zone`, zone ? zone.id : 'null')
 check(game.wild.corruptAt(world.places.spawn.x, world.places.spawn.z) === null, 'the opening cove is clean')
 
 console.log(failed ? `\n${failed} FAIL` : '\nall ok')

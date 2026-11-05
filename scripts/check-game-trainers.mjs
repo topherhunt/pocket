@@ -10,8 +10,8 @@ import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { REGROW_HOURS } from '../src/game/play/shop.js'
-import { chestsOf, waysOf } from '../src/game/play/sites.js'
-import { CAST, CHALLENGE_FROM, NOTICE_M, WALK_OFF_M } from '../src/game/play/trainers.js'
+import { chestsOf, openingRoad, waysOf } from '../src/game/play/sites.js'
+import { CAST, HONOUR, NOTICE_M, WALK_OFF_M } from '../src/game/play/trainers.js'
 import { rollOf } from '../src/pocket/stock.js'
 import { timeOf } from '../src/pocket/wild-world.js'
 import { standing } from '../src/pocket/trust.js'
@@ -39,17 +39,28 @@ const room = (t) => world.content.rooms[t.room]
 const count = (role) => roster.filter((t) => t.role === role).length
 
 // ---- the roster
-check(['challenger', 'chatter', 'wanderer', 'pro'].every((r) => count(r) > 0), 'every role stands somewhere', ['challenger', 'chatter', 'wanderer', 'pro'].map((r) => `${r} ${count(r)}`).join(', '))
+const ROLES = ['challenger', 'needy', 'chatter', 'wanderer', 'pro']
+check(ROLES.every((r) => game.trainers.cast.some((t) => t.role === r)), 'every role is in the cast', ROLES.map((r) => `${r} ${game.trainers.cast.filter((t) => t.role === r).length}`).join(', '))
 check(roster.every((t) => !room(t).corrupt), 'no trainer stands in a corrupted room')
 check(roster.every((t) => t.level > room(t).level.lo), 'every trainer stands above the baseline of their room')
 check(roster.every((t) => t.party[0].level === t.level && t.party.slice(1).every((p) => p.reserve === true)), 'one creature leads and the rest wait in reserve')
-check(roster.every((t) => t.role !== 'challenger' || room(t).level.lo >= CHALLENGE_FROM), `no challenger in a room whose roads are under L${CHALLENGE_FROM}`)
+const { wreckRoom, townRoom } = world.content.opening, road = openingRoad(world)
+const opening = (t) => t.room === wreckRoom || t.room === townRoom
+const roadM = (t) => Math.min(...road.map((p) => Math.hypot(p.x - t.x, p.z - t.z)))
+const roadSpan = Math.hypot(road[0].x - road.at(-1).x, road[0].z - road.at(-1).z)
+check(roadSpan > 100 && road.some((p) => ground.roomAt(p.x, p.z) === wreckRoom) && road.some((p) => ground.roomAt(p.x, p.z) === townRoom), 'the opening road runs from the wreck room into the town room', `${Math.round(roadSpan)} m`)
+check(game.trainers.cast.filter((t) => t.room === wreckRoom || t.room === townRoom).every((t, k, all) => all.length >= 2 * CAST[0]), 'the opening pair hold the normal number of trainers')
+check(game.trainers.cast.some((t) => opening(t) && t.role === 'challenger'), 'challengers stand in the opening rooms')
+check(roster.filter(opening).length > 8, 'and they stand somewhere', `${roster.filter(opening).length} of the pair's cast`)
+check(roster.filter(opening).every((t) => roadM(t) > NOTICE_M), 'none near enough the road from the wreck to the first town to call out', `nearest ${Math.round(Math.min(...roster.filter(opening).map(roadM)))} m`)
+const posted = roster.filter((t) => t.gate)
+check(posted.length >= 5 && posted.every((t) => t.role === 'challenger' && t.level >= room(t).level.lo + 0.6 * (room(t).level.hi - room(t).level.lo)), 'planned road gates stand high in their rooms', `${posted.length}`)
 check(roster.filter((t) => t.role === 'pro').every((t) => t.party.length >= 4), 'a pro keeps at least four creatures')
 check(JSON.stringify(newGame().trainers.roster) === JSON.stringify(roster), 'the roster is a pure function of the world and the hour')
 const castOf = (id, list = roster) => list.filter((t) => t.room === id)
-const fullRooms = world.content.rooms.filter((r) => !r.corrupt && r.level.lo >= CHALLENGE_FROM)
+const fullRooms = world.content.rooms.filter((r) => !r.corrupt)
 const castSizes = fullRooms.map((r) => game.trainers.cast.filter((t) => t.room === r.id).length)
-check(castSizes.every((n) => n >= CAST[0] && n <= CAST[1]), `every room past the opening keeps ${CAST[0]}-${CAST[1]} trainers`, `${Math.min(...castSizes)}-${Math.max(...castSizes)}`)
+check(castSizes.every((n) => n >= CAST[0] && n <= CAST[1]), `every clean room keeps ${CAST[0]}-${CAST[1]} trainers`, `${Math.min(...castSizes)}-${Math.max(...castSizes)}`)
 const onRoads = fullRooms.flatMap((r) => { const ways = waysOf(world, r.id); return castOf(r.id).map((t) => ways.some((p) => Math.hypot(p.x - t.x, p.z - t.z) < 16)) })
 check(onRoads.filter(Boolean).length / onRoads.length >= 0.75, 'most trainers bar a road', `${onRoads.filter(Boolean).length} of ${onRoads.length}`)
 const doorNodes = (id) => world.walk.nodes.filter((n) => n.room === id && n.kind === 'door')
@@ -222,16 +233,83 @@ check(ruined.purse.coins === 50, 'it costs half her money', `${ruined.purse.coin
 check(lead.xp === 0, 'and the XP she had banked', `${lead.xp}`)
 check(Math.hypot(ruined.player.x - spawn.x, ruined.player.z - spawn.z) < 1 && lead.hp === lead.maxHp, 'and she wakes at her last bed, healed')
 
-// ---- nothing fit to send: every creature under half HP is a blackout as the fight opens, not a flight on foot
+// ---- nothing to fight with: a hurt creature still comes out, a fainted six is a blackout as the fight opens
 const limping = newGame()
 limping.purse = { ...limping.purse, coins: 100 }
 const limper = [...limping.party.creatures.values()][0]
-limper.hp = Math.floor(limper.maxHp / 2) - 1
+limper.hp = 1
 near(limping, foe)
+limping.party.rewalk()
 limping.fight.begin(limping.trainers.encounter(foe), limping.player)
-check(limping.fight.session.mode === 'over' && limping.fight.session.result.blackout === true, 'a party with nothing fit to send blacks out as the fight opens', JSON.stringify(limping.fight.session.result))
-limping.press('done')
-check(limping.purse.coins === 50 && limper.hp === limper.maxHp, 'and pays the full price: half her money, and home healed', `${limping.purse.coins}`)
+check(limping.fight.session.mode !== 'over' && limping.fight.session.view().buttons.length > 0, 'a creature on 1 HP still comes out', limping.fight.session.mode)
+
+const fainted = newGame()
+fainted.purse = { ...fainted.purse, coins: 100 }
+const down = [...fainted.party.creatures.values()][0]
+down.hp = 0
+fainted.party.rewalk()
+near(fainted, foe)
+fainted.fight.begin(fainted.trainers.encounter(foe), fainted.player)
+check(fainted.fight.session.mode === 'over' && fainted.fight.session.result.blackout === true, 'a party of nothing but fainted creatures blacks out as the fight opens', JSON.stringify(fainted.fight.session.result))
+fainted.press('done')
+check(fainted.purse.coins === 50 && down.hp === down.maxHp, 'and pays the full price: half her money, and home healed', `${fainted.purse.coins}`)
+
+// ---- honour: refusing costs it; under 50 their reach doubles; under 25 they force the fight and she cannot get away
+const proud = newGame(), caller = roster.find((t) => t.role === 'challenger' && t.holds === null && !t.gate && ground.roomAt(t.x + NOTICE_M + 1, t.z) === t.room && ground.roomAt(t.x + 2 * NOTICE_M - 1, t.z) === t.room && !roster.some((o) => o !== t && o.role === 'challenger' && o.room === t.room && Math.hypot(o.x - t.x - 2 * NOTICE_M + 1, o.z - t.z) <= 2 * NOTICE_M + 2))
+check(proud.trainers.honour === HONOUR.start, `honour starts at ${HONOUR.start}`)
+near(proud, caller, NOTICE_M - 1)
+proud.apply({ type: 'trainer-hail', id: caller.id })
+say(proud, caller.id, 'refuse')
+check(proud.trainers.honour === HONOUR.start + HONOUR.refused, 'a refusal costs honour', `${proud.trainers.honour}`)
+const dim = newGame()
+near(dim, caller, 2 * NOTICE_M - 1)
+check(dim.trainers.due() === null, `at ${HONOUR.watched} and up a challenger does not call from past ${NOTICE_M} m`)
+dim.trainers.honour = HONOUR.watched - 1
+check(dim.trainers.due() === caller.id, `below ${HONOUR.watched} they call from twice as far`)
+check(dim.trainers.reach === 2 * NOTICE_M, 'their reach is double')
+const low = newGame()
+near(low, caller, NOTICE_M - 1)
+low.trainers.honour = HONOUR.cornered - 1
+const forced = low.apply({ type: 'trainer-hail', id: caller.id })
+check(low.fight.on && forced.options.length === 0, `below ${HONOUR.cornered} the hail is the fight: nothing to refuse`)
+const fleeBtn = low.fight.session.view().buttons.find((b) => b.id === 'flee')
+check(fleeBtn !== undefined && fleeBtn.enabled === false, 'and the Flee button is shut', JSON.stringify(fleeBtn))
+const saved = low.trainers.save()
+const again = newGame()
+again.trainers.restore(saved)
+check(again.trainers.honour === low.trainers.honour, 'honour survives a save')
+
+// ---- a trainer in trouble: their creatures fight beside hers, once, for spoils and honour
+const needy = roster.find((t) => t.role === 'needy')
+check(needy !== undefined, 'a trainer in trouble stands somewhere')
+const helper = newGame()
+for (const c of helper.party.creatures.values()) { c.level = needy.level + 30; c.maxHp = c.hp = 9999; c.might = 9999 }
+helper.trainers.honour = 50
+near(helper, needy)
+const plea = helper.apply({ type: 'trainer-talk', id: needy.id })
+check(plea.options.some((o) => o.id === 'help') && !plea.options.some((o) => o.id === 'fight'), 'they ask for help, not a fight', plea.text)
+check(refused(() => say(helper, needy.id, 'fight'), /will not fight/), 'and will not be fought')
+say(helper, needy.id, 'help')
+const s0 = helper.fight.session.fight
+const allies = [...s0.creatures.values()].filter((c) => c.side === 'A' && c.owner === null)
+check(allies.length === needy.party.length && allies.every((c) => c.out), 'their creatures stand out beside hers', `${allies.length}`)
+check([...s0.creatures.values()].filter((c) => c.side === 'wild' && c.out).length === needy.party.length + 1, 'against one more than they keep')
+let actedAlly = false, ended = false
+for (let k = 0; k < 400 && helper.fight.on; k++) {
+  const s = helper.fight.session
+  actedAlly ||= s.fight.log.some((e) => allies.some((a) => a.id === e.id) && (e.type === 'hit' || e.type === 'hold' || e.type === 'effect'))
+  if (s.mode === 'over') { ended = s.result.winner === 'players'; helper.press('done'); break }
+  const b = s.view().buttons.filter((q) => q.enabled)
+  const go = b.find((q) => q.id.startsWith('move:') || q.id.startsWith('m:')) ?? b.find((q) => q.id === 'hold') ?? b.find((q) => q.id === 'brace') ?? b[0]
+  if (go !== undefined) helper.press(go.id)
+  else helper.fight.update(0.1, { x: helper.player.x, z: helper.player.z, headY: 1.6, standY: 0 })
+}
+check(actedAlly, 'the allies act on their own')
+check(ended, 'and together they win')
+check(helper.trainers.honour === 50 + HONOUR.helped, 'helping earns honour', `${helper.trainers.honour}`)
+near(helper, needy)
+check(helper.apply({ type: 'trainer-talk', id: needy.id }).options.every((o) => o.id !== 'help'), 'and they need it once')
+check(refused(() => say(helper, needy.id, 'help'), /needs no help/), 'the event refuses a second helping')
 
 console.log(failed === 0 ? 'ok' : `${failed} FAIL`)
 process.exit(failed === 0 ? 0 : 1)

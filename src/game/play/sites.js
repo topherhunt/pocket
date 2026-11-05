@@ -46,6 +46,38 @@ export function waysOf(world, room) {
   return [...[...on].map((id) => here.get(id)), ...roads]
 }
 
+/** The way from the wreck to the first town, as [{ x, z }] every ROAD_STEP or so metres: the shortest walk through the opening pair of rooms. */
+export function openingRoad(world) {
+  const { wreckRoom, townRoom } = world.content.opening
+  const { nodes, edges } = world.walk
+  const here = new Map(nodes.filter((n) => n.room === wreckRoom || n.room === townRoom).map((n) => [n.id, n]))
+  const nearest = (p) => [...here.values()].reduce((b, n) => (Math.hypot(n.x - p.x, n.z - p.z) < Math.hypot(b.x - p.x, b.z - p.z) ? n : b))
+  const from = nearest(world.places.spawn), to = nearest(world.places.safe[townRoom][0])
+  const dist = new Map([[from.id, 0]]), back = new Map(), open = new Set([from.id])
+  while (open.size > 0) {
+    const id = [...open].reduce((b, k) => (dist.get(k) < dist.get(b) ? k : b))
+    open.delete(id)
+    if (id === to.id) break
+    for (const e of edges) {
+      const other = e.a === id ? e.b : e.b === id ? e.a : null
+      if (other === null || !here.has(other)) continue
+      const d = dist.get(id) + e.w
+      if (d < (dist.get(other) ?? Infinity)) {
+        dist.set(other, d)
+        back.set(other, id)
+        open.add(other)
+      }
+    }
+  }
+  if (!dist.has(to.id)) throw new Error('sites: no way from the wreck to the first town')
+  const line = []
+  for (let id = to.id; id !== undefined; id = back.get(id)) line.push(here.get(id))
+  return line.slice(1).flatMap((b, k) => {
+    const a = line[k], steps = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / ROAD_STEP)
+    return Array.from({ length: steps + 1 }, (_, i) => ({ x: a.x + (b.x - a.x) * i / steps, z: a.z + (b.z - a.z) * i / steps }))
+  })
+}
+
 /** How far (x, z) lies from room `room`'s ways, 0 on them to 1 at its remotest walk node: the room's danger gradient (danger.md, The gradient). */
 export function wayField(world, room) {
   const ways = waysOf(world, room)

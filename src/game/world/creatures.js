@@ -1,5 +1,6 @@
 // Wild creatures and guardians as real roster meshes (src/v2/render/wild-creatures.js): LOD0 InstancedMesh per species, then a heading card in the shared pool. PocketGame steps the wild; this only draws it.
 import { WildCreatures, loadRoster } from '../../v2/render/wild-creatures.js'
+import { CLEARING } from '../../pocket/clearing.js'
 import { timeOf } from '../../pocket/wild-world.js'
 import { sharedCardsFor } from './card-pool.js'
 
@@ -12,7 +13,7 @@ export function guardianExtras(guardians, drawnNear) {
       out.length = 0
       for (const g of guardians.roster) {
         if (guardians.beaten(g.id) || !drawnNear(g)) continue
-        out.push({ id: g.id, species: g.form, tier: g.tier, level: g.level, x: g.x, z: g.z, heading: Math.atan2(-g.dir.x, -g.dir.z), state: 'idle', corrupt: g.corrupt ? 1 : null })
+        out.push({ id: g.id, species: g.form, tier: g.tier, level: g.level, x: g.x, z: g.z, heading: Math.atan2(-g.dir.x, -g.dir.z), state: 'idle', corrupt: g.corrupt ? 1 : null, scale: g.corrupt ? CLEARING.size : 1 })
       }
     },
   }

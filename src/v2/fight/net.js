@@ -6,6 +6,8 @@
 import { SharedFight, pidOf } from '../../pocket/shared-fight.js'
 import { authority } from '../../pocket/netplay.js'
 
+const PLAIN_RULES = { reserve: [], allies: [], sharp: false, pinned: false, corrupt: false, potions: 0 }
+
 /**
  * `handler` is { start(sf, mine), join(sf, n), round(sf, { events, resolved }), gather(sf), end(sf), denied(ev, sf) }: a fight began (`mine` when this
  * client began it), a player joined it, events landed in it, this client is to say who the round drew in, it was closed on the relay, or the relay refused this client's start or join
@@ -45,8 +47,8 @@ export class FightNet {
   }
 
   /** Begin a fight over `wild` ({ id, form, level, x, z }) at `at`. False when there is no relay: the fight is then this client's alone. */
-  start({ seed, at, wild, roster }) {
-    return this.#send({ kind: 'start', seed, at, wild, roster })
+  start({ seed, at, wild, roster, rules = PLAIN_RULES }) {
+    return this.#send({ kind: 'start', seed, at, wild, roster, rules })
   }
 
   join(sf, roster, wild) {

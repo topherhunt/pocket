@@ -11,7 +11,7 @@ import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
 import { STANDS_ABOVE } from './gather.js'
-import { CLEARING, zoneLevel } from './clearing.js'
+import { CLEARING } from './clearing.js'
 import { levelScale } from './stats.js'
 import { STARTLE_M, notices, packFor, senseM } from './encounter.js'
 
@@ -108,7 +108,7 @@ export class WildWorld {
     this.pins = new Map() // id -> { x, z, heading } held there instead of the schedule
     this.fx = [] // x, z of every engaged creature: the fights this client knows of, its own and a peer's
     this.youFight = false // she is within fightM of one
-    this.corruptAt = null // (x, z) -> { id, step } inside an uncleared corruption zone, else null: its creatures are fiercer, hostile and untameable
+    this.corruptAt = null // (x, z) -> { id } inside an uncleared corruption zone, else null: its creatures are hostile, untameable and CORRUPT_STATS strong
   }
 
   onEncounter(cb) { this.encounterCbs.push(cb) }
@@ -139,7 +139,7 @@ export class WildWorld {
   /** The free creatures within `m` of (x, z) who could come to a fight there, nearest first: no guard leaves its post, no apex answers a skirmish, no swimmer comes ashore. */
   strangers(x, z, m) {
     const dry = this.#ok(false, x, z)
-    return this.list.filter((c) => c.mode !== 'engaged' && c.mode !== 'gone' && c.dying === null && !c.guard && c.tier !== 'A' && c.swims !== dry && Math.hypot(c.x - x, c.z - z) <= m)
+    return this.list.filter((c) => c.mode !== 'engaged' && c.mode !== 'gone' && c.dying === null && !c.guard && c.corrupt === null && c.tier !== 'A' && c.swims !== dry && Math.hypot(c.x - x, c.z - z) <= m)
       .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z) || (a.id < b.id ? -1 : 1))
   }
 
@@ -303,7 +303,7 @@ export class WildWorld {
     if (!this.#ok(swims, hx, hz)) return null
     const zone = this.corruptAt === null ? null : this.corruptAt(hx, hz)
     const reaction = zone === null ? reactionOf(g.family, m.form) : 'stalk'
-    const level = zone === null ? m.level : zoneLevel(m.baseLevel, zone.step)
+    const level = m.level
     const tierIndex = TIER_ORDER.indexOf(m.tier)
     const seedKey = [this.seed, ...id.split(',').map(Number)]
     const scale = levelScale(level) * (zone === null ? 1 : CLEARING.size)
@@ -709,7 +709,7 @@ export class WildWorld {
   }
 
   #strike(c, you) {
-    const lead = { id: c.id, family: c.family, x: c.x, z: c.z }
+    const lead = { id: c.id, family: c.family, x: c.x, z: c.z, corrupt: c.corrupt !== null }
     const near = this.list.filter((o) => o.mode !== 'engaged' && o.mode !== 'gone' && !o.dying)
     const pack = packFor(lead, near, you).map((p) => this.byId.get(p.id))
     for (const p of pack) { p.mode = 'engaged'; p.anim = p === c ? 'attack' : 'alert'; p.animAt = this.now; this.fx.push(p.x, p.z) }
@@ -717,7 +717,7 @@ export class WildWorld {
     const event = {
       id: c.id, family: c.family, form: c.form, tier: c.tier, level: c.level, danger: c.danger, roadM: c.roadM,
       rewardMul: c.rewardMul, reaction: c.reaction, x: c.x, z: c.z, corrupt: c.corrupt,
-      pack: pack.map((p) => ({ id: p.id, form: p.form, tier: p.tier, level: p.level })),
+      pack: pack.map((p) => ({ id: p.id, form: p.form, tier: p.tier, level: p.level, corrupt: p.corrupt !== null })),
     }
     for (const cb of this.encounterCbs) cb(event)
   }

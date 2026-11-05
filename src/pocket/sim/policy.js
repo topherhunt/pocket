@@ -13,7 +13,7 @@ export const TAME_ABOVE = 2 // a player does not try to tame a foe more than thi
 export const TAME_AT = 0.8 // a patient tamer waits for these odds
 export const TAME_DESPERATE = 0.3 // or tries at these when its last creature is nearly spent
 const LAST_LEGS = 0.5 // with nothing on the bench, a tamer under this share of her creature's HP stops being gentle unless the tame is a fair shot
-const WEAR_TO = 0.12 // a tamer wears the foe below this before Holding for Respect
+const WEAR_TO = 0.22 // a tamer wears the foe below this before Holding for Respect
 const PRESSED_FOE = 0.45
 const FLEE_BELOW = 0.35
 const PRESSED_BELOW = 0.6 // a tamer whose creature is under this share of its HP, against a stronger foe still above PRESSED_FOE, fights to win
@@ -23,7 +23,8 @@ const SLEEP_SWAP_GAIN = 1.3 // a bench creature must hit this much harder than t
 const HEALS = [['potion-lesser', 0.25], ['potion', 0.5], ['potion-greater', 1]]
 
 const out = (fight, pid) => [...fight.creatures.values()].filter((c) => c.owner === pid && c.out)
-const bench = (fight, pid) => [...fight.creatures.values()].filter((c) => c.owner === pid && !c.out && !c.gone && c.hp >= c.maxHp / 2)
+const hale = (c) => (c.hp >= c.maxHp / 2 ? 1 : 0)
+const bench = (fight, pid) => [...fight.creatures.values()].filter((c) => c.owner === pid && !c.out && !c.gone && c.hp >= 1).sort((a, b) => hale(b) - hale(a))
 const wildStanding = (fight) => [...fight.creatures.values()].filter((c) => c.side === 'wild' && c.out)
 
 // A potion for the round, or null: heal the hurt, sapsolve the rooted, a calming draught for the tamer. The hurt creature spends its turn on it. `kit` is { count(id), take(id) } over her purse.
@@ -67,7 +68,7 @@ export function picks(fight, pid, intent, kit = null) {
     if (used) { actions[used.actor.id] = used.action; healed = used.heals }
   }
   const hurt = (c) => c.hp / c.maxHp
-  const ours = mine.reduce((s, c) => s + hurt(c), 0) + spare.length
+  const ours = mine.reduce((s, c) => s + hurt(c), 0) + spare.reduce((s, c) => s + hurt(c), 0)
   const theirs = wild.reduce((s, c) => s + hurt(c), 0)
   // A player runs before their last creature is spent, once the fight is going against them, or at once when outnumbered.
   const cornered = mine.some((c) => c.status.root) || spare.length > 0
@@ -77,11 +78,12 @@ export function picks(fight, pid, intent, kit = null) {
   const theirsPower = wild.reduce((t, c) => t + power(c), 0)
   const losing = intent !== 'reckless' && !healed && !cornered && ((mine.every((c) => hurt(c) < FLEE_BELOW) && ours < theirs * 0.6) || (wild.length > mine.length && theirsPower > oursPower * 1.5))
 
-  // A tamer being hurt by a foe that outlevels her, while it still stands tall, stops being gentle and fights to win. Against her level or below she stays noble (a full blow would only kill what she came to tame) until the fight is going against her: then she gives up the tame and finishes it rather than run from something she outlevels.
+  // A tamer being hurt by a foe that outlevels her, while it still stands tall, stops being gentle and fights to win. Against her level or below she stays noble (a full blow would only kill what she came to tame) until it has felled one of hers or the fight is going against her: then she gives up the tame and finishes it rather than run from something she outlevels.
   const lone = intent === 'tame' && wild.length === 1
   const above = lone && wild[0].level > Math.max(...mine.map((c) => c.level))
   const odds = lone ? tameChance(fight.wildRespect.get(wild[0].id).get(pid), wild[0].hp, wild[0].maxHp, wild[0].wildness) : 0
-  const finish = lone && !above && (losing || (spare.length === 0 && mine.every((c) => hurt(c) < LAST_LEGS) && odds < TAME_DESPERATE))
+  const felled = [...fight.creatures.values()].some((c) => c.owner === pid && c.gone && c.hp < 1)
+  const finish = lone && !above && (losing || felled || (spare.length === 0 && mine.every((c) => hurt(c) < LAST_LEGS) && odds < TAME_DESPERATE))
   const pressed = finish || (lone && above && mine.some((c) => hurt(c) < PRESSED_BELOW) && hurt(wild[0]) > PRESSED_FOE)
   if (lone && p.freeSlot && !pressed) {
     const w = wild[0]
@@ -98,7 +100,7 @@ export function picks(fight, pid, intent, kit = null) {
       if (c.id in actions) continue
       const worn = spare.length > 0 && hurt(c) < 0.3 && !c.status.root
       if (worn) actions[c.id] = { kind: 'swap', in: spare.shift().id }
-      else if (!atRisk && hurt(w) < WEAR_TO && R < 100) actions[c.id] = { kind: 'hold' }
+      else if ((!atRisk || spare.length > 0) && hurt(w) < WEAR_TO && R < 100) actions[c.id] = { kind: 'hold' }
       else if (stuck) actions[c.id] = choose(fight, c)
       else {
         const n = nudge(c, w, planned)
@@ -126,7 +128,7 @@ export function callsFor(fight, pid) {
   const mine = out(fight, pid), wild = wildStanding(fight)
   if (mine.length === 0 || wild.length === 0) return []
   const want = Math.max(wild.length - mine.length, wild.length === 1 && wild[0].level >= Math.max(...mine.map((c) => c.level)) ? 1 : 0)
-  return bench(fight, pid).sort((a, b) => b.level - a.level || b.hp - a.hp).slice(0, want).map((c) => c.id)
+  return bench(fight, pid).sort((a, b) => hale(b) - hale(a) || b.level - a.level || b.hp - a.hp).slice(0, want).map((c) => c.id)
 }
 
 // The most `a` could take off `d` in a round: its strongest move on the top roll, with its crit if it has one.

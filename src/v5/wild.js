@@ -9,8 +9,8 @@ import { OVERGROWTH } from '../v4/graph.js'
 import { waterTerms } from './swamp-water.js'
 import { dist2 } from './sculpt.js'
 
-// `cell` metres per square holding at most one group (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A spot's level is the room's band at the spot's place on the gradient, give or take `levelSpread`; `levelPerDanger` and `biomeTier` turn levels into the danger rewards are priced by. The tiers open at a spot are those whose first wild level is at most `tierSlack` over the spot's level and whose top is at most `tierStale` under it, evenly shared. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. Past `hardFar` of the way out a `hard` room also opens formidables and, at `apexShare`, apexes; a hard room's danger is at least `hardDanger`, and a wholly `corrupt` room adds `corruptDanger`. A room draws from `kinds` families. `lairStep` is the grid (m) a room's apex lairs are sited on.
-export const WILD = { cell: 32, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, tierStale: 8, levelSpread: 2, hardFar: 0.5, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, lair: [50, 60], poolStep: 4 }
+// `cell` metres per square holding at most one group, `fill` the share of fit squares that hold one (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A spot's level is the room's band at the spot's place on the gradient, give or take `levelSpread`; `levelPerDanger` and `biomeTier` turn levels into the danger rewards are priced by. The tiers open at a spot are those whose first wild level is at most `tierSlack` over the spot's level and whose top is at most `tierStale` under it, evenly shared. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. Past `hardFar` of the way out a `hard` room opens formidables at `hardF` times a tier's share and, at `apexShare`, apexes; a hard room's danger is at least `hardDanger`, and a wholly `corrupt` room adds `corruptDanger`. A room draws from `kinds` families. `lairStep` is the grid (m) a room's apex lairs are sited on.
+export const WILD = { cell: 20, fill: 0.6, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 4, tierStale: 8, levelSpread: 2, hardFar: 0.5, hardF: 2, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, lair: [62, 78], poolStep: 4 }
 
 const TIER_OF_NAME = { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }
 const TIER = (t) => TIER_ORDER.indexOf(t)
@@ -50,7 +50,7 @@ function tierMix(room, level, far) {
   let sum = 0
   for (const t of TIER_ORDER) {
     const [a, b] = wildBand(t), hard = room.hard && far >= WILD.hardFar
-    const w = t === 'A' ? (hard ? WILD.apexShare : 0) : (a <= level + WILD.tierSlack && b >= level - WILD.tierStale) || (hard && t === 'F') ? 1 : 0
+    const w = t === 'A' ? (hard ? WILD.apexShare : 0) : hard && t === 'F' ? WILD.hardF : a <= level + WILD.tierSlack && b >= level - WILD.tierStale ? 1 : 0
     out.push([t, w])
     sum += w
   }
@@ -172,7 +172,7 @@ function siteOf(ctx, x, z, y) {
   const far = safe.length ? Math.min(...safe.map((d) => Math.hypot(x - d.x, z - d.z) - d.r)) : WILD.farM
   return {
     x, z, biome: room.biome, cave: false, ...(ctx.water ? waterTerms(ctx.water(x, z)) : { dry: 1, water: null, waterM: 1e9 }),
-    cover: WOODED.includes(room.biome) ? ctx.cover(x, z) : 0,
+    cover: WOODED.includes(room.biome) ? Math.max(ctx.cover(x, z), OVERGROWTH[room.biome][0] / 2) : 0, // the raster marks trunks: under any canopy it reads near 0, which would leave wood families no ground
     steep: smoothstep(...SPAWN.steep, slope),
     high: smoothstep(ctx.high[0], ctx.high[1], y),
     far: smoothstep(...SPAWN.far, far),
@@ -201,7 +201,7 @@ function groupAt(ctx, key, s, y) {
   const { regime, day: rollDay } = regimeAt(seed, [room.id], time.day, time.hour)
   const rand = hash(seed, ...key, roll)
   const fits = FAMILIES.filter((f) => roster.has(f.family) || (room.hard && f.forms.every((m) => m.tier === 'A'))).map((f) => ({ f, fit: fitOf(f.family, s) })).filter((c) => c.fit > 0)
-  if (!fits.length || rand() >= SPAWN.odds * Math.max(...fits.map((c) => c.fit))) return null
+  if (!fits.length || rand() >= WILD.fill) return null
 
   const far = ctx.field(s.x, s.z), here = room.level.lo + (room.level.hi - room.level.lo) * far, mix = tierMix(room, here, far)
   const rolled = ring ? 'H' : rollTier(mix, rand)

@@ -61,5 +61,9 @@ The pace on the v5 map is measured by the bot's runs (`scripts/sim-run.mjs`, [v5
 
 ## Open questions
 
-- **XP rate:** the constants in the `XP` table are a first pick, not yet held to Topher's pacing benchmarks: the bot's complete run takes 62 h and 2,213 fights against 30 h. She outgrows the ladder (L41 at the L32 door), and contact, one fight per about 75 m, is what holds her back. Thinning groups near roads alone (odds x0.3) starved early XP and made it far worse: 89 h, unfinished.
+- **XP rate:** the `XP` table is calibrated by the sim against the door ladder (Topher's measure: a party regularly 10 levels over a door means the door is wrong), not against an hours target.
 - **Which tops:** 60/70/80/90/100 is a first pick; Topher keeps the hatchling top at 60.
+
+## Corruption
+
+A corrupted creature keeps its ordinary level and doubles every stat (`CORRUPT_STATS`), which is about four times its strength, and its worth with it, under the same XP cap. It is `CLEARING.size` 1.25 times its size, drawn in a black-red pulsing tint (`wild-creatures.js`). Corrupted creatures come in twos at most and join nobody's fight (combat.md, Gathering).

@@ -2,9 +2,9 @@
 //
 //   node scripts/check-pocket-clearing.mjs
 
-import { CLEARING, allCleared, createClearing, defeatGuardian, deposit, guardianOf, isCleared, learnCleared, load, noteFight, pressure, save, seedLiftable, strainOver, takeSeed, zoneLevel } from '../src/pocket/clearing.js'
+import { CLEARING, allCleared, createClearing, defeatGuardian, deposit, guardianOf, isCleared, learnCleared, load, noteFight, pressure, save, seedLiftable, strainOver, takeSeed } from '../src/pocket/clearing.js'
 import { readFileSync } from 'node:fs'
-import { FORMS } from '../src/pocket/stats.js'
+import { FORMS, wildFighter } from '../src/pocket/stats.js'
 import { HABITATS, UNSEEN } from '../src/pocket/habitat.js'
 import { levelAt, wildBand } from '../src/pocket/danger.js'
 import { Taken } from '../src/v2/taken.js'
@@ -39,9 +39,8 @@ check(CLEARING.size === 1.25, 'a corrupt creature is a quarter bigger than its l
 }
 
 // --- levels and strain ---
-check(zoneLevel(10, 0) === Math.ceil(10 * CLEARING.wildMul), 'an uncleared zone raises a wild level by the zone multiplier')
-check(zoneLevel(10, 3) > zoneLevel(10, 0), 'each pressure step raises zone levels')
-check(zoneLevel(99, 4) === 100, 'zone levels stop at 100')
+const clean = wildFighter({ id: 'x', form: Object.keys(FORMS)[0], level: 10, corrupt: false }), bad = wildFighter({ id: 'x', form: Object.keys(FORMS)[0], level: 10, corrupt: true })
+check(bad.level === clean.level && bad.maxHp === 2 * clean.maxHp && bad.hp === bad.maxHp && bad.might === 2 * clean.might && bad.guard === 2 * clean.guard && bad.speed === 2 * clean.speed, 'a corrupted creature keeps its level and doubles every stat')
 {
   const g = guardianOf(zones[0], 0), top = wildBand(FORMS[form].tier)[1]
   check(g.form === form && g.id === 'guardian:forest0' && g.scale === CLEARING.size, 'a Guardian is its zone\'s form, id\'d by zone, scaled up')

@@ -32,7 +32,7 @@ const make = (levels, respect, forms = ['Bristlet', 'Sproutfawn', 'Greypup']) =>
 const open = (party, e, seed, items = {}) => {
   const hurts = []
   const evs = []
-  const s = new FightSession({ party, enc: e, seed, day: 1, playerHp: 100, stock: purse(items), you: { x: 0, z: 10 }, callbacks: { events: (l) => evs.push(...l), hurt: (n) => hurts.push(n) } })
+  const s = new FightSession({ party, enc: e, seed, day: 1, playerHp: 100, stock: purse(items), you: { x: 0, z: 10 }, callbacks: { events: (l) => evs.push(...l), hurt: (n) => hurts.push(n), nearby: () => [] } })
   return { s, hurts, evs }
 }
 const first = (s, prefix) => s.view().buttons.find((b) => b.enabled && b.id.startsWith(prefix))
@@ -143,7 +143,7 @@ check(threw, 'a second creature cannot be sealed without a free slot')
 
   const standing = open(make([25], 100), enc('Puffcap', 3), 2)
   standing.s.party.syncSlots(2)
-  const s2 = new FightSession({ party: standing.s.party, enc: enc('Puffcap', 3), seed: 2, day: 1, playerHp: 100, stock: purse(), you: { x: 0, z: 10 }, callbacks: { events() {}, hurt() {} } })
+  const s2 = new FightSession({ party: standing.s.party, enc: enc('Puffcap', 3), seed: 2, day: 1, playerHp: 100, stock: purse(), you: { x: 0, z: 10 }, callbacks: { events() {}, hurt() {}, nearby: () => [] } })
   s2.press('tame')
   const far = { ...KNEELING, you: { x: 0, z: 8, headY: 1.2, standY: 1.7 }, wildAt: new Map([['w0', { x: 0, z: 0 }]]) }
   s2.update(0.1, far)

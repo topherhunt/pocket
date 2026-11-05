@@ -81,8 +81,9 @@ const mid = (r) => (r.level.lo + r.level.hi) / 2
 const corr = (xs, ys) => { const mx = mean(xs), my = mean(ys); return xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / Math.sqrt(xs.reduce((a, x) => a + (x - mx) ** 2, 0) * ys.reduce((a, y) => a + (y - my) ** 2, 0)) }
 const rc = corr(rows.map((s) => mid(s.r)), rows.map((s) => s.med))
 check(rc > 0.8, `median level rises with room level: correlation ${rc.toFixed(2)} over ${rows.length} rooms`)
-const low = rows.filter((s) => mid(s.r) <= 8), high = rows.filter((s) => mid(s.r) >= 16)
-check(low.length > 0 && high.length > 0 && median(high.map((s) => s.med)) > median(low.map((s) => s.med)) + 6, `rooms of level 16+ (${high.length}) have a median level over 6 above rooms of level 8 or less (${low.length}): ${median(high.map((s) => s.med))} vs ${median(low.map((s) => s.med))}`)
+const byLevel = [...rows].sort((a, b) => mid(a.r) - mid(b.r)), third = Math.floor(rows.length / 3)
+const low = byLevel.slice(0, third), high = byLevel.slice(-third)
+check(low.length > 0 && high.length > 0 && median(high.map((s) => s.med)) > median(low.map((s) => s.med)) + 6, `the top third of rooms (${high.length}) has a median level over 6 above the bottom third (${low.length}): ${median(high.map((s) => s.med))} vs ${median(low.map((s) => s.med))}`)
 const bandShare = mean(rows.flatMap((s) => s.ms.map((m) => (m.level >= s.r.level.lo - 3 && m.level <= s.r.level.hi + 3 ? 1 : 0))))
 check(bandShare >= 0.7, `${(bandShare * 100).toFixed(0)}% of members are within 3 levels of their room's band (at least 70%)`)
 check(mean(high.map((s) => s.upper)) > mean(low.map((s) => s.upper)) + 0.1 && mean(high.map((s) => s.tiers)) > mean(low.map((s) => s.tiers)), `higher rooms hold more above-hatchling members: ${(mean(high.map((s) => s.upper)) * 100).toFixed(0)}% vs ${(mean(low.map((s) => s.upper)) * 100).toFixed(0)}%`)
@@ -107,10 +108,10 @@ const days = [0, 1, 2, 3, 4, 5, 6, 7]
 const sweep = (r) => days.flatMap((d) => run(r.id, { day: d, hour: 12 }).groups)
 const hardRooms = content.rooms.filter((r) => r.hard)
 const share = (rs, tiers) => { const ms = rs.flatMap((r) => sweep(r).filter((g) => !g.lair).flatMap((g) => g.members)); return ms.filter((m) => tiers.includes(m.tier)).length / ms.length }
-const biomes = [...new Set(content.rooms.map((r) => r.biome))]
-const calm = (b) => wild.filter((r) => r.biome === b && !r.hard && !r.corrupt && r.id !== wreckRoom)
-const compared = biomes.filter((b) => calm(b).length > 0) // a biome whose every wild room is hard or corrupt has nothing to compare against; it is named, not passed
-check(compared.every((b) => share(hardRooms.filter((r) => r.biome === b), ['F']) > share(calm(b), ['F'])), `hard rooms roll more formidable members than the rest of their biome: ${compared.map((b) => `${b} ${(share(hardRooms.filter((r) => r.biome === b), ['F']) * 100).toFixed(0)}% vs ${(share(calm(b), ['F']) * 100).toFixed(0)}%`).join(', ')}${compared.length < biomes.length ? `; no calm room to compare in ${biomes.filter((b) => !compared.includes(b)).join(', ')}` : ''}`)
+// Rooms of the hard room's own biome and about its level: a calm room far up the ladder rolls formidables by its level alone.
+const calm = (h) => wild.filter((r) => r.biome === h.biome && !r.hard && !r.corrupt && r.id !== wreckRoom && Math.abs(r.level.lo - h.level.lo) <= 12)
+const compared = hardRooms.filter((h) => calm(h).length > 0) // a hard room with no calm peer has nothing to compare against; it is named, not passed
+check(compared.length > 0 && compared.every((h) => share([h], ['F']) > share(calm(h), ['F'])), `hard rooms roll more formidable members than calm rooms of their biome and level: ${compared.map((h) => `${h.biome} L${h.level.lo} ${(share([h], ['F']) * 100).toFixed(0)}% vs ${(share(calm(h), ['F']) * 100).toFixed(0)}%`).join(', ')}${compared.length < hardRooms.length ? `; no calm peer for ${hardRooms.filter((h) => !compared.includes(h)).map((h) => h.id).join(', ')}` : ''}`)
 check(hardRooms.every((r) => sweep(r).some((g) => g.members.some((m) => m.tier === 'F'))), `each of ${hardRooms.length} hard rooms rolls a formidable member within eight days`)
 const apexGroups = (rs) => rs.flatMap((r) => sweep(r).filter((g) => !g.lair && g.members.some((m) => m.tier === 'A')))
 check(apexGroups(wild.filter((r) => !r.hard)).length === 0, 'outside a hard room an apex form is met in no wild group')

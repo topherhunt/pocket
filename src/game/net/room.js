@@ -28,7 +28,7 @@ export function joinRoom({ game, camera, scene, ground, lighting, rig, presentin
   const creatureNet = new CreatureNet(netplay, game.clock, [])
   creatureNet.add(wildNetLayer(game.wild), ['wc'])
 
-  const share = new FightShare({ netplay, host: game.fight, real: game.wild, guardianEnc: (id) => game.guardians.encounterOfFighter(id), refused: (enc) => game.guardians.refused(enc) })
+  const share = new FightShare({ netplay, host: game.fight, real: game.wild, standingEnc: (id) => game.guardians.encounterOfFighter(id) ?? game.trainers.encounterOfFighter(id), refused: (enc) => { game.guardians.refused(enc); game.trainers.refused(enc) } })
   game.fight.share = share
 
   const pose = new Array(21).fill(0)

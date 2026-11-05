@@ -65,7 +65,7 @@ export function menu(fight, pid) {
     call: all.filter((c) => c.side === p.side && c.out).length < SIDE_MAX ? bench : [],
     foes: wild.map((w) => w.id),
     tame: !lone ? { legal: false, why: 'packmates still stand' } : fight.corrupt ? { legal: false, why: 'the corruption holds it' } : !p.freeSlot ? { legal: false, why: 'no free slot' } : { legal: true, target: lone.id, chance: tameChance(fight.wildRespect.get(lone.id).get(pid), lone.hp, lone.maxHp, lone.wildness) },
-    flee: rooted ? { legal: false, why: 'a creature is rooted' } : { legal: true },
+    flee: fight.pinned ? { legal: false, why: 'they have you cornered' } : rooted ? { legal: false, why: 'a creature is rooted' } : { legal: true },
   }
 }
 

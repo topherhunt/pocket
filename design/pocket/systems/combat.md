@@ -18,7 +18,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 ### Gathering
 
-Strangers near a wild fight come to it (`src/pocket/gather.js`, seeded, so a shared fight rolls the same). Within 30 m, each creature weaker than your best may gang up as the fight opens (0.05 per level below you, at most 0.6), and after each round one may join (0.015 per level, at most 0.2, compounded with 0.3 / 0.5 / 0.65 / 0.75 / 0.8 for each creature you have out beyond the wild's). No stranger more than 2 levels over your best joins. The wild side stops at six. A guardian, a trainer and a quest's foe stand alone; a trainer sends more from their party onto a field where they are outnumbered.
+Strangers near a wild fight come to it (`src/pocket/gather.js`, seeded, so a shared fight rolls the same). Within 18 m, each creature weaker than your best may gang up as the fight opens (0.03 per level below you, at most 0.15), and after each round one may join (0.015 per level, at most 0.1, compounded with 0.3 / 0.5 / 0.65 / 0.75 / 0.8 for each creature you have out beyond the wild's). No stranger more than 2 levels over your best joins. Six is the fight's total, not a floor it refills to: once six wild have come no seventh does. Corrupted creatures never come as strangers, and a corrupted lead brings one kin at most (`CORRUPT_PACK`): doubled stats are about four times the strength, and a corrupted six beat an L100 party nearly every time. A guardian, a trainer and a quest's foe stand alone; a trainer sends more from their party onto a field where they are outnumbered.
 
 ## The round
 
@@ -160,7 +160,7 @@ Because the wild scorer plays as well as it cheaply can, how often it picks a mo
 
 ## Blackout
 
-When a fight leaves you with no creature above 0 HP you go down with them, whoever else stands: a spent party cannot wander on (Topher, 2026-11-04). A creature under half HP will not come out, so a fight that opens with none of yours fit to send ends at once the same way; limp home unseen or pay for it (`session.js` `#sentHome`; a shared fight does not check yet). It costs half your coin and every creature's banked XP, keeps levels and new tames, and wakes you healed at your last bed, or at the opening before any bed (`game.js` `#wake`). Losing the fight any other way costs the same.
+When a fight leaves you with no creature above 0 HP you go down with them, whoever else stands: a spent party cannot wander on (Topher, 2026-11-04). Any creature not fainted can be sent out, however hurt. A fight that opens with nothing to send ends at once the same way (`session.js` `#sentHome`); a spent player never reaches the relay. It costs half your coin and every creature's banked XP, keeps levels and new tames, and wakes you healed at your last bed, or at the opening before any bed (`game.js` `#wake`). Losing the fight any other way costs the same.
 
 ## You as the target
 
@@ -180,5 +180,5 @@ You can send creatures back out during the chase, which starts a new fight.
 
 ## Open questions
 
-- **How a corrupted creature fights**, beyond being ~2x fiercer (bible §6).
+- **How a corrupted creature fights**, beyond its doubled stats (bible §6; wish list: wild-card moves).
 - **Travelers' fights** (bible: outside towns, travelers fight travelers and loot the loser): the same rules with a human tamer choosing by the same scorer. Built as the trainers in the wild ([trainers.md](trainers.md)): one creature out at a time, none tameable, and the winner is paid.

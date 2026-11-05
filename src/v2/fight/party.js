@@ -11,10 +11,10 @@ import { BIOMES } from '../../pocket/quests/facts.js'
 // XP (design/pocket/systems/danger.md, XP). Every number the balance pass tunes is in this table.
 export const XP = {
   perWorth: 8, // XP per point of the foe's worth (stats.js worth) when it is your equal in power
-  exponent: 2, // a win pays (foe worth / your worth) ^ exponent times that: punching down falls steeply
+  exponent: 2.3, // a win pays (foe worth / your worth) ^ exponent times that: punching down falls steeply
   cap: 1.5, // the most that multiplier reaches, for a foe well above you
-  levelLinear: 2, // a level costs perWorth * (levelLinear * L + levelQuad * L^2) XP: each costs more than the last, faster than linear
-  levelQuad: 0.1,
+  levelLinear: 1.6, // a level costs perWorth * (levelLinear * L + levelQuad * L^2) XP: each costs more than the last, faster than linear
+  levelQuad: 0.05,
   walkFoeLevel: 6, // a walked hour pays as a win over a foe of the walker's own form at this level...
   walkShare: 0.1, // ...times this, so walking stops paying once the walker has outgrown that level
   toNext: (level) => XP.perWorth * (XP.levelLinear * level + XP.levelQuad * level * level),
@@ -89,9 +89,9 @@ export class Party {
     return { respect: s.respect, kept }
   }
 
-  /** Healthy enough to come out (a spent creature rests until half). */
+  /** Able to come out: anything not fainted. */
   fit(c) {
-    return c.hp >= c.maxHp / 2
+    return c.hp > 0
   }
 
   /** Her six as combat fighters, at their current HP and Respect. */
@@ -111,11 +111,12 @@ export class Party {
     return [...this.pocket.walking].map((id) => this.get(id)).filter((c) => this.fit(c)).slice(0, n).map((c) => c.id)
   }
 
-  /** The fit creatures she chose to lead walk beside her, then the best-levelled fit ones of the six, three in all; the hurt rest in the Fold. */
+  /** The creatures she chose to lead walk beside her, then the best-levelled of the six, three in all; those under half HP rest in the Fold while the six has anyone healthier, and the fainted always do. */
   rewalk() {
     for (const id of [...this.pocket.walking]) this.pocket.recall(id)
     const rank = (c) => { const i = this.lead.indexOf(c.id); return i < 0 ? this.lead.length : i }
-    const ready = [...this.pocket.six].map((id) => this.get(id)).filter((c) => this.fit(c)).sort((a, b) => rank(a) - rank(b) || b.level - a.level)
+    const hurt = (c) => (c.hp < c.maxHp / 2 ? 1 : 0)
+    const ready = [...this.pocket.six].map((id) => this.get(id)).filter((c) => this.fit(c)).sort((a, b) => hurt(a) - hurt(b) || rank(a) - rank(b) || b.level - a.level)
     for (const c of ready.slice(0, WALKING)) this.pocket.callOut(c.id)
   }
 

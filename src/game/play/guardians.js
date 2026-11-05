@@ -52,8 +52,7 @@ function keeperOf(world, g, form, tier, dir) {
 }
 
 /**
- * Every guardian of `world` with its creature: { ...record, form, family, tier, elements, size, fighterId, dir: { x, z } }. `bodies` is roster.json's `forms`. A corrupt guardian is CLEARING.size bigger than its level makes it.
- * The record's level already carries the corrupt +4 (planContent), so nothing is stacked on it here.
+ * Every guardian of `world` with its creature: { ...record, form, family, tier, elements, size, fighterId, dir: { x, z } }. `bodies` is roster.json's `forms`. A corrupt guardian is CLEARING.size bigger than a clean one of its level.
  */
 export function guardianRoster(world, bodies) {
   const kept = keptDoors(world)
@@ -140,15 +139,15 @@ export class Guardians {
     const enc = {
       id: String(g.id), guardian: g.id, family: g.family, form: g.form, tier: g.tier, level: g.level, danger, roadM: 0, rewardMul: 1 + WILD_WORLD.hunger * danger, reaction: 'stalk',
       x: g.x, z: g.z, corrupt: g.corrupt ? `door${g.id}` : null, trainer: { guardian: g.id },
-      pack: [{ id: g.fighterId, form: g.form, tier: g.tier, level: g.level }],
+      pack: [{ id: g.fighterId, form: g.form, tier: g.tier, level: g.level, corrupt: g.corrupt }],
     }
     if (g.keeper === null) return enc
-    return { ...enc, gate: true, local: true, potions: g.keeper.potions, rewardMul: 1 + SPOIL_MUL * danger, pack: g.keeper.party.map((p) => ({ ...p })) }
+    return { ...enc, gate: true, potions: g.keeper.potions, rewardMul: 1 + SPOIL_MUL * danger, pack: g.keeper.party.map((p) => ({ ...p })) }
   }
 
   /** The encounter of the guardian whose fighter id is `fighterId`, or null for any other id. */
   encounterOfFighter(fighterId) {
-    return isGuardianId(fighterId) ? this.encounter(Number(fighterId.slice(ID.length))) : null
+    return isGuardianId(fighterId) ? this.encounter(Number(fighterId.slice(ID.length).split(':')[0])) : null
   }
 
   /** The relay would not hold her fight with guardian `enc.guardian`: it challenges again after REARM_S, not every frame. */
@@ -207,7 +206,7 @@ export function guardRule(rule) {
 }
 
 /**
- * WildWorld.corruptAt over the package: (x, z) -> { id, step: 0 } where corrupt.bin holds goo or the room is wholly corrupted, else null. `id` is the zone whose disc holds the point, else `room<id>`. Inside, WildWorld rolls creatures a zoneLevel higher, hostile and untameable (corruption.md).
+ * WildWorld.corruptAt over the package: (x, z) -> { id } where corrupt.bin holds goo or the room is wholly corrupted, else null. `id` is the zone whose disc holds the point, else `room<id>`. Inside, WildWorld rolls creatures a zoneLevel higher, hostile and untameable (corruption.md).
  * `corrupt` is the decoded corrupt.bin raster; `roomAt` the ground's.
  */
 export function corruptionAt({ world, corrupt, roomAt }) {
@@ -216,7 +215,7 @@ export function corruptionAt({ world, corrupt, roomAt }) {
     const room = roomAt(x, z)
     if (rasterAt(corrupt, x, z) === 0 && !(room !== null && whole.has(room))) return null
     const zone = world.corruption.zones.find((q) => Math.hypot(q.x - x, q.z - z) <= q.r)
-    return { id: zone === undefined ? `room${room}` : zone.id, step: 0 }
+    return { id: zone === undefined ? `room${room}` : zone.id }
   }
 }
 

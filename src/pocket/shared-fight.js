@@ -2,11 +2,11 @@
 // (start, join, picks, kneel, lock, gather, leave, drop, end) in, one deterministic fight out. Every client applies the same
 // events in the same order, so every client's combat.js log is the same. Pure; scripts/check-fight-net.mjs drives it.
 
-import { addPlayer, dropPlayer, joinWild, resolveRound, startFight } from './combat.js'
+import { addPlayer, dropPlayer, joinWild, resolveRound, sendNext, startFight, trainerPotion } from './combat.js'
 import { GATHER_M, joiner } from './gather.js'
 import { MOVES } from './moves.js'
 import { DRAW_M, KNEEL_S, PER_SIDE, ROUND_S, drawIn, drawRoll, lockRound } from './netplay.js'
-import { fighter } from './stats.js'
+import { allyFighter, fighter, wildFighter } from './stats.js'
 
 export const pidOf = (n) => `p${n}`
 // A creature's id inside a shared fight: two players' sixes both have an m1.
@@ -26,22 +26,23 @@ const moveOf = (name) => {
   return MOVES[name]
 }
 
-const wildOf = (w) => fighter(w.id, w.form, w.level)
 
 export class SharedFight {
-  /** `ev` is the relay's start event: { fight, n, seed, at, wild: [{ id, form, level, x, z }], roster }. */
+  /** `ev` is the relay's start event: { fight, n, seed, at, wild: [{ id, form, level, corrupt, x, z }], roster, rules: { reserve, allies, sharp, pinned, corrupt, potions } } (FightShare.begin). */
   constructor(ev) {
     this.id = ev.fight
     this.host = ev.n
     this.at = { x: ev.at.x, z: ev.at.z }
     this.members = new Map() // client n -> pid
-    this.wild = new Map(ev.wild.map((w) => [w.id, w])) // everything wild that has been in it, where it stood
+    const { reserve, allies, sharp, pinned, corrupt, potions } = ev.rules
+    this.wild = new Map([...ev.wild, ...reserve].map((w) => [w.id, w])) // everything wild that has been in it, where it stood
+    this.potions = potions // the trainer's, spent the same on every client
     this.picks = new Map() // pid -> the round's pick
     this.kneeling = new Set() // client n
     this.waited = 0
     this.closed = false
     const pid = pidOf(ev.n)
-    this.fight = startFight({ seed: ev.seed, players: [playerOf(pid, ev.roster)], wild: ev.wild.map(wildOf) })
+    this.fight = startFight({ seed: ev.seed, players: [playerOf(pid, ev.roster)], wild: ev.wild.map(wildFighter), reserve: reserve.map(wildFighter), allies: allies.map(allyFighter), sharp, pinned, corrupt })
     this.fight.players.get(pid).hp = ev.roster.hp
     this.members.set(ev.n, pid)
   }
@@ -81,7 +82,7 @@ export class SharedFight {
     if (ev.kind === 'join') {
       if (this.members.size >= PER_SIDE) throw new Error(`SharedFight: ${ev.n} joins a full fight`)
       const pid = pidOf(ev.n)
-      addPlayer(this.fight, playerOf(pid, ev.roster), ev.wild.map(wildOf))
+      addPlayer(this.fight, playerOf(pid, ev.roster), ev.wild.map(wildFighter))
       this.fight.players.get(pid).hp = ev.roster.hp
       for (const w of ev.wild) this.wild.set(w.id, w)
       this.members.set(ev.n, pid)
@@ -90,7 +91,7 @@ export class SharedFight {
     if (ev.kind === 'gather') {
       if (this.fight.over || ev.round !== this.fight.round) return none
       this.wild.set(ev.wild.id, ev.wild)
-      return { events: [joinWild(this.fight, wildOf(ev.wild))], resolved: false }
+      return { events: [joinWild(this.fight, wildFighter(ev.wild))], resolved: false }
     }
     const pid = this.members.get(ev.n)
     if (pid === undefined) throw new Error(`SharedFight: ${ev.kind} from ${ev.n}, who isn't in ${this.id}`)
@@ -119,7 +120,7 @@ export class SharedFight {
     for (const c of this.fight.creatures.values()) if (c.owner === pid && c.out && !(c.id in actions)) actions[c.id] = { kind: 'hold' }
     // A flee the rules forbid (a rooted creature) is a Run that does not happen, not an error on every client.
     const rooted = [...this.fight.creatures.values()].some((c) => c.owner === pid && c.out && c.status.root)
-    return { ...pick, flee: pick.flee && !rooted, actions }
+    return { ...pick, flee: pick.flee && !rooted && !this.fight.pinned, actions }
   }
 
   // A pick combat.js refuses (an unowned creature, an unaffordable move) must not stop every client's fight: each is tried alone on a copy, and one that throws becomes a Hold.
@@ -140,7 +141,21 @@ export class SharedFight {
     this.picks.clear()
     this.kneeling.clear()
     this.waited = 0
-    return { events: [...before, ...resolveRound(this.fight, picks)], resolved: true }
+    return { events: [...before, ...resolveRound(this.fight, picks), ...this.#trainerActs()], resolved: true }
+  }
+
+  // Between rounds a trainer matches her numbers from the reserve and tends the worst hurt, as FightSession does alone. Part of the round, so every client does it.
+  #trainerActs() {
+    const { fight } = this
+    if (!fight.sharp || fight.over) return []
+    const out = (test) => [...fight.creatures.values()].filter((c) => test(c) && c.out).length
+    const acts = []
+    if (out((c) => c.side !== 'wild') > out((c) => c.side === 'wild')) acts.push(sendNext(fight))
+    if (this.potions > 0) {
+      const potion = trainerPotion(fight)
+      if (potion !== null) { this.potions--; acts.push(potion) }
+    }
+    return acts.filter((e) => e !== null)
   }
 
   /**
@@ -165,15 +180,17 @@ export class SharedFight {
 
   /** The stranger of `candidates` ({ id, form, level, x, z }) who joins after the round just resolved, or null (gather.js). The authority publishes it. */
   gathering(candidates) {
+    if (this.fight.sharp) return null
     const creatures = [...this.fight.creatures.values()]
     const mine = creatures.filter((c) => c.owner !== null && c.out), wild = creatures.filter((c) => c.side === 'wild' && c.out)
     if (mine.length === 0) return null
     const near = candidates.filter((c) => !this.fight.creatures.has(c.id) && dist(c, this.at) <= GATHER_M).sort((a, b) => dist(a, this.at) - dist(b, this.at) || (a.id < b.id ? -1 : 1))
-    return joiner(this.fight.seed, this.fight.round, near, Math.max(...mine.map((c) => c.level)), mine.length, wild.length)
+    return joiner(this.fight.seed, this.fight.round, near, Math.max(...mine.map((c) => c.level)), mine.length, wild.length, creatures.filter((c) => c.side === 'wild').length)
   }
 
   /** The wild creatures the next joiner draws in from `candidates` ({ id, form, level, x, z }): the nearest within DRAW_M of the fight, any family, when the seeded roll for that join says so (netplay.md, Ganging up). */
   drawnIn(candidates) {
+    if (this.fight.sharp) return []
     const standing = [...this.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).length
     const near = candidates.filter((c) => !this.fight.creatures.has(c.id) && dist(c, this.at) <= DRAW_M).sort((a, b) => dist(a, this.at) - dist(b, this.at) || (a.id < b.id ? -1 : 1))
     return near.slice(0, drawIn(drawRoll(this.fight.seed, this.members.size), standing, near.length))

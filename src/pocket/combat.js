@@ -110,13 +110,14 @@ const pick = (fight, list) => list[Math.floor(draw(fight) * list.length)]
  * A fight; `corrupt` makes every wild creature in it untameable. `players`: [{ id, side, stance, freeSlot, six: [fighter], out: [fighter ids] }]; `wild`: [fighter]. A
  * fighter is { id, form, tier, elements, level, maxHp, hp, might, guard, speed, moves, respect?, wildness?, temperament? }.
  */
-export function startFight({ seed, kind = 'wild', players, wild = [], reserve = [], corrupt = false, sharp = false }) {
+export function startFight({ seed, kind = 'wild', players, wild = [], reserve = [], allies = [], corrupt = false, sharp = false, pinned = false }) {
   if (!Number.isInteger(seed) || seed < 0) throw new Error(`startFight: seed ${seed}`)
   if (kind === 'wild' && wild.length === 0) throw new Error('startFight: a wild fight with no wild creatures')
-  const fight = { seed, kind, corrupt, sharp, draws: 0, round: 0, picking: false, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
+  const fight = { seed, kind, corrupt, sharp, pinned, draws: 0, round: 0, picking: false, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
   for (const p of players) enroll(fight, p)
   for (const c of wild) enrollWild(fight, c)
   for (const c of reserve) enrollWild(fight, c, false)
+  for (const c of allies) enrollCreature(fight, c, 'A', null, true) // a trainer fighting beside her: no player's, they pick as the wild do
   return fight
 }
 
@@ -447,6 +448,10 @@ export function resolveRound(fight, picks) {
     const a = choose(fight, c)
     acts.push({ c, a, phase: a.kind === 'flee' ? 4 : phaseOf(c, a) })
   }
+  for (const c of field(fight)) if (c.side !== 'wild' && c.owner === null) {
+    const a = choose(fight, c)
+    if (a.kind !== 'flee') acts.push({ c, a, phase: phaseOf(c, a) })
+  }
   fight.picking = false
   for (const p of players) if (!p.flee && !p.tame) for (const id of picks.get(p.id).calls || []) call(fight, p, id, say)
   for (const x of acts) x.tie = draw(fight)
@@ -523,6 +528,7 @@ const phaseOf = (c, a) => {
 
 // Respect earned from `w` shrinks as it stands above her strongest out, by the rule that shrugs off effects (good manners do not impress what can kill you, and Trust then never lets it Hold), and grows as it stands below (respect.md, Wild creatures).
 function bump(fight, w, playerId, by) {
+  if (playerId === null) return
   const r = fight.wildRespect.get(w.id)
   const mine = field(fight).filter((c) => c.owner === playerId)
   const heeds = by <= 0 ? 1 : mine.length === 0 ? 0 : Math.max(...mine.map((c) => worth(c) > worth(w) ? Math.min(HEEDS_MOST, worth(c) / worth(w)) : 1 - shrugChance(w, c)))
@@ -772,7 +778,7 @@ function end(fight, say) {
   fight.over = true
   fight.winner = winner
   for (const c of fight.creatures.values()) {
-    if (c.side === 'wild' || !c.fought || c.gone === 'spent') continue
+    if (c.side === 'wild' || c.owner === null || !c.fought || c.gone === 'spent') continue
     const p = fight.players.get(c.owner)
     const won = winner === 'players' ? !p.fled && p.hp > 0 : winner === p.side
     if (!won) continue

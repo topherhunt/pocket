@@ -6,7 +6,7 @@ import { joinWild, sendNext, startFight, trainerPotion } from '../../pocket/comb
 import { FieldFight, menu } from '../../pocket/field.js'
 import { SIDE_MAX, joiner } from '../../pocket/gather.js'
 import { POTIONS } from '../../pocket/items/data.js'
-import { fighter } from '../../pocket/stats.js'
+import { allyFighter, wildFighter } from '../../pocket/stats.js'
 
 export const COIN_PER_WIN = 6 // coins for a win at danger 0; the encounter's rewardMul scales it
 export const BUTTONS = 12 // two columns of six on the panel
@@ -23,8 +23,8 @@ const STATUS_NOTE = (k) => {
 /** Her six, as the roster a shared fight's start or join event carries: a creature is (id, form, level) with its HP, Respect and its four moves' names. `cap` is how many to send out. */
 export function rosterOf(party, playerHp, cap = 3) {
   return {
-    six: party.six().map((c) => ({ id: c.id, form: c.form, level: c.level, hp: c.hp, respect: c.respect, moves: c.moves.map((m) => m.name) })),
-    out: party.out(cap), freeSlot: party.free > 0, hp: playerHp,
+    six: party.six().map((c) => ({ id: c.id, form: c.form, level: c.level, hp: Math.floor(c.hp), respect: c.respect, moves: c.moves.map((m) => m.name) })),
+    out: party.out(cap), freeSlot: party.free > 0, hp: Math.floor(playerHp),
   }
 }
 
@@ -48,8 +48,10 @@ export class FightSession {
       this.fight = startFight({
         seed,
         players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0 && !enc.corrupt, six: party.six(), out: party.out(enc.pack.filter((p) => !p.reserve).length) }],
-        wild: enc.pack.filter((p) => !p.reserve).map((p) => fighter(p.id, p.form, p.level)),
-        reserve: enc.pack.filter((p) => p.reserve).map((p) => fighter(p.id, p.form, p.level)),
+        wild: enc.pack.filter((p) => !p.reserve).map(wildFighter),
+        reserve: enc.pack.filter((p) => p.reserve).map(wildFighter),
+        allies: (enc.allies ?? []).map(allyFighter),
+        pinned: enc.pinned === true,
         corrupt: !!enc.corrupt,
         sharp: enc.gate === true || enc.trainerN !== undefined,
       })
@@ -62,12 +64,12 @@ export class FightSession {
     this.actions = {}
     this.calls = []
     this.pending = null
-    this.notes = ['A fight begins.']
+    this.notes = [enc.line ?? 'A fight begins.']
     this.result = null
     if (shared === null && party.creatures.size > 0 && party.out(1).length === 0) this.#sentHome()
   }
 
-  // Creatures but none fit to send: she cannot walk on, and the fight ends as it opens in a blackout.
+  // Creatures but none not fainted: she has nothing to fight with, and the fight ends as it opens in a blackout.
   #sentHome() {
     const you = this.fight.players.get(this.pid)
     you.hp = 0
@@ -210,9 +212,9 @@ export class FightSession {
       return
     }
     const top = Math.max(...mine.map((c) => c.level))
-    const c = joiner(this.fight.seed, this.fight.round, this.cb.nearby().filter((q) => !this.fight.creatures.has(q.id)), top, mine.length, foes.length)
+    const c = joiner(this.fight.seed, this.fight.round, this.cb.nearby().filter((q) => !this.fight.creatures.has(q.id)), top, mine.length, foes.length, creatures.filter((c) => c.side === 'wild').length)
     if (c === null) return
-    const joined = joinWild(this.fight, fighter(c.id, c.form, c.level))
+    const joined = joinWild(this.fight, wildFighter(c))
     this.cb.joined(c)
     this.#take([joined])
   }

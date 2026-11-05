@@ -47,7 +47,7 @@ function player(room, { shared = true } = {}) {
   if (shared) {
     const netplay = new Netplay({ room, url: `ws://127.0.0.1:${PORT}/ws`, onState: () => {} })
     nets.push(netplay)
-    out.share = g.fight.share = new FightShare({ netplay, host: g.fight, real: g.wild, guardianEnc: (id) => g.guardians.encounterOfFighter(id), refused: (enc) => g.guardians.refused(enc) })
+    out.share = g.fight.share = new FightShare({ netplay, host: g.fight, real: g.wild, standingEnc: (id) => g.guardians.encounterOfFighter(id) ?? g.trainers.encounterOfFighter(id), refused: (enc) => g.guardians.refused(enc) })
     out.netplay = netplay
   }
   return out
@@ -201,6 +201,49 @@ try {
   await finish([E, F])
   await until([E, F], () => E.share.fn.fights.size === 0, 'the guardian fight ends')
   check(!E.g.guardians.beaten(guard.id) || E.g.progress.guardians.has(guard.id), 'the guardian fight settles through the game as a guardian fight')
+
+  // ---- a trainer's fight, and a keeper's, go through the relay and take a friend
+  const G = player('gf-5'), H = player('gf-5')
+  await until([G, H], () => G.netplay.n !== null && H.netplay.n !== null, 'two games for the trainer fight are welcomed')
+  const t = G.g.trainers.roster.find((c) => c.role === 'challenger' && c.party.length > 1)
+  for (const [p, dx] of [[G, 0], [H, 2]]) p.g.teleport(t.x + dx, ground.surface(t.x + dx, t.z), t.z)
+  G.g.fight.begin(G.g.trainers.encounter(t), G.g.player)
+  await until([G, H], () => G.g.fight.on, 'the trainer fight opens through the relay')
+  check(G.g.fight.session.shared !== null && G.share.mine.fight.sharp, 'a trainer fight is held by the room, sharp')
+  await until([G, H], () => H.share.invitation(H.g.player) !== null, 'the friend is invited to the trainer fight')
+  H.g.apply({ type: 'join-fight', id: H.share.invitation(H.g.player).id })
+  await until([G, H], () => H.g.fight.on, 'the friend joins the trainer fight')
+  check(H.g.fight.enc.trainerN === t.n, 'the joiner holds the trainer encounter', `trainer ${t.n}`)
+  await finish([G, H])
+  await until([G, H], () => G.share.fn.fights.size === 0, 'the trainer fight ends')
+  check(!G.g.fight.on && !H.g.fight.on, 'both players are out of the trainer fight')
+
+  const I = player('gf-6'), J = player('gf-6')
+  await until([I, J], () => I.netplay.n !== null && J.netplay.n !== null, 'two games for the keeper fight are welcomed')
+  const door = I.g.guardians.roster.find((d) => d.keeper !== null)
+  for (const [p, dx] of [[I, 0], [J, 2]]) p.g.teleport(door.x + dx, ground.surface(door.x + dx, door.z), door.z)
+  I.g.challenge(door.id)
+  await until([I, J], () => I.g.fight.on, 'the keeper fight opens through the relay')
+  check(I.share.mine.fight.sharp && I.share.mine.potions === door.keeper.potions, 'a keeper fight is held by the room, potions and all')
+  await until([I, J], () => J.share.invitation(J.g.player) !== null, 'the friend is invited to the keeper fight')
+  J.g.apply({ type: 'join-fight', id: J.share.invitation(J.g.player).id })
+  await until([I, J], () => J.g.fight.on, 'the friend joins the keeper fight')
+  check(J.g.fight.enc.gate === true, 'the joiner holds the keeper encounter')
+  await finish([I, J])
+  await until([I, J], () => I.share.fn.fights.size === 0, 'the keeper fight ends')
+
+  // ---- nothing left to send: home at once, in a room as alone
+  const K = player('gf-7'), L = player('gf-7')
+  await until([K, L], () => K.netplay.n !== null && L.netplay.n !== null, 'two games for the spent rule are welcomed')
+  for (const c of K.g.party.creatures.values()) c.hp = 0
+  check(K.g.fight.spent, 'a party all fainted is spent')
+  const [hers, his] = L.g.trainers.roster
+  for (const p of [K, L]) p.g.teleport(hers.x, ground.surface(hers.x, hers.z), hers.z)
+  L.g.fight.begin(L.g.trainers.encounter(hers), L.g.player)
+  await until([K, L], () => K.share.fn.fights.size === 1, 'the spent player hears a fight')
+  check(K.share.invitation(K.g.player) === null, 'a spent player is invited to no fight')
+  const home = K.g.fight.begin(K.g.trainers.encounter(his), K.g.player)
+  check(home !== null && home.shared === null && K.share.pending === null, 'a spent player is sent home without asking the relay')
 
   // ---- no share: the game fights locally
   const S = player('gf-4', { shared: false })

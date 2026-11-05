@@ -15,7 +15,7 @@ export function newFights() {
 
 const FORM = /^[\w -]{1,40}$/
 const CREATURE = /^[\w-]{1,16}$/
-const WILD_ID = /^(?:[0-9,-]{1,48}|guardian:\d{1,4})$/
+const WILD_ID = /^(?:[0-9,-]{1,48}|guardian:\d{1,4}(?::\d{1,2})?|trainer:\d{1,5}:\w{1,8})$/
 const MOVE = /^[\w -]{1,40}$/
 const PICK_MAX = 1500
 
@@ -28,9 +28,12 @@ function validRoster(r) {
   return r && Array.isArray(r.six) && r.six.length >= 1 && r.six.length <= 6 &&
     r.six.every((c) => c && CREATURE.test(c.id) && FORM.test(c.form) && int(c.level) && c.level >= 1 && c.level <= 100 && int(c.hp) && c.hp >= 0 && num(c.respect) && Array.isArray(c.moves) && c.moves.length === 4 && c.moves.every((n) => MOVE.test(n))) &&
     new Set(r.six.map((c) => c.id)).size === r.six.length &&
-    Array.isArray(r.out) && r.out.length <= 3 && r.out.every((id) => r.six.some((c) => c.id === id)) &&
+    Array.isArray(r.out) && r.out.length <= SIDE_MAX && r.out.every((id) => r.six.some((c) => c.id === id)) &&
     typeof r.freeSlot === 'boolean' && int(r.hp) && r.hp >= 0 && r.hp <= 1000
 }
+
+// How a trainer's or a corrupted fight runs (shared-fight.js): who waits in reserve, who stands with the players, and the rules every client applies alike.
+const validRules = (r) => r && validWilds(r.reserve, 0) && validWilds(r.allies, 0) && typeof r.sharp === 'boolean' && typeof r.pinned === 'boolean' && typeof r.corrupt === 'boolean' && int(r.potions) && r.potions >= 0 && r.potions <= 20
 
 const validId = (id) => typeof id === 'string' && /^f\d{1,9}$/.test(id)
 
@@ -38,7 +41,7 @@ const validId = (id) => typeof id === 'string' && /^f\d{1,9}$/.test(id)
 export function validFight(m) {
   if (!m || typeof m !== 'object') return false
   switch (m.kind) {
-    case 'start': return int(m.seed) && m.seed >= 0 && m.seed < 2 ** 32 && m.at && num(m.at.x) && num(m.at.z) && validWilds(m.wild, 1) && validRoster(m.roster)
+    case 'start': return int(m.seed) && m.seed >= 0 && m.seed < 2 ** 32 && m.at && num(m.at.x) && num(m.at.z) && validWilds(m.wild, 1) && validRoster(m.roster) && validRules(m.rules)
     case 'join': return validId(m.fight) && validWilds(m.wild, 0) && validRoster(m.roster)
     case 'picks': return validId(m.fight) && int(m.round) && m.round >= 1 && m.pick && typeof m.pick === 'object' && JSON.stringify(m.pick).length <= PICK_MAX
     case 'lock': return validId(m.fight) && int(m.round) && m.round >= 1
@@ -78,7 +81,7 @@ export function applyFight(fs, client, m) {
     const f = { id: `f${fs.nextId++}`, members: new Map([[client.n, client.id]]), wild: new Set(m.wild.map((w) => w.id)) }
     fs.live.set(f.id, f)
     for (const id of f.wild) fs.claims.set(id, f.id)
-    push(fs, { kind: 'start', fight: f.id, n: client.n, seed: m.seed, at: { x: m.at.x, z: m.at.z }, wild: m.wild, roster: m.roster })
+    push(fs, { kind: 'start', fight: f.id, n: client.n, seed: m.seed, at: { x: m.at.x, z: m.at.z }, wild: m.wild, roster: m.roster, rules: m.rules })
   } else if (m.kind === 'join') {
     const f = fs.live.get(m.fight)
     if (!f) return deny(fs, client, m, 'over')

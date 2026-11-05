@@ -143,7 +143,13 @@ function halfToFloat(h) {
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0)
-const CORRUPT_TINT = new THREE.Color(1.5, 0.3, 0.3), WHITE = new THREE.Color(1, 1, 1)
+const WHITE = new THREE.Color(1, 1, 1), _corrupt = new THREE.Color()
+// A corrupted body is its own mesh multiplied near black in the green and blue, its red breathing between dark and ember on a `period` second cycle.
+const CORRUPT_PULSE = { low: 0.32, high: 0.72, rest: 0.02, period: 2.6 }
+const corruptTint = (now, phase) => {
+  const { low, high, rest, period } = CORRUPT_PULSE
+  return _corrupt.setRGB(low + (high - low) * (0.5 + 0.5 * Math.sin((now * 2 * Math.PI) / period + phase)), rest, rest)
+}
 const _f = new THREE.Frustum(), _pv = new THREE.Matrix4(), _ball = new THREE.Sphere()
 
 export class WildCreatures {
@@ -278,7 +284,7 @@ export class WildCreatures {
         const id = `lp:${e.id}`
         seen.add(id)
         let a = this.pseudo.get(id)
-        if (!a) { a = { id, key, form: e.species, tier: e.tier, level: e.level, walkV: 1.2, runV: 3, mode: 'wander', born: now, dying: null, oneShot: null, oneShotAt: 0, anim: null, animAt: now, pin: false, pinAir: 0, air: null }; this.pseudo.set(id, a) }
+        if (!a) { a = { id, key, form: e.species, tier: e.tier, level: e.level, walkV: 1.2, runV: 3, mode: 'wander', born: now, phase: 0, dying: null, oneShot: null, oneShotAt: 0, anim: null, animAt: now, pin: false, pinAir: 0, air: null }; this.pseudo.set(id, a) }
         if (a.pin) { this.#air(a, a.pinAir, dt); continue }
         const anim = STATE[e.state]
         if (a.anim !== anim) { a.anim = anim; a.animAt = now }
@@ -459,8 +465,7 @@ export class WildCreatures {
       e.animAt = since
     }
 
-    // Creatures of a corruption zone (c.corrupt a zone id) are tinted red.
-    const tint = c.corrupt === undefined || c.corrupt === null ? WHITE : CORRUPT_TINT
+    const tint = c.corrupt === undefined || c.corrupt === null ? WHITE : corruptTint(now, c.phase)
     const grow = clamp((now - c.born) / 1.2, 0, 1)
     const fade = c.dying === null ? 1 : clamp(1 - (now - c.dying) / 1.2, 0, 1)
     const s = Math.min(grow, fade)

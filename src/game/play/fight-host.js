@@ -26,7 +26,7 @@ export class FightHost {
   begin(enc, you) {
     if (this.busy) throw new Error('FightHost: a fight is already on')
     this.#gang(enc, you)
-    if (this.share !== null && this.share.ready && enc.quest === undefined && enc.local !== true) {
+    if (this.share !== null && this.share.ready && enc.quest === undefined && !this.spent) {
       this.share.begin(enc, you)
       return null
     }
@@ -45,7 +45,7 @@ export class FightHost {
   }
 
   #enlist(enc, c) {
-    enc.pack.push({ id: c.id, form: c.form, tier: c.tier, level: c.level })
+    enc.pack.push({ id: c.id, form: c.form, tier: c.tier, level: c.level, corrupt: c.corrupt !== null })
     this.wild.freeze(c.id)
   }
 
@@ -72,6 +72,11 @@ export class FightHost {
 
   get on() {
     return this.session !== null
+  }
+
+  /** Every creature she owns has fainted: she has nothing to send, and the session sends her home at once, no relay in it. */
+  get spent() {
+    return this.party.creatures.size > 0 && this.party.out(1).length === 0
   }
 
   /** A fight is on or her start or join is waiting on the relay. */

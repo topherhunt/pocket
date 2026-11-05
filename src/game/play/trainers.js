@@ -12,7 +12,7 @@ import { apexBiome } from '../../v2/fight/party.js'
 import { receive } from '../../v2/shops/economy.js'
 import { Stock, rollOf } from '../../pocket/stock.js'
 import { timeOf } from '../../pocket/wild-world.js'
-import { quietNodes, spread, waysOf, wayField } from './sites.js'
+import { openingRoad, quietNodes, spread, waysOf, wayField } from './sites.js'
 
 /** How near a challenger must be to call her out, metres. */
 export const NOTICE_M = 28
@@ -22,11 +22,15 @@ export const WALK_OFF_M = 34
 export const TALK_M = 6
 /** Game seconds before a challenger she refused, fled or lost to calls her out again. */
 export const REARM_S = 1800
-/** Rooms whose roads are below this level hold no challengers and few trainers: the opening is for learning. */
-export const CHALLENGE_FROM = 5
-/** A room's cast, and an opening room's. */
+/** A room's cast. */
 export const CAST = [8, 12]
-export const CAST_OPENING = [2, 3]
+/** Honour, 0..100 (trust.md, Honour): the lines that bite, and what moves it. Under `watched` a challenger's reach doubles; under `cornered` they force the fight and she cannot flee it. */
+export const HONOUR = { start: 80, watched: 50, cornered: 25, refused: -8, won: 2, helped: 8 }
+/** How far clear of the road from the wreck to the first town the opening pair's trainers stand, beyond notice reach. */
+const OPENING_CLEAR_M = 8
+/** Of the rooms past the opening, how many hold a planned road gate: one trainer fixed on a way at this share up the room's band (trainers.md, Road gates). */
+const GATE_ROOMS = 1 / 3
+const GATE_BAND = 0.8
 /** How far beyond a win over its wild a win over a trainer's creature pays in XP. */
 export const TRAINER_XP = 2
 const APART_M = 40
@@ -36,9 +40,11 @@ const PRO_FROM = 20
 const KEPT = -1 // the roll a key holder stays beaten in: all of them
 const SEED = 7717
 const ID = 'trainer:'
-const ROLES = [['challenger', 0.7], ['chatter', 0.15], ['wanderer', 0.08], ['pro', 0.07]]
+const ROLES = [['challenger', 0.62], ['needy', 0.08], ['chatter', 0.15], ['wanderer', 0.08], ['pro', 0.07]]
+const TROUBLES = ['trapped', 'stuck', 'hunting']
 export const NAMES = ['Ansel', 'Bryn', 'Cato', 'Dara', 'Ezra', 'Fen', 'Greer', 'Hale', 'Isa', 'Joss', 'Kit', 'Lark', 'Marlo', 'Nell', 'Orin', 'Pell', 'Quill', 'Rue', 'Sorrel', 'Tam', 'Una', 'Vesper', 'Wren', 'Yarrow']
 const SPOIL_MUL = 4
+const TROUBLE_OVER = 2 // levels what has a trainer in trouble stands above them
 
 export const isTrainerFighter = (id) => id.startsWith(ID)
 
@@ -75,33 +81,35 @@ function askOf(seed, n, biome) {
   return { form: F.form, good, options }
 }
 
-/** The cast of `world`: { n, id, room, biome, name, role, asks, teaches, holds, seed }, CAST a room outside corrupted ones, the first of a key room challengers who each `holds` one lock's key. A pure function of the world. */
+/** The cast of `world`: { n, id, room, biome, name, role, asks, teaches, holds, gate, trouble, seed }, CAST a room outside corrupted ones, the first of a key room challengers who each `holds` one lock's key, then in some rooms a `gate`. A pure function of the world. */
 export function trainerRoster(world) {
   const { seed, content, graph } = world
   const taught = RECIPES.filter((r) => r.learn === 'taught').sort((a, b) => (a.id < b.id ? -1 : 1))
+  const opening = [content.opening.wreckRoom, content.opening.townRoom]
   const out = []
   for (const room of content.rooms) {
     if (room.corrupt) continue
     const biome = graph.rooms[room.id].biome
-    const [few, many] = room.level.lo < CHALLENGE_FROM ? CAST_OPENING : CAST
-    const count = few + hash32(seed, room.id, 1, SEED) % (many - few + 1)
+    const count = CAST[0] + hash32(seed, room.id, 1, SEED) % (CAST[1] - CAST[0] + 1)
     const held = content.locks.filter((l) => l.key === room.id && l.kind !== 'ability' && l.kind !== 'guardian')
+    const gated = !opening.includes(room.id) && hash32(seed, room.id, 2, SEED) / 2 ** 32 < GATE_ROOMS
     for (let k = 0; k < count; k++) {
       const n = out.length
       const roll = hash32(seed, n, 3, SEED) / 2 ** 32
       let sum = 0
       let role = ROLES.find(([, w]) => (sum += w) > roll)[0]
-      if (role === 'challenger' && room.level.lo < CHALLENGE_FROM) role = 'chatter'
       if (role === 'pro' && room.level.lo < PRO_FROM) role = 'chatter'
       const holds = k < held.length ? held[k].id : null
-      if (holds !== null) role = 'challenger'
+      const gate = k === held.length && gated
+      if (holds !== null || gate) role = 'challenger'
       const talks = role === 'chatter' || role === 'wanderer'
       out.push({
         n, id: `${ID}${n}`, room: room.id, biome, role, seed: hash32(seed, n, 5, SEED),
         name: `${NAMES[hash32(seed, n, 6, SEED) % NAMES.length]} of the ${biome}`,
         asks: talks ? askOf(seed, n, biome) : null,
         teaches: talks && hash32(seed, n, 7, SEED) % 3 === 0 ? taught[hash32(seed, n, 8, SEED) % taught.length].id : null,
-        holds,
+        holds, gate,
+        trouble: role === 'needy' ? TROUBLES[hash32(seed, n, 9, SEED) % TROUBLES.length] : null,
       })
     }
   }
@@ -113,8 +121,10 @@ function groundOf(world, ground, room) {
   const here = world.walk.nodes.filter((n) => n.room === room)
   const doors = here.filter((n) => n.kind === 'door' || n.kind === 'exit'), safe = world.places.safe[room] ?? []
   const farM = (d, p) => Math.hypot(d.x - p.x, d.z - p.z)
+  const { wreckRoom, townRoom } = world.content.opening
+  const road = room === wreckRoom || room === townRoom ? openingRoad(world) : []
   // A road or door node can stand well over its room's border, and a trainer only calls out from their own room's ground.
-  const placeable = (p) => ground.roomAt(p.x, p.z) === room && safe.every((s) => Math.hypot(s.x - p.x, s.z - p.z) >= s.r + NOTICE_M)
+  const placeable = (p) => ground.roomAt(p.x, p.z) === room && safe.every((s) => Math.hypot(s.x - p.x, s.z - p.z) >= s.r + NOTICE_M) && road.every((q) => farM(q, p) >= NOTICE_M + OPENING_CLEAR_M)
   const ways = waysOf(world, room).filter(placeable).map((p, k) => ({ ...p, id: k, glade: false }))
   const inside = ways.filter((p) => doors.every((d) => farM(d, p) >= GATE_M))
   // Way points lie tens of metres apart, so a gate is GATE_M down the line from a door to its nearest one.
@@ -141,6 +151,7 @@ function spotsOf(seed, ground, count, roll, taken) {
 
 const recipeLine = (r) => `Mix ${Object.entries(r.needs).map(([trait, k]) => `${k} of ${trait}`).join(' and ')}${r.with === null ? '' : ` with ${ITEMS[r.with].name}`} and you get ${ITEMS[r.product].name}. It has ${r.hint}.`
 const leaderOf = (t) => t.party[0]
+const fixedPost = (t) => t.holds !== null || t.gate
 
 export class Trainers {
   constructor(game) {
@@ -154,9 +165,11 @@ export class Trainers {
     this.beaten = new Map() // n -> the roll a trainer was beaten in, KEPT for a key holder; they pay once a roll
     this.asked = new Set() // n of each trainer whose question she answered
     this.told = new Set() // n of each trainer who told her their recipe
+    this.helped = new Set() // n of each trainer she got out of trouble
     this.rearmAt = new Map()
     this.challenged = null // the trainer whose challenge she has not answered
     this.fights = 0
+    this.honour = HONOUR.start
   }
 
   // Who of room `room`'s cast stands in `roll`: key holders on their own fixed spots, then the rest the room's stock has left, a fresh draw and fresh ground each roll. Beaten ones stay until the roll turns.
@@ -166,14 +179,14 @@ export class Trainers {
     if (hit !== undefined && hit.roll === roll) return hit.line
     if (!this.grounds.has(room)) this.grounds.set(room, groundOf(this.game.world, this.game.ground, room))
     const ground = this.grounds.get(room), cast = this.cast.filter((t) => t.room === room)
-    const held = cast.filter((t) => t.holds !== null), free = cast.filter((t) => t.holds === null)
+    const held = cast.filter(fixedPost), free = cast.filter((t) => !fixedPost(t))
     const up = [...free].sort((a, b) => hash32(seed, a.n, roll, SEED) - hash32(seed, b.n, roll, SEED)).slice(0, this.stock.standing(room, roll, free.length))
     const fixed = spotsOf(seed, ground, held.length, 0, [])
     const spots = [...fixed, ...spotsOf(seed, ground, up.length, roll, fixed)]
     const { lo, hi } = content.rooms[room].level
     const line = [...held, ...up].slice(0, spots.length).map((t, k) => {
-      const p = spots[k], r = t.holds === null ? roll : 0
-      const level = Math.round(lo + (hi - lo) * ground.field(p.x, p.z)) + 1 + hash32(seed, t.n, r, 4, SEED) % 2 + (t.role === 'pro' ? PRO_ABOVE : 0)
+      const p = spots[k], r = fixedPost(t) ? 0 : roll
+      const level = Math.round(lo + (hi - lo) * (t.gate ? GATE_BAND : ground.field(p.x, p.z))) + 1 + hash32(seed, t.n, r, 4, SEED) % 2 + (t.role === 'pro' ? PRO_ABOVE : 0)
       return { ...t, roll: r, level, x: p.x, y: p.y, z: p.z, party: partyOf(hash32(seed, r), t.n, t.biome, level, t.role) }
     })
     this.lines.set(room, { roll, line })
@@ -227,19 +240,36 @@ export class Trainers {
     return t === undefined ? null : t
   }
 
+  /** How near a challenger must be to call her out: her honour sets it. */
+  get reach() {
+    return this.honour < HONOUR.watched ? NOTICE_M * 2 : NOTICE_M
+  }
+
+  get cornered() {
+    return this.honour < HONOUR.cornered
+  }
+
+  #honour(by) {
+    const was = this.honour
+    this.honour = Math.max(0, Math.min(100, was + by))
+    for (const [line, text] of [[HONOUR.watched, 'Word of you has spread. Trainers will single you out from further off.'], [HONOUR.cornered, 'Your name is mud. Trainers will force a fight on you now, and you will not get away.']]) {
+      if (was >= line && this.honour < line) this.game.notices.push(text)
+    }
+  }
+
   /** Whether `t` will call her out when she comes near. */
   ready(t) {
     return !this.down(t) && this.game.clock.seconds >= (this.rearmAt.get(t.n) ?? -Infinity)
   }
 
-  /** The challenger within NOTICE_M who should call her out now, or null. The caller applies `trainer-hail`. */
+  /** The challenger within `reach` who should call her out now, or null. The caller applies `trainer-hail`. */
   due() {
     const { game } = this
     if (game.fight.busy || game.surveying || this.challenged !== null) return null
     const room = game.ground.roomAt(game.player.x, game.player.z)
     for (const t of this.roster) {
       if (t.room !== room || t.role !== 'challenger' || !this.ready(t)) continue
-      if (this.#distance(t) <= NOTICE_M) return t.id
+      if (this.#distance(t) <= this.reach) return t.id
     }
     return null
   }
@@ -247,6 +277,7 @@ export class Trainers {
   // Refusing and fleeing are the one public act (trust.md): known everywhere at once.
   #dishonour(t) {
     this.game.host.publicAct('flee', 'trainer', t.x, t.z)
+    this.#honour(HONOUR.refused)
     this.rearmAt.set(t.n, this.game.clock.seconds + REARM_S)
   }
 
@@ -257,7 +288,7 @@ export class Trainers {
     if (this.game.fight.busy) {
       this.challenged = null
       this.rearmAt.set(t.n, this.game.clock.seconds + REARM_S)
-    } else if (this.#distance(t) > WALK_OFF_M) {
+    } else if (this.#distance(t) > this.reach + WALK_OFF_M - NOTICE_M) {
       this.challenged = null
       this.#dishonour(t)
     }
@@ -269,13 +300,41 @@ export class Trainers {
     return { x: t.x, z: t.z, runV: 0 }
   }
 
-  /** The encounter FightHost.begin takes: one creature out, the rest in reserve, none tameable. */
+  /** The encounter FightHost.begin takes: one creature out, the rest in reserve, none tameable. Her honour low enough, she cannot flee it. */
   encounter(t) {
     const lead = leaderOf(t), danger = Math.min(1, t.level / 60)
     return {
       id: `${SEED},${t.n},${this.fights++}`, trainerN: t.n, trainerRoll: t.roll, xpMul: TRAINER_XP, family: FORMS[lead.form].family, form: lead.form, tier: lead.tier, level: lead.level, danger, roadM: 0, rewardMul: 1 + SPOIL_MUL * danger, reaction: 'stalk',
-      x: t.x, z: t.z, corrupt: null, trainer: { id: t.id }, local: true, pack: t.party.map((p) => ({ ...p })),
+      x: t.x, z: t.z, corrupt: null, trainer: { id: t.id }, pack: t.party.map((p) => ({ ...p })), pinned: this.cornered, ...(this.cornered ? { line: `${t.name} has you cornered` } : {}),
     }
+  }
+
+  // What has `t` in trouble: one more of the room's creatures than they keep, all out at once, a little above them.
+  #trouble(t) {
+    const pool = poolOf(t.biome, t.level)
+    return Array.from({ length: t.party.length + 1 }, (_, k) => {
+      const F = pool[hash32(this.game.world.seed, t.n, t.roll, k, SEED) % pool.length]
+      return { id: `${ID}${t.n}:w${k}`, form: F.form, tier: F.tier, level: t.level + TROUBLE_OVER }
+    })
+  }
+
+  /** The fight `t` needs her in: their creatures stand with hers against what has them in trouble. */
+  helpEncounter(t) {
+    const pack = this.#trouble(t)
+    return { ...this.encounter(t), pinned: false, pack, allies: t.party.map(({ id, form, level }) => ({ id, form, level })), helping: true, form: pack[0].form, tier: pack[0].tier, level: pack[0].level, family: FORMS[pack[0].form].family }
+  }
+
+  /** The encounter of the trainer's fight whose fighter id is `fighterId`, or null for any other id: a friend's fight she joins. */
+  encounterOfFighter(fighterId) {
+    if (!isTrainerFighter(fighterId)) return null
+    const [n, k] = fighterId.slice(ID.length).split(':')
+    const t = this.get(`${ID}${n}`)
+    return k.startsWith('w') ? this.helpEncounter(t) : this.encounter(t)
+  }
+
+  /** The relay would not hold her fight with a trainer: they call again after REARM_S. */
+  refused(enc) {
+    if (enc.trainerN !== undefined) this.rearmAt.set(enc.trainerN, this.game.clock.seconds + REARM_S)
   }
 
   /** A fight finished: a win pays the spoils once; a flight costs her honour; a loss only rearms them. */
@@ -283,8 +342,14 @@ export class Trainers {
     if (enc.trainerN === undefined) return
     const { game } = this, t = this.get(this.cast[enc.trainerN].id)
     if (result.winner === 'players' && !result.fled) {
-      this.beaten.set(t.n, t.holds === null ? enc.trainerRoll : KEPT)
-      if (t.holds === null) this.stock.beaten(t.room, enc.trainerRoll)
+      if (enc.helping === true) {
+        this.helped.add(t.n)
+        this.#honour(HONOUR.helped)
+      } else {
+        this.beaten.set(t.n, fixedPost(t) ? KEPT : enc.trainerRoll)
+        if (!fixedPost(t)) this.stock.beaten(t.room, enc.trainerRoll)
+        this.#honour(HONOUR.won)
+      }
       game.purse = receive(game.purse, rollLoot(`chest-${enc.tier}`, game.world.seed, [t.n, enc.trainerRoll], Math.floor(game.clock.elapsed / 24)))
       if (t.holds !== null) game.locks.gain(t.holds)
     } else if (result.fled) this.#dishonour(t)
@@ -292,7 +357,7 @@ export class Trainers {
   }
 
   save() {
-    return { beaten: [...this.beaten], stock: this.stock.save(), asked: [...this.asked], told: [...this.told], fights: this.fights }
+    return { beaten: [...this.beaten], stock: this.stock.save(), asked: [...this.asked], told: [...this.told], helped: [...this.helped], fights: this.fights, honour: this.honour }
   }
 
   restore(doc) {
@@ -302,7 +367,16 @@ export class Trainers {
     this.now.stamp = null
     this.asked = new Set(doc.asked)
     this.told = new Set(doc.told)
+    this.helped = new Set(doc.helped)
     this.fights = doc.fights
+    this.honour = doc.honour
+  }
+
+  #plea(t) {
+    const foe = this.#trouble(t)[0].form, mine = leaderOf(t).form
+    if (t.trouble === 'trapped') return `Over here! ${foe}s have me penned in and my ${mine} cannot hold them alone. Will you stand with me?`
+    if (t.trouble === 'stuck') return `My ${mine} is caught fast and the ${foe}s are closing on it. I cannot leave it. Please, help me drive them off.`
+    return `I have tracked these ${foe}s for days and I will not get another chance. I cannot take them alone, but the two of us could.`
   }
 
   #hint(t) {
@@ -311,6 +385,8 @@ export class Trainers {
   }
 
   #greeting(t) {
+    if (this.helped.has(t.n)) return 'I would not be standing here but for you. Thank you.'
+    if (t.role === 'needy') return this.#plea(t)
     if (this.down(t)) return t.role === 'wanderer' ? 'Good to see you on the path again.' : 'You fought well. Mind how you go.'
     if (t.role === 'pro') return this.#hint(t)
     if (t.role === 'wanderer') return `I have walked the ${t.biome} for years and I would not trade a day of it.`
@@ -327,14 +403,16 @@ export class Trainers {
       }
     }
     const options = []
-    if (t.role !== 'wanderer' && !this.down(t)) options.push({ id: 'fight', label: t.role === 'pro' ? 'Ask for a fight' : 'Challenge them' })
+    if (t.role === 'needy' && !this.helped.has(t.n)) options.push({ id: 'help', label: 'Help them' })
+    else if (t.role !== 'needy' && t.role !== 'wanderer' && !this.down(t)) options.push({ id: 'fight', label: t.role === 'pro' ? 'Ask for a fight' : 'Challenge them' })
     if (t.teaches !== null && !this.told.has(t.n) && !this.game.trade.known.has(t.teaches)) options.push({ id: 'recipe', label: 'Know any brews?' })
     return { name: t.name, text: this.#greeting(t), options }
   }
 
   hail(t) {
     if (t.role !== 'challenger' || this.down(t)) throw new Error(`trainers: ${t.id} has no challenge for her`)
-    if (this.#distance(t) > NOTICE_M) throw new Error(`trainers: ${this.#distance(t).toFixed(1)} m from ${t.id}, notice reach is ${NOTICE_M}`)
+    if (this.#distance(t) > this.reach) throw new Error(`trainers: ${this.#distance(t).toFixed(1)} m from ${t.id}, notice reach is ${this.reach}`)
+    if (this.cornered) return this.#begin(t, this.encounter(t))
     this.challenged = t
     return this.hailPanel(t)
   }
@@ -345,9 +423,9 @@ export class Trainers {
     return { name: t.name, text: line, forced: true, options: [{ id: 'accept', label: 'Accept' }, { id: 'refuse', label: 'Refuse' }] }
   }
 
-  #begin(t) {
+  #begin(t, enc) {
     if (this.game.fight.busy) throw new Error('trainers: a fight is already on')
-    this.game.fight.begin(this.encounter(t), this.game.player)
+    this.game.fight.begin(enc, this.game.player)
     return { name: t.name, text: '', options: [] }
   }
 
@@ -356,14 +434,18 @@ export class Trainers {
     if (option === 'accept' || option === 'refuse') {
       if (this.challenged === null || this.challenged.n !== t.n) throw new Error(`trainers: ${t.id} has not challenged her`) // by n: the roll may turn mid-answer and re-place them
       this.challenged = null
-      if (option === 'accept') return this.#begin(t)
+      if (option === 'accept') return this.#begin(t, this.encounter(t))
       this.#dishonour(t)
       return { name: t.name, text: 'So that is the kind of trainer you are. People will hear of this.', options: [] }
     }
     if (this.#distance(t) > TALK_M) throw new Error(`trainers: ${this.#distance(t).toFixed(1)} m from ${t.id}, talk reach is ${TALK_M}`)
     if (option === 'fight') {
-      if (t.role === 'wanderer' || this.down(t)) throw new Error(`trainers: ${t.id} will not fight`)
-      return this.#begin(t)
+      if (t.role === 'wanderer' || t.role === 'needy' || this.down(t)) throw new Error(`trainers: ${t.id} will not fight`)
+      return this.#begin(t, this.encounter(t))
+    }
+    if (option === 'help') {
+      if (t.role !== 'needy' || this.helped.has(t.n)) throw new Error(`trainers: ${t.id} needs no help`)
+      return this.#begin(t, this.helpEncounter(t))
     }
     if (option === 'recipe') {
       if (t.teaches === null) throw new Error(`trainers: ${t.id} knows no recipe`)

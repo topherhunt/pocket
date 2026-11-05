@@ -117,7 +117,7 @@ export function createRoomWorld({ graph, content, seed, shape }) {
   const zones = []
   for (const r of R) r.c.pois.filter((p) => p.kind === 'corruption').forEach((p, k) => {
     const a = (r.id * 2.399 + k * 1.7), at = { x: r.x + Math.cos(a) * r.rad * 0.4, z: r.z + Math.sin(a) * r.rad * 0.4 }
-    const level = p.whole ? r.c.level.hi + CONTENT.corrupt.zoneOver : p.guard.level
+    const level = p.whole ? r.c.level.lo : p.guard.level
     const tier = p.whole ? guardTier(level) : p.guard.tier
     const id = p.whole ? `room${r.id}` : `glade${r.id}_${k}`
     const g = guardianAt({ id, tier, level, biome: r.c.biome }, { x: at.x + 5, z: at.z, y: SEA_OFFSET, inside: [at.x, at.z - 10] }, { seed }), m = g.members[0]

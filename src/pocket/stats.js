@@ -29,6 +29,9 @@ export function formStats(form, level) {
 
 export { worth }
 
+/** What corruption multiplies every stat of a creature by, at its ordinary level (danger.md, Corruption). */
+export const CORRUPT_STATS = 2
+
 /** A fighter of `form` at `level`, at full health, for combat.js. */
 export function fighter(id, form, level, extra = {}) {
   const F = FORMS[form]
@@ -36,3 +39,12 @@ export function fighter(id, form, level, extra = {}) {
   const s = formStats(form, level)
   return { id, form, family: F.family, tier: F.tier, elements: F.elements, level, ...s, hp: s.maxHp, moves: F.moves.map((n) => MOVES[n]), temperament: F.temperament, wildness: F.wildness, ...extra }
 }
+
+/** The fighter of a wild pack member `{ id, form, level, corrupt }`. */
+export function wildFighter({ id, form, level, corrupt }) {
+  const f = fighter(id, form, level), k = corrupt ? CORRUPT_STATS : 1
+  return { ...f, maxHp: f.maxHp * k, hp: f.maxHp * k, might: f.might * k, guard: f.guard * k, speed: f.speed * k }
+}
+
+/** The fighter of a creature on her side that no player owns: a trainer's, in a fight she came to help with. */
+export const allyFighter = (a) => ({ ...wildFighter(a), respect: 100 })

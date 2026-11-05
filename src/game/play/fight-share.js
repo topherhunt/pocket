@@ -7,15 +7,15 @@ import { PER_SIDE, invited } from '../../pocket/netplay.js'
 // Seconds a start or join may wait for the relay's answer; the relay itself drops a silent client after DROP_S (netplay.js).
 const ANSWER_S = 10
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-const wildOf = (c) => ({ id: c.id, form: c.form, level: c.level, x: c.x, z: c.z })
+const wildOf = (c) => ({ id: c.id, form: c.form, level: c.level, corrupt: c.corrupt !== null, x: c.x, z: c.z })
 
 export class FightShare {
   /**
-   * `netplay` the room's Netplay; `host` the FightHost; `real` the WildWorld (the host's own `wild` may wrap it for guardians); `guardianEnc(id)` the encounter of a guardian's fighter id, else null;
+   * `netplay` the room's Netplay; `host` the FightHost; `real` the WildWorld (the host's own `wild` may wrap it for guardians); `standingEnc(id)` the encounter of a guardian's, keeper's or trainer's fighter id, else null;
    * `refused(enc)` a fight the relay would not hold (the creatures are released first).
    */
-  constructor({ netplay, host, real, guardianEnc, refused }) {
-    Object.assign(this, { host, real, guardianEnc, refused })
+  constructor({ netplay, host, real, standingEnc, refused }) {
+    Object.assign(this, { host, real, standingEnc, refused })
     this.pending = null // { enc, you } this client's start or join, sent and not yet answered
     this.fn = new FightNet(netplay, {
       start: (sf, mine) => { if (mine) this.#seat(sf) },
@@ -40,14 +40,16 @@ export class FightShare {
   /** Sends the start of a fight over `enc`'s pack; the session opens when the relay's start event comes back. */
   begin(enc, you) {
     const { host } = this
-    const wild = enc.pack.map((p) => { const at = host.wild.byId.get(p.id); return { id: p.id, form: p.form, level: p.level, x: at.x, z: at.z } })
+    const placed = (p) => { const at = host.wild.byId.get(p.id); return { id: p.id, form: p.form, level: p.level, corrupt: p.corrupt === true, x: at.x, z: at.z } }
+    const wild = enc.pack.filter((p) => !p.reserve).map(placed)
+    const rules = { reserve: enc.pack.filter((p) => p.reserve).map(placed), allies: (enc.allies ?? []).map((a) => ({ ...a, corrupt: false, x: enc.x, z: enc.z })), sharp: enc.gate === true || enc.trainerN !== undefined, pinned: enc.pinned === true, corrupt: !!enc.corrupt, potions: enc.potions ?? 0 }
     this.pending = { enc, you: { x: you.x, z: you.z }, age: 0 }
-    if (!this.fn.start({ seed: host.seedOf(enc), at: this.pending.you, wild, roster: rosterOf(host.party, host.health.hp, enc.pack.length) })) throw new Error('FightShare: start not sent on a welcomed client')
+    if (!this.fn.start({ seed: host.seedOf(enc), at: this.pending.you, wild, roster: rosterOf(host.party, host.health.hp, wild.length), rules })) throw new Error('FightShare: start not sent on a welcomed client')
   }
 
   /** The peer fight she is invited to join (within INVITE_M of its place or any foe still standing, room on its side), or null. */
   invitation(you) {
-    if (this.host.busy || !this.ready) return null
+    if (this.host.busy || !this.ready || this.host.spent) return null
     let best = null, bd = Infinity
     for (const sf of this.fn.fights.values()) {
       if (sf.over || sf.members.has(this.fn.n)) continue
@@ -105,14 +107,14 @@ export class FightShare {
     this.host.attach(sf, p.enc ?? this.#encOf(sf), p.you)
   }
 
-  // The encounter of a fight she joined: a guardian's, else the lead creature's own record from this client's world.
+  // The encounter of a fight she joined: a guardian's, keeper's or trainer's, else the lead creature's own record from this client's world.
   #encOf(sf) {
     const [lead] = sf.wild.keys()
-    const g = this.guardianEnc(lead)
-    if (g !== null) return g
+    const standing = this.standingEnc(lead)
+    if (standing !== null) return standing
     const c = this.real.byId.get(lead)
     if (c === undefined) throw new Error(`FightShare: joined fight ${sf.id} over ${lead}, which this client's world lacks`)
-    return { id: c.id, family: c.family, form: c.form, tier: c.tier, level: c.level, danger: c.danger, roadM: c.roadM, rewardMul: c.rewardMul, reaction: c.reaction, x: c.x, z: c.z, corrupt: c.corrupt, pack: [...sf.wild.values()].map((w) => ({ id: w.id, form: w.form, level: w.level })) }
+    return { id: c.id, family: c.family, form: c.form, tier: c.tier, level: c.level, danger: c.danger, roadM: c.roadM, rewardMul: c.rewardMul, reaction: c.reaction, x: c.x, z: c.z, corrupt: c.corrupt, pack: [...sf.wild.values()].map((w) => ({ id: w.id, form: w.form, corrupt: w.corrupt, level: w.level })) }
   }
 
   #round(sf, r) {

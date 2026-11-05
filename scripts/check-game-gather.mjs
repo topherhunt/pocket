@@ -156,7 +156,7 @@ try {
   const seat = (g) => {
     const netplay = new Netplay({ room: 'gather-1', url: `ws://127.0.0.1:${PORT}/ws`, onState: () => {} })
     nets.push(netplay)
-    return { g, netplay, share: g.fight.share = new FightShare({ netplay, host: g.fight, real: g.wild, guardianEnc: (id) => g.guardians.encounterOfFighter(id), refused: (e) => g.guardians.refused(e) }) }
+    return { g, netplay, share: g.fight.share = new FightShare({ netplay, host: g.fight, real: g.wild, standingEnc: (id) => g.guardians.encounterOfFighter(id) ?? g.trainers.encounterOfFighter(id), refused: (e) => g.guardians.refused(e) }) }
   }
   const A = seat(player('gather-1')), B = seat(player('gather-1'))
   const step = async (done, what, ms = 8000) => {
