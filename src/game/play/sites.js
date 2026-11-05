@@ -1,0 +1,79 @@
+// Where chests and trainers stand: walk nodes away from doors and town discs, picked by hash (design/pocket/systems/trainers.md, economy.md). Derived here so the package's hash stays with the terrain. Three-free.
+
+import { hash32 } from '../../sim/score.js'
+
+const DOOR_CLEAR_M = 30
+const SAFE_CLEAR_M = 15
+const CHEST_APART_M = 25
+const CHEST_SEED = 5519
+const ROAD_STEP = 8
+/** The key's first number: no forage cell lies this far out. */
+const CHEST_CELL = 1e6
+
+const TABLE_BY_LEVEL = [[16, 'chest-H'], [36, 'chest-C'], [56, 'chest-S'], [Infinity, 'chest-F']]
+
+/** The ground of room `room` a careful walker keeps to, as [{ x, z }]: its roads and the shortest walks between its doors and exits. */
+export function waysOf(world, room) {
+  const { nodes, edges } = world.walk
+  const here = new Map(nodes.filter((n) => n.room === room).map((n) => [n.id, n]))
+  const links = new Map([...here.keys()].map((id) => [id, []]))
+  for (const e of edges) {
+    if (e.kind === 'door' || !here.has(e.a) || !here.has(e.b)) continue
+    links.get(e.a).push([e.b, e.w])
+    links.get(e.b).push([e.a, e.w])
+  }
+  const ends = [...here.values()].filter((n) => n.kind === 'door' || n.kind === 'exit')
+  const on = new Set()
+  for (const from of ends) {
+    const dist = new Map([[from.id, 0]]), back = new Map(), open = [from.id]
+    while (open.length > 0) {
+      open.sort((a, b) => dist.get(b) - dist.get(a))
+      const id = open.pop()
+      for (const [to, w] of links.get(id)) {
+        const d = dist.get(id) + w
+        if (d < (dist.get(to) ?? Infinity)) {
+          if (!dist.has(to)) open.push(to)
+          dist.set(to, d)
+          back.set(to, id)
+        }
+      }
+    }
+    for (const end of ends) for (let id = end.id; id !== undefined && !on.has(id); id = back.get(id)) on.add(id)
+  }
+  const { x0, z0, x1, z1 } = world.roomBounds.find((b) => b.room === room)
+  const roads = world.roads.flatMap((r) => r.pts.filter((p, i) => i % ROAD_STEP === 0 && p[0] >= x0 && p[0] <= x1 && p[2] >= z0 && p[2] <= z1).map(([x, , z]) => ({ x, z })))
+  return [...[...on].map((id) => here.get(id)), ...roads]
+}
+
+/** The glades of room `room` clear of its doors and safe discs, each with its `degree` on the walk graph. */
+export function quietNodes(world, room) {
+  const { nodes, edges } = world.walk
+  const here = nodes.filter((n) => n.room === room)
+  const doors = here.filter((n) => n.kind === 'door' || n.kind === 'exit')
+  const safe = world.places.safe[room] ?? []
+  const degree = new Map()
+  for (const e of edges) for (const id of [e.a, e.b]) degree.set(id, (degree.get(id) ?? 0) + 1)
+  return here
+    .filter((n) => n.kind === 'glade' && doors.every((d) => Math.hypot(d.x - n.x, d.z - n.z) >= DOOR_CLEAR_M) && safe.every((s) => Math.hypot(s.x - n.x, s.z - n.z) >= s.r + SAFE_CLEAR_M))
+    .map((n) => ({ ...n, degree: degree.get(n.id) ?? 0 }))
+}
+
+/** `count` of `nodes` at least `apart` metres from each other, in hashed order under `rank`; fewer when the room cannot hold them. */
+export function spread(nodes, count, apart, rank) {
+  const out = []
+  for (const n of [...nodes].sort((a, b) => rank(a) - rank(b) || a.id - b.id)) {
+    if (out.length === count) break
+    if (out.every((q) => Math.hypot(q.x - n.x, q.z - n.z) >= apart)) out.push(n)
+  }
+  return out
+}
+
+/** One chest per loot point of interest: dead ends first, as [{ key, room, x, y, z, table }]. */
+export function chestsOf(world) {
+  return world.content.rooms.flatMap((room) => {
+    const count = room.pois.filter((p) => p.kind === 'loot').length
+    const table = TABLE_BY_LEVEL.find(([top]) => room.level.hi < top)[1]
+    const rank = (n) => (n.degree === 1 ? 0 : 2 ** 32) + hash32(world.seed, n.id, CHEST_SEED)
+    return spread(quietNodes(world, room.id), count, CHEST_APART_M, rank).map((n, k) => ({ key: [CHEST_CELL, room.id, k], room: room.id, x: n.x, y: n.y, z: n.z, table }))
+  })
+}

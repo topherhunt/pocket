@@ -121,6 +121,14 @@ export function picks(fight, pid, intent, kit = null) {
   return { stance: intent === 'ruthless' || intent === 'reckless' || pressed ? 'ruthless' : 'noble', actions }
 }
 
+/** Which of `pid`'s bench to call out this round, best first: enough to match the wild, and one more against a lone foe at or over her best. */
+export function callsFor(fight, pid) {
+  const mine = out(fight, pid), wild = wildStanding(fight)
+  if (mine.length === 0 || wild.length === 0) return []
+  const want = Math.max(wild.length - mine.length, wild.length === 1 && wild[0].level >= Math.max(...mine.map((c) => c.level)) ? 1 : 0)
+  return bench(fight, pid).sort((a, b) => b.level - a.level || b.hp - a.hp).slice(0, want).map((c) => c.id)
+}
+
 // The most `a` could take off `d` in a round: its strongest move on the top roll, with its crit if it has one.
 function maxHit(a, d) {
   let top = 0

@@ -19,7 +19,7 @@ const OPENING = ['wreck', 'survivor', 'pocket', 'hut-bed', 'first-win', 'town', 
 /** The swim's minute over the Vault's (check-v5-play's share). */
 const SWIM_SHARE = [0.5, 0.75]
 /** PocketGame's event types (game.js header). */
-const EVENTS = new Set(['tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'door-touch', 'buy-slot', 'creature-talk', 'creature-lead', 'creature-release', 'creature-feed', 'tend', 'shop-buy', 'shop-sell', 'brew', 'use-item', 'forage', 'swimquest', 'vault-open', 'portal-enter'])
+const EVENTS = new Set(['rite', 'trainer-hail', 'trainer-talk', 'trainer-choose', 'tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'door-touch', 'buy-slot', 'creature-talk', 'creature-lead', 'creature-release', 'creature-feed', 'tend', 'shop-buy', 'shop-sell', 'brew', 'use-item', 'forage', 'swimquest', 'vault-open', 'portal-enter'])
 const MAX_TICKS = 3_000_000
 /** The first creature takes at least this long to L30 (00-requirements, pacing). */
 const L30_MINUTES = 180
@@ -56,7 +56,7 @@ if (pkg !== null) {
   const required = bot.required.map((g) => g.id).sort((a, b) => a - b)
   const beaten = beats.filter((b) => b.name === 'guardian').map((b) => Number(b.detail.split(' ')[0])).sort((a, b) => a - b)
   check(beaten.length === required.length && beaten.every((id, i) => id === required[i]), `every required guardian is beaten, once each (${required.length})`, beaten.join(','))
-  check(tail.filter((n) => n === 'swim').length === 1 && tail.every((n) => ['guardian', 'swim', 'vault', 'portal'].includes(n)) && tail.at(-2) === 'vault' && tail.at(-1) === 'portal', 'after the opening: guardians with one swim among them, then the Vault, then the portal', tail.join(' ').replace(/(guardian )+/g, 'guardian* '))
+  check(tail.filter((n) => n === 'swim').length === 1 && tail.every((n) => ['guardian', 'swim', 'apex', 'vault', 'portal'].includes(n)) && tail.at(-2) === 'vault' && tail.at(-1) === 'portal', 'after the opening: guardians and apexes with one swim among them, then the Vault, then the portal', tail.join(' ').replace(/(guardian )+/g, 'guardian* '))
 
   const at = (n) => { const b = beats.find((q) => q.name === n); return b === undefined ? null : b.minute }
   const swim = at('swim'), vault = at('vault')

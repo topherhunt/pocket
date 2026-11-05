@@ -61,6 +61,7 @@ Light and fire items (`lantern-oil`, `flint-and-steel`, `glowstone`, `flare-gun`
 | Ruin caches (placed: half the spots within 40 m of a labyrinth's reach; the overworld has no other ruins) | coin, sigils, rope, lodestone, shinies, an empty pocket, rarely a relic |
 | Scree (placed: canyon and desert open ground, 10% of spots) | flint |
 | Travellers' purses (`traveler-H` to `traveler-A`) | coin by the traveller's tier; jade at F, ruby and sapphire at A |
+| Chests (`chest-H` to `chest-F`, placed: one per loot point of a room, dead ends first, by the room's top level; `src/game/play/sites.js`) | coin, potions, flint, gems by tier. A chest refills like a picked spot, 48-120 hours on at an hour of its own (`src/game/play/shop.js`). Also a beaten trainer's spoils |
 | Leafkin trade | for jade or a shiny: bog iron, lodestone, sleep powder, moonbell, agaric cap |
 | Bonewarden trade | for a `frostbell-posy`: rimesilver, glacier lichen |
 | Foraging (placed: `Forage`, every biome and the shore) | every ingredient ([brewing.md](brewing.md)) |

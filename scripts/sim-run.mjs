@@ -301,9 +301,11 @@ function writeAll(status) {
   lastWrite = wall()
   trace.status = status
   trace.minutes = +bot.minutes.toFixed(2)
+  trace.spent = bot.spent
   trace.ticks = bot.ticks
   trace.wall = +wall().toFixed(1)
   trace.fights = { ...bot.fights }
+  trace.applied = game.log.reduce((n, ev) => { n[ev.type] = (n[ev.type] ?? 0) + 1; return n }, {})
   trace.beaten = [...game.progress.guardians]
   trace.generated = new Date().toISOString()
   if (trace.map === null) {

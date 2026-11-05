@@ -84,6 +84,11 @@ export function worldGround({ world, manifest, tiles }) {
   }
 
   return {
+    /** False while the tile under (x, z) is in the package but not streamed in: every other read there throws. */
+    loaded(x, z) {
+      const k = columnOf(x, z), name = tileName(k.i, k.j)
+      return tiles.has(name) || !known.has(name)
+    },
     surface(x, z) {
       const y = floorOf(x, z)
       return y === null ? sea : y

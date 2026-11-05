@@ -29,7 +29,7 @@ function underside(asset, clip) {
 }
 
 /** Everyone to draw: the survivor first, FOLK_PER_TOWN per town, then a hermit per hermitage, as { id, gender, look, outfit, clip, x, y, z, heading, seat }. `wardrobes` is { male, female } of loadWardrobe's `looks`; `ground.surface(x, z)` seats the townsfolk. */
-export function peopleOf(world, ground, wardrobes) {
+export function peopleOf(world, ground, wardrobes, trainers) {
   const { survivor, towns, hermitages } = world.places
   const out = [{ id: 'survivor', gender: 'male', look: NAMED.survivor, outfit: 'survivor', clip: 'sit-idle', x: survivor.x, y: survivor.y, z: survivor.z, heading: survivor.yaw, seat: survivor.seat }]
   for (const town of towns) {
@@ -44,6 +44,10 @@ export function peopleOf(world, ground, wardrobes) {
   for (const h of hermitages) {
     const gender = hash32(h.seed, 0x4e41) % 2 === 0 ? 'male' : 'female'
     out.push({ id: h.id, gender, look: rollHumanLook(h.seed, gender), outfit: gender === 'male' ? 'm-hermit' : 'f-hermit', clip: 'idle', x: h.foot.x, y: h.foot.y, z: h.foot.z, heading: h.yaw, seat: 0 })
+  }
+  for (const t of trainers) {
+    const gender = t.seed % 2 === 0 ? 'male' : 'female'
+    out.push({ id: t.id, gender, look: rollHumanLook(t.seed, gender), outfit: townOutfit(wardrobes[gender], t.biome, 'trader', t.seed), clip: 'idle', x: t.x, y: t.y, z: t.z, heading: (t.seed % 628) / 100, seat: 0 })
   }
   return out
 }
@@ -61,7 +65,7 @@ function logMesh(survivor) {
 /**
  * Adds the people to `scene`. Returns { update(x, z, seconds, dt), stats, dispose() }; call update every frame after the camera moved. `camera` culls the baked bodies to its frustum.
  */
-export async function mountPeople({ scene, camera, world, ground }) {
+export async function mountPeople({ scene, camera, world, ground, trainers }) {
   const meshes = {}
   for (const g of ['male', 'female']) meshes[g] = await loadPeopleMesh(HUMAN_MESH[g])
   const wardrobes = {}
@@ -87,7 +91,7 @@ export async function mountPeople({ scene, camera, world, ground }) {
   const log = logMesh(world.places.survivor)
   scene.add(log)
 
-  const people = peopleOf(world, ground, { male: wardrobes.male.looks, female: wardrobes.female.looks }).map((p) => ({ ...p, puppet: null, d: Infinity }))
+  const people = peopleOf(world, ground, { male: wardrobes.male.looks, female: wardrobes.female.looks }, trainers).map((p) => ({ ...p, puppet: null, d: Infinity }))
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0)
 
   function release(p) {

@@ -10,6 +10,7 @@ import { easeAir } from './posture.js'
 import { mulberry32 } from '../sim/mathx.js'
 import { cellGroup, SPAWN } from './spawn.js'
 import { HABITATS, TIER_ORDER, WATER, reactionOf } from './habitat.js'
+import { STANDS_ABOVE } from './gather.js'
 import { CLEARING, zoneLevel } from './clearing.js'
 import { levelScale } from './stats.js'
 import { STARTLE_M, notices, packFor, senseM } from './encounter.js'
@@ -132,6 +133,13 @@ export class WildWorld {
   dump() {
     return this.list.filter((c) => !c.dying).map((c) => ({ id: c.id, species: c.form, tier: c.tier, level: c.level, x: c.x, z: c.z, state: c.mode }))
       .sort((a, b) => (a.id < b.id ? -1 : 1))
+  }
+
+  /** The free creatures within `m` of (x, z) who could come to a fight there, nearest first: no guard leaves its post, no apex answers a skirmish, no swimmer comes ashore. */
+  strangers(x, z, m) {
+    const dry = this.#ok(false, x, z)
+    return this.list.filter((c) => c.mode !== 'engaged' && c.mode !== 'gone' && c.dying === null && !c.guard && c.tier !== 'A' && c.swims !== dry && Math.hypot(c.x - x, c.z - z) <= m)
+      .sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z) || (a.id < b.id ? -1 : 1))
   }
 
   /** Hold a creature (or every id in the list) still and facing you: a fight has it. */
@@ -512,7 +520,7 @@ export class WildWorld {
 
   #step(c, you, dt) {
     const s = this.#sched(c, this.now)
-    const reaction = c.reaction
+    const reaction = c.reaction === 'flee' && you.top - c.level > STANDS_ABOVE ? 'stalk' : c.reaction
     const face = (x, z) => { c.heading = Math.atan2(z - c.z, x - c.x) }
     // Moves c by v*dt toward (tx, tz) in the world, however far the schedule has drifted from it meanwhile.
     const move = (tx, tz, v) => {

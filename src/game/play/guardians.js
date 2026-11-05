@@ -4,8 +4,12 @@
 
 import { guardianAt } from '../../v5/wild.js'
 import { isQuestFighter } from './quest-fight.js'
+import { NAMES, isTrainerFighter, poolOf } from './trainers.js'
+import { rollLoot } from '../../pocket/items/index.js'
 import { FORMS, levelScale } from '../../pocket/stats.js'
 import { CLEARING } from '../../pocket/clearing.js'
+import { hash32 } from '../../sim/score.js'
+import { receive } from '../../v2/shops/economy.js'
 import { WILD as WILD_WORLD } from '../../pocket/wild-world.js'
 import { rasterAt } from '../../world/raster.js'
 
@@ -18,31 +22,62 @@ export const REARM_S = 30
 
 const ID = 'guardian:'
 const isGuardianId = (id) => id.startsWith(ID)
-const isStanding = (id) => isGuardianId(id) || isQuestFighter(id)
+const isStanding = (id) => isGuardianId(id) || isQuestFighter(id) || isTrainerFighter(id)
 const REFUSED = Object.freeze({ ok: false, why: 'guardian' })
+/** Doors below this level keep their wild creature: a keeper's four is no first gate. */
+const KEEPER_FROM = 15
+const KEEPER_SEED = 4409
+const KEEPER_BESIDE_M = 3
+const SPOIL_MUL = 1.5
+
+const keeperSize = (level) => (level < 25 ? 4 : level < 40 ? 5 : 6)
+
+// Which doors a trainer keeps: of all fight gates more than half (combat.md, Who fights), the corrupt ones staying creatures.
+function keptDoors(world) {
+  const want = Math.floor(world.places.guardians.length / 2) + 1
+  const open = world.places.guardians.filter((g) => !g.corrupt && g.level >= KEEPER_FROM).sort((a, b) => hash32(world.seed, a.id, KEEPER_SEED) - hash32(world.seed, b.id, KEEPER_SEED))
+  if (open.length < want) throw new Error(`guardians: ${open.length} doors can take a keeper, ${want} wanted`)
+  return new Set(open.slice(0, want).map((g) => g.id))
+}
+
+// The trainer blocking door `g`: its guardian form leads, the rest are theirs, two out at first and the others sent as they are needed.
+function keeperOf(world, g, form, tier, dir) {
+  const pool = poolOf(g.biome, g.level), seed = hash32(world.seed, g.id, KEEPER_SEED, 1)
+  const party = Array.from({ length: keeperSize(g.level) }, (_, k) => {
+    const F = k === 0 ? { form, tier } : pool[hash32(seed, k) % pool.length]
+    return { id: k === 0 ? `${ID}${g.id}` : `${ID}${g.id}:${k}`, form: F.form, tier: F.tier, level: Math.max(1, g.level - k), ...(k > 1 ? { reserve: true } : {}) }
+  })
+  const x = g.x - dir.z * KEEPER_BESIDE_M, z = g.z + dir.x * KEEPER_BESIDE_M
+  return { id: `keeper:${g.id}`, name: `${NAMES[seed % NAMES.length]} of the ${g.biome}`, biome: g.biome, seed, x, y: g.y, z, party, potions: 1 + Math.floor(g.level / 20) }
+}
 
 /**
  * Every guardian of `world` with its creature: { ...record, form, family, tier, elements, size, fighterId, dir: { x, z } }. `bodies` is roster.json's `forms`. A corrupt guardian is CLEARING.size bigger than its level makes it.
  * The record's level already carries the corrupt +4 (planContent), so nothing is stacked on it here.
  */
 export function guardianRoster(world, bodies) {
+  const kept = keptDoors(world)
   return world.places.guardians.map((g) => {
     const m = guardianAt(world.content.guardians.find((c) => c.id === g.id), { x: g.door.x, z: g.door.z, y: g.door.y, inside: [g.x, g.z] }, { seed: world.seed })
     const member = m.members[0], F = FORMS[member.form], body = bodies[member.form.toLowerCase()]
     if (body === undefined) throw new Error(`guardians: no roster body for ${member.form}`)
+    const dir = { x: Math.cos(g.yaw), z: Math.sin(g.yaw) }
     return {
       ...g, form: member.form, family: m.family, tier: member.tier, elements: F.elements, fighterId: `${ID}${g.id}`,
-      size: body.sizeM * levelScale(g.level) * (g.corrupt ? CLEARING.size : 1), dir: { x: Math.cos(g.yaw), z: Math.sin(g.yaw) },
+      size: body.sizeM * levelScale(g.level) * (g.corrupt ? CLEARING.size : 1), dir,
+      keeper: kept.has(g.id) ? keeperOf(world, g, member.form, member.tier, dir) : null,
     }
   })
 }
 
-/** WildWorld's side of FightHost for ids that are guardians or a quest's foe: they are not in the WildWorld, so they stand still and are never removed. */
+/** WildWorld's side of FightHost for ids that are guardians, trainers' creatures or a quest's foe: they are not in the WildWorld, so they stand still and are never removed. */
 class GuardianWild {
   constructor(wild, guardians) {
     this.wild = wild
     this.byId = { get: (id) => (isStanding(id) ? guardians.stand(id) : wild.byId.get(id)) }
   }
+  strangers(x, z, m) { return this.wild.strangers(x, z, m) }
+  freeze(ids) { this.wild.freeze(ids) }
   remove(ids, opts) { this.wild.remove(ids.filter((id) => !isStanding(id)), opts) }
   bolt(ids, from) { this.wild.bolt(ids.filter((id) => !isStanding(id)), from) }
   release(ids) { this.wild.release(ids.filter((id) => !isStanding(id))) }
@@ -62,10 +97,16 @@ export class Guardians {
     return this.game.progress.guardians.has(id)
   }
 
-  /** Where a guardian's or a quest foe's fighter stands, for FightHost. */
+  /** The trainers blocking doors, for the people drawn in the world. */
+  keepers() {
+    return this.roster.filter((g) => g.keeper !== null).map((g) => g.keeper)
+  }
+
+  /** Where a guardian's, a trainer's or a quest foe's fighter stands, for FightHost. */
   stand(fighterId) {
+    if (isTrainerFighter(fighterId)) return this.game.trainers.stand(fighterId)
     if (isQuestFighter(fighterId)) return { x: this.questAt.x, z: this.questAt.z, runV: 0 }
-    const g = this.byId.get(Number(fighterId.slice(ID.length)))
+    const g = this.byId.get(Number(fighterId.slice(ID.length).split(':')[0]))
     if (g === undefined) throw new Error(`guardians: no guardian ${fighterId}`)
     return { x: g.x, z: g.z, runV: 0 }
   }
@@ -96,11 +137,13 @@ export class Guardians {
     const g = this.byId.get(id)
     if (g === undefined) throw new Error(`guardians: no guardian ${id}`)
     const danger = Math.min(1, g.level / 60)
-    return {
+    const enc = {
       id: String(g.id), guardian: g.id, family: g.family, form: g.form, tier: g.tier, level: g.level, danger, roadM: 0, rewardMul: 1 + WILD_WORLD.hunger * danger, reaction: 'stalk',
       x: g.x, z: g.z, corrupt: g.corrupt ? `door${g.id}` : null, trainer: { guardian: g.id },
       pack: [{ id: g.fighterId, form: g.form, tier: g.tier, level: g.level }],
     }
+    if (g.keeper === null) return enc
+    return { ...enc, gate: true, local: true, potions: g.keeper.potions, rewardMul: 1 + SPOIL_MUL * danger, pack: g.keeper.party.map((p) => ({ ...p })) }
   }
 
   /** The encounter of the guardian whose fighter id is `fighterId`, or null for any other id. */
@@ -121,6 +164,7 @@ export class Guardians {
     if (this.beaten(id)) throw new Error(`guardians: guardian ${id} is already beaten`)
     const d = Math.hypot(g.x - game.player.x, g.z - game.player.z)
     if (d > ENGAGE_M) throw new Error(`guardians: ${d.toFixed(1)} m from guardian ${id}, engage reach is ${ENGAGE_M}`)
+    if (g.keeper !== null) game.notices.push(`${g.keeper.name} blocks the door.`)
     return game.fight.begin(this.encounter(id), game.player)
   }
 
@@ -130,7 +174,9 @@ export class Guardians {
   fightDone(result, enc) {
     if (enc.guardian === undefined) return enc.corrupt ? 'corrupt' : null
     if (result.winner === 'players' && !result.fled) {
-      this.game.progress.beat(enc.guardian, this.game.world.content)
+      const { game } = this, g = this.byId.get(enc.guardian)
+      game.progress.beat(enc.guardian, game.world.content)
+      if (g.keeper !== null) game.purse = receive(game.purse, rollLoot(`chest-${g.tier}`, game.world.seed, [g.id], Math.floor(game.clock.elapsed / 24)))
       return 'beaten'
     }
     this.rearmAt.set(enc.guardian, this.game.clock.seconds + REARM_S)

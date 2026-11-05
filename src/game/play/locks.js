@@ -1,4 +1,4 @@
-// The story's locks at their doors (design/pocket/systems/v5-client.md §C Guardians and locks). Three-free. An ability lock is open while her party holds its element; any other opens for good when she first stands in its key room, and Progress saves that. Until then a disc across the door is sealed, as a guardian's half disc is (guardians.js sealWalkGround, guardRule). Nothing renders the seal yet.
+// The story's locks at their doors (design/pocket/systems/v5-client.md §C Guardians and locks). Three-free. An ability lock is open while her party holds its element; any other opens for good when she beats the trainer who holds its key, or first stands in its key room if no one does, and Progress saves that. Until then a disc across the door is sealed, as a guardian's half disc is (guardians.js sealWalkGround, guardRule). Nothing renders the seal yet.
 
 import { FORMS } from '../../pocket/stats.js'
 
@@ -35,16 +35,21 @@ export class Locks {
     return -1
   }
 
-  /** One frame: her arrival in a room opens the locks it is the key of, and a shut lock she walks up to says what it wants. */
+  /** She has what lock `id` wants. */
+  gain(id) {
+    const { game } = this
+    game.progress.locks.add(id)
+    game.notices.push(`You now have ${this.list.find((l) => l.id === id).what}.`)
+  }
+
+  /** One frame: her arrival in a room opens the locks it is the unheld key of, and a shut lock she walks up to says what it wants. */
   update() {
     const { game } = this, { x, z } = game.player
     const room = game.ground.roomAt(x, z)
     if (room !== this.room) {
       this.room = room
       for (const l of this.list) {
-        if (l.key !== room || l.kind === 'ability' || game.progress.isOpen(l.id)) continue
-        game.progress.locks.add(l.id)
-        game.notices.push(`You now have ${l.what}.`)
+        if (l.key === room && l.kind !== 'ability' && !game.progress.isOpen(l.id) && game.trainers.holderOf(l.id) === null) this.gain(l.id)
       }
     }
     const now = game.clock.seconds

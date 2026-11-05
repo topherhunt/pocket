@@ -99,6 +99,13 @@ export class Party {
     return [...this.pocket.six].map((id) => this.get(id)).map((c) => fighter(c.id, c.form, c.level, { hp: c.hp, respect: c.respect, moves: c.moves.map((n) => MOVES[n]) }))
   }
 
+  /** The level of her strongest. */
+  top() {
+    let best = 0
+    for (const id of this.pocket.six) best = Math.max(best, this.get(id).level)
+    return best
+  }
+
   /** The walkers fit to come out first, at most `n`. */
   out(n) {
     return [...this.pocket.walking].map((id) => this.get(id)).filter((c) => this.fit(c)).slice(0, n).map((c) => c.id)
@@ -199,6 +206,11 @@ export class Party {
   healAll() {
     for (const c of this.creatures.values()) c.hp = c.maxHp
     this.rewalk()
+  }
+
+  /** A lost fight: every creature's progress toward its next level is gone; levels stay. */
+  forgetXp() {
+    for (const c of this.creatures.values()) c.xp = 0
   }
 
   /** Brewed heal on one creature outside a fight; a revive on a spent one. Returns false when the item has nothing to do. */

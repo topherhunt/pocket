@@ -2,7 +2,7 @@
 //
 // `steps()` yields at each beat, so a browser driver can photograph them; `run()` drains it. `roster: 'single'` tames only the Water creature the swim needs.
 
-import { TAME_ABOVE, picks } from '../../pocket/sim/policy.js'
+import { TAME_ABOVE, callsFor, picks } from '../../pocket/sim/policy.js'
 import { menu } from '../../pocket/field.js'
 import { WALKING } from '../../pocket/pocket.js'
 import { evolveLevel } from '../../pocket/evolution.js'
@@ -23,10 +23,11 @@ import { RECIPES, TRAIT_OF, brew } from '../../pocket/items/recipes.js'
 import { mixes } from '../../pocket/sim/kit.js'
 import { brewables, flaskShort, sellOffers } from '../../v2/shops/economy.js'
 import { Memory } from './memory.js'
+import { HUMAN, WALK_MPS, roundSeconds } from './human-time.js'
 import { beeline, Gates, nearestNode, pathCost, route, walkGraph } from './route.js'
 
 const DT = 0.1
-const STEP_M = 1.4 * DT
+const STEP_M = WALK_MPS * DT
 const STAND_M = 1.7
 const KNEEL_DROP_M = 0.6
 const FIGHT_PRESSES = 2000
@@ -130,6 +131,7 @@ export class Bot {
     this.walk = walkGraph(this.world)
     this.gates = new Gates(this.world, (id) => game.guardians.beaten(id), (l) => game.locks.open(l))
     this.ticks = 0
+    this.spent = { fight: 0, menu: 0 } // human seconds beyond walking
     this.fights = { all: 0, won: 0, lost: 0, fled: 0, spent: 0, tamed: 0, guardian: 0 }
     this.brewed = 0
     this.beats = []
@@ -149,6 +151,13 @@ export class Bot {
     this.apexing = false // past the guardians: she tames only the six
     const { room, after } = swimQuestOf(this.world)
     this.required = beeline(this.world, [room, this.world.places.vault.room, ...this.world.content.rooms.filter((r) => r.apex.length > 0).map((r) => r.id)], after)
+  }
+
+  // Puts `seconds` of what a person would be doing on the game clock.
+  #spend(kind, seconds) {
+    this.game.clock.advance(seconds)
+    this.ticks += Math.round(seconds / DT)
+    this.spent[kind] += seconds
   }
 
   /** Played minutes: ticks of play, not hours slept. */
@@ -205,8 +214,7 @@ export class Bot {
       this.gates.refresh()
       const key = this.#nextKey()
       if (key !== null) {
-        const at = this.world.walk.nodes.find((n) => n.room === key)
-        if (!this.#stage(at)) this.#leg(at)
+        if (!this.#stage(key)) this.#leg(key)
         continue
       }
       if (!this.swum && this.#seeksWater() && this.#swamps().some((id) => this.#typical(id) <= this.#top() - GRIND_UNDER)) { this.#grind(); continue }
@@ -383,12 +391,17 @@ export class Bot {
     if (l.kind !== 'guardian' && !this.game.locks.open(l)) throw new Error(`Bot: walked through shut lock ${l.id} from room ${from} to ${to}: ${this.#status()}`)
   }
 
-  // The nearest key room she can reach calmly and hold her own in, for a lock still shut.
+  // Where the key of a lock still shut lies, in a room she can reach calmly: its holder if she can take them and they will fight, else the room if she can hold her own there.
   #nextKey() {
-    const { game } = this
+    const { game } = this, top = this.#top()
     const calm = this.gates.calmReach(this.ground.roomAt(game.player.x, game.player.z))
-    const keys = game.locks.list.filter((l) => l.kind !== 'ability' && !game.locks.open(l) && calm.has(l.key) && this.#typical(l.key) <= this.#top()).map((l) => l.key)
-    return keys.length === 0 ? null : keys[0]
+    for (const l of game.locks.list) {
+      if (l.kind === 'ability' || game.locks.open(l) || !calm.has(l.key)) continue
+      const t = game.trainers.holderOf(l.id)
+      if (t === null && this.#typical(l.key) <= top) return this.world.walk.nodes.find((n) => n.room === l.key)
+      if (t !== null && t.level <= top && game.trainers.ready(t)) return { x: t.x, z: t.z, room: t.room }
+    }
+    return null
   }
 
   /** Whether she needs a creature of an element to pass an ability lock still shut. */
@@ -404,6 +417,8 @@ export class Bot {
     if (++this.ticks > this.maxTicks) this.#budget()
     const due = game.guardians.due()
     if (due !== null) game.challenge(due)
+    const calling = game.trainers.due()
+    if (calling !== null) this.#called(calling)
     if (this.ticks % CARE_EVERY === 0 && !game.fight.on) {
       this.#care()
       if (this.roster === 'varied') this.#team()
@@ -421,7 +436,7 @@ export class Bot {
     const swimmer = !this.swum && this.#swimOpen() && !carries.some((c) => isWater(c.form)) ? water.sort((a, b) => b.level - a.level).slice(0, 1) : []
     const here = this.ground.roomAt(this.game.player.x, this.game.player.z)
     const atDoor = this.foe !== null && (here === this.foe.room || here === this.foe.beyond) // the wild on the way to it are the carries' to meet
-    const front = atDoor ? this.#leadAgainst(this.foe, all) : this.quarry !== null ? this.#tamerFor(this.quarry, all) : []
+    const front = atDoor && this.game.guardians.byId.get(this.foe.id).keeper === null ? this.#leadAgainst(this.foe, all) : this.quarry !== null ? this.#tamerFor(this.quarry, all) : []
     const lag = this.#lagging(rest).filter((c) => !swimmer.includes(c))
     const trainee = (lag.length > 0 ? lag : rest.filter((c) => !swimmer.includes(c))).slice(0, 1)
     const training = trainee.filter((c) => front.length === 0 && this.foe === null && (lag.includes(c) ? c.level >= this.#typical(here) - TRAIN_UNDER : c.level >= this.#typical(here) && carries.some((k) => potential(c.form) > potential(k.form))))
@@ -506,7 +521,8 @@ export class Bot {
       const w = worth(formStats(c.form, c.level))
       return w <= best * PREY_MOST && w >= best * PREY_LEAST && !c.swims && !this.memory.feared(c.form, top) && ground.waterLevel(c.x, c.z) === null
     }
-    const near = [...game.wild.byId.values()].filter((c) => { const d = Math.hypot(c.x - x, c.z - z); return d > PREY_NEAR && d <= PREY_M && wants(c) })
+    const here = ground.roomAt(x, z)
+    const near = [...game.wild.byId.values()].filter((c) => { const d = Math.hypot(c.x - x, c.z - z); return d > PREY_NEAR && d <= PREY_M && ground.roomAt(c.x, c.z) === here && wants(c) })
     return near.length === 0 ? null : near.reduce((b, c) => (Math.hypot(c.x - x, c.z - z) < Math.hypot(b.x - x, b.z - z) ? c : b))
   }
 
@@ -585,6 +601,7 @@ export class Bot {
 
   #sleepAt(place) {
     this.game.sleep({ place, bed: 0 })
+    this.#spend('menu', HUMAN.bed)
     this.bed = place
     const town = this.world.places.towns.find((t) => t.id === place)
     if (town !== undefined) this.#supply(town)
@@ -601,11 +618,13 @@ export class Bot {
     if (!Object.keys(POTIONS).some((id) => short(id) > 0)) return
     if (!shop().stock.some((e) => short(e.id) > 0 && game.purse.coins - e.price >= reserve) && held().length === 0) return
     if (this.#goToStationOf(town, 'potions') === null) return
+    this.#spend('menu', HUMAN.shop)
     for (const id of Object.keys(POTIONS)) {
       for (;;) {
         const e = shop().stock.find((x) => x.id === id)
         if (short(id) <= 0 || e === undefined || e.n < 1 || game.purse.coins - e.price < reserve) break
         game.apply({ type: 'shop-buy', role: 'alchemist', item: id })
+        this.#spend('menu', HUMAN.buy)
       }
     }
     this.#brew(short, shop, reserve)
@@ -624,6 +643,7 @@ export class Bot {
         game.apply({ type: 'shop-buy', role: 'alchemist', item: 'flask' })
       }
       const r = game.apply({ type: 'brew', mix })
+      this.#spend('menu', HUMAN.brew)
       if (!r.ok) throw new Error(`Bot: mix ${mix} failed at the stand: ${r.reason}`)
       this.brewed++
     }
@@ -756,6 +776,14 @@ export class Bot {
   }
 
   /** Walks up to guardian `g` until it challenges her and fights it. Returns 'beaten', 'lost', or 'rest' when the wild on the way blacked her out or left a rest due (#restDue) where a bed is within reach. */
+  // A challenge she can stand up to she takes; refusing costs her name, but a hopeless fight costs half her coin.
+  #called(id) {
+    const { game } = this, t = game.trainers.get(id)
+    game.apply({ type: 'trainer-hail', id })
+    this.#spend('menu', HUMAN.hail)
+    game.apply({ type: 'trainer-choose', id, option: t.level <= this.#top() + MERCY_LEVELS ? 'accept' : 'refuse' })
+  }
+
   #meet(g) {
     const { game } = this
     if (this.#stage({ x: g.x, z: g.z, room: g.room }, g.id)) return 'staged'
@@ -855,6 +883,11 @@ export class Bot {
   // ---- Fights
 
   /** Plays the fight on through the panel's buttons. Returns 'won', 'fled', 'lost' or 'blackout'. She runs only when it is going badly (#mustRun), and learns each kind she fought (memory.js). */
+  // The levels her party holds, summed.
+  #levels() {
+    return [...this.game.party.creatures.values()].reduce((n, c) => n + c.level, 0)
+  }
+
   #fight() {
     const { game, memory } = this
     const enc = game.fight.enc
@@ -863,13 +896,15 @@ export class Bot {
     if (guardian) this.fights.guardian++
     const { x, z } = game.player
     const room = this.ground.roomAt(x, z)
-    if (!guardian) memory.meet(room, enc.pack) // a guardian stands at its door: losing to it must not mark the room's wild as frightening
+    const staged = enc.trainer !== undefined && enc.quest === undefined
+    if (!guardian && !staged) memory.meet(room, enc.pack) // a guardian stands at its door: losing to it must not mark the room's wild as frightening
     // Walking home with a spent party is no choice to run and teaches nothing about what she passed.
     const sent = game.party.out(1).length > 0
     const outclassed = enc.pack.reduce((n, p) => n + p.level, 0) <= this.#top() - MERCY_LEVELS
-    const intent = guardian ? 'ruthless' : this.#wantsTame(enc) ? 'tame' : outclassed ? 'noble' : 'ruthless'
+    const intent = guardian || staged ? 'ruthless' : this.#wantsTame(enc) ? 'tame' : outclassed ? 'noble' : 'ruthless'
     const moves = new Map()
-    let plan = null, planned = -1
+    let plan = null, planned = -1, roundsS = 0
+    const levels = this.#levels()
     this.escape = null
     this.seenEvents = null
     for (let n = 0; n < FIGHT_PRESSES && game.fight.on; n++) {
@@ -878,14 +913,18 @@ export class Bot {
       if (s.mode === 'over') {
         const r = s.result
         game.press('done')
+        this.#spend('fight', HUMAN.open + HUMAN.firstLook + HUMAN.close + HUMAN.levelUp * (this.#levels() - levels) + (r.tamed !== null ? HUMAN.tame : 0) + (r.fled ? HUMAN.flee : 0) + roundsS)
         if (r.tamed !== null) this.fights.tamed++
         const outcome = r.blackout ? 'lost' : r.fled ? 'fled' : r.winner === 'players' ? 'won' : 'lost'
-        if (sent) for (const form of new Set(enc.pack.map((p) => p.form))) memory.learn(form, moves.get(form) ?? [], outcome, this.#top())
         const felled = Math.max(...enc.pack.map(threatOf))
-        if (r.blackout && !guardian && felled >= this.#top() + MERCY_LEVELS) this.gates.shun(x, z, felled)
+        // A crowd beat her, not each kind in it: the strongest takes the blame.
+        const blamed = enc.pack.find((p) => threatOf(p) === felled).form
+        if (sent) for (const form of new Set(enc.pack.map((p) => p.form))) memory.learn(form, moves.get(form) ?? [], form === blamed || outcome === 'won' ? outcome : 'crowd', this.#top())
+        if (r.blackout && !guardian && !staged && felled >= this.#top() + MERCY_LEVELS) this.gates.shun(x, z, felled)
+        if (r.blackout && !guardian && !staged) memory.fell(room, this.#top())
         if (r.blackout) { this.fights.lost++; return 'blackout' }
         if (r.fled) { this.fights[sent ? 'fled' : 'spent']++; return 'fled' }
-        if (r.winner === 'players') { this.fights.won++; return 'won' }
+        if (r.winner === 'players') { this.fights.won++; memory.won(); return 'won' }
         this.fights.lost++
         return 'lost'
       }
@@ -896,7 +935,10 @@ export class Bot {
         // picks draws on the fight's seeded counter, and takes from the kit: plan on copies so nothing changes outside an event.
         plan = picks(structuredClone(s.fight), s.pid, intent, this.#kit())
         if (plan.flee && !this.#mustRun(s)) plan = picks(structuredClone(s.fight), s.pid, 'reckless', null)
+        plan.calls = intent === 'tame' ? [] : callsFor(s.fight, s.pid)
         planned = s.fight.round
+        const out = [...s.fight.creatures.values()].filter((c) => c.out)
+        roundsS += roundSeconds(out.filter((c) => c.owner === s.pid).length, out.length)
       }
       game.press(nextPress(s, plan))
     }
@@ -999,17 +1041,25 @@ export function nextPress(s, plan) {
     const a = plan.actions[cur.id]
     return a !== undefined && offered.has(`tgt:${a.target}`) ? `tgt:${a.target}` : [...offered].find((id) => id.startsWith('tgt:'))
   }
+  if (s.mode === 'call') return pick(`call:${wanted(s, plan, m)}`, 'back')
   if (s.mode === 'item') return pick(`item:${plan.actions[cur.id].item}`, 'back')
   if (s.mode === 'itemTarget') return pick(`tgt:${plan.actions[cur.id].target}`, 'back')
   if (s.mode !== 'root') return 'back'
   const gap = m.refill[0]
   if (gap !== undefined && offered.has('fill') && plan.actions[gap] !== undefined && plan.actions[gap].kind === 'swap') return 'fill'
   if (cur === undefined) return 'brace'
+  if (wanted(s, plan, m) !== undefined && offered.has('call')) return 'call'
   const a = plan.actions[cur.id]
   if (a !== undefined && a.kind === 'move') return pick(`move:${a.move}`, 'hold')
   if (a !== undefined && a.kind === 'swap') return pick('swap', 'hold')
   if (a !== undefined && a.kind === 'item') return pick('item', 'hold')
   return 'hold'
+}
+
+// The next creature the plan calls out that no swap of it already sends in.
+function wanted(s, plan, m) {
+  const sent = new Set(Object.values(plan.actions).map((a) => a.in))
+  return plan.calls.find((id) => !s.calls.includes(id) && !sent.has(id) && m.call.includes(id))
 }
 
 // Nothing the plan asked for is on offer: give the creature in turn its first legal move, else Hold.

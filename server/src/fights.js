@@ -1,9 +1,10 @@
 // The wild fights a room holds, design/pocket/systems/netplay.md, Over the wire. The relay never plays a fight: it orders
-// the clients' events (start, join, picks, kneel, lock, leave, end) into one log per room, which every client applies in
+// the clients' events (start, join, picks, kneel, lock, gather, leave, end) into one log per room, which every client applies in
 // that order, and it keeps the claims that stop two players fighting one creature. Self-contained: server/ deploys alone.
 
-// src/pocket/netplay.js PER_SIDE and DROP_S.
+// src/pocket/netplay.js PER_SIDE and DROP_S; src/pocket/gather.js SIDE_MAX.
 export const PER_SIDE = 3
+export const SIDE_MAX = 6
 export const DROP_MS = 10_000
 // Events a room keeps for late joiners.
 export const EVENT_CAP = 2000
@@ -21,7 +22,7 @@ const PICK_MAX = 1500
 const num = Number.isFinite
 const int = Number.isInteger
 const validWild = (w) => w && WILD_ID.test(w.id) && FORM.test(w.form) && int(w.level) && w.level >= 1 && w.level <= 100 && num(w.x) && num(w.z)
-const validWilds = (list, min) => Array.isArray(list) && list.length >= min && list.length <= 3 && list.every(validWild) && new Set(list.map((w) => w.id)).size === list.length
+const validWilds = (list, min) => Array.isArray(list) && list.length >= min && list.length <= SIDE_MAX && list.every(validWild) && new Set(list.map((w) => w.id)).size === list.length
 
 function validRoster(r) {
   return r && Array.isArray(r.six) && r.six.length >= 1 && r.six.length <= 6 &&
@@ -41,6 +42,7 @@ export function validFight(m) {
     case 'join': return validId(m.fight) && validWilds(m.wild, 0) && validRoster(m.roster)
     case 'picks': return validId(m.fight) && int(m.round) && m.round >= 1 && m.pick && typeof m.pick === 'object' && JSON.stringify(m.pick).length <= PICK_MAX
     case 'lock': return validId(m.fight) && int(m.round) && m.round >= 1
+    case 'gather': return validId(m.fight) && int(m.round) && m.round >= 1 && validWild(m.wild)
     case 'kneel': case 'unkneel': case 'leave': case 'end': return validId(m.fight)
     default: return false
   }
@@ -91,6 +93,13 @@ export function applyFight(fs, client, m) {
     const f = fs.live.get(m.fight)
     if (!f || !f.members.has(client.n)) return
     if (m.kind === 'end') return finish(fs, f)
+    if (m.kind === 'gather') {
+      if (fs.claims.has(m.wild.id)) return
+      f.wild.add(m.wild.id)
+      fs.claims.set(m.wild.id, f.id)
+      push(fs, { kind: 'gather', fight: f.id, n: client.n, round: m.round, wild: m.wild })
+      return trim(fs)
+    }
     push(fs, { kind: m.kind, fight: f.id, n: client.n, ...(m.kind === 'picks' ? { round: m.round, pick: m.pick } : m.kind === 'lock' ? { round: m.round } : {}) })
     if (m.kind === 'leave') {
       f.members.delete(client.n)

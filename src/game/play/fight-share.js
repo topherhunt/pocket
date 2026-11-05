@@ -21,6 +21,7 @@ export class FightShare {
       start: (sf, mine) => { if (mine) this.#seat(sf) },
       join: (sf, n) => { if (n === this.fn.n) this.#seat(sf) },
       round: (sf, r) => this.#round(sf, r),
+      gather: (sf) => { const c = sf.gathering(this.#loose(sf.at)); if (c !== null) this.fn.gather(sf, c) },
       end: (sf) => this.#end(sf),
       denied: (ev, sf) => this.#denied(ev, sf),
     })
@@ -61,9 +62,14 @@ export class FightShare {
     const sf = this.fn.fights.get(id)
     if (sf === undefined || sf.over) throw new Error(`FightShare: no live fight ${id}`)
     if (this.host.busy) throw new Error('FightShare: a fight is already on')
-    const loose = this.real.list.filter((c) => c.mode !== 'engaged' && c.mode !== 'gone' && c.dying === null && this.fn.claimOf(c.id) === null).map(wildOf)
+    const loose = this.#loose(sf.at)
     this.pending = { enc: null, you: { x: you.x, z: you.z }, from, age: 0 }
     this.fn.join(sf, rosterOf(this.host.party, this.host.health.hp, sf.outFor(3)), sf.drawnIn(loose))
+  }
+
+  // The strangers no fight of the room holds; `at` the fight's place, whose ground says who could come.
+  #loose(at) {
+    return this.real.strangers(at.x, at.z, Infinity).filter((c) => this.fn.claimOf(c.id) === null).map(wildOf)
   }
 
   /** One frame: the relay's events, the round clocks, and every fight's foes held where it stands. */

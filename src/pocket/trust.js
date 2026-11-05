@@ -7,10 +7,10 @@
 import { ELEMENTS } from './elements.js'
 
 /** What a player can be seen doing. `subject` per act is in trust.md, Acts. */
-export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say', 'vouch', 'flee'])
+export const ACTS = new Set(['seal', 'show', 'light', 'fight', 'apex', 'rescue', 'help', 'gift', 'theft', 'egg', 'betray', 'say', 'vouch', 'flee', 'advice'])
 
 /** Acts everyone knows of the moment they happen, witnesses or none (a trainer fight fled, 00-requirements Reputation). */
-export const PUBLIC = new Set(['flee'])
+export const PUBLIC = new Set(['flee', 'advice'])
 
 export const PEOPLES = ['humans', 'leafkin', 'windsworn', 'mirefolk', 'bonewardens', 'rememberers']
 const row = (...w) => Object.fromEntries(PEOPLES.map((p, i) => [p, w[i]]))
@@ -40,6 +40,8 @@ export const WEIGHTS = {
   say: row(0, 0, 0, 0, 0, 0),
   vouch: row(5, 5, 5, 5, 5, 5),
   flee: row(-30, -30, -30, -30, -30, -30),
+  'advice:good': row(2, 2, 2, 2, 2, 2),
+  'advice:bad': row(-6, -6, -6, -6, -6, -6),
 }
 
 /** Each creature out of an honoured or hated element (bible §5), on top of `show`. */

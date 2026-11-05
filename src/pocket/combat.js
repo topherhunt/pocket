@@ -3,6 +3,7 @@
 // scripts/check-pocket-combat.mjs holds it to the doc.
 
 import { matchup } from './elements.js'
+import { SIDE_MAX, STANDS_ABOVE } from './gather.js'
 import { tameOrder } from './netplay.js'
 import { POTIONS } from './items/data.js'
 import { MAX, OBEY, OWN, START, WILD, bound, obeyChance, tameChance } from './respect.js'
@@ -58,6 +59,8 @@ const shortened = (rounds, t, by) => Math.max(1, Math.round(rounds * (1 - shrugC
 const CURABLE = ['burn', 'poison', 'chill', 'sunder', 'blind']
 export const NEAR_BEST = 0.1
 export const TEMPERAMENT_FLEE = { cautious: 1.2, cunning: 0.7, fierce: 0.3 }
+const POTION_BELOW = 0.35
+const POTION_HEALS = 0.5
 export const TRUST_STAYS = 1 // a foe at full Respect for a player has this much less urge to flee, and this much more to Hold (combat.md, Wild AI)
 export const TRUST_HOLDS = 1
 export const PLAYER_HP = 100 // src/v2/vitals.js MAX_HP
@@ -107,12 +110,13 @@ const pick = (fight, list) => list[Math.floor(draw(fight) * list.length)]
  * A fight; `corrupt` makes every wild creature in it untameable. `players`: [{ id, side, stance, freeSlot, six: [fighter], out: [fighter ids] }]; `wild`: [fighter]. A
  * fighter is { id, form, tier, elements, level, maxHp, hp, might, guard, speed, moves, respect?, wildness?, temperament? }.
  */
-export function startFight({ seed, kind = 'wild', players, wild = [], corrupt = false }) {
+export function startFight({ seed, kind = 'wild', players, wild = [], reserve = [], corrupt = false, sharp = false }) {
   if (!Number.isInteger(seed) || seed < 0) throw new Error(`startFight: seed ${seed}`)
   if (kind === 'wild' && wild.length === 0) throw new Error('startFight: a wild fight with no wild creatures')
-  const fight = { seed, kind, corrupt, draws: 0, round: 0, picking: false, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
+  const fight = { seed, kind, corrupt, sharp, draws: 0, round: 0, picking: false, over: false, players: new Map(), creatures: new Map(), wildRespect: new Map(), log: [] }
   for (const p of players) enroll(fight, p)
   for (const c of wild) enrollWild(fight, c)
+  for (const c of reserve) enrollWild(fight, c, false)
   return fight
 }
 
@@ -131,10 +135,10 @@ function enroll(fight, p) {
   for (const id of p.out) if (!p.six.some((c) => c.id === id)) throw new Error(`startFight: ${id} isn't in ${p.id}'s six`)
 }
 
-// A wild creature starts at START.wild Respect for every player in the fight.
-function enrollWild(fight, c) {
+// A wild creature starts at START.wild Respect for every player in the fight. A reserve one (a trainer's next) waits with `out` false until its side's field is empty.
+function enrollWild(fight, c, out = true) {
   if (!Number.isFinite(c.wildness) || !(c.temperament in TEMPERAMENT_FLEE)) throw new Error(`startFight: wild ${c.id} needs its wildness and temperament`)
-  enrollCreature(fight, c, 'wild', null, true)
+  enrollCreature(fight, c, 'wild', null, out)
   fight.wildRespect.set(c.id, new Map([...fight.players.keys()].map((id) => [id, START.wild])))
 }
 
@@ -146,6 +150,21 @@ export function addPlayer(fight, p, wild = []) {
   enroll(fight, p)
   for (const r of fight.wildRespect.values()) r.set(p.id, START.wild)
   for (const c of wild) enrollWild(fight, c)
+}
+
+/** A wild creature comes to the fight between rounds, out at once (gather.js). */
+export function joinWild(fight, c) {
+  if (fight.over) throw new Error('joinWild: the fight is over')
+  enrollWild(fight, c)
+  return { type: 'joined', id: c.id }
+}
+
+/** A trainer sends their next creature to a field they are outnumbered on, or null with none waiting. */
+export function sendNext(fight) {
+  const next = [...fight.creatures.values()].find((c) => c.side === 'wild' && !c.fought && !c.gone)
+  if (next === undefined) return null
+  next.out = next.fought = true
+  return { type: 'sent-out', id: next.id }
 }
 
 /** A player is gone (dropped or left the place): as if they fled, their creatures back in the Pocket. Returns the events. */
@@ -251,7 +270,7 @@ export function score(fight, c) {
     const mine = standing(fight, 'wild').reduce((s, f) => s + f.hp / f.maxHp, 0) / standing(fight, 'wild').length
     const theirs = foes.length ? foes.reduce((s, f) => s + f.hp / f.maxHp, 0) / foes.length : 0
     const trust = trustOf(fight, c)
-    if (mine < theirs && !c.status.root) out.push({ action: { kind: 'flee' }, score: (1 - c.hp / c.maxHp) * TEMPERAMENT_FLEE[c.temperament] - 0.3 - trust * TRUST_STAYS })
+    if (mine < theirs && !c.status.root && !foes.some((f) => f.level - c.level > STANDS_ABOVE)) out.push({ action: { kind: 'flee' }, score: (1 - c.hp / c.maxHp) * TEMPERAMENT_FLEE[c.temperament] - 0.3 - trust * TRUST_STAYS })
   }
   return out
 }
@@ -356,17 +375,29 @@ function inflictValue(fight, c, move, status, f, threatOf) {
   throw new Error(`inflictValue: ${status}`)
 }
 
-/** What the scorer plays: the best pick, or one within NEAR_BEST of it on the seeded roll. */
+/** What the scorer plays: the best pick, or one within NEAR_BEST of it on the seeded roll. A trainer's creature in a `sharp` fight never settles. */
 export function choose(fight, c) {
   const scored = score(fight, c)
   const best = Math.max(...scored.map((s) => s.score))
+  if (fight.sharp && c.side === 'wild') return scored.find((s) => s.score === best).action
   return pick(fight, scored.filter((s) => s.score >= best - NEAR_BEST * Math.abs(best))).action
+}
+
+/** A trainer gives a potion to their worst-hurt creature out under POTION_BELOW of its HP: the { type: 'potion' } event, or null when none needs it. */
+export function trainerPotion(fight) {
+  const hurt = field(fight).filter((c) => c.side === 'wild' && c.hp / c.maxHp < POTION_BELOW).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]
+  if (hurt === undefined) return null
+  const hp = Math.min(hurt.maxHp - hurt.hp, Math.ceil(hurt.maxHp * POTION_HEALS))
+  hurt.hp += hp
+  const e = { type: 'potion', id: hurt.id, hp }
+  fight.log.push({ round: fight.round, ...e })
+  return e
 }
 
 /**
  * Resolve one round. `picks` maps player id to { stance?, flee?, tame?, actions: { [creatureId]: action } }, an action
  * being { kind: 'move', move, target } | { kind: 'hold' } | { kind: 'swap', in } | { kind: 'item', item, target }.
- * A creature slot left empty by a spent one is filled by a swap from it. Returns the round's events.
+ * A creature slot left empty by a spent one is filled by a swap from it. `calls`, a pick's optional ids, are more of the player's creatures to bring out. Returns the round's events.
  */
 export function resolveRound(fight, picks) {
   if (fight.over) throw new Error('resolveRound: the fight is over')
@@ -417,6 +448,7 @@ export function resolveRound(fight, picks) {
     acts.push({ c, a, phase: a.kind === 'flee' ? 4 : phaseOf(c, a) })
   }
   fight.picking = false
+  for (const p of players) if (!p.flee && !p.tame) for (const id of picks.get(p.id).calls || []) call(fight, p, id, say)
   for (const x of acts) x.tie = draw(fight)
   acts.sort((x, y) => x.phase - y.phase || speedOf(y.c) - speedOf(x.c) || x.tie - y.tie)
 
@@ -495,6 +527,15 @@ function bump(fight, w, playerId, by) {
   const mine = field(fight).filter((c) => c.owner === playerId)
   const heeds = by <= 0 ? 1 : mine.length === 0 ? 0 : Math.max(...mine.map((c) => worth(c) > worth(w) ? Math.min(HEEDS_MOST, worth(c) / worth(w)) : 1 - shrugChance(w, c)))
   r.set(playerId, bound(r.get(playerId) + by * heeds))
+}
+
+// One more of her creatures comes out after the wild have chosen: it can be hit this round, and acts from the next.
+function call(fight, p, id, say) {
+  const c = fight.creatures.get(id)
+  if (!c || c.owner !== p.id || c.out || c.gone || c.hp < 1) throw new Error(`resolveRound: ${p.id} can't call ${id}`)
+  if (standing(fight, p.side).length >= SIDE_MAX) return // two players of a shared fight called for the last places: first served
+  c.out = c.fought = true
+  say({ type: 'called', id })
 }
 
 function swap(fight, c, a, say) {
@@ -704,7 +745,11 @@ function end(fight, say) {
   const players = [...fight.players.values()]
   let winner = null
   if (fight.kind === 'wild') {
-    if (standing(fight, 'wild').length === 0) winner = 'players'
+    if (standing(fight, 'wild').length === 0) {
+      const next = sendNext(fight)
+      if (next === null) winner = 'players'
+      else say(next)
+    }
     else if (players.every((p) => !p.present)) winner = 'wild'
   } else {
     const sides = [...new Set(players.map((p) => p.side))]

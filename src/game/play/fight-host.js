@@ -1,6 +1,7 @@
 // The fight, headless (design/pocket/systems/v5-client.md §C Fights and taming): the FightController's host contract over Party, Health, the purse and the WildWorld, without panels or bodies. A client draws `session.view()` and sends buttons to `press()`; `update()` feeds the kneel and the chase. Three-free. In a relay room `share` (fight-share.js) holds the fights: `begin` asks the relay and the session opens when it answers (`attach`); without it the fight is local.
 
 import { FightSession } from '../../v2/fight/session.js'
+import { GATHER_M, openers } from '../../pocket/gather.js'
 import { hash32 } from '../../sim/score.js'
 
 export class FightHost {
@@ -24,11 +25,28 @@ export class FightHost {
   /** An encounter event (WildWorld.onEncounter) begins a fight; throws when one is on. In a room the relay is asked and the session opens later (returns null). */
   begin(enc, you) {
     if (this.busy) throw new Error('FightHost: a fight is already on')
-    if (this.share !== null && this.share.ready && enc.quest === undefined) {
+    this.#gang(enc, you)
+    if (this.share !== null && this.share.ready && enc.quest === undefined && enc.local !== true) {
       this.share.begin(enc, you)
       return null
     }
     return this.#open({ enc, you, seed: this.seedOf(enc), shared: null })
+  }
+
+  // Strangers near a wild fight gang up as it opens (gather.js). A guardian, a trainer and a quest's foe stand alone.
+  #gang(enc, you) {
+    if (enc.trainer !== undefined || enc.quest !== undefined) return
+    const came = openers(this.seedOf(enc), this.#nearby(you, enc), this.party.top(), enc.pack.length)
+    for (const c of came) this.#enlist(enc, c)
+  }
+
+  #nearby(at, enc) {
+    return this.wild.strangers(at.x, at.z, GATHER_M).filter((c) => !enc.pack.some((p) => p.id === c.id))
+  }
+
+  #enlist(enc, c) {
+    enc.pack.push({ id: c.id, form: c.form, tier: c.tier, level: c.level })
+    this.wild.freeze(c.id)
   }
 
   /** The relay seated her in `sf`: the session plays the shared fight. */
@@ -44,7 +62,10 @@ export class FightHost {
     this.events = []
     this.session = new FightSession({
       party: this.party, enc, seed, day: this.day(), playerHp: this.health.hp, stock, you: { x: you.x, z: you.z }, shared,
-      callbacks: { events: (list) => this.events.push(...list), hurt: (n) => this.health.harm(Math.min(n, this.health.hp - 1)) },
+      callbacks: {
+        events: (list) => this.events.push(...list), hurt: (n) => this.health.harm(Math.min(n, this.health.hp - 1)),
+        nearby: () => this.#nearby(you, enc), joined: (c) => this.#enlist(enc, c),
+      },
     })
     return this.session
   }

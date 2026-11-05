@@ -2,8 +2,9 @@
 // fight happens). Renderer-free: the panel draws `view()` and sends a hit button's id to `press()`; the controller moves the
 // bodies and feeds `update()` while she kneels or runs. scripts/check-fight.mjs plays it headless.
 
-import { startFight } from '../../pocket/combat.js'
+import { joinWild, sendNext, startFight, trainerPotion } from '../../pocket/combat.js'
 import { FieldFight, menu } from '../../pocket/field.js'
+import { SIDE_MAX, joiner } from '../../pocket/gather.js'
 import { POTIONS } from '../../pocket/items/data.js'
 import { fighter } from '../../pocket/stats.js'
 
@@ -30,7 +31,7 @@ export function rosterOf(party, playerHp, cap = 3) {
 export class FightSession {
   /**
    * `party` her Party; `enc` the encounter event (pack of { id, form, level }, rewardMul, x, z); `seed` the fight's; `day` the in-world day; `playerHp` her HP now;
-   * `stock` { count(id), take(id) } her potions; `you` her { x, z }; `callbacks` { events(list), hurt(n) }. `shared`, for a fight the relay holds:
+   * `stock` { count(id), take(id) } her potions; `you` her { x, z }; `callbacks` { events(list), hurt(n), nearby(), joined(c) } (`nearby` the strangers near the fight, nearest first, `joined` one came). `shared`, for a fight the relay holds:
    * { sf, pid, publish(pick), kneel(on), leave() } -- the SharedFight she is in (its fight already has her), her id in it, and the wire; her rounds then land in `landed()`.
    */
   constructor({ party, enc, seed, day, playerHp, stock, you, callbacks, shared = null }) {
@@ -39,23 +40,27 @@ export class FightSession {
     this.stock = stock
     this.cb = callbacks
     this.shared = shared
+    this.potions = enc.potions ?? 0
     this.pid = shared ? shared.pid : 'you'
     party.rotate(day)
     if (shared) this.fight = shared.sf.fight
     else {
       this.fight = startFight({
         seed,
-        players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0 && !enc.corrupt, six: party.six(), out: party.out(enc.pack.length) }],
-        wild: enc.pack.map((p) => fighter(p.id, p.form, p.level)),
+        players: [{ id: 'you', side: 'A', stance: 'noble', freeSlot: party.free > 0 && !enc.corrupt, six: party.six(), out: party.out(enc.pack.filter((p) => !p.reserve).length) }],
+        wild: enc.pack.filter((p) => !p.reserve).map((p) => fighter(p.id, p.form, p.level)),
+        reserve: enc.pack.filter((p) => p.reserve).map((p) => fighter(p.id, p.form, p.level)),
         corrupt: !!enc.corrupt,
+        sharp: enc.gate === true || enc.trainerN !== undefined,
       })
       this.fight.players.get('you').hp = playerHp
     }
     this.ff = new FieldFight({ fight: this.fight, pid: this.pid, at: you, resolve: shared ? (pid, pick) => shared.publish(pick) : null })
     this.stance = 'noble'
-    this.mode = 'root' // root | target | swap | item | itemTarget | kneel | chase | over | done
+    this.mode = 'root' // root | target | swap | call | item | itemTarget | kneel | chase | over | done
     this.cursor = 0
     this.actions = {}
+    this.calls = []
     this.pending = null
     this.notes = ['A fight begins.']
     this.result = null
@@ -114,6 +119,10 @@ export class FightSession {
       case 'swap': return `${n(e.in)} steps in for ${n(e.id)}`
       case 'item': return `${e.item} on ${n(e.target)}`
       case 'spent': return `${n(e.id)} is spent`
+      case 'sent-out': return `${n(e.id)} comes out next`
+      case 'joined': return `${n(e.id)} joins the fight`
+      case 'potion': return `${n(e.id)} is given a potion`
+      case 'called': return `${n(e.id)} comes out`
       case 'fled': return `${n(e.id)} runs off`
       case 'feared': return `${n(e.id)} is too frightened to fight`
       case 'tamed': return e.player === this.pid ? `${n(e.id)} joins you (${Math.round(e.chance * 100)}%)` : `${n(e.id)} is tamed by another`
@@ -172,7 +181,29 @@ export class FightSession {
     if (this.shared && (was === 'kneel') !== (this.mode === 'kneel') && this.mode !== 'wait') this.shared.kneel(this.mode === 'kneel')
     this.cursor = 0
     this.actions = {}
+    this.calls = []
     this.pending = null
+  }
+
+  // After a round of a local fight: a trainer sends more to a field they are outnumbered on; the wild may draw a stranger. A quest's foe comes alone.
+  #gather() {
+    if (this.shared !== null || this.ff.phase !== 'pick' || this.enc.quest !== undefined) return
+    const creatures = [...this.fight.creatures.values()]
+    const mine = creatures.filter((c) => c.owner === this.pid && c.out), foes = creatures.filter((c) => c.side === 'wild' && c.out)
+    if (mine.length === 0) return
+    if (this.enc.trainerN !== undefined || this.enc.gate === true) {
+      const sent = mine.length > foes.length ? sendNext(this.fight) : null
+      if (sent !== null) this.#take([sent])
+      const potion = this.potions > 0 ? trainerPotion(this.fight) : null
+      if (potion !== null) { this.potions--; this.#take([potion]) }
+      return
+    }
+    const top = Math.max(...mine.map((c) => c.level))
+    const c = joiner(this.fight.seed, this.fight.round, this.cb.nearby().filter((q) => !this.fight.creatures.has(q.id)), top, mine.length, foes.length)
+    if (c === null) return
+    const joined = joinWild(this.fight, fighter(c.id, c.form, c.level))
+    this.cb.joined(c)
+    this.#take([joined])
   }
 
   // `fled` says she left a shared fight that goes on without her: it is a flight, whatever combat.js has her down as yet.
@@ -191,8 +222,9 @@ export class FightSession {
   #submit() {
     const used = Object.values(this.actions).filter((a) => a.kind === 'item')
     for (const a of used) this.stock.take(a.item)
-    const events = this.ff.choose({ stance: this.stance, actions: this.actions })
+    const events = this.ff.choose({ stance: this.stance, actions: this.actions, calls: this.calls })
     this.#take(events)
+    this.#gather()
     this.#sync()
   }
 
@@ -233,6 +265,7 @@ export class FightSession {
     const btn = (id, label, detail = '', enabled = true) => ({ id, label, detail, enabled })
     const back = btn('back', 'Back')
     if (this.mode === 'target') return { title: 'Target', buttons: [...m.foes.map((id) => btn(`tgt:${id}`, this.name(id))), back] }
+    if (this.mode === 'call') return { title: 'Call out', buttons: [...this.#callable(m).map((id) => btn(`call:${id}`, this.name(id), `${this.fight.creatures.get(id).hp} HP`)), back] }
     if (this.mode === 'swap') return { title: 'Send in', buttons: [...this.#bench().map((id) => btn(`in:${id}`, this.name(id), `${this.fight.creatures.get(id).hp} HP`)), back] }
     if (this.mode === 'item') return { title: 'Item', buttons: [...FIGHT_ITEMS.filter((p) => this.stock.count(p.id) > 0).map((p) => btn(`item:${p.id}`, p.name, `x${this.stock.count(p.id)}`)), back] }
     if (this.mode === 'itemTarget') {
@@ -249,7 +282,8 @@ export class FightSession {
       buttons.push(btn('hold', 'Hold', 'rest'))
       buttons.push(btn('swap', 'Swap', cur.swap.length ? '' : 'none', this.#bench().length > 0 && cur.swap.length > 0))
       buttons.push(btn('item', 'Item', '', FIGHT_ITEMS.some((p) => this.stock.count(p.id) > 0)))
-      if (this.cursor > 0) buttons.push(btn('back', 'Back'))
+      if (this.cursor === 0) buttons.push(btn('call', 'Call out', this.calls.length ? `+${this.calls.length}` : '', this.#callable(m).length > 0))
+      else buttons.push(btn('back', 'Back'))
     } else buttons.push(btn('brace', 'Brace', 'nothing is out'))
     if (m.refill.length > 0 && this.#bench().length > 0 && !(m.refill[0] in this.actions)) buttons.push(btn('fill', 'Fill the gap'))
     buttons.push(btn('stance', this.stance === 'noble' ? 'Noble' : 'Ruthless', 'stance'))
@@ -258,8 +292,13 @@ export class FightSession {
     return { title: cur ? `${this.name(cur.id)}: your order` : 'Your move', buttons }
   }
 
+  #callable(m) {
+    const out = [...this.fight.creatures.values()].filter((c) => c.side === this.fight.players.get(this.pid).side && c.out).length
+    return out + this.calls.length < SIDE_MAX ? this.#bench().filter((id) => m.call.includes(id)) : []
+  }
+
   #bench() {
-    const spoken = new Set(Object.values(this.actions).filter((a) => a.kind === 'swap').map((a) => a.in))
+    const spoken = new Set([...Object.values(this.actions).filter((a) => a.kind === 'swap').map((a) => a.in), ...this.calls])
     return [...this.fight.creatures.values()].filter((c) => c.owner === this.pid && !c.out && !c.gone && c.hp >= 1 && !spoken.has(c.id)).map((c) => c.id)
   }
 
@@ -282,6 +321,8 @@ export class FightSession {
     if (id === 'hold') { this.actions[cur.id] = { kind: 'hold' }; this.#advance(); return }
     if (id === 'swap' || id === 'fill') { this.pending = { swap: id === 'fill' ? m.refill[0] : cur.id }; this.mode = 'swap'; return }
     if (id === 'item') { this.mode = 'item'; return }
+    if (id === 'call') { this.mode = 'call'; return }
+    if (id.startsWith('call:')) { this.calls.push(id.slice(5)); this.mode = 'root'; return }
     if (id.startsWith('in:')) {
       this.actions[this.pending.swap] = { kind: 'swap', in: id.slice(3) }
       if (this.pending.swap === cur?.id) this.#advance()

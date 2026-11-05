@@ -36,6 +36,7 @@ class Peer {
       join: (sf, n) => this.seen.join.push({ sf, n }),
       round: (sf, r) => this.seen.round.push({ sf, ...r }),
       end: (sf) => this.seen.end.push(sf),
+      gather: () => {},
       denied: (ev, sf) => this.seen.denied.push({ ev, sf }),
     })
     this.party = new Party()

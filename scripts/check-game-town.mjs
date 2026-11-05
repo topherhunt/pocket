@@ -97,7 +97,11 @@ game.apply({ type: 'hurt', n: 90 })
 creature.hp = 0
 stand(game, town.x + 300, town.z)
 const far = Math.hypot(game.player.x - bed.x, game.player.z - bed.z)
+creature.xp = 7
+const levelBefore = creature.level, countBefore = game.party.creatures.size, coinsBefore = game.purse.coins
 game.fight.done({ blackout: true, tamed: null, coins: 0 }, { corrupt: false })
+check(creature.xp === 0 && creature.level === levelBefore && game.party.creatures.size === countBefore, 'a blackout takes all experience, not levels and not a creature', `L${creature.level}, xp ${creature.xp}, ${game.party.creatures.size} creatures`)
+check(game.purse.coins === coinsBefore - Math.floor(coinsBefore / 2), 'a blackout takes half her coins', `${coinsBefore} to ${game.purse.coins}`)
 check(far > 100 && Math.hypot(game.player.x - bed.x, game.player.z - bed.z) < 0.05 && game.health.hp === 100 && creature.hp === creature.maxHp, 'a blackout wakes her at the inn\'s bed, healed', `${far.toFixed(0)} m away before`)
 
 // ---- save and load resume in the inn

@@ -1,8 +1,9 @@
 // A wild fight several clients hold at once, design/pocket/systems/netplay.md, Over the wire: the relay's ordered events
-// (start, join, picks, kneel, lock, leave, drop, end) in, one deterministic fight out. Every client applies the same
+// (start, join, picks, kneel, lock, gather, leave, drop, end) in, one deterministic fight out. Every client applies the same
 // events in the same order, so every client's combat.js log is the same. Pure; scripts/check-fight-net.mjs drives it.
 
-import { addPlayer, dropPlayer, resolveRound, startFight } from './combat.js'
+import { addPlayer, dropPlayer, joinWild, resolveRound, startFight } from './combat.js'
+import { GATHER_M, joiner } from './gather.js'
 import { MOVES } from './moves.js'
 import { DRAW_M, KNEEL_S, PER_SIDE, ROUND_S, drawIn, drawRoll, lockRound } from './netplay.js'
 import { fighter } from './stats.js'
@@ -86,6 +87,11 @@ export class SharedFight {
       this.members.set(ev.n, pid)
       return none
     }
+    if (ev.kind === 'gather') {
+      if (this.fight.over || ev.round !== this.fight.round) return none
+      this.wild.set(ev.wild.id, ev.wild)
+      return { events: [joinWild(this.fight, wildOf(ev.wild))], resolved: false }
+    }
     const pid = this.members.get(ev.n)
     if (pid === undefined) throw new Error(`SharedFight: ${ev.kind} from ${ev.n}, who isn't in ${this.id}`)
     if (ev.kind === 'kneel') { this.kneeling.add(ev.n); return none }
@@ -155,6 +161,15 @@ export class SharedFight {
     const wild = [...this.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out).length
     const others = [...this.fight.creatures.values()].filter((c) => c.owner !== null && c.out).length
     return Math.max(1, Math.min(wantOut, wild - others))
+  }
+
+  /** The stranger of `candidates` ({ id, form, level, x, z }) who joins after the round just resolved, or null (gather.js). The authority publishes it. */
+  gathering(candidates) {
+    const creatures = [...this.fight.creatures.values()]
+    const mine = creatures.filter((c) => c.owner !== null && c.out), wild = creatures.filter((c) => c.side === 'wild' && c.out)
+    if (mine.length === 0) return null
+    const near = candidates.filter((c) => !this.fight.creatures.has(c.id) && dist(c, this.at) <= GATHER_M).sort((a, b) => dist(a, this.at) - dist(b, this.at) || (a.id < b.id ? -1 : 1))
+    return joiner(this.fight.seed, this.fight.round, near, Math.max(...mine.map((c) => c.level)), mine.length, wild.length)
   }
 
   /** The wild creatures the next joiner draws in from `candidates` ({ id, form, level, x, z }): the nearest within DRAW_M of the fight, any family, when the seeded roll for that join says so (netplay.md, Ganging up). */

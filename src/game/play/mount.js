@@ -79,7 +79,7 @@ export async function mountPlay(ctx) {
   const townProps = await Wrecks.groups(scene, { ground, groups: places.towns.map(layTownProps) })
   const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
   const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages], ground, ready: settleReady })
-  const people = await mountPeople({ scene, camera, world: game.world, ground })
+  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.roster, ...game.guardians.keepers()] })
   const cardLayer = (form) => {
     const layer = creatures.wc.pictures.get(form.toLowerCase())
     if (layer === undefined) throw new Error(`mount: no far card for ${form}`)
@@ -131,6 +131,7 @@ export async function mountPlay(ctx) {
     const out = [{ id: 'survivor', name: 'the survivor', ...game.host.survivorPlace() }, { id: elder.id, name: elder.name, x: elder.x, z: elder.z, elder: true }]
     for (const s of game.host.facts.settlements) out.push({ id: s.id, name: s.id, x: s.x, z: s.z })
     for (const s of game.host.scenes()) out.push({ id: s.id, name: s.name, x: s.x, z: s.z })
+    for (const t of game.trainers.roster) out.push({ id: t.id, name: t.name, x: t.x, z: t.z, trainer: true })
     if (game.progress.unlocks.swim && !game.progress.unlocks.rite) { const h = riteHermit(game.world); out.push({ id: 'rite', name: 'the swamp hermit', rite: true, x: h.x, z: h.z }) }
     return out
   }
@@ -182,7 +183,7 @@ export async function mountPlay(ctx) {
     if (talk !== null && (Math.hypot(talk.x - game.player.x, talk.z - game.player.z) > TALK_M || (talk.until !== undefined && drawClock > talk.until))) talk = null
     if (stall !== null && Math.hypot(stall.x - game.player.x, stall.z - game.player.z) > TALK_M) stall = null
     if (stall !== null) return stallView(game, stall)
-    if (talk !== null) return { title: talk.name, lines: [talk.text], options: [...talk.options.map((o) => ({ ...o, detail: '', enabled: true })), { id: LEAVE, label: 'Leave', detail: '', enabled: true }] }
+    if (talk !== null) return { title: talk.name, lines: [talk.text], options: [...talk.options.map((o) => ({ ...o, detail: '', enabled: true })), ...(talk.forced ? [] : [{ id: LEAVE, label: 'Leave', detail: '', enabled: true }])] }
     const notice = notices.current(drawClock)
     if (notice !== null) return { title: 'Your creatures', lines: [notice], options: [{ id: GOOD, label: 'Good', detail: '', enabled: true }] }
     offered = services()
@@ -247,7 +248,8 @@ export async function mountPlay(ctx) {
     if (id === HAIL) {
       const s = nearest()
       if (s === null) throw new Error('mountPlay: nothing in earshot to talk to')
-      if (s.rite) talk = { ...here, id: s.id, ...game.apply({ type: 'rite' }), options: [] }
+      if (s.trainer) talk = { ...here, id: s.id, trainer: true, ...game.apply({ type: 'trainer-talk', id: s.id }) }
+      else if (s.rite) talk = { ...here, id: s.id, ...game.apply({ type: 'rite' }), options: [] }
       else talk = s.elder ? { ...here, id: s.id, ...game.apply({ type: 'town-talk', id: s.id }), options: [] } : { ...here, id: s.id, ...game.speak(s.id) }
     } else if (id === LEAVE) talk = null
     else if (id === CARE) care = !care
@@ -257,7 +259,10 @@ export async function mountPlay(ctx) {
     else if (stall !== null) { if (!stallPress(game, stall, id)) stall = null }
     else if (offered.get(id)?.stall !== undefined) stall = { ...openStall(offered.get(id).stall), ...here }
     else if (offered.has(id)) talk = { ...here, id, ...offered.get(id).run(), options: [] }
-    else talk = { ...talk, ...game.choose(talk.id, id) }
+    else if (talk.trainer) {
+      const said = game.apply({ type: 'trainer-choose', id: talk.id, option: id })
+      talk = game.fight.on ? null : { ...talk, forced: false, ...said }
+    } else talk = { ...talk, ...game.choose(talk.id, id) }
     shown = ''
   }
 
@@ -329,6 +334,10 @@ export async function mountPlay(ctx) {
     game.update(dt)
     const due = game.guardians.due()
     if (due !== null) game.challenge(due)
+    const calling = game.trainers.due()
+    if (calling !== null) talk = { x: at.x, z: at.z, id: calling, trainer: true, ...game.apply({ type: 'trainer-hail', id: calling }) }
+    if (talk !== null && talk.forced === true && game.trainers.challenged === null) talk = null // she walked off: that was her answer
+    if (talk === null && game.trainers.challenged !== null) talk = { x: at.x, z: at.z, id: game.trainers.challenged.id, trainer: true, forced: true, ...game.trainers.hailPanel(game.trainers.challenged) }
     landmarks.update(dt, at.x, at.z)
     for (const { t, mesh } of towns) mesh.visible = Math.hypot(t.x - at.x, t.z - at.z) < t.disc.r + TOWN_DRAW_M
     wrecks.update(at.x, at.z)

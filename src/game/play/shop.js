@@ -1,13 +1,14 @@
 // Town trade and foraging as PocketGame events (design/pocket/systems/economy.md §Shops, brewing.md). Three-free.
 //
-// Events (`TRADE_EVENTS`): shop-buy {role, item, n}, shop-sell {role, item, n}, brew {mix} (at the alchemist's counter), use-item {item, id} (a heal or revive out of a fight), forage {key}. `game.trade` holds what these change besides the purse: the recipes she knows, each stall's stock for the day, what each enchanter has sold and the spots picked this regrow period.
+// Events (`TRADE_EVENTS`): shop-buy {role, item, n}, shop-sell {role, item, n}, brew {mix} (at the alchemist's counter), use-item {item, id} (a heal or revive out of a fight), forage {key}. `game.trade` holds what these change besides the purse: the recipes she knows, each stall's stock for the day, what each enchanter has sold and the picked spots with the hour each comes back.
 
 import { hash32 } from '../../sim/score.js'
-import { ITEMS } from '../../pocket/items/index.js'
+import { ITEMS, rollLoot } from '../../pocket/items/index.js'
 import { RECIPES } from '../../pocket/items/recipes.js'
 import { CELL_M, periodOf, siteFor, spotsIn } from '../../pocket/items/forage.js'
 import { brewAt, buy, flaskShort, openShop, receive, sell, give } from '../../v2/shops/economy.js'
 import { buildingOf } from '../world/buildings.js'
+import { chestsOf } from './sites.js'
 import { near, townOf } from './town.js'
 
 /** The building each keeper stands at. */
@@ -15,6 +16,9 @@ export const STALL_OF = { alchemist: 'potions', trader: 'trader', handler: 'hand
 /** How near a spot she must stand to pick it, metres. */
 export const PICK_REACH_M = 2
 const SHIFT_SEED = 6311
+/** Hours until a taken spot or chest is back, each on its own hashed tick so none can be farmed to a timetable. */
+export const REGROW_HOURS = [48, 120]
+const REGROW_SEED = 8123
 // ground.coastM is metres of floor above the sea, not metres from it: floor this low is the tide line.
 const SHORE_RISE_M = 1.2
 const WET_NEAR_M = 4
@@ -39,7 +43,8 @@ export class Trade {
     this.known = new Set(RECIPES.filter((r) => r.learn === 'start').map((r) => r.id))
     this.stalls = new Map() // `${town id}:${role}` -> { day, shop }
     this.sold = new Map() // town id -> slots its enchanter has added
-    this.picked = { period: 0, keys: new Set() }
+    this.picked = new Map() // spot key -> the elapsed hour it comes back
+    this.chests = chestsOf(game.world)
   }
 
   /** What keeper `role` of `town` sells today; stock restocks at each new day and stays sold down until then. */
@@ -63,9 +68,16 @@ export class Trade {
   }
 
   #fresh() {
-    const period = periodOf(dayOf(this.game))
-    if (this.picked.period !== period) this.picked = { period, keys: new Set() }
-    return this.picked.keys
+    const now = this.game.clock.elapsed
+    for (const [key, back] of this.picked) if (back <= now) this.picked.delete(key)
+    return this.picked
+  }
+
+  /** Spot `spot` is taken: it comes back REGROW_HOURS later, by its own hash. */
+  take(spot) {
+    const { game } = this, now = game.clock.elapsed
+    const [lo, hi] = REGROW_HOURS
+    this.picked.set(spot.key.join(), now + lo + hash32(game.world.seed, ...spot.key, Math.floor(now), REGROW_SEED) % (hi - lo + 1))
   }
 
   /** The unpicked spots within `m` of (x, z), nearest first: [{ x, z, key, kind, items }]. */
@@ -79,18 +91,21 @@ export class Trade {
         }
       }
     }
+    for (const c of this.chests) {
+      if (Math.hypot(c.x - x, c.z - z) <= m && !taken.has(c.key.join())) out.push({ ...c, kind: 'chest', items: rollLoot(c.table, game.world.seed, c.key, periodOf(day)) })
+    }
     return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
   }
 
   save() {
-    return { known: [...this.known], stalls: [...this.stalls], sold: [...this.sold], picked: { period: this.picked.period, keys: [...this.picked.keys] } }
+    return { known: [...this.known], stalls: [...this.stalls], sold: [...this.sold], picked: [...this.picked] }
   }
 
   restore(doc) {
     this.known = new Set(doc.known)
     this.stalls = new Map(doc.stalls)
     this.sold = new Map(doc.sold)
-    this.picked = { period: doc.picked.period, keys: new Set(doc.picked.keys) }
+    this.picked = new Map(doc.picked)
   }
 }
 
@@ -141,7 +156,7 @@ export const TRADE_EVENTS = {
     const { x, z } = game.player
     const spot = game.trade.spots(x, z, PICK_REACH_M).find((s) => s.key.join() === key.join())
     if (spot === undefined) throw new Error(`forage: no unpicked spot ${key} within ${PICK_REACH_M} m`)
-    game.trade.picked.keys.add(spot.key.join())
+    game.trade.take(spot)
     game.purse = receive(game.purse, spot.items)
     return spot.items
   },

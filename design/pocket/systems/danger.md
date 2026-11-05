@@ -26,6 +26,10 @@ A gate is a road passage on a biome border where the road gets no safety discoun
 
 On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, swamp and canyon 0.2-0.4, jungle and desert 0.4-0.6, snow 0.6-0.8; caves 0.2-0.86, the deepest under the jungle, since no cave mouth opens in the snow. The opening cove sits about 150 m from the jungle, which Topher accepts: the cove itself is forest at 0.14 or under, and the ground behind it climbs toward the jungle's danger within a few hundred metres.
 
+## The level test
+
+On the safest way through a room, its roads and the shortest walks between its doors, no wild group stands more than 2 levels over the room's band, so a fight 3 or more above your best on that way says you came too early. Terrors keep to the rest of the room: `wildSource` drops an over-band group within 40 m of the way (`SAFE_WAY`, `sites.js waysOf`), and leaves apex lairs alone. Gate: `scripts/check-game-levels.mjs`.
+
 ## The starting ring
 
 Within `START_RING.m` (400 m) of the opening cove, every surface group is a lone level-1 hatchling (`START_RING.pack` 1), whatever danger says (`spawn.js` `groupAt`; a family without a hatchling is not found there). The starter is a level-2 hatchling (`fight/party.js` `STARTER_LEVEL`), so the first fights are safe XP, and the hut's beds mend between them. Past the ring the gradient above resumes. `check-wild-creatures` holds the ring; `check-fight` and `check-pocket-play` hold that a level-2 starter beats it 85% of the time, none below 70%.

@@ -35,7 +35,8 @@ Where an act happened (`place`) and what it was done with (`subject`) carry the 
 | `betray` | the promise | A kept secret broken in sight |
 | `say` | the dialogue choice | What you said, where it matters to someone not present (quests/opening.md: "come / don't") |
 | `vouch` | the NPC who vouched | Someone speaks for you, in front of whoever witnesses it (below, Leaders) |
-| `flee` | `trainer` | A trainer fight fled (00-requirements, Reputation). Public: it reaches every settlement the minute it happens, witnesses or none |
+| `flee` | `trainer` | A trainer's challenge refused or walked away from, or a trainer fight fled (00-requirements, Reputation). Public: it reaches every settlement the minute it happens, witnesses or none |
+| `advice` | `good` or `bad` | What you told a trainer who asked how to beat a creature (systems/trainers.md, Asking you). Public, and never shown: the word gets round whether or not you were right |
 
 ### Reach
 
@@ -91,6 +92,8 @@ What each people makes of an act (proposal; the gate holds `WEIGHTS` in `src/poc
 | `say` | 0 | 0 | 0 | 0 | 0 | 0 |
 | `vouch` | 5 | 5 | 5 | 5 | 5 | 5 |
 | `flee` | -30 | -30 | -30 | -30 | -30 | -30 |
+| `advice:good` | 2 | 2 | 2 | 2 | 2 | 2 |
+| `advice:bad` | -6 | -6 | -6 | -6 | -6 | -6 |
 
 - **Elements.** On top of `show`, each creature out of an element a people honours adds **+3**, and each of one it hates **-8** (bible §5's table, which the gate reads): Venom in a glade, Stone before an aerie, Frost in a paddock, Fire in a hall or among the Rememberers.
 - **Liked gifts** count double: shiny things to the Leafkin, flowers to the Bonewardens.

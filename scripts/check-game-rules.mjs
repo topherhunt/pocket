@@ -125,8 +125,8 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
 {
   const towns = Object.values(pworld.places.safe).flat().filter((d) => d.kind === 'town')
   const bare = { ...pworld, places: { ...pworld.places, safe: Object.fromEntries(Object.entries(pworld.places.safe).map(([k, v]) => [k, v.filter((d) => d.kind !== 'town')])) } }
-  const withTowns = wildSource({ world: { ...pworld, seed: 1 }, ground, cover: null })
-  const without = wildSource({ world: { ...bare, seed: 1 }, ground, cover: null })
+  const withTowns = wildSource({ world: { ...pworld, seed: 1 }, ground, cover: null, woken: () => false })
+  const without = wildSource({ world: { ...bare, seed: 1 }, ground, cover: null, woken: () => false })
   const time = { day: 1, hour: 12 }
   const C = withTowns.cell
   let near = 0, cut = 0, bad = 0, far = 0, farSame = 0

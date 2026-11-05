@@ -172,7 +172,9 @@ Knower tokens: a body (`hunter`), `cls:<class>`, `adult`, `leafkin` (needs `lk`)
 | `trust-gifts` | skald, herbalist, hermit, people:bonewardens, people:windsworn | met-people | fact |
 | `no-light` | hermit, skald, people:rememberers, people:bonewardens | has-light | fact |
 
-### trainers -- trainers on the road
+### trainers -- trainers in the wild
+
+Trainers also ask you for tips, and may tell you a recipe ([trainers.md](trainers.md) Asking you, Recipes). Those lines belong to the trainers, not this catalogue.
 
 | Tip | Told by | Raised when | Kind |
 |---|---|---|---|

@@ -8,7 +8,7 @@ export const CELL_M = 8
 // Candidate spots a cell rolls, on average; `siteAt` refuses the ones that fall in the sea or on a town.
 export const PER_CELL = 0.6
 
-/** The regrow period of in-game `day`: a spot is the same, and stays picked, for the whole of it. */
+/** The regrow period of in-game `day`: what a spot holds is the same for the whole of it. */
 export const periodOf = (day) => {
   if (!Number.isInteger(day) || day < 0) throw new Error(`forage: day ${day}`)
   return Math.floor(day / REGROW)

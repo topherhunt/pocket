@@ -29,6 +29,7 @@ import { SAVE_VERSION, readSave, writeSave } from './save.js'
 import { TRADE_EVENTS, Trade } from './shop.js'
 import { makeSwimEvents } from './swim.js'
 import { TOWN_EVENTS } from './town.js'
+import { TRAINER_EVENTS, Trainers } from './trainers.js'
 import { VAULT_EVENTS } from './vault.js'
 import { wildSource } from './wild-source.js'
 import { learnRite } from './rite.js'
@@ -86,8 +87,9 @@ export class PocketGame {
     this.guardians = installGuardians(this, { corrupt })
     this.locks = new Locks(this)
     this.trade = new Trade(this)
+    this.trainers = new Trainers(this)
     this.surveying = false
-    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...TRADE_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS }
+    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...TRADE_EVENTS, ...TRAINER_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS }
 
     if (doc !== null) this.#load(doc)
   }
@@ -111,6 +113,7 @@ export class PocketGame {
     this.fight.party = this.party
     this.progress.restore(doc)
     this.trade.restore(doc.trade)
+    this.trainers.restore(doc.trainers)
     this.health.hp = doc.vitals.hp
     this.purse = { coins: doc.purse.coins, items: { ...doc.purse.items } }
     const c = doc.clock
@@ -164,10 +167,11 @@ export class PocketGame {
     this.party.tick(this.clock.elapsed)
     const { x, z, yaw } = this.player
     this.host.update(this.clock.seconds, x, z)
-    this.wild.update({ x, z, yaw, aloft: this.surveying }, timeOf(this.clock), dt)
+    this.wild.update({ x, z, yaw, aloft: this.surveying, top: this.party.top() }, timeOf(this.clock), dt)
     if (this.fight.on) this.fight.update(dt, { x, z, headY: this.pose.headY, standY: this.pose.standY })
     else evolveWalkers(this)
     this.locks.update()
+    this.trainers.update()
   }
 
   /** What seals the ground at (x, z): a guardian's id, a lock's seal id, or -1. */
@@ -279,6 +283,7 @@ export class PocketGame {
 
   #fightDone(result, enc) {
     this.guardians.fightDone(result, enc)
+    this.trainers.fightDone(result, enc)
     if (enc.quest !== undefined) this.host.questFight(result.winner === 'players' && !result.fled)
     if (result.tamed !== null) {
       const biome = apexBiome(FORMS[this.party.get(result.tamed).form])
@@ -287,10 +292,12 @@ export class PocketGame {
     if (result.blackout) this.#wake()
   }
 
-  // A lost fight wakes her at her last bed, healed; before any bed, at the opening.
+  // A lost fight, wild or trainer, costs half her coins and every creature's XP (levels and new tames stay) and wakes her at her last bed, healed; before any bed, at the opening.
   #wake() {
+    this.purse = give(this.purse, {}, -Math.floor(this.purse.coins / 2))
     this.health.heal()
     this.party.healAll()
+    this.party.forgetXp()
     if (this.bed !== null) this.#toBed()
     else {
       const { spawn } = this.world.places
@@ -305,7 +312,7 @@ export class PocketGame {
       v: SAVE_VERSION, world: this.world.key, pos: { ...this.player }, bed: this.bed,
       clock: { elapsed: c.elapsed, seconds: c.seconds, skips: c.skips, skipHours: c.skipHours },
       vitals: { hp: this.health.hp }, ...this.progress.save(),
-      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } }, trade: this.trade.save(),
+      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } }, trade: this.trade.save(), trainers: this.trainers.save(),
     }
   }
 

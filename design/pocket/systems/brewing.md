@@ -23,7 +23,7 @@ Headless, pure and seeded; no clock, no state.
 
 - **start**: everyone knows it (`lesser-potion`, `potion`, `stamina-tonic`).
 - **experiment**: found by brewing a matching mix; `discovered` is true the first time, and the game records it. Nobody needs to teach these, and the `smell` of near misses guides the search.
-- **taught**: a teacher shows it. Without the lesson the brew gives `{ ok: false, reason: 'untaught', hint }`: the mix is right and the brewer does not yet know what it is. The teacher of each is one of alchemist, Leafkin, Mirefolk, Windsworn or Bonewardens, fixed by the world seed (`teacher`), so in one world the rouse tonic is an alchemist's lesson and in another a Mirefolk's.
+- **taught**: a teacher shows it. Without the lesson the brew gives `{ ok: false, reason: 'untaught', hint }`: the mix is right and the brewer does not yet know what it is. The teacher of each is one of alchemist, Leafkin, Mirefolk, Windsworn or Bonewardens, fixed by the world seed (`teacher`), so in one world the rouse tonic is an alchemist's lesson and in another a Mirefolk's. A chatting or wandering trainer may also tell you one ([trainers.md](trainers.md) Recipes).
 
 ## The flare gun (quest-facing ids)
 
@@ -130,8 +130,7 @@ Gathered ingredients are free and the brew sells for at most half its value, so 
 
 ## Open
 
-- Gathering is in game: `src/pocket/items/forage.js` lays seeded spots per 8 m cell (plants, rocks, water edges, the shore strip, on the surface biomes), `src/game/play/shop.js` picks them through the `forage` event and `src/game/world/forage-marks.js` draws them in one instanced draw. A spot stays picked for its 3-day regrow period. Cave ingredients wait for caves in the v5 client (`v2/render/forage.js` holds the old veins).
+- Gathering is in game: `src/pocket/items/forage.js` lays seeded spots per 8 m cell (plants, rocks, water edges, the shore strip, on the surface biomes), `src/game/play/shop.js` picks them through the `forage` event and `src/game/world/forage-marks.js` draws them in one instanced draw. A picked spot comes back after a hash-picked 48-120 hours (`REGROW_HOURS`), so nobody can farm it on a timetable. Cave ingredients wait for caves in the v5 client (`v2/render/forage.js` holds the old veins).
 - Brewing is in game at each town's alchemist counter (the Brew tab of the stall panel: pick 2-4 ingredients, brew); `known` recipes are saved in `trade`. Camp kettles are not in the v5 client.
 - The engine side of effects: `combat.js` `item()` applies the fight effects (heal, gift, wildness, root, cure, ward) and `Party.use` the revive; `stamina`, `buff`, `tend`, `light` and the rest of [economy.md](economy.md#effects) wait for their world hooks. The fight panel's Item page lists what the purse holds that has a fight effect.
 - Where a person is taught: which NPC offers which lesson, and what the lesson costs, belongs to the quests agent and the peoples docs; `teacher()` only says who can.
-- Whether the three-day regrow suits foraging: wreck salvage restocks the same, but plants may deserve a seasonal rhythm.

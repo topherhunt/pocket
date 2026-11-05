@@ -7,8 +7,8 @@ import { SharedFight, pidOf } from '../../pocket/shared-fight.js'
 import { authority } from '../../pocket/netplay.js'
 
 /**
- * `handler` is { start(sf, mine), join(sf, n), round(sf, { events, resolved }), end(sf), denied(ev, sf) }: a fight began (`mine` when this
- * client began it), a player joined it, events landed in it, it was closed on the relay, or the relay refused this client's start or join
+ * `handler` is { start(sf, mine), join(sf, n), round(sf, { events, resolved }), gather(sf), end(sf), denied(ev, sf) }: a fight began (`mine` when this
+ * client began it), a player joined it, events landed in it, this client is to say who the round drew in, it was closed on the relay, or the relay refused this client's start or join
  * (`sf` the fight that holds what it asked for, else null).
  */
 export class FightNet {
@@ -65,6 +65,11 @@ export class FightNet {
     this.#send({ kind: 'leave', fight: sf.id })
   }
 
+  /** The authority says who the round drew in (SharedFight.gathering). */
+  gather(sf, wild) {
+    this.#send({ kind: 'gather', fight: sf.id, round: sf.fight.round, wild })
+  }
+
   /** One frame: the relay's events in order, then the round clocks. */
   update(dt) {
     for (const ev of this.net.fights.splice(0)) this.#apply(ev)
@@ -103,6 +108,7 @@ export class FightNet {
     }
     if (ev.kind === 'join') this.handler.join(sf, ev.n)
     this.handler.round(sf, result)
+    if (result.resolved && !sf.over && sf.present.length > 0 && authority(sf.host, sf.present) === this.n) this.handler.gather(sf)
     if (!sf.members.has(this.n)) return
     // Out of the fight (fled, blacked out) or the fight over: the relay forgets this client's place in it, and the last one out closes it.
     if (!sf.present.includes(this.n)) this.#once(`${sf.id}:leave`, { kind: 'leave', fight: sf.id })

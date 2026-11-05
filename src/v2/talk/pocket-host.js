@@ -478,6 +478,11 @@ export class PocketHost {
     merge(this.log, [{ actor: 'player', seq: this.seq++, act, t: this.minute, x: Math.round(town.x), z: Math.round(town.z), place: this.trustId.get(town.id), subject, witnesses: [{ npc: 'giver', home: this.trustId.get(town.id) }] }])
   }
 
+  /** A public act at (x, z), known everywhere at once with no witness (trust.js PUBLIC). */
+  publicAct(act, subject, x, z) {
+    merge(this.log, [{ actor: 'player', seq: this.seq++, act, t: this.minute, x: Math.round(x), z: Math.round(z), place: null, subject, witnesses: [] }])
+  }
+
   _reward(r, town, gifts) {
     switch (r.kind) {
       case 'coin':

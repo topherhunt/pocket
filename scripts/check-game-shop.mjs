@@ -9,10 +9,9 @@ import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
-import { PICK_REACH_M, STALL_OF } from '../src/game/play/shop.js'
+import { PICK_REACH_M, REGROW_HOURS, STALL_OF } from '../src/game/play/shop.js'
 import { openStall, stallPress, stallView } from '../src/game/play/stall.js'
 import { townOf, townOffers, townStations } from '../src/game/play/town.js'
-import { REGROW } from '../src/pocket/items/gather.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -106,9 +105,12 @@ const before = JSON.stringify(walker.purse)
 walker.apply({ type: 'forage', key: spot.key })
 check(JSON.stringify(walker.purse) !== before, 'picking a spot fills the purse')
 check(refused(() => walker.apply({ type: 'forage', key: spot.key }), /no unpicked/), 'a picked spot stays picked this period')
-walker.clock.elapsed += 24 * REGROW
-check(walker.trade.spots(spot.x, spot.z, 1).some((s) => s.key.join() === spot.key.join()), `it regrows after ${REGROW} days`)
-walker.clock.elapsed -= 24 * REGROW
+const due = walker.trade.picked.get(spot.key.join())
+check(due >= walker.clock.elapsed + REGROW_HOURS[0] && due <= walker.clock.elapsed + REGROW_HOURS[1], `it comes back ${REGROW_HOURS[0]}-${REGROW_HOURS[1]} hours on, at an hour of its own`, `${(due - walker.clock.elapsed).toFixed(0)} h`)
+const hours = walker.clock.elapsed
+walker.clock.elapsed = due + 1
+check(walker.trade.spots(spot.x, spot.z, 1).some((s) => s.key.join() === spot.key.join()), 'and is there to pick once that hour has passed')
+walker.clock.elapsed = hours
 check(towns.every((t) => walker.trade.spots(t.x, t.z, t.disc.r / 2).length === 0), 'nothing grows in a town')
 
 // ---- potions out of a fight

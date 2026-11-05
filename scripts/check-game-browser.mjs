@@ -145,7 +145,7 @@ try {
     check(m.calls > 0 && m.calls <= CALL_BUDGET, `${label}: draw calls ${m.calls} within ${CALL_BUDGET}`)
     check(m.terrain > 0 && m.terrain <= TERRAIN_TRI_BUDGET, `${label}: terrain triangles ${m.terrain} within ${TERRAIN_TRI_BUDGET}`)
     check(m.hands === 3, `${label}: left, right and desk hands are registered`, `${m.hands}`)
-    check(Object.keys(m.laps).join() === 'input,aim,walk,world,play,rig,hands,hud,render', `${label}: the loop times its phases in order`, Object.entries(m.laps).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' '))
+    check(Object.keys(m.laps).join() === 'input,aim,walk,world,net-in,play,net-out,rig,hands,hud,render', `${label}: the loop times its phases in order`, Object.entries(m.laps).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' '))
 
     const problems = []
     for (const e of page.events) {

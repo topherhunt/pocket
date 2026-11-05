@@ -4,6 +4,7 @@
 
 import { PLAYER_CAP, PLAYER_HIT, PLAYER_SPREAD, resolveRound } from './combat.js'
 import { chaseRoll, chases, escaped } from './encounter.js'
+import { SIDE_MAX } from './gather.js'
 import { tameChance } from './respect.js'
 
 // Placeholders until the headset says otherwise.
@@ -60,6 +61,8 @@ export function menu(fight, pid) {
     })),
     // A slot a spent or feared creature left can be filled once.
     refill: mine.filter((c) => !c.out && c.gone && !c.refilled).map((c) => c.id),
+    // More may come out on top of those here, up to SIDE_MAX a side (combat.md, Who fights).
+    call: all.filter((c) => c.side === p.side && c.out).length < SIDE_MAX ? bench : [],
     foes: wild.map((w) => w.id),
     tame: !lone ? { legal: false, why: 'packmates still stand' } : fight.corrupt ? { legal: false, why: 'the corruption holds it' } : !p.freeSlot ? { legal: false, why: 'no free slot' } : { legal: true, target: lone.id, chance: tameChance(fight.wildRespect.get(lone.id).get(pid), lone.hp, lone.maxHp, lone.wildness) },
     flee: rooted ? { legal: false, why: 'a creature is rooted' } : { legal: true },

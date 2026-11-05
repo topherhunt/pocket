@@ -173,4 +173,4 @@ You can send creatures back out during the chase, which starts a new fight.
 ## Open questions
 
 - **How a corrupted creature fights**, beyond being ~2x fiercer (bible §6).
-- **Travelers' fights** (bible: outside towns, travelers fight travelers and loot the loser): the same rules with a human tamer choosing by the same scorer. Built as the travelling trainers ([trainers.md](trainers.md)): a challenger's creatures cannot be tamed and the winner is paid; what a loser loses to a human is still the netplay and trust docs' call.
+- **Travelers' fights** (bible: outside towns, travelers fight travelers and loot the loser): the same rules with a human tamer choosing by the same scorer. Built as the trainers in the wild ([trainers.md](trainers.md)): one creature out at a time, none tameable, and the winner is paid.

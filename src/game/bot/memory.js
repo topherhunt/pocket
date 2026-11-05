@@ -7,38 +7,43 @@ import { FORMS } from '../../pocket/stats.js'
 const BAND_AFTER = 4
 /** Levels over a form that beat her before she risks it again. */
 const FLED_MARGIN = 3
+/** Fights won anywhere since a scare before she dares that room or kind again, grown or not. */
+const NERVE_WINS = 30
 /** Fear a fight she fled or lost adds; a win takes one off, so a kind that mostly beats her stays feared through a lucky win. */
 const FEAR_STEP = 2
 
 export class Memory {
   constructor() {
-    this.forms = new Map() // form -> { met, moves: Set, elements: string[] | null, won, lost, fled, fear, fledAt }
-    this.rooms = new Map() // room -> { seen: number[], forms: Set, packs: number[] }
+    this.wins = 0
+    this.forms = new Map() // form -> { met, moves: Set, elements: string[] | null, won, lost, fled, fear, fledAt, fledWins }
+    this.rooms = new Map() // room -> { seen: number[], forms: Set, packs: number[], fellAt, fellWins }
   }
 
   #of(form) {
     let f = this.forms.get(form)
-    if (f === undefined) { f = { met: 0, moves: new Set(), elements: null, won: 0, lost: 0, fled: 0, fear: 0, fledAt: -Infinity }; this.forms.set(form, f) }
+    if (f === undefined) { f = { met: 0, moves: new Set(), elements: null, won: 0, lost: 0, fled: 0, fear: 0, fledAt: -Infinity, fledWins: -Infinity }; this.forms.set(form, f) }
     return f
   }
 
   /** A fight begins in `room` against `pack` ({ form, level }). */
   meet(room, pack) {
     let r = this.rooms.get(room)
-    if (r === undefined) { r = { seen: [], forms: new Set(), packs: [] }; this.rooms.set(room, r) }
+    if (r === undefined) { r = { seen: [], forms: new Set(), packs: [], fellAt: -Infinity, fellWins: -Infinity }; this.rooms.set(room, r) }
     for (const p of pack) { this.#of(p.form).met++; r.seen.push(p.level); r.forms.add(p.form) }
     r.packs.push(pack.length)
   }
 
-  /** The fight is over: she has now fought `form` and knows its elements and the `moves` it used. `outcome` is won, lost or fled; `top` her best level. */
+  /** The fight is over: she has now fought `form` and knows its elements and the `moves` it used. `outcome` is won, lost, fled or crowd (she lost to the numbers, not this kind); `top` her best level. */
   learn(form, moves, outcome, top) {
     const f = this.#of(form)
     f.elements = FORMS[form].elements
     for (const m of moves) f.moves.add(m)
+    if (outcome === 'crowd') return
     if (outcome === 'won') { f.won++; f.fear = Math.max(0, f.fear - 1); return }
     f[outcome]++
     f.fear += FEAR_STEP
     f.fledAt = top
+    f.fledWins = this.wins
   }
 
   knows(form) {
@@ -63,16 +68,28 @@ export class Memory {
     return r === undefined || r.packs.length === 0 ? 1 : r.packs.reduce((a, b) => a + b, 0) / r.packs.length
   }
 
-  /** Whether she fears `form`: it beats her more than she beats it and she has not grown FLED_MARGIN levels since it last did. */
-  feared(form, top) {
-    const f = this.forms.get(form)
-    return f !== undefined && f.fear > 0 && top < f.fledAt + FLED_MARGIN
+  /** She won a fight. */
+  won() {
+    this.wins++
   }
 
-  /** Whether a form she fears lives in `room`. */
+  /** Whether she fears `form`: it beats her more than she beats it and, since it last did, she has neither grown FLED_MARGIN levels nor won NERVE_WINS fights. */
+  feared(form, top) {
+    const f = this.forms.get(form)
+    return f !== undefined && f.fear > 0 && top < f.fledAt + FLED_MARGIN && this.wins < f.fledWins + NERVE_WINS
+  }
+
+  /** A fight in `room` blacked her out at best level `top`. */
+  fell(room, top) {
+    const r = this.rooms.get(room)
+    r.fellAt = top
+    r.fellWins = this.wins
+  }
+
+  /** Whether a form she fears lives in `room`, or it blacked her out and, since, she has neither grown FLED_MARGIN levels nor won NERVE_WINS fights. */
   frightening(room, top) {
     const r = this.rooms.get(room)
-    return r !== undefined && [...r.forms].some((form) => this.feared(form, top))
+    return r !== undefined && ((top < r.fellAt + FLED_MARGIN && this.wins < r.fellWins + NERVE_WINS) || [...r.forms].some((form) => this.feared(form, top)))
   }
 
   /** How well her walkers (each `{ elements: string[] }`) fare against a kind she knows, as the best walker's attack multiplier over the hardest blow back; 1 for a kind she has not fought. */
