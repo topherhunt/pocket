@@ -82,7 +82,7 @@ check(gated.filter(Boolean).length / gated.length >= 0.4, 'many doors have a cha
 
 // ---- each roll draws them anew, from what the stock has left
 const rolled = newGame(), HOURS = rolled.clock
-const roomT = fullRooms.find((r) => game.trainers.cast.filter((t) => t.room === r.id && t.holds === null).length >= 8).id
+const roomT = fullRooms.find((r) => game.trainers.cast.filter((t) => t.room === r.id).length >= 8).id
 const slot = (t) => `${Math.round(t.x)},${Math.round(t.z)}`
 const before0 = castOf(roomT, rolled.trainers.roster)
 const nextRoll = (g) => { const start = rollOf(world.seed, roomT, ...dayHour(g)); while (rollOf(world.seed, roomT, ...dayHour(g)) === start) { g.clock.elapsed += 0.25; g.clock.seconds += 37.5 } }
@@ -90,12 +90,12 @@ nextRoll(rolled)
 const after0 = castOf(roomT, rolled.trainers.roster)
 check(after0.filter((t) => before0.some((q) => slot(q) === slot(t))).length * 2 < after0.length, 'at the next dusk or dawn most trainers stand somewhere else')
 check(after0.some((t) => { const q = before0.find((p) => p.n === t.n); return q !== undefined && q.party[0].form + q.level !== t.party[0].form + t.level }) || after0.every((t) => !before0.some((p) => p.n === t.n)), 'and their parties are drawn anew')
-const clearer = newGame(), free0 = castOf(roomT, clearer.trainers.roster).filter((t) => t.holds === null)
+const clearer = newGame(), free0 = castOf(roomT, clearer.trainers.roster)
 for (const t of free0) clearer.trainers.fightDone({ winner: 'players', fled: false, tamed: null, blackout: false }, clearer.trainers.encounter(t))
 const counts = []
-for (let k = 0; k < 3; k++) { nextRoll(clearer); counts.push(castOf(roomT, clearer.trainers.roster).filter((t) => t.holds === null).length) }
+for (let k = 0; k < 3; k++) { nextRoll(clearer); counts.push(castOf(roomT, clearer.trainers.roster).length) }
 check(counts[0] < free0.length / 2 && counts[0] > 0 && counts[1] >= counts[0] && counts[2] >= counts[1] && counts[2] < free0.length, 'a cleared room comes back a quarter a roll', `${free0.length} beaten, then ${counts}`)
-const spare = newGame(disk0), keptDown = castOf(roomT, spare.trainers.roster).find((t) => t.holds === null)
+const spare = newGame(disk0), keptDown = castOf(roomT, spare.trainers.roster)[0]
 spare.trainers.fightDone({ winner: 'players', fled: false, tamed: null, blackout: false }, spare.trainers.encounter(keptDown))
 spare.save()
 check(castOf(roomT, newGame(disk0).trainers.roster).some((t) => t.n === keptDown.n && newGame(disk0).trainers.down(t)), 'who was beaten this roll survives a save')
@@ -103,7 +103,7 @@ check(castOf(roomT, newGame(disk0).trainers.roster).some((t) => t.n === keptDown
 // ---- a challenge refused is known everywhere
 // Rooms are dense: the test needs a challenger alone within call of every spot it stands on.
 const aloneAt = (t, m) => !roster.some((o) => o !== t && o.role === 'challenger' && Math.hypot(o.x - t.x - m, o.z - t.z) <= NOTICE_M + 2)
-const challenger = roster.find((t) => t.people === 'humans' && t.role === 'challenger' && t.holds === null && ground.roomAt(t.x + NOTICE_M + 1, t.z) === t.room && ground.roomAt(t.x + WALK_OFF_M + 1, t.z) === t.room && [NOTICE_M + 1, NOTICE_M - 1, 3].every((m) => aloneAt(t, m)))
+const challenger = roster.find((t) => t.people === 'humans' && t.role === 'challenger' && ground.roomAt(t.x + NOTICE_M + 1, t.z) === t.room && ground.roomAt(t.x + WALK_OFF_M + 1, t.z) === t.room && [NOTICE_M + 1, NOTICE_M - 1, 3].every((m) => aloneAt(t, m)))
 const chall = newGame()
 near(chall, challenger, NOTICE_M + 1)
 check(chall.trainers.due() === null, 'a challenger does not call from past notice reach')
@@ -217,11 +217,6 @@ check(!doors.guardians.beaten(door.id) && JSON.stringify(doors.purse) === gatePu
 doors.guardians.fightDone({ winner: 'players', fled: false, blackout: false, tamed: null }, gateEnc)
 check(doors.guardians.beaten(door.id) && JSON.stringify(doors.purse) !== gatePurse, 'a won door fight opens it and pays spoils')
 
-// ---- trainers who hold what a lock wants
-const holders = roster.filter((t) => t.holds !== null)
-check(holders.length === world.content.locks.filter((l) => l.kind !== 'ability' && l.kind !== 'guardian' && !world.content.rooms[l.key].corrupt).length, 'every clean key room has a holder', `${holders.length}`)
-check(holders.every((t) => t.role === 'challenger'), 'a holder calls you out')
-
 // ---- spent: with every creature down she goes home poorer, whoever is still standing
 const ruined = newGame(), foe = roster.find((t) => t.role === 'challenger' && t.level >= 20)
 ruined.purse = { ...ruined.purse, coins: 100 }
@@ -268,7 +263,7 @@ fainted.press('done')
 check(fainted.purse.coins === 50 && down.hp === down.maxHp, 'and pays the full price: half her money, and home healed', `${fainted.purse.coins}`)
 
 // ---- honour: refusing costs it; under 50 their reach doubles; under 25 they force the fight and she cannot get away
-const proud = newGame(), caller = roster.find((t) => t.role === 'challenger' && t.holds === null && !t.gate && ground.roomAt(t.x + NOTICE_M + 1, t.z) === t.room && ground.roomAt(t.x + 2 * NOTICE_M - 1, t.z) === t.room && !roster.some((o) => o !== t && o.role === 'challenger' && o.room === t.room && Math.hypot(o.x - t.x - 2 * NOTICE_M + 1, o.z - t.z) <= 2 * NOTICE_M + 2))
+const proud = newGame(), caller = roster.find((t) => t.role === 'challenger' && !t.gate && ground.roomAt(t.x + NOTICE_M + 1, t.z) === t.room && ground.roomAt(t.x + 2 * NOTICE_M - 1, t.z) === t.room && !roster.some((o) => o !== t && o.role === 'challenger' && o.room === t.room && Math.hypot(o.x - t.x - 2 * NOTICE_M + 1, o.z - t.z) <= 2 * NOTICE_M + 2))
 check(proud.trainers.honour('humans') === 50, 'her honour with the trainers\' people starts at 50')
 near(proud, caller, NOTICE_M - 1)
 proud.apply({ type: 'trainer-hail', id: caller.id })
@@ -367,7 +362,7 @@ for (let k = 0; k < 50; k++) walker.update(0.1)
 check(strider.x === pauseAt.x && strider.z === pauseAt.z, 'they stop for her to talk')
 
 // ---- travelling together
-const amity = newGame(), pal = amity.trainers.roster.find((t) => t.travels && t.asks === null && t.role === 'chatter' && t.holds === null) ?? amity.trainers.roster.find((t) => t.travels && t.role === 'chatter')
+const amity = newGame(), pal = amity.trainers.roster.find((t) => t.travels && t.asks === null && t.role === 'chatter') ?? amity.trainers.roster.find((t) => t.travels && t.role === 'chatter')
 near(amity, pal)
 if (pal.asks !== null) amity.trainers.asked.add(pal.n)
 const hello = amity.apply({ type: 'trainer-talk', id: pal.id })
@@ -418,7 +413,7 @@ amity.update(0.1); calm(amity)
 check(amity.trainers.company.c === null && amity.trainers.roster.filter((t) => t.n === pal.n).length <= 1, 'parting ends it once she walks off')
 
 // ---- a trainer set on by the wild near her, a fight she may join
-const brawl = newGame(), inRoom = brawl.trainers.roster.find((t) => t.role === 'chatter' && t.holds === null)
+const brawl = newGame(), inRoom = brawl.trainers.roster.find((t) => t.role === 'chatter')
 const scuffling = (g, t) => { g.trainers.scuffle = { n: t.n, until: g.clock.seconds + 120 }; t.pose = 'threaten' }
 const outcome = (g, t) => { near(g, t); scuffling(g, t); say(g, t.id, 'join'); check(g.fight.on && g.fight.enc.helping === true && g.fight.enc.scuffle === true, 'joining a scuffle puts her beside them'); return g.fight.enc }
 const scEnc = outcome(brawl, inRoom)
@@ -435,7 +430,7 @@ for (let k = 0; k < 24; k++) {
 }
 check(lines.size === 2, 'afterwards they thank her or snap at her, by chance', [...lines].join(', '))
 const ticks = newGame(); let seen = 0, tried = 0
-const onlooker = ticks.trainers.roster.find((t) => t.role === 'chatter' && t.holds === null)
+const onlooker = ticks.trainers.roster.find((t) => t.role === 'chatter')
 stand(ticks, onlooker.x + 40, onlooker.z)
 for (let k = 0; k < 12000 && seen === 0; k++) { ticks.update(1); tried++; calm(ticks); if (ticks.trainers.scuffle !== null) seen++ }
 check(seen === 1, 'a scuffle starts by itself near her, now and then', `after ${tried} s`)

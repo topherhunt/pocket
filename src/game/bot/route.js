@@ -20,7 +20,7 @@ export function nearestNode(world, x, z, room = null) {
 }
 
 /**
- * The room graph's gates: a oneWay edge runs a to b only, a wholly corrupted room is shut until the finale, a guardian's door opens once it is beaten, and any other lock by `opens(lock)`: live play passes the game's Locks, and the default, for planning, counts a lock open once its key room is known.
+ * The room graph's gates: a oneWay edge runs a to b only, a wholly corrupted room is shut until the finale, a guardian's door opens once it is beaten, an ability lock by `opens(lock)`, and a quest gate's door by `shut(edge)`: live play passes the game's Locks and quest gates; the defaults, for planning, count a lock open once its key room is known and no quest gate shut.
  * `beaten(id)` is whether guardian `id` is beaten.
  */
 /** The clean guardians a beeline must beat: the lowest door in reach until every room of `targets` is known, then each one not needed dropped, highest first, keeping at least `least`. */
@@ -48,10 +48,11 @@ export function beeline(world, targets, least) {
 }
 
 export class Gates {
-  constructor(world, beaten, opens = (l) => this.known.has(l.key)) {
+  constructor(world, beaten, opens = (l) => this.known.has(l.key), shut = () => false) {
     this.world = world
     this.beaten = beaten
     this.opens = opens
+    this.shut = shut
     this.edges = world.graph.edges
     this.locks = world.content.locks
     this.guardOf = new Map(world.content.guardians.map((g) => [g.edge, g]))
@@ -103,13 +104,14 @@ export class Gates {
   crosses(e, from, through = null) {
     if (e.a !== from && e.b !== from) throw new Error(`Gates: edge ${e.id} does not touch room ${from}`)
     if (e.oneWay && e.a !== from) return false
-    if (this.wholly.has(e.a === from ? e.b : e.a)) return false
+    if (this.wholly.has(e.a === from ? e.b : e.a) || this.shut(e)) return false
     const g = this.guardOf.get(e.id)
     const meets = g !== undefined && (through instanceof Set ? through.has(g.id) : g.id === through)
     if (g !== undefined && !this.beaten(g.id) && !meets) return false
     if (e.lock === null) return true
     const l = this.locks[e.lock]
-    return l.kind === 'guardian' ? g !== undefined && (this.beaten(g.id) || meets) : this.opens(l)
+    if (l.kind === 'guardian') return g !== undefined && (this.beaten(g.id) || meets)
+    return l.kind !== 'ability' || this.opens(l)
   }
 
   /** The rooms she can walk to from `from` without crossing a hard room: she can end in one, not walk on through it. */

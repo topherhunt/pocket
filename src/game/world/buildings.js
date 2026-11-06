@@ -6,7 +6,7 @@ import { toWorld } from '../../v2/layers/trades.js'
 
 /** Wall thickness, wall height, door size, roof overhang to walls, plinth depth below the floor (m). */
 export const WALL = { t: 0.25, h: 2.6, doorW: 1.2, doorH: 2.0, over: 0.6, plinth: 1.0 }
-const BED = { len: 1.9, wid: 0.9, top: 0.45, pitch: 2.3, edge: 0.3 }
+export const BED = { len: 1.9, wid: 0.9, top: 0.45, pitch: 2.3, edge: 0.3 }
 const FLOOR_RISE = 0.02
 
 const WALLS = { log: [0.45, 0.31, 0.19], stave: [0.5, 0.36, 0.22], halfTimber: [0.82, 0.75, 0.6], stoneBase: [0.6, 0.57, 0.52], masonry: [0.66, 0.64, 0.6], woven: [0.62, 0.5, 0.3], adobe: [0.74, 0.55, 0.38] }
@@ -172,5 +172,13 @@ export function buildTownMesh(THREE, town) {
   geo.computeBoundingSphere()
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }))
   mesh.name = `qa-town-${town.id}`
+  return mesh
+}
+
+/** A settlement's bedrolls: `beds` {x, z} laid on the ground at `surface(x, z)`. */
+export function buildBedrolls(THREE, beds, surface) {
+  const geo = new THREE.BoxGeometry(BED.len, BED.top, BED.wid), mat = new THREE.MeshLambertMaterial({ color: 0x8a6a4a })
+  const mesh = new THREE.InstancedMesh(geo, mat, beds.length), m = new THREE.Matrix4()
+  beds.forEach((b, i) => mesh.setMatrixAt(i, m.makeTranslation(b.x, surface(b.x, b.z) + BED.top / 2, b.z)))
   return mesh
 }

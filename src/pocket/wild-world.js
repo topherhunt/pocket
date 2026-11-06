@@ -109,6 +109,7 @@ export class WildWorld {
     this.pins = new Map() // id -> { x, z, heading } held there instead of the schedule
     this.fx = [] // x, z of every engaged creature: the fights this client knows of, its own and a peer's
     this.youFight = false // she is within fightM of one
+    this.roomAt = null // (x, z) -> room id, or null off every room: a creature takes no notice of anyone outside its own, or a corrupted room would hunt through its walls into the shallows
     this.corruptAt = null // (x, z) -> { id } inside an uncleared corruption zone, else null: its creatures are hostile, untameable and CORRUPT_STATS strong
   }
 
@@ -543,7 +544,8 @@ export class WildWorld {
     const d = Math.hypot(you.x - c.x, you.z - c.z)
     const fights = this.fx.length > 0
     // Nobody outside a fight notices anyone in it, and whatever was stalking, fleeing or charging stands down.
-    const hushed = you.aloft === true || (fights && (this.youFight || this.#circle(c.x, c.z, c.size) >= 0))
+    const abroad = this.roomAt !== null && this.roomAt(you.x, you.z) !== c.room
+    const hushed = you.aloft === true || abroad || (fights && (this.youFight || this.#circle(c.x, c.z, c.size) >= 0))
     if (hushed && REACTING.has(c.mode)) this.#calm(c)
 
     if (c.mode === 'gone' || c.mode === 'engaged') {

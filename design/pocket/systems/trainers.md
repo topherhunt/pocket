@@ -9,7 +9,6 @@ People who live out in the rooms with a small party of tamed creatures. Wild cre
 Who of the cast stands, where and with what party is drawn anew each roll of the room, and how many by its stock ([danger.md](danger.md), Restock): a beaten trainer stands until the roll turns and the room then comes back a quarter a roll.
 
 - **Where:** they bar the roads. Spots rank a room's ways before its glades, 40 m apart and clear of calling into a town. Each roll about half the doors get a trainer 12 m inside them, so with a 28 m notice reach you cannot slip by; a door's keeper literally blocks it ([room-content.md](room-content.md)).
-- **Key holders** stand on fixed spots outside the stock and stay beaten for good.
 - **Level:** the danger gradient at their spot plus 1-2. A pro is 8 higher again.
 - **Party:** 1 creature under L10, 2 under L25, else 3; a pro keeps 4. Forms come from the room's biome at the highest tier whose wild band has begun, never an apex. One leads at full level and each of the rest is a level lower.
 - **Name and body:** a first name "of the <biome>" and a town human in a biome outfit, or their people's own mesh (`people.js`). Their lead creature stands 2 m away until they are beaten.

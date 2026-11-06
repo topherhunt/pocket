@@ -26,7 +26,7 @@ The **trail** (`trailOf`) is a visit order over the 37 clean rooms, derived from
 - Each room has 1-2 path blockers on its roads at baseline +5-6, each with a way round through unexplored ground (`CONTENT.blockers`, `blockersOn` in `wild.js`). One lone creature, 1.3 times size, breathing gold, the same every day, and it stalks anyone who comes close.
 - Apex lairs stand at L38-46 whatever their room's level (`WILD.lair`), so a team about L50 can reach all six before the Vault door.
 
-At night a creature's level is lifted by 1.2 up to its room's top, so road foes rise to about corner level after dark.
+At night a creature stands one level over its day level (`SPAWN.nightLift`). Night's danger is who is out, the more aggressive families, not their levels.
 
 ## Making one level matter
 
@@ -50,11 +50,14 @@ Taming an apex, F F F F S S with three out (tries to tame / creatures lost a try
 
 ## Earning levels
 
-The fight budget and the exploration rule are one requirement: 100-200 creatures per room, half of a room is about 40 fights at 2-3 foes a fight, and 37 rooms make about 1,500 fights, inside the 1,500-2,000 target. At 1.4 levels a room that is about 28 fights per level.
+The fight budget and the exploration rule are one requirement: 100-200 creatures per room, half of a room is about 40 fights at 2-3 foes a fight, and 37 rooms make about 1,500 fights, inside the 1,500-2,000 target. Five creatures sharing XP evenly would need about 40 lone equal fights a team level. A pack pays per creature, so a two-foe win pays double and that budget comes down, though the bot still runs far behind it: `playtest-sim.md`.
 
-- **XP by level gap:** `1.25^(foe - mine)`, capped at 3 times, so a foe 5 under pays a third and 10 under a tenth (`XP` in `party.js`).
-- **Level cost** set so 28 equal fights make a level at every stage.
-- **Packs** pay by their strongest member plus a quarter share of the rest, not the sum.
+- **XP by level gap:** a foe above you pays `1.25^gap`, capped at 5 times, which is what makes a weak creature tagged into a high fight catch up fast. A foe below you pays `1/1.4^gap`: 3 under pays about a third, 5 under a fifth, 10 under 3% (`XP` in `party.js`). The gap is each creature's own, so raising a low fighter on low foes still pays that fighter.
+- **Level cost:** 8 lone equal foes of the same tier make a level, 3 at L1 and 6 at L2 (`XP.fights`, `XP.ramp`).
+- **Sharing:** every creature that fought splits a win equally, felled ones included, so a creature tagged in for one round earns its share. Nothing else pays XP: not walking, not the clock.
+- **Packs** pay the sum of their members.
+- **A level heals:** the creature that levels goes to full health, a spent one included, so a level is a free stretch of road.
+- **Feeding one creature fades:** a lead taking every win climbs until level-gap pay shrinks, settling about 5-6 levels over its room (calculated). There a level costs about 30 wins.
 - **Roads are worth little.** Their foes sit under your band by the time you reach them, so the XP that opens the door lies in the corners and pockets.
 
 ## Staying gone

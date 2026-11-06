@@ -8,8 +8,8 @@ export const WALKING = 3
 export const FOLD_HEAL_PER_HOUR = 0.02 // of max HP
 export const RETUNE = { charging: 0.5, min: 5, max: 10 }
 
-/** HP after `hours` sealed: it heals, never past its maximum. */
-export const foldHeal = (hp, maxHp, hours) => Math.min(maxHp, hp + FOLD_HEAL_PER_HOUR * maxHp * hours)
+/** HP after `hours` sealed: it heals, never past its maximum. A spent creature stays at 0: lifted off it, a spent party would never count as spent and could walk on for ever. */
+export const foldHeal = (hp, maxHp, hours) => (hp === 0 ? 0 : Math.min(maxHp, hp + FOLD_HEAL_PER_HOUR * maxHp * hours))
 
 /** The coin this enchanter asks per retune, 0 for those who don't: fixed per enchanter by its uint32 seed. */
 export function retuneFee(seed) {

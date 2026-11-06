@@ -92,8 +92,18 @@ The worst first win is minute 11. Mean danger of the ground a careful player fig
 
 ## Main-line bot on the ruled density (2026-11-06)
 
-The bot does not finish the game on the current rules. Longest run: 15,900 played minutes (265 hours), 15,070 fights, 6,100 won, 8,630 fled, 330 blackouts, 12 tamed. Top creature L20, flat from about minute 4,900 on, 8,150 fights spent in room 21; doors 29 and 17 beaten, door 30 (L20) never. The ruled target is the Vault at 30-50 hours.
+The bot does not finish the game on the current rules. Run t18, with 8 fights a level, XP split, no walking XP and beds in every settlement: 333 played hours, 11,519 fights, 5,162 won, 5,469 fled, 853 blackouts, 35 tamed, stuck in room 13. Top creature L37, flat from fight 4,672 (about 110 hours); doors 29, 17, 30, 18, 15 and 32 beaten. Target: the Vault at 30-50 hours.
 
-- 7,500 of the fled fights began with the party near empty: she is walking home through a room of 100-200 creatures with nothing left to fight with.
-- Between L1 and L11 there is one bed besides the hut, and each blackout (about one in 45 fights) wipes the XP toward the next level (ledger 104), so slow gains rarely add up to a level.
-- A fight against three equals is a coin toss that costs the whole party, so she fights about 3 levels under, where a fight pays about half.
+| By | Top creature | Fights |
+|---|---|---|
+| 3 h | L9 | 129 |
+| 10 h | L14 | 457 |
+| 30 h | L24 | 1,396 |
+| 50 h | L25 | 2,197 |
+| 100 h | L35 | 4,255 |
+| 200 h | L37 | 7,221 |
+
+- About 45 fights an hour, against the ruled 20-30.
+- The second half of the run is 4,787 fights in room 13: 3,425 fled, 593 blackouts. Its packs of 3-6 stand level with the lead pair, and three of its five creatures sit 8-13 levels under them.
+- She feeds favourites: at the end L37, L35, L29, L24, L24.
+- Whether the stall is bot weakness or game difficulty is unverified.

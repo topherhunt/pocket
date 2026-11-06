@@ -7,7 +7,7 @@
 import { f as fact } from './fact.js'
 import { FORMS } from '../../pocket/stats.js'
 import { HABITATS, ALL_DAY } from '../../pocket/habitat.js'
-import { ELEMENTS, STRONG, RESISTS, matchup } from '../../pocket/elements.js'
+import { ELEMENTS, STRONG, matchup } from '../../pocket/elements.js'
 import { TAME, WILD } from '../../pocket/respect.js'
 import { STANCE, LIKES, TRADES, PEOPLES } from '../../pocket/trust.js'
 import { SPOTS } from '../../pocket/eggs.js'
@@ -148,15 +148,12 @@ for (const item of treats) {
 const elements = []
 for (const e of ELEMENTS) {
   const other = ELEMENTS.filter((x) => x !== e && !STRONG[e].includes(x))
-  elements.push(f(`strong-${e.toLowerCase()}`, `${e} hits ${list(STRONG[e])} for double.`, {
-    common: true, lies: [`${e} hits ${list([...other].sort((a, b) => hash(e + a) - hash(e + b)).slice(0, STRONG[e].length))} for double.`], src: { kind: 'strong', attack: e, strong: STRONG[e] },
+  elements.push(f(`strong-${e.toLowerCase()}`, `${e} hits ${list(STRONG[e])} hard.`, {
+    common: true, lies: [`${e} hits ${list([...other].sort((a, b) => hash(e + a) - hash(e + b)).slice(0, STRONG[e].length))} hard.`], src: { kind: 'strong', attack: e, strong: STRONG[e] },
   }))
-  if (RESISTS[e].length > 0) {
-    const none = ELEMENTS.filter((x) => !RESISTS[e].includes(x))
-    elements.push(f(`resist-${e.toLowerCase()}`, `A ${e} creature takes only half from ${list(RESISTS[e])}.`, {
-      lies: [`A ${e} creature takes only half from ${pick(none, e)}.`], src: { kind: 'resist', defend: e, resists: RESISTS[e] },
-    }))
-  }
+  elements.push(f(`resist-${e.toLowerCase()}`, `A ${e} creature barely feels ${list(STRONG[e])}.`, {
+    lies: [`A ${e} creature barely feels ${pick(other, e)}.`], src: { kind: 'resist', defend: e, resists: STRONG[e] },
+  }))
 }
 
 const traitWord = (traits) => list(Object.entries(traits).map(([t, n]) => `${t} ${n}`))

@@ -56,20 +56,20 @@ check(nightShare >= realised[0] && nightShare <= realised[1], `by night ${SPAWN.
 check(dayShare > 0.7 && nightShare > 0.7 && dayShare < 1 && nightShare < 1, 'both regimes keep a minority of the other tag')
 
 // --- the night level skew: the same leader at noon and midnight in a cell that holds one both times
-let ratioSum = 0, pairs = 0, capped = 0
+let liftSum = 0, pairs = 0, capped = 0
 for (let k = 0; k < cells.length; k++) {
   const a = noon[k], b = midnight[k]
   if (!a || !b || a.family !== b.family || a.regime !== 'day' || b.regime !== 'night' || a.members[0].baseLevel === 1) continue
   const x = a.members[0], y = b.members[0]
   if (x.baseLevel !== y.baseLevel || x.form !== y.form) continue
   pairs++
-  ratioSum += y.level / x.level
+  liftSum += y.level - x.level
 }
 check(pairs > 50, 'cells holding the same leader by noon and midnight are plentiful', `${pairs}`)
-check(pairs > 0 && Math.abs(ratioSum / pairs - SPAWN.nightLevel) < 0.05, `night levels run ${SPAWN.nightLevel}x the day's for the same leader`, (ratioSum / pairs).toFixed(3))
-const dayMean = noon.filter((g) => g).flatMap((g) => g.members.map((m) => m.level)), nightMean = midnight.filter((g) => g).flatMap((g) => g.members.map((m) => m.level))
-const mean = (xs) => xs.reduce((a, v) => a + v, 0) / xs.length
-check(mean(nightMean) > mean(dayMean) * 1.1, 'the whole night population is higher in level', `${mean(dayMean).toFixed(1)} -> ${mean(nightMean).toFixed(1)}`)
+check(pairs > 0 && liftSum / pairs <= SPAWN.nightLift && liftSum / pairs > SPAWN.nightLift - 0.05, `night lifts the same leader ${SPAWN.nightLift} level over the day's`, (liftSum / pairs).toFixed(3))
+const nightMembers = midnight.filter((g) => g && g.regime === 'night').flatMap((g) => g.members)
+const lift = nightMembers.reduce((a, m) => a + m.level - m.baseLevel, 0) / nightMembers.length
+check(lift > 0.9 && lift <= SPAWN.nightLift, 'the night population as a whole stands that lift over its rolls', lift.toFixed(3))
 
 // --- exemptions: the starting ring takes no skew, caves have no regime
 check([...midnight].filter((g) => g && g.regime === 'night' && g.members.some((m) => m.level < m.baseLevel)).length === 0, 'no night member is lower than its roll')

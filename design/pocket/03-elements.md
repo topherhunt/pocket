@@ -24,7 +24,7 @@ Sinew is the "no element" creature: a bear is just a bear. It has few weaknesses
 
 ## Matchups and their reasons
 
-**Strong against** (double damage):
+**Strong against** (three times the damage; extreme pairs five):
 
 | Attacker | Strong vs | Because |
 |---|---|---|
@@ -33,6 +33,7 @@ Sinew is the "no element" creature: a bear is just a bear. It has few weaknesses
 | Fire | Gloom | Light banishes darkness |
 | Water | Fire | Water puts out fire |
 | Water | Stone | Water wears rock away |
+| Water | Gloom | Water floods the dark places |
 | Flora | Water | Plants drink water |
 | Flora | Stone | Roots split rock |
 | Flora | Venom | Living green outgrows rot |
@@ -50,11 +51,13 @@ Sinew is the "no element" creature: a bear is just a bear. It has few weaknesses
 | Sinew | Stone | Brute force breaks rock |
 | Sinew | Frost | Muscle shatters ice |
 
-Every element has two or three strengths. Gloom has a single weakness (Fire), which suits a rare element that lives mostly underground; if play shows it's too safe, give Wind a strength against it before changing anything else.
+**Extreme pairs:** Fire on Frost, Water on Fire, Stone on Fire, Wind on Venom.
 
-**Resists** (half damage), each with a reason: Stone resists Venom (rock can't be poisoned); Frost resists Venom (ice doesn't rot); Flora resists Water; Fire resists Frost; Water resists Fire; Gloom resists Gloom.
+Every element has two or three strengths and two or three weaknesses.
 
-Gloom is weak to Fire. The Rememberers' loathing of light (§5) is the same fact, seen from the inside.
+**Resists:** strong against also means resistant against, the same pair from the other side: an attack takes a third on an element strong against it, a fifth on an extreme pair. So Flora's attacks do a third on Fire, and Fire's a fifth on Water.
+
+Gloom is weak to Fire and Water. The Rememberers' loathing of light (§5) is the same fact, seen from the inside.
 
 ## Elements and the peoples
 
@@ -71,7 +74,7 @@ Each nonhuman people honours one element and hates or fears another. **A creatur
 
 ## Dual elements
 
-A two-element creature takes the product of both multipliers, so a 4x weakness is possible and memorable. About half the roster is dual. Duals should be **plausible pairs**: Water+Frost (a seal), Flora+Venom (a pitcher plant), Stone+Fire (a magma beast). Avoid duals whose only reason is coverage.
+A second weakness adds nothing, nor a second resistance: the worse weakness counts, the better resistance counts, and one of each multiply. So nothing takes more than x5 or less than a fifth. About half the roster is dual. Duals should be **plausible pairs**: Water+Frost (a seal), Flora+Venom (a pitcher plant), Stone+Fire (a magma beast). Avoid duals whose only reason is coverage.
 
 ## Distribution target
 

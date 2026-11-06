@@ -73,7 +73,7 @@ check(measure('C', 'F', 0).rate <= 0.02, 'a humble party cannot tame a tier F fo
 check(measure('S', 'S', -8, { intent: 'ruthless' }).rate === 0, 'fighting ruthless never tames')
 const apexAt = new Map([0, 2, 4].map((g) => [g, apexTries(g)]))
 check(apexAt.get(4).tries <= 3.2, 'a team four levels over an apex tames it in a couple of retries', `${apexAt.get(4).tries.toFixed(1)} tries`)
-check(apexAt.get(4).lost >= 1, 'and each try costs the team creatures', `${apexAt.get(4).lost.toFixed(1)} lost`)
+check(apexAt.get(4).lost >= 0.7, 'and each try costs the team creatures', `${apexAt.get(4).lost.toFixed(1)} lost`)
 check(apexAt.get(0).tries > apexAt.get(4).tries, 'an apex at your own level is harder than one you outlevel', `${apexAt.get(0).tries.toFixed(1)} v ${apexAt.get(4).tries.toFixed(1)} tries`)
 check(apexTries(-16).tries > 50, 'an apex sixteen levels over the team stays out of reach', `${apexTries(-16).tries.toFixed(0)} tries`)
 

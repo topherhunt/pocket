@@ -9,15 +9,17 @@ import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { Stock } from '../src/pocket/stock.js'
+import { Memory } from '../src/game/bot/memory.js'
 import { wayField } from '../src/game/play/sites.js'
 import { wildSource, DOORS, doorCut } from '../src/game/play/wild-source.js'
+import { SPAWN } from '../src/pocket/spawn.js'
 import { roomWild, spanAt, WILD } from '../src/v5/wild.js'
 import { rasterAt } from '../src/world/raster.js'
 import { CHASE_CHANCE, chaseRoll, chases } from '../src/pocket/encounter.js'
 import { FORMS, fighter, formStats, worth } from '../src/pocket/stats.js'
 import { evolveLevel } from '../src/pocket/evolution.js'
 import { OWN } from '../src/pocket/respect.js'
-import { Party, XP, packXp, starterForm, winXp, walkXp } from '../src/v2/fight/party.js'
+import { Party, XP, packXp, starterForm, winXp } from '../src/v2/fight/party.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -37,16 +39,27 @@ const foeAt = (level, f = form) => fighter('w', f, level)
   check(wins > 2000, 'level 5 to level 30 on level-5 foes takes thousands of wins', `${wins} wins`)
   for (const l of [20, 35, 50]) check(Math.round(XP.toNext(l) / winXp(at(l), foeAt(l))) === XP.fights, `past the first levels an equal fight is ${XP.fights}th of a level, at L${l}`)
   const under = (d) => winXp(at(30), foeAt(30 - d)) / winXp(at(30), foeAt(30))
-  check(Math.abs(under(5) - 1 / 3) < 0.03 && Math.abs(under(10) - 0.11) < 0.02, 'XP falls steeply below you: 5 under pays a third, 10 under a tenth', `${under(5).toFixed(2)} ${under(10).toFixed(2)}`)
-  check(winXp(at(5), foeAt(40)) === winXp(at(5), foeAt(60)) && winXp(at(5), foeAt(40)) === 3 * winXp(at(5), foeAt(5)), 'a foe far above you pays three times an equal one, and no more')
+  check(Math.abs(under(5) - 0.19) < 0.02 && under(10) < 0.04, 'XP falls steeply below you: 5 under pays a fifth, 10 under almost nothing', `${under(5).toFixed(2)} ${under(10).toFixed(2)}`)
+  check(winXp(at(5), foeAt(40)) === winXp(at(5), foeAt(60)) && winXp(at(5), foeAt(40)) === 5 * winXp(at(5), foeAt(5)), 'a foe far above you pays five times an equal one, and no more')
   const strong = Object.keys(FORMS).find((f) => FORMS[f].tier === 'F'), low = Object.keys(FORMS).find((f) => FORMS[f].tier === 'H')
   check(winXp(at(30), foeAt(30, strong)) > winXp(at(30), foeAt(30, low)), 'at one level a higher tier pays more')
   const pack = [foeAt(30), foeAt(30), foeAt(30)]
-  check(Math.abs(packXp(at(30), pack) - 1.5 * winXp(at(30), foeAt(30))) < 1e-9, 'a pack pays its best and a quarter of each other, not the sum')
+  check(Math.abs(packXp(at(30), pack) - 3 * winXp(at(30), foeAt(30))) < 1e-9, 'a pack pays for every creature beaten')
   let convex = true
   for (let l = 1; l < 99; l++) convex &&= XP.toNext(l + 2) - XP.toNext(l + 1) > XP.toNext(l + 1) - XP.toNext(l)
   check(convex, 'each level costs more than the last, faster than linear')
-  check(walkXp(at(30)) < walkXp(at(2)) / 20 && walkXp(at(2)) > 0, 'walk XP follows the same ratio: it pays a hatchling and fades for a level-30 walker', `${walkXp(at(2)).toFixed(3)} vs ${walkXp(at(30)).toFixed(4)} an hour`)
+  const walker = new Party(), first = walker.get(walker.add(strong, 2, 50, null))
+  const before = first.xp
+  walker.tick(0); walker.tick(1000)
+  check(first.xp === before && first.level === 2, 'walking earns no XP, only fights do', `${first.xp - before} XP in 1000 hours`)
+  const split = (ids) => {
+    const q = new Party(); q.syncSlots(6)
+    const cs = ids.map(() => q.get(q.add(strong, 20, 50, null)))
+    const fight = { creatures: new Map(cs.map((k) => [k.id, { id: k.id, owner: 'you', fought: true, gone: null }])), players: new Map([['you', { hp: 100 }]]) }
+    q.settle(fight, { winner: 'players', fled: false, mine: [] }, [foeAt(20, strong)])
+    return cs[0].xp
+  }
+  check(split([1]) > 0 && Math.abs(split([1, 2]) - split([1]) / 2) < 1e-6 && Math.abs(split([1, 2, 3]) - split([1]) / 3) < 1e-6, 'creatures that fought split a win equally', `${split([1]).toFixed(1)} alone, ${split([1, 2]).toFixed(1)} each of two`)
 }
 
 // ---- Respect: feeding every time, talking once per in-world hour
@@ -163,10 +176,18 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
   for (const r of pworld.content.rooms.filter((q) => !q.hard)) {
     for (const day of [0, 1, 2]) for (let hour = 0; hour < 24; hour += 3) {
       const { groups } = roomWild({ content: pworld.content, roomId: r.id, seed: pworld.seed, day, hour, field: wayField(pworld, r.id), standable: ground.standable(r.id), bounds: ground.bounds(r.id), safe: pworld.places.safe[r.id] ?? [], cover, doors: doorsOf(r.id) })
-      for (const m of groups.flatMap((g) => g.members)) { seen++; if (m.level > r.level.hi + spanAt(r.level.hi)) over.push(`room ${r.id} L${r.level.hi}: ${m.form} L${m.level} day ${day} hour ${hour}`) }
+      for (const m of groups.flatMap((g) => g.members)) { seen++; if (m.level > r.level.hi + spanAt(r.level.hi) + SPAWN.nightLift) over.push(`room ${r.id} L${r.level.hi}: ${m.form} L${m.level} day ${day} hour ${hour}`) }
     }
   }
-  check(seen > 0 && over.length === 0, 'on the bake, no creature in an ordinary room stands over its band by more than its dice, any hour', `${over.length}/${seen} ${over.slice(0, 3).join('; ')}`)
+  check(seen > 0 && over.length === 0, 'on the bake, no creature in an ordinary room stands over its band by more than its dice and the night lift, any hour', `${over.length}/${seen} ${over.slice(0, 3).join('; ')}`)
+}
+
+{
+  const m = new Memory()
+  m.meet(37, [{ form: 'Coilet', level: 84 }])
+  for (let i = 0; i < 40; i++) m.meet(37, [{ form: 'Coilet', level: 9 + (i % 5) }])
+  const b = m.band(37, { lo: 0, hi: 0 })
+  check(b.lo === 9 && b.hi === 13, 'one stray L84 among forty room creatures leaves the band she reads a room by at L9-13', `${b.lo}-${b.hi}`)
 }
 
 console.log(failed ? `\n${failed} FAIL` : '\nall ok')

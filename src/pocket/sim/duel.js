@@ -2,7 +2,7 @@
 // (design/pocket/systems/playtest-sim.md, Balance). Seeded and headless.
 
 import { MAX_ROUNDS } from './policy.js'
-import { choose, resolveRound, startFight } from '../combat.js'
+import { OWN_ELEMENT, choose, resolveRound, startFight } from '../combat.js'
 import { matchup } from '../elements.js'
 import { FORMS, MOVES, fighter } from '../stats.js'
 
@@ -49,5 +49,14 @@ export function margin(a, b, seed, level = DUEL_LEVEL[FORMS[a].tier], levelB = l
 /** The best element multiplier any damaging move of `a`'s kit has against `b`. */
 export const edge = (a, b) => Math.max(...FORMS[a].moves.map((n) => MOVES[n]).filter((m) => m.power > 0).map((m) => matchup(m.element, FORMS[b].elements)))
 
-/** Whether the element chart favours neither form: each kit's best multiplier against the other is the same. */
-export const neutral = (a, b) => edge(a, b) === edge(b, a)
+/** The hardest `a`'s kit can hit `b`, in power: a matching multiplier on a scratch and on a strike are not the same edge. */
+const reach = (a, b) => Math.max(...FORMS[a].moves.map((n) => MOVES[n]).filter((m) => m.power > 0).map((m) => m.power * matchup(m.element, FORMS[b].elements) * (FORMS[a].elements.includes(m.element) ? OWN_ELEMENT : 1)))
+
+/** How far apart two kits' reach may be and still count as even. */
+const EVEN_REACH = 1.3
+
+/** Whether the element chart favours neither form: each kit reaches the other about as hard. */
+export const neutral = (a, b) => {
+  const r = reach(a, b) / reach(b, a)
+  return r <= EVEN_REACH && r >= 1 / EVEN_REACH
+}

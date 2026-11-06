@@ -485,6 +485,12 @@ export class PocketHost {
     merge(this.log, [{ actor: 'player', seq: this.seq++, act, t: this.minute, x: Math.round(town.x), z: Math.round(town.z), place: this.trustId.get(town.id), subject, witnesses: [{ npc: 'giver', home: this.trustId.get(town.id) }] }])
   }
 
+  /** An act a story's choice hands to the town nearest (x, z). */
+  storyAct(act, x, z) {
+    const near = this.facts.settlements.filter((s) => this.trustId.has(s.id))
+    this._trust(act, null, near.reduce((b, s) => (Math.hypot(s.x - x, s.z - z) < Math.hypot(b.x - x, b.z - z) ? s : b)))
+  }
+
   /** A public act at (x, z), known everywhere at once with no witness (trust.js PUBLIC). */
   publicAct(act, subject, x, z) {
     merge(this.log, [{ actor: 'player', seq: this.seq++, act, t: this.minute, x: Math.round(x), z: Math.round(z), place: null, subject, witnesses: [] }])

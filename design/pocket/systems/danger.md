@@ -56,10 +56,8 @@ Topher's ruling (2026-11-03): wild creatures right near a town's entrance are ab
 
 Topher's ruling (2026-11-04): a win's XP depends on the foe's power relative to the creature earning it, and each level costs more than the last. Damage and HP numbers are unchanged. Every constant is in the `XP` table in `src/v2/fight/party.js`, each with its meaning beside it.
 
-- **A win** pays `perWorth` (8) x the foe's worth (`worth` in `src/pocket/stats.js`: the mean of might, guard, speed and HP in stat units) x `min(cap, (foe worth / your worth)^exponent)`, with `exponent` 2 and `cap` 1.5. An equal foe pays 8 x its worth; a foe at half your power pays a quarter of that; a far stronger foe pays 1.5 times it. Several wild foes add up, and the sum splits over the creatures that fought.
-- **A level** costs `perWorth` x (2L + 0.1 L^2) XP at level L, so the cost grows faster than linearly. `perWorth` is in both a win and a level, so it cancels: `levelQuad` is what sets the pace.
-- **Walking** pays an hour as `walkShare` (0.1) of a win over a same-form level-`walkFoeLevel` (6) foe, by the same ratio: it feeds a hatchling and fades once the walker outgrows level 6. `PocketGame` ticks the Party from the world clock, so walking pays in play.
-- **A tier term in the stats:** `TIER_STATS` (`src/pocket/stats.js`) scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 1.75, so a level-1 apex is 1.75 times as strong, and worth 1.75 times as much, as a level-1 hatchling.
+- **A win and a level:** [progression.md](progression.md) Earning levels.
+- **A tier term in the stats:** `TIER_STATS` (`src/pocket/stats.js`) scales every stat by tier, hatchling 1, common 1.1, seasoned 1.2, formidable 1.35, apex 2.1, so a level-1 apex is 2.1 times as strong, and worth 2.1 times as much, as a level-1 hatchling.
 
 The pace on the v5 map is measured by the bot's runs (`scripts/sim-run.mjs`, [v5-client.md](v5-client.md)), not the older journey sim.
 

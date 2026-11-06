@@ -19,7 +19,7 @@ import { QuestLog, questsFor } from '../src/v2/talk/quests.js'
 import { Conversation } from '../src/v2/talk/speak.js'
 import { SOUR } from '../src/v2/talk/manners.js'
 import { HABITATS } from '../src/pocket/habitat.js'
-import { ELEMENTS, STRONG, RESISTS, matchup } from '../src/pocket/elements.js'
+import { ELEMENTS, STRONG, matchup } from '../src/pocket/elements.js'
 import { TAME, WILD } from '../src/pocket/respect.js'
 import { STANCE, LIKES, TRADES } from '../src/pocket/trust.js'
 import { SPOTS } from '../src/pocket/eggs.js'
@@ -94,7 +94,7 @@ const bad = []
 for (const x of facts) {
   const s = x.src
   if (s.kind === 'strong' && JSON.stringify(elementsIn(x.truth.split(' hits ')[1])) !== JSON.stringify(ELEMENTS.filter((e) => STRONG[s.attack].includes(e)))) bad.push(x.id)
-  if (s.kind === 'resist' && JSON.stringify(elementsIn(x.truth.split('half from ')[1])) !== JSON.stringify(ELEMENTS.filter((e) => RESISTS[s.defend].includes(e)))) bad.push(x.id)
+  if (s.kind === 'resist' && JSON.stringify(elementsIn(x.truth.split('barely feels ')[1])) !== JSON.stringify(ELEMENTS.filter((e) => STRONG[s.defend].includes(e)))) bad.push(x.id)
   if (s.kind === 'noble' && !(x.truth.includes(`${WILD.noble} Respect`) && x.truth.includes(`lose ${-WILD.ruthless}`))) bad.push(x.id)
   if (s.kind === 'respect' && !x.truth.includes(`below ${TAME.respectFrom} Respect`)) bad.push(x.id)
   if (s.kind === 'never' && !x.truth.includes(`${Math.round(TAME.best * 100)} times`)) bad.push(x.id)

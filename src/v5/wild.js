@@ -252,7 +252,7 @@ function groupAt(ctx, key, s, y) {
   }
   for (const m of members) {
     m.baseLevel = m.level
-    if (night && !ring) m.level = Math.min(wildBand(m.tier)[1], Math.max(m.level, Math.min(Math.round(m.level * SPAWN.nightLevel), Math.max(room.level.hi, wildBand(m.tier)[0]))))
+    if (night && !ring) m.level = Math.min(wildBand(m.tier)[1], m.level + SPAWN.nightLift)
   }
   members.forEach((m, k) => { m.slot = (night ? SPAWN.nightSlot : 0) + k })
   // Everything is drawn before the hour is read, so the hour changes only who shows, never where. A member whose spot is

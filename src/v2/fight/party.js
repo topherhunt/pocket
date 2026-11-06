@@ -10,16 +10,14 @@ import { BIOMES } from '../../pocket/quests/facts.js'
 
 // XP (design/pocket/systems/progression.md, Earning levels). Every number the balance pass tunes is in this table.
 export const XP = {
-  fights: 28, // equal fights that make a level, once past the first levels
+  fights: 8, // equal one-on-one wins that make a level, once past the first levels
   ramp: 3, // ...and at level L before that, this many times L
-  gap: 1.25, // a win pays this to the power of (foe level - your level): 5 under pays a third, 10 under a tenth
-  cap: 3, // the most that reaches, for a foe well above you
+  over: 1.25, // a foe above you pays this to the power of the gap, up to `cap`: a low creature tagged into a high fight catches up fast
+  cap: 5,
+  under: 1.4, // a foe below you pays one over this to the power of the gap: 5 under pays a fifth, 10 under 3%
   tier: [0.7, 1.5], // a foe's worth over your form's at the foe's level, kept inside these
-  packShare: 0.25, // of a pack, the best pay counts in full and each other one at this share
   levelLinear: 12.8, // a level costs levelLinear * L + levelQuad * L^2 XP: each costs more than the last, faster than linear
   levelQuad: 0.4,
-  walkFoeLevel: 6, // a walked hour pays as a win over a foe of the walker's own form at this level...
-  walkShare: 0.1, // ...times this, so walking stops paying once the walker has outgrown that level
   toNext: (level) => XP.levelLinear * level + XP.levelQuad * level * level,
 }
 export const MAX_LEVEL = 100
@@ -27,7 +25,7 @@ export const MAX_LEVEL = 100
 const fightsAt = (level) => Math.min(XP.fights, XP.ramp * level)
 /** XP a win over a foe of your own level and tier pays at `level`. */
 const evenWin = (level) => XP.toNext(level) / fightsAt(level)
-const gapPay = (foeLevel, level) => Math.min(XP.cap, XP.gap ** (foeLevel - level))
+const gapPay = (foeLevel, level) => (foeLevel < level ? XP.under ** (foeLevel - level) : Math.min(XP.cap, XP.over ** (foeLevel - level)))
 
 /** XP a win over `foe` (a fighter) pays creature `c`. */
 export const winXp = (c, foe) => {
@@ -35,14 +33,8 @@ export const winXp = (c, foe) => {
   return evenWin(c.level) * gapPay(foe.level, c.level) * Math.max(XP.tier[0], Math.min(XP.tier[1], tier))
 }
 
-/** XP beating all of `wild` pays creature `c`: its best pay, and a share of the rest. */
-export const packXp = (c, wild) => {
-  const pays = wild.map((w) => winXp(c, w)).sort((a, b) => b - a)
-  return pays[0] + XP.packShare * pays.slice(1).reduce((s, x) => s + x, 0)
-}
-
-/** XP an in-world hour of walking pays creature `c`. */
-export const walkXp = (c) => XP.walkShare * evenWin(c.level) * gapPay(XP.walkFoeLevel, c.level)
+/** XP beating all of `wild` pays creature `c`: every foe beaten counts. */
+export const packXp = (c, wild) => wild.reduce((s, w) => s + winXp(c, w), 0)
 
 export class Party {
   constructor() {
@@ -173,17 +165,17 @@ export class Party {
   /**
    * Writes a finished fight back: HP and Respect of every creature that took part, XP to the winners' fighters, a tamed
    * creature added. `fight` is combat.js's, `result` FieldFight.result(), `wild` the wild fighters it began with, `pid` her id in
-   * it (a shared fight's creature ids are `pid/id`). Each of a player's creatures that fought earns the pack's XP (packXp) times `xpMul`. A party with nothing left standing is a blackout however the fight ended.
+   * it (a shared fight's creature ids are `pid/id`). A player's creatures that fought, felled ones too, split the pack's XP (packXp) times `xpMul` equally. A party with nothing left standing is a blackout however the fight ended.
    * Returns { levels: [{ id, to }], tamed: id | null, blackout }.
    */
   settle(fight, result, wild, pid = 'you', xpMul = 1) {
     for (const m of result.mine) Object.assign(this.get(localId(pid, m.id)), { hp: Math.max(0, m.hp), respect: bound(m.respect) })
     const levels = []
     if (result.winner === 'players' && !result.fled) {
-      const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought && c.gone !== 'spent')
+      const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought)
       for (const f of fought) {
         const c = this.get(localId(pid, f.id))
-        if (this.gainXp(c, xpMul * packXp(c, wild)) > 0) levels.push({ id: c.id, to: c.level })
+        if (this.gainXp(c, xpMul * packXp(c, wild) / fought.length) > 0) levels.push({ id: c.id, to: c.level })
       }
     }
     const tamed = result.tamed ? this.add(result.tamed.form, result.tamed.level, result.tamed.respect, result.tamed.hp) : null
@@ -240,7 +232,7 @@ export class Party {
     return true
   }
 
-  /** The in-world clock reached `hour`: walkers earn XP and Respect, the sealed heal and drift towards the Fold's floor; with no fit walker, a fit one of the six walks out. */
+  /** The in-world clock reached `hour`: walkers earn Respect, the sealed heal and drift towards the Fold's floor; with no fit walker, a fit one of the six walks out. */
   tick(hour) {
     if (this.hour === null) { this.hour = hour; return }
     const dh = hour - this.hour
@@ -249,7 +241,6 @@ export class Party {
     for (const c of this.creatures.values()) {
       if (this.pocket.walking.has(c.id)) {
         c.respect = bound(c.respect + (OWN.walkPerDay * dh) / 24)
-        this.gainXp(c, walkXp(c) * dh)
       } else {
         c.respect = afterFold(c.respect, dh / 24)
         c.hp = foldHeal(c.hp, c.maxHp, dh)

@@ -26,13 +26,13 @@ export function neutralRates(tier, seeds, score = duel, salt = 0) {
   return new Map([...rates(tier, neutral, seeds, score, salt)].filter(([, v]) => v.n).map(([f, v]) => [f, v.won / v.n]))
 }
 
-/** The win rate of the side with a one-sided element edge (2x against 1x), over every such same-tier pair: { n pairs, mean, over50 }. */
+/** The win rate of the side with a one-sided element edge (x3 against x1), over every such same-tier pair: { n pairs, mean, over50 }. */
 export function advantageRate(tier, seeds) {
   const fs = formsOf(tier)
   let pairs = 0, sum = 0, over = 0
   for (let i = 0; i < fs.length; i++) for (let j = i + 1; j < fs.length; j++) {
     const ab = edge(fs[i], fs[j]), ba = edge(fs[j], fs[i])
-    if (!((ab === 2 && ba === 1) || (ab === 1 && ba === 2))) continue
+    if (!((ab === 3 && ba === 1) || (ab === 1 && ba === 3))) continue
     const [a, b] = ab > ba ? [fs[i], fs[j]] : [fs[j], fs[i]]
     let w = 0
     for (let s = 0; s < seeds; s++) w += duel(a, b, (s * 104729 + i * 31 + j) >>> 0)

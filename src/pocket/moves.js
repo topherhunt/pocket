@@ -100,6 +100,8 @@ const SIGNATURES = [
   { name: 'lullaby', element: 'Water', power: 0, cost: 18, target: 'foe', effect: 'sleep', acc: 0.8 },
   { name: 'drowse spores', element: 'Flora', power: 0, cost: 18, target: 'foe', effect: 'sleep', acc: 0.8 },
   { name: 'smother', element: 'Venom', power: 75, cost: 26, target: 'foe', inflict: { status: 'poison', chance: 1 }, recoil: 0.1 },
+  { name: 'scratch', element: 'Sinew', power: 30, cost: 0, target: 'foe', crit: 0.15 },
+  { name: 'tackle', element: 'Sinew', power: 35, cost: 0, target: 'foe', acc: 0.9 },
 ]
 
 const m = (name, element, power, cost, target, extra = {}) => ({ name, element, power, cost, target, ...extra })

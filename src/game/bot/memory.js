@@ -5,6 +5,8 @@ import { FORMS } from '../../pocket/stats.js'
 
 /** Wild levels seen in a room before its seen band replaces the plan's. */
 const BAND_AFTER = 4
+/** The share of the levels she has seen in a room left off each end of its band. */
+const BAND_EDGE = 0.05
 /** Levels over a form that beat her before she risks it again. */
 const FLED_MARGIN = 3
 /** Fights won anywhere since a scare before she dares that room or kind again, grown or not. */
@@ -59,7 +61,9 @@ export class Memory {
   band(room, planned) {
     const r = this.rooms.get(room)
     if (r === undefined || r.seen.length < BAND_AFTER) return planned
-    return { lo: Math.min(...r.seen), hi: Math.max(...r.seen) }
+    // A band of the middle, not the extremes: one door guardian on the record would otherwise price the room out of reach for ever.
+    const seen = [...r.seen].sort((a, b) => a - b), at = (q) => seen[Math.floor(q * (seen.length - 1))]
+    return { lo: at(BAND_EDGE), hi: at(1 - BAND_EDGE) }
   }
 
   /** The mean number of creatures in a pack she has met in `room`, 1 before any. */

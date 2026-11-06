@@ -1,11 +1,11 @@
-// The element chart, bible §3, as data: every strength and resist there and nothing else, so a matchup the
+// The element chart, bible §3, as data: every strength there and nothing else, so a matchup the
 // player can't reason out has no way in. scripts/check-pocket-elements.mjs holds it to the bible.
 
 export const ELEMENTS = ['Fire', 'Water', 'Flora', 'Stone', 'Wind', 'Frost', 'Venom', 'Gloom', 'Sinew']
 
 export const STRONG = {
   Fire: ['Flora', 'Frost', 'Gloom'],
-  Water: ['Fire', 'Stone'],
+  Water: ['Fire', 'Stone', 'Gloom'],
   Flora: ['Water', 'Stone', 'Venom'],
   Stone: ['Fire', 'Wind'],
   Wind: ['Venom', 'Flora'],
@@ -15,30 +15,27 @@ export const STRONG = {
   Sinew: ['Stone', 'Frost'],
 }
 
-// Defender -> the attacking elements it takes half from.
-export const RESISTS = {
-  Fire: ['Frost'],
-  Water: ['Fire'],
-  Flora: ['Water'],
-  Stone: ['Venom'],
-  Wind: [],
-  Frost: ['Venom'],
-  Venom: [],
-  Gloom: ['Gloom'],
-  Sinew: [],
+/** The pairs that hit hardest, attacker -> defender. */
+export const EXTREME = { Fire: ['Frost'], Water: ['Fire'], Stone: ['Fire'], Wind: ['Venom'] }
+
+export const STRONG_X = 3
+export const EXTREME_X = 5
+
+const isExtreme = (a, d) => a in EXTREME && EXTREME[a].includes(d)
+
+/** What `attack` does to one element: strength and resistance are one fact seen from both sides, so what `d` is strong against barely scratches it. */
+function against(attack, d) {
+  if (STRONG[attack].includes(d)) return isExtreme(attack, d) ? EXTREME_X : STRONG_X
+  if (STRONG[d].includes(attack)) return 1 / (isExtreme(d, attack) ? EXTREME_X : STRONG_X)
+  return 1
 }
 
-export const STRONG_X = 2
-export const RESIST_X = 0.5
-
-/** A move of element `attack` against a creature of one or two elements: the product over both, so 4x and 0.25x exist. */
+/** A move of element `attack` against a creature of one or two elements: a second weakness adds nothing, nor a second resistance, and a weakness and a resistance multiply. */
 export function matchup(attack, defender) {
   if (!ELEMENTS.includes(attack)) throw new Error(`unknown element ${attack}`)
-  let x = 1
-  for (const d of defender) {
+  const xs = defender.map((d) => {
     if (!ELEMENTS.includes(d)) throw new Error(`unknown element ${d}`)
-    if (STRONG[attack].includes(d)) x *= STRONG_X
-    if (RESISTS[d].includes(attack)) x *= RESIST_X
-  }
-  return x
+    return against(attack, d)
+  })
+  return Math.max(1, ...xs) * Math.min(1, ...xs)
 }

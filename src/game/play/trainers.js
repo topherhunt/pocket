@@ -99,7 +99,7 @@ function foreignRooms(world) {
   return out
 }
 
-/** The cast of `world`: { n, id, room, biome, people, name, role, asks, teaches, travels, holds, gate, trouble, seed }, CAST a room outside corrupted ones, the first of a key room challengers who each `holds` one lock's key, then in some rooms a `gate`. A pure function of the world. */
+/** The cast of `world`: { n, id, room, biome, people, name, role, asks, teaches, travels, gate, trouble, seed }, CAST a room outside corrupted ones, the first of a key room challengers who each `holds` one lock's key, then in some rooms a `gate`. A pure function of the world. */
 export function trainerRoster(world) {
   const { seed, content, graph } = world
   const taught = RECIPES.filter((r) => r.learn === 'taught').sort((a, b) => (a.id < b.id ? -1 : 1))
@@ -110,7 +110,6 @@ export function trainerRoster(world) {
     if (room.corrupt) continue
     const biome = graph.rooms[room.id].biome
     const count = CAST[0] + hash32(seed, room.id, 1, SEED) % (CAST[1] - CAST[0] + 1)
-    const held = content.locks.filter((l) => l.key === room.id && l.kind !== 'ability' && l.kind !== 'guardian')
     const gated = !opening.includes(room.id) && hash32(seed, room.id, 2, SEED) / 2 ** 32 < GATE_ROOMS
     for (let k = 0; k < count; k++) {
       const n = out.length
@@ -121,17 +120,16 @@ export function trainerRoster(world) {
       let sum = 0
       let role = roles.find(([, w]) => (sum += w) > roll)[0]
       if (role === 'pro' && room.level.lo < PRO_FROM) role = people === 'humans' ? 'chatter' : 'challenger'
-      const holds = k < held.length ? held[k].id : null
-      const gate = k === held.length && gated
-      if (holds !== null || gate) role = 'challenger'
+      const gate = k === 0 && gated
+      if (gate) role = 'challenger'
       const talks = role === 'chatter' || role === 'wanderer'
       out.push({
         n, id: `${ID}${n}`, room: room.id, biome, people, role, seed: hash32(seed, n, 5, SEED),
         name: `${names[hash32(seed, n, 6, SEED) % names.length]} of ${title === null ? `the ${biome}` : title}`,
         asks: talks ? askOf(seed, n, biome) : null,
         teaches: talks && hash32(seed, n, 7, SEED) % 3 === 0 ? taught[hash32(seed, n, 8, SEED) % taught.length].id : null,
-        travels: holds === null && !gate && role !== 'pro' && hash32(seed, n, 12, SEED) % (talks ? 2 : 5) === 0,
-        holds, gate,
+        travels: !gate && role !== 'pro' && hash32(seed, n, 12, SEED) % (talks ? 2 : 5) === 0,
+        gate,
         trouble: role === 'needy' ? TROUBLES[hash32(seed, n, 9, SEED) % TROUBLES.length] : null,
       })
     }
@@ -174,7 +172,7 @@ function spotsOf(seed, ground, count, roll, taken) {
 
 const recipeLine = (r) => `Mix ${Object.entries(r.needs).map(([trait, k]) => `${k} of ${trait}`).join(' and ')}${r.with === null ? '' : ` with ${ITEMS[r.with].name}`} and you get ${ITEMS[r.product].name}. It has ${r.hint}.`
 const leaderOf = (t) => t.party[0]
-const fixedPost = (t) => t.holds !== null || t.gate
+const fixedPost = (t) => t.gate
 
 export class Trainers {
   constructor(game) {
@@ -182,7 +180,7 @@ export class Trainers {
     this.cast = trainerRoster(game.world)
     this.grounds = new Map() // room -> groundOf
     this.lines = new Map() // room -> { roll, line: who stands this roll, placed }
-    this.stock = new Stock() // of each room's cast that holds no key
+    this.stock = new Stock() // of each room's cast
     this.placed = new Map() // id -> where each trainer last stood, so an open panel outlives a roll
     this.now = { stamp: null, list: [], where: new Map() }
     this.resident = new Set() // rooms whose tiles are in; tiles never leave
@@ -286,12 +284,6 @@ export class Trainers {
 
   #distance(t) {
     return Math.hypot(t.x - this.game.player.x, t.z - this.game.player.z)
-  }
-
-  /** The trainer who holds the key of lock `id`, or null. */
-  holderOf(id) {
-    const t = this.roster.find((q) => q.holds === id)
-    return t === undefined ? null : t
   }
 
   /** How near a challenger of `people` must be to call her out: her honour with them sets it. */
@@ -504,7 +496,6 @@ export class Trainers {
         this.#act('duel', null, t)
       }
       game.purse = receive(game.purse, rollLoot(`chest-${enc.tier}`, game.world.seed, [t.n, enc.trainerRoll], Math.floor(game.clock.elapsed / 24)))
-      if (t.holds !== null) game.locks.gain(t.holds)
     } else if (result.fled) this.#dishonour(t)
     else this.rearmAt.set(t.n, game.clock.seconds + REARM_S)
   }
@@ -576,8 +567,7 @@ export class Trainers {
 
   /** The panel of the challenge she has not answered. */
   hailPanel(t) {
-    const line = t.holds === null ? PEOPLES[t.people].hail(leaderOf(t).form) : `You want ${this.game.locks.list.find((l) => l.id === t.holds).what}? I have it. Beat my ${leaderOf(t).form} and it is yours.`
-    return { name: t.name, text: line, forced: true, options: [{ id: 'accept', label: 'Accept' }, { id: 'refuse', label: 'Refuse' }] }
+    return { name: t.name, text: PEOPLES[t.people].hail(leaderOf(t).form), forced: true, options: [{ id: 'accept', label: 'Accept' }, { id: 'refuse', label: 'Refuse' }] }
   }
 
   #begin(t, enc) {

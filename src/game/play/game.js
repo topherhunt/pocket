@@ -18,6 +18,7 @@ import { validateWorld } from '../../world/format.js'
 import { CARE_EVENTS } from './care.js'
 import { evolveWalkers, waitingKinds } from './evolve.js'
 import { FightHost } from './fight-host.js'
+import { GateQuests, isGateFight } from './gate-quests.js'
 import { installGuardians } from './guardians.js'
 import { Locks } from './locks.js'
 import { Progress } from './progress.js'
@@ -39,6 +40,7 @@ import { learnRite } from './rite.js'
 /** How near a speaker she must stand to talk, metres. */
 export const TALK_M = 6
 const WALK_MPS = 1.4
+const GATE_SPEAKER = 'gate:'
 const STAND_EYE_M = 1.7
 
 export class PocketGame {
@@ -79,6 +81,7 @@ export class PocketGame {
       seed: world.seed, groups: source.groups, cell: source.cell, bodies,
       roadM: roadDistance(world), coastM: ground.coastM, height: ground.surface, waterLevel: ground.waterLevel,
     })
+    this.wild.roomAt = ground.roomAt
     this.safeDiscs = Object.values(world.places.safe).flat()
     this.wild.onBeaten = (c) => this.stock.beaten(c.room, c.roll, c.share)
     this.fight = new FightHost({
@@ -91,6 +94,7 @@ export class PocketGame {
     this.wild.onEncounter((enc) => (this.fight.busy ? this.wild.release(enc.pack.map((p) => p.id)) : this.fight.begin(enc, this.player)))
     this.guardians = installGuardians(this, { corrupt })
     this.locks = new Locks(this)
+    this.questGates = new GateQuests(this)
     this.trade = new Trade(this)
     this.trainers = new Trainers(this)
     this.surveying = false
@@ -152,8 +156,12 @@ export class PocketGame {
       case 'move': return void Object.assign(this.player, { x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw })
       case 'pose': return void Object.assign(this.pose, { headY: ev.headY, standY: ev.standY })
       case 'rite': return learnRite(this)
-      case 'speak': this.#near(ev.id); return this.host.speak(ev.id, this.clock.seconds)
-      case 'choose': this.#near(ev.id); return this.host.choose(ev.id, ev.option, this.clock.seconds)
+      case 'speak':
+        this.#near(ev.id)
+        return ev.id.startsWith(GATE_SPEAKER) ? this.questGates.speak(ev.id) : this.host.speak(ev.id, this.clock.seconds)
+      case 'choose':
+        this.#near(ev.id)
+        return ev.id.startsWith(GATE_SPEAKER) ? this.questGates.choose(ev.id, ev.option) : this.host.choose(ev.id, ev.option, this.clock.seconds)
       case 'press': return this.fight.press(ev.id)
       case 'sleep': return this.#sleep(ev.bed, ev.room === true)
       case 'hurt': return void this.health.harm(ev.n)
@@ -179,13 +187,16 @@ export class PocketGame {
     if (this.fight.on) this.fight.update(dt, { x, z, headY: this.pose.headY, standY: this.pose.standY })
     else evolveWalkers(this)
     this.locks.update()
+    this.questGates.update()
     this.trainers.update()
   }
 
-  /** What seals the ground at (x, z): a guardian's id, a lock's seal id, or -1. */
+  /** What seals the ground at (x, z): a guardian's id, a lock's or quest gate's seal id, or -1. */
   sealedAt(x, z) {
     const g = this.guardians.sealedAt(x, z)
-    return g >= 0 ? g : this.locks.sealedAt(x, z)
+    if (g >= 0) return g
+    const l = this.locks.sealedAt(x, z)
+    return l >= 0 ? l : this.questGates.sealedAt(x, z)
   }
 
   /** The biome of the room she stands in, null in open water. */
@@ -230,6 +241,7 @@ export class PocketGame {
 
   #speakerAt(id) {
     if (id === 'survivor') return this.host.survivorPlace()
+    if (id.startsWith(GATE_SPEAKER)) return this.questGates.at(id)
     if (id.startsWith('quest:')) {
       const scene = this.host.scenes().find((q) => q.id === id)
       if (scene === undefined) throw new Error(`PocketGame: ${id} is not a scene she can stand in`)
@@ -283,8 +295,12 @@ export class PocketGame {
 
   // The host's `fight` hook: a quest resolution turns on her and the fight begins where she stands.
   #questFight(spec) {
-    const level = Math.max(...[...this.party.creatures.values()].map((c) => c.level))
     const { x, z } = this.#speakerAt(spec.id)
+    this.stageFight(spec, Math.max(...[...this.party.creatures.values()].map((c) => c.level)), x, z)
+  }
+
+  /** A story's fight (`spec` as questEncounter takes it) at `level` begins at (x, z). */
+  stageFight(spec, level, x, z) {
     this.guardians.questAt = { x, z }
     this.fight.begin(questEncounter(spec, { seed: this.world.seed, level, x, z }), this.player)
   }
@@ -292,7 +308,10 @@ export class PocketGame {
   #fightDone(result, enc) {
     this.guardians.fightDone(result, enc)
     this.trainers.fightDone(result, enc)
-    if (enc.quest !== undefined) this.host.questFight(result.winner === 'players' && !result.fled)
+    if (enc.quest !== undefined) {
+      if (isGateFight(enc)) this.questGates.fightDone(result)
+      else this.host.questFight(result.winner === 'players' && !result.fled)
+    }
     if (result.tamed !== null) {
       const biome = apexBiome(FORMS[this.party.get(result.tamed).form])
       if (biome !== null) this.host.questEvent('apex-tamed', { biome })

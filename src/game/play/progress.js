@@ -1,4 +1,4 @@
-// What she has unlocked and beaten (design/pocket/systems/v5-client.md §C): the swim and parasail unlocks move.js reads, the portals opened, the guardians beaten and the locks open. Three-free.
+// What she has unlocked and beaten (design/pocket/systems/v5-client.md §C): the swim and parasail unlocks move.js reads, the portals opened, the guardians beaten, the locks open and how far each quest gate has gone. Three-free.
 
 const UNLOCKS = ['swim', 'parasail', 'rite']
 
@@ -9,6 +9,7 @@ export class Progress {
     this.locks = new Set()
     this.touched = new Set() // the biomes whose apex has touched the Vault's door
     this.portals = new Set() // ids of the portals opened by casting at their runes (portals.js)
+    this.gates = {} // quest gate number -> { step, got, wave } (gate-quests.js)
   }
 
   /** move.js's ctx. */
@@ -39,15 +40,16 @@ export class Progress {
   }
 
   save() {
-    return { unlocks: { ...this.unlocks }, guardians: [...this.guardians].sort((a, b) => a - b), locks: [...this.locks].sort((a, b) => a - b), touched: [...this.touched].sort(), portals: [...this.portals].sort() }
+    return { unlocks: { ...this.unlocks }, guardians: [...this.guardians].sort((a, b) => a - b), locks: [...this.locks].sort((a, b) => a - b), touched: [...this.touched].sort(), portals: [...this.portals].sort(), gates: structuredClone(this.gates) }
   }
 
-  restore({ unlocks, guardians, locks, touched, portals }) {
+  restore({ unlocks, guardians, locks, touched, portals, gates }) {
     for (const k of UNLOCKS) if (typeof unlocks[k] !== 'boolean') throw new Error(`Progress: save lacks unlock ${k}`)
     this.unlocks = { ...unlocks }
     this.guardians = new Set(guardians)
     this.locks = new Set(locks)
     this.touched = new Set(touched)
     this.portals = new Set(portals)
+    this.gates = structuredClone(gates)
   }
 }

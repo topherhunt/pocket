@@ -370,6 +370,15 @@ const angleTo = (c, you) => Math.abs(Math.atan2(Math.sin(Math.atan2(you.z - c.z,
   check(Math.abs(meanV('stalk') / (c.walkV * WILD.stalkV) - 1) < 0.25 && meanV('hunt') > meanV('stalk') && !!rushAt && rushAt.d <= c.rushM + 1.6, 'predator call-hold-stalk-rush: the stalk is the walk clip at stalk speed and the rush starts from pounce range', `stalk ${meanV('stalk').toFixed(2)} m/s, rush ${meanV('hunt').toFixed(2)} m/s from ${rushAt.d.toFixed(1)} m (rush range ${c.rushM.toFixed(1)})`)
 }
 
+{
+  const [w, c] = awakeOf('stalk', 22)
+  w.roomAt = () => c.room + 1
+  const D = 0.7 * c.sense, you = { x: c.x + Math.cos(c.heading) * D, z: c.z + Math.sin(c.heading) * D, yaw: 0 }
+  const modes = []
+  const r = stand(w, you, 20, () => modes.push(c.mode))
+  check(modes.every((m) => m === 'wander') && !r.hit, 'a predator takes no notice of anyone standing in another room', [...new Set(modes)].join('>'))
+}
+
 for (const reaction of ['defend', 'display']) {
   const [w, c] = awakeOf(reaction, 23)
   const D = 0.85 * c.sense

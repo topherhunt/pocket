@@ -21,7 +21,7 @@ import * as rule from '../../v5/move.js'
 import { tileName, tileOf } from '../../world/format.js'
 import { PocketGame, TALK_M } from './game.js'
 import { siteTiles, worldGround } from './adapter.js'
-import { bedAt } from './rest.js'
+import { bedAt, settlementBed, settlementBeds } from './rest.js'
 import { careOffers } from './care.js'
 import { Notices } from './notices.js'
 import { swimRefusal } from './swim.js'
@@ -33,7 +33,7 @@ import { hutLayout } from '../../v2/layers/hut.js'
 import { BED_REACH_M } from '../../v2/vitals.js'
 import { mountCreatures } from '../world/creatures.js'
 import { tickCards } from '../world/card-pool.js'
-import { buildTownMesh } from '../world/buildings.js'
+import { buildBedrolls, buildTownMesh } from '../world/buildings.js'
 import { layTownProps } from '../world/town-props.js'
 import { Wrecks } from '../world/wrecks.js'
 import { ForageMarks } from '../world/forage-marks.js'
@@ -79,11 +79,12 @@ export async function mountPlay(ctx) {
   const { places } = game.world
   const towns = places.towns.map((t) => ({ t, mesh: buildTownMesh(THREE, t) }))
   for (const { mesh } of towns) scene.add(mesh)
+  scene.add(buildBedrolls(THREE, places.settlements.flatMap((s) => settlementBeds(game.world, s)), (x, z) => Math.max(ground.surface(x, z), ground.waterLevel(x, z))))
   const wrecks = await Wrecks.create(scene, { opening: places.wreck, sites: game.world.wrecks, ground })
   const townProps = await Wrecks.groups(scene, { ground, groups: places.towns.map(layTownProps) })
   const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
   const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages], ground, ready: settleReady })
-  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers()], whereabouts: () => game.trainers.whereabouts(), movers: () => game.trainers.movers() })
+  const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers(), ...game.questGates.keepers()], whereabouts: () => game.trainers.whereabouts(), movers: () => game.trainers.movers() })
   const cardLayer = (form) => {
     const layer = creatures.wc.pictures.get(form.toLowerCase())
     if (layer === undefined) throw new Error(`mount: no far card for ${form}`)
@@ -141,6 +142,7 @@ export async function mountPlay(ctx) {
     const out = [{ id: 'survivor', name: 'the survivor', ...game.host.survivorPlace() }, { id: elder.id, name: elder.name, x: elder.x, z: elder.z, elder: true }]
     for (const s of game.host.facts.settlements) out.push({ id: s.id, name: s.id, x: s.x, z: s.z })
     for (const s of game.host.scenes()) out.push({ id: s.id, name: s.name, x: s.x, z: s.z })
+    for (const s of game.questGates.speakers()) out.push({ id: s.id, name: s.name, x: s.x, z: s.z })
     for (const t of game.trainers.roster) out.push({ id: t.id, name: t.name, x: t.x, z: t.z, trainer: true })
     if (game.progress.unlocks.swim && !game.progress.unlocks.rite) { const h = riteHermit(game.world); out.push({ id: 'rite', name: 'the swamp hermit', rite: true, x: h.x, z: h.z }) }
     return out
@@ -200,6 +202,8 @@ export async function mountPlay(ctx) {
     hutLayout(game.world.places.hut).beds.forEach((b, i) => { if (near(b, BED_REACH_M)) out.set(`bed:hut:${i}`, { label: 'Sleep', detail: '', enabled: true, run: () => slept(game.sleep(i)) }) })
     const inn = innBed(game)
     if (near(bedAt(game.world, inn), BED_REACH_M)) out.set('bed:inn', { label: 'Sleep at the inn', detail: '', enabled: true, run: () => slept(game.sleep(inn)) })
+    const roll = settlementBed(game.world, game.player)
+    if (near(bedAt(game.world, roll), BED_REACH_M)) out.set('bed:settlement', { label: 'Sleep', detail: '', enabled: true, run: () => slept(game.sleep(roll)) })
     const offers = townOffers(game)
     const afford = (fee) => game.purse.coins >= fee
     if (offers.reach.potions) out.set('stall:alchemist', { label: 'The alchemist', detail: 'potions and the brewing stand', enabled: true, stall: 'alchemist' })
@@ -306,7 +310,10 @@ export async function mountPlay(ctx) {
     else if (talk.trainer) {
       const said = game.apply({ type: 'trainer-choose', id: talk.id, option: id })
       talk = game.fight.on ? null : { ...talk, forced: false, ...said }
-    } else talk = { ...talk, ...game.choose(talk.id, id) }
+    } else {
+      const said = game.choose(talk.id, id)
+      talk = game.fight.on ? null : { ...talk, ...said }
+    }
     shown = ''
   }
 

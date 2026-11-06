@@ -59,8 +59,8 @@ const PREY_LEAST = 0.6
 const REST_HP = 40
 /** A guardian off the way back to an open swim quest, or one only a walk through a hard room reaches, counts as this much further: one-way drops can cut her off from the swamp until doors reopen it, sometimes two in a row. */
 const OFF_THE_QUEST = 256
-/** She grinds where the room's typical creature stands this many levels against what her carries hold (#hold): a pack at her own level is a coin toss that spends the whole party, three under it wins. */
-const GRIND_OVER = -3
+/** She grinds where the room's typical creature stands this many levels against what her carries hold (#hold): close enough to pay (party.js XP falls fast below you), under the coin toss of a pack at her own level. */
+const GRIND_OVER = -1
 /** Levels a room's typical foe counts for per creature in a pack beyond the walkers she fields. */
 const PACK_LEVELS = 2
 /** She tames only a kind within this many levels under her best creature; a weaker foe cannot be worn down. */
@@ -98,12 +98,13 @@ const TRAIN_GAP = 6
 const LAG_POTENTIAL = 0.7
 /** How far under a room's typical foe a lagging creature still leads: it earns its share even if it falls, and the carries finish the fight. */
 const TRAIN_UNDER = 4
+/** She calls a benched creature this many levels under her best into a fight's last foe, once it is under this share of its HP. */
+const TAG_GAP = 3
+const TAG_FOE_HP = 0.6
 /** A forward bed is worth the detour when it cuts this share off the walk to a target. */
 const STAGE_CUT = 0.4
 /** A forward town she failed to reach waits for this much more of `#might`. */
 const STAGE_RETRY = 2
-/** Levels over a door keeper's team at which she needs no fresh start to take it. */
-const KEY_OVER = 4
 const KEEPER_OVER = 3
 /** Her best level before she walks through a hard room to reach a door: what roams them runs far past their band. */
 const BOLD_AT = 45
@@ -156,7 +157,7 @@ export class Bot {
     this.seenEvents = null
     this.world = game.world
     this.walk = walkGraph(this.world)
-    this.gates = new Gates(this.world, (id) => game.guardians.beaten(id), (l) => game.locks.open(l))
+    this.gates = new Gates(this.world, (id) => game.guardians.beaten(id), (l) => game.locks.open(l), (e) => game.questGates.shut(e.id))
     this.ticks = 0
     this.spent = { fight: 0, menu: 0 } // human seconds beyond walking
     this.fields = new Map() // room -> wayField
@@ -174,6 +175,7 @@ export class Bot {
     this.stageTried = new Map()
     this.passing = false
     this.heading = null // the walk node of the leg she is on
+    this.homing = false // on her way to a bed: re-routing round each threat kept a spent party circling in one room
     this.foe = null // the guardian she is walking up to: her lead is picked against it
     this.quarry = null // the lair she is walking to
     this.lairTried = new Map() // lair room -> her team's might when it last turned her back
@@ -243,9 +245,9 @@ export class Bot {
         continue
       }
       this.gates.refresh()
-      const key = this.#nextKey()
-      if (key !== null) {
-        if (!this.#stage(key)) this.#leg(key)
+      const gate = this.#nextGate()
+      if (gate !== null) {
+        if (this.#takeGate(gate)) { this.gates.refresh(); yield this.#beat('quest-gate', gate.title) }
         continue
       }
       if (!this.swum && this.#seeksWater() && this.#swamps().some((id) => this.#typical(id) <= this.#top() + GRIND_OVER)) { this.#grind(); continue }
@@ -265,7 +267,7 @@ export class Bot {
         else if (out === 'rest') this.turned.set(g.id, (this.turned.get(g.id) ?? 0) + 1)
         continue
       }
-      if (this.swum) { this.#clearWay(this.#shutTarget()); continue } // a drop can leave a target behind doors the beeline never asked for
+      if (this.swum && game.questGates.allDone) { this.#clearWay(this.#shutTarget()); continue } // a drop can leave a target behind doors the beeline never asked for
       this.#grind()
     }
 
@@ -388,14 +390,14 @@ export class Bot {
         if (d < 0.01) break
         const k = Math.min(1, STEP_M / d), x = game.player.x + dx * k, z = game.player.z + dz * k
         if (this.#shutAhead(x, z)) { this.gates.refresh(); return 'ran' }
-        this.#step(x, z, Math.atan2(dx, dz))
+        this.#step(x, z, Math.atan2(dx, dz), ground.roomAt(p.x, p.z))
         if (!game.fight.on && this.ticks % LOOK_EVERY === 0) {
-          if (this.#spotsDanger()) return 'ran'
+          if (!this.homing && this.#spotsDanger()) return 'ran'
           this.#pick()
         }
         if (!game.fight.on) continue
         const r = this.#fight()
-        if (r === 'blackout') return 'blackout'
+        if (r === 'blackout') { this.#stockUpAtBed(); return 'blackout' }
         if (stop !== null && stop()) return 'rest'
         if (r === 'fled') return 'ran'
       }
@@ -421,12 +423,15 @@ export class Bot {
     // A road's blocker bars the road until she can take it, and it stalks: the way on is round it (progression.md).
     const hold = this.#hold(), barring = (c) => c.marked && c.level > hold
     for (const c of game.wild.byId.values()) if ((threatOf(c) >= floor || barring(c)) && Math.hypot(c.x - game.player.x, c.z - game.player.z) <= SIGHT_M) fresh += gates.shun(c.x, c.z, Math.max(threatOf(c), floor))
+    // A door guardian far over her challenges whoever strolls into it: her patrols keep clear.
+    for (const g of this.world.places.guardians) if (g.level >= floor && !game.guardians.beaten(g.id) && Math.hypot(g.x - game.player.x, g.z - game.player.z) <= SIGHT_M) fresh += gates.shun(g.x, g.z, g.level)
     return fresh > 0
   }
 
-  #step(x, z, yaw) {
+  // `aim`, the room of the point she walks to: a line that stays in `from` only wiggles over the border beside a door.
+  #step(x, z, yaw, aim = null) {
     const from = this.ground.roomAt(this.game.player.x, this.game.player.z), to = this.ground.roomAt(x, z)
-    if (from !== to && from !== null && to !== null) this.#throughLock(from, to)
+    if (from !== to && from !== null && to !== null && aim !== from) this.#throughLock(from, to)
     this.game.teleport(x, this.ground.surface(x, z), z, yaw)
     this.#tick()
   }
@@ -444,29 +449,49 @@ export class Bot {
   // The bot teleports, so nothing but this holds her to the seals a player's walk refuses (locks.js).
   #throughLock(from, to) {
     const e = this.gates.byPair.get(from < to ? `${from}-${to}` : `${to}-${from}`)
-    if (e === undefined || e.lock === null) return
+    if (e === undefined) return
+    if (this.game.questGates.shut(e.id)) throw new Error(`Bot: walked through quest gate ${e.id} from room ${from} to ${to}: ${this.#status()}`)
+    if (e.lock === null) return
     const l = this.gates.locks[e.lock]
     if (l.kind !== 'guardian' && !this.game.locks.open(l)) throw new Error(`Bot: walked through shut lock ${l.id} from room ${from} to ${to}: ${this.#status()}`)
   }
 
-  // Where the key of a lock still shut lies, in a room she can reach calmly: its holder if she can take them and they will fight, else the room if she can hold her own there.
-  #nextKey() {
-    const { game } = this, top = this.#top()
-    const here = this.ground.roomAt(game.player.x, game.player.z)
-    const calm = this.gates.calmReach(here), all = this.gates.reach(here)
-    for (const l of game.locks.list) {
-      if (l.kind === 'ability' || game.locks.open(l) || !(calm.has(l.key) || (all.has(l.key) && this.#typical(l.key) + KEY_OVER <= top))) continue // a key behind a hard room, once she can cross it: one-way drops leave it behind for good
-      const t = game.trainers.holderOf(l.id)
-      if (t === null && this.#typical(l.key) <= top) return this.world.walk.nodes.find((n) => n.room === l.key && this.ground.roomAt(n.x, n.z) === l.key)
-      if (t !== null && t.level <= top && game.trainers.ready(t)) return { x: t.x, z: t.z, room: t.room }
+  // The first quest gate she can take the next step of: one in reach in a room she can hold, and for a fight, one she can stand up to. Null leaves her to the doors and the grind.
+  #nextGate() {
+    const { game } = this, gates = game.questGates
+    const reach = this.gates.reach(this.ground.roomAt(game.player.x, game.player.z))
+    for (const g of gates.gates) {
+      const s = gates.current(g)
+      if (s === null || (s.kind === 'show' && !gates.ready(g, s))) continue
+      if (s.kind === 'fight' && s.level + s.pack - 1 > this.#hold() + 1) continue
+      if (gates.stepSpeakers(g).some((p) => reach.has(p.room) && this.#typical(p.room) <= this.#hold() + GRIND_OVER)) return g
     }
     return null
   }
 
-  /** Whether she needs a creature of an element to pass an ability lock still shut. */
+  // One step of quest gate `g`, a fight on the spot included. True when that opened its door. She waits out the day where a step wants the dark.
+  #takeGate(g) {
+    const { game } = this, gates = game.questGates, s = gates.current(g)
+    const p = this.#nearestBy(gates.stepSpeakers(g).filter((q) => this.#typical(q.room) <= this.#hold() + GRIND_OVER))
+    if (this.#stage(p)) return false
+    if (this.#restDue()) this.#rest()
+    this.#team()
+    if (this.#leg(p) !== 'ok' || Math.hypot(p.x - game.player.x, p.z - game.player.z) > TALK_M) return false
+    while (!gates.ready(g, s)) {
+      this.#tick()
+      if (game.fight.on && this.#fight() === 'blackout') return false
+    }
+    const { options } = game.speak(p.id)
+    game.choose(p.id, options[0].id)
+    this.#spend('menu', HUMAN.hail)
+    if (game.fight.on) this.#fight()
+    return gates.done(g.n)
+  }
+
+  /** Whether she needs a creature of an element for a shut ability lock or a quest gate's show step. */
   #lockWants(form) {
-    const { locks } = this.game
-    return locks.list.some((l) => l.kind === 'ability' && !locks.open(l) && FORMS[form].elements.includes(l.element))
+    const { locks, questGates } = this.game
+    return questGates.wants(form) || locks.list.some((l) => !locks.open(l) && FORMS[form].elements.includes(l.element))
   }
 
   // A frame as the client's: the game's tick, then any guardian's challenge (mount.js update).
@@ -551,7 +576,7 @@ export class Bot {
 
   // ---- Growing
 
-  /** One patrol leg in the room she should grind in: the clean room she can walk to (and back to a bed from) whose typical creature (by what she has seen there, else the plan) stands highest while still at or under #hold + GRIND_OVER, with the better element edge breaking ties; none that low, the weakest room. A room holding a kind she fled from, until she has outgrown it, or a `hard` room (every tier rolls there, v5/wild.js WILD.hardDanger) is passed over. While she lacks a Water creature and has a slot for one, a known swamp is preferred (the swim needs one). */
+  /** One patrol leg in the room she should grind in: the clean room she can walk to (and back to a bed from) whose roads (#entry, by what she has seen there, else the plan) stand highest while still at or under #hold + GRIND_OVER, with the better element edge breaking ties; none that low, the weakest room. A room holding a kind she fled from, until she has outgrown it, or a `hard` room (every tier rolls there, v5/wild.js WILD.hardDanger) is passed over. While she lacks a Water creature and has a slot for one, a known swamp is preferred (the swim needs one). */
   #grind() {
     if (this.#restDue() && this.#rest()) return
     const top = this.#top()
@@ -559,7 +584,7 @@ export class Bot {
     const pool = swamps.length > 0 && this.#seeksWater() ? swamps : clean
     const calm = pool.filter((id) => !this.memory.frightening(id, top))
     const open = calm.length > 0 ? calm : pool
-    const typical = (id) => this.#typical(id)
+    const typical = (id) => this.#entry(id)
     const fit = open.filter((id) => typical(id) <= this.#hold() + GRIND_OVER)
     const walkers = this.#walkers()
     const edge = (id) => this.memory.roomEdge(id, walkers)
@@ -611,6 +636,11 @@ export class Bot {
   #typical(id) {
     const b = this.memory.band(id, this.world.content.rooms[id].level)
     return (b.lo + b.hi) / 2 + PACK_LEVELS * Math.max(0, this.memory.pack(id) - Math.max(1, this.#walkers().length))
+  }
+
+  // The level of a room's safest ground for her: a room is worth entering once its roads are, its corners being what she climbs into.
+  #entry(id) {
+    return this.memory.band(id, this.world.content.rooms[id].level).lo + PACK_LEVELS * Math.max(0, this.memory.pack(id) - Math.max(1, this.#walkers().length))
   }
 
   // The clean rooms she can walk to and back to a bed from (or the one she is in), ascending.
@@ -665,18 +695,28 @@ export class Bot {
     return this.#restDue() ? this.#toBed() : true
   }
 
-  /** Sleeps in the bed she can walk to soonest: the hut's, or an inn's in a town she knows, and stocks up there. False, without a step, when none is within reach (a one-way drop left her where only a guardian's door leads on). */
+  /** Sleeps in the bed she can walk to soonest: the hut's, or one in a town or settlement she knows, and stocks up there. False, without a step, when none is within reach (a one-way drop left her where only a guardian's door leads on). */
   #toBed() {
     const { world } = this
-    const towns = world.places.towns.filter((t) => this.gates.known.has(t.room) && !this.gates.wholly.has(t.room))
-    const beds = [{ bed: { place: 'hut', bed: 0 }, at: bedAt(world, { place: 'hut', bed: 0 }) }, ...towns.map((t) => ({ bed: { place: t.id, bed: 0 }, at: townBedAt(world, { place: t.id, bed: 0 }) }))]
+    const open = (p) => this.gates.known.has(p.room) && !this.gates.wholly.has(p.room)
+    const towns = world.places.towns.filter(open), sites = world.places.settlements.filter(open)
+    const beds = [{ bed: { place: 'hut', bed: 0 }, at: bedAt(world, { place: 'hut', bed: 0 }) }, ...towns.map((t) => ({ bed: { place: t.id, bed: 0 }, at: townBedAt(world, { place: t.id, bed: 0 }) })), ...sites.map((s) => ({ bed: { place: s.id, bed: 0 }, at: bedAt(world, { place: s.id, bed: 0 }) }))]
     const byNode = new Map(beds.map((q) => [nearestNode(world, q.at.x, q.at.z, this.ground.roomAt(q.at.x, q.at.z)), q]))
     const ids = this.#routeFrom((n) => byNode.has(n.id))
     if (ids === null) return false
     const b = byNode.get(ids.at(-1))
     // A blackout on the way wakes her healed in her last bed, which is rest enough: retrying the far bed can loop on one hunter (a hard room's leak) forever.
-    if (this.#leg(b.at) === 'ok') this.#sleepAt(b.bed.place)
+    this.homing = true
+    const out = this.#leg(b.at)
+    this.homing = false
+    if (out === 'ok') this.#sleepAt(b.bed.place)
     return true
+  }
+
+  // A blackout wakes her in her last bed without a sleep: where that bed is a town's, she shops before walking out again.
+  #stockUpAtBed() {
+    const town = this.world.places.towns.find((t) => t.id === this.game.bed?.place)
+    if (town !== undefined) this.#supply(town)
   }
 
   #sleepAt(place) {
@@ -1079,7 +1119,7 @@ export class Bot {
         const leave = !guardian && !staged && menu(s.fight, s.pid).flee.legal && (dodge || this.#mustRun(s))
         if (leave) plan = { flee: true, actions: {} }
         else if (plan.flee) plan = picks(structuredClone(s.fight), s.pid, 'reckless', null)
-        plan.calls = intent === 'tame' ? [] : callsFor(s.fight, s.pid)
+        plan.calls = intent === 'tame' ? [] : [...callsFor(s.fight, s.pid), ...this.#tagIn(s)]
         planned = s.fight.round
         const out = [...s.fight.creatures.values()].filter((c) => c.out)
         roundsS += roundSeconds(out.filter((c) => c.owner === s.pid).length, out.length)
@@ -1087,6 +1127,16 @@ export class Bot {
       game.press(nextPress(s, plan))
     }
     throw new Error(`Bot: a fight ran ${FIGHT_PRESSES} presses without ending`)
+  }
+
+  // A won fight's last foe is the cheap moment to call a lagging creature out: having fought, it takes its split of the XP.
+  #tagIn(s) {
+    const mine = [...s.fight.creatures.values()].filter((c) => c.owner === s.pid)
+    const foes = [...s.fight.creatures.values()].filter((c) => c.side === 'wild' && c.out && !c.gone)
+    if (foes.length !== 1 || foes[0].hp > foes[0].maxHp * TAG_FOE_HP) return []
+    const top = Math.max(...mine.map((c) => c.level))
+    const lag = mine.filter((c) => !c.out && !c.gone && !c.fought && c.hp >= 1 && top - c.level >= TAG_GAP).sort((a, b) => a.level - b.level)
+    return lag.slice(0, 1).map((c) => c.id)
   }
 
   // policy.js's kit over a copy of her purse: the Item press spends the real one.

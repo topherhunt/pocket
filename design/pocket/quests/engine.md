@@ -1,6 +1,6 @@
 # Quest engine: composer, main line, flare path, host
 
-The code behind [blocks.md](blocks.md) (side quests), [opening.md](opening.md), [spine.md](spine.md), [apex.md](apex.md), [ending.md](ending.md) and [shipmate.md](shipmate.md) (the main line). Everything is headless and pure under `src/pocket/quests/`; the talk engine reaches it through `PocketQuests` in `src/v2/talk/quests.js`. Gates: `scripts/check-pocket-quests.mjs` (composer) and `scripts/check-pocket-quests-main.mjs` (main line, flare path, host).
+The code behind [blocks.md](blocks.md) (side quests), [gates.md](gates.md) (the quest gates, which have their own small planner), [opening.md](opening.md), [spine.md](spine.md), [apex.md](apex.md), [ending.md](ending.md) and [shipmate.md](shipmate.md) (the main line). Everything is headless and pure under `src/pocket/quests/`; the talk engine reaches it through `PocketQuests` in `src/v2/talk/quests.js`. Gates: `scripts/check-pocket-quests.mjs` (composer) and `scripts/check-pocket-quests-main.mjs` (main line, flare path, host).
 
 ## Inputs
 

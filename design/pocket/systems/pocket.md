@@ -8,7 +8,7 @@ Status: decided with Topher, 2026-10-20.
 
 A Pocket is a talisman an enchanter makes from Builder relic-lore (bible §4). It opens a narrow way into the Fold, where tamed creatures rest. **The Pocket takes only a creature that has chosen to go in**: a tamed creature, by its own consent (taming, [respect.md](respect.md)). An egg can't choose, so it can't be sealed; you carry it by hand or in your pack (bible §6).
 
-The Fold is outside time. A sealed creature doesn't age, grow or gain experience there. Two things drift: its Respect down ([respect.md](respect.md), Rotation) and its health up, by **2% of its maximum per in-game hour**.
+The Fold is outside time. A sealed creature doesn't age, grow or gain experience there. Two things drift: its Respect down ([respect.md](respect.md), Rotation) and its health up, by **2% of its maximum per in-game hour**. A spent creature stays spent there: only a bed, a revive or a level brings it back.
 
 ## Slots
 

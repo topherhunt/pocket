@@ -25,6 +25,9 @@ export const ARCHETYPES = {
   P: { name: 'spirit', note: 'drifting or half-seen: frightens and blinds, area chip damage', p: [0.9, 1.0, 0.9, 1.2], kit: ['basic', 'strike', 'fear', 'blind', 'spread'], temper: 'cautious' },
 }
 
+// The attack any body has, taking the kit's last slot: it is what a creature falls back on against an element that shrugs off its own. Casters, spirits and swarms have only their elements; a Sinew form has its own.
+const PLAIN = { striker: 'scratch', skirmisher: 'scratch', lurker: 'scratch', controller: 'scratch', tank: 'tackle', bruiser: 'tackle', coiler: 'tackle', colossus: 'tackle', warden: 'tackle' }
+
 // Forms whose kit swaps one slot move for a signature move (moves.js SIGNATURES): [slot move replaced, signature].
 const SIGNATURE = {
   Greypup: ['roar', 'pounce'], Dapplekit: ['roar', 'pounce'], Strider: ['roar', 'pounce'], Ochrelynx: ['roar', 'pounce'], Weirpike: ['roar', 'pounce'], Bladewing: ['roar', 'pounce'],
@@ -149,6 +152,11 @@ function kit(F, A) {
     const at = out.indexOf(sig[0])
     if (at < 0) throw new Error(`${F.form}: no ${sig[0]} to swap for ${sig[1]}`)
     out[at] = sig[1]
+  }
+  const plain = F.elements.includes('Sinew') ? undefined : PLAIN[A.name]
+  if (plain) {
+    const at = out.findLastIndex((n) => n !== sig?.[1])
+    out[at] = plain
   }
   return out
 }
