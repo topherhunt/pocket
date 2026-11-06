@@ -14,6 +14,8 @@ import { worldGround } from '../src/game/play/adapter.js'
 import { ENGAGE_M, REARM_S, SEAL_M, guardRule, guardianRoster, sealWalkGround } from '../src/game/play/guardians.js'
 import * as THREE from 'three'
 import { bodyLook, createBodies, mountGuardianBodies } from '../src/game/world/bodies.js'
+import { guardianExtras } from '../src/game/world/creatures.js'
+import { tileName, tileOf } from '../src/world/format.js'
 import { CLEARING } from '../src/pocket/clearing.js'
 import { fighter, wildFighter } from '../src/pocket/stats.js'
 import { starterForm } from '../src/v2/fight/party.js'
@@ -46,6 +48,19 @@ const { guardians } = game
 sealWalkGround(walk, guardians)
 const guarded = guardRule(rule)
 const ctx = { swim: false, parasail: false }
+
+// ---- a guardian on a tile not streamed in yet is not drawn: the renderer seats every extra on the ground, which throws there
+const allListed = []
+guardianExtras(guardians, ground, () => true).list(allListed)
+check(allListed.length === roster.length, `every standing guardian is listed over resident ground: ${allListed.length}`)
+const farTile = tileOf(first.x, first.z)
+const without = new Map(tiles)
+without.delete(tileName(farTile.i, farTile.j))
+const partial = worldGround({ ...pkg, tiles: without })
+const listed = []
+guardianExtras(guardians, partial, () => true).list(listed)
+check(listed.length > 0 && !listed.some((e) => e.id === first.id), `the guardian on the missing tile is left out, the others stay: ${listed.length} of ${roster.length}`)
+check(listed.every((e) => partial.surface(e.x, e.z) !== undefined), 'the ground reads under every guardian still listed')
 
 // Hops along the guardian -> door -> past-the-door line: [{ x, z, base, guarded }] as the plain rule and the guarded rule rule them.
 function walkLine(g) {

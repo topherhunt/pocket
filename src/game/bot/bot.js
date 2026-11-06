@@ -45,10 +45,8 @@ const UPGRADE = 1.15
 const EVEN_LEVEL = 50
 /** What a kind is worth at an even level: its tier and build, once she has fought it. */
 const potential = (form) => worth(formStats(form, EVEN_LEVEL))
-/** A rest is due when fewer than REST_FIT of her best levelled creatures hold REST_WALKER of their HP (a fresh bench creature walking out in their place must not read as fit, and one fragile creature must not send a strong party home), or her own HP falls below REST_HP. */
-const REST_WALKER = 0.7
-const REST_FIT = 2
-const REST_SIX = 0.7 // ... or the six together hold less than this of their HP
+const REST_WALKER = 0.7 // she doses any of her six under this share of HP
+const REST_LOST = 0.4
 /** Levels over the lowest ready door she will still take a nearer door at, so she climbs rung by rung. */
 const LADDER_NEAR = 6
 /** How far she walks to a fight she picks, and the band of a foe's worth over her strongest fit creature's: under PREY_MOST she wins, over PREY_LEAST it still pays. */
@@ -344,13 +342,17 @@ export class Bot {
     return [...party.pocket.six].map((id) => party.get(id)).filter((c) => rested || c.hp > 0).map((c) => ({ form: c.form, level: c.level, share: rested ? 1 : c.hp / c.maxHp }))
   }
 
-  // Whether her rested six meet `room`'s usual pack at ROOM_ODDS.
-  #holdsRoom(room) {
-    const known = this.memory.formsIn(room), mine = this.#side(true)
-    const level = Math.round(this.#typical(room)), n = Math.max(1, Math.round(this.memory.pack(room)))
-    const forms = known.length > 0 ? known : [mine[0].form]
+  // Her odds, standing as `mine`, against `room`'s usual pack and `more` creatures besides.
+  #roomOdds(room, mine, more = 0) {
+    const known = this.memory.formsIn(room)
+    const level = Math.round(this.#typical(room)), n = Math.max(1, Math.round(this.memory.pack(room))) + more
+    const forms = known.length > 0 ? known : [this.#side(true)[0].form]
     const foe = forms.reduce((sum, form) => sum + strength([{ form, level, share: 1 }]), 0) / forms.length
-    return strength(mine) >= foe * n ** 2 * WILD_HIT * ROOM_ODDS
+    return strength(mine) / (foe * n ** 2 * WILD_HIT)
+  }
+
+  #holdsRoom(room) {
+    return this.#roomOdds(room, this.#side(true)) >= ROOM_ODDS
   }
 
   // ---- Places
@@ -483,6 +485,17 @@ export class Bot {
     if (l.kind !== 'guardian' && !this.game.locks.open(l)) throw new Error(`Bot: walked through shut lock ${l.id} from room ${from} to ${to}: ${this.#status()}`)
   }
 
+  #sealedAt(x, z) {
+    const from = this.ground.roomAt(this.game.player.x, this.game.player.z), to = this.ground.roomAt(x, z)
+    if (from === to || from === null || to === null) return false
+    const e = this.gates.byPair.get(from < to ? `${from}-${to}` : `${to}-${from}`)
+    if (e === undefined) return false
+    if (this.game.questGates.shut(e.id)) return true
+    if (e.lock === null) return false
+    const l = this.gates.locks[e.lock]
+    return l.kind !== 'guardian' && !this.game.locks.open(l)
+  }
+
   // The first quest she can take the next step of: one in reach in a room she can hold, and for a fight, one she can stand up to. Null leaves her to the doors and the grind.
   #nextGate() {
     const { game } = this, gates = game.questGates
@@ -509,7 +522,7 @@ export class Bot {
     if (this.#stage(p)) return false
     if (this.#restDue()) this.#rest()
     this.#team()
-    if (this.#leg(p) !== 'ok' || Math.hypot(p.x - game.player.x, p.z - game.player.z) > TALK_M) return false
+    if (this.#leg(p, null, () => this.#restDue()) !== 'ok' || Math.hypot(p.x - game.player.x, p.z - game.player.z) > TALK_M) return false
     game.speak(p.id)
     game.choose(p.id, 'go')
     this.#spend('menu', HUMAN.hail)
@@ -524,7 +537,7 @@ export class Bot {
     if (this.#stage(p)) return false
     if (this.#restDue()) this.#rest()
     this.#team()
-    if (this.#leg(p) !== 'ok' || Math.hypot(p.x - game.player.x, p.z - game.player.z) > TALK_M) return false
+    if (this.#leg(p, null, () => this.#restDue()) !== 'ok' || Math.hypot(p.x - game.player.x, p.z - game.player.z) > TALK_M) return false
     while (!gates.ready(g, s)) {
       this.#tick()
       if (game.fight.on && this.#fight() === 'blackout') return false
@@ -684,8 +697,7 @@ export class Bot {
 
   // The level a room's creatures stand at for her, by what she has seen there or the plan.
   #typical(id) {
-    const b = this.memory.band(id, this.world.content.rooms[id].level)
-    return (b.lo + b.hi) / 2
+    return this.memory.usual(id, this.world.content.rooms[id].level)
   }
 
   // The clean rooms she can walk to and back to a bed from (or the one she is in), ascending.
@@ -706,19 +718,16 @@ export class Bot {
     return [...party.pocket.walking].map((id) => party.get(id)).map((c) => ({ elements: FORMS[c.form].elements, share: c.hp / c.maxHp }))
   }
 
+  // Whether she should stop for a bed: her own wounds, nobody walking, or a pack one bigger than the room's usual is now past what she would start a fight on. Where even a rested six falls short of that, a bed is not going to mend it, so she goes on until she has lost REST_LOST of her odds.
   #restDue() {
-    const { game } = this
-    const walking = this.#walkers(), { party } = game
-    const best = [...party.pocket.six].map((id) => party.get(id)).sort((x, y) => y.level - x.level).slice(0, WALKING)
-    const fit = best.filter((c) => c.hp / c.maxHp >= REST_WALKER).length
-    const unfit = walking.length === 0 || fit < Math.min(REST_FIT, best.length)
-    return game.health.hp < REST_HP || this.#sixShare() < REST_SIX || (unfit && [...game.party.creatures.values()].some((c) => c.hp < c.maxHp))
+    const { game } = this, room = this.ground.roomAt(game.player.x, game.player.z)
+    const odds = (mine) => this.#roomOdds(room, mine, 1)
+    return game.health.hp < REST_HP || this.#walkers().length === 0 || odds(this.#side()) < Math.min(this.#nerve(), odds(this.#side(true)) * (1 - REST_LOST))
   }
 
-  // The share of her six's total HP still standing: what the next pack actually meets.
-  #sixShare() {
-    const six = [...this.game.party.pocket.six].map((id) => this.game.party.get(id))
-    return six.reduce((n, c) => n + c.hp, 0) / six.reduce((n, c) => n + c.maxHp, 0)
+  // The odds she starts a fight on.
+  #nerve() {
+    return this.game.party.creatures.size === 1 ? LONE_ODDS : FIGHT_ODDS
   }
 
   // She gives her six what she carries, strongest first, so a bed may wait.
@@ -1085,7 +1094,7 @@ export class Bot {
     this.quarry = lair
     this.#team()
     const before = this.fights.all
-    this.#leg(lair)
+    this.#leg(lair, null, () => this.#restDue())
     this.quarry = null
     return this.fights.all - before
   }
@@ -1122,13 +1131,13 @@ export class Bot {
     const { x, z } = game.player
     const room = this.ground.roomAt(x, z)
     const staged = enc.trainer !== undefined && enc.quest === undefined
-    if (!guardian && !staged) memory.meet(room, enc.pack) // a guardian stands at its door: losing to it must not mark the room's wild as frightening
+    if (!guardian && enc.trainer === undefined) memory.meet(room, enc.pack) // only the wild: a door or a fort must not price the room
     // With no creature yet she can only run, and learns nothing of what she passed.
     const sent = game.party.out(1).length > 0
     const outclassed = enc.pack.reduce((n, p) => n + p.level, 0) <= this.#top() - MERCY_LEVELS
     const odds = oddsOf(this.#side(), enc.pack.map((p) => ({ ...p, share: 1 })))
-    const nerve = game.party.creatures.size === 1 ? LONE_ODDS : FIGHT_ODDS
-    const intent = guardian || staged ? 'ruthless' : this.#wantsTame(enc) && (odds >= nerve || this.apexing || this.quarry !== null) ? 'tame' : outclassed ? 'noble' : 'ruthless'
+    const nerve = this.#nerve()
+    let intent = guardian || staged ? 'ruthless' : this.#wantsTame(enc) && (odds >= nerve || this.apexing || this.quarry !== null) ? 'tame' : outclassed ? 'noble' : 'ruthless'
     const moves = new Map()
     let plan = null, planned = -1, roundsS = 0
     const levels = this.#levels()
@@ -1156,7 +1165,10 @@ export class Bot {
         this.fights.lost++
         return 'lost'
       }
-      if (s.mode === 'kneel') { this.#kneel(s); continue }
+      if (s.mode === 'kneel') {
+        if (!this.#kneel(s)) { intent = 'ruthless'; planned = null }
+        continue
+      }
       if (s.mode === 'chase') { this.#run(s); continue }
       if (s.mode === 'wait') { this.#tick(); continue }
       if (planned !== s.fight.round) {
@@ -1237,13 +1249,15 @@ export class Bot {
     const w = game.fight.wild.byId.get(s.ff.target)
     const dx = w.x - game.player.x, dz = w.z - game.player.z, d = Math.hypot(dx, dz)
     if (d > 1) {
-      const k = Math.min(1, STEP_M / d)
-      this.#step(game.player.x + dx * k, game.player.z + dz * k, Math.atan2(dx, dz))
-      return
+      const k = Math.min(1, STEP_M / d), x = game.player.x + dx * k, z = game.player.z + dz * k
+      if (this.#sealedAt(x, z)) { game.press('cancel'); return false } // it wandered over a sealed border, where she cannot follow
+      this.#step(x, z, Math.atan2(dx, dz))
+      return true
     }
     game.apply({ type: 'pose', headY: STAND_M - KNEEL_DROP_M, standY: STAND_M })
     this.#tick()
     if (!game.fight.on || game.fight.session.mode !== 'kneel') game.apply({ type: 'pose', headY: STAND_M, standY: STAND_M })
+    return true
   }
 
   // Runs by the walk graph to the nearest node past every chaser's leash from the fight, until they give up.

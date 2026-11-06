@@ -199,8 +199,8 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
   const m = new Memory()
   m.meet(37, [{ form: 'Coilet', level: 84 }])
   for (let i = 0; i < 40; i++) m.meet(37, [{ form: 'Coilet', level: 9 + (i % 5) }])
-  const b = m.band(37, { lo: 0, hi: 0 })
-  check(b.lo === 9 && b.hi === 13, 'one stray L84 among forty room creatures leaves the band she reads a room by at L9-13', `${b.lo}-${b.hi}`)
+  const usual = m.usual(37, { lo: 0, hi: 0 })
+  check(usual >= 9 && usual <= 13, 'one stray L84 among forty room creatures leaves the level she reads a room by at L9-13', `${usual}`)
 }
 
 console.log(failed ? `\n${failed} FAIL` : '\nall ok')

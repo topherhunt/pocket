@@ -115,6 +115,11 @@ try {
   const noBorders = await frame(3)
   check(noBorders.calls < on.calls, 'a layer switch removes its draw call', `${on.calls} -> ${noBorders.calls}`)
   await ev("document.querySelector('.qa-debug-layer-borders').click()")
+  const clockAt = () => ev('({ skipHours: __game.play.game.clock.skipHours, elapsed: __game.play.game.clock.elapsed })')
+  const beforeSkip = await clockAt()
+  await ev("document.querySelector('.qa-debug-skip').click()")
+  const afterSkip = await clockAt()
+  check(afterSkip.skipHours - beforeSkip.skipHours === 5 && Math.abs(afterSkip.elapsed - beforeSkip.elapsed - 5) < 0.1, 'the +5 hours button moves the game clock on five hours', `${beforeSkip.elapsed.toFixed(2)} -> ${afterSkip.elapsed.toFixed(2)}`)
 
   // ---- Fly: Space takes off, the survey streams under her, PocketGame stays on the ground, a double tap lands.
   const start = await state()

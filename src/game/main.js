@@ -120,7 +120,12 @@ async function boot() {
     renderer.setAnimationLoop(null)
     location.reload()
   }
-  const panel = source === null ? null : createDebugPanel({ overlay, newGame, fly: survey })
+  // A room's relay owns its clock and would snap a local skip back, so a connected room asks it.
+  const skipHours = (hours) => {
+    if (play === null) stage.clock.skip(hours)
+    else if (net === null || !net.netplay.sendSkip(hours)) play.game.apply({ type: 'skip-clock', hours })
+  }
+  const panel = source === null ? null : createDebugPanel({ overlay, newGame, fly: survey, skipHours })
   // Altitude over the ground and speed since the last read-out.
   const lastFly = { x: 0, y: 0, z: 0, t: 0 }
   const flightText = () => {

@@ -79,13 +79,32 @@ Claude: Do NOT modify this file. This is Topher's notes. You can suggest tasks, 
       - There's a questline (inspired by ../shadow-game) where you need to travel to each region, talk with village elders and help the towns and win their trust, and gradually be granted information and tools to learn more about how the corruption works and how to fight it back.
       - Each biome has 3-6 corruption zones. To clear a zone, you need to first enter it with sufficiently strong creatures to face its unpredictable corrupted ones, explore/fight your way to the center, fight the Guardian who is tasked with guarding that corruption-seed, then take the seed and place it in the Vault at the top center of the island.
     - Final goal: Tame all 150 creature types. The more you tame, the more regions of the Vault you open up, with access to detailed lore about the island and creatures. Taming all creature types from a specific biome unlocks the vault region for that biome; taming all 150 unlocks the central archive.
+- [ ] Improve terrain textures
+  - Beach & desert: AI-generate a tiling sand texture to store at 256px.
+  - Forest floor: Use the forest floor texture from Aurora. Store it at 256px.
+  - Once it crosses 45 degrees, blend into rock texture same as Aurora cliffs. Store it at 256.
+  - Main roads: Use the cobblestone texture from Aurora.
+  - Small side paths: AI-gen a tiling "dirt path with small scattered stones" texture, store it at 256px. 1m wide.
+  - Ensure the shader logic uses the simplest possible single-texture shader logic for most triangles, so the Quest 2 can use "simple path" for the vast majority of terrain pixels on screen, and only runs blending logic for those few triangles that are genuinely at a boundary (eg road to forest, or forest to rock, or forest to sand, etc).
+- [ ] Improve oak tree texture
+- [ ] All trees should use far card based on arc viewing distance
+- Get the terrain to look more brightly colored & celshaded, like Genshin or BOTW.
+- Corrupted ground wasn't blackened like it should be.
+- [ ] Redo room sculpting algorithm
+  - [ ] All barriers should be rock walls or ravines, not dense foliage. Dense foliage looks too fake.
+  - [ ] The room graph should stay just as complex.
+- [ ] Redo interactions with NPCs
+  - [ ] 
+- [ ] Redo wild creature placement
+  - [ ] 
+- 
 - [ ] Revisit v5 terrain generation
   - The latest v5 rooms look great in a micro sense, but they don't give us enough elevation change at the macro level. Let's (1) generate the macro terrain of the island, with octaves of jitter at the 512m, 256m, 128m, 64m, 32m, 16m, 8m, 4m, 2m, and 1m level like what we had in the v3 island generator; then define biomes, define room boundaries, and generate each room's mesh, honoring that macro terrain elevation & slope while preserving the "mostly flat walkable surfaces with ledges and other barriers in between" & room pathing graph. Elevation gains should mostly be achieved by cliffs with gently sloping paths working their way around and up them (so the whole room is still usually 1 surface)
   - Ensure constraints are enforced:
     - whole room's walkable surface is 1 contiguous surface (can be blocked by shrubbery barriers where needed to honor the pathability graph). A bridge does not count as "contiguous surface" even though it's walkable. Canyons are excepted from this, each canyon room can have 2-4 separated walkable/reachable surfaces, connected by bridges / ladders / ropes / drops.
     - (with some biomes excepted: swamp and desert) each room has 2+ meaningful crossovers (linked to cliffs and raised glades, not just a token bridge-over-spur)
     - each crossover is randomly one of: stone bridge, rope bridge with wood slats, wood-plank bridge, giant fallen tree trunk, or a land bridge (ie rock arch).
-  - We need rivers and lakes. Those need to  be placed on the terrain (approx locations) before the rooms are generated, and then the rooms honor each river's enter/exit coordinates and width, each lake's general position and size, while weaving it into the room generation logic and pathability graph 
+  - We need rivers and lakes. Those need to be placed on the terrain (approx locations) before the rooms are generated, and then the rooms honor each river's enter/exit coordinates and width, each lake's general position and size, while weaving it into the room generation logic and pathability graph
     - Rivers count as obstacles since you can't swim at first. Bridges can be placed to cross them where the pathing graph needs them. Important canon constraint: Generally "roads" should cross rivers via official-looking stone or wooden bridges, whereas non-road paths should instead use a fallen tree, long stretched fallen rock, simple wood plank, or even a land-bridge if the water is in a gorge 5+ meters below you.
     - Note about the "whole room must be 1 walkable surface" constraint: rivers and lakes should be IGNORED for the purpose of this constraint. The purpose of that constraint is to prevent the whole room from becoming "flat tables with cliff ledges" which just looks lazy and low-effort; but having a river divide a room in half is perfectly fine and shouldn't be interpreted as a failure of that constraint.
 - [ ] About two-thirds of the sound effects sound good and the other ones need a redo. And I'm actually very excited about these sound effects and this approach because it means that we can rapidly build out a large library of diverse sounds and create a bed from them.

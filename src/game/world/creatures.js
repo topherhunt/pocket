@@ -8,13 +8,13 @@ const COMPANION_M = 2
 const TROUBLE_M = 3.5 // how far from a trainer what set on them closes in
 const STATE = { walk: 'patrol', threaten: 'engaged' }
 
-/** The guardians still standing, as WildCreatures' extras: heading is atan2(x, z) of the way each faces, back into its room. */
-export function guardianExtras(guardians, drawnNear) {
+/** The guardians still standing on resident ground, as WildCreatures' extras: heading is atan2(x, z) of the way each faces, back into its room. */
+export function guardianExtras(guardians, ground, drawnNear) {
   return {
     list(out) {
       out.length = 0
       for (const g of guardians.roster) {
-        if (guardians.beaten(g.id) || !drawnNear(g)) continue
+        if (guardians.beaten(g.id) || !drawnNear(g) || !ground.loaded(g.x, g.z)) continue
         out.push({ id: g.id, species: g.form, tier: g.tier, level: g.level, x: g.x, z: g.z, heading: Math.atan2(-g.dir.x, -g.dir.z), state: 'idle', corrupt: g.corrupt ? 1 : null, scale: g.corrupt ? CLEARING.size : 1 })
       }
     },
@@ -62,7 +62,7 @@ export async function mountCreatures({ THREE, scene, renderer, game, drawM }) {
   const world = { get creatures() { return wild.creatures }, get byId() { return wild.byId }, height: wild.height, update() {}, onEncounter() {}, onSense() {} }
   const near = { x: 0, z: 0 }
   const drawn = (g) => Math.hypot(g.x - near.x, g.z - near.z) <= drawM
-  const extras = [guardianExtras(game.guardians, drawn), trainerExtras(game.trainers, game.ground, drawn)]
+  const extras = [guardianExtras(game.guardians, game.ground, drawn), trainerExtras(game.trainers, game.ground, drawn)]
   const wc = new WildCreatures(scene, world, assets, { cards, extras })
   wc.bakeCards(renderer)
   wc.bakeAll()

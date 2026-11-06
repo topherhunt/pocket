@@ -1,4 +1,4 @@
-// The Debug panel (design/pocket/systems/v5-client.md §C Debug): a DOM panel over the desktop page, opened by the Debug button or the backquote key. It switches the world overlay and its layers, starts a new game in one click, and reads out the survey flight. It is DOM only; the headset never shows it.
+// The Debug panel (design/pocket/systems/v5-client.md §C Debug): a DOM panel over the desktop page, opened by the Debug button or the backquote key. It switches the world overlay and its layers, skips the clock, starts a new game in one click, and reads out the survey flight. It is DOM only; the headset never shows it.
 
 const STYLE = `
 .qa-debug-toggle { position: fixed; right: 8px; top: 8px; z-index: 30; font: 12px monospace; padding: 4px 8px; background: #101826; color: #cfe3ff; border: 1px solid #3a4a66; border-radius: 4px; cursor: pointer; }
@@ -10,10 +10,10 @@ const STYLE = `
 `
 
 /**
- * `overlay` is overlay.js's result, `newGame()` starts the game over, `fly` is { takeoff(), land(), active }.
+ * `overlay` is overlay.js's result, `newGame()` starts the game over, `fly` is { takeoff(), land(), active }, `skipHours(hours)` moves the clock on.
  * The result: { open(on), update(text), el } where `text` is the flight read-out.
  */
-export function createDebugPanel({ overlay, newGame, fly }) {
+export function createDebugPanel({ overlay, newGame, fly, skipHours }) {
   const style = document.createElement('style')
   style.textContent = STYLE
   document.head.append(style)
@@ -30,6 +30,7 @@ export function createDebugPanel({ overlay, newGame, fly }) {
   const swap = el('button', 'qa-debug-overlay')
   const flight = el('button', 'qa-debug-flight')
   const readout = el('div', 'qa-debug-fly')
+  const skip = el('button', 'qa-debug-skip', '+5 hours')
   const fresh = el('button', 'qa-debug-new-game', 'New game')
   const layers = el('div', 'qa-debug-layers')
 
@@ -40,6 +41,7 @@ export function createDebugPanel({ overlay, newGame, fly }) {
   }
   swap.addEventListener('click', () => { overlay.show(!overlay.shown); swap.blur(); paint() })
   flight.addEventListener('click', () => { if (fly.active) fly.land(); else fly.takeoff(); flight.blur(); paint() })
+  skip.addEventListener('click', () => { skipHours(5); skip.blur() })
   fresh.addEventListener('click', () => newGame())
   for (const { name } of overlay.layers()) {
     const label = document.createElement('label')
@@ -52,7 +54,7 @@ export function createDebugPanel({ overlay, newGame, fly }) {
     label.append(box, name)
     layers.append(label)
   }
-  panel.append(swap, layers, flight, readout, fresh)
+  panel.append(swap, layers, flight, readout, skip, fresh)
   document.body.append(toggle, panel)
 
   const open = (on) => {

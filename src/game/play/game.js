@@ -1,6 +1,6 @@
 // PocketGame: all of the v5 game's state, constructible headless (design/pocket/systems/v5-client.md §C). Three-free; a renderer reads `player`, `wild`, `fight.session.view()` and the host's speakers, and calls `update(dt)`.
 //
-// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt, now?}, room-clock {anchorMs, skipHours}, wake {}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed, room?}, hurt {n}, slots {n}, challenge {id} (guardians.js), join-fight {id} (a room's fight she is invited to, fight-share.js), town-talk {id}, buy-slot {}, tend {} (town.js), shop-buy, shop-sell, brew, use-item, forage (shop.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {} (vault.js), portal-cast {id, creature, move}, portal-enter {id}, portal-travel {to} (portals.js). A refused event throws and is not logged.
+// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt, now?}, room-clock {anchorMs, skipHours}, skip-clock {hours}, wake {}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed, room?}, hurt {n}, slots {n}, challenge {id} (guardians.js), join-fight {id} (a room's fight she is invited to, fight-share.js), town-talk {id}, buy-slot {}, tend {} (town.js), shop-buy, shop-sell, brew, use-item, forage (shop.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {} (vault.js), portal-cast {id, creature, move}, portal-enter {id}, portal-travel {to} (portals.js). A refused event throws and is not logged.
 //
 // In a room (`room` set by the net layer: { live() -> bool, now() -> ms on the relay's clock }) `tick` carries the room's `now` and the clock reads it instead of summing frames, so peers at any frame rate hold the same seconds; `sleep` carries `room` and leaves the clock to the relay (`sleeping` is set until `wake`).
 //
@@ -153,6 +153,7 @@ export class PocketGame {
     switch (ev.type) {
       case 'tick': return this.#tick(ev.dt, ev.now)
       case 'room-clock': return this.clock.sync({ anchorMs: ev.anchorMs, skipHours: ev.skipHours })
+      case 'skip-clock': return this.clock.skip(ev.hours)
       case 'wake': return void (this.sleeping = null)
       case 'warm': return this.wild.warm({ x: this.player.x, z: this.player.z, yaw: this.player.yaw }, timeOf(this.clock))
       case 'move': return void Object.assign(this.player, { x: ev.x, y: ev.y, z: ev.z, yaw: ev.yaw })
