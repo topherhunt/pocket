@@ -161,7 +161,7 @@ const longLate = fights(long, (f) => f.hour >= 4)
 check(meanDanger(longLate) >= 0.1, 'a careful player is fighting on ground of danger 0.1 or more from hour 4', `${meanDanger(longLate).toFixed(2)} over ${longLate.length} fights`)
 check(long.every((r) => !r.stranded && levelAt(r, 480) >= 10), 'a tamer journey of eight play-hours reaches level 10', long.map((r) => `${levelAt(r, 480)} ${r.evolved.join()}`).join(' | '))
 
-// --- the opening hour: a level-2 starter against the starting ring's level-1 hatchlings (danger.md, The starting ring)
+// --- the opening hour: a level-3 starter against the starting ring's level-1 hatchlings (danger.md, The starting ring)
 const ringFoes = Object.values(FORMS).filter((F) => F.tier === 'H' && F.biome === 'forest')
 const tally = (level) => {
   const out = { wins: 0, total: 0, worst: 1 }

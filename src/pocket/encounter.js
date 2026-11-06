@@ -32,7 +32,7 @@ export function notices(c, you, sense, round = false) {
 export const CORRUPT_PACK = 2 // doubled stats are about four times the strength: a corrupted six is no fight at any level
 
 /**
- * The wild side of a fight `lead` starts: it, and the nearest of its family within detection range of `you`, up to
+ * The wild side of a fight `lead` starts: it, and the nearest of its family within detection range of `you` among `nearby`, up to
  * PACK_MAX, or CORRUPT_PACK when the lead is corrupted. `nearby` is every wild creature around, each { id, family, x, z }.
  */
 export function packFor(lead, nearby, you) {

@@ -28,23 +28,25 @@ On the baked island (seed 20260824, bake f20), away from borders: forest 0-0.2, 
 
 ## The gradient
 
-Topher's ruling (2026-11-04): a room's roads stand at its baseline and the danger climbs with distance from them, so a room's corners stand 5-8 levels over its roads, in every room including the first. A room's baseline is `level.lo` and its `level.hi` is the baseline plus 5-8 by room (`rise` in `src/v5/content.js`); neighbouring rooms have different baselines.
+A room's roads stand at its baseline and the danger climbs with distance from them, so its corners average 4 levels over its roads, in every room including the first (ledger, C35). A room's baseline is `level.lo` and its `level.hi` is the baseline plus `rise` 4 (`src/v5/content.js`); baselines follow the trail (`progression.md`).
 
-`wayField(world, room)` (`src/game/play/sites.js`) gives every point 0 on a road or a walk between doors and 1 at 70% of the way to `MIN_FAR_M` (60 m) or the room's farthest point, whichever is further. A wild group's level is `lo + (hi - lo) * far`, spread 2 levels by chance; its danger, and with it the coin of a win, rises the same way; the higher tiers lean to the far ground (`WILD.hardFar`). Chests rank remotest first and trainers take their level from the same field, so the corners pay better. Gate: `scripts/check-game-levels.mjs`.
+`wayField(world, room)` (`src/game/play/sites.js`) gives every point 0 on a road or a walk between doors and 1 at 70% of the way to `MIN_FAR_M` (60 m) or the room's farthest point, whichever is further. A wild creature's level is `lo + (hi - lo) * far`, rolled on two dice per creature, pack members separately, ±1 to about L8, ±2 to about L20, ±3 after (`WILD.spread`); its danger, and with it the coin of a win, rises the same way; the higher tiers lean to the far ground (`WILD.hardFar`). Chests rank remotest first and trainers take their level from the same field, so the corners pay better. Gate: `scripts/check-game-levels.mjs`.
 
 ## Restock
 
 Topher's rulings (2026-11-04): each dusk and dawn brings back only about a quarter of what was beaten, and each brings a new draw of who stands where.
 
-A room's day has two **rolls**, `rollOf(seed, room, day, hour)` in `src/pocket/stock.js`. The roll seeds positions, kinds and levels, so wild and trainers move every roll. Stock counts how much of the room stands: a beaten creature or trainer takes from this roll's `fresh`, and at each later roll `fresh` recovers `RESTOCK` (0.25) of what is missing, so a cleared room stands at 25%, 44%, 58%, 68%. Each candidate has a rank for its roll and the first `standing` of them are up, so a smaller stock is always a subset of a larger one. A day is 24 minutes of play, so a cleared room is back near 70% after two days. Apex lairs are outside the stock. Stock saves with the game; on a shared room each client keeps its own.
+A room's day has two **rolls**, `rollOf(seed, room, day, hour)` in `src/pocket/stock.js`. The roll seeds positions, kinds and levels, so wild and trainers move every roll. Stock counts how much of the room stands: a beaten creature or trainer takes from this roll's `fresh`, and at each later roll `fresh` recovers `RESTOCK` (0.05) of what is missing, so a cleared room stands at 5%, 10%, 14%, 19%. Each candidate has a rank for its roll and the first `standing` of them are up, so a smaller stock is always a subset of a larger one. A day is 24 minutes of play, so a cleared room is back near half after about seven days. Apex lairs are outside the stock. Stock saves with the game; on a shared room each client keeps its own.
 
 ## The starting ring
 
-In the opening pair of rooms every surface group is a lone hatchling (`START_RING.pack` 1), at the room's gradient like anywhere else, so its corners hold level 6-9 hatchlings and its road the first fights. The starter is a level-2 hatchling (`fight/party.js` `STARTER_LEVEL`) and the hut's beds mend between fights.
+In the opening pair of rooms every surface group is a lone hatchling (`START_RING.pack` 1), at the room's gradient like anywhere else, so its corners hold about level 5 hatchlings and its road the first fights. The starter is a level-3 hatchling (`fight/party.js` `STARTER_LEVEL`) and the hut's beds mend between fights.
 
-Now and then the room's top turns up on its road (`WILD.stray` in `src/v5/wild.js`): 2% of groups within a quarter of the way out, past the opening pair.
+A strong creature on a road is a high roll, or a marked path blocker (`progression.md`).
 
-## Town doors
+## Doors
+
+The hut has a wider, deeper door: within 160 m of it creatures stand 60% lower, so a starter that obeys 68% of the time can win its first fights (`DOORS` in `wild-source.js`).
 
 Topher's ruling (2026-11-03): wild creatures right near a town's entrance are about **20% lower level** than the gradient above would roll there, so a player stuck in a town above their strength always has some easy fights at the door. It applies after the gradient, on top of the village-edge discount, which lowers danger (the tier mix) but not this level cut. Built in `src/game/play/wild-source.js` (`TOWN_DOOR`): a group within `TOWN_DOOR.m` (100 m) of a town's safe disc edge (the v5 world has no entrance point) has every member's `level` and `baseLevel` cut by `TOWN_DOOR.cut` (0.2), floored at 1. `check-game-rules` holds it.
 

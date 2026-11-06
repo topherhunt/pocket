@@ -27,9 +27,9 @@ const claim = (ta, la, tb, lb, ok, what) => {
 }
 
 claim('H', 40, 'S', 20, (r) => r >= 0.8, 'early on, a hatchling far over a tier S foe still wins: the plateau is not a wall at the start')
-claim('H', 60, 'F', 50, (r) => r <= 0.05, 'a hatchling ten levels over a tier F foe loses')
-claim('H', 80, 'F', 50, (r) => r <= 0.15, 'a hatchling thirty levels over a tier F foe still loses')
-claim('H', 100, 'A', 60, (r) => r <= 0.05, 'a hatchling at the level cap loses to a tier A foe forty levels under it')
+claim('H', 50, 'F', 50, (r) => r <= 0.1, 'level with a tier F foe, a hatchling loses')
+claim('H', 59, 'F', 50, (r) => r >= 0.3 && r <= 0.7, 'about nine levels over a tier F foe, a hatchling has a fair fight')
+claim('H', 65, 'A', 50, (r) => r >= 0.3 && r <= 0.7, 'about fifteen levels over an apex, a hatchling has a fair fight')
 claim('F', 50, 'F', 50, (r) => r >= 0.4 && r <= 0.65, 'even tier and level is about even')
 claim('F', 40, 'F', 50, (r) => r <= 0.2, 'within a tier, level still decides')
 claim('S', 60, 'F', 50, (r) => r >= 0.4, 'one tier down, ten levels up is a fair fight: a higher tier trained up closes the gap')

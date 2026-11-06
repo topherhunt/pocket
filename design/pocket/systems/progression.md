@@ -1,6 +1,6 @@
-# Progression (proposal, awaiting Topher's ruling)
+# Progression
 
-Nothing here is built. If adopted it replaces the current level ladder and overturns the rulings listed at the end.
+Ruled by Topher 2026-11-05 (`00-requirements.md`, C34, C35) and built in `src/v5/content.js`, `src/v5/wild.js`, `src/pocket/combat.js` and `src/v2/fight/party.js`.
 
 ## The feeling to build
 
@@ -12,50 +12,54 @@ The moment worth repeating: you walk off a road, something bars the way, you can
 4. **A price for shortcuts.** Levels cannot come from farming one road section.
 5. **A short return.** Portals and a safe retreat keep backtracking a choice, not a chore.
 
-The current game fails 2, 3 and 4, and that is why simulated players pass doors far over level. Levels are cheap and each one means little: at L50 one level is 2% stats, and a creature five levels up fells an equal foe 58% of the time against 47% at the same level (1v1 same tier, `tmp/gap-table.mjs`).
+Point 2 is half built: one level now means something (below), but nothing in the world shows a creature's level yet, only 1% body scale a level.
 
 ## The ladder
 
-One authored **trail** through the 37 clean rooms, forest round to snow, closing on the vault room at the centre. This agrees with the centre gradient rather than competing with it, because the biomes already ring inward: forest, swamp, canyon, jungle, desert, snow.
+The **trail** (`trailOf`) is a visit order over the 37 clean rooms, derived from the graph so it survives re-rolls: each next room touches one already reached, one-way edges and locks allowed for. It cannot be one line. On seed 1 the longest simple path is 30 of 37 rooms and zig-zags between biomes, so the trail is a winding spine with short side pockets.
 
-- Each room's road baseline rises about 1.4 along the trail: L1-2 at the wreck to about L52 in the vault room. A rise of 2 per room would end at L74.
-- Inside a room: road at baseline, corners 5-8 above, with low-frequency pockets of variation so danger is not a smooth ramp.
+- Each room's road baseline rises about 1.4 along the order: L1 at the wreck to about L52 in the vault room. Rooms a seed leaves past the vault continue the rise.
+- Inside a room: road at baseline, corners about +4 over it in every room including the first (`CONTENT.rise`).
+- Each creature rolls on two dice, ±1 to about L8, ±2 to about L20, ±3 after (`WILD.spread`), and every member of a pack rolls its own level, so a low one says nothing about the rest. Nothing on a road stands apart any more: the stray is whatever rolled high.
 - Corrupted rooms sit far off the trail at L65-85.
-- A door stands at the higher baseline of its rooms plus about 2.
-- Each room has 1-2 visible blockers on its roads at baseline +3-4, each with a way round through unexplored ground (`CONTENT.blockers` already plans these; `path` [1, 2], `over` 1).
+- A door stands at the higher baseline of its rooms plus 2. A corrupted guardian takes the baseline of its corrupted room, +2.
+- Each room has 1-2 path blockers on its roads at baseline +5-6, each with a way round through unexplored ground (`CONTENT.blockers`, `blockersOn` in `wild.js`). One lone creature, 1.3 times size, breathing gold, the same every day, and it stalks anyone who comes close.
+- Apex lairs stand at L38-46 whatever their room's level (`WILD.lair`), so a team about L50 can reach all six before the Vault door.
 
-Rooms have to be re-ordered, since today's ladder does not rise steadily by biome.
+At night a creature's level is lifted by 1.2 up to its room's top, so road foes rise to about corner level after dark.
 
 ## Making one level matter
 
-Stats alone cannot give a tight band. Add a **level-gap damage multiplier**: `G^(attacker level - defender level)`, clamped to about ±12 levels.
+Stats alone cannot give a tight band, so damage carries a **level-gap multiplier**: `G^(attacker level - defender level)`, G = 1.12, clamped to ±16 levels (`LEVEL_GAP`). The clamp is 16 because ±12 left H v A short of the ruled 15.
 
-Measured chance of felling a same-tier foe, 1v1 at L50, 400 seeds (fleeing foes count as not felled):
+Chance of winning, 1v1 same tier, on the real rules (`scripts/check-pocket-level-gap.mjs`, mirrored duels, so equal reads 50% and +d plus -d reads 100%):
 
-| Your level minus foe's | Today | G = 1.12 | G = 1.20 |
+| Your level minus foe's | -3 | 0 | +3 |
 |---|---|---|---|
-| -5 | 30% | 3% | 3% |
-| -3 | 34% | 9% | 6% |
-| -1 | 41% | 33% | 29% |
-| 0 | 47% | 47% | 47% |
-| +1 | 48% | 54% | 60% |
-| +3 | 52% | 68% | 78% |
-| +5 | 58% | 89% | 91% |
+| L15 | 4% | 51% | 95% |
+| L30 | 9% | 51% | 90% |
+| L50 | 11% | 52% | 87% |
 
-Start at G = 1.15. A foe one level up becomes a real risk, and one five up is a wall. Tier then counts for less in level terms: a Formidable is worth about 4 levels over a Hatchling and an Apex about 7, down from about 16 and 29. Tier should still lead a fight between near-equals.
+Stats run `4.5 + level` (`LEVEL_BASE`), so one level early is not a one-shot. A wild fight is the same curve seen from the side that loses it, read low because a wild foe can flee or stall: an L2-L5 hatchling alone fells a wild foe one under 61-72% of the time, an equal about 30%, one over 7-15%, two over 3-5%.
+
+A won fight lasts about 3 rounds, because a basic hit takes 1/`HITS` (10) of an equal (`combat.js`). At 6 a party did not survive the walk between beds at the ruled density: a fight against three equals cost the whole party. A fight brings only the lead's own group, so a lone hatchling arrives alone in a crowded room.
+
+Levels a lower tier needs for an even fight, as built (tier stats `H 1, C 1.1, S 1.2, F 1.35, A 2.1`, clamp 16): H on F 9, F on A 7, H on A 17. So L37 F v L30 A is about fair, as ruled.
+
+Taming an apex, F F F F S S with three out (tries to tame / creatures lost a try): level with it 20 / 5.1, two over 4.8 / 3.1, four over 2.5 / 0.8, six over 2.3 / 0.3, eight over 2.5 / 0.1. Past about +6 tries stop falling and only the cost does. Sixteen under stays out of reach (`check-pocket-taming`).
 
 ## Earning levels
 
 The fight budget and the exploration rule are one requirement: 100-200 creatures per room, half of a room is about 40 fights at 2-3 foes a fight, and 37 rooms make about 1,500 fights, inside the 1,500-2,000 target. At 1.4 levels a room that is about 28 fights per level.
 
-- **XP by level gap:** `1.25^(foe - mine)`, so a foe 5 under pays a third, 10 under a tenth, 5 over three times. This replaces the `(foe/mine)^2.3` falloff, which barely bites at high level.
+- **XP by level gap:** `1.25^(foe - mine)`, capped at 3 times, so a foe 5 under pays a third and 10 under a tenth (`XP` in `party.js`).
 - **Level cost** set so 28 equal fights make a level at every stage.
-- **Packs** pay by their strongest member plus a small share, not the sum. Packs produced half of all level-ups in run p4.
+- **Packs** pay by their strongest member plus a quarter share of the rest, not the sum.
 - **Roads are worth little.** Their foes sit under your band by the time you reach them, so the XP that opens the door lies in the corners and pockets.
 
 ## Staying gone
 
-A beaten creature stays gone until its room restocks. At 25% per dusk and dawn, a room is back within a few hours of play, so the road can be farmed. Restocking 5% per roll, with the bulk returning only once you have left the room for a long while, makes "half a room" a real resource. This overturns the 25% ruling.
+A beaten creature stays gone until its room restocks. Restocking is about 5% per dusk and dawn, so "half a room" is a real resource and the road cannot be farmed.
 
 ## After the Vault
 
@@ -68,17 +72,4 @@ The first half has one engine: the next door. The second half needs its own. Pro
 
 Cleansing, caves, eggs and riding are unbuilt, and this deserves its own design pass.
 
-## Rulings this would change
-
-- A good fight is one you outlevel (2026-11-03)
-- Farming one level up is quick (2026-11-04)
-- Level cost (2026-11-04)
-- Dusk and dawn restock the rooms, 25% (2026-11-04)
-- A door guardian stands at a room's baseline (2026-11-04)
-- XP depends on the foe relative to you (2026-11-04): kept in spirit, the formula changes
-- The level bands in `danger.md` and `src/v5/content.js`
-
-## Open
-
-- Vault room baseline: L52 keeps "strongest about L50"; L60 needs the strongest at about L58.
-- G and the XP base need tuning by a full sim once built.
+A good fight is one you outlevel (2026-11-03) stands: +2 wins about 80%.

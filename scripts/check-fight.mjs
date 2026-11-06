@@ -59,7 +59,7 @@ const party = new Party()
 party.syncSlots(1)
 const sid = party.add(starterForm(7), STARTER_LEVEL, 10, null, true)
 check(STARTERS.length >= 18 && STARTERS.includes(starterForm(7)), 'the starter is rolled from a pool of likeable basics', `${STARTERS.length} in the pool`)
-check(STARTER_LEVEL === 2 && STARTERS.every((n) => FORMS[n].tier === 'H' && FORMS[n].stage === 0) && party.get(sid).level === 2, 'every starter in the pool is a stage-0 hatchling and she begins at level 2')
+check(STARTER_LEVEL === 3 && STARTERS.every((n) => FORMS[n].tier === 'H' && FORMS[n].stage === 0) && party.get(sid).level === 3, 'every starter in the pool is a stage-0 hatchling and she begins at level 2')
 check(party.get(sid).respect === 10 && party.free === 0 && party.pocket.walking.has(sid), 'she starts with one slot, full, and the starter at respect 10 walking beside her')
 let threw = false
 try { party.add('Puffcap', 3, 20) } catch { threw = true }

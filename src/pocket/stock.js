@@ -2,7 +2,7 @@
 
 import { regimeAt } from './spawn.js'
 
-export const RESTOCK = 0.25
+export const RESTOCK = 0.05
 
 /** The roll of room `room` at `day`, `hour`: rises by one at each dusk and dawn. */
 export function rollOf(seed, room, day, hour) {

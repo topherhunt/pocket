@@ -35,8 +35,10 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   const before = JSON.stringify([graph.rooms, graph.edges, graph.locks, graph.caves])
   check(JSON.stringify(plan) === JSON.stringify(planContent(graph, { seed })), 'deterministic: the same plan twice')
   check(JSON.stringify([graph.rooms, graph.edges, graph.locks, graph.caves]) === before, 'the graph is left untouched')
-  const walled = new Set(plan.guardians.slice(0, 2).map((g) => g.edge))
-  const noLost = planContent(graph, { seed, lost: walled })
+  // A wall that cuts a room off is the plan's to refuse, so take the first two guardian edges the island survives losing.
+  const planWithout = (lost) => { try { return planContent(graph, { seed, lost }) } catch { return null } }
+  const walled = plan.guardians.map((g) => g.edge).reduce((kept, edge) => (kept.size < 2 && planWithout(new Set([...kept, edge])) ? new Set([...kept, edge]) : kept), new Set())
+  const noLost = planWithout(walled)
   check(noLost.guardians.every((g) => !walled.has(g.edge)) && noLost.locks.every((l) => !walled.has(l.edge)), 'no guardian stands on an edge the room labs wall off')
   const tall = { ...graph, rooms: graph.rooms.map((r) => ({ ...r, height: { ...r.height, mean: r.height.mean * 2, min: r.height.min * 2, max: r.height.max * 2 }, relief: r.relief * 2 })) }
   check(JSON.stringify(planContent(tall, { seed })) === JSON.stringify(plan), 'doubling every room\'s elevation changes nothing')
@@ -53,17 +55,23 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check([door.a, door.b].sort().join() === [wreckRoom, townRoom].sort().join() && door.kind === 'path' && !door.oneWay && door.lock === null, `the first town ${townRoom} is one room from the wreck over a clean two-way path edge ${edge}`)
   check(!plan.guardians.some((g) => g.edge === edge) && !plan.locks.some((l) => l.edge === edge), 'the wreck-to-town door has no lock and no guardian')
   check(town.pois.some((p) => p.kind === 'town' && p.first && p.people === 'human') && plan.rooms.filter((r) => r.pois.some((p) => p.first)).length === 1 && town.safe && !town.pois.some((p) => p.kind === 'labyrinth'), 'exactly one first town, human, in the town room, which is safe')
-  check(wreck.level.lo === 1 && town.level.lo === 1 && wreck.level.hi - wreck.level.lo >= CONTENT.rise[0] && wreck.level.hi - wreck.level.lo <= CONTENT.rise[1] && !wreck.corrupt && !town.corrupt, 'the opening pair starts at level 1, its corners 5-8 above, and neither is wholly corrupted')
+  check(wreck.level.lo === 1 && town.level.lo === 1 && wreck.level.hi - wreck.level.lo === CONTENT.rise && !wreck.corrupt && !town.corrupt, `the opening pair starts at level 1, its corners ${CONTENT.rise} above, and neither is wholly corrupted`)
   const outDoors = E.filter((e) => (e.a === wreckRoom || e.b === wreckRoom || e.a === townRoom || e.b === townRoom) && e.id !== edge && e.lock === null && !e.oneWay && R[e.a].biome !== R[e.b].biome)
   check(outDoors.every((e) => plan.guardians.some((g) => g.edge === e.id)), `${outDoors.length} other biome doors of the opening pair are each guarded`)
 
   // Levels.
   check(plan.rooms.every((r) => Number.isInteger(r.level.lo) && Number.isInteger(r.level.hi) && r.level.lo >= 1 && r.level.lo <= r.level.hi), 'every room has an integer level band, 1 or more, lo at most hi')
-  const LAD = CONTENT.ladder
-  soft(plan.rooms.every((r) => r.level.lo <= LAD.last + LAD.span + CONTENT.half), `no room's baseline tops the ladder's last guardian (${LAD.last}) by more than ${LAD.span + CONTENT.half}`)
-  const ladderG = plan.guardians.filter((g) => !g.corrupt).map((g) => g.level).sort((x, y) => x - y)
-  check(ladderG.length > 1 && ladderG[0] === LAD.first && ladderG.every((l, i) => i === 0 || l - ladderG[i - 1] <= LAD.step), `clean guardians climb from ${ladderG[0]} to ${ladderG.at(-1)} with no step over ${LAD.step}`)
-  soft(ladderG.at(-1) >= LAD.last, `clean guardians reach ${LAD.last} (top ${ladderG.at(-1)})`)
+  const T = CONTENT.trail
+  const cleanRooms = plan.rooms.filter((r) => !r.corrupt)
+  const offTrail = plan.rooms.filter((r) => r.corrupt)
+  const vaultLo = plan.rooms.find((r) => r.pois.some((p) => p.kind === 'vault')).level.lo
+  soft(vaultLo === T.top && cleanRooms.every((r) => r.level.lo <= T.top + 6), `the vault room's road stands at ${T.top} (${vaultLo}), and the few rooms only opened past it stay within 6 of it`)
+  check(offTrail.every((r) => r.level.lo >= T.corrupt[0] && r.level.lo <= T.corrupt[1]), `the ${offTrail.length} corrupted rooms sit off the trail, L${T.corrupt.join('-')}`)
+  const climb = cleanRooms.filter((r) => r.id !== wreckRoom && r.id !== townRoom).sort((x, y) => x.level.lo - y.level.lo)
+  soft(climb.every((r, i) => i === 0 || r.level.lo - climb[i - 1].level.lo <= Math.ceil((T.top - 2) / climb.length) + 1), `each clean room's road stands a little over the one before it on the trail (${climb[0]?.level.lo} to ${climb.at(-1)?.level.lo})`)
+  const lowerOpen = (r) => E.some((e) => (e.b === r.id && plan.rooms[e.a].level.lo <= r.level.lo && !plan.rooms[e.a].corrupt) || (e.a === r.id && !e.oneWay && plan.rooms[e.b].level.lo <= r.level.lo && !plan.rooms[e.b].corrupt))
+  soft(climb.every(lowerOpen), 'every clean room can be entered from a clean room lower on the trail')
+  check(plan.rooms.every((r) => r.level.hi === r.level.lo + CONTENT.rise), `every room's corners stand ${CONTENT.rise} over its road`)
 
   // Guardians: one on every unlocked two-way biome door and on every door into a wholly corrupted room.
   const gOf = new Map(plan.guardians.map((g) => [g.edge, g]))
@@ -75,8 +83,11 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check(corruptDoors.every((e) => gOf.get(e.id)?.corrupt) && plan.guardians.filter((g) => g.corrupt).length === corruptDoors.length, `the ${corruptDoors.length} doors into wholly corrupted rooms hold corrupted guardians, and only those do`)
   check(plan.guardians.every((g) => [E[g.edge].a, E[g.edge].b].sort().join() === [g.room, g.beyond].sort().join() && E[g.edge].lock === null && g.biome === R[g.room].biome), 'each guardian stands at an unlocked door, its room and beyond the edge ends')
   const G = CONTENT.guard
+  const R2 = (id) => plan.rooms[id].level.lo
   const lows = (g) => [plan.rooms[g.room].level.lo, plan.rooms[g.beyond].level.lo]
-  check(plan.guardians.every((g) => (g.corrupt ? g.level === plan.rooms[g.beyond].level.lo : g.level === Math.max(...lows(g)))), 'a guardian stands at the baseline of the room it opens: a corrupted one the room behind it, a clean one the higher of its two')
+  check(plan.guardians.every((g) => g.level === G.over + (g.corrupt ? plan.rooms[corrupt.has(g.room) ? g.room : g.beyond].level.lo : Math.max(...lows(g)))), `a guardian stands ${G.over} over the baseline of the room it opens: a corrupted one its corrupted room, a clean one the higher of its two`)
+  const jumps = E.filter((e) => e.lock === null && !corrupt.has(e.a) && !corrupt.has(e.b) && Math.abs(R2(e.a) - R2(e.b)) > G.doorJump)
+  check(jumps.every((e) => gOf.has(e.id)), `all ${jumps.length} open edges jumping over ${G.doorJump} levels are guarded`)
   check(plan.guardians.every((g) => g.tier === guardTier(g.level) && typeof g.visible === 'boolean'), 'tiers follow level; each guardian says whether it is seen from afar')
   const big = plan.guardians.filter((g) => plan.rooms[g.beyond].level.lo - plan.rooms[g.room].level.hi >= G.visibleJump)
   check(big.every((g) => g.visible) && plan.guardians.filter((g) => g.visible).length === big.length, `${big.length} big-jump guardians are visible from afar`)
@@ -177,15 +188,14 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check(apexFamilies.every(([f, bs]) => short.includes(f) || (lairs.has(f) && lairs.get(f).hard && bs.includes(lairs.get(f).biome))), `${apexFamilies.length} apex families each lair in a hard room of their biome`)
 
   // Blockers.
-  check(plan.rooms.every((r) => (r.id === wreckRoom || r.id === townRoom ? r.blockers.length === 0 : r.blockers.every((b) => b.level > r.level.hi))), 'blockers sit over their room\'s band top; the opening pair has none')
+  check(plan.rooms.every((r) => (r.id === wreckRoom || r.id === townRoom ? r.blockers.length === 0 : r.blockers.every((b) => (b.kind === 'block' || b.kind === 'patrol' ? b.level >= r.level.lo + CONTENT.blockers.over[0] && b.level <= r.level.lo + CONTENT.blockers.over[1] : b.level > r.level.hi)))), `path blockers stand ${CONTENT.blockers.over.join('-')} over the road, the rest over the band top; the opening pair has none`)
   const kindsB = {}
   for (const r of plan.rooms) for (const b of r.blockers) kindsB[b.kind] = (kindsB[b.kind] ?? 0) + 1
   check(plan.rooms.every((r) => r.safe || r.id === wreckRoom || r.id === townRoom || r.blockers.some((b) => b.kind === 'block' || b.kind === 'patrol')) && ['block', 'patrol', 'nest', 'chest'].concat(R.length >= 42 ? ['cave'] : []).every((k) => kindsB[k] > 0), `blockers ${JSON.stringify(kindsB)}`)
 
   // Quest places.
   const vault = all.filter(([, p]) => p.kind === 'vault')
-  const snowTop = Math.max(...plan.rooms.filter((r) => r.biome === 'snow' && !r.corrupt).map((r) => r.level.lo))
-  check(vault.length === 1 && vault[0][0].biome === 'snow' && vault[0][0].level.lo >= snowTop - CONTENT.vaultClimb, `the vault sits in a snow room within ${CONTENT.vaultClimb} levels of the top (${snowTop})`)
+  check(vault.length === 1 && vault[0][0].biome === 'snow', 'the vault sits in a snow room')
   const dist = new Map([[wreckRoom, 0]]), dq = [wreckRoom]
   for (let q = 0; q < dq.length; q++) for (const n of adjOf(dq[q])) if (!dist.has(n)) { dist.set(n, dist.get(dq[q]) + 1); dq.push(n) }
   const maxHop = Math.max(...dist.values()), vaultFrac = vault.length ? dist.get(vault[0][0].id) / maxHop : 0

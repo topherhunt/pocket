@@ -54,6 +54,7 @@ export const WILD = {
 const AIR = { flyer: [0.6, 3.9], floater: [0.6, 2.4] }
 const HOP_M = 2.5
 const BOLT_VEER = [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]
+const BLOCKER_SCALE = 1.3 // with its gold breathing tint, what sets a path blocker apart from a high roll
 const REACTING = new Set(['alert', 'hold', 'stalk', 'hunt', 'back'])
 const CALLS = new Set(['stalk', 'flee', 'display'])
 // Cumulative shares of the beats at a waypoint [graze, look, rest]; the rest is a stand.
@@ -302,11 +303,11 @@ export class WildWorld {
     if (!this.#ok(swims, hx, hz)) { hx = g.x; hz = g.z }
     if (!this.#ok(swims, hx, hz)) return null
     const zone = this.corruptAt === null ? null : this.corruptAt(hx, hz)
-    const reaction = zone === null ? reactionOf(g.family, m.form) : 'stalk'
+    const reaction = zone === null && !m.blocks ? reactionOf(g.family, m.form) : 'stalk'
     const level = m.level
     const tierIndex = TIER_ORDER.indexOf(m.tier)
     const seedKey = [this.seed, ...id.split(',').map(Number)]
-    const scale = levelScale(level) * (zone === null ? 1 : CLEARING.size)
+    const scale = levelScale(level) * (zone === null ? 1 : CLEARING.size) * (m.blocks ? BLOCKER_SCALE : 1)
     const size = body.sizeM * scale
     const H = HABITATS[g.family]
     const [gi, gj, gday] = group.split(',').map(Number), night = group.endsWith(',night')
@@ -321,7 +322,7 @@ export class WildWorld {
     return {
       id, key, group, room: g.room, roll: g.roll, share: g.share, family: g.family, form: m.form, tier: m.tier, level, danger: g.danger, reaction, swims, corrupt: zone === null ? null : zone.id, scale, size,
       roadM: this.roadM(g.x, g.z), rewardMul: 1 + WILD.hunger * g.danger,
-      resting: guard && !g.active, rests: guard && !g.active, guard, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
+      resting: guard && !g.active, rests: guard && !g.active, guard, marked: !!m.blocks, home: { x: hx, z: hz }, seedKey, hid: hash(...seedKey, 0x11)() * 4294967296 | 0,
       herd: g.members.length > 1 && !guard, gseed: [this.seed, gi, gj, gday, night ? 1 : 0], anchor: { x: g.x, z: g.z }, beats, tempo,
       drinkP: H.diet === 'herb' ? 0.14 : 0.07, flies: 'fly' in body.clips, lands: 'fly' in body.clips && body.clips.walk.src !== 'fly', floats: body.plan === 'floater',
       leash: leashOf(size), restless: clamp((reaction === 'ignore' ? 0.35 : 0.7) * tempo, 0.1, 0.95),
@@ -710,7 +711,8 @@ export class WildWorld {
 
   #strike(c, you) {
     const lead = { id: c.id, family: c.family, x: c.x, z: c.z, corrupt: c.corrupt !== null }
-    const near = this.list.filter((o) => o.mode !== 'engaged' && o.mode !== 'gone' && !o.dying)
+    // Its own group only: a dense room puts other groups of the family in earshot, and a lone hatchling would arrive with strangers.
+    const near = this.list.filter((o) => o.group === c.group && o.mode !== 'engaged' && o.mode !== 'gone' && !o.dying)
     const pack = packFor(lead, near, you).map((p) => this.byId.get(p.id))
     for (const p of pack) { p.mode = 'engaged'; p.anim = p === c ? 'attack' : 'alert'; p.animAt = this.now; this.fx.push(p.x, p.z) }
     this.youFight = true

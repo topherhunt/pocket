@@ -30,6 +30,12 @@ for (let r = 1; r <= rounds + polish; r++) {
     tune[f] = Math.min(CLAMP[1], Math.max(CLAMP[0], t))
     if (tune[f] === CLAMP[0] || tune[f] === CLAMP[1]) clamped.push(f)
   }
+  // Win rates are relative within a tier, so a whole tier can drift and silently wreck the level gaps between tiers: hold each tier's mean.
+  for (const tier of Object.values(report)) {
+    const forms = Object.keys(tier.rates), logMean = (of) => forms.reduce((s, f) => s + Math.log(of[f] ?? 1), 0) / forms.length
+    const back = Math.exp(logMean(START) - logMean(tune))
+    for (const f of forms) tune[f] = Math.min(CLAMP[1], Math.max(CLAMP[0], (tune[f] ?? 1) * back))
+  }
   console.log(`round ${r}: worst deviation ${worst.toFixed(3)}, clamped ${clamped.length}${clamped.length ? ` (${clamped.join(', ')})` : ''}`)
   if (smooth && worst < 0.04) r = rounds
 }

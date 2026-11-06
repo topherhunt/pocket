@@ -67,12 +67,14 @@ export const PLAYER_HP = 100 // src/v2/vitals.js MAX_HP
 export const PLAYER_HIT = { H: 5, C: 10, S: 20, F: 35, A: 50 }
 export const PLAYER_CAP = 50
 export const PLAYER_SPREAD = 0.2
-// A neutral basic hit (power 40, mean roll) between level-matched creatures takes 1/6 of the target's HP.
+// A neutral basic hit (power 40, mean roll) between level-matched creatures takes 1/HITS of the target's HP.
 export const BASIC = 40
 const MEAN_ROLL = (ROLL[0] + ROLL[1]) / 2
 export const HP_PER_STAT = 3
-export const LEVEL_BASE = 1.5 // stats at level L are (LEVEL_BASE + L) units: early levels bite
-export const K = HP_PER_STAT / 6 / (BASIC * MEAN_ROLL)
+export const LEVEL_BASE = 4.5 // stats at level L are (LEVEL_BASE + L) units; lower, and one level early decides a fight outright
+export const HITS = 10 // basic hits to down an equal: at 6 a party does not survive the walk between beds on the ruled density (progression.md)
+export const K = HP_PER_STAT / HITS / (BASIC * MEAN_ROLL)
+const HIT_WORTH = HITS / 6 // the scorer's fixed terms (hold, stamina, flee) assume an equal's basic hit scores 1/6: without this, foes hold instead of attacking
 
 /** The level curve: every stat grows with level, scaled by the form's profile (stats.js holds the roster's). */
 export function statsAt(level, profile = { hp: 1, might: 1, guard: 1, speed: 1 }) {
@@ -86,6 +88,13 @@ export function statsAt(level, profile = { hp: 1, might: 1, guard: 1, speed: 1 }
   }
 }
 
+// What one level of gap is worth in damage, either way, so a level means as much at L50 as at L8 (systems/progression.md, Making one level matter).
+export const LEVEL_GAP = { per: 1.12, clamp: 16 }
+const gapOf = (attacker, defender) => {
+  if (!Number.isFinite(attacker.level) || !Number.isFinite(defender.level)) throw new Error(`damage: a fighter without a level (${attacker.level}, ${defender.level})`)
+  return LEVEL_GAP.per ** Math.max(-LEVEL_GAP.clamp, Math.min(LEVEL_GAP.clamp, attacker.level - defender.level))
+}
+
 /**
  * Might counts twice, once against Guard and once as the attacker's strength, because HP grows with level: with Might
  * alone over Guard, two level-90 creatures would trade the same hits as two level-10s and fight nine times as long.
@@ -94,7 +103,7 @@ export function damage(attacker, defender, move, { stance = 'ruthless', spread =
   const element = matchup(move.element, defender.elements)
   const own = attacker.elements.includes(move.element) ? OWN_ELEMENT : 1
   const st = stance === 'noble' ? NOBLE : 1
-  return Math.max(1, Math.round(K * move.power * attacker.might * (attacker.might / defender.guard) * element * own * spread * st * roll))
+  return Math.max(1, Math.round(K * move.power * attacker.might * (attacker.might / defender.guard) * gapOf(attacker, defender) * element * own * spread * st * roll))
 }
 
 // A wild apex is testing you, not hunting you: it pulls its blows at a side fighting noble, and hits with everything once you stop (combat.md, Apexes).
@@ -239,7 +248,7 @@ function threat(fight, f, side) {
   if (asleep(fight, f)) return 0
   let worst = 0
   for (const m of legalMoves(f)) if (m.power > 0) for (const t of field(fight)) if (t.side === side) worst = Math.max(worst, expected(fight, f, t, m) / t.hp)
-  return Math.min(1, worst)
+  return Math.min(1, HIT_WORTH * worst)
 }
 
 // How far a wild creature trusts the player it trusts most, 0-1.
@@ -282,7 +291,7 @@ function hitValue(fight, c, f, move, threatOf) {
   let v = 0
   if (move.power > 0) {
     const e = expected(fight, c, f, move)
-    v += Math.min(1, e / f.hp) + (e >= f.hp ? 0.5 : 0)
+    v += Math.min(1, HIT_WORTH * e / f.hp) + (e >= f.hp ? 0.5 : 0)
     if (move.prio && e >= f.hp) v += 0.4
     if (move.drain) v += move.drain * Math.min(e, f.hp) / c.maxHp * Math.min(1, 1 - c.hp / c.maxHp + 0.2)
     if (move.recoil) v -= move.recoil * Math.min(e, f.hp) / c.hp
@@ -350,10 +359,10 @@ function dreadValue(fight, c, f) {
   return fears && f.hp / f.maxHp < DREAD_BELOW && f.hp / f.maxHp >= FEAR_BELOW ? 0.5 : 0
 }
 
-// The share of `f`'s HP that `c`'s hardest affordable hit takes.
+// What `c`'s hardest affordable hit is worth against `f`: its share of `f`'s HP, by HIT_WORTH.
 function bestShare(fight, c, f) {
   let best = 0
-  for (const m of legalMoves(c)) if (m.power > 0 && m.target !== 'foes') best = Math.max(best, expected(fight, c, f, m) / f.hp)
+  for (const m of legalMoves(c)) if (m.power > 0 && m.target !== 'foes') best = Math.max(best, HIT_WORTH * expected(fight, c, f, m) / f.hp)
   return Math.min(1, best)
 }
 

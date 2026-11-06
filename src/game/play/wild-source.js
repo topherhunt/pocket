@@ -1,10 +1,15 @@
 // The group source WildWorld streams from (design/pocket/systems/v5-client.md §C Wild): roomWild per room, cached per room per game hour, cut into WILD.cell cells, the room's `stock` saying how many of a roll's groups stand. Three-free.
 
 import { dangerOf, roomWild, WILD } from '../../v5/wild.js'
-import { wayField } from './sites.js'
+import { wayField, waysOf } from './sites.js'
 
-// Wild creatures within `m` of a town's safe disc (its door) are `cut` lower level (design/pocket/systems/danger.md, Town doors).
-export const TOWN_DOOR = { m: 100, cut: 0.2 }
+// Wild creatures within `m` of a safe disc stand `cut` lower: a town's door, so a player stuck above their strength has easy fights there, and the hut's wider one, so a starter can win its first fights (design/pocket/systems/danger.md, Doors).
+export const DOORS = { town: { m: 100, cut: 0.2 }, hut: { m: 160, cut: 0.6 } }
+/** `(x, z) -> cut` over `world`'s doors: 0 outside them. */
+export const doorCut = (world) => {
+  const discs = Object.values(world.places.safe).flat().filter((d) => d.kind in DOORS)
+  return (x, z) => Math.max(0, ...discs.filter((d) => Math.hypot(x - d.x, z - d.z) - d.r <= DOORS[d.kind].m).map((d) => DOORS[d.kind].cut))
+}
 
 /**
  * `{ groups(i, j, time), cell }` for WildWorld. `world` is world.json; `ground.bounds(roomId)` is `[x0, z0, x1, z1]` (cheap) and `ground.standable(roomId)` the room's `(x, z) -> floor y | null` (loaded on first ask).
@@ -12,8 +17,7 @@ export const TOWN_DOOR = { m: 100, cut: 0.2 }
  */
 export function wildSource({ world, ground, cover = null, woken, stock }) {
   const { content, seed } = world
-  const towns = Object.values(world.places.safe).flat().filter((d) => d.kind === 'town')
-  const atDoor = (g) => towns.some((t) => Math.hypot(g.x - t.x, g.z - t.z) - t.r <= TOWN_DOOR.m)
+  const cutAt = doorCut(world)
   const fields = new Map() // room id -> its wayField
   const fieldOf = (roomId) => {
     if (!fields.has(roomId)) fields.set(roomId, wayField(world, roomId))
@@ -27,16 +31,18 @@ export function wildSource({ world, ground, cover = null, woken, stock }) {
     const stamp = `${day},${hour}`
     const hit = cache.get(roomId)
     if (hit !== undefined && hit.stamp === stamp) return hit
-    const { groups } = roomWild({ content, roomId, seed, day, hour, field: fieldOf(roomId), standable: ground.standable(roomId), swimOnly: ground.swimOnly(roomId), water: ground.water(roomId), bounds: ground.bounds(roomId), safe: world.places.safe[roomId] ?? [], cover, doors: doorsOf(roomId) })
+    const { groups } = roomWild({ content, roomId, seed, day, hour, field: fieldOf(roomId), standable: ground.standable(roomId), swimOnly: ground.swimOnly(roomId), water: ground.water(roomId), bounds: ground.bounds(roomId), ways: waysOf(world, roomId), safe: world.places.safe[roomId] ?? [], cover, doors: doorsOf(roomId) })
     const room = content.rooms[roomId], base = dangerOf(room), rise = (room.level.hi - room.level.lo) / WILD.levelPerDanger
     const cells = new Map()
-    const ranked = groups.filter((g) => !g.lair).sort((a, b) => a.rank - b.rank)
+    const fixed = (g) => g.lair || g.blocker
+    const ranked = groups.filter((g) => !fixed(g)).sort((a, b) => a.rank - b.rank)
     ranked.forEach((g, k) => { g.order = k })
     for (const g of groups) {
-      if (atDoor(g)) for (const m of g.members) { m.level = Math.max(1, Math.round(m.level * (1 - TOWN_DOOR.cut))); m.baseLevel = Math.max(1, Math.round(m.baseLevel * (1 - TOWN_DOOR.cut))) }
+      const cut = g.blocker ? 0 : cutAt(g.x, g.z)
+      if (cut > 0) for (const m of g.members) { m.level = Math.max(1, Math.round(m.level * (1 - cut))); m.baseLevel = Math.max(1, Math.round(m.baseLevel * (1 - cut))) }
       const k = `${Math.floor(g.x / WILD.cell)},${Math.floor(g.z / WILD.cell)}`
       if (!cells.has(k)) cells.set(k, [])
-      cells.get(k).push({ ...g, danger: base + rise * g.far, room: roomId, share: g.lair ? 0 : 1 / g.members.length })
+      cells.get(k).push({ ...g, danger: base + rise * g.far, room: roomId, share: fixed(g) ? 0 : 1 / g.members.length })
     }
     const out = { stamp, of: ranked.length, roll: ranked.length > 0 ? ranked[0].roll : 0, cells }
     cache.set(roomId, out)
@@ -58,7 +64,7 @@ export function wildSource({ world, ground, cover = null, woken, stock }) {
         const [x0, z0, x1, z1] = ground.bounds(id)
         if (x1 < i * C || x0 > (i + 1) * C || z1 < j * C || z0 > (j + 1) * C) continue
         const { cells, of, roll } = cellsOf(id, time.day, time.hour), stand = stock.standing(id, roll, of)
-        out.push(...(cells.get(`${i},${j}`) ?? []).filter((g) => (g.lair || g.order < stand) && (!g.pool || woken())))
+        out.push(...(cells.get(`${i},${j}`) ?? []).filter((g) => (g.lair || g.blocker || g.order < stand) && (!g.pool || woken())))
       }
       return out
     },

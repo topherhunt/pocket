@@ -1,4 +1,4 @@
-// The v5 game rules (design/pocket/systems/danger.md XP and Town doors, respect.md Your creatures, combat.md Fleeing): XP relative to the foe, Respect from feeding and talking on the world clock, the seeded chase, and the town-door level cut.
+// The v5 game rules (design/pocket/systems/danger.md XP and Doors, respect.md Your creatures, combat.md Fleeing): XP relative to the foe, Respect from feeding and talking on the world clock, the seeded chase, and the town-door level cut.
 //
 //   node scripts/check-game-rules.mjs
 
@@ -10,36 +10,39 @@ import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { Stock } from '../src/pocket/stock.js'
 import { wayField } from '../src/game/play/sites.js'
-import { wildSource, TOWN_DOOR } from '../src/game/play/wild-source.js'
-import { roomWild, WILD } from '../src/v5/wild.js'
+import { wildSource, DOORS, doorCut } from '../src/game/play/wild-source.js'
+import { roomWild, spanAt, WILD } from '../src/v5/wild.js'
 import { rasterAt } from '../src/world/raster.js'
 import { CHASE_CHANCE, chaseRoll, chases } from '../src/pocket/encounter.js'
-import { FORMS, formStats, worth } from '../src/pocket/stats.js'
+import { FORMS, fighter, formStats, worth } from '../src/pocket/stats.js'
 import { evolveLevel } from '../src/pocket/evolution.js'
 import { OWN } from '../src/pocket/respect.js'
-import { Party, XP, starterForm, winXp, walkXp } from '../src/v2/fight/party.js'
+import { Party, XP, packXp, starterForm, winXp, walkXp } from '../src/v2/fight/party.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
 
 // ---- XP relative to the foe
 const form = starterForm(7)
-const power = (level) => worth(formStats(form, level))
 const at = (level) => ({ form, level })
+const foeAt = (level, f = form) => fighter('w', f, level)
 {
   // Bug first: a flat per-foe XP let a level-30 creature keep levelling on level-5 foes.
-  const foe = power(5)
-  const per = winXp(at(30), foe)
+  const per = winXp(at(30), foeAt(5))
   check(per < XP.toNext(30) / 500, 'a level-30 creature gains under 0.2% of a level from a level-5 foe', `${per.toFixed(2)} of ${XP.toNext(30)}`)
   const c = { ...at(5), xp: 0 }
   const p = new Party()
   let wins = 0
-  while (c.level < 30 && wins < 1e6) { p.gainXp(c, winXp(c, foe)); wins++ }
+  while (c.level < 30 && wins < 1e6) { p.gainXp(c, winXp(c, foeAt(5))); wins++ }
   check(wins > 2000, 'level 5 to level 30 on level-5 foes takes thousands of wins', `${wins} wins`)
-  const even = winXp(at(10), power(10)) / XP.toNext(10)
-  check(even > 0.1 && even < 0.5, 'an even fight at level 10 pays a fifth of a level or so', `${(even * 100).toFixed(1)}%`)
-  check(winXp(at(5), power(40)) === XP.perWorth * power(40) * XP.cap, 'a foe far above you pays the capped multiplier')
-  check(winXp(at(10), power(20)) > winXp(at(10), power(10)) && winXp(at(10), power(10)) > winXp(at(10), power(5)), 'a stronger foe pays more')
+  for (const l of [20, 35, 50]) check(Math.round(XP.toNext(l) / winXp(at(l), foeAt(l))) === XP.fights, `past the first levels an equal fight is ${XP.fights}th of a level, at L${l}`)
+  const under = (d) => winXp(at(30), foeAt(30 - d)) / winXp(at(30), foeAt(30))
+  check(Math.abs(under(5) - 1 / 3) < 0.03 && Math.abs(under(10) - 0.11) < 0.02, 'XP falls steeply below you: 5 under pays a third, 10 under a tenth', `${under(5).toFixed(2)} ${under(10).toFixed(2)}`)
+  check(winXp(at(5), foeAt(40)) === winXp(at(5), foeAt(60)) && winXp(at(5), foeAt(40)) === 3 * winXp(at(5), foeAt(5)), 'a foe far above you pays three times an equal one, and no more')
+  const strong = Object.keys(FORMS).find((f) => FORMS[f].tier === 'F'), low = Object.keys(FORMS).find((f) => FORMS[f].tier === 'H')
+  check(winXp(at(30), foeAt(30, strong)) > winXp(at(30), foeAt(30, low)), 'at one level a higher tier pays more')
+  const pack = [foeAt(30), foeAt(30), foeAt(30)]
+  check(Math.abs(packXp(at(30), pack) - 1.5 * winXp(at(30), foeAt(30))) < 1e-9, 'a pack pays its best and a quarter of each other, not the sum')
   let convex = true
   for (let l = 1; l < 99; l++) convex &&= XP.toNext(l + 2) - XP.toNext(l + 1) > XP.toNext(l + 1) - XP.toNext(l)
   check(convex, 'each level costs more than the last, faster than linear')
@@ -125,8 +128,8 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
   check(threw && game.party.creatures.size === 1, 'she will not release her last creature')
 }
 {
-  const towns = Object.values(pworld.places.safe).flat().filter((d) => d.kind === 'town')
-  const bare = { ...pworld, places: { ...pworld.places, safe: Object.fromEntries(Object.entries(pworld.places.safe).map(([k, v]) => [k, v.filter((d) => d.kind !== 'town')])) } }
+  const towns = Object.values(pworld.places.safe).flat().filter((d) => d.kind in DOORS), cutAt = doorCut(pworld)
+  const bare = { ...pworld, places: { ...pworld.places, safe: Object.fromEntries(Object.entries(pworld.places.safe).map(([k, v]) => [k, v.filter((d) => !towns.includes(d))])) } }
   const withTowns = wildSource({ world: { ...pworld, seed: 1 }, ground, cover: null, woken: () => false, stock: new Stock() })
   const without = wildSource({ world: { ...bare, seed: 1 }, ground, cover: null, woken: () => false, stock: new Stock() })
   const time = { day: 1, hour: 12 }
@@ -138,20 +141,18 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
         const a = withTowns.groups(i, j, time), b = without.groups(i, j, time)
         for (const g of a) {
           const o = b.find((h) => h.x === g.x && h.z === g.z)
-          if (o === undefined) continue
-          const d = Math.hypot(g.x - t.x, g.z - t.z) - t.r
-          const door = towns.some((u) => Math.hypot(g.x - u.x, g.z - u.z) - u.r <= TOWN_DOOR.m)
-          if (door) {
+          if (o === undefined || g.blocker) continue // a path blocker keeps its level at any door
+          const door = cutAt(g.x, g.z)
+          if (door > 0) {
             near++
-            const ok = g.members.every((m, k) => m.level === Math.max(1, Math.round(o.members[k].level * (1 - TOWN_DOOR.cut))))
+            const ok = g.members.every((m, k) => m.level === Math.max(1, Math.round(o.members[k].level * (1 - door))))
             if (ok) cut++; else bad++
           } else { far++; if (g.members.every((m, k) => m.level === o.members[k].level)) farSame++ }
-          void d
         }
       }
     }
   }
-  check(near > 0 && bad === 0, 'wild groups within the door radius of a town are 20% lower level', `${cut}/${near} groups cut`)
+  check(near > 0 && bad === 0, 'wild groups within a town or hut door stand lower by that door\'s cut', `${cut}/${near} groups cut`)
   check(far === farSame, 'groups beyond the door radius keep their level', `${farSame}/${far}`)
 }
 {
@@ -162,10 +163,10 @@ const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roste
   for (const r of pworld.content.rooms.filter((q) => !q.hard)) {
     for (const day of [0, 1, 2]) for (let hour = 0; hour < 24; hour += 3) {
       const { groups } = roomWild({ content: pworld.content, roomId: r.id, seed: pworld.seed, day, hour, field: wayField(pworld, r.id), standable: ground.standable(r.id), bounds: ground.bounds(r.id), safe: pworld.places.safe[r.id] ?? [], cover, doors: doorsOf(r.id) })
-      for (const m of groups.flatMap((g) => g.members)) { seen++; if (m.level > r.level.hi + WILD.tierSlack) over.push(`room ${r.id} L${r.level.hi}: ${m.form} L${m.level} day ${day} hour ${hour}`) }
+      for (const m of groups.flatMap((g) => g.members)) { seen++; if (m.level > r.level.hi + spanAt(r.level.hi)) over.push(`room ${r.id} L${r.level.hi}: ${m.form} L${m.level} day ${day} hour ${hour}`) }
     }
   }
-  check(seen > 0 && over.length === 0, 'on the bake, no creature in an ordinary room stands over its band by more than tierSlack, any hour', `${over.length}/${seen} ${over.slice(0, 3).join('; ')}`)
+  check(seen > 0 && over.length === 0, 'on the bake, no creature in an ordinary room stands over its band by more than its dice, any hour', `${over.length}/${seen} ${over.slice(0, 3).join('; ')}`)
 }
 
 console.log(failed ? `\n${failed} FAIL` : '\nall ok')

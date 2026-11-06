@@ -5,7 +5,7 @@ import { planGraph } from '../src/v4/graph.js'
 import { HABITATS, TIER_ORDER } from '../src/pocket/habitat.js'
 import { START_RING } from '../src/pocket/danger.js'
 import { planContent } from '../src/v5/content.js'
-import { roomWild, WILD } from '../src/v5/wild.js'
+import { roomWild, spanAt, WILD } from '../src/v5/wild.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
 
 let failed = 0
@@ -88,8 +88,8 @@ const bandShare = mean(rows.flatMap((s) => s.ms.map((m) => (m.level >= s.r.level
 check(bandShare >= 0.7, `${(bandShare * 100).toFixed(0)}% of members are within 3 levels of their room's band (at least 70%)`)
 check(mean(high.map((s) => s.upper)) > mean(low.map((s) => s.upper)) + 0.1 && mean(high.map((s) => s.tiers)) > mean(low.map((s) => s.tiers)), `higher rooms hold more above-hatchling members: ${(mean(high.map((s) => s.upper)) * 100).toFixed(0)}% vs ${(mean(low.map((s) => s.upper)) * 100).toFixed(0)}%`)
 
-const over = wild.filter((r) => !r.hard).flatMap((r) => [0, 1, 2].flatMap((day) => [0, 3, 6, 9, 12, 15, 18, 21].flatMap((hour) => run(r.id, { day, hour }).groups.flatMap((g) => g.members.filter((m) => m.level > r.level.hi + WILD.tierSlack).map((m) => `${m.form} L${m.level} in room ${r.id} (L${r.level.lo}-${r.level.hi})`)))))
-check(over.length === 0, `no creature in an ordinary room stands over its band by more than ${WILD.tierSlack}, any hour${over.length ? `; ${over.length}, e.g. ${over[0]}` : ''}`)
+const over = wild.filter((r) => !r.hard).flatMap((r) => [0, 1, 2].flatMap((day) => [0, 3, 6, 9, 12, 15, 18, 21].flatMap((hour) => run(r.id, { day, hour }).groups.flatMap((g) => g.members.filter((m) => m.level > r.level.hi + spanAt(r.level.hi)).map((m) => `${m.form} L${m.level} in room ${r.id} (L${r.level.lo}-${r.level.hi})`)))))
+check(over.length === 0, `no creature in an ordinary room stands over its band by more than its dice, any hour${over.length ? `; ${over.length}, e.g. ${over[0]}` : ''}`)
 
 const ring = [wreckRoom, townRoom].map((id) => [id, run(id).groups])
 const ringMembers = ring.flatMap(([, g]) => g.flatMap((q) => q.members))

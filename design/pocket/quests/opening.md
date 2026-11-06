@@ -63,7 +63,7 @@ After the third exchange he says he can't put weight on the leg ("there's a roof
 - **Trust-languages:** a conversation with a short spine and an open topic list, each topic remembered as heard; a two-level answer ("tell me more").
 - **Shipwrecks:** salvage on the fresh wreck works from the first minute: a few lootable crates and barrels (rope, food, lantern oil, coin).
 - **Combat-taming:** a Pocket with one slot holding a sealed creature; opening it calls the creature out.
-- **Creatures:** the starter is **rolled at random from a pool of 19 likeable hatchlings** (five frail forms are left out, `fight/party.js` `TOO_FRAIL`), level 2: not fixed, not a choice. Each can win the starting ring's level-1 fights (`systems/danger.md`, The starting ring). The starter's elements follow you into every people's judgment (bible §3), so a Fire starter makes the Rememberers harder later, and that's part of the roll.
+- **Creatures:** the starter is **rolled at random from a pool of 19 likeable hatchlings** (five frail forms are left out, `fight/party.js` `TOO_FRAIL`), level 3: not fixed, not a choice. Each can win the starting ring's level-1 fights (`systems/danger.md`, The starting ring). The starter's elements follow you into every people's judgment (bible §3), so a Fire starter makes the Rememberers harder later, and that's part of the roll.
 
 ### 3. (merged into beat 2)
 
@@ -85,7 +85,7 @@ When the conversation closes (or you walk away from it after the Pocket), the su
 - **The survivor** sits in the chair, or potters round the door within a few metres of it, for a while: his leg needs days. Talking to him reopens beat 2's questions where you left them, plus the diary. He reminds you, one reminder at a time, to follow the path to the village when you're ready.
 - **The diary** has six pages (the landing, the young shore wilds, taming, resting, the mane in the deep trees, the road); each page is read by choosing it.
 - **The beds** heal: sleeping in either bed mends every creature in the Pocket and the player, skips to morning and saves. It is the free inn until the first town.
-- **The starting ring:** within 400 m of the cove every wild group is level 1, so the level-2 starter gains safe XP.
+- **The starting ring:** within 160 m of the hut wild creatures stand 60% lower (`DOORS.hut`, `wild-source.js`), so the level-3 starter gains safe XP.
 
 **Needs:**
 - **Terrain:** the hut site (`src/v5/places.js`): level dry ground 10-30 m from the shore, off every path, with trees round it (planted extra where the room has too few).

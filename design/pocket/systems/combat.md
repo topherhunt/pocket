@@ -12,7 +12,7 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 ## Who fights
 
-- **Packs join.** When a fight starts, wild creatures of the same family within detection range of you join it. A Duskmane leading Greypups is one pack.
+- **Packs join.** A fight brings the whole of the lead's own group and nothing else of its family. A Duskmane leading Greypups is one pack. A neutral basic hit takes 1/`HITS` (10) of an equal's HP.
 - **You choose how many go out.** Up to six of yours from the six your Pocket is tuned to, one to one or six against one; **Gathering** below is the price of outnumbering.
 - **A spent wild creature flees; its packmates fight on.** It scrambles up and scampers off away from you, faster than it ever hunts, and is gone a few seconds later. You can tame one only once its packmates are spent or gone.
 
@@ -56,6 +56,7 @@ A creature knows at most **four** moves and forgets one to learn another (TASKS)
 - **Target**: one foe, one ally, itself, or all foes (0.75x each).
 - **Riders**, plain fields each resolved once in `combat.js` and shown in the events: `acc` (chance to land; a miss spends the stamina and does nothing), `hits` (separate rolls, each with its own crit), `crit` (chance of 1.5x), `drain` (share of damage dealt healed), `recoil` (share of damage dealt lost, never below 1 HP), `inflict` (a status with a chance, only on a foe still standing).
 - **Battle effect** (support moves and their riders): see Side effects below. `cure` also clears burn, poison, chill, sunder and blind.
+- **Level gap:** every hit is multiplied by 1.12 per level the attacker stands over the defender, or divided by it per level under, up to 16 levels (`LEVEL_GAP`, `combat.js`; `progression.md`).
 - **Shrugging off:** an effect move's reach depends on relative stats, never on tier. A creature's worth is the mean of its might, guard, speed and HP in stat units (`worth`, `combat.js`). When `t` is worth more than the creature `by` using an effect on it, `t` shrugs it off with chance `min(0.95, (worth(t) / worth(by) - 1) / 0.75)`, and the fight says so; that same share is cut from the span of one that lands. At or below its equal it never shrugs. So level and tier both count, through the stats they give: a hatchling at level 50 fails against an apex at level 50 because its stats are humble. This covers sleep, blind, root, fear, inflicted status and foe stage riders.
 - **Status** from riders: **burn** (6% of max HP at the end of the round it lands and the next two) and **poison** (5%, the round it lands and the next three, stacking) ignore Guard and never take a creature below 1 HP; **chill** slows (0.7x speed) for two rounds; **sunder** makes the target take 1.25x for two rounds; **soaked** (two rounds) is a Water move's wetness. A status value is the last round it is active; blind, root and shield last two rounds, mark three (or until its two hits are used).
 - **World effect**, if the move is the creature's world use. **Every world use is one of the four moves** and has a battle effect drawn from what it does in the world: Spore Puff blinds, Night Sight reveals a hidden foe, Lights a Path also scorches, Sap roots (the target can't Swap, Flee or dodge for two rounds).

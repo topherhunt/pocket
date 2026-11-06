@@ -2,19 +2,15 @@
 // (design/pocket/systems/playtest-sim.md, Balance). Seeded and headless.
 
 import { MAX_ROUNDS } from './policy.js'
-import { LEVEL_BASE, choose, resolveRound, startFight } from '../combat.js'
+import { choose, resolveRound, startFight } from '../combat.js'
 import { matchup } from '../elements.js'
 import { FORMS, MOVES, fighter } from '../stats.js'
 
 // The level each tier is compared at: low in its wild band, where its stats are most itself.
 export const DUEL_LEVEL = { H: 8, C: 26, S: 46, F: 68, A: 90 }
 
-// Opponents are never exactly level-matched: `b` sits up to ~8% of base stats above or below `a`, seeded. Without it a
-// fight is 2-3 hits, every win rate is a cliff over a few percent of stats, and no balance factor can settle on 50%.
-const jitter = (seed, level) => {
-  const span = Math.max(1, Math.round(0.08 * (LEVEL_BASE + level)))
-  return (Math.imul(seed + 1, 2654435761) >>> 8) % (2 * span + 1) - span
-}
+// Opponents are never exactly level-matched: half the time `b` sits a level above or below `a`, seeded. Without it a fight is 2-3 hits, every win rate is a cliff, and no balance factor can settle on 50%. Keep it in levels: a span in stats grows with level, and at L68 a 6-level gap (LEVEL_GAP, 2x damage) drowns the element chart.
+const jitter = (seed) => [-1, 0, 0, 1][(Math.imul(seed + 1, 2654435761) >>> 8) % 4]
 
 function play(a, b, seed, level, levelB, observe) {
   const fa = fighter('a', a, level, { respect: 100 }), fb = fighter('b', b, levelB, { respect: 100 })
@@ -32,19 +28,19 @@ function play(a, b, seed, level, levelB, observe) {
 }
 
 /** One duel as `duel` plays it, reporting every pick through `observe(fight, 'a' | 'b', action)` before the round resolves. Returns { over, winner: 'A' | 'B', rounds, share, other }. */
-export function observed(a, b, seed, observe, level = DUEL_LEVEL[FORMS[a].tier], levelB = level + jitter(seed, level)) {
+export function observed(a, b, seed, observe, level = DUEL_LEVEL[FORMS[a].tier], levelB = level + jitter(seed)) {
   return play(a, b, seed, level, levelB, observe)
 }
 
 /** Who wins a one-on-one at matched levels (`b` jittered, above) between two forms: 1 for `a`, 0 for `b`, a fight still going after MAX_ROUNDS counts as its HP share. */
-export function duel(a, b, seed, level = DUEL_LEVEL[FORMS[a].tier], levelB = level + jitter(seed, level)) {
+export function duel(a, b, seed, level = DUEL_LEVEL[FORMS[a].tier], levelB = level + jitter(seed)) {
   const r = play(a, b, seed, level, levelB)
   if (r.over) return r.winner === 'A' ? 1 : 0
   return r.share / (r.share + r.other)
 }
 
 /** A smoother stand-in for `duel` that the tuner follows: half the win, half how much HP each side kept, 0..1 for `a`. */
-export function margin(a, b, seed, level = DUEL_LEVEL[FORMS[a].tier], levelB = level + jitter(seed, level)) {
+export function margin(a, b, seed, level = DUEL_LEVEL[FORMS[a].tier], levelB = level + jitter(seed)) {
   const r = play(a, b, seed, level, levelB)
   const kept = 0.5 + 0.5 * (r.share - r.other)
   return 0.5 * kept + 0.5 * (r.over ? (r.winner === 'A' ? 1 : 0) : r.share / (r.share + r.other))

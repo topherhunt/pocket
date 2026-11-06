@@ -390,6 +390,8 @@ const encWild = { id: '1,2,3', tier: 'H', pack: [] }
 const by = amity.trainers.company.allies(encWild, amity.player)
 check(by.length === guide.party.length, 'their creatures join her wild fights')
 check(amity.trainers.company.allies({ ...encWild, tier: 'A' }, amity.player).length === 0 && amity.trainers.company.allies({ ...encWild, quest: 'x' }, amity.player).length === 0 && amity.trainers.company.allies({ ...encWild, trainer: { id: 'g' } }, amity.player).length === 0, 'but not her apexes, quests, guardians or duels')
+const foesByRole = [...new Map(amity.trainers.roster.filter((t) => t.n !== pal.n).map((t) => [t.role, t])).values()]
+check(foesByRole.length > 1 && foesByRole.every((t) => amity.trainers.company.allies(amity.trainers.encounter(t), amity.player).length === 0), 'they never join a fight against another trainer, whatever that trainer\'s role', foesByRole.map((t) => t.role).join(' '))
 amity.trainers.company.fought([guide.party[0].id])
 check(amity.trainers.company.fit().length === guide.party.length - 1, 'one that falls sits out')
 check(amity.trainers.walkers(guide).every((p) => p.id !== guide.party[0].id), 'and does not walk with them meanwhile')

@@ -1,6 +1,6 @@
 // The difficulty gradient (design/pocket/systems/playtest-sim.md): headless playthroughs from the first minute, one table per question. Needs the baked island (npm run bake:v3).
 //   node scripts/sim-pocket-journey.mjs [--minutes 240] [--seeds 12] [--style tamer|noble|ruthless|reckless|all] [--seed N --log] [--try OBJ.key=v ...]
-// --try plays a pacing variant without touching the modules: PLAY.stint=12, XP.perWorth=4, DANGER.wildM=250, LEVELS.spread=0.1, START_RING.m=300, and so on.
+// --try plays a pacing variant without touching the modules: PLAY.stint=12, XP.fights=20, DANGER.wildM=250, LEVELS.spread=0.1, START_RING.m=300, and so on.
 
 import { DANGER, LEVELS, MIX, START_RING } from '../src/pocket/danger.js'
 import { BAND_LABELS, GAPS, PLAY, journey } from '../src/pocket/sim/journey.js'

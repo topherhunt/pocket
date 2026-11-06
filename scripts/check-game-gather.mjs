@@ -111,15 +111,18 @@ function player(room = null) {
   return g
 }
 const encOf = (c) => ({ id: c.id, family: c.family, form: c.form, tier: c.tier, level: c.level, danger: c.danger, roadM: c.roadM, rewardMul: c.rewardMul, reaction: c.reaction, x: c.x, z: c.z, corrupt: c.corrupt, pack: [{ id: c.id, form: c.form, tier: c.tier, level: c.level }] })
-// Beside a creature with strangers in reach, and an encounter on it whose seed opens a gang.
+// Beside a creature with strangers in reach, and an encounter on it whose seed opens a gang. A fight's seed mixes the clock, so the host's seconds are pinned to a moment that rolls one.
 function gangAt(g, spare = 0) {
-  for (const c of g.wild.list) {
-    const near = g.wild.strangers(c.x, c.z, GATHER_M).filter((o) => o.id !== c.id)
-    const enc = encOf(c)
-    const came = openers(g.fight.seedOf(enc), near, g.party.top(), 1).length
-    if (came > 0 && near.length - came >= spare) {
-      g.teleport(c.x, ground.surface(c.x, c.z), c.z)
-      return { enc, near }
+  for (let second = 0; second < 2000; second++) {
+    g.fight.seconds = () => second
+    for (const c of g.wild.list) {
+      const near = g.wild.strangers(c.x, c.z, GATHER_M).filter((o) => o.id !== c.id)
+      const enc = encOf(c)
+      const came = openers(g.fight.seedOf(enc), near, g.party.top(), 1).length
+      if (came > 0 && near.length - came >= spare) {
+        g.teleport(c.x, ground.surface(c.x, c.z), c.z)
+        return { enc, near }
+      }
     }
   }
   throw new Error(`no creature near the player opens a gang with ${spare} strangers to spare`)

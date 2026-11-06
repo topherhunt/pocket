@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-combat.mjs
 
-import { ALERT_ROUNDS, BASIC, CHILL_X, CRIT_X, DOT, MARK_HITS, MARK_X, PLAYER_CAP, SLEEP_ROUNDS, SPAN, STAGE_CAP, SUNDER_X, WAKE_HIT, choose, pulledTo, shrugChance, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { ALERT_ROUNDS, BASIC, CHILL_X, CRIT_X, DOT, HITS, MARK_HITS, MARK_X, PLAYER_CAP, SLEEP_ROUNDS, SPAN, STAGE_CAP, SUNDER_X, WAKE_HIT, choose, pulledTo, shrugChance, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
 import { picks } from '../src/pocket/sim/policy.js'
 import { tameChance } from '../src/pocket/respect.js'
 import { menu } from '../src/pocket/field.js'
@@ -54,7 +54,7 @@ const bite = (target) => ({ kind: 'move', move: 'bite', target })
 // Damage
 const lv = (l) => creature('x', { level: l, elements: ['Wind'] })
 const fractions = [10, 50, 90].map((l) => damage(lv(l), lv(l), MOVES.bite, { roll: 0.925 }) / lv(l).maxHp)
-check(fractions.every((f) => Math.abs(f - 1 / 6) < 0.02), 'a neutral basic hit between level-matched creatures takes about 1/6 of HP, at 10, 50 and 90', fractions.map((f) => f.toFixed(3)).join(' '))
+check(fractions.every((f) => Math.abs(f - 1 / HITS) < 0.02), 'a neutral basic hit between level-matched creatures takes about 1/HITS of HP, at 10, 50 and 90', fractions.map((f) => f.toFixed(3)).join(' '))
 check(damage(lv(40), lv(30), MOVES.bite, { roll: 1 }) > damage(lv(30), lv(30), MOVES.bite, { roll: 1 }), 'a higher level hits harder')
 // Level 100, where a hit is large enough that rounding doesn't blur the multipliers.
 const plant = creature('plant', { level: 100, elements: ['Flora'] })
@@ -168,7 +168,7 @@ resolveRound(run, new Map([['p', { flee: true, actions: {} }]]))
 check(run.over && run.winner === 'wild' && !run.creatures.get('a').out, 'fleeing recalls your creatures and ends a lone player\'s fight')
 
 // Length: between level-matched creatures with no own-element bonus, a ruthless player spends the wild one in about
-// four to six rounds, a noble one in about twice that. Its HP is padded so it outlasts the count.
+// HITS rounds, a noble one in about twice that. Its HP is padded so it outlasts the count.
 const length = (stance) => {
   let total = 0
   for (let s = 0; s < 60; s++) {
@@ -182,7 +182,7 @@ const length = (stance) => {
 }
 const lr = length('ruthless')
 const ln = length('noble')
-check(lr >= 4 && lr <= 7, 'a ruthless level-matched fight lasts about four to six rounds', lr.toFixed(1))
+check(lr >= HITS * 2 / 3 && lr <= HITS * 7 / 6, 'a ruthless level-matched fight lasts about HITS rounds', lr.toFixed(1))
 check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
 
 // Riders: each is resolved once in combat.js and shows in the events.

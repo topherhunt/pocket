@@ -25,7 +25,7 @@ Commands:
 
 Level-matched one-on-one duels between neutral-element forms of one tier, the gate judging fights the tuner never saw (seed offset 1000). Forms are not flattened to 50%: each has a `TARGET` win rate (`scripts/lib/pocket-stat-tune.mjs`), 0.5 unless listed, and the tuner fits `TUNE` to it. Measured at 60 seeds: H 0.35-0.64, C 0.40-0.52, S 0.35-0.64, F 0.41-0.68, A 0.41-0.62, against a band of 0.35-0.65 (0.30-0.70 for the listed outliers).
 
-- Fights average 2.5 rounds, so win rate is a cliff in relative strength; the duel jitter and the tuner's smooth score (win and HP kept) are what make 150 forms fit the band.
+- Duels average about 5 rounds, so win rate is a cliff in relative strength; the duel jitter and the tuner's smooth score (win and HP kept) are what make 150 forms fit the band.
 - **The archetype matrix is not flat.** Forms sit near their target while archetypes beat and lose to each other (`--matrix`, 60 seeds, tuned roster): widest pair 20-23 points from even, about 16-20 of 42-47 pairs more than 8 points from even.
 
 | Archetype | Beats (win rate) | Loses to |
@@ -45,12 +45,12 @@ Level-matched one-on-one duels between neutral-element forms of one tier, the ga
 - **Deliberate outliers** (`TARGET`): strong, Nightpelt 0.64, Pyrefox 0.66, Greypup 0.58, Cinderhound, Strider 0.62, Kindlekit, Echowing, Bergtusk, Galecrest, Gyreking 0.60; weak, Bogpip 0.34, Mycelid 0.36, Mudnip, Lumenmoth, Fallback 0.38, then Sproutfawn 0.46, 0.40-0.42 for Puffcap, Sedgecalf, Pitcherjaw, Glimmergrub, Murmur, Ironhorn, Lastwarden. Weak forms are the soft, social or utility creatures; strong ones are the glass cannons.
 - Nothing dominates: no form beats its whole tier (element edges included) above 75%, no paid move is picked above 90% by every holder, no fight stalls (the heal decay `WEARY` ends loops), and an apex beats a fierce form at the same level about 66% of the time. Per-move strong and weak moves are tabled in [combat.md](combat.md), Moves.
 - A one-sided 2x element edge wins 80-99% of level-matched duels. A foe about 20% ahead in stats beats it (a 15% lead is about even, 30% is under 25% for the edge), so level can overturn an element.
-- `LEVEL_BASE` (1.5, `combat.js`; was 6) sets stats by `1.5 + level`, so each early level is a big step: a level-2 starter has 29% more stats than a level-1 foe. Against a lone level-1 ring hatchling every offered starter wins 74-100% under the noble policy (20 of 21 at 85% or more over all ring foes) and 85-100% ruthless; equal-level foes stay about 50%. Geodlet and Sandfry are the weakest (75% and 74% noble). `TOO_FRAIL` in `fight/party.js` keeps Bogpip, Mirenymph and Puffcap off the starter list.
+- `LEVEL_BASE` (4.5, `combat.js`) sets stats by `4.5 + level`, gentle enough that one level early is not a one-shot: an L2 fells a wild level-1 foe 72% of the time, an equal 30%, and a foe one over 7%. The level-gap multiplier does the rest of the work of one level, and from about L15 the base no longer matters (`progression.md`).
 - Support moves (shield, heal, blind, mark, root, fear) and spread attacks are worth about 0 one-on-one; a group-fight sim would measure them.
 
 ## Journeys
 
-Ten seeds of 480 play-minutes (20 in-world days), on the baked island, against the combat and stats of the current build. Fights resolve in about 2.5 rounds, so a newcomer's level-2 starter is in real danger from the first pack.
+Ten seeds of 480 play-minutes (20 in-world days), on the baked island, against the combat and stats of the current build. Fights resolve in about 2.5 rounds, so a newcomer's starter is in real danger from the first pack.
 
 | Style | First win / town / tame (play-min) | Top level at 1h / 4h / 8h | Fled of fights | Blackouts per run |
 |---|---|---|---|---|
@@ -68,7 +68,7 @@ The worst first win is minute 11. Mean danger of the ground a careful player fig
 ## Findings
 
 1. **Healing costs, and foraging pays about as much as wins.** Potions, tend fees and inn rooms take about three quarters of a careful player's income; forage sold brings in about as much as fight wins (0.9-1.1 to 1), so neither alone covers healing. Coin is spent as it comes (a careful player ends with under 150): the sinks are healing, slots (10 rising 5) and potions.
-2. **The newcomer is not walled, but fights stay flee-heavy.** `LEVEL_BASE` 1.5 gives a level-2 starter a real lead over the ring's level-1 hatchlings, so the median first win is minute 7 and the worst of ten seeds minute 11, and the tamer's policy no longer Holds against a foe it cannot wear down: a tamer under 60% HP against a foe still above 45% fights to win, and tries a desperate tame when the foe's best hit would spend its creature (`policy.js`). About 40% of careful fights end in a flee, from packs and near-level foes on the dare ladder.
+2. **The newcomer is not walled, but fights stay flee-heavy.** `LEVEL_BASE` 4.5 and the hut's door give a level-3 starter a lead over the level-1 creatures around the hut, so the median first win is minute 7 and the worst of ten seeds minute 11, and the tamer's policy no longer Holds against a foe it cannot wear down: a tamer under 60% HP against a foe still above 45% fights to win, and tries a desperate tame when the foe's best hit would spend its creature (`policy.js`). About 40% of careful fights end in a flee, from packs and near-level foes on the dare ladder.
 3. **Reckless play is punished by the ground, not by blackouts.** From the second hour a reckless player wins about 11% of its fights and flees the rest, so it stalls at level 13 after 8 hours; it blacks out in about one run in five.
 4. **Tamer, noble and ruthless differ by pace, not by safety.** All three reach level 35-42 in 8 hours; a tamer tames about 3 creatures and a ruthless player none; noble falls between.
 5. **Danger climbs to about 0.3 by hour 6.** `XP.perWorth` 8 and the dare rule (`PLAY.dareBelow` 1, `PLAY.dareShare` 0.5) put careful play at danger 0.18-0.2 in hours 3-4, 0.23-0.28 in hour 5 and above 0.3 from hour 6. Danger 0.3-0.4 by hours 4-5 needs more XP than the pacing allows without blackouts: `perWorth` 14 reached 0.32 at hour 4 with 0.5 blackouts a run.
@@ -90,20 +90,10 @@ The worst first win is minute 11. Mean danger of the ground a careful player fig
 - "Timid" creatures play as the cautious temperament in `encounter.js`; detection range (20 m) and the hunter leash (60 m) are placeholders.
 - Evolution conditions outside the forest are placeholders hashed from the form name.
 
-## Door calibration (main-line bot, 2026-11-05)
+## Main-line bot on the ruled density (2026-11-06)
 
-A door the bot regularly reaches 10 levels over is not working as a gate (00-requirements). Party mean is the fairer reading, since the top creature runs far ahead of a team still catching new tames.
+The bot does not finish the game on the current rules. Longest run: 15,900 played minutes (265 hours), 15,070 fights, 6,100 won, 8,630 fled, 330 blackouts, 12 tamed. Top creature L20, flat from about minute 4,900 on, 8,150 fights spent in room 21; doors 29 and 17 beaten, door 30 (L20) never. The ruled target is the Vault at 30-50 hours.
 
-| Door | Top | Party mean | Fights so far |
-|---|---|---|---|
-| L22 | 30 | 25 | 544 |
-| L32 | 46 | 39 | 965 |
-| L40 | 64 | 49 | 1175 |
-| L45 | 84 | 69 | 1542 |
-| L50 | 88 | 72 | 1577 |
-| L51 | 97 | 70 | 1666 |
-| L54 | 100 | 75 | 1736 |
-
-The first three doors hold on party mean; L45 and up do not. Doubling or tripling the level cost's quadratic term (`XP.levelQuad` .10, .16) does not close this: at .10 the L45 door still sees top 84, mean 67, and it costs 1000 more fights to get there, and at .16 the run reaches only one door in 590 s of wall clock. Slowing XP buys fights, not gate pressure.
-
-The apex hunt is the bot's weakest stretch: 4800 fights after the last door against 1736 before it. Of 22 meetings with one apex, 12 ended with the apex killed and 7 in a blackout.
+- 7,500 of the fled fights began with the party near empty: she is walking home through a room of 100-200 creatures with nothing left to fight with.
+- Between L1 and L11 there is one bed besides the hut, and each blackout (about one in 45 fights) wipes the XP toward the next level (ledger 104), so slow gains rarely add up to a level.
+- A fight against three equals is a coin toss that costs the whole party, so she fights about 3 levels under, where a fight pays about half.

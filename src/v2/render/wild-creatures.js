@@ -150,6 +150,12 @@ const corruptTint = (now, phase) => {
   const { low, high, rest, period } = CORRUPT_PULSE
   return _corrupt.setRGB(low + (high - low) * (0.5 + 0.5 * Math.sin((now * 2 * Math.PI) / period + phase)), rest, rest)
 }
+// A path blocker breathes gold, so it reads across a clearing as something set there, not a high roll.
+const MARK_PULSE = { low: 0.72, high: 1.3, blue: 0.35, period: 1.8 }
+const markTint = (now, phase) => {
+  const { low, high, blue, period } = MARK_PULSE, v = low + (high - low) * (0.5 + 0.5 * Math.sin((now * 2 * Math.PI) / period + phase))
+  return _corrupt.setRGB(v, v * 0.82, blue)
+}
 const _f = new THREE.Frustum(), _pv = new THREE.Matrix4(), _ball = new THREE.Sphere()
 
 export class WildCreatures {
@@ -465,7 +471,7 @@ export class WildCreatures {
       e.animAt = since
     }
 
-    const tint = c.corrupt === undefined || c.corrupt === null ? WHITE : corruptTint(now, c.phase)
+    const tint = c.corrupt !== undefined && c.corrupt !== null ? corruptTint(now, c.phase) : c.marked ? markTint(now, c.phase) : WHITE
     const grow = clamp((now - c.born) / 1.2, 0, 1)
     const fade = c.dying === null ? 1 : clamp(1 - (now - c.dying) / 1.2, 0, 1)
     const s = Math.min(grow, fade)

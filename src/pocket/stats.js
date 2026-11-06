@@ -14,7 +14,7 @@ if (Object.keys(FORMS).length !== DATA.length) throw new Error('stats: a form tw
 for (const F of DATA) for (const n of F.moves) if (!MOVES[n]) throw new Error(`stats: ${F.form} has no move ${n}`)
 
 // Every stat of a form scaled by its tier (danger.md, XP).
-export const TIER_STATS = { H: 1, C: 1.1, S: 1.2, F: 1.35, A: 1.75 }
+export const TIER_STATS = { H: 1, C: 1.1, S: 1.2, F: 1.35, A: 2.1 }
 
 /** The body-size multiplier of a creature at `level`: 1% a level over level 1 (1.0x), so 1.99x at MAX_LEVEL 100. Corruption's `CLEARING.size` multiplies it. */
 export const levelScale = (level) => 1 + 0.01 * (level - 1)

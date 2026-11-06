@@ -9,8 +9,8 @@ import { OVERGROWTH } from '../v4/graph.js'
 import { waterTerms } from './swamp-water.js'
 import { dist2 } from './sculpt.js'
 
-// `cell` metres per square holding at most one group, `fill` the share of fit squares that hold one (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A spot's level is the room's band at the spot's place on the gradient, give or take `levelSpread`; `levelPerDanger` and `biomeTier` turn levels into the danger rewards are priced by. The tiers open at a spot are those whose first wild level is at most `tierSlack` over the spot's level and whose top is at most `tierStale` under it, evenly shared. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. Past `hardFar` of the way out a `hard` room opens formidables at `hardF` times a tier's share and, at `apexShare`, apexes; a hard room's danger is at least `hardDanger`, and a wholly `corrupt` room adds `corruptDanger`. A room draws from `kinds` families. `lairStep` is the grid (m) a room's apex lairs are sited on.
-export const WILD = { cell: 20, fill: 0.6, stray: { odds: 0.02, road: 0.25 }, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 0, tierStale: 8, levelSpread: 1, hardFar: 0.5, hardF: 2, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, lair: [62, 78], poolStep: 4 }
+// `cell` metres per square holding at most one group, `fill` the share of fit squares that hold one (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A spot's level is the room's band at the spot's place on the gradient; each creature rolls off it on two dice, `spread` listing the spot level each ±span holds up to; `levelPerDanger` and `biomeTier` turn levels into the danger rewards are priced by. The tiers open at a spot are those whose first wild level is at most `tierSlack` over the spot's level and whose top is at most `tierStale` under it, evenly shared. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. Past `hardFar` of the way out a `hard` room opens formidables at `hardF` times a tier's share and, at `apexShare`, apexes; a hard room's danger is at least `hardDanger`, and a wholly `corrupt` room adds `corruptDanger`. A room draws from `kinds` families. `lairStep` is the grid (m) a room's apex lairs are sited on.
+export const WILD = { cell: 20, fill: 0.6, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 0, tierStale: 8, spread: [[8, 1], [20, 2], [Infinity, 3]], hardFar: 0.5, hardF: 2, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, blockerApart: 40, blockerSafe: 100, lair: [38, 46], poolStep: 4 }
 
 const TIER_OF_NAME = { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }
 const TIER = (t) => TIER_ORDER.indexOf(t)
@@ -85,20 +85,24 @@ function rollTier(mix, rand) {
   return mix.filter(([, w]) => w > 0).at(-1)[0]
 }
 
-// A level near `level` (triangular), inside the room's band (a hard room has no ceiling), lifted to the tier's first wild level.
-function rollLevel(room, level, tier, rand) {
-  const [a, b] = wildBand(tier)
-  return Math.min(room.hard ? b : Math.min(b, room.level.hi), Math.max(a, room.level.lo, Math.round(level + (rand() + rand() - 1) * WILD.levelSpread)))
+/** How far either way a creature's level rolls off its spot's level. */
+export const spanAt = (level) => WILD.spread.find(([top]) => level <= top)[1]
+
+// Two dice off `level`, so the middle is likeliest and either extreme is rare, lifted to the tier's first wild level. No room bound: the spread is what keeps a road dangerous (systems/progression.md).
+function rollLevel(level, tier, rand) {
+  const [a, b] = wildBand(tier), mid = Math.round(level), span = spanAt(mid)
+  const die = () => Math.floor(rand() * (span + 1))
+  return Math.min(b, Math.max(a, mid + die() - die()))
 }
 
 /**
  * The creatures of one room at `day`, `hour`: `{ groups, guardians }`.
  * `content` is planContent's result; `field(x, z)` the spot's place 0..1 on the room's gradient (sites.js wayField); `standable(x, z)` the room's floor height or null; `bounds` `[x0, z0, x1, z1]` the room's
  * extent; `safe` discs `{ x, z, r }` no creature stands in (a room with `safe` true and none is wholly safe); `cover(x, z)`
- * tree cover 0..1 (default: the biome's mean overgrowth); `water(x, z)` (swamp-water.js waterSampler; null: no water) lets water-ground families spawn in pools and channels; `swimOnly(x, z)` the water surface where the room's column is too deep to wade (else null), which a pool lair needs (null: the room's water is unknown and the lair stands on land); `doors` the room's exits `{ to, at: [x, z], y }`, one per guardian.
+ * tree cover 0..1 (default: the biome's mean overgrowth); `water(x, z)` (swamp-water.js waterSampler; null: no water) lets water-ground families spawn in pools and channels; `swimOnly(x, z)` the water surface where the room's column is too deep to wade (else null), which a pool lair needs (null: the room's water is unknown and the lair stands on land); `doors` the room's exits `{ to, at: [x, z], y }`, one per guardian; `ways` the room's road points `{ x, z }`, where its path blockers stand (empty: they do not).
  * A group is `{ family, fit, x, y, z, active, regime, day, roll, far, rank, members: [{ form, tier, level, baseLevel, slot, x, y, z }] }`; `rank` orders who stands when the room is short of stock.
  */
-export function roomWild({ content, roomId, seed, day, hour, field, standable, bounds, safe = [], cover = null, water = null, swimOnly = null, doors = [] }) {
+export function roomWild({ content, roomId, seed, day, hour, field, standable, bounds, safe = [], cover = null, water = null, swimOnly = null, doors = [], ways = null }) {
   const room = content.rooms.find((r) => r.id === roomId)
   if (!room) throw new Error(`wild: no room ${roomId} in the content`)
   const guardians = content.guardians.filter((g) => g.room === roomId).map((g) => {
@@ -116,6 +120,7 @@ export function roomWild({ content, roomId, seed, day, hour, field, standable, b
     if (g) groups.push(g)
   }
   for (const family of room.apex) groups.push(lairAt(ctx, family, bounds))
+  if (ways !== null) groups.push(...blockersOn(ctx, ways)) // a caller with no road network stands no path blockers
   return { groups, guardians }
 }
 
@@ -148,6 +153,21 @@ function lairAt(ctx, family, bounds) {
   const [a, b] = WILD.lair, level = Math.round(a + (b - a) * hash(seed, room.id, 0x1a2)())
   const m = { form, tier: 'A', level, baseLevel: level, slot: 200, x: best.x, y: best.y, z: best.z }
   return { family, fit: 1, x: best.x, y: best.y, z: best.z, active: !pool, regime: 'lair', day: 0, roll: 0, far: 1, rank: 0, lair: true, pool, members: [pool ? { ...m, guard: true } : m] }
+}
+
+// The room's path blockers on its roads, `blockerApart` m apart and clear of safe discs by `blockerSafe`: one fixed creature each, the same every day and hour, marked so it does not read as a high roll (`blocks`). A `block` stands its ground; a `patrol` walks.
+function blockersOn(ctx, ways) {
+  const { room, seed, standable, safe } = ctx, spots = [], out = []
+  const open = ways.filter((p) => standable(p.x, p.z) !== null && !nearSafe(safe, p.x, p.z, WILD.blockerSafe)).map((p, k) => ({ ...p, tie: hash(seed, room.id, k, 0xb10c)() })).sort((a, b) => a.tie - b.tie)
+  room.blockers.filter((b) => b.kind === 'block' || b.kind === 'patrol').forEach((b, k) => {
+    const p = open.find((q) => spots.every((s) => Math.hypot(q.x - s.x, q.z - s.z) >= WILD.blockerApart))
+    if (!p) throw new Error(`wild: room ${room.id} has no road spot for path blocker ${k} of ${ways.length} ways`)
+    spots.push(p)
+    const y = standable(p.x, p.z), { family, form, tier } = guardFormOf({ tier: b.tier, biome: room.biome, level: b.level }, hash(seed, room.id, k, 0xb10d)())
+    const m = { form, tier, level: b.level, baseLevel: b.level, slot: 300 + k, x: p.x, y, z: p.z, blocks: true, guard: b.kind === 'block' }
+    out.push({ family, fit: 1, x: p.x, y, z: p.z, active: true, regime: 'lair', day: 0, roll: 0, far: 0, rank: 0, blocker: true, members: [m] })
+  })
+  return out
 }
 
 // The floor heights at the lower and upper `WILD.high` quantiles, sampled every 16 m: `high` ground is the upper floor.
@@ -223,13 +243,12 @@ function groupAt(ctx, key, s, y) {
   const spread = 2 + 1.5 * Math.sqrt(n)
   if (nearSafe(safe, s.x, s.z, spread)) return null
   const lead = forms.find((m) => m.tier === tier)
-  const stray = !ring && far < WILD.stray.road && hash(seed, ...key, roll, 0x57a7)() < WILD.stray.odds // now and then the room's top turns up on its road
-  const members = [{ form: lead.form, tier, level: rollLevel(room, stray ? room.level.hi : here, tier, rand) }]
+  const members = [{ form: lead.form, tier, level: rollLevel(here, tier, rand) }]
   for (let k = 1; k < n; k++) {
     const r = rollTier(mix, rand)
     const below = forms.filter((m) => TIER(m.tier) <= Math.min(TIER(r), TIER(tier)) && m.form !== H.led)
     const m = below.length ? below[below.length - 1] : forms.find((f) => f.form !== H.led) ?? forms[0]
-    members.push({ form: m.form, tier: m.tier, level: rollLevel(room, here, m.tier, rand) })
+    members.push({ form: m.form, tier: m.tier, level: rollLevel(here, m.tier, rand) })
   }
   for (const m of members) {
     m.baseLevel = m.level
@@ -249,6 +268,16 @@ function groupAt(ctx, key, s, y) {
   return { family, fit: pick.fit, x: s.x, y, z: s.z, active: inHours(H.hours, time.hour), regime, day: rollDay, roll, far, rank: hash(seed, ...key, roll, 0x57c)(), members }
 }
 
+// A surface form of the planned tier from the biome's families, `u` 0..1 choosing among them.
+function guardFormOf({ tier: name, biome }, u) {
+  const tier = TIER_OF_NAME[name]
+  if (!tier) throw new Error(`wild: a guard has tier ${name}`)
+  const fits = FAMILIES.filter((f) => f.H.biomes.includes(biome) && f.forms.some((m) => m.tier === tier) && !f.H.ground.every((g) => ['stream', 'still', 'cave', 'depths'].includes(g)))
+  if (!fits.length) throw new Error(`wild: no family of tier ${tier} in ${biome} for a guard`)
+  const { family, forms } = fits[Math.floor(u * fits.length)]
+  return { family, tier, form: forms.find((f) => f.tier === tier).form }
+}
+
 /**
  * The guardian standing at a door: one fixed creature of the guardian's tier (planContent's name: hatchling to apex) and level, from a surface family of
  * its biome with a form of that tier, the same for every seed-day. `door` is `{ x, z, y, inside }`; it stands `WILD.guardStep` m
@@ -256,14 +285,10 @@ function groupAt(ctx, key, s, y) {
  */
 export function guardianAt(guardian, door, { seed }) {
   for (const k of ['id', 'tier', 'level', 'biome']) if (guardian[k] === undefined) throw new Error(`wild: guardian lacks ${k}`)
-  const tier = TIER_OF_NAME[guardian.tier]
-  if (!tier) throw new Error(`wild: guardian ${guardian.id} has tier ${guardian.tier}`)
-  const fits = FAMILIES.filter((f) => f.H.biomes.includes(guardian.biome) && f.forms.some((m) => m.tier === tier) && !f.H.ground.every((g) => ['stream', 'still', 'cave', 'depths'].includes(g)))
-  if (!fits.length) throw new Error(`wild: no family of tier ${tier} in ${guardian.biome} for guardian ${guardian.id}`)
-  const { family, forms } = fits[Math.floor(hash(seed, guardian.id, 0x6a7d)() * fits.length)]
+  const { family, form, tier } = guardFormOf(guardian, hash(seed, guardian.id, 0x6a7d)())
   const [ix, iz] = door.inside, dx = ix - door.x, dz = iz - door.z, l = Math.hypot(dx, dz)
   if (!(l > 0)) throw new Error(`wild: guardian ${guardian.id} door is at the room's centre`)
-  const m = { form: forms.find((f) => f.tier === tier).form, tier, level: guardian.level, baseLevel: guardian.level, slot: 0 }
+  const m = { form, tier, level: guardian.level, baseLevel: guardian.level, slot: 0 }
   return {
     id: `guardian:${guardian.id}`, guardian: guardian.id, family, fixed: true, corrupt: guardian.corrupt === true, visible: guardian.visible === true, edge: guardian.edge, beyond: guardian.beyond,
     x: door.x + (dx / l) * WILD.guardStep, y: door.y, z: door.z + (dz / l) * WILD.guardStep, yaw: Math.atan2(dx, dz), members: [{ ...m, x: door.x + (dx / l) * WILD.guardStep, y: door.y, z: door.z + (dz / l) * WILD.guardStep }],

@@ -8,30 +8,41 @@ import { localId } from '../../pocket/shared-fight.js'
 import { fighter, formStats, worth, FORMS, MOVES } from '../../pocket/stats.js'
 import { BIOMES } from '../../pocket/quests/facts.js'
 
-// XP (design/pocket/systems/danger.md, XP). Every number the balance pass tunes is in this table.
+// XP (design/pocket/systems/progression.md, Earning levels). Every number the balance pass tunes is in this table.
 export const XP = {
-  perWorth: 8, // XP per point of the foe's worth (stats.js worth) when it is your equal in power
-  exponent: 2.3, // a win pays (foe worth / your worth) ^ exponent times that: punching down falls steeply
-  cap: 1.5, // the most that multiplier reaches, for a foe well above you
-  levelLinear: 1.6, // a level costs perWorth * (levelLinear * L + levelQuad * L^2) XP: each costs more than the last, faster than linear
-  levelQuad: 0.05,
+  fights: 28, // equal fights that make a level, once past the first levels
+  ramp: 3, // ...and at level L before that, this many times L
+  gap: 1.25, // a win pays this to the power of (foe level - your level): 5 under pays a third, 10 under a tenth
+  cap: 3, // the most that reaches, for a foe well above you
+  tier: [0.7, 1.5], // a foe's worth over your form's at the foe's level, kept inside these
+  packShare: 0.25, // of a pack, the best pay counts in full and each other one at this share
+  levelLinear: 12.8, // a level costs levelLinear * L + levelQuad * L^2 XP: each costs more than the last, faster than linear
+  levelQuad: 0.4,
   walkFoeLevel: 6, // a walked hour pays as a win over a foe of the walker's own form at this level...
   walkShare: 0.1, // ...times this, so walking stops paying once the walker has outgrown that level
-  toNext: (level) => XP.perWorth * (XP.levelLinear * level + XP.levelQuad * level * level),
+  toNext: (level) => XP.levelLinear * level + XP.levelQuad * level * level,
 }
 export const MAX_LEVEL = 100
 
-const powerOf = (form, level) => worth(formStats(form, level))
-const multiplier = (foe, mine) => Math.min(XP.cap, (foe / mine) ** XP.exponent)
+const fightsAt = (level) => Math.min(XP.fights, XP.ramp * level)
+/** XP a win over a foe of your own level and tier pays at `level`. */
+const evenWin = (level) => XP.toNext(level) / fightsAt(level)
+const gapPay = (foeLevel, level) => Math.min(XP.cap, XP.gap ** (foeLevel - level))
 
-/** XP a win over a foe of `foeWorth` pays creature `c`: its worth times the multiplier of the foe's power relative to c's own. */
-export const winXp = (c, foeWorth) => XP.perWorth * foeWorth * multiplier(foeWorth, powerOf(c.form, c.level))
+/** XP a win over `foe` (a fighter) pays creature `c`. */
+export const winXp = (c, foe) => {
+  const tier = worth(foe) / worth(formStats(c.form, foe.level))
+  return evenWin(c.level) * gapPay(foe.level, c.level) * Math.max(XP.tier[0], Math.min(XP.tier[1], tier))
+}
+
+/** XP beating all of `wild` pays creature `c`: its best pay, and a share of the rest. */
+export const packXp = (c, wild) => {
+  const pays = wild.map((w) => winXp(c, w)).sort((a, b) => b - a)
+  return pays[0] + XP.packShare * pays.slice(1).reduce((s, x) => s + x, 0)
+}
 
 /** XP an in-world hour of walking pays creature `c`. */
-export const walkXp = (c) => {
-  const foe = powerOf(c.form, XP.walkFoeLevel)
-  return XP.perWorth * XP.walkShare * foe * multiplier(foe, powerOf(c.form, c.level))
-}
+export const walkXp = (c) => XP.walkShare * evenWin(c.level) * gapPay(XP.walkFoeLevel, c.level)
 
 export class Party {
   constructor() {
@@ -162,7 +173,7 @@ export class Party {
   /**
    * Writes a finished fight back: HP and Respect of every creature that took part, XP to the winners' fighters, a tamed
    * creature added. `fight` is combat.js's, `result` FieldFight.result(), `wild` the wild fighters it began with, `pid` her id in
-   * it (a shared fight's creature ids are `pid/id`). Each of a player's creatures that fought earns the wild's full XP (winXp) times `xpMul`. A party with nothing left standing is a blackout however the fight ended.
+   * it (a shared fight's creature ids are `pid/id`). Each of a player's creatures that fought earns the pack's XP (packXp) times `xpMul`. A party with nothing left standing is a blackout however the fight ended.
    * Returns { levels: [{ id, to }], tamed: id | null, blackout }.
    */
   settle(fight, result, wild, pid = 'you', xpMul = 1) {
@@ -172,8 +183,7 @@ export class Party {
       const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought && c.gone !== 'spent')
       for (const f of fought) {
         const c = this.get(localId(pid, f.id))
-        const xp = xpMul * wild.reduce((s, w) => s + winXp(c, worth(w)), 0)
-        if (this.gainXp(c, xp) > 0) levels.push({ id: c.id, to: c.level })
+        if (this.gainXp(c, xpMul * packXp(c, wild)) > 0) levels.push({ id: c.id, to: c.level })
       }
     }
     const tamed = result.tamed ? this.add(result.tamed.form, result.tamed.level, result.tamed.respect, result.tamed.hp) : null
@@ -307,5 +317,5 @@ export const STARTERS = Object.values(FORMS).filter((f) => f.tier === 'H' && f.s
 
 /** The starter, rolled from `seed`: a dead shipmate's creature (quests/opening.md beat 3). */
 export const starterForm = (seed) => STARTERS[seed % STARTERS.length]
-export const STARTER_LEVEL = 2
+export const STARTER_LEVEL = 3
 export const STARTER_RESPECT = START.starter

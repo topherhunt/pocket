@@ -17,9 +17,9 @@ export class FightHost {
     this.share = null
   }
 
-  /** The fight's seed for encounter `enc`. */
+  /** The fight's seed for encounter `enc`: the clock is in it, or a retry against the creature that beat her replays the same dice and loses the same way. */
   seedOf(enc) {
-    return hash32(this.seed, ...enc.id.split(',').map(Number))
+    return hash32(this.seed, Math.floor(this.seconds()), ...enc.id.split(',').map(Number))
   }
 
   /** An encounter event (WildWorld.onEncounter) begins a fight; throws when one is on. In a room the relay is asked and the session opens later (returns null). */

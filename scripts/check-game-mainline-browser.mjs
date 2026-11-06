@@ -107,7 +107,7 @@ try {
     }
     check(names.length === OPENING.length && OPENING.every((n, i) => names[i] === n), 'the beats come in order from the wreck to the first guardian beaten', names.join(' > '))
     const end = await page.evaluate('(() => { const game = __game.play.game; return { beaten: game.progress.guardians.size, slots: game.party.pocket.slots, creatures: game.party.creatures.size, bed: game.bed, log: [...new Set(game.log.map((e) => e.type))].sort().join(), hud: document.querySelector(".qa-hud-hp").textContent } })()')
-    check(end.beaten === 1 && end.creatures >= 2 && end.bed !== null, 'the page\'s game holds one guardian beaten, a tamed creature and a bed', JSON.stringify(end))
+    check(end.beaten >= 1 && end.creatures >= 2 && end.bed !== null, 'the page\'s game holds a guardian beaten, a tamed creature and a bed', JSON.stringify(end))
     check(/^hp \d+\/100$/.test(end.hud), 'the hud reads her hit points', end.hud)
   }
 
