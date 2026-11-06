@@ -10,7 +10,7 @@ import { waterTerms } from './swamp-water.js'
 import { dist2 } from './sculpt.js'
 
 // `cell` metres per square holding at most one group, `fill` the share of fit squares that hold one (spawn.js SPAWN.cell scaled for 1/3 scale rooms). A spot's level is the room's band at the spot's place on the gradient; each creature rolls off it on two dice, `spread` listing the spot level each ±span holds up to; `levelPerDanger` and `biomeTier` turn levels into the danger rewards are priced by. The tiers open at a spot are those whose first wild level is at most `tierSlack` over the spot's level and whose top is at most `tierStale` under it, evenly shared. `slope` and `sea` are what the bake floor counts as standable (rise over run across 2 m, metres over sea level). `high` are the floor-height quantiles bounding upper ground, `farM` the remoteness with no safe disc, `guardStep` how far inside its door a guardian stands. Past `hardFar` of the way out a `hard` room opens formidables at `hardF` times a tier's share and, at `apexShare`, apexes; a hard room's danger is at least `hardDanger`, and a wholly `corrupt` room adds `corruptDanger`. A room draws from `kinds` families. `lairStep` is the grid (m) a room's apex lairs are sited on.
-export const WILD = { cell: 20, fill: 0.6, levelPerDanger: 60, biomeTier: 0.02, tierSlack: 0, tierStale: 8, spread: [[8, 1], [20, 2], [Infinity, 3]], hardFar: 0.5, hardF: 2, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, blockerApart: 40, blockerSafe: 100, lair: [38, 46], poolStep: 4 }
+export const WILD = { cell: 20, fill: 0.6, roadQuiet: [0.2, 0.2], levelPerDanger: 60, biomeTier: 0.02, tierSlack: 0, tierStale: 8, spread: [[8, 1], [20, 2], [Infinity, 3]], hardFar: 0.5, hardF: 2, apexShare: 0.02, kinds: [8, 12], waterKinds: 3, slope: 0.75, sea: 0.3, high: [0.5, 0.95], farM: 300, guardStep: 3, hardDanger: 0.9, corruptDanger: 0.2, lairStep: 16, blockerApart: 40, blockerSafe: 100, lair: [38, 46], poolStep: 4 }
 
 const TIER_OF_NAME = { hatchling: 'H', common: 'C', seasoned: 'S', formidable: 'F', apex: 'A' }
 const TIER = (t) => TIER_ORDER.indexOf(t)
@@ -221,7 +221,9 @@ function groupAt(ctx, key, s, y) {
   const { regime, day: rollDay } = regimeAt(seed, [room.id], time.day, time.hour)
   const rand = hash(seed, ...key, roll)
   const fits = FAMILIES.filter((f) => roster.has(f.family) || (room.hard && f.forms.every((m) => m.tier === 'A'))).map((f) => ({ f, fit: fitOf(f.family, s) })).filter((c) => c.fit > 0)
-  if (!fits.length || rand() >= WILD.fill) return null
+  const [nearRoad, wide] = WILD.roadQuiet // roads are thin, so you learn the fights lie off them
+  const quiet = nearRoad + (1 - nearRoad) * Math.min(1, ctx.field(s.x, s.z) / wide)
+  if (!fits.length || rand() >= WILD.fill * quiet) return null
 
   const far = ctx.field(s.x, s.z), here = room.level.lo + (room.level.hi - room.level.lo) * far, mix = tierMix(room, here, far)
   const rolled = ring ? 'H' : rollTier(mix, rand)

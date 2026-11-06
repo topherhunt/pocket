@@ -165,14 +165,14 @@ export class Party {
   /**
    * Writes a finished fight back: HP and Respect of every creature that took part, XP to the winners' fighters, a tamed
    * creature added. `fight` is combat.js's, `result` FieldFight.result(), `wild` the wild fighters it began with, `pid` her id in
-   * it (a shared fight's creature ids are `pid/id`). A player's creatures that fought, felled ones too, split the pack's XP (packXp) times `xpMul` equally. A party with nothing left standing is a blackout however the fight ended.
+   * it (a shared fight's creature ids are `pid/id`). A player's creatures that fought and are still standing split the pack's XP (packXp) times `xpMul` equally. A party with nothing left standing is a blackout however the fight ended.
    * Returns { levels: [{ id, to }], tamed: id | null, blackout }.
    */
   settle(fight, result, wild, pid = 'you', xpMul = 1) {
     for (const m of result.mine) Object.assign(this.get(localId(pid, m.id)), { hp: Math.max(0, m.hp), respect: bound(m.respect) })
     const levels = []
     if (result.winner === 'players' && !result.fled) {
-      const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought)
+      const fought = [...fight.creatures.values()].filter((c) => c.owner === pid && c.fought && this.get(localId(pid, c.id)).hp > 0)
       for (const f of fought) {
         const c = this.get(localId(pid, f.id))
         if (this.gainXp(c, xpMul * packXp(c, wild) / fought.length) > 0) levels.push({ id: c.id, to: c.level })

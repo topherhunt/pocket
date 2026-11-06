@@ -14,13 +14,15 @@ export const SETTLEMENTS = {
 
 /** The hermit's hut (design/pocket/quests/shipmate.md): one more site, not a people, beside a snow cave mouth. `hidden` is false and it is drawn like a settlement. */
 export const HERMIT = { r: 9, cull: 300, hidden: false }
+/** The places that hold medals, drawn like a settlement. */
+export const MEDAL_SITE = { fort: { r: 15, cull: 400, hidden: false }, labyrinth: { r: 14, cull: 400, hidden: false } }
 const HERMIT_OUT = 13
 
 /** The Vault (design/pocket/systems/corruption.md, Vault): one more site on the bench pocket/vault.js picks, drawn like a settlement. */
 export const VAULT = { r: 22, cull: 700, hidden: false }
 
 /** The footprint spec of site `s`: the hermit's, the opening hut's or its people's. */
-export const specOf = (s) => (s.people === 'hermit' ? HERMIT : s.people === 'hut' ? HUT : s.people === 'vault' ? VAULT : SETTLEMENTS[s.people])
+export const specOf = (s) => (s.people === 'hermit' ? HERMIT : s.people === 'hut' ? HUT : s.people === 'vault' ? VAULT : MEDAL_SITE[s.people] ?? SETTLEMENTS[s.people])
 
 const GRID = 32
 const TAU = 2 * Math.PI

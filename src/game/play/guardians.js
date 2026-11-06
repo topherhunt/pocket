@@ -25,7 +25,7 @@ const ID = 'guardian:'
 const isGuardianId = (id) => id.startsWith(ID)
 const isStanding = (id) => isGuardianId(id) || isQuestFighter(id) || isTrainerFighter(id)
 const REFUSED = Object.freeze({ ok: false, why: 'guardian' })
-/** Doors below this level keep their wild creature: a keeper's four is no first gate. */
+/** Doors below this level keep their wild creature: a trainer's four is no first gate. */
 const KEEPER_FROM = 15
 const KEEPER_SEED = 4409
 const KEEPER_BESIDE_M = 3
@@ -33,12 +33,12 @@ const SPOIL_MUL = 1.5
 
 const keeperSize = (level) => (level < 25 ? 4 : level < 40 ? 5 : 6)
 
-// Which doors a trainer keeps: of all fight gates more than half (combat.md, Who fights), the corrupt ones staying creatures.
+// A trainer keeps every clean door from KEEPER_FROM up, which must be more than half of all fight gates (combat.md, Who fights); corrupt doors stay creatures.
 function keptDoors(world) {
   const want = Math.floor(world.places.guardians.length / 2) + 1
-  const open = world.places.guardians.filter((g) => !g.corrupt && g.level >= KEEPER_FROM).sort((a, b) => hash32(world.seed, a.id, KEEPER_SEED) - hash32(world.seed, b.id, KEEPER_SEED))
+  const open = world.places.guardians.filter((g) => !g.corrupt && g.level >= KEEPER_FROM)
   if (open.length < want) throw new Error(`guardians: ${open.length} doors can take a keeper, ${want} wanted`)
-  return new Set(open.slice(0, want).map((g) => g.id))
+  return new Set(open.map((g) => g.id))
 }
 
 // The trainer blocking door `g`: its guardian form leads, the rest are theirs, two out at first and the others sent as they are needed.
@@ -49,7 +49,7 @@ function keeperOf(world, g, form, tier, dir) {
     return { id: k === 0 ? `${ID}${g.id}` : `${ID}${g.id}:${k}`, form: F.form, tier: F.tier, level: Math.max(1, g.level - k), ...(k > 1 ? { reserve: true } : {}) }
   })
   const x = g.x - dir.z * KEEPER_BESIDE_M, z = g.z + dir.x * KEEPER_BESIDE_M
-  return { id: `keeper:${g.id}`, name: `${PEOPLES.humans.names[seed % PEOPLES.humans.names.length]} of the ${g.biome}`, biome: g.biome, seed, x, y: g.y, z, party, potions: 1 + Math.floor(g.level / 20) }
+  return { id: `keeper:${g.id}`, guardian: g.id, name: `${PEOPLES.humans.names[seed % PEOPLES.humans.names.length]} of the ${g.biome}`, biome: g.biome, seed, x, y: g.y, z, party, potions: 1 + Math.floor(g.level / 20) }
 }
 
 /**
@@ -121,13 +121,14 @@ export class Guardians {
     return -1
   }
 
-  /** The unbeaten guardian within ENGAGE_M of her that should challenge her now, or null. The caller applies a `challenge` event for it. */
+  /** The unbeaten guardian within ENGAGE_M of her that should challenge her now, or null; a trainer short of medals refuses instead. The caller applies a `challenge` event for it. */
   due() {
     const { game } = this
     if (game.fight.busy || game.surveying) return null
     for (const g of this.roster) {
       if (this.beaten(g.id) || game.clock.seconds < (this.rearmAt.get(g.id) ?? -Infinity)) continue
-      if (Math.hypot(g.x - game.player.x, g.z - game.player.z) <= ENGAGE_M) return g.id
+      if (Math.hypot(g.x - game.player.x, g.z - game.player.z) > ENGAGE_M || (g.keeper !== null && game.medals.refuses(g))) continue
+      return g.id
     }
     return null
   }
@@ -164,6 +165,7 @@ export class Guardians {
     if (this.beaten(id)) throw new Error(`guardians: guardian ${id} is already beaten`)
     const d = Math.hypot(g.x - game.player.x, g.z - game.player.z)
     if (d > ENGAGE_M) throw new Error(`guardians: ${d.toFixed(1)} m from guardian ${id}, engage reach is ${ENGAGE_M}`)
+    if (game.medals.short(id) > 0) throw new Error(`guardians: guardian ${id} refuses her, ${game.medals.short(id)} medals short`)
     if (g.keeper !== null) game.notices.push(`${g.keeper.name} blocks the door.`)
     return game.fight.begin(this.encounter(id), game.player)
   }

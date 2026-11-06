@@ -32,6 +32,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import {
   MODELS, createMeshTask, waitForTask, download, estimateCredits, uploadImage,
@@ -281,7 +282,8 @@ export function pickMesh(id, file) {
   const state = adoptLegacyMesh(id)
   if (!(state.meshes ?? []).some((m) => m.file === file)) throw new Error(`no mesh candidate "${file}" for "${id}"`)
 
-  fs.copyFileSync(path.join(dir, 'meshes', file), path.join(dir, 'mesh.glb'))
+  // An APFS clone shares the blocks. Node's COPYFILE_FICLONE writes a full copy on macOS.
+  execFileSync('cp', ['-c', path.join(dir, 'meshes', file), path.join(dir, 'mesh.glb')])
   const preview = path.join(dir, 'meshes', `${file.replace(/\.glb$/, '')}-preview.png`)
   if (fs.existsSync(preview)) fs.copyFileSync(preview, path.join(dir, 'mesh-preview.png'))
 

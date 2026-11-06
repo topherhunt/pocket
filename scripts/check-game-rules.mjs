@@ -29,6 +29,19 @@ const form = starterForm(7)
 const at = (level) => ({ form, level })
 const foeAt = (level, f = form) => fighter('w', f, level)
 {
+  // Bug first: a creature felled during a won fight shared the XP, and a level brought it back at full health.
+  const p = new Party()
+  const felled = p.add(form, 5, 50, 20), stood = p.add(form, 5, 50, 20)
+  const foe = foeAt(5), pay = packXp(p.get(stood), [foe])
+  const mine = [{ id: felled, hp: 0, respect: 50 }, { id: stood, hp: 9, respect: 50 }]
+  const creatures = new Map(mine.map((m) => [m.id, { id: m.id, hp: m.hp, owner: 'you', fought: true }]))
+  const fight = { creatures, players: new Map([['you', { hp: 1 }]]) }
+  p.get(felled).xp = XP.toNext(5) - 1
+  const { levels } = p.settle(fight, { winner: 'players', fled: false, mine }, [foe])
+  check(p.get(felled).xp === XP.toNext(5) - 1 && p.get(felled).level === 5 && p.get(felled).hp === 0, 'a creature knocked out in a won fight earns no XP and stays down', `xp ${p.get(felled).xp}, L${p.get(felled).level}, hp ${p.get(felled).hp}`)
+  check(p.get(stood).xp === pay && levels.length === 0, 'the survivors split the whole win', `${p.get(stood).xp} of ${pay}`)
+}
+{
   // Bug first: a flat per-foe XP let a level-30 creature keep levelling on level-5 foes.
   const per = winXp(at(30), foeAt(5))
   check(per < XP.toNext(30) / 500, 'a level-30 creature gains under 0.2% of a level from a level-5 foe', `${per.toFixed(2)} of ${XP.toNext(30)}`)

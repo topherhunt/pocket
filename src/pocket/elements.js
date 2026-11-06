@@ -12,7 +12,7 @@ export const STRONG = {
   Frost: ['Flora', 'Water', 'Wind'],
   Venom: ['Water', 'Sinew'],
   Gloom: ['Sinew', 'Wind'],
-  Sinew: ['Stone', 'Frost'],
+  Sinew: ['Frost'],
 }
 
 /** The pairs that hit hardest, attacker -> defender. */

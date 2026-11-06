@@ -121,7 +121,8 @@ const WORLD = rec({
     settlements: arr(place({ people: str, r: num, yaw: num })),
     ruins: arr(place()),
     hermitages: arr(place({ r: num, yaw: num, foot: rec({ ...XYZ, nx: num, nz: num }) })),
-    labyrinths: arr(place({ reach: num })),
+    labyrinths: arr(place({ people: str, biome: str, r: num, yaw: num, reach: num, level: maybe(num) })),
+    forts: arr(place({ people: str, biome: str, r: num, yaw: num, level: num })),
     mouths: arr(place({ nx: num, nz: num })),
     vault: maybe(place({ r: num, yaw: num })),
     portals: arr(place({ biome: str, glade: str, r: num })),
@@ -158,7 +159,7 @@ export function validateWorld(w, key) {
   const P = w.places
   for (const k of ['spawn', 'wreck', 'survivor', 'hut']) room(P[k].room, `world.places.${k}.room`)
   if (P.vault !== null) room(P.vault.room, 'world.places.vault.room')
-  for (const k of ['towns', 'settlements', 'ruins', 'hermitages', 'labyrinths', 'mouths', 'portals', 'guardians']) P[k].forEach((q, i) => room(q.room, `world.places.${k}[${i}].room`))
+  for (const k of ['towns', 'settlements', 'ruins', 'hermitages', 'labyrinths', 'forts', 'mouths', 'portals', 'guardians']) P[k].forEach((q, i) => room(q.room, `world.places.${k}[${i}].room`))
   for (const k of Object.keys(P.safe)) room(Number(k), `world.places.safe.${k}`)
   w.roomBounds.forEach((b, k) => room(b.room, `world.roomBounds[${k}].room`))
   w.corruption.rooms.forEach((r, k) => room(r, `world.corruption.rooms[${k}]`))

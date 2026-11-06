@@ -61,6 +61,7 @@ export class Gates {
     this.byPair = new Map(this.edges.map((e) => [pair(e.a, e.b), e]))
     this.bold = false // she may cross a hard room on the way somewhere else
     this.shunned = new Map() // walk node id -> the threat she is steering clear of there
+    this.homing = false // on her way to a bed: the nearest bed by real distance, since a shun that outlasts its stalker can send a spent party to a far town
     this.refresh()
   }
 
@@ -97,7 +98,7 @@ export class Gates {
 
   /** What a metre into node `n` costs. */
   costAt(n) {
-    return (this.hard.has(n.room) ? HARD_COST : 1) * (this.shunned.has(n.id) ? SHUN_COST : 1)
+    return (this.hard.has(n.room) ? HARD_COST : 1) * (this.shunned.has(n.id) && !this.homing ? SHUN_COST : 1)
   }
 
   /** Whether she may cross graph edge `e` out of room `from`; `through` is a guardian she is going to meet at that door, or a Set of them. */

@@ -20,7 +20,7 @@ Elements are the **forces a creature embodies**, not substances it is made of. A
 | **Gloom** | Darkness, fear, the unseen | swamp, caverns |
 | **Sinew** | Pure body: claw, horn, bulk | forest, jungle, snow |
 
-Sinew is the "no element" creature: a bear is just a bear. It has few weaknesses and few strengths.
+Sinew is the "no element" creature: a bear is just a bear. It has few weaknesses and one strength.
 
 ## Matchups and their reasons
 
@@ -48,12 +48,11 @@ Sinew is the "no element" creature: a bear is just a bear. It has few weaknesses
 | Venom | Sinew | Poison sickens flesh |
 | Gloom | Sinew | Beasts fear the dark |
 | Gloom | Wind | What flies by sight is lost in the dark |
-| Sinew | Stone | Brute force breaks rock |
 | Sinew | Frost | Muscle shatters ice |
 
 **Extreme pairs:** Fire on Frost, Water on Fire, Stone on Fire, Wind on Venom.
 
-Every element has two or three strengths and two or three weaknesses.
+Every element has two or three strengths and two or three weaknesses, except Sinew, which is deliberately underpowered: Frost is its only strength.
 
 **Resists:** strong against also means resistant against, the same pair from the other side: an attack takes a third on an element strong against it, a fifth on an extreme pair. So Flora's attacks do a third on Fire, and Fire's a fifth on Water.
 

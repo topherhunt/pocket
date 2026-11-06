@@ -132,5 +132,13 @@ for (const b of ['forest', 'swamp', 'canyon', 'jungle', 'desert', 'snow']) {
   const ms = bs.flatMap((s) => s.ms), lv = bs.map((s) => mid(s.r))
   console.log(`  ${b.padEnd(7)} ${String(bs.length).padStart(4)}  ${Math.min(...lv)}-${Math.max(...lv)}`.padEnd(26) + `${mean(bs.map((s) => s.groups)).toFixed(1).padStart(8)} ${String(median(bs.map((s) => s.med))).padStart(12)} ${(mean(bs.map((s) => s.inBand)) * 100).toFixed(0).padStart(7)}%   ${TIER_ORDER.map((t) => ((ms.filter((m) => m.tier === t).length / ms.length) * 100).toFixed(0)).join('/')}`)
 }
+// ---- roads are thin: the same cells, read on a road and well off it
+{
+  const ids = wild.filter((r) => !r.corrupt).slice(0, 12).map((r) => r.id)
+  const count = (field) => ids.reduce((n, id) => n + run(id, { field }).groups.filter((g) => !g.lair).length, 0)
+  const road = count(() => 0), open = count(() => 0.5)
+  check(open > 0 && road > open * 0.1 && road < open * 0.3, `a road holds about a fifth of open ground's groups: ${road} v ${open}`)
+}
+
 console.log(`\n${failed ? `${failed} FAILED` : 'all passed'}`)
 process.exit(failed ? 1 : 0)

@@ -46,9 +46,9 @@ const EVEN_LEVEL = 50
 /** What a kind is worth at an even level: its tier and build, once she has fought it. */
 const potential = (form) => worth(formStats(form, EVEN_LEVEL))
 /** A rest is due when fewer than REST_FIT of her best levelled creatures hold REST_WALKER of their HP (a fresh bench creature walking out in their place must not read as fit, and one fragile creature must not send a strong party home), or her own HP falls below REST_HP. */
-const REST_WALKER = 0.55
+const REST_WALKER = 0.7
 const REST_FIT = 2
-const REST_SIX = 0.5 // ... or the six together hold less than this of their HP
+const REST_SIX = 0.7 // ... or the six together hold less than this of their HP
 /** Levels over the lowest ready door she will still take a nearer door at, so she climbs rung by rung. */
 const LADDER_NEAR = 6
 /** How far she walks to a fight she picks, and the band of a foe's worth over her strongest fit creature's: under PREY_MOST she wins, over PREY_LEAST it still pays. */
@@ -175,7 +175,6 @@ export class Bot {
     this.stageTried = new Map()
     this.passing = false
     this.heading = null // the walk node of the leg she is on
-    this.homing = false // on her way to a bed: re-routing round each threat kept a spent party circling in one room
     this.foe = null // the guardian she is walking up to: her lead is picked against it
     this.quarry = null // the lair she is walking to
     this.lairTried = new Map() // lair room -> her team's might when it last turned her back
@@ -248,6 +247,11 @@ export class Bot {
       const gate = this.#nextGate()
       if (gate !== null) {
         if (this.#takeGate(gate)) { this.gates.refresh(); yield this.#beat('quest-gate', gate.title) }
+        continue
+      }
+      const site = this.#nextMedal()
+      if (site !== null) {
+        if (this.#takeMedal(site)) yield this.#beat('medal', `${site.name} L${site.level} room ${site.room}, ${game.medals.count} of ${game.medals.total}`)
         continue
       }
       if (!this.swum && this.#seeksWater() && this.#swamps().some((id) => this.#typical(id) <= this.#top() + GRIND_OVER)) { this.#grind(); continue }
@@ -392,7 +396,7 @@ export class Bot {
         if (this.#shutAhead(x, z)) { this.gates.refresh(); return 'ran' }
         this.#step(x, z, Math.atan2(dx, dz), ground.roomAt(p.x, p.z))
         if (!game.fight.on && this.ticks % LOOK_EVERY === 0) {
-          if (!this.homing && this.#spotsDanger()) return 'ran'
+          if (!this.gates.homing && this.#spotsDanger()) return 'ran'
           this.#pick()
         }
         if (!game.fight.on) continue
@@ -456,11 +460,11 @@ export class Bot {
     if (l.kind !== 'guardian' && !this.game.locks.open(l)) throw new Error(`Bot: walked through shut lock ${l.id} from room ${from} to ${to}: ${this.#status()}`)
   }
 
-  // The first quest gate she can take the next step of: one in reach in a room she can hold, and for a fight, one she can stand up to. Null leaves her to the doors and the grind.
+  // The first quest she can take the next step of: one in reach in a room she can hold, and for a fight, one she can stand up to. Null leaves her to the doors and the grind.
   #nextGate() {
     const { game } = this, gates = game.questGates
     const reach = this.gates.reach(this.ground.roomAt(game.player.x, game.player.z))
-    for (const g of gates.gates) {
+    for (const g of gates.quests) {
       const s = gates.current(g)
       if (s === null || (s.kind === 'show' && !gates.ready(g, s))) continue
       if (s.kind === 'fight' && s.level + s.pack - 1 > this.#hold() + 1) continue
@@ -469,7 +473,28 @@ export class Bot {
     return null
   }
 
-  // One step of quest gate `g`, a fight on the spot included. True when that opened its door. She waits out the day where a step wants the dark.
+  // The nearest uncleared fort or labyrinth she can reach and hold her own in, each lost attempt asking a level more.
+  #nextMedal() {
+    const { game } = this, reach = this.gates.reach(this.ground.roomAt(game.player.x, game.player.z)), hold = this.#hold()
+    const open = game.medals.speakers().filter((p) => reach.has(p.room) && p.level + (this.fails.get(p.id) ?? 0) <= hold && this.#typical(p.room) <= hold + GRIND_OVER)
+    return open.length === 0 ? null : this.#nearestBy(open)
+  }
+
+  // One fight of site `p`. True when that cleared it.
+  #takeMedal(p) {
+    const { game } = this, had = game.medals.count
+    if (this.#stage(p)) return false
+    if (this.#restDue()) this.#rest()
+    this.#team()
+    if (this.#leg(p) !== 'ok' || Math.hypot(p.x - game.player.x, p.z - game.player.z) > TALK_M) return false
+    game.speak(p.id)
+    game.choose(p.id, 'go')
+    this.#spend('menu', HUMAN.hail)
+    if (game.fight.on && this.#fight() !== 'won') this.fails.set(p.id, (this.fails.get(p.id) ?? 0) + 1)
+    return game.medals.count > had
+  }
+
+  // One step of quest `g`, a fight on the spot included. True when that finished it. She waits out the day where a step wants the dark.
   #takeGate(g) {
     const { game } = this, gates = game.questGates, s = gates.current(g)
     const p = this.#nearestBy(gates.stepSpeakers(g).filter((q) => this.#typical(q.room) <= this.#hold() + GRIND_OVER))
@@ -488,7 +513,7 @@ export class Bot {
     return gates.done(g.n)
   }
 
-  /** Whether she needs a creature of an element for a shut ability lock or a quest gate's show step. */
+  /** Whether she needs a creature of an element for a shut ability lock or a quest's show step. */
   #lockWants(form) {
     const { locks, questGates } = this.game
     return questGates.wants(form) || locks.list.some((l) => !locks.open(l) && FORMS[form].elements.includes(l.element))
@@ -702,13 +727,13 @@ export class Bot {
     const towns = world.places.towns.filter(open), sites = world.places.settlements.filter(open)
     const beds = [{ bed: { place: 'hut', bed: 0 }, at: bedAt(world, { place: 'hut', bed: 0 }) }, ...towns.map((t) => ({ bed: { place: t.id, bed: 0 }, at: townBedAt(world, { place: t.id, bed: 0 }) })), ...sites.map((s) => ({ bed: { place: s.id, bed: 0 }, at: bedAt(world, { place: s.id, bed: 0 }) }))]
     const byNode = new Map(beds.map((q) => [nearestNode(world, q.at.x, q.at.z, this.ground.roomAt(q.at.x, q.at.z)), q]))
+    this.gates.homing = true
     const ids = this.#routeFrom((n) => byNode.has(n.id))
-    if (ids === null) return false
+    if (ids === null) { this.gates.homing = false; return false }
     const b = byNode.get(ids.at(-1))
     // A blackout on the way wakes her healed in her last bed, which is rest enough: retrying the far bed can loop on one hunter (a hard room's leak) forever.
-    this.homing = true
     const out = this.#leg(b.at)
-    this.homing = false
+    this.gates.homing = false
     if (out === 'ok') this.#sleepAt(b.bed.place)
     return true
   }
@@ -899,8 +924,8 @@ export class Bot {
     const { known, wholly } = this.gates
     const shut = (g) => !game.guardians.beaten(g.id) && !g.corrupt && !wholly.has(g.room) && !wholly.has(g.beyond) && !(known.has(g.room) && known.has(g.beyond))
     const doors = this.world.places.guardians.filter((g) => this.required.includes(g) || shut(g))
-    const ready = (g) => !game.guardians.beaten(g.id) && g.level + Math.min(FAIL_LEVELS, this.fails.get(g.id) ?? 0) <= top && (this.turned.get(g.id) ?? 0) < TURNED_MAX
-    const open = doors.filter((g) => !game.guardians.beaten(g.id) && g.level <= top)
+    const ready = (g) => !game.guardians.beaten(g.id) && game.medals.short(g.id) === 0 && g.level + Math.min(FAIL_LEVELS, this.fails.get(g.id) ?? 0) <= top && (this.turned.get(g.id) ?? 0) < TURNED_MAX
+    const open = doors.filter((g) => !game.guardians.beaten(g.id) && game.medals.short(g.id) === 0 && g.level <= top)
     const way = !this.swum && game.progress.guardians.size >= after && !this.gates.reach(here).has(room) ? this.gates.doors(here, room, new Set(open.map((g) => g.id))) : null
     const within = []
     for (const g of doors.filter(ready)) {
@@ -989,7 +1014,7 @@ export class Bot {
   // The clean doors the main line left shut that she far outlevels: each is a shorter way home on the long walks to the lairs.
   #spareDoors() {
     this.gates.refresh()
-    return this.world.places.guardians.filter((g) => !g.corrupt && !this.game.guardians.beaten(g.id) && g.level + KEEPER_OVER <= this.#top() && this.#routeFrom(nearestNode(this.world, g.x, g.z, g.room), g.id) !== null)
+    return this.world.places.guardians.filter((g) => !g.corrupt && !this.game.guardians.beaten(g.id) && this.game.medals.short(g.id) === 0 && g.level + KEEPER_OVER <= this.#top() && this.#routeFrom(nearestNode(this.world, g.x, g.z, g.room), g.id) !== null)
   }
 
   #lairDue() {
@@ -1026,7 +1051,11 @@ export class Bot {
       const way = gates.doors(here, room, all)
       if (way === null) throw new Error(`Bot: no doors lead to room ${room}: ${this.#status()}`)
       const id = [...way].at(-1)
-      if (this.#meet(doors.find((g) => g.id === id)) === 'lost') this.#rest()
+      if (game.medals.short(id) > 0) {
+        const site = this.#nextMedal()
+        if (site === null) this.#grind()
+        else this.#takeMedal(site)
+      } else if (this.#meet(doors.find((g) => g.id === id)) === 'lost') this.#rest()
     }
   }
 

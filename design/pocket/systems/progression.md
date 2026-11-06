@@ -16,12 +16,12 @@ Point 2 is half built: one level now means something (below), but nothing in the
 
 ## The ladder
 
-The **trail** (`trailOf`) is a visit order over the 37 clean rooms, derived from the graph so it survives re-rolls: each next room touches one already reached, one-way edges and locks allowed for. It cannot be one line. On seed 1 the longest simple path is 30 of 37 rooms and zig-zags between biomes, so the trail is a winding spine with short side pockets.
+Difficulty spreads as a **growth patch** (`growthOf`, `CONTENT.growth`), not along a line. The 37 clean rooms take a visit order derived from the graph so it survives re-rolls: each next room can be entered from some room already reached, one-way edges and locks allowed for, but it need not touch the room just before it. A seeded scatter and a cost for touching the last room spread the order out: on seed 1 only 16 of 36 steps touch the previous room. The early game still reads as a line, because few rooms are open then.
 
 - Each room's road baseline rises about 1.4 along the order: L1 at the wreck to about L52 in the vault room. Rooms a seed leaves past the vault continue the rise.
 - Inside a room: road at baseline, corners about +4 over it in every room including the first (`CONTENT.rise`).
 - Each creature rolls on two dice, ±1 to about L8, ±2 to about L20, ±3 after (`WILD.spread`), and every member of a pack rolls its own level, so a low one says nothing about the rest. Nothing on a road stands apart any more: the stray is whatever rolled high.
-- Corrupted rooms sit far off the trail at L65-85.
+- Corrupted rooms sit far off the order at L65-85.
 - A door stands at the higher baseline of its rooms plus 2. A corrupted guardian takes the baseline of its corrupted room, +2.
 - Each room has 1-2 path blockers on its roads at baseline +5-6, each with a way round through unexplored ground (`CONTENT.blockers`, `blockersOn` in `wild.js`). One lone creature, 1.3 times size, breathing gold, the same every day, and it stalks anyone who comes close.
 - Apex lairs stand at L38-46 whatever their room's level (`WILD.lair`), so a team about L50 can reach all six before the Vault door.
@@ -54,11 +54,11 @@ The fight budget and the exploration rule are one requirement: 100-200 creatures
 
 - **XP by level gap:** a foe above you pays `1.25^gap`, capped at 5 times, which is what makes a weak creature tagged into a high fight catch up fast. A foe below you pays `1/1.4^gap`: 3 under pays about a third, 5 under a fifth, 10 under 3% (`XP` in `party.js`). The gap is each creature's own, so raising a low fighter on low foes still pays that fighter.
 - **Level cost:** 8 lone equal foes of the same tier make a level, 3 at L1 and 6 at L2 (`XP.fights`, `XP.ramp`).
-- **Sharing:** every creature that fought splits a win equally, felled ones included, so a creature tagged in for one round earns its share. Nothing else pays XP: not walking, not the clock.
+- **Sharing:** you have to survive to earn XP. The creatures that fought and are still standing split a win equally, so one tagged in for a round earns its share and one knocked out earns nothing. Nothing else pays XP: not walking, not the clock.
 - **Packs** pay the sum of their members.
-- **A level heals:** the creature that levels goes to full health, a spent one included, so a level is a free stretch of road.
+- **A level heals:** the creature that levels goes to full health, so a level is a free stretch of road. A knocked-out creature cannot level.
 - **Feeding one creature fades:** a lead taking every win climbs until level-gap pay shrinks, settling about 5-6 levels over its room (calculated). There a level costs about 30 wins.
-- **Roads are worth little.** Their foes sit under your band by the time you reach them, so the XP that opens the door lies in the corners and pockets.
+- **Roads are worth little.** They hold about a fifth of the creatures of open ground (`WILD.roadQuiet`), and those sit under your band by the time you reach them, so the XP that opens the door lies off the road, in the corners and pockets.
 
 ## Staying gone
 

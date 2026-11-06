@@ -83,7 +83,7 @@ export async function mountPlay(ctx) {
   const wrecks = await Wrecks.create(scene, { opening: places.wreck, sites: game.world.wrecks, ground })
   const townProps = await Wrecks.groups(scene, { ground, groups: places.towns.map(layTownProps) })
   const settleReady = (s) => [[0, 0], [s.r, 0], [-s.r, 0], [0, s.r], [0, -s.r]].every(([dx, dz]) => { const o = tileOf(s.x + dx, s.z + dz); return tiles.has(tileName(o.i, o.j)) })
-  const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages], ground, ready: settleReady })
+  const settlements = new Settlements(scene, { sites: [...places.settlements, places.hut, ...places.hermitages, ...places.forts, ...places.labyrinths], ground, ready: settleReady })
   const people = await mountPeople({ scene, camera, world: game.world, ground, trainers: [...game.trainers.cast, ...game.guardians.keepers(), ...game.questGates.keepers()], whereabouts: () => game.trainers.whereabouts(), movers: () => game.trainers.movers() })
   const cardLayer = (form) => {
     const layer = creatures.wc.pictures.get(form.toLowerCase())
@@ -142,7 +142,7 @@ export async function mountPlay(ctx) {
     const out = [{ id: 'survivor', name: 'the survivor', ...game.host.survivorPlace() }, { id: elder.id, name: elder.name, x: elder.x, z: elder.z, elder: true }]
     for (const s of game.host.facts.settlements) out.push({ id: s.id, name: s.id, x: s.x, z: s.z })
     for (const s of game.host.scenes()) out.push({ id: s.id, name: s.name, x: s.x, z: s.z })
-    for (const s of game.questGates.speakers()) out.push({ id: s.id, name: s.name, x: s.x, z: s.z })
+    for (const s of [...game.questGates.speakers(), ...game.medals.speakers()]) out.push({ id: s.id, name: s.name, x: s.x, z: s.z })
     for (const t of game.trainers.roster) out.push({ id: t.id, name: t.name, x: t.x, z: t.z, trainer: true })
     if (game.progress.unlocks.swim && !game.progress.unlocks.rite) { const h = riteHermit(game.world); out.push({ id: 'rite', name: 'the swamp hermit', rite: true, x: h.x, z: h.z }) }
     return out

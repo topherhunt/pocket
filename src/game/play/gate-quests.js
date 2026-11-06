@@ -1,4 +1,4 @@
-// The quest gates in play (design/pocket/quests/gates.md): who speaks where, what each step takes, and the door seals until the quest is done. Three-free. The plan is pure (src/pocket/quests/gates.js); what she has done lives in Progress.
+// The quest gates in play (design/pocket/quests/gates.md): who speaks where, what each step takes, and the door seals until its gate's quests are done. Three-free. The plan is pure (src/pocket/quests/gates.js); what she has done lives in Progress.
 
 import { FORMS } from '../../pocket/stats.js'
 import { planGates } from '../../pocket/quests/gates.js'
@@ -19,7 +19,7 @@ const isNight = (hour) => hour >= 21 || hour < 4
 
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west']
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
-const compass = (dx, dz) => COMPASS[Math.round(((Math.atan2(dx, -dz) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 4)) % 8]
+export const compass = (dx, dz) => COMPASS[Math.round(((Math.atan2(dx, -dz) + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 4)) % 8]
 
 export class GateQuests {
   constructor(game) {
@@ -27,9 +27,10 @@ export class GateQuests {
     const names = new Map(game.host.facts.settlements.map((s) => [s.id, s.name]))
     this.plan = planGates(game.world, (t) => { if (!names.has(t.id)) throw new Error(`gates: no name for ${t.id}`); return names.get(t.id) })
     this.gates = this.plan.gates
+    this.quests = this.gates.flatMap((g) => g.quests)
     this.byEdge = new Map(this.gates.flatMap((g) => g.doors.map((d) => [d.edge, g])))
     this.toldAt = new Map()
-    this.fighting = null // the number of the gate whose fight is on
+    this.fighting = null // the number of the quest whose fight is on
   }
 
   #state(n) {
@@ -39,35 +40,40 @@ export class GateQuests {
   }
 
   done(n) {
-    return this.#state(n).step >= this.gates[n - 1].steps.length
+    return this.#state(n).step >= this.quests[n - 1].steps.length
   }
 
   get allDone() {
-    return this.gates.every((g) => this.done(g.n))
+    return this.quests.every((q) => this.done(q.n))
   }
 
-  /** The step gate `g` waits on, or null when it is done. */
+  /** Whether all of gate `g`'s quests are done. */
+  opened(g) {
+    return g.quests.every((q) => this.done(q.n))
+  }
+
+  /** The step quest `g` waits on, or null when it is done. */
   current(g) {
     const s = this.#state(g.n)
     return s.step >= g.steps.length ? null : g.steps[s.step]
   }
 
-  /** Whether quest gate `n`'s door on graph edge `edge` is shut. */
+  /** Whether the door on graph edge `edge` is shut by a gate's quests. */
   shut(edge) {
     const g = this.byEdge.get(edge)
-    return g !== undefined && !this.done(g.n)
+    return g !== undefined && !this.opened(g)
   }
 
   /** The seal id of the shut door whose disc holds (x, z), or -1. */
   sealedAt(x, z) {
     for (const g of this.gates) {
-      if (this.done(g.n)) continue
+      if (this.opened(g)) continue
       for (const d of g.doors) if (Math.hypot(x - d.x, z - d.z) <= LOCK_SEAL_M) return SEAL_ID + g.n
     }
     return -1
   }
 
-  /** Where gate `g`'s step in hand can be taken up: `[{ id, n, name, x, z, room }]`. */
+  /** Where quest `g`'s step in hand can be taken up: `[{ id, n, name, x, z, room }]`. */
   stepSpeakers(g) {
     const s = this.current(g), { got } = this.#state(g.n)
     if (this.#atKeeper(g, s)) return [this.#keeperSpeaker(g)]
@@ -78,14 +84,14 @@ export class GateQuests {
     return { id: g.keeper.id, n: g.n, name: g.keeper.name, x: g.keeper.x, z: g.keeper.z, room: g.keeper.room }
   }
 
-  /** Everyone she can hail: each shut gate's keeper, and whoever its step in hand is at. */
+  /** Everyone she can hail: each open quest's keeper, and whoever its step in hand is at. */
   speakers() {
-    return this.gates.filter((g) => !this.done(g.n)).flatMap((g) => (this.#atKeeper(g, this.current(g)) ? this.stepSpeakers(g) : [this.#keeperSpeaker(g), ...this.stepSpeakers(g)]))
+    return this.quests.filter((g) => !this.done(g.n)).flatMap((g) => (this.#atKeeper(g, this.current(g)) ? this.stepSpeakers(g) : [this.#keeperSpeaker(g), ...this.stepSpeakers(g)]))
   }
 
   /** The keepers, as people to draw. */
   keepers() {
-    return this.gates.map((g) => g.keeper)
+    return this.quests.map((g) => g.keeper)
   }
 
   /** Where speaker `id` stands. */
@@ -95,14 +101,14 @@ export class GateQuests {
     return s
   }
 
-  /** Whether she holds a creature of the element gate `g` asks to see. */
+  /** Whether she holds a creature of the element quest `g` asks to see. */
   shows(g) {
     return [...this.game.party.creatures.values()].some((c) => FORMS[c.form].elements.includes(g.element))
   }
 
   /** Whether `form` would answer a show step now waiting. */
   wants(form) {
-    return this.gates.some((g) => !this.done(g.n) && this.current(g).kind === 'show' && FORMS[form].elements.includes(g.element))
+    return this.quests.some((g) => !this.done(g.n) && this.current(g).kind === 'show' && FORMS[form].elements.includes(g.element))
   }
 
   /** Whether step `s` of `g` can be done now: the night and show steps wait on the world. */
@@ -127,16 +133,16 @@ export class GateQuests {
     return s.at[0].x === g.keeper.x && s.at[0].z === g.keeper.z
   }
 
-  #gateOf(id) {
-    const g = this.gates[Number(id.split(':')[1]) - 1]
-    if (g === undefined) throw new Error(`gates: no gate ${id}`)
+  #questOf(id) {
+    const g = this.quests[Number(id.split(':')[1]) - 1]
+    if (g === undefined) throw new Error(`gates: no quest ${id}`)
     return g
   }
 
   /** Speaker `id` hailed: `{ name, text, options }`. */
   speak(id) {
-    const g = this.#gateOf(id), s = this.current(g)
-    if (id === g.keeper.id && !this.#atKeeper(g, s)) return { id, name: g.keeper.name, text: `"${g.title}." This way stays shut until that is done.${this.#whereNext(g)}`, options: [] }
+    const g = this.#questOf(id), s = this.current(g)
+    if (id === g.keeper.id && !this.#atKeeper(g, s)) return { id, name: g.keeper.name, text: `"${g.title}." I will not lift my bar until that is done.${this.#whereNext(g)}`, options: [] }
     if (!this.ready(g, s)) return { id, name: s.who, text: s.wait, options: [] }
     const options = s.options === undefined ? [{ id: 'go', label: s.go }] : s.options.map((o) => ({ id: o.id, label: o.label }))
     return { id, name: s.who, text: s.say, options: [...options, { id: 'leave', label: 'Not yet' }] }
@@ -144,7 +150,7 @@ export class GateQuests {
 
   /** Option `option` of speaker `id` chosen. */
   choose(id, option) {
-    const g = this.#gateOf(id), s = this.current(g), state = this.#state(g.n), { game } = this
+    const g = this.#questOf(id), s = this.current(g), state = this.#state(g.n), { game } = this
     if (option === 'leave') return { id, name: s.who, text: 'You step back, for now.', options: [] }
     if (!this.ready(g, s)) throw new Error(`gates: ${id} is not ready`)
     if (s.kind === 'fight') {
@@ -173,8 +179,10 @@ export class GateQuests {
     state.got = []
     state.wave = 0
     if (this.done(g.n)) {
-      game.notices.push(`The way stands open: ${g.title}.`)
-      return { id, name: who, text: said === '' ? 'The bars lift. The way on is open.' : said, options: [] }
+      const gate = this.gates[g.gate - 1], left = gate.quests.filter((q) => !this.done(q.n)).length
+      game.notices.push(left === 0 ? `The way stands open: ${g.title}.` : `${g.title}: one bar lifts, ${left} still hold the way.`)
+      if (g.medal) game.notices.push(`A medal for that: ${game.medals.count} of ${game.medals.total}.`)
+      return { id, name: who, text: said === '' ? (left === 0 ? 'The bars lift. The way on is open.' : 'One bar lifts. Others still hold the way.') : said, options: [] }
     }
     const next = this.current(g), where = this.#whereNext(g)
     game.notices.push(`${g.title}: ${next.who} next.${where}`)
@@ -182,27 +190,30 @@ export class GateQuests {
     return this.speak(this.#atKeeper(g, next) ? g.keeper.id : `${g.keeper.id}:0`)
   }
 
-  /** The fight a gate asked for is over: a win moves the quest on, anything else leaves the step to try again. */
+  /** The fight a quest asked for is over: a win moves the quest on, anything else leaves the step to try again. */
   fightDone(result) {
     const n = this.fighting
-    if (n === null) throw new Error('gates: no gate fight is on')
+    if (n === null) throw new Error('gates: no quest fight is on')
     this.fighting = null
     if (result.winner !== 'players' || result.fled) return
-    const g = this.gates[n - 1], s = this.current(g), state = this.#state(n)
+    const g = this.quests[n - 1], s = this.current(g), state = this.#state(n)
     state.wave++
     if (state.wave < s.waves) this.game.notices.push(`They fall back. ${s.waves - state.wave} more to come.`)
     else this.#advance(g, null, '')
   }
 
-  /** One frame: a shut door she walks up to says who holds it. */
+  /** One frame: a shut door she walks up to says who holds it, nearest keeper first. */
   update() {
     const { game } = this, { x, z } = game.player, now = game.clock.seconds
     for (const g of this.gates) {
-      if (this.done(g.n) || now < (this.toldAt.get(g.n) ?? -Infinity)) continue
+      if (this.opened(g) || now < (this.toldAt.get(g.n) ?? -Infinity)) continue
       if (!g.doors.some((d) => Math.hypot(x - d.x, z - d.z) <= NOTICE_M)) continue
       this.toldAt.set(g.n, now + NOTICE_EVERY_S)
-      const dx = g.keeper.x - x, dz = g.keeper.z - z, d = Math.hypot(dx, dz)
-      game.notices.push(d < SAME_SPOT_M ? `The way is shut. ${cap(g.keeper.name)} holds it.` : `The way is shut. ${cap(g.keeper.name)} holds it, ${(d / 1000).toFixed(1)} km ${compass(dx, dz)}, in the ${g.keeper.biome}.`)
+      const left = g.quests.filter((q) => !this.done(q.n))
+      const { keeper } = left.reduce((b, q) => (Math.hypot(q.keeper.x - x, q.keeper.z - z) < Math.hypot(b.keeper.x - x, b.keeper.z - z) ? q : b))
+      const dx = keeper.x - x, dz = keeper.z - z, d = Math.hypot(dx, dz)
+      const more = left.length > 1 ? ` ${left.length} bars hold this way.` : ''
+      game.notices.push(d < SAME_SPOT_M ? `The way is shut.${more} ${cap(keeper.name)} holds one.` : `The way is shut.${more} ${cap(keeper.name)} holds one, ${(d / 1000).toFixed(1)} km ${compass(dx, dz)}, in the ${keeper.biome}.`)
     }
   }
 }

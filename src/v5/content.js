@@ -10,8 +10,8 @@ export const CONTENT = {
   hopStep: 1.5, // levels per hop inside a tier, from the tier's entry rooms
   half: 2, // raw levels only: the spread of a room while places are sited
   rise: 4, // a room's band runs from its level on the roads to this far over it at its far corners (danger.md, The gradient)
-  // The trail (systems/progression.md, The ladder): a visit order over the clean rooms, with road levels rising evenly from just over the wreck to `top` in the vault room. `follow` is the raw-level discount for walking on from the room just reached, which is what makes it wind instead of sweeping biome by biome. Corrupted rooms sit off it at `corrupt`.
-  trail: { top: 52, follow: 6, corrupt: [65, 85] },
+  // The growth patch (systems/progression.md, The ladder): an order over the clean rooms, each next room entered from any reached so far, with road levels rising evenly from just over the wreck to `top` in the vault room. `scatter` is the seeded spread on a room's raw level when its turn is picked, `apart` what touching the last room adds, so the patch spreads instead of walking a line. `corrupt` is the band of the wholly corrupted rooms.
+  growth: { top: 52, scatter: 12, apart: 6, corrupt: [65, 85] },
   // `over`: a door stands this far over the higher baseline (a corrupted door over its corrupted room's). `doorJump`: same-biome rooms further apart than this get a door too. `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
   guard: { over: 2, doorJump: 6, visibleJump: 8, seasonedFrom: 25, formidableFrom: 42 },
   poi: { min: 2, max: 3, mediumMax: 3 }, // major plus medium per room: wanted range (the cap binds optional kinds only), and mediums alone
@@ -19,6 +19,8 @@ export const CONTENT = {
   settlements: [2, 3], // per people, seeded (C17)
   swimShare: 0.36, // share of the clean guardians beaten before the swim quest opens: ledger Movement and water, 50-75% of the way to the Vault, tuned on check-v5-play
   vaultClimb: 3, // the vault's room is at most this far under the top snow level
+  // Forts and labyrinths, the places that hold medals (quests/gates.md, Medals), one to a room, spread evenly along the growth. Of each three, a fort `over` its room, a fort `highOver` it that you learn to leave until later, and a labyrinth `over` it, none above `top`.
+  medals: { sites: 18, over: 2, highOver: 18, top: 50 },
   hermitsPerBiome: 2, hermitApart: 2, // hops between a biome's two hermit huts
   corrupt: { share: 0.3, biomeMax: 0.5, zoneOdds: [0.35, 0.25], glades: [1, 3] }, // wholly corrupted rooms as a share of rooms and at most `biomeMax` of any biome's; odds a clean wild room holds a first, then a second zone
   hard: { share: 0.15 }, // rooms per biome where formidable and apex creatures spawn (at least 1)
@@ -37,7 +39,7 @@ const PEOPLE_OF = { forest: 'leafkin', canyon: 'windsworn', swamp: 'mirefolk', s
 const COAST_HERMITS = new Set(['swamp', 'desert'])
 const BIOMES = ['forest', 'swamp', 'canyon', 'jungle', 'desert', 'snow']
 
-// Size of each point of interest. `fort` is reserved: no plan places it.
+// Size of each point of interest.
 export const POI_SIZE = {
   town: 'major', settlement: 'major', ruin: 'major',
   vault: 'major',
@@ -45,7 +47,7 @@ export const POI_SIZE = {
   loot: 'minor', nest: 'minor', survivor: 'none',
 }
 // The kinds src/v5/places.js sites; the rest are planned counts only.
-const SITED = new Set(['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'vault', 'labyrinth', 'cave', 'hermitage'])
+const SITED = new Set(['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'vault', 'labyrinth', 'fort', 'cave', 'hermitage'])
 const APEX = Object.entries(HABITATS).filter(([, H]) => Object.values(H.forms).includes('A') && !H.ground.every((g) => ['stream', 'still', 'cave', 'depths'].includes(g))).map(([family, H]) => ({ family, biomes: H.biomes })).sort((a, b) => (a.family < b.family ? -1 : 1))
 
 /** Ids of the edges the room labs wall off: `lostBy` maps a room id to the neighbour ids whose exits that room lost; an exit lost at either end blocks the edge. */
@@ -93,12 +95,13 @@ export function planContent(fullGraph, { seed = 1, lost = new Set() } = {}) {
 
   const hard = pickHard(graph, adj, ring, raw, cut, new Set(), vaultRoom, major, (id) => has(id, 'hermitage'), shortfalls)
   const corrupt = pickCorrupt(graph, adj, ring, raw, pois, hard, rr)
-  const trail = trailOf(graph, adj, opening, corrupt, hard, raw, vaultRoom)
-  const level = trailLevels(graph, ring, corrupt, raw, trail, vaultRoom)
+  const order = growthOf(graph, adj, opening, corrupt, raw, vaultRoom, rr)
+  const level = growthLevels(graph, ring, corrupt, raw, order, vaultRoom)
   const bands = rooms.map((r) => ({ lo: level[r.id], hi: level[r.id] + CONTENT.rise }))
-  const guardians = guardRecords(graph, bands, planGuards(graph, level, corrupt, trail))
+  const guardians = guardRecords(graph, bands, planGuards(graph, level, corrupt, order))
   const outLocks = [...locks, ...guardians.map((g, i) => ({ id: locks.length + i, edge: g.edge, kind: 'guardian', guardian: g.id, what: `a level ${g.level} ${g.tier} creature stands guard`, key: null, order: null }))]
   checkReach(graph, guardians)
+  placeMedalSites(order.filter((id) => !ring.has(id) && id !== vaultRoom && !has(id, 'town')), level, pois, add)
   add(opening.wreckRoom, { kind: 'corruption', glades: glades(opening.wreckRoom), guard: seedGuard(bands[opening.wreckRoom]) })
   for (const id of corrupt) add(id, { kind: 'corruption', whole: true, glades: 0 })
 
@@ -248,39 +251,54 @@ function pickCorrupt(graph, adj, ring, raw, pois, hard, rr) {
   return picked
 }
 
-/** The clean rooms in the order a party meets them, wreck and town first: each next room can be entered from those already reached (a one-way edge only a to b, a lock only with its key room reached). The lowest raw level goes next, with `follow` off it for a room touching the last one reached, unless that room is hard. The vault room waits until nothing else can go. */
-function trailOf(graph, adj, opening, corrupt, hard, raw, vaultRoom) {
+/** The clean rooms in the order difficulty reaches them, wreck and town first: each next room can be entered from those already reached (a one-way edge only a to b, a lock only with its key room reached), not necessarily from the last one. The vault room waits until nothing else can go. */
+function growthOf(graph, adj, opening, corrupt, raw, vaultRoom, rr) {
   const { rooms, edges, locks } = graph
+  const { scatter, apart } = CONTENT.growth
   const clean = rooms.filter((r) => !corrupt.has(r.id)).map((r) => r.id)
-  const trail = [opening.wreckRoom, opening.townRoom], seen = new Set(trail)
+  const order = [opening.wreckRoom, opening.townRoom], seen = new Set(order)
   const enters = (id) => edges.some((e) => (e.lock === null || seen.has(locks[e.lock].key)) && ((e.b === id && seen.has(e.a)) || (e.a === id && !e.oneWay && seen.has(e.b))))
-  while (trail.length < clean.length) {
+  while (order.length < clean.length) {
     const open = clean.filter((id) => !seen.has(id) && enters(id))
-    if (!open.length) throw new Error(`content: the trail stops at ${trail.length} of ${clean.length} clean rooms`)
-    const others = open.filter((id) => id !== vaultRoom), last = trail.at(-1)
-    const cost = (id) => raw[id] - (adj[last].includes(id) && !hard.has(id) ? CONTENT.trail.follow : 0)
+    if (!open.length) throw new Error(`content: growth stops at ${order.length} of ${clean.length} clean rooms`)
+    const others = open.filter((id) => id !== vaultRoom), last = order.at(-1)
+    const cost = (id) => raw[id] + scatter * rr(id, 0x6e0) + (adj[last].includes(id) ? apart : 0)
     const next = (others.length ? others : open).reduce((m, id) => (cost(id) < cost(m) || (cost(id) === cost(m) && id < m) ? id : m))
-    trail.push(next)
+    order.push(next)
     seen.add(next)
   }
-  return trail
+  return order
 }
 
-/** Road levels: the opening pair at 1, the trail's other rooms rising evenly to `top` in the vault room, any rooms the graph only opens past the vault going on at that rate; corrupted rooms spread over their own band by raw level. */
-function trailLevels(graph, ring, corrupt, raw, trail, vaultRoom) {
-  const { top, corrupt: [cLo, cHi] } = CONTENT.trail
+/** Forts and labyrinths on `open`, rooms in growth order; a labyrinth already in a room takes that room's turn. */
+function placeMedalSites(open, level, pois, add) {
+  const { sites, over, highOver, top } = CONTENT.medals
+  if (open.length < sites) throw new Error(`content: ${open.length} rooms for ${sites} medal sites`)
+  for (let k = 0; k < sites; k++) {
+    const id = open[Math.floor(((k + 0.5) * open.length) / sites)], high = k % 3 === 1
+    const lvl = Math.min(top, level[id] + (high ? highOver : over))
+    const stands = pois[id].find((p) => p.kind === 'labyrinth')
+    if (stands !== undefined) stands.level = lvl
+    else add(id, { kind: k % 3 === 2 ? 'labyrinth' : 'fort', level: lvl })
+  }
+  for (const id of open) for (const p of pois[id]) if (p.kind === 'labyrinth' && p.level === undefined) p.level = Math.min(top, level[id] + over)
+}
+
+/** Road levels: the opening pair at 1, the order's other rooms rising evenly to `top` in the vault room, any rooms the graph only opens past the vault going on at that rate; corrupted rooms spread over their own band by raw level. */
+function growthLevels(graph, ring, corrupt, raw, order, vaultRoom) {
+  const { top, corrupt: [cLo, cHi] } = CONTENT.growth
   const level = new Array(graph.rooms.length).fill(1)
-  const rest = trail.filter((id) => !ring.has(id)), rise = (top - 2) / (rest.indexOf(vaultRoom) + 1)
+  const rest = order.filter((id) => !ring.has(id)), rise = (top - 2) / (rest.indexOf(vaultRoom) + 1)
   rest.forEach((id, k) => { level[id] = Math.round(2 + rise * (k + 1)) })
   const off = [...corrupt].sort((a, b) => raw[a] - raw[b] || a - b)
   off.forEach((id, k) => { level[id] = Math.round(cLo + (cHi - cLo) * k / Math.max(1, off.length - 1)) })
   return level
 }
 
-/** A guardian on every unlocked door (one-way drops included, entered from `a`) between different biomes, on every door into a wholly corrupted room (that one is corrupted too), and between same-biome clean rooms more than `doorJump` apart. A clean door faces whoever reaches it first on the trail. The wreck-to-town door joins two forest rooms, so it is never held. */
-function planGuards(graph, level, corrupt, trail) {
+/** A guardian on every unlocked door (one-way drops included, entered from `a`) between different biomes, on every door into a wholly corrupted room (that one is corrupted too), and between same-biome clean rooms more than `doorJump` apart. A clean door faces whoever the growth reaches first. The wreck-to-town door joins two forest rooms, so it is never held. */
+function planGuards(graph, level, corrupt, order) {
   const { rooms, edges } = graph
-  const at = new Map(trail.map((id, k) => [id, k]))
+  const at = new Map(order.map((id, k) => [id, k]))
   const guards = []
   for (const e of edges) {
     if (e.lock !== null) continue

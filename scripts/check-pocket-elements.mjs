@@ -20,7 +20,7 @@ const extremes = [...bible.matchAll(new RegExp(`(${names}) on (${names})`, 'g'))
 const ours = (table, sep) => Object.entries(table).flatMap(([a, bs]) => bs.map((b) => `${a}${sep}${b}`))
 
 const sameSet = (a, b) => a.length === b.length && a.every((x) => b.includes(x))
-check(strengths.length === 22, 'the bible lists 22 strengths', `${strengths.length}`)
+check(strengths.length === 21, 'the bible lists 21 strengths', `${strengths.length}`)
 check(sameSet(ours(STRONG, '>'), strengths), 'STRONG is exactly the bible strengths', ours(STRONG, '>').filter((s) => !strengths.includes(s)).join(' '))
 check(sameSet(ours(EXTREME, '>'), extremes), 'EXTREME is exactly the bible extreme pairs', extremes.join(' '))
 check(ours(EXTREME, '>').every((p) => ours(STRONG, '>').includes(p)), 'every extreme pair is a strength')
@@ -28,7 +28,7 @@ check(ours(STRONG, '>').every((p) => !ours(STRONG, '>').includes(p.split('>').re
 
 for (const e of ELEMENTS) {
   const n = STRONG[e].length, weak = ELEMENTS.filter((a) => STRONG[a].includes(e)).length
-  check(n >= 2 && n <= 3, `${e} has two or three strengths`, `${n}`)
+  check(e === 'Sinew' ? n === 1 : n >= 2 && n <= 3, `${e} has ${e === 'Sinew' ? 'only Frost' : 'two or three strengths'}`, `${n}`)
   check(weak >= 2 && weak <= 3, `${e} has two or three weaknesses`, `${weak}`)
 }
 

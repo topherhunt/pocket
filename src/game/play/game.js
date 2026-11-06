@@ -19,6 +19,7 @@ import { CARE_EVENTS } from './care.js'
 import { evolveWalkers, waitingKinds } from './evolve.js'
 import { FightHost } from './fight-host.js'
 import { GateQuests, isGateFight } from './gate-quests.js'
+import { MedalSites, MEDAL_SPEAKER, isMedalFight } from './medal-sites.js'
 import { installGuardians } from './guardians.js'
 import { Locks } from './locks.js'
 import { Progress } from './progress.js'
@@ -95,6 +96,7 @@ export class PocketGame {
     this.guardians = installGuardians(this, { corrupt })
     this.locks = new Locks(this)
     this.questGates = new GateQuests(this)
+    this.medals = new MedalSites(this)
     this.trade = new Trade(this)
     this.trainers = new Trainers(this)
     this.surveying = false
@@ -158,9 +160,11 @@ export class PocketGame {
       case 'rite': return learnRite(this)
       case 'speak':
         this.#near(ev.id)
+        if (ev.id.startsWith(MEDAL_SPEAKER)) return this.medals.speak(ev.id)
         return ev.id.startsWith(GATE_SPEAKER) ? this.questGates.speak(ev.id) : this.host.speak(ev.id, this.clock.seconds)
       case 'choose':
         this.#near(ev.id)
+        if (ev.id.startsWith(MEDAL_SPEAKER)) return this.medals.choose(ev.id, ev.option)
         return ev.id.startsWith(GATE_SPEAKER) ? this.questGates.choose(ev.id, ev.option) : this.host.choose(ev.id, ev.option, this.clock.seconds)
       case 'press': return this.fight.press(ev.id)
       case 'sleep': return this.#sleep(ev.bed, ev.room === true)
@@ -242,6 +246,7 @@ export class PocketGame {
   #speakerAt(id) {
     if (id === 'survivor') return this.host.survivorPlace()
     if (id.startsWith(GATE_SPEAKER)) return this.questGates.at(id)
+    if (id.startsWith(MEDAL_SPEAKER)) return this.medals.at(id)
     if (id.startsWith('quest:')) {
       const scene = this.host.scenes().find((q) => q.id === id)
       if (scene === undefined) throw new Error(`PocketGame: ${id} is not a scene she can stand in`)
@@ -310,6 +315,7 @@ export class PocketGame {
     this.trainers.fightDone(result, enc)
     if (enc.quest !== undefined) {
       if (isGateFight(enc)) this.questGates.fightDone(result)
+      else if (isMedalFight(enc)) this.medals.fightDone(result)
       else this.host.questFight(result.winner === 'players' && !result.fled)
     }
     if (result.tamed !== null) {

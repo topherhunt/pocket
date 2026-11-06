@@ -222,4 +222,4 @@ export const PREMISES = [
 ]
 
 /** Keepers' names, drawn by seed. */
-export const KEEPERS = ['Hobb Greyhand', 'Sister Maren', 'Old Tam', 'Ysolde of the Gate', 'Captain Reeve', 'Dunstan Two-Keys', 'Marrow-Anne', 'Goodman Pike', 'Ness Longwatch', 'the Bailiff', 'Corporal Wren', 'Aunt Hespera', 'Ser Oswin the Tired', 'Brother Latch']
+export const KEEPERS = ['Hobb Greyhand', 'Sister Maren', 'Old Tam', 'Ysolde of the Gate', 'Captain Reeve', 'Dunstan Two-Keys', 'Marrow-Anne', 'Goodman Pike', 'Ness Longwatch', 'the Bailiff', 'Corporal Wren', 'Aunt Hespera', 'Ser Oswin the Tired', 'Brother Latch', 'Mother Quill', 'Jory Saltfoot', 'Edda Three-Rings', 'Warden Coll', 'Tobin Half-Measure', 'the Reeve of Ash', 'Linnet Oakes', 'Grandfather Sorrel', 'Sergeant Bray', 'Wick the Lamplighter', 'Dame Thessaly', 'Pell Ferrier']

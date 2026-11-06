@@ -8,7 +8,7 @@ const LIFT_M = 1.5 // lines and points ride this far over the ground they name
 const PILLAR_M = 60
 const EDGE = { path: 0x6bd36b, bridge: 0xf2d24a, ladder: 0xf29a3d, rope: 0xf29a3d, drop: 0xe0524d, hidden: 0x8a8a8a, door: 0xd24ad2 }
 const NODE = { glade: 0xa8f0a8, exit: 0xffffff, door: 0xd24ad2, feature: 0x5aa8ff, lair: 0xff5a5a }
-const PLACE = { towns: 0xffd24a, settlements: 0xffa84a, ruins: 0xb0b0b0, hermitages: 0xc9a0ff, labyrinths: 0x9a6bff, mouths: 0x7a5a3a, portals: 0x4affee, vault: 0x4affee, wreck: 0xffffff, hut: 0xffffff, docks: 0x4aa8ff }
+const PLACE = { towns: 0xffd24a, settlements: 0xffa84a, ruins: 0xb0b0b0, hermitages: 0xc9a0ff, labyrinths: 0x9a6bff, forts: 0xc05040, mouths: 0x7a5a3a, portals: 0x4affee, vault: 0x4affee, wreck: 0xffffff, hut: 0xffffff, docks: 0x4aa8ff }
 const GUARDIAN = 0xff3030
 const GUARDIAN_DOOR = 0xff9a30
 
@@ -97,7 +97,7 @@ export function createOverlay({ THREE, scene, world }) {
     },
     places() {
       const P = world.places, list = []
-      for (const k of ['towns', 'settlements', 'ruins', 'hermitages', 'labyrinths', 'mouths', 'portals']) for (const q of P[k]) list.push({ x: q.x, y: q.y, z: q.z, c: PLACE[k], h: k === 'towns' ? 120 : PILLAR_M })
+      for (const k of ['towns', 'settlements', 'ruins', 'hermitages', 'labyrinths', 'forts', 'mouths', 'portals']) for (const q of P[k]) list.push({ x: q.x, y: q.y, z: q.z, c: PLACE[k], h: k === 'towns' ? 120 : PILLAR_M })
       if (P.vault !== null) list.push({ x: P.vault.x, y: P.vault.y, z: P.vault.z, c: PLACE.vault, h: 120 })
       for (const k of ['wreck', 'hut']) list.push({ x: P[k].x, y: P[k].y, z: P[k].z, c: PLACE[k], h: 80 })
       for (const d of world.docks) list.push({ x: d.x, y: d.y, z: d.z, c: PLACE.docks, h: 30 })

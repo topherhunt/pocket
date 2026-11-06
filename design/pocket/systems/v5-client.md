@@ -43,6 +43,8 @@ Status: architecture adopted 2026-11-03 under Topher's mandate (`00-requirements
 4. **dress:** flora keep-outs, hut trees, species mapped to the real generator banks.
 5. **pack:** tiles, LOD collapse, encoding; manifest last. Quantized buffers first; meshopt encoding only if the size gate demands it (it would add a bake-only dependency).
 
+Every completed bake prunes `tmp/world-cache` to the 3 most recently used folders of each stage (`scripts/bake/prune.mjs`; gate `check-bake-prune`), which caps it near 2 GB. Going back to older sources simply re-bakes.
+
 The source today is 29.8M triangles over 90 rooms (up to 880k a room), 3.7x the §9 estimate, so the collapse ratio and package size are measured by gate, not assumed.
 
 ## B. The client

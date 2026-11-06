@@ -3,7 +3,7 @@
 //   node scripts/bake/world.mjs [--seed 1] [--rooms 42] [--relief r] [--only fixture|id,id,..] [--out dir] [--jobs 3] [--rss 4096] [--check 1]
 //
 // --check 1 bakes nothing: it exits 0 when every stage is cached and the package for this key is in place (and is public/world/latest.json for a full bake), else exits 3 naming the first stale stage. scripts/ensure-bake.mjs runs it.
-// A full bake also moves public/world/latest.json to the new key and deletes the older keyed folders there.
+// A full bake also moves public/world/latest.json to the new key and deletes the older keyed folders there. Every bake then prunes the stage cache (prune.mjs).
 // --only fixture bakes the opening room, the first town's room and one neighbour (default out tmp/world-fixture). Terra and pack run in child processes, each polled for resident memory and killed past --rss MB.
 import { join, resolve } from 'node:path'
 import { mkdirSync, rmSync, readFileSync, readdirSync } from 'node:fs'
@@ -20,7 +20,8 @@ import { hop } from '../../src/v5/move.js'
 import { SEED as MACRO_SEED } from '../../src/v2/config.js'
 import { BAKE_DIR } from '../../src/v3/bake.js'
 import { loadMacroNode } from '../lib/v4-macro.mjs'
-import { ROOT, FAR_STEP, parseArgs, hashBytes, hashText, hashSources, macroHash, readBundle, atomicWrite, stageDir, isDone, markDone } from './lib.mjs'
+import { ROOT, CACHE, FAR_STEP, parseArgs, hashBytes, hashText, hashSources, macroHash, readBundle, atomicWrite, stageDir, isDone, markDone } from './lib.mjs'
+import { pruneCache } from './prune.mjs'
 import { dressFlora, CANOPY } from './dress.mjs'
 import { biomeLayer } from '../../src/world/ground-layers.js'
 
@@ -504,6 +505,7 @@ if (!OUT.startsWith(join(ROOT, 'tmp'))) {
   atomicWrite(join(ROOT, 'public/world/latest.json'), JSON.stringify({ key: KEY }))
   for (const f of readdirSync(join(ROOT, 'public/world'))) if (/^[0-9a-f]{16}$/.test(f) && f !== KEY) rmSync(join(ROOT, 'public/world', f), { recursive: true })
 }
+log(`cache: pruned ${pruneCache(CACHE, [terraDir, siteDir, dressDir, packDir]).length} stale stage folders`)
 
 // ---- report.
 const kinds = {}

@@ -3,7 +3,7 @@ import { hash32 } from '../sim/score.js'
 import { mulberry32 } from '../sim/mathx.js'
 import { MOVE, dist2 } from './sculpt.js'
 import { HUT, PLAN } from '../v2/layers/hut.js'
-import { SETTLEMENTS, HERMIT, VAULT } from '../v2/layers/settlements.js'
+import { SETTLEMENTS, HERMIT, VAULT, MEDAL_SITE } from '../v2/layers/settlements.js'
 import { OPENING } from '../v2/layers/opening.js'
 import { WRECK } from '../v2/layers/wrecks.js'
 import { SURVIVOR_PACES } from '../v2/talk/pocket-host.js'
@@ -260,7 +260,7 @@ function siteMouth(G, d, id) {
  * - `safe` { [roomId]: [{ id, kind, x, z, r }] } discs the wild spawner keeps clear.
  */
 export function sitePlaces({ graph, content, ground, seed }) {
-  const out = { spawn: null, hutTrees: [], wreck: null, survivor: null, hut: null, towns: [], settlements: [], ruins: [], hermitages: [], labyrinths: [], mouths: [], vault: null, portals: [], zones: [], guardians: [], safe: {} }
+  const out = { spawn: null, hutTrees: [], wreck: null, survivor: null, hut: null, towns: [], settlements: [], ruins: [], hermitages: [], labyrinths: [], forts: [], mouths: [], vault: null, portals: [], zones: [], guardians: [], safe: {} }
   const grids = new Map()
   const grid = (id) => {
     if (!grids.has(id)) {
@@ -271,7 +271,7 @@ export function sitePlaces({ graph, content, ground, seed }) {
     return grids.get(id)
   }
   const safe = (G, id, kind, x, z, r) => (out.safe[G.id] ??= []).push({ id, kind, x, z, r })
-  const ORDER = ['town', 'settlement', 'ruin', 'vault', 'labyrinth', 'cave', 'hermitage']
+  const ORDER = ['town', 'settlement', 'ruin', 'vault', 'labyrinth', 'fort', 'cave', 'hermitage']
   let townIx = 0, hermIx = 0
   const towns = []
   for (const room of [...content.rooms].sort((a, b) => a.id - b.id)) {
@@ -326,7 +326,12 @@ export function sitePlaces({ graph, content, ground, seed }) {
         safe(G, 'vault', 'vault', d.x, d.z, VAULT.r)
       } else if (kind === 'labyrinth') {
         const d = takeGlade(G, taken, by((o) => (o.deg <= 1 ? 0 : 1e6) - dCentre(G, o)), 'a labyrinth')
-        out.labyrinths.push({ id: `${Math.round(d.x)},${Math.round(d.z)}`, x: d.x, y: d.y, z: d.z, reach: d.r, room: room.id, glade: d.id })
+        out.labyrinths.push({ id: `labyrinth${out.labyrinths.length}`, people: 'labyrinth', biome: room.biome, x: d.x, y: d.y, z: d.z, r: MEDAL_SITE.labyrinth.r, yaw: yawToExit(G, d), seed: hash32(seed, Math.round(d.x), Math.round(d.z), 93) >>> 0, reach: d.r, room: room.id, glade: d.id, level: p.level ?? null })
+        safe(G, out.labyrinths.at(-1).id, 'labyrinth', d.x, d.z, MEDAL_SITE.labyrinth.r)
+      } else if (kind === 'fort') {
+        const d = takeGlade(G, taken, by((o) => dCentre(G, o)), 'a fort')
+        out.forts.push({ id: `fort${out.forts.length}`, people: 'fort', biome: room.biome, x: d.x, y: d.y, z: d.z, r: MEDAL_SITE.fort.r, yaw: yawToExit(G, d), seed: hash32(seed, Math.round(d.x), Math.round(d.z), 94) >>> 0, room: room.id, glade: d.id, level: p.level })
+        safe(G, out.forts.at(-1).id, 'fort', d.x, d.z, MEDAL_SITE.fort.r)
       } else if (kind === 'cave') {
         const d = takeGlade(G, taken, by((o) => -dCentre(G, o)), 'a cave mouth')
         out.mouths.push({ ...siteMouth(G, d, `cave${p.cave}.${p.mouth}`), cave: p.cave, mouth: p.mouth, comesOut: p.comesOut, rememberers: p.rememberers === true })

@@ -26,6 +26,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { MODELS, createMeshTask, waitForTask, download, estimateCredits, uploadImage } from '../../creatures/tripo.mjs'
 import { createTrellisTask, waitForTask as waitForTrellis, TRELLIS } from '../../creatures/runware.mjs'
@@ -196,7 +197,8 @@ export function pickMesh(id, file) {
   const previous = workingMesh(dir)
   if (previous) fs.rmSync(path.join(dir, previous))
   const working = `mesh${path.extname(file)}`
-  fs.copyFileSync(path.join(dir, 'meshes', file), path.join(dir, working))
+  // An APFS clone shares the 15 MB of blocks. Node's COPYFILE_FICLONE writes a full copy on macOS.
+  execFileSync('cp', ['-c', path.join(dir, 'meshes', file), path.join(dir, working)])
   const preview = path.join(dir, 'meshes', `${stemOf(file)}-preview.png`)
   if (fs.existsSync(preview)) fs.copyFileSync(preview, path.join(dir, 'mesh-preview.png'))
 
