@@ -43,6 +43,24 @@ check(new Set(quests.map((g) => g.keeper.name)).size === quests.length, 'no keep
 check(new Set(quests.map((g) => g.keeper.id)).size === quests.length, 'every keeper is their own speaker')
 check(new Set(quests.map((g) => `${g.keeper.x},${g.keeper.z}`)).size === quests.length, 'no two keepers stand on one spot')
 check(gates.filter((g) => g.quests.length > 1).every((g) => new Set(g.quests.map((q) => q.keeper.room)).size > 1), 'a region with several quests spreads its keepers across rooms')
+// A drop must not leave a gate's steps behind her: from every room she can stand in with the gates before it done, each one can still be walked to.
+const walkable = (start, opened) => {
+  const out = new Set([start]), todo = [start]
+  while (todo.length > 0) {
+    const from = todo.pop()
+    for (const e of world.graph.edges) {
+      if (e.a !== from && (e.oneWay || e.b !== from)) continue
+      const to = e.a === from ? e.b : e.a
+      if (regions.has(to) && !out.has(to) && Math.max(regions.get(from), regions.get(to)) <= opened) { out.add(to); todo.push(to) }
+    }
+  }
+  return out
+}
+const stranded = gates.flatMap((g, i) => {
+  const stands = walkable(world.graph.start, i)
+  return g.quests.flatMap((q) => [q.keeper.room, ...q.steps.flatMap((s) => s.at.map((a) => a.room))].filter((room) => [...stands].some((from) => !walkable(from, i).has(room))).map((room) => `quest ${q.n} room ${room}`))
+})
+check(stranded.length === 0, 'no one-way drop can strand a quest step', stranded.join(', '))
 const tones = new Set(quests.map((g) => g.tone))
 check(tones.size === TONES.length, `every tone appears: ${[...tones].join(', ')}`)
 check(quests.every((g, i) => i === 0 || g.tone !== quests[i - 1].tone), 'no two quests running share a tone')

@@ -13,7 +13,7 @@ export const CONTENT = {
   // The growth patch (systems/progression.md, The ladder): an order over the clean rooms, each next room entered from any reached so far, with road levels rising evenly from just over the wreck to `top` in the vault room. `scatter` is the seeded spread on a room's raw level when its turn is picked, `apart` what touching the last room adds, so the patch spreads instead of walking a line. `corrupt` is the band of the wholly corrupted rooms.
   growth: { top: 52, scatter: 12, apart: 6, corrupt: [65, 85] },
   // `over`: a door stands this far over the higher baseline (a corrupted door over its corrupted room's). `doorJump`: same-biome rooms further apart than this get a door too. `visibleJump`: a far side starting this far over the near top gets a guardian seen from afar. `formidableFrom`: levels from here are the formidable tier.
-  guard: { over: 2, doorJump: 6, visibleJump: 8, seasonedFrom: 25, formidableFrom: 42 },
+  guard: { over: 2, doorJump: 6, visibleJump: 8, seasonedFrom: 25, formidableFrom: 42, keeperFrom: 15, keeperShare: 0.5 },
   poi: { min: 2, max: 3, mediumMax: 3 }, // major plus medium per room: wanted range (the cap binds optional kinds only), and mediums alone
   portalsPerBiome: 3,
   settlements: [2, 3], // per people, seeded (C17)
@@ -309,6 +309,18 @@ function planGuards(graph, level, corrupt, order) {
     else if (corruptDoor) [near, beyond] = corrupt.has(e.a) ? [e.b, e.a] : [e.a, e.b]
     else [near, beyond] = at.get(e.a) <= at.get(e.b) ? [e.a, e.b] : [e.b, e.a]
     guards.push({ edge: e.id, near, beyond, corrupt: corruptDoor, cursed: corruptDoor ? (corrupt.has(e.a) ? e.a : e.b) : null })
+  }
+  // Trainers hold about half of all doorways, so quiet doors take one too, spread along the order. Below keeperFrom a door keeps its wild creature: a trainer's four is no first gate.
+  const { keeperFrom, keeperShare } = CONTENT.guard, doorLevel = (e) => Math.max(level[e.a], level[e.b]) + CONTENT.guard.over
+  const held = new Set(guards.map((g) => g.edge))
+  const kept = guards.filter((g) => !g.corrupt && doorLevel(edges[g.edge]) >= keeperFrom).length
+  const quiet = edges.filter((e) => e.lock === null && !held.has(e.id) && !corrupt.has(e.a) && !corrupt.has(e.b) && doorLevel(e) >= keeperFrom).sort((p, q) => Math.max(at.get(p.a), at.get(p.b)) - Math.max(at.get(q.a), at.get(q.b)))
+  const more = Math.ceil(edges.length * keeperShare) - kept
+  if (more > quiet.length) throw new Error(`content: ${quiet.length} quiet doors can take a trainer, ${more} wanted`)
+  for (let k = 0; k < more; k++) {
+    const e = quiet[Math.floor((k + 0.5) * quiet.length / more)]
+    const [near, beyond] = !e.oneWay && at.get(e.b) < at.get(e.a) ? [e.b, e.a] : [e.a, e.b]
+    guards.push({ edge: e.id, near, beyond, corrupt: false, cursed: null })
   }
   return guards
 }

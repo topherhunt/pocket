@@ -161,7 +161,8 @@ function blockersOn(ctx, ways) {
   const open = ways.filter((p) => standable(p.x, p.z) !== null && !nearSafe(safe, p.x, p.z, WILD.blockerSafe)).map((p, k) => ({ ...p, tie: hash(seed, room.id, k, 0xb10c)() })).sort((a, b) => a.tie - b.tie)
   room.blockers.filter((b) => b.kind === 'block' || b.kind === 'patrol').forEach((b, k) => {
     const p = open.find((q) => spots.every((s) => Math.hypot(q.x - s.x, q.z - s.z) >= WILD.blockerApart))
-    if (!p) throw new Error(`wild: room ${room.id} has no road spot for path blocker ${k} of ${ways.length} ways`)
+    if (!p && k > 0) return // a short road holds one
+    if (!p) throw new Error(`wild: room ${room.id} has no road spot for a path blocker in ${ways.length} ways`)
     spots.push(p)
     const y = standable(p.x, p.z), { family, form, tier } = guardFormOf({ tier: b.tier, biome: room.biome, level: b.level }, hash(seed, room.id, k, 0xb10d)())
     const m = { form, tier, level: b.level, baseLevel: b.level, slot: 300 + k, x: p.x, y, z: p.z, blocks: true, guard: b.kind === 'block' }

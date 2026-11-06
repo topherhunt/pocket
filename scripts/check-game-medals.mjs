@@ -22,8 +22,8 @@ const corrupt = decodeRaster(new Uint8Array(readFileSync(`${pkg.base}/corrupt.bi
 const memory = () => { let text = null; return { read: () => text, write: (s) => { text = s } } }
 const newGame = () => new PocketGame({ world, ground, rule, clock: new WorldClock(), save: memory(), bodies, cover: (x, z) => rasterAt(cover, x, z) / 255, corrupt })
 const put = (g, p) => { g.teleport(p.x, ground.surface(p.x, p.z), p.z, 0); g.update(1 / 60) }
+const strong = (g) => { for (const c of g.party.creatures.values()) { c.level = 99; c.maxHp = 9999; c.hp = 9999 } }
 const win = (g) => {
-  for (const c of g.party.creatures.values()) { c.level = 99; c.maxHp = 9999; c.hp = 9999 }
   for (let n = 0; g.fight.on; n++) {
     if (n > 4000) throw new Error('check-game-medals: a fight did not end')
     const buttons = g.fight.session.view().buttons.filter((b) => b.enabled)
@@ -51,7 +51,7 @@ const share = asked.length / world.graph.edges.length
 check(share >= 0.4 && share <= 0.65, 'trainers block about half of all doorways', `${asked.length} of ${world.graph.edges.length}`)
 check(asked.every((d, i) => i === 0 || d.need >= asked[i - 1].need) && asked.at(-1).need > asked[0].need, 'each crossing asks for more medals', asked.map((d) => d.need).join(' '))
 check(asked.at(-1).need >= 15, 'the last crossing asks for most of them', `${asked.at(-1).need} of ${sources.length}`)
-check(asked.every((d) => sources.filter((s) => d.rooms.has(s.room) && s.level <= d.g.level - 3).length >= d.need), 'every door can be satisfied from rooms open before it, at levels under it')
+check(asked.every((d) => sources.filter((s) => d.rooms.has(s.room) && s.level <= d.g.level - 3).length + d.carried >= d.need), 'every door can be satisfied from its own side, plus what the door of a drop into it already asked')
 
 // ---- quests point back
 const regions = regionsOf(world), plan = game.questGates.plan
@@ -79,6 +79,7 @@ check(hail.options.at(-1).id === 'leave' && play.choose(speaker.id, 'leave').opt
 let fights = 0
 for (let n = 0; play.medals.count === 0 && n < 6; n++) {
   check(play.progress.medals.size === 0, `  fight ${n + 1} still to win`)
+  strong(play)
   put(play, speaker)
   play.choose(speaker.id, 'go')
   check(play.fight.on, '  it opens a fight')
@@ -98,6 +99,7 @@ check(play.guardians.due() === first.g.id, 'with enough medals the trainer fight
 
 // ---- a lost fight sends her back to the first of a site's fights
 const lost = newGame(), s2 = lost.medals.speakers()[0]
+strong(lost)
 put(lost, s2)
 lost.choose(s2.id, 'go')
 win(lost)

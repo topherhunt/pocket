@@ -14,7 +14,7 @@ The ten gates ask for 1, 2, 2, 3, 2, 3, 2, 3, 3, 3 quests, 24 in all (`QUESTS_AT
 
 Step kinds: `talk` (a scene, sometimes with a choice that costs coin or moves a town's trust), `fight` (a staged fight, possibly in waves), `show` (bring a creature of an element), `night` (only in the dark), `tokens` (collect from several places).
 
-A plan that leaves a step out of reach before its gate opens throws at boot.
+A one-way drop can cut you off from the rooms behind it until a later gate joins them up, so a gate's keepers and steps stand only in rooms you can reach from everywhere you could be standing by then (on seed 1 the drop from 9 to 2 keeps gates 4 to 7 on its far side). A plan that leaves a step out of reach before its gate opens throws at boot.
 
 ## Medals
 
@@ -22,9 +22,9 @@ Ruled 2026-11-06. Built in `src/pocket/medals.js` (the plan), `src/game/play/med
 
 **What earns one.** 18 sites spread evenly along the growth order, never in a town's room or a corrupted one: of each three, a fort a little over its room, a fort far over it that you learn to leave for later (room +18, at most L50), and a labyrinth. Any other clean labyrinth earns one too. The last quest of each of the ten gates earns one as well, so about 28 in all. Clearing a site is three fights of 2, 2 and 3 foes, the last a level higher; losing starts the site over.
 
-**Who asks.** A trainer keeps every clean door from L15 up, about half of all doorways; lower doors keep their wild creature and corrupted doors stay creatures. A trainer short of medals will not fight you, says how many they want and points to the nearest medal, and the door stays sealed. So a crossing takes the medals and then the fight.
+**Who asks.** A trainer keeps every clean door from L15 up, and quiet doors between like rooms take one too until they hold half of all doorways (38 of 76 on seed 1, `CONTENT.guard.keeperShare`); lower doors keep their wild creature and corrupted doors stay creatures. A trainer short of medals will not fight you, says how many they want and points to the nearest medal, and the door stays sealed. So a crossing takes the medals and then the fight.
 
-**How many.** Doors are asked in level order. Each counts the medals to be had from rooms open before it, at least 3 levels under it, and asks for a share of those, a half at the lowest door rising to three quarters at the highest, never fewer than the door before. A door therefore asks only for what can be earned without it, and a plan that fails to open every clean room throws at boot. Ability locks are counted as open in that check.
+**How many.** Doors are asked in level order. Each counts the medals to be had from rooms open before it that you can walk to from the door's own side, at least 3 levels under it, plus what the door of any one-way drop into that side already asked, and asks for a share of those, a half at the lowest door rising to three quarters at the highest, never fewer than the door before. A door therefore asks only for what can be earned without it, and a plan that fails to open every clean room throws at boot. Ability locks are counted as open in that check.
 
 A quest gate and a trainer can stand on one crossing, and then you need both.
 

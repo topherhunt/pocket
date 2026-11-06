@@ -11,12 +11,13 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 ## Open conflicts (awaiting Topher)
 
-C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11-05, C36-C41 2026-11-06). C42 and C43 await a ruling.
+C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11-05, C36-C41 2026-11-06). C42, C43 and C44 await a ruling.
 
 | # | Topher said | It conflicts with | Reading until settled |
 |---|---|---|---|
 | C42 | Rooms grow as a patch, so the next-easiest room is often not next to the last one (2026-11-06) | "A door well above its room makes the room boring" (door guardian line): two neighbouring rooms can now sit far apart in level, and a door takes the higher room's baseline +2 | Rule stands: such a door is a big-jump gate you can read from a distance, as "A big jump in difficulty gets a powerful gate" already allows |
 | C43 | Border crossings have "a tough trainer fight" and you must "survive a tough fight" (2026-11-06) | "A door guardian stands just above a room's baseline", about +2, proving you can survive the main path | Level stays baseline +2; the toughness comes from the trainer's full 4-6 creatures and potions |
+| C44 | "The sim player should almost never be blacking out. 2x per playthrough should be enough to learn the lesson" (2026-11-06) | "A good fight is one you outlevel" (+2 wins about 80%, an equal about 50%): at those odds a lone starter loses about every other fight with an equal, and three equals cost a healthy team 70% of its health | Trial: wild creatures hit at 60% (`WILD_HIT`), trainers, corrupted creatures and apexes at full strength, so the ruled odds hold for trainer fights; judged by a full sim run |
 
 ## World and rooms
 

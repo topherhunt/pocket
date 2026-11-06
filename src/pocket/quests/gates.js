@@ -32,9 +32,9 @@ export function regionsOf(world) {
   return new Map(rooms.map((r, i) => [r.id, Math.floor((i * (GATE_COUNT + 1)) / rooms.length)]))
 }
 
-/** The rooms she can stand in with gates up to `opened` done and every guardian beaten. */
-function reachWith(world, regions, opened) {
-  const out = new Set([world.graph.start]), todo = [world.graph.start]
+/** The rooms she can walk to from `start` with gates up to `opened` done and every guardian beaten. */
+function reachWith(world, regions, opened, start = world.graph.start) {
+  const out = new Set([start]), todo = [start]
   while (todo.length > 0) {
     const from = todo.pop()
     for (const e of world.graph.edges) {
@@ -46,6 +46,13 @@ function reachWith(world, regions, opened) {
     }
   }
   return out
+}
+
+/** The rooms she can get to from wherever she stands by then. A one-way drop can cut her off from the rooms behind it until a later gate joins them up, and a gate that needs one of those can never open. */
+function neverCutOff(world, regions, opened) {
+  const reach = reachWith(world, regions, opened)
+  const from = [...reach].map((id) => reachWith(world, regions, opened, id))
+  return new Set([...reach].filter((id) => from.every((r) => r.has(id))))
 }
 
 /** Places a telling can name, by slot kind, each `{ room, x, z, name }`. */
@@ -115,7 +122,7 @@ export function planGates(world, townName = (t) => t.id) {
   for (let j = 1; j <= GATE_COUNT; j++) {
     const edges = byGate.get(j)
     if (edges === undefined) throw new Error(`gates: no door leads into region ${j}`)
-    const reach = reachWith(world, regions, j - 1)
+    const reach = neverCutOff(world, regions, j - 1)
     const low = (e) => (regions.get(e.a) < regions.get(e.b) ? e.a : e.b)
     const guarded = new Set(content.guardians.map((g) => g.edge))
     const main = edges.filter((e) => reach.has(low(e)) && (!e.oneWay || e.a === low(e))).sort((a, b) => regions.get(low(b)) - regions.get(low(a)) || guarded.has(a.id) - guarded.has(b.id) || a.id - b.id)[0]

@@ -95,6 +95,9 @@ const gapOf = (attacker, defender) => {
   return LEVEL_GAP.per ** Math.max(-LEVEL_GAP.clamp, Math.min(LEVEL_GAP.clamp, attacker.level - defender.level))
 }
 
+// Wild creatures wear you down and trainers are the tricky spots: an untrained creature hits at this share, save corrupted ones and apexes.
+export const WILD_HIT = 0.6
+
 /**
  * Might counts twice, once against Guard and once as the attacker's strength, because HP grows with level: with Might
  * alone over Guard, two level-90 creatures would trade the same hits as two level-10s and fight nine times as long.
@@ -103,7 +106,7 @@ export function damage(attacker, defender, move, { stance = 'ruthless', spread =
   const element = matchup(move.element, defender.elements)
   const own = attacker.elements.includes(move.element) ? OWN_ELEMENT : 1
   const st = stance === 'noble' ? NOBLE : 1
-  return Math.max(1, Math.round(K * move.power * attacker.might * (attacker.might / defender.guard) * gapOf(attacker, defender) * element * own * spread * st * roll))
+  return Math.max(1, Math.round(K * move.power * attacker.might * (attacker.might / defender.guard) * gapOf(attacker, defender) * element * own * spread * st * roll * (attacker.attrition ? WILD_HIT : 1)))
 }
 
 // A wild apex is testing you, not hunting you: it pulls its blows at a side fighting noble, and hits with everything once you stop (combat.md, Apexes).
@@ -136,7 +139,7 @@ export function startFight({ seed, kind = 'wild', players, wild = [], reserve = 
 function enrollCreature(fight, c, side, owner, out) {
   if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
   if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
-  fight.creatures.set(c.id, { ...c, side, owner, out, stamina: STAMINA, status: {}, poisonStacks: 0, marks: 0, stages: { atk: 0, def: 0 }, sleeps: 0, alert: 0, fought: out, gone: null })
+  fight.creatures.set(c.id, { ...c, side, owner, out, attrition: side === 'wild' && !fight.sharp && !fight.corrupt && c.tier !== 'A', stamina: STAMINA, status: {}, poisonStacks: 0, marks: 0, stages: { atk: 0, def: 0 }, sleeps: 0, alert: 0, fought: out, gone: null })
 }
 
 function enroll(fight, p) {

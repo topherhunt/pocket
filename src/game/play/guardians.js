@@ -3,6 +3,7 @@
 // A guardian stands inside its room at its door (world.places.guardians). Until progress records the win, the half disc just past the door is sealed: the walking ground marks its spans (`sealWalkGround`) and the movement rule refuses a hop into them (`guardRule`). Meeting one is the `challenge` event; the fight runs through FightHost like a wild one, and a win goes to Progress.beat, which the save already holds.
 
 import { guardianAt } from '../../v5/wild.js'
+import { CONTENT } from '../../v5/content.js'
 import { isQuestFighter } from './quest-fight.js'
 import { PEOPLES } from './trainer-peoples.js'
 import { isTrainerFighter, poolOf } from './trainers.js'
@@ -25,18 +26,16 @@ const ID = 'guardian:'
 const isGuardianId = (id) => id.startsWith(ID)
 const isStanding = (id) => isGuardianId(id) || isQuestFighter(id) || isTrainerFighter(id)
 const REFUSED = Object.freeze({ ok: false, why: 'guardian' })
-/** Doors below this level keep their wild creature: a trainer's four is no first gate. */
-const KEEPER_FROM = 15
 const KEEPER_SEED = 4409
 const KEEPER_BESIDE_M = 3
 const SPOIL_MUL = 1.5
 
 const keeperSize = (level) => (level < 25 ? 4 : level < 40 ? 5 : 6)
 
-// A trainer keeps every clean door from KEEPER_FROM up, which must be more than half of all fight gates (combat.md, Who fights); corrupt doors stay creatures.
+// A trainer keeps every clean door from `keeperFrom` up, which must be more than half of all fight gates (combat.md, Who fights); corrupt doors stay creatures.
 function keptDoors(world) {
   const want = Math.floor(world.places.guardians.length / 2) + 1
-  const open = world.places.guardians.filter((g) => !g.corrupt && g.level >= KEEPER_FROM)
+  const open = world.places.guardians.filter((g) => !g.corrupt && g.level >= CONTENT.guard.keeperFrom)
   if (open.length < want) throw new Error(`guardians: ${open.length} doors can take a keeper, ${want} wanted`)
   return new Set(open.map((g) => g.id))
 }

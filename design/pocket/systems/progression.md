@@ -23,7 +23,7 @@ Difficulty spreads as a **growth patch** (`growthOf`, `CONTENT.growth`), not alo
 - Each creature rolls on two dice, ±1 to about L8, ±2 to about L20, ±3 after (`WILD.spread`), and every member of a pack rolls its own level, so a low one says nothing about the rest. Nothing on a road stands apart any more: the stray is whatever rolled high.
 - Corrupted rooms sit far off the order at L65-85.
 - A door stands at the higher baseline of its rooms plus 2. A corrupted guardian takes the baseline of its corrupted room, +2.
-- Each room has 1-2 path blockers on its roads at baseline +5-6, each with a way round through unexplored ground (`CONTENT.blockers`, `blockersOn` in `wild.js`). One lone creature, 1.3 times size, breathing gold, the same every day, and it stalks anyone who comes close.
+- Each room has 1-2 path blockers on its roads at baseline +5-6, each with a way round through unexplored ground (`CONTENT.blockers`, `blockersOn` in `wild.js`); a road too short for two holds one. One lone creature, 1.3 times size, breathing gold, the same every day, and it stalks anyone who comes close.
 - Apex lairs stand at L38-46 whatever their room's level (`WILD.lair`), so a team about L50 can reach all six before the Vault door.
 
 At night a creature stands one level over its day level (`SPAWN.nightLift`). Night's danger is who is out, the more aggressive families, not their levels.

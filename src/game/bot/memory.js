@@ -72,6 +72,12 @@ export class Memory {
     return r === undefined || r.packs.length === 0 ? 1 : r.packs.reduce((a, b) => a + b, 0) / r.packs.length
   }
 
+  /** The kinds she has met in `room`. */
+  formsIn(room) {
+    const r = this.rooms.get(room)
+    return r === undefined ? [] : [...r.forms]
+  }
+
   /** She won a fight. */
   won() {
     this.wins++
