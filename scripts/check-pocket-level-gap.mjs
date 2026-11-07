@@ -1,7 +1,8 @@
-// What one level and one tier are worth (design/pocket/systems/progression.md): mirrored duels through the real rules, over a matchup set closed under swapping, each from both seats, so equal level must read 50% and +d plus -d must read 100%.
+// What one level and one tier are worth (design/pocket/systems/progression.md): mirrored duels through the real rules on neutral-element matchups, each from both seats, so equal level must read 50% and +d plus -d must read 100%.
 import { LEVEL_GAP, startFight } from '../src/pocket/combat.js'
 import { playOut } from '../src/pocket/sim/policy.js'
 import { FORMS, fighter } from '../src/pocket/stats.js'
+import { STRONG } from '../src/pocket/elements.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => {
@@ -11,6 +12,9 @@ const check = (ok, what, detail = '') => {
 
 const SEEDS = 80
 const pool = (t) => Object.keys(FORMS).filter((f) => FORMS[f].tier === t)
+const edge = (a, b) => FORMS[a].elements.some((x) => FORMS[b].elements.some((y) => STRONG[x].includes(y)))
+// The level rules are ruled for neutral elements: an element edge is worth several levels on its own.
+const neutral = (ta, tb) => pool(ta).flatMap((a) => pool(tb).filter((b) => !edge(a, b) && !edge(b, a)).map((b) => [a, b]))
 function duel(s, fa, la, fb, lb) {
   const a = fighter('a', fa, la, { respect: 70 }), b = fighter('b', fb, lb, { respect: 70 })
   const fight = startFight({ seed: s, kind: 'challenge', players: [{ id: 'p', side: 'A', stance: 'ruthless', freeSlot: false, six: [a], out: ['a'] }, { id: 'q', side: 'B', stance: 'ruthless', freeSlot: false, six: [b], out: ['b'] }] })
@@ -19,10 +23,10 @@ function duel(s, fa, la, fb, lb) {
 }
 // The chance a `ta` at L + gap beats a `tb` at L.
 function rate(gap, ta, tb, L) {
-  const A = pool(ta), B = pool(tb)
+  const pairs = neutral(ta, tb)
   let won = 0, of = 0
-  for (let s = 1; s <= SEEDS; s++) for (const [i, j] of [[s, s * 7 + 1], [s * 7 + 1, s]]) {
-    const fa = A[i % A.length], fb = B[j % B.length]
+  for (let s = 1; s <= SEEDS; s++) {
+    const [fa, fb] = pairs[(s * 7) % pairs.length]
     if (duel(s, fa, L + gap, fb, L) === 'A') won++
     if (duel(s + 9000, fb, L, fa, L + gap) === 'B') won++
     of += 2

@@ -89,21 +89,26 @@ The worst first win is minute 11. Mean danger of the ground a careful player fig
 - What a creature's Respect is just after it's tamed: the sim carries over the wild creature's Respect for you, which the rules don't specify.
 - "Timid" creatures play as the cautious temperament in `encounter.js`; detection range (20 m) and the hunter leash (60 m) are placeholders.
 - Evolution conditions outside the forest are placeholders hashed from the form name.
+- Pacing (C46) and wild hits at 60% (C44) await Topher's play-through.
+- The first room's band may be too harsh for a lone starter (see t48 above); a lower opening band is the proposed fix.
+- Ambush (Gloom, power 100, cost 28) may be too strong.
+- Same-tier balance on x3/x5 elements: `check-pocket-stats` fails 8 (Gravelfist wins 0% of its neutral duels); `check-pocket-taming` fails 3, two of them from wild hits at 60%.
+- `check-pocket-play`, `check-v5-play` and `check-game` run the older journey sim, which stops at about 1,200 minutes and predates the medal and pacing rules; their reds are pacing, not crashes.
 
-## Main-line bot on the ruled density (2026-11-06)
+## Main-line bot on the ruled density
 
-The bot does not finish the game on the current rules. Run t18, with 8 fights a level, XP split, no walking XP and beds in every settlement: 333 played hours, 11,519 fights, 5,162 won, 5,469 fled, 853 blackouts, 35 tamed, stuck in room 13. Top creature L37, flat from fight 4,672 (about 110 hours); doors 29, 17, 30, 18, 15 and 32 beaten. Target: the Vault at 30-50 hours.
+The bot finishes the game but is far off pace. Run t48 (`node scripts/sim-run.mjs --run-id t48 --max-ticks 16000000`): wreck to Vault at 257 played hours, portal at 258.5, 13,033 fights (11,255 won, 1,526 fled, 188 blackouts, 64 tamed), 3,117 of them against trainers, six apexes beaten. Target (C46): Vault at 30-50 hours, about L50, 20-30 fights an hour, about 2 blackouts.
 
-| By | Top creature | Fights |
+| By | Team levels | Fights |
 |---|---|---|
-| 3 h | L9 | 129 |
-| 10 h | L14 | 457 |
-| 30 h | L24 | 1,396 |
-| 50 h | L25 | 2,197 |
-| 100 h | L35 | 4,255 |
-| 200 h | L37 | 7,221 |
+| 10 h | 6-9 | 318 |
+| 30 h | 14-22 | 1,096 |
+| 50 h | 22-32 | 2,025 |
+| 100 h | 32-38 | 4,289 |
+| 200 h | 40-46 | 9,671 |
+| 257 h | 42-54 | 13,033 |
 
-- About 45 fights an hour, against the ruled 20-30.
-- The second half of the run is 4,787 fights in room 13: 3,425 fled, 593 blackouts. Its packs of 3-6 stand level with the lead pair, and three of its five creatures sit 8-13 levels under them.
-- She feeds favourites: at the end L37, L35, L29, L24, L24.
-- Whether the stall is bot weakness or game difficulty is unverified.
+- About 50 fights an hour, against the ruled 20-30.
+- 20 blackouts in the first 10 hours: the opening rooms are harsh for a lone starter.
+- Hours 100-160 sit at L40-41 while she hunts medals and quests in rooms that pay little.
+- Most later blackouts start with the party already worn, against packs of 3-5 at about her level.

@@ -30,7 +30,7 @@ Layers, in index order: `forest, jungle, swamp, cobble, canyon, snow, sand, mud,
 | --- | --- | --- | --- |
 | forest | `forest.webp` | Aurora | 2 |
 | cobble | `cobble.webp` | Aurora; alpha is 0.5 + 0.5 * stone mask | 3 |
-| rock | `rock.webp` | Aurora's cliff stone, cut to 256 | 4 |
+| rock | `rock.webp` | Aurora's cliff and boulder stone (`public/rocks/stone.png`, 128 px, upscaled to 256) | 4 |
 | sand | `sand.webp` | AI generated (`tools/concept/ground-tiles.json`, `design/pocket/art/ground-tiles/`) | 4 |
 | path | `path.webp` | AI generated, same place | 2 |
 | snow | `snow.png` | older tile, 128 px | 4 |
