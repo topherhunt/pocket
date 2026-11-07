@@ -1,17 +1,21 @@
 // Medals (design/pocket/quests/gates.md, Medals): what earns one, and how many each trainer at a door asks to see. Pure, derived from the world at boot.
 
+import { DEEP_LEVEL, deepGround } from '../game/play/sites.js'
+
 /** A door asks for medals from sites at least this far under it, so nothing it asks is harder than itself. */
 const UNDER_DOOR = 3
 /** The share of those a door asks for, from the lowest keeper's door to the highest. */
 const SHARE = [0.5, 0.75]
 
-/** Everything that earns a medal: `{ id, kind, room, level, x, z, biome }`, `n` too on a quest. */
+/** Everything that earns a medal: `{ id, kind, room, level, danger, x, z, biome }`, `n` too on a quest. `danger` is what stands round it: a site in a hard room's far ground is held at `level` but ringed by formidable packs. */
 export function medalSources(world, plan) {
   const { forts, labyrinths } = world.places
-  const site = (s) => ({ id: s.id, kind: s.people, room: s.room, level: s.level, x: s.x, z: s.z, biome: s.biome })
+  const deep = deepGround(world)
+  const danger = (s, level) => (deep(s.room, s.x, s.z) ? Math.max(level, DEEP_LEVEL) : level)
+  const site = (s) => ({ id: s.id, kind: s.people, room: s.room, level: s.level, danger: danger(s, s.level), x: s.x, z: s.z, biome: s.biome })
   return [
     ...[...forts, ...labyrinths].filter((s) => s.level !== null).map(site),
-    ...plan.gates.flatMap((g) => g.quests.filter((q) => q.medal).map((q) => ({ id: `quest:${q.n}`, kind: 'quest', n: q.n, room: q.keeper.room, level: g.level, x: q.keeper.x, z: q.keeper.z, biome: q.keeper.biome }))),
+    ...plan.gates.flatMap((g) => g.quests.filter((q) => q.medal).map((q) => ({ id: `quest:${q.n}`, kind: 'quest', n: q.n, room: q.keeper.room, level: g.level, danger: danger(q.keeper, g.level), x: q.keeper.x, z: q.keeper.z, biome: q.keeper.biome }))),
   ]
 }
 
@@ -53,7 +57,7 @@ export function planMedals(world, plan, kept) {
   const doors = new Map(), guards = new Map(clean.map((g) => [g.edge, g]))
   let last = 0
   // A door asks only for what she must hold on reaching it: what its own side can earn, plus what the door of any drop she came down had already asked.
-  const earnable = (g, near, carried) => sources.filter((s) => near.has(s.room) && s.level <= g.level - UNDER_DOOR).length + carried
+  const earnable = (g, near, carried) => sources.filter((s) => near.has(s.room) && s.danger <= g.level - UNDER_DOOR).length + carried
   for (const g of asked) {
     const { near, all } = roomsOpen(world, plan, (o) => o.corrupt === false && o !== g && o.level <= g.level, g.room)
     const drops = world.graph.edges.filter((e) => e.oneWay && near.has(e.b) && !near.has(e.a) && all.has(e.a))

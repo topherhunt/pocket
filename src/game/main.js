@@ -125,7 +125,7 @@ async function boot() {
     if (play === null) stage.clock.skip(hours)
     else if (net === null || !net.netplay.sendSkip(hours)) play.game.apply({ type: 'skip-clock', hours })
   }
-  const panel = source === null ? null : createDebugPanel({ overlay, newGame, fly: survey, skipHours })
+  const panel = source === null ? null : createDebugPanel({ overlay, newGame, fly: survey, skipHours, terrain: world.terrain })
   // Altitude over the ground and speed since the last read-out.
   const lastFly = { x: 0, y: 0, z: 0, t: 0 }
   const flightText = () => {

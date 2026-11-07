@@ -177,7 +177,7 @@ const tally = (level) => {
   return out
 }
 const ring = tally(START_RING.level)
-check(STARTERS.every((n) => FORMS[n].tier === 'H') && STARTER_LEVEL === 2, 'every offered starter is a hatchling at level 2', `${STARTERS.length} starters`)
+check(STARTERS.every((n) => FORMS[n].tier === 'H') && STARTER_LEVEL === 3, 'every offered starter is a hatchling at level 3', `${STARTERS.length} starters`)
 check(ring.wins / ring.total >= 0.85, 'a level-2 starter at starting Respect beats the ring\'s level-1 forest hatchlings at least 85% of the time', `${ring.wins}/${ring.total}`)
 check(ring.worst >= 0.7, 'and no single starter loses more than 30% of them', `worst starter ${(ring.worst * 100).toFixed(0)}%`)
 const past = tally(START_RING.level + 6)

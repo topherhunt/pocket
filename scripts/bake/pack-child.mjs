@@ -1,12 +1,14 @@
 // Stage 5 (pack) for a slice of the tiles, in its own process: welds each tile's room pieces, collapses the LOD ladder with the border locked, quantizes, and encodes mesh and walk files (design/pocket/systems/v5-client.md §A Bake).
 //   node scripts/bake/pack-child.mjs --cache <terra dir> --out <pack dir> --plan <json> --slice k --of N
-// <json> is { tiles: [{ i, j, rooms: [id...], flags: [[column, FLAG bits]...] }], lods: [error m...], borderErr: [border thinning m per LOD...], corruptRooms: [id...], zones: [{ x, z, r }...] }; this process takes tiles k, k + N, k + 2N, ...
+// <json> is { tiles: [{ i, j, rooms: [id...], flags: [[column, FLAG bits]...], ways: [[kind, ax, az, bx, bz]...] }], lods: [error m...], borderErr: [border thinning m per LOD...], corruptRooms: [id...], zones: [{ x, z, r }...] }; this process takes tiles k, k + N, k + 2N, ...
 import { join } from 'node:path'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { TILE, COLUMNS, NONE, FLAG, encodeWalkTile } from '../../src/world/format.js'
 import { TILE_HSTEP, quantize, encodeMesh } from '../../src/world/mesh.js'
 import { LAYER } from '../../src/world/ground-layers.js'
 import { parseArgs, readBundle, atomicWrite } from './lib.mjs'
+import { rasterWays, splitTriangles, carveWays, wayCorridor } from './ways.mjs'
+import { SPLIT_LOD } from '../../src/world/ground-layers.js'
 import { simplify, lockedVertices, thinBorders } from './simplify.mjs'
 
 const o = parseArgs(process.argv.slice(2), { cache: '', out: '', plan: '', slice: 0, of: 1 })
@@ -31,7 +33,7 @@ function planeVerts(ni, nj, axis, plane) {
     for (let v = 0; v < P.length / 3; v++) {
       if (Math.round(P[v * 3 + axis] / TILE_HSTEP) !== qPlane) continue
       const along = Math.round(P[v * 3 + other] / TILE_HSTEP), y = Math.round(P[v * 3 + 1] * 100), key = `${along},${y}`
-      if (!out.has(key)) out.set(key, { along, y, nrm: [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], col: [C[v * 3], C[v * 3 + 1], C[v * 3 + 2]], ground: [Gr[v * 3], Gr[v * 3 + 1], Gr[v * 3 + 2]] })
+      if (!out.has(key)) out.set(key, { along, y, nrm: [N[v * 3], N[v * 3 + 1], N[v * 3 + 2]], col: [C[v * 3], C[v * 3 + 1], C[v * 3 + 2]], ground: [Gr[v * 4], Gr[v * 4 + 1], Gr[v * 4 + 2], Gr[v * 4 + 3]] })
     }
   }
   return [...out.values()].sort((a, b) => a.along - b.along || a.y - b.y)
@@ -69,7 +71,7 @@ function weld(i, j, rooms) {
         pos.push(x0 + qx * TILE_HSTEP, (qy + ymin) / 100, z0 + qz * TILE_HSTEP)
         nrm.push(a.normal[v * 3], a.normal[v * 3 + 1], a.normal[v * 3 + 2])
         col.push(a.color[v * 3], a.color[v * 3 + 1], a.color[v * 3 + 2])
-        gnd.push(a.ground[v * 3], a.ground[v * 3 + 1], a.ground[v * 3 + 2])
+        gnd.push(a.ground[v * 4], a.ground[v * 4 + 1], a.ground[v * 4 + 2], a.ground[v * 4 + 3])
       }
       remap[v] = s
     }
@@ -138,7 +140,9 @@ function packMesh(t) {
   const planeBits = (x, _y, z) => (x === x0 ? 1 : 0) | (x === x1 ? 2 : 0) | (z === z0 ? 4 : 0) | (z === z1 ? 8 : 0)
   const onPlane = (x, y, z) => planeBits(x, y, z) !== 0
   const planes = [{ axis: 0, value: x0 }, { axis: 0, value: x1 }, { axis: 2, value: z0 }, { axis: 2, value: z1 }]
-  let lod = L0, locked = lockedVertices(L0.position, L0.index, onPlane)
+  const roads = t.ways.filter((w) => w[0] === 0)
+  const pins = lockedVertices(L0.position, L0.index, onPlane), corridor = wayCorridor(L0.position, roads)
+  let lod = L0, locked = pins
   const tris = [], bytes = []
   plan.lods.forEach((err, k) => {
     if (k > 0) {
@@ -151,12 +155,17 @@ function packMesh(t) {
       lod = simplify(lod, locked, err, planeBits)
       locked = lod.locked
     }
-    const q = quantize(lod, { x0, z0, hstep: TILE_HSTEP, ybase: L0.ymin })
-    const wide = lod.position.length / 3 > 65535
-    const enc = encodeMesh({ ...q, index: wide ? lod.index : Uint16Array.from(lod.index) })
+    // L1 keeps L0's triangles along roads for carving, off the ladder coarser LODs descend. Not along paths: a tile can hold 400 m of them, which would triple L1 and spend the selection budget on what covers a few pixels at that range.
+    const drawn = k === 0 ? carveWays(L0, t.ways) : k <= SPLIT_LOD ? carveWays(simplify(L0, pins.map((p, v) => p | corridor[v]), err, planeBits), roads) : lod
+    const q = quantize(drawn, { x0, z0, hstep: TILE_HSTEP, ybase: L0.ymin })
+    const wide = drawn.position.length / 3 > 65535
+    const { index, blendStart } = splitTriangles(q, drawn.index, t.ways)
+    const enc = encodeMesh({ ...q, blendStart, index: wide ? Uint32Array.from(index) : Uint16Array.from(index) })
     atomicWrite(join(o.out, `t${t.i}_${t.j}.L${k}.mesh`), enc)
-    tris.push(lod.index.length / 3); bytes.push(enc.length)
+    tris.push(drawn.index.length / 3); bytes.push(enc.length)
   })
+  const ways = rasterWays(t.ways, x0, z0)
+  if (ways !== null) atomicWrite(join(o.out, `t${t.i}_${t.j}.ways`), ways)
   return { tris, bytes }
 }
 
@@ -183,8 +192,8 @@ function waterMesh(t, per, water, waters) {
   }
   if (!pos.length) return 0
   const V = pos.length / 3
-  const q = quantize({ position: Float32Array.from(pos), normal: Int8Array.from({ length: V * 3 }, (_, k) => (k % 3 === 1 ? 127 : 0)), color: Uint8Array.from({ length: V * 3 }, (_, k) => WATER_TINT[k % 3]), ground: Uint8Array.from({ length: V * 3 }, (_, k) => (k % 3 === 2 ? 0 : LAYER.mud)) }, { x0, z0, hstep: TILE_HSTEP, ybase: Math.floor(minY * 100) })
-  const enc = encodeMesh({ ...q, index: V > 65535 ? Uint32Array.from(index) : Uint16Array.from(index) })
+  const q = quantize({ position: Float32Array.from(pos), normal: Int8Array.from({ length: V * 3 }, (_, k) => (k % 3 === 1 ? 127 : 0)), color: Uint8Array.from({ length: V * 3 }, (_, k) => WATER_TINT[k % 3]), ground: Uint8Array.from({ length: V * 4 }, (_, k) => (k % 4 < 2 ? LAYER.mud : 0)) }, { x0, z0, hstep: TILE_HSTEP, ybase: Math.floor(minY * 100) })
+  const enc = encodeMesh({ ...q, blendStart: index.length, index: V > 65535 ? Uint32Array.from(index) : Uint16Array.from(index) })
   atomicWrite(join(o.out, `t${t.i}_${t.j}.water`), enc)
   return enc.length
 }

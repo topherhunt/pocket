@@ -222,6 +222,7 @@ try {
   await until([I, J], () => I.netplay.n !== null && J.netplay.n !== null, 'two games for the keeper fight are welcomed')
   const door = I.g.guardians.roster.find((d) => d.keeper !== null)
   for (const [p, dx] of [[I, 0], [J, 2]]) p.g.teleport(door.x + dx, ground.surface(door.x + dx, door.z), door.z)
+  for (const s of I.g.medals.plan.sources) I.g.progress.medals.add(s.id)
   I.g.challenge(door.id)
   await until([I, J], () => I.g.fight.on, 'the keeper fight opens through the relay')
   check(I.share.mine.fight.sharp && I.share.mine.potions === door.keeper.potions, 'a keeper fight is held by the room, potions and all')

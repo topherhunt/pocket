@@ -1,4 +1,4 @@
-// The game boots in a real browser (index.html, design/pocket/systems/v5-client.md Testing layer 4): no page exception, console error or failed request, a scripted desktop walk moves Player the way the keys and the look say, on flat ground a scripted 2.8 m ledge costs hp per move.js fallHurt, a 4.5 m cliff is refused and a teleport lob lands at pathY, and renderer.info stays under the Quest budget. Writes a screenshot per case to tmp/.
+// The game boots in a real browser (index.html, design/pocket/systems/v5-client.md Testing layer 4): no page exception, console error or failed request, a scripted desktop walk moves Player the way the keys and the look say, on flat ground a scripted 2.8 m ledge costs hp per move.js fallHurt, a 4.5 m cliff is refused and a teleport lob lands at pathY, the far rung never draws under a room chunk, the Debug terrain button swaps the two surfaces, and renderer.info stays under the Quest budget. Writes a screenshot per case to tmp/.
 //
 //   node scripts/check-game-browser.mjs            flat stub ground (?pkg=flat), the package at GAME_PKG or tmp/world-fixture/ when one exists, and the baked package public/world/latest.json names (no ?pkg=) when it exists
 //
@@ -146,6 +146,34 @@ try {
     check(m.terrain > 0 && m.terrain <= TERRAIN_TRI_BUDGET, `${label}: terrain triangles ${m.terrain} within ${TERRAIN_TRI_BUDGET}`)
     check(m.hands === 3, `${label}: left, right and desk hands are registered`, `${m.hands}`)
     check(Object.keys(m.laps).join() === 'input,aim,walk,world,net-in,play,net-out,rig,hands,hud,render', `${label}: the loop times its phases in order`, Object.entries(m.laps).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(' '))
+
+    if (query === null) {
+      await waitFor(() => page.evaluate('__game.world.idle()'), 120000)
+      // Reads the far mesh's live index: triangles lying on a tile a room chunk draws are the double surface.
+      const surface = () => page.evaluate(`(() => {
+        const { terrain } = __game.world, far = terrain.group.getObjectByName('far'), pos = far.geometry.attributes.position.array, idx = far.geometry.index.array
+        const tiles = new Set([...terrain.chunks.keys()].flatMap((k) => terrain.chunkTiles.get(k)))
+        let doubled = 0, surface = 0, walls = 0
+        const n = Math.min(far.geometry.drawRange.count, idx.length), { latticeVerts, latticeTris } = far.userData
+        for (let t = 0; t < n; t += 3) {
+          if (Math.max(idx[t], idx[t + 1], idx[t + 2]) >= latticeVerts) { walls++; continue }
+          surface++
+          const x = Math.min(pos[idx[t] * 3], pos[idx[t + 1] * 3], pos[idx[t + 2] * 3]), z = Math.min(pos[idx[t] * 3 + 2], pos[idx[t + 1] * 3 + 2], pos[idx[t + 2] * 3 + 2])
+          if (tiles.has(Math.floor((x + 0.5) / 64) + ',' + Math.floor((z + 0.5) / 64))) doubled++
+        }
+        return { rooms: terrain.rooms.visible, tiles: tiles.size, doubled, far: surface, walls, all: latticeTris, y: far.position.y, label: document.querySelector('.qa-debug-terrain').textContent }
+      })()`)
+      const click = () => page.evaluate("document.querySelector('.qa-debug-terrain').click()")
+      const walked = await surface()
+      check(walked.rooms && walked.tiles > 0 && walked.doubled === 0, `${label}: no far triangle lies on a tile a room chunk draws`, JSON.stringify(walked))
+      check(walked.far > 0 && walked.far < walked.all && walked.y === 0 && walked.walls > 0, `${label}: past the room tiles the far rung draws at its true height, walled toward them`, `${walked.far} of ${walked.all} triangles, ${walked.walls} wall triangles, y ${walked.y}`)
+      await click()
+      const island = await surface()
+      check(!island.rooms && island.far === island.all && island.walls === 0 && island.label !== walked.label, `${label}: the Debug terrain button swaps the room chunks for the whole island mesh`, JSON.stringify(island))
+      await click()
+      const back = await surface()
+      check(back.rooms && back.doubled === 0 && back.far === walked.far && back.label === walked.label, `${label}: a second click brings the room chunks back`, JSON.stringify(back))
+    }
 
     const problems = []
     for (const e of page.events) {

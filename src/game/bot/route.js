@@ -1,11 +1,15 @@
 // Main-line routing for the bot: which rooms she may enter (the graph, gated as the sim's room-world gates it) and the cheapest walk over world.walk inside them.
 
+import { deepGround } from '../play/sites.js'
+
 const OPEN_KINDS = new Set(['path', 'bridge', 'ladder', 'door', 'drop'])
 /** A metre walked in a `hard` room (every tier rolls there, v5/wild.js) costs this many anywhere else. */
 const HARD_COST = 4
 /** A metre within SHUN_M of where she saw something far past her costs this many: she walks round it, and through only when no way round exists. */
 const SHUN_COST = 40
 const SHUN_M = 60
+/** A metre of a hard room's far ground, until she can stand up to what lives there: its roads stay open and its corners do not. */
+const DEEP_COST = 40
 
 /** The walk node id nearest (x, z), among `room`'s nodes when `room` is not null. Throws when none. */
 export function nearestNode(world, x, z, room = null) {
@@ -59,6 +63,9 @@ export class Gates {
     this.wholly = new Set(world.corruption.rooms)
     this.hard = new Set(world.content.rooms.filter((r) => r.hard).map((r) => r.id))
     this.byPair = new Map(this.edges.map((e) => [pair(e.a, e.b), e]))
+    const deep = deepGround(world)
+    this.deep = new Set(world.walk.nodes.filter((n) => deep(n.room, n.x, n.z)).map((n) => n.id))
+    this.fearsDeep = true
     this.bold = false // she may cross a hard room on the way somewhere else
     this.shunned = new Map() // walk node id -> the threat she is steering clear of there
     this.homing = false // on her way to a bed: the nearest bed by real distance, since a shun that outlasts its stalker can send a spent party to a far town
@@ -98,7 +105,7 @@ export class Gates {
 
   /** What a metre into node `n` costs. */
   costAt(n) {
-    return (this.hard.has(n.room) ? HARD_COST : 1) * (this.shunned.has(n.id) && !this.homing ? SHUN_COST : 1)
+    return (this.hard.has(n.room) ? HARD_COST : 1) * (this.shunned.has(n.id) && !this.homing ? SHUN_COST : 1) * (this.fearsDeep && this.deep.has(n.id) ? DEEP_COST : 1)
   }
 
   /** Whether she may cross graph edge `e` out of room `from`; `through` is a guardian she is going to meet at that door, or a Set of them. */

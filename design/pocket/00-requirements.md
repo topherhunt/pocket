@@ -11,17 +11,22 @@ Every explicit request or ruling from Topher, in one place, by subject. Each is 
 
 ## Open conflicts (awaiting Topher)
 
-C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11-05, C36-C41 2026-11-06). C42, C43 and C44 await a ruling.
+C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11-05, C36-C41 2026-11-06). C42 to C48 await a ruling.
 
 | # | Topher said | It conflicts with | Reading until settled |
 |---|---|---|---|
 | C42 | Rooms grow as a patch, so the next-easiest room is often not next to the last one (2026-11-06) | "A door well above its room makes the room boring" (door guardian line): two neighbouring rooms can now sit far apart in level, and a door takes the higher room's baseline +2 | Rule stands: such a door is a big-jump gate you can read from a distance, as "A big jump in difficulty gets a powerful gate" already allows |
 | C43 | Border crossings have "a tough trainer fight" and you must "survive a tough fight" (2026-11-06) | "A door guardian stands just above a room's baseline", about +2, proving you can survive the main path | Level stays baseline +2; the toughness comes from the trainer's full 4-6 creatures and potions |
 | C44 | "The sim player should almost never be blacking out. 2x per playthrough should be enough to learn the lesson" (2026-11-06) | "A good fight is one you outlevel" (+2 wins about 80%, an equal about 50%): at those odds a lone starter loses about every other fight with an equal, and three equals cost a healthy team 70% of its health | Trial: wild creatures hit at 60% (`WILD_HIT`), trainers, corrupted creatures and apexes at full strength, so the ruled odds hold for trainer fights; judged by a full sim run |
+| C45 | "Beach & desert: AI-generate a tiling sand texture"; "Small side paths: AI-gen a tiling 'dirt path with small scattered stones' texture" (2026-11-06) | "Ground textures per biome, from Aurora": sand and path are now AI-generated, not Aurora's | Built as the new request says: forest, rock and cobble come from Aurora, sand and path are AI-generated |
+| C46 | Vault in 30-50 h with the strongest about L50, at 20-30 fights an hour, so about 1,000 fights (2026-11-05, 2026-11-06) | Level cost about 8, "Levels come from exploring, not from farming" (XP falls off steeply below you), and "you gotta survive to get XP" with an even split: on the bot's run a creature level takes about 38 fights, and 1,000 fights needs about 4.5 | Rules unchanged; the bot's times read long until settled |
+| C47 | Element strength: standard x3, extreme x5, strong means resistant, 1/3 and 1/5 (C38, 2026-11-06) | "A good fight is one you outlevel": +2 wins about 80% (2026-11-03); a hatchling needs about 15 levels on an apex. Same-tier duels as built: +2 wins 67-69%, +3 wins 70-79%. With x2 elements in a trial run, +3 wins 84-89%. Hatchling on apex needs 22 levels as built, 19 with x2 (`scripts/check-pocket-level-gap.mjs`). The bigger element swing decides duels the level gap used to decide. |
+| C48 | Medal sites: 18 forts and labyrinths (2026-11-06) | Docks: "about one per room on average" (2026-11-03), with at most 3 medium places in a room. Sites use up that budget, so coastal rooms hold 0.45-0.59 docks instead of 0.62-0.84. Placing sites last restores the docks but leaves only 11 sites, too few. Keeping both needs a fourth medium place in some rooms. |
 
 ## World and rooms
 
 - **One continuous sculpted island of bounded rooms** joined by exits (2026-10-27; `09-terrain-v5.md`), about 2-3 km across, replacing the 7-8 km heightmap island (2026-10-20).
+- **The rooms are the only terrain drawn** (2026-11-06): the island elevation mesh is a conceptual sculpt that decides how the room mesh is generated; the room mesh is the authority for how terrain looks live. The two are never drawn together: walking or flying, the terrain is a linked series of rooms, with room tiles at different LODs making the distance, and nothing underneath them.
 - **The terrain musts** (2026-10-27; §9 Musts): the world is a graph of pathways, not a plain; rooms are 80%+ walkable; every edge reads as a step, a droppable ledge or a death drop; the parasail comes only from the Vault.
 - **One continuous world** (2026-10-27; §9 Shape): no room rendered alone, fades only into caves and buildings, netplay keyed by position. The box is 2048 m, summit 400-500 m (built: 2.7 km island, summit about 57 m measured, as a trial).
 - **Room structure:** the locked criteria R1-R18 (2026-10-30, revised 10-31; `09-terrain-v5.md` "One sheet").
@@ -196,6 +201,8 @@ C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11
 - Each people and gender is one instanced mesh; individuals differ by per-instance tints and skin variants. Every people is on the human plan, with bird legs, tails and tentacles as extra bones (`workstreams/peoples.md`).
 - **NPC skins change painted style, not only colour** (2026-11-04): all male humans share one InstancedMesh, likewise female humans, with swappable painted textures for different attire and shirt styles at no extra draw calls. Topher's sketch: an AI image generator working through the wrapped mesh, projected back; any way that works, however flawed, beats nothing.
 - **Ground textures per biome, from Aurora** (2026-11-04): ground wholly in one biome renders one tiling texture on the cheapest shader; only triangles that must blend (forest tilting up into cliff rock, one biome into another) take a slightly dearer shader branch that blends smoothly. The vast majority of terrain tiles use the cheapest path.
+- **The ground's textures** (2026-11-06; sand and path source: C45): tiles are stored at 256 px. Beach and desert share a tiling sand. Forest floor is Aurora's forest floor. Past 45 degrees the ground blends into rock, the same as Aurora's cliffs. Main roads are Aurora's cobblestone. Small side paths are 1 m wide, dirt with small scattered stones.
+- **Simplest single-texture shader for most triangles** (2026-11-06): the Quest 2 takes the simple path for the vast majority of terrain pixels on screen, and runs blending only on the few triangles genuinely at a boundary (road to forest, forest to rock, forest to sand and so on).
 - Every animation is authored for the game, never retargeted from a library.
 
 ## Building the game
@@ -208,6 +215,7 @@ C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11
 - **`npm start` then `/` is the game** (2026-11-04): you are dropped at the game start next to the shipwreck, fading in from black, the questline waiting; you can also hold space to fly up and explore the whole island, with the same flying logic as v3 and Aurora.
 - **Room overlay in the Debug panel** (2026-11-04): a button overlays each room's borders and its pathability graph (edges, glades, POIs and so on) on the built world, to fly around and judge how it comes together.
 - **+5 hours in the Debug panel** (2026-11-06): a button in `/`'s debug mode advances the time of day.
+- **Terrain mesh toggle in the Debug panel** (2026-11-06): one button swaps the room mesh for the terrain mesh to compare them, and a second click swaps back.
 - **The island is prebaked** (2026-11-04): `npm start` bakes it, not a browser load, which matches how deploy works. Tile seams must line up.
 - **Bakes clear their own stale output** (2026-11-06; `systems/v5-client.md` Bake): every bake clears out stale items so they can't pile up.
 - **Keep the original creatures for now** (2026-11-06): the realistic meshes in `tools/creatures/work/_classic/` stay until Topher says otherwise.

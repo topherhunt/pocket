@@ -18,7 +18,7 @@ import { REARM_S } from '../play/guardians.js'
 import { doorTouchers } from '../play/vault.js'
 import { casters } from '../play/portals.js'
 import { townBedAt, firstTownOf } from '../world/buildings.js'
-import { wayField } from '../play/sites.js'
+import { DEEP_LEVEL, wayField } from '../play/sites.js'
 import { careOffers } from '../play/care.js'
 import { PICK_REACH_M, remedyFor } from '../play/shop.js'
 import { ITEMS } from '../../pocket/items/index.js'
@@ -103,8 +103,10 @@ const STAGE_CUT = 0.4
 /** A forward town she failed to reach waits for this much more of `#might`. */
 const STAGE_RETRY = 2
 const KEEPER_OVER = 3
-/** Her best level before she walks through a hard room to reach a door: what roams them runs far past their band. */
-const BOLD_AT = 45
+/** How far over a hard room's band her best stands before she walks through it to reach a door: what roams them runs past their band. */
+const BOLD_OVER = 4
+/** The share of her six's HP she wants before a door fight: a keeper fields five or six, and a bed is worth the walk. */
+const DOOR_HEALTH = 0.85
 /** She steers clear of a creature she can see within SIGHT_M that stands FEAR_LEVELS over her best, an apex reading APEX_LEVELS over its own level and a corrupted one CORRUPT_LEVELS: its low level hides that it hits about four times as hard (CORRUPT_STATS). She remembers the place until she has outgrown it. */
 const SIGHT_M = 40
 const FEAR_LEVELS = 3
@@ -444,6 +446,7 @@ export class Bot {
   #spotsDanger() {
     const { game, gates } = this, floor = this.#top() + FEAR_LEVELS
     gates.outgrow(floor)
+    gates.fearsDeep = this.#top() < DEEP_LEVEL
     let fresh = 0
     // A road's blocker bars the road until she can take it, and it stalks: the way on is round it (progression.md).
     const hold = this.#hold(), barring = (c) => c.marked && c.level > hold
@@ -482,7 +485,7 @@ export class Bot {
     if (this.game.questGates.shut(e.id)) throw new Error(`Bot: walked through quest gate ${e.id} from room ${from} to ${to}: ${this.#status()}`)
     if (e.lock === null) return
     const l = this.gates.locks[e.lock]
-    if (l.kind !== 'guardian' && !this.game.locks.open(l)) throw new Error(`Bot: walked through shut lock ${l.id} from room ${from} to ${to}: ${this.#status()}`)
+    if (l.kind === 'ability' && !this.game.locks.open(l)) throw new Error(`Bot: walked through shut lock ${l.id} from room ${from} to ${to}: ${this.#status()}`)
   }
 
   #sealedAt(x, z) {
@@ -493,7 +496,7 @@ export class Bot {
     if (this.game.questGates.shut(e.id)) return true
     if (e.lock === null) return false
     const l = this.gates.locks[e.lock]
-    return l.kind !== 'guardian' && !this.game.locks.open(l)
+    return l.kind === 'ability' && !this.game.locks.open(l)
   }
 
   // The first quest she can take the next step of: one in reach in a room she can hold, and for a fight, one she can stand up to. Null leaves her to the doors and the grind.
@@ -512,7 +515,7 @@ export class Bot {
   // The nearest uncleared fort or labyrinth she can reach and hold her own in, each lost attempt asking a level more.
   #nextMedal() {
     const { game } = this, reach = this.gates.reach(this.ground.roomAt(game.player.x, game.player.z)), hold = this.#hold()
-    const open = game.medals.speakers().filter((p) => reach.has(p.room) && p.level + (this.fails.get(p.id) ?? 0) <= hold && this.#holdsRoom(p.room))
+    const open = game.medals.speakers().filter((p) => reach.has(p.room) && p.danger + (this.fails.get(p.id) ?? 0) <= hold && this.#holdsRoom(p.room))
     return open.length === 0 ? null : this.#nearestBy(open)
   }
 
@@ -653,7 +656,7 @@ export class Bot {
     const room = (fit.length > 0 ? fit : open).reduce((b, id) => (better(id, b) ? id : b))
     const nodes = this.world.walk.nodes.filter((n) => n.room === room && n.kind === 'glade')
     if (nodes.length === 0) throw new Error(`Bot: room ${room} has no glade nodes to patrol`)
-    const safe = nodes.filter((n) => !this.gates.shunned.has(n.id))
+    const safe = nodes.filter((n) => !this.gates.shunned.has(n.id) && !(this.gates.fearsDeep && this.gates.deep.has(n.id)))
     const ground = safe.length > 0 ? safe : nodes
     const prey = this.#prey()
     if (prey !== null) { this.#walkLine([{ x: prey.x, z: prey.z }], () => this.#restDue()); return } // where it stands now: it can wander over a border
@@ -731,10 +734,10 @@ export class Bot {
   }
 
   // She gives her six what she carries, strongest first, so a bed may wait.
-  #sip() {
+  #sip(upTo = REST_WALKER) {
     const { game } = this, { party } = game
     for (const c of [...party.pocket.six].map((id) => party.get(id)).sort((x, y) => y.level - x.level)) {
-      while (c.hp / c.maxHp < REST_WALKER) {
+      while (c.hp / c.maxHp < upTo) {
         const item = remedyFor(game, c)
         if (item === null) break
         game.apply({ type: 'use-item', item, id: c.id })
@@ -956,7 +959,7 @@ export class Bot {
     const within = []
     for (const g of doors.filter(ready)) {
       const ids = this.#routeFrom(nearestNode(this.world, g.x, g.z, g.room), g.id)
-      if (ids === null || (this.gates.bold && top < BOLD_AT)) continue
+      if (ids === null || (this.gates.bold && !this.#outgrown(ids))) continue
       const cost = pathCost(this.walk, this.gates, ids)
       within.push({ g, cost: cost * 2 ** (this.turned.get(g.id) ?? 0) * (way !== null && !way.has(g.id) ? OFF_THE_QUEST : 1) * (this.gates.bold ? OFF_THE_QUEST : 1) })
     }
@@ -991,14 +994,30 @@ export class Bot {
     return t.role === 'needy' && !trainers.helped.has(t.n) && trainers.ready(t) && t.level <= this.#top() + TRAINER_OVER
   }
 
+  // Whether she stands BOLD_OVER past every hard room on a route of walk nodes.
+  #outgrown(ids) {
+    const { rooms } = this.world.content
+    return ids.every((id) => { const r = this.walk.nodes.get(id).room; return !this.gates.hard.has(r) || this.#top() >= rooms[r].level.hi + BOLD_OVER })
+  }
+
+  #sixHealth() {
+    const six = [...this.game.party.pocket.six].map((id) => this.game.party.get(id))
+    return six.reduce((n, c) => n + c.hp, 0) / six.reduce((n, c) => n + c.maxHp, 0)
+  }
+
   #meet(g) {
     const { game } = this
     if (this.#stage({ x: g.x, z: g.z, room: g.room }, g.id)) return 'staged'
-    if (this.#restDue()) this.#rest()
+    this.#sip(1)
+    if (this.#restDue() || this.#sixHealth() < DOOR_HEALTH) this.#toBed()
     this.foe = g
     this.#team()
     const before = this.fights.guardian
-    const spent = () => this.#restDue() && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z)) && Math.hypot(game.player.x - g.x, game.player.z - g.z) > PUSH_M
+    const spent = () => {
+      const far = Math.hypot(game.player.x - g.x, game.player.z - g.z) > PUSH_M
+      this.#sip(far ? REST_WALKER : 1)
+      return far && this.#restDue() && this.gates.back.has(this.ground.roomAt(game.player.x, game.player.z))
+    }
     const out = this.#leg({ x: g.x, z: g.z }, g.id, spent)
     if (out !== 'ok' && this.fights.guardian === before) { this.foe = null; return 'rest' }
     // Back within REARM_S of a lost fight with it, she waits for its challenge.
@@ -1284,7 +1303,7 @@ export class Bot {
 export function nextPress(s, plan) {
   const offered = new Set(s.view().buttons.filter((b) => b.enabled).map((b) => b.id))
   const pick = (id, or) => (offered.has(id) ? id : or)
-  if (plan.flee) return pick('flee', s.mode === 'root' ? fallback(s, offered) : 'back')
+  if (plan.flee) return pick('flee', s.mode === 'root' ? fallback(s, offered) : s.mode === 'target' ? [...offered].find((id) => id.startsWith('tgt:')) : 'back') // 'back' from a target picked by fallback would pick it again, for ever
   const stance = plan.tame !== undefined ? 'noble' : plan.stance
   if (s.mode === 'root' && s.stance !== stance && offered.has('stance')) return 'stance'
   if (plan.tame !== undefined) return pick('tame', fallback(s, offered))

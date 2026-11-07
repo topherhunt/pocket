@@ -1,13 +1,14 @@
 // Meshes the sculpted field on its 1 m lattice and bakes light into vertex colours. Surface nets as in src/v2/caves/mesh.js, but each vertex solves a small QEF over its edge crossings' planes (pulled toward their mean), so a wall's lip stays a corner instead of a bevel. Three-free.
 import { hash32 } from '../sim/score.js'
 import { KIND } from './sculpt.js'
+import { CLIFF_FLAT, CLIFF_FULL, LIGHT_SCALE } from '../world/ground-layers.js'
 
 export const LOOK = { sun: [0.55, 0.62, -0.56] }
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 
-/** { position, normal, color, ground, index } for `field` (ground: 3 bytes a vertex from field.groundAt, null where the field has none, as in the lab pages), sampled into `grid` by field.fillGrid(); haze false leaves the ground past a territory's edge unhazed, as the island draws it. */
+/** { position, normal, color, ground, index } for `field` (ground: 4 bytes a vertex, field.groundAt's three then light, null where the field has none, as in the lab pages), sampled into `grid` by field.fillGrid(); haze false leaves the ground past a territory's edge unhazed, as the island draws it. */
 export function meshField(field, grid, { haze = true } = {}) {
   const { n, ny, yMin } = field
   const G = (i, y, j) => grid[(j * n + i) * ny + y]
@@ -95,7 +96,7 @@ export function meshField(field, grid, { haze = true } = {}) {
     const o = v * 3, l = Math.hypot(normal[o], normal[o + 1], normal[o + 2]) || 1
     normal[o] /= l; normal[o + 1] /= l; normal[o + 2] /= l
   }
-  const ground = field.groundAt ? new Uint8Array(count * 3) : null
+  const ground = field.groundAt ? new Uint8Array(count * 4) : null
   bake(field, grid, position, normal, color, ground, haze)
   return { position, normal, color, ground, index: new Uint32Array(index) }
 }
@@ -145,14 +146,14 @@ function bake(field, grid, position, normal, color, ground, hazed) {
     const k = clamp(Math.round(z), 0, n - 1) * n + clamp(Math.round(x), 0, n - 1), look = field.lookAt(k, y)
     const band = (hash32(Math.floor(y / 3), 77) >>> 0) / 4294967296
     const rt = 0.88 + 0.2 * band
-    const g = smooth(0.55, 0.8, nyy), grass = look.grass
+    const g = smooth(CLIFF_FULL, CLIFF_FLAT, nyy), grass = look.grass
     const rock = look.rock2 ? look.rock.map((c, a) => c + (look.rock2[a] - c) * ((hash32(Math.floor(y / 1.7), 78) >>> 0) / 4294967296) ** 2) : look.rock
     let r = rock[0] * rt + (grass[0] - rock[0] * rt) * g
     let gg = rock[1] * rt + (grass[1] - rock[1] * rt) * g
     let b = rock[2] * rt * 0.97 + (grass[2] - rock[2] * rt * 0.97) * g
-    const onPath = g > 0.5 && trail[k] < 1.1 && Math.abs(y - F[k]) < 0.6
-    if (onPath) { r = look.path[0]; gg = look.path[1]; b = look.path[2] }
-    if (ground) ground.set(field.groundAt(k, y, onPath), o)
+    // Packaged terrain draws its ways in the ground shader; the lab pages have only this tint.
+    if (ground) ground.set(field.groundAt(k, y), v * 4)
+    else if (g > 0.5 && trail[k] < 1.1 && Math.abs(y - F[k]) < 0.6) { r = look.path[0]; gg = look.path[1]; b = look.path[2] }
     let dark = 1
     if (rav[k] === rav[k]) dark = 1 - clamp((F[k] - 6 - y) / 12, 0, 1)
     if (cave) {
@@ -160,6 +161,7 @@ function bake(field, grid, position, normal, color, ground, hazed) {
       if (e < cave.half + 0.8 && y < cave.y + 5 && a > cave.open) dark = Math.min(dark, 1 - clamp((a - cave.open) / 5, 0, 1))
     }
     const lv = light * dark, haze = hazed && kind[k] === KIND.BEYOND ? 0.35 : 0
+    if (ground) ground[v * 4 + 3] = Math.round(clamp(lv / LIGHT_SCALE, 0, 1) * 255)
     color[o] = r * lv + (look.sky[0] - r * lv) * haze; color[o + 1] = gg * lv + (look.sky[1] - gg * lv) * haze; color[o + 2] = b * lv + (look.sky[2] - b * lv) * haze
   }
 }

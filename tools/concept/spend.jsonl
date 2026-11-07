@@ -1182,3 +1182,7 @@
 {"at":"2026-11-04T11:46:57.233Z","manifest":"npc-skins","id":"f-canyon-prospector.png","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-11-04T11:47:03.827Z","manifest":"npc-skins","id":"f-canyon-rider.png","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-11-04T11:47:09.350Z","manifest":"npc-skins","id":"f-canyon-sentry.png","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-11-06T22:26:46.755Z","manifest":"ground-tiles","id":"sand-1","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-11-06T22:26:49.519Z","manifest":"ground-tiles","id":"sand-2","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-11-06T22:26:50.499Z","manifest":"ground-tiles","id":"path-1","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-11-06T22:26:51.780Z","manifest":"ground-tiles","id":"path-2","model":"black-forest-labs/flux-3-image","cost":0.048}

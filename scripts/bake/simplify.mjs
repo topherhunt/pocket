@@ -149,7 +149,7 @@ class Heap {
 }
 
 /**
- * `mesh` { position: Float32Array, normal: Int8Array, color: Uint8Array, ground: Uint8Array (layer A, B, weight; a merged vertex keeps one end's), index: Uint32Array }, `locked` per vertex, `planeBits(x, y, z)` the tile planes a point lies on (a bit mask) so no collapse leaves a face lying wholly in a plane, which would close a border edge on one side only. Collapses edges while the area-weighted mean squared distance of the result to the faces it replaces stays under `error` squared (metres). Returns a compacted mesh of the same shape.
+ * `mesh` { position: Float32Array, normal: Int8Array, color: Uint8Array, ground: Uint8Array (4 bytes a vertex; a merged vertex keeps one end's layers), index: Uint32Array }, `locked` per vertex, `planeBits(x, y, z)` the tile planes a point lies on (a bit mask) so no collapse leaves a face lying wholly in a plane, which would close a border edge on one side only. Collapses edges while the area-weighted mean squared distance of the result to the faces it replaces stays under `error` squared (metres). Returns a compacted mesh of the same shape.
  */
 export function simplify(mesh, locked, error, planeBits) {
   const V = mesh.position.length / 3
@@ -259,8 +259,13 @@ export function simplify(mesh, locked, error, planeBits) {
     pos[a * 3] = pick.p[0]; pos[a * 3 + 1] = pick.p[1]; pos[a * 3 + 2] = pick.p[2]
     for (let k = 0; k < 10; k++) Q[a * 10 + k] += Q[b * 10 + k]
     area[a] += area[b]
-    if (pick.w === 1) for (let c = 0; c < 3; c++) { nrm[a * 3 + c] = nrm[b * 3 + c]; col[a * 3 + c] = col[b * 3 + c]; gnd[a * 3 + c] = gnd[b * 3 + c] }
-    else if (pick.w === 2) for (let c = 0; c < 3; c++) { nrm[a * 3 + c] = (nrm[a * 3 + c] + nrm[b * 3 + c]) / 2; col[a * 3 + c] = (col[a * 3 + c] + col[b * 3 + c]) / 2 }
+    if (pick.w === 1) {
+      for (let c = 0; c < 3; c++) { nrm[a * 3 + c] = nrm[b * 3 + c]; col[a * 3 + c] = col[b * 3 + c] }
+      for (let c = 0; c < 4; c++) gnd[a * 4 + c] = gnd[b * 4 + c]
+    } else if (pick.w === 2) {
+      for (let c = 0; c < 3; c++) { nrm[a * 3 + c] = (nrm[a * 3 + c] + nrm[b * 3 + c]) / 2; col[a * 3 + c] = (col[a * 3 + c] + col[b * 3 + c]) / 2 }
+      gnd[a * 4 + 3] = (gnd[a * 4 + 3] + gnd[b * 4 + 3]) >> 1
+    }
     lock[a] = lock[a] | lock[b]
     ver[a]++
     const around = new Set()
@@ -277,9 +282,10 @@ export function simplify(mesh, locked, error, planeBits) {
     for (const v of [a, b, c]) if (map[v] < 0) { map[v] = keepV.length; keepV.push(v) }
     idx.push(map[a], map[b], map[c])
   }
-  const position = new Float32Array(keepV.length * 3), normal = new Int8Array(keepV.length * 3), color = new Uint8Array(keepV.length * 3), ground = new Uint8Array(keepV.length * 3), isLocked = new Uint8Array(keepV.length)
+  const position = new Float32Array(keepV.length * 3), normal = new Int8Array(keepV.length * 3), color = new Uint8Array(keepV.length * 3), ground = new Uint8Array(keepV.length * 4), isLocked = new Uint8Array(keepV.length)
   keepV.forEach((v, s) => {
-    for (let c = 0; c < 3; c++) { position[s * 3 + c] = pos[v * 3 + c]; normal[s * 3 + c] = Math.round(nrm[v * 3 + c]); color[s * 3 + c] = Math.round(col[v * 3 + c]); ground[s * 3 + c] = gnd[v * 3 + c] }
+    for (let c = 0; c < 3; c++) { position[s * 3 + c] = pos[v * 3 + c]; normal[s * 3 + c] = Math.round(nrm[v * 3 + c]); color[s * 3 + c] = Math.round(col[v * 3 + c]) }
+    ground.set(gnd.subarray(v * 4, v * 4 + 4), s * 4)
     isLocked[s] = lock[v]
   })
   return { position, normal, color, ground, index: Uint32Array.from(idx), locked: isLocked }

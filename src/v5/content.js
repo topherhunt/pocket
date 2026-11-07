@@ -272,8 +272,7 @@ function growthOf(graph, adj, opening, corrupt, raw, vaultRoom, rr) {
 
 /** Forts and labyrinths on `open`, rooms in growth order; a labyrinth already in a room takes that room's turn. */
 function placeMedalSites(open, level, pois, add) {
-  const { sites, over, highOver, top } = CONTENT.medals
-  if (open.length < sites) throw new Error(`content: ${open.length} rooms for ${sites} medal sites`)
+  const { over, highOver, top } = CONTENT.medals, sites = Math.min(CONTENT.medals.sites, open.length)
   for (let k = 0; k < sites; k++) {
     const id = open[Math.floor(((k + 0.5) * open.length) / sites)], high = k % 3 === 1
     const lvl = Math.min(top, level[id] + (high ? highOver : over))

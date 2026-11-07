@@ -11,7 +11,7 @@ import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
-import { Bot } from '../src/game/bot/bot.js'
+import { Bot, nextPress } from '../src/game/bot/bot.js'
 import { FORMS } from '../src/pocket/stats.js'
 
 /** The beats before the guardians, in order; then every required guardian with the swim among them, the Vault and the portal. */
@@ -28,6 +28,9 @@ const TOP_TIERS = new Set(['F', 'A'])
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
+
+const targeting = { mode: 'target', view: () => ({ buttons: [{ id: 'tgt:foe', enabled: true }, { id: 'back', enabled: true }] }) }
+check(nextPress(targeting, { flee: true, actions: {} }) === 'tgt:foe', 'a run that is not on offer still picks a target, not back into the same menu')
 const bodies = JSON.parse(readFileSync(new URL('../public/creatures/roster/roster.json', import.meta.url), 'utf8')).forms
 const memory = () => { let text = null; return { read: () => text, write: (s) => { text = s } } }
 

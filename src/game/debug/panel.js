@@ -10,10 +10,10 @@ const STYLE = `
 `
 
 /**
- * `overlay` is overlay.js's result, `newGame()` starts the game over, `fly` is { takeoff(), land(), active }, `skipHours(hours)` moves the clock on.
+ * `overlay` is overlay.js's result, `newGame()` starts the game over, `fly` is { takeoff(), land(), active }, `skipHours(hours)` moves the clock on, `terrain` is terrain.js's result.
  * The result: { open(on), update(text), el } where `text` is the flight read-out.
  */
-export function createDebugPanel({ overlay, newGame, fly, skipHours }) {
+export function createDebugPanel({ overlay, newGame, fly, skipHours, terrain }) {
   const style = document.createElement('style')
   style.textContent = STYLE
   document.head.append(style)
@@ -28,6 +28,7 @@ export function createDebugPanel({ overlay, newGame, fly, skipHours }) {
   const toggle = el('button', 'qa-debug-toggle', 'Debug')
   const panel = el('div', 'qa-debug-panel')
   const swap = el('button', 'qa-debug-overlay')
+  const ground = el('button', 'qa-debug-terrain')
   const flight = el('button', 'qa-debug-flight')
   const readout = el('div', 'qa-debug-fly')
   const skip = el('button', 'qa-debug-skip', '+5 hours')
@@ -37,9 +38,12 @@ export function createDebugPanel({ overlay, newGame, fly, skipHours }) {
   const paint = () => {
     swap.textContent = overlay.shown ? 'Overlay: on' : 'Overlay: off'
     swap.classList.toggle('on', overlay.shown)
+    ground.textContent = terrain.lattice ? 'Terrain: island mesh' : 'Terrain: rooms'
+    ground.classList.toggle('on', terrain.lattice)
     flight.textContent = fly.active ? 'Land' : 'Fly'
   }
   swap.addEventListener('click', () => { overlay.show(!overlay.shown); swap.blur(); paint() })
+  ground.addEventListener('click', () => { terrain.showLattice(!terrain.lattice); ground.blur(); paint() })
   flight.addEventListener('click', () => { if (fly.active) fly.land(); else fly.takeoff(); flight.blur(); paint() })
   skip.addEventListener('click', () => { skipHours(5); skip.blur() })
   fresh.addEventListener('click', () => newGame())
@@ -54,7 +58,7 @@ export function createDebugPanel({ overlay, newGame, fly, skipHours }) {
     label.append(box, name)
     layers.append(label)
   }
-  panel.append(swap, layers, flight, readout, skip, fresh)
+  panel.append(swap, layers, ground, flight, readout, skip, fresh)
   document.body.append(toggle, panel)
 
   const open = (on) => {

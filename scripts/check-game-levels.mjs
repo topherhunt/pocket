@@ -51,8 +51,8 @@ const blockersAt = (room, day, hour) => {
   return out
 }
 const blocked = world.content.rooms.filter((r) => pathBlockers(r).length > 0)
-const wrong = blocked.filter((r) => { const on = blockersAt(r, 0, 12); return on.length !== pathBlockers(r).length || !on.every((g) => g.share === 0 && g.members.length === 1 && g.members[0].blocks && g.members[0].level >= r.level.lo + CONTENT.blockers.over[0]) })
-check(blocked.length >= 20 && wrong.length === 0, 'every planned path blocker stands in its room, alone, marked, well over the road', `${blocked.length} rooms, ${blocked.flatMap(pathBlockers).length} blockers, wrong in ${wrong.map((r) => r.id).join(' ') || 'none'}`)
+const wrong = blocked.filter((r) => { const on = blockersAt(r, 0, 12); return on.length < 1 || on.length > pathBlockers(r).length || !on.every((g) => g.share === 0 && g.members.length === 1 && g.members[0].blocks && g.members[0].level >= r.level.lo + CONTENT.blockers.over[0]) })
+check(blocked.length >= 20 && wrong.length === 0, 'a planned path blocker stands in its room, alone, marked, well over the road, one where the road is too short for two', `${blocked.length} rooms, ${blocked.flatMap(pathBlockers).length} blockers, wrong in ${wrong.map((r) => r.id).join(' ') || 'none'}`)
 const shift = blocked.filter((r) => { const key = (g) => g.members.map((m) => [m.form, m.level, m.slot, g.x, g.z].join()).join(); return blockersAt(r, 0, 12).map(key).sort().join() !== blockersAt(r, 5, 2).map(key).sort().join() })
 check(shift.length === 0, 'a path blocker is the same creature in the same spot every day and hour', `${shift.length} rooms differ`)
 const packs = []

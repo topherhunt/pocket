@@ -34,17 +34,19 @@ Stats alone cannot give a tight band, so damage carries a **level-gap multiplier
 
 Chance of winning, 1v1 same tier, on the real rules (`scripts/check-pocket-level-gap.mjs`, mirrored duels, so equal reads 50% and +d plus -d reads 100%):
 
-| Your level minus foe's | -3 | 0 | +3 |
-|---|---|---|---|
-| L15 | 4% | 51% | 95% |
-| L30 | 9% | 51% | 90% |
-| L50 | 11% | 52% | 87% |
+| Your level minus foe's | 0 | +2 | +3 | +5 |
+|---|---|---|---|---|
+| L15 | 51% | 69% | 79% | 91% |
+| L30 | 51% | 67% | 73% | 86% |
+| L50 | 52% | 67% | 70% | 81% |
+
+Short of the ruled "+2 wins about 80%", because x3 and x5 elements swing duels harder than a small level gap does (C47, open).
 
 Stats run `4.5 + level` (`LEVEL_BASE`), so one level early is not a one-shot. A wild fight is the same curve seen from the side that loses it, read low because a wild foe can flee or stall: an L2-L5 hatchling alone fells a wild foe one under 61-72% of the time, an equal about 30%, one over 7-15%, two over 3-5%.
 
 A won fight lasts about 3 rounds, because a basic hit takes 1/`HITS` (10) of an equal (`combat.js`). At 6 a party did not survive the walk between beds at the ruled density: a fight against three equals cost the whole party. A fight brings only the lead's own group, so a lone hatchling arrives alone in a crowded room.
 
-Levels a lower tier needs for an even fight, as built (tier stats `H 1, C 1.1, S 1.2, F 1.35, A 2.1`, clamp 16): H on F 9, F on A 7, H on A 17. So L37 F v L30 A is about fair, as ruled.
+Levels a lower tier needs for an even fight, as built (tier stats `H 1, C 1.1, S 1.2, F 1.35, A 2.1`, clamp 16): H on F 10, F on A 8, H on A 22, over the ruled 15 (C47). So L38 F v L30 A is about fair.
 
 Taming an apex, F F F F S S with three out (tries to tame / creatures lost a try): level with it 20 / 5.1, two over 4.8 / 3.1, four over 2.5 / 0.8, six over 2.3 / 0.3, eight over 2.5 / 0.1. Past about +6 tries stop falling and only the cost does. Sixteen under stays out of reach (`check-pocket-taming`).
 

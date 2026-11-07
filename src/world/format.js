@@ -1,6 +1,6 @@
 // The world package's formats (design/pocket/systems/v5-client.md §A and its "Package format"): the manifest, world.json, and the .walk and .flora tile codecs. Three-free, for node and the browser. Every check throws with the path of what is wrong.
 
-export const FORMAT = 2
+export const FORMAT = 3
 export const TILE = 64 // metres per tile side, one column per whole metre
 
 // Column (X, Z) is the whole-metre point nearest (x, z), as verify.js's spanNear rounds, and tile (i, j) holds X in [64i, 64i + 64).

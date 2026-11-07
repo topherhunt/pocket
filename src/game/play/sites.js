@@ -1,6 +1,8 @@
 // Where chests and trainers stand: walk nodes away from doors and town discs, picked by hash (design/pocket/systems/trainers.md, economy.md). Derived here so the package's hash stays with the terrain. Three-free.
 
 import { hash32 } from '../../sim/score.js'
+import { wildBand } from '../../pocket/danger.js'
+import { WILD } from '../../v5/wild.js'
 
 const DOOR_CLEAR_M = 30
 const SAFE_CLEAR_M = 15
@@ -86,6 +88,15 @@ export function wayField(world, room) {
   const off = (x, z) => Math.sqrt(ways.reduce((m, p) => Math.min(m, (p.x - x) ** 2 + (p.z - z) ** 2), Infinity))
   const far = Math.max(MIN_FAR_M, ...world.walk.nodes.filter((n) => n.room === room).map((n) => off(n.x, n.z)))
   return (x, z) => Math.min(1, off(x, z) / (far * CORNER))
+}
+
+/** The level of the formidable packs in a hard room's far ground: they stand here whatever the room's band says (wild.js tierMix). */
+export const DEEP_LEVEL = wildBand('F')[0]
+
+/** `(room, x, z) => bool`: whether the spot lies in a hard room's far ground. */
+export function deepGround(world) {
+  const fields = new Map(world.content.rooms.filter((r) => r.hard).map((r) => [r.id, wayField(world, r.id)]))
+  return (room, x, z) => fields.has(room) && fields.get(room)(x, z) >= WILD.hardFar
 }
 
 /** The glades of room `room` clear of its doors and safe discs, each with its `degree` on the walk graph. */

@@ -46,7 +46,7 @@ export class MedalSites {
 
   /** Everyone she can hail: one at the heart of each uncleared site. */
   speakers() {
-    return this.uncleared().map((s) => ({ id: `${MEDAL_SPEAKER}${s.id}`, name: `the ${s.kind}`, x: s.x, z: s.z, room: s.room, level: s.level }))
+    return this.uncleared().map((s) => ({ id: `${MEDAL_SPEAKER}${s.id}`, name: `the ${s.kind}`, x: s.x, z: s.z, room: s.room, level: s.level, danger: s.danger }))
   }
 
   at(id) {

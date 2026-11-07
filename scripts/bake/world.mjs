@@ -23,7 +23,7 @@ import { loadMacroNode } from '../lib/v4-macro.mjs'
 import { ROOT, CACHE, FAR_STEP, parseArgs, hashBytes, hashText, hashSources, macroHash, readBundle, atomicWrite, stageDir, isDone, markDone } from './lib.mjs'
 import { pruneCache } from './prune.mjs'
 import { dressFlora, CANOPY } from './dress.mjs'
-import { biomeLayer } from '../../src/world/ground-layers.js'
+import { biomeLayer, ROAD_HALF_M, WAY_RANGE_M } from '../../src/world/ground-layers.js'
 
 const ps = promisify(execFile)
 export const LODS = [0, 0.25, 1, 4] // metres of simplification error per LOD; LOD0 is the welded source
@@ -268,7 +268,7 @@ function dijkstra(src) {
 }
 const townNodes = places.towns.map((t) => { const id = nodeId(t.room, t.glade); if (!nodeById.has(id)) throw new Error(`bake: town ${t.id} stands on ${id}, which is no walk node`); return id })
 const from = new Map(townNodes.map((id) => [id, dijkstra(id)]))
-const roads = []
+const roads = [], roadHops = []
 {
   const inTree = new Set(townNodes.slice(0, 1))
   while (inTree.size < townNodes.length) {
@@ -285,6 +285,7 @@ const roads = []
     route.forEach((id, k) => {
       if (k === 0) return
       const p = nodeById.get(route[k - 1]), q = nodeById.get(id)
+      roadHops.push({ a: p.id, b: q.id })
       const seg = edgePts.get(`${p.id}|${q.id}`) ?? [[p.x, p.y, p.z], [q.x, q.y, q.z]]
       for (const pt of seg) if (!pts.length || Math.hypot(pt[0] - pts.at(-1)[0], pt[2] - pts.at(-1)[2]) > 1e-6) pts.push([+pt[0].toFixed(2), +pt[1].toFixed(2), +pt[2].toFixed(2)])
     })
@@ -292,7 +293,23 @@ const roads = []
   }
 }
 
-// Flag cells per tile: FLAG.road within 1 m of a road, FLAG.door within 2 m of a door node.
+// The ways the terrain overlay draws, binned by tile: [kind (0 road, 1 path), ax, az, bx, bz]. Every walked path and door edge is a path; a road's own hops are road and win over the path beneath them. A bridge deck is its own model, so no way runs under it.
+const WAY_REACH = WAY_RANGE_M + 1
+const tileWays = new Map(tileList.map((t) => [`${t.i},${t.j}`, []]))
+function addWay(kind, pts) {
+  for (let k = 1; k < pts.length; k++) {
+    const [ax, , az] = pts[k - 1], [bx, , bz] = pts[k]
+    for (let j = Math.floor((Math.min(az, bz) - WAY_REACH) / TILE); j <= Math.floor((Math.max(az, bz) + WAY_REACH) / TILE); j++) for (let i = Math.floor((Math.min(ax, bx) - WAY_REACH) / TILE); i <= Math.floor((Math.max(ax, bx) + WAY_REACH) / TILE); i++) tileWays.get(`${i},${j}`)?.push([kind, ax, az, bx, bz])
+  }
+}
+const edgeShape = (a, b) => { const p = nodeById.get(a), q = nodeById.get(b); return edgePts.get(`${a}|${b}`) ?? [[p.x, p.y, p.z], [q.x, q.y, q.z]] }
+const WAYABLE = new Set(['path', 'door'])
+for (const e of walkEdges) if (WAYABLE.has(e.kind)) addWay(1, edgeShape(e.a, e.b))
+const edgeKind = new Map(walkEdges.flatMap((e) => [[`${e.a}|${e.b}`, e.kind], [`${e.b}|${e.a}`, e.kind]]))
+for (const hop of roadHops) if (WAYABLE.has(edgeKind.get(`${hop.a}|${hop.b}`))) addWay(0, edgeShape(hop.a, hop.b))
+for (const t of tileList) t.ways = tileWays.get(`${t.i},${t.j}`)
+
+// Flag cells per tile: FLAG.road on the road's width, FLAG.door within 2 m of a door node.
 const flagCells = new Map(tileList.map((t) => [`${t.i},${t.j}`, new Map()]))
 function paint(x, z, r, bit) {
   for (let Z = Math.round(z) - Math.ceil(r); Z <= Math.round(z) + Math.ceil(r); Z++) for (let X = Math.round(x) - Math.ceil(r); X <= Math.round(x) + Math.ceil(r); X++) {
@@ -305,7 +322,7 @@ function paint(x, z, r, bit) {
 }
 for (const road of roads) for (let k = 1; k < road.pts.length; k++) {
   const [ax, , az] = road.pts[k - 1], [bx, , bz] = road.pts[k], L = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) * 2))
-  for (let s = 0; s <= L; s++) paint(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L, 1, FLAG.road)
+  for (let s = 0; s <= L; s++) paint(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L, ROAD_HALF_M, FLAG.road)
 }
 for (const d of doorPaint) paint(d.x, d.z, 2, FLAG.door)
 for (const t of tileList) t.flags = [...flagCells.get(`${t.i},${t.j}`)].sort((p, q) => p[0] - q[0])
@@ -408,7 +425,7 @@ if (!isDone(dressDir, 'stage')) {
 
 // ---- pack: welded, simplified, quantized tile meshes and walk tiles. The plan carries the overlay (flag cells, corrupted rooms, zone discs), so it is part of the stage and package hash.
 const plan = JSON.stringify({ tiles: tileList, lods: LODS, borderErr: BORDER_ERR, corruptRooms, zones: zones.map((z) => ({ x: z.x, z: z.z, r: z.r })) })
-H.pack = hashText('pack', H.terra, baked.join(), plan, hashSources(['scripts/bake/pack-child.mjs', 'scripts/bake/simplify.mjs', 'scripts/bake/clip.mjs']))
+H.pack = hashText('pack', H.terra, baked.join(), plan, hashSources(['scripts/bake/pack-child.mjs', 'scripts/bake/simplify.mjs', 'scripts/bake/clip.mjs', 'scripts/bake/ways.mjs']))
 const KEY = hashText('package', H.dress, H.pack, hashSources(['scripts/bake/world.mjs'])).slice(0, 16)
 const OUT = resolve(o.out || (o.only === 'fixture' ? join(ROOT, 'tmp/world-fixture') : join(ROOT, 'public/world', KEY)))
 log(`key ${KEY}, ${baked.length} of ${graph.rooms.length} rooms, out ${OUT}`)
@@ -449,11 +466,11 @@ function buildFar() {
   }
   const keys = [...pts.keys()].sort((a, b) => { const [ax, az] = a.split(',').map(Number), [bx, bz] = b.split(',').map(Number); return ax - bx || az - bz })
   const id = new Map(keys.map((k, n) => [k, n]))
-  const position = new Float32Array(keys.length * 3), normal = new Int8Array(keys.length * 3), color = new Uint8Array(keys.length * 3), layers = new Uint8Array(keys.length * 3)
+  const position = new Float32Array(keys.length * 3), normal = new Int8Array(keys.length * 3), color = new Uint8Array(keys.length * 3), layers = new Uint8Array(keys.length * 4)
   const yAt = (p, dx, dz) => { const q = pts.get(`${p.x / FAR_STEP + dx},${p.z / FAR_STEP + dz}`); return q ? q.y : p.y }
   keys.forEach((k, n) => {
     const p = pts.get(k)
-    position.set([p.x, p.y, p.z], n * 3); color.set(p.c, n * 3); layers.set([p.layer, p.layer, 0], n * 3)
+    position.set([p.x, p.y, p.z], n * 3); color.set(p.c, n * 3); layers.set([p.layer, p.layer, 0, 255], n * 4)
     const gx = (yAt(p, 1, 0) - yAt(p, -1, 0)) / (2 * FAR_STEP), gz = (yAt(p, 0, 1) - yAt(p, 0, -1)) / (2 * FAR_STEP), l = Math.hypot(gx, 1, gz)
     normal.set([Math.round((-gx / l) * 127), Math.round((1 / l) * 127), Math.round((-gz / l) * 127)], n * 3)
   })
@@ -466,7 +483,7 @@ function buildFar() {
   let minY = Infinity
   for (let v = 1; v < position.length; v += 3) minY = Math.min(minY, position[v])
   const q = quantize({ position, normal, color, ground: layers }, { x0: bounds.x0, z0: bounds.z0, hstep: 0.25, ybase: Math.floor(minY * 100) })
-  return { bytes: encodeMesh({ ...q, index: keys.length > 65535 ? Uint32Array.from(index) : Uint16Array.from(index) }), tris: index.length / 3 }
+  return { bytes: encodeMesh({ ...q, blendStart: index.length, index: keys.length > 65535 ? Uint32Array.from(index) : Uint16Array.from(index) }), tris: index.length / 3 }
 }
 const far = buildFar()
 
@@ -489,7 +506,7 @@ mkdirSync(join(OUT, 'tiles'), { recursive: true })
 const files = {}
 const put = (path, bytes) => { atomicWrite(join(OUT, path), bytes); files[path] = { bytes: bytes.length, hash: hashBytes(bytes).slice(0, 32) } }
 const copy = (dir, name, path) => put(path, readFileSync(join(dir, name)))
-for (const f of readdirSync(packDir).sort()) if (/^t-?\d+_-?\d+\.(walk|water|L\d+\.mesh)$/.test(f)) copy(packDir, f, `tiles/${f}`)
+for (const f of readdirSync(packDir).sort()) if (/^t-?\d+_-?\d+\.(walk|water|ways|L\d+\.mesh)$/.test(f)) copy(packDir, f, `tiles/${f}`)
 for (const f of readdirSync(dressDir).sort()) if (f.endsWith('.flora')) copy(dressDir, f, `tiles/${f}`)
 copy(dressDir, 'cover.bin', 'cover.bin'); copy(dressDir, 'corrupt.bin', 'corrupt.bin')
 put('far.mesh', far.bytes)

@@ -1,4 +1,4 @@
-// Writes the tiling ground textures public/terrain/ground-<layer>.png (src/world/ground.js LAYERS), deterministic from the layer name: 128 px RGBA, seamless. Run: node scripts/make-ground-tiles.mjs
+// Writes the tiling ground textures public/terrain/ground-<layer>.png for the layers without a painted tile, deterministic from the layer name: 128 px RGBA, seamless; src/game/world/terrain.js resamples them to the array's size. Run: node scripts/make-ground-tiles.mjs
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -37,13 +37,9 @@ function cellular(seed, cells, x, y) {
 const PATTERNS = {
   jungle: { c: [0.3, 0.5, 0.2], v: (s, x, y) => 0.5 * fbm(s, 6, 4, x, y) + 0.5 * (1 - cellular(s, 8, x, y)) },
   swamp: { c: [0.32, 0.38, 0.22], v: (s, x, y) => fbm(s, 3, 5, x, y) * (0.6 + 0.4 * fbm(s + 9, 12, 2, x, y)) },
-  desert: { c: [0.82, 0.68, 0.46], v: (s, x, y) => 0.7 * (0.5 + 0.5 * Math.sin((x + 0.35 * fbm(s, 3, 3, x, y)) * Math.PI * 8)) * 0.5 + 0.5 * fbm(s, 16, 2, x, y) },
   canyon: { c: [0.62, 0.34, 0.22], v: (s, x, y) => 0.55 * (0.5 + 0.5 * Math.sin((y + 0.2 * fbm(s, 4, 3, x, y)) * Math.PI * 12)) + 0.45 * fbm(s, 10, 3, x, y) },
-  sand: { c: [0.86, 0.78, 0.6], v: (s, x, y) => 0.6 * fbm(s, 32, 1, x, y) + 0.4 * (0.5 + 0.5 * Math.sin((x + y + 0.15 * fbm(s, 4, 2, x, y)) * Math.PI * 6)) },
   mud: { c: [0.3, 0.24, 0.17], v: (s, x, y) => 0.5 * fbm(s, 4, 4, x, y) + 0.5 * cellular(s, 7, x, y) },
-  path: { c: [0.5, 0.42, 0.3], v: (s, x, y) => 0.6 * (1 - Math.pow(1 - cellular(s, 14, x, y), 2)) + 0.4 * fbm(s, 24, 2, x, y) },
   wood: { c: [0.45, 0.32, 0.2], v: (s, x, y) => { const plank = Math.floor(x * 4); return 0.55 * (0.7 + 0.3 * rnd(s, plank, 0)) + 0.3 * fbm(s + plank, 2, 3, y, x * 0.1) + 0.15 * (Math.abs((x * 4) % 1 - 0.5) < 0.04 ? 0 : 1) } },
-  rock: { c: [0.5, 0.5, 0.48], v: (s, x, y) => 0.5 * fbm(s, 5, 5, x, y) + 0.5 * (1 - Math.abs(2 * fbm(s + 7, 4, 4, x, y) - 1)) },
 }
 
 const crcTable = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0 })

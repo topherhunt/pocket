@@ -59,8 +59,8 @@ check(damage(lv(40), lv(30), MOVES.bite, { roll: 1 }) > damage(lv(30), lv(30), M
 // Level 100, where a hit is large enough that rounding doesn't blur the multipliers.
 const plant = creature('plant', { level: 100, elements: ['Flora'] })
 const fireling = creature('fire', { level: 100, elements: ['Fire'], moves: ['ember'] })
-const plain = creature('plain', { level: 100, elements: ['Stone'] })
-check(Math.abs(damage(fireling, plant, MOVES.ember, { roll: 1 }) / damage(fireling, plain, MOVES.ember, { roll: 1 }) - 2) < 0.05, 'a strong element does 2x')
+const plain = creature('plain', { level: 100, elements: ['Sinew'] })
+check(Math.abs(damage(fireling, plant, MOVES.ember, { roll: 1 }) / damage(fireling, plain, MOVES.ember, { roll: 1 }) - 3) < 0.05, 'a strong element does 3x')
 check(Math.abs(damage(fireling, plain, MOVES.ember, { roll: 1 }) / damage(plain, plain, MOVES.ember, { roll: 1 }) - 1.25) < 0.03, 'a move of its own element does 1.25x')
 check(Math.abs(damage(plain, plant, MOVES.bite, { stance: 'noble', roll: 1 }) / damage(plain, plant, MOVES.bite, { roll: 1 }) - 0.5) < 0.05, 'noble halves damage')
 

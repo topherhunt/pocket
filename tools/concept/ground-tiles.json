@@ -1,0 +1,11 @@
+{
+  "style": "Seamless tileable game ground texture seen straight down from directly above, filling the whole frame edge to edge with an even density of detail and no single focal point, no vignette, no horizon, no perspective, no large features. Flat even overcast light with no directional shadows, gently stylized like a hand-finished game texture, sharp focus everywhere. No text, no border, no objects other than the surface itself.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image",
+  "images": [
+    {"id": "sand-1", "prompt": "Warm pale beach sand: fine even grains with very soft shallow wind ripples and a sparse scatter of tiny darker grains and shell flecks. Low contrast."},
+    {"id": "sand-2", "prompt": "Dry golden desert sand: fine even grains, faint soft undulation, a sparse scatter of tiny pebbles no bigger than a fingernail. Low contrast, no dunes."},
+    {"id": "path-1", "prompt": "Packed brown earth footpath with small scattered stones: compacted dirt with fine cracks and grit, many small rounded grey and tan pebbles, each 1 to 3 cm across, spread evenly and sparsely. No grass, no roots, no leaves."},
+    {"id": "path-2", "prompt": "Worn dry dirt trail surface with small scattered stones: mid-brown trodden earth, slight variation in tone, small angular grey stones 1 to 4 cm across scattered evenly with bare dirt between them. No grass, no roots, no leaves."}
+  ]
+}

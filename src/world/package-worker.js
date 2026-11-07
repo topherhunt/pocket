@@ -35,10 +35,15 @@ async function init(msg) {
   return { cache: true }
 }
 
+// A tile with no way in it has no .ways file: data null.
 async function terrain(msg) {
   const meshes = await Promise.all(msg.paths.map(async (p) => decodeMesh(await bytesOf(p))))
   const m = mergeMeshes(meshes, msg.origin)
-  return { value: m, transfer: [m.position.buffer, m.normal.buffer, m.color.buffer, m.ground.buffer, m.index.buffer] }
+  const ways = await Promise.all(msg.ways.map(async ({ i, j }) => {
+    const path = `tiles/${tileName(i, j)}.ways`
+    return { i, j, data: files[path] === undefined ? null : await bytesOf(path) }
+  }))
+  return { value: { ...m, ways }, transfer: [m.position.buffer, m.normal.buffer, m.color.buffer, m.ground.buffer, m.index.buffer, ...ways.flatMap((w) => (w.data === null ? [] : [w.data.buffer]))] }
 }
 
 // One tile's flora: `groups` (items by `species/form`, 5 floats each: x, y, z, scale, yaw) and `trunks` ({ x, z, r } obstacles for the walk).

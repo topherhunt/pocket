@@ -53,7 +53,7 @@ p.evolved('starter', 'Duskmane')
 check(p.held().has('Greypup') && p.held().has('Duskmane'), 'an evolved creature still counts for the form it was')
 check(throws(() => p.seal('starter2')), 'sealing without a form throws')
 
-check(foldHeal(0, 100, 25) === 50, 'a spent creature heals back to half in 25 in-game hours sealed')
+check(foldHeal(1, 100, 25) === 51 && foldHeal(0, 100, 25) === 0, 'a worn creature heals back half its health in 25 in-game hours sealed, a spent one not at all')
 check(foldHeal(90, 100, 24) === 100, 'Fold healing stops at its maximum')
 
 const fees = Array.from({ length: 2000 }, (_, i) => retuneFee(i * 7919 + 13))

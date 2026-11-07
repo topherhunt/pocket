@@ -1,5 +1,6 @@
 // Streams the baked world around the head and draws it: terrain chunks at the LOD select.js picks, far.mesh beyond, flora instances near. One mount function; the composition root calls update(head) once a frame. Design: design/pocket/systems/v5-client.md §B.
 import { TILE, tileName } from '../../world/format.js'
+import { SPLIT_LOD } from '../../world/ground-layers.js'
 import { WorldPackage } from '../../world/package.js'
 import { CHUNK_TILES, selectTiles, indexTiles, chunkOf, chunkKey } from './select.js'
 import { createTerrain } from './terrain.js'
@@ -21,7 +22,7 @@ const chunkOrigin = (ci, cj) => ({ x: ci * CHUNK_TILES * TILE, z: cj * CHUNK_TIL
  */
 export function mountWorldView(ctx) {
   const { scene, source, renderer = null, lighting = null } = ctx
-  const terrain = createTerrain(scene, source, lighting)
+  const terrain = createTerrain(scene, source, lighting, renderer)
   const flora = createFlora(scene, { renderer, source, lighting })
   const tris = () => terrain.tris() + flora.tris()
   if (source === null) {
@@ -81,7 +82,7 @@ export function mountWorldView(ctx) {
       inflight.set(k, w.sig)
       pkg.chunk(w.tiles, chunkOrigin(w.ci, w.cj)).then((data) => {
         if (inflight.get(k) === w.sig) inflight.delete(k)
-        arrivals.push({ k, sig: w.sig, ci: w.ci, cj: w.cj, data })
+        arrivals.push({ k, sig: w.sig, ci: w.ci, cj: w.cj, data, split: w.tiles.some((t) => t.lod <= SPLIT_LOD) })
       }, fail)
     }
   }
@@ -92,7 +93,7 @@ export function mountWorldView(ctx) {
       const a = arrivals.shift()
       const w = wants.get(a.k)
       if (w === undefined || w.sig !== a.sig) continue
-      terrain.setChunk(a.k, a.data, chunkOrigin(a.ci, a.cj))
+      terrain.setChunk(a.k, a.data, chunkOrigin(a.ci, a.cj), a.split, w.tiles)
       built.set(a.k, a.sig)
       return
     }

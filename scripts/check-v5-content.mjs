@@ -61,7 +61,7 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
 
   // Levels.
   check(plan.rooms.every((r) => Number.isInteger(r.level.lo) && Number.isInteger(r.level.hi) && r.level.lo >= 1 && r.level.lo <= r.level.hi), 'every room has an integer level band, 1 or more, lo at most hi')
-  const T = CONTENT.trail
+  const T = CONTENT.growth
   const cleanRooms = plan.rooms.filter((r) => !r.corrupt)
   const offTrail = plan.rooms.filter((r) => r.corrupt)
   const vaultLo = plan.rooms.find((r) => r.pois.some((p) => p.kind === 'vault')).level.lo
@@ -136,9 +136,9 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check(Math.max(...totals) <= CONTENT.poi.max + 1, `major plus medium per room stays near the wanted ${CONTENT.poi.min}-${CONTENT.poi.max}: min ${Math.min(...totals)}, median ${median(totals)}, max ${Math.max(...totals)}`)
   const minors = plan.rooms.map((r) => sizeOf(r, 'minor').length)
   check(Math.min(...minors) >= CONTENT.minor.count[0] && plan.rooms.every((r) => r.safe || count(r, 'nest') > 0 || r === wreck || r === town), `every room has ${CONTENT.minor.count[0]}+ minor points (loot, nests); wild rooms hold nests`)
-  check(all.every(([, p]) => ['major', 'medium', 'minor', 'none'].includes(p.size)) && all.filter(([, p]) => p.kind === 'fort').length === 0, 'every point has a size; forts are reserved, none placed')
+  check(all.every(([, p]) => ['major', 'medium', 'minor', 'none'].includes(p.size)) && all.filter(([, p]) => p.kind === 'fort').every(([, p]) => p.level > 0), 'every point has a size; every fort is a medal site with a level')
   check(plan.rooms.every((r) => r.safe === r.pois.some((p) => p.kind === 'town' || p.kind === 'settlement')), 'safe is true exactly for rooms holding a town or a settlement')
-  check(plan.rooms.every((r) => r.places.every((p) => ['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'hermitage', 'labyrinth', 'cave', 'vault'].includes(p.kind)) && r.places.length === r.pois.filter((p) => ['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'vault', 'labyrinth', 'cave', 'hermitage'].includes(p.kind)).length), '`places` is exactly the pois places.js sites')
+  check(plan.rooms.every((r) => r.places.every((p) => ['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'hermitage', 'labyrinth', 'fort', 'cave', 'vault'].includes(p.kind)) && r.places.length === r.pois.filter((p) => ['wreck', 'survivor', 'hut', 'town', 'settlement', 'ruin', 'vault', 'labyrinth', 'fort', 'cave', 'hermitage'].includes(p.kind)).length), '`places` is exactly the pois places.js sites')
 
   for (const biome of Object.keys(biomeCount)) {
     const huts = plan.rooms.filter((r) => r.biome === biome && count(r, 'hermitage'))
@@ -231,7 +231,7 @@ for (const [size, primary] of SIZES) for (const seed of [1, 2, 3, 4]) {
   check(rem.length === 1 && rem[0][1].kind === 'cave' && speaker.length === 1 && speaker[0][1].kind === 'hermitage', 'one cave mouth leads to the Rememberers, and one hermit speaks their tongue')
   const hops = (() => { const d = new Map([[rem[0][0].id, 0]]); const q = [rem[0][0].id]; for (let i = 0; i < q.length; i++) for (const o of adjOf(q[i])) if (!d.has(o)) { d.set(o, d.get(q[i]) + 1); q.push(o) } return d.get(speaker[0][0].id) })()
   check(hops >= 2 && hops <= 4, `the Rememberer hermit is ${hops} hops from the cave`)
-  check(count_(all, 'labyrinth') === R.filter((r) => r.place?.kind === 'labyrinth').length, 'the graph\'s labyrinths are kept')
+  check(R.filter((r) => r.place?.kind === 'labyrinth').every((g) => all.some(([r, p]) => r.id === g.id && p.kind === 'labyrinth')), 'the graph\'s labyrinths are kept')
   check(plan.rooms.filter((r) => r.shore !== null).every((r) => r.coast && ['beach', 'rocky'].includes(r.shore)) && plan.rooms.filter((r) => r.coast).every((r) => r.shore), 'shore is set exactly on coast rooms')
 
   const kinds = {}

@@ -42,14 +42,14 @@ export class WorldPackage {
     })
   }
 
-  /** Merged terrain of `tiles` ([{ i, j, lod }]) relative to island point `origin`: { position, normal, color, index, tris, box }. */
+  /** Merged terrain of `tiles` ([{ i, j, lod }]) relative to island point `origin`: mergeMeshes' result plus `ways`, [{ i, j, data: the .ways bytes, or null }]. */
   chunk(tiles, origin) {
-    return this.#call({ op: 'terrain', paths: tiles.map((t) => `tiles/${tileName(t.i, t.j)}.L${t.lod}.mesh`), origin })
+    return this.#call({ op: 'terrain', paths: tiles.map((t) => `tiles/${tileName(t.i, t.j)}.L${t.lod}.mesh`), ways: tiles.map(({ i, j }) => ({ i, j })), origin })
   }
 
   /** The whole-island coarse mesh, in island coordinates. */
   far() {
-    return this.#call({ op: 'terrain', paths: ['far.mesh'], origin: { x: 0, z: 0 } })
+    return this.#call({ op: 'terrain', paths: ['far.mesh'], ways: [], origin: { x: 0, z: 0 } })
   }
 
   /**

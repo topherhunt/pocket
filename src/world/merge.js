@@ -10,17 +10,19 @@ const LINEAR = Float32Array.from({ length: 256 }, (_, v) => {
 /**
  * @param {import('./mesh.js').QuantMesh[]} meshes
  * @param {{ x: number, z: number }} origin  island point the positions are made relative to, so a far-from-zero chunk keeps float32 precision
- * @returns {{ position: Float32Array, normal: Float32Array, color: Float32Array, ground: Uint8Array, index: Uint16Array|Uint32Array, tris: number, box: { min: number[], max: number[] } }}
- * The box is in the same origin-relative space.
+ * @returns {{ position: Float32Array, normal: Float32Array, color: Float32Array, ground: Uint8Array, index: Uint16Array|Uint32Array, blendStart: number, tris: number, box: { min: number[], max: number[] } }}
+ * The box is in the same origin-relative space; the index holds every mesh's one-fetch triangles first, blendStart indices of them.
  */
 export function mergeMeshes(meshes, origin) {
   let V = 0, I = 0
   for (const m of meshes) { V += m.pos.length / 3; I += m.index.length }
-  const position = new Float32Array(V * 3), normal = new Float32Array(V * 3), color = new Float32Array(V * 3), ground = new Uint8Array(V * 3)
+  const position = new Float32Array(V * 3), normal = new Float32Array(V * 3), color = new Float32Array(V * 3), ground = new Uint8Array(V * 4)
   const index = V > 65535 ? new Uint32Array(I) : new Uint16Array(I)
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]
+  const base = []
   let v0 = 0, i0 = 0
   for (const m of meshes) {
+    base.push(v0)
     const n = m.pos.length / 3
     for (let v = 0; v < n; v++) {
       const o = (v0 + v) * 3
@@ -31,12 +33,14 @@ export function mergeMeshes(meshes, origin) {
       if (z < min[2]) min[2] = z; if (z > max[2]) max[2] = z
       const [nx, ny, nz] = decodeOct(m.nrm[v * 2], m.nrm[v * 2 + 1])
       normal[o] = nx; normal[o + 1] = ny; normal[o + 2] = nz
-      ground.set(m.ground.subarray(v * 3, v * 3 + 3), o)
+      ground.set(m.ground.subarray(v * 4, v * 4 + 4), (v0 + v) * 4)
       color[o] = LINEAR[m.col[v * 3]]; color[o + 1] = LINEAR[m.col[v * 3 + 1]]; color[o + 2] = LINEAR[m.col[v * 3 + 2]]
     }
-    for (let k = 0; k < m.index.length; k++) index[i0 + k] = m.index[k] + v0
-    v0 += n; i0 += m.index.length
+    v0 += n
   }
+  meshes.forEach((m, n) => { for (let k = 0; k < m.blendStart; k++) index[i0++] = m.index[k] + base[n] })
+  const blendStart = i0
+  meshes.forEach((m, n) => { for (let k = m.blendStart; k < m.index.length; k++) index[i0++] = m.index[k] + base[n] })
   if (V === 0) throw new Error('mergeMeshes: no vertices')
-  return { position, normal, color, ground, index, tris: I / 3, box: { min, max } }
+  return { position, normal, color, ground, index, blendStart, tris: I / 3, box: { min, max } }
 }

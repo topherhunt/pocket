@@ -8,7 +8,7 @@ export const SELECT = {
   radius: 320, // beyond keep, tiles out to here join at the coarsest LOD while the budget allows; past them far.mesh alone shows
   lodBelow: [48, 128, 256], // a tile nearer than lodBelow[k] draws at LOD k, else the last LOD
   hysteresis: 16, // m a tile must pass its threshold by before it changes LOD
-  budget: 90_000, // triangles over all resident tiles, which the kept ring at its coarsest may exceed; with far.mesh and chunk culling it holds the 120k terrain ceiling in view
+  budget: 97_000, // triangles over all resident tiles, which the kept ring at its coarsest may exceed; with far.mesh and chunk culling it holds the 120k terrain ceiling in view
 }
 
 /** The manifest's tiles keyed 'i,j'. */

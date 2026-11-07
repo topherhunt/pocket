@@ -1,10 +1,11 @@
-// The terrain view's budget over the baked package (design/pocket/systems/v5-client.md Testing layer 1): at every walk node and 8 headings, the terrain triangles in view stay under 120k, counted the way the renderer will draw them (resident tiles merged per chunk, chunks frustum-culled, far.mesh always). Also pins the selection's LOD rules and the merge the worker runs, and reports what dropping LOD0 would cost.
+// The terrain view's budget over the baked package (design/pocket/systems/v5-client.md Testing layer 1): at every walk node and 8 headings, the terrain triangles in view stay under 120k, counted the way the renderer will draw them (resident tiles merged per chunk, chunks frustum-culled, far.mesh on every tile no chunk covers). Also pins the selection's LOD rules and the merge the worker runs, and reports what dropping LOD0 would cost.
 //
 //   node scripts/check-world-view.mjs          the package public/world/latest.json names, or GAME_PKG=<dir>
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { validateManifest, validateWorld, tileName, TILE } from '../src/world/format.js'
-import { decodeMesh } from '../src/world/mesh.js'
+import { decodeMesh, dequantize } from '../src/world/mesh.js'
+import { cutFar, composeFar } from '../src/game/world/far-cover.js'
 import { mergeMeshes } from '../src/world/merge.js'
 import { SELECT, LOD_COUNT, CHUNK_TILES, indexTiles, selectTiles, selectionTris, chunkOf, chunkKey, chunkSpheres, sphereInView } from '../src/game/world/select.js'
 
@@ -29,6 +30,10 @@ console.log(`package ${manifest.key}: ${manifest.tiles.length} tiles, ${world.wa
 // ---- far.mesh and the height range of every tile (from its coarsest mesh, which nests inside the finer ones)
 const far = decodeMesh(read('far.mesh'))
 const farTris = far.index.length / 3
+const farCut = cutFar({ ...dequantize(far), index: far.index })
+const FAR_CELL_TRIS = 2 * 4 * 4 // two triangles a cell, four 16 m cells a tile side
+check(Math.max(...[...farCut.tiles.values()].map((t) => t.tris.length / 3)) === FAR_CELL_TRIS, `far.mesh cuts into tiles of at most ${FAR_CELL_TRIS} triangles, so no triangle straddles a tile`, `${farCut.tiles.size} tiles`)
+check(composeFar(farCut.tiles, new Set(), farCut.index) / 3 === farTris, 'far.mesh cut by tile keeps every triangle', `${farTris} triangles`)
 const range = new Map()
 for (const t of manifest.tiles) {
   const m = decodeMesh(read(`tiles/${tileName(t.i, t.j)}.L${LOD_COUNT - 1}.mesh`))
@@ -54,6 +59,7 @@ function sweep(label, opts, transform = null) {
     let selTris = 0
     for (const [key, lod] of raw) selTris += index.get(key).tris[lod]
     if (selTris > worstSel.n) worstSel = { n: selTris, node: node.id }
+    const farShown = composeFar(farCut.tiles, new Set(raw.keys()), farCut.index) / 3
     for (const lod of sel.values()) lodTiles[lod]++
     if (raw.get(`${Math.floor(node.x / TILE)},${Math.floor(node.z / TILE)}`) === 0) homeL0++
     let floor = 0
@@ -67,7 +73,7 @@ function sweep(label, opts, transform = null) {
     if (selTris > Math.max(opts.budget, floor)) overBudget++
     for (let h = 0; h < HEADINGS; h++) {
       const cam = { x: node.x, y: node.y + 1.6, z: node.z, yaw: (h * 2 * Math.PI) / HEADINGS, fov: FOV }
-      const tris = farTris + selectionTris(index, raw, (k) => sphereInView(spheres.get(k), cam))
+      const tris = farShown + selectionTris(index, raw, (k) => sphereInView(spheres.get(k), cam))
       if (tris > TERRAIN_BUDGET) over++
       if (tris > worst.n) worst = { n: tris, node: node.id, heading: h }
     }
@@ -79,7 +85,7 @@ function sweep(label, opts, transform = null) {
 }
 
 const main = sweep('as shipped', SELECT)
-check(main.over === 0, `terrain triangles in view stay under ${TERRAIN_BUDGET} at every walk node and ${HEADINGS} headings`, `worst ${main.worst.n} (far.mesh ${farTris})`)
+check(main.over === 0, `terrain triangles in view stay under ${TERRAIN_BUDGET} at every walk node and ${HEADINGS} headings`, `worst ${main.worst.n} (far.mesh ${farTris} before the resident tiles' cut)`)
 check(main.overBudget === 0, `the resident set never exceeds its ${SELECT.budget} budget or, where larger, the kept ring at its coarsest`, `worst ${main.worstSel.n}`)
 check(main.holes === 0, `every tile within ${SELECT.keep} m of a node is resident`, `${main.holes} missing`)
 

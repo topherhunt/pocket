@@ -1,7 +1,7 @@
 // Cuts an indexed triangle mesh along the 64 m tile planes (x = 64 i, z = 64 j) into one piece per tile. Cut vertices lie exactly on the plane and are shared by every triangle that meets it, so two tiles' borders carry the same points. Node only.
 import { TILE } from '../../src/world/format.js'
 
-const STRIDE = 12 // x y z, normal xyz, colour rgb (0-255), ground A B w, per vertex while clipping
+const STRIDE = 13 // x y z, normal xyz, colour rgb (0-255), ground A B w light, per vertex while clipping
 
 function clipPoly(poly, axis, value, keepAbove) {
   const out = []
@@ -23,7 +23,7 @@ function clipPoly(poly, axis, value, keepAbove) {
 }
 
 /**
- * `mesh` { position, normal, color (0-1), ground (3 bytes a vertex), index }, `keep(cx, cz)` choosing triangles by centroid, positions shifted by (ox, oz) into island metres.
+ * `mesh` { position, normal, color (0-1), ground (4 bytes a vertex), index }, `keep(cx, cz)` choosing triangles by centroid, positions shifted by (ox, oz) into island metres.
  * Returns Map "i,j" -> { i, j, position: Float32Array, normal: Int8Array (snorm), color: Uint8Array, ground: Uint8Array, index: Uint32Array }.
  */
 export function clipToTiles(mesh, ox, oz, keep) {
@@ -36,11 +36,11 @@ export function clipToTiles(mesh, ox, oz, keep) {
     return t
   }
   const vert = (id) => {
-    const v = new Float64Array(STRIDE), o = id * 3
+    const v = new Float64Array(STRIDE), o = id * 3, g = id * 4
     v[0] = P[o] + ox; v[1] = P[o + 1]; v[2] = P[o + 2] + oz
     v[3] = N[o]; v[4] = N[o + 1]; v[5] = N[o + 2]
     v[6] = C[o] * 255; v[7] = C[o + 1] * 255; v[8] = C[o + 2] * 255
-    v[9] = Gr[o]; v[10] = Gr[o + 1]; v[11] = Gr[o + 2]
+    v[9] = Gr[g]; v[10] = Gr[g + 1]; v[11] = Gr[g + 2]; v[12] = Gr[g + 3]
     return { v, id }
   }
   const slot = (t, pv) => {
@@ -84,11 +84,11 @@ export function clipToTiles(mesh, ox, oz, keep) {
   }
   const out = new Map()
   for (const [key, t] of tiles) {
-    const V = t.verts.length, position = new Float32Array(V * 3), normal = new Int8Array(V * 3), color = new Uint8Array(V * 3), ground = new Uint8Array(V * 3)
+    const V = t.verts.length, position = new Float32Array(V * 3), normal = new Int8Array(V * 3), color = new Uint8Array(V * 3), ground = new Uint8Array(V * 4)
     t.verts.forEach((v, s) => {
       position.set([v[0], v[1], v[2]], s * 3)
       const l = Math.hypot(v[3], v[4], v[5]) || 1
-      ground.set([v[9], v[10], Math.round(v[11])], s * 3)
+      ground.set([v[9], v[10], Math.round(v[11]), Math.round(v[12])], s * 4)
       for (let c = 0; c < 3; c++) { normal[s * 3 + c] = Math.round((v[3 + c] / l) * 127); color[s * 3 + c] = Math.max(0, Math.min(255, Math.round(v[6 + c]))) }
     })
     out.set(key, { i: t.i, j: t.j, position, normal, color, ground, index: Uint32Array.from(t.idx) })
