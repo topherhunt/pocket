@@ -1,0 +1,522 @@
+[
+ {
+  "file": "forest-meadow-stream-rocks-01.jpg",
+  "area": "Endeva meadow? (early outdoor area near the cottage)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=1296s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A shallow stream crosses the grass path while large boulder outcrops on both sides close off the valley, so the walkable corridor is a narrow green strip with rock as the boundary."
+ },
+ {
+  "file": "forest-meadow-earth-bank-path-02.jpg",
+  "area": "Endeva meadow? (early outdoor area)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=1304s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A dirt path runs along a grassy floor with an exposed earth/rock bank rising on the left and a ferny gully ahead; the bank is a hard edge that reads as a wall without any fence."
+ },
+ {
+  "file": "forest-meadow-tree-slope-03.jpg",
+  "area": "Endeva meadow? (early outdoor area)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=1292s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Gentle grass slope with a big tree trunk framing the path, an earth bank rising behind it and distant tree line above, showing soft rolling terrain edged by a raised bank."
+ },
+ {
+  "file": "forest-boulder-valley-04.jpg",
+  "area": "Forest valley near Tiralin? (early game)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=2692s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A grassy valley floor squeezed between two huge boulder walls with sky and far hills visible beyond; the rock masses act as the left and right limits of the room."
+ },
+ {
+  "file": "forest-rock-arch-tree-05.jpg",
+  "area": "Forest valley near Tiralin? (early game)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=2700s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Overhanging rock mass and a tree canopy create a gateway-like pinch in the path; the walkable grass floor continues beneath it."
+ },
+ {
+  "file": "swamp-willow-mound-01.jpg",
+  "area": "Monagham bog / Misty Swamp?",
+  "landform": "swamp",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=9000s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Low muddy rocky mound with a weeping willow and mountains fading into fog; the flat dark ground has raised humps as the only relief and the fog limits the view distance."
+ },
+ {
+  "file": "swamp-fallen-log-ledge-02.jpg",
+  "area": "Monagham bog / Misty Swamp?",
+  "landform": "swamp",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=9016s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A fallen tree trunk and rocky shelf form a raised step above the boggy floor, used as a natural ledge to climb along."
+ },
+ {
+  "file": "swamp-rock-ledge-step-03.jpg",
+  "area": "Monagham bog / Misty Swamp?",
+  "landform": "swamp",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=9020s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Amy steps up onto a rock slab that sits above the surrounding muddy path, with dark rock walls and a canyon-like cut behind; shows small height steps in a flat bog."
+ },
+ {
+  "file": "swamp-iron-fence-gate-06.jpg",
+  "area": "The Misty Swamp (Monagham approach)?",
+  "landform": "swamp",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=30720s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A wrought-iron fence line with a gate marks the edge of a walkable area on the open swamp, a man-made boundary instead of a cliff."
+ },
+ {
+  "file": "swamp-iron-gate-flat-07.jpg",
+  "area": "The Misty Swamp (Monagham approach)?",
+  "landform": "swamp",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=30724s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Tall iron gate posts and fence flanking a trampled mud path on a raised mound, with willows and fog behind."
+ },
+ {
+  "file": "swamp-dead-trees-hills-08.jpg",
+  "area": "The Misty Swamp",
+  "landform": "swamp",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=30732s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Bare dead trees on low earth hills with a fallen arched trunk in the background; terrain is rolling with the mud path winding between mounds."
+ },
+ {
+  "file": "swamp-steam-bridge-vista-09.jpg",
+  "area": "Swamp (Monagham?) -- Steam store screenshot",
+  "landform": "swamp",
+  "source_page": "https://store.steampowered.com/app/384570/",
+  "source_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/384570/ss_c921176dca78dff8d4a41384af86a9b813fbecac.1920x1080.jpg",
+  "width": 1024,
+  "height": 768,
+  "note": "A dirt path winds up over a raised rocky mound between trees in orange fog; the lit path against dark rock keeps the route readable even in haze."
+ },
+ {
+  "file": "village-swamp-stilt-boat-10.jpg",
+  "area": "Swamp village on the water (Monagham?) -- Steam store screenshot",
+  "landform": "village",
+  "source_page": "https://store.steampowered.com/app/384570/",
+  "source_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/384570/ss_17ea7ab5e84d9aa669570657714f2cab7a145420.1920x1080.jpg",
+  "width": 1024,
+  "height": 768,
+  "note": "Stilt huts and a boat on a misty lake with a low sun; buildings stand on the water edge and are reached by boardwalks rather than land paths."
+ },
+ {
+  "file": "mountain-rope-bridge-cliff-01.jpg",
+  "area": "Mountain path before Dunmore? (green mountain world)",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=11112s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A rope-and-plank suspension bridge links two cliff faces over a drop; the bridge is the only route across and the rock walls frame it on both sides."
+ },
+ {
+  "file": "mountain-stone-steps-gap-02.jpg",
+  "area": "Mountain path before Dunmore?",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=11132s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A round stone platform with stairs sits in a gorge below a stone arch bridge, so two levels (platform and bridge) overlap in one frame within rock walls."
+ },
+ {
+  "file": "mountain-gorge-arch-bridge-03.jpg",
+  "area": "Mountain path before Dunmore?",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=11136s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Amy runs a grassy ledge inside a cliff gorge with a natural stone arch crossing high above; sheer grey rock bounds both sides."
+ },
+ {
+  "file": "mountain-wooden-bridge-ledge-04.jpg",
+  "area": "Mountain path (green mountains)",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=14596s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Plank bridge across a cut in the rock with a grassy ledge above it; the cliff face forms the wall and the bridge bridges a gap in the route."
+ },
+ {
+  "file": "mountain-grass-ledge-path-05.jpg",
+  "area": "Mountain path (green mountains)",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=14604s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Grassy ledge winding along a rock wall with an upper shelf above and a lower gorge floor beside it, showing a path climbing the hillside in tiers."
+ },
+ {
+  "file": "mountain-ledge-trench-bridge-06.jpg",
+  "area": "Mountain path (green mountains)",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=14608s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Narrow cliff ledge path with a deep trench to its right crossed by a small wooden gate/bridge; the path is cut into the rock face."
+ },
+ {
+  "file": "mountain-switchback-cliffs-07.jpg",
+  "area": "Mountain path (green mountains)",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=14612s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A gravel path runs on a ledge up a steep rocky slope; rock walls rise to one side while the other side drops into a lower channel with a bridge."
+ },
+ {
+  "file": "mountain-cave-exit-arch-08.jpg",
+  "area": "The Mountain World (entrance from cave)",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=19516s",
+  "width": 1920,
+  "height": 1080,
+  "note": "The cave tunnel opens through a rock arch onto a grassy mountainside under open sky -- the transition from enclosed cave to open ridge is a doorway in the rock wall."
+ },
+ {
+  "file": "mountain-grass-ridge-wall-09.jpg",
+  "area": "The Mountain World",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=19524s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A grass ridge hugging a tall grey rock wall on the left with the slope falling away to the right and the valley floor far below; the wall leaves a path about two character widths wide."
+ },
+ {
+  "file": "mountain-ridge-narrow-10.jpg",
+  "area": "The Mountain World",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=19532s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Narrow grass ledge between a huge boulder wall and a drop-off, with a pine on the edge and misty lowlands visible far below."
+ },
+ {
+  "file": "snow-fir-slope-path-01.jpg",
+  "area": "Snow mountains (Dunmore approach?)",
+  "landform": "snow/ice",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=15296s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Amy on a packed-snow path with a fir tree on one side and a grey rock cliff on the other; the white path is lighter than the surrounding rock, making the route readable."
+ },
+ {
+  "file": "snow-narrow-ridge-02.jpg",
+  "area": "Snow mountains",
+  "landform": "snow/ice",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=15304s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A snow path runs along the crest of a ridge with white peaks around and a drop on each side; the path is the ridge itself."
+ },
+ {
+  "file": "snow-ridge-fir-overlook-03.jpg",
+  "area": "Snow mountains",
+  "landform": "snow/ice",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=15308s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Path follows a ledge with a fir tree beside it and a lower terrace behind; layered snowy peaks in the haze show depth."
+ },
+ {
+  "file": "snow-ice-wall-path-04.jpg",
+  "area": "Snow mountains",
+  "landform": "snow/ice",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=15324s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A snow ledge cut into a grey-blue ice/rock wall with a zig-zag edge; the cliff is on the left and the drop on the right, so the walkable width stays narrow."
+ },
+ {
+  "file": "snow-winding-ledge-05.jpg",
+  "area": "Snow mountains",
+  "landform": "snow/ice",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=15328s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Snow ledge turning at a bend against a rock face with the abyss on the other side."
+ },
+ {
+  "file": "snow-pine-drop-ledge-06.jpg",
+  "area": "Snow mountains",
+  "landform": "snow/ice",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=15336s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A snow path bends around a pine on the lip of a drop-off with a long view down to lower snowfields."
+ },
+ {
+  "file": "sky-realm-cloud-balustrade-01.jpg",
+  "area": "Sky/Cloud realm? (Nasim of Clouds?)",
+  "landform": "sky realm",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=17392s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Marble balustrade terrace and pavilion on floating islands above clouds; ground edges are marked by stone railings, with dark hanging rock beneath showing the island is a floating slab."
+ },
+ {
+  "file": "sky-realm-grass-terrace-02.jpg",
+  "area": "Sky/Cloud realm?",
+  "landform": "sky realm",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=17436s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Grassy terrace edged with a stone balustrade and a rock cliff behind; the railing is the boundary of the walkable level."
+ },
+ {
+  "file": "village-white-elf-city-01.jpg",
+  "area": "Elf city / white temple (light elf town?)",
+  "landform": "village",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=25792s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A pale stone city with arches, curved walls and shallow streams in open channels; stairs and ramps and wall planes of the architecture define the walkable halls."
+ },
+ {
+  "file": "village-white-elf-city-02.jpg",
+  "area": "Elf city / white temple",
+  "landform": "village",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=25812s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A druid stands in a plaza of curved white walls and a tall tower window with water channels along the floor."
+ },
+ {
+  "file": "village-tiralin-street-01.jpg",
+  "area": "Tiralin",
+  "landform": "village",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=4116s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Cobbled street between red-roofed half-timbered houses and a low wall; buildings and a stone wall form the corridor and the street climbs gently toward an archway."
+ },
+ {
+  "file": "village-tiralin-gate-arch-02.jpg",
+  "area": "Tiralin",
+  "landform": "village",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=4120s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Stone arch gateway over a cobbled path in a walled town with overgrown walls; the arch frames a passage to the next area."
+ },
+ {
+  "file": "village-tiralin-fountain-square-03.jpg",
+  "area": "Tiralin",
+  "landform": "village",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=4124s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A fountain plaza with a stone wall and red-roofed towers behind and trees spilling over the wall; a walled courtyard with a single visible exit."
+ },
+ {
+  "file": "forest-fairy-garden-cliff-climb-01.jpg",
+  "area": "Cottage / Fairy Garden surroundings",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=24392s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Amy jumps up a steep rock face covered in ferns beside a fir -- a climbable cliffside next to a grassy bowl."
+ },
+ {
+  "file": "forest-fairy-garden-field-cottage-02.jpg",
+  "area": "The Cottage (fairy garden)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=24404s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A tilled vegetable bed with a large tree and a cottage roof; the meadow is ringed by earth banks and boulders rising behind."
+ },
+ {
+  "file": "forest-fairy-garden-rock-lane-03.jpg",
+  "area": "The Fairy Garden",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=24416s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A grassy lane running between two big angular rock outcrops, with a darker slope behind it; the rocks funnel the player along the path."
+ },
+ {
+  "file": "forest-fairy-garden-ridge-mountains-04.jpg",
+  "area": "The Fairy Garden",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=24436s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Overlook where large boulder outcrops cap the garden and snowy mountains are visible in the distance; the rock ring forms the room boundary."
+ },
+ {
+  "file": "forest-tower-of-dwarves-gorge-05.jpg",
+  "area": "Tower of the Dwarves approach",
+  "landform": "mountain/cliff",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=20232s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A gorge between two high grey cliff walls leading to a distant stone tower, the tower is the landmark and the cliffs frame the path in a V."
+ },
+ {
+  "file": "forest-dark-stream-bridge-01.jpg",
+  "area": "Dark/shadowed forest (late game)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=27896s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A mossy tree and a plank bridge with rope railing over a stream cut in the ground; the stream is a lower level that the bridge spans."
+ },
+ {
+  "file": "forest-dark-plank-bridge-02.jpg",
+  "area": "Dark/shadowed forest (late game)",
+  "landform": "multi-level",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=27920s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Wooden bridge with rope railing crossing a ravine; dark green fog hides the bounds."
+ },
+ {
+  "file": "forest-dark-bridge-flowers-03.jpg",
+  "area": "Dark/shadowed forest (late game)",
+  "landform": "forest/meadow",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=27936s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Grass slope with flowers beside a log bridge in a dim forest; tree trunks and fog limit sight lines."
+ },
+ {
+  "file": "shadow-dungeon-boardwalk-01.jpg",
+  "area": "Underground cage halls (shadow realm?)",
+  "landform": "multi-level",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=23704s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Wooden boardwalks and stone pillars on islands over dark water, with hanging cages; several platforms at different heights connected by plank bridges."
+ },
+ {
+  "file": "shadow-dungeon-boardwalk-02.jpg",
+  "area": "Underground cage halls (shadow realm?)",
+  "landform": "multi-level",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=23732s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Plank bridge leading from a stone landing across to further platforms; the floor is a network of islands and walkways."
+ },
+ {
+  "file": "cave-lava-tunnel-01.jpg",
+  "area": "Lava cave",
+  "landform": "cave/lava",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=29996s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Narrow orange rock tunnel with a glowing lava seam along the floor edge; the cave wall is the entire boundary."
+ },
+ {
+  "file": "cave-lava-tunnel-02.jpg",
+  "area": "Lava cave",
+  "landform": "cave/lava",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=30012s",
+  "width": 1920,
+  "height": 1080,
+  "note": "Rock tunnel bending toward a red-lit opening in the cave wall; the floor is a single walkable ribbon between the rock walls."
+ },
+ {
+  "file": "cave-lava-temple-stairs-03.jpg",
+  "area": "Lava temple -- Steam store screenshot",
+  "landform": "cave/lava",
+  "source_page": "https://store.steampowered.com/app/384570/",
+  "source_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/384570/ss_ce5f966c152687755340051911ba5d389386d786.1920x1080.jpg",
+  "width": 1024,
+  "height": 768,
+  "note": "Torch-lit stone platform with stairs descending into a lava cavern; stairs link two levels inside the volcanic cave."
+ },
+ {
+  "file": "forest-fairy-vista-cathedral-02.jpg",
+  "area": "Fairy garden cliff overlook -- Steam store screenshot",
+  "landform": "forest/meadow",
+  "source_page": "https://store.steampowered.com/app/384570/",
+  "source_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/384570/ss_9540fe1eeab0466648efaee687aa4fb0b829672c.1920x1080.jpg",
+  "width": 1024,
+  "height": 768,
+  "note": "Amy stands on a grassy cliff edge with a gothic cathedral on a separate island across the gap in the sky; tall grass in front, sun and rainbow haze."
+ },
+ {
+  "file": "forest-stream-cliff-valley-04.jpg",
+  "area": "Forest stream valley -- Steam store screenshot",
+  "landform": "forest/meadow",
+  "source_page": "https://store.steampowered.com/app/384570/",
+  "source_image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/384570/ss_54bada14a67d4025bafb6c29ae4950dcd78ab4f1.1920x1080.jpg",
+  "width": 1024,
+  "height": 768,
+  "note": "A stream cuts a grassy valley with rock walls on both sides and a big tree; path follows the water between cliffs."
+ },
+ {
+  "file": "shadow-realm-green-arena-pavilion-01.jpg",
+  "area": "Green arena (fairy battle arena landscape)",
+  "landform": "shadow realm",
+  "source_page": "https://www.youtube.com/watch?v=GI7R_Oo-qb0",
+  "source_image": "https://www.youtube.com/watch?v=GI7R_Oo-qb0&t=5520s",
+  "width": 1920,
+  "height": 1080,
+  "note": "A battle arena: floating square stone platforms with a pavilion and torch columns in green fog, showing a stack of platforms of different heights."
+ }
+]

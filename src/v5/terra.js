@@ -8,12 +8,12 @@ import { styleOf } from './style.js'
 import { LAYER, biomeLayer, snapGround } from '../world/ground-layers.js'
 import { spans } from './verify.js'
 import { SWAMP_WATER, carveSwamp } from './swamp-water.js'
-import { JITTER, octaveAt, octaveTable } from '../v3/island.js'
-import { SEED } from '../v2/config.js'
 
 export const TERRA = {
-  grade: 0.1, steep: 0.26, // the base ground's steepest slope on a plain and under full mountains
-  rise: 0.03, inland: [30, 350], // the plain's climb per metre from the coast; mountains ease in over this distance inland
+  gain: 1.3, // the base ground stays under the macro's heights times this
+  bench: [0.55, 1.45], // a room's grade times this, varying over 110 m, so its climb comes in benches and pitches
+  cliff: 4.2, // a border whose two rooms stand this far apart is an open cliff; under it a ridge, ravine, river or thicket closes the line
+  link: 20, spill: 4, // lattice pairs this near a door hold both rooms at one height; a room's field runs on this many lattice cells past its line
   shore: 1.5, seaFloor: -7, // land stands at least this far above the sea
   shelf: 14, // a beach's sand runs this far out under the water before the sea floor drops away
   banks: false, // high banks (style.js shore `high`, cliffs of 4.6 m to `tall` into the sea) stand only with this on. 00-requirements.md allows them (water depth cancels as much fall; the player is held back from deadly edges until swimming), but verify.js still reads the sea floor as rock, so it stays off until verify credits water depth
@@ -33,7 +33,7 @@ export const DECK_KINDS = ['log', 'planks', 'rope', 'stone']
 export const CROSS_LEAST = { desert: 0, swamp: 0, canyon: 3, jungle: 3, forest: 3, snow: 3 } // the fewest crossings a room of each biome holds
 const WOOD = [0.45, 0.32, 0.2], WATER = [0.16, 0.3, 0.38]
 
-const swell = new Noise(0x7e40), wobble = new Noise(0x7e41), facet = new Noise(0x7e42), cells = new Noise(0x7e43), coastN = new Noise(0x7e44)
+const swell = new Noise(0x7e40), wobble = new Noise(0x7e41), facet = new Noise(0x7e42), cells = new Noise(0x7e43), coastN = new Noise(0x7e44), benchN = new Noise(0x7e45)
 const u01 = (...v) => (hash32(...v) >>> 0) / 4294967296
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 const tri = (x) => 4 * Math.abs(x - Math.floor(x) - 0.5) - 1
@@ -60,50 +60,77 @@ export function shoreAt(gx, gz, { rocky, high, tall }) {
 }
 
 const bases = new WeakMap()
-// The island's ground before any room shapes it (09-terrain-v5.md "One sheet", Ground), sampled in island metres: a plain rising TERRA.rise per metre inland, plus mountains where v3's largest jitter rungs (1-3; the finer ones would climb past the grade between lattice points) (island.js, the bake's own seed and lattices, so snow stays on the high ground) sum high, at v3's slopes; the mountains scale by the rooms' biome `mountains` blurred across borders and ease in over TERRA.inland from the coast. Then lowered until no texel climbs faster than its grade, from TERRA.grade on a plain to TERRA.steep under full mountains.
+// The island's ground before any room shapes it (09-terrain-v5.md "One sheet", Ground): at(gx, gz, l), room l's own field at an island point. Each field is the highest ground that stays under the macro's heights times TERRA.gain, climbs no faster than its biome's `grade` (benched, and up to TERRA.ramp on the apron of a door, style.js `apron`), and meets a neighbour's only at their door. Everywhere else along a shared line the two fields stand apart, and terraOnce turns that difference into the border's cliff, so a field runs on past its line for the other side to read.
 export function baseOf(macro, graph) {
   if (bases.has(graph)) return bases.get(graph)
-  const m = macro.n, s = ROOM5.scale, cs = macro.cell * s
-  const coarse = octaveTable(SEED, JITTER).filter((o) => o.k >= 1 && o.k <= 3)
-  const shore = Float32Array.from(dist2(Array.from(macro.land, (v) => 1 - v), m), (d) => Math.sqrt(d) * cs)
-  let W = Float32Array.from(macro.land, (v, k) => (v && graph.label[k] >= 0 ? styleOf(graph.rooms[graph.label[k]].biome).mountains * smoothstep(TERRA.inland[0], TERRA.inland[1], shore[k]) : 0))
-  for (let pass = 0; pass < 4; pass++) {
-    const out = new Float32Array(m * m)
-    for (let k = 0; k < m * m; k++) {
-      const i = k % m, j = (k / m) | 0, d = pass & 1 ? m : 1, x = pass & 1 ? j : i
-      let sum = 0, cnt = 0
-      for (let o = -3; o <= 3; o++) if (x + o >= 0 && x + o < m) { sum += W[k + o * d]; cnt++ }
-      out[k] = sum / cnt
-    }
-    W = out
-  }
-  const ridge = (o, k) => octaveAt(o, macro.x(k % m), macro.z((k / m) | 0), true)
-  const B = Float64Array.from(macro.land, (v, k) => (v ? TERRA.rise * shore[k] + W[k] * smax(coarse.reduce((a, o) => a + ridge(o, k), 0) / 2 - 6, 0) : -2))
-  const gr = Float32Array.from(W, (w) => (TERRA.grade + (TERRA.steep - TERRA.grade) * w) * cs)
-  for (let changed = true; changed; ) {
-    changed = false
-    for (const d of [1, -1]) {
-      for (let jj = 0; jj < m; jj++) for (let ii = 0; ii < m; ii++) {
-        const i = d > 0 ? ii : m - 1 - ii, j = d > 0 ? jj : m - 1 - jj, k = j * m + i, bi = i - d >= 0 && i - d < m, ci = i + d >= 0 && i + d < m
-        const lim = (q, f) => B[q] + (f * (gr[k] + gr[q])) / 2
-        let b = B[k]
-        if (bi) b = Math.min(b, lim(k - d, 1))
-        if (j - d >= 0 && j - d < m) {
-          const r = k - d * m
-          b = Math.min(b, lim(r, 1))
-          if (bi) b = Math.min(b, lim(r - d, Math.SQRT2))
-          if (ci) b = Math.min(b, lim(r + d, Math.SQRT2))
-        }
-        if (b < B[k]) { B[k] = b; changed = true }
+  const m = macro.n, s = ROOM5.scale, cs = macro.cell * s, L = graph.label
+  const X = (k) => macro.x(k % m) * s, Z = (k) => macro.z((k / m) | 0) * s
+  const g = Float32Array.from(L, (l, k) => (l < 0 ? 0 : styleOf(graph.rooms[l].biome).grade * (TERRA.bench[0] + (TERRA.bench[1] - TERRA.bench[0]) * (0.5 + 0.5 * benchN.simplex2(X(k) / 110, Z(k) / 110)))))
+  const h = Float64Array.from(L, (l, k) => (l < 0 ? Infinity : Math.max(TERRA.shore, macro.heightAt(macro.x(k % m), macro.z((k / m) | 0)) * s * TERRA.gain)))
+  // Doors on the lattice: the border pair nearest the edge's place, 20 m off any third room where it can (terraOnce's own rule, so the two land together), and every pair within TERRA.link of it.
+  const links = new Map(), door = new Map()
+  for (const e of graph.edges) {
+    const pairs = []
+    let best = null
+    for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) for (const d of [1, m]) {
+      const a = j * m + i, b = a + d
+      if (!((L[a] === e.a && L[b] === e.b) || (L[a] === e.b && L[b] === e.a))) continue
+      let third = 3 * cs
+      for (let dj = -2; dj <= 3; dj++) for (let di = -2; di <= 3; di++) {
+        const q = (j + dj) * m + i + di
+        if (i + di >= 0 && j + dj >= 0 && i + di < m && j + dj < m && L[q] !== e.a && L[q] !== e.b) third = Math.min(third, Math.hypot(X(q) - (X(a) + X(b)) / 2, Z(q) - (Z(a) + Z(b)) / 2))
       }
+      const x = (X(a) + X(b)) / 2, z = (Z(a) + Z(b)) / 2, c = Math.hypot(x - e.at[0] * s, z - e.at[1] * s) + 6 * Math.max(0, 20 - third)
+      pairs.push({ a, b, x, z })
+      if (!best || c < best.c) best = { c, x, z }
+    }
+    if (!best) throw new Error(`base: edge ${e.id} joins rooms ${e.a} and ${e.b} that share no line`)
+    door.set(e.id, [best.x, best.z])
+    for (const q of pairs) if (Math.hypot(q.x - best.x, q.z - best.z) <= TERRA.link) for (const [u, v] of [[q.a, q.b], [q.b, q.a]]) { if (!links.has(u)) links.set(u, []); links.get(u).push(v) }
+    for (let k = 0; k < m * m; k++) {
+      if (L[k] !== e.a && L[k] !== e.b) continue
+      const reach = styleOf(graph.rooms[L[k]].biome).apron, d = Math.hypot(X(k) - best.x, Z(k) - best.z)
+      if (d < reach) g[k] = Math.max(g[k], TERRA.ramp * (1 - d / reach))
     }
   }
-  const lerp = (A, k, tx, tz) => (A[k] * (1 - tx) + A[k + 1] * tx) * (1 - tz) + (A[k + m] * (1 - tx) + A[k + m + 1] * tx) * tz
-  const at = (gx, gz) => {
-    const fx = clamp((gx / s - macro.origin) / macro.cell, 0, m - 1.001), fz = clamp((gz / s - macro.origin) / macro.cell, 0, m - 1.001)
-    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, k = j * m + i
-    return lerp(B, k, tx, tz)
+  const heap = []
+  for (let k = 0; k < m * m; k++) if (L[k] >= 0) hpush(heap, h[k], k)
+  while (heap.length) {
+    const [c, k] = hpop(heap)
+    if (c > h[k]) continue
+    const i = k % m, j = (k / m) | 0, relax = (q, v) => { if (v < h[q] - 1e-9) { h[q] = v; hpush(heap, v, q) } }
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const q = (j + dj) * m + i + di
+      if ((di || dj) && i + di >= 0 && j + dj >= 0 && i + di < m && j + dj < m && L[q] === L[k]) relax(q, c + (Math.hypot(di, dj) * cs * (g[k] + g[q])) / 2)
+    }
+    for (const q of links.get(k) ?? []) relax(q, c)
   }
+  const fields = graph.rooms.map((r) => {
+    const F = new Float32Array(m * m).fill(NaN)
+    let i0 = m, i1 = 0, j0 = m, j1 = 0
+    for (let k = 0; k < m * m; k++) if (L[k] === r.id) { F[k] = h[k]; i0 = Math.min(i0, k % m); i1 = Math.max(i1, k % m); j0 = Math.min(j0, (k / m) | 0); j1 = Math.max(j1, (k / m) | 0) }
+    for (let pass = 1; pass <= TERRA.spill; pass++) {
+      const add = []
+      for (let j = Math.max(0, j0 - pass); j <= Math.min(m - 1, j1 + pass); j++) for (let i = Math.max(0, i0 - pass); i <= Math.min(m - 1, i1 + pass); i++) {
+        const k = j * m + i
+        if (F[k] === F[k]) continue
+        let sum = 0, cnt = 0
+        for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const v = i + di >= 0 && j + dj >= 0 && i + di < m && j + dj < m ? F[(j + dj) * m + i + di] : NaN; if (v === v) { sum += v; cnt++ } }
+        if (cnt) add.push(k, sum / cnt)
+      }
+      for (let q = 0; q < add.length; q += 2) F[add[q]] = add[q + 1]
+    }
+    return F
+  })
+  const at = (gx, gz, l) => {
+    if (l < 0) return -2
+    const fx = clamp((gx / s - macro.origin) / macro.cell, 0, m - 1.001), fz = clamp((gz / s - macro.origin) / macro.cell, 0, m - 1.001)
+    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, k = j * m + i, F = fields[l]
+    const v = (F[k] * (1 - tx) + F[k + 1] * tx) * (1 - tz) + (F[k + m] * (1 - tx) + F[k + m + 1] * tx) * tz
+    if (v !== v) throw new Error(`base: room ${l} has no ground at ${gx}, ${gz}`)
+    return v
+  }
+  at.door = door
   bases.set(graph, at)
   return at
 }
@@ -189,12 +216,7 @@ function terraOnce(graph, macro, id, variant, banned) {
   }
   const size = 2 * Math.ceil((ext + macro.cell / 2) * s + ROOM5.pad), ox = Math.round(cx * s) - size / 2, oz = Math.round(cz * s) - size / 2
   const n = size + 1, N = n * n, base = baseOf(macro, graph), labelAt = islandLabel(graph, macro)
-  const label = new Int16Array(N), G0 = new Float32Array(N)
-  for (let k = 0; k < N; k++) {
-    const gx = ox + (k % n), gz = oz + ((k / n) | 0)
-    label[k] = labelAt(gx / s, gz / s)
-    G0[k] = smax(base(gx, gz) + 1.5 * swell.simplex2(gx / 70, gz / 70), TERRA.shore)
-  }
+  const label = Int16Array.from({ length: N }, (_, k) => labelAt((ox + (k % n)) / s, (oz + ((k / n) | 0)) / s)), G0 = new Float32Array(N)
   const ids = [...new Set(label)], dist = new Map(), near = new Float32Array(N).fill(Infinity)
   for (const l of ids) dist.set(l, Float32Array.from(dist2(label.map((v) => (v === l ? 1 : 0)), n), Math.sqrt))
   for (const l of ids) { const d = dist.get(l); for (let k = 0; k < N; k++) if (label[k] !== l && d[k] < near[k]) near[k] = d[k] }
@@ -217,7 +239,7 @@ function terraOnce(graph, macro, id, variant, banned) {
   }
   const pix = (x, z) => clamp(Math.round(z), 0, n - 1) * n + clamp(Math.round(x), 0, n - 1)
 
-  // Doors: per graph edge between two rooms on the patch, the pixel of their shared line nearest the edge's place, kept 20 m off any third room where it can (a door on a narrow tongue between two others leaves no way in past their borders), judged in island coordinates so both rooms pick the same one. A pair whose whole line stands within TERRA.door + 2 m of a third room gets no door, so both rooms lose that exit alike: the third border's wall would pinch its way in.
+  // Doors: per graph edge between two rooms on the patch, the pixel of their shared line nearest where the base ground joins the two (baseOf's door), kept 20 m off any third room where it can (a door on a narrow tongue between two others leaves no way in past their borders), judged in island coordinates so both rooms pick the same one. A pair whose whole line stands within TERRA.door + 2 m of a third room gets no door, so both rooms lose that exit alike: the third border's wall would pinch its way in.
   const doors = [], lost = []
   for (const e of graph.edges) {
     if (!dist.has(e.a) || !dist.has(e.b)) continue
@@ -229,7 +251,7 @@ function terraOnce(graph, macro, id, variant, banned) {
       if (!((i > 0 && label[k - 1] === o) || (i < n - 1 && label[k + 1] === o) || (j > 0 && label[k - n] === o) || (j < n - 1 && label[k + n] === o))) continue
       let third = Infinity
       for (const q of ids) if (q !== e.a && q !== e.b) third = Math.min(third, dist.get(q)[k])
-      const gx = ox + i, gz = oz + j, c = Math.hypot(gx - e.at[0] * s, gz - e.at[1] * s) + 6 * Math.max(0, 20 - third)
+      const gx = ox + i, gz = oz + j, c = Math.hypot(gx - base.door.get(e.id)[0], gz - base.door.get(e.id)[1]) + 6 * Math.max(0, 20 - third)
       if (!best || c < best.c || (c === best.c && (gz < best.gz || (gz === best.gz && gx < best.gx)))) best = { c, gx, gz, at: [i, j], third }
     }
     if (!best || best.third < TERRA.door + 2) continue
@@ -259,36 +281,37 @@ function terraOnce(graph, macro, id, variant, banned) {
     return d
   }
 
-  // Step borders: between two rooms whose centres stand 4 m or more apart, a pair picks a step by both biomes' `border` weights; the ground then bends up on the higher side and down on the lower, each by half the step over 60 m, so the line, the rooms' own shared line so neither keeps a sliver at the other's height, is one cliff of 4.2-10 m that helps the rooms climb; its profile comes from both biomes' `cliffs` weights per 45 m cell, leaning back laying the higher side back to a jagged 1.2-1.75 grade (overhangs stand sheer). It fades to nothing at the door and near any third room or the sea, so it is decided from island coordinates alone.
-  const heightOf = (l) => base(graph.rooms[l].centroid[0] * s, graph.rooms[l].centroid[1] * s), stepPair = new Map()
-  const isStep = (L, M) => {
-    const key = Math.min(L, M) * 4096 + Math.max(L, M)
-    if (!stepPair.has(key)) {
-      const w = {}
-      for (const b of [biomeOf(L), biomeOf(M)]) for (const [kk, v] of Object.entries(styleOf(b).border)) w[kk] = (w[kk] ?? 0) + v
-      stepPair.set(key, Math.abs(heightOf(L) - heightOf(M)) >= 4 && u01(Math.min(L, M), Math.max(L, M), 0xb2) < w.step / Object.values(w).reduce((a, b) => a + b))
-    }
-    return stepPair.get(key)
+  // The base ground and its border cliffs (09-terrain-v5.md "One sheet", Borders). Each room stands on its own field (baseOf), so along a shared line the higher room ends in a face down to the lower's ground: `rise` holds its height, `foot` the lower ground. The face stands inside the higher room from the line back, at most 10 m deep: sheer (8 up per metre), or where both biomes' `cliffs` weights per 45 m cell say `back`, laid back to a jagged 1.2-1.75 grade where its height allows. Within TERRA.door + 2 m of a door both rooms stand on the mean of the two fields, easing out by 12 m more.
+  const rise = new Float32Array(N), foot = new Float32Array(N)
+  // A face's height x metres in from its foot. Under 10 m it climbs at `slope`; from 14 m it climbs in bands of about 13 m, a riser then a shelf at 1.2 a metre or steeper (no ledge to stand on), the band edges and the face's 4-10 m depth wandering along it so the rim scallops; between, a blend.
+  const strata = (d, x, slope, gx, gz) => {
+    const plain = slope * x
+    if (d < 10) return plain
+    const D = clamp(d / 3, 4, 10) * (0.62 + 0.19 * (1 + facet.simplex2(gx / 17 + 9.2, gz / 17 - 4.4))), nb = d / 13, ph = 0.5 + 0.4 * facet.simplex2(gx / 40 - 6.3, gz / 40 + 1.9)
+    const g = (u) => { const f = u - Math.floor(u); return Math.floor(u) + (f < 0.3 ? 2.4 * f : 0.72 + 0.4 * (f - 0.3)) }
+    const banded = x >= D ? d + (x - D) * 8 : (d * (g((x / D) * nb + ph) - g(ph))) / (g(nb + ph) - g(ph))
+    return plain + (banded - plain) * smoothstep(10, 14, d)
   }
   let stepPx = 0
   for (let k = 0; k < N; k++) {
-    const L = label[k]
-    if (L < 0) continue
-    const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j
-    let lift = 0
-    for (const M of ids) {
-      if (M < 0 || M === L || dist.get(M)[k] >= 60 || !isStep(L, M)) continue
-      let third = Infinity
-      for (const Q of ids) if (Q !== L && Q !== M) third = Math.min(third, dist.get(Q)[k])
-      const q = dist.get(M)[k] - 0.5, up = heightOf(L) > heightOf(M)
-      const D = (4.2 + 5.8 * (0.5 + 0.5 * wobble.simplex2(gx / 40 + 11, gz / 40 - 5))) * smoothstep(TERRA.door, TERRA.door + 10, dDoor(L, M, i, j)) * smoothstep(8, 30, third)
+    const L = label[k], i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, mine = base(gx, gz, L)
+    let weld = 0, cap = Infinity, low = Infinity
+    if (L >= 0) for (const M of ids) {
+      if (M < 0 || M === L || dist.get(M)[k] >= 20) continue
+      const q = dist.get(M)[k] - 0.5, theirs = base(gx, gz, M), w = 0.5 * (1 - smoothstep(TERRA.door + 2, TERRA.door + 14, dDoor(L, M, i, j))), d = (mine - theirs) * (1 - 2 * w)
+      weld += w * (theirs - mine)
+      low = Math.min(low, Math.min(mine, theirs) + w * Math.abs(mine - theirs))
+      if (d <= 0) { rise[k] = Math.max(rise[k], -d); continue }
       const cxk = Math.floor((gx + 20 * cells.simplex2(gx / 60, gz / 60)) / 45), czk = Math.floor((gz + 20 * cells.simplex2(gx / 60 + 40, gz / 60 - 40)) / 45), csum = {}
       for (const b of [biomeOf(L), biomeOf(M)]) for (const [kk, v] of Object.entries(styleOf(b).cliffs)) csum[kk] = (csum[kk] ?? 0) + v
-      const gB = weighted(PROFILES, csum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb3)) === 'back' ? 1.2 + 0.55 * (1 - Math.abs(facet.simplex2(gx / 6 - 21, gz / 6 + 14))) : Infinity
-      lift += (up ? Math.min(0.5 * D, gB * (q + 0.5) - 0.5 * D) : -0.5 * D) * (1 - smoothstep(0, 60, q))
-      if (q < 2 && D > 3.8) stepPx++
+      const back = weighted(PROFILES, csum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb3)) === 'back' ? 1.2 + 0.55 * (1 - Math.abs(facet.simplex2(gx / 6 - 21, gz / 6 + 14))) : 8
+      cap = Math.min(cap, mine - d + strata(d, q + 0.5, Math.max(back, d / 10), gx, gz))
+      rise[k] = Math.max(rise[k], d)
+      if (q < 2 && d >= TERRA.cliff) stepPx++
     }
-    if (lift) G0[k] = smax(G0[k] + lift, TERRA.shore)
+    const lay = 1.5 * swell.simplex2(gx / 70, gz / 70)
+    G0[k] = smax(Math.min(mine + weld, cap) + lay, TERRA.shore)
+    foot[k] = low < Infinity ? smax(low + lay, TERRA.shore) : G0[k]
   }
   // The room's hump: ridges of up to 1.6 times the biome's `hump` metres (troughs in 40% of rooms), rising over 5 m per metre of hump from where the terraces reach full strength (a grade the terraces turn into cliffs), so even a level room climbs and falls for its cliff lines to cross; the seam sees only the base ground.
   const hump = st.hump * (u01(room.seed, 0x7e9) < 0.6 ? 1 : -1)
@@ -355,6 +378,7 @@ function terraOnce(graph, macro, id, variant, banned) {
   // A face's profile as an obstacle grade: leaning back 30-40 degrees from plumb, jagged; sheer; or overhanging.
   const grade = (p, gx, gz) => (p === 'back' ? 1 / (1.2 + 0.55 * (1 - Math.abs(facet.simplex2(gx / 6 - 21, gz / 6 + 14)))) : p === 'over' ? -1 : 0)
   const used = new Set()
+  const cragOf = (a, b, t) => { const p = styleOf(biomeOf(a)).crag, q = styleOf(biomeOf(b)).crag; return (p[0] + q[0] + (p[1] + q[1] - p[0] - q[0]) * t) / 2 }
   for (let k = 0; k < N; k++) {
     const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, L = label[k], g = G0[k]
     phi[k] = facet.simplex2(gx / 120, gz / 120)
@@ -373,11 +397,11 @@ function terraOnce(graph, macro, id, variant, banned) {
         for (const [key, v] of Object.entries(styleOf(b).border)) wsum[key] = (wsum[key] ?? 0) + v
         for (const [key, v] of Object.entries(styleOf(b).cliffs)) csum[key] = (csum[key] ?? 0) + v
       }
-      const kind = isStep(L, M) ? 'step' : weighted(BORDER_KINDS, wsum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb0))
+      const kind = rise[k] >= TERRA.cliff ? 'step' : weighted(BORDER_KINDS, wsum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb0))
       used.add(kind)
-      if (kind === 'ridge') { const hw = 3.5 + wa; if (as < hw + 4) obs(k, Math.min(hw - as, da - TERRA.door), g + 7 + 7 * wb, g, Math.min(1.2, hw / 2), grade(weighted(PROFILES, csum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb1)), gx, gz)) }
-      else if (kind === 'ravine') { const e = Math.max(as - (4 + wa), TERRA.door - da); face(k, e, g - 20, g, 2); if (e < 0.5) cut[k] = 1 }
-      else if (kind === 'river') { const e = Math.max(as - (5 + wa), TERRA.door - da); face(k, e, g - 6.5, g, 2); if (e < 0.5) cut[k] = 2 }
+      if (kind === 'ridge') { const hw = 3.5 + wa; if (as < hw + 4) obs(k, Math.min(hw - as, da - TERRA.door), g + Math.max(7 + 7 * wb, cragOf(L, M, wb)), g, Math.min(1.2, hw / 2), grade(weighted(PROFILES, csum, u01(Math.min(L, M), Math.max(L, M), cxk, czk, 0xb1)), gx, gz)) }
+      else if (kind === 'ravine') { const e = Math.max(as - (4 + wa), TERRA.door - da); face(k, e, foot[k] - 20, g, 2); if (e < 0.5) cut[k] = 1 }
+      else if (kind === 'river') { const e = Math.max(as - (5 + wa), TERRA.door - da); face(k, e, foot[k] - 6.5, g, 2); if (e < 0.5) cut[k] = 2 }
       else if (kind === 'thicket' && as < 2.6 && dd > TERRA.door) pre[k] = KIND.THICKET
     }
   }
@@ -1004,7 +1028,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     const i = k % n, j = (k / n) | 0
     let m = -Infinity
     for (let b = Math.max(0, j - 3); b <= Math.min(n - 1, j + 3); b++) for (let a = Math.max(0, i - 3); a <= Math.min(n - 1, i + 3); a++) m = Math.max(m, H[b * n + a])
-    Ot[k] = m + 4 + 5 * rocky[k]; Ob[k] = H[k]
+    Ot[k] = m + st.crag[0] + (st.crag[1] - st.crag[0]) * rocky[k]; Ob[k] = H[k]
   }
 
   // Decks: a log (a 1.4 m trunk planed flat on top), planks, a rope bridge sagging up to 0.8 m (less where it climbs, so its steeper end stays a step), or a stone arch thickening into the high ground, each laid along its high path across the low one and meeting the heaped ground 1.5 m past each rim. A slab must stay over 1 m thick plus its steepest rise per metre, or it falls between lattice levels, vanishing from the mesh or splitting where it climbs.

@@ -470,7 +470,11 @@ function buildFar() {
   const yAt = (p, dx, dz) => { const q = pts.get(`${p.x / FAR_STEP + dx},${p.z / FAR_STEP + dz}`); return q ? q.y : p.y }
   keys.forEach((k, n) => {
     const p = pts.get(k)
-    position.set([p.x, p.y, p.z], n * 3); color.set(p.c, n * 3); layers.set([p.layer, p.layer, 0, 255], n * 4)
+    // A point standing 16 m or more over a neighbour is a cliff's rim: it darkens toward rock so the face below it reads as a cliff from afar.
+    let drop = 0
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) drop = Math.max(drop, p.y - yAt(p, dx, dz))
+    const w = 0.7 * Math.min(1, Math.max(0, (drop - 16) / 20)), lum = (p.c[0] + p.c[1] + p.c[2]) / 3
+    position.set([p.x, p.y, p.z], n * 3); color.set(p.c.map((v) => v + w * (0.3 * v + 0.25 * lum - v)), n * 3); layers.set([p.layer, p.layer, 0, 255], n * 4)
     const gx = (yAt(p, 1, 0) - yAt(p, -1, 0)) / (2 * FAR_STEP), gz = (yAt(p, 0, 1) - yAt(p, 0, -1)) / (2 * FAR_STEP), l = Math.hypot(gx, 1, gz)
     normal.set([Math.round((-gx / l) * 127), Math.round((1 / l) * 127), Math.round((-gz / l) * 127)], n * 3)
   })

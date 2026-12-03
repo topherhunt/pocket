@@ -20,3 +20,7 @@ chrome-profile
 Trace-*
 public/world/*/
 public/world/latest.json
+reference/terrain-verticality/**/*.jpg
+reference/terrain-verticality/**/*.png
+reference/terrain-verticality/**/*.mp4
+*.local.*
