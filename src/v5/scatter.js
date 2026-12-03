@@ -32,6 +32,7 @@ export function scatter(field, grid) {
       if (!(floor ? u01(s, gx, gz, 3) < odds.floor : top && u01(s, gx, gz, 3) < odds.top)) continue
       const y = topAt(field, grid, x, z)
       if (floor && Math.abs(y - F[k]) > 0.5) continue // under an overhang
+      if (!floor && [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => Math.abs(topAt(field, grid, Math.min(n - 1, Math.max(0, x + dx)), Math.min(n - 1, Math.max(0, z + dz))) - y) > 1.2)) continue // a rock face, not a top or a shelf
       if (wet && wet.depth[k] > MANGROVE.drown) continue
       trees.push(x, y, z, 0.8 + 0.5 * u01(s, gx, gz, 4))
     }

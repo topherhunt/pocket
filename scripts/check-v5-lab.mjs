@@ -150,10 +150,10 @@ for (const id of [11, 18, 6, 34, 30, 21, 5, 15]) {
   const bends = f.links.filter((L) => !L.gap).map((L) => { const p = f.route(L); let s = 0; for (let t = 1; t < p.length; t++) s += Math.hypot(p[t][0] - p[t - 1][0], p[t][2] - p[t - 1][2]); return s / Math.hypot(p.at(-1)[0] - p[0][0], p.at(-1)[2] - p[0][2]) })
   const bend = bends.reduce((a, b) => a + b) / bends.length
   check(bend >= 1.05, `room ${id}'s paths meander: ${bend.toFixed(3)} times as long as straight, on average`)
-  // Thicket is two bushes (about 5 m) thick, now and then three: few of its pixels lie over 3.6 m from its edge.
+  // Thicket is two bushes (about 5 m) thick, now and then three: few of its pixels lie over 3.6 m from its edge. A massif's footprint (peaks.js) is not the room's space to fill (00-requirements.md C52).
   const edge = Float32Array.from(dist2(Array.from(f.kind, (k) => (k === KIND.THICKET ? 0 : 1)), f.n), Math.sqrt)
   let own = 0, open = 0, thick = 0, deep = 0
-  for (let k = 0; k < f.N; k++) if (terra.label[k] === id) { own++; if (f.kind[k] === KIND.FLOOR) open++; else if (f.kind[k] === KIND.THICKET) { thick++; if (edge[k] > 3.6) deep++ } }
+  for (let k = 0; k < f.N; k++) if (terra.label[k] === id && !(terra.rock[k] > 0)) { own++; if (f.kind[k] === KIND.FLOOR) open++; else if (f.kind[k] === KIND.THICKET) { thick++; if (edge[k] > 3.6) deep++ } }
   check(open >= 0.7 * own, `room ${id}'s floor fills its space: ${((100 * open) / own).toFixed(0)}% of its ground`)
   check(deep <= 0.05 * thick, `room ${id}'s thicket stays two bushes thick: ${deep} of ${thick} px deeper than 3.6 m`)
   const cl = cliffs(f, id, top), pc = (A) => A.map((v) => Math.round((100 * v) / A.reduce((x, y) => x + y)))

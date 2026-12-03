@@ -8,10 +8,10 @@ import { styleOf } from './style.js'
 import { LAYER, biomeLayer, snapGround } from '../world/ground-layers.js'
 import { spans } from './verify.js'
 import { SWAMP_WATER, carveSwamp } from './swamp-water.js'
+import { carveAt, peaksOf } from './peaks.js'
 
 export const TERRA = {
-  gain: 1.3, // the base ground stays under the macro's heights times this
-  bench: [0.55, 1.45], // a room's grade times this, varying over 110 m, so its climb comes in benches and pitches
+  bench: [0.75, 1.2], // a room's grade times this, varying over 110 m, so it climbs in gentler and steeper stretches
   cliff: 4.2, // a border whose two rooms stand this far apart is an open cliff; under it a ridge, ravine, river or thicket closes the line
   link: 20, spill: 4, // lattice pairs this near a door hold both rooms at one height; a room's field runs on this many lattice cells past its line
   shore: 1.5, seaFloor: -7, // land stands at least this far above the sea
@@ -25,7 +25,7 @@ export const TERRA = {
   spacing: 34, // glades go farthest-first until the next would sit under this from every node
   wide: 4.5, // the widest corridor's half-width
   walled: 0.8, // the share of faces between corridors walled off
-  ramp: 0.3, // the steepest a corridor climbs a cliff line
+  ramp: 0.3, loop: 70, // the steepest a corridor climbs a cliff line; how far apart a bench cliff's ramps stand
   band: 1.8, lean: 0.58, // a rugged face turns every `band` metres of height, leaning back or out by up to `lean` (30 degrees)
 }
 export const BORDER_KINDS = ['ridge', 'ravine', 'river', 'thicket']
@@ -60,13 +60,13 @@ export function shoreAt(gx, gz, { rocky, high, tall }) {
 }
 
 const bases = new WeakMap()
-// The island's ground before any room shapes it (09-terrain-v5.md "One sheet", Ground): at(gx, gz, l), room l's own field at an island point. Each field is the highest ground that stays under the macro's heights times TERRA.gain, climbs no faster than its biome's `grade` (benched, and up to TERRA.ramp on the apron of a door, style.js `apron`), and meets a neighbour's only at their door. Everywhere else along a shared line the two fields stand apart, and terraOnce turns that difference into the border's cliff, so a field runs on past its line for the other side to read.
+// The island's ground before any room shapes it (09-terrain-v5.md "One sheet", Ground): at(gx, gz, l), room l's own field at an island point. The island's mass is the highest ground that starts at the shore and climbs no faster than its biome's `grade` (benched, and up to TERRA.ramp on the apron of a door, style.js `apron`), meets a neighbour's at their door, and elsewhere along a shared line stands at most the gentler biome's `step` over it; the ground is that mass with its valleys cut (peaks.js carveAt), settled again by the same rules. terraOnce turns a line's difference into the border's cliff, so a field runs on past its line for the other side to read. at.h holds the lattice heights, for peaks.js.
 export function baseOf(macro, graph) {
   if (bases.has(graph)) return bases.get(graph)
   const m = macro.n, s = ROOM5.scale, cs = macro.cell * s, L = graph.label
-  const X = (k) => macro.x(k % m) * s, Z = (k) => macro.z((k / m) | 0) * s
+  const X = (k) => macro.x(k % m) * s, Z = (k) => macro.z((k / m) | 0) * s, stepOf = (k) => styleOf(graph.rooms[L[k]].biome).step
   const g = Float32Array.from(L, (l, k) => (l < 0 ? 0 : styleOf(graph.rooms[l].biome).grade * (TERRA.bench[0] + (TERRA.bench[1] - TERRA.bench[0]) * (0.5 + 0.5 * benchN.simplex2(X(k) / 110, Z(k) / 110)))))
-  const h = Float64Array.from(L, (l, k) => (l < 0 ? Infinity : Math.max(TERRA.shore, macro.heightAt(macro.x(k % m), macro.z((k / m) | 0)) * s * TERRA.gain)))
+  const shore = (k) => { const i = k % m, j = (k / m) | 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (i + di < 0 || j + dj < 0 || i + di >= m || j + dj >= m || L[k + dj * m + di] < 0) return true; return false }
   // Doors on the lattice: the border pair nearest the edge's place, 20 m off any third room where it can (terraOnce's own rule, so the two land together), and every pair within TERRA.link of it.
   const links = new Map(), door = new Map()
   for (const e of graph.edges) {
@@ -93,22 +93,30 @@ export function baseOf(macro, graph) {
       if (d < reach) g[k] = Math.max(g[k], TERRA.ramp * (1 - d / reach))
     }
   }
-  const heap = []
-  for (let k = 0; k < m * m; k++) if (L[k] >= 0) hpush(heap, h[k], k)
-  while (heap.length) {
-    const [c, k] = hpop(heap)
-    if (c > h[k]) continue
-    const i = k % m, j = (k / m) | 0, relax = (q, v) => { if (v < h[q] - 1e-9) { h[q] = v; hpush(heap, v, q) } }
-    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      const q = (j + dj) * m + i + di
-      if ((di || dj) && i + di >= 0 && j + dj >= 0 && i + di < m && j + dj < m && L[q] === L[k]) relax(q, c + (Math.hypot(di, dj) * cs * (g[k] + g[q])) / 2)
+  // The highest ground under `over` that keeps the rules above.
+  const settle = (over) => {
+    const h = Float64Array.from(L, (l, k) => (l < 0 ? Infinity : over(k))), heap = []
+    for (let k = 0; k < m * m; k++) if (h[k] < Infinity) hpush(heap, h[k], k)
+    while (heap.length) {
+      const [c, k] = hpop(heap)
+      if (c > h[k]) continue
+      const i = k % m, j = (k / m) | 0, relax = (q, v) => { if (v < h[q] - 1e-9) { h[q] = v; hpush(heap, v, q) } }
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const q = (j + dj) * m + i + di
+        if (!(di || dj) || i + di < 0 || j + dj < 0 || i + di >= m || j + dj >= m || L[q] < 0) continue
+        relax(q, c + (L[q] === L[k] ? (Math.hypot(di, dj) * cs * (g[k] + g[q])) / 2 : Math.min(stepOf(k), stepOf(q))))
+      }
+      for (const q of links.get(k) ?? []) relax(q, c)
     }
-    for (const q of links.get(k) ?? []) relax(q, c)
+    return h
   }
-  const fields = graph.rooms.map((r) => {
+  const mass = settle((k) => (shore(k) ? TERRA.shore : Infinity))
+  const h = settle((k) => Math.max(TERRA.shore, carveAt(X(k), Z(k), mass[k])))
+  // A lattice quantity as each room's own field, run on TERRA.spill cells past its line by neighbour means.
+  const spread = (v) => graph.rooms.map((r) => {
     const F = new Float32Array(m * m).fill(NaN)
     let i0 = m, i1 = 0, j0 = m, j1 = 0
-    for (let k = 0; k < m * m; k++) if (L[k] === r.id) { F[k] = h[k]; i0 = Math.min(i0, k % m); i1 = Math.max(i1, k % m); j0 = Math.min(j0, (k / m) | 0); j1 = Math.max(j1, (k / m) | 0) }
+    for (let k = 0; k < m * m; k++) if (L[k] === r.id) { F[k] = v[k]; i0 = Math.min(i0, k % m); i1 = Math.max(i1, k % m); j0 = Math.min(j0, (k / m) | 0); j1 = Math.max(j1, (k / m) | 0) }
     for (let pass = 1; pass <= TERRA.spill; pass++) {
       const add = []
       for (let j = Math.max(0, j0 - pass); j <= Math.min(m - 1, j1 + pass); j++) for (let i = Math.max(0, i0 - pass); i <= Math.min(m - 1, i1 + pass); i++) {
@@ -122,15 +130,46 @@ export function baseOf(macro, graph) {
     }
     return F
   })
-  const at = (gx, gz, l) => {
-    if (l < 0) return -2
+  const lerp = (F, gx, gz, l) => {
     const fx = clamp((gx / s - macro.origin) / macro.cell, 0, m - 1.001), fz = clamp((gz / s - macro.origin) / macro.cell, 0, m - 1.001)
-    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, k = j * m + i, F = fields[l]
+    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, k = j * m + i
     const v = (F[k] * (1 - tx) + F[k + 1] * tx) * (1 - tz) + (F[k + m] * (1 - tx) + F[k + m + 1] * tx) * tz
     if (v !== v) throw new Error(`base: room ${l} has no ground at ${gx}, ${gz}`)
     return v
   }
+  const fields = spread(h), at = (gx, gz, l) => (l < 0 ? -2 : lerp(fields[l], gx, gz, l))
+  // Benches (09-terrain-v5.md "One sheet", Benches): how steeply each room's own ground climbs (within the room, eased over its neighbours), and per room the height of one bench, its biome's tread width at the room's upper-quartile slope; a room no steeper than its tread's lie has none.
+  const side = (k, q) => (L[q] === L[k] ? q : k)
+  const raw = Float32Array.from(L, (l, k) => {
+    if (l < 0) return 0
+    const i = k % m, j = (k / m) | 0, a = i > 0 ? side(k, k - 1) : k, b = i < m - 1 ? side(k, k + 1) : k, c = j > 0 ? side(k, k - m) : k, d = j < m - 1 ? side(k, k + m) : k
+    return Math.hypot(a === b ? 0 : (h[b] - h[a]) / ((b - a) * cs), c === d ? 0 : (h[d] - h[c]) / (((d - c) / m) * cs))
+  })
+  const slopes = spread(Float32Array.from(L, (l, k) => {
+    if (l < 0) return 0
+    let sum = 0, cnt = 0
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const q = k + dj * m + di; if (L[q] === l) { sum += raw[q]; cnt++ } }
+    return sum / cnt
+  }))
+  const benches = graph.rooms.map((r) => {
+    const [tread, lie] = styleOf(r.biome).tread, own = [...raw.keys()].filter((k) => L[k] === r.id).map((k) => raw[k]).sort((a, b) => a - b), top = own[Math.floor(0.75 * own.length)]
+    if (!(top > lie)) return null
+    const dl = tread * top, phi = TERRA.shore - dl / 2
+    // Every door stands mid-tread, where a bench leaves the ground as it was, so the two rooms meet there on the same ground.
+    return { dl, phi, lie, doors: r.exits.map((e) => { const [x, z] = door.get(e), v = (lerp(fields[r.id], x, z, r.id) - phi) / dl; return [x, z, (0.5 - v + Math.floor(v)) * dl] }) }
+  })
+  // Room l's benched ground at an island point: { y, rise (the cliff's height, on its riser; 0 on a tread), v (the level count: whole numbers at riser centres) }. A bench takes the climb past its tread's lie as a cliff 8 up per metre at the tread's back.
+  at.bench = (gx, gz, l) => {
+    const b = at(gx, gz, l), p = l < 0 ? null : benches[l]
+    if (!p) return { y: b, rise: 0, v: 0 }
+    const g = Math.min(4, lerp(slopes[l], gx, gz, l)), gam = clamp(1 - p.lie / g, 0, 1), rho = gam / (gam + 8 / g - 1)
+    let sh = 0, ws = 0
+    for (const [x, z, d] of p.doors) { const w = 1 - smoothstep(15, 60, Math.hypot(gx - x, gz - z)); sh += w * d; ws += w }
+    const v = (b + sh / Math.max(1, ws) - p.phi) / p.dl, f = v - Math.floor(v), up = f >= 1 - rho
+    return { y: b + gam * p.dl * (up ? rho - 0.5 + ((f - 1 + rho) / rho) * (1 - rho) : 0.5 - f), rise: up ? gam * p.dl : 0, v: v + rho / 2 }
+  }
   at.door = door
+  at.h = h
   bases.set(graph, at)
   return at
 }
@@ -220,6 +259,10 @@ function terraOnce(graph, macro, id, variant, banned) {
   const ids = [...new Set(label)], dist = new Map(), near = new Float32Array(N).fill(Infinity)
   for (const l of ids) dist.set(l, Float32Array.from(dist2(label.map((v) => (v === l ? 1 : 0)), n), Math.sqrt))
   for (const l of ids) { const d = dist.get(l); for (let k = 0; k < N; k++) if (label[k] !== l && d[k] < near[k]) near[k] = d[k] }
+  // Rock massifs (peaks.js) are edges of the room too: `near` runs to their feet, so glades, corridors and walls keep off them as off a border. Terraces and the hump read `terr`: a border's distance, but a massif's foot counts from 4 m off it at 2.25 times the pace, so the steps climb to the rock and leave its sheer foot whole.
+  const peaks = peaksOf(macro, graph, base), rockD = Float32Array.from({ length: N }, (_, k) => (label[k] < 0 ? -99 : peaks.depth(ox + (k % n), oz + ((k / n) | 0))))
+  const terr = Float32Array.from(near, (v, k) => Math.min(v, TERRA.fade[0] + 2.25 * (-rockD[k] - 4)))
+  for (let k = 0; k < N; k++) near[k] = Math.min(near[k], Math.max(0, -rockD[k]))
   // Distances to land and sea, from a window 48 m wider than the patch so a neighbour's patch reads the same coast.
   const M0 = 48, nb = n + 2 * M0, wide = Uint8Array.from({ length: nb * nb }, (_, q) => (labelAt((ox - M0 + (q % nb)) / s, (oz - M0 + ((q / nb) | 0)) / s) >= 0 ? 1 : 0))
   const crop = (A) => Float32Array.from({ length: N }, (_, k) => Math.sqrt(A[(((k / n) | 0) + M0) * nb + (k % n) + M0]))
@@ -293,12 +336,14 @@ function terraOnce(graph, macro, id, variant, banned) {
     return plain + (banded - plain) * smoothstep(10, 14, d)
   }
   let stepPx = 0
+  const bRise = new Float32Array(N)
   for (let k = 0; k < N; k++) {
-    const L = label[k], i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, mine = base(gx, gz, L)
+    const L = label[k], i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, bm = base.bench(gx, gz, L), mine = bm.y
+    if (L === id) bRise[k] = bm.rise
     let weld = 0, cap = Infinity, low = Infinity
     if (L >= 0) for (const M of ids) {
       if (M < 0 || M === L || dist.get(M)[k] >= 20) continue
-      const q = dist.get(M)[k] - 0.5, theirs = base(gx, gz, M), w = 0.5 * (1 - smoothstep(TERRA.door + 2, TERRA.door + 14, dDoor(L, M, i, j))), d = (mine - theirs) * (1 - 2 * w)
+      const q = dist.get(M)[k] - 0.5, theirs = base.bench(gx, gz, M).y, w = 0.5 * (1 - smoothstep(TERRA.door + 2, TERRA.door + 14, dDoor(L, M, i, j))), d = (mine - theirs) * (1 - 2 * w)
       weld += w * (theirs - mine)
       low = Math.min(low, Math.min(mine, theirs) + w * Math.abs(mine - theirs))
       if (d <= 0) { rise[k] = Math.max(rise[k], -d); continue }
@@ -313,9 +358,11 @@ function terraOnce(graph, macro, id, variant, banned) {
     G0[k] = smax(Math.min(mine + weld, cap) + lay, TERRA.shore)
     foot[k] = low < Infinity ? smax(low + lay, TERRA.shore) : G0[k]
   }
+  // benchD: a pixel's distance from the nearest cliff in the room's base ground (a step of over 2 m in a metre).
+  const benchD = Float32Array.from(dist2(Float32Array.from(G0, (g, k) => (label[k] === id && label[k + 1] === id && label[k + n] === id && (Math.abs(g - G0[k + 1]) > 2 || Math.abs(g - G0[k + n]) > 2) ? 1 : 0)), n), Math.sqrt)
   // The room's hump: ridges of up to 1.6 times the biome's `hump` metres (troughs in 40% of rooms), rising over 5 m per metre of hump from where the terraces reach full strength (a grade the terraces turn into cliffs), so even a level room climbs and falls for its cliff lines to cross; the seam sees only the base ground.
   const hump = st.hump * (u01(room.seed, 0x7e9) < 0.6 ? 1 : -1)
-  for (let k = 0; k < N; k++) if (label[k] === id) G0[k] = Math.max(G0[k] + hump * (0.4 + 1.2 * (1 - Math.abs(wobble.simplex2((ox + (k % n)) / 45 - 31, (oz + ((k / n) | 0)) / 45 + 17)))) * smoothstep(TERRA.fade[1], TERRA.fade[1] + 5 * st.hump, near[k]), TERRA.shore)
+  for (let k = 0; k < N; k++) if (label[k] === id) G0[k] = Math.max(G0[k] + hump * (0.4 + 1.2 * (1 - Math.abs(wobble.simplex2((ox + (k % n)) / 45 - 31, (oz + ((k / n) | 0)) / 45 + 17)))) * smoothstep(TERRA.fade[1], TERRA.fade[1] + 5 * st.hump, terr[k]), TERRA.shore)
   // The coast (09-terrain-v5.md "One sheet", Coast), across signed distance d from the waterline (inland positive): beach sand rising `slope` per metre from 0.3 m, under the water to TERRA.shelf out and deepening past 6 m, easing into the ground 8-30 m inland; rock standing at shoreAt's height to 5 m in, easing in by 30 m, its face at the waterline. The start room is all beach.
   const dials = (l) => (l === graph.start ? { ...styleOf(biomeOf(l)).shore, rocky: 0 } : styleOf(biomeOf(l)).shore)
   const coastW = new Float32Array(N), sandW = new Float32Array(N), signed = Float32Array.from(label, (l, k) => (l < 0 ? 0.5 - toLand[k] : toSea[k] - 0.5))
@@ -386,6 +433,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     const e = signed[k] + (1 - coastW[k]) * TERRA.shelf
     if (e < 14) face(k, e, TERRA.seaFloor, g, coastW[k] > 0.5 ? 2 : 0)
     if (L < 0) continue
+    if (rockD[k] > -4) obs(k, rockD[k], peaks.top(gx, gz, rockD[k], g), g, 1.2, 0)
     for (const M of ids) {
       if (M < 0 || M === L || dist.get(M)[k] >= 14) continue
       // The border between L and M: a signed distance across their shared line, wobbled, and its kind, both from island coordinates alone.
@@ -424,8 +472,96 @@ function terraOnce(graph, macro, id, variant, banned) {
   if (!nodes.length) throw new Error(`room ${id}: no exit has room beside its door`)
   for (const p of sites) nodes.push({ at: [...p.at], kind: 'glade', place: p.place, r: p.r, ...(p.shore ? { shore: true } : {}) })
   const gapPast = (d, l) => l - Math.max(0, d.r - 8)
+  // Bench ramps (09-terrain-v5.md "One sheet", Benches). Each tall bench cliff is traced along its riser's centre line (2 m steps along the level count's whole-number contour). A ramp runs along such a line from a foot node on the lower tread to a top node on the upper, long enough to climb at TERRA.ramp, TERRA.neck + 2 m off every border and 8 m clear of exits and places.
+  const ramps = [], benched = benchD.some((v, k) => v === 0 && bRise[k] >= MOVE.death)
+  // Shelves: the pieces of the room's ground a corridor can run through, 4 m clear of its cliffs and TERRA.neck off its borders.
+  const shelf = new Int32Array(N).fill(-1), onShelf = (k) => label[k] === id && benchD[k] >= 4 && near[k] >= TERRA.neck
+  let toRamp = null, shelves = 0
+  for (let k0 = 0; benched && k0 < N; k0++) {
+    if (shelf[k0] >= 0 || !onShelf(k0)) continue
+    const stack = [k0]
+    shelf[k0] = shelves
+    while (stack.length) { const k = stack.pop(); for (const q of [k + 1, k - 1, k + n, k - n]) if (q >= 0 && q < N && shelf[q] < 0 && onShelf(q)) { shelf[q] = shelves; stack.push(q) } }
+    shelves++
+  }
+  // On benches each exit takes an anchor: shelf ground a straight spur climbs to, widest and nearest, so the exit's shelf holds a node for a ramp to reach.
+  for (const x of benched ? nodes.filter((d) => d.kind === 'exit') : []) {
+    const [ex, ez] = x.at.map(Math.round), g = G0[pix(ex, ez)]
+    let best = null
+    for (let j = Math.max(0, ez - 48); j <= Math.min(n - 1, ez + 48); j += 2) for (let i = Math.max(0, ex - 48); i <= Math.min(n - 1, ex + 48); i += 2) {
+      const k = pix(i, j), L = Math.hypot(i - ex, j - ez), s = Math.min(near[k], TERRA.inner) - L / 3
+      if (shelf[k] < 0 || benchD[k] < 8 || near[k] < TERRA.neck + 2 || L < 14 || L > 48 || (best && best.s >= s) || Math.abs(G0[k] - g) > TERRA.ramp * L) continue
+      if (!nodes.every((o) => o === x || Math.hypot(o.at[0] - i, o.at[1] - j) >= o.r + 16)) continue
+      let ok = true, last = g
+      for (let t = 0; ok && t <= L; t++) { const q = pix(ex + ((i - ex) * t) / L, ez + ((j - ez) * t) / L); ok = label[q] === id && near[q] >= 1 && Math.abs(G0[q] - last) <= 2.5; last = G0[q] }
+      if (ok) best = { s, at: [i, j] }
+    }
+    if (best) nodes.push({ at: best.at, kind: 'glade', r: 3, ...(near[pix(...best.at)] < TERRA.inner - 4 ? { neck: TERRA.neck } : {}) })
+  }
+  if (benched) {
+    const lv = (x, z) => base.bench(ox + x, oz + z, id), ok = (x, z) => x >= 2 && z >= 2 && x < n - 3 && z < n - 3 && label[pix(x, z)] === id
+    const traced = new Uint8Array(N), cliffs = []
+    const mark = ([x, z]) => { for (let dz = -5; dz <= 5; dz++) for (let dx = -5; dx <= 5; dx++) traced[pix(x + dx, z + dz)] = 1 }
+    for (let k0 = 0; k0 < N; k0++) {
+      if (traced[k0] || label[k0] !== id || bRise[k0] < MOVE.death) continue
+      const level = Math.round(lv(k0 % n, (k0 / n) | 0).v), run = (dir) => {
+        const out = []
+        let x = k0 % n, z = (k0 / n) | 0
+        for (let step = 0; step < 900; step++) {
+          let gx = 0, gz = 0, q
+          for (let fix = 0; fix < 3; fix++) {
+            if (!ok(x, z)) return out
+            gx = (lv(x + 1, z).v - lv(x - 1, z).v) / 2; gz = (lv(x, z + 1).v - lv(x, z - 1).v) / 2; q = lv(x, z)
+            const g2 = gx * gx + gz * gz
+            if (g2 < 1e-8) return out
+            const err = clamp(q.v - level, -0.3, 0.3)
+            x -= (err * gx) / g2; z -= (err * gz) / g2
+          }
+          if (!ok(x, z)) return out
+          q = lv(x, z)
+          const gl = Math.hypot(gx, gz)
+          if (Math.abs(q.v - level) > 0.2) return out
+          if (step > 12 && out.length && Math.hypot(x - out[0].at[0], z - out[0].at[1]) < 3) { out.closed = true; return out }
+          out.push({ at: [x, z], up: [gx / gl, gz / gl], rise: q.rise, fit: q.rise >= MOVE.death && near[pix(x, z)] >= TERRA.neck + 2 })
+          x += (dir * 2 * -gz) / gl; z += (dir * 2 * gx) / gl
+        }
+        return out
+      }
+      const fwd = run(1), line = fwd.closed ? fwd : [...run(-1).reverse().slice(0, -1), ...fwd]
+      mark([k0 % n, (k0 / n) | 0])
+      if (line.length <= 8 || traced[pix(...line[line.length >> 1].at)]) continue
+      line.forEach((p) => mark(p.at))
+      cliffs.push(line)
+    }
+    // A ramp end: the first ground along the line's normal (5-16 m out) that is 6 m clear of every bench cliff.
+    const landing = (p, sgn) => { for (let o = 5; o <= 16; o++) { const x = Math.round(p.at[0] + sgn * o * p.up[0]), z = Math.round(p.at[1] + sgn * o * p.up[1]), k = pix(x, z); if (label[k] === id && near[k] >= TERRA.neck + 2 && benchD[k] >= 6) return [x, z] } return null }
+    const cands = cliffs.map(() => [])
+    for (const [c, line] of cliffs.entries()) for (let i0 = 0; i0 < line.length; i0 += 5) for (const dir of [1, -1]) {
+      const foot = line[i0].fit ? landing(line[i0], -1) : null
+      if (!foot) continue
+      for (let i1 = i0 + 6 * dir; i1 >= 0 && i1 < line.length && line[i1].fit; i1 += dir) {
+        const top = landing(line[i1], 1), run = 2 * Math.abs(i1 - i0)
+        if (!top || G0[pix(...top)] - G0[pix(...foot)] > 0.95 * TERRA.ramp * run) continue
+        const mid = []
+        for (let i = i0 + 4 * dir; (i1 - 3 * dir - i) * dir > 0; i += dir) mid.push(line[i].at)
+        cands[c].push({ way: [foot, ...mid, top] })
+        break
+      }
+    }
+    const fits = (c, d) => ramps.every((o) => c.way.every((p) => o.way.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= d))) && nodes.every((o) => c.way.every((p) => Math.hypot(p[0] - o.at[0], p[1] - o.at[1]) >= o.r + 8))
+    // Ramps first join shelves no ramp joins yet, 16 m from each other, then more stand TERRA.loop m apart.
+    const set = Array.from({ length: shelves }, (_, t) => t), head = (t) => (set[t] === t ? t : (set[t] = head(set[t])))
+    const all = shuffle(cands.flat(), rand)
+    for (const c of all) { const a = head(shelf[pix(...c.way[0])]), b = head(shelf[pix(...c.way.at(-1))]); if (a !== b && fits(c, 16)) { ramps.push(c); set[a] = b } }
+    for (const c of all) if (fits(c, TERRA.loop)) ramps.push(c)
+    const end = (at) => ({ at, kind: 'glade', r: 3, ramp: true, ...(near[pix(...at)] < TERRA.inner - 4 ? { neck: TERRA.neck } : {}) })
+    for (const r of ramps) { r.f = end(r.way[0]); r.t = end(r.way.at(-1)); nodes.push(r.f, r.t) }
+    const on = new Uint8Array(N)
+    for (const r of ramps) for (let q = 1; q < r.way.length; q++) { const [x0, z0] = r.way[q - 1], [x1, z1] = r.way[q], L = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let t = 0; t <= L; t++) on[pix(x0 + ((x1 - x0) * t) / L, z0 + ((z1 - z0) * t) / L)] = 1 }
+    if (ramps.length) toRamp = Float32Array.from(dist2(on, n), Math.sqrt)
+  }
   // Glades farthest-first, the spacing (and under 26 m their size with it, leaving room for cliffs between) shrinking until at least 10 fit, then pushed apart until even.
-  const inside = (x, z) => { const k = pix(x, z); return label[k] === id && near[k] >= TERRA.inner }
+  const inside = (x, z) => { const k = pix(x, z); return label[k] === id && near[k] >= TERRA.inner && benchD[k] >= 7 && (!toRamp || toRamp[k] >= 12) }
   const spots = []
   for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (inside(i, j)) spots.push([i, j])
   if (spots.length < 20) throw new Error(`room ${id}: too small for a walk graph`)
@@ -454,9 +590,21 @@ function terraOnce(graph, macro, id, variant, banned) {
     const m = Math.hypot(fx, fz), s2 = Math.min(1.5, 3 * m) / (m || 1), x = d.at[0] + fx * s2, z = d.at[1] + fz * s2
     if (inside(x, z)) d.at = [x, z]
   }
-  for (const d of glades) d.at = d.at.map(Math.round)
+  for (const d of glades) { d.at = d.at.map(Math.round); d.r = Math.min(d.r, Math.max(4, benchD[pix(...d.at)] - 3), toRamp ? Math.max(4, toRamp[pix(...d.at)] - 7) : Infinity) }
   // A glade no corridor's ground reaches could never join the sheet.
-  const open = (A, B, floor = TERRA.inner - 4) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let t = 0; t <= L; t += 2) { const k = pix(A[0] + ((B[0] - A[0]) * t) / L, A[1] + ((B[1] - A[1]) * t) / L); if (label[k] !== id || near[k] < floor) return false } return L <= 2 * d0 }
+  // A straight corridor climbs no more than TERRA.ramp end to end and over no cliff of the base ground (2.5 m in a metre); and it keeps 8 m off a bench ramp, but for 12 m around its own ends.
+  const climbs = (A, B) => {
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1])
+    let last = G0[pix(...A)]
+    if (Math.abs(G0[pix(...B)] - last) > TERRA.ramp * L) return false
+    for (let t = 0; t <= L; t++) {
+      const k = pix(A[0] + ((B[0] - A[0]) * t) / L, A[1] + ((B[1] - A[1]) * t) / L)
+      if (Math.abs(G0[k] - last) > 2.5 || (toRamp && toRamp[k] < 8 && t > 12 && L - t > 12)) return false
+      last = G0[k]
+    }
+    return true
+  }
+  const open = (A, B, floor = TERRA.inner - 4) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let t = 0; t <= L; t += 2) { const k = pix(A[0] + ((B[0] - A[0]) * t) / L, A[1] + ((B[1] - A[1]) * t) / L); if (label[k] !== id || near[k] < floor) return false } return L <= 2 * d0 && climbs(A, B) }
   for (const d of glades) if (!glades.some((o) => o !== d && open(d.at, o.at))) nodes.splice(nodes.indexOf(d), 1)
   let P, V, inner
   const isExit = (v) => nodes[v].kind === 'exit'
@@ -472,9 +620,15 @@ function terraOnce(graph, macro, id, variant, banned) {
       const k = pix(P[a][0] + ((P[b][0] - P[a][0]) * t) / L, P[a][1] + ((P[b][1] - P[a][1]) * t) / L)
       if (label[k] !== id || near[k] < (loose(a) || loose(b) ? 1 : nodes[a].neck || nodes[b].neck ? Math.min(nodes[a].neck ?? 99, nodes[b].neck ?? 99) : TERRA.inner - 4)) return false
     }
-    return nodes.every((o, c) => c === a || c === b || (o.kind === 'exit' && (isExit(a) || isExit(b))) || segD(o.at[0], o.at[1], P[a], P[b]) >= o.r + TERRA.wide + (o.neck ? 1 : loose(c) && (nodes[a].neck || nodes[b].neck) ? 0 : by.includes(c) ? 3 : 5))
+    return climbs(P[a], P[b]) && nodes.every((o, c) => c === a || c === b || (o.kind === 'exit' && (isExit(a) || isExit(b))) || segD(o.at[0], o.at[1], P[a], P[b]) >= o.r + TERRA.wide + (o.neck ? 1 : loose(c) && (nodes[a].neck || nodes[b].neck) ? 0 : by.includes(c) ? 3 : 5))
   }
-  // A replanned layout (variant > 0) mends what the base layout leaves apart with waypoint glades (r 3) that `chain` lays along the widest ground linking two nodes; a waypoint below the usual border clearance carries its `neck` floor, which segOK then holds its corridors to.
+  // A ramp stays only if a corridor reaches each of its ends from another node (not its own far end).
+  const markRamps = () => {
+    const on = new Uint8Array(N)
+    for (const r of ramps) for (let q = 1; q < r.way.length; q++) { const [x0, z0] = r.way[q - 1], [x1, z1] = r.way[q], L = Math.ceil(Math.hypot(x1 - x0, z1 - z0)); for (let t = 0; t <= L; t++) on[pix(x0 + ((x1 - x0) * t) / L, z0 + ((z1 - z0) * t) / L)] = 1 }
+    toRamp = ramps.length ? Float32Array.from(dist2(on, n), Math.sqrt) : null
+  }
+  // A replanned layout (variant > 0), and any benched one, mends what the base layout leaves apart with waypoint glades (r 3) that `chain` lays along the widest ground linking two nodes; a waypoint below the usual border clearance carries its `neck` floor, which segOK then holds its corridors to.
   const near16 = TERRA.inner - 4
   const nodeAt = (c) => nodes.findIndex((o) => o.at[0] === c[0] && o.at[1] === c[1])
   const chain = (route, floor, from, to) => {
@@ -504,7 +658,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     nodes.length = base; sync()
     return false
   }
-  // Tries `lay(route, floor)` on the shortest route over ground at least `f` from every border (f from 16 down to `lowest`, the widest first) from any of `from` to the first cell `goal` accepts; true once a floor lays.
+  // Tries `lay(route, floor)` on the shortest route over ground at least `f` from every border and 4 m clear of bench cliffs (f from 16 down to `lowest`, the widest first) from any of `from` to the first cell `goal` accepts; true once a floor lays.
   const shortest = (from, goal, lowest, lay, avoid = []) => {
     const clear = (k) => avoid.every((o) => Math.hypot(o.at[0] - (k % n), o.at[1] - ((k / n) | 0)) >= o.r + TERRA.wide)
     for (let f = near16; f >= lowest; f--) {
@@ -513,21 +667,59 @@ function terraOnce(graph, macro, id, variant, banned) {
       for (let h = 0; h < queue.length; h++) {
         const k = queue[h]
         if (goal(k)) { const route = []; for (let q = k; q >= 0; q = prev[q]) route.push([q % n, (q / n) | 0]); if (lay(route.reverse(), f)) return true; break }
-        for (const q of [k + 1, k - 1, k + n, k - n]) if (q >= 0 && q < N && prev[q] === -2 && label[q] === id && near[q] >= f && clear(q)) { prev[q] = k; queue.push(q) }
+        for (const q of [k + 1, k - 1, k + n, k - n]) if (q >= 0 && q < N && prev[q] === -2 && label[q] === id && near[q] >= f && (!benched || benchD[q] >= 4) && clear(q)) { prev[q] = k; queue.push(q) }
       }
     }
     return false
   }
-  for (let round = 0; variant && round < 8; round++) {
-    const ng = inner.filter((v) => !nodes[v].shore), comp = new Map(ng.map((v) => [v, v])), root = (v) => (comp.get(v) === v ? v : (comp.set(v, root(comp.get(v))), comp.get(v)))
+  // The first node's piece links to the nearest other. On benches every piece tries in turn (beach nodes too), to the nodes on its own shelves (ramps join the shelves), and a node no chain reaches is tried no more.
+  const unmet = new Set()
+  for (let round = 0; (variant || benched) && round < (benched ? 60 : 8); round++) {
+    const ng = inner.filter((v) => benched || !nodes[v].shore), comp = new Map(ng.map((v) => [v, v])), root = (v) => (comp.get(v) === v ? v : (comp.set(v, root(comp.get(v))), comp.get(v)))
     for (const a of ng) for (const b of ng) if (a < b && root(a) !== root(b) && segOK(a, b)) comp.set(root(a), root(b))
-    const mine = ng.filter((v) => root(v) === root(ng[0]))
-    if (mine.length === ng.length) break
-    const goals = new Map(ng.filter((v) => root(v) !== root(ng[0])).map((v) => [pix(...P[v]), P[v]]))
-    if (!shortest(mine.map((v) => P[v]), (k) => goals.has(k), TERRA.neck, (route, floor) => chain(route, floor, nodeAt(route[0]), nodeAt(route.at(-1))), nodes.filter((o) => o.kind === 'exit' || o.shore))) break
+    for (const r of ramps) comp.set(root(nodes.indexOf(r.f)), root(nodes.indexOf(r.t)))
+    const roots = benched ? [...new Set(ng.map(root))] : [root(ng[0])], was = unmet.size
+    if (ng.every((v) => root(v) === root(ng[0]))) break
+    let linked = false
+    for (const r of roots) {
+      const mine = ng.filter((v) => root(v) === r), on = new Set(mine.map((v) => shelf[pix(...P[v])]).filter((s) => s >= 0))
+      const goals = new Map(ng.filter((v) => root(v) !== r && !unmet.has(nodes[v]) && (!benched || on.has(shelf[pix(...P[v])]))).map((v) => [pix(...P[v]), P[v]]))
+      let to = null
+      if (goals.size && shortest(mine.map((v) => P[v]), (k) => goals.has(k), TERRA.neck, (route, floor) => { to = nodes[nodeAt(route.at(-1))]; return chain(route, floor, nodeAt(route[0]), nodeAt(route.at(-1))) }, nodes.filter((o) => o.kind === 'exit' || (o.shore && !benched)))) { linked = true; break }
+      if (to) unmet.add(to)
+    }
+    if (!linked && !(benched && unmet.size > was)) break
+  }
+  const partner = (d, far) => { const v = nodes.indexOf(d); return inner.filter((u) => nodes[u] !== far && segOK(u, v)).sort((p, q) => len(p, v) - len(q, v))[0] }
+  for (let again = ramps.length > 0; again; ) {
+    again = false
+    for (const r of [...ramps]) {
+      const lf = partner(r.f, r.t), lt = partner(r.t, r.f)
+      if (lf !== undefined && lt !== undefined) { r.links = [[r.f, nodes[lf]], [r.t, nodes[lt]]]; continue }
+      ramps.splice(ramps.indexOf(r), 1)
+      for (const d of [r.f, r.t]) nodes.splice(nodes.indexOf(d), 1)
+      sync(); markRamps(); again = true
+    }
+  }
+  // On benched ground the room keeps the nodes its corridors and ramps join to the most exits and places; a bench no ramp reaches stays unwalked.
+  if (benched) {
+    const comp = new Map(nodes.map((d) => [d, d])), root = (d) => (comp.get(d) === d ? d : (comp.set(d, root(comp.get(d))), comp.get(d)))
+    for (const a of inner) for (const b of inner) if (a < b && segOK(a, b)) comp.set(root(nodes[a]), root(nodes[b]))
+    for (const r of ramps) comp.set(root(r.f), root(r.t))
+    const score = new Map()
+    nodes.forEach((d, v) => { const r = isExit(v) ? inner.filter((u) => segOK(v, u)).map((u) => root(nodes[u]))[0] : root(d); if (r) score.set(r, (score.get(r) ?? 0) + (isExit(v) ? 100 : d.place ? 1000 : 1)) })
+    if (!score.size) throw replan(`room ${id}: no bench holds a node`)
+    const main = [...score.entries()].sort((p, q) => q[1] - p[1])[0][0]
+    for (const d of [...nodes]) {
+      if (d.kind === 'exit' || root(d) === main) continue
+      if (d.place) throw replan(`room ${id}: its ${d.place} stands on a bench no ramp reaches`)
+      nodes.splice(nodes.indexOf(d), 1)
+    }
+    for (const r of [...ramps]) if (!nodes.includes(r.f)) ramps.splice(ramps.indexOf(r), 1)
+    sync(); markRamps()
   }
   // An exit no glade can run a spur to gets glades laid from the nearest ground that a straight spur reaches clear of the other glades (as segOK holds it), else waypoints along the shortest ground from the exit itself to the nearest glade.
-  for (const x of variant ? nodes.filter((d) => d.kind === 'exit') : []) {
+  for (const x of variant || benched ? nodes.filter((d) => d.kind === 'exit') : []) {
     const xi = nodes.indexOf(x), avoid = nodes.filter((o) => (o.kind === 'exit' && o !== x) || o.shore)
     if (inner.some((v) => segOK(xi, v))) continue
     const reach = (k) => {
@@ -553,7 +745,15 @@ function terraOnce(graph, macro, id, variant, banned) {
   }
   const dEdges = [...dmap.values()].filter((e) => !isExit(e.a) && !isExit(e.b))
   for (const e of dEdges) e.ok = segOK(e.a, e.b)
-  const crosses = (e, f) => e.a !== f.a && e.a !== f.b && e.b !== f.a && e.b !== f.b && cross(P[e.a], P[e.b], P[f.a], P[f.b])
+  // The triangulation misses corridors on benches (a node's neighbours lie across a cliff): the shortest others that join what its corridors and the ramps leave apart.
+  if (benched) {
+    const set = nodes.map((_, v) => v), head = (v) => (set[v] === v ? v : (set[v] = head(set[v]))), join = (a, b) => { set[head(a)] = head(b) }, far = []
+    for (const e of dEdges) if (e.ok) join(e.a, e.b)
+    for (const r of ramps) for (const [u, v] of [[r.f, r.t], ...r.links]) join(nodes.indexOf(u), nodes.indexOf(v))
+    for (const a of inner) for (const b of inner) if (a < b) far.push([a, b])
+    for (const [a, b] of far.sort((p, q) => len(...p) - len(...q))) if (head(a) !== head(b) && segOK(a, b)) { dEdges.push({ a, b, ok: true }); join(a, b) }
+  }
+  const crosses = (e, f) => !e.ramp && !f.ramp && e.a !== f.a && e.a !== f.b && e.b !== f.a && e.b !== f.b && cross(P[e.a], P[e.b], P[f.a], P[f.b])
   // u: the base ground wobbled, which the terraces cut into treads (below); Hr0 the raw terraces, before glades and ramps shape them.
   const LV = levelsOf(room.biome), U = new Float32Array(N), Hr0 = Float32Array.from(G0)
   const gam = (q, gx, gz) => smoothstep(-1.1, -0.7, wobble.simplex2(gx / 90 + 9.1 * q, gz / 90 - 4.3 * q))
@@ -563,7 +763,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     const gx = ox + (k % n), gz = oz + ((k / n) | 0)
     U[k] = G0[k] + (1 - flatW[k]) * 1.2 * swell.simplex2(gx / 60 + 13.1, gz / 60 - 7.7)
     if (room.biome === 'snow') U[k] += (1 - flatW[k]) * 0.3 * (1 - 2 * Math.abs(facet.simplex2(gx / 11 + 3.3, gz / 11 - 8.1)))
-    Hr0[k] += smoothstep(TERRA.fade[0], TERRA.fade[1], near[k]) * terrace(U[k], gx, gz).T
+    Hr0[k] += smoothstep(TERRA.fade[0], TERRA.fade[1], terr[k]) * terrace(U[k], gx, gz).T
   }
   // Crossings: two corridors between glades that cross squarely, clear of their four ends, where one stands level across the other on the raw terraces (its abutments within 3 m on Hr0) and the other's glades stand 20 m off, room for a ravine to run on past the deck; that ravine then sinks the low path (see `ravine`), so every deck spans a gap between cliffs that run on along it. The plan drops the other corridors they cut.
   const SLOT = MOVE.death + 0.5, quads = [], pairs = []
@@ -597,6 +797,10 @@ function terraOnce(graph, macro, id, variant, banned) {
     }
     const edges = dEdges.filter((e) => e.ok).map((e) => ({ a: e.a, b: e.b }))
     const find = (a, b) => edges.find((e) => (e.a === a && e.b === b) || (e.a === b && e.b === a))
+    for (const r of ramps) {
+      edges.push({ a: nodes.indexOf(r.f), b: nodes.indexOf(r.t), ramp: r })
+      for (const [u, v] of r.links) if (!find(nodes.indexOf(u), nodes.indexOf(v))) edges.push({ a: nodes.indexOf(u), b: nodes.indexOf(v) })
+    }
     for (const c of chosen) {
       for (const ab of [c.over, c.under]) if (!find(...ab)) edges.push({ a: ab[0], b: ab[1] })
       c.oe = find(...c.over); c.ue = find(...c.under)
@@ -608,7 +812,7 @@ function terraOnce(graph, macro, id, variant, banned) {
       while (st.length) { const v = st.pop(); for (const e of es) { const o = e.a === v ? e.b : e.b === v ? e.a : -1; if (o >= 0 && !seen.has(o)) { seen.add(o); st.push(o) } } }
       return inner.every((v) => seen.has(v))
     }
-    const drop = (e) => { const rest = edges.filter((f) => f !== e); if (!e.cross && !isExit(e.a) && joined(rest)) { edges.splice(edges.indexOf(e), 1); return true } return false }
+    const drop = (e) => { const rest = edges.filter((f) => f !== e); if (!e.cross && !e.ramp && !isExit(e.a) && joined(rest)) { edges.splice(edges.indexOf(e), 1); return true } return false }
     for (const c of chosen) for (const f of edges.filter((f) => f.cross !== c && (crosses(f, c.oe) || crosses(f, c.ue)))) if (!drop(f)) return null
     // No two corridors leave a node within 40 degrees of each other; then thin to a mean degree of 3.
     for (const v of inner) {
@@ -629,7 +833,7 @@ function terraOnce(graph, macro, id, variant, banned) {
       for (const f of edges.filter((f) => crosses(e, f))) if (!drop(f)) return null
       edges.push(e)
     }
-    for (let x = 0; x < edges.length; x++) for (let y = x + 1; y < edges.length; y++) if (crosses(edges[x], edges[y]) && !(edges[x].cross && edges[x].cross === edges[y].cross)) return null
+    for (let x = 0; x < edges.length; x++) for (let y = x + 1; y < edges.length; y++) if (crosses(edges[x], edges[y]) && !(edges[x].cross && edges[x].cross === edges[y].cross)) { if (!drop(edges[x].ramp || edges[x].cross ? edges[y] : edges[x])) return null; x = -1; break }
     const plan = { edges, cross: chosen }
     return chosen.every((c) => honest(plan, c.oe, c.X) && honest(plan, c.ue, c.X)) ? plan : null
   }
@@ -659,7 +863,7 @@ function terraOnce(graph, macro, id, variant, banned) {
   let plan = null
   for (let least = CROSS_LEAST[room.biome]; least >= -1 && !plan; least--) for (let a = 0; a < 800 && !plan; a++) plan = tryPlan(least)
   if (!plan) throw replan(`room ${id}: no walk graph with honest crossings fits its ${inner.length} glades`, stranded)
-  for (const e of plan.edges) e.w = 2.5 + 2 * rand()
+  for (const e of plan.edges) e.w = e.ramp ? 3.5 : 2.5 + 2 * rand()
   const deckKind = () => weighted(DECK_KINDS, st.decks, rand())
   for (const c of plan.cross) {
     c.kind = deckKind()
@@ -682,7 +886,13 @@ function terraOnce(graph, macro, id, variant, banned) {
     lines.push({ base, pts, pin, w, ends, e, under: e?.under, room: ends.some((v) => v >= 0 && loose(v)) ? 1 : TERRA.inner - 4 })
     if (e) e.line = lines.at(-1)
   }
-  for (const e of plan.edges) addLine(P[e.a], P[e.b], e.w, [e.a, e.b], e)
+  const addRamp = (e) => {
+    const pts = [e.ramp.way[0]]
+    for (const p of e.ramp.way.slice(1)) { const o = pts.at(-1), L = Math.hypot(p[0] - o[0], p[1] - o[1]); if (L >= 3 || p === e.ramp.way.at(-1)) pts.push(p) }
+    lines.push({ base: pts, pts, pin: pts.map(() => 0), w: e.w, ends: [e.a, e.b], e, room: 1, ramp: true })
+    e.line = lines.at(-1)
+  }
+  for (const e of plan.edges) if (e.ramp) addRamp(e); else addLine(P[e.a], P[e.b], e.w, [e.a, e.b], e)
   for (const [v, d] of nodes.entries()) if (d.kind === 'exit') addLine(d.at, d.door.at, 4.5, [v, -1])
   const roomFor = (ln, p, from) => { const k = pix(...p); return label[k] === id && (near[k] >= ln.room || near[k] >= near[pix(...from)]) }
   for (const ln of lines) ln.pts = ln.pts.map((p, t) => (roomFor(ln, p, ln.base[t]) ? p : ln.base[t]))
@@ -780,7 +990,7 @@ function terraOnce(graph, macro, id, variant, banned) {
   const T = new Float32Array(N), jb0 = new Float32Array(N), pr = new Uint8Array(N), gB = new Float32Array(N).fill(Infinity)
   for (let k = 0; k < N; k++) {
     if (label[k] !== id) continue
-    const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, r0 = smoothstep(TERRA.fade[0], TERRA.fade[1], near[k]), rim = r0 + (flatRim[k] - r0) * flatW[k]
+    const i = k % n, j = (k / n) | 0, gx = ox + i, gz = oz + j, r0 = smoothstep(TERRA.fade[0], TERRA.fade[1], terr[k]), rim = r0 + (flatRim[k] - r0) * flatW[k]
     let wn = 0, vn = 0
     nodes.forEach((d, v) => { const w = 1 - smoothstep(d.r + 2, d.r + 2 + reach[v], Math.hypot(i - d.at[0], j - d.at[1])); if (w > wn) { wn = w; vn = v } })
     const tc = tread.get(head(vn)), { a, T: t0 } = terrace(wn ? U[k] + wn * (tc.mid + tc.lam * (U[k] - tc.uc) - U[k]) : U[k], gx, gz)
@@ -791,7 +1001,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     if (pr[k] === 0) gB[k] = 1.2 + 0.55 * (1 - Math.abs(facet.simplex2(gx / 6 - 21, gz / 6 + 14)))
   }
   // Ramps: each corridor climbs the cliff lines it crosses. Along its centreline (every metre) the terraced height is eased to the midpoint of its upper and lower envelopes of slope TERRA.ramp, pinned to the heights at its two ends, so treads stay flat and each cliff becomes a ramp centred on it, cut into the upper tread and built out over the lower; across its width the ramp gives way to the terraces within 2.5 m, to a node's plateau inside its disc, and to the bare base ground toward a border as the terraces do, or a neighbour sees a different ground at the seam.
-  const rampD = new Float32Array(N).fill(Infinity), rampT = new Float32Array(N), rampW = new Float32Array(N)
+  const rampD = new Float32Array(N).fill(Infinity), rampT = new Float32Array(N), rampW = new Float32Array(N), rampB = new Uint8Array(N)
   for (const ln of lines) {
     const pts = []
     for (let t = 0; t + 1 < ln.pts.length; t++) { const [A, B] = [ln.pts[t], ln.pts[t + 1]], L = Math.hypot(B[0] - A[0], B[1] - A[1]); for (let q = 0; q < L; q++) pts.push([A[0] + ((B[0] - A[0]) * q) / L, A[1] + ((B[1] - A[1]) * q) / L]) }
@@ -801,6 +1011,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     const c0 = !ln.under && ln.e?.cross, qX = c0 ? pts.reduce((b, p, q) => (Math.hypot(p[0] - c0.X[0], p[1] - c0.X[1]) < Math.hypot(pts[b][0] - c0.X[0], pts[b][1] - c0.X[1]) ? q : b), 0) : -1, sp = c0 ? Math.ceil(c0.ue.w / c0.sin + 1.5) : 0, a0 = Math.max(0, qX - sp), a1 = Math.min(S, qX + sp)
     for (let q = a0 + 1; c0 && q < a1; q++) h[q] = h[a0] + ((h[a1] - h[a0]) * (q - a0)) / (a1 - a0)
     const m = Math.max(TERRA.ramp, (Math.abs(h[S] - h[0]) + 1e-3) / S), c = h.map((_, q) => {
+      if (ln.ramp) return h[0] + ((h[S] - h[0]) * q) / S
       let lo = Infinity, hi = -Infinity
       for (let r = 0; r <= S; r++) { lo = Math.min(lo, h[r] + m * Math.abs(q - r)); hi = Math.max(hi, h[r] - m * Math.abs(q - r)) }
       return clamp((lo + hi) / 2, Math.max(h[0] - m * q, h[S] - m * (S - q)), Math.min(h[0] + m * q, h[S] + m * (S - q)))
@@ -810,14 +1021,14 @@ function terraOnce(graph, macro, id, variant, banned) {
       const R = ln.w + 2.5
       for (let jj = Math.max(0, Math.floor(z - R)); jj <= Math.min(n - 1, Math.ceil(z + R)); jj++) for (let ii = Math.max(0, Math.floor(x - R)); ii <= Math.min(n - 1, Math.ceil(x + R)); ii++) {
         const k = jj * n + ii, d = Math.hypot(ii - x, jj - z)
-        if (label[k] === id && d < rampD[k]) { rampD[k] = d; rampT[k] = c[q] - g[q]; rampW[k] = ln.w }
+        if (label[k] === id && d < rampD[k]) { rampD[k] = d; rampT[k] = c[q] - (ln.ramp ? G0[k] : g[q]); rampW[k] = ln.w; rampB[k] = ln.ramp ? 1 : 0 }
       }
     })
   }
   for (let k = 0; k < N; k++) {
     if (rampD[k] === Infinity) continue
     const i = k % n, j = (k / n) | 0
-    let w = (1 - smoothstep(rampW[k] - 1, rampW[k] + 2.5, rampD[k])) * smoothstep(TERRA.fade[0], TERRA.fade[1], near[k])
+    let w = (1 - smoothstep(rampW[k] - 1, rampW[k] + 2.5, rampD[k])) * smoothstep(TERRA.fade[0], rampB[k] ? TERRA.fade[0] + 4 : TERRA.fade[1], terr[k])
     for (const d of nodes) w *= smoothstep(d.r - 2, d.r + 4, Math.hypot(i - d.at[0], j - d.at[1]))
     T[k] += w * (rampT[k] - T[k]); jb0[k] *= 1 - w
   }
@@ -861,7 +1072,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     for (let pass = 0; pass < 4; pass++) {
       const up = new Float32Array(N), dn = new Float32Array(N)
       for (let k = n; k < N - n; k++) {
-        if (label[k] !== id || near[k] < TERRA.fade[0]) continue
+        if (label[k] !== id || terr[k] < TERRA.fade[0]) continue
         let raise = 0, lower = 0
         for (const d of [1, -1, n, -n]) {
           if (!(H[k + d] - H[k] > MOVE.step)) continue
@@ -875,7 +1086,7 @@ function terraOnce(graph, macro, id, variant, banned) {
         const i = k % n, j = (k / n) | 0
         for (let jj = Math.max(0, j - 6); jj <= Math.min(n - 1, j + 6); jj++) for (let ii = Math.max(0, i - 6); ii <= Math.min(n - 1, i + 6); ii++) {
           const q = jj * n + ii, w = 1 - smoothstep(0, 6.5, Math.hypot(ii - i, jj - j))
-          if (label[q] !== id || near[q] < TERRA.fade[0] || Math.abs(H[q] - H[k]) > MOVE.ledge - 0.3) continue
+          if (label[q] !== id || terr[q] < TERRA.fade[0] || Math.abs(H[q] - H[k]) > MOVE.ledge - 0.3) continue
           up[q] = Math.max(up[q], w * raise); dn[q] = Math.max(dn[q], w * lower)
         }
       }
@@ -942,14 +1153,14 @@ function terraOnce(graph, macro, id, variant, banned) {
       for (const q of nb4(k)) {
         if (!live(q) || slideAt(q)) continue
         const lo = H[k] < H[q] ? k : q, hi = Math.max(H[k], H[q]), d = hi - H[lo]
-        if (label[lo] !== id || near[lo] < 8) continue
+        if (label[lo] !== id || near[lo] < TERRA.fade[0]) continue
         const to = d > MOVE.step - 0.01 && d < MOVE.ledge ? hi - MOVE.step + 0.05 : d > MOVE.safe - 0.01 && d < MOVE.death + 0.01 ? hi - MOVE.safe + 0.1 : NaN
         if (to === to) { H[lo] = to; push(lo); for (const o of nb4(lo)) push(o) }
       }
     }
   }
 
-  // One sheet: the room's walkable ground falls into step pieces (|dh| up to MOVE.step), joined both ways by decks and one way by survivable drops. A piece the first exit cannot both reach and return from is a stray: sealed off by bushes alone it gets a path through them (`tunnel`); sealed by no cliff (under 40 px, or a corner of rock walls and river) it turns to thicket; a cliff-ringed one, a wraparound, gets a disc of faded terraces where it comes nearest the rest, so the ground ramps up to it, and the ground is shaped again.
+  // One sheet: the room's walkable ground falls into step pieces (|dh| up to MOVE.step), joined both ways by decks and one way by survivable drops. A piece the first exit cannot both reach and return from is a stray: sealed off by bushes alone it gets a path through them (`tunnel`); sealed by no cliff (under 40 px, or a corner of rock walls and river) it turns to thicket; a cliff-ringed one, a wraparound, gets a disc of faded terraces where it comes nearest the rest, so the ground ramps up to it, and the ground is shaped again (on benches it turns to thicket instead: a fade would level the bench ramps).
   const deckEnds = plan.cross.map((c) => { const [u, v] = c.over, l = len(u, v), t = [(P[v][0] - P[u][0]) / l, (P[v][1] - P[u][1]) / l], h = c.ue.w / c.sin + 1.5; return [pix(c.X[0] - t[0] * h, c.X[1] - t[1] * h), pix(c.X[0] + t[0] * h, c.X[1] + t[1] * h)] })
   const walk = (k) => label[k] === id && live(k) && Ow[k] <= -1.2 && E[k] >= 2 && !slideAt(k), mainPx = new Uint8Array(N)
   let wraps = 0
@@ -996,7 +1207,7 @@ function terraOnce(graph, macro, id, variant, banned) {
       if (s >= 40 && tunnel(p)) continue
       let cliffy = false
       if (s >= 40) for (let k = 0; k < N && !cliffy; k++) if (pc[k] === p) cliffy = nb4(k).some((q) => label[q] === id && live(q) && pc[q] !== p && Math.abs(H[q] - H[k]) > MOVE.step)
-      if (!cliffy || round === 8 || best[p] < 0 || src[best[p]] < 0) { for (let k = 0; k < N; k++) if (pc[k] === p) pre[k] = KIND.THICKET; if (cliffy) wraps += s; continue }
+      if (!cliffy || benched || round === 8 || best[p] < 0 || src[best[p]] < 0) { for (let k = 0; k < N; k++) if (pc[k] === p) pre[k] = KIND.THICKET; if (cliffy) wraps += s; continue }
       const k = best[p], x = ((k % n) + (src[k] % n)) / 2, z = (((k / n) | 0) + ((src[k] / n) | 0)) / 2, R = Math.min(30, 6 + 2.5 * Math.abs(H[k] - H[src[k]]))
       for (let j = Math.max(0, Math.floor(z - R)); j <= Math.min(n - 1, z + R); j++) for (let i = Math.max(0, Math.floor(x - R)); i <= Math.min(n - 1, x + R); i++) keep[j * n + i] = Math.min(keep[j * n + i], smoothstep(3, R, Math.hypot(i - x, j - z)))
     }
@@ -1071,7 +1282,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     const fr = c[8] > 0 ? Math.min(c[8], 1) * clamp(c[1] - c[0] - 3.3, 0, 1) : 0
     const ground = Math.max(c[9] - y, c[11] > -3 ? Math.min(c[10] - y, c[11] + lip(c[9], c[12], c[13], y, c[7])) : -99)
     const vf = Math.max(c[0] - y, Math.min(ground, c[2] + (fr > 0 ? fr * off(c[0], c[1], c[7], y, 2.4, c[1] - MOVE.death, 0.35, 2.5 * clamp(2 - c[8], 0, 1)) : 0)))
-    const vo = Math.min(c[4] - y, c[3] + (c[3] <= -8 ? 0 : c[14] > 0.05 ? 0.5 * off(c[5], c[4], c[7], y, 0.6, Infinity, 0, 2.5) - c[14] * Math.max(0, y - c[5] - 0.3) : c[14] < -0.05 ? off(c[5], c[4], c[7], y, c[6], Infinity, -0.3, 2.5) + lip(c[5], -0.8 * c[14], 2.5, y, c[7]) : off(c[5], c[4], c[7], y, 0.5 * c[6], Infinity, 0.5, 2.5)))
+    const vo = Math.min(c[4] - y, c[3] + (c[3] <= -8 || c[3] >= 8 ? 0 : c[14] > 0.05 ? 0.5 * off(c[5], c[4], c[7], y, 0.6, Infinity, 0, 2.5) - c[14] * Math.max(0, y - c[5] - 0.3) : c[14] < -0.05 ? off(c[5], c[4], c[7], y, c[6], Infinity, -0.3, 2.5) + lip(c[5], -0.8 * c[14], 2.5, y, c[7]) : off(c[5], c[4], c[7], y, 0.5 * c[6], Infinity, 0.5, 2.5)))
     return Math.max(vf, vo)
   }
   const extra = (v, x, y, z) => { for (const dk of decks) v = Math.max(v, deckV(dk, x, y, z)); return v }
@@ -1237,7 +1448,8 @@ function terraOnce(graph, macro, id, variant, banned) {
     d.y = F[k]
     if (kind[k] !== KIND.FLOOR) throw replan(`room ${id}: node at ${d.at} is not on the floor`, d.kind === 'exit' ? +d.id.slice(1) : undefined)
   }
-  const glade = nodes.filter((d) => d.kind === 'glade' && !d.place)
+  const glade = nodes.filter((d) => d.kind === 'glade' && !d.place && !d.ramp)
+  if (glade.length < 2) throw replan(`room ${id}: ${glade.length} glades left to walk`)
   pick(glade).kind = 'feature'
   pick(glade.filter((d) => d.kind === 'glade')).kind = 'lair'
   nodes.forEach((d, r) => { if (d.kind !== 'exit') d.id = `${d.kind[0]}${r}` })
@@ -1329,7 +1541,7 @@ function terraOnce(graph, macro, id, variant, banned) {
     places: nodes.filter((d) => d.place).map((d) => ({ kind: d.place, node: d.id, at: d.at, r: d.r, y: d.y })),
     room: { id, scale: s, origin: [ox, oz], lost, relief: Math.max(...nodes.map((d) => d.y)) - Math.min(...nodes.map((d) => d.y)) },
   }
-  Object.assign(field, { lab, trail, links, route, byId: new Map(nodes.map((d) => [d.id, d])), terra: { label, doors, borders: [...used], crossings, drops, wraps, barriers, stepPx, faces: { count: real.length, walled: real.filter((f) => f.wall).length }, traps, near, pieces, G0, H, coast: coastW, signed } })
+  Object.assign(field, { lab, trail, links, route, byId: new Map(nodes.map((d) => [d.id, d])), terra: { label, doors, borders: [...used], crossings, drops, wraps, barriers, stepPx, faces: { count: real.length, walled: real.filter((f) => f.wall).length }, traps, near, pieces, G0, H, coast: coastW, signed, rock: rockD } })
   return { lab, field, dropped: [] }
 }
 
