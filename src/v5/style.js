@@ -61,7 +61,7 @@ export const STYLE = {
   },
 }
 STYLE.swamp = { ...STYLE.forest, thicket: 0.9, wallTop: 10, hills: 2, border: { ridge: 0.2, ravine: 0.2, river: 2, thicket: 0.8 }, terrace: { small: 0.6, cliff: 0.7 }, barriers: 1, grade: 0.012, apron: 45, crag: [3, 6], hump: 4, decks: { log: 1.5, planks: 1, rope: 0, stone: 0 }, shore: { rocky: 0, high: 0, tall: 5, slope: 0.04, sand: [0.16, 0.14, 0.11] }, look: { ...STYLE.forest.look, grass: [0.28, 0.36, 0.17], rock: [0.4, 0.42, 0.36] } }
-STYLE.desert = { ...STYLE.canyon, thicket: 0, trees: { floor: 0.03, top: 0, form: 'scrub' }, border: { ridge: 1.2, ravine: 1.5, river: 0, thicket: 0 }, terrace: { small: 0.5, cliff: 0.8 }, barriers: 1, grade: 0.1, apron: 60, crag: [8, 22], hump: 9, shore: { rocky: 0.55, high: 0.3, tall: 7, slope: 0.07, sand: [0.9, 0.8, 0.6] }, look: { ...STYLE.canyon.look, grass: [0.86, 0.72, 0.5] } }
+STYLE.desert = { ...STYLE.canyon, thicket: 0, trees: { floor: 0.03, top: 0, form: 'scrub' }, border: { ridge: 1.2, ravine: 1.5, river: 0, thicket: 0 }, terrace: { small: 0.6, cliff: 0.5 }, barriers: 1, grade: 0.1, apron: 60, crag: [8, 22], hump: 6, shore: { rocky: 0.55, high: 0.3, tall: 7, slope: 0.07, sand: [0.9, 0.8, 0.6] }, look: { ...STYLE.canyon.look, grass: [0.86, 0.72, 0.5] } }
 
 export function styleOf(biome) {
   const s = STYLE[biome]

@@ -19,6 +19,7 @@ export const PLACES = {
   doorStep: 3, // a guardian stands this far from its exit node toward the door
   glade: { large: 0.85 }, // a settlement or ruin takes a glade at least this share of the room's largest
   trees: { count: [4, 8], reach: [4.8, 12], apart: 3, path: 1.5, door: 0.6 }, // trees round the hut: how many, metres from its middle, from each other and from a path, and the half angle (rad) of the doorway left open
+  portal: { ring: 3, slope: 0.75, share: 0.5 }, // a portal's glade keeps walkable ground no steeper than `slope` (wild.js WILD.slope) on at least `share` of the ring she lands on (game/play/portals.js LAND_M)
   tuck: { share: 0.5, out: 0.6, look: 24, room: 14, open: 0.35, apart: 40, tries: 3 }, // towns tucked toward the border: the share drawn, the least distance from the owned centre (in room radii), the metres a wall ray looks, the radius and least walkable share of floor round the anchor, the metres between anchors tried, and how many
 }
 const TAU = 2 * Math.PI
@@ -208,6 +209,16 @@ function tuckAnchors(G) {
 // The glade nodes of G (not exits), by rule.
 const glades = (G, taken) => G.nodes.filter((d) => d.kind !== 'exit' && !taken.has(d))
 const dCentre = (G, d) => Math.hypot(d.x - G.centre[0], d.z - G.centre[1])
+// Share of the ring PLACES.portal.ring round `d` that is walkable ground gentle enough to land on.
+function footing(G, d) {
+  const { ring, slope } = PLACES.portal
+  let ok = 0
+  for (let k = 0; k < 16; k++) {
+    const x = d.x + ring * Math.cos((k * TAU) / 16), z = d.z + ring * Math.sin((k * TAU) / 16)
+    if (G.ok(x, z) && G.walk[G.px(x, z)] && Math.hypot(G.y(x + 1, z) - G.y(x - 1, z), G.y(x, z + 1) - G.y(x, z - 1)) / 2 <= slope) ok++
+  }
+  return ok / 16
+}
 function takeGlade(G, taken, rule, what) {
   const pool = glades(G, taken)
   if (!pool.length) throw new Error(`places: room ${G.id} has no glade left for ${what}`)
@@ -345,7 +356,7 @@ export function sitePlaces({ graph, content, ground, seed }) {
     // A town's disc can claim every glade of a small room: its portal then stands on one of the disc's outer glades.
     for (const p of portals) {
       if (!glades(G, taken).length) for (const d of inTown) taken.delete(d)
-      const d = takeGlade(G, taken, by((o) => (o.kind === 'lair' ? 1e6 : 0) + dCentre(G, o)), 'a portal')
+      const d = takeGlade(G, taken, by((o) => (o.kind === 'lair' ? 1e6 : 0) + (footing(G, o) < PLACES.portal.share ? 1e5 : 0) + dCentre(G, o)), 'a portal')
       out.portals.push({ id: `portal${out.portals.length}`, biome: room.biome, x: d.x, y: d.y, z: d.z, r: d.r, room: room.id, glade: d.id })
     }
     for (const p of zones) {

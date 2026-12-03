@@ -40,7 +40,7 @@ C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11
   - **Forest and grassland:** contiguous walkable paths on gentle slopes, with milder cliffs between and around them making the height.
   - **Jungle:** pillar karsts, some you can climb, some bridged to each other.
   - **Desert:** rolling dunes, not a level floor: slopes of varying size, much like the grassland's, with distant buttes and some flat-topped mesas, verging on a slight canyon while keeping a sandy, smooth, even roll (Topher on the reference page: "I oversold the flatness of the desert").
-  - **Swamp:** flattish, maze-like, riddled with water channels that are hard to see until you are close (the water is its own later pass; verticality comes first). Its height is borrowed: towering trees, mist, and distant mountains ringing you far away. Its barriers are murky water you can't tell is safe to step in.
+  - **Swamp:** flattish, maze-like, riddled with water channels that are hard to see until you are close (the water is its own later pass; verticality comes first). Its height is borrowed: towering trees, mist, and distant mountains ringing you far away. Its barriers are murky water you can't tell is safe to step in. Swamps may still have some verticality, such as tree-lined ledges between rooms, so long as the marshy ground itself feels flat, oppressive and mazelike; thick fog helps the effect.
 - **Reference games for the landscape** (2026-12-03): Zanzarah: The Hidden Portal (each room a mix of flat, mild slope, trees, obstacles, hills and cliffsides) and Genshin Impact (massive verticality while you always walk gently sloping grass or path; diverse geography that makes places feel different). Reference frames: `reference/terrain-verticality/`.
 - **Points of interest come in three sizes** (2026-11-03; `systems/room-content.md`), 2-3 medium-plus-major per room in all:
   - **Major**, at most 1 per room: a town, a people's settlement, or the Vault.
@@ -227,6 +227,7 @@ C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11
 - **+5 hours in the Debug panel** (2026-11-06): a button in `/`'s debug mode advances the time of day.
 - **Terrain mesh toggle in the Debug panel** (2026-11-06): one button swaps the room mesh for the terrain mesh to compare them, and a second click swaps back.
 - **Terrain work is shown, not described** (2026-12-03): a page of the reference frames it started from, a page of stills and a little video of the built island from many vantage points, biomes and places, and a server where Topher flies the final map himself. Each is opened for him to review afterwards; none waits on his approval.
+- **Reference images stay out of git** (2026-12-03): under `reference/terrain-verticality/` only the findings are committed (the pages and their manifests); the images and video are gitignored.
 - **The island is prebaked** (2026-11-04): `npm start` bakes it, not a browser load, which matches how deploy works. Tile seams must line up.
 - **Bakes clear their own stale output** (2026-11-06; `systems/v5-client.md` Bake): every bake clears out stale items so they can't pile up.
 - **Keep the original creatures for now** (2026-11-06): the realistic meshes in `tools/creatures/work/_classic/` stay until Topher says otherwise.
