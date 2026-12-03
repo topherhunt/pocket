@@ -201,6 +201,7 @@ C1-C41 settled by Topher (C1-C19 2026-11-03, C20-C30 2026-11-04, C31-C35 2026-11
 - **Ground textures per biome** (2026-11-04; source ruled 2026-11-07): each texture comes from where Topher names, Aurora or AI-generated; Aurora is not a standing source. Ground wholly in one biome renders one tiling texture on the cheapest shader; only triangles that must blend (forest tilting up into cliff rock, one biome into another) take a slightly dearer shader branch that blends smoothly. The vast majority of terrain tiles use the cheapest path.
 - **The ground's textures** (2026-11-06): tiles are stored at 256 px. Beach and desert share a tiling sand. Forest floor is Aurora's forest floor. Past 45 degrees the ground blends into rock, the same as Aurora's cliffs. Main roads are Aurora's cobblestone. Small side paths are 1 m wide, dirt with small scattered stones.
 - **Simplest single-texture shader for most triangles** (2026-11-06): the Quest 2 takes the simple path for the vast majority of terrain pixels on screen, and runs blending only on the few triangles genuinely at a boundary (road to forest, forest to rock, forest to sand and so on).
+- **Water is Aurora's lake shader** (2026-11-07): sea and swamp water use the shader of Aurora's lakes, reflecting the world from cube captures taken at a low, performant rate.
 - Every animation is authored for the game, never retargeted from a library.
 
 ## Building the game

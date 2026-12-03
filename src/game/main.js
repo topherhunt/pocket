@@ -18,7 +18,7 @@ import { loadSource, createGround } from './world/source.js'
 import { mountWorldView } from './world/stream.js'
 import { createWalkTiles } from './world/walk-tiles.js'
 import { createStage } from './world/stage.js'
-import { mountWater } from './world/water.js'
+import { createWaterShading, mountWater } from './world/water.js'
 import { mountPlay } from './play/mount.js'
 import { guardRule, sealWalkGround } from './play/guardians.js'
 import { localSave, memorySave, openSave } from './play/save.js'
@@ -58,7 +58,8 @@ async function boot() {
   scene.add(rig)
   const pointer = createPointer()
 
-  const water = mountWater({ scene, source })
+  const shading = source === null ? null : createWaterShading({ scene, renderer, stage, seaY: source.manifest.sea })
+  const water = source === null ? null : mountWater({ source, group: shading.group, material: shading.material })
   const walkTiles = source === null ? null : createWalkTiles({ ground, bounds, source, world })
   // Set once the Player exists; mountPlay reads it only from update, which runs after.
   let pose = null
@@ -168,6 +169,11 @@ async function boot() {
     fire(aim) { harm(fireLob(player, aim)) },
   }
 
+  if (shading !== null) {
+    // Grass and ferns cost a capture much and show little at 128 px a face; the rig holds the camera, hands and fade.
+    shading.exclude(rig, arcLine.line, overlay.group, ...(play === null ? [] : [play.ui.panel]))
+    world.flora.ready.then(() => shading.exclude(scene.getObjectByName('undergrowth'))).catch((e) => setTimeout(() => { throw e }))
+  }
   const loop = createLoop(renderer, [
     ['input', () => {
       const presenting = renderer.xr.isPresenting
@@ -223,7 +229,7 @@ async function boot() {
       }
       camera.getWorldPosition(headPos)
       world.update(headPos, camera)
-      water.update(headPos)
+      if (water !== null) water.update(headPos)
       stage.update(headPos, dt, play === null ? null : play.game.clock)
     }],
     ['net-in', () => { if (net !== null) net.before() }],
@@ -256,6 +262,7 @@ async function boot() {
         ms: `ms ${Object.entries(loop.laps).map(([k, v]) => `${k} ${v.toFixed(2)}`).join('  ')}`,
       })
     }],
+    ['water', (dt, time) => { if (shading !== null) shading.capture(headPos, camera, dt, time) }],
     ['render', () => {
       fade.update(world.idle() && loop.frames >= 2, performance.now())
       if (panel !== null) panel.update(flightText())
@@ -264,7 +271,7 @@ async function boot() {
     }],
   ])
 
-  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, walkTiles, play, source, ground, hurts, survey, overlay, net, fade, panel, notice: saved === null ? null : saved.notice }
+  window.__game = { renderer, scene, camera, rig, player, health, unlocks, teleport, desktop, controllers, pointer, loop, world, water, shading, walkTiles, play, source, ground, hurts, survey, overlay, net, fade, panel, notice: saved === null ? null : saved.notice }
   loop.start()
 }
 

@@ -1,33 +1,36 @@
-// The swamp water view (v5-client.md §A package format, `.water`): flat sheets at each wet column's level, one translucent vertex-coloured mesh per resident tile. The sea is terrain.js's plane; river water does not exist yet. Standing depth for the walk comes from `.walk`, never from these meshes.
+// The water (v5-client.md §A package format, `.water`): the sea, one plane at sea level, and the swamp's flat sheets, one mesh per resident tile, all on Aurora's lake shader (src/water.js) reflecting the sky and a cube capture of the world (src/world-probe.js, slow cadence in WORLD_PROBE). The game has no aurora, so the sky probe is blanked once and stays blank. River water does not exist yet. Standing depth for the walk comes from `.walk`, never from these meshes.
 import THREE from '../../three-instance.js'
 import { TILE, tileName } from '../../world/format.js'
 import { decodeMesh, dequantize } from '../../world/mesh.js'
+import { Water } from '../../water.js'
+import { SkyProbe } from '../../sky-probe.js'
+import { WorldProbe } from '../../world-probe.js'
 
-const OPACITY = 0.72
 export const RADIUS_M = 200
 const MAX_IN_FLIGHT = 4
 const MOVE_EPS_M = 8
+const SEA_SIZE = 6000
+// The shader's aLake: 1 laps like a lake, 2 is the swamp's still, peat-dark water.
+const LAKE = 1
+const STILL = 2
 
-const material = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+const flags = (n, v) => new THREE.BufferAttribute(new Uint8Array(n).fill(v), 1)
 
-/** Island-space BufferGeometry of a `.water` file's bytes. */
+/** Island-space BufferGeometry of a `.water` file's bytes, flagged as still water. */
 export function waterGeometry(bytes) {
   const m = decodeMesh(bytes)
-  const { position, normal, color } = dequantize(m)
+  const { position, normal } = dequantize(m)
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(position), 3))
   g.setAttribute('normal', new THREE.BufferAttribute(normal, 3))
-  g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(color, (v) => v / 255), 3))
+  g.setAttribute('aLake', flags(position.length / 3, STILL))
   g.setIndex(new THREE.BufferAttribute(m.index, 1))
   g.computeBoundingSphere()
   return g
 }
 
-/** The view alone: tiles are set and dropped by `i,j`. */
-export function createWater(scene) {
-  const group = new THREE.Group()
-  group.name = 'water'
-  scene.add(group)
+/** The swamp sheets alone, in `group`: tiles are set and dropped by `i,j`. */
+export function createWater(group, material) {
   const tiles = new Map()
   return {
     group,
@@ -38,7 +41,6 @@ export function createWater(scene) {
       const mesh = new THREE.Mesh(waterGeometry(bytes), material)
       mesh.name = `water ${key}`
       mesh.matrixAutoUpdate = false
-      mesh.renderOrder = 1
       group.add(mesh)
       tiles.set(key, mesh)
     },
@@ -58,13 +60,37 @@ export function createWater(scene) {
   }
 }
 
+/** The shader, the sea at `seaY` and the two probes. `capture(head, camera, dt, time)` once a frame before the main render (the probes bind render targets); `exclude` hides objects from the world capture. */
+export function createWaterShading({ scene, renderer, stage, seaY }) {
+  const skyProbe = new SkyProbe()
+  const worldProbe = new WorldProbe()
+  const water = new Water(scene, { sky: stage.sky, lighting: stage.lighting, probe: skyProbe, world: worldProbe })
+  const plane = new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE).rotateX(-Math.PI / 2)
+  plane.setAttribute('aLake', flags(plane.attributes.position.count, LAKE))
+  const sea = new THREE.Mesh(plane, water.material)
+  sea.name = 'sea'
+  sea.position.y = seaY
+  water.group.add(sea)
+  worldProbe.exclude(water.group, stage.sky.mesh, stage.stars.points)
+  const look = new THREE.Vector3()
+  const air = { enter: () => stage.lighting.airToLinear(), leave: () => stage.lighting.airToOutput() }
+  return {
+    group: water.group, material: water.material, probe: worldProbe,
+    exclude: (...objects) => worldProbe.exclude(...objects),
+    capture(head, camera, dt, time) {
+      skyProbe.update(renderer, scene, head, dt, false)
+      worldProbe.update(renderer, scene, head, seaY, dt, air, camera.getWorldDirection(look))
+      water.update(time, stage.hemi)
+    },
+  }
+}
+
 /**
- * Streams the `.water` tiles within RADIUS_M of the head. `source` is loadSource's result (base, manifest), null for the flat stub.
+ * Streams the `.water` tiles within RADIUS_M of the head into `group`, drawn with `material`. `source` is loadSource's result (base, manifest).
  * `update(head)` once a frame; `idle()` true when nothing is in flight; an HTTP or size mismatch is thrown from the next update.
  */
-export function mountWater({ scene, source }) {
-  const view = createWater(scene)
-  if (source === null) return { ...view, update() {}, idle: () => true, dispose() {} }
+export function mountWater({ source, group, material }) {
+  const view = createWater(group, material)
   const { base, manifest } = source
   const state = new Map() // 'i,j' -> 'pending' | 'done' | 'none'
   let inflight = 0

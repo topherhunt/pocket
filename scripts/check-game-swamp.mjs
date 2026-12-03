@@ -57,15 +57,15 @@ check(bands.deep >= 50, 'swamp rooms have channel columns deeper than 1 m', `${b
 const waterFiles = manifest.tiles.map((t) => tileName(t.i, t.j)).filter((n) => existsSync(resolve(base, `tiles/${n}.water`)))
 check(waterFiles.length > 0, 'the package ships .water meshes', `${waterFiles.length} tiles`)
 {
-  const scene = new THREE.Scene()
-  const view = createWater(scene)
+  const group = new THREE.Group()
+  const view = createWater(group, new THREE.MeshBasicMaterial())
   const name = waterFiles[0]
   const [i, j] = name.slice(1).split('_').map(Number)
   const bytes = new Uint8Array(readFileSync(resolve(base, `tiles/${name}.water`)))
   const g = waterGeometry(bytes)
-  check(g.index.count > 0 && g.attributes.position.count > 0 && g.attributes.color.itemSize === 3, 'a .water file decodes to an indexed coloured mesh', `${g.index.count / 3} triangles`)
+  check(g.index.count > 0 && g.attributes.position.count > 0 && g.attributes.aLake.array.every((v) => v === 2), 'a .water file decodes to an indexed mesh flagged as still water', `${g.index.count / 3} triangles`)
   view.setTile(i, j, bytes)
-  check(view.tiles.size === 1 && view.tris() === g.index.count / 3 && scene.getObjectByName('water').children.length === 1, 'setTile adds one mesh to the water group')
+  check(view.tiles.size === 1 && view.tris() === g.index.count / 3 && group.children.length === 1, 'setTile adds one mesh to the water group')
   view.dropTile(i, j)
   check(view.tiles.size === 0 && view.group.children.length === 0, 'dropTile removes it')
 }
@@ -77,8 +77,7 @@ check(waterFiles.length > 0, 'the package ships .water meshes', `${waterFiles.le
   const want = waterFiles.filter(within).length
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url) => { const b = readFileSync(url); return { ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) } }
-  const scene = new THREE.Scene()
-  const water = mountWater({ scene, source: { base: `${base}/`, manifest } })
+  const water = mountWater({ source: { base: `${base}/`, manifest }, group: new THREE.Group(), material: new THREE.MeshBasicMaterial() })
   for (let f = 0; f < 4 * want + 8; f++) { water.update(head); await new Promise((r) => setTimeout(r, 0)) }
   globalThis.fetch = realFetch
   check(want > 4 && water.tiles.size === want, 'standing still, every .water tile within reach streams in', `${water.tiles.size} of ${want}`)

@@ -1,4 +1,4 @@
-// The terrain view: merged .mesh chunks (one mesh per CHUNK_TILES x CHUNK_TILES tiles, built by the decode worker), far.mesh on the tiles they leave, the sea. stream.js decides what is resident; this holds the meshes. Two ground programs, vertex colour lit by the day (lighting.js) times a tiling texture: one fetch for most triangles, and blending for those at a boundary or near a way (design/07-terrain-material.md). A flat ground is a plain disc.
+// The terrain view: merged .mesh chunks (one mesh per CHUNK_TILES x CHUNK_TILES tiles, built by the decode worker), far.mesh on the tiles they leave. The sea is water.js's. stream.js decides what is resident; this holds the meshes. Two ground programs, vertex colour lit by the day (lighting.js) times a tiling texture: one fetch for most triangles, and blending for those at a boundary or near a way (design/07-terrain-material.md). A flat ground is a plain disc.
 import THREE from '../../three-instance.js'
 import { TILE } from '../../world/format.js'
 import { cutFar, composeFar } from './far-cover.js'
@@ -6,8 +6,6 @@ import { LAYERS, LAYER, layerFile, layerMetres, CLIFF_FLAT, CLIFF_FULL, LIGHT_SC
 
 const FLAT_RADIUS = 400
 const GROUND_COLOUR = new THREE.Color(0x5d7a45)
-const SEA_SIZE = 6000
-const SEA_COLOUR = 0x1f4d7a
 const TILE_PX = 256
 const DETAIL_MEAN = 0.5 // linear mean of the stored tiles; the shader multiplies by 1 / DETAIL_MEAN
 const W_EPS = 0.002
@@ -302,9 +300,6 @@ export function createTerrain(scene, source, lighting, renderer) {
     ways = createWays(renderer)
     cheap = groundMaterial(CHEAP, lighting, { uGround }, {})
     blend = groundMaterial(BLEND, lighting, { uGround, uWays: { value: ways.tex } }, {})
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(SEA_SIZE, SEA_SIZE).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: SEA_COLOUR }))
-    sea.position.y = source.manifest.sea
-    group.add(sea)
   }
   scene.add(group)
   return view

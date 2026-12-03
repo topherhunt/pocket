@@ -112,13 +112,14 @@ export const WORLD_PROBE = {
 
   // Seconds between refreshes while she is standing still. Each refresh
   // re-renders the faces within `facingDot` of her view (one or two), so what she
-  // is looking at is at most about this old plus the fade.
-  refreshSeconds: 1.0,
+  // is looking at is at most about this old plus the fade. With the two below,
+  // a still capture costs under one face a second.
+  refreshSeconds: 4.0,
 
   // A face she is not looking toward is re-rendered once it is this many seconds
   // old: what changes on this timescale is the light and the wind in the trees,
   // not the land, and it is the last thing she will see when she turns.
-  staleSeconds: 4.0,
+  staleSeconds: 12.0,
 
   // The cosine of the angle between her view and a face's axis inside which the
   // face counts as faced. At least one face always is.
@@ -127,7 +128,7 @@ export const WORLD_PROBE = {
   // Seconds of rest after each face of a burst. A face is a whole scene
   // submission -- as dear as an eye's own render on the Quest -- so faces in a
   // row are over-budget frames in a row; spaced out it is one hitch at a time.
-  faceGapSeconds: 0.1,
+  faceGapSeconds: 0.25,
 
   // How far she can move from the anchor before the capture is re-taken from
   // where she is now, in metres, without waiting for the timer. The case this
@@ -149,7 +150,7 @@ export const WORLD_PROBE = {
   // what keeps this from degenerating during fast flight. Crossing 12 m every
   // half second would otherwise queue transitions faster than they can finish
   // and every one of them would end in a snap; deferring instead rate-limits
-  // the whole thing to one smooth handover per ~1.1 s and lets the cube go
+  // the whole thing to one smooth handover per burst plus fade and lets the cube go
   // staler in between. That is the trade this feature was given permission to
   // make -- a stale reflection that slides is better than a fresh one that cuts.
   fadeSeconds: 1.0,

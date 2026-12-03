@@ -10,7 +10,7 @@ const setSRGB = (col, rgb) => col.setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColor
 
 /**
  * Adds the sky and lights to `scene`. `update(head, dt, clock)` once a frame sets them from `clock` (the game's clock, or this stage's own when null, which it then advances by `dt`). `lighting.patch(material, { mode: 'vertex', cacheKey })` is how a material takes the day's light.
- * @returns {{ lighting: WorldLighting, sky: Sky, stars: Stars, clock: WorldClock, ready: Promise<void>, update(head: {x:number,y:number,z:number}, dt: number, clock: WorldClock|null): void }}
+ * @returns {{ lighting: WorldLighting, sky: Sky, stars: Stars, hemi: THREE.HemisphereLight, clock: WorldClock, ready: Promise<void>, update(head: {x:number,y:number,z:number}, dt: number, clock: WorldClock|null): void }}
  */
 export function createStage(scene, renderer) {
   scene.background = new THREE.Color(START_FOG)
@@ -34,7 +34,7 @@ export function createStage(scene, renderer) {
   let real = 0
   const tmp = new THREE.Color()
   return {
-    lighting, sky, stars, clock: own, ready,
+    lighting, sky, stars, hemi, clock: own, ready,
     update(head, dt, clock) {
       real += dt
       const c = clock ?? own
