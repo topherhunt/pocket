@@ -1,0 +1,189 @@
+[
+ {
+  "file": "xenoblade-1/gaur-plain-arch-rest-area-01.jpg",
+  "game": "Xenoblade Chronicles DE",
+  "place": "Gaur Plain, Jabos Rock Rest Area",
+  "motif": "natural land arch / rock bridge",
+  "source_page": "https://www.youtube.com/watch?v=er9eiM67toY",
+  "source_image": "https://www.youtube.com/watch?v=er9eiM67toY&t=25s",
+  "width": 1280,
+  "height": 720,
+  "note": "A tall rock arch spans a gap between two cliff masses, with a second smaller window arch beside it, all rising out of flat grassland. The walkable meadow runs right up to and under the arch while a path-like ledge is visible along the cliff face above."
+ },
+ {
+  "file": "xenoblade-1/gaur-plain-mushroom-arch-01.jpg",
+  "game": "Xenoblade Chronicles DE",
+  "place": "Gaur Plain",
+  "motif": "overhanging cliff / mushroom rock",
+  "source_page": "https://www.youtube.com/watch?v=er9eiM67toY",
+  "source_image": "https://www.youtube.com/watch?v=er9eiM67toY&t=40s",
+  "width": 1280,
+  "height": 720,
+  "note": "A flat-topped mushroom-shaped rock mass overhangs on pillar legs with a large arch opening beneath it, vines hanging from the underside. The grass floor continues through the opening so the ground is walkable under the overhang."
+ },
+ {
+  "file": "xenoblade-1/gaur-plain-twin-mushroom-rocks-01.jpg",
+  "game": "Xenoblade Chronicles DE",
+  "place": "Gaur Plain",
+  "motif": "overhanging cliff / mushroom rock",
+  "source_page": "https://www.youtube.com/watch?v=er9eiM67toY",
+  "source_image": "https://www.youtube.com/watch?v=er9eiM67toY&t=60s",
+  "width": 1280,
+  "height": 720,
+  "note": "Two cap-shaped rock formations flare outward from narrow stems, their undersides ragged and hung with roots, against open sky. The overhang is wider than its base by a large factor, and the ground below is open grass."
+ },
+ {
+  "file": "fenyx/golden-isle-overview-crater-peak-01.jpg",
+  "game": "Immortals Fenyx Rising",
+  "place": "Golden Isle, aerial overview",
+  "motif": "whole-island overview",
+  "source_page": "https://www.youtube.com/watch?v=dfKTFzKMSaE",
+  "source_image": "https://www.youtube.com/watch?v=dfKTFzKMSaE&t=104s",
+  "width": 1280,
+  "height": 720,
+  "note": "Aerial view of an island of cliff-topped rock stacks and temple ruins rising out of green lowlands and a blue lagoon, with a thin pink smoke plume rising from a narrow stack in the water. Land is broken into separate rock-edged shelves linked by a low bridge and shoreline, with sheer faces dropping to water on every side."
+ },
+ {
+  "file": "genshin/liyue-jueyun-plank-ledge-rope-bridge-01.jpg",
+  "game": "Genshin Impact",
+  "place": "Liyue, Jueyun Karst",
+  "motif": "rope bridge / ledge path",
+  "source_page": "https://www.youtube.com/watch?v=e_Z_hnhunLA",
+  "source_image": "https://www.youtube.com/watch?v=e_Z_hnhunLA&t=1496s",
+  "width": 1280,
+  "height": 720,
+  "note": "A wooden plank walkway is bolted around the side of a tall karst pillar, and a rope bridge continues off to the left across a misty gap to another pillar. The only walkable ground is the narrow built ledge with sheer rock on one side and open air on the other."
+ },
+ {
+  "file": "genshin/liyue-jueyun-rope-bridge-pagoda-01.jpg",
+  "game": "Genshin Impact",
+  "place": "Liyue, Jueyun Karst",
+  "motif": "rope bridge / ledge path",
+  "source_page": "https://www.youtube.com/watch?v=e_Z_hnhunLA",
+  "source_image": "https://www.youtube.com/watch?v=e_Z_hnhunLA&t=1512s",
+  "width": 1280,
+  "height": 720,
+  "note": "A rope-rail plank bridge runs straight to a small pagoda platform wedged between blue karst pillars, with a second rope bridge visible crossing at a different height to the left. The gap beneath is open mist, so paths cross at several levels over the same void."
+ },
+ {
+  "file": "genshin/liyue-jueyun-rope-bridge-pillar-pair-01.jpg",
+  "game": "Genshin Impact",
+  "place": "Liyue, Jueyun Karst",
+  "motif": "rope bridge / ledge path",
+  "source_page": "https://www.youtube.com/watch?v=e_Z_hnhunLA",
+  "source_image": "https://www.youtube.com/watch?v=e_Z_hnhunLA&t=1536s",
+  "width": 1280,
+  "height": 720,
+  "note": "A long rope-and-plank bridge climbs toward a pillar top between two pale limestone karst towers, with a small plank hut on a ledge in the middle distance. Rock faces on both sides are near-vertical and the bridge is the sole connection."
+ },
+ {
+  "file": "genshin/liyue-jueyun-karst-hilltop-cloud-sea-01.jpg",
+  "game": "Genshin Impact",
+  "place": "Liyue, Jueyun Karst",
+  "motif": "biome fingerprint: karst in cloud sea",
+  "source_page": "https://www.youtube.com/watch?v=e_Z_hnhunLA",
+  "source_image": "https://www.youtube.com/watch?v=e_Z_hnhunLA&t=1656s",
+  "width": 1280,
+  "height": 720,
+  "note": "A grassy hilltop shelf looks out over a sea of cloud from which dozens of rounded karst pillars with flat, tree-topped summits poke up at varied heights. The walkable ground is the broad grass crown of each pillar; the cloud floor hides the drop between them."
+ },
+ {
+  "file": "genshin/dragonspine-snow-peak-lake-overview-01.jpg",
+  "game": "Genshin",
+  "place": "Dragonspine",
+  "motif": "whole-region overview",
+  "source_page": "https://www.youtube.com/watch?v=nnq4-4G2W6o",
+  "source_image": "https://www.youtube.com/watch?v=nnq4-4G2W6o&t=109s",
+  "width": 1280,
+  "height": 800,
+  "note": "A grassy ledge in the foreground looks across a turquoise lake to a rocky peak capped with snow and orange autumn trees at its foot. Walkable ground steps down from the green shelf to the lake shore, and the mountain reads as one central landmark with biomes banded below it."
+ },
+ {
+  "file": "genshin/liyue-balcony-island-snow-peak-overview-01.jpg",
+  "game": "Genshin",
+  "place": "Liyue coast",
+  "motif": "whole-region overview",
+  "source_page": "https://www.youtube.com/watch?v=nnq4-4G2W6o",
+  "source_image": "https://www.youtube.com/watch?v=nnq4-4G2W6o&t=221s",
+  "width": 1280,
+  "height": 800,
+  "note": "From a wooden balcony the view spans a turquoise archipelago of green islands with a snowy peak on the horizon and natural rock arches at the right edge. Land is broken into islands by shallow water, with the high peak giving a single orientation point."
+ },
+ {
+  "file": "genshin/liyue-cliff-rope-bridge-scaffold-01.jpg",
+  "game": "Genshin",
+  "place": "Liyue cliffs",
+  "motif": "rope bridge",
+  "source_page": "https://www.youtube.com/watch?v=nnq4-4G2W6o",
+  "source_image": "https://www.youtube.com/watch?v=nnq4-4G2W6o&t=276s",
+  "width": 1280,
+  "height": 800,
+  "note": "A plank rope bridge with diagonal cable stays runs straight at the camera between two orange sandstone cliff faces, with wooden scaffold platforms hung on the far wall. The cliffs are sheer and layered, and the bridge is the only walkable line across the gap."
+ },
+ {
+  "file": "genshin/sumeru-jungle-ravine-logs-and-trunks-01.jpg",
+  "game": "Genshin",
+  "place": "Sumeru rainforest",
+  "motif": "ravine crossing",
+  "source_page": "https://www.youtube.com/watch?v=nnq4-4G2W6o",
+  "source_image": "https://www.youtube.com/watch?v=nnq4-4G2W6o&t=659s",
+  "width": 1280,
+  "height": 800,
+  "note": "A grassy ledge overlooks a jungle ravine where fallen trunks and a curved tree limb form crossings over a glowing pool. The walls are steep green rock draped in moss, and distant giant trees close the view."
+ },
+ {
+  "file": "genshin/sumeru-cliff-edge-river-canyon-vista-01.jpg",
+  "game": "Genshin",
+  "place": "Sumeru",
+  "motif": "river ravine vista",
+  "source_page": "https://www.youtube.com/watch?v=nnq4-4G2W6o",
+  "source_image": "https://www.youtube.com/watch?v=nnq4-4G2W6o&t=769s",
+  "width": 1280,
+  "height": 800,
+  "note": "A flat grassy plateau ends abruptly at a drop into a winding river canyon, with forested terraces and a far rock arch ring on the horizon. The edge is a hard grass-to-void line, and the river sits in a narrow cut far below the walkable plateau."
+ },
+ {
+  "file": "genshin/natlan-canyon-bridges-reveal-01.jpg",
+  "game": "Genshin",
+  "place": "Natlan",
+  "motif": "canyon with bridges",
+  "source_page": "https://www.youtube.com/watch?v=nnq4-4G2W6o",
+  "source_image": "https://www.youtube.com/watch?v=nnq4-4G2W6o&t=1156s",
+  "width": 1280,
+  "height": 800,
+  "note": "A log-edged ledge looks over a red-banded sandstone canyon where a blue ribbon bridge and waterfalls cross toward a far village. The walkable green shelf is cut off from the far side by a deep gorge with striped rock walls."
+ },
+ {
+  "file": "genshin/natlan-sunset-island-cliff-overview-01.jpg",
+  "game": "Genshin",
+  "place": "Natlan coast",
+  "motif": "whole-region overview",
+  "source_page": "https://www.youtube.com/watch?v=nnq4-4G2W6o",
+  "source_image": "https://www.youtube.com/watch?v=nnq4-4G2W6o&t=1209s",
+  "width": 1280,
+  "height": 800,
+  "note": "A grassy promontory with a single umbrella tree drops straight into a green lagoon, with scattered rocky islets and camp structures receding toward a low sun. The foreground shelf is a flat top with a vertical edge, and the far land is a chain of small islands."
+ },
+ {
+  "file": "xenoblade-x/mira-giant-arch-rock-overhang-01.jpg",
+  "game": "Xenoblade-X",
+  "place": "Mira",
+  "motif": "arch and overhang",
+  "source_page": "https://www.youtube.com/watch?v=rfY-MhRAF8I",
+  "source_image": "https://www.youtube.com/watch?v=rfY-MhRAF8I&t=143s",
+  "width": 1280,
+  "height": 720,
+  "note": "A huge natural rock arch with thin flat caps spreads over a coastal shelf, with a second spur reaching out from the left over open water. The upper surfaces are grassy tops on slender stems of rock, so the underside forms a deep overhang."
+ },
+ {
+  "file": "xenoblade-x/mira-coastal-plateau-aerial-bay-01.jpg",
+  "game": "Xenoblade-X",
+  "place": "Mira",
+  "motif": "whole-region overview",
+  "source_page": "https://www.youtube.com/watch?v=rfY-MhRAF8I",
+  "source_image": "https://www.youtube.com/watch?v=rfY-MhRAF8I&t=157s",
+  "width": 1280,
+  "height": 720,
+  "note": "An aerial view of a grassy plateau cut by a bay and a waterfall pouring from a high cliff at the top right, with rock spires standing in the lowlands. Walkable terrain is broad grass benches separated by sheer cliffs and a river mouth."
+ }
+]
