@@ -1,0 +1,15 @@
+{
+  "style": "Photorealistic, weathered and hand-made, in true muted natural colour with dense fine surface detail: grain, cracks, worn edges and dirt. A single object, alone, centred and photographed whole in a seamless neutral light-grey studio cyclorama where floor and background are one continuous flat grey. It rests on the floor with its underside flat on the ground, seen three-quarters from the side and slightly above eye level, the whole object visible with a clear margin of empty background on all sides. It is one closed solid object with every part attached. Soft even shadowless light, sharp focus across the whole subject. Nothing else in frame: no scenery, no other objects, no text.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-image",
+  "images": [
+    {
+      "id": "storage-chest-a",
+      "prompt": "A 1.0 m long, 0.6 m tall sturdy storage chest of dark oak planks with a closed rounded domed lid, bound by three black iron straps over the lid and down the sides, iron corner brackets studded with round rivet heads, a heavy iron hasp and padlock on the front and a black iron ring handle on each end."
+    },
+    {
+      "id": "storage-chest-b",
+      "prompt": "A 1.0 m long, 0.6 m tall heavy storage chest of thick honey-brown pine boards with a closed flat lid, its front carved with a simple knotwork border, wrought iron hinges and corner plates, a large iron lock plate with a keyhole on the front and thick rope handles on each end."
+    }
+  ]
+}

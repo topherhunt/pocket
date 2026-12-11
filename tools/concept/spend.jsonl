@@ -1186,3 +1186,5 @@
 {"at":"2026-11-06T22:26:49.519Z","manifest":"ground-tiles","id":"sand-2","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-11-06T22:26:50.499Z","manifest":"ground-tiles","id":"path-1","model":"black-forest-labs/flux-3-image","cost":0.048}
 {"at":"2026-11-06T22:26:51.780Z","manifest":"ground-tiles","id":"path-2","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-12-09T07:03:55.733Z","manifest":"aurora-chest-mesh","id":"storage-chest-a","model":"black-forest-labs/flux-3-image","cost":0.048}
+{"at":"2026-12-09T07:03:55.921Z","manifest":"aurora-chest-mesh","id":"storage-chest-b","model":"black-forest-labs/flux-3-image","cost":0.048}
