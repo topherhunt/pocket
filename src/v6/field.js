@@ -1,93 +1,152 @@
-// The v6 terrain as a signed field over a rasterized plan window: negative in the ground, positive in the air. Wherever two floors of the plan differ, the higher one's footprint is carried up as a cliff whose face is pushed in and out with height (lean, strata, flutes, bulges, chisel), so cliffs batter, overhang and die out where the floors meet. Three-free.
+// The v6 terrain as a signed field over a window of the plan: negative in the ground, positive in the air. Each room near a column is a prism (its footprint, up to its floor); the ground is their union. A room's footprint is pushed in and out with depth below its floor (lean, strata, flutes, bulges, blocks), so the ledges between rooms become battered, overhung, jagged rock and die out where two floors meet. Design: design/pocket/10-terrain-v6.md. Three-free.
 import { noise2, noise3, cell3, hash2, clamp, lerp, smoothstep } from './noise.js'
-import { KIND } from './plan.js'
+import { NEAR, makeColumn } from './plan.js'
 
-export const OMAX = 12 // the furthest (m) a cliff face is ever pushed from its plan line
+export const OMAX = 4.5 // the furthest (m) a face is ever pushed from its plan line; under plan.js REACH with room for the rounding
 
-// Per biome: lean [mean, spread] (face travel per metre of height, + overhangs), bulge [m, wavelength], strata [m, band thickness], flute [m, wavelength, creased], chisel [m, block size], rim and foot rounding radii.
+// Per biome (world.js order). lean [mean, spread]: face travel per metre of depth, + batters, - overhangs. bulge [m, wavelength]. strata [m, band thickness]. flute [m, wavelength, creased]. block [m, size]. rim and foot rounding radii.
 export const STYLE = [
-  { name: 'downs', lean: [-0.12, 0.3], bulge: [4, 30], strata: [0.7, 4.5], flute: [1.6, 13, 0], chisel: [0.5, 5], rim: 6, foot: 3.5 },
-  { name: 'canyon', lean: [0.06, 0.34], bulge: [4.5, 38], strata: [1.5, 3.4], flute: [2.2, 17, 0], chisel: [0.6, 6], rim: 1.1, foot: 4 },
-  { name: 'karst', lean: [-0.1, 0.2], bulge: [5.5, 23], strata: [0.9, 8], flute: [2.4, 6, 1], chisel: [0.6, 4.5], rim: 4, foot: 2 },
-  { name: 'ember', lean: [-0.2, 0.32], bulge: [5.5, 30], strata: [0.6, 7], flute: [1.5, 15, 0], chisel: [0.9, 8], rim: 5, foot: 3.5 },
-  { name: 'fen', lean: [0, 0.1], bulge: [1.8, 24], strata: [0.5, 13], flute: [1.3, 2.6, 1], chisel: [0.35, 3], rim: 1, foot: 1.5 },
-  { name: 'crown', lean: [-0.22, 0.36], bulge: [4.5, 26], strata: [1.1, 4], flute: [2.4, 9, 1], chisel: [0.9, 6], rim: 2.6, foot: 3.5 },
+  { name: 'forest', lean: [0.1, 0.24], bulge: [2.0, 24], strata: [0.7, 3.2], flute: [1.1, 11, 0], block: [0.65, 4.4], rim: 1.3, foot: 2.2 },
+  { name: 'canyon', lean: [-0.02, 0.2], bulge: [2.2, 34], strata: [1.5, 3.0], flute: [1.5, 15, 0], block: [0.75, 5.5], rim: 0.6, foot: 2.6 },
+  { name: 'jungle', lean: [0, 0.2], bulge: [2.4, 20], strata: [0.8, 6], flute: [2.0, 6, 1], block: [0.6, 4.4], rim: 1.5, foot: 1.5 },
+  { name: 'desert', lean: [0.12, 0.24], bulge: [2.2, 28], strata: [1.0, 5], flute: [1.2, 14, 0], block: [0.8, 6.2], rim: 1.2, foot: 3 },
+  { name: 'swamp', lean: [0, 0.1], bulge: [1.0, 20], strata: [0.4, 6], flute: [0.7, 3.5, 1], block: [0.35, 4.4], rim: 0.7, foot: 1.2 },
+  { name: 'snow', lean: [0.14, 0.3], bulge: [2.2, 24], strata: [1.0, 3.6], flute: [2.0, 8, 1], block: [0.9, 5.5], rim: 1.0, foot: 2.6 },
 ]
 
-const smin = (a, b, k) => { if (k < 1e-3) return Math.min(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25 }
 const smax = (a, b, k) => { if (k < 1e-3) return Math.max(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25 }
 
+/** R: { x0, z0, nx, nz, res }, a lattice window. Its points must lie on the world lattice of that res, so neighbouring windows agree. */
 export function makeField(plan, R) {
-  const { x0, z0, nx, nz, res, label, other, F1, F2, b, biome } = R, n = nx * nz, S = plan.S
-  // lo/hi: the lower and higher of the two floors meeting near each point. sg: signed distance to the higher one's footprint (negative inside). All three run smoothly across the border between the two labels.
-  const lo = new Float32Array(n), hi = new Float32Array(n), sg = new Float32Array(n), labLo = new Uint16Array(n), labHi = new Uint16Array(n)
-  const lean = new Float32Array(n), flute = new Float32Array(n), shift = new Float32Array(n)
+  const { x0, z0, nx, nz, res } = R, n = nx * nz, S = plan.S, rB = plan.rooms.biome
+  // Per column: its rooms (count, border distance u, floor f, style slot), the two biomes whose rock styles it uses (bu: how far off the second one's border lies), and those styles' lean and flute here.
+  const cn = new Uint8Array(n), cu = new Float32Array(n * NEAR), cf = new Float32Array(n * NEAR), cs = new Uint8Array(n * NEAR)
+  const bio = new Uint8Array(n * 2), ln = new Float32Array(n * 2), fl = new Float32Array(n * 2), shift = new Float32Array(n)
+  const own = new Int32Array(n), wet = new Float32Array(n), bu = new Float32Array(n).fill(1e9), bot = new Float32Array(n), top = new Float32Array(n), arch = new Int16Array(n).fill(-1)
+  const C = makeColumn()
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i, x = x0 + i * res, z = z0 + j * res, up = F1[k] >= F2[k], o = other[k] < 0 ? label[k] : other[k], st = STYLE[biome[k]]
-    lo[k] = up ? F2[k] : F1[k]; hi[k] = up ? F1[k] : F2[k]; sg[k] = up ? -b[k] : b[k]
-    labLo[k] = up ? o : label[k]; labHi[k] = up ? label[k] : o
-    lean[k] = st.lean[0] + st.lean[1] * (1.3 * noise2(x / 95, z / 95, S + 200) + 0.5 * noise2(x / 31, z / 31, S + 201))
-    const f = noise2(x / st.flute[1], z / st.flute[1], S + 202)
-    flute[k] = st.flute[0] * (st.flute[2] ? 1 - 2.4 * Math.abs(f) : f * 1.4) * (0.55 + 0.45 * noise2(x / 60, z / 60, S + 203))
-    shift[k] = 4 * noise2(x / 160, z / 160, S + 204) + 0.03 * x + 0.015 * z
-  }
-
-  function strata(st, bi, ys) {
-    const t = ys / st.strata[1], i = Math.floor(t), w = smoothstep(0.7, 1, t - i)
-    return st.strata[0] * (lerp(hash2(i, bi, S), hash2(i + 1, bi, S), w) / 2147483648 - 1)
-  }
-
-  // under: where a trail runs in a cut deep enough, the height of a rock roof's underside over it (else NONE). The roof fills from there up to the higher floor, so the cut becomes a tunnel, and a short roofed stretch a land arch; toward its ends the underside flares up to nothing.
-  const NONE = 1e5, under = new Float32Array(n).fill(NONE), kindOf = (l) => (l < 2 ? l : plan.rooms[l - 2].kind)
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const k = j * nx + i
-    if (kindOf(labLo[k]) !== KIND.TRAIL || kindOf(labHi[k]) !== KIND.ROCK || sg[k] < 0) continue
-    const x = x0 + i * res, z = z0 + j * res, m = smoothstep(9, 14, hi[k] - lo[k]) * smoothstep(-0.2, 0.1, noise2(x / 60, z / 60, S + 220))
-    if (m > 0.3) under[k] = lo[k] + 3.4 + 0.55 * Math.min(sg[k], 4) + 16 * (1 - smoothstep(0.3, 0.9, m))
-  }
-
-  function core(L, H, s, ln, fl, sh, bi, U, x, y, z) {
-    const d = open(L, H, s, ln, fl, sh, bi, x, y, z)
-    return U < H - 2.5 ? smin(d, smax(U - y, y - H, 1.2), 1.5) : d
-  }
-
-  function open(L, H, s, ln, fl, sh, bi, x, y, z) {
-    if (s > OMAX + 3) return y - L
-    if (s < -(OMAX + 3)) return y - H
-    const st = STYLE[bi], tall = H - L, h = clamp(y - L, 0, tall + 4)
-    const e = smoothstep(0, 3, h) * smoothstep(0.5, 5, tall)
-    let o = ln * h * smoothstep(0, 4, tall)
-    if (e > 0) o += e * (fl + strata(st, bi, y + sh) + st.bulge[0] * noise3(x / st.bulge[1], y / (st.bulge[1] * 0.55), z / st.bulge[1], S + 210))
-    let face = s - clamp(o, -OMAX, OMAX)
-    if (e > 0 && Math.abs(face) < 3.5) {
-      const q = st.chisel[1], c = cell3(x / q, y / (q * 0.8), z / q, S + 211)
-      face += e * st.chisel[0] * (0.9 - 2.2 * Math.min(c[1] - c[0], 0.8))
+    const k = j * nx + i, x = x0 + i * res, z = z0 + j * res, o = k * NEAR
+    plan.column(x, z, C)
+    cn[k] = C.n; own[k] = C.r[0]; wet[k] = C.wet
+    const bA = C.r[0] < 0 ? 0 : rB[C.r[0]]
+    let bB = bA, lo = C.f[0], hi = C.f[0]
+    for (let q = 0; q < C.n; q++) {
+      const b = q ? rB[C.r[q]] : bA
+      if (b !== bA && bB === bA) { bB = b; bu[k] = C.u[q] }
+      cu[o + q] = C.u[q]; cf[o + q] = C.f[q]; cs[o + q] = b !== bA && b === bB ? 1 : 0
+      if (C.u[q] < OMAX + 3.5) { lo = Math.min(lo, C.f[q]); hi = Math.max(hi, C.f[q]) }
     }
-    return smin(y - L, smax(face, y - H, Math.min(st.rim, tall * 0.5)), Math.min(st.foot, tall * 0.6))
+    bot[k] = lo; top[k] = hi + (hi > lo ? 1 : 0)
+    bio[k * 2] = bA; bio[k * 2 + 1] = bB
+    shift[k] = 4 * noise2(x / 160, z / 160, S + 204) + 0.03 * x + 0.015 * z
+    if (C.n < 2) continue
+    for (let s = 0; s < (bB === bA ? 1 : 2); s++) {
+      const st = STYLE[s ? bB : bA], f = noise2(x / st.flute[1], z / st.flute[1], S + 202)
+      ln[k * 2 + s] = st.lean[0] + st.lean[1] * (1.3 * noise2(x / 95, z / 95, S + 200) + 0.5 * noise2(x / 31, z / 31, S + 201))
+      fl[k * 2 + s] = st.flute[0] * (st.flute[2] ? 1 - 2.4 * Math.abs(f) : f * 1.4) * (0.55 + 0.45 * noise2(x / 60, z / 60, S + 203))
+    }
   }
 
-  /** The field at lattice point k of the window, at height y. */
-  const at = (k, x, y, z) => core(lo[k], hi[k], sg[k], lean[k], flute[k], shift[k], biome[k], under[k], x, y, z)
+  // Rock arches crossing the window: per column the arch overhead, and room for it in the column's span of heights.
+  const arches = plan.arches.filter((a) => Math.max(a.ax, a.bx) > x0 - 8 && Math.min(a.ax, a.bx) < x0 + nx * res + 8 && Math.max(a.az, a.bz) > z0 - 8 && Math.min(a.az, a.bz) < z0 + nz * res + 8).map((a) => {
+    const dx = a.bx - a.ax, dz = a.bz - a.az, len = Math.hypot(dx, dz)
+    return { ...a, dx: dx / len, dz: dz / len, len, end: 3.5 }
+  })
+  function archAt(a, x, y, z) {
+    const px = x - a.ax, pz = z - a.az, t = px * a.dx + pz * a.dz, l = Math.abs(px * a.dz - pz * a.dx), q = clamp(t / a.len, 0, 1), c = (2 * q - 1) ** 2
+    const yt = lerp(a.ay, a.by, q) + 0.5 * (1 - c), thick = 1.3 + (1 + 0.16 * a.len) * c + 0.5 * noise3(x / 5, y / 5, z / 5, S + 230)
+    const hw = a.w * (1 + 0.6 * c) + 0.5 * noise3(x / 6, y / 4, z / 6, S + 231)
+    return Math.max(smax(smax(y - yt, yt - thick - y, 0.5), l - hw, 0.7), Math.max(-t, t - a.len) - a.end)
+  }
+  arches.forEach((a, ai) => {
+    const r = a.w * 1.6 + 1.5 + res
+    for (let j = Math.max(0, Math.floor((Math.min(a.az, a.bz) - z0 - 8) / res)); j <= Math.min(nz - 1, Math.ceil((Math.max(a.az, a.bz) - z0 + 8) / res)); j++) {
+      for (let i = Math.max(0, Math.floor((Math.min(a.ax, a.bx) - x0 - 8) / res)); i <= Math.min(nx - 1, Math.ceil((Math.max(a.ax, a.bx) - x0 + 8) / res)); i++) {
+        const px = x0 + i * res - a.ax, pz = z0 + j * res - a.az, t = px * a.dx + pz * a.dz
+        if (t < -a.end - res || t > a.len + a.end + res || Math.abs(px * a.dz - pz * a.dx) > r) continue
+        const k = j * nx + i
+        arch[k] = ai
+        bot[k] = Math.min(bot[k], Math.min(a.ay, a.by) - 3 - 0.16 * a.len); top[k] = Math.max(top[k], Math.max(a.ay, a.by) + 1.5)
+      }
+    }
+  })
 
-  /** The field anywhere in the window. */
+  // Blocks: each 3D cell pushed its own amount, with a crease between neighbours. An octave runs only where the mesh can hold it (two cells per block).
+  const octaves = STYLE.map((st) => [[st.block[0], st.block[1]], [st.block[0] * 0.55, st.block[1] / 2.2], [st.block[0] * 0.32, st.block[1] / 4.4]].filter((o) => res * 2 <= o[1]))
+  function blocks(b, x, y, z) {
+    let v = 0
+    for (const [amp, q] of octaves[b]) { const c = cell3(x / q, y / (q * 0.8), z / q, S + 211); v += amp * ((c[2] & 1023) / 511.5 - 1) * smoothstep(0.03, 0.22, c[1] - c[0]) }
+    return v
+  }
+  function strata(st, b, ys) {
+    const t = ys / st.strata[1], i = Math.floor(t), w = smoothstep(0.8, 1, t - i)
+    return st.strata[0] * (lerp(hash2(i, b, S), hash2(i + 1, b, S), w) / 2147483648 - 1)
+  }
+
+  const q = new Float64Array(NEAR), e = new Float64Array(NEAR), tm = new Float64Array(NEAR), G = [0, 0], B = [0, 0]
+  /** The field at lattice column k of the window, at the point (x, y, z) (which may lie off the column, within a cell or so). */
+  function at(k, x, y, z) {
+    const m = cn[k], o = k * NEAR
+    let d = y - cf[o]
+    if (m > 1) {
+      // q: each room's border distance with its face pushed; a room seen from another stands back by its depth below its own floor, so no face is cut between two rooms that are both rock at this height.
+      let got = 0, q1 = 1e9, q2 = 1e9
+      for (let i = 0; i < m; i++) {
+        const t = cf[o + i] - y
+        e[i] = 0; q[i] = cu[o + i]
+        if (t > 0) {
+          const s = cs[o + i], b = bio[k * 2 + s], st = STYLE[b]
+          if (!(got & (1 << s))) { got |= 1 << s; G[s] = fl[k * 2 + s] + strata(st, b, y + shift[k]) + st.bulge[0] * noise3(x / st.bulge[1], y / (st.bulge[1] * 0.55), z / st.bulge[1], S + 210) }
+          e[i] = smoothstep(0, 2.2, t)
+          q[i] -= clamp(e[i] * G[s] + ln[k * 2 + s] * Math.min(t, 18), -OMAX, OMAX)
+        }
+        if (q[i] < q1) { q2 = q1; q1 = q[i] } else if (q[i] < q2) q2 = q[i]
+      }
+      // The blocks cost the most, and matter only where two rooms' pushed borders pass close.
+      if (q2 - q1 < 4) {
+        got = 0
+        for (let i = 0; i < m; i++) {
+          if (e[i] <= 0) continue
+          const s = cs[o + i]
+          if (!(got & (1 << s))) { got |= 1 << s; B[s] = blocks(bio[k * 2 + s], x, y, z) }
+          q[i] -= e[i] * B[s]
+        }
+      }
+      let o1 = 1e9, o2 = 1e9, i1 = -1, i2 = -1
+      for (let i = 0; i < m; i++) {
+        const v = q[i] + Math.max(0, cf[o + i] - y)
+        if (v < o1) { o2 = o1; i2 = i1; o1 = v; i1 = i } else if (v < o2) { o2 = v; i2 = i }
+      }
+      let a = 0
+      d = 1e9
+      for (let i = 0; i < m; i++) {
+        const j = i === i1 ? i2 : i1, phi = q[i] - (i === i1 ? o2 : o1), tall = cf[o + i] - cf[o + j]
+        tm[i] = smax(y - cf[o + i], phi, tall > 0 ? Math.min(STYLE[bio[k * 2 + cs[o + i]]].rim, tall * 0.5) : 0)
+        if (tm[i] < d) { d = tm[i]; a = i }
+      }
+      // A fillet where the lowest term meets another across a difference in floor height: the foot of a cliff.
+      let fil = 0
+      for (let j = 0; j < m; j++) {
+        if (j === a) continue
+        const hiR = cf[o + j] > cf[o + a] ? j : a, kk = Math.min(STYLE[bio[k * 2 + cs[o + hiR]]].foot, 0.6 * Math.abs(cf[o + j] - cf[o + a]))
+        if (kk < 1e-3) continue
+        const h = Math.max(kk - (tm[j] - d), 0) / kk
+        fil = Math.max(fil, h * h * kk * 0.25)
+      }
+      d -= fil
+    }
+    if (arch[k] >= 0) {
+      const s = archAt(arches[arch[k]], x, y, z), h = Math.max(1 - Math.abs(d - s), 0)
+      d = Math.min(d, s) - h * h * 0.25
+    }
+    return d
+  }
+
+  /** The field anywhere in the window, from the nearest lattice column. */
   function field(x, y, z) {
-    const u = clamp((x - x0) / res, 0, nx - 1.001), v = clamp((z - z0) / res, 0, nz - 1.001), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j
-    const k = j * nx + i, w00 = (1 - fu) * (1 - fv), w10 = fu * (1 - fv), w01 = (1 - fu) * fv, w11 = fu * fv
-    const mix = (a) => a[k] * w00 + a[k + 1] * w10 + a[k + nx] * w01 + a[k + nx + 1] * w11
-    return core(mix(lo), mix(hi), mix(sg), mix(lean), mix(flute), mix(shift), biome[fu < 0.5 ? (fv < 0.5 ? k : k + nx) : fv < 0.5 ? k + 1 : k + nx + 1], mix(under), x, y, z)
+    const i = clamp(Math.round((x - x0) / res), 0, nx - 1), j = clamp(Math.round((z - z0) / res), 0, nz - 1)
+    return at(j * nx + i, x, y, z)
   }
 
-  // bot..top: the span of heights in which each column's surface can lie. shade: the height that blocks sunlight over each point; near a plan line it is the lower floor, so a face pushed off its line is not shadowed by its own footprint.
-  const bot = new Float32Array(n), top = new Float32Array(n), shade = new Float32Array(n)
-  const bins = new Map() // roofed trail by 64 m square: [m2, sum x, sum z, sum floor]
-  for (let k = 0; k < n; k++) {
-    const roof = under[k] < hi[k] - 2.5
-    bot[k] = sg[k] > -(OMAX + 3) ? lo[k] : hi[k]; top[k] = sg[k] < OMAX + 3 ? hi[k] + 1 : lo[k]; shade[k] = sg[k] < -7 || roof ? hi[k] : lo[k]
-    if (!roof) continue
-    const x = x0 + (k % nx) * res, z = z0 + Math.floor(k / nx) * res, key = Math.floor(z / 64) * 4096 + Math.floor(x / 64), a = bins.get(key) ?? bins.set(key, [0, 0, 0, 0]).get(key)
-    a[0] += res * res; a[1] += x; a[2] += z; a[3] += lo[k]
-  }
-  const roofs = [...bins.values()].map((a) => { const c = a[0] / (res * res); return { x: Math.round(a[1] / c), z: Math.round(a[2] / c), y: Math.round(a[3] / c), area: a[0] } })
-
-  return { plan, R, at, field, lo, hi, sg, labLo, labHi, shift, bot, top, shade, roofs }
+  return { plan, R, at, field, bot, top, own, wet, bio, bu, shift, cf }
 }

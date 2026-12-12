@@ -8,7 +8,7 @@ Written 2026-12-03 by the terrain session, for whoever restarts the island terra
 - The one thing Topher accepted is the macro elevation profile: solid ground, 344 m summit, ten distinct tops. It is not 400-500 m, and no working rooms stand on it.
 - Nothing from this session is committed. The bake on disk and in the game is still the first rejected pass.
 - That session did not find a way to hold all the goals at once. The section "The hard problems" says why, as far as it is understood.
-- A second session then took Topher's fresh-start brief (ledger: "Wide open to the eye, a graph underfoot", conflicts C55-C58) and built a new generator from scratch beside v5: "The v6 experiment" below. Topher has not yet judged it.
+- A second session then took Topher's fresh-start brief (ledger: "Wide open to the eye, a graph underfoot", conflicts C55-C58) and built a new generator from scratch beside v5: "The v6 experiment" below. Topher's verdict (2026-12-11, in the ledger as "The v6 island, judged"): the macro look and the per-biome landforms from a 3D field are keepers; the walked ground is rejected (unwalked mountains, flat shelves with no smaller octave of paths and walls). He asked for a layered generator (macro terrain, biome landforms, then paths and ledges grown on the result), and v6 was rebuilt that way: "v6, rebuilt in layers" below. It awaits his eye.
 
 ## Goals
 
@@ -41,7 +41,8 @@ My reading of how Topher has ranked these when they pulled apart. The first is h
 | Room over room (commit `192606c`) | Each room near level, tall border cliffs between rooms, doors at one height | Superseded the same day by the layered-verticality ruling: flat ground and then one tall wall fails |
 | Mountain pass (bake `fdc07a0ed0b2b13c`) | `peaks.js`: unwalked rock massifs standing on the room ground, crown to 411 m | Rejected: "a mass of much lower land with a few unclimbable spiky peaks". Still the bake on disk |
 | Solid ground ("g2") | `baseOf` grades raised per biome (snow 1.35, canyon 1.2, jungle 1.1, forest 0.6, desert 0.45, swamp 0.012), valleys cut along three noise scales, rock only as a crown on high ground | Macro profile accepted: 344 m summit, ten tops, mean 81 m, 35% of land over 100 m. Shown as a massing preview only, so "you lost the rooms" |
-| v6 (second session) | A new generator: shelves and cliffs as one 3D field, trails around the rock | Awaiting Topher's eye; see "The v6 experiment" |
+| v6, first version (commit `b28a286`) | A new generator: 92 shelves and cliffs as one 3D field, trails around the rock | Judged 2026-12-11: macro look and per-biome landforms kept; walked ground rejected (unwalked mountainsides, flat shelves with nothing smaller on them) |
+| v6, rebuilt in layers | Land first (macro, then a landform per biome), then about 9,000 small tilted rooms cut from it as one island-wide graph; ledges wherever two rooms' planes part | Awaiting Topher's eye; see "v6, rebuilt in layers" |
 | Trail rooms (C53) | Each steep room's ground cut into level benches (9-12 m cliffs in forest, 25-30 m in canyon, jungle and snow), ramps along the cliffs at 17 degrees, glades and corridors on the benches | Rejected (C54): overt stair steps with blatant obstacles between them |
 
 Trail rooms as measured before the verdict (`tmp/vert/rooms.html` has the stills):
@@ -90,19 +91,14 @@ No trail room has a bridge or deck (R4). The other 35 rooms were never built on 
 - The measurements above: what a 17 degree limit costs in ramp length, and how much relief one room carries.
 - `lab-shots.mjs`: a room can be rendered and looked at in about a minute. Use it before anything else.
 
-## The v6 experiment
+## v6, rebuilt in layers
 
-Built from scratch in `src/v6/` (nothing shared with v5), baked by `scripts/v6-bake.mjs`, viewed at `v6.html?w=<bake>`. Stills: `tmp/v6/stills.html`. All uncommitted; the bakes (`public/world-v6/`) are gitignored.
+`src/v6/` (nothing shared with v5), baked by `node scripts/v6-bake.mjs island 1`, viewed at `v6.html`. How it works, the measurements and the known gaps: `design/pocket/10-terrain-v6.md`. Stills and fly-through recordings: `tmp/v6/stills.html` (served at `/tmp/v6/stills.html`). The rebuild is uncommitted; the bake (`public/world-v6/island`) is gitignored.
 
-**The idea.** Problem 1 is settled the Genshin way: the mountain is solid but mostly unwalked rock, and the walked ground is gentle shelves at very different heights joined by trails that go around and through the rock, never up it. Problem 2 is avoided by never quantizing a surface: a cliff exists only where two shelves of different height meet, so it is as tall as that difference, varies along its run and dies out where the floors meet.
+**The idea.** The land comes first and is never quantized: a macro shape, then one landform per biome. Pathability is cut from it afterwards as small tilted rooms, each its own plane, so a ledge stands wherever two planes part and dies out where they cross. The rooms and their crossings are one graph over the island (C55); rock arches and rope bridges carry paths over the rooms below. Trees and boulders are decoration (C57).
 
-**How it is built.**
-- `plan.js`: warped Voronoi cells over the island, six biome sectors with their own rise from coast to crown, shelves ("rooms") grown from cells, lakes, a walk graph. Same-biome shelves blend floors at a shared border; different biomes keep a crag ridge between them, opened only at a gate. Trails are searched over (cell, height) at a grade of 0.26 and cut into the rock; over a lake a trail is a bridge.
-- `field.js`: the plan becomes a 3D signed field. Each cliff face is pushed off its plan line with height (lean, strata, flutes, bulges, chisel) by a per-biome style, so faces batter and overhang. Trails in deep cuts get a rock roof: tunnels, arches, cave mouths.
-- `nets.js` meshes it (surface nets), `paint.js` bakes colour, AO and sun shadow per vertex, `view.js` draws it with trees, water, haze and bridges.
+**Seed 1.** 8,974 rooms, 96.1% of ground reached on foot from the start, no room that traps, 414 spans (150 rock arches). The mesh refines to 0.5 m near the camera and is closed at every level checked (`tmp/v6/mesh-check.mjs`).
 
-**Measured** (seed 1, `node tmp/v6/walk.mjs`, a flood fill over the built ground under a 30 degree step rule): all 92 shelves reached on foot from the start cove; 2.70 km2 walked of 5.09 km2 land; exactly six biome crossings, each 4-14 m wide (five trails through rock, one gate); 0.10% of in-floor steps over 30 degrees, not yet located. Highest rock 404 m, highest walked shelf 296 m. The island at 3 m is 2.59 M triangles; a 512 m window at 1 m is about 1 M.
+**Seen in stills.** Reads best: the island from the air, the jungle pillars with arches and bridges, canyon plateaus and slots, the swamp's channels, jagged ledges on forest slopes. Weak: at eye level the floors are large fields of one colour; snow has more 20-30 degree ground than the ruling allows; trees and boulders are placeholders.
 
-**Seen in stills.** The island reads as one mountain with six skylines; the karst basins, canyon mesas with a cave mouth at a cliff foot, and the fen's lakes and rope bridges read best. Not good yet: cliff faces are blocky and sometimes torn at close range (the mesh is too coarse for the chisel and roof detail, and the roof's edge is a jump in the field); rock and turf have little close-up detail; trees are placeholders; the biome sectors meet along visibly straight lines from the air; no roofed trail has been seen from inside; shelves inside a biome are plain grass with few landmarks.
-
-**Not done.** Nothing here is gated or tested, no v5 system (creatures, places, game client) knows about it, and it has run on one seed only. R1-R18 were not consulted (C55).
+**Not done.** No gate or test, one seed, no v5 system (creatures, places, game client) knows about it, Quest 2 cost unmeasured. R1-R18 and the per-room quotas were not consulted (C59, open).

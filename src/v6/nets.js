@@ -54,13 +54,10 @@ export function meshChunk(F, ci, cj, N) {
   }
   if (!pos.length) return null
 
-  // One quad per lattice edge the surface crosses, owned by the chunk holding the edge's first point.
+  // One quad per lattice edge the surface crosses, owned by the chunk holding the edge's first point. It is wound by which end of the edge is ground: a winding judged from the vertex normals turns some quads on jagged rock, and a turned quad is culled, which shows as a hole.
   const idx = []
-  const quad = (a, b, c, e) => {
+  const quad = (a, b, c, e, flip) => {
     if (a < 0 || b < 0 || c < 0 || e < 0) throw new Error('surface nets: a crossed edge has a cell without a vertex')
-    const ux = pos[b * 3] - pos[a * 3], uy = pos[b * 3 + 1] - pos[a * 3 + 1], uz = pos[b * 3 + 2] - pos[a * 3 + 2]
-    const vx = pos[e * 3] - pos[a * 3], vy = pos[e * 3 + 1] - pos[a * 3 + 1], vz = pos[e * 3 + 2] - pos[a * 3 + 2]
-    const flip = (uy * vz - uz * vy) * nor[a * 3] + (uz * vx - ux * vz) * nor[a * 3 + 1] + (ux * vy - uy * vx) * nor[a * 3 + 2] < 0
     if (flip) idx.push(a, e, c, a, c, b); else idx.push(a, b, c, a, c, e)
   }
   const V = (ii, jj, q) => vid[(jj * C + ii) * ny + q]
@@ -68,9 +65,9 @@ export function meshChunk(F, ci, cj, N) {
     const c = jj * W + ii, lo = Math.max(m0 + 1, cb[c] - 1), hi = Math.min(m1 - 1, ct[c] + 1)
     for (let m = lo; m <= hi; m++) {
       const q = m - m0, s = d[c * ny + q] < 0
-      if (s !== d[(c + 1) * ny + q] < 0) quad(V(ii, jj - 1, q - 1), V(ii, jj, q - 1), V(ii, jj, q), V(ii, jj - 1, q))
-      if (s !== d[(c + W) * ny + q] < 0) quad(V(ii - 1, jj, q - 1), V(ii, jj, q - 1), V(ii, jj, q), V(ii - 1, jj, q))
-      if (s !== d[c * ny + q + 1] < 0) quad(V(ii - 1, jj - 1, q), V(ii, jj - 1, q), V(ii, jj, q), V(ii - 1, jj, q))
+      if (s !== d[(c + 1) * ny + q] < 0) quad(V(ii, jj - 1, q - 1), V(ii, jj, q - 1), V(ii, jj, q), V(ii, jj - 1, q), s)
+      if (s !== d[(c + W) * ny + q] < 0) quad(V(ii - 1, jj, q - 1), V(ii, jj, q - 1), V(ii, jj, q), V(ii - 1, jj, q), !s)
+      if (s !== d[c * ny + q + 1] < 0) quad(V(ii - 1, jj - 1, q), V(ii, jj - 1, q), V(ii, jj, q), V(ii - 1, jj, q), s)
     }
   }
   return { pos: new Float32Array(pos), nor: new Float32Array(nor), idx: new Uint32Array(idx) }

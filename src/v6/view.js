@@ -1,4 +1,4 @@
-// Viewer for baked v6 tiles (scripts/v6-bake.mjs). URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz&fov=55&hud=0. Drag to look, WASD/QE to fly, shift for speed; the address bar follows the camera.
+// Viewer for the v6 island: the baked coarse tiles (scripts/v6-bake.mjs) far off, finer ones built in workers near the camera. URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&lod=1&fine=0. Drag to look, WASD/QE to fly, shift for speed, G to walk; the address bar follows the camera.
 import THREE from '../three-instance.js'
 
 const q = new URLSearchParams(location.search), name = q.get('w') ?? 'island', base = `/world-v6/${name}`
@@ -58,7 +58,7 @@ const land = new THREE.ShaderMaterial({
     ${NOISE}
     void main() {
       float rock = vCol.a, ao = vAux.r, lit = vAux.g, snow = vAux.b;
-      vec3 face = normalize(cross(dFdx(vPos), dFdy(vPos))), n = normalize(mix(normalize(vNor), face, rock * 0.55));
+      vec3 face = normalize(cross(dFdx(vPos), dFdy(vPos))), n = normalize(mix(normalize(vNor), face, rock * 0.9));
       vec3 albedo = pow(vCol.rgb, vec3(2.2));
       float fine = mix(0.5, vnoise(vPos * vec3(1.7, 3.4, 1.7)), clamp(1.4 - distance(vPos, cameraPosition) / 120.0, 0.0, 1.0)), mid = vnoise(vPos * 0.31), broad = vnoise(vPos * 0.06);
       float near = clamp(1.3 - distance(vPos, cameraPosition) / 60.0, 0.0, 1.0);
@@ -106,36 +106,114 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 32, 16), new THREE.Sha
 }))
 scene.add(sky)
 
-/** A tile file: Uint32 [verts, indices], then Float32 positions (3 each), Int8 normals (4), Uint8 colour + rock (4), Uint8 ao, sun, snow, spare (4), Uint32 indices. */
+/** A tile buffer (layout: buildTile in tile.js) as [land geometry, water geometry or null, triangles]. */
 function readTile(buf) {
-  const [nv, ni] = new Uint32Array(buf, 0, 2), g = new THREE.BufferGeometry()
-  let o = 8
+  const [nv, ni, nw] = new Uint32Array(buf, 0, 3), g = new THREE.BufferGeometry()
+  let o = 12
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, o, nv * 3), 3)); o += nv * 12
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(buf, o, nv * 4), 4, true)); o += nv * 4
   g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(buf, o, nv * 4), 4, true)); o += nv * 4
   g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(buf, o, nv * 4), 4, true)); o += nv * 4
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o, ni), 1))
-  return g
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, o, ni), 1)); o += ni * 4
+  if (!nw) return [g, null, ni / 3]
+  const w = new THREE.BufferGeometry()
+  w.setAttribute('position', new THREE.BufferAttribute(new Float32Array(buf, o, nw * 3), 3))
+  return [g, w, ni / 3]
 }
-let tris = 0
-await Promise.all(index.tiles.map(async (t) => {
-  const g = readTile(await (await fetch(`${base}/${t.file}`)).arrayBuffer())
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(t.x + t.size / 2, (t.ymin + t.ymax) / 2, t.z + t.size / 2), Math.hypot(t.size, t.size, t.ymax - t.ymin) / 2 + 2)
-  scene.add(new THREE.Mesh(g, land)); tris += t.tris
+
+// Levels of detail. A tile of level L is SIZE[L] metres across at SIZE[L] / 64 metres a cell, and gives way to its four quarters once the camera is within SPLIT[L] of it. Level 3 is the bake; workers build the rest from the same plan. ?lod=2 doubles the distances, ?fine=1 stops at level 1.
+const SIZE = [32, 64, 128, 256], SPLIT = [0, 48, 130, 300].map((d) => d * Number(q.get('lod') ?? 1)), KEEP = 1.15, finest = Number(q.get('fine') ?? 0)
+const NONE = 0, QUEUED = 1, BUILDING = 2, READY = 3
+const makeNode = (x, z, level, ymin, ymax) => ({ x, z, level, ymin, ymax, kids: null, land: null, water: null, tris: 0, state: NONE, split: false, seen: 0, dist: 0, dead: false })
+function attach(node, buf) {
+  const [g, w, tris] = readTile(buf), size = SIZE[node.level]
+  let ymin = Infinity, ymax = -Infinity
+  for (let p = g.attributes.position.array, i = 1; i < p.length; i += 3) { if (p[i] < ymin) ymin = p[i]; if (p[i] > ymax) ymax = p[i] }
+  node.ymin = ymin; node.ymax = ymax; node.tris = tris
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(node.x + size / 2, (ymin + ymax) / 2, node.z + size / 2), Math.hypot(size, size, ymax - ymin) / 2 + size / 8)
+  node.land = new THREE.Mesh(g, land); node.land.visible = false; scene.add(node.land)
+  if (w) { w.boundingSphere = g.boundingSphere; node.water = new THREE.Mesh(w, water); node.water.visible = false; scene.add(node.water) }
+}
+const roots = await Promise.all(index.tiles.map(async (t) => {
+  const n = makeNode(t.x, t.z, 3, t.ymin, t.ymax)
+  attach(n, await (await fetch(`${base}/${t.file}`)).arrayBuffer()); n.state = READY
+  return n
 }))
-if (index.lakeVerts) {
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(await (await fetch(`${base}/lakes.bin`)).arrayBuffer()), 3))
-  scene.add(new THREE.Mesh(g, water))
+
+const jobs = new Map(), free = [], queue = []
+let stale = false, nextId = 0
+for (let i = Math.max(2, Math.min(5, (navigator.hardwareConcurrency ?? 4) - 2)); i > 0; i--) {
+  const w = new Worker(new URL('./tile-worker.js', import.meta.url), { type: 'module' })
+  w.onmessage = (e) => {
+    const m = e.data
+    free.push(w)
+    if (m.sig !== undefined) { stale ||= m.sig !== index.sig; return }
+    const node = jobs.get(m.id)
+    jobs.delete(m.id)
+    if (node.dead) return
+    if (m.buf) attach(node, m.buf)
+    node.state = READY
+  }
+  w.onerror = (e) => { hud.style.display = ''; hud.textContent = `tile worker failed: ${e.message}`; throw new Error(`tile worker: ${e.message}`) }
+  w.postMessage({ seed: index.seed })
 }
-// Trees: trees.bin holds x, y, z, height, biome per tree. Two unit-height shapes; leaf is 0 on the trunk and 1 on the foliage, whose normals are rounded.
+
+let tick = 0, shown = [], waiting = 0
+function distTo(n) { const s = SIZE[n.level], p = camera.position; return Math.hypot(Math.max(n.x - p.x, 0, p.x - n.x - s), Math.max(n.ymin - p.y, 0, p.y - n.ymax), Math.max(n.z - p.z, 0, p.z - n.z - s)) }
+function visit(n) {
+  n.seen = tick
+  if (n.level > finest && distTo(n) < SPLIT[n.level] * (n.split ? KEEP : 1)) {
+    if (!n.kids) { const h = SIZE[n.level] / 2; n.kids = [0, 1, 2, 3].map((c) => makeNode(n.x + (c & 1) * h, n.z + (c >> 1) * h, n.level - 1, n.ymin, n.ymax)) }
+    let ready = true
+    for (const k of n.kids) {
+      k.seen = tick
+      if (k.state === READY) continue
+      ready = false; k.dist = distTo(k)
+      if (k.state === NONE) { k.state = QUEUED; queue.push(k) }
+    }
+    // A tile stays on screen until all four quarters can replace it.
+    if (ready) { n.split = true; for (const k of n.kids) visit(k); return }
+    waiting++
+  }
+  n.split = false
+  if (n.land) shown.push(n)
+}
+function drop(n) {
+  n.dead = true
+  if (n.kids) n.kids.forEach(drop)
+  for (const m of [n.land, n.water]) if (m) { scene.remove(m); m.geometry.dispose() }
+}
+function prune(n) {
+  if (!n.kids) return
+  if (!n.split && n.kids.every((k) => k.seen < tick - 600)) { n.kids.forEach(drop); n.kids = null } else n.kids.forEach(prune)
+}
+function lod() {
+  tick++; waiting = 0
+  for (const n of shown) { n.land.visible = false; if (n.water) n.water.visible = false }
+  shown = []
+  for (const r of roots) visit(r)
+  for (const n of shown) { n.land.visible = true; if (n.water) n.water.visible = true }
+  // Forget what the camera left behind, then hand the nearest waiting tiles to the free workers.
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].dead || queue[i].seen < tick - 30) { queue[i].state = NONE; queue.splice(i, 1) }
+  while (free.length && queue.length) {
+    let b = 0
+    for (let i = 1; i < queue.length; i++) if (queue[i].dist < queue[b].dist) b = i
+    const n = queue.splice(b, 1)[0], id = nextId++
+    jobs.set(id, n); n.state = BUILDING
+    free.pop().postMessage({ id, x: n.x, z: n.z, size: SIZE[n.level], res: SIZE[n.level] / 64 })
+  }
+  if (tick % 120 === 0) roots.forEach(prune)
+  window.__idle = waiting === 0
+}
+
+// Trees and boulders: trees.bin holds x, y, z, height, kind each (kind = biome for a tree, 8 + biome for a boulder), drawn in 256 m blocks so the far ones cull. Three unit-height shapes; leaf is 0 on a trunk and 1 elsewhere; foliage normals are rounded, a boulder keeps its facets.
 function treeShape(parts) {
   const pos = [], nor = [], leaf = []
   for (const [g, isLeaf, cx, cy, cz] of parts) {
     const p = g.toNonIndexed(), a = p.attributes.position, n = p.attributes.normal
     for (let i = 0; i < a.count; i++) {
-      pos.push(a.getX(i), a.getY(i), a.getZ(i)); leaf.push(isLeaf)
-      const v = isLeaf ? new THREE.Vector3(a.getX(i) - cx, (a.getY(i) - cy) * 1.4 + 0.1, a.getZ(i) - cz).normalize() : new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i))
+      pos.push(a.getX(i), a.getY(i), a.getZ(i)); leaf.push(isLeaf ? 1 : 0)
+      const v = isLeaf === 1 ? new THREE.Vector3(a.getX(i) - cx, (a.getY(i) - cy) * 1.4 + 0.1, a.getZ(i) - cz).normalize() : new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i))
       nor.push(v.x, v.y, v.z)
     }
   }
@@ -146,8 +224,16 @@ function treeShape(parts) {
 const blob = (r, x, y, z) => [new THREE.IcosahedronGeometry(r, 0).scale(1.2, 0.9, 1.2).translate(x, y, z), 1, x, y, z]
 const tier = (r, y0, y1) => [new THREE.ConeGeometry(r, y1 - y0, 6, 1, true).translate(0, (y0 + y1) / 2, 0), 1, 0, y0, 0]
 const trunk = (h) => [new THREE.CylinderGeometry(0.025, 0.045, h, 5, 1, true).translate(0, h / 2, 0), 0, 0, 0, 0]
-const SHAPES = [treeShape([trunk(0.5), blob(0.3, 0, 0.7, 0), blob(0.2, 0.17, 0.52, 0.08), blob(0.19, -0.15, 0.56, -0.1)]), treeShape([trunk(0.3), tier(0.26, 0.2, 0.6), tier(0.2, 0.45, 0.82), tier(0.13, 0.68, 1)])]
-const TINT = [[[0.26, 0.42, 0.16], [0.42, 0.54, 0.2]], [[0.42, 0.46, 0.24], [0.56, 0.5, 0.3]], [[0.16, 0.34, 0.18], [0.3, 0.46, 0.2]], [[0.9, 0.56, 0.14], [0.72, 0.2, 0.1]], [[0.18, 0.33, 0.2], [0.33, 0.42, 0.2]], [[0.16, 0.3, 0.26], [0.7, 0.78, 0.84]]]
+function boulder() {
+    const g = new THREE.IcosahedronGeometry(0.62, 0), a = g.attributes.position, h = (x, y, z) => { const v = Math.sin(Math.round(x * 50) * 12.9898 + Math.round(y * 50) * 78.233 + Math.round(z * 50) * 37.719) * 43758.5453; return v - Math.floor(v) }
+    for (let i = 0; i < a.count; i++) { const x = a.getX(i), y = a.getY(i), z = a.getZ(i), k = 0.6 + 0.75 * h(x, y, z); a.setXYZ(i, x * k * 1.3, Math.max(y * k * 0.9 + 0.36, 0), z * k) }
+    g.computeVertexNormals()
+    return [g, 2, 0, 0, 0]
+  }
+const SHAPES = [treeShape([trunk(0.5), blob(0.3, 0, 0.7, 0), blob(0.2, 0.17, 0.52, 0.08), blob(0.19, -0.15, 0.56, -0.1)]), treeShape([trunk(0.3), tier(0.26, 0.2, 0.6), tier(0.2, 0.45, 0.82), tier(0.13, 0.68, 1)]), treeShape([boulder()])]
+// Foliage tones by biome (world.js order).
+const STONE = [[[0.5, 0.5, 0.45], [0.66, 0.64, 0.56]], [[0.62, 0.3, 0.19], [0.8, 0.5, 0.3]], [[0.36, 0.42, 0.4], [0.52, 0.56, 0.5]], [[0.66, 0.5, 0.33], [0.82, 0.66, 0.45]], [[0.25, 0.26, 0.28], [0.34, 0.35, 0.36]], [[0.36, 0.4, 0.48], [0.52, 0.55, 0.62]]]
+const TINT = [[[0.26, 0.42, 0.16], [0.42, 0.54, 0.2]], [[0.42, 0.46, 0.24], [0.56, 0.5, 0.3]], [[0.14, 0.34, 0.17], [0.3, 0.48, 0.2]], [[0.5, 0.5, 0.26], [0.62, 0.56, 0.3]], [[0.18, 0.33, 0.2], [0.33, 0.42, 0.2]], [[0.16, 0.3, 0.26], [0.7, 0.78, 0.84]]]
 const treeMat = new THREE.ShaderMaterial({
   uniforms: shared, side: THREE.DoubleSide,
   vertexShader: /* glsl */ `
@@ -165,21 +251,23 @@ const treeMat = new THREE.ShaderMaterial({
     }
   `,
 })
-if (index.trees) {
+if (index.trees && q.get('trees') !== '0') {
   const t = new Float32Array(await (await fetch(`${base}/trees.bin`)).arrayBuffer()), n = t.length / 5, rnd = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v) }
-  const shapeOf = (i) => (t[i * 5 + 4] === 5 || ((t[i * 5 + 4] === 4 || t[i * 5 + 4] === 2) && rnd(i, 1) < 0.35) ? 1 : 0)
+  const blocks = new Map()
+  for (let i = 0; i < n; i++) {
+    const b = t[i * 5 + 4], shape = b >= 8 ? 2 : b === 5 || ((b === 4 || b === 2) && rnd(i, 1) < 0.35) ? 1 : 0, key = `${shape},${Math.floor(t[i * 5] / 256)},${Math.floor(t[i * 5 + 2] / 256)}`
+    if (!blocks.has(key)) blocks.set(key, [])
+    blocks.get(key).push(i)
+  }
   const m = new THREE.Matrix4(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), qt = new THREE.Quaternion(), col = new THREE.Color()
-  for (let shape = 0; shape < 2; shape++) {
-    let count = 0
-    for (let i = 0; i < n; i++) if (shapeOf(i) === shape) count++
-    const mesh = new THREE.InstancedMesh(SHAPES[shape], treeMat, count)
-    mesh.frustumCulled = false
-    for (let i = 0, c = 0; i < n; i++) {
-      if (shapeOf(i) !== shape) continue
-      const h = t[i * 5 + 3], a = TINT[t[i * 5 + 4]], w = rnd(i, 2)
+  for (const [key, list] of blocks) {
+    const mesh = new THREE.InstancedMesh(SHAPES[Number(key[0])], treeMat, list.length)
+    list.forEach((i, c) => {
+      const h = t[i * 5 + 3], kind = t[i * 5 + 4], a = kind >= 8 ? STONE[kind - 8] : TINT[kind], w = rnd(i, 2)
       m.compose(p.set(t[i * 5], t[i * 5 + 1], t[i * 5 + 2]), qt.setFromEuler(e.set(0, rnd(i, 3) * 6.283, 0)), s.set(h * (0.85 + 0.4 * rnd(i, 4)), h, h * (0.85 + 0.4 * rnd(i, 5))))
-      mesh.setMatrixAt(c, m); mesh.setColorAt(c++, col.setRGB(a[0][0] + (a[1][0] - a[0][0]) * w, a[0][1] + (a[1][1] - a[0][1]) * w, a[0][2] + (a[1][2] - a[0][2]) * w))
-    }
+      mesh.setMatrixAt(c, m); mesh.setColorAt(c, col.setRGB(a[0][0] + (a[1][0] - a[0][0]) * w, a[0][1] + (a[1][1] - a[0][1]) * w, a[0][2] + (a[1][2] - a[0][2]) * w))
+    })
+    mesh.computeBoundingSphere()
     scene.add(mesh)
   }
 }
@@ -210,7 +298,7 @@ if (index.bridges.length) {
   })
 }
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water)
-// The deep: one colour under the sea wherever the baked sea bed is deeper than 12 m or absent.
+// The deep: one colour under the sea wherever the sea bed is deeper than 12 m or absent.
 const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
   uniforms: shared,
   vertexShader: /* glsl */ `varying vec3 vPos; void main() { vPos = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); }`,
@@ -218,48 +306,93 @@ const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
 }))
 scene.add(sea, deep)
 
-// Camera: position and target from the URL, else a view over the baked window.
-const r = index.rect, mid = [r.x + r.size / 2, r.z + r.size / 2]
-const cam = (q.get('cam') ?? `${mid[0] - r.size * 0.55},${r.size * 0.55 + 80},${mid[1] + r.size * 0.75},${mid[0]},40,${mid[1]}`).split(',').map(Number)
-camera.position.set(cam[0], cam[1], cam[2])
-let yaw = Math.atan2(cam[3] - cam[0], cam[5] - cam[2]), pitch = Math.atan2(cam[4] - cam[1], Math.hypot(cam[3] - cam[0], cam[5] - cam[2]))
-// eye=x,z,heading,pitch,height: stand on the ground at (x, z), heading in degrees clockwise from north.
-if (q.get('eye')) {
-  const [ex, ez, head = 0, tilt = 0, tall = 1.7] = q.get('eye').split(',').map(Number)
-  const ray = new THREE.Raycaster(new THREE.Vector3(ex, 900, ez), new THREE.Vector3(0, -1, 0)), hit = ray.intersectObjects(scene.children.filter((m) => m.material === land))[0]
-  if (!hit) throw new Error(`eye=${ex},${ez}: no ground there in this bake`)
-  camera.position.set(ex, Math.max(hit.point.y, 0) + tall, ez)
-  yaw = Math.PI - (head * Math.PI) / 180; pitch = (tilt * Math.PI) / 180
+// The ground under (x, z) at or below height y, from the tiles on screen; NaN where there is none.
+const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3()
+function groundAt(x, y, z) {
+  const lands = []
+  for (const n of shown) { const s = SIZE[n.level]; if (x >= n.x - 1 && z >= n.z - 1 && x <= n.x + s + 1 && z <= n.z + s + 1) lands.push(n.land) }
+  ray.set(from.set(x, y, z), DOWN)
+  const hit = ray.intersectObjects(lands, false)[0]
+  return hit ? hit.point.y : NaN
 }
+
+// Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
+const st = index.start, STEP = 0.9, TALL = 1.7
+let yaw = 0, pitch = 0, walk = false, settle = false, feet = 0, fall = 0, tall = TALL, calm = 0
 const aim = () => camera.lookAt(camera.position.x + Math.sin(yaw) * Math.cos(pitch), camera.position.y + Math.sin(pitch), camera.position.z + Math.cos(yaw) * Math.cos(pitch))
-aim()
+function setCam(c) {
+  camera.position.set(c[0], c[1], c[2])
+  yaw = Math.atan2(c[3] - c[0], c[5] - c[2]); pitch = Math.atan2(c[4] - c[1], Math.hypot(c[3] - c[0], c[5] - c[2]))
+  walk = false; calm = 0; window.__shot = false; aim()
+}
+// eye=x,z,heading,pitch,height: heading in degrees clockwise from north. The eye rides the top of the ground until the tiles around it are fine.
+function setEye(x, z, head = 0, tilt = 0, height = TALL) {
+  camera.position.set(x, 0, z)
+  yaw = Math.PI - (head * Math.PI) / 180; pitch = (tilt * Math.PI) / 180; tall = height
+  walk = settle = true; calm = 0; window.__shot = false
+}
+if (q.get('eye')) setEye(...q.get('eye').split(',').map(Number))
+else setCam((q.get('cam') ?? `${st.x},${st.y + 70},${st.z + 190},${st.x},${st.y + 10},${st.z - 60}`).split(',').map(Number))
+window.__cam = (...c) => setCam(c)
+window.__eye = setEye
 
 const keys = new Set()
-addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('keydown', (e) => {
+  keys.add(e.code)
+  if (e.code !== 'KeyG') return
+  // Walking starts on the ground under the camera.
+  let g = groundAt(camera.position.x, camera.position.y, camera.position.z)
+  if (Number.isNaN(g)) g = groundAt(camera.position.x, 900, camera.position.z)
+  walk = !walk && !Number.isNaN(g)
+  feet = g; fall = 0; tall = TALL
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
 renderer.domElement.addEventListener('pointermove', (e) => { if (e.buttons & 1) { yaw -= e.movementX * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.004)); aim() } })
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() })
 
-const views = index.rooms.length ? `\n${index.rooms.length} rooms in the island plan` : ''
-let last = performance.now(), frames = 0, stamp = 0
+const S = index.stats, about = `v6 "${name}", seed ${index.seed}: ${S.rooms} rooms, ${S.spans} spans (${S.arches} rock arches), ${((100 * S.reachCells) / S.cells).toFixed(0)}% of the ground reached on foot from the start`
+let last = performance.now(), stamp = 0
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000), speed = (keys.has('ShiftLeft') ? 160 : 28) * dt
+  const dt = Math.min(0.1, (now - last) / 1000), p = camera.position
   last = now
   const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), u = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)
-  if (f || s || u) {
-    camera.position.x += (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * speed
-    camera.position.z += (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * speed
-    camera.position.y += (Math.sin(pitch) * f + u) * speed
-    aim()
+  if (!tick) lod()
+  if (settle) {
+    const g = groundAt(p.x, 900, p.z)
+    if (Number.isNaN(g)) throw new Error(`eye=${p.x},${p.z}: no ground there`)
+    feet = Math.max(g, 0); p.y = feet + tall
+    if (window.__idle && tick > 3) settle = false
+  } else if (walk) {
+    // On foot: a rise of up to STEP within reach of a stride is climbed, anything taller stops you, and any drop is taken.
+    const speed = (keys.has('ShiftLeft') ? 11 : 4.5) * dt, dx = Math.sin(yaw) * f - Math.cos(yaw) * s, dz = Math.cos(yaw) * f + Math.sin(yaw) * s, l = Math.hypot(dx, dz)
+    if (l > 0) {
+      const ahead = groundAt(p.x + (dx / l) * 0.6, feet + 1.5, p.z + (dz / l) * 0.6)
+      if (ahead - feet <= STEP) { p.x += (dx / l) * speed; p.z += (dz / l) * speed }
+    }
+    const g = groundAt(p.x, feet + 1.5, p.z)
+    if (!Number.isNaN(g)) {
+      if (feet > g + 0.05) { fall += 22 * dt; feet = Math.max(g, feet - fall * dt) } else { fall = 0; feet += (g - feet) * Math.min(1, 14 * dt) }
+    }
+    p.y = feet + tall
+  } else if (f || s || u) {
+    const speed = (keys.has('ShiftLeft') ? 160 : 28) * dt
+    p.x += (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * speed
+    p.z += (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * speed
+    p.y += (Math.sin(pitch) * f + u) * speed
   }
-  sky.position.copy(camera.position); sea.position.set(camera.position.x, 0, camera.position.z); deep.position.set(camera.position.x, -12, camera.position.z)
+  aim()
+  lod()
+  sky.position.copy(p); sea.position.set(p.x, 0, p.z); deep.position.set(p.x, -12, p.z)
   renderer.render(scene, camera)
-  if (++frames === 3) window.__shot = true
+  calm = window.__idle && !settle ? calm + 1 : 0
+  window.__shot = calm >= 3
   if (now - stamp > 500) {
     stamp = now
-    const p = camera.position, t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100]
-    const c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
-    hud.textContent = `v6 "${name}" -- ${index.tiles.length} tiles, ${(tris / 1e6).toFixed(2)} M triangles at ${index.res} m\ndrag to look, WASD + Q/E to fly, shift = fast${views}\ncam=${c}`
-    if (f || s || u || !q.get('cam')) { q.set('cam', c); history.replaceState(null, '', `?${q}`) }
+    let tris = 0
+    for (const n of shown) tris += n.tris
+    const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
+    hud.textContent = `${about}\n${shown.length} tiles, ${(tris / 1e6).toFixed(2)} M triangles, building ${jobs.size + queue.length}\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, G = fly' : 'flying: WASD + Q/E, shift = fast, G = walk'}; drag to look\ncam=${c}${stale ? '\nTHE BAKE IS STALE: run node scripts/v6-bake.mjs' : ''}`
+    if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }
   requestAnimationFrame(frame)
 }

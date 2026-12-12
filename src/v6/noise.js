@@ -118,3 +118,18 @@ export function cell3(x, y, z, s = 0) {
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v)
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
+
+/** 2D cell noise: [F1, F2, id1, id2, site x, site y], distances in cell units, the ids hashes of the nearest and second-nearest cells. Returns a shared array. */
+const cell2Out = [0, 0, 0, 0, 0, 0]
+export function cell2(x, y, s = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y)
+  let f1 = 9, f2 = 9, id1 = 0, id2 = 0, sx = 0, sy = 0
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const cx = xi + dx, cy = yi + dy, h = hash2(cx, cy, s)
+    const px = cx + 0.1 + 0.8 * ((h & 1023) / 1023), py = cy + 0.1 + 0.8 * (((h >>> 10) & 1023) / 1023)
+    const d = (px - x) * (px - x) + (py - y) * (py - y)
+    if (d < f1) { f2 = f1; id2 = id1; f1 = d; id1 = h; sx = px; sy = py } else if (d < f2) { f2 = d; id2 = h }
+  }
+  cell2Out[0] = Math.sqrt(f1); cell2Out[1] = Math.sqrt(f2); cell2Out[2] = id1; cell2Out[3] = id2; cell2Out[4] = sx; cell2Out[5] = sy
+  return cell2Out
+}
