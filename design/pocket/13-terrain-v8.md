@@ -1,6 +1,6 @@
 # Terrain v8
 
-The island generator that answers Topher's review of v7 (2026-12-13; rulings in `00-requirements.md` World and rooms, C61 to C63 settled there). `src/v8/` is a copy of v7 (`11-terrain-v7.md`), changed as below; v7 stays runnable. The plan it was built from, with the causes found in v7, is `../history/terrain-v8-plan.md`.
+The island generator that answers Topher's review of v7 (2026-12-13; rulings in `00-requirements.md` World and rooms, C61 to C63 settled there). `src/v8/` is a copy of v7 (`11-terrain-v7.md`), changed as below; v7 stays runnable. The plan it was built from, with the causes found in v7, is `../history/terrain-v8-plan.md`. Topher judged it (2026-12-13) the best terrain yet and the sectors "a massive success"; what he faulted is under "Reviewed".
 
 ## Layers
 
@@ -130,6 +130,16 @@ The gate with the repair stage, 2026-12-13. 349.2 ha can be stood on.
 - View: `v8.html?w=<name>`, with `cam=x,y,z,tx,ty,tz`, `eye=x,z,heading,pitch,height`, `fov`, `hud=0`, `trees=0`.
 - The snow reference is v6.1 (the first v6, commit `b28a286`): `archive/v6-1-b28a286/`, viewed at `v6-1.html?w=island`.
 
+## Reviewed
+
+Topher's faults with seed 1 (2026-12-13; rulings in `00-requirements.md`, marked "on v8") and what in the build makes each. Unwalked ground in v8 comes in three kinds and he rejects all three: plumb walls traced along cell outlines, tilted planes near 49 degrees, and smooth natural rock.
+
+- **Ladders stand in swamp water:** 43 of 173, 42 of them from the repair stage, mostly 2-7 m tall with the foot 0.1-1.3 m under. A swamp room is flat at its water level and the ground beside it stands a 2-5 m step higher; the gate lets a walker wade to 1 m, so a pool behind a bank over 0.9 m traps; the repair's span rule tests for water and its ladder rule does not.
+- **Snow reads as one sculpted curve:** every snow cell falling more than `ROCK[SNOW]` (0.62) is left as the macro surface, whose smallest octave is 51 m long. One natural-rock room holds 4,766 cells against 2,333 walked cells in 807 rooms, so most of a peak carries no rooms, and its smooth slope grades evenly into the walked ground.
+- **The coast is an extrusion of its outline:** `world.shore()` caps height by a function of coast distance alone (a cliff of 2.1 m per metre, a beach of 0.14), so the same profile is swept along the whole shore. A swamp forces the cliff and is capped flat at its own level, so it runs to the cliff's lip and drops off (664, -838); the crag strip meant to cup it is weak and broken.
+- **Plumb cliffs on biome borders** (721, 395): the shore cap is chosen per biome. There the land wants 87-118 m; the snow stands at 73-94 m under a cliff cap and the forest beside it at 14-19 m under the beach ramp, and the 55-60 m between them falls along the cell outlines of the patch border. How many borders away from the coast step like this is not measured.
+- **Sliced pillars in the canyon** (-5, 680): rooms 4505 and 5746 are scarps of 1-2 cells whose plane tilts 1.15 (49 degrees), standing at 63 m between rock at 96-100 m and floor at 38 m. `spire()` turns unreached groups of up to 3 cells into such scarps. The slab beside the 24 m ladder at (-577, -780) is the same plane on a wall path.
+
 ## Open
 
 - **Slide traps.** A walker slides down steep rock onto ground with no way back. Three are snow shelves hanging on natural rock (1,475 m2 at 691, 402, with a 41 m cliff under it; 38 m2 and 9 m2 beside it), one is a strip of swamp perched on the sea cliff under a 21 m rock face (896 m2 at 527, -935), one a jungle pocket (144 m2 at 200, 209). No ladder of 24 m gets out of them. The plan takes rock as unwalked, so it cuts no trail to a shelf; it would have to read the standable rock off the land and treat it as a place.
@@ -137,8 +147,8 @@ The gate with the repair stage, 2026-12-13. 349.2 ha can be stood on.
 - **Bridges against ladders:** 149 to 173. Topher asked for many bridges and somewhat fewer ladders. Rope bridges (9) and arches (4) are few because the land has few gorges with rims that match. A proposal, not built: gorges along sector borders, crossed by a few rope bridges, which would also mark the borders that carry gates (C62).
 - **Prune runs before the repair's links,** so a link the repair makes needless stays (2 on seed 1).
 - **Mud bars** still carry the swamp links that found neither banks nor shallows for a plank walk.
-- **Wall paths** on canyon mesas are hard to pick out from the air, and where one is cut straight across a face it reads as a flat-sided slab leaning on the wall (beside the 24 m ladder at -577, -780).
-- **Swamp water at the sea cliff:** a room's water is drawn wherever its floor lies under its level, so small sheets hang at the cliff-top edge of a coastal swamp, and the cliff's foot draws as a dark band where it meets the sea (both at 664, -838).
+- **Wall paths** on canyon mesas are hard to pick out from the air.
+- **Swamp water at the sea cliff:** a room's water is drawn wherever its floor lies under its level, so small sheets hang at the cliff-top edge of a coastal swamp (664, -838).
 - **Isles are many and small:** 442, 147 of them in snow and 106 in jungle. Nothing yet marks them as places for late-game creatures and treasure.
 - **The 10% rule does not hold on every seed.** Seed 2 gives sector 6 only 7.3% swamp (seed 1's least share is 10.7%); the patch sizing is not yet checked against the land a sector ends up with.
 - **Two seeds gated, one baked and looked at.** Seed 2: 345.2 ha, 98.51% main, 1 place that traps (44 m2), 424 isles (the largest 2,750 m2), 69 + 147 ladders, 93 + 75 spans and arches, 91 tunnels, 3 faults (the swamp share and two tunnel ends). Nothing in the game reads v8, sectors carry no gates or trainers (C62), and the Quest 2 cost is unmeasured. The gate takes about 2.5 minutes on cached floors and 5.5 cold.

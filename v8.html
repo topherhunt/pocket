@@ -9,10 +9,11 @@
       canvas { display: block; }
       #hud { position: fixed; left: 8px; top: 8px; padding: 6px 8px; background: rgba(255, 255, 255, 0.72); border-radius: 4px; white-space: pre-wrap; max-width: 46ch; }
       #hud a { color: #124a8a; margin-right: 8px; }
+      #hud button { font: inherit; margin-left: 8px; padding: 0 6px; cursor: pointer; }
     </style>
   </head>
   <body>
-    <div id="hud" class="qa-hud"></div>
+    <div id="hud" class="qa-hud"><span class="qa-hud-text"></span><button class="qa-copy-cam" type="button">Copy my coords</button></div>
     <script type="module" src="/src/v8/view.js"></script>
   </body>
 </html>

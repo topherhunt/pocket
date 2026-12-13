@@ -2,7 +2,11 @@
 import THREE from '../three-instance.js'
 
 const q = new URLSearchParams(location.search), name = q.get('w') ?? 'island', base = `/world-v8/${name}`
-const hud = document.querySelector('#hud')
+const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam')
+let camText = ''
+// The readout's cam=... line to the clipboard: the button, or C while the mouse is captured.
+const copyCoords = () => navigator.clipboard.writeText(camText).then(() => { copyCam.textContent = 'Copied'; setTimeout(() => { copyCam.textContent = 'Copy my coords' }, 1200) })
+copyCam.addEventListener('click', copyCoords)
 if (q.get('hud') === '0') hud.style.display = 'none'
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -154,7 +158,7 @@ for (let i = Math.max(2, Math.min(5, (navigator.hardwareConcurrency ?? 4) - 2));
     if (m.buf) attach(node, m.buf)
     node.state = READY
   }
-  w.onerror = (e) => { hud.style.display = ''; hud.textContent = `tile worker failed: ${e.message}`; throw new Error(`tile worker: ${e.message}`) }
+  w.onerror = (e) => { hud.style.display = ''; hudText.textContent = `tile worker failed: ${e.message}`; throw new Error(`tile worker: ${e.message}`) }
   w.postMessage({ seed: index.seed, layer: index.layer, necks: index.necks, plains: index.plains })
 }
 
@@ -389,6 +393,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   keys.add(e.code)
   if (e.code === 'KeyG') toggleWalk()
+  if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey) copyCoords()
   if (e.code !== 'Space') return
   // Space takes off from a walk; a double tap in flight lands.
   const now = performance.now()
@@ -443,7 +448,8 @@ function frame(now) {
     let tris = 0
     for (const n of shown) tris += n.tris
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
-    hud.textContent = `${about}\n${shown.length} tiles, ${(tris / 1e6).toFixed(2)} M triangles, building ${jobs.size + queue.length}\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}\ncam=${c}${stale ? '\nTHE BAKE IS STALE: run node scripts/v8-bake.mjs' : ''}`
+    camText = `cam=${c}`
+    hudText.textContent = `${about}\n${shown.length} tiles, ${(tris / 1e6).toFixed(2)} M triangles, building ${jobs.size + queue.length}\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}; C = copy coords${stale ? '\nTHE BAKE IS STALE: run node scripts/v8-bake.mjs' : ''}\n${camText}`
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }
   requestAnimationFrame(frame)
