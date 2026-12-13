@@ -18,7 +18,7 @@ Run it: `npm start`, then `http://localhost:6271/v7.html` (`?w=<bake>` picks a b
 | No survivable drop into a place with no way out | The gate floods the built ground forward and backward from the start; a floor reached alive and never left is a trap, and the repair stage gives each one a way out |
 | Snow: sloping cliffs, few sheer or concave ones, less walkable ground accepted | Scarps: 70% of the snow rooms seeded on a fall steeper than 0.6 are left as slopes of 50-62 degrees that nobody stands on, with ribs down their fall lines and no lean; 42% of the snow's cells are scarp |
 
-Open against the ledger: C60 (total reach on foot against forced swimming; v7 builds no swim gate).
+Topher's review of v7 (2026-12-13) and the plan that answers it: `13-terrain-v8-plan.md`. C60 is settled against v7's rule: small remote pieces may stand cut off, and some regions are reached only by swimming.
 
 ## The plan (`plan.js`)
 
@@ -110,7 +110,7 @@ No place is a trap, apart or one-way. What is left is slivers: 4 traps (1 m2 eac
 ## Known gaps
 
 - **Four trap footholds, 1 m2 each**, at (-660, 476), (-347, 347), (472, -5) and (79, -473). Three are a single level node on a snow scarp whose slope runs out over a deadly drop; one is a mud foothold under a 0.6 m bank the gate's walker will not climb because the bank is too steep to stand on. Forced plains do not remove them.
-- **Slivers are not joined.** 1.0 ha of standable ground (0.25%) in patches under 12 m2 with no level core is reported and left; three quarters of it is in the snow. Whether such ground counts as "flat enough to walk" is Topher's to rule.
+- **Slivers are not joined.** 1.0 ha of standable ground (0.25%) in patches under 12 m2 with no level core is reported and left; three quarters of it is in the snow. Topher has since ruled that small isolated pieces may stand cut off (2026-12-13).
 - **The gate does not see a slope that ends over a drop.** Its walker slides down ground too steep to stand on, and only ground that can be stood on is classed, so a scarp that runs out over a cliff with no foothold on it is not reported.
 - **Ladders are many and some are tall**: 691, of which 138 plan ladders exceed 16 m and the tallest is 41 m, against "occasionally placing a ladder". The count is what joining every room costs on this land; `LADDER` and `TALL` in `plan.js` set where a tunnel is tried first.
 - **Fewer spans than v6** (154 deck spans and arches against 414), because each must join two stretches of path and fit the ground. `CROSS`, `SIDE` and the five lines per pair are the knobs. Crossovers are thick in the jungle and canyon and thin in the forest and desert, where the ground has few chasms.
@@ -118,7 +118,8 @@ No place is a trap, apart or one-way. What is left is slivers: 4 traps (1 m2 eac
 - **Looks unfinished**: bars of mud are rectangles, deep water is paler than shallow, a tall ladder is a bare run of rungs up a wall.
 - **One seed.** No other seed has been baked or gated.
 - **Quest 2 cost unmeasured**; nothing in the game reads v7.
-- **C60 is open**: v7 builds no swim gate, and every crossing is walkable or waded.
+- **The gate walks the sea bed** down to 0.6 m under the sea, so ground joined only through the surf counts as joined. With the walker kept out of the sea, 4.2 ha falls off the main ground: 2.9 ha of canyon (1.92 ha of it one region at (1022, 582), standing 22 m up inside cliffs), 0.5 ha forest, 0.4 ha jungle, 0.4 ha desert. Probe: `node tmp/v7/dry-coast.mjs <floor scan cache>`.
+- **No swim gate**: every crossing is walked or waded.
 
 ## Scratch tools (`tmp/v7/`, not in git)
 

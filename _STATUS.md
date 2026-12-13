@@ -112,4 +112,6 @@ No trail room has a bridge or deck (R4). The other 35 rooms were never built on 
 
 **Seed 1.** 412.9 ha can be stood on; 99.75% is joined to the start both ways, and nothing the size of a place is a trap, cut off or one-way. The rest is slivers under 12 m2, 4 of them traps of 1 m2, on which `--strict` fails. 124 crossovers (54 rope bridges, 33 plank walks, 10 logs, 27 rock arches), 142 tunnels, 691 ladders, 274 swamp crossings; no two hitboxes touch. Scarps take 41.7% of the snow.
 
-**Not done.** One seed. Nothing in the game reads it. Quest 2 cost unmeasured. C60 (total reach on foot against forced swimming) is open, and whether slivers count as walkable ground is unruled.
+**Not done.** One seed. Nothing in the game reads it. Quest 2 cost unmeasured.
+
+**Reviewed 2026-12-13:** "another substantial improvement", with parts "going in a direction that doesn't fit my vision". The twelve points, the causes found in v7 and the plan for v8 are in `design/pocket/13-terrain-v8-plan.md`; v8 is planned, not started, and waits on Topher's go and on C61 to C63. In short: bridges and ladders only where needed and priced by length, the snow back to natural mountains with paths carved in (the first v6, `b28a286`, is the reference), varied canyon walls and swamp depths, an irregular coast, and an experiment that splits the island into about 10 ordered sectors each holding every biome. Small remote pieces may now stand cut off (C60 settled). v7's gate wrongly joins 4.2 ha through the surf, one 1.92 ha canyon region included.

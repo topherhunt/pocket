@@ -16,7 +16,7 @@ What has to be decided and built to put the game's counts, distances and placeme
 - **One link graph** joining every room that is stood on (v7 seed 1): 7,165 level borders, 601 ladders, 142 tunnels, 188 ramps across snow scarps, 274 swamp channel crossings (plank walks, logs, bars of mud), and 124 crossover spans over lower ground (54 rope bridges, 33 plank walks, 10 fallen logs, 27 rock arches); the repair stage adds 96 ladders and 108 logs and plank walks on the ground as built. Each border is classed by step: walked both ways under 0.9 m, one way down under 2.5 m, hurts, deadly, water.
 - **Walking distance in metres** along the graph is computable (from the start, from any room); nothing exposes it yet.
 - **Coast rooms and dead-end rooms** are identifiable from the graph and the sea; neither is tagged yet, and coast kind (beach, low rocky ledge, high bank) is not recorded.
-- **Reach:** on v7 seed 1 every place a walker can stand is joined to the start both ways on foot, with no hurtful drop needed and no survivable drop into a dead end; what is left out is slivers (edges and creases under 12 m2 with no level core, 0.25% of standable ground). This is measured on the built ground by `scripts/check-v7-walk.mjs` (`11-terrain-v7.md` "The walk gate"). It leaves no room for a forced swim (C60).
+- **Reach:** on v7 seed 1 every place a walker can stand is joined to the start both ways on foot, with no hurtful drop needed and no survivable drop into a dead end; what is left out is slivers (edges and creases under 12 m2 with no level core, 0.25% of standable ground). This is measured on the built ground by `scripts/check-v7-walk.mjs` (`11-terrain-v7.md` "The walk gate"), whose walker also wades the sea's edge: 4.2 ha of that is joined only through the surf. v7 leaves no room for a forced swim.
 - **Size spread:** most rooms are tiny (about 200 m2), a few are vast; any rule that needs a given floor area can be met by only a small share of rooms.
 - **Not there:** a unit about 300 m across; glades and a per-room path graph; doors between big rooms; roads or a road hierarchy; a per-room level baseline; caves and underworld (planned separately); rivers outside the swamp.
 
@@ -257,11 +257,11 @@ What has to be decided and built to put the game's counts, distances and placeme
 **Old rule(s):**
 - No swimming at first; swimming comes from a tamed water creature about 50-75% of the way to the Vault, only in the swamp; swimming is forced: you cannot proceed past a point, or reach someone whose help you need (their hut), unless you swim, and learning it "opens a new region" (ledger "No swimming at first", "Swimming is forced", "Swimming stands between you and Morrowmaw") [per room].
 - Wading under 1 m anywhere; deeper blocks until you swim; water cushions a fall (ledger "Movement and water") [metres].
-- Open conflict C60: Topher on 2026-12-13: "All flat-enough-to-walk portions of the world should be pathable to all other flat-enough-to-walk portions"; none left unreachable. It conflicts with "Swimming is forced". The ledger's reading until settled: the terrain generator joins everything on foot (fords under 1 m, planks, logs, ladders, tunnels); a swim-only stretch is authored later by the questline, by leaving out or breaking chosen crossings at a chokepoint; v7 builds no swim gate.
+- C60, settled 2026-12-13: small remote pieces of walkable ground may stand cut off, some regions are reached only by swimming, and water is a barrier (ledger "Walkable ground is joined, small remote pieces excepted"). v7 builds no swim gate; v8's plan leaves swim-only regions outside its budget for cut-off ground (`13-terrain-v8-plan.md`).
 - The hermit reachable only by swimming, the `swimquest` hook in a swamp room, the swamp channels per room (Creatures and trainers) [per room].
-**Why it does not transfer:** forced swimming assumed rooms and doors that water could wall off; v6 and v7 make everything reachable on foot.
+**Why it does not transfer:** forced swimming assumed rooms and doors that water could wall off; v6 and v7 make everything reachable on foot, and no terrain yet builds a region behind water.
 **To decide:**
-- Q63. C60: when a swim gate is authored, is it a removed or broken crossing at a chosen chokepoint, a deep channel kept deliberately across a link, or one swim-only region (and which)?
+- Q63. When a swim gate is authored, is it a removed or broken crossing at a chosen chokepoint, a deep channel kept deliberately across a link, or one swim-only region (and which)?
 - Q64. What reaches which chokepoint: must the swim gate wall off a region that is worth reaching (a hut, the region beyond), and how does it keep the rest of the "reachable from all other walkable ground" guarantee?
 - Q65. Is the 50-75% of the way to the Vault measured in walking metres, in levels, or in quest gates?
 **Needs from the terrain:** a flag per ford, plank and log link marking whether it may be removed for a swim gate, with a way to list the regions each removal would cut off.
@@ -309,7 +309,7 @@ Taken from the docs; the code has not been audited.
 - Ratios and rates: a wild fight every 10-40 m, hearing range 18 m, a trainer every 4-10 wild fights, 5% restock per dusk or dawn, roads hold about a fifth of the creatures, up to 6 a side, 3% of the whole game per kind at most, level cost 8 fights, 1.12 per level of gap, tier worth 8 and 7 levels, night lifts one level.
 - Targets: 20-30 fights an hour, 1,500-2,000 fights, 30 human hours to the Vault, the strongest about L50, the first settlement at L3-5.
 - Metres already: the hut 10-30 m from the shore, human villages within 1 km of the coast, the v3 dwelling spacings (footprints under 32 m, hermit 60-280 m off a road, 400 m apart, 100 m clear of corruption), the 48 m spawn cells, nests within 40 m, the travelspace at 1/20, route directions 1,500 m, hearsay 2,600 m, the 0.5 m near-camera mesh.
-- Terrain-level, set by v6 and v7 (`10-terrain-v6.md`, `11-terrain-v7.md`): bridges go somewhere, everything is reachable on foot (C60), no survivable dead end, snow cliffs slope, most walking at most 20 degrees.
+- Terrain-level, set by v6 and v7 (`10-terrain-v6.md`, `11-terrain-v7.md`): bridges go somewhere, everything but small remote pieces and swim-only regions is reachable on foot, no survivable dead end, snow cliffs slope, most walking at most 20 degrees.
 
 ## Order of work
 
@@ -318,7 +318,7 @@ Taken from the docs; the code has not been audited.
 - Next: roads (Q60-Q62) and the coast, dead-end and chokepoint flags, since the danger gradient, trainers, hermits, docks and gates read them.
 - Then the level field (Q34-Q36, Q43), because guardians, medals, quest gates, apex lairs and creature tiers all take their level from it.
 - Settlements need the pad decision (Q11) before portals, the Vault, hermits and the opening can be placed; the opening (Q29-Q33) is the first playable slice.
-- Guardians and gates (Q38-Q42, Q63-Q64) come after levels and chokepoints; swimming gates after C60 is ruled.
+- Guardians and gates (Q38-Q42, Q63-Q64) come after levels and chokepoints; swimming gates once a terrain builds swim-only regions.
 - Saves, netplay, the bake, the sim and the gate scripts (Q69-Q73) move last, but the id scheme (Q71) is chosen early so nothing new keys on a room id.
 
 ## Not covered
