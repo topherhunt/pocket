@@ -1,6 +1,6 @@
 # Terrain v8: the plan
 
-A plan, awaiting Topher's go. Nothing here is built. It answers his review of v7 (2026-12-13; the rulings are in `00-requirements.md` World and rooms, the conflicts are C61 to C63). v7 is `11-terrain-v7.md`; the look to get back to in the snow is the first v6, commit `b28a286`.
+**History, not spec.** The plan as written before v8 was built, kept for the causes it found in v7; what was built is `../pocket/13-terrain-v8.md`. It answers Topher's review of v7 (2026-12-13; the rulings are in `00-requirements.md` World and rooms, the conflicts are C61 to C63). v7 is `11-terrain-v7.md`; the look to get back to in the snow is the first v6, commit `b28a286`.
 
 ## What was asked, as understood
 

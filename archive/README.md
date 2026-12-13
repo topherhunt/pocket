@@ -16,6 +16,14 @@ Each subfolder answers three questions: what it is, why it is parked, and what w
 
 **It carries its own gate.** `archive/aurora-mesh/check-aurora-mesh.mjs` asserts its geometry, its noise budget, its meander and its shader hygiene, so it stays known-good rather than rotting into something that would need a week of re-tuning on the day it is wanted. Run it by hand -- `node archive/aurora-mesh/check-aurora-mesh.mjs` -- because it is deliberately **not** in `npm run check`: live code must not depend on this folder, and that includes the suite that gates live code. It shares the redeclaration scanner at `scripts/lib/glsl-scope.mjs` with `scripts/check-daynight.mjs`, which is the one dependency direction allowed here (archive may import from the tree, never the reverse). If the Quest measurement comes back favourable and the mesh is never wanted again, delete the folder and its gate together.
 
+## v6-1-b28a286/
+
+Stills (12) and a README for v6.1, the first v6 terrain generator (commit `b28a286`). Unlike the other folders here its code is live beside the tree's: `src/v6-1/`, `scripts/v6-1-bake.mjs` and `v6-1.html`, the committed files with only paths changed.
+
+**Why it is kept.** Topher named its snowy range the look to get back to (2026-12-13): natural mountains with paths carved in. v8's snow is judged against it.
+
+**What would retire it:** a terrain version whose snow he rules as good or better. Then delete `src/v6-1/`, the bake script and the page, and keep the stills.
+
 ## v6-a0f6049-provisional-winner/
 
 Stills (76), clips (6) and a README for the v6 terrain generator as of commit `a0f6049`, which Topher ruled the provisional winner on 2026-12-13 ("by far the best-looking one so far"). The generator itself is not copied here: it is `src/v6/`, `scripts/v6-bake.mjs` and `v6.html`, still in the tree. Open `index.html` for the gallery; the README holds the ruling, the build, the known faults and the exact steps to return to it. About 87 MB of media, which the owner decides whether to commit.

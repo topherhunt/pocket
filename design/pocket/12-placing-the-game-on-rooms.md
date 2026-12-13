@@ -257,7 +257,7 @@ What has to be decided and built to put the game's counts, distances and placeme
 **Old rule(s):**
 - No swimming at first; swimming comes from a tamed water creature about 50-75% of the way to the Vault, only in the swamp; swimming is forced: you cannot proceed past a point, or reach someone whose help you need (their hut), unless you swim, and learning it "opens a new region" (ledger "No swimming at first", "Swimming is forced", "Swimming stands between you and Morrowmaw") [per room].
 - Wading under 1 m anywhere; deeper blocks until you swim; water cushions a fall (ledger "Movement and water") [metres].
-- C60, settled 2026-12-13: small remote pieces of walkable ground may stand cut off, some regions are reached only by swimming, and water is a barrier (ledger "Walkable ground is joined, small remote pieces excepted"). v7 builds no swim gate; v8's plan leaves swim-only regions outside its budget for cut-off ground (`13-terrain-v8-plan.md`).
+- C60, settled 2026-12-13: small remote pieces of walkable ground may stand cut off, some regions are reached only by swimming, and water is a barrier (ledger "Walkable ground is joined, small remote pieces excepted"). v7 builds no swim gate; v8 builds none either: its cut-off ground is isles of at most 10,000 m2 (`13-terrain-v8.md`, Links).
 - The hermit reachable only by swimming, the `swimquest` hook in a swamp room, the swamp channels per room (Creatures and trainers) [per room].
 **Why it does not transfer:** forced swimming assumed rooms and doors that water could wall off; v6 and v7 make everything reachable on foot, and no terrain yet builds a region behind water.
 **To decide:**

@@ -18,7 +18,7 @@ Run it: `npm start`, then `http://localhost:6271/v7.html` (`?w=<bake>` picks a b
 | No survivable drop into a place with no way out | The gate floods the built ground forward and backward from the start; a floor reached alive and never left is a trap, and the repair stage gives each one a way out |
 | Snow: sloping cliffs, few sheer or concave ones, less walkable ground accepted | Scarps: 70% of the snow rooms seeded on a fall steeper than 0.6 are left as slopes of 50-62 degrees that nobody stands on, with ribs down their fall lines and no lean; 42% of the snow's cells are scarp |
 
-Topher's review of v7 (2026-12-13) and the plan that answers it: `13-terrain-v8-plan.md`. C60 is settled against v7's rule: small remote pieces may stand cut off, and some regions are reached only by swimming.
+Topher's review of v7 (2026-12-13) and the version that answers it: `13-terrain-v8.md`. C60 is settled against v7's rule: small remote pieces may stand cut off, and some regions are reached only by swimming.
 
 ## The plan (`plan.js`)
 
