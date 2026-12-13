@@ -16,6 +16,14 @@ Each subfolder answers three questions: what it is, why it is parked, and what w
 
 **It carries its own gate.** `archive/aurora-mesh/check-aurora-mesh.mjs` asserts its geometry, its noise budget, its meander and its shader hygiene, so it stays known-good rather than rotting into something that would need a week of re-tuning on the day it is wanted. Run it by hand -- `node archive/aurora-mesh/check-aurora-mesh.mjs` -- because it is deliberately **not** in `npm run check`: live code must not depend on this folder, and that includes the suite that gates live code. It shares the redeclaration scanner at `scripts/lib/glsl-scope.mjs` with `scripts/check-daynight.mjs`, which is the one dependency direction allowed here (archive may import from the tree, never the reverse). If the Quest measurement comes back favourable and the mesh is never wanted again, delete the folder and its gate together.
 
+## v6-a0f6049-provisional-winner/
+
+Stills (76), clips (6) and a README for the v6 terrain generator as of commit `a0f6049`, which Topher ruled the provisional winner on 2026-12-13 ("by far the best-looking one so far"). The generator itself is not copied here: it is `src/v6/`, `scripts/v6-bake.mjs` and `v6.html`, still in the tree. Open `index.html` for the gallery; the README holds the ruling, the build, the known faults and the exact steps to return to it. About 87 MB of media, which the owner decides whether to commit.
+
+**Why it is parked.** v7 (`src/v7`, `design/pocket/11-terrain-v7.md`) is a separate copy that fixes its faults (bridges to dead ends, unreachable ground, one bridge form, canyon-like snow); this folder is the reference for what to keep.
+
+**What would bring it back:** a later terrain version that loses its look (carved pathways and grooves, land first, thousands of small tilted rooms, many bridges, per-biome cliff styles). Compare against these stills, then regress as the README describes.
+
 ## aurora-dragons/
 
 The Aurora world's fen dragon (`fen-dragon.glb` + its texture), the dragon egg prop (`egg-dragon.glb` + texture) and three dragon sounds (roar, growl, wingbeats). Parked because Pocket has only roster creatures; the dragon renderer and roosts are deleted, and their flight behaviour lives on as the unwired toolkit `src/sim/flight.js` (design/pocket/creatures/flight-toolkit.md). What would bring them back: a roster creature that wants this body or these sounds -- copy the file into `public/` and wire it from the roster, not from a dragon layer.

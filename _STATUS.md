@@ -8,7 +8,7 @@ Written 2026-12-03 by the terrain session, for whoever restarts the island terra
 - The one thing Topher accepted is the macro elevation profile: solid ground, 344 m summit, ten distinct tops. It is not 400-500 m, and no working rooms stand on it.
 - Nothing from this session is committed. The bake on disk and in the game is still the first rejected pass.
 - That session did not find a way to hold all the goals at once. The section "The hard problems" says why, as far as it is understood.
-- A second session then took Topher's fresh-start brief (ledger: "Wide open to the eye, a graph underfoot", conflicts C55-C58) and built a new generator from scratch beside v5: "The v6 experiment" below. Topher's verdict (2026-12-11, in the ledger as "The v6 island, judged"): the macro look and the per-biome landforms from a 3D field are keepers; the walked ground is rejected (unwalked mountains, flat shelves with no smaller octave of paths and walls). He asked for a layered generator (macro terrain, biome landforms, then paths and ledges grown on the result), and v6 was rebuilt that way: "v6, rebuilt in layers" below. It awaits his eye.
+- A second session then took Topher's fresh-start brief (ledger: "Wide open to the eye, a graph underfoot", conflicts C55-C58) and built a new generator from scratch beside v5: "The v6 experiment" below. Topher's verdict (2026-12-11, in the ledger as "The v6 island, judged"): the macro look and the per-biome landforms from a 3D field are keepers; the walked ground is rejected (unwalked mountains, flat shelves with no smaller octave of paths and walls). He asked for a layered generator (macro terrain, biome landforms, then paths and ledges grown on the result), and v6 was rebuilt that way: "v6, rebuilt in layers" below. He ruled that rebuild (commit `a0f6049`) the provisional winner on 2026-12-13, "by far the best-looking one so far"; it is archived for regression in `archive/v6-a0f6049-provisional-winner/`. The same ruling listed faults (bridges to nowhere, ground nobody can reach, drops into dead ends, a canyon-like snow crown), and v7 answers them: "v7" below. It awaits his eye.
 
 ## Goals
 
@@ -42,7 +42,8 @@ My reading of how Topher has ranked these when they pulled apart. The first is h
 | Mountain pass (bake `fdc07a0ed0b2b13c`) | `peaks.js`: unwalked rock massifs standing on the room ground, crown to 411 m | Rejected: "a mass of much lower land with a few unclimbable spiky peaks". Still the bake on disk |
 | Solid ground ("g2") | `baseOf` grades raised per biome (snow 1.35, canyon 1.2, jungle 1.1, forest 0.6, desert 0.45, swamp 0.012), valleys cut along three noise scales, rock only as a crown on high ground | Macro profile accepted: 344 m summit, ten tops, mean 81 m, 35% of land over 100 m. Shown as a massing preview only, so "you lost the rooms" |
 | v6, first version (commit `b28a286`) | A new generator: 92 shelves and cliffs as one 3D field, trails around the rock | Judged 2026-12-11: macro look and per-biome landforms kept; walked ground rejected (unwalked mountainsides, flat shelves with nothing smaller on them) |
-| v6, rebuilt in layers | Land first (macro, then a landform per biome), then about 9,000 small tilted rooms cut from it as one island-wide graph; ledges wherever two rooms' planes part | Awaiting Topher's eye; see "v6, rebuilt in layers" |
+| v6, rebuilt in layers | Land first (macro, then a landform per biome), then about 9,000 small tilted rooms cut from it as one island-wide graph; ledges wherever two rooms' planes part | Ruled the provisional winner 2026-12-13; see "v6, rebuilt in layers" |
+| v7 | v6 with every standable place joined both ways on the built ground, bridges only as crossovers, fallen logs, rock arches, winding tunnels, ladders, a mazelike swamp, sloping snow scarps | Awaiting Topher's eye; see "v7" |
 | Trail rooms (C53) | Each steep room's ground cut into level benches (9-12 m cliffs in forest, 25-30 m in canyon, jungle and snow), ramps along the cliffs at 17 degrees, glades and corridors on the benches | Rejected (C54): overt stair steps with blatant obstacles between them |
 
 Trail rooms as measured before the verdict (`tmp/vert/rooms.html` has the stills):
@@ -93,7 +94,7 @@ No trail room has a bridge or deck (R4). The other 35 rooms were never built on 
 
 ## v6, rebuilt in layers
 
-`src/v6/` (nothing shared with v5), baked by `node scripts/v6-bake.mjs island 1`, viewed at `v6.html`. How it works, the measurements and the known gaps: `design/pocket/10-terrain-v6.md`. Stills and fly-through recordings: `tmp/v6/stills.html` (served at `/tmp/v6/stills.html`). The rebuild is uncommitted; the bake (`public/world-v6/island`) is gitignored.
+`src/v6/` (nothing shared with v5), baked by `node scripts/v6-bake.mjs island 1`, viewed at `v6.html`. How it works, the measurements and the known gaps: `design/pocket/10-terrain-v6.md`. Stills and fly-through recordings: `tmp/v6/stills.html` (served at `/tmp/v6/stills.html`). Committed as `a0f6049`; the bake (`public/world-v6/island`) is gitignored. Stills, clips and how to get back to it: `archive/v6-a0f6049-provisional-winner/`.
 
 **The idea.** The land comes first and is never quantized: a macro shape, then one landform per biome. Pathability is cut from it afterwards as small tilted rooms, each its own plane, so a ledge stands wherever two planes part and dies out where they cross. The rooms and their crossings are one graph over the island (C55); rock arches and rope bridges carry paths over the rooms below. Trees and boulders are decoration (C57).
 
@@ -101,4 +102,14 @@ No trail room has a bridge or deck (R4). The other 35 rooms were never built on 
 
 **Seen in stills.** Reads best: the island from the air, the jungle pillars with arches and bridges, canyon plateaus and slots, the swamp's channels, jagged ledges on forest slopes. Weak: at eye level the floors are large fields of one colour; snow has more 20-30 degree ground than the ruling allows; trees and boulders are placeholders.
 
-**Not done.** No gate or test, one seed, no v5 system (creatures, places, game client) knows about it, Quest 2 cost unmeasured. R1-R18 and the per-room quotas were not consulted (C59, open).
+**Not done.** No gate or test, one seed, no v5 system (creatures, places, game client) knows about it, Quest 2 cost unmeasured. R1-R18 bind v5 only and the per-room quotas wait on a mapping to small rooms (C59, settled; the questions are in `design/pocket/12-placing-the-game-on-rooms.md`).
+
+## v7
+
+`src/v7/` (a copy of v6, changed), baked by `node scripts/v7-bake.mjs island 1`, viewed at `v7.html`, gated by `node scripts/check-v7-walk.mjs 1 --strict`. How it works, the measurements and the known gaps: `design/pocket/11-terrain-v7.md`. Stills and clips: `tmp/v7/gallery/index.html` (served at `/tmp/v7/gallery/index.html`). Uncommitted; the bake (`public/world-v7/island`) is gitignored.
+
+**What changed from v6.** The plan joins every standable room both ways (ladders, tunnels, fords), builds spans only as crossovers between two stretches of path, gives every built thing a hitbox, and leaves most steep snow rooms as sloping scarps. A walk gate then reads the ground as built, and a repair stage joins what the build left apart.
+
+**Seed 1.** 412.9 ha can be stood on; 99.75% is joined to the start both ways, and nothing the size of a place is a trap, cut off or one-way. The rest is slivers under 12 m2, 4 of them traps of 1 m2, on which `--strict` fails. 124 crossovers (54 rope bridges, 33 plank walks, 10 logs, 27 rock arches), 142 tunnels, 691 ladders, 274 swamp crossings; no two hitboxes touch. Scarps take 41.7% of the snow.
+
+**Not done.** One seed. Nothing in the game reads it. Quest 2 cost unmeasured. C60 (total reach on foot against forced swimming) is open, and whether slivers count as walkable ground is unruled.

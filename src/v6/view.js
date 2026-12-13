@@ -1,4 +1,4 @@
-// Viewer for the v6 island: the baked coarse tiles (scripts/v6-bake.mjs) far off, finer ones built in workers near the camera. URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&lod=1&fine=0. Drag to look, WASD/QE to fly, shift for speed, G to walk; the address bar follows the camera.
+// Viewer for the v6 island: the baked coarse tiles (scripts/v6-bake.mjs) far off, finer ones built in workers near the camera. URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&lod=1&fine=0. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 
 const q = new URLSearchParams(location.search), name = q.get('w') ?? 'island', base = `/world-v6/${name}`
@@ -336,18 +336,30 @@ else setCam((q.get('cam') ?? `${st.x},${st.y + 70},${st.z + 190},${st.x},${st.y 
 window.__cam = (...c) => setCam(c)
 window.__eye = setEye
 
-const keys = new Set()
-addEventListener('keydown', (e) => {
-  keys.add(e.code)
-  if (e.code !== 'KeyG') return
-  // Walking starts on the ground under the camera.
+// Flying as in v2-v3 (src/player.js LOCOMOTION): speed runs from LOW m/s at 2 m above the ground to HIGH at 500 m, and the camera keeps CLEAR m off the ground.
+const keys = new Set(), canvas = renderer.domElement, LOW = 10, HIGH = 1000, CLEAR = 2, DOUBLE_TAP_MS = 320
+let tap = 0
+// Walking starts on the ground under the camera.
+function toggleWalk() {
   let g = groundAt(camera.position.x, camera.position.y, camera.position.z)
   if (Number.isNaN(g)) g = groundAt(camera.position.x, 900, camera.position.z)
   walk = !walk && !Number.isNaN(g)
-  feet = g; fall = 0; tall = TALL
+  feet = g; fall = 0; tall = TALL; tap = 0
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space') e.preventDefault()
+  if (e.repeat) return
+  keys.add(e.code)
+  if (e.code === 'KeyG') toggleWalk()
+  if (e.code !== 'Space') return
+  // Space takes off from a walk; a double tap in flight lands.
+  const now = performance.now()
+  if (walk || now - tap < DOUBLE_TAP_MS) toggleWalk(); else tap = now
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
-renderer.domElement.addEventListener('pointermove', (e) => { if (e.buttons & 1) { yaw -= e.movementX * 0.004; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.004)); aim() } })
+addEventListener('blur', () => keys.clear())
+canvas.addEventListener('click', () => { if (document.pointerLockElement !== canvas) canvas.requestPointerLock() })
+addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)) } })
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() })
 
 const S = index.stats, about = `v6 "${name}", seed ${index.seed}: ${S.rooms} rooms, ${S.spans} spans (${S.arches} rock arches), ${((100 * S.reachCells) / S.cells).toFixed(0)}% of the ground reached on foot from the start`
@@ -355,7 +367,7 @@ let last = performance.now(), stamp = 0
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000), p = camera.position
   last = now
-  const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), u = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)
+  const f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), shift = keys.has('ShiftLeft') || keys.has('ShiftRight'), u = (keys.has('Space') ? 1 : 0) - (shift ? 1 : 0)
   if (!tick) lod()
   if (settle) {
     const g = groundAt(p.x, 900, p.z)
@@ -364,7 +376,7 @@ function frame(now) {
     if (window.__idle && tick > 3) settle = false
   } else if (walk) {
     // On foot: a rise of up to STEP within reach of a stride is climbed, anything taller stops you, and any drop is taken.
-    const speed = (keys.has('ShiftLeft') ? 11 : 4.5) * dt, dx = Math.sin(yaw) * f - Math.cos(yaw) * s, dz = Math.cos(yaw) * f + Math.sin(yaw) * s, l = Math.hypot(dx, dz)
+    const speed = (shift ? 11 : 4.5) * dt, dx = Math.sin(yaw) * f - Math.cos(yaw) * s, dz = Math.cos(yaw) * f + Math.sin(yaw) * s, l = Math.hypot(dx, dz)
     if (l > 0) {
       const ahead = groundAt(p.x + (dx / l) * 0.6, feet + 1.5, p.z + (dz / l) * 0.6)
       if (ahead - feet <= STEP) { p.x += (dx / l) * speed; p.z += (dz / l) * speed }
@@ -375,10 +387,12 @@ function frame(now) {
     }
     p.y = feet + tall
   } else if (f || s || u) {
-    const speed = (keys.has('ShiftLeft') ? 160 : 28) * dt
+    // The ground is looked for from just over the camera, then from the sky (the camera is under an overhang or in the rock), else it is the sea.
+    const under = () => { let g = groundAt(p.x, p.y + CLEAR, p.z); if (Number.isNaN(g)) g = groundAt(p.x, 900, p.z); return Number.isNaN(g) ? 0 : Math.max(g, 0) }
+    const speed = (LOW + (HIGH - LOW) * Math.max(0, Math.min(1, (p.y - under() - 2) / 498))) * dt
     p.x += (Math.sin(yaw) * Math.cos(pitch) * f - Math.cos(yaw) * s) * speed
     p.z += (Math.cos(yaw) * Math.cos(pitch) * f + Math.sin(yaw) * s) * speed
-    p.y += (Math.sin(pitch) * f + u) * speed
+    p.y = Math.max(p.y + (Math.sin(pitch) * f + u) * speed, under() + CLEAR)
   }
   aim()
   lod()
@@ -391,7 +405,7 @@ function frame(now) {
     let tris = 0
     for (const n of shown) tris += n.tris
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
-    hud.textContent = `${about}\n${shown.length} tiles, ${(tris / 1e6).toFixed(2)} M triangles, building ${jobs.size + queue.length}\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, G = fly' : 'flying: WASD + Q/E, shift = fast, G = walk'}; drag to look\ncam=${c}${stale ? '\nTHE BAKE IS STALE: run node scripts/v6-bake.mjs' : ''}`
+    hud.textContent = `${about}\n${shown.length} tiles, ${(tris / 1e6).toFixed(2)} M triangles, building ${jobs.size + queue.length}\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}\ncam=${c}${stale ? '\nTHE BAKE IS STALE: run node scripts/v6-bake.mjs' : ''}`
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }
   requestAnimationFrame(frame)

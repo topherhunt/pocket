@@ -1,0 +1,458 @@
+[
+ {
+  "group": "Whole island",
+  "label": "far",
+  "query": "cam=0,1500,3300,0,100,0",
+  "caption": "From the south: forest, swamp (left), canyon (right), snow crown"
+ },
+ {
+  "group": "Whole island",
+  "label": "far-north",
+  "query": "cam=0,1500,-3300,0,100,0",
+  "caption": "From the north: desert (right) and jungle (left) under the crown"
+ },
+ {
+  "group": "Whole island",
+  "label": "far-east",
+  "query": "cam=3300,1500,0,0,100,0",
+  "caption": "From the east: canyon in front"
+ },
+ {
+  "group": "Whole island",
+  "label": "far-west",
+  "query": "cam=-3300,1500,0,0,100,0",
+  "caption": "From the west: swamp in front"
+ },
+ {
+  "group": "Whole island",
+  "label": "map",
+  "query": "cam=0,3600,40,0,0,0",
+  "caption": "Straight down on the whole island"
+ },
+ {
+  "group": "Whole island",
+  "label": "over",
+  "query": "cam=125,300,1750,125,60,1150",
+  "caption": "Over the start coast: forest up to the snow, canyon to the right"
+ },
+ {
+  "group": "Whole island",
+  "label": "mid",
+  "query": "cam=-420,150,820,-520,60,640",
+  "caption": "Forest slope: ledges, worn tracks, the swamp beyond"
+ },
+ {
+  "group": "Forest",
+  "label": "forest-oblique",
+  "query": "cam=0,380,1520,0,60,720",
+  "caption": "Forest from off the coast"
+ },
+ {
+  "group": "Forest",
+  "label": "forest-map",
+  "query": "cam=0,620,840,0,0,800",
+  "caption": "Forest from straight above: the rooms, ledges and crossings"
+ },
+ {
+  "group": "Swamp",
+  "label": "swamp-oblique",
+  "query": "cam=-1472,300,390,-697,10,185",
+  "caption": "Swamp from off the coast"
+ },
+ {
+  "group": "Swamp",
+  "label": "swamp-map",
+  "query": "cam=-775,620,245,-775,0,205",
+  "caption": "Swamp from straight above: the rooms, ledges and crossings"
+ },
+ {
+  "group": "Desert",
+  "label": "desert-oblique",
+  "query": "cam=-874,380,-1244,-414,60,-589",
+  "caption": "Desert from off the coast"
+ },
+ {
+  "group": "Desert",
+  "label": "desert-map",
+  "query": "cam=-460,620,-615,-460,0,-655",
+  "caption": "Desert from straight above: the rooms, ledges and crossings"
+ },
+ {
+  "group": "Jungle",
+  "label": "jungle-oblique",
+  "query": "cam=874,380,-1244,414,60,-589",
+  "caption": "Jungle from off the coast"
+ },
+ {
+  "group": "Jungle",
+  "label": "jungle-map",
+  "query": "cam=460,620,-615,460,0,-655",
+  "caption": "Jungle from straight above: the rooms, ledges and crossings"
+ },
+ {
+  "group": "Canyon",
+  "label": "canyon-oblique",
+  "query": "cam=1473,380,390,698,60,185",
+  "caption": "Canyon from off the coast"
+ },
+ {
+  "group": "Canyon",
+  "label": "canyon-map",
+  "query": "cam=775,620,245,775,0,205",
+  "caption": "Canyon from straight above: the rooms, ledges and crossings"
+ },
+ {
+  "group": "Snow",
+  "label": "snow-oblique",
+  "query": "cam=350,520,500,0,250,0",
+  "caption": "The snow crown"
+ },
+ {
+  "group": "Snow",
+  "label": "snow-map",
+  "query": "cam=0,820,40,0,200,0",
+  "caption": "The crown from straight above"
+ },
+ {
+  "group": "Forest",
+  "label": "forest-low",
+  "query": "cam=228,160,1000,228,60,814",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Forest",
+  "label": "forest-low2",
+  "query": "cam=-360,200,760,-505,74,692",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Jungle",
+  "label": "jungle-low",
+  "query": "cam=109,160,-700,109,45,-905",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Jungle",
+  "label": "jungle-low2",
+  "query": "cam=560,150,-960,383,6,-1111",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Canyon",
+  "label": "canyon-low",
+  "query": "cam=1000,160,-100,1183,26,-270",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Canyon",
+  "label": "canyon-low2",
+  "query": "cam=1020,150,360,1199,4,188",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Desert",
+  "label": "desert-low",
+  "query": "cam=-300,140,-800,-463,25,-937",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Desert",
+  "label": "desert-low2",
+  "query": "cam=-120,230,-440,-241,126,-567",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Swamp",
+  "label": "swamp-low",
+  "query": "cam=-700,70,-50,-812,6,-190",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Swamp",
+  "label": "swamp-low2",
+  "query": "cam=-700,80,500,-832,5,410",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Snow",
+  "label": "snow-low",
+  "query": "cam=-300,380,60,-479,250,-108",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Snow",
+  "label": "snow-low2",
+  "query": "cam=150,400,560,21,285,421",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Snow",
+  "label": "snow-low3",
+  "query": "cam=420,380,240,273,288,124",
+  "caption": "Low over the ground: paths, ledges and spans"
+ },
+ {
+  "group": "Forest",
+  "label": "start",
+  "query": "eye=125,1264,0,1",
+  "caption": "The start, on foot"
+ },
+ {
+  "group": "Forest",
+  "label": "forest",
+  "query": "eye=-512,688,300,2",
+  "caption": "On foot on a hillside"
+ },
+ {
+  "group": "Forest",
+  "label": "arch2",
+  "query": "cam=-272,177,591,-277,169,552",
+  "caption": "A rock arch on the mountainside"
+ },
+ {
+  "group": "Forest",
+  "label": "arch3",
+  "query": "cam=-151,91,758,-116,83,776",
+  "caption": "A rock arch"
+ },
+ {
+  "group": "Jungle",
+  "label": "arch1",
+  "query": "cam=472,55,-744,500,47,-770",
+  "caption": "A rock arch over a gorge, rope bridges beyond"
+ },
+ {
+  "group": "Jungle",
+  "label": "arch4",
+  "query": "cam=356,116,-609,324,108,-586",
+  "caption": "A rock arch high in the karst"
+ },
+ {
+  "group": "Jungle",
+  "label": "arch5",
+  "query": "cam=417,62,-869,455,54,-860",
+  "caption": "A rock arch"
+ },
+ {
+  "group": "Jungle",
+  "label": "jungle2",
+  "query": "cam=140,75,-870,90,45,-930",
+  "caption": "A pillar top and its rope bridge"
+ },
+ {
+  "group": "Canyon",
+  "label": "canyon",
+  "query": "eye=1086,174,200,1",
+  "caption": "On foot on a plateau"
+ },
+ {
+  "group": "Canyon",
+  "label": "canyon2",
+  "query": "cam=1120,95,230,1070,50,150",
+  "caption": "Plateaus and a slot"
+ },
+ {
+  "group": "Desert",
+  "label": "desert",
+  "query": "eye=-463,-937,60,1",
+  "caption": "On foot"
+ },
+ {
+  "group": "Swamp",
+  "label": "swamp",
+  "query": "eye=-936,-75,0,0",
+  "caption": "On foot"
+ },
+ {
+  "group": "Swamp",
+  "label": "swamp2",
+  "query": "cam=-900,28,-40,-960,4,-120",
+  "caption": "Channels too deep to wade, and the banks between"
+ },
+ {
+  "group": "Snow",
+  "label": "snow",
+  "query": "eye=-479,-108,90,3",
+  "caption": "On foot"
+ },
+ {
+  "group": "Snow",
+  "label": "snow3",
+  "query": "eye=-479,-108,215,-10,16",
+  "caption": "On foot at a ledge, the swamp far below"
+ },
+ {
+  "group": "Snow",
+  "label": "snow2",
+  "query": "cam=-420,300,-60,-500,250,-130",
+  "caption": "From the crown down to the swamp and desert"
+ },
+ {
+  "group": "Forest",
+  "label": "eye0-up",
+  "query": "eye=228,814,344,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Forest",
+  "label": "eye0-out",
+  "query": "eye=228,814,164,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Forest",
+  "label": "eye1-up",
+  "query": "eye=-583,117,79,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Forest",
+  "label": "eye1-out",
+  "query": "eye=-583,117,259,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Canyon",
+  "label": "eye2-up",
+  "query": "eye=1183,-270,257,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Canyon",
+  "label": "eye2-out",
+  "query": "eye=1183,-270,77,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Canyon",
+  "label": "eye3-up",
+  "query": "eye=1199,188,279,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Canyon",
+  "label": "eye3-out",
+  "query": "eye=1199,188,99,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Canyon",
+  "label": "eye4-up",
+  "query": "eye=583,74,277,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Canyon",
+  "label": "eye4-out",
+  "query": "eye=583,74,97,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Jungle",
+  "label": "eye5-up",
+  "query": "eye=109,-905,187,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Jungle",
+  "label": "eye5-out",
+  "query": "eye=109,-905,7,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Jungle",
+  "label": "eye6-up",
+  "query": "eye=383,-1111,199,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Jungle",
+  "label": "eye6-out",
+  "query": "eye=383,-1111,19,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Jungle",
+  "label": "eye7-up",
+  "query": "eye=504,-322,237,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Jungle",
+  "label": "eye7-out",
+  "query": "eye=504,-322,57,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Desert",
+  "label": "eye8-up",
+  "query": "eye=-622,-971,147,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Desert",
+  "label": "eye8-out",
+  "query": "eye=-622,-971,327,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Desert",
+  "label": "eye9-up",
+  "query": "eye=-241,-567,157,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Desert",
+  "label": "eye9-out",
+  "query": "eye=-241,-567,337,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Swamp",
+  "label": "eye10-up",
+  "query": "eye=-812,-190,103,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Swamp",
+  "label": "eye10-out",
+  "query": "eye=-812,-190,283,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Swamp",
+  "label": "eye11-up",
+  "query": "eye=-832,410,64,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Swamp",
+  "label": "eye11-out",
+  "query": "eye=-832,410,244,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Snow",
+  "label": "eye12-up",
+  "query": "eye=21,421,357,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Snow",
+  "label": "eye12-out",
+  "query": "eye=21,421,177,-6",
+  "caption": "On foot, looking out to sea"
+ },
+ {
+  "group": "Snow",
+  "label": "eye13-up",
+  "query": "eye=273,124,294,2",
+  "caption": "On foot, looking inland"
+ },
+ {
+  "group": "Snow",
+  "label": "eye13-out",
+  "query": "eye=273,124,114,-6",
+  "caption": "On foot, looking out to sea"
+ }
+]

@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v6 at a0f6049 -- provisional winner</title>
+<style>
+  body { margin: 0 auto; max-width: 1500px; padding: 24px; background: #14171c; color: #dde3ea; font: 15px/1.5 system-ui, sans-serif; }
+  h1 { font-size: 22px; } h2 { font-size: 17px; margin: 36px 0 6px; } p { max-width: 90ch; color: #aab4c0; }
+  a { color: #8fc7ff; } code { color: #dde3ea; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; }
+  figure { margin: 0; } img, video { width: 100%; display: block; border-radius: 4px; background: #0c0e11; }
+  figcaption { font-size: 13px; color: #aab4c0; padding: 4px 2px; }
+  .error { padding: 12px 16px; border: 1px solid #c0504d; border-radius: 4px; background: #2a1514; color: #ffd6d4; max-width: 90ch; }
+</style>
+<h1>v6 at a0f6049 -- provisional winner</h1>
+<p>The v6 terrain generator as of commit <code>a0f6049</code>, ruled the provisional winner on 2026-12-13. Details, known faults and how to get back to it: <a href="README.md">README.md</a>. The "live" links open the viewer at that camera and work only on the dev server (<code>npm start</code>) with the bake built (<code>node scripts/v6-bake.mjs island 1</code>).</p>
+<h2>Clips</h2>
+<div class="grid qa-clips" id="clips"></div>
+<div id="out" class="qa-gallery"></div>
+<script>
+  const CLIPS = [
+    ['aerial', 'An orbit of the whole island'],
+    ['walk-forest', 'Walking the room graph through the forest, at eye height'],
+    ['walk-forest-2', 'A second forest walk'],
+    ['walk-snow', 'Walking through the snow'],
+    ['walk-canyon', 'Walking through the canyon'],
+    ['walk-swamp', 'Walking through the swamp'],
+  ]
+  const el = (tag, props = {}, kids = []) => {
+    const e = Object.assign(document.createElement(tag), props)
+    kids.forEach(k => e.append(k))
+    return e
+  }
+  document.getElementById('clips').append(...CLIPS.map(([name, text]) => el('figure', { className: 'qa-clip' }, [
+    el('video', { controls: true, preload: 'none', muted: true, src: `clips/${name}.mp4` }),
+    el('figcaption', { textContent: `${name}: ${text}` }),
+  ])))
+
+  const out = document.getElementById('out')
+  fetch('stills/views.json')
+    .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() })
+    .then(views => {
+      const groups = new Map()
+      for (const v of views) {
+        if (!groups.has(v.group)) groups.set(v.group, [])
+        groups.get(v.group).push(v)
+      }
+      for (const [group, items] of groups) {
+        out.append(el('h2', { textContent: group, className: 'qa-group' }))
+        out.append(el('div', { className: 'grid' }, items.map(v => el('figure', { className: 'qa-still' }, [
+          el('a', { href: `stills/${v.label}.jpg` }, [el('img', { loading: 'lazy', src: `stills/${v.label}.jpg`, alt: v.caption })]),
+          el('figcaption', {}, [`${v.caption} (${v.label}) `, el('a', { href: `/v6.html?${v.query}`, textContent: 'live', className: 'qa-live' })]),
+        ]))))
+      }
+    })
+    .catch(err => {
+      out.append(el('div', { className: 'error qa-error', textContent: `The stills could not be loaded (${err.message}). Opening this page from disk blocks the fetch of stills/views.json. Open it through the dev server instead: http://localhost:6271/archive/v6-a0f6049-provisional-winner/index.html` }))
+    })
+</script>
