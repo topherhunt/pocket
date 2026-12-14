@@ -9,7 +9,7 @@ import { lodFadeS, cloneBones, groundFeet, makePuppetMaterials, makeSettledMater
 import { makePuppet, setBakedClock } from './baked-puppet.js'
 import { snap } from '../creature-net.js'
 import { ANCHOR_S, ANCHOR_STALE_S, CORRECT_S } from './snowmen.js'
-import { HUMAN_MESH, HUMAN_RUNGS, PEOPLE_MESHES, bakeHumanCard, bodyGender, bodyLook, dressPlain, humanRung, loadPeopleMesh, paintPuppet } from './humans.js'
+import { HUMAN_MESH, HUMAN_RUNGS, PEOPLE_MESHES, bakeHumanCard, bodyGender, bodyHeight, bodyLook, dressPlain, humanRung, loadPeopleMesh, paintPuppet } from './humans.js'
 import { atFace, dashAim, fromSide, Striders, loadStriderGlb, mountFields, STRIDER, striderSize, walled } from './striders.js'
 import { touchesSaddle, WILD } from './wild-striders.js'
 import { EAT } from '../eating.js'
@@ -174,7 +174,6 @@ const WHITE = new THREE.Color(1, 1, 1)
 const STEP_S = 2
 // The guests the story names, drawn with humans.js NAMED looks.
 const NAMED_GUESTS = { 'speaker:survivor': 'survivor', 'speaker:hermit': 'hermit' }
-const ROSTER_URL = 'creatures/avatars.json'
 // How far outside a town's wake range the bodies start to download: ~6 MB on the wire, with room for her riding in at a strider's gallop.
 const LOAD_LEAD_M = 200
 // A tied strider's startle on the wire: `ts:` and its key past `town:`, in one of its phases.
@@ -1360,16 +1359,9 @@ export class Townsfolk {
   }
 
   async load() {
-    const res = await fetch(ROSTER_URL)
-    if (!res.ok) throw new Error(`Townsfolk: ${ROSTER_URL} answered ${res.status}`)
-    const { avatars } = await res.json()
     const meshes = new Map(await Promise.all(PEOPLE_MESHES.map(async (mesh) => [mesh, await loadPeopleMesh(mesh)])))
     const strider = this.striders ? await loadStriderGlb() : null
-    this.setAssets(TOWNSFOLK.bodies.map((id) => meshes.get(HUMAN_MESH[bodyGender(id)])), TOWNSFOLK.bodies.map((_, i) => {
-      const entry = avatars.find((a) => a.id === TOWNSFOLK.bodies[i])
-      if (!entry || !(entry.heightM > 0)) throw new Error(`Townsfolk: ${ROSTER_URL} has no height for ${TOWNSFOLK.bodies[i]}`)
-      return entry.heightM
-    }), strider)
+    this.setAssets(TOWNSFOLK.bodies.map((id) => meshes.get(HUMAN_MESH[bodyGender(id)])), TOWNSFOLK.bodies.map(bodyHeight), strider)
     return true
   }
 

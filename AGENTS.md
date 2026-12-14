@@ -8,6 +8,10 @@ small graphics such as pixel art, generate them deterministically in code instea
 assets appropriate to their runtime use: small, stylized, and cheap to load when they are intended
 for the Quest client.
 
+## LOD tiers for new creatures and props
+
+Every added creature, person or generated prop gets its LOD tiers from the adaptive collapse with weighted texels (`design/43-remesh.md` "Adaptive collapse and weighted texels"): triangles spent on the head and joint seams, about twice the texel density on the head (rigged) or the most detailed 15% of the surface (props and headless bodies), at the shipped triangle and texture budget. Build it with `node tools/mesh/pilot/run.mjs <id>` and check it in `tmp/lod-pilot/index.html#<id>` before shipping. The ship step for its output is not built yet; §43 says what it must do.
+
 ## Topher's rulings
 
 Every explicit request or ruling from Topher goes into `design/pocket/00-requirements.md` the same session, under its subject. If it conflicts with that file or any bible doc, change neither: add it to that file's Open conflicts table and flag it to Topher in chat, unmissably, and ask how to reconcile.

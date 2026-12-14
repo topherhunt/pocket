@@ -71,10 +71,10 @@ try {
   // so the first pose the peer ever sees is the well-formed one after it.
   first.send(JSON.stringify({ version: 1, type: 'pose', pose: pose.map((v) => -v), hands: [true, false], avatar: '../etc' }))
   await wait(30)
-  first.send(JSON.stringify({ version: 1, type: 'pose', pose, hands: [true, false], avatar: 'blacksmith', foot: 12.5, aboard: [7, 0.1, 0.2, 0.3] }))
+  first.send(JSON.stringify({ version: 1, type: 'pose', pose, hands: [true, false], avatar: 'survivor', foot: 12.5, aboard: [7, 0.1, 0.2, 0.3] }))
   const peer = await nextSnapshot(second, () => true)
   if (peer.pose.join(',') !== pose.join(',') || peer.hands[0] !== true) throw new Error('pose round-trip mismatch')
-  if (peer.avatar !== 'blacksmith') throw new Error(`avatar round-trip mismatch: got ${JSON.stringify(peer.avatar)}`)
+  if (peer.avatar !== 'survivor') throw new Error(`avatar round-trip mismatch: got ${JSON.stringify(peer.avatar)}`)
   // The feet: where the sender stands, so a peer draws its body there rather than
   // reading its own ground under a guess at where the feet are. Aboard a boat the
   // fourth number of `aboard` carries the same height in the hull's frame.
@@ -82,7 +82,7 @@ try {
   if (peer.aboard?.join(',') !== '7,0.1,0.2,0.3') throw new Error(`aboard round-trip mismatch: got ${JSON.stringify(peer.aboard)}`)
   // A client too old to send the rise sends three, and is relayed as it always was.
   await wait(30)
-  first.send(JSON.stringify({ version: 1, type: 'pose', pose, hands: [true, true], avatar: 'blacksmith', aboard: [7, 0.1, 0.2] }))
+  first.send(JSON.stringify({ version: 1, type: 'pose', pose, hands: [true, true], avatar: 'survivor', aboard: [7, 0.1, 0.2] }))
   const older = await nextSnapshot(second, (p) => p.hands[1] === true)
   if (older.aboard?.length !== 3) throw new Error(`a three-number aboard should still relay: got ${JSON.stringify(older.aboard)}`)
   // Without the field the relay says null, which the client reads as "dress by id hash".

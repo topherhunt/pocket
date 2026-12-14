@@ -134,8 +134,8 @@ function validRoom(name) {
   return typeof name === 'string' && /^[A-Za-z0-9_-]{1,32}$/.test(name)
 }
 
-// `avatar` names a file under public/creatures/ on every peer's client, so it
-// is held to the creature id alphabet rather than relayed as free text.
+// `avatar` names a player skin in every peer's human wardrobes, so it is held
+// to the skin name alphabet rather than relayed as free text.
 // `scale` is the client's size against the world, absent at 1. `foot` is the
 // world height of the client's feet, which a peer stands its body on instead
 // of guessing; absent from a client too old to send it. `asleep` is present only while it sleeps.

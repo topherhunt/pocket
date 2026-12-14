@@ -181,27 +181,27 @@ export function nativeLook(gender, vary, key, role) {
   return humanLook({ gender, skin: jitter(skin, rand, 0.08), tints: { hair: jitter(hair, rand, 0.1), cloth: jitter(cloth, rand, 0.14), accent: jitter(accent, rand, 0.1) }, layer, scale: role === 'elder' ? 1.03 : 0.97 + rand() * 0.06 })
 }
 
-// The townsfolk roles (layers/trades.js bodies), each on the man's mesh or the woman's, with the cloth and accent its trade wears. A `fixed` role never rolls skin or hair (the shopkeepers: a name points at one face). A `layer` of undefined rolls one with the person; a role's height is the roster's (avatars.json), so the child stands on the woman's mesh at a child's height.
+// The townsfolk roles (layers/trades.js bodies), each on the man's mesh or the woman's, with the cloth and accent its trade wears. A `fixed` role never rolls skin or hair (the shopkeepers: a name points at one face). A `layer` of undefined rolls one with the person; `heightM` is the role's stature, so the child stands on the woman's mesh at a child's height.
 const THEME = {
-  blacksmith: { gender: 'male', cloth: 0x3a3835, accent: 0x2a1d14, layer: 'grime' },
-  alchemist: { gender: 'female', cloth: 0x6b3f7a, accent: 0x2f5d4a, layer: null, fixed: { skin: 0xe6b48c, hair: 0x2f1f13 } },
-  innkeeper: { gender: 'female', cloth: 0xa8542f, accent: 0xe8e0cc, layer: 'freckles', fixed: { skin: 0xf1c9a5, hair: 0x8a3b1d } },
-  farmer: { gender: 'female', cloth: 0xc9b27a, accent: 0x6b4423, layer: undefined },
-  shepherd: { gender: 'male', cloth: 0x8d7f66, accent: 0x4a2f1c, layer: 'wear' },
-  woodcutter: { gender: 'male', cloth: 0x7a2f2a, accent: 0x33281c, layer: 'beard' },
-  hunter: { gender: 'male', cloth: 0x4f6a3a, accent: 0x5a3a1e, layer: 'tattoo', fixed: { skin: 0xa56b45, hair: 0x1c130e } },
-  miner: { gender: 'male', cloth: 0x6c6f73, accent: 0x3a3028, layer: 'grime', fixed: { skin: 0x8a5636, hair: 0x4a2f1a } },
-  fisherman: { gender: 'female', cloth: 0x3b5f7a, accent: 0xd9cbb0, layer: undefined },
-  herbalist: { gender: 'female', cloth: 0x5f8a4f, accent: 0xd9cbb0, layer: null, fixed: { skin: 0xd29b73, hair: 0xb08a4c } },
-  thief: { gender: 'female', cloth: 0x2f3338, accent: 0x5a1f1f, layer: 'tattoo' },
-  trapper: { gender: 'male', cloth: 0x6b4c2f, accent: 0xd9cbb0, layer: 'beard' },
-  healer: { gender: 'female', cloth: 0xe8e0cc, accent: 0x4f8a6f, layer: undefined },
-  skald: { gender: 'male', cloth: 0x2f4a7a, accent: 0xc9a24a, layer: undefined },
-  guard: { gender: 'male', cloth: 0x4a5a7a, accent: 0x7a7d80, layer: 'wear' },
-  shieldmaiden: { gender: 'female', cloth: 0x7a3030, accent: 0x7a7d80, layer: 'tattoo' },
-  jarlsthane: { gender: 'male', cloth: 0x7a2030, accent: 0xc9a24a, layer: 'beard' },
-  battlemage: { gender: 'female', cloth: 0x4a2f7a, accent: 0xc9a24a, layer: undefined },
-  'child-villager-2': { gender: 'female', cloth: 0xc98a3a, accent: 0x6b4423, layer: 'freckles' },
+  blacksmith: { gender: 'male', heightM: 1.82, cloth: 0x3a3835, accent: 0x2a1d14, layer: 'grime' },
+  alchemist: { gender: 'female', heightM: 1.62, cloth: 0x6b3f7a, accent: 0x2f5d4a, layer: null, fixed: { skin: 0xe6b48c, hair: 0x2f1f13 } },
+  innkeeper: { gender: 'female', heightM: 1.68, cloth: 0xa8542f, accent: 0xe8e0cc, layer: 'freckles', fixed: { skin: 0xf1c9a5, hair: 0x8a3b1d } },
+  farmer: { gender: 'female', heightM: 1.65, cloth: 0xc9b27a, accent: 0x6b4423, layer: undefined },
+  shepherd: { gender: 'male', heightM: 1.75, cloth: 0x8d7f66, accent: 0x4a2f1c, layer: 'wear' },
+  woodcutter: { gender: 'male', heightM: 1.85, cloth: 0x7a2f2a, accent: 0x33281c, layer: 'beard' },
+  hunter: { gender: 'male', heightM: 1.78, cloth: 0x4f6a3a, accent: 0x5a3a1e, layer: 'tattoo', fixed: { skin: 0xa56b45, hair: 0x1c130e } },
+  miner: { gender: 'male', heightM: 1.77, cloth: 0x6c6f73, accent: 0x3a3028, layer: 'grime', fixed: { skin: 0x8a5636, hair: 0x4a2f1a } },
+  fisherman: { gender: 'female', heightM: 1.63, cloth: 0x3b5f7a, accent: 0xd9cbb0, layer: undefined },
+  herbalist: { gender: 'female', heightM: 1.6, cloth: 0x5f8a4f, accent: 0xd9cbb0, layer: null, fixed: { skin: 0xd29b73, hair: 0xb08a4c } },
+  thief: { gender: 'female', heightM: 1.6, cloth: 0x2f3338, accent: 0x5a1f1f, layer: 'tattoo' },
+  trapper: { gender: 'male', heightM: 1.79, cloth: 0x6b4c2f, accent: 0xd9cbb0, layer: 'beard' },
+  healer: { gender: 'female', heightM: 1.64, cloth: 0xe8e0cc, accent: 0x4f8a6f, layer: undefined },
+  skald: { gender: 'male', heightM: 1.72, cloth: 0x2f4a7a, accent: 0xc9a24a, layer: undefined },
+  guard: { gender: 'male', heightM: 1.83, cloth: 0x4a5a7a, accent: 0x7a7d80, layer: 'wear' },
+  shieldmaiden: { gender: 'female', heightM: 1.72, cloth: 0x7a3030, accent: 0x7a7d80, layer: 'tattoo' },
+  jarlsthane: { gender: 'male', heightM: 1.86, cloth: 0x7a2030, accent: 0xc9a24a, layer: 'beard' },
+  battlemage: { gender: 'female', heightM: 1.68, cloth: 0x4a2f7a, accent: 0xc9a24a, layer: undefined },
+  'child-villager-2': { gender: 'female', heightM: 1.25, cloth: 0xc98a3a, accent: 0x6b4423, layer: 'freckles' },
 }
 
 /** The named characters, fixed on the shared meshes: the opening's survivor (a man, sunburnt, in a tattered shirt over one shoulder) and the hermit (pale and weathered, white hair, the violet in his eyes). */
@@ -221,6 +221,9 @@ export const bodyGender = (body) => themeOf(body).gender
 
 /** The mesh id a townsfolk role stands on. */
 export const bodyMesh = (body) => HUMAN_MESH[themeOf(body).gender]
+
+/** A townsfolk role's stature in metres. */
+export const bodyHeight = (body) => themeOf(body).heightM
 
 /** The person `key` standing as townsfolk role `body`: the role's theme, skin, hair, scale and (when the theme leaves it open) a layer rolled from `key`. `named` ('hermit', 'survivor') overrides the role's look. */
 export function bodyLook(body, key, named = null) {

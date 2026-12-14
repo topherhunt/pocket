@@ -136,7 +136,7 @@ try {
   await waitFor('each to see the other', async () => (await A.evaluate('__game.net.netplay.peers.size')) === 1 && (await B.evaluate('__game.net.netplay.peers.size')) === 1, 30000)
   check(true, 'each page sees one peer on the relay')
   await waitFor('each to dress the other', async () => (await Promise.all([A, B].map((p) => p.evaluate('[...__game.net.avatars.peers.values()].every((q) => q.body !== null) && __game.net.avatars.peers.size === 1')))).every(Boolean), 60000, 500)
-  check(true, 'each page draws the other as a villager body')
+  check(true, 'each page draws the other as a human body')
   // How far each page's copy of the other's head is from where the other's own camera is.
   const headsApart = () => Promise.all([[A, B], [B, A]].map(async ([p, q]) => {
     const seen = await p.evaluate('(() => { const q = [...__game.net.netplay.peers.values()][0]; return { x: q.pose[0], z: q.pose[2] } })()')

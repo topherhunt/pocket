@@ -2,9 +2,9 @@
 # head- or detail-weighted UV layout, at the same triangle and texel budget.
 #
 #   blender --background --factory-startup --python tools/mesh/pilot/lod_pilot.py -- \
-#     --dense 0.glb --current 0-lod1.glb --tris 2000 --out dir [--rig rigged.glb --head-bone Head] [--ship-tex 256]
+#     --dense 0.glb --current 0-lod1.glb --tris 2000 --out dir [--rig rigged.glb --head-bone Head --rig-yaw deg] [--ship-tex 256]
 #
-# Writes cur/tex/mesh/both.glb and metrics.json into --out. Design: design/43-remesh.md "Pilot".
+# Writes cur/tex/mesh/both.glb and metrics.json into --out. Design: design/43-remesh.md "Adaptive collapse and weighted texels".
 
 import argparse
 import json
@@ -31,6 +31,7 @@ def args():
     p.add_argument('--out', required=True)
     p.add_argument('--rig')
     p.add_argument('--head-bone')
+    p.add_argument('--rig-yaw', type=float, help='frame.yaw from tools/creatures/rigs/<id>.json')
     p.add_argument('--tex', type=int, default=512)
     p.add_argument('--ship-tex', type=int, help='downscale every variant to this after the bake (the roster tile)')
     p.add_argument('--padding', type=int, default=4)
@@ -110,7 +111,7 @@ def nearest_index(kd, points):
 
 def rig_fields(path, head_bone, joint_strength, head_strength):
     # The rig kit re-frames a creature (forward +X, feet on y=0), so its bind
-    # pose is a yawed, shifted, maybe mirrored copy of the source tier.
+    # pose is a turned, shifted copy of the source tier.
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
@@ -140,35 +141,23 @@ def rig_fields(path, head_bone, joint_strength, head_strength):
     return pts, headw, importance
 
 
-def yaw(points, deg, mirror):
-    a = math.radians(deg)
+def align(rig_pts, target, rig_yaw):
+    # rig-kit turned the source by rig_yaw about glTF +Y (Blender +Z) into its
+    # canonical frame; turn back, then match bbox centre and size.
+    a = math.radians(-rig_yaw)
     c, s = math.cos(a), math.sin(a)
-    p = points.copy()
-    p[:, 0] *= mirror
-    return np.stack([c * p[:, 0] - s * p[:, 1], s * p[:, 0] + c * p[:, 1], p[:, 2]], 1)
-
-
-def align(rig_pts, target):
-    # Yaw (Blender Z is up) and mirror by search, then match bbox centre and size.
+    p = np.stack([c * rig_pts[:, 0] - s * rig_pts[:, 1], s * rig_pts[:, 0] + c * rig_pts[:, 1], rig_pts[:, 2]], 1)
     T = verts(target).astype(np.float64)
-    kd = kd_of(T)
     lo, hi = T.min(0), T.max(0)
     size = float((hi - lo).max())
-    sub = rig_pts[np.random.default_rng(1).choice(len(rig_pts), min(1500, len(rig_pts)), replace=False)]
-
-    def place(p):
-        plo, phi = p.min(0), p.max(0)
-        return (p - (plo + phi) / 2) * (size / float((phi - plo).max())) + (lo + hi) / 2
-
-    def err(deg, m):
-        return float(np.mean([kd.find(q)[2] for q in place(yaw(sub, deg, m))]))
-
-    deg, m = min(((d, m) for d in range(0, 360, 5) for m in (1, -1)), key=lambda x: err(*x))
-    deg = min(np.arange(deg - 5, deg + 5.01, 0.5), key=lambda d: err(d, m))
-    e = err(deg, m)
-    if e > 0.02 * size:
-        raise RuntimeError(f'rig does not align with the current tier: mean gap {e / size:.3%} of size at yaw {deg}, mirror {m}')
-    return place(yaw(rig_pts, deg, m)), {'yaw': float(deg), 'mirror': m, 'gap': round(e / size, 5)}
+    plo, phi = p.min(0), p.max(0)
+    p = (p - (plo + phi) / 2) * (size / float((phi - plo).max())) + (lo + hi) / 2
+    kd = kd_of(T)
+    gap = float(np.mean([kd.find(q)[2] for q in p[np.random.default_rng(1).choice(len(p), min(1500, len(p)), replace=False)]])) / size
+    # The rig is bound on another tier, so a few percent is normal; far more means the wrong rig.
+    if gap > 0.05:
+        raise RuntimeError(f'rig does not fit the current tier: mean gap {gap:.3%} of size')
+    return p, {'gap': round(gap, 5)}
 
 
 # --- the adaptive tier ---
@@ -437,25 +426,30 @@ def main():
     rig = None
     if a.rig:
         rig_pts, headw, imp = rig_fields(a.rig, a.head_bone, a.joint_strength, a.head_strength)
-        rig_pts, m['align'] = align(rig_pts, current)
+        rig_pts, m['align'] = align(rig_pts, current, a.rig_yaw)
         rig_kd = kd_of(rig_pts)
         rig = (rig_kd, headw, imp)
         importance = lambda p: imp[nearest_index(rig_kd, p)]
         log('rig', **m['align'], headShare=round(float((headw > 0.5).mean()), 3))
     else:
         importance = None
+    # A body that is all head (mawgarden) gives the Head bone no vertex outright: weight detail instead.
+    head = rig is not None and bool((rig[1] > 0.5).any())
+    if not head:
         scores = detail_scores(current)
 
     def classes(obj):
-        return classify_by_head(obj, rig[0], rig[1]) if rig else classify_by_detail(obj, current_bvh, scores, a.detail_area)
+        return classify_by_head(obj, rig[0], rig[1]) if head else classify_by_detail(obj, current_bvh, scores, a.detail_area)
 
-    # Adaptive tier: seal ladder as remesh.py, each seal snapped back onto the dense surface.
+    # Adaptive tier: seal ladder as remesh.py, each seal snapped back onto the dense
+    # surface; if every snapped seal self-intersects, the ladder again unsnapped.
     tried, low = [], None
-    for res in [int(r) for r in a.seal_res.split(',')]:
+    ladder = [(int(r), s) for s in ([a.snap, 0.0] if a.snap else [0.0]) for r in a.seal_res.split(',')]
+    for res, snap_cells in ladder:
         t = time.time()
         sealed, info = R.seal(dense, res, 0.002, 2)
         cell = size / res
-        moved = snap(sealed, dense_bvh, a.snap * cell) if a.snap else 0.0
+        moved = snap(sealed, dense_bvh, snap_cells * cell) if snap_cells else 0.0
         cand = adaptive_tier(sealed, a.tris, importance, a.group_factor)
         o, n = R.topology(cand)
         got, crossings = len(cand.data.polygons), R.self_intersections(cand)
@@ -477,7 +471,7 @@ def main():
     pick = D[rng.choice(len(D), min(60000, len(D)), replace=False)]
     ijk = np.clip(np.floor((pick - origin) / cell).astype(int), 0, np.array(ref.shape) - 1)
     pick = pick[near_out[ijk[:, 0], ijk[:, 1], ijk[:, 2]]]
-    head_pts = (rig[1][nearest_index(rig[0], pick)] > 0.5) if rig else None
+    head_pts = (rig[1][nearest_index(rig[0], pick)] > 0.5) if head else None
     geo = {}
     for name, obj in (('current', current), ('optimized', low)):
         solid = parity_solid(obj, origin, cell, ref.shape)
@@ -487,7 +481,7 @@ def main():
                      'surface': surface_error(pick, dense_bvh, obj, size, rng, head_pts), 'areaSpread': spread(obj),
                      'regionTriShare': round(float(cls.mean()), 3), 'regionAreaShare': round(float(face_areas(obj)[cls].sum() / face_areas(obj).sum()), 3)}
     m['geometry'] = geo
-    m['region'] = 'head' if rig else 'detail'
+    m['region'] = 'head' if head else 'detail'
     log('metrics', seconds=round(time.time() - t, 1), **geo)
     if a.only_mesh:
         R.export(low, os.path.join(a.out, 'mesh-only.glb'))

@@ -22,12 +22,7 @@
 //
 // Editable in the bench -- this is the starting point for judging whether a
 // concept is worth spending art on, not a fixed list.
-//
-// The village NPCs are appended at the bottom, derived rather than written.
 // ---------------------------------------------------------------------------
-
-import { createRequire } from 'node:module'
-import { describeNordicCharacter, professionsFor } from '../characters/nordic-roster.mjs'
 
 // No generated asset enters the world with a colour map wider than this.
 export const TEX_PX_MAX = 512
@@ -247,19 +242,6 @@ const ANIMALS = [
       'in dark points, two small eyes on short stalks raised above the shell',
   },
   {
-    id: 'wandering-trader',
-    label: 'Wandering Trader',
-    rigType: 'biped',
-    sizeM: 1.75,
-    description:
-      'a weathered middle-aged Nordic trader from the medieval era, broad-shouldered and stocky, dressed in ' +
-      'authentic early-medieval Norse clothing: a knee-length belted wool tunic with a plain round neckline over an ' +
-      'undyed linen undershirt, a heavy fur-trimmed wool cloak fastened at one shoulder with a round bronze brooch, ' +
-      'a wide leather belt with hanging drawstring pouches, wool trousers bound from knee to ankle with wrapped ' +
-      'leg cloths, soft leather turnshoes, a short greying beard and a fur-lined hood pushed back off the head. ' +
-      'No lapels, no buttons, no zips, no sewn pockets, no modern overcoat, no laced shoes',
-  },
-  {
     id: 'abominable-snowman',
     label: 'Abominable Snowman',
     rigType: 'biped',
@@ -346,36 +328,6 @@ const ANIMALS = [
   },
 ]
 
-// --- the village -------------------------------------------------------------
-//
-// The 24 human NPCs are DERIVED from the character pipeline, not retyped into
-// it: tools/characters/characters.json is the cast list and nordic-roster.mjs
-// writes the bios, and both already drive gen-sheet.html. A second copy of those
-// descriptions here would drift from the original the first time a profession's
-// gear changes, and the ids match public/characters/<id>/ so the two pipelines
-// stay pointed at the same person.
-//
-// They come in as `biped`, which is what gives them the A-pose clause and the
-// 9:16 frame -- the one silhouette in FRAME_BY_RIG that is genuinely tall.
-
-const require = createRequire(import.meta.url)
-const { characters } = require('../characters/characters.json')
-
-const NPCS = characters.map(({ id, role, gender, age, professionId, heightM }) => {
-  const prof = professionId ? professionsFor(age).find((p) => p.id === professionId) : null
-  return {
-    id,
-    // A child has no trade, so its id is the only name it has: "child-villager-1"
-    // becomes "Child Villager 1".
-    label: prof ? prof.label : id.replace(/-/g, ' ').replace(/\b[a-z]/g, (ch) => ch.toUpperCase()),
-    rigType: 'biped',
-    sizeM: heightM,
-    // Trailing period stripped: buildCreaturePrompt punctuates the description
-    // itself, and gen-sheet's bios end in one where the animal entries do not.
-    description: describeNordicCharacter({ role, gender, age, professionId }).description.replace(/\.$/, ''),
-  }
-})
-
 // --- the peoples ---------------------------------------------------------------
 //
 // The picks of tools/concept/peoples-mesh.json, one mesh per people and gender
@@ -394,4 +346,4 @@ const PEOPLES = [
   ['leafkin-female-a', 'Leafkin', 1.0],
 ].map(([id, label, sizeM]) => ({ id, label, rigType: 'biped', sizeM, description: `${label}: the shipped pick of its people, described by tools/concept/peoples-mesh.json` }))
 
-export const CREATURES = [...ANIMALS, ...NPCS, ...PEOPLES]
+export const CREATURES = [...ANIMALS, ...PEOPLES]

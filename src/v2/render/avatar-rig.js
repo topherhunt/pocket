@@ -51,7 +51,7 @@
 //   height over them is sampled every FIT_EVERY_S over the last FIT_WINDOW
 //   samples, and the body is scaled, within FIT_MIN..FIT_MAX, until its
 //   standing eyes are at the FIT_PCT percentile of them: a wearer taller or
-//   shorter than the villager is neither held under a stretched neck nor
+//   shorter than the body is neither held under a stretched neck nor
 //   hunched in a permanent crouch, while a duck of a few seconds stays a crouch.
 //
 //   THE BODY'S YAW follows the head's with a deadzone: the neck twists up to
@@ -94,7 +94,7 @@ export const FLY_M = 0.75
 // Told feet over water this far over its bed are afloat (player.js swimEnterHyst): nearer, the plant's reach for the bed is within the neck's slack.
 export const AFLOAT_M = 0.1
 // The wearer's eye height: a sample every FIT_EVERY_S, the FIT_PCT percentile of the last FIT_WINDOW (a minute) once FIT_SAMPLES
-// are in, the scale off the villager's own within FIT_MIN..FIT_MAX -- a headset past FIT_MAX is already ALOFT by FLY_M -- eased over FIT_TAU_S.
+// are in, the scale off the body's own within FIT_MIN..FIT_MAX -- a headset past FIT_MAX is already ALOFT by FLY_M -- eased over FIT_TAU_S.
 export const FIT_EVERY_S = 0.5
 export const FIT_WINDOW = 120
 export const FIT_PCT = 0.9
@@ -205,7 +205,7 @@ export class VrBody {
     if (typeof walk?.heightAt !== 'function' || typeof walk.waterAt !== 'function') throw new Error('VrBody needs the walk surface, for the ground and the water under its feet')
     if (asset.arms?.length !== 2 || !asset.arms.some((a) => a.side === 1) || !asset.arms.some((a) => a.side === -1)) throw new Error('VrBody: the asset does not name a left and a right arm -- re-ship it')
     this.puppet = puppet
-    // `k` is the villager's own scale times `fit`, the wearer's; `wearerEye` is NaN until FIT_SAMPLES are in.
+    // `k` is the body's own scale times `fit`, the wearer's; `wearerEye` is NaN until FIT_SAMPLES are in.
     this.kOwn = k
     this.k = k
     this.fit = 1
@@ -325,7 +325,7 @@ export class VrBody {
     this.wearerEye = sorted[Math.floor(FIT_PCT * (this.eyeCount - 1))]
   }
 
-  /** The scale off the villager's own that puts its standing eyes at the wearer's. */
+  /** The scale off the body's own that puts its standing eyes at the wearer's. */
   fitTo() {
     if (Number.isNaN(this.wearerEye)) return 1
     return Math.max(FIT_MIN, Math.min(FIT_MAX, this.wearerEye / (EYE_LINE * this.height * this.kOwn)))
@@ -339,7 +339,7 @@ export class VrBody {
    * `foot`, when the wire carries it, is where the sender's own feet stand,
    * and it IS the ground -- the surface is not read under it. Without one the
    * ground is this client's read of the walk surface under a guess at the
-   * feet, made by subtracting a villager's neck from the sender's head; the
+   * feet, made by subtracting a body's neck from the sender's head; the
    * guess is worth centimetres where heightAt is a cliff at a gunwale and a
    * rock's rim, so a few centimetres over an edge drops the body the height of
    * the step, and WALK.reach can leave it there. Only the mirror double and a

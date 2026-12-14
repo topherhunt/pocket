@@ -1,13 +1,13 @@
-// Node-side gates for the peer avatars: the villager roster ship-biped.mjs
-// writes, the shipped bodies' extras, and the body avatar-rig.js VrBody poses
+// Node-side gates for the peer avatars: the player skins in the human
+// wardrobes, the shipped bodies' extras, and the body avatar-rig.js VrBody poses
 // off a headset and two controllers (drawn by src/v2/render/avatar.js).
 //
 //   node scripts/check-avatars.mjs
 //
-// The body runs on the real skeleton of every shipped villager, built from the
+// The body runs on the real skeleton of both human meshes, built from the
 // GLB's own joints, under clips that hold the rest pose: so the checks are of
 // the solve alone, with nothing thrown. What can go wrong without anything
-// throwing: a roster naming a villager that is not shipped, or shipped without
+// throwing: a player skin its wardrobe lacks, or a mesh shipped without
 // the arms and head the body needs; a body that puts its hands off the grips
 // it was given, or its wrists where they were not asked; a head 5 cm off its
 // neck that stretches the neck sideways instead of moving the feet; a teleport
@@ -23,18 +23,16 @@
 
 import * as THREE from 'three'
 import fs from 'node:fs'
-import { VILLAGERS, BIPEDS } from '../tools/creatures/ship-biped.mjs'
-import { CREATURES } from '../tools/creatures/creature-roster.mjs'
+import { BIPEDS } from '../tools/creatures/ship-biped.mjs'
 import { readGlb } from '../tools/creatures/apply-rig-edit.mjs'
-import { TRADES } from '../src/v2/layers/trades.js'
-import { LOD_TIERS } from '../src/v2/render/snowmen.js'
+import { HUMAN_MESH } from '../src/v2/render/humans.js'
 import { Puppet, makePuppetMaterials, makeSettledMaterial } from '../src/v2/render/puppet.js'
 import {
   VrBody, HEAD_SLACK_M, EYE_LINE, TELEPORT_M, YAW_SLACK, YAW_SETTLE, GLIDE_STOP_M, FACE_TRAVEL_M, WALK_MAX_RATE, SNAP_HEIGHTS, MAX_TRAVEL_S, IK_OFF_M, CROUCH_FOLD, LEAN_MAX, FLY_M, FIT_MIN, wearerShoulder, gripScale,
 } from '../src/v2/render/avatar-rig.js'
 import { WALK } from '../src/v2/walk.js'
-import { HAND_GLB, HAND_GRIP, HAND_PITCH_DEG, HAND_QUAT, HAND_SCALE_M, PEER_DRAW_M, PeerAvatars, handGeometry, ownHand, peerTier } from '../src/v2/render/avatar.js'
-import { LOD_RUNGS, LOD_HYSTERESIS, critterTier, cullRange } from '../src/v2/render/critters.js'
+import { HAND_GLB, HAND_GRIP, HAND_PITCH_DEG, HAND_QUAT, HAND_SCALE_M, PEER_DRAW_M, PLAYER_SKINS, PeerAvatars, handGeometry, ownHand, peerTier } from '../src/v2/render/avatar.js'
+import { LOD_HYSTERESIS } from '../src/v2/render/critters.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -47,12 +45,16 @@ const f3 = (v) => `(${v.x.toFixed(3)}, ${v.y.toFixed(3)}, ${v.z.toFixed(3)})`
 // A joint's name as the loader hands it to the world, and as the puppet and the body look it up.
 const sane = (name) => THREE.PropertyBinding.sanitizeNodeName(name)
 
-// --- the roster ---------------------------------------------------------------------
+// --- the player skins ---------------------------------------------------------------
 const OUT = new URL('../public/creatures/', import.meta.url)
-const roster = JSON.parse(fs.readFileSync(new URL('avatars.json', OUT), 'utf8')).avatars
-check(roster.map((a) => a.id).join(',') === VILLAGERS.join(','), `the roster lists every villager ship-biped.mjs ships, and only those`, roster.map((a) => a.id).join(','))
-check(roster.every((a) => a.heightM === CREATURES.find((c) => c.id === a.id)?.sizeM), 'each at the creature roster\'s stature')
-check(roster.every((a) => fs.existsSync(new URL(`${a.id}.glb`, OUT)) && fs.existsSync(new URL(`${a.id}.webp`, OUT))), 'each with its GLB and WebP shipped')
+const HUMANS = Object.values(HUMAN_MESH)
+check(Object.keys(PLAYER_SKINS).join() === Object.keys(HUMAN_MESH).join(), 'a list of player skins for each human mesh', Object.keys(PLAYER_SKINS).join())
+for (const [gender, skins] of Object.entries(PLAYER_SKINS)) {
+  const mesh = HUMAN_MESH[gender]
+  const { looks } = JSON.parse(fs.readFileSync(new URL(`skins/${mesh}.json`, OUT), 'utf8'))
+  check(skins.length > 0 && skins.every((name) => looks.some((l) => l.name === name)), `${mesh}: every ${gender} player skin is in its wardrobe`, skins.join(' '))
+  check(fs.existsSync(new URL(`${mesh}.glb`, OUT)) && fs.existsSync(new URL(`skins/${mesh}.webp`, OUT)), `${mesh}: its GLB and wardrobe sheet are shipped`)
+}
 
 // --- the shipped extras, and a skeleton off each GLB --------------------------------
 function loadShipped(id) {
@@ -90,16 +92,16 @@ for (const { id, biped, byName } of shipped) {
   check(biped.spine?.length >= 1 && biped.spine.every(has), `${id}: a spine`, biped.spine?.join(' > '))
   // The hands hang: what the rest grip frame assumes. The wrist is below the shoulder and out on its own side, the head above the shoulders.
   check(arms.every((a) => { const S = rest(a.shoulder), W = rest(a.wrist); return W.y < S.y && Math.sign(W.z) === -a.side }), `${id}: at rest each hand hangs below its shoulder on its own side`, arms.map((a) => `${a.id} S ${f3(rest(a.shoulder))} W ${f3(rest(a.wrist))}`).join(' '))
-  // The snowman hunches, its head joint level with its shoulders; a villager's is above them.
+  // The snowman hunches, its head joint level with its shoulders; a human's is above them.
   const top = rest(biped.head[biped.head.length - 1])
-  const aboveShoulders = !VILLAGERS.includes(id) || arms.every((a) => top.y > rest(a.shoulder).y)
-  check(aboveShoulders && top.y > 0.7 * biped.height && top.y < biped.height, `${id}: the top of the head chain sits in the head${VILLAGERS.includes(id) ? ', above the shoulders' : ''}`, `${top.y.toFixed(3)} of ${biped.height.toFixed(3)}`)
+  const aboveShoulders = !HUMANS.includes(id) || arms.every((a) => top.y > rest(a.shoulder).y)
+  check(aboveShoulders && top.y > 0.7 * biped.height && top.y < biped.height, `${id}: the top of the head chain sits in the head${HUMANS.includes(id) ? ', above the shoulders' : ''}`, `${top.y.toFixed(3)} of ${biped.height.toFixed(3)}`)
 }
 // A town body's seat, as townsfolk.js `underside` measures it at load (and throws outside these bounds): the hip joints less a thigh's half-depth in the clip's first frame.
-for (const id of TRADES.bodies) {
+for (const id of HUMANS) {
   const { json, biped, root, byName } = loadShipped(id)
   const { bin } = readGlb(new URL(`${id}.glb`, OUT))
-  for (const clip of ['idle-sit', 'ride']) {
+  for (const clip of ['sit-idle', 'ride']) {
     const anim = json.animations.find((a) => a.name === clip)
     for (const ch of anim.channels) {
       const bone = byName.get(sane(json.nodes[ch.target.node].name))
@@ -119,20 +121,18 @@ if (failures) {
 }
 
 // --- a puppet on the real skeleton, under clips that hold the rest ------------------
-// One box a rung, skinned to the root; the clips move nothing, so the solve is measured against the rest.
+// One box, the mesh's one tier, skinned to the root; the clips move nothing, so the solve is measured against the rest.
 function makeAsset(s) {
   const { root, biped } = s
   const bones = []
   root.traverse((b) => bones.push(b))
   const skeleton = new THREE.Skeleton(bones, bones.map((b) => b.matrixWorld.clone().invert()))
-  const tiers = Array.from({ length: LOD_TIERS }, (_, k) => {
-    const g = new THREE.BoxGeometry(biped.span, biped.height, biped.width, LOD_TIERS - k, 1, 1).translate(0, biped.height / 2, 0)
-    const n = g.getAttribute('position').count
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2))
-    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4))
-    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4))
-    return g
-  })
+  const g = new THREE.BoxGeometry(biped.span, biped.height, biped.width).translate(0, biped.height / 2, 0)
+  const n = g.getAttribute('position').count
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2))
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4))
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4))
+  const tiers = [g]
   const spine = root.getObjectByName(sane(biped.spine[0]))
   const q = spine.quaternion.toArray()
   const clips = ['idle', 'walk', 'run'].map((name) => new THREE.AnimationClip(name, 1, [new THREE.QuaternionKeyframeTrack(`${spine.name}.quaternion`, [0, 1], [...q, ...q])]))
@@ -193,9 +193,8 @@ const poseOf = (head, headQuat, grips) => [
 const run = (b, pose, hands, seconds, foot = null, aboard = false) => { for (let t = 0; t < seconds; t += DT) b.body.drive(pose, hands, DT, foot, aboard) }
 
 // --- at rest: the hands on the grips, the head where the headset is ---------------------
-for (const s of shipped.filter((s) => VILLAGERS.includes(s.id))) {
-  const stature = roster.find((a) => a.id === s.id).heightM
-  const b = makeBody(s, stature)
+for (const s of shipped.filter((s) => HUMANS.includes(s.id))) {
+  const b = makeBody(s, s.biped.sizeM)
   const { body, puppet } = b
   const rest = restOf(b, 3, -2, 0.4)
   const pose = poseOf(rest.head, rest.headQuat, rest.grips)
@@ -213,11 +212,11 @@ for (const s of shipped.filter((s) => VILLAGERS.includes(s.id))) {
   check(body.arms.every((arm, i) => b.at(arm.W.bone.name).distanceTo(before[i]) < 1e-6), `${s.id}: another second of the same pose leaves the wrists where they were -- the solve starts from the clip, not from itself`)
 }
 
-// --- the fisherman, driven ---------------------------------------------------------------
-const fisher = shipped.find((s) => s.id === 'fisherman')
-const stature = roster.find((a) => a.id === 'fisherman').heightM
+// --- the man, driven ---------------------------------------------------------------------
+const man = shipped.find((s) => s.id === HUMAN_MESH.male)
+const stature = man.biped.sizeM
 {
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const { body } = b
   const rest = restOf(b, 0, 0, 0)
   run(b, poseOf(rest.head, rest.headQuat, rest.grips), [true, true], 1)
@@ -234,7 +233,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
   const off = body.arms.map((arm, i) => b.at(arm.W.bone.name).distanceTo(wristAt[i]))
   check(off.every((d) => d < 5e-3), 'a grip held out in front, in reach, takes the wrist to within 5 mm of it', off.map((d) => `${(d * 1000).toFixed(1)} mm`).join(' '))
   check(body.arms.every((arm, i) => b.at(arm.E.bone.name).y < wristAt[i].y), 'and the elbow hangs below the line to it')
-  check(body.arms.every((arm) => qOff(arm.W.bone.quaternion, fisher.byName.get(arm.W.bone.name).quaternion) < 1e-9), 'the wrist keeps the clip\'s own bend whatever the grip is twisted to -- the hand hangs off the forearm')
+  check(body.arms.every((arm) => qOff(arm.W.bone.quaternion, man.byName.get(arm.W.bone.name).quaternion) < 1e-9), 'the wrist keeps the clip\'s own bend whatever the grip is twisted to -- the hand hangs off the forearm')
   // Out of reach: the arm straightens toward it and stops short.
   const far = grips.map((g, i) => ({ pos: g.pos.clone().add(new THREE.Vector3(2, 0, 0)), quat: g.quat }))
   run(b, poseOf(rest.head, rest.headQuat, far.map((g, i) => ({ pos: rest.gripFor(i, g.pos), quat: g.quat }))), [true, true], 1)
@@ -242,7 +241,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
   // A controller put down leaves that arm to the clip.
   run(b, poseOf(rest.head, rest.headQuat, worn), [true, false], 1)
   const right = body.arms[1]
-  check(right.w === 0 && [right.S, right.E].every((j) => qOff(j.bone.quaternion, fisher.byName.get(j.bone.name).quaternion) < 1e-9) && b.at(body.arms[0].W.bone.name).distanceTo(wristAt[0]) < 5e-3, 'a controller not held leaves its arm on the clip while the other still reaches')
+  check(right.w === 0 && [right.S, right.E].every((j) => qOff(j.bone.quaternion, man.byName.get(j.bone.name).quaternion) < 1e-9) && b.at(body.arms[0].W.bone.name).distanceTo(wristAt[0]) < 5e-3, 'a controller not held leaves its arm on the clip while the other still reaches')
   // Where a peer's hand is, for the thing drawn in it (hands-net.js): each wrist as last drawn, and nothing while no body stands.
   const peers = { peers: new Map([['p', { body, puppet: b.puppet }]]) }
   const pos = new THREE.Vector3(), quat = new THREE.Quaternion()
@@ -257,11 +256,11 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 
 // --- the head: the feet follow it at once, the neck stretches only up and down, a teleport walks the body ---
 {
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const { body, puppet } = b
   const rest = restOf(b, 0, 0, 0)
   run(b, poseOf(rest.head, rest.headQuat, rest.grips), [true, true], 1)
-  const neckName = sane(fisher.biped.head[0])
+  const neckName = sane(man.biped.head[0])
   const neck0 = b.at(neckName)
   const near = rest.head.clone().add(new THREE.Vector3(0.05, 0, 0.02))
   body.drive(poseOf(near, rest.headQuat, rest.grips), [true, true], DT)
@@ -273,10 +272,15 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
   const stretched = b.at(neckName).sub(neck0)
   check(Math.abs(stretched.y - 0.05) < 1e-3 && Math.abs(stretched.x - 0.05) < 1e-3 && body.crouch === 0, 'a head 5 cm up stretches the neck 5 cm up', f3(stretched))
   run(b, poseOf(near, rest.headQuat, rest.grips), [true, true], 1)
-  // The shoulder moves with the head and the wearer's hand does not, so the wrist trails the head by what the grip's scaling gives away.
+  // The shoulder moves with the head and the wearer's hand does not, so the wrist trails the head by what the grip's scaling gives away. A human's
+  // A-pose arm hangs at 0.99 of its length, so the shoulder pulling away can take it to the solve's full stretch (0.995), where it stops short.
   const headMove = near.clone().sub(rest.head)
-  const off = body.arms.map((arm, i) => b.at(arm.W.bone.name).distanceTo(rest.wrists[i].clone().addScaledVector(headMove, 1 - rest.ratioOf(i))))
-  check(off.every((d) => d < 4e-3), 'with the hands still on their grips, the wrists trail the head by what the grip scaling gives away', off.map((d) => `${(d * 1000).toFixed(1)} mm`).join(' '))
+  const trail = body.arms.map((arm, i) => {
+    const [S, E, W] = [arm.S, arm.E, arm.W].map((j) => b.at(j.bone.name))
+    const want = rest.wrists[i].clone().addScaledVector(headMove, 1 - rest.ratioOf(i))
+    return { off: W.distanceTo(want), short: S.distanceTo(W) > 0.994 * (S.distanceTo(E) + E.distanceTo(W)) && S.distanceTo(W) < S.distanceTo(want) }
+  })
+  check(trail.every((t) => t.off < 4e-3 || t.short), 'with the hands still on their grips, the wrists trail the head by what the grip scaling gives away, or stop short at full stretch', trail.map((t) => `${(t.off * 1000).toFixed(1)} mm${t.short ? ' short' : ''}`).join(' '))
   run(b, poseOf(rest.head, rest.headQuat, rest.grips), [true, true], 1)
   // A hop: the body walks after it, brisk enough to be there inside the second, and settles.
   const hop = TELEPORT_M + 0.3
@@ -296,27 +300,27 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
   // The head tilts and turns with the headset, within the slack.
   const nod = rest.headQuat.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.4))
   run(b, poseOf(step, nod, rest.grips), [true, true], 1)
-  const topName = sane(fisher.biped.head[fisher.biped.head.length - 1])
-  const restTop = fisher.byName.get(topName).getWorldQuaternion(new THREE.Quaternion())
+  const topName = sane(man.biped.head[man.biped.head.length - 1])
+  const restTop = man.byName.get(topName).getWorldQuaternion(new THREE.Quaternion())
   const delta = b.turn(topName).multiply(restTop.clone().invert())
   const axis = new THREE.Vector3(delta.x, delta.y, delta.z).normalize()
   check(Math.abs(delta.angleTo(new THREE.Quaternion()) - 0.4) < 1e-3 && Math.abs(axis.z) > 0.99, 'a nod of the headset nods the head the same, about the body\'s sideways', `${delta.angleTo(new THREE.Quaternion()).toFixed(3)} rad about ${f3(axis)}`)
   // All of it at the neck: a skull Tripo hung from the lower head joint nods as far as one hung from the top.
-  const neckDelta = b.turn(neckName).multiply(fisher.byName.get(neckName).getWorldQuaternion(new THREE.Quaternion()).invert())
+  const neckDelta = b.turn(neckName).multiply(man.byName.get(neckName).getWorldQuaternion(new THREE.Quaternion()).invert())
   check(Math.abs(neckDelta.angleTo(new THREE.Quaternion()) - 0.4) < 1e-3, 'the whole nod is the neck joint\'s, whichever joint the skull is skinned to', `${neckDelta.angleTo(new THREE.Quaternion()).toFixed(3)} rad`)
 }
 
 // --- the yaw: a twist within the slack turns the neck, past it the body ---------------
 {
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const { body } = b
   const rest = restOf(b, 0, 0, 0)
   run(b, poseOf(rest.head, rest.headQuat, rest.grips), [true, true], 1)
   const look = (a) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a).multiply(rest.headQuat)
   run(b, poseOf(rest.head, look(0.5), rest.grips), [true, true], 1)
   check(!body.turning && Math.abs(body.yaw) < 1e-9, `a headset turned ${((0.5 * 180) / Math.PI).toFixed(0)} deg, under the ${((YAW_SLACK * 180) / Math.PI).toFixed(0)} deg slack, turns only the neck`)
-  const topName = sane(fisher.biped.head[fisher.biped.head.length - 1])
-  const restTop = fisher.byName.get(topName).getWorldQuaternion(new THREE.Quaternion())
+  const topName = sane(man.biped.head[man.biped.head.length - 1])
+  const restTop = man.byName.get(topName).getWorldQuaternion(new THREE.Quaternion())
   check(Math.abs(b.turn(topName).angleTo(restTop) - 0.5) < 1e-3, 'the head looking where the headset does', `${b.turn(topName).angleTo(restTop).toFixed(3)} rad`)
   run(b, poseOf(rest.head, look(0.9), rest.grips), [true, true], 3)
   check(!body.turning && Math.abs(0.9 - body.yaw) < YAW_SETTLE && body.yaw > 0.5, `past the slack the body comes round and stops within ${((YAW_SETTLE * 180) / Math.PI).toFixed(0)} deg of the gaze`, `yaw ${body.yaw.toFixed(3)}`)
@@ -325,7 +329,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 
 // --- a teleport: the body runs there inside the second, arms and head let go on the way ---
 {
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const { body, puppet } = b
   const rest = restOf(b, 0, 0, 0)
   run(b, poseOf(rest.head, rest.headQuat, rest.grips), [true, true], 1)
@@ -362,7 +366,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 // --- a room swap: every standing body is handed the new room's ground ------------------
 {
   // Dressed in the overworld, whose ground under the glade's coordinates is 40 m up; she stands on the glade's floor at 0.
-  const b = makeBody(fisher, stature, { heightAt: () => 40 })
+  const b = makeBody(man, stature, { heightAt: () => 40 })
   const rest = restOf(b, 0, 0, 0)
   const pose = poseOf(rest.head, rest.headQuat, rest.grips)
   const hipY = () => b.at(b.puppet.ik.legs[0].A.name).y
@@ -377,13 +381,13 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 
 // --- the ground: the body stands on it, and a headset lowered crouches it ---------------
 {
-  const b = makeBody(fisher, stature, { heightAt: (x, z) => (x > 5 ? 2 : 0) })
+  const b = makeBody(man, stature, { heightAt: (x, z) => (x > 5 ? 2 : 0) })
   const { body, puppet } = b
   const rest = restOf(b, 0, 0, 0)
   run(b, poseOf(rest.head, rest.headQuat, rest.grips), [true, true], 1)
   check(puppet.planted && body.y === 0 && body.crouch === 0 && body.lean === 0, 'standing, its feet are planted to the ground and, with the headset at the eye line, it neither crouches nor leans')
   // Where the clip holds each foot: a plant keeps it there, whatever the hips do.
-  const footRest = puppet.ik.legs.map((l) => fisher.byName.get(l.C.name).getWorldPosition(new THREE.Vector3()).y * b.k)
+  const footRest = puppet.ik.legs.map((l) => man.byName.get(l.C.name).getWorldPosition(new THREE.Vector3()).y * b.k)
   const footOff = () => puppet.ik.legs.map((l, i) => b.at(l.C.name).y - footRest[i])
   const mm = (ds) => ds.map((d) => `${(d * 1000).toFixed(1)} mm`).join(' ')
   check(footOff().every((d) => Math.abs(d) < 5e-3), 'both feet where the clip stands them', mm(footOff()))
@@ -395,8 +399,8 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
   const hipNow = puppet.ik.legs.map((l) => b.at(l.A.name).y)
   check(hipNow.every((y, i) => Math.abs(hip[i] - y - body.crouch) < 5e-3), 'the hips sunk by that, the knees folding under them', hipNow.map((y, i) => `${((hip[i] - y) * 100).toFixed(1)} cm`).join(' '))
   check(footOff().every((d) => Math.abs(d) < 5e-3) && body.y === 0, 'the feet still on the ground, the body still stood on it', mm(footOff()))
-  const neckY = b.at(sane(fisher.biped.head[0])).y
-  check(Math.abs(neckY + (EYE_LINE * fisher.biped.height - rest.neck.y / b.k) * b.k - low.y) < 0.03, 'the eyes within 3 cm of the headset', `neck at ${neckY.toFixed(3)}, eyes wanted at ${low.y.toFixed(3)}`)
+  const neckY = b.at(sane(man.biped.head[0])).y
+  check(Math.abs(neckY + (EYE_LINE * man.biped.height - rest.neck.y / b.k) * b.k - low.y) < 0.03, 'the eyes within 3 cm of the headset', `neck at ${neckY.toFixed(3)}, eyes wanted at ${low.y.toFixed(3)}`)
   // A deep squat: the legs fold no further than CROUCH_FOLD of their length, the waist bends no further than LEAN_MAX.
   const floor = rest.head.clone().setY(0.5)
   run(b, poseOf(floor, rest.headQuat, rest.grips), [true, true], 2)
@@ -432,9 +436,9 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
   let worstX = 0
   let crouched = 0
   for (let hx = -0.5; hx <= 0.5; hx += 0.01) {
-    const b = makeBody(fisher, stature, walk)
+    const b = makeBody(man, stature, walk)
     const rest = restOf(b, hx, 0, 0)
-    // The headset 30 cm under the standing eye line: a peer whose own head sits lower than the villager it wears.
+    // The headset 30 cm under the standing eye line: a peer whose own head sits lower than the body it wears.
     const pose = poseOf(rest.head.clone().setY(STEP + EYE_LINE * stature - 0.3), rest.headQuat, rest.grips)
     run(b, pose, [true, true], 2)
     const ys = []
@@ -449,7 +453,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 
 // --- in the air: a flight, and a boat's sole over a lake bed ---------------------------
 {
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const { body, puppet } = b
   const rest = restOf(b, 0, 0, 0)
   run(b, poseOf(rest.head, rest.headQuat, rest.grips), [true, true], 1)
@@ -470,7 +474,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 }
 {
   // A boat's sole at 0 over a lake bed 2 m down, past the walk surface's reach: stone the ceiling rule gives a body on the bed no way up onto.
-  const b = makeBody(fisher, stature, { heightAt: (x, z, y) => (y === undefined || y + WALK.reach >= 0 ? 0 : -2) })
+  const b = makeBody(man, stature, { heightAt: (x, z, y) => (y === undefined || y + WALK.reach >= 0 ? 0 : -2) })
   const { body, puppet } = b
   const rest = restOf(b, 0, 0, 0)
   const at = (h) => poseOf(rest.head.clone().setY(rest.head.y + h), rest.headQuat, rest.grips.map((g) => ({ pos: g.pos.clone().setY(g.pos.y + h), quat: g.quat })))
@@ -482,7 +486,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 
 // --- a told ground: the sender's feet beat this client's read of the surface ----------
 // A peer's feet are not on the wire unless the sender sends them, and reconstructing them
-// from a head and a villager's neck lands them a setback from the truth. Over a boat's
+// from a head and a body's neck lands them a setback from the truth. Over a boat's
 // gunwale that setback is the difference between the sole and the lake bed: the body drops
 // through the boards, and the walk surface's reach can never lift it back. A told ground is
 // the ground, and no read of the surface under it is consulted at all.
@@ -494,8 +498,8 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
     if (Math.abs(x) > 0.5) return BED
     return y === undefined || y + WALK.reach >= SOLE ? SOLE : BED
   } }
-  // Seated on a thwart, aboard as the wire says with every told foot on a boat: the sender's headset well under the villager's standing eye line, which is the shape that sinks.
-  const b = makeBody(fisher, stature, walk)
+  // Seated on a thwart, aboard as the wire says with every told foot on a boat: the sender's headset well under the body's standing eye line, which is the shape that sinks.
+  const b = makeBody(man, stature, walk)
   const rest = restOf(b, 0, 0, 0)
   const seated = (x) => poseOf(new THREE.Vector3(x, SOLE + 0.95, 0), rest.headQuat, rest.grips.map((g) => ({ pos: g.pos.clone().setX(g.pos.x + x).setY(SOLE + 0.45), quat: g.quat })))
   run(b, seated(0), [true, true], 2, SOLE, true)
@@ -504,7 +508,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
   check(b.body.y === SOLE && !b.body.aloft, 'and still stands on them carried to the bow, where its guessed-at feet are over the side', `y ${b.body.y}`)
   check(Math.min(...b.body.dys) > -1, 'and neither leg reaches for the bed the foot beside it samples', `dys ${b.body.dys.map((d) => d.toFixed(2)).join(' ')}`)
   // The same trip with nothing told, which is what the wire used to carry: the body drops through the boards.
-  const c = makeBody(fisher, stature, walk)
+  const c = makeBody(man, stature, walk)
   run(c, seated(0), [true, true], 2)
   const amidships = c.body.y
   run(c, seated(0.5), [true, true], 3)
@@ -514,7 +518,7 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 {
   // A teleport down a hillside: the told feet are at the far end from the first frame, but the body walks the slope between.
   const slope = (x) => -0.5 * x
-  const b = makeBody(fisher, stature, { heightAt: (x) => slope(x) })
+  const b = makeBody(man, stature, { heightAt: (x) => slope(x) })
   const rest = restOf(b, 0, 0, 0)
   const at = (x) => poseOf(rest.head.clone().setX(rest.head.x + x).setY(rest.head.y + slope(x)), rest.headQuat, rest.grips.map((g) => ({ pos: g.pos.clone().setX(g.pos.x + x).setY(g.pos.y + slope(x)), quat: g.quat })))
   run(b, at(0), [true, true], 1, 0)
@@ -529,29 +533,29 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 {
   // A swimmer: a lake at 0 over a bed 2 m down, her feet told where they float, her eyes over the surface.
   const walk = { heightAt: () => -2, waterAt: () => 0 }
-  const b = makeBody(fisher, stature, walk)
+  const b = makeBody(man, stature, walk)
   const eye = EYE_LINE * b.asset.height * b.k
   const rest = restOf(b, 0, 0, 0)
   const HY = 0.25
   const afloat = poseOf(new THREE.Vector3(0, HY, 0), rest.headQuat, rest.grips.map((g) => ({ pos: g.pos.clone().setY(g.pos.y - rest.head.y + HY), quat: g.quat })))
   run(b, afloat, [true, true], 1, HY - 1.6)
-  const eyeAt = b.at(sane(fisher.biped.head[0])).y + (EYE_LINE * fisher.biped.height - rest.neck.y / b.k) * b.k
+  const eyeAt = b.at(sane(man.biped.head[0])).y + (EYE_LINE * man.biped.height - rest.neck.y / b.k) * b.k
   check(b.body.aloft && !b.puppet.planted && Math.abs(b.body.y - (HY - eye)) < 1e-6, 'a swimmer\'s body hangs under its head, feet loose, never planted on the lake bed', `y ${b.body.y.toFixed(3)} planted ${b.puppet.planted}`)
   check(Math.abs(eyeAt - HY) < 0.05, 'and its eyes are at the headset, over the water', `eyes ${eyeAt.toFixed(3)} headset ${HY}`)
   // Aboard a boat on the same lake, told feet over the side are still the deck.
-  const c = makeBody(fisher, stature, walk)
+  const c = makeBody(man, stature, walk)
   run(c, afloat, [true, true], 1, HY - 1.6, true)
   check(!c.body.aloft && c.body.y === HY - 1.6, 'aboard a boat on it, the same told feet are stood on', `y ${c.body.y}`)
 }
 {
   // A flyer over dry land, her feet told 2 m up (player.js flyClearance): the body hangs from her head, not from the ground.
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const eye = EYE_LINE * b.asset.height * b.k
   const rest = restOf(b, 0, 0, 0)
   const HY = 3.6
   const flying = poseOf(new THREE.Vector3(0, HY, 0), rest.headQuat, rest.grips.map((g) => ({ pos: g.pos.clone().setY(g.pos.y - rest.head.y + HY), quat: g.quat })))
   run(b, flying, [true, true], 1, 2)
-  const eyeAt = b.at(sane(fisher.biped.head[0])).y + (EYE_LINE * fisher.biped.height - rest.neck.y / b.k) * b.k
+  const eyeAt = b.at(sane(man.biped.head[0])).y + (EYE_LINE * man.biped.height - rest.neck.y / b.k) * b.k
   check(b.body.aloft && !b.puppet.planted && Math.abs(b.body.y - (HY - eye)) < 1e-6, `told feet more than ${FLY_M} m over dry ground hang the body under its head, feet loose`, `y ${b.body.y.toFixed(3)} planted ${b.puppet.planted}`)
   check(Math.abs(eyeAt - HY) < 0.05, 'and its eyes are at the headset', `eyes ${eyeAt.toFixed(3)} headset ${HY}`)
 }
@@ -560,14 +564,14 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
 {
   const stand = (b, rest, dy) => poseOf(rest.head.clone().setY(rest.head.y + dy), rest.headQuat, rest.grips.map((g) => ({ pos: g.pos.clone().setY(g.pos.y + dy), quat: g.quat })))
   // The eyes as drawn: the neck joint plus the rest eye line over it, at the body's live scale.
-  const eyesOf = (b, rest) => b.at(sane(fisher.biped.head[0])).y + (EYE_LINE * fisher.biped.height - rest.neck.y / b.k) * b.body.k
+  const eyesOf = (b, rest) => b.at(sane(man.biped.head[0])).y + (EYE_LINE * man.biped.height - rest.neck.y / b.k) * b.body.k
   for (const [what, dy] of [['taller', 0.12], ['shorter', -0.25]]) {
-    const b = makeBody(fisher, stature)
+    const b = makeBody(man, stature)
     const rest = restOf(b, 0, 0, 0)
     const own = rest.head.y
     run(b, stand(b, rest, dy), [true, true], 8, 0)
     const { body } = b
-    check(Math.abs(body.wearerEye - (own + dy)) < 1e-3 && Math.abs(body.fit - (own + dy) / own) < 0.01, `a wearer ${Math.abs(dy * 100)} cm ${what} than the villager's eye line is measured, and the body scaled to it`, `wearer ${body.wearerEye.toFixed(3)} fit ${body.fit.toFixed(3)}`)
+    check(Math.abs(body.wearerEye - (own + dy)) < 1e-3 && Math.abs(body.fit - (own + dy) / own) < 0.01, `a wearer ${Math.abs(dy * 100)} cm ${what} than the body's eye line is measured, and the body scaled to it`, `wearer ${body.wearerEye.toFixed(3)} fit ${body.fit.toFixed(3)}`)
     check(body.crouch === 0 && body.lean === 0 && Math.abs(eyesOf(b, rest) - (own + dy)) < 0.02, 'standing straight, neither crouched nor leaning, its eyes at the headset', `crouch ${body.crouch.toFixed(3)} lean ${body.lean.toFixed(3)} eyes ${eyesOf(b, rest).toFixed(3)} headset ${(own + dy).toFixed(3)}`)
     if (dy > 0) {
       // A duck to a mushroom after that: a crouch, not a shrink.
@@ -576,36 +580,34 @@ const stature = roster.find((a) => a.id === 'fisherman').heightM
       check(Math.abs(body.fit - fit) < 0.005 && body.crouch > 0.05, 'a three-second duck crouches it and leaves its size alone', `fit ${fit.toFixed(3)} -> ${body.fit.toFixed(3)} crouch ${body.crouch.toFixed(3)}`)
     }
   }
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const rest = restOf(b, 0, 0, 0)
   run(b, stand(b, rest, -0.5 * rest.head.y), [true, true], 8, 0)
   check(b.body.fitTo() === FIT_MIN && Math.abs(b.body.fit - FIT_MIN) < 0.01, `a headset at half the eye line shrinks it no further than ${FIT_MIN}`, `fit ${b.body.fit.toFixed(3)}`)
   // Feet not told, or told aboard a boat, are no measure of a wearer's height.
-  const c = makeBody(fisher, stature)
+  const c = makeBody(man, stature)
   run(c, stand(c, rest, 0.12), [true, true], 4)
   run(c, stand(c, rest, 0.12), [true, true], 4, 0, true)
-  check(c.body.fit === 1 && Number.isNaN(c.body.wearerEye), 'without told feet, or aboard, the body keeps the villager\'s own size', `fit ${c.body.fit}`)
+  check(c.body.fit === 1 && Number.isNaN(c.body.wearerEye), 'without told feet, or aboard, the body keeps the body\'s own size', `fit ${c.body.fit}`)
 }
 
 // --- how far a peer is drawn ------------------------------------------------------------
 console.log('\nhow far a peer is drawn')
 {
-  const size = 1.7, last = LOD_RUNGS - 1
-  check(peerTier(size, 100, -1) === last && peerTier(size, 100, LOD_RUNGS) === last, 'a peer 100 m off is drawn on the last rung, coming into range or already there', `wildlife cull ${cullRange(size).toFixed(1)} m`)
-  check(peerTier(size, 3, -1) === critterTier(size, 3, -1) && peerTier(size, 20, -1) === critterTier(size, 20, -1), 'nearer, the ladder is the wildlife\'s')
-  check(peerTier(size, PEER_DRAW_M * (1 + LOD_HYSTERESIS / 2), last) === last && peerTier(size, PEER_DRAW_M * (1 + LOD_HYSTERESIS * 1.5), last) === LOD_RUNGS, 'past PEER_DRAW_M it goes, once it is clear of the hysteresis')
-  check(peerTier(size, PEER_DRAW_M * (1 - LOD_HYSTERESIS / 2), LOD_RUNGS) === LOD_RUNGS && peerTier(size, PEER_DRAW_M * (1 - LOD_HYSTERESIS * 1.5), LOD_RUNGS) === last, 'and comes back only once well inside it')
+  check(peerTier(3, -1) === 0 && peerTier(100, -1) === 0 && peerTier(100, 1) === 0, 'a peer 100 m off is drawn, coming into range or already there')
+  check(peerTier(PEER_DRAW_M * (1 + LOD_HYSTERESIS / 2), 0) === 0 && peerTier(PEER_DRAW_M * (1 + LOD_HYSTERESIS * 1.5), 0) === 1, 'past PEER_DRAW_M it goes, once it is clear of the hysteresis')
+  check(peerTier(PEER_DRAW_M * (1 - LOD_HYSTERESIS / 2), 1) === 1 && peerTier(PEER_DRAW_M * (1 - LOD_HYSTERESIS * 1.5), 1) === 0, 'and comes back only once well inside it')
 }
 
 // --- release --------------------------------------------------------------------------
 {
-  const b = makeBody(fisher, stature)
+  const b = makeBody(man, stature)
   const { body, puppet } = b
   const rest = restOf(b, 0, 0, 0)
   const grips = rest.grips.map((g) => ({ pos: g.pos.clone().add(new THREE.Vector3(0.3, 0.3, 0)), quat: g.quat }))
   run(b, poseOf(rest.head, rest.headQuat, grips), [true, true], 1)
   puppet.release()
-  check(body.hold === 0 && body.arms.every((a) => a.w === 0) && puppet.bones.every((bn) => qOff(bn.quaternion, fisher.byName.get(bn.name).quaternion) < 1e-6 && bn.position.distanceTo(fisher.byName.get(bn.name).position) < 1e-9), 'a puppet released is back on its rest, with the body holding nothing')
+  check(body.hold === 0 && body.arms.every((a) => a.w === 0) && puppet.bones.every((bn) => qOff(bn.quaternion, man.byName.get(bn.name).quaternion) < 1e-6 && bn.position.distanceTo(man.byName.get(bn.name).position) < 1e-9), 'a puppet released is back on its rest, with the body holding nothing')
 }
 
 // --- her own hand: the shipped mesh seated in the grip frame --------------------------

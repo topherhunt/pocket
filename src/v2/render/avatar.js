@@ -1,32 +1,28 @@
 import THREE from '../../three-instance.js'
-import { LOD_HYSTERESIS, LOD_RUNGS, critterTier, loadCritterGlb } from './critters.js'
+import { LOD_HYSTERESIS, loadCritterGlb } from './critters.js'
 import { Puppet, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
-import { loadBipedGlb } from './snowmen.js'
+import { HUMAN_MESH, loadPeopleMesh } from './humans.js'
 import { VrBody } from './avatar-rig.js'
 
-// public/creatures/, written by tools/creatures/ship-biped.mjs: the villagers a
-// peer can be dressed as, each a skinned Tripo body with its ladder and the
-// human clip library, facing +X with its feet on the origin, and the roster
-// naming each with its stature.
-const ROSTER_URL = 'creatures/avatars.json'
-const MODEL_URL = (id) => `creatures/${id}.glb`
+// The skins a player wears on the human man's or woman's mesh (creatures/skins/<mesh>.json), by gender. The avatar on the
+// wire is the skin's name; its gender is the wardrobe that holds it.
+export const PLAYER_SKINS = { male: ['m-villager', 'survivor'], female: ['f-villager'] }
+const SKIN_GENDER = new Map(Object.entries(PLAYER_SKINS).flatMap(([gender, names]) => names.map((name) => [name, gender])))
+export const PLAYER_AVATARS = [...SKIN_GENDER.keys()]
 // Seconds a body takes to cross from idle to walking and back.
 const FADE_S = 0.25
-// How far a peer is drawn at all. The wildlife's ladder would drop a villager at ~60 m; a friend flying off should
-// stay a speck to follow, so the last rung holds out to here instead.
+// How far a peer is drawn at all: a friend flying off stays a speck to follow out to here, on the mesh's one tier.
 export const PEER_DRAW_M = 120
 
-/** A peer's rung: the wildlife's ladder, with its last rung reaching PEER_DRAW_M, hysteresis as critterTier's. */
-export function peerTier(size, dist, prev) {
-  const rung = critterTier(size, dist, prev)
-  if (rung < LOD_RUNGS) return rung
-  const edge = PEER_DRAW_M * (prev === LOD_RUNGS - 1 ? 1 + LOD_HYSTERESIS : prev === LOD_RUNGS ? 1 - LOD_HYSTERESIS : 1)
-  return dist <= edge ? LOD_RUNGS - 1 : LOD_RUNGS
+/** 0 (drawn) within PEER_DRAW_M of her, 1 (gone) past it, with critterTier's hysteresis about the edge. */
+export function peerTier(dist, prev) {
+  const edge = PEER_DRAW_M * (prev === 0 ? 1 + LOD_HYSTERESIS : prev === 1 ? 1 - LOD_HYSTERESIS : 1)
+  return dist <= edge ? 0 : 1
 }
 
 // ---------------------------------------------------------------------------
 // Her own hand while the menu is closed, hung from the grip pose. A peer's
-// hands are the villager's own, posed to the same grip by avatar-rig.js.
+// hands are the body's own, posed to the same grip by avatar-rig.js.
 //
 // The mesh is the roster's `hand` (tools/props/gen/prop-roster.mjs), shipped by
 // ship.mjs as ONE right hand in Tripo's unit box: fingers along +Z, thumb +Y,
@@ -105,13 +101,24 @@ function hash(text) {
   return h >>> 0
 }
 
-async function loadRoster() {
-  const res = await fetch(ROSTER_URL)
-  if (!res.ok) throw new Error(`avatars: ${ROSTER_URL} answered ${res.status}`)
-  const { avatars } = await res.json()
-  if (!Array.isArray(avatars) || !avatars.length) throw new Error(`avatars: ${ROSTER_URL} lists no avatars -- run tools/creatures/ship-biped.mjs`)
-  for (const a of avatars) if (typeof a.id !== 'string' || !(a.heightM > 0)) throw new Error(`avatars: bad entry ${JSON.stringify(a)}`)
-  return avatars
+/** One look of `mesh`'s wardrobe as its own texture, mapped as the wardrobe's skin shader maps it (baked-puppet.js SKIN_FRAGMENT). */
+async function loadSkin(mesh, name) {
+  const get = async (file) => {
+    const res = await fetch(`creatures/skins/${file}`)
+    if (!res.ok) throw new Error(`${file} answered ${res.status} -- run scripts/skins/pack.mjs`)
+    return res
+  }
+  const { tile, cols, vScale, looks } = await (await get(`${mesh}.json`)).json()
+  const i = looks.findIndex((l) => l.name === name)
+  if (i < 0) throw new Error(`avatars: ${mesh}'s wardrobe has no skin ${name}`)
+  const blob = await (await get(`${mesh}.webp`)).blob()
+  const bitmap = await createImageBitmap(blob, (i % cols) * tile, Math.floor(i / cols) * tile, tile, tile, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+  const map = new THREE.Texture(bitmap)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.flipY = false
+  map.repeat.set(1, vScale)
+  map.needsUpdate = true
+  return map
 }
 
 const _eye = new THREE.Vector3()
@@ -119,8 +126,8 @@ const _bs = new THREE.Vector3()
 const _wm = new THREE.Matrix4()
 
 /**
- * Every other player in the room as a villager body (avatar-rig.js VrBody over
- * a render/puppet.js Puppet), and her own double when the debug panel asks.
+ * Every other player in the room as a human body in a player skin (avatar-rig.js
+ * VrBody over a render/puppet.js Puppet), and her own double when the debug panel asks.
  *
  * @param camera  hers, for each body's distance and so its rung
  * @param patch   (material) => void: the world's lighting onto a body's material, before it first draws
@@ -136,8 +143,7 @@ export class PeerAvatars {
     this.camera = camera
     this.patch = patch
     this.peers = new Map()
-    this.roster = null
-    this.ready = loadRoster().then((roster) => { this.roster = roster; return roster })
+    this.meshes = new Map()
     this.assets = new Map()
     this.double = null
     this.walk = null
@@ -158,27 +164,39 @@ export class PeerAvatars {
     }
   }
 
-  /** One villager's shipped body, fetched once per session, with the one settled material every body of it draws through. */
-  asset(id) {
-    let promise = this.assets.get(id)
+  /** A gender's human mesh, fetched once per session. */
+  mesh(gender) {
+    let promise = this.meshes.get(gender)
     if (!promise) {
-      promise = loadBipedGlb(MODEL_URL(id)).then((asset) => {
-        const plain = makeSettledMaterial(`avatar-${id}`)
-        plain.map = asset.map
-        plain.needsUpdate = true
-        this.patch(plain)
-        return { asset, plain }
-      })
-      this.assets.set(id, promise)
+      promise = loadPeopleMesh(HUMAN_MESH[gender])
+      this.meshes.set(gender, promise)
     }
     return promise
   }
 
-  /** A puppet in `id`'s body: its own dissolve pair over the settled material, lit as the world is. */
-  makePuppet(id, { asset, plain }) {
-    const mats = makePuppetMaterials(`avatar-${id}`, plain)
+  /** A player skin's body and map, fetched once per session, with the one settled material every body in it draws through. */
+  asset(skin) {
+    let promise = this.assets.get(skin)
+    if (!promise) {
+      const gender = SKIN_GENDER.get(skin)
+      if (!gender) throw new Error(`avatars: ${skin} is not a player skin`)
+      promise = Promise.all([this.mesh(gender), loadSkin(HUMAN_MESH[gender], skin)]).then(([asset, map]) => {
+        const plain = makeSettledMaterial(`avatar-${skin}`)
+        plain.map = map
+        plain.needsUpdate = true
+        this.patch(plain)
+        return { asset, map, plain }
+      })
+      this.assets.set(skin, promise)
+    }
+    return promise
+  }
+
+  /** A puppet in `skin`: its own dissolve pair over the settled material, lit as the world is. */
+  makePuppet(skin, { asset, map, plain }) {
+    const mats = makePuppetMaterials(`avatar-${skin}`, plain)
     for (const m of [mats.in, mats.out]) {
-      m.map = asset.map
+      m.map = map
       m.needsUpdate = true
       this.patch(m)
     }
@@ -188,13 +206,12 @@ export class PeerAvatars {
   /**
    * Compiles a body's programs -- settled and dissolving -- before anyone
    * joins. On Quest that compile is several dropped frames, and without this it
-   * lands the moment a friend walks up. One body is enough: every villager
+   * lands the moment a friend walks up. One body is enough: every skin
    * shares the two program shapes, so they all hit the same cache.
    */
   async warm(renderer, camera) {
-    const roster = await this.ready
-    const loaded = await this.asset(roster[0].id)
-    const puppet = this.makePuppet(roster[0].id, loaded)
+    const skin = PLAYER_AVATARS[0]
+    const puppet = this.makePuppet(skin, await this.asset(skin))
     const stage = new THREE.Scene()
     stage.add(puppet.group)
     puppet.show(0)
@@ -207,20 +224,20 @@ export class PeerAvatars {
   dropPuppet(puppet) {
     puppet.release()
     puppet.group.removeFromParent()
-    // The geometries and the map belong to the cached asset; the skeleton's bone texture and the dissolve pair are this puppet's.
+    // The geometries and the maps belong to the cached asset; the skeleton's bone texture and the dissolve pair are this puppet's.
     puppet.skeleton.dispose()
     puppet.mats.in.dispose()
     puppet.mats.out.dispose()
   }
 
-  entryFor(peerId, avatarId) {
-    const roster = this.roster
-    return roster.find((a) => a.id === avatarId) ?? roster[hash(peerId) % roster.length]
+  /** The skin a peer wears: the one it sent, or one hashed from its id when it sent none or one this client doesn't have. */
+  skinFor(peerId, avatarId) {
+    return SKIN_GENDER.has(avatarId) ? avatarId : PLAYER_AVATARS[hash(peerId) % PLAYER_AVATARS.length]
   }
 
   /** An undressed peer: no body yet. `tier` is the rung it was last drawn on, `at` when it was last posed, `wants` and `scale` the avatar and the size it was last asked to wear. */
   makePeer(id) {
-    return { id, puppet: null, body: null, heightM: 0, tier: -1, wants: undefined, scale: 1, at: performance.now() }
+    return { id, puppet: null, body: null, tier: -1, wants: undefined, scale: 1, at: performance.now() }
   }
 
   get(id) {
@@ -233,7 +250,7 @@ export class PeerAvatars {
 
   /**
    * Dresses a peer in `avatarId`, or in the id-hashed fallback when that names
-   * nothing shipped, at `scale` times the villager's stature: the peer's own
+   * no player skin, at `scale` times the mesh's stature: the peer's own
    * size against the world (DESIGN.md §30, half in a glade). The wanted id and
    * size are recorded before the load, and checked again after it, so a peer
    * who leaves or changes mid-download is not dressed.
@@ -241,14 +258,12 @@ export class PeerAvatars {
   async dress(peer, avatarId, scale) {
     peer.wants = avatarId
     peer.scale = scale
-    const roster = await this.ready
-    const entry = this.entryFor(peer.id, avatarId)
-    const loaded = await this.asset(entry.id)
+    const skin = this.skinFor(peer.id, avatarId)
+    const loaded = await this.asset(skin)
     if (peer.wants !== avatarId || peer.scale !== scale || !this.live(peer)) return
     this.undress(peer)
-    peer.puppet = this.makePuppet(entry.id, loaded)
-    peer.body = new VrBody(peer.puppet, loaded.asset, (entry.heightM * scale) / loaded.asset.height, this.walk)
-    peer.heightM = entry.heightM * scale
+    peer.puppet = this.makePuppet(skin, loaded)
+    peer.body = new VrBody(peer.puppet, loaded.asset, (loaded.asset.sizeM * scale) / loaded.asset.height, this.walk)
     peer.tier = -1
     this.group.add(peer.puppet.group)
   }
@@ -290,12 +305,11 @@ export class PeerAvatars {
     const dt = Math.min(0.1, Math.max(0, (now - peer.at) / 1000))
     peer.at = now
     if (!peer.body) return
-    // Its rung by its head's distance from her; gone once the relay has lost it.
+    // Drawn by its head's distance from her; gone once the relay has lost it.
     this.camera.getWorldPosition(_eye)
     const dist = Math.hypot(pose[0] - _eye.x, pose[1] - _eye.y, pose[2] - _eye.z)
-    const rung = alpha > 0 ? peerTier(peer.heightM * peer.body.fit, dist, peer.tier) : LOD_RUNGS
-    peer.tier = rung
-    peer.puppet.show(rung === LOD_RUNGS ? -1 : rung)
+    peer.tier = alpha > 0 ? peerTier(dist, peer.tier) : 1
+    peer.puppet.show(peer.tier === 1 ? -1 : 0)
     // Out of sight and faded, nothing is stepped; it stands afresh where its head is when it comes back.
     if (peer.puppet.done) {
       peer.body.placed = false

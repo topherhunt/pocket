@@ -54,9 +54,8 @@ export class Netplay {
     this.lastSend = -Infinity
     this.retry = 250
     this.closed = false
-    // The creature id this client wears (see v2/render/avatar.js), set once the
-    // roster loads and sent with every pose since the relay keeps only the
-    // latest message per client.
+    // The player skin this client wears (v2/render/avatar.js PLAYER_SKINS), sent
+    // with every pose since the relay keeps only the latest message per client.
     this.avatar = null
     // Her size against the world (DESIGN.md §30, half in a glade), sent with
     // every pose so a peer draws her body at it; 1 is left off the wire.

@@ -1,6 +1,6 @@
 # Terrain v9
 
-The island generator that answers Topher's review of v8 (2026-12-13; rulings in `00-requirements.md` World and rooms, marked "on v8", C64 and C65 settled there). `src/v9/` is a copy of v8 (`13-terrain-v8.md`), changed as below; v8 stays runnable. Whatever this file does not mention (sectors, biomes, the macro, swamp channels and rivers, the repair stage, the viewer) is as v8's doc has it. Topher reviewed it on 2026-12-14: "workable", with six faults (rulings marked "on v9" in `00-requirements.md`; C66 is open). Each is answered below: bridges and ladders under Links, the canyon under Risers, the beach under The shore, the snow under Snow, the overlay under Running it.
+The island generator that answers Topher's review of v8 (2026-12-13; rulings in `00-requirements.md` World and rooms, marked "on v8", C64 and C65 settled there). `src/v9/` is a copy of v8 (`13-terrain-v8.md`), changed as below; v8 stays runnable. Whatever this file does not mention (sectors, biomes, the macro, swamp channels and rivers, the repair stage, the viewer) is as v8's doc has it. Topher reviewed it on 2026-12-14: "workable", with six faults (rulings marked "on v9" in `00-requirements.md`). Each is answered below: bridges and ladders under Links, the canyon under Risers, the beach under The shore, the snow under Snow, the overlay under Running it. He reviewed those answers the same day (rulings marked "on v9, second review"; C66 and C67 settled) and v10 (`15-terrain-v10.md`) answers that review: v9 stays as it is here.
 
 ## What changed from v8
 
@@ -88,7 +88,7 @@ The `joined` bake, gated 2026-12-14. v8's figures in brackets.
 - **The repair builds 148 ladders,** 115 of them out of canyon and jungle traps, at a median 7.2 m and up to 23.9 m, against the ruling that ladders are short. Plumb walls do not lower the count, so the leaning walls are not its cause; the cause is not found.
 - **A swamp gate can be drowned by a neighbour's channel.** The plan walks 15 swamp borders that the built ground does not. The largest strands the 1,845 m2 shoal at 647,766: its one way out is a 3 m level gate at 634,804 between two flooded rooms, and the river along the borders either side runs its bed through it. The plan should not count a level border that lies inside another pair's channel. The repair cannot help: it stands no prop on a flooded floor.
 - **Isles** are 1,039 against v8's 442, and 466 unreached places are in the snow, treads among the horns.
-- **C66 is open** (`00-requirements.md`): crowned paths use the 18 to 25 degree margin the band ruling was averse to. The anti-terrace ruling (treads tilt and wander, no long flat plane at any angle) is met by tilt caps, crowns and broken risers and is not measured by any gate.
+- The anti-terrace ruling (treads tilt and wander, no long flat plane at any angle) is met by tilt caps, crowns and broken risers and is not measured by any gate.
 - **Looks:** rock and snow speckle where snow meets canyon; a few sliver triangles on sea-cliff faces; dark seabed triangles show through the near sea in places; a scatter boulder can hang out over a rim; a cliff's lowest shelf still stands about 5 m over the water (the median 2 m inland).
 - One seed. Nothing in the game reads it. Quest 2 cost unmeasured.
 

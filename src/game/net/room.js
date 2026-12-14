@@ -1,10 +1,10 @@
-// The browser side of a relay room (design/pocket/systems/v5-client.md Netplay: two browsers, steps 1-3 and 5): one Netplay per page, the room's clock fed to PocketGame, the room sleep, the wild interrupts over creature-net, and every other player drawn as a villager. Each client runs its own PocketGame; they agree where state is a pure function of the package and the room's seconds, and fights ride the relay's ordered log (play/fight-share.js).
+// The browser side of a relay room (design/pocket/systems/v5-client.md Netplay: two browsers, steps 1-3 and 5): one Netplay per page, the room's clock fed to PocketGame, the room sleep, the wild interrupts over creature-net, and every other player drawn on a human mesh in a player skin. Each client runs its own PocketGame; they agree where state is a pure function of the package and the room's seconds, and fights ride the relay's ordered log (play/fight-share.js).
 
 import THREE from '../../three-instance.js'
 import { Netplay } from '../../net.js'
 import { CreatureNet } from '../../v2/creature-net.js'
 import { wildNetLayer } from '../../v2/wild-net.js'
-import { PeerAvatars } from '../../v2/render/avatar.js'
+import { PLAYER_AVATARS, PeerAvatars } from '../../v2/render/avatar.js'
 import { ASK_MS, BED_REACH_M, leadsSleep } from '../../v2/vitals.js'
 import { bedAt } from '../play/rest.js'
 import { FightShare } from '../play/fight-share.js'
@@ -21,7 +21,8 @@ export function joinRoom({ game, camera, scene, ground, lighting, rig, presentin
   const avatars = new PeerAvatars(scene, { camera, patch: (m) => lighting.patch(m, { mode: 'vertex', cacheKey: 'v2-avatars' }) })
   avatars.ground(ground)
   const netplay = new Netplay({ room, url, onState: (peers) => avatars.apply(peers) })
-  avatars.ready.then((roster) => { netplay.avatar = roster[Math.floor(Math.random() * roster.length)].id })
+  // A random player skin until Settings lets her choose her body.
+  netplay.avatar = PLAYER_AVATARS[Math.floor(Math.random() * PLAYER_AVATARS.length)]
 
   const live = () => netplay.time !== null
   game.room = { live, now: () => Date.now() + netplay.offsetMs }
