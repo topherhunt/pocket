@@ -308,11 +308,11 @@ const VARY_FRAGMENT = /* glsl */ `
 }
 `
 // A wardrobe's skin replaces the painted atlas whole; the layer index picks it from the array.
-const SKIN_FRAGMENT = (vScale) => /* glsl */ `
+const SKIN_FRAGMENT = /* glsl */ `
 {
   float layer = floor( vColor.r / VARY_LAYER_STEP );
   vec3 lit = vec3( vColor.r - layer * VARY_LAYER_STEP, vColor.gb );
-  diffuseColor.rgb = texture( uSkins, vec3( vMapUv.x, vMapUv.y * ${vScale.toFixed(4)}, layer ) ).rgb * lit;
+  diffuseColor.rgb = texture( uSkins, vec3( vMapUv, layer ) ).rgb * lit;
 }
 `
 
@@ -342,7 +342,7 @@ function vatSplice(shader, uVat, fade, lit = true, vary = null) {
     let fs = shader.fragmentShader
     if (vary.skins) shader.uniforms.uSkins = vary.skins.uSkins
     fs = swap(fs, '#include <common>', `#include <common>\n${VARY_FRAGMENT_PARS(vary.columns)}${vary.skins ? 'uniform highp sampler2DArray uSkins;\n' : ''}`)
-    fs = swap(fs, '#include <color_fragment>', vary.skins ? SKIN_FRAGMENT(vary.skins.vScale) : VARY_FRAGMENT)
+    fs = swap(fs, '#include <color_fragment>', vary.skins ? SKIN_FRAGMENT : VARY_FRAGMENT)
     shader.fragmentShader = fs
   }
   if (fade) {
@@ -384,7 +384,7 @@ const varies = new WeakMap() // plain -> { uVary, uRegionLuma, columns, skins },
  */
 export function varyMaterial(plain, { texture, columns, luma }, wardrobe = null) {
   if (looks.has(plain)) throw new Error('varyMaterial: the material is already in use')
-  varies.set(plain, { uVary: { value: texture }, uRegionLuma: { value: new THREE.Vector4(...luma) }, columns, skins: wardrobe && { uSkins: { value: wardrobe.texture }, vScale: wardrobe.vScale } })
+  varies.set(plain, { uVary: { value: texture }, uRegionLuma: { value: new THREE.Vector4(...luma) }, columns, skins: wardrobe && { uSkins: { value: wardrobe.texture } } })
 }
 
 /**

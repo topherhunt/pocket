@@ -1,7 +1,6 @@
 {
  "tile": 256,
  "cols": 6,
- "vScale": 1.75,
  "looks": [
   {
    "name": "survivor",

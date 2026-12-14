@@ -108,7 +108,7 @@ async function loadSkin(mesh, name) {
     if (!res.ok) throw new Error(`${file} answered ${res.status} -- run scripts/skins/pack.mjs`)
     return res
   }
-  const { tile, cols, vScale, looks } = await (await get(`${mesh}.json`)).json()
+  const { tile, cols, looks } = await (await get(`${mesh}.json`)).json()
   const i = looks.findIndex((l) => l.name === name)
   if (i < 0) throw new Error(`avatars: ${mesh}'s wardrobe has no skin ${name}`)
   const blob = await (await get(`${mesh}.webp`)).blob()
@@ -116,7 +116,6 @@ async function loadSkin(mesh, name) {
   const map = new THREE.Texture(bitmap)
   map.colorSpace = THREE.SRGBColorSpace
   map.flipY = false
-  map.repeat.set(1, vScale)
   map.needsUpdate = true
   return map
 }

@@ -20,7 +20,7 @@ for (const set of sets) {
     const skin = readRgba(`${dir}/${mesh}--${e[0]}.webp`)
     const view = makeView(0, CELL, CELL, { halfH: 0.54 })
     cells.push(rasterise(t, view, (a, b, c, l0, l1, l2, n) => {
-      const [u, v] = uvAt(t, a, b, c, l0, l1, l2)
+      const [u, v] = uvAt(t, a, b, c, l0, l1, l2, skin)
       const col = sample(skin, u, v)
       const k = 0.85 + 0.15 * lambert(n, [-view.dir[0] - 0.35 * view.right[0], 0.6, -view.dir[2] - 0.35 * view.right[2]])
       return [col[0] * k, col[1] * k, col[2] * k]

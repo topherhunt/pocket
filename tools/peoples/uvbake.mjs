@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// A shipped people's mesh seen from its texture: the GLB's tiers rasterised into
+// A shipped people's mesh seen from its texture: the GLB's mesh rasterised into
 // the colour atlas's UV space, so every texel knows the body point, normal and
 // dominant bone behind it. The variety painter (paint-variety.mjs) classifies
 // regions and draws skin-layer overlays from that, in the same space the shader
@@ -11,7 +11,6 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readAccessor, readGlb } from '../creatures/apply-rig-edit.mjs'
-import { ATLAS_TILES } from '../creatures/ship-skinned.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const CREATURES_DIR = path.join(ROOT, 'public/creatures')
@@ -39,12 +38,6 @@ export function readTiers(id) {
   }).sort((a, b) => b.indices.length - a.indices.length)
   const extras = json.scenes[0].extras.biped
   return { tiers, joints, extras }
-}
-
-/** Atlas rows of each tier's tile: [{ y0, side }], in the atlas's own pixels. */
-export function tileRects() {
-  let y0 = 0
-  return ATLAS_TILES.map((side) => { const r = { y0, side }; y0 += side; return r })
 }
 
 /**

@@ -1,7 +1,7 @@
 // One command from mesh + clothing prompt to a skin atlas: control sheet -> paid restyle -> back-projection -> webp.
 //   node --env-file=.env scripts/skins/make-skin.mjs --look=m-farmer [--budget=2]       (a look from looks.json)
 //   node --env-file=.env scripts/skins/make-skin.mjs --mesh=human-male-a --name=x --clothes="..." [--who="stocky man"]
-// Writes tools/peoples/skins/<mesh>--<name>.webp (the atlas, same 512x896 layout as <mesh>.webp) and keeps the
+// Writes tools/peoples/skins/<mesh>--<name>.webp (the atlas, <mesh>.webp's UV square at 512 px) and keeps the
 // styled sheet at tmp/skins/sheets/<name>.png. --reuse skips the paid call when that sheet exists. Costs ~$0.05 unless reused.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

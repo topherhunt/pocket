@@ -7,9 +7,10 @@ export const VIEWS = [0, Math.PI / 2, Math.PI, -Math.PI / 2] // front, +z side, 
 const REGION = { skin: [201, 148, 110], hair: [70, 48, 34], cloth: [190, 186, 176], accent: [150, 130, 100] }
 
 export function maskColor(mask, base, u, v) {
-  const [r, g, b, a] = sample(mask, u * 0.5, v * 0.5)
+  // the mask atlas's column 0, a square tile of its height: red skin, green hair, blue cloth, yellow accent, black kept
+  const k = mask.height / base.height
+  const [r, g, b] = sample(mask, u * k, v * k)
   const m = [r, g, b]
-  // the mask atlas column 0 is half the colour atlas's size: red skin, green hair, blue cloth, yellow accent, black kept
   const hi = (x) => x > 140
   if (hi(m[0]) && hi(m[1]) && !hi(m[2])) return REGION.accent
   if (hi(m[0]) && !hi(m[1])) return REGION.skin
@@ -25,7 +26,7 @@ export function renderSheet(id, cell = 512) {
   const base = readRgba(path.join(CREATURES_DIR, `${id}.webp`))
   const views = VIEWS.map((az) => makeView(az, cell, cell))
   return views.map((view) => rasterise(t, view, (a, b, c, l0, l1, l2, n) => {
-    const [pu, pv] = uvAt(t, a, b, c, l0, l1, l2)
+    const [pu, pv] = uvAt(t, a, b, c, l0, l1, l2, base)
     const mc = maskColor(mask, base, pu, pv)
     const col = mc ?? sample(base, pu, pv)
     const k = 0.5 + 0.5 * lambert(n, [view.dir[0] * -1 - 0.35 * view.right[0], 0.6, view.dir[2] * -1 - 0.35 * view.right[2]])

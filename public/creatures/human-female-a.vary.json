@@ -1,1 +1,1 @@
-{"id":"human-female-a","columns":7,"layers":["grime","freckles","tattoo","wear","beard","elder"],"tile":[256,448],"regionLuma":[0.062,0.0127,0.1487,0.0437],"regionColor":[6765595,3086341,7824721,4797214],"regionTexels":[20161,5266,27614,12302]}
+{"id":"human-female-a","columns":7,"layers":["grime","freckles","tattoo","wear","beard","elder"],"tile":[256,256],"regionLuma":[0.0623,0.0126,0.1562,0.0468],"regionColor":[6765596,3020805,8022100,5059871],"regionTexels":[14697,11886,13548,8072]}

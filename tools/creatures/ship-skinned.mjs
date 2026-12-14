@@ -1,67 +1,32 @@
 // ---------------------------------------------------------------------------
-// The one shipper behind every animated creature: an id and its body plan in,
-// one GLB into public/creatures/ out. ship-quadruped.mjs, ship-biped.mjs and
-// ship-wyvern.mjs are each a roster, a plan check and a gait list over
-// `shipSkinned`; the file they write is the shape src/v2/render/puppet.js reads.
+// The shipper behind the peoples' meshes and the other per-file animated creatures: an id and its body plan in, one GLB into
+// public/creatures/ out, the shape src/v2/render/puppet.js reads. ship-biped.mjs and its siblings are each a roster, a plan check
+// and a gait list over `shipSkinned`.
 //
-// Each file carries Tripo's skinned mesh AND ITS LADDER -- the mesh decimated
-// to skin-ladder.mjs's TIER_FRACTIONS, every tier over the same skeleton -- the
-// whole clip library of its plan (tools/creatures/anim/clips/<plan>) as one
-// animation per clip, and one colour WebP at the roster's texPx.
+// Each file carries the rig kit's one bound mesh, the adaptive LOD0 (design/43-remesh.md), with its own colour WebP, and the whole
+// clip library of its plan as one animation per clip. Past the mesh the world draws a card (design/05-rendering.md "What the
+// runtime draws"), so no coarser tier ships. `anim-<clip>.glb` is a copy of the rig with one clip written into it: this reads the
+// first as the body and takes only the animations out of the rest, checking joint for joint that they share the rig.
 //
-// THE WORK FILES ARE ALREADY NEARLY THIS. `anim-<clip>.glb` is a copy of the rig
-// with one clip written into it, so the mesh, the skin and the joint nodes are
-// the same nodes in all of them; this reads the first as the body and takes
-// only the animations out of the rest, checking joint for joint that they were
-// built against the same rig.
-//
-// WHAT IT CHANGES IS THE FRAME. Tripo hands a mesh back facing wherever its
-// source image looked from, standing wherever the generator left it, under an
-// `Armature` node that carries a translation of its own; the world wants every
-// creature facing +X with its feet on y = 0 and its middle over the origin. The
-// whole correction goes onto the ROOT JOINT: its rest transform, and every
-// sample of the root translation and rotation the clips write, are premultiplied
-// by one rigid transform, and the Armature is folded into the same product and
-// dropped. Nothing else moves -- not a vertex, not an inverse bind matrix, not a
-// limb's rotation track -- because premultiplying the root is exactly a change of
-// the space the whole skeleton hangs in.
-//
-// THE LADDER IS DECIMATED HERE, not read off the bench. gen-creature.html can
-// save tiers beside a candidate, but a saved tier is a decimation of THAT
-// candidate, and Tripo's rigger may hand back a retopologised mesh instead of
-// the one that was picked -- the fox's rig came back at 474 triangles against a
-// 982-triangle pick, so its saved ladder was of a mesh that never shipped. What
-// ships is decimated from what ships. The bench's tiers stay a preview.
+// WHAT IT CHANGES IS THE FRAME. The world wants every creature facing +X with its feet on y = 0 and its middle over the origin.
+// The whole correction goes onto the ROOT JOINT: its rest transform, and every root translation and rotation sample the clips
+// write, are premultiplied by one rigid transform, with any Armature above it folded in and dropped. No vertex, inverse bind
+// matrix or limb track moves, because premultiplying the root is exactly a change of the space the skeleton hangs in.
 // ---------------------------------------------------------------------------
 
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CREATURES, shipTexPx } from './creature-roster.mjs'
+import { CREATURES } from './creature-roster.mjs'
 import { clipNames, planOf, tunedSpec } from './anim/build.mjs'
 import { readRigMap, workDir } from './anim/rig-map.mjs'
 import { readAccessor, readGlb, writeGlb } from './apply-rig-edit.mjs'
-import { ladderLine, skinnedLadder } from './skin-ladder.mjs'
-import { magick, packTexture, tripoColourJpeg, viewOf } from '../tripo-pack.mjs'
-import os from 'node:os'
+import { magick, viewOf } from '../tripo-pack.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = path.join(ROOT, 'public/creatures')
 
 const FLOAT = 5126, UINT = 5125
-
-/** A flat [x, y, z, ...] run's bounds, the pair glTF wants on a POSITION accessor. */
-function boundsOf(positions) {
-  const min = [Infinity, Infinity, Infinity]
-  const max = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < positions.length; i += 3) {
-    for (let k = 0; k < 3; k++) {
-      min[k] = Math.min(min[k], positions[i + k])
-      max[k] = Math.max(max[k], positions[i + k])
-    }
-  }
-  return { min, max }
-}
 
 /**
  * The rigid transform that carries a rig into the world's frame, as a yaw about
@@ -128,7 +93,7 @@ function readRig(id, clip) {
  * The skeleton as the output's nodes: the joints in the skin's order, each with
  * the rest transform it had, the root's premultiplied by `frame` composed with
  * whatever the Armature above it carried. A joint's node index is its skin index
- * plus `offset`, the ladder's tiers taking the nodes below it.
+ * plus `offset`, the mesh nodes taking the ones below it.
  */
 function skeletonNodes(file, json, frame, offset) {
   const joints = json.skins[0].joints
@@ -164,68 +129,21 @@ function skeletonNodes(file, json, frame, offset) {
   return { nodes, index, byName, root: index.get(roots[0]), rootName: json.nodes[roots[0]].name, lifted }
 }
 
-/** Colour-atlas tile sides by tier: the top tier at the cap, each lower one half the one above. */
-export const ATLAS_TILES = [512, 256, 128]
-
 /**
- * The tiers of a rig-kit file (rig-kit.mjs bind: a mesh per remeshed tier, each
- * with its own texture and UV layout), top first, their UVs moved into one
- * atlas: tier k's map sits in a ATLAS_TILES[k] square at the atlas's left edge,
- * the tiles stacked top to bottom, so every tier draws through one material.
- * Returns the tiers and the atlas size.
+ * The rig kit's one bound mesh (its adaptive LOD0, design/43-remesh.md) and the WebP it carries, which ships as the colour map
+ * unchanged: the adaptive build already sized it.
  */
-function atlasTiers(base) {
+function readMesh(base) {
   const meshes = base.json.meshes
-  if (meshes.length !== ATLAS_TILES.length) throw new Error(`${base.file}: ${meshes.length} tier meshes, expected ${ATLAS_TILES.length}`)
-  const tiers = meshes.map((m) => {
-    const a = m.primitives[0].attributes
-    return {
-      mesh: m,
-      positions: readAccessor(base.json, base.bin, a.POSITION),
-      normals: readAccessor(base.json, base.bin, a.NORMAL),
-      uvs: readAccessor(base.json, base.bin, a.TEXCOORD_0),
-      indices: readAccessor(base.json, base.bin, m.primitives[0].indices),
-      joints: readAccessor(base.json, base.bin, a.JOINTS_0),
-      weights: readAccessor(base.json, base.bin, a.WEIGHTS_0),
-      stats: null,
-      material: m.primitives[0].material,
-    }
-  }).sort((a, b) => b.indices.length - a.indices.length)
-  const width = ATLAS_TILES[0]
-  const height = ATLAS_TILES.reduce((s, t) => s + t, 0)
-  let y = 0
-  const files = []
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ship-atlas-'))
-  try {
-    tiers.forEach((t, k) => {
-      const side = ATLAS_TILES[k]
-      const m = base.json.materials[t.material]
-      const image = base.json.images[base.json.textures[m.pbrMetallicRoughness.baseColorTexture.index].extensions.EXT_texture_webp.source]
-      const src = path.join(dir, `tier${k}.webp`)
-      fs.writeFileSync(src, viewOf(base.json, base.bin, image.bufferView))
-      files.push(src, '-resize', `${side}x${side}!`)
-      const uvs = Float32Array.from(t.uvs)
-      for (let i = 0; i < uvs.length; i += 2) {
-        uvs[i] = (uvs[i] * side) / width
-        uvs[i + 1] = (y + uvs[i + 1] * side) / height
-      }
-      t.uvs = uvs
-      y += side
-    })
-    return { tiers, width, height, files, dir, done: () => fs.rmSync(dir, { recursive: true, force: true }) }
-  } catch (e) {
-    fs.rmSync(dir, { recursive: true, force: true })
-    throw e
+  if (meshes.length !== 1) throw new Error(`${base.file}: ${meshes.length} meshes, want the adaptive LOD0 alone -- build it (tools/mesh/adaptive/build.mjs), rebind (rig-kit.mjs) and rebuild the clips`)
+  const p = meshes[0].primitives[0], a = p.attributes
+  const m = base.json.materials[p.material]
+  const image = base.json.images[base.json.textures[m.pbrMetallicRoughness.baseColorTexture.index].extensions.EXT_texture_webp.source]
+  const get = (i) => readAccessor(base.json, base.bin, i)
+  return {
+    positions: get(a.POSITION), normals: get(a.NORMAL), uvs: get(a.TEXCOORD_0), indices: get(p.indices), joints: get(a.JOINTS_0), weights: get(a.WEIGHTS_0),
+    jointType: base.json.accessors[a.JOINTS_0].componentType, bounds: base.json.accessors[a.POSITION], webp: viewOf(base.json, base.bin, image.bufferView),
   }
-}
-
-/** The stacked atlas of `atlasTiers` written to `out` as an opaque WebP; magick's -append left-aligns the unequal tiles on a transparent canvas, flattened to black. */
-function writeAtlas(atlas, out) {
-  const args = []
-  const { width, height } = atlas
-  // -resize is an operator over every image read so far, so each tile is resized inside its own parentheses.
-  for (let i = 0; i < atlas.files.length; i += 3) args.push('(', atlas.files[i], atlas.files[i + 1], atlas.files[i + 2], ')')
-  magick(['-background', 'black', ...args, '-gravity', 'NorthWest', '-append', '-extent', `${width}x${height}`, '-alpha', 'off', '-quality', '90', out])
 }
 
 /**
@@ -242,32 +160,10 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
   const clips = clipNames(plan)
 
   const base = readRig(id, clips[0])
-  const prim = base.json.meshes[0].primitives[0]
-  const atlas = base.json.meshes.length > 1 ? atlasTiers(base) : null
-  const top = atlas ? atlas.tiers[0] : null
-  const frame = worldFrame(map, atlas ? top.positions : readAccessor(base.json, base.bin, prim.attributes.POSITION))
-
-  // The ladder, decimated here rather than read off the bench: an NPC will not
-  // have had a bench trip, and a saved tier can silently be a decimation of the
-  // candidate rather than of the mesh Tripo's rigger handed back -- which is
-  // exactly what the fox's was. skin-ladder.mjs carries JOINTS_0 and WEIGHTS_0
-  // through; nothing else about the rig changes.
-  const jointsAttr = atlas ? top.joints : readAccessor(base.json, base.bin, prim.attributes.JOINTS_0)
-  const whole = atlas ? null : {
-    positions: readAccessor(base.json, base.bin, prim.attributes.POSITION),
-    normals: readAccessor(base.json, base.bin, prim.attributes.NORMAL),
-    uvs: readAccessor(base.json, base.bin, prim.attributes.TEXCOORD_0),
-    indices: readAccessor(base.json, base.bin, prim.indices),
-    joints: jointsAttr,
-    weights: readAccessor(base.json, base.bin, prim.attributes.WEIGHTS_0),
-  }
-  // A rig with removable tack (the map's `tackFrom`, an index count) decimates the body and the tack apart, so every tier still draws bare over its first `tackFrom` indices.
-  const tack = atlas ? null : map.tackFrom ?? null
-  if (tack !== null && !(tack > 0 && tack < whole.indices.length && tack % 3 === 0)) throw new Error(`${id}: tackFrom ${tack} does not split ${whole.indices.length} indices`)
-  const tiers = atlas ? atlas.tiers : tack === null ? skinnedLadder(whole)
-    : zipTiers(skinnedLadder(partOf(whole, 0, tack)), skinnedLadder(partOf(whole, tack, whole.indices.length)))
-  // The tiers take the nodes below the joints, so the skeleton starts past them.
-  const { nodes, index, byName, root, rootName, lifted } = skeletonNodes(base.file, base.json, frame, tiers.length)
+  const mesh = readMesh(base)
+  const frame = worldFrame(map, mesh.positions)
+  // The mesh node comes first, so the skeleton starts past it.
+  const { nodes, index, byName, root, rootName, lifted } = skeletonNodes(base.file, base.json, frame, 1)
 
   // The BIN, appended accessor by accessor; everything the output reads is copied
   // across, so the three 2048 px JPEGs and the bytes behind them stay behind.
@@ -294,23 +190,20 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
     return accessor(readAccessor(src.json, src.bin, i), a.componentType, a.type, extra)
   }
 
-  const jointType = base.json.accessors[(atlas ? atlas.tiers[0].mesh.primitives[0] : prim).attributes.JOINTS_0].componentType
-  const pos = atlas ? { min: boundsOf(top.positions).min, max: boundsOf(top.positions).max } : base.json.accessors[prim.attributes.POSITION]
-  const meshes = tiers.map((t, k) => ({
-    name: k ? `${id}-lod${k}` : id,
+  const meshes = [{
+    name: id,
     primitives: [{
       attributes: {
-        // The top tier's bounds are the source accessor's, which glTF wants on POSITION; a decimated tier only ever shrinks inside them.
-        POSITION: accessor(Float32Array.from(t.positions), FLOAT, 'VEC3', k ? boundsOf(t.positions) : { min: pos.min, max: pos.max }),
-        NORMAL: accessor(Float32Array.from(t.normals), FLOAT, 'VEC3'),
-        TEXCOORD_0: accessor(Float32Array.from(t.uvs), FLOAT, 'VEC2'),
-        JOINTS_0: accessor(new jointsAttr.constructor(t.joints), jointType, 'VEC4'),
-        WEIGHTS_0: accessor(Float32Array.from(t.weights), FLOAT, 'VEC4'),
+        POSITION: accessor(Float32Array.from(mesh.positions), FLOAT, 'VEC3', { min: mesh.bounds.min, max: mesh.bounds.max }),
+        NORMAL: accessor(Float32Array.from(mesh.normals), FLOAT, 'VEC3'),
+        TEXCOORD_0: accessor(Float32Array.from(mesh.uvs), FLOAT, 'VEC2'),
+        JOINTS_0: accessor(new mesh.joints.constructor(mesh.joints), mesh.jointType, 'VEC4'),
+        WEIGHTS_0: accessor(Float32Array.from(mesh.weights), FLOAT, 'VEC4'),
       },
-      indices: accessor(Uint32Array.from(t.indices), UINT, 'SCALAR'),
+      indices: accessor(Uint32Array.from(mesh.indices), UINT, 'SCALAR'),
       material: 0,
     }],
-  }))
+  }]
   const skins = [{
     name: `${id}-skeleton`,
     joints: base.json.skins[0].joints.map((n) => index.get(n)),
@@ -361,12 +254,10 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
   }
 
   const texture = `${id}.webp`
-  const texPx = atlas ? `${atlas.width}x${atlas.height} atlas` : shipTexPx(meta)
-  if (atlas) {
-    writeAtlas(atlas, path.join(OUT, texture))
-    atlas.done()
-  } else packTexture(tripoColourJpeg(base.file, base.json, base.bin, 0), path.join(OUT, texture), texPx)
-  const { name: matName, doubleSided } = base.json.materials[0]
+  fs.mkdirSync(OUT, { recursive: true })
+  fs.writeFileSync(path.join(OUT, texture), mesh.webp)
+  const texPx = magick(['identify', '-format', '%wx%h', path.join(OUT, texture)])
+  const { name: matName } = base.json.materials[0]
   const json = {
     asset: { version: '2.0', generator },
     extensionsUsed: ['EXT_texture_webp'],
@@ -384,7 +275,7 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
     // and `tail` root to tip, for the tail's lag (render/tail-lag.js): names
     // only, since the world reads the geometry off the live pose.
     scenes: [{
-      nodes: [...tiers.map((_, k) => k), root],
+      nodes: [0, root],
       extras: {
         [key]: {
           sizeM: meta.sizeM, wheelbase: map.wheelbase, gait,
@@ -395,7 +286,6 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
           spine: carried(id, 'spine', map.spine ?? [], byName),
           head: carried(id, 'head', map.head ?? [], byName),
           tail: carried(id, 'tail', map.tail ?? [], byName),
-          ...(tack === null ? {} : { tackFrom: tiers.map((t) => t.tackFrom) }),
         },
       },
     }],
@@ -404,13 +294,12 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
     buffers: [{ byteLength: at }],
     images: [{ uri: texture, mimeType: 'image/webp' }],
     textures: [{ extensions: { EXT_texture_webp: { source: 0 } } }],
-    materials: [{ name: matName, doubleSided: atlas ? false : doubleSided, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }],
+    materials: [{ name: matName, doubleSided: false, pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }],
   }
-  fs.mkdirSync(OUT, { recursive: true })
   const out = path.join(OUT, `${id}.glb`)
   writeGlb(out, json, Buffer.concat(parts))
-  const tris = tiers.map((t) => t.indices.length / 3)
-  console.log(`ship ${id}.glb: ${(fs.statSync(out).size / 1024).toFixed(0)} KB, tiers ${ladderLine(tiers)} tris, ${skins[0].joints.length} joints,`
+  const tris = mesh.indices.length / 3
+  console.log(`ship ${id}.glb: ${(fs.statSync(out).size / 1024).toFixed(0)} KB, ${tris} tris, ${skins[0].joints.length} joints,`
     + ` clips ${clips.join(' ')}, texture ${texPx} ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`)
   return { out, tris, joints: skins[0].joints.length, clips, gait }
 }
@@ -419,40 +308,6 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
 function carried(id, what, chain, byName) {
   for (const name of chain) if (!byName.has(name)) throw new Error(`${id}: ${what} names joint ${name}, which the skeleton does not carry`)
   return chain
-}
-
-/** The triangles in indices [from, to) with only the vertices they use, renumbered. */
-function partOf(mesh, from, to) {
-  const remap = new Map()
-  const indices = []
-  for (let i = from; i < to; i++) {
-    const v = mesh.indices[i]
-    if (!remap.has(v)) remap.set(v, remap.size)
-    indices.push(remap.get(v))
-  }
-  const pick = (arr, k) => {
-    const out = new arr.constructor(remap.size * k)
-    for (const [v, n] of remap) for (let j = 0; j < k; j++) out[n * k + j] = arr[v * k + j]
-    return out
-  }
-  return {
-    positions: pick(mesh.positions, 3), normals: pick(mesh.normals, 3), uvs: pick(mesh.uvs, 2),
-    indices: Uint32Array.from(indices), joints: pick(mesh.joints, 4), weights: pick(mesh.weights, 4),
-  }
-}
-
-/** Two ladders tier by tier as one, `a`'s triangles first; each tier's `tackFrom` is where `b`'s start. */
-function zipTiers(a, b) {
-  const cat = (x, y, T = Float32Array) => { const out = new T(x.length + y.length); out.set(x); out.set(y, x.length); return out }
-  return a.map((ta, k) => {
-    const tb = b[k], offset = ta.positions.length / 3
-    return {
-      positions: cat(ta.positions, tb.positions), normals: cat(ta.normals, tb.normals), uvs: cat(ta.uvs, tb.uvs),
-      indices: cat(ta.indices, Array.from(tb.indices, (v) => v + offset), Uint32Array),
-      joints: cat(ta.joints, tb.joints, ta.joints.constructor), weights: cat(ta.weights, tb.weights),
-      stats: ta.stats, tackFrom: ta.indices.length,
-    }
-  })
 }
 
 /** A flat [x, y, z, ...] run through `fn`, three at a time. */

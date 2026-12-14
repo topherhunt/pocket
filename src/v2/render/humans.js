@@ -23,15 +23,14 @@ export const HUMAN_CLIPS = [
   'sit-in', 'sit-idle', 'sit-out', 'lie-in', 'lie-idle', 'lie-out', 'eat-in', 'eat-idle', 'eat-out', 'cower-in', 'cower-idle', 'cower-out',
   'talk-gesture', 'talk-point', 'talk-nod', 'talk-shrug',
 ]
-// A people's GLB ships three tiers (2000, 1000, 500 triangles); only the 2000 is drawn. Triangles are far under the frame budget and draws are not, so a person is one tier, one draw a gender, and the shared card pool stands in past it.
-const SHIPPED_TIERS = 3
+// A people's GLB ships one mesh, its adaptive LOD0 (2000 triangles): one draw a gender, and the shared card pool stands in past it.
 export const HUMAN_MESH = { male: 'human-male-a', female: 'human-female-a' }
 /** Layer names in the order of the vary atlas's columns after the mask (tools/peoples/paint-variety.mjs LAYERS). */
 export const LAYERS = ['grime', 'freckles', 'tattoo', 'wear', 'beard', 'elder']
 
 /** A people's mesh: the loaded asset plus `vary`, `{ texture, columns, luma, layers }`, which dressPlain puts on a settled material. */
 export async function loadPeopleMesh(id) {
-  const asset = await loadSkinnedAsset(`creatures/${id}.glb`, { tiers: SHIPPED_TIERS, clips: HUMAN_CLIPS, extras: 'biped' })
+  const asset = await loadSkinnedAsset(`creatures/${id}.glb`, { tiers: 1, clips: HUMAN_CLIPS, extras: 'biped' })
   if (!(asset.extras.height > 0)) throw new Error(`${id}: no turned height in its extras -- re-ship it`)
   if (asset.extras.legs.length !== 2) throw new Error(`${id}: no two legs in its extras -- re-ship it`)
   const res = await fetch(`creatures/${id}.vary.json`)
@@ -43,8 +42,7 @@ export async function loadPeopleMesh(id) {
   texture.flipY = false
   texture.generateMipmaps = false
   texture.minFilter = texture.magFilter = THREE.LinearFilter
-  for (const spare of asset.tiers.slice(1)) spare.dispose()
-  return { ...asset, tiers: asset.tiers.slice(0, 1), ...asset.extras, vary: { texture, columns: meta.columns, luma: meta.regionLuma, color: meta.regionColor } }
+  return { ...asset, ...asset.extras, vary: { texture, columns: meta.columns, luma: meta.regionLuma, color: meta.regionColor } }
 }
 
 // A person is drawn as the mesh (at most 36 of them at TOWNSFOLK.puppets a body, about 72k triangles, against frames that already carry 200-400k) out to twice the distance a person subtends LOD_DEG of arc, then as a card of the shared pool out to the wildlife cards' reach, then not at all. `humanRung` is 0 for the mesh, 1 for the card, HUMAN_RUNGS for neither.
@@ -75,14 +73,14 @@ export function bakeHumanCard(renderer, cards, asset, look) {
   return i
 }
 
-/** A human mesh's wardrobe (design/pocket/systems/npc-skins.md): `{ texture, vScale, looks }`, `looks` the skins' { name, set, role } in the order of the array's layers. */
+/** A human mesh's wardrobe (design/pocket/systems/npc-skins.md): `{ texture, looks }`, `looks` the skins' { name, set, role } in the order of the array's layers. */
 export async function loadWardrobe(id) {
   const get = async (file) => {
     const res = await fetch(`creatures/skins/${file}`)
     if (!res.ok) throw new Error(`${file} answered ${res.status} -- run scripts/skins/pack.mjs`)
     return res
   }
-  const { tile, cols, vScale, looks } = await (await get(`${id}.json`)).json()
+  const { tile, cols, looks } = await (await get(`${id}.json`)).json()
   const sheet = await createImageBitmap(await (await get(`${id}.webp`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const ctx = new OffscreenCanvas(tile, tile).getContext('2d', { willReadFrequently: true })
   const data = new Uint8Array(tile * tile * 4 * looks.length)
@@ -97,7 +95,7 @@ export async function loadWardrobe(id) {
   texture.magFilter = THREE.LinearFilter
   texture.generateMipmaps = true
   texture.needsUpdate = true
-  return { texture, vScale, looks }
+  return { texture, looks }
 }
 
 /** The mesh ids, one settled material each: every puppet of a mesh is worn through its one. */

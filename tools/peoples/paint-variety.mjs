@@ -6,12 +6,12 @@
 //   node tools/peoples/paint-variety.mjs [id ...]
 //
 // The atlas is COLUMNS tiles side by side, each the colour atlas's layout at
-// half size: column 0 is the region mask (tribes-game recolor.ts's code: red
+// its own size: column 0 is the region mask (tribes-game recolor.ts's code: red
 // skin, green hair, blue cloth, yellow accent, black kept), columns 1..6 the
 // skin layers (RGB overlay colour, alpha strength). Regions come from the colour
 // atlas's own clusters and the bone and height behind each texel; the layers are
 // drawn in body space (uvbake.mjs), so a beard lands on the jaw whatever the
-// island layout, on every tier alike. No generated art: all of it is code.
+// island layout. No generated art: all of it is code.
 // ---------------------------------------------------------------------------
 
 import fs from 'node:fs'
@@ -24,7 +24,7 @@ import { PEOPLES } from '../creatures/ship-biped.mjs'
 
 export const LAYERS = ['grime', 'freckles', 'tattoo', 'wear', 'beard', 'elder']
 const COLUMNS = LAYERS.length + 1
-const SCALE = 0.5
+const SCALE = 1
 
 const fract = (x) => x - Math.floor(x)
 const hash3 = (x, y, z, s = 0) => fract(Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + s * 19.19) * 43758.5453)

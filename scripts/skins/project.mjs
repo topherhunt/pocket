@@ -1,10 +1,10 @@
-// Back-projects a restyled 4-view sheet (render-control.mjs layout) onto a mesh's colour atlas, all three LOD tiers at once.
+// Back-projects a restyled 4-view sheet (render-control.mjs layout) onto a mesh's colour atlas.
 // Per texel: body point + normal from uvbake's rasteriser, then a visibility-tested, normal-weighted blend over the four views.
 // Texels no view sees well take the colour of the nearest well-seen texel in 3D. Islands are dilated so linear filtering never reads black.
 //
 //   node scripts/skins/project.mjs <mesh-id> <styled-sheet.png> <out.webp> [--png=debug.png]
 import { execFileSync } from 'node:child_process'
-import { bakeTexels, tileRects } from '../../tools/peoples/uvbake.mjs'
+import { bakeTexels } from '../../tools/peoples/uvbake.mjs'
 import { readTiers, readRgba, makeView, rasterise, sample, writePng, ATLAS_W, ATLAS_H } from './lib.mjs'
 import { VIEWS } from './render-control.mjs'
 

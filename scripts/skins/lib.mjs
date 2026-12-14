@@ -7,7 +7,8 @@ import { readTiers, readAtlas, CREATURES_DIR } from '../../tools/peoples/uvbake.
 import path from 'node:path'
 
 export { readTiers, readAtlas, CREATURES_DIR }
-export const ATLAS_W = 512, ATLAS_H = 896
+/** A skin master's side: the mesh's UV square, projected at twice the shipped 256 px so the pack's downsample antialiases it. */
+export const ATLAS_W = 512, ATLAS_H = 512
 
 /** Raw RGBA bytes of any image file: { width, height, data }. */
 export function readRgba(file) {
@@ -80,9 +81,9 @@ export function rasterise(t, view, shade) {
   return { width: W, height: H, data: rgba, depth }
 }
 
-/** Uv (atlas pixels) of the point l0*a + l1*b + l2*c of tier t. */
-export function uvAt(t, a, b, c, l0, l1, l2) {
-  return [(l0 * t.uvs[a * 2] + l1 * t.uvs[b * 2] + l2 * t.uvs[c * 2]) * ATLAS_W, (l0 * t.uvs[a * 2 + 1] + l1 * t.uvs[b * 2 + 1] + l2 * t.uvs[c * 2 + 1]) * ATLAS_H]
+/** The point l0*a + l1*b + l2*c of mesh t in `img`'s pixels, whatever its size (a 256 px shipped atlas or a 512 px master). */
+export function uvAt(t, a, b, c, l0, l1, l2, img) {
+  return [(l0 * t.uvs[a * 2] + l1 * t.uvs[b * 2] + l2 * t.uvs[c * 2]) * img.width, (l0 * t.uvs[a * 2 + 1] + l1 * t.uvs[b * 2 + 1] + l2 * t.uvs[c * 2 + 1]) * img.height]
 }
 
 /** Pixel size of a whole-atlas image at which a texel sampled at (u, v) in [0,1] reads. */
