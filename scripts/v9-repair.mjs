@@ -2,6 +2,7 @@
 import { LAYERS, LIVE, planLinks } from './v9-ground.mjs'
 import { makeColumn, COST, ISLE, WORTH, LADDER, LAST } from '../src/v9/plan.js'
 import { SWAMP } from '../src/v9/world.js'
+import { leanLadder } from './v9-ladder.mjs'
 
 const DXY = [1, -1, 0, 0, 1, 1, -1, -1], DZY = [0, 0, 1, -1, 1, -1, 1, -1]
 
@@ -134,7 +135,7 @@ function repair(G, plan, { tall = LADDER, high = LAST, reach = 7, lie = 0.45, ke
   }
   // The highest floor of a column at or under a height, or -1.
   const under = (g, y) => { let p = -1; for (let l = 0; l < LAYERS; l++) { const h = H[g * LAYERS + l]; if (h <= y && (p < 0 || h > H[p])) p = g * LAYERS + l } return p }
-  // A ladder lies on the face it climbs: ground under it the whole way, never far under, and open air over it.
+  // A ladder climbs one face: ground under the line between its two floors the whole way, never far under, and open air over it. Its own line is then leant clear of that face (v9-ladder.mjs).
   const ladderClear = (lo, hi, d) => {
     const y0 = H[lo], dh = H[hi] - y0
     if (AIR[lo] * 0.5 < Math.min(dh, (dh * 0.75 * RES) / d) + 1) return false
@@ -181,8 +182,13 @@ function repair(G, plan, { tall = LADDER, high = LAST, reach = 7, lie = 0.45, ke
       }
     }
     for (const c of cand) {
-      const [, p, m, kind, d] = c, lo = H[p] <= H[m] ? p : m, hi = lo === p ? m : p, a = G.pos(lo), b = G.pos(hi)
-      if (kind === 'ladder' ? !ladderClear(lo, hi, d) : !spanClear(lo, hi)) continue
+      const [, p, m, kind, d] = c, lo = H[p] <= H[m] ? p : m, hi = lo === p ? m : p
+      let a = G.pos(lo), b = G.pos(hi)
+      if (kind === 'ladder') {
+        const fit = ladderClear(lo, hi, d) ? leanLadder(plan, a, b) : null
+        if (!fit || fit.a[1] < G.waterAt(fit.a[0], fit.a[2])) continue
+        a = fit.a; b = fit.b
+      } else if (!spanClear(lo, hi)) continue
       const box = kind === 'ladder' ? mkBox(a, b, 0.6, 0.4, a[1] - 0.5, b[1] + 1.5) : mkBox(a, b, 1.1, 0.8, a[1] - 1, b[1] + 2.5)
       if (kind === 'ladder' && solid(lo) && solid(hi)) box.over = true
       if (clash(box, box.over)) continue

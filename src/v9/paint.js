@@ -27,7 +27,7 @@ export function paintVerts(F, pos, nor, col, aux, gates) {
     for (let q = 0; q < 3; q++) out[q] = lerp(lerp(P.grass[0][q], P.grass[1][q], g), P.dirt[q], worn)
     // Under the swamp's water the bed darkens with depth, so the water over it reads shallow or deep.
     if (bi === SWAMP) { const wl = plan.world.waterAt(x, z), m = smoothstep(wl + 0.7, wl - 0.2, y), d = smoothstep(wl - 0.4, wl - 3.2, y); for (let q = 0; q < 3; q++) out[q] = lerp(lerp(out[q], MUD[q], m), DEEP[q], d) }
-    if (bi !== SNOW) { const s = smoothstep(2.4, 0.9, y); for (let q = 0; q < 3; q++) out[q] = lerp(out[q], SAND[q], s) }
+    if (bi !== SNOW) { const s = smoothstep(1.9, 1.0, y); for (let q = 0; q < 3; q++) out[q] = lerp(out[q], SAND[q], s) }
     if (rock <= 0) return
     // Beds of two tones run in from a base tone, each bed on over part of its length only, so faces read as weathered rock with seams and not as stripes.
     const t = (y + sh + 1.6 * noise3(x / 19, y / 9, z / 19, S + 307)) / st.strata[1], band = Math.floor(t), tone = hash2(band, bi, S + 5) / 4294967296
@@ -53,7 +53,9 @@ export function paintVerts(F, pos, nor, col, aux, gates) {
     const w = bB === bA ? 0 : 0.5 * smoothstep(5, 0, bu[k])
     if (w > 0) { ground(bB, x, y, z, rock, worn, shift[k], c2); for (let q = 0; q < 3; q++) c[q] = lerp(c[q], c2[q], w) }
     const snowy = bA === SNOW ? 1 - w : bB === SNOW ? w : 0
-    const snow = sea ? 0 : Math.max(snowy, smoothstep(192, 224, y + 14 * noise2(x / 70, z / 70, S + 306))) * smoothstep(0.72, 0.88, ay) * (1 - under) * (1 - 0.55 * worn)
+    // Snow lies on ground a walker could stand on and, in the snow biome, clings in fields to faces up to about 70 degrees (a horn's flank), leaving the plumb rock bare.
+    const cling = snowy * smoothstep(0.32, 0.46, ay) * smoothstep(-0.28, 0.08, noise3(x / 17, y / 45, z / 17, S + 309) + 0.35 * noise2(x / 5, z / 5, S + 310))
+    const snow = sea ? 0 : Math.max(Math.max(snowy, smoothstep(192, 224, y + 14 * noise2(x / 70, z / 70, S + 306))) * smoothstep(0.72, 0.88, ay), cling) * (1 - under) * (1 - 0.55 * worn)
     if (snow > 0) for (let q = 0; q < 3; q++) c[q] = lerp(c[q], WHITE[q], snow)
 
     // Occlusion: how much less open the field is along the normal than flat ground would be.

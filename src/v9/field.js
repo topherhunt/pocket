@@ -5,27 +5,27 @@ import { NEAR, makeColumn, boreAt } from './column.js'
 const BACK = 0.8, DIP = 2
 
 export const OMAX = 4.5 // the furthest (m) a face is ever pushed from its plan line; under plan.js REACH with room for the rounding
-const LEAN = 0.62, CONE = 0.7 // the most a face batters (58 degrees), and the most its relief may stand out per metre below its rim (55): both clear of the slopes no face may stand at
+const LEAN = 0.62, HANG = -0.3, CONE = 0.7, SCREE = 0.76 // the most a face batters (58 degrees) and overhangs, the most its relief may stand out per metre below its rim (55), and the lie of a rubble apron (53): all clear of the slopes no face may stand at
 const RIM = 0.12, FOOT = 0.2 // rounding radii where a face meets the floor above and below it: a crease, not a curve that passes every slope between
 
-// Per biome (world.js order). lean [mean, spread]: face travel per metre of depth, + batters, - overhangs, held under LEAN; a face leans about a point BACK of the way up it, so a batter mostly cuts its own rim back and leaves the floor at its foot. bulge [m, wavelength]. strata [m, band thickness]. flute [m, wavelength, creased]. block [m, size].
+// Per biome (world.js order). lean [mean, spread]: face travel per metre of depth, + batters, - overhangs, held between HANG and LEAN; a face leans about a point BACK of the way up it, so a batter mostly cuts its own rim back and leaves the floor at its foot. bulge [m, wavelength]. strata [m, mean band thickness, share of a wall's length that may go without]. flute [m, wavelength, creased]. block [m, size]. bow [m, wavelength]: alcoves and prows in plan, the same at every height. apron: how much of its tall walls end in a bank of rubble (0..1). bite [m, wavelength]: notches cut back into a rim, so a ledge's edge is jagged in plan and not its room's border.
 export const STYLE = [
-  { name: 'forest', lean: [0.16, 0.2], bulge: [2.0, 24], strata: [0.7, 3.2], flute: [1.1, 11, 0], block: [0.65, 4.4] },
-  { name: 'canyon', lean: [-0.02, 0.2], bulge: [2.2, 34], strata: [1.5, 3.0], flute: [1.5, 15, 0], block: [0.75, 5.5] },
-  { name: 'jungle', lean: [0, 0.2], bulge: [2.4, 20], strata: [0.8, 6], flute: [2.0, 6, 1], block: [0.6, 4.4] },
-  { name: 'desert', lean: [0.12, 0.24], bulge: [2.2, 28], strata: [1.0, 5], flute: [1.2, 14, 0], block: [0.8, 6.2] },
-  { name: 'swamp', lean: [0, 0.1], bulge: [1.0, 20], strata: [0.4, 6], flute: [0.7, 3.5, 1], block: [0.35, 4.4] },
-  { name: 'snow', lean: [0.4, 0.16], bulge: [2.2, 24], strata: [1.0, 3.6], flute: [2.0, 8, 1], block: [0.9, 5.5] },
+  { name: 'forest', lean: [0.16, 0.2], bulge: [2.0, 24], strata: [0.7, 3.2, 0.3], flute: [1.1, 11, 0], block: [0.65, 4.4], bow: [0, 1], apron: 0, bite: [0, 1] },
+  { name: 'canyon', lean: [0.06, 0.62], bulge: [2.6, 34], strata: [1.7, 4.6, 1], flute: [1.5, 15, 0], block: [0.75, 5.5], bow: [2.8, 46], apron: 1, bite: [0, 1] },
+  { name: 'jungle', lean: [0, 0.2], bulge: [2.4, 20], strata: [0.8, 6, 0.3], flute: [2.0, 6, 1], block: [0.6, 4.4], bow: [0, 1], apron: 0, bite: [0, 1] },
+  { name: 'desert', lean: [0.12, 0.3], bulge: [2.2, 28], strata: [1.0, 5, 0.6], flute: [1.2, 14, 0], block: [0.8, 6.2], bow: [1.5, 52], apron: 0.6, bite: [0, 1] },
+  { name: 'swamp', lean: [0, 0.1], bulge: [1.0, 20], strata: [0.4, 6, 0], flute: [0.7, 3.5, 1], block: [0.35, 4.4], bow: [0, 1], apron: 0, bite: [0, 1] },
+  { name: 'snow', lean: [0.52, 0.14], bulge: [2.2, 24], strata: [1.0, 3.6, 0.3], flute: [2.0, 8, 1], block: [0.9, 5.5], bow: [0, 1], apron: 0, bite: [2.6, 7] },
 ]
 
 const smax = (a, b, k) => { if (k < 1e-3) return Math.max(a, b); const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.max(a, b) + h * h * k * 0.25 }
 
 /** R: { x0, z0, nx, nz, res }, a lattice window. Its points must lie on the world lattice of that res, so neighbouring windows agree. props: false leaves out the arches and tunnels, for reading the bare ground. */
 export function makeField(plan, R, { props = true } = {}) {
-  const { x0, z0, nx, nz, res } = R, n = nx * nz, S = plan.S, rB = plan.rooms.biome
+  const { x0, z0, nx, nz, res } = R, n = nx * nz, S = plan.S, rB = plan.rooms.biome, rPeak = plan.rooms.peak, rTrail = plan.rooms.trail
   // Per column: its rooms (count, border distance u, floor f, style slot), the two biomes whose rock styles it uses (bu: how far off the second one's border lies), and those styles' lean and flute here.
   const cn = new Uint8Array(n), cu = new Float32Array(n * NEAR), cf = new Float32Array(n * NEAR), cs = new Uint8Array(n * NEAR), hard = new Uint8Array(n * NEAR), lq = new Float32Array(n * NEAR)
-  const bio = new Uint8Array(n * 2), ln = new Float32Array(n * 2), fl = new Float32Array(n * 2), shift = new Float32Array(n), back = new Float32Array(n * NEAR), rel = new Float32Array(n * NEAR)
+  const bio = new Uint8Array(n * 2), ln = new Float32Array(n * 2), fl = new Float32Array(n * 2), sa = new Float32Array(n * 2), scree = new Float32Array(n * 2), shift = new Float32Array(n), back = new Float32Array(n * NEAR), lift = new Float32Array(n * NEAR), rel = new Float32Array(n * NEAR), tall = new Float32Array(n * NEAR), bank = new Float32Array(n * NEAR), surf = new Float32Array(n), pk = new Float32Array(n * NEAR), bt = new Float32Array(n * 2), mouth = new Float32Array(n).fill(1), mouthY = new Float32Array(n), hh = new Float32Array(n).fill(-1e9), hin = new Float32Array(n).fill(99), hfade = new Float32Array(n)
   const cr = new Int32Array(n * NEAR), ox = new Float32Array(n), oz = new Float32Array(n), own = new Int32Array(n), wet = new Float32Array(n), bu = new Float32Array(n).fill(1e9), bot = new Float32Array(n), top = new Float32Array(n), arch = new Int16Array(n).fill(-1), tun = new Int16Array(n).fill(-1), calm = new Float32Array(n).fill(1), free = new Float32Array(n).fill(1)
   const C = makeColumn()
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -37,10 +37,17 @@ export function makeField(plan, R, { props = true } = {}) {
     for (let q = 0; q < C.n; q++) {
       const b = C.r[q] < 0 ? bA : rB[C.r[q]]
       if (b !== bA && bB === bA) { bB = b; bu[k] = C.u[q] }
-      cr[o + q] = C.r[q]; cu[o + q] = C.u[q]; cf[o + q] = C.f[q]; cs[o + q] = b !== bA && b === bB ? 1 : 0; hard[o + q] = plan.rooms.rock[C.r[q]]
+      cr[o + q] = C.r[q]; cu[o + q] = C.u[q]; cf[o + q] = C.f[q]; cs[o + q] = b !== bA && b === bB ? 1 : 0; hard[o + q] = plan.rooms.rock[C.r[q]]; pk[o + q] = C.r[q] < 0 ? 0 : rPeak[C.r[q]]
       if (C.u[q] < OMAX + 3.5) { lo = Math.min(lo, C.f[q]); hi = Math.max(hi, C.f[q]) }
     }
     bot[k] = lo; top[k] = hi + (hi > lo ? 1 : 0)
+    // A horn column: the mountain's height here (plan.hornAt), and hfade, which is 1 near its rim and 0 deep in it.
+    for (let q = 0; q < C.n; q++) {
+      if (!pk[o + q]) continue
+      const h = plan.hornAt(x, z)
+      if (h === h) { hh[k] = h; hfade[k] = smoothstep(14, 5, (h - cf[o + q]) / pk[o + q]); top[k] = Math.max(top[k], h + 3) }
+      break
+    }
     bio[k * 2] = bA; bio[k * 2 + 1] = bB
     shift[k] = 4 * noise2(x / 160, z / 160, S + 204) + 0.03 * x + 0.015 * z
   }
@@ -55,19 +62,34 @@ export function makeField(plan, R, { props = true } = {}) {
     const x = x0 + i * res + ox[k], z = z0 + j * res + oz[k], bA = bio[k * 2], bB = bio[k * 2 + 1]
     for (let s = 0; s < (bB === bA ? 1 : 2); s++) {
       const st = STYLE[s ? bB : bA], f = noise2(x / st.flute[1], z / st.flute[1], S + 202)
-      ln[k * 2 + s] = Math.min(LEAN, st.lean[0] + st.lean[1] * (1.3 * noise2(x / 95, z / 95, S + 200) + 0.5 * noise2(x / 31, z / 31, S + 201)))
-      fl[k * 2 + s] = st.flute[0] * (st.flute[2] ? 1 - 2.4 * Math.abs(f) : f * 1.4) * (0.55 + 0.45 * noise2(x / 60, z / 60, S + 203))
+      ln[k * 2 + s] = clamp(st.lean[0] + st.lean[1] * (1.3 * noise2(x / 95, z / 95, S + 200) + 0.5 * noise2(x / 31, z / 31, S + 201)), HANG, LEAN)
+      fl[k * 2 + s] = st.flute[0] * (st.flute[2] ? 1 - 2.4 * Math.abs(f) : f * 1.4) * (0.55 + 0.45 * noise2(x / 60, z / 60, S + 203)) + st.bow[0] * 1.6 * noise2(x / st.bow[1], z / st.bow[1], S + 205)
+      sa[k * 2 + s] = st.strata[0] * lerp(1, 1.5 * smoothstep(-0.22, 0.22, noise2(x / 70, z / 70, S + 206)), st.strata[2])
+      bt[k * 2 + s] = st.bite[0] && st.bite[0] * (Math.max(0, noise2(x / st.bite[1], z / st.bite[1], S + 213) - 0.08) + 0.35 * Math.max(0, noise2(x / (0.4 * st.bite[1]), z / (0.4 * st.bite[1]), S + 214)))
+      scree[k * 2 + s] = st.apron * smoothstep(0.5 - 0.6 * st.apron, 0.85 - 0.6 * st.apron, 0.5 + noise2(x / 58, z / 58, S + 207))
     }
-    // How far each room's rim stands back: its lean over the height it stands above the lowest room near. Natural rock (the bare layers) has no lean.
+    // A sea cliff is one of three along the shore: a straight drop, a jumble of rubble and buttresses down into the water (surf > 0), or an overlook whose rim overhangs the sea (surf < 0).
+    let hang = 0
+    for (let q = 0; q < m; q++) if (cr[o + q] < 0) { const v = noise2(x / 85, z / 85, S + 209), by = smoothstep(OMAX + 3.5, OMAX + 1, cu[o + q]); surf[k] = by * (smoothstep(0.04, 0.2, v) - smoothstep(-0.07, -0.22, v)); hang = Math.max(0, -surf[k]) }
+    // How far each room's rim stands back: its lean over the height it stands above the lowest room near, and its notches. A trail keeps more of its width; a horn's faces lie at its own slope; natural rock (the bare layers) has neither.
     for (let q = 0; q < m; q++) {
-      lq[o + q] = hard[o + q] ? 0 : ln[k * 2 + cs[o + q]]
+      const keep = cr[o + q] >= 0 && rTrail[cr[o + q]] ? 0.6 : 1
+      lq[o + q] = hard[o + q] ? 0 : pk[o + q] > 0 ? Math.min(LEAN, 1 / pk[o + q]) : keep * lerp(ln[k * 2 + cs[o + q]], HANG, hang)
       let h = 0
       for (let p = 0; p < m; p++) h = Math.max(h, (cf[o + q] - cf[o + p]) * smoothstep(OMAX + 3.5, OMAX + 1, cu[o + p]))
-      back[o + q] = BACK * lq[o + q] * Math.min(h, 18)
+      back[o + q] = hard[o + q] ? 0 : Math.min(OMAX, BACK * lq[o + q] * Math.min(h, 18) + keep * bt[k * 2 + cs[o + q]] * smoothstep(1.5, 4, h))
+      // A wall of 7 m or more may end in a bank of rubble up to 5.5 m high: tall is the wall's height, bank the height of its rubble.
+      // lift: a horn beside a higher walked floor stands up to that floor along it, so no strip of its own base is left at the foot of the other's face.
+      if (pk[o + q] > 0) for (let p = 0; p < m; p++) if (!pk[o + p]) lift[o + q] = Math.max(lift[o + q], (cf[o + p] - cf[o + q]) * smoothstep(back[o + q] + 4, back[o + q], cu[o + p] - cu[o + q]))
+      tall[o + q] = h; bank[o + q] = hard[o + q] ? 0 : Math.max(scree[k * 2 + cs[o + q]] * smoothstep(6, 10, h) * Math.min(0.42 * h, 5.5), Math.max(0, surf[k]) * Math.min(0.85 * h, 5.8))
       let near = 1e9
       for (let p = 0; p < m; p++) if (p !== q) near = Math.min(near, cu[o + p])
       rel[o + q] = cu[o + q] - near
     }
+    // hin: how far inside the rim of its horns the column stands, from the nearest room near that is not a horn (99 with none near).
+    let inH = 1e9, outH = 99
+    for (let q = 0; q < m; q++) if (pk[o + q] > 0) inH = Math.min(inH, cu[o + q]); else outH = Math.min(outH, cu[o + q])
+    if (outH < 99) hin[k] = outH - inH
   }
 
   const x1 = x0 + nx * res, z1 = z0 + nz * res
@@ -81,20 +103,22 @@ export function makeField(plan, R, { props = true } = {}) {
       }
     }
   }
-  // Faces stand plumb on their plan line about a ladder and a tunnel mouth: calm falls to 0 there.
+  // Faces stand plumb on their plan line about a ladder, the two ends of a bridge or an arch, and a tunnel mouth: calm falls to 0 there. Over a mouth they do so only as high as mouthY, and lean and break as the rest of their wall does above it.
   const O = [0, 0, 0, 0]
-  const plumb = (x, z, r0, r1, into = calm) => {
+  const plumb = (x, z, r0, r1, into = calm, y = 0) => {
     for (let j = Math.max(0, Math.floor((z - r1 - z0) / res)); j <= Math.min(nz - 1, Math.ceil((z + r1 - z0) / res)); j++) for (let i = Math.max(0, Math.floor((x - r1 - x0) / res)); i <= Math.min(nx - 1, Math.ceil((x + r1 - x0) / res)); i++) {
       const k = j * nx + i
       into[k] = Math.min(into[k], smoothstep(r0, r1, Math.hypot(x0 + i * res - x, z0 + j * res - z)))
+      if (into === mouth && into[k] < 1) mouthY[k] = Math.max(mouthY[k], y)
     }
   }
   for (const L of plan.ladders) plumb(L.x, L.z, 1.2, 4.5)
+  for (const b of [...plan.bridges, ...plan.arches]) { plumb(b.ax, b.az, b.w / 2 + 2, b.w / 2 + 6); plumb(b.bx, b.bz, b.w / 2 + 2, b.w / 2 + 6) }
   // Necks (plan.necks, which the repair stage fills, scripts/v9-repair.mjs): where the faces of a narrow way may only stand back of their plan lines, never forward into it.
   for (const N of plan.necks) plumb(N.x, N.z, N.r, N.r + 3, free)
   // Plains (plan.plains, likewise): where a face carries no relief, over a ledge of it that nothing leads to.
   for (const P of plan.plains) plumb(P.x, P.z, P.r, P.r + 3)
-  for (const t of plan.tunnels) { plumb(t.ax, t.az, boreAt(t, 0, O)[2] + 1, O[2] + 5); plumb(t.bx, t.bz, boreAt(t, 1, O)[2] + 1, O[2] + 5) }
+  for (const t of plan.tunnels) { plumb(t.ax, t.az, boreAt(t, 0, O)[2] + 1, O[2] + 5, mouth, t.ay + O[3] + 2); plumb(t.bx, t.bz, boreAt(t, 1, O)[2] + 1, O[2] + 5, mouth, t.by + O[3] + 2) }
   // A column in the margins of two tunnels (or two arches) goes to the one whose axis is nearer.
   const off = new Float32Array(n)
   const claim = (list, ti, k, l) => { if (list[k] >= 0 && Math.abs(l) >= off[k]) return false; list[k] = ti; off[k] = Math.abs(l); return true }
@@ -140,34 +164,42 @@ export function makeField(plan, R, { props = true } = {}) {
     bot[k] = Math.min(bot[k], Math.min(a.ay, a.by) - a.mid - a.rise - 2); top[k] = Math.max(top[k], Math.max(a.ay, a.by) + a.hump + 1.5)
   }))
 
-  // Blocks: upright columns cut into courses, each block pushed its own amount, with a crease between neighbours. No block has a level top once the courses dip (see dy). An octave runs only where the mesh can hold it (two cells per block).
+  // Blocks: upright columns cut into courses (each column's of its own height, from half to one and a half of the mean), each block pushed its own amount, with a crease between neighbours. No block has a level top once the courses dip (see dy). An octave runs only where the mesh can hold it (two cells per block).
   const octaves = STYLE.map((st) => [[st.block[0], st.block[1]], [st.block[0] * 0.55, st.block[1] / 2.2], [st.block[0] * 0.32, st.block[1] / 4.4]].filter((o) => res * 2 <= o[1]))
   function blocks(b, x, y, z) {
     let v = 0
     for (const [amp, q] of octaves[b]) {
-      const c = cell2(x / q, z / q, S + 211), t = y / (q * 0.8) + (c[2] & 255) / 255, i = Math.floor(t), f = t - i
+      const c = cell2(x / q, z / q, S + 211), t = y / (q * (0.4 + 0.8 * (((c[2] >>> 8) & 255) / 255))) + (c[2] & 255) / 255, i = Math.floor(t), f = t - i
       v += amp * ((hash2(i, c[2] & 65535, S + 212) & 1023) / 511.5 - 1) * Math.min(smoothstep(0.03, 0.22, c[1] - c[0]), smoothstep(0, 0.07, Math.min(f, 1 - f)))
     }
     return v
   }
+  // Beds of uneven thickness: each band's edge is thrown up to 0.42 of the mean off its even place.
+  const bed = (i, b) => i + 0.84 * (hash2(i, b, S + 208) / 4294967296 - 0.5)
   function strata(st, b, ys) {
-    const t = ys / st.strata[1], i = Math.floor(t), w = smoothstep(0.9, 1, t - i)
-    return st.strata[0] * (lerp(hash2(i, b, S), hash2(i + 1, b, S), w) / 2147483648 - 1)
+    const t = ys / st.strata[1], i = Math.floor(t), j = t < bed(i, b) ? i - 1 : t >= bed(i + 1, b) ? i + 1 : i, lo = bed(j, b), w = smoothstep(0.88, 1, (t - lo) / (bed(j + 1, b) - lo))
+    return lerp(hash2(j, b, S), hash2(j + 1, b, S), w) / 2147483648 - 1
   }
 
-  // The sea's border at a cliff's foot: buttresses standing out from the plan line, each to its own height and reach with its top falling away at CONE, and slots cut back into the cliff between some.
-  function seaFoot(x, y, z) {
-    const c = cell2(x / 9, z / 9, S + 250), crease = smoothstep(0.04, 0.3, c[1] - c[0]), h = hash2(c[2] & 65535, 1, S + 251), pick = h & 255
-    if (pick > 208) return -2 * crease
-    if (pick > 140) return 0
-    return crease * Math.min(0.8 + 2.2 * (((h >>> 8) & 255) / 255), CONE * Math.max(0, 1.5 + 11 * (((h >>> 16) & 255) / 255) ** 2 - y))
+  // The sea's border at a cliff's foot: buttresses standing out from the plan line, each to its own height and reach with its top falling away at CONE, and slots cut back into the cliff between some. jumble (0..1): more of them, smaller and further out.
+  function seaFoot(x, y, z, jumble) {
+    const size = 9 - 4 * jumble, c = cell2(x / size, z / size, S + 250), crease = smoothstep(0.04, 0.3, c[1] - c[0]), h = hash2(c[2] & 65535, 1, S + 251), pick = h & 255
+    if (pick > 208 + 30 * jumble) return -2 * crease
+    if (pick > 140 + 60 * jumble) return 0
+    return crease * Math.min((0.8 + 2.2 * (((h >>> 8) & 255) / 255)) * (1 + 0.45 * jumble), CONE * Math.max(0, 1.5 + (11 - 5 * jumble) * (((h >>> 16) & 255) / 255) ** 2 - y))
   }
 
   const q = new Float64Array(NEAR), e = new Float64Array(NEAR), tm = new Float64Array(NEAR), dy = new Float64Array(NEAR), pu = new Float64Array(NEAR), lim = new Float64Array(NEAR), G = [0, 0]
+  /** The top of the horn over column k's room i at (x, y, z), less y and along the slope's normal: the mountain's height, lowered as the room's rim is cut back (b) so the face under the rim carries on up it, and held to a steep foot on the rim itself, where the plan's raster is too coarse to place it. */
+  const horn = (k, i, b, x, y, z) => {
+    const o = k * NEAR + i, p = pk[o], f = cf[o], ins = hin[k] - b, up = lift[o]
+    const h = Math.max(up, Math.min(hh[k] - p * b * hfade[k] - f, up + p * (2.5 * Math.max(ins, 0) + 1e3 * smoothstep(1.2, 3.5, ins))))
+    return (y - f - h - Math.min(1, (h - up) / 3) * (1.1 * noise2(x / 7, z / 7, S + 215) + 0.35 * noise3(x / 5, y / 5, z / 5, S + 216))) / Math.hypot(1, p)
+  }
   /** The field at lattice column k of the window, at the point (x, y, z) (which may lie off the column, within a cell or so). */
   function at(k, x, y, z) {
-    const m = cn[k], o = k * NEAR, still = calm[k], fwd = free[k], fx = x + ox[k], fz = z + oz[k]
-    let d = y - cf[o]
+    const m = cn[k], o = k * NEAR, still = calm[k] * (mouth[k] < 1 ? lerp(mouth[k], 1, smoothstep(mouthY[k], mouthY[k] + 5, y)) : 1), fwd = free[k], fx = x + ox[k], fz = z + oz[k]
+    let d = pk[o] > 0 ? horn(k, 0, 0, x, y, z) : y - cf[o]
     if (m > 1) {
       // q: each room's border distance with its face pushed; a room seen from another stands back by its depth below its own floor, so no face is cut between two rooms that are both rock at this height.
       let got = 0, q1 = 1e9, q2 = 1e9
@@ -179,20 +211,22 @@ export function makeField(plan, R, { props = true } = {}) {
           if (!(got & (1 << s))) { got |= 1 << s; G[s] = fl[k * 2 + s] + st.bulge[0] * noise3(fx / st.bulge[1], y / (st.bulge[1] * 2), fz / st.bulge[1], S + 210) }
           e[i] = smoothstep(0, 2.2, t)
           // lim: no relief stands further out than CONE of its depth below the rim. The beds and blocks of a face dip outward from it (dy: how far a layer has dropped by this point, reckoned from the rim's line so a ledge is no flatter on a battered or bulging face), so a ledge left where one juts past the one above is too steep to stand on.
-          const lean = lq[o + i] * Math.min(t, 18)
+          // A bank of rubble: over its height the face lies at SCREE, whatever it leans above.
+          const lean = lq[o + i] * Math.min(t, 18), heap = bank[o + i] > 0 ? Math.max(0, SCREE - lq[o + i]) * clamp(t - tall[o + i] + bank[o + i], 0, bank[o + i]) : 0
           lim[i] = Math.min(OMAX, CONE * t - back[o + i])
-          const base = Math.max(-OMAX, Math.min(e[i] * G[s] + lean - back[o + i], lim[i]))
+          const base = Math.max(-OMAX, Math.min(e[i] * G[s] + lean - back[o + i] + heap, lim[i]))
           dy[i] = DIP * (rel[o + i] + back[o + i])
-          pu[i] = Math.max(-OMAX, Math.min(base + e[i] * strata(st, b, y + shift[k] + dy[i]), lim[i]))
+          pu[i] = Math.max(-OMAX, Math.min(base + e[i] * sa[k * 2 + s] * strata(st, b, y + shift[k] + dy[i]), lim[i]))
           q[i] -= still * (pu[i] > 0 ? pu[i] * fwd : pu[i])
-        } else if (cr[o + i] < 0) q[i] += still * seaFoot(fx, y, fz)
+        } else if (cr[o + i] < 0) q[i] += still * seaFoot(fx, y, fz, Math.max(0, surf[k]))
+        else if (pk[o + i] > 0) q[i] += still * back[o + i] * (lift[o + i] > 0.5 ? smoothstep(lift[o + i], lift[o + i] + 1.5, -t) : 1)
         if (q[i] < q1) { q2 = q1; q1 = q[i] } else if (q[i] < q2) q2 = q[i]
       }
       // The blocks cost the most, and matter only where two rooms' pushed borders pass close.
       if (q2 - q1 < 4 && still > 0) {
         for (let i = 0; i < m; i++) {
           if (e[i] <= 0) continue
-          const push = Math.min(pu[i] + e[i] * blocks(bio[k * 2 + cs[o + i]], fx, y + dy[i], fz), lim[i])
+          const push = Math.min(pu[i] + e[i] * blocks(bio[k * 2 + cs[o + i]], fx, y + dy[i], fz) * (bank[o + i] > 0 ? 1 + 1.3 * clamp((cf[o + i] - y - tall[o + i] + bank[o + i]) / 2, 0, 1) : 1), lim[i])
           q[i] = cu[o + i] - still * (push > 0 ? push * fwd : push)
         }
       }
@@ -205,7 +239,7 @@ export function makeField(plan, R, { props = true } = {}) {
       d = 1e9
       for (let i = 0; i < m; i++) {
         const j = i === i1 ? i2 : i1, phi = q[i] - (i === i1 ? o2 : o1), tall = cf[o + i] - cf[o + j]
-        tm[i] = smax(y - cf[o + i], phi, tall > 0 && !hard[o + i] ? Math.min(RIM, tall * 0.5) : 0)
+        tm[i] = smax(pk[o + i] > 0 ? horn(k, i, still * back[o + i], x, y, z) : y - cf[o + i], phi, tall > 0 && !hard[o + i] ? Math.min(RIM, tall * 0.5) : 0)
         if (tm[i] < d) { d = tm[i]; a = i }
       }
       // A fillet where the lowest term meets another across a difference in floor height: the foot of a cliff.

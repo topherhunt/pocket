@@ -6,6 +6,7 @@ import { boreAt } from '../src/v9/column.js'
 import { BIOMES, SECTORS } from '../src/v9/world.js'
 import { makeGround, planLinks, EXT, LAYERS } from './v9-ground.mjs'
 import { settle, isPlace } from './v9-repair.mjs'
+import { planLadder, cutDepth } from './v9-ladder.mjs'
 
 const args = process.argv.slice(2), opt = (name, d) => { const i = args.indexOf(`--${name}`); return i < 0 ? d : Number(args[i + 1]) }
 const seed = Number(args[0] && !args[0].startsWith('--') ? args[0] : 1), RES = opt('res', 1), strict = args.includes('--strict'), why = args.includes('--why')
@@ -72,6 +73,8 @@ console.log(`\nisles (places cut off): ${isles.length}, ${(sum(isles) / 1e4).toF
 // No ladder stands in water.
 for (const L of plan.ladders) if (!L.off && L.y0 < G.waterAt(L.x - L.nx * 0.7, L.z - L.nz * 0.7)) faults.push(`ladder at ${L.x.toFixed(0)}, ${L.z.toFixed(0)}: its foot stands in water`)
 for (const L of fixed.ladders) if (L.a[1] < G.waterAt(L.a[0], L.a[2])) faults.push(`added ladder at ${L.a[0].toFixed(0)}, ${L.a[2].toFixed(0)}: its foot stands in water`)
+// A ladder leans on its ledge and never passes through the rock.
+for (const L of [...plan.ladders.filter((L) => !L.off).map((L) => planLadder(plan, L)), ...fixed.ladders]) { const d = cutDepth(plan, L); if (d < -0.15) faults.push(`ladder at ${L.a[0].toFixed(0)}, ${L.a[2].toFixed(0)}: cuts ${(-d).toFixed(2)} m into the ground`) }
 // The slope band (14-terrain-v9.md, The slope band), over the dry land's top floors, each lattice square two triangles. A square wholly between 25 and 45 degrees is a face in the band when the square up or down its fall line is too: a lone one is the crease where a floor meets a riser, which a 1 m square averages into the band. Faces may take FACE of the surface at most and none may pass PATCH; the margins either side (18 to 25, 45 to 50) may take SOFT.
 const FACE = 0.01, SOFT = 0.12, PATCH = 12
 {

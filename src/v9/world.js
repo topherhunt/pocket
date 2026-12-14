@@ -366,8 +366,9 @@ export function makeWorld(seed = 1) {
   /** The sector (0 the start, SECTORS - 1 the summit) at (x, z), or -1 out at sea. */
   const sectorAt = (x, z) => aSec[clamp(Math.floor((z + HALF) / AR), 0, AN - 1) * AN + clamp(Math.floor((x + HALF) / AR), 0, AN - 1)]
 
-  /** The height no ground may pass near the coast: a beach ramp or a sea cliff, and the sea bed beyond; inland it climbs clear of any land. Beach or cliff is chosen by the biomes about (blended over 70 m, so the cap never steps at a patch border), by noise along the coast, and by the land: where the macro stands well over the beach ramp the shore is a cliff of about that height. A cliff's pitch, height and line all vary along the shore, its line by ribs and bays of a few metres; a swamp and the ground round it always meet the sea at a cliff. A cliff stands with its foot under water. With sea (for the plan's floors), a cliff's own ramp is lifted off the cap, and sea is filled with [metres to the cliff's line, positive on land; the sea bed; how much of a cliff stands here, 0..1], so the plan can make the sea a neighbour and the cliff a face. With guide, the height the plan seats its sites at: a cliff's whole height climbs as a broken slope and not as a wall, so the rooms cut from it stand as ledges up the cliff with a riser between each, the lowest a shelf of rock a few metres over the sea, in places up to 30 m deep. */
-  let shX = NaN, shZ = NaN, shUp = 0, shP = 3, shW = 0, shG = 1, shH = 0, shK = 1, shF = 0
+  /** The height no ground may pass near the coast: a beach or a sea cliff, and the sea bed beyond; inland it climbs clear of any land. A beach is a strand 3.5 to 10 m wide climbing to 0.9 m, then a gentle slope inland. Beach or cliff is chosen by the biomes about (blended over 70 m, so the cap never steps at a patch border) and by noise along the coast, about half and half (BEACH); only where the macro stands STEEP over the slope is the shore a cliff of about that height whatever they say. A cliff's pitch, height and line all vary along the shore, its line by ribs and bays of a few metres; a swamp and the ground round it always meet the sea at a cliff. A cliff stands with its foot under water. With sea (for the plan's floors), a cliff's own ramp is lifted off the cap, and sea is filled with [metres to the cliff's line, positive on land; the sea bed; how much of a cliff stands here, 0..1], so the plan can make the sea a neighbour and the cliff a face. With guide, the height the plan seats its sites at: a cliff's whole height climbs as a broken slope and not as a wall, so the rooms cut from it stand as ledges up the cliff with a riser between each, the lowest a shelf of rock a few metres over the sea, in places up to 30 m deep. */
+  const BEACH = -0.28, STEEP = 34
+  let shX = NaN, shZ = NaN, shUp = 0, shP = 3, shW = 0, shG = 1, shH = 0, shK = 1, shF = 0, shB = 6, shS = 0.14
   function shore(x, z, guide, sea) {
     const D = coast(x, z)
     if (D <= -28) { if (sea) sea[2] = 0; return Math.max(-16, D * 0.21) }
@@ -381,9 +382,10 @@ export function makeWorld(seed = 1) {
         dry = smoothstep(-12, -45, es[SWAMP])
         for (let q = 0; q < BIOMES.length; q++) { const g = smoothstep(-70, 70, es[q]); w += g; c += g * BIOMES[q].coast }
         if (w > 0) beachy = lerp(0.5, c / w, near)
-        over = 0.8 * Math.max(0, macro(x, z).low - 0.14 * D - 8) * near
+        over = 0.8 * Math.max(0, macro(x, z).low - 0.14 * D - STEEP) * near
       }
-      shUp = Math.max(83 * Math.max(0, 0.15 - (beachy * 2 - 1 + 0.9 * noise2(x / 210, z / 210, S + 55) + 0.25 * noise2(x / 60, z / 60, S + 56))), over) + 200 * (1 - dry)
+      shUp = Math.max(83 * Math.max(0, BEACH - (beachy * 2 - 1 + 0.9 * noise2(x / 210, z / 210, S + 55) + 0.25 * noise2(x / 60, z / 60, S + 56))), over) + 200 * (1 - dry)
+      shB = 3.5 + 6.5 * (0.5 + 0.5 * noise2(x / 50, z / 50, S + 67)); shS = 0.08 + 0.12 * (0.5 + 0.5 * noise2(x / 140, z / 140, S + 68))
       shP = 3 + 3 * (0.5 + 0.5 * noise2(x / 130, z / 130, S + 57)) ** 2
       shH = 2.2 + 3 * (0.5 + 0.5 * noise2(x / 70, z / 70, S + 61)) ** 2 + 4 * Math.max(0, noise2(x / 33, z / 33, S + 63))
       shK = 0.55 + 0.7 * (0.5 + 0.5 * noise2(x / 110, z / 110, S + 62))
@@ -395,7 +397,7 @@ export function makeWorld(seed = 1) {
     const Dw = D + shW, cliff = smoothstep(0.5, 1, shUp), foot = 1.2 * cliff, bed = Math.min(Dw, 0) * 0.21 - foot * smoothstep(-12, -2, Dw), lift = sea ? 60 * cliff : 0
     if (sea) { sea[0] = Dw / shG; sea[1] = bed; sea[2] = cliff }
     if (Dw <= 0) return bed + lift
-    const top = 0.14 * Math.max(D, 0) + shUp + 0.02 * Math.max(0, D - 150) ** 2
+    const top = (D < shB ? (0.9 * Math.max(D, 0)) / shB : 0.9 + shS * (D - shB)) + shUp + 0.02 * Math.max(0, D - 150) ** 2
     // Behind a cliff, and inland of the beach ramp, only the sites are held to the cap's top: a floor cut to it would lie at the cap's own pitch, which is no tread's.
     return guide ? Math.min(shP * Dw - foot, top, shH + shK * Math.max(D - shF, 0)) : Math.min(shP * Dw - foot + lift, top + 40 * Math.max(smoothstep(0.3, 1.5, shUp), smoothstep(150, 154, D)))
   }

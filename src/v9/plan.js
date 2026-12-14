@@ -7,6 +7,7 @@ export { NEAR, makeColumn }
 
 export const STEP = 0.9 // the tallest ledge climbed (m)
 export const DROP = 2.5 // the tallest ledge dropped down safely
+const CROWN = 5, TILT = 0.38 // a snow path's floor is crowned within CROWN (m) of a ledge, to no more than TILT (rise over run) with its plane's own
 const RAMP = 3.5 // how far (m) from a border a floor leans to meet a neighbour at nearly its height: a metre of kerb over this much stays under the steepest ground walked
 export const REACH = 12 // how far (m) from a room border the field still needs the room across it
 const PITCH = 9, BUCKET = 18, CR = 3
@@ -20,9 +21,11 @@ const SPIRE = 3 // walked ground of at most this many cells inside the rock is r
 export const ISLE = 10000 // the most ground (m2) that may be left cut off; less than this is joined only by a link costing at most WORTH x its share of ISLE
 export const WORTH = 80
 // What a built link costs (14-terrain-v9.md, Links). Tunnels, logs and arches are the land's own and cost little; ladders and rope are built and kept up.
-export const COST = { ladder: (h) => (h <= 5 ? 2 * h : 10 + 6 * (h - 5)), tunnel: (l) => 2 + 0.06 * l, log: (l) => 1 + 0.25 * l, arch: (l) => 2 + 0.15 * l, rope: (l) => 6 + l }
+export const COST = { ladder: (h) => (h <= 5 ? 2 * h : 10 + 6 * (h - 5)), tunnel: (l) => 2 + 0.06 * l, log: (l) => 1 + 0.25 * l, arch: (l) => 2 + 0.15 * l, plank: (l) => 1.5 + 0.3 * l, rope: (l) => 6 + l }
 const SAG = [0.06, 0.09] // how far a rope deck hangs at its middle, as a share of its length
 const CROSS = { detour: 10, far: 250, rungs: 2.4, gap: 18, seg: 140, rooms: 3, cells: 8 } // a shortcut must save a walk of detour x its cost and at least far (m), rungs times both if it is a ladder, stand gap from the next, and have that many rooms and cells within seg of walking at each end
+
+const SPAN = { detour: 6, far: 170, gap: 16, most: 900, reach: 72 } // a bridge must save a walk of detour x its cost and at least far (m) and stand gap from the next; walks are measured out to most (m); reach: the longest gap a candidate looks across (m)
 
 /** layer (world.js LAYERS) stops the plan early: 'macro' and 'land' are all rock, 'rooms' has rooms that nothing joins. */
 export function makePlan(seed = 1, { layer = 'joined' } = {}) {
@@ -133,7 +136,8 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
         gx = m * (c * fx - s * fz); gz = m * (s * fx + c * fz)
         tol += 2.2 * Math.min(fall - gmax, 0.6)
       }
-      const cap = crag ? 1 + Math.floor(4 * rand() ** 2) : Math.round(P.cells[0] + (P.cells[1] - P.cells[0]) * rand() ** 2.2), cells = [seedCell]
+      if (crag && b === SNOW) tol *= 2
+      const cap = crag ? 1 + Math.floor((b === SNOW ? 8 : 4) * rand() ** 2) : Math.round(P.cells[0] + (P.cells[1] - P.cells[0]) * rand() ** 2.2), cells = [seedCell]
       gOf[seedCell] = id
       for (let q = 0; q < cells.length && cells.length < cap; q++) for (const nb of adj[cells[q]]) {
         if (roomOf[nb] >= 0 || gOf[nb] >= 0 || rock[nb] !== crag || sB[nb] !== b || cells.length >= cap) continue
@@ -334,6 +338,9 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   }
   else grow(1)
   const NR = rB.length
+  // Horns: a crag room of the snow is no tread but a horn, rising from its border at its own slope (rise over run) to a point or a ridge (field.js). Nothing walks one.
+  const rPeak = new Float32Array(NR)
+  for (let r = 0; r < NR; r++) if (rCrag[r] && rB[r] === SNOW) rPeak[r] = 1.4 + 0.5 * ((hash2(r, 7, S + 96) & 1023) / 1023)
 
   // Floor detail by biome, laid over a room's plane: hummocks, slickrock, roots, dunes, marsh, drifts.
   const DETAIL = [
@@ -342,7 +349,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     (x, z) => 0.7 * noise2(x / 19, z / 19, S + 64) + 0.22 * noise2(x / 6.5, z / 6.5, S + 65),
     (x, z) => { const d = 1 - Math.abs(noise2(x / 82 + 0.3 * noise2(x / 200, z / 200, S + 68), z / 56, S + 66)); return 2.6 * d * d - 1 + 0.4 * noise2(x / 17, z / 17, S + 67) },
     (x, z) => 0.3 * noise2(x / 9, z / 9, S + 69) + 0.2 * noise2(x / 3.6, z / 3.6, S + 70),
-    (x, z) => 0.8 * noise2(x / 38, z / 38, S + 71) + 0.2 * noise2(x / 11, z / 11, S + 72),
+    (x, z) => 0.8 * noise2(x / 38, z / 38, S + 71) + 0.55 * noise2(x / 15, z / 15, S + 72) + 0.1 * noise2(x / 6, z / 6, S + 73),
   ]
   const plane = (r, x, z) => rA[r] + rGx[r] * (x - rCx[r]) + rGz[r] * (z - rCz[r])
   /** Room r's floor line at (x, z), before detail: the land itself for rock, else its plane. */
@@ -378,9 +385,80 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     return floorR(p.b, x, z) - floorR(p.a, x, z) + (rB[p.a] === rB[p.b] ? 0 : DETAIL[rB[p.b]](x, z) - DETAIL[rB[p.a]](x, z))
   }
   const measure = (p) => { p.need = 1e9; for (let i = 0; i < p.s.length / 2; i++) { const d = Math.abs(stepAt(p, i)); if (d < p.need) { p.need = d; p.at = i } } }
-  const walks = (p) => !rNat[p.a] && !rNat[p.b]
+  const walks = (p) => !rNat[p.a] && !rNat[p.b] && !rPeak[p.a] && !rPeak[p.b]
+  // A horn stands only where the walked ground does without it: ground of 20 cells or more that only horns join to the rest keeps the fewest of them as treads, along the shortest chain of borders the solver can level.
+  {
+    const open = (p) => !rNat[p.a] && !rNat[p.b] && p.need <= 4.5, at = Array.from({ length: NR }, () => []), land = new Int32Array(NR).fill(-1), cells = [], cost = new Float64Array(NR), from = new Int32Array(NR)
+    for (const p of pairs) if (!rNat[p.a] && !rNat[p.b]) { measure(p); if (open(p)) { at[p.a].push(p.b); at[p.b].push(p.a) } }
+    for (let r0 = 0; r0 < NR; r0++) {
+      if (land[r0] >= 0 || rPeak[r0] || rNat[r0]) continue
+      const g = [r0], id = cells.length
+      let n = 0
+      land[r0] = id
+      for (let q = 0; q < g.length; q++) { n += rN[g[q]]; for (const v of at[g[q]]) if (land[v] < 0 && !rPeak[v]) { land[v] = id; g.push(v) } }
+      cells.push(n)
+    }
+    const order = cells.map((_, i) => i).sort((u, v) => cells[v] - cells[u]), joined = new Uint8Array(cells.length)
+    joined[order[0]] = 1
+    for (const id of order) {
+      if (joined[id] || cells[id] < 20) continue
+      cost.fill(Infinity); hk.length = hv.length = 0
+      for (let r = 0; r < NR; r++) if (land[r] === id) { cost[r] = 0; push(0, r) }
+      let end = -1
+      while (hk.length && end < 0) {
+        const k = hk[0], r = pop()
+        if (k > cost[r] || k > 6) continue
+        for (const v of at[r]) {
+          if (land[v] >= 0 && land[v] !== id) { if (joined[land[v]]) { end = r; break } continue }
+          if (k + 1 < cost[v]) { cost[v] = k + 1; from[v] = r; push(k + 1, v) }
+        }
+      }
+      if (end < 0) continue
+      for (let r = end; cost[r] > 0; r = from[r]) rPeak[r] = 0
+      joined[id] = 1
+    }
+  }
   for (const p of pairs) if (walks(p)) measure(p)
 
+  // Horns: each patch of horn rooms stands as one mountain, climbing from its rim (the higher of its own floor and the floor beside it) at every room's own slope (rPeak) to the ridges where the climbs meet, so no face of it lies flatter than that. hornH: its height per raster cell, with two cells of skirt falling away past the rim; NaN elsewhere. Raised on first use, which must come after the planes are solved.
+  let hornH = null
+  const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1], [2, 1], [2, -1], [-2, 1], [-2, -1], [1, 2], [1, -2], [-1, 2], [-1, -2]].map(([i, j]) => [j * GN + i, Math.hypot(i, j) * CR])
+  function raiseHorns() {
+    hornH = new Float32Array(GN * GN).fill(NaN)
+    const pkAt = (c) => (lab[c] < 0 ? 0 : rPeak[roomOf[lab[c]]])
+    hk.length = hv.length = 0
+    for (let j = 2; j < GN - 2; j++) for (let i = 2; i < GN - 2; i++) {
+      const c = j * GN + i, p = pkAt(c)
+      if (!p || (pkAt(c - 1) && pkAt(c + 1) && pkAt(c - GN) && pkAt(c + GN))) continue
+      const x = -HALF + (i + 0.5) * CR, z = -HALF + (j + 0.5) * CR
+      let base = plane(roomOf[lab[c]], x, z)
+      for (const nb of [c - 1, c + 1, c - GN, c + GN]) if (lab[nb] >= 0 && !pkAt(nb)) base = Math.max(base, plane(roomOf[lab[nb]], x, z))
+      push(base + p * CR * 0.5, c)
+    }
+    while (hk.length) {
+      const h = hk[0], c = pop()
+      if (hornH[c] === hornH[c]) continue
+      hornH[c] = h
+      for (const [dc, l] of STEPS) { const p = pkAt(c + dc); if (p && hornH[c + dc] !== hornH[c + dc]) push(h + p * l, c + dc) }
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      const was = hornH.slice()
+      for (let c = GN * 2; c < GN * (GN - 2); c++) {
+        if (was[c] === was[c]) continue
+        let v = NaN
+        for (let q = 0; q < 8; q++) { const nb = c + STEPS[q][0], t = was[nb] - (pkAt(nb) || 1.8) * STEPS[q][1]; if (t === t && !(v >= t)) v = t }
+        hornH[c] = v
+      }
+    }
+  }
+  /** The horns' height at (x, z); NaN away from them. */
+  function hornAt(x, z) {
+    if (!hornH) raiseHorns()
+    const fx = (x + HALF) / CR - 0.5, fz = (z + HALF) / CR - 0.5, i = Math.floor(fx), j = Math.floor(fz)
+    if (i < 0 || j < 0 || i >= GN - 1 || j >= GN - 1) return NaN
+    const c = j * GN + i, u = fx - i
+    return lerp(lerp(hornH[c], hornH[c + 1], u), lerp(hornH[c + GN], hornH[c + GN + 1], u), fz - j)
+  }
   const roomAtPx = (x, z) => { const i = Math.floor((x + HALF) / CR), j = Math.floor((z + HALF) / CR); if (i < 0 || j < 0 || i >= GN || j >= GN) return -1; const s = lab[j * GN + i]; return s < 0 ? -1 : roomOf[s] }
   const pairsOf = Array.from({ length: NR }, () => [])
   for (const p of pairs) { pairsOf[p.a].push(p); pairsOf[p.b].push(p) }
@@ -411,7 +489,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   const start = { room: roomOf[startSite], x: sx[startSite], z: sz[startSite] }
 
   const beach = (v, sh) => { const h = Math.max(1.2 - Math.abs(v - sh), 0) / 1.2; return Math.min(v, sh) - h * h * 0.3 }
-  const col = makeColumn(), det = new Float64Array(BIOMES.length), raw = new Float64Array(NEAR), SEA = [0, 0, 0]
+  const col = makeColumn(), det = new Float64Array(BIOMES.length), raw = new Float64Array(NEAR), ci = new Int32Array(NEAR), SEA = [0, 0, 0]
   /** The plan at (x, z): the n rooms within REACH, nearest first. r their ids (r[0] the room standing here; -1 is the sea), u how far (m) each one's border lies past this point (u[0] = 0), f each one's floor carried here, wet > 0 in a swamp channel. Fills and returns out (or a shared object). */
   function column(x, z, out = col) {
     const wx = warpX(x, z), wz = warpZ(x, z), cr = out.r, cd = out.u, cf = out.f
@@ -424,8 +502,8 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
         let e = 0
         while (e < n && cr[e] !== r) e++
         if (e < n) { if (d >= cd[e]) continue } else if (n < NEAR) n++; else e = NEAR - 1
-        while (e > 0 && cd[e - 1] > d) { cd[e] = cd[e - 1]; cr[e] = cr[e - 1]; e-- }
-        cd[e] = d; cr[e] = r
+        while (e > 0 && cd[e - 1] > d) { cd[e] = cd[e - 1]; cr[e] = cr[e - 1]; ci[e] = ci[e - 1]; e-- }
+        cd[e] = d; cr[e] = r; ci[e] = s
       }
     }
     out.wet = 0
@@ -443,8 +521,8 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
       if (b === SWAMP && !rNat[r]) { swamps++; WL = rW[r] }
     }
     // A border ramp: where two rooms' floors pass within about a metre of each other at their border, both lean to their mean over the last RAMP metres, so a border is either walked across with no kerb or stands as a riser too tall to read as a slope. Every pair is ramped, whichever room the column lies in, so a floor is one surface under a third room's face too.
+    for (let i = 0; i < n; i++) raw[i] = cf[i]
     if (n > 1 && cd[1] < RAMP) {
-      for (let i = 0; i < n; i++) raw[i] = cf[i]
       for (let i = 0; i < n; i++) {
         let w = 1, sum = raw[i]
         for (let j = 0; j < n; j++) {
@@ -455,6 +533,23 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
         }
         cf[i] = sum / w
       }
+    }
+    // A snow path is crowned: within CROWN of a ledge its floor falls toward the lower room and climbs toward the higher (a horn counts as higher), as steeply as its plane's tilt that way leaves under TILT, so the path lies in the mountainside and not on a shelf cut from it.
+    for (let i = 0; i < n && n > 1; i++) {
+      const r = cr[i]
+      if (rB[r] !== SNOW || rPeak[r] || rNat[r]) continue
+      let up = 0, down = 0
+      for (let j = 0; j < n; j++) {
+        const w = cd[j] - cd[i]
+        if (j === i || w >= CROWN) continue
+        const d = raw[j] - raw[i] + (rPeak[cr[j]] ? 4 : 0), g = smoothstep(1.3, 2.6, Math.abs(d))
+        if (g <= 0) continue
+        const ex = sx[ci[j]] - sx[ci[i]], ez = sz[ci[j]] - sz[ci[i]], l = Math.hypot(ex, ez), along = (rGx[r] * ex + rGz[r] * ez) / l
+        const c = clamp(Math.sqrt(Math.max(0, TILT * TILT - (rGx[r] ** 2 + rGz[r] ** 2 - along * along))) - Math.sign(d) * along, 0, TILT)
+        const a = g * Math.min((c * CROWN) / 2, 0.15 * Math.abs(d)) * (1 - Math.max(w, 0) / CROWN) ** 2
+        if (d > 0) up = Math.max(up, a); else down = Math.max(down, a)
+      }
+      cf[i] += up - down
     }
     for (let i = 0; i < n; i++) if (rCoast[cr[i]]) { if (cap !== cap) cap = world.shore(x, z, false, SEA); cf[i] = beach(cf[i], cap) }
     if (swamps > 1) {
@@ -518,8 +613,8 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     const shadeAt = (x, z) => { const i = Math.floor((x + HALF) / SR), j = Math.floor((z + HALF) / SR); return i < 0 || j < 0 || i >= SN || j >= SN ? 0 : sunH[j * SN + i] }
     const kinds = { log: 0, plank: 0, rope: 0, arch: 0, bar: 0 }
     const stats = { sites: NS, rooms: NR, trails, trailCells, crags: 0, ladders: 0, tunnels: 0, kinds }
-    const rooms = { n: NR, biome: rB, cells: rN, a: rA, gx: rGx, gz: rGz, cx: rCx, cz: rCz, rock: rNat, crag: rCrag, trail: rTrail, water: rW, home: more.home ?? new Uint8Array(NR) }
-    return { seed, layer, S, world, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], necks: [], plains: [], boxes: [], isles: [], lost: [], tracks, stats, start, sig: NS * 31 + NR, column, floorAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
+    const rooms = { n: NR, biome: rB, cells: rN, a: rA, gx: rGx, gz: rGz, cx: rCx, cz: rCz, rock: rNat, crag: rCrag, peak: rPeak, trail: rTrail, water: rW, home: more.home ?? new Uint8Array(NR) }
+    return { seed, layer, S, world, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], necks: [], plains: [], boxes: [], isles: [], lost: [], tracks, stats, start, sig: NS * 31 + NR, column, floorAt, hornAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
   }
   if (bare || layer === 'rooms') return finish({})
 
@@ -663,7 +758,11 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   }
   const takeTunnel = (t) => { t.used = true; tunnels.push(t); boxes.push(t.box); join(t.a, t.b, cdist(t.a, t.b)) }
 
-  const standsOn = (x, z, y, tol) => { column(x, z, C2); return C2.r[0] >= 0 && Math.abs(C2.f[0] - y) <= tol }
+  const standsOn = (x, z, y, tol) => { column(x, z, C2); return C2.r[0] >= 0 && !rPeak[C2.r[0]] && Math.abs(C2.f[0] - y) <= tol }
+  /** How far a horn may stand over the floor of column C's room i within 3 m of (x, z) (0 for any other room). */
+  const horn = (C, i, x, z) => { const s = C.r[i] < 0 ? 0 : rPeak[C.r[i]]; return s ? Math.max(0, hornAt(x, z) - C.f[i] || 0) + 3 * s : 0 }
+  /** The ground's height at (x, z): the floor, or the horn that stands on it. */
+  const groundAt = (x, z) => { const f = floorAt(x, z); return rPeak[col.r[0]] ? Math.max(f, hornAt(x, z) || f) : f }
   /** A deck's end at (x, y, z), with (ux, uz) pointing off the deck, feeds onto ground a walker can use: straight ahead and to either hand. */
   const apron = (x, z, y, ux, uz) => standsOn(x + ux * 1.6, z + uz * 1.6, y, 0.9) && standsOn(x + ux * 3.2, z + uz * 3.2, y, 1.5) && standsOn(x + ux * 1.6 - uz * 1.1, z + uz * 1.6 + ux * 1.1, y, 1) && standsOn(x + ux * 1.6 + uz * 1.1, z + uz * 1.6 - ux * 1.1, y, 1)
 
@@ -710,22 +809,26 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     if (!made) { const i = p.at, [nx, nz] = across(i); p.ford = [p.s[i * 2], p.s[i * 2 + 1], 2.2 + 2.6 * (((h >>> 16) & 255) / 255), nx, nz]; kinds.bar++ }
   }
 
-  // Spans: from the rim of a tall ledge, straight out over the low ground to another room standing at about the same height. A pair of rooms keeps its few shortest lines, since the ground refuses most.
+  // Spans: from the rim of a ledge, out over the low ground (straight, and to either hand) to another room standing at about the same height, the further off the more it may differ. A pair of rooms keeps its few shortest lines, since the ground refuses most.
   const spanAt = new Map()
   for (const p of pairs) for (let i = 0; i < p.s.length / 2; i++) {
-    if (Math.abs(stepAt(p, i)) < 5) continue
-    const [hiR, loR, ux, uz] = side(p, i), nx = -ux, nz = -uz
+    if (Math.abs(stepAt(p, i)) < 4) continue
+    const [hiR, loR, ux, uz] = side(p, i)
+    if (rPeak[hiR]) continue
     const x0 = p.s[i * 2], z0 = p.s[i * 2 + 1], h0 = floorR(hiR, x0, z0)
-    for (let t = 6; t <= 45; t += 3) {
-      const x = x0 + nx * t, z = z0 + nz * t, r = roomAtPx(x, z)
-      if (r < 0 || r === hiR) break
-      const f = floorR(r, x, z)
-      if (f < h0 - 4) continue
-      if (r !== loR && Math.abs(f - h0) <= 3 && t >= 8) {
-        const key = Math.min(hiR, r) * NR + Math.max(hiR, r), list = spanAt.get(key) ?? spanAt.set(key, []).get(key)
-        list.push({ a: hiR, b: r, x0, z0, nx, nz, t })
+    for (const [c, sn] of [[1, 0], [0.92, 0.39], [0.92, -0.39]]) {
+      const nx = -ux * c + uz * sn, nz = -uz * c - ux * sn
+      for (let t = 4; t <= SPAN.reach; t += 2) {
+        const x = x0 + nx * t, z = z0 + nz * t, r = roomAtPx(x, z)
+        if (r < 0 || r === hiR) break
+        const f = rPeak[r] ? Math.max(floorR(r, x, z), hornAt(x, z) || 0) + 4 : floorR(r, x, z)
+        if (f < h0 - Math.min(4, 0.6 * t)) continue
+        if (r !== loR && !rPeak[r] && Math.abs(f - h0) <= 2 + 0.07 * t) {
+          const key = Math.min(hiR, r) * NR + Math.max(hiR, r), list = spanAt.get(key) ?? spanAt.set(key, []).get(key)
+          list.push({ a: hiR, b: r, x0, z0, nx, nz, t })
+        }
+        break
       }
-      break
     }
   }
   /** Fit a span to the ground: its ends just inside the two rims, air under it even hung as slack as a rope goes, no taller ground within SIDE of its line (a wall beside a deck stands out over it), an apron at each end. Sets its geometry; false if the ground does not hold it. */
@@ -733,7 +836,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     const { x0, z0, nx, nz } = sp, ea = rim(x0 - nx * 4, z0 - nz * 4, x0 + nx * 4, z0 + nz * 4, sp.a), eb = ea === null ? null : rim(x0 + nx * (sp.t + 1), z0 + nz * (sp.t + 1), x0 + nx * (sp.t - 3), z0 + nz * (sp.t - 3), sp.b)
     if (eb === null) return false
     const ta = 8 * ea - 4 - 1.3, tb = sp.t + 1 - 4 * eb + 1.3, len = tb - ta, ax = x0 + nx * ta, az = z0 + nz * ta, bx = x0 + nx * tb, bz = z0 + nz * tb
-    if (len < 7 || len > 48) return false
+    if (len < 4.5 || len > SPAN.reach + 6) return false
     column(ax, az, C2)
     if (C2.r[0] !== sp.a) return false
     const ay = C2.f[0]
@@ -741,8 +844,9 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     if (C2.r[0] !== sp.b) return false
     const by = C2.f[0]
     if (Math.abs(by - ay) > 0.25 * len) return false
-    for (const [q, air] of [[0.15, 1.2], [0.3, 3], [0.5, 4.5], [0.7, 3], [0.85, 1.2]]) if (lerp(ay, by, q) - SAG[1] * len * 4 * q * (1 - q) - floorAt(lerp(ax, bx, q), lerp(az, bz, q)) < air) return false
-    for (let q = 0; q <= len; q += 1.5) { column(ax + nx * q, az + nz * q, C2); for (let i = 0; i < C2.n; i++) if (C2.u[i] < SIDE && C2.f[i] > lerp(ay, by, q / len) + 2.5) return false }
+    const deep = clamp(len / 12, 0.5, 1)
+    for (const [q, air] of [[0.15, 1.2], [0.3, 3], [0.5, 4.5], [0.7, 3], [0.85, 1.2]]) if (lerp(ay, by, q) - SAG[1] * len * 4 * q * (1 - q) - groundAt(lerp(ax, bx, q), lerp(az, bz, q)) < air * deep) return false
+    for (let q = 0; q <= len; q += 1.5) { column(ax + nx * q, az + nz * q, C2); for (let i = 0; i < C2.n; i++) { const h = horn(C2, i, ax + nx * q, az + nz * q); if (C2.u[i] < SIDE && C2.f[i] + h > lerp(ay, by, q / len) + (h ? -1.5 - SAG[1] * len : 2.5)) return false } }
     if (!apron(ax, az, ay, -nx, -nz) || !apron(bx, bz, by, nx, nz)) return false
     Object.assign(sp, { ax, ay, az, bx, by, bz, len, clear: lerp(ay, by, 0.5) - floorAt(lerp(ax, bx, 0.5), lerp(az, bz, 0.5)) })
     return true
@@ -752,15 +856,16 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   const cand = []
   for (const p of pairs) if (!p.open && !p.channel && walks(p) && p.need <= LADDER) cand.push({ cost: COST.ladder(Math.max(p.need, STEP)), p })
   for (const t of tunAt.values()) if (walks(t)) cand.push({ cost: COST.tunnel(t.t), t })
-  for (const list of spanAt.values()) for (const sp of list.sort((u, v) => u.t - v.t).slice(0, 5)) cand.push({ cost: sp.t <= 11 ? COST.log(sp.t) : COST.rope(sp.t), sp })
+  for (const list of spanAt.values()) for (const sp of list.sort((u, v) => u.t - v.t).slice(0, 8)) cand.push({ cost: sp.t <= 10 ? COST.plank(sp.t) : COST.rope(sp.t), sp })
   cand.sort((u, v) => u.cost - v.cost)
-  /** Fit a span candidate and settle what it is built as (a fallen log, a rock arch, else a rope bridge) and its cost; false if the ground refuses it. */
+  /** Fit a span candidate and settle what it is built as (planks or a fallen log over a short gap, a rock arch, else a rope bridge) and its cost; false if the ground refuses it. */
   const spanFit = (c) => {
     const sp = c.sp
     if (sp.kind) return true
     if (!fitSpan(sp)) { c.dead = true; return false }
     const h = hash2(sp.a, sp.b, S + 95), pick = (h & 255) / 255, bA = rB[sp.a], wet = bA === SWAMP || rB[sp.b] === SWAMP, dry = bA === DESERT || bA === CANYON
-    sp.kind = sp.len <= 13 && bA !== DESERT && Math.abs(sp.by - sp.ay) <= 0.12 * sp.len && pick < 0.75 ? 'log' : !wet && sp.len >= 9 && sp.len <= 32 && sp.clear >= 6 && pick > (dry ? 0.4 : 0.65) ? 'arch' : 'rope'
+    const level = Math.abs(sp.by - sp.ay) <= 0.12 * sp.len
+    sp.kind = level && sp.len <= 13 && bA !== DESERT && pick < 0.3 ? 'log' : level && sp.len <= 12 ? 'plank' : !wet && sp.len >= 9 && sp.len <= 32 && sp.clear >= 6 && pick > (dry ? 0.7 : 0.88) ? 'arch' : 'rope'
     c.cost = COST[sp.kind](sp.len)
     return true
   }
@@ -774,7 +879,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
       const sp = c.sp
       if (!spanFit(c) || c.cost > most) return false
       const h = hash2(sp.a, sp.b, S + 95), wide = ((h >>> 8) & 255) / 255, kind = sp.kind
-      const w = kind === 'log' ? 1.1 + 0.5 * wide : kind === 'arch' ? 1.5 + 1.5 * wide : 1.5
+      const w = kind === 'log' ? 1.1 + 0.5 * wide : kind === 'arch' ? 1.5 + 1.5 * wide : kind === 'plank' ? 1.3 + 0.4 * wide : 1.5
       const box = mkBox(sp.ax, sp.az, sp.bx, sp.bz, kind === 'arch' ? w * 1.6 + 1.2 : w / 2 + 1, 3.4, Math.min(sp.ay, sp.by) - 1 - (kind === 'rope' ? SAG[1] * sp.len : 0), Math.max(sp.ay, sp.by) + 2.5)
       if (kind === 'arch') box.rock = 2
       if (clash(box)) { c.dead = true; return false }
@@ -842,7 +947,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   }
   // What nothing reached stands as it is: up to ISLE is an isle of its own (most are treads on a crag), and more than that is lost.
   const startRoot = find(startRoom), groups = new Map()
-  for (let r = 0; r < NR; r++) { const f = find(r); if (f === startRoot) continue; if (!groups.has(f)) groups.set(f, []); groups.get(f).push(r) }
+  for (let r = 0; r < NR; r++) { const f = find(r); if (f === startRoot || rPeak[r]) continue; if (!groups.has(f)) groups.set(f, []); groups.get(f).push(r) }
   /** Ground left cut off, as { x, z, m2, biome, rooms }: isles of at most ISLE, and lost ground of more. */
   const isles = [], lost = []
   let shortcuts = 0
@@ -856,17 +961,17 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   // Walking distance over the open graph, by Dijkstra out to a limit. segRooms and segCells tally what lies within CROSS.seg of the source.
   const dist = new Float64Array(NR).fill(Infinity)
   let segRooms = 0, segCells = 0
-  /** True if dst lies within limit of src on foot. */
-  function within(src, dst, limit) {
+  /** The walk from src to dst on foot if under limit, else Infinity. */
+  function walk(src, dst, limit) {
     const seen = [src], far = Math.max(limit, CROSS.seg)
-    let hit = false
+    let hit = Infinity
     hk.length = hv.length = 0; segRooms = segCells = 0
     dist[src] = 0; push(0, src)
-    while (hk.length && !hit) {
+    while (hk.length) {
       const k = hk[0], r = pop()
       if (k > dist[r]) continue
       if (k > far) break
-      if (r === dst && k < limit) { hit = true; break }
+      if (r === dst && k < limit) { hit = k; break }
       if (k <= CROSS.seg) { segRooms++; segCells += rN[r] }
       const e = nbr[r]
       for (let i = 0; i < e.length; i += 2) { const d = k + e[i + 1]; if (d < dist[e[i]]) { if (dist[e[i]] === Infinity) seen.push(e[i]); dist[e[i]] = d; push(d, e[i]) } }
@@ -874,30 +979,33 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     for (const r of seen) dist[r] = Infinity
     return hit
   }
+  const within = (src, dst, limit) => walk(src, dst, limit) < Infinity
   const segment = () => segRooms >= CROSS.rooms && segCells >= CROSS.cells
 
-  // Shortcuts: a further link is built only between two stretches of path that are each worth reaching and a long walk apart for what it costs, cheapest first. Each one taken shortens the walk for the next, so they do not bunch.
-  const mids = [], joining = ladders.length
-  for (const c of cand) {
+  // Shortcuts: a further link is built only between two stretches of path that are each worth reaching and a long walk apart for what it costs. Bridges come first, the one that saves the most walk for its cost before the rest; then tunnels and ladders, cheapest first. Each one taken shortens the walk for the next, so they do not bunch.
+  const mids = [], joining = ladders.length, gain = []
+  for (const c of cand) if (c.sp && !c.dead && !c.built && home[c.sp.a] && home[c.sp.b] && spanFit(c)) gain.push([c, Math.min(walk(c.sp.a, c.sp.b, SPAN.most), SPAN.most) / c.cost])
+  gain.sort((u, v) => v[1] - u[1])
+  for (const c of [...gain.map((g) => g[0]), ...cand.filter((c) => !c.sp)]) {
     const o = c.p ?? c.t ?? c.sp
     if (c.dead || c.built || !home[o.a] || !home[o.b]) continue
-    if (c.sp && !spanFit(c)) continue
-    const far = (cost) => Math.max(CROSS.detour * cost, CROSS.far) * (c.p ? CROSS.rungs : 1)
-    if (within(o.a, o.b, far(c.cost)) || !segment()) continue
+    const far = c.sp ? o.len + 10 + Math.max(SPAN.detour * c.cost, SPAN.far) : Math.max(CROSS.detour * c.cost, CROSS.far) * (c.p ? CROSS.rungs : 1), gap = c.sp ? SPAN.gap : CROSS.gap
+    if (within(o.a, o.b, far) || !segment()) continue
     if (within(o.b, -1, 0) || !segment()) continue
     if (c.t && !fitTunnel(c.t)) { c.dead = true; continue }
     const L = c.p ? ladderAt(c.p, LADDER) : null
     if (c.p && (!L || L.free || COST.ladder(L.h) > c.cost * 1.3 + 1)) continue
     const mx = L ? L.x : (o.ax + o.bx) / 2, mz = L ? L.z : (o.az + o.bz) / 2
-    if (mids.some((m) => Math.abs(m[0] - mx) < CROSS.gap && Math.abs(m[1] - mz) < CROSS.gap && Math.hypot(m[0] - mx, m[1] - mz) < CROSS.gap)) continue
+    if (mids.some((m) => Math.abs(m[0] - mx) < gap && Math.abs(m[1] - mz) < gap && Math.hypot(m[0] - mx, m[1] - mz) < gap)) continue
     if (build(c, Infinity, L)) { mids.push([mx, mz]); shortcuts++ }
   }
 
   // Tallies. cells counts ground that can be stood on; ledges are counted by border sample between such rooms, in the classes a walker meets.
-  const stats = { sites: NS, rooms: NR, gates, unclosed, links: links.length, trails, trailCells, crags: 0, cragCells: 0, isles: isles.length, isleM2: isles.reduce((m, I) => m + I.m2, 0), shortcuts, cells: 0, homeCells: 0, lost: lost.length, lostM2: lost.reduce((m, I) => m + I.m2, 0), ladders: ladders.length, joining, tallest: 0, laddersOver: 0, tunnels: tunnels.length, kinds, biggest: 0, ledges: { level: 0, climb: 0, drop: 0, hurt: 0, deadly: 0, water: 0 }, byBiome: BIOMES.map((B) => ({ name: B.name, rooms: 0, cells: 0, homeCells: 0, cragCells: 0 })) }
+  const stats = { sites: NS, rooms: NR, gates, unclosed, links: links.length, trails, trailCells, crags: 0, cragCells: 0, peaks: 0, isles: isles.length, isleM2: isles.reduce((m, I) => m + I.m2, 0), shortcuts, cells: 0, homeCells: 0, lost: lost.length, lostM2: lost.reduce((m, I) => m + I.m2, 0), ladders: ladders.length, joining, tallest: 0, laddersOver: 0, tunnels: tunnels.length, kinds, biggest: 0, ledges: { level: 0, climb: 0, drop: 0, hurt: 0, deadly: 0, water: 0 }, byBiome: BIOMES.map((B) => ({ name: B.name, rooms: 0, cells: 0, homeCells: 0, cragCells: 0 })) }
   for (let r = 0; r < NR; r++) {
     const B = stats.byBiome[rB[r]]
     B.rooms++
+    if (rPeak[r]) { stats.peaks++; continue }
     if (rCrag[r]) { stats.crags++; stats.cragCells += rN[r]; B.cragCells += rN[r] }
     stats.cells += rN[r]; B.cells += rN[r]; stats.biggest = Math.max(stats.biggest, rN[r])
     if (home[r]) { stats.homeCells += rN[r]; B.homeCells += rN[r] }

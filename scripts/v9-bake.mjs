@@ -8,6 +8,8 @@ import { HALF, SWAMP, LAYERS } from '../src/v9/world.js'
 import { noise2, hash2, smoothstep } from '../src/v9/noise.js'
 import { makeGround } from './v9-ground.mjs'
 import { settle } from './v9-repair.mjs'
+import { planLadder, drawn } from './v9-ladder.mjs'
+import { graphOf } from './v9-graph.mjs'
 
 const [name = 'island', seedArg = '1', layer = 'joined', cache = null] = process.argv.slice(2), seed = Number(seedArg)
 if (!LAYERS.includes(layer)) throw new Error(`layer must be one of ${LAYERS.join(', ')}`)
@@ -74,8 +76,9 @@ writeFileSync(`${dir}/trees.bin`, Buffer.from(new Float32Array(trees).buffer))
 
 const ends = (b) => ({ a: [b.ax, b.ay, b.az], b: [b.bx, b.by, b.bz] })
 const bridges = [...plan.bridges.map((b) => ({ kind: b.kind, w: b.w, low: b.low, water: b.water, sag: b.sag, ...ends(b) })), ...fixed.spans.map((b) => ({ kind: b.kind, w: b.w, low: b.low, water: b.water, a: b.a, b: b.b }))], arches = plan.arches.map(ends), tunnels = plan.tunnels.map(ends)
-// A ladder runs from its foot a to its head b, a metre proud of the floor it climbs to.
-const ladders = [...plan.ladders.filter((L) => !L.off).map((L) => ({ a: [L.x - L.nx * 0.5, L.y0 - 0.3, L.z - L.nz * 0.5], b: [L.x - L.nx * 0.14, L.y1 + 1, L.z - L.nz * 0.14] })), ...fixed.ladders.map(({ a, b }) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return { a: [a[0], a[1] - 0.3, a[2]], b: [b[0] + (b[0] - a[0]) / l, b[1] + (b[1] - a[1]) / l, b[2] + (b[2] - a[2]) / l] } })]
+const ladders = [...plan.ladders.filter((L) => !L.off).map((L) => drawn(planLadder(plan, L))), ...fixed.ladders.map(drawn)]
+const graph = graphOf(plan, [...bridges, ...arches, ...tunnels, ...ladders])
+writeFileSync(`${dir}/graph.bin`, Buffer.from(graph.buffer))
 const start = { x: plan.start.x, y: plan.floorAt(plan.start.x, plan.start.z), z: plan.start.z }
 writeFileSync(`${dir}/index.json`, JSON.stringify({ seed, layer, sig: plan.sig, sun: SUN, size: SIZE, res: RES, tiles, trees: trees.length / 5, boulders, bridges, arches, tunnels, ladders, necks: plan.necks, plains: plan.plains, start, stats: plan.stats, repair: { plains: plan.plains.length, necks: plan.necks.length, ladders: fixed.ladders.length, spans: fixed.spans.length, left: fixed.left.length, faults: fixed.faults } }))
-lap(`${trees.length / 5} trees, ${bridges.length} bridges, ${arches.length} arches, ${tunnels.length} tunnels, ${ladders.length} ladders, index`)
+lap(`${trees.length / 5} trees, ${bridges.length} bridges, ${arches.length} arches, ${tunnels.length} tunnels, ${ladders.length} ladders, ${graph[0]} room centres and ${graph[1]} way segments, index`)

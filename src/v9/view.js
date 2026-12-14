@@ -1,5 +1,8 @@
 // Viewer for the v9 island: the baked coarse tiles (scripts/v9-bake.mjs) far off, finer ones built in workers near the camera. URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&lod=1&fine=0. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 
 const q = new URLSearchParams(location.search), name = q.get('w') ?? 'joined', base = `/world-v9/${name}`
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam')
@@ -7,6 +10,7 @@ let camText = ''
 // The readout's cam=... line to the clipboard: the button, or C while the mouse is captured.
 const copyCoords = () => navigator.clipboard.writeText(camText).then(() => { copyCam.textContent = 'Copied'; setTimeout(() => { copyCam.textContent = 'Copy my coords' }, 1200) })
 copyCam.addEventListener('click', copyCoords)
+const togglePaths = hud.querySelector('.qa-toggle-paths')
 if (q.get('hud') === '0') hud.style.display = 'none'
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -341,6 +345,37 @@ if (index.bridges.length + index.ladders.length) {
     scene.add(mesh)
   })
 }
+// The pathability overlay (the bake's graph.bin, scripts/v9-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, and a curtain along each sector boundary. Built on first use; &paths=1 opens with it on.
+let paths = null
+async function showPaths() {
+  if (paths) { paths.visible = !paths.visible; togglePaths.textContent = paths.visible ? 'Hide paths' : 'Show paths'; return }
+  togglePaths.textContent = 'Loading paths'
+  const got = await fetch(`${base}/graph.bin`)
+  if (!got.ok) { togglePaths.textContent = 'No paths in this bake'; throw new Error(`no graph.bin in bake "${name}": bake it again`) }
+  const g = new Float32Array(await got.arrayBuffer())
+  const nr = g[0], nw = g[1], nb = g[2], rooms = g.subarray(3, 3 + nr * 5), ways = g.subarray(3 + nr * 5, 3 + nr * 5 + nw * 6), bounds = g.subarray(3 + nr * 5 + nw * 6)
+  paths = new THREE.Group()
+  const blue = 0x1560ff, discs = new THREE.InstancedMesh(new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: blue, side: THREE.DoubleSide }), nr)
+  const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1)
+  for (let i = 0; i < nr; i++) discs.setMatrixAt(i, m.compose(new THREE.Vector3(rooms[i * 5], rooms[i * 5 + 1] + 0.45, rooms[i * 5 + 2]), qt.setFromUnitVectors(up, nrm.set(-rooms[i * 5 + 3], 1, -rooms[i * 5 + 4]).normalize()), one))
+  discs.frustumCulled = false
+  paths.add(discs)
+  if (nw) {
+    const lines = new LineSegments2(new LineSegmentsGeometry().setPositions(ways), new LineMaterial({ color: blue, linewidth: 3 }))
+    lines.frustumCulled = false
+    paths.add(lines)
+  }
+  // A sector boundary: a curtain from under the ground to 14 m over it.
+  const pos = new Float32Array(nb * 18)
+  for (let i = 0; i < nb; i++) { const b = bounds.subarray(i * 6, i * 6 + 6), [x0, y0, z0, x1, y1, z1] = b; pos.set([x0, y0 - 3, z0, x1, y1 - 3, z1, x1, y1 + 14, z1, x0, y0 - 3, z0, x1, y1 + 14, z1, x0, y0 + 14, z0], i * 18) }
+  const curtain = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.MeshBasicMaterial({ color: 0xff3fb4, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
+  curtain.frustumCulled = false
+  paths.add(curtain)
+  scene.add(paths)
+  togglePaths.textContent = 'Hide paths'
+}
+togglePaths.addEventListener('click', showPaths)
+if (q.get('paths') === '1') showPaths()
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water)
 // The deep: one colour under the sea wherever the sea bed is deeper than 12 m or absent.
 const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
