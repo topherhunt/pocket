@@ -1,6 +1,6 @@
 # Per-person variety
 
-How every person drawn through one people mesh looks different while the mesh stays one draw per tier. Code: `src/v2/render/humans.js` (looks), `src/v2/render/baked-puppet.js` (the VARIETY block, `varyMaterial`), `tools/peoples/paint-variety.mjs` (the atlases), `tools/peoples/uvbake.mjs` (body-space painting).
+How every person drawn through one people mesh looks different while the mesh stays one draw. Code: `src/v2/render/humans.js` (looks), `src/v2/render/baked-puppet.js` (the VARIETY block, `varyMaterial`), `tools/peoples/paint-variety.mjs` (the atlases), `tools/peoples/uvbake.mjs` (body-space painting).
 
 ## The look
 
@@ -16,7 +16,7 @@ Looks are keyed, never stored: a person's key is hashed from the world seed and 
 
 ## The atlas
 
-`<id>.vary.webp` is seven tiles side by side, each half the colour atlas's layout (and the colour atlas is the tier atlas, stacked 512/256/128, so one painting serves all three tiers): column 0 the region mask (red skin, green hair, blue cloth, yellow accent, black kept as painted), columns 1..6 the overlays in `LAYERS` order: grime, freckles, tattoo, wear, beard, elder. An overlay texel is an RGB colour with an alpha strength. `<id>.vary.json` lists the layers and the mean linear brightness `luma` of the painted texture under each mask region; `loadPeopleMesh` throws if the layers differ from the engine's.
+`<id>.vary.webp` is seven tiles side by side, each the colour atlas's layout at its size (256 px, the one shipped mesh's map): column 0 the region mask (red skin, green hair, blue cloth, yellow accent, black kept as painted), columns 1..6 the overlays in `LAYERS` order: grime, freckles, tattoo, wear, beard, elder. An overlay texel is an RGB colour with an alpha strength. `<id>.vary.json` lists the layers and the mean linear brightness `luma` of the painted texture under each mask region; `loadPeopleMesh` throws if the layers differ from the engine's.
 
 The atlas is code-painted, not generated: regions come from the colour atlas's own clusters and the bone and height behind each texel; the overlays are drawn in body space so a beard lands on the jaw whatever the island layout. The texture is sRGB, no mipmaps, linear filter, `flipY = false`.
 
@@ -26,9 +26,9 @@ Region recolour: `mix(diffuse, luma * (skin / L.x * w.x + hair / L.y * w.y + ...
 
 Per-instance data is packed to stay inside 16 vertex attributes: `aVaryA/B/C` hold the four colours, and the layer index rides in `instanceColor`, whose red is `plain.color * tint` plus `layer * VARY_LAYER_STEP` (8), decoded in the shader. `Material.copy` JSON-clones `userData`, so the vary data lives in a module WeakMap keyed on the settled `plain` material, and `varyMaterial(plain, ...)` must run before the first `makePuppet` for that plain.
 
-## One draw per mesh and tier
+## One draw per mesh
 
-A baked puppet batches by its settled `plain` material. Townsfolk and town residents share one plain per mesh (`human-male-a`, `human-female-a`), so all of them are one InstancedMesh per tier whatever their role; the settlement folk do the same per nonhuman mesh. `lookFor` throws if one plain is worn by two skeletons. The LOD ladder is three tiers (2000/1000/500).
+A baked puppet batches by its settled `plain` material. Townsfolk and town residents share one plain per mesh (`human-male-a`, `human-female-a`), so all of them are one InstancedMesh whatever their role; the settlement folk do the same per nonhuman mesh. `lookFor` throws if one plain is worn by two skeletons. The mesh is the adaptive LOD0 (2000 triangles), then a far card (design/05-rendering.md "What the runtime draws").
 
 ## Open points
 

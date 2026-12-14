@@ -4,7 +4,7 @@ How the peoples' picks become puppets, and what was learned getting there. The b
 
 ## Meshing
 
-`tools/peoples/mesh.mjs trellis|remesh <id>` drives one id per process (a TLS fault poisons a process's HTTP/2 session) through `runTrellis` and `remeshCreature`, into `tools/creatures/work/<id>/`. Every pick is tiered at 2000/1000/500 with `remesh <id> --ray 0.02 --ray-far 0.05 --cage 0.01 --focus 'z>0.85:4' --normals transfer` (seal 128, 0 crossings, the far ray filling 1-2% of texels; the source is about 1 unit tall, so 0.02 is about 3.5 cm on the body). `rememberers-female-e`'s 500 tier is the one exception with crossings, from the tentacles; it looked clean in the walk preview.
+`tools/peoples/mesh.mjs trellis|remesh <id>` drives one id per process (a TLS fault poisons a process's HTTP/2 session) through `runTrellis` and `remeshCreature`, into `tools/creatures/work/<id>/`. What ships is each pick's adaptive LOD0 at 2000 triangles (`tools/mesh/adaptive/build.mjs <id>`, §43 "Shipping it"), bound by the rig kit. The first pass tiered every pick at 2000/1000/500 with `remesh <id> --ray 0.02 --ray-far 0.05 --cage 0.01 --focus 'z>0.85:4' --normals transfer` (seal 128, 0 crossings, the far ray filling 1-2% of texels; the source is about 1 unit tall, so 0.02 is about 3.5 cm on the body). `rememberers-female-e`'s 500 tier is the one exception with crossings, from the tentacles; it looked clean in the walk preview.
 
 Faces, measured on the realistic `human-man-b`/`human-woman-a` pair:
 

@@ -37,14 +37,14 @@ Each region owns a palette and a motif so it reads at game distance (`region-she
 
 `make-skin.mjs` runs the whole chain; the pieces run alone too.
 
-1. `render-control.mjs`: a software orthographic rasteriser renders the mesh (tier 0) as a flat-coloured mannequin from four views (front, side, back, other side) into a 2x2 sheet of 512 px cells. Region colours come from the vary mask (skin, hair, cloth, accent), headlamp shading. No browser or Blender needed.
+1. `render-control.mjs`: a software orthographic rasteriser renders the mesh as a flat-coloured mannequin from four views (front, side, back, other side) into a 2x2 sheet of 512 px cells. Region colours come from the vary mask (skin, hair, cloth, accent), headlamp shading. No browser or Blender needed.
 2. `restyle.mjs`: one FLUX 3 image-edit call (`black-forest-labs/flux-3-image` with the sheet as `input_references`, 1:1, 1K) repaints the whole sheet from a clothing prompt (`looks.json`: shared head and tail plus per-look clothes). One call for all four views keeps the garment consistent across them, and the model keeps the silhouette to within a pixel or two.
-3. `project.mjs`: `tools/peoples/uvbake.mjs` gives every atlas texel of all three LOD tiers its body point and normal. Each texel is looked up in the four views (depth-tested against the tier 0 render, weight cos^3 of normal vs view, grazing under 0.2 dropped, 4 px inside the silhouette, background-coloured samples dropped). Texels no view sees well (about 35 to 43 percent of all, mostly LOD tiers, armpits, crotch, scalp, soles) copy the nearest well-seen texel in 3D. Islands are dilated 4 px.
+3. `project.mjs`: `tools/peoples/uvbake.mjs` gives every atlas texel its body point and normal. Each texel is looked up in the four views (depth-tested against the mesh's render, weight cos^3 of normal vs view, grazing under 0.2 dropped, 4 px inside the silhouette, background-coloured samples dropped). Texels no view sees well (about 31 percent, mostly armpits, crotch, scalp and soles) copy the nearest well-seen texel in 3D. Islands are dilated 4 px.
 4. `contact-sheet.mjs` draws chosen skins on the mesh from front, back, side; `region-sheet.mjs <out.png> <mesh-id>` draws every look of a gender, front view, one row per set. `serve.mjs` serves the repo for the proof page.
 
 Run: `node --env-file=.env scripts/skins/make-skin.mjs --look=m-farmer --budget=4` (or `--mesh --name --clothes`; `--reuse` re-projects an existing sheet for free). Rerunning a look rerolls it; FLUX 3 takes no seed. `scripts/skins/make-all.mjs --budget=<ledger total + run cost> [--redo=a,b]` makes every look that lacks a master, three at a time.
 
-Output: masters at `tools/peoples/skins/<mesh>--<name>.webp`, 512x896 (the base atlas's size and tier layout), 70 to 110 KB each. `scripts/skins/pack.mjs` then cuts each master's tier 0 tile (its top 512 rows) to 256 px and writes the shipped pair `public/creatures/skins/<mesh>.webp` (a 6-column sheet, about 760 KB) and `<mesh>.json` (`tile`, `cols`, `vScale`, and each look's `name`, `set`, `role`).
+Output: masters at `tools/peoples/skins/<mesh>--<name>.webp`, 512x512 over the mesh's UV square (twice the shipped size, so the downsample antialiases). `scripts/skins/pack.mjs` then scales each master to 256 px and writes the shipped pair `public/creatures/skins/<mesh>.webp` (a 6-column sheet, about 760 KB) and `<mesh>.json` (`tile`, `cols`, and each look's `name`, `set`, `role`).
 
 ## Cost
 
@@ -67,7 +67,7 @@ $0.048 per skin (FLUX 3, one call), $3.98 for the wardrobe including the 20 swam
 
 ## Runtime cost
 
-Humans draw only the tier 0 tile, so a shipped skin is that tile alone at 256x256, with mips.
+A shipped skin is the mesh's whole UV square at 256x256, with mips.
 
 | Format | Per skin | 60 skins |
 |---|---|---|
@@ -81,6 +81,6 @@ No extra draw calls: two texture arrays, one per gender, and one per-instance va
 Each gender's sheet is sliced at boot into one `DataArrayTexture` (sRGB, mipmaps), so all 30 looks of a gender draw in that gender's one InstancedMesh.
 
 - `humans.js` `loadWardrobe(id)` fetches the sheet and manifest; `dressPlain(plain, asset, wardrobe)` hands the array to `varyMaterial`.
-- `baked-puppet.js` `SKIN_FRAGMENT(vScale)` samples the `sampler2DArray`, with v scaled by `vScale` (1.75) because the tile is only the master's tier 0 rows. The layer index has no spare room in `aVaryA/B/C` (16 attribute limit), so it rides in `instanceColor.r` beside the overlay layer (`VARY_LAYER_STEP` is 8).
+- `baked-puppet.js` `SKIN_FRAGMENT` samples the `sampler2DArray` at the mesh's own UVs. The layer index has no spare room in `aVaryA/B/C` (16 attribute limit), so it rides in `instanceColor.r` beside the overlay layer (`VARY_LAYER_STEP` is 8).
 - `humans.js` `townOutfit(looks, biome, trade, key)` draws by key from the town's biome set; a trade (`TRADE_ROLES`) takes the matching role from that set or `common`. The survivor and the hermits are named outright. `src/game/world/people.js` sets `puppet.paint.layer` from the outfit name and throws on a name the manifest lacks.
 - A hermit stands at each hermitage, its gender drawn from the seed.
