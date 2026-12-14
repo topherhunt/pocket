@@ -92,7 +92,7 @@ for (const { id, biped, byName } of shipped) {
   check(biped.spine?.length >= 1 && biped.spine.every(has), `${id}: a spine`, biped.spine?.join(' > '))
   // The hands hang: what the rest grip frame assumes. The wrist is below the shoulder and out on its own side, the head above the shoulders.
   check(arms.every((a) => { const S = rest(a.shoulder), W = rest(a.wrist); return W.y < S.y && Math.sign(W.z) === -a.side }), `${id}: at rest each hand hangs below its shoulder on its own side`, arms.map((a) => `${a.id} S ${f3(rest(a.shoulder))} W ${f3(rest(a.wrist))}`).join(' '))
-  // The snowman hunches, its head joint level with its shoulders; a human's is above them.
+  // Only a human's head chain must top out above its shoulders.
   const top = rest(biped.head[biped.head.length - 1])
   const aboveShoulders = !HUMANS.includes(id) || arms.every((a) => top.y > rest(a.shoulder).y)
   check(aboveShoulders && top.y > 0.7 * biped.height && top.y < biped.height, `${id}: the top of the head chain sits in the head${HUMANS.includes(id) ? ', above the shoulders' : ''}`, `${top.y.toFixed(3)} of ${biped.height.toFixed(3)}`)

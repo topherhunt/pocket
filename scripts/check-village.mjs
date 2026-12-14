@@ -19,7 +19,7 @@
 // exit stands against its wall, and that the room boots on the layers the
 // overworld boots on: rocks without a hollow bed, the exit mouth seated where
 // the build says, the huts stone to the walker, and the lake's creatures --
-// grasshoppers, crabs, frogs and fish -- finding somewhere to live.
+// grasshoppers, crabs and fish -- finding somewhere to live.
 
 import { SharedCards } from '../src/v2/render/shared-cards.js'
 import { readFileSync } from 'node:fs'
@@ -40,7 +40,6 @@ import { buildRockBank } from '../src/props/rock-bank.js'
 import { buildTextureArray } from '../src/textures.js'
 import { Crabs } from '../src/v2/render/crabs.js'
 import { Fish } from '../src/v2/render/fish.js'
-import { Frogs, LOD_TIERS } from '../src/v2/render/frogs.js'
 import { Grasshoppers } from '../src/v2/render/grasshoppers.js'
 import { Rocks } from '../src/v2/render/rocks.js'
 import { WaterSurfaces } from '../src/v2/render/water-surfaces.js'
@@ -90,8 +89,6 @@ const CARROTS_LEAST = 6
 const CARROTS_KEPT = 0.5
 // How far under the overworld's the hollow's sub-texel calibration may fall: a jittered cone measures about half the shipped island's roughness at 16 and 32 m.
 const CALIBRATION_LEAST = 0.4
-// The fewest square metres of frog seat (frogs.js seat) about a lake: at frogs.js DENSITY that is two frogs' worth, and the seeds gated hold 100 to 180.
-const FROG_SEATS_LEAST = 60
 // A road is dark where no lamp stands within LAMPS_NEAR_M of it; lamps every LAMPS.spacing on the verge leave half that between them, and a place that fails (LAMPS) is skipped, so a stretch may run to LAMPS_GAP_M.
 const LAMPS_NEAR_M = 7
 const LAMPS_GAP_M = 20
@@ -1116,9 +1113,7 @@ console.log('\nthe creatures')
     const box = new THREE.BoxGeometry(1, 0.5, 0.7, segments, segments, segments).translate(0, 0.25, 0)
     return { pos: box.getAttribute('position').array, nrm: box.getAttribute('normal').array, uv: box.getAttribute('uv').array, idx: Array.from(box.index.array), map: null }
   }
-  const frogAssets = Array.from({ length: LOD_TIERS }, (_, k) => boxAsset(LOD_TIERS - k))
   const fishAssets = JSON.parse(readFileSync('public/fauna/fish.json', 'utf8'))
-  let frogsSeated = 0
   for (const { seed, room, layers, field } of builds) {
     const scene = new THREE.Scene()
     const water = new WaterSurfaces({ water: { material: new THREE.ShaderMaterial(), group: new THREE.Group() }, layers, field })
@@ -1127,28 +1122,17 @@ console.log('\nthe creatures')
     rocks.place(room.lake.x, room.lake.z)
     const walk = { heightAt: (x, z) => field.heightAt(x, z) }
     const hoppers = new Grasshoppers(scene, field, water, { seed, walk, assets: boxAsset(1) })
-    // Rolled about the clearing rather than the lake: a grasshopper's tiles reach 14 m (grasshoppers.js RADIUS) and the water fills that much of some lakes, where the crabs' and frogs' 40 m still find a shore.
+    // Rolled about the clearing rather than the lake: a grasshopper's tiles reach 14 m (grasshoppers.js RADIUS) and the water fills that much of some lakes, where the crabs' 40 m still find a shore.
     hoppers.place(room.clearing.x, room.clearing.z)
     const crabs = new Crabs(scene, field, water, { seed, rocks, assets: boxAsset(1) })
     crabs.place(room.lake.x, room.lake.z)
-    const frogs = new Frogs(scene, field, water, { seed, rocks, ground: null, assets: frogAssets })
-    frogs.place(room.lake.x, room.lake.z)
-    let seated = 0
-    for (const t of frogs.tiles.values()) seated += t.frogs.length
-    frogsSeated += seated
-    // The square metres of dry ground a frog may sit on (frogs.seat: off the stone, under 35 degrees, within SHORE_M of the water) about the lake: the shore's shelf, the loop cut a metre over the water.
-    let seats = 0
-    for (let z = -24; z <= 24; z++) for (let x = -24; x <= 24; x++) { const st = frogs.seat(room.lake.x + x, room.lake.z + z); if (st !== null && !st.wet) seats++ }
     const fish = new Fish(scene, field, water, { seed: room.fishSeed, assets: fishAssets })
     fish.place(room.lake.x, room.lake.z)
     check(fish.stats.schools > 0, 'the lake seeds a school of fish on the build\'s fish seed', `${fish.stats.schools}, seed ${room.fishSeed - seed} over the room\'s`)
-    console.log(`=== seed ${seed}: ${hoppers.stats.alive} grasshoppers, ${crabs.stats.alive} crabs on ${crabs.stats.perches} perches, ${seated} frogs on ${seats} m2 of seats, ${fish.stats.schools} school(s) of fish`)
+    console.log(`=== seed ${seed}: ${hoppers.stats.alive} grasshoppers, ${crabs.stats.alive} crabs on ${crabs.stats.perches} perches, ${fish.stats.schools} school(s) of fish`)
     check(hoppers.stats.alive > 0, 'grasshoppers live on the clearing\'s grass')
     check(crabs.stats.alive > 0, 'crabs perch on the shore stones')
-    check(seats >= FROG_SEATS_LEAST, 'the shore has a band of frog seats', `${seats} m2`)
   }
-  // Frogs are rolled per 8 m tile at frogs.js DENSITY, a candidate anywhere on the tile and kept only on a seat, so a seed's lake can roll none; over the seeds gated they average one and more.
-  check(frogsSeated >= builds.length, 'frogs sit by the lakes', `${frogsSeated} over ${builds.length} seeds`)
 }
 
 {

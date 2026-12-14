@@ -52,9 +52,8 @@ import { CARRY_MAX, CARRIERS } from '../hands.js'
 import { TOLERANCE_M } from '../taken.js'
 import { CRITTER_GLB, LOD_RUNGS, critterTier, cullRange } from './critters.js'
 import { BLOCKED, STONE } from './leafkin-ground.js'
-import { groundFeet, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
+import { groundFeet, loadSkinnedAsset, makePuppetMaterials, makeSettledMaterial } from './puppet.js'
 import { makePuppet, rollTint } from './baked-puppet.js'
-import { loadBipedGlb } from './snowmen.js'
 import { LEAD_TICKS, ease, easeFields, keepWas, popM, warnPop } from './net-ease.js'
 
 export const LOD_TIERS = LOD_RUNGS
@@ -139,6 +138,14 @@ const SNAPS = 30
 const KEPT = ['rs', 'x', 'z', 'heading', 'px', 'pz', 'ph', 'aim', 'state', 'tx', 'tz', 'retarget', 'curve', 'arc', 'detour', 'refused', 'wob', 'wobv', 'wp', 'planned', 'budget', 'sought', 'cx', 'cz', 'chase', 'took', 'bundle', 'hold', 'voice', 'panted', 'squeal', 'clip', 'left', 'dur', 'cycle', 'speed', 'until', 'peerAt', 'forageEnd', 'shyAt', 'fast']
 
 export const CLIPS = ['idle', 'run', 'run-carry', 'gather', 'recoil', ...PEER.clips]
+
+/** The shipped leafkin (tools/creatures/ship-biped.mjs), as render/puppet.js loads it, with the shipper's `biped` extras spread on top: the turned body's height its size is measured against, and each gait's ground speed in the file's own units. */
+export async function loadBipedGlb(url) {
+  const asset = await loadSkinnedAsset(url, { tiers: LOD_TIERS, clips: CLIPS, extras: 'biped' })
+  if (!(asset.extras.height > 0)) throw new Error(`${url}: no turned height in its extras -- re-ship it`)
+  if (asset.extras.legs?.length !== 2) throw new Error(`${url}: no two legs in its extras -- re-ship it`)
+  return { ...asset, ...asset.extras }
+}
 // Played only by a glade's gatherers, so required only of an asset that has glades.
 export const GLADE_CLIPS = ['walk']
 // The clips whose feet stay put (puppet.js FootIK): a recoil steps back, a gait walks.

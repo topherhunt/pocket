@@ -422,9 +422,6 @@ export const TILE = 25
 // over 0, so _goneFor reads it as the whole draw radius rather than NaN.
 const PLANT_U = 1e-9
 
-// Floats per trunk in `trunksInto`: [x, y, z, base trunk radius, scale, yaw, variant, stretch].
-export const TRUNK_STRIDE = 8
-
 // Milliseconds per frame allowed for growing and regrowing tiles; the rest of
 // the queue waits. A tile arriving a frame or two late is a tree fading in at
 // 400 m, which is invisible. A whole-disc rebuild in one frame is not.
@@ -1043,20 +1040,11 @@ export class Flora {
     this.unitCrownRadius = new Float32Array(this.variantCount)
     this.unitCrownBase = new Float32Array(this.variantCount)
     this.unitHeight = new Float32Array(this.variantCount)
-    // The LOD0 trunk's rings as drawn (tree.js trunkProfile), per variant, for
-    // the spiders to cling to through `trunksInto`.
-    this.trunkProfile = new Array(this.variantCount)
     for (let v = this.treeV; v < this.variantCount; v++) {
-      // A flora mesh publishes none of these: FLORA_FORM's numbers, and a six-sided cone to the first bough.
+      // A flora mesh publishes none of these: FLORA_FORM's numbers.
       const s = this.flora[v - this.treeV]
       const form = floraForm(s)
       const top = form.crownBase * s.height
-      const corners = new Float32Array(2 * 6 * 3)
-      for (let r = 0; r < 2; r++) {
-        const rad = form.trunk * (r ? 0.7 : 1)
-        for (let k = 0; k < 6; k++) corners.set([rad * Math.cos((2 * Math.PI * k) / 6), r * top, rad * Math.sin((2 * Math.PI * k) / 6)], (r * 6 + k) * 3)
-      }
-      this.trunkProfile[v] = { sides: 6, y: Float32Array.of(0, top), radius: Float32Array.of(form.trunk, form.trunk * 0.7), centre: Float32Array.of(0, 0, 0, 0, top, 0), corners }
       this.unitTrunkRadius[v] = form.trunk
       this.unitCrownRadius[v] = s.radius
       this.unitCrownBase[v] = top
@@ -1070,14 +1058,6 @@ export class Flora {
       if (!(u.height > 0) || !(u.crownWidth > 0) || !(u.firstBranchHeight > 0)) {
         throw new Error(`Flora: LOD0 variant ${v} publishes no usable height/crownWidth/firstBranchHeight`)
       }
-      const prof = u.trunkProfile
-      if (!prof || !(prof.sides >= 3) || !(prof.y.length >= 2) || prof.radius.length !== prof.y.length || prof.corners.length !== prof.y.length * prof.sides * 3) {
-        throw new Error(`Flora: LOD0 variant ${v} publishes no usable trunkProfile`)
-      }
-      for (let r = 1; r < prof.y.length; r++) {
-        if (!(prof.y[r] > prof.y[r - 1])) throw new Error(`Flora: LOD0 variant ${v} trunkProfile ring ${r} does not rise`)
-      }
-      this.trunkProfile[v] = prof
       this.unitTrunkRadius[v] = u.trunkDiameter / 2
       this.unitCrownRadius[v] = u.crownWidth / 2
       this.unitCrownBase[v] = u.firstBranchHeight
@@ -1117,13 +1097,11 @@ export class Flora {
     this.instZ = new Float32Array(this.maxInstances)
     // Kept so _reground can rebuild the sink term without recomposing the whole
     // matrix (the yaw stays in the matrix, which is read back and has its Y
-    // translation overwritten in place) and so `trunksInto` can hand the
-    // spiders the trunk they see: yaw about +Y, radians.
+    // translation overwritten in place): yaw about +Y, radians.
     this.instScale = new Float32Array(this.maxInstances)
     // The vertical multiplier on top of the scale (STRETCH), and the metres
     // this tree is sunk beyond PLACEMENT.sink (SINK_M). Both are already in
-    // the matrix and the lift; they are kept for the pick volumes, the
-    // spiders' trunk and the gates.
+    // the matrix and the lift; they are kept for the pick volumes and the gates.
     this.instStretch = new Float32Array(this.maxInstances)
     this.instSink = new Float32Array(this.maxInstances)
     this.instYaw = new Float32Array(this.maxInstances)
@@ -2095,7 +2073,7 @@ export class Flora {
    * KEYED, NOT SWEPT, like `trunkAt`: the tiles the box covers are looked up by
    * key, so the cost is the box's own tile count (one to four for a box under
    * 25 m) rather than the ~12,000 resident tiles, and nothing is allocated. A
-   * spider's tile scan and a butterfly's perch search ask this every few frames.
+   * butterfly's perch search asks this every few frames.
    *
    * WHAT THE CONSUMER HAS TO KNOW ABOUT THE POPULATION IT IS READING:
    *
@@ -2150,48 +2128,6 @@ export class Flora {
           out[o + 1] = this.instY[id]
           out[o + 2] = z
           out[o + 3] = this.unitTrunkRadius[this.variantAt[id]] * this.instScale[id]
-          n++
-        }
-      }
-    }
-    return n
-  }
-
-  /**
-   * `anchorsInto` with the instance transform beside its foot: TRUNK_STRIDE of
-   * [x, y, z, base trunk radius, instance scale, yaw, variant, stretch], under
-   * exactly the contract above (resident tiles, the full-density band, y the
-   * trunk's own sunken origin). For a creature that climbs the trunk rather
-   * than sitting at its foot -- the spiders -- which places itself on the LOD0
-   * bark by `trunkProfile[variant]`, scaled by the scale, its Y by the stretch
-   * on top, and turned by the yaw about +Y, exactly as the batch draws the wood.
-   */
-  trunksInto(x0, z0, x1, z1, out) {
-    const cap = (out.length / TRUNK_STRIDE) | 0
-    let n = 0
-    const gx1 = Math.ceil(x1 / TILE) - 1, gz1 = Math.ceil(z1 / TILE) - 1
-    for (let gx = Math.floor(x0 / TILE); gx <= gx1; gx++) {
-      for (let gz = Math.floor(z0 / TILE); gz <= gz1; gz++) {
-        const tile = this.tiles.get(gx * 0x10000 + gz)
-        if (!tile) continue
-        for (let k = 0; k < tile.n; k++) {
-          const id = tile.ids[k]
-          const x = this.instX[id]
-          if (x < x0 || x >= x1) continue
-          const z = this.instZ[id]
-          if (z < z0 || z >= z1) continue
-          if (n >= cap) return cap
-          const o = n * TRUNK_STRIDE
-          const v = this.variantAt[id]
-          const scale = this.instScale[id]
-          out[o] = x
-          out[o + 1] = this.instY[id]
-          out[o + 2] = z
-          out[o + 3] = this.unitTrunkRadius[v] * scale
-          out[o + 4] = scale
-          out[o + 5] = this.instYaw[id]
-          out[o + 6] = v
-          out[o + 7] = this.instStretch[id]
           n++
         }
       }

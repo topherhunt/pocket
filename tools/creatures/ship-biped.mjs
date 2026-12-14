@@ -1,6 +1,5 @@
 // ---------------------------------------------------------------------------
-// Ships the animated bipeds -- the abominable snowman, the leafkin and the
-// peoples' meshes -- one GLB each into public/creatures/.
+// Ships the animated bipeds -- the leafkin and the peoples' meshes -- one GLB each into public/creatures/.
 //
 //   node tools/creatures/ship-biped.mjs [id ...]
 //
@@ -17,7 +16,7 @@ export const PEOPLES = [
   'human-male-a', 'human-female-a', 'mirefolk-male-a', 'mirefolk-female-a', 'bonewardens-male-a', 'bonewardens-female-a',
   'windsworn-male-a', 'rememberers-female-e', 'leafkin-female-a',
 ]
-export const BIPEDS = ['abominable-snowman', 'leafkin', ...PEOPLES]
+export const BIPEDS = ['leafkin', ...PEOPLES]
 export const GAITS = ['walk', 'run']
 
 export const shipBiped = (id) => shipSkinned(id, { plan: 'human', gaits: GAITS, key: 'biped', generator: 'tools/creatures/ship-biped.mjs' })

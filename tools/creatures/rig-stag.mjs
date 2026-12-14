@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadMesh, skinWeights, writeRig } from './rig-spider.mjs'
+import { loadMesh, skinWeights, writeRig } from './rig-glb.mjs'
 import { workDir } from './workspace.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')

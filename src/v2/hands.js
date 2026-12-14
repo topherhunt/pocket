@@ -5,7 +5,7 @@ import THREE from '../three-instance.js'
 //
 // A hand is a node in the scene -- a Quest grip, or a point under the desktop
 // camera -- with a reach. A press with an empty hand asks every SOURCE (a bed
-// or a creature layer: mushrooms, carrots, spiders, butterflies, fish, crabs)
+// or a creature layer: mushrooms, carrots, butterflies, fish, crabs)
 // for the drawn thing nearest the hand within that reach, takes the nearest of
 // their answers, and holds it. The source pulls it out of its own scatter and
 // hands back a RECORD: the geometry and material it was drawn with, the
@@ -336,7 +336,7 @@ export class Hands {
 
   /**
    * Every held thing as a LURE, for the creatures that take an interest in one
-   * (render/wildlife.js, frogs.js, fish.js): its `kind`, where
+   * (render/wildlife.js, fish.js): its `kind`, where
    * its centre is this frame and `by`, the client holding it -- null for her
    * own hands, so a creature after one of hers is this client's to tell the
    * room about; a peer's id for a placed copy of theirs. Hers are read fresh

@@ -16,7 +16,7 @@
 // true world position so the equal-power pan puts it on the right side of her
 // head, but the panner's own distance rolloff is switched off (rolloffFactor 0):
 // Ambience fades every sound by its own rule, and two rolloffs stacked would
-// make a frog three metres off inaudible.
+// make a bird three metres off inaudible.
 //
 // THE ONE-SHOTS ARE BUDGETED. Every voice is a live resampler on the audio
 // thread until its clip ends, so a shot quieter than VOICE_FLOOR is not started

@@ -3,7 +3,7 @@
 // open ground. One of each per 3000 square metres, out to a RADIUS set by the
 // furthest any of them is drawn from.
 //
-// PLACEMENT IS A PURE FUNCTION OF POSITION, the same contract the frogs keep:
+// PLACEMENT IS A PURE FUNCTION OF POSITION, the same contract the crabs keep:
 // each TILE-metre tile rolls its animals from its own seed (critters.js
 // tileSeed), so the same hollow holds the same stag every visit and nothing is
 // stored between visits. A candidate stands only on ground that is gentle, dry

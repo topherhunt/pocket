@@ -8,8 +8,6 @@
 
 const wildlife = `(() => !window.v2wildlife ? null : v2wildlife.species.flatMap((sp) => sp.slots.filter((c) => c.spawn !== null).map((c) => ({ key: c.key, kind: sp.key, x: c.x, z: c.z, state: c.act + '/' + (c.live ? 'live' : c.rejoin ? 'rejoin' : 'plan') }))))()`
 
-const snowmen = `(() => !window.v2snowmen ? null : v2snowmen.slots.filter((c) => c.tile || c.loose).map((c) => ({ key: c.key, kind: 'snowman', x: c.x, z: c.z, state: c.state })))()`
-
 const wildStriders = `(() => !window.v2wildStriders ? null : [...v2wildStriders.live.values()].map((m) => ({ key: 'ws:' + m.key, kind: 'strider', x: m.pose.x, z: m.pose.z, state: m.state })))()`
 
 // A town's people by town and id, its tethered striders by town and index, and the travellers on the road by their journey key.
@@ -31,7 +29,6 @@ const villagers = `(() => !window.v2villagers ? null : v2villagers.all.map((c, i
 
 export const DUMPS = {
   wildlife: { expr: wildlife, speed: 12 },
-  snowmen: { expr: snowmen, speed: 10 },
   wildStriders: { expr: wildStriders, speed: 20 },
   townsfolk: { expr: townsfolk, speed: 8 },
   villagers: { expr: villagers, speed: 6 },

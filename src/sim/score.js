@@ -25,7 +25,7 @@ export const TICK_S = 1 / TICK_HZ
 export const CHAPTER_S = 600
 // The tail of a phrase over which the integrated pose is blended onto the planned end pose.
 export const EASE_S = 3
-// A swarm creature's grid (frogs, fish): its motion is cut into segments this long, each from one pose that is a pure function of (key, segment index) to the next, so a client meeting the bed mid-segment plans that segment alone. Its chapter for chapterOf.
+// A swarm creature's grid (fish): its motion is cut into segments this long, each from one pose that is a pure function of (key, segment index) to the next, so a client meeting the bed mid-segment plans that segment alone. Its chapter for chapterOf.
 export const GRID_S = 8
 // Ticks a frame may spend replaying one creature toward now: a join replays at most one phrase, spread over frames at this rate (20 s of world time a frame).
 export const CATCH_UP_TICKS = 400

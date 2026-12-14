@@ -529,7 +529,7 @@ check(alive().length === snapA.length, 'a tile whose rocks landed after the scan
   check(k.dress(slot) === null, 'and is null before the asset lands')
   k.loaded = true
   let wrong = false
-  try { k.dress({ ...slot, kind: 'spider' }) } catch { wrong = true }
+  try { k.dress({ ...slot, kind: 'butterfly' }) } catch { wrong = true }
   check(wrong, 'and throws for another kind')
   check(c.perch === null && !perch.crabs.includes(c) && alive(k).length === before - 1, 'and the crab is off its stone')
   // The same world again: every crab but that one.
@@ -542,7 +542,7 @@ check(alive().length === snapA.length, 'a tile whose rocks landed after the scan
     const e = alive(again)[0]
     const ep = e.perch
     const n0 = alive(again).length
-    check(again.evict(`crab${e.member + 100}`, ep.x, ep.z) === false && again.evict('spider:rock0', ep.x, ep.z) === false && again.evict(`crab${e.member}`, ep.x + 5, ep.z) === false && alive(again).length === n0, 'evict is false for another member, a foreign key or an empty spot')
+    check(again.evict(`crab${e.member + 100}`, ep.x, ep.z) === false && again.evict('butterfly:rock0', ep.x, ep.z) === false && again.evict(`crab${e.member}`, ep.x + 5, ep.z) === false && alive(again).length === n0, 'evict is false for another member, a foreign key or an empty spot')
     check(again.evict(`crab${e.member}`, ep.x + 0.03, ep.z - 0.03) === true && e.perch === null && !ep.crabs.includes(e) && alive(again).length === n0 - 1 && taken.has(`crab${e.member}`, ep.x, ep.z), 'evict takes the crab a peer took off its stone and records the place')
     check(again.evict(`crab${e.member}`, ep.x, ep.z) === false, 'and is false for the perch once emptied')
   }

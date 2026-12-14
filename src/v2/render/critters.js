@@ -3,7 +3,7 @@
 // GLB into plain geometry arrays, walking a tile grid around the player, the
 // LOD ladder a creature steps down as it shrinks in her view, and the cross
 // card a creature may be drawn as instead -- see the notes at each. The
-// scatters themselves are frogs.js, crabs.js and butterflies.js.
+// scatters themselves are crabs.js, butterflies.js and grasshoppers.js.
 // ---------------------------------------------------------------------------
 
 import THREE from '../../three-instance.js'
@@ -16,21 +16,16 @@ import { CardHash, bakedCard, cardsOn, keepCard } from '../../props/card-cache.j
 
 // What tools/creatures/ship.mjs writes for each critter, relative to the page like avatar.js's URLs: the pick, and its ladder as critterLodUrl.
 export const CRITTER_GLB = {
-  frog: 'creatures/marsh-frog.glb',
   crab: 'creatures/shore-crab.glb',
   butterfly: 'creatures/meadow-butterfly.glb',
   grasshopper: 'creatures/meadow-grasshopper.glb',
-  // Three skinned tiers over one skin, with its clips (tools/creatures/ship-spider.mjs); no -lod ladder beside it.
-  spider: 'creatures/birch-spider.glb',
   // The wandering quadrupeds (tools/creatures/ship-quadruped.mjs): three skinned
   // tiers over one skin and the whole clip library each; no -lod ladder beside
   // them. See render/wildlife.js and render/puppet.js.
   stag: 'creatures/moor-stag.glb',
   fox: 'creatures/red-fox.glb',
   hare: 'creatures/snow-hare.glb',
-  // The biped above the snow line (tools/creatures/ship-biped.mjs): the same shape, with the human clip library. See render/snowmen.js.
-  snowman: 'creatures/abominable-snowman.glb',
-  // The village biped (ship-biped.mjs too): the human library. See render/leafkin.js.
+  // The village biped (tools/creatures/ship-biped.mjs): the human library. See render/leafkin.js.
   leafkin: 'creatures/leafkin.glb',
 }
 export const critterLodUrl = (url, level) => url.replace(/\.glb$/, `-lod${level}.glb`)
@@ -94,8 +89,8 @@ export async function loadCritterGlb(url, { origin = null } = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// THE GLINT. A Tripo creature that sits wet in the air -- the frogs, the
-// crabs; not the fish, which are under the water whose surface does their
+// THE GLINT. A Tripo creature that sits wet in the air -- the crabs, a
+// puppet; not the fish, which are under the water whose surface does their
 // shining for them -- wears a Standard material with a hand-set uniform
 // roughness and metalness 0, not the Lambert everything else wears: the extra
 // term is the sun's GGX lobe on wet skin or shell. The roughness is uniform by
@@ -117,11 +112,11 @@ export function glint(shader) {
 }
 
 // ---------------------------------------------------------------------------
-// THE HUE. One Tripo mesh wears one colour map, so without this every frog on
-// a bank is the same frog. Each instance carries its own turn round the colour
+// THE HUE. One Tripo mesh wears one colour map, so without this every crab on
+// a shore is the same crab. Each instance carries its own turn round the colour
 // wheel in `aHue` (radians, either way), applied to the sampled map in the
 // fragment stage as a rotation about the grey axis in linear RGB, so a green
-// frog's neighbour is olive and the next one brown; the frogs' instanceColor
+// body's neighbour is olive and the next one brown; an instanceColor
 // tint and the fish's brightness ride on top through three's own vColor. The
 // card wears it too, so a creature keeps its colour when it goes far.
 // ---------------------------------------------------------------------------
@@ -213,7 +208,7 @@ export function setCritterAsset(mesh, material, asset, label) {
 // so that is the dial.
 //
 // SIZE IS THE BODY'S LARGEST EXTENT, whichever axis that is -- a stag's length,
-// a snowman's height -- because that is what fills her view. Each layer works
+// a leafkin's height -- because that is what fills her view. Each layer works
 // out its own creature's and passes it in; nothing here guesses.
 //
 // A rung is left only past its edge by LOD_HYSTERESIS, in either direction, so
@@ -307,14 +302,14 @@ export const meshCardRung = (size, dist, prev, rungs = RUNG_NONE) => ladderTier(
 // is drawing on is a thing she can see from across the meadow rather than
 // guess at. Halving triangles on a smooth mesh barely moves the silhouette,
 // which is the whole point of an LOD and also why a swap is unverifiable by
-// eye without this. A creature shipped as one mesh (a fish, a grasshopper, the
-// spiders' single tier) wears the colour of the tier it ships.
+// eye without this. A creature shipped as one mesh (a fish, a
+// grasshopper) wears the colour of the tier it ships.
 //
 // Two ways in, by what the material is. Meshes that share ONE material across
-// their tiers -- a puppet's skinned tiers, the frogs' instanced tiers -- are
+// their tiers -- a puppet's skinned tiers -- are
 // swapped onto TIER_TINTS[k], unlit and flat, instance colour ignored. A
 // material whose vertex work IS the silhouette -- a card's spin and cutout, a
-// spider's legs, a fish's swim -- keeps its program and paints over its final
+// fish's swim -- keeps its program and paints over its final
 // colour through tierTintSplice(), a uniform per tier switched by the row.
 // Painted after dithering, so like TIER_TINTS it takes no haze or night.
 // ---------------------------------------------------------------------------
@@ -362,8 +357,8 @@ export function tierTintSplice(shader, k) {
 // same light and the seam between them is not a step in brightness.
 //
 // A card may also be ONE quad: a creature that is flat against whatever it
-// stands on and is seen from above it -- the spider on its trunk -- wants only
-// the top view, and a side quad would stand out of the bark edge-on.
+// stands on and is seen from above it -- the crab on its sand -- wants only
+// the top view, and a side quad would stand out of the ground edge-on.
 // ---------------------------------------------------------------------------
 // Metres to the crab's mesh edge, and so its card's start (crabs.js).
 export const CARD_M = 10.4

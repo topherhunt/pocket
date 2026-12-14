@@ -1141,8 +1141,8 @@ function addRootSpur(out, top, left, right, tip, tilesPerUnit, uOff, vOff, texLa
  * lobes are there to be seen in the SILHOUETTE and in the bark's stretch,
  * neither of which reads a normal.
  */
-// The trunk's rings AS THE MESH DRAWS THEM, for anything that has to sit on the
-// bark (the spiders): `sides` corners per ring at k/sides of a turn in the ring's
+// The trunk's rings AS THE MESH DRAWS THEM, for anything measured against the
+// bark (check-wind.mjs's wind band): `sides` corners per ring at k/sides of a turn in the ring's
 // own frame, the same warp addCone/addTube apply, base ring first and the apex
 // last as a ring of coincident corners, and each ring's unwarped radius (0 at
 // the apex). Already in the geometry's metres.

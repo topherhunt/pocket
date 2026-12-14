@@ -48,7 +48,7 @@ A carrot or a fish heals 10 HP. Every mushroom harms 10 HP, then (`Effects`, ste
 - A leafkin mouth takes her only at its `fits` or under (§30, the portal test): 1/2 for the standard mouth, 1/4 for the small one.
 - At full size a deer, hare or fox that startles runs. At 1/2 or under it stops and looks at her for 2.5 s (`FEAR.lookS`, a `look` live mode), then goes back to its score, at most once in `againS` 30 s.
 - At 1/4 or under a fox within 12 m hunts her (`FEAR.hunt`, a `hunt` live mode like `mad`): it closes and bites for 10, or 20 at 1/8, until she grows past 1/4 or gets away.
-- At 1/8 a crab within 3 m (`crabs.js HUNT`) or a spider within 2 m (`spiders.js HUNT`) comes at her and bites for 10 a second, then goes back to its spell or its host when she grows or leaves. Both are this client's alone, not relayed.
+- At 1/8 a crab within 3 m (`crabs.js HUNT`) comes at her and bites for 10 a second, then goes back to its spell when she grows or leaves. It is this client's alone, not relayed.
 - A fish over twice her height (1.8 m times her size) notices her head within twice its length, keeps to her to four lengths, swims at her as at a lure and bites for 10 a second from half its length; one over four times her height swallows her (`fish.js PREY`): one `action-eat` and the death card at once.
 
 The tints are one premultiplied wash over the veil (`Effects.tint`), the porcini under the agaric under the chanterelle. Timed effects are not saved, and death clears them; a new game also gives her back her size.

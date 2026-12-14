@@ -902,7 +902,7 @@ for (const wind of [true, false]) for (const instancedFade of [false, true]) {
 
 // --- src/v2/render/critters.js: the glint, the hue and the card -----------------
 //
-// What a frog wears exactly, and a crab's fragment stage: a Standard at a
+// What a crab wears exactly: a Standard at a
 // uniform roughness whose onBeforeCompile is glint then hueVary, under the
 // vertex-mode lighting patch. Compiled here because the glint line lands in the
 // slot the lighting patch also splices into, and the hue turn is a block of
@@ -926,7 +926,7 @@ for (const wind of [true, false]) for (const instancedFade of [false, true]) {
   SHADERS.push([`${label}  vert`, 'vert', builtinPrologue('vert', defines), vert])
   SHADERS.push([`${label}  frag`, 'frag', builtinPrologue('frag', defines), frag])
   CROSS_STAGE.push([label, vert, frag])
-  // The glint is the sun's GGX lobe, and it has to sit in the same shadow as the diffuse or a frog shines in the dark under a ridge.
+  // The glint is the sun's GGX lobe, and it has to sit in the same shadow as the diffuse or a crab shines in the dark under a ridge.
   if (!frag.includes('reflectedLight.directSpecular +=') || !/reflectedLight\.directSpecular \*= .* mix\( uFarLight\.x, 1\.0, wlNear \);/.test(frag)) MISSING_MARKS.push(`${label} frag: the shadowed glint`)
   // ...and then GLINT tames it; without the scale a jaw edge catches the whole lobe.
   if (!frag.includes(`reflectedLight.directSpecular *= ${GLINT.toFixed(2)};`)) MISSING_MARKS.push(`${label} frag: the glint scale`)

@@ -1,11 +1,11 @@
 // ---------------------------------------------------------------------------
 // THE PUPPET: one animated creature drawn near, shared by every layer that
-// draws one -- the wildlife, the spiders, and the village NPCs when they come.
+// draws one -- the wildlife, the leafkin, and the village NPCs when they come.
 //
-// A shipped animated GLB (tools/creatures/ship-quadruped.mjs, ship-spider.mjs)
+// A shipped animated GLB (tools/creatures/ship-quadruped.mjs, ship-biped.mjs)
 // is N SKINNED TIERS OVER ONE SKELETON AND ONE SET OF CLIPS: the tiers are the
 // decimation ladder, every one of them carrying the same JOINTS_0 and
-// WEIGHTS_0 through (tools/creatures/skin-ladder.mjs), so stepping down the
+// WEIGHTS_0 through, so stepping down the
 // ladder is choosing which geometry is visible and nothing else. A puppet
 // clones the bone tree once, binds every tier to that one clone, and runs one
 // mixer. THE COST OF A TIER IS ITS TRIANGLES AND NOT ITS BONES: three uploads
@@ -195,7 +195,7 @@ function dissolve(shader) {
  *
  * Lambert, unless `gloss` is a roughness: then a Standard at it, metalness 0,
  * wearing the wet creatures' glint (critters.js) -- the sun's lobe at half --
- * for a hide that gleams, like a frog's skin. The fade pair follows suit
+ * for a hide that gleams, like a wet shell. The fade pair follows suit
  * (makePuppetMaterials), so a puppet is the same surface dissolving or settled.
  *
  * The caller patches it with the world's lighting; lighting.js chains

@@ -26,7 +26,7 @@ const LOCAL = {
 }
 const SHARED = [
   'src/pocket/wild-world.js', 'src/pocket/spawn.js', 'src/pocket/encounter.js', 'src/pocket/netplay.js', 'src/pocket/shared-fight.js', 'src/pocket/combat.js', 'src/sim/score.js', 'src/v2/creature-net.js',
-  'src/v2/render/wildlife.js', 'src/v2/render/snowmen.js', 'src/v2/render/hobs.js', 'src/v2/render/villagers.js',
+  'src/v2/render/wildlife.js', 'src/v2/render/villagers.js',
   'src/v2/render/wild-striders.js', 'src/v2/render/townsfolk.js',
 ]
 for (const file of SHARED) {

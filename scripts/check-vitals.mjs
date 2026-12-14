@@ -265,7 +265,7 @@ console.log('eating')
   check(h.dead, 'the dead are not fed back to life')
 
   const carrot = { kind: 'carrot' }, fish = { kind: 'fish' }, cap = { kind: 'mushroom', name: 'ink cap' }
-  check(edible(carrot) && edible(fish) && edible(cap) && !edible({ kind: 'spider' }) && !edible(null), 'carrots, fish and mushrooms are food; a spider and an empty hand are not')
+  check(edible(carrot) && edible(fish) && edible(cap) && !edible({ kind: 'crab' }) && !edible(null), 'carrots, fish and mushrooms are food; a crab and an empty hand are not')
   let threw = false
   try { edible({ kind: 'mushroom', name: 'toadstool' }) } catch { threw = true }
   check(threw, 'a mushroom eating.js does not know throws')

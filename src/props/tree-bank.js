@@ -204,7 +204,7 @@ function weldTree(species, { trunk, foliage, stats }, { near }) {
   geo.computeBoundingSphere()
 
   // The four numbers trees.js reads for the pick silhouette and the card's
-  // frame, and the trunk's ring profile the spiders cling to. `firstBranchHeight`
+  // frame, and the trunk's ring profile check-wind.mjs holds the wind band to. `firstBranchHeight`
   // is where the crown starts: the lowest scoop or bough, since that is what the
   // cursor can hit.
   for (const k of ['height', 'crownWidth', 'trunkDiameter', 'crownBase']) {

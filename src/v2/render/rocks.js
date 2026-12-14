@@ -5074,20 +5074,6 @@ export class Rocks {
   }
 
   /**
-   * The nearest blocking stone on the ray from (x, y, z) along the unit
-   * direction (dx, dy, dz), within `reach` metres, on a rock of at least
-   * `minSize`: the hit point, its outward unit normal, the rock's origin (`ox`,
-   * `oz`, the same figures perchesInto reports) and its size written into
-   * `out`, and the distance returned; Infinity, `out` untouched, when the ray
-   * finds no stone. The one query that answers for a rock's SIDES: blockTopAt
-   * and columnAt drop a vertical line and can only say where its top and
-   * bottom are, and a creature that clings to a face (the spiders) needs the
-   * face itself, wherever it looks. The same finest-tier triangles as
-   * _spanAt, so the answer is the drawn stone up close, and the same 3x3 tile
-   * walk, so it costs what blockTopAt does plus the triangles of the rocks the
-   * ray's footprint crosses.
-   */
-  /**
    * The drawn stone of a LIFT_BEDS bed nearest a hand at (x, y, z) within
    * `reach` metres and under `maxSize` across, which is what she can lift: the
    * small end of the scree and the shore stones, never a boulder however small.
@@ -5182,14 +5168,6 @@ export class Rocks {
   dress(slot) {
     if (slot.kind !== 'rock') throw new Error(`Rocks.dress: not a rock, ${slot.kind}`)
     return { geometry: this.beds[0].shape.tiers[0], material: this.material }
-  }
-
-  rayAt(x, y, z, dx, dy, dz, reach, minSize, out) {
-    let best = Infinity
-    for (const bed of this.beds) {
-      if (bed.blocks) best = bed._rayAt(x, y, z, dx, dy, dz, reach, minSize, best, out)
-    }
-    return best
   }
 
   /**

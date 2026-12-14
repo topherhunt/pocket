@@ -41,7 +41,7 @@
 //   it. Every src file that loads from a Tripo work directory or from
 //   public/creatures has to import src/tripo-culling.js, or load only through
 //   a loader that does (critters.js loadCritterGlb, puppet.js loadSkinnedAsset,
-//   snowmen.js loadBipedGlb, humans.js loadPeopleMesh) and never GLTFLoader itself.
+//   leafkin.js loadBipedGlb, humans.js loadPeopleMesh) and never GLTFLoader itself.
 //
 //   A CREATURE SHIPS OVER THE TEXTURE CAP. Nothing generated enters the world
 //   with a colour map wider than TEX_PX_MAX, and a designated-small creature

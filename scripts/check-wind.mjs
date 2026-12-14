@@ -172,8 +172,7 @@ console.log('\n=== wind: the trunk stands while the crown moves ===\n')
 
 // The tree lean carries a limb weight off the vertex's radius from the axis
 // (WIND_PRESETS.tree.limb): the floor inside the band, the whole lean past it.
-// That is what lets a spider sit on the bark of a tree that is swaying, and
-// what keeps a bough joined to the trunk it grows from -- so the band is
+// That is what keeps the trunk standing and a bough joined to it -- so the band is
 // measured against the planted bank's own trunk profile and crown rather than
 // restated. Ferns and grass have no trunk and take the plain lean.
 {
@@ -194,10 +193,10 @@ console.log('\n=== wind: the trunk stands while the crown moves ===\n')
     check(reach <= limb.band[0], `${v.species}: the whole trunk profile stands inside the band's floor, ${limb.band[0]} m`, `reaches ${reach.toFixed(2)} m from the axis`)
     check(limb.band[1] < u.crownWidth / 2, `and the crown reaches past the band, so its tips take the whole lean`, `crown radius ${(u.crownWidth / 2).toFixed(2)} m, band to ${limb.band[1]} m`)
   }
-  // The lean on the bark at the top of a spider's climb, at the bank's own scale: the shader's arithmetic restated once.
+  // The lean on the bark 3 m up, at the bank's own scale: the shader's arithmetic restated once.
   const y = 3
   const bark = Math.pow(Math.min(1, y / pin), stiff) * y * amp * limb.floor
-  check(limb.floor > 0 && limb.floor < 0.25 && bark < 0.01, `the bark at ${y} m leans under a centimetre at full wind, a residual under a spider's foot`, `${(bark * 1000).toFixed(1)} mm against ${(bark / limb.floor * 1000).toFixed(0)} mm for a limb tip there`)
+  check(limb.floor > 0 && limb.floor < 0.25 && bark < 0.01, `the bark at ${y} m leans under a centimetre at full wind`, `${(bark * 1000).toFixed(1)} mm against ${(bark / limb.floor * 1000).toFixed(0)} mm for a limb tip there`)
 }
 
 console.log('\n=== wind: one forest is not one metronome ===\n')

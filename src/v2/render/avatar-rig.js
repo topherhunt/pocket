@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // A VILLAGER BODY POSED OFF A HEADSET AND TWO CONTROLLERS: the three poses a
 // peer sends (net.js: head and two grips, world space) become a whole standing
-// figure, on the same puppet the snowmen and the wildlife are drawn with
+// figure, on the same puppet the leafkin and the wildlife are drawn with
 // (render/puppet.js), playing its own idle and gait clips underneath.
 //
 // It is three small solves and no full-body solver, and each one is a lerp
@@ -190,7 +190,7 @@ function turnInBody(bone, parentQuat, q) {
 
 /**
  * One body. `puppet` is a render/puppet.js Puppet over an asset shipped by
- * ship-biped.mjs, `asset` that asset with its extras spread on (snowmen.js
+ * ship-biped.mjs, `asset` that asset with its extras spread on (leafkin.js
  * loadBipedGlb), `k` the scale it is drawn at, `walk` the ground it stands on
  * (v2/walk.js WalkSurface: heightAt). `drive` it once a frame: it plays the
  * clips, steps the puppet and writes the puppet group's matrix.

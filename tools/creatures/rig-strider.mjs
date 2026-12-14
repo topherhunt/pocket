@@ -4,7 +4,7 @@
  *   node tools/creatures/rig-strider.mjs            writes rig-fixed.glb and rig-map.json
  *   node tools/creatures/rig-strider.mjs --probe    prints what it found, writes nothing
  *
- * Every joint is STATED, read off orthographic renders as rig-hob.mjs does. The
+ * Every joint is STATED, read off orthographic renders. The
  * legs, wings and body are one welded island, so skinning is by REGION instead:
  * each vertex is scored for how much it is leg or wing, and only that share may
  * follow the limb's bones. The flank above the drumstick never follows the femur,
@@ -16,7 +16,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readAccessor, writeAccessor } from './apply-rig-edit.mjs'
 import { paintOutTack } from './paint-tack.mjs'
-import { adjacency, loadMesh, skinWeights, writeRig } from './rig-spider.mjs'
+import { adjacency, loadMesh, skinWeights, writeRig } from './rig-glb.mjs'
 import { tripoColourJpeg } from '../tripo-pack.mjs'
 import { workDir } from './workspace.mjs'
 

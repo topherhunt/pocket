@@ -548,8 +548,8 @@ class MinHeap {
 // Half-edge collapse never moves a vertex, so every coarse face is a chord
 // strung between points that were on the surface, and on a convex body every
 // chord lies inside it: a coarse tier is the original with its volume shaved
-// off, and the coarser the tier the deeper the shave. At 64 triangles the frog
-// loses 38% of its volume and 12% of its height, most of it out of its back.
+// off, and the coarser the tier the deeper the shave: at 64 triangles a squat
+// creature loses over a third of its volume, most of it out of its back.
 // The fit puts the volume back: each output point slides along its own normal
 // to the least-squares fit of the source surface to the coarse one.
 //
@@ -1395,7 +1395,7 @@ export function decimate(mesh, targetTris, opts = {}) {
   // The input vertex each output vertex IS. Everything this function knows how to
   // interpolate it has already written; a caller carrying an attribute this file
   // has never heard of -- skin joints and weights, a vertex colour -- copies it
-  // through here instead. See tools/creatures/skin-ladder.mjs.
+  // through here instead.
   const sourceVertex = new Int32Array(outVerts)
   for (const [corner, out] of usedCorner) {
     sourceVertex[out] = corner

@@ -14,7 +14,7 @@
 //
 // IN: the relay sends the anchors and lured sets written since this client
 // last heard, the whole map on a welcome. Each goes to the layer whose key
-// prefix it wears (a wildlife key is `st:tile:index`, a frog bed's `fg:tile`,
+// prefix it wears (a wildlife key is `st:tile:index`,
 // say), an anchor at the room's clock. One stamped with this client's own id
 // would be its own echoed back, and is dropped.
 //
@@ -31,7 +31,7 @@
 // numbers the creature was dressed in, so the layer that grew it can let the
 // same creature go at the same spot on every client rather than the peers
 // watching it vanish into a hand and never land. The layers whose whole life
-// is closed form (butterflies, spiders, crabs, grasshoppers) send nothing
+// is closed form (butterflies, crabs, grasshoppers) send nothing
 // else at all.
 // ---------------------------------------------------------------------------
 
@@ -44,6 +44,11 @@ const remember = (anchor, now) => {
   heard.set(anchor[0], anchor)
   for (const [k, a] of heard) if (a[1] < now - CHAPTER_S) heard.delete(k)
 }
+
+// A live creature's authority sends its anchor every ANCHOR_S; a peer's copy with none ANCHOR_STALE_S old forgets its player, and wears off the error an anchor finds in it over CORRECT_S.
+export const ANCHOR_S = 1
+export const ANCHOR_STALE_S = 3
+export const CORRECT_S = 1
 
 export const DROP = 'drop'
 // A drop is named to the millimetre on both sides of the wire -- by the layer

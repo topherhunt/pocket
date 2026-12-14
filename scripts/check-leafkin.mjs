@@ -2,7 +2,7 @@
 //
 //   node scripts/check-leafkin.mjs
 //
-// The shipped GLB is checked for shape as the snowman's is. Then one leafkin
+// The shipped GLB is checked for shape. Then one leafkin
 // on a flat stand-in ground: placed out in its wood on its chapter's first tick,
 // met mid-chapter replayed hidden and silent; it roams the disc on arcs,
 // gathers the caps its ground holds into a bundle of five, is startled by her
@@ -59,7 +59,7 @@ let biped = null
   check(meshes.length === LOD_TIERS && names.join(',') === [id, ...Array.from({ length: LOD_TIERS - 1 }, (_, k) => `${id}-lod${k + 1}`)].join(','), `${id}: one mesh per rung of the ladder, the rig then lod1 up, in the one file`, names.join(','))
   const prim = meshes[0]?.primitives[0]
   const tris = meshes.map((m) => (m.primitives[0] ? json.accessors[m.primitives[0].indices].count / 3 : 0))
-  // skin-ladder.mjs targets fractions of the top, and a tier that drops a whole loose piece lands under its target: the budget holds, the halving need not.
+  // The ladder targets fractions of the top, and a tier that drops a whole loose piece lands under its target: the budget holds, the halving need not.
   check(tris.every((t, k) => t > 0 && t <= tris[0] / 2 ** k + 1 && (k === 0 || t < tris[k - 1])), `${id}: each rung is within its budget, the top halved per rung`, tris.join('/'))
   const skinned = (json.nodes ?? []).filter((n) => n.skin !== undefined)
   check(json.skins?.length === 1 && skinned.length === LOD_TIERS && skinned.every((n) => n.skin === 0), `${id}: ONE skeleton, worn by every rung`, `${json.skins?.[0]?.joints.length} joints`)

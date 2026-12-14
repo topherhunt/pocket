@@ -7,7 +7,7 @@
 // `rigType: 'none'` means the pipeline stops at a static mesh. That is a real
 // answer, not a gap: a butterfly's wings want two textured planes and a hinge
 // (gen-butterfly.html already does that better and cheaper than a rigged solid
-// mesh would), and a frog is small enough that a hop is a whole-body transform.
+// mesh would), and a grasshopper is small enough that a hop is a whole-body transform.
 //
 // `texPx` is the side of the colour map a creature SHIPS with, and the bench
 // previews it at that size. Absent means TEX_PX_MAX; the small creatures that
@@ -173,18 +173,7 @@ const ANIMALS = [
       'of amethyst purple and sapphire blue over a softly glowing core, large round curious eyes, delicate ' +
       'translucent fins edged in gold like stained glass',
   },
-  {
-    id: 'marsh-frog',
-    label: 'Marsh Frog',
-    rigType: 'none',
-    sizeM: 0.09,
-    texPx: TEX_PX_SMALL,
-    faceTurnDeg: -48,
-    description:
-      'a plump marsh frog crouched low, damp mottled green and olive skin with darker blotches and a pale cream ' +
-      'throat, a bright ridge line down each side of the back, long folded hind legs, splayed webbed feet, ' +
-      'large round gold-flecked eyes bulging above a wide mouth',
-  },
+
   {
     id: 'meadow-butterfly',
     label: 'Meadow Butterfly',
@@ -199,7 +188,7 @@ const ANIMALS = [
   {
     id: 'meadow-grasshopper',
     label: 'Meadow Grasshopper',
-    // Static, like the frog: the world hops it as one body
+    // Static: the world hops it as one body
     // (src/v2/render/grasshoppers.js), so there is nothing for a hexapod rig
     // to move. Wide side-on silhouette, hence the 16:9 the `none` default
     // would not give it.
@@ -219,17 +208,7 @@ const ANIMALS = [
       'saddle-shaped pronotum behind the head, wings folded flat along the back in a long tapering line, a ' +
       'large blunt head with big oval compound eyes, short thick antennae',
   },
-  {
-    id: 'birch-spider',
-    label: 'Birch Spider',
-    rigType: 'octopod',
-    sizeM: 0.2,
-    texPx: TEX_PX_SMALL,
-    description:
-      'an orb-weaving spider with a rounded bulbous abdomen patterned in cream and grey-brown with a pale cross ' +
-      'marking, a small dark cephalothorax, eight long banded legs tapering to fine points, short dense bristles ' +
-      'along every joint, a cluster of small glossy black eyes',
-  },
+
   {
     id: 'shore-crab',
     label: 'Shore Crab',
@@ -241,27 +220,7 @@ const ANIMALS = [
       'scalloped notched front edge, two heavy asymmetric claws carried forward, eight jointed walking legs tipped ' +
       'in dark points, two small eyes on short stalks raised above the shell',
   },
-  {
-    id: 'abominable-snowman',
-    label: 'Abominable Snowman',
-    rigType: 'biped',
-    sizeM: 2.6,
-    // The wrongness lives in the face, the hands and the shoulders, never in the
-    // limb count or their symmetry: the biped auto-rig wants two arms and two
-    // legs it can tell apart from the torso, and a third arm or one leg twice
-    // the length of the other is a bad skeleton, not a scarier monster.
-    description:
-      'a towering nightmarish humanoid covered head to foot in long matted dirty-white hair hanging in frozen ' +
-      'clumps, its body wrong in every proportion: a hunched barrel torso with one shoulder carried much higher ' +
-      'than the other, arms so long the huge hands hang below the knees, each hand with long crooked fingers of ' +
-      'too many joints ending in black cracked nails, thick short bowed legs and broad flat splayed feet. The face ' +
-      'is bare of hair and the skin there is smooth, waxy and blue-grey like a drowned thing, and it sits too small ' +
-      'and too low on a wide skull so that a blank stretch of forehead runs on far above it. Two eyes set at ' +
-      'different heights, the left large, round and milk-white with no pupil, the right small, sunken and black ' +
-      'and fixed on the viewer; no nose, only two narrow slits in the flat centre of the face; a wide lipless ' +
-      'mouth that runs past where the cheeks should end, hanging slightly open on a double row of small flat ' +
-      'even human teeth, far too many of them',
-  },
+
   {
     id: 'leafkin',
     label: 'Leafkin',
@@ -281,27 +240,7 @@ const ANIMALS = [
       'Playful and mischievous, with something wild and faintly sinister in the carved wooden expression and the ' +
       'hollow eyes',
   },
-  {
-    id: 'hob-weevil',
-    label: 'Hob Weevil',
-    rigType: 'hexapod',
-    // The adult. Babies are the same mesh at about a third of this.
-    sizeM: 0.45,
-    // The pale fuzz is for the runtime tint, a per-channel multiply on the map:
-    // a dark or saturated base leaves it nothing to move. Legs and antennae are
-    // asked for thick, as the grasshopper's are, since thin parts are the first
-    // thing the decimator loses. "Pet" or "domesticated" are left out: they
-    // invite a collar or a harness.
-    description:
-      'a plump round forest weevil, soft and loaf-shaped, on six short thick stubby legs set wide apart and ' +
-      'clearly separated from the body. The whole body is covered in a dense short pile of pale ash-grey fuzz ' +
-      'like a moth\'s, fading to cream on the underside, over a high domed back of two smooth fused wing-cases ' +
-      'with a darker seam down the middle and faint bark-like ridges. The head is large for the body and carried ' +
-      'low, drawn out into a long gently down-curving snout for rooting in moss and leaf litter, tipped with ' +
-      'small blunt mandibles. Two short stout elbowed antennae with round clubbed tips sprout from halfway along ' +
-      'the snout. Two big round glossy black compound eyes with no pupils and a faint green glow deep inside ' +
-      'them. Gentle, stubby and endearing, with something quietly eerie in the blank staring eyes',
-  },
+
   {
     id: 'frost-strider',
     label: 'Frost Strider',
@@ -333,6 +272,7 @@ const ANIMALS = [
 // The picks of tools/concept/peoples-mesh.json, one mesh per people and gender
 // (design/pocket/workstreams/peoples.md). Their prompts live in the manifest and
 // each work dir's state.json; only what the shipper and the world read is here.
+// They ship one 256 px atlas (design/pocket/00-requirements.md, 256 px assets).
 
 const PEOPLES = [
   ['human-male-a', 'Human man', 1.75],
@@ -344,6 +284,6 @@ const PEOPLES = [
   ['windsworn-male-a', 'Windsworn', 2.2],
   ['rememberers-female-e', 'Rememberer', 2.1],
   ['leafkin-female-a', 'Leafkin', 1.0],
-].map(([id, label, sizeM]) => ({ id, label, rigType: 'biped', sizeM, description: `${label}: the shipped pick of its people, described by tools/concept/peoples-mesh.json` }))
+].map(([id, label, sizeM]) => ({ id, label, rigType: 'biped', sizeM, texPx: 256, description: `${label}: the shipped pick of its people, described by tools/concept/peoples-mesh.json` }))
 
 export const CREATURES = [...ANIMALS, ...PEOPLES]

@@ -16,17 +16,17 @@
 //
 // DIRECTION IS PROXY FOR PLACE. A bird has no position in the world, so it is
 // given one: a random bearing at a plausible range and height, and the panner
-// does the rest. A frog and a shore have real positions and use them.
+// does the rest. A shore has a real position and uses it.
 //
 // THE ANIMALS ARE READ EVERY FRAME, not through the sense: a footfall is timed
 // to the gait clip a body is playing, and a quarter-second sample would put it
 // a beat off. Each layer lists its living bodies through bodies(), and the
-// ambience keeps a record per body: for a herd (wildlife, snowmen) a phase
+// ambience keeps a record per body: for a herd (wildlife, striders) a phase
 // clock against the FOOTFALLS of its clip library, so a gallop lands as a
 // gallop and a trot as a trot, and for a species with a call (the fox) the
 // seconds to its next one; for the crawlers (crabs) the moving ones together
-// hold one quiet loop at the nearest, and a startler (a spider, silent on its
-// feet) that takes fright plays the same clip once. What she hears of each is
+// hold one quiet loop at the nearest, and one that takes fright plays the
+// same clip once. What she hears of each is
 // the body's size at its distance. The songbird bed is given the engine's FAR treatment
 // (sound-engine.js `distance`): its birds are placed across the valley and sound like it. The fish and her own
 // strokes are all that is heard on the water bus: a swoosh from each that sets off fast
@@ -38,7 +38,7 @@
 // ---------------------------------------------------------------------------
 
 import { clamp, smoothstep } from '../../sim/mathx.js'
-import { WorldSense, SENSE_HZ, SHORE_REACH, FROG_REACH } from './sense.js'
+import { WorldSense, SENSE_HZ, SHORE_REACH } from './sense.js'
 
 /** Every clip the ambience uses, by the name the rules call it. Paths are public/-relative like every other asset. */
 export const SOUNDS = {
@@ -71,8 +71,6 @@ export const SOUNDS = {
   leafkinScream: 'sounds/npc-leafkin-scream.mp3',
   leafkinWhimper: 'sounds/npc-leafkin-whimper.mp3',
   panting: 'sounds/npc-leafkin-panting.mp3',
-  // A hob weevil's cry (render/hobs.js).
-  hobCry: 'sounds/animal-hob-weevil-cry.mp3',
   // A frost strider's calls (render/striders.js, wild-striders.js), the flutter of its fidget, and its whine.
   striderChirp1: 'sounds/strider-chirp-1.mp3',
   striderChirp2: 'sounds/strider-chirp-2.mp3',
@@ -80,9 +78,6 @@ export const SOUNDS = {
   striderWhine: 'sounds/strider-whine.mp3',
   // Her hurt by a blow or a fall (main.js harm).
   thud: 'sounds/interact-thud.mp3',
-  croak1: 'sounds/frog-croak-1.mp3',
-  croak2: 'sounds/frog-croak-2.mp3',
-  frogBoing: 'sounds/animal-frog-boing.mp3',
   splash: 'sounds/water-splash-small.mp3',
   rockslide1: 'sounds/rockslide1.mp3',
   rockslide2: 'sounds/rockslide2.mp3',
@@ -120,7 +115,6 @@ const LAKE_STILL_S = 5
 const LAKE_MOVED_M = 0.5
 const RAPTORS = ['crow', 'eagle', 'hawk']
 const SONGBIRDS = ['songbird1', 'songbird2', 'songbird3', 'songbird4', 'songbird5', 'songbird6']
-const CROAKS = ['croak1', 'croak2']
 const ROCKSLIDES = ['rockslide1', 'rockslide2']
 const CAMPFIRES = ['campfire1', 'campfire2', 'campfire3', 'campfire4']
 const CAVE_TAKES = ['cave1', 'cave2', 'cave3']
@@ -179,20 +173,16 @@ export const RULES = {
   stride: { reach: 80, edge: 40, near: 2, size: 2.2, level: 0.5, max: 0.7, deep: 0.5, jitter: 0.1, gain: [0.7, 1.0], air: 3 },
   // A stag's hooves: the strider's tread quieter, given the far treatment as though `far` metres further off (dulled and wetted, and that much late at the speed of sound).
   hoof: { reach: 40, near: 2, size: 2.2, level: 0.25, max: 0.3, deep: 0.5, jitter: 0.1, gain: [0.7, 1.0], far: 15 },
-  // A snowman's: the same tread deeper and louder, carrying farther, so a 2-6 m body thuds where a strider steps.
-  thud: { reach: 60, near: 3, size: 1.2, level: 0.8, max: 1, deep: 0.8, jitter: 0.1, gain: [0.8, 1.0] },
   // A fox within `reach` yips every `every` seconds, walking or not: `level` up to `near` metres off, falling as near/distance past it.
   foxYip: { reach: 40, near: 4, level: 0.7, every: [40, 120], gain: [0.7, 1.0] },
   // A stag within `reach` grunts every `every` seconds, the same way. The clip is mastered 21 dB hotter than the yip, which is why the level is low.
   deerGrunt: { reach: 25, near: 4, level: 0.25, every: [20, 60], gain: [0.7, 1.0] },
-  // The crawlers' feet: one quiet loop while any crab within `reach` is moving, at the nearest, its level the sum of each one's near/distance, capped at 1. A crawler or startler that takes fright (a layer's startled()) plays the clip once, from where it is, at `startle` times the level.
+  // The crawlers' feet: one quiet loop while any crab within `reach` is moving, at the nearest, its level the sum of each one's near/distance, capped at 1. A crawler that takes fright (its layer's startled()) plays the clip once, from where it is, at `startle` times the level.
   crawl: { reach: 6, near: 1, level: 0.075, startle: 1, gain: [0.6, 1.0] },
   // A voiced layer's one-shots (a leafkin's chatter, panting, squeal, scream, whimper), each from where the body is, within `reach`: `level` up to `near` metres off, falling as near/distance and fading out over the last `edge` metres to nothing at the reach. The wild forager is heard across its wood before it is seen, so its reach runs past its cull...
   voice: { reach: 60, near: 5, edge: 10, level: 0.8, gain: [0.8, 1.0], walled: true },
   // ...and a glade's villagers, a dozen within earshot of each other, are heard across its pond, not across its wood.
   villagerVoice: { reach: 10, near: 2, edge: 5, level: 0.8, gain: [0.8, 1.0], walled: true },
-  // A hob weevil's cry: at half volume up close, carrying as far as a villager's voice.
-  hobCry: { reach: 10, near: 2, edge: 5, level: 0.5, gain: [0.8, 1.0] },
   // A strider's chirp or fidget flutter, heard across a town's rails.
   striderCall: { reach: 60, near: 3, edge: 30, level: 0.6, gain: [0.8, 1.0], air: 3 },
   // A tamed stag's or hare's contented grunt as it eats from her hand (wildlife.js voices()), pitched up; the grunt is mastered hot.
@@ -201,11 +191,7 @@ export const RULES = {
   alarm: { reach: 25, near: 4, edge: 8, level: 0.25, gain: [0.7, 1.0] },
   // A villager's door as it goes in or comes out, heard farther than its voice. The clip is mastered 23 dB hotter than the chatter, which is why the level is low.
   door: { reach: 30, near: 2, edge: 15, level: 0.3, gain: [0.8, 1.0], air: 3 },
-  // Each frog within reach croaks on average once per `every` seconds; the croak fades linearly to nothing at FROG_REACH.
-  frog: { every: 16, gain: [0.4, 1.0] },
-  // A frog's hop (frogs.js voices()), heard only within arm's reach or so and quietly: the clip is mastered 8 dB hotter than the chatter.
-  frogHop: { reach: 3, near: 1, edge: 1.5, level: 0.15, gain: [0.7, 1.0] },
-  // Something landing in the water from the air: a frog hopping in off the bank (frogs.js voices()) or a fish falling back from its leap (fish-leap.js voices()). A drop from her hand is main.js's own, off hands.js splash.
+  // Something landing in the water from the air: a fish falling back from its leap (fish-leap.js voices()). A drop from her hand is main.js's own, off hands.js splash.
   splash: { reach: 30, near: 3, edge: 8, level: 0.6, gain: [0.7, 1.0] },
   // Each grasshopper the layer shows within `reach` chirps the cricket clip on average once per `every` seconds, day or night: `level` up to `near` metres off, falling as near/distance past it. A dozen sit within reach on a meadow, so one is heard every few seconds over the night bed.
   chirp: { reach: 8, near: 1, level: 0.5, every: 60, gain: [0.5, 1.0] },
@@ -255,7 +241,6 @@ export class Ambience {
    * @param voiced    the layers whose one-shots are heard, each { layer, rule, bus }: layer.voices(into) drains them (a one-shot's optional `rate` and `gain` scale its roll), `rule` names their RULES entry (voice, villagerVoice), or a one-shot's own `rule` does (door); `bus` 'near' keeps them out of the house's walls (a leafkin at home), else `air`.
    * @param herds     the layers of animals whose feet are heard, each { layer, clips, calls, steps, bus, sound, rule }: layer.bodies(into) lists its living bodies (x, y, z, size, clip, cycle, speed), `clips` names their library in FOOTFALLS, `calls`, if any, maps a species key (body.sp.key) to the rule of its call, `bus` is as a voiced layer's, and `sound` and `rule` their step (footfall and RULES.footfall unless named), or `steps`, keyed by species, a species' own { sound, rule }.
    * @param crawlers  the layers whose moving bodies together hold the crawl loop: each has bodies(into) listing x, y, z and speed, and may have startled(into), listing the bodies that took fright this frame.
-   * @param startlers the layers heard only when one takes fright (the spiders, silent on their feet): each has startled(into).
    * @param fish      the fish layer, if any: startled(into) lists the fish that set off fast this frame, x, y, z and size (length in metres) on each.
    * @param grasshoppers  the grasshopper layer, if any: bodies(into) lists the ones it is showing, x, y, z on each.
    * @param waves     false where the water is a pond too small for a wave to break on its shore (a village's lake): the lapping bed loops and the wave one-shot never fires.
@@ -265,7 +250,7 @@ export class Ambience {
    * @param torches   the room's torches, if any: `{ at: [{ x, y, z }], lit }`, each flame's position and lit() how lit they all are now, 0..1 (RULES.torch).
    * @param drums     drums(head): the labyrinth drums heard at her head, `{ x, y, z, near }` (RULES.drums), or null.
    */
-  constructor({ engine, sense, rand = Math.random, herds = [], crawlers = [], startlers = [], fish = null, grasshoppers = null, voiced = [], waves = true, fiddlers = [], campfires = [], torches = null, blaze = () => [], hearth = () => null, drums = () => null }) {
+  constructor({ engine, sense, rand = Math.random, herds = [], crawlers = [], fish = null, grasshoppers = null, voiced = [], waves = true, fiddlers = [], campfires = [], torches = null, blaze = () => [], hearth = () => null, drums = () => null }) {
     if (!engine) throw new Error('Ambience: missing engine')
     for (const v of voiced) {
       if (!v?.layer || typeof v.layer.voices !== 'function') throw new Error('Ambience: a voiced layer needs voices()')
@@ -283,7 +268,6 @@ export class Ambience {
       for (const rule of Object.values(h.calls ?? {})) if (!RULES[rule]?.every) throw new Error(`Ambience: no call rule named ${rule}`)
     }
     for (const l of crawlers) if (!l || typeof l.bodies !== 'function') throw new Error('Ambience: a crawler layer needs bodies()')
-    for (const l of startlers) if (!l || typeof l.startled !== 'function') throw new Error('Ambience: a startler layer needs startled()')
     for (const h of fiddlers) if (!h || ![h.x, h.y, h.z, h.r].every(Number.isFinite) || !(h.r > 0)) throw new Error('Ambience: a fiddler is { x, y, z, r }, r positive')
     for (const f of campfires) if (!f || ![f.x, f.y, f.z].every(Number.isFinite)) throw new Error('Ambience: a campfire is { x, y, z }')
     if (torches) {
@@ -295,7 +279,6 @@ export class Ambience {
     this.rand = rand
     this.herds = herds
     this.crawlers = crawlers
-    this.startlers = startlers
     this.fish = fish
     this.grasshoppers = grasshoppers
     this.voiced = voiced
@@ -518,7 +501,6 @@ export class Ambience {
     this._crickets(dt, dayness, below && !hushed, head.y - s.groundH)
     this._feet(dt, head, s, speed, afoot)
     this._herds(dt, head)
-    this._frogs(dt, head, s)
     if (!hushed) this._grasshoppers(dt, head)
     this._voices(head)
     this._rocks(dt, head, s)
@@ -717,7 +699,7 @@ export class Ambience {
   /**
    * The crawlers' feet: one loop for every moving crab within reach, sat at
    * the nearest, as loud as all of them together up to its level; and the clip
-   * once from each crawler or startler that took fright this frame.
+   * once from each crawler that took fright this frame.
    */
   _crawl(head) {
     const C = RULES.crawl
@@ -740,7 +722,6 @@ export class Ambience {
       }
       if (layer.startled) this._startle(layer, C)
     }
-    for (const layer of this.startlers) this._startle(layer, C)
     this._loop('crawl', at !== null, C.level * Math.min(1, sum), at)
   }
 
@@ -783,19 +764,6 @@ export class Ambience {
       const level = Math.min(S.max, S.level * (c.size / S.size)) * (S.near / Math.max(S.near, d))
       const rate = Math.pow(S.size / c.size, S.deep)
       this.fire('swoosh', { rate: rate * this.rate(), gain: level * this.between(...S.gain), at: { x: c.x, y: c.y, z: c.z }, bus: 'water' })
-    }
-  }
-
-  _frogs(dt, head, s) {
-    const G = RULES.frog
-    const p = dt / G.every
-    for (let i = 0; i < s.frogCount; i++) {
-      if (this.rand() >= p) continue
-      const x = s.frogs[i * 3], y = s.frogs[i * 3 + 1], z = s.frogs[i * 3 + 2]
-      const d = Math.hypot(x - head.x, y - head.y, z - head.z)
-      const fade = clamp(1 - d / FROG_REACH, 0, 1)
-      if (fade <= 0) continue
-      this.fire(this.pick(CROAKS), { rate: this.rate(), gain: this.between(...G.gain) * fade, at: { x, y, z } })
     }
   }
 

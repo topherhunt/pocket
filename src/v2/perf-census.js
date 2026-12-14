@@ -1,7 +1,7 @@
 // The per-layer census: for a stretch of frames, what each layer costs in JS and what it asks of the renderer, so a
 // layer's "ms saved when off" (perf-suite.js) has a cause beside it. Attribution is by scene graph: a drawn object
 // belongs to its nearest ancestor named `v2-*`, else its top-level ancestor, by the name's first word. Every layer that
-// draws through the shared baked-puppet batches (townsfolk, leafkin, hobs, villagers, wildlife) is counted under `baked`. Hooks are installed at begin() and
+// draws through the shared baked-puppet batches (townsfolk, leafkin, villagers, wildlife) is counted under `baked`. Hooks are installed at begin() and
 // removed at end(), so nothing runs outside a census. Counts are two-eye sums, as renderer.info is.
 //
 // Per layer, per frame:

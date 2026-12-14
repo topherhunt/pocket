@@ -60,7 +60,7 @@ import { atMost } from '../eating.js'
 // skew of the draw both climb with depth until DEEP_M, where most of a school
 // is near the species' sizeMax and only the odd one is small.
 //
-// A LURE IS LIVE. A spider, butterfly or grasshopper in a hand (hands.js
+// A LURE IS LIVE. A butterfly or grasshopper in a hand (hands.js
 // lures) has the fish within LURE_M swimming through it, kept to
 // LURE_FORGET_M; a lured fish skips its station until the lure ends and
 // rejoins at the next grid turn. The fish her own hand has are told to the
@@ -125,8 +125,8 @@ export const LOOSE_HASTE = 3
 const LOOSE_JINK = 1.2
 export const LOOSE_GONE_M = 40
 
-// A LURE. A spider, butterfly or grasshopper in a hand (hands.js lures) within LURE_M of a fish has it swimming at the hand at LURE_HASTE times its cruise and LURE_AGILITY times its agility, kept to LURE_FORGET_M, its station forgotten. The walk swings onto the hand's bearing at LURE_TURN radians a second and no faster, with its jitter still on it, so the fish runs through the hand and comes round on a circle of its speed over LURE_TURN to run through it again.
-export const LURES = ['spider', 'butterfly', 'grasshopper']
+// A LURE. A butterfly or grasshopper in a hand (hands.js lures) within LURE_M of a fish has it swimming at the hand at LURE_HASTE times its cruise and LURE_AGILITY times its agility, kept to LURE_FORGET_M, its station forgotten. The walk swings onto the hand's bearing at LURE_TURN radians a second and no faster, with its jitter still on it, so the fish runs through the hand and comes round on a circle of its speed over LURE_TURN to run through it again.
+export const LURES = ['butterfly', 'grasshopper']
 export const LURE_M = 3
 export const LURE_FORGET_M = 6
 export const LURE_HASTE = 3
@@ -1353,7 +1353,7 @@ export class Fish {
    * One frame with her head under, at the room's clock `now`: the beds
    * follow her, the lures are noticed, every school is ticked up to `now`
    * and the instance buffers written. `lures`: hands.js lures() this frame,
-   * the spiders, butterflies and grasshoppers among them swum at.
+   * the butterflies and grasshoppers among them swum at.
    */
   update(x, y, z, now, lures = NO_LURES) {
     if (!Number.isFinite(now)) throw new Error(`Fish.update: bad time ${now}`)

@@ -578,7 +578,7 @@ const agree = (a, b) => {
   check(wader.alive && wader.stun <= 0 && inWater(wader) && away && depthAt(wader) > d0, 'and wakes and swims off from her into deeper water', `${(sx - wader.x).toFixed(2)} m out, ${d0.toFixed(2)} -> ${depthAt(wader).toFixed(2)} m deep`)
 }
 
-// --- a lure: a spider in her hand has a fish swimming through it ------------
+// --- a lure: a grasshopper in her hand has a fish swimming through it -------
 {
   const head = { x: 0, y: LEVEL - 1, z: 0 }
   fish.place(0, 0)
@@ -596,11 +596,11 @@ const agree = (a, b) => {
   head.z = f.z
   const gap = (l) => Math.hypot(l.x - f.x, l.y - f.y, l.z - f.z)
   // A lure held at a fixed offset from the fish, wherever it swims, so a range is exactly what it says.
-  const at = (dx, dy, dz, kind = 'spider', by = null) => ({ kind, by, get x() { return f.x + dx }, get y() { return f.y + dy }, get z() { return f.z + dz } })
+  const at = (dx, dy, dz, kind = 'grasshopper', by = null) => ({ kind, by, get x() { return f.x + dx }, get y() { return f.y + dy }, get z() { return f.z + dz } })
   run(2, [at(LURE_M + 1, 0, 0)])
-  check(f.lure === null && !f.lured, `a spider ${LURE_M + 1} m off is not noticed`)
+  check(f.lure === null && !f.lured, `a grasshopper ${LURE_M + 1} m off is not noticed`)
   run(2, [at(1.5, 0, 0, 'carrot')])
-  // A schoolmate may have passed within LURE_M of that spider; the set owed then names it and not this fish.
+  // A schoolmate may have passed within LURE_M of that grasshopper; the set owed then names it and not this fish.
   check(f.lure === null && !fish.pendingLured([]).some((s) => s[3].includes(f.index)), 'nor is a carrot in reach, and no set names it', LURES.join(', '))
   // A butterfly two metres off: it is on it at once, at LURE_HASTE times its cruise, and the ear hears the dart.
   const lure = { kind: 'butterfly', by: null, x: f.x + 2, y: f.y, z: f.z }
@@ -638,7 +638,7 @@ const agree = (a, b) => {
   }
   // Lifted: the fish rises to the hand's height.
   const y0 = f.y
-  const high = { kind: 'spider', by: null, x: f.x + 0.8, y: Math.min(y0 + 0.5, LEVEL - 0.6), z: f.z }
+  const high = { kind: 'grasshopper', by: null, x: f.x + 0.8, y: Math.min(y0 + 0.5, LEVEL - 0.6), z: f.z }
   run(6, [high])
   check(high.y - y0 > 0.15 && Math.abs(f.y - high.y) < 0.2, 'lifted, it rises to the hand', `${y0.toFixed(2)} -> ${f.y.toFixed(2)} m, hand at ${high.y.toFixed(2)}`)
   // Carried off: kept to LURE_FORGET_M, then given up at a cruise.
@@ -671,7 +671,7 @@ const agree = (a, b) => {
   const r = agree(poseOf(fish), poseOf(twin))
   check(r.ok, 'a segment on, the room agrees on every fish again', r.why)
   // A peer's hand: its set says which fish it has, and those keep to its lure from LURE_M on; without the set a peer's lure past LURE_M is nothing, and nothing is owed for a peer's fish.
-  const peer = at(LURE_M + 1.5, 0, 0, 'spider', 7)
+  const peer = at(LURE_M + 1.5, 0, 0, 'grasshopper', 7)
   one([peer])
   check(f.lure === null, `a peer's lure ${LURE_M + 1.5} m off with no set is not noticed`)
   let bad = 0
@@ -683,7 +683,7 @@ const agree = (a, b) => {
   check(f.lure === peer && f.lured, 'with the peer\'s set naming it, the fish keeps to that lure from LURE_M on')
   check(fish.pendingLured([]).length === 0, 'and nothing is owed for a peer\'s fish')
   one([])
-  one([at(LURE_M + 1.5, 0, 0, 'spider', 8)])
+  one([at(LURE_M + 1.5, 0, 0, 'grasshopper', 8)])
   check(f.lure === null, 'another peer\'s lure at that range is not', 'the set is by 7')
   one([peer])
   check(f.lure === peer, 'while the named peer\'s is again')

@@ -124,7 +124,7 @@ Each labyrinth within 160 m of her holds 1-3 wild creatures walking its maze slo
 - **Trees**: `Trees._stands` refuses a trunk where `keepOutAt` (the inside, 1.5 m past the outline, and 3 m round the entrance's mouth) holds at the trunk's radius.
 - **Dead wood**: the same, with a 4 m pad.
 - **Rocks**: every blocking bed keeps off a labyrinth's whole reach (`reaches`). A hollow's keep-out inside one would stop its corridors, so `_deepSite` counts a labyrinth's wood as open.
-- **Creatures**: Wildlife and WildStriders spawn nowhere `keepOutAt(x, z, 2)` holds (main.js `wildAvoid`). Spiders, frogs, crabs and insects are not kept out: the tree and rock spiders have no host inside, but a lone ground spider can seed in a corridor.
+- **Creatures**: Wildlife and WildStriders spawn nowhere `keepOutAt(x, z, 2)` holds (main.js `wildAvoid`). Crabs and insects are not kept out.
 
 ## The checks
 

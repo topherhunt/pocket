@@ -11,7 +11,7 @@
 // filter, sends and late start -- as nodes that record their connections. The
 // SENSE (sense.js) runs against a synthetic
 // world -- flat ground, a straight river, a lake, a snowy end, a boulder, a
-// forest patch, a few frogs -- to see it name each of them and point the right
+// forest patch -- to see it name each of them and point the right
 // way at the shores. The RULES (ambience.js) run against a fake engine and a
 // scripted sense, driven for simulated minutes, so every cadence and every gate
 // in the spec is a count: raptors only above the snow or by a cliff, an owl only
@@ -30,7 +30,7 @@ import {
   SoundEngine, LoopVoice, LOOP_XFADE_S, LOOP_RATE, LOOP_STEP, VOICE_FLOOR, MAX_VOICES,
   SPEED_OF_SOUND, LP_MAX, LP_MIN, AIR_M, WET_M, WET_MAX, REVERB_S, REVERB_RT60, REVERB_PRE_S, ECHO_TAPS, CAVE_TAPS, CAVE_LP, CAVE_LEVEL, INDOORS, WALLED,
 } from '../src/v2/audio/sound-engine.js'
-import { WorldSense, SENSE_HZ, SHORE_REACH, FROG_REACH } from '../src/v2/audio/sense.js'
+import { WorldSense, SENSE_HZ, SHORE_REACH } from '../src/v2/audio/sense.js'
 import { Ambience, SOUNDS, RULES, RATE, FOOTFALLS } from '../src/v2/audio/ambience.js'
 import { SLEET_BAND_M } from '../src/v2/render/precip.js'
 import { mulberry32 } from '../src/sim/mathx.js'
@@ -424,10 +424,9 @@ const rocks = {
   blockTopAt: (x, z) => (inRock(x, z) ? ROCK.top : -Infinity),
   looseCountIn: (x0, z0, x1, z1) => (x0 < ROCK.x && ROCK.x < x1 && z0 < ROCK.z && ROCK.z < z1 ? 40 : 0),
 }
-const frogs = { batch: { visible: true }, tiles: new Map([[0, { frogs: [{ x: 5, y: GROUND, z: 0 }, { x: 8, y: GROUND, z: 2 }, { x: 40, y: GROUND, z: 0 }] }]]) }
 const biome = { coverAt: (x) => (x > FOREST.x0 && x < FOREST.x1 ? 1 : 0) }
 {
-  const sense = new WorldSense({ field, water, rocks, frogs, biome })
+  const sense = new WorldSense({ field, water, rocks, biome })
   const s = WorldSense.blank()
   sense.sample(-40, GROUND + 1.6, 0, s)
   check(s.forest > 0.95, 'deep in the wood the forest reads near 1', s.forest.toFixed(3))
@@ -446,12 +445,6 @@ const biome = { coverAt: (x) => (x > FOREST.x0 && x < FOREST.x1 ? 1 : 0) }
   sense.sample(RIVER_X + 8, GROUND + 1.6, 0, s)
   check(Math.abs(s.riverShore - 5) < 1e-6, '8 m from a 3 m half-width river is 5 m from its shore', s.riverShore.toFixed(2))
   check(s.riverDirX < -0.99 && Math.abs(s.riverDirZ) < 1e-6, 'the river bearing points at the river', `${s.riverDirX.toFixed(2)}, ${s.riverDirZ.toFixed(2)}`)
-  check(s.frogCount === 2, `two of three frogs are within ${FROG_REACH} m`, `${s.frogCount}`)
-  check(s.frogs[0] === 5 && s.frogs[3] === 8, 'the frog positions come through')
-  frogs.batch.visible = false
-  sense.sample(RIVER_X + 8, GROUND + 1.6, 0, s)
-  check(s.frogCount === 0, 'a hidden frog layer croaks from nowhere', `${s.frogCount}`)
-  frogs.batch.visible = true
   sense.sample(RIVER_X + 40, GROUND + 1.6, 0, s)
   check(s.riverShore === SHORE_REACH && s.riverDirX === 0, 'far from the river the shore reads the reach, no bearing')
   check(s.lakeShore === SHORE_REACH && s.lakeLevel === -Infinity, 'far from the lake the shore reads the reach, no level')
@@ -530,7 +523,7 @@ const SONGBIRDS = ['songbird1', 'songbird2', 'songbird3', 'songbird4', 'songbird
   check(far.length >= 30 && far.length <= 120, 'the far songbird bed chatters every 1-4 s in a daytime meadow', `${far.length} in 120 s`)
   check(near.length >= 1 && near.length <= 12, 'a songbird beside her a few times in two minutes', `${near.length} in 120 s`)
   check(count(engine, ...RAPTORS) === 0, 'no raptor below the snow with no cliff')
-  check(count(engine, 'owl', 'woodpecker', 'cricket', 'footstep', 'croak1', 'croak2', 'rockslide1', 'rockslide2', 'wave') === 0, 'nothing else fires standing still in a daytime meadow')
+  check(count(engine, 'owl', 'woodpecker', 'cricket', 'footstep', 'rockslide1', 'rockslide2', 'wave') === 0, 'nothing else fires standing still in a daytime meadow')
   check(!engine.loops.brook.active && !engine.loops.leaves.active && !engine.loops.lakeBed.active && !engine.loops.wind.active && !engine.loops.underwater.active, 'no loop runs in a dry meadow')
   check(song.every((p) => within(p.rate, RATE[0], RATE[1])), `every songbird is pitched ${RATE[0]}-${RATE[1]}x`)
   check(far.every((p) => within(p.gain, ...F.gain)) && near.every((p) => within(p.gain, ...N.gain)), 'the far bed is quiet and the near bird loud, each within its gain range')
@@ -963,17 +956,15 @@ const SONGBIRDS = ['songbird1', 'songbird2', 'songbird3', 'songbird4', 'songbird
   check(threw, 'a call with no rule throws')
 }
 {
-  // The crawlers' feet: one quiet loop while any crab within reach is moving, sat at the nearest. A spider is a startler: silent on its feet, heard once when it takes fright.
+  // The crawlers' feet: one quiet loop while any crab within reach is moving, sat at the nearest, and the clip once from one that takes fright.
   const C = RULES.crawl
-  const spider = { x: 2, y: GROUND + 1.6, z: 0, size: 0.2, speed: 0.05 }
   const crab = { x: 0, y: GROUND + 1.6, z: 1, size: 0.4, speed: 0 }
   const nearCrab = { x: 2, y: GROUND + 1.6, z: 0, size: 0.4, speed: 0.3 }
   const farCrab = { x: 0, y: GROUND + 1.6, z: C.reach + 1, size: 0.4, speed: 0.5 }
-  const spiders = { bodies(into) { into.push(spider); return into }, startled(into) { return into } }
-  const crabs = { bodies(into) { into.push(crab, nearCrab, farCrab); return into } }
+  const crabs = { bodies(into) { into.push(crab, nearCrab, farCrab); return into }, startled(into) { return into } }
   const engine = fakeEngine(), sense = scripted()
   sense.s.aboveSnow = -200
-  const amb = new Ambience({ engine, sense, rand: mulberry32(23), crawlers: [crabs], startlers: [spiders] })
+  const amb = new Ambience({ engine, sense, rand: mulberry32(23), crawlers: [crabs] })
   const loop = engine.loops.crawl
   run(amb, 1, {})
   check(loop.opts.directional && loop.active && loop.starts === 1 && Math.abs(loop.level - C.level * (C.near / 2)) < 1e-9 && loop.at.x === 2, `a crab scuttling 2 m off holds the crawl loop at half its ${C.level} level, from the crab`, `${loop.level.toFixed(3)}`)
@@ -983,28 +974,25 @@ const SONGBIRDS = ['songbird1', 'songbird2', 'songbird3', 'songbird4', 'songbird
   nearCrab.speed = 0
   crab.speed = 0
   run(amb, 1, {})
-  check(!loop.active && loop.stops === 1, `both paused, the loop stops; a crab past ${C.reach} m never held it, and the crawling spider 2 m off never did`)
+  check(!loop.active && loop.stops === 1, `both paused, the loop stops; a crab past ${C.reach} m never held it`)
   crab.speed = 0.3
   run(amb, 1, {})
   check(loop.active && loop.starts === 2, 'and starts again when one moves')
   run(amb, 1, { submerged: true })
   check(loop.active && loop.starts === 2, 'it is held through a dive like the other loops, the bus silencing it')
-  // A spider that takes fright plays the clip once, from where it is, at `startle` times the level; a layer without startled() (the crabs) is only ever the loop.
-  spiders.startled = (into) => { into.push(spider); return into }
+  // A crab that takes fright plays the clip once, from where it is, at `startle` times the level.
+  crabs.startled = (into) => { into.push(nearCrab); return into }
   const before = engine.plays.length
   run(amb, 1 / 60, {})
   const shot = engine.plays.slice(before).filter((p) => p.name === 'crawl')
-  check(shot.length === 1 && shot[0].at === spider && shot[0].gain >= C.startle * C.level * C.gain[0] - 1e-9 && shot[0].gain <= C.startle * C.level * C.gain[1] + 1e-9, `a startled spider plays the crawl once, from itself, at ${C.startle}x the level`, `${shot.length} shots, gain ${shot[0]?.gain.toFixed(3)}`)
+  check(shot.length === 1 && shot[0].at === nearCrab && shot[0].gain >= C.startle * C.level * C.gain[0] - 1e-9 && shot[0].gain <= C.startle * C.level * C.gain[1] + 1e-9, `a startled crab plays the crawl once, from itself, at ${C.startle}x the level`, `${shot.length} shots, gain ${shot[0]?.gain.toFixed(3)}`)
   check(C.startle === 1, 'the startle is no louder than the loop')
-  spiders.startled = (into) => into
+  crabs.startled = (into) => into
   run(amb, 1, {})
   check(engine.plays.filter((p) => p.name === 'crawl').length === 1, 'and no more once it is no longer listed')
   let threw = false
   try { new Ambience({ engine, sense, crawlers: [{}] }) } catch { threw = true }
   check(threw, 'a crawler layer without bodies() throws')
-  threw = false
-  try { new Ambience({ engine, sense, startlers: [{}] }) } catch { threw = true }
-  check(threw, 'a startler layer without startled() throws')
 }
 for (const rule of ['voice', 'villagerVoice']) {
   // A voiced layer: each one-shot it says is fired once, from where it was said, at its rule's level for its distance and not at all past its reach.
@@ -1089,18 +1077,6 @@ for (const rule of ['voice', 'villagerVoice']) {
   }
   const mid = gainAt(S.reach - S.edge), edge = gainAt(S.reach - 2)
   check(within(mid, S.level * (S.near / (S.reach - S.edge)) * S.gain[0], S.level * (S.near / (S.reach - S.edge)) * S.gain[1]) && edge < mid * 0.1 * S.near * 1.1, 'a strider\'s steps are at full level where the taper starts and nearly nothing at the reach', `${mid.toFixed(4)} at ${S.reach - S.edge} m, ${edge.toFixed(5)} at ${S.reach - 2} m`)
-}
-{
-  // A snowman's feet beside a strider's, each as main.js herds them, the same distance off: the tread, deeper and louder.
-  const at = (size, z) => ({ x: HEAD.x + 10, y: HEAD.y, z: HEAD.z + z, size, clip: 'walk', cycle: 1, speed: 1 })
-  const snowman = at(2, 0.1), strider = at(2.2, -0.1)
-  const engine = fakeEngine(), sense = scripted()
-  const amb = new Ambience({ engine, sense, rand: mulberry32(36), herds: [{ layer: { bodies: (into) => { into.push(snowman); return into } }, clips: 'human', sound: 'tread', rule: 'thud' }, { layer: { bodies: (into) => { into.push(strider); return into } }, clips: 'bird', sound: 'tread', rule: 'stride' }] })
-  run(amb, 10, {})
-  const of = (z) => engine.plays.filter((p) => p.name === 'tread' && Math.sign(p.at.z - HEAD.z) === Math.sign(z))
-  const thuds = of(1), strides = of(-1)
-  const most = (ps, k) => Math.max(...ps.map((p) => p[k])), least = (ps, k) => Math.min(...ps.map((p) => p[k]))
-  check(thuds.length > 0 && strides.length > 0 && least(thuds, 'gain') > most(strides, 'gain') && most(thuds, 'rate') < least(strides, 'rate'), 'the smallest snowman treads louder and deeper than a strider', `${thuds.length} thuds, ${strides.length} strides`)
 }
 {
   // A stag beside a strider and a hare, as main.js herds the wildlife: the stag's own step is the strider's tread, quieter and further off; the hare keeps the herd's footfall.
@@ -1203,22 +1179,6 @@ for (const rule of ['voice', 'villagerVoice']) {
   let threw = false
   try { new Ambience({ engine, sense, grasshoppers: {} }) } catch { threw = true }
   check(threw, 'a grasshopper layer without bodies() throws')
-}
-{
-  // Frogs croak within reach, fading with distance, from where they sit.
-  const engine = fakeEngine(), sense = scripted()
-  sense.s.aboveSnow = -200
-  sense.s.frogCount = 2
-  sense.s.frogs.set([2, GROUND, 0, 0, GROUND, 8])
-  run(new Ambience({ engine, sense, rand: mulberry32(9) }), 120, {})
-  const croaks = engine.plays.filter((p) => p.name === 'croak1' || p.name === 'croak2')
-  check(RULES.frog.every === 16 && croaks.length >= 7 && croaks.length <= 25, 'two frogs croak about every 16 s each', `${croaks.length} in 120 s`)
-  const nearC = croaks.filter((p) => p.at.x === 2), farC = croaks.filter((p) => p.at.z === 8)
-  check(nearC.length > 0 && farC.length > 0 && nearC.every((p) => p.at.z === 0), 'each croak comes from its frog')
-  const d2 = Math.hypot(2, 1.6), d8 = Math.hypot(8, 1.6)
-  check(nearC.every((p) => within(p.gain, RULES.frog.gain[0] * (1 - d2 / FROG_REACH), RULES.frog.gain[1] * (1 - d2 / FROG_REACH))), 'the near frog is faded for its distance')
-  check(farC.every((p) => within(p.gain, RULES.frog.gain[0] * (1 - d8 / FROG_REACH), RULES.frog.gain[1] * (1 - d8 / FROG_REACH))), 'the far frog is faded more')
-  check(new Set(croaks.map((p) => p.name)).size === 2, 'both croak clips are used')
 }
 {
   // Rockslides: in the talus, and underfoot on a boulder.
@@ -1346,8 +1306,6 @@ for (const rule of ['voice', 'villagerVoice']) {
   const engine = fakeEngine(), sense = scripted()
   sense.s.aboveSnow = -200
   sense.s.forest = 0.9
-  sense.s.frogCount = 1
-  sense.s.frogs.set([1, GROUND, 0])
   sense.s.lakeShore = -2
   sense.s.boulders = 40
   const amb = new Ambience({ engine, sense, rand: mulberry32(14) })
@@ -1401,12 +1359,10 @@ for (const rule of ['voice', 'villagerVoice']) {
   check(cavern.length > 10 && cavern.every((p) => p.cave === RULES.footstep.cave) && open.length > 10 && open.every((p) => p.cave === 0), 'her footsteps echo in a cave and not above it', `${cavern.length} underground, ${open.length} above`)
 }
 {
-  // A cave under a lively overworld: the lake, wood, frogs, talus and fires over her head are not heard, and come back as she climbs out.
+  // A cave under a lively overworld: the lake, wood, talus and fires over her head are not heard, and come back as she climbs out.
   const engine = fakeEngine(), sense = scripted()
   sense.s.aboveSnow = -200
   sense.s.forest = 0.9
-  sense.s.frogCount = 1
-  sense.s.frogs.set([1, GROUND, 0])
   sense.s.lakeShore = 2
   sense.s.lakeLevel = GROUND
   sense.s.boulders = 40

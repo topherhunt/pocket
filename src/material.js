@@ -2299,9 +2299,8 @@ export const WIND_PRESETS = {
   // radius in object metres and not a height, because a bough roots at the
   // same height it reaches out at; the crown's own spine over the axis takes
   // the floor too, the price of doing this with no per-vertex attribute. The
-  // spiders (spiders.js) sit on the unswayed trunk, which is why the floor is
-  // as low as it is: at 3 m up a pine the bark moves 5 mm, under a 20 cm
-  // spider. Cards are a photograph of the whole tree and keep the plain lean.
+  // floor keeps the trunk standing: at 3 m up a pine the bark moves 5 mm.
+  // Cards are a photograph of the whole tree and keep the plain lean.
   tree: { amp: 0.012, stiff: 2.6, pin: 1.2, carrier: 1.7, envelope: 0.31, waveK: 0.06, gustK: 0.012, branch: 0.55, jitter: 1.0, gustJitter: 0.3, limb: { band: [0.4, 1.4], floor: 0.15 } },
   fern: { amp: 0.075, stiff: 1.3, pin: 0.35, carrier: 2.3, envelope: 0.37, waveK: 0.22, gustK: 0.02, branch: 0.8, jitter: 1.0, gustJitter: 0.3 },
   // Grass gets less: a strip already lags clump by clump along its length, and

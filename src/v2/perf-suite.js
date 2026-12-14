@@ -33,11 +33,11 @@ const FULL_GROUPS = [
   {
     name: 'animals', off: ['animals'],
     drill: [
-      { name: 'water critters', off: ['fish', 'frogs', 'crabs'] },
-      { name: 'insects', off: ['butterflies', 'grasshoppers', 'fireflies', 'spiders'] },
+      { name: 'water critters', off: ['fish', 'crabs'] },
+      { name: 'insects', off: ['butterflies', 'grasshoppers', 'fireflies'] },
       { name: 'fireflies', off: ['fireflies'] },
       { name: 'wildlife', off: ['wildlife'] },
-      { name: 'snowmen+leafkin', off: ['snowmen', 'leafkin'] },
+      { name: 'leafkin', off: ['leafkin'] },
     ],
   },
   {
