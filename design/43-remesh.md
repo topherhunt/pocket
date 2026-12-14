@@ -51,6 +51,14 @@ Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. 
 - **Decimate vertex-group protection** around thin regions. Blender's collapse never touches unweighted vertices, so the tier stalls. Graded weights did not help.
 - **An untangle pass** that pushes crossing faces apart along their normals. It diverged: crossings increased.
 
+## Pilot: adaptive collapse and weighted texels
+
+`tools/mesh/pilot/` (`node tools/mesh/pilot/run.mjs`; viewer at `tmp/lod-pilot/index.html`) tests two changes at the shipped triangle and texel budget. It has not been adopted. If it is, the "triangles stay roughly even" requirement above goes.
+
+- **Mesh.** Seal as above, snap each sealed vertex along its normal onto the dense surface (ray ±1.5 cells, nearest hit), then collapse with a vertex group weighted 1/importance. Importance is raised on the Head bone's skin region (×4) and on skin-weight seams. Every vertex keeps a weight above 0, which avoids the stall listed under Rejected. A nearest-point snap stalls the collapse at about 8k triangles, because it pulls vertices sideways into folds.
+- **Texture.** Head faces (rigged) or the 15% of the area with the highest colour gradient (props) go to xatlas as a separate mesh scaled by k. This gives the region about 2× texel density, and the rest about 0.85×.
+- **Result over 10 assets.** Mean surface error fell 30–83% and volume error fell 23–73%. On humans the head gained triangle share (24% to 33%). On creatures it did not, since the Head bone covers about 3% of the surface, so creature faces rely on the texture weighting. Rebinding and animating the adaptive meshes is untested.
+
 ## Source density
 
 Remesh from the dense TRELLIS output (`decimationTarget` 300k–500k), not the 20k variant. TRELLIS decimates before anything seals the mesh, and its 20k meshes have pits that bake as black speckles (gravelfist, tuskbeetle). The dense request costs about $0.01 more per creature. Thin feather gaps that the seal bridges bake as light streaks (bladewing); a denser source narrows them but does not remove them.

@@ -5,7 +5,7 @@
 // The scatters are render/deadwood.js (the stump and the log) and render/bones.js.
 //
 // A GENERATED PROP WEARS ITS OWN MAP, not the 128 px atlas. Its colour map ships
-// at 512 px (tools/props/gen/ship.mjs), four times the atlas's side, so it
+// at 256 px (tools/props/gen/ship.mjs), twice the atlas's side, so it
 // cannot be a layer of it and a prop cannot draw through createPropMaterial:
 // each variant is a Lambert with its own `map` on one shared program, and the
 // far tier is a critters.js card photographed off the loaded mesh at runtime

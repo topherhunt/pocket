@@ -21,7 +21,7 @@ import * as creatures from './tools/creatures/workspace.mjs'
 import { buildTreePrompt, TREE_SPECIES as TREE_V9_SPECIES } from './tools/trees/v9/tree-species.mjs'
 import * as treesV9 from './tools/trees/v9/workspace.mjs'
 import { buildPropPrompt, ASPECT_RATIOS as PROP_ASPECT_RATIOS, DEFAULT_FRAME as PROP_DEFAULT_FRAME } from './tools/props/gen/prop-prompt.mjs'
-import { PROPS, CATEGORIES as PROP_CATEGORIES } from './tools/props/gen/prop-roster.mjs'
+import { PROPS, CATEGORIES as PROP_CATEGORIES, TEX_PX_MAX as PROP_TEX_PX_MAX } from './tools/props/gen/prop-roster.mjs'
 import * as props from './tools/props/gen/workspace.mjs'
 
 // Vite loads .env into import.meta.env for client bundles, but NOT into
@@ -1430,7 +1430,7 @@ function propGen() {
         categories: PROP_CATEGORIES,
         aspectRatios: PROP_ASPECT_RATIOS,
         defaultFrame: PROP_DEFAULT_FRAME,
-        texPx: { max: TEX_PX_MAX, small: TEX_PX_SMALL },
+        texPx: { max: PROP_TEX_PX_MAX, small: TEX_PX_SMALL },
         imageModels: IMAGE_MODELS,
         credits: {
           meshTextured: tripoCredits({ step: 'mesh', texture: true }),

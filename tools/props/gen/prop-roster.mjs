@@ -7,9 +7,9 @@
 // `texPx` is the side of the colour map a prop SHIPS with and the bench
 // previews it at that size. `delight` ships the map with its baked top-down
 // light flattened against the mesh (delight.mjs; preview it bare first). Absent means TEX_PX_MAX; a mushroom is a few
-// pixels tall in the world and is designated TEX_PX_SMALL. The cap and the
-// designation are the creature roster's, imported rather than copied, so one
-// number governs every generated asset. `cut` and `glass` name pieces of the
+// pixels tall in the world and is designated TEX_PX_SMALL. The cap is the
+// creatures' roster tile (ship-roster.mjs TILE): a prop never out-resolves a
+// creature. `cut` and `glass` name pieces of the
 // pick by a vertex-near point in its own frame, to drop or to paint their red
 // as dark glass (pieces.mjs); a new pick wants them measured again.
 //
@@ -24,9 +24,10 @@
 // to be written here.
 // ---------------------------------------------------------------------------
 
-import { TEX_PX_MAX, TEX_PX_SMALL } from '../../creatures/creature-roster.mjs'
+import { TEX_PX_SMALL } from '../../creatures/creature-roster.mjs'
 
-export { TEX_PX_MAX, TEX_PX_SMALL }
+export { TEX_PX_SMALL }
+export const TEX_PX_MAX = 256
 
 export const CATEGORIES = ['deadwood', 'mushroom', 'bones', 'cave', 'other']
 
