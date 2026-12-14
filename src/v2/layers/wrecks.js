@@ -4,15 +4,15 @@ import { smoothstep } from '../../sim/mathx.js'
 import { WORLD_HALF } from '../config.js'
 import { OPENING } from './opening.js'
 
-// Each piece's longest side in metres and how many remesh tiers shipped (a remesh drops a tier no seal holds). Every piece is laid with its long axis on local +x (render/wrecks.js turns the mast's off z); a hull half's intact end, stem or transom, is its +x end. The props' crates, barrels, sacks and rope coils are town-props.js's TOWN_PROPS.
+// Each piece's longest side in metres. Every piece is laid with its long axis on local +x (render/wrecks.js turns the mast's off z); a hull half's intact end, stem or transom, is its +x end. The props' crates, barrels, sacks and rope coils are town-props.js's TOWN_PROPS.
 export const WRECK_KIT = {
-  'hull-bow': { size: 12, tiers: 3 },
-  'hull-stern': { size: 12, tiers: 3 },
-  'mast-broken': { size: 14, tiers: 3 },
-  'yard-sail': { size: 9, tiers: 3 },
-  'sailcloth-heap': { size: 3, tiers: 3 },
-  'plank-debris': { size: 2.5, tiers: 2 },
-  'sea-chest': { size: 0.9, tiers: 3 },
+  'hull-bow': { size: 12 },
+  'hull-stern': { size: 12 },
+  'mast-broken': { size: 14 },
+  'yard-sail': { size: 9 },
+  'sailcloth-heap': { size: 3 },
+  'plank-debris': { size: 2.5 },
+  'sea-chest': { size: 0.9 },
 }
 
 // The hull's two halves lie along the tideline, `out` m seaward of the first wet ground, rolled `roll` radians onto their seaward side so the deck faces the cove, their broken ends `overlap` m into each other, settled `sink` m into the ground. The cargo spills up the shingle `spill` m inland of the tideline where it lands and `fan` m to either side of its middle, never within `keep` m of the spawn.

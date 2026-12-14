@@ -1,8 +1,9 @@
 /**
- * Every image of a mesh manifest (default props-mesh) to remeshed LOD tiers (DESIGN §29, §43).
+ * Every image of a mesh manifest (default props-mesh) to its sealed remesh tier, the frame and budget
+ * tools/mesh/adaptive/build.mjs builds the shipped LOD0 at (DESIGN §29, §43).
  *
  *   node --env-file=.env tools/props/gen/batch-mesh.mjs trellis [--manifest props-mesh] [--concurrency 6] [ids...]   (paid, ~$0.04 each)
- *   node tools/props/gen/batch-mesh.mjs remesh [--manifest props-mesh] [--tiers 1000,500,250] [ids...]             (local, one Blender at a time)
+ *   node tools/props/gen/batch-mesh.mjs remesh [--manifest props-mesh] [--tiers 1000] [ids...]                      (local, one Blender at a time)
  *
  * Every manifest shares work/ and its batch records, keyed by id, so an id
  * another mesh manifest also uses is refused.
@@ -165,7 +166,7 @@ async function remeshAll(images, wantTiers) {
 }
 
 const concurrency = Number(flag('--concurrency', 6))
-const tiers = flag('--tiers', '1000,500,250').split(',').map(Number)
+const tiers = flag('--tiers', '1000').split(',').map(Number)
 const wanted = new Set(rest)
 const images = MANIFEST.images.filter((img) => !wanted.size || wanted.has(img.id))
 if (wanted.size && images.length !== wanted.size) throw new Error(`not in ${MANIFEST_NAME}.json:${[...wanted].filter((id) => !images.some((i) => i.id === id))}`)
@@ -174,4 +175,4 @@ if (phase === 'trellis') {
   if (missing.length) console.log(`no image yet, skipped: ${missing.map((i) => i.id).join(' ')}`)
   await trellisAll(images.filter((img) => !missing.includes(img)), concurrency)
 } else if (phase === 'remesh') await remeshAll(images, tiers)
-else throw new Error('usage: batch-mesh.mjs trellis|remesh [--concurrency 6] [--tiers 1000,500,250] [ids...]')
+else throw new Error('usage: batch-mesh.mjs trellis|remesh [--concurrency 6] [--tiers 1000] [ids...]')

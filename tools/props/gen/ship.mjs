@@ -1,39 +1,30 @@
 // ---------------------------------------------------------------------------
-// Ships picked prop meshes into public/gen-props/, the only bridge between the
-// gitignored prop workspace and the world.
+// Ships props into public/gen-props/, the only bridge between the gitignored
+// prop workspace and the world.
 //
-//   node tools/props/gen/ship.mjs [id ...]
+//   node tools/props/gen/ship.mjs <id ...>
 //
-// Every prop with a picked mesh (or just the ids named) ships as
-// public/gen-props/<id>.glb plus <id>-lod<k>.glb for each decimated tier of the
-// pick's ladder, all packed the way tools/creatures/ship.mjs packs a critter:
-// only the bufferViews the accessors read, one material pointing at
-// <id>.webp -- the pick's colour map boxed to the roster's `texPx` -- as an
-// external EXT_texture_webp image, so the world never decodes Tripo's 2048 JPEG
-// or the ladder's embedded PNGs. A §43 remesh ladder ships its tiers alone,
-// each on its own map (shipRemesh). A roster entry flagged `delight` ships its map
-// with Tripo's baked top-down light taken out first (delight.mjs). An entry's
-// `cut` pieces are dropped from the mesh and its `glass` pieces have their red
-// texels painted dark glass (pieces.mjs). NOT public/props/: `npm run props` wipes that
+// Each prop ships ONE mesh, its adaptive LOD0 (work/<id>/meshes/0-adaptive.glb,
+// built by tools/mesh/adaptive/build.mjs, design/43-remesh.md), as
+// public/gen-props/<id>.glb on <id>.webp, its colour map boxed to the roster's
+// `texPx`, packed the way tools/creatures/ship.mjs packs a critter. Past LOD0 the
+// world draws the prop's baked card (design/05-rendering.md), so no lower tier
+// ships. A roster `delight` flag takes the baked top-down light out of the map
+// (delight.mjs); `cut` pieces are dropped and `glass` pieces have their red texels
+// painted dark glass (pieces.mjs). NOT public/props/: `npm run props` wipes that
 // tree before the Blender build writes it.
 //
-// TWO THINGS DIFFER FROM A CRITTER. The mesh node ships under the IDENTITY, not
-// Tripo's node yaw: a prop's yaw is the scatter's roll, and in its own frame a
-// Tripo mesh is axis-aligned (a log along X, a stump up Y), which is what the
-// world measures its length and radius off (src/v2/render/gen-props.js). And no
-// index is written -- each scatter names its files and carries its own metre
-// band; the roster's `sizeM` only frames the bench.
-//
-// Re-run after picking a new mesh or saving a ladder in gen-prop.html, and
-// commit what it writes. A prop without a pick is skipped and named.
+// The mesh node ships under the IDENTITY: a prop's yaw is the scatter's roll,
+// and in its own frame the mesh is axis-aligned (a log along X, a stump up Y),
+// which is what the world measures its length and radius off (src/v2/render/gen-props.js).
 // ---------------------------------------------------------------------------
 
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { shipTexPx } from './prop-roster.mjs'
-import { listAll, readMeta, readState, workDir } from './workspace.mjs'
-import { packTexture, readGlbChunks, tripoColourJpeg, viewOf } from '../../tripo-pack.mjs'
+import { readMeta, workDir } from './workspace.mjs'
+import { packTexture, readGlbChunks, viewOf } from '../../tripo-pack.mjs'
 import { delightJpeg } from './delight.mjs'
 import { cutPieces, paintGlass } from './pieces.mjs'
 
@@ -51,67 +42,34 @@ function meshNode(id, json) {
   return node
 }
 
-/** The pick's GLB, then each decimated tier of its ladder, packed onto one WebP; or a remesh ladder (§43) alone. */
+/** The prop's adaptive LOD0 on its own colour map. */
 function ship(id) {
   const meta = readMeta(id)
-  const state = readState(id)
-  const { pickedMesh } = state
-  if (path.extname(pickedMesh) !== '.glb') throw new Error(`${id}: picked mesh ${pickedMesh} is not a glb -- the world loads glb only`)
-  const src = path.join(workDir(id), 'meshes', pickedMesh)
-  const entry = (state.meshes ?? []).find((m) => m.file === pickedMesh)
-  if (!entry) throw new Error(`${id}: picked mesh ${pickedMesh} is not in state.json`)
-  const remeshed = (entry.lods ?? []).filter((l) => l.kind === 'remesh')
-  if (remeshed.length) return shipRemesh(id, meta, pickedMesh, remeshed)
-  const lods = (entry.lods ?? []).filter((l) => l.kind === 'decimated')
-  // A decimated tier's pieces are not the pick's, so its points would name other parts or none.
-  if (meta.cut && lods.length) throw new Error(`${id}: a roster \`cut\` and a ladder together, which this shipper does not carry`)
+  const src = path.join(workDir(id), 'meshes', '0-adaptive.glb')
+  if (!fs.existsSync(src)) throw new Error(`${id}: no meshes/0-adaptive.glb -- build it with node tools/mesh/adaptive/build.mjs ${id}`)
   let glb = readGlbChunks(src)
   const notes = []
   if (meta.cut) {
     glb = cutPieces(src, glb.json, glb.bin, meta.cut)
     notes.push(`${glb.cut} tris cut`)
   }
-  const texture = `${id}.webp`
-  const texPx = shipTexPx(meta)
-  const jpeg = tripoColourJpeg(src, glb.json, glb.bin, 0)
-  // The roster's `delight` flag: the map flattened against the mesh's own
-  // facing first, for a pick Tripo painted in its own top-down light.
-  let image = meta.delight ? delightJpeg(src, jpeg).png : jpeg
-  if (meta.delight) notes.push('delighted')
+  const slot = glb.json.materials[0]?.pbrMetallicRoughness?.baseColorTexture
+  if (!slot) throw new Error(`${id}: ${src} has no base colour map`)
+  const tex = glb.json.textures[slot.index]
+  let image = viewOf(glb.json, glb.bin, glb.json.images[tex.source ?? tex.extensions.EXT_texture_webp.source].bufferView)
+  if (meta.delight) {
+    image = delightJpeg(src, image).png
+    notes.push('delighted')
+  }
   if (meta.glass) {
     const glass = paintGlass(src, image, glb.json, glb.bin, meta.glass)
     image = glass.png
     notes.push(`${glass.painted} texels glassed`)
   }
-  packTexture(image, path.join(OUT, texture), texPx)
-  meshNode(id, glb.json)
-  pack(id, src, glb, `${id}.glb`, texture, [`texture ${texPx}px ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`, ...notes].join(', '))
-  for (const lod of lods) {
-    const tier = path.join(workDir(id), 'meshes', `${pickedMesh.replace(/\.glb$/, '')}-lod${lod.level}.glb`)
-    pack(id, tier, readGlbChunks(tier), `${id}-lod${lod.level}.glb`, texture, `${lod.tris} tris`)
-  }
-  return lods.length
-}
-
-/**
- * A remesh ladder: each tier has its own UVs and baked maps, so each ships as
- * <id>-lod<k>.glb on its own <id>-lod<k>.webp colour map, its normal and ORM
- * maps dropped (§43 ships colour only). The dense TRELLIS pick does not ship.
- */
-function shipRemesh(id, meta, pickedMesh, tiers) {
-  if (meta.cut || meta.glass || meta.delight) throw new Error(`${id}: cut, glass or delight on a remesh ladder, which this shipper does not carry`)
+  const texture = `${id}.webp`
   const texPx = shipTexPx(meta)
-  for (const lod of tiers) {
-    const tier = path.join(workDir(id), 'meshes', `${pickedMesh.replace(/\.glb$/, '')}-lod${lod.level}.glb`)
-    const glb = readGlbChunks(tier)
-    const slot = glb.json.materials[0].pbrMetallicRoughness?.baseColorTexture
-    if (!slot) throw new Error(`${id}: ${tier} has no base colour map`)
-    const texture = `${id}-lod${lod.level}.webp`
-    const tex = glb.json.textures[slot.index]
-    packTexture(viewOf(glb.json, glb.bin, glb.json.images[tex.source ?? tex.extensions.EXT_texture_webp.source].bufferView), path.join(OUT, texture), texPx)
-    pack(id, tier, glb, `${id}-lod${lod.level}.glb`, texture, `${lod.tris} tris, texture ${texPx}px ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`)
-  }
-  return tiers.length
+  packTexture(image, path.join(OUT, texture), texPx)
+  pack(id, src, glb, `${id}.glb`, texture, [`texture ${texPx}px ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`, ...notes].join(', '))
 }
 
 /** One GLB (`src`'s chunks, `{ json, bin }`) with only the bufferViews its accessors read, its images replaced by `texture` as an external EXT_texture_webp image, its mesh node under the identity. */
@@ -159,18 +117,7 @@ function pack(id, src, { json, bin }, outName, texture, note) {
   console.log(`ship ${outName}: ${path.basename(src)} (${(fs.statSync(out).size / 1024).toFixed(0)} KB, ${note})`)
 }
 
+const ids = process.argv.slice(2)
+if (!ids.length) throw new Error('name the props to ship: node tools/props/gen/ship.mjs <id ...>')
 fs.mkdirSync(OUT, { recursive: true })
-const asked = process.argv.slice(2)
-const ids = asked.length ? asked : listAll().map((p) => p.id)
-let shipped = 0
-for (const id of ids) {
-  if (!readState(id).pickedMesh) {
-    if (asked.length) throw new Error(`${id}: no picked mesh -- pick one in gen-prop.html first`)
-    console.log(`skip ${id}: no picked mesh`)
-    continue
-  }
-  const lods = ship(id)
-  if (lods === 0) console.log(`  ${id} ships with no ladder -- cut one in gen-prop.html for the world's LOD tiers`)
-  shipped++
-}
-if (!shipped) throw new Error('nothing to ship -- no prop has a picked mesh')
+for (const id of ids) ship(id)

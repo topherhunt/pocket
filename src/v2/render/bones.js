@@ -3,7 +3,7 @@ import THREE from '../../three-instance.js'
 import { boundedRadius, eyeLift, tileOutOfBounds } from './tile-pool.js'
 
 import {
-  GEN_PROP_GLB, GEN_PROP_LODS, PROP_RUNGS, PROP_STEPS, createGenPropMaterial, loadGenProp, propCull, propMeshTiers,
+  GEN_PROP_GLB, PROP_RUNGS, PROP_STEPS, createGenPropMaterial, loadGenProp, propCull, propMeshTiers,
 } from './gen-props.js'
 import { LOD_DEG, distAt, ladderTier } from './critters.js'
 import { cardPicture } from './shared-cards.js'
@@ -48,9 +48,9 @@ const DENSITY = 2e-4
 const TILE = 40
 const KEEP = TILE * TILE * DENSITY
 
-// The ladder's rungs (gen-props.js): two mesh rungs, the card, and past the
-// card culled, so a 3 m skeleton steps at 13 and 27 m and is gone past 216,
-// and the 10 m one holds its card to 719.
+// The ladder's rungs (gen-props.js): the mesh, the card, and past the card
+// culled, so a 3 m skeleton is a card past 27 m and gone past 216, and the
+// 10 m one holds its card to 719.
 export const RUNGS = PROP_RUNGS
 
 // Ghosts the pool carries over its one-per-tile bound, each a step's departing
@@ -135,17 +135,15 @@ const VARIANTS = [
 const cardKind = (v) => (v.kind === 'skeleton' ? 'axial' : 'spun')
 
 /**
- * The bank from the two shipped ladders (gen-props.js's loadGenProp, keyed by
- * VARIANTS' names): mesh tiers pick-first, a card picture per variant
+ * The bank from the two shipped props (gen-props.js's loadGenProp, keyed by
+ * VARIANTS' names): the mesh tier, a card picture per variant
  * (`cards`), and per variant the metres `_seat` works in. Pure, so the gate builds it in node.
  */
 export function bonesBankFrom(ladders) {
   const picks = VARIANTS.map((v) => {
     const ladder = ladders[v.name]
     if (!ladder) throw new Error(`Bones: no ${v.name} ladder`)
-    if (ladder.geometries.length !== GEN_PROP_LODS + 1) {
-      throw new Error(`Bones: the ${v.name} ladder has ${ladder.geometries.length} tiers, expected ${GEN_PROP_LODS + 1}`)
-    }
+    if (ladder.geometries.length !== 1) throw new Error(`Bones: the ${v.name} prop has ${ladder.geometries.length} meshes, expected one`)
     return ladder
   })
   const tiers = propMeshTiers(picks)

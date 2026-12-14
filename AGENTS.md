@@ -8,9 +8,13 @@ small graphics such as pixel art, generate them deterministically in code instea
 assets appropriate to their runtime use: small, stylized, and cheap to load when they are intended
 for the Quest client.
 
-## LOD tiers for new creatures and props
+## Draw calls bind, not triangles
 
-Every added creature, person or generated prop gets its LOD tiers from the adaptive collapse with weighted texels (`design/43-remesh.md` "Adaptive collapse and weighted texels"): triangles spent on the head and joint seams, about twice the texel density on the head (rigged) or the most detailed 15% of the surface (props and headless bodies), at the shipped triangle and texture budget. Build it with `node tools/mesh/pilot/run.mjs <id>` and check it in `tmp/lod-pilot/index.html#<id>` before shipping. The ship step for its output is not built yet; §43 says what it must do.
+On the Quest 2 the limit is draw calls and what the engine supports, not triangles (`design/05-rendering.md` "on a Quest 2 the crossover is not a crossover"). `BatchedMesh` is out for anything shipped: it measured 5 fps against 50-60 as instanced. Anything repeated is an `InstancedMesh` of one shape; textures may differ per instance, the shape may not. A creature, person or prop draws one mesh, its LOD0, then a 2-triangle card in the shared SharedCards pool. A lower mesh tier is another draw call for every shape, so swallow the triangles instead. Static near geometry, such as a village's buildings and props, merges into one mesh. Speak of LODs as the runtime draws them; tiers a ship tool writes and nothing draws are dead weight, not part of the design.
+
+## The mesh for new creatures and props
+
+Every added creature, person or generated prop gets its LOD0 from the adaptive collapse with weighted texels (`design/43-remesh.md` "Adaptive collapse and weighted texels"): triangles spent on the head and joint seams, about twice the texel density on the head (rigged) or the most detailed 15% of the surface (props and headless bodies), at the shipped triangle and texture budget. Build it with `node tools/mesh/adaptive/build.mjs <id>`, check it in `tmp/lod-pilot/index.html#<id>`, then ship it as §43 "Shipping it" says. The tools ship that LOD0 and nothing coarser; what draws past it is `design/05-rendering.md` "What the runtime draws".
 
 ## Topher's rulings
 

@@ -26,9 +26,8 @@ const wet = (x, z) => {
 
 // Each kind's half extents as render/wrecks.js loads it: longest side to its size, long axis on x.
 const half = {}
-for (const [id, { size, tiers }] of Object.entries({ ...WRECK_KIT, ...Object.fromEntries(['crate', 'barrel', 'rope-coil', 'grain-sack'].map((id) => [id, TOWN_PROPS[id]])) })) {
-  check(tiers >= 2, `${id} ships a coarse tier`, `${tiers} tiers`)
-  const p = readShippedAsset(`public/gen-props/${id}-lod1.glb`).pos
+for (const [id, { size }] of Object.entries({ ...WRECK_KIT, ...Object.fromEntries(['crate', 'barrel', 'rope-coil', 'grain-sack'].map((id) => [id, TOWN_PROPS[id]])) })) {
+  const p = readShippedAsset(`public/gen-props/${id}.glb`).pos
   const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[i + k]); mx[k] = Math.max(mx[k], p[i + k]) }
   const ext = mx.map((v, k) => v - mn[k])

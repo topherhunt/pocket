@@ -4,7 +4,7 @@ A generated mesh (Runware TRELLIS, see §27) arrives as a dense, leaky surface w
 
 **This is the decimator to reuse**, with the adaptive collapse and weighted texels below (adopted 2026-12-14). On the first six creatures it held up at every tier. Several look as good or better at 500 triangles than the source does, and none gains holes or bridges. Generated props (§29) and reconstructed solid flora should go through this same pipeline rather than growing their own. Card foliage is the exception (§20): the seal would fill a crown of leaf cards into a blob.
 
-Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls off. The shipping ladder will be LOD0, LOD1 and the impostor card; there is no LOD2.
+Tier levels 1/2/3 are 2000/1000/500 triangles, made to judge how quality falls off. What ships is one tier, the LOD0, then the impostor card (design/05-rendering.md "What the runtime draws"): creatures at 1000, people at 2000, props at 1000 (2000 for the hulls, mast and yard-sail).
 
 ## Requirements
 
@@ -53,14 +53,14 @@ Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. 
 
 ## Adaptive collapse and weighted texels
 
-Every new creature, person and generated prop gets its tiers this way, at the shipped triangle and texel budget. `tools/mesh/pilot/lod_pilot.py` builds one asset; `node tools/mesh/pilot/run.mjs [id ...]` runs it over the shipped roster under the 4 GB watchdog into `tmp/lod-pilot/assets/<id>/`. The id needs its dense `meshes/0.glb`, its current tier, and for a rigged asset `rigged.glb` and `tools/creatures/rigs/<id>.json`. Check each one by eye in `tmp/lod-pilot/index.html#<id>`, with the two toggles and the wireframe. `both.glb` is the result.
+Every new creature, person and generated prop gets its LOD0 this way, at the shipped triangle and texel budget. `tools/mesh/adaptive/adaptive_lod.py` builds one asset; `node tools/mesh/adaptive/build.mjs [id ...]` runs it over the shipped roster under the 4 GB watchdog into `tmp/lod-pilot/assets/<id>/` and installs `both.glb` as the workspace's `meshes/0-adaptive.glb`. The id needs its dense `meshes/0.glb`, its remesh tier at the budget (`0-lod2` for a creature, `0-lod1` for a person or prop), and for a rigged asset `rigged.glb` and `tools/creatures/rigs/<id>.json`. Check each one by eye in `tmp/lod-pilot/index.html#<id>`, with the two toggles and the wireframe.
 
-**Not yet built:** the step that ships `both.glb`. A creature or person needs its adaptive tiers rebound by the rig kit (§44) and re-shipped. A prop needs `both.glb` and its texture filed as `public/gen-props/<id>-lod1.*`. Rebinding and animating an adaptive tier is untested.
+**Shipping it.** A prop: `npm run props:ship -- <id>` packs `0-adaptive.glb` into `public/gen-props/<id>.glb` and `.webp` (§29). A creature or person: the rig kit (§44) binds `0-adaptive.glb` in place of the remesh tier, and the roster ships that one skinned mesh.
 
 - **Mesh.** Seal as above, snap each sealed vertex along its normal onto the dense surface (ray ±1.5 cells, nearest hit), then collapse with a vertex group weighted 1/importance. Importance is raised on the Head bone's skin region (×4) and on skin-weight seams. Every vertex keeps a weight above 0, which avoids the stall listed under Rejected. A nearest-point snap stalls the collapse at about 8k triangles, because it pulls vertices sideways into folds.
 - **Texture.** Head faces (rigged) or the 15% of the area with the highest colour gradient go to xatlas as a separate mesh scaled by k. The gradient region serves props, rigs without a Head bone, and bodies whose Head bone owns no vertex outright (mawgarden, mudnip, pebblekin).
 - **Rig frame.** The rig is turned back by its `tools/creatures/rigs/<id>.json` `frame.yaw`, then matched to the tier by bbox. A shape-fit search for the turn cannot tell the ends of coils and round bodies apart. The rig is bound on another tier, so a mean gap of 2–5% of size is normal.
-- **Normals.** The pilot's tiers take `--normals angle:70` (see step 3).
+- **Normals.** The adaptive tiers take `--normals angle:70` (see step 3).
 - **Result over all 221 assets** (149 creatures, 9 humanoids, 63 props), as medians. Mean surface error fell 58% (creatures), 61% (humanoids) and 58% (snapped props). Volume error fell 51%, 62% and 43%. The weighted region gets about 2× texel density on creatures and humanoids and 1.5× on props; the rest gets 0.83–0.95×. Its triangle share grows from 5% to 9% on creatures and from 17% to 22% on humanoids. No asset got worse. Rebinding and animating the adaptive meshes is untested.
 - **Ten props reject the snap** (the stalls, wells, woodpile, broken mast, outrigger, coconuts, horno). Every snapped seal there self-intersects past 2% of the triangles, so the ladder runs again unsnapped. Unsnapped, the adaptive tier matches the current one, and only the texture weighting helps.
 

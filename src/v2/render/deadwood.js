@@ -2,7 +2,7 @@ import THREE from '../../three-instance.js'
 import { QUANT, boundedRadius, eyeLift, levelFor, poolBound, tileOutOfBounds } from './tile-pool.js'
 
 import {
-  GEN_PROP_GLB, GEN_PROP_LODS, PROP_RUNGS, PROP_STEPS, createGenPropMaterial, loadGenProp, propCull, propMeshTiers,
+  GEN_PROP_GLB, PROP_RUNGS, PROP_STEPS, createGenPropMaterial, loadGenProp, propCull, propMeshTiers,
   propReach,
 } from './gen-props.js'
 import { LOD_DEG, LOD_HYSTERESIS, distAt, ladderTier } from './critters.js'
@@ -39,10 +39,9 @@ import { smoothstep } from '../../sim/mathx.js'
 //    broken base meets the hill. Both sink by their own half-thickness times the
 //    local slope, which closes the uphill gap.
 //
-// 2. THE LADDER IS THE PROPS' (gen-props.js PROP_STEPS): the pick, the shipped
-//    T2 at half its arc, and past it a CARD out to where the animals' card
-//    ends, then culled. Distance is measured from the instance origin, so a
-//    flat ladder had her at a long log's END looking at T1 from arm's length.
+// 2. THE LADDER IS THE PROPS' (gen-props.js PROP_STEPS): the shipped mesh, and
+//    past it a CARD out to where the animals' card ends, then culled. Distance is measured from the instance origin, so a
+//    flat ladder had her at a long log's END looking at a coarse tier from arm's length.
 //    Every step, card included, is
 //    the forest's quarter-second cross-dissolve (`_crossFade`), and each piece
 //    is culled at its own size's range through the rim's per-instance
@@ -112,9 +111,9 @@ const FULL_STEP = 8
 // The size roll's quantiles `keepAt` is sampled at, per variant.
 const KEEP_SAMPLES = 64
 
-// The ladder's rungs (gen-props.js): two mesh rungs, the card, and past the
-// card culled, so a 2 m stump steps at 9 and 18 m and is gone past 144, and a
-// 10 m log holds its card to 720 m.
+// The ladder's rungs (gen-props.js): the mesh, the card, and past the card
+// culled, so a 2 m stump is a card past 18 m and gone past 144, and a 10 m log
+// holds its card to 720 m.
 export const RUNGS = PROP_RUNGS
 // How far past the last mesh rung a tile can still hold a mesh, per metre of its biggest piece.
 const MESH_REACH = propReach(1, RUNGS - 2) * (1 + LOD_HYSTERESIS)
@@ -393,9 +392,8 @@ function logCore(geo, bounds) {
 }
 
 /**
- * The bank from the two shipped ladders (gen-props.js's loadGenProp, keyed by
- * VARIANTS' names): mesh tiers pick-first, every tier's geometries in slot
- * order, a card picture per variant (`cards`, shared-cards.js's cardPicture), and per variant the metres `_seat` works in -- a
+ * The bank from the two shipped props (gen-props.js's loadGenProp, keyed by
+ * VARIANTS' names): the mesh tier's geometries in slot order, a card picture per variant (`cards`, shared-cards.js's cardPicture), and per variant the metres `_seat` works in -- a
  * stump's radius is its widest half so its rim is sampled where the rim is,
  * a log's its core's so the slope burial is the belly's -- the radius the
  * walker meets it at (`solid`: a stump's trunk, see trunkRadius, a log's
@@ -407,9 +405,7 @@ export function deadwoodBankFrom(ladders) {
   const picks = VARIANTS.map((v) => {
     const ladder = ladders[v.name]
     if (!ladder) throw new Error(`Deadwood: no ${v.name} ladder`)
-    if (ladder.geometries.length !== GEN_PROP_LODS + 1) {
-      throw new Error(`Deadwood: the ${v.name} ladder has ${ladder.geometries.length} tiers, expected ${GEN_PROP_LODS + 1}`)
-    }
+    if (ladder.geometries.length !== 1) throw new Error(`Deadwood: the ${v.name} prop has ${ladder.geometries.length} meshes, expected one`)
     return ladder
   })
   const tiers = propMeshTiers(picks)

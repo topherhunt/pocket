@@ -428,12 +428,12 @@ console.log('\nthe ladder')
   const site = e.sites()[0]
   const at = (d) => { e.update(site.ax + site.nx * d, site.ay, site.az + site.nz * d); return e.tierAt[site.id] }
   const fresh = (d) => { e.tierAt[site.id] = -1; return at(d) }
-  const [r0, r1, r2] = ENTRANCE_REACH_M
-  const tiersAt = [at(r0 * 0.5), at(r0 * 1.5), at(r1 * 1.5), at(r2 * 1.5)]
-  check(tiersAt.join(' ') === '0 1 2 3', 'an arch steps down T0, T2, the card, then out', `tiers ${tiersAt.join(' ')} at ${ENTRANCE_REACH_M.join('/')} m`)
-  check([r0, r0, r1, r1, r2, r2].map((r, i) => fresh(r * site.scale + (i % 2 ? 0.25 : -0.25))).join(' ') === '0 1 1 2 2 3', 'an arch swaps at 8, 20 and 100 m times its scale', `scale ${site.scale}`)
+  const [r0, r1] = ENTRANCE_REACH_M
+  const tiersAt = [at(r0 * 0.5), at(r0 * 1.5), at(r1 * 1.5)]
+  check(tiersAt.join(' ') === '0 1 2', 'an arch steps down the mesh, the card, then out', `tiers ${tiersAt.join(' ')} at ${ENTRANCE_REACH_M.join('/')} m`)
+  check([r0, r0, r1, r1].map((r, i) => fresh(r * site.scale + (i % 2 ? 0.25 : -0.25))).join(' ') === '0 1 1 2', 'an arch swaps at 20 and 100 m times its scale', `scale ${site.scale}`)
   check(RUNGS === ENTRANCE_REACH_M.length, 'one reach per rung', '')
-  at(r1 * 1.5)
+  at(r0 * 1.5)
   const cardM = e.batch.getMatrixAt(site.id, new THREE.Matrix4())
   const pos = new THREE.Vector3().setFromMatrixPosition(cardM)
   const along = (pos.x - site.holeX) * site.nx + (pos.z - site.holeZ) * site.nz
@@ -443,8 +443,8 @@ console.log('\nthe ladder')
   check(Math.abs(facing.x - site.nx) < 1e-3 && Math.abs(facing.z - site.nz) < 1e-3, 'facing out along the normal', `${facing.x.toFixed(2)},${facing.z.toFixed(2)} vs ${site.nx.toFixed(2)},${site.nz.toFixed(2)}`)
   check(site.shadow === null || !site.shadow.visible, 'with no shadow sheet on the card', '')
   at(r0 * 0.5)
-  check(e.batch.geoAt[site.id] === 0 && e.cards.stats.used === 0, 'and back at T0 the card instance is gone', `${e.cards.stats.used} cards drawn`)
-  at(r2 * 1.5)
+  check(e.batch.geoAt[site.id] === 0 && e.cards.stats.used === 0, 'and back on the mesh the card instance is gone', `${e.cards.stats.used} cards drawn`)
+  at(r1 * 1.5)
   check(e.tierAt[site.id] === RUNGS && !e.batch.getVisibleAt(site.id), 'culled, the arch is hidden', '')
   at(r0 * 0.5)
   check(e.batch.getVisibleAt(site.id) && e.tris > 0, 'and back in, drawn', `${e.tris} tris`)

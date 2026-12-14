@@ -405,6 +405,7 @@ const st = index.start, STEP = 0.9, TALL = 1.7
 let yaw = 0, pitch = 0, walk = false, settle = false, feet = 0, fall = 0, tall = TALL, calm = 0
 const aim = () => camera.lookAt(camera.position.x + Math.sin(yaw) * Math.cos(pitch), camera.position.y + Math.sin(pitch), camera.position.z + Math.cos(yaw) * Math.cos(pitch))
 function setCam(c) {
+  if (c.length !== 6 || !c.every(Number.isFinite)) throw new Error(`cam wants six numbers (x,y,z of the eye, then of what it looks at), got "${q.get('cam')}"`)
   camera.position.set(c[0], c[1], c[2])
   yaw = Math.atan2(c[3] - c[0], c[5] - c[2]); pitch = Math.atan2(c[4] - c[1], Math.hypot(c[3] - c[0], c[5] - c[2]))
   walk = false; calm = 0; window.__shot = false; aim()

@@ -1,17 +1,32 @@
 ## 5. Rendering architecture
 
-> **Covers:** the quadtree LOD scheme, `LOD.triDeg`, the triangle budget table, `BatchedMesh` vs `InstancedMesh` (and why the Quest 2 answers that question differently), and the prop LOD ladder.
+> **Covers:** what the runtime draws for props, foliage, creatures and people; the quadtree LOD scheme, `LOD.triDeg`, the triangle budget table, `BatchedMesh` vs `InstancedMesh` (and why the Quest 2 answers that question differently), and the older scatters' LOD ladders.
 > **Read this when:** anything renders more or fewer triangles than it did. This is where the budget lives.
 
 ### The load-bearing decisions
 
-1. `THREE.BatchedMesh` **for props,** `InstancedMesh` **for the far card bands.** `InstancedMesh` draws N copies of one geometry. `BatchedMesh` uses `WEBGL_multi_draw` to draw many *different* geometries in one call, provided they share a material. The entire prop library -- every tree variant, rock, building, and LOD tier -- collapses into a handful of draw calls. Per-object frustum culling is built in. LOD switching is `setGeometryIdAt(instanceId, geometryId)`: one call, no rebuild, no change in draw call count. **But** `BatchedMesh` **charges for that culling every frame, per instance, on the CPU** -- see "the crossover" below, which is why the far foliage bands do not use it.
+1. **Draw calls bind on a Quest 2, not triangles,** so anything repeated is an `InstancedMesh` and static near geometry merges. `BatchedMesh` measured 5 fps against 50-60 as instanced in the headset ("the crossover is at zero" below) and is out for anything shipped. See "What the runtime draws".
 2. **One material for all props**, backed by one `sampler2DArray`. See §9.
 3. **Alpha test, never alpha blend, for anything batched.** See §7.
 
 4. **Terrain goes through** `BatchedMesh` **too** -- decided at build step 2, and not what the original draft assumed. See below.
 
 Water, sky, and weather each get their own material and their own draw calls. That is expected and budgeted.
+
+### What the runtime draws
+
+The rule for anything new. Each shape repeated is one `InstancedMesh`; textures may differ per instance (a layer of a map array), the shape may not. A body or prop draws **one mesh, its LOD0, then a 2-triangle card** in the room's one SharedCards pool (`sharedCardsFor`, `src/game/world/card-pool.js`; deploy cards are baked by `src/game/debug/bake-cards.js`), then nothing. A coarser mesh tier between them would be another draw call for every shape, so its triangles are swallowed instead. Speak of LODs as the runtime draws them: a tier a tool writes and nothing draws is dead weight. The LOD0 is §43's adaptive collapse with weighted texels (`node tools/mesh/adaptive/build.mjs <id>`, checked in `tmp/lod-pilot/index.html#<id>`), and the ship tools write that mesh and nothing coarser.
+
+| what | near | far | reach |
+|---|---|---|---|
+| creatures | LOD0, skinned and animated | a baked card (`meshCardRung`) | mesh to `distAt(size, LOD_DEG)` x4, card to x16, then culled with its AI |
+| people (avatars, townsfolk, peers) | LOD0 on the shared human skeleton; skins share its texel weighting | a baked card | as creatures |
+| generated props (gen-props scatters, rowboats) | LOD0 | a baked spun card | `PROP_STEPS` in `gen-props.js`: mesh to 9 sizes (`propReach(size, 0)`), card to 72 (`propCull`) |
+| towns' and wrecks' props | merged, one mesh per cut, within `TOWN_BANDS.near` (60 m) of the group's edge | each piece a spun card to its own `propCull(size)`, its arc on a Quest 2 eye buffer | the merge holds until the cards have dissolved in (`src/game/world/wrecks.js`) |
+
+**Planned, not built:** a shared multi-card mid LOD per creature body plan, between LOD0 and the far card. **Undecided:** large objects may need a hard-coded cull distance on top of `propCull`'s arc rule.
+
+**Exceptions: procedural trees, rocks, ferns and grass, and procedural houses when they come.** They are generated per tier rather than collapsed from one mesh, so a tier is cheap to make, and their dense populations were tuned on their own terms; their ladders are the tables below. **Not yet on the rule:** frogs, spiders and leafkin (their own skinned ladders), snowmen and hobs (`critterTier`'s four mesh rungs), mushrooms (two mesh rungs, §24), and the crafted town props (`craft-props.js`), which still build a coarse tier that nothing draws.
 
 ### Terrain is batched, for the same reason props are
 
@@ -172,7 +187,7 @@ The pool is now heavily oversized for the default -- 163 slots used of 768 -- be
 
 Regenerate the table with `node scripts/probe-trideg.mjs`.
 
-**Prop LOD: mesh tiers and then the impostor, and how many of each is per size class.** Derived in `scripts/probe-prop-lod.mjs`, which prints the whole argument; the short version is below. The table this replaces assumed one chain served every prop and that triangles were what forced the crossovers. Neither is true.
+**Procedural prop and foliage LOD (the exceptions in "What the runtime draws"): mesh tiers and then the impostor, and how many of each is per size class.** Derived in `scripts/probe-prop-lod.mjs`, which prints the whole argument; the short version is below. The table this replaces assumed one chain served every prop and that triangles were what forced the crossovers. Neither is true.
 
 **Four classes, and foliage is split three ways by SIZE rather than by whether it is a plant.** A fern is not a grass tuft with a different texture -- it is 20x the volume, and giving them one triangle budget starved the fern to feed the grass. The `small` row below used to read "grass, ferns, flowers | 16 tris", and the shipped fern generator produces 28 to 108 depending on tier and variant.
 
@@ -222,11 +237,11 @@ These thresholds are deliberately tighter than a pixel-error argument gives: hol
 
 **An animated body may take a card, but only one rung past the last mesh.** A card does not move, and a creature standing perfectly still among creatures that are walking reads as broken in a way that a coarse mesh never does -- so the card is kept out of every band where that reads. `CARD_RUNGS = LOD_RUNGS + 1` puts it below the four mesh rungs, holding from 1.6 degrees of arc to 0.8, where the body is a dozen pixels tall and the stride it is not taking is under a pixel. What it buys is not triangles but REACH: a stag's meshes end at 80 m, and with the rung the herd she is walking toward dissolves in at 160 rather than appearing at 80 -- which is the whole of why it was added, the hare's 18 m being the case that made it unbearable. The animal behind the card is unchanged and still wandering, grazing and going home; only its body is cheaper. Wildlife and the striders take the card with NO mid rungs (tier 0, then the card; `meshCardRung`), and so do the spiders, whose one drawn mesh tier covers all four mesh rungs -- a 0.3 m spider is the mesh to 10.8 m, the card to 21.6 and gone past it, a 0.1 m one to 3.6 and 7.2; the snowmen do not, and for a 4 m snowman at 72 m there is nothing yet to fix.
 
-**A placed prop with a card walks the same rule on three rungs of its own spacing.** The gen-prop scatters (deadwood, bones; §29) call `ladderTier` with gen-props.js's `PROP_STEPS`: the pick to the same 12.7-degree arc, the shipped T2 to half that arc (9 sizes, where a piece is about as tall on a headset as the card has texels), then the card holding to 72 sizes, the animals' card reach, then culled -- by its own size, through the rim's per-instance fade, not by the tile grid, which reaches the bank's biggest piece's cull and holds mostly hidden instances. The shipped T1 and T3 are not drawn: on an instanced prop every rung is a draw call per variant. A 2 m stump is a card from 18 m and gone at 144; a 10 m log a card from 90 m to 720. Deadwood's graded thinning runs in the same units -- every piece stands to half its card's reach and is thinned as 1/d past it in its own arc (`FULL_STEP`, §21), so a rank drawn in metres cannot take an 8 m stump at 100 m with 500 m of card unshown, the trap the rocks floor their rank against below. The older scatters keep their own bands, and read as arcs they are not one ladder but four, an order of magnitude apart, because what each buys per triangle differs by that much:
+**A placed prop with a card walks the same rule on two rungs of its own spacing.** The gen-prop scatters (deadwood, bones; §29) call `ladderTier` with gen-props.js's `PROP_STEPS`: the one shipped mesh to half the creatures' 12.7-degree arc (9 sizes, where a piece is about as tall on a headset as the card has texels), then the card holding to 72 sizes, the animals' card reach, then culled -- by its own size, through the rim's per-instance fade, not by the tile grid, which reaches the bank's biggest piece's cull and holds mostly hidden instances. A 2 m stump is a card from 18 m and gone at 144; a 10 m log a card from 90 m to 720. Deadwood's graded thinning runs in the same units -- every piece stands to half its card's reach and is thinned as 1/d past it in its own arc (`FULL_STEP`, §21), so a rank drawn in metres cannot take an 8 m stump at 100 m with 500 m of card unshown, the trap the rocks floor their rank against below. The older scatters keep their own bands, and read as arcs they are not one ladder but four, an order of magnitude apart, because what each buys per triangle differs by that much:
 
 | layer | size measured | mesh rungs end at | last tier to | as arc of the piece |
 |---|---|---|---|---|
-| creatures, deadwood, bones | longest axis | 12.7 / 6.4 / 3.2 / 1.6 deg | card to 0.8 deg, then culled | the standard |
+| creatures (`critterTier`), deadwood, bones | longest axis | 12.7 / 6.4 / 3.2 / 1.6 deg (deadwood and bones: 6.4) | card to 0.8 deg, then culled | the standard |
 | rocks (`ROCK_LOD_AT` 3 / 18 m per m) | rock size | 19.1 / 3.2 deg | card, per-bed radius | T320 ends early; T80 runs to the standard's rung 2 |
 | ferns (`LOD_BANDS` 5 / 10 m, 0.55 m fern) | none, absolute | 6.3 / 3.2 deg | card to 90 m, 0.4 deg, thinned by the density field | rungs 1-2 of the standard for a median fern; LOD0 stops early on purpose (frond arc legible to 5 m) |
 | trees (`LOD_BANDS` 8 / 24 m, ~8 m tree) | none, absolute | 53 / 19 deg | card to 1.5 km, 0.3 deg | four times the standard's arc: a 550-triangle tree at 0.05/m^2 cannot afford 12.7 deg (36 m of LOD0, twenty times the mesh trees) |

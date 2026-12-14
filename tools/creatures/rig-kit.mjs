@@ -7,7 +7,7 @@
  *   probe  <id>                      numbers in the canonical frame: bbox, side profile, horizontal slices
  *   trace  <id> --from x,y,z --to x,y,z [--n 5]   joint positions along the body tube between two surface points
  *   view   <id> [--bones] [--views side,top,front]  Blender renders with a grid, and the skeleton when --bones
- *   bind   <id>                      Blender: skin all three tiers to the skeleton -> work/<id>/rig-fixed.glb + rig-map.json
+ *   bind   <id>                      Blender: skin the tiers (the adaptive LOD0 alone, once built) to the skeleton -> work/<id>/rig-fixed.glb + rig-map.json
  *   clips  <id> [--sheet [--view side|front|quarter|right]] [clip ...]  build the clip list, print foot diagnostics, optional contact sheets
  *   pack   <id>                      merge every anim-*.glb into work/<id>/rigged.glb for the review page
  *   all    <id> [--sheet]            bind + clips + pack
@@ -48,8 +48,13 @@ const writeRig = (id, rig) => fs.writeFileSync(rigFileOf(id), `${JSON.stringify(
 
 // --- the mesh, in the canonical frame ---------------------------------------
 
-/** A creature's tiers from batch-mesh's index; a person, meshed by tools/peoples/mesh.mjs, records them in its state.json instead. */
+/**
+ * The tiers to bind: the adaptive LOD0 alone once tools/mesh/adaptive/build.mjs has installed it (design/43-remesh.md), else the remesh
+ * tiers from batch-mesh's index or, for a person meshed by tools/peoples/mesh.mjs, its state.json. All share the dense source's frame.
+ */
 function tierFiles(id) {
+  const adaptive = path.join(WORK, id, 'meshes', '0-adaptive.glb')
+  if (fs.existsSync(adaptive)) return [{ tris: loadPositions(adaptive).I.length / 3, file: adaptive }]
   const remesh = JSON.parse(fs.readFileSync(path.join(WORK, 'batch-remesh.json'), 'utf8'))[id]
   if (remesh?.tiers?.length) return remesh.tiers.map((t) => ({ tris: t.tris, file: path.join(WORK, id, 'meshes', t.file) }))
   const stateFile = path.join(WORK, id, 'state.json')

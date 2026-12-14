@@ -1,7 +1,6 @@
-// A shipped prop's ladder read off public/gen-props/ in node, in the frame
-// src/v2/render/gen-props.js's loadGenProp puts it in in the browser: the pick
-// centred over its feet at y = 0, every tier moved by the pick's own move, the
-// long axis turned onto Z on request. The GLBs are tools/props/gen/ship.mjs's,
+// A shipped prop read off public/gen-props/ in node, in the frame
+// src/v2/render/gen-props.js's loadGenProp puts it in in the browser: centred
+// over its feet at y = 0, the long axis turned onto Z on request. The GLBs are tools/props/gen/ship.mjs's,
 // so the one mesh node is under the identity and its accessors are plain
 // float32 arrays. The colour map is a stub -- a gate builds materials it never
 // draws through.
@@ -11,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import * as THREE from 'three'
 import { readAccessor } from '../../tools/creatures/apply-rig-edit.mjs'
 import { readGlbChunks } from '../../tools/tripo-pack.mjs'
-import { GEN_PROP_LODS, ladderBounds, ladderGeometries } from '../../src/v2/render/gen-props.js'
+import { ladderBounds, ladderGeometries } from '../../src/v2/render/gen-props.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const GEN_PROPS_DIR = path.join(ROOT, 'public/gen-props')
@@ -44,8 +43,6 @@ export function readShippedAsset(file, { origin = null } = {}) {
 /** loadGenProp's answer for the prop `id`, off the files on disk: `{ geometries, map, bounds }`. */
 export function readShippedLadder(id, { longAxisZ = false } = {}) {
   const pick = readShippedAsset(path.join(GEN_PROPS_DIR, `${id}.glb`))
-  const lods = Array.from({ length: GEN_PROP_LODS }, (_, k) =>
-    readShippedAsset(path.join(GEN_PROPS_DIR, `${id}-lod${k + 1}.glb`), { origin: pick.origin }))
-  const geometries = ladderGeometries([pick, ...lods], { longAxisZ })
+  const geometries = ladderGeometries([pick], { longAxisZ })
   return { geometries, map: pick.map, bounds: ladderBounds(geometries[0]) }
 }

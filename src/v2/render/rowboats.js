@@ -67,8 +67,8 @@ export const DRAFT = 0.098
 // midships, on top of the draft.
 export const KEEL_CLEAR = 0.3
 
-// The rungs: the pick to the props' second reach, the card to their last.
-const STEPS = [PROP_STEPS[1], PROP_STEPS[PROP_STEPS.length - 1]]
+// The rungs: the props' own, the mesh and then the card.
+const STEPS = PROP_STEPS
 export const RUNGS = STEPS.length
 // The shares of the roll about the keel and the turn about Y toward her eye the card takes: a whole roll would lay a boat seen from above flat on the water, and no turn would show one seen end-on as a sliver.
 export const CARD_ROLL = 0.5
@@ -932,7 +932,7 @@ export class Rowboats {
       pool: this.maxInstances,
       used: this.maxInstances - this.freeCount,
       radius: this.radius,
-      meshReach: propReach(LENGTH[1], 1),
+      meshReach: propReach(LENGTH[1], 0),
       bankKB: Math.round(this.bank.bytes / 1024),
       buildMs: this.buildMs,
       placeMs: this.placeMs,

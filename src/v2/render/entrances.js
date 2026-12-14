@@ -1,6 +1,6 @@
 import THREE from '../../three-instance.js'
 
-import { GEN_PROP_LODS, PROP_RUNGS, createGenPropMaterial, ladderTris, loadGenProp, propCull } from './gen-props.js'
+import { PROP_RUNGS, createGenPropMaterial, ladderTris, loadGenProp, propCull } from './gen-props.js'
 import { ladderTier } from './critters.js'
 import { cardPicture } from './shared-cards.js'
 import { mulberry32 } from '../../sim/mathx.js'
@@ -31,7 +31,7 @@ import { WALK } from '../walk.js'
 // ring it is a black shape on the boulder, and wherever it falls short a rim
 // of stone shows inside the ring.
 //
-// Drawn on ENTRANCE_REACH_M's ladder: the shipped T0 and T2, then a FIXED card
+// Drawn on ENTRANCE_REACH_M's ladder: the shipped mesh, then a FIXED card
 // of the arch and its hole seen from the front (shared-cards.js), set
 // CARD_OUT_M out of the face so it never fights the stone. An arch is on a
 // wall, and a card spun to her would stand out of it. A rung switch is a
@@ -41,11 +41,9 @@ import { WALK } from '../walk.js'
 // ---------------------------------------------------------------------------
 
 export const MOUTH_GLB = 'gen-props/cave-mouth.glb'
-// Shipped tiers drawn as meshes, in rung order; the card is the rung after them.
-export const MOUTH_TIERS = [0, 2]
 export const RUNGS = PROP_RUNGS
-// Metres a 1x arch holds each rung to (T0, T2, card), times the site's scale; past the last it is not drawn.
-export const ENTRANCE_REACH_M = [8, 20, 100]
+// Metres a 1x arch holds each rung to (mesh, card), times the site's scale; past the last it is not drawn.
+export const ENTRANCE_REACH_M = [20, 100]
 // How far out of the face, per unit of scale and on top of its bulge, the far card stands.
 export const CARD_OUT_M = 1
 
@@ -130,16 +128,16 @@ const hollowKey = (x, z) => `hollow:${Math.fround(x).toFixed(1)}:${Math.fround(z
 // Pieces of one kind the resident mouths may stand at once; the trees' `plantRoom`.
 export const SCREEN_POOL = POOL * SCREEN.count
 
-/** The bank from the shipped ladder (gen-props.js loadGenProp): the drawn tiers, the scale to MOUTH_HEIGHT_M, the map. Pure, so the gate builds it in node. */
+/** The bank from the shipped prop (gen-props.js loadGenProp): the mesh tier, the scale to MOUTH_HEIGHT_M, the map. Pure, so the gate builds it in node. */
 export function mouthBankFrom(ladder) {
-  if (!ladder || ladder.geometries.length !== GEN_PROP_LODS + 1) {
-    throw new Error(`Entrances: the mouth ladder has ${ladder?.geometries?.length ?? 0} tiers, expected ${GEN_PROP_LODS + 1}`)
+  if (!ladder || ladder.geometries.length !== 1) {
+    throw new Error(`Entrances: the mouth prop has ${ladder?.geometries?.length ?? 0} meshes, expected one`)
   }
   const b = ladder.bounds
   // The passage runs along the pick's X: the ring of stones spans Z and stands in Y.
   if (!(b.long > b.width)) throw new Error(`Entrances: the mouth pick's ring must span Z, got ${b.width.toFixed(2)} x ${b.long.toFixed(2)}`)
   const scale = MOUTH_HEIGHT_M / b.height
-  const geometries = MOUTH_TIERS.map((t) => ladder.geometries[t])
+  const geometries = ladder.geometries
   return {
     tiers: geometries.map((g) => ({ geometries: [g] })),
     tris: ladderTris(geometries),

@@ -16,7 +16,7 @@ import {
   Bones, RUNGS, SKELETON_LENGTH, SKELETON_LENGTH_CAP, SKULL_SIZE, bonesBankFrom,
 } from '../src/v2/render/bones.js'
 import { SharedCards } from '../src/v2/render/shared-cards.js'
-import { GEN_PROP_LODS, PROP_MESH_TIERS, PROP_STEPS, propCull, propReach } from '../src/v2/render/gen-props.js'
+import { PROP_MESH_TIERS, PROP_STEPS, propCull, propReach } from '../src/v2/render/gen-props.js'
 import { LOD_DEG, LOD_HYSTERESIS, distAt, ladderTier } from '../src/v2/render/critters.js'
 import { readShippedLadder } from './lib/gen-prop-node.mjs'
 import { taken } from '../src/v2/taken.js'
@@ -71,15 +71,10 @@ const range = (a) => `${Math.min(...a).toFixed(2)}-${Math.max(...a).toFixed(2)} 
   console.log('\nthe shipped bank is built for the scatter that indexes it')
   const bank = shippedBank()
   const lens = bank.tiers.map((t) => t.geometries.length)
-  check(bank.tiers.length === PROP_MESH_TIERS.length && RUNGS === bank.tiers.length + 1 && PROP_MESH_TIERS[0] === 0,
-    'the pick, the drawn decimated tier and the card, one rung each',
-    `shipped tiers ${PROP_MESH_TIERS.join('/')} of ${GEN_PROP_LODS + 1} and the card: ${bank.tiers.length} mesh tiers, ${RUNGS} rungs`)
+  check(bank.tiers.length === PROP_MESH_TIERS.length && bank.tiers.length === 1 && RUNGS === 2,
+    'the shipped mesh and the card, one rung each', `${bank.tiers.length} mesh tiers, ${RUNGS} rungs`)
   check(lens.every((n) => n === 2) && bank.variants.length === 2,
     'every tier carries one geometry per variant slot', `skeleton + skull, tiers ${lens.join('/')}`)
-  const tris = bank.tiers.map((t) => t.geometries.map((g) => g.index.count / 3))
-  check(bank.variants.every((_v, i) => tris.every((t, k) => k === 0 || t[i] < tris[k - 1][i])),
-    'and each mesh tier is coarser than the one before it',
-    bank.variants.map((v, i) => `${v.name} ${tris.map((t) => t[i]).join('/')}`).join(', '))
   const unmeasured = bank.variants.filter((v) => !(v.long > 0 && v.width > 0 && v.height > 0 && v.lodSize > 0))
   check(unmeasured.length === 0, 'every variant carries the metres the scatter seats it by',
     unmeasured.length === 0
@@ -108,13 +103,13 @@ const range = (a) => `${Math.min(...a).toFixed(2)}-${Math.max(...a).toFixed(2)} 
   // Distance is measured from the instance origin at the middle of the find,
   // so a player touching an end of a find of ladder size L is L/2 out. Per
   // metre that is 0.5 whatever the size, so one comparison settles the bank.
-  check(propReach(1, 0) > 0.5, 'and a find is on its finest mesh when the player is touching its end',
-    `T0 holds to ${propReach(1, 0).toFixed(2)}x the ladder size against an end at 0.5x`)
-  // The mesh gives way to the card at half the first rung's arc, the card holds
+  check(propReach(1, 0) > 0.5, 'and a find is on its mesh when the player is touching its end',
+    `the mesh holds to ${propReach(1, 0).toFixed(2)}x the ladder size against an end at 0.5x`)
+  // The mesh gives way to the card at half the animals' LOD_DEG arc, the card holds
   // to the animals' card reach, and past it the find is culled (check-deadwood).
   const cardArc = 2 * Math.atan(1 / (2 * propReach(1, RUNGS - 2))) * 180 / Math.PI
   check(Math.abs(cardArc - LOD_DEG / 2) < 0.05 && PROP_STEPS[RUNGS - 1] === 16 && propCull(1) === propReach(1, RUNGS - 1),
-    'the mesh holds to half the first rung\'s arc, the card to the animals\' card reach, and the cull is the card\'s edge',
+    'the mesh holds to half the animals\' first-rung arc, the card to the animals\' card reach, and the cull is the card\'s edge',
     `per metre: ${Array.from({ length: RUNGS }, (_, k) => propReach(1, k).toFixed(1)).join(' / ')} m; the card takes over at ${cardArc.toFixed(2)} deg`)
 }
 

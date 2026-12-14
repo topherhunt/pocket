@@ -55,6 +55,28 @@ Ground to go down and not up: Topher's proposal, kept to "limited, clearly legib
 
 The gate faults a built thing with no clear ground at an end, a room of 3 cells or more that the clear graph does not reach, a tunnel under 2 m, and a slide that breaks its rules.
 
+## Seed 1
+
+The `joined` bake, gated by `check-v10-walk.mjs 1 --why`; v9's figure in brackets where there is one.
+
+- **Ground.** 372.4 ha can be stood on (352.6); 97.60% is joined to the start both ways (97.50%), 0.44% one-way, 0.02% trap, 1.94% apart. By biome, hectares and share joined: forest 86.2 / 99.79%, canyon 70.6 / 97.60%, jungle 71.8 / 96.38%, desert 74.4 / 98.42%, swamp 23.4 / 98.99%, snow 46.0 / 93.35%.
+- **Snow.** 46.0 ha standable (29.2), 42.9 ha of it joined: the target was 45 to 55. Two frozen chasms, crossed by rope bridges.
+- **Traps and isles.** 13 places trap (769 m2; v9: 8 places, 2,067 m2), 8 of them swamp and 4 snow. 955 isles hold 8.1 ha (1,039 and 7.6 ha), the largest 4,445 m2.
+- **The band.** Faces wholly between 25 and 45 degrees take 0.25% of the land (0.39%): 25 stand over 12 m2 (77), the largest 39 m2 (50), by biome forest 1, canyon 6, jungle 2, desert 6, snow 10. Let stand: floors' edges 0.46% of the land, walls' feet 0.21%, slides 0.02%.
+- **Ways.** 10,436 ways, 267.3 km; 0.32% of their length climbs over 20 degrees and 0.04% over 25 (snow worst, 0.56% and 0.10%). 494 open borders have no clear way across. 4 slides, all sound.
+- **Built.** 220 spans (94 of them rope bridges), 15 arches, 87 tunnels, 187 ladders (200, 16, 124, 164); the repair adds 159 of the ladders (median 5.7 m, tallest 22.2 m) and 75 logs and plank walks. No two hitboxes touch.
+
+## Open
+
+- **The gate fails, 124 faults.** 25 band faces over 12 m2. 122 built things with no clear 2 m ground leading on from an end: 71 repair ladders and 33 repair logs, 9 tunnels, 4 ropes, 2 arches, 2 ladders, 1 plank. 335 rooms of 3 cells or more are reached only over ground under 2 m wide (largest 58 cells, desert, at 1202, 336).
+- **Clearance is measured, not met.** 494 open borders have no clear way and 1,858 rooms (4,026 cells) are off the clear graph. `widen` opens 372 borders; the rest still pinch.
+- **Snow** is at the bottom of its target on the standable measure and under it on the joined one, and it holds 423 of the 780 apart places. There are no pinnacles joined by rope bridges; the chasm is the one set piece. Its floor is apart ground, and its ice has not been seen in a still.
+- **Canyon.** The flares are subtle from the air and have not been judged from the ground. The share of walls that bank is v9's.
+- **Desert.** Dunes read low from eye height, and a slide's pale paint ends at a hard edge where its flank eases out. Of the 6 desert band faces left, the two probed are lee faces of 25 to 30 degrees; the rest are not diagnosed.
+- **No cap** is set on what is let stand in the band.
+- **From v9:** a swamp shoal whose gate a river drowns, repair ladders over 5 m, isles by the hundred.
+- One seed; nothing in the game reads it; Quest 2 cost unmeasured; not yet judged by Topher.
+
 ## Running it
 
 ```

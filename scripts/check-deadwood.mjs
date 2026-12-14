@@ -69,7 +69,7 @@ import {
 import { impostorCardExtents } from '../src/props/impostor.js'
 import { Deadwood, RUNGS, SNAG_HEIGHT, LOG_LENGTH, deadwoodBankFrom } from '../src/v2/render/deadwood.js'
 import { SharedCards } from '../src/v2/render/shared-cards.js'
-import { GEN_PROP_LODS, PROP_MESH_TIERS, PROP_STEPS, propCull, propReach } from '../src/v2/render/gen-props.js'
+import { PROP_MESH_TIERS, PROP_STEPS, propCull, propReach } from '../src/v2/render/gen-props.js'
 import { LOD_DEG, LOD_HYSTERESIS, distAt, ladderTier } from '../src/v2/render/critters.js'
 import { readShippedLadder } from './lib/gen-prop-node.mjs'
 import { WalkSurface, WALK } from '../src/v2/walk.js'
@@ -805,9 +805,8 @@ const get = (name, tier) => built.get(`${name}/${tier}`)
 // What the world's scatter actually draws: the generated stump and log off
 // public/gen-props/, read in node exactly as loadGenProp frames them, through
 // the same deadwoodBankFrom the browser uses. Same three hazards as above, on
-// the files that ship rather than on a generator -- and the ladder is four
-// decimated tiers plus a card now, not the bench's three: the stump's one
-// spun quad, the log's length on two quads crossed about its core.
+// the files that ship rather than on a generator: one mesh and a card, the
+// stump's one spun quad, the log's length on two quads crossed about its core.
 /** The shipped bank, fresh: the scatter takes its geometries by reference and disposes them. */
 const shippedBank = () => deadwoodBankFrom({
   stump: readShippedLadder('stump-rotting'),
@@ -818,16 +817,10 @@ const shippedBank = () => deadwoodBankFrom({
 
   const bank = shippedBank()
   const lens = bank.tiers.map((t) => t.geometries.length)
-  check(bank.tiers.length === PROP_MESH_TIERS.length && RUNGS === bank.tiers.length + 1 && PROP_MESH_TIERS[0] === 0,
-    'the pick, the drawn decimated tier and the card, one rung each',
-    `shipped tiers ${PROP_MESH_TIERS.join('/')} of ${GEN_PROP_LODS + 1} and the card: ${bank.tiers.length} mesh tiers, ${RUNGS} rungs`)
+  check(bank.tiers.length === PROP_MESH_TIERS.length && bank.tiers.length === 1 && RUNGS === 2,
+    'the shipped mesh and the card, one rung each', `${bank.tiers.length} mesh tiers, ${RUNGS} rungs`)
   check(lens.every((n) => n === 2) && bank.variants.length === 2,
     'every tier carries one geometry per variant slot', `stump + log, tiers ${lens.join('/')}`)
-  const tris = bank.tiers.map((t) => t.geometries.map((g) => g.index.count / 3))
-  const descending = bank.variants.every((_v, i) =>
-    tris.slice(0, -1).every((t, k) => k === 0 || t[i] < tris[k - 1][i]))
-  check(descending, 'and each mesh tier is coarser than the one before it',
-    bank.variants.map((v, i) => `${v.name} ${tris.slice(0, -1).map((t) => t[i]).join('/')}`).join(', '))
 
   const unmeasured = bank.variants.filter((v) =>
     !(v.long > 0 && v.height > 0 && v.radius > 0 && v.lodSize > 0))
@@ -868,17 +861,17 @@ const shippedBank = () => deadwoodBankFrom({
   // get to a piece of ladder size L while still being outside it is L/2 -- at
   // its tip. Under a FLAT ladder that number grew with the piece and the
   // threshold did not, which is how a player touching a 20 m log's end was
-  // looking at T1. Per metre, the tip is at 0.5 whatever the size is, so one
+  // looking at a coarse tier. Per metre, the tip is at 0.5 whatever the size is, so one
   // comparison against the first rung settles it for the whole bank.
   check(propReach(1, 0) > 0.5,
-    'and a piece is on its finest mesh when the player is touching its tip',
-    `T0 holds to ${propReach(1, 0).toFixed(2)}x the ladder size against a tip at 0.5x`)
-  // The mesh gives way to the card at half the first rung's arc, where a piece
+    'and a piece is on its mesh when the player is touching its tip',
+    `the mesh holds to ${propReach(1, 0).toFixed(2)}x the ladder size against a tip at 0.5x`)
+  // The mesh gives way to the card at half the animals' LOD_DEG arc, where a piece
   // is about as tall on a headset as the card has texels, and the cull is the
   // card's edge at the animals' card reach (critters.js: LOD_DEG halved four times).
   const cardArc = 2 * Math.atan(1 / (2 * propReach(1, RUNGS - 2))) * 180 / Math.PI
   check(Math.abs(cardArc - LOD_DEG / 2) < 0.05 && PROP_STEPS[RUNGS - 1] === 16 && propCull(1) === propReach(1, RUNGS - 1),
-    'the mesh holds to half the first rung\'s arc, the card to the animals\' card reach, and the cull is the card\'s edge',
+    'the mesh holds to half the animals\' first-rung arc, the card to the animals\' card reach, and the cull is the card\'s edge',
     `per metre: ${Array.from({ length: RUNGS }, (_, k) => propReach(1, k).toFixed(1)).join(' / ')} m; the card takes over at ${cardArc.toFixed(2)} deg`)
 }
 
@@ -1723,7 +1716,7 @@ const MOCK_LAYERS = {
       if (Math.abs(gap - wantGap) > 1e-3) gapWrong++
     }
   }
-  check(steps > 20 && cardSteps > 0 && steps > cardSteps, 'walking steps drawn pieces along the ladder, the card step and the mesh step among them',
+  check(steps > 20 && cardSteps === steps, 'walking steps drawn pieces between their one mesh and the card',
     `${steps} steps, ${cardSteps} on or off the card, ${peak} dissolving at the peak`)
   check(cut === 0, 'and every one of them dissolved rather than cut',
     `${cut} steps with no ghost and no rim fade to stand in for one`)

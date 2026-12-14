@@ -12,7 +12,9 @@ import {
 } from './props/mushroom-texture.js'
 import { buildTextureArray, LAYER, TEX_SIZE } from './textures.js'
 import { createPropMaterial } from './material.js'
-import { propCull, propReach } from './v2/render/gen-props.js'
+import { propCull } from './v2/render/gen-props.js'
+import { MUSHROOM_STEPS } from './v2/render/mushrooms.js'
+import { LOD_DEG, distAt } from './v2/render/critters.js'
 import { grassTexture, wrapLambert } from './preview-stage.js'
 import mushroomSource from './props/mushroom.js?raw'
 import textureSource from './props/mushroom-texture.js?raw'
@@ -760,8 +762,8 @@ function refresh() {
   ])
 
   // The ladder render/v2/mushrooms.js actually walks, in metres FOR THIS
-  // MUSHROOM. The rungs are the animals' arc rule over the span (gen-props.js
-  // propReach), so the metre column moves with the sliders and the pixel column
+  // MUSHROOM. The rungs are the animals' arc rule over the span times
+  // MUSHROOM_STEPS, so the metre column moves with the sliders and the pixel column
   // does not.
   const span = Math.max(m.height, m.spread)
   const meshRows = MUSHROOM_MESH_RADIAL.map((radial, t) => ({
@@ -775,7 +777,7 @@ function refresh() {
   table(document.getElementById('lod'), [
     ['span = max(height, spread)', size(span)],
     ...ladder.map((row, t) => {
-      const out = propReach(span, t)
+      const out = distAt(span, LOD_DEG) * MUSHROOM_STEPS[t]
       const px = apparentPx(span, out)
       return [
         row.name,

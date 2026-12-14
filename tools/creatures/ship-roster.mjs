@@ -3,8 +3,8 @@
 // rigged.glb becomes four shared runtime files in public/creatures/roster/ that
 // src/v2/render/wild-creatures.js draws, one InstancedMesh per species:
 //
-//   roster.json  per-form manifest (size, LOD blocks, clip table, atlas slot)
-//   geo.bin      quantised geometry, two LODs per form, atlas UVs baked in, a glow form's emissive mask
+//   roster.json  per-form manifest (size, the mesh's blocks in `lods[0]`, clip table, atlas slot)
+//   geo.bin      quantised geometry, one mesh per form (its adaptive LOD0), atlas UVs baked in, a glow form's emissive mask
 //   anim.bin     bone-pose texels (RGBA16F): per joint a quaternion and a translation
 //   atlas.webp   one colour atlas, a 256 px tile per form
 //
@@ -28,7 +28,6 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { compose, decompose, invert, localOf, mul, readAccessor, readGlb } from './apply-rig-edit.mjs'
-import { skinnedLadder } from './skin-ladder.mjs'
 import { worldFrame } from './ship-skinned.mjs'
 import { baseName, planOf, tunedSpec } from './anim/build.mjs'
 import { readRigMap, workDir } from './anim/rig-map.mjs'
@@ -38,8 +37,6 @@ const BUILD = path.join(ROOT, 'tmp/roster-build')
 const OUT = path.join(ROOT, 'public/creatures/roster')
 const ROSTER_MD = path.join(ROOT, 'design/pocket/creatures/roster.md')
 
-const LOD0_TRIS = 1000
-const LOD1_TRIS = 280
 const FPS = 12
 const TILE = 256
 const PAD = 4
@@ -198,15 +195,11 @@ function worldOf(rig, pose) {
   return world
 }
 
-/** The mesh whose triangle count is nearest LOD0_TRIS, as plain arrays. */
+/** The one skinned mesh the rig kit bound, the adaptive LOD0 (design/43-remesh.md), as plain arrays. */
 function pickMesh(rig) {
-  const cands = rig.json.nodes.filter((n) => n.mesh !== undefined && n.skin !== undefined).map((n) => {
-    const prim = rig.json.meshes[n.mesh].primitives[0]
-    return { name: n.name, mesh: rig.json.meshes[n.mesh], prim, tris: rig.json.accessors[prim.indices].count / 3 }
-  })
-  if (!cands.length) throw new Error(`${rig.file}: no skinned mesh node`)
-  cands.sort((a, b) => Math.abs(a.tris - LOD0_TRIS) - Math.abs(b.tris - LOD0_TRIS))
-  const { prim, name, mesh } = cands[0]
+  const nodes = rig.json.nodes.filter((n) => n.mesh !== undefined && n.skin !== undefined)
+  if (nodes.length !== 1) throw new Error(`${rig.file}: ${nodes.length} skinned meshes, want the adaptive LOD0 alone -- build it (tools/mesh/adaptive/build.mjs) and rebind (rig-kit.mjs all)`)
+  const { name } = nodes[0], mesh = rig.json.meshes[nodes[0].mesh], prim = mesh.primitives[0]
   const at = (a) => readAccessor(rig.json, rig.bin, a)
   const glow = mesh.extras?.glow ?? null
   if (glow && prim.attributes._GLOW === undefined) throw new Error(`${rig.file}: mesh ${name} has a glow but no _GLOW mask`)
@@ -305,15 +298,8 @@ function shipOne(id) {
   const moveP = (x, y, z) => [(c * x + sn * z + t[0]) * k, (y + t[1]) * k, (c * z - sn * x + t[2]) * k]
   const turnN = (x, y, z) => [c * x + sn * z, y, c * z - sn * x]
 
-  // LODs: the source mesh nearest 1000 triangles, decimated down to LOD1; a source far over 1000 is cut to LOD0 as well.
-  const whole = {
-    positions: Array.from(src.positions), normals: Array.from(src.normals), uvs: Array.from(src.uvs),
-    indices: Array.from(src.indices), joints: Array.from(src.joints), weights: Array.from(src.weights),
-  }
-  const tris = whole.indices.length / 3
-  const fractions = tris > LOD0_TRIS * 1.15 ? [LOD0_TRIS / tris, LOD1_TRIS / tris] : [LOD1_TRIS / tris]
-  const ladder = skinnedLadder(whole, fractions)
-  const lods = tris > LOD0_TRIS * 1.15 ? [ladder[1], ladder[2]] : [ladder[0], ladder[1]]
+  // One mesh; past it the runtime draws the shared-pool card (design/05-rendering.md "What the runtime draws").
+  const lods = [src]
 
   const geo = new Bytes()
   const lodMeta = []
@@ -357,7 +343,7 @@ function shipOne(id) {
       wgt[i * 4 + big] += 255 - sum
     }
     // Glow forms only: the rig kit's per-vertex emissive mask, 0-255.
-    const glw = src.glow ? Uint8Array.from({ length: n }, (_, i) => Math.round(src.glowMask[lod.sourceVertex ? lod.sourceVertex[i] : i] * 255)) : null
+    const glw = src.glow ? Uint8Array.from({ length: n }, (_, i) => Math.round(src.glowMask[i] * 255)) : null
     const idx = Uint16Array.from(lod.indices)
     if (n > 65535) throw new Error(`${id}: ${n} vertices does not fit a 16-bit index`)
     lodMeta.push({

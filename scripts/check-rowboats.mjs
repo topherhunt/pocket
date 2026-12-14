@@ -93,9 +93,9 @@ const eachBoat = (r, fn) => {
   const ext = critterCardExtents(b)
   check(c.kind === 'axial' && c.roll === CARD_ROLL && CARD_ROLL === 0.5 && c.turn === CARD_TURN && CARD_TURN === 0.25 && 2 * c.hw >= b.long - 1e-3 && 2 * c.hh >= b.height - 1e-3 && Math.abs(c.cy - (ext.y0 + ext.y1) / 2) < 1e-6,
     'the card is one axial picture the boat\'s length and height, centred on its bake, turned a quarter and rolled half way', `${c.kind}, roll ${c.roll}, turn ${c.turn}, ${(2 * c.hw).toFixed(2)} x ${(2 * c.hh).toFixed(2)} at y ${c.cy.toFixed(2)}`)
-  check(Math.abs(propReach(1, 1) - distAt(1, LOD_DEG) * PROP_STEPS[1]) < 1e-9 && rowboatCull(1) === propReach(1, PROP_STEPS.length - 1),
-    'the mesh holds to the props\' second rung and the card to their card reach',
-    `per metre of length: mesh to ${propReach(1, 1).toFixed(1)} m, culled at ${rowboatCull(1).toFixed(1)} m; a ${LENGTH[1]} m boat is gone past ${rowboatCull(LENGTH[1]).toFixed(0)} m`)
+  check(Math.abs(propReach(1, 0) - distAt(1, LOD_DEG) * PROP_STEPS[0]) < 1e-9 && rowboatCull(1) === propReach(1, PROP_STEPS.length - 1),
+    'the mesh holds to the props\' mesh rung and the card to their card reach',
+    `per metre of length: mesh to ${propReach(1, 0).toFixed(1)} m, culled at ${rowboatCull(1).toFixed(1)} m; a ${LENGTH[1]} m boat is gone past ${rowboatCull(LENGTH[1]).toFixed(0)} m`)
   for (const t of bank.tiers) for (const g of t.geometries) g.dispose()
 }
 
@@ -211,12 +211,12 @@ const eachBoat = (r, fn) => {
       if (a.rim.isHidden(id)) return
       const d = Math.hypot(a.instX[id] - cx, a.instY[id] - EYE, a.instZ[id] - cz)
       seen++
-      const want = d / (1 - LOD_HYSTERESIS) <= propReach(a.instSize[id], 1) ? 0 : 1
+      const want = d / (1 - LOD_HYSTERESIS) <= propReach(a.instSize[id], 0) ? 0 : 1
       if (a.tierAt[id] > want) wrong.push(`${a.instSize[id].toFixed(1)} m at ${d.toFixed(1)} m on T${a.tierAt[id]}`)
     })
   }
   check(seen >= 4, 'walked enough moored boats to measure the ladder', `${seen} instance-frames`)
-  check(wrong.length === 0, 'no boat is a card while its mesh is still due', wrong.length === 0 ? `mesh to ${propReach(LENGTH[1], 1).toFixed(0)} m on a ${LENGTH[1]} m boat` : wrong.slice(0, 3).join('; '))
+  check(wrong.length === 0, 'no boat is a card while its mesh is still due', wrong.length === 0 ? `mesh to ${propReach(LENGTH[1], 0).toFixed(0)} m on a ${LENGTH[1]} m boat` : wrong.slice(0, 3).join('; '))
   check(a.tris > 0, 'and the frame counts the triangles it draws', `${a.tris}`)
   // The far tier is drawn by the shared card quad wearing the boat's picture, not by a mesh of the boats' own.
   let carded = 0

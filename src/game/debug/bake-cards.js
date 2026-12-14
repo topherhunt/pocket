@@ -4,8 +4,9 @@ import { cardSpecies, cardStats, packCards, recordCards } from '../../props/card
 import { createSession } from '../xr/session.js'
 import { loadFoliageArt } from '../world/foliage-art.js'
 import { bakeRosterCards } from '../world/creatures.js'
+import { bakePropCards } from '../world/wrecks.js'
 
-/** Records every flora species (flora bank, pine, ship fern) and every roster form. Sets `window.__cards = { done, stats, species, pack }`; `done` is true once all are photographed. */
+/** Records every flora species (flora bank, pine, ship fern), every roster form and every wreck and town prop. Sets `window.__cards = { done, stats, species, pack }`; `done` is true once all are photographed. */
 export async function runCardBake(params) {
   recordCards()
   const cards = window.__cards = { done: false, stats: cardStats, species: cardSpecies, pack: packCards }
@@ -13,5 +14,6 @@ export async function runCardBake(params) {
   const scene = new THREE.Scene()
   await loadFoliageArt({ renderer, scene })
   await bakeRosterCards({ scene, renderer })
+  await bakePropCards({ scene, renderer })
   cards.done = true
 }

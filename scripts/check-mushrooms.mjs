@@ -1318,7 +1318,7 @@ console.log('\ndistance bands')
   check(Math.max(...spans) / Math.min(...spans) < 1.5,
     'the species are of one size class, so none is a wasted mesh and none dwarfs the rest in view', rows.map((r) => `${r.species} ${r.span.toFixed(3)}`).join(', '))
   const reach = (span, k) => distAt(span, LOD_DEG) * MUSHROOM_STEPS[k]
-  check(MUSHROOM_STEPS[2] === PROP_STEPS[2] && MUSHROOM_STEPS[1] === 8,
+  check(MUSHROOM_STEPS[2] === PROP_STEPS[PROP_STEPS.length - 1] && MUSHROOM_STEPS[1] === 8,
     'the coarse mesh holds to the animals\' last mesh rung (8 x) and the card is culled where propCull culls it', `${MUSHROOM_STEPS.join(' ')}`)
   for (const r of rows) {
     console.log(`        ${r.species.padEnd(13)} span ${r.span.toFixed(3)} m: mesh to ${reach(r.span, 0).toFixed(2)}, coarse to ${reach(r.span, 1).toFixed(2)}, card to ${propCull(r.span).toFixed(1)} m`)

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // What the generated props (design/29-prop-pipeline.md) share once they are in
-// the world: loading a shipped ladder into geometries in one frame, the metres
+// the world: loading a shipped prop into its geometry, the metres
 // a scatter seats and sizes it by, and the material a prop is drawn through.
 // The scatters are render/deadwood.js (the stump and the log) and render/bones.js.
 //
@@ -18,43 +18,38 @@
 import THREE from '../../three-instance.js'
 import { HEAD_EYE_DECL, bindHeadEye } from '../../head-eye.js'
 import { FADE_FRAGMENT, FADE_VERTEX, IGN_GLSL, propClockUniform } from '../../material.js'
-import { LOD_DEG, SPIN_ATTRIBUTE, billboardVertex, critterLodUrl, distAt, loadCritterGlb } from './critters.js'
+import { LOD_DEG, SPIN_ATTRIBUTE, billboardVertex, distAt, loadCritterGlb } from './critters.js'
 
-// What tools/props/gen/ship.mjs writes for each prop, relative to the page like the critters' URLs: the pick, and its ladder as critterLodUrl.
+// What tools/props/gen/ship.mjs writes for each prop, relative to the page like the critters' URLs: its one mesh, LOD0.
 export const GEN_PROP_GLB = {
   stump: 'gen-props/stump-rotting.glb',
   log: 'gen-props/log-fallen.glb',
   skeleton: 'gen-props/skeleton-deer.glb',
   skull: 'gen-props/skull-elk.glb',
 }
-// Decimated tiers beside every pick, lod1 the finest. The bench cuts three.
-export const GEN_PROP_LODS = 3
 
-// THE LADDER A PROP SCATTER DRAWS: two of the shipped tiers as meshes and a
-// card past them, on the creatures' rule (critters.js ladderTier) with its own
-// spacing. On an instanced prop every rung is a draw call per variant, so the
-// shipped T1 and T3 are not drawn: the first rung is the animals' (LOD_DEG,
-// 4.5 sizes), the mesh gives way to the card at half that arc, 9 sizes --
-// where a piece is ~128 px tall on a headset, the card's own texel count --
-// and the card holds to 72 sizes, the animals' card reach, so a 2 m piece
-// steps at 9 and 18 m and is gone past 144, and a 10 m one holds its card to
-// 720 m.
-export const PROP_MESH_TIERS = [0, 2]
-export const PROP_STEPS = [1, 2, 16]
+// THE LADDER A PROP SCATTER DRAWS: its one mesh, then a card (design/05-rendering.md
+// "What the runtime draws"), on the creatures' rule (critters.js ladderTier) with
+// its own spacing. The mesh gives way to the card at half the animals' LOD_DEG
+// arc, 9 sizes -- where a piece is ~128 px tall on a headset, the card's own
+// texel count -- and the card holds to 72 sizes, the animals' card reach, so a
+// 2 m piece is a card past 18 m and gone past 144, and a 10 m one holds its card to 720 m.
+export const PROP_MESH_TIERS = [0]
+export const PROP_STEPS = [2, 16]
 export const PROP_RUNGS = PROP_STEPS.length
 /** How far a prop of `size` metres is drawn at rung `k`. */
 export const propReach = (size, k) => distAt(size, LOD_DEG) * PROP_STEPS[k]
 /** Past this a prop of `size` metres is not drawn at all. */
 export const propCull = (size) => propReach(size, PROP_RUNGS - 1)
 
-/** The shipped tiers a scatter's bank draws as meshes, in rung order, from a ladder's geometries. */
+/** The mesh tier a scatter's bank draws, from each loaded prop's geometries. */
 export function propMeshTiers(picks) {
   return PROP_MESH_TIERS.map((t) => ({ geometries: picks.map((l) => l.geometries[t]) }))
 }
 
 /**
- * A ladder's geometries from its loaded assets, pick first, every tier already
- * in the pick's frame (loadCritterGlb's `origin`). With `longAxisZ` a mesh whose
+ * Geometries from loaded assets, first first, every one already in the first's
+ * frame (loadCritterGlb's `origin`). With `longAxisZ` a mesh whose
  * longer horizontal extent lies along X is turned onto Z, which is the axis a
  * lying prop's scatter pitches and measures it along: Tripo lays a log along X
  * and the shipper keeps its frame.
@@ -95,19 +90,10 @@ export function ladderBounds(geometry) {
   return { long, width, height, lodSize: Math.max(long, width, height), halfX: width / 2, halfZ: long / 2 }
 }
 
-/**
- * A shipped prop's ladder: the pick and its GEN_PROP_LODS decimated tiers as
- * geometries in one frame, the colour map, and the bounds. The tiers are
- * fetched together, so a caller has the whole ladder or nothing.
- */
+/** A shipped prop: its one geometry (as `geometries[0]`), the colour map, and the bounds. */
 export async function loadGenProp(url, { longAxisZ = false } = {}) {
   const pick = await loadCritterGlb(url)
-  const lods = await Promise.all(
-    Array.from({ length: GEN_PROP_LODS }, (_, k) => loadCritterGlb(critterLodUrl(url, k + 1), { origin: pick.origin }))
-  )
-  // The ladder shares the pick's map; the tiers' own decoded copies are dropped.
-  for (const lod of lods) lod.map.dispose()
-  const geometries = ladderGeometries([pick, ...lods], { longAxisZ })
+  const geometries = ladderGeometries([pick], { longAxisZ })
   return { geometries, map: pick.map, bounds: ladderBounds(geometries[0]) }
 }
 
@@ -133,9 +119,8 @@ export const CARD_NORMAL = /* glsl */ `
 
 /**
  * Lights `points` of a material's mesh from inside: the leafkin huts' windows
- * (§30). Each point is `{ x, y, z, r }` in the geometry's OWN frame (the
- * pick's, before the instance matrix), so one list authored on the pick lights
- * every decimated tier. Inside a disc that is full at 0.6 r and gone at r the
+ * (§30). Each point is `{ x, y, z, r }` in the geometry's OWN frame (before
+ * the instance matrix). Inside a disc that is full at 0.6 r and gone at r the
  * surface is UNLIT by `material.uGlowOn` (0..1): its lit colour gives way to
  * its own albedo times `material.uGlow`, so a pane's amber cells come up amber
  * whatever the night, and the dark bars painted between them stay dark -- an
