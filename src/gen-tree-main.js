@@ -177,7 +177,7 @@ controls.enableDamping = true
 controls.autoRotate = false
 controls.autoRotateSpeed = (0.25 * 60) / (2 * Math.PI)
 
-// Lighting matched to the game's noon, same as props.html and the fern bench.
+// Lighting matched to the game's noon, same as the fern bench.
 const sun = new THREE.DirectionalLight(0xfff3e2, 2.1)
 sun.position.set(3, 5, 2)
 scene.add(sun)

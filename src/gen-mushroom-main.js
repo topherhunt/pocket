@@ -226,7 +226,7 @@ controls.enableDamping = true
 controls.autoRotate = false
 controls.autoRotateSpeed = (0.35 * 60) / TAU
 
-// The game's noon, same as props.html and gen-fern.html, so a colour picked
+// The game's noon, same as gen-fern.html, so a colour picked
 // here is a colour picked under the light the mushroom will stand in. This is
 // load-bearing for THIS page in a way it is not for the others: judging a hue
 // under a different light is judging a different hue.

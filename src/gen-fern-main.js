@@ -146,7 +146,7 @@ controls.enableDamping = true
 controls.autoRotate = false
 controls.autoRotateSpeed = (0.35 * 60) / (2 * Math.PI)
 
-// Lighting matched to the game's noon, same as props.html, so the fern is
+// Lighting matched to the game's noon, so the fern is
 // judged under the light it will actually stand in.
 scene.add(new THREE.DirectionalLight(0xfff3e2, 2.1).translateY(0))
 scene.children[0].position.set(3, 5, 2)

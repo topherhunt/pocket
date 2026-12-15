@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pocket -- assets</title>
+    <style>
+      :root { --bg: #10141b; --card: #182029; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; --stage: #6f7a86; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+      button, input, select { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; }
+      button { cursor: pointer; }
+      button:hover { background: #223042; }
+      .dim { color: var(--dim); }
+      .bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; background: rgba(16, 20, 27, .96); border-bottom: 1px solid var(--edge); }
+      .bar .t { font-weight: 600; margin-right: 8px; }
+      .bar .grow { margin-left: auto; }
+      #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
+      .view { aspect-ratio: 1; border-radius: 4px; background: radial-gradient(#7d8792, #59626c); position: relative; overflow: hidden; }
+      .view img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .view .note { position: absolute; inset: auto 0 0 0; padding: 4px 8px; font-size: 12px; background: rgba(0, 0, 0, .45); }
+      #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 12px 16px 40px; }
+      .tile { background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 8px; cursor: pointer; }
+      .tile:hover { border-color: #5b8cc4; }
+      .cap { display: flex; gap: 6px; align-items: baseline; margin-top: 6px; }
+      .cap b { font-size: 14px; }
+      .stage { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--stage); color: #fff; }
+      .stage-shipped { display: none; }
+      .stage-rigged { background: #3f7a52; }
+      .stage-mesh { background: #8a6d2f; }
+      .stage-image, .stage-slot { background: #7a3f5c; }
+      #detail { position: fixed; inset: 0; z-index: 20; overflow: auto; background: var(--bg); display: none; }
+      #detail.open { display: block; }
+      .head { display: flex; gap: 16px; padding: 12px 16px; align-items: flex-start; }
+      .head img { width: 160px; border-radius: 4px; }
+      .head h2 { margin: 0 0 4px; }
+      .head p { margin: 4px 0; max-width: 900px; }
+      #clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 0 16px 40px; }
+      #clips.one { grid-template-columns: minmax(0, 640px); }
+      #clips .view { cursor: grab; touch-action: none; }
+      #clips .label { margin-bottom: 4px; color: var(--dim); }
+      .err { color: #e0705a; padding: 16px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <span class="t">Assets</span>
+      <input class="qa-search" placeholder="search name, family, set" size="22" />
+      <select class="qa-kind" data-key="kind"></select>
+      <select class="qa-biome" data-key="biome"></select>
+      <select class="qa-plan" data-key="plan"></select>
+      <select class="qa-set" data-key="set"></select>
+      <select class="qa-stage" data-key="stage"></select>
+      <span class="dim grow qa-count"></span>
+    </div>
+    <div id="grid" class="qa-grid"></div>
+    <div id="detail" class="qa-detail">
+      <div class="bar">
+        <button class="qa-back">Back to all</button>
+        <button class="qa-prev">Prev</button>
+        <button class="qa-next">Next</button>
+        <span class="dim">drag to turn, wheel to zoom, every view together; double-click resets</span>
+        <span class="grow"></span>
+        <button data-view="front">Front</button>
+        <button data-view="side">Side</button>
+        <button data-view="back">Back</button>
+        <button data-view="top">Top</button>
+        <button data-view="three">3/4</button>
+      </div>
+      <div class="head qa-head"></div>
+      <div id="clips" class="qa-clips"></div>
+    </div>
+    <canvas id="gl"></canvas>
+    <script type="module" src="/src/assets-main.js"></script>
+  </body>
+</html>

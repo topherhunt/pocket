@@ -9,6 +9,7 @@ public/world-v8/
 public/world-v9/
 public/world-v10/
 public/world-v11/
+public/world-v11a/
 public/world-v6-1/
 tools/characters/sheets/
 tools/fauna/sheets/
@@ -31,3 +32,4 @@ reference/terrain-verticality/**/*.jpg
 reference/terrain-verticality/**/*.png
 reference/terrain-verticality/**/*.mp4
 *.local.*
+__pycache__

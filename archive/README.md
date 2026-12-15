@@ -24,6 +24,14 @@ Stills (12) and a README for v6.1, the first v6 terrain generator (commit `b28a2
 
 **What would retire it:** a terrain version whose snow he rules as good or better. Then delete `src/v6-1/`, the bake script and the page, and keep the stills.
 
+## v11a (in the tree, not in this folder)
+
+v11's four layers as Topher reviewed them on 2026-12-15: `src/v11a/` (a copy of `src/v11/` at that moment with only paths changed), `v11a.html` and the bakes in `public/world-v11a/` (untracked, 148 MB). Open `v11a.html?w=coast&cam=-672,27,-873,-623,-49,-830` beside the same camera in `v11.html`.
+
+**Why it is kept.** It is the build his review rulings point at (the coast brush's "big spliney curves", the snow's scoops, the canyon's one slab, the shallow sea), so each fix to layers 1 to 3 can be judged against what it replaced; and it is the only place v10's path carving still stands baked over v11's land (`?w=joined`).
+
+**What would retire it:** his ruling that the rebuilt layers 1 to 3 are better, and a path layer built to `design/pocket/17-paths-v11.md`. Then delete `src/v11a/`, `v11a.html` and `public/world-v11a/`.
+
 ## v6-a0f6049-provisional-winner/
 
 Stills (76), clips (6) and a README for the v6 terrain generator as of commit `a0f6049`, which Topher ruled the provisional winner on 2026-12-13 ("by far the best-looking one so far"). The generator itself is not copied here: it is `src/v6/`, `scripts/v6-bake.mjs` and `v6.html`, still in the tree. Open `index.html` for the gallery; the README holds the ruling, the build, the known faults and the exact steps to return to it. About 87 MB of media, which the owner decides whether to commit.

@@ -8,7 +8,7 @@
  * batch-remesh.json) and skips ids already recorded there, so a rerun only redoes
  * failures, and collects a timed-out task instead of resubmitting it. Run trellis as one process
  * per id (xargs -P 6): one TLS failure poisons a process's shared HTTP/2 session for every later
- * request. Delete an id's entry to redo it. creature-review.html reads both files.
+ * request. Delete an id's entry to redo it.
  */
 
 import { execFileSync } from 'node:child_process'

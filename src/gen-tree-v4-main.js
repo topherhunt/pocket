@@ -103,7 +103,7 @@ function frameTree(recentre = false) {
 }
 controls.addEventListener('start', () => { controls.userHasMoved = true })
 
-// /gen-tree's noon, which is also props.html's and the fern bench's. The v3
+// /gen-tree's noon, which is also the fern bench's. The v3
 // voxel crown is lit by a uniform rather than by a light, so its sun has to be
 // handed this same direction -- otherwise the comparison is a lighting one.
 const SUN_DIR = new THREE.Vector3(3, 5, 2).normalize()

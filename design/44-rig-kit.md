@@ -1,6 +1,6 @@
 # 44 -- Rig kit: a hand-placed skeleton per roster creature
 
-`tools/creatures/rig-kit.mjs` turns a creature's adaptive LOD0 (§43; its remesh tiers where none is built) into a skinned, animated GLB from one authored file, `tools/creatures/rigs/<id>.json`. There is no vendor rigging and no library retargeting: the skeleton is placed by hand, the mesh is heat-weighted to it in Blender, and every clip comes from the procedural specs in `tools/creatures/anim/clips/<plan>/`, baked per creature. The review page (`/creature-review`) plays the result from `work/<id>/rigged.glb`, listed in `work/batch-rig.json`.
+`tools/creatures/rig-kit.mjs` turns a creature's adaptive LOD0 (§43; its remesh tiers where none is built) into a skinned, animated GLB from one authored file, `tools/creatures/rigs/<id>.json`. There is no vendor rigging and no library retargeting: the skeleton is placed by hand, the mesh is heat-weighted to it in Blender, and every clip comes from the procedural specs in `tools/creatures/anim/clips/<plan>/`, baked per creature. `/assets.html#<id>` plays every clip of the result, `work/<id>/rigged.glb` until the form ships.
 
 Worked examples, one per body plan:
 

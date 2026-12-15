@@ -104,7 +104,7 @@ const SKIN = /* glsl */ `
 `
 
 /** The roster's skinning Lambert; a form with a `glow` gets its own, whose emissive costs only that species' fragments. */
-function makeMaterial(atlas, pose, glow = null) {
+export function makeMaterial(atlas, pose, glow = null) {
   const material = new THREE.MeshLambertMaterial({ map: atlas })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPose = { value: pose }
@@ -119,7 +119,7 @@ function makeMaterial(atlas, pose, glow = null) {
 }
 
 /** Geometry for one LOD block of geo.bin: positions dequantised, the rest as shipped. */
-function lodGeometry(geo, L) {
+export function lodGeometry(geo, L) {
   const g = new THREE.BufferGeometry()
   const pos = new Uint16Array(geo, L.pos, L.verts * 3)
   const P = new Float32Array(L.verts * 3)

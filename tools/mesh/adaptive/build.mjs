@@ -1,10 +1,10 @@
 // Builds the adaptive LOD0 of each named creature, person or generated prop (all
 // shipped ones without a build when none is named), one Blender per stage and asset
 // (JOBS at once) under a 4 GB RSS watchdog: adaptive_lod.py makes the mesh into
-// tmp/lod-pilot/assets/<id>/ (tmp/lod-pilot/index.html), then error_texels.py lays out
-// its texels into tmp/texel-pilot/assets/<id>/ (tmp/texel-pilot/index.html). Every
-// weighted.glb is installed as the work dir's meshes/0-adaptive.glb, the only mesh the
-// ship tools take (design/43-remesh.md).
+// tmp/lod-pilot/assets/<id>/, then error_texels.py lays out its texels into
+// tmp/texel-pilot/assets/<id>/. Every weighted.glb is installed as the work dir's
+// meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it
+// in assets.html#<id>.
 //   node tools/mesh/adaptive/build.mjs [id ...] [-- extra adaptive_lod.py args]
 import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -125,12 +125,10 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
     }
   }
 }))
-// The viewers list only assets with metrics: a failed stage leaves none.
+// An asset is installed only if both stages left metrics: a failed stage leaves none.
 const all = [...SHIPPED, ...picked.filter(a => !SHIPPED.some(s => s.id === a.id))]
 const built = all.filter(a => fs.existsSync(path.join(OUT, a.id, 'metrics.json')))
-fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(built.map(({ id, kind, plan, dense, current, tris }) => ({ id, kind, plan, dense, current, tris })), null, 1))
 const laid = built.filter(a => !failed.includes(a.id) && fs.existsSync(path.join(TEXELS, a.id, 'metrics.json')))
-fs.writeFileSync(path.join(TEXELS, 'index.json'), JSON.stringify(laid.map(({ id, kind, plan, dense, tris }) => ({ id, kind, plan, dense, tris })), null, 1))
 for (const a of laid) {
   const from = path.join(TEXELS, a.id, 'weighted.glb'), to = path.join(ROOT, a.install)
   if (!fs.existsSync(to) || !fs.readFileSync(from).equals(fs.readFileSync(to))) fs.copyFileSync(from, to)

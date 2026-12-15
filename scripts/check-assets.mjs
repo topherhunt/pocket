@@ -1,0 +1,35 @@
+// The asset browser's index (tools/assets/index.mjs, drawn by assets.html) lists every shipped creature, person and prop, and every path
+// it hands the page exists.
+import fs from 'node:fs'
+import path from 'node:path'
+import { assetIndex } from '../tools/assets/index.mjs'
+
+const root = path.resolve(import.meta.dirname, '..')
+const assets = assetIndex(root)
+const byId = new Map(assets.map((a) => [a.id, a]))
+let fails = 0
+const check = (ok, msg) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fails++ }
+
+const roster = JSON.parse(fs.readFileSync(path.join(root, 'public/creatures/roster/roster.json'), 'utf8')).forms
+const missingForms = Object.keys(roster).filter((k) => byId.get(k)?.view?.vat !== k)
+check(missingForms.length === 0, `every roster form shows as its VAT body (${Object.keys(roster).length})${missingForms.length ? ': missing ' + missingForms.join(', ') : ''}`)
+
+const shippedGlbs = [
+  ...fs.readdirSync(path.join(root, 'public/gen-props')).filter((n) => n.endsWith('.glb')).map((n) => `/public/gen-props/${n}`),
+  ...fs.readdirSync(path.join(root, 'public/creatures')).filter((n) => n.endsWith('.glb') && !/-lod\d+\.glb$/.test(n)).map((n) => `/public/creatures/${n}`),
+]
+const shown = new Set(assets.map((a) => a.view?.glb).filter(Boolean))
+const unshown = shippedGlbs.filter((u) => !shown.has(u))
+check(unshown.length === 0, `every shipped prop and creature GLB shows (${shippedGlbs.length})${unshown.length ? ': missing ' + unshown.join(', ') : ''}`)
+
+const dead = assets.flatMap((a) => [a.view?.glb, a.image].filter(Boolean)).filter((u) => !fs.existsSync(path.join(root, u)))
+check(dead.length === 0, `every GLB and image path exists${dead.length ? ': ' + dead.join(', ') : ''}`)
+
+const badStage = assets.filter((a) => (a.stage === 'shipped') !== (a.view?.vat !== undefined || /^\/public\//.test(a.view?.glb ?? '')))
+check(badStage.length === 0, `"shipped" means a VAT body or a public/ GLB${badStage.length ? ': ' + badStage.map((a) => a.id).join(', ') : ''}`)
+
+const kinds = Object.groupBy(assets, (a) => a.kind)
+check(Object.keys(kinds).sort().join() === 'creature,npc,prop', `assets are creatures, npcs and props (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)
+
+if (fails) { console.log(`check-assets: ${fails} failed`); process.exit(1) }
+console.log('check-assets: all passed')

@@ -2108,8 +2108,8 @@ const STRIP_SAMPLE = /* glsl */ `
 // BEND AS AN ANGLE, NOT A DISTANCE. The displacement is `amp * y`, so it is
 // dimensionless: the instance matrix scales it afterwards, and a 12 m spruce and
 // a 0.3 m tuft lean by the same ANGLE with no per-instance height uniform.
-// src/props-main.js's preview sway needs `uHeight` only because it builds one
-// material per asset; a batch cannot and does not have to.
+// A per-asset material could carry a `uHeight`; a batch cannot and does not
+// have to.
 //
 // A TRAVELLING WAVE WITH A PER-INSTANCE PHASE ON TOP. The phase is
 // `dot(rootXZ, windDir) * k - t * w + hash(rootXZ) * jitter`. The wave alone
@@ -2254,9 +2254,8 @@ function windFreq(hzPerSecond) {
  * strength, are uniforms.
  *
  *   amp    the tip's lean as a fraction of the plant's own height, so a
- *          dimensionless angle. Starting values are src/props-main.js's SWAY
- *          table, which was tuned by eye against these same assets on the props
- *          preview page.
+ *          dimensionless angle. Starting values were tuned by eye against these
+ *          same assets.
  *   stiff  exponent on the height fraction. High pins the trunk and moves the
  *          canopy; low bends the whole plant from the ground.
  *   pin    METRES of the plant, measured up from its foot, over which the mesh

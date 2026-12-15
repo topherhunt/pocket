@@ -90,8 +90,8 @@ const OUT = path.join(ROOT, 'tmp/generated-props')
 // and this file writes glTF directly, so every v out of EZ-Tree needs `1 - v`.
 // Blender's image rows also start at the bottom, so `layers.py` writing the
 // patch into its rows 0..31 puts the patch in the LAST rows of the PNG file --
-// which, with the runtime's `flipY = false` (props-main.js, set precisely
-// because these UVs are glTF's), is v in [0.75, 1].
+// which, with the runtime's `flipY = false` (set precisely because these UVs
+// are glTF's), is v in [0.75, 1].
 //
 // So: patch at the BOTTOM of v, art above it, and art top at v=0.
 // Getting this wrong is silent -- bark samples leaves and leaves sample white,

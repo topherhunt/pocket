@@ -45,7 +45,7 @@ A bench exists when the thing it judges cannot be judged inside the world. For p
 | Route | What it answers |
 | --- | --- |
 | `/map` | The §14 step 3 Phase A map: the "eye" the tune-by-eye constants in `phase-a.js` refer to |
-| `/props` | The same eye for the §9 asset library. With the dev server it can also show what went *in* -- see `propOriginals()` in `vite.config.js` |
+| `/assets` | Every creature, person and prop, shipped or planned, with each one's clips side by side (§43 "Viewing it"). Dev server only: it reads `/__assets` |
 | `/gen-fern`, `/gen-tree*` | The vegetation generators (§20). The tree ladder runs v1 through v4 |
 | `/gen-grass` | The only generator that boots the REAL world -- `V2Height`, the layers document, `TerrainV2`'s quadtree -- because how fast density may fall off with distance, and whether opaque blades still read as grass on a hillside, in snow and from above, do not survive being asked on a flat test plane |
 | `/gen-rock` | Narrower than the others: the tree and fern generators ship a settled bank, this one is still choosing which variants the world gets, and `PRESETS` in `src/gen-rock-main.js` is where that choice is written down (§23) |

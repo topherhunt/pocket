@@ -234,9 +234,8 @@ export const BILLBOARD_SPECIES = {
   pine: {
     label: 'pine',
     barkLayer: LAYER.BARK_PINE,
-    // Served straight off the project root by the dev server -- see the
-    // propOriginals note in vite.config.js. tmp/ is gitignored, so this tile is
-    // a bench input, not a shipped asset.
+    // Served straight off the project root by the dev server. tmp/ is
+    // gitignored, so this tile is a bench input, not a shipped asset.
     tile: '/tmp/leaves/pine-mat-solid.png',
     params: {},
   },
