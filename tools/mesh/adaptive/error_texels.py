@@ -1,12 +1,11 @@
-# Texel density by measured downscale loss, on an asset's shipped adaptive mesh.
-# It rescales each chart of the even layout of tmp/lod-pilot/assets/<id>/mesh.glb
-# by what the shipping resolution would blur away there, repacks, and scores
-# every layout against a high-resolution bake of the same mesh.
+# The adaptive LOD0's texture layout: each chart of the even layout of tmp/lod-pilot/assets/<id>/mesh.glb
+# rescaled by what the shipping resolution would blur away there, repacked, baked, and scored against
+# the head-weighted layout (both.glb) and a high-resolution bake of the same mesh. Run by build.mjs.
 #
-#   blender --background --factory-startup --python tools/mesh/texel-pilot/error_texels.py -- \
+#   blender --background --factory-startup --python tools/mesh/adaptive/error_texels.py -- \
 #     --dense 0.glb --current 0-lod1.glb --pilot tmp/lod-pilot/assets/<id> --out dir [--rig rigged.glb --head-bone Head --rig-yaw deg]
 #
-# Writes weighted.glb, shipped.glb (the adaptive build's layout, baked alike for a fair score) and metrics.json into --out. Design: design/43-remesh.md "Texels by downscale loss".
+# Writes weighted.glb, shipped.glb (both.glb's head-weighted layout, baked alike for a fair score) and metrics.json into --out. Design: design/43-remesh.md "Texels by downscale loss".
 
 import argparse
 import json
@@ -20,7 +19,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'adaptive'))
+sys.path.insert(0, os.path.dirname(__file__))
 import adaptive_lod as A  # noqa: E402
 
 R = A.R

@@ -1,8 +1,10 @@
 // Builds the adaptive LOD0 of each named creature, person or generated prop (all
-// shipped ones without a build when none is named): adaptive_lod.py, one Blender
-// per asset (JOBS at once) under a 4 GB RSS watchdog, into tmp/lod-pilot/assets/<id>/
-// for tmp/lod-pilot/index.html. Every built both.glb is then installed as the work
-// dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md).
+// shipped ones without a build when none is named), one Blender per stage and asset
+// (JOBS at once) under a 4 GB RSS watchdog: adaptive_lod.py makes the mesh into
+// tmp/lod-pilot/assets/<id>/ (tmp/lod-pilot/index.html), then error_texels.py lays out
+// its texels into tmp/texel-pilot/assets/<id>/ (tmp/texel-pilot/index.html). Every
+// weighted.glb is installed as the work dir's meshes/0-adaptive.glb, the only mesh the
+// ship tools take (design/43-remesh.md).
 //   node tools/mesh/adaptive/build.mjs [id ...] [-- extra adaptive_lod.py args]
 import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -13,6 +15,7 @@ import { shipTexPx } from '../../props/gen/prop-roster.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../../..')
 const OUT = path.join(ROOT, 'tmp/lod-pilot/assets')
+const TEXELS = path.join(ROOT, 'tmp/texel-pilot/assets')
 const LIMIT_KB = 4 * 1024 * 1024
 const JOBS = 3
 const exists = f => fs.existsSync(path.join(ROOT, f))
@@ -62,13 +65,21 @@ function rssKb(pid) {
   }
 }
 
-function runOne(a, extra) {
-  const out = path.join(OUT, a.id)
+// The texel stage needs the mesh stage's both.glb, which a mesh-only build (extra args) does not write.
+async function runOne(a, extra) {
+  const out = path.join(OUT, a.id), texels = path.join(TEXELS, a.id)
   fs.mkdirSync(out, { recursive: true })
-  const args = ['--background', '--factory-startup', '--python-exit-code', '1', '--python', path.join(import.meta.dirname, 'adaptive_lod.py'), '--',
-    '--dense', path.join(ROOT, a.dense), '--current', path.join(ROOT, a.current), '--tris', String(a.tris), '--out', out,
-    ...(a.rig ? ['--rig', path.join(ROOT, a.rig), '--head-bone', a.headBone, '--rig-yaw', String(a.rigYaw)] : []),
-    ...(a.shipTex ? ['--ship-tex', String(a.shipTex)] : []), ...(a.uvK ? ['--uv-k', String(a.uvK)] : []), ...extra]
+  const rig = a.rig ? ['--rig', path.join(ROOT, a.rig), '--head-bone', a.headBone, '--rig-yaw', String(a.rigYaw)] : []
+  await runBlender(a, 'adaptive_lod.py', ['--dense', path.join(ROOT, a.dense), '--current', path.join(ROOT, a.current), '--tris', String(a.tris), '--out', out,
+    ...rig, '--ship-tex', String(a.shipTex), ...(a.uvK ? ['--uv-k', String(a.uvK)] : []), ...extra])
+  if (!fs.existsSync(path.join(out, 'both.glb'))) return
+  fs.mkdirSync(texels, { recursive: true })
+  await runBlender(a, 'error_texels.py', ['--dense', path.join(ROOT, a.dense), '--current', path.join(ROOT, a.current), '--pilot', out, '--out', texels,
+    '--ship-tex', String(a.shipTex), '--ref-tex', String(a.shipTex * 8), ...rig])
+}
+
+function runBlender(a, script, scriptArgs) {
+  const args = ['--background', '--factory-startup', '--python-exit-code', '1', '--python', path.join(import.meta.dirname, script), '--', ...scriptArgs]
   return new Promise((resolve, reject) => {
     const t0 = Date.now()
     const child = spawn(blenderBinary(), args, { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -88,7 +99,7 @@ function runOne(a, extra) {
     child.stderr.on('data', d => { tail = (tail + d).slice(-4000) })
     child.on('close', code => {
       clearInterval(watch)
-      const summary = `${a.id}: exit ${code}, peak ${(peak / 1048576).toFixed(2)} GB, ${((Date.now() - t0) / 1000).toFixed(0)} s`
+      const summary = `${a.id} ${script}: exit ${code}, peak ${(peak / 1048576).toFixed(2)} GB, ${((Date.now() - t0) / 1000).toFixed(0)} s`
       if (killed) return reject(new Error(`${summary} -- killed over the 4 GB limit`))
       if (code !== 0) return reject(new Error(`${summary}\n${tail}`))
       console.log(summary)
@@ -114,12 +125,14 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
     }
   }
 }))
-// The viewer lists only assets with metrics: a failed build leaves none. A mesh-only build has no both.glb to install.
+// The viewers list only assets with metrics: a failed stage leaves none.
 const all = [...SHIPPED, ...picked.filter(a => !SHIPPED.some(s => s.id === a.id))]
 const built = all.filter(a => fs.existsSync(path.join(OUT, a.id, 'metrics.json')))
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(built.map(({ id, kind, plan, dense, current, tris }) => ({ id, kind, plan, dense, current, tris })), null, 1))
-for (const a of built.filter(a => fs.existsSync(path.join(OUT, a.id, 'both.glb')))) {
-  const from = path.join(OUT, a.id, 'both.glb'), to = path.join(ROOT, a.install)
+const laid = built.filter(a => !failed.includes(a.id) && fs.existsSync(path.join(TEXELS, a.id, 'metrics.json')))
+fs.writeFileSync(path.join(TEXELS, 'index.json'), JSON.stringify(laid.map(({ id, kind, plan, dense, tris }) => ({ id, kind, plan, dense, tris })), null, 1))
+for (const a of laid) {
+  const from = path.join(TEXELS, a.id, 'weighted.glb'), to = path.join(ROOT, a.install)
   if (!fs.existsSync(to) || !fs.readFileSync(from).equals(fs.readFileSync(to))) fs.copyFileSync(from, to)
 }
 if (failed.length) {

@@ -14,7 +14,7 @@ On the Quest 2 the limit is draw calls and what the engine supports, not triangl
 
 ## The mesh for new creatures and props
 
-Every added creature, person or generated prop gets its LOD0 from the adaptive collapse with weighted texels (`design/43-remesh.md` "Adaptive collapse and weighted texels"): triangles spent on the head and joint seams, about twice the texel density on the head (rigged) or the most detailed 15% of the surface (props and headless bodies), at the shipped triangle and texture budget. Build it with `node tools/mesh/adaptive/build.mjs <id>`, check it in `tmp/lod-pilot/index.html#<id>`, then ship it as §43 "Shipping it" says. The tools ship that LOD0 and nothing coarser; what draws past it is `design/05-rendering.md` "What the runtime draws".
+Every added creature, person or generated prop gets its LOD0 from the adaptive collapse with weighted texels (`design/43-remesh.md` "Adaptive collapse and weighted texels"): triangles spent on the head and joint seams, texels where the shipped resolution would blur the most colour away, never fewer on a rig's head than about twice its body's (§43 "Texels by downscale loss"), at the shipped triangle and texture budget. Build it with `node tools/mesh/adaptive/build.mjs <id>`, check it in `tmp/lod-pilot/index.html#<id>` and `tmp/texel-pilot/index.html#<id>`, then ship it as §43 "Shipping it" says. The tools ship that LOD0 and nothing coarser; what draws past it is `design/05-rendering.md` "What the runtime draws".
 
 ## Topher's rulings
 
