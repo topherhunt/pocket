@@ -9,10 +9,10 @@ Pocket is an open-world, co-op Pokemoid for WebVR: a creature-taming RPG you pla
 The island is old and enormous, and the creatures were here first.
 
 - **An island to get lost on.** Forest, swamp, jungle, desert, canyon and snow share one continuous island, with caverns running beneath them all. What you can see, you can try to reach. The way there is rarely the way it looks.
-- **150 creatures that live here whether or not you do.** A six-legged elk with a blossoming tree for antlers. A moth with the face of a fox. A crab hauling a ruined stone tower through the bog. They hunt, nest, migrate and defend their young.
+- **150 quirky creatures to fight and  befriend.** A six-legged elk with a blossoming tree for antlers. A moth with the face of a fox. A crab hauling a ruined stone tower through the bog. They hunt, nest, migrate and defend their young.
 - **Respect, not just capture.** A creature joins you because of how you fought it and how you treat it. Fights are turn by turn, decided by preparation and judgment across nine elements whose matchups you can reason out: water puts out fire, roots split rock, wind scatters spores.
-- **Bring a friend.** You share one world and see the same creatures doing the same things. Walk up to your friend's fight and join it. Half the time you tip the odds; the other half, the noise draws something else out of the trees.
-- **Six peoples, and five of them have reasons to distrust you.** The Windsworn think sealing a creature is slavery. The Mirefolk think mercy is weakness. The leafkin would like to know what's in your bag. Each has its own language to learn, and each remembers who you walked in with.
+- **Bring a friend.** You share one world and see the same creatures doing the same things. Walk up to your friend's fight and join it. Your assistance might tip the odds... or the noise might draw something else out of the trees.
+- **Six peoples, each with their own culture, values, and reasons to distrust you.** The Windsworn think sealing a creature into a Pocket is slavery. The Mirefolk think mercy is weakness. The leafkin would like to know what's in your bag. Each has its own language to learn, and each remembers who you walked in with.
 - **A door at the summit.** Something red and black is seeping up through the island and turning its creatures wrong. Everyone has a theory. Everyone is holding one true piece of the answer.
 
 ## Where it stands
