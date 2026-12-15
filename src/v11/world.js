@@ -329,24 +329,26 @@ export function makeWorld(seed = 1) {
     const c = cell2(wx / 170, wz / 170, S + 44), id = c[2]
     return ((id >>> 4) & 255) >= 14 ? 0 : (12 + 20 * (((id >>> 13) & 255) / 255)) * smoothstep(-2, 2, (c[1] - c[0]) * 85 - 34 + 9 * noise2(x / 40, z / 40, S + 45))
   }
-  // Canyon mesas (16-terrain-v11.md, Canyon). guide: the land a canyon is cut from, the macro blurred over about 90 m with winding slots sunk into it. Each mesa is one flattish top at the guide's height under its site, and the sites stand closer the steeper the guide falls, so the step from one top to the next stays about STEP metres: broad mesas on gentle ground, a staircase of small ones up a hillside or down into a slot. No site is drawn along a contour, so the steps are not terraces.
-  const STEP = 11, FOLLOW = 0.18, REACH = 60, BK = 64, BN = Math.ceil((2 * HALF) / BK)
-  const guide = (x, z) => Math.max(2.5, sample(aHs, AN, AR, x, z) - (12 + 16 * (0.5 + 0.5 * noise2(x / 300, z / 300, S + 37))) * smoothstep(0.3, 0.08, Math.abs(noise2(x / 330, z / 330, S + 36))))
-  // mX, mZ: a mesa's site. mT: its top's height less the share of the guide it follows. mD, mI: a domed top's height and 1 / its radius squared. mL: how its walls lean, 0..1. bkt, at: the sites of each BK m bucket.
-  const [mX, mZ, mT, mD, mI, mL, bkt, at] = (() => {
-    const P = 7, n = Math.ceil((2 * HALF) / P), cand = []
+  // Canyon tablelands (16-terrain-v11.md, Canyon). Each site is one tableland: a flattish top near the guide (the macro blurred over about 90 m) under its site, tilted, rolling and sometimes domed, standing out to its border with the sites round it. Across most borders a slot parts the two tops, down to a floor that follows the guide; across the rest the tops meet in a step. A wall is a cliff of CLIFF metres at most over a bank of rubble. Sites stand closer on steep ground, so the step from one top to the next stays near STEP.
+  const STEP = 24, FOLLOW = 0.1, REACH = 150, CLIFF = [9, 28], BK = 128, BN = Math.ceil((2 * HALF) / BK)
+  const guide = (x, z) => sample(aHs, AN, AR, x, z)
+  const slotFloor = (x, z, G) => Math.max(2.5, G - (12 + 12 * (0.5 + 0.5 * noise2(x / 300, z / 300, S + 36))))
+  const slotted = (a, b) => (hash2(Math.min(a, b), Math.max(a, b), S + 38) & 255) < 150
+  // mX, mZ: a site. mT: its top's height less the share of the guide it follows. mSx, mSz: the top's tilt. mD, mI: a domed top's height and 1 / its radius squared. mL: how its walls lean, 0..1. bkt, at: the sites of each BK m bucket.
+  const [mX, mZ, mT, mSx, mSz, mD, mI, mL, bkt, at] = (() => {
+    const P = 14, n = Math.ceil((2 * HALF) / P), cand = []
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const u = hash2(i, j, S + 33), x = -HALF + (i + (u & 1023) / 1024) * P, z = -HALF + (j + ((u >>> 10) & 1023) / 1024) * P
-      if (sample(sd[CANYON], AN, AR, x, z) > -150 && coast(x, z) > -10) cand.push([u >>> 20, x, z, hash2(i, j, S + 34)])
+      if (sample(sd[CANYON], AN, AR, x, z) > -150 && coast(x, z) > -10) cand.push([u >>> 20, x, z, hash2(i, j, S + 34), hash2(i, j, S + 39)])
     }
     cand.sort((p, q) => p[0] - q[0] || p[1] - q[1])
-    const X = [], Z = [], R = [], T = [], D = [], I = [], Ln = [], grid = Array.from({ length: BN * BN }, () => [])
-    for (const [, x, z, v] of cand) {
-      // r: how near another site may stand, from the guide's fall here and then from its whole fall across that reach.
-      const g = Math.hypot(guide(x + 10, z) - guide(x - 10, z), guide(x, z + 10) - guide(x, z - 10)) / 20, r1 = clamp((0.42 * STEP) / Math.max(g, 0.01), 7, 46), at0 = guide(x, z)
+    const X = [], Z = [], R = [], T = [], Sx = [], Sz = [], D = [], I = [], Ln = [], grid = Array.from({ length: BN * BN }, () => [])
+    for (const [, x, z, v, v2] of cand) {
+      // r: how near another site may stand, from the guide's fall here and then from its whole fall across that reach. 0.6 * twice the largest r stays under BK.
+      const g = Math.hypot(guide(x + 10, z) - guide(x - 10, z), guide(x, z + 10) - guide(x, z - 10)) / 20, r1 = clamp((0.55 * STEP) / Math.max(g, 0.01), 26, 80), at0 = guide(x, z)
       let lo = at0, hi = at0
       for (const [dx, dz] of NB8) { const q = guide(x + dx * r1, z + dz * r1); if (q < lo) lo = q; if (q > hi) hi = q }
-      const r = Math.max(7, r1 * Math.min(1, (0.84 * STEP) / (hi - lo + 1e-6))) * (0.75 + 0.6 * ((v & 255) / 255))
+      const r = clamp(r1 * Math.min(1, (1.1 * STEP) / (hi - lo + 1e-6)) * (0.6 + 0.8 * ((v & 255) / 255)), 20, 100)
       const bi = Math.floor((x + HALF) / BK), bj = Math.floor((z + HALF) / BK)
       let free = true
       for (let dj = -1; dj <= 1 && free; dj++) for (let di = -1; di <= 1 && free; di++) {
@@ -354,56 +356,80 @@ export function makeWorld(seed = 1) {
         for (const k of cell) if (Math.hypot(X[k] - x, Z[k] - z) < 0.6 * (r + R[k])) { free = false; break }
       }
       if (!free) continue
-      // One top in eight on roomy ground carries a stack; three in ten are domed.
-      const stack = r > 20 && ((v >>> 8) & 255) < 32 ? 3 + 3 * (((v >>> 16) & 15) / 15) : 0, dome = ((v >>> 20) & 15) < 5 ? 1.5 + 0.11 * r * (((v >>> 24) & 15) / 15) : 0
+      // Three tops in ten are domed; each tilts its own way by up to 3.5 degrees.
+      const dome = ((v >>> 20) & 15) < 5 ? 2 + 0.07 * r * (((v >>> 24) & 15) / 15) : 0, a = ((v2 & 1023) / 1024) * 6.2832, tilt = 0.06 * (((v2 >>> 10) & 255) / 255)
       grid[bj * BN + bi].push(X.length)
-      X.push(x); Z.push(z); R.push(r); T.push(at0 * (1 - FOLLOW) + 3 * (((v >>> 8) & 255) / 255 - 0.5) + stack); D.push(dome); I.push(1 / (1.3 * r) ** 2); Ln.push(((v >>> 28) & 15) / 15)
+      X.push(x); Z.push(z); R.push(r); T.push(at0 * (1 - FOLLOW) + 14 * (((v >>> 8) & 255) / 255 - 0.5)); Sx.push(tilt * Math.cos(a)); Sz.push(tilt * Math.sin(a)); D.push(dome); I.push(1 / (1.3 * r) ** 2); Ln.push(((v >>> 28) & 15) / 15)
     }
     const at = new Uint32Array(BN * BN + 1), flat = []
     grid.forEach((cell, q) => { flat.push(...cell); at[q + 1] = flat.length })
-    return [Float32Array.from(X), Float32Array.from(Z), Float32Array.from(T), Float32Array.from(D), Float32Array.from(I), Float32Array.from(Ln), Uint32Array.from(flat), at]
+    return [Float32Array.from(X), Float32Array.from(Z), Float32Array.from(T), Float32Array.from(Sx), Float32Array.from(Sz), Float32Array.from(D), Float32Array.from(I), Float32Array.from(Ln), Uint32Array.from(flat), at]
   })()
-  const cy = { h: 0, top: 0, n: -1, G: 0, roll: 0, in: 0, up: 0 }, near = new Int32Array(4096), nearD = new Float32Array(4096)
-  /** A mesa top's height at a point d metres from its site, given the guide and the top's rolling there. */
-  const topOf = (k, d, G, roll) => mT[k] + FOLLOW * G + roll + mD[k] * Math.max(0, 1 - d * d * mI[k])
-  /** The canyon before its blocks are broken, into cy: h the ground, top the top of the mesa standing here (n), in how far (m of height) the nearest wall stands above this point of the top, up the metres to the foot of the nearest wall that climbs from here. A wall climbs from the border with every lower mesa, into the higher one: a fan of rubble along some stretches, then a face at its mesa's own lean; the lip sags round where two tops meet near level, which parts them with a groove. */
+  const cy = { h: 0, k: -1, top: 0, G: 0, F: 0, roll: 0, lip: 0, foot: 0 }, near = new Int32Array(1024), nearD = new Float32Array(1024), eK = new Int32Array(1024), eJ = new Int32Array(1024), eU = new Float32Array(1024), eT = new Float32Array(1024), eL = new Float32Array(1024)
+  /** Site k's top at (x, z), d2 metres squared from the site, given the guide and the rolling there. */
+  const topOf = (k, x, z, d2, G, roll) => mT[k] + FOLLOW * G + roll + mSx[k] * (x - mX[k]) + mSz[k] * (z - mZ[k]) + mD[k] * Math.max(0, 1 - d2 * mI[k])
+  /** The canyon before its blocks are broken, into cy: h the ground; k the site whose top or wall it is (-1 on a slot's floor) and top that top's height here; lip, 0..1, on a top within 6 m of an edge that stands over a slot or a lower top; foot, 0..1, within 6 m of the foot of a wall that climbs from here. The ground is the highest of the slot floor and every site's solid: its top out to its border (drawn in by half a slot where one runs, and wandering), then a cliff at its own lean, then rubble. */
   function canyon0(x, z) {
     const bi = clamp(Math.floor((x + HALF) / BK), 2, BN - 3), bj = clamp(Math.floor((z + HALF) / BK), 2, BN - 3)
-    let m = 0, n = -1, f2 = Infinity
+    let m = 0, f2 = Infinity
     for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
       const q = (bj + dj) * BN + bi + di
-      for (let e = at[q]; e < at[q + 1]; e++) { const k = bkt[e], dx = mX[k] - x, dz = mZ[k] - z, d = dx * dx + dz * dz; near[m] = k; nearD[m++] = d; if (d < f2) { f2 = d; n = k } }
+      for (let e = at[q]; e < at[q + 1]; e++) { const k = bkt[e], dx = mX[k] - x, dz = mZ[k] - z, d = dx * dx + dz * dz; near[m] = k; nearD[m++] = d; if (d < f2) f2 = d }
     }
-    if (m > near.length) throw new Error(`${m} mesa sites around ${x}, ${z}: more than canyon0 holds`)
-    // No wall reaches further than REACH m past the nearest site's own distance.
-    const f1 = Math.sqrt(f2), far = (f1 + REACH) ** 2
-    const G = cy.G = guide(x, z)
-    cy.n = n
-    if (n < 0) { cy.h = cy.top = G; cy.roll = cy.in = 0; cy.up = 99; return }
+    if (m > near.length) throw new Error(`${m} canyon sites around ${x}, ${z}: more than canyon0 holds`)
+    const G = cy.G = guide(x, z), F = cy.F = slotFloor(x, z, G)
     let roll = 0
     for (const [l, a, sd] of ROLL) if (l >= GRAIN * res) roll += a * noise2(x / l, z / l, S + sd)
-    cy.roll = roll
-    const tn = cy.top = topOf(n, f1, G, roll)
-    const fan = 6 * smoothstep(-0.25, 0.4, noise2(x / 120, z / 120, S + 133)), leanHere = 0.5 + 0.5 * noise2(x / 75, z / 75, S + 35), bow = 2 * fbm2(x / 30, z / 30, S + 136, 2)
-    let c = Infinity, up = 99
+    cy.roll = roll; cy.h = cy.top = F; cy.k = -1; cy.lip = cy.foot = 0
+    if (!m) return
+    // No wall or bank reaches further than REACH m past the nearest site's own distance.
+    const f1 = Math.sqrt(f2), far = (f1 + REACH) ** 2
+    const Dc = coast(x, z), bow = 7 * fbm2(x / 60, z / 60, S + 136, 4), half = 4 + 10 * (0.5 + 0.5 * noise2(x / 140, z / 140, S + 34)), leanHere = 0.5 + 0.5 * noise2(x / 75, z / 75, S + 35)
+    const cliff = lerp(CLIFF[0], CLIFF[1], smoothstep(-0.5, 0.4, noise2(x / 120, z / 120, S + 133))), bank = 0.74 + 0.08 * noise2(x / 40, z / 40, S + 134), round = 0.3 + 2.5 * smoothstep(0.1, 0.7, noise2(x / 65, z / 65, S + 208))
+    let h = F, kt = -1, ne = 0
     for (let e = 0; e < m; e++) {
-      const k = near[e]
-      if (k === n || nearD[e] > far) continue
-      const dk = Math.sqrt(nearD[e]), tk = topOf(k, dk, G, roll), d0 = 0.5 * (dk - f1)
-      if (tk > tn + 2.5) { if (d0 < up) up = d0; continue }
-      const d = Math.max(0, d0 + bow * smoothstep(0, 6, d0)), lean = Math.max(res / 8, lerp(0.12, 1, smoothstep(0.15, 0.85, 0.55 * leanHere + 0.45 * mL[n])))
-      const v = tk + (d < 1.3 * fan ? d / 1.3 : fan + (d - 1.3 * fan) / lean)
-      if (v < c) c = v
+      const k = near[e], dk2 = nearD[e]
+      if (dk2 > far) continue
+      const tk = topOf(k, x, z, dk2, G, roll)
+      // A site this far past its border cannot reach the ground here, nor stand a foot within 9 m.
+      if (tk - 0.65 * Math.max(0, 0.5 * (Math.sqrt(dk2) - f1) - 18) < h) continue
+      let s = -99, jb = -1
+      for (let i = 0; i < m; i++) {
+        if (i === e || nearD[i] > far) continue
+        const j = near[i], v = (dk2 - nearD[i]) / (2 * Math.hypot(mX[k] - mX[j], mZ[k] - mZ[j])) + (slotted(k, j) ? half : 0)
+        if (v > s) { s = v; jb = i }
+      }
+      // The sea is a border too, set back so the wall's own cliff and rubble come down to 1 m 5 to 19 m from the water as it wanders: T's last 10 m to the shore then has little left to squeeze into a sheer drop.
+      const lean = Math.max(res / 8, lerp(0.12, 1, smoothstep(0.15, 0.85, 0.55 * leanHere + 0.45 * mL[k]))), H = tk - 1
+      const sea = (H < cliff ? H * lean : cliff * lean + (H - cliff) / bank) + 12 - Dc
+      if (sea > s) { s = sea; jb = -1 }
+      const u = s + bow, a = 2 * round * lean, d = 0.5 * (u + Math.sqrt(u * u + a * a))
+      const v = tk - (d < cliff * lean ? d / lean : cliff + (d - cliff * lean) * bank)
+      eK[ne] = k; eJ[ne] = jb; eU[ne] = u; eT[ne] = tk; eL[ne] = lean
+      if (v > h) { h = v; kt = ne }
+      ne++
     }
-    const sag = 0.4 + 5 * smoothstep(0.1, 0.7, noise2(x / 65, z / 65, S + 208))
-    cy.in = c - tn; cy.up = up
-    cy.h = c - tn > 6 * sag ? tn : 0.5 * (tn + c - Math.sqrt((tn - c) ** 2 + sag * sag))
+    cy.h = h
+    for (let i = 0; i < ne; i++) {
+      const H = eT[i] - h
+      if (i === kt || H < 2) continue
+      const run = H < cliff ? H * eL[i] : cliff * eL[i] + (H - cliff) / bank
+      cy.foot = Math.max(cy.foot, smoothstep(run + 6, run + 1.5, eU[i]) * smoothstep(2, 6, H))
+    }
+    if (kt < 0) return
+    cy.k = eK[kt]; cy.top = eT[kt]
+    if (eU[kt] < 0) {
+      const i = eJ[kt], below = i < 0 || slotted(eK[kt], near[i]) ? F : Math.max(F, topOf(near[i], x, z, nearD[i], G, roll))
+      cy.lip = smoothstep(-6, -1, eU[kt]) * smoothstep(2, 6, eT[kt] - below)
+    }
   }
-  /** The canyon at (x, z). Over most of it the ground is broken into angular blocks of four sizes, a block taking the height the unbroken ground has at its own site, so a wall becomes a tumble of them. A point is drawn toward its block's site by less the nearer it lies to the block's edge, which leaves every block a steep side and no step the mesh cannot follow. Along a lip some blocks have dropped, at a wall's foot some lie fallen, and each on a wall leans its own way. */
+  /** The canyon at (x, z). Its tops and floors stand as canyon0 makes them. Along most of its walls, lips and feet the ground is broken into angular blocks of four sizes, a block taking the height the unbroken ground has at its own site, so a wall becomes a tumble of them. A point is drawn toward its block's site by less the nearer it lies to the block's edge, which leaves every block a steep side and no step the mesh cannot follow. Along a lip some blocks have dropped, at a wall's foot some lie fallen, and each on a wall leans its own way. */
   function canyon(x, z) {
-    const w = smoothstep(-0.55, 0.05, noise2(x / 70, z / 70, S + 201))
+    canyon0(x, z)
+    const w = smoothstep(-0.55, 0.05, noise2(x / 70, z / 70, S + 201)) * Math.min(1, (cy.top - cy.h) / 1.5 + cy.lip + cy.foot)
+    if (!w) return cy.h
     let qx = x, qz = z, tilt = 0, off = 0
-    if (w) for (const [size, keep, sd] of BLOCKS) {
+    for (const [size, keep, sd] of BLOCKS) {
       if (size < GRAIN * res) continue
       const c = cell2(qx / size, qz / size, S + sd), id = c[2]
       if (((id >>> 12) & 255) >= keep) continue
@@ -412,24 +438,24 @@ export function makeWorld(seed = 1) {
       off += s * Math.max(0, ((id >>> 22) & 255) / 255 - 0.55) * Math.min(size, 5)
       qx = nx; qz = nz
     }
-    if (qx === x && qz === z) { canyon0(x, z); return cy.h }
-    const G = guide(x, z)
-    let roll = 0
-    for (const [l, a, sd] of ROLL) if (l >= GRAIN * res) roll += a * noise2(x / l, z / l, S + sd)
+    if (qx === x && qz === z) return cy.h
     canyon0(qx, qz)
-    if (cy.n < 0) return G
-    // The top's own shape is carried from the block's site back to the point, so a top stays seamless across its blocks.
-    const n = cy.n, wall = cy.top - cy.h, flat = smoothstep(0, 3, cy.in) * smoothstep(0, 4, cy.up)
-    const carry = FOLLOW * (G - cy.G) + roll - cy.roll + flat * mD[n] * (Math.max(0, 1 - ((mX[n] - x) ** 2 + (mZ[n] - z) ** 2) * mI[n]) - Math.max(0, 1 - ((mX[n] - qx) ** 2 + (mZ[n] - qz) ** 2) * mI[n]))
-    const lip = smoothstep(7, 1, cy.in) * smoothstep(1.5, 0.2, wall), foot = smoothstep(8, 1, cy.up) * smoothstep(1.5, 0.2, wall)
-    return cy.h + carry + 0.7 * tilt * Math.min(1, wall / 1.5 + lip + foot) + off * (foot - lip)
+    // A top's or a floor's own shape is carried from the block's site back to the point, so it stays seamless across its blocks.
+    const G = guide(x, z), k = cy.k, wall = cy.top - cy.h, level = smoothstep(1.5, 0.2, wall)
+    let carry = slotFloor(x, z, G) - cy.F
+    if (k >= 0) {
+      let roll = 0
+      for (const [l, a, sd] of ROLL) if (l >= GRAIN * res) roll += a * noise2(x / l, z / l, S + sd)
+      carry = level * (topOf(k, x, z, (mX[k] - x) ** 2 + (mZ[k] - z) ** 2, G, roll) - topOf(k, qx, qz, (mX[k] - qx) ** 2 + (mZ[k] - qz) ** 2, cy.G, cy.roll))
+    }
+    return cy.h + carry + 0.7 * tilt * Math.min(1, wall / 1.5 + cy.lip + cy.foot) + off * level * (cy.foot - cy.lip)
   }
-  const ROLL = [[34, 0.9, 211], [15, 0.3, 212], [6.5, 0.1, 213], [2.9, 0.04, 214]], BLOCKS = [[1.7, 128, 205], [3.3, 153, 204], [6.5, 128, 203], [13, 77, 202]] // a top's rolling: [wavelength, height (m), seed]. The blocks, finest first: [size (m), how many of 255 stand as one block, seed]
+  const ROLL = [[70, 1.5, 210], [34, 0.8, 211], [15, 0.3, 212], [6.5, 0.1, 213], [2.9, 0.04, 214]], BLOCKS = [[1.7, 128, 205], [3.3, 153, 204], [6.5, 128, 203], [13, 77, 202]] // a top's rolling: [wavelength, height (m), seed]. The blocks, finest first: [size (m), how many of 255 stand as one block, seed]
   const PEAKS = [[220, 100], [110, 58], [55, 33], [27, 18], [14, 9], [7, 4.2], [3.5, 2.2], [1.8, 1.2]], FILL = [30, 35] // the snow's own octaves: [wavelength, amplitude] (m)
   const LAND = [
     // Forest: rolling hills; its scarps are the plan's tilted rooms.
     (x, z, M, e, D) => M + 6 * fbm2(x / 80, z / 80, S + 30, 2) * smoothstep(20, 160, D),
-    // Canyon: stepped mesas (canyon, above).
+    // Canyon: tablelands parted by slots (canyon, above).
     (x, z) => canyon(x, z),
     // Jungle: a floor sunk below the macro under flat-topped pillars of many thicknesses and heights. Both die out at the patch's edge.
     (x, z, M, e) => {
@@ -526,8 +552,12 @@ export function makeWorld(seed = 1) {
       h /= tot
       // Nothing inside a swamp lies under its own ground, and the land outside falls away from it no faster than a bank: the water is held wherever the patch sits.
       if (wS) h = Math.max(h, bank - 0.6 * Math.max(0, -es[SWAMP]))
-      // A swamp by the sea stands behind a rim of crags 3 to 12 m over its water, uneven in height and width and never broken, so the water is held and nothing drops from the swamp to the sea.
-      if (wS > 0.15 * tot && D < 62) { const wide = 30 + 30 * (0.5 + 0.5 * noise2(x / 90, z / 90, S + 53)); h += smoothstep(0.15, 0.6, wS / tot) * smoothstep(3, 11, D) * smoothstep(wide, wide - 16, D) * (3.5 + 8.5 * ridged2(x / 34, z / 34, S + 54, 2)) }
+      // A swamp by the sea stands behind a rim that holds its water: a hummocky core 2.5 to 5.5 m over its ground, never broken, that in some stretches stays a narrow low bank and in others widens under crags of their own size, up to about 25 m tall. big picks the stretch; foot, how far from the sea it starts to rise.
+      if (wS > 0.15 * tot && D < 85) {
+        const big = smoothstep(-0.5, 0.6, noise2(x / 150, z / 150, S + 53)), foot = 3 + 12 * (0.5 + 0.5 * noise2(x / 70, z / 70, S + 58)), rise = foot + 4 + 12 * big, fall = 10 + 14 * big, wide = Math.max(rise + fall + 4, 22 + 48 * big * big + 10 * noise2(x / 45, z / 45, S + 55))
+        const c = cell2(x / 60, z / 60, S + 56), r = 0.3 + 0.4 * (((c[2] >>> 8) & 255) / 255), crag = smoothstep(r, 0.35 * r, c[0]) * (2 + 18 * big) * (0.4 + 0.6 * (((c[2] >>> 16) & 255) / 255)) * (0.7 + 0.6 * ridged2(x / 16, z / 16, S + 57, 2))
+        h += smoothstep(0.15, 0.6, wS / tot) * smoothstep(foot, rise, D) * smoothstep(wide, wide - fall, D) * (2.5 + 3 * ridged2(x / 34, z / 34, S + 54, 2) + crag)
+      }
       // No landform sinks dry land under the sea or fills a pool of it, and each eases back to the macro over the last stretch to the water and the macro's last 0.8 m above it, so the shoreline stays where the macro crosses sea level. A swamp and a canyon, which never dip under the sea, keep their own ground to within 10 m of it.
       if (h < 1.5) h = Math.max(h, Math.min(M, 1.5))
       h = M + (h - M) * smoothstep(0, lerp(Math.max(30, 4 * Math.abs(h - M)), 10, (wS + wC) / tot), D) * smoothstep(0, 0.8, M)

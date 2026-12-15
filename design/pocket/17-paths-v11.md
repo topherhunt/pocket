@@ -1,6 +1,6 @@
 # Paths v11: layers 4 and 5
 
-The plan for v11's path layer and the cleanup after it. **Planned, not built.** It replaces v10's rooms, carving and repair (`15-terrain-v10.md`), which v11 still runs as its `joined` layer. Layers 1 to 3 are `16-terrain-v11.md`. The rulings it answers are in `00-requirements.md` World and rooms: "v11's layers reviewed", "All walkable ground on the mainland is joined", "Bridges and ladders are costly human works", "Every way on the pathability graph looks walkable", "Walkable and unwalkable ground read apart", "More slides". Where this doc gives a figure Topher did not set it says **proposed**; every figure, his and mine, is a rough guess to tune in theory and then by what the planner buys.
+The plan for v11's path layer and the cleanup after it. **Planned, not built.** It replaces v10's rooms, carving and repair (`15-terrain-v10.md`), which v11 still runs as its `joined` layer. Layers 1 to 3 are `16-terrain-v11.md`. The rulings it answers are in `00-requirements.md` World and rooms: "v11's layers reviewed", "v11c reviewed" (the economy), "All walkable ground on the mainland is joined", "Bridges and ladders are costly human works", "Every way on the pathability graph looks walkable", "Walkable and unwalkable ground read apart", "More slides". Where this doc gives a figure Topher did not set it says **proposed**; every figure, his and mine, is a rough guess to tune in theory and then by what the planner buys.
 
 ## The shape of it
 
@@ -56,8 +56,8 @@ Prices, per item built:
 | item | price | set by |
 | --- | --- | --- |
 | sculpting | $1 per m² per metre the ground is raised or lowered | Topher |
-| bridge, any form | $(10 + length²) | Topher |
-| ladder | 3.5 times a bridge of its length, at most about 8 m tall | Claude's proposal over "twice a bridge", approved as 3 to 4 times |
+| bridge, any form | $2 × (10 + length²) | Topher (doubled 2026-12-15) |
+| ladder | $28 × (10 + height²), 14 times a bridge of its length, at most about 8 m tall | Topher (2026-12-15: a 5 m ladder pays for about a 43 m square) |
 | tunnel | $(40 + length²): a portal fee and a quadratic term | form approved ("quadratic like bridges"); the $40 is **proposed** |
 | step | $5 | **proposed** |
 
@@ -67,10 +67,10 @@ Earnings:
 | --- | --- | --- |
 | ground under 25 degrees that a way newly reaches | $0.50 per m² | Topher; only ground gained counts |
 | ground under 15 degrees beside a route | $0.50 more per m² | Topher; only beside a route |
-| travel saved by joining places 500 m or more apart on foot | $5 per metre saved, weighted by the smaller side's area | Topher; the weight's form is **proposed** below |
+| a shortcut: a way whose ends were more than 100 m further apart on the grid than by the way itself | $(metres saved)^1.1 | Topher (2026-12-15); a path's length counts a ladder at twice its height and a bridge at its length |
 | a place in a region without one | more the larger the empty region | Topher; **proposed** as $0.05 per m² of land of any slope nearer to it than to any bought place, within 120 m |
 
-**The weight on travel saved** (**proposed**): each end's side is the walkable ground within 250 m of it on foot before the way is built, and the weight is the smaller side over 5,000 m², at most 1. A shortcut to a stub earns little; one between two districts earns in full.
+**A shortcut is measured against the grid as it stands**, not against the size of what it joins: metres saved is the shortest path between the way's two ends over ways already bought, less the way's own length. A stub and a district earn alike for the same saving.
 
 **What the prices come to.** A bench 2 m wide cut across a hillside of cross slope s moves `width² × tan(s) / 4` m³ per metre of way, and the falloff beside it about as much again.
 
@@ -80,26 +80,29 @@ Earnings:
 | the same across 30 degrees | about $115 |
 | the same across 45 degrees | about $200 |
 | lowering a 3 m hump over 20 m of way | about $180 |
-| bridge of 6, 10, 20, 30 m | $46, $110, $410, $910 |
-| ladder of 3, 5, 8 m | $67, $123, $259 |
+| bridge of 6, 10, 20, 30 m | $92, $220, $820, $1,820 |
+| ladder of 3, 5, 8 m | $532, $980, $2,072 (two of 5 m, $1,960, undercut one of 8) |
 | tunnel of 6, 12, 20 m | $76, $184, $440 |
 | a 400 m² room newly reached | earns $200 |
 | a hectare newly reached | earns $5,000 |
-| a way that saves 500 m between two large sides | earns $2,500 |
+| a shortcut saving 100, 200, 500, 1,000, 2,000 m | earns $158, $339, $931, $1,995, $4,275 |
 
 **Width falls out of the prices.** Widening a bench by one more metre costs `width × tan(s) / 2` dollars per m², and a square metre brought under 15 degrees beside a route earns $1, so a path widens until its width is about `2 / tan(s)`: 11 m on a 10 degree slope, 5.5 m on 20, 3.5 m on 30, and the 2 m minimum from 45 degrees up. Paths open into clearings where the land is easy and narrow to a ledge where it is not, with no rule saying so.
 
-**The ladder's price is under review.** Topher's test cases (2026-12-15): a 20 m by 20 m room must not justify a ladder, a 100 m by 100 m room must justify a 5 m one, and so must a shortcut saving 500 m. He floated four times the price in the table, 14 times a bridge: a 5 m ladder at $490, an 8 m at $1,036. That passes his three cases only where the small room's ground is sloped ($200); a 20 m room wholly under 15 degrees earns $400, and the break-even room is 31 m square sloped or 22 m square flat, so the margin over his first case is thin. The proposed earning for a place in an empty region (up to $2,260 where no bought place stands within 120 m) would by itself buy the ladder to an isolated ledge at either price. Not adopted until he rules; the table and the paragraph below stand at 3.5 times.
+**What a ladder or bridge must reach.** A 5 m ladder ($980) pays for 1,960 m² of sloped ground newly reached, a 44 m square, or for a shortcut saving about 525 m; a 10 m bridge ($220) pays for a 21 m square, or a shortcut of about 135 m. So a carved slope wins wherever one is possible, and ladders stay rare. Two earnings could still buy a ladder to less, and neither is ruled: open ground under 15 degrees beside a route earns double, which makes the break-even room 31 m square if it counts, and the proposed empty-region earning (up to $2,260 where no bought place stands within 120 m) would by itself buy a ladder to an isolated ledge. **Proposed**: neither counts toward a ladder's or bridge's price.
 
-**Where the prices alone are not enough.** At these figures a 5 m ladder ($123) to one 400 m² room ($200) pays, and the standing ruling forbids it ("none whose only purpose is a dead end of one or two rooms; a ladder joins a region of 5 or more rooms, or a part of the network that is far by path"). So that ruling binds as a rule beside the price, and the same for bridges ("never across a chasm to a dead end"): a ladder or bridge is bought only if what it newly reaches holds 5 or more places, or it earns on travel saved. Doing it by price alone would take a ladder at about 12 times a bridge. Small pieces behind a wall or a gap therefore stay unbought and go to layer 5 as cut-off islands, which is what C72's ruling wants of them.
+**The dead-end rule.** With those two barred, price alone keeps ladders from small dead ends. A bridge to a 21 m square room still pays, and the standing ruling forbids it ("never across a chasm to a dead end"; a bridge "should need to connect to something significant"), so that rule binds beside the price for both: a ladder or bridge is bought only if what it newly reaches holds 5 or more places, or it earns as a shortcut. Small pieces behind a wall or a gap therefore stay unbought and go to layer 5 as cut-off islands, which is what C72's ruling wants of them.
 
 ### e. Buying the network
 
-One mainland grid, bought in three rounds.
+One mainland grid, bought in three rounds and an audit.
 
 1. **Join pieces.** Start from the largest piece. For every piece not yet on the grid, find the cheapest chain of candidate ways to it from the grid (a search over places, so a chain may run by ledges and smaller pieces on its way) and its net: the ground it gains at $0.50 per m², its places' earnings, less the chain's price. Buy the best net, then price the rest again, since a bought chain brings other pieces nearer. Stop when no join nets more than zero. Pricing whole chains is what stops the planner refusing a valuable region because the first step toward it loses money.
 2. **Fill in places.** On the grid's own ground, buy each candidate place and ledge whose earning (its empty region, the ground it gains, the open ground beside its way) exceeds its way's price, best first, re-pricing neighbours as the empty regions shrink.
-3. **Add loops.** For each unbought way between two bought places that are 500 m or more apart on foot, the net is its travel-saved earning less its price; buy best first and measure the distances again after each. This is what makes the graph "highly cyclic", with "several different routes to get from any A to any B", and where most bridges come from.
+3. **Add loops.** For each unbought way between two bought places, the net is its shortcut earning less its price; buy the best and measure the distances again before the next. This is what makes the graph "highly cyclic", with "several different routes to get from any A to any B", and where most bridges come from.
+4. **Audit.** Each way bought as a shortcut is measured again against the finished grid without it, and dropped if it no longer pays; repeat until none drops.
+
+**The order of purchases** (Topher, 2026-12-15: the money should not depend on it). The planner is a fixed rule, not a learner, so it cannot game anything; the danger is that a greedy order happens to lock in a worse graph. The reach earnings are order-free already: each square metre is paid once, so a given final grid earns the same however it was built. The shortcut earning is not: a 600 m saving and then a further 300 m earns $1,666 between two ways, while the better way bought first may leave the other never worth buying. Best-first buying with re-measuring, and the audit, make the result the graph and not the sequence; a gate (below) runs the purchase under shuffled tie-breaks and checks that the money and the grid's length agree within 5%. Exact order-independence would need each purchase to earn the gain in one value of the whole grid, which his formula, being per way, is not; **proposed** to keep his formula and hold the gate.
 
 **The dial.** Joining is "a function of the economic reward". After the three rounds the planner reports what stayed off the grid: every piece, its area, the cheapest chain to it and what that chain would have cost. If too much stayed off, the earning for ground gained by a join is multiplied (1.5 times a step, **proposed**) and the purchase run again, "until the path planner has an incentive to join most of them". What "too much" means is Topher's call on the first report (**proposed** starting point: more than 3% of the mainland's walkable ground, or any one piece over a hectare). The dial's setting is printed with every bake. The dial does not lift the dead-end rule above, so it joins big pieces by longer cuts, tunnels and bridges and never buys a ladder to a scrap.
 
@@ -154,6 +157,7 @@ Each measures the built ground, not the plan, and none is met by loosening it.
 - **Every segment:** each 2 m of each way, measured on the mesh at 0.5 m: its slope (above 20 degrees "almost never", 25 "very rare"), 2 m of clear unbroken surface, 2 m of headroom, nothing through rock or over air.
 - **The band:** the share of ground on and beside ways standing at 25 to 45 degrees, slides excepted.
 - **Works census:** for every ladder, bridge and tunnel, what it reaches and what it saves; none to a dead end under 5 places; no ladder in water or cut into ground; no bridge end unanchored; no two hitboxes touching.
+- **Order:** the purchase run again under five shuffled tie-break orders; total money and the grid's length within 5% of each other.
 - **Slides:** the count by sector; each under 45 degrees throughout, with walked ground at its foot that is joined on foot to its head.
 - **No trap:** no survivable drop from any way lands on ground with no way out.
 - **Loose pieces and necks:** none (`tmp/v11/floats.mjs` over the whole island, and a neck count, which does not exist yet).
@@ -176,8 +180,8 @@ Each stage is baked under its own name and stays viewable beside the others. Siz
 ## Open
 
 - **A floor under the dial.** Topher ruled joining by reward, not "at any cost". Claude's suggestion, not adopted: if a piece over some size is still off the grid at the top of the dial, report it as a fault of the land for his eye instead of forcing a join.
-- **The dead-end rule beside the price** (stage d): keep it as a rule, as planned here, or raise the ladder's multiple until price alone does it.
-- **Proposed figures awaiting a nod or the first report:** the tunnel's $40 portal fee, a step's $5, a place's empty-region earning, the travel-saved weight, the dial's step and its "too much", the 150 m² floor for a cut-off grid, slide length and spacing.
+- **What may pay for a ladder or bridge** (stage d): whether the open-ground and empty-region earnings count, and whether the dead-end rule stays beside the price.
+- **Proposed figures awaiting a nod or the first report:** the tunnel's $40 portal fee, a step's $5, a place's empty-region earning, the dial's step and its "too much", the 150 m² floor for a cut-off grid, slide length and spacing.
 - **Which abilities reach cut-off pieces** is not decided; the graph records each piece's barrier so it can be.
 - **Rooms and districts.** A place is a room; how the per-room rules of the 42-room plan map onto thousands of rooms is still open (C59, `12-placing-the-game-on-rooms.md`).
 - **Towns and villages** need broad open ground. The open-ground earning makes clearings where the land is easy, but nothing here reserves a town's site; that is the content planner's request to make of this layer.

@@ -77,7 +77,7 @@ const land = new THREE.ShaderMaterial({
     ${NOISE}
     void main() {
       float rock = vCol.a, ao = vAux.r, lit = vAux.g, snow = vAux.b;
-      vec3 face = normalize(cross(dFdx(vPos), dFdy(vPos))), n = normalize(mix(normalize(vNor), face, rock * 0.9));
+      vec3 n = normalize(vNor);
       vec3 albedo = pow(vCol.rgb, vec3(2.2));
       float fine = mix(0.5, vnoise(vPos * vec3(1.7, 3.4, 1.7)), clamp(1.4 - distance(vPos, cameraPosition) / 120.0, 0.0, 1.0)), mid = vnoise(vPos * 0.31), broad = vnoise(vPos * 0.06);
       float near = clamp(1.3 - distance(vPos, cameraPosition) / 60.0, 0.0, 1.0);

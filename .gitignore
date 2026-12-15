@@ -1,17 +1,8 @@
 tmp/
 node_modules/
 dist/
-public/world-v3/
-public/world-v5/
-public/world-v6/
-public/world-v7/
-public/world-v8/
-public/world-v9/
-public/world-v10/
-public/world-v11/
-public/world-v11a/
-public/world-v11b/
-public/world-v6-1/
+# Baked terrain tiles for every variant, frozen ones included
+public/world-v*/
 tools/characters/sheets/
 tools/fauna/sheets/
 tools/creatures/work/

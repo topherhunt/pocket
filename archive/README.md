@@ -40,6 +40,14 @@ v11's layers 1 to 3 as Topher reviewed them later on 2026-12-15 ("way better on 
 
 **What would retire it:** his ruling that v11c's canyon and coast are better. Then delete `src/v11b/`, `v11b.html` and `public/world-v11b/`.
 
+## v11c (in the tree, not in this folder)
+
+v11's layers 1 to 3 as Topher reviewed them last on 2026-12-15: `src/v11c/`, `v11c.html` and `public/world-v11c/` (untracked, 127 MB), made by `node tmp/v11/freeze.mjs v11c`. Open `v11c.html?w=coast&cam=719,27,850,817,7,861` beside the same camera in `v11.html`.
+
+**Why it is kept.** It is the build his "v11c reviewed" rulings point at: the canyon of "too many tiny little mesas" that follow the mountain's contour, and the swamp's even seawall rim. It is still flat-shaded.
+
+**What would retire it:** his ruling that v11d's canyon and swamp rim are better. Then delete `src/v11c/`, `v11c.html` and `public/world-v11c/`.
+
 ## v6-a0f6049-provisional-winner/
 
 Stills (76), clips (6) and a README for the v6 terrain generator as of commit `a0f6049`, which Topher ruled the provisional winner on 2026-12-13 ("by far the best-looking one so far"). The generator itself is not copied here: it is `src/v6/`, `scripts/v6-bake.mjs` and `v6.html`, still in the tree. Open `index.html` for the gallery; the README holds the ruling, the build, the known faults and the exact steps to return to it. About 87 MB of media, which the owner decides whether to commit.
