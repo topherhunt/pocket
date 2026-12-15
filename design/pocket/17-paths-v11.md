@@ -120,7 +120,7 @@ One-way amber edges, on average 6 per sector, about 60 on the island, not strict
 
 ### h. Sea islands
 
-Each sea island with walkable ground gets the same planner by itself: its own pieces, places, ways and purchase, a mini grid. No way crosses the sea, so an island is reached by Swim alone (**proposed**: this also rules out a bridge to an islet close inshore). The graph tags each grid with its island, its area and its places, which is what the progression planner needs to put "at least one (maybe 2-3) key progression items" on islands. There are no swamp islands: every swamp room is on the mainland grid, by wading under 1 m and by planks.
+Each sea island with walkable ground gets the same planner by itself: its own pieces, places, ways and purchase, a mini grid. No way crosses the sea, so an island is reached by Swim alone (**proposed**: this also rules out a bridge to an islet close inshore). The graph tags each grid with its island, its area and its places, which is what the progression planner needs to put "at least one (maybe 2-3) key progression items" on islands and to give the player "access to coastline near 3 islands" by the time progress needs Swim. There are no swamp islands: every swamp room is on the mainland grid, by wading under 1 m and by planks.
 
 ## Layer 5
 
@@ -171,8 +171,6 @@ Each stage is baked under its own name and stays viewable beside the others. Siz
 
 ## Open
 
-- **C73: when Swim comes.** The new ruling puts key items on sea islands at "maybe 1/3 of the way" to the Vault; the bible has Swim at 50 to 75%, only in the swamp, with a swim-only hermit. The terrain plan above needs only "sea islands are swim-only", but the progression design cannot be both.
-- **C74: the box is 4.6 km** against an allowance of "about 3.4 km".
 - **A floor under the dial.** Topher ruled joining by reward, not "at any cost". Claude's suggestion, not adopted: if a piece over some size is still off the grid at the top of the dial, report it as a fault of the land for his eye instead of forcing a join.
 - **The dead-end rule beside the price** (stage d): keep it as a rule, as planned here, or raise the ladder's multiple until price alone does it.
 - **Proposed figures awaiting a nod or the first report:** the tunnel's $40 portal fee, a step's $5, a place's empty-region earning, the travel-saved weight, the dial's step and its "too much", the 150 m² floor for a cut-off grid, slide length and spacing.
