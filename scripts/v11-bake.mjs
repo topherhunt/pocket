@@ -9,7 +9,7 @@ import { noise2, hash2, smoothstep } from '../src/v11/noise.js'
 import { makeGround } from './v11-ground.mjs'
 import { settle } from './v11-repair.mjs'
 import { planLadder, drawn } from './v11-ladder.mjs'
-import { graphOf, builtOf, tell, slidesOf } from './v11-graph.mjs'
+import { graphOf, boundsOf, builtOf, tell, slidesOf } from './v11-graph.mjs'
 
 const [name = 'island', seedArg = '1', layer = 'joined', cache = null] = process.argv.slice(2), seed = Number(seedArg)
 if (!LAYERS.includes(layer)) throw new Error(`layer must be one of ${LAYERS.join(', ')}`)
@@ -77,12 +77,16 @@ writeFileSync(`${dir}/trees.bin`, Buffer.from(new Float32Array(trees).buffer))
 const ends = (b) => ({ a: [b.ax, b.ay, b.az], b: [b.bx, b.by, b.bz] })
 const bridges = [...plan.bridges.map((b) => ({ kind: b.kind, w: b.w, low: b.low, water: b.water, sag: b.sag, ...ends(b) })), ...fixed.spans.map((b) => ({ kind: b.kind, w: b.w, low: b.low, water: b.water, a: b.a, b: b.b }))], arches = plan.arches.map(ends), tunnels = plan.tunnels.map(ends)
 const ladders = [...plan.ladders.filter((L) => !L.off).map((L) => drawn(planLadder(plan, L))), ...fixed.ladders.map(drawn)]
-// The overlay's graph is routed over the ground as built, so only a joined bake has one.
+// The overlay (graph.bin): the graph routed over the ground as built on a joined bake, the sector boundaries alone on any other layer past the macro.
 let graph = [0, 0]
 if (G) {
   const { state } = G.classify(), { data, report } = graphOf(plan, G, state, builtOf(plan, fixed, (L) => drawn(planLadder(plan, L))), slidesOf(G, plan, state).map((s) => s.line))
   writeFileSync(`${dir}/graph.bin`, Buffer.from(data.buffer)); graph = data
   console.log(tell(report).lines.join('\n'))
+} else if (layer !== 'macro') {
+  const bounds = boundsOf(plan)
+  graph = new Float32Array(4 + bounds.length); graph[2] = bounds.length / 6; graph.set(bounds, 4)
+  writeFileSync(`${dir}/graph.bin`, Buffer.from(graph.buffer))
 }
 const start = { x: plan.start.x, y: plan.floorAt(plan.start.x, plan.start.z), z: plan.start.z }
 writeFileSync(`${dir}/index.json`, JSON.stringify({ seed, layer, sig: plan.sig, sun: SUN, size: SIZE, res: RES, tiles, trees: trees.length / 5, boulders, bridges, arches, tunnels, ladders, necks: plan.necks, plains: plan.plains, start, stats: plan.stats, repair: { plains: plan.plains.length, necks: plan.necks.length, ladders: fixed.ladders.length, spans: fixed.spans.length, left: fixed.left.length, faults: fixed.faults } }))

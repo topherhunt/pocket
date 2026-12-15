@@ -143,9 +143,15 @@ export function graphOf(plan, G, state, built, slides = []) {
   report.off = BIOMES.map(() => [0, 0]); report.offAt = []
   for (let r = 0; r < NR; r++) if (centre[r] >= 0 && find(r) !== home) { const t = report.off[R.biome[r]]; t[0]++; t[1] += R.cells[r]; report.offAt.push({ x: xOf(col(centre[r])), z: zOf(col(centre[r])), cells: R.cells[r], biome: R.biome[r] }) }
 
-  // Sector boundaries: across each atlas corner where sectors meet on land, from the middle of one edge between two of them to the next.
+  const bounds = boundsOf(plan), flat = slides.flat(), data = new Float32Array(4 + rooms.length + ways.length + bounds.length + flat.length)
+  data.set([rooms.length / 5, ways.length / 6, bounds.length / 6, slides.length]); data.set(rooms, 4); data.set(ways, 4 + rooms.length); data.set(bounds, 4 + rooms.length + ways.length); data.set(flat, 4 + rooms.length + ways.length + bounds.length)
+  return { data, report }
+}
+
+/** Sector boundaries as segments (x, y, z, x, y, z) just over the ground: across each atlas corner where sectors meet on land, from the middle of one edge between two of them to the next. */
+export function boundsOf(plan) {
+  const R = plan.rooms, C = makeColumn(), { n: AN, res: AR, sector } = plan.world.atlas, bounds = []
   const height = (x, z) => { plan.column(x, z, C); const r = C.r[0]; return (r >= 0 && R.biome[r] === SWAMP ? Math.max(C.f[0], R.water[r]) : C.f[0]) + LIFT }
-  const { n: AN, res: AR, sector } = plan.world.atlas, bounds = []
   const sec = (i, j) => (i < 0 || j < 0 || i >= AN || j >= AN ? -1 : sector[j * AN + i])
   const split = (a, b) => a >= 0 && b >= 0 && a !== b
   for (let j = 1; j < AN; j++) for (let i = 1; i < AN; i++) {
@@ -157,9 +163,7 @@ export function graphOf(plan, G, state, built, slides = []) {
     const ends = mids.length === 2 ? [mids] : mids.map((m) => [m, [x, z]])
     for (const [p, q] of ends) bounds.push(p[0], height(p[0], p[1]), p[1], q[0], height(q[0], q[1]), q[1])
   }
-  const flat = slides.flat(), data = new Float32Array(4 + rooms.length + ways.length + bounds.length + flat.length)
-  data.set([rooms.length / 5, ways.length / 6, bounds.length / 6, slides.length]); data.set(rooms, 4); data.set(ways, 4 + rooms.length); data.set(bounds, 4 + rooms.length + ways.length); data.set(flat, 4 + rooms.length + ways.length + bounds.length)
-  return { data, report }
+  return bounds
 }
 
 /** Everything built as graphOf takes it: the plan's bridges, arches, tunnels and standing ladders, and what the repair stage added. ladderLine(L) gives a plan ladder's drawn line. */

@@ -32,6 +32,14 @@ v11's four layers as Topher reviewed them on 2026-12-15: `src/v11a/` (a copy of 
 
 **What would retire it:** his ruling that the rebuilt layers 1 to 3 are better, and a path layer built to `design/pocket/17-paths-v11.md`. Then delete `src/v11a/`, `v11a.html` and `public/world-v11a/`.
 
+## v11b (in the tree, not in this folder)
+
+v11's layers 1 to 3 as Topher reviewed them later on 2026-12-15 ("way better on most fronts"): `src/v11b/`, `v11b.html` and `public/world-v11b/` (untracked), made by `node tmp/v11/freeze.mjs v11b`. Open `v11b.html?w=land&cam=685,116,221,618,71,281` beside the same camera in `v11.html`.
+
+**Why it is kept.** It is the build his "v11b reviewed" rulings point at: the 60 m mesa, the spliney canyon lips, the coast brush that raised cliffs of its own and shallowed the sea off a beach. `tmp/v11/faces.mjs v11b` and `walls.mjs v11b` measure it beside the current build.
+
+**What would retire it:** his ruling that v11c's canyon and coast are better. Then delete `src/v11b/`, `v11b.html` and `public/world-v11b/`.
+
 ## v6-a0f6049-provisional-winner/
 
 Stills (76), clips (6) and a README for the v6 terrain generator as of commit `a0f6049`, which Topher ruled the provisional winner on 2026-12-13 ("by far the best-looking one so far"). The generator itself is not copied here: it is `src/v6/`, `scripts/v6-bake.mjs` and `v6.html`, still in the tree. Open `index.html` for the gallery; the README holds the ruling, the build, the known faults and the exact steps to return to it. About 87 MB of media, which the owner decides whether to commit.

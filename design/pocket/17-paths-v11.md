@@ -89,6 +89,8 @@ Earnings:
 
 **Width falls out of the prices.** Widening a bench by one more metre costs `width × tan(s) / 2` dollars per m², and a square metre brought under 15 degrees beside a route earns $1, so a path widens until its width is about `2 / tan(s)`: 11 m on a 10 degree slope, 5.5 m on 20, 3.5 m on 30, and the 2 m minimum from 45 degrees up. Paths open into clearings where the land is easy and narrow to a ledge where it is not, with no rule saying so.
 
+**The ladder's price is under review.** Topher's test cases (2026-12-15): a 20 m by 20 m room must not justify a ladder, a 100 m by 100 m room must justify a 5 m one, and so must a shortcut saving 500 m. He floated four times the price in the table, 14 times a bridge: a 5 m ladder at $490, an 8 m at $1,036. That passes his three cases only where the small room's ground is sloped ($200); a 20 m room wholly under 15 degrees earns $400, and the break-even room is 31 m square sloped or 22 m square flat, so the margin over his first case is thin. The proposed earning for a place in an empty region (up to $2,260 where no bought place stands within 120 m) would by itself buy the ladder to an isolated ledge at either price. Not adopted until he rules; the table and the paragraph below stand at 3.5 times.
+
 **Where the prices alone are not enough.** At these figures a 5 m ladder ($123) to one 400 m² room ($200) pays, and the standing ruling forbids it ("none whose only purpose is a dead end of one or two rooms; a ladder joins a region of 5 or more rooms, or a part of the network that is far by path"). So that ruling binds as a rule beside the price, and the same for bridges ("never across a chasm to a dead end"): a ladder or bridge is bought only if what it newly reaches holds 5 or more places, or it earns on travel saved. Doing it by price alone would take a ladder at about 12 times a bridge. Small pieces behind a wall or a gap therefore stay unbought and go to layer 5 as cut-off islands, which is what C72's ruling wants of them.
 
 ### e. Buying the network
@@ -139,7 +141,9 @@ Every walkable piece the purchase left off the mainland grid, of 150 m² or more
 
 ## What the bake writes
 
-`graph.bin`, read by the viewer's "Show paths" and later by the game's planners: places (position, biome, sector, grid, the ground each speaks for), ways (ends, kind, form, length, the line walked, one-way or not), grids (mainland, each sea island, each cut-off piece with its barrier), and for every bought item its price and its earning, so the viewer can say why a ladder stands where it does. Colours: blue for the mainland grid, amber for slides, purple for cut-off pieces. Sea-island grids are blue unless Topher wants them told apart.
+`graph.bin`, read by the viewer's "Show paths" and later by the game's planners: places (position, biome, sector, grid, the ground each speaks for), ways (ends, kind, form, length, the line walked, one-way or not), grids (mainland, each sea island, each cut-off piece with its barrier), and for every bought item its price and its earning, so the viewer can say why a ladder stands where it does. Colours: blue for the mainland grid, amber for slides, purple for cut-off pieces. Sea-island grids are blue unless Topher wants them told apart. On `land` and `coast` the file holds the sector borders alone, so "Show paths" works before this layer exists.
+
+**How the viewer draws it** (`view.js pathLines`, built): a line is 3 px wide within 80 m of the camera and 1 px past 100 m, so the graph does not drown the land from high up; whatever the terrain hides, line or disc, is drawn again at half strength, so a node under the ground is still found.
 
 ## Gates
 

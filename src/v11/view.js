@@ -369,7 +369,20 @@ if (index.bridges.length + index.ladders.length) {
   })
 }
 }
-// The pathability overlay of the layer on screen (the bake's graph.bin, scripts/v11-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary. Built on first use; &paths=1 opens with it on.
+// The pathability overlay of the layer on screen (the bake's graph.bin, scripts/v11-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary; a layer with no paths yet shows the curtains alone. A line is 3 px wide near the camera and 1 px past 100 m, and a disc or line the ground hides shows through it at half strength. Built on first use; &paths=1 opens with it on.
+const FAR_THIN = 'offset *= mix( linewidth, 1.0, smoothstep( 80.0, 100.0, length( ( position.y < 0.5 ) ? start.xyz : end.xyz ) ) );'
+function pathLines(positions, color) {
+  const geo = new LineSegmentsGeometry().setPositions(positions), out = []
+  for (const hidden of [false, true]) {
+    const mat = new LineMaterial({ color, linewidth: 3, ...(hidden ? { transparent: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false } : {}) })
+    if (!mat.vertexShader.includes('offset *= linewidth;')) throw new Error('LineMaterial no longer scales its offset by linewidth: the far 1 px rule needs a new hook')
+    mat.vertexShader = mat.vertexShader.replace('offset *= linewidth;', FAR_THIN)
+    const lines = new LineSegments2(geo, mat)
+    lines.frustumCulled = false
+    out.push(lines)
+  }
+  return out
+}
 async function showPaths() {
   const L = cur
   if (L.paths) { L.paths.visible = !L.paths.visible; togglePaths.textContent = L.paths.visible ? 'Hide paths' : 'Show paths'; return }
@@ -379,21 +392,18 @@ async function showPaths() {
   const g = new Float32Array(await got.arrayBuffer())
   const nr = g[0], nw = g[1], nb = g[2], ns = g[3], rooms = g.subarray(4, 4 + nr * 5), ways = g.subarray(4 + nr * 5, 4 + nr * 5 + nw * 6), bounds = g.subarray(4 + nr * 5 + nw * 6, 4 + nr * 5 + (nw + nb) * 6), slides = g.subarray(4 + nr * 5 + (nw + nb) * 6)
   const paths = L.paths = new THREE.Group()
-  const blue = 0x1560ff, discs = new THREE.InstancedMesh(new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: blue, side: THREE.DoubleSide }), nr)
-  const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1)
-  for (let i = 0; i < nr; i++) discs.setMatrixAt(i, m.compose(new THREE.Vector3(rooms[i * 5], rooms[i * 5 + 1] + 0.45, rooms[i * 5 + 2]), qt.setFromUnitVectors(up, nrm.set(-rooms[i * 5 + 3], 1, -rooms[i * 5 + 4]).normalize()), one))
-  discs.frustumCulled = false
-  paths.add(discs)
-  if (nw) {
-    const lines = new LineSegments2(new LineSegmentsGeometry().setPositions(ways), new LineMaterial({ color: blue, linewidth: 3 }))
-    lines.frustumCulled = false
-    paths.add(lines)
+  const blue = 0x1560ff
+  if (nr) {
+    const disc = new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2), discs = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: blue, side: THREE.DoubleSide }), nr)
+    const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1)
+    for (let i = 0; i < nr; i++) discs.setMatrixAt(i, m.compose(new THREE.Vector3(rooms[i * 5], rooms[i * 5 + 1] + 0.45, rooms[i * 5 + 2]), qt.setFromUnitVectors(up, nrm.set(-rooms[i * 5 + 3], 1, -rooms[i * 5 + 4]).normalize()), one))
+    const hidden = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: blue, side: THREE.DoubleSide, transparent: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false }), nr)
+    hidden.instanceMatrix = discs.instanceMatrix
+    discs.frustumCulled = hidden.frustumCulled = false
+    paths.add(discs, hidden)
   }
-  if (ns) {
-    const lines = new LineSegments2(new LineSegmentsGeometry().setPositions(slides), new LineMaterial({ color: 0xff7a00, linewidth: 3 }))
-    lines.frustumCulled = false
-    paths.add(lines)
-  }
+  if (nw) paths.add(...pathLines(ways, blue))
+  if (ns) paths.add(...pathLines(slides, 0xff7a00))
   // A sector boundary: a curtain from under the ground to 14 m over it.
   const pos = new Float32Array(nb * 18)
   for (let i = 0; i < nb; i++) { const b = bounds.subarray(i * 6, i * 6 + 6), [x0, y0, z0, x1, y1, z1] = b; pos.set([x0, y0 - 3, z0, x1, y1 - 3, z1, x1, y1 + 14, z1, x0, y0 - 3, z0, x1, y1 + 14, z1, x0, y0 + 14, z0], i * 18) }
