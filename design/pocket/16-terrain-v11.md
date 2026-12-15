@@ -1,8 +1,35 @@
 # Terrain v11
 
-The answer to Topher's review of v10 (2026-12-14; rulings in `00-requirements.md` World and rooms, "v10 reviewed"). `src/v11/` is a copy of v10 (`15-terrain-v10.md`) and v10 stays runnable. v11 is built in stages, each shown to Topher before the next: measure, a pilot, then the whole island. The pilot is built and awaits his judgement; the island stage is not started.
+The answer to Topher's review of v10 (2026-12-14; rulings in `00-requirements.md` World and rooms, "v10 reviewed"). `src/v11/` is a copy of v10 (`15-terrain-v10.md`) and v10 stays runnable. v11 is built in stages, each shown to Topher before the next: measure, a pilot, then the whole island. He reviewed the pilot the same day (Pilot reviewed): its method is rejected and the next plan is not yet agreed, so the island stage is not started.
 
-## Diagnosis
+## Pilot reviewed
+
+Topher, 2026-12-14 (rulings in `00-requirements.md`, "v11 pilot reviewed"): cliff walls too smooth, straight in profile and curving "in giant splines" in plan; snow peaks too steep and pointed; cliffs where rolling hills or foothills belong; and the slope band applied while biomes are formed when he meant it for path sculpting and a clean-up after. His order: cone, octaves of jitter, sectors and biome landforms, then the graph and its carving. With the layers side by side he reviewed them again the same day ("each fault is fixed at the layer that makes it"); the table and causes below hold both reviews.
+
+**Which layer makes which fault** (stills `tmp/v11/shots/<a|b|c|d>-<macro|land|sculpt>.jpg`, shot by `tmp/v11/layers-shots.sh`; the viewer's layer buttons show the same):
+
+| his cam | heightmap (`macro`) | biome landforms (`land`) | pilot (`sculpt`) |
+| --- | --- | --- | --- |
+| 107,77,806,171,1,790 "why wasn't this just rolling hills" | a rolling hillside | the same hillside | a bare rock face down the middle of it |
+| -266,113,-477,-337,85,-542 "massive monolithic cliff" | a smooth ridge | a ridged snow slope of about 40 degrees falling to jungle karsts, flat-topped pillars with plumb walls and tops within 4 m of each other | a level snow shelf over one cliff the height of the mountainside |
+| 1111,51,235,1115,7,146 "sliced piece of cake" | the plumb, evenly curved sea cliff is already here | unchanged | unchanged |
+| snow mountain 560,230,-770,720,60,-590 | a smooth dome | needle crests over evenly scooped hollows | the needles made taller and smoother |
+| 1048,43,337,1040,27,436 and -405,74,1091,-494,32,1075, coast | a 40 m plumb sea cliff | unchanged | unchanged |
+| -343,176,514,-421,115,528 | a smooth slope | jungle karsts, flat-topped | spires, and "crown ledges with railings" |
+
+**The first layer's sea cliffs** (`world.js macro`, `landC`, `shore`; all v8's). The heightmap never comes down to the sea: its cone starts 16 m up at the shoreline, a floor holds it at 6 m or more, and with the jitter it stands about 40 m there (seed 1, at both coast cams) and as high 40 m out to sea. The shoreline is a separate outline drawn from 2D noise, and `shore` cuts the land down to it by a beach ramp or a cliff profile chosen by noise along the outline. v3 (`src/v3/island.js`) has no such outline: its cone runs on under the sea to a shelf 6 m down, its jitter eases to 30% at the waterline and dies over 400 m of sea, and the coast with its islets is wherever that crosses sea level. The jitter here also stops at a 51 m wavelength (five octaves; v3 runs eleven, to 1 m), so the first layer has no relief finer than that.
+
+**The second layer's snow** (`world.js LAND`). Ridged noise raised to the power 2.1 ("valleys flattened and crests sharpened", 1.6 in v8 and v9, raised in v10 for "Pointy peaks!!") and scaled to 100 m on a 170 m wavelength. The power is what pulls each crest into a needle and presses each valley into the same smooth bowl. v6.1's alps (`src/v6-1/plan.js riseOf`) are the same noise at the same wavelength with no power on it.
+
+**The second layer's jungle.** Each karst's top is the floor plus one gap that varies over 230 m, give or take 4 m ("tops nearly agree"), on a 46 m cell lattice: the evenness Topher names. He likes the flat tops.
+
+**The pilot** made the gratuitous cliffs, sharpened the needles and the karsts, and removed the snow slopes Topher wanted kept.
+
+**One cause under all of them: a cliff drawn from a curve.** Each of these is a line in plan with a height profile set by distance from it. The sea cliff is the shoreline's distance raster run through one profile. A v10 riser is the border between two rooms' planes. A mesa wall is a contour of low noise. The pilot's face rises at a set grade from the edge of the walked ground (`sculpt.js march`), after the land's own relief was smoothed over 30 m (`Ns`). A profile that is the same all along a smooth line is an extrusion, straight down and curving in plan, whatever texture is laid on it. Rock that reads as rock has its relief in the heightfield itself, octaves down to a metre or two, with the cliff where that relief happens to be steep. The same holds for a peak: the snow's power curve is a profile laid over noise, and reads as one.
+
+**The slope band at the wrong stage.** The pilot sorts every node into walked or rock from the land's fall (rock from 20 to 22 degrees) and pushes each to its side of the band. On the `land` layer 40% of snow's surface, 28% of jungle's, 25% of forest's and 14% of canyon's stands between 25 and 45 degrees, so that step reshapes a quarter to two fifths of the mountains. Settled (C69): the band is enforced while paths are carved and by a correction pass after, and binds walked ground and a margin beside it; mountainside past a legible break at a path's edge keeps its slope.
+
+## Diagnosis (before the pilot)
 
 v6 to v10 plan rooms first and build the ground from them: each room is a tilted plane at its own height, and every unwalkable face is whatever stands between two planes. Four of the review's faults come from that one choice.
 
@@ -34,7 +61,7 @@ So v11 turns the order round: **the heightfield comes first and rooms are a labe
 
 **Biome shares of the land:** forest 22.9%, desert 20.8%, jungle 17.6%, canyon 17.3%, snow 14.6%, swamp 6.8%. Two causes, both in `world.js`. Each sector has one lead biome at `LEAD` 0.34 of its ground; forest leads the first sector, snow the last, and the other four lead two each. And `biomeAt` hands swamp ground more than 2 m over its water to forest while a swamp patch may climb 16 m (`SWAMP_RISE`), which moves 7.6 points of the land from swamp (14.4% as placed) to forest (14.2% as placed).
 
-## Stage 2: the sculpt (pilot)
+## Stage 2: the sculpt (pilot, rejected)
 
 `src/v11/sculpt.js`, layer `sculpt` (`world.js LAYERS`), one continuous surface on a 3 m grid, read by `plan.js` in place of the land. Every node is either **walked** or **rock**, and the surface is made so that walked ground is walkable and rock is a face.
 
@@ -69,7 +96,7 @@ Ground under 25 degrees: forest 74.6% of its surface (v10 69.4%), canyon 38.9% (
 
 ## Stage 3: the whole island (not started)
 
-Rooms, links and the repair rebuilt as labels over the sculpted surface.
+Planned before the pilot was reviewed, over the sculpted surface; the rooms, links, slides, cull and biome-share items stand, on whatever surface replaces it.
 
 - **Rooms are the walked ground**, cut into rooms where it narrows; ground the planner cannot reach is no room, though it may stay as ground.
 - **Links are priced in rooms.** A ladder or bridge is built only to a region of five or more rooms or to save a long walk, as the plan's own ladders already do; the repair stops plumbing faces.
@@ -80,7 +107,7 @@ Rooms, links and the repair rebuilt as labels over the sculpted surface.
 
 ## Running it
 
-- Bake the pilot: `node --max-old-space-size=2500 scripts/v11-bake.mjs sculpt 1 sculpt` (12 s, 31 MB). View: `v11.html?w=sculpt&cam=x,y,z,tx,ty,tz`.
+- Bake a layer under its own name: `node --max-old-space-size=2500 scripts/v11-bake.mjs <macro|land|sculpt> 1 <same>` (12 s, about 30 MB each). View: `v11.html?w=<layer>&cam=x,y,z,tx,ty,tz`; the HUD has a button per baked layer and keys 1 to 5 switch from where the camera stands (`tmp/v11/check-layers.mjs` checks it).
 - Stills: `SHOT_FMT=jpg node tmp/v11/shots.mjs sculpt "<label>=cam=..."` into `tmp/v11/shots/`.
 - Measures: `tmp/v11/faces.mjs`, `tmp/v11/band.mjs`, `tmp/v11/sculpt-stats.mjs`, `tmp/v11/floats.mjs`, `tmp/v11/ladder-census.mjs` (usage at the head of each).
 - The cams of Topher's v10 review sit inside or against the moved land. The pilot's are: snow mountain `560,230,-770,720,60,-590`; canyon stretch `-700,210,430,-540,50,240`; the "slab" mountain `-640,270,-10,-450,150,-170`; snow dome and horn `-160,230,-290,-40,110,-430`.

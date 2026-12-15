@@ -11,6 +11,17 @@ let camText = ''
 const copyCoords = () => navigator.clipboard.writeText(camText).then(() => { copyCam.textContent = 'Copied'; setTimeout(() => { copyCam.textContent = 'Copy my coords' }, 1200) })
 copyCam.addEventListener('click', copyCoords)
 const togglePaths = hud.querySelector('.qa-toggle-paths')
+// One button per layer that has a bake under its own name; each opens that bake from where the camera stands. Keys 1 to 5 do the same.
+const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Biome landforms'], ['sculpt', '3 Sculpt'], ['rooms', '4 Rooms'], ['joined', '5 Joined']]
+const openLayer = (layer) => { const u = new URLSearchParams(location.search); u.delete('eye'); u.set('w', layer); if (camText) u.set('cam', camText.slice(4)); location.search = u.toString().replaceAll('%2C', ',') }
+const baked = await Promise.all(LAYERS.map(([layer]) => fetch(`/world-v11/${layer}/index.json`, { method: 'HEAD' }).then((r) => r.ok)))
+LAYERS.forEach(([layer, label], i) => {
+  if (!baked[i]) return
+  const b = document.createElement('button')
+  b.type = 'button'; b.className = `qa-layer qa-layer-${layer}`; b.textContent = label; b.disabled = layer === name
+  b.addEventListener('click', () => openLayer(layer))
+  hud.querySelector('.qa-layers').appendChild(b)
+})
 if (q.get('hud') === '0') hud.style.display = 'none'
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -437,6 +448,8 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'KeyG') toggleWalk()
   if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey) copyCoords()
+  const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code)
+  if (k >= 0 && baked[k] && LAYERS[k][0] !== name && !e.metaKey && !e.ctrlKey) openLayer(LAYERS[k][0])
   if (e.code !== 'Space') return
   // Space takes off from a walk; a double tap in flight lands.
   const now = performance.now()
