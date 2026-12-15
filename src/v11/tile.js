@@ -10,6 +10,12 @@ import { SWAMP } from './world.js'
  * Returns null for open sea, else { buf, ymin, ymax, verts, tris }. buf: Uint32 [verts, indices, water verts], Float32 positions (3 each), Int8 normals (4), Uint8 colour + rock (4), Uint8 ao, sun, snow, spare (4), Uint32 indices, Float32 water positions (3 each, loose triangles).
  */
 export function buildTile(plan, x, z, size, res) {
+  // The land's jitter is cut to what this mesh can draw, so a coarse tile does not alias.
+  plan.grain(res)
+  try { return build(plan, x, z, size, res) } finally { plan.grain(0) }
+}
+
+function build(plan, x, z, size, res) {
   const n = Math.round(size / res), M = Math.ceil(9.5 / res) + 3, nx = n + 2 * M + 1
   const R = { x0: x - M * res, z0: z - M * res, nx, nz: nx, res }, F = makeField(plan, R)
   const m = meshChunk(F, M - 1, M - 1, n + 2)
@@ -17,7 +23,8 @@ export function buildTile(plan, x, z, size, res) {
   const nv = m.pos.length / 3
   let ymin = Infinity, ymax = -Infinity
   for (let v = 0; v < nv; v++) { const y = m.pos[v * 3 + 1]; if (y < ymin) ymin = y; if (y > ymax) ymax = y }
-  if (ymax < -1.5) return null
+  // The viewer's deep plane hides any sea bed under 12 m; a tile dropped above that leaves a straight-edged hole in the shallows.
+  if (ymax < -12.5) return null
 
   const gates = []
   for (const L of plan.links) for (const [gx, gz, r] of [[L.ax, L.az, L.a], [L.bx, L.bz, L.b]]) {
@@ -50,7 +57,7 @@ export function buildTile(plan, x, z, size, res) {
       if (F.own[k] >= 0 && rB[F.own[k]] === SWAMP && rW[F.own[k]] && F.cf[k * NEAR] < rW[F.own[k]] - 0.05) { wl = rW[F.own[k]]; break }
     }
     const qx = x + i * res, qz = z + j * res
-    if (!wl || plan.world.shore(qx + w / 2, qz + w / 2) < wl + 0.5) continue
+    if (!wl || plan.world.shore(qx + w / 2, qz + w / 2, plan.layer) < wl + 0.5) continue
     water.push(qx, wl, qz, qx, wl, qz + w, qx + w, wl, qz + w, qx, wl, qz, qx + w, wl, qz + w, qx + w, wl, qz)
   }
 

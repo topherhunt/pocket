@@ -1,7 +1,6 @@
 // The v11 island's pathability layers. Small warped Voronoi cells become rooms, each a tilted plane fitted to the land and knocked a little off it, so a ledge stands along every room border and pinches out wherever two planes cross. Land too steep to walk (rock) is searched for trails and then cut into small rooms of its own, so a mountainside is treads and risers and no face of it stands between the two (16-terrain-v11.md, The slope band). Rooms are then joined by level borders, fords, ladders, tunnels and bridges. Design: design/pocket/14-terrain-v9.md. Three-free.
 import { makeWorld, HALF, BIOMES, FOREST, CANYON, DESERT, SWAMP, SNOW } from './world.js'
 import { makeRivers } from './rivers.js'
-import { makeSculpt } from './sculpt.js'
 import { noise2, hash2, rng, clamp, lerp, smoothstep } from './noise.js'
 import { NEAR, makeColumn, boreAt } from './column.js'
 export { NEAR, makeColumn }
@@ -11,7 +10,7 @@ export const DROP = 2.5 // the tallest ledge dropped down safely
 const CROWN = 5, TILT = 0.5 // a floor is crowned within CROWN (m) of a ledge, to no more than TILT (rise over run: under the 30 degrees a floor's edge may stand at, 16-terrain-v11.md, The slope band) with its plane's own
 const RAMP = 3.5 // how far (m) from a border a floor leans to meet a neighbour at nearly its height: a metre of kerb over this much stays under the steepest ground walked
 export const REACH = 12 // how far (m) from a room border the field still needs the room across it
-const PITCH = 9, BUCKET = 18, CR = 3
+const PITCH = 9, BUCKET = 18, CR = 3, FIT = 16 // FIT: the mesh resolution (world.grain) whose jitter the carved layers keep: octaves of 51 m and over
 export const LADDER = 12, LAST = 24 // the tallest ladder built (m), and the tallest where nothing else joins more than ISLE of ground
 const CELL = PITCH * PITCH * 0.866 // the lattice's ground per site (m2)
 // A trail across rock. step: height bin (m). grade: steepest climb. reach: longest search (m of cost). over, under: most it may stand above the land or be cut below it (m). above, below: cost per metre of each. steep: cost per unit of the land's fall past 0.6. cells: most cells in one of its rooms. group: fewest cells in a group of rooms a trail is cut to. rounds: searches run.
@@ -31,11 +30,12 @@ const CROSS = { detour: 10, far: 250, rungs: 2.4, gap: 18, seg: 140, rooms: 3, c
 
 const SPAN = { detour: 6, far: 170, gap: 16, most: 900, reach: 72 } // a bridge must save a walk of detour x its cost and at least far (m) and stand gap from the next; walks are measured out to most (m); reach: the longest gap a candidate looks across (m)
 
-/** layer (world.js LAYERS) stops the plan early: 'macro', 'land' and 'sculpt' are one unjoined room per biome that keeps the land's surface ('sculpt': as sculpt.js leaves it), 'rooms' has rooms that nothing joins. */
-export function makePlan(seed = 1, { layer = 'joined' } = {}) {
-  const world = makeWorld(seed), S = seed * 1000 + 500, rand = rng(seed * 7919 + 13), bare = layer === 'macro' || layer === 'land' || layer === 'sculpt'
-  /** The land's own surface. */
-  const sculpt = layer === 'sculpt' ? makeSculpt(world, seed) : null, N = layer === 'macro' ? (x, z) => world.T(x, z, 'macro') : sculpt ? sculpt.at : world.T
+/** layer (world.js LAYERS) stops the plan early: 'macro', 'land' and 'coast' are one unjoined room per biome that keeps the land's surface, 'rooms' has rooms that nothing joins. */
+export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) } = {}) {
+  const S = seed * 1000 + 500, rand = rng(seed * 7919 + 13), bare = layer === 'macro' || layer === 'land' || layer === 'coast'
+  /** The land's own surface on this layer. The rooms are fitted to it without its fine jitter (world.grain), which the tiles draw in full. */
+  const N = (x, z) => world.T(x, z, layer), grain = (res) => world.grain(bare ? res : Math.max(res, FIT))
+  grain(0)
 
   // Sites: a jittered hex lattice over the land, thinned by biome.
   const sx = [], sz = [], sT = [], sB = [], sS = []
@@ -45,13 +45,12 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     const x = -HALF + (i + (j & 1) * 0.5 + ((h & 1023) / 1023 - 0.5) * 0.6) * PITCH, z = -HALF + (j + (((h >>> 10) & 1023) / 1023 - 0.5) * 0.6) * rowH
     const ls = world.coast(x, z)
     if (ls < 1.5) continue
-    const t = N(x, z), cap = world.shore(x, z, true)
-    // Swamp the sea cliff cuts below the water it would hold is cliff-top forest.
-    let b = layer === 'macro' ? FOREST : world.biomeAt(x, z, world.T(x, z))
-    if (b === SWAMP && cap < world.waterAt(x, z) - 1) b = FOREST
+    const t = N(x, z)
+    // Swamp standing below the water it would hold is forest.
+    let b = layer === 'macro' ? FOREST : world.biomeAt(x, z, world.T(x, z, 'land'))
+    if (b === SWAMP && t < world.waterAt(x, z) - 1) b = FOREST
     if (((h >>> 20) & 1023) / 1023 >= BIOMES[b].keep) continue
-    // A site stands on the land as the shore leaves it, so rooms are fitted to the beach or the sea cliff and not to ground the shore cuts away.
-    sx.push(x); sz.push(z); sT.push(Math.min(t, cap)); sB.push(b); sS.push(ls)
+    sx.push(x); sz.push(z); sT.push(t); sB.push(b); sS.push(ls)
   }
   const NS = sx.length
   const NB = Math.ceil((2 * HALF) / BUCKET), bStart = new Int32Array(NB * NB + 1), bList = new Int32Array(NS)
@@ -158,8 +157,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   // Sand: desert cells on gentle land off the mesas. A sand room keeps no plane of its own: its floor is the land under the dunes, so no ledge stands between two of them.
   const sand = new Uint8Array(NS)
   // Sand keeps the land's own shape, so a cell is sand only where the land as the shore's cap leaves it lies under SAND.steep everywhere in it: a lee face across a steeper bank would stand in the band.
-  const sea = [0, 0, 0], capped = (x, z) => Math.min(N(x, z), world.shore(x, z, false, sea))
-  const bank = (s) => { let f = 0; for (let v = -3; v <= 3; v += 3) for (let u = -3; u <= 3; u += 3) { const x = sx[s] + u, z = sz[s] + v; f = Math.max(f, Math.hypot(capped(x + 1.5, z) - capped(x - 1.5, z), capped(x, z + 1.5) - capped(x, z - 1.5)) / 3) } return f }
+  const bank = (s) => { let f = 0; for (let v = -3; v <= 3; v += 3) for (let u = -3; u <= 3; u += 3) { const x = sx[s] + u, z = sz[s] + v; f = Math.max(f, Math.hypot(N(x + 1.5, z) - N(x - 1.5, z), N(x, z + 1.5) - N(x, z - 1.5)) / 3) } return f }
   for (let s = 0; s < NS && !bare; s++) sand[s] = sB[s] === DESERT && !rock[s] && !world.mesa(sx[s], sz[s]) && fallAt(s) < SAND.fall && bank(s) < SAND.steep ? 1 : 0
   { const was = sand.slice(); for (let s = 0; s < NS; s++) { if (!was[s]) continue; let same = 0; for (const nb of adj[s]) same += was[nb]; if (same * 4 < adj[s].length) sand[s] = 0 } }
   // sandIn: metres to the sand's edge from inside it, per raster cell (a chamfer distance).
@@ -610,7 +608,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
   const start = { room: roomOf[startSite], x: sx[startSite], z: sz[startSite] }
 
   const beach = (v, sh) => { const h = Math.max(1.2 - Math.abs(v - sh), 0) / 1.2; return Math.min(v, sh) - h * h * 0.3 }
-  const col = makeColumn(), det = new Float64Array(BIOMES.length), raw = new Float64Array(NEAR), ci = new Int32Array(NEAR), SEA = [0, 0, 0]
+  const col = makeColumn(), det = new Float64Array(BIOMES.length), raw = new Float64Array(NEAR), ci = new Int32Array(NEAR)
   /** The plan at (x, z): the n rooms within REACH, nearest first. r their ids (r[0] the room standing here; -1 is the sea), u how far (m) each one's border lies past this point (u[0] = 0), f each one's floor carried here, wet > 0 in a swamp channel. Fills and returns out (or a shared object). */
   function column(x, z, out = col) {
     const wx = warpX(x, z), wz = warpZ(x, z), cr = out.r, cd = out.u, cf = out.f
@@ -628,7 +626,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
       }
     }
     out.wet = 0
-    if (!n) { out.n = 1; cr[0] = -1; cd[0] = 0; cf[0] = world.shore(x, z); return out }
+    if (!n) { out.n = 1; cr[0] = -1; cd[0] = 0; cf[0] = N(x, z); return out }
     const d0 = Math.sqrt(cd[0])
     let m = 1
     cd[0] = 0
@@ -641,7 +639,7 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
       if (rNat[r] || rSand[r]) {
         if (here !== here) here = N(x, z)
         if (rSand[r] && over !== over) over = dune(x, z)
-        cf[i] = here + (rSand[r] ? over : 0) + det[b]
+        cf[i] = here + (rSand[r] ? over : 0) + (bare ? 0 : det[b])
       } else cf[i] = plane(r, x, z) + det[b]
       if (b === SWAMP && !rNat[r]) { swamps++; WL = rW[r] }
     }
@@ -676,10 +674,10 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
       }
       cf[i] += up - down
     }
-    for (let i = 0; i < n; i++) if (rCoast[cr[i]]) { if (cap !== cap) cap = world.shore(x, z, false, SEA); cf[i] = beach(cf[i], cap) }
+    for (let i = 0; i < n; i++) if (rCoast[cr[i]]) { if (cap !== cap) cap = world.shore(x, z, layer); cf[i] = beach(cf[i], cap) }
     if (swamps > 1) {
       // Channels: along a watery border both banks sink under the water, gently enough to wade in and out, to a shoal and, down the middle, a bed too deep to wade. A bar of mud dams the deep where a ford crosses, a hummock of mud stands at each end of a plank walk that found no bank, and channels die out where the land falls to the sea or a floor stands well clear of the water, where a bank would stand in the slope band.
-      const wide = 0.5 + 0.2 * noise2(x / 21, z / 21, S + 81), bed = WL - 2.3 - 1.2 * (0.5 + 0.5 * noise2(x / 33, z / 33, S + 82)), land = smoothstep(WL + 0.5, WL + 2, world.shore(x, z))
+      const wide = 0.5 + 0.2 * noise2(x / 21, z / 21, S + 81), bed = WL - 2.3 - 1.2 * (0.5 + 0.5 * noise2(x / 33, z / 33, S + 82)), land = smoothstep(WL + 0.5, WL + 2, world.shore(x, z, layer))
       const shoal = WL - 0.3 - 0.4 * (0.5 + 0.5 * noise2(x / 9, z / 9, S + 85))
       let bar = 0, pad = 0
       for (let i = 0; i < n - 1; i++) for (let j = i + 1; j < n; j++) {
@@ -708,19 +706,6 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
         out.wet *= 1 - pad
       }
     }
-    // The sea (room -1) is a neighbour where the shore is a cliff, so the cliff is a face with a face's relief and not the cap's bare ramp.
-    if (cap === cap && SEA[2] > 0 && SEA[0] < REACH) {
-      const u = SEA[0]
-      let p = 0
-      if (u < 0) for (let i = 0; i < n; i++) cd[i] -= u
-      else while (p < n && cd[p] <= u) p++
-      if (p < NEAR) {
-        if (n < NEAR) n++
-        for (let i = n - 1; i > p; i--) { cr[i] = cr[i - 1]; cd[i] = cd[i - 1]; cf[i] = cf[i - 1] }
-        cr[p] = -1; cd[p] = Math.max(u, 0); cf[p] = SEA[1]
-        out.n = n
-      }
-    }
     return out
   }
   /** The plan's floor at (x, z): its room's plane with detail, channel and shore. */
@@ -731,15 +716,15 @@ export function makePlan(seed = 1, { layer = 'joined' } = {}) {
     const SR = CR * 2, SN = Math.floor(GN / 2), sunH = new Float32Array(SN * SN)
     for (let j = 0; j < SN; j++) for (let i = 0; i < SN; i++) {
       let h = 0
-      for (let q = 0; q < 4; q++) { const c = lab[(j * 2 + (q >> 1)) * GN + i * 2 + (q & 1)]; if (c < 0) continue; const r = roomOf[c], x = -HALF + (i + 0.5) * SR, z = -HALF + (j + 0.5) * SR, p = rNat[r] || rSand[r] ? sT[c] : plane(r, x, z); h = Math.max(h, rCoast[r] ? Math.min(p, world.shore(x, z)) : p) }
+      for (let q = 0; q < 4; q++) { const c = lab[(j * 2 + (q >> 1)) * GN + i * 2 + (q & 1)]; if (c < 0) continue; const r = roomOf[c], x = -HALF + (i + 0.5) * SR, z = -HALF + (j + 0.5) * SR, p = rNat[r] || rSand[r] ? sT[c] : plane(r, x, z); h = Math.max(h, rCoast[r] ? Math.min(p, world.shore(x, z, layer)) : p) }
       sunH[j * SN + i] = h
     }
     /** The floor height that can shade (x, z), from a coarse map. */
-    const shadeAt = sculpt ? sculpt.coarse : (x, z) => { const i = Math.floor((x + HALF) / SR), j = Math.floor((z + HALF) / SR); return i < 0 || j < 0 || i >= SN || j >= SN ? 0 : sunH[j * SN + i] }
+    const shadeAt = (x, z) => { const i = Math.floor((x + HALF) / SR), j = Math.floor((z + HALF) / SR); return i < 0 || j < 0 || i >= SN || j >= SN ? 0 : sunH[j * SN + i] }
     const kinds = { log: 0, plank: 0, rope: 0, arch: 0, bar: 0 }
     const stats = { sites: NS, rooms: NR, trails, trailCells, crags: 0, ladders: 0, tunnels: 0, kinds }
     const rooms = { n: NR, biome: rB, cells: rN, a: rA, gx: rGx, gz: rGz, cx: rCx, cz: rCz, rock: rNat, sand: rSand, crag: rCrag, peak: rPeak, pit: rPit, trail: rTrail, water: rW, home: more.home ?? new Uint8Array(NR) }
-    return { seed, layer, S, world, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], necks: [], plains: [], boxes: [], isles: [], lost: [], slides, slipAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, floorAt, hornAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
+    return { seed, layer, S, world, grain, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], necks: [], plains: [], boxes: [], isles: [], lost: [], slides, slipAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, floorAt, hornAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
   }
   if (bare || layer === 'rooms') return finish({})
 

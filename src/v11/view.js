@@ -1,25 +1,26 @@
-// Viewer for the v11 island: the baked coarse tiles (scripts/v11-bake.mjs) far off, finer ones built in workers near the camera. URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&lod=1&fine=0. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v11 island: the baked coarse tiles (scripts/v11-bake.mjs) far off, finer ones built in workers near the camera. URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&lod=1&fine=0&solo=1 (load no layer but this one). Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 
-const q = new URLSearchParams(location.search), name = q.get('w') ?? 'joined', base = `/world-v11/${name}`
+const q = new URLSearchParams(location.search), first = q.get('w') ?? 'joined'
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam')
 let camText = ''
 // The readout's cam=... line to the clipboard: the button, or C while the mouse is captured.
 const copyCoords = () => navigator.clipboard.writeText(camText).then(() => { copyCam.textContent = 'Copied'; setTimeout(() => { copyCam.textContent = 'Copy my coords' }, 1200) })
 copyCam.addEventListener('click', copyCoords)
 const togglePaths = hud.querySelector('.qa-toggle-paths')
-// One button per layer that has a bake under its own name; each opens that bake from where the camera stands. Keys 1 to 5 do the same.
-const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Biome landforms'], ['sculpt', '3 Sculpt'], ['rooms', '4 Rooms'], ['joined', '5 Joined']]
-const openLayer = (layer) => { const u = new URLSearchParams(location.search); u.delete('eye'); u.set('w', layer); if (camText) u.set('cam', camText.slice(4)); location.search = u.toString().replaceAll('%2C', ',') }
+// One button per layer that has a bake under its own name; each shows that bake in place of the one on screen (openLayer). Keys 1 to 4 do the same.
+const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Landforms'], ['coast', '3 Coast'], ['joined', '4 Paths']]
 const baked = await Promise.all(LAYERS.map(([layer]) => fetch(`/world-v11/${layer}/index.json`, { method: 'HEAD' }).then((r) => r.ok)))
+const buttons = new Map()
 LAYERS.forEach(([layer, label], i) => {
   if (!baked[i]) return
   const b = document.createElement('button')
-  b.type = 'button'; b.className = `qa-layer qa-layer-${layer}`; b.textContent = label; b.disabled = layer === name
+  b.type = 'button'; b.className = `qa-layer qa-layer-${layer}`; b.textContent = label
   b.addEventListener('click', () => openLayer(layer))
+  buttons.set(layer, b)
   hud.querySelector('.qa-layers').appendChild(b)
 })
 if (q.get('hud') === '0') hud.style.display = 'none'
@@ -29,10 +30,7 @@ renderer.setPixelRatio(1); renderer.setSize(innerWidth, innerHeight)
 document.body.appendChild(renderer.domElement)
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(Number(q.get('fov') ?? 55), innerWidth / innerHeight, 0.5, 9000)
 
-const got = await fetch(`${base}/index.json`)
-if (!got.ok) { document.querySelector('.qa-hud-text').textContent = `No bake named "${name}" in public/world-v11. Bake it: node --max-old-space-size=2500 scripts/v11-bake.mjs ${name} 1 joined`; throw new Error(`no bake at ${base}`) }
-const index = await got.json()
-const sun = new THREE.Vector3(...index.sun)
+const sun = new THREE.Vector3()
 const SKY = { zenith: new THREE.Color(0.2, 0.42, 0.78), horizon: new THREE.Color(0.72, 0.84, 0.94), haze: new THREE.Color(0.66, 0.78, 0.9) }
 const shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze } }
 
@@ -145,30 +143,31 @@ function readTile(buf) {
 // Levels of detail. A tile of level L is SIZE[L] metres across at SIZE[L] / 64 metres a cell, and gives way to its four quarters once the camera is within SPLIT[L] of it. Level 3 is the bake; workers build the rest from the same plan. ?lod=2 doubles the distances, ?fine=1 stops at level 1.
 const SIZE = [32, 64, 128, 256], SPLIT = [0, 48, 130, 300].map((d) => d * Number(q.get('lod') ?? 1)), KEEP = 1.15, finest = Number(q.get('fine') ?? 0)
 const NONE = 0, QUEUED = 1, BUILDING = 2, READY = 3
-const makeNode = (x, z, level, ymin, ymax) => ({ x, z, level, ymin, ymax, kids: null, land: null, water: null, tris: 0, state: NONE, split: false, seen: 0, dist: 0, dead: false })
+const makeNode = (L, x, z, level, ymin, ymax) => ({ L, x, z, level, ymin, ymax, kids: null, land: null, water: null, tris: 0, state: NONE, split: false, seen: 0, dist: 0, dead: false })
 function attach(node, buf) {
   const [g, w, tris] = readTile(buf), size = SIZE[node.level]
   let ymin = Infinity, ymax = -Infinity
   for (let p = g.attributes.position.array, i = 1; i < p.length; i += 3) { if (p[i] < ymin) ymin = p[i]; if (p[i] > ymax) ymax = p[i] }
   node.ymin = ymin; node.ymax = ymax; node.tris = tris
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(node.x + size / 2, (ymin + ymax) / 2, node.z + size / 2), Math.hypot(size, size, ymax - ymin) / 2 + size / 8)
-  node.land = new THREE.Mesh(g, land); node.land.visible = false; scene.add(node.land)
-  if (w) { w.boundingSphere = g.boundingSphere; node.water = new THREE.Mesh(w, water); node.water.visible = false; scene.add(node.water) }
+  node.land = new THREE.Mesh(g, land); node.land.visible = false; node.L.group.add(node.land)
+  if (w) { w.boundingSphere = g.boundingSphere; node.water = new THREE.Mesh(w, water); node.water.visible = false; node.L.group.add(node.water) }
 }
-const roots = await Promise.all(index.tiles.map(async (t) => {
-  const n = makeNode(t.x, t.z, 3, t.ymin, t.ymax)
-  attach(n, await (await fetch(`${base}/${t.file}`)).arrayBuffer()); n.state = READY
-  return n
-}))
 
+// A layer is one bake with everything of it under one group. Every loaded layer keeps the tiles round the camera built, whichever is on screen, so showing another swaps two groups and waits for nothing. cur is the one on screen.
+const layers = new Map(), loading = new Map()
+let cur = null
+
+// One pool of workers builds for every layer. A worker learns a bake (makes its plan, seconds of work) before it builds for it: at once for the layer on screen, one worker at a time for the others, so the screen's tiles never wait on a plan nobody is looking at.
 const jobs = new Map(), free = [], queue = []
-let stale = false, nextId = 0
-for (let i = Math.max(2, Math.min(5, (navigator.hardwareConcurrency ?? 4) - 2)); i > 0; i--) {
+let nextId = 0, learning = 0
+for (let i = Math.max(2, Math.min(6, (navigator.hardwareConcurrency ?? 4) - 2)); i > 0; i--) {
   const w = new Worker(new URL('./tile-worker.js', import.meta.url), { type: 'module' })
+  w.knows = new Set()
   w.onmessage = (e) => {
     const m = e.data
     free.push(w)
-    if (m.sig !== undefined) { stale ||= m.sig !== index.sig; return }
+    if (m.sig !== undefined) { const L = layers.get(m.bake); w.knows.add(m.bake); learning--; L.stale ||= m.sig !== L.index.sig; return }
     const node = jobs.get(m.id)
     jobs.delete(m.id)
     if (node.dead) return
@@ -176,33 +175,34 @@ for (let i = Math.max(2, Math.min(5, (navigator.hardwareConcurrency ?? 4) - 2));
     node.state = READY
   }
   w.onerror = (e) => { hud.style.display = ''; hudText.textContent = `tile worker failed: ${e.message}`; throw new Error(`tile worker: ${e.message}`) }
-  w.postMessage({ seed: index.seed, layer: index.layer, necks: index.necks, plains: index.plains })
+  free.push(w)
 }
 
-let tick = 0, shown = [], waiting = 0
+let tick = 0, waiting = 0
 function distTo(n) { const s = SIZE[n.level], p = camera.position; return Math.hypot(Math.max(n.x - p.x, 0, p.x - n.x - s), Math.max(n.ymin - p.y, 0, p.y - n.ymax), Math.max(n.z - p.z, 0, p.z - n.z - s)) }
 function visit(n) {
   n.seen = tick
   if (n.level > finest && distTo(n) < SPLIT[n.level] * (n.split ? KEEP : 1)) {
-    if (!n.kids) { const h = SIZE[n.level] / 2; n.kids = [0, 1, 2, 3].map((c) => makeNode(n.x + (c & 1) * h, n.z + (c >> 1) * h, n.level - 1, n.ymin, n.ymax)) }
+    if (!n.kids) { const h = SIZE[n.level] / 2; n.kids = [0, 1, 2, 3].map((c) => makeNode(n.L, n.x + (c & 1) * h, n.z + (c >> 1) * h, n.level - 1, n.ymin, n.ymax)) }
     let ready = true
     for (const k of n.kids) {
       k.seen = tick
       if (k.state === READY) continue
-      ready = false; k.dist = distTo(k)
+      // The layer on screen is built first, the others behind it.
+      ready = false; k.dist = distTo(k) + (n.L === cur ? 0 : 1e6)
       if (k.state === NONE) { k.state = QUEUED; queue.push(k) }
     }
     // A tile stays on screen until all four quarters can replace it.
     if (ready) { n.split = true; for (const k of n.kids) visit(k); return }
-    waiting++
+    if (n.L === cur) waiting++
   }
   n.split = false
-  if (n.land) shown.push(n)
+  if (n.land) n.L.shown.push(n)
 }
 function drop(n) {
   n.dead = true
   if (n.kids) n.kids.forEach(drop)
-  for (const m of [n.land, n.water]) if (m) { scene.remove(m); m.geometry.dispose() }
+  for (const m of [n.land, n.water]) if (m) { n.L.group.remove(m); m.geometry.dispose() }
 }
 function prune(n) {
   if (!n.kids) return
@@ -210,20 +210,29 @@ function prune(n) {
 }
 function lod() {
   tick++; waiting = 0
-  for (const n of shown) { n.land.visible = false; if (n.water) n.water.visible = false }
-  shown = []
-  for (const r of roots) visit(r)
-  for (const n of shown) { n.land.visible = true; if (n.water) n.water.visible = true }
+  for (const L of layers.values()) {
+    for (const n of L.shown) { n.land.visible = false; if (n.water) n.water.visible = false }
+    L.shown = []
+    for (const r of L.roots) visit(r)
+    for (const n of L.shown) { n.land.visible = true; if (n.water) n.water.visible = true }
+  }
   // Forget what the camera left behind, then hand the nearest waiting tiles to the free workers.
   for (let i = queue.length - 1; i >= 0; i--) if (queue[i].dead || queue[i].seen < tick - 30) { queue[i].state = NONE; queue.splice(i, 1) }
   while (free.length && queue.length) {
     let b = 0
     for (let i = 1; i < queue.length; i++) if (queue[i].dist < queue[b].dist) b = i
-    const n = queue.splice(b, 1)[0], id = nextId++
-    jobs.set(id, n); n.state = BUILDING
-    free.pop().postMessage({ id, x: n.x, z: n.z, size: SIZE[n.level], res: SIZE[n.level] / 64 })
+    const n = queue[b], L = n.L, wi = free.findIndex((w) => w.knows.has(L.name))
+    if (wi < 0) {
+      if (L !== cur && learning) break
+      learning++
+      free.pop().postMessage({ bake: L.name, seed: L.index.seed, layer: L.index.layer, necks: L.index.necks, plains: L.index.plains })
+      continue
+    }
+    const id = nextId++
+    queue.splice(b, 1); jobs.set(id, n); n.state = BUILDING
+    free.splice(wi, 1)[0].postMessage({ id, bake: L.name, x: n.x, z: n.z, size: SIZE[n.level], res: SIZE[n.level] / 64 })
   }
-  if (tick % 120 === 0) roots.forEach(prune)
+  if (tick % 120 === 0) for (const L of layers.values()) L.roots.forEach(prune)
   window.__idle = waiting === 0
 }
 
@@ -272,6 +281,9 @@ const treeMat = new THREE.ShaderMaterial({
     }
   `,
 })
+// A layer's trees and what is built on its ground, added to its group.
+async function dress(L) {
+const { index, base, group: scene } = L
 if (index.trees && q.get('trees') !== '0') {
   const t = new Float32Array(await (await fetch(`${base}/trees.bin`)).arrayBuffer()), n = t.length / 5, rnd = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v) }
   const blocks = new Map()
@@ -356,16 +368,17 @@ if (index.bridges.length + index.ladders.length) {
     scene.add(mesh)
   })
 }
-// The pathability overlay (the bake's graph.bin, scripts/v11-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary. Built on first use; &paths=1 opens with it on.
-let paths = null
+}
+// The pathability overlay of the layer on screen (the bake's graph.bin, scripts/v11-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary. Built on first use; &paths=1 opens with it on.
 async function showPaths() {
-  if (paths) { paths.visible = !paths.visible; togglePaths.textContent = paths.visible ? 'Hide paths' : 'Show paths'; return }
+  const L = cur
+  if (L.paths) { L.paths.visible = !L.paths.visible; togglePaths.textContent = L.paths.visible ? 'Hide paths' : 'Show paths'; return }
   togglePaths.textContent = 'Loading paths'
-  const got = await fetch(`${base}/graph.bin`)
-  if (!got.ok) { togglePaths.textContent = 'No paths in this bake'; throw new Error(`no graph.bin in bake "${name}": bake it again`) }
+  const got = await fetch(`${L.base}/graph.bin`)
+  if (!got.ok) { togglePaths.textContent = 'No paths in this bake'; throw new Error(`no graph.bin in bake "${L.name}": bake it again`) }
   const g = new Float32Array(await got.arrayBuffer())
   const nr = g[0], nw = g[1], nb = g[2], ns = g[3], rooms = g.subarray(4, 4 + nr * 5), ways = g.subarray(4 + nr * 5, 4 + nr * 5 + nw * 6), bounds = g.subarray(4 + nr * 5 + nw * 6, 4 + nr * 5 + (nw + nb) * 6), slides = g.subarray(4 + nr * 5 + (nw + nb) * 6)
-  paths = new THREE.Group()
+  const paths = L.paths = new THREE.Group()
   const blue = 0x1560ff, discs = new THREE.InstancedMesh(new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: blue, side: THREE.DoubleSide }), nr)
   const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1)
   for (let i = 0; i < nr; i++) discs.setMatrixAt(i, m.compose(new THREE.Vector3(rooms[i * 5], rooms[i * 5 + 1] + 0.45, rooms[i * 5 + 2]), qt.setFromUnitVectors(up, nrm.set(-rooms[i * 5 + 3], 1, -rooms[i * 5 + 4]).normalize()), one))
@@ -387,11 +400,10 @@ async function showPaths() {
   const curtain = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.MeshBasicMaterial({ color: 0xff3fb4, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
   curtain.frustumCulled = false
   paths.add(curtain)
-  scene.add(paths)
-  togglePaths.textContent = 'Hide paths'
+  L.group.add(paths)
+  if (L === cur) togglePaths.textContent = 'Hide paths'
 }
 togglePaths.addEventListener('click', showPaths)
-if (q.get('paths') === '1') showPaths()
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water)
 // The deep: one colour under the sea wherever the sea bed is deeper than 12 m or absent.
 const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
@@ -405,14 +417,49 @@ scene.add(sea, deep)
 const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3()
 function groundAt(x, y, z) {
   const lands = []
-  for (const n of shown) { const s = SIZE[n.level]; if (x >= n.x - 1 && z >= n.z - 1 && x <= n.x + s + 1 && z <= n.z + s + 1) lands.push(n.land) }
+  for (const n of cur.shown) { const s = SIZE[n.level]; if (x >= n.x - 1 && z >= n.z - 1 && x <= n.x + s + 1 && z <= n.z + s + 1) lands.push(n.land) }
   ray.set(from.set(x, y, z), DOWN)
   const hit = ray.intersectObjects(lands, false)[0]
   return hit ? hit.point.y : NaN
 }
 
+const load = (name) => {
+  if (!loading.has(name)) loading.set(name, (async () => {
+    const base = `/world-v11/${name}`, got = await fetch(`${base}/index.json`)
+    if (!got.ok) { hudText.textContent = `No bake named "${name}" in public/world-v11. Bake it: node --max-old-space-size=2500 scripts/v11-bake.mjs ${name} 1 joined`; throw new Error(`no bake at ${base}`) }
+    const index = await got.json(), S = index.stats, K = S.kinds
+    const L = { name, base, index, group: new THREE.Group(), roots: null, shown: [], paths: null, stale: false, about: !S.trails ?`v11 "${name}", seed ${index.seed}: the land before any room or path is cut` : `v11 "${name}", seed ${index.seed}: ${S.rooms} rooms (${S.crags} of them treads on a crag), ${S.ladders} ladders, ${S.tunnels} tunnels, ${K.arch} rock arches, ${K.log} logs, ${K.plank} plank walks, ${K.rope} rope bridges, ${K.bar} sandbars; ${((100 * S.homeCells) / S.cells).toFixed(1)}% of standable ground joined to the start` }
+    L.group.visible = false; scene.add(L.group)
+    L.roots = await Promise.all(index.tiles.map(async (t) => {
+      const n = makeNode(L, t.x, t.z, 3, t.ymin, t.ymax)
+      attach(n, await (await fetch(`${base}/${t.file}`)).arrayBuffer()); n.state = READY
+      return n
+    }))
+    await dress(L)
+    layers.set(name, L)
+    return L
+  })())
+  return loading.get(name)
+}
+/** Puts a bake on screen in place of the one there, the camera where it is. */
+async function openLayer(name) {
+  const L = await load(name)
+  if (cur) cur.group.visible = false
+  cur = L; L.group.visible = true; sun.set(...L.index.sun)
+  for (const [layer, b] of buttons) b.disabled = layer === name
+  hudText.textContent = L.about
+  togglePaths.textContent = L.paths && L.paths.visible ? 'Hide paths' : 'Show paths'
+  q.set('w', name); history.replaceState(null, '', `?${q}`)
+}
+await openLayer(first)
+if (q.get('paths') === '1') showPaths()
+// The other baked layers load once the first has settled, unless ?solo=1.
+if (q.get('solo') !== '1') (async () => {
+  for (const [layer] of LAYERS.filter((_, i) => baked[i])) { while (!window.__idle) await new Promise((r) => setTimeout(r, 400)); await load(layer) }
+})()
+
 // Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
-const st = index.start, STEP = 0.9, TALL = 1.7
+const st = cur.index.start, STEP = 0.9, TALL = 1.7
 let yaw = 0, pitch = 0, walk = false, settle = false, feet = 0, fall = 0, tall = TALL, calm = 0
 const aim = () => camera.lookAt(camera.position.x + Math.sin(yaw) * Math.cos(pitch), camera.position.y + Math.sin(pitch), camera.position.z + Math.cos(yaw) * Math.cos(pitch))
 function setCam(c) {
@@ -448,8 +495,8 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'KeyG') toggleWalk()
   if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey) copyCoords()
-  const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code)
-  if (k >= 0 && baked[k] && LAYERS[k][0] !== name && !e.metaKey && !e.ctrlKey) openLayer(LAYERS[k][0])
+  const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code)
+  if (k >= 0 && baked[k] && LAYERS[k][0] !== cur.name && !e.metaKey && !e.ctrlKey) openLayer(LAYERS[k][0])
   if (e.code !== 'Space') return
   // Space takes off from a walk; a double tap in flight lands.
   const now = performance.now()
@@ -461,7 +508,6 @@ canvas.addEventListener('click', () => { if (document.pointerLockElement !== can
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)) } })
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() })
 
-const S = index.stats, K = S.kinds, about = `v11 "${name}", seed ${index.seed}: ${S.rooms} rooms (${S.crags} of them treads on a crag), ${S.ladders} ladders, ${S.tunnels} tunnels, ${K.arch} rock arches, ${K.log} logs, ${K.plank} plank walks, ${K.rope} rope bridges, ${K.bar} sandbars; ${((100 * S.homeCells) / S.cells).toFixed(1)}% of standable ground joined to the start`
 let last = performance.now(), stamp = 0
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000), p = camera.position
@@ -502,6 +548,7 @@ function frame(now) {
   if (now - stamp > 500) {
     stamp = now
     let tris = 0
+    const { shown, about, stale } = cur
     for (const n of shown) tris += n.tris
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`

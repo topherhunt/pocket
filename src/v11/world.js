@@ -1,10 +1,10 @@
-// The v11 island's first layers. Macro: a mild cone under octaves of jitter inside a ragged coast, so the island is a range of mountains. Sectors: about ten, each a mountain and its skirts, ordered from the start cove to the summit. Biomes: every sector holds a patch of each, placed by affinity. Land: each biome's landform deformed out of the macro. T is the elevation the plan cuts its rooms from. Metres, origin at the island's centre, x east, z south. Design: design/pocket/14-terrain-v9.md. Three-free.
-import { noise2, fbm2, ridged2, cell2, clamp, lerp, smoothstep } from './noise.js'
+// The v11 island's first layers. Macro: a mild cone that runs on down under the sea, under octaves of jitter that run under it too, so the island is a range of mountains and its coast is wherever that heightmap crosses sea level (y = 0): bays, spits and islands, never a drawn outline (00-requirements.md, locked in). Sectors: about ten, each a mountain and its skirts, ordered from the start cove to the summit. Biomes: every sector holds a patch of each, placed by affinity. Land: each biome's landform deformed out of the macro. Coast: brushes along the shore, beach on the low half and cliff on the hilly half. T is the elevation the plan cuts its rooms from. Metres, origin at the island's centre, x east, z south. Design: design/pocket/16-terrain-v11.md. Three-free.
+import { noise2, fbm2, ridged2, cell2, hash2, clamp, lerp, smoothstep } from './noise.js'
 
 export const HALF = 1700 // the world square is [-HALF, HALF] on x and z
 export const FOREST = 0, CANYON = 1, JUNGLE = 2, DESERT = 3, SWAMP = 4, SNOW = 5
 export const SECTORS = 10
-export const LAYERS = ['macro', 'land', 'sculpt', 'rooms', 'joined'] // what makePlan can stop at; each is baked under its own name
+export const LAYERS = ['macro', 'land', 'coast', 'rooms', 'joined'] // what makePlan can stop at; each is baked under its own name
 
 // keep: share of the site lattice kept (fewer sites, larger cells). cells: room size in cells [min, max], most near min. tol: how far (m) a cell may sit off its room's plane. shelf: random offset of a room's plane (m). tj: random tilt added to it. gmax: steepest plane (rise over run), well under the 25 degrees a floor may stand at (16-terrain-v11.md, The slope band). coast: how much of the shore is beach (0..1).
 export const BIOMES = [
@@ -16,8 +16,11 @@ export const BIOMES = [
   { name: 'snow', keep: 0.75, cells: [1, 22], tol: 1.8, shelf: 1.6, tj: 0.15, gmax: 0.24, coast: 0.2 },
 ]
 
-const R0 = 1150 // the mean distance (m) from the centre to the shore
-const OCT = [[820, 210], [410, 120], [205, 55], [102, 20], [51, 7]] // the jitter: [wavelength, amplitude] in metres
+const R0 = 1150 // the mean distance (m) from the centre to where the bare cone meets the sea
+// The jitter: [distance from one bump to the next, height] in metres. A mesh of res metres draws only the octaves at least GRAIN cells long; finer ones would alias into noise.
+const OCT = [[820, 210], [410, 120], [205, 55], [102, 20], [51, 7], [25.6, 3.2], [12.8, 1.6], [6.4, 0.8], [3.2, 0.4], [1.6, 0.2]], GRAIN = 3.2
+const APRON = 0.35 // how far up the cone (0 the sea, 1 the centre) its foot is bent down to lowland
+const SHELF = [6, 30, 120, 1 / 9], OUT = 400 // the sea bed off the bare cone: [the shelf's depth (m), the run (m) it is reached in, its width (m), the fall beyond]; and how far out to sea (m) the jitter dies
 const CR = 4, AR = 8 // the coast raster's cell (m) and the atlas's
 const LEAD = 0.34 // a sector's lead biome's share of it; the other five split the rest
 const SEA_SWAMP = 4.3 // the lowest a swamp's water stands (m above the sea)
@@ -58,36 +61,40 @@ export function makeWorld(seed = 1) {
   const S = seed * 1000
   const rot = OCT.map((_, o) => [Math.cos(o * 2.39996), Math.sin(o * 2.39996)])
 
-  /** Landness: about 1 at the centre, 0 on the coast, negative at sea. Two-dimensional noise on a radial fall, so the coast folds into bays, peninsulas and islets. */
-  function landC(x, z) {
-    const wx = x + 70 * noise2(x / 380, z / 380, S + 4), wz = z + 70 * noise2(x / 380, z / 380, S + 5)
-    const r = Math.hypot(wx, wz) + 1e-9, cx = wx / r, cz = wz / r
-    const R = R0 * (1 + 0.15 * noise2(cx * 1.1, cz * 1.1, S + 2) + 0.07 * noise2(cx * 2.9, cz * 2.9, S + 3))
-    return 1 - r / R + 0.24 * noise2(x / 520, z / 520, S + 6) + 0.13 * noise2(x / 210, z / 210, S + 7) + 0.045 * noise2(x / 80, z / 80, S + 8) - 1.2 * smoothstep(HALF - 200, HALF - 40, Math.max(Math.abs(x), Math.abs(z)))
-  }
-
+  // The mesh resolution (m) the jitter is cut for; 0 is all of it. A tile sets it while it is built (grain), so a coarse tile is smooth and does not alias.
+  let res = 0
   const mo = { h: 0, low: 0 }
-  /** The macro height at (x, z): h in full, low without the fine jitter. Returns a shared object. */
+  /** The macro height at (x, z), negative under the sea: h in full, low without the fine jitter. Returns a shared object. */
   function macro(x, z) {
-    const c = landC(x, z), cone = 16 + 150 * clamp(c, 0, 1.3) ** 1.2, ease = 0.2 + 0.8 * smoothstep(0, 0.28, c), base = 6 + 30 * Math.max(c, 0)
-    let j = 0, jl = 0
-    for (let o = 0; o < OCT.length; o++) {
+    const wx = x + 70 * noise2(x / 380, z / 380, S + 4), wz = z + 70 * noise2(x / 380, z / 380, S + 5)
+    const r = Math.hypot(wx, wz) + 1e-9, cx = wx / r, cz = wz / r, edge = smoothstep(HALF - 300, HALF - 60, Math.max(Math.abs(x), Math.abs(z)))
+    // c: 1 at the centre, 0 where the bare cone meets the sea, negative beyond. The cone's foot is a plain round; all the coast's shape is the jitter's.
+    const c = 1 - r / (R0 * (1 + 0.15 * noise2(cx * 1.1, cz * 1.1, S + 2) + 0.07 * noise2(cx * 2.9, cz * 2.9, S + 3))) - 1.2 * edge, d = -c * R0
+    // The cone's foot is bent down to lowland, a quarter of its own height at the water, so the jitter and not the cone decides where the sea stands.
+    const cone = c > 0 ? 150 * Math.min(c, 1.3) ** 1.2 * (0.25 + 0.75 * smoothstep(0, APRON, c)) : -SHELF[0] * smoothstep(0, SHELF[1], d) - SHELF[3] * Math.max(0, d - SHELF[2])
+    // The jitter dies out to sea. Its two broadest octaves, the mountains, are eased to 0.3 where the bare cone meets the sea; the rest stand in full there, and they are what cut the coast into coves, spits and islets.
+    const out = (c > 0 ? 1 : smoothstep(OUT, 0, d)) * (1 - edge), ease = out * (0.3 + 0.7 * smoothstep(0, 0.28, c))
+    let fine = 0, jl = 0
+    for (let o = 0; o < OCT.length && OCT[o][0] >= GRAIN * res; o++) {
       const [l, a] = OCT[o], [co, si] = rot[o], v = a * noise2((x * co - z * si) / l, (x * si + z * co) / l, S + 20 + o)
-      j += v
-      if (o < 2) jl += v
+      if (o < 2) jl += ease * v; else fine += out * v
     }
-    // Hollows bottom out on a floor that rises inland: flats for the swamps and deserts, never an inland sea.
-    const soft = (v) => { const d = v - base; return base + 0.5 * (d + Math.sqrt(d * d + 144)) }
-    mo.h = soft(cone + ease * j); mo.low = soft(cone + ease * jl)
+    // Inland, hollows bottom out on a floor that rises with the cone: flats for the swamps and deserts, never an inland sea. Near the coast there is no floor, so the sea runs into the low ground as bays and lagoons.
+    const base = 6 + 30 * Math.max(c, 0), held = smoothstep(0.05, 0.22, c), soft = (v) => { const u = v - base; return lerp(v, base + 0.5 * (u + Math.sqrt(u * u + 144)), held) }
+    // The floor keeps a share of the fine jitter, the larger near the coast: without it the shore of a floored hollow is the floor's own smooth edge.
+    const v = cone + jl + fine, h = soft(v)
+    mo.h = h + fine * (0.5 - 0.25 * smoothstep(0.2, 0.4, c)) * smoothstep(0, 20, h - v); mo.low = soft(cone + jl)
     return mo
   }
 
-  // The coast raster: signed metres to the shoreline, positive on land.
+  // The coast raster: signed metres to the shoreline, positive on land. The shoreline is read off the macro: where it crosses sea level.
   const CN = Math.ceil((2 * HALF) / CR), coastD = new Float32Array(CN * CN)
   {
     const c = new Float32Array(CN * CN), a = new Float32Array(CN * CN).fill(1e9), b = new Float32Array(CN * CN).fill(1e9)
-    for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) c[j * CN + i] = landC(-HALF + (i + 0.5) * CR, -HALF + (j + 0.5) * CR)
-    // Cells beside the shoreline start from their landness over its gradient, so the line is smooth and not a staircase.
+    res = CR
+    for (let j = 0; j < CN; j++) for (let i = 0; i < CN; i++) c[j * CN + i] = macro(-HALF + (i + 0.5) * CR, -HALF + (j + 0.5) * CR).h
+    res = 0
+    // Cells beside the shoreline start from their height over its gradient, so the line is smooth and not a staircase.
     for (let j = 1; j < CN - 1; j++) for (let i = 1; i < CN - 1; i++) {
       const k = j * CN + i, v = c[k]
       if ((v > 0) === (c[k - 1] > 0) && (v > 0) === (c[k + 1] > 0) && (v > 0) === (c[k - CN] > 0) && (v > 0) === (c[k + CN] > 0)) continue
@@ -108,14 +115,16 @@ export function makeWorld(seed = 1) {
   // The atlas: per 8 m cell its macro height, sector and biome.
   const AN = Math.ceil((2 * HALF) / AR), NA = AN * AN, aH = new Float32Array(NA), aD = new Float32Array(NA), aSec = new Int8Array(NA).fill(-1), aBio = new Int8Array(NA).fill(-1)
   const ax = (k) => -HALF + ((k % AN) + 0.5) * AR, az = (k) => -HALF + (Math.floor(k / AN) + 0.5) * AR
+  res = AR
   for (let k = 0; k < NA; k++) { aD[k] = coast(ax(k), az(k)); aH[k] = aD[k] > -130 ? macro(ax(k), az(k)).h : 0 }
+  res = 0
   const isLand = (k) => aD[k] > 0
-  // Hs: the macro blurred over about 90 m, for finding mountains and judging slope. aSand: blurred over about 300 m, the ground a desert's sand lies on, gentle enough to walk under its dunes.
-  const [aHs, aSand] = (() => {
+  // Hs: the macro blurred over about 90 m, for finding mountains and judging slope. aSand: blurred over about 300 m, the ground a desert's sand lies on, gentle enough to walk under its dunes. aHill: the land's height within about 100 m, which along the shore says how hilly the coast is (HILL, below).
+  const [aHs, aSand, aHill] = (() => {
     const blur = (src, R) => { const out = new Float32Array(NA); for (let j = 0; j < AN; j++) { let s = 0; for (let i = -R; i < AN; i++) { if (i + R < AN) s += src[j * AN + i + R]; if (i - R - 1 >= 0) s -= src[j * AN + i - R - 1]; if (i >= 0) out[j * AN + i] = s / (Math.min(AN - 1, i + R) - Math.max(0, i - R) + 1) } } return out }
     const tr = (src) => { const out = new Float32Array(NA); for (let j = 0; j < AN; j++) for (let i = 0; i < AN; i++) out[i * AN + j] = src[j * AN + i]; return out }
     const smear = (src, R) => tr(blur(tr(blur(src, R)), R))
-    return [smear(aH, 5), smear(smear(smear(aH, 16), 16), 16)]
+    return [smear(aH, 5), smear(smear(smear(aH, 16), 16), 16), smear(aH.map((v) => Math.max(v, -2)), 12)]
   })()
   const NB8 = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, Math.SQRT2], [-1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, -1, Math.SQRT2]]
 
@@ -256,6 +265,14 @@ export function makeWorld(seed = 1) {
     for (let k = 0; k < NA; k++) inn[k] = (aBio[k] === b ? inn[k] - 0.5 : 0.5 - out[k]) * AR
     return inn
   })
+  // HILL: aHill's [beach threshold, quartile spread] along the shore. A swamp's shore is its rim and takes no brush, so the threshold is set among the rest of the shore to leave half of all of it as beach.
+  const HILL = (() => {
+    const v = []
+    let all = 0
+    for (let k = 0; k < NA; k++) if (Math.abs(aD[k]) < AR) { all++; if (sd[SWAMP][k] < -28) v.push(aHill[k]) }
+    v.sort((a, b) => a - b)
+    return [v[Math.min(v.length - 1, all >> 1)], Math.max(1, v[(v.length * 3) >> 2] - v[v.length >> 2])]
+  })()
   const aLevel = new Float32Array(NA), swamps = []
   {
     const seen = new Uint8Array(NA), queue = []
@@ -295,34 +312,41 @@ export function makeWorld(seed = 1) {
     // Canyon: plateaus, each near the macro at its own middle, with slots cut between most of them down to a floor that follows the land. The walls bow out and are bitten into along their length; some stand plumb and some lie back in long slants; rubble banks up against the foot of most.
     (x, z, M) => {
       const wx = x + 20 * noise2(x / 90, z / 90, S + 31) + 8 * noise2(x / 34, z / 34, S + 131), wz = z + 20 * noise2(x / 90, z / 90, S + 32) + 8 * noise2(x / 34, z / 34, S + 132)
-      const c = cell2(wx / 150, wz / 150, S + 33), gap = (c[1] - c[0]) * 75, id1 = c[2], id2 = c[3], Mc = macro(c[4] * 150, c[5] * 150).h
+      // Octaves of relief break the wall's line and its face, so it stands in buttresses, bites and gullies and not as its cell's border drawn out.
+      const c = cell2(wx / 150, wz / 150, S + 33), gap = (c[1] - c[0]) * 75 + 11 * fbm2(x / 52, z / 52, S + 135, 4), id1 = c[2], id2 = c[3], Mc = macro(c[4] * 150, c[5] * 150).h
       const top = Mc + (((id1 >>> 8) & 255) / 255 - 0.5) * 22 + 0.25 * (M - Mc)
       if ((((id1 ^ id2) >>> 5) & 255) >= 165) return top
       const hw = 9 + 16 * (0.5 + 0.5 * noise2(x / 140, z / 140, S + 34)), slant = 2.5 + 16 * Math.max(0, noise2(x / 170, z / 170, S + 35))
       const floor = Math.max(2.5, M - 30 - 30 * (0.5 + 0.5 * noise2(x / 300, z / 300, S + 36)))
       const low = Math.min(floor, top), bank = 0.32 * (top - low) * smoothstep(-0.25, 0.4, noise2(x / 120, z / 120, S + 133)), run = 2.6 * bank + 1
       const rubble = bank * clamp((gap - (hw - slant - run)) / run, 0, 1) * (1 + 0.2 * noise2(x / 8, z / 8, S + 134))
-      return lerp(low + rubble, top, smoothstep(hw - slant, hw + slant, gap))
+      const t = smoothstep(hw - slant, hw + slant, gap)
+      return lerp(low + rubble, top, clamp(t + 2.4 * t * (1 - t) * (ridged2(x / 30, z / 30, S + 136, 3) - 0.62), 0, 1))
     },
-    // Jungle: a floor sunk below the macro under remnants of a higher surface, standing as pillars of many thicknesses whose tops nearly agree. Both die out at the patch's edge.
+    // Jungle: a floor sunk below the macro under flat-topped pillars of many thicknesses and heights. Both die out at the patch's edge.
     (x, z, M, e) => {
       const deep = smoothstep(0, 45, e), floor = M - 14 * deep, gap = (20 + 26 * (0.5 + 0.5 * noise2(x / 230, z / 230, S + 37))) * deep
       if (gap < 6) return floor
       const wx = x + 7 * noise2(x / 30, z / 30, S + 38), wz = z + 7 * noise2(x / 30, z / 30, S + 39)
       const c = cell2(wx / 46, wz / 46, S + 40), id = c[2]
       if (((id >>> 3) & 255) < 95) return floor
-      const rad = 46 * (0.15 + 0.27 * (((id >>> 12) & 255) / 255)) * (1 + 0.22 * noise2(x / 9, z / 9, S + 41))
-      return lerp(floor, floor + gap + (((id >>> 20) & 255) / 255) * 8 - 4, smoothstep(rad + 1.5, rad - 1.5, c[0] * 46))
+      const lump = 1 + 0.22 * noise2(x / 9, z / 9, S + 41), rad = 46 * (0.15 + 0.27 * (((id >>> 12) & 255) / 255)), tall = gap * (0.4 + 0.9 * (((id >>> 20) & 255) / 255))
+      let h = tall * smoothstep(rad * lump + 1.5, rad * lump - 1.5, c[0] * 46)
+      // About half the pillars have a second, lower one against their side, held inside their cell so no cell border cuts it.
+      const id2 = hash2(id & 65535, id >>> 16, S + 141)
+      if (id2 & 1) {
+        const a = ((id2 >>> 1) & 255) * 0.0246, r2 = rad * (0.5 + 0.3 * (((id2 >>> 9) & 255) / 255)), off = rad + 0.55 * r2, room = (c[1] - c[0]) * 23
+        const d2 = Math.hypot(wx - c[4] * 46 - off * Math.cos(a), wz - c[5] * 46 - off * Math.sin(a))
+        h = Math.max(h, tall * (0.2 + 0.5 * (((id2 >>> 17) & 255) / 255)) * smoothstep(r2 * lump + 1.5, r2 * lump - 1.5, d2) * smoothstep(0, 2.5, room))
+      }
+      return floor + h
     },
     // Desert: the macro with all but its broadest swells ironed out, and a rare flat mesa; the dunes are the plan's (plan.js, Sand).
     (x, z) => sample(aSand, AN, AR, x, z) + mesa(x, z),
     // Swamp: flat ground about its patch's water, islets standing just clear of it and shallows lying under it to wade, banked up at the patch's edge so the water is held.
     (x, z, M, e) => { const u = noise2(x / 150, z / 150, S + 46) + 0.45 * noise2(x / 47, z / 47, S + 47); return waterAt(x, z) + (u > -0.1 ? 0.3 + 1.5 * smoothstep(-0.1, 0.7, u) : -0.2 - 0.5 * smoothstep(-0.1, -0.6, u)) + 2.4 * smoothstep(28, 4, e) },
-    // Snow: the macro under ridged relief that grows inward from the patch's edge, valleys flattened and crests sharpened.
-    (x, z, M, e) => {
-      const wx = x + 30 * noise2(x / 120, z / 120, S + 48), wz = z + 30 * noise2(x / 120, z / 120, S + 49)
-      return M + (16 + 84 * (1 - Math.exp(-Math.max(e, 0) / 60))) * (ridged2(wx / 170, wz / 170, S + 47, 4) ** 2.1 - 0.18)
-    },
+    // Snow: the macro under ridged octaves that grow inward from the patch's edge. The octaves stand as they come: a power on them draws needles over scooped hollows.
+    (x, z, M, e) => M + (16 + 124 * (1 - Math.exp(-Math.max(e, 0) / 60))) * (ridged2(x / 170, z / 170, S + 47, 3) - 0.5),
   ]
 
   const es = new Float64Array(BIOMES.length)
@@ -334,28 +358,58 @@ export function makeWorld(seed = 1) {
     return b
   }
 
-  /** Target elevation: each biome's landform, blended across the patch borders. layer 'macro' returns the macro alone. */
+  // The coast brushes (16-terrain-v11.md, The coast). Along the low, even half of the shore a beach: the land eased to a gentle strand that runs on under the water. Along the hilly half a cliff: the land beside the water lifted past 45 degrees by a height that octaves break up and in places take away, its line ragged, crags along its top and deeper water at its foot. Never at a swamp, which stands behind its own rim. es must hold this point's patch distances.
+  function brush(x, z, h, D) {
+    const dry = smoothstep(-12, -45, es[SWAMP])
+    if (!dry) return h
+    const hilly = (sample(aHill, AN, AR, x, z) - HILL[0]) / HILL[1] + 0.6 * noise2(x / 260, z / 260, S + 55), cliffy = smoothstep(-0.2, 0.2, hilly), wb = (1 - cliffy) * dry, wc = cliffy * dry
+    let out = h
+    if (wb > 0) {
+      const wide = 14 + 22 * (0.5 + 0.5 * noise2(x / 150, z / 150, S + 67)), rise = 0.05 + 0.04 * (0.5 + 0.5 * noise2(x / 140, z / 140, S + 68))
+      const ramp = D < 0 ? 0.07 * D : D < wide ? rise * D : rise * wide + 0.16 * (D - wide)
+      // On the strand the land is the ramp; behind it the ramp only caps the land, so low ground stays low.
+      out = lerp(h, D < 0 ? ramp : lerp(ramp, Math.min(h, ramp), smoothstep(0.5 * wide, 1.5 * wide, D)), wb * smoothstep(wide + 90, wide + 20, D) * smoothstep(-90, -35, D))
+    }
+    if (wc > 0) {
+      // The face stands up to 10 m out in the shallows and never inland of the shoreline, where the plan's sites stand.
+      const Dj = D + 1 + 5 * (0.5 + 0.5 * noise2(x / 70, z / 70, S + 58)) + 6 * (ridged2(x / 24, z / 24, S + 59, 2) - 0.35)
+      const tall = wc * (0.6 + 0.8 * smoothstep(0, 1.5, hilly)) * Math.max(0, 3 + 30 * (ridged2(x / 140, z / 140, S + 61, 3) - 0.45)), run = 1.2 + tall * (0.15 + 0.55 * (0.5 + 0.5 * noise2(x / 90, z / 90, S + 57)))
+      const face = smoothstep(0, run, Dj), far = 70 + 90 * (0.5 + 0.5 * noise2(x / 210, z / 210, S + 63))
+      out += face * (tall * smoothstep(far, 0.25 * far, D) + wc * 6 * (ridged2(x / 36, z / 36, S + 62, 3) - 0.55) * smoothstep(70, 12, D))
+      out -= wc * (1.2 + 2.2 * (0.5 + 0.5 * noise2(x / 45, z / 45, S + 66))) * smoothstep(-60, -14, D) * smoothstep(1, -1.5, Dj)
+    }
+    return out
+  }
+
+  /** Elevation at (x, z), negative under the sea. layer 'macro': the macro alone. 'land': each biome's landform, blended across the patch borders. Any other: that with the coast brushed, the land the plan cuts its rooms from. */
   function T(x, z, layer) {
     const m = macro(x, z), M = m.h, Ml = m.low
-    if (layer === 'macro') return Math.max(M, 1.5)
-    const D = coast(x, z), W = 34 + 26 * (0.5 + 0.5 * noise2(x / 310, z / 310, S + 52))
+    if (layer === 'macro') return M
+    const D = coast(x, z)
     patch(x, z)
     let h = 0, tot = 0, wS = 0, bank = 0
-    for (let b = 0; b < BIOMES.length; b++) {
-      const g = smoothstep(-W, W, es[b])
-      if (g < 0.004) continue
-      const l = LAND[b](x, z, M, es[b], D, Ml)
-      if (b === SWAMP) { wS = g; bank = l }
-      h += g * l; tot += g
+    if (D > 0) {
+      const W = 34 + 26 * (0.5 + 0.5 * noise2(x / 310, z / 310, S + 52))
+      for (let b = 0; b < BIOMES.length; b++) {
+        const g = smoothstep(-W, W, es[b])
+        if (g < 0.004) continue
+        const l = LAND[b](x, z, M, es[b], D, Ml)
+        if (b === SWAMP) { wS = g; bank = l }
+        h += g * l; tot += g
+      }
     }
-    if (!tot) return Math.max(M, 1.5)
-    h /= tot
-    // Nothing inside a swamp lies under its own ground, and the land outside falls away from it no faster than a bank: the water is held wherever the patch sits.
-    if (wS) h = Math.max(h, bank - 0.6 * Math.max(0, -es[SWAMP]))
-    // A jagged rim cups most of a swamp's seaward side, so the swamp does not open onto a beach.
-    // A swamp by the sea stands behind a rim of crags 3 to 12 m over its water, uneven in height and width and never broken, so the water is held and nothing drops from the swamp to the sea.
-    if (wS > 0.15 * tot && D < 62) { const wide = 30 + 30 * (0.5 + 0.5 * noise2(x / 90, z / 90, S + 53)); h += smoothstep(0.15, 0.6, wS / tot) * smoothstep(3, 11, D) * smoothstep(wide, wide - 16, D) * (3.5 + 8.5 * ridged2(x / 34, z / 34, S + 54, 2)) }
-    return Math.max(h, 1.5)
+    if (!tot) h = M
+    else {
+      h /= tot
+      // Nothing inside a swamp lies under its own ground, and the land outside falls away from it no faster than a bank: the water is held wherever the patch sits.
+      if (wS) h = Math.max(h, bank - 0.6 * Math.max(0, -es[SWAMP]))
+      // A swamp by the sea stands behind a rim of crags 3 to 12 m over its water, uneven in height and width and never broken, so the water is held and nothing drops from the swamp to the sea.
+      if (wS > 0.15 * tot && D < 62) { const wide = 30 + 30 * (0.5 + 0.5 * noise2(x / 90, z / 90, S + 53)); h += smoothstep(0.15, 0.6, wS / tot) * smoothstep(3, 11, D) * smoothstep(wide, wide - 16, D) * (3.5 + 8.5 * ridged2(x / 34, z / 34, S + 54, 2)) }
+      // No landform sinks dry land under the sea, and each eases back to the macro over the last stretch to the water, so the shoreline stays where the macro crosses sea level.
+      if (h < 1.5) h = Math.max(h, Math.min(M, 1.5))
+      h = M + (h - M) * smoothstep(0, lerp(Math.max(30, 4 * Math.abs(h - M)), 10, wS / tot), D)
+    }
+    return layer === 'land' || D > 240 || D < -100 ? h : brush(x, z, h, D)
   }
 
   /** Biome id at (x, z), given its T: swamp ground standing well clear of the water (the rim, the crags at its edge) is forest. */
@@ -367,45 +421,12 @@ export function makeWorld(seed = 1) {
   /** The sector (0 the start, SECTORS - 1 the summit) at (x, z), or -1 out at sea. */
   const sectorAt = (x, z) => aSec[clamp(Math.floor((z + HALF) / AR), 0, AN - 1) * AN + clamp(Math.floor((x + HALF) / AR), 0, AN - 1)]
 
-  /** The height no ground may pass near the coast: a beach or a sea cliff, and the sea bed beyond; inland it climbs clear of any land. A beach is a strand 3.5 to 10 m wide climbing to 0.9 m, then a gentle slope inland. Beach or cliff is chosen by the biomes about (blended over 70 m, so the cap never steps at a patch border) and by noise along the coast, about half and half (BEACH); only where the macro stands STEEP over the slope is the shore a cliff of about that height whatever they say. A cliff's pitch, height and line all vary along the shore, its line by ribs and bays of a few metres; a swamp and the ground round it always meet the sea at a cliff. A cliff stands with its foot under water. With sea (for the plan's floors), a cliff's own ramp is lifted off the cap, and sea is filled with [metres to the cliff's line, positive on land; the sea bed; how much of a cliff stands here, 0..1], so the plan can make the sea a neighbour and the cliff a face. With guide, the height the plan seats its sites at: a cliff's whole height climbs as a broken slope and not as a wall, so the rooms cut from it stand as ledges up the cliff with a riser between each, the lowest a shelf of rock a few metres over the sea, in places up to 30 m deep. */
-  const BEACH = -0.28, STEEP = 34
-  let shX = NaN, shZ = NaN, shUp = 0, shP = 3, shW = 0, shG = 1, shH = 0, shK = 1, shF = 0, shB = 6, shS = 0.14
-  function shore(x, z, guide, sea) {
-    const D = coast(x, z)
-    if (D <= -28) { if (sea) sea[2] = 0; return Math.max(-16, D * 0.21) }
-    if (x !== shX || z !== shZ) {
-      shX = x; shZ = z
-      let dry = 1, beachy = 0.5, over = 0
-      if (D < 220) {
-        const near = smoothstep(220, 150, D)
-        let w = 0, c = 0
-        patch(x, z)
-        dry = smoothstep(-12, -45, es[SWAMP])
-        for (let q = 0; q < BIOMES.length; q++) { const g = smoothstep(-70, 70, es[q]); w += g; c += g * BIOMES[q].coast }
-        if (w > 0) beachy = lerp(0.5, c / w, near)
-        over = 0.8 * Math.max(0, macro(x, z).low - 0.14 * D - STEEP) * near
-      }
-      shUp = Math.max(83 * Math.max(0, BEACH - (beachy * 2 - 1 + 0.9 * noise2(x / 210, z / 210, S + 55) + 0.25 * noise2(x / 60, z / 60, S + 56))), over) + 200 * (1 - dry)
-      shB = 3.5 + 6.5 * (0.5 + 0.5 * noise2(x / 50, z / 50, S + 67)); shS = 0.08 + 0.12 * (0.5 + 0.5 * noise2(x / 140, z / 140, S + 68))
-      shP = 3 + 3 * (0.5 + 0.5 * noise2(x / 130, z / 130, S + 57)) ** 2
-      shH = 2.2 + 3 * (0.5 + 0.5 * noise2(x / 70, z / 70, S + 61)) ** 2 + 4 * Math.max(0, noise2(x / 33, z / 33, S + 63))
-      shK = 0.55 + 0.7 * (0.5 + 0.5 * noise2(x / 110, z / 110, S + 62))
-      shF = 30 * smoothstep(-0.1, 0.6, noise2(x / 80, z / 80, S + 66))
-      // The cliff's line: bays of up to 9 m and ribs of 2, pushed out to sea and never inland, where the sites stand. The push dies out seaward over 24 m, slowly enough that D + shW stays near a true distance to the line (shG: its gradient).
-      const A = smoothstep(0.5, 3, shUp) * (2.2 + 3.5 * (1 + noise2(x / 45, z / 45, S + 58)) + 2 * (1 - 2 * Math.abs(noise2(x / 17, z / 17, S + 59))) + 0.2 * noise2(x / 6, z / 6, S + 60)), t = clamp((D + 28) / 24, 0, 1)
-      shW = A * t * t * (3 - 2 * t); shG = 1 + 0.25 * A * t * (1 - t)
-    }
-    const Dw = D + shW, cliff = smoothstep(0.5, 1, shUp), foot = 1.2 * cliff, bed = Math.min(Dw, 0) * 0.21 - foot * smoothstep(-12, -2, Dw), lift = sea ? 60 * cliff : 0
-    if (sea) { sea[0] = Dw / shG; sea[1] = bed; sea[2] = cliff }
-    if (Dw <= 0) return bed + lift
-    const top = (D < shB ? (0.9 * Math.max(D, 0)) / shB : 0.9 + shS * (D - shB)) + shUp + 0.02 * Math.max(0, D - 150) ** 2
-    // Behind a cliff, and inland of the beach ramp, only the sites are held to the cap's top: a floor cut to it would lie at the cap's own pitch, which is no tread's.
-    return guide ? Math.min(shP * Dw - foot, top, shH + shK * Math.max(D - shF, 0)) : Math.min(shP * Dw - foot + lift, top + 40 * Math.max(smoothstep(0.3, 1.5, shUp), smoothstep(150, 154, D)))
-  }
+  /** The height no floor near the coast may pass: the land itself at the water, lifting clear of any floor by 36 m inland, so the plan's rooms end at the beach or the cliff the land has. */
+  const shore = (x, z, layer) => T(x, z, layer) + 60 * smoothstep(8, 36, coast(x, z))
 
   // Shares of the land, by sector and over the island.
   const share = new Array(BIOMES.length).fill(0)
   { let n = 0; for (let k = 0; k < NA; k++) if (isLand(k) && aBio[k] >= 0) { share[aBio[k]]++; n++ } for (let b = 0; b < share.length; b++) share[b] /= n }
 
-  return { seed, coast, macro, T, mesa, biomeAt, sectorAt, waterAt, shore, sectors, swamps, share, atlas: { n: AN, res: AR, H: aH, D: aD, sector: aSec, biome: aBio } }
+  return { seed, grain: (r) => { res = r }, coast, macro, T, mesa, biomeAt, sectorAt, waterAt, shore, sectors, swamps, share, atlas: { n: AN, res: AR, H: aH, D: aD, sector: aSec, biome: aBio } }
 }

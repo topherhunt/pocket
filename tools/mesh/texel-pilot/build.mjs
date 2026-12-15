@@ -1,7 +1,7 @@
-// Runs error_texels.py on the pilot set (or the ids named), one Blender per asset
+// Runs error_texels.py on every adaptive build (or the ids named), one Blender per asset
 // (JOBS at once) under a 4 GB RSS watchdog, into tmp/texel-pilot/assets/<id>/ for
 // tmp/texel-pilot/index.html. Reads each asset's adaptive build in tmp/lod-pilot/assets
-// and installs nothing. Design: design/43-remesh.md "Pilot: texels by downscale loss".
+// and installs nothing. Design: design/43-remesh.md "Texels by downscale loss".
 //   node tools/mesh/texel-pilot/build.mjs [id ...] [-- extra error_texels.py args]
 import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -14,10 +14,8 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 const LOD = path.join(ROOT, 'tmp/lod-pilot/assets')
 const OUT = path.join(ROOT, 'tmp/texel-pilot/assets')
 const LIMIT_KB = 4 * 1024 * 1024
-const JOBS = 2
-const PILOT = ['bladewing', 'thistlehog', 'gravelfist', 'tuskbeetle', 'ochrelynx', 'bowerstag',
-  'human-male-a', 'human-female-a',
-  'barrel', 'crate', 'desert-rugs', 'sea-chest', 'canyon-horno', 'jungle-torch']
+const JOBS = 3
+const BUILT = JSON.parse(fs.readFileSync(path.join(LOD, 'index.json')))
 
 const exists = f => fs.existsSync(path.join(ROOT, f))
 const glbJson = f => {
@@ -26,7 +24,7 @@ const glbJson = f => {
 }
 
 function assetOf(id) {
-  const built = JSON.parse(fs.readFileSync(path.join(LOD, 'index.json'))).find(a => a.id === id)
+  const built = BUILT.find(a => a.id === id)
   if (!built || !fs.existsSync(path.join(LOD, id, 'both.glb'))) throw new Error(`${id}: no adaptive build in tmp/lod-pilot/assets; run tools/mesh/adaptive/build.mjs ${id}`)
   const a = { ...built, shipTex: 256 }
   if (built.kind === 'prop') return { ...a, shipTex: shipTexPx(readMeta(id)) }
@@ -83,7 +81,7 @@ function runOne(a, extra) {
 const sep = process.argv.indexOf('--')
 const ids = process.argv.slice(2, sep < 0 ? undefined : sep)
 const extra = sep < 0 ? [] : process.argv.slice(sep + 1)
-const picked = (ids.length ? ids : PILOT).map(assetOf)
+const picked = (ids.length ? ids : BUILT.map(a => a.id)).map(assetOf)
 console.log(`${picked.length} assets, ${JOBS} at a time`)
 const failed = []
 const queue = [...picked]
@@ -97,7 +95,7 @@ await Promise.all(Array.from({ length: JOBS }, async () => {
     }
   }
 }))
-const all = [...new Set([...PILOT, ...ids])].filter(id => fs.existsSync(path.join(OUT, id, 'metrics.json')))
+const all = BUILT.map(a => a.id).filter(id => fs.existsSync(path.join(OUT, id, 'metrics.json')))
 fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(all.map(id => {
   const { kind, plan, dense, tris } = assetOf(id)
   return { id, kind, plan, dense, tris }

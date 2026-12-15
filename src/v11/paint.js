@@ -49,7 +49,7 @@ export function paintVerts(F, pos, nor, col, aux, gates) {
       const t = clamp((px * ux + pz * uz) / (ux * ux + uz * uz), 0, 1), d = Math.hypot(px - ux * t, pz - uz * t), wide = 0.75 + 0.55 * noise2(x / 4.3, z / 4.3, S + 301)
       worn = Math.max(worn, 0.85 * smoothstep(wide + 0.8, wide, d) * smoothstep(1, 0.45, t))
     }
-    if (sea) { c[0] = SAND[0]; c[1] = SAND[1]; c[2] = SAND[2] } else ground(bA, x, y, z, rock, worn, shift[k], c)
+    if (sea) { const bare = y > 0.5 ? smoothstep(0.88, 0.72, ay) : 0; for (let q = 0; q < 3; q++) c[q] = lerp(SAND[q], PAL[0].rock[1][q], bare) } else ground(bA, x, y, z, rock, worn, shift[k], c)
     if (slip) for (let q = 0; q < 3; q++) c[q] = lerp(c[q], SLIP[q], 0.7)
     else if (bA === DESERT && !sea) { const lee = 0.6 * (1 - rock) * smoothstep(0.05, 0.24, ax * plan.wind[0] + az * plan.wind[1]); for (let q = 0; q < 3; q++) c[q] = lerp(c[q], LEE[q], lee) }
     // Across a border between biomes the two grounds cross-fade over a few metres.

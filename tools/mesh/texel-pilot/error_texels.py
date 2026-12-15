@@ -6,7 +6,7 @@
 #   blender --background --factory-startup --python tools/mesh/texel-pilot/error_texels.py -- \
 #     --dense 0.glb --current 0-lod1.glb --pilot tmp/lod-pilot/assets/<id> --out dir [--rig rigged.glb --head-bone Head --rig-yaw deg]
 #
-# Writes shipped.glb and even.glb (the adaptive build's layouts, baked alike), packed.glb, error.glb, distinct.glb, face.glb (rigs) and metrics.json into --out. Design: design/43-remesh.md "Pilot: texels by downscale loss".
+# Writes weighted.glb, shipped.glb (the adaptive build's layout, baked alike for a fair score) and metrics.json into --out. Design: design/43-remesh.md "Texels by downscale loss".
 
 import argparse
 import json
@@ -19,7 +19,6 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.kdtree import KDTree
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'adaptive'))
 import adaptive_lod as A  # noqa: E402
@@ -40,8 +39,8 @@ def args():
     p.add_argument('--ship-tex', type=int, default=256)
     p.add_argument('--ref-tex', type=int, default=2048)
     p.add_argument('--padding', type=int, default=4)
-    p.add_argument('--surround', type=float, default=0.15, help='distinct variant: neighbourhood radius, share of the longest side')
     p.add_argument('--detail-area', type=float, default=0.15)
+    p.add_argument('--head-k', type=float, default=2.0, help="the head weighting's density ratio, head over rest, which sets a head's least density")
     p.add_argument('--normals', default='angle:70')
     p.add_argument('--points', type=int, default=80000)
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -149,21 +148,6 @@ def adjacency(tri):
     return nb
 
 
-def distinctness(E1, area, centres, size, radius):
-    # How far a face's fine detail stands out from its neighbourhood's: an eye in
-    # a plain face scores high, one patch of an even coat of feathers about 1.
-    kd = KDTree(len(centres))
-    for i, c in enumerate(centres):
-        kd.insert(c, i)
-    kd.balance()
-    eps = 0.05 * np.average(E1, weights=area)
-    sal = np.empty(len(E1))
-    for f, c in enumerate(centres):
-        idx = [i for _, i, _ in kd.find_range(c, radius * size)]
-        sal[f] = (E1[f] + eps) / (np.average(E1[idx], weights=area[idx]) + eps)
-    return np.clip(sal, 0.25, 4.0)
-
-
 def even_charts(obj, px, padding, split):
     # Even-density charts in texels, the faces where split is True charted apart
     # (a rig's head, as the shipped layout does) so a chart never spans both.
@@ -216,18 +200,18 @@ def chart_costs(uv, ix, fc, n):
     return np.bincount(fc, uva, n), np.bincount(vchart[edges[:, 0]], blen, n)
 
 
-def allocate(E, measured, area, weight, fc, uv_area, perimeter, padding, floor=None):
-    # One density s per chart, minimising sum(area * weight * loss(s)) with the
+def allocate(E, measured, area, fc, uv_area, perimeter, padding, floor):
+    # One density s per chart, minimising sum(area * loss(s)) with the
     # texture spent held at the even layout's. A chart spends area * s^2 plus its
     # padding band, perimeter * padding * s: the band does not shrink with the
     # chart, so making a small chart coarser frees less than its area suggests.
+    # floor is each chart's least density.
     n = len(uv_area)
     grid = np.linspace(-1.0, 2.0, 49)
-    loss = np.stack([np.interp(grid, measured, row) for row in E]) * (area * weight)[:, None]
+    loss = np.stack([np.interp(grid, measured, row) for row in E]) * area[:, None]
     chart_loss = np.zeros((n, len(grid)))
     np.add.at(chart_loss, fc, loss)
-    if floor is not None:
-        chart_loss[floor[:, None] & (grid < 0)[None, :]] = np.inf
+    chart_loss[2.0 ** grid[None, :] < floor[:, None] - 1e-9] = np.inf
     s = 2.0 ** grid
     tex = uv_area[:, None] * s[None, :] ** 2 + (perimeter * padding)[:, None] * s[None, :]
     budget = (uv_area + perimeter * padding).sum()
@@ -326,7 +310,8 @@ def density_vs(obj, cls, px, even_density):
     d1, d2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
     fill = float((np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / 2).sum() / px ** 2)
     rel = lambda v: None if v is None else round(v / even_density, 3)
-    return {'region': rel(d['region']), 'rest': rel(d['rest']), 'regionUv': d['regionUv'], 'fill': round(fill, 3)}
+    whole = A.texel_density(obj, np.ones(len(cls), bool), px)['region']
+    return {'all': rel(whole), 'region': rel(d['region']), 'rest': rel(d['rest']), 'regionUv': d['regionUv'], 'fill': round(fill, 3)}
 
 
 def main():
@@ -388,48 +373,41 @@ def main():
             E[f] = E[got].mean(0) if got else 0
     log('loss', seconds=round(time.time() - t, 1), emptyFaces=int((count == 0).sum()))
 
-    sal = distinctness(E[:, 1], area, A.face_centres(ref), size, a.surround)
     uv, ix, fc, vc = even_charts(base, a.tex, a.padding, classes(base) if head else np.zeros(len(area), bool))
     uv_area, perimeter = chart_costs(uv, ix, fc, fc.max() + 1)
-    # 'packed' is the control: the even charts repacked at scale 1, so packing
-    # gains are not credited to the weighting. 'face' is error weighting that
-    # counts a rig's head 4x and never draws it coarser than even: colour error
-    # does not know a face is looked at more.
-    weights = {'packed': None, 'error': np.ones(len(area)), 'distinct': sal}
-    if head:
-        weights['face'] = 1 + 3 * classes(ref)
-    # The adaptive build's own layouts, baked again here: bake rays start along
-    # the normals, so at folds two bakes of one layout can pick different dense
-    # surfaces, and only bakes made alike compare on their layouts alone.
     bake = argparse.Namespace(tex=a.tex, cage=None, ray=None, ray_far=None, ship_tex=a.ship_tex, out=a.out)
-    for name, src in (('shipped', 'both.glb'), ('even', 'mesh.glb')):
-        obj = plain_smooth(A.import_mesh(os.path.join(a.pilot, src), name, merge=True))
-        A.bake_variant(dense, obj, bake, name, a.normals)
-    m['variants'] = {}
-    for name, weight in weights.items():
-        t = time.time()
-        floor = np.bincount(fc, classes(ref), len(uv_area)) > 0 if name == 'face' else None
-        scale = np.ones(len(uv_area)) if weight is None else allocate(E, measured, area, weight, fc, uv_area, perimeter, a.padding, floor)
-        obj = R.copy_of(base, name)
-        charts = repack(obj, uv, ix, vc, scale, a.tex, a.padding)
-        A.bake_variant(dense, obj, bake, name, a.normals)
-        sf = scale[fc]
-        spread = {'coarser': round(float(area[sf < 0.84].sum() / area.sum()), 3), 'finer': round(float(area[sf > 1.19].sum() / area.sum()), 3),
-                  'max': round(float(scale.max()), 2), 'min': round(float(scale.min()), 2)}
-        m['variants'][name] = {'charts': charts, 'scale': spread}
-        log('variant', name=name, seconds=round(time.time() - t, 1), charts=charts, **spread)
+    # Density by downscale loss, except that a rig's head never draws coarser than
+    # the head weighting gives it, k / sqrt(1 + (k^2 - 1) * share) at a fixed budget:
+    # colour error does not know a face is looked at more.
+    t = time.time()
+    floor = np.zeros(len(uv_area))
+    if head:
+        share = area[classes(ref)].sum() / area.sum()
+        floor[np.bincount(fc, classes(ref), len(uv_area)) > 0] = a.head_k / math.sqrt(1 + (a.head_k ** 2 - 1) * share)
+    scale = allocate(E, measured, area, fc, uv_area, perimeter, a.padding, floor)
+    obj = R.copy_of(base, 'weighted')
+    charts = repack(obj, uv, ix, vc, scale, a.tex, a.padding)
+    A.bake_variant(dense, obj, bake, 'weighted', a.normals)
+    sf = scale[fc]
+    spread = {'charts': charts, 'coarser': round(float(area[sf < 0.84].sum() / area.sum()), 3), 'finer': round(float(area[sf > 1.19].sum() / area.sum()), 3),
+              'max': round(float(scale.max()), 2), 'min': round(float(scale.min()), 2)}
+    log('weighted', seconds=round(time.time() - t, 1), **spread)
+    # The shipped layout, baked again here: bake rays start along the normals, so
+    # at folds two bakes of one layout can pick different dense surfaces, and only
+    # bakes made alike compare on their layouts alone.
+    A.bake_variant(dense, plain_smooth(A.import_mesh(os.path.join(a.pilot, 'both.glb'), 'shipped', merge=True)), bake, 'shipped', a.normals)
 
     # Score every layout, read back from its GLB as it ships (WebP included).
     t = time.time()
     _, _, pts = sample_points(ref, a.points, rng)
     ref_col = colours_at(ref, pts)
-    objs = {k: A.import_mesh(os.path.join(a.out, f'{k}.glb'), f'score-{k}') for k in ('shipped', 'even', *weights)}
-    even_d = A.texel_density(objs['even'], np.ones(len(objs['even'].data.polygons), bool), a.ship_tex)['region']
+    objs = {k: A.import_mesh(os.path.join(a.out, f'{k}.glb'), f'score-{k}') for k in ('shipped', 'weighted')}
+    # Densities are against the even layout's, which the reference has at ref-tex.
+    even_d = A.texel_density(ref, np.ones(len(ref.data.polygons), bool), a.ship_tex)['region']
     region_pts = classes_at_points(ref, classes(ref), pts)
     m['evenDensity'] = even_d
     m['layouts'] = {k: {**score(o, pts, ref_col, region_pts), **density_vs(o, classes(o), a.ship_tex, even_d)} for k, o in objs.items()}
-    for k in weights:
-        m['layouts'][k].update(m['variants'][k])
+    m['layouts']['weighted'].update(spread)
     m['regionArea'] = round(float(area[classes(ref)].sum() / area.sum()), 3)
     log('scores', seconds=round(time.time() - t, 1), **{k: v['rms'] for k, v in m['layouts'].items()})
     m['seconds'] = round(time.time() - t0, 1)

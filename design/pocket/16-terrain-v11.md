@@ -1,33 +1,33 @@
 # Terrain v11
 
-The answer to Topher's review of v10 (2026-12-14; rulings in `00-requirements.md` World and rooms, "v10 reviewed"). `src/v11/` is a copy of v10 (`15-terrain-v10.md`) and v10 stays runnable. v11 is built in stages, each shown to Topher before the next: measure, a pilot, then the whole island. He reviewed the pilot the same day (Pilot reviewed): its method is rejected and the next plan is not yet agreed, so the island stage is not started.
+The answer to Topher's review of v10 (2026-12-14; rulings in `00-requirements.md` World and rooms, "v10 reviewed" and "v11 pilot reviewed"). `src/v11/` is a copy of v10 (`15-terrain-v10.md`) and v10 stays runnable. v11 is built as layers in the order Topher set, each bakeable and viewable alone, and each fault is fixed at the layer that makes it. Layers 1 to 3 are built and await his eye; layer 4 is v10's path carving run over them unchanged, to compare against, and its replacement is not designed. The sculpt pilot he rejected is in `design/history/terrain-v11-pilot.md`.
 
-## Pilot reviewed
+## The layers
 
-Topher, 2026-12-14 (rulings in `00-requirements.md`, "v11 pilot reviewed"): cliff walls too smooth, straight in profile and curving "in giant splines" in plan; snow peaks too steep and pointed; cliffs where rolling hills or foothills belong; and the slope band applied while biomes are formed when he meant it for path sculpting and a clean-up after. His order: cone, octaves of jitter, sectors and biome landforms, then the graph and its carving. With the layers side by side he reviewed them again the same day ("each fault is fixed at the layer that makes it"); the table and causes below hold both reviews.
+`world.js LAYERS`; `world.T(x, z, layer)` is the land at that layer.
 
-**Which layer makes which fault** (stills `tmp/v11/shots/<a|b|c|d>-<macro|land|sculpt>.jpg`, shot by `tmp/v11/layers-shots.sh`; the viewer's layer buttons show the same):
+**1. Heightmap (`macro`).** A mild cone, bent down to lowland over its outer third (`APRON`), with ten octaves of jitter from 820 m to 1.6 m between bumps (`OCT`). **The cone runs on under the sea** to a shelf 6 m down, and the jitter runs with it, dying 400 m out (`SHELF`, `OUT`). **The coast is wherever that surface crosses sea level**: no outline is drawn, and the coves, spits, islets and offshore rocks are the jitter's own. This is v3's coast and is locked in (2026-12-15). Only the two broadest octaves ease at the waterline, to 30%, so the shore is not a wall of hills. `world.coast(x, z)` is the signed distance to that crossing, rastered once, and every later layer reads it.
 
-| his cam | heightmap (`macro`) | biome landforms (`land`) | pilot (`sculpt`) |
-| --- | --- | --- | --- |
-| 107,77,806,171,1,790 "why wasn't this just rolling hills" | a rolling hillside | the same hillside | a bare rock face down the middle of it |
-| -266,113,-477,-337,85,-542 "massive monolithic cliff" | a smooth ridge | a ridged snow slope of about 40 degrees falling to jungle karsts, flat-topped pillars with plumb walls and tops within 4 m of each other | a level snow shelf over one cliff the height of the mountainside |
-| 1111,51,235,1115,7,146 "sliced piece of cake" | the plumb, evenly curved sea cliff is already here | unchanged | unchanged |
-| snow mountain 560,230,-770,720,60,-590 | a smooth dome | needle crests over evenly scooped hollows | the needles made taller and smoother |
-| 1048,43,337,1040,27,436 and -405,74,1091,-494,32,1075, coast | a 40 m plumb sea cliff | unchanged | unchanged |
-| -343,176,514,-421,115,528 | a smooth slope | jungle karsts, flat-topped | spires, and "crown ledges with railings" |
+**2. Landforms (`land`).** Sectors and biome patches as v8's, then each biome's landform (`LAND`) blended across patch borders, each easing back to the heightmap over the last stretch to the water so the shoreline does not move.
+- Snow is the heightmap plus ridged noise, three octaves at 170 m between ridges, growing from 16 m at the patch's edge to 140 m deep inside it, with no power curve: v6.1's recipe (`src/v6-1/plan.js riseOf`). A power on the noise is what drew v10's needles and scooped hollows.
+- Jungle karsts keep flat tops. Each pillar's height is its own, and about half carry a second pillar against their side at 20 to 70% of its height.
+- Canyon mesa walls carry octave relief in the wall's line and face.
+- A swamp by the sea stands behind a sill of crags 3.5 to 12 m over its water (Topher, 2026-12-13: the swamp does not open onto a beach).
 
-**The first layer's sea cliffs** (`world.js macro`, `landC`, `shore`; all v8's). The heightmap never comes down to the sea: its cone starts 16 m up at the shoreline, a floor holds it at 6 m or more, and with the jitter it stands about 40 m there (seed 1, at both coast cams) and as high 40 m out to sea. The shoreline is a separate outline drawn from 2D noise, and `shore` cuts the land down to it by a beach ramp or a cliff profile chosen by noise along the outline. v3 (`src/v3/island.js`) has no such outline: its cone runs on under the sea to a shelf 6 m down, its jitter eases to 30% at the waterline and dies over 400 m of sea, and the coast with its islets is wherever that crosses sea level. The jitter here also stops at a 51 m wavelength (five octaves; v3 runs eleven, to 1 m), so the first layer has no relief finer than that.
+**3. Coast (`coast`).** `world.js brush`, within 240 m inland and 100 m out. How hilly a stretch of shore is (`aHill`: the land's height within about 100 m, along the shore) sorts it one of two ways, with a noise of 260 m to keep the split from following a contour.
+- **Beach**, the low, even stretches: the land becomes a strand rising 1 in 11 to 1 in 20 over 14 to 36 m and running on under the water at 1 in 14; behind the strand the ramp only caps the land, so low ground stays low.
+- **Cliff**, the hilly stretches: the land beside the water is lifted past 45 degrees by a height that ridged octaves vary and in places take away, its line ragged, crags along the top, deeper water at the foot.
+- A swamp's shore keeps its sill and takes neither. Swamp lies behind 32% of the shore (seed 1), so the threshold is set among the rest to make half of the whole shore beach.
 
-**The second layer's snow** (`world.js LAND`). Ridged noise raised to the power 2.1 ("valleys flattened and crests sharpened", 1.6 in v8 and v9, raised in v10 for "Pointy peaks!!") and scaled to 100 m on a 170 m wavelength. The power is what pulls each crest into a needle and presses each valley into the same smooth bowl. v6.1's alps (`src/v6-1/plan.js riseOf`) are the same noise at the same wavelength with no power on it.
+**4. Paths (`joined`, with `rooms` before the repair).** v10's rooms, links, carving and repair (`plan.js`, `field.js`, `15-terrain-v10.md`), unchanged in method, cut from the layer 3 land. It is here to compare against, not as a design: on seed 1 it plans 10,964 rooms, and its repair adds 303 ladders and 154 logs and plank walks (v10 on its own land: 159 ladders), leaves 29 pieces unjoined and ends with 1 fault; 1,768 rooms are not reached by the clear graph, 625 open borders have no clear 2 m way and 288 built things have no clear ground at an end. It cuts the new snow back into ledges and plumb risers, as v10 did. The walk gate has not been run on it.
 
-**The second layer's jungle.** Each karst's top is the floor plus one gap that varies over 230 m, give or take 4 m ("tops nearly agree"), on a 46 m cell lattice: the evenness Topher names. He likes the flat tops.
+**Grain.** A mesh of r metres per cell can draw an octave only if it is about 3.2 cells long, so `world.grain(r)` drops the finer ones and `buildTile` sets it per tile: the 4 m bake stops at the 12.8 m octave, and the 1.6 m octave appears only in the viewer's 0.5 m tiles within 48 m of the camera. The plan reads the land at a 16 m grain (`plan.js FIT`), so layer 4's rooms are cut from land without octaves under 51 m.
 
-**The pilot** made the gratuitous cliffs, sharpened the needles and the karsts, and removed the snow slopes Topher wanted kept.
+## Why: what the reviews found
 
-**One cause under all of them: a cliff drawn from a curve.** Each of these is a line in plan with a height profile set by distance from it. The sea cliff is the shoreline's distance raster run through one profile. A v10 riser is the border between two rooms' planes. A mesa wall is a contour of low noise. The pilot's face rises at a set grade from the edge of the walked ground (`sculpt.js march`), after the land's own relief was smoothed over 30 m (`Ns`). A profile that is the same all along a smooth line is an extrusion, straight down and curving in plan, whatever texture is laid on it. Rock that reads as rock has its relief in the heightfield itself, octaves down to a metre or two, with the cliff where that relief happens to be steep. The same holds for a peak: the snow's power curve is a profile laid over noise, and reads as one.
+**A cliff drawn from a curve is an extrusion.** v8 to v10's sea cliff was a drawn shoreline's distance run through one profile; a v10 riser is the border between two rooms' planes; a mesa wall is a contour of low noise; the pilot's face rose at a set grade from the edge of the walked ground. A profile that is the same all along a smooth line reads straight down and curving in plan, whatever texture is laid on it. Rock that reads as rock has its relief in the heightfield itself, octaves down to a metre or two, with the cliff where that relief happens to be steep. The same holds for a peak: a power curve is a profile laid over noise, and reads as one.
 
-**The slope band at the wrong stage.** The pilot sorts every node into walked or rock from the land's fall (rock from 20 to 22 degrees) and pushes each to its side of the band. On the `land` layer 40% of snow's surface, 28% of jungle's, 25% of forest's and 14% of canyon's stands between 25 and 45 degrees, so that step reshapes a quarter to two fifths of the mountains. Settled (C69): the band is enforced while paths are carved and by a correction pass after, and binds walked ground and a margin beside it; mountainside past a legible break at a path's edge keeps its slope.
+**The slope band belongs to the path layer.** On the `land` layer of 2026-12-14, 40% of snow's surface, 28% of jungle's, 25% of forest's and 14% of canyon's stood between 25 and 45 degrees, so a band applied while landforms are made reshapes a quarter to two fifths of the mountains. Settled (C69): the band is enforced while paths are carved and by a correction pass after, and binds walked ground and a margin beside it; mountainside past a legible break at a path's edge keeps its slope.
 
 ## Diagnosis (before the pilot)
 
@@ -40,7 +40,7 @@ v6 to v10 plan rooms first and build the ground from them: each room is a tilted
 
 So v11 turns the order round: **the heightfield comes first and rooms are a labelling of it.**
 
-## Stage 1: what v10 measures (seed 1, run 4)
+## What v10 measures (seed 1, run 4)
 
 **Face angles as drawn** (`tmp/v11/faces.mjs joined 192`: a 64 m tile meshed at 1 m every 192 m). Share of each biome's faces of 25 degrees and over:
 
@@ -61,53 +61,26 @@ So v11 turns the order round: **the heightfield comes first and rooms are a labe
 
 **Biome shares of the land:** forest 22.9%, desert 20.8%, jungle 17.6%, canyon 17.3%, snow 14.6%, swamp 6.8%. Two causes, both in `world.js`. Each sector has one lead biome at `LEAD` 0.34 of its ground; forest leads the first sector, snow the last, and the other four lead two each. And `biomeAt` hands swamp ground more than 2 m over its water to forest while a swamp patch may climb 16 m (`SWAMP_RISE`), which moves 7.6 points of the land from swamp (14.4% as placed) to forest (14.2% as placed).
 
-## Stage 2: the sculpt (pilot, rejected)
+## Layers 1 to 3 measured (seed 1)
 
-`src/v11/sculpt.js`, layer `sculpt` (`world.js LAYERS`), one continuous surface on a 3 m grid, read by `plan.js` in place of the land. Every node is either **walked** or **rock**, and the surface is made so that walked ground is walkable and rock is a face.
+Judged by eye, not by these; no quota binds the coast (C70).
 
-1. **Rock is where the land is steep.** The land's fall, read over about 12 m, marks rock by hysteresis (`CUT.rock`: may be rock, surely rock), per biome. Specks of either kind under `LEAST` join their surroundings.
-2. **Walked ground is relaxed, not replaced** (the "paintbrush"): each walked node keeps the land's height except where it stands steeper than its biome's walkable grade (`CUT.walk`) to a neighbour, and then the two move toward each other until it does not. Gentle land is untouched, so it has no riser and no plane.
-3. **A face is the land's own broad shape, drawn out.** Across rock the surface is the land smoothed over about 30 m and stretched about a pivot until it falls at the face's grade (`CUT.face`, varied by noise between its least and most), held between four envelopes that rise or fall from the walked ground around it: two at the face's grade and two at a walkable grade. A node above everything walked near it is a peak and climbs to a point; one below is a ravine; the rest is hillside. Nothing stands steeper than `CUT.sheer`.
-4. **Beds** give a face rock's banding: each is a cliff band over a slope band of no less than 50 degrees (`LAY`), the two together falling as the face does, dipped and warped per biome (`CUT.bed`). Canyon and desert beds are near level and strongly parted; snow and forest beds dip and part less.
+- **Biome shares of the land:** forest 13.7%, canyon 19.1%, jungle 19.5%, desert 18.3%, swamp 12.1%, snow 17.4% (`tmp/v11/coast-stats.mjs`). Shares per sector are not checked.
+- **The shore**, by the steepest 3 m step from 9 m out to 18 m inland, at 2,772 points: on `land` 1% under 10 degrees, 29% at 10 to 25, 37% at 25 to 45, 33% over 45; on `coast` 37%, 7%, 10% and 46%. The swamp sills are most of the 46%.
 
-The drawn face and its two bounds are kept per node and clamped where the surface is sampled, so a rim or a foot is a crease finer than the grid. Being a heightfield, the sculpt has no overhangs; the coast is still v10's.
+## Open
 
-### Pilot measures (seed 1)
-
-As drawn (`tmp/v11/faces.mjs sculpt 192 11`), share of each biome's faces of 25 degrees and over, v10 in brackets:
-
-| biome | 25-45 | 45-75 | 75-90 | overhung |
-| --- | --- | --- | --- | --- |
-| forest | 12.2 (20.8) | 70.0 (37.7) | 15.0 (25.9) | 2.8 (15.5) |
-| canyon | 10.4 (9.5) | 60.1 (27.7) | 29.3 (29.2) | 0.2 (33.6) |
-| jungle | 12.6 (12.4) | 63.4 (22.3) | 23.8 (32.6) | 0.1 (32.6) |
-| snow | 10.5 (15.6) | 84.3 (50.4) | 4.6 (22.5) | 0.6 (11.5) |
-
-Ground under 25 degrees: forest 74.6% of its surface (v10 69.4%), canyon 38.9% (45.5%), jungle 36.6% (46.1%), desert 74.5% (73.2%), swamp 99.6% (69.3%), snow 32.1% (33.9%). These are slopes only: the pilot has no rooms, so nothing here says the ground is reached.
-
-### Open in the pilot
-
-- **The 25 to 45 degree band is not empty.** It takes 3.1% of forest's surface, 6.3% of canyon's, 8.0% of jungle's, 7.1% of snow's (v10: 6.4, 5.2, 6.7, 10.3). `tmp/v11/band.mjs` places most of it inside faces, not at rims or feet: where a peak or a ravine blends a walkable bound into a steep one, and where a face is drawn from land flatter than the fall it was classed by. The island stage needs a pass that leaves every node under 25 or over 45.
-- **Faces read soft.** A 3 m grid and a smooth interpolant give rounded rock; the beds band it but do not break it. Canyon rock wants a crisper edge than this.
-- **Rims scallop** in places where a crease runs diagonal to the grid.
-- **Baked shadows have toothed edges** on banded faces: the sun march reads the surface without its beds (`sculpt.coarse`).
-- **Small walked patches sit stranded** on cliff tops and in faces; forest rock flanks are large and plain.
-- Desert, swamp and jungle are not tuned.
-
-## Stage 3: the whole island (not started)
-
-Planned before the pilot was reviewed, over the sculpted surface; the rooms, links, slides, cull and biome-share items stand, on whatever surface replaces it.
-
-- **Rooms are the walked ground**, cut into rooms where it narrows; ground the planner cannot reach is no room, though it may stay as ground.
-- **Links are priced in rooms.** A ladder or bridge is built only to a region of five or more rooms or to save a long walk, as the plan's own ladders already do; the repair stops plumbing faces.
-- **Slides are planner links**: a 30 to 45 degree stretch with a walkable runout, one way, drawn amber; about one per biome per sector.
-- **A cull** of loose pieces and of necks under 0.5 m.
-- **Biome shares:** snow leads a second sector in canyon's place, and swamp claims only land that will lie level, so none is handed to forest. Checked: every biome at least 10% of every sector, none over 20% of the island, snow near 16%.
-- **The band pass** above.
+- **Layer 4 is not designed.** What stands from the plan made before the pilot: rooms are the walked ground and ground the planner cannot reach is no room; a ladder or bridge is built only to a region of five or more rooms or to save a long walk, and the repair stops plumbing faces; slides are one-way planner links of 30 to 45 degrees with a walkable runout, about one per biome per sector; loose pieces and necks under 0.5 m are culled; the slope band as above. Whether the octaves under 51 m survive into walked ground is part of that design.
+- **Canyon mesa walls still read as long plumb walls** with a toothed top edge; the octave relief breaks the line only mildly at the bake's 4 m.
+- **Far cliffs are smooth**: a 4 m tile cannot draw the octaves that make a near cliff ragged.
+- A step of a few metres at one jungle and canyon patch border, seen in one still; cause not looked for.
+- A broad brush to pull snow peaks up (Topher, 2026-12-15, "brush size TBD") is not built; he doubts it is needed.
+- `field.js`'s sea-cliff branch still runs for sea columns; whether it draws anything on this land is unchecked.
 
 ## Running it
 
-- Bake a layer under its own name: `node --max-old-space-size=2500 scripts/v11-bake.mjs <macro|land|sculpt> 1 <same>` (12 s, about 30 MB each). View: `v11.html?w=<layer>&cam=x,y,z,tx,ty,tz`; the HUD has a button per baked layer and keys 1 to 5 switch from where the camera stands (`tmp/v11/check-layers.mjs` checks it).
-- Stills: `SHOT_FMT=jpg node tmp/v11/shots.mjs sculpt "<label>=cam=..."` into `tmp/v11/shots/`.
-- Measures: `tmp/v11/faces.mjs`, `tmp/v11/band.mjs`, `tmp/v11/sculpt-stats.mjs`, `tmp/v11/floats.mjs`, `tmp/v11/ladder-census.mjs` (usage at the head of each).
-- The cams of Topher's v10 review sit inside or against the moved land. The pilot's are: snow mountain `560,230,-770,720,60,-590`; canyon stretch `-700,210,430,-540,50,240`; the "slab" mountain `-640,270,-10,-450,150,-170`; snow dome and horn `-160,230,-290,-40,110,-430`.
+- Bake a layer under its own name: `node --max-old-space-size=2500 scripts/v11-bake.mjs <layer> 1 <layer>`; `macro`, `land` and `coast` take about 12 s and 30 MB each (`bash tmp/v11/bake-bare.sh` does the three), `joined` about 30 min.
+- View: `v11.html?w=<layer>&cam=x,y,z,tx,ty,tz`. The page loads every baked layer and keeps each one's fine tiles built round the camera, so the HUD's buttons and keys 1 to 4 swap layers in place (`tmp/v11/check-layers.mjs`: about 125 ms once loaded). `&solo=1` loads only the named layer.
+- Stills: `SHOT_FMT=jpg node tmp/v11/shots.mjs <layer> "<label>=cam=..."` into `tmp/v11/shots/`; `bash tmp/v11/layers-shots.sh [layers]` shoots the review cams on each.
+- Probes (usage at the head of each): `tmp/v11/coast-stats.mjs`, `shore-profiles.mjs`, `transect.mjs`, `map.mjs`, `rings.mjs`; of v10's ground, `faces.mjs`, `floats.mjs`, `ladder-census.mjs`.
+- Review cams (the first six were placed for v10's land and some now sit against the new ground): coast `1048,43,337,1040,27,436` and `-405,74,1091,-494,32,1075`; snow over jungle `-266,113,-477,-337,85,-542`; snow mountain `560,230,-770,720,60,-590`; hillside `107,77,806,171,1,790`; sea cliff `1111,51,235,1115,7,146`; the island from the west `-1500,45,-60,-1250,5,-60`.
