@@ -8,6 +8,7 @@ Each sheet gives a people's body and scale, dress by biome, what they carry, how
 - [Mirefolk](mirefolk.md)
 - [Bonewardens](bonewardens.md)
 - [Rememberers](rememberers.md)
+- [Villages](villages.md): the look of every village, human and nonhuman, being redesigned step by step
 - [Settlements and dwellings](dwellings.md): where each nonhuman people lives on the island and how its houses look
 
 ## Scale, for doors and rooms (proposal)

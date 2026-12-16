@@ -2,7 +2,7 @@
 // Concept art for the Pocket workstreams (design/pocket/workstreams/). Reads a
 // manifest of prompts, generates each missing image on OpenRouter with the manifest's `model`
 // (FLUX 3 if it names none),
-// and writes it as a 1000 px JPEG to design/pocket/art/<manifest>/<id>.jpg.
+// and writes it as a JPEG, `px` on its long side (1000 if the manifest names none), to design/pocket/art/<manifest>/<id>.jpg.
 //
 // THIS SCRIPT SPENDS REAL MONEY (~$0.01-0.05 an image). Every call's reported cost
 // is appended to tools/concept/spend.jsonl, and a run refuses to start the
@@ -26,6 +26,7 @@ const MODELS = {
   'black-forest-labs/flux-3-image': 0.048,
   'black-forest-labs/flux-3-image-klein': 0.009,
   'google/gemini-nano-banana-2.1': 0.04,
+  'google/gemini-nano-banana-3': 0.04,
 }
 const DEFAULT_MODEL = 'black-forest-labs/flux-3-image'
 const LEDGER = resolve(ROOT, 'tools/concept/spend.jsonl')
@@ -113,7 +114,7 @@ async function main() {
         appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), manifest: opts.manifest, id: img.id, model: modelOf(img), cost }) + '\n')
         const png = resolve(outDir, `${img.id}.png`)
         writeFileSync(png, buffer)
-        execFileSync('sips', ['-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', png, '--out', resolve(outDir, `${img.id}.jpg`)], { stdio: 'ignore' })
+        execFileSync('sips', ['-Z', String(manifest.px || 1000), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', png, '--out', resolve(outDir, `${img.id}.jpg`)], { stdio: 'ignore' })
         unlinkSync(png)
         console.log(`  ok ${img.id} $${cost.toFixed(4)}`)
       } catch (err) {
