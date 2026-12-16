@@ -12,8 +12,8 @@ let camText = ''
 const copyCoords = () => navigator.clipboard.writeText(camText).then(() => { copyCam.textContent = 'Copied'; setTimeout(() => { copyCam.textContent = 'Copy my coords' }, 1200) })
 copyCam.addEventListener('click', copyCoords)
 const togglePaths = hud.querySelector('.qa-toggle-paths')
-// One button per layer that has a bake under its own name; each shows that bake in place of the one on screen (openLayer). Keys 1 to 4 do the same.
-const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Landforms'], ['coast', '3 Coast'], ['joined', '4 Paths']]
+// One button per layer that has a bake under its own name; each shows that bake in place of the one on screen (openLayer). Keys 1 to 5 do the same.
+const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Landforms'], ['coast', '3 Coast'], ['rooms', '4 Rooms'], ['joined', '5 Paths']]
 const baked = await Promise.all(LAYERS.map(([layer]) => fetch(`/world-v13/${layer}/index.json`, { method: 'HEAD' }).then((r) => r.ok)))
 const buttons = new Map()
 LAYERS.forEach(([layer, label], i) => {
@@ -373,14 +373,27 @@ if (index.bridges.length + index.ladders.length) {
   })
 }
 }
-// The pathability overlay of the layer on screen (the bake's graph.bin, scripts/v13-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary; a layer with no paths yet shows the curtains alone. A line is 3 px wide near the camera and 1 px past 100 m, and a disc or line the ground hides shows through it at half strength. Built on first use; &paths=1 opens with it on.
-const FAR_THIN = 'offset *= mix( linewidth, 1.0, smoothstep( 80.0, 100.0, length( ( position.y < 0.5 ) ? start.xyz : end.xyz ) ) );'
+// The pathability overlay of the layer on screen (the bake's graph.bin, scripts/v13-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary; a layer with no paths yet shows the curtains alone. A line is 3 px wide near the camera and 1 px past 100 m. A disc or line the ground hides shows through it at half strength within SEEN[0] m of the camera, fading out by SEEN[1] m, so far paths never show through mountains. Built on first use; &paths=1 opens with it on.
+const SEEN = [50, 100]
+const FAR_THIN = 'vNear = length( ( position.y < 0.5 ) ? start.xyz : end.xyz ); offset *= mix( linewidth, 1.0, smoothstep( 80.0, 100.0, vNear ) );'
+const fade = (a) => `${a} * ( 1.0 - smoothstep( ${SEEN[0].toFixed(1)}, ${SEEN[1].toFixed(1)}, vNear ) )`
+// The hidden copy of a basic material: drawn only behind the ground, at half strength fading out with distance.
+function behind(color) {
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false })
+  mat.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying float vNear;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvNear = length( mvPosition.xyz );')
+    s.fragmentShader = 'varying float vNear;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${fade('gl_FragColor.a')};`)
+  }
+  return mat
+}
 function pathLines(positions, color) {
   const geo = new LineSegmentsGeometry().setPositions(positions), out = []
   for (const hidden of [false, true]) {
     const mat = new LineMaterial({ color, linewidth: 3, ...(hidden ? { transparent: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false } : {}) })
-    if (!mat.vertexShader.includes('offset *= linewidth;')) throw new Error('LineMaterial no longer scales its offset by linewidth: the far 1 px rule needs a new hook')
-    mat.vertexShader = mat.vertexShader.replace('offset *= linewidth;', FAR_THIN)
+    const tail = 'gl_FragColor = vec4( diffuseColor.rgb, alpha );'
+    if (!mat.vertexShader.includes('offset *= linewidth;') || !mat.fragmentShader.includes(tail)) throw new Error('LineMaterial shader changed: the far 1 px and hidden fade hooks need new anchors')
+    mat.vertexShader = 'varying float vNear;\n' + mat.vertexShader.replace('offset *= linewidth;', FAR_THIN)
+    mat.fragmentShader = 'varying float vNear;\n' + mat.fragmentShader.replace(tail, hidden ? `gl_FragColor = vec4( diffuseColor.rgb, ${fade('alpha')} );` : tail)
     const lines = new LineSegments2(geo, mat)
     lines.frustumCulled = false
     out.push(lines)
@@ -401,7 +414,7 @@ async function showPaths() {
     const disc = new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2), discs = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: blue, side: THREE.DoubleSide }), nr)
     const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1)
     for (let i = 0; i < nr; i++) discs.setMatrixAt(i, m.compose(new THREE.Vector3(rooms[i * 5], rooms[i * 5 + 1] + 0.45, rooms[i * 5 + 2]), qt.setFromUnitVectors(up, nrm.set(-rooms[i * 5 + 3], 1, -rooms[i * 5 + 4]).normalize()), one))
-    const hidden = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color: blue, side: THREE.DoubleSide, transparent: true, opacity: 0.5, depthFunc: THREE.GreaterDepth, depthWrite: false }), nr)
+    const hidden = new THREE.InstancedMesh(disc, behind(blue), nr)
     hidden.instanceMatrix = discs.instanceMatrix
     discs.frustumCulled = hidden.frustumCulled = false
     paths.add(discs, hidden)
@@ -509,7 +522,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'KeyG') toggleWalk()
   if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey) copyCoords()
-  const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code)
+  const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code)
   if (k >= 0 && baked[k] && LAYERS[k][0] !== cur.name && !e.metaKey && !e.ctrlKey) openLayer(LAYERS[k][0])
   if (e.code !== 'Space') return
   // Space takes off from a walk; a double tap in flight lands.
