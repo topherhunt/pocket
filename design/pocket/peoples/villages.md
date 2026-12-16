@@ -8,42 +8,42 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 
 | Village | Stage |
 |---|---|
-| Human, forest | concept art round 1 made (2026-12-16), awaiting Topher |
-| Human, snow | concept art round 1 made (2026-12-16), awaiting Topher |
+| Human, forest | concept art v2, to pick about six houses, an inn and the shops from |
+| Human, snow | concept art v2, the same |
 | Everything else | ideas in text |
 
-Art: `tools/concept/villages.json`, output in `../art/villages/`.
+Art: `tools/concept/villages-v2.json` (gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), output in `../art/villages-v2/` and `../art/villages-v1/`; browse both in `../art/index.html`.
 
 ## What makes a village vivid
 
 - **One odd idea**, sayable in a sentence, that no other village has.
 - **An outline of its own**: recognisable as a black silhouette, which is also all a far card shows.
 - **One accent colour** no other village uses.
-- **One landmark building**, plus 4-5 house designs turned and repeated to make the 8-20.
+- **One landmark building**, the inn, plus the shops and about six house designs repeated to make the 8-20 (how repeats are disguised: 00 "About six house meshes a village").
 - **One world**: human villages differ by biome but are one culture. The shared thread is crooked hand-built houses, warm amber windows, the same shop signatures, and now and then a piece of salvaged shipwreck. The wreck pieces are seasoning: not every building is nautical.
 
 ## Shops
 
 Every human town has an inn and a trading post; the alchemist, enchanter and creature handler are dealt per town, and every biome has each (`systems/economy.md` "In the towns"). There is no blacksmith.
 
-Each shop takes its village's shape and materials, and adds the same signature in every biome. **(proposal)** Three layers, so it reads at any distance: something big on the roof (far), a window colour (night), the hanging sign (close). Sign props exist for all but the trading post's sack (`public/gen-props/sign-*.glb`). Ordinary houses carry no sign.
+Each shop takes its village's shape and materials, and adds the same signature in every biome. The signature is Topher's (2026-12-16); the window colours came with the v1 art. Sign props exist for all but the trading post's sack (`public/gen-props/sign-*.glb`).
 
-| Shop | On the roof or body | Window glow | Sign |
+| Shop | Signature | Window glow | Sign |
 |---|---|---|---|
-| Inn | the biggest building, with one great lantern at its highest point | amber, many windows | frothing tankard |
-| Trading post | a wide serving hatch under a fat striped awning, goods piled beside it | amber | tied sack |
-| Alchemist | a bulging copper still for a chimney, its neck bent over like a swan's | green | round flask |
-| Enchanter | one huge cut crystal growing out of the roof's peak | violet | cut crystal |
-| Creature handler | a pair of great carved animal ears on the roof, a barn-wide round door, a pen | amber | sketched creature |
+| Inn | wide 2-3 storey footprint like a lodge, the second storey garrisoned out past the ground floor, a tower out of the roof with a lit lamp at its peak | amber | frothing tankard |
+| Trading post | a red-and-white striped awning outside | amber | tied sack |
+| Alchemist | a copper potion-maker's still | green | round flask |
+| Enchanter | purple crystal | violet | cut crystal |
+| Creature handler | a barn's bent (gambrel) roof, big double barn doors in front, a pen out back | amber | sketched creature |
 
-Where a nonhuman people has the same trade, it keeps the roof object and the emblem and makes them its own way. The Rememberers have no light, so theirs read by shape and touch alone.
+Where a nonhuman people has the same trade, it keeps the signature and the emblem and makes them its own way. The Rememberers have no light, so theirs read by shape and touch alone.
 
 ## The ideas
 
 | Village | The odd idea | Outline | Accent | Landmark |
 |---|---|---|---|---|
-| Human, forest | Too-tall houses stacked crookedly, some under an upturned boat | tall and leaning | mustard | a large central inn, statelier than its neighbours and just as ramshackle |
-| Human, snow | Nearly all roof, like a hat pulled over the ears | steep wedges | red doors | a beacon tower |
+| Human, forest | Crooked stacked timber houses of one to three storeys, grown together with the trees | leaning, every height different | mustard | a large central inn, statelier than its neighbours and just as ramshackle |
+| Human, snow | A-frame log cabins, nearly all roof, with a mild viking streak and a chimney on each | steep wedges | red trim | a long hall of an inn with a crooked beacon tower |
 | Human, swamp | Stranded barges jacked up on mismatched legs | fat body, stubby legs | lantern yellow | a leaning chapel-boat |
 | Human, jungle | Stacked roofs like parasols | wide tiers | coral paint | a many-tiered market |
 | Human, canyon | A mining camp wedged and propped between rocks | diagonals and hoists | green copper | a great winch house |
@@ -56,7 +56,9 @@ Where a nonhuman people has the same trade, it keeps the roof object and the emb
 
 Notes from Topher (2026-12-16):
 
-- **Forest inn:** unsure of a ship's stern as the upper floor. Round 1 puts it beside inns that are not nautical.
+- **Forest:** he loves the v1 houses' look but wants more variety of height and width. Favourite inn: v1's first, the many-gabled coaching inn.
+- **Snow:** v1's `snow-houses-b` is "much more distinctive and interesting" than `-a`; the hat roof is out. Favourite inn: v1's third, the long hall with the beacon tower.
+- **Creature handler:** the v1 ears are out.
 - **Desert and canyon:** he had pictured Santa Fe adobe, or Greek cliffside stacks of squarish clay houses, for both. He likes the two being very distinct, and adobe squares are the predictable choice, so neither picture binds. Both get artwork when their turn comes.
 - **Windsworn:** teardrop houses clinging to ledges, joined by wooden plank walkways over thin air, would be "fantastic if we could pull it off". He needs convincing: the concept art decides.
 
@@ -70,4 +72,3 @@ Notes from Topher (2026-12-16):
 ## Open
 
 - What texture size a building gets, and how a village's buildings share one material so they merge into one draw.
-- C79: whether the generated houses also replace the procedural Leafkin houses.

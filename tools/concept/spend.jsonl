@@ -1198,3 +1198,14 @@
 {"at":"2026-12-16T12:49:41.425Z","manifest":"villages","id":"snow-inns","model":"google/gemini-nano-banana-3","cost":0.059283}
 {"at":"2026-12-16T12:49:42.234Z","manifest":"villages","id":"snow-shops","model":"google/gemini-nano-banana-3","cost":0.045897}
 {"at":"2026-12-16T12:49:43.480Z","manifest":"villages","id":"snow-scene","model":"google/gemini-nano-banana-3","cost":0.0526335}
+{"at":"2026-12-16T13:46:26.348Z","manifest":"villages-v2","id":"forest-houses-a","model":"google/gemini-nano-banana-3","cost":0.0515985}
+{"at":"2026-12-16T13:46:49.861Z","manifest":"villages-v2","id":"forest-houses-a","model":"google/gemini-nano-banana-3","cost":0.0483135}
+{"at":"2026-12-16T13:47:07.064Z","manifest":"villages-v2","id":"forest-inns","model":"google/gemini-nano-banana-3","cost":0.0451245}
+{"at":"2026-12-16T13:47:07.178Z","manifest":"villages-v2","id":"forest-houses-b","model":"google/gemini-nano-banana-3","cost":0.045813}
+{"at":"2026-12-16T13:47:11.634Z","manifest":"villages-v2","id":"forest-shops","model":"google/gemini-nano-banana-3","cost":0.0485265}
+{"at":"2026-12-16T13:47:15.015Z","manifest":"villages-v2","id":"forest-houses-c","model":"google/gemini-nano-banana-3","cost":0.0557625}
+{"at":"2026-12-16T13:47:17.408Z","manifest":"villages-v2","id":"snow-houses-a","model":"google/gemini-nano-banana-3","cost":0.0448125}
+{"at":"2026-12-16T13:47:24.892Z","manifest":"villages-v2","id":"snow-houses-b","model":"google/gemini-nano-banana-3","cost":0.054012}
+{"at":"2026-12-16T13:47:26.234Z","manifest":"villages-v2","id":"snow-inns","model":"google/gemini-nano-banana-3","cost":0.0437625}
+{"at":"2026-12-16T13:47:26.393Z","manifest":"villages-v2","id":"snow-houses-c","model":"google/gemini-nano-banana-3","cost":0.0528765}
+{"at":"2026-12-16T13:47:28.597Z","manifest":"villages-v2","id":"snow-shops","model":"google/gemini-nano-banana-3","cost":0.047013}
