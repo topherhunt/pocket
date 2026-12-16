@@ -1,5 +1,6 @@
 // Viewer for the v6 island: the baked coarse tiles (scripts/v6-bake.mjs) far off, finer ones built in workers near the camera. URL: ?w=<bake name>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&lod=1&fine=0. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
+import { SNOW_VERT, SNOW_FRAG } from '../snow-light.js'
 
 const q = new URLSearchParams(location.search), name = q.get('w') ?? 'island', base = `/world-v6/${name}`
 const hud = document.querySelector('#hud')
@@ -50,12 +51,14 @@ const land = new THREE.ShaderMaterial({
   vertexShader: /* glsl */ `
     attribute vec4 color; attribute vec4 aux;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux;
-    void main() { vPos = position; vNor = normalize(normal.xyz); vCol = color; vAux = aux; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    ${SNOW_VERT}
+    void main() { vPos = position; vNor = normalize(normal.xyz); vCol = color; vAux = aux; lightSnow(vNor, color.rgb, aux.r, aux.g); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
   `,
   fragmentShader: /* glsl */ `
     uniform vec3 uSun, uZenith, uHorizon, uHaze;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux;
     ${NOISE}
+    ${SNOW_FRAG}
     void main() {
       float rock = vCol.a, ao = vAux.r, lit = vAux.g, snow = vAux.b;
       vec3 face = normalize(cross(dFdx(vPos), dFdy(vPos))), n = normalize(mix(normalize(vNor), face, rock * 0.9));
@@ -74,6 +77,7 @@ const land = new THREE.ShaderMaterial({
       vec3 sky = mix(vec3(0.34, 0.4, 0.62), vec3(0.5, 0.64, 0.9), n.y * 0.5 + 0.5) * (0.35 + 0.65 * ao);
       vec3 bounce = vec3(0.5, 0.42, 0.26) * (0.5 - 0.5 * n.y) * 0.5 * ao;
       vec3 c = albedo * (vec3(1.0, 0.9, 0.72) * 1.5 * direct * (0.6 + 0.4 * ao) + sky * 0.6 + bounce);
+      c = mix(c, snowLight(), snow);
       c = mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y));
       gl_FragColor = vec4(tone(haze(c, vPos, cameraPosition, uHaze)), 1.0);
     }
