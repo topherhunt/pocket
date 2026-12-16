@@ -8,14 +8,17 @@
 // is appended to tools/concept/spend.jsonl, and a run refuses to start the
 // next image once that ledger's total plus one image would pass --budget.
 // Existing images are skipped, so a re-run only pays for what is missing.
+// An image's `from: { image, crop: [x, y, w, h] }` (image under design/pocket/art/) sends that piece
+// of an earlier picture along as the reference to redraw.
 //
 // Usage:
 //   node --env-file=.env tools/concept/generate.mjs creatures --dry-run
 //   node --env-file=.env tools/concept/generate.mjs creatures --budget=10 [--model=id] [--only=id,id] [--force]
 // ---------------------------------------------------------------------------
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { generateImage } from '../characters/openrouter.mjs'
@@ -68,6 +71,17 @@ function loadManifest(name) {
   return m
 }
 
+// The crop is enlarged to 1024 px on its long side, since a building in a lineup is only about 300 px wide.
+function reference({ image, crop: [x, y, w, h] }) {
+  const dir = mkdtempSync(resolve(tmpdir(), 'concept-ref-'))
+  const png = resolve(dir, 'ref.png')
+  execFileSync('sips', ['-s', 'format', 'png', '-c', String(h), String(w), '--cropOffset', String(y), String(x), resolve(ROOT, 'design/pocket/art', image), '--out', png], { stdio: 'ignore' })
+  execFileSync('sips', ['-Z', '1024', png], { stdio: 'ignore' })
+  const buffer = readFileSync(png)
+  rmSync(dir, { recursive: true })
+  return buffer
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
   const manifest = loadManifest(opts.manifest)
@@ -110,6 +124,7 @@ async function main() {
           aspectRatio: img.aspect || manifest.aspect || '1:1',
           resolution: '1K',
           outputFormat: null,
+          referenceImages: img.from ? [reference(img.from)] : undefined,
         })
         appendFileSync(LEDGER, JSON.stringify({ at: new Date().toISOString(), manifest: opts.manifest, id: img.id, model: modelOf(img), cost }) + '\n')
         const png = resolve(outDir, `${img.id}.png`)

@@ -8,18 +8,30 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 
 | Village | Stage |
 |---|---|
-| Human, forest | concept art v2, to pick about six houses, an inn and the shops from |
-| Human, snow | concept art v2, the same |
+| Human, forest | picked from concept art v2; the alchemist and the trading post are test meshes |
+| Human, snow | picked from concept art v2; the dragon longhouse is a test mesh |
 | Everything else | ideas in text |
 
-Art: `tools/concept/villages-v2.json` (gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), output in `../art/villages-v2/` and `../art/villages-v1/`; browse both in `../art/index.html`.
+Art: `tools/concept/villages-v2.json` (gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), output in `../art/villages-v2/` and `../art/villages-v1/`; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/village-meshes.html` on the dev server.
+
+## The picks
+
+Topher's, 2026-12-16, from the v2 lineups, counted left to right without the mannequin.
+
+| | Forest | Snow |
+|---|---|---|
+| Houses | `forest-houses-a` 1, 2, 3, 5; `-b` 2, 3; `-c` 1, 2, 3 | `snow-houses-a` 1 to 5; `-b` 1, 2; `-c` 1, 3 |
+| Inn | `forest-inns` 1 | `snow-inns` 3 |
+| Enchanter, alchemist | as drawn | as drawn |
+| Trading post | add a front door beside the awning | as drawn |
+| Creature handler | larger, without the pen | slightly larger, without the pen |
 
 ## What makes a village vivid
 
 - **One odd idea**, sayable in a sentence, that no other village has.
 - **An outline of its own**: recognisable as a black silhouette, which is also all a far card shows.
 - **One accent colour** no other village uses.
-- **One landmark building**, the inn, plus the shops and about six house designs repeated to make the 8-20 (how repeats are disguised: 00 "About six house meshes a village").
+- **One landmark building**, the inn, plus the shops and the house designs (nine each for forest and snow) repeated to make the 8-20 (how repeats are disguised: 00 "Nine house meshes").
 - **One world**: human villages differ by biome but are one culture. The shared thread is crooked hand-built houses, warm amber windows, the same shop signatures, and now and then a piece of salvaged shipwreck. The wreck pieces are seasoning: not every building is nautical.
 
 ## Shops
@@ -31,10 +43,10 @@ Each shop takes its village's shape and materials, and adds the same signature i
 | Shop | Signature | Window glow | Sign |
 |---|---|---|---|
 | Inn | wide 2-3 storey footprint like a lodge, the second storey garrisoned out past the ground floor, a tower out of the roof with a lit lamp at its peak | amber | frothing tankard |
-| Trading post | a red-and-white striped awning outside | amber | tied sack |
+| Trading post | a red-and-white striped awning beside the front door | amber | tied sack |
 | Alchemist | a copper potion-maker's still | green | round flask |
 | Enchanter | purple crystal | violet | cut crystal |
-| Creature handler | a barn's bent (gambrel) roof, big double barn doors in front, a pen out back | amber | sketched creature |
+| Creature handler | a barn's bent (gambrel) roof, big double barn doors in front, larger than a house; a procedural fence pens the side or back | amber | sketched creature |
 
 Where a nonhuman people has the same trade, it keeps the signature and the emblem and makes them its own way. The Rememberers have no light, so theirs read by shape and touch alone.
 
@@ -66,9 +78,18 @@ Notes from Topher (2026-12-16):
 
 - **Triangles.** 2-4k for LOD0. Solid, chunky forms with detail in the texture. Woven sticks, protruding twigs, open lattice and nets all spend the budget on holes. Nets never hang off a generated building; as decoration flat against a wall they are fine, and a free-hanging net is a procedural sheet with a tiling masked texture. So a Windsworn nest has to be a smooth plastered or wrapped form with the weave painted on.
 - **Placement and walking.** The planner has to find the ground and the player has to reach the door. Riskiest first: Windsworn (steep ledges plus walkways over a drop, all pathable), canyon (houses wedged between rocks), Mirefolk and human swamp (water's edge). A house that stands on ordinary ground is cheap; one that needs special ground has to earn it.
-- **Night.** Windows painted one flat colour in the art, so the glow can be picked out of the texture later.
-- **Turning.** A far card shows one side view, so a very lopsided house may seem to turn as you walk round it. To be checked on the first mesh.
+- **Night.** Windows painted one flat colour in the art, so the glow can be picked out of the texture later. The mesher dulls them (the alchemist's green survives only faintly), so the mask has to come from the window shapes and take its colour from the shop table.
+- **Fine parts.** The reduction seals the mesh in cells of 1/128 of its longest side, so anything thinner than about two cells goes: on the 12.7 m longhouse that is the dragons' horns and jaws, and 8,000 triangles do not bring them back. A finer seal (256) fails the tool's self-crossing check. A small carving that carries a building's character is best meshed on its own and merged on.
+- **Turning.** A far card holds one front view, so a long building seen from its end changes width and shows the wrong side when it swaps at 60 m. Proposed: four views per building, picked by the side she stands on.
+
+## For the town planner
+
+- **The handler's pen:** a procedural fence round the side or back of the barn, on ground the planner keeps clear for it.
+- **Loose props:** signs on inns and shops, barrels, crates, the bear statue: separate props, placed after the buildings.
 
 ## Open
 
-- What texture size a building gets, and how a village's buildings share one material so they merge into one draw.
+- Whether generated houses can be entered (00 Open conflicts, C80).
+
+- What texture size a building gets: 512 or 1024 px, for Topher to judge in `/village-meshes.html`. By arithmetic a 512 map is softer than the headset's pixels within about 60 m, a 1024 within about 30 m.
+- How a village's buildings share one material so they merge into one draw.

@@ -1209,3 +1209,6 @@
 {"at":"2026-12-16T13:47:26.234Z","manifest":"villages-v2","id":"snow-inns","model":"google/gemini-nano-banana-3","cost":0.0437625}
 {"at":"2026-12-16T13:47:26.393Z","manifest":"villages-v2","id":"snow-houses-c","model":"google/gemini-nano-banana-3","cost":0.0528765}
 {"at":"2026-12-16T13:47:28.597Z","manifest":"villages-v2","id":"snow-shops","model":"google/gemini-nano-banana-3","cost":0.047013}
+{"at":"2026-12-16T14:50:35.679Z","manifest":"villages-mesh","id":"snow-dragon-longhouse","model":"google/gemini-nano-banana-3","cost":0.043749}
+{"at":"2026-12-16T14:50:36.686Z","manifest":"villages-mesh","id":"forest-alchemist","model":"google/gemini-nano-banana-3","cost":0.0461565}
+{"at":"2026-12-16T14:50:36.946Z","manifest":"villages-mesh","id":"forest-trading-post","model":"google/gemini-nano-banana-3","cost":0.0478425}

@@ -1,0 +1,26 @@
+{
+  "style": "Keep the building's design, proportions, crooked lean, colours and materials from the reference picture. Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume: gritty, weathered, hand-built surfaces of worn wood, chipped stone and grimy shingles with smooth rounded worn edges, few oversized thick beams and shingles, walls that bulge and taper, an outline that is curved and lopsided. The building stands alone, whole and uncropped, centred with a clear margin on all sides, seen from a three-quarter front angle slightly above eye level so that its front, one side and its roof all show. Bare outer walls and bare ground around it. Every part is thick, solid and attached to the building. Window panes are flat glowing colour. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the building alone and no lettering.",
+  "model": "google/gemini-nano-banana-3",
+  "aspect": "1:1",
+  "px": 1024,
+  "images": [
+    {
+      "id": "forest-alchemist",
+      "heightM": 11,
+      "from": { "image": "villages-v2/forest-shops.jpg", "crop": [355, 165, 315, 440] },
+      "prompt": "The reference picture shows the alchemist's shop of an old forest village. Redraw this one building by itself, without its hanging sign and bracket: a crooked two-storey timber-frame house of thick dark beams with mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, green windows, a brick chimney, and a huge round copper potion still sitting in the roof, its bent swan neck drawn as one very thick pipe that curves over and plunges back into the roof."
+    },
+    {
+      "id": "forest-trading-post",
+      "heightM": 6.6,
+      "from": { "image": "villages-v2/forest-shops.jpg", "crop": [1005, 295, 350, 330] },
+      "prompt": "The reference picture shows the trading post of an old forest village. Redraw this one building by itself, without its hanging sign and bracket, and without the barrels, crates and sacks. Widen its front so that two things stand side by side in the front wall: on the left, a round-topped plank front door with a stone step; on the right, a wide serving hatch with a thick wooden counter under a big red-and-white striped awning, the awning drawn as one thick solid slab of heavy canvas with broad stripes, joined to the wall along its whole top edge. A crooked one-and-a-half-storey timber-frame house of thick dark beams with mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves and one dormer, rough stone footings, amber windows."
+    },
+    {
+      "id": "snow-dragon-longhouse",
+      "heightM": 7.5,
+      "from": { "image": "villages-v2/snow-houses-b.jpg", "crop": [76, 330, 304, 245] },
+      "prompt": "The reference picture shows a family longhouse in a snowbound northern village with a mild viking flavour. Redraw this one building by itself: a long one-storey log house of fat dark logs on stone footings, a steep blue-grey shingle roof heaped with thick smooth snow, its curved ridge sweeping like a ship's keel up to a big carved wooden dragon head at each end, the heads drawn larger, with thick necks, blunt horns and bold simple jaws. Carved red-painted trim runs along the gable and around every door and window. The front gable has a plank door, the long side has a second door and amber windows, and a stout stone chimney rises from the roof."
+    }
+  ]
+}

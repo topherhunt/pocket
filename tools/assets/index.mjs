@@ -14,6 +14,7 @@ const PROP_WORK = 'tools/props/gen/work'
 const MANIFESTS = [
   { file: 'peoples-mesh', kind: 'npc', set: 'people', work: CREATURE_WORK },
   { file: 'props-mesh', kind: 'prop', set: 'village', work: PROP_WORK },
+  { file: 'villages-mesh', kind: 'prop', set: 'building', work: PROP_WORK },
   { file: 'wrecks-mesh', kind: 'prop', set: 'wreck', work: PROP_WORK },
   { file: 'items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
   { file: 'aurora-items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },

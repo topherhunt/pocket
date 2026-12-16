@@ -41,9 +41,12 @@ const rigged = id => {
     ...(head ? { rig: `${dir}/rigged.glb`, headBone: 'Head', rigYaw: JSON.parse(fs.readFileSync(path.join(ROOT, `tools/creatures/rigs/${id}.json`))).frame.yaw, uvK: 2.2 } : {}),
   }
 }
+// A village building is metres across, so it is exempt from the props' texture cap.
+const BUILDINGS = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/concept/villages-mesh.json'))).images.map(i => i.id))
+const BUILDING_TEX = 512
 const prop = id => {
   const dir = `tools/props/gen/work/${id}/meshes`
-  return { id, kind: 'prop', plan: 'prop', dense: `${dir}/0.glb`, current: `${dir}/0-lod1.glb`, tris: trisOf(`${dir}/0-lod1.glb`), shipTex: shipTexPx(readMeta(id)), install: `${dir}/0-adaptive.glb` }
+  return { id, kind: 'prop', plan: 'prop', dense: `${dir}/0.glb`, current: `${dir}/0-lod1.glb`, tris: trisOf(`${dir}/0-lod1.glb`), shipTex: BUILDINGS.has(id) ? BUILDING_TEX : shipTexPx(readMeta(id)), install: `${dir}/0-adaptive.glb` }
 }
 const assetOf = id => exists(`tools/creatures/work/${id}/rigged.glb`) ? rigged(id) : exists(`tools/props/gen/work/${id}/meshes/0.glb`) ? prop(id)
   : (() => { throw new Error(`${id}: neither a rigged creature or person nor a generated prop with a dense mesh`) })()
@@ -69,13 +72,14 @@ function rssKb(pid) {
 async function runOne(a, extra) {
   const out = path.join(OUT, a.id), texels = path.join(TEXELS, a.id)
   fs.mkdirSync(out, { recursive: true })
+  const bakeTex = String(Math.max(512, a.shipTex * 2))
   const rig = a.rig ? ['--rig', path.join(ROOT, a.rig), '--head-bone', a.headBone, '--rig-yaw', String(a.rigYaw)] : []
   await runBlender(a, 'adaptive_lod.py', ['--dense', path.join(ROOT, a.dense), '--current', path.join(ROOT, a.current), '--tris', String(a.tris), '--out', out,
-    ...rig, '--ship-tex', String(a.shipTex), ...(a.uvK ? ['--uv-k', String(a.uvK)] : []), ...extra])
+    ...rig, '--tex', bakeTex, '--ship-tex', String(a.shipTex), ...(a.uvK ? ['--uv-k', String(a.uvK)] : []), ...extra])
   if (!fs.existsSync(path.join(out, 'both.glb'))) return
   fs.mkdirSync(texels, { recursive: true })
   await runBlender(a, 'error_texels.py', ['--dense', path.join(ROOT, a.dense), '--current', path.join(ROOT, a.current), '--pilot', out, '--out', texels,
-    '--ship-tex', String(a.shipTex), '--ref-tex', String(a.shipTex * 8), ...rig])
+    '--tex', bakeTex, '--ship-tex', String(a.shipTex), '--ref-tex', String(a.shipTex * 8), ...rig])
 }
 
 function runBlender(a, script, scriptArgs) {
