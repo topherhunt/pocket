@@ -17,6 +17,8 @@ export const WRECK_KIT = {
 
 // The hull's two halves lie along the tideline, `out` m seaward of the first wet ground, rolled `roll` radians onto their seaward side so the deck faces the cove, their broken ends `overlap` m into each other, settled `sink` m into the ground. The cargo spills up the shingle `spill` m inland of the tideline where it lands and `fan` m to either side of its middle, never within `keep` m of the spawn.
 export const WRECK = { out: 1, roll: 1.2, sink: 0.6, overlap: 0.8, offset: 6, spill: [4, 20], fan: 12, keep: 3 }
+// The pieces that lie rolled, and their rolls: each has its own far card.
+export const ROLLED = [['hull-bow', -WRECK.roll], ['hull-stern', WRECK.roll]]
 // The cargo up the shingle, [id, count]; the ones `LOOT` names are salvage.
 const CARGO = [['crate', 4], ['barrel', 3], ['sea-chest', 1], ['rope-coil', 2], ['grain-sack', 2], ['plank-debris', 2]]
 export const LOOT = new Set(['crate', 'barrel', 'sea-chest'])

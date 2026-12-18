@@ -1,6 +1,6 @@
 /**
- * Repaints a remeshed flora tier with tiling bark and leaf textures (design/pocket/flora/species.md,
- * "First mesh pass"). Faces split by the hue of the TRELLIS bake; bark wraps its local limb axis so
+ * Repaints a built flora mesh (tools/mesh/adaptive/build.mjs) with tiling bark and leaf textures (design/pocket/flora/species.md,
+ * "First mesh pass"). Faces split by the hue of its map; bark wraps its local limb axis so
  * the grain follows every root and branch, leaves take src/mesh/paint.js planar projection, and the
  * bake's luminance and an occlusion pass survive as vertex colour. Runs in the browser on a loaded
  * glTF scene; the review page is tmp/flora-review.html.
@@ -67,163 +67,33 @@ export function layerMaterial(sources, { oneSided = 1, cards = false, unlitFrom 
 }
 
 /**
- * The bark faces' charts of a TRELLIS bake, repacked into `layers` layers of LAYER_PX, at the largest
- * scale that fits. A chart is the faces sharing bake uv corners; each lands whole in one layer, inside
- * a padding its edge texels are dilated into, so mips don't pull in the bake's black gaps.
- * @returns { canvases, uv (per corner, bark faces rewritten), layer (per face), scale: layer px per bake px }
+ * A built plant map cut into its `pages` x `pages` layers of LAYER_PX (tools/mesh/adaptive/build.mjs lays every chart inside one page),
+ * with each face's layer and its uv within it. Only `faces` are moved; a face across a page edge is a broken build.
+ * @returns { canvases, uv (per corner), layer (per face) }
  */
-export function packBark(faceSlot, uvBake, image, layers = 4, pad = 1) {
-  const n = faceSlot.length, W = image.width, H = image.height
-  const parent = new Int32Array(n).map((_, i) => i)
-  const find = (x) => { while (parent[x] !== x) x = parent[x] = parent[parent[x]]; return x }
-  const owner = new Map()
-  for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) for (let j = 0; j < 3; j++) {
-    const key = Math.round(uvBake[f * 6 + j * 2] * 8192) * 8193 + Math.round(uvBake[f * 6 + j * 2 + 1] * 8192)
-    const o = owner.get(key)
-    if (o === undefined) owner.set(key, f)
-    else parent[find(f)] = find(o)
-  }
-  let area = 0
-  for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) {
-    const u = uvBake.subarray(f * 6, f * 6 + 6)
-    area += Math.abs((u[2] - u[0]) * (u[5] - u[1]) - (u[4] - u[0]) * (u[3] - u[1])) / 2 * W * H
-  }
-  // Pieces are charts, cut on a grid of `cell` bake px when one big chart would cap the scale (each cut a seam).
-  const chartsOf = (cell) => {
-    const charts = new Map()
-    for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) {
-      const cx = (uvBake[f * 6] + uvBake[f * 6 + 2] + uvBake[f * 6 + 4]) / 3 * W, cy = (uvBake[f * 6 + 1] + uvBake[f * 6 + 3] + uvBake[f * 6 + 5]) / 3 * H
-      const r = `${find(f)},${Math.floor(cx / cell)},${Math.floor(cy / cell)}`
-      if (!charts.has(r)) charts.set(r, { faces: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity })
-      const c = charts.get(r)
-      c.faces.push(f)
-      for (let j = 0; j < 3; j++) {
-        const x = uvBake[f * 6 + j * 2] * W, y = uvBake[f * 6 + j * 2 + 1] * H
-        c.x0 = Math.min(c.x0, x); c.y0 = Math.min(c.y0, y); c.x1 = Math.max(c.x1, x); c.y1 = Math.max(c.y1, y)
-      }
+export function pagesOf(faces, uvMap, image, pages) {
+  if (image.width !== pages * LAYER_PX || image.height !== pages * LAYER_PX) throw new Error(`the built map is ${image.width}x${image.height}, not ${pages} pages of ${LAYER_PX}`)
+  const canvases = Array.from({ length: pages * pages }, (_, k) => {
+    const c = document.createElement('canvas')
+    c.width = c.height = LAYER_PX
+    c.getContext('2d').drawImage(image, (k % pages) * LAYER_PX, Math.floor(k / pages) * LAYER_PX, LAYER_PX, LAYER_PX, 0, 0, LAYER_PX, LAYER_PX)
+    return c
+  })
+  const uv = uvMap.slice(), layer = new Int32Array(faces.length)
+  for (let f = 0; f < faces.length; f++) {
+    if (!faces[f]) continue
+    const at = [0, 1].map((d) => Math.floor((uvMap[f * 6 + d] + uvMap[f * 6 + 2 + d] + uvMap[f * 6 + 4 + d]) / 3 * pages))
+    for (let j = 0; j < 3; j++) for (let d = 0; d < 2; d++) {
+      const x = uvMap[f * 6 + j * 2 + d] * pages - at[d]
+      if (x < 0 || x > 1) throw new Error(`face ${f} crosses a page edge: rebuild the plant with tools/mesh/adaptive/build.mjs`)
+      uv[f * 6 + j * 2 + d] = x
     }
-    return [...charts.values()]
+    layer[f] = at[1] * pages + at[0]
   }
-
-  // A piece's footprint at `scale`: its triangles rasterized (plus each corner's texel, so slivers count),
-  // grown by `pad`, as offsets into a layer row-major. Bounding boxes would waste most of the layer: charts sprawl.
-  const footprint = (c, scale) => {
-    const w = Math.ceil((c.x1 - c.x0) * scale) + 2 * pad + 1, h = Math.ceil((c.y1 - c.y0) * scale) + 2 * pad + 1
-    if (w > LAYER_PX || h > LAYER_PX) return null
-    const m = new Uint8Array(w * h)
-    for (const f of c.faces) {
-      const p = [0, 1, 2].map((j) => [(uvBake[f * 6 + j * 2] * W - c.x0) * scale + pad, (uvBake[f * 6 + j * 2 + 1] * H - c.y0) * scale + pad])
-      for (const [x, y] of p) m[Math.floor(y) * w + Math.floor(x)] = 1
-      const d = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])
-      if (!d) continue
-      for (let y = Math.floor(Math.min(p[0][1], p[1][1], p[2][1])); y <= Math.max(p[0][1], p[1][1], p[2][1]); y++)
-        for (let x = Math.floor(Math.min(p[0][0], p[1][0], p[2][0])); x <= Math.max(p[0][0], p[1][0], p[2][0]); x++) {
-          const px = x + 0.5, py = y + 0.5
-          const a = ((p[1][0] - px) * (p[2][1] - py) - (p[2][0] - px) * (p[1][1] - py)) / d
-          const b = ((p[2][0] - px) * (p[0][1] - py) - (p[0][0] - px) * (p[2][1] - py)) / d
-          if (a >= 0 && b >= 0 && a + b <= 1) m[y * w + x] = 1
-        }
-    }
-    const offsets = []
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      let hit = 0
-      for (let dy = -pad; dy <= pad && !hit; dy++) for (let dx = -pad; dx <= pad && !hit; dx++) {
-        const xx = x + dx, yy = y + dy
-        hit = xx >= 0 && yy >= 0 && xx < w && yy < h && m[yy * w + xx]
-      }
-      if (hit) offsets.push(y * LAYER_PX + x)
-    }
-    return { w, h, offsets }
-  }
-  // Largest footprint first, each into the first free spot of the first layer it fits.
-  const place = (list, scale) => {
-    const occ = Array.from({ length: layers }, () => new Uint8Array(LAYER_PX * LAYER_PX))
-    const pieces = list.map((c) => ({ c, f: footprint(c, scale) }))
-    if (pieces.some((p) => !p.f)) return null
-    pieces.sort((a, b) => b.f.offsets.length - a.f.offsets.length)
-    const out = []
-    for (const { c, f } of pieces) {
-      let spot = null
-      for (let l = 0; l < layers && !spot; l++) {
-        const o = occ[l]
-        for (let y = 0; y + f.h <= LAYER_PX && !spot; y++) for (let x = 0; x + f.w <= LAYER_PX && !spot; x++) {
-          const at = y * LAYER_PX + x, k = f.offsets
-          let i = 0
-          while (i < k.length && !o[at + k[i]]) i++
-          if (i === k.length) { spot = { c, l, x, y }; for (const d of k) o[at + d] = 1 }
-        }
-      }
-      if (!spot) return null
-      out.push(spot)
-    }
-    return out
-  }
-  // Binary search on scale, below the ceiling where the bark's own area fills every layer.
-  let scale = 0, best = null
-  for (const cell of [Infinity, W / 8]) {
-    const list = chartsOf(cell)
-    let lo = 0, hi = Math.sqrt(layers * LAYER_PX * LAYER_PX / area), fit = null
-    for (let k = 0; k < 10; k++) {
-      const mid = (lo + hi) / 2, p = place(list, mid)
-      if (p) { lo = mid; fit = p } else hi = mid
-    }
-    if (fit && lo > scale * 1.1) { scale = lo; best = fit }
-  }
-  if (!best) throw new Error(`packBark: bark charts don't fit ${layers} layers at any scale`)
-
-  const canvases = Array.from({ length: layers }, () => { const c = document.createElement('canvas'); c.width = c.height = LAYER_PX; return c })
-  const uv = uvBake.slice(), layer = new Int32Array(n)
-  for (const { c, l, x, y } of best) {
-    const ctx = canvases[l].getContext('2d')
-    const ox = x + pad - c.x0 * scale, oy = y + pad - c.y0 * scale
-    ctx.save()
-    ctx.beginPath()
-    for (const f of c.faces) {
-      layer[f] = l
-      for (let j = 0; j < 3; j++) {
-        const px = uvBake[f * 6 + j * 2] * W * scale + ox, py = uvBake[f * 6 + j * 2 + 1] * H * scale + oy
-        uv[f * 6 + j * 2] = px / LAYER_PX
-        uv[f * 6 + j * 2 + 1] = py / LAYER_PX
-        j ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
-      }
-      ctx.closePath()
-    }
-    ctx.clip()
-    ctx.drawImage(image, ox, oy, W * scale, H * scale)
-    ctx.restore()
-  }
-  canvases.forEach((cv) => dilate(cv, pad + 1))
-  return { canvases, uv, layer, scale }
+  return { canvases, uv, layer }
 }
 
-/** Grows opaque texels into the transparent ones `passes` times, then fills the rest with the mean. */
-function dilate(canvas, passes) {
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  const img = ctx.getImageData(0, 0, LAYER_PX, LAYER_PX), d = img.data, N = LAYER_PX
-  for (let i = 3; i < d.length; i += 4) d[i] = d[i] > 127 ? 255 : 0
-  for (let p = 0; p < passes; p++) {
-    const prev = d.slice()
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = (y * N + x) * 4
-      if (prev[i + 3]) continue
-      let r = 0, g = 0, b = 0, m = 0
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const xx = x + dx, yy = y + dy
-        if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue
-        const k = (yy * N + xx) * 4
-        if (prev[k + 3]) { r += prev[k]; g += prev[k + 1]; b += prev[k + 2]; m++ }
-      }
-      if (m) { d[i] = r / m; d[i + 1] = g / m; d[i + 2] = b / m; d[i + 3] = 255 }
-    }
-  }
-  const mean = [0, 0, 0]
-  let m = 0
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { mean[0] += d[i]; mean[1] += d[i + 1]; mean[2] += d[i + 2]; m++ }
-  for (let i = 0; i < d.length; i += 4) if (!d[i + 3]) { d[i] = mean[0] / m; d[i + 1] = mean[1] / m; d[i + 2] = mean[2] / m; d[i + 3] = 255 }
-  ctx.putImageData(img, 0, 0)
-}
-
-/** The one textured mesh of a remesh tier, flattened to world space. Throws on anything else. */
+/** The one textured mesh of a built plant, flattened to world space. Throws on anything else. */
 function readTier(scene) {
   const meshes = []
   scene.updateMatrixWorld(true)
@@ -430,7 +300,7 @@ const LEAF_TEST = { r: 1.12, b: 1.08, gap: 0.05, above: 0 }
 const isLeaf = ([r, g, b], t) => g > r * t.r && g > b * t.b && g - Math.min(r, b) > t.gap
 
 /**
- * A remesh tier unwelded in model space, each face classed BARK or LEAF by the bake's hue, and
+ * A built plant unwelded in model space, each face classed BARK or LEAF by the bake's hue, and
  * each corner's bake luminance and bake uv.
  */
 export function classifyTier(scene, { smoothPasses = 2, leafTest = LEAF_TEST } = {}) {
@@ -480,11 +350,10 @@ export function classifyTier(scene, { smoothPasses = 2, leafTest = LEAF_TEST } =
 }
 
 /**
- * @param scene     a loaded remesh tier (gltf.scene)
+ * @param scene     a loaded built plant, its meshes/0-adaptive.glb (gltf.scene)
  * @param heightM   the plant's true height, so tile sizes are metres on any model scale
- * @param bark/leaf { map: THREE.Texture, tileMetres }; bark `{ pack: layers }` instead keeps the TRELLIS
- *                  bake on the bark faces, its bark charts repacked into that many layers (`packBark`);
- *                  leaf null with a packed bark keeps the bake on every face: a solid small plant
+ * @param bark/leaf { map: THREE.Texture, tileMetres }; bark `{ pages }` instead keeps the built map on the bark
+ *                  faces, each of its pages one layer (`pagesOf`); leaf null with it keeps the map on every face
  * @param contrast  exponent on the bake's relative luminance: 0 keeps the bark flat, higher deepens hollows
  * @param tone      multiplier on all bark, matching the pale tile to the bake's darker wood
  * @param depth     exponent on the corner occlusion, darkening the nooks between roots and the folds of a blob
@@ -498,12 +367,12 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   const toMetres = heightM / height
   let { positions, normals, faceSlot, lum, uvBake, count: n } = tier
   const blobLeaf = foliage !== null
-  const baked = bark.pack !== undefined
+  const baked = bark.pages !== undefined
   if (leaf === null) {
-    if (!baked || blobLeaf) throw new Error('leaf null keeps the whole bake: it needs a packed bark and no generated crown')
+    if (!baked || blobLeaf) throw new Error('leaf null keeps the whole map: it needs paged bark and no generated crown')
     faceSlot.fill(BARK)
   }
-  if (blobLeaf && baked) throw new Error('a generated crown drops the bake uvs; use tiled bark with it')
+  if (blobLeaf && baked) throw new Error('a generated crown drops the map uvs; use tiled bark with it')
   if (blobLeaf) {
     faceSlot.fill(BARK)
     const { tris, ...shape } = foliage
@@ -552,13 +421,12 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   const metresPos = positions.map((x) => x * toMetres)
   const { uvProj } = projectUvs(metresPos, faceSlot.map((x) => (x === LEAF ? 0 : -1)), [leaf && { projection: 'planar', tileMetres: leaf.tileMetres }])
   // Bark takes layers 0..k-1, leaf layer k.
-  let barkLayers = [bark.map?.image], faceLayer = faceSlot, scale = null
+  let barkLayers = [bark.map?.image], faceLayer = faceSlot
   if (baked) {
-    const packed = packBark(faceSlot, uvBake, tier.image, bark.pack)
-    for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) uvProj.set(packed.uv.subarray(f * 6, f * 6 + 6), f * 6)
-    barkLayers = packed.canvases
-    faceLayer = faceSlot.map((x, f) => (x === BARK ? packed.layer[f] : bark.pack))
-    scale = packed.scale
+    const paged = pagesOf(faceSlot.map((x) => x === BARK), uvBake, tier.image, bark.pages)
+    for (let f = 0; f < n; f++) if (faceSlot[f] === BARK) uvProj.set(paged.uv.subarray(f * 6, f * 6 + 6), f * 6)
+    barkLayers = paged.canvases
+    faceLayer = faceSlot.map((x, f) => (x === BARK ? paged.layer[f] : barkLayers.length))
   } else axialUvs(metresPos, faceSlot, BARK, bark.tileMetres, uvProj)
 
   const v = n * 3, fv = fruit ? fruit.positions.length / 3 : 0
@@ -577,5 +445,5 @@ export function paintTier(scene, { heightM, bark, leaf, contrast = 1.5, tone = 0
   const layers = [...barkLayers, ...(leaf ? [leaf.map.image] : []), ...(fruit ? [fruit.image] : [])]
   const group = new THREE.Group()
   group.add(new THREE.Mesh(out, layerMaterial(layers, { oneSided: barkLayers.length, cards: !!fruit, unlitFrom: barkLayers.length + 1 })))
-  return { object: group, faces: { bark: split, leaf: n - split }, fruit: fruit?.count ?? 0, layers: layers.length, sources: layers, barkScale: scale, toMetres }
+  return { object: group, faces: { bark: split, leaf: n - split }, fruit: fruit?.count ?? 0, layers: layers.length, sources: layers, toMetres }
 }

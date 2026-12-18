@@ -1,4 +1,4 @@
-# The LOD0 of a static generated mesh, a prop or a village building (design/43-remesh.md "Static meshes"): the dense mesh sealed
+# The LOD0 of a static generated mesh, a prop, a plant or a village building (design/43-remesh.md "Static meshes"): the dense mesh sealed
 # with the ground standing in for a missing floor, snapped back to its surface, collapsed to --tris, and textured by
 # warp_texels.py at --px. Run by build.mjs.
 #
@@ -268,6 +268,7 @@ def main():
     p.add_argument('--px', type=int, required=True)
     p.add_argument('--any-way-up', action='store_true', help='seen from below too: held, or lying rolled')
     p.add_argument('--building', action='store_true')
+    p.add_argument('--pages', type=int, default=1, help='a plant: its map ships as pages x pages flora layers (warp_texels.nest)')
     p.add_argument('--against', help='the shipped GLB, scored the same way')
     a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -290,8 +291,9 @@ def main():
     vis = visible(low)
     E.log('mesh', seconds=round(time.time() - t0, 1), **mesh)
     r = W.reference(dense, low, vis, size)
+    E.log('reference', reached=r['reached'])
 
-    metrics = {'mesh': mesh, 'textures': {}}
+    metrics = {'mesh': mesh, 'reached': r['reached'], 'textures': {}}
     if a.against:
         old = A.import_mesh(a.against, 'old', merge=True)
         image = E.image_array(A.image_of(old))
@@ -303,7 +305,7 @@ def main():
         E.log('before', **metrics['before'])
     for name, px in (('mesh', a.px), *((('plain-512', 512), ('plain-256', 256)) if a.building else ())):
         t = time.time()
-        uv, info = W.layout(low, r, px) if name == 'mesh' else (plain_layout(low, r, px), {})
+        uv, info = W.layout(low, r, px, pages=a.pages) if name == 'mesh' else (plain_layout(low, r, px), {})
         obj = R.copy_of(low, name)
         W.apply(obj, uv, W.solve(r, uv, px, steps=40 if name == 'mesh' else 0), name)
         if a.tris is not None:

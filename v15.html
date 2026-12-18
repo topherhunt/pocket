@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pocket -- v15 island</title>
+    <style>
+      html, body { height: 100%; margin: 0; overflow: hidden; background: #9fc4e8; font: 12px/1.5 monospace; color: #10202f; }
+      canvas { display: block; }
+      #hud { position: fixed; left: 8px; top: 8px; padding: 6px 8px; background: rgba(255, 255, 255, 0.72); border-radius: 4px; white-space: pre-wrap; max-width: 46ch; }
+      #hud a { color: #124a8a; margin-right: 8px; }
+      #hud button { font: inherit; margin-left: 8px; padding: 0 6px; cursor: pointer; }
+      #hud .qa-layers button { margin: 4px 6px 0 0; }
+      #hud .qa-layers button[disabled] { font-weight: bold; cursor: default; }
+    </style>
+  </head>
+  <body>
+    <div id="hud" class="qa-hud"><span class="qa-hud-text"></span><button class="qa-copy-cam" type="button">Copy my coords</button><button class="qa-toggle-paths" type="button">Show paths</button><div class="qa-layers"></div></div>
+    <script type="module" src="/src/v15/view.js"></script>
+  </body>
+</html>

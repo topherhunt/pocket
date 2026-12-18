@@ -492,7 +492,7 @@ export const LAYER = {
   FLORA_BRISTLECONE_BARK_2: 130,
   FLORA_BRISTLECONE_BARK_3: 131,
   FLORA_BRISTLECONE_NEEDLE: 132,
-  // The solid small plants and the cactus: each its whole TRELLIS bake, packed.
+  // The solid plants: each its built map, in pages (tools/trees/flora-paint.js pagesOf).
   FLORA_DROWNED_0: 133, FLORA_DROWNED_1: 134, FLORA_DROWNED_2: 135, FLORA_DROWNED_3: 136,
   FLORA_CANDELABRA_0: 137, FLORA_CANDELABRA_1: 138, FLORA_CANDELABRA_2: 139, FLORA_CANDELABRA_3: 140,
   FLORA_ANTLERBUSH_0: 141, FLORA_ANTLERBUSH_1: 142, FLORA_ANTLERBUSH_2: 143, FLORA_ANTLERBUSH_3: 144,
@@ -507,12 +507,13 @@ export const LAYER = {
   FLORA_TRUMPETBLOOM: 167, FLORA_FLAMEBRACT: 168, FLORA_FIDDLECROWN: 169, FLORA_STRIPELEAF: 170, FLORA_PADLILY: 171,
   FLORA_JOSHUA_BARK: 172,
   FLORA_JOSHUA_LEAF: 173,
+  FLORA_MISTPUFF_2: 174, FLORA_MISTPUFF_3: 175, FLORA_SALTSPIRE_2: 176, FLORA_SALTSPIRE_3: 177, FLORA_STONECUP_2: 178, FLORA_STONECUP_3: 179,
 }
-export const LAYER_COUNT = 174
+export const LAYER_COUNT = 180
 
 /**
  * Per flora species (tools/trees/flora-species.js), the shared layer of each of its local texLayers, in
- * order; layer k's pixels are public/flora/<id>-<k>.png, written by tools/trees/flora-export.mjs.
+ * order; layer k's pixels are public/flora/<id>-<k>.webp, written by tools/trees/flora-export.mjs.
  */
 export const FLORA_LAYERS = {
   'oak-proc': [LAYER.FLORA_OAK_BARK, LAYER.FLORA_OAK_LEAF],
@@ -528,11 +529,11 @@ export const FLORA_LAYERS = {
   'candelabra-1': [LAYER.FLORA_CANDELABRA_0, LAYER.FLORA_CANDELABRA_1, LAYER.FLORA_CANDELABRA_2, LAYER.FLORA_CANDELABRA_3],
   'antlerbush-1': [LAYER.FLORA_ANTLERBUSH_0, LAYER.FLORA_ANTLERBUSH_1, LAYER.FLORA_ANTLERBUSH_2, LAYER.FLORA_ANTLERBUSH_3],
   'gulletwort-3': [LAYER.FLORA_GULLETWORT_0, LAYER.FLORA_GULLETWORT_1, LAYER.FLORA_GULLETWORT_2, LAYER.FLORA_GULLETWORT_3],
-  'mistpuff-1': [LAYER.FLORA_MISTPUFF_0, LAYER.FLORA_MISTPUFF_1],
+  'mistpuff-1': [LAYER.FLORA_MISTPUFF_0, LAYER.FLORA_MISTPUFF_1, LAYER.FLORA_MISTPUFF_2, LAYER.FLORA_MISTPUFF_3],
   'snapjaw-1': [LAYER.FLORA_SNAPJAW_0, LAYER.FLORA_SNAPJAW_1, LAYER.FLORA_SNAPJAW_2, LAYER.FLORA_SNAPJAW_3],
-  'saltspire-4': [LAYER.FLORA_SALTSPIRE_0, LAYER.FLORA_SALTSPIRE_1],
+  'saltspire-4': [LAYER.FLORA_SALTSPIRE_0, LAYER.FLORA_SALTSPIRE_1, LAYER.FLORA_SALTSPIRE_2, LAYER.FLORA_SALTSPIRE_3],
   'wellbarrel-1': [LAYER.FLORA_WELLBARREL_0, LAYER.FLORA_WELLBARREL_1, LAYER.FLORA_WELLBARREL_2, LAYER.FLORA_WELLBARREL_3],
-  'stonecup-1': [LAYER.FLORA_STONECUP_0, LAYER.FLORA_STONECUP_1],
+  'stonecup-1': [LAYER.FLORA_STONECUP_0, LAYER.FLORA_STONECUP_1, LAYER.FLORA_STONECUP_2, LAYER.FLORA_STONECUP_3],
   'snowcandle-1': [LAYER.FLORA_SNOWCANDLE_0, LAYER.FLORA_SNOWCANDLE_1, LAYER.FLORA_SNOWCANDLE_2, LAYER.FLORA_SNOWCANDLE_3],
   'trumpetbloom-1': [LAYER.FLORA_TRUMPETBLOOM],
   'flamebract-1': [LAYER.FLORA_FLAMEBRACT],
@@ -859,7 +860,7 @@ export const IMAGE_LAYERS = {
   [LAYER.MAT_PINE_ALPHA]: 'trees/mat_pine_128-alpha.png',
   [LAYER.ROOF_LEAF]: 'buildings/roof_leaf.png',
   [LAYER.IVY_LEAF]: 'buildings/ivy_leaf.png',
-  ...Object.fromEntries(Object.entries(FLORA_LAYERS).flatMap(([id, layers]) => layers.map((l, k) => [l, `flora/${id}-${k}.png`]))),
+  ...Object.fromEntries(Object.entries(FLORA_LAYERS).flatMap(([id, layers]) => layers.map((l, k) => [l, `flora/${id}-${k}.webp`]))),
   // Cut from EZ-Tree's grass.glb by tools/trees/layers.py, which also copies it
   // here. IMPOSTOR_GRASS is deliberately absent: it is baked at load from this
   // one (grass-bank.js), the same way the tree and fern cards are.

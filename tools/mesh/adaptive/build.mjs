@@ -1,7 +1,7 @@
-// Builds the shipped LOD0 of each named creature, person, generated prop or village building (every shipped one without a current build
-// when none is named), one Blender per stage and asset (JOBS at once) under a 4 GB RSS watchdog, and installs it as the work dir's
-// meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in assets.html#<id>.
-// A prop or building takes one stage, still.py, into tmp/stills/<id>/ or tmp/buildings/<id>/. A creature or person takes two into
+// Builds the shipped LOD0 of each named creature, person, generated prop, village building or generated plant (every shipped one without
+// a current build when none is named), one Blender per stage and asset (JOBS at once) under a 4 GB RSS watchdog, and installs it as the
+// work dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in assets.html#<id>.
+// A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/. A creature or person takes two into
 // tmp/rigs/<id>/: adaptive_lod.py makes the triangles in shape/, then rig_texels.py gives them their texture.
 //   node tools/mesh/adaptive/build.mjs [--compare] [--texels] [id ...] [-- extra adaptive_lod.py args]
 // --compare also scores the prop that ships now, into its metrics.json's `before`. --texels keeps an installed rig's triangles, so its
@@ -14,6 +14,7 @@ import { PAD, TILE } from '../../creatures/ship-roster.mjs'
 import { PROPS, shipTexPx } from '../../props/gen/prop-roster.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
 import { AUTHORED, glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
+import { FLORA, PLANT_PAGES, PLANT_TEX } from '../../trees/flora-species.js'
 
 const ROOT = path.resolve(import.meta.dirname, '../../..')
 /** A creature's map fills its roster atlas tile inside the bleed (ship-roster.mjs), so it ships unscaled. */
@@ -54,8 +55,14 @@ const prop = id => {
   const low = trisOf(at.dense) < LOW_TRIS
   return { ...at, kind: 'prop', spec, low, metres: ['--longest', spec.longestM], tris: low ? null : spec.tris ?? PROP_TRIS, shipTex: shipTexPx(spec), out: `tmp/stills/${id}` }
 }
-const assetOf = id => exists(`tools/creatures/work/${id}/rigged.glb`) ? rigged(id) : exists(`tools/props/gen/work/${id}/meshes/0.glb`) ? prop(id)
-  : (() => { throw new Error(`${id}: neither a rigged creature or person nor a generated prop with a dense mesh`) })()
+// A plant is named by its flora-species.js id and stands in the creature workspace as flora-<id>; its map ships as pages of flora layers.
+const plant = id => {
+  const s = FLORA[id], dir = `tools/creatures/work/flora-${id}/meshes`
+  if (!(s.tris > 0 && s.heightM > 0)) throw new Error(`${id}: give its flora-species.js entry a tris budget and a heightM`)
+  return { id, kind: 'plant', dense: `${dir}/0.glb`, install: `${dir}/0-adaptive.glb`, metres: ['--height', s.heightM], tris: s.tris, shipTex: PLANT_TEX, pages: PLANT_PAGES, out: `tmp/plants/${id}` }
+}
+const assetOf = id => FLORA[id]?.method === 'paint' ? plant(id) : exists(`tools/creatures/work/${id}/rigged.glb`) ? rigged(id) : exists(`tools/props/gen/work/${id}/meshes/0.glb`) ? prop(id)
+  : (() => { throw new Error(`${id}: neither a rigged creature or person, a generated prop with a dense mesh, nor a generated plant in flora-species.js`) })()
 
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/creatures/roster/roster.json')))
 const creatureIds = (Array.isArray(roster.forms) ? roster.forms.map(f => f.id) : Object.keys(roster.forms)).sort()
@@ -63,7 +70,9 @@ const personIds = fs.readdirSync(path.join(ROOT, 'public/creatures')).filter(f =
   .filter(id => exists(`tools/creatures/work/${id}/rigged.glb`) && exists(`tools/creatures/work/${id}/meshes/0.glb`)).sort()
 const propIds = fs.readdirSync(path.join(ROOT, 'public/gen-props')).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).filter(id => !(id in AUTHORED)).sort()
 
-export const SHIPPED = [...creatureIds, ...personIds, ...propIds].map(assetOf)
+const plantIds = Object.keys(FLORA).filter(id => FLORA[id].method === 'paint').sort()
+
+export const SHIPPED = [...creatureIds, ...personIds, ...propIds, ...plantIds].map(assetOf)
 
 function rssKb(pid) {
   try {
@@ -84,7 +93,7 @@ async function runOne(a, extra) {
   const shipped = path.join(ROOT, `public/gen-props/${a.id}.glb`), source = a.low ? path.join(out, 'source.glb') : dense
   if (a.low) writeLowSource(dense, source, a.spec)
   return runBlender(a, 'still.py', ['--dense', source, ...a.metres.map(String), '--px', String(a.shipTex), '--out', out, ...(a.tris ? ['--tris', String(a.tris)] : []),
-    ...(a.kind === 'building' ? ['--building'] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])])
+    ...(a.kind === 'building' ? ['--building'] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])])
 }
 
 function runBlender(a, script, scriptArgs) {

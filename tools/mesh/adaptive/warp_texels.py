@@ -47,12 +47,18 @@ def inverses(M, least):
 
 def reference(dense, base, vis, size, unseen=UNSEEN):
     # The dense colour at REF on an even layout, as points on the surface: face, barycentrics, colour, and how much it is seen.
-    # Baked through rays, or read straight off the map when base is the dense mesh itself.
+    # Baked through rays, or read straight off the map when base is the dense mesh itself. A texel no ray reached bakes
+    # black: it counts for nothing and wears its reached neighbours' colour, or the map is fitted to black flecks.
     ref = R.copy_of(base, 'ref')
     R.unwrap(ref, REF, 8)
+    reached = np.ones((REF, REF), bool)
     if base is not dense:
-        R.bake_tier(dense, ref, REF, None, None, 0.25 * size)
+        _, reached = R.bake_tier(dense, ref, REF, None, None, 0.25 * size)
+        reached = reached.reshape(REF, REF)
         image = E.image_array(A.image_of(ref)).astype(np.float32)
+        if not reached.any():
+            raise RuntimeError(f'no ray from {base.name} reached the dense mesh')
+        image = spread_into(image, reached)
     uv = A.loop_uvs(ref) * REF
     bpy.data.meshes.remove(ref.data)
     faces = E.face_ids(uv, REF, REF)
@@ -67,9 +73,24 @@ def reference(dense, base, vis, size, unseen=UNSEEN):
         image[y, x] = E.sample_image(E.image_array(A.image_of(dense)), own)
     seen = np.maximum(vis, unseen)
     r = {'image': image, 'uv': uv, 'faces': faces, 'y': y, 'x': x, 'f': f, 'bary': bary, 'colour': image[y, x],
-         'weight': seen[f].astype(np.float32), 'area': A.face_areas(base) * seen}
+         'weight': (seen[f] * reached[y, x]).astype(np.float32), 'area': A.face_areas(base) * seen,
+         'reached': round(float(reached[y, x].mean()), 3)}
     r['fine'] = (image - window_mean(r, 8)(image.astype(np.float64)))[y, x]
     return r
+
+
+def spread_into(img, have):
+    # Texels outside `have` (square, a power of two) take the mean of those inside from the finest mip that holds any.
+    levels = [(img * have[..., None], have.astype(np.float32))]
+    while len(levels[-1][1]) > 1:
+        c, w = levels[-1]
+        n = len(w) // 2
+        levels.append((c.reshape(n, 2, n, 2, -1).sum((1, 3)), w.reshape(n, 2, n, 2).sum((1, 3))))
+    out = levels[-1][0] / levels[-1][1][..., None]
+    for c, w in reversed(levels[:-1]):
+        up = out.repeat(2, 0).repeat(2, 1)
+        out = np.where(w[..., None] > 0, c / np.maximum(w, 1e-9)[..., None], up)
+    return np.where(have[..., None], img, out).astype(img.dtype)
 
 
 def window_mean(r, k):
@@ -231,11 +252,16 @@ def footprint(t, gap):
     return m
 
 
-def nest(tri, fc, px, gap, angles=16):
+def nest(tri, fc, px, gap, pages=1, angles=16):
     # Largest chart first, each turned and put at the free spot that touches most of what is down. None when one has no room.
+    # pages: the map is cut into pages x pages textures that wrap, so a chart stays inside one, as far from its edges as from the map's.
     S, n = px * CELL, fc.max() + 1
     used, wall = np.zeros((S, S), np.float32), np.zeros((S, S), np.float32)
     wall[[0, -1]] = wall[:, [0, -1]] = 1
+    for k in range(1, pages):
+        e = k * S // pages
+        used[[e - 1, e]] = used[:, [e - 1, e]] = 1
+    wall = np.maximum(wall, used)
     spectrum = lambda m: np.fft.rfft2(m, (S, S))
     overlap_of = lambda spec, m: np.fft.irfft2(spec * np.conj(spectrum(m)), (S, S))
     size = np.bincount(fc, tri_areas(tri), n)
@@ -252,7 +278,7 @@ def nest(tri, fc, px, gap, angles=16):
             z -= z.min(0)
             m = footprint(z.reshape(-1, 3, 2), gap)
             h, w = m.shape
-            if max(h, w) > S:
+            if max(h, w) > S // pages:
                 continue
             free = overlap_of(down, m.astype(np.float32))[:S - h + 1, :S - w + 1] < 0.5
             if not free.any():
@@ -274,11 +300,11 @@ def nest(tri, fc, px, gap, angles=16):
     return out
 
 
-def nested(u, ix, fc, px, gap=1):
+def nested(u, ix, fc, px, gap=1, pages=1):
     # At the largest scale that fits, gap samples (half texels) between charts.
     scale = 1.1
     while scale > 0.4:
-        out = nest(u[ix] * scale, fc, px, gap)
+        out = nest(u[ix] * scale, fc, px, gap, pages)
         if out is not None:
             return out, scale
         scale *= 0.985
@@ -361,8 +387,8 @@ def density(tri, area, faces):
     return math.sqrt(t[faces].sum() / area[faces].sum() / (t.sum() / area.sum()))
 
 
-def layout(base, r, px, least=None):
-    # least: (faces, the least density() they may have); their weight rises until they do.
+def layout(base, r, px, least=None, pages=1):
+    # least: (faces, the least density() they may have); their weight rises until they do. pages: as nest().
     uv, ix, fc, vc = E.even_charts(base, px, 1, np.zeros(len(base.data.polygons), bool), max_cost=4.0)
     q = along_grain(r, uv, ix, fc, vc)
     u = warp(r, q, ix, fc, vc, px)
@@ -378,7 +404,7 @@ def layout(base, r, px, least=None):
         else:
             raise RuntimeError(f'no weight gives the faces {floor:.2f} of even density: the last fell {short:.3f}x short')
     u, laps = unlapped(u, q, ix, fc, vc)
-    out, scale = nested(u, ix, fc, px)
+    out, scale = nested(u, ix, fc, px, pages=pages)
     return out, {'charts': int(fc.max() + 1), 'fill': round(float(tri_areas(out).sum() / px ** 2), 3), 'scale': round(scale, 3), 'unlapped': laps}
 
 

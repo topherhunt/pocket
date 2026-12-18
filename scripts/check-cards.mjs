@@ -26,7 +26,7 @@ const check = (ok, label, detail = '') => {
 }
 const throws = (fn) => { try { fn() } catch (e) { return e.message } return null }
 
-const { all } = expectedCards()
+const { all, distinct } = expectedCards()
 check(assertCardsComplete(all) === all.length, `the full set is accepted`, `${all.length} species`)
 check(throws(() => assertCardsComplete(all.slice(1)))?.includes(`not photographed: ${all[0]}`), 'a species with no card is rejected by name')
 check(throws(() => assertCardsComplete([...all, 'flora/nope']))?.includes('flora/nope'), 'a card for no species on disk is rejected by name')
@@ -41,7 +41,7 @@ if (bake.status !== 0) process.exit(1)
 const bin = gunzipSync(readFileSync(join(DIST, 'cards.bin')))
 const head = bin.readUInt32LE(0)
 const index = JSON.parse(bin.subarray(4, 4 + head).toString())
-check(index.length === all.length && index.every(([, n]) => n > 0), 'cards.bin holds one non-empty card per species', `${index.length} cards`)
+check(index.length === distinct && index.every(([, n]) => n > 0), 'cards.bin holds one non-empty card per distinct species', `${index.length} cards`)
 const repack = (entries) => {
   const idx = Buffer.from(JSON.stringify(entries.map(([k, n]) => [k, n])))
   const h = Buffer.alloc(4)
@@ -97,7 +97,7 @@ for (let i = 0; i < 400 && !booted; i++) {
 const boxText = await page.evaluate(`document.getElementById('error').textContent`)
 const cs = await page.evaluate('window.__cards.stats()')
 check(booted && boxText === '', 'the production game boots with play on', boxText.split('\n')[0])
-check(cs.mode === 'use' && cs.live === 0 && cs.baked >= all.length, 'every flora and creature card came from the cache', JSON.stringify(cs))
+check(cs.mode === 'use' && cs.live === 0 && cs.baked >= all.filter((l) => !l.startsWith('prop/')).length, 'every flora and creature card came from the cache', JSON.stringify(cs))
 
 broken = true
 await page.send('Page.navigate', { url: `${base}/?save=off&play=off&${pkgUrl}` })

@@ -326,6 +326,7 @@ const { IMAGE_LAYERS, TEX_SIZE, LAYER, LAYER_COUNT } = await import(
   path.join(ROOT, 'src/textures.js')
 )
 const { readPng } = await import(path.join(ROOT, 'tools/props/png.mjs'))
+const { webpSize } = await import(path.join(ROOT, 'tools/tripo-pack.mjs'))
 
 for (const [layer, url] of Object.entries(IMAGE_LAYERS)) {
   const name = Object.keys(LAYER).find((k) => LAYER[k] === Number(layer)) ?? `layer ${layer}`
@@ -334,9 +335,9 @@ for (const [layer, url] of Object.entries(IMAGE_LAYERS)) {
     check(false, `${name} -> ${url}`, 'missing')
     continue
   }
-  const png = readPng(file)
-  check(png.width === TEX_SIZE && png.height === TEX_SIZE, `${name} -> ${url}`,
-    `${png.width}x${png.height}${png.width === TEX_SIZE && png.height === TEX_SIZE ? '' : ` -- every array layer must be ${TEX_SIZE}x${TEX_SIZE}`}`)
+  const { width, height } = url.endsWith('.webp') ? webpSize(fs.readFileSync(file)) : readPng(file)
+  check(width === TEX_SIZE && height === TEX_SIZE, `${name} -> ${url}`,
+    `${width}x${height}${width === TEX_SIZE && height === TEX_SIZE ? '' : ` -- every array layer must be ${TEX_SIZE}x${TEX_SIZE}`}`)
 }
 
 // An index past the end writes into another layer's slice, or off the buffer.

@@ -428,7 +428,8 @@ def bake_tier(dense, low, px, cage, ray, far):
     # A ray longer than the gap between two dense surfaces (chin and throat)
     # bakes the far one's colour onto the near one; a short one misses where
     # the low surface sits far from the dense (flat chest). With `far`, texels
-    # the short ray missed take the long ray's colour.
+    # the short ray missed take the long ray's colour. Returns that share, and which texels either ray reached (None
+    # without `far`): one neither reached is black.
     size = max(dense.dimensions)
     cage = 0.03 * size if cage is None else cage
     ray = 0.08 * size if ray is None else ray
@@ -438,13 +439,14 @@ def bake_tier(dense, low, px, cage, ray, far):
     low.data.materials.append(mat)
     # Colour only: a creature's gloss is one flat roughness (tools/creatures/gloss.json), set at rig time.
     color = baked(dense, low, f'{low.name}-color', px, 'Base Color', cage, ray)
-    missed = 0.0
+    missed, reached = 0.0, None
     if far is not None:
         hit = pixels(baked(dense, low, f'{low.name}-hit', px, None, cage, ray))[:, :1] > 0.5
         far_hit = pixels(baked(dense, low, f'{low.name}-farhit', px, None, cage, far))[:, :1] > 0.5
         near, fallback = pixels(color), pixels(baked(dense, low, f'{low.name}-far', px, 'Base Color', cage, far))
         color.pixels.foreach_set(np.where(hit, near, fallback).ravel())
         missed = round(float((far_hit & ~hit).sum() / max(1, far_hit.sum())), 3)
+        reached = (hit | far_hit)[:, 0]
     bsdf = principled(mat)
     col = mat.node_tree.nodes.new('ShaderNodeTexImage')
     col.image = color
@@ -452,7 +454,7 @@ def bake_tier(dense, low, px, cage, ray, far):
     bsdf.inputs['Metallic'].default_value = 0.0
     bsdf.inputs['Roughness'].default_value = 1.0
     color.pack()
-    return missed
+    return missed, reached
 
 
 def set_normals(low, dense, mode):
@@ -533,7 +535,7 @@ def main():
         # the sealed surface's even-sized faces' share is the density gain there.
         gain = {'focusGain': round(focus_share(low, focus) / focus_share(sealed_at(res), focus), 2)} if focus else {}
         uv = unwrap(low, a.tex, a.padding)
-        far_share = bake_tier(dense, low, a.tex, a.cage, a.ray, a.ray_far)
+        far_share, _ = bake_tier(dense, low, a.tex, a.cage, a.ray, a.ray_far)
         far = {'farShare': far_share} if a.ray_far is not None else {}
         out = f'{a.out_prefix}-{tris}.glb'
         set_normals(low, dense, a.normals)

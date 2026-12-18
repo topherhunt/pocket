@@ -14,10 +14,10 @@ import { paintTier, LAYER_PX } from './flora-paint.js'
 import { fruitCards } from './flora-fruit.js'
 import { strangler, palm, joshua, joshuaTiles } from './flora-proc.js'
 import { oak } from './flora-oak.js'
-import { FLORA, floraLayers } from './flora-species.js'
+import { FLORA, PLANT_PAGES, floraLayers } from './flora-species.js'
 
 const tileUrl = (id) => `/design/pocket/art/flora-tiles/${id}-128.png`
-const meshUrl = (id, file) => `/tools/creatures/work/flora-${id}/meshes/${file}`
+const meshUrl = (id) => `/tools/creatures/work/flora-${id}/meshes/0-adaptive.glb`
 const PROC_SEED = { 'palm-proc': 5, 'strangler-proc': 3, 'joshua-proc': 7, 'oak-proc': 1 }
 // The tile painters of the `painted` proc species, by build.
 const PAINTED = { joshua: joshuaTiles }
@@ -40,14 +40,16 @@ async function build(id) {
     const cutout = new Set(s.cutout ?? [])
     return { geometry: r.object.children[0].geometry, sources: Object.keys(s.tiles).map((k) => maps[k].image), cutout: Object.keys(s.tiles).map((k) => cutout.has(k)), toMetres: 1 }
   }
-  const scene = (await new GLTFLoader().loadAsync(meshUrl(id, s.tier))).scene
+  const gltf = await new GLTFLoader().loadAsync(meshUrl(id)), scene = gltf.scene
   const fruit = s.fruit ? fruitCards(scene, { heightM: s.heightM, count: s.fruit.count }) : null
-  const [bark, leaf] = await Promise.all([s.barkPack ? null : tex.loadAsync(tileUrl(s.bark[0])), s.leaf ? tex.loadAsync(tileUrl(s.leaf[0])) : null])
+  const [bark, leaf] = await Promise.all([s.bark ? tex.loadAsync(tileUrl(s.bark[0])) : null, s.leaf ? tex.loadAsync(tileUrl(s.leaf[0])) : null])
   const r = paintTier(scene, {
-    heightM: s.heightM, bark: s.barkPack ? { pack: s.barkPack } : { map: bark, tileMetres: s.barkTile },
+    heightM: s.heightM, bark: s.bark ? { map: bark, tileMetres: s.barkTile } : { pages: PLANT_PAGES },
     leaf: leaf && { map: leaf, tileMetres: s.leafTile }, foliage: s.foliage ?? null, fruit, ...(s.leafTest && { leafTest: s.leafTest }),
   })
-  return { geometry: r.object.children[0].geometry, sources: r.sources, cutout: [], toMetres: r.toMetres }
+  const mesh = gltf.parser.json.asset.extras?.mesh
+  if (!mesh) throw new Error(`${id}: its build has no stamp -- build it with node tools/mesh/adaptive/build.mjs ${id}`)
+  return { geometry: r.object.children[0].geometry, sources: r.sources, cutout: [], toMetres: r.toMetres, mesh }
 }
 
 /** Non-indexed geometry in model units to welded metres, foot on the origin, cards crossed. */
@@ -116,7 +118,7 @@ function pack(g) {
   return { b64: btoa(bin), vertices: v, indices: idx.length, wide }
 }
 
-/** A layer as a 128 px png, opaque unless `cutout`: the prop material alpha-tests, and most layers are solid surfaces. */
+/** A layer as a 128 px png (flora-export.mjs encodes it to ship), opaque unless `cutout`: the prop material alpha-tests, and most layers are solid surfaces. */
 function layerPng(src, cutout) {
   const c = document.createElement('canvas')
   c.width = c.height = LAYER_PX
@@ -131,7 +133,7 @@ function layerPng(src, cutout) {
 async function run() {
   const species = {}, layers = {}
   for (const id of Object.keys(FLORA)) {
-    const { geometry, sources, cutout, toMetres } = await build(id)
+    const { geometry, sources, cutout, toMetres, mesh } = await build(id)
     const names = floraLayers(id).map((l) => l.name)
     if (names.length !== sources.length) throw new Error(`${id}: ${sources.length} layers built, manifest lists ${names.length}`)
     const g = layout(geometry, toMetres)
@@ -140,7 +142,7 @@ async function run() {
     species[id] = {
       bin: packed.b64,
       meta: { biome: FLORA[id].biome, layers: names, vertices: packed.vertices, indices: packed.indices, wideIndex: packed.wide,
-        height: +max.y.toFixed(3), radius: +Math.max(-min.x, max.x, -min.z, max.z).toFixed(3) },
+        height: +max.y.toFixed(3), radius: +Math.max(-min.x, max.x, -min.z, max.z).toFixed(3), ...(mesh && { mesh }) },
     }
     sources.forEach((src, k) => { layers[`${id}-${k}`] = layerPng(src, cutout[k]) })
   }

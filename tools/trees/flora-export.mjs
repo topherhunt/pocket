@@ -1,11 +1,12 @@
-// Writes public/flora/ (<id>.bin, flora.json, <layer>.png) from tools/trees/flora-export.html, booted in
-// headless Chrome against the running dev server.
+// Writes public/flora/ (<id>.bin, flora.json, <layer>.webp) from tools/trees/flora-export.html, booted in
+// headless Chrome against the running dev server. A generated plant ships only from its current build, whose stamp goes in its row.
 //
 //   node tools/trees/flora-export.mjs [origin=http://localhost:6271]
 
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { currentStamp, encodeMap, glbJson } from '../mesh/adaptive/stamp.mjs'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const ORIGIN = process.argv[2] ?? 'http://localhost:6271'
@@ -71,11 +72,18 @@ mkdirSync(OUT, { recursive: true })
 const metaPath = resolve(OUT, 'flora.json')
 const meta = existsSync(metaPath) ? JSON.parse(readFileSync(metaPath, 'utf8')) : {}
 for (const [sid, { bin, meta: m }] of Object.entries(species)) {
+  if (m.mesh) {
+    const built = currentStamp(sid, glbJson(resolve(ROOT, `tools/creatures/work/flora-${sid}/meshes/0-adaptive.glb`)))
+    if (JSON.stringify(built) !== JSON.stringify(currentStamp(sid, { asset: { extras: { mesh: m.mesh } } }))) throw new Error(`${sid}: the page painted another build than the one installed`)
+  }
   writeFileSync(resolve(OUT, `${sid}.bin`), Buffer.from(bin, 'base64'))
   meta[sid] = m
   console.log(`${sid}: ${m.vertices} vertices, ${m.indices / 3} tris, ${m.height} m tall, ${m.radius} m reach`)
 }
-for (const [name, url] of Object.entries(layers)) writeFileSync(resolve(OUT, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'))
+for (const [name, url] of Object.entries(layers)) {
+  writeFileSync(resolve(OUT, `${name}.webp`), encodeMap(Buffer.from(url.split(',')[1], 'base64')))
+  rmSync(resolve(OUT, `${name}.png`), { force: true })
+}
 writeFileSync(metaPath, `${JSON.stringify(meta, null, 1)}\n`)
 console.log(`${Object.keys(layers).length} layers -> ${OUT}`)
 ws.close()

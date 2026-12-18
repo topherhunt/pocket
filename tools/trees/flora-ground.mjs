@@ -1,4 +1,4 @@
-// Writes the jungle's ground flora to public/flora/ (<id>.bin, <id>-0.png, and their rows in flora.json),
+// Writes the jungle's ground flora to public/flora/ (<id>.bin, <id>-0.webp, and their rows in flora.json),
 // built entirely in code: no art is generated and no browser runs. Each species is one small solid mesh
 // (a foot on the origin, metres) with one painted 128 px layer; vertex colour tints the layer, so the
 // glow at a trumpet's throat or a fiddlehead's tip is geometry, not a second draw.
@@ -9,8 +9,9 @@
 // design/pocket/flora/species.md "Jungle ground" says what each plant is.
 
 import { deflateSync } from 'node:zlib'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { encodeMap } from '../mesh/adaptive/stamp.mjs'
 
 const OUT = resolve(import.meta.dirname, '../../public/flora')
 const PX = 128
@@ -336,7 +337,8 @@ const meta = JSON.parse(readFileSync(metaPath, 'utf8'))
 for (const s of [trumpetbloom(), flamebract(), fiddlecrown(), stripeleaf(), padlily()]) {
   const p = pack(s)
   writeFileSync(resolve(OUT, `${s.id}.bin`), p.bin)
-  writeFileSync(resolve(OUT, `${s.id}-0.png`), png(s.tex))
+  writeFileSync(resolve(OUT, `${s.id}-0.webp`), encodeMap(png(s.tex)))
+  rmSync(resolve(OUT, `${s.id}-0.png`), { force: true })
   meta[s.id] = { biome: 'Jungle', layers: [`${s.id}-0`], vertices: p.vertices, indices: p.indices, wideIndex: false, height: p.height, radius: p.radius }
   console.log(`${s.id}: ${p.vertices} vertices, ${p.indices / 3} tris, ${p.height} m tall, ${p.radius} m reach`)
 }

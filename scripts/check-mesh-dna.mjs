@@ -10,18 +10,18 @@ import { PROPS, shipTexPx } from '../tools/props/gen/prop-roster.mjs'
 import { readGlbChunks, webpSize } from '../tools/tripo-pack.mjs'
 import { readAccessor } from '../tools/props/gen/delight.mjs'
 import { PAD, TILE } from '../tools/creatures/ship-roster.mjs'
-import { AUTHORED, currentStamp, isLossless, mapHash } from '../tools/mesh/adaptive/stamp.mjs'
-import { FLORA } from '../tools/trees/flora-species.js'
+import { AUTHORED, currentStamp, glbJson, isLossless, mapHash } from '../tools/mesh/adaptive/stamp.mjs'
+import { FLORA, PLANT_PAGES, PLANT_TEX } from '../tools/trees/flora-species.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const PEOPLE_PX = 256
+/** Every flora layer, and so each page of a generated plant's map (flora-paint.js LAYER_PX). */
+const LAYER_PX = PLANT_TEX / PLANT_PAGES
 
-/** Meshes the Blender prop kit models itself, on one shared atlas: not generated, so nothing to rebuild. */
+/** Old-client placeholders through the old prop kit (tools/props/build.py): downloaded scans and tools/trees/generate.mjs trees, which src loads none of. */
 const MODELLED = 'props/assets/'
 /** Old-client fauna, which src/game never loads. Their sources are not in this repo. This list only shrinks. */
 const OLD_FAUNA = ['frost-strider', 'leafkin', 'meadow-butterfly', 'meadow-grasshopper', 'moor-stag', 'red-fox', 'shore-crab', 'shore-crab-lod1', 'shore-crab-lod2', 'shore-crab-lod3', 'snow-hare']
-/** Plants whose generated mesh is the older remesh tier, repainted with 128 px tiles and bark layers (flora-paint.js). This list only shrinks. */
-const OLD_FLORA = ['mangrove-3', 'lanternfruit-4', 'juniper-2', 'bristlecone-1', 'drowned-1', 'candelabra-1', 'antlerbush-1', 'gulletwort-3', 'mistpuff-1', 'snapjaw-1', 'saltspire-4', 'wellbarrel-1', 'stonecup-1', 'snowcandle-1']
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -87,11 +87,36 @@ for (const [id, form] of Object.entries(forms)) {
   checkFill(id, (inAtlas * atlas.w * atlas.h) / (TILE - 2 * PAD) ** 2, stamp)
 }
 
-// --- plants --------------------------------------------------------------------
-const generated = Object.keys(FLORA).filter((id) => FLORA[id].method === 'paint')
-for (const id of generated) check(OLD_FLORA.includes(id), `${id}: a generated plant is built by tools/mesh/adaptive/build.mjs`)
-for (const id of OLD_FLORA) check(generated.includes(id), `${id}: exempted and still ships`)
+// --- plants: one bin per species and its 128 px layers -------------------------------
+// A generated plant (TRELLIS, tools/concept/flora-mesh.json) is a flora-species.js `paint` species, shipped from its stamped build; a `proc`
+// species and the ground flora of tools/trees/flora-ground.mjs are built in code and have no mesh to build.
+const FLORA_DIR = path.join(PUBLIC, 'flora')
+const rows = JSON.parse(fs.readFileSync(path.join(FLORA_DIR, 'flora.json'), 'utf8'))
+const sources = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/concept/flora-mesh.json'), 'utf8')).images.map((i) => i.id))
+const plants = { generated: 0, code: 0 }
+for (const [id, row] of Object.entries(rows)) {
+  const s = FLORA[id]
+  if (s?.method === 'paint') {
+    plants.generated++
+    const stamp = stampOf(id, { asset: { extras: { mesh: row.mesh } } })
+    const built = path.join(ROOT, `tools/creatures/work/flora-${id}/meshes/0-adaptive.glb`)
+    if (stamp && fs.existsSync(built)) check(JSON.stringify(glbJson(built).asset.extras.mesh) === JSON.stringify(stamp), `${id}: ships its installed build -- export it again with node tools/trees/flora-export.mjs`)
+    if (!s.bark) check(row.layers.length >= PLANT_PAGES ** 2, `${id}: its bark is the pages of its built map`, `${row.layers.length} layers`)
+  } else {
+    plants.code++
+    check(!row.mesh && !sources.has(id) && (s?.method === 'proc' || !s), `${id}: a plant built in code`, s ? s.method : 'no flora-species.js entry')
+  }
+  row.layers.forEach((_, k) => {
+    const file = path.join(FLORA_DIR, `${id}-${k}.webp`)
+    if (!fs.existsSync(file)) return check(false, `${id}-${k}.webp: a layer of flora.json ships`)
+    const map = fs.readFileSync(file), { width, height } = webpSize(map)
+    check(width === LAYER_PX && height === LAYER_PX && !isLossless(map), `${id}-${k}.webp: ships lossy at ${LAYER_PX}px`, `${width}x${height}, ${isLossless(map) ? 'lossless' : 'lossy'}`)
+  })
+}
+for (const id of Object.keys(FLORA)) check(id in rows, `${id}: in flora-species.js and shipped -- export it with node tools/trees/flora-export.mjs`)
+const strays = fs.readdirSync(FLORA_DIR).filter((f) => !f.endsWith('.webp') && !f.endsWith('.bin') && f !== 'flora.json')
+check(!strays.length, 'public/flora holds only bins, their WebP layers and flora.json', strays.join(', '))
 
-console.log(`\n${counts.props} props, ${counts.people} people and ${Object.keys(forms).length} creatures checked; exempt: ${Object.keys(AUTHORED).length} authored prop, ${OLD_FAUNA.length} old-client fauna files, ${OLD_FLORA.length} plants`)
+console.log(`\n${counts.props} props, ${counts.people} people, ${Object.keys(forms).length} creatures and ${plants.generated} generated plants checked, ${plants.code} plants built in code; exempt: ${Object.keys(AUTHORED).length} authored prop, ${OLD_FAUNA.length} old-client fauna files`)
 console.log(`${failures === 0 ? 'all mesh checks passed' : `${failures} FAILED`}\n`)
 process.exit(failures === 0 ? 0 : 1)

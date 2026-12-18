@@ -172,7 +172,7 @@ async function boot() {
   if (shading !== null) {
     // Grass and ferns cost a capture much and show little at 128 px a face; the rig holds the camera, hands and fade.
     shading.exclude(rig, arcLine.line, overlay.group, ...(play === null ? [] : [play.ui.panel]))
-    world.flora.ready.then(() => shading.exclude(scene.getObjectByName('undergrowth'))).catch((e) => setTimeout(() => { throw e }))
+    world.flora.ready.then(() => shading.exclude(scene.getObjectByName('undergrowth'))).catch(fail)
   }
   const loop = createLoop(renderer, [
     ['input', () => {
@@ -275,9 +275,12 @@ async function boot() {
   loop.start()
 }
 
-boot().catch((e) => {
+// Shows a boot failure, or one from art that finishes loading after boot, then rethrows it.
+function fail(e) {
   const box = document.getElementById('error')
   box.style.display = 'block'
   box.textContent = `${e.message}\n\n${e.stack}`
   throw e
-})
+}
+
+boot().catch(fail)

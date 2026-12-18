@@ -62,7 +62,7 @@ def main():
             out.update(headRms=W.score(r, T, uv, head)['rms'], headDensity=round(W.density(uv, A.face_areas(base), head), 2))
         return out
 
-    metrics = {'tris': len(low.data.polygons)}
+    metrics = {'tris': len(low.data.polygons), 'reached': r['reached']}
     if low.data.materials and low.data.uv_layers:
         before = E.image_array(A.image_of(low))
         metrics['before'] = {'px': len(before), **scores(before, A.loop_uvs(low) * len(before))}

@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { assertCardsComplete } from './lib/card-species.mjs'
+import { assertCardsComplete, expectedCards } from './lib/card-species.mjs'
 
 const ROOT = resolve(import.meta.dirname, '..')
 const PREVIEW_PORT = Number(process.env.CARDS_PREVIEW_PORT ?? 4179)
@@ -95,9 +95,10 @@ for (;;) {
   await sleep(500)
 }
 const labels = await evaluate('window.__cards.species()')
-const species = assertCardsComplete(labels)
+assertCardsComplete(labels)
+const { distinct } = expectedCards()
 const stats = await evaluate('window.__cards.stats()')
-if (stats.recorded < species) throw new Error(`bake-cards: ${species} species but only ${stats.recorded} cards recorded`)
+if (stats.recorded < distinct) throw new Error(`bake-cards: ${distinct} distinct cards but only ${stats.recorded} recorded`)
 const last = stats.recorded
 
 const b64 = await evaluate(`(async () => {
@@ -109,6 +110,6 @@ const b64 = await evaluate(`(async () => {
 })()`)
 const buf = Buffer.from(b64, 'base64')
 writeFileSync(OUT, buf)
-console.log(`bake-cards: ${species} species (${labels.filter((l) => l.startsWith('flora/')).length} flora, ${labels.filter((l) => l.startsWith('creature/')).length} creatures), ${last} cards, ${(buf.length / 2 ** 20).toFixed(1)} MB gzipped -> dist/cards.bin (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
+console.log(`bake-cards: ${labels.length} species (${['flora', 'creature', 'prop'].map((k) => `${labels.filter((l) => l.startsWith(`${k}/`)).length} ${k}`).join(', ')}), ${last} cards, ${(buf.length / 2 ** 20).toFixed(1)} MB gzipped -> dist/cards.bin (${((Date.now() - t0) / 1000).toFixed(0)} s)`)
 ws.close()
 process.exit(0)

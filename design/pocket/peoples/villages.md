@@ -86,9 +86,8 @@ Notes from Topher (2026-12-16):
 
 - **The handler's pen:** a procedural fence round the side or back of the barn, on ground the planner keeps clear for it.
 - **Loose props:** signs on inns and shops, barrels, crates, the bear statue: separate props, placed after the buildings.
+- **One draw a village:** a building's map is 256 px (judged good enough, 00 "Village buildings"), so the props' texture array (`town-props.js`, 256 px a layer) takes it as one more layer and the village merges into one mesh on the material the props already use.
 
 ## Open
 
 - Whether generated houses can be entered (00 Open conflicts, C80).
-
-- Whether 256 px a building holds up close, for Topher to judge in `/village-meshes.html`, which stands each building in the world. At 256 the props' texture array (`town-props.js`, 256 px a layer) takes a building as one more layer, so a village merges into one draw on the material the props already use.

@@ -1,7 +1,7 @@
 // The world's wrecks and towns' props drawn (design/05-rendering.md "What the runtime draws"): the opening wreck (world.places.wreck), every sited one (world.wrecks), laid by v2/layers/wrecks.js, and any other groups of pieces (world/town-props.js lays a town's). A group within TOWN_BANDS.near of its edge draws whole, every piece's one mesh merged into one mesh per cut (solid, cutout) on town-props.js's material and map array; past it each piece is a spun card in the shared pool out to propCull(size). A group leaving the merge stays in it until its cards have dissolved in; the merge is redone at most once a frame.
 
 import THREE from '../../three-instance.js'
-import { WRECK, WRECK_KIT, layoutOpeningWreck, layoutWreck } from '../../v2/layers/wrecks.js'
+import { ROLLED, WRECK_KIT, layoutOpeningWreck, layoutWreck } from '../../v2/layers/wrecks.js'
 import { createPropMaterial } from '../../material.js'
 import { propCull } from '../../v2/render/gen-props.js'
 import { TOWN_PROPS, loadProp, mapArray } from '../../v2/render/town-props.js'
@@ -59,7 +59,7 @@ export async function bakePropCards({ scene, renderer }) {
   const flat = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadPiece(id)])))
   const cards = sharedCardsFor(scene)
   for (const id of ids) pictureOf(cards, renderer, `${id}@0`, flat[id])
-  for (const [id, roll] of [['hull-bow', -WRECK.roll], ['hull-stern', WRECK.roll]]) pictureOf(cards, renderer, `${id}@${roll}`, rolled(flat[id], roll))
+  for (const [id, roll] of ROLLED) pictureOf(cards, renderer, `${id}@${roll}`, rolled(flat[id], roll))
 }
 
 export class Wrecks {
