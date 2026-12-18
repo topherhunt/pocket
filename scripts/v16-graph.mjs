@@ -163,7 +163,13 @@ export function graphOf(plan, G, state, built) {
   // The ground walks across a border the plan left shut, joining rooms nothing drawn so far joins: a fault, not a way.
   for (const p of plan.pairs) {
     if (p.open || p.via === 'ladder' || centre[p.a] < 0 || centre[p.b] < 0 || find(p.a) === find(p.b)) continue
-    if (route(centre[p.a], centre[p.b], 30)) report.found.push({ x: p.s[p.at * 2], z: p.s[p.at * 2 + 1], biome: R.biome[p.a] })
+    const path = route(centre[p.a], centre[p.b], 30)
+    if (!path) continue
+    // The leak: the first step from one room's ground to another's that nothing joins, and the most it climbs or drops from one floor to the next within 5 floors of there.
+    let k = 1, u = p.a, v = p.b
+    for (let q = 1; q < path.length; q++) { const s = owner(col(path[q - 1])), t = owner(col(path[q])); if (s !== t && s >= 0 && t >= 0 && find(s) !== find(t)) { k = q; u = s; v = t; break } }
+    const near = path.slice(Math.max(0, k - 6), k + 6)
+    report.found.push({ x: xOf(col(path[k])), y: H[path[k]], z: zOf(col(path[k])), biome: R.biome[u], a: u, b: v, open: plan.pairs.some((o) => o.open && ((o.a === u && o.b === v) || (o.a === v && o.b === u))), rise: Math.max(...near.slice(1).map((n, q) => Math.abs(H[n] - H[near[q]]))) })
   }
 
   // Main: the sets of rooms joined both ways that the start reaches and gets back from, over the one-way edges.

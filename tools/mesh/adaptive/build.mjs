@@ -50,7 +50,12 @@ const BUILDING_TRIS = 4000, BUILDING_TEX = 256, PROP_TRIS = 1000, LOW_TRIS = 500
 const prop = id => {
   const dir = `tools/props/gen/work/${id}/meshes`
   const at = { id, dense: `${dir}/0.glb`, install: `${dir}/0-adaptive.glb` }
-  if (BUILDINGS.has(id)) return { ...at, kind: 'building', metres: ['--height', BUILDINGS.get(id).heightM], tris: BUILDING_TRIS, shipTex: BUILDING_TEX, out: `tmp/buildings/${id}` }
+  if (BUILDINGS.has(id)) {
+    const b = BUILDINGS.get(id)
+    if (!b.doors?.length) throw new Error(`${id}: give its villages-mesh.json entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
+    const regions = ['--doors', JSON.stringify(b.doors), ...(b.occluders ? ['--occluders', JSON.stringify(b.occluders)] : [])]
+    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX, out: `tmp/buildings/${id}` }
+  }
   const spec = SPECS.get(id)
   if (!(spec?.longestM > 0)) throw new Error(`${id}: no size -- give its concept manifest entry a longestM, its longest side in metres`)
   const low = trisOf(at.dense) < LOW_TRIS
@@ -94,7 +99,7 @@ async function runOne(a, extra) {
   const shipped = path.join(ROOT, `public/gen-props/${a.id}.glb`), source = a.low ? path.join(out, 'source.glb') : dense
   if (a.low) writeLowSource(dense, source, a.spec)
   return runBlender(a, 'still.py', ['--dense', source, ...a.metres.map(String), '--px', String(a.shipTex), '--out', out, ...(a.tris ? ['--tris', String(a.tris)] : []),
-    ...(a.kind === 'building' ? ['--building'] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])])
+    ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])])
 }
 
 function runBlender(a, script, scriptArgs) {

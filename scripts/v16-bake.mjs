@@ -1,5 +1,5 @@
 // Bake the v16 island's coarse tiles, trees and index: node scripts/v16-bake.mjs [name = island] [seed = 1] [layer = joined] [floor scan cache]
-// The slabs layer (layer 4) and the joined layer (layer 5: the same plan with refined faces, field.js) read their ground as built and draw the plan's graph over it (scripts/v16-graph.mjs); nothing repairs the ground after the plan. The joined bake fails if its graph differs from the slabs bake's. Writes public/world-v16/<name>/. The viewer (src/v16/view.js) draws these tiles far off and builds finer ones itself, from the same plan.
+// The slabs layer (layer 4) and the joined layer (layer 5: the same plan with refined faces, field.js) read their ground as built, move its ledges out of the forbidden bands (scripts/v16-ledges.mjs; the joined bake starts from the slabs bake's dents and writes its own) and draw the plan's graph over it (scripts/v16-graph.mjs). The joined bake fails if its graph differs from the slabs bake's. Writes public/world-v16/<name>/. The viewer (src/v16/view.js) draws these tiles far off and builds finer ones itself, from the same plan.
 import { mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
 import { makePlan, makeColumn } from '../src/v16/plan.js'
 import { makeWorld, HALF, SWAMP, LAYERS } from '../src/v16/world.js'
@@ -7,22 +7,28 @@ import { buildTile } from '../src/v16/tile.js'
 import { SUN } from '../src/v16/paint.js'
 import { noise2, hash2, smoothstep } from '../src/v16/noise.js'
 import { makeGround, planLinks } from './v16-ground.mjs'
+import { legalize } from './v16-ledges.mjs'
 import { planLadder, drawn } from './v16-ladder.mjs'
 import { graphOf, boundsOf, builtOf, tell } from './v16-graph.mjs'
 
 const [name = 'island', seedArg = '1', layer = 'joined', cache = null] = process.argv.slice(2), seed = Number(seedArg)
 if (!LAYERS.includes(layer)) throw new Error(`layer must be one of ${LAYERS.join(', ')}`)
 const SIZE = 256, RES = 4, dir = `public/world-v16/${name}`
-const slabs = layer === 'joined' ? JSON.parse(readFileSync('public/world-v16/slabs/index.json', 'utf8')) : null
+const slabs = layer === 'joined' ? JSON.parse(readFileSync('public/world-v16/slabs/index.json', 'utf8')) : null, prior = slabs ? new Float32Array(readFileSync('public/world-v16/slabs/dents.bin').buffer.slice(0)) : null
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true })
 
 let t = Date.now()
 const lap = (what) => { console.log(`${what}: ${((Date.now() - t) / 1000).toFixed(1)} s, rss ${(process.memoryUsage().rss / 1e6).toFixed(0)} MB`); t = Date.now() }
-const world = makeWorld(seed), plan = makePlan(seed, { layer, world })
+const world = makeWorld(seed), plan = makePlan(seed, { layer, world, dents: prior })
 lap(`plan, ${plan.stats.rooms} rooms`)
 if (slabs && slabs.sig !== plan.sig) throw new Error(`joined plan ${plan.sig} is not the slabs bake's ${slabs.sig}: bake slabs again first`)
 const G = layer === 'slabs' || layer === 'joined' ? makeGround(plan, 1, cache) : null
 // The flood crosses ladders, bridges and tunnels only as links joined on this ground; a ladder with an end on no ground is not drawn.
+if (G) {
+  const { dents, lines } = legalize(plan, G, { start: prior, links: () => planLinks(G, plan) })
+  writeFileSync(`${dir}/dents.bin`, Buffer.from(dents.buffer))
+  lap(`ledges: ${lines[lines.length - 1]}; ${dents.length / 6} dents`)
+}
 if (G) { const { faults } = planLinks(G, plan, true); lap(`ground: ${faults.length} built ends on no ground, ${plan.ladders.filter((L) => L.off).length} ladders off`) }
 
 const tiles = [], edge = Math.ceil(HALF / SIZE) * SIZE
@@ -94,5 +100,5 @@ if (G) {
   writeFileSync(`${dir}/graph.bin`, Buffer.from(graph.buffer))
 }
 const start = { x: plan.start.x, y: plan.floorAt(plan.start.x, plan.start.z), z: plan.start.z }
-writeFileSync(`${dir}/index.json`, JSON.stringify({ seed, layer, sig: plan.sig, sun: SUN, size: SIZE, res: RES, tiles, trees: trees.length / 5, boulders, bridges, arches, tunnels, ladders, start, stats: plan.stats, shape }))
+writeFileSync(`${dir}/index.json`, JSON.stringify({ seed, layer, sig: plan.sig, sun: SUN, size: SIZE, res: RES, tiles, dents: G ? 1 : 0, trees: trees.length / 5, boulders, bridges, arches, tunnels, ladders, start, stats: plan.stats, shape }))
 lap(`${trees.length / 5} trees, ${bridges.length} bridges, ${arches.length} arches, ${tunnels.length} tunnels, ${ladders.length} ladders, ${graph[0]} room nodes and ${graph[1] + graph[2]} way segments, index`)

@@ -1,5 +1,6 @@
 // The v16 walk gate, on the ground as built: nothing traps a walker, no more than ISLE of ground lies cut off in one piece, everything built stands on main ground and is needed, no ladder stands in water, no face stands in the slope band, no ledge stands in a forbidden band past a transition, the ground walks as the plan's graph says, each sector holds about six slides, and the sectors hold their biomes, desert and swamp compact. node scripts/check-v16-walk.mjs [seed = 1] [--res 1] [--strict] [--slabs] [--cache file] [--why] [--at x,z[,half]]... [--heights]
 // It reads the built ground (scripts/v16-ground.mjs), joins what the plan built, and floods; nothing repairs the ground after the plan. Method and thresholds: design/pocket/14-terrain-v9.md, "The walk gate"; what v11 lets stand in the band and its clear graph: 16-terrain-v11.md.
+import { readFileSync } from 'node:fs'
 import { makePlan, makeColumn, ISLE } from '../src/v16/plan.js'
 import { makeField } from '../src/v16/field.js'
 import { boreAt } from '../src/v16/column.js'
@@ -10,7 +11,7 @@ import { graphOf, builtOf, tell } from './v16-graph.mjs'
 
 const args = process.argv.slice(2), opt = (name, d) => { const i = args.indexOf(`--${name}`); return i < 0 ? d : Number(args[i + 1]) }
 const seed = Number(args[0] && !args[0].startsWith('--') ? args[0] : 1), RES = opt('res', 1), strict = args.includes('--strict'), why = args.includes('--why')
-const world = makeWorld(seed), t0 = Date.now(), layer = args.includes('--slabs') ? 'slabs' : 'joined', plan = makePlan(seed, { layer, world })
+const world = makeWorld(seed), t0 = Date.now(), layer = args.includes('--slabs') ? 'slabs' : 'joined', plan = makePlan(seed, { layer, world, dents: new Float32Array(readFileSync(`public/world-v16/${layer}/dents.bin`).buffer.slice(0)) }) // the bake's ledge dents (scripts/v16-ledges.mjs)
 const G = makeGround(plan, RES, args.includes('--cache') ? args[args.indexOf('--cache') + 1] : null), { N, H, FLAG, biome } = G
 console.log(`floors at ${RES} m: ${((Date.now() - t0) / 1000).toFixed(0)} s`)
 const { built, faults } = planLinks(G, plan, true)

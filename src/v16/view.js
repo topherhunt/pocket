@@ -229,7 +229,7 @@ function lod() {
     if (wi < 0) {
       if (L !== cur && learning) break
       learning++
-      free.pop().postMessage({ bake: L.name, seed: L.index.seed, layer: L.index.layer })
+      free.pop().postMessage({ bake: L.name, seed: L.index.seed, layer: L.index.layer, dents: L.dents })
       continue
     }
     const id = nextId++
@@ -463,7 +463,8 @@ const load = (name) => {
     const base = `/world-v16/${name}`, got = await fetch(`${base}/index.json`)
     if (!got.ok) { hudText.textContent = `No bake named "${name}" in public/world-v16. Bake it: node --max-old-space-size=2500 scripts/v16-bake.mjs ${name} 1 joined`; throw new Error(`no bake at ${base}`) }
     const index = await got.json(), S = index.stats, K = S.kinds
-    const L = { name, base, index, group: new THREE.Group(), roots: null, shown: [], paths: null, stale: false, about: !S.trails ? `v16 "${name}", seed ${index.seed}: the land before any room or path is cut` : `v16 "${name}", seed ${index.seed}: ${S.rooms} rooms, ${S.unreached} lands of 100 m2 or more unreached, ${S.onward} links leading a dead end onward, ${S.ladders} ladders, ${S.tunnels} tunnels, ${K.arch} rock arches, ${K.log} logs, ${K.plank} plank walks, ${K.rope} rope bridges, ${K.bar} sandbars; ${((100 * S.homeCells) / S.cells).toFixed(1)}% of standable ground joined to the start` }
+    const dents = index.dents ? new Float32Array(await (await fetch(`${base}/dents.bin`)).arrayBuffer()) : null // the bake's ledge dents (scripts/v16-ledges.mjs)
+    const L = { name, base, index, dents, group: new THREE.Group(), roots: null, shown: [], paths: null, stale: false, about: !S.trails ? `v16 "${name}", seed ${index.seed}: the land before any room or path is cut` : `v16 "${name}", seed ${index.seed}: ${S.rooms} rooms, ${S.unreached} lands of 100 m2 or more unreached, ${S.onward} links leading a dead end onward, ${S.ladders} ladders, ${S.tunnels} tunnels, ${K.arch} rock arches, ${K.log} logs, ${K.plank} plank walks, ${K.rope} rope bridges, ${K.bar} sandbars; ${((100 * S.homeCells) / S.cells).toFixed(1)}% of standable ground joined to the start` }
     L.group.visible = false; scene.add(L.group)
     L.roots = await Promise.all(index.tiles.map(async (t) => {
       const n = makeNode(L, t.x, t.z, 3, t.ymin, t.ymax)

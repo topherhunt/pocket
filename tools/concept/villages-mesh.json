@@ -7,6 +7,7 @@
     {
       "id": "forest-alchemist",
       "heightM": 11,
+      "doors": [{"x": [-1.6,0.25], "y": [0,2.6], "z": [1.65,2.88]}],
       "from": {
         "image": "villages-v2/forest-shops.jpg",
         "crop": [
@@ -21,6 +22,7 @@
     {
       "id": "forest-trading-post",
       "heightM": 6.6,
+      "doors": [{"x": [-2.05,-0.45], "y": [0,2.75], "z": [2.29,3.5]}],
       "from": {
         "image": "villages-v2/forest-shops.jpg",
         "crop": [
@@ -35,6 +37,7 @@
     {
       "id": "snow-dragon-longhouse",
       "heightM": 7.5,
+      "doors": [{"x": [-1,1], "y": [0,2.55], "z": [1.89,2.66]}, {"x": [4,4.85], "y": [0,2.95], "z": [-1,1.05]}, {"x": [-5.38,-3.81], "y": [0,2.85], "z": [-0.95,0.9]}],
       "from": {
         "image": "villages-v2/snow-houses-b.jpg",
         "crop": [
@@ -49,6 +52,7 @@
     {
       "id": "forest-inn",
       "heightM": 12,
+      "doors": [{"x": [-0.85,0.75], "y": [0,1.75], "z": [1.17,2.16]}],
       "from": {
         "image": "villages-v2/forest-inns.jpg",
         "crop": [
@@ -63,6 +67,7 @@
     {
       "id": "forest-enchanter",
       "heightM": 10,
+      "doors": [{"x": [-0.8,0.95], "y": [0,2.6], "z": [1.93,3.31]}],
       "from": {
         "image": "villages-v2/forest-shops.jpg",
         "crop": [
@@ -77,6 +82,8 @@
     {
       "id": "forest-handler",
       "heightM": 9.5,
+      "doors": [{"x": [-2.35,2.35], "y": [0,3.95], "z": [3.85,4.46]}, {"x": [-2.2,2.35], "y": [0,3.95], "z": [-4.91,-4.35]}],
+      "occluders": [{"x": [-1.5,1.5], "y": [4.9,7.6], "z": [3.2,3.98], "open": "+z"}, {"x": [-1.5,1.5], "y": [4.9,7.6], "z": [-4.52,-3.5], "open": "-z"}],
       "from": {
         "image": "villages-v2/forest-shops.jpg",
         "crop": [
@@ -91,6 +98,7 @@
     {
       "id": "snow-enchanter",
       "heightM": 9,
+      "doors": [{"x": [-0.9,0.85], "y": [0,2.7], "z": [2.4,3.88]}],
       "from": {
         "image": "villages-v2/snow-shops.jpg",
         "crop": [
@@ -105,6 +113,7 @@
     {
       "id": "snow-alchemist",
       "heightM": 10,
+      "doors": [{"x": [1.62,2.74], "y": [0,2.05], "z": [-0.2,1.25]}, {"x": [-0.45,0.5], "y": [2.85,4.7], "z": [2.11,2.62]}],
       "from": {
         "image": "villages-v2/snow-shops.jpg",
         "crop": [
@@ -119,6 +128,8 @@
     {
       "id": "snow-handler",
       "heightM": 8.5,
+      "doors": [{"x": [-1.85,1.85], "y": [0,3.25], "z": [3.09,3.67]}, {"x": [-1.95,1.95], "y": [0,3.25], "z": [-3.62,-3.02]}],
+      "occluders": [{"x": [-1,1], "y": [3.95,6.35], "z": [2.2,3.2], "open": "+z"}, {"x": [-1,1], "y": [3.95,6.35], "z": [-3.2,-2.2], "open": "-z"}],
       "from": {
         "image": "villages-v2/snow-shops.jpg",
         "crop": [
@@ -133,6 +144,8 @@
     {
       "id": "snow-trading-post",
       "heightM": 7,
+      "doors": [{"x": [1.48,2.47], "y": [0,2.45], "z": [0.55,2.4]}],
+      "occluders": [{"x": [0.6,1.55], "y": [0.9,2.6], "z": [-2.5,0.15], "open": "+x"}],
       "from": {
         "image": "villages-v2/snow-shops.jpg",
         "crop": [
@@ -147,6 +160,7 @@
     {
       "id": "snow-inn",
       "heightM": 10,
+      "doors": [{"x": [-0.7,0.75], "y": [0,1.75], "z": [2.43,3.36]}, {"x": [-0.6,0.8], "y": [0,1.75], "z": [-3.99,-2.56]}],
       "from": {
         "image": "villages-v2/snow-inns.jpg",
         "crop": [

@@ -40,7 +40,7 @@ const CROSS = { detour: 10, far: 250, rungs: 2.4, gap: 18, seg: 140, rooms: 3, c
 const SPAN = { detour: 6, far: 170, gap: 16, most: 900, reach: 72 } // a bridge must save a walk of detour x its cost and at least far (m) and stand gap from the next; walks are measured out to most (m); reach: the longest gap a candidate looks across (m)
 
 /** layer (world.js LAYERS) stops the plan early: 'macro', 'land' and 'coast' are one unjoined room per biome that keeps the land's surface; 'slabs' and 'joined' are the same joined plan, cut from the coast layer's land (field.js refines the faces of the joined one only). */
-export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) } = {}) {
+export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), dents = null } = {}) {
   const slabbed = layer === 'slabs' || layer === 'joined'
   const S = seed * 1000 + 500, rand = rng(seed * 7919 + 13), bare = !slabbed, LAND = slabbed ? 'coast' : layer
   /** The land's own surface on this layer, with its fine jitter (world.grain) as the tiles draw it. */
@@ -483,16 +483,18 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) }
     return floorR(p.b, x, z) - floorR(p.a, x, z) + (rB[p.a] === rB[p.b] ? 0 : DETAIL[rB[p.b]](x, z) - DETAIL[rB[p.a]](x, z))
   }
   let snapping = false // set once the planes are final: column() then holds each ledge to its class
-  /** The step as column() lays it once the planes are final (ledge classes and all), or the plane step where the column holds only one of the two rooms. */
+  // A border is crossed only where both floors stand clear of the sea: one opened on the seabed joins two rooms by no ground at all. Before the planes are final that is read off the planes (DRY); after, off the floors as column() lays them, beach and all, down to the walker's sea line (WET, scripts/v16-ground.mjs), and a swamp channel's border counts only where its channel has died out.
+  const DRY = 0.5, WET = 0.25
+  /** The step at border sample i of a pair as column() lays it once the planes are final (ledge classes and all), the plane step where the column holds only one of the two rooms, or NaN where the border is under water. */
   const stepNow = (p, i) => {
     column(p.s[i * 2], p.s[i * 2 + 1], C3)
     let fa = NaN, fb = NaN
     for (let q = 0; q < C3.n; q++) { if (C3.r[q] === p.a) fa = C3.f[q]; else if (C3.r[q] === p.b) fb = C3.f[q] }
-    return fa === fa && fb === fb ? fb - fa : stepAt(p, i)
+    if (fa !== fa || fb !== fb) return Math.min(floorR(p.a, p.s[i * 2], p.s[i * 2 + 1]), floorR(p.b, p.s[i * 2], p.s[i * 2 + 1])) < DRY ? NaN : stepAt(p, i)
+    return Math.min(fa, fb) < (p.channel ? rW[p.a] - 0.5 : WET) ? NaN : fb - fa
   }
-  // A border is crossed only where both floors stand clear of the sea (the walker's sea line is 0.2 m): one opened on the seabed joins two rooms by no ground at all.
-  const DRY = 0.5
-  const measure = (p) => { const step = snapping ? stepNow : stepAt; p.need = 1e9; for (let i = 0; i < p.s.length / 2; i++) { const x = p.s[i * 2], z = p.s[i * 2 + 1]; if (Math.min(floorR(p.a, x, z), floorR(p.b, x, z)) < DRY) continue; const d = Math.abs(step(p, i)); if (d < p.need) { p.need = d; p.at = i } } }
+  const stepThen = (p, i) => (Math.min(floorR(p.a, p.s[i * 2], p.s[i * 2 + 1]), floorR(p.b, p.s[i * 2], p.s[i * 2 + 1])) < DRY ? NaN : stepAt(p, i))
+  const measure = (p) => { const step = snapping ? stepNow : stepThen; p.need = 1e9; for (let i = 0; i < p.s.length / 2; i++) { const d = Math.abs(step(p, i)); if (d < p.need) { p.need = d; p.at = i } } }
   const walks = (p) => !rNat[p.a] && !rNat[p.b]
   for (const p of pairs) if (walks(p)) measure(p)
 
@@ -725,7 +727,35 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) }
       }
     }
     if (fills.length) lay(x, z, cf, n)
+    if (dent) for (let i = 0; i < n; i++) if (cr[i] >= 0) cf[i] += dentOf(x, z, cr[i])
     return out
+  }
+  // Ledge dents (scripts/v16-ledges.mjs): the bake's moves of a room's floor on one side of a ledge it found in a forbidden band or out of a trap, as x, z, room, metres, ux, uz each; u is a unit vector pointing away from the ledge. A floor takes its own side's seeds, the nearest weighing most, in full at the ledge and fading out over DENT m into the room but ALONG m along the ledge, so a stretch of ledge moved never drags the legal stretch beside it.
+  const DENT = 8, ALONG = 3, DB = 8, DN = Math.ceil((2 * HALF) / DB), DS = 6
+  let dent = null
+  const setDents = (a) => {
+    if (!a || !a.length) { dent = null; return }
+    const n = a.length / DS, cnt = new Int32Array(DN * DN + 1), bucket = (k) => Math.floor((a[k + 1] + HALF) / DB) * DN + Math.floor((a[k] + HALF) / DB)
+    for (let k = 0; k < n; k++) cnt[bucket(k * DS) + 1]++
+    for (let b = 0; b < DN * DN; b++) cnt[b + 1] += cnt[b]
+    const at = cnt.slice(), list = new Int32Array(n)
+    for (let k = 0; k < n; k++) list[at[bucket(k * DS)]++] = k * DS
+    dent = { a, start: cnt, list }
+  }
+  const dentOf = (x, z, r) => {
+    const { a, start, list } = dent, bi = Math.floor((x + HALF) / DB), bj = Math.floor((z + HALF) / DB)
+    let sw = 0, sv = 0, near = 1
+    for (let j = Math.max(0, bj - 1); j <= Math.min(DN - 1, bj + 1); j++) for (let i = Math.max(0, bi - 1); i <= Math.min(DN - 1, bi + 1); i++) {
+      for (let q = start[j * DN + i], end = start[j * DN + i + 1]; q < end; q++) {
+        const k = list[q], dx = x - a[k], dz = z - a[k + 1]
+        if (a[k + 2] !== r) continue
+        const ul = Math.hypot(a[k + 4], a[k + 5]), across = (dx * a[k + 4] + dz * a[k + 5]) / ul, e = Math.hypot(Math.max(0, across) / DENT, (dx * a[k + 5] - dz * a[k + 4]) / ul / ALONG)
+        if (e >= 1 || across < -1) continue
+        const w = smoothstep(-1, 0, across) / (dx * dx + dz * dz + 1)
+        sw += w; sv += w * a[k + 3]; near = Math.min(near, e)
+      }
+    }
+    return sw > 0 ? (sv / sw) * smoothstep(1, 0, near) : 0
   }
   /** The plan's floor at (x, z): its room's plane with detail, channel and shore. */
   const floorAt = (x, z) => column(x, z).f[0]
@@ -743,7 +773,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) }
     const kinds = { log: 0, plank: 0, rope: 0, arch: 0, bar: 0 }
     const stats = { sites: NS, rooms: NR, trails, trailCells, ladders: 0, tunnels: 0, kinds }
     const rooms = { n: NR, biome: rB, cells: rN, a: rA, gx: rGx, gz: rGz, cx: rCx, cz: rCz, rock: rNat, sand: rSand, pit: rPit, trail: rTrail, water: rW, home: more.home ?? new Uint8Array(NR) }
-    return { seed, layer, S, world, grain, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], fills, boxes: [], isles: [], lost: [], slides, slipAt, slideAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, floorAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
+    return { seed, layer, S, world, grain, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], fills, boxes: [], isles: [], lost: [], slides, slipAt, slideAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, setDents, floorAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
   }
   if (bare) return finish({})
 
@@ -782,7 +812,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) }
   for (const p of pairs) {
     if (!walks(p)) continue
     measure(p)
-    if (p.channel ? p.link : p.need <= STEP) { p.open = true; p.via = p.channel ? 'water' : 'level'; join(p.a, p.b, cdist(p.a, p.b)) } else if (p.link) unclosed++
+    if ((p.channel && p.link) || p.need <= STEP) { p.open = true; p.via = p.channel && p.link ? 'water' : 'level'; join(p.a, p.b, cdist(p.a, p.b)) } else if (p.link) unclosed++
   }
 
   // Everything built on the ground reserves a rectangle (cx, cz, axis, half length, half width, y0..y1); no two may touch unless one passes well over the other, and two tunnels or two arches (rock: the field holds one of each per column) not even then.
@@ -1193,7 +1223,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) }
       let best = null
       for (let i = 0; i < p.s.length / 2; i += 2) {
         const h = Math.abs(stepNow(p, i))
-        if (h < CHUTE.h[0] || h > CHUTE.h[1]) continue
+        if (!(h >= CHUTE.h[0] && h <= CHUTE.h[1])) continue
         const [hi, lo, nx, nz] = side(p, i), x0 = p.s[i * 2], z0 = p.s[i * 2 + 1], e = rim(x0 + nx * 4, z0 + nz * 4, x0 - nx * 4, z0 - nz * 4, hi)
         if (e === null) continue
         const ax = x0 + nx * (4 - 8 * e), az = z0 + nz * (4 - 8 * e)
@@ -1254,5 +1284,6 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed) }
 
   let sig = NS * 31 + NR + ladders.length * 7 + tunnels.length * 13 + bridges.length * 17 + arches.length * 19 + slides.length * 23 + stats.walled * 29
   for (let r = 0; r < NR; r += 7) sig = (Math.imul(sig, 31) + Math.round(rA[r] * 100)) | 0
+  setDents(dents)
   return finish({ pairs, links, bridges, arches, tunnels, ladders, boxes, stats, sig, home, isles, lost, drops: drops.map((d) => ({ a: d.hi, b: d.lo, x: d.x, z: d.z, nx: d.nx, nz: d.nz })) })
 }

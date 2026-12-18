@@ -28,6 +28,9 @@ SEAL_RES = 192
 RUNGS = [(res, snap) for res in (SEAL_RES, 128, 96, 64) for snap in (1.5, 0.5)]   # seal cells along the longest side, and how many of them a vertex may snap
 HIDDEN = 0.02          # a face seen from less than this share of the sky is hidden, unless glimpsed() finds it
 MAX_CROSSINGS = 0.05   # of the triangles; opaque ones crossing at a seam do not show
+DOOR_K = 2.0           # a building's doors and doorframes: their texel density over the rest's
+RIM_M = 0.15           # an occluder's band at its open side, which may show through the opening
+SKIN_M = 0.15          # past the seal's skin round an occluder's wall (2 to 3 cells), where its leak test starts
 
 
 def grounded_grid(dense, res, close):
@@ -196,9 +199,11 @@ def prop_mesh(dense, tris, size):
     return best[1], finest, best[2]
 
 
-def building_mesh(dense, tris, eye, size):
-    # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show.
+def building_mesh(dense, tris, eye, size, check=None):
+    # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show. check: run on the sealed mesh.
     base, info = sealed(dense, size)
+    if check:
+        check(base)
     keep = seen(base, size, eye, 48, False) > HIDDEN
     keep = with_neighbours(base, keep | glimpsed(base, ~keep, size, eye, False), 3)
     area = A.face_areas(base)
@@ -243,6 +248,108 @@ def corners(obj):
     return A.verts(obj)[A.tris_of(obj)]
 
 
+def game_frame(dense, height):
+    # Between the dense mesh's units and the manifest's game metres: x right, y up from its lowest point, z toward its front, x and z
+    # from the middle of its footprint.
+    co = A.verts(dense)
+    lo, hi = co.min(0), co.max(0)
+    s, mid = float(hi[2] - lo[2]) / height, (lo + hi) / 2
+    to_dense = lambda g: np.stack([mid[0] + g[..., 0] * s, mid[1] - g[..., 2] * s, lo[2] + g[..., 1] * s], -1)
+    to_game = lambda p: np.stack([(p[..., 0] - mid[0]) / s, (p[..., 2] - lo[2]) / s, (mid[1] - p[..., 1]) / s], -1)
+    return to_dense, to_game
+
+
+def in_boxes(g, boxes):
+    inside = np.zeros(len(g), bool)
+    for b in boxes:
+        inside |= np.all([(g[:, k] >= b[a][0]) & (g[:, k] <= b[a][1]) for k, a in enumerate('xyz')], 0)
+    return inside
+
+
+# An occluder's faces as corners (bit 4 x, 2 y, 1 z) by the side they close.
+BOX_SIDES = {'-x': (0, 1, 3, 2), '+x': (4, 6, 7, 5), '-y': (0, 4, 5, 1), '+y': (2, 3, 7, 6), '-z': (0, 2, 6, 4), '+z': (1, 5, 7, 3)}
+
+
+def add_occluders(dense, boxes, to_dense):
+    # Black boxes, open toward a see-through opening, joined into the dense mesh before the seal: the seal then closes the building
+    # behind them, and the bake gives them black texels.
+    verts, faces = [], []
+    for b in boxes:
+        corners = np.array([[b['x'][i >> 2 & 1], b['y'][i >> 1 & 1], b['z'][i & 1]] for i in range(8)], float)
+        faces += [[len(verts) + c for c in BOX_SIDES[side]] for side in BOX_SIDES if side != b['open']]
+        verts += to_dense(corners).tolist()
+    me = bpy.data.meshes.new('occluders')
+    me.from_pydata(verts, [], faces)
+    mat = bpy.data.materials.new('occluder')
+    mat.use_nodes = True
+    R.principled(mat).inputs['Base Color'].default_value = (0, 0, 0, 1)
+    me.materials.append(mat)
+    obj = bpy.data.objects.new('occluders', me)
+    bpy.context.collection.objects.link(obj)
+    R.triangulate(obj)
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    dense.select_set(True)
+    bpy.context.view_layer.objects.active = dense
+    bpy.ops.object.join()
+
+
+def check_enclosed(base, boxes, to_dense):
+    # Every occluder stays inside the sealed building: no ray from just past the seal's skin round its walls, away from its open side's
+    # band, may reach the sky or the ground beyond the footprint. Run on the dense mesh it would fail on cracks the seal closes.
+    bvh = BVHTree.FromObject(base, bpy.context.evaluated_depsgraph_get())
+    co = A.verts(base)
+    ground, foot_lo, foot_hi = co[:, 2].min(), co.min(0)[:2], co.max(0)[:2]
+    dirs = sphere(96)
+    for n, b in enumerate(boxes):
+        lo, hi = np.array([b[a][0] for a in 'xyz']), np.array([b[a][1] for a in 'xyz'])
+        open_axis, open_end = 'xyz'.index(b['open'][1]), (hi if b['open'][0] == '+' else lo)['xyz'.index(b['open'][1])]
+        for side in BOX_SIDES:
+            if side == b['open']:
+                continue
+            k = 'xyz'.index(side[1])
+            axes = [np.arange(lo[a] + 0.05, hi[a], 0.1) for a in range(3)]
+            axes[k] = np.array([(hi if side[0] == '+' else lo)[k] + (SKIN_M if side[0] == '+' else -SKIN_M)])
+            g = np.stack(np.meshgrid(*axes, indexing='ij'), -1).reshape(-1, 3)
+            g = g[np.abs(g[:, open_axis] - open_end) > RIM_M]
+            out = Vector(to_dense(np.eye(3)[k] * (1 if side[0] == '+' else -1)) - to_dense(np.zeros(3))).normalized()
+            for q, p in zip(g, to_dense(g)):
+                p = Vector(p)
+                for d in dirs:
+                    if d.dot(out) <= 0.05:
+                        continue
+                    if d.z < 0:
+                        reach = (p.z - ground) / -d.z
+                        land = np.array((p + d * reach)[:2])
+                        if bvh.ray_cast(p, d, reach)[0] is not None or np.all((land > foot_lo) & (land < foot_hi)):
+                            continue
+                    elif bvh.ray_cast(p, d)[0] is not None:
+                        continue
+                    raise RuntimeError(f'occluder {n} shows outside the building: a ray from its {side} wall at {np.round(q, 2).tolist()} m '
+                                       f'along {[round(c, 2) for c in d]} gets out')
+
+
+def door_ratio(uv, low, door):
+    area = A.face_areas(low)
+    return W.density(uv, area, door) / W.density(uv, area, ~door)
+
+
+def door_layout(low, r, px, door, pages):
+    # W.layout with the doors' floor raised until they come out at DOOR_K times the rest's density: unlapping a folded chart after the
+    # floor is met can take back up to a tenth of it. A floor k / sqrt(1 + (k^2 - 1) f) over the whole mesh, f the doors' share of the
+    # area, is exactly k times the rest's.
+    area = A.face_areas(low)
+    f = float(area[door].sum() / area.sum())
+    k = DOOR_K * 1.02
+    for _ in range(4):
+        uv, info = W.layout(low, r, px, (door, k / math.sqrt(1 + (k ** 2 - 1) * f)), pages)
+        got = door_ratio(uv, low, door)
+        if got >= DOOR_K:
+            return uv, info
+        k *= DOOR_K / got * 1.02
+    raise RuntimeError(f'the doors come out at {got:.2f} times the rest\'s texel density, short of {DOOR_K}')
+
+
 def plain_layout(base, r, px):
     # error_texels.py's layout: whole charts each at one density, by what a coarser texture would lose there.
     uv, ix, fc, vc = E.even_charts(base, px * 2, 4, np.zeros(len(base.data.polygons), bool))
@@ -268,6 +375,8 @@ def main():
     p.add_argument('--px', type=int, required=True)
     p.add_argument('--any-way-up', action='store_true', help='seen from below too: held, or lying rolled')
     p.add_argument('--building', action='store_true')
+    p.add_argument('--doors', type=json.loads, default=[], help='a building: boxes in game metres (game_frame) round its doors and doorframes')
+    p.add_argument('--occluders', type=json.loads, default=[], help="a building: boxes in game metres to close behind its see-through openings, each with the side it is open on ('+z')")
     p.add_argument('--pages', type=int, default=1, help='a plant: its map ships as pages x pages flora layers (warp_texels.nest)')
     p.add_argument('--against', help='the shipped GLB, scored the same way')
     a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -280,10 +389,15 @@ def main():
     span = np.ptp(A.verts(dense), axis=0)
     size = float(span.max())
     eye = EYE_M * (float(span[2]) / a.height if a.height else size / a.longest)
+    if a.doors or a.occluders:
+        to_dense, to_game = game_frame(dense, a.height)
+    if a.occluders:
+        add_occluders(dense, a.occluders, to_dense)
     if a.tris is None:
         low, base, mesh = dense, None, {'kept': True}
     else:
-        low, base, mesh = building_mesh(dense, a.tris, eye, size) if a.building else prop_mesh(dense, a.tris, size)
+        check = (lambda base: check_enclosed(base, a.occluders, to_dense)) if a.occluders else None
+        low, base, mesh = building_mesh(dense, a.tris, eye, size, check) if a.building else prop_mesh(dense, a.tris, size)
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)
@@ -294,6 +408,13 @@ def main():
     E.log('reference', reached=r['reached'])
 
     metrics = {'mesh': mesh, 'reached': r['reached'], 'textures': {}}
+    door = None
+    if a.doors:
+        door = in_boxes(to_game(A.face_centres(low)), a.doors)
+        if not door.any():
+            raise RuntimeError(f'no face lies in the door boxes {a.doors}')
+        area = A.face_areas(low)
+        metrics['doorShare'] = round(float(area[door].sum() / area.sum()), 3)
     if a.against:
         old = A.import_mesh(a.against, 'old', merge=True)
         image = E.image_array(A.image_of(old))
@@ -305,7 +426,10 @@ def main():
         E.log('before', **metrics['before'])
     for name, px in (('mesh', a.px), *((('plain-512', 512), ('plain-256', 256)) if a.building else ())):
         t = time.time()
-        uv, info = W.layout(low, r, px, pages=a.pages) if name == 'mesh' else (plain_layout(low, r, px), {})
+        uv, info = door_layout(low, r, px, door, a.pages) if name == 'mesh' and door is not None else \
+            W.layout(low, r, px, None, a.pages) if name == 'mesh' else (plain_layout(low, r, px), {})
+        if door is not None:
+            info['doorDensity'] = round(door_ratio(uv, low, door), 2)
         obj = R.copy_of(low, name)
         W.apply(obj, uv, W.solve(r, uv, px, steps=40 if name == 'mesh' else 0), name)
         if a.tris is not None:
