@@ -15,7 +15,7 @@
    - **Done:**
      - Every non-human form has a mesh source, a TRELLIS mesh, a rig and the full clip set (idle, walk, run or slither, alert, eat-down/loop/up, sleep-in/idle, attack, flinch). That's 149 rigs: the roster's 150 forms less one.
      - `node scripts/check-anim.mjs` is green and `npm run build` passes.
-     - Rig workflow, faults and tuning: 44-rig-kit.md. Review on `/assets.html#<id>` once each form is packed.
+     - Rig workflow, faults and tuning: 44-rig-kit.md. Review on `/models.html#<id>` once each form is packed.
    - **Left:**
      - Every form reaches the game through the ship step below once `rig-kit pack` has written its `tools/creatures/work/<id>/rigged.glb` (gitignored).
      - The ship step is built: `tools/creatures/ship-roster.mjs` writes `public/creatures/roster/` (149 forms, 2 LODs each, one atlas, a pose texture; 17 MB), and `src/v2/render/wild-creatures.js` draws it. See [wildlife/renderer.md](../wildlife/renderer.md). Open on this side: the 24 forms with no measured walk or run speed, the 11 forms on a defaulted size, and the pose texture's 10 MB.

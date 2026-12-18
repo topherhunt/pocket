@@ -7,20 +7,156 @@
     {
       "id": "forest-alchemist",
       "heightM": 11,
-      "from": { "image": "villages-v2/forest-shops.jpg", "crop": [355, 165, 315, 440] },
+      "from": {
+        "image": "villages-v2/forest-shops.jpg",
+        "crop": [
+          355,
+          165,
+          315,
+          440
+        ]
+      },
       "prompt": "The reference picture shows the alchemist's shop of an old forest village. Redraw this one building by itself, without its hanging sign and bracket: a crooked two-storey timber-frame house of thick dark beams with mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, green windows, a brick chimney, and a huge round copper potion still sitting in the roof, its bent swan neck drawn as one very thick pipe that curves over and plunges back into the roof."
     },
     {
       "id": "forest-trading-post",
       "heightM": 6.6,
-      "from": { "image": "villages-v2/forest-shops.jpg", "crop": [1005, 295, 350, 330] },
+      "from": {
+        "image": "villages-v2/forest-shops.jpg",
+        "crop": [
+          1005,
+          295,
+          350,
+          330
+        ]
+      },
       "prompt": "The reference picture shows the trading post of an old forest village. Redraw this one building by itself, without its hanging sign and bracket, and without the barrels, crates and sacks. Widen its front so that two things stand side by side in the front wall: on the left, a round-topped plank front door with a stone step; on the right, a wide serving hatch with a thick wooden counter under a big red-and-white striped awning, the awning drawn as one thick solid slab of heavy canvas with broad stripes, joined to the wall along its whole top edge. A crooked one-and-a-half-storey timber-frame house of thick dark beams with mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves and one dormer, rough stone footings, amber windows."
     },
     {
       "id": "snow-dragon-longhouse",
       "heightM": 7.5,
-      "from": { "image": "villages-v2/snow-houses-b.jpg", "crop": [76, 330, 304, 245] },
+      "from": {
+        "image": "villages-v2/snow-houses-b.jpg",
+        "crop": [
+          76,
+          330,
+          304,
+          245
+        ]
+      },
       "prompt": "The reference picture shows a family longhouse in a snowbound northern village with a mild viking flavour. Redraw this one building by itself: a long one-storey log house of fat dark logs on stone footings, a steep blue-grey shingle roof heaped with thick smooth snow, its curved ridge sweeping like a ship's keel up to a big carved wooden dragon head at each end, the heads drawn larger, with thick necks, blunt horns and bold simple jaws. Carved red-painted trim runs along the gable and around every door and window. The front gable has a plank door, the long side has a second door and amber windows, and a stout stone chimney rises from the roof."
+    },
+    {
+      "id": "forest-inn",
+      "heightM": 12,
+      "from": {
+        "image": "villages-v2/forest-inns.jpg",
+        "crop": [
+          62,
+          145,
+          318,
+          485
+        ]
+      },
+      "prompt": "The reference picture shows the inn of an old forest village. Redraw this one building by itself, without its hanging sign and bracket: a wide three-storey lodge, a crooked timber-frame building of thick dark beams with mustard-yellow plaster walls, sagging mossy green shingle roofs with fat curled eaves, rough stone footings. The second storey juts out past the ground floor all round on thick beams. Several dormers with amber windows sit in the roof, and a timber-framed tower with its own little gabled roof rises out of the middle of the roof, crowned at its peak by one big lit lantern drawn as a thick solid lamp. A wide arched double plank door with a stone step, amber windows."
+    },
+    {
+      "id": "forest-enchanter",
+      "heightM": 10,
+      "from": {
+        "image": "villages-v2/forest-shops.jpg",
+        "crop": [
+          95,
+          200,
+          275,
+          400
+        ]
+      },
+      "prompt": "The reference picture shows the enchanter's shop of an old forest village. Redraw this one building by itself, without its hanging sign and bracket: a narrow two-storey house, a crooked timber-frame building of thick dark beams with mustard-yellow plaster walls, sagging mossy green shingle roofs with fat curled eaves, rough stone footings. A big cluster of thick purple crystals grows out of the roof, each crystal a fat solid block with blunt facets, all joined at their base into the shingles, and a few smaller purple crystals sit at the foot of the walls beside the door. A round-topped plank door in a stone arch, small arched windows glowing violet."
+    },
+    {
+      "id": "forest-handler",
+      "heightM": 9.5,
+      "from": {
+        "image": "villages-v2/forest-shops.jpg",
+        "crop": [
+          648,
+          290,
+          345,
+          310
+        ]
+      },
+      "prompt": "The reference picture shows the creature handler's barn of an old forest village. Redraw this one building by itself, without its hanging sign and bracket and without the fence and pen: a big barn, wider and taller than the houses around it, a crooked timber-frame building of thick dark beams with mustard-yellow plaster walls, sagging mossy green shingle roofs with fat curled eaves, rough stone footings. Its roof is a bent gambrel barn roof with one dormer, a hay loft opening with a hoist beam high in the front gable, and big double plank barn doors with iron straps across the front. Amber windows on the side."
+    },
+    {
+      "id": "snow-enchanter",
+      "heightM": 9,
+      "from": {
+        "image": "villages-v2/snow-shops.jpg",
+        "crop": [
+          95,
+          220,
+          295,
+          355
+        ]
+      },
+      "prompt": "The reference picture shows the enchanter's shop in a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without its hanging sign and bracket: a one-and-a-half-storey A-frame log cabin of fat dark logs on stone footings, a steep blue-grey shingle roof heaped with thick smooth snow, carved red-painted trim along the gables and around every door and window, and a stout stone chimney rising from the roof. A big cluster of thick purple crystals grows out of the snowy roof, each crystal a fat solid block with blunt facets, all joined at their base into the roof, and a few smaller purple crystals sit at the foot of the walls beside the door. A plank door, windows glowing violet."
+    },
+    {
+      "id": "snow-alchemist",
+      "heightM": 10,
+      "from": {
+        "image": "villages-v2/snow-shops.jpg",
+        "crop": [
+          372,
+          180,
+          292,
+          395
+        ]
+      },
+      "prompt": "The reference picture shows the alchemist's shop in a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without its hanging sign and bracket: a two-storey log house of fat dark logs on stone footings, a steep blue-grey shingle roof heaped with thick smooth snow, carved red-painted trim along the gables and around every door and window, and a stout stone chimney rising from the roof. A huge round copper potion still sits in the roof, its bent swan neck drawn as one very thick pipe that curves over and plunges back into the roof. A plank door with a stone step, green windows."
+    },
+    {
+      "id": "snow-handler",
+      "heightM": 8.5,
+      "from": {
+        "image": "villages-v2/snow-shops.jpg",
+        "crop": [
+          650,
+          280,
+          345,
+          300
+        ]
+      },
+      "prompt": "The reference picture shows the creature handler's barn in a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without its hanging sign and bracket and without the fence and pen: a big log barn, somewhat larger than the houses around it, of fat dark logs on stone footings, a steep blue-grey shingle roof heaped with thick smooth snow, carved red-painted trim along the gables and around every door and window, and a stout stone chimney rising from the roof. Its roof is a bent gambrel barn roof, a hay loft opening high in the front gable, and big red-trimmed double plank barn doors with crossed braces across the front. Amber windows on the side."
+    },
+    {
+      "id": "snow-trading-post",
+      "heightM": 7,
+      "from": {
+        "image": "villages-v2/snow-shops.jpg",
+        "crop": [
+          1015,
+          295,
+          340,
+          295
+        ]
+      },
+      "prompt": "The reference picture shows the trading post in a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without its hanging sign and bracket, and without the barrels, crates and sacks: a one-storey log house of fat dark logs on stone footings, a steep blue-grey shingle roof heaped with thick smooth snow, carved red-painted trim along the gables and around every door and window, and a stout stone chimney rising from the roof. Two things stand side by side in the front wall: on the left, a plank front door with a stone step; on the right, a wide serving hatch with a thick wooden counter under a big red-and-white striped awning, the awning drawn as one thick solid slab of heavy canvas with broad stripes, joined to the wall along its whole top edge. Amber windows."
+    },
+    {
+      "id": "snow-inn",
+      "heightM": 10,
+      "from": {
+        "image": "villages-v2/snow-inns.jpg",
+        "crop": [
+          685,
+          205,
+          310,
+          395
+        ]
+      },
+      "prompt": "The reference picture shows the inn of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without its hanging sign and bracket: a wide two-storey lodge with a log ground floor and half-timbered plaster upper gables, several steep gables of blue-grey shingles heaped with thick smooth snow, carved red-painted trim along every gable and around every door and window, and a stone chimney. A round log tower rises out of the roof, its little snowy roof crowned at its peak by one big lit lantern drawn as a thick solid lamp. A red-trimmed arched double plank door with stone steps, amber windows."
     }
   ]
 }

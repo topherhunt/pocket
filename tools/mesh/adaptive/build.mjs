@@ -1,6 +1,6 @@
 // Builds the shipped LOD0 of each named creature, person, generated prop, village building or generated plant (every shipped one without
 // a current build when none is named), one Blender per stage and asset (JOBS at once) under a 4 GB RSS watchdog, and installs it as the
-// work dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in assets.html#<id>.
+// work dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in models.html#<id>.
 // A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/. A creature or person takes two into
 // tmp/rigs/<id>/: adaptive_lod.py makes the triangles in shape/, then rig_texels.py gives them their texture.
 //   node tools/mesh/adaptive/build.mjs [--compare] [--texels] [id ...] [-- extra adaptive_lod.py args]
@@ -15,6 +15,7 @@ import { PROPS, shipTexPx } from '../../props/gen/prop-roster.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
 import { AUTHORED, glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
 import { FLORA, PLANT_PAGES, PLANT_TEX } from '../../trees/flora-species.js'
+import { batchOf } from '../../assets/batch.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../../..')
 /** A creature's map fills its roster atlas tile inside the bleed (ship-roster.mjs), so it ships unscaled. */
@@ -137,6 +138,9 @@ const compare = args.includes('--compare'), texels = args.includes('--texels')
 const ids = args.filter(a => !a.startsWith('--'))
 const extra = sep < 0 ? [] : process.argv.slice(sep + 1)
 const picked = ids.length ? ids.map(assetOf) : SHIPPED.filter(a => (!texels || a.plan) && (!exists(a.install) || glbJson(a.install).asset.extras?.mesh?.method !== METHOD))
+// Every asset models.html shows is in a review batch (tools/assets/batch.mjs); plants are not shown there.
+const batches = batchOf(), untagged = picked.filter(a => a.kind !== 'plant' && !batches.has(a.id)).map(a => a.id)
+if (untagged.length) throw new Error(`build: ${untagged.join(' ')} in no review batch; tag them first: node tools/assets/batch.mjs --note "<what they are>" ${untagged.join(' ')}`)
 console.log(`${picked.length} assets to build, ${JOBS} at a time`)
 const failed = []
 const queue = [...picked]

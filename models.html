@@ -35,6 +35,9 @@
       .head img { width: 160px; border-radius: 4px; }
       .head h2 { margin: 0 0 4px; }
       .head p { margin: 4px 0; max-width: 900px; }
+      .head .stats { font-weight: 600; }
+      .lods { display: flex; gap: 4px; margin-right: 8px; }
+      .lods button.on { background: #2f5a86; border-color: #5b8cc4; }
       #clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 0 16px 40px; }
       #clips.one { grid-template-columns: minmax(0, 640px); }
       #clips .view { cursor: grab; touch-action: none; }
@@ -51,6 +54,8 @@
       <select class="qa-plan" data-key="plan"></select>
       <select class="qa-set" data-key="set"></select>
       <select class="qa-stage" data-key="stage"></select>
+      <select class="qa-batch" data-key="batch"></select>
+      <span class="dim qa-batch-note"></span>
       <span class="dim grow qa-count"></span>
     </div>
     <div id="grid" class="qa-grid"></div>
@@ -59,8 +64,10 @@
         <button class="qa-back">Back to all</button>
         <button class="qa-prev">Prev</button>
         <button class="qa-next">Next</button>
-        <span class="dim">drag to turn, wheel to zoom, every view together; double-click resets</span>
+        <span class="dim">drag turns, shift-drag pans, wheel zooms; L: LOD; double-click resets</span>
         <span class="grow"></span>
+        <span class="qa-lods lods"></span>
+        <label class="dim"><input type="checkbox" class="qa-wire" /> show triangles</label>
         <button data-view="front">Front</button>
         <button data-view="side">Side</button>
         <button data-view="back">Back</button>
@@ -71,6 +78,6 @@
       <div id="clips" class="qa-clips"></div>
     </div>
     <canvas id="gl"></canvas>
-    <script type="module" src="/src/assets-main.js"></script>
+    <script type="module" src="/src/models-main.js"></script>
   </body>
 </html>

@@ -1,9 +1,12 @@
-// The asset browser's index (assets.html): every creature, person and prop, shipped or planned. A planned asset is a slot: a row of
+// The asset browser's index (models.html): every creature, person and prop, shipped or planned. A planned asset is a slot: a row of
 // design/pocket/creatures/roster.md (creatures) or an entry of a concept manifest below (people and props). How far a slot has got is read
-// off its gitignored workspace, so a slot shows as soon as it exists and its mesh and clips as soon as they are built.
+// off its gitignored workspace, so a slot shows as soon as it exists and its mesh and clips as soon as they are built. A meshed asset's grid
+// still is drawn once by the page and kept in tmp/asset-thumbs/, named by a key of the files its view reads, so a rebuild draws it again.
 
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { batchOf } from './batch.mjs'
 import { DATA as FORMS } from '../../src/pocket/stats-data.js'
 import { CREATURES } from '../creatures/creature-roster.mjs'
 import { PROPS } from '../props/gen/prop-roster.mjs'
@@ -25,7 +28,42 @@ const PROP_BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 
 const titleCase = (id) => id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
 
-/** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info }; `view` is null, { vat: rosterKey } or { glb: url }. */
+export const THUMBS = 'tmp/asset-thumbs'
+// Raise it when models-main.js draws its stills differently: every key changes, so every still is drawn again.
+const THUMB_REV = 1
+
+/** The image files a GLB names beside it, read from its JSON chunk alone. */
+function glbImages(file) {
+  const fd = fs.openSync(file, 'r')
+  try {
+    const head = Buffer.alloc(20)
+    fs.readSync(fd, head, 0, 20, 0)
+    if (head.toString('latin1', 0, 4) !== 'glTF') throw new Error(`assets: ${file} is not a GLB`)
+    const json = Buffer.alloc(head.readUInt32LE(12))
+    fs.readSync(fd, json, 0, json.length, 20)
+    return (JSON.parse(json.toString('utf8')).images ?? []).map((i) => i.uri).filter(Boolean)
+  } finally { fs.closeSync(fd) }
+}
+
+/** The files a view reads: a GLB and the textures it names, or the whole creature roster. */
+function viewFiles(root, view) {
+  if (view.vat) return fs.readdirSync(path.join(root, 'public/creatures/roster')).map((n) => `public/creatures/roster/${n}`)
+  const rel = view.glb.slice(1)
+  return [rel, ...glbImages(path.join(root, rel)).map((u) => path.posix.join(path.posix.dirname(rel), u))]
+}
+
+/** Keep `webp`, the page's still of `id` under `key`, in place of any older one. */
+export function saveThumb(root, id, key, webp) {
+  if (!/^[a-z0-9-]+$/.test(id) || !/^[0-9a-f]{12}$/.test(key)) throw new Error(`assets: bad thumb name ${id}@${key}`)
+  const dir = path.join(root, THUMBS)
+  fs.mkdirSync(dir, { recursive: true })
+  for (const n of fs.readdirSync(dir)) if (n.startsWith(`${id}@`)) fs.rmSync(path.join(dir, n))
+  fs.writeFileSync(path.join(dir, `${id}@${key}.webp`), webp)
+}
+
+/** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, thumb, thumbKey, bytes, dense, card }.
+ * `view` is null, { vat: rosterKey } or { glb: url }; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
+ * `dense` the URL of the generation the adaptive build reduced; `card` the far card the game draws for it ('spun', 'heading', 'front'). */
 export function assetIndex(root) {
   const has = (rel) => fs.existsSync(path.join(root, rel))
   const url = (rel) => '/' + rel
@@ -96,6 +134,19 @@ export function assetIndex(root) {
     if (!c) throw new Error(`assets: public/creatures/${f} is in no roster`)
     add({ id, kind: c.rigType === 'biped' ? 'npc' : 'creature', name: c.label ?? titleCase(id), set: 'classic', biome: null, plan: c.rigType,
       stage: 'shipped', view: { glb: url(`public/creatures/${f}`) }, image: firstOf(`${CREATURE_WORK}/${id}/source.png`), prompt: null, info: { size: `${c.sizeM} m` } })
+  }
+  const batches = batchOf()
+  for (const a of out.values()) {
+    a.batch = batches.get(a.id) ?? null
+    Object.assign(a, { thumb: null, thumbKey: null, bytes: null, dense: null, card: null })
+    if (!a.view) continue
+    const files = viewFiles(root, a.view).map((f) => [f, fs.statSync(path.join(root, f))])
+    a.thumbKey = crypto.createHash('sha1').update(JSON.stringify([THUMB_REV, files.map(([f, s]) => [f, s.mtimeMs, s.size])])).digest('hex').slice(0, 12)
+    if (has(`${THUMBS}/${a.id}@${a.thumbKey}.webp`)) a.thumb = `/__assets/thumb/${a.id}@${a.thumbKey}.webp`
+    if (a.view.glb) a.bytes = files.reduce((n, [, s]) => n + s.size, 0)
+    const dense = [`${PROP_WORK}/${a.id}/meshes/0.glb`, `${CREATURE_WORK}/${a.id}/meshes/0.glb`].find(has)
+    if (dense && url(dense) !== a.view.glb) a.dense = url(dense)
+    a.card = a.view.vat ? 'heading' : a.kind === 'prop' ? 'spun' : a.kind === 'npc' && a.set !== 'classic' ? 'front' : null
   }
   return [...out.values()]
 }

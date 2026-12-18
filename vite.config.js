@@ -23,7 +23,8 @@ import * as treesV9 from './tools/trees/v9/workspace.mjs'
 import { buildPropPrompt, ASPECT_RATIOS as PROP_ASPECT_RATIOS, DEFAULT_FRAME as PROP_DEFAULT_FRAME } from './tools/props/gen/prop-prompt.mjs'
 import { PROPS, CATEGORIES as PROP_CATEGORIES, TEX_PX_MAX as PROP_TEX_PX_MAX } from './tools/props/gen/prop-roster.mjs'
 import * as props from './tools/props/gen/workspace.mjs'
-import { assetIndex } from './tools/assets/index.mjs'
+import { assetIndex, saveThumb, THUMBS } from './tools/assets/index.mjs'
+import { readBatches } from './tools/assets/batch.mjs'
 
 // Vite loads .env into import.meta.env for client bundles, but NOT into
 // process.env for its own config/plugin code -- openrouter.mjs reads
@@ -36,7 +37,7 @@ if (!process.env.TRIPO_API_KEY) {
   process.env.TRIPO_API_KEY = loadEnv('development', process.cwd(), 'TRIPO_API_KEY').TRIPO_API_KEY
 }
 
-// --- the asset browser's index (assets.html; dev only) ----------------------
+// --- the asset browser's index and its grid's stills (models.html; dev only) ----------------------
 //
 // Answers JSON even on the way down: Vite's HTML error page would read to the page as "no dev server". Existence is asked here because a
 // missing file under the dev server answers 200 with the route list, not a 404.
@@ -45,10 +46,25 @@ function assetsIndex() {
     name: 'pocket:assets-index',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use('/__assets', (req, res) => {
-        res.setHeader('content-type', 'application/json')
+      server.middlewares.use('/__assets', async (req, res) => {
+        const root = server.config.root
+        const at = new URL(req.url, 'http://x')
         try {
-          res.end(JSON.stringify({ assets: assetIndex(server.config.root) }))
+          if (at.pathname.startsWith('/thumb/')) {
+            const name = decodeURIComponent(at.pathname.slice('/thumb/'.length))
+            if (!/^[a-z0-9-]+@[0-9a-f]{12}\.webp$/.test(name)) throw new Error(`no thumb ${name}`)
+            res.setHeader('content-type', 'image/webp')
+            res.setHeader('cache-control', 'max-age=31536000, immutable')
+            return res.end(readFileSync(join(root, THUMBS, name)))
+          }
+          if (at.pathname === '/thumb' && req.method === 'POST') {
+            const chunks = []
+            for await (const c of req) chunks.push(c)
+            saveThumb(root, at.searchParams.get('id'), at.searchParams.get('key'), Buffer.concat(chunks))
+            return res.end('{}')
+          }
+          res.setHeader('content-type', 'application/json')
+          res.end(JSON.stringify({ assets: assetIndex(root), batches: readBatches().map(({ ids, ...b }) => ({ ...b, count: ids.length })) }))
         } catch (e) {
           res.statusCode = 500
           res.end(JSON.stringify({ error: String(e?.stack ?? e) }))

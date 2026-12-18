@@ -1,0 +1,260 @@
+# Terrain v16: plan (awaiting Topher's go-ahead)
+
+Topher's review of v15 (00-requirements.md "v15 reviewed", 2026-12-18) calls v15 "close to what we will ship". This is the plan for v16, built only on his go-ahead. Each section says what v15 does now (read in code, measured on seed 1), what v16 changes, and what is his to decide. His point numbers are in brackets.
+
+## Five causes behind most of the faults
+
+1. **The graph is measured from the built ground, and only from the main ground.** `scripts/v15-graph.mjs` puts a node only on floors the flood marks state 1 (walked to and back from the start). Outer islands, unreached tops and one-way ground are state 2 to 4, so they draw nothing [14]. Bridges between unreached tops therefore stand with no nodes beside them [12]. Wherever layer 5's face feet narrow a border below a walker's width, the graph loses that edge [13]. Ground that is walkable but belongs to no walked room, such as natural coast and a beach between rooms, is reached but never drawn [15].
+2. **Natural rock gets no lean and no notches in layer 5** (`src/v15/field.js`: "natural rock has neither"; `hard` zeroes the lean). Its walls are world.js's shapes as they stand. A butte is one formula: a flat top, a cliff of about 76 degrees and a steep talus (`world.js` butte). Canyon walls break "to a degree that wanders from none (an intact rim) to all" [7, 16].
+3. **Layer 4 replaces all land that is not rock with fitted planes, coast included.** A coastal room is a plane fitted within its biome's tol to the coast layer. Anything smaller than a site cell is planed away, including rocks, inlets and the sea-level line [11]. Room outlines are unions of warped Voronoi cells, so their borders are straight runs between kinks [5].
+4. **The repair stage lays straight ramps.** `scripts/v15-repair.mjs` lays 390 fills, each 3.2 m wide and climbing up to 0.4, to cure traps, one-ways and isles. It also lays 144,184 plains, 4 m discs that strip a face's relief to cure stray trap ground [8, and partly 6 and 7].
+5. **Slides exist only on desert dunes.** `plan.js` lays a slide only on a dune slip face where the sand is deep and level enough. Seed 1 has 5 against the 60 or so he asked for [4].
+
+## The graph is the plan's [12, 13, 14, 15]
+
+**Now.**
+- **Layer 4 does not carve only planned paths.** It cuts all land into rooms, every outer island included, and then joins what it can with open borders and links.
+- **What it cannot join stays sculpted and unjoined:** on seed 1, 7 lands of 14,000 to 76,000 m² (the largest at 491,-1385, 122 rooms) and 104 smaller isles.
+- **The overlay draws only rooms and ways found by flooding the built ground from the start,** so all of that shows no graph. Layer 5 changes the ground, so it changes the graph: on seed 1, nodes went from 6165 to 6176 and shut borders from 170 to 175 (21-terrain-v15.md).
+
+**v16.**
+- **The bake writes graph.bin from the plan.** Nodes are every room on every land, outer islands included. Edges are every open border and every built link the plan made: ladders, bridges, tunnels and slides.
+- **The overlay colours by component.** What is joined to the start's component is drawn blue, everything else purple, and one-way edges amber.
+- **The ground check becomes a verification with two halves.** Both fail the bake with a cam list.
+  - **Every plan edge is walked on the built ground.** A ground flood is no longer needed to find edges; a per-edge test across the border is enough.
+  - **No reached ground lies outside the graph.** The flood from the start runs as it does now. Every standable floor it reaches must belong to a room or edge of the plan.
+  - Each fault is fixed at its layer: either the planner adds the edge, or the ground is walled off from the path.
+- **Layer 5 may not shut an edge.** field.js reads the plan's edges and keeps a corridor across each open border. In it, a face foot stands back and relief turns away, so the 0.4 m face feet no longer narrow 2 m borders shut (the v15 Open item "Face feet on narrow ways" goes away). Elsewhere layer 5 is free.
+- **Coast that a room takes in has no wall between it and the shore.** A coastal room's outline grows over flat shore joined to it, within about 25 m. Coast it does not take in is walled from the path, or is too rough to stand on.
+- **A bridge or ladder ends on rooms of the plan, by construction.** One between two unreached tops is either led on to the main graph (C81) or not built.
+
+**Effort.** About 3-4 hours, the gate rewrite included. Every layer-4 and layer-5 section below assumes this one.
+
+## Ledge heights [2] (Drops, settling C83)
+
+**Now.** Layer 4 knocks every room's plane off true at random (the biome's `shelf`). The height of a ledge at a border is wherever the two planes land, so it is spread evenly over every height. Nothing snaps it to a band. The monitoring that exists:
+- the plan tallies its border segments by drop (`stats.ledges`);
+- the walk gate floods with the walk code's 0.9 m climb, 3 m unhurt drop and 4.2 m survived drop.
+
+The plan's tally over 115,202 border segments, water excluded:
+
+| Drop | Share |
+|---|---|
+| level (0.5 m or less) | 21% |
+| climbed (0.5 to 0.9 m) | 7% |
+| dropped safely (0.9 to 2.5 m) | 21% |
+| hurt (2.5 to 5 m) | 21% |
+| deadly (5 m or more) | 31% |
+
+The built ground's ledges in his five bands (`tmp/v15/ledges.mjs`, joined layer). The probe counts runs steeper than 0.5 per metre between two standable floors, about 219 km in all; shares are exact, lengths about ±25%.
+
+| Band | Share | km |
+|---|---|---|
+| climb (0.5 to 1 m) | 14.5% | 32 |
+| **gray (1 to 1.8 m)** | **15.5%** | 34 |
+| drop (1.8 to 2.5 m) | 12.5% | 27 |
+| **gray (2.5 to 4 m)** | **17.9%** | 39 |
+| death (over 4 m) | 39.6% | 87 |
+
+A third of all ledge length (33.4%) is in the gray bands against his 1%, spread evenly over the island: the worst 100 m tile holds about 330 m of it. Forest holds the most (26 km of the 73).
+
+**The ruling.**
+- **Physics:** a ledge up to 1 m is climbed. From 1 to 3 m it is dropped, not climbed, and over 2 m the drop does minor damage. Over 3 m it is a death drop, and the teleport off it is blocked.
+- **Legal heights:** up to 1 m, 1.8 to 2.5 m, and 4 m or more.
+- **Between them**, only in transitions 2 to 5 m long along a ledge, such as where a floor falls away and its ledge grows.
+
+**v16.**
+- **Layer 4 chooses each border's class and fits heights to it.** The classes are climbed, dropped and wall. Each border segment takes the nearest legal band.
+  - The random offset of each room's plane is replaced by a least-squares fit, so its borders land in their bands.
+  - Where a border must pass from one band to another along its length, the planner gives the change one transition of 2 to 5 m.
+  - **A dropped border is a one-way edge in the plan's graph,** unless its rooms are already joined directly or trivially. So every 1 to 3 m ledge is accounted for, and nothing is reached by accident.
+- **Layer 5 nudges what layer 5 itself moved** back into its band, by raising or lowering the cheaper side. The nudge falls off over 6 to 15 m with noise: a 2 m change over 8 m is under 15 degrees, so it reads as the ground swelling, never as a kerb or trench. A nudge may not change a border's class.
+- **The gate walks every ledge.** It fails on any run in a forbidden band (1 to 1.8 m, 2.5 to 4 m) longer than 5 m, or one that is not a transition between two legal bands.
+- **The walk code changes to the new physics:** `scripts/v15-ground.mjs` climbs 1 m (from 0.9) and survives 3 m (from 4.2). The game client's movement (`systems/v5-client.md`: 2.5 m harmless, 2.5 to 3 m minor damage) needs the same change. That is outside the terrain, so I leave it to whoever owns the client.
+
+**Effort.** About 3 hours.
+
+## The slope band [1] (settling C84)
+
+**Where it is placed and enforced now.**
+- **Layer 4.**
+  - Land too steep to walk is rock. Rock is cut into trails that climb at most 0.3 (17 degrees), or into rooms that ramp across the fall line at the biome's gmax.
+  - Floors crown within 5 m of a ledge to at most 0.5 (27 degrees).
+  - Rooms meeting nearly level lean together over the last 3.5 m.
+  - Sand stands at 0.27 behind a crest, and at 0.65 (33 degrees) only on a slide.
+- **Layer 5.**
+  - A face leans back at most 0.95 per metre of depth (46 degrees), so a face is never in the band by its lean.
+  - Relief stands out at most 0.7 per metre below the rim.
+  - The rounding where a face meets its floors, 0.35 m at the rim and 0.5 m at the foot, leaves thin strips in the band at every lip and foot. The gate lets these stand: floors' edges are 0.55% of the land, walls' feet 0.41%.
+- **The walk code** stands on nothing steeper than 30 degrees.
+- **The gate** measures the end-result top floors. On v15 joined, 0.73% of the land is in the band, and 440 faces are over 12 m². It reports these but does not stop the bake.
+- **Not enforced:** natural rock and the land layers' own surface. Natural rock keeps world.js's ground (butte talus, broken canyon walls, coast), which layer 4 does not reshape. I expect most of the places he sees are there, but I have not checked them against his eye: two cams would settle it.
+
+**v16.**
+- Natural rock takes the wall profiles below. In them, a slope that would sit in the band is a blocky rubble apron instead: jumbled blocks whose tops are flat and whose sides stand over 45 degrees. That is not a plane at 35, and not a level-set terrace.
+- Jitter on a face may leave band slopes in patches too small to stand on, under about 4 m² (C84, agreed).
+- The gate's limit, on patches larger than that, then stops the bake.
+
+## One-way slopes [4]
+
+**Now.** Five slides, all on dune slip faces.
+
+**v16.**
+- The planner lays one-way slopes in every biome, about 6 per sector: a scree chute in canyon and desert, a mud slide in swamp and jungle, a snow chute, and a leaf-litter bank in forest.
+- Each is a planned one-way edge, drawn amber, at 30 to 45 degrees (the band's one exemption). It runs from a room 4 to 15 m above another, within 15 to 40 m.
+- They go where they save the longest walk back down, so each one makes a loop.
+- The gate counts them per sector: 6 ± 2.
+
+**Effort.** About 2 hours.
+
+## No repair ramps [8]
+
+**Now.** The four cams he gave:
+- **Cam 1** is a repair fill: from 181, 70, -582 to 230, 46, -617, 61 m long, falling 24 m. The cam looks straight down it.
+- **Cams 3 and 4** each have a short fill 30 to 40 m off what they look at: from -253, -380 to -242, -384, and from 1305, 596 to 1314, 601.
+- **Cam 2** has no fill within 60 m. I have not yet found what it is; a steep room laid as a ramp across the fall line is the likely one.
+
+The fills follow no edge because the repair lays them after planning, straight from a trap to the nearest ground that lets a walker out. Nothing draws them.
+
+**v16.** The repair stage goes. Under graph authority, ground a walker can drop into alive but not leave is a planner fault, met in layer 4:
+- an edge out (a path, ladder or slide), drawn and gated;
+- or a lip raised so it cannot be dropped into;
+- or the drop deepened past 4 m.
+
+The plains, which strip relief, go with it.
+
+**Effort.** About 1 hour, once the graph is the plan's.
+
+## Outlines, wall profiles and straight walls [5, 6, 7, 16]
+
+**Now.**
+- Slab outlines are warped Voronoi cell edges: straight runs between kinks.
+- Layer 5 gives each room's face one lean per biome, mean and spread, pivoting about one point of its height. It lays octaves of relief on it:
+  - bulge, strata, flutes, blocks, bow and bite;
+  - crags in three octaves (9, 4.2 and 1.9 m wavelength, at 1.3, 0.8 and 0.4 m).
+
+  So **octaves are applied**, but they are small against a 10 to 40 m wall. They are held to 0.4 m at the rim and foot, which is why lips read sharp and unbroken.
+- Natural rock gets no lean and no notches at all.
+
+**v16.**
+- **Octaved outlines (layer 4).** Every lookup of which room owns a point (`plan.owner`, the one function field and ground both read) warps its point by three octaves, about 40 m by 6 m, 12 m by 2 m and 4 m by 0.7 m. Borders then wander at every scale. The smallest octave is kept under half the narrowest corridor, so it does not make necks.
+- **Wall segments with profiles (layer 5).** A wall is cut along its length into segments of 8 to 40 m, the cut points set by noise. Each segment takes a profile from its biome's palette, blended into the next over 4 to 6 m. A profile is one function: how far out the face stands at each fraction of its height. The existing octaves are laid over it, larger. A crag octave of wavelength 9 m and 1.3 m is ridged noise whose bumps repeat about every 9 m across the face and stand up to about 1.3 m in or out. v16 adds two larger octaves, at about 20 m by 3 m and 40 m by 5 m, and about doubles the three there are. Most cliffs then break up at the scale of a building, not only at arm's length.
+  - The 0.4 m hold at the rim goes, except over an edge corridor, so the lip is where the jitter is strongest.
+  - Rims get their own profile per segment: rounded, chipped (bites of 0.5 to 2 m) or crenellated. Edge corridors stay protected.
+- **The catalogue**, with the biomes that use each:
+
+| Profile | Cross-section | Biomes |
+|---|---|---|
+| Plumb | sheer, rare | coast, snow |
+| Batter | leans back 60 to 80 degrees | all |
+| Overhung lip | undercut top, rim jutting 1 to 3 m | canyon, forest, coast |
+| Undercut foot | hollow alcove at the base | jungle, desert, coast |
+| S-curve | bellies out mid-height, in at the top and foot | forest, jungle, desert |
+| Reverse S | waisted mid-height | canyon, snow |
+| Rubble apron | jumbled block apron, rugged vertical over it | canyon, snow, forest |
+| Stepped | 2 or 3 sub-ledges too narrow to stand on | canyon, snow |
+| Caprock | sheer hard band over a 55 to 65 degree softer slope | canyon, desert |
+| Fluted | organ-pipe grooves 1 to 2 m deep | snow, jungle |
+| Slump block | a block leaning off the wall behind a crack | canyon, forest |
+| Flatirons | tilted strata plates | canyon, desert |
+| Tafoni | honeycomb hollows | desert, coast |
+| Hoodoo fringe | rim broken into pillars | canyon, desert |
+| Rockfall scar | fresh concave scar over a debris fan | canyon, snow |
+| Domed | sandstone roll-off at the top | jungle, desert |
+| Frost-shattered | angular, wedge-cracked blocks | snow |
+| Root bank | earth bank with exposed roots under a turf lip | forest, jungle, swamp |
+| Columnar | hexagonal columns | coast, snow |
+| Chimney | a vertical cleft into the wall | canyon, snow, jungle |
+
+  Natural rock and buttes take the same segments, so no two butte faces share one profile.
+- **Straight-wall detector (layer 5, fails the bake).** It runs on the built lattice and catches two kinds of wall:
+  - **straight vertically:** a face column whose offset over 6 m or more of height fits a line within 0.15 m RMS;
+  - **straight along:** a rim or foot line with a 12 m or longer run that fits a line within 0.2 m.
+
+  It lists cams. The thresholds are tuned on his three cams so that all three fail.
+
+**Effort.** About 5 to 6 hours, the largest part.
+
+## Rot [3]
+
+I have not yet looked at his three cams. The likely causes are layer 5's undercuts (overhangs, bites, blocks), two of them cutting a thin ridge from both sides, and chasm and tunnel bores.
+
+**v16.** A pass in the field's window removes any solid piece not joined to the ground under it (floating rocks). It fills or cuts any piece thinner than about 1.5 m (necks). The gate counts both and fails on any.
+
+**Effort.** About 2 hours.
+
+## Coast [11]
+
+**v16.** Near the sea, a slab floor keeps the coast layer's own detail: the coast layer minus a smoothed copy of it, added back on top of the room's plane. The detail fades out near nodes and edges, so paths stay walkable. Rocks and inlets come back, and the sea line becomes the coast layer's again. Anything standable this leaves near a path falls under the graph check, which either takes it into the room or walls it off.
+
+**Effort.** About 1.5 hours.
+
+## Biomes [9]
+
+**Now** (seed 1):
+
+| Biome | Share of the land | Standable (ha) |
+|---|---|---|
+| forest | 19.1% | 109.6 |
+| desert | 19.1% | 90.7 |
+| canyon | 17.4% | 66.4 |
+| jungle | 16.2% | 73.0 |
+| snow | 16.0% | 67.8 |
+| swamp | **12.2%** | **25.8** |
+
+Swamp is underrepresented: about two-thirds of an even share of the land, and a quarter of desert's standable ground, since deep water is not stood on.
+
+Why patches stretch: each sector's six patches grow together. A patch's priority is its biome's fit to the land minus 0.8 of its distance from its seed, so fit dominates and a patch follows contour bands. A swamp stops growing at ground more than a set rise above its seed once it has its even share.
+
+**v16 (layer 2).**
+- Desert and swamp weigh distance from their seed about 3 times as much as now. Forest, canyon and jungle keep today's weight.
+- A swamp seeds in its sector's largest basin and may rise further before it stops.
+- Desert and swamp are equal in their challenges, so the aim is balance: each within about 2 points of an even share of the land, neither tipped over the other.
+- The gate checks compactness (4πA/P² of each desert and swamp piece) and each biome's share.
+
+**Effort.** About 1.5 hours, plus a re-bake of every layer.
+
+## Path width on hills [10]
+
+**Now.** Steep ground is cut into trails across rock (5-cell rooms) and rooms that ramp across the fall line. Both come out as runs of about one width up a hill.
+
+**v16, two ideas I recommend together:**
+- **Landings:** on a climb, every 15 to 25 m of rise, a wide floor 20 to 40 m across where the switchbacks rest, reading as an open room.
+- **Widths drawn from a spread per biome:** most around 8 m, about one in five over 20 m. A hill room merges with its neighbour of nearly the same pitch when both are under 20 degrees.
+
+**Effort.** About 2 hours.
+
+## Mesas [12]
+
+**The ask:** more mesa tops reached by the graph. The tops are already there; the planner leaves many of them out as too remote or hard to reach.
+
+**Now.**
+- A top is joined only by a span from a neighbour at its stratum: no trail climbs a sheer 30 to 60 m wall, and no ladder reaches it.
+- Most of the 34 inland lands left cut off in v15 are such tops.
+- Ledges wound round a butte were tried in v15 and taken out, as stacked cakes.
+- The bridge at cam=962,138,414 joins two tops of 7 and 8 cells at about 120 m, neither joined to the start. Layer 4's first joining pass (`plan.js` "for (let pass = 0 ...") joins any two separate lands by any link cheap enough for the smaller one's size (C81's WORTH), whether or not either leads to the start. So two cut-off tops get a rope between them and nothing else.
+- The tunnel beside it is a separate shortcut, 47 m through the mesa's foot at about 70 to 80 m, between two rooms joined to the start.
+
+**v16.**
+- **A link stands only if, once all links are built, it is on ground joined to the start.** Links the first pass built between lands that never reach the main graph are taken out again, or never committed. The chain stage (C81) still builds through small lands on its way to the start.
+- **Tall tops get ways up, from the wall profiles above:**
+  - a **chimney**: a cleft in the wall holding a chain of short ladders with standable landings between;
+  - a **rubble ramp**: a rubble-apron segment with one goat path cut up the wall above it, a single line and not a ring;
+  - a **tunnel stair**: through the foot of the mesa, coming out on top, for the tallest.
+- The planner picks the cheapest per top. With the chain rule, a row of tops strung by bridges needs one way up.
+- The gate reports the share of mesa top area reached. I would aim for most, and you said some unreached is reasonable.
+
+**Effort.** About 2 hours.
+
+## Order and cost
+
+1. Layer 2 (biomes)
+2. Layer 4 (graph authority, ledge classes, slides, outlines, landings and widths, coast detail, ways up mesas, the repair gone)
+3. Layer 5 (edge corridors, wall profiles, ledge nudges, rot pass, straight-wall detector)
+4. The gates
+
+About 20 hours of work, plus bakes: about 40 minutes for slabs and 30 for joined each round. Every layer bakes as its own viewable version, as v15's did.
+
+## Agreed, and what is left
+
+Agreed: C83 (as "Drops"), C84, the rot pass, slides, removing the repair stage, the wall profiles, biome compactness and the coast detail. Left before building: his go-ahead, and a check of the path-width and mesa sections, which were rewritten after he asked what they meant.

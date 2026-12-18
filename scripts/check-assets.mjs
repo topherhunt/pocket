@@ -1,8 +1,9 @@
-// The asset browser's index (tools/assets/index.mjs, drawn by assets.html) lists every shipped creature, person and prop, and every path
-// it hands the page exists.
+// The asset browser's index (tools/assets/index.mjs, drawn by models.html) lists every shipped creature, person and prop, and every path
+// it hands the page exists, and every meshed one is in exactly one review batch (tools/assets/batch.mjs).
 import fs from 'node:fs'
 import path from 'node:path'
 import { assetIndex } from '../tools/assets/index.mjs'
+import { readBatches } from '../tools/assets/batch.mjs'
 
 const root = path.resolve(import.meta.dirname, '..')
 const assets = assetIndex(root)
@@ -30,6 +31,11 @@ check(badStage.length === 0, `"shipped" means a VAT body or a public/ GLB${badSt
 
 const kinds = Object.groupBy(assets, (a) => a.kind)
 check(Object.keys(kinds).sort().join() === 'creature,npc,prop', `assets are creatures, npcs and props (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)
+
+const untagged = assets.filter((a) => a.view && a.batch === null).map((a) => a.id)
+check(untagged.length === 0, `every meshed asset is in a review batch${untagged.length ? ': tag ' + untagged.join(' ') + ' with node tools/assets/batch.mjs' : ''}`)
+const strays = readBatches().flatMap((b) => b.ids).filter((id) => !byId.get(id)?.view)
+check(strays.length === 0, `every batched id is a meshed asset${strays.length ? ': ' + strays.join(', ') : ''}`)
 
 if (fails) { console.log(`check-assets: ${fails} failed`); process.exit(1) }
 console.log('check-assets: all passed')
