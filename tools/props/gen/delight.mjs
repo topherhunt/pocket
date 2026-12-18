@@ -18,7 +18,7 @@
 // averages across a UV island's edge does not pull the shadow back in. Hue is
 // untouched: one gain for all three channels.
 //
-// The roster's `delight` flag makes ship.mjs run this on the way to the WebP.
+// The roster's `delight` flag makes source.mjs run this on the map the build bakes from.
 // Run bare it writes work/<id>/delight-preview.png, the map before and after
 // side by side, and prints the luminance by facing before and after, which is
 // how to judge whether a prop wants the flag.

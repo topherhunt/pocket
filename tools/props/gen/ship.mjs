@@ -6,13 +6,11 @@
 //
 // Each prop ships ONE mesh, its adaptive LOD0 (work/<id>/meshes/0-adaptive.glb,
 // built by tools/mesh/adaptive/build.mjs, design/43-remesh.md), as
-// public/gen-props/<id>.glb on <id>.webp, its colour map boxed to the roster's
-// `texPx`, packed the way tools/creatures/ship.mjs packs a critter. Past LOD0 the
-// world draws the prop's baked card (design/05-rendering.md), so no lower tier
-// ships. A roster `delight` flag takes the baked top-down light out of the map
-// (delight.mjs); `cut` pieces are dropped and `glass` pieces have their red texels
-// painted dark glass (pieces.mjs). NOT public/props/: `npm run props` wipes that
-// tree before the Blender build writes it.
+// public/gen-props/<id>.glb on <id>.webp, the map the build solved, encoded once (shipMap)
+// and never resized. A mesh without the build's current stamp (tools/mesh/adaptive/stamp.mjs) is refused. Past
+// LOD0 the world draws the prop's baked card (design/05-rendering.md), so no lower
+// tier ships. NOT public/props/: `npm run props` wipes that tree before the Blender
+// build writes it.
 //
 // The mesh node ships under the IDENTITY: a prop's yaw is the scatter's roll,
 // and in its own frame the mesh is axis-aligned (a log along X, a stump up Y),
@@ -24,9 +22,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { shipTexPx } from './prop-roster.mjs'
 import { readMeta, workDir } from './workspace.mjs'
-import { packTexture, readGlbChunks, viewOf } from '../../tripo-pack.mjs'
-import { delightJpeg } from './delight.mjs'
-import { cutPieces, paintGlass } from './pieces.mjs'
+import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
+import { builtMap, shipMap } from '../../mesh/adaptive/stamp.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const OUT = path.join(ROOT, 'public/gen-props')
@@ -44,36 +41,17 @@ function meshNode(id, json) {
 
 /** The prop's adaptive LOD0 on its own colour map. */
 function ship(id) {
-  const meta = readMeta(id)
   const src = path.join(workDir(id), 'meshes', '0-adaptive.glb')
-  if (!fs.existsSync(src)) throw new Error(`${id}: no meshes/0-adaptive.glb -- build it with node tools/mesh/adaptive/build.mjs ${id}`)
-  let glb = readGlbChunks(src)
-  const notes = []
-  if (meta.cut) {
-    glb = cutPieces(src, glb.json, glb.bin, meta.cut)
-    notes.push(`${glb.cut} tris cut`)
-  }
-  const slot = glb.json.materials[0]?.pbrMetallicRoughness?.baseColorTexture
-  if (!slot) throw new Error(`${id}: ${src} has no base colour map`)
-  const tex = glb.json.textures[slot.index]
-  let image = viewOf(glb.json, glb.bin, glb.json.images[tex.source ?? tex.extensions.EXT_texture_webp.source].bufferView)
-  if (meta.delight) {
-    image = delightJpeg(src, image).png
-    notes.push('delighted')
-  }
-  if (meta.glass) {
-    const glass = paintGlass(src, image, glb.json, glb.bin, meta.glass)
-    image = glass.png
-    notes.push(`${glass.painted} texels glassed`)
-  }
+  const built = builtMap(id, src), { px } = built, texPx = shipTexPx(readMeta(id))
+  if (px !== texPx) throw new Error(`${id}: the built map is ${px}px, and it ships at ${texPx}px`)
+  const { map: image, stamp } = shipMap(built.map, built.stamp)
   const texture = `${id}.webp`
-  const texPx = shipTexPx(meta)
-  packTexture(image, path.join(OUT, texture), texPx)
-  pack(id, src, glb, `${id}.glb`, texture, [`texture ${texPx}px ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`, ...notes].join(', '))
+  fs.writeFileSync(path.join(OUT, texture), image)
+  pack(id, src, readGlbChunks(src), `${id}.glb`, texture, stamp, `texture ${texPx}px ${(image.length / 1024).toFixed(0)} KB, colour error ${stamp.rms}`)
 }
 
-/** One GLB (`src`'s chunks, `{ json, bin }`) with only the bufferViews its accessors read, its images replaced by `texture` as an external EXT_texture_webp image, its mesh node under the identity. */
-function pack(id, src, { json, bin }, outName, texture, note) {
+/** One GLB (`src`'s chunks, `{ json, bin }`) with only the bufferViews its accessors read, its images replaced by `texture` as an external EXT_texture_webp image, its mesh node under the identity, its stamp `stamp`. */
+function pack(id, src, { json, bin }, outName, texture, stamp, note) {
   const required = (json.extensionsRequired ?? []).filter((e) => e !== 'EXT_texture_webp')
   if (required.length) throw new Error(`${id}: ${src} requires ${required.join(', ')}, which this shipper does not carry`)
   if (json.materials.length !== 1 || json.meshes.length !== 1) throw new Error(`${id}: ${json.materials.length} materials and ${json.meshes.length} meshes in ${src}, expected one of each`)
@@ -93,6 +71,7 @@ function pack(id, src, { json, bin }, outName, texture, note) {
   const { name, doubleSided } = json.materials[0]
   const packed = {
     ...json,
+    asset: { ...json.asset, extras: { ...json.asset.extras, mesh: stamp } },
     nodes: json.nodes.map((n) => n === node ? { ...n, matrix: IDENTITY } : n),
     extensionsUsed: ['EXT_texture_webp'],
     extensionsRequired: ['EXT_texture_webp'],

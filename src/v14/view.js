@@ -229,7 +229,7 @@ function lod() {
     if (wi < 0) {
       if (L !== cur && learning) break
       learning++
-      free.pop().postMessage({ bake: L.name, seed: L.index.seed, layer: L.index.layer, necks: L.index.necks, plains: L.index.plains, sculpt: L.sculpt })
+      free.pop().postMessage({ bake: L.name, seed: L.index.seed, layer: L.index.layer, necks: L.index.necks, plains: L.index.plains, fills: L.index.fills, sculpt: L.sculpt })
       continue
     }
     const id = nextId++

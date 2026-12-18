@@ -1,0 +1,330 @@
+# The LOD0 of a static generated mesh, a prop or a village building (design/43-remesh.md "Static meshes"): the dense mesh sealed
+# with the ground standing in for a missing floor, snapped back to its surface, collapsed to --tris, and textured by
+# warp_texels.py at --px. Run by build.mjs.
+#
+#   blender --background --factory-startup --python tools/mesh/adaptive/still.py -- --dense 0.glb --longest 2.5 --tris 1000 --px 256 --out dir
+#
+# Writes mesh.glb and metrics.json into --out. --building also drops what no player can see, and writes plain-512.glb and
+# plain-256.glb: the same mesh textured as error_texels.py would, for village-meshes.html to compare.
+import argparse
+import json
+import math
+import os
+import sys
+import time
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import warp_texels as W  # noqa: E402
+
+E, A, R = W.E, W.A, W.R
+EYE_M = 1.6
+SEAL_RES = 192
+RUNGS = [(res, snap) for res in (SEAL_RES, 128, 96, 64) for snap in (1.5, 0.5)]   # seal cells along the longest side, and how many of them a vertex may snap
+HIDDEN = 0.02          # a face seen from less than this share of the sky is hidden, unless glimpsed() finds it
+MAX_CROSSINGS = 0.05   # of the triangles; opaque ones crossing at a seam do not show
+
+
+def grounded_grid(dense, res, close):
+    # remesh.solid_grid for what stands on the ground: it stands in for a missing floor, so the hollow inside fills, and every slit
+    # that leads into it fills flush with the wall. A gap that is not a way in (a dragon's jaws) stays open.
+    co = A.verts(dense)
+    lo, hi = co.min(0), co.max(0)
+    cell = float((hi - lo).max()) / res
+    pad = close + 2
+    origin = lo - pad * cell
+    dims = np.ceil((hi - lo) / cell).astype(int) + 2 * pad + 1
+    shell = np.zeros(dims, bool)
+    ijk = np.floor((R.surface_samples(dense.data, cell * 0.5) - origin) / cell).astype(int)
+    shell[ijk[:, 0], ijk[:, 1], ijk[:, 2]] = True
+    tight = ~R.flood_outside(~shell)
+    floored = shell.copy()
+    floored[pad:-pad, pad:-pad, pad:pad + 2] = True
+    closed = ~R.repeat(R.dilate, R.flood_outside(~R.repeat(R.dilate, floored, close)), close)
+    added = closed & ~tight
+    added[:, :, :pad + 1] = False
+    fat = R.repeat(R.dilate, R.repeat(R.erode, added, close), close + 4) & added
+    return tight | fat, origin, cell, int(added.sum()), int(fat.sum())
+
+
+def sphere(n):
+    i = np.arange(n) + 0.5
+    z = 1 - 2 * i / n
+    a = math.pi * (1 + 5 ** 0.5) * i
+    r = np.sqrt(1 - z * z)
+    return [Vector(v) for v in np.stack([r * np.cos(a), r * np.sin(a), z], 1)]
+
+
+def seen(obj, size, eye, n, fine):
+    # Per face, the share of directions a player's eye could be in. A level or rising ray must leave the building; a falling one
+    # must reach eye height (the player under the eaves, looking up) at a spot open to the outside. fine: the best of seven
+    # points on each face, so that one half under the snow still counts.
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    dirs = sphere(n)
+    level = [Vector((math.cos(a), math.sin(a), 0.05)) for a in np.arange(8) * math.pi / 4]
+    floor = min(v.co.z for v in obj.data.vertices) + eye
+    spots = {}
+
+    def outside(q):
+        k = (round(q.x / size * 40), round(q.y / size * 40))
+        if k not in spots:
+            spots[k] = sum(bvh.ray_cast(q, d)[0] is None for d in level) >= 3
+        return spots[k]
+
+    def sees(q, d):
+        if d.z >= 0:
+            return bvh.ray_cast(q, d)[0] is None
+        drop = q.z - floor
+        if drop <= 0:
+            return d.z > -0.2 and bvh.ray_cast(q, d)[0] is None
+        t = drop / -d.z
+        return bvh.ray_cast(q, d, t)[0] is None and outside(q + d * t)
+
+    out = np.zeros(len(obj.data.polygons), np.float32)
+    for p in obj.data.polygons:
+        o = p.center + p.normal * size * 1e-3
+        points = [o]
+        if fine:
+            vs = [obj.data.vertices[i].co for i in p.vertices]
+            points += [o.lerp(v, 0.8) for v in vs] + [o.lerp((vs[k] + vs[(k + 1) % 3]) / 2, 0.8) for k in range(3)]
+        facing = [(d, d.dot(p.normal)) for d in dirs]
+        facing = [(d, c) for d, c in facing if c > 0.05]
+        out[p.index] = max(sum(c for d, c in facing if sees(q, d)) for q in points) / sum(c for _, c in facing)
+    return out
+
+
+def glimpsed(obj, faces, size, eye, fine):
+    # Which of `faces` show from a spot a player could look from: rings round the walls at eye height and above. It finds what
+    # shows only through a hatch or a gap, which the sky rays of seen() miss.
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    P = A.verts(obj)
+    lo, hi = P.min(0), P.max(0)
+    mid, half = (lo + hi) / 2, (hi - lo) / 2
+    eyes = []
+    for out, up, n in ((0.6, 1, 32), (1.5, 1, 32), (4, 1, 24), (12, 1, 16), (4, 3, 16), (8, 7, 12)):
+        for a in np.arange(n) * 2 * math.pi / n:
+            c, s = math.cos(a), math.sin(a)
+            reach = min(half[0] / max(abs(c), 1e-6), half[1] / max(abs(s), 1e-6)) + out * eye
+            eyes.append(Vector((mid[0] + c * reach, mid[1] + s * reach, lo[2] + up * eye)))
+    show = np.zeros(len(obj.data.polygons), bool)
+    for i in np.flatnonzero(faces):
+        f = obj.data.polygons[i]
+        points = [f.center]
+        if fine:
+            vs = [obj.data.vertices[k].co for k in f.vertices]
+            points += [f.center.lerp(v, 0.8) for v in vs] + [f.center.lerp((vs[k] + vs[(k + 1) % 3]) / 2, 0.8) for k in range(3)]
+        for q in points:
+            o = q + f.normal * size * 1e-4
+            for e in eyes:
+                d = e - o
+                if d.dot(f.normal) > 0 and bvh.ray_cast(o, d, d.length)[0] is None:
+                    show[i] = True
+                    break
+            if show[i]:
+                break
+    return show
+
+
+def with_neighbours(obj, faces, rings):
+    tri = A.tris_of(obj)
+    for _ in range(rings):
+        v = np.zeros(len(obj.data.vertices), bool)
+        v[tri[faces].ravel()] = True
+        faces = v[tri].any(1)
+    return faces
+
+
+def keep_faces(obj, keep):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(~keep)], context='FACES')
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def all_round(obj, size, n):
+    # Per face, the share of directions open to the air, for what is seen any way up: in the hand, or rolled on the ground.
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    dirs, out = sphere(n), np.zeros(len(obj.data.polygons), np.float32)
+    for p in obj.data.polygons:
+        facing = [(d, d.dot(p.normal)) for d in dirs if d.dot(p.normal) > 0.05]
+        o = p.center + p.normal * size * 1e-3
+        out[p.index] = sum(c for d, c in facing if bvh.ray_cast(o, d)[0] is None) / sum(c for _, c in facing)
+    return out
+
+
+def sealed(dense, size, res=SEAL_RES, snap=1.5):
+    R.solid_grid = grounded_grid
+    base, info = R.seal(dense, res, 0.002, res // 32)
+    A.snap(base, BVHTree.FromObject(dense, bpy.context.evaluated_depsgraph_get()), snap * size / res)
+    R.drop_small_parts(base, 0.0001)
+    return base, {**info, 'res': res, 'snap': snap}
+
+
+def collapsed(base, faces):
+    low = R.copy_of(base, 'low')
+    mod = low.modifiers.new('collapse', 'DECIMATE')
+    mod.ratio = min(1, faces / len(low.data.polygons))
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return low
+
+
+def prop_mesh(dense, tris, size):
+    # The first rung if it collapses cleanly. Nets, cloth and heaps fold or stall there, and take the clean rung nearest the finest seal.
+    finest, best, tried = None, None, []
+    for res, snap in RUNGS:
+        base, info = sealed(dense, size, res, snap)
+        finest = finest or base
+        low = collapsed(base, tris)
+        n, crossings = len(low.data.polygons), R.self_intersections(low)
+        clean = abs(n - tris) <= 0.02 * tris and crossings <= MAX_CROSSINGS * tris
+        off = distance(finest, low, size)
+        tried.append(f'{res}/{snap}: {n} triangles, {crossings} crossing, off {off["mean"]}%')
+        if clean and (best is None or off['mean'] < best[0]):
+            best = off['mean'], low, {**info, 'crossings': crossings, 'distance': off}
+        if clean and base is finest:
+            break
+    if best is None:
+        raise RuntimeError(f'no seal collapses cleanly to {tris} triangles: {"; ".join(tried)}')
+    return best[1], finest, best[2]
+
+
+def building_mesh(dense, tris, eye, size):
+    # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show.
+    base, info = sealed(dense, size)
+    keep = seen(base, size, eye, 48, False) > HIDDEN
+    keep = with_neighbours(base, keep | glimpsed(base, ~keep, size, eye, False), 3)
+    area = A.face_areas(base)
+    info['hiddenArea'] = round(float(area[~keep].sum() / area.sum()), 3)
+    keep_faces(base, keep)
+    R.drop_small_parts(base, 0.0001)
+    total = tris * 1.15
+    for _ in range(6):
+        low = collapsed(base, total)
+        shown = seen(low, size, eye, 96, True) > HIDDEN / 2
+        shown |= glimpsed(low, ~shown, size, eye, True)
+        if abs(shown.sum() - tris) <= 0.02 * tris:
+            break
+        total *= tris / shown.sum()
+        bpy.data.meshes.remove(low.data)
+    else:
+        raise RuntimeError(f'no collapse leaves {tris} visible triangles')
+    keep_faces(low, shown)
+    info['crossings'] = R.self_intersections(low)
+    if info['crossings'] > MAX_CROSSINGS * tris:
+        raise RuntimeError(f"{info['crossings']} of {tris} triangles cross another")
+    info['distance'] = distance(base, low, size)
+    return low, base, info
+
+
+def distance(base, obj, size):
+    # Mean and 95th percentile of how far the full surface lies from obj, in percent of the longest side.
+    P = A.verts(base)
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    pick = np.random.default_rng(7).choice(len(P), min(20000, len(P)), replace=False)
+    d = np.array([bvh.find_nearest(Vector(p))[3] for p in P[pick]]) / size * 100
+    return {'mean': round(float(d.mean()), 3), 'p95': round(float(np.percentile(d, 95)), 3)}
+
+
+def corner_normals(obj):
+    n = np.empty(len(obj.data.loops) * 3, np.float32)
+    obj.data.corner_normals.foreach_get('vector', n)
+    return n.reshape(-1, 3)
+
+
+def corners(obj):
+    return A.verts(obj)[A.tris_of(obj)]
+
+
+def plain_layout(base, r, px):
+    # error_texels.py's layout: whole charts each at one density, by what a coarser texture would lose there.
+    uv, ix, fc, vc = E.even_charts(base, px * 2, 4, np.zeros(len(base.data.polygons), bool))
+    ratio = W.REF // px
+    loss, _ = E.downscale_loss(r['image'], r['faces'], [2 * ratio, ratio, ratio // 2, ratio // 4])
+    losses = np.zeros((len(ix), 5))
+    losses[:len(loss), :4] = loss
+    measured = np.array([-1, 0, 1, 2, math.log2(ratio)])
+    scale = E.allocate(losses, measured, A.face_areas(base), fc, *E.chart_costs(uv, ix, fc, fc.max() + 1), 4, np.zeros(fc.max() + 1))
+    obj = R.copy_of(base, 'plain')
+    E.repack(obj, uv, ix, vc, scale, px * 2, 4)
+    return A.loop_uvs(obj) * px
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--dense', required=True)
+    p.add_argument('--out', required=True)
+    metres = p.add_mutually_exclusive_group(required=True)
+    metres.add_argument('--height', type=float, help='metres tall in the game')
+    metres.add_argument('--longest', type=float, help='metres along its longest side in the game')
+    p.add_argument('--tris', type=int, help='absent: the mesh is low already and keeps its triangles and normals')
+    p.add_argument('--px', type=int, required=True)
+    p.add_argument('--any-way-up', action='store_true', help='seen from below too: held, or lying rolled')
+    p.add_argument('--building', action='store_true')
+    p.add_argument('--against', help='the shipped GLB, scored the same way')
+    a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    cycles = bpy.context.scene
+    cycles.render.engine, cycles.cycles.device, cycles.cycles.samples = 'CYCLES', 'CPU', 1
+    t0 = time.time()
+
+    dense = A.import_mesh(a.dense, 'dense', merge=True)
+    span = np.ptp(A.verts(dense), axis=0)
+    size = float(span.max())
+    eye = EYE_M * (float(span[2]) / a.height if a.height else size / a.longest)
+    if a.tris is None:
+        low, base, mesh = dense, None, {'kept': True}
+    else:
+        low, base, mesh = building_mesh(dense, a.tris, eye, size) if a.building else prop_mesh(dense, a.tris, size)
+        for f in low.data.polygons:
+            f.use_smooth = True
+    mesh['tris'] = len(low.data.polygons)
+    visible = lambda obj: all_round(obj, size, 96) if a.any_way_up else seen(obj, size, eye, 96, True)
+    vis = visible(low)
+    E.log('mesh', seconds=round(time.time() - t0, 1), **mesh)
+    r = W.reference(dense, low, vis, size)
+
+    metrics = {'mesh': mesh, 'textures': {}}
+    if a.against:
+        old = A.import_mesh(a.against, 'old', merge=True)
+        image = E.image_array(A.image_of(old))
+        if low is dense and not np.allclose(corners(old), corners(low), atol=1e-4):
+            raise RuntimeError('the shipped mesh is not the source mesh')
+        rold = r if low is dense else W.reference(dense, old, visible(old), size)
+        metrics['before'] = {'px': len(image), 'tris': len(old.data.polygons), **({} if low is dense else {'distance': distance(base, old, size)}),
+                             **W.score(rold, image, A.loop_uvs(old) * len(image))}
+        E.log('before', **metrics['before'])
+    for name, px in (('mesh', a.px), *((('plain-512', 512), ('plain-256', 256)) if a.building else ())):
+        t = time.time()
+        uv, info = W.layout(low, r, px) if name == 'mesh' else (plain_layout(low, r, px), {})
+        obj = R.copy_of(low, name)
+        W.apply(obj, uv, W.solve(r, uv, px, steps=40 if name == 'mesh' else 0), name)
+        if a.tris is not None:
+            R.set_normals(obj, dense, 'angle:70')
+        else:
+            obj.data.materials[0].use_backface_culling = dense.material_slots[0].material.use_backface_culling
+        if a.tris is None and not np.allclose(corner_normals(obj), corner_normals(dense), atol=1e-3):
+            raise RuntimeError('the copy lost its source normals')
+        path = os.path.join(a.out, f'{name}.glb')
+        # 100 is lossless: the ship step encodes the map once, from this.
+        R.export(obj, path, quality=100)
+        # Scored as it ships, read back from its file.
+        shipped = A.import_mesh(path, f'{name}-shipped')
+        metrics['textures'][name] = {'px': px, **info, **W.score(r, E.image_array(A.image_of(shipped)), uv)}
+        E.log('texture', name=name, seconds=round(time.time() - t, 1), **metrics['textures'][name])
+    metrics['seconds'] = round(time.time() - t0, 1)
+    json.dump(metrics, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)
+
+
+if __name__ == '__main__':
+    main()
+    # Blender 5.2 can crash while freeing its data at quit, after every output is written.
+    sys.stdout.flush()
+    os._exit(0)

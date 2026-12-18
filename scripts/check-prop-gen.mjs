@@ -44,7 +44,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPropPrompt, ASPECT_RATIOS, DEFAULT_FRAME, HOUSE_STYLE } from '../tools/props/gen/prop-prompt.mjs'
-import { PROPS, CATEGORIES, TEX_PX_MAX, TEX_PX_SMALL, shipTexPx, propById } from '../tools/props/gen/prop-roster.mjs'
+import { PROPS, CATEGORIES, TEX_PX_MAX, TEX_PX_SMALL, TEX_PX_STRUCTURE, shipTexPx, propById } from '../tools/props/gen/prop-roster.mjs'
 import { MODELS, estimateCredits } from '../tools/creatures/tripo.mjs'
 import { workDir, readMeta, listAll, META_KEYS } from '../tools/props/gen/workspace.mjs'
 
@@ -133,7 +133,7 @@ console.log('\nroster')
     check(ASPECT_RATIOS.includes(p.aspectRatio ?? DEFAULT_FRAME), `${p.id}: aspect ratio is one the image endpoint accepts`, p.aspectRatio)
     check(CATEGORIES.includes(p.category), `${p.id}: category is one of ${CATEGORIES.join('/')}`, p.category)
     check(typeof p.description === 'string' && p.description.length > 40, `${p.id}: has a description (it is the prompt)`)
-    check(!throws(() => shipTexPx(p)) && shipTexPx(p) <= TEX_PX_MAX, `${p.id}: ships at ${shipTexPx(p)}px, within the ${TEX_PX_MAX}px cap`)
+    check(!throws(() => shipTexPx(p)) && shipTexPx(p) <= (p.structure ? TEX_PX_STRUCTURE : TEX_PX_MAX), `${p.id}: ships at ${shipTexPx(p)}px, within its cap`)
     check(!throws(() => buildPropPrompt(p)), `${p.id}: builds a prompt`)
     check(!LITERAL_TRAPS.test(p.description), `${p.id}: description names only what belongs in the picture`, p.description.match(LITERAL_TRAPS)?.[0])
     for (const k of ['style', 'styleNote']) if (p[k] !== undefined) {

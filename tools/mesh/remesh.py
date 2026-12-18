@@ -477,9 +477,9 @@ def set_normals(low, dense, mode):
         bpy.ops.object.shade_smooth_by_angle(angle=np.radians(float(mode[6:])))
 
 
-def export(low, path):
+def export(low, path, quality=75):
     activate(low)
-    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_image_format='WEBP',
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_image_format='WEBP', export_image_quality=quality,
                               export_yup=True, export_apply=True, export_animations=False)
 
 

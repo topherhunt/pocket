@@ -14,18 +14,28 @@ v14 keeps v13's layers 1 to 3 (macro, land, coast) and replaces layer 4 with the
 
 Seed 1 gives 372 rooms in 57 pieces and 385 paths (28 of them loops), about 41 km in all. 70% of the 5.0 km² of land is walkable. The analysis takes about 4 s, `G` costs about 5.5 µs, and `sculpt.bin` is 4.3 MB.
 
-## Canyon buttes (layer 2)
+## Canyon (layer 2)
 
-`world.js` `butte` grows mesas out of the canyon's tablelands, like the jungle's pillars but larger. They sit on a 120 m cell lattice, domain-warped by 20 m, and about 70% of cells carry one.
+Cliffs run 20 to 60 m (`CLIFF`, Topher's sweet spot, `00-requirements.md` "v14 reviewed").
 
-- **Shape.** A butte is 16 to 36 m in radius, with a lumpy outline. Its flat top stands 26 to 62 m over the guide at its site. Its wall is a 4:1 cliff of at most 30 m (`CLIFF[1]`, the canyon cliff limit), over a 1.3 talus.
-- **Tiers and lobes.** Half of the buttes carry a narrower tier 14 to 30 m higher on top. Half have a lower lobe grown into their side.
-- **Fading.** Buttes fade out within about 80 m of the patch edge and 110 m of the sea. Each comes down 6 m short of its cell border, so a border never cuts one off in a straight wall.
+- **Tablelands.** `world.js` `canyon0` gives each site one tableland, its steps 34 m apart. Borders are soft-maxed over `ROUND` = 9 m and domain-warped by `WARP` = 18 m, so outlines curve and never run straight or meet in shard corners.
+- **Floors.** Across 82% of borders (`slotted`) a slot parts the two tops, down to a floor that follows the guide. The floor is 2 x `FLOOR[0]` to 2 x (`FLOOR[0]` + `FLOOR[1]`) m wide, that is 22 to 38 m, less where a wall bows out up to about 7 m a side, so never under 10 m. Across the rest of the borders the tops meet in a step.
+- **Buttes.** `butte` grows mesas out of the tablelands, like the jungle's pillars but larger. They sit on a 120 m lattice warped by 20 m, and about 70% of cells carry one. A butte is 16 to 36 m in radius with a lumpy outline, and its flat top stands 26 to 62 m over the guide. Its wall is a 4:1 cliff of at most `CLIFF[1]` over a 1.3 talus. Half carry a narrower tier 14 to 30 m higher, and half a lower lobe in their side. Buttes fade out within about 80 m of the patch edge and 110 m of the sea, and each comes down 6 m short of its cell border.
+- **Lips.** The crumble (`BLOCKS`) is driven by how far a point stands under its top, scaled by `LIP` = 0.35 at the lip, so a rim breaks in blocks without standing proud of the top.
 
-The tablelands' steps were raised from 24 to 34 m apart, and their cliffs from 9-28 to 16-30 m.
+## Relief on cliffs, sealed (`field.js`)
+
+Crags and blocks on a sculpted cliff reach at most `RELIEF` = 6 m across the ground, bounded to the column's [rlo, rhi]. The mesher's height window covers that band plus 1 m, so no surface escapes it. A surface outside its column's window is what opened v14a's walls (`nets.js` skips the column's quads); `tmp/v14/window-probe.mjs` and `tmp/v14/seal-probe.mjs` check for it.
+
+Relief may raise a column only under a cone: the ground dilated by `SHED` = 1.2 m per metre. So a lip, of a mesa or a karst, can't grow a rail of rock standing over its flat top.
+
+## Joined layer
+
+The joined bake reads the ground as built (`scripts/v14-ground.mjs`) and runs the repair (`scripts/v14-repair.mjs`) as v8 does (`13-terrain-v8.md` "The repair stage"), with one change. A trap or cut-off place gets no ladder or log, since those stand only on the plan's paths with 5+ rooms each side. It gets a ramp of earth instead: a `plan.fills` entry laid from the higher floor down past the lower, at most `FILL.grade` = 0.4, 1.6 m half-width, with banks falling 1:1 out to 12 m. Its faces carry no relief, and a place no ramp can reach stays cut off. The index carries the fills, and the tile worker lays them.
+
+Seed 1 lays 327 ramps, 314 of them out of traps, with a median rise of 0.8 m and the tallest 23 m. The gate then finds 92.18% of 412 ha main and 0.01% trap. The largest pieces left apart are offshore islets.
 
 ## Not built yet
 
-- **Joined layer.** Bridges and ladders only where each side reaches 5+ rooms, a pit gets a ramp cut or a fill, and a heightfield walk gate. Joined bakes the same as rooms for now.
-- **Unlinked butte tops.** A butte's top is a room that no path reaches. It becomes a bridge or ladder end once the joined layer exists.
+- **Unlinked butte tops.** A butte's top is a room that no path reaches; it waits for bridges or ladders on paths.
 - **Dead code.** `plan.js` still holds v13's room carver, which the sculpted layers skip.

@@ -21,7 +21,8 @@ import { CREATURES } from './creature-roster.mjs'
 import { clipNames, planOf, tunedSpec } from './anim/build.mjs'
 import { readRigMap, workDir } from './anim/rig-map.mjs'
 import { readAccessor, readGlb, writeGlb } from './apply-rig-edit.mjs'
-import { magick, viewOf } from '../tripo-pack.mjs'
+import { viewOf } from '../tripo-pack.mjs'
+import { boundStamp, shipMap } from '../mesh/adaptive/stamp.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = path.join(ROOT, 'public/creatures')
@@ -129,10 +130,7 @@ function skeletonNodes(file, json, frame, offset) {
   return { nodes, index, byName, root: index.get(roots[0]), rootName: json.nodes[roots[0]].name, lifted }
 }
 
-/**
- * The rig kit's one bound mesh (its adaptive LOD0, design/43-remesh.md) and the WebP it carries, which ships as the colour map
- * unchanged: the adaptive build already sized it.
- */
+/** The rig kit's one bound mesh (its adaptive LOD0, design/43-remesh.md) and the WebP it carries, the colour map as the build solved it. */
 function readMesh(base) {
   const meshes = base.json.meshes
   if (meshes.length !== 1) throw new Error(`${base.file}: ${meshes.length} meshes, want the adaptive LOD0 alone -- build it (tools/mesh/adaptive/build.mjs), rebind (rig-kit.mjs) and rebuild the clips`)
@@ -161,6 +159,8 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
 
   const base = readRig(id, clips[0])
   const mesh = readMesh(base)
+  const bound = boundStamp(id, path.join(workDir(id), 'meshes/0-adaptive.glb'), mesh.webp), { px } = bound
+  const { map: colour, stamp } = shipMap(mesh.webp, bound.stamp)
   const frame = worldFrame(map, mesh.positions)
   // The mesh node comes first, so the skeleton starts past it.
   const { nodes, index, byName, root, rootName, lifted } = skeletonNodes(base.file, base.json, frame, 1)
@@ -255,11 +255,10 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
 
   const texture = `${id}.webp`
   fs.mkdirSync(OUT, { recursive: true })
-  fs.writeFileSync(path.join(OUT, texture), mesh.webp)
-  const texPx = magick(['identify', '-format', '%wx%h', path.join(OUT, texture)])
+  fs.writeFileSync(path.join(OUT, texture), colour)
   const { name: matName } = base.json.materials[0]
   const json = {
-    asset: { version: '2.0', generator },
+    asset: { version: '2.0', generator, extras: { mesh: stamp } },
     extensionsUsed: ['EXT_texture_webp'],
     extensionsRequired: ['EXT_texture_webp'],
     scene: 0,
@@ -300,7 +299,7 @@ export function shipSkinned(id, { plan, gaits, key, generator }) {
   writeGlb(out, json, Buffer.concat(parts))
   const tris = mesh.indices.length / 3
   console.log(`ship ${id}.glb: ${(fs.statSync(out).size / 1024).toFixed(0)} KB, ${tris} tris, ${skins[0].joints.length} joints,`
-    + ` clips ${clips.join(' ')}, texture ${texPx} ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`)
+    + ` clips ${clips.join(' ')}, texture ${px}px ${(fs.statSync(path.join(OUT, texture)).size / 1024).toFixed(0)} KB`)
   return { out, tris, joints: skins[0].joints.length, clips, gait }
 }
 

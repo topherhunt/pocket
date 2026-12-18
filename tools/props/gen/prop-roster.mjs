@@ -9,9 +9,12 @@
 // light flattened against the mesh (delight.mjs; preview it bare first). Absent means TEX_PX_MAX; a mushroom is a few
 // pixels tall in the world and is designated TEX_PX_SMALL. The cap is the
 // creatures' roster tile (ship-roster.mjs TILE): a prop never out-resolves a
-// creature. `cut` and `glass` name pieces of the
+// creature. Only a `structure`, a place rather than a prop, may carry
+// TEX_PX_STRUCTURE. `cut` and `glass` name pieces of the
 // pick by a vertex-near point in its own frame, to drop or to paint their red
-// as dark glass (pieces.mjs); a new pick wants them measured again.
+// as dark glass (pieces.mjs); a new pick wants them measured again. `anyWayUp`
+// marks one the player sees from below too, held or rolled, so its underside
+// gets its share of the texels (tools/mesh/adaptive/still.py).
 //
 // Every mushroom is ONE specimen. Clusters and tufts are the placer's job:
 // scattering copies of a single mesh at random sizes and tilts gives a
@@ -28,13 +31,15 @@ import { TEX_PX_SMALL } from '../../creatures/creature-roster.mjs'
 
 export { TEX_PX_SMALL }
 export const TEX_PX_MAX = 256
+export const TEX_PX_STRUCTURE = 512
 
 export const CATEGORIES = ['deadwood', 'mushroom', 'bones', 'cave', 'other']
 
 /** The side the prop's map ships at, from its roster entry (or bench-saved meta). Throws on one over the cap. */
 export function shipTexPx(entry) {
+  const cap = entry.structure ? TEX_PX_STRUCTURE : TEX_PX_MAX
   const px = entry.texPx ?? TEX_PX_MAX
-  if (!(px > 0 && px <= TEX_PX_MAX)) throw new Error(`${entry.id}: texPx ${px} is over the ${TEX_PX_MAX}px cap`)
+  if (!(px > 0 && px <= cap)) throw new Error(`${entry.id}: texPx ${px} is over the ${cap}px cap`)
   return px
 }
 
@@ -57,6 +62,7 @@ export const PROPS = [
     label: 'Fallen Log',
     category: 'deadwood',
     sizeM: 3.2,
+    anyWayUp: true,
     aspectRatio: '16:9',
     // Tripo painted the underside it never saw five times darker than the top;
     // the world rolls the log and lights it itself (delight.mjs).
@@ -120,6 +126,7 @@ export const PROPS = [
     label: 'Carrot',
     category: 'other',
     sizeM: 0.45,
+    anyWayUp: true,
     // The root alone: the greens are src/props/carrot.js's leaves sprouting
     // from the crown, each wearing gen-props/carrot-leaf.png, so the root's
     // map is a hand's width of orange and ships at the mushrooms' size.
@@ -188,6 +195,7 @@ export const PROPS = [
     // length. It is the one prop seen from thirty centimetres, so it ships at
     // the full map size.
     sizeM: 0.19,
+    anyWayUp: true,
     aspectRatio: '4:3',
     description:
       'a single living right hand, adult, androgynous and of medium size, with smooth warm living skin in a ' +
@@ -233,6 +241,8 @@ export const PROPS = [
     label: 'Cave Mouth',
     category: 'cave',
     sizeM: 5,
+    structure: true,
+    texPx: TEX_PX_STRUCTURE,
     aspectRatio: '4:3',
     description:
       'a cave entrance as one freestanding chunk of rocky hillside, a dark arched opening about two and a half ' +
@@ -242,6 +252,8 @@ export const PROPS = [
   },
   {
     id: 'house-leafkin',
+    structure: true,
+    texPx: TEX_PX_STRUCTURE,
     label: 'Leafkin House',
     category: 'other',
     // A home for the one-metre leafkin (creature-roster.mjs): the door and
@@ -307,6 +319,7 @@ export const PROPS = [
     // the brass collar it stood in has its red face glassed: the world draws
     // the flare colour as a disc on that face (flaregun.js WINDOW).
     sizeM: 0.32,
+    anyWayUp: true,
     cut: [[0, 0.25, 0.17]],
     glass: [[-0.007, 0.237, 0.12]],
     aspectRatio: '4:3',

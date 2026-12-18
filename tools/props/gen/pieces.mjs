@@ -3,7 +3,7 @@
 // position because Tripo splits a vertex at every UV seam. Tripo models a
 // button, a trigger or a strap as a closed lump of its own, so a piece is a
 // part of the thing. The roster names one by a point in the pick's own frame
-// (the piece holding the vertex nearest it) for ship.mjs to `cut` from the mesh
+// (the piece holding the vertex nearest it) for source.mjs to `cut` from the mesh
 // or to paint its red texels as dark `glass`.
 // ---------------------------------------------------------------------------
 

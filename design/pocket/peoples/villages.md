@@ -79,7 +79,7 @@ Notes from Topher (2026-12-16):
 - **Triangles.** 2-4k for LOD0. Solid, chunky forms with detail in the texture. Woven sticks, protruding twigs, open lattice and nets all spend the budget on holes. Nets never hang off a generated building; as decoration flat against a wall they are fine, and a free-hanging net is a procedural sheet with a tiling masked texture. So a Windsworn nest has to be a smooth plastered or wrapped form with the weave painted on.
 - **Placement and walking.** The planner has to find the ground and the player has to reach the door. Riskiest first: Windsworn (steep ledges plus walkways over a drop, all pathable), canyon (houses wedged between rocks), Mirefolk and human swamp (water's edge). A house that stands on ordinary ground is cheap; one that needs special ground has to earn it.
 - **Night.** Windows painted one flat colour in the art, so the glow can be picked out of the texture later. The mesher dulls them (the alchemist's green survives only faintly), so the mask has to come from the window shapes and take its colour from the shop table.
-- **Fine parts.** The reduction seals the mesh in cells of 1/128 of its longest side, so anything thinner than about two cells goes: on the 12.7 m longhouse that is the dragons' horns and jaws, and 8,000 triangles do not bring them back. A finer seal (256) fails the tool's self-crossing check. A small carving that carries a building's character is best meshed on its own and merged on.
+- **Fine parts.** The reduction seals the mesh in cells of 1/192 of its longest side, so anything thinner than about two cells goes: on the 12.7 m longhouse that is the dragons' finer horns and teeth. A small carving that carries a building's character is best meshed on its own and merged on.
 - **Turning.** A far card holds one front view, so a long building seen from its end changes width and shows the wrong side when it swaps at 60 m. Proposed: four views per building, picked by the side she stands on.
 
 ## For the town planner
@@ -91,5 +91,4 @@ Notes from Topher (2026-12-16):
 
 - Whether generated houses can be entered (00 Open conflicts, C80).
 
-- What texture size a building gets: 512 or 1024 px, for Topher to judge in `/village-meshes.html`. By arithmetic a 512 map is softer than the headset's pixels within about 60 m, a 1024 within about 30 m.
-- How a village's buildings share one material so they merge into one draw.
+- Whether 256 px a building holds up close, for Topher to judge in `/village-meshes.html`, which stands each building in the world. At 256 the props' texture array (`town-props.js`, 256 px a layer) takes a building as one more layer, so a village merges into one draw on the material the props already use.

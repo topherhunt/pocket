@@ -1,11 +1,10 @@
-# One asset's adaptive LOD0 (both.glb): an adaptive collapse with a head- or
-# detail-weighted UV layout, at the triangle and texel budget of its remesh tier
-# (--current), with that tier and the two half-way variants beside it to compare.
+# The triangles of a rigged mesh's LOD0: an adaptive collapse that keeps them for the head and the joint seams, at the budget of its
+# remesh tier (--current), measured beside that tier. rig_texels.py gives it its texture; still.py imports the collapse and the snap.
 #
 #   blender --background --factory-startup --python tools/mesh/adaptive/adaptive_lod.py -- \
-#     --dense 0.glb --current 0-lod1.glb --tris 2000 --out dir [--rig rigged.glb --head-bone Head --rig-yaw deg] [--ship-tex 256]
+#     --dense 0.glb --current 0-lod1.glb --tris 2000 --out dir [--rig rigged.glb --head-bone Head --rig-yaw deg]
 #
-# Writes cur/tex/mesh/both.glb and metrics.json into --out. Design: design/43-remesh.md "Adaptive collapse and weighted texels".
+# Writes mesh.glb (no texture) and metrics.json into --out. Design: design/43-remesh.md "Adaptive collapse and weighted texels".
 
 import argparse
 import json
@@ -33,23 +32,13 @@ def args():
     p.add_argument('--rig')
     p.add_argument('--head-bone')
     p.add_argument('--rig-yaw', type=float, help='frame.yaw from tools/creatures/rigs/<id>.json')
-    p.add_argument('--tex', type=int, default=512)
-    p.add_argument('--ship-tex', type=int, help='downscale every variant to this after the bake (the roster tile)')
-    p.add_argument('--padding', type=int, default=4)
     p.add_argument('--seal-res', default='128,96,64,48')
     p.add_argument('--snap', type=float, default=1.5, help='cells; sealed vertices within this of the dense surface move onto it, 0 = off')
     p.add_argument('--head-strength', type=float, default=4.0, help='collapse importance on the head')
     p.add_argument('--joint-strength', type=float, default=1.0, help='collapse importance where bone weights change')
     p.add_argument('--group-factor', type=float, default=3.0, help='DECIMATE vertex_group_factor')
-    p.add_argument('--uv-share', type=float, default=0.35, help='share of the UV area the weighted region aims for')
-    p.add_argument('--uv-k', type=float, help='scale the weighted region\'s charts by this instead of aiming for --uv-share')
-    p.add_argument('--detail-area', type=float, default=0.15, help='props: the most detailed faces, by this share of the surface, are weighted')
-    p.add_argument('--ray', type=float)
-    p.add_argument('--ray-far', type=float)
-    p.add_argument('--cage', type=float)
     p.add_argument('--metric-res', type=int, default=192)
-    p.add_argument('--normals', default='angle:70', help="the adaptive tier's normals after its bake: remesh.py set_normals mode (transfer blotches a faceted source)")
-    p.add_argument('--only-mesh', action='store_true', help='stop after the adaptive tier and its metrics')
+    p.add_argument('--normals', default='angle:70', help="the tier's normals: remesh.py set_normals mode (transfer blotches a faceted source)")
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
 
@@ -234,79 +223,8 @@ def loop_uvs(obj):
     return uv.reshape(-1, 2)[starts[:, None] + np.arange(3)]
 
 
-def detail_scores(current):
-    # Mean colour gradient inside each face's UV triangle on the shipped bake:
-    # where the texture carries visible detail at the shipping resolution.
-    img = image_of(current)
-    w, h = img.size
-    px = R.pixels(img)[:, :3].reshape(h, w, 3).mean(2)
-    gy, gx = np.gradient(px)
-    grad = np.hypot(gx, gy)
-    uv = loop_uvs(current)
-    bary = np.array([[1, 1, 1], [4, 1, 1], [1, 4, 1], [1, 1, 4], [2, 2, 1], [2, 1, 2], [1, 2, 2]], np.float32)
-    bary /= bary.sum(1, keepdims=True)
-    pts = np.einsum('kc,fcd->fkd', bary, uv)
-    x = np.clip((pts[..., 0] * w).astype(int), 0, w - 1)
-    y = np.clip((pts[..., 1] * h).astype(int), 0, h - 1)
-    return grad[y, x].mean(1)
-
-
-def classify_by_detail(obj, current_bvh, scores, share):
-    idx = np.array([current_bvh.find_nearest(Vector(c))[2] for c in face_centres(obj)], np.int64)
-    s = scores[idx]
-    a = face_areas(obj)
-    order = np.argsort(-s)
-    keep = np.cumsum(a[order]) <= share * a.sum()
-    cls = np.zeros(len(a), bool)
-    cls[order[keep]] = True
-    return cls
-
-
 def classify_by_head(obj, rig_kd, headw):
     return headw[nearest_index(rig_kd, face_centres(obj))] > 0.5
-
-
-# --- UV layouts ---
-
-def weighted_unwrap(obj, px, padding, cls, share, fixed_k):
-    # xatlas gives every chart one texel density, so the weighted faces go in
-    # as their own mesh scaled by k: their charts come out k times larger and
-    # the seam between the two regions is cut for free.
-    me = obj.data
-    co = verts(obj)
-    tri = np.empty(len(me.polygons) * 3, np.uint32)
-    me.polygons.foreach_get('vertices', tri)
-    tri = tri.reshape(-1, 3)
-    a = face_areas(obj)
-    h = float(a[cls].sum() / a.sum())
-    k = fixed_k or (1.0 if h == 0 else min(2.5, max(1.4, math.sqrt(share * (1 - h) / (h * (1 - share))))))
-    atlas = R.xatlas.Atlas()
-    parts = []
-    for sel, scale in ((cls, k), (~cls, 1.0)):
-        faces = np.flatnonzero(sel)
-        used, local = np.unique(tri[faces], return_inverse=True)
-        local = local.reshape(-1, 3).astype(np.uint32)
-        atlas.add_mesh(co[used] * scale, local)
-        parts.append((faces, local))
-    pack = R.xatlas.PackOptions()
-    pack.resolution = px
-    pack.padding = padding
-    pack.bruteForce = True
-    atlas.generate(R.xatlas.ChartOptions(), pack)
-    if atlas.atlas_count != 1:
-        raise RuntimeError(f'xatlas split {obj.name} over {atlas.atlas_count} atlases')
-    starts = np.empty(len(me.polygons), np.int32)
-    me.polygons.foreach_get('loop_start', starts)
-    loop_uv = np.empty((len(me.loops), 2), np.float32)
-    for m, (faces, local) in enumerate(parts):
-        vmap, idx, uv = atlas[m]
-        if not np.array_equal(vmap[idx], local):
-            raise RuntimeError('xatlas reordered faces or corners')
-        loop_uv[starts[faces][:, None] + np.arange(3)] = uv[idx]
-    while me.uv_layers:
-        me.uv_layers.remove(me.uv_layers[0])
-    me.uv_layers.new(name='UVMap').data.foreach_set('uv', loop_uv.ravel())
-    return {'k': round(k, 2), 'regionArea': round(h, 3), 'charts': atlas.chart_count}
 
 
 # --- metrics ---
@@ -373,35 +291,10 @@ def surface_error(dense_pts, dense_bvh, low, size, rng, head=None):
     return out
 
 
-def texel_density(obj, cls, px):
-    uv = loop_uvs(obj) * px
-    d1, d2 = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
-    uva = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / 2
-    a = face_areas(obj)
-    dens = lambda s: float(math.sqrt(uva[s].sum() / a[s].sum())) if s.any() else None
-    return {'region': dens(cls), 'rest': dens(~cls), 'regionUv': round(float(uva[cls].sum() / uva.sum()), 3) if cls.any() else 0.0}
-
-
 def spread(obj):
     a = np.sort(face_areas(obj))
     q = lambda f: a[int(f * (len(a) - 1))]
     return round(float(q(0.9) / q(0.1)), 2)
-
-
-# --- variants ---
-
-def bake_variant(dense, low, a, name, normals):
-    R.bake_tier(dense, low, a.tex, a.cage, a.ray, a.ray_far)
-    if normals != 'smooth':
-        R.set_normals(low, dense, normals)
-    if a.ship_tex:
-        # Re-pack after scaling: the exporter writes a packed image's stored bytes, not its pixels.
-        img = image_of(low)
-        img.scale(a.ship_tex, a.ship_tex)
-        img.pack()
-    path = os.path.join(a.out, f'{name}.glb')
-    R.export(low, path)
-    return path
 
 
 def main():
@@ -419,7 +312,6 @@ def main():
     current = import_mesh(a.current, 'current', merge=True)
     depsgraph = bpy.context.evaluated_depsgraph_get()
     dense_bvh = BVHTree.FromObject(dense, depsgraph)
-    current_bvh = BVHTree.FromObject(current, depsgraph)
     D = verts(dense)
     size = float((D.max(0) - D.min(0)).max())
     m = {'denseTris': len(tris_of(dense)), 'currentTris': len(current.data.polygons), 'size': size}
@@ -434,13 +326,8 @@ def main():
         log('rig', **m['align'], headShare=round(float((headw > 0.5).mean()), 3))
     else:
         importance = None
-    # A body that is all head (mawgarden) gives the Head bone no vertex outright: weight detail instead.
+    # A body that is all head (mawgarden) gives the Head bone no vertex outright.
     head = rig is not None and bool((rig[1] > 0.5).any())
-    if not head:
-        scores = detail_scores(current)
-
-    def classes(obj):
-        return classify_by_head(obj, rig[0], rig[1]) if head else classify_by_detail(obj, current_bvh, scores, a.detail_area)
 
     # Adaptive tier: seal ladder as remesh.py, each seal snapped back onto the dense
     # surface; if every snapped seal self-intersects, the ladder again unsnapped.
@@ -465,7 +352,6 @@ def main():
         raise RuntimeError(f'no seal gives a clean adaptive {a.tris}-tri tier: {tried}')
     m['adaptive'] = tried[-1]
 
-    # Geometry metrics: shared by cur/tex (current mesh) and mesh/both (adaptive mesh).
     t = time.time()
     ref, origin, cell = reference_solid(dense, dense_bvh, a.metric_res)
     near_out = R.repeat(R.dilate, ~ref, 2)
@@ -476,45 +362,16 @@ def main():
     geo = {}
     for name, obj in (('current', current), ('optimized', low)):
         solid = parity_solid(obj, origin, cell, ref.shape)
-        cls = classes(obj)
         geo[name] = {'tris': len(obj.data.polygons), 'volumeError': round(float((solid ^ ref).sum() / ref.sum() * 100), 3),
                      'volumeRatio': round(float(solid.sum() / ref.sum()), 3),
-                     'surface': surface_error(pick, dense_bvh, obj, size, rng, head_pts), 'areaSpread': spread(obj),
-                     'regionTriShare': round(float(cls.mean()), 3), 'regionAreaShare': round(float(face_areas(obj)[cls].sum() / face_areas(obj).sum()), 3)}
+                     'surface': surface_error(pick, dense_bvh, obj, size, rng, head_pts), 'areaSpread': spread(obj)}
+        if head:
+            cls, area = classify_by_head(obj, rig[0], rig[1]), face_areas(obj)
+            geo[name].update(headTriShare=round(float(cls.mean()), 3), headAreaShare=round(float(area[cls].sum() / area.sum()), 3))
     m['geometry'] = geo
-    m['region'] = 'head' if head else 'detail'
     log('metrics', seconds=round(time.time() - t, 1), **geo)
-    if a.only_mesh:
-        R.export(low, os.path.join(a.out, 'mesh-only.glb'))
-        json.dump(m, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)
-        return
-
-    # Texture variants. Every bake uses the same settings; `cur` is the shipped
-    # tier as it is, re-exported at the shipping texture size.
-    tex = {}
-    cur = R.copy_of(current, 'cur')
-    img = image_of(current).copy()
-    for slot in cur.material_slots:
-        slot.material = slot.material.copy()
-        for n in slot.material.node_tree.nodes:
-            if n.type == 'TEX_IMAGE':
-                n.image = img
-    if a.ship_tex:
-        img.scale(a.ship_tex, a.ship_tex)
-        img.pack()
-    R.export(cur, os.path.join(a.out, 'cur.glb'))
-    tex['cur'] = {'px': img.size[0], **texel_density(cur, classes(cur), img.size[0])}
-    for name, base, weighted in (('tex', current, True), ('mesh', low, False), ('both', low, True)):
-        t = time.time()
-        obj = R.copy_of(base, name)
-        cls = classes(obj)
-        uv = weighted_unwrap(obj, a.tex, a.padding, cls, a.uv_share, a.uv_k) if weighted else R.unwrap(obj, a.tex, a.padding)
-        # `tex` keeps the shipped tier's smooth normals, so it differs from `cur` by its texture alone.
-        bake_variant(dense, obj, a, name, 'smooth' if base is current else a.normals)
-        px = a.ship_tex or a.tex
-        tex[name] = {'px': px, **uv, **texel_density(obj, cls, px)}
-        log('variant', name=name, seconds=round(time.time() - t, 1), **tex[name])
-    m['texture'] = tex
+    R.set_normals(low, dense, a.normals)
+    R.export(low, os.path.join(a.out, 'mesh.glb'))
     m['seconds'] = round(time.time() - t0, 1)
     json.dump(m, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)
     log('done', seconds=m['seconds'])

@@ -1,4 +1,4 @@
-// Builds v14 tiles off the main thread for the viewer. { bake, seed, layer, necks, plains, sculpt } makes that bake's plan (the plans of one seed share a world) and answers { bake, sig }; each { id, bake, x, z, size, res } answers { id, buf, ymin, ymax, tris }, or { id } alone for open sea.
+// Builds v14 tiles off the main thread for the viewer. { bake, seed, layer, necks, plains, fills, sculpt } makes that bake's plan (the plans of one seed share a world) and answers { bake, sig }; each { id, bake, x, z, size, res } answers { id, buf, ymin, ymax, tris }, or { id } alone for open sea.
 import { makePlan } from './plan.js'
 import { makeWorld } from './world.js'
 import { buildTile } from './tile.js'
@@ -9,7 +9,7 @@ onmessage = (e) => {
   if (m.seed !== undefined) {
     if (!worlds.has(m.seed)) worlds.set(m.seed, makeWorld(m.seed))
     const plan = makePlan(m.seed, { layer: m.layer, world: worlds.get(m.seed), sculpt: m.sculpt })
-    plan.necks = m.necks; plan.plains = m.plains
+    plan.necks = m.necks; plan.plains = m.plains; plan.fills.push(...m.fills)
     plans.set(m.bake, plan)
     postMessage({ bake: m.bake, sig: plan.sig })
     return

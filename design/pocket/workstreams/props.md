@@ -10,7 +10,7 @@
 
 1. **Prop list:** in. `list.md`, 55 meshes. Open: the lore props at its foot (talisman rack, ward-charm string, glowcap lantern, the enchanter's instruments).
 2. **Mesh-source images:** in for the whole list (`props-mesh.json`, 60 entries).
-3. **TRELLIS + §43 remesh in place of Tripo:** in, in `tools/props/gen/batch-mesh.mjs`. DESIGN §29's step table still says Tripo. That section belongs to the pipeline lane, so tell them; don't edit it.
+3. **TRELLIS in place of Tripo:** in, in `tools/props/gen/batch-mesh.mjs`; then §43's adaptive build. DESIGN §29's step table still says Tripo. That section belongs to the pipeline lane, so tell them; don't edit it.
 4. **Into the village:** in. All 60 `TOWN_PROPS` kinds are placed per town and per landing. Fences, gates, walls and woodpiles are crafted in code, and every coast has its drying rack. A town draws merged within 60 m (one solid draw and one cut draw, maps in one `DataArrayTexture`) and as spun cards past it; `placement.md` "How they draw" has the details. Regional tints are in, canyon well included. The snow coast's frosted boat can't be a tint (a tint can only darken a map) and stays unbuilt unless it gets its own mesh.
 5. **Shop benches:** in as kinds (`bench-inn-bar`, `-alchemist`, `-enchanter`, `-handler-pen`). `town-interior.js` places the indoor three.
 

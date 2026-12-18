@@ -5,51 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pocket -- village meshes</title>
     <style>
-      :root { --bg: #10141b; --card: #182029; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; }
+      :root { --bg: #10141b; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; }
       * { box-sizing: border-box; }
       body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
-      button, select { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+      button { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
       button:hover { background: #223042; }
       button.on { background: #35577d; border-color: #5b8cc4; }
-      .dim { color: var(--dim); }
-      .bar { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 8px 16px; background: #10141b; border-bottom: 1px solid var(--edge); }
+      a { color: #8fbdf0; }
+      .dim, .cap { color: var(--dim); }
+      .bar { position: sticky; top: 0; z-index: 40; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--edge); }
       .bar b { font-size: 16px; }
-      .bar span { display: inline-flex; gap: 4px; align-items: center; }
-      #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
-      section { padding: 16px; }
+      .bar span { display: inline-flex; gap: 12px; }
+      section { padding: 16px; scroll-margin-top: 40px; border-bottom: 1px solid var(--edge); }
       h2 { margin: 0 0 8px; font-size: 18px; }
+      h3 { margin: 20px 0 8px; font-size: 16px; }
       .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-      .view { aspect-ratio: 1; background: #8b9096; border-radius: 4px; overflow: hidden; cursor: grab; touch-action: none; }
-      .view img { width: 100%; height: 100%; object-fit: cover; display: block; }
-      .cap { margin-top: 4px; color: var(--dim); }
-      #street { width: 100%; height: 760px; background: #9db4c8; cursor: grab; touch-action: none; }
+      canvas { cursor: grab; touch-action: none; }
+      .view { width: 100%; aspect-ratio: 1; background: #8b9096; border-radius: 4px; object-fit: cover; display: block; }
+      .cap { margin-top: 4px; }
+      .street { width: 100%; height: 700px; display: block; image-rendering: pixelated; }
       .dials { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; margin-bottom: 8px; }
-      .dials span { display: inline-flex; gap: 4px; align-items: center; }
-      input[type=range] { width: 260px; }
+      .dials span { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+      input[type=range] { width: 220px; }
       .err { color: #e0705a; padding: 16px; white-space: pre-wrap; }
+      .note { max-width: 110ch; margin: 0; padding: 12px 16px 0; }
     </style>
   </head>
   <body>
     <div class="bar">
       <b>Village meshes</b>
-      <span class="qa-tex">Game mesh texture <button data-tex="256">256</button><button data-tex="512" class="on">512</button><button data-tex="1024">1024</button></span>
-      <span class="qa-tris">Triangles <button data-tris="4000" class="on">4,000</button><button data-tris="8000">8,000</button></span>
-      <span><button class="qa-wire">Show triangles</button></span>
-      <span class="qa-views"><button data-view="three">3/4</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="back">Back</button><button data-view="top">Top</button></span>
-      <span class="dim">drag to turn, wheel over a view to zoom; all views move together</span>
+      <span class="qa-jump"></span>
+      <span class="dim">drag to turn, shift+drag to pan, wheel to zoom; only the building you touch moves</span>
     </div>
+    <p class="note dim">Colour error is how far the drawn surface is from the raw mesh's, on average, in steps out of 255, counting most the faces people can see. Lower is better. In the world view one pixel is about one pixel of a Quest 2 (20 per degree), lit by the game's ten o'clock sun, on its ground, among its trees and props. The person is 1.8 m tall. Past 60 m a building becomes a flat 128 px picture that always faces you.</p>
+    <p class="note qa-loading">Loading the meshes and the world...</p>
     <div id="rows"></div>
-    <section>
-      <h2>From the ground, at headset size</h2>
-      <div class="dials">
-        <span class="qa-pick">Look at</span>
-        <span>Distance <input class="qa-dist" type="range" min="5" max="200" value="24" /><b class="qa-dist-out"></b></span>
-        <span class="qa-draw">Draw <button data-draw="auto" class="on">as the game would</button><button data-draw="mesh">mesh only</button><button data-draw="card">far card only</button></span>
-      </div>
-      <div id="street" class="qa-street"></div>
-      <p class="cap">One pixel here is about one pixel of a Quest 2 (20 per degree), so sit at your usual distance and judge size and sharpness as they are. The person is 1.8 m tall. Drag sideways to walk round the building. Past 60 m each building becomes a flat 128 px picture that always faces you.</p>
-    </section>
-    <canvas id="gl"></canvas>
     <script type="module" src="/src/village-meshes-main.js"></script>
   </body>
 </html>

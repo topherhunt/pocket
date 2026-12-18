@@ -15,7 +15,7 @@ Water, sky, and weather each get their own material and their own draw calls. Th
 
 ### What the runtime draws
 
-The rule for anything new. Each shape repeated is one `InstancedMesh`; textures may differ per instance (a layer of a map array), the shape may not. A body or prop draws **one mesh, its LOD0, then a 2-triangle card** in the room's one SharedCards pool (`sharedCardsFor`, `src/game/world/card-pool.js`; deploy cards are baked by `src/game/debug/bake-cards.js`), then nothing. A coarser mesh tier between them would be another draw call for every shape, so its triangles are swallowed instead. Speak of LODs as the runtime draws them: a tier a tool writes and nothing draws is dead weight. The LOD0 is §43's adaptive collapse with weighted texels (`node tools/mesh/adaptive/build.mjs <id>`, checked in `tmp/lod-pilot/index.html#<id>`), and the ship tools write that mesh and nothing coarser.
+The rule for anything new. Each shape repeated is one `InstancedMesh`; textures may differ per instance (a layer of a map array), the shape may not. A body or prop draws **one mesh, its LOD0, then a 2-triangle card** in the room's one SharedCards pool (`sharedCardsFor`, `src/game/world/card-pool.js`; deploy cards are baked by `src/game/debug/bake-cards.js`), then nothing. A coarser mesh tier between them would be another draw call for every shape, so its triangles are swallowed instead. Speak of LODs as the runtime draws them: a tier a tool writes and nothing draws is dead weight. The LOD0 is §43's adaptive collapse with weighted texels (`node tools/mesh/adaptive/build.mjs <id>`, checked in `assets.html#<id>`), and the ship tools write that mesh and nothing coarser.
 
 | what | near | far | reach |
 |---|---|---|---|

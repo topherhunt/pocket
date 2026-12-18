@@ -6,7 +6,7 @@
 //   roster.json  per-form manifest (size, the mesh's blocks in `lods[0]`, clip table, atlas slot)
 //   geo.bin      quantised geometry, one mesh per form (its adaptive LOD0), atlas UVs baked in, a glow form's emissive mask
 //   anim.bin     bone-pose texels (RGBA16F): per joint a quaternion and a translation
-//   atlas.webp   one colour atlas, a 256 px tile per form
+//   atlas.webp   one colour atlas, a 256 px tile per form, encoded once (encodeMap)
 //
 //   node tools/creatures/ship-roster.mjs --all            every form, one process each, then assemble
 //   node tools/creatures/ship-roster.mjs --one <id>       one form into tmp/roster-build/<id>/
@@ -31,6 +31,7 @@ import { compose, decompose, invert, localOf, mul, readAccessor, readGlb } from 
 import { worldFrame } from './ship-skinned.mjs'
 import { baseName, planOf, tunedSpec } from './anim/build.mjs'
 import { readRigMap, workDir } from './anim/rig-map.mjs'
+import { boundStamp, encodeMap } from '../mesh/adaptive/stamp.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const BUILD = path.join(ROOT, 'tmp/roster-build')
@@ -38,8 +39,8 @@ const OUT = path.join(ROOT, 'public/creatures/roster')
 const ROSTER_MD = path.join(ROOT, 'design/pocket/creatures/roster.md')
 
 const FPS = 12
-const TILE = 256
-const PAD = 4
+/** Each form's square in the atlas, and the edge bleed round its map, which fills the rest (tools/mesh/adaptive/build.mjs). */
+export const TILE = 256, PAD = 4
 const ATLAS_COLS = 16
 const ANIM_TEXELS_WIDE = 2048
 const RSS_CAP = 4 * 1024 ** 3
@@ -453,15 +454,16 @@ function shipOne(id) {
 
   if (clips.run.rate !== 1 && speeds.walk !== null) speeds.run = speeds.walk * clips.run.rate
 
-  // Colour tile: TILE px with PAD px of edge bleed so atlas mips and filtering stay inside the tile.
+  // Colour tile: TILE px with PAD px of edge bleed so atlas mips and filtering stay inside the tile. The map goes in texel for texel.
   const dir = path.join(BUILD, id)
   fs.mkdirSync(dir, { recursive: true })
   const raw = path.join(dir, 'src.img')
-  fs.writeFileSync(raw, colourBytes(rig, src.material))
-  const inner = TILE - 2 * PAD
+  const colour = colourBytes(rig, src.material), inner = TILE - 2 * PAD
+  const { stamp, px } = boundStamp(id, path.join(workDir(id), 'meshes/0-adaptive.glb'), colour)
+  if (px !== inner) throw new Error(`${id}: the built map is ${px}px, and its tile takes ${inner}px`)
+  fs.writeFileSync(raw, colour)
   const mg = spawnSync('magick', [
-    raw, '-resize', `${inner}x${inner}!`,
-    '-virtual-pixel', 'Edge', '-set', 'option:distort:viewport', `${TILE}x${TILE}-${PAD}-${PAD}`,
+    raw, '-virtual-pixel', 'Edge', '-set', 'option:distort:viewport', `${TILE}x${TILE}-${PAD}-${PAD}`,
     '-filter', 'point', '-distort', 'SRT', '0', '+repage', path.join(dir, 'tile.png'),
   ])
   if (mg.status !== 0) throw new Error(`${id}: magick failed: ${mg.stderr}`)
@@ -472,7 +474,7 @@ function shipOne(id) {
   const radius = Math.hypot(Math.max(Math.abs(min[0]), Math.abs(max[0])), max[1], Math.max(Math.abs(min[2]), Math.abs(max[2])))
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({
     id, tier: form.tier, plan: planOf(map), sizeM: form.sizeM, fit: form.fit, sized: form.sized,
-    joints: J, slot, bounds: { min, max, radius }, speeds, clips, ...(clips.fly ? { hover } : {}), ...(src.glow ? { glow: src.glow } : {}), lods: lodMeta, weightsFixed, restErr,
+    joints: J, slot, bounds: { min, max, radius }, speeds, clips, ...(clips.fly ? { hover } : {}), ...(src.glow ? { glow: src.glow } : {}), lods: lodMeta, mesh: stamp, weightsFixed, restErr,
   }))
   console.log(`${id}: ${planOf(map)} ${form.sizeM}m J${J} lods ${lodMeta.map((l) => l.tris).join('/')} tris, ${baked.size} clips baked, ${(anim.length * 2 / 1024).toFixed(0)} KB anim`)
 }
@@ -503,9 +505,10 @@ function assemble() {
   const rows = Math.ceil(ids.length / ATLAS_COLS)
   const args = ['-size', `${ATLAS_COLS * TILE}x${rows * TILE}`, 'xc:black']
   ids.forEach((id, i) => args.push(path.join(BUILD, id, 'tile.png'), '-geometry', `+${(i % ATLAS_COLS) * TILE}+${Math.floor(i / ATLAS_COLS) * TILE}`, '-composite'))
-  args.push('-quality', '82', path.join(OUT, 'atlas.webp'))
-  const mg = spawnSync('magick', args, { maxBuffer: 1 << 26 })
-  if (mg.status !== 0) throw new Error(`atlas: magick failed: ${mg.stderr}`)
+  const sheet = path.join(BUILD, 'atlas.png')
+  const r = spawnSync('magick', [...args, sheet], { maxBuffer: 1 << 26 })
+  if (r.status !== 0) throw new Error(`atlas: magick failed: ${r.error?.message ?? r.stderr}`)
+  fs.writeFileSync(path.join(OUT, 'atlas.webp'), encodeMap(fs.readFileSync(sheet)))
   fs.writeFileSync(path.join(OUT, 'geo.bin'), Buffer.concat(geo))
   fs.writeFileSync(path.join(OUT, 'anim.bin'), Buffer.concat(anim))
   const texels = animAt / 8
