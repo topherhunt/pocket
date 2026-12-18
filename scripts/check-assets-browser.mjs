@@ -1,6 +1,7 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
-// server kept, and the detail page of a building, a creature and a person switches between LOD0, far card and source mesh with their
-// triangle counts, and pans on a shift-drag.
+// server kept, the type filter keeps buildings apart from props, the list comes back where it was left, and the detail page of a building,
+// a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
+// counts, and pans on a shift-drag.
 //
 //   node scripts/check-assets-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 //
@@ -35,7 +36,7 @@ const batches = readBatches()
 const latest = batches.at(-1)
 const assets = assetIndex(process.cwd())
 const pick = (test, what) => { const a = assets.find(test); if (!a) throw new Error(`check-assets-browser: no ${what} to open`); return a }
-const building = pick((a) => a.set === 'building' && a.view && a.dense, 'meshed building')
+const building = pick((a) => a.kind === 'building' && a.view && a.dense, 'meshed building')
 const creature = pick((a) => a.view?.vat, 'roster creature')
 const person = pick((a) => a.card === 'front', 'person')
 
@@ -68,6 +69,37 @@ try {
   const head = still && await fetch(`${BASE}${still}`)
   check(head?.ok && head.headers.get('content-type') === 'image/webp', 'a kept still is served as WebP', still ?? 'none')
 
+  const pickIn = (key, value) => js(`(() => { const s = document.querySelector('.qa-${key}'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change')) })()`)
+  const shownIds = () => js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.dataset.id).sort().join()`)
+  await pickIn('batch', '')
+  const kinds = await js(`[...document.querySelectorAll('.qa-kind option')].map((o) => o.value).filter(Boolean).join()`)
+  check(kinds === 'building,creature,npc,prop', 'the type filter separates buildings from props', kinds)
+  await pickIn('kind', 'building')
+  check(await shownIds() === assets.filter((a) => a.kind === 'building').map((a) => a.id).sort().join(), 'the building type shows the buildings alone')
+  await pickIn('kind', '')
+
+  // Back to the list lands where the list was left, and on the asset seen last when Prev/Next moved off it.
+  const ids = await js(`[...document.querySelectorAll('.qa-tile')].map((t) => t.dataset.id)`)
+  const tile = (id) => `document.querySelector('.qa-tile[data-id="${id}"]')`
+  const mid = ids[Math.floor(ids.length / 2)]
+  await js(`${tile(mid)}.scrollIntoView({ block: 'center', behavior: 'instant' })`)
+  const y0 = await js('scrollY')
+  await js(`${tile(mid)}.click()`)
+  await until(`document.querySelector('#detail.open .qa-head h2')`)
+  await js(`document.querySelector('.qa-back').click()`)
+  await sleep(200)
+  const y1 = await js('scrollY')
+  check(y0 > 0 && Math.abs(y1 - y0) < 2, 'Back to all returns the list to where it was scrolled', `${y0} -> ${y1}`)
+  await js(`${tile(mid)}.click()`)
+  await until(`document.querySelector('#detail.open .qa-head h2')`)
+  for (let i = 0; i < 20; i++) { await js(`document.querySelector('.qa-next').click()`); await sleep(30) }
+  const seen = await js('decodeURIComponent(location.hash.slice(1))')
+  await js(`document.querySelector('.qa-back').click()`)
+  await sleep(200)
+  const r = await js(`JSON.stringify(${tile(seen)}.getBoundingClientRect())`).then(JSON.parse)
+  const barH = await js(`document.querySelector('body > .bar').offsetHeight`)
+  check(seen !== mid && r.top >= barH && r.bottom <= 900, 'after Next, Back to all brings the asset seen last into view', `${seen} at ${Math.round(r.top)}..${Math.round(r.bottom)}`)
+
   // One asset's detail in `mode`: its stats line once its view is up.
   const open = async (a, mode) => {
     await js(`location.hash = ''`)
@@ -92,7 +124,9 @@ try {
   check(n(dense) > n(lod0), `${building.id}'s source mesh has more triangles than its LOD0`, dense)
 
   await open(building, 'lod0')
-  const box = await js(`JSON.stringify(document.querySelector('.qa-clip').getBoundingClientRect())`).then(JSON.parse)
+  const rect = (sel) => js(`JSON.stringify(document.querySelector('${sel}').getBoundingClientRect())`).then(JSON.parse)
+  const box = await rect('.qa-clip'), side = await rect('.qa-head')
+  check(box.top < 120 && box.width > 700 && box.height > 600 && side.left >= box.right, `${building.id}'s one view fills the top, its details in a sidebar on the right`, `view ${Math.round(box.width)}×${Math.round(box.height)} at ${Math.round(box.top)}, sidebar from x ${Math.round(side.left)}`)
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   const before = await js(`window.__assets.orbit.panX`)
   await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'left', buttons: 1, clickCount: 1, modifiers: 8 })
@@ -109,6 +143,10 @@ try {
   check(/^far card, heading: 2 triangles/.test(creatureCard), `${creature.id}'s far card is its heading card`, creatureCard)
   const creatureLod = await open(creature, 'lod0')
   check(/^LOD0: [\d,]+ triangles · texture: a 256 px tile/.test(creatureLod), `${creature.id}'s LOD0 gives its triangles and its atlas tile`, creatureLod)
+  await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
+  const cols = await js(`getComputedStyle(document.querySelector('.qa-clips')).gridTemplateColumns.split(' ').length`)
+  const clipsBox = await rect('.qa-clips'), creatureSide = await rect('.qa-head')
+  check(cols === 3 && creatureSide.left >= clipsBox.right, `${creature.id}'s clips run three to a row beside the sidebar`, `${cols} columns`)
   const personCard = await open(person, 'card')
   check(/^far card, spun front/.test(personCard), `${person.id}'s far card is its spun front`, personCard)
   await js(`location.hash = ${JSON.stringify(person.id)}`)

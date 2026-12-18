@@ -1,6 +1,6 @@
-# Terrain v16: plan (awaiting Topher's go-ahead)
+# Terrain v16
 
-Topher's review of v15 (00-requirements.md "v15 reviewed", 2026-12-18) calls v15 "close to what we will ship". This is the plan for v16, built only on his go-ahead. Each section says what v15 does now (read in code, measured on seed 1), what v16 changes, and what is his to decide. His point numbers are in brackets.
+Topher's review of v15 (00-requirements.md "v15 reviewed", 2026-12-18) calls v15 "close to what we will ship". This is the plan for v16, which he agreed and asked to be built the same day; what was built and what was not is the last section. Each section says what v15 does now (read in code, measured on seed 1), what v16 changes, and what is his to decide. His point numbers are in brackets.
 
 ## Five causes behind most of the faults
 
@@ -255,6 +255,22 @@ Why patches stretch: each sector's six patches grow together. A patch's priority
 
 About 20 hours of work, plus bakes: about 40 minutes for slabs and 30 for joined each round. Every layer bakes as its own viewable version, as v15's did.
 
-## Agreed, and what is left
+## Built, and what is left
 
-Agreed: C83 (as "Drops"), C84, the rot pass, slides, removing the repair stage, the wall profiles, biome compactness and the coast detail. Left before building: his go-ahead, and a check of the path-width and mesa sections, which were rewritten after he asked what they meant.
+Built on seed 1 (`src/v16/`, `scripts/v16-*.mjs`, `scripts/check-v16-walk.mjs`; commands in `_STATUS.md` "v16"), with the gate's numbers on the joined layer:
+
+- **Biomes (layer 2).** Shares forest 17.9%, canyon 16.7%, jungle 17.8%, desert 17.4%, swamp 14.4%, snow 15.7%. Compactness, area-weighted over pieces of 200 cells or more: desert 0.277, swamp 0.332 (gate floor 0.25). Forest now lies in pieces in seven sectors (the largest 40 to 93% of it), which the gate lists. The biome move reshapes the land, so several of his v15 cams (rot, angular, linear, linear2, smooth, smooth2) now stand inside desert or canyon ground and frame nothing they framed before (`tmp/v16/shots/`).
+- **The graph is the plan's.** `scripts/v16-graph.mjs` draws nodes and ways from the plan and checks them on the built ground. 6811 nodes, 5754 main; 8469 two-way ways, 35 drops and 60 slides one-way. A border is opened only where both floors stand at least 0.5 m clear of the sea (`plan.js` DRY): borders opened over the seabed had joined rooms by no ground at all. With that, the plan leaves 102 lands unreached and 166 isles (86,351 m²), up from 49 and 105 when the seabed joined them.
+- **The repair stage is gone,** and every link stands only if it ends on ground joined to the start: the bridge at cam=962,138,414 is no longer built.
+- **Ledge classes (layer 4).** `column()` snaps each border's step to climbed (0.9 m), dropped (1.95 to 2.4 m) or wall (4.2 m). The plan's own gray runs over 5 m total 3.3 km (`tmp/v16/ledges-plan.mjs`). **The built ground does not hold it:** 21.4 km on slabs and 33.1 km on joined (4104 runs, 21.5% of all ledge length against v15's 33.4%). Most of the gray sits at 1.2 to 1.8 m and 2.7 to 4 m (`tmp/v16/gray-hist.mjs`). Where it arises between the plan's floors and the slabs field is not yet traced; layer 5 adds about 12 km, which the unbuilt nudges were for.
+- **Slides in every biome:** 64, and 6 to 8 per sector (the gate asks 6 ± 2). 58 of them have some part over 45 degrees, 1 to 79 m² each.
+- **Layer 5:** a plumb corridor at every open border, two larger crag octaves (40 m by 5 m, 20 m by 3 m), and relief at full strength up to the rim of walls over 3 to 4.5 m. Faces across a cleft each keep within half the gap less 1 m, so they do not fuse into a bridge.
+
+**Open faults (joined).**
+- **Layer 5 still moves the graph.** Against slabs, 149 shut borders are walked where slabs has 97, and drops fall from 43 to 35. About half the new ones are coastal borders with no dry ground, whose rooms are joined round by the shore; the rest are scattered changes of a few tenths of a metre (`tmp/v16/found-diff.mjs`). Shut borders are 269 on slabs and 271 on joined.
+- **Traps: 0.61% of the land, 655 places,** against 0.17% and 89 places on slabs: layer 5's relief makes them and nothing cures them now. The unbuilt nudges and the planner's ways out were to answer these.
+- 503 rooms (156,742 m²) are reached but not main, 79,481 m² of it jungle; 17 built things have no clear ground on from an end.
+- Faces in the slope band: 0.85% of the land, 551 over 12 m² (v15 0.73%).
+- Main ground 92.26%, apart 7.13% (the largest piece 69,513 m², a forest at 427,-1394).
+
+**Not built:** landings and biome widths on hills, coast detail, ways up mesas, the wall-profile segments and their catalogue, rim profiles, ledge nudges, the rot pass, the straight-wall detector, the band-patch limit (C84) as a failing check, and the mesa-top share.

@@ -1,4 +1,4 @@
-// The asset browser's index (models.html): every creature, person and prop, shipped or planned. A planned asset is a slot: a row of
+// The asset browser's index (models.html): every creature, person, prop and building, shipped or planned. A planned asset is a slot: a row of
 // design/pocket/creatures/roster.md (creatures) or an entry of a concept manifest below (people and props). How far a slot has got is read
 // off its gitignored workspace, so a slot shows as soon as it exists and its mesh and clips as soon as they are built. A meshed asset's grid
 // still is drawn once by the page and kept in tmp/asset-thumbs/, named by a key of the files its view reads, so a rebuild draws it again.
@@ -17,7 +17,7 @@ const PROP_WORK = 'tools/props/gen/work'
 const MANIFESTS = [
   { file: 'peoples-mesh', kind: 'npc', set: 'people', work: CREATURE_WORK },
   { file: 'props-mesh', kind: 'prop', set: 'village', work: PROP_WORK },
-  { file: 'villages-mesh', kind: 'prop', set: 'building', work: PROP_WORK },
+  { file: 'villages-mesh', kind: 'building', set: 'village', work: PROP_WORK },
   { file: 'wrecks-mesh', kind: 'prop', set: 'wreck', work: PROP_WORK },
   { file: 'items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
   { file: 'aurora-items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
@@ -146,7 +146,7 @@ export function assetIndex(root) {
     if (a.view.glb) a.bytes = files.reduce((n, [, s]) => n + s.size, 0)
     const dense = [`${PROP_WORK}/${a.id}/meshes/0.glb`, `${CREATURE_WORK}/${a.id}/meshes/0.glb`].find(has)
     if (dense && url(dense) !== a.view.glb) a.dense = url(dense)
-    a.card = a.view.vat ? 'heading' : a.kind === 'prop' ? 'spun' : a.kind === 'npc' && a.set !== 'classic' ? 'front' : null
+    a.card = a.view.vat ? 'heading' : a.kind === 'prop' || a.kind === 'building' ? 'spun' : a.kind === 'npc' && a.set !== 'classic' ? 'front' : null
   }
   return [...out.values()]
 }

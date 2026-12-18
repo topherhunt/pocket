@@ -1,4 +1,4 @@
-// models.html: every creature, person and prop (tools/assets/index.mjs) four to a row under a filter bar, each as a still the page draws
+// models.html: every creature, person, prop and building (tools/assets/index.mjs) four to a row under a filter bar, each as a still the page draws
 // once and the dev server keeps (index.mjs THUMBS); a click opens one asset in 3D with each of its clips side by side, turned, zoomed and
 // panned together, and a switch between what the game draws of it: its LOD0, its far card, and the generation its LOD0 was built from.
 // One WebGL canvas fixed over the page draws each detail view into its element's rectangle.
@@ -44,7 +44,7 @@ function makeScene() {
 // distance, and a pan in view heights.
 const VIEWS = { three: [0.75, 0.32], front: [0, 0.08], side: [Math.PI / 2, 0.08], back: [Math.PI, 0.08], top: [0.75, 1.45] }
 const orbitOf = (name) => ({ theta: VIEWS[name][0], phi: VIEWS[name][1], zoom: 1, panX: 0, panY: 0 })
-const faceOf = (a) => (a.kind === 'prop' ? Math.PI / 2 : 0)
+const faceOf = (a) => (a.kind === 'prop' || a.kind === 'building' ? Math.PI / 2 : 0)
 
 function aim(camera, frame, orbit, face, aspect) {
   camera.aspect = aspect
@@ -352,7 +352,7 @@ async function pump() {
 
 const params = new URLSearchParams(location.search)
 const FILTERS = [...document.querySelectorAll('body > .bar select')]
-const LABEL = { kind: 'every kind', biome: 'every biome', plan: 'every body plan', set: 'every set', stage: 'every stage', batch: 'every batch' }
+const LABEL = { kind: 'every type', biome: 'every biome', plan: 'every body plan', set: 'every set', stage: 'every stage', batch: 'every batch' }
 for (const sel of FILTERS) {
   const key = sel.dataset.key
   sel.append(new Option(LABEL[key], ''))
@@ -404,6 +404,7 @@ const detailOrbit = orbitOf('three')
 let detailViews = []
 let detailOpen = false
 let openToken = 0
+let listY = 0, lastId = null // where the list was scrolled when a detail opened, and the asset seen last
 const WIRE = new THREE.MeshBasicMaterial({ color: 0x000000, wireframe: true, transparent: true, opacity: 0.35 })
 
 // A view: one body in its own scene, drawn into `el`'s rectangle by `orbit`.
@@ -428,6 +429,8 @@ function showWire(on) {
 async function openDetail(id, keepOrbit = false) {
   const token = ++openToken
   closeDetail(false)
+  if (!detailOpen) listY = scrollY
+  lastId = id
   detailOpen = true
   $('#detail').classList.add('open')
   document.body.style.overflow = 'hidden'
@@ -496,6 +499,10 @@ function closeDetail(leave = true) {
   detailOpen = false
   $('#detail').classList.remove('open')
   document.body.style.overflow = ''
+  // Leaving through '#' jumps the list to its top; put it back, and bring the asset seen last into view if Prev/Next moved off it.
+  scrollTo({ top: listY, behavior: 'instant' })
+  const r = tiles.get(lastId)?.getBoundingClientRect()
+  if (r && r.height && (r.top < $('body > .bar').offsetHeight || r.bottom > innerHeight)) tiles.get(lastId).scrollIntoView({ block: 'center', behavior: 'instant' })
 }
 
 let last = performance.now() / 1000

@@ -30,7 +30,7 @@ const badStage = assets.filter((a) => (a.stage === 'shipped') !== (a.view?.vat !
 check(badStage.length === 0, `"shipped" means a VAT body or a public/ GLB${badStage.length ? ': ' + badStage.map((a) => a.id).join(', ') : ''}`)
 
 const kinds = Object.groupBy(assets, (a) => a.kind)
-check(Object.keys(kinds).sort().join() === 'creature,npc,prop', `assets are creatures, npcs and props (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)
+check(Object.keys(kinds).sort().join() === 'building,creature,npc,prop', `assets are buildings, creatures, npcs and props (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)
 
 const untagged = assets.filter((a) => a.view && a.batch === null).map((a) => a.id)
 check(untagged.length === 0, `every meshed asset is in a review batch${untagged.length ? ': tag ' + untagged.join(' ') + ' with node tools/assets/batch.mjs' : ''}`)

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pocket -- assets</title>
+    <title>Pocket -- models</title>
     <style>
       :root { --bg: #10141b; --card: #182029; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; --stage: #6f7a86; }
       * { box-sizing: border-box; }
@@ -31,15 +31,17 @@
       .stage-image, .stage-slot { background: #7a3f5c; }
       #detail { position: fixed; inset: 0; z-index: 20; overflow: auto; background: var(--bg); display: none; }
       #detail.open { display: block; }
-      .head { display: flex; gap: 16px; padding: 12px 16px; align-items: flex-start; }
-      .head img { width: 160px; border-radius: 4px; }
-      .head h2 { margin: 0 0 4px; }
-      .head p { margin: 4px 0; max-width: 900px; }
+      .detail-body { display: flex; gap: 16px; padding: 12px 16px 40px; align-items: flex-start; }
+      .head { flex: none; width: 380px; position: sticky; top: 56px; max-height: calc(100vh - 68px); overflow: auto; }
+      .head img { width: 100%; border-radius: 4px; }
+      .head h2 { margin: 8px 0 4px; }
+      .head p { margin: 6px 0; }
       .head .stats { font-weight: 600; }
       .lods { display: flex; gap: 4px; margin-right: 8px; }
       .lods button.on { background: #2f5a86; border-color: #5b8cc4; }
-      #clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; padding: 0 16px 40px; }
-      #clips.one { grid-template-columns: minmax(0, 640px); }
+      #clips { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+      #clips.one { grid-template-columns: minmax(0, 1fr); }
+      #clips.one .view { aspect-ratio: auto; height: calc(100vh - 110px); min-height: 320px; }
       #clips .view { cursor: grab; touch-action: none; }
       #clips .label { margin-bottom: 4px; color: var(--dim); }
       .err { color: #e0705a; padding: 16px; white-space: pre-wrap; }
@@ -47,7 +49,7 @@
   </head>
   <body>
     <div class="bar">
-      <span class="t">Assets</span>
+      <span class="t">Models</span>
       <input class="qa-search" placeholder="search name, family, set" size="22" />
       <select class="qa-kind" data-key="kind"></select>
       <select class="qa-biome" data-key="biome"></select>
@@ -74,8 +76,10 @@
         <button data-view="top">Top</button>
         <button data-view="three">3/4</button>
       </div>
-      <div class="head qa-head"></div>
-      <div id="clips" class="qa-clips"></div>
+      <div class="detail-body">
+        <div id="clips" class="qa-clips"></div>
+        <div class="head qa-head"></div>
+      </div>
     </div>
     <canvas id="gl"></canvas>
     <script type="module" src="/src/models-main.js"></script>

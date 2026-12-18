@@ -8,8 +8,8 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 
 | Village | Stage |
 |---|---|
-| Human, forest | picked from concept art v2; the alchemist and the trading post are test meshes |
-| Human, snow | picked from concept art v2; the dragon longhouse is a test mesh |
+| Human, forest | picked from concept art v2; the inn and the four shops are meshed, the nine houses are next |
+| Human, snow | picked from concept art v2; the inn, the four shops and the dragon longhouse are meshed, the other eight houses are next |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-v2.json` (gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), output in `../art/villages-v2/` and `../art/villages-v1/`; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/village-meshes.html` on the dev server.
