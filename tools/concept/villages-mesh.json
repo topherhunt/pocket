@@ -171,6 +171,261 @@
         ]
       },
       "prompt": "The reference picture shows the inn of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without its hanging sign and bracket: a wide two-storey lodge with a log ground floor and half-timbered plaster upper gables, several steep gables of blue-grey shingles heaped with thick smooth snow, carved red-painted trim along every gable and around every door and window, and a stone chimney. A round log tower rises out of the roof, its little snowy roof crowned at its peak by one big lit lantern drawn as a thick solid lamp. A red-trimmed arched double plank door with stone steps, amber windows."
+    },
+    {
+      "id": "forest-cottage",
+      "heightM": 6.5,
+      "doors": [{"x": [-1.15,1.05], "y": [0,2.6], "z": [0.93,2.63]}],
+      "from": {
+        "image": "villages-v2/forest-houses-a.jpg",
+        "crop": [
+          90,
+          355,
+          290,
+          245
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a low, wide, slouching one-storey cottage, its roof drooping like a hat brim, with a stone chimney. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-dormer-house",
+      "heightM": 8.5,
+      "doors": [{"x": [0,1.9], "y": [0,2.4], "z": [-2.78,-1.08]}],
+      "from": {
+        "image": "villages-v2/forest-houses-a.jpg",
+        "crop": [
+          360,
+          280,
+          270,
+          312
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a one-and-a-half-storey house with one big dormer bulging from its roof and a stone chimney. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-elbow-house",
+      "heightM": 9.5,
+      "doors": [{"x": [1.26,2.96], "y": [0,2.4], "z": [-1.1,1.15]}],
+      "from": {
+        "image": "villages-v2/forest-houses-a.jpg",
+        "crop": [
+          608,
+          250,
+          280,
+          342
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a two-storey house whose upper floor juts far out over the ground floor and bends like an elbow. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-turret-house",
+      "heightM": 10,
+      "doors": [{"x": [1.65,3.35], "y": [0,2.4], "z": [-0.55,1.2]}],
+      "from": {
+        "image": "villages-v2/forest-houses-a.jpg",
+        "crop": [
+          1052,
+          248,
+          304,
+          345
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a two-storey house with a fat round turret bulging from its front corner under a cone roof; the curl at the cone tip is one thick solid hook. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-beehive-house",
+      "heightM": 7.5,
+      "doors": [{"x": [-1.5,-0.2], "y": [0,2.6], "z": [2.52,4.22]}],
+      "from": {
+        "image": "villages-v2/forest-houses-b.jpg",
+        "crop": [
+          306,
+          338,
+          312,
+          256
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a wide one-and-a-half-storey beekeeper's house with a domed thatch roof like a beehive, the thatch drawn as fat solid rounded bands, and a stone chimney. Leave out the hives and boxes on its side wall. Thick dark timber beams, mustard-yellow plaster walls, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-stump-house",
+      "heightM": 10.5,
+      "doors": [{"x": [-0.7,0.6], "y": [0,3.4], "z": [1.31,3.01]}],
+      "from": {
+        "image": "villages-v2/forest-houses-b.jpg",
+        "crop": [
+          580,
+          236,
+          272,
+          362
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a two-storey house perched on a thick tree stump with fat roots spreading over the ground, a short solid stone stair up to its door, and a stone chimney. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-long-house",
+      "heightM": 6.5,
+      "doors": [{"x": [1.89,3.59], "y": [0,2.3], "z": [-0.4,1.3]}],
+      "from": {
+        "image": "villages-v2/forest-houses-c.jpg",
+        "crop": [
+          72,
+          360,
+          312,
+          215
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a long low one-storey family house with a wavy roof ridge like a sleeping animal's back and a stone chimney. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-l-house",
+      "heightM": 9.5,
+      "doors": [{"x": [-2.1,-0.8], "y": [0,2.3], "z": [1.86,3.56]}],
+      "from": {
+        "image": "villages-v2/forest-houses-c.jpg",
+        "crop": [
+          358,
+          284,
+          286,
+          294
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: an L-shaped two-storey house with two gables of different sizes and a stone chimney. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "forest-boat-house",
+      "heightM": 7.5,
+      "doors": [{"x": [-3.67,-1.97], "y": [0,2.6], "z": [-0.7,0.7]}],
+      "from": {
+        "image": "villages-v2/forest-houses-c.jpg",
+        "crop": [
+          628,
+          354,
+          244,
+          230
+        ]
+      },
+      "prompt": "The reference picture shows a family home of an old forest village. Redraw this one building by itself, without anything from the buildings beside it: a one-and-a-half-storey house roofed by a big old wooden rowing boat turned keel up, the boat's hull drawn as one thick solid shell of broad planks, beside a small mossy shingle gable. Thick dark timber beams, mustard-yellow plaster walls, a sagging mossy green shingle roof with fat curled eaves, rough stone footings, a round-topped plank door, warm amber windows, plain walls beside the door."
+    },
+    {
+      "id": "snow-dragon-cabin",
+      "heightM": 8,
+      "doors": [{"x": [-1.4,0.55], "y": [0,2.5], "z": [1.34,3.04]}],
+      "from": {
+        "image": "villages-v2/snow-houses-a.jpg",
+        "crop": [
+          88,
+          325,
+          254,
+          268
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a small one-storey A-frame cabin with one big carved red dragon head rising from the front of its roof ridge, the head and neck drawn as one thick solid piece. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "snow-chimney-cabin",
+      "heightM": 8.5,
+      "doors": [{"x": [2.55,4.25], "y": [0,2.8], "z": [0.4,1.95]}],
+      "from": {
+        "image": "villages-v2/snow-houses-a.jpg",
+        "crop": [
+          334,
+          320,
+          308,
+          278
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a wide one-and-a-half-storey cabin wrapped around one enormous stone chimney as broad as a room, with a small dormer. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "snow-loft-tower",
+      "heightM": 11,
+      "doors": [{"x": [0.14,1.84], "y": [0,2.4], "z": [-0.8,0.8]}],
+      "from": {
+        "image": "villages-v2/snow-houses-a.jpg",
+        "crop": [
+          622,
+          174,
+          256,
+          418
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a tall narrow three-storey cabin, stone ground floor, with a top-heavy sleeping loft bulging out at the top under a steep swept roof. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "snow-bank-house",
+      "heightM": 5.5,
+      "doors": [{"x": [-1.1,1.35], "y": [0,2.2], "z": [2.35,4.05]}],
+      "from": {
+        "image": "villages-v2/snow-houses-a.jpg",
+        "crop": [
+          812,
+          405,
+          316,
+          190
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a one-storey log house half buried in a smooth snowbank, with a round red plank door. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "snow-twin-roof-cabin",
+      "heightM": 9.5,
+      "doors": [{"x": [1.83,3.53], "y": [0,2.4], "z": [-0.3,1.55]}],
+      "from": {
+        "image": "villages-v2/snow-houses-a.jpg",
+        "crop": [
+          1088,
+          243,
+          272,
+          343
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a two-storey cabin of two steep roofs stacked one above the other. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "snow-three-gable-cabin",
+      "heightM": 9.5,
+      "doors": [{"x": [-0.95,0.85], "y": [0,2.4], "z": [0.91,2.61]}, {"x": [-0.8,0.8], "y": [0,2.4], "z": [-2.57,-0.87]}],
+      "from": {
+        "image": "villages-v2/snow-houses-b.jpg",
+        "crop": [
+          354,
+          236,
+          278,
+          326
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a two-storey cabin of three steep A-frame gables side by side, the middle one tallest. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "snow-crossbeam-cabin",
+      "heightM": 7,
+      "doors": [{"x": [-2.2,-0.4], "y": [0,2.6], "z": [2.55,4.25]}],
+      "from": {
+        "image": "villages-v2/snow-houses-c.jpg",
+        "crop": [
+          76,
+          348,
+          274,
+          226
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a one-storey cabin with crossed carved dragon-neck beams at its roof peak, each drawn as one thick solid piece, and a lopsided roof that reaches low on one side. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "snow-l-cabin",
+      "heightM": 8,
+      "doors": [{"x": [-3.1,-0.9], "y": [0,2.8], "z": [2.94,4.64]}],
+      "from": {
+        "image": "villages-v2/snow-houses-c.jpg",
+        "crop": [
+          538,
+          332,
+          336,
+          238
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a wide L-shaped one-and-a-half-storey cabin with its stone chimney standing in the crook of the L. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
     }
   ]
 }

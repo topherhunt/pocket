@@ -377,7 +377,7 @@ def main():
     p.add_argument('--building', action='store_true')
     p.add_argument('--doors', type=json.loads, default=[], help='a building: boxes in game metres (game_frame) round its doors and doorframes')
     p.add_argument('--occluders', type=json.loads, default=[], help="a building: boxes in game metres to close behind its see-through openings, each with the side it is open on ('+z')")
-    p.add_argument('--pages', type=int, default=1, help='a plant: its map ships as pages x pages flora layers (warp_texels.nest)')
+    p.add_argument('--pages', type=int, default=1, help='its map ships as pages x pages texture-array layers, as a plant or building does (warp_texels.nest)')
     p.add_argument('--against', help='the shipped GLB, scored the same way')
     a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
     bpy.ops.wm.read_factory_settings(use_empty=True)

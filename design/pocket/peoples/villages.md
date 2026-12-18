@@ -8,8 +8,8 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 
 | Village | Stage |
 |---|---|
-| Human, forest | picked from concept art v2; the inn and the four shops are meshed, the nine houses are next |
-| Human, snow | picked from concept art v2; the inn, the four shops and the dragon longhouse are meshed, the other eight houses are next |
+| Human, forest | picked from concept art v2; the inn and the four shops are meshed; the nine houses are meshed and await his review (review batch 7) |
+| Human, snow | picked from concept art v2; the inn, the four shops and the dragon longhouse are meshed; the other eight houses are meshed and await his review (review batch 7) |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-v2.json` (gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), output in `../art/villages-v2/` and `../art/villages-v1/`; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/village-meshes.html` on the dev server.
@@ -86,7 +86,7 @@ Notes from Topher (2026-12-16):
 
 - **The handler's pen:** a procedural fence round the side or back of the barn, on ground the planner keeps clear for it.
 - **Loose props:** signs on inns and shops, barrels, crates, the bear statue: separate props, placed after the buildings.
-- **One draw a village:** a building's map is 256 px (judged good enough, 00 "Village buildings"), so the props' texture array (`town-props.js`, 256 px a layer) takes it as one more layer and the village merges into one mesh on the material the props already use.
+- **One draw a village:** a building's map is 512 px (00 "Village buildings"), laid out as 2 x 2 pages that each wrap on their own, so the props' texture array (`town-props.js`, 256 px a layer) takes it as four more layers and the village merges into one mesh on the material the props already use.
 
 ## Open
 

@@ -6,7 +6,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { SNOW_VERT, SNOW_FRAG } from '../snow-light.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 'joined'
-const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam')
+const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
 let camText = ''
 // The readout's cam=... line to the clipboard: the button, or C while the mouse is captured.
 const copyCoords = () => navigator.clipboard.writeText(camText).then(() => { copyCam.textContent = 'Copied'; setTimeout(() => { copyCam.textContent = 'Copy my coords' }, 1200) })
@@ -159,11 +159,11 @@ function attach(node, buf) {
 }
 
 // A layer is one bake with everything of it under one group. Every loaded layer keeps the tiles round the camera built, whichever is on screen, so showing another swaps two groups and waits for nothing. cur is the one on screen.
-const layers = new Map(), loading = new Map()
+const layers = new Map(), loading = new Map(), named = new Map()
 let cur = null
 
-// One pool of workers builds for every layer. A worker learns a bake (makes its plan, seconds of work) before it builds for it: at once for the layer on screen, one worker at a time for the others, so the screen's tiles never wait on a plan nobody is looking at.
-const jobs = new Map(), free = [], queue = []
+// One pool of workers builds for every layer. A worker learns a bake (makes its plan, 15 s of work) before it builds for it: LEARN workers at a time for the layer on screen, one for the others. More at once only slows each (Chrome, 10 cores: 2 learn in 15 s, 6 in 25 s), so the first two build the nearest tiles while the rest learn.
+const LEARN = 2, jobs = new Map(), free = [], queue = []
 let nextId = 0, learning = 0
 for (let i = Math.max(2, Math.min(6, (navigator.hardwareConcurrency ?? 4) - 2)); i > 0; i--) {
   const w = new Worker(new URL('./tile-worker.js', import.meta.url), { type: 'module' })
@@ -171,7 +171,7 @@ for (let i = Math.max(2, Math.min(6, (navigator.hardwareConcurrency ?? 4) - 2));
   w.onmessage = (e) => {
     const m = e.data
     free.push(w)
-    if (m.sig !== undefined) { const L = layers.get(m.bake); w.knows.add(m.bake); learning--; L.stale ||= m.sig !== L.index.sig; return }
+    if (m.sig !== undefined) { const L = named.get(m.bake); w.knows.add(m.bake); learning--; L.stale ||= m.sig !== L.index.sig; return }
     const node = jobs.get(m.id)
     jobs.delete(m.id)
     if (node.dead) return
@@ -181,7 +181,11 @@ for (let i = Math.max(2, Math.min(6, (navigator.hardwareConcurrency ?? 4) - 2));
   w.onerror = (e) => { hud.style.display = ''; hudText.textContent = `tile worker failed: ${e.message}`; throw new Error(`tile worker: ${e.message}`) }
   free.push(w)
 }
+const teach = (w, L) => { learning++; w.postMessage({ bake: L.name, seed: L.index.seed, layer: L.index.layer, dents: L.dents }) }
 
+// Tiles out of view wait behind those in it, as if OUT m further off.
+const OUT = 300, view = new THREE.Frustum(), box = new THREE.Box3(), vp = new THREE.Matrix4()
+const inView = (n) => { const s = SIZE[n.level]; return view.intersectsBox(box.set(box.min.set(n.x, n.ymin, n.z), box.max.set(n.x + s, n.ymax, n.z + s))) }
 let tick = 0, waiting = 0
 function distTo(n) { const s = SIZE[n.level], p = camera.position; return Math.hypot(Math.max(n.x - p.x, 0, p.x - n.x - s), Math.max(n.ymin - p.y, 0, p.y - n.ymax), Math.max(n.z - p.z, 0, p.z - n.z - s)) }
 function visit(n) {
@@ -193,7 +197,7 @@ function visit(n) {
       k.seen = tick
       if (k.state === READY) continue
       // The layer on screen is built first, the others behind it.
-      ready = false; k.dist = distTo(k) + (n.L === cur ? 0 : 1e6)
+      ready = false; k.dist = distTo(k) + (n.L === cur ? 0 : 1e6) + (inView(k) ? 0 : OUT)
       if (k.state === NONE) { k.state = QUEUED; queue.push(k) }
     }
     // A tile stays on screen until all four quarters can replace it.
@@ -214,6 +218,7 @@ function prune(n) {
 }
 function lod() {
   tick++; waiting = 0
+  camera.updateMatrixWorld(); view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
   for (const L of layers.values()) {
     for (const n of L.shown) { n.land.visible = false; if (n.water) n.water.visible = false }
     L.shown = []
@@ -227,9 +232,8 @@ function lod() {
     for (let i = 1; i < queue.length; i++) if (queue[i].dist < queue[b].dist) b = i
     const n = queue[b], L = n.L, wi = free.findIndex((w) => w.knows.has(L.name))
     if (wi < 0) {
-      if (L !== cur && learning) break
-      learning++
-      free.pop().postMessage({ bake: L.name, seed: L.index.seed, layer: L.index.layer, dents: L.dents })
+      if (learning >= (L === cur ? LEARN : 1)) break
+      teach(free.pop(), L)
       continue
     }
     const id = nextId++
@@ -238,6 +242,7 @@ function lod() {
   }
   if (tick % 120 === 0) for (const L of layers.values()) L.roots.forEach(prune)
   window.__idle = waiting === 0
+  if (spinner.hidden !== window.__idle) spinner.hidden = window.__idle
 }
 
 // Trees and boulders: trees.bin holds x, y, z, height, kind each (kind = biome for a tree, 8 + biome for a boulder), drawn in 256 m blocks so the far ones cull. Three unit-height shapes; leaf is 0 on a trunk and 1 elsewhere; foliage normals are rounded, a boulder keeps its facets.
@@ -465,7 +470,9 @@ const load = (name) => {
     const index = await got.json(), S = index.stats, K = S.kinds
     const dents = index.dents ? new Float32Array(await (await fetch(`${base}/dents.bin`)).arrayBuffer()) : null // the bake's ledge dents (scripts/v16-ledges.mjs)
     const L = { name, base, index, dents, group: new THREE.Group(), roots: null, shown: [], paths: null, stale: false, about: !S.trails ? `v16 "${name}", seed ${index.seed}: the land before any room or path is cut` : `v16 "${name}", seed ${index.seed}: ${S.rooms} rooms, ${S.unreached} lands of 100 m2 or more unreached, ${S.onward} links leading a dead end onward, ${S.ladders} ladders, ${S.tunnels} tunnels, ${K.arch} rock arches, ${K.log} logs, ${K.plank} plank walks, ${K.rope} rope bridges, ${K.bar} sandbars; ${((100 * S.homeCells) / S.cells).toFixed(1)}% of standable ground joined to the start` }
-    L.group.visible = false; scene.add(L.group)
+    L.group.visible = false; scene.add(L.group); named.set(name, L)
+    // The first layer's plan is started now: it needs nothing the tiles and trees bring.
+    if (name === first) for (let i = 0; i < LEARN; i++) teach(free.pop(), L)
     L.roots = await Promise.all(index.tiles.map(async (t) => {
       const n = makeNode(L, t.x, t.z, 3, t.ymin, t.ymax)
       attach(n, await (await fetch(`${base}/${t.file}`)).arrayBuffer()); n.state = READY

@@ -5,7 +5,7 @@ import { NEAR } from '../src/v16/column.js'
 import { SWAMP } from '../src/v16/world.js'
 
 export const CLIMB = 1, SAFE = 3, LIVE = 3, SLOPE = 0.577, HEAD = 2, WADE = 1 // ledge climbed (m), drop taken unhurt or nearly, drop survived, steepest ground stood on (rise per metre: 30 degrees, which only a floor's edge at a drop reaches: 16-terrain-v11.md, The slope band), headroom, deepest water waded
-export const EXT = 1536, LAYERS = 3
+export const EXT = 1792, LAYERS = 3 // the scan's square is [-EXT, EXT]: past it nothing is walked, graphed or gated, so the scan fails if land reaches its edge
 /** A patch a walker would take for somewhere to be; the rest are slivers: edges, creases and ledges, small and under 3 m wide. */
 export const isPlace = (p) => p.area >= 12 || p.core >= 2
 const WIN = 128, DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1]
@@ -45,6 +45,7 @@ export function makeGround(plan, RES = 1, cache = null, part = null) {
     }
     if (cache) writeFileSync(cache, Buffer.concat([Buffer.from(H.buffer), Buffer.from(AIR.buffer), Buffer.from(biome.buffer)]))
   }
+  if (!part) for (let k = 0; k < N; k++) for (const g of [k, (N - 1) * N + k, k * N, k * N + N - 1]) if (H[g * LAYERS] >= 0.2) throw new Error(`land at ${(g % N) * RES - EXT}, ${Math.floor(g / N) * RES - EXT} reaches the floor scan's edge: raise EXT in v16-ground.mjs`)
 
   const floorNear = (g, h, tol) => { let best = -1, bd = tol; for (let l = 0; l < LAYERS; l++) { const d = Math.abs(H[g * LAYERS + l] - h); if (d <= bd) { bd = d; best = g * LAYERS + l } } return best }
   // The sea is a barrier: nothing at or under its level is walked, so no route wades round a headland.

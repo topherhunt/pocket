@@ -63,7 +63,7 @@ Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. 
 
 ### Static meshes
 
-`still.py` builds a prop (1,000 triangles unless its manifest says otherwise), a village building (`tools/concept/villages-mesh.json`: 4,000 triangles, one 256 px map) or a generated plant (`tools/trees/flora-species.js` `tris` and `heightM`, one 256 px map in pages).
+`still.py` builds a prop (1,000 triangles unless its manifest says otherwise), a village building (`tools/concept/villages-mesh.json`: 4,000 triangles, one 512 px map in pages) or a generated plant (`tools/trees/flora-species.js` `tris` and `heightM`, one 256 px map in pages).
 
 - **Pages, on plants.** A plant samples 128 px layers of the shared array texture (`design/pocket/flora/species.md` "One draw per tree"), so its map is laid out as 2x2 pages: every chart stays inside one page, as far from its edges as from the map's, and `flora-paint.js` `pagesOf` cuts the map into four layers with no resampling. A species tiled with a `bark` texture uses the map only to tell bark from leaf.
 

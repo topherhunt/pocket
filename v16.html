@@ -12,10 +12,12 @@
       #hud button { font: inherit; margin-left: 8px; padding: 0 6px; cursor: pointer; }
       #hud .qa-layers button { margin: 4px 6px 0 0; }
       #hud .qa-layers button[disabled] { font-weight: bold; cursor: default; }
+      #hud .qa-loading { position: absolute; right: 6px; bottom: 6px; width: 12px; height: 12px; border: 2px solid rgba(30, 110, 220, 0.25); border-top-color: #1e6edc; border-radius: 50%; animation: spin 0.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
     </style>
   </head>
   <body>
-    <div id="hud" class="qa-hud"><span class="qa-hud-text"></span><button class="qa-copy-cam" type="button">Copy my coords</button><button class="qa-toggle-paths" type="button">Show paths</button><div class="qa-layers"></div></div>
+    <div id="hud" class="qa-hud"><span class="qa-hud-text"></span><button class="qa-copy-cam" type="button">Copy my coords</button><button class="qa-toggle-paths" type="button">Show paths</button><div class="qa-layers"></div><span class="qa-loading" title="Building finer terrain near you" hidden></span></div>
     <script type="module" src="/src/v16/view.js"></script>
   </body>
 </html>

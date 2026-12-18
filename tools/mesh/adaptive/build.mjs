@@ -42,11 +42,12 @@ const rigged = id => {
   }
 }
 // A still's size, budget and any-way-up flag come from its concept manifest or the prop roster. A building is metres across and has its own
-// budget. A generation under LOW_TRIS (Tripo's) is low-poly already, so it keeps its triangles and only its texels are laid out again.
+// budget. A building's 512 px map is laid out in 2 x 2 pages, so it can split into four layers of the village's 256 px map array.
+// A generation under LOW_TRIS (Tripo's) is low-poly already, so it keeps its triangles and only its texels are laid out again.
 const manifest = name => JSON.parse(fs.readFileSync(path.join(ROOT, `tools/concept/${name}.json`))).images
 const BUILDINGS = new Map(manifest('villages-mesh').map(i => [i.id, i]))
 const SPECS = new Map([...PROPS.map(p => ({ ...p, longestM: p.sizeM })), ...['props-mesh', 'wrecks-mesh', 'items-mesh', 'aurora-items-mesh', 'aurora-chest-mesh'].flatMap(manifest)].map(p => [p.id, p]))
-const BUILDING_TRIS = 4000, BUILDING_TEX = 256, PROP_TRIS = 1000, LOW_TRIS = 5000
+const BUILDING_TRIS = 4000, BUILDING_TEX = 512, PROP_TRIS = 1000, LOW_TRIS = 5000
 const prop = id => {
   const dir = `tools/props/gen/work/${id}/meshes`
   const at = { id, dense: `${dir}/0.glb`, install: `${dir}/0-adaptive.glb` }
@@ -54,7 +55,7 @@ const prop = id => {
     const b = BUILDINGS.get(id)
     if (!b.doors?.length) throw new Error(`${id}: give its villages-mesh.json entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
     const regions = ['--doors', JSON.stringify(b.doors), ...(b.occluders ? ['--occluders', JSON.stringify(b.occluders)] : [])]
-    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX, out: `tmp/buildings/${id}` }
+    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX, pages: 2, out: `tmp/buildings/${id}` }
   }
   const spec = SPECS.get(id)
   if (!(spec?.longestM > 0)) throw new Error(`${id}: no size -- give its concept manifest entry a longestM, its longest side in metres`)

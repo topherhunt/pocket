@@ -551,10 +551,18 @@ $('#clips').addEventListener('pointermove', (e) => {
   Object.assign(drag, { x: e.clientX, y: e.clientY })
 })
 addEventListener('pointerup', () => { drag = null })
+// The wheel moves the camera along the ray under the cursor (a zoom plus the matching pan), so whatever is under it stays under it.
 $('#clips').addEventListener('wheel', (e) => {
-  if (!e.target.closest('.view')) return
+  const view = e.target.closest('.view')
+  if (!view) return
   e.preventDefault()
-  detailOrbit.zoom = THREE.MathUtils.clamp(detailOrbit.zoom * Math.exp(e.deltaY * 0.001), 0.05, 4)
+  const r = view.getBoundingClientRect()
+  const u = (e.clientX - r.left - r.width / 2) / r.height, v = (e.clientY - r.top - r.height / 2) / r.height
+  const was = detailOrbit.zoom
+  detailOrbit.zoom = THREE.MathUtils.clamp(was * Math.exp(e.deltaY * 0.001), 0.05, 4)
+  const k = detailOrbit.zoom / was
+  detailOrbit.panX = u - (u - detailOrbit.panX) / k
+  detailOrbit.panY = v + (detailOrbit.panY - v) / k
 }, { passive: false })
 $('#clips').addEventListener('dblclick', () => Object.assign(detailOrbit, orbitOf('three')))
 for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => Object.assign(detailOrbit, orbitOf(b.dataset.view)))
