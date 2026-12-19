@@ -1237,3 +1237,17 @@
 {"at":"2026-12-18T20:41:51.765Z","manifest":"villages-mesh","id":"snow-crossbeam-cabin","model":"google/gemini-nano-banana-3","cost":0.043887}
 {"at":"2026-12-18T20:41:52.059Z","manifest":"villages-mesh","id":"snow-twin-roof-cabin","model":"google/gemini-nano-banana-3","cost":0.0510675}
 {"at":"2026-12-18T20:41:52.218Z","manifest":"villages-mesh","id":"snow-l-cabin","model":"google/gemini-nano-banana-3","cost":0.043428}
+{"at":"2026-12-19T17:26:39.007Z","manifest":"villages-swamp","id":"swamp-fleet-dusk","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:39.874Z","manifest":"villages-swamp","id":"swamp-fleet-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:40.273Z","manifest":"villages-swamp","id":"swamp-fleet-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:43.897Z","manifest":"villages-swamp","id":"swamp-sinking-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:44.164Z","manifest":"villages-swamp","id":"swamp-sinking-dusk","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:44.222Z","manifest":"villages-swamp","id":"swamp-sinking-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:45.704Z","manifest":"villages-swamp","id":"swamp-sinking-shops","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:48.858Z","manifest":"villages-swamp","id":"swamp-stump-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:49.436Z","manifest":"villages-swamp","id":"swamp-stump-dusk","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:49.619Z","manifest":"villages-swamp","id":"swamp-stump-houses","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:26:51.287Z","manifest":"villages-swamp","id":"swamp-stump-shops","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:27:00.779Z","manifest":"villages-swamp","id":"swamp-fleet-shops","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:27:24.386Z","manifest":"villages-swamp","id":"swamp-blend-village","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-19T17:27:25.105Z","manifest":"villages-swamp","id":"swamp-blend-dusk","model":"black-forest-labs/flux-3-1-image","cost":0.0225}

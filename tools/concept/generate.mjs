@@ -26,6 +26,7 @@ import { generateImage } from '../characters/openrouter.mjs'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 // Per-image estimates at 1K, for the budget check only; the ledger records the billed cost.
 const MODELS = {
+  'black-forest-labs/flux-3-1-image': 0.0225,
   'black-forest-labs/flux-3-image': 0.048,
   'black-forest-labs/flux-3-image-klein': 0.009,
   'google/gemini-nano-banana-2.1': 0.04,

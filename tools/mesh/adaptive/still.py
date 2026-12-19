@@ -4,8 +4,7 @@
 #
 #   blender --background --factory-startup --python tools/mesh/adaptive/still.py -- --dense 0.glb --longest 2.5 --tris 1000 --px 256 --out dir
 #
-# Writes mesh.glb and metrics.json into --out. --building also drops what no player can see, and writes plain-512.glb and
-# plain-256.glb: the same mesh textured as error_texels.py would, for village-meshes.html to compare.
+# Writes mesh.glb and metrics.json into --out. --building also drops what no player can see.
 import argparse
 import json
 import math
@@ -51,7 +50,9 @@ def grounded_grid(dense, res, close):
     closed = ~R.repeat(R.dilate, R.flood_outside(~R.repeat(R.dilate, floored, close)), close)
     added = closed & ~tight
     added[:, :, :pad + 1] = False
-    fat = R.repeat(R.dilate, R.repeat(R.erode, added, close), close + 4) & added
+    fat = R.repeat(R.erode, added, close)
+    for _ in range(close + 4):   # a cell at a time inside `added`: grown freely it comes out through the walls and fills the nooks under sills and braces
+        fat = R.dilate(fat) & added
     return tight | fat, origin, cell, int(added.sum()), int(fat.sum())
 
 
@@ -339,20 +340,6 @@ def door_layout(low, r, px, door, pages):
     raise RuntimeError(f'the doors come out at {got:.2f} times the rest\'s texel density, short of {DOOR_K}')
 
 
-def plain_layout(base, r, px):
-    # error_texels.py's layout: whole charts each at one density, by what a coarser texture would lose there.
-    uv, ix, fc, vc = E.even_charts(base, px * 2, 4, np.zeros(len(base.data.polygons), bool))
-    ratio = W.REF // px
-    loss, _ = E.downscale_loss(r['image'], r['faces'], [2 * ratio, ratio, ratio // 2, ratio // 4])
-    losses = np.zeros((len(ix), 5))
-    losses[:len(loss), :4] = loss
-    measured = np.array([-1, 0, 1, 2, math.log2(ratio)])
-    scale = E.allocate(losses, measured, A.face_areas(base), fc, *E.chart_costs(uv, ix, fc, fc.max() + 1), 4, np.zeros(fc.max() + 1))
-    obj = R.copy_of(base, 'plain')
-    E.repack(obj, uv, ix, vc, scale, px * 2, 4)
-    return A.loop_uvs(obj) * px
-
-
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--dense', required=True)
@@ -418,27 +405,24 @@ def main():
         metrics['before'] = {'px': len(image), 'tris': len(old.data.polygons), **({} if low is dense else {'distance': distance(base, old, size)}),
                              **W.score(rold, image, A.loop_uvs(old) * len(image))}
         E.log('before', **metrics['before'])
-    for name, px in (('mesh', a.px), *((('plain-512', 512), ('plain-256', 256)) if a.building else ())):
-        t = time.time()
-        uv, info = door_layout(low, r, px, door, a.pages) if name == 'mesh' and door is not None else \
-            W.layout(low, r, px, None, a.pages) if name == 'mesh' else (plain_layout(low, r, px), {})
-        if door is not None:
-            info['doorDensity'] = round(door_ratio(uv, low, door), 2)
-        obj = R.copy_of(low, name)
-        W.apply(obj, uv, W.solve(r, uv, px, steps=40 if name == 'mesh' else 0), name)
-        if a.tris is not None:
-            R.set_normals(obj, dense, 'angle:70')
-        else:
-            obj.data.materials[0].use_backface_culling = dense.material_slots[0].material.use_backface_culling
-        if a.tris is None and not np.allclose(corner_normals(obj), corner_normals(dense), atol=1e-3):
+    t = time.time()
+    uv, info = door_layout(low, r, a.px, door, a.pages) if door is not None else W.layout(low, r, a.px, None, a.pages)
+    if door is not None:
+        info['doorDensity'] = round(door_ratio(uv, low, door), 2)
+    obj = R.copy_of(low, 'mesh')
+    W.apply(obj, uv, W.solve(r, uv, a.px, steps=40), 'mesh')
+    if a.tris is not None:
+        R.set_normals(obj, dense, 'angle:70')
+    else:
+        obj.data.materials[0].use_backface_culling = dense.material_slots[0].material.use_backface_culling
+        if not np.allclose(corner_normals(obj), corner_normals(dense), atol=1e-3):
             raise RuntimeError('the copy lost its source normals')
-        path = os.path.join(a.out, f'{name}.glb')
-        # 100 is lossless: the ship step encodes the map once, from this.
-        R.export(obj, path, quality=100)
-        # Scored as it ships, read back from its file.
-        shipped = A.import_mesh(path, f'{name}-shipped')
-        metrics['textures'][name] = {'px': px, **info, **W.score(r, E.image_array(A.image_of(shipped)), uv)}
-        E.log('texture', name=name, seconds=round(time.time() - t, 1), **metrics['textures'][name])
+    path = os.path.join(a.out, 'mesh.glb')
+    # 100 is lossless: the ship step encodes the map once, from this.
+    R.export(obj, path, quality=100)
+    # Scored as it ships, read back from its file.
+    metrics['textures']['mesh'] = {'px': a.px, **info, **W.score(r, E.image_array(A.image_of(A.import_mesh(path, 'shipped'))), uv)}
+    E.log('texture', seconds=round(time.time() - t, 1), **metrics['textures']['mesh'])
     metrics['seconds'] = round(time.time() - t0, 1)
     json.dump(metrics, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)
 

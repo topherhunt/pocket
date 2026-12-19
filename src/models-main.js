@@ -110,6 +110,8 @@ function vatBody(kit, key, clipName) {
 
 // A GLB is loaded once and cloned per view; its materials become the game's matte Lambert, which also keeps TRELLIS's guessed metalness from
 // rendering black without an environment map. A classic creature or the baked stone bridge carries its LOD tiers as extra meshes: only LOD0 stays.
+// Backfaces are culled as the game culls them; the one model the game draws from both sides is the open-dished lamp post (v2/render/lamps.js).
+const BOTH_SIDES = /\/lamp-post-leafkin[/.]/
 const gltfs = new Map()
 const loader = new GLTFLoader()
 const loadGlb = (url) => {
@@ -120,7 +122,7 @@ const loadGlb = (url) => {
       if (!o.isMesh) return
       if (/-lod\d+-mesh$|^lod[1-9]$/.test(o.name)) { tiers.push(o); return }
       const m = o.material
-      o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: m.side, transparent: m.transparent, alphaTest: m.alphaTest })
+      o.material = new THREE.MeshLambertMaterial({ map: m.map, color: m.map ? 0xffffff : m.color, side: BOTH_SIDES.test(url) ? THREE.DoubleSide : m.side, transparent: m.transparent, alphaTest: m.alphaTest })
     })
     for (const o of tiers) o.removeFromParent()
     gltf.scene.updateMatrixWorld(true)
