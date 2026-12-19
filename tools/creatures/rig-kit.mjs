@@ -366,11 +366,11 @@ export function runBlender(script, args) {
     }
     if (slot === null) {
       if (Date.now() > deadline) throw new Error('waited 30 minutes for a Blender slot')
-      execFileSync('sleep', ['1'])
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000) // sleeps in this process: no program is launched to wait
     }
   }
   const watch = `"$0" "$@" & p=$!
-    while kill -0 $p 2>/dev/null; do r=$(ps -o rss= -p $p | awk '{print int($1/1024)}'); if [ -n "$r" ] && [ "$r" -gt ${BLENDER_MB} ]; then kill -9 $p; echo "rig-kit: Blender passed ${BLENDER_MB} MB, killed" >&2; exit 9; fi; sleep 0.3; done; wait $p`
+    while kill -0 $p 2>/dev/null; do r=$(($(/bin/ps -o rss= -p $p || echo 0) / 1024)); if [ -n "$r" ] && [ "$r" -gt ${BLENDER_MB} ]; then kill -9 $p; echo "rig-kit: Blender passed ${BLENDER_MB} MB, killed" >&2; exit 9; fi; /bin/sleep 1; done; wait $p`
   try {
     return execFileSync('/bin/sh', ['-c', watch, BLENDER, '--background', '--factory-startup', '--python', script, '--', ...args],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20 })

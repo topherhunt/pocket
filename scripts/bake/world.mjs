@@ -71,11 +71,11 @@ function runChild(args) {
     child.stderr.on('data', (d) => { err += d })
     const timer = setInterval(async () => {
       try {
-        const kb = Number((await ps('ps', ['-o', 'rss=', '-p', String(child.pid)])).stdout.trim())
+        const kb = Number((await ps('/bin/ps', ['-o', 'rss=', '-p', String(child.pid)])).stdout.trim())
         peak = Math.max(peak, kb / 1024); peakChildMB = Math.max(peakChildMB, peak)
         if (kb / 1024 > o.rss) { killed = true; child.kill('SIGKILL') }
       } catch { /* the child already exited */ }
-    }, 400)
+    }, 1000)
     child.on('exit', (code) => {
       clearInterval(timer)
       if (killed) fail(new Error(`bake: ${args.slice(0, 4).join(' ')} passed ${o.rss} MB resident and was killed`))

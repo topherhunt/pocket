@@ -7,11 +7,11 @@ export { NEAR, makeColumn }
 
 export const STEP = 1 // the tallest ledge climbed (m), 00-requirements.md Drops
 export const SURVIVE = 3 // the tallest drop survived: a border dropped down alive and opened by nothing else is a one-way edge
-// Legal ledge heights (Drops): climbed up to 1 m, dropped 1.8 to 2.5, a wall from 4, each held a little inside its band. fall: how far (m of border distance) a border's snap eases out, [mean, noise]. tau: the transition between two classes takes this much change of the planes' step, [per unit of their gradient difference, least, most], so that it runs about 3.5 m along the border.
-const LEDGE = { climb: 0.9, drop: [1.95, 2.4], wall: 4.2, fall: [6, 3], tau: [3.5, 0.02, 1.5] }
+// Ledges (22-terrain-v16.md, Ledges): the steps a ledge is held to (m), climbed, dropped or a wall, each a little inside its legal band. fall: how far (m of border distance) the trim eases out, [mean, noise]; lip: how far (m) each side of the border a step is measured; near: where the step at the point itself takes over from the samples'; reach: how far (m) a sample counts. turn, clash: what a class change along a border and three classes that cannot meet at a corner cost; rounds, ease, home: the plane settling, its passes, its step and its pull back.
+const LEDGE = { climb: 0.75, drop: [2.1, 2.3], wall: 4.4, fall: [5, 2], lip: 0.5, near: [0.5, 2], sweeps: 4, reach: 12, turn: 8, clash: 12, rounds: 4, ease: 0.25, home: 0.02 }
 // One-way slopes (22-terrain-v16.md): h, the drop (m); k, the slope (rise over run, 33 to 42 degrees); half width and bank (m, m per m) of the chute's fill; per sector, gap (m) between two, and the least walk round (m) one saves.
 const CHUTE = { h: [4, 15], k: [0.65, 0.9], half: 1.8, bank: 2.2, per: 6, gap: 70, walk: 120 }
-const CROWN = 5, TILT = 0.5 // a floor is crowned within CROWN (m) of a ledge, to no more than TILT (rise over run: under the 30 degrees a floor's edge may stand at, 16-terrain-v11.md, The slope band) with its plane's own
+const CROWN = 5, TILT = 0.42 // a floor is crowned within CROWN (m) of a ledge, to no more than TILT (rise over run: under the 30 degrees a floor's edge may stand at, 16-terrain-v11.md, The slope band) with its plane's own
 const RAMP = 3.5 // how far (m) from a border a floor leans to meet a neighbour at nearly its height: a metre of kerb over this much stays under the steepest ground walked
 export const REACH = 12 // how far (m) from a room border the field still needs the room across it
 const PITCH = 9, BUCKET = 18, CR = 3, FIT = 16 // FIT: the mesh resolution (world.grain) whose jitter the carved layers keep: octaves of 51 m and over
@@ -585,20 +585,113 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   }
   /** The slide (an index into plan.slides) whose slope lies at (x, z): a dune's slip face or a chute; else -1. */
   const slideAt = (x, z) => { const d = slipAt(x, z); return d >= 0 ? d : chuteAt(x, z) }
-  // A ledge's legal step for a step m as laid, in the class its two planes' step sp puts it in (Drops). The class comes from the planes alone, which change smoothly along a border, so the jitter riding on them never flickers a ledge between classes; neighbouring classes blend over sp within tau of their threshold. sg: which way the ledge falls where it is a drop or a wall; wall: held to a wall whatever sp says.
-  const holdIn = (q, m, sg) => (q === 0 ? clamp(m, -LEDGE.climb, LEDGE.climb) : q === 1 ? sg * clamp(sg * m, LEDGE.drop[0], LEDGE.drop[1]) : sg * Math.max(sg * m, LEDGE.wall))
-  const legal = (m, sp, tau, sg, wall) => {
-    if (wall) return holdIn(2, m, sg)
-    const a = Math.abs(sp), t1 = (LEDGE.climb + LEDGE.drop[0]) / 2, t2 = (LEDGE.drop[1] + LEDGE.wall) / 2
-    if (a < t1 - tau / 2) return holdIn(0, m, sg)
-    if (a < t1 + tau / 2) return lerp(holdIn(0, m, sg), holdIn(1, m, sg), (a - t1 + tau / 2) / tau)
-    if (a < t2 - tau / 2) return holdIn(1, m, sg)
-    if (a < t2 + tau / 2) return lerp(holdIn(1, m, sg), holdIn(2, m, sg), (a - t2 + tau / 2) / tau)
-    return holdIn(2, m, sg)
+  /** A step m held to ledge class q: 0 a climb, 1 a drop, 2 a wall, negative where the ledge falls the other way. */
+  const holdIn = (q, m) => (q === 0 ? clamp(m, -LEDGE.climb, LEDGE.climb) : q === 1 ? clamp(m, LEDGE.drop[0], LEDGE.drop[1]) : q === -1 ? clamp(m, -LEDGE.drop[1], -LEDGE.drop[0]) : q === 2 ? Math.max(m, LEDGE.wall) : Math.min(m, -LEDGE.wall))
+  // Ledge classes (Drops): every border sample that a ledge can stand at, with the class it is held to. x, z; a, b its rooms; p its pair; step the rise from a to b as a walker meets it, LEDGE.lip m either side of the border, and run what of that the floors climb beyond the step on the border; q its class, for the step up from a to b. at, list: the samples by bucket of LEDGE.reach m.
+  const KN = Math.ceil((2 * HALF) / LEDGE.reach), kBucket = (x, z) => clamp(Math.floor((z + HALF) / LEDGE.reach), 0, KN - 1) * KN + clamp(Math.floor((x + HALF) / LEDGE.reach), 0, KN - 1)
+  let held = null
+  /** Room r's floor at (x, z), or v where it does not reach there. */
+  const floorNear = (r, x, z, v) => { column(x, z, C2); for (let q = 0; q < C2.n; q++) if (C2.r[q] === r) return C2.f[q]; return v }
+  /** Gathers held off the floors as they stand untrimmed, every class 0. */
+  function gather() {
+    held = null
+    const fixed = (r) => rNat[r] || rSand[r], x = [], z = [], a = [], b = [], of = [], step = [], run = [], pin = []
+    for (const p of pairs) {
+      if (p.channel || (fixed(p.a) && fixed(p.b))) continue
+      for (let i = 0; i < p.s.length / 2; i++) {
+        const px = p.s[i * 2], pz = p.s[i * 2 + 1]
+        column(px, pz, C3)
+        let ia = -1, ib = -1
+        for (let q = 0; q < C3.n; q++) { if (C3.r[q] === p.a) ia = q; else if (C3.r[q] === p.b) ib = q }
+        if (ia < 0 || ib < 0) continue
+        const was = C3.f[ib] - C3.f[ia], ex = sx[ci[ib]] - sx[ci[ia]], ez = sz[ci[ib]] - sz[ci[ia]], l = LEDGE.lip / Math.hypot(ex, ez), fa = floorNear(p.a, px - ex * l, pz - ez * l, C3.f[ia]), fb = floorNear(p.b, px + ex * l, pz + ez * l, C3.f[ib])
+        x.push(px); z.push(pz); a.push(p.a); b.push(p.b); of.push(p); step.push(fb - fa); run.push(fb - fa - was); pin.push(p.link && i === p.at && Math.abs(fb - fa) < LEDGE.drop[0] ? 1 : 0)
+      }
+    }
+    const n = x.length, at = new Int32Array(KN * KN + 1), list = new Int32Array(n), q = new Int8Array(n)
+    for (let k = 0; k < n; k++) at[kBucket(x[k], z[k]) + 1]++
+    for (let c = 0; c < KN * KN; c++) at[c + 1] += at[c]
+    { const fill = at.slice(); for (let k = 0; k < n; k++) list[fill[kBucket(x[k], z[k])]++] = k }
+    // near: each sample's neighbours along its own border. tri: the corners it stands at, as the nearest samples of the two other borders.
+    const near = Array.from({ length: n }, () => []), tri = Array.from({ length: n }, () => [])
+    for (let k = 0; k < n; k++) {
+      const c0 = kBucket(x[k], z[k]), others = new Map()
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
+        const c = c0 + v * KN + u
+        if (c < 0 || c >= KN * KN) continue
+        for (let e = at[c]; e < at[c + 1]; e++) {
+          const l = list[e], d = Math.hypot(x[l] - x[k], z[l] - z[k])
+          if (l === k || d > 6) continue
+          if (of[l] === of[k]) { near[k].push(l); continue }
+          if (a[l] !== a[k] && b[l] !== b[k] && a[l] !== b[k] && b[l] !== a[k]) continue
+          const was = others.get(of[l])
+          if (!was || d < was.d) others.set(of[l], { l, d })
+        }
+      }
+      for (const A of others.values()) for (const B of others.values()) {
+        const third = a[A.l] === a[k] ? b[A.l] : b[A.l] === a[k] ? a[A.l] : -1
+        if (third < 0 || !((a[B.l] === third && b[B.l] === b[k]) || (b[B.l] === third && a[B.l] === b[k]))) continue
+        for (const s of [k, A.l, B.l]) tri[s].push([k, A.l, a[A.l] === third ? 1 : -1, B.l, a[B.l] === third ? 1 : -1])
+      }
+    }
+    held = { x, z, a, b, p: of, pin, near, tri, q, at, list, step: Float64Array.from(step), run: Float64Array.from(run), off: Float64Array.from(step, (d, k) => d - plane(b[k], x[k], z[k]) + plane(a[k], x[k], z[k])) }
+  }
+  // Whether a step in class i and one in class j can add up to one in class k.
+  const span = [[-99, -LEDGE.wall], [-LEDGE.drop[1], -LEDGE.drop[0]], [-LEDGE.climb, LEDGE.climb], [LEDGE.drop[0], LEDGE.drop[1]], [LEDGE.wall, 99]]
+  const meets = (i, j, k) => span[i + 2][0] + span[j + 2][0] <= span[k + 2][1] && span[i + 2][1] + span[j + 2][1] >= span[k + 2][0]
+  // A corner t: the step a -> b of its first sample is a -> third and third -> b of the other two.
+  const bad = (q, t) => !meets(-t[2] * q[t[1]], t[4] * q[t[3]], q[t[0]])
+  /** The step up from a to b at held sample k as the planes now stand: off is what the floors hold besides them. */
+  const stepOf = (k) => { const { x, z, a, b, off } = held; return plane(b[k], x[k], z[k]) - plane(a[k], x[k], z[k]) + off[k] }
+  /** Classes every ledge at once: each sample near the step the planes give it (cost: the metres moved, squared, and four times that where one room does all the moving), changing seldom along a border (LEDGE.turn a class), and never in classes that three rooms' floors cannot meet at their corner (LEDGE.clash). */
+  function classify() {
+    const { a, b, pin, near, tri, q } = held, n = q.length, own = new Float64Array(n * 5)
+    for (let k = 0; k < n; k++) { q[k] = 0; const step = stepOf(k), one = rNat[a[k]] || rSand[a[k]] || rNat[b[k]] || rSand[b[k]] ? 4 : 1; for (let c = -2; c <= 2; c++) { own[k * 5 + c + 2] = pin[k] && c ? 1e6 : one * (holdIn(c, step) - step) ** 2; if (own[k * 5 + c + 2] < own[k * 5 + q[k] + 2]) q[k] = c } }
+    let rnd = S + 1
+    for (let pass = 0; pass < 40; pass++) {
+      const heat = pass < 32 ? 6 * (1 - pass / 32) ** 2 : 0
+      let turned = 0
+      for (let k = 0; k < n; k++) {
+        const was = q[k]
+        let best = 1e9, to = was
+        for (let c = -2; c <= 2; c++) {
+          q[k] = c
+          let cost = own[k * 5 + c + 2]
+          for (const l of near[k]) cost += (LEDGE.turn * Math.abs(q[l] - c)) / near[k].length
+          if (cost < best) for (const t of tri[k]) if (bad(q, t)) cost += LEDGE.clash / tri[k].length
+          if (heat) { rnd = (Math.imul(rnd, 1664525) + 1013904223) >>> 0; cost += (heat * rnd) / 4294967296 }
+          if (cost < best) { best = cost; to = c }
+        }
+        q[k] = to
+        if (to !== was) turned++
+      }
+      if (!heat && !turned) break
+    }
   }
 
+  // capAt: the height a coast room's floor is held under: the shore's own surface, its banks cut back until none climbs steeper than TILT, down to 0.4 m at most so the shoreline stays put. Worked out on a 1 m lattice, 64 m blocks with a margin, as they are asked for; past INLAND m from the sea that surface stands clear of every floor.
+  const CB = 64, CP = 10, CW = CB + 2 * CP + 1, INLAND = 32, caps = new Map()
+  const capAt = (x, z) => {
+    if (world.coast(x, z) > INLAND) return 1e9
+    const bi = Math.floor(x / CB), bj = Math.floor(z / CB), key = bj * 4096 + bi
+    let g = caps.get(key)
+    if (!g) {
+      const own = new Float32Array(CW * CW)
+      for (let j = 0; j < CW; j++) for (let i = 0; i < CW; i++) { const px = bi * CB - CP + i, pz = bj * CB - CP + j; own[j * CW + i] = world.coast(px, pz) > INLAND + 2 ? 1e9 : world.shore(px, pz, LAND) }
+      g = own.map((v) => Math.max(v, 0.4))
+      for (let pass = 0; pass < 2; pass++) for (const way of [1, -1]) for (let e = 0; e < CW * CW; e++) {
+        const k = way > 0 ? e : CW * CW - 1 - e, i = k % CW, j = (k - i) / CW, i1 = i - way, j1 = j - way
+        if (i1 >= 0 && i1 < CW) g[k] = Math.min(g[k], g[j * CW + i1] + TILT)
+        if (j1 >= 0 && j1 < CW) for (let u = -1; u <= 1; u++) if (i + u >= 0 && i + u < CW) g[k] = Math.min(g[k], g[j1 * CW + i + u] + TILT * (u ? Math.SQRT2 : 1))
+      }
+      for (let k = 0; k < g.length; k++) g[k] = Math.min(g[k], own[k])
+      caps.set(key, g)
+    }
+    const u = x - bi * CB + CP, v = z - bj * CB + CP, i = Math.floor(u), j = Math.floor(v), k = j * CW + i
+    return lerp(lerp(g[k], g[k + 1], u - i), lerp(g[k + CW], g[k + CW + 1], u - i), v - j)
+  }
   const beach = (v, sh) => { const h = Math.max(1.2 - Math.abs(v - sh), 0) / 1.2; return Math.min(v, sh) - h * h * 0.3 }
-  const col = makeColumn(), C3 = makeColumn(), beached = new Uint8Array(NEAR), det = new Float64Array(BIOMES.length), raw = new Float64Array(NEAR), ci = new Int32Array(NEAR)
+  const col = makeColumn(), C2 = makeColumn(), C3 = makeColumn(), beached = new Uint8Array(NEAR), det = new Float64Array(BIOMES.length), raw = new Float64Array(NEAR), weigh = new Float64Array(NEAR), move = new Float64Array(NEAR), ci = new Int32Array(NEAR), hold = [] // hold: the ledges a column holds to their classes, one record each
   /** The plan at (x, z): the n rooms within REACH, nearest first. r their ids (r[0] the room standing here; -1 is the sea), u how far (m) each one's border lies past this point (u[0] = 0), f each one's floor carried here, wet > 0 in a swamp channel. Fills and returns out (or a shared object). */
   function column(x, z, out = col) {
     const wx = warpX(x, z), wz = warpZ(x, z), cr = out.r, cd = out.u, cf = out.f
@@ -667,33 +760,45 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
       }
       cf[i] += up - down
     }
-    for (let i = 0; i < n; i++) { beached[i] = 0; if (rCoast[cr[i]]) { if (cap !== cap) cap = world.shore(x, z, LAND); beached[i] = cf[i] > cap - 1.2 ? 1 : 0; cf[i] = beach(cf[i], cap) } }
-    // Ledge classes (Drops): each dry walked border's step as the floors stand here is moved to its legal height, half by each room (sand and rock never move; a border held to a wall moves only its low room), easing out over a few metres of border distance. Where several borders are near, Shepard weights make each border take exactly its own move.
-    if (snapping && n > 1) {
-      for (let i = 0; i < n; i++) raw[i] = cf[i]
-      const F = LEDGE.fall[0] + LEDGE.fall[1] * noise2(x / 40, z / 40, S + 90)
-      for (let i = 0; i < n; i++) {
-        const ri = cr[i]
-        if (ri < 0 || rNat[ri] || rSand[ri]) continue
-        let sw = 0, sv = 0
-        for (let j = 0; j < n; j++) {
-          const rj = cr[j], u = Math.abs(cd[j] - cd[i])
-          if (j === i || rj < 0 || u >= F) continue
-          const p = pairAt.get(Math.min(ri, rj) * NR + Math.max(ri, rj))
-          if (!p || p.channel || !walks(p)) continue
-          // sp, the planes' step that classes the ledge, is read where this point falls on the straight border of the two rooms' nearest sites in warped space, so the warp's wander never flickers the class; a beach or sand or rock floor is classed by the step as laid. tau: the transition, over the planes' change along that border.
-          const s = raw[j] - raw[i], gx = rGx[rj] - rGx[ri], gz = rGz[rj] - rGz[ri]
-          let sp = s, tau = LEDGE.tau[1]
-          if (!rSand[rj] && !rNat[rj] && !beached[i] && !beached[j]) {
-            const a = ci[i], b = ci[j], ex = sx[b] - sx[a], ez = sz[b] - sz[a], l = Math.hypot(ex, ez), o = ((wx - (sx[a] + sx[b]) / 2) * ex + (wz - (sz[a] + sz[b]) / 2) * ez) / (l * l)
-            sp = plane(rj, wx - o * ex, wz - o * ez) - plane(ri, wx - o * ex, wz - o * ez)
-            tau = clamp(LEDGE.tau[0] * Math.abs((gz * ex - gx * ez) / l), LEDGE.tau[1], LEDGE.tau[2])
-          }
-          const d = legal(s, sp, tau, p.walled ? (p.lo === ri ? 1 : -1) : sp < 0 ? -1 : 1, p.walled) - s, share = rSand[rj] || rNat[rj] ? 1 : p.walled ? (p.lo === ri ? 1 : 0) : 0.5, v = smoothstep(F, 0, u) / (u * u + 1e-4)
-          sw += v; sv -= v * d * share
+    for (let i = 0; i < n; i++) { beached[i] = 0; if (rCoast[cr[i]]) { if (cap !== cap) cap = capAt(x, z); beached[i] = cf[i] > cap - 1.2 ? 1 : 0; cf[i] = beach(cf[i], cap) } }
+    // Ledges (Drops): each border's step is moved into the class its samples near here are held to, half by each room (sand and rock never move; a border held to a wall moves only its low room), easing out over a few metres of border distance. The step moved is the samples' own, so a floor far from the ledge is never bent to the floors where it lies; by the ledge it is the step here. Where several borders are near, the nearest has its way, and the sweeps settle the rest round it.
+    if (held && n > 1) {
+      const F = LEDGE.fall[0] + LEDGE.fall[1] * noise2(x / 40, z / 40, S + 90), R2 = LEDGE.reach ** 2, c0 = kBucket(x, z)
+      let nh = 0
+      for (let v = -1; v <= 1; v++) for (let w = -1; w <= 1; w++) {
+        const c = c0 + v * KN + w
+        if (c < 0 || c >= KN * KN) continue
+        for (let e = held.at[c]; e < held.at[c + 1]; e++) {
+          const k = held.list[e], d2 = (held.x[k] - x) ** 2 + (held.z[k] - z) ** 2
+          if (d2 >= R2) continue
+          let i = -1, j = -1
+          for (let q = 0; q < n; q++) { if (cr[q] === held.a[k]) i = q; else if (cr[q] === held.b[k]) j = q }
+          if (i < 0 || j < 0 || Math.max(cd[i], cd[j]) >= F) continue
+          let h = 0
+          while (h < nh && (hold[h].i !== i || hold[h].j !== j)) h++
+          if (h === nh) { const H = (hold[nh++] ??= { w: new Float64Array(5), s: new Float64Array(5) }); H.i = i; H.j = j; H.p = held.p[k]; H.w.fill(0); H.s.fill(0); H.run = 0; H.sum = 0; H.d2 = R2 }
+          const H = hold[h], g = ((1 - d2 / R2) / (d2 + 0.5)) ** 4, c = held.q[k] + 2
+          H.w[c] += g; H.s[c] += g * held.step[k]; H.run += g * held.run[k]; H.sum += g; H.d2 = Math.min(H.d2, d2)
         }
-        if (sw > 0) cf[i] += sv / (sw + 1 / (F * F))
       }
+      for (let q = 0; q < nh; q++) {
+        const h = hold[q], { i, j, p } = h, ri = cr[i], rj = cr[j], si = rNat[ri] || rSand[ri], sj = rNat[rj] || rSand[rj], u = Math.max(cd[i], cd[j])
+        h.here = smoothstep(LEDGE.near[1], LEDGE.near[0], u); h.run = cf[j] - cf[i] + h.run / h.sum
+        h.to = si ? 1 : sj ? 0 : p.walled ? (p.lo === rj ? 1 : 0) : 0.5
+        h.v = (smoothstep(F, 0, u) * smoothstep(LEDGE.reach, LEDGE.reach - 5, Math.sqrt(h.d2))) / (u * u + 1e-4)
+      }
+      for (let i = 0; i < n; i++) move[i] = weigh[i] = 0
+      for (let it = 0; it < LEDGE.sweeps && nh; it++) {
+        for (let i = 0; i < n; i++) raw[i] = weigh[i] = 0
+        for (let q = 0; q < nh; q++) {
+          const h = hold[q], by = move[h.j] - move[h.i]
+          let d = 0
+          for (let c = 0; c < 5; c++) if (h.w[c] > 0) { const m = lerp(h.s[c] / h.w[c], h.run, h.here) + by; d += (h.w[c] / h.sum) * (holdIn(c - 2, m) - m) }
+          raw[h.i] -= h.v * d * (1 - h.to); raw[h.j] += h.v * d * h.to; weigh[h.i] += h.v; weigh[h.j] += h.v
+        }
+        for (let i = 0; i < n; i++) if (weigh[i] > 0) move[i] += raw[i] / weigh[i]
+      }
+      for (let i = 0; i < n; i++) cf[i] += (move[i] * F * F * weigh[i]) / (1 + F * F * weigh[i])
     }
     if (swamps > 1) {
       // Channels: along a watery border both banks sink under the water, gently enough to wade in and out, to a shoal and, down the middle, a bed too deep to wade. A bar of mud dams the deep where a ford crosses, a hummock of mud stands at each end of a plank walk that found no bank, and channels die out where the land falls to the sea or a floor stands well clear of the water, where a bank would stand in the slope band.
@@ -773,28 +878,43 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     const kinds = { log: 0, plank: 0, rope: 0, arch: 0, bar: 0 }
     const stats = { sites: NS, rooms: NR, trails, trailCells, ladders: 0, tunnels: 0, kinds }
     const rooms = { n: NR, biome: rB, cells: rN, a: rA, gx: rGx, gz: rGz, cx: rCx, cz: rCz, rock: rNat, sand: rSand, pit: rPit, trail: rTrail, water: rW, home: more.home ?? new Uint8Array(NR) }
-    return { seed, layer, S, world, grain, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], fills, boxes: [], isles: [], lost: [], slides, slipAt, slideAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, setDents, floorAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
+    return { seed, layer, S, world, grain, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], fills, boxes: [], isles: [], lost: [], slides, slipAt, slideAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, setDents, held, floorAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
   }
   if (bare) return finish({})
 
   // Solve: each link wants its two planes level at its point. Planes shift and tilt (never past their steepest), big rooms least, the swamp hardly at all, the sand (which has none) never; a weak pull home keeps the land's shape until the last sweeps close the gates.
   const a0 = rA.slice(), gx0 = rGx.slice(), gz0 = rGz.slice()
-  const inv = rN.map((n, r) => (rSand[r] ? 0 : 1 / (n * (rB[r] === SWAMP ? 40 : 1)))), rad2 = rN.map((n) => n * 22 + 20)
+  const inv = rN.map((n, r) => (rSand[r] || rNat[r] ? 0 : 1 / (n * (rB[r] === SWAMP ? 40 : 1)))), rad2 = rN.map((n) => n * 22 + 20)
   // What a link's two floors hold besides their planes (dunes, detail) never changes as the planes move.
   for (const L of links) L.fixed = floorR(L.b, L.bx, L.bz) - plane(L.b, L.bx, L.bz) - floorR(L.a, L.ax, L.az) + plane(L.a, L.ax, L.az)
-  for (let it = 0; it < 150; it++) {
-    for (const L of links) {
-      const A = L.a, Bq = L.b, dax = L.ax - rCx[A], daz = L.az - rCz[A], dbx = L.bx - rCx[Bq], dbz = L.bz - rCz[Bq]
-      const wa = inv[A], wb = inv[Bq]
-      if (!wa && !wb) continue
-      const d = plane(Bq, L.bx, L.bz) - plane(A, L.ax, L.az) + L.fixed + L.off, k = d / (wa * (1 + (dax * dax + daz * daz) / rad2[A]) + wb * (1 + (dbx * dbx + dbz * dbz) / rad2[Bq]))
-      rA[A] += k * wa; rGx[A] += (k * wa * dax) / rad2[A]; rGz[A] += (k * wa * daz) / rad2[A]
-      rA[Bq] -= k * wb; rGx[Bq] -= (k * wb * dbx) / rad2[Bq]; rGz[Bq] -= (k * wb * dbz) / rad2[Bq]
-      let c = capG(rGx[A], rGz[A], rMax[A]); rGx[A] *= c; rGz[A] *= c
-      c = capG(rGx[Bq], rGz[Bq], rMax[Bq]); rGx[Bq] *= c; rGz[Bq] *= c
-    }
-    if (it < 60) for (let r = 0; r < NR; r++) { rA[r] += (a0[r] - rA[r]) * 0.02; rGx[r] += (gx0[r] - rGx[r]) * 0.02; rGz[r] += (gz0[r] - rGz[r]) * 0.02 }
+  /** Moves the planes of rooms A and B, wa and wb of it each, to add d to the step up from A to B at (xa, za) in A and (xb, zb) in B. */
+  const nudge = (A, B, xa, za, xb, zb, wa, wb, d) => {
+    const dax = xa - rCx[A], daz = za - rCz[A], dbx = xb - rCx[B], dbz = zb - rCz[B], k = d / (wa * (1 + (dax * dax + daz * daz) / rad2[A]) + wb * (1 + (dbx * dbx + dbz * dbz) / rad2[B]))
+    rA[A] -= k * wa; rGx[A] -= (k * wa * dax) / rad2[A]; rGz[A] -= (k * wa * daz) / rad2[A]
+    rA[B] += k * wb; rGx[B] += (k * wb * dbx) / rad2[B]; rGz[B] += (k * wb * dbz) / rad2[B]
+    let c = capG(rGx[A], rGz[A], rMax[A]); rGx[A] *= c; rGz[A] *= c
+    c = capG(rGx[B], rGz[B], rMax[B]); rGx[B] *= c; rGz[B] *= c
   }
+  const closeLinks = () => { for (const L of links) if (inv[L.a] || inv[L.b]) nudge(L.a, L.b, L.ax, L.az, L.bx, L.bz, inv[L.a], inv[L.b], plane(L.a, L.ax, L.az) - plane(L.b, L.bx, L.bz) - L.fixed - L.off) }
+  const pullHome = (k) => { for (let r = 0; r < NR; r++) { rA[r] += (a0[r] - rA[r]) * k; rGx[r] += (gx0[r] - rGx[r]) * k; rGz[r] += (gz0[r] - rGz[r]) * k } }
+  for (let it = 0; it < 150; it++) { closeLinks(); if (it < 60) pullHome(0.02) }
+  // Ledges (Drops): the slabs shift and tilt until each border stands as near as they can bring it to a legal step, the links still held, and what is left column() trims at the lips. The classes are read again as the slabs move.
+  if (LEDGE.rounds) {
+    a0.splice(0, NR, ...rA); gx0.splice(0, NR, ...rGx); gz0.splice(0, NR, ...rGz)
+    for (let round = 0; round < LEDGE.rounds; round++) {
+      gather(); classify()
+      const { x, z, a, b, q } = held
+      for (let it = 0; it < 40; it++) {
+        for (let k = 0; k < q.length; k++) {
+          const wa = inv[a[k]], wb = inv[b[k]], s = stepOf(k), d = holdIn(q[k], s) - s
+          if (d && (wa || wb)) nudge(a[k], b[k], x[k], z[k], x[k], z[k], wa, wb, d * LEDGE.ease)
+        }
+        pullHome(LEDGE.home); closeLinks()
+      }
+    }
+    for (let it = 0; it < 20; it++) closeLinks()
+  }
+  gather(); classify()
   // The planes are final from here. The walk: a border is open where its step is within STEP, or where a linked channel is crossed. nbr holds each room's open neighbours as (room, metres) pairs.
   const startRoom = roomOf[startSite]
   const nbr = Array.from({ length: NR }, () => []), cdist = (a, b) => Math.hypot(rCx[a] - rCx[b], rCz[a] - rCz[b])
@@ -829,7 +949,6 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   }
   const clash = (A) => boxes.some((B) => Math.abs(B.cx - A.cx) < 90 && Math.abs(B.cz - A.cz) < 90 && ((A.rock && A.rock === B.rock) || (A.y0 <= B.y1 + 8 && B.y0 <= A.y1 + 8)) && sat(A, B))
 
-  const C2 = makeColumn()
   /** Where along (x0, z0) -> (x1, z1) room r's ground ends (0..1), given that it holds the first point and not the last; else null. */
   const rim = (x0, z0, x1, z1, r) => {
     if (owner(x0, z0) !== r || owner(x1, z1) === r) return null
@@ -1212,7 +1331,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     const back = new Set([startRoot]), reach = new Set([startRoot])
     for (let more = true; more;) { more = false; for (const d of drops) if (back.has(find(d.lo)) && !back.has(find(d.hi))) { back.add(find(d.hi)); more = true } }
     for (let more = true; more;) { more = false; for (const d of drops) if (reach.has(find(d.hi)) && !reach.has(find(d.lo)) && back.has(find(d.lo))) { reach.add(find(d.lo)); more = true } }
-    for (let q = drops.length - 1; q >= 0; q--) { const d = drops[q]; if (reach.has(find(d.hi)) && !back.has(find(d.lo))) { d.p.walled = true; d.p.lo = d.lo; drops.splice(q, 1) } }
+    for (let q = drops.length - 1; q >= 0; q--) { const d = drops[q]; if (reach.has(find(d.hi)) && !back.has(find(d.lo))) { d.p.walled = true; d.p.lo = d.lo; for (let k = 0; k < held.q.length; k++) if (held.p[k] === d.p) held.q[k] = d.lo === d.p.a ? 2 : -2; drops.splice(q, 1) } }
   }
 
   // One-way slopes (22-terrain-v16.md): a chute of scree, mud, snow or leaf litter leant against a wall between two home rooms, from the high one's rim down to the low ground at its foot, where it saves the longest walk round.

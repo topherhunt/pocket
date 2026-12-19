@@ -16,6 +16,14 @@ On the Quest 2 the limit is draw calls and what the engine supports, not triangl
 
 No generated mesh ships without it: creature, person, prop, building or plant (`design/43-remesh.md` "Adaptive collapse and weighted texels"). Triangles go where the shape would lose most, texels where the picture would, in the same map size at no cost per frame. Tag a new set with its review batch first (`node tools/assets/batch.mjs --note "<what it is>" <ids>`; the build refuses an untagged asset), build it with `node tools/mesh/adaptive/build.mjs <id>`, check it in `models.html#<id>`, then ship it as §43 "Shipping it" says. The build stamps the mesh, the ship tools refuse one without the stamp, and `scripts/check-mesh-dna.mjs` fails on one that shipped without it. Never resize a built map or encode it twice: the build keeps it lossless and the ship tool writes it once, as quality 90 WebP. Never add to that check's exemptions to get past it: a new kind of mesh gets a stage in `build.mjs` and a rule in the check. The tools ship that LOD0 and nothing coarser; what draws past it is `design/05-rendering.md` "What the runtime draws".
 
+## Heavy jobs share one 16 GB Mac
+
+On 2026-12-18 the Mac crashed and took every session's running work with it. Several sessions were running mesh, rig and terrain jobs at once, macOS had just killed about 100 idle processes for memory, and the memory controller then reported a fatal error. The cause is unproven, hardware included, but the load is the part we control.
+
+- **Look before starting a heavy job** (Blender, a mesh build, a terrain bake): `uptime` and `memory_pressure`. Run one heavy job per session, under a 4 GB cap, and wait if other sessions already have several going.
+- **Launch no programs in a tight loop.** A memory watchdog reads `/bin/ps` by its full path, once a second at most: from node, a bare `ps` is tried in every `PATH` folder, and each miss costs a process ID, about ten a call. Never wait by launching `sleep`: use `setTimeout`, or `Atomics.wait` where the code is synchronous.
+- **Expect to be cut off.** A job over about 20 minutes writes what it has finished as it goes and can start again from there, and it replaces the last good output only once the new one is whole.
+
 ## Topher's rulings
 
 Every explicit request or ruling from Topher goes into `design/pocket/00-requirements.md` the same session, under its subject. If it conflicts with that file or any bible doc, change neither: add it to that file's Open conflicts table and flag it to Topher in chat, unmissably, and ask how to reconcile.

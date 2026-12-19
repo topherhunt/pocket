@@ -296,7 +296,7 @@ def add_occluders(dense, boxes, to_dense):
 
 def check_enclosed(base, boxes, to_dense):
     # Every occluder stays inside the sealed building: no ray from just past the seal's skin round its walls, away from its open side's
-    # band, may reach the sky or the ground beyond the footprint. Run on the dense mesh it would fail on cracks the seal closes.
+    # band, may reach the sky or the ground beyond the footprint. Points inside a box stacked on it are that box's to test. Run on the dense mesh it would fail on cracks the seal closes.
     bvh = BVHTree.FromObject(base, bpy.context.evaluated_depsgraph_get())
     co = A.verts(base)
     ground, foot_lo, foot_hi = co[:, 2].min(), co.min(0)[:2], co.max(0)[:2]
@@ -311,7 +311,7 @@ def check_enclosed(base, boxes, to_dense):
             axes = [np.arange(lo[a] + 0.05, hi[a], 0.1) for a in range(3)]
             axes[k] = np.array([(hi if side[0] == '+' else lo)[k] + (SKIN_M if side[0] == '+' else -SKIN_M)])
             g = np.stack(np.meshgrid(*axes, indexing='ij'), -1).reshape(-1, 3)
-            g = g[np.abs(g[:, open_axis] - open_end) > RIM_M]
+            g = g[(np.abs(g[:, open_axis] - open_end) > RIM_M) & ~in_boxes(g, boxes[:n] + boxes[n + 1:])]
             out = Vector(to_dense(np.eye(3)[k] * (1 if side[0] == '+' else -1)) - to_dense(np.zeros(3))).normalized()
             for q, p in zip(g, to_dense(g)):
                 p = Vector(p)

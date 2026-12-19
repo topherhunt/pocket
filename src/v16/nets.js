@@ -24,7 +24,7 @@ export function meshChunk(F, ci, cj, N) {
   }
 
   // One vertex per cell the surface crosses, at the mean of its edge crossings.
-  const C = N + 1, vid = new Int32Array(C * C * ny).fill(-1), pos = [], nor = []
+  const C = N + 1, vid = new Int32Array(C * C * ny).fill(-1), pos = [], nor = [], rim = []
   const corner = new Float32Array(8)
   for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) {
     const c00 = jj * W + ii, c10 = c00 + 1, c01 = c00 + W, c11 = c01 + 1
@@ -50,6 +50,7 @@ export function meshChunk(F, ci, cj, N) {
       vid[(jj * C + ii) * ny + q] = pos.length / 3
       pos.push(x0 + (ci - 1 + ii + px / cnt) * res, (m + py / cnt) * res, z0 + (cj - 1 + jj + pz / cnt) * res)
       nor.push(gx / g, gy / g, gz / g)
+      rim.push(ii === 0 || jj === 0 || ii === N || jj === N)
     }
   }
   if (!pos.length) return null
@@ -70,7 +71,17 @@ export function meshChunk(F, ci, cj, N) {
       if (s !== d[c * ny + q + 1] < 0) quad(V(ii - 1, jj - 1, q), V(ii, jj - 1, q), V(ii, jj, q), V(ii - 1, jj, q), s)
     }
   }
-  return { pos: new Float32Array(pos), nor: new Float32Array(nor), idx: new Uint32Array(idx) }
+  return joined(pos, nor, idx, rim)
+}
+
+/** The mesh without its closed pieces: rock the relief left hanging in the air, and hollows inside the rock. The ground always runs out over the chunk's rim, so a piece that never reaches it is joined to nothing. A piece the rim cuts is kept, since it may be joined next door. */
+function joined(pos, nor, idx, rim) {
+  const up = Int32Array.from(rim, (_, v) => v), find = (a) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a }
+  for (let t = 0; t < idx.length; t += 3) { const a = find(idx[t]); up[find(idx[t + 1])] = a; up[find(idx[t + 2])] = a }
+  const keep = new Uint8Array(rim.length), to = new Int32Array(rim.length), P = [], Q = []
+  rim.forEach((r, v) => { if (r) keep[find(v)] = 1 })
+  for (let v = 0; v < rim.length; v++) if (keep[find(v)]) { to[v] = P.length / 3; P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); Q.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]) }
+  return { pos: new Float32Array(P), nor: new Float32Array(Q), idx: Uint32Array.from(idx.filter((v) => keep[find(v)]), (v) => to[v]) }
 }
 
 // Cell edges as corner pairs; a corner's bits are x, z, y.

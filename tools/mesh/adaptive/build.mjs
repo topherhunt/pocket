@@ -1,5 +1,5 @@
 // Builds the shipped LOD0 of each named creature, person, generated prop, village building or generated plant (every shipped one without
-// a current build when none is named), one Blender per stage and asset (JOBS at once) under a 4 GB RSS watchdog, and installs it as the
+// a current build when none is named), one Blender at a time (JOBS) under a 4 GB RSS watchdog, and installs it as the
 // work dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in models.html#<id>.
 // A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/. A creature or person takes two into
 // tmp/rigs/<id>/: adaptive_lod.py makes the triangles in shape/, then rig_texels.py gives them their texture.
@@ -21,7 +21,7 @@ const ROOT = path.resolve(import.meta.dirname, '../../..')
 /** A creature's map fills its roster atlas tile inside the bleed (ship-roster.mjs), so it ships unscaled. */
 const CREATURE_TEX = TILE - 2 * PAD, PERSON_TEX = 256
 const LIMIT_KB = 4 * 1024 * 1024
-const JOBS = 3
+const JOBS = 1
 const exists = f => fs.existsSync(path.join(ROOT, f))
 const glbJson = f => readJson(path.join(ROOT, f))
 const trisOf = f => {
@@ -81,9 +81,10 @@ const plantIds = Object.keys(FLORA).filter(id => FLORA[id].method === 'paint').s
 
 export const SHIPPED = [...creatureIds, ...personIds, ...propIds, ...plantIds].map(assetOf)
 
+// By full path: a bare 'ps' spends a process id on every PATH folder it misses.
 function rssKb(pid) {
   try {
-    return Number(execFileSync('ps', ['-o', 'rss=', '-p', String(pid)]).toString().trim()) || 0
+    return Number(execFileSync('/bin/ps', ['-o', 'rss=', '-p', String(pid)]).toString().trim()) || 0
   } catch {
     return 0
   }
@@ -116,7 +117,7 @@ function runBlender(a, script, scriptArgs) {
         killed = true
         child.kill('SIGKILL')
       }
-    }, 500)
+    }, 1000)
     child.stdout.on('data', d => {
       for (const line of d.toString().split('\n')) if (line.startsWith('pilot: ')) console.log(`${a.id} ${line.slice(7)}`)
       tail = (tail + d).slice(-4000)

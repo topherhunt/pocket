@@ -6,10 +6,10 @@ const BACK = 0.8, DIP = 2, LEVEL = 1
 
 export const OMAX = 6.5 // the furthest (m) a face is ever pushed from its plan line; under plan.js REACH with room for the rounding
 const LEAN = 0.95, HANG = -0.3, CONE = 0.7, FLARE = 0.97 // the most a face batters (46 degrees) and overhangs, the most its relief may stand out per metre below its rim (55, or the face's own lean where that is more), and the lie a flare curves out to at its foot (46)
-const RIM = [0.12, 0.35], FOOT = [0.2, 0.5] // rounding radii where a face meets the floor above and below it, on the slabs and joined layers
+const RIM = [0.12, 0.2], FOOT = [0.2, 0.3] // rounding radii where a face meets the floor above and below it, on the slabs and joined layers
 const RIMBACK = 0.4, FOOTOUT = 0.4, HEAD = 2.2 // on the joined layer: the most (m) a rim stands back of its plan line, and a face stands out into the floor at its foot below HEAD m over it
 const CRAG = [[40, 5, 224], [20, 3, 225], [9, 2.6, 217], [4.2, 1.6, 218], [1.9, 0.8, 219]] // crags: ridged rock, [wavelength, m, seed] per octave
-const WALL = [3, 4.5], BITE = 2, GAP = 1 // relief stands at full strength right up to the rim of a wall this tall (m), where crags bite into the rim BITE m at most, more with depth; lower ledges are walked, so their relief fades in below the rim; GAP: half the clear width (m) kept between two faces across a cleft
+const WALL = [3, 4.5], BITE = 2, GAP = 1, LOW = 0.25 // relief stands at full strength right up to the rim of a wall this tall (m), where crags bite into the rim BITE m at most, more with depth; lower ledges are walked, so their relief fades in below the rim and stands at most LOW m off the plan line; GAP: half the clear width (m) kept between two faces across a cleft
 const DECK = [3, 8] // under a bridge's or an arch's end, faces stand plumb DECK[0] m down from its deck and break again by DECK[1]
 
 // Per biome (world.js order). lean [mean, spread]: face travel per metre of depth, + batters, - overhangs, held between HANG and LEAN; a face leans about a point BACK of the way up it, so a batter mostly cuts its own rim back and leaves the floor at its foot. bulge [m, wavelength]. strata [m, mean band thickness, share of a wall's length that may go without]. flute [m, wavelength, creased]. block [m, size]. crag: m of crags at full ruggedness. bow [m, wavelength]: alcoves and prows in plan, the same at every height. bite [m, wavelength]: notches cut back into a rim, so a ledge's edge is jagged in plan and not its room's border. Each column's ruggedness (rug) and kind (blocky or cragged) scale these, so no two stretches of wall wear them alike.
@@ -29,7 +29,7 @@ export function makeField(plan, R, { props = true } = {}) {
   const { x0, z0, nx, nz, res } = R, n = nx * nz, S = plan.S, rB = plan.rooms.biome, rX = plan.rooms.cx, rZ = plan.rooms.cz, rTrail = plan.rooms.trail, refine = plan.layer === 'joined', rim = RIM[refine ? 1 : 0], foot = FOOT[refine ? 1 : 0]
   // Per column: its rooms (count, border distance u, floor f, style slot), the two biomes whose rock styles it uses (bu: how far off the second one's border lies), and those styles' lean and flute here.
   const cn = new Uint8Array(n), cu = new Float32Array(n * NEAR), cf = new Float32Array(n * NEAR), cs = new Uint8Array(n * NEAR), hard = new Uint8Array(n * NEAR), lq = new Float32Array(n * NEAR)
-  const bio = new Uint8Array(n * 2), ln = new Float32Array(n * 2), fl = new Float32Array(n * 2), sa = new Float32Array(n * 2), shift = new Float32Array(n), back = new Float32Array(n * NEAR), rel = new Float32Array(n * NEAR), tall = new Float32Array(n * NEAR), bank = new Float32Array(n * NEAR), surf = new Float32Array(n), bt = new Float32Array(n * 2), mouth = new Float32Array(n).fill(1), mouthY = new Float32Array(n), deck = new Float32Array(n).fill(1), deckY = new Float32Array(n).fill(1e9), rug = new Float32Array(n), kind = new Float32Array(n)
+  const bio = new Uint8Array(n * 2), ln = new Float32Array(n * 2), fl = new Float32Array(n * 2), sa = new Float32Array(n * 2), shift = new Float32Array(n), back = new Float32Array(n * NEAR), rel = new Float32Array(n * NEAR), tall = new Float32Array(n * NEAR), loud = new Float32Array(n * NEAR), bank = new Float32Array(n * NEAR), surf = new Float32Array(n), bt = new Float32Array(n * 2), mouth = new Float32Array(n).fill(1), mouthY = new Float32Array(n), deck = new Float32Array(n).fill(1), deckY = new Float32Array(n).fill(1e9), rug = new Float32Array(n), kind = new Float32Array(n)
   const cr = new Int32Array(n * NEAR), ox = new Float32Array(n), oz = new Float32Array(n), own = new Int32Array(n), wet = new Float32Array(n), bu = new Float32Array(n).fill(1e9), bot = new Float32Array(n), top = new Float32Array(n), arch = new Int16Array(n).fill(-1), tun = new Int16Array(n).fill(-1), calm = new Float32Array(n).fill(1)
   const C = makeColumn()
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
@@ -81,6 +81,10 @@ export function makeField(plan, R, { props = true } = {}) {
       back[o + q] = hard[o + q] ? 0 : Math.min(RIMBACK, BACK * lq[o + q] * Math.min(h, 18) + keep * bt[k * 2 + cs[o + q]] * smoothstep(1.5, 4, h)) * smoothstep(1, OMAX + 2, lv)
       // tall: the wall's height. bank: the height of a bank of rubble at its foot, which only a sea cliff keeps, since a bank on land would be ground to walk that the slabs layer never had.
       tall[o + q] = h; bank[o + q] = hard[o + q] ? 0 : Math.max(0, surf[k]) * Math.min(0.85 * h, 5.8)
+      // loud: how much of the relief this floor's nearest ledge down may carry. A ledge low enough to climb or drop keeps within LOW of its plan line, or the relief would move its height into a forbidden band, also where a cliff stands near. A ledge's distance is taken from the rim, not from this point, or the relief would swell again further out, with no rock behind it.
+      let st = 1e9
+      for (let p = 0; p < m; p++) { const dh = cf[o + q] - cf[o + p]; if (dh > 0.1) st = Math.min(st, dh + 6 * smoothstep(0.5, 0.1, dh) + 4 * smoothstep(1, OMAX + 3.5, cu[o + p] - cu[o + q])) }
+      loud[o + q] = smoothstep(WALL[0], WALL[1], st); back[o + q] *= loud[o + q]; lq[o + q] *= loud[o + q]
       let near = 1e9
       for (let p = 0; p < m; p++) if (p !== q) near = Math.min(near, cu[o + p])
       rel[o + q] = cu[o + q] - near
@@ -218,9 +222,11 @@ export function makeField(plan, R, { props = true } = {}) {
           // Across a cleft, two faces pushing out at the same height would fuse into a bridge the plan never made: each takes at most half the gap (cu + cu of the wall opposite, whose room lies on the far side of this point) less GAP.
           const ri = cr[o + i]
           if (cu[o + i] > 0 && ri >= 0) for (let p = 0; p < m; p++) { const rp = cr[o + p]; if (p !== i && rp >= 0 && cf[o + p] > y && (rX[ri] - x) * (rX[rp] - x) + (rZ[ri] - z) * (rZ[rp] - z) < 0) lim[i] = Math.min(lim[i], Math.max(0, (cu[o + i] + cu[o + p]) / 2 - GAP)) }
-          const base = Math.max(-OMAX, Math.min(e[i] * G[s] + lean - back[o + i] + heap, lim[i]))
+          const out = lerp(LOW, OMAX, loud[o + i])
+          lim[i] = Math.min(lim[i], out)
+          const base = Math.max(-out, Math.min(e[i] * G[s] + lean - back[o + i] + heap, lim[i]))
           dy[i] = DIP * (rel[o + i] + back[o + i])
-          pu[i] = Math.max(-OMAX, Math.min(base + e[i] * sa[k * 2 + s] * strata(st, b, y + shift[k] + dy[i]), lim[i]))
+          pu[i] = Math.max(-out, Math.min(base + e[i] * sa[k * 2 + s] * strata(st, b, y + shift[k] + dy[i]), lim[i]))
           q[i] -= still * (pu[i])
         } else if (cr[o + i] < 0 && refine) q[i] += still * seaFoot(fx, y, fz, Math.max(0, surf[k]))
         if (q[i] < q1) { q2 = q1; q1 = q[i] } else if (q[i] < q2) q2 = q[i]
@@ -233,7 +239,7 @@ export function makeField(plan, R, { props = true } = {}) {
           const b = bio[k * 2 + cs[o + i]], cg = STYLE[b].crag * rg * (0.25 + 0.75 * kd) * (0.7 + 0.6 * clamp(lq[o + i], 0, 1))
           const blk = blocks(b, fx, y + dy[i], fz) * rg * (1.25 - 0.85 * kd) * (bank[o + i] > 0 ? 1 + 1.3 * clamp((cf[o + i] - y - tall[o + i] + bank[o + i]) / 2, 0, 1) : 1)
           const cv = cg > 0.05 ? Math.max(cg * crag(fx, y, fz), -BITE - 0.5 * (cf[o + i] - y)) : 0
-          const push = Math.max(-OMAX, Math.min(pu[i] + e[i] * (blk + cv), lim[i]))
+          const push = Math.max(-lerp(LOW, OMAX, loud[o + i]), Math.min(pu[i] + e[i] * (blk + cv), lim[i]))
           q[i] = cu[o + i] - still * push
         }
       }
