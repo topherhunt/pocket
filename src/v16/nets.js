@@ -23,6 +23,18 @@ export function meshChunk(F, ci, cj, N) {
     for (let m = m0; m <= m1; m++) d[o + m] = m < cb[c] ? -2 * res : m > ct[c] ? 2 * res : at(k, x, m * res, z)
   }
 
+  // Where several kinds of relief are steep at once, a lone lattice point can land on the wrong side of the face and show as a hole or a peg one cell across. A point most of whose neighbours lie on the other side takes the mean of those beside it. Coarser cells are left alone: a bridge is one of them wide.
+  for (let pass = 0; pass < (res <= 1 ? 2 : 0); pass++) {
+    const was = d.slice(), X = ny, Z = W * ny
+    for (let jj = 1; jj < W - 1; jj++) for (let ii = 1; ii < W - 1; ii++) {
+      const c = jj * W + ii, o = c * ny - m0
+      for (let m = Math.max(m0 + 1, cb[c]), hi = Math.min(m1 - 1, ct[c]); m <= hi; m++) {
+        const k = o + m, s = was[k] < 0, beside = (s !== was[k - X] < 0) + (s !== was[k + X] < 0) + (s !== was[k - Z] < 0) + (s !== was[k + Z] < 0)
+        if (beside >= 3 || beside + (s !== was[k - 1] < 0) + (s !== was[k + 1] < 0) >= 4) d[k] = (was[k - X] + was[k + X] + was[k - Z] + was[k + Z]) / 4
+      }
+    }
+  }
+
   // One vertex per cell the surface crosses, at the mean of its edge crossings.
   const C = N + 1, vid = new Int32Array(C * C * ny).fill(-1), pos = [], nor = [], rim = []
   const corner = new Float32Array(8)

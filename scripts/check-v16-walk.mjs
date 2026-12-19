@@ -74,7 +74,7 @@ console.log(`\nisles (places cut off): ${isles.length}, ${(sum(isles) / 1e4).toF
 for (const L of plan.ladders) if (!L.off && L.y0 < G.waterAt(L.x - L.nx * 0.7, L.z - L.nz * 0.7)) faults.push(`ladder at ${L.x.toFixed(0)}, ${L.z.toFixed(0)}: its foot stands in water`)
 // A ladder leans on its ledge and never passes through the rock.
 for (const L of plan.ladders.filter((L) => !L.off).map((L) => planLadder(plan, L))) { const d = cutDepth(plan, L); if (d < -0.15) faults.push(`ladder at ${L.a[0].toFixed(0)}, ${L.a[2].toFixed(0)}: cuts ${(-d).toFixed(2)} m into the ground`) }
-// The slope band (16-terrain-v11.md, The slope band), over the dry land's top floors, each lattice square two triangles. A square wholly between 25 and 45 degrees is in the band unless it lies on a slide, or stands at 30 degrees or under within EDGE of a tread and of a face over 45 (a floor's edge at a drop or a wall), or at 40 or over within EDGE of a face over 45 (a wall's foot). It is a face when the square up or down its fall line is in the band too: a lone one is the crease where a floor meets a riser, which a 1 m square averages into the band. Faces may take FACE of the surface at most and none may pass PATCH; the margins either side (18 to 25, 45 to 50) may take SOFT. No part of a slide stands over 45.
+// The slope band (16-terrain-v11.md, The slope band), over the dry land's top floors, each lattice square two triangles. A square wholly between 25 and 45 degrees is in the band unless it lies on a slide, or stands at 30 degrees or under within EDGE of a tread and of a face over 45 (a floor's edge at a drop or a wall), or at 40 or over within EDGE of a face over 45 (a wall's foot). It is a face when the square up or down its fall line is in the band too: a lone one is the crease where a floor meets a riser, which a 1 m square averages into the band. Faces may take FACE of the surface at most and none may pass PATCH; the margins either side (18 to 25, 45 to 50) may take SOFT. No part of a slide stands over 45, but for the metre inside its edge, which its sides round off.
 const FACE = 0.01, SOFT = 0.12, PATCH = 12, EDGE = 3, steepOn = plan.slides.map(() => 0)
 {
   const T = [18, 25, 30, 40, 45, 50].map((d) => Math.tan((d * Math.PI) / 180)), band = (v) => { let q = 0; while (q < 6 && v > T[q]) q++; return q }
@@ -87,7 +87,7 @@ const FACE = 0.01, SOFT = 0.12, PATCH = 12, EDGE = 3, steepOn = plan.slides.map(
     t[q1] += 0.5 * Math.sqrt(1 + s1 * s1); t[q2] += 0.5 * Math.sqrt(1 + s2 * s2)
     land[biome[g]]++
     kind[g] = hi <= 1 ? 1 : lo >= 5 ? 5 : lo < 2 || hi > 4 ? 6 : hi === 2 ? 2 : lo === 4 ? 4 : 3
-    if (hi >= 5) { const s = plan.slideAt((i + 0.5) * RES - EXT, (j + 0.5) * RES - EXT); if (s >= 0) steepOn[s] += RES * RES }
+    if (hi >= 5) { const s = plan.slideAt((i + 0.5) * RES - EXT, (j + 0.5) * RES - EXT, 1); if (s >= 0) steepOn[s] += RES * RES }
     if (kind[g] < 2 || kind[g] > 4) continue
     const gx = c - a + e - d, gz = d - a + e - c, m = 1.2 / Math.hypot(gx, gz)
     down[g] = Math.round(gx * m) + Math.round(gz * m) * N

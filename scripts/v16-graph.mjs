@@ -9,6 +9,7 @@ const TOL = 1 // the tallest step (m) inside a clear 2 m square
 const SIGHT = 10 // the longest straight run (floors) a way is drawn as
 const ROOMY = 12, NODE = 3 // a node is placed where its room's clear ground runs furthest about it, up to ROOMY m; under NODE m from the edge of it is a tight node (00-requirements.md, nodes)
 const STEEP = [Math.tan((20 * Math.PI) / 180), Math.tan((25 * Math.PI) / 180)]
+const LEAP = 2.3, RAMP = 0.4 // what a walk may step (m) where the bake looks for a way to widen, and the grade it lays there
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1]
 
 /** built: everything a walker crosses that is not ground, as { what, a, b } (the line drawn, each [x, y, z]) with ea, eb where its ends meet the ground if not at a and b, and line (points) if it is not drawn straight. Returns { data, report }. data is a Float32Array: a header [rooms, main ways, other ways, boundary segments, slides, one-way ways, 0, 0], then x, y, z, gx, gz, main per room, then x0, y0, z0, x1, y1, z1 per segment of each kind in that order. Main is the start's strongly joined set: walked to and back. */
@@ -29,11 +30,13 @@ export function graphOf(plan, G, state, built) {
   const clear = (id) => { const g = col(id), i = g % N, j = Math.floor(g / N), h = H[id]; return walk[id] > 0 && (block(i, j, h) || block(i - 1, j, h) || block(i, j - 1, h) || block(i - 1, j - 1, h)) }
   const yOf = (id) => Math.max(H[id], G.waterOf(col(id))) + LIFT
 
-  // The cheapest walk from src over clear ground to a floor that goal() takes, each step inside one clear square, steep steps dear; null past limit. thin: over any walked floor, one floor wide.
+  // Whether the step from (i, j) to a neighbour (ii, jj) lies inside one clear square.
+  const within = (i, j, ii, jj, h) => { const i0 = Math.min(i, ii), j0 = Math.min(j, jj); return i !== ii && j !== jj ? block(i0, j0, h) : j === jj ? block(i0, j, h) || block(i0, j - 1, h) : block(i, j0, h) || block(i - 1, j0, h) }
+  // The cheapest walk from src over clear ground to a floor that goal() takes, each step inside one clear square, steep steps dear; null past limit. leap: over any floor, one floor wide, those not walked dear, and up or down steps of so many metres, dear. may(r, s): whether it may step from room r to room s.
   const hk = [], hv = []
   const push = (k, v) => { let i = hk.push(k) - 1; hv.push(v); while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p } hk[i] = k; hv[i] = v }
   const pop = () => { const v = hv[0], k = hk.pop(), w = hv.pop(), n = hk.length; if (n) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c } hk[i] = k; hv[i] = w } return v }
-  function search(src, goal, hint, limit, thin = false) {
+  function search(src, goal, hint, limit, leap = 0, may = null) {
     const best = new Map([[src, 0]]), from = new Map()
     hk.length = hv.length = 0
     push(hint(src), src)
@@ -45,11 +48,10 @@ export function graphOf(plan, G, state, built) {
       for (let q = 0; q < 8; q++) {
         const ii = i + DX[q], jj = j + DZ[q]
         if (ii < 1 || jj < 1 || ii >= N - 2 || jj >= N - 2) continue
-        const dist = (q < 4 ? 1 : 1.414) * RES, b = G.floorNear(jj * N + ii, h, CLIMB + 0.3 * dist)
-        if (b < 0 || !walk[b]) continue
-        const i0 = Math.min(i, ii), j0 = Math.min(j, jj)
-        if (!thin && !(q >= 4 ? block(i0, j0, h) : DZ[q] === 0 ? block(i0, j, h) || block(i0, j - 1, h) : block(i, j0, h) || block(i - 1, j0, h))) continue
-        const c = ga + dist * (1 + 6 * Math.max(0, Math.abs(H[b] - h) / dist - 0.3))
+        const dist = (q < 4 ? 1 : 1.414) * RES, b = G.floorNear(jj * N + ii, h, Math.max(leap, CLIMB + 0.3 * dist))
+        if (b < 0 || (!walk[b] && (!leap || FLAG[b] === 2 || G.sea(H[b]))) || (may && !may(owner(g), owner(col(b))))) continue
+        if (!leap && !within(i, j, ii, jj, h)) continue
+        const c = ga + dist * (1 + 6 * Math.max(0, Math.abs(H[b] - h) / dist - 0.3)) + (walk[b] ? 0 : 8 * dist) + 30 * Math.max(0, Math.abs(H[b] - h) - CLIMB - 0.3 * dist)
         if (c >= (best.get(b) ?? Infinity) || c + hint(b) > limit) continue
         best.set(b, c); from.set(b, a); push(c + hint(b), b)
       }
@@ -57,7 +59,7 @@ export function graphOf(plan, G, state, built) {
     return null
   }
   const toward = (x, z) => (n) => Math.hypot(xOf(col(n)) - x, zOf(col(n)) - z)
-  const route = (a, b, slack = 60, thin = false) => { const hint = toward(xOf(col(b)), zOf(col(b))); return search(a, (n) => n === b, hint, 2.5 * hint(a) + slack, thin) }
+  const route = (a, b, slack = 60, leap = 0) => { const hint = toward(xOf(col(b)), zOf(col(b))); return search(a, (n) => n === b, hint, 2.5 * hint(a) + slack, leap) }
 
   // A straight run from floor p to floor q that stays inside clear squares the whole way: the points along it about 3 m apart, or null.
   const sight = (p, q) => {
@@ -93,12 +95,14 @@ export function graphOf(plan, G, state, built) {
     return out
   }
 
-  // A room's centre (the overlay's node): its clear top floor with the most clear ground of its room about it (room, to ROOMY m), nearest the middle of them all.
+  // A room's centre (the overlay's node): its clear floor with the most clear ground of its room about it (room, to ROOMY m), nearest the middle of them all.
   const NR = R.n, sx = new Float64Array(NR), sz = new Float64Array(NR), sn = new Float64Array(NR), centre = new Int32Array(NR).fill(-1), cd = new Float64Array(NR).fill(-Infinity), roomAt = new Int32Array(N * N).fill(-2)
   const owner = (g) => (roomAt[g] === -2 ? (roomAt[g] = plan.owner(xOf(g), zOf(g))) : roomAt[g])
   const walked = (r) => r >= 0 && !R.rock[r]
   const mine = new Int32Array(N * N).fill(-1), room = new Float32Array(N * N)
-  for (let g = 0; g < N * N; g++) { const id = g * LAYERS; if (FLAG[id] === 1 && clear(id)) { const r = owner(g); if (walked(r)) mine[g] = r } }
+  // Under an arch or a crag the room's floor is the one the plan laid, not the rock over it.
+  const floor = (g) => { const id = g * LAYERS; if (Number.isNaN(H[id + 1])) return id; const h = plan.floorAt(xOf(g), zOf(g)); let best = id; for (let l = 1; l < LAYERS; l++) if (Math.abs(H[id + l] - h) < Math.abs(H[best] - h)) best = id + l; return best }
+  for (let g = 0; g < N * N; g++) { const id = floor(g); if (FLAG[id] === 1 && clear(id)) { const r = owner(g); if (walked(r)) mine[g] = r } }
   // Chamfer distance (m) from each clear floor to the nearest floor not clear or not its room's, forward then back.
   for (let g = 0; g < N * N; g++) room[g] = mine[g] < 0 ? 0 : ROOMY
   for (const [g0, g1, dg] of [[0, N * N, 1], [N * N - 1, -1, -1]]) for (let g = g0; g !== g1; g += dg) {
@@ -106,21 +110,31 @@ export function graphOf(plan, G, state, built) {
     for (const [o, w] of [[-dg, RES], [-dg * N, RES], [-dg * (N + 1), 1.414 * RES], [-dg * (N - 1), 1.414 * RES]]) { const h = g + o; if (h >= 0 && h < N * N) room[g] = Math.min(room[g], (mine[h] === mine[g] ? room[h] : 0) + w) }
   }
   for (let g = 0; g < N * N; g++) { const r = mine[g]; if (r >= 0) { sx[r] += xOf(g); sz[r] += zOf(g); sn[r]++ } }
-  for (let g = 0; g < N * N; g++) { const r = mine[g]; if (r < 0) continue; const d = room[g] - 0.15 * Math.hypot(xOf(g) - sx[r] / sn[r], zOf(g) - sz[r] / sn[r]); if (d > cd[r]) { cd[r] = d; centre[r] = g * LAYERS } }
+  for (let g = 0; g < N * N; g++) { const r = mine[g]; if (r < 0) continue; const d = room[g] - 0.15 * Math.hypot(xOf(g) - sx[r] / sn[r], zOf(g) - sz[r] / sn[r]); if (d > cd[r]) { cd[r] = d; centre[r] = floor(g) } }
   const isCentre = new Map(), tight = []
   for (let r = 0; r < NR; r++) if (centre[r] >= 0) { isCentre.set(centre[r], r); const p = at(centre[r]); if (room[col(centre[r])] < NODE) tight.push({ x: p[0], z: p[2], m: room[col(centre[r])], biome: R.biome[r], cells: R.cells[r] }) }
 
   // Two-way: rooms joined by a drawn way. One-way: edges between rooms, hi to lo.
   const uf = Int32Array.from({ length: NR }, (_, r) => r), find = (r) => { while (uf[r] !== r) r = uf[r] = uf[uf[r]]; return r }
   const twoWay = [], oneWay = [], down = []
-  const report = { rooms: isCentre.size, tight, ways: 0, drops: 0, slides: 0, found: [], shut: [], ends: [], bare: BIOMES.map(() => [0, 0]), slope }
+  const report = { rooms: isCentre.size, tight, ways: 0, drops: 0, slides: 0, found: [], pinches: [], shut: [], ends: [], bare: BIOMES.map(() => [0, 0]), slope }
   for (let r = 0; r < NR; r++) if (walked(r) && R.home[r] && centre[r] < 0) { const t = report.bare[R.biome[r]]; t[0]++; t[1] += R.cells[r] }
+  /** Notes where a thin walk leaves the clear ground, or must to lie no steeper than RAMP: [x, z, the height it should have] each. */
+  const pinch = (path) => {
+    if (!path) return
+    const y = path.map((n) => H[n]), run = path.map((n, k) => (k ? Math.hypot(xOf(col(n)) - xOf(col(path[k - 1])), zOf(col(n)) - zOf(col(path[k - 1]))) : 0))
+    for (let it = 0; it < 400; it++) { let most = 0; for (let k = 1; k < y.length; k++) { const d = y[k] - y[k - 1], over = Math.abs(d) - RAMP * run[k]; if (over > 0) { most = Math.max(most, over); y[k] -= Math.sign(d) * over / 2; y[k - 1] += Math.sign(d) * over / 2 } } if (most < 0.02) break }
+    const cut = path.map((n, k) => { if (!k) return false; const a = col(path[k - 1]), b = col(n); return !within(a % N, Math.floor(a / N), b % N, Math.floor(b / N), H[path[k - 1]]) })
+    path.forEach((n, k) => { if (!clear(n) || cut[k] || cut[k + 1] || Math.abs(y[k] - H[n]) > 0.3) report.pinches.push([xOf(col(n)), zOf(col(n)), y[k]]) })
+  }
   // A border the plan opened: from centre to centre.
   for (const p of plan.pairs) {
     if (!p.open || (p.via === 'water' ? !p.ford : p.via === 'ladder')) continue
     if (centre[p.a] < 0 || centre[p.b] < 0) continue
     const path = route(centre[p.a], centre[p.b])
-    if (!path) { report.shut.push({ x: p.s[p.at * 2], z: p.s[p.at * 2 + 1], via: p.via, biome: R.biome[p.a], tight: (route(centre[p.a], centre[p.b], 60, true) ?? []).filter((n) => !clear(n)).map((n) => [xOf(col(n)), zOf(col(n))]) }); continue }
+    if (!path && p.tight) continue // the plan never counted on it
+    if (!path) pinch(route(centre[p.a], centre[p.b], 250, LEAP))
+    if (!path) { report.shut.push({ x: p.s[p.at * 2], z: p.s[p.at * 2 + 1], via: p.via, biome: R.biome[p.a], a: p.a, b: p.b }); continue }
     twoWay.push({ r: p.a, segs: draw(path, []) }); report.ways++; uf[find(p.a)] = find(p.b)
   }
   // Something built: its own line, and the clear ground from each end to the nearest room centre.
@@ -133,7 +147,7 @@ export function graphOf(plan, G, state, built) {
   for (const b of built) {
     const na = snap(b.ea ?? b.a), nb = snap(b.eb ?? b.b), mid = `${b.what} at ${((b.a[0] + b.b[0]) / 2).toFixed(0)}, ${((b.a[2] + b.b[2]) / 2).toFixed(0)}`
     const pa = na < 0 ? null : search(na, (n) => isCentre.has(n), () => 0, 150), pb = nb < 0 ? null : search(nb, (n) => isCentre.has(n), () => 0, 150)
-    if (!pa || !pb) { report.ends.push(`${mid}: no clear ground leads on from its ${pa ? 'far' : 'near'} end`); continue }
+    if (!pa || !pb) { for (const n of [pa ? -1 : na, pb ? -1 : nb]) if (n >= 0) pinch(search(n, (q) => isCentre.has(q), () => 0, 150, LEAP)); report.ends.push(`${mid}: no clear ground leads on from its ${pa ? 'far' : 'near'} end`); continue }
     const segs = [], line = b.line ?? [b.a, b.b]
     for (let q = 0; q + 1 < line.length; q++) segs.push(line[q][0], line[q][1] + LIFT, line[q][2], line[q + 1][0], line[q + 1][1] + LIFT, line[q + 1][2])
     draw(pa, segs); draw(pb, segs); report.ways++
@@ -156,8 +170,9 @@ export function graphOf(plan, G, state, built) {
   const slides = []
   for (const D of plan.slides) {
     const [x0, z0, x1, z1] = D.line, hi = D.chute ? D.a : plan.owner(D.tops[0], D.tops[1]), lo = D.chute ? D.b : plan.owner(D.feet[0], D.feet[1])
+    if (D.path) for (let q = 0; q + 5 < D.path.length; q += 3) slides.push(D.path[q], D.path[q + 1] + LIFT, D.path[q + 2], D.path[q + 3], D.path[q + 4] + LIFT, D.path[q + 5])
     const top = G.floorNear(Math.round((z0 + EXT) / RES) * N + Math.round((x0 + EXT) / RES), plan.floorAt(x0, z0), 3), foot = G.floorNear(Math.round((z1 + EXT) / RES) * N + Math.round((x1 + EXT) / RES), plan.floorAt(x1, z1), 3)
-    slides.push(x0, (top >= 0 ? H[top] : plan.floorAt(x0, z0)) + LIFT, z0, x1, (foot >= 0 ? H[foot] : plan.floorAt(x1, z1)) + LIFT, z1)
+    if (!D.path) slides.push(x0, (top >= 0 ? H[top] : plan.floorAt(x0, z0)) + LIFT, z0, x1, (foot >= 0 ? H[foot] : plan.floorAt(x1, z1)) + LIFT, z1)
     if (hi >= 0 && lo >= 0 && hi !== lo) { down.push([hi, lo]); report.slides++ }
   }
   // The ground walks across a border the plan left shut, joining rooms nothing drawn so far joins: a fault, not a way.
@@ -172,6 +187,17 @@ export function graphOf(plan, G, state, built) {
     report.found.push({ x: xOf(col(path[k])), y: H[path[k]], z: zOf(col(path[k])), biome: R.biome[u], a: u, b: v, open: plan.pairs.some((o) => o.open && ((o.a === u && o.b === v) || (o.a === v && o.b === u))), rise: Math.max(...near.slice(1).map((n, q) => Math.abs(H[n] - H[near[q]]))) })
   }
 
+  // The borders the plan opened, and a room's right to step over one.
+  const opened = new Set(plan.pairs.filter((p) => p.open).map((p) => Math.min(p.a, p.b) * NR + Math.max(p.a, p.b))), may = (r, s) => r === s || Math.max(r, s) >= NR - plan.ribbons.length || opened.has(Math.min(r, s) * NR + Math.max(r, s))
+  // Two sets of rooms with an open border between them that only a longer clear walk crosses: from centre to centre, round by any border the plan opened.
+  report.shut = report.shut.filter((s) => {
+    if (find(s.a) === find(s.b)) return true
+    const goal = toward(xOf(col(centre[s.b])), zOf(col(centre[s.b]))), path = search(centre[s.a], (n) => n === centre[s.b], goal, 2.5 * goal(centre[s.a]) + 400, 0, may)
+    if (!path) return true
+    twoWay.push({ r: s.a, segs: draw(path, []) }); report.ways++; uf[find(s.a)] = find(s.b)
+    return false
+  })
+
   // Main: the sets of rooms joined both ways that the start reaches and gets back from, over the one-way edges.
   const startSet = find(plan.owner(plan.start.x, plan.start.z)), fwd = new Set([startSet]), back = new Set([startSet])
   for (let more = true; more;) { more = false; for (const [a, b] of down) { if (fwd.has(find(a)) && !fwd.has(find(b))) { fwd.add(find(b)); more = true } if (back.has(find(b)) && !back.has(find(a))) { back.add(find(a)); more = true } } }
@@ -180,6 +206,9 @@ export function graphOf(plan, G, state, built) {
   report.off = BIOMES.map(() => [0, 0]); report.offAt = []
   const offCells = new Float64Array(NR)
   for (let g = 0; g < N * N; g++) { const id = g * LAYERS; if (FLAG[id] === 1 && state[id] === 1) { const r = owner(g); if (walked(r) && !isMain(r)) offCells[r] += RES * RES } }
+  // Such a set of rooms is joined to main by ground too narrow for a way: the nearest walk to main over borders the plan opened says where.
+  const sought = new Set()
+  for (const r of offCells.keys()) if (offCells[r] >= 25 && centre[r] >= 0 && !sought.has(find(r))) { sought.add(find(r)); pinch(search(centre[r], (n) => isCentre.has(n) && isMain(isCentre.get(n)), () => 0, 500, LEAP, may)) }
   for (let r = 0; r < NR; r++) if (offCells[r] > 0) { const t = report.off[R.biome[r]]; t[0]++; t[1] += offCells[r]; report.offAt.push({ x: sx[r] / Math.max(1, sn[r]), z: sz[r] / Math.max(1, sn[r]), m2: offCells[r], biome: R.biome[r], hasNode: centre[r] >= 0 }) }
   report.main = 0
   const rooms = []

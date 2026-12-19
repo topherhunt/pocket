@@ -14,7 +14,8 @@ const PAL = [
   { grass: [[0.33, 0.45, 0.24], [0.46, 0.52, 0.24]], dirt: [0.36, 0.32, 0.23], rock: [[0.25, 0.26, 0.29], [0.34, 0.35, 0.37], [0.2, 0.21, 0.23]] },
   { grass: [[0.94, 0.96, 0.99], [0.86, 0.9, 0.97]], dirt: [0.78, 0.82, 0.9], rock: [[0.42, 0.46, 0.55], [0.31, 0.34, 0.43], [0.52, 0.54, 0.6]] },
 ]
-const SAND = [0.9, 0.83, 0.62], SLIP = [0.98, 0.88, 0.63], LEE = [0.74, 0.55, 0.34], WHITE = [0.95, 0.97, 1], ICE = [0.56, 0.78, 0.9], MUD = [0.27, 0.25, 0.17], DEEP = [0.03, 0.09, 0.11]
+// SLIP: a slide's loose ground per biome: leaf litter, scree, wet mud, sand, mud, packed snow.
+const SAND = [0.9, 0.83, 0.62], SLIP = [[0.5, 0.42, 0.25], [0.95, 0.76, 0.56], [0.36, 0.31, 0.2], [0.98, 0.88, 0.63], [0.36, 0.31, 0.2], [0.78, 0.88, 0.97]], LEE = [0.74, 0.55, 0.34], WHITE = [0.95, 0.97, 1], ICE = [0.56, 0.78, 0.9], MUD = [0.27, 0.25, 0.17], DEEP = [0.03, 0.09, 0.11]
 const AO_STEP = [1.2, 3.5, 9], AO_W = [0.35, 0.35, 0.3]
 
 /** Paint the vertices: col gets r, g, b, rock; aux gets ao, sun, snow, 0 (all 0..255). gates: x0, z0, x1, z1 per worn track near the mesh, each running from a crossing (0) into a room (1). */
@@ -39,8 +40,8 @@ export function paintVerts(F, pos, nor, col, aux, gates) {
   for (let v = 0; v < n; v++) {
     const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], ax = nor[v * 3], ay = nor[v * 3 + 1], az = nor[v * 3 + 2]
     const i = clamp(Math.round((x - x0) / res), 0, nx - 1), j = clamp(Math.round((z - z0) / res), 0, nz - 1), k = j * nx + i
-    // Sand lies darker in a dune's lee, which a high sun alone leaves flat. Its slip face is a slide (16-terrain-v11.md, Slides): bare of rock and paler than the sand about it, so it reads as loose sand to go down.
-    const sea = own[k] < 0 && cn[k] < 2, bA = bio[k * 2], bB = bio[k * 2 + 1], slip = !sea && plan.slideAt(x, z) >= 0, rock = sea || slip ? 0 : smoothstep(0.88, 0.72, ay) // bare from 45 degrees, none under 28: the band no face stands in (16-terrain-v11.md, The slope band) is where ground turns to rock
+    // Sand lies darker in a dune's lee, which a high sun alone leaves flat. A slide is bare of rock and loose underfoot (SLIP), so it reads as a way down.
+    const sea = own[k] < 0 && cn[k] < 2, bA = bio[k * 2], bB = bio[k * 2 + 1], slip = !sea && ay > 0.55 && plan.slideAt(x, z) >= 0 ? smoothstep(0.55, 0.72, ay) * (plan.slideAt(x, z, 0.7) >= 0 ? 0.8 + 0.2 * noise2(x / 2.3, z / 2.3, 771) : 0.4) : 0, rock = sea ? 0 : (1 - slip) * smoothstep(0.88, 0.72, ay) // bare from 45 degrees, none under 28: the band no face stands in (16-terrain-v11.md, The slope band) is where ground turns to rock
     const under = cave(k, x, y, z) // a tunnel is bare trodden earth and rock
     let worn = 0.9 * under
     for (let g = 0; g < gates.length && worn < 1; g += 4) {
@@ -50,7 +51,7 @@ export function paintVerts(F, pos, nor, col, aux, gates) {
       worn = Math.max(worn, 0.85 * smoothstep(wide + 0.8, wide, d) * smoothstep(1, 0.45, t))
     }
     if (sea) { const bare = y > 0.5 ? smoothstep(0.88, 0.72, ay) : 0; for (let q = 0; q < 3; q++) c[q] = lerp(SAND[q], PAL[0].rock[1][q], bare) } else ground(bA, x, y, z, rock, worn, shift[k], c)
-    if (slip) for (let q = 0; q < 3; q++) c[q] = lerp(c[q], SLIP[q], 0.7)
+    if (slip) for (let q = 0; q < 3; q++) c[q] = lerp(c[q], SLIP[bA][q], 0.75 * slip)
     else if (bA === DESERT && !sea) { const lee = 0.6 * (1 - rock) * smoothstep(0.05, 0.24, ax * plan.wind[0] + az * plan.wind[1]); for (let q = 0; q < 3; q++) c[q] = lerp(c[q], LEE[q], lee) }
     // Across a border between biomes the two grounds cross-fade over a few metres.
     const w = bB === bA ? 0 : 0.5 * smoothstep(5, 0, bu[k])

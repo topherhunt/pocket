@@ -13,13 +13,13 @@ import os
 import sys
 import time
 
-import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import patches as P  # noqa: E402
 import warp_texels as W  # noqa: E402
 
 E, A, R = W.E, W.A, W.R
@@ -63,14 +63,14 @@ def sphere(n):
     return [Vector(v) for v in np.stack([r * np.cos(a), r * np.sin(a), z], 1)]
 
 
-def seen(obj, size, eye, n, fine):
+def seen(obj, size, eye, n, fine, ground=None):
     # Per face, the share of directions a player's eye could be in. A level or rising ray must leave the building; a falling one
     # must reach eye height (the player under the eaves, looking up) at a spot open to the outside. fine: the best of seven
-    # points on each face, so that one half under the snow still counts.
+    # points on each face, so that one half under the snow still counts. ground: its height, where the mesh goes on below it (a skirt).
     bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
     dirs = sphere(n)
     level = [Vector((math.cos(a), math.sin(a), 0.05)) for a in np.arange(8) * math.pi / 4]
-    floor = min(v.co.z for v in obj.data.vertices) + eye
+    floor = (min(v.co.z for v in obj.data.vertices) if ground is None else ground) + eye
     spots = {}
 
     def outside(q):
@@ -101,19 +101,19 @@ def seen(obj, size, eye, n, fine):
     return out
 
 
-def glimpsed(obj, faces, size, eye, fine):
+def glimpsed(obj, faces, size, eye, fine, ground):
     # Which of `faces` show from a spot a player could look from: rings round the walls at eye height and above. It finds what
     # shows only through a hatch or a gap, which the sky rays of seen() miss.
     bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
-    P = A.verts(obj)
-    lo, hi = P.min(0), P.max(0)
+    co = A.verts(obj)
+    lo, hi = co.min(0), co.max(0)
     mid, half = (lo + hi) / 2, (hi - lo) / 2
     eyes = []
     for out, up, n in ((0.6, 1, 32), (1.5, 1, 32), (4, 1, 24), (12, 1, 16), (4, 3, 16), (8, 7, 12)):
         for a in np.arange(n) * 2 * math.pi / n:
             c, s = math.cos(a), math.sin(a)
             reach = min(half[0] / max(abs(c), 1e-6), half[1] / max(abs(s), 1e-6)) + out * eye
-            eyes.append(Vector((mid[0] + c * reach, mid[1] + s * reach, lo[2] + up * eye)))
+            eyes.append(Vector((mid[0] + c * reach, mid[1] + s * reach, ground + up * eye)))
     show = np.zeros(len(obj.data.polygons), bool)
     for i in np.flatnonzero(faces):
         f = obj.data.polygons[i]
@@ -140,16 +140,6 @@ def with_neighbours(obj, faces, rings):
         v[tri[faces].ravel()] = True
         faces = v[tri].any(1)
     return faces
-
-
-def keep_faces(obj, keep):
-    bm = bmesh.new()
-    bm.from_mesh(obj.data)
-    bm.faces.ensure_lookup_table()
-    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(~keep)], context='FACES')
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context='VERTS')
-    bm.to_mesh(obj.data)
-    bm.free()
 
 
 def all_round(obj, size, n):
@@ -199,29 +189,31 @@ def prop_mesh(dense, tris, size):
     return best[1], finest, best[2]
 
 
-def building_mesh(dense, tris, eye, size, check=None):
-    # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show. check: run on the sealed mesh.
+def building_mesh(dense, tris, eye, size, ground, check=None, settle=None):
+    # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show. check, settle: run on the sealed mesh.
     base, info = sealed(dense, size)
+    if settle:
+        settle(base)
     if check:
         check(base)
-    keep = seen(base, size, eye, 48, False) > HIDDEN
-    keep = with_neighbours(base, keep | glimpsed(base, ~keep, size, eye, False), 3)
+    keep = seen(base, size, eye, 48, False, ground) > HIDDEN
+    keep = with_neighbours(base, keep | glimpsed(base, ~keep, size, eye, False, ground), 3)
     area = A.face_areas(base)
     info['hiddenArea'] = round(float(area[~keep].sum() / area.sum()), 3)
-    keep_faces(base, keep)
+    P.keep_faces(base, keep)
     R.drop_small_parts(base, 0.0001)
     total = tris * 1.15
     for _ in range(6):
         low = collapsed(base, total)
-        shown = seen(low, size, eye, 96, True) > HIDDEN / 2
-        shown |= glimpsed(low, ~shown, size, eye, True)
+        shown = seen(low, size, eye, 96, True, ground) > HIDDEN / 2
+        shown |= glimpsed(low, ~shown, size, eye, True, ground)
         if abs(shown.sum() - tris) <= 0.02 * tris:
             break
         total *= tris / shown.sum()
         bpy.data.meshes.remove(low.data)
     else:
         raise RuntimeError(f'no collapse leaves {tris} visible triangles')
-    keep_faces(low, shown)
+    P.keep_faces(low, shown)
     info['crossings'] = R.self_intersections(low)
     if info['crossings'] > MAX_CROSSINGS * tris:
         raise RuntimeError(f"{info['crossings']} of {tris} triangles cross another")
@@ -260,10 +252,7 @@ def game_frame(dense, height):
 
 
 def in_boxes(g, boxes):
-    inside = np.zeros(len(g), bool)
-    for b in boxes:
-        inside |= np.all([(g[:, k] >= b[a][0]) & (g[:, k] <= b[a][1]) for k, a in enumerate('xyz')], 0)
-    return inside
+    return np.any([P.in_box(g, b) for b in boxes] or [np.zeros(len(g), bool)], 0)
 
 
 # An occluder's faces as corners (bit 4 x, 2 y, 1 z) by the side they close.
@@ -376,6 +365,8 @@ def main():
     p.add_argument('--any-way-up', action='store_true', help='seen from below too: held, or lying rolled')
     p.add_argument('--building', action='store_true')
     p.add_argument('--doors', type=json.loads, default=[], help='a building: boxes in game metres (game_frame) round its doors and doorframes')
+    p.add_argument('--patches', type=json.loads, default=[], help='a building: repairs to its source mesh (patches.py)')
+    p.add_argument('--skirt', type=json.loads, help='a building: its snowbank carried down below the ground (patches.py)')
     p.add_argument('--occluders', type=json.loads, default=[], help="a building: boxes in game metres to close behind its see-through openings, each with the side it is open on ('+z')")
     p.add_argument('--pages', type=int, default=1, help='its map ships as pages x pages texture-array layers, as a plant or building does (warp_texels.nest)')
     p.add_argument('--against', help='the shipped GLB, scored the same way')
@@ -389,19 +380,22 @@ def main():
     span = np.ptp(A.verts(dense), axis=0)
     size = float(span.max())
     eye = EYE_M * (float(span[2]) / a.height if a.height else size / a.longest)
-    if a.doors or a.occluders:
+    ground = float(A.verts(dense)[:, 2].min())
+    if a.building:
         to_dense, to_game = game_frame(dense, a.height)
+        P.apply(dense, a.patches, a.skirt, to_dense, to_game)
     if a.occluders:
         add_occluders(dense, a.occluders, to_dense)
     if a.tris is None:
         low, base, mesh = dense, None, {'kept': True}
     else:
         check = (lambda base: check_enclosed(base, a.occluders, to_dense)) if a.occluders else None
-        low, base, mesh = building_mesh(dense, a.tris, eye, size, check) if a.building else prop_mesh(dense, a.tris, size)
+        settle = (lambda base: P.settled(base, dense, to_game)) if a.skirt else None
+        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, check, settle) if a.building else prop_mesh(dense, a.tris, size)
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)
-    visible = lambda obj: all_round(obj, size, 96) if a.any_way_up else seen(obj, size, eye, 96, True)
+    visible = lambda obj: all_round(obj, size, 96) if a.any_way_up else seen(obj, size, eye, 96, True, ground if a.building else None)
     vis = visible(low)
     E.log('mesh', seconds=round(time.time() - t0, 1), **mesh)
     r = W.reference(dense, low, vis, size)

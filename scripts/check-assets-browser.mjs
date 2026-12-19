@@ -1,7 +1,7 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
 // server kept, the type filter keeps buildings apart from props, the list comes back where it was left, and the detail page of a building,
 // a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
-// counts, and pans on a shift-drag.
+// counts, and pans on a shift-drag. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
 //
 //   node scripts/check-assets-browser.mjs        (ASSETS_BASE=http://localhost:6271 to use a running dev server)
 //
@@ -78,6 +78,9 @@ try {
   check(await shownIds() === assets.filter((a) => a.kind === 'building').map((a) => a.id).sort().join(), 'the building type shows the buildings alone')
   await pickIn('kind', '')
 
+  const sets = await js(`[...document.querySelectorAll('.qa-set option')].map((o) => o.value).filter(Boolean).join()`)
+  check(sets === [...new Set(assets.filter((a) => a.kind === 'prop').map((a) => a.set))].sort().join(), 'the set filter lists the props\' sets and no creature family', sets)
+
   // Back to the list lands where the list was left, and on the asset seen last when Prev/Next moved off it.
   const ids = await js(`[...document.querySelectorAll('.qa-tile')].map((t) => t.dataset.id)`)
   const tile = (id) => `document.querySelector('.qa-tile[data-id="${id}"]')`
@@ -152,6 +155,56 @@ try {
   await js(`location.hash = ${JSON.stringify(person.id)}`)
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'l', code: 'KeyL', text: 'l' })
   check(await until(`window.__assets.mode === 'dense'`, 10000), 'L steps to the next LOD')
+
+  // The old page still answers until the reload commits.
+  const reload = async () => { await js('window.__old = true'); await page.send('Page.reload'); if (!await until('!window.__old && !!window.__assets')) throw new Error('models.html did not reload') }
+  // Comments: one on a tile, one on a clip, typed with real keys, reopened to edit, through the copy and both answers to its question.
+  await js(`localStorage.setItem('pocket-model-comments', JSON.stringify({ 'a||': { asset: 'a', text: 'one' }, 'a||source mesh': { asset: 'a', lod: 'source mesh', text: 'two' } })); location.hash = ''`)
+  await reload()
+  check(await js(`localStorage.getItem('pocket-model-comments')`) === JSON.stringify({ 'a|': { asset: 'a', text: 'one\n\ntwo' } }), 'comments kept per LOD join their asset\'s one comment')
+  await js(`localStorage.removeItem('pocket-model-comments')`)
+  await reload()
+  await js(`window.__copied = null; window.__asked = []; window.__answer = false; navigator.clipboard.writeText = async (t) => { window.__copied = t }; window.confirm = (q) => { window.__asked.push(q); return window.__answer }`)
+  const clickAt = async (expr) => {
+    await js(`${expr}.scrollIntoView({ block: 'center', behavior: 'instant' })`)
+    const b = await js(`JSON.stringify(${expr}.getBoundingClientRect())`).then(JSON.parse)
+    const p = { x: b.x + b.width / 2, y: b.y + b.height / 2, button: 'left', clickCount: 1 }
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...p, buttons: 1 })
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...p, buttons: 0 })
+    await sleep(100)
+  }
+  const copyIn = (bar) => `document.querySelector('${bar} .qa-copy-comments')`
+  check(await js(`${copyIn('body > .bar')}.disabled`), 'with no comments there is nothing to copy')
+  await clickAt(`${tile(building.id)}.querySelector('.qa-comment')`)
+  await page.send('Input.insertText', { text: 'Roof too flat' })
+  check(await js(`location.hash === '' && !document.querySelector('#detail.open')`), 'commenting on a tile does not open the asset')
+  await clickAt(`${tile(building.id)}.querySelector('.qa-comment-done')`)
+  const typed = () => js(`document.querySelector('.qa-comment-text')?.value`)
+  await clickAt(`${tile(building.id)}.querySelector('.has-comment')`)
+  check(await typed() === 'Roof too flat', 'a commented tile\'s button opens its comment to edit', await typed())
+  await clickAt(`${tile(building.id)}.querySelector('.qa-comment-done')`)
+  await open(building, 'dense')
+  await clickAt(`document.querySelector('.qa-clip .has-comment')`)
+  await page.send('Input.insertText', { text: ', too dark' })
+  check(await typed() === 'Roof too flat, too dark', 'the source mesh shows the asset\'s one comment, and typing adds to it', await typed())
+  await open(creature, 'lod0')
+  await until(`document.querySelectorAll('.qa-clip').length > 3`, 20000)
+  const clip = await js(`document.querySelectorAll('#clips .label')[1].textContent`)
+  const turned = await js('window.__assets.orbit.theta')
+  await clickAt(`document.querySelectorAll('.qa-clip .qa-comment')[1]`)
+  await page.send('Input.insertText', { text: 'Steps too short' })
+  check(await js(`document.elementFromPoint(...(() => { const r = document.querySelector('.qa-comment-text').getBoundingClientRect(); return [r.x + 20, r.y + 20] })()).className === 'qa-comment-text' && window.__assets.orbit.theta === ${turned}`), 'a clip\'s comment opens over its view without turning it')
+  await clickAt(`document.querySelector('.qa-comment-done')`)
+  await clickAt(`document.querySelectorAll('.qa-clip .qa-comment')[1]`)
+  check(await typed() === 'Steps too short', 'a commented clip\'s button opens its comment to edit', await typed())
+  await clickAt(copyIn('#detail .bar'))
+  const copied = JSON.parse(await js('window.__copied') ?? '[]').map(({ at, ...c }) => c)
+  check(JSON.stringify(copied) === JSON.stringify([{ asset: building.id, text: 'Roof too flat, too dark' }, { asset: creature.id, clip, text: 'Steps too short' }]), 'Copy comments copies every comment as JSON, with its asset and clip', JSON.stringify(copied))
+  const count = () => js(`Object.keys(JSON.parse(localStorage.getItem('pocket-model-comments') ?? '{}')).length`)
+  check(await js('window.__asked.length') === 1 && await count() === 2, 'it asks whether to clear them, and a no keeps them', await js('window.__asked[0]'))
+  await js(`window.__answer = true`)
+  await clickAt(copyIn('#detail .bar'))
+  check(await count() === 0 && await js(`document.querySelectorAll('.has-comment, .comment-panel').length`) === 0, 'a yes clears them')
 
   const problems = []
   for (const e of page.events) {

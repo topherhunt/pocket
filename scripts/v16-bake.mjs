@@ -7,7 +7,7 @@ import { buildTile } from '../src/v16/tile.js'
 import { SUN } from '../src/v16/paint.js'
 import { noise2, hash2, smoothstep } from '../src/v16/noise.js'
 import { makeGround, planLinks } from './v16-ground.mjs'
-import { legalize } from './v16-ledges.mjs'
+import { legalize, heal } from './v16-ledges.mjs'
 import { planLadder, drawn } from './v16-ladder.mjs'
 import { graphOf, boundsOf, builtOf, tell } from './v16-graph.mjs'
 
@@ -25,14 +25,19 @@ lap(`plan, ${plan.stats.rooms} rooms`)
 if (slabs && slabs.sig !== plan.sig) throw new Error(`joined plan ${plan.sig} is not the slabs bake's ${slabs.sig}: bake slabs again first`)
 if (saved && saved.sig !== plan.sig) throw new Error(`the saved round is of plan ${saved.sig}, not ${plan.sig}: bake without --resume`)
 const G = layer === 'slabs' || layer === 'joined' ? makeGround(plan, 1, cache) : null
+// The graph over the ground as built.
+const graphed = () => graphOf(plan, G, G.classify().state, builtOf(plan, (L) => drawn(planLadder(plan, L))))
 // The flood crosses ladders, bridges and tunnels only as links joined on this ground; a ladder with an end on no ground is not drawn.
 if (G) {
-  const { dents, kept } = legalize(plan, G, { start: begin, from: saved ? saved.next : 0, links: () => planLinks(G, plan), save: (next, a) => {
+  const { dents: level, kept } = legalize(plan, G, { start: begin, from: saved ? saved.next : 0, links: () => planLinks(G, plan), save: (next, a) => {
     const file = `dents-${next % 2}.bin` // two files in turn, so one whole round always stands behind round.json
     writeFileSync(`${dir}/${file}`, Buffer.from(a.buffer)); writeFileSync(`${dir}/round.tmp`, JSON.stringify({ next, file, sig: plan.sig })); renameSync(`${dir}/round.tmp`, `${dir}/round.json`)
   } })
+  lap(`ledges kept: ${kept}; ${level.length / 6} dents`)
+  planLinks(G, plan, true)
+  const { dents } = heal(plan, G, level, { graph: () => graphed().report, links: () => planLinks(G, plan, true) })
   writeFileSync(`${dir}/dents.bin`, Buffer.from(dents.buffer))
-  lap(`ledges kept: ${kept}; ${dents.length / 6} dents`)
+  lap(`healed; ${dents.length / 6} dents`)
 }
 if (G) { const { faults } = planLinks(G, plan, true); lap(`ground: ${faults.length} built ends on no ground, ${plan.ladders.filter((L) => L.off).length} ladders off`) }
 
@@ -90,7 +95,7 @@ const ladders = plan.ladders.filter((L) => !L.off).map((L) => drawn(planLadder(p
 // The overlay (graph.bin): the graph routed over the ground as built on the slabs and joined bakes, the sector boundaries alone on any other layer past the macro.
 let graph = [0, 0, 0], shape = null
 if (G) {
-  const { state } = G.classify(), { data, report } = graphOf(plan, G, state, builtOf(plan, (L) => drawn(planLadder(plan, L))))
+  const { data, report } = graphed()
   writeFileSync(`${dir}/graph.bin`, Buffer.from(data.buffer)); graph = data
   console.log(tell(report).lines.join('\n'))
   shape = { nodes: report.rooms, main: report.main, ways: report.ways, drops: report.drops, shut: report.shut.length, found: report.found.length, off: Math.round(report.offAt.reduce((s, o) => s + o.m2, 0)) }

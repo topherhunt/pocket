@@ -2,6 +2,7 @@
 import { makeWorld, HALF, BIOMES, SECTORS, FOREST, CANYON, DESERT, SWAMP } from './world.js'
 import { makeRivers } from './rivers.js'
 import { noise2, hash2, rng, clamp, lerp, smoothstep } from './noise.js'
+import { sin, cos, atan2, pow } from './num.js'
 import { NEAR, makeColumn, boreAt } from './column.js'
 export { NEAR, makeColumn }
 
@@ -9,8 +10,14 @@ export const STEP = 1 // the tallest ledge climbed (m), 00-requirements.md Drops
 export const SURVIVE = 3 // the tallest drop survived: a border dropped down alive and opened by nothing else is a one-way edge
 // Ledges (22-terrain-v16.md, Ledges): the steps a ledge is held to (m), climbed, dropped or a wall, each a little inside its legal band. fall: how far (m of border distance) the trim eases out, [mean, noise]; lip: how far (m) each side of the border a step is measured; near: where the step at the point itself takes over from the samples'; reach: how far (m) a sample counts. turn, clash: what a class change along a border and three classes that cannot meet at a corner cost; rounds, ease, home: the plane settling, its passes, its step and its pull back.
 const LEDGE = { climb: 0.75, drop: [2.1, 2.3], wall: 4.4, fall: [5, 2], lip: 0.5, near: [0.5, 2], sweeps: 4, reach: 12, turn: 8, clash: 12, rounds: 4, ease: 0.25, home: 0.02 }
-// One-way slopes (22-terrain-v16.md): h, the drop (m); k, the slope (rise over run, 33 to 42 degrees); half width and bank (m, m per m) of the chute's fill; per sector, gap (m) between two, and the least walk round (m) one saves.
-const CHUTE = { h: [4, 15], k: [0.65, 0.9], half: 1.8, bank: 2.2, per: 6, gap: 70, walk: 120 }
+// Ribbons (22-terrain-v16.md, Ribbons): curved slabs laid over the rooms, each with its own line and height along it. bucket: the lookup grid (m); end: how far (m) each end eases into the floor it meets; rag: how far (m) its edge strays, [a ramp's, a slide's]; roll: how far (m) its surface does; dish: how far (m) a slide's middle lies under its edges.
+const RIBBON = { bucket: 32, end: 2, rag: [0.45, 0.8], roll: 0.12, dish: 0.2 }
+// Slides, the one-way ribbons: h, the drop (m); k, the slope (rise over run) at the top and at the foot, 42 to 31 degrees; half, the half width (m) at each; turn, the [lean off the wall's normal, turn after it] (radians) tried, the most curved taken; bow, the least its line strays from straight, as a share of its length; per sector, gap (m) between two, and the least walk round (m) one saves.
+const CHUTE = { h: [4, 15], k: [0.86, 0.62], half: [1.6, 3.2], turn: [[1.3, -1.7], [1.1, -1.3], [-0.5, 1.8], [-0.2, 1.5], [0.1, 1.2], [0.9, -1.6], [0.5, 1]], bow: 0.09, per: 6, gap: 70, walk: 120 }
+// Ramps, the two-way ones: the tallest step (m) one is cut for; k, its steepest (17 degrees); half width (m); the deepest cut and the highest fill (m); its longest (m); ways, the angles off the border's normal (radians) tried.
+const MEND = { grid: 2, least: 100, boards: 18, tries: 600 } // the mend: the floors read every grid m, pieces of least m2 joined by boards up to that long or a ramp, the nearest lines tried first
+const JOIN = [3, 6] // two cells of a room are one piece of ground where they touch along this much (m), [most biomes, swamp, whose channels widen into it]
+const RAMPS = { tall: 5.2, k: 0.31, half: 1.8, cut: 5, fill: 5.5, long: 22, ways: [0, 0.6, -0.6, 1, -1, 1.3, -1.3], marsh: [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1] }
 const CROWN = 5, TILT = 0.42 // a floor is crowned within CROWN (m) of a ledge, to no more than TILT (rise over run: under the 30 degrees a floor's edge may stand at, 16-terrain-v11.md, The slope band) with its plane's own
 const RAMP = 3.5 // how far (m) from a border a floor leans to meet a neighbour at nearly its height: a metre of kerb over this much stays under the steepest ground walked
 export const REACH = 12 // how far (m) from a room border the field still needs the room across it
@@ -30,10 +37,9 @@ export const ISLE = 10000 // ground (m2) past which a land is joined whatever it
 export const ONWARD = 70 // the most a link that leads a dead-end land onward may cost
 export const MINLAND = 100, WORTH = 55 // a land of MINLAND m2 or more is joined, and led onward, by any link costing at most WORTH (a 12 m ladder, a 49 m rope): 00-requirements.md C81
 /** The most a link that joins a land of m2 may cost. */
-export const worthOf = (m2) => (m2 >= ISLE ? Infinity : m2 >= MINLAND ? WORTH : 0)
+export const worthOf = (m2) => (m2 >= ISLE ? Infinity : m2 >= MINLAND ? WORTH : 6 + 0.3 * m2)
 // What a built link costs (14-terrain-v9.md, Links). Tunnels, logs and arches are the land's own and cost little; ladders and rope are built and kept up.
-const FILL = { spread: 12, bucket: 32 } // a fill (plan.fills: the chutes): how far out (m) past its half width its banks still raise ground, and the lookup grid (m)
-export const COST = { ladder: (h) => (h <= 5 ? 2 * h : 10 + 6 * (h - 5)), tunnel: (l) => 2 + 0.06 * l, log: (l) => 1 + 0.25 * l, arch: (l) => 2 + 0.15 * l, plank: (l) => 1.5 + 0.3 * l, rope: (l) => 6 + l }
+export const COST = { ramp: (h) => 1.5 + 1.2 * h, ladder: (h) => (h <= 5 ? 2 * h : 10 + 6 * (h - 5)), tunnel: (l) => 2 + 0.06 * l, log: (l) => 1 + 0.25 * l, arch: (l) => 2 + 0.15 * l, plank: (l) => 1.5 + 0.3 * l, rope: (l) => 6 + l }
 const SAG = [0.06, 0.09] // how far a rope deck hangs at its middle, as a share of its length
 const CROSS = { detour: 10, far: 250, rungs: 2.4, gap: 18, seg: 140, rooms: 3, cells: 8 } // a shortcut must save a walk of detour x its cost and at least far (m), rungs times both if it is a ladder, stand gap from the next, and have that many rooms and cells within seg of walking at each end
 
@@ -153,7 +159,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   }
   const depthAt = over(sandIn)
   // Dunes: one train of ridges across the wind. Each rises gently to a sharp crest and falls at SAND.lee behind it, so all of it is walked; along the stretches of crest in slideIds the sand behind stands at SAND.slip instead, a slide (16-terrain-v11.md, Slides).
-  const wind = ((hash2(seed, 3, S + 74) & 1023) / 1023) * Math.PI * 2, windX = Math.cos(wind), windZ = Math.sin(wind), slides = [], slideIds = new Map()
+  const wind = ((hash2(seed, 3, S + 74) & 1023) / 1023) * Math.PI * 2, windX = cos(wind), windZ = sin(wind), slides = [], slideIds = new Map()
   const warp = (x, z) => 34 * noise2(x / 240, z / 240, S + 75) + 9 * noise2(x / 70, z / 70, S + 76)
   const bell = (t) => smoothstep(0.12, 0.38, t) * smoothstep(0.88, 0.62, t), keyOf = (n, m) => (n + 512) * 1024 + m + 512
   let dA = 0, dK = 0, dS = 0, dG = 0
@@ -205,7 +211,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     shape(x, z)
     if (dA <= 0) return low
     const w = warp(x, z), p = (x * windX + z * windZ + w) / SAND.wave, n = Math.floor(p), f = p - n
-    if (f <= SAND.crest) return low + dA * (f / SAND.crest) ** 1.5
+    if (f <= SAND.crest) return low + dA * pow(f / SAND.crest, 1.5)
     // d: metres past the crest, the warp's stretch taken out.
     const d = ((f - SAND.crest) * SAND.wave) / (1 + (warp(x + windX * 4, z + windZ * 4) - w) / 4), v = (z * windX - x * windZ) / SAND.span, m = Math.floor(v), id = slideIds.get(keyOf(n, m))
     const k = id === undefined ? dK : lerp(dK, dS, bell(v - m)), h = dA - k * d
@@ -231,11 +237,11 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
       let tol = sandy ? 1e9 : P.tol
       if (steep) {
         // Ground too steep to walk straight up: the room is a ramp that climbs across the fall line, to one hand or the other, no two at one pitch.
-        const phi = (0.9 + 0.5 * rand()) * (rand() < 0.5 ? -1 : 1), c = Math.cos(phi), s = Math.sin(phi), fx = gx / fall, fz = gz / fall, m = gmax * (0.45 + 0.55 * rand())
+        const phi = (0.9 + 0.5 * rand()) * (rand() < 0.5 ? -1 : 1), c = cos(phi), s = sin(phi), fx = gx / fall, fz = gz / fall, m = gmax * (0.45 + 0.55 * rand())
         gx = m * (c * fx - s * fz); gz = m * (s * fx + c * fz)
         tol += 2.2 * Math.min(fall - gmax, 0.6)
       }
-      const cap = Math.round(P.cells[0] + (P.cells[1] - P.cells[0]) * rand() ** 2.2), cells = [seedCell]
+      const cap = Math.round(P.cells[0] + (P.cells[1] - P.cells[0]) * pow(rand(), 2.2)), cells = [seedCell]
       gOf[seedCell] = id
       for (let q = 0; q < cells.length && cells.length < cap; q++) for (const nb of adj[cells[q]]) {
         if (roomOf[nb] >= 0 || gOf[nb] >= 0 || rock[nb] || sand[nb] !== sandy || pit[nb] !== pit[seedCell] || sB[nb] !== b || cells.length >= cap) continue
@@ -276,7 +282,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
           if (det > 1e-3 * xx * zz) { gx = (xt * zz - zt * xz) / det; gz = (zt * xx - xt * xz) / det }
         }
         const ang = rand() * Math.PI * 2, m = P.tj * rand()
-        gx += m * Math.cos(ang); gz += m * Math.sin(ang)
+        gx += m * cos(ang); gz += m * sin(ang)
         const c = capG(gx, gz, gmax); gx *= c; gz *= c
       }
       rB.push(b); rN.push(n); rSand.push(sandy); rA.push(ct + (sandy ? 0 : P.shelf * (rand() * 2 - 1))); rGx.push(gx); rGz.push(gz); rCx.push(cx); rCz.push(cz); rMax.push(gmax); rCoast.push(coast < 220); rNat.push(0); rTrail.push(0); rW.push(b === SWAMP ? world.waterAt(cx, cz) : 0)
@@ -427,12 +433,59 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
       if (!made) break
     }
   }
+  let banked = 0
   for (let b = 0; b < BIOMES.length; b++) {
     const id = rB.length
     let n = 0, cx = 0, cz = 0
     for (let s = 0; s < NS; s++) if (sB[s] === b && roomOf[s] < 0) { roomOf[s] = id; n++; cx += sx[s]; cz += sz[s] }
     if (!n) continue
     rB.push(b); rN.push(n); rA.push(0); rGx.push(0); rGz.push(0); rCx.push(cx / n); rCz.push(cz / n); rMax.push(0); rCoast.push(true); rNat.push(1); rTrail.push(0); rW.push(0); rSand.push(0)
+  }
+  // The bank: the shore's own surface, its slopes cut back until none climbs steeper than TILT, down to 0.4 m at most so the shoreline stays put. One lattice of BR m for the island; it ends BANK m from the sea.
+  const BR = 2, BANK = 60, BN = (2 * HALF) / BR + 1, hem = new Float32Array(BN * BN).fill(1e9)
+  for (let j = 0, k = 0; j < BN; j++) for (let i = 0; i < BN; i++, k++) { const x = i * BR - HALF, z = j * BR - HALF, d = world.coast(x, z); if (d > -8 && d < BANK + 2 * BR) hem[k] = Math.max(world.shore(x, z, LAND), 0.4); else if (d <= -8) hem[k] = 0.4 }
+  for (const way of [1, -1]) for (let e = 0; e < BN * BN; e++) {
+    const k = way > 0 ? e : BN * BN - 1 - e, i = k % BN, j = (k - i) / BN, i1 = i - way, j1 = j - way
+    if (i1 >= 0 && i1 < BN) hem[k] = Math.min(hem[k], hem[k - way] + TILT * BR)
+    if (j1 >= 0 && j1 < BN) for (let u = -1; u <= 1; u++) if (i + u >= 0 && i + u < BN) hem[k] = Math.min(hem[k], hem[j1 * BN + i + u] + TILT * BR * (u ? Math.SQRT2 : 1))
+  }
+  /** The height a coast room's floor is held under at (x, z): the bank, easing off over its last 16 m. */
+  const capAt = (x, z) => {
+    const d = world.coast(x, z)
+    if (d > BANK) return 1e9
+    const u = (x + HALF) / BR, v = (z + HALF) / BR, i = Math.floor(u), j = Math.floor(v), k = j * BN + i, g = lerp(lerp(hem[k], hem[k + 1], u - i), lerp(hem[k + BN], hem[k + BN + 1], u - i), v - j)
+    return d < 12 ? Math.min(g, world.shore(x, z, LAND)) : g + 10 * smoothstep(BANK - 16, BANK, d)
+  }
+  // A room is one piece of ground: cells that touch along less than JOIN m, or only over water, are rooms of their own, since a trail cut through a room leaves lobes of it apart. A coast room that stands over the bank is two, the part on the bank and the part above it, so the cliff between them is a border like any other; a lone cell above stays on the bank.
+  {
+    const beside = Array.from({ length: NS }, () => [])
+    for (const e of edges) if (roomOf[e[0]] === roomOf[e[1]] && e[2] * CR >= JOIN[sB[e[0]] === SWAMP ? 1 : 0] && world.coast(e[3] / e[2], e[4] / e[2]) > 1) { beside[e[0]].push(e[1]); beside[e[1]].push(e[0]) }
+    const cells = rB.map(() => []), up = new Uint8Array(NS), part = new Int32Array(NS).fill(-1)
+    for (let s = 0; s < NS; s++) if (roomOf[s] >= 0) cells[roomOf[s]].push(s)
+    for (let r = 0, n0 = rB.length; r < n0; r++) {
+      if (rNat[r]) continue
+      const at = (x, z) => rA[r] + rGx[r] * (x - rCx[r]) + rGz[r] * (z - rCz[r])
+      const bank = rCoast[r] && !rSand[r]
+      if (bank) for (const s of cells[r]) if (world.coast(sx[s], sz[s]) > 14 && at(sx[s], sz[s]) > capAt(sx[s], sz[s]) + 1) up[s] = 1
+      if (bank && cells[r].some((s) => up[s])) for (const s of cells[r]) if (world.coast(sx[s], sz[s]) > BANK - 16) up[s] = 1
+      const parts = []
+      for (const s of cells[r]) if (up[s] && !beside[s].some((o) => up[o])) up[s] = 0
+      for (const s0 of cells[r]) {
+        if (part[s0] >= 0) continue
+        const P = [s0]; part[s0] = parts.length
+        for (let q = 0; q < P.length; q++) for (const o of beside[P[q]]) if (part[o] < 0 && up[o] === up[s0]) { part[o] = part[s0]; P.push(o) }
+        parts.push(P)
+      }
+      if (parts.length === 1) { if (bank) rCoast[r] = !up[cells[r][0]]; continue }
+      const a = parts.map((P) => { let x = 0, z = 0; for (const s of P) { x += sx[s] / P.length; z += sz[s] / P.length } return [x, z, at(x, z)] })
+      parts.forEach((P, q) => {
+        const id = q ? rB.length : r
+        if (q) for (const A of [rB, rGx, rGz, rMax, rNat, rTrail, rW, rSand]) A.push(A[r])
+        rN[id] = P.length; rCx[id] = a[q][0]; rCz[id] = a[q][1]; rA[id] = a[q][2]; rCoast[id] = bank ? !up[P[0]] : rCoast[r]
+        for (const s of P) roomOf[s] = id
+      })
+      banked++
+    }
   }
   const NR = rB.length
   const rPit = new Uint8Array(NR)
@@ -549,42 +602,57 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   if (startSite < 0) throw new Error('v16 plan: no ground for the start')
   const start = { room: roomOf[startSite], x: sx[startSite], z: sz[startSite] }
 
-  // Fills: segments of earth from (ax, az) at height ay to (bx, bz) at by, laid after the plan is made, each raising every floor of a column under it.
-  const fills = [], fillAt = new Map(), fkey = (i, j) => (i + 4096) * 8192 + j + 4096
-  let indexed = 0
-  const lay = (x, z, cf, n) => {
-    if (indexed !== fills.length) {
-      fillAt.clear()
-      for (const F of fills) {
-        const pad = F.r + FILL.spread, B = FILL.bucket
-        for (let j = Math.floor((Math.min(F.az, F.bz) - pad) / B); j <= Math.floor((Math.max(F.az, F.bz) + pad) / B); j++) for (let i = Math.floor((Math.min(F.ax, F.bx) - pad) / B); i <= Math.floor((Math.max(F.ax, F.bx) + pad) / B); i++) {
-          const k = fkey(i, j)
-          if (!fillAt.has(k)) fillAt.set(k, [])
-          fillAt.get(k).push(F)
-        }
-      }
-      indexed = fills.length
+  // Ribbons: each { line [x, y, z, ...], half [at its start, at its end], len, slide (an index into plan.slides, or -1), a, b (the rooms it runs from and to), room }. While the plan is made a ribbon goes by room a; finish() gives it a room of its own.
+  const ribbons = [], ribbonAt = new Map(), hit = [0, 0, 0], ribKey = (i, j) => (j + 4096) * 8192 + i + 4096, ribCell = (v) => Math.floor(v / RIBBON.bucket)
+  const eachBucket = (B, fn) => { for (let j = ribCell(B.z0); j <= ribCell(B.z1); j++) for (let i = ribCell(B.x0); i <= ribCell(B.x1); i++) fn(ribKey(i, j)) }
+  const layRibbon = (B) => {
+    const pad = Math.max(...B.half) + 1 + REACH, L = B.line
+    B.x0 = B.z0 = Infinity; B.x1 = B.z1 = -Infinity; B.len = 0; B.room = B.a
+    for (let k = 0; k < L.length; k += 3) { B.x0 = Math.min(B.x0, L[k] - pad); B.x1 = Math.max(B.x1, L[k] + pad); B.z0 = Math.min(B.z0, L[k + 2] - pad); B.z1 = Math.max(B.z1, L[k + 2] + pad); if (k) B.len += Math.hypot(L[k] - L[k - 3], L[k + 2] - L[k - 1]) }
+    ribbons.push(B)
+    eachBucket(B, (k) => { if (!ribbonAt.has(k)) ribbonAt.set(k, []); ribbonAt.get(k).push(B) })
+    return B
+  }
+  const liftRibbon = (B) => { ribbons.splice(ribbons.indexOf(B), 1); eachBucket(B, (k) => { const l = ribbonAt.get(k); l.splice(l.indexOf(B), 1) }) }
+  /** Ribbon B from (x, z): hit = [how far (m) its edge lies, less than 0 inside it; its height here; how far (0..1) it has eased into the floor at its end]. */
+  const onRibbon = (B, x, z) => {
+    const L = B.line
+    let d2 = Infinity, y = 0, s = 0, run = 0
+    for (let k = 0; k + 3 < L.length; k += 3) {
+      const ex = L[k + 3] - L[k], ez = L[k + 5] - L[k + 2], l2 = ex * ex + ez * ez, l = Math.sqrt(l2), t = clamp(((x - L[k]) * ex + (z - L[k + 2]) * ez) / l2, 0, 1), d = (x - L[k] - t * ex) ** 2 + (z - L[k + 2] - t * ez) ** 2
+      if (d < d2) { d2 = d; y = lerp(L[k + 1], L[k + 4], t); s = run + t * l }
+      run += l
     }
-    const list = fillAt.get(fkey(Math.floor(x / FILL.bucket), Math.floor(z / FILL.bucket)))
+    const end = Math.max(smoothstep(RIBBON.end, 0, s), smoothstep(B.len - RIBBON.end, B.len, s))
+    const half = lerp(B.half[0], B.half[1], s / B.len), slid = B.slide >= 0 ? 1 : 0
+    if (slid) y += (1 - end) * RIBBON.dish * (Math.min(1, d2 / (half * half)) - 0.5)
+    hit[0] = Math.sqrt(d2) - half - RIBBON.rag[slid] * noise2(x / 4.1, z / 4.1, S + 92)
+    hit[1] = y + (1 - end) * RIBBON.roll * (noise2(x / 5.3, z / 5.3, S + 93) + 0.5 * noise2(x / 2.1, z / 2.1, S + 94)); hit[2] = end
+  }
+  /** Lays the ribbons near (x, z) into a column: inside one it is the room standing here, and every other lies past its edge. */
+  const shelve = (x, z, out) => {
+    const list = ribbonAt.get(ribKey(ribCell(x), ribCell(z)))
     if (!list) return
-    for (const F of list) {
-      const ex = F.bx - F.ax, ez = F.bz - F.az, l2 = ex * ex + ez * ez, t = l2 > 0 ? clamp(((x - F.ax) * ex + (z - F.az) * ez) / l2, 0, 1) : 0, side = Math.hypot(x - F.ax - t * ex, z - F.az - t * ez)
-      if (side > F.r + FILL.spread) continue
-      const y = lerp(F.ay, F.by, t) - Math.max(0, side - F.r) * F.bank
-      for (let i = 0; i < n; i++) if (cf[i] < y) cf[i] = y
+    const cr = out.r, cd = out.u, cf = out.f
+    for (const B of list) {
+      if (x < B.x0 || x > B.x1 || z < B.z0 || z > B.z1) continue
+      onRibbon(B, x, z)
+      const s = hit[0]
+      if (s >= REACH) continue
+      const y = lerp(hit[1], cf[0], hit[2] * smoothstep(1.4, 0.6, Math.abs(cf[0] - hit[1])))
+      let e = 0
+      if (s < 0) for (let i = 0; i < out.n; i++) cd[i] = Math.max(cd[i], -s)
+      else while (e < out.n && cd[e] <= s) e++
+      if (e === NEAR) continue
+      if (out.n < NEAR) out.n++
+      for (let i = out.n - 1; i > e; i--) { cr[i] = cr[i - 1]; cd[i] = cd[i - 1]; cf[i] = cf[i - 1] }
+      cr[e] = B.room; cd[e] = Math.max(s, 0); cf[e] = y
     }
   }
-  /** The chute (an index into plan.slides) whose fill stands at (x, z), or -1. */
-  const chuteAt = (x, z) => {
-    if (fills.length) lay(x, z, raw, 0)
-    for (const F of fillAt.get(fkey(Math.floor(x / FILL.bucket), Math.floor(z / FILL.bucket))) ?? []) {
-      const ex = F.bx - F.ax, ez = F.bz - F.az, l2 = ex * ex + ez * ez, t = clamp(((x - F.ax) * ex + (z - F.az) * ez) / l2, 0, 1)
-      if (Math.hypot(x - F.ax - t * ex, z - F.az - t * ez) <= F.r + 1) return F.slide
-    }
-    return -1
-  }
-  /** The slide (an index into plan.slides) whose slope lies at (x, z): a dune's slip face or a chute; else -1. */
-  const slideAt = (x, z) => { const d = slipAt(x, z); return d >= 0 ? d : chuteAt(x, z) }
+  /** The ribbon standing at (x, z), inset m or more inside its edge, or null. */
+  const ribbonOn = (x, z, inset = 0) => { for (const B of ribbonAt.get(ribKey(ribCell(x), ribCell(z))) ?? []) { onRibbon(B, x, z); if (hit[0] < -inset) return B } return null }
+  /** The slide (an index into plan.slides) whose slope lies at (x, z): a dune's slip face or a ribbon's; else -1. */
+  const slideAt = (x, z, inset = 0) => { const d = slipAt(x, z); return d >= 0 ? d : (ribbonOn(x, z, inset)?.slide ?? -1) }
   /** A step m held to ledge class q: 0 a climb, 1 a drop, 2 a wall, negative where the ledge falls the other way. */
   const holdIn = (q, m) => (q === 0 ? clamp(m, -LEDGE.climb, LEDGE.climb) : q === 1 ? clamp(m, LEDGE.drop[0], LEDGE.drop[1]) : q === -1 ? clamp(m, -LEDGE.drop[1], -LEDGE.drop[0]) : q === 2 ? Math.max(m, LEDGE.wall) : Math.min(m, -LEDGE.wall))
   // Ledge classes (Drops): every border sample that a ledge can stand at, with the class it is held to. x, z; a, b its rooms; p its pair; step the rise from a to b as a walker meets it, LEDGE.lip m either side of the border, and run what of that the floors climb beyond the step on the border; q its class, for the step up from a to b. at, list: the samples by bucket of LEDGE.reach m.
@@ -669,27 +737,6 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     }
   }
 
-  // capAt: the height a coast room's floor is held under: the shore's own surface, its banks cut back until none climbs steeper than TILT, down to 0.4 m at most so the shoreline stays put. Worked out on a 1 m lattice, 64 m blocks with a margin, as they are asked for; past INLAND m from the sea that surface stands clear of every floor.
-  const CB = 64, CP = 10, CW = CB + 2 * CP + 1, INLAND = 32, caps = new Map()
-  const capAt = (x, z) => {
-    if (world.coast(x, z) > INLAND) return 1e9
-    const bi = Math.floor(x / CB), bj = Math.floor(z / CB), key = bj * 4096 + bi
-    let g = caps.get(key)
-    if (!g) {
-      const own = new Float32Array(CW * CW)
-      for (let j = 0; j < CW; j++) for (let i = 0; i < CW; i++) { const px = bi * CB - CP + i, pz = bj * CB - CP + j; own[j * CW + i] = world.coast(px, pz) > INLAND + 2 ? 1e9 : world.shore(px, pz, LAND) }
-      g = own.map((v) => Math.max(v, 0.4))
-      for (let pass = 0; pass < 2; pass++) for (const way of [1, -1]) for (let e = 0; e < CW * CW; e++) {
-        const k = way > 0 ? e : CW * CW - 1 - e, i = k % CW, j = (k - i) / CW, i1 = i - way, j1 = j - way
-        if (i1 >= 0 && i1 < CW) g[k] = Math.min(g[k], g[j * CW + i1] + TILT)
-        if (j1 >= 0 && j1 < CW) for (let u = -1; u <= 1; u++) if (i + u >= 0 && i + u < CW) g[k] = Math.min(g[k], g[j1 * CW + i + u] + TILT * (u ? Math.SQRT2 : 1))
-      }
-      for (let k = 0; k < g.length; k++) g[k] = Math.min(g[k], own[k])
-      caps.set(key, g)
-    }
-    const u = x - bi * CB + CP, v = z - bj * CB + CP, i = Math.floor(u), j = Math.floor(v), k = j * CW + i
-    return lerp(lerp(g[k], g[k + 1], u - i), lerp(g[k + CW], g[k + CW + 1], u - i), v - j)
-  }
   const beach = (v, sh) => { const h = Math.max(1.2 - Math.abs(v - sh), 0) / 1.2; return Math.min(v, sh) - h * h * 0.3 }
   const col = makeColumn(), C2 = makeColumn(), C3 = makeColumn(), beached = new Uint8Array(NEAR), det = new Float64Array(BIOMES.length), raw = new Float64Array(NEAR), weigh = new Float64Array(NEAR), move = new Float64Array(NEAR), ci = new Int32Array(NEAR), hold = [] // hold: the ledges a column holds to their classes, one record each
   /** The plan at (x, z): the n rooms within REACH, nearest first. r their ids (r[0] the room standing here; -1 is the sea), u how far (m) each one's border lies past this point (u[0] = 0), f each one's floor carried here, wet > 0 in a swamp channel. Fills and returns out (or a shared object). */
@@ -831,15 +878,22 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
         out.wet *= 1 - pad
       }
     }
-    if (fills.length) lay(x, z, cf, n)
     if (dent) for (let i = 0; i < n; i++) if (cr[i] >= 0) cf[i] += dentOf(x, z, cr[i])
+    // Ground the land has dry stays dry: no floor near the sea stands under the shore's own surface, or under DRY where that is higher (00-requirements.md, v16 reviewed). A swamp's channels keep their beds.
+    if (out.wet < 0.05) { let low = false; for (let i = 0; i < n; i++) if (cf[i] < DRY) low = true; if (low) { const sh = Math.min(world.shore(x, z, LAND), DRY); for (let i = 0; i < n; i++) if (cf[i] < sh) cf[i] = sh } }
+    if (quiet.length) widen(x, z, out)
+    if (ribbons.length) shelve(x, z, out)
     return out
   }
-  // Ledge dents (scripts/v16-ledges.mjs): the bake's moves of a room's floor on one side of a ledge it found in a forbidden band or out of a trap, as x, z, room, metres, ux, uz each; u is a unit vector pointing away from the ledge. A floor takes its own side's seeds, the nearest weighing most, in full at the ledge and fading out over DENT m into the room but ALONG m along the ledge, so a stretch of ledge moved never drags the legal stretch beside it.
+  // Ledge dents (scripts/v16-ledges.mjs): the bake's moves of a room's floor on one side of a ledge it found in a forbidden band or out of a trap, as x, z, room, metres, ux, uz each; u is a unit vector pointing away from the ledge. A row of room -1 widens a way: about (x, z) the floors near the height `metres` come to it, and layer 5 lays no relief (plan.quiet). A floor takes its own side's seeds, the nearest weighing most, in full at the ledge and fading out over DENT m into the room but ALONG m along the ledge, so a stretch of ledge moved never drags the legal stretch beside it.
   const DENT = 8, ALONG = 3, DB = 8, DN = Math.ceil((2 * HALF) / DB), DS = 6
   let dent = null
+  const quiet = [], spots = new Map()
   const setDents = (a) => {
+    quiet.length = 0; spots.clear()
     if (!a || !a.length) { dent = null; return }
+    for (let k = 0; k < a.length; k += DS) if (a[k + 2] < 0) quiet.push([a[k], a[k + 1], a[k + 3]])
+    for (const q of quiet) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const b = (Math.floor((q[1] + HALF) / DB) + j) * DN + Math.floor((q[0] + HALF) / DB) + i; if (!spots.has(b)) spots.set(b, []); spots.get(b).push(q) }
     const n = a.length / DS, cnt = new Int32Array(DN * DN + 1), bucket = (k) => Math.floor((a[k + 1] + HALF) / DB) * DN + Math.floor((a[k] + HALF) / DB)
     for (let k = 0; k < n; k++) cnt[bucket(k * DS) + 1]++
     for (let b = 0; b < DN * DN; b++) cnt[b + 1] += cnt[b]
@@ -862,6 +916,17 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     }
     return sw > 0 ? (sv / sw) * smoothstep(1, 0, near) : 0
   }
+  const WIDE = [2.2, 4.5], STEPS = [2.4, 3.2] // a quiet spot's reach (m): whole, none; and how far off its height a floor still comes to it: whole, not at all
+  const widen = (x, z, out) => {
+    const near = spots.get(Math.floor((z + HALF) / DB) * DN + Math.floor((x + HALF) / DB))
+    if (!near) return
+    let sw = 0, sy = 0, by = 0
+    for (const q of near) { const d = Math.hypot(x - q[0], z - q[1]), w = smoothstep(WIDE[1], WIDE[0], d); if (w > 0) { const v = w / (d * d + 0.3); sw += v; sy += v * q[2]; by = Math.max(by, w) } }
+    if (!by) return
+    const y = sy / sw
+    for (let i = 0; i < out.n; i++) if (out.r[i] >= 0) out.f[i] = lerp(out.f[i], y, by * smoothstep(STEPS[1], STEPS[0], Math.abs(out.f[i] - y)))
+    out.wet *= 1 - by
+  }
   /** The plan's floor at (x, z): its room's plane with detail, channel and shore. */
   const floorAt = (x, z) => column(x, z).f[0]
 
@@ -877,8 +942,18 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     const shadeAt = (x, z) => { const i = Math.floor((x + HALF) / SR), j = Math.floor((z + HALF) / SR); return i < 0 || j < 0 || i >= SN || j >= SN ? 0 : sunH[j * SN + i] }
     const kinds = { log: 0, plank: 0, rope: 0, arch: 0, bar: 0 }
     const stats = { sites: NS, rooms: NR, trails, trailCells, ladders: 0, tunnels: 0, kinds }
-    const rooms = { n: NR, biome: rB, cells: rN, a: rA, gx: rGx, gz: rGz, cx: rCx, cz: rCz, rock: rNat, sand: rSand, pit: rPit, trail: rTrail, water: rW, home: more.home ?? new Uint8Array(NR) }
-    return { seed, layer, S, world, grain, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], fills, boxes: [], isles: [], lost: [], slides, slipAt, slideAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, setDents, held, floorAt, shadeAt, plane, owner, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
+    const home = more.home ?? new Uint8Array(NR), homes = new Uint8Array(NR + ribbons.length)
+    homes.set(home)
+    ribbons.forEach((B, k) => {
+      const L = B.line, e = L.length - 3, mid = 3 * Math.floor(e / 6)
+      B.room = NR + k; homes[B.room] = B.slide < 0 ? 1 : 0
+      rB.push(rB[B.a]); rN.push(Math.max(1, Math.round((B.len * (B.half[0] + B.half[1])) / CELL))); rA.push(L[mid + 1]); rGx.push((L[e + 1] - L[1]) * (L[e] - L[0]) / ((L[e] - L[0]) ** 2 + (L[e + 2] - L[2]) ** 2)); rGz.push((L[e + 1] - L[1]) * (L[e + 2] - L[2]) / ((L[e] - L[0]) ** 2 + (L[e + 2] - L[2]) ** 2))
+      rCx.push(L[mid]); rCz.push(L[mid + 2]); rMax.push(0.32); rCoast.push(false); rNat.push(0); rTrail.push(1); rW.push(0); rSand.push(0)
+      if (B.slide < 0) for (const [r, at] of [[B.a, 0], [B.b, e]]) pairs.push({ a: r, b: B.room, s: [L[at], L[at + 2]], at: 0, need: 0, open: true, via: 'level', channel: false, ribbon: true })
+    })
+    const pits = new Uint8Array(NR + ribbons.length); pits.set(rPit)
+    const rooms = { n: NR + ribbons.length, biome: rB, cells: rN, a: rA, gx: rGx, gz: rGz, cx: rCx, cz: rCz, rock: rNat, sand: rSand, pit: pits, trail: rTrail, water: rW, home: homes }
+    return { seed, layer, S, world, grain, rooms, pairs, links: [], bridges: [], arches: [], tunnels: [], ladders: [], ribbons, boxes: [], isles: [], lost: [], slides, slipAt, slideAt, pitAt, wind: [windX, windZ], tracks, stats, start, sig: NS * 31 + NR, column, setDents, quiet, held, floorAt, shadeAt, plane, owner: (x, z) => { const B = ribbons.length ? ribbonOn(x, z) : null; return B && B.slide < 0 ? B.room : owner(x, z) }, ribbonOn, raster: { n: GN, res: CR, lab, roomOf }, sites: { x: sx, z: sz, T: sT, biome: sB }, ...more }
   }
   if (bare) return finish({})
 
@@ -929,10 +1004,38 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   uf.forEach((_, i) => { uf[i] = i }); size.set(rN)
   snapping = true
   let unclosed = 0
+  const lane = new Float64Array(27)
+  /** Whether a walker crosses border sample i of a pair going straight over: three lanes a metre apart, 4 m to either side, with no step past STEP and no water. */
+  const crosses = (p, i) => {
+    const x = p.s[i * 2], z = p.s[i * 2 + 1], ex = sx[p.cb[i]] - sx[p.ca[i]], ez = sz[p.cb[i]] - sz[p.ca[i]], l = Math.hypot(ex, ez), nx = ex / l, nz = ez / l
+    for (let w = 0; w < 3; w++) for (let t = 0; t < 9; t++) {
+      const k = w * 9 + t, f = (lane[k] = floorAt(x + nx * (t - 4) - nz * (w - 1), z + nz * (t - 4) + nx * (w - 1)))
+      if (f < WET || (t > 0 && Math.abs(f - lane[k - 1]) > 0.9) || (t > 1 && Math.abs(f - lane[k - 2]) > 1.25) || (w > 0 && Math.abs(f - lane[k - 9]) > 0.9)) return false
+    }
+    return true
+  }
+  /** Moves a pair's gate (p.at) to its levellest sample a walker crosses; false if it has none. */
+  const gateOf = (p) => {
+    const ord = []
+    for (let i = 0; i < p.s.length / 2; i++) { const d = Math.abs(stepNow(p, i)); if (d <= STEP) ord.push([d, i]) }
+    for (const [, i] of ord.sort((u, v) => u[0] - v[0])) if (crosses(p, i)) { p.at = i; if (p.link) { p.link.ax = p.link.bx = p.s[i * 2]; p.link.az = p.link.bz = p.s[i * 2 + 1] } return true }
+    return false
+  }
+  let tight = 0
   for (const p of pairs) {
     if (!walks(p)) continue
     measure(p)
+    // A border level only where nobody can cross it (a corner, a neck beside a fall) is tight: the plan counts on no way there, and the graph draws one only if the built ground has it.
+    if (!p.channel && p.need <= STEP && !gateOf(p)) { p.tight = true; tight++; continue }
     if ((p.channel && p.link) || p.need <= STEP) { p.open = true; p.via = p.channel && p.link ? 'water' : 'level'; join(p.a, p.b, cdist(p.a, p.b)) } else if (p.link) unclosed++
+  }
+  // A swamp land its neighbours were to walk to over a border now found tight is crossed to over a channel instead.
+  for (const t of pairs) {
+    if (!t.tight || rB[t.a] !== SWAMP || rB[t.b] !== SWAMP || find(t.a) === find(t.b)) continue
+    const near = [find(t.a), find(t.b)]
+    let c = null
+    for (const p of pairs) if (p.channel && !p.river && !p.link && find(p.a) !== find(p.b) && (near.includes(find(p.a)) || near.includes(find(p.b))) && p.s.length > (c?.s.length ?? 0)) c = p
+    if (c) { linkPair(c); c.open = true; c.via = 'water'; join(c.a, c.b, cdist(c.a, c.b)) }
   }
 
   // Everything built on the ground reserves a rectangle (cx, cz, axis, half length, half width, y0..y1); no two may touch unless one passes well over the other, and two tunnels or two arches (rock: the field holds one of each per column) not even then.
@@ -982,6 +1085,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
       column(x + nx * 0.7, z + nz * 0.7, C2)
       if (C2.r[0] !== hi) continue
       const y1 = C2.f[0], h = y1 - y0
+      if (!standsOn(x - nx * 1.5, z - nz * 1.5, y0, 0.45) || !standsOn(x + nx * 1.5, z + nz * 1.5, y1, 0.45)) continue
       if (h > maxH) continue
       if (h <= STEP) return { free: true }
       const box = mkBox(x - nx * 2.4, z - nz * 2.4, x + nx * 2.4, z + nz * 2.4, 1.3, 0, y0, y1 + 2)
@@ -1021,7 +1125,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     const { x0, z0, nx, nz } = t, ea = rim(x0 - nx * 4, z0 - nz * 4, x0 + nx * 4, z0 + nz * 4, t.a), eb = ea === null ? null : rim(x0 + nx * (t.t + 1), z0 + nz * (t.t + 1), x0 + nx * (t.t - 3), z0 + nz * (t.t - 3), t.b)
     if (eb === null) return false
     const ta = 8 * ea - 4, tb = t.t + 1 - 4 * eb, len = tb - ta, ax = x0 + nx * ta, az = z0 + nz * ta, bx = x0 + nx * tb, bz = z0 + nz * tb
-    if (len < 6 || len > 56) return false
+    if (len < 3 || len > 56) return false
     column(ax - nx * 1.2, az - nz * 1.2, C2)
     if (C2.r[0] !== t.a) return false
     const ay = C2.f[0]
@@ -1048,6 +1152,14 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   }
   const takeTunnel = (t) => { t.used = true; tunnels.push(t); boxes.push(t.box); join(t.a, t.b, cdist(t.a, t.b)) }
 
+  /** The box a ribbon along line keeps. */
+  const ribbonBox = (line, half, y0, y1) => {
+    const e = line.length - 3, l = Math.hypot(line[e] - line[0], line[e + 2] - line[2]), ux = (line[e] - line[0]) / l, uz = (line[e + 2] - line[2]) / l
+    let a = 0, b = 0
+    for (let k = 0; k <= e; k += 3) { const w = (line[k + 2] - line[2]) * ux - (line[k] - line[0]) * uz; a = Math.min(a, w); b = Math.max(b, w) }
+    const m = (a + b) / 2
+    return mkBox(line[0] - uz * m, line[2] + ux * m, line[e] - uz * m, line[e + 2] + ux * m, (b - a) / 2 + half + 1, 1, y0, y1)
+  }
   const standsOn = (x, z, y, tol) => { column(x, z, C2); return C2.r[0] >= 0 && Math.abs(C2.f[0] - y) <= tol }
   /** A deck's end at (x, y, z), with (ux, uz) pointing off the deck, feeds onto ground a walker can use: straight ahead and to either hand. */
   const apron = (x, z, y, ux, uz) => standsOn(x + ux * 1.6, z + uz * 1.6, y, 0.9) && standsOn(x + ux * 3.2, z + uz * 3.2, y, 1.5) && standsOn(x + ux * 1.6 - uz * 1.1, z + uz * 1.6 + ux * 1.1, y, 1) && standsOn(x + ux * 1.6 + uz * 1.1, z + uz * 1.6 - ux * 1.1, y, 1)
@@ -1142,11 +1254,48 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
 
   // The link pass (14-terrain-v9.md, Links). Every ladder, tunnel and span the ground might take is priced; the cheapest that join two lands are built first, and a small land is joined only by a link it is worth.
   // A land is ground its open borders join, before any link; landM2 is its ground (m2).
-  let onward = 0
+  /** A ramp between pair p's two lands: a ribbon across their border, hugging the ledge where it can, its ends on open floor in either land. The line with the least earth to move, or null. */
+  function rampAt(p) {
+    const la = find(p.a), lb = find(p.b), ord = []
+    for (let i = 0; i < p.s.length / 2; i++) { const d = Math.abs(stepNow(p, i)); if (d <= RAMPS.tall) ord.push([d, i]) }
+    ord.sort((u, v) => u[0] - v[0])
+    let best = null
+    const marsh = rB[p.a] === SWAMP && rB[p.b] === SWAMP // the ends look for the banks either side of a channel
+    for (const [d, i] of ord.filter((_, k) => k % Math.ceil(ord.length / 10) === 0)) {
+      const x = p.s[i * 2], z = p.s[i * 2 + 1], ang = atan2(sz[p.cb[i]] - sz[p.ca[i]], sx[p.cb[i]] - sx[p.ca[i]])
+      for (const way of marsh ? RAMPS.marsh : RAMPS.ways) for (const share of [0.5, 0.25, 0.75]) for (const more of marsh ? [4, 9, 14] : [0, 4, 9]) {
+        const len = Math.max(6, (d + 0.4) / RAMPS.k + 2.4) + more, n = Math.ceil(len), ds = len / n
+        if (len > RAMPS.long) continue
+        const bend = (way ? Math.sign(way) : i & 1 ? 1 : -1) * 0.7, at = Math.round(share * n), pts = new Float64Array((n + 1) * 3), dir = (k) => ang + way + bend * ((k - at) / n)
+        pts[at * 3] = x; pts[at * 3 + 2] = z
+        for (let k = at; k < n; k++) { const h = dir(k + 0.5); pts[k * 3 + 3] = pts[k * 3] + cos(h) * ds; pts[k * 3 + 5] = pts[k * 3 + 2] + sin(h) * ds }
+        for (let k = at; k > 0; k--) { const h = dir(k - 0.5); pts[k * 3 - 3] = pts[k * 3] - cos(h) * ds; pts[k * 3 - 1] = pts[k * 3 + 2] - sin(h) * ds }
+        const A = [pts[0], pts[2]], B = [pts[n * 3], pts[n * 3 + 2]], ra = owner(...A), rb = owner(...B)
+        if (ra < 0 || rb < 0 || rNat[ra] || rNat[rb] || find(ra) !== la || find(rb) !== lb) continue
+        const ya = floorAt(...A), yb = floorAt(...B), rise = Math.abs(yb - ya) / (len - 2.4)
+        if (rise > RAMPS.k || ya < DRY || yb < DRY || (rW[ra] && ya < rW[ra]) || (rW[rb] && yb < rW[rb])) continue
+        let cost = 0.4 * len, lo = Math.min(ya, yb), hi = Math.max(ya, yb)
+        for (let k = 0; k <= n && cost < (best?.cost ?? Infinity); k++) {
+          const y = (pts[k * 3 + 1] = lerp(ya, yb, clamp((k * ds - 1.2) / (len - 2.4), 0, 1)))
+          column(pts[k * 3], pts[k * 3 + 2], C2)
+          const e = C2.f[0] - y
+          cost = C2.r[0] < 0 || e > RAMPS.cut || e < -RAMPS.fill ? Infinity : cost + ds * Math.abs(e) * (0.4 + (C2.n > 1 ? 0.12 * C2.u[1] : 1))
+        }
+        if (!(cost < (best?.cost ?? Infinity))) continue
+        const ha = dir(0.5), hb = dir(n - 0.5)
+        if (!apron(...A, ya, -cos(ha), -sin(ha)) || !apron(...B, yb, cos(hb), sin(hb))) continue
+        const box = ribbonBox(pts, RAMPS.half, lo - 1, hi + 3)
+        if (clash(box)) continue
+        best = { cost, line: pts, half: [RAMPS.half, RAMPS.half], slide: -1, a: ra, b: rb, box }
+      }
+    }
+    return best
+  }
+  let onward = 0, ramps = 0
   const built = []
   const landOf = Int32Array.from({ length: NR }, (_, r) => find(r)), landM2 = Float64Array.from(landOf, (f) => ar[f])
   const cand = []
-  for (const p of pairs) if (!p.open && !p.channel && walks(p) && p.need <= LADDER) cand.push({ cost: COST.ladder(Math.max(p.need, STEP)), p })
+  for (const p of pairs) if (!p.open && !p.channel && walks(p) && p.need <= LADDER) { if (!p.tight) cand.push({ cost: COST.ladder(Math.max(p.need, STEP)), p }); if (p.need <= RAMPS.tall) cand.push({ cost: COST.ramp(p.need), rp: p }) }
   for (const t of tunAt.values()) if (walks(t)) cand.push({ cost: COST.tunnel(t.t), t })
   for (const list of spanAt.values()) for (const sp of list.sort((u, v) => u.t - v.t).slice(0, 8)) cand.push({ cost: sp.t <= 10 ? COST.plank(sp.t) : COST.rope(sp.t), sp })
   cand.sort((u, v) => u.cost - v.cost)
@@ -1164,7 +1313,12 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   /** Build candidate c if the ground takes it and it costs at most `most`; true if built. L: its ladder, if already placed. */
   const build = (c, most, L) => {
     if (c.dead || c.built) return false
-    if (c.t) {
+    if (c.rp) {
+      const R = rampAt(c.rp)
+      if (!R) { c.dead = true; return false }
+      c.made = layRibbon(R); c.box = R.box; boxes.push(R.box); ramps++
+      join(c.rp.a, c.rp.b, cdist(c.rp.a, c.rp.b) + 5)
+    } else if (c.t) {
       if (!fitTunnel(c.t)) { c.dead = true; return false }
       takeTunnel(c.t)
       c.made = c.t
@@ -1195,7 +1349,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   for (let pass = 0, made = 1; pass < 4 && made; pass++) {
     made = 0
     for (const c of cand) {
-      const o = c.p ?? c.t ?? c.sp, fa = find(o.a), fb = find(o.b), main = find(startRoom)
+      const o = c.p ?? c.t ?? c.sp ?? c.rp, fa = find(o.a), fb = find(o.b), main = find(startRoom)
       if (fa === fb || (fa !== main && fb !== main)) continue
       const most = worthOf(Math.min(ar[fa], ar[fb]))
       if (c.cost <= most && build(c, most)) made++
@@ -1211,7 +1365,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   // MINLAND or more still cut off is joined through its neighbours: the cheapest chain of links to the start's land, whatever small lands it crosses (00-requirements.md C81).
   {
     const hops = cand.filter((c) => !c.p)
-    for (const p of pairs) if (!p.open && !p.channel && walks(p) && p.need <= LAST) hops.push({ cost: COST.ladder(Math.max(p.need, STEP)), p })
+    for (const p of pairs) if (!p.open && !p.channel && !p.tight && walks(p) && p.need <= LAST) hops.push({ cost: COST.ladder(Math.max(p.need, STEP)), p })
     const stuck = new Set()
     for (let tries = 0; tries < 600; tries++) {
       const main = find(startRoom)
@@ -1221,7 +1375,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
       const at = new Map()
       for (const c of hops) {
         if (c.dead || c.built) continue
-        const o = c.p ?? c.t ?? c.sp, fa = find(o.a), fb = find(o.b)
+        const o = c.p ?? c.t ?? c.sp ?? c.rp, fa = find(o.a), fb = find(o.b)
         if (fa === fb) continue
         for (const [u, v] of [[fa, fb], [fb, fa]]) { if (!at.has(u)) at.set(u, []); at.get(u).push(v, c) }
       }
@@ -1240,7 +1394,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   }
   // Onward: a land of MINLAND or more that one link alone reaches takes its cheapest further link, up to ONWARD, to some third land, so it is no dead end.
   {
-    const ends = (c) => { const o = c.p ?? c.t ?? c.sp; return [landOf[o.a], landOf[o.b]] }
+    const ends = (c) => { const o = c.p ?? c.t ?? c.sp ?? c.rp; return [landOf[o.a], landOf[o.b]] }
     const partners = new Map()
     for (const c of built) for (const [u, v] of [ends(c), ends(c).reverse()]) { if (!partners.has(u)) partners.set(u, new Set()); partners.get(u).add(v) }
     for (const [L, P] of partners) {
@@ -1258,9 +1412,10 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     const unjoin = (a, b) => { for (const [u, v] of [[a, b], [b, a]]) { const e = nbr[u]; for (let i = e.length - 2; i >= 0; i -= 2) if (e[i] === v) { e.splice(i, 2); break } } }
     const main = find(startRoom)
     for (const c of built.slice()) {
-      const o = c.p ?? c.t ?? c.sp
+      const o = c.p ?? c.t ?? c.sp ?? c.rp
       if (!c.made || find(o.a) === main) continue
-      if (c.t) cut(tunnels, c.t)
+      if (c.rp) { liftRibbon(c.made); ramps-- }
+      else if (c.t) cut(tunnels, c.t)
       else if (c.sp) { cut(c.made.kind === 'arch' ? arches : bridges, c.made); kinds[c.made.kind]-- }
       else { cut(ladders, c.made); c.p.open = false; c.p.via = '' }
       cut(boxes, c.box ?? c.t.box); unjoin(o.a, o.b); cut(built, c); c.built = false; c.dead = true
@@ -1305,12 +1460,109 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
   const within = (src, dst, limit) => walk(src, dst, limit) < Infinity
   const segment = () => segRooms >= CROSS.rooms && segCells >= CROSS.cells
 
+  // The mend: home rooms (bare rock aside) are read off the floors as column() lays them, MEND.grid m apart, and a piece the start cannot walk to (a corner where four rooms meet, a room a channel cuts in two) gets one more way: boards or a ramp from its edge to the nearest main ground.
+  let mended = 0, stray = 0
+  if (!bare) {
+    const T = MEND.grid, W = Math.floor((2 * HALF) / T), F = new Float32Array(W * W).fill(NaN), lab2 = new Int32Array(W * W).fill(-1), size = []
+    const xO = (g) => (g % W) * T - HALF, zO = (g) => Math.floor(g / W) * T - HALF
+    for (let g = 0; g < W * W; g++) {
+      const x = xO(g), z = zO(g)
+      if (world.coast(x, z) < 0) continue
+      column(x, z, C2)
+      const r = C2.r[0]
+      if (r >= 0 && home[r] && !rNat[r] && C2.f[0] > WET && !(rW[r] && C2.f[0] < rW[r] - 0.9)) F[g] = C2.f[0]
+    }
+    const beside = [1, -1, W, -W]
+    for (let g0 = 0; g0 < W * W; g0++) {
+      if (lab2[g0] >= 0 || !(F[g0] > WET)) continue
+      const q = [g0], id = size.length
+      lab2[g0] = id
+      for (let n = 0; n < q.length; n++) for (const d of beside) { const o = q[n] + d; if (lab2[o] === -1 && Math.abs(F[o] - F[q[n]]) <= STEP + 0.1) { lab2[o] = id; q.push(o) } }
+      size.push(q.length)
+    }
+    const up = size.map((_, k) => k), top = (k) => { while (up[k] !== k) k = up[k] = up[up[k]]; return k }
+    const meet = (a, b) => { a = top(a); b = top(b); if (a !== b) { if (size[a] < size[b]) [a, b] = [b, a]; up[b] = a; size[a] += size[b] } }
+    /** The piece standing within 2 m of height y about (x, z), or -1. */
+    const pieceAt = (x, z, y) => { const i = Math.round((x + HALF) / T), j = Math.round((z + HALF) / T); let best = -1, bd = 1e9; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const g = (j + b) * W + i + a, d = Math.abs(F[g] - y); if (lab2[g] >= 0 && d < 2 && d + Math.hypot(a, b) < bd) { bd = d + Math.hypot(a, b); best = lab2[g] } } return best }
+    const ends = (ax, ay, az, bx, by, bz) => { const a = pieceAt(ax, az, ay), b = pieceAt(bx, bz, by); if (a >= 0 && b >= 0) meet(a, b) }
+    for (const L of ladders) ends(L.x - L.nx * 2, L.y0, L.z - L.nz * 2, L.x + L.nx * 2, L.y1, L.z + L.nz * 2)
+    for (const b of [...bridges, ...arches]) { const l = Math.hypot(b.bx - b.ax, b.bz - b.az), ux = (b.bx - b.ax) / l, uz = (b.bz - b.az) / l; ends(b.ax - ux * 2, b.ay, b.az - uz * 2, b.bx + ux * 2, b.by, b.bz + uz * 2) }
+    for (const t of tunnels) ends(t.ax - t.dx * 3, t.ay, t.az - t.dz * 3, t.bx + t.dx * 3, t.by, t.bz + t.dz * 3)
+    const inside = new Map()
+    let main = 0
+    for (let k = 0; k < size.length; k++) if (up[k] === k && size[k] > size[main]) main = k
+    main = top(main)
+    for (let g = 0; g < W * W; g++) { const k = lab2[g] < 0 ? -1 : top(lab2[g]); if (k >= 0 && k !== main && size[k] * T * T >= MEND.least) (inside.get(k) ?? inside.set(k, []).get(k)).push(g) }
+    const reach = Math.ceil(RAMPS.long / T)
+    /** Boards from (ax, az) to (bx, bz), over ground that lies lower all the way, or null. */
+    const boards = (ax, ay, az, bx, by, bz) => {
+      const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len
+      if (len < 3 || len > MEND.boards || Math.abs(by - ay) > 0.15 * len) return null
+      let WL = 0
+      for (let t = 0.5; t < len; t += 0.5) { column(ax + ux * t, az + uz * t, C2); if (C2.f[0] > lerp(ay, by, t / len) + 0.1) return null; if (C2.wet > 0) WL = Math.max(WL, rW[C2.r[0]]) }
+      if (!apron(ax, az, ay, -ux, -uz) || !apron(bx, bz, by, ux, uz)) return null
+      if (WL > 0) { if (Math.min(ay, by) < WL + 0.1) return null; ay = clamp(ay, WL + 0.3, WL + 0.85); by = clamp(by, WL + 0.3, WL + 0.85) }
+      const w = 1.7, box = mkBox(ax, az, bx, bz, w / 2 + 1, 3.2, Math.min(ay, by) - 1, Math.max(ay, by) + 2.5)
+      return clash(box) ? null : { kind: 'plank', ax, ay, az, bx, by, bz, w, ra: owner(ax, az), rb: owner(bx, bz), low: WL > 0, water: WL, river: false, sag: 0, box }
+    }
+    /** A ramp from (ax, az) to (bx, bz), its middle pushed aside m to one hand, or null. */
+    const ramp = (ax, ay, az, bx, by, bz, aside) => {
+      const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.ceil(l), pts = new Float64Array((n + 1) * 3)
+      if (l < 6 || l > RAMPS.long || Math.abs(by - ay) / (l - 2.4) > RAMPS.k) return null
+      for (let k = 0; k <= n; k++) {
+        const t = k / n, s = aside * 4 * t * (1 - t), x = (pts[k * 3] = lerp(ax, bx, t) - uz * s), z = (pts[k * 3 + 2] = lerp(az, bz, t) + ux * s), y = (pts[k * 3 + 1] = lerp(ay, by, clamp((t * l - 1.2) / (l - 2.4), 0, 1)))
+        column(x, z, C2)
+        if (C2.r[0] < 0 || C2.f[0] - y > RAMPS.cut || C2.f[0] - y < -RAMPS.fill) return null
+      }
+      const off = (k0, k1) => { const x = pts[k0 * 3] - pts[k1 * 3], z = pts[k0 * 3 + 2] - pts[k1 * 3 + 2], d = Math.hypot(x, z); return [x / d, z / d] }
+      if (!apron(ax, az, ay, ...off(0, 1)) || !apron(bx, bz, by, ...off(n, n - 1))) return null
+      const box = ribbonBox(pts, RAMPS.half, Math.min(ay, by) - 1, Math.max(ay, by) + 3)
+      return clash(box) ? null : { line: pts, half: [RAMPS.half, RAMPS.half], slide: -1, a: owner(ax, az), b: owner(bx, bz), box }
+    }
+    for (const [k, cells] of [...inside].sort((u, v) => v[1].length - u[1].length)) {
+      const list = []
+      for (const g of cells) {
+        if (beside.every((d) => lab2[g + d] >= 0 && top(lab2[g + d]) === k)) continue
+        for (let b = -reach; b <= reach; b++) for (let a = -reach; a <= reach; a++) {
+          const o = g + b * W + a
+          if (o < 0 || o >= W * W || lab2[o] < 0 || top(lab2[o]) !== top(main)) continue
+          const l = Math.hypot(a, b) * T, dy = Math.abs(F[o] - F[g])
+          if (l >= 3 && dy <= Math.max(0.15 * l, RAMPS.k * (l - 2.4))) list.push([l + 2 * dy, g, o])
+        }
+      }
+      list.sort((u, v) => u[0] - v[0])
+      const tries = list.length <= MEND.tries ? list : Array.from({ length: MEND.tries }, (_, q) => list[Math.floor(list.length * (q / MEND.tries) ** 2)])
+      let done = false
+      for (const [, g, o] of tries) {
+        const P = [xO(g), F[g], zO(g), xO(o), F[o], zO(o)], B = boards(...P)
+        if (B) { boxes.push(B.box); bridges.push(B); kinds.plank++; if (B.ra !== B.rb) join(B.ra, B.rb, 10); done = true; break }
+        let R = null
+        for (const aside of [0, 1.5, -1.5, 4, -4]) if ((R = ramp(...P, aside))) break
+        if (R) { layRibbon(R); boxes.push(R.box); ramps++; if (R.a !== R.b) join(R.a, R.b, 10); done = true; break }
+      }
+      // Too steep or walled for either: a ladder where a border of the two stands plumb.
+      if (!done) {
+        const mine = new Set(cells.map((g) => owner(xO(g), zO(g))))
+        const near = pairs.filter((p) => !p.channel && walks(p) && mine.has(p.a) !== mine.has(p.b)).map((p) => { let d = Infinity; for (let i = 0; i < p.s.length / 2; i++) d = Math.min(d, Math.abs(stepAt(p, i))); return [d, p] }).filter(([d]) => d > STEP && d <= LAST).sort((u, v) => u[0] - v[0])
+        for (const [, p] of near) {
+          const L = ladderAt(p, LAST)
+          if (!L || L.free) continue
+          const a = pieceAt(L.x - L.nx * 2, L.z - L.nz * 2, L.y0), b = pieceAt(L.x + L.nx * 2, L.z + L.nz * 2, L.y1)
+          if (a < 0 || b < 0 || !((top(a) === k && top(b) === top(main)) || (top(b) === k && top(a) === top(main)))) continue
+          ladders.push(L); boxes.push(L.box); join(p.a, p.b, cdist(p.a, p.b) + 20 + 2 * L.h); p.open = true; p.via = 'ladder'; done = true
+          break
+        }
+      }
+      if (done) { meet(k, main); mended++ } else { stray += cells.length * T * T }
+    }
+  }
+
   // Shortcuts: a further link is built only between two stretches of path that are each worth reaching and a long walk apart for what it costs. Bridges come first, the one that saves the most walk for its cost before the rest; then tunnels and ladders, cheapest first. Each one taken shortens the walk for the next, so they do not bunch.
   const mids = [], joining = ladders.length, gain = []
   for (const c of cand) if (c.sp && !c.dead && !c.built && home[c.sp.a] && home[c.sp.b] && spanFit(c)) gain.push([c, Math.min(walk(c.sp.a, c.sp.b, SPAN.most), SPAN.most) / c.cost])
   gain.sort((u, v) => v[1] - u[1])
-  for (const c of [...gain.map((g) => g[0]), ...cand.filter((c) => !c.sp)]) {
-    const o = c.p ?? c.t ?? c.sp
+  for (const c of [...gain.map((g) => g[0]), ...cand.filter((c) => !c.sp && !c.rp)]) {
+    const o = c.p ?? c.t ?? c.sp ?? c.rp
     if (c.dead || c.built || !home[o.a] || !home[o.b]) continue
     const far = c.sp ? o.len + 10 + (o.icy ? ICY : Math.max(SPAN.detour * c.cost, SPAN.far)) : Math.max(CROSS.detour * c.cost, CROSS.far) * (c.p ? CROSS.rungs : 1), gap = c.sp ? SPAN.gap : CROSS.gap
     if (within(o.a, o.b, far) || !segment()) continue
@@ -1325,6 +1577,7 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
 
   // Drops (Drops): a dry border dropped down alive that nothing opened is a one-way edge from its high room to its low one. One that would drop a walker from ground the start reaches into ground with no way back is held to a wall instead, its low room sinking (p.walled).
   const drops = []
+  for (const p of pairs) if (p.tight) { p.open = true; p.via = 'level' }
   for (const p of pairs) if (walks(p) && !p.open && !p.channel && p.need < SURVIVE) { const [hi, lo, nx, nz] = side(p, p.at); drops.push({ p, hi, lo, x: p.s[p.at * 2], z: p.s[p.at * 2 + 1], nx, nz }) }
   {
     // back: lands that lead to the start's, by drops and two-way ground. reach: lands the start leads to.
@@ -1334,54 +1587,75 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     for (let q = drops.length - 1; q >= 0; q--) { const d = drops[q]; if (reach.has(find(d.hi)) && !back.has(find(d.lo))) { d.p.walled = true; d.p.lo = d.lo; for (let k = 0; k < held.q.length; k++) if (held.p[k] === d.p) held.q[k] = d.lo === d.p.a ? 2 : -2; drops.splice(q, 1) } }
   }
 
-  // One-way slopes (22-terrain-v16.md): a chute of scree, mud, snow or leaf litter leant against a wall between two home rooms, from the high one's rim down to the low ground at its foot, where it saves the longest walk round.
+  // Slides (22-terrain-v16.md, Ribbons): a ribbon of scree, mud, snow or leaf litter from the rim of a wall between two home rooms down to the low ground, curving as it goes, steepest at the top and spreading at the foot, where it saves the longest walk round.
+  /** How far line strays from the straight between its ends, as a share of that straight. */
+  const bowOf = (L) => {
+    const e = L.length - 3, dx = L[e] - L[0], dz = L[e + 2] - L[2]
+    let m = 0
+    for (let k = 3; k < e; k += 3) m = Math.max(m, Math.abs((L[k] - L[0]) * dz - (L[k + 2] - L[2]) * dx))
+    return m / (dx * dx + dz * dz)
+  }
+  /** The most curved slide off border sample i of pair p, down from room hi, or null. */
+  const slideFrom = (p, i) => {
+    const [hi, , nx, nz] = side(p, i), x0 = p.s[i * 2], z0 = p.s[i * 2 + 1], e = rim(x0 + nx * 4, z0 + nz * 4, x0 - nx * 4, z0 - nz * 4, hi)
+    if (e === null) return null
+    const ax = x0 + nx * (4 - 8 * e), az = z0 + nz * (4 - 8 * e), down = atan2(-nz, -nx), long = Math.abs(stepNow(p, i)) / 0.74 + 2, first = hash2(p.a, p.b, S + 91) & 1 ? 1 : -1
+    let best = null, most = CHUTE.bow
+    for (const [lean, turn] of CHUTE.turn) for (const sg of [first, -first]) {
+      let h = down + sg * lean, x = ax - cos(h) * 1.8, z = az - sin(h) * 1.8, y = floorAt(x, z)
+      if (owner(x, z) !== hi || !standsOn(x - cos(h) * 1.8, z - sin(h) * 1.8, y, 0.9)) continue
+      const top = y, line = [x, y, z]
+      for (let s = 1; s < 32; s++) {
+        h = down + sg * (lean + turn * smoothstep(0, 1, s / long) + 0.3 * sin(s / 3.2)); x += cos(h); z += sin(h)
+        y -= s < 2 ? CHUTE.k[0] / 2 : lerp(CHUTE.k[0], CHUTE.k[1], clamp((s - 2) / long, 0, 1))
+        const r = owner(x, z)
+        if (r < 0 || rNat[r] || (r === hi && s > 10)) break
+        const f = floorAt(x, z)
+        line.push(x, y, z)
+        if (f < y - 0.2 || r === hi) continue
+        if (f > y + 0.9 || !home[r] || top - f < CHUTE.h[0] || (rW[r] && f <= rW[r]) || f < DRY) break
+        line[line.length - 2] = f
+        const ux = cos(h), uz = sin(h), bx = x + ux * 1.6, bz = z + uz * 1.6, by = floorAt(bx, bz)
+        if (Math.abs(by - f) > 0.8 || !apron(bx, bz, by, ux, uz)) break
+        line.push(bx, by, bz)
+        const bow = bowOf(line)
+        if (bow > most) { most = bow; best = { line, hi, lo: r, h: top - by } }
+        break
+      }
+    }
+    return best
+  }
   {
     const found = []
     for (const p of pairs) {
       if (!walks(p) || p.open || p.channel || !home[p.a] || !home[p.b] || p.walled) continue
-      let best = null
-      for (let i = 0; i < p.s.length / 2; i += 2) {
-        const h = Math.abs(stepNow(p, i))
-        if (!(h >= CHUTE.h[0] && h <= CHUTE.h[1])) continue
-        const [hi, lo, nx, nz] = side(p, i), x0 = p.s[i * 2], z0 = p.s[i * 2 + 1], e = rim(x0 + nx * 4, z0 + nz * 4, x0 - nx * 4, z0 - nz * 4, hi)
-        if (e === null) continue
-        const ax = x0 + nx * (4 - 8 * e), az = z0 + nz * (4 - 8 * e)
-        column(ax + nx * 1.2, az + nz * 1.2, C2)
-        if (C2.r[0] !== hi) continue
-        const ay = C2.f[0], k = lerp(CHUTE.k[0], CHUTE.k[1], (hash2(p.a, p.b, S + 91) & 255) / 255)
-        // Down the slope from the rim until it meets the ground: its foot.
-        let foot = null
-        for (let t = 1; t <= CHUTE.h[1] / CHUTE.k[0] + 2; t += 1) {
-          column(ax - nx * t, az - nz * t, C2)
-          const r = C2.r[0], y = ay - k * t
-          if (r < 0 || rNat[r] || r === hi) break
-          if (C2.f[0] < y - 0.3) continue
-          if (home[r] && ay - C2.f[0] >= CHUTE.h[0] && (!rW[r] || C2.f[0] > rW[r])) foot = [t, r, C2.f[0]]
-          break
-        }
-        if (!foot) continue
-        const [t, r, fy] = foot, bx = ax - nx * t, bz = az - nz * t
-        if (!apron(bx - nx * 1.5, bz - nz * 1.5, fy, -nx, -nz)) continue
-        if (!best || ay - fy > best.h) best = { p, hi, lo: r, ax, az, ay, bx, bz, by: fy, h: ay - fy, len: t, sec: world.sectorAt(ax, az) }
-      }
-      if (best && best.sec >= 0) found.push(best)
+      const at = []
+      for (let i = 0; i < p.s.length / 2; i += 2) { const h = Math.abs(stepNow(p, i)); if (h >= CHUTE.h[0] && h <= CHUTE.h[1]) at.push([h, i]) }
+      if (!at.length) continue
+      const sec = world.sectorAt(p.s[0], p.s[1]), gain = Math.min(walk(p.a, p.b, SPAN.most), SPAN.most)
+      if (sec >= 0 && gain >= CHUTE.walk) found.push({ p, gain, sec, at: at.sort((u, v) => v[0] - u[0]) })
     }
-    for (const c of found) c.gain = Math.min(walk(c.hi, c.lo, SPAN.most), SPAN.most)
     found.sort((u, v) => v.gain - u.gain)
     const per = new Int32Array(SECTORS), made = []
-    for (const c of found) {
-      if (c.gain < CHUTE.walk || per[c.sec] >= CHUTE.per || made.some((m) => Math.hypot(m.ax - c.ax, m.az - c.az) < CHUTE.gap)) continue
-      const box = mkBox(c.ax, c.az, c.bx, c.bz, CHUTE.half + 1.5, 1, c.by - 1, c.ay + 2)
-      if (clash(box)) continue
-      boxes.push(box); per[c.sec]++; made.push(c)
-      const D = { id: slides.length, line: [c.ax, c.az, c.bx, c.bz], tops: [c.ax + (c.ax - c.bx) / c.len * 2, c.az + (c.az - c.bz) / c.len * 2], feet: [c.bx + (c.bx - c.ax) / c.len * 1.5, c.bz + (c.bz - c.az) / c.len * 1.5], chute: true, a: c.hi, b: c.lo, biome: rB[c.hi] }
-      slides.push(D)
-      fills.push({ ax: c.ax, az: c.az, ay: c.ay - 0.05, bx: c.bx, bz: c.bz, by: c.by - 0.3, r: CHUTE.half, bank: CHUTE.bank, slide: D.id })
+    for (const { p, sec, at } of found) {
+      if (per[sec] >= CHUTE.per) continue
+      for (const [, i] of at) {
+        if (made.some((m) => Math.hypot(m[0] - p.s[i * 2], m[1] - p.s[i * 2 + 1]) < CHUTE.gap)) continue
+        const c = slideFrom(p, i)
+        if (!c || within(c.hi, c.lo, CHUTE.walk)) continue
+        const L = c.line, e = L.length - 3, box = ribbonBox(L, CHUTE.half[1] + 1, L[e + 1] - 1, L[1] + 2)
+        if (clash(box)) continue
+        boxes.push(box); per[sec]++; made.push([L[0], L[2]])
+        const D = { id: slides.length, line: [L[3], L[5], L[e - 3], L[e - 1]], path: L, tops: [L[0], L[2]], feet: [L[e], L[e + 2]], chute: true, a: c.hi, b: c.lo, biome: rB[c.hi] }
+        slides.push(D)
+        layRibbon({ line: Float64Array.from(L), half: CHUTE.half, slide: D.id, a: c.hi, b: c.lo, box })
+        break
+      }
     }
   }
 
   // Tallies. cells counts ground that can be stood on; ledges are counted by border sample between such rooms, in the classes a walker meets.
-  const stats = { sites: NS, rooms: NR, gates, loops, wades, unclosed, links: links.length, trails, trailCells, isles: isles.length, unreached, onward, isleM2: isles.reduce((m, I) => m + I.m2, 0), shortcuts, cells: 0, homeCells: 0, lost: lost.length, lostM2: lost.reduce((m, I) => m + I.m2, 0), ladders: ladders.length, joining, tallest: 0, laddersOver: 0, tunnels: tunnels.length, kinds, biggest: 0, ledges: { level: 0, climb: 0, gray: 0, drop: 0, steep: 0, wall: 0, water: 0 }, walled: 0, drops: drops.length, chutes: slides.filter((D) => D.chute).length, byBiome: BIOMES.map((B) => ({ name: B.name, rooms: 0, cells: 0, homeCells: 0 })) }
+  const stats = { sites: NS, rooms: NR, gates, loops, wades, unclosed, links: links.length, trails, trailCells, isles: isles.length, unreached, onward, isleM2: isles.reduce((m, I) => m + I.m2, 0), shortcuts, cells: 0, homeCells: 0, lost: lost.length, lostM2: lost.reduce((m, I) => m + I.m2, 0), ladders: ladders.length, joining, tallest: 0, laddersOver: 0, tunnels: tunnels.length, kinds, biggest: 0, ledges: { level: 0, climb: 0, gray: 0, drop: 0, steep: 0, wall: 0, water: 0 }, walled: 0, drops: drops.length, chutes: slides.filter((D) => D.chute).length, ramps, mended, stray, tight, banked, byBiome: BIOMES.map((B) => ({ name: B.name, rooms: 0, cells: 0, homeCells: 0 })) }
   for (let r = 0; r < NR; r++) {
     const B = stats.byBiome[rB[r]]
     B.rooms++
@@ -1401,8 +1675,9 @@ export function makePlan(seed = 1, { layer = 'joined', world = makeWorld(seed), 
     }
   }
 
-  let sig = NS * 31 + NR + ladders.length * 7 + tunnels.length * 13 + bridges.length * 17 + arches.length * 19 + slides.length * 23 + stats.walled * 29
+  let sig = NS * 31 + NR + ladders.length * 7 + tunnels.length * 13 + bridges.length * 17 + arches.length * 19 + slides.length * 23 + stats.walled * 29 + ramps * 37
   for (let r = 0; r < NR; r += 7) sig = (Math.imul(sig, 31) + Math.round(rA[r] * 100)) | 0
+  for (const B of ribbons) for (const v of B.line) sig = (Math.imul(sig, 31) + Math.round(v * 100)) | 0
   setDents(dents)
   return finish({ pairs, links, bridges, arches, tunnels, ladders, boxes, stats, sig, home, isles, lost, drops: drops.map((d) => ({ a: d.hi, b: d.lo, x: d.x, z: d.z, nx: d.nx, nz: d.nz })) })
 }

@@ -54,7 +54,7 @@ const prop = id => {
   if (BUILDINGS.has(id)) {
     const b = BUILDINGS.get(id)
     if (!b.doors?.length) throw new Error(`${id}: give its villages-mesh.json entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
-    const regions = ['--doors', JSON.stringify(b.doors), ...(b.occluders ? ['--occluders', JSON.stringify(b.occluders)] : [])]
+    const regions = ['doors', 'occluders', 'patches', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
     return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX, pages: 2, out: `tmp/buildings/${id}` }
   }
   const spec = SPECS.get(id)

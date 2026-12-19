@@ -11,14 +11,20 @@
       button, input, select { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; }
       button { cursor: pointer; }
       button:hover { background: #223042; }
+      button:disabled { opacity: .5; cursor: default; }
       .dim { color: var(--dim); }
       .bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; background: rgba(16, 20, 27, .96); border-bottom: 1px solid var(--edge); }
       .bar .t { font-weight: 600; margin-right: 8px; }
       .bar .grow { margin-left: auto; }
-      #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
+      #gl { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1; }
       .view { aspect-ratio: 1; border-radius: 4px; background: radial-gradient(#7d8792, #59626c); position: relative; overflow: hidden; }
       .view img { width: 100%; height: 100%; object-fit: contain; display: block; }
       .view .note { position: absolute; inset: auto 0 0 0; padding: 4px 8px; font-size: 12px; background: rgba(0, 0, 0, .45); }
+      .comment-btn { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; padding: 6px; border-radius: 50%; background: rgba(13, 19, 27, .8); }
+      .comment-btn.has-comment { color: #10141b; background: #e0b050; border-color: #e0b050; }
+      .comment-panel { position: absolute; right: 8px; bottom: 48px; z-index: 3; width: min(420px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; cursor: default; }
+      .comment-panel textarea { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; min-height: 90px; resize: vertical; }
+      .comment-panel button { align-self: flex-end; }
       #grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 12px 16px 40px; }
       .tile { background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 8px; cursor: pointer; }
       .tile:hover { border-color: #5b8cc4; }
@@ -59,6 +65,7 @@
       <select class="qa-batch" data-key="batch"></select>
       <span class="dim qa-batch-note"></span>
       <span class="dim grow qa-count"></span>
+      <button class="qa-copy-comments"></button>
     </div>
     <div id="grid" class="qa-grid"></div>
     <div id="detail" class="qa-detail">
@@ -70,18 +77,14 @@
         <span class="grow"></span>
         <span class="qa-lods lods"></span>
         <label class="dim"><input type="checkbox" class="qa-wire" /> show triangles</label>
-        <button data-view="front">Front</button>
-        <button data-view="side">Side</button>
-        <button data-view="back">Back</button>
-        <button data-view="top">Top</button>
-        <button data-view="three">3/4</button>
+        <button class="qa-copy-comments"></button>
       </div>
+      <canvas id="gl"></canvas>
       <div class="detail-body">
         <div id="clips" class="qa-clips"></div>
         <div class="head qa-head"></div>
       </div>
     </div>
-    <canvas id="gl"></canvas>
     <script type="module" src="/src/models-main.js"></script>
   </body>
 </html>

@@ -1,5 +1,6 @@
 // The v16 island's first layers. Macro: a mild cone that runs on down under the sea, under octaves of jitter that run under it too, so the island is a range of mountains and its coast is wherever that heightmap crosses sea level (y = 0): bays, spits and islands, never a drawn outline (00-requirements.md, locked in). Sectors: about ten, each a mountain and its skirts, ordered from the start cove to the summit. Biomes: every sector holds a patch of each, placed by affinity. Land: each biome's landform deformed out of the macro. Coast: brushes along the shore, beach on the low half, a low step and rocks on the hilly half. T is the elevation the plan cuts its rooms from. Metres, origin at the island's centre, x east, z south. Design: design/pocket/16-terrain-v11.md. Three-free.
 import { noise2, fbm2, ridged2, cell2, hash2, clamp, lerp, smoothstep } from './noise.js'
+import { sin, cos, atan2, exp, log, pow } from './num.js'
 
 export const HALF = 2300 // the world square is [-HALF, HALF] on x and z
 export const FOREST = 0, CANYON = 1, JUNGLE = 2, DESERT = 3, SWAMP = 4, SNOW = 5
@@ -61,7 +62,7 @@ function chamfer(d, n) {
 
 export function makeWorld(seed = 1) {
   const S = seed * 1000
-  const rot = OCT.map((_, o) => [Math.cos(o * 2.39996), Math.sin(o * 2.39996)])
+  const rot = OCT.map((_, o) => [cos(o * 2.39996), sin(o * 2.39996)])
 
   // The mesh resolution (m) the jitter is cut for; 0 is all of it. A tile sets it while it is built (grain), so a coarse tile is smooth and does not alias.
   let res = 0
@@ -73,7 +74,7 @@ export function makeWorld(seed = 1) {
     // c: 1 at the centre, 0 where the bare cone meets the sea, negative beyond. The cone's foot is a plain round; all the coast's shape is the jitter's.
     const c = 1 - r / (R0 * (1 + 0.15 * noise2(cx * 1.1, cz * 1.1, S + 2) + 0.07 * noise2(cx * 2.9, cz * 2.9, S + 3))) - 1.2 * edge, d = -c * R0
     // The cone's foot is bent down to lowland, a quarter of its own height at the water, so the jitter and not the cone decides where the sea stands.
-    const cone = c > 0 ? 150 * Math.min(c, 1.3) ** 1.2 * (0.25 + 0.75 * smoothstep(0, APRON, c)) : -SHELF[0] * smoothstep(0, SHELF[1], d) - (d > SHELF[2] ? DEEP * (1 - Math.exp((-SHELF[3] * (d - SHELF[2])) / DEEP)) : 0)
+    const cone = c > 0 ? 150 * pow(Math.min(c, 1.3), 1.2) * (0.25 + 0.75 * smoothstep(0, APRON, c)) : -SHELF[0] * smoothstep(0, SHELF[1], d) - (d > SHELF[2] ? DEEP * (1 - exp((-SHELF[3] * (d - SHELF[2])) / DEEP)) : 0)
     // The jitter dies out to sea. Its two broadest octaves, the mountains, are eased to 0.3 where the bare cone meets the sea and win some back past the shelf (ISLES); the rest stand in full at the shore, and they are what cut the coast into coves, spits and islets.
     const isles = c > 0 ? 0 : smoothstep(ISLES[0], ISLES[1], d), out = (c > 0 ? 1 : Math.max(smoothstep(OUT[0], 0, d), OUT[3] * smoothstep(OUT[1], OUT[2], d))) * (1 - edge), ease = out * (c > 0 ? 0.3 + 0.7 * smoothstep(0, 0.28, c) : 0.3 + ISLES[2] * isles), mid = 1 + ISLES[3] * isles
     let fine = 0, jl = 0
@@ -86,7 +87,7 @@ export function makeWorld(seed = 1) {
     // The floor keeps a share of the fine jitter, the larger near the coast: without it the shore of a floored hollow is the floor's own smooth edge.
     const v = cone + jl + fine, h = soft(v)
     const top = h + fine * (0.5 - 0.25 * smoothstep(0.2, 0.4, c)) * smoothstep(0, 20, h - v)
-    mo.h = top < 0 ? top * (1 + SOUND[0] * Math.exp(top / SOUND[1])) : top; mo.low = soft(cone + jl)
+    mo.h = top < 0 ? top * (1 + SOUND[0] * exp(top / SOUND[1])) : top; mo.low = soft(cone + jl)
     return mo
   }
 
@@ -260,7 +261,7 @@ export function makeWorld(seed = 1) {
           for (let c = 0; c < 6; c++) {
             const q = seeds[c]
             if (q < 0) continue
-            v -= 1.3 * Math.exp(-Math.hypot(ax(q) - ax(k), az(q) - az(k)) / R / 0.4)
+            v -= 1.3 * exp(-Math.hypot(ax(q) - ax(k), az(q) - az(k)) / R / 0.4)
           }
           if (v > bv) { bv = v; best = k }
         }
@@ -380,7 +381,7 @@ export function makeWorld(seed = 1) {
       // Three tops in ten are domed; each tilts its own way by up to 3.5 degrees.
       const dome = ((v >>> 20) & 15) < 5 ? 2 + 0.07 * r * (((v >>> 24) & 15) / 15) : 0, a = ((v2 & 1023) / 1024) * 6.2832, tilt = 0.06 * (((v2 >>> 10) & 255) / 255)
       grid[bj * BN + bi].push(X.length)
-      X.push(x); Z.push(z); R.push(r); T.push(at0 * (1 - FOLLOW) + 14 * (((v >>> 8) & 255) / 255 - 0.5)); Sx.push(tilt * Math.cos(a)); Sz.push(tilt * Math.sin(a)); D.push(dome); I.push(1 / (1.3 * r) ** 2); Ln.push(((v >>> 28) & 15) / 15)
+      X.push(x); Z.push(z); R.push(r); T.push(at0 * (1 - FOLLOW) + 14 * (((v >>> 8) & 255) / 255 - 0.5)); Sx.push(tilt * cos(a)); Sz.push(tilt * sin(a)); D.push(dome); I.push(1 / (1.3 * r) ** 2); Ln.push(((v >>> 28) & 15) / 15)
     }
     const at = new Uint32Array(BN * BN + 1), flat = []
     grid.forEach((cell, q) => { flat.push(...cell); at[q + 1] = flat.length })
@@ -425,8 +426,8 @@ export function makeWorld(seed = 1) {
         const j = near[i], v = nearV[i] = (dk2 - nearD[i]) / (2 * Math.hypot(mX[k] - mX[j], mZ[k] - mZ[j])) + (slotted(k, j) ? slot : 0)
         if (v > mx) { mx = v; jb = i }
       }
-      for (let i = 0; i < m; i++) if (nearV[i] > mx - 6 * ROUND) sum += Math.exp((nearV[i] - mx) / ROUND)
-      let s = jb < 0 ? -99 : mx + ROUND * Math.log(sum)
+      for (let i = 0; i < m; i++) if (nearV[i] > mx - 6 * ROUND) sum += exp((nearV[i] - mx) / ROUND)
+      let s = jb < 0 ? -99 : mx + ROUND * log(sum)
       // The sea is a border too, set back so the wall's own cliff and rubble come down to 1 m 5 to 19 m from the water as it wanders: T's last 10 m to the shore then has little left to squeeze into a sheer drop.
       const sea = run(tk - 1) + 12 - Dc
       if (sea > s) { s = sea; jb = -1 }
@@ -502,7 +503,7 @@ export function makeWorld(seed = 1) {
     // No one drop stands taller than CLIFF[1] (00-requirements.md, the canyon cliff limit): past it the wall becomes talus, and a butte gains height in tiers.
     const drop = Math.min(CLIFF[1], 0.85 * tall), wall = (t, r, d) => { const q = d - r * lump, s = 0.5 * (q + Math.sqrt(q * q + 1.5)); return t - Math.min(4 * s, drop) - 1.3 * Math.max(0, s - drop / 4) }
     let h = wall(top + 0.01 * ((u >>> 16) & 127) - 0.6, rad, c[0] * BUTTE)
-    const a = ((v & 1023) / 1023) * 6.2832, ca = Math.cos(a), sa = Math.sin(a)
+    const a = ((v & 1023) / 1023) * 6.2832, ca = cos(a), sa = sin(a)
     if ((v >>> 10) & 1 && rad >= 18) {
       const r2 = Math.max(10, rad * (0.38 + 0.27 * (((v >>> 11) & 255) / 255))), o = (rad - r2) * 0.7 * (((v >>> 19) & 31) / 31)
       h = Math.max(h, wall(top + STRATA * fade, r2, Math.hypot(wx - sx - o * ca, wz - sz - o * sa)))
@@ -533,7 +534,7 @@ export function makeWorld(seed = 1) {
       const id2 = hash2(id & 65535, id >>> 16, S + 141)
       if (id2 & 1) {
         const a = ((id2 >>> 1) & 255) * 0.0246, r2 = rad * (0.5 + 0.3 * (((id2 >>> 9) & 255) / 255)), off = rad + 0.55 * r2, room = (c[1] - c[0]) * 23
-        const d2 = Math.hypot(wx - c[4] * 46 - off * Math.cos(a), wz - c[5] * 46 - off * Math.sin(a))
+        const d2 = Math.hypot(wx - c[4] * 46 - off * cos(a), wz - c[5] * 46 - off * sin(a))
         h = Math.max(h, tall * (0.2 + 0.5 * (((id2 >>> 17) & 255) / 255)) * smoothstep(r2 * lump + 1.5, r2 * lump - 1.5, d2) * smoothstep(0, 2.5, room))
       }
       return floor + h
@@ -552,7 +553,7 @@ export function makeWorld(seed = 1) {
         if (!o) rough = 0.5 + 0.5 * smoothstep(-0.4, 0.3, n)
       }
       const u = v + FILL[0], r = Math.sqrt(u * u + FILL[1] * FILL[1])
-      return M + (0.15 + 0.85 * (1 - Math.exp(-Math.max(e, 0) / 60))) * (0.5 * (u + r) - FILL[0] + fine * (0.35 + 0.65 * smoothstep(0.1, 0.6, 0.5 + (0.5 * u) / r)))
+      return M + (0.15 + 0.85 * (1 - exp(-Math.max(e, 0) / 60))) * (0.5 * (u + r) - FILL[0] + fine * (0.35 + 0.65 * smoothstep(0.1, 0.6, 0.5 + (0.5 * u) / r)))
     },
   ]
 
@@ -575,7 +576,7 @@ export function makeWorld(seed = 1) {
     if (wb > 0 && h > 0) {
       const wide = 14 + 22 * (0.5 + 0.5 * noise2(x / 150, z / 150, S + 67)), rise = 0.05 + 0.04 * (0.5 + 0.5 * noise2(x / 140, z / 140, S + 68)), Dp = Math.max(D, 0)
       const cap = 0.5 + (Dp < wide ? rise * Dp : rise * wide + 0.16 * (Dp - wide)), v = 0.6 * h
-      out = lerp(h, v / Math.cbrt(1 + (v / cap) ** 3), wb * smoothstep(wide + 90, wide + 20, D))
+      out = lerp(h, v / pow(1 + (v / cap) ** 3, 1 / 3), wb * smoothstep(wide + 90, wide + 20, D))
     }
     if (wc > 0 && h > -3 && D > -24 && D < 40) {
       const A = wc * smoothstep(40, 14, D) * Math.max(0, STEP_C * (0.25 + 0.75 * noise2(x / 60, z / 60, S + 57)))
@@ -662,7 +663,7 @@ export function makeWorld(seed = 1) {
       const cx = ax(best), cz = az(best)
       let xx = 0, xz = 0, zz = 0
       for (const k of cells) { const dx = ax(k) - cx, dz = az(k) - cz; if (dx * dx + dz * dz < 250 * 250) { xx += dx * dx; xz += dx * dz; zz += dz * dz } }
-      const th = 0.5 * Math.atan2(2 * xz, xx - zz) + Math.PI / 2, ux = Math.cos(th), uz = Math.sin(th)
+      const th = 0.5 * atan2(2 * xz, xx - zz) + Math.PI / 2, ux = cos(th), uz = sin(th)
       const inSnow = (t) => sample(sd[SNOW], AN, AR, cx + t * ux, cz + t * uz) > 30
       let lo = 0, hi = 0
       while (lo > -CHASM.long / 2 && inSnow(lo - 8)) lo -= 8

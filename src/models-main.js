@@ -1,7 +1,7 @@
 // models.html: every creature, person, prop and building (tools/assets/index.mjs) four to a row under a filter bar, each as a still the page draws
 // once and the dev server keeps (index.mjs THUMBS); a click opens one asset in 3D with each of its clips side by side, turned, zoomed and
 // panned together, and a switch between what the game draws of it: its LOD0, its far card, and the generation its LOD0 was built from.
-// One WebGL canvas fixed over the page draws each detail view into its element's rectangle.
+// One WebGL canvas fixed over the detail page draws each detail view into its element's rectangle.
 
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -13,6 +13,7 @@ import { ladderGeometries } from './v2/render/gen-props.js'
 import { SharedCards, cardPicture } from './v2/render/shared-cards.js'
 import { TEX_SIZE } from './textures.js'
 import { glowTime } from './creature-glow.js'
+import { commentButton } from './models-comments.js'
 
 const $ = (s, el = document) => el.querySelector(s)
 const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
@@ -42,8 +43,7 @@ function makeScene() {
 
 // Creatures and people face +X, props +Z. An orbit is azimuth from the asset's front toward its right, elevation, a zoom on the framing
 // distance, and a pan in view heights.
-const VIEWS = { three: [0.75, 0.32], front: [0, 0.08], side: [Math.PI / 2, 0.08], back: [Math.PI, 0.08], top: [0.75, 1.45] }
-const orbitOf = (name) => ({ theta: VIEWS[name][0], phi: VIEWS[name][1], zoom: 1, panX: 0, panY: 0 })
+const START_ORBIT = { theta: 0.75, phi: 0.32, zoom: 1, panX: 0, panY: 0 } // a 3/4 view
 const faceOf = (a) => (a.kind === 'prop' || a.kind === 'building' ? Math.PI / 2 : 0)
 
 function aim(camera, frame, orbit, face, aspect) {
@@ -265,7 +265,6 @@ async function cardOf(a) {
 
 const THUMB_PX = 512
 const thumbTarget = new THREE.WebGLRenderTarget(THUMB_PX, THUMB_PX, { samples: 4, colorSpace: THREE.SRGBColorSpace })
-const GRID_ORBIT = orbitOf('three')
 
 /** Draw `a`'s still at the grid's 3/4 view, hand it to the dev server to keep, and return a URL for it now. */
 async function drawThumb(a) {
@@ -275,7 +274,7 @@ async function drawThumb(a) {
   const scene = makeScene()
   scene.add(body.root)
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 100)
-  aim(camera, body.frame, GRID_ORBIT, faceOf(a), 1)
+  aim(camera, body.frame, START_ORBIT, faceOf(a), 1)
   renderer.setRenderTarget(thumbTarget)
   renderer.clear()
   renderer.render(scene, camera)
@@ -312,6 +311,7 @@ for (const a of ASSETS) {
   if (src) { const img = h('img', 'qa-still'); img.loading = 'lazy'; img.src = src; img.alt = a.name; view.append(img) }
   if (!a.view) view.append(h('div', 'note', a.stage === 'slot' ? 'slot: nothing generated yet' : 'concept art only: no mesh yet'))
   else if (!a.thumb) view.append(h('div', 'note qa-drawing', 'drawing its still'))
+  view.append(commentButton({ asset: a.id }, a.name))
   const cap = h('div', 'cap')
   cap.append(h('b', '', a.name), h('span', `stage stage-${a.stage}`, a.stage))
   tile.append(view, cap, h('div', 'dim', [a.kind, a.biome, a.plan, a.set].filter(Boolean).join(' / ') + (a.batch ? ` · batch ${a.batch}` : '')))
@@ -339,9 +339,10 @@ async function pump() {
       const img = h('img', 'qa-still')
       img.src = await drawThumb(a)
       img.alt = a.name
-      view.replaceChildren(img)
+      $('.note', view).remove()
+      view.prepend(img)
     } catch (err) {
-      view.replaceChildren(h('div', 'note err', String(err.message ?? err)))
+      $('.note', view).replaceWith(h('div', 'note err', String(err.message ?? err)))
       console.error(a.id, err)
     }
   }
@@ -352,7 +353,7 @@ async function pump() {
 
 const params = new URLSearchParams(location.search)
 const FILTERS = [...document.querySelectorAll('body > .bar select')]
-const LABEL = { kind: 'every type', biome: 'every biome', plan: 'every body plan', set: 'every set', stage: 'every stage', batch: 'every batch' }
+const LABEL = { kind: 'every type', biome: 'every biome', plan: 'every body plan', set: 'every prop set', stage: 'every stage', batch: 'every batch' }
 for (const sel of FILTERS) {
   const key = sel.dataset.key
   sel.append(new Option(LABEL[key], ''))
@@ -364,7 +365,9 @@ for (const sel of FILTERS) {
     }
   } else {
     if (key === 'stage') sel.append(new Option('not shipped', '!shipped'))
-    sel.append(...[...new Set(ASSETS.map((a) => a[key]).filter(Boolean))].sort().map((v) => new Option(v, v)))
+    // A creature's set is its evolution family, which the search box finds; only props have sets worth a list.
+    const from = key === 'set' ? ASSETS.filter((a) => a.kind === 'prop') : ASSETS
+    sel.append(...[...new Set(from.map((a) => a[key]).filter(Boolean))].sort().map((v) => new Option(v, v)))
   }
   sel.value = params.get(key) ?? ''
   sel.addEventListener('change', applyFilters)
@@ -400,7 +403,7 @@ const MODES = { lod0: 'LOD0', card: 'far card', dense: 'source mesh' }
 const modesOf = (a) => ['lod0', ...(a.card ? ['card'] : []), ...(a.dense ? ['dense'] : [])]
 let mode = 'lod0'
 
-const detailOrbit = orbitOf('three')
+const detailOrbit = { ...START_ORBIT }
 let detailViews = []
 let detailOpen = false
 let openToken = 0
@@ -434,7 +437,7 @@ async function openDetail(id, keepOrbit = false) {
   detailOpen = true
   $('#detail').classList.add('open')
   document.body.style.overflow = 'hidden'
-  if (!keepOrbit) { $('#detail').scrollTop = 0; Object.assign(detailOrbit, orbitOf('three')) }
+  if (!keepOrbit) { $('#detail').scrollTop = 0; Object.assign(detailOrbit, START_ORBIT) }
   const a = byId.get(id)
   if (!a) throw new Error(`assets: no asset "${id}"`)
 
@@ -460,9 +463,10 @@ async function openDetail(id, keepOrbit = false) {
     lods.append(b)
   }
 
-  const show = (body, label) => {
+  const show = (body, label, clip) => {
     const cell = h('div')
     const view = h('div', 'view qa-clip')
+    view.append(commentButton({ asset: id, ...(clip && { clip }) }, clip ? `${a.name}: ${clip}` : a.name))
     cell.append(h('div', 'label', label), view)
     box.append(cell)
     detailViews.push(makeView(view, a, body, detailOrbit))
@@ -475,7 +479,7 @@ async function openDetail(id, keepOrbit = false) {
       const body = await makeBody(a, clip)
       if (token !== openToken) { body.dispose(); return }
       stats.textContent = `LOD0: ${body.stats}${a.bytes ? ` · ${Math.round(a.bytes / 1024)} KB on disk` : ''}`
-      show(body, clip ?? 'static mesh')
+      show(body, clip ?? 'static mesh', clip)
     }
   } else {
     const body = mode === 'card' ? await cardOf(a) : glbBody(await loadGlb(a.dense), null)
@@ -564,8 +568,7 @@ $('#clips').addEventListener('wheel', (e) => {
   detailOrbit.panX = u - (u - detailOrbit.panX) / k
   detailOrbit.panY = v + (detailOrbit.panY - v) / k
 }, { passive: false })
-$('#clips').addEventListener('dblclick', () => Object.assign(detailOrbit, orbitOf('three')))
-for (const b of document.querySelectorAll('[data-view]')) b.addEventListener('click', () => Object.assign(detailOrbit, orbitOf(b.dataset.view)))
+$('#clips').addEventListener('dblclick', () => Object.assign(detailOrbit, START_ORBIT))
 $('.qa-wire').addEventListener('change', (e) => showWire(e.target.checked))
 
 const step = (by) => {
@@ -576,7 +579,7 @@ $('.qa-back').addEventListener('click', () => { location.hash = '' })
 $('.qa-prev').addEventListener('click', () => step(-1))
 $('.qa-next').addEventListener('click', () => step(1))
 addEventListener('keydown', (e) => {
-  if (!detailOpen || e.target.closest?.('input, select')) return
+  if (!detailOpen || e.target.closest?.('input, select, textarea')) return
   if (e.key === 'Escape') location.hash = ''
   if (e.key === 'ArrowLeft') step(-1)
   if (e.key === 'ArrowRight') step(1)
