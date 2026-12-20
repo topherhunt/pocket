@@ -20,12 +20,13 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patches as P  # noqa: E402
 import warp_texels as W  # noqa: E402
+from rays import CHUNK, Rays, morton  # noqa: E402
 
 E, A, R = W.E, W.A, W.R
 EYE_M = 1.6
 SEAL_RES = 192
 RUNGS = [(res, snap) for res in (SEAL_RES, 128, 96, 64) for snap in (1.5, 0.5)]   # seal cells along the longest side, and how many of them a vertex may snap
-HIDDEN = 0.02          # a face seen from less than this share of the sky is hidden, unless glimpsed() finds it
+HIDDEN = 0.02          # a face seen from less than this share of the sky is hidden, unless glimpsed() or looked_at() finds it
 MAX_CROSSINGS = 0.05   # of the triangles; opaque ones crossing at a seam do not show
 DOOR_K = 2.0           # a building's doors and doorframes: their texel density over the rest's
 RIM_M = 0.15           # an occluder's band at its open side, which may show through the opening
@@ -64,48 +65,67 @@ def sphere(n):
     return [Vector(v) for v in np.stack([r * np.cos(a), r * np.sin(a), z], 1)]
 
 
-def seen(obj, size, eye, n, fine, ground=None):
+def normals_of(obj):
+    n = np.empty(len(obj.data.polygons) * 3, np.float32)
+    obj.data.polygons.foreach_get('normal', n)
+    return n.reshape(-1, 3)
+
+
+def points_on(obj, faces, lift, fine):
+    # Face centres, lifted off along the normal; fine: seven points a face, so that one half under the snow still counts. And the normals.
+    c, n = A.face_centres(obj)[faces], normals_of(obj)[faces]
+    c = c + n * lift
+    if not fine:
+        return c[:, None], n
+    v = A.verts(obj)[A.tris_of(obj)[faces]]
+    to = np.concatenate([v, (v + v[:, [1, 2, 0]]) / 2], 1)
+    return np.concatenate([c[:, None], c[:, None] + (to - c[:, None]) * 0.8], 1), n
+
+
+def seen(rays, size, eye, n, fine, ground=None, faces=None):
     # Per face, the share of directions a player's eye could be in. A level or rising ray must leave the building; a falling one
-    # must reach eye height (the player under the eaves, looking up) at a spot open to the outside. fine: the best of seven
-    # points on each face, so that one half under the snow still counts. ground: its height, where the mesh goes on below it (a skirt).
-    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
-    dirs = sphere(n)
-    level = [Vector((math.cos(a), math.sin(a), 0.05)) for a in np.arange(8) * math.pi / 4]
-    floor = (min(v.co.z for v in obj.data.vertices) if ground is None else ground) + eye
-    spots = {}
+    # must reach eye height (the player under the eaves, looking up) at a spot open to the outside. fine: the best of points_on()'s
+    # seven. ground: its height, where the mesh goes on below it (a skirt). faces: a mask of those to test; the rest are 0.
+    obj, far = rays.obj, 10 * size
+    floor = (A.verts(obj)[:, 2].min() if ground is None else ground) + eye
+    level = np.stack([np.cos(np.arange(8) * math.pi / 4), np.sin(np.arange(8) * math.pi / 4), np.full(8, 0.05)], 1) / math.sqrt(1.0025)
 
     def outside(q):
-        k = (round(q.x / size * 40), round(q.y / size * 40))
-        if k not in spots:
-            spots[k] = sum(bvh.ray_cast(q, d)[0] is None for d in level) >= 3
-        return spots[k]
+        # By cells of a fortieth of its size: most ways out of one are blocked, or it lies outside.
+        cells, at = np.unique(np.round(q[:, :2] / size * 40), axis=0, return_inverse=True)
+        o = np.c_[cells * size / 40, np.full(len(cells), floor)]
+        free = rays.cast(np.repeat(o, 8, 0), np.tile(level, (len(o), 1)), far)[0] < 0
+        return (free.reshape(-1, 8).sum(1) >= 3)[at]
 
-    def sees(q, d):
-        if d.z >= 0:
-            return bvh.ray_cast(q, d)[0] is None
-        drop = q.z - floor
-        if drop <= 0:
-            return d.z > -0.2 and bvh.ray_cast(q, d)[0] is None
-        t = drop / -d.z
-        return bvh.ray_cast(q, d, t)[0] is None and outside(q + d * t)
-
+    which = np.arange(len(obj.data.polygons)) if faces is None else np.flatnonzero(faces)
+    P, normal = points_on(obj, which, size * 1e-3, fine)
+    k = P.shape[1]
+    got, of = np.zeros((len(which), k), np.float32), np.zeros(len(which), np.float32)
+    for d in np.array(sphere(n), np.float32):
+        c = normal @ d
+        facing = np.flatnonzero(c > 0.05)
+        of[facing] += c[facing]
+        q, at = P[facing].reshape(-1, 3), np.repeat(facing, k) * k + np.tile(np.arange(k), len(facing))
+        reach = np.full(len(q), far, np.float32)
+        if d[2] < 0:
+            drop = q[:, 2] - floor
+            live = (drop > 0) | (d[2] > -0.2)
+            q, at, drop = q[live], at[live], drop[live]
+            reach = np.where(drop > 0, drop / -d[2], far)
+        clear = rays.cast(q, np.broadcast_to(d, q.shape), reach)[0] < 0
+        if d[2] < 0:
+            lands = np.flatnonzero(clear & (drop > 0))
+            clear[lands] = outside(q[lands] + d * reach[lands, None])
+        got.ravel()[at[clear]] += c[at[clear] // k]
     out = np.zeros(len(obj.data.polygons), np.float32)
-    for p in obj.data.polygons:
-        o = p.center + p.normal * size * 1e-3
-        points = [o]
-        if fine:
-            vs = [obj.data.vertices[i].co for i in p.vertices]
-            points += [o.lerp(v, 0.8) for v in vs] + [o.lerp((vs[k] + vs[(k + 1) % 3]) / 2, 0.8) for k in range(3)]
-        facing = [(d, d.dot(p.normal)) for d in dirs]
-        facing = [(d, c) for d, c in facing if c > 0.05]
-        out[p.index] = max(sum(c for d, c in facing if sees(q, d)) for q in points) / sum(c for _, c in facing)
+    out[which] = got.max(1) / of
     return out
 
 
-def glimpsed(obj, faces, size, eye, fine, ground):
+def glimpsed(rays, faces, size, eye, fine, ground):
     # Which of `faces` show from a spot a player could look from: rings round the walls at eye height and above. It finds what
     # shows only through a hatch or a gap, which the sky rays of seen() miss.
-    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    obj = rays.obj
     co = A.verts(obj)
     lo, hi = co.min(0), co.max(0)
     mid, half = (lo + hi) / 2, (hi - lo) / 2
@@ -114,50 +134,55 @@ def glimpsed(obj, faces, size, eye, fine, ground):
         for a in np.arange(n) * 2 * math.pi / n:
             c, s = math.cos(a), math.sin(a)
             reach = min(half[0] / max(abs(c), 1e-6), half[1] / max(abs(s), 1e-6)) + out * eye
-            eyes.append(Vector((mid[0] + c * reach, mid[1] + s * reach, ground + up * eye)))
-    show = np.zeros(len(obj.data.polygons), bool)
-    for i in np.flatnonzero(faces):
-        f = obj.data.polygons[i]
-        points = [f.center]
-        if fine:
-            vs = [obj.data.vertices[k].co for k in f.vertices]
-            points += [f.center.lerp(v, 0.8) for v in vs] + [f.center.lerp((vs[k] + vs[(k + 1) % 3]) / 2, 0.8) for k in range(3)]
-        for q in points:
-            o = q + f.normal * size * 1e-4
-            for e in eyes:
-                d = e - o
-                if d.dot(f.normal) > 0 and bvh.ray_cast(o, d, d.length)[0] is None:
-                    show[i] = True
-                    break
-            if show[i]:
-                break
+            eyes.append((mid[0] + c * reach, mid[1] + s * reach, ground + up * eye))
+    show, left = np.zeros(len(obj.data.polygons), bool), np.flatnonzero(faces)
+    P, normal = points_on(obj, left, size * 1e-4, fine)
+    for e in np.array(eyes, np.float32):
+        d = e - P
+        i, k = np.nonzero(np.einsum('nkd,nd->nk', d, normal) > 0)
+        d = d[i, k]
+        far = np.linalg.norm(d, axis=1)
+        found = np.zeros(len(left), bool)
+        found[i[rays.cast(P[i, k], d / far[:, None], far)[0] < 0]] = True
+        show[left[found]] = True
+        left, P, normal = left[~found], P[~found], normal[~found]
     return show
 
 
-def looked_at(obj, size, eye, ground, rays=8000000, spots=800):
+def looked_at(rays, size, eye, ground, count=8000000, spots=800):
     # Which faces rays meet first from random spots a player could look from. It finds what shows only from a narrow angle, such as
     # the inside of a pocket under the eaves, which glimpsed() has too few eyes for. Back faces are culled, so a ray passes them.
-    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
-    co, rng = A.verts(obj), np.random.default_rng(11)
+    obj = rays.obj
+    co, normal, rng = A.verts(obj), normals_of(obj), np.random.default_rng(11)
     lo, hi = co.min(0), co.max(0)
     lo[2] = max(lo[2], ground)
     mid, half = (lo + hi) / 2, (hi - lo) / 2
+    a, far, up = rng.random(spots) * 2 * math.pi, 0.5 * 24 ** rng.random(spots), rng.choice([1, 1, 1, 2, 4], spots)
+    way = np.stack([np.cos(a), np.sin(a)], 1)
+    reach = (half[:2] / np.maximum(np.abs(way), 1e-6)).min(1) + far * eye
+    eyes = np.c_[mid[:2] + way * reach[:, None], ground + up * eye].astype(np.float32)
     show = np.zeros(len(obj.data.polygons), bool)
-    for a, far, up in zip(rng.random(spots) * 2 * math.pi, 0.5 * 24 ** rng.random(spots), rng.choice([1, 1, 1, 2, 4], spots)):
-        c, s = math.cos(a), math.sin(a)
-        reach = min(half[0] / max(abs(c), 1e-6), half[1] / max(abs(s), 1e-6)) + far * eye
-        e = Vector((mid[0] + c * reach, mid[1] + s * reach, ground + up * eye))
-        for t in (lo + rng.random((rays // spots, 3)) * (hi - lo)).tolist():
-            d, o = Vector(t) - e, e
-            for _ in range(4):
-                q, n, i, _ = bvh.ray_cast(o, d)
-                if q is None:
-                    break
-                if n.dot(d) < 0:
-                    show[i] = True
-                    break
-                o = q + d.normalized() * size * 1e-5
+    for some in np.array_split(eyes, math.ceil(count / CHUNK)):
+        o = np.repeat(some, count // spots, 0)
+        d = lo + rng.random((len(o), 3), np.float32) * (hi - lo) - o
+        d /= np.linalg.norm(d, axis=1)[:, None]
+        for e in d.reshape(len(some), -1, 3):
+            e[:] = e[np.argsort(morton(e))]
+        for _ in range(4):
+            hit, dist = rays.cast(o, d, 100 * size)
+            back = np.einsum('nd,nd->n', normal[hit], d) >= 0
+            show[hit[(hit >= 0) & ~back]] = True
+            on = (hit >= 0) & back
+            o, d = o[on] + d[on] * (dist[on, None] + size * 1e-5), d[on]
     return show
+
+
+def visible(obj, size, eye, n, fine, ground, least):
+    # The faces any of the three tests finds, cheapest first.
+    with Rays(obj) as rays:
+        show = looked_at(rays, size, eye, ground)
+        show |= seen(rays, size, eye, n, fine, ground, ~show) > least
+        return show | glimpsed(rays, ~show, size, eye, fine, ground)
 
 
 def with_neighbours(obj, faces, rings):
@@ -237,19 +262,18 @@ def building_rung(dense, tris, res, snap, eye, size, ground, check=None, settle=
         settle(base)
     if check:
         check(base)
-    keep = seen(base, size, eye, 48, False, ground) > HIDDEN
-    keep = with_neighbours(base, keep | glimpsed(base, ~keep, size, eye, False, ground), 3)
-    keep |= with_neighbours(base, looked_at(base, size, eye, ground) & ~keep, 6)
+    keep = visible(base, size, eye, 48, False, ground, HIDDEN)
     area = A.face_areas(base)
+    # The collapse draws a cut edge back by up to one of its own, far larger triangles, so the cut is made that far out of sight.
+    edge = math.sqrt(float(area.mean()) * 4 / math.sqrt(3))
+    keep = with_neighbours(base, keep, math.ceil(math.sqrt(float(area[keep].sum()) / tris * 4 / math.sqrt(3)) / edge))
     info['hiddenArea'] = round(float(area[~keep].sum() / area.sum()), 3)
     P.keep_faces(base, keep)
     R.drop_small_parts(base, 0.0001)
     total = tris * 1.15
     for _ in range(6):
         low = collapsed(base, total)
-        shown = seen(low, size, eye, 96, True, ground) > HIDDEN / 2
-        shown |= glimpsed(low, ~shown, size, eye, True, ground)
-        shown |= looked_at(low, size, eye, ground)
+        shown = visible(low, size, eye, 96, True, ground, HIDDEN / 2)
         if abs(shown.sum() - tris) <= 0.02 * tris:
             break
         total *= tris / shown.sum()
@@ -422,8 +446,12 @@ def main():
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)
-    visible = lambda obj: all_round(obj, size, 96) if a.any_way_up else seen(obj, size, eye, 96, True, ground if a.building else None)
-    vis = visible(low)
+
+    def shares(obj):
+        with Rays(obj) as rays:
+            return all_round(obj, size, 96) if a.any_way_up else seen(rays, size, eye, 96, True, ground if a.building else None)
+
+    vis = shares(low)
     E.log('mesh', seconds=round(time.time() - t0, 1), **mesh)
     r = W.reference(dense, low, vis, size)
     E.log('reference', reached=r['reached'])
@@ -441,7 +469,7 @@ def main():
         image = E.image_array(A.image_of(old))
         if low is dense and not np.allclose(corners(old), corners(low), atol=1e-4):
             raise RuntimeError('the shipped mesh is not the source mesh')
-        rold = r if low is dense else W.reference(dense, old, visible(old), size)
+        rold = r if low is dense else W.reference(dense, old, shares(old), size)
         metrics['before'] = {'px': len(image), 'tris': len(old.data.polygons), **({} if low is dense else {'distance': distance(base, old, size)}),
                              **W.score(rold, image, A.loop_uvs(old) * len(image))}
         E.log('before', **metrics['before'])

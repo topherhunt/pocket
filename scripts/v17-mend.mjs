@@ -1,7 +1,7 @@
 // Breaks straight walls and presses small shelves out of v17's reduced mesh, each where it is and nowhere else (design/pocket/23-terrain-v17.md, The mesh mends itself).
 import { straights } from './v17-mesh.mjs'
 import { chip } from '../src/v17/chip.js'
-import { ROCK, floors, decimate } from '../src/v17/tiles.js'
+import { ROCK, floors, decimate } from '../src/v17/simplify.js'
 
 const CRACKS = { rounds: 20, fine: 4, strict: 1.1, bar: 2 } // straight walls are sought this many times closer than the shape gate does, held this much nearer to its limit, and cracked over again up to so many times, never where one of the last `bar` rounds made its own
 const ROUND = { look: 14, loose: 4, press: 2, tall: 3 } // how far (m) round a crack walls are sought again, and the mesh is reduced again; and how far round a shelf, and up and down from it, it is pressed

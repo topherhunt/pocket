@@ -20,10 +20,10 @@ function heaviest(pairs, x, z) {
   return Math.max(...view)
 }
 
-/** index: the pack's index.json. -> pick(x, y, z, reach): a list of [tile, how many of its indices to draw, from which]. Where a view would go over the budget every level is drawn in closer until it does not. reach: over 1, how many times further out each level is kept, whatever it costs. */
-export function makePick({ levels, tiles, far }) {
+/** What one pack draws with its levels kept `reach` times as far out. */
+function chooser({ levels, tiles }, far) {
   const at = new Map([...tiles, ...far].map((t) => [key(t.l, t.x, t.z), t])), roots = tiles.filter((t) => t.l === levels.length - 1)
-  const choose = (x, y, z, reach) => {
+  return (x, y, z, reach) => {
     const out = [], on = new Set()
     const visit = (t) => {
       if (t.l > 0 && Math.hypot(gap(t.x, x, t.x + t.s), gap(t.y0, y, t.y1), gap(t.z, z, t.z + t.s)) < levels[t.l].near * reach) { for (let c = 0; c < 4; c++) { const k = at.get(key(t.l - 1, t.x + ((c & 1) * t.s) / 2, t.z + ((c >> 1) * t.s) / 2)); if (k) visit(k) } return }
@@ -35,6 +35,11 @@ export function makePick({ levels, tiles, far }) {
     const beside = (t, a, b) => on.has(at.get(key(t.l, t.x + a * t.s, t.z + b * t.s)))
     return out.map((t) => { const from = !beside(t, -1, 0) ? 0 : !beside(t, 0, -1) ? t.is[0] : t.is[1]; return [t, (!beside(t, 0, 1) ? t.ni : !beside(t, 1, 0) ? t.is[4] : t.is[3]) - from, from] })
   }
+}
+
+/** packs: the index.json of each pack drawn, a lone one's with the rest of the island round it. -> pick(x, y, z, reach): a list of [tile, how many of its indices to draw, from which]. Where a view would go over the budget every level is drawn in closer until it does not. reach: over 1, how many times further out each level is kept, whatever it costs. */
+export function makePick(...packs) {
+  const each = packs.map((p) => chooser(p, packs.length > 1 ? [] : p.far)), choose = (x, y, z, r) => each.flatMap((f) => f(x, y, z, r))
   return (x, y, z, reach = 1) => {
     let r = reach, pairs = choose(x, y, z, r)
     if (reach <= 1) while (r > 0.1 && heaviest(pairs, x, z) > BUDGET) { r *= EASE; pairs = choose(x, y, z, r) }

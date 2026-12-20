@@ -3,12 +3,14 @@
 // work dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in models.html#<id>.
 // A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/. A creature or person takes two into
 // tmp/rigs/<id>/: adaptive_lod.py makes the triangles in shape/, then rig_texels.py gives them their texture.
-//   node tools/mesh/adaptive/build.mjs [--compare] [--texels] [id ...] [-- extra adaptive_lod.py args]
+//   node tools/mesh/adaptive/build.mjs [--cloud] [--compare] [--texels] [id ...] [-- extra adaptive_lod.py args]
+// --cloud runs every Blender on Modal, all at once (tools/cloud/run.py; design/43-remesh.md "In the cloud"), and only installs here.
 // --compare also scores the prop that ships now, into its metrics.json's `before`. --texels keeps an installed rig's triangles, so its
 // binding and clips stand, and only textures it again.
 import { spawn, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { createInterface } from 'node:readline'
 import { blenderBinary } from '../../creatures/blend-rig.mjs'
 import { PAD, TILE } from '../../creatures/ship-roster.mjs'
 import { PROPS, shipTexPx } from '../../props/gen/prop-roster.mjs'
@@ -90,22 +92,25 @@ function rssKb(pid) {
   }
 }
 
-async function runOne(a, extra) {
+/** An asset's Blender runs, in order, as [script, args]. */
+function stagesOf(a, extra) {
   const out = path.join(ROOT, a.out), dense = path.join(ROOT, a.dense)
   fs.mkdirSync(out, { recursive: true })
   if (a.plan) {
     const rig = a.rig ? ['--rig', path.join(ROOT, a.rig), '--head-bone', a.headBone, '--rig-yaw', String(a.rigYaw)] : []
-    if (!texels) await runBlender(a, 'adaptive_lod.py', ['--dense', dense, '--current', path.join(ROOT, a.current), '--tris', String(a.tris), '--out', path.join(out, 'shape'), ...rig, ...extra])
-    return runBlender(a, 'rig_texels.py', ['--dense', dense, '--mesh', texels ? path.join(ROOT, a.install) : path.join(out, 'shape/mesh.glb'), '--px', String(a.shipTex), '--out', out, ...rig])
+    const shape = ['adaptive_lod.py', ['--dense', dense, '--current', path.join(ROOT, a.current), '--tris', String(a.tris), '--out', path.join(out, 'shape'), ...rig, ...extra]]
+    return [...(texels ? [] : [shape]), ['rig_texels.py', ['--dense', dense, '--mesh', texels ? path.join(ROOT, a.install) : path.join(out, 'shape/mesh.glb'), '--px', String(a.shipTex), '--out', out, ...rig]]]
   }
   const shipped = path.join(ROOT, `public/gen-props/${a.id}.glb`), source = a.low ? path.join(out, 'source.glb') : dense
   if (a.low) writeLowSource(dense, source, a.spec)
-  return runBlender(a, 'still.py', ['--dense', source, ...a.metres.map(String), '--px', String(a.shipTex), '--out', out, ...(a.tris ? ['--tris', String(a.tris)] : []),
-    ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])])
+  return [['still.py', ['--dense', source, ...a.metres.map(String), '--px', String(a.shipTex), '--out', out, ...(a.tris ? ['--tris', String(a.tris)] : []),
+    ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])]]]
 }
 
+const blenderArgs = (script, scriptArgs) => ['--background', '--factory-startup', '--python-exit-code', '1', '--python', path.join(import.meta.dirname, script), '--', ...scriptArgs]
+
 function runBlender(a, script, scriptArgs) {
-  const args = ['--background', '--factory-startup', '--python-exit-code', '1', '--python', path.join(import.meta.dirname, script), '--', ...scriptArgs]
+  const args = blenderArgs(script, scriptArgs)
   return new Promise((resolve, reject) => {
     const t0 = Date.now()
     const child = spawn(blenderBinary(), args, { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -134,6 +139,31 @@ function runBlender(a, script, scriptArgs) {
   })
 }
 
+// Every Blender at once on Modal, each asset installed as it lands; resolves to the ids that failed.
+function runCloud(assets, extra) {
+  const pythons = ['tools/mesh', 'tools/mesh/adaptive'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.py')).map(f => `${d}/${f}`))
+  const jobs = assets.map(a => {
+    const stages = stagesOf(a, extra)
+    const inputs = stages.flatMap(s => s[1]).filter(s => s.startsWith(ROOT) && fs.statSync(s, { throwIfNoEntry: false })?.isFile()).map(f => path.relative(ROOT, f))
+    return { id: a.id, on: 'blender', files: [...new Set([...pythons, ...inputs])], out: a.out, cmds: stages.map(s => ['blender', '--threads', '8', ...blenderArgs(...s).map(v => v.startsWith(ROOT) ? `/repo${v.slice(ROOT.length)}` : v)]) }
+  })
+  const list = path.join(ROOT, `tmp/cloud-jobs-${process.pid}.json`)
+  fs.writeFileSync(list, JSON.stringify(jobs))
+  const waiting = new Map(assets.map(a => [a.id, a]))
+  return new Promise((resolve, reject) => {
+    const child = spawn('modal', ['run', 'tools/cloud/run.py', '--jobs', list], { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] })
+    child.on('error', reject)
+    createInterface({ input: child.stdout }).on('line', line => {
+      if (!line.startsWith('cloud: ')) return console.log(line)
+      const { id, code, seconds, cpu, tail } = JSON.parse(line.slice(7))
+      console.log(`${id}: exit ${code}, ${seconds} s in the cloud, ${cpu} s of CPU`)
+      if (code !== 0) return console.error(tail)
+      install(waiting.get(id))
+      waiting.delete(id)
+    }).on('close', () => { fs.rmSync(list); resolve([...waiting.keys()]) })
+  })
+}
+
 function install(a) {
   const { rms, detail, fill } = JSON.parse(fs.readFileSync(path.join(ROOT, a.out, 'metrics.json'))).textures.mesh
   stampGlb(path.join(ROOT, a.out, 'mesh.glb'), path.join(ROOT, a.install), { rms, detail, fill })
@@ -141,20 +171,20 @@ function install(a) {
 
 const sep = process.argv.indexOf('--')
 const args = process.argv.slice(2, sep < 0 ? undefined : sep)
-const compare = args.includes('--compare'), texels = args.includes('--texels')
+const cloud = args.includes('--cloud'), compare = args.includes('--compare'), texels = args.includes('--texels')
 const ids = args.filter(a => !a.startsWith('--'))
 const extra = sep < 0 ? [] : process.argv.slice(sep + 1)
 const picked = ids.length ? ids.map(assetOf) : SHIPPED.filter(a => (!texels || a.plan) && (!exists(a.install) || glbJson(a.install).asset.extras?.mesh?.method !== METHOD))
 // Every asset models.html shows is in a review batch (tools/assets/batch.mjs); plants are not shown there.
 const batches = batchOf(), untagged = picked.filter(a => a.kind !== 'plant' && !batches.has(a.id)).map(a => a.id)
 if (untagged.length) throw new Error(`build: ${untagged.join(' ')} in no review batch; tag them first: node tools/assets/batch.mjs --note "<what they are>" ${untagged.join(' ')}`)
-console.log(`${picked.length} assets to build, ${JOBS} at a time`)
-const failed = []
-const queue = [...picked]
+console.log(`${picked.length} assets to build, ${cloud ? 'in the cloud' : `${JOBS} at a time`}`)
+const failed = cloud ? await runCloud(picked, extra) : []
+const queue = cloud ? [] : [...picked]
 await Promise.all(Array.from({ length: JOBS }, async () => {
   for (let a; (a = queue.shift());) {
     try {
-      await runOne(a, extra)
+      for (const stage of stagesOf(a, extra)) await runBlender(a, ...stage)
       install(a)
     } catch (e) {
       console.error(e.message)

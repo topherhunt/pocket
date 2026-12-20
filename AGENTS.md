@@ -20,6 +20,7 @@ No generated mesh ships without it: creature, person, prop, building or plant (`
 
 On 2026-12-18 the Mac crashed and took every session's running work with it. Several sessions were running mesh, rig and terrain jobs at once, macOS had just killed about 100 idle processes for memory, and the memory controller then reported a fatal error. The cause is unproven, hardware included, but the load is the part we control.
 
+- **Send it to the cloud if it can go.** `node tools/mesh/adaptive/build.mjs --cloud <ids>` builds meshes on Modal, and `tools/cloud/run.py` takes any other job. Every session shares one $10 limit, so tell Topher the expected cost first.
 - **Look before starting a heavy job** (Blender, a mesh build, a terrain bake): `uptime` and `memory_pressure`. Run one heavy job per session, under a 4 GB cap, and wait if other sessions already have several going.
 - **Launch no programs in a tight loop.** A memory watchdog reads `/bin/ps` by its full path, once a second at most: from node, a bare `ps` is tried in every `PATH` folder, and each miss costs a process ID, about ten a call. Never wait by launching `sleep`: use `setTimeout`, or `Atomics.wait` where the code is synchronous.
 - **Expect to be cut off.** A job over about 20 minutes writes what it has finished as it goes and can start again from there, and it replaces the last good output only once the new one is whole.

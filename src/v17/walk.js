@@ -1,6 +1,6 @@
 // Who can walk where on the v17 relief: zones of ground walked freely both ways, the drops and links between them, and the repairs that leave no trap. Three-free.
 import { pieces, distances } from './grid.js'
-import { RES, WADE, walls, deal, pinches, ledges, classify, vote, relax, rules, changed } from './relief.js'
+import { RES, SPLIT, WADE, walls, deal, pinches, ledges, classify, vote, relax, giveWay, rules, changed } from './relief.js'
 
 const UP = 0.95 // the highest step counted as climbed (m)
 const SAFE = 2.5, FALL = 4.15 // a drop this high is surely survived (m); one under FALL may be, so nothing may be trapped below it
@@ -227,7 +227,7 @@ function least(G, Z, a, b) {
   return best
 }
 
-/** Holds every gate the plan levelled its rooms for. */
+/** Holds every gate the plan levelled its rooms for. One whose floors stand a wall apart is none: the plan reads its planes, and the shore's bank cuts a room far below its own. */
 export function planGates(G, E, links) {
   const at = new Map()
   for (let e = 0; e < E.n; e++) { const k = `${G.room[E.a[e]]}:${G.room[E.b[e]]}`; if (!at.has(k)) at.set(k, []); at.get(k).push(e) }
@@ -237,7 +237,7 @@ export function planGates(G, E, links) {
     if (!list) continue
     let best = -1, bd = Infinity
     for (const e of list) { const k = E.a[e], d = Math.hypot((k % G.w) * RES + G.x0 - l.ax, Math.floor(k / G.w) * RES + G.z0 - l.az); if (d < bd) { bd = d; best = e } }
-    if (bd < 8) { gateAt(G, E, best); held++ }
+    if (bd < 8 && Math.abs(G.y[E.b[best]] - G.y[E.a[best]]) < SPLIT[1]) { gateAt(G, E, best); held++ }
   }
   return held
 }
@@ -305,5 +305,6 @@ export function join(G, E, firm, roots, { rounds = 14, log = () => {}, links = [
     vote(G, E, 2); relax(G, E, firm, { only: changed(G, E, a) })
     const b = rules(E)
     classify(G, E, 2); relax(G, E, firm, { only: changed(G, E, b) })
+    giveWay(G, E, firm, 2)
   }
 }

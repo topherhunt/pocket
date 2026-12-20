@@ -12,11 +12,12 @@ export const WADE = 1 // the deepest water walked (m)
 const BANK = [2, 0.15, 0.4] // a pool's bank: how wide (m), and how far over the water, least and the spread on top of that
 const SPILL = 60 // the most ground (m²) a pool runs into where its bank is open
 const GRADE = 0.34 // the steepest a floor lies (rise over run): 19 degrees, so the mesh's own error leaves it short of the 25 nobody can read
-const STAIR = { steep: 0.45, least: 10, riser: 0.85, tread: 0.25, fade: 2 } // ground the rules leave steeper than this over this many cells goes down in steps: their height (m), the share of the slope left on a tread, and how far (cells) round about they fade out
+const STEEP = { fall: 0.45, over: 4, least: 48 } // no floor falls this much, read over this far either way (cells), on this many cells together: near a climb each, that is a stair
+const GIVE = { near: 6, gates: 2 } // how near (cells) steep ground a border gives way to it, and after how many rounds its gates do too
 // Ledge classes: what a step (m) across a border is held to. 0 climbed, 1 dropped, 2 a wall. Each is a little inside its legal band, so the mesh's own rounding stays legal.
 const HOLD = [[-0.8, 0.8], [2.25, 2.4], [4.5, Infinity]]
 const HOLD2 = [[-0.95, 0.95], [2.15, 2.5], [4.4, Infinity]], BACK = [1, 2] // the same for the cells this many further back on each side, so that no step is only a lip on sloping floors
-const SPLIT = [1.4, 3.2] // the steps (m) at which a border is read as a drop, and as a wall
+export const SPLIT = [1.4, 3.2] // the steps (m) at which a border is read as a drop, and as a wall
 const PASS = 0.55 // how fast (m per m along it) a ledge passes from one class to the next
 const BLOCK = 16 // the ground is settled in blocks this many cells wide, and only where something moves
 const WELD = 0.4 // a step under this is no ledge: the floors run together
@@ -424,36 +425,36 @@ export function relax(G, E, firm, { sweeps = 60, only = null } = {}) {
   return s
 }
 
-/** Breaks ground that lies too steep to read, where ledges held close together leave it no other way, into steps a body climbs. No ledge leaves its class for it. Returns the cells moved. */
-export function terrace(G, E, firm) {
-  const { w, h, n, room, y, wl, slide, S } = G, on = new Uint8Array(n), was = new Map(), low = (k) => room[k] < 0 || y[k] < wl[k] - WADE
-  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
-    const k = j * w + i
-    if (low(k) || slide[k]) continue
-    const near = [y[k + 1] - y[k], y[k] - y[k - 1], y[k + w] - y[k], y[k] - y[k - w]]
-    if (near.every((v) => Math.abs(v) < 0.6) && Math.hypot(near[0] + near[1], near[2] + near[3]) > 2 * RES * STAIR.steep) on[k] = 1
-  }
-  const P = pieces(w, h, (k) => on[k] === 1, () => true)
-  for (let k = 0; k < n; k++) if (on[k] && P.size[P.of[k]] < STAIR.least) on[k] = 0
-  const { d } = distances(on, w, h)
-  for (let k = 0; k < n; k++) {
-    const m = 1 - Math.sqrt(d[k]) / (STAIR.fade + 1)
-    if (m <= 0 || firm[k] || slide[k] || low(k)) continue
-    const p = 0.35 * noise2((G.x0 + (k % w) * RES) / 3.5, (G.z0 + Math.floor(k / w) * RES) / 3.5, S + 88), at = STAIR.riser * (Math.round(y[k] / STAIR.riser + p) - p)
-    was.set(k, y[k]); y[k] += m * (1 - STAIR.tread) * (at - y[k])
-  }
-  for (let more = true; more;) {
-    more = false
+/** Where a room's borders hold it steeper than a floor may lie, they give way rather than the floor: they open until it lies right, and each is read again as the ledge it then makes. Gates give way only once nothing else will. Returns the ground left steep, round by round (cells). */
+export function giveWay(G, E, firm, rounds = 5) {
+  const { w, h, room, y } = G, left = []
+  for (let i = 0; i < rounds; i++) {
+    const on = steep(G)
+    left.push(on.reduce((a, v) => a + v, 0))
+    if (!left[i]) break
+    const { d, near } = distances(on, w, h), was = rules(E), open = []
     for (let e = 0; e < E.n; e++) {
-      const a = E.a[e], b = E.b[e]
-      if (!was.has(a) && !was.has(b)) continue
-      const H = E.pin[e] && E.q[e] === 0 ? GATE : HOLD2[Math.abs(E.q[e])], s = Math.abs(y[b] - y[a]), v = Math.abs((was.get(b) ?? y[b]) - (was.get(a) ?? y[a]))
-      if ((s >= H[0] && s <= H[1]) || Math.abs(s - v) < 1e-3) continue
-      for (const k of [a, b]) if (was.has(k)) { y[k] = was.get(k); was.delete(k) }
-      more = true
+      if (E.slide[e] || (E.pin[e] && i < GIVE.gates)) continue
+      for (const k of [E.a[e], E.b[e]]) if (d[k] <= GIVE.near ** 2 && room[near[k]] === room[k]) { open.push(e); E.free[e] = Infinity; E.pin[e] = 0; break }
     }
+    if (!open.length) continue
+    relax(G, E, firm, { only: changed(G, E, was) })
+    const opened = rules(E)
+    for (const e of open) { let v = y[E.b[e]] - y[E.a[e]], c = 1; for (let p = E.near.at[e]; p < E.near.at[e + 1]; p++) { const f = E.near.list[p]; v += y[E.b[f]] - y[E.a[f]]; c++ } E.q[e] = classOf(v / c) }
+    vote(G, E)
+    relax(G, E, firm, { only: changed(G, E, opened) })
   }
-  return was.size
+  return left
+}
+
+/** 1 where a floor lies steeper than STEEP over some 4 m, on ground enough to notice. */
+function steep({ w, h, n, room, y, wl, slide }) {
+  const on = new Uint8Array(n), low = (k) => room[k] < 0 || y[k] < wl[k] - WADE, r = STEEP.over
+  const fall = (k, o) => { const a = room[k + o] === room[k] ? k + o : k, b = room[k - o] === room[k] ? k - o : k; return a === b ? 0 : (y[a] - y[b]) / ((a === k || b === k ? 1 : 2) * r * RES) }
+  for (let j = r; j < h - r; j++) for (let i = r; i < w - r; i++) { const k = j * w + i; if (!low(k) && !(slide && slide[k]) && Math.hypot(fall(k, 1 * r), fall(k, w * r)) > STEEP.fall) on[k] = 1 }
+  const P = pieces(w, h, (k) => on[k] === 1, () => true)
+  for (let k = 0; k < n; k++) if (on[k] && P.size[P.of[k]] < STEEP.least) on[k] = 0
+  return on
 }
 
 /** Lets a pool run into the dips beside it that its banks left open, where they hold it and are shallow enough to wade. Returns { cells, open }: the cells it wet, and those still beside lower dry ground. */

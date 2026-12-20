@@ -1,17 +1,18 @@
-// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, nothing is generated here. URL: ?w=<pack name, default s0>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, nothing is generated here. URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { makePick } from './pick.js'
+import { HALF } from '../v16/world.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
-let camText = ''
+let camText = '', news = '' // news: what the readout adds once a newer bake is on disk, or a sector will not load
 // The readout's cam=... line to the clipboard: the button, or C while the mouse is captured.
 const copyCoords = () => navigator.clipboard.writeText(camText).then(() => { copyCam.textContent = 'Copied'; setTimeout(() => { copyCam.textContent = 'Copy my coords' }, 1200) })
 copyCam.addEventListener('click', copyCoords)
-const togglePaths = hud.querySelector('.qa-toggle-paths')
+const togglePaths = hud.querySelector('.qa-toggle-paths'), layerBar = hud.querySelector('.qa-layers')
 if (q.get('hud') === '0') hud.style.display = 'none'
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
@@ -54,16 +55,18 @@ const NOISE = /* glsl */ `
 `
 
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
-const floorMaps = { uFloor: { value: null }, uLight: { value: null }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 } }
-const land = new THREE.ShaderMaterial({
-  uniforms: { ...shared, ...floorMaps },
+// Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m past its own sector's border (uOwn; -1: alone, drawn whole).
+const OVER = 4, owners = { uOwners: { value: null } }
+const landOf = () => new THREE.ShaderMaterial({
+  uniforms: { ...shared, ...owners, uFloor: { value: null }, uLight: { value: null }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
     attribute vec4 color; attribute vec4 aux; attribute float beds;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying float vBeds;
     void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xyz; vNor = normal; vCol = color; vAux = aux; vBeds = beds; gl_Position = projectionMatrix * viewMatrix * w; }
   `,
   fragmentShader: /* glsl */ `
-    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight; uniform vec4 uMap; uniform float uRes;
+    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners; uniform vec4 uMap; uniform float uRes, uOwn;
+    bool mine(vec2 p) { float s = floor(texture2D(uOwners, p / ${(2 * HALF).toFixed(1)} + 0.5).r * 255.0 + 0.5); return s == uOwn || s > 250.0; }
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying float vBeds;
     ${NOISE}
     // The close-up grain on top of the baked colour; the one place a detail texture would replace.
@@ -87,6 +90,7 @@ const land = new THREE.ShaderMaterial({
       return mix(mix(vec3(0.11, 0.17, 0.33), vec3(0.2, 0.28, 0.46), n.y * n.y) * tint, vec3(2.3, 2.15, 1.95) * tint, lit * lit);
     }
     void main() {
+      if (uOwn >= 0.0 && !mine(vPos.xz) && !mine(vPos.xz + vec2(${OVER.toFixed(1)}, 0.0)) && !mine(vPos.xz - vec2(${OVER.toFixed(1)}, 0.0)) && !mine(vPos.xz + vec2(0.0, ${OVER.toFixed(1)})) && !mine(vPos.xz - vec2(0.0, ${OVER.toFixed(1)}))) discard;
       // Where aux.a marks a floor the maps own colour, light and snow; texel centres sit on the grid points.
       float fl = step(0.5, vAux.a);
       vec2 uv = ((vPos.xz - uMap.xy) / uRes + 0.5) / uMap.zw;
@@ -135,9 +139,9 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(8000, 32, 16), new THREE.Sha
 }))
 scene.add(sky)
 
-// The pack, fetched once. pack.land is the one ArrayBuffer every tile geometry views.
+// A pack, fetched once. Its `land` is the one ArrayBuffer every tile geometry views.
 const BAKE = 'node scripts/v17-bake.mjs --sector'
-let pack = null
+const packs = []
 async function fetchPack(name) {
   const base = `/world-v17/${name}`
   let got = 0, baked = null
@@ -146,13 +150,13 @@ async function fetchPack(name) {
     if (!r.ok) throw new Error(`no ${file} in public/world-v17/${name}. Bake it: ${BAKE} ${name.slice(1)} --name ${name}`)
     if (kind === 'json') baked = r.headers.get('Last-Modified')
     const v = kind === 'json' ? await r.json() : kind === 'image' ? await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }) : await r.arrayBuffer()
-    hudText.textContent = `Loading ${name}: ${++got} of 7 files`
+    hudText.textContent = `Loading ${name}: ${++got} of 7 files${all ? `, sector ${packs.length + 1} of 10` : ''}`
     return v
   }
   const [index, land, floor, light, waterBin, trees, graph] = await Promise.all([get('index.json', 'json'), get('land.bin'), get('floor.webp', 'image'), get('light.webp', 'image'), get('water.bin'), get('trees.bin'), get('graph.bin')])
   // What the two gates failed this bake on. No file: not run on it yet.
   const gates = await Promise.all(['walk', 'shape'].map(async (g) => { const r = await fetch(`${base}/${g}-gate.json`); return r.ok ? r.json() : null }))
-  return { name, base, baked, gates, index, land, floor, light, waterBin, trees, graph, group: new THREE.Group(), paths: null }
+  return { name, base, baked, gates, index, land, floor, light, waterBin, trees, graph, group: new THREE.Group(), material: landOf(), rock: { index, land, grid: null }, layer: null, placed: new THREE.Group(), pools: new THREE.Group(), paths: null }
 }
 function mapTexture(img) {
   const t = new THREE.Texture(img)
@@ -166,7 +170,7 @@ const reach = Number(q.get('detail') ?? 1) // ?detail=2 keeps each level twice a
 let shown = []
 function tileMesh(t) {
   if (t.mesh) return t.mesh
-  const b = pack.land, nv = t.nv, o = t.at, g = new THREE.BufferGeometry()
+  const { pack } = t, b = t.land, nv = t.nv, o = t.at, g = new THREE.BufferGeometry()
   const pos = new THREE.InterleavedBuffer(new Uint16Array(b, o, nv * 4), 4)
   g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('beds', new THREE.InterleavedBufferAttribute(pos, 1, 3, true))
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + nv * 8, nv * 4), 4, true))
@@ -174,7 +178,7 @@ function tileMesh(t) {
   g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 16, nv * 4), 4, true))
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o + nv * 20, t.ni), 1))
   g.boundingBox = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 1, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), Math.sqrt(3) / 2)
-  const m = new THREE.Mesh(g, land), w = t.s * 1.25
+  const m = new THREE.Mesh(g, pack.material), w = t.s * 1.25
   m.position.set(t.x - t.s / 8, t.y0, t.z - t.s / 8); m.scale.set(w, Math.max(t.y1 - t.y0, 1e-3), w)
   m.visible = false; pack.group.add(m)
   return (t.mesh = m)
@@ -185,7 +189,44 @@ function lod() {
   for (const [t, n, from] of next) { const m = tileMesh(t); m.visible = true; m.geometry.setDrawRange(from, n) }
   shown = next
 }
-// The ground's triangles in view.
+
+// The layers under the finished ground (scripts/v17-layers.mjs), each with levels of its own: keys 1 to 5, or layer= in the URL. 4 is the slabs as the plan laid them and, pressed again, as the solver settled them; 5 is the finished ground, the only one that needs no fetching.
+const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Landforms'], ['coast', '3 Coast'], ['planned', '4 Slabs, planned'], ['settled', '4 Slabs, settled'], ['finished', '5 Finished']]
+let layer = 'finished', turn = 0
+const viewOf = (p) => p.layer ?? p.rock
+function drawn() {
+  for (const p of packs) { p.placed.visible = !p.layer; p.pools.visible = !p.layer || p.layer.pools }
+  pick = makePick(...packs.map((p) => viewOf(p).index))
+}
+function drop(p) {
+  if (!p.layer) return
+  for (const t of p.layer.index.tiles) if (t.mesh) { p.group.remove(t.mesh); t.mesh.geometry.dispose() }
+  shown = shown.filter(([t]) => !p.layer.index.tiles.includes(t)); p.layer = null
+}
+async function fetchLayer(p, name) {
+  const base = `/world-v17/layers/${p.name}`, how = `no layers of ${p.name} yet. Make them: node scripts/v17-layers.mjs ${p.name.slice(1)}`, [a, b] = await Promise.all([fetch(`${base}/index.json`), fetch(`${base}/${name}.gz`)])
+  if (!a.ok || !b.ok) throw new Error(how)
+  const book = await a.json(), land = await new Response(b.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), { tiles } = book.layers[name]
+  for (const t of tiles) { t.pack = p; t.land = land }
+  return { name, index: { ...p.index, levels: book.levels, tiles }, land, grid: null, pools: name === 'planned' || name === 'settled' }
+}
+/** Draws one layer of every pack loaded, each as it arrives. */
+async function openLayer(name) {
+  if (!LAYERS.some(([n]) => n === name)) throw new Error(`layer=${name}: there are ${LAYERS.map(([n]) => n).join(', ')}`)
+  const mine = ++turn
+  layer = name
+  for (const b of layerBar.querySelectorAll('button')) b.disabled = b.dataset.layer === name
+  if (name === 'finished') q.delete('layer'); else q.set('layer', name)
+  history.replaceState(null, '', `?${q}`)
+  news = ''; spinner.hidden = false; window.__idle = false
+  try { for (let i = 0; i < packs.length; i++) { if ((packs[i].layer ? packs[i].layer.name : 'finished') === name) continue; const v = name === 'finished' ? null : await fetchLayer(packs[i], name); if (mine !== turn) return; drop(packs[i]); packs[i].layer = v; drawn() } } catch (e) { if (mine === turn) news = `\n${e.message}` }
+  if (mine === turn) { spinner.hidden = !loading; window.__idle = !loading }
+}
+for (const [name, text] of LAYERS) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-layer qa-layer-${name}`; b.dataset.layer = name; b.textContent = text; b.disabled = name === layer; b.addEventListener('click', () => openLayer(name)); layerBar.append(b) }
+
+// The ground's triangles in view, and what else was drawn this frame: its pieces tell as they are drawn.
+const tally = { placed: 0, paths: 0 }
+const counted = (group, kind) => group.traverse((m) => { if (m.geometry) m.onAfterRender = () => { const g = m.geometry; tally[kind] += ((g.index ?? g.attributes.position).count / 3) * (m.isInstancedMesh ? m.count : g.isInstancedBufferGeometry ? g.instanceCount : 1) } })
 const cone = new THREE.Frustum(), seen = new THREE.Box3(), both = new THREE.Matrix4()
 function inView() {
   cone.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
@@ -195,20 +236,22 @@ function inView() {
 }
 
 // Trees and the rest of what is placed come from the pack. One group holds everything but the sea.
-function loadPack() {
-  const { index } = pack
+function loadPack(pack) {
+  const { index } = pack, land = pack.material
+  for (const t of [...index.tiles, ...index.far]) { t.pack = pack; t.land = pack.land }
   land.uniforms.uFloor.value = mapTexture(pack.floor); land.uniforms.uLight.value = mapTexture(pack.light)
   const M = index.map
   if (pack.floor.width !== M.w || pack.floor.height !== M.h || pack.light.width !== M.w || pack.light.height !== M.h) throw new Error(`floor.webp / light.webp are ${pack.floor.width}x${pack.floor.height} / ${pack.light.width}x${pack.light.height}, index.json map says ${M.w}x${M.h}`)
   land.uniforms.uMap.value.set(M.x0, M.z0, M.w, M.h); land.uniforms.uRes.value = M.res
-  pick = makePick(index)
+  if (all) land.uniforms.uOwn.value = index.sectors[0]
+  packs.push(pack); drawn()
   for (const w of index.water) {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pack.waterBin, w.at, w.n), 3))
-    pack.group.add(new THREE.Mesh(g, water))
+    pack.pools.add(new THREE.Mesh(g, water))
   }
-  scene.add(pack.group)
-  dress(pack)
+  pack.group.add(pack.placed, pack.pools); scene.add(pack.group)
+  dress(pack); counted(pack.placed, 'placed')
 }
 
 // Trees and boulders: trees.bin holds x, y, z, height, kind each (kind = biome for a tree, 8 + biome for a boulder), drawn in 256 m blocks so the far ones cull. Three unit-height shapes; leaf is 0 on a trunk and 1 elsewhere; foliage normals are rounded, a boulder keeps its facets.
@@ -258,7 +301,7 @@ const treeMat = new THREE.ShaderMaterial({
 })
 // A layer's trees and what is built on its ground, added to its group.
 function dress(L) {
-const { index, group: scene } = L
+const { index, placed: scene } = L
 if (q.get('trees') !== '0') {
   const t = new Float32Array(L.trees), n = t.length / 5, rnd = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v) }
   const blocks = new Map()
@@ -372,10 +415,13 @@ function pathLines(positions, color) {
   }
   return out
 }
-async function showPaths() {
-  const L = pack
-  if (L.paths) { L.paths.visible = !L.paths.visible; togglePaths.textContent = L.paths.visible ? 'Hide paths' : 'Show paths'; return }
-  togglePaths.textContent = 'Loading paths'
+let pathsOn = false
+function showPaths() {
+  pathsOn = !pathsOn; togglePaths.textContent = pathsOn ? 'Hide paths' : 'Show paths'
+  for (const p of packs) { if (pathsOn) makePaths(p); if (p.paths) p.paths.visible = pathsOn }
+}
+function makePaths(L) {
+  if (L.paths) return
   const g = new Float32Array(L.graph)
   // graph.bin (scripts/v16-graph.mjs): a header of counts, rooms (x, y, z, gx, gz, main), then main ways, other ways, sector bounds, slides and one-way ways as segments.
   const [nr, nm, no, nb, ns, n1] = g, at = { o: 8 }, take = (n, w) => { const p = g.subarray(at.o, at.o + n * w); at.o += n * w; return p }
@@ -405,8 +451,7 @@ async function showPaths() {
   const curtain = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.MeshBasicMaterial({ color: 0xff3fb4, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
   curtain.frustumCulled = false
   paths.add(curtain)
-  L.group.add(paths)
-  togglePaths.textContent = 'Hide paths'
+  L.group.add(paths); counted(paths, 'paths')
 }
 togglePaths.addEventListener('click', showPaths)
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water)
@@ -419,11 +464,17 @@ const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
 scene.add(sea, deep)
 
 // The ground under (x, z) at or below height y: the highest surface of the level-0 tile there (its triangles decoded once, on first use); NaN where there is none.
-let grid = null
 function groundAt(x, y, z) {
+  const own = all ? ownerAt(x, z) : -1
+  let best = NaN
+  for (const p of packs) if (!all || own === 255 || p.index.sectors[0] === own) { const g = groundIn(viewOf(p), x, y, z); if (!(g <= best) && !Number.isNaN(g)) best = g }
+  return best
+}
+function groundIn(pack, x, y, z) {
+  let { grid } = pack
   if (!grid) {
     const t0 = pack.index.tiles.filter((t) => t.l === 0), s = t0[0].s, ox = Math.min(...t0.map((t) => t.x)), oz = Math.min(...t0.map((t) => t.z))
-    grid = { s, ox, oz, cells: new Map(t0.map((t) => [`${Math.round((t.x - ox) / s)},${Math.round((t.z - oz) / s)}`, t])) }
+    grid = pack.grid = { s, ox, oz, cells: new Map(t0.map((t) => [`${Math.round((t.x - ox) / s)},${Math.round((t.z - oz) / s)}`, t])) }
   }
   const t = grid.cells.get(`${Math.floor((x - grid.ox) / grid.s)},${Math.floor((z - grid.oz) / grid.s)}`)
   if (!t) return NaN
@@ -447,12 +498,32 @@ function groundAt(x, y, z) {
   return best
 }
 
+// Which sector owns each 8 m of the island (255: none), as the packs beside each other need to know.
+const all = first === 'all'
+let ownerAt = null
+async function loadOwners() {
+  const r = await fetch('/world-v17/sectors.bin')
+  if (!r.ok) throw new Error(`no sectors.bin in public/world-v17. Any bake writes it: ${BAKE} 0 --name s0`)
+  const at = new Uint8Array(await r.arrayBuffer()), n = Math.sqrt(at.length), t = new THREE.DataTexture(at, n, n, THREE.RedFormat)
+  t.unpackAlignment = 1; t.needsUpdate = true; owners.uOwners.value = t
+  const cell = (v) => Math.max(0, Math.min(n - 1, Math.floor(((v + HALF) / (2 * HALF)) * n)))
+  ownerAt = (x, z) => at[cell(z) * n + cell(x)]
+  // The sectors by how near each comes to the camera.
+  const [x, , z] = (q.get('cam') ?? q.get('eye')?.replace(',', ',0,') ?? '1500,0,-300').split(',').map(Number), far = new Array(10).fill(Infinity)
+  at.forEach((s, k) => { if (s < 10) far[s] = Math.min(far[s], Math.hypot((((k % n) + 0.5) / n) * 2 * HALF - HALF - x, ((Math.floor(k / n) + 0.5) / n) * 2 * HALF - HALF - z)) })
+  return far.map((_, s) => s).sort((a, b) => far[a] - far[b])
+}
+let pack, loading = all
 try {
-  pack = await fetchPack(first)
-  loadPack()
+  const order = all ? await loadOwners() : []
+  pack = await fetchPack(all ? `s${order[0]}` : first)
+  loadPack(pack)
+  // The other sectors follow one at a time, while the first is flown over.
+  if (all) (async () => { for (const s of order.slice(1)) { const p = await fetchPack(`s${s}`); loadPack(p); if (pathsOn) makePaths(p); if (layer !== 'finished') await openLayer(layer) } loading = false; spinner.hidden = true; window.__idle = true })().catch((e) => { news = `\n${e.message}`; spinner.hidden = true; throw e })
 } catch (e) { hud.style.display = ''; hudText.textContent = e.message; spinner.hidden = true; throw e }
-spinner.hidden = true; window.__idle = true
+if (!all) { spinner.hidden = true; window.__idle = true }
 if (q.get('paths') === '1') showPaths()
+if (q.has('layer')) openLayer(q.get('layer'))
 
 // Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
 const st = pack.index.start, STEP = 1, TALL = 1.7
@@ -490,6 +561,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return
   keys.add(e.code)
   if (e.code === 'KeyG') toggleWalk()
+  if (/^Digit[1-5]$/.test(e.code)) openLayer(e.code === 'Digit4' ? (layer === 'planned' ? 'settled' : 'planned') : LAYERS.find(([, t]) => t[0] === e.code[5])[0])
   if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey) copyCoords()
   if (e.code !== 'Space') return
   // Space takes off from a walk; a double tap in flight lands.
@@ -502,12 +574,15 @@ canvas.addEventListener('click', () => { if (document.pointerLockElement !== can
 addEventListener('mousemove', (e) => { if (document.pointerLockElement === canvas) { yaw -= e.movementX * 0.0022; pitch = Math.max(-1.5, Math.min(1.5, pitch - e.movementY * 0.0022)) } })
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix() })
 
-const clock = (t) => new Date(t).toLocaleString('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), fails = pack.gates.flatMap((g) => g ?? [])
-const about = `v17 "${pack.name}", baked ${clock(pack.baked)}, ${fails.length ? `fails: ${fails.join('; ')}` : pack.gates.includes(null) ? 'not checked yet' : 'passed every check'}`
-let news = '' // set once a newer bake of this sector is on disk
-setInterval(async () => { const r = await fetch(`${pack.base}/index.json`, { method: 'HEAD' }); if (r.ok && r.headers.get('Last-Modified') !== pack.baked) news = `\nA NEWER BAKE IS READY (${clock(r.headers.get('Last-Modified'))}): reload the page` }, 30000)
+const clock = (t) => new Date(t).toLocaleString('en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+/** What the readout says of a pack: the one the camera is over. */
+function about(p) {
+  const fails = p.gates.flatMap((g) => g ?? [])
+  return `v17 "${p.name}"${all ? ` of the whole island (${packs.length} of 10 sectors loaded)` : ''}, baked ${clock(p.baked)}, ${fails.length ? `fails: ${fails.join('; ')}` : p.gates.includes(null) ? 'not checked yet' : 'passed every check'}`
+}
+setInterval(async () => { for (const p of packs) { const r = await fetch(`${p.base}/index.json`, { method: 'HEAD' }); if (r.ok && r.headers.get('Last-Modified') !== p.baked) news = `\nA NEWER BAKE OF ${p.name} IS READY (${clock(r.headers.get('Last-Modified'))}): reload the page` } }, 30000)
 const sectors = hud.querySelector('.qa-sectors')
-for (let i = 0; i < 10; i++) { const a = document.createElement('a'); a.href = `?w=s${i}`; a.textContent = `s${i}`; sectors.append(a) }
+for (const [w, text] of [['all', 'island'], ...Array.from({ length: 10 }, (_, i) => [`s${i}`, `s${i}`])]) { const a = document.createElement('a'); a.href = `?w=${w}`; a.textContent = text; sectors.append(a) }
 let last = performance.now(), stamp = 0, ticks = 0
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000), p = camera.position
@@ -541,15 +616,16 @@ function frame(now) {
   aim()
   lod()
   sky.position.copy(p); sea.position.set(p.x, 0, p.z); deep.position.set(p.x, -12, p.z)
+  tally.placed = tally.paths = 0
   renderer.render(scene, camera)
   calm = !settle ? calm + 1 : 0
-  window.__shot = calm >= 3
+  window.__shot = calm >= 3 && spinner.hidden
   if (now - stamp > 500) {
     stamp = now
-    const { triangles, calls } = renderer.info.render
+    const { triangles, calls } = renderer.info.render, k = (n) => `${(n / 1000).toFixed(0)}k`
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`
-    hudText.textContent = `${about}${news}\nground ${(inView() / 1000).toFixed(0)}k triangles in view of ${shown.length} tiles, all ${(triangles / 1000).toFixed(0)}k, ${calls} draw calls\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}; C = copy coords\n${camText}`
+    hudText.textContent = `${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\ntriangles: ground ${k(inView())}${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}, stand-in trees and boulders ${k(tally.placed)}${pathsOn ? `, path overlay ${k(tally.paths)}` : ''}; with sea, sky and ground just out of view ${k(triangles)}, ${calls} draw calls\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}; C = copy coords\n${camText}`
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }
   requestAnimationFrame(frame)

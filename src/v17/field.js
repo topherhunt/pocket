@@ -126,11 +126,11 @@ export function dress(solved) {
 export function makeField(D) {
   const { w, h, x0, z0, y, bio, over, under, step, walls, steps, S } = D, n = w * h, R = { x0, z0, nx: w, nz: h, res: RES }
   const B = makeBuilt(D, D.links)
-  // A column's push is worked out once for all its heights, from the rim down, so no face may lie back further than push() lets it; the last few columns' are kept, as a search looks at their neighbours too.
+  // A column's push is worked out once for all its heights, at its cell's centre, from the rim down, so no face may lie back further than push() lets it; the last few columns' are kept, as a search looks at their neighbours too.
   const deep = 512, kept = Array.from({ length: 256 }, () => ({ p: new Float32Array(deep), o: -1, i: 0, j: 0, top: 0, n: 0 }))
-  const face = (o, k, x, yy, z) => {
+  const face = (o, k, yy) => {
     const c = kept[o & 255], q = o * F
-    if (c.o !== o || c.i !== walls[q + 5] || c.j !== walls[q + 6]) { c.o = o; c.i = walls[q + 5]; c.j = walls[q + 6]; const d = walls[q], b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], b, S) }
+    if (c.o !== o || c.i !== walls[q + 5] || c.j !== walls[q + 6]) { c.o = o; c.i = walls[q + 5]; c.j = walls[q + 6]; const d = walls[q], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], b, S) }
     const t = clamp(c.top - yy / RES, 0, c.n - 1), i = Math.floor(t), f = t - i
     return f > 0 ? c.p[i] + (c.p[i + 1] - c.p[i]) * f : c.p[i]
   }
@@ -140,9 +140,9 @@ export function makeField(D) {
     const s = step[k]
     if (s >= 0) { const q = s * F, u = steps[q], hi = steps[q + 1], lo = steps[q + 2]; d = f > (hi + lo) / 2 ? Math.max(yy - f, Math.min(yy - lo, u)) : Math.max(yy - hi, Math.min(yy - f, u)) }
     const a = under[k]
-    if (a >= 0) d = Math.max(d, Math.min(yy - walls[a * F + 2], walls[a * F] - face(a, k, x, yy, z)))
+    if (a >= 0) d = Math.max(d, Math.min(yy - walls[a * F + 2], walls[a * F] - face(a, k, yy)))
     const b = over[k]
-    if (b >= 0) d = Math.max(yy - walls[b * F + 1], Math.min(d, walls[b * F] - face(b, k, x, yy, z)))
+    if (b >= 0) d = Math.max(yy - walls[b * F + 1], Math.min(d, walls[b * F] - face(b, k, yy)))
     return B ? B.at(k, x, yy, z, d) : d
   }
   return { R, at, bot: D.bot, top: D.top, D, under: B ? B.under : () => 0, built: (k) => (B ? B.cells.has(k) : false) }

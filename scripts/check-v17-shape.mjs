@@ -8,7 +8,7 @@ import { makeGround, unheld, holes, slants, sheets, straights, waists, SLAB, SLA
 const name = process.argv[2]?.startsWith('-') ? 's0' : process.argv[2] ?? 's0', all = process.argv.includes('--list')
 const BANDS = [[1.1, 1.7], [2.6, 3.9]], SHARE = 0.01, BRIEF = 4 // forbidden ledges (m), a tenth of a metre allowed for the mesh's own error; the most of all ledge length they take up; the longest run (m) that only passes from one legal height to another
 const BUDGET = 50000, FOV = 90 // the most terrain triangles in one eye's view, and how wide it sees (degrees)
-const SLIT = 0.15 // the tallest opening a seam may show (m)
+const SLIT = 0.15 // the tallest opening a seam may show, and the furthest a skirt may stand out of its own tile's rock (m)
 
 const failed = []
 const say = (ok, what, list = []) => { if (!ok) failed.push(what); console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${what}`); for (const l of all ? list.slice(0, 60) : list.slice(0, 6)) console.log(`          ${l}`) }
@@ -103,8 +103,10 @@ const { free, held } = unheld({ ...G, x0: G.index.map.x0, z0: G.index.map.z0 }) 
 
 // --- the seams between tiles of unlike levels, as their skirts close them
 {
-  const b = readFileSync(`public/world-v17/${name}/land.bin`), { m2, list } = seams(index, b.buffer.slice(b.byteOffset, b.byteOffset + b.length), SIDES, held), tall = list.filter((g) => g.tall > SLIT)
-  say(!tall.length, `no seam between two levels of detail is open over ${SLIT} m (${tall.length} of their meetings; ${m2.toFixed(1)} m2 in all)`, tall.map((g) => `${g.tall.toFixed(2)} m tall, ${g.m2.toFixed(1)} m2, levels ${g.l} and ${g.m}: ${look(...g.at)}`))
+  const b = readFileSync(`public/world-v17/${name}/land.bin`), { list, out } = seams(index, b.buffer.slice(b.byteOffset, b.byteOffset + b.length), SIDES, held), all = (l) => l.reduce((a, g) => a + g.m2, 0).toFixed(1), told = (g) => `${g.tall.toFixed(2)} m tall, ${g.m2.toFixed(1)} m2, levels ${g.l} and ${g.m}: ${look(...g.at)}`
+  const gaps = list.filter((g) => g.tall > SLIT), proud = out.filter((g) => g.tall > SLIT)
+  say(!gaps.length, `no seam between two levels of detail is open over ${SLIT} m (${gaps.length} of their meetings; ${all(list)} m2 in all)`, gaps.map(told))
+  say(!proud.length, `no skirt stands out of its own tile's rock over ${SLIT} m (${proud.length} of them; ${all(out)} m2 in all)`, proud.map(told))
 }
 
 // --- the budget: the viewer's own choice of tiles, seen on foot and from the air over a spread of rooms

@@ -379,7 +379,7 @@ export function straights(mesh, held, { fine = 1, strict = 1, near = null } = {}
         // Down or up the whole run, and its offsets from the best line through it, against height.
         let sy = 0, so = 0, yy = 0, yo = 0, oo = 0, c = 0, j = i
         for (; j < p.length && Math.abs(p[j][1] - p[i][1]) < RUN[1]; j++) { const y = p[j][1] - p[i][1], u = p[j][o] - p[i][o]; sy += y; so += u; yy += y * y; yo += y * u; oo += u * u; c++ }
-        if (j >= p.length) break
+        if (j >= p.length) continue // a line may run up one wall and down the next, so a later start can still have the whole height
         const vy = yy - sy * sy / c, vo = oo - so * so / c, vx = yo - sy * so / c, rms = Math.sqrt(Math.max(0, vo - vx * vx / vy) / c), at = p[(i + j) >> 1]
         if (rms < UP.rms * strict && held(at[0], at[2], at[1])) { up.push({ at, nx: axis ? 0.9 : 0.4, nz: axis ? 0.4 : 0.9, dir: [0, 1, 0] }); i = j }
       }

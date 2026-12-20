@@ -252,21 +252,44 @@ def footprint(t, gap):
     return m
 
 
+def bits(a):
+    # A mask as one integer, a bit a sample, which shifts and combines far faster than the array.
+    return int.from_bytes(np.packbits(a, bitorder='little').tobytes(), 'little')
+
+
+def rows_of(row, S, n):
+    # row (bits) repeated n times, S bits apart.
+    out, have, unit, size = 0, 0, row, 1
+    while n:
+        if n & 1:
+            out |= unit << have * S
+            have += size
+        n >>= 1
+        if n:
+            unit |= unit << size * S
+            size *= 2
+    return out
+
+
+def runs(m):
+    # Each row's unbroken stretches: row, start, length.
+    d = np.diff(np.pad(m, ((0, 0), (1, 1))).astype(np.int8), axis=1)
+    y, a = np.nonzero(d == 1)
+    return y, a, np.nonzero(d == -1)[1] - a
+
+
 def nest(tri, fc, px, gap, pages=1, angles=16):
     # Largest chart first, each turned and put at the free spot that touches most of what is down. None when one has no room.
     # pages: the map is cut into pages x pages textures that wrap, so a chart stays inside one, as far from its edges as from the map's.
-    S, n = px * CELL, fc.max() + 1
-    used, wall = np.zeros((S, S), np.float32), np.zeros((S, S), np.float32)
-    wall[[0, -1]] = wall[:, [0, -1]] = 1
-    for k in range(1, pages):
-        e = k * S // pages
-        used[[e - 1, e]] = used[:, [e - 1, e]] = 1
-    wall = np.maximum(wall, used)
-    spectrum = lambda m: np.fft.rfft2(m, (S, S))
-    overlap_of = lambda spec, m: np.fft.irfft2(spec * np.conj(spectrum(m)), (S, S))
+    # The pages lie one under another here, S samples wide.
+    S, n = px * CELL // pages, fc.max() + 1
+    tall = pages * pages * S
+    used, touch = np.zeros((tall, S), bool), np.zeros((tall, S), np.uint8)
+    touch[:, [0, -1]] = touch[::S] = touch[S - 1::S] = 1
     size = np.bincount(fc, tri_areas(tri), n)
     span = np.array([np.ptp(tri[fc == c].reshape(-1, 2), axis=0).max() for c in range(n)])
-    out, down, touch = np.zeros_like(tri), spectrum(used), spectrum(wall)
+    out = np.zeros_like(tri)
+    wide = [0]     # wide[k], bit p: something lies within 2^k samples on from p, along its row
     for c in np.argsort(-(size + span * 2)):
         pts = tri[fc == c].reshape(-1, 2)
         d = pts - pts.mean(0)
@@ -278,25 +301,45 @@ def nest(tri, fc, px, gap, pages=1, angles=16):
             z -= z.min(0)
             m = footprint(z.reshape(-1, 3, 2), gap)
             h, w = m.shape
-            if max(h, w) > S // pages:
+            if max(h, w) > S:
                 continue
-            free = overlap_of(down, m.astype(np.float32))[:S - h + 1, :S - w + 1] < 0.5
-            if not free.any():
+            hit = 0
+            for y, a, L in zip(*(v.tolist() for v in runs(m))):
+                k = L.bit_length() - 1
+                while len(wide) <= k:
+                    wide.append(wide[-1] | wide[-1] >> (1 << len(wide) - 1))
+                hit |= wide[k] >> y * S + a
+                if L > 1 << k:
+                    hit |= wide[k] >> y * S + a + L - (1 << k)
+            fits = rows_of(rows_of((1 << S - w + 1) - 1, S, S - h + 1), S * S, pages * pages)
+            free = fits & ~hit
+            if not free:
                 continue
-            ring = np.pad(m, 1)
-            ring = (grown(ring) & ~ring).astype(np.float32)
-            contact = np.roll(overlap_of(touch, ring), (1, 1), (0, 1))[:S - h + 1, :S - w + 1] / ring.sum()
-            contact = np.where(free, contact, -1)
-            y, x = divmod(contact.argmax(), contact.shape[1])
-            if best is None or contact[y, x] > best[0]:
-                best = (contact[y, x], x, y, z.reshape(-1, 3, 2), (h, w))
+            # Only a spot beside a taken one can touch anything.
+            near = ~free & (1 << tall * S) - 1
+            near |= near >> 1 | near << 1
+            free &= near | near >> S | near << S | (1 << S) - 1 | (1 << S) - 1 << (tall - 1) * S
+            b = np.frombuffer(free.to_bytes(tall * S // 8, 'little'), np.uint8)
+            at = np.flatnonzero(b)
+            r, q = np.nonzero(np.unpackbits(b[at, None], axis=1, bitorder='little'))
+            at = at[r] * 8 + q
+            ry, rx = np.nonzero(grown(m) & ~m)
+            contact, flat = np.zeros(len(at), np.int32), touch.ravel()
+            for o in (ry * S + rx).tolist():
+                contact += flat[at + o]
+            j = contact.argmax()
+            share = contact[j] / len(ry)
+            if best is None or share > best[0]:
+                best = (share, *divmod(int(at[j]), S), z.reshape(-1, 3, 2), (h, w))
         if best is None:
             return None
-        _, x, y, z, (h, w) = best
-        out[fc == c] = z + (np.array([x, y]) + gap + 1) / CELL
+        _, y, x, z, (h, w) = best
+        p = y // S
+        out[fc == c] = z + (np.array([x, y - p * S]) + np.array([p % pages, p // pages]) * S + gap + 1) / CELL
         # Laid down without its gap: the next chart brings its own.
-        used[y:y + h, x:x + w] = np.maximum(used[y:y + h, x:x + w], np.pad(footprint(z, 0), gap))
-        down, touch = spectrum(used), spectrum(np.maximum(used, wall))
+        used[y:y + h, x:x + w] |= np.pad(footprint(z, 0), gap)
+        touch[y:y + h, x:x + w] |= used[y:y + h, x:x + w]
+        wide = [bits(used)]
     return out
 
 
