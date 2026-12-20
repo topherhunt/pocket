@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { deflateRawSync, inflateRawSync } from 'node:zlib'
 
-const DIR = 'node_modules/.cache/v17'
+export const DIR = 'node_modules/.cache/v17'
 /** A file and every one it imports, however far down. */
 export function sources(file, seen = new Set()) {
   if (seen.has(file)) return seen

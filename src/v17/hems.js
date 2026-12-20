@@ -26,18 +26,20 @@ export function hang(levels, sizes, sides) {
   levels.forEach((tiles, l) => tiles.forEach((t) => {
     t.fill = sides.map(() => [])
     const own = sides.map(() => []), open = new Map()
-    // Only the mesh's open edges, as tiles.js pack finds them: one between two faces of the tile that lies in the plane bounds no rock.
-    for (let i = 0; i < t.idx.length; i++) { const a = t.idx[i], b = t.idx[i % 3 === 2 ? i - 2 : i + 1], g = t.geo[a], h = t.geo[b], k = g < h ? `${g},${h}` : `${h},${g}`; open.set(k, open.has(k) ? null : [a, b]) }
-    for (const e of open.values()) if (e) sides.forEach(([ax, far], k) => { const c = (ax ? t.z : t.x) + far * sizes[l]; if (e.every((v) => Math.abs(t.pos[v * 3 + ax] - c) < 1e-3)) own[k].push(e) })
+    // An edge an odd number of the tile's faces meet at bounds its rock; one between two faces that lie in the plane does not.
+    for (let i = 0; i < t.idx.length; i++) { const a = t.idx[i], b = t.idx[i % 3 === 2 ? i - 2 : i + 1], g = t.geo[a], h = t.geo[b], k = g < h ? `${g},${h}` : `${h},${g}`; if (open.has(k)) open.delete(k); else open.set(k, [a, b]) }
+    for (const e of open.values()) sides.forEach(([ax, far], k) => { const c = (ax ? t.z : t.x) + far * sizes[l]; if (e.every((v) => Math.abs(t.pos[v * 3 + ax] - c) < 1e-3)) own[k].push(e) })
     sides.forEach(([ax, far], k) => {
       if (!own[k].length) return
-      const key = `${ax},${(ax ? t.z : t.x) + far * sizes[l]}`, w = 2 - ax
+      const key = `${ax},${(ax ? t.z : t.x) + far * sizes[l]}`, w = 2 - ax, wide = sizes[l] * 1.25, from = (ax ? t.x : t.z) - sizes[l] / 8
+      // A point as the pack's 16 bits hold it (tiles.js), up to 1 cm off on the coarsest tiles.
+      const u = (v) => from + (Math.round(((t.pos[v * 3 + w] - from) / wide) * 65535) / 65535) * wide
       let L = planes.get(key)
       if (!L) planes.set(key, L = { levels: levels.map(() => null), tiles: [] })
       const o = L.levels[l] ??= { ...outline(), us: new Map() }, edges = []
       for (let [a, b] of own[k]) {
-        if (t.pos[a * 3 + w] > t.pos[b * 3 + w]) [a, b] = [b, a]
-        const s = [t.pos[a * 3 + w], t.pos[a * 3 + 1], t.pos[b * 3 + w], t.pos[b * 3 + 1], a, b], id = `${point(s[0], s[1])},${point(s[2], s[3])}`
+        if (u(a) > u(b)) [a, b] = [b, a]
+        const s = [u(a), t.pos[a * 3 + 1], u(b), t.pos[b * 3 + 1], a, b], id = `${point(s[0], s[1])},${point(s[2], s[3])}`
         if (s[2] - s[0] > 1e-5) edges.push(s)
         if (o.seen.has(id)) continue
         o.seen.add(id); file(o, s)

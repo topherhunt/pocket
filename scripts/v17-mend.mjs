@@ -3,7 +3,7 @@ import { straights } from './v17-mesh.mjs'
 import { chip } from '../src/v17/chip.js'
 import { ROCK, floors, decimate } from '../src/v17/simplify.js'
 
-const CRACKS = { rounds: 20, fine: 4, strict: 1.1, bar: 2 } // straight walls are sought this many times closer than the shape gate does, held this much nearer to its limit, and cracked over again up to so many times, never where one of the last `bar` rounds made its own
+const CRACKS = { rounds: 20, fine: 4, strict: 1.1, bar: 2, apart: 8 } // straight walls are sought this many times closer than the shape gate does, held this much nearer to its limit, as well as just as the gate does where that finds none within `apart` metres, as either can miss what the other sees; and cracked over again up to so many times, never where one of the last `bar` rounds made its own
 const ROUND = { look: 14, loose: 4, press: 2, tall: 3 } // how far (m) round a crack walls are sought again, and the mesh is reduced again; and how far round a shelf, and up and down from it, it is pressed
 export const PRESS = [0.5, 0.8, 1.2, 1.6] // the error (m) a shelf's wall is let go by, try by try
 
@@ -20,14 +20,16 @@ function reduce(mesh, err, free) {
   return decimate(mesh, err, false, keep)
 }
 
-/** The mesh with its straight walls cracked. bad: where no crack may go. at: only round these points. Returns { mesh, made: where the cracks are, left: the walls nothing fits on }. */
+/** The mesh with its straight walls cracked. bad: where no crack may go. at: look round these points first; the last look is over the whole mesh, as a wall of large faces may run on past what was looked round. Returns { mesh, made: where the cracks are, left: the walls nothing fits on }. */
 export function crack(mesh, held, bad, at = null) {
   const made = []
   let left = []
   for (let c = 0; c < CRACKS.rounds; c++) {
-    const { along, up } = straights({ P: mesh.pos, I: mesh.idx }, held, { ...CRACKS, near: at && about(at, ROUND.look) }), done = chip(mesh, [...along, ...up], floors(mesh), [...bad, ...made.slice(-CRACKS.bar).flat()])
-    left = [...along, ...up].map((w) => w.at); made.push(done.made)
-    if (!done.made.length) break
+    const [walls, gate] = [CRACKS, {}].map((how) => { const { along, up } = straights({ P: mesh.pos, I: mesh.idx }, held, { ...how, near: at && about(at, ROUND.look) }); return [...along, ...up] })
+    walls.push(...gate.filter((g) => !walls.some((w) => Math.hypot(...g.at.map((v, q) => v - w.at[q])) < CRACKS.apart)))
+    const done = chip(mesh, walls, floors(mesh), [...bad, ...made.slice(-CRACKS.bar).flat()])
+    left = walls.map((w) => w.at); made.push(done.made)
+    if (!done.made.length) { if (!at) break; at = null; continue }
     const by = about(done.made, ROUND.loose)
     mesh = reduce(done.mesh, ROCK, (x, y, z) => by(x, z)); at = [...left, ...done.made]
   }

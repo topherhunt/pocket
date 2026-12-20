@@ -1,4 +1,4 @@
-// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, nothing is generated here. URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, nothing is generated here. URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&detail=75. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -22,7 +22,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(Number(q.g
 
 const sun = new THREE.Vector3(-0.52, 0.6, 0.61).normalize()
 const SKY = { zenith: new THREE.Color(0.2, 0.42, 0.78), horizon: new THREE.Color(0.72, 0.84, 0.94), haze: new THREE.Color(0.66, 0.78, 0.9) }
-const shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze } }
+const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze } }
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -54,18 +54,20 @@ const NOISE = /* glsl */ `
   vec3 tone(vec3 c) { c *= 1.05; c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }
 `
 
+const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0.6, 0.1], [1.0, 0.25, 0.2], [0.8, 0.35, 1.0]] // the tile overlay's colour of each level, finest first
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
 // Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m past its own sector's border (uOwn; -1: alone, drawn whole).
 const OVER = 4, owners = { uOwners: { value: null } }
 const landOf = () => new THREE.ShaderMaterial({
-  uniforms: { ...shared, ...owners, uFloor: { value: null }, uLight: { value: null }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
+  uniforms: { ...shared, ...owners, ...tint, uFloor: { value: null }, uLight: { value: null }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
     attribute vec4 color; attribute vec4 aux; attribute float beds;
-    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying float vBeds;
-    void main() { vec4 w = modelMatrix * vec4(position, 1.0); vPos = w.xyz; vNor = normal; vCol = color; vAux = aux; vBeds = beds; gl_Position = projectionMatrix * viewMatrix * w; }
+    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying float vBeds; varying vec3 vTile;
+    void main() { vec4 w = modelMatrix * vec4(position, 1.0); vTile = vec3(position.xz * 1.25 - 0.125, log2(modelMatrix[0][0] / 40.0)); vPos = w.xyz; vNor = normal; vCol = color; vAux = aux; vBeds = beds; gl_Position = projectionMatrix * viewMatrix * w; }
   `,
   fragmentShader: /* glsl */ `
-    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners; uniform vec4 uMap; uniform float uRes, uOwn;
+    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners; uniform vec4 uMap; uniform float uRes, uOwn, uTint; varying vec3 vTile;
+    vec3 levelTint(float l) { return ${LEVEL_TINT.map((c, l) => `l < ${l}.5 ? vec3(${c.join(', ')}) : `).join('')}vec3(1.0); }
     bool mine(vec2 p) { float s = floor(texture2D(uOwners, p / ${(2 * HALF).toFixed(1)} + 0.5).r * 255.0 + 0.5); return s == uOwn || s > 250.0; }
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying float vBeds;
     ${NOISE}
@@ -109,6 +111,10 @@ const landOf = () => new THREE.ShaderMaterial({
       c = mix(c, snowLight(n, srgb, ao, lit), snow);
       c = mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y));
       gl_FragColor = vec4(tone(haze(c, vPos, cameraPosition, uHaze)), 1.0);
+      if (uTint > 0.0) {
+        vec2 e = min(vTile.xy, 1.0 - vTile.xy) / max(fwidth(vTile.xy), 1e-6);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb * mix(vec3(1.0), levelTint(vTile.z), 0.65), levelTint(vTile.z), 1.0 - smoothstep(1.0, 2.0, min(e.x, e.y)));
+      }
     }
   `,
 })
@@ -166,7 +172,9 @@ function mapTexture(img) {
 }
 
 let pick = null
-const reach = Number(q.get('detail') ?? 1) // ?detail=2 keeps each level twice as far out as the Quest's budget allows
+// How fine the ground is drawn. From 10 up: the most thousands of triangles one eye may have before it, every level drawn in closer to keep to it. Under 10: each level kept that many times as far out, whatever it costs (2 is one level finer at any distance). detail= in the URL; the whole island opens at 75, as ten sectors leave 46 too little for the ground nearby.
+const PLAIN = first === 'all' ? 75 : 46
+let detail = Number(q.get('detail') ?? PLAIN)
 let shown = []
 function tileMesh(t) {
   if (t.mesh) return t.mesh
@@ -184,10 +192,11 @@ function tileMesh(t) {
   return (t.mesh = m)
 }
 function lod() {
-  const p = camera.position, next = pick(p.x, p.y, p.z, reach)
+  const p = camera.position, next = detail < 10 ? pick(p.x, p.y, p.z, detail) : pick(p.x, p.y, p.z, 1, detail * 1000)
   for (const [t] of shown) t.mesh.visible = false
   for (const [t, n, from] of next) { const m = tileMesh(t); m.visible = true; m.geometry.setDrawRange(from, n) }
   shown = next
+  if (tint.uTint.value) label()
 }
 
 // The layers under the finished ground (scripts/v17-layers.mjs), each with levels of its own: keys 1 to 5, or layer= in the URL. 4 is the slabs as the plan laid them and, pressed again, as the solver settled them; 5 is the finished ground, the only one that needs no fetching.
@@ -200,7 +209,7 @@ function drawn() {
 }
 function drop(p) {
   if (!p.layer) return
-  for (const t of p.layer.index.tiles) if (t.mesh) { p.group.remove(t.mesh); t.mesh.geometry.dispose() }
+  for (const t of p.layer.index.tiles) { if (t.mesh) { p.group.remove(t.mesh); t.mesh.geometry.dispose() } if (t.tag) { tags.remove(t.tag); t.tag.material.map.dispose(); t.tag.material.dispose() } }
   shown = shown.filter(([t]) => !p.layer.index.tiles.includes(t)); p.layer = null
 }
 async function fetchLayer(p, name) {
@@ -224,15 +233,23 @@ async function openLayer(name) {
 }
 for (const [name, text] of LAYERS) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-layer qa-layer-${name}`; b.dataset.layer = name; b.textContent = text; b.disabled = name === layer; b.addEventListener('click', () => openLayer(name)); layerBar.append(b) }
 
-// The ground's triangles in view, and what else was drawn this frame: its pieces tell as they are drawn.
-const tally = { placed: 0, paths: 0 }
-const counted = (group, kind) => group.traverse((m) => { if (m.geometry) m.onAfterRender = () => { const g = m.geometry; tally[kind] += ((g.index ?? g.attributes.position).count / 3) * (m.isInstancedMesh ? m.count : g.isInstancedBufferGeometry ? g.instanceCount : 1) } })
+// The detail buttons, or T for the next.
+const DETAIL = [[46, '46k budget'], [75, '75k'], [100, '100k'], [2, 'one level finer'], [4, 'two levels finer'], [8, 'three levels finer']], detailBar = hud.querySelector('.qa-details')
+function setDetail(v) {
+  detail = v
+  if (v === PLAIN) q.delete('detail'); else q.set('detail', v)
+  history.replaceState(null, '', `?${q}`)
+  for (const b of detailBar.querySelectorAll('button')) b.disabled = Number(b.dataset.detail) === v
+}
+for (const [v, text] of DETAIL) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-detail qa-detail-${v}`; b.dataset.detail = v; b.textContent = text; b.disabled = v === detail; b.addEventListener('click', () => setDetail(v)); detailBar.append(b) }
+
+// The ground's triangles in view, and the tiles they are in, each a draw call.
 const cone = new THREE.Frustum(), seen = new THREE.Box3(), both = new THREE.Matrix4()
 function inView() {
   cone.setFromProjectionMatrix(both.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-  let n = 0
-  for (const [t, m] of shown) { seen.min.set(t.x, t.y0, t.z); seen.max.set(t.x + t.s, t.y1, t.z + t.s); if (cone.intersectsBox(seen)) n += m / 3 }
-  return n
+  let n = 0, tiles = 0
+  for (const [t, m] of shown) { seen.min.set(t.x, t.y0, t.z); seen.max.set(t.x + t.s, t.y1, t.z + t.s); if (cone.intersectsBox(seen)) { n += m / 3; tiles++ } }
+  return { n, tiles }
 }
 
 // Trees and the rest of what is placed come from the pack. One group holds everything but the sea.
@@ -251,7 +268,7 @@ function loadPack(pack) {
     pack.pools.add(new THREE.Mesh(g, water))
   }
   pack.group.add(pack.placed, pack.pools); scene.add(pack.group)
-  dress(pack); counted(pack.placed, 'placed')
+  dress(pack)
 }
 
 // Trees and boulders: trees.bin holds x, y, z, height, kind each (kind = biome for a tree, 8 + biome for a boulder), drawn in 256 m blocks so the far ones cull. Three unit-height shapes; leaf is 0 on a trunk and 1 elsewhere; foliage normals are rounded, a boulder keeps its facets.
@@ -451,9 +468,30 @@ function makePaths(L) {
   const curtain = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.MeshBasicMaterial({ color: 0xff3fb4, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
   curtain.frustumCulled = false
   paths.add(curtain)
-  L.group.add(paths); counted(paths, 'paths')
+  L.group.add(paths)
 }
 togglePaths.addEventListener('click', showPaths)
+
+// The tile overlay: each tile tinted and edged by its level, with a tag that says the level, the error that level aims for and its triangles. The button, L, or tiles=1 in the URL.
+const tags = new THREE.Group(), toggleTiles = hud.querySelector('.qa-toggle-tiles')
+tags.visible = false; scene.add(tags)
+function tagOf(t) {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), level = viewOf(t.pack).index.levels[t.l] // none: a sheet of the rest of the island round a lone sector
+  c.width = 256; c.height = 96
+  g.fillStyle = `rgb(${LEVEL_TINT[Math.min(t.l, 5)].map((v) => v * 255).join(',')})`; g.fillRect(0, 0, 256, 96)
+  g.fillStyle = '#000'; g.textAlign = 'center'; g.font = 'bold 48px monospace'; g.fillText(level ? `L${t.l}` : 'rest', 128, 42); g.font = '28px monospace'; g.fillText(`${level ? `${level.err} m ` : ''}${((t.is[2] - t.is[1]) / 3000).toFixed(1)}k`, 128, 82)
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85 }))
+  s.scale.set(0.064, 0.024, 1); s.position.set(t.x + t.s / 2, (t.y0 + t.y1) / 2, t.z + t.s / 2); tags.add(s)
+  return (t.tag = s)
+}
+function label() {
+  const on = new Set(shown.map(([t]) => t.tag ?? tagOf(t)))
+  for (const s of tags.children) s.visible = on.has(s)
+}
+function showTiles() {
+  tint.uTint.value = 1 - tint.uTint.value; tags.visible = !!tint.uTint.value; toggleTiles.textContent = tags.visible ? 'Hide tiles (L)' : 'Show tiles (L)'
+}
+toggleTiles.addEventListener('click', showTiles)
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water)
 // The deep: one colour under the sea wherever the sea bed is deeper than 12 m or absent.
 const deep = new THREE.Mesh(sea.geometry, new THREE.ShaderMaterial({
@@ -523,6 +561,7 @@ try {
 } catch (e) { hud.style.display = ''; hudText.textContent = e.message; spinner.hidden = true; throw e }
 if (!all) { spinner.hidden = true; window.__idle = true }
 if (q.get('paths') === '1') showPaths()
+if (q.get('tiles') === '1') showTiles()
 if (q.has('layer')) openLayer(q.get('layer'))
 
 // Camera: position and target from the URL (cam), or standing on the ground (eye), else a view of the start from the sea.
@@ -562,6 +601,8 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'KeyG') toggleWalk()
   if (/^Digit[1-5]$/.test(e.code)) openLayer(e.code === 'Digit4' ? (layer === 'planned' ? 'settled' : 'planned') : LAYERS.find(([, t]) => t[0] === e.code[5])[0])
+  if (e.code === 'KeyT') setDetail(DETAIL[(DETAIL.findIndex(([v]) => v === detail) + 1) % DETAIL.length][0])
+  if (e.code === 'KeyL') showTiles()
   if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey) copyCoords()
   if (e.code !== 'Space') return
   // Space takes off from a walk; a double tap in flight lands.
@@ -616,16 +657,15 @@ function frame(now) {
   aim()
   lod()
   sky.position.copy(p); sea.position.set(p.x, 0, p.z); deep.position.set(p.x, -12, p.z)
-  tally.placed = tally.paths = 0
   renderer.render(scene, camera)
   calm = !settle ? calm + 1 : 0
   window.__shot = calm >= 3 && spinner.hidden
   if (now - stamp > 500) {
     stamp = now
-    const { triangles, calls } = renderer.info.render, k = (n) => `${(n / 1000).toFixed(0)}k`
+    const { n, tiles } = inView(), k = (n) => `${(n / 1000).toFixed(0)}k`
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`
-    hudText.textContent = `${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\ntriangles: ground ${k(inView())}${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}, stand-in trees and boulders ${k(tally.placed)}${pathsOn ? `, path overlay ${k(tally.paths)}` : ''}; with sea, sky and ground just out of view ${k(triangles)}, ${calls} draw calls\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}; C = copy coords\n${camText}`
+    hudText.textContent = `${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground in view${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: ${k(n)} triangles in ${tiles} draw calls${shown.reach < 1 ? `; to fit the budget every level is drawn in to ${Math.round(shown.reach * 100)}% of its distance` : ''}\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}; C = copy coords\n${camText}`
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }
   requestAnimationFrame(frame)

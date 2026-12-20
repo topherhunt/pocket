@@ -5,14 +5,14 @@ import { FIRST } from './simplify.js'
 
 export const LEVELS = [{ size: 32, err: FIRST, near: 0 }, { size: 64, err: 0.4, near: 24, cap: 2400 }, { size: 128, err: 0.8, near: 48, cap: 2400 }, { size: 256, err: 2, near: 128, cap: 2200 }, { size: 512, err: 4, near: 320 }, { size: 1024, err: 7, near: 800 }]
 export const CAPS = [1.3, 1.6, 2, 2.5] // a coarser tile that holds over its level's `cap` of triangles is let go by this many times its error to get there
-const CREASE = Math.cos((38 * Math.PI) / 180) // faces that meet more sharply than this are shaded apart
+const CREASE = Math.cos((60 * Math.PI) / 180) // level ground and rock that meet more sharply than this are shaded apart; all other faces are shaded smooth, or triangles show
 const FLAT = 0.8 // a face this level (the normal's y) lying on the plan's floor is a floor
-const LIP = 0.3 // a step lower than this (m) between two floors is coloured and lit as floor, where bare rock would be a dark sliver
+const LIP = 0.3 // a step lower than this (m) between two floors is coloured as floor, where bare rock would be a dark sliver
 const TILT = 0.6 // and so is one no steeper than this (the normal's y) and lower than twice the level's error: a sliver of floor its simplifying tipped up, where a real ledge stands nearly upright
-const NICK = [0.9, 7] // a step lower than this (m) that comes and goes within this far (m) is coloured as the floor round it: bare rock there reads as a splinter lying on the ground
+const NICK = [0.9, 7, 0.45, 12] // a step lower than this (m) that comes and goes within this far (m), or lower than this on average within this far, is coloured as the floor round it: bare rock there reads as a splinter lying on the ground
 const CUT = 4 // how deep (m) the skirt hangs where the sector's own mesh ends
 
-/** Marks as floor (2: a lip, shaded as one with the floors it touches) each face near the plan's ground that climbs under LIP, or is a tipped sliver (TILT), and has floor across two of its sides, and (1) each face of a NICK. area: twice each face's own. */
+/** Marks as floor each face near the plan's ground that climbs under LIP, or is a tipped sliver (TILT), and has floor across two of its sides, and each face of a NICK. area: twice each face's own. */
 function lips({ pos, idx }, err, floor, near, fn, area) {
   const T = floor.length, n = pos.length / 3, half = new Map(), todo = [], side = (a, b) => Math.hypot(pos[a * 3] - pos[b * 3], pos[a * 3 + 1] - pos[b * 3 + 1], pos[a * 3 + 2] - pos[b * 3 + 2])
   for (let t = 0; t < T; t++) {
@@ -22,18 +22,19 @@ function lips({ pos, idx }, err, floor, near, fn, area) {
   }
   for (let more = true; more; ) {
     more = false
-    for (const t of todo) if (!floor[t] && [0, 1, 2].filter((q) => floor[half.get(idx[t * 3 + ((q + 1) % 3)] * n + idx[t * 3 + q])]).length > 1) { floor[t] = 2; more = true }
+    for (const t of todo) if (!floor[t] && [0, 1, 2].filter((q) => floor[half.get(idx[t * 3 + ((q + 1) % 3)] * n + idx[t * 3 + q])]).length > 1) { floor[t] = 1; more = true }
   }
   // Nicks: whole patches of face between floors, each small enough.
   const seen = new Uint8Array(T)
   for (let s = 0; s < T; s++) {
     if (seen[s] || floor[s]) continue
     const patch = [s], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]
-    let ok = true
+    let ok = true, face = 0
     seen[s] = 1
     for (let i = 0; i < patch.length; i++) {
       const t = patch[i]
-      ok &&= near[t] && fn[t * 3 + 1] > 0
+      ok &&= near[t] > 0
+      face += area[t] / 2
       for (let q = 0; q < 3; q++) {
         const a = idx[t * 3 + q], u = half.get(idx[t * 3 + ((q + 1) % 3)] * n + a)
         for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], pos[a * 3 + c]); hi[c] = Math.max(hi[c], pos[a * 3 + c]) }
@@ -41,13 +42,14 @@ function lips({ pos, idx }, err, floor, near, fn, area) {
         else if (!floor[u] && !seen[u]) { seen[u] = 1; patch.push(u) }
       }
     }
-    if (ok && hi[1] - lo[1] < NICK[0] && Math.hypot(hi[0] - lo[0], hi[2] - lo[2]) < NICK[1]) for (const t of patch) floor[t] = 1
+    const long = Math.hypot(hi[0] - lo[0], hi[2] - lo[2])
+    if (ok && ((hi[1] - lo[1] < NICK[0] && long < NICK[1]) || (face < NICK[2] * long && long < NICK[3]))) for (const t of patch) floor[t] = 1
   }
 }
 
-/** The mesh with its normals, creased where faces meet sharply: { pos, nor, geo, fl, idx }. geo: the mesh's own vertex under each; fl: 1 on a floor, which lies level on the plan's ground D. */
+/** The mesh with its normals, creased only round level ground: { pos, nor, geo, fl, idx }. geo: the mesh's own vertex under each; fl: 1 on a floor, which lies level on the plan's ground D. */
 export function shade(m, err, D) {
-  const T = m.idx.length / 3, pos = m.pos, nv = pos.length / 3, fn = new Float32Array(T * 3), area = new Float32Array(T), floor = new Uint8Array(T), near = new Uint8Array(T), at = new Int32Array(nv + 1), corner = new Int32Array(T * 3)
+  const T = m.idx.length / 3, pos = m.pos, nv = pos.length / 3, fn = new Float32Array(T * 3), area = new Float32Array(T), floor = new Uint8Array(T), level = new Uint8Array(T), near = new Uint8Array(T), at = new Int32Array(nv + 1), corner = new Int32Array(T * 3)
   for (let t = 0; t < T; t++) {
     const [a, b, c] = [m.idx[t * 3] * 3, m.idx[t * 3 + 1] * 3, m.idx[t * 3 + 2] * 3], ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2], vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2]
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.hypot(nx, ny, nz) || 1
@@ -56,14 +58,15 @@ export function shade(m, err, D) {
     for (let q = 0; q < 3; q++) at[m.idx[t * 3 + q] + 1]++
   }
   if (D) lips(m, err, floor, near, fn, area)
+  for (let t = 0; t < T; t++) level[t] = floor[t] || fn[t * 3 + 1] > FLAT ? 1 : 0
   for (let v = 0; v < nv; v++) at[v + 1] += at[v]
   const fill = at.slice(), P = [], N = [], geo = [], fl = [], idx = new Uint32Array(T * 3), made = new Map()
   for (let i = 0; i < T * 3; i++) corner[fill[m.idx[i]]++] = Math.floor(i / 3)
   // Each corner takes the mean normal of the faces that meet smoothly there; corners alike share a vertex.
   for (let t = 0; t < T; t++) for (let q = 0; q < 3; q++) {
-    const v = m.idx[t * 3 + q], on = floor[t] ? 1 : 0
+    const v = m.idx[t * 3 + q], on = floor[t]
     let nx = 0, ny = 0, nz = 0
-    for (let p = at[v]; p < at[v + 1]; p++) { const f = corner[p]; if (!floor[f] !== !floor[t] || (floor[f] < 2 && floor[t] < 2 && fn[f * 3] * fn[t * 3] + fn[f * 3 + 1] * fn[t * 3 + 1] + fn[f * 3 + 2] * fn[t * 3 + 2] < CREASE)) continue; nx += fn[f * 3] * area[f]; ny += fn[f * 3 + 1] * area[f]; nz += fn[f * 3 + 2] * area[f] }
+    for (let p = at[v]; p < at[v + 1]; p++) { const f = corner[p]; if (level[f] !== level[t] && fn[f * 3] * fn[t * 3] + fn[f * 3 + 1] * fn[t * 3 + 1] + fn[f * 3 + 2] * fn[t * 3 + 2] < CREASE) continue; nx += fn[f * 3] * area[f]; ny += fn[f * 3 + 1] * area[f]; nz += fn[f * 3 + 2] * area[f] }
     const len = Math.hypot(nx, ny, nz) || 1
     nx /= len; ny /= len; nz /= len
     const key = (((v * 64 + Math.round(nx * 31) + 31) * 64 + Math.round(ny * 31) + 31) * 64 + Math.round(nz * 31) + 31) * 2 + on
@@ -160,7 +163,8 @@ export function pack({ x, z, pos: P, nor: N, geo, fl, idx, fill }, { l, s }, pai
   const ni = idx.length, data = new ArrayBuffer(n * 20 + Math.ceil(ni / 2) * 4), pq = new Uint16Array(data, 0, n * 4), nq = new Int8Array(data, n * 8, n * 4), cq = new Uint8Array(data, n * 12, n * 4), aq = new Uint8Array(data, n * 16, n * 4), out = new Float32Array(8), wide = s * 1.25, tall = Math.max(y1 - y0, 0.01)
   for (let v = 0; v < n; v++) {
     const f = from[v]
-    pq[v * 4] = clamp(((P[v * 3] - x + s / 8) / wide) * 65535, 0, 65535); pq[v * 4 + 1] = ((P[v * 3 + 1] - y0) / tall) * 65535; pq[v * 4 + 2] = clamp(((P[v * 3 + 2] - z + s / 8) / wide) * 65535, 0, 65535)
+    // To the nearest step, so a point hems.js has already snapped stays where it is.
+    pq[v * 4] = clamp(Math.round(((P[v * 3] - x + s / 8) / wide) * 65535), 0, 65535); pq[v * 4 + 1] = Math.round(((P[v * 3 + 1] - y0) / tall) * 65535); pq[v * 4 + 2] = clamp(Math.round(((P[v * 3 + 2] - z + s / 8) / wide) * 65535), 0, 65535)
     if (v >= own) { pq[v * 4 + 3] = pq[f * 4 + 3]; for (let q = 0; q < 4; q++) { nq[v * 4 + q] = nq[f * 4 + q]; cq[v * 4 + q] = cq[f * 4 + q]; aq[v * 4 + q] = aq[f * 4 + q] } continue }
     paint(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], N[v * 3], N[v * 3 + 1], N[v * 3 + 2], out)
     pq[v * 4 + 3] = out[7] * 65535

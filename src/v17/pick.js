@@ -37,12 +37,12 @@ function chooser({ levels, tiles }, far) {
   }
 }
 
-/** packs: the index.json of each pack drawn, a lone one's with the rest of the island round it. -> pick(x, y, z, reach): a list of [tile, how many of its indices to draw, from which]. Where a view would go over the budget every level is drawn in closer until it does not. reach: over 1, how many times further out each level is kept, whatever it costs. */
+/** packs: the index.json of each pack drawn, a lone one's with the rest of the island round it. -> pick(x, y, z, reach): a list of [tile, how many of its indices to draw, from which], with the reach it came to. Where a view would go over the budget every level is drawn in closer until it does not. reach: over 1, how many times further out each level is kept, whatever it costs. budget: the most triangles one eye may have before it. */
 export function makePick(...packs) {
   const each = packs.map((p) => chooser(p, packs.length > 1 ? [] : p.far)), choose = (x, y, z, r) => each.flatMap((f) => f(x, y, z, r))
-  return (x, y, z, reach = 1) => {
+  return (x, y, z, reach = 1, budget = BUDGET) => {
     let r = reach, pairs = choose(x, y, z, r)
-    if (reach <= 1) while (r > 0.1 && heaviest(pairs, x, z) > BUDGET) { r *= EASE; pairs = choose(x, y, z, r) }
-    return pairs
+    if (reach <= 1) while (r > 0.1 && heaviest(pairs, x, z) > budget) { r *= EASE; pairs = choose(x, y, z, r) }
+    return Object.assign(pairs, { reach: r })
   }
 }

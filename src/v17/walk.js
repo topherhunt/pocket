@@ -1,6 +1,6 @@
 // Who can walk where on the v17 relief: zones of ground walked freely both ways, the drops and links between them, and the repairs that leave no trap. Three-free.
 import { pieces, distances } from './grid.js'
-import { RES, SPLIT, WADE, walls, deal, pinches, ledges, classify, vote, relax, giveWay, rules, changed } from './relief.js'
+import { RES, SPLIT, WADE, BAR, walls, deal, pinches, ledges, classify, vote, relax, giveWay, rules, changed } from './relief.js'
 
 const UP = 0.95 // the highest step counted as climbed (m)
 const SAFE = 2.5, FALL = 4.15 // a drop this high is surely survived (m); one under FALL may be, so nothing may be trapped below it
@@ -138,18 +138,19 @@ export function part(G, Z, firm) {
   return count
 }
 
-const TIGHT = { clear: 1, climb: 0.75, most: 1.9, long: 3.5, wide: 2.5, over: 2, part: 14 } // a way whose low steps all lie this near (m) to a wall or drop is too narrow: the steps beside them under `most` come down to `climb`, and where those make less than `long` metres of border, the ground within `wide` that lies over `over` higher or lower goes to its two rooms
-/** Where the widest way between two parts of a room, each of some size, still runs nearer than TIGHT.clear to a wall: [its narrowest cell, the room]. D: the squared cells from each to a wall. */
-function necks(G, D) {
-  const { w, h, n, room } = G, r = (TIGHT.clear / RES) ** 2, P = pieces(w, h, (k) => D[k] >= r, () => true), m = P.size.length, up = new Int32Array(m + n), big = new Uint8Array(m + n), out = [], thin = []
+const TIGHT = { clear: 1, climb: 0.75, most: 1.9, long: 3.5, wide: 2.5, over: 2, part: 14 } // a way whose low steps all lie this near (m) to a wall or drop is too narrow: the steps beside them under `most` come down to `climb`, and where those make less than `long` metres of border, the ground within `wide` that lies over `over` higher or lower goes to its two rooms. Between pools, their beds within `wide` come up to be waded instead, where that is a step from the way
+/** Where the widest way between two parts of a room, each of some size or with one of the cells `ends` where a way comes in, still runs nearer than TIGHT.clear to a wall: [its narrowest cell, the room]. D: the squared cells from each to a wall. */
+function necks(G, Z, D, ends) {
+  const { w, h, n, y, room } = G, r = (TIGHT.clear / RES) ** 2, P = pieces(w, h, (k) => D[k] >= r, (a, b) => room[a] === room[b]), m = P.size.length, up = new Int32Array(m + n), big = new Uint8Array(m + n), out = [], thin = []
   for (let i = 0; i < m + n; i++) up[i] = i
   for (let p = 0; p < m; p++) big[p] = P.size[p] * RES * RES >= TIGHT.part ? 1 : 0
-  for (let k = w; k < n - w; k++) if (room[k] >= 0 && P.of[k] < 0) thin.push(k)
+  for (const k of ends) if (P.of[k] >= 0) big[P.of[k]] = 1
+  for (let k = w; k < n - w; k++) if (Z.of[k] >= 0 && P.of[k] < 0) thin.push(k)
   const top = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i }, of = (k) => top(P.of[k] >= 0 ? P.of[k] : m + k)
   // The widest ground first, so two parts meet at the narrowest place of the widest way between them.
   thin.sort((a, b) => D[b] - D[a] || a - b)
   for (const k of thin) for (const l of [k - 1, k + 1, k - w, k + w]) {
-    if (room[l] !== room[k] || D[l] < D[k]) continue
+    if (room[l] !== room[k] || D[l] < D[k] || Z.of[l] < 0 || Math.abs(y[l] - y[k]) > UP) continue
     const p = of(k), q = of(l)
     if (p === q) continue
     if (big[p] && big[q]) out.push([k, room[k]])
@@ -157,23 +158,26 @@ function necks(G, D) {
   }
   return out
 }
-/** Opens every way between two rooms, and between two parts of one, too narrow to walk for sure. Returns the ledges to go on with and how many ways. */
+/** Opens every way between two nodes of the graph, each a room's ground as far as it is joined, and between two parts of one, too narrow to walk for sure. Returns the ledges to go on with and how many ways. */
 export function broaden(G, E, Z, firm) {
-  const { w, h, y } = G, { d: D } = distances(walls(G), w, h), best = new Map(), step = (e) => y[E.a[e]] - y[E.b[e]]
+  const { w, h, y } = G, { d: D } = distances(walls(G), w, h), best = new Map(), step = (e) => y[E.a[e]] - y[E.b[e]], N = pieces(w, h, (k) => Z.of[k] >= 0, (a, b) => G.room[a] === G.room[b] && Math.abs(y[a] - y[b]) <= UP)
   for (let e = 0; e < E.n; e++) {
     const a = E.a[e], b = E.b[e]
     if (E.slide[e] || Z.of[a] < 0 || Z.of[a] !== Z.of[b] || Math.abs(step(e)) > UP) continue
-    const id = G.room[a] * G.count + G.room[b], c = Math.min(D[a], D[b])
+    const id = Math.min(N.of[a], N.of[b]) * N.size.length + Math.max(N.of[a], N.of[b]), c = Math.min(D[a], D[b])
     if (!(best.get(id)?.c >= c)) best.set(id, { c, e })
   }
   const by = new Map(), R = TIGHT.wide / RES, given = []
-  let count = 0
+  let count = 0, shoals = 0
   const give = (k0, p, q, least = -1) => {
     const disc = []
+    let shoal = 0
+    for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const k = k0 + v * w + u; if (u * u + v * v <= R * R && G.room[k] >= 0 && !firm[k] && G.wl[k] > 0 && G.wl[k] - y[k] > WADE && Math.abs(G.wl[k] - BAR[0] - y[k0]) <= UP) { y[k] = G.wl[k] - BAR[0]; shoal++ } }
+    if (shoal) { shoals++; return true }
     for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const k = k0 + v * w + u; if (u * u + v * v <= R * R && G.room[k] >= least && G.room[k] !== p && G.room[k] !== q && !firm[k] && !G.slide[k] && !(G.wl[k] > 0) && Math.abs(y[k] - y[k0]) > TIGHT.over) disc.push(k) }
     if (disc.length > 3 && !pinches(G, disc.map((k) => [k]), k0 % w, Math.floor(k0 / w), R + 12, (k) => G.room[k] !== p && G.room[k] !== q)) { given.push([disc, p, q]); return true }
   }
-  for (const [k, p] of necks(G, D)) if (!give(k, p, p, 0)) give(k, p, p) // the sea gives way only where no land can
+  for (const [k, p] of necks(G, Z, D, [...best.values()].flatMap(({ e }) => [E.a[e], E.b[e]]))) if (!give(k, p, p, 0)) give(k, p, p) // the sea gives way only where no land can
   for (const { c, e } of best.values()) {
     if (c * RES * RES >= TIGHT.clear ** 2) continue
     const beside = [...E.near.list.slice(E.near.at[e], E.near.at[e + 1])].filter((f) => !E.slide[f] && Math.abs(step(f)) < TIGHT.most), high = beside.filter((f) => Math.abs(step(f)) > TIGHT.climb)
@@ -186,11 +190,11 @@ export function broaden(G, E, Z, firm) {
     }
   }
   for (const [k, d] of by) y[k] += d
-  if (!given.length) return { E, count }
+  if (!given.length && !shoals) return { E, count }
   for (const g of given) deal(G, ...g)
-  const N = reread(G, E)
-  classify(G, N, 2)
-  return { E: N, count: count + given.length }
+  const made = reread(G, E)
+  classify(G, made, 2)
+  return { E: made, count: count + given.length + shoals }
 }
 
 export const cellAt = (G, x, z) => Math.round((z - G.z0) / RES) * G.w + Math.round((x - G.x0) / RES)

@@ -82,7 +82,7 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
     log('dead ends', cut)
     if (cut) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
   }
-  for (let i = 0; i < 3; i++) { const f = broaden(G, E, J.Z, firm); log('broadened', f.count); if (!f.count) break; E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }); if (J.line.traps) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) }) }
+  for (let i = 0; i < 6; i++) { const f = broaden(G, E, J.Z, firm); log('broadened', f.count); if (!f.count) break; E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }); if (J.line.traps) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) }) }
   for (let i = 0; i < 4 && J.line.traps; i++) { const f = iron(G, E, J.Z, J.R); log('ironed', f.moved); E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }) }
   for (let i = 0; i < 4; i++) { const c = part(G, J.Z, firm); log('parted', c); if (!c) break; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }) }
   log('spilt', spill(G))

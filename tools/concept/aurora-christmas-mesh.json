@@ -1,0 +1,31 @@
+{
+  "style": "Photorealistic in vivid, saturated true colour with crisp fine surface detail. A single object, alone, centred and photographed whole in a seamless neutral light-grey studio cyclorama where floor and background are one continuous flat grey. It rests on the floor with its underside flat on the ground, seen three-quarters from the side and slightly above eye level, the whole object visible with a clear margin of empty background on all sides. It is one closed solid object with every part attached. Soft even shadowless light, sharp focus across the whole subject. Nothing else in frame: no scenery, no other objects, no text.",
+  "aspect": "1:1",
+  "model": "google/gemini-3.1-flash-image",
+  "images": [
+    {
+      "id": "beehive",
+      "longestM": 0.35,
+      "tris": 500,
+      "prompt": "A 0.35 m tall wild bees' nest, a papery golden-brown teardrop comb nest, wide and rounded at the bottom and narrowing to a short stub at the top where it hung from a branch, its surface layered in overlapping scalloped paper-like swirls of gold and tan, a dark round entrance hole near the bottom, and one small torn gap in the side showing a glimpse of golden hexagonal honeycomb cells inside."
+    },
+    {
+      "id": "candle",
+      "longestM": 0.14,
+      "tris": 180,
+      "prompt": "A plain 0.14 m tall, 3 cm thick beeswax pillar candle standing upright with no holder, smooth honey-yellow wax, unlit, a short black wick on top, and a few small frozen wax drips running down its sides, flat round base."
+    },
+    {
+      "id": "sleigh",
+      "longestM": 2.2,
+      "tris": 1200,
+      "prompt": "A 2.2 m long rustic open cargo sleigh made by a yeti, empty, built of hand-hewn honey-coloured pine logs and planks lashed together with thick rope: two long curved wooden runners that sweep up into a curl at the front, a low slatted bed of planks across them, and low side rails along both sides, big enough for a small felled pine tree to lie on it. A cheerful, clean, well-made sleigh. No reins, no animal, no harness, nothing on the bed."
+    },
+    {
+      "id": "wreath",
+      "longestM": 0.62,
+      "tris": 700,
+      "prompt": "A 0.6 m wide traditional Christmas door wreath, a full round ring woven from fresh pine boughs, its thick body densely covered in short dark-green and bright-green pine needles with a lively bushy outline, an open round hole in the middle, a few clusters of glossy red holly berries and two small brown pine cones set into it, and a big soft red velvet ribbon bow with two short hanging tails at the bottom. It stands upright on its lower edge, its flat front facing the camera."
+    }
+  ]
+}

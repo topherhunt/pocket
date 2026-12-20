@@ -4,9 +4,10 @@ import { RES, clean, pinches } from './relief.js'
 
 const LEAST = 100 // the smallest high place (m2) worth a path
 const STEP = 3, RISE = 0.5, CLIMB = [2, 2] // the search: its cell and its bin of height (m), and the most bins climbed over one cell, straight and aslant
+const GRADE = 0.36 // the steepest a path climbs (rise over run), its slabs' tilt and the steps between them together
 const COST = { reach: 320, lean: 0.03, stand: 0.35, notch: 0.06, trench: 0.5, ground: 0.6, top: 0.4 } // the most a path may cost (m); per metre walked and metre of height: rock built up against a cliff, and free-standing; cut off an edge, and through the middle; per metre walked on ground already joined, and over another top
 const MEET = { far: 1.5, cells: 5 } // an end stands no further (m) off the ground it meets, along at least so many cells
-const SPAN = 48 // how far (m) round a place its path may run
+const SPAN = 80 // how far (m) round a place its path may run
 const SLAB = { long: [5.5, 9.5], half: [2.1, 3.2], tilt: 0.3, step: 0.5, warp: [0.7, 0.35] } // the slabs: length, half width, steepest, the step between two, and how far their borders wander, by octave (m)
 const SCRAP = 48 // a path may cut off a corner of fewer cells than this: iron() and join() see to it
 const PEG = { tall: 4.7, cost: 10, fits: [4, 5.6] } // a ladder at the top of a path: its height (m), its cost, and the steps it can stand against
@@ -56,9 +57,11 @@ function search(G, Z, t, done, shut, at) {
       let top = -Infinity, foot = Infinity
       for (const o of [-1, 1, -cw, cw]) { top = Math.max(top, mean[d + o]); foot = Math.min(foot, mean[d + o]) }
       const len = a && b ? STEP * Math.SQRT2 : STEP, most = CLIMB[a && b ? 1 : 0]
+      // Smoothing cuts a corner's length and not its climb, so two steps climb no more than the way straight across them carries.
+      const q = prev[s], o = Math.floor(q / L), was = q < 0 ? lv : q % L, bins = q < 0 ? most : Math.floor((GRADE * STEP * Math.hypot(i - (o % cw), j - Math.floor(o / cw))) / RISE)
       for (let u = -most; u <= most; u++) {
         const l = lv + u
-        if (l < 0 || l >= L) continue
+        if (l < 0 || l >= L || Math.abs(l - was) > bins) continue
         const at = low + l * RISE, off = at - mean[d], z = zone[d]
         const rate = Math.abs(off) <= RISE ? (z === t ? 0.1 : z >= 0 && !done(z) ? COST.top : 1) : off > 0 ? 1 + off * (top >= at - 1 ? COST.lean : COST.stand) + (z >= 0 && done(z) ? COST.ground : 0) : 1 - off * (foot <= at + 1 ? COST.notch : COST.trench), to = v + len * rate, p = d * L + l
         if (to < cost[p]) { cost[p] = to; prev[p] = s; H.push(to, p) }
