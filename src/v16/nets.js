@@ -1,14 +1,14 @@
 // Surface nets over a v16 field, one chunk at a time. Only the heights where a column's surface can lie are evaluated (field.js bot/top); outside that span a sample is plain ground or plain air. Three-free.
 
-/** Mesh the chunk of N x N cells whose first lattice point is raster index (ci, cj). Returns { pos, nor, idx } as typed arrays, or null where there is no surface. */
-export function meshChunk(F, ci, cj, N) {
+/** Mesh the chunk of N x N cells whose first lattice point is raster index (ci, cj). Returns { pos, nor, idx } as typed arrays, or null where there is no surface. pad: 2 where chunks must meet exactly: the lattice points kept past the chunk's own, so that the smoothing gives both sides of a seam the same values. */
+export function meshChunk(F, ci, cj, N, pad = 0) {
   const { R, at, bot, top } = F, { nx, x0, z0, res } = R
-  const W = N + 2, cb = new Int32Array(W * W), ct = new Int32Array(W * W)
+  const W = N + 2 + 2 * pad, o0 = pad * W + pad, i0 = ci - 1 - pad, j0 = cj - 1 - pad, cb = new Int32Array(W * W), ct = new Int32Array(W * W)
   let m0 = Infinity, m1 = -Infinity
   for (let jj = 0; jj < W; jj++) for (let ii = 0; ii < W; ii++) {
     let b = Infinity, t = -Infinity
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-      const k = (cj - 1 + jj + dj) * nx + ci - 1 + ii + di
+      const k = (j0 + jj + dj) * nx + i0 + ii + di
       if (bot[k] < b) b = bot[k]
       if (top[k] > t) t = top[k]
     }
@@ -19,7 +19,7 @@ export function meshChunk(F, ci, cj, N) {
   }
   const ny = m1 - m0 + 1, d = new Float32Array(W * W * ny)
   for (let jj = 0; jj < W; jj++) for (let ii = 0; ii < W; ii++) {
-    const c = jj * W + ii, k = (cj - 1 + jj) * nx + ci - 1 + ii, x = x0 + (ci - 1 + ii) * res, z = z0 + (cj - 1 + jj) * res, o = c * ny - m0
+    const c = jj * W + ii, k = (j0 + jj) * nx + i0 + ii, x = x0 + (i0 + ii) * res, z = z0 + (j0 + jj) * res, o = c * ny - m0
     for (let m = m0; m <= m1; m++) d[o + m] = m < cb[c] ? -2 * res : m > ct[c] ? 2 * res : at(k, x, m * res, z)
   }
 
@@ -39,7 +39,7 @@ export function meshChunk(F, ci, cj, N) {
   const C = N + 1, vid = new Int32Array(C * C * ny).fill(-1), pos = [], nor = [], rim = []
   const corner = new Float32Array(8)
   for (let jj = 0; jj < C; jj++) for (let ii = 0; ii < C; ii++) {
-    const c00 = jj * W + ii, c10 = c00 + 1, c01 = c00 + W, c11 = c01 + 1
+    const c00 = o0 + jj * W + ii, c10 = c00 + 1, c01 = c00 + W, c11 = c01 + 1
     const lo = Math.max(m0, Math.min(cb[c00], cb[c10], cb[c01], cb[c11]) - 1), hi = Math.min(m1 - 1, Math.max(ct[c00], ct[c10], ct[c01], ct[c11]))
     for (let m = lo; m <= hi; m++) {
       const q = m - m0
@@ -75,7 +75,7 @@ export function meshChunk(F, ci, cj, N) {
   }
   const V = (ii, jj, q) => vid[(jj * C + ii) * ny + q]
   for (let jj = 1; jj <= N; jj++) for (let ii = 1; ii <= N; ii++) {
-    const c = jj * W + ii, lo = Math.max(m0 + 1, cb[c] - 1), hi = Math.min(m1 - 1, ct[c] + 1)
+    const c = o0 + jj * W + ii, lo = Math.max(m0 + 1, cb[c] - 1), hi = Math.min(m1 - 1, ct[c] + 1)
     for (let m = lo; m <= hi; m++) {
       const q = m - m0, s = d[c * ny + q] < 0
       if (s !== d[(c + 1) * ny + q] < 0) quad(V(ii, jj - 1, q - 1), V(ii, jj, q - 1), V(ii, jj, q), V(ii, jj - 1, q), s)

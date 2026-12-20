@@ -18,7 +18,7 @@ Six peoples. Human villages sit within about a kilometre of the sea (§2); the o
 | Humans | Within 1 km of the sea: harbours, coves, river mouths, desert oases | Smoke, masts, roads converging |
 | Leafkin | Nestled into hollows, under roots and boulders, behind waterfalls | Not at all: disguised, found by accident or by following a leafkin home |
 | Windsworn | Up on craggy peaks and mesa tops, standing proudly against the sky | Visible for kilometres, and meant to be |
-| Mirefolk | Low, spread out over the water on stilts and hummocks, among their paddocks | Mist, lantern-light, the sound of penned creatures |
+| Mirefolk | Low, on the swamp's own ground or dug out into it, often in the carcass of a giant dead beast, among their paddocks; never on stilts, which are the human way | Mist, lantern-light, the sound of penned creatures |
 | Bonewardens | Carved into mountainsides behind slab doors, with flower terraces outside | A door in a cliff, and flowers where nothing should grow |
 | Rememberers | Deep cavern cities, under the massif and beyond | Never from the surface; only sound carries up the shafts |
 
@@ -43,7 +43,7 @@ Each one reads the same act (sealing a creature, battling, letting creatures out
 
 ### Humans
 
-Practical, competitive and the most numerous. Every village has tamers; children dream of their first Pocket. Outside town walls, travelers challenge each other and loot whoever loses; it's accepted, if not admired. Fighting ruthless is normal and fighting noble is seen as a bit precious. Villages differ by biome (alpine log halls by the snow side, stucco domes on the desert coast, stilt houses at the swamp shore) but share one human culture.
+Practical, competitive and the most numerous. Every village has tamers; children dream of their first Pocket. Outside town walls, travelers challenge each other and loot whoever loses; it's accepted, if not admired. Fighting ruthless is normal and fighting noble is seen as a bit precious. Villages differ by biome (alpine log halls by the snow side, stucco domes on the desert coast, thatched huts on stilts and raised boardwalks at the swamp shore) but share one human culture.
 
 ### Leafkin
 

@@ -48,7 +48,7 @@ Ferns are the shared fern bed. Birch, aspen and the other four mushroom species 
 
 | Slot | Species | Route | Used by |
 |---|---|---|---|
-| Canopy | **Mangrove**: a tangled stilt-root mass under a low spreading crown, hung with grey moss. The towering ones have root arches you walk into | mesh (moss rides on the same geometry) | Mirefolk stilt towns; Morrowmaw's pool beside a towering one |
+| Canopy | **Mangrove**: a tangled stilt-root mass under a low spreading crown, hung with grey moss. The towering ones have root arches you walk into | mesh (moss rides on the same geometry) | Mirefolk dugout towns; Morrowmaw's pool beside a towering one |
 | Canopy | **Drowned tree**: bleached grey dead trunk standing in water | mesh | What the Corruption leaves standing |
 | Small | ✦ **Gulletwort**: a man-high pitcher plant, veined pitchers on a leaf rosette | mesh | Pitcherjaw passes for one |
 | Small | ✦ **Mistpuff**: grey puffballs on the hummocks that burst into a spore cloud when trodden on | mesh, one puffball (the scatter clusters them) | **Proposal:** the swamp's spore-cloud hazard (bible §2) |

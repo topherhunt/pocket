@@ -1,0 +1,86 @@
+// The whole of v17's solved ground, in order (design/pocket/23-terrain-v17.md). Three-free.
+import { makeWorld } from '../v16/world.js'
+import { makePlan } from './plan.js'
+import { region } from './region.js'
+import { pieces } from './grid.js'
+import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, wallSlides, bypassed, openness, walls, terrace, spill, audit, runOut } from './relief.js'
+import { makeGraph } from './graph.js'
+import { zones, planGates, reread, join, fill, iron, part, broaden, cellAt } from './walk.js'
+import { ascents } from './ascents.js'
+import { crossWater, climbs, shortcuts, prune } from './links.js'
+
+/** seed, sectors -> { plan, G, E, links, Z, F, R, start, open, lines }. log(name, figures) is told of each stage. not: slides tried before that could be walked round, so others are cut. */
+export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), not = []) {
+  const reg = region(world, sectors), plan = makePlan(seed, { world, ...reg })
+  log('plan', plan.stats)
+  const G = rasterize(plan, reg)
+  log('raster', { w: G.w, h: G.h })
+  const firm = new Uint8Array(G.n), area = G.room.reduce((a, r) => a + (r >= 0), 0) * RES * RES
+  // Settle once for the levels, so slides are cut between floors that are nearly final.
+  let E = ledges(G)
+  planGates(G, E, plan.links); classify(G, E); relax(G, E, firm)
+  log('widened', widen(G, E))
+  log('unpinched', [0, 1, 2, 3].map(() => unpinch(G)))
+  E = ledges(G)
+  const first = openness(G, walls(G)), cut = slides(G, E, area, (k) => first[k] * RES, new Set(plan.links.map((l) => `${Math.min(l.a, l.b)}:${Math.max(l.a, l.b)}`)), not)
+  for (let k = 0; k < G.n; k++) if (G.slide[k]) firm[k] = 1
+  for (const s of cut.made) for (const c of [s.top, s.foot]) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) firm[c + b * G.w + a] = 1
+  log('slides', { made: cut.made.length, of: cut.seen })
+  E = ledges(G)
+  wallSlides(G, E); planGates(G, E, plan.links)
+  for (let i = 0; i < 2; i++) { classify(G, E); relax(G, E, firm) }
+  // The start, and one root on every other piece of land, so no island holds a trap of its own.
+  const roots = () => {
+    const P = pieces(G.w, G.h, (k) => G.room[k] >= 0 && G.y[k] > G.wl[k] - WADE, () => true), Z = zones(G), best = new Map()
+    Z.size.forEach((s, z) => { if (s < 60) return; best.set(z, s) })
+    const land = new Map()
+    for (let k = 0; k < G.n; k++) { const z = Z.of[k], p = P.of[k]; if (z >= 0 && p >= 0 && best.has(z) && (!land.has(p) || best.get(z) > best.get(land.get(p).z))) land.set(p, { z, k }) }
+    return [...land.values()].map((l) => l.k)
+  }
+  let start = cellAt(G, plan.start.x, plan.start.z)
+  const Z0 = zones(G), big = Z0.size.indexOf(Z0.size.reduce((a, b) => Math.max(a, b), 0))
+  if (Z0.of[start] < 0 || Z0.size[Z0.of[start]] < Z0.size[big] * 0.5) start = Z0.of.indexOf(big)
+  join(G, E, firm, [start, ...roots()], { log: (l) => log('join', l) })
+  const links = crossWater(G, zones(G), firm)
+  log('water', { links: links.length })
+  let J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+  const paths = ascents(G, J.Z, J.R, firm)
+  log('ascents', { left: paths.left, made: paths.made })
+  if (paths.made.length) {
+    E = reread(G, E); planGates(G, E, paths.gates)
+    for (const votes of [3, 2]) { classify(G, E, votes); relax(G, E, firm) }
+    J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+  }
+  const ups = climbs(G, J.Z, J.R, E, firm, openness(G, walls(G)))
+  links.push(...ups)
+  log('climbs', ups.map((l) => `${l.kind} ${Math.abs(l.by - l.ay).toFixed(0)}`))
+  J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+  const cuts = shortcuts(G, J.Z, J.R, E, firm, openness(G, walls(G)), ups)
+  links.push(...cuts.made)
+  log('shortcuts', { of: cuts.seen, ...links.reduce((o, l) => { o[l.kind] = (o[l.kind] ?? 0) + 1; return o }, {}) })
+  J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+  for (let cut = 1; cut;) {
+    for (let i = 0; i < 4; i++) {
+      const f = fill(G, E, J.Z, J.F, J.R, firm)
+      log('fill', f.shifted)
+      if (!f.shifted) break
+      E = f.E; J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+    }
+    cut = prune(G, links, makeGraph({ G, ...J, links }), firm)
+    log('dead ends', cut)
+    if (cut) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+  }
+  for (let i = 0; i < 3; i++) { const f = broaden(G, E, J.Z, firm); log('broadened', f.count); if (!f.count) break; E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }); if (J.line.traps) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) }) }
+  for (let i = 0; i < 4 && J.line.traps; i++) { const f = iron(G, E, J.Z, J.R); log('ironed', f.moved); E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }) }
+  for (let i = 0; i < 4; i++) { const c = part(G, J.Z, firm); log('parted', c); if (!c) break; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }) }
+  log('terraced', terrace(G, E, firm))
+  log('spilt', spill(G))
+  for (const l of links) { l.ay = G.y[l.ka]; l.by = G.y[l.kb] }
+  log('ledges', audit(G, E))
+  if (J.line.traps) throw new Error(`v17 ground: ${J.line.traps} traps are left`)
+  const round = bypassed(G)
+  log('slides walked round', round.length)
+  if (round.length) { if (not.length > 12) throw new Error('v17 ground: no place is left for its slides'); return solve(seed, sectors, log, world, [...not, ...round]) }
+  runOut(G)
+  return { seed, sectors, world, reg, plan, G, E, links, firm, start, ...J }
+}

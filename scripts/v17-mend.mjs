@@ -1,0 +1,41 @@
+// Breaks straight walls and presses small shelves out of v17's reduced mesh, each where it is and nowhere else (design/pocket/23-terrain-v17.md, The mesh mends itself).
+import { straights } from './v17-mesh.mjs'
+import { chip } from '../src/v17/chip.js'
+import { ROCK, floors, decimate } from '../src/v17/tiles.js'
+
+const CRACKS = { rounds: 20, fine: 4, strict: 1.1, bar: 2 } // straight walls are sought this many times closer than the shape gate does, held this much nearer to its limit, and cracked over again up to so many times, never where one of the last `bar` rounds made its own
+const ROUND = { look: 14, loose: 4, press: 2, tall: 3 } // how far (m) round a crack walls are sought again, and the mesh is reduced again; and how far round a shelf, and up and down from it, it is pressed
+export const PRESS = [0.5, 0.8, 1.2, 1.6] // the error (m) a shelf's wall is let go by, try by try
+
+/** (x, z) -> whether it is within r of one of the points [x, y, z]; some within 2r pass as well. */
+function about(points, r) {
+  const on = new Set(), key = (i, j) => i * 65536 + j
+  for (const [x, , z] of points) { const i = Math.floor(x / r), j = Math.floor(z / r); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) on.add(key(i + a, j + b)) }
+  return (x, z) => on.has(key(Math.floor(x / r), Math.floor(z / r)))
+}
+/** The mesh reduced by err, only where free(x, y, z) and off the floors. */
+function reduce(mesh, err, free) {
+  const keep = floors(mesh), P = mesh.pos
+  for (let v = 0; v < keep.length; v++) { const f = free(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); keep[v] = f === 2 || (f && !keep[v]) ? 0 : 1 }
+  return decimate(mesh, err, false, keep)
+}
+
+/** The mesh with its straight walls cracked. bad: where no crack may go. at: only round these points. Returns { mesh, made: where the cracks are, left: the walls nothing fits on }. */
+export function crack(mesh, held, bad, at = null) {
+  const made = []
+  let left = []
+  for (let c = 0; c < CRACKS.rounds; c++) {
+    const { along, up } = straights({ P: mesh.pos, I: mesh.idx }, held, { ...CRACKS, near: at && about(at, ROUND.look) }), done = chip(mesh, [...along, ...up], floors(mesh), [...bad, ...made.slice(-CRACKS.bar).flat()])
+    left = [...along, ...up].map((w) => w.at); made.push(done.made)
+    if (!done.made.length) break
+    const by = about(done.made, ROUND.loose)
+    mesh = reduce(done.mesh, ROCK, (x, y, z) => by(x, z)); at = [...left, ...done.made]
+  }
+  return { mesh, made: made.flat(), left }
+}
+
+/** The mesh with the shelves at these points pressed into their walls. plan(x, y, z): whether the plan has a floor there. */
+export function press(mesh, shelves, err, plan) {
+  const by = shelves.map((p) => about([p], ROUND.press))
+  return reduce(mesh, err, (x, y, z) => (by.some((f, i) => f(x, z) && Math.abs(y - shelves[i][1]) < ROUND.tall) && !plan(x, y, z) ? 2 : 0))
+}

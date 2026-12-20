@@ -6,6 +6,10 @@ The Patient, Baskers (bible §5). They keep creatures as livestock, honour Water
 
 Upright lizards, 1.8-1.9 m, with a **heavy tail of about 1.2 m** that lies on the ground behind them. Broad chest, a blunt crocodilian snout, a ridge of spines from the brow down the back, clawed hands and feet. Scales deep olive to swamp green, paler at the belly and throat. Plantigrade legs, so the human leg chain may hold (to check against the art).
 
+## Homes
+
+On the swamp's ground or dug out into it, often in the carcass of a giant dead beast; they embrace the swamp that humans climb out of on stilts and boardwalks (bible §5). The look is not designed yet: `villages.md` "The ideas".
+
 ## Dress by biome
 
 Swamp and jungle (bible §5). Rope and cord crossed over the chest, a belt with leather pouches, and a skirt of hanging reed or wooden slats. Bone and horn hooks hang at the belt. Jungle Mirefolk wear less and paint their scales; swamp Mirefolk wrap their shins and forearms against leeches (proposal).
@@ -28,7 +32,7 @@ Pragmatic, and judged by results.
 
 ## Script (proposal)
 
-Knotted-cord curls read like a tally, kept on cords tied to paddock posts and stilts, in swamp teal.
+Knotted-cord curls read like a tally, kept on cords tied to paddock posts, in swamp teal.
 
 ## NPC types
 

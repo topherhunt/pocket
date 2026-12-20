@@ -1,0 +1,608 @@
+// The v17 ground as a grid (design/pocket/23-terrain-v17.md). One cell every RES metres holds the room standing there and its floor; every rule about walking is solved here, on the ground itself, and the field (field.js) only dresses the walls between the floors this makes. Three-free.
+import { noise2, hash2, cell2, clamp, lerp, smoothstep } from '../v16/noise.js'
+import { makeColumn } from '../v16/column.js'
+import { distances, pieces } from './grid.js'
+
+export const RES = 0.5
+export const OUT = -2 // the label of ground past the planned part
+const SEA = -1 // the seabed's label, where the plan holds no room
+export const RIM = 4 // cells kept about a whole number of 64 m tiles
+const PAST = 40, OFF = 15 // the least land (m) kept on every side of the plan, for the sector's mesh to run out over (LAP, scripts/v17-bake.mjs), and how far out its sea bed goes
+export const WADE = 1 // the deepest water walked (m)
+const BANK = [2, 0.15, 0.4] // a pool's bank: how wide (m), and how far over the water, least and the spread on top of that
+const SPILL = 60 // the most ground (m²) a pool runs into where its bank is open
+const GRADE = 0.34 // the steepest a floor lies (rise over run): 19 degrees, so the mesh's own error leaves it short of the 25 nobody can read
+const STAIR = { steep: 0.45, least: 10, riser: 0.85, tread: 0.25, fade: 2 } // ground the rules leave steeper than this over this many cells goes down in steps: their height (m), the share of the slope left on a tread, and how far (cells) round about they fade out
+// Ledge classes: what a step (m) across a border is held to. 0 climbed, 1 dropped, 2 a wall. Each is a little inside its legal band, so the mesh's own rounding stays legal.
+const HOLD = [[-0.8, 0.8], [2.25, 2.4], [4.5, Infinity]]
+const HOLD2 = [[-0.95, 0.95], [2.15, 2.5], [4.4, Infinity]], BACK = [1, 2] // the same for the cells this many further back on each side, so that no step is only a lip on sloping floors
+const SPLIT = [1.4, 3.2] // the steps (m) at which a border is read as a drop, and as a wall
+const PASS = 0.55 // how fast (m per m along it) a ledge passes from one class to the next
+const BLOCK = 16 // the ground is settled in blocks this many cells wide, and only where something moves
+const WELD = 0.4 // a step under this is no ledge: the floors run together
+const NECK = 1.25 // half the narrowest ground kept (m)
+const WILD = 26 // how wide (m) a slab of wild rock is
+const BEACH = [1.5, 16] // a floor lower than this (m) at the plan's edge runs out to the land past it over this far (m); a higher one ends in a wall
+const GATE = [-0.55, 0.55] // the same for the steps of a gate, which must be climbed however the floors either side of it slope
+const SUNK = -1.7 // the sea's bed lies at least this deep (m), so that none of it reads as ground to wade
+const LAND = [1.5, 0.35] // how far (m) a gate's landing reaches either way, and its share of the steepest floor
+export const BAR = [0.8, 1.35] // no bed lies between these depths (m), so that what is too deep to wade is so for certain
+const HOLE = 40 // the least sea (m2) with land all round it
+const SCRAP = 14 // the smallest room (m2)
+const BARE = [13, 6, 2.6, 1.6] // within this far (m) of the sea, and wholly within that, ground lower than this and wholly under that is the land's own beach and seabed
+const MEET = { step: 1.2, long: 3.5, wide: 2.5 } // two rooms with a step under this (m) meet along at least this much ground, or it is cleared this far round
+const ROCK = { size: 9, tall: [0.7, 4], deep: -2.6, out: [-13, 30] } // the land's coast rocks (world.js ROCKS): the cell they stand in (m), their height, the deepest bed one stands on, and between which distances from the sea
+
+/** Lays the plan on the grid: { w, h, x0, z0, room, y, wl }. room: label per cell (OUT past the plan). y: floor (m). wl: the water's level there (m). Room ids past plan.rooms.n are the slabs the wild rock is cut into. */
+export function rasterize(plan, { within, box }) {
+  const { S, rooms, world } = plan, snap = (v) => Math.floor(v / 64) * 64
+  const ax = snap(box.x0 - PAST), az = snap(box.z0 - PAST), w = (snap(box.x1 + PAST) + 64 - ax) / RES + 1 + 2 * RIM, h = (snap(box.z1 + PAST) + 64 - az) / RES + 1 + 2 * RIM, x0 = ax - RIM * RES, z0 = az - RIM * RES, n = w * h
+  const room = new Int32Array(n).fill(OUT), y = new Float32Array(n), wl = new Float32Array(n), other = new Int32Array(n * 2).fill(-1), otherY = new Float32Array(n * 2)
+  const C = makeColumn()
+  // The land without its coast rocks: those are slabs here. Grain 3 is too coarse for them, so the finer jitter it leaves out is put back.
+  const bare = (x, z) => { world.grain(3); return world.T(x, z, 'coast') + world.jitter(x, z, 1.5, 3) }
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
+    const x = x0 + i * RES, z = z0 + j * RES
+    if (!within(x, z)) continue
+    const sea = world.coast(x, z)
+    if (sea < -14 || x < box.x0 - OFF || x > box.x1 + OFF || z < box.z0 - OFF || z > box.z1 + OFF) continue
+    const near = smoothstep(BARE[0], BARE[1], sea), bed = near ? bare(x, z) : 0
+    plan.grain(RES); plan.column(x, z, C)
+    if (C.r[0] < 0 || (near === 1 && bed < -WADE - 0.4)) { room[k] = SEA; y[k] = bed; continue }
+    room[k] = C.r[0]; wl[k] = rooms.water[C.r[0]] || 0
+    y[k] = wl[k] ? C.f[0] : lerp(C.f[0], bed, near * smoothstep(BARE[2], BARE[3], bed))
+    for (let q = 1; q < Math.min(3, C.n); q++) { other[k * 2 + q - 1] = C.r[q]; otherY[k * 2 + q - 1] = C.f[q] }
+  }
+  // Past the plan stands the land itself, sampled every fourth cell.
+  for (let j = 0; j < h; j += 4) for (let i = 0; i < w; i += 4) {
+    let v = null
+    for (let b = 0; b < 4 && j + b < h; b++) for (let a = 0; a < 4 && i + a < w; a++) {
+      const k = (j + b) * w + i + a
+      if (room[k] !== OUT) continue
+      v ??= [bare(x0 + i * RES, z0 + j * RES), bare(x0 + (i + 4) * RES, z0 + j * RES), bare(x0 + i * RES, z0 + (j + 4) * RES), bare(x0 + (i + 4) * RES, z0 + (j + 4) * RES)]
+      y[k] = ((v[0] * (4 - a) + v[1] * a) * (4 - b) + (v[2] * (4 - a) + v[3] * a) * b) / 16
+    }
+  }
+  const G = { w, h, n, x0, z0, room, y, wl, count: rooms.n, biome: Uint8Array.from(rooms.biome), S }
+  cutWild(G, rooms)
+  shoals(G, world)
+  setRocks(G, world, plan.seed * 1000 + 207, bare)
+  clean(G, other, otherY)
+  return G
+}
+
+/** The seabed shallow enough to wade, and the dry ground the plan left out beside it, is rooms too, cut to about WILD metres: nobody walks on ground no room holds. */
+function shoals(G, world) {
+  const { w, h, n, room, y, S } = G, P = pieces(w, h, (k) => room[k] === SEA && y[k] > -WADE - 0.4, (a, b) => cellOf(G, a, S + 81) === cellOf(G, b, S + 81)), bio = []
+  for (let k = 0; k < n; k++) { const p = P.of[k]; if (p < 0) continue; room[k] = G.count + p; bio[p] ??= world.biomeAt((k % w) * RES + G.x0, Math.floor(k / w) * RES + G.z0, y[k]) }
+  G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += bio.length
+}
+/** Which of the warped cells, about WILD metres wide, a point lies in. */
+function cellOf(G, k, s) {
+  const x = (k % G.w) * RES + G.x0, z = Math.floor(k / G.w) * RES + G.z0, u = (x + 5 * noise2(x / 13, z / 13, s) + 1.6 * noise2(x / 4, z / 4, s + 1)) / WILD, v = (z + 5 * noise2(x / 13, z / 13, s + 2) + 1.6 * noise2(x / 4, z / 4, s + 3)) / WILD
+  let bd = 1e9, c = 0
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const i = Math.floor(u) + a, j = Math.floor(v) + b, q = hash2(i, j, s + 4), d = (i + 0.15 + 0.7 * ((q & 1023) / 1023) - u) ** 2 + (j + 0.15 + 0.7 * (((q >>> 10) & 1023) / 1023) - v) ** 2; if (d < bd) { bd = d; c = ((i + 4096) << 13) | (j + 4096) } }
+  return c
+}
+
+/** The angular rocks that crowd the land's hilly shores and stand in its shallows, each a slab: level or tilted a little, its sides the cracks between it and the next. */
+function setRocks(G, world, salt, bare) {
+  const { w, h, room, y, x0, z0 } = G, made = new Map(), bio = [], from = G.count
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    const k = j * w + i, x = x0 + i * RES, z = z0 + j * RES, sea = room[k] === OUT || G.wl[k] ? 99 : world.coast(x, z)
+    if (sea < ROCK.out[0] || sea > ROCK.out[1]) continue
+    const c = cell2((x + 0.7 * noise2(x / 3.4, z / 3.4, salt + 41)) / ROCK.size, (z + 0.7 * noise2(x / 3.4, z / 3.4, salt + 42)) / ROCK.size, salt), key = `${c[4]},${c[5]}`
+    if (c[1] - c[0] < 0.07) continue
+    let r = made.get(key)
+    if (r === undefined) {
+      const cx = c[4] * ROCK.size, cz = c[5] * ROCK.size, id = c[2], bed = bare(cx, cz)
+      world.grain(0)
+      const tall = world.T(cx, cz, 'coast') - bed, at = Math.round((cz - z0) / RES) * w + Math.round((cx - x0) / RES)
+      r = tall < ROCK.tall[0] || bed < ROCK.deep || y[at] > bed + tall - 0.3 ? null : { id: from + bio.length, y: bed + Math.min(tall, ROCK.tall[1]), cx, cz, gx: 0.3 * (((id >>> 26) & 63) / 63 - 0.5), gz: 0.3 * (((id >>> 20) & 63) / 63 - 0.5) }
+      if (r) bio.push(world.biomeAt(cx, cz, r.y))
+      made.set(key, r)
+    }
+    if (r) { room[k] = r.id; y[k] = r.y + r.gx * (x - r.cx) + r.gz * (z - r.cz) }
+  }
+  G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += bio.length
+  G.rocks = [from, G.count] // their room ids
+}
+
+/** Runs the low floors at the plan's edge out into the land and seabed past it, so a beach never ends in a drop under the water. A rock at the edge keeps its sides. */
+export function runOut(G) {
+  const { w, h, n, room, y, rocks } = G, on = new Uint8Array(n), N = new Float32Array(n), M = new Float32Array(n)
+  for (let k = w + 1; k < n - w - 1; k++) if (room[k] >= 0 && !(room[k] >= rocks[0] && room[k] < rocks[1])) { const l = [k - 1, k + 1, k - w, k + w].find((l) => room[l] < 0); if (l !== undefined) { on[k] = 1; M[k] = 1; N[k] = y[k] < BEACH[0] || Math.abs(y[k] - y[l]) < WELD ? y[k] - y[l] : 0 } }
+  // Each point past the edge takes the mean of the steps along it, the near ones counting most.
+  const q = Math.exp(-RES / 2.5), line = new Float64Array(Math.max(w, h))
+  for (const F of [N, M]) for (const [s, r, o1, m] of [[1, w, w, h], [w, h, 1, w]]) for (let t = 0; t < m; t++) {
+    const o = t * o1
+    for (let i = 0, a = 0; i < r; i++) line[i] = a = F[o + i * s] + a * q
+    for (let i = r - 1, b = 0; i >= 0; i--) { const v = F[o + i * s]; F[o + i * s] = line[i] + b; b = (b + v) * q }
+  }
+  const { d } = distances(on, w, h)
+  for (let k = 0; k < n; k++) if (room[k] < 0 && M[k] > 0) { const v = y[k] + (N[k] / M[k]) * (1 - smoothstep(0, BEACH[1], Math.sqrt(d[k]) * RES)); y[k] = room[k] === SEA ? Math.min(v, SUNK) : v }
+}
+
+/** Wild rock, the land no room took, is slabs too: each piece a plane fitted to it, no steeper than a floor. A wide piece, such as a mesa top, is cut into rooms of about WILD metres first. */
+function cutWild(G, rooms) {
+  const { w, h, room, y, S } = G, wild = (k) => room[k] >= 0 && rooms.rock[room[k]] === 1, whole = pieces(w, h, wild, () => true), cell = new Int32Array(G.n)
+  for (let k = 0; k < G.n; k++) {
+    if (whole.of[k] < 0 || whole.size[whole.of[k]] < (1.2 * WILD * WILD) / RES ** 2) continue
+    cell[k] = cellOf(G, k, S + 61)
+  }
+  const P = pieces(w, h, wild, (a, b) => cell[a] === cell[b]), m = P.size.length
+  if (!m) return
+  const s = Array.from({ length: m }, () => new Float64Array(9)), bio = new Uint8Array(m)
+  for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0) continue; const i = (k % w) * RES, j = Math.floor(k / w) * RES, a = s[p]; a[0]++; a[1] += i; a[2] += j; a[3] += y[k]; bio[p] = rooms.biome[room[k]] }
+  for (const a of s) { a[1] /= a[0]; a[2] /= a[0]; a[3] /= a[0] }
+  for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0) continue; const a = s[p], i = (k % w) * RES - a[1], j = Math.floor(k / w) * RES - a[2], v = y[k] - a[3]; a[4] += i * i; a[5] += i * j; a[6] += j * j; a[7] += i * v; a[8] += j * v }
+  const plane = s.map((a) => { const d = a[4] * a[6] - a[5] * a[5] || 1; let gx = (a[7] * a[6] - a[8] * a[5]) / d, gz = (a[8] * a[4] - a[7] * a[5]) / d; const l = Math.hypot(gx, gz), c = l > 0.3 ? 0.3 / l : 1; return [gx * c, gz * c] })
+  for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0) continue; const a = s[p]; room[k] = G.count + p; y[k] = a[3] + plane[p][0] * ((k % w) * RES - a[1]) + plane[p][1] * (Math.floor(k / w) * RES - a[2]) }
+  G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += m
+}
+
+/** Ground and sea narrower than twice NECK, and rooms smaller than SCRAP, go to the room beside them, or under the sea. A cell that changes rooms takes its new room's floor. */
+export function clean(G, other, otherY) {
+  const { w, h, n, room, y } = G, r = NECK / RES, was = room.slice()
+  for (let pass = 0; pass < 2; pass++) {
+    const edge = borders(G), E = distances(edge, w, h), deep = new Uint8Array(n)
+    for (let k = 0; k < n; k++) deep[k] = room[k] === OUT || E.d[k] >= r * r ? 1 : 0
+    // A room too small to hold any deep cell, or scraps of deep ground, are given up whole.
+    const P = pieces(w, h, (k) => deep[k] === 1 && room[k] !== OUT, (a, b) => room[a] === room[b]), least = (pass ? 4 : 2) / RES ** 2
+    for (let k = 0; k < n; k++) if (P.of[k] >= 0 && P.size[P.of[k]] < least) deep[k] = 0
+    const D = distances(deep, w, h), next = room.slice()
+    for (let k = 0; k < n; k++) { if (deep[k] || D.near[k] < 0) continue; const to = room[D.near[k]]; if (to === room[k] && D.d[k] <= (r + 1.5) ** 2) continue; if (D.d[k] > (r + 1.5) ** 2 || to !== room[k]) { if (D.d[k] <= (r + 1.5) ** 2) { if (beside(G, D.near, k, room[k], deep)) continue } next[k] = to } }
+    for (let k = 0; k < n; k++) if (next[k] === SEA && room[k] >= 0) y[k] = Math.min(y[k], SUNK)
+    room.set(next)
+  }
+  // Scraps: pieces under SCRAP go to the neighbour with the longest shared border, smallest first.
+  for (let pass = 0; pass < 4; pass++) {
+    const P = pieces(w, h, (k) => room[k] >= 0, (a, b) => room[a] === room[b]), small = new Map()
+    for (let k = 0; k < n; k++) {
+      const p = P.of[k]
+      if (p < 0 || P.size[p] >= SCRAP / RES ** 2) continue
+      if (!small.has(p)) small.set(p, { cells: [], touch: new Map() })
+      const s = small.get(p); s.cells.push(k)
+      for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] !== room[k] && room[l] >= 0 && (P.of[l] < 0 || P.size[P.of[l]] >= P.size[p])) s.touch.set(room[l], (s.touch.get(room[l]) ?? 0) + 1)
+    }
+    if (!small.size) break
+    for (const s of small.values()) { let best = -1, bn = 0; for (const [q, c] of s.touch) if (c > bn) { bn = c; best = q } if (best >= 0) for (const k of s.cells) room[k] = best }
+  }
+  // A hole of sea with land all round it is filled: in the mesh it would be a pit.
+  const P = pieces(w, h, (k) => room[k] === SEA, () => true), holes = P.size.map((s) => (s < HOLE / RES ** 2 ? new Map() : null))
+  for (let k = 0; k < n; k++) { const p = P.of[k]; if (p < 0 || !holes[p]) continue; for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] === OUT) { holes[p] = null; break } else if (room[l] >= 0) holes[p].set(room[l], (holes[p].get(room[l]) ?? 0) + 1) }
+  const into = holes.map((t) => (t ? [...t].sort((a, b) => b[1] - a[1])[0][0] : SEA))
+  for (let k = 0; k < n; k++) if (P.of[k] >= 0) room[k] = into[P.of[k]]
+  // Floors for the cells that changed hands: what the plan held for that room there, else the nearest floor of the room.
+  const own = new Uint8Array(n)
+  for (let k = 0; k < n; k++) own[k] = room[k] === was[k] ? 1 : 0
+  for (let k = 0; k < n; k++) if (!own[k] && room[k] >= 0) for (let q = 0; q < 2; q++) if (other[k * 2 + q] === room[k]) { y[k] = otherY[k * 2 + q]; own[k] = 1; break }
+  spread(G, own)
+}
+/** Whether deep ground of room r lies within reach of cell k. */
+function beside(G, near, k, r, deep) {
+  const { w, room } = G, R = Math.ceil(NECK / RES + 1)
+  for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const l = k + b * w + a; if (a * a + b * b <= (NECK / RES + 1) ** 2 && deep[l] && room[l] === r) return true }
+  return false
+}
+/** Floors run out from the cells where own is 1 over the rest of the same room, ring by ring. */
+function spread(G, own) {
+  const { w, n, room, y } = G
+  let ring = []
+  for (let k = 0; k < n; k++) if (!own[k] && room[k] >= 0) ring.push(k)
+  while (ring.length) {
+    const left = [], done = []
+    for (const k of ring) { let s = 0, c = 0; for (const l of [k - 1, k + 1, k - w, k + w, k - w - 1, k - w + 1, k + w - 1, k + w + 1]) if (own[l] && room[l] === room[k]) { s += y[l]; c++ } if (c) done.push(k, s / c); else left.push(k) }
+    if (!done.length) throw new Error(`v17 relief: ${left.length} cells have no floor to run out from`)
+    for (let q = 0; q < done.length; q += 2) { y[done[q]] = done[q + 1]; own[done[q]] = 1 }
+    ring = left
+  }
+}
+/** Gives the cells of `left` to rooms p and q, ring by ring, each to the one most beside it, its floor run on from there. */
+export function deal({ w, room, y }, left, p, q) {
+  while (left.length) {
+    const take = []
+    for (const k of left) { let np = 0, nq = 0, sp = 0, sq = 0; for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] === p) { np++; sp += y[l] } else if (room[l] === q) { nq++; sq += y[l] } if (np + nq) take.push([k, np >= nq ? p : q, np >= nq ? sp / np : sq / nq]) }
+    if (!take.length) break
+    for (const [k, to, v] of take) { room[k] = to; y[k] = v }
+    left = left.filter((k) => room[k] !== p && room[k] !== q)
+  }
+}
+/** Clears the places where two rooms, or two parts of one, touch at a corner or along less than 2 m: too little ground to be a way, yet near enough to be stepped over. Returns how many. */
+export function unpinch(G) {
+  const { w, h, room, y } = G, E = ledges(G), R = 1.5 / RES, at = []
+  for (let e = 0; e < E.n; e++) if (E.near.at[e + 1] - E.near.at[e] < 3 && Math.abs(y[E.a[e]] - y[E.b[e]]) < 3.5) at.push([E.a[e], room[E.a[e]], room[E.b[e]]])
+  for (let j = 4; j < h - 5; j++) for (let i = 4; i < w - 5; i++) {
+    const k = j * w + i, a = room[k], b = room[k + 1], c = room[k + w], d = room[k + w + 1]
+    if (a === b || a === c || d === b || d === c || a === OUT || b === OUT || c === OUT || d === OUT) continue
+    const ad = a >= 0 && d >= 0, bc = b >= 0 && c >= 0, first = !bc ? true : !ad ? false : b === c ? false : a === d ? true : Math.abs(y[k] - y[k + w + 1]) < Math.abs(y[k + 1] - y[k + w])
+    if (ad || bc) at.push(first ? [k, a, d] : [k + 1, b, c])
+  }
+  for (const [c, p, q] of at) {
+    const left = []
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const k = c + j * w + i; if (i * i + j * j <= R * R + 1 && room[k] !== p && room[k] !== q && room[k] !== OUT) left.push(k) }
+    deal(G, left, p, q)
+  }
+  return at.length
+}
+/** Widens the places where two rooms meet nearly level along too little ground to walk through, pinched between walls or by the sea: the ground there is dealt out to the two. Returns how many. */
+export function widen(G, E) {
+  const { w, room, y } = G, best = new Map(), low = (e) => Math.abs(y[E.b[e]] - y[E.a[e]]) < MEET.step
+  for (let e = 0; e < E.n; e++) {
+    if (!low(e)) continue
+    let c = 1
+    for (let p = E.near.at[e]; p < E.near.at[e + 1]; p++) if (low(E.near.list[p])) c++
+    const id = room[E.a[e]] * G.count + room[E.b[e]], was = best.get(id)
+    if (!was || c > was.c) best.set(id, { e, c })
+  }
+  let made = 0
+  for (const { e, c } of best.values()) {
+    if (c >= MEET.long / RES) continue
+    const a = E.a[e], p = room[a], q = room[E.b[e]], R = MEET.wide / RES, disc = [], shut = []
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) if (i * i + j * j <= R * R) disc.push(a + j * w + i)
+    for (const k of disc) if (room[k] !== p && room[k] !== q && (room[k] === SEA || (room[k] >= 0 && Math.abs(y[k] - y[a]) > 2))) shut.push(k)
+    if (shut.length < 4) continue
+    deal(G, shut, p, q)
+    made++
+  }
+  return made
+}
+/** 1 where a cell stands beside another room's. */
+export function borders({ w, h, room }) {
+  const e = new Uint8Array(w * h)
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i, r = room[k]; if (r >= 0 && ((i > 0 && room[k - 1] !== r) || (i < w - 1 && room[k + 1] !== r) || (j > 0 && room[k - w] !== r) || (j < h - 1 && room[k + w] !== r))) e[k] = 1 }
+  return e
+}
+
+/**
+ * The ledges: every pair of cells of two rooms side by side, as { n, a, b, q, pin }. The step up from cell a to cell b is held to class q (HOLD), negative where it falls. free: how far (m) past its band a ledge may stand, where it passes from one class to the next. gates: [x, z, ...] points about which a border must be climbed.
+ */
+export function ledges(G) {
+  const { w, h, room } = G, a = [], b = []
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = j * w + i, r = room[k]
+    if (r < 0) continue
+    if (i < w - 1 && room[k + 1] >= 0 && room[k + 1] !== r) { a.push(k); b.push(k + 1) }
+    if (j < h - 1 && room[k + w] >= 0 && room[k + w] !== r) { a.push(k); b.push(k + w) }
+  }
+  const n = a.length, E = { n, a: Int32Array.from(a), b: Int32Array.from(b), q: new Int8Array(n), free: new Float32Array(n), pin: new Uint8Array(n) }
+  // Every ledge reads low room to high by id, so a border's samples agree on which way is up.
+  for (let e = 0; e < n; e++) if (room[E.a[e]] > room[E.b[e]]) { const t = E.a[e]; E.a[e] = E.b[e]; E.b[e] = t }
+  // How far back of its two cells a ledge still has its own rooms, of BACK.
+  E.back = new Uint8Array(n)
+  for (let e = 0; e < n; e++) { const u = E.a[e], v = E.b[e], o = v - u; for (const t of BACK) { if (room[u - o * t] !== room[u] || room[v + o * t] !== room[v]) break; E.back[e] = t } }
+  E.near = neighbours(G, E, 3); E.slide = new Uint8Array(n)
+  if (G.slide) for (let e = 0; e < n; e++) E.slide[e] = G.slide[E.a[e]] | G.slide[E.b[e]]
+  return E
+}
+/** For each ledge, the others of the same border within r metres: CSR { at, list }. */
+function neighbours(G, E, r) {
+  const { w, room } = G, B = 8, bw = Math.ceil(w / B) + 1, key = (k) => Math.floor(Math.floor(k / w) / B) * bw + Math.floor((k % w) / B), cell = new Map()
+  for (let e = 0; e < E.n; e++) { const c = key(E.a[e]); if (!cell.has(c)) cell.set(c, []); cell.get(c).push(e) }
+  const at = new Int32Array(E.n + 1), list = [], R = r / RES, reach = Math.ceil(R / B)
+  for (let e = 0; e < E.n; e++) {
+    const k = E.a[e], l = E.b[e], x = (k % w) + (l % w), z = Math.floor(k / w) + Math.floor(l / w), c = key(k), ra = room[k], rb = room[l]
+    for (let v = -reach; v <= reach; v++) for (let u = -reach; u <= reach; u++) for (const f of cell.get(c + v * bw + u) ?? []) {
+      if (f === e || room[E.a[f]] !== ra || room[E.b[f]] !== rb) continue
+      const dx = (E.a[f] % w) + (E.b[f] % w) - x, dz = Math.floor(E.a[f] / w) + Math.floor(E.b[f] / w) - z
+      if (dx * dx + dz * dz <= 4 * R * R) list.push(f)
+    }
+    at[e + 1] = list.length
+  }
+  return { at, list: Int32Array.from(list) }
+}
+/** The steps ledges of class q are held to, least and most, and how far apart (m) two ledges are. */
+const band = (H, q) => (q < 0 ? [-H[-q][1], -H[-q][0]] : H[q]), apart = (E, w, e, f) => Math.hypot((E.a[e] % w) + (E.b[e] % w) - (E.a[f] % w) - (E.b[f] % w), Math.floor(E.a[e] / w) + Math.floor(E.b[e] / w) - Math.floor(E.a[f] / w) - Math.floor(E.b[f] / w)) * RES / 2
+const classOf = (s) => { const m = Math.abs(s), c = m < SPLIT[0] ? 0 : m < SPLIT[1] ? 1 : 2; return s < 0 ? -c : c }
+
+/** Reads each ledge's class off the floors as they stand: from its border's mean step about it, then by its neighbours' vote, so a class runs some metres. Pinned ledges keep theirs. */
+export function classify(G, E, votes = 3) {
+  const { y } = G, { n, a, b, q, pin, free, near } = E, s = new Float32Array(n)
+  for (let e = 0; e < n; e++) s[e] = y[b[e]] - y[a[e]]
+  for (let e = 0; e < n; e++) { if (pin[e]) continue; let v = s[e], c = 1; for (let p = near.at[e]; p < near.at[e + 1]; p++) { v += s[near.list[p]]; c++ } q[e] = classOf(v / c) }
+  vote(G, E, votes)
+}
+export function vote({ w }, E, votes = 3) {
+  const { n, q, pin, free, near } = E
+  for (let pass = 0; pass < votes; pass++) {
+    const was = q.slice()
+    for (let e = 0; e < n; e++) {
+      if (pin[e]) continue
+      const c = [0, 0, 0, 0, 0]
+      c[was[e] + 2] = 1.5
+      for (let p = near.at[e]; p < near.at[e + 1]; p++) c[was[near.list[p]] + 2] += pin[near.list[p]] ? 2 : 1
+      let best = was[e] + 2
+      for (let t = 0; t < 5; t++) if (c[t] > c[best]) best = t
+      q[e] = best - 2
+    }
+  }
+  // A slide's sides run through every height, from its lip to its foot.
+  free.fill(0)
+  for (let e = 0; e < n; e++) {
+    if (E.slide[e]) { free[e] = Infinity; continue }
+    // Where the class changes both sides may stand half way to the other's band, and less by PASS with each metre from there: the forbidden heights are crossed as fast as floors can.
+    for (let p = near.at[e]; p < near.at[e + 1]; p++) { const f = near.list[p], u = Math.min(q[e], q[f]), v = Math.max(q[e], q[f]); if (u !== v) free[e] = Math.max(free[e], (band(HOLD, v)[0] - band(HOLD, u)[1]) / 2 - PASS * Math.max(0, apart(E, w, e, f) - RES)) }
+  }
+}
+
+/** 1 on the ground either side of every gate, which lies near level: the step up is the whole of the climb. */
+function landings(G, E) {
+  const { w, n } = G, o = new Uint8Array(n), R = LAND[0] / RES
+  for (let e = 0; e < E.n; e++) if (E.pin[e] && E.q[e] === 0) for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) o[E.a[e] + j * w + i] = 1
+  return o
+}
+
+/** The banks that hold the swamp's water in: [cell, the least height (m) it has], for every cell of a wet room near ground that lies lower than its water. */
+function banks(G, E, firm) {
+  const { w, y, wl, room, S } = G, out = new Map(), R = Math.ceil(BANK[0] / RES)
+  for (let e = 0; e < E.n; e++) for (const [k, l] of [[E.a[e], E.b[e]], [E.b[e], E.a[e]]]) {
+    if (wl[k] <= wl[l] + BANK[1] || y[l] > wl[k] + BANK[1]) continue
+    for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const c = k + j * w + i; if (i * i + j * j <= R * R && room[c] >= 0 && wl[c] === wl[k] && !firm[c] && !(G.slide && G.slide[c])) out.set(c, wl[k] + BANK[1] + BANK[2] * (0.5 + 0.5 * noise2((G.x0 + (c % w) * RES) / 3, (G.z0 + Math.floor(c / w) * RES) / 3, S + 89))) }
+  }
+  return [...out]
+}
+
+/** The state of the ledges' rules, and, against an earlier one, the blocks of ground (as relax takes them) where they differ. */
+export const rules = (E) => ({ q: E.q.slice(), pin: E.pin.slice(), free: E.free.slice() })
+export function changed({ w, h }, E, was) {
+  const bw = Math.ceil(w / BLOCK), only = new Uint8Array(bw * Math.ceil(h / BLOCK))
+  for (let e = 0; e < E.n; e++) if (E.q[e] !== was.q[e] || E.pin[e] !== was.pin[e] || E.free[e] !== was.free[e]) for (const k of [E.a[e], E.b[e]]) only[Math.floor(Math.floor(k / w) / BLOCK) * bw + Math.floor((k % w) / BLOCK)] = 1
+  return only
+}
+
+/** The block of every cell. */
+const BLOCKS = new WeakMap()
+function blocks(G) {
+  if (!BLOCKS.has(G)) { const bw = Math.ceil(G.w / BLOCK); BLOCKS.set(G, Int32Array.from({ length: G.n }, (_, k) => Math.floor(Math.floor(k / G.w) / BLOCK) * bw + Math.floor((k % G.w) / BLOCK))) }
+  return BLOCKS.get(G)
+}
+
+/**
+ * Moves the floors as little as it takes to hold every rule: no floor steeper than GRADE within a room, every ledge in its class, every pool behind its bank. firm[k] = 1 cells never move. only: the blocks to begin with, all of them if not given; a block is swept again only where something moved, and past some 40 sweeps only rules at odds still move. Returns the sweeps run.
+ */
+export function relax(G, E, firm, { sweeps = 60, only = null } = {}) {
+  const { w, h, n, room, y, wl } = G, B = BLOCK, bw = Math.ceil(w / B), bh = Math.ceil(h / B), live = new Uint8Array(bw * bh).fill(only ? 0 : 1), next = new Uint8Array(bw * bh)
+  if (only) live.set(only)
+  // Ledges by block.
+  const of = blocks(G), at = new Int32Array(bw * bh + 1), list = new Int32Array(E.n)
+  for (let e = 0; e < E.n; e++) at[of[E.a[e]] + 1]++
+  for (let c = 0; c < bw * bh; c++) at[c + 1] += at[c]
+  { const fill = at.slice(); for (let e = 0; e < E.n; e++) list[fill[of[E.a[e]]]++] = e }
+  const free = E.free, slide = G.slide, land = landings(G, E), steps = [[1, 0, GRADE * RES], [0, 1, GRADE * RES], [1, 1, GRADE * RES * Math.SQRT2], [-1, 1, GRADE * RES * Math.SQRT2]]
+  const EPS = 0.004, dam = banks(G, E, firm)
+  const wake = (k, l) => { next[of[k]] = 1; next[of[l]] = 1 }
+  const move = (k, l, d) => { // l rises against k by d, between them
+    const fk = firm[k], fl = firm[l]
+    if (fk && fl) return
+    if (fk) y[l] += d; else if (fl) y[k] -= d; else { y[l] += d / 2; y[k] -= d / 2 }
+    if (d > EPS || d < -EPS) wake(k, l)
+  }
+  let s = 0
+  for (; s < sweeps; s++) {
+    let any = false
+    next.fill(0)
+    for (let cc = 0; cc < bw * bh; cc++) {
+      const c = s & 1 ? bw * bh - 1 - cc : cc
+      if (!live[c]) continue
+      any = true
+      const bi = (c % bw) * B, bj = Math.floor(c / bw) * B, i1 = Math.min(w - 1, bi + B), j1 = Math.min(h - 1, bj + B)
+      for (let p = at[c]; p < at[c + 1]; p++) {
+        const e = list[p], ka = E.a[e], kb = E.b[e], d = y[kb] - y[ka], q = E.q[e]
+        if (y[ka] < wl[ka] - WADE - 0.4 && y[kb] < wl[kb] - WADE - 0.4) continue
+        const slack = free[e]
+        if (slack === Infinity) continue
+        const H = q === 0 && E.pin[e] ? GATE : HOLD[q < 0 ? -q : q], lo = (q < 0 ? -H[1] : H[0]) - slack, hi = (q < 0 ? -H[0] : H[1]) + slack
+        if (d < lo) move(ka, kb, lo - d); else if (d > hi) move(ka, kb, hi - d)
+        const H2 = HOLD2[q < 0 ? -q : q], lo2 = (q < 0 ? -H2[1] : H2[0]) - slack, hi2 = (q < 0 ? -H2[0] : H2[1]) + slack
+        for (let t = 1; t <= E.back[e]; t++) {
+          const la = ka - (kb - ka) * t, lb = kb + (kb - ka) * t
+          if (slide && (slide[la] || slide[lb])) break
+          const d2 = y[lb] - y[la]
+          if (d2 < lo2) move(la, lb, lo2 - d2); else if (d2 > hi2) move(la, lb, hi2 - d2)
+        }
+      }
+      for (let jj = bj; jj < j1; jj++) for (let ii = bi; ii < i1; ii++) {
+        const i = s & 2 ? bi + i1 - 1 - ii : ii, j = s & 1 ? bj + j1 - 1 - jj : jj, k = j * w + i, r = room[k]
+        if (r < 0) continue
+        for (let t = 0; t < 4; t++) {
+          const st = steps[t]
+          if (i + st[0] < 0) continue
+          const l = k + st[1] * w + st[0]
+          if (room[l] !== r || (slide && slide[k])) continue
+          const d = y[l] - y[k], g = land[k] && land[l] ? st[2] * LAND[1] : st[2]
+          if (d <= g && d >= -g) continue
+          if (y[k] < wl[k] - WADE && y[l] < wl[l] - WADE) continue
+          move(k, l, d > g ? g - d : -g - d)
+        }
+      }
+    }
+    if (!any) break
+    for (const [k, least] of dam) if (y[k] < least) { if (least - y[k] > EPS) wake(k, k); y[k] = least }
+    live.set(next)
+  }
+  for (let k = 0; k < n; k++) if (room[k] >= 0 && !firm[k]) { const d = wl[k] - y[k]; if (d > BAR[0] && d < BAR[1]) y[k] = wl[k] - (d < WADE ? BAR[0] : BAR[1]) }
+  return s
+}
+
+/** Breaks ground that lies too steep to read, where ledges held close together leave it no other way, into steps a body climbs. No ledge leaves its class for it. Returns the cells moved. */
+export function terrace(G, E, firm) {
+  const { w, h, n, room, y, wl, slide, S } = G, on = new Uint8Array(n), was = new Map(), low = (k) => room[k] < 0 || y[k] < wl[k] - WADE
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    const k = j * w + i
+    if (low(k) || slide[k]) continue
+    const near = [y[k + 1] - y[k], y[k] - y[k - 1], y[k + w] - y[k], y[k] - y[k - w]]
+    if (near.every((v) => Math.abs(v) < 0.6) && Math.hypot(near[0] + near[1], near[2] + near[3]) > 2 * RES * STAIR.steep) on[k] = 1
+  }
+  const P = pieces(w, h, (k) => on[k] === 1, () => true)
+  for (let k = 0; k < n; k++) if (on[k] && P.size[P.of[k]] < STAIR.least) on[k] = 0
+  const { d } = distances(on, w, h)
+  for (let k = 0; k < n; k++) {
+    const m = 1 - Math.sqrt(d[k]) / (STAIR.fade + 1)
+    if (m <= 0 || firm[k] || slide[k] || low(k)) continue
+    const p = 0.35 * noise2((G.x0 + (k % w) * RES) / 3.5, (G.z0 + Math.floor(k / w) * RES) / 3.5, S + 88), at = STAIR.riser * (Math.round(y[k] / STAIR.riser + p) - p)
+    was.set(k, y[k]); y[k] += m * (1 - STAIR.tread) * (at - y[k])
+  }
+  for (let more = true; more;) {
+    more = false
+    for (let e = 0; e < E.n; e++) {
+      const a = E.a[e], b = E.b[e]
+      if (!was.has(a) && !was.has(b)) continue
+      const H = E.pin[e] && E.q[e] === 0 ? GATE : HOLD2[Math.abs(E.q[e])], s = Math.abs(y[b] - y[a]), v = Math.abs((was.get(b) ?? y[b]) - (was.get(a) ?? y[a]))
+      if ((s >= H[0] && s <= H[1]) || Math.abs(s - v) < 1e-3) continue
+      for (const k of [a, b]) if (was.has(k)) { y[k] = was.get(k); was.delete(k) }
+      more = true
+    }
+  }
+  return was.size
+}
+
+/** Lets a pool run into the dips beside it that its banks left open, where they hold it and are shallow enough to wade. Returns { cells, open }: the cells it wet, and those still beside lower dry ground. */
+export function spill({ w, n, y, wl, room }) {
+  const wet = (k) => room[k] >= 0 && wl[k] > 0 && y[k] < wl[k] - 0.1, around = [1, -1, w, -w]
+  let cells = 0, open = 0
+  for (let k = 0; k < n; k++) if (wet(k)) for (const o of around) {
+    const dry = (c) => room[c] >= 0 && !wet(c) && y[c] < wl[k] - 0.1
+    if (!dry(k + o)) continue
+    const got = new Set([k + o])
+    let held = true
+    for (const c of got) { if (wl[k] - y[c] > BAR[0] || got.size > 4 * SPILL) { held = false; break } for (const p of around) if (dry(c + p)) got.add(c + p) }
+    if (held) { for (const c of got) wl[c] = wl[k]; cells += got.size } else open++
+  }
+  return { cells, open }
+}
+
+/** Ledges whose step stands out of its class by more than `tol`: the share in the forbidden bands, by count. */
+export function audit(G, E) {
+  const { y, wl } = G
+  let n = 0, bad = 0, brief = 0, cls = [0, 0, 0]
+  for (let e = 0; e < E.n; e++) {
+    const s = Math.abs(y[E.b[e]] - y[E.a[e]]), lo = Math.min(y[E.a[e]] - wl[E.a[e]], y[E.b[e]] - wl[E.b[e]])
+    if (lo < -WADE) continue
+    n++; cls[Math.abs(E.q[e])]++
+    if ((s > 1 && s < 1.8) || (s > 2.5 && s < 4)) { if (E.free[e]) brief++; else bad++ }
+  }
+  return { n, bad, brief, cls }
+}
+
+const SLIDE = { per: 6, gap: 60, drop: [4.3, 13], tilt: [0.73, 0.9] } // slides: how many per half square kilometre, how far apart, the fall (m) each takes, and how steep its slabs lie (36 to 42 degrees)
+const AROUND = 7.5 // how near (m) a slide a way round it leaves it idle: the corners of the strip the walk gate looks along
+const BESIDE = 2 // a step (m) beside a slide that may yet be brought down to be climbed
+
+/** Whether a body may climb from cell a to cell b over ground where near(column, row) holds, by steps of up to `most` metres, a slide not being climbed. */
+function around({ w, room, y, slide }, a, b, most, near) {
+  const seen = new Set([a]), list = [a]
+  for (const k of list) for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] >= 0 && !slide[l] && !seen.has(l) && y[l] - y[k] < most && near(l % w, Math.floor(l / w))) { if (l === b) return true; seen.add(l); list.push(l) }
+  return false
+}
+/** The slides a body may walk back up within AROUND of. */
+export function bypassed(G) {
+  return G.slides.filter(({ top, foot }) => {
+    const { w } = G, x = foot % w, z = Math.floor(foot / w), dx = (top % w) - x, dz = Math.floor(top / w) - z
+    return around(G, foot, top, 1.1, (i, j) => { const t = clamp(((i - x) * dx + (j - z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(i - x - dx * t, j - z - dz * t) * RES < AROUND })
+  })
+}
+
+/**
+ * One-way slopes, each a chain of slabs like any other slabs, only tilted too steep to walk back up. Each is cut across a wall between two rooms, so it is an edge of the graph and never a place. `fits(k)`: the widest disc of open ground (m) round cell k. joined: the pairs of rooms the plan walks between, where a slide would be idle. E: the ledges as they stand; it adds rooms, so read them afresh after.
+ */
+export function slides(G, E, area, fits, joined, not = []) {
+  const { w, h, n, room, y, S } = G, cand = [], made = [], of = new Map()
+  for (let e = 0; e < E.n; e++) { const id = `${room[E.a[e]]}:${room[E.b[e]]}`; if (!of.has(id)) of.set(id, []); of.get(id).push(e) }
+  G.slide = new Uint8Array(n); G.slides = made
+  for (let j = 24; j < h - 24; j++) for (let i = 24; i < w - 24; i++) {
+    const k = j * w + i
+    if (room[k] < 0 || hash2(i + G.x0 * 2, j + G.z0 * 2, S + 71) % 7) continue
+    for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const l = k + dx + dz * w
+      if (room[l] < 0 || room[l] === room[k] || joined.has(`${Math.min(room[k], room[l])}:${Math.max(room[k], room[l])}`)) continue
+      const drop = y[k] - y[l]
+      if (drop < SLIDE.drop[0] || drop > SLIDE.drop[1]) continue
+      // The way down: the wall's mean way out over 4 m.
+      let nx = 0, nz = 0
+      for (let b = -8; b <= 8; b++) for (let a = -8; a <= 8; a++) { const r = room[k + b * w + a]; if (r === room[l]) { nx += a; nz += b } else if (r === room[k]) { nx -= a; nz -= b } }
+      const L = Math.hypot(nx, nz)
+      if (L) cand.push({ k, l, drop, nx: nx / L, nz: nz / L, v: hash2(i, j, S + 72) })
+    }
+  }
+  cand.sort((a, b) => a.v - b.v)
+  const most = Math.max(1, Math.round((SLIDE.per * area) / 5e5)), at = (x, z) => Math.round(z) * w + Math.round(x)
+  for (const c of cand) {
+    if (made.length >= most) break
+    const cx = c.k % w, cz = Math.floor(c.k / w), rnd = (q) => (hash2(c.k & 65535, q, S + 73) >>> 8) / 16777216
+    if (made.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < SLIDE.gap) || not.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < m.wide)) continue
+    const tilt = lerp(SLIDE.tilt[0], SLIDE.tilt[1], rnd(1)), joints = Math.min(3, Math.max(1, Math.round(c.drop / 3.6) - 1)), steps = Array.from({ length: joints }, (_, q) => 0.25 + 0.5 * rnd(10 + q)), run = (c.drop - 0.3 - steps.reduce((a, b) => a + b, 0)) / tilt, half = 2.6 + 1.6 * rnd(2)
+    const up = run * lerp(0.35, 0.65, rnd(3)), top = at(cx - (c.nx * (up + 2.5)) / RES, cz - (c.nz * (up + 2.5)) / RES), foot = at(cx + (c.nx * (run - up + 2.5)) / RES, cz + (c.nz * (run - up + 2.5)) / RES)
+    if (room[top] !== room[c.k] || room[foot] !== room[c.l] || fits(top) < 3.5 || fits(foot) < 3.5) continue
+    // Nobody steps back up beside it: the two rooms meet only at walls round about, and no third room leads up between them.
+    const wide = run + half + 6, ra = Math.min(room[c.k], room[c.l]), rb = Math.max(room[c.k], room[c.l])
+    if (of.get(`${ra}:${rb}`).some((e) => Math.abs(y[E.b[e]] - y[E.a[e]]) < 3 && Math.hypot((E.a[e] % w) - cx, Math.floor(E.a[e] / w) - cz) * RES < wide)) continue
+    if (around(G, foot, top, BESIDE, (i, j) => Math.hypot(i - cx, j - cz) * RES < wide)) continue
+    // Slabs: seeds down the run, jogged aside, their borders the warped lines half way between (as the plan's cells are).
+    const N = joints + 1, seeds = Array.from({ length: N }, (_, q) => [((q + 0.5) / N) * run + (rnd(20 + q) - 0.5) * 1.2, (rnd(30 + q) - 0.5) * half * 1.1]), cells = []
+    const R = Math.ceil((run + half + 3) / RES)
+    let clear = true
+    for (let b = -R; b <= R && clear; b++) for (let a = -R; a <= R; a++) {
+      const x = (cx + a) * RES, z = (cz + b) * RES, ux = a * RES, uz = b * RES
+      const wx = 0.9 * noise2(x / 4.2, z / 4.2, S + 74) + 0.45 * noise2(x / 1.7, z / 1.7, S + 75), wz = 0.9 * noise2(x / 4.2, z / 4.2, S + 76) + 0.45 * noise2(x / 1.7, z / 1.7, S + 77)
+      const t = (ux + wx) * c.nx + (uz + wz) * c.nz + up, s = -(ux + wx) * c.nz + (uz + wz) * c.nx
+      if (t < 0 || t > run) continue
+      let q0 = 0, bd = 1e9
+      for (let q = 0; q < N; q++) { const d = (t - seeds[q][0]) ** 2 + 0.35 * (s - seeds[q][1]) ** 2; if (d < bd) { bd = d; q0 = q } }
+      if (Math.abs(s - seeds[q0][1]) > half * (0.8 + 0.35 * rnd(40 + q0))) continue
+      const k = (cz + b) * w + cx + a
+      if (room[k] !== room[c.k] && room[k] !== room[c.l]) { if (room[k] < 0 || G.slide[k]) clear = false; continue }
+      cells.push([k, q0, t, s])
+    }
+    if (!clear || cells.length < 60 || pinches(G, cells, cx, cz, R + 10)) continue
+    // Each slab lies on its own plane: turned a little about the way down, and a step below the one above.
+    const yTop = y[top], on = new Map(cells.map(([k, q, t, s]) => { const turn = (rnd(50 + q) - 0.5) * 0.45, mid = seeds[q]; return [k, yTop - 0.15 - steps.slice(0, q).reduce((a, b) => a + b, 0) - tilt * (mid[0] + (t - mid[0]) * Math.cos(turn) + (s - mid[1]) * Math.sin(turn))] }))
+    // Nobody steps off its side into a third room, which might not lead back.
+    if (cells.some(([k]) => [k - 1, k + 1, k - w, k + w].some((l) => !on.has(l) && room[l] >= 0 && room[l] !== room[c.k] && room[l] !== room[c.l] && on.get(k) > y[l] && on.get(k) < y[l] + 6))) continue
+    const first = G.count; G.count += N
+    G.biome = Uint8Array.from([...G.biome, ...Array(N).fill(G.biome[room[c.k]])])
+    for (const [k, q] of cells) { room[k] = first + q; G.slide[k] = 1; y[k] = on.get(k) }
+    made.push({ cx, cz, x: cx * RES + G.x0, z: cz * RES + G.z0, top, foot, wide, drop: c.drop, run, half, slabs: N, first })
+  }
+  return { made, seen: cand.length }
+}
+
+/** Whether slabs laid on these cells would part, or narrow to under two or four metres, ground about it that was walked through as widely. counts(k): whether cell k is ground that matters. */
+export function pinches({ w, room, y }, cells, cx, cz, R, counts = () => true) {
+  const s = 2 * R + 1, cut = new Uint8Array(s * s), wall = new Uint8Array(s * s), at = (p) => (cz - R + Math.floor(p / s)) * w + cx - R + (p % s)
+  for (const [k] of cells) cut[(Math.floor(k / w) - cz + R) * s + (k % w) - cx + R] = 1
+  for (let p = 0; p < s * s; p++) { const k = at(p); wall[p] = room[k] < 0 || !counts(k) || [1, -1, w, -w].some((o) => Math.abs(y[k + o] - y[k]) > 0.95) ? 1 : 0 }
+  for (const r of [2, 4]) {
+    const parts = [0, 1].map((after) => { const { d } = distances(after ? wall.map((v, p) => v | cut[p]) : wall, s, s); return pieces(s, s, (p) => d[p] >= r * r, () => true) }), held = new Map()
+    for (let p = 0; p < s * s; p++) { const a = parts[0].of[p], b = parts[1].of[p]; if (b < 0 || parts[1].size[b] < 12) continue; if (held.has(a) && held.get(a) !== b) return true; held.set(a, b) }
+  }
+  return false
+}
+/** Holds the borders beside each slide between the rooms it joins to a wall. */
+export function wallSlides(G, E) {
+  const { w, room, y } = G
+  for (const s of G.slides) { const p = room[s.top], q = room[s.foot]; for (let e = 0; e < E.n; e++) { const a = room[E.a[e]], b = room[E.b[e]]; if (((a === p && b === q) || (a === q && b === p)) && Math.hypot((E.a[e] % w) - s.cx, Math.floor(E.a[e] / w) - s.cz) * RES < s.wide) { E.q[e] = y[s.top] > y[s.foot] === (b === p) ? 2 : -2; E.pin[e] = 1 } } }
+}
+
+/** The radius (cells) of the widest disc of ground that holds cell k and crosses no wall, up to `most`. wall: 1 on the cells a disc may not hold. */
+export function openness(G, wall, sizes = [2, 2.5, 3, 4, 5, 6, 8, 10, 13, 16]) {
+  const { w, h, n } = G, D = distances(wall, w, h).d, out = new Float32Array(n), core = new Uint8Array(n)
+  for (const r of sizes) {
+    let any = false
+    for (let k = 0; k < n; k++) { core[k] = D[k] >= r * r ? 1 : 0; if (core[k]) any = true }
+    if (!any) break
+    const B = distances(core, w, h).d
+    for (let k = 0; k < n; k++) if (B[k] < r * r) out[k] = r
+  }
+  return out
+}
+/** 1 on the cells beside a step too high to climb, over deep water, or past the plan. */
+export function walls(G, high = 0.95) {
+  const { w, h, n, y, room, wl } = G, o = new Uint8Array(n)
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = j * w + i
+    if (room[k] < 0 || wl[k] - y[k] > WADE) { o[k] = 1; continue }
+    if (i < w - 1 && Math.abs(y[k + 1] - y[k]) > high) o[k] = o[k + 1] = 1
+    if (j < h - 1 && Math.abs(y[k + w] - y[k]) > high) o[k] = o[k + w] = 1
+  }
+  return o
+}

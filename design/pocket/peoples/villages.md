@@ -10,30 +10,31 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 |---|---|
 | Human, forest | picked from concept art v2; the inn, the four shops and the nine houses are meshed and approved (2026-12-19) |
 | Human, snow | picked from concept art v2; the inn, the four shops and the nine houses are meshed and approved (2026-12-19) |
-| Human, swamp | three candidate looks in words and pictures, awaiting Topher's pick ("The swamp" below) |
+| Human, swamp | picked; the inn, the four shops and the nine houses are meshed and await Topher's eye in `/models.html`; the boardwalk they stand on is not built ("The swamp" below) |
 | Human, jungle | next after the swamp; ideas in text |
 | Everything else | ideas in text |
 
-Art: `tools/concept/villages-swamp.json` (the swamp candidates, FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
+Art: `tools/concept/villages-swamp.json` (the swamp, FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
 
 ## The picks
 
-Topher's, 2026-12-16, from the v2 lineups, counted left to right without the mannequin.
+Topher's, forest and snow 2026-12-16 from the v2 lineups, swamp 2026-12-20 from the `swamp-thatch-` ones, counted left to right without the mannequin.
 
-| | Forest | Snow |
-|---|---|---|
-| Houses | `forest-houses-a` 1, 2, 3, 5; `-b` 2, 3; `-c` 1, 2, 3 | `snow-houses-a` 1 to 5; `-b` 1, 2; `-c` 1, 3 |
-| Inn | `forest-inns` 1 | `snow-inns` 3 |
-| Enchanter, alchemist | as drawn | as drawn |
-| Trading post | add a front door beside the awning | as drawn |
-| Creature handler | larger, without the pen | slightly larger, without the pen |
+| | Forest | Snow | Swamp |
+|---|---|---|---|
+| Houses | `forest-houses-a` 1, 2, 3, 5; `-b` 2, 3; `-c` 1, 2, 3 | `snow-houses-a` 1 to 5; `-b` 1, 2; `-c` 1, 3 | `houses-a` 1 to 4; `-b` 1; `-c` 3, 4; `-d` 1, 3 |
+| Inn | `forest-inns` 1 | `snow-inns` 3 | `inns-b` 1, its lantern sitting on top of the highest tower |
+| Enchanter | as drawn | as drawn | `enchanter` 3 |
+| Alchemist | as drawn | as drawn | `alchemist` 2 |
+| Trading post | add a front door beside the awning | as drawn | `trading` 3 |
+| Creature handler | larger, without the pen | slightly larger, without the pen | `handler` 1 |
 
 ## What makes a village vivid
 
 - **One odd idea**, sayable in a sentence, that no other village has.
 - **An outline of its own**: recognisable as a black silhouette, which is also all a far card shows.
 - **One accent colour** no other village uses.
-- **One landmark building**, the inn, plus the shops and the house designs (nine each for forest and snow) repeated to make the 8-20 (how repeats are disguised: 00 "Nine house meshes").
+- **One landmark building**, the inn, plus the shops and the house designs (nine each for forest, snow and swamp) repeated to make the 8-20 (how repeats are disguised: 00 "Nine house meshes").
 - **One world**: human villages differ by biome but are one culture. The shared thread is crooked hand-built houses, warm amber windows, the same shop signatures, and now and then a piece of salvaged shipwreck. The wreck pieces are seasoning: not every building is nautical.
 
 ## Shops
@@ -58,12 +59,12 @@ Where a nonhuman people has the same trade, it keeps the signature and the emble
 |---|---|---|---|---|
 | Human, forest | Crooked stacked timber houses of one to three storeys, grown together with the trees | leaning, every height different | mustard | a large central inn, statelier than its neighbours and just as ramshackle |
 | Human, snow | A-frame log cabins, nearly all roof, with a mild viking streak and a chimney on each | steep wedges | red trim | a long hall of an inn with a crooked beacon tower |
-| Human, swamp | undecided: see "The swamp" | | | |
+| Human, swamp | A whole village up on one rickety boardwalk over black water | low, shaggy thatch humps and sags | plum doors and shutters (proposal; colours are open) | a tall inn with two storeys under thatch and a lantern tower |
 | Human, jungle | Stacked roofs like parasols | wide tiers | coral paint | a many-tiered market |
 | Human, canyon | A mining camp wedged and propped between rocks | diagonals and hoists | green copper | a great winch house |
 | Human, desert | Fat clay pots with trumpet-shaped wind scoops | round and smooth | cobalt | a cluster of giant jars |
 | Windsworn | Nests clinging to spires and cliff ledges, leaning over the drop | teardrops on spikes | rust red | a spire with wooden vanes fanned like a wing |
-| Mirefolk | Homes under the shells of huge dead beasts | low, spiny, half sunk | egg-glow teal | a hatchery in the largest shell |
+| Mirefolk | Dugouts in the swamp's ground, many of them in the carcasses and shells of huge dead beasts | low, spiny, half sunk | egg-glow teal | a hatchery in the largest shell |
 | Bonewardens | Snowy mounds with horns for chimneys and flowers on the roof | mounds and horns | wildflowers | a hall entered through a giant ribcage |
 | Leafkin | Pinecones, acorn caps and stolen human things | lumpy hats | stolen brass | a house in a ship's bell |
 | Rememberers | Melted black stone full of holes, no lit windows | dripping wax | violet grooves | a giant stone listening horn |
@@ -78,19 +79,11 @@ Notes from Topher (2026-12-16):
 
 ## The swamp
 
-Three candidates and a blend, none decided. Each answers how people build on mud that floods and swallows things, on one fat base and not on thin stilts, which the mesher loses and which would look like the Mirefolk's huts. Art ids are `swamp-<name>-village`, `-dusk`, `-houses` and `-shops`.
+Ruled (00 "Human swamp villages stand up out of the swamp"): ramshackle huts under shaggy, mossy, curving thatch, standing on a raised boardwalk over the water; the Mirefolk live on the ground or dug into it.
 
-| | The stranded fleet (`fleet`) | The sinking houses (`sinking`) | The stump village (`stump`) |
-|---|---|---|---|
-| Odd idea | The wrecked founders dragged their ships onto the mud and never moved out | The mud swallows the bottom storey, so each generation builds another on top | A drowned forest was cut down, and every house stands on a giant stump |
-| Outline | round belly on stubby legs | a leaning stack of unlike storeys | a mushroom: splayed roots below, a heavy hat of thatch above |
-| Materials, accent | tarred planks, lantern yellow | black tar and moss at the foot, chalk-white limewash at the top | bleached grey roots, golden reed thatch, plum doors |
-| Why it is believable | Wreckborn families, hulls of every age on the coast | real towns on soft ground do it; the house is its own family tree | a root spread is a foundation that has already held for centuries; reed is the one roofing the swamp gives free |
-| Inn | a whole leaning ship, its tower where the mast was | the widest, tallest stack | a lodge across three stumps, its tower a dead trunk |
-| Weak point | a whole village of boats goes past the ruling that wreck is seasoning; every house risks being the same boat | nearest to the forest's houses; the sinking shows in the scenes, but the lineup reads as stacked huts | thatch on a raised hut can look like any tropical hut, and like the Mirefolk's present reed roofs |
-| Building it | thick legs mesh well; needs a way up to the deck | the safest: solid to the ground, and it can stand on any mud | roots and thatch must be fat clumps; stairs solid, not open treads |
+**The frame.** A few crooked posts, a plank section, a flight of steps and a lantern post, repeated and merged into the village's one mesh, so they add triangles and no draw call. They are modelled or built in code, not generated with a house, since the mesher loses thin parts. So each house is meshed alone: a flat bottom, its door at floor level, no posts, steps or porch, and the plants and pots at its foot left out of the picture that is meshed.
 
-**The blend (`blend`), recommended:** the stump village, with one stranded ship as its inn and a boat hull for a roof here and there. The wreck stays seasoning, the landmark is unlike anything round it, and the common houses stay varied.
+The unpicked `swamp-thatch-` designs and the other swamp sets (`swamp-deck-*`, `swamp-fleet-*`, `swamp-sinking-*`, `swamp-stump-*`, `swamp-blend-*`) are kept as art only.
 
 ## What an idea must survive
 

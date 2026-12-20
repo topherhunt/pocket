@@ -433,6 +433,220 @@
         ]
       },
       "prompt": "The reference picture shows a family home of a snowbound northern village with a mild viking flavour. Redraw this one building by itself, without anything from the buildings beside it: a wide L-shaped one-and-a-half-storey cabin with its stone chimney standing in the crook of the L. Fat dark logs on stone footings, steep blue-grey shingle roofs heaped with thick smooth snow drawn as solid rounded masses, carved red-painted trim around the door and windows, warm amber windows, a stout stone chimney, plain walls beside the door."
+    },
+    {
+      "id": "swamp-hut",
+      "heightM": 5.8,
+      "doors": [{"x": [-0.95,0.95], "y": [0,2.35], "z": [-2.78,-1.08]}],
+      "patches": [{"from": {"x": [-1.86,-1.65], "y": [0.78,1.35], "z": [0.78,1.2]}, "to": {"x": [-1.86,-1.65], "y": [0.78,1.35], "z": [-1.22,-0.72]}}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-a.jpg",
+        "crop": [
+          58,
+          308,
+          362,
+          290
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a small one-room hut whose ridge sags in the middle like a hammock between two thick log ends, a tiny window high in its front gable above the door. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-tall-house",
+      "heightM": 8.5,
+      "doors": [{"x": [0.57,2.27], "y": [0,2.45], "z": [-1.05,1.1]}, {"x": [-2.33,-0.63], "y": [0,2.45], "z": [-1.05,1.2]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-a.jpg",
+        "crop": [
+          388,
+          198,
+          302,
+          395
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a tall, narrow, leaning two-storey house with a thick beam belt between the storeys, its steep roof lower at one end, a tiny window in the front gable. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-dome-house",
+      "heightM": 6.6,
+      "doors": [{"x": [-0.8,0.95], "y": [0,2.4], "z": [2.05,3.75]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-a.jpg",
+        "crop": [
+          690,
+          335,
+          285,
+          252
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a low, round one-room house under one broad, lopsided dome of thatch like a mossy haycock. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-dormer-house",
+      "heightM": 6.5,
+      "doors": [{"x": [-3.04,-1.34], "y": [0,2.4], "z": [-0.6,1.5]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-a.jpg",
+        "crop": [
+          984,
+          286,
+          370,
+          308
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a one-and-a-half-storey house with bowed walls and one big thatched dormer bulging from the roof above the door. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-side-room-house",
+      "heightM": 7.5,
+      "doors": [{"x": [-3.61,-1.91], "y": [0,2.3], "z": [-1.2,0.75]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-b.jpg",
+        "crop": [
+          88,
+          226,
+          384,
+          382
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a two-storey house with a high swooping front gable, its roof flaring out concavely to the eaves, and a low side room leaning on its right wall under a small thatch roof of its own. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-chimney-house",
+      "heightM": 6,
+      "doors": [{"x": [-2.05,-0.5], "y": [0,2.2], "z": [-2.56,-0.86]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-c.jpg",
+        "crop": [
+          698,
+          240,
+          334,
+          266
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a wide one-storey house with its door in the long side, a wavy ridge, and one fat, crooked brick chimney in the middle of the roof. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-broad-house",
+      "heightM": 7.7,
+      "doors": [{"x": [-2.05,-0.2], "y": [0,2.3], "z": [-3.27,-1.57]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-c.jpg",
+        "crop": [
+          1042,
+          220,
+          332,
+          287
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a broad two-storey house under a swollen, cushion-like roof, with a short thatched awning roof across the front above the door. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-barrel-house",
+      "heightM": 6.5,
+      "doors": [{"x": [0.05,1.3], "y": [0,2.2], "z": [1.23,2.93]}],
+      "occluders": [{"x": [-0.35,0], "y": [2.8,3.5], "z": [1.5,2.2], "open": "+z"}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-d.jpg",
+        "crop": [
+          97,
+          248,
+          306,
+          334
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a round two-storey house, its walls bulging like a fat barrel, under a lopsided dome of thatch whose eave lifts like an eyelid over each upper window. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-two-dome-house",
+      "heightM": 6,
+      "doors": [{"x": [-1.5,0.1], "y": [0,2.15], "z": [1.21,2.91]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-houses-d.jpg",
+        "crop": [
+          728,
+          270,
+          364,
+          306
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a big round room and a small round room joined side by side, each under its own mossy thatch dome, the big one twice as tall, the door in the big one. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-inn",
+      "heightM": 13,
+      "doors": [{"x": [0.4,2.1], "y": [0,2.4], "z": [1.58,3.28]}],
+      "occluders": [{"x": [0.1,0.72], "y": [2.05,2.6], "z": [-2.32,-1.6], "open": "-z"}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-inns-b.jpg",
+        "crop": [
+          58,
+          38,
+          424,
+          652
+        ]
+      },
+      "prompt": "The reference picture shows the inn of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a grand, tall, ramshackle inn. Keep its crookedness from the reference picture: the corner timbers are bowed and bent, the second storey tilts a little to one side, its beams sag, the main ridge droops deeply in the middle and sweeps up to a high, forward-jutting front gable, both roofs flare out in concave curves, the tower leans slightly, and nothing is level, straight or neat. The door stands in the near corner of the ground floor under its own thatched gable, as in the reference. The ground floor has a wide double plank door under a thatched gable and a thatched skirt roof all round; the whole second storey juts out past it on heavy beams with long rows of amber windows; above them a deeply sagging main roof with a high front gable. A square tower with small amber windows and its own little thatched roof rises out of the ridge near the front and is the highest part of the building. Change the lantern: take away the iron rod, the chain and the hanging lamp, and instead set one big, fat, lit golden lantern standing upright on the very tip of the tower's roof, centred on it, its broad base resting directly on the thatch, nearly as wide as the tower itself, drawn as one thick solid lamp with a plain rounded cap and no ring on top. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-trading-post",
+      "heightM": 6,
+      "doors": [{"x": [-2.55,-0.7], "y": [0,2.55], "z": [0.07,1.77]}],
+      "occluders": [{"x": [0.85,1.9], "y": [1.1,2.1], "z": [-3,-2.3], "open": "-z"}, {"x": [-1.95,-1.05], "y": [1.1,2.1], "z": [-3,-2.3], "open": "-z"}, {"x": [-3,-2.3], "y": [1.1,2.1], "z": [-1.55,-0.4], "open": "-x"}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-trading.jpg",
+        "crop": [
+          884,
+          258,
+          470,
+          300
+        ]
+      },
+      "prompt": "The reference picture shows the trading post of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a one-storey house of two gables joined in an L under one swooping thatch roof with a deep sag between them. Its plank door stands in the inner corner. Beside it in the right-hand front wall is a wide serving hatch with a thick wooden counter under a big red-and-white striped awning, the awning drawn as one thick solid slab of heavy canvas with broad stripes, joined to the wall along its whole top edge; the back of the hatch is closed by solid dark planks flush behind the counter, and the counter is empty. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, warm amber windows. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-alchemist",
+      "heightM": 8,
+      "doors": [{"x": [-2.91,-1.21], "y": [0,2.6], "z": [-0.55,1.55]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-alchemist.jpg",
+        "crop": [
+          497,
+          186,
+          412,
+          466
+        ]
+      },
+      "prompt": "The reference picture shows the alchemist's shop of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a leaning one-and-a-half-storey house with a high front gable whose ridge juts forward. One huge, fat, round copper still sits sunk in the right slope of the roof, and from its domed lid one very thick copper pipe arches over, runs down along the roof and ends inside the side wall, touching the thatch all the way down. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, every window pane glowing bright emerald green from edge to edge, with no yellow. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-enchanter",
+      "heightM": 8.8,
+      "doors": [{"x": [1.33,3.03], "y": [0,2.75], "z": [-1.35,1.25]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-enchanter.jpg",
+        "crop": [
+          942,
+          166,
+          424,
+          490
+        ]
+      },
+      "prompt": "The reference picture shows the enchanter's shop of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a one-and-a-half-storey house under a rounded, swollen thatch roof. A big cluster of thick purple crystals grows out of the right side of the roof, each crystal a fat solid block with blunt facets, all joined at their base into the thatch, and an arch of small chunky purple crystals set into the wall frames the door. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, a plum-purple plank door with its sill at ground level, plum shutters folded open flat against the walls, every window glowing violet. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "swamp-handler",
+      "heightM": 9,
+      "doors": [{"x": [-1.85,1.85], "y": [0,3.1], "z": [2.98,4.68]}, {"x": [-1.85,1.85], "y": [0,3.1], "z": [-4.23,-2.53]}],
+      "from": {
+        "image": "villages-swamp/swamp-thatch-handler.jpg",
+        "crop": [
+          40,
+          192,
+          420,
+          378
+        ]
+      },
+      "prompt": "The reference picture shows the creature handler's barn of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a big barn, larger than a house, with a bent gambrel barn roof whose ridge sags deeply between two thick log ends, two big plum-purple double barn doors with crossed planks filling the front, closed, a hay loft hatch above them shut tight with solid planks, and small amber windows along the side. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, plum shutters folded open flat against the walls. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
     }
   ]
 }

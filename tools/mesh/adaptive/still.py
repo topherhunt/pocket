@@ -134,6 +134,32 @@ def glimpsed(obj, faces, size, eye, fine, ground):
     return show
 
 
+def looked_at(obj, size, eye, ground, rays=8000000, spots=800):
+    # Which faces rays meet first from random spots a player could look from. It finds what shows only from a narrow angle, such as
+    # the inside of a pocket under the eaves, which glimpsed() has too few eyes for. Back faces are culled, so a ray passes them.
+    bvh = BVHTree.FromObject(obj, bpy.context.evaluated_depsgraph_get())
+    co, rng = A.verts(obj), np.random.default_rng(11)
+    lo, hi = co.min(0), co.max(0)
+    lo[2] = max(lo[2], ground)
+    mid, half = (lo + hi) / 2, (hi - lo) / 2
+    show = np.zeros(len(obj.data.polygons), bool)
+    for a, far, up in zip(rng.random(spots) * 2 * math.pi, 0.5 * 24 ** rng.random(spots), rng.choice([1, 1, 1, 2, 4], spots)):
+        c, s = math.cos(a), math.sin(a)
+        reach = min(half[0] / max(abs(c), 1e-6), half[1] / max(abs(s), 1e-6)) + far * eye
+        e = Vector((mid[0] + c * reach, mid[1] + s * reach, ground + up * eye))
+        for t in (lo + rng.random((rays // spots, 3)) * (hi - lo)).tolist():
+            d, o = Vector(t) - e, e
+            for _ in range(4):
+                q, n, i, _ = bvh.ray_cast(o, d)
+                if q is None:
+                    break
+                if n.dot(d) < 0:
+                    show[i] = True
+                    break
+                o = q + d.normalized() * size * 1e-5
+    return show
+
+
 def with_neighbours(obj, faces, rings):
     tri = A.tris_of(obj)
     for _ in range(rings):
@@ -190,15 +216,30 @@ def prop_mesh(dense, tris, size):
     return best[1], finest, best[2]
 
 
-def building_mesh(dense, tris, eye, size, ground, check=None, settle=None):
+def building_mesh(dense, tris, *args):
+    # The first rung that collapses cleanly.
+    tried = []
+    for res, snap in RUNGS:
+        low, base, info = building_rung(dense, tris, res, snap, *args)
+        if info['crossings'] <= MAX_CROSSINGS * tris:
+            return low, base, info
+        tried.append(f'{res}/{snap}: {info["crossings"]} crossing')
+        E.log('folded', res=res, snap=snap, crossings=info['crossings'])
+        for o in (low, base):
+            bpy.data.meshes.remove(o.data)
+    raise RuntimeError(f'no seal collapses cleanly to {tris} triangles: {"; ".join(tried)}')
+
+
+def building_rung(dense, tris, res, snap, eye, size, ground, check=None, settle=None):
     # Rid of what nobody sees, before the collapse and after it, at --tris triangles that show. check, settle: run on the sealed mesh.
-    base, info = sealed(dense, size)
+    base, info = sealed(dense, size, res, snap)
     if settle:
         settle(base)
     if check:
         check(base)
     keep = seen(base, size, eye, 48, False, ground) > HIDDEN
     keep = with_neighbours(base, keep | glimpsed(base, ~keep, size, eye, False, ground), 3)
+    keep |= with_neighbours(base, looked_at(base, size, eye, ground) & ~keep, 6)
     area = A.face_areas(base)
     info['hiddenArea'] = round(float(area[~keep].sum() / area.sum()), 3)
     P.keep_faces(base, keep)
@@ -208,6 +249,7 @@ def building_mesh(dense, tris, eye, size, ground, check=None, settle=None):
         low = collapsed(base, total)
         shown = seen(low, size, eye, 96, True, ground) > HIDDEN / 2
         shown |= glimpsed(low, ~shown, size, eye, True, ground)
+        shown |= looked_at(low, size, eye, ground)
         if abs(shown.sum() - tris) <= 0.02 * tris:
             break
         total *= tris / shown.sum()
@@ -216,8 +258,6 @@ def building_mesh(dense, tris, eye, size, ground, check=None, settle=None):
         raise RuntimeError(f'no collapse leaves {tris} visible triangles')
     P.keep_faces(low, shown)
     info['crossings'] = R.self_intersections(low)
-    if info['crossings'] > MAX_CROSSINGS * tris:
-        raise RuntimeError(f"{info['crossings']} of {tris} triangles cross another")
     info['distance'] = distance(base, low, size)
     return low, base, info
 
