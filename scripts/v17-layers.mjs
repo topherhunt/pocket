@@ -4,6 +4,7 @@ import { gzipSync } from 'node:zlib'
 import { solved } from './v17-solve.mjs'
 import { crew } from './v17-crew.mjs'
 import { makePlan } from '../src/v17/plan.js'
+import { SECTORS } from '../src/v16/world.js'
 import { region } from '../src/v17/region.js'
 import { distances } from '../src/v17/grid.js'
 import { survey } from '../src/v17/paint.js'
@@ -21,7 +22,7 @@ for (const sector of process.argv.slice(2).map(Number)) {
   let t0 = performance.now()
   const { world, G, line } = await solved(SEED, [sector]), { w, h, n, x0, z0 } = G, dir = `public/world-v17/layers/s${sector}`
   const away = distances(Uint8Array.from(G.room, (r) => (r === OUT ? 0 : 1)), w, h).d, past = shared(Uint8Array, Uint8Array.from(away, (d) => (d > (LAP / RES) ** 2 ? 1 : 0)))
-  const reg = region(world, [sector]), plan = makePlan(SEED, { world, ...reg })
+  const reg = region(world, [sector]), plan = makePlan(SEED, { world, ...region(world, [...Array(SECTORS).keys()]) }) // the solve's own plan, of the whole island
 
   /** The bare land of one layer over the whole grid. */
   const bare = (layer) => {

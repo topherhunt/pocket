@@ -504,9 +504,9 @@ export function bypassed(G) {
 }
 
 /**
- * One-way slopes, each a chain of slabs like any other slabs, only tilted too steep to walk back up. Each is cut across a wall between two rooms, so it is an edge of the graph and never a place. `fits(k)`: the widest disc of open ground (m) round cell k. joined: the pairs of rooms the plan walks between, where a slide would be idle. E: the ledges as they stand; it adds rooms, so read them afresh after.
+ * One-way slopes, each a chain of slabs like any other slabs, only tilted too steep to walk back up. Each is cut across a wall between two rooms, so it is an edge of the graph and never a place. `fits(k)`: the widest disc of open ground (m) round cell k. joined: the pairs of rooms the plan walks between, where a slide would be idle. E: the ledges as they stand; it adds rooms, so read them afresh after. inner(x, z): whether a slide may stand there; near a sector's border none does, so both neighbours, solved apart, cut the same ground.
  */
-export function slides(G, E, area, fits, joined, not = []) {
+export function slides(G, E, area, fits, joined, not = [], inner = () => true) {
   const { w, h, n, room, y, S } = G, cand = [], made = [], of = new Map()
   for (let e = 0; e < E.n; e++) { const id = `${room[E.a[e]]}:${room[E.b[e]]}`; if (!of.has(id)) of.set(id, []); of.get(id).push(e) }
   G.slide = new Uint8Array(n); G.slides = made
@@ -530,7 +530,7 @@ export function slides(G, E, area, fits, joined, not = []) {
   for (const c of cand) {
     if (made.length >= most) break
     const cx = c.k % w, cz = Math.floor(c.k / w), rnd = (q) => (hash2(c.k & 65535, q, S + 73) >>> 8) / 16777216
-    if (made.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < SLIDE.gap) || not.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < m.wide)) continue
+    if (!inner(cx * RES + G.x0, cz * RES + G.z0) || made.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < SLIDE.gap) || not.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < m.wide)) continue
     const tilt = lerp(SLIDE.tilt[0], SLIDE.tilt[1], rnd(1)), joints = Math.min(3, Math.max(1, Math.round(c.drop / 3.6) - 1)), steps = Array.from({ length: joints }, (_, q) => 0.25 + 0.5 * rnd(10 + q)), run = (c.drop - 0.3 - steps.reduce((a, b) => a + b, 0)) / tilt, half = 2.6 + 1.6 * rnd(2)
     const up = run * lerp(0.35, 0.65, rnd(3)), top = at(cx - (c.nx * (up + 2.5)) / RES, cz - (c.nz * (up + 2.5)) / RES), foot = at(cx + (c.nx * (run - up + 2.5)) / RES, cz + (c.nz * (run - up + 2.5)) / RES)
     if (room[top] !== room[c.k] || room[foot] !== room[c.l] || fits(top) < 3.5 || fits(foot) < 3.5) continue

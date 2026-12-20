@@ -62,7 +62,7 @@ const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
 // Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m past its own sector's border (uOwn; -1: alone, drawn whole).
 const BLEND = [3, 1.5] // a floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other
-const BOULDER = { min: 0.75, per: 0.25, mix: 0.2 } // the rock tile (m): its least size, its size per metre of viewing distance, in doublings, and the share of a doubling two sizes are dithered over
+const BOULDER = { min: 2, per: 0.25, mix: 0.2 } // the rock tile (m): its least size, Aurora's finer stone octave (src/terrain/terrain-material.js FINE_METRES), its size per metre of viewing distance, in doublings, and the share of a doubling two sizes are dithered over
 const SOIL = ['forest', 'sand', 'jungle', 'sand', 'swamp', 'snow'].map((n) => LAYER[n]) // the ground tile of each biome, in world.js order; a beach is sand, and so is the canyon's floor
 const OVER = 4, owners = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
 // uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
@@ -203,8 +203,8 @@ function mapTexture(img) {
 }
 
 let pick = null
-// How fine the ground is drawn. From 10 up: the most thousands of triangles one eye may have before it, every level drawn in closer to keep to it. Under 10: each level kept that many times as far out, whatever it costs (2 is one level finer at any distance). detail= in the URL; the whole island opens at 75, as ten sectors leave 46 too little for the ground nearby.
-const PLAIN = first === 'all' ? 75 : 46
+// How fine the ground is drawn. Under 10: each level drawn out to that many times its `near` (tiles.js LEVELS), measured to the tile's nearest point, whatever it costs (1 is the plain schedule, 2 one level finer). From 10 up: the most thousands of triangles one eye may have before it, every level drawn in closer to keep to it. detail= in the URL.
+const PLAIN = 1
 let detail = Number(q.get('detail') ?? PLAIN)
 let shown = []
 function tileMesh(t) {
@@ -244,7 +244,7 @@ function fineMesh(t) {
 }
 function coarsen(t) { t.pack.group.remove(t.fine); t.fine.geometry.dispose(); t.fine = null; t.mesh.material = t.pack.material; refined.delete(t) }
 function lod(dt) {
-  const p = camera.position, next = detail < 10 ? pick(p.x, p.y, p.z, detail) : pick(p.x, p.y, p.z, 1, detail * 1000)
+  const p = camera.position, next = detail < 10 ? pick(p.x, p.y, p.z, detail, Infinity) : pick(p.x, p.y, p.z, 1, detail * 1000)
   for (const [t] of shown) { t.mesh.visible = false; if (t.fine) t.fine.visible = false }
   const can = (t) => fine && layer === 'finished' && t.l === 0 && t.pack.rock.index.levels[0]
   const due = next.filter(([t]) => can(t) && !t.fine && away(t, p) < near).sort((a, b) => away(a[0], p) - away(b[0], p))[0]
@@ -277,6 +277,7 @@ const viewOf = (p) => p.layer ?? p.rock
 function drawn() {
   for (const p of packs) { p.material.uniforms.uMaps.value = p.layer ? 0 : 1; p.placed.visible = !p.layer; p.pools.visible = !p.layer || p.layer.pools }
   pick = makePick(...packs.map((p) => viewOf(p).index))
+  detailBar.querySelector('.qa-detail-1').textContent = `by distance: ${packs[0].index.levels.slice(1).map((v, l) => `LOD${l} to ${v.near} m`).join(', ')}`
 }
 function drop(p) {
   if (!p.layer) return
@@ -322,7 +323,7 @@ function setNear(v) {
 for (const v of [16, 30]) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-near qa-near-${v}`; b.dataset.near = v; b.textContent = `${v} m`; b.disabled = v === near; b.addEventListener('click', () => setNear(v)); nearBar.append(b) }
 
 // The detail buttons, or T for the next.
-const DETAIL = [[46, '46k budget'], [75, '75k'], [100, '100k'], [2, 'one level finer'], [4, 'two levels finer'], [8, 'three levels finer']], detailBar = hud.querySelector('.qa-details')
+const DETAIL = [[1, 'by distance'], [2, 'one level finer'], [4, 'two levels finer'], [46, 'fit 46k'], [75, 'fit 75k']], detailBar = hud.querySelector('.qa-details')
 function setDetail(v) {
   detail = v
   if (v === PLAIN) q.delete('detail'); else q.set('detail', v)
@@ -411,13 +412,14 @@ const treeMat = new THREE.ShaderMaterial({
     }
   `,
 })
-// A layer's trees and what is built on its ground, added to its group.
+// A layer's trees and what is built on its ground, added to its group. Beside other packs, only what stands in its own sector, as each pack's solve plants its margin too.
 function dress(L) {
-const { index, placed: scene } = L
+const { index, placed: scene } = L, own = (x, z) => !all || ownerAt(x, z) === index.sectors[0]
 if (q.get('trees') !== '0') {
   const t = new Float32Array(L.trees), n = t.length / 5, rnd = (i, s) => { const v = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453; return v - Math.floor(v) }
   const blocks = new Map()
   for (let i = 0; i < n; i++) {
+    if (!own(t[i * 5], t[i * 5 + 2])) continue
     const b = t[i * 5 + 4], shape = b >= 8 ? 2 : b === 5 || ((b === 4 || b === 2) && rnd(i, 1) < 0.35) ? 1 : 0, key = `${shape},${Math.floor(t[i * 5] / 256)},${Math.floor(t[i * 5 + 2] / 256)}`
     if (!blocks.has(key)) blocks.set(key, [])
     blocks.get(key).push(i)
@@ -435,7 +437,7 @@ if (q.get('trees') !== '0') {
   }
 }
 // What is built on the ground, all of instanced boxes and logs: fallen logs, plank walks (on legs where they run low over water), sagging rope bridges, and ladders up the walls.
-const spans = index.built.filter((k) => k.kind !== 'ladder' && k.kind !== 'tunnel' && k.kind !== 'arch'), ladders = index.built.filter((k) => k.kind === 'ladder')
+const ours = index.built.filter((k) => own((k.ax + k.bx) / 2, (k.az + k.bz) / 2)), spans = ours.filter((k) => k.kind !== 'ladder' && k.kind !== 'tunnel' && k.kind !== 'arch'), ladders = ours.filter((k) => k.kind === 'ladder')
 if (spans.length + ladders.length) {
   const box = new THREE.BoxGeometry(1, 1, 1), log = new THREE.CylinderGeometry(0.5, 0.43, 1, 9).rotateX(Math.PI / 2)
   for (const g of [box, log]) g.setAttribute('leaf', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(1), 1))
@@ -567,24 +569,33 @@ function makePaths(L) {
 }
 togglePaths.addEventListener('click', showPaths)
 
-// The tile overlay: each tile tinted and edged by its level, with a tag that says the level, the error that level aims for and its triangles. The button, L, or tiles=1 in the URL.
+// The tile overlay: each tile tinted and edged by its level, with a signpost that says the level, the error that level aims for and its triangles. A post stands on the tile's ground halfway from its point nearest the viewer to its centre, moved as the viewer does; it is opaque and depth-tested, so water and hills hide it as they would a real one. The button, L, or tiles=1 in the URL.
 const tags = new THREE.Group(), toggleTiles = hud.querySelector('.qa-toggle-tiles')
 tags.visible = false; scene.add(tags)
 function tagOf(t) {
   const c = document.createElement('canvas'), g = c.getContext('2d'), level = viewOf(t.pack).index.levels[t.l] // none: a sheet of the rest of the island round a lone sector
-  c.width = 256; c.height = 96
-  g.fillStyle = `rgb(${LEVEL_TINT[Math.min(t.l, 5)].map((v) => v * 255).join(',')})`; g.fillRect(0, 0, 256, 96)
-  g.fillStyle = '#000'; g.textAlign = 'center'; g.font = 'bold 48px monospace'; g.fillText(level ? `L${t.l}` : 'rest', 128, 42); g.font = '28px monospace'; g.fillText(`${level ? `${level.err} m ` : ''}${((t.is[2] - t.is[1]) / 3000).toFixed(1)}k`, 128, 82)
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85 }))
-  s.scale.set(0.064, 0.024, 1); s.position.set(t.x + t.s / 2, (t.y0 + t.y1) / 2, t.z + t.s / 2); tags.add(s)
+  c.width = 256; c.height = 224
+  g.fillStyle = '#3b2a1a'; g.fillRect(122, 110, 12, 114)
+  g.fillStyle = `rgb(${LEVEL_TINT[Math.min(t.l, 5)].map((v) => v * 255).join(',')})`; g.fillRect(0, 0, 256, 116)
+  g.fillStyle = '#000'; g.textAlign = 'center'; g.font = 'bold 50px monospace'; g.fillText(level ? `L${t.l}` : 'rest', 128, 48); g.font = 'bold 40px monospace'; g.fillText(`${level ? `${level.err} m ` : ''}${((t.is[2] - t.is[1]) / 3000).toFixed(1)}k`, 128, 98)
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, alphaTest: 0.5 }))
+  s.center.set(0.5, 0); s.scale.set(0.1, 0.0875, 1); tags.add(s)
   return (t.tag = s)
 }
+let placedFrom = null, placing = 0
 function label() {
-  const on = new Set(shown.map(([t]) => t.tag ?? tagOf(t)))
+  const p = camera.position, on = new Set(shown.map(([t]) => t.tag ?? tagOf(t)))
   for (const s of tags.children) s.visible = on.has(s)
+  if (!placedFrom || placedFrom.distanceTo(p) > 2) { placedFrom = p.clone(); placing++ }
+  for (const [t] of shown) {
+    if (t.tag.userData.placing === placing) continue
+    t.tag.userData.placing = placing
+    const x = (Math.min(Math.max(p.x, t.x), t.x + t.s) + t.x + t.s / 2) / 2, z = (Math.min(Math.max(p.z, t.z), t.z + t.s) + t.z + t.s / 2) / 2, g = groundAt(x, 900, z)
+    t.tag.position.set(x, Math.max(Number.isNaN(g) ? t.y1 : g, 0), z)
+  }
 }
 function showTiles() {
-  tint.uTint.value = 1 - tint.uTint.value; tags.visible = !!tint.uTint.value; toggleTiles.textContent = tags.visible ? 'Hide tiles (L)' : 'Show tiles (L)'
+  tint.uTint.value = 1 - tint.uTint.value; placedFrom = null; tags.visible = !!tint.uTint.value; toggleTiles.textContent = tags.visible ? 'Hide tiles (L)' : 'Show tiles (L)'
 }
 toggleTiles.addEventListener('click', showTiles)
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water)

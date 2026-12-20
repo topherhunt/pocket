@@ -10,6 +10,7 @@ const LOOP = { gap: 70, far: 130 } // shortcuts stand this far apart (m), and ea
 const SHELF = 100 // the smallest high place (m2) worth a link
 const BEYOND = [2, 5] // the fewest rooms on each side of a crossing: over a swamp's water, whose hummocks are islands, and anywhere else (00-requirements.md, C75 and C81)
 const PER = { rope: 4, arch: 2, ladder: 5, tunnel: 4 } // the most shortcuts of a kind per half square kilometre
+const SAVES = 100 // the least walk (m) a crossing saves, unless it is the only way between its ends (00-requirements.md, Crossings)
 
 const px = (G, k) => [G.x0 + (k % G.w) * RES, G.z0 + Math.floor(k / G.w) * RES]
 const noise = (G, k, s) => (hash2(k % G.w + Math.round(G.x0 / RES), Math.floor(k / G.w) + Math.round(G.z0 / RES), G.S + s) >>> 8) / 16777216
@@ -108,6 +109,37 @@ export function prune(G, links, graph, firm) {
     }
   }
   return cut
+}
+
+/** Takes away the crossing that saves least while one saves under SAVES, and returns how many. What one saves: the walk between its ends by every other way, drop, slide and crossing, less its own, the longer way round of the two directions; none is taken that is the only way either way. A wet one taken leaves a ford, as in prune(). */
+export function cull(G, links, graph, firm) {
+  const { nodes, built } = graph, n = nodes.length, len = (p) => { let l = 0; for (let i = 3; i < p.length; i += 3) l += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]); return l }
+  const fixed = nodes.map(() => [])
+  for (const w of graph.ways) if (w.a >= 0 && w.b >= 0) { const l = len(w.pts); fixed[w.a].push(w.b, l); fixed[w.b].push(w.a, l) }
+  for (const w of [...graph.drops, ...graph.slides]) if (w.a >= 0 && w.b >= 0) fixed[w.a].push(w.b, len(w.pts))
+  const dist = new Float64Array(n), done = new Uint8Array(n)
+  const walk = (from, to, skip) => {
+    dist.fill(Infinity); done.fill(0); dist[from] = 0
+    for (;;) {
+      let u = -1
+      for (let v = 0; v < n; v++) if (!done[v] && dist[v] < Infinity && (u < 0 || dist[v] < dist[u])) u = v
+      if (u < 0 || u === to) return dist[to]
+      done[u] = 1
+      const go = (v, l) => { if (dist[u] + l < dist[v]) dist[v] = dist[u] + l }
+      for (let i = 0; i < fixed[u].length; i += 2) go(fixed[u][i], fixed[u][i + 1])
+      built.forEach((b, i) => { if (i !== skip && b.a >= 0 && b.b >= 0) { if (b.a === u) go(b.b, b.len); if (b.b === u) go(b.a, b.len) } })
+    }
+  }
+  for (const b of built) b.len = len(b.pts)
+  let cut = 0
+  for (;;) {
+    let worst = -1, least = SAVES
+    built.forEach((b, i) => { if (b.a < 0 || b.b < 0) return; const s = Math.max(walk(b.a, b.b, i), walk(b.b, b.a, i)) - b.len; if (s < least) { least = s; worst = i } })
+    if (worst < 0) return cut
+    const [l] = links.splice(worst, 1)
+    built.splice(worst, 1); cut++
+    if (l.kind === 'log' || l.kind === 'plank') ford(G, l.ka, l.kb, firm)
+  }
 }
 
 /** Walking distance (m, over a coarse net of home ground) from cell `from` to cell `to`, or Infinity past `most`. */

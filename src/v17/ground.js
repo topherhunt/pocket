@@ -1,5 +1,5 @@
 // The whole of v17's solved ground, in order (design/pocket/23-terrain-v17.md). Three-free.
-import { makeWorld } from '../v16/world.js'
+import { makeWorld, SECTORS } from '../v16/world.js'
 import { makePlan } from './plan.js'
 import { region } from './region.js'
 import { pieces } from './grid.js'
@@ -7,11 +7,21 @@ import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, 
 import { makeGraph } from './graph.js'
 import { zones, planGates, reread, join, fill, iron, part, broaden, cellAt } from './walk.js'
 import { ascents, crossings } from './ascents.js'
-import { crossWater, climbs, shortcuts, prune, unmade, rungs } from './links.js'
+import { crossWater, climbs, shortcuts, prune, cull, unmade, rungs } from './links.js'
+
+const APART = 30 // no slide within this far (m) of another sector
+
+/** Whether (x, z) lies at least APART from every other sector's ground. */
+function apart(world, x, z) {
+  const s = world.sectorAt(x, z)
+  for (let r = APART / 3; r <= APART; r += APART / 3) for (let a = 0; a < 16; a++) { const t = (a * Math.PI) / 8, o = world.sectorAt(x + r * Math.cos(t), z + r * Math.sin(t)); if (o >= 0 && o !== s) return false }
+  return true
+}
 
 /** seed, sectors -> { plan, G, E, links, Z, F, R, start, open, lines }. log(name, figures) is told of each stage. not: slides tried before that could be walked round, so others are cut. */
 export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), not = []) {
-  const reg = region(world, sectors), plan = makePlan(seed, { world, ...reg })
+  // One plan of the whole island, so neighbouring sectors start from the same rooms where they meet.
+  const reg = region(world, sectors), plan = makePlan(seed, { world, ...region(world, [...Array(SECTORS).keys()]) })
   log('plan', plan.stats)
   const G = rasterize(plan, reg)
   log('raster', { w: G.w, h: G.h })
@@ -22,7 +32,7 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
   log('widened', widen(G, E))
   log('unpinched', [0, 1, 2, 3].map(() => unpinch(G)))
   E = ledges(G)
-  const first = openness(G, walls(G)), cut = slides(G, E, area, (k) => first[k] * RES, new Set(plan.links.map((l) => `${Math.min(l.a, l.b)}:${Math.max(l.a, l.b)}`)), not)
+  const first = openness(G, walls(G)), cut = slides(G, E, area, (k) => first[k] * RES, new Set(plan.links.map((l) => `${Math.min(l.a, l.b)}:${Math.max(l.a, l.b)}`)), not, (x, z) => apart(world, x, z))
   for (let k = 0; k < G.n; k++) if (G.slide[k]) firm[k] = 1
   for (const s of cut.made) for (const c of [s.top, s.foot]) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) firm[c + b * G.w + a] = 1
   log('slides', { made: cut.made.length, of: cut.seen })
@@ -37,9 +47,9 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
     for (let k = 0; k < G.n; k++) { const z = Z.of[k], p = P.of[k]; if (z >= 0 && p >= 0 && best.has(z) && (!land.has(p) || best.get(z) > best.get(land.get(p).z))) land.set(p, { z, k }) }
     return [...land.values()].map((l) => l.k)
   }
-  let start = cellAt(G, plan.start.x, plan.start.z)
+  let start = reg.core(plan.start.x, plan.start.z) ? cellAt(G, plan.start.x, plan.start.z) : -1
   const Z0 = zones(G), big = Z0.size.indexOf(Z0.size.reduce((a, b) => Math.max(a, b), 0))
-  if (Z0.of[start] < 0 || Z0.size[Z0.of[start]] < Z0.size[big] * 0.5) start = Z0.of.indexOf(big)
+  if (start < 0 || Z0.of[start] < 0 || Z0.size[Z0.of[start]] < Z0.size[big] * 0.5) start = Z0.of.indexOf(big)
   join(G, E, firm, [start, ...roots()], { log: (l) => log('join', l) })
   const links = crossWater(G, zones(G), firm)
   log('water', { links: links.length })
@@ -78,8 +88,9 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
       if (!f.shifted) break
       E = f.E; J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
     }
-    cut = prune(G, links, makeGraph({ G, ...J, links }), firm)
-    log('dead ends', cut)
+    const graph = makeGraph({ G, ...J, links }), dead = prune(G, links, graph, firm), weak = cull(G, links, graph, firm)
+    log('dead ends', dead); log('weak crossings', weak)
+    cut = dead + weak
     if (cut) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
   }
   for (let i = 0; i < 6; i++) { const f = broaden(G, E, J.Z, firm); log('broadened', f.count); if (!f.count) break; E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }); if (J.line.traps) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) }) }
