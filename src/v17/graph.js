@@ -15,6 +15,7 @@ export function makeGraph({ G, Z, R, links }) {
   const { w, h, n, y, room, x0, z0 } = G
   const P = pieces(w, h, (k) => Z.of[k] >= 0, (a, b) => room[a] === room[b] && Math.abs(y[a] - y[b]) <= STEP), m = P.size.length
   const shut = walls(G)
+  for (let k = 0; k < n; k++) if (G.scree[k]) shut[k] = 1 // a planned cliff's foot is kept off like its wall
   // A node keeps off a tunnel's mouth, which is open to the sky where the roof is thin.
   for (const l of links) if (l.kind === 'tunnel') {
     const r = l.half + 3, i = (x) => Math.round((x - x0) / RES), j = (z) => Math.round((z - z0) / RES)

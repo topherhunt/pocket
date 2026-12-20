@@ -1,5 +1,6 @@
-// A worker of scripts/v17-layers.mjs: meshes chunks of one layer's grid, and paints and packs its tiles.
+// A worker of scripts/v17-layers.mjs: meshes chunks of one layer's grid or field, and paints and packs its tiles.
 import { parentPort, workerData } from 'node:worker_threads'
+import { meshChunk } from '../src/v16/nets.js'
 import { makeField } from '../src/v17/field.js'
 import { makePaint } from '../src/v17/paint.js'
 import { RES } from '../src/v17/relief.js'
@@ -7,7 +8,7 @@ import { FINE, ready, decimate } from '../src/v17/simplify.js'
 import { pack } from '../src/v17/tiles.js'
 
 await ready
-const { D, V, past, step } = workerData, { w, h, x0, z0, y } = D, P = makePaint(makeField(D), V)
+const { D, V, past, step } = workerData, { w, h, x0, z0, y } = D, F = makeField(D), P = makePaint(F, V)
 
 const DO = {
   /** The grid's own surface over N cells from (i0, j0), each square cut along its gentler diagonal; null where there is none. */
@@ -20,6 +21,13 @@ const DO = {
       if (Math.abs(y[k] - y[e]) < Math.abs(y[r] - y[d])) idx.push(v, v + m, v + m + 1, v, v + m + 1, v + 1); else idx.push(v, v + m, v + 1, v + 1, v + m, v + m + 1)
     }
     return idx.length ? decimate({ pos, idx: Uint32Array.from(idx) }, FINE, true) : null
+  },
+  /** The field's surface over N cells from (i, j), as the form meshes it; null where there is none. */
+  field(i, j, N) {
+    let any = false
+    for (let b = 0; b <= N && !any; b += 4) for (let a = 0; a <= N; a += 4) { const k = (j + b) * w + i + a; if (!past[k] && D.top[k] > -14) { any = true; break } }
+    const m = any && meshChunk(F, i, j, N, 2)
+    return m ? decimate(m, FINE, true) : null
   },
   tile: (t, level) => pack(t, level, P.vertex),
 }

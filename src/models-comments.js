@@ -1,6 +1,8 @@
-// Review comments in models.html: one per asset or clip, kept in localStorage and copied out as JSON for a session to act on.
+// Review comments in models.html and the concept sheets: one per asset or clip, kept in localStorage under the page's
+// <html data-comments> key and copied out as JSON for a session to act on.
 
-const KEY = 'pocket-model-comments'
+const KEY = document.documentElement.dataset.comments
+if (!KEY) throw new Error('models-comments: the page sets no <html data-comments> key')
 const ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h16v11H9l-5 4z"/></svg>'
 
 // Read afresh every time, so two open tabs never overwrite each other's comments.

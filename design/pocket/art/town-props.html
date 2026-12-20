@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-comments="pocket-town-props-comments">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pocket -- town props</title>
+    <!-- Concept art for the town props (tools/concept/town-props.json), on the dev server: /design/pocket/art/town-props.html -->
+    <style>
+      :root { --bg: #10141b; --card: #182029; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+      button { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+      button:hover { background: #223042; }
+      button:disabled { opacity: .5; cursor: default; }
+      .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: rgba(16, 20, 27, .96); border-bottom: 1px solid var(--edge); }
+      .bar b { font-size: 15px; }
+      .dim { color: var(--dim); }
+      .grow { margin-left: auto; }
+      h2 { margin: 20px 16px 0; font-size: 16px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; padding: 10px 16px; }
+      .tile { background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 8px; }
+      .view { position: relative; aspect-ratio: 1; border-radius: 4px; background: #59626c; }
+      .view img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .view .missing { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+      .cap { display: flex; gap: 8px; align-items: baseline; margin-top: 8px; }
+      .cap b { font-size: 14px; }
+      .scope { font-size: 11px; padding: 0 6px; border-radius: 8px; color: #fff; background: #3f6a8a; }
+      .scope.biome { background: #3f7a52; }
+      .tile p { margin: 6px 0 0; }
+      .comment-btn { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; padding: 6px; border-radius: 50%; background: rgba(13, 19, 27, .8); }
+      .comment-btn.has-comment { color: #10141b; background: #e0b050; border-color: #e0b050; }
+      .comment-panel { position: absolute; right: 8px; bottom: 48px; z-index: 3; width: calc(100% - 16px); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; }
+      .comment-panel textarea { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; min-height: 90px; resize: vertical; }
+      .comment-panel button { align-self: flex-end; }
+    </style>
+  </head>
+  <body>
+    <div class="bar"><b>Town props</b><span class="dim qa-count"></span><button class="qa-copy-comments grow"></button></div>
+    <div id="groups"></div>
+    <script type="module">
+      import { commentButton } from '/src/models-comments.js'
+      const { images } = await (await fetch('/tools/concept/town-props.json')).json()
+      const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text ? { textContent: text } : {})
+      const groups = Map.groupBy(images, (p) => p.group)
+      document.querySelector('.qa-count').textContent = `${images.length} props: ${images.filter((p) => p.scope === 'every biome').length} for every biome, the rest for one`
+      for (const [group, props] of groups) {
+        const grid = el('div', 'grid')
+        document.querySelector('#groups').append(el('h2', '', group), grid)
+        for (const p of props) {
+          const view = el('div', 'view')
+          const img = el('img')
+          img.src = `town-props/${p.id}.jpg`
+          img.alt = p.name
+          img.onerror = () => img.replaceWith(el('div', 'missing', 'no picture yet'))
+          view.append(img, commentButton({ asset: p.id }, p.name))
+          const cap = el('div', 'cap')
+          cap.append(el('b', '', p.name), el('span', `scope${p.scope === 'every biome' ? '' : ' biome'}`, p.scope), el('span', 'dim', `${p.longestM} m`))
+          const tile = el('div', 'tile qa-tile')
+          tile.dataset.id = p.id
+          tile.append(view, cap, el('p', '', p.about), el('p', 'dim', p.intent))
+          grid.append(tile)
+        }
+      }
+    </script>
+  </body>
+</html>

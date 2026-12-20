@@ -43,7 +43,7 @@ Topher's, forest and snow 2026-12-16 from the v2 lineups, swamp, jungle, canyon 
 
 Every human town has an inn and a trading post; the alchemist, enchanter and creature handler are dealt per town, and every biome has each (`systems/economy.md` "In the towns"). There is no blacksmith.
 
-Each shop takes its village's shape and materials, and adds the same signature in every biome. The signature is Topher's (2026-12-16), and so are the glows (2026-12-20). Sign props exist for all but the trading post's sack (`public/gen-props/sign-*.glb`).
+Each shop takes its village's shape and materials, and adds the same signature in every biome. The signature is Topher's (2026-12-16), and so are the glows (2026-12-20). Each sign is a post at the shop's door, the same in every biome ("Town props").
 
 | Shop | Signature | Glow at night | Sign |
 |---|---|---|---|
@@ -121,10 +121,18 @@ The lineups are `canyon-hoodoos-houses-a` to `-d` and `canyon-hoodoos-inns`, `-t
 - **Fine parts.** The reduction seals the mesh in cells of 1/192 of its longest side, so anything thinner than about two cells goes: on the 12.7 m longhouse that is the dragons' finer horns and teeth. A small carving that carries a building's character is best meshed on its own and merged on.
 - **Turning.** A far card shows one picture from every side, the house turned 45 degrees to the right with its front and left walls showing (00 "Village buildings"), so a building seen from behind swaps to that picture at 60 m. If the swap shows too plainly once a village stands in the world: four views per building, picked by the side she stands on.
 
+## Town props
+
+Every prop is remade in the new style (00 "Town props are all remade in the new style"). The roster, each prop's purpose and the intent behind it are in `tools/concept/town-props.json`; review the art with comments at `/design/pocket/art/town-props.html` on the dev server. Forest first: 19 props for every biome and 15 for the forest.
+
+- **Shared or not:** a prop is shared when it is a shop's signature (signs, the handler's trough and hay, the alchemist's herb pots, the enchanter's crystals), a sign every road uses, or everyday clutter in painted wood that fits any village. It belongs to a biome when it is built in the village's own materials (well, stall, fence, gate, woodpile, lantern post) or tells that village's own story (the forest's bear statue, beehives, cider press).
+- **Shop signs:** one post and board for all five shops. The board's ground colour is the shop's: inn red, trading post cream framed in the awning's red-and-white stripes, alchemist green, enchanter midnight blue, handler ochre. The board hangs along the path, so both faces show.
+- **The old set** (`props-mesh.json`, 60 props in its photoreal style) is replaced as each biome's new set is meshed.
+
 ## For the town planner
 
 - **The handler's pen:** a procedural fence round the side or back of the barn, on ground the planner keeps clear for it.
-- **Loose props:** signs on inns and shops, barrels, crates, the bear statue: separate props, placed after the buildings.
+- **Loose props:** signs, barrels, crates, the bear statue and the rest ("Town props"): separate props, placed after the buildings.
 - **One draw a village:** a building's map is 512 px (00 "Village buildings"), laid out as 2 x 2 pages that each wrap on their own, so the props' texture array (`town-props.js`, 256 px a layer) takes it as four more layers and the village merges into one mesh on the material the props already use.
 
 ## Open

@@ -1,4 +1,4 @@
-// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&near=30&canyon=bands,sandstone,streaks. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&fine=1&near=30&canyon=bands,sandstone. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -74,8 +74,8 @@ const canyonWalls = await (async () => {
   for (let i = 0; i < px.length; i += 4) mean.x += lin(px[i]) / 4096, mean.y += lin(px[i + 1]) / 4096, mean.z += lin(px[i + 2]) / 4096
   const t = new THREE.Texture(bmp)
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true
-  // Worn as the rock tile is, divided by its mean: it shades the painted rock without moving its colour. uCanyon: bands, sandstone and streaks, each on or off.
-  return { uStrata: { value: t }, uStrataMean: { value: mean }, uCanyon: { value: new THREE.Vector3(1, 1, 1) } }
+  // Worn as the rock tile is, divided by its mean: it shades the painted rock without moving its colour. uCanyon: bands and sandstone, each on or off.
+  return { uStrata: { value: t }, uStrataMean: { value: mean }, uCanyon: { value: new THREE.Vector2(1, 1) } }
 })()
 const SOIL = ['forest', 'sand', 'jungle', 'sand', 'swamp', 'snow'].map((n) => LAYER[n]) // the ground tile of each biome, in world.js order; a beach is sand, and so is the canyon's floor
 const OVER = 4, owners = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
@@ -97,7 +97,7 @@ const landOf = () => new THREE.ShaderMaterial({
       vCanyon = vec2(smoothstep(0.88, 0.98, beds), w.y + ${WOBBLE.toFixed(1)} * (2.0 * vnoise(vec3(w.xz / 45.0, 0.0)) - 1.0)); gl_Position = projectionMatrix * viewMatrix * w; }
   `,
   fragmentShader: /* glsl */ `
-    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps; uniform sampler2D uStrata; uniform vec3 uStrataMean, uCanyon;
+    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps; uniform sampler2D uStrata; uniform vec3 uStrataMean; uniform vec2 uCanyon;
     varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon;
     #ifdef SWAP
       uniform float uSwap;
@@ -145,9 +145,6 @@ const landOf = () => new THREE.ShaderMaterial({
           // Beds of uneven thickness (the warp's slope stays under 1, so they never fold), blurred across their edges and faded out where they would shimmer.
           float y = (s.y + sin(0.37 * s.y) + 0.4 * sin(1.13 * s.y)) / ${BANDS.toFixed(1)}, fw = max(fwidth(y), 1e-3);
           if (uCanyon.x > 0.5) srgb = mix(srgb, mix(bed(floor(y)), bed(floor(y) + 1.0), smoothstep(1.0 - fw, 1.0, fract(y))), canyon * 0.6 * (1.0 - smoothstep(0.3, 0.8, fw)));
-          // Desert varnish: dark streaks run down from the lip, each its own width and length.
-          float streak = smoothstep(0.55, 0.7, vnoise(vec3(p.x * 0.6, 0.0, 11.0))) * (1.0 - smoothstep(0.0, 3.0 + 12.0 * vnoise(vec3(p.x * 0.25, 5.0, 2.0)), vEdge.x));
-          if (uCanyon.z > 0.5) srgb = mix(srgb, vec3(0.2, 0.12, 0.09), streak * 0.65 * canyon);
         }
         if (bare < 1.0 && uMaps > -0.5) {
           float b = floor(texture2D(uSoil, uv).r * 255.0 + 0.5);
@@ -248,8 +245,8 @@ function tileMesh(t) {
   return (t.mesh = m)
 }
 
-// The finest tiles within `near` metres of the viewer, refined in memory: one is made a frame, the nearest first, and dropped well past where it shows. A tile changes as a whole, dithered from one mesh to the other over SWAP seconds, and holds its refined one to LEAVE times as far. The button, F, or fine=0 and near= in the URL.
-let fine = q.get('fine') !== '0', near = Number(q.get('near') ?? 16)
+// The finest tiles within `near` metres of the viewer, refined in memory: one is made a frame, the nearest first, and dropped well past where it shows. A tile changes as a whole, dithered from one mesh to the other over SWAP seconds, and holds its refined one to LEAVE times as far. Off until the button, F, or fine=1 in the URL turns it on; near= sets the distance.
+let fine = q.get('fine') === '1', near = Number(q.get('near') ?? 16)
 const SWAP = 0.5, LEAVE = 1.25
 const refined = new Set(), away = (t, p) => Math.hypot(Math.max(t.x - p.x, 0, p.x - t.x - t.s), Math.max(t.y0 - p.y, 0, p.y - t.y1), Math.max(t.z - p.z, 0, p.z - t.z - t.s))
 /** The pack's land material again with other defines or uniforms of its own; the rest of them stay shared. */
@@ -357,7 +354,7 @@ for (const [name, text] of LAYERS) { const b = document.createElement('button');
 const toggleFine = hud.querySelector('.qa-toggle-fine')
 function setFine(v) {
   fine = v; toggleFine.textContent = fine ? 'Plain near ground (F)' : 'Refine near ground (F)'
-  if (fine) q.delete('fine'); else q.set('fine', 0)
+  if (fine) q.set('fine', 1); else q.delete('fine')
   history.replaceState(null, '', `?${q}`)
 }
 toggleFine.addEventListener('click', () => setFine(!fine)); setFine(fine)
@@ -372,7 +369,7 @@ function setNear(v) {
 for (const v of [16, 30]) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-near qa-near-${v}`; b.dataset.near = v; b.textContent = `${v} m`; b.disabled = v === near; b.addEventListener('click', () => setNear(v)); nearBar.append(b) }
 
 // Which of the canyon walls' looks are worn: the buttons, or canyon= in the URL, those on by name (canyon= alone: none).
-const WALLS = ['bands', 'sandstone', 'streaks'], canyonBar = hud.querySelector('.qa-canyon'), walls = new Set(q.has('canyon') ? q.get('canyon').split(',').filter(Boolean) : WALLS)
+const WALLS = ['bands', 'sandstone'], canyonBar = hud.querySelector('.qa-canyon'), walls = new Set(q.has('canyon') ? q.get('canyon').split(',').filter(Boolean) : WALLS)
 for (const w of walls) if (!WALLS.includes(w)) throw new Error(`canyon=${q.get('canyon')}: the looks are ${WALLS.join(', ')}`)
 function setWalls() {
   canyonWalls.uCanyon.value.set(...WALLS.map((w) => (walls.has(w) ? 1 : 0)))
@@ -553,7 +550,7 @@ if (spans.length + ladders.length) {
   })
 }
 }
-// The pathability overlay (the pack's graph.bin, scripts/v13-graph.mjs): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary; a layer with no paths yet shows the curtains alone. A line is 3 px wide near the camera and 1 px past 100 m. A disc or line the ground hides shows through it at half strength within SEEN[0] m of the camera, fading out by SEEN[1] m, so far paths never show through mountains. Built on first use; &paths=1 opens with it on.
+// The pathability overlay (the pack's graph.bin, src/v17/graph.js packGraph): a 3 m disc at each walked room's centre, the ways between rooms, each slide slope (orange, walked down only) and a curtain along each sector boundary; a layer with no paths yet shows the curtains alone. A line is 3 px wide near the camera and 1 px past 100 m. A disc or line the ground hides shows through it at half strength within SEEN[0] m of the camera, fading out by SEEN[1] m, so far paths never show through mountains. Built on first use; &paths=1 opens with it on.
 const SEEN = [50, 100]
 const FAR_THIN = 'vNear = length( ( position.y < 0.5 ) ? start.xyz : end.xyz ); offset *= mix( linewidth, 1.0, smoothstep( 80.0, 100.0, vNear ) );'
 const fade = (a) => `${a} * ( 1.0 - smoothstep( ${SEEN[0].toFixed(1)}, ${SEEN[1].toFixed(1)}, vNear ) )`
@@ -590,13 +587,16 @@ function makePaths(L) {
   const g = new Float32Array(L.graph)
   // graph.bin (scripts/v16-graph.mjs): a header of counts, rooms (x, y, z, gx, gz, main), then main ways, other ways, sector bounds, slides and one-way ways as segments.
   const [nr, nm, no, nb, ns, n1] = g, at = { o: 8 }, take = (n, w) => { const p = g.subarray(at.o, at.o + n * w); at.o += n * w; return p }
-  const rooms = take(nr, 6), mainWays = take(nm, 6), otherWays = take(no, 6), bounds = take(nb, 6), slides = take(ns, 6), oneWays = take(n1, 6)
+  // A pack's solve covers a box past its sector, so with every sector loaded each pack draws only the rooms and segments on its own ground, or the neighbours' graphs overlap.
+  const mine = (x, z) => !all || ownerAt(x, z) === L.index.sectors[0]
+  const ours = (a, mid) => { const o = []; for (let i = 0; i < a.length; i += 6) if (mid ? mine((a[i] + a[i + 3]) / 2, (a[i + 2] + a[i + 5]) / 2) : mine(a[i], a[i + 2])) o.push(...a.subarray(i, i + 6)); return new Float32Array(o) }
+  const rooms = ours(take(nr, 6), false), mainWays = ours(take(nm, 6), true), otherWays = ours(take(no, 6), true), bounds = take(nb, 6), slides = ours(take(ns, 6), true), oneWays = ours(take(n1, 6), true)
   const paths = L.paths = new THREE.Group()
   const blue = 0x1560ff, purple = 0x9b40ff, amber = 0xffb000
-  // Room nodes: main blue, the rest purple.
+  // Room nodes: blue where the start reaches and comes back (walk.js home), the rest purple, mostly islands reached from their own landing.
   for (const [main, color] of [[1, blue], [0, purple]]) {
     const ids = []
-    for (let i = 0; i < nr; i++) if (rooms[i * 6 + 5] === main) ids.push(i)
+    for (let i = 0; i < rooms.length / 6; i++) if (rooms[i * 6 + 5] === main) ids.push(i)
     if (!ids.length) continue
     const disc = new THREE.CircleGeometry(1.5, 20).rotateX(-Math.PI / 2), discs = new THREE.InstancedMesh(disc, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }), ids.length)
     const m = new THREE.Matrix4(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), nrm = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1)
@@ -606,10 +606,10 @@ function makePaths(L) {
     discs.frustumCulled = hidden.frustumCulled = false
     paths.add(discs, hidden)
   }
-  if (nm) paths.add(...pathLines(mainWays, blue))
-  if (no) paths.add(...pathLines(otherWays, purple))
-  if (n1) paths.add(...pathLines(oneWays, amber))
-  if (ns) paths.add(...pathLines(slides, 0xff7a00))
+  if (mainWays.length) paths.add(...pathLines(mainWays, blue))
+  if (otherWays.length) paths.add(...pathLines(otherWays, purple))
+  if (oneWays.length) paths.add(...pathLines(oneWays, amber))
+  if (slides.length) paths.add(...pathLines(slides, 0xff7a00))
   // A sector boundary: a curtain from under the ground to 14 m over it.
   const pos = new Float32Array(nb * 18)
   for (let i = 0; i < nb; i++) { const b = bounds.subarray(i * 6, i * 6 + 6), [x0, y0, z0, x1, y1, z1] = b; pos.set([x0, y0 - 3, z0, x1, y1 - 3, z1, x1, y1 + 14, z1, x0, y0 - 3, z0, x1, y1 + 14, z1, x0, y0 + 14, z0], i * 18) }

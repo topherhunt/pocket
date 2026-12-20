@@ -33,7 +33,7 @@ export async function form(J, D, { past, kind, walk, of, start, sheets }, lap) {
     for (const k of shelves) on[k] = 1
     const { d } = distances(on, G.w, G.h), done = new Set()
     for (let k = 0; k < G.n; k++) look[k] = d[k] < (2 * PLAIN.far / RES) ** 2 ? 1 : 0
-    for (let k = 0; k < G.n; k++) if (d[k] < (PLAIN.far / RES) ** 2) for (const q of [D.over[k], D.under[k]]) if (q >= 0 && !done.has(q)) { done.add(q); const f = lerp(PLAIN.keep, 1, smoothstep(PLAIN.near, PLAIN.far, Math.sqrt(d[k]) * RES)); D.walls[q * F + 5] *= f; D.walls[q * F + 6] *= f }
+    for (let k = 0; k < G.n; k++) if (d[k] < (PLAIN.far / RES) ** 2) for (const q of [D.over[k], D.under[k]]) if (q >= 0 && !done.has(q)) { done.add(q); const f = lerp(PLAIN.keep, 1, smoothstep(PLAIN.near, PLAIN.far, Math.sqrt(d[k]) * RES)); for (const t of [5, 6, 9, 10, 11, 12, 13]) D.walls[q * F + t] *= f }
   }
 
   // The nearest level is tried as it will ship. A shelf or a waist is pressed out of the mesh where it is, and a straight wall cracked. A steep slope is a floor's edge that lost its corners, so the mesh is reduced again with them kept. Where that fails, or where somebody could walk where the graph has no way, or not walk where it has one, the rock round about keeps nothing but the plan's own floors, and those chunks are meshed again.

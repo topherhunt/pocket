@@ -7,6 +7,7 @@ import { makePlan } from '../src/v17/plan.js'
 import { SECTORS } from '../src/v16/world.js'
 import { region } from '../src/v17/region.js'
 import { distances } from '../src/v17/grid.js'
+import { dress } from '../src/v17/field.js'
 import { survey } from '../src/v17/paint.js'
 import { RES, RIM, OUT, rasterize } from '../src/v17/relief.js'
 import { ready, decimate, lighten, trim, weld, SUNK, FIRST, HEAVY } from '../src/v17/simplify.js'
@@ -20,7 +21,7 @@ const shared = (T, from) => { const a = new T(new SharedArrayBuffer(from.length 
 await ready
 for (const sector of process.argv.slice(2).map(Number)) {
   let t0 = performance.now()
-  const { world, G, line } = await solved(SEED, [sector]), { w, h, n, x0, z0 } = G, dir = `public/world-v17/layers/s${sector}`
+  const J = await solved(SEED, [sector]), { world, G } = J, { w, h, n, x0, z0 } = G, dir = `public/world-v17/layers/s${sector}`
   const away = distances(Uint8Array.from(G.room, (r) => (r === OUT ? 0 : 1)), w, h).d, past = shared(Uint8Array, Uint8Array.from(away, (d) => (d > (LAP / RES) ** 2 ? 1 : 0)))
   const reg = region(world, [sector]), plan = makePlan(SEED, { world, ...region(world, [...Array(SECTORS).keys()]) }) // the solve's own plan, of the whole island
 
@@ -37,15 +38,18 @@ for (const sector of process.argv.slice(2).map(Number)) {
   }
   /** A solved or planned grid, drawn as it is: its walls stand plumb. */
   const laid = (g) => ({ y: g.y, step: 1, wl: g.wl, kind: Uint8Array.from(g.room, (r, k) => (r === OUT ? 3 : r < 0 ? 1 : g.slide?.[k] ? 2 : 0)), bio: Uint8Array.from(g.room, (r) => (r >= 0 ? g.biome[r] : 255)) })
-  const LAYERS = { macro: () => bare('macro'), land: () => bare('land'), coast: () => bare('coast'), planned: () => laid(rasterize(plan, reg)), settled: () => laid(G) }
+  /** The solved ground as its walls' planned contours shape it (profiles.js), unroughened. */
+  const contoured = () => ({ D: { ...dress({ ...J, links: [] }), plain: true } })
+  const LAYERS = { macro: () => bare('macro'), land: () => bare('land'), coast: () => bare('coast'), planned: () => laid(rasterize(plan, reg)), settled: contoured }
 
   rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true })
   const index = { levels: LEVELS, layers: {} }
   for (const [name, make] of Object.entries(LAYERS)) {
-    const { y, step, wl = new Float32Array(n), kind = new Uint8Array(n).fill(3), bio = new Uint8Array(n).fill(255) } = make(), none = shared(Int32Array, new Int32Array(n).fill(-1)), Y = shared(Float32Array, y)
-    const D = { w, h, x0, z0, S: G.S, y: Y, wl: shared(Float32Array, wl), kind: shared(Uint8Array, kind), bio: shared(Uint8Array, bio), over: none, under: none, step: none, walls: new Float32Array(0), steps: new Float32Array(0), links: [], bot: Y, top: Y }
+    const made = make(), { y, step = 1, wl = new Float32Array(n), kind = new Uint8Array(n).fill(3), bio = new Uint8Array(n).fill(255) } = made, none = shared(Int32Array, new Int32Array(n).fill(-1)), Y = made.D ? null : shared(Float32Array, y)
+    const D = made.D ? made.D : { w, h, x0, z0, S: G.S, y: Y, wl: shared(Float32Array, wl), kind: shared(Uint8Array, kind), bio: shared(Uint8Array, bio), over: none, under: none, step: none, walls: new Float32Array(0), steps: new Float32Array(0), links: [], bot: Y, top: Y }
     const hands = crew('./v17-layerer.mjs', { D, V: survey(D, { world, plan }, []), past, step }), chunks = []
-    for (let j = 0; j < h - 1; j += CHUNK) for (let i = 0; i < w - 1; i += CHUNK) chunks.push(['chunk', i, j, CHUNK])
+    if (made.D) { for (let j = RIM; j + CHUNK < h; j += CHUNK) for (let i = RIM; i + CHUNK < w; i += CHUNK) chunks.push(['field', i, j, CHUNK]) }
+    else for (let j = 0; j < h - 1; j += CHUNK) for (let i = 0; i < w - 1; i += CHUNK) chunks.push(['chunk', i, j, CHUNK])
     let M = trim(weld((await hands.run(chunks)).filter(Boolean)), (_, top) => top < SUNK)
     M = lighten(decimate(M, FIRST, false), HEAVY.size, HEAVY.cap, HEAVY.errs)
     const cuts = LEVELS.map(({ size, err, cap = Infinity }, l) => { if (l) M = lighten(decimate(M, err, false), size, cap, CAPS.map((c) => c * err)); return cut(shade(M, err, null), size, x0 + RIM * RES, z0 + RIM * RES) })

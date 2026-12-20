@@ -5,6 +5,7 @@ import { region } from './region.js'
 import { pieces } from './grid.js'
 import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, wallSlides, bypassed, openness, walls, giveWay, spill, audit, runOut } from './relief.js'
 import { makeGraph } from './graph.js'
+import { profiles } from './profiles.js'
 import { zones, planGates, reread, join, fill, iron, part, broaden, cellAt } from './walk.js'
 import { ascents, crossings } from './ascents.js'
 import { crossWater, climbs, shortcuts, prune, cull, unmade, rungs } from './links.js'
@@ -104,5 +105,8 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
   log('slides walked round', round.length)
   if (round.length) { if (not.length > 12) throw new Error('v17 ground: no place is left for its slides'); return solve(seed, sectors, log, world, [...not, ...round]) }
   runOut(G)
+  const cliffs = profiles(G, makeGraph({ G, ...J, links }), links)
+  G.bend = cliffs.bend; G.scree = cliffs.scree
+  log('cliff profiles', cliffs.stats)
   return { seed, sectors, world, reg, plan, G, E, links, firm, start, ...J }
 }

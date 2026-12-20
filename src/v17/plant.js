@@ -20,7 +20,7 @@ export function plant({ G }, graph) {
     const i0 = Math.floor(x0 / sp), i1 = Math.ceil((x0 + w * RES) / sp), j0 = Math.floor(z0 / sp), j1 = Math.ceil((z0 + h * RES) / sp)
     for (let gz = j0; gz < j1; gz++) for (let gx = i0; gx < i1; gx++) {
       const x = (gx + hash2(gx, gz, S + salt + b) / 4294967296) * sp, z = (gz + hash2(gx, gz, S + salt + 10 + b) / 4294967296) * sp, i = Math.round((x - x0) / RES), j = Math.round((z - z0) / RES), k = j * w + i
-      if (i < 1 || j < 1 || i >= w - 1 || j >= h - 1 || room[k] < 0 || biome[room[k]] !== b) continue
+      if (i < 1 || j < 1 || i >= w - 1 || j >= h - 1 || room[k] < 0 || G.scree[k] || biome[room[k]] !== b) continue
       put(k, x, z, gx, gz)
     }
   }

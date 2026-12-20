@@ -69,6 +69,7 @@ export function rasterize(plan, { within, box }) {
   shoals(G, world)
   setRocks(G, world, plan.seed * 1000 + 207, bare)
   clean(G, other, otherY)
+  G.scree = new Uint8Array(n) // the floor a cliff's planned contour stands on (profiles.js)
   return G
 }
 

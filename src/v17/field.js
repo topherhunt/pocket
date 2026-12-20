@@ -3,6 +3,7 @@ import { clamp, smoothstep } from '../v16/noise.js'
 import { RES, OUT } from './relief.js'
 import { push, most } from './faces.js'
 import { makeBuilt } from './built.js'
+import { KNOTS } from './profiles.js'
 
 const WALL = 2.6 // a step over this (m) is dressed as a wall
 const REACH = 1.1 // how far (m) past its furthest push a wall is felt
@@ -12,9 +13,9 @@ const HALF_WAY = 1.35, LEAST = 0.3 // half the corridor (m) no push may enter, a
 const CALM = [2, 5, 0.15] // a wall's foot or rim is quiet this near (m) a link's end, and full again this far off; the share of its push left there
 const NARROW = 4.5 // a way between rooms narrower than this (m) has quiet walls
 const DROP = 1.6 // the least drop (m) nobody climbs back up
-export const F = 9 // floats per wall record: distance past the face (m, negative in the rock), rim, foot, way out x, z, room to push out, room to push in, and the share of that left near its foot and near its rim
+export const F = 14 // floats per wall record: distance past the face (m, negative in the rock), rim, foot, way out x, z, room to push out, room to push in, the share of that left near its foot and near its rim, and its planned contour (profiles.js)
 
-const W = 9 // those of them dress() works out
+const W = 14 // those of them dress() works out
 
 const shared = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT))
 
@@ -23,7 +24,7 @@ const shared = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT))
  * over[k], under[k]: the record of the wall whose foot cell k stands at, and of the one it stands on top of, or -1. step[k]: the record of the step beside it.
  */
 export function dress(solved) {
-  const { G, E, links } = solved, { w, h, n, y, room } = G
+  const { G, E, links } = solved, { w, h, n, y, room, bend } = G
   // Every border the field draws: the ledges, the rooms' edges along the seabed and the plan's end, and the steps within a room.
   const A = [...E.a], B = [...E.b]
   for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const k = j * w + i; for (const l of [k + 1, k + w]) if (room[k] >= 0 !== room[l] >= 0 || (room[k] === room[l] && room[k] >= 0 && Math.abs(y[k] - y[l]) > TREAD && !G.slide[k])) { A.push(k); B.push(l) } }
@@ -81,7 +82,7 @@ export function dress(solved) {
     const sum = []
     for (const list of cell.values()) for (const e of list) {
       if (!wants(e)) continue
-      const ci = Math.round(X[e]), cj = Math.round(Z[e]), R = Math.ceil(reach(tall[e]) / RES), yu = y[up[e]], yd = y[dn[e]]
+      const ci = Math.round(X[e]), cj = Math.round(Z[e]), R = Math.ceil(reach(e) / RES), yu = y[up[e]], yd = y[dn[e]], b5 = dn[e] * KNOTS
       for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
         const i = ci + a, j = cj + b
         if (i < 0 || j < 0 || i >= w || j >= h) continue
@@ -94,14 +95,14 @@ export function dress(solved) {
         const g = 1 / (d2 + 0.4) ** 3, p = o * (W + 1)
         // Near the line the distance is read across it; further off, to the point, which keeps corners round.
         const plane = dx * NX[e] + dz * NZ[e], s = d2 < 6 ? plane : Math.sign(plane) * Math.sqrt(d2)
-        sum[p] += g * s * RES; sum[p + 1] += g * yu; sum[p + 2] += g * yd; sum[p + 3] += g * NX[e]; sum[p + 4] += g * NZ[e]; sum[p + 5] += g * out[e]; sum[p + 6] += g * inn[e]; sum[p + 7] += g * Math.max(CALM[2], calm[dn[e]]); sum[p + 8] += g * Math.max(CALM[2], calm[up[e]]); sum[p + W] += g
+        sum[p] += g * s * RES; sum[p + 1] += g * yu; sum[p + 2] += g * yd; sum[p + 3] += g * NX[e]; sum[p + 4] += g * NZ[e]; sum[p + 5] += g * out[e]; sum[p + 6] += g * inn[e]; sum[p + 7] += g * Math.max(CALM[2], calm[dn[e]]); sum[p + 8] += g * Math.max(CALM[2], calm[up[e]]); for (let q = 0; q < KNOTS; q++) sum[p + 9 + q] += g * (tall[e] > WALL ? bend[b5 + q] : 0); sum[p + W] += g
       }
     }
     const c = sum.length / (W + 1), r = shared(Float32Array, c * F)
     for (let q = 0; q < c; q++) { const g = sum[q * (W + 1) + W]; for (let t = 0; t < W; t++) r[q * F + t] = sum[q * (W + 1) + t] / g; const l = Math.hypot(r[q * F + 3], r[q * F + 4]) || 1; r[q * F + 3] /= l; r[q * F + 4] /= l }
     return r
   }
-  const walls = pass([over, under], (e) => tall[e] > WALL, (T) => most(T) + REACH, (k, yu, yd) => { const v = y[k], half = Math.min(3, (yu - yd) / 2); return yu - v > WALL && v > yd - 2.5 && v < yd + half ? 0 : v - yd > WALL && v < yu + 2.5 && v > yu - half ? 1 : -1 })
+  const walls = pass([over, under], (e) => tall[e] > WALL, (e) => { let r = most(tall[e]); for (let q = 0; q < KNOTS; q++) r = Math.max(r, Math.abs(bend[dn[e] * KNOTS + q])); return r + REACH }, (k, yu, yd) => { const v = y[k], half = Math.min(3, (yu - yd) / 2); return yu - v > WALL && v > yd - 2.5 && v < yd + half ? 0 : v - yd > WALL && v < yu + 2.5 && v > yu - half ? 1 : -1 })
   const steps = pass([step], (e) => tall[e] <= WALL, () => STEP[1], (k, yu, yd) => (y[k] > yd - 1.2 && y[k] < yu + 1.2 ? 0 : -1))
   const Y = shared(Float32Array, n), bio = shared(Uint8Array, n), kind = shared(Uint8Array, n), wl = shared(Float32Array, n)
   Y.set(y); wl.set(G.wl)
@@ -127,10 +128,10 @@ export function makeField(D) {
   const { w, h, x0, z0, y, bio, over, under, step, walls, steps, S } = D, n = w * h, R = { x0, z0, nx: w, nz: h, res: RES }
   const B = makeBuilt(D, D.links)
   // A column's push is worked out once for all its heights, at its cell's centre, from the rim down, so no face may lie back further than push() lets it; the last few columns' are kept, as a search looks at their neighbours too.
-  const deep = 512, kept = Array.from({ length: 256 }, () => ({ p: new Float32Array(deep), o: -1, i: 0, j: 0, top: 0, n: 0 }))
+  const deep = 512, kept = Array.from({ length: 256 }, () => ({ p: new Float32Array(deep), o: -1, i: 0, j: 0, f: 0, top: 0, n: 0 }))
   const face = (o, k, yy) => {
     const c = kept[o & 255], q = o * F
-    if (c.o !== o || c.i !== walls[q + 5] || c.j !== walls[q + 6]) { c.o = o; c.i = walls[q + 5]; c.j = walls[q + 6]; const d = walls[q], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], b, S) }
+    if (c.o !== o || c.i !== walls[q + 5] || c.j !== walls[q + 6] || c.f !== walls[q + 13]) { c.o = o; c.i = walls[q + 5]; c.j = walls[q + 6]; c.f = walls[q + 13]; const d = walls[q], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], walls.subarray(q + 9, q + 14), b, S, D.plain) }
     const t = clamp(c.top - yy / RES, 0, c.n - 1), i = Math.floor(t), f = t - i
     return f > 0 ? c.p[i] + (c.p[i + 1] - c.p[i]) * f : c.p[i]
   }
