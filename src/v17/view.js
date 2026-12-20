@@ -1,4 +1,4 @@
-// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&detail=75&near=30. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&near=30&canyon=bands,sandstone,streaks. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
@@ -62,15 +62,30 @@ const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
 // Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m past its own sector's border (uOwn; -1: alone, drawn whole).
 const BLEND = [3, 1.5] // a floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other
-const BOULDER = { min: 2, per: 0.25, mix: 0.2 } // the rock tile (m): its least size, Aurora's finer stone octave (src/terrain/terrain-material.js FINE_METRES), its size per metre of viewing distance, in doublings, and the share of a doubling two sizes are dithered over
+const BOULDER = 2 // the rock tile (m) on the finest level, Aurora's finer stone octave (src/terrain/terrain-material.js FINE_METRES); each level up doubles it, so it changes only where a tile's mesh does
+// The canyon's walls (paint.js beds 1: rock where beds > 0.88): BANDS m thick on average, wobbling up to WOBBLE m over the island, and the sandstone (design/pocket/art/cliff-tiles, FLUX 3.1, made to tile) STRATA m square.
+const BANDS = 1.8, WOBBLE = 3, STRATA = 12
+const canyonWalls = await (async () => {
+  const r = await fetch('/terrain/strata.webp')
+  if (!r.ok) throw new Error(`/terrain/strata.webp: HTTP ${r.status}`)
+  const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none' }), cx = new OffscreenCanvas(64, 64).getContext('2d'), mean = new THREE.Vector3()
+  cx.drawImage(bmp, 0, 0, 64, 64)
+  const px = cx.getImageData(0, 0, 64, 64).data, lin = (v) => ((v / 255 + 0.055) / 1.055) ** 2.4
+  for (let i = 0; i < px.length; i += 4) mean.x += lin(px[i]) / 4096, mean.y += lin(px[i + 1]) / 4096, mean.z += lin(px[i + 2]) / 4096
+  const t = new THREE.Texture(bmp)
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true
+  // Worn as the rock tile is, divided by its mean: it shades the painted rock without moving its colour. uCanyon: bands, sandstone and streaks, each on or off.
+  return { uStrata: { value: t }, uStrataMean: { value: mean }, uCanyon: { value: new THREE.Vector3(1, 1, 1) } }
+})()
 const SOIL = ['forest', 'sand', 'jungle', 'sand', 'swamp', 'snow'].map((n) => LAYER[n]) // the ground tile of each biome, in world.js order; a beach is sand, and so is the canyon's floor
 const OVER = 4, owners = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
 // uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
-  uniforms: { ...shared, ...owners, ...tint, ...tiles, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
+  uniforms: { ...shared, ...owners, ...tint, ...tiles, ...canyonWalls, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
-    attribute vec4 color; attribute vec4 aux;
-    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; // vRel: from the camera, as a face's slope read off vPos itself is speckled by rounding. vEdge: how far the ground is (edges.js)
+    attribute vec4 color; attribute vec4 aux; attribute float beds;
+    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon; // vRel: from the camera, as a face's slope read off vPos itself is speckled by rounding. vEdge: how far the ground is (edges.js). vCanyon: how much of the canyon's rock, and the height its beds are laid at
+    ${NOISE}
     void main() {
       vec4 w = modelMatrix * vec4(position, 1.0);
       #ifdef FINE
@@ -78,11 +93,12 @@ const landOf = () => new THREE.ShaderMaterial({
       #else
         vTile = vec3(position.xz * 1.25 - 0.125, log2(modelMatrix[0][0] / 40.0));
       #endif
-      vPos = w.xyz; vRel = w.xyz - cameraPosition; vNor = normal; vCol = color; vAux = aux; vEdge = ${REACH.toFixed(1)} * vec2(color.a * color.a, aux.b * aux.b); gl_Position = projectionMatrix * viewMatrix * w; }
+      vPos = w.xyz; vRel = w.xyz - cameraPosition; vNor = normal; vCol = color; vAux = aux; vEdge = ${REACH.toFixed(1)} * vec2(color.a * color.a, aux.b * aux.b);
+      vCanyon = vec2(smoothstep(0.88, 0.98, beds), w.y + ${WOBBLE.toFixed(1)} * (2.0 * vnoise(vec3(w.xz / 45.0, 0.0)) - 1.0)); gl_Position = projectionMatrix * viewMatrix * w; }
   `,
   fragmentShader: /* glsl */ `
-    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps;
-    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge;
+    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps; uniform sampler2D uStrata; uniform vec3 uStrataMean, uCanyon;
+    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; varying vec2 vCanyon;
     #ifdef SWAP
       uniform float uSwap;
     #endif
@@ -93,6 +109,8 @@ const landOf = () => new THREE.ShaderMaterial({
     float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
     // The tiles modulate the baked colour: their mean is 0.5.
     vec3 tile(vec2 p, float m, float layer) { return 2.0 * textureGrad(uTiles, vec3(p / m, layer), dFdx(p) / m, dFdy(p) / m).rgb; }
+    // A canyon bed's colour (sRGB): cream, ochre, rust, deep red or pale pink.
+    vec3 bed(float i) { float h = hash(vec3(i, 7.0, 3.0)); return h < 0.2 ? vec3(0.92, 0.8, 0.62) : h < 0.45 ? vec3(0.85, 0.58, 0.3) : h < 0.7 ? vec3(0.72, 0.36, 0.2) : h < 0.85 ? vec3(0.55, 0.22, 0.15) : vec3(0.88, 0.62, 0.55); }
     // Snow's lit and shaded ramp (as src/snow-light.js, per fragment here); color is sRGB, ao and sun 1 for open and lit.
     vec3 snowLight(vec3 n, vec3 color, float ao, float sunLit) {
       vec3 tint = pow(color, vec3(2.2)) / vec3(0.89, 0.93, 1.0) * mix(0.5, 1.0, ao);
@@ -118,11 +136,18 @@ const landOf = () => new THREE.ShaderMaterial({
       }
       {
         vec3 a = abs(face), stone = vec3(1.0), soil = vec3(1.0);
-        vec2 p = a.y >= max(a.x, a.z) ? vPos.xz : a.x > a.z ? vPos.zy : vPos.xy;
-        if (bare > 0.0) {
-          float size = max(0.0, log2(length(vRel) * ${(BOULDER.per / BOULDER.min).toFixed(4)}) - 0.5);
-          size = floor(size) + step(dither(), (fract(size) - ${(1 - BOULDER.mix).toFixed(2)}) / ${BOULDER.mix.toFixed(2)});
-          stone = tile(p, ${BOULDER.min.toFixed(2)} * exp2(size), ${LAYER.rock}.0);
+        bool wall = a.y < max(a.x, a.z);
+        vec2 p = wall ? (a.x > a.z ? vPos.zy : vPos.xy) : vPos.xz, s = vec2(p.x, vCanyon.y), sx = dFdx(s) / ${STRATA.toFixed(1)}, sy = dFdy(s) / ${STRATA.toFixed(1)};
+        float canyon = uMaps > 0.5 && wall ? vCanyon.x * bare : 0.0;
+        if (bare > 0.0) stone = tile(p, ${BOULDER.toFixed(1)} * exp2(floor(vTile.z + 0.5)), ${LAYER.rock}.0);
+        if (canyon > 0.0) {
+          if (uCanyon.y > 0.5) stone = mix(stone, textureGrad(uStrata, s / ${STRATA.toFixed(1)}, sx, sy).rgb / uStrataMean, canyon);
+          // Beds of uneven thickness (the warp's slope stays under 1, so they never fold), blurred across their edges and faded out where they would shimmer.
+          float y = (s.y + sin(0.37 * s.y) + 0.4 * sin(1.13 * s.y)) / ${BANDS.toFixed(1)}, fw = max(fwidth(y), 1e-3);
+          if (uCanyon.x > 0.5) srgb = mix(srgb, mix(bed(floor(y)), bed(floor(y) + 1.0), smoothstep(1.0 - fw, 1.0, fract(y))), canyon * 0.6 * (1.0 - smoothstep(0.3, 0.8, fw)));
+          // Desert varnish: dark streaks run down from the lip, each its own width and length.
+          float streak = smoothstep(0.55, 0.7, vnoise(vec3(p.x * 0.6, 0.0, 11.0))) * (1.0 - smoothstep(0.0, 3.0 + 12.0 * vnoise(vec3(p.x * 0.25, 5.0, 2.0)), vEdge.x));
+          if (uCanyon.z > 0.5) srgb = mix(srgb, vec3(0.2, 0.12, 0.09), streak * 0.65 * canyon);
         }
         if (bare < 1.0 && uMaps > -0.5) {
           float b = floor(texture2D(uSoil, uv).r * 255.0 + 0.5);
@@ -202,16 +227,16 @@ function mapTexture(img) {
   return t
 }
 
+// Each level is drawn out to its `near` (tiles.js LEVELS), measured to the tile's nearest point, whatever it costs.
 let pick = null
-// How fine the ground is drawn. Under 10: each level drawn out to that many times its `near` (tiles.js LEVELS), measured to the tile's nearest point, whatever it costs (1 is the plain schedule, 2 one level finer). From 10 up: the most thousands of triangles one eye may have before it, every level drawn in closer to keep to it. detail= in the URL.
-const PLAIN = 1
-let detail = Number(q.get('detail') ?? PLAIN)
-let shown = []
+// shown: what is drawn this frame, [tile, indices, from, -1 going, 0 staying, 1 coming]; settled: the last set of tiles drawn whole. A change of tiles is dithered over FADE seconds, the one set going as the next comes, and the next change waits for it: each set covers the ground, so no hole opens between them.
+const FADE = 0.4, IN = { value: 0 }, OUT = { value: 0 }
+let shown = [], settled = [], change = null
 function tileMesh(t) {
   if (t.mesh) return t.mesh
   const { pack } = t, b = t.land, nv = t.nv, o = t.at, g = new THREE.BufferGeometry()
   const pos = new THREE.InterleavedBuffer(new Uint16Array(b, o, nv * 4), 4)
-  g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true))
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('beds', new THREE.InterleavedBufferAttribute(pos, 1, 3, true))
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + nv * 8, nv * 4), 4, true))
   g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 12, nv * 4), 4, true))
   g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 16, nv * 4), 4, true))
@@ -219,7 +244,7 @@ function tileMesh(t) {
   g.boundingBox = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 1, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), Math.sqrt(3) / 2)
   const m = new THREE.Mesh(g, t.back ? pack.backs : pack.material), w = t.s * 1.25
   m.position.set(t.x - t.s / 8, t.y0, t.z - t.s / 8); m.scale.set(w, Math.max(t.y1 - t.y0, 1e-3), w)
-  m.visible = false; pack.group.add(m)
+  m.visible = false; m.userData.tile = t; pack.group.add(m)
   return (t.mesh = m)
 }
 
@@ -235,26 +260,51 @@ function variant(pack, defines, uniforms = {}) {
 }
 function fineMesh(t) {
   const r = refine(t, t.land), g = new THREE.BufferGeometry(), at = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm))
-  at('position', r.pos, 3); at('normal', r.nor, 3); at('color', r.color, 4, true); at('aux', r.aux, 4, true)
+  at('position', r.pos, 3); at('normal', r.nor, 3); at('color', r.color, 4, true); at('aux', r.aux, 4, true); at('beds', r.beds, 1)
   g.setIndex(new THREE.BufferAttribute(r.idx, 1))
   const { pack } = t, m = new THREE.Mesh(g, (pack.fine ??= variant(pack, { FINE: '' })))
-  m.position.set(t.x, t.y0, t.z); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(t.s / 2, (t.y1 - t.y0) / 2, t.s / 2), Math.hypot(t.s, (t.y1 - t.y0) / 2, t.s)); pack.group.add(m); refined.add(t)
+  m.position.set(t.x, t.y0, t.z); m.userData.tile = t; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(t.s / 2, (t.y1 - t.y0) / 2, t.s / 2), Math.hypot(t.s, (t.y1 - t.y0) / 2, t.s)); pack.group.add(m); refined.add(t)
   t.fine = m; t.more = r.ground - (t.is[2] - t.is[1]); t.part = 0
   t.swap ??= [variant(pack, { SWAP: '' }, { uSwap: { value: 0 } }), variant(pack, { SWAP: '', FINE: '' }, { uSwap: { value: 0 } })]
 }
 function coarsen(t) { t.pack.group.remove(t.fine); t.fine.geometry.dispose(); t.fine = null; t.mesh.material = t.pack.material; refined.delete(t) }
+/** The pack's material for a tile going (-1) or coming (1): its ground's, its far sheet's (back) or its refined ground's (fine). */
+function fading(pack, kind, way) {
+  pack.fades ??= {}
+  return (pack.fades[kind + way] ??= variant(pack, kind === 'fine' ? { SWAP: '', FINE: '' } : { SWAP: '' }, { uSwap: way > 0 ? IN : OUT, ...(kind === 'back' ? { uMaps: pack.backs.uniforms.uMaps } : {}) }))
+}
 function lod(dt) {
-  const p = camera.position, next = detail < 10 ? pick(p.x, p.y, p.z, detail, Infinity) : pick(p.x, p.y, p.z, 1, detail * 1000)
+  const p = camera.position
   for (const [t] of shown) { t.mesh.visible = false; if (t.fine) t.fine.visible = false }
+  if (!change) {
+    const next = pick(p.x, p.y, p.z, 1, Infinity), on = new Set(settled.map(([t]) => t))
+    if (settled.length && (next.length !== settled.length || next.some(([t]) => !on.has(t)))) change = { from: settled, to: next, part: 0 }
+    else settled = next
+  }
+  if (change && (change.part = Math.min(1, change.part + dt / FADE)) >= 1) { settled = change.to; change = null }
+  IN.value = change ? change.part : 0; OUT.value = -IN.value
+  let list = settled.map(([t, n, from]) => [t, n, from, 0])
+  if (change) {
+    // A tile in both sets is drawn whole, with the skirts of either.
+    const coming = new Map(change.to.map(([t, n, from]) => [t, [t, n, from, 1]]))
+    list = change.from.map(([t, n, from]) => { const c = coming.get(t); if (!c) return [t, n, from, -1]; coming.delete(t); const a = Math.min(from, c[2]); return [t, Math.max(from + n, c[2] + c[1]) - a, a, 0] })
+    list.push(...coming.values())
+  }
   const can = (t) => fine && layer === 'finished' && t.l === 0 && t.pack.rock.index.levels[0]
-  const due = next.filter(([t]) => can(t) && !t.fine && away(t, p) < near).sort((a, b) => away(a[0], p) - away(b[0], p))[0]
+  const due = list.filter(([t]) => can(t) && !t.fine && away(t, p) < near).sort((a, b) => away(a[0], p) - away(b[0], p))[0]
   if (due) fineMesh(due[0])
   for (const t of refined) if (away(t, p) > 2 * near) coarsen(t)
-  let still = !due
-  for (const s of next) {
-    const [t, n, from] = s, m = tileMesh(t)
-    m.visible = true; m.geometry.setDrawRange(from, n)
+  let still = !due && !change
+  for (const s of list) {
+    const [t, n, from, way] = s, m = tileMesh(t)
+    m.visible = true; m.geometry.setDrawRange(from, n); m.material = way ? fading(t.pack, t.back ? 'back' : 'ground', way) : t.back ? t.pack.backs : t.pack.material
     if (!t.fine) continue
+    // While its set changes a refined tile is one mesh: the refined one only if it was wholly in.
+    if (way) {
+      if (t.part < 1) continue
+      m.visible = false; t.fine.visible = true; t.fine.material = fading(t.pack, 'fine', way); t.fine.geometry.setDrawRange(from, n + t.more); s[1] = n + t.more
+      continue
+    }
     const on = can(t) && away(t, p) < near * (t.part > 0 ? LEAVE : 1)
     t.part = Math.max(0, Math.min(1, t.part + ((on ? 1 : -1) * dt) / SWAP))
     const both = t.part > 0 && t.part < 1
@@ -265,8 +315,7 @@ function lod(dt) {
     t.fine.geometry.setDrawRange(from, n + t.more)
     if (t.part > 0) s[1] = n + t.more + (both ? n : 0)
   }
-  shown = next
-  if (tint.uTint.value) label()
+  shown = list
   return still
 }
 
@@ -277,12 +326,12 @@ const viewOf = (p) => p.layer ?? p.rock
 function drawn() {
   for (const p of packs) { p.material.uniforms.uMaps.value = p.layer ? 0 : 1; p.placed.visible = !p.layer; p.pools.visible = !p.layer || p.layer.pools }
   pick = makePick(...packs.map((p) => viewOf(p).index))
-  detailBar.querySelector('.qa-detail-1').textContent = `by distance: ${packs[0].index.levels.slice(1).map((v, l) => `LOD${l} to ${v.near} m`).join(', ')}`
 }
 function drop(p) {
   if (!p.layer) return
-  for (const t of p.layer.index.tiles) { if (t.mesh) { p.group.remove(t.mesh); t.mesh.geometry.dispose() } if (t.tag) { tags.remove(t.tag); t.tag.material.map.dispose(); t.tag.material.dispose() } }
-  shown = shown.filter(([t]) => !p.layer.index.tiles.includes(t)); p.layer = null
+  const gone = new Set(p.layer.index.tiles), keep = (list) => list.filter(([t]) => !gone.has(t))
+  for (const t of gone) if (t.mesh) { p.group.remove(t.mesh); t.mesh.geometry.dispose() }
+  shown = keep(shown); settled = keep(settled); change = null; p.layer = null
 }
 async function fetchLayer(p, name) {
   const base = `/world-v17/layers/${p.name}`, how = `no layers of ${p.name} yet. Make them: node scripts/v17-layers.mjs ${p.name.slice(1)}`, [a, b] = await Promise.all([fetch(`${base}/index.json`), fetch(`${base}/${name}.bin`)])
@@ -322,15 +371,17 @@ function setNear(v) {
 }
 for (const v of [16, 30]) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-near qa-near-${v}`; b.dataset.near = v; b.textContent = `${v} m`; b.disabled = v === near; b.addEventListener('click', () => setNear(v)); nearBar.append(b) }
 
-// The detail buttons, or T for the next.
-const DETAIL = [[1, 'by distance'], [2, 'one level finer'], [4, 'two levels finer'], [46, 'fit 46k'], [75, 'fit 75k']], detailBar = hud.querySelector('.qa-details')
-function setDetail(v) {
-  detail = v
-  if (v === PLAIN) q.delete('detail'); else q.set('detail', v)
+// Which of the canyon walls' looks are worn: the buttons, or canyon= in the URL, those on by name (canyon= alone: none).
+const WALLS = ['bands', 'sandstone', 'streaks'], canyonBar = hud.querySelector('.qa-canyon'), walls = new Set(q.has('canyon') ? q.get('canyon').split(',').filter(Boolean) : WALLS)
+for (const w of walls) if (!WALLS.includes(w)) throw new Error(`canyon=${q.get('canyon')}: the looks are ${WALLS.join(', ')}`)
+function setWalls() {
+  canyonWalls.uCanyon.value.set(...WALLS.map((w) => (walls.has(w) ? 1 : 0)))
+  if (walls.size === WALLS.length) q.delete('canyon'); else q.set('canyon', WALLS.filter((w) => walls.has(w)).join(','))
   history.replaceState(null, '', `?${q}`)
-  for (const b of detailBar.querySelectorAll('button')) b.disabled = Number(b.dataset.detail) === v
+  for (const b of canyonBar.querySelectorAll('button')) b.textContent = `${b.dataset.wall} ${walls.has(b.dataset.wall) ? 'on' : 'off'}`
 }
-for (const [v, text] of DETAIL) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-detail qa-detail-${v}`; b.dataset.detail = v; b.textContent = text; b.disabled = v === detail; b.addEventListener('click', () => setDetail(v)); detailBar.append(b) }
+for (const w of WALLS) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-wall qa-wall-${w}`; b.dataset.wall = w; b.addEventListener('click', () => { if (!walls.delete(w)) walls.add(w); setWalls() }); canyonBar.append(b) }
+setWalls()
 
 // The ground's triangles in view, and the tiles they are in, each a draw call.
 const cone = new THREE.Frustum(), seen = new THREE.Box3(), both = new THREE.Matrix4()
@@ -569,33 +620,21 @@ function makePaths(L) {
 }
 togglePaths.addEventListener('click', showPaths)
 
-// The tile overlay: each tile tinted and edged by its level, with a signpost that says the level, the error that level aims for and its triangles. A post stands on the tile's ground halfway from its point nearest the viewer to its centre, moved as the viewer does; it is opaque and depth-tested, so water and hills hide it as they would a real one. The button, L, or tiles=1 in the URL.
-const tags = new THREE.Group(), toggleTiles = hud.querySelector('.qa-toggle-tiles')
-tags.visible = false; scene.add(tags)
-function tagOf(t) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), level = viewOf(t.pack).index.levels[t.l] // none: a sheet of the rest of the island round a lone sector
-  c.width = 256; c.height = 224
-  g.fillStyle = '#3b2a1a'; g.fillRect(122, 110, 12, 114)
-  g.fillStyle = `rgb(${LEVEL_TINT[Math.min(t.l, 5)].map((v) => v * 255).join(',')})`; g.fillRect(0, 0, 256, 116)
-  g.fillStyle = '#000'; g.textAlign = 'center'; g.font = 'bold 50px monospace'; g.fillText(level ? `L${t.l}` : 'rest', 128, 48); g.font = 'bold 40px monospace'; g.fillText(`${level ? `${level.err} m ` : ''}${((t.is[2] - t.is[1]) / 3000).toFixed(1)}k`, 128, 98)
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), sizeAttenuation: false, alphaTest: 0.5 }))
-  s.center.set(0.5, 0); s.scale.set(0.1, 0.0875, 1); tags.add(s)
-  return (t.tag = s)
-}
-let placedFrom = null, placing = 0
-function label() {
-  const p = camera.position, on = new Set(shown.map(([t]) => t.tag ?? tagOf(t)))
-  for (const s of tags.children) s.visible = on.has(s)
-  if (!placedFrom || placedFrom.distanceTo(p) > 2) { placedFrom = p.clone(); placing++ }
-  for (const [t] of shown) {
-    if (t.tag.userData.placing === placing) continue
-    t.tag.userData.placing = placing
-    const x = (Math.min(Math.max(p.x, t.x), t.x + t.s) + t.x + t.s / 2) / 2, z = (Math.min(Math.max(p.z, t.z), t.z + t.s) + t.z + t.s / 2) / 2, g = groundAt(x, 900, z)
-    t.tag.position.set(x, Math.max(Number.isNaN(g) ? t.y1 : g, 0), z)
-  }
+// The tile overlay: each tile tinted and edged by its level, and a line in the readout, in the tile's colour, for the tile drawn at the middle of the view: its level, the error that level aims for and its triangles. The button, L, or tiles=1 in the URL.
+const toggleTiles = hud.querySelector('.qa-toggle-tiles'), tileInfo = hud.querySelector('.qa-tile-info'), ray = new THREE.Raycaster(), middle = new THREE.Vector2()
+function aimed() {
+  tileInfo.hidden = !tint.uTint.value
+  if (tileInfo.hidden) return
+  ray.setFromCamera(middle, camera)
+  const hit = ray.intersectObjects(shown.flatMap(([t]) => [t.mesh, t.fine].filter((m) => m?.visible)), false)[0]
+  if (!hit) { tileInfo.textContent = 'no ground at the middle of the view'; tileInfo.style.background = '#ddd'; return }
+  const t = hit.object.userData.tile, level = viewOf(t.pack).index.levels[t.l] // none: a sheet of the rest of the island round a lone sector
+  tileInfo.textContent = `${level ? `L${t.l}, ${t.s} m tile, aims at ${level.err} m error` : 'the rest of the island'}: ${((t.is[2] - t.is[1]) / 3000).toFixed(1)}k tris${hit.object === t.fine ? `, refined to ${((t.is[2] - t.is[1] + t.more) / 3000).toFixed(1)}k` : ''}, ${Math.round(hit.distance)} m off`
+  tileInfo.style.background = `rgb(${LEVEL_TINT[Math.min(t.l, 5)].map((v) => Math.round(v * 255)).join(',')})`
 }
 function showTiles() {
-  tint.uTint.value = 1 - tint.uTint.value; placedFrom = null; tags.visible = !!tint.uTint.value; toggleTiles.textContent = tags.visible ? 'Hide tiles (L)' : 'Show tiles (L)'
+  tint.uTint.value = 1 - tint.uTint.value; toggleTiles.textContent = tint.uTint.value ? 'Hide tiles (L)' : 'Show tiles (L)'
+  aimed()
 }
 toggleTiles.addEventListener('click', showTiles)
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2), water)
@@ -707,7 +746,6 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'KeyG') toggleWalk()
   if (/^Digit[1-5]$/.test(e.code)) openLayer(e.code === 'Digit4' ? (layer === 'planned' ? 'settled' : 'planned') : LAYERS.find(([, t]) => t[0] === e.code[5])[0])
-  if (e.code === 'KeyT') setDetail(DETAIL[(DETAIL.findIndex(([v]) => v === detail) + 1) % DETAIL.length][0])
   if (e.code === 'KeyL') showTiles()
   if (e.code === 'KeyF') setFine(!fine)
   if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey) copyCoords()
@@ -772,7 +810,9 @@ function frame(now) {
     const { n, tiles } = inView(), k = (n) => `${(n / 1000).toFixed(0)}k`
     const t = [p.x + Math.sin(yaw) * Math.cos(pitch) * 100, p.y + Math.sin(pitch) * 100, p.z + Math.cos(yaw) * Math.cos(pitch) * 100], c = [p.x, p.y, p.z, ...t].map((v) => v.toFixed(0)).join(',')
     camText = `cam=${c}`
-    hudText.textContent = `${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground in view${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: ${k(n)} triangles in ${tiles} draw calls${shown.reach < 1 ? `; to fit the budget every level is drawn in to ${Math.round(shown.reach * 100)}% of its distance` : ''}\n${walk ? 'on foot (climbs 0.9 m, drops off anything): WASD, shift = run, space = fly' : 'flying: WASD, space = up, shift = down, faster the higher you are; double-tap space = walk'}${document.pointerLockElement === canvas ? '' : '; click to capture the mouse'}; C = copy coords\n${camText}`
+    const say = (className, textContent) => Object.assign(document.createElement('span'), { className, textContent })
+    hudText.replaceChildren(`${about(packs.find((k) => all && k.index.sectors[0] === ownerAt(p.x, p.z)) ?? pack)}${news}\nground${packs.some((p) => p.layer) ? ` (${LAYERS.find(([n]) => n === layer)[1]})` : ''}: `, say('qa-tris', `${k(n)} tris`), ` in ${tiles} draw calls\n`, say('qa-cam', camText))
+    aimed()
     if (f || s || u || !(q.get('cam') || q.get('eye'))) { q.delete('eye'); q.set('cam', c); history.replaceState(null, '', `?${q}`) }
   }
   requestAnimationFrame(frame)

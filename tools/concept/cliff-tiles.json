@@ -1,0 +1,11 @@
+{
+  "style": "Seamless tileable game texture of a vertical rock face seen straight on, square to the camera, filling the whole frame edge to edge with an even density of detail and no single focal point, no vignette, no sky, no ground, no horizon, no perspective. The rock layers run perfectly level across the whole frame from the left edge to the right edge. Flat even overcast light with no directional shadows, gently stylized like a hand-finished game texture, sharp focus everywhere. No text, no border, no plants, no objects other than the rock itself.",
+  "aspect": "1:1",
+  "model": "black-forest-labs/flux-3-1-image",
+  "images": [
+    {"id": "strata-1", "prompt": "Eroded desert sandstone cliff of a red-rock canyon mesa: many thin horizontal sedimentary beds stacked from top to bottom, each 1 to 8 cm thick, alternating rust red, burnt orange, pale cream and soft salmon pink, with fine wind-worn grooves along each bed and a few thin darker seams."},
+    {"id": "strata-2", "prompt": "Striated layered sandstone wall of an eroded mesa: horizontal bands of varying thickness in terracotta, ochre, tan and pale buff, the softer bands recessed slightly and the harder bands standing out as thin ledges, gently weathered and grainy."},
+    {"id": "strata-3", "prompt": "Wind-carved canyon sandstone with fine horizontal cross-bedded layers: warm red-orange rock with paler cream and pink stripes, thin dark lines between beds, faint vertical weathering between the stripes. Medium contrast."},
+    {"id": "strata-4", "prompt": "Banded red sandstone cliff face like the walls of a desert slot canyon: dense horizontal strata of red, orange, peach and cream, some beds thicker and smoother, others thin and crumbly, evenly weathered and matte."}
+  ]
+}

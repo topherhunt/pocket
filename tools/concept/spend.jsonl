@@ -1432,3 +1432,7 @@
 {"at":"2026-12-20T17:53:04.662Z","manifest":"villages-mesh","id":"canyon-porch-house","model":"google/gemini-nano-banana-3","cost":0.055377}
 {"at":"2026-12-20T17:53:05.113Z","manifest":"villages-mesh","id":"canyon-two-slab-house","model":"google/gemini-nano-banana-3","cost":0.0562455}
 {"at":"2026-12-20T17:53:20.857Z","manifest":"villages-mesh","id":"canyon-split-house","model":"google/gemini-nano-banana-3","cost":0.0513105}
+{"at":"2026-12-20T22:24:57.914Z","manifest":"cliff-tiles","id":"strata-3","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-20T22:24:58.500Z","manifest":"cliff-tiles","id":"strata-1","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-20T22:24:58.638Z","manifest":"cliff-tiles","id":"strata-2","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
+{"at":"2026-12-20T22:24:58.842Z","manifest":"cliff-tiles","id":"strata-4","model":"black-forest-labs/flux-3-1-image","cost":0.0225}
