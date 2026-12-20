@@ -204,8 +204,8 @@ function drop(p) {
   shown = shown.filter(([t]) => !p.layer.index.tiles.includes(t)); p.layer = null
 }
 async function fetchLayer(p, name) {
-  const base = `/world-v17/layers/${p.name}`, how = `no layers of ${p.name} yet. Make them: node scripts/v17-layers.mjs ${p.name.slice(1)}`, [a, b] = await Promise.all([fetch(`${base}/index.json`), fetch(`${base}/${name}.gz`)])
-  if (!a.ok || !b.ok) throw new Error(how)
+  const base = `/world-v17/layers/${p.name}`, how = `no layers of ${p.name} yet. Make them: node scripts/v17-layers.mjs ${p.name.slice(1)}`, [a, b] = await Promise.all([fetch(`${base}/index.json`), fetch(`${base}/${name}.bin`)])
+  if (![a, b].every((r) => r.ok && r.headers.get('Content-Type') !== 'text/html')) throw new Error(how) // Vite answers a missing file with its own page
   const book = await a.json(), land = await new Response(b.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), { tiles } = book.layers[name]
   for (const t of tiles) { t.pack = p; t.land = land }
   return { name, index: { ...p.index, levels: book.levels, tiles }, land, grid: null, pools: name === 'planned' || name === 'settled' }

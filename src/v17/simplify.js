@@ -1,11 +1,13 @@
 // How v17's mesh loses triangles: joined, trimmed and decimated as one (design/pocket/23-terrain-v17.md, Triangles). Three-free.
 import { MeshoptSimplifier as Simplify } from 'meshoptimizer'
 import { clamp } from '../v16/noise.js'
+import { unfold, sharp } from './folds.js'
 
 export const FIRST = 0.2 // the error (m) of the nearest level
 export const ROCK = 0.3 // the error (m) of the nearest level's walls, whose lips and feet stay as its floors have them
 export const HEAVY = { size: 64, cap: 4500, errs: [0.4, 0.5, 0.65, 0.8, 1] } // the most triangles a square of `size` metres should hold of the finest level, and the errors (m) its walls are let go by to get there
 export const FINE = 0.05 // the error (m) the sector's chunks may lose before they are joined
+const UNFOLD = { err: 2.5, rounds: 3 } // how far a fold's corner may move, in errors of the level, and how often the mesh is simplified again round the folds left
 const SHORE = [0.6, 3] // the waterline is held by the height within this of the sea (m), so many times over
 export const SUNK = -12 // the seabed below this (m) is the viewer's one plane
 export const ready = Simplify.ready
@@ -17,7 +19,18 @@ export function decimate(m, err, lock, fixed = null) {
   for (let v = 0; v < n; v++) a[v] = clamp(P[v * 3 + 1], -SHORE[0], SHORE[0])
   for (let t = 0; t < m.idx.length; t += 3) { const [i, j, k] = [one[m.idx[t]], one[m.idx[t + 1]], one[m.idx[t + 2]]]; if (i !== j && j !== k && k !== i) I.push(i, j, k) }
   if (fixed) { fixed = fixed.slice(); for (let v = 0; v < n; v++) if (fixed[v]) fixed[one[v]] = 1 }
-  const from = Uint32Array.from(I), [idx] = Simplify.simplifyWithAttributes(from, P, 3, a, 1, [SHORE[1]], fixed, 0, err, lock ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute'])
+  else fixed = new Uint8Array(n)
+  const from = Uint32Array.from(I), own = sharp(P, from)
+  let idx
+  for (let i = 0; ; i++) {
+    const [less] = Simplify.simplifyWithAttributes(from, P, 3, a, 1, [SHORE[1]], fixed, 0, err, lock ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute']), flat = unfold(P, less, UNFOLD.err * err, fixed, own), { left } = flat
+    idx = flat.idx
+    if (!left.length || i === UNFOLD.rounds) break
+    // What can't be drawn in is simplified again with the faces at its corners kept.
+    const at = new Uint8Array(n)
+    for (const v of left) at[v] = 1
+    for (let t = 0; t < from.length; t += 3) if (at[from[t]] || at[from[t + 1]] || at[from[t + 2]]) fixed[from[t]] = fixed[from[t + 1]] = fixed[from[t + 2]] = 1
+  }
   const rim = ends(from, n), open = ends(idx, n)
   for (let v = 0; v < n; v++) if (open[v] && !rim[v]) throw new Error(`v17 tiles: simplifying tore the mesh at ${P.slice(v * 3, v * 3 + 3)}`)
   return compact(P, idx)

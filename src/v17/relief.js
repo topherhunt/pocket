@@ -567,14 +567,14 @@ export function slides(G, E, area, fits, joined, not = []) {
   return { made, seen: cand.length }
 }
 
-/** Whether slabs laid on these cells would part, or narrow to under two or four metres, ground about it that was walked through as widely. counts(k): whether cell k is ground that matters. */
-export function pinches({ w, room, y }, cells, cx, cz, R, counts = () => true) {
+/** Whether slabs laid on these cells would part, or narrow to under two or four metres, ground about it that was walked through as widely. counts(k): whether cell k is ground that matters. least: the fewest cells a part has to be missed. */
+export function pinches({ w, room, y }, cells, cx, cz, R, counts = () => true, least = 12) {
   const s = 2 * R + 1, cut = new Uint8Array(s * s), wall = new Uint8Array(s * s), at = (p) => (cz - R + Math.floor(p / s)) * w + cx - R + (p % s)
   for (const [k] of cells) cut[(Math.floor(k / w) - cz + R) * s + (k % w) - cx + R] = 1
   for (let p = 0; p < s * s; p++) { const k = at(p); wall[p] = room[k] < 0 || !counts(k) || [1, -1, w, -w].some((o) => Math.abs(y[k + o] - y[k]) > 0.95) ? 1 : 0 }
   for (const r of [2, 4]) {
     const parts = [0, 1].map((after) => { const { d } = distances(after ? wall.map((v, p) => v | cut[p]) : wall, s, s); return pieces(s, s, (p) => d[p] >= r * r, () => true) }), held = new Map()
-    for (let p = 0; p < s * s; p++) { const a = parts[0].of[p], b = parts[1].of[p]; if (b < 0 || parts[1].size[b] < 12) continue; if (held.has(a) && held.get(a) !== b) return true; held.set(a, b) }
+    for (let p = 0; p < s * s; p++) { const a = parts[0].of[p], b = parts[1].of[p]; if (b < 0 || parts[1].size[b] < least) continue; if (held.has(a) && held.get(a) !== b) return true; held.set(a, b) }
   }
   return false
 }

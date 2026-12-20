@@ -53,8 +53,8 @@ for (const sector of process.argv.slice(2).map(Number)) {
     hands.end()
     let at = 0
     for (const t of tiles) { t.head.at = at; at += t.data.byteLength; parts.push(Buffer.from(t.data)) }
-    const gz = gzipSync(Buffer.concat(parts)) // half the disk
-    writeFileSync(`${dir}/${name}.gz`, gz)
+    const gz = gzipSync(Buffer.concat(parts)) // half the disk; not named .gz, which a server would unpack on the way
+    writeFileSync(`${dir}/${name}.bin`, gz)
     index.layers[name] = { tiles: tiles.map((t) => t.head) }
     console.log(`s${sector} ${name}: ${((performance.now() - t0) / 1000).toFixed(1)} s, ${(gz.length / 1e6).toFixed(1)} MB, ${LEVELS.map((L, l) => `${(tiles.reduce((a, t) => a + (t.head.l === l ? t.head.ni / 3000 : 0), 0)).toFixed(0)}k`).join(' ')} triangles by level`); t0 = performance.now()
   }

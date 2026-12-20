@@ -5,9 +5,9 @@ import { RES, WADE, BAR } from './relief.js'
 
 const SWAMP = 4, DESERT = 3
 const HOP = 26 // the widest water bridged (m)
+const HIGHEST = [8, 6] // the highest ladder (m): to ground nothing else reaches, and for a shortcut
 const LOOP = { gap: 70, far: 130 } // shortcuts stand this far apart (m), and each saves a walk of at least `far`
 const SHELF = 100 // the smallest high place (m2) worth a link
-const TALLEST = 12 // the highest ladder (m)
 const BEYOND = [2, 5] // the fewest rooms on each side of a crossing: over a swamp's water, whose hummocks are islands, and anywhere else (00-requirements.md, C75 and C81)
 const PER = { rope: 4, arch: 2, ladder: 5, tunnel: 4 } // the most shortcuts of a kind per half square kilometre
 
@@ -136,6 +136,29 @@ function walker(G, Z, R) {
   }
 }
 
+/** The plan's links that the ground does not make: between two rooms side by side at a cliff, both reached from the start, with LOOP.far or more to walk from one to the other. [{ hi, lo }], the longest walk first. */
+export function unmade(G, E, Z, R, links) {
+  const { w, y, room } = G, at = new Map(), walk = walker(G, Z, R), out = [], home = (k) => Z.of[k] >= 0 && R.home[Z.of[k]] === 1
+  for (let e = 0; e < E.n; e++) { const k = `${room[E.a[e]]}:${room[E.b[e]]}`; if (!at.has(k)) at.set(k, []); at.get(k).push(e) }
+  for (const l of links) {
+    let best = null, bd = 8
+    for (const e of at.get(`${Math.min(l.a, l.b)}:${Math.max(l.a, l.b)}`) ?? []) { const [x, z] = px(G, E.a[e]), d = Math.hypot(x - l.ax, z - l.az); if (d < bd) { bd = d; best = e } }
+    if (best === null) continue
+    const [hi, lo] = y[E.a[best]] > y[E.b[best]] ? [E.a[best], E.b[best]] : [E.b[best], E.a[best]], step = hi - lo
+    if (y[hi] - y[lo] < 4 || !home(hi) || !home(lo)) continue
+    const round = walk(hi + 4 * step, lo - 4 * step, 6 * LOOP.far)
+    if (round >= LOOP.far) out.push({ hi, lo, round })
+  }
+  return out.sort((a, b) => b.round - a.round)
+}
+
+/** The ladders up from the slabs of `pegs` (crossings), one to each that has a wall for it. */
+export function rungs(G, E, pegs, firm, open) {
+  const best = new Map()
+  for (const c of spots(G, E, open, (a, b) => pegs.has(G.room[a]) || pegs.has(G.room[b]), 1, HIGHEST[1])) { const s = pegs.has(G.room[c.a]) ? G.room[c.a] : G.room[c.b]; if (c.kind === 'ladder' && pegs.has(G.room[c.dn]) && (!best.has(s) || c.v < best.get(s).v)) best.set(s, c) }
+  return [...best.values()].map((c) => build(G, c, firm))
+}
+
 /** Every place a link could stand: ladders up walls, rope bridges and arches over gaps, tunnels through high ground. ok(a, b) says whether a link may join cells a and b. A share of the ledges is tried. */
 function spots(G, E, open, ok, share, highest) {
   const { w, h, y, wl, room } = G, out = [], stand = (k) => k >= 0 && open[k] >= 2.5 / RES
@@ -190,7 +213,7 @@ function build(G, c, firm) {
  */
 export function climbs(G, Z, R, E, firm, open) {
   const rooms = roomsIn(G, Z), group = (z) => (R.root[z] >= 0 ? R.root[z] : z), worth = (z) => z >= 0 && (R.kept[z] || Z.size[z] >= SHELF)
-  const cand = spots(G, E, open, (a, b) => { const p = Z.of[a], q = Z.of[b]; return worth(p) && worth(q) && group(p) !== group(q) }, 1, TALLEST)
+  const cand = spots(G, E, open, (a, b) => { const p = Z.of[a], q = Z.of[b]; return worth(p) && worth(q) && group(p) !== group(q) }, 1, HIGHEST[0])
   for (const c of cand) { c.p = group(Z.of[c.a]); c.q = group(Z.of[c.b]); c.cost = (c.kind === 'ladder' ? 6 + c.len : c.kind === 'tunnel' ? 8 + c.len / 3 : c.len / 3) + 4 * noise(G, c.a, 15) }
   cand.sort((a, b) => a.cost - b.cost)
   const held = new Map()
@@ -215,7 +238,7 @@ export function climbs(G, Z, R, E, firm, open) {
 /** Shortcuts between places the start already reaches, each where the walk round is long. Both ends stand on home ground of two rooms or more, so none leads to a dead end. `had`: the links there are already. */
 export function shortcuts(G, Z, R, E, firm, open, had = []) {
   const walk = walker(G, Z, R), rooms = roomsIn(G, Z), home = (k) => Z.of[k] >= 0 && R.home[Z.of[k]] && rooms[Z.of[k]] >= 2
-  const cand = spots(G, E, open, (a, b) => home(a) && home(b), 0.25, 12)
+  const cand = spots(G, E, open, (a, b) => home(a) && home(b), 0.25, HIGHEST[1])
   const area = Z.size.reduce((s, v, i) => s + (R.home[i] ? v : 0), 0) / 5e5, left = Object.fromEntries(Object.entries(PER).map(([k, v]) => [k, Math.max(1, Math.round(v * area))])), made = []
   for (const c of cand.sort((p, q) => p.v - q.v)) {
     if (!left[c.kind]) continue

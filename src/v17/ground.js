@@ -6,8 +6,8 @@ import { pieces } from './grid.js'
 import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, wallSlides, bypassed, openness, walls, giveWay, spill, audit, runOut } from './relief.js'
 import { makeGraph } from './graph.js'
 import { zones, planGates, reread, join, fill, iron, part, broaden, cellAt } from './walk.js'
-import { ascents } from './ascents.js'
-import { crossWater, climbs, shortcuts, prune } from './links.js'
+import { ascents, crossings } from './ascents.js'
+import { crossWater, climbs, shortcuts, prune, unmade, rungs } from './links.js'
 
 /** seed, sectors -> { plan, G, E, links, Z, F, R, start, open, lines }. log(name, figures) is told of each stage. not: slides tried before that could be walked round, so others are cut. */
 export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), not = []) {
@@ -51,11 +51,23 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
     for (const votes of [3, 2]) { classify(G, E, votes); relax(G, E, firm); log('left steep', giveWay(G, E, firm)) }
     J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
   }
+  const over = crossings(G, J.Z, J.R, firm, unmade(G, E, J.Z, J.R, plan.links))
+  log('crossings', { left: over.left, made: over.made })
+  let pegs = []
+  if (over.made.length) {
+    E = reread(G, E); planGates(G, E, [...paths.gates, ...over.gates])
+    for (const votes of [3, 2]) { classify(G, E, votes); relax(G, E, firm); log('left steep', giveWay(G, E, firm)) }
+    J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+    pegs = rungs(G, E, over.pegs, firm, openness(G, walls(G)))
+    log('rungs', { of: over.pegs.size, tall: pegs.map((l) => +Math.abs(l.by - l.ay).toFixed(1)) })
+    links.push(...pegs)
+    J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
+  }
   const ups = climbs(G, J.Z, J.R, E, firm, openness(G, walls(G)))
   links.push(...ups)
   log('climbs', ups.map((l) => `${l.kind} ${Math.abs(l.by - l.ay).toFixed(0)}`))
   J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
-  const cuts = shortcuts(G, J.Z, J.R, E, firm, openness(G, walls(G)), ups)
+  const cuts = shortcuts(G, J.Z, J.R, E, firm, openness(G, walls(G)), [...pegs, ...ups])
   links.push(...cuts.made)
   log('shortcuts', { of: cuts.seen, ...links.reduce((o, l) => { o[l.kind] = (o[l.kind] ?? 0) + 1; return o }, {}) })
   J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })

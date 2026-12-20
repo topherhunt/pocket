@@ -8,6 +8,8 @@ const COST = { reach: 320, lean: 0.03, stand: 0.35, notch: 0.06, trench: 0.5, gr
 const MEET = { far: 1.5, cells: 5 } // an end stands no further (m) off the ground it meets, along at least so many cells
 const SPAN = 48 // how far (m) round a place its path may run
 const SLAB = { long: [5.5, 9.5], half: [2.1, 3.2], tilt: 0.3, step: 0.5, warp: [0.7, 0.35] } // the slabs: length, half width, steepest, the step between two, and how far their borders wander, by octave (m)
+const SCRAP = 48 // a path may cut off a corner of fewer cells than this: iron() and join() see to it
+const PEG = { tall: 4.7, cost: 10, fits: [4, 5.6] } // a ladder at the top of a path: its height (m), its cost, and the steps it can stand against
 
 /** A min-heap of states by cost. */
 function heap() {
@@ -19,7 +21,7 @@ function heap() {
   }
 }
 
-/** The cheapest way from place t down to ground already joined, as points [x, y, z] in cells from the top down, or null. shut(k): whether cell k may not be touched. */
+/** The cheapest way from place t down to ground already joined, as points [x, y, z] in cells from the top down, or null. shut(k): whether cell k may not be touched. at.peg: it may start at the foot of a ladder off t. */
 function search(G, Z, t, done, shut, at) {
   const { w, h, y } = G, C = STEP / RES, pad = Math.ceil(SPAN / STEP), i0 = Math.max(4, at.i0 - pad * C), j0 = Math.max(4, at.j0 - pad * C), cw = Math.floor((Math.min(w - 5, at.i1 + pad * C) - i0) / C), ch = Math.floor((Math.min(h - 5, at.j1 + pad * C) - j0) / C), n = cw * ch
   const mean = new Float32Array(n), bad = new Uint8Array(n), zone = new Int32Array(n), mid = (c) => (j0 + Math.floor(c / cw) * C + C / 2) * w + i0 + (c % cw) * C + C / 2
@@ -33,6 +35,10 @@ function search(G, Z, t, done, shut, at) {
   }
   const L = Math.ceil((Math.min(high, at.top + 2) - low) / RISE) + 2, cost = new Float64Array(n * L).fill(Infinity), prev = new Int32Array(n * L).fill(-1), H = heap()
   for (let c = 0; c < n; c++) if (zone[c] === t && !bad[c]) { const s = c * L + clamp(Math.round((mean[c] - low) / RISE), 0, L - 1); cost[s] = 0; H.push(0, s) }
+  if (at.peg) for (let c = cw; c < n - cw; c++) if (zone[c] !== t && !bad[c]) for (const d of [c - 1, c + 1, c - cw, c + cw]) {
+    const s = c * L + Math.round((mean[d] - PEG.tall - low) / RISE)
+    if (zone[d] === t && !bad[d] && s >= c * L && cost[s] > PEG.cost) { cost[s] = PEG.cost; H.push(PEG.cost, s) }
+  }
   while (H.n) {
     const [v, s] = H.pop(), c = Math.floor(s / L), lv = s % L
     if (v > cost[s] || v > COST.reach) continue
@@ -102,16 +108,17 @@ function slabs(G, line, shut, salt) {
 
 /**
  * Lays a path up to every high place of LEAST or more that Z and R leave apart and a path can climb to, cheapest for its size first; each place joined is ground for the next to start from. firm: cells nothing may move.
- * Returns the gates to hold, as planGates() takes them, and what was laid.
+ * peg: a path may end in a ladder. walked(k): whether cell k is ground no path may part.
+ * Returns the gates to hold, as planGates() takes them, what was laid, and the slabs a ladder goes up from.
  */
-export function ascents(G, Z, R, firm) {
-  const { w, n, room, y, wl } = G, box = new Map(), got = new Set(), gates = [], made = [], near = new Uint8Array(n), was = [room.slice(), y.slice()], aside = new Uint8Array(n)
+export function ascents(G, Z, R, firm, { peg = false, walked = (k) => Z.of[k] >= 0 && R.kept[Z.of[k]] === 1 } = {}) {
+  const { w, n, room, y, wl } = G, box = new Map(), got = new Set(), gates = [], made = [], pegs = new Set(), near = new Uint8Array(n), was = [room.slice(), y.slice()], aside = new Uint8Array(n)
   for (const s of G.slides) { const r = s.wide / RES; for (let b = -Math.ceil(r); b <= r; b++) for (let a = -Math.ceil(r); a <= r; a++) if (a * a + b * b < r * r) aside[(s.cz + b) * w + s.cx + a] = 1 }
   for (let k = 0; k < n; k++) {
     const z = Z.of[k]
     if (z < 0 || R.kept[z] || Z.size[z] < LEAST || wl[k] > 0) continue
     const i = k % w, j = Math.floor(k / w), o = box.get(z)
-    if (!o) box.set(z, { z, i0: i, i1: i, j0: j, j1: j, top: y[k], tries: 0, stale: true }); else { o.i0 = Math.min(o.i0, i); o.i1 = Math.max(o.i1, i); o.j1 = j; o.top = Math.max(o.top, y[k]) }
+    if (!o) box.set(z, { z, i0: i, i1: i, j0: j, j1: j, top: y[k], tries: 0, stale: true, peg }); else { o.i0 = Math.min(o.i0, i); o.i1 = Math.max(o.i1, i); o.j1 = j; o.top = Math.max(o.top, y[k]) }
   }
   const laid = new Uint8Array(n), spare = new Uint8Array(n), shut = (k) => room[k] < 0 || wl[k] > 0 || firm[k] === 1 || aside[k] === 1 || laid[k] === 1 || spare[k] === 1, done = (z) => R.kept[z] === 1 || got.has(z)
   let todo = [...box.values()]
@@ -134,24 +141,28 @@ export function ascents(G, Z, R, firm) {
       if (cx < half + 2 || cz < half + 2 || cx > w - half - 3 || cz > G.h - half - 3) continue
       const last = way.pts[way.pts.length - 1], on = room[way.pts[from][2] * w + way.pts[from][0]]
       const again = () => { if (o.tries++ < 6) { todo.push(o); touch(...lo, ...hi); any = true } }
-      if (pinches(G, P.cells, cx, cz, Math.ceil(half), (k) => Z.of[k] >= 0 && R.kept[Z.of[k]] === 1)) {
+      // Where a slab lies level with the ground there, it bars nobody.
+      const bars = P.cells.filter(([k, , v]) => Math.abs(v - y[k]) > 0.9)
+      if (pinches(G, bars, cx, cz, Math.ceil(half), walked, SCRAP)) {
         // Round another way: not over the walked ground it would have parted.
-        for (const [k] of P.cells) if (Z.of[k] >= 0 && R.kept[Z.of[k]] && Math.hypot((k % w) - last[0], Math.floor(k / w) - last[2]) > 8) spare[k] = 1
+        for (const [k] of bars) if (walked(k) && Math.hypot((k % w) - last[0], Math.floor(k / w) - last[2]) > 8) spare[k] = 1
         again(); continue
       }
       // An end on a scrap its own slab would cover whole meets nothing: it looks for another place to end.
-      const mine = new Set(P.cells.map(([k]) => k)), blind = [0, P.n - 1].filter((q) => P.cells.reduce((c, [k, p, v]) => c + (p === q && [k - 1, k + 1, k - w, k + w].some((l) => !mine.has(l) && Z.of[l] >= 0 && (q ? done(Z.of[l]) : Z.of[l] === o.z) && Math.abs(y[l] - v) < MEET.far)), 0) < MEET.cells)
+      const rung = Z.of[way.pts[from][2] * w + way.pts[from][0]] !== o.z
+      const mine = new Set(P.cells.map(([k]) => k)), blind = [0, P.n - 1].filter((q) => P.cells.reduce((c, [k, p, v]) => c + (p === q && [k - 1, k + 1, k - w, k + w].some((l) => !mine.has(l) && Z.of[l] >= 0 && (q ? done(Z.of[l]) : Z.of[l] === o.z) && (rung && !q ? y[l] - v > PEG.fits[0] && y[l] - v < PEG.fits[1] : Math.abs(y[l] - v) < MEET.far))), 0) < MEET.cells)
       if (blind.length) {
         for (const q of blind) { const [i, , j] = q ? last : way.pts[from]; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) spare[(j + b) * w + i + a] = 1 }
         again(); continue
       }
       const first = G.count
-      G.count += P.n; G.biome = Uint8Array.from([...G.biome, ...Array(P.n).fill(G.biome[on])])
+      G.count += P.n; G.biome = Uint8Array.from([...G.biome, ...Array(P.n).fill(G.biome[on < 0 ? room[last[2] * w + last[0]] : on])])
       for (const [k, q, v] of P.cells) { room[k] = first + q; y[k] = v; laid[k] = 1; for (let b = -8; b <= 8; b++) for (let a = -8; a <= 8; a++) near[k + b * w + a] = 1 }
       const path = new Set(Array.from({ length: P.n }, (_, q) => first + q))
-      P.joints.forEach(([i, , j], q) => { const x = G.x0 + i * RES, z = G.z0 + j * RES; gates.push({ a: q ? first + q - 1 : -1, b: q < P.n ? first + q : -1, path, ax: x, az: z, bx: x, bz: z }) })
+      if (rung) pegs.add(first)
+      P.joints.forEach(([i, , j], q) => { if (rung && !q) return; const x = G.x0 + i * RES, z = G.z0 + j * RES; gates.push({ a: q ? first + q - 1 : -1, b: q < P.n ? first + q : -1, path, ax: x, az: z, bx: x, bz: z }) })
       got.add(o.z); any = true; touch(Math.min(lo[0], o.i0), Math.min(lo[1], o.j0), Math.max(hi[0], o.i1), Math.max(hi[1], o.j1))
-      made.push({ up: Math.round(way.pts[from][1] - way.pts[way.pts.length - 1][1]), long: Math.round(P.all), slabs: P.n, area: Math.round(Z.size[o.z]), x: Math.round(G.x0 + way.pts[from][0] * RES), z: Math.round(G.z0 + way.pts[from][2] * RES) })
+      made.push({ ladder: rung, up: Math.round(way.pts[from][1] - way.pts[way.pts.length - 1][1]), long: Math.round(P.all), slabs: P.n, area: Math.round(Z.size[o.z]), x: Math.round(G.x0 + way.pts[from][0] * RES), z: Math.round(G.z0 + way.pts[from][2] * RES) })
     }
     if (!any) break
   }
@@ -173,5 +184,24 @@ export function ascents(G, Z, R, firm) {
     const best = [...met].sort((p, q) => q[1] - p[1])[0]?.[0] ?? -1
     if (g.a < 0) g.a = best; else g.b = best
   }
-  return { gates: gates.filter((g) => g.a >= 0 && g.b >= 0), made, left: box.size - got.size }
+  return { gates: gates.filter((g) => g.a >= 0 && g.b >= 0), made, pegs, left: box.size - got.size }
+}
+
+const CLIFF = { apart: 70, near: 24 } // a cliff the plan would cross: how far (m) one crossing stands from the next, and how far (m) round it its two rooms count
+/**
+ * Paths up the cliffs the plan joins two rooms across and the ground does not, where the walk round is long. list: { hi, lo }, a cell at the top and the foot of each, the one that matters most first. Laid as ascents() lays them, with a ladder at the top where that is shorter.
+ */
+export function crossings(G, Z, R, firm, list) {
+  const { n, w, room } = G, of = new Int32Array(n).fill(-1), kept = [0], size = [0], taken = []
+  for (let k = 0; k < n; k++) if (Z.of[k] >= 0) of[k] = 0
+  for (const { hi, lo } of list) {
+    const x = hi % w, z = Math.floor(hi / w), r = CLIFF.near / RES
+    if (taken.some((t) => Math.hypot(t[0] - x, t[1] - z) * RES < CLIFF.apart)) continue
+    taken.push([x, z])
+    const up = kept.length, down = up + 1
+    kept.push(0, 1); size.push(0, 0)
+    for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { const k = hi + b * w + a; if (x + a < 0 || x + a >= w || k < 0 || k >= n || a * a + b * b > r * r || of[k] < 0) continue; if (room[k] === room[hi]) { of[k] = up; size[up] = LEAST } else if (room[k] === room[lo]) of[k] = down }
+  }
+  if (!taken.length) return { gates: [], made: [], pegs: new Set(), left: 0 }
+  return ascents(G, { of, size }, { kept }, firm, { peg: true, walked: (k) => Z.of[k] >= 0 && R.kept[Z.of[k]] === 1 })
 }
