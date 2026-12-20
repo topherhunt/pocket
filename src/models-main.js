@@ -11,6 +11,7 @@ import { loadRoster, lodGeometry, makeMaterial, WildCreatures } from './v2/rende
 import { SPUN_VIEWS, bakeCritterCard, critterCardExtents, loadCritterGlb, spunBounds } from './v2/render/critters.js'
 import { ladderGeometries } from './v2/render/gen-props.js'
 import { SharedCards, cardPicture } from './v2/render/shared-cards.js'
+import { buildingCard } from './v2/render/building-card.js'
 import { TEX_SIZE } from './textures.js'
 import { glowTime } from './creature-glow.js'
 import { commentButton } from './models-comments.js'
@@ -209,14 +210,21 @@ const flipRows = (top, size) => {
   return out
 }
 
-// A prop's card: its spun side view, photographed from the mesh the game loads (loadProp: loadCritterGlb, ladderGeometries), at the GLB's size.
+// A prop's card: its spun side view, photographed from the mesh the game loads (loadProp: loadCritterGlb, ladderGeometries), at the GLB's size;
+// a building's is the same of the house turned to show its front and left walls (building-card.js).
 async function propCard(a, frame) {
   const pick = await loadCritterGlb(a.view.glb)
-  const geometry = ladderGeometries([pick])[0]
-  const box = geometry.boundingBox
-  const bounds = { halfX: Math.max(-box.min.x, box.max.x), halfZ: Math.max(-box.min.z, box.max.z), height: box.max.y }
+  let geometry = ladderGeometries([pick])[0], bounds
+  if (a.kind === 'building') {
+    const square = geometry;
+    ({ geometry, bounds } = buildingCard(square, a.front))
+    square.dispose()
+  } else {
+    const box = geometry.boundingBox
+    bounds = { halfX: Math.max(-box.min.x, box.max.x), halfZ: Math.max(-box.min.z, box.max.z), height: box.max.y }
+  }
   const texture = bakeCritterCard(renderer, geometry, pick.map, spunBounds(bounds), SPUN_VIEWS)
-  const body = cardBody(texture.image.data, cardPicture('spun', bounds), frame, false, 'far card, spun')
+  const body = cardBody(texture.image.data, cardPicture('spun', bounds), frame, false, a.kind === 'building' ? `far card, spun, front ${a.front} and left walls` : 'far card, spun')
   body.root.position.set(...pick.origin.map((v) => -v))
   geometry.dispose()
   pick.map.dispose()
@@ -431,15 +439,17 @@ function showWire(on) {
   }
 }
 
-async function openDetail(id, keepOrbit = false) {
+/** Open `id`, or swap the open detail to it: only opening from the list starts the orbit afresh. The orbit is in units of the asset's own
+ * framing, so a hut and an inn held at one orbit fill the view alike. */
+async function openDetail(id, keepScroll = false) {
   const token = ++openToken
   closeDetail(false)
-  if (!detailOpen) listY = scrollY
+  if (!detailOpen) { listY = scrollY; Object.assign(detailOrbit, START_ORBIT) }
   lastId = id
   detailOpen = true
   $('#detail').classList.add('open')
   document.body.style.overflow = 'hidden'
-  if (!keepOrbit) { $('#detail').scrollTop = 0; Object.assign(detailOrbit, START_ORBIT) }
+  if (!keepScroll) $('#detail').scrollTop = 0
   const a = byId.get(id)
   if (!a) throw new Error(`assets: no asset "${id}"`)
 
@@ -594,10 +604,10 @@ addEventListener('keydown', (e) => {
   }
 })
 
-const route = (keepOrbit = false) => {
+const route = (keepScroll = false) => {
   const id = decodeURIComponent(location.hash.slice(1))
   if (!id) return closeDetail()
-  openDetail(id, keepOrbit).catch((err) => { $('.qa-head').append(h('div', 'err', String(err.message ?? err))); console.error(err) })
+  openDetail(id, keepScroll).catch((err) => { $('.qa-head').append(h('div', 'err', String(err.message ?? err))); console.error(err) })
 }
 addEventListener('hashchange', () => route())
 route()

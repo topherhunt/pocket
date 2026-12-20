@@ -317,11 +317,12 @@ export function waists(G, held) {
 
 /** A closed line with its first stretch again at its end, so a run over the place it starts at is whole. */
 const lap = (p) => { const out = [...p, p[0]]; for (let i = 1, l = 0; i < p.length && l < ALONG.run + 1; i++) { l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]); out.push(p[i]) } return out }
-/** The lines a family of planes cuts from the triangles with on[t] set, 2 for one too thin to have a side. axis 0, 1, 2: across x, y or z, `every` metres apart. f(points as [x, y, z], plane). side(t): whether triangle t is seen square enough on. */
-function cuts({ P, I }, on, axis, every, f, side = () => true) {
+/** The lines a family of planes cuts from the triangles with on[t] set, 2 for one too thin to have a side. axis 0, 1, 2: across x, y or z, `every` metres apart. f(points as [x, y, z], plane). side(t): whether triangle t is seen square enough on. short: a line runs on over any other face it crosses in this many metres or less. */
+function cuts({ P, I }, on, axis, every, f, side = () => true, short = 0) {
+  const fits = (t) => on[t] === 2 || (on[t] === 1 && side(t)) // 3: too level to be wall
   const V = P.length / 3, by = new Map(), one = same(P) // shading and tiling repeat a point; a line must run on through it
   for (let t = 0; t < I.length / 3; t++) {
-    if (!on[t] || (on[t] < 2 && !side(t))) continue
+    if (!on[t] || (!short && !fits(t))) continue
     const a = P[I[t * 3] * 3 + axis], b = P[I[t * 3 + 1] * 3 + axis], c = P[I[t * 3 + 2] * 3 + axis], hi = Math.max(a, b, c)
     for (let q = Math.floor((Math.min(a, b, c) - 0.37) / every) + 1; q * every + 0.37 <= hi; q++) { if (axis === 1 && q < 0) continue; let l = by.get(q); if (!l) by.set(q, (l = [])); l.push(t) }
   }
@@ -336,6 +337,7 @@ function cuts({ P, I }, on, axis, every, f, side = () => true) {
         e.push(id)
         if (!at.has(id)) { const w = (h - a) / (b - a); at.set(id, [0, 1, 2].map((c) => P[u * 3 + c] + w * (P[v * 3 + c] - P[u * 3 + c]))) }
       }
+      if (e.length === 2 && short && !fits(t) && Math.hypot(...at.get(e[0]).map((v, c) => v - at.get(e[1])[c])) > short) continue
       if (e.length === 2) for (const [u, v] of [e, [e[1], e[0]]]) { if (!ends.has(u)) ends.set(u, []); ends.get(u).push(v) }
     }
     // Where more than two faces share an edge, the line runs on the straightest way.
@@ -349,15 +351,15 @@ function cuts({ P, I }, on, axis, every, f, side = () => true) {
 /** A line's points every `d` metres along it. */
 const even = (p, d) => { const out = [p[0]]; let left = d; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); let t = left; for (; t <= l; t += d) out.push(a.map((v, c) => v + (b[c] - v) * (t / l))); left = t - l } return out }
 
-/** Straight stretches of wall: { along, up: lists of { at, nx, nz, dir: the way it runs }, km: the length of level and of upright cuts looked at }. fine: how many times closer the cuts lie, and strict: how many times less straight a wall may be to count than the gate has it; it may be a fifth of that shorter and less upright, as tiling moves a point a little. near(x, z): whether to look there. */
+/** Straight stretches of wall: { along, up: lists of { at, nx, nz, dir: the way it runs }, km: the length of level and of upright cuts looked at }. fine: how many times closer the cuts lie, and strict: how many times less straight a wall may be to count than the gate has it; it may be a fifth of that shorter and less upright, as tiling moves a point a little, and a face crossed for less than THIN metres does not end it, as tiling may cut one that thin. near(x, z): whether to look there. */
 export function straights(mesh, held, { fine = 1, strict = 1, near = null } = {}) {
   const { P, I } = mesh, nt = I.length / 3, on = new Uint8Array(nt), NX = new Float32Array(nt), NZ = new Float32Array(nt), along = [], up = [], km = [0, 0]
-  const slack = 1 + (strict - 1) / 5, RUN = [ALONG.run, UP.run].map((r) => r / slack), SIDE = 0.7 / slack
+  const slack = 1 + (strict - 1) / 5, RUN = [ALONG.run, UP.run].map((r) => r / slack), SIDE = 0.7 / slack, short = strict > 1 ? THIN : 0
   for (let t = 0; t < nt; t++) {
     const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3
     if (near && !near(P[a], P[a + 2]) && !near(P[b], P[b + 2]) && !near(P[c], P[c + 2])) continue
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1
-    NX[t] = x / l; NZ[t] = z / l; on[t] = l < THIN * strict * Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) ? 2 : Math.abs(y) < 0.64 * slack * l ? 1 : 0
+    NX[t] = x / l; NZ[t] = z / l; on[t] = l < THIN * Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) ? 2 : Math.abs(y) < 0.64 * slack * l ? 1 : short ? 3 : 0
   }
   { const S = 0.5, m = Math.round(RUN[0] / S), off = ALONG.off * strict
     cuts(mesh, on, 1, ALONG.every / fine, (line) => {
@@ -384,6 +386,6 @@ export function straights(mesh, held, { fine = 1, strict = 1, near = null } = {}
         const vy = yy - sy * sy / c, vo = oo - so * so / c, vx = yo - sy * so / c, rms = Math.sqrt(Math.max(0, vo - vx * vx / vy) / c), at = p[(i + j) >> 1]
         if (rms < UP.rms * strict && held(at[0], at[2], at[1])) { up.push({ at, nx: axis ? 0.9 : 0.4, nz: axis ? 0.4 : 0.9, dir: [0, 1, 0] }); i = j }
       }
-    }, (t) => Math.abs(axis ? NX[t] : NZ[t]) >= SIDE) }
+    }, (t) => Math.abs(axis ? NX[t] : NZ[t]) >= SIDE, short) }
   return { along, up, km }
 }

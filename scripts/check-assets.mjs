@@ -1,9 +1,12 @@
 // The asset browser's index (tools/assets/index.mjs, drawn by models.html) lists every shipped creature, person and prop, and every path
-// it hands the page exists, and every meshed one is in exactly one review batch (tools/assets/batch.mjs).
+// it hands the page exists, and every meshed one is in exactly one review batch (tools/assets/batch.mjs); and a building's far card is turned
+// to show its front and left walls (src/v2/render/building-card.js).
 import fs from 'node:fs'
 import path from 'node:path'
 import { assetIndex } from '../tools/assets/index.mjs'
 import { readBatches } from '../tools/assets/batch.mjs'
+import THREE from '../src/three-instance.js'
+import { buildingCard } from '../src/v2/render/building-card.js'
 
 const root = path.resolve(import.meta.dirname, '..')
 const assets = assetIndex(root)
@@ -36,6 +39,20 @@ const untagged = assets.filter((a) => a.view && a.batch === null).map((a) => a.i
 check(untagged.length === 0, `every meshed asset is in a review batch${untagged.length ? ': tag ' + untagged.join(' ') + ' with node tools/assets/batch.mjs' : ''}`)
 const strays = readBatches().flatMap((b) => b.ids).filter((id) => !byId.get(id)?.view)
 check(strays.length === 0, `every batched id is a meshed asset${strays.length ? ': ' + strays.join(', ') : ''}`)
+
+// A box 4 wide and 2 deep, its wall on each side tagged by its normal: whichever is the front, the card's eye (+z) sees it on the right of the picture and the wall left of it on the left.
+const LEFT_OF = { '+z': '-x', '-x': '-z', '-z': '+x', '+x': '+z' }
+const NORMAL = { '+z': [0, 0, 1], '-z': [0, 0, -1], '+x': [1, 0, 0], '-x': [-1, 0, 0] }
+const askew = Object.keys(LEFT_OF).filter((front) => {
+  const { geometry, bounds } = buildingCard(new THREE.BoxGeometry(4, 3, 2).translate(0, 1.5, 0), front)
+  const at = new THREE.BoxGeometry(4, 3, 2).getAttribute('normal'), to = geometry.getAttribute('normal')
+  const turned = (wall) => { for (let i = 0; i < at.count; i++) if (NORMAL[wall].every((v, k) => v === at.array[i * 3 + k])) return [to.getX(i), to.getZ(i)]; throw new Error(wall) }
+  const near = ([x, z], sx) => Math.abs(x - sx * Math.SQRT1_2) < 1e-6 && Math.abs(z - Math.SQRT1_2) < 1e-6
+  return !near(turned(front), 1) || !near(turned(LEFT_OF[front]), -1) || Math.abs(bounds.halfX - 3 * Math.SQRT1_2) > 1e-6
+})
+check(askew.length === 0, `a building's far card shows its front wall on the right and its left wall on the left, each 45 degrees on${askew.length ? ': not with the front at ' + askew.join(', ') : ''}`)
+const faceless = assets.filter((a) => a.kind === 'building' && a.view && !a.front).map((a) => a.id)
+check(faceless.length === 0, `every meshed building says which wall is its front${faceless.length ? ': ' + faceless.join(', ') : ''}`)
 
 if (fails) { console.log(`check-assets: ${fails} failed`); process.exit(1) }
 console.log('check-assets: all passed')

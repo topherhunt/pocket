@@ -11,9 +11,9 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, forest | picked from concept art v2; the inn, the four shops and the nine houses are meshed and approved (2026-12-19) |
 | Human, snow | picked from concept art v2; the inn, the four shops and the nine houses are meshed and approved (2026-12-19) |
 | Human, swamp | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20); the boardwalk they stand on is not built ("The swamp" below) |
-| Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed (2026-12-20) and await approval ("The jungle" below) |
-| Human, desert | the inn, the four shops and the nine houses are picked and each has its own picture (2026-12-20); not meshed ("The desert" below) |
-| Human, canyon | the inn, the four shops and the nine houses are picked and each has its own picture (2026-12-20); not meshed ("The canyon" below) |
+| Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20) |
+| Human, desert | picked from its own concept art; the inn, the four shops and the nine houses are meshed (2026-12-20) and await approval ("The desert" below) |
+| Human, canyon | picked from its own concept art; the inn, the four shops and the nine houses are meshed (2026-12-20) and await approval ("The canyon" below) |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
@@ -118,7 +118,7 @@ The lineups are `canyon-hoodoos-houses-a` to `-d` and `canyon-hoodoos-inns`, `-t
 - **Placement and walking.** The planner has to find the ground and the player has to reach the door. Riskiest first: Windsworn (steep ledges plus walkways over a drop, all pathable), Mirefolk and human swamp (water's edge). A house that stands on ordinary ground is cheap; one that needs special ground has to earn it.
 - **Night.** Every window glows after dark (00 "Village windows glow at night"). Windows are painted one flat colour in the art; the mesher dulls them, so each building needs a mask drawn from its window shapes. Carried in the alpha of the building's own map, and of its far card's picture, it costs no draw call and no texture fetch: the shader adds the mask times one shared night colour. `windowGlow` in `src/v2/render/towns.js` already lights the procedural towns' panes this way, and `render/lamps.js` bakes the windows' light on the ground into the lamp map, so no window is ever a real light.
 - **Fine parts.** The reduction seals the mesh in cells of 1/192 of its longest side, so anything thinner than about two cells goes: on the 12.7 m longhouse that is the dragons' finer horns and teeth. A small carving that carries a building's character is best meshed on its own and merged on.
-- **Turning.** A far card holds one front view, so a long building seen from its end changes width and shows the wrong side when it swaps at 60 m. Proposed: four views per building, picked by the side she stands on.
+- **Turning.** A far card shows one picture from every side, the house turned 45 degrees to the right with its front and left walls showing (00 "Village buildings"), so a building seen from behind swaps to that picture at 60 m. If the swap shows too plainly once a village stands in the world: four views per building, picked by the side she stands on.
 
 ## For the town planner
 

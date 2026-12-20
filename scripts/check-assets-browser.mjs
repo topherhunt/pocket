@@ -60,8 +60,14 @@ try {
   check(options[1]?.startsWith(`Batch ${latest.n} (latest)`), 'the batch filter lists the newest batch first', options.slice(0, 3).join(' | '))
   const visible = await js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.dataset.id).sort().join()`)
   check(visible === [...latest.ids].sort().join(), `?batch=${latest.n} shows that batch alone`, visible)
-  const drawn = await until(`window.__assets.queued === 0 && [...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').every((t) => t.querySelector('.qa-still')?.naturalWidth > 0)`, 120000)
-  check(drawn, 'every tile of the batch shows a still')
+  // A still loads, or is drawn, only as its tile nears the screen: bring each in turn.
+  const bare = []
+  for (const id of visible.split(',')) {
+    const at = `document.querySelector('.qa-tile[data-id="${id}"]')`
+    await js(`${at}.scrollIntoView({ block: 'center', behavior: 'instant' })`)
+    if (!await until(`${at}.querySelector('.qa-still')?.naturalWidth > 0`, 20000)) bare.push(id)
+  }
+  check(bare.length === 0, 'every tile of the batch shows a still', bare.join(', '))
   const index = await (await fetch(`${BASE}/__assets`)).json()
   const kept = index.assets.filter((a) => latest.ids.includes(a.id) && a.view && !a.thumb).map((a) => a.id)
   check(kept.length === 0, 'the dev server keeps each still it was handed', kept.join(', '))
@@ -121,7 +127,7 @@ try {
   const lod0 = await open(building, 'lod0')
   check(/^LOD0: [\d,]+ triangles · texture \d+×\d+/.test(lod0), `${building.id}'s LOD0 gives its triangles and texture size`, lod0)
   const card = await open(building, 'card')
-  check(/^far card, spun: 2 triangles · picture 128×128$/.test(card), `${building.id}'s far card is the game's 2-triangle spun card`, card)
+  check(/^far card, spun, front [+-][xz] and left walls: 2 triangles · picture 128×128$/.test(card), `${building.id}'s far card is a 2-triangle spun card of its front and left walls`, card)
   const dense = await open(building, 'dense')
   const n = (s) => Number(s.match(/([\d,]+) triangles/)[1].replace(/,/g, ''))
   check(n(dense) > n(lod0), `${building.id}'s source mesh has more triangles than its LOD0`, dense)
@@ -138,6 +144,23 @@ try {
   const theta = await js(`window.__assets.orbit.theta`)
   const after = await js(`window.__assets.orbit.panX`)
   check(after > before && Math.abs(theta - 0.75) < 1e-9, 'a shift-drag pans the view without turning it', `panX ${before} -> ${after}, theta ${theta}`)
+  await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'left', buttons: 1, clickCount: 1 })
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x + 40, y: at.y + 20, button: 'left', buttons: 1 })
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x + 40, y: at.y + 20, button: 'left', buttons: 0, clickCount: 1 })
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...at, deltaX: 0, deltaY: -300 })
+  await until(`window.__assets.orbit.zoom < 1`, 5000)
+  const orbit = () => js(`JSON.stringify(window.__assets.orbit)`)
+  const [held, from] = [await orbit(), await js('location.hash')]
+  for (const way of ['next', 'prev']) {
+    await js(`document.querySelector('.qa-${way}').click()`)
+    await sleep(100)
+    await until(`document.querySelector('#detail.open .qa-head h2')`)
+    check(await orbit() === held && (await js('location.hash') === from) === (way === 'prev'), `${way === 'next' ? 'Next' : 'Prev'} keeps the turn, pan and zoom`, await orbit())
+  }
+  await js(`document.querySelector('.qa-back').click()`)
+  await sleep(100)
+  await open(building, 'lod0')
+  check(JSON.parse(await orbit()).zoom === 1, 'opening an asset from the list starts at the plain view')
   await js(`document.querySelector('.qa-wire').click()`)
   check(await js(`window.__assets.detailViews.some((v) => { let w = false; v.body.root.traverse((o) => { w ||= !!o.userData.wire }); return w })`), '"show triangles" lays the wireframe over a static mesh')
   await js(`document.querySelector('.qa-wire').click()`)

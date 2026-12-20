@@ -10,6 +10,7 @@ import { batchOf } from './batch.mjs'
 import { DATA as FORMS } from '../../src/pocket/stats-data.js'
 import { CREATURES } from '../creatures/creature-roster.mjs'
 import { PROPS } from '../props/gen/prop-roster.mjs'
+import { frontOf } from '../../src/v2/render/building-card.js'
 
 const CREATURE_WORK = 'tools/creatures/work'
 const PROP_WORK = 'tools/props/gen/work'
@@ -63,7 +64,8 @@ export function saveThumb(root, id, key, webp) {
 
 /** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, thumb, thumbKey, bytes, dense, card }.
  * `view` is null, { vat: rosterKey } or { glb: url }; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
- * `dense` the URL of the generation the adaptive build reduced; `card` the far card the game draws for it ('spun', 'heading', 'front'). */
+ * `dense` the URL of the generation the adaptive build reduced; `card` the far card the game draws for it ('spun', 'heading', 'front'); a meshed
+ * building's `front` the wall its card and its door face (building-card.js). */
 export function assetIndex(root) {
   const has = (rel) => fs.existsSync(path.join(root, rel))
   const url = (rel) => '/' + rel
@@ -95,6 +97,7 @@ export function assetIndex(root) {
     })
   }
 
+  const buildings = new Map() // id -> its manifest entry
   for (const m of MANIFESTS) {
     for (const img of JSON.parse(fs.readFileSync(path.join(root, `tools/concept/${m.file}.json`), 'utf8')).images) {
       const id = (m.prefix ?? '') + img.id
@@ -108,6 +111,7 @@ export function assetIndex(root) {
         ...(has(shipped) ? { stage: 'shipped', view: { glb: url(shipped) } } : progress(work, art)),
         image: art, prompt: img.prompt, info: {},
       })
+      if (m.kind === 'building') buildings.set(id, img)
     }
   }
 
@@ -147,6 +151,7 @@ export function assetIndex(root) {
     const dense = [`${PROP_WORK}/${a.id}/meshes/0.glb`, `${CREATURE_WORK}/${a.id}/meshes/0.glb`].find(has)
     if (dense && url(dense) !== a.view.glb) a.dense = url(dense)
     a.card = a.view.vat ? 'heading' : a.kind === 'prop' || a.kind === 'building' ? 'spun' : a.kind === 'npc' && a.set !== 'classic' ? 'front' : null
+    if (a.kind === 'building') a.front = frontOf(buildings.get(a.id))
   }
   return [...out.values()]
 }
