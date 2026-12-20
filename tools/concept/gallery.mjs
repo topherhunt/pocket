@@ -8,13 +8,13 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const MANIFESTS = ['villages-desert', 'villages-canyon', 'villages-jungle', 'villages-swamp', 'villages-v2', 'villages-v1', 'creatures', 'mesh-sources', 'peoples', 'architecture', 'flora']
+const MANIFESTS = ['villages-mesh', 'villages-desert', 'villages-canyon', 'villages-jungle', 'villages-swamp', 'villages-v2', 'villages-v1', 'creatures', 'mesh-sources', 'peoples', 'architecture', 'flora']
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
 const sections = MANIFESTS.map((name) => {
   const { images } = JSON.parse(readFileSync(resolve(ROOT, 'tools/concept', `${name}.json`), 'utf8'))
   const figs = images.filter((img) => existsSync(resolve(ROOT, 'design/pocket/art', name, `${img.id}.jpg`))).map((img) =>
-    `<figure><a href="${name}/${img.id}.jpg"><img loading="lazy" src="${name}/${img.id}.jpg"></a><figcaption><b>${img.id}</b> ${esc(img.prompt)}</figcaption></figure>`)
+    `<figure id="${img.id}"><a href="${name}/${img.id}.jpg"><img loading="lazy" src="${name}/${img.id}.jpg"></a><figcaption><b>${img.id}</b> ${esc(img.prompt)}</figcaption></figure>`)
   return `<h2 id="${name}">${name} <small>${figs.length} of ${images.length}</small></h2>\n<div class="grid">\n${figs.join('\n')}\n</div>`
 })
 

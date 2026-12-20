@@ -82,6 +82,9 @@ export function cut(m, s, x0, z0) {
   const { pos, nor, geo, fl } = m, made = new Map(), points = new Map()
   let next = 0
   for (const g of geo) if (g >= next) next = g + 1
+  // A point all but on a line is put on it, or one face at an edge is cut there and the next one not.
+  const onto = (v, ax, o0) => { const line = o0 + Math.round((pos[v * 3 + ax] - o0) / s) * s; if (Math.abs(pos[v * 3 + ax] - line) < 1e-3) pos[v * 3 + ax] = line }
+  for (let v = 0; v < geo.length; v++) { onto(v, 0, x0); onto(v, 2, z0) }
   const mid = (a, b, line, ax) => {
     if (geo[a] > geo[b]) [a, b] = [b, a]
     const key = `${a},${b},${line}`
@@ -90,6 +93,7 @@ export function cut(m, s, x0, z0) {
     const t = (line - pos[a * 3 + ax]) / (pos[b * 3 + ax] - pos[a * 3 + ax]), g = `${geo[a]},${geo[b]},${line}`
     o = geo.length; made.set(key, o)
     for (let q = 0; q < 3; q++) pos.push(q === ax ? line : pos[a * 3 + q] + (pos[b * 3 + q] - pos[a * 3 + q]) * t)
+    if (!ax) onto(o, 2, z0)
     const n = [0, 1, 2].map((q) => nor[a * 3 + q] + (nor[b * 3 + q] - nor[a * 3 + q]) * t), l = Math.hypot(...n) || 1
     nor.push(n[0] / l, n[1] / l, n[2] / l); fl.push(fl[a])
     if (!points.has(g)) points.set(g, next++)

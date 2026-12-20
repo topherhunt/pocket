@@ -650,6 +650,615 @@
         ]
       },
       "prompt": "The reference picture shows the creature handler's barn of a human village in a swamp. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a big barn, larger than a house, with a bent gambrel barn roof whose ridge sags deeply between two thick log ends, two big plum-purple double barn doors with crossed planks filling the front, closed, a hay loft hatch above them shut tight with solid planks, and small amber windows along the side. The roof is shaggy golden-brown thatch, drawn as one thick solid mat of fat, chunky overlapping tufts with a heavy ragged fringe at the eaves, its lines bent and sagging with no straight edge anywhere, and thick patches of bright green moss lie flat on it. Thick, crooked dark timber beams, patchy cream plaster walls, plum shutters folded open flat against the walls. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-hut",
+      "heightM": 6.7,
+      "doors": [{"x": [-0.83,0.83], "y": [0,2.35], "z": [0.29,1.99]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-a.jpg",
+        "crop": [
+          36,
+          263,
+          308,
+          453
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a small one-room house, nearly all roof, with a small window in its front gable above the door. The roof is two giant leaves, one down each side, meeting along the ridge, and at the front end of the ridge they finish in one thick, solid, curled tip. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-bud-house",
+      "heightM": 8.5,
+      "doors": [{"x": [-1.02,0.56], "y": [0,2.35], "z": [1.39,3.09]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-a.jpg",
+        "crop": [
+          644,
+          184,
+          400,
+          532
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a round house with one curved wall, a window beside the door and a small window above it. The roof is a tall cone of five giant leaves wrapped round it side by side, gathered at the very top under a thick rope binding into one short, fat, twisted tip that bends over, like a closed bud. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-top-heavy-house",
+      "heightM": 8,
+      "doors": [{"x": [-0.74,0.74], "y": [0,2.45], "z": [-1.71,-0.01]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-a.jpg",
+        "crop": [
+          980,
+          95,
+          396,
+          621
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a leaning two-storey house whose upper storey is much wider than its narrow lower one. The roof is two giant leaves, one down each side, meeting along the ridge, and at the front end of the ridge they finish in one thick, solid, curled tip. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-long-house",
+      "heightM": 5.6,
+      "doors": [{"x": [2.2,3.9], "y": [0,2.41], "z": [-0.83,0.83]}, {"x": [-3.88,-2.18], "y": [0,2.41], "z": [-0.88,0.88]}],
+      "patches": [{"from": {"x": [2.88,3], "y": [2.86,3.2], "z": [-0.95,1.05]}, "to": {"x": [2.88,3], "y": [2.3,2.64], "z": [-0.95,1.05]}}, {"from": {"x": [-2.97,-2.85], "y": [2.86,3.2], "z": [-0.95,1.05]}, "to": {"x": [-2.97,-2.85], "y": [2.3,2.64], "z": [-0.95,1.05]}}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-b.jpg",
+        "crop": [
+          12,
+          253,
+          412,
+          325
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a long, low one-storey house three rooms wide, its door in the front gable end and a window in the long side. The roof is one enormous leaf laid lengthwise, sagging in the middle of the ridge like a hammock and curling up in one thick tip at each end. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-broad-house",
+      "heightM": 9,
+      "doors": [{"x": [-3.03,-1.33], "y": [0,2.38], "z": [-0.81,0.81]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-b.jpg",
+        "crop": [
+          687,
+          190,
+          331,
+          384
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a broad two-storey house with one steep front gable, windows on both storeys. The roof is two enormous leaves, one down each side, crossing along the sagging ridge, with one thick curled tip at each end of the ridge. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-twin-house",
+      "heightM": 8,
+      "doors": [{"x": [0.55,2.25], "y": [0,2.24], "z": [0.11,1.54]}],
+      "patches": [{"from": {"x": [0.75,1.05], "y": [0,3.4], "z": [-2.1,-0.7]}, "to": {"x": [-1.25,-0.95], "y": [0,3.4], "z": [-2.3,-0.5]}, "turn": 180}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-c.jpg",
+        "crop": [
+          652,
+          111,
+          355,
+          548
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: two houses joined side by side: a tall, narrow, leaning two-storey house with a door below and a window above, and on its right a small, low one-storey house leaning on it. Each of the two has a steep gabled roof of its own made of one giant leaf folded over the ridge, and each finishes at the front end of its ridge in one thick, solid, curled tip. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. Change this from the reference: take away every leaf that stands up, fans out or shows behind the house, so that the only leaves are the ones lying on the roof and the background above the roof is empty. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-umbrella-house",
+      "heightM": 5.2,
+      "doors": [{"x": [-1.92,-0.47], "y": [0,2.29], "z": [1.35,3.05]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-c.jpg",
+        "crop": [
+          1006,
+          205,
+          362,
+          454
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a six-sided one-storey house with a door in front and a window in the wall beside it. The roof is a wide, low, six-sided cone of six giant leaves, one to each side, joined edge to edge and all sloping down and outward from one point at the top, where a thick knot of rope ties them, to broad drooping tips far out past the walls, like a half-closed umbrella. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. Change this from the reference: take away every leaf that stands up, fans out or shows behind the house, so that the only leaves are the ones lying on the roof and the background above the roof is empty. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-wave-house",
+      "heightM": 8.5,
+      "doors": [{"x": [-0.89,0.95], "y": [0,2.37], "z": [0.95,2.65]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-d.jpg",
+        "crop": [
+          373,
+          107,
+          363,
+          552
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a leaning two-storey house with a big window in its upper storey. The roof is one giant leaf that starts low at the back and sweeps up to jut far out over the front like a wave about to break, ending in one thick, solid, curled tip. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-dormer-house",
+      "heightM": 7.5,
+      "doors": [{"x": [-0.85,0.85], "y": [0,2.25], "z": [0.51,2.21]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-houses-d.jpg",
+        "crop": [
+          696,
+          142,
+          339,
+          517
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a steep one-and-a-half-storey house with walls that taper upward and one big upper window in its front. The roof is two giant leaves, one down each side from the high ridge almost to the ground, finishing at the front end of the ridge in one thick, solid, curled tip. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-inn",
+      "heightM": 12,
+      "doors": [{"x": [0.95,2.65], "y": [0,2.51], "z": [0.45,2.17]}, {"x": [-2.56,-0.86], "y": [0,2.51], "z": [-2.12,-0.17]}],
+      "patches": [{"from": {"x": [1.6,1.76], "y": [3.95,4.76], "z": [2.24,2.56]}, "to": {"x": [1.74,1.9], "y": [3.82,4.78], "z": [1.6,2.16]}, "facing": "+x"}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-inns.jpg",
+        "crop": [
+          483,
+          114,
+          480,
+          549
+        ]
+      },
+      "prompt": "The reference picture shows the inn of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a grand, tall, crooked inn: a ground floor with a wide double door in the middle, a whole second storey jutting out past it on all sides on fat bamboo beams with its own long row of amber windows, and two unequal front gables at the ends. A leaning square tower with solid woven walls, bamboo corners and small closed amber windows rises out of the middle of the roof. One big, fat, lit golden lantern stands upright on the very top of the tower, centred, its broad base resting directly on the tower's leaf cap, nearly as wide as the tower itself, drawn as one thick solid lamp with a plain rounded cap. Each gable has a giant leaf folded over it, the main ridge between them is covered by more of the same, and each gable finishes in one thick, solid, curled tip. The tower is capped by four short, thick leaves folded down over its four sides like a snug hat. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. Change this from the reference: take away every leaf that stands up, fans out or shows behind the house, so that the only leaves are the ones lying on the roof and the background above the roof is empty. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-trading-post",
+      "heightM": 7.5,
+      "doors": [{"x": [-1.49,-0.11], "y": [0,2.25], "z": [1.48,3.18]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-trading.jpg",
+        "crop": [
+          947,
+          155,
+          429,
+          492
+        ]
+      },
+      "prompt": "The reference picture shows the trading post of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a tall one-and-a-half-storey house with a bamboo-plank front door and beside it a wide serving hatch with a thick counter, both under one big red-and-white striped awning, drawn as one thick solid slab of heavy canvas with broad stripes, joined to the wall along its whole top edge. The back of the hatch is closed by solid bamboo planks flush behind the counter, and the counter is empty. The roof is two giant leaves, one down each side, meeting along the ridge, and at the front end of the ridge they finish in one thick, solid, curled tip. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. Change this from the reference: take away every leaf that stands up, fans out or shows behind the house, so that the only leaves are the ones lying on the roof and the background above the roof is empty. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-alchemist",
+      "heightM": 8.3,
+      "doors": [{"x": [0.59,2.29], "y": [0,2.32], "z": [-1.04,0.65]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-alchemist.jpg",
+        "crop": [
+          527,
+          114,
+          381,
+          553
+        ]
+      },
+      "prompt": "The reference picture shows the alchemist's shop of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a leaning two-storey house with a high front gable. One huge, fat, round, riveted copper still bulges out of the upper front wall, half sunk into it, and the very thick pipe from its domed lid goes straight up into the roof. Further back, the same very thick copper pipe comes out of the roof, arches over and goes back down into the roof, both its ends sealed tight into the leaves. The roof is two giant leaves, one down each side, meeting along the ridge. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. Change this from the reference: take away every leaf that stands up, fans out or shows behind the house, so that the only leaves are the ones lying on the roof and the background above the roof is empty. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-enchanter",
+      "heightM": 8,
+      "doors": [{"x": [-1.01,1.11], "y": [0,2.61], "z": [1.21,2.91]}, {"x": [-0.74,1.17], "y": [0,2.61], "z": [-2.83,-1.13]}],
+      "patches": [{"from": {"x": [-1.45,-0.5], "y": [4.82,5.08], "z": [1.68,1.8]}, "to": {"x": [-0.53,0.42], "y": [4.72,5.1], "z": [1.74,1.86]}}, {"from": {"x": [-0.6,0.24], "y": [3.95,4.93], "z": [-1.4,-1.3]}, "to": {"x": [-0.6,0.24], "y": [3.95,4.93], "z": [-1.59,-1.49]}, "facing": "-z"}, {"from": {"x": [-1.6,-1.45], "y": [3.95,4.93], "z": [-0.24,0.62]}, "to": {"x": [-1.71,-1.56], "y": [3.95,4.93], "z": [-0.24,0.62]}, "facing": "-x"}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-enchanter.jpg",
+        "crop": [
+          971,
+          39,
+          405,
+          648
+        ]
+      },
+      "prompt": "The reference picture shows the enchanter's shop of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a tall, crooked one-and-a-half-storey house. A huge cluster of thick purple crystals climbs the whole left front corner from the ground up through the eaves and bursts out above the roof, each crystal a fat solid block with blunt facets, all joined to the wall and to each other, and small chunky purple crystals set into the wall frame the door. The roof is two giant leaves, one down each side, meeting along the ridge, split apart at the left front corner by the crystals. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. Change this from the reference: take away every leaf that stands up, fans out or shows behind the house, so that the only leaves are the ones lying on the roof and the background above the roof is empty. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "jungle-handler",
+      "heightM": 9,
+      "doors": [{"x": [-2.12,2.24], "y": [0,3.15], "z": [2.39,4.09]}, {"x": [2.34,4.04], "y": [0,2.48], "z": [0.29,2.52]}, {"x": [-4.06,-2.36], "y": [0,2.48], "z": [0.18,2.35]}],
+      "from": {
+        "image": "villages-jungle/jungle-woven-handler.jpg",
+        "crop": [
+          882,
+          176,
+          494,
+          449
+        ]
+      },
+      "prompt": "The reference picture shows the creature handler's barn of a human village in a jungle. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a big barn, much larger than a house, with a bent gambrel roof, two big bamboo-plank double barn doors with crossed planks filling its front, closed, one amber window above them, a small closed stable door in its side, and a small two-storey keeper's house growing out of its far side. The barn's roof is three giant leaves side by side, each bent over the ridge and following the bend of the roof, with one thick curled tip at the front; the keeper's house has one giant leaf of its own folded over its ridge. Each giant leaf is one single broad, smooth-edged slab as thick as a mattress, laid flat on the roof slope and bent over the ridge like a heavy blanket, hanging down past the eaves, deep green turning golden yellow along its edges, with one fat pale rib down its middle. The leaves lie tight against the house and against each other and cover the whole roof. The walls are solid, flat panels of pale straw-coloured matting with a big, chunky woven pattern painted flat on them and bold horizontal bands of coral-red zigzags, between a few fat, pale, crooked bamboo poles lashed with thick rope. The only materials are matting, bamboo, rope and leaf, with no dark timber, plaster, stone or shingles. A pale bamboo-plank door with its sill at ground level, warm amber windows, shutters folded open flat against the walls. The foot of every wall ends in one clean, straight, flat line on the bare ground: no fringe, plants, grass, pots, barrels, steps, porch or posts around the house."
+    },
+    {
+      "id": "canyon-low-house",
+      "heightM": 5,
+      "doors": [{"x": [-0.99,1.45], "y": [0,2.5], "z": [2.05,3.75]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-houses-a.jpg",
+        "crop": [
+          55,
+          305,
+          385,
+          305
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a low, fat, round one-storey house under one gigantic tilted slab of rock almost twice as wide as itself, with one door and one window. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-twin-house",
+      "heightM": 5.7,
+      "doors": [{"x": [-2.34,-0.35], "y": [0,2.46], "z": [1.32,3.02]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-houses-a.jpg",
+        "crop": [
+          700,
+          272,
+          350,
+          325
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a wide one-and-a-half-storey house of two fat round drums grown together side by side, under one long slab of rock that tilts down to the right, the door in the middle and one window in each drum. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-stack-house",
+      "heightM": 8,
+      "doors": [{"x": [-1.06,1.54], "y": [0,2.56], "z": [2.15,3.85]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-houses-a.jpg",
+        "crop": [
+          1046,
+          175,
+          295,
+          430
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a two-storey round house, wide at the foot and narrower above, under a stack of three slabs of rock, each smaller than the one below and twisted on it, lying flat against each other, one window beside the door and one above it. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-porch-house",
+      "heightM": 5.3,
+      "doors": [{"x": [-1.88,0.42], "y": [0,2.54], "z": [0.57,2.27]}],
+      "from": {
+        "image": "villages-mesh/canyon-porch-house.jpg",
+        "crop": [0, 0, 1024, 1024]
+      },
+      "prompt": "The reference picture shows one family home of a human village in a canyon. Redraw exactly this building, with the same shape, the same proportions and the same view, whole and uncropped, and change only its materials, as follows. Every wall is built of thick, bulging courses of big, separate, rough sandstone blocks with deep joints between them, laid in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre, with no grey stone and no smooth plaster. The roof is bare, natural, dark plum-brown rock, craggy on top with broken, angular edges, with no shingles or tiles. The door and every window have a broad, rough frame of bright bone-white limewashed stone blocks, none of them grey. The fat pillar is two stacked sandstone boulders, one brick red and one ochre, standing on the bare ground with its own flat foot, with nothing but ground between it and the house. The striped wall runs straight down to the bare ground and ends there in one clean flat line: no separate grey footing, no plinth, no paving, no doorstep, no moss, no plants."
+    },
+    {
+      "id": "canyon-rock-house",
+      "heightM": 7.7,
+      "doors": [{"x": [-1.67,0.91], "y": [0,2.49], "z": [1.74,3.44]}],
+      "from": {
+        "image": "villages-mesh/canyon-rock-house.jpg",
+        "crop": [0, 0, 1024, 1024]
+      },
+      "prompt": "The reference picture shows one family home of a human village in a canyon. Redraw exactly this building, with the same shape, the same proportions and the same view, whole and uncropped, and change only its materials, as follows. Every wall is built of thick, bulging courses of big, separate, rough sandstone blocks with deep joints between them, laid in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre, with no grey stone and no smooth plaster. The roof is bare, natural, dark plum-brown rock, craggy on top with broken, angular edges, with no shingles or tiles. The door and every window have a broad, rough frame of bright bone-white limewashed stone blocks, none of them grey. Keep the tall natural boulder on the left, pressed tight against the wall, the same colour as the plum-brown roof. The striped wall runs straight down to the bare ground and ends there in one clean flat line: no separate grey footing, no plinth, no paving, no doorstep, no moss, no plants."
+    },
+    {
+      "id": "canyon-two-slab-house",
+      "heightM": 5.6,
+      "doors": [{"x": [-1.25,1.42], "y": [0,2.64], "z": [2.89,4.59]}],
+      "from": {
+        "image": "villages-mesh/canyon-two-slab-house.jpg",
+        "crop": [0, 0, 1024, 1024]
+      },
+      "prompt": "The reference picture shows one family home of a human village in a canyon. Redraw exactly this building, with the same shape, the same proportions and the same view, whole and uncropped, and change only its materials, as follows. Every wall is built of thick, bulging courses of big, separate, rough sandstone blocks with deep joints between them, laid in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre, with no grey stone and no smooth plaster. The roof is bare, natural, dark plum-brown rock, craggy on top with broken, angular edges, with no shingles or tiles. The upper slab lies flat on the lower one, touching it all the way along, with no gap and no brackets between them. The door and every window have a broad, rough frame of bright bone-white limewashed stone blocks, none of them grey. The striped wall runs straight down to the bare ground and ends there in one clean flat line: no separate grey footing, no plinth, no paving, no doorstep, no moss, no plants."
+    },
+    {
+      "id": "canyon-shoulder-house",
+      "heightM": 5.6,
+      "doors": [{"x": [-1.6,1.15], "y": [0,2.5], "z": [1.67,3.37]}],
+      "patches": [{"from": {"x": [-2.6,-2.2], "y": [1.97,2.28], "z": [0.5,1.12]}, "to": {"x": [-2.78,-2.38], "y": [1.65,1.96], "z": [0.5,1.12]}}],
+      "from": {
+        "image": "villages-mesh/canyon-shoulder-house.jpg",
+        "crop": [0, 0, 1024, 1024]
+      },
+      "prompt": "The reference picture shows one family home of a human village in a canyon. Redraw exactly this building, with the same shape, the same proportions and the same view, whole and uncropped, and change only its materials, as follows. The door and every window have a broad, rough frame of bright bone-white limewashed stone blocks, none of them grey. Keep the walls and the roof as they are. The striped wall runs straight down to the bare ground and ends there in one clean flat line: no separate grey footing, no plinth, no paving, no doorstep, no moss, no plants."
+    },
+    {
+      "id": "canyon-ledge-house",
+      "heightM": 7.6,
+      "doors": [{"x": [-1.23,1.23], "y": [0,2.41], "z": [1.29,2.99]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-houses-d.jpg",
+        "crop": [
+          742,
+          228,
+          282,
+          397
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a tall, narrow two-storey house of two stacked round drums with a thick ledge of the same plum-brown rock running round it between the storeys, held on thick brackets, and one slab of rock tilted steeply up to the right on top, one window in each storey. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-split-house",
+      "heightM": 6.8,
+      "doors": [{"x": [-1.21,1.62], "y": [0,2.46], "z": [1.77,3.47]}],
+      "from": {
+        "image": "villages-mesh/canyon-split-house.jpg",
+        "crop": [0, 0, 1024, 1024]
+      },
+      "prompt": "The reference picture shows one family home of a human village in a canyon. Redraw exactly this building, with the same shape, the same proportions and the same view, whole and uncropped, and change only its materials, as follows. The roof is bare, natural, dark plum-brown rock, craggy on top with broken, angular edges, with no shingles or tiles. Both halves of the cracked roof are the same dark plum-brown, not tan. The door and every window have a broad, rough frame of bright bone-white limewashed stone blocks, none of them grey. Keep the walls as they are. The striped wall runs straight down to the bare ground and ends there in one clean flat line: no separate grey footing, no plinth, no paving, no doorstep, no moss, no plants."
+    },
+    {
+      "id": "canyon-inn",
+      "heightM": 12.5,
+      "doors": [{"x": [-1.95,0.85], "y": [0,2.65], "z": [2.51,4.21]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-inns.jpg",
+        "crop": [
+          22,
+          94,
+          454,
+          575
+        ]
+      },
+      "prompt": "The reference picture shows the inn of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a grand, broad, crooked inn of two fat round drums grown together, with a wide round-topped double door in the middle of its front and a large window on each side of it. A timber-walled second storey juts out past the ground floor on thick brackets with its own row of amber windows, under one enormous slab of rock that slopes down from left to right. A round, striped stone tower with one window rises through the slab at the left end, capped by a small, level slab of the same rock, and one big, fat, lit golden lantern stands upright on the very top of it, centred, its broad base resting directly on the rock, nearly as wide as the tower itself, drawn as one thick solid lamp with a plain rounded cap. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-trading-post",
+      "heightM": 7,
+      "doors": [{"x": [-3.08,-0.84], "y": [0,2.46], "z": [1.81,3.51]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-trading.jpg",
+        "crop": [
+          912,
+          268,
+          464,
+          320
+        ]
+      },
+      "prompt": "The reference picture shows the trading post of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: two fat round drums of unequal height grown together, a low one on the left with the door in its front and a taller one on the right, each under its own tilted slab of rock, the higher slab overlapping the lower. In the front of the right-hand drum is a wide serving hatch with a thick wooden counter under a big red-and-white striped awning, the awning drawn as one thick solid slab of heavy canvas with broad stripes, joined to the wall along its whole top edge and held by two very thick, short posts; the back of the hatch is closed by solid dark planks flush behind the counter, and the counter is empty. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-alchemist",
+      "heightM": 9.2,
+      "doors": [{"x": [-1.95,1.17], "y": [0,2.52], "z": [2.14,3.84]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-alchemist.jpg",
+        "crop": [
+          524,
+          128,
+          396,
+          500
+        ]
+      },
+      "prompt": "The reference picture shows the alchemist's shop of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a leaning two-storey round house with a thick ledge of the same plum-brown rock running round it between the storeys and one broad slab of rock tilted steeply up to the left on top. One huge, fat, round, riveted copper still sits on the ledge at the left of the upper storey, half sunk into the wall, and from its domed lid one very thick copper pipe arches over and runs down into the wall beside it, its end sealed tight into the stone. One window in the upper storey and one on each side of the door. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-enchanter",
+      "heightM": 8.4,
+      "doors": [{"x": [-1.07,1.02], "y": [0,2.48], "z": [1,2.7]}],
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-enchanter.jpg",
+        "crop": [
+          1020,
+          22,
+          342,
+          660
+        ]
+      },
+      "prompt": "The reference picture shows the enchanter's shop of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a tall, round, tapering stone tower of two storeys, very wide at the foot, with a thick flaring rim of pale stone at its top. In place of a roof, one big cluster of thick purple crystals fills the whole top of the tower inside the rim, each crystal a fat solid block with blunt facets, all joined at their base, and a few small chunky purple crystals set into the wall frame the door. One window above the door. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "canyon-handler",
+      "heightM": 8.8,
+      "from": {
+        "image": "villages-canyon/canyon-hoodoos-handler.jpg",
+        "crop": [
+          86,
+          156,
+          362,
+          434
+        ]
+      },
+      "prompt": "The reference picture shows the creature handler's barn of a human village in a canyon. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a big, tall, round-walled stone barn, much larger than a house, with one pair of wide, round-topped plank double barn doors with crossed planks filling its front, closed, and above them a round-topped hay loft hatch shut tight with solid planks, with a small amber window on each side of it. Its roof has the bent, double-pitched gambrel outline of a barn, made of a few huge, thick slabs of rock: one lying across the top like a ridge, and two on each side leaning down from it, each overlapping the one below and lying tight against it, so that the roof is closed. Every roof slab is bare, natural, dark plum-brown rock, one solid piece as thick as a mattress, craggy on top with broken, angular edges, with no shingles, tiles or grass on it. A few short, very thick, crooked timber brackets hold it, each one pressed tight into both the wall and the slab, with no thin gaps. The walls are thick, bulging courses of big, rough sandstone blocks in bold, broad, clearly separate horizontal stripes of pale cream, brick red and golden ochre. A round-topped door of thick weathered brown planks with its sill at ground level, and warm amber windows; the door and every window have a broad, rough frame of bright bone-white limewashed stone. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch or loose stones around the house."
+    },
+    {
+      "id": "desert-hat-house",
+      "heightM": 6.5,
+      "doors": [{"x": [2.22,3.92], "y": [0,2.17], "z": [-0.62,0.93]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-a.jpg",
+        "crop": [
+          78,
+          280,
+          308,
+          304
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a small, low, round one-storey house like a drooping hat, with one peak bent to the left, the front edge of the roof lifting into a small round-topped gable over the door with a tiny window in it, and one window beside the door. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of the peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-two-peak-house",
+      "heightM": 6.7,
+      "doors": [{"x": [1.1,2.61], "y": [0,2.41], "z": [2.57,4.27]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-a.jpg",
+        "crop": [
+          658,
+          250,
+          366,
+          334
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a wide, low one-storey house with two peaks, the left one higher, and a deep sag in the roof between them, the door in the middle and one window on each side of it. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-crown-house",
+      "heightM": 7.6,
+      "doors": [{"x": [-0.89,0.81], "y": [0,2.28], "z": [2.57,4.27]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-a.jpg",
+        "crop": [
+          1040,
+          228,
+          336,
+          358
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a round one-storey house whose roof rises to one high peak in the middle with a lower peak on each side, like a crown, the door in the middle and one window on each side of it. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-cap-house",
+      "heightM": 8,
+      "doors": [{"x": [-3.99,-2.29], "y": [0,2.49], "z": [-0.63,0.81]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-b.jpg",
+        "crop": [
+          112,
+          134,
+          326,
+          458
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a two-storey house, square in plan, whose steep, swooping striped roof sits on it like a big, loose cap, with a high front gable rising to a peak at the front, a ridge that sags and ends in a lower peak at the back, and the roof drooping over the top of the ground floor. One window in the gable above the door and two in the side wall. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-cone-house",
+      "heightM": 7,
+      "doors": [{"x": [-0.68,0.87], "y": [0,2.3], "z": [1.5,3.2]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-b.jpg",
+        "crop": [
+          758,
+          268,
+          284,
+          320
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a small, steep, perfectly cone-shaped house whose foot flares out wide, its stripes all meeting at the peak, with one window on each side of the door. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of the peak stands one very thick, short wooden pole stub topped by a big brass ball. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-cushion-house",
+      "heightM": 6.4,
+      "doors": [{"x": [1.35,3.05], "y": [0,2.37], "z": [-0.77,0.75]}, {"x": [-2.97,-1.27], "y": [0,2.37], "z": [-0.77,0.8]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-c.jpg",
+        "crop": [
+          428,
+          284,
+          280,
+          326
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a broad, squat, round one-storey house under one fat, swollen, rounded striped roof like a big cushion, bulging out over the walls, its stripes all meeting at one small peak in the middle. The walls under it are plain cream plaster, broken away along the foot to show terracotta blocks. One window beside the door. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of the peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-porch-house",
+      "heightM": 6.9,
+      "doors": [{"x": [-1.12,1.04], "y": [0,2.45], "z": [0.42,2.12]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-c.jpg",
+        "crop": [
+          1040,
+          264,
+          330,
+          358
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a one-and-a-half-storey house under a steep, swooping striped roof with a high peak at the front, a sagging ridge and a lower peak at the back. The front edge of the roof reaches forward over a deep, shady porch held up by two very fat, crooked timber posts standing on the ground, with the door in the wall behind them, one window in the gable above the porch and two in the side wall. The walls are plain cream plaster, broken away along the foot to show terracotta blocks. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-hammock-house",
+      "heightM": 8.4,
+      "doors": [{"x": [-0.94,0.89], "y": [0,2.42], "z": [0.97,2.67]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-d.jpg",
+        "crop": [
+          406,
+          150,
+          352,
+          500
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a wide, tall two-storey house with a peak at each end and a ridge that hangs between them like a hammock, the plaster bulging out in one fat belt between the storeys, the door in the front, one window beside it and two above. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-twist-house",
+      "heightM": 10.2,
+      "doors": [{"x": [-0.84,0.93], "y": [0,2.08], "z": [-2.52,-0.82]}],
+      "from": {
+        "image": "villages-desert/desert-tents-houses-d.jpg",
+        "crop": [
+          1086,
+          146,
+          270,
+          516
+        ]
+      },
+      "prompt": "The reference picture shows a family home of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a tall, narrow, round two-storey house like a tower, its middle twisted as if wrung by a giant hand, so that the fat folds and the blue and cream stripes spiral round it, under a pointed striped cap with one peak, one window high above the door and one low beside it. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of the peak stands one very thick, short wooden pole stub topped by a big brass ball. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-inn",
+      "heightM": 12,
+      "from": {
+        "image": "villages-desert/desert-tents-inns.jpg",
+        "crop": [
+          60,
+          138,
+          428,
+          478
+        ]
+      },
+      "prompt": "The reference picture shows the inn of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a grand, broad, two-storey inn like a great pavilion, with a wide indigo double door in the middle of its front and a window on each side of it. The whole second storey juts out past the ground floor on thick beam ends, with a row of amber windows. The striped roof sweeps up from a lower peak at each end to one tall, pointed tower in the centre, with a small window in it. One big, fat, lit golden lantern stands upright on the very tip of the tower, centred, its broad base resting directly on the plaster, the highest point of the building, drawn as one thick solid lamp with a plain rounded cap. Make the big striped roof one clean, solid surface, with no second layer of cloth hanging in front of the walls. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each of the two lower peaks stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-trading-post",
+      "heightM": 6.8,
+      "doors": [{"x": [1.8,3.5], "y": [0,2.35], "z": [-1.1,0.7]}, {"x": [-3.5,-1.8], "y": [0,2.35], "z": [-1.1,0.7]}],
+      "from": {
+        "image": "villages-desert/desert-tents-trading.jpg",
+        "crop": [
+          896,
+          182,
+          474,
+          424
+        ]
+      },
+      "prompt": "The reference picture shows the trading post of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a big striped tent-shaped house with a high peak at the front, a sagging ridge and a lower peak at the back, its door in the front and one small window in the gable above it, and grown onto its right side a smaller tent with one peak of its own and one small window. In the front of the small one is a wide serving hatch with a thick wooden counter under a big red-and-white striped awning, the awning drawn as one thick solid slab of heavy canvas with broad stripes, joined to the wall along its whole top edge and held by two very thick, short posts; the back of the hatch is closed by solid dark planks flush behind the counter, and the counter is empty. The red is only on the awning. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-alchemist",
+      "heightM": 7.8,
+      "doors": [{"x": [-1.25,0.16], "y": [0,2.18], "z": [1.26,2.96]}],
+      "from": {
+        "image": "villages-desert/desert-tents-alchemist.jpg",
+        "crop": [
+          990,
+          140,
+          372,
+          448
+        ]
+      },
+      "prompt": "The reference picture shows the alchemist's shop of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a narrow one-and-a-half-storey tent-shaped house with one tall, steep peak at the right and a low, round shoulder at the left. One huge, fat, round, riveted copper still sits half sunk into the plaster of the low shoulder, and from its domed lid one very thick copper pipe rises, bends over and runs into the side of the peak, its end sealed tight into the plaster. One window on each side of the door. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of the peak stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-enchanter",
+      "heightM": 11,
+      "doors": [{"x": [-1.14,0.91], "y": [0,2.55], "z": [2.14,3.84]}],
+      "from": {
+        "image": "villages-desert/desert-tents-enchanter.jpg",
+        "crop": [
+          86,
+          114,
+          422,
+          522
+        ]
+      },
+      "prompt": "The reference picture shows the enchanter's shop of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a tall, broad, one-peaked tent-shaped house whose peak has split open, and out of it, in place of a pole, grows one big cluster of thick purple crystals, each crystal a fat solid block with blunt facets, all joined at their base into the plaster. A small pointed gable juts forward over the door, with a few small chunky purple crystals set into the wall on each side of the door. Two small windows, one above the other, in the striped slope at the left of the door. There is no brass ball. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The front door is thick indigo-blue planks in a heavy timber frame, its sill at ground level, and the windows are small, round-topped, deep-set and glowing warm amber. On each side of the door the plaster swells into one fat, solid fold, like a tent flap pulled back. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
+    },
+    {
+      "id": "desert-handler",
+      "heightM": 9.3,
+      "doors": [{"x": [2,3.7], "y": [0,3.4], "z": [-1.85,1.85]}, {"x": [-3.67,-1.97], "y": [0,3.4], "z": [-1.85,1.85]}],
+      "patches": [{"from": {"x": [2.6,2.95], "y": [0,2.9], "z": [0.2,0.45]}, "to": {"x": [2.54,2.89], "y": [0,2.9], "z": [-0.05,0.2]}}, {"from": {"x": [-2.95,-2.6], "y": [0,2.9], "z": [0.2,0.45]}, "to": {"x": [-2.89,-2.54], "y": [0,2.9], "z": [-0.05,0.2]}}, {"from": {"x": [-2.95,-2.75], "y": [3.8,3.94], "z": [-0.95,1.1]}, "to": {"x": [-2.9,-2.7], "y": [3.92,4.04], "z": [-0.95,1.1]}}],
+      "from": {
+        "image": "villages-desert/desert-tents-handler.jpg",
+        "crop": [
+          40,
+          162,
+          420,
+          434
+        ]
+      },
+      "prompt": "The reference picture shows the creature handler's barn of a human village in a desert, where great tents were plastered over until they turned to stone. Redraw this one building by itself, without the grey figure and without anything from the buildings beside it: a big, tall barn, much larger than a house, with one pair of big, wide, closed indigo-blue double barn doors with bold cross-braces filling its front, and above them one hay loft hatch shut tight with solid blue planks. Its striped roof has the bent, double-pitched gambrel outline of a barn, one thick solid slab with a fat, rolled cream edge along the front, its ridge sagging gently between its two ends. One small amber window in the long side wall. The whole building is one solid, hard shell of thick, cracked, chipped plaster, as heavy as rock, and not cloth: its sweeping folds are few, fat and rounded, and every fold is part of the wall. It is painted in very broad, bold, sun-faded stripes of indigo blue and cream, with bare terracotta showing in a ragged band along the foot. There are no ropes, lashings, cords or guy lines anywhere, and no loose or hanging cloth. Out of each end of the ridge stands one very thick, short wooden pole stub topped by a big brass ball. A few very thick, crooked dark timber posts stand upright, half sunk into the plaster at the corners, touching the wall along their whole length. The plaster swells into one fat, solid fold on each side of the doors, and there is no swag or curtain over them. The foot of every wall ends in one clean flat line on the bare ground: no plants, grass, pots, barrels, steps, porch floor or loose stones around the building."
     }
   ]
 }

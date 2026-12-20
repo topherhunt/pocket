@@ -11,32 +11,32 @@ One small step at a time, each waiting for Topher: ideas in text, then concept a
 | Human, forest | picked from concept art v2; the inn, the four shops and the nine houses are meshed and approved (2026-12-19) |
 | Human, snow | picked from concept art v2; the inn, the four shops and the nine houses are meshed and approved (2026-12-19) |
 | Human, swamp | picked from its own concept art; the inn, the four shops and the nine houses are meshed and approved (2026-12-20); the boardwalk they stand on is not built ("The swamp" below) |
-| Human, jungle | the look is picked (2026-12-20); lineups of houses and shops drawn, waiting for Topher's picks ("The jungle" below) |
-| Human, desert | four looks drawn, waiting for Topher to choose one ("The desert and the canyon" below) |
-| Human, canyon | five looks drawn, waiting for Topher to choose one ("The desert and the canyon" below) |
+| Human, jungle | picked from its own concept art; the inn, the four shops and the nine houses are meshed (2026-12-20) and await approval ("The jungle" below) |
+| Human, desert | the inn, the four shops and the nine houses are picked and each has its own picture (2026-12-20); not meshed ("The desert" below) |
+| Human, canyon | the inn, the four shops and the nine houses are picked and each has its own picture (2026-12-20); not meshed ("The canyon" below) |
 | Everything else | ideas in text |
 
 Art: `tools/concept/villages-desert.json`, `villages-canyon.json`, `villages-jungle.json` and `villages-swamp.json` (FLUX 3.1), `villages-v2.json` (forest and snow, gritty 3D look, made to be meshed) and `villages-v1.json` (hand-drawn look, kept), each output in `../art/` under its own name; browse both in `../art/index.html`. Each building to be meshed first gets a picture of its own, redrawn from its crop of the lineup with any fix asked for (`tools/concept/villages-mesh.json`), because the mesher reads one building per image. View the meshes in `/models.html` on the dev server.
 
 ## The picks
 
-Topher's, forest and snow 2026-12-16 from the v2 lineups, swamp 2026-12-20 from the `swamp-thatch-` ones, counted left to right without the mannequin.
+Topher's, forest and snow 2026-12-16 from the v2 lineups, swamp, jungle, canyon and desert 2026-12-20 from the `swamp-thatch-`, `jungle-woven-`, `canyon-hoodoos-` and `desert-tents-` ones, counted left to right without the mannequin.
 
-| | Forest | Snow | Swamp |
-|---|---|---|---|
-| Houses | `forest-houses-a` 1, 2, 3, 5; `-b` 2, 3; `-c` 1, 2, 3 | `snow-houses-a` 1 to 5; `-b` 1, 2; `-c` 1, 3 | `houses-a` 1 to 4; `-b` 1; `-c` 3, 4; `-d` 1, 3 |
-| Inn | `forest-inns` 1 | `snow-inns` 3 | `inns-b` 1, its lantern sitting on top of the highest tower |
-| Enchanter | as drawn | as drawn | `enchanter` 3 |
-| Alchemist | as drawn | as drawn | `alchemist` 2 |
-| Trading post | add a front door beside the awning | as drawn | `trading` 3 |
-| Creature handler | larger, without the pen | slightly larger, without the pen | `handler` 1 |
+| | Forest | Snow | Swamp | Jungle | Canyon | Desert |
+|---|---|---|---|---|---|---|
+| Houses | `forest-houses-a` 1, 2, 3, 5; `-b` 2, 3; `-c` 1, 2, 3 | `snow-houses-a` 1 to 5; `-b` 1, 2; `-c` 1, 3 | `houses-a` 1 to 4; `-b` 1; `-c` 3, 4; `-d` 1, 3 | `houses-a` 1, 3, 4; `-b` 1, 3; `-c` 3, 4; `-d` 2, 3 | `houses-a` 1, 3, 4; `-b` 4; `-c` 2, 3; `-d` 1, 3, 4 | `houses-a` 1, 3, 4; `-b` 1, 3; `-c` 2, 4; `-d` 2, 4 |
+| Inn | `forest-inns` 1 | `snow-inns` 3 | `inns-b` 1, its lantern sitting on top of the highest tower | `inns` 2 | `inns` 1 | `inns` 1 |
+| Enchanter | as drawn | as drawn | `enchanter` 3 | `enchanter` 3 | `enchanter` 3 | `enchanter` 1 |
+| Alchemist | as drawn | as drawn | `alchemist` 2 | `alchemist` 2; its pot and pipe need not join up, since both go into the roof | `alchemist` 2 | `alchemist` 3 |
+| Trading post | add a front door beside the awning | as drawn | `trading` 3 | `trading` 3 | `trading` 3 | `trading` 3 |
+| Creature handler | larger, without the pen | slightly larger, without the pen | `handler` 1 | `handler` 3 | `handler` 1 | `handler` 1 |
 
 ## What makes a village vivid
 
 - **One odd idea**, sayable in a sentence, that no other village has.
 - **An outline of its own**: recognisable as a black silhouette, which is also all a far card shows.
 - **One accent colour** no other village uses.
-- **One landmark building**, the inn, plus the shops and the house designs (nine each for forest, snow and swamp) repeated to make the 8-20 (how repeats are disguised: 00 "Nine house meshes").
+- **One landmark building**, the inn, plus the shops and the house designs (nine for each biome) repeated to make the 8-20 (how repeats are disguised: 00 "Nine house meshes").
 - **One world**: human villages differ by biome but are one culture. The shared thread is crooked hand-built houses, warm amber windows, the same shop signatures, and now and then a piece of salvaged shipwreck. The wreck pieces are seasoning: not every building is nautical.
 
 ## Shops
@@ -63,8 +63,8 @@ Where a nonhuman people has the same trade, it keeps the signature and the emble
 | Human, snow | A-frame log cabins, nearly all roof, with a mild viking streak and a chimney on each | steep wedges | red trim | a long hall of an inn with a crooked beacon tower |
 | Human, swamp | A whole village up on one rickety boardwalk over black water | low, shaggy thatch humps and sags | plum doors and shutters (proposal; colours are open) | a tall inn with two storeys under thatch and a lantern tower |
 | Human, jungle | Roofs made of a few gigantic plantain leaves ("The jungle" below) | swooping leaves with curling tips | coral-red zigzag bands on pale matting | an inn under leaves the size of boats, with a bamboo-cornered tower |
-| Human, canyon | Mine sheds hiding behind enormous, vain, painted false fronts (proposal; "The desert and the canyon" below) | tall flat fronts, each with its own top, leaning on props | green copper roofs | an inn with a crown of a front and a hoist tower behind |
-| Human, desert | Crooked heaps of clay blocks, one added by each generation (proposal; "The desert and the canyon" below) | stacked cubes, askew | turquoise doors | an inn of many blocks with a white tower |
+| Human, canyon | Striped stone drums, each under one gigantic balanced slab ("The canyon" below) | fat drums under tilted, craggy slabs | bone-white door and window frames | an inn of several drums under overlapping slabs, with a lantern tower |
+| Human, desert | Traders' great tents, plastered over until they turned to stone ("The desert" below) | sagging, sweeping peaks, each with a brass ball | indigo and cream stripes | an inn like a grand pavilion with a lantern tower |
 | Windsworn | Nests clinging to spires and cliff ledges, leaning over the drop | teardrops on spikes | rust red | a spire with wooden vanes fanned like a wing |
 | Mirefolk | Dugouts in the swamp's ground, many of them in the carcasses and shells of huge dead beasts | low, spiny, half sunk | egg-glow teal | a hatchery in the largest shell |
 | Bonewardens | Snowy mounds with horns for chimneys and flowers on the roof | mounds and horns | wildflowers | a hall entered through a giant ribcage |
@@ -88,30 +88,29 @@ The unpicked `swamp-thatch-` designs and the other swamp sets (`swamp-deck-*`, `
 
 ## The jungle
 
-Ruled (00 "Human jungle villages are light"): walls of flat, pale, woven palm matting crossed by coral-red zigzag bands, between fat bamboo poles, under roofs made of nothing but a few gigantic plantain leaves whose tips curl over the ridge like plumes. A jungle village stands on firm, gently sloping ground in a clearing above a cove, so its houses need no frame.
+Ruled (00 "Human jungle villages are light"): walls of flat, pale, woven palm matting crossed by coral-red zigzag bands, between fat bamboo poles, under roofs made of nothing but a few gigantic plantain leaves laid flat down the roof and folded over the ridge, at most one thick tip curling at its end. No fronds stick up out of a roof. A jungle village stands on firm, gently sloping ground in a clearing above a cove, so its houses need no frame.
 
 The weave and the zigzags are paint on flat panels, so they cost no triangles; the leaves, and their tips above all, have to stay thick to survive the mesher.
 
+**Prompting the leaves.** "Plumes", "crown", "ring of leaves" or the name of the plant make the image model draw a palm tree growing out of the roof. Describe a leaf as a thick slab laid on the roof slope like a blanket, and say the background above the roof is empty.
+
 The lineups are `jungle-woven-houses-a` to `-d` and `jungle-woven-inns`, `-trading`, `-alchemist`, `-enchanter` and `-handler` in `../art/villages-jungle/`, with the whole village in `-town` and `-walk`. The other jungle sets there (`jungle-hut-*`, `-bloom-*`, `-leaf-*`, `-parasol-*`, `-beak-*`, `-ruin-*`) are kept as art only.
 
-## The desert and the canyon
+## The desert
 
-Nothing is picked; Topher's leanings are in 00 "Buildings have character". The proposal is to part the two by material and outline: the desert is pale, thick-walled clay, squat and smooth; the canyon is planks and copper, tall, flat-fronted and propped. Every look is drawn as `<biome>-<name>-village`, `-houses` and `-shops` in `../art/villages-desert/` and `../art/villages-canyon/`. All of them stand on ordinary ground.
+Ruled (00 "Human desert villages are great striped tents turned to stone, and stay simple"): the first families were traders who pitched their tents by the water, plastered them over against the wind, and never left. Each building has a tent's sagging, sweeping outline, one to three peaks with a pole stub and a brass ball, broad sun-faded stripes of indigo and cream, terracotta showing along the foot, and an indigo plank door where the flap is pulled back.
 
-| Desert | The odd idea | For | Against |
-|---|---|---|---|
-| `blocks` (recommended) | a crooked heap of clay cubes, tan below and whitewashed on top, with outside stairs and turquoise doors | Santa Fe and the Greek island in one; a handful of big solid shapes to mesh; endless variety from one rule | ordinary adobe unless the blocks sit visibly askew, as in `-houses` and not in `-village` |
-| `globes` | fat plaster balls melted together, with a red zigzag band and brass portholes | Riven and Tatooine; the sweetest of the set | porthole pairs make faces; red is the snow's accent |
-| `horns` | coiled clay jars, each with a giant trumpet that catches the sea wind | the outline nobody forgets | red clay sits close to the canyon's rock; one joke on every roof may wear thin |
-| `tents` | traders' tents plastered over and turned to stone, striped indigo and cream | the caravan story | reads as plain cloth tents; poles and ropes are thin parts |
+**Simple.** A home has one door and few windows, and no building has outside stairs. The plaster is a thick shell, not cloth: the flap beside the door is a fat fold of the wall, and there are no ropes or guy lines.
 
-| Canyon | The odd idea | For | Against |
-|---|---|---|---|
-| `claim` (recommended) | tarred mine sheds behind huge leaning false fronts, each painted its own faded colour, under green copper roofs | the mix Topher asked for; a colourful street against red rock | flat fronts need a street to face; from behind they are plain sheds; a mustard front would borrow the forest's accent |
-| `fronts` | the same vain fronts, all green, with scrolls, on tidy cottages | the clearest gold rush town | prim beside `claim` |
-| `works` | miners living in their own hoists and winch houses | the clearest work camp | dark timber cabins are near the forest's and the snow's; hoist towers are open lattice |
-| `hoodoos` | striped stone drums, each under one gigantic balanced slab | belongs to the canyon and to nowhere else; very solid to mesh | the colours sink into the cliffs; looks like a mushroom |
-| `canvas` | sandstone walls under old sails on hoops, patched sea blue | covered wagon and shipwreck at once; the pale roofs stand out | closest to an ordinary cottage; hoops are thinnish |
+The lineups are `desert-tents-houses-a` to `-d` and `desert-tents-inns`, `-trading`, `-alchemist`, `-enchanter` and `-handler` in `../art/villages-desert/`, with the whole village in `-village`. The unpicked designs, the other desert sets there (`desert-blocks-*`, `-globes-*`, `-horns-*`) and `desert-tents-houses` and `-shops`, the first sketches, are kept as art only.
+
+## The canyon
+
+Ruled (00 "Human canyon villages are striped stone drums under giant balanced slabs"): fat, bulging round walls banded in red, ochre and cream stone like the cliffs, bone-white frames round doors and windows, and one gigantic, craggy, tilted slab of plum-brown rock balanced on top.
+
+Two things to judge in the game, against real cliffs: whether the houses stand out from rock of the same colours (the cream bands and white frames are there for that), and whether the slabs read as rock and not as mushroom caps (so they stay craggy and broken-edged, never smooth or domed).
+
+The lineups are `canyon-hoodoos-houses-a` to `-d` and `canyon-hoodoos-inns`, `-trading`, `-alchemist`, `-enchanter` and `-handler` in `../art/villages-canyon/`, with the whole village in `-village`. The unpicked designs and the other canyon sets there (`canyon-claim-*`, `-fronts-*`, `-works-*`, `-canvas-*`) are kept as art only.
 
 ## What an idea must survive
 

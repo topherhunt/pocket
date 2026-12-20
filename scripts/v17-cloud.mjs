@@ -1,5 +1,5 @@
 // Bakes v17 sectors on Modal, each in its own container, all at once, and checks them there: node scripts/v17-cloud.mjs <sector ...>
-// The packs land in public/world-v17/s<N>, and their layers in public/world-v17/layers/s<N>, as a bake on this machine leaves them, byte for byte (design/pocket/23-terrain-v17.md, In the cloud). It spends real money: $0.03 to $0.20 a sector, about $0.90 for all ten (`modal billing rates`, 4 cores).
+// The packs land in public/world-v17/s<N>, and their layers in public/world-v17/layers/s<N>, as a bake on this machine leaves them, byte for byte (design/pocket/23-terrain-v17.md, In the cloud). It spends real money: $0.03 to $0.10 a sector, about $0.65 for all ten (`modal billing rates`, 4 cores).
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'

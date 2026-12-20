@@ -218,6 +218,7 @@ export function disputes(G, { nodes, ways, drops, slides, built }, links, of) {
 
 export const BROAD = 5 // how far (m) off its drawn line a way may run
 export const ALONG = { run: 12, off: 0.2, every: 2 }, UP = { run: 6, rms: 0.15, every: 4 } // a wall is straight along if a level cut of it keeps within `off` of a line for `run`, and straight up if an upright cut does
+const THIN = 0.05 // a face narrower than this (m) ends no wall, whichever way it looks
 /** Ground the shape rules hold to nothing: past the plan, and slides with a metre and a half round them. x0, z0: the map's own corner. WL: the water's level by cell. { free: 1 per such cell, held(x, z, y): whether ground there is held, and, given y, not deep under water }. */
 export function unheld({ kind, N, NZ, n, x0, z0, WL }) {
   const free = new Uint8Array(n)
@@ -316,11 +317,11 @@ export function waists(G, held) {
 
 /** A closed line with its first stretch again at its end, so a run over the place it starts at is whole. */
 const lap = (p) => { const out = [...p, p[0]]; for (let i = 1, l = 0; i < p.length && l < ALONG.run + 1; i++) { l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]); out.push(p[i]) } return out }
-/** The lines a family of planes cuts from the triangles with on[t] set. axis 0, 1, 2: across x, y or z, `every` metres apart. f(points as [x, y, z], plane). side(t): whether triangle t is seen square enough on. */
+/** The lines a family of planes cuts from the triangles with on[t] set, 2 for one too thin to have a side. axis 0, 1, 2: across x, y or z, `every` metres apart. f(points as [x, y, z], plane). side(t): whether triangle t is seen square enough on. */
 function cuts({ P, I }, on, axis, every, f, side = () => true) {
   const V = P.length / 3, by = new Map(), one = same(P) // shading and tiling repeat a point; a line must run on through it
   for (let t = 0; t < I.length / 3; t++) {
-    if (!on[t] || !side(t)) continue
+    if (!on[t] || (on[t] < 2 && !side(t))) continue
     const a = P[I[t * 3] * 3 + axis], b = P[I[t * 3 + 1] * 3 + axis], c = P[I[t * 3 + 2] * 3 + axis], hi = Math.max(a, b, c)
     for (let q = Math.floor((Math.min(a, b, c) - 0.37) / every) + 1; q * every + 0.37 <= hi; q++) { if (axis === 1 && q < 0) continue; let l = by.get(q); if (!l) by.set(q, (l = [])); l.push(t) }
   }
@@ -356,7 +357,7 @@ export function straights(mesh, held, { fine = 1, strict = 1, near = null } = {}
     const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3
     if (near && !near(P[a], P[a + 2]) && !near(P[b], P[b + 2]) && !near(P[c], P[c + 2])) continue
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1
-    NX[t] = x / l; NZ[t] = z / l; on[t] = Math.abs(y) < 0.64 * slack * l ? 1 : 0
+    NX[t] = x / l; NZ[t] = z / l; on[t] = l < THIN * strict * Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) ? 2 : Math.abs(y) < 0.64 * slack * l ? 1 : 0
   }
   { const S = 0.5, m = Math.round(RUN[0] / S), off = ALONG.off * strict
     cuts(mesh, on, 1, ALONG.every / fine, (line) => {

@@ -1,5 +1,5 @@
 // Bake one sector of the v17 island at full detail, the rest as its bare coarse land: node scripts/v17-bake.mjs [--sector 0] [--seed 1] [--name s0]. Writes public/world-v17/<name>/ in the format of design/pocket/23-terrain-v17.md.
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { deflateSync, deflateRawSync, crc32 } from 'node:zlib'
 import { clamp } from '../src/v16/noise.js'
@@ -55,8 +55,8 @@ const sheets = [], q = 2 / RES
 const kind = Uint8Array.from(G.room, (r, k) => (G.slide[k] ? 2 : r >= 0 ? 1 : r === OUT ? 3 : 0)), s = graph.nodes[graph.of[J.start]] ?? graph.nodes[0]
 const r2 = (p) => p.map((v) => +v.toFixed(1)), way = ({ a, b, pts }) => [a, b, r2(pts)]
 const walk = { nodes: graph.nodes.map((d) => [...r2([d.x, d.y, d.z]), d.home, d.kept, Math.round(d.area)]), ways: graph.ways.map(way), drops: graph.drops.map(way), slides: graph.slides.map((s) => [...way(s), r2(s.leg)]), built: graph.built.map(way) }
-// The sector is one mesh, so a level of it has no crack anywhere; it is cut into tiles only once it is decimated. It is kept between bakes, so that how it is drawn can be changed and looked at in seconds.
-const [shape, was] = await kept(`s${sectors.join('-')}-mesh`, ['./v17-form.mjs', './v17-former.mjs'].map((f) => new URL(f, import.meta.url).href), [...Object.values(D).map((v) => (ArrayBuffer.isView(v) ? v : JSON.stringify(v) ?? '')), past, kind, JSON.stringify([walk, J.links, sheets])], async () => ({ ...await form(J, D, { past, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets }, lap), walls: D.walls, over: D.over, under: D.under, step: D.step }))
+// The sector is one mesh, so a level of it has no crack anywhere; it is cut into tiles only once it is decimated. It is kept between bakes, so that how it is drawn can be changed and looked at in seconds. It is known by the ground and the code that made it: what is worked out from them differs in its last digit from one kind of machine to another.
+const [shape, was] = await kept(`s${sectors.join('-')}-mesh`, ['./v17-form.mjs', './v17-former.mjs', '../src/v17/graph.js'].map((f) => new URL(f, import.meta.url).href), [...Object.values(G).filter(ArrayBuffer.isView), readFileSync(new URL(import.meta.url), 'utf8').split('await kept(')[0]], async () => ({ ...await form(J, D, { past, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets }, lap), walls: D.walls, over: D.over, under: D.under, step: D.step }))
 if (was) { for (const k of ['walls', 'over', 'under', 'step']) D[k].set(shape[k]); lap(`mesh kept: ${(shape.near.idx.length / 3000).toFixed(0)}k triangles`) }
 let { M, near } = shape
 const cuts = LEVELS.map(({ size, err, cap = Infinity }, l) => { if (l) M = lighten(decimate(M, err, false), size, cap, CAPS.map((c) => c * err)); return cut(shade(l ? M : near, err, D), size, X0, Z0) })
