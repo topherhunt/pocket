@@ -15,6 +15,6 @@ const DO = {
       for (let q = 0; q < 3; q++) { maps.floor[k * 3 + q] = out[q] * 255; maps.light[k * 3 + q] = out[4 + q] * 255 }
     }
   },
-  tile: (t, level) => pack(t, level, P.vertex),
+  tile: (t, level) => pack(t, level, P.rock),
 }
 parentPort.on('message', ([what, ...args]) => parentPort.postMessage(DO[what](...args)))

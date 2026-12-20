@@ -10,7 +10,8 @@ import { kept } from './v17-kept.mjs'
 import { form } from './v17-form.mjs'
 import { crew } from './v17-crew.mjs'
 import { dress, makeField } from '../src/v17/field.js'
-import { survey, makePaint } from '../src/v17/paint.js'
+import { survey, makePaint, soilMap } from '../src/v17/paint.js'
+import { edges } from '../src/v17/edges.js'
 import { makeGraph, packGraph } from '../src/v17/graph.js'
 import { plant } from '../src/v17/plant.js'
 import { distances } from '../src/v17/grid.js'
@@ -67,6 +68,7 @@ const rows = []
 for (let j = 0; j < G.h; j += 64) rows.push(['rows', j, Math.min(G.h, j + 64)])
 const painters = crew('./v17-painter.mjs', { D, V, past, maps }), tiles = (await painters.run([...jobs, ...rows])).filter(Boolean)
 painters.end()
+for (let l = 0; l < LEVELS.length; l++) edges(tiles.filter((t) => t.head.l === l).map(({ head, data }) => ({ t: head, data: new Uint8Array(data) })))
 const P = makePaint(makeField(D), V), count = (l) => { const s = tiles.filter((t) => t.head.l === l); return `${s.length} of ${LEVELS[l].size} m, ${(s.reduce((a, t) => a + t.head.ni / 3, 0) / 1000).toFixed(0)}k triangles` }
 lap(`painted: ${LEVELS.map((_, l) => count(l)).join('; ')}`)
 
@@ -97,6 +99,8 @@ writeFileSync(`${dir}/walk.json`, JSON.stringify(walk))
 writeFileSync(`${dir}/walk.bin`, deflateRawSync(Buffer.concat([Buffer.from(Int16Array.from(graph.of).buffer), Buffer.from(kind)]), { level: 1 }))
 // The maps run on a little past the sector's mesh, whose outermost faces read them there.
 { const D1 = distances(past.map((p) => 1 - p), G.w, G.h); for (let k = 0; k < G.n; k++) if (past[k] && D1.d[k] < 36) for (const m of ['floor', 'light']) for (let q = 0; q < 3; q++) maps[m][k * 3 + q] = maps[m][D1.near[k] * 3 + q] }
+writeFileSync(`${dir}/soil.bin`, deflateRawSync(soilMap(D, V, (k) => maps.light[k * 3 + 2])))
+for (let k = 0; k < G.n; k++) maps.light[k * 3 + 2] = maps.light[k * 3 + 1]
 for (const m of ['floor', 'light']) webp(`${dir}/${m}`, G.w, G.h, maps[m], m === 'floor' ? 88 : 80)
 const r1 = (v) => +v.toFixed(2), built = J.links.map((l) => ({ kind: l.kind, ax: r1(l.ax), ay: r1(l.ay), az: r1(l.az), bx: r1(l.bx), by: r1(l.by), bz: r1(l.bz), w: l.w, sag: l.sag, low: l.low, water: l.water }))
 writeFileSync(`${dir}/index.json`, JSON.stringify({ seed, sectors, sun: SUN, start: [s.x, s.y, s.z].map(r1), map: { x0: D.x0, z0: D.z0, w: G.w, h: G.h, res: RES }, levels: LEVELS, tiles: tiles.map((t) => t.head), far: backs.map((t) => t.head), water: sheets.length ? [{ at: 0, n: sheets.length }] : [], built, stats: J.line }))

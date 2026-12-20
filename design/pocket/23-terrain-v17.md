@@ -67,14 +67,28 @@ So the viewer opens the island at 75k. What would let the island fit in less is 
 
 ## Up close
 
-The finest baked level has edges of about 2 m, which look coarse within a few steps. `src/v17/refine.js` makes the tiles within 16 m of the viewer finer in memory, so none of it is baked or downloaded; the viewer does one tile a frame, about 8 ms each on the Mac.
+The finest baked level has edges of about 2 m, which look coarse within a few steps. `src/v17/refine.js` makes the tiles within 16 m of the viewer (`near=` in the URL, or the 16 m and 30 m buttons) finer in memory, so none of it is baked or downloaded; the viewer does one tile a frame, 2 to 3 ms each on the Mac. On the Quest that belongs in a worker, and none of this has been tried there.
 
 - **The mesh:** edges that fold more than 25 degrees are split twice and rounded, and rock is split until no edge is longer than about 1.6 m, then pushed up to half a metre in or out by noise read by place on the island. Floors keep their corners, so feet stay where the plan put them, and no edge along a tile's side is split, so tiles still meet.
-- **The fade:** each point carries its baked place too, and moves from there to its finer one between 16 and 7 m, so nothing pops.
-- **The grain:** relief finer than any mesh (cracks, beds and grit on rock, a light mottle on floors), worked out per pixel and gone by 60 m. It does most of the work. The viewer computes it from noise; on the Quest 2 it has to become a small repeating texture, and neither part has been tried there.
-- **The cost:** all round a walker it adds a median of 3k to 11k triangles by sector, 13k to 29k at the worst tenth of places, over and above the budget `pick.js` keeps to. It adds no draw calls.
+- **The swap:** a tile changes to its finer mesh in half a second of dither, and back once it is a quarter further off than that. While it swaps, both meshes draw and the shader discards pixels; otherwise one mesh draws, with no discard.
+- **The cost:** no draw calls, and these triangles in the heaviest 90-degree look, over and above the budget `pick.js` keeps to (80 places a sector, medians by sector):
+
+| within | median place | worst tenth | worst place |
+|---|---|---|---|
+| 16 m | 8k to 19k | 15k to 38k | 67k |
+| 30 m | 11k to 30k | 21k to 49k | 74k |
+
+A tile is a whole column of ground, from the canyon floor to the mesa's top, so where the walls are tall most of that is far from the viewer. Counting only what lies within reach, 16 m adds about 4k to 5k at the median and 7k at the worst tenth, and 30 m 12k to 14k and 22k (s3, s4, s5). Refining part of a tile would get there; it is not built.
 
 The button, F, or `fine=0` in the URL shows the ground as baked. Walking follows the baked ground either way.
+
+## The ground's texture
+
+A face wears one texture, and only the cliff faces that border ground blend two, as Aurora's do (`view.js`). A floor is the biome's own tile, coloured by `floor.webp`. Any other face is Aurora's boulder texture on the face's main plane, in the rock's own colour. The angle of a face never tints it: that gave each large triangle a shade of its own, worst on snow. On a cliff, texture, colour and snow blend together from ground to rock over the 3 m below the ground at its top and the 1.5 m above the ground at its foot, however large its triangles are. `edges.js` measures those distances on the mesh when it is baked, across tile sides, and packs them per vertex, so a pixel only reads an interpolated number. The boulder tile doubles in size each time the distance does, so its repeats never show. The tiles are Aurora's, but canyon floors take the sand one, as the canyon's own is all dark wavy bands. Snow lies on floors by its share and fades out over the same blend.
+
+On the Quest the blend faces are to be a second program, as in `design/07-terrain-material.md` "Cheap and blend triangles": a tile's indices sorted with the single-texture faces first, and near tiles drawn twice. About 40 to 45% of the finest level's triangles border ground, being the small ones along edges. Standing in a room they cover 7 to 17% of the ground's pixels at the median and 28 to 32% in the worst tenth of views (sectors 3, 7 and 9, 24 views each). The viewer uses one program with a branch.
+
+Shadow, ambient light, the worn paths and the blends between biomes are all baked: into the two maps for floors, per vertex for walls. The sun stands still.
 
 ## The layers
 
@@ -96,8 +110,9 @@ Slides and a metre and a half round them, ground past the plan, and walls over a
 `node scripts/v17-bake.mjs --sector 0` writes `public/world-v17/s0/`. Everything is little-endian.
 
 - `index.json`: `{ seed, sectors, start: [x, y, z], map: { x0, z0, w, h, res }, levels: [{ size, err, near }], tiles: [tile], far: [tile], water: [{ at, n }], built: [link], stats }`. A tile is `{ l, x, z, s, y0, y1, nv, ni, is, at }`: its level (index into `levels`, 0 the finest), its least corner and size in metres, its height span, its counts of vertices and indices, and its byte offset in `land.bin`. Its indices come in six runs: the side skirt at its least x, the one at its least z, its ground, the skirt where the sector's mesh itself ends, and the side skirts at its greatest x and greatest z. `is` holds where the second to the sixth start. One range of them draws the ground with the side skirts it needs. The tiles of one level cover the sector's whole box; a tile's four children are the tiles of level `l - 1` inside its square. `near` is the distance (m, from the camera to the tile's box) inside which a tile of that level is split into its children. `far` tiles are the rest of the island, at the one resolution, always drawn, and lapped under the sector's edge.
-- `land.bin`: per tile, from `at`, aligned to 4: positions `Uint16 x 4` per vertex (x, y, z, and how strongly the rock shows its beds: metres = tile corner + v / 65535 * [s * 1.25, y1 - y0, s * 1.25], where x and z start at the corner less s / 8 and y at `y0`), normals `Int8 x 4` (normalized), colours `Uint8 x 4` (r, g, b sRGB, and how much rock texture it takes), aux `Uint8 x 4` (ambient light, sun, snow, and `floor`: 255 where the vertex takes its colour, light and snow from the maps instead), then `ni` indices as `Uint16`, padded to 4.
-- `floor.webp`: the floors' colour from above, one texel to a grid cell: texel (i, j) is the ground at (x0 + i * res, z0 + j * res). `light.webp`: the same for light, r ambient, g sun, b snow.
+- `land.bin`: per tile, from `at`, aligned to 4: positions `Uint16 x 4` per vertex (x, y, z, and how strongly the rock shows its beds: metres = tile corner + v / 65535 * [s * 1.25, y1 - y0, s * 1.25], where x and z start at the corner less s / 8 and y at `y0`), normals `Int8 x 4` (normalized), colours `Uint8 x 4` (r, g, b sRGB, and the distance to the ground at the top of its wall), aux `Uint8 x 4` (ambient light, sun, the distance to the ground at its foot, and `floor`: 255 where the vertex takes its colour, light and snow from the maps instead; distances as `edges.js` packs them. In the layers and the rest of the island the two distances are instead how much rock texture it takes, and its snow), then `ni` indices as `Uint16`, padded to 4.
+- `floor.webp`: the floors' colour from above, one texel to a grid cell: texel (i, j) is the ground at (x0 + i * res, z0 + j * res). `light.webp`: the same for light, r ambient, g sun.
+- `soil.bin`: raw deflate of two byte grids, every other cell each way: which biome's tile the ground takes, and how much snow lies on it. Never as a WebP: its colour compression bleeds sun and shade into the snow.
 - `water.bin`: the swamp's water, `n` floats from byte `at`: x, y, z per vertex, three to a triangle.
 - `trees.bin` and `graph.bin`: as v16 writes them (`scripts/v16-bake.mjs`). `built`: bridges, ladders and the rest, `{ kind, ax, ay, az, bx, by, bz, w, sag, low, water }`, kinds `plank`, `log`, `rope`, `ladder`; tunnels and arches are in the mesh and listed too.
 - `walk.json` and `walk.bin`, for the walk gate only: the graph's rooms and ways, and the room and kind of every cell.

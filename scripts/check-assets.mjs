@@ -1,4 +1,4 @@
-// The asset browser's index (tools/assets/index.mjs, drawn by models.html) lists every shipped creature, person and prop, and every path
+// The asset browser's index (tools/assets/index.mjs, drawn by models.html) lists every shipped creature, person, prop and building, and every path
 // it hands the page exists, and every meshed one is in exactly one review batch (tools/assets/batch.mjs); and a building's far card is turned
 // to show its front and left walls (src/v2/render/building-card.js).
 import fs from 'node:fs'
@@ -19,12 +19,12 @@ const missingForms = Object.keys(roster).filter((k) => byId.get(k)?.view?.vat !=
 check(missingForms.length === 0, `every roster form shows as its VAT body (${Object.keys(roster).length})${missingForms.length ? ': missing ' + missingForms.join(', ') : ''}`)
 
 const shippedGlbs = [
-  ...fs.readdirSync(path.join(root, 'public/gen-props')).filter((n) => n.endsWith('.glb')).map((n) => `/public/gen-props/${n}`),
+  ...['gen-props', 'gen-buildings'].flatMap((d) => fs.readdirSync(path.join(root, 'public', d)).filter((n) => n.endsWith('.glb')).map((n) => `/public/${d}/${n}`)),
   ...fs.readdirSync(path.join(root, 'public/creatures')).filter((n) => n.endsWith('.glb') && !/-lod\d+\.glb$/.test(n)).map((n) => `/public/creatures/${n}`),
 ]
 const shown = new Set(assets.map((a) => a.view?.glb).filter(Boolean))
 const unshown = shippedGlbs.filter((u) => !shown.has(u))
-check(unshown.length === 0, `every shipped prop and creature GLB shows (${shippedGlbs.length})${unshown.length ? ': missing ' + unshown.join(', ') : ''}`)
+check(unshown.length === 0, `every shipped prop, building and creature GLB shows (${shippedGlbs.length})${unshown.length ? ': missing ' + unshown.join(', ') : ''}`)
 
 const dead = assets.flatMap((a) => [a.view?.glb, a.image].filter(Boolean)).filter((u) => !fs.existsSync(path.join(root, u)))
 check(dead.length === 0, `every GLB and image path exists${dead.length ? ': ' + dead.join(', ') : ''}`)

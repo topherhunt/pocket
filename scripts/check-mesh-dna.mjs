@@ -6,7 +6,7 @@
 //   node scripts/check-mesh-dna.mjs [-v]
 import fs from 'node:fs'
 import path from 'node:path'
-import { PROPS, shipTexPx } from '../tools/props/gen/prop-roster.mjs'
+import { BUILDING_TEX_PX, PROPS, shipTexPx } from '../tools/props/gen/prop-roster.mjs'
 import { readGlbChunks, webpSize } from '../tools/tripo-pack.mjs'
 import { readAccessor } from '../tools/props/gen/delight.mjs'
 import { PAD, TILE } from '../tools/creatures/ship-roster.mjs'
@@ -59,13 +59,16 @@ function checkFile(id, file, px) {
 // --- every .glb in public/ ---------------------------------------------------
 const PUBLIC = path.join(ROOT, 'public')
 const glbs = fs.readdirSync(PUBLIC, { recursive: true }).filter((f) => f.endsWith('.glb')).sort()
-const counts = { props: 0, people: 0 }
+const counts = { props: 0, buildings: 0, people: 0 }
 for (const f of glbs) {
   const id = path.basename(f, '.glb'), file = path.join(PUBLIC, f)
   if (f.startsWith(MODELLED)) continue
   if (f === `gen-props/${id}.glb`) {
     if (id in AUTHORED) check(fs.existsSync(path.join(ROOT, AUTHORED[id])), `${id}: its author ${AUTHORED[id]} exists`)
     else { counts.props++; checkFile(id, file, shipTexPx(PROPS.find((p) => p.id === id) ?? { id })) }
+  } else if (f === `gen-buildings/${id}.glb`) {
+    counts.buildings++
+    checkFile(id, file, BUILDING_TEX_PX)
   } else if (f === `creatures/${id}.glb`) {
     if (!OLD_FAUNA.includes(id)) { counts.people++; checkFile(id, file, PEOPLE_PX) }
   } else check(false, `${f}: no rule here says how this mesh was made -- build it with tools/mesh/adaptive/build.mjs and ship it with the tool for its kind`)
@@ -117,6 +120,6 @@ for (const id of Object.keys(FLORA)) check(id in rows, `${id}: in flora-species.
 const strays = fs.readdirSync(FLORA_DIR).filter((f) => !f.endsWith('.webp') && !f.endsWith('.bin') && f !== 'flora.json')
 check(!strays.length, 'public/flora holds only bins, their WebP layers and flora.json', strays.join(', '))
 
-console.log(`\n${counts.props} props, ${counts.people} people, ${Object.keys(forms).length} creatures and ${plants.generated} generated plants checked, ${plants.code} plants built in code; exempt: ${Object.keys(AUTHORED).length} authored prop, ${OLD_FAUNA.length} old-client fauna files`)
+console.log(`\n${counts.props} props, ${counts.buildings} buildings, ${counts.people} people, ${Object.keys(forms).length} creatures and ${plants.generated} generated plants checked, ${plants.code} plants built in code; exempt: ${Object.keys(AUTHORED).length} authored prop, ${OLD_FAUNA.length} old-client fauna files`)
 console.log(`${failures === 0 ? 'all mesh checks passed' : `${failures} FAILED`}\n`)
 process.exit(failures === 0 ? 0 : 1)

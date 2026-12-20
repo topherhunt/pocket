@@ -102,7 +102,7 @@ export function assetIndex(root) {
     for (const img of JSON.parse(fs.readFileSync(path.join(root, `tools/concept/${m.file}.json`), 'utf8')).images) {
       const id = (m.prefix ?? '') + img.id
       const work = `${m.work}/${id}`
-      const shipped = m.kind === 'npc' ? `public/creatures/${id}.glb` : `public/gen-props/${id}.glb`
+      const shipped = `public/${{ npc: 'creatures', building: 'gen-buildings', prop: 'gen-props' }[m.kind]}/${id}.glb`
       const art = firstOf(`design/pocket/art/${m.file}/${img.id}.jpg`, `${work}/source.png`)
       add({
         id, kind: m.kind, name: titleCase(id), set: m.set,

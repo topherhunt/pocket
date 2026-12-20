@@ -4,7 +4,6 @@ import { hash2 } from '../v16/noise.js'
 
 const ROUNDS = [{ turn: 25, least: 1.2, face: 2.4 }, { turn: 30, least: 0.8, face: 1.6 }] // each split: how sharply faces must meet to be rounded off (degrees), the shortest edge split for that, and the longest edge left on rock (m)
 const ROUGH = [{ wide: 2.6, high: 0.26 }, { wide: 1.2, high: 0.2 }] // the roughness laid on rock: how wide its lumps are, and how far they stand out or in (m)
-const SHADE = 0.9 // how much lighter a point of rock is for each metre it stands out
 const MOST = 0.25, FLOOR = 0.06 // how far a point may end from the baked surface (m): on rock, and on an edge of a floor, whose own corners stay where feet expect them
 const SAME = 0.5 // faces at a point that meet more sharply than 60 degrees, one a floor and one not, are shaded apart, as tiles.js does
 
@@ -17,12 +16,12 @@ function lumps(x, y, z, seed) {
 }
 
 /**
- * t: a tile of the pack, land: its buffer. Returns { ground: how many indices the ground now has, idx, pos, nor, base, flat, beds, color, aux }: pos and base in metres from the tile's corner (x, y0, z), base and flat being each point and normal as baked.
+ * t: a tile of the pack, land: its buffer. Returns { ground: how many indices the ground now has, idx, pos, nor, color, aux }: pos in metres from the tile's corner (x, y0, z).
  */
 export function refine(t, land) {
   const raw = new Uint16Array(land, t.at, t.nv * 4), rn = new Int8Array(land, t.at + t.nv * 8, t.nv * 4), rc = new Uint8Array(land, t.at + t.nv * 12, t.nv * 4), ra = new Uint8Array(land, t.at + t.nv * 16, t.nv * 4), ri = new Uint16Array(land, t.at + t.nv * 20, t.ni)
   const wide = t.s * 1.25, tall = Math.max(t.y1 - t.y0, 1e-3), P = [], B = [], held = [], geo = [], at = new Map() // by point of the mesh; geo: the point under each vertex
-  const F = [], beds = [], color = [], aux = []
+  const F = [], color = [], aux = [] // F: each normal as baked
   for (let v = 0; v < t.nv; v++) {
     const key = raw[v * 4] + raw[v * 4 + 1] * 65536 + raw[v * 4 + 2] * 4294967296
     let g = at.get(key)
@@ -31,7 +30,7 @@ export function refine(t, land) {
       const x = (raw[v * 4] / 65535) * wide - t.s / 8, y = (raw[v * 4 + 1] / 65535) * tall, z = (raw[v * 4 + 2] / 65535) * wide - t.s / 8
       P.push(x, y, z); B.push(x, y, z); held.push(Math.min(x, z, t.s - x, t.s - z) < 2e-3)
     }
-    geo.push(g); beds.push(raw[v * 4 + 3] / 65535)
+    geo.push(g)
     const l = Math.hypot(rn[v * 4], rn[v * 4 + 1], rn[v * 4 + 2]) || 1
     for (let q = 0; q < 3; q++) F.push(rn[v * 4 + q] / l)
     for (let q = 0; q < 4; q++) { color.push(rc[v * 4 + q]); aux.push(ra[v * 4 + q]) }
@@ -86,10 +85,12 @@ export function refine(t, land) {
       const key = a < b ? a * 1048576 + b : b * 1048576 + a
       let o = made.get(key)
       if (o !== undefined) return o
-      o = geo.length; made.set(key, o); geo.push(e.mid); beds.push((beds[a] + beds[b]) / 2)
+      o = geo.length; made.set(key, o); geo.push(e.mid)
       const x = F[a * 3] + F[b * 3], y = F[a * 3 + 1] + F[b * 3 + 1], z = F[a * 3 + 2] + F[b * 3 + 2], l = Math.hypot(x, y, z) || 1
       F.push(x / l, y / l, z / l)
-      for (let q = 0; q < 4; q++) { color.push((color[a * 4 + q] + color[b * 4 + q]) / 2); aux.push((aux[a * 4 + q] + aux[b * 4 + q]) / 2) }
+      // color.a and aux.b are the roots of distances (edges.js).
+      const root = (l, q) => Math.sqrt((l[a * 4 + q] ** 2 + l[b * 4 + q] ** 2) / 2)
+      for (let q = 0; q < 4; q++) { color.push(q === 3 ? root(color, 3) : (color[a * 4 + q] + color[b * 4 + q]) / 2); aux.push(q === 2 ? root(aux, 2) : (aux[a * 4 + q] + aux[b * 4 + q]) / 2) }
       return o
     }
     for (let f = 0; f < nt; f++) {
@@ -109,7 +110,7 @@ export function refine(t, land) {
   }
 
   // The roughness, read by where a point lies on the island, so it runs on from tile to tile.
-  const G = P.length / 3, out = new Float64Array(G * 3), stand = new Float32Array(G)
+  const G = P.length / 3, out = new Float64Array(G * 3)
   for (let i = 0; i < I.length; i += 3) {
     const [a, b, c] = [geo[I[i]] * 3, geo[I[i + 1]] * 3, geo[I[i + 2]] * 3], ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
     for (const v of [a, b, c]) for (let q = 0; q < 3; q++) out[v + q] += n[q]
@@ -117,10 +118,7 @@ export function refine(t, land) {
   for (let g = 0; g < G; g++) if (!fixed[g]) {
     const l = Math.hypot(out[g * 3], out[g * 3 + 1], out[g * 3 + 2]) || 1, h = ROUGH.reduce((h, { wide, high }, i) => h + high * ridge(lumps((B[g * 3] + t.x) / wide, (B[g * 3 + 1] + t.y0) / wide, (B[g * 3 + 2] + t.z) / wide, 71 + i)), 0)
     for (let q = 0; q < 3; q++) P[g * 3 + q] += (out[g * 3 + q] / l) * h
-    stand[g] = h
   }
-  // Hollows darker and lumps lighter, or none of it would show on a wall in the shade.
-  for (let v = 0; v < geo.length; v++) if (stand[geo[v]]) { const k = 1 + SHADE * stand[geo[v]]; for (let q = 0; q < 3; q++) color[v * 4 + q] = Math.min(255, color[v * 4 + q] * k); aux[v * 4] = Math.min(255, aux[v * 4] * k) }
 
   // Each vertex takes the normals of its own faces, and of the others at its point that it is shaded with. Along a side the baked one stays, as the neighbour has it.
   const nv = geo.length, own = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), by = new Map()
@@ -137,8 +135,8 @@ export function refine(t, land) {
     const m = Math.hypot(x, y, z) || 1
     nor[v * 3] = x / m; nor[v * 3 + 1] = y / m; nor[v * 3 + 2] = z / m
   }
-  const pos = new Float32Array(nv * 3), base = new Float32Array(nv * 3), idx = new Uint32Array(t.ni - (t.is[2] - t.is[1]) + I.length)
-  for (let v = 0; v < nv; v++) for (let q = 0; q < 3; q++) { pos[v * 3 + q] = P[geo[v] * 3 + q]; base[v * 3 + q] = B[geo[v] * 3 + q] }
+  const pos = new Float32Array(nv * 3), idx = new Uint32Array(t.ni - (t.is[2] - t.is[1]) + I.length)
+  for (let v = 0; v < nv; v++) for (let q = 0; q < 3; q++) pos[v * 3 + q] = P[geo[v] * 3 + q]
   idx.set(ri.subarray(0, t.is[1])); idx.set(I, t.is[1]); idx.set(ri.subarray(t.is[2]), t.is[1] + I.length)
-  return { ground: I.length, idx, pos, nor, base, flat: new Float32Array(F), beds: new Float32Array(beds), color: new Uint8Array(color), aux: new Uint8Array(aux) }
+  return { ground: I.length, idx, pos, nor, color: new Uint8Array(color), aux: new Uint8Array(aux) }
 }

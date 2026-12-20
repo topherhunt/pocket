@@ -32,6 +32,8 @@ import { TEX_PX_SMALL } from '../../creatures/creature-roster.mjs'
 export { TEX_PX_SMALL }
 export const TEX_PX_MAX = 256
 export const TEX_PX_STRUCTURE = 512
+/** The side of a village building's map (tools/concept/villages-mesh.json). */
+export const BUILDING_TEX_PX = 512
 
 export const CATEGORIES = ['deadwood', 'mushroom', 'bones', 'cave', 'other']
 

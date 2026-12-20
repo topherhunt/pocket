@@ -13,7 +13,7 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { blenderBinary } from '../../creatures/blend-rig.mjs'
 import { PAD, TILE } from '../../creatures/ship-roster.mjs'
-import { PROPS, shipTexPx } from '../../props/gen/prop-roster.mjs'
+import { BUILDING_TEX_PX, PROPS, shipTexPx } from '../../props/gen/prop-roster.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
 import { AUTHORED, glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
 import { FLORA, PLANT_PAGES, PLANT_TEX } from '../../trees/flora-species.js'
@@ -49,7 +49,7 @@ const rigged = id => {
 const manifest = name => JSON.parse(fs.readFileSync(path.join(ROOT, `tools/concept/${name}.json`))).images
 const BUILDINGS = new Map(manifest('villages-mesh').map(i => [i.id, i]))
 const SPECS = new Map([...PROPS.map(p => ({ ...p, longestM: p.sizeM })), ...['props-mesh', 'wrecks-mesh', 'items-mesh', 'aurora-items-mesh', 'aurora-chest-mesh'].flatMap(manifest)].map(p => [p.id, p]))
-const BUILDING_TRIS = 4000, BUILDING_TEX = 512, PROP_TRIS = 1000, LOW_TRIS = 5000
+const BUILDING_TRIS = 4000, PROP_TRIS = 1000, LOW_TRIS = 5000
 const prop = id => {
   const dir = `tools/props/gen/work/${id}/meshes`
   const at = { id, dense: `${dir}/0.glb`, install: `${dir}/0-adaptive.glb` }
@@ -57,7 +57,7 @@ const prop = id => {
     const b = BUILDINGS.get(id)
     if (!b.doors?.length) throw new Error(`${id}: give its villages-mesh.json entry doors, boxes in metres round each door and doorframe (still.py game_frame)`)
     const regions = ['doors', 'occluders', 'patches', 'skirt'].flatMap(k => b[k] ? [`--${k}`, JSON.stringify(b[k])] : [])
-    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX, pages: 2, out: `tmp/buildings/${id}` }
+    return { ...at, kind: 'building', metres: ['--height', b.heightM], regions, tris: BUILDING_TRIS, shipTex: BUILDING_TEX_PX, pages: 2, out: `tmp/buildings/${id}` }
   }
   const spec = SPECS.get(id)
   if (!(spec?.longestM > 0)) throw new Error(`${id}: no size -- give its concept manifest entry a longestM, its longest side in metres`)
@@ -77,11 +77,11 @@ const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/creatures/rost
 const creatureIds = (Array.isArray(roster.forms) ? roster.forms.map(f => f.id) : Object.keys(roster.forms)).sort()
 const personIds = fs.readdirSync(path.join(ROOT, 'public/creatures')).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4))
   .filter(id => exists(`tools/creatures/work/${id}/rigged.glb`) && exists(`tools/creatures/work/${id}/meshes/0.glb`)).sort()
-const propIds = fs.readdirSync(path.join(ROOT, 'public/gen-props')).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).filter(id => !(id in AUTHORED)).sort()
+const stillIds = ['gen-props', 'gen-buildings'].flatMap(d => fs.readdirSync(path.join(ROOT, 'public', d))).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).filter(id => !(id in AUTHORED)).sort()
 
 const plantIds = Object.keys(FLORA).filter(id => FLORA[id].method === 'paint').sort()
 
-export const SHIPPED = [...creatureIds, ...personIds, ...propIds, ...plantIds].map(assetOf)
+export const SHIPPED = [...creatureIds, ...personIds, ...stillIds, ...plantIds].map(assetOf)
 
 // By full path: a bare 'ps' spends a process id on every PATH folder it misses.
 function rssKb(pid) {
@@ -101,7 +101,7 @@ function stagesOf(a, extra) {
     const shape = ['adaptive_lod.py', ['--dense', dense, '--current', path.join(ROOT, a.current), '--tris', String(a.tris), '--out', path.join(out, 'shape'), ...rig, ...extra]]
     return [...(texels ? [] : [shape]), ['rig_texels.py', ['--dense', dense, '--mesh', texels ? path.join(ROOT, a.install) : path.join(out, 'shape/mesh.glb'), '--px', String(a.shipTex), '--out', out, ...rig]]]
   }
-  const shipped = path.join(ROOT, `public/gen-props/${a.id}.glb`), source = a.low ? path.join(out, 'source.glb') : dense
+  const shipped = path.join(ROOT, `public/${a.kind === 'building' ? 'gen-buildings' : 'gen-props'}/${a.id}.glb`), source = a.low ? path.join(out, 'source.glb') : dense
   if (a.low) writeLowSource(dense, source, a.spec)
   return [['still.py', ['--dense', source, ...a.metres.map(String), '--px', String(a.shipTex), '--out', out, ...(a.tris ? ['--tris', String(a.tris)] : []),
     ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])]]]

@@ -19,7 +19,7 @@ const toLinear = (b) => { const c = b / 255; return c <= 0.04045 ? c / 12.92 : (
 const toSRGB = (l) => Math.round(255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * l ** (1 / 2.4) - 0.055))
 
 /** The ground tiles as one sampler2DArray. All but OVERLAY are divided by their per-channel linear mean (to DETAIL_MEAN) so they modulate the vertex colour without shifting its hue or brightness. */
-async function loadGroundArray() {
+export async function loadGroundArray() {
   const data = new Uint8Array(TILE_PX * TILE_PX * 4 * LAYERS.length)
   const cv = new OffscreenCanvas(TILE_PX, TILE_PX), cx = cv.getContext('2d', { willReadFrequently: true })
   await Promise.all(LAYERS.map(async (name, layer) => {

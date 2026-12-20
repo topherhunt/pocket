@@ -27,9 +27,10 @@ const shared = (T, n) => new T(new SharedArrayBuffer(n * T.BYTES_PER_ELEMENT))
 /** What the paint needs beside the field's own arrays, on shared memory: { soil, next, part, worn, shade, wind }. ways: lines (x, y, z ...) worn into the ground. */
 export function survey(D, solved, ways) {
   const { w, h, x0, z0, y, kind, bio } = D, { world, plan } = solved, n = w * h
-  // soil: the biome under each cell, 255 for the seabed. next, part: the nearest other biome within FADE m, and its share of the colour.
+  // soil: the biome under each cell, 255 for the seabed. next, part: the nearest other biome within FADE m, and its share of the colour; under the sea, next is the biome of the shore.
   const soil = shared(Uint8Array, n), next = shared(Uint8Array, n), part = shared(Uint8Array, n), worn = shared(Uint8Array, n)
   for (let k = 0; k < n; k++) soil[k] = kind[k] === 3 ? (y[k] < 0.3 ? 255 : world.biomeAt(x0 + (k % w) * RES, z0 + Math.floor(k / w) * RES)) : bio[k]
+  for (let k = 0; k < n; k++) if (soil[k] === 255) next[k] = world.biomeAt(x0 + (k % w) * RES, z0 + Math.floor(k / w) * RES)
   const on = new Uint8Array(n)
   for (let b = 0; b < PAL.length; b++) {
     let any = false
@@ -55,7 +56,14 @@ export function survey(D, solved, ways) {
   return { soil, next, part, worn, wind: plan.wind, shade: { x0: sx0, z0: sz0, w: sw, h: sh, H } }
 }
 
-/** Painters over a field F and a survey V: vertex(x, y, z, ax, ay, az, out) and floor(k, col, light, o). out: r, g, b, rock, ambient, sun, snow, beds, each 0..1. */
+/** For every other cell each way, the biome under it (255: the seabed), then for each again its snow (0 to 255, from snow(k)). Both are kept exact: a lossy picture's colour bleeds between channels, which puts snow on red rock. */
+export function soilMap({ w, h }, { soil }, snow) {
+  const m = Math.ceil(w / 2), n = m * Math.ceil(h / 2), out = new Uint8Array(2 * n)
+  for (let i = 0; i < n; i++) { const k = Math.floor(i / m) * 2 * w + (i % m) * 2; out[i] = soil[k]; out[n + i] = snow(k) }
+  return out
+}
+
+/** Painters over a field F and a survey V: rock and vertex(x, y, z, ax, ay, az, out), and floor(k, out). out: r, g, b, rock, ambient, sun, snow, beds, each 0..1. */
 export function makePaint(F, V) {
   const { D } = F, { w, h, x0, z0, S, wl, kind, y: Y } = D, { soil, next, part, worn, wind, shade } = V
   const shadeAt = (x, z) => { const u = (x - shade.x0) / SHADE.res, v = (z - shade.z0) / SHADE.res, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= shade.w - 1 || j >= shade.h - 1) return -20; const a = u - i, b = v - j, k = j * shade.w + i, H = shade.H; return (H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + shade.w] * (1 - a) + H[k + shade.w + 1] * a) * b }
@@ -88,7 +96,7 @@ export function makePaint(F, V) {
   }
   function paint(k, x, y, z, ax, ay, az, rock, under, out) {
     const b = soil[k], sea = b === 255, slip = kind[k] === 2 && ay > 0.55 ? 0.75 : 0, dirt = Math.max(worn[k] / 255, 0.9 * under), w2 = part[k] / 255
-    if (sea) { const bare = y > 0.5 ? rock : 0; for (let q = 0; q < 3; q++) c[q] = lerp(SAND[q], PAL[w2 > 0 ? next[k] : 0].rock[1][q], bare) } else ground(b, k, x, y, z, rock, dirt, c)
+    if (sea) { const bare = y > 0.5 ? rock : 0; for (let q = 0; q < 3; q++) c[q] = lerp(SAND[q], PAL[next[k]].rock[1][q], bare) } else ground(b, k, x, y, z, rock, dirt, c)
     if (slip && !sea) for (let q = 0; q < 3; q++) c[q] = lerp(c[q], SLIP[b][q], slip * (0.8 + 0.2 * noise2(x / 2.3, z / 2.3, 771)))
     // Sand lies darker in a dune's lee, which a high sun alone leaves flat.
     else if (b === DESERT) { const lee = 0.6 * (1 - rock) * smoothstep(0.05, 0.24, ax * wind[0] + az * wind[1]); for (let q = 0; q < 3; q++) c[q] = lerp(c[q], LEE[q], lee) }
@@ -109,7 +117,16 @@ export function makePaint(F, V) {
       for (let q = 0; q < 3; q++) out[q] = clamp(lerp(c[q], WHITE[q], snow), 0, 1)
       out[3] = b === 255 ? 0 : rock; out[4] = 0.9; out[5] = 1; out[6] = snow; out[7] = b === 255 ? 0 : PAL[b].beds
     },
-    /** A vertex of the rock: bare from 45 degrees, none under 28. */
+    /** A vertex of the finished ground: bare rock whatever its slope, as the viewer draws floors from the maps. edges.js fills in out[3] and out[6]. */
+    rock(x, y, z, ax, ay, az, out) {
+      const k = clamp(Math.round((z - z0) / RES), 0, h - 1) * w + clamp(Math.round((x - x0) / RES), 0, w - 1), w2 = part[k] / 255, b = soil[k] === 255 ? next[k] : soil[k]
+      ground(b, k, x, y, z, 1, 0, c)
+      if (w2 > 0) { ground(next[k], k, x, y, z, 1, 0, c2); for (let q = 0; q < 3; q++) c[q] = lerp(c[q], c2[q], w2) }
+      const l = light(x, y, z, ax, ay, az)
+      for (let q = 0; q < 3; q++) out[q] = clamp(c[q], 0, 1)
+      out[3] = 1; out[4] = l[0]; out[5] = l[1]; out[6] = 0; out[7] = PAL[b].beds
+    },
+    /** A vertex of a layer under the finished ground, which has no maps: bare from 45 degrees, none under 28. */
     vertex(x, y, z, ax, ay, az, out) {
       const k = clamp(Math.round((z - z0) / RES), 0, h - 1) * w + clamp(Math.round((x - x0) / RES), 0, w - 1)
       paint(k, x, y, z, ax, ay, az, (kind[k] === 2 && ay > 0.6 ? 0 : 1) * low(k) * smoothstep(0.88, 0.72, ay), F.under(x, y, z), out)

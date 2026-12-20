@@ -1,12 +1,13 @@
 // ---------------------------------------------------------------------------
-// Ships props into public/gen-props/, the only bridge between the gitignored
-// prop workspace and the world.
+// Ships props into public/gen-props/ and village buildings (the entries of
+// tools/concept/villages-mesh.json) into public/gen-buildings/, the only bridge
+// between the gitignored prop workspace and the world.
 //
 //   node tools/props/gen/ship.mjs <id ...>
 //
 // Each prop ships ONE mesh, its adaptive LOD0 (work/<id>/meshes/0-adaptive.glb,
 // built by tools/mesh/adaptive/build.mjs, design/43-remesh.md), as
-// public/gen-props/<id>.glb on <id>.webp, the map the build solved, encoded once (shipMap)
+// <id>.glb on <id>.webp, the map the build solved, encoded once (shipMap)
 // and never resized. A mesh without the build's current stamp (tools/mesh/adaptive/stamp.mjs) is refused. Past
 // LOD0 the world draws the prop's baked card (design/05-rendering.md), so no lower
 // tier ships. NOT public/props/: `npm run props` wipes that tree before the Blender
@@ -20,13 +21,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { shipTexPx } from './prop-roster.mjs'
+import { BUILDING_TEX_PX, shipTexPx } from './prop-roster.mjs'
 import { readMeta, workDir } from './workspace.mjs'
 import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
 import { builtMap, shipMap } from '../../mesh/adaptive/stamp.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const OUT = path.join(ROOT, 'public/gen-props')
+const BUILDINGS = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/concept/villages-mesh.json'), 'utf8')).images.map((i) => i.id))
+const outDir = (id) => path.join(ROOT, BUILDINGS.has(id) ? 'public/gen-buildings' : 'public/gen-props')
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
@@ -39,14 +41,15 @@ function meshNode(id, json) {
   return node
 }
 
-/** The prop's adaptive LOD0 on its own colour map. */
+/** The asset's adaptive LOD0 on its own colour map. */
 function ship(id) {
   const src = path.join(workDir(id), 'meshes', '0-adaptive.glb')
-  const built = builtMap(id, src), { px } = built, texPx = shipTexPx(readMeta(id))
+  const built = builtMap(id, src), { px } = built, texPx = BUILDINGS.has(id) ? BUILDING_TEX_PX : shipTexPx(readMeta(id))
   if (px !== texPx) throw new Error(`${id}: the built map is ${px}px, and it ships at ${texPx}px`)
   const { map: image, stamp } = shipMap(built.map, built.stamp)
   const texture = `${id}.webp`
-  fs.writeFileSync(path.join(OUT, texture), image)
+  fs.mkdirSync(outDir(id), { recursive: true })
+  fs.writeFileSync(path.join(outDir(id), texture), image)
   pack(id, src, readGlbChunks(src), `${id}.glb`, texture, stamp, `texture ${texPx}px ${(image.length / 1024).toFixed(0)} KB, colour error ${stamp.rms}`)
 }
 
@@ -91,12 +94,11 @@ function pack(id, src, { json, bin }, outName, texture, stamp, note) {
   header.writeUInt32LE(0x46546c67, 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(28 + jsonBuf.length + binBuf.length, 8)
   jsonHead.writeUInt32LE(jsonBuf.length, 0); jsonHead.writeUInt32LE(0x4e4f534a, 4)
   binHead.writeUInt32LE(binBuf.length, 0); binHead.writeUInt32LE(0x004e4942, 4)
-  const out = path.join(OUT, outName)
+  const out = path.join(outDir(id), outName)
   fs.writeFileSync(out, Buffer.concat([header, jsonHead, jsonBuf, binHead, binBuf]))
   console.log(`ship ${outName}: ${path.basename(src)} (${(fs.statSync(out).size / 1024).toFixed(0)} KB, ${note})`)
 }
 
 const ids = process.argv.slice(2)
-if (!ids.length) throw new Error('name the props to ship: node tools/props/gen/ship.mjs <id ...>')
-fs.mkdirSync(OUT, { recursive: true })
+if (!ids.length) throw new Error('name the props or buildings to ship: node tools/props/gen/ship.mjs <id ...>')
 for (const id of ids) ship(id)

@@ -1,11 +1,14 @@
-// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&detail=75. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
+// Viewer for the v17 pack (scripts/v17-bake.mjs, design/pocket/23-terrain-v17.md): the baked quadtree of tiles is drawn as it is, and only the ground right by the viewer is made finer (refine.js). URL: ?w=<pack name, default s0; all for the ten sectors at once>&cam=x,y,z,tx,ty,tz or &eye=x,z,heading,pitch,height, &fov=55&hud=0&trees=0&paths=1&tiles=1&detail=75&near=30. Click to capture the mouse (Esc frees it); WASD flies, space up, shift down, faster the higher above the ground; double-tap space (or G) to walk, space to take off again; the address bar follows the camera.
 import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
 import { makePick } from './pick.js'
 import { refine } from './refine.js'
+import { REACH } from './edges.js'
 import { HALF } from '../v16/world.js'
+import { loadGroundArray } from '../game/world/terrain.js'
+import { LAYER, LAYERS as TILES, layerMetres } from '../world/ground-layers.js'
 
 const q = new URLSearchParams(location.search), first = q.get('w') ?? 's0'
 const hud = document.querySelector('#hud'), hudText = hud.querySelector('.qa-hud-text'), copyCam = hud.querySelector('.qa-copy-cam'), spinner = hud.querySelector('.qa-loading')
@@ -23,7 +26,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(Number(q.g
 
 const sun = new THREE.Vector3(-0.52, 0.6, 0.61).normalize()
 const SKY = { zenith: new THREE.Color(0.2, 0.42, 0.78), horizon: new THREE.Color(0.72, 0.84, 0.94), haze: new THREE.Color(0.66, 0.78, 0.9) }
-const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze }, uGrain: { value: 1 } }
+const tint = { uTint: { value: 0 } }, shared = { uSun: { value: sun }, uZenith: { value: SKY.zenith }, uHorizon: { value: SKY.horizon }, uHaze: { value: SKY.haze } }
 
 const NOISE = /* glsl */ `
   float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -58,47 +61,38 @@ const NOISE = /* glsl */ `
 const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0.6, 0.1], [1.0, 0.25, 0.2], [0.8, 0.35, 1.0]] // the tile overlay's colour of each level, finest first
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
 // Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m past its own sector's border (uOwn; -1: alone, drawn whole).
-const GRAIN = 60 // how far off the ground's fine grain shows (m)
-const NEAR = [7, 16] // ground within the first (m) is drawn refined (refine.js), and past the second as baked
-const OVER = 4, owners = { uOwners: { value: null } }
+const BLEND = [3, 1.5] // a floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other
+const BOULDER = { min: 0.75, per: 0.25, mix: 0.2 } // the rock tile (m): its least size, its size per metre of viewing distance, in doublings, and the share of a doubling two sizes are dithered over
+const SOIL = ['forest', 'sand', 'jungle', 'sand', 'swamp', 'snow'].map((n) => LAYER[n]) // the ground tile of each biome, in world.js order; a beach is sand, and so is the canyon's floor
+const OVER = 4, owners = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
+// uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
-  uniforms: { ...shared, ...owners, ...tint, uFloor: { value: null }, uLight: { value: null }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
+  uniforms: { ...shared, ...owners, ...tint, ...tiles, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },
   vertexShader: /* glsl */ `
-    attribute vec4 color; attribute vec4 aux; attribute float beds;
-    #ifdef FINE
-      attribute vec3 base, flat_;
-    #endif
-    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying float vBeds; varying vec3 vTile;
+    attribute vec4 color; attribute vec4 aux;
+    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge; // vRel: from the camera, as a face's slope read off vPos itself is speckled by rounding. vEdge: how far the ground is (edges.js)
     void main() {
+      vec4 w = modelMatrix * vec4(position, 1.0);
       #ifdef FINE
-        // From the baked ground to the refined one as the viewer comes near, so nothing pops.
-        float k = 1.0 - smoothstep(${NEAR[0].toFixed(1)}, ${NEAR[1].toFixed(1)}, distance((modelMatrix * vec4(base, 1.0)).xyz, cameraPosition));
-        vec4 w = modelMatrix * vec4(mix(base, position, k), 1.0); vTile = vec3(base.xz / 32.0, 0.0); vNor = mix(flat_, normal, k);
+        vTile = vec3(position.xz / 32.0, 0.0);
       #else
-        vec4 w = modelMatrix * vec4(position, 1.0); vTile = vec3(position.xz * 1.25 - 0.125, log2(modelMatrix[0][0] / 40.0)); vNor = normal;
+        vTile = vec3(position.xz * 1.25 - 0.125, log2(modelMatrix[0][0] / 40.0));
       #endif
-      vPos = w.xyz; vCol = color; vAux = aux; vBeds = beds; gl_Position = projectionMatrix * viewMatrix * w; }
+      vPos = w.xyz; vRel = w.xyz - cameraPosition; vNor = normal; vCol = color; vAux = aux; vEdge = ${REACH.toFixed(1)} * vec2(color.a * color.a, aux.b * aux.b); gl_Position = projectionMatrix * viewMatrix * w; }
   `,
   fragmentShader: /* glsl */ `
-    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uGrain; varying vec3 vTile;
+    uniform vec3 uSun, uZenith, uHorizon, uHaze; uniform sampler2D uFloor, uLight, uOwners, uSoil, uSnow; uniform sampler2DArray uTiles; uniform vec4 uMap; uniform float uRes, uOwn, uTint, uMaps;
+    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying vec3 vTile; varying vec3 vRel; varying vec2 vEdge;
+    #ifdef SWAP
+      uniform float uSwap;
+    #endif
+    ${NOISE}
     vec3 levelTint(float l) { return ${LEVEL_TINT.map((c, l) => `l < ${l}.5 ? vec3(${c.join(', ')}) : `).join('')}vec3(1.0); }
     bool mine(vec2 p) { float s = floor(texture2D(uOwners, p / ${(2 * HALF).toFixed(1)} + 0.5).r * 255.0 + 0.5); return s == uOwn || s > 250.0; }
-    varying vec3 vPos; varying vec3 vNor; varying vec4 vCol; varying vec4 vAux; varying float vBeds;
-    ${NOISE}
-    // The close-up grain on top of the baked colour; the one place a detail texture would replace.
-    vec3 surface(vec3 albedo, float rock, vec3 p, out float mid) {
-      float fine = mix(0.5, vnoise(p * vec3(1.7, 3.4, 1.7)), clamp(1.4 - distance(p, cameraPosition) / 120.0, 0.0, 1.0)), broad = vnoise(p * 0.06);
-      mid = vnoise(p * 0.31);
-      float near = clamp(1.3 - distance(p, cameraPosition) / 60.0, 0.0, 1.0);
-      float streak = mix(0.5, vnoise(p * vec3(1.3, 0.11, 1.3) + 7.0), near), bed = mix(0.5, vnoise(p * vec3(0.13, 2.6, 0.13) + 3.0), near);
-      vec3 rockC = albedo * (0.68 + 0.24 * fine + 0.2 * mid + 0.2 * streak + 0.16 * bed);
-      // Strata: tones laid by height, warped a little so no bed runs level, as strong as the land's own rock shows them.
-      float lay = p.y + 2.2 * vnoise(p * 0.021) + 0.5 * vnoise(p * 0.13);
-      rockC *= mix(vec3(1.0), mix(vec3(0.74, 0.7, 0.7), vec3(1.2, 1.13, 1.02), 0.6 * vnoise(vec3(0.5, lay * 0.36, 0.5)) + 0.4 * vnoise(vec3(0.5, lay * 1.3, 9.5))), vBeds);
-      vec3 turf = albedo * (0.68 + 0.2 * mid + 0.22 * broad + 0.3 * mix(0.5, vnoise(p * vec3(7.0, 1.0, 7.0)), near));
-      turf = mix(turf, turf * vec3(1.25, 1.08, 0.6), smoothstep(0.42, 0.75, vnoise(p * 0.023 + 3.0)));
-      return mix(turf, rockC, rock);
-    }
+    // 0 to 1 by pixel, evenly spread among neighbours.
+    float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+    // The tiles modulate the baked colour: their mean is 0.5.
+    vec3 tile(vec2 p, float m, float layer) { return 2.0 * textureGrad(uTiles, vec3(p / m, layer), dFdx(p) / m, dFdy(p) / m).rgb; }
     // Snow's lit and shaded ramp (as src/snow-light.js, per fragment here); color is sRGB, ao and sun 1 for open and lit.
     vec3 snowLight(vec3 n, vec3 color, float ao, float sunLit) {
       vec3 tint = pow(color, vec3(2.2)) / vec3(0.89, 0.93, 1.0) * mix(0.5, 1.0, ao);
@@ -106,36 +100,46 @@ const landOf = () => new THREE.ShaderMaterial({
       return mix(mix(vec3(0.11, 0.17, 0.33), vec3(0.2, 0.28, 0.46), n.y * n.y) * tint, vec3(2.3, 2.15, 1.95) * tint, lit * lit);
     }
     void main() {
+      #ifdef SWAP
+        if (uSwap >= 0.0 ? dither() >= uSwap : dither() < -uSwap) discard;
+      #endif
       if (uOwn >= 0.0 && !mine(vPos.xz) && !mine(vPos.xz + vec2(${OVER.toFixed(1)}, 0.0)) && !mine(vPos.xz - vec2(${OVER.toFixed(1)}, 0.0)) && !mine(vPos.xz + vec2(0.0, ${OVER.toFixed(1)})) && !mine(vPos.xz - vec2(0.0, ${OVER.toFixed(1)}))) discard;
-      // Where aux.a marks a floor the maps own colour, light and snow; texel centres sit on the grid points.
+      // The maps hold the ground's colour and snow everywhere, and the light on floors (aux.a; r open, g sunlit); texel centres sit on the grid points.
       float fl = step(0.5, vAux.a);
       vec2 uv = ((vPos.xz - uMap.xy) / uRes + 0.5) / uMap.zw;
-      vec3 fc = texture2D(uFloor, uv).rgb, lt = texture2D(uLight, uv).rgb;
-      vec3 srgb = mix(vCol.rgb, fc, fl);
-      float ao = mix(vAux.r, lt.r, fl), lit = mix(vAux.g, lt.g, fl), snow = mix(vAux.b, lt.b, fl), mid;
-      vec3 n = normalize(vNor);
-      vec3 albedo = surface(pow(srgb, vec3(2.2)), vCol.a, vPos, mid);
-      // Grain finer than any mesh: cracks and beds on rock, a light mottle on floors, as relief (m) that bends the normal and darkens what lies low. Each size fades out before it is smaller than a pixel.
-      float far = distance(vPos, cameraPosition);
-      vec3 dx = dFdx(vPos), dy = dFdy(vPos);
-      if (uGrain > 0.0 && far < ${GRAIN.toFixed(1)}) {
-        float rk = (1.0 - fl) * vCol.a, k0 = 1.0 - smoothstep(${(GRAIN / 4).toFixed(1)}, ${GRAIN.toFixed(1)}, far), k1 = 1.0 - smoothstep(6.0, 22.0, far), k2 = 1.0 - smoothstep(3.0, 9.0, far);
-        vec3 q = vPos + 0.35 * vec3(vnoise(vPos * 1.3), vnoise(vPos * 1.3 + 5.0), vnoise(vPos * 1.3 + 9.0));
-        float crack = min(2.5 * abs(2.0 * vnoise(q * vec3(1.5, 2.6, 1.5)) - 1.0), 1.0), bedding = min(2.0 * abs(2.0 * vnoise(q * vec3(0.7, 6.0, 0.7) + 11.0) - 1.0), 1.0), grit = vnoise(vPos * 9.0), dust = vnoise(vPos * 23.0);
-        float rise = mix(0.015 * grit * k1 + 0.004 * dust * k2, (0.055 * crack + 0.02 * bedding) * k0 + 0.018 * grit * k1 + 0.006 * dust * k2, rk);
-        vec3 r1 = cross(dy, n), r2 = cross(n, dx);
-        float area = dot(dx, r1);
-        n = normalize(max(abs(area), 1e-9) * n - sign(area) * (dFdx(rise) * r1 + dFdy(rise) * r2));
-        albedo *= mix(1.0, 0.76 + 0.24 * crack + 0.06 * bedding, rk * k0) * mix(1.0, 0.92 + 0.16 * grit, k1) * mix(1.0, 0.92 + 0.16 * dust, k2);
+      vec2 lt = texture2D(uLight, uv).rg; vec3 n = normalize(vNor), face = normalize(cross(dFdx(vRel), dFdy(vRel)));
+      face *= sign(dot(face, n));
+      float ao = mix(vAux.r, lt.r, fl), lit = mix(vAux.g, lt.g, fl), snow = vAux.b, bare = vCol.a;
+      vec3 srgb = vCol.rgb, grain = vec3(1.0);
+      if (uMaps > 0.5) {
+        vec2 e = smoothstep(vec2(0.0), vec2(${BLEND.map((v) => v.toFixed(1)).join(', ')}), vEdge);
+        bare = (1.0 - fl) * min(e.x, e.y); snow = 0.0;
+        if (bare < 1.0) { srgb = mix(texture2D(uFloor, uv).rgb, srgb, bare); snow = texture2D(uSnow, uv).r * (1.0 - bare); }
       }
-      albedo = mix(albedo, vec3(0.93, 0.95, 1.0) * (0.9 + 0.1 * mid), snow * 0.6);
+      {
+        vec3 a = abs(face), stone = vec3(1.0), soil = vec3(1.0);
+        vec2 p = a.y >= max(a.x, a.z) ? vPos.xz : a.x > a.z ? vPos.zy : vPos.xy;
+        if (bare > 0.0) {
+          float size = max(0.0, log2(length(vRel) * ${(BOULDER.per / BOULDER.min).toFixed(4)}) - 0.5);
+          size = floor(size) + step(dither(), (fract(size) - ${(1 - BOULDER.mix).toFixed(2)}) / ${BOULDER.mix.toFixed(2)});
+          stone = tile(p, ${BOULDER.min.toFixed(2)} * exp2(size), ${LAYER.rock}.0);
+        }
+        if (bare < 1.0 && uMaps > -0.5) {
+          float b = floor(texture2D(uSoil, uv).r * 255.0 + 0.5);
+          vec2 kind = ${SOIL.map((l, b) => `b < ${b}.5 ? vec2(${l}.0, ${layerMetres(TILES[l]).toFixed(1)}) : `).join('')}vec2(${LAYER.sand}.0, ${layerMetres('sand').toFixed(1)});
+          soil = tile(p, kind.y, kind.x);
+        }
+        grain = mix(soil, stone, bare);
+      }
+      vec3 albedo = pow(srgb, vec3(2.2)) * grain;
+      albedo = mix(albedo, vec3(0.88, 0.9, 0.95) * grain, snow * 0.6);
       albedo = mix(albedo, albedo * vec3(0.4, 0.85, 0.85), smoothstep(0.2, -1.2, vPos.y));
 
       float ndl = dot(n, uSun), direct = smoothstep(-0.05, 0.4, ndl) * (0.55 + 0.45 * max(ndl, 0.0)) * lit;
       vec3 sky = mix(vec3(0.34, 0.4, 0.62), vec3(0.5, 0.64, 0.9), n.y * 0.5 + 0.5) * (0.35 + 0.65 * ao);
       vec3 bounce = vec3(0.5, 0.42, 0.26) * (0.5 - 0.5 * n.y) * 0.5 * ao;
       vec3 c = albedo * (vec3(1.0, 0.9, 0.72) * 1.5 * direct * (0.6 + 0.4 * ao) + sky * 0.6 + bounce);
-      c = mix(c, snowLight(n, srgb, ao, lit), snow);
+      c = mix(c, snowLight(n, srgb, ao, lit) * grain, snow);
       c = mix(c, DEEP, smoothstep(-1.5, -12.0, vPos.y));
       gl_FragColor = vec4(tone(haze(c, vPos, cameraPosition, uHaze)), 1.0);
       if (uTint > 0.0) {
@@ -182,14 +186,14 @@ async function fetchPack(name) {
     const r = await fetch(`${base}/${file}`)
     if (!r.ok) throw new Error(`no ${file} in public/world-v17/${name}. Bake it: ${BAKE} ${name.slice(1)} --name ${name}`)
     if (kind === 'json') baked = r.headers.get('Last-Modified')
-    const v = kind === 'json' ? await r.json() : kind === 'image' ? await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }) : await r.arrayBuffer()
-    hudText.textContent = `Loading ${name}: ${++got} of 7 files${all ? `, sector ${packs.length + 1} of 10` : ''}`
+    const v = kind === 'json' ? await r.json() : kind === 'image' ? await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }) : kind === 'packed' ? await new Response(r.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer() : await r.arrayBuffer()
+    hudText.textContent = `Loading ${name}: ${++got} of 8 files${all ? `, sector ${packs.length + 1} of 10` : ''}`
     return v
   }
-  const [index, land, floor, light, waterBin, trees, graph] = await Promise.all([get('index.json', 'json'), get('land.bin'), get('floor.webp', 'image'), get('light.webp', 'image'), get('water.bin'), get('trees.bin'), get('graph.bin')])
+  const [index, land, floor, light, waterBin, trees, graph, soil] = await Promise.all([get('index.json', 'json'), get('land.bin'), get('floor.webp', 'image'), get('light.webp', 'image'), get('water.bin'), get('trees.bin'), get('graph.bin'), get('soil.bin', 'packed')])
   // What the two gates failed this bake on. No file: not run on it yet.
   const gates = await Promise.all(['walk', 'shape'].map(async (g) => { const r = await fetch(`${base}/${g}-gate.json`); return r.ok ? r.json() : null }))
-  return { name, base, baked, gates, index, land, floor, light, waterBin, trees, graph, group: new THREE.Group(), material: landOf(), rock: { index, land, grid: null }, layer: null, placed: new THREE.Group(), pools: new THREE.Group(), paths: null }
+  return { name, base, baked, gates, index, land, floor, light, waterBin, trees, graph, soil, group: new THREE.Group(), material: landOf(), rock: { index, land, grid: null }, layer: null, placed: new THREE.Group(), pools: new THREE.Group(), paths: null }
 }
 function mapTexture(img) {
   const t = new THREE.Texture(img)
@@ -207,48 +211,63 @@ function tileMesh(t) {
   if (t.mesh) return t.mesh
   const { pack } = t, b = t.land, nv = t.nv, o = t.at, g = new THREE.BufferGeometry()
   const pos = new THREE.InterleavedBuffer(new Uint16Array(b, o, nv * 4), 4)
-  g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true)); g.setAttribute('beds', new THREE.InterleavedBufferAttribute(pos, 1, 3, true))
+  g.setAttribute('position', new THREE.InterleavedBufferAttribute(pos, 3, 0, true))
   g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(b, o + nv * 8, nv * 4), 4, true))
   g.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 12, nv * 4), 4, true))
   g.setAttribute('aux', new THREE.BufferAttribute(new Uint8Array(b, o + nv * 16, nv * 4), 4, true))
   g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o + nv * 20, t.ni), 1))
   g.boundingBox = new THREE.Box3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(1, 1, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0.5, 0.5, 0.5), Math.sqrt(3) / 2)
-  const m = new THREE.Mesh(g, pack.material), w = t.s * 1.25
+  const m = new THREE.Mesh(g, t.back ? pack.backs : pack.material), w = t.s * 1.25
   m.position.set(t.x - t.s / 8, t.y0, t.z - t.s / 8); m.scale.set(w, Math.max(t.y1 - t.y0, 1e-3), w)
   m.visible = false; pack.group.add(m)
   return (t.mesh = m)
 }
 
-// The finest tiles near the viewer, refined in memory: one is made a frame, the nearest first, and dropped well past where it shows. The button, F, or fine=0 in the URL.
-let fine = q.get('fine') !== '0'
+// The finest tiles within `near` metres of the viewer, refined in memory: one is made a frame, the nearest first, and dropped well past where it shows. A tile changes as a whole, dithered from one mesh to the other over SWAP seconds, and holds its refined one to LEAVE times as far. The button, F, or fine=0 and near= in the URL.
+let fine = q.get('fine') !== '0', near = Number(q.get('near') ?? 16)
+const SWAP = 0.5, LEAVE = 1.25
 const refined = new Set(), away = (t, p) => Math.hypot(Math.max(t.x - p.x, 0, p.x - t.x - t.s), Math.max(t.y0 - p.y, 0, p.y - t.y1), Math.max(t.z - p.z, 0, p.z - t.z - t.s))
+/** The pack's land material again with other defines or uniforms of its own; the rest of them stay shared. */
+function variant(pack, defines, uniforms = {}) {
+  const m = landOf()
+  m.uniforms = { ...pack.material.uniforms, ...uniforms }; m.defines = defines
+  return m
+}
 function fineMesh(t) {
   const r = refine(t, t.land), g = new THREE.BufferGeometry(), at = (n, a, w, norm) => g.setAttribute(n, new THREE.BufferAttribute(a, w, norm))
-  at('position', r.pos, 3); at('normal', r.nor, 3); at('base', r.base, 3); at('flat_', r.flat, 3); at('beds', r.beds, 1); at('color', r.color, 4, true); at('aux', r.aux, 4, true)
+  at('position', r.pos, 3); at('normal', r.nor, 3); at('color', r.color, 4, true); at('aux', r.aux, 4, true)
   g.setIndex(new THREE.BufferAttribute(r.idx, 1))
-  const { pack } = t
-  if (!pack.fine) { pack.fine = landOf(); pack.fine.uniforms = pack.material.uniforms; pack.fine.defines = { FINE: '' } }
-  const m = new THREE.Mesh(g, pack.fine)
+  const { pack } = t, m = new THREE.Mesh(g, (pack.fine ??= variant(pack, { FINE: '' })))
   m.position.set(t.x, t.y0, t.z); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(t.s / 2, (t.y1 - t.y0) / 2, t.s / 2), Math.hypot(t.s, (t.y1 - t.y0) / 2, t.s)); pack.group.add(m); refined.add(t)
-  t.fine = m; t.more = r.ground - (t.is[2] - t.is[1])
+  t.fine = m; t.more = r.ground - (t.is[2] - t.is[1]); t.part = 0
+  t.swap ??= [variant(pack, { SWAP: '' }, { uSwap: { value: 0 } }), variant(pack, { SWAP: '', FINE: '' }, { uSwap: { value: 0 } })]
 }
-function coarsen(t) { t.pack.group.remove(t.fine); t.fine.geometry.dispose(); t.fine = null; refined.delete(t) }
-function lod() {
+function coarsen(t) { t.pack.group.remove(t.fine); t.fine.geometry.dispose(); t.fine = null; t.mesh.material = t.pack.material; refined.delete(t) }
+function lod(dt) {
   const p = camera.position, next = detail < 10 ? pick(p.x, p.y, p.z, detail) : pick(p.x, p.y, p.z, 1, detail * 1000)
   for (const [t] of shown) { t.mesh.visible = false; if (t.fine) t.fine.visible = false }
-  const near = fine && layer === 'finished' ? next.filter(([t]) => t.l === 0 && t.pack.rock.index.levels[0] && away(t, p) < NEAR[1]) : []
-  const due = near.filter(([t]) => !t.fine).sort((a, b) => away(a[0], p) - away(b[0], p))[0]
+  const can = (t) => fine && layer === 'finished' && t.l === 0 && t.pack.rock.index.levels[0]
+  const due = next.filter(([t]) => can(t) && !t.fine && away(t, p) < near).sort((a, b) => away(a[0], p) - away(b[0], p))[0]
   if (due) fineMesh(due[0])
-  for (const t of refined) if (away(t, p) > 2 * NEAR[1]) coarsen(t)
-  const use = new Set(near.map(([t]) => t))
+  for (const t of refined) if (away(t, p) > 2 * near) coarsen(t)
+  let still = !due
   for (const s of next) {
-    const [t, n, from] = s, m = tileMesh(t), on = use.has(t) && t.fine
-    m.visible = !on
-    if (on) { t.fine.visible = true; t.fine.geometry.setDrawRange(from, n + t.more); s[1] = n + t.more } else m.geometry.setDrawRange(from, n)
+    const [t, n, from] = s, m = tileMesh(t)
+    m.visible = true; m.geometry.setDrawRange(from, n)
+    if (!t.fine) continue
+    const on = can(t) && away(t, p) < near * (t.part > 0 ? LEAVE : 1)
+    t.part = Math.max(0, Math.min(1, t.part + ((on ? 1 : -1) * dt) / SWAP))
+    const both = t.part > 0 && t.part < 1
+    if (both) still = false
+    m.visible = t.part < 1; t.fine.visible = t.part > 0
+    m.material = both ? t.swap[0] : t.pack.material; t.fine.material = both ? t.swap[1] : t.pack.fine
+    t.swap[0].uniforms.uSwap.value = -t.part; t.swap[1].uniforms.uSwap.value = t.part
+    t.fine.geometry.setDrawRange(from, n + t.more)
+    if (t.part > 0) s[1] = n + t.more + (both ? n : 0)
   }
   shown = next
   if (tint.uTint.value) label()
-  return !due
+  return still
 }
 
 // The layers under the finished ground (scripts/v17-layers.mjs), each with levels of its own: keys 1 to 5, or layer= in the URL. 4 is the slabs as the plan laid them and, pressed again, as the solver settled them; 5 is the finished ground, the only one that needs no fetching.
@@ -256,7 +275,7 @@ const LAYERS = [['macro', '1 Heightmap'], ['land', '2 Landforms'], ['coast', '3 
 let layer = 'finished', turn = 0
 const viewOf = (p) => p.layer ?? p.rock
 function drawn() {
-  for (const p of packs) { p.placed.visible = !p.layer; p.pools.visible = !p.layer || p.layer.pools }
+  for (const p of packs) { p.material.uniforms.uMaps.value = p.layer ? 0 : 1; p.placed.visible = !p.layer; p.pools.visible = !p.layer || p.layer.pools }
   pick = makePick(...packs.map((p) => viewOf(p).index))
 }
 function drop(p) {
@@ -287,11 +306,20 @@ for (const [name, text] of LAYERS) { const b = document.createElement('button');
 
 const toggleFine = hud.querySelector('.qa-toggle-fine')
 function setFine(v) {
-  fine = v; shared.uGrain.value = fine ? 1 : 0; toggleFine.textContent = fine ? 'Plain near ground (F)' : 'Refine near ground (F)'
+  fine = v; toggleFine.textContent = fine ? 'Plain near ground (F)' : 'Refine near ground (F)'
   if (fine) q.delete('fine'); else q.set('fine', 0)
   history.replaceState(null, '', `?${q}`)
 }
 toggleFine.addEventListener('click', () => setFine(!fine)); setFine(fine)
+// How far off the near ground is refined.
+const nearBar = hud.querySelector('.qa-nears')
+function setNear(v) {
+  near = v
+  if (v === 16) q.delete('near'); else q.set('near', v)
+  history.replaceState(null, '', `?${q}`)
+  for (const b of nearBar.querySelectorAll('button')) b.disabled = Number(b.dataset.near) === v
+}
+for (const v of [16, 30]) { const b = document.createElement('button'); b.type = 'button'; b.className = `qa-near qa-near-${v}`; b.dataset.near = v; b.textContent = `${v} m`; b.disabled = v === near; b.addEventListener('click', () => setNear(v)); nearBar.append(b) }
 
 // The detail buttons, or T for the next.
 const DETAIL = [[46, '46k budget'], [75, '75k'], [100, '100k'], [2, 'one level finer'], [4, 'two levels finer'], [8, 'three levels finer']], detailBar = hud.querySelector('.qa-details')
@@ -316,10 +344,17 @@ function inView() {
 function loadPack(pack) {
   const { index } = pack, land = pack.material
   for (const t of [...index.tiles, ...index.far]) { t.pack = pack; t.land = pack.land }
+  for (const t of index.far) t.back = true
   land.uniforms.uFloor.value = mapTexture(pack.floor); land.uniforms.uLight.value = mapTexture(pack.light)
   const M = index.map
   if (pack.floor.width !== M.w || pack.floor.height !== M.h || pack.light.width !== M.w || pack.light.height !== M.h) throw new Error(`floor.webp / light.webp are ${pack.floor.width}x${pack.floor.height} / ${pack.light.width}x${pack.light.height}, index.json map says ${M.w}x${M.h}`)
   land.uniforms.uMap.value.set(M.x0, M.z0, M.w, M.h); land.uniforms.uRes.value = M.res
+  const sw = Math.ceil(M.w / 2), sh = Math.ceil(M.h / 2) // biome and snow of every other cell
+  if (pack.soil.byteLength !== 2 * sw * sh) throw new Error(`soil.bin holds ${pack.soil.byteLength} bytes, index.json map says ${M.w}x${M.h}`)
+  const half = (i) => { const t = new THREE.DataTexture(new Uint8Array(pack.soil, i * sw * sh, sw * sh), sw, sh, THREE.RedFormat); t.unpackAlignment = 1; t.needsUpdate = true; return t }
+  land.uniforms.uSoil.value = half(0); land.uniforms.uSnow.value = half(1)
+  land.uniforms.uSnow.value.minFilter = land.uniforms.uSnow.value.magFilter = THREE.LinearFilter
+  pack.backs = variant(pack, {}, { uMaps: { value: -1 } })
   if (all) land.uniforms.uOwn.value = index.sectors[0]
   packs.push(pack); drawn()
   for (const w of index.water) {
@@ -716,7 +751,7 @@ function frame(now) {
     p.y = Math.max(p.y + (Math.sin(pitch) * f + u) * speed, under() + CLEAR)
   }
   aim()
-  const made = lod()
+  const made = lod(dt)
   sky.position.copy(p); sea.position.set(p.x, 0, p.z); deep.position.set(p.x, -12, p.z)
   renderer.render(scene, camera)
   calm = !settle && made ? calm + 1 : 0
