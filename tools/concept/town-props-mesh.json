@@ -1,0 +1,646 @@
+{
+  "style": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated colour with some flair: warm honey and russet wood, accents painted in bright but weathered colours, dark iron fittings. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
+  "styles": {
+    "natural": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
+    "side": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, floating level, seen in flat side profile from exactly beside it, at its own height. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
+    "above": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. All the pieces whole, spread apart and uncropped, centred with a clear margin on all sides, standing on the floor, seen from high above, looking steeply down, so every piece shows its whole outline. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind."
+  },
+  "model": "black-forest-labs/flux-3-1-image",
+  "aspect": "1:1",
+  "px": 1024,
+  "images": [
+    {
+      "id": "sign-inn",
+      "mirror": {
+        "keep": "+z",
+        "at": 0
+      },
+      "tris": 500,
+      "group": "Shop signs",
+      "scope": "every biome",
+      "name": "Inn sign",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "Stands at the inn's door, its arm reaching out over the path, the board hanging from the arm so it faces along the path.",
+      "intent": "One sign for every inn on the island. The board's painted ground colour is the shop's colour (inn: deep red), so the five signs read apart by colour before the emblem. The board's front face is mirrored onto its back in the mesh and the texture.",
+      "prompt": "A 2.6 m tall shop sign: one sturdy, slightly crooked squared timber post with a thick arm out to one side at the top, braced by a short diagonal strut. A thick rectangular wooden board with a raised moulded frame hangs flat below the arm on two short, fat iron hooks, its face turned toward the viewer. The board is painted deep cherry red, with a big bold frothing tankard of ale painted on it in cream, gold and brown, filling the board."
+    },
+    {
+      "id": "sign-trading-post",
+      "mirror": {
+        "keep": "+z",
+        "at": 0
+      },
+      "tris": 500,
+      "group": "Shop signs",
+      "scope": "every biome",
+      "name": "Trading post sign",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "At the trading post's door. The emblem is a tied sack, the one sign the old set never had.",
+      "intent": "The red-and-white stripes of the trading post's awning run round the board's frame, tying the sign to the building's signature.",
+      "prompt": "A 2.6 m tall shop sign: one sturdy, slightly crooked squared timber post with a thick arm out to one side at the top, braced by a short diagonal strut. A thick rectangular wooden board hangs flat below the arm on two short, fat iron hooks, its face turned toward the viewer. The board's raised frame is painted in bold red and white stripes, and its middle is cream, with a big plump tied burlap sack painted on it in tan and brown, its neck tied with a red cord, filling the board."
+    },
+    {
+      "id": "sign-alchemist",
+      "mirror": {
+        "keep": "+z",
+        "at": 0
+      },
+      "tris": 500,
+      "group": "Shop signs",
+      "scope": "every biome",
+      "name": "Alchemist sign",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "At the alchemist's door: a round flask, the shop's emblem everywhere.",
+      "intent": "Bottle green ground, so it reads apart from the other four by colour alone.",
+      "prompt": "A 2.6 m tall shop sign: one sturdy, slightly crooked squared timber post with a thick arm out to one side at the top, braced by a short diagonal strut. A thick rectangular wooden board with a raised moulded frame hangs flat below the arm on two short, fat iron hooks, its face turned toward the viewer. The board is painted deep bottle green, with a big round-bellied potion flask painted on it in cream and gold, full of bright bubbling orange liquid, filling the board."
+    },
+    {
+      "id": "sign-enchanter",
+      "mirror": {
+        "keep": "-x",
+        "at": 0
+      },
+      "tris": 500,
+      "group": "Shop signs",
+      "scope": "every biome",
+      "name": "Enchanter sign",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "At the enchanter's door: a cut crystal on a deep blue-violet ground.",
+      "intent": "Its crystal glows faintly at night, like the crystal on the enchanter's own building.",
+      "prompt": "A 2.6 m tall shop sign: one sturdy, slightly crooked squared timber post with a thick arm out to one side at the top, braced by a short diagonal strut. A thick rectangular wooden board with a raised moulded frame hangs flat below the arm on two short, fat iron hooks, its face turned toward the viewer. The board is painted deep midnight blue, with a big faceted purple crystal painted on it in violet and lilac with a few small gold stars round it, filling the board."
+    },
+    {
+      "id": "sign-handler",
+      "mirror": {
+        "keep": "+z",
+        "at": 0
+      },
+      "tris": 500,
+      "group": "Shop signs",
+      "scope": "every biome",
+      "name": "Creature handler sign",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "At the handler's barn: a sketched creature, the handler's emblem everywhere.",
+      "intent": "A friendly round little beast rather than any one creature from the roster, so it never goes out of date.",
+      "prompt": "A 2.6 m tall shop sign: one sturdy, slightly crooked squared timber post with a thick arm out to one side at the top, braced by a short diagonal strut. A thick rectangular wooden board with a raised moulded frame hangs flat below the arm on two short, fat iron hooks, its face turned toward the viewer. The board is painted warm ochre yellow, with a big friendly round little four-legged creature with big ears and a curly tail painted on it in bold dark brown outline and cream, filling the board."
+    },
+    {
+      "id": "town-signpost",
+      "tris": 500,
+      "group": "Signs",
+      "scope": "every biome",
+      "name": "Town signpost",
+      "longestM": 2.4,
+      "aspect": "3:4",
+      "about": "On the roads at a town's exits and at forks: an arrow board pointing the way, with the town's name written on in a worn medieval hand by the game.",
+      "intent": "One friendly mesh used everywhere, the arrow left blank. The name is drawn onto it, so every town and road uses the same mesh. Should a fork need two or three arrows, the arrow can be split off as its own piece and stacked on one post.",
+      "prompt": "A 2.4 m tall road signpost: one sturdy, slightly crooked round timber post with a small pointed cap on top, and one long, thick wooden arrow board fixed across it near the top, pointing to the right, its point cut as a chunky arrowhead and its tail cut in a notch. The arrow board's face is plain smooth pale cream-painted wood with a thick weathered brown painted border, and it is completely blank. A few stones are heaped round the post's foot."
+    },
+    {
+      "id": "quest-board",
+      "tris": 800,
+      "group": "Signs",
+      "scope": "every biome",
+      "name": "Quest board",
+      "longestM": 2.6,
+      "about": "Where a town's people post their requests: the place to go for quests, near the town's centre or the inn.",
+      "intent": "A small roof over it makes it read as a place, not a plank. The notes are blank shapes in several paper colours; anything to read is the game's own interface.",
+      "prompt": "A 2.6 m wide village notice board: a broad wooden board in a thick frame standing on two sturdy posts, under a small steep pitched roof of red-painted shingles with overhanging eaves. Pinned all over the board are many blank paper notes and parchments in cream, pale yellow and pale blue, some curling at the corners, held by fat brass pins, with a red wax seal on one, and a small wooden ledge under the board. The papers are blank, with no writing."
+    },
+    {
+      "id": "barrel",
+      "tris": 500,
+      "group": "Everyday clutter",
+      "scope": "every biome",
+      "name": "Barrel",
+      "longestM": 0.9,
+      "about": "The most common thing in any town: outside the inn, by the trading post, beside houses.",
+      "intent": "Fat and friendly, with painted hoops, so it fits a jungle or desert village as well as a forest one.",
+      "prompt": "A 0.9 m tall fat wooden barrel with bulging honey-coloured staves, three thick hoops painted deep red, and a round wooden lid, standing upright."
+    },
+    {
+      "id": "crate",
+      "tris": 500,
+      "group": "Everyday clutter",
+      "scope": "every biome",
+      "name": "Crate",
+      "longestM": 0.8,
+      "about": "Goods outside the trading post, stacked by stalls and docks.",
+      "intent": "A painted stencil-like star on the side gives it flair without lettering.",
+      "prompt": "A 0.8 m wooden shipping crate made of thick chunky planks, with thick corner battens, a big painted mustard-yellow star on its side, and a lid nailed shut."
+    },
+    {
+      "id": "sack-pile",
+      "tris": 500,
+      "group": "Everyday clutter",
+      "scope": "every biome",
+      "name": "Pile of sacks",
+      "longestM": 1.3,
+      "about": "Grain and flour outside the trading post and the handler's barn.",
+      "intent": "Three sacks in one piece, so a pile costs one prop.",
+      "prompt": "A 1.3 m wide pile of three plump, overstuffed burlap sacks leaning on one another, their necks tied with thick red cord, one with a blue painted band, one spilling a little golden grain."
+    },
+    {
+      "id": "bucket",
+      "tris": 500,
+      "group": "Everyday clutter",
+      "scope": "every biome",
+      "name": "Bucket",
+      "longestM": 0.5,
+      "about": "By wells, troughs and doors.",
+      "intent": "Small and simple; one of the props that make the near ground feel used.",
+      "prompt": "A 0.5 m tall wooden bucket of thick staves with two painted blue iron hoops and a thick wooden handle arched over the top, standing upright."
+    },
+    {
+      "id": "basket",
+      "tris": 500,
+      "group": "Everyday clutter",
+      "scope": "every biome",
+      "name": "Basket of produce",
+      "longestM": 0.6,
+      "about": "Outside the trading post, by stalls and house doors.",
+      "intent": "A splash of colour where it stands. The weave is painted on a solid form, never open wicker.",
+      "prompt": "A 0.6 m wide round woven basket, its weave chunky and solid, heaped high with big shiny red apples and a few yellow pears.",
+      "smooth": [
+        {
+          "at": [
+            0,
+            0
+          ],
+          "r": 0.25,
+          "lip": 0.03,
+          "low": 0.12,
+          "blur": 0.05
+        }
+      ]
+    },
+    {
+      "id": "handcart",
+      "tris": 800,
+      "group": "Everyday clutter",
+      "scope": "every biome",
+      "name": "Handcart",
+      "longestM": 2.2,
+      "about": "Left by the trading post or a house: goods on the move.",
+      "intent": "Wheels and shafts are fat so they survive meshing.",
+      "prompt": "A 2.2 m long two-wheeled wooden handcart: a deep box bed painted faded blue, two big fat wooden wheels with thick spokes, two thick handles out the front resting on the ground, a few sacks and a crate in the bed."
+    },
+    {
+      "id": "water-trough",
+      "tris": 500,
+      "group": "Shop scenes",
+      "scope": "every biome",
+      "name": "Water trough",
+      "longestM": 1.8,
+      "about": "Beside the creature handler's barn and its pen.",
+      "intent": "Tells you at a glance that animals are kept here.",
+      "prompt": "A 1.8 m long wooden water trough of thick planks bound with dark iron bands, standing on two chunky legs, filled to the brim with clear blue water."
+    },
+    {
+      "id": "hay-bale",
+      "tris": 250,
+      "group": "Shop scenes",
+      "scope": "every biome",
+      "name": "Hay bale",
+      "longestM": 1.1,
+      "about": "Feed at the handler's barn and in yards; the town planner stacks and scatters them.",
+      "intent": "One bale, golden and chunky, cheap enough to pile up.",
+      "prompt": "One single chunky rectangular golden hay bale lying flat on the ground, bound with two thick red bands, its edges soft and rounded, its straw pressed smooth and solid. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "inn-table",
+      "tris": 800,
+      "group": "Shop scenes",
+      "scope": "every biome",
+      "name": "Inn table",
+      "longestM": 2,
+      "about": "Outside the inn, one or two of them: the town's place to sit.",
+      "intent": "Table, benches and tankards in one piece, so the scene costs one prop.",
+      "prompt": "A 2 m long chunky wooden trestle table with a bench along each side, all in one piece, with three big wooden tankards and a round loaf of bread on the table."
+    },
+    {
+      "id": "herb-pots",
+      "tris": 500,
+      "group": "Shop scenes",
+      "scope": "every biome",
+      "name": "Alchemist's herb pots",
+      "longestM": 1.1,
+      "about": "Outside the alchemist's door: what the potions are made from.",
+      "intent": "Bright odd plants in clay pots, so the alchemist's doorstep reads as different from a house's flowers.",
+      "prompt": "A 1.1 m wide cluster of four terracotta pots of different sizes, grouped together on a low wooden plank, growing odd bright herbs: one with fat purple bulbs, one with curly orange leaves, one with glowing teal berries and one with tall spiky green stalks."
+    },
+    {
+      "id": "crystal-cluster",
+      "tris": 500,
+      "group": "Shop scenes",
+      "scope": "every biome",
+      "name": "Crystal cluster",
+      "longestM": 1.2,
+      "about": "Purple crystals growing out of the ground by the enchanter's door.",
+      "intent": "The enchanter's signature brought down to the ground; it glows faintly at night.",
+      "prompt": "A 1.2 m tall cluster of big, chunky, faceted purple crystals of different sizes growing out of a low mound of grey rock, the crystals violet and lilac and slightly glowing from within."
+    },
+    {
+      "id": "treasure-chest",
+      "tris": 800,
+      "group": "Containers",
+      "scope": "every biome",
+      "name": "Treasure chest",
+      "longestM": 0.9,
+      "about": "The one chest of the game: storage in the inns, and treasure out in the wild and in wrecks.",
+      "intent": "Bright and inviting from across a room.",
+      "prompt": "A chunky closed treasure chest with a high rounded lid, its thick planks painted deep teal and a little scuffed, held by broad brass bands with fat rivets, big brass corner caps, a large round brass lock plate shaped like a sleepy sea creature's face, and one thick brass ring handle on each side lying flat against it. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "stump-rotting",
+      "tris": 500,
+      "group": "Wild",
+      "scope": "forest, swamp",
+      "name": "Rotting stump",
+      "longestM": 1.2,
+      "about": "On the forest floor and at the edge of clearings.",
+      "intent": "Replaces the grey photoreal stump with one in the new style.",
+      "prompt": "A broad old rotting tree stump, 1.2 m across at its roots: thick twisting roots gripping the ground, deep warm brown bark in fat ridges, a low jagged broken top around a shallow dark hollow, plump green moss cushions spilling over one side, and three chunky shelf mushrooms in bright orange and cream growing on its flank. Only this one object: no buildings, houses or scenery anywhere.",
+      "style": "natural"
+    },
+    {
+      "id": "bridge-stone",
+      "tris": 2000,
+      "group": "Structures",
+      "scope": "every biome",
+      "name": "Stone bridge",
+      "longestM": 17,
+      "aspect": "16:9",
+      "texPx": 512,
+      "structure": true,
+      "about": "Where a road crosses a river, 14 m from bank to bank.",
+      "intent": "A proper generated mesh in place of the one built by code. The road runs straight over it at a level width, so carts and players can cross.",
+      "prompt": "A long low old stone bridge seen from above one end, looking along it at an angle: three round arches, the middle one widest, on two thick piers with pointed bases, a gently humped cobbled road running over the top from end to end between two low thick parapet walls of big rounded warm grey and honey-coloured fieldstones with moss in the joints. A stout stone post with a fat round cap stands at each end of each parapet, four in all, and between each pair of posts the road is wide open, so a cart can roll straight on at one end and straight off at the other. No water, river banks, ground, lamps or people."
+    },
+    {
+      "id": "shipwreck",
+      "tris": 4000,
+      "group": "Structures",
+      "scope": "every coast",
+      "name": "Shipwreck",
+      "longestM": 22,
+      "aspect": "16:9",
+      "texPx": 512,
+      "structure": true,
+      "about": "The ship she came on, broken on the shore of the opening cove, and other wrecks along the coast.",
+      "intent": "The whole wreck is one asset: hull, ribs, mast and sail together, sunk a little into the beach.",
+      "prompt": "The rotting hulk of an old wooden sailing ship thrown up on a beach long ago, all in one solid piece: the fat round-bellied hull lies tipped far over on its side, its bare keel showing, the whole middle of its upper side smashed open into one huge dark ragged hole with a row of thick curved bare ribs standing up out of it like a whale's skeleton. Deck planks are missing, the stern is crushed and sagging, the one mast is snapped to a short thick stump, and a big torn cream sail lies slumped flat over the broken hull. A carved sea-serpent figurehead on the bow, faded red and cream paint peeling off grey weathered planks, green weed and barnacles along the keel. A dead ship that will never sail again."
+    },
+    {
+      "id": "bench",
+      "tris": 500,
+      "group": "Everyday clutter",
+      "scope": "every biome",
+      "name": "Bench",
+      "longestM": 1.6,
+      "about": "Beside house doors and round the well: somewhere to sit.",
+      "intent": "Fat legs and a thick seat; nothing to break in meshing.",
+      "prompt": "A 1.6 m long chunky wooden bench with a thick seat plank and four fat splayed legs, a cushion painted faded red resting on one end."
+    },
+    {
+      "id": "forest-well",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "forest",
+      "name": "Forest well",
+      "longestM": 2.6,
+      "about": "The centre of a forest village, where paths meet.",
+      "intent": "In the forest village's own materials: fieldstone, timber posts, and a little mossy roof like the houses'.",
+      "prompt": "A 2.6 m tall village well: a round wall of chunky rounded fieldstones 1.2 m across, two crooked timber posts carrying a small steep gabled roof of mossy green shingles with curled eaves, a thick wooden windlass with a wooden bucket resting on the stone rim. In a forest village of timber-framed houses with mustard-yellow plaster and mossy green roofs.",
+      "shaft": {
+        "at": [
+          0.02,
+          0.1,
+          0.02
+        ],
+        "r": 0.62,
+        "top": 0.6
+      },
+      "floors": [
+        {
+          "at": [
+            -0.59,
+            0.68,
+            0.08
+          ],
+          "r": 0.2,
+          "like": {
+            "at": [
+              -0.59,
+              0.79,
+              0.26
+            ],
+            "across": "x",
+            "r": 0.12
+          }
+        }
+      ]
+    },
+    {
+      "id": "forest-bear-statue",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "forest",
+      "name": "Bear statue",
+      "longestM": 2.2,
+      "about": "A big carved wooden bear standing up, the forest village's landmark by the well or the inn.",
+      "intent": "Something to remember the village by. Carved from one great trunk, so it is all one solid form.",
+      "prompt": "A 2.2 m tall statue of a friendly bear standing on its hind legs, carved from one great tree trunk, with chunky chisel marks, a painted red scarf round its neck and a wreath of yellow flowers on its head, standing on the trunk's own wide root base. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "forest-stall",
+      "tris": 1200,
+      "group": "Market",
+      "scope": "forest",
+      "name": "Market stall",
+      "longestM": 2.4,
+      "about": "Where villagers sell produce, near the centre.",
+      "intent": "Its awning is plain green and mustard, never red-and-white, which stays the trading post's signature.",
+      "prompt": "The same market stall as in the reference picture, identical in every part, colour and proportion and seen from the same angle: the timber posts with iron bands, the moss green awning with its mustard-yellow scalloped edge, the counter heaped with cabbages, pumpkins and round cheeses. The one change: the red brick base under it is gone entirely, so the wooden posts and plank walls stand directly on the plain grey floor.",
+      "from": {
+        "image": "town-props-mesh/forest-stall.jpg",
+        "crop": [
+          0,
+          0,
+          1024,
+          1024
+        ]
+      }
+    },
+    {
+      "id": "forest-fence",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Fence section",
+      "longestM": 2.5,
+      "about": "Round gardens, and the handler's pen, which the town planner lays from repeated sections.",
+      "intent": "Made to repeat in a line: posts at both ends, thick crooked rails.",
+      "prompt": "A 2.5 m long section of rustic split-rail fence: two thick crooked posts with pointed tops and just two thick crooked rails between them, one high and one low, a little bit of moss on the rails. In a forest village of timber-framed houses with mustard-yellow plaster and mossy green roofs."
+    },
+    {
+      "id": "forest-gate",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Garden gate",
+      "longestM": 1.8,
+      "about": "The way into a fenced garden or the handler's pen.",
+      "intent": "Fits between two fence sections.",
+      "prompt": "A 1.8 m wide wooden garden gate between two thick gate posts with round knobbed tops: a gate of thick planks with a diagonal brace, painted faded mustard yellow, a fat iron ring for a latch. In a forest village of timber-framed houses with mustard-yellow plaster and mossy green roofs."
+    },
+    {
+      "id": "forest-woodpile",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Woodpile",
+      "longestM": 1.8,
+      "about": "Against the side of a house: every forest home burns wood.",
+      "intent": "Under a little roof of its own, so it stands free of any wall.",
+      "prompt": "A 1.8 m wide neat stack of chunky split firewood logs showing their pale round ends, under a small lean-to roof of mossy green shingles on two posts. In a forest village of timber-framed houses with mustard-yellow plaster and mossy green roofs."
+    },
+    {
+      "id": "forest-chopping-block",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Chopping block",
+      "longestM": 1,
+      "about": "Beside the woodpile.",
+      "intent": "A small story: someone was splitting wood a moment ago.",
+      "prompt": "A thick round tree stump chopping block with an axe with a thick handle stuck in its top, and three chunky split logs lying beside it on the ground. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "forest-log-splitting",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Logs being split",
+      "longestM": 1.6,
+      "about": "In a yard, near the chopping block or the woodpile.",
+      "intent": "The second of the two wood-cutting scenes: logs waiting and logs done.",
+      "prompt": "Exactly five pieces of firewood on the floor. Two thick round logs stand upright on their cut ends, side by side, one taller than the other. In front of them, one thick round log lies on its side. Beside it lie two split logs, each a long half-round piece with its flat honey-coloured split face turned up to the sky and its bark underneath. Rough brown bark, bright honey-coloured wood with bold growth rings on the cut ends. No moss, no leaves, no axe, no tools, no metal.",
+      "style": "above"
+    },
+    {
+      "id": "forest-lantern-post",
+      "tris": 500,
+      "group": "Light",
+      "scope": "forest",
+      "name": "Lantern post",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "Along the village's paths and at its doors.",
+      "intent": "Lights the paths at night, so the glow is not only in windows. The lantern's panes glow amber.",
+      "prompt": "A 2.6 m tall crooked timber lantern post with a curled wooden arm at the top, a chunky iron lantern with glowing amber panes and a little pointed cap hanging from the arm on a fat iron hook. In a forest village of timber-framed houses with mustard-yellow plaster and mossy green roofs."
+    },
+    {
+      "id": "forest-laundry-rack",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Laundry rack",
+      "longestM": 2,
+      "about": "In a house's yard: washing drying in the sun.",
+      "intent": "Colour and life in a yard. Thick blankets over a solid rail, because a clothes line is too thin to mesh.",
+      "prompt": "A 2 m wide wooden drying rack: two A-shaped timber trestles joined by one thick rail, with three thick patchwork quilts and blankets draped over the rail in bright red, blue and yellow patches. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "forest-garden-bed",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Garden bed",
+      "longestM": 2.2,
+      "about": "Beside a house: a family's own garden.",
+      "intent": "Low and wide, so it fills the ground between houses without blocking the view. Empty: the town planner sets crops in it, each its own small mesh.",
+      "prompt": "A 2.2 m long empty raised garden bed: a low rectangular frame of thick crooked timber boards with chunky corner posts, filled nearly to the top with dark, crumbly, freshly raked bare soil in three soft long ridges. Nothing is planted in it: no vegetables, leaves, flowers or tools. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "crop-pumpkin",
+      "tris": 100,
+      "group": "Yards",
+      "scope": "every biome",
+      "name": "Pumpkin",
+      "longestM": 0.4,
+      "texPx": 128,
+      "about": "Set in garden beds and on stalls.",
+      "intent": "About 100 triangles, so a bed can hold a dozen.",
+      "prompt": "One fat round orange pumpkin with broad soft ribs and a short thick curled green stem, sitting flat on the ground. Only this one object: no buildings, houses or scenery anywhere.",
+      "style": "natural"
+    },
+    {
+      "id": "crop-cabbage",
+      "tris": 100,
+      "group": "Yards",
+      "scope": "every biome",
+      "name": "Cabbage",
+      "longestM": 0.35,
+      "texPx": 128,
+      "about": "Set in garden beds and on stalls.",
+      "intent": "One smooth closed ball of leaves; the leaf edges are painted, not modelled.",
+      "prompt": "One plump round green cabbage head, a smooth solid ball of tightly wrapped thick leaves with pale veins, sitting flat on two or three broad outer leaves pressed close against it. Only this one object: no buildings, houses or scenery anywhere.",
+      "style": "natural"
+    },
+    {
+      "id": "crop-carrot",
+      "tris": 100,
+      "group": "Yards",
+      "scope": "every biome",
+      "name": "Carrot in the ground",
+      "longestM": 0.3,
+      "texPx": 128,
+      "about": "Set in garden beds in rows.",
+      "intent": "What shows above the soil: the carrot's shoulder under a solid tuft.",
+      "prompt": "One very fat, stubby orange carrot standing upright, as wide as it is tall, with three soft rounded ridges round it and a flat cut bottom, and on top one thick solid tuft of leaves sculpted as a few big rounded green lobes leaning together. It fills the whole picture, from the bottom edge to the top. No soil, no mound, nothing else.",
+      "style": "natural"
+    },
+    {
+      "id": "forest-flower-tub",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Flower tub",
+      "longestM": 0.9,
+      "about": "By house doors and the inn.",
+      "intent": "The cheapest bright colour a village can have. The flowers sit low and close together, one solid mound with no gaps under the petals, so the mesh can close over them.",
+      "prompt": "A half barrel used as a planter, its thick staves banded with mustard-painted hoops, filled to the rim with one low, solid, rounded cushion of closely packed chunky flowers in red, yellow and white with no gaps between them: flat thick petals pressed down tight against dark green leaves and soil, nothing trailing over the rim and nothing standing up on stems. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "forest-beehives",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Beehives",
+      "longestM": 1.6,
+      "about": "At the edge of the village or behind a house.",
+      "intent": "Echoes the beehive house; a forest village keeps bees. The roof is one plain slab, so the three skeps carry the picture.",
+      "prompt": "Three round domed straw beehive skeps of coiled golden straw, each with a little dark entrance hole, standing in a row on a thick wooden bench, under one plain, thick, slightly crooked lean-to roof: a single flat slanted slab of planks with a coat of moss, held up by four chunky posts. No little houses, gables, windows or carvings on the roof. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "forest-chicken-coop",
+      "tris": 800,
+      "group": "Yards",
+      "scope": "forest",
+      "name": "Chicken coop",
+      "longestM": 1.8,
+      "about": "Behind a house.",
+      "intent": "A tiny house beside a house: charming at no cost. Solid walls, no wire mesh.",
+      "prompt": "A 1.8 m long small wooden chicken coop like a tiny crooked house on four short stubby legs, with a steep mossy green shingle roof, mustard-yellow plank walls, a little round door and a wooden ramp with thick cleats down to the ground. In a forest village of timber-framed houses with mustard-yellow plaster and mossy green roofs."
+    },
+    {
+      "id": "forest-cider-press",
+      "tris": 800,
+      "group": "Market",
+      "scope": "forest",
+      "name": "Cider press",
+      "longestM": 1.8,
+      "about": "Near the inn or a farmhouse: the forest villages press apples.",
+      "intent": "A quirk only the forest has, and a hint of what the inn pours.",
+      "prompt": "A 1.8 m tall wooden apple cider press: a thick timber frame with a big wooden screw and a cross handle on top, a slatted wooden tub of red apples below, and a small wooden bucket at its spout. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "forest-boat",
+      "tris": 800,
+      "group": "Shore",
+      "scope": "forest",
+      "name": "Boat on trestles",
+      "longestM": 3.5,
+      "about": "On the shore or by a house near the water: human villages are within 1 km of the sea.",
+      "intent": "A rowing boat set up on trestles to be mended, so it reads as kept and not wrecked.",
+      "prompt": "A 3.5 m long chunky wooden rowing boat standing upright, set high on two stout wooden trestles, its open inside a plain shallow hollow with two thick bench seats, its thick plank hull painted faded green with a bold red stripe under the rim, and two thick loose planks leaning against its side. No oars, ropes, pots or tools. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "forest-drying-rack",
+      "tris": 800,
+      "group": "Shore",
+      "scope": "forest, swamp",
+      "name": "Fish-drying rack",
+      "longestM": 4,
+      "about": "On the shore, where the village dries its catch.",
+      "intent": "The rack alone. Fish hang on it as small separate pieces, placed at random.",
+      "prompt": "A 4 m long empty drying rack: three crooked A-frames of thick rough timber poles joined by one thick long pole along the top and one lower thick pole on each side, the joints bound with fat rope lashings, pegs along the poles. Nothing hangs on it: no fish, nets or cloth. Coloured in honey timber, mustard yellow and moss green. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "jungle-drying-rack",
+      "tris": 800,
+      "group": "Shore",
+      "scope": "jungle",
+      "name": "Bamboo drying rack",
+      "longestM": 3,
+      "about": "On the shore, where the village dries its catch.",
+      "intent": "The rack alone. Fish hang on it as small separate pieces, placed at random.",
+      "prompt": "A 3 m long empty drying rack of thick golden-green bamboo: two chunky bamboo A-frames joined by three thick bamboo rails, the joints bound with fat bright red and turquoise woven lashings. Nothing hangs on it: no fish, fruit, feathers or cloth. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "drying-fish",
+      "tris": 100,
+      "group": "Shore",
+      "scope": "every biome",
+      "name": "Drying fish",
+      "longestM": 0.5,
+      "texPx": 128,
+      "about": "Hung by the tail along any drying rack.",
+      "intent": "One fish, cheap enough to hang a dozen.",
+      "prompt": "One slim silver-blue fish with a coral pink belly, lying level with its nose to the right and its tail to the left. A smooth simple body shaped like a long almond, one plain round eye, one low fin along its back, one short fin under its belly, and one simple forked tail fin. No other fins. Only this one object.",
+      "style": "side"
+    },
+    {
+      "id": "net-pile",
+      "tris": 500,
+      "group": "Shore",
+      "scope": "every biome",
+      "name": "Pile of fishing nets",
+      "longestM": 1.4,
+      "about": "On the shore by the boats and racks.",
+      "intent": "The catch at a glance. The netting is one solid heap with the mesh painted on, so it costs few triangles.",
+      "prompt": "A soft heaped mound of teal-green fishing net, one solid rounded pile with the net pattern lying flat on its folds, with five fat round wooden floats painted red, white and yellow resting on it and one wooden bucket-shaped basket half sunk in its side. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "fish-crate",
+      "tris": 500,
+      "group": "Shore",
+      "scope": "every biome",
+      "name": "Crate of fish",
+      "longestM": 0.9,
+      "about": "On the shore, at docks and beside market stalls.",
+      "intent": "What the village lives on, in one bright box.",
+      "prompt": "A low open wooden crate of thick boards painted faded sea-blue, filled level to the top with one closely packed layer of plump silver, teal and coral pink fish lying side by side, smooth and pressed together, with one big fat orange crab on top. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "swamp-fence",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "swamp",
+      "name": "Wattle fence",
+      "longestM": 3,
+      "aspect": "16:9",
+      "about": "Runs along gardens and paths, repeated end to end.",
+      "intent": "Plain, because it repeats. Skulls and charms are separate pieces, set on a few of the stakes.",
+      "prompt": "A 3 m long straight section of low woven wattle fence, seen from the front: four thick crooked stakes with fat, rounded, closely woven willow rods between them in one solid panel with no gaps, the stake tops cut to blunt points and touched with faded teal paint. No skulls, bones, charms or ornaments. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "jungle-hammock",
+      "tris": 1000,
+      "group": "Yards",
+      "scope": "jungle",
+      "name": "Hammock",
+      "longestM": 3,
+      "aspect": "16:9",
+      "about": "By a house door or between trees.",
+      "intent": "An empty sling of one thick cloth, so nothing lies over anything else.",
+      "prompt": "A 3 m long empty hammock: one thick, smooth, solid sling of woven cloth in broad turquoise, coral and mustard stripes hanging in a low curve between two chunky crooked wooden posts on wide flat wooden feet, each end gathered into one fat rope wound round its post. Nothing lies in or over the hammock: no blanket, pillow, netting or fringe. Only this one object: no buildings, houses or scenery anywhere."
+    }
+  ]
+}

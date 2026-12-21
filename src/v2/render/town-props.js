@@ -23,7 +23,7 @@ export const TOWN_PROPS = {
   handcart: { size: 2.4 },
   trough: { size: 1.8 },
   bench: { size: 1.6 },
-  'lantern-post': { size: 2.6 },
+  'forest-lantern-post': { size: 2.6 },
   'forest-well': { size: 2.5 },
   'forest-stall': { size: 3.0 },
   'swamp-stall': { size: 3.0 },
@@ -47,39 +47,42 @@ export const TOWN_PROPS = {
   'snow-sled': { size: 2.2 },
   'snow-hide-frame': { size: 2.5 },
   'snow-ski-rack': { size: 2.0 },
-  'sign-tankard': { size: 2.6 },
-  'sign-flask': { size: 2.6 },
-  'sign-anvil': { size: 2.6 },
-  'sign-crystal': { size: 2.6 },
-  'sign-creature': { size: 2.6 },
-  'sign-sack': { size: 2.6 },
+  'sign-inn': { size: 2.6 },
+  'sign-trading-post': { size: 2.6 },
+  'sign-alchemist': { size: 2.6 },
+  'sign-enchanter': { size: 2.6 },
+  'sign-handler': { size: 2.6 },
   mailbox: { size: 1.5 },
-  'bench-handler-pen': { size: 4.0 },
+  'treasure-chest': { size: 0.9 },
+  'forest-fence': { size: 2.5 },
+  'swamp-fence': { size: 3.0 },
+  'jungle-fence': { size: 3.0 },
+  'canyon-fence': { size: 3.0 },
   'forest-boat': { size: 5.0 },
   'forest-drying-rack': { size: 4.0 },
   'forest-woodpile': { size: 2.0 },
   'forest-chopping-block': { size: 0.8 },
   'swamp-punt': { size: 4.5 },
-  'swamp-net-rack': { size: 4.0 },
   'jungle-outrigger': { size: 6.0 },
   'jungle-dugout': { size: 4.5 },
   'jungle-drying-rack': { size: 3.0 },
   'desert-boat': { size: 5.5 },
-  'fish-trap': { size: 1.0 },
+  'net-pile': { size: 1.4 },
+  'fish-crate': { size: 0.9 },
   'rope-coil': { size: 0.6 },
   // The shop benches stand indoors, for render/town-interior.js to load through loadProp; the keeper works from local -z.
   'bench-inn-bar': { size: 3.0 },
   'bench-alchemist': { size: 2.0 },
   'bench-enchanter': { size: 1.8 },
 }
-// Each biome's kit (list.md per coast): doorstep clutter, the door piece a house may take in place of its bench, the market's [id, count]s round the clearing, and the landing's boats (one each) and its [id, count]s along the shore.
+// Each biome's kit (list.md per coast): the fence that runs round the handler's pen, doorstep clutter, the door piece a house may take in place of its bench, the market's [id, count]s round the clearing, and the landing's boats (one each) and its [id, count]s along the shore.
 export const KITS = {
-  forest: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'], door: null, trough: true, market: [['forest-well', 1], ['forest-stall', 1], ['lantern-post', 3], ['bench', 2], ['handcart', 1]], boats: ['forest-boat', 'forest-boat'], shore: [['forest-drying-rack', 1], ['fish-trap', 2], ['rope-coil', 1], ['barrel', 1], ['lantern-post', 1]] },
-  swamp: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]], boats: ['swamp-punt', 'swamp-punt'], shore: [['swamp-net-rack', 1], ['swamp-mooring-post', 2], ['fish-trap', 2], ['rope-coil', 1]] },
-  jungle: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]], boats: ['jungle-dugout', 'jungle-outrigger'], shore: [['jungle-drying-rack', 1], ['fish-trap', 2], ['rope-coil', 1], ['jungle-torch', 1]] },
-  desert: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]], boats: ['desert-boat'], shore: [['fish-trap', 2], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
-  canyon: { clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['canyon-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]], boats: ['forest-boat'], shore: [['canyon-brazier', 1], ['fish-trap', 2], ['rope-coil', 1]] },
-  snow: { clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket'], door: 'snow-ski-rack', trough: false, market: [['snow-cauldron', 1], ['forest-stall', 1], ['lantern-post', 3], ['snow-hide-frame', 1], ['bench', 2], ['snow-sled', 1]], boats: ['forest-boat'], shore: [['fish-trap', 1], ['rope-coil', 1], ['barrel', 1]] },
+  forest: { fence: 'forest-fence', clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'], door: null, trough: true, market: [['forest-well', 1], ['forest-stall', 1], ['forest-lantern-post', 3], ['bench', 2], ['handcart', 1]], boats: ['forest-boat', 'forest-boat'], shore: [['forest-drying-rack', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['barrel', 1], ['forest-lantern-post', 1]] },
+  swamp: { fence: 'swamp-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]], boats: ['swamp-punt', 'swamp-punt'], shore: [['forest-drying-rack', 1], ['swamp-mooring-post', 2], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
+  jungle: { fence: 'jungle-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]], boats: ['jungle-dugout', 'jungle-outrigger'], shore: [['jungle-drying-rack', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['jungle-torch', 1]] },
+  desert: { fence: 'canyon-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]], boats: ['desert-boat'], shore: [['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
+  canyon: { fence: 'canyon-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['canyon-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]], boats: ['forest-boat'], shore: [['canyon-brazier', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
+  snow: { fence: 'forest-fence', clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket'], door: 'snow-ski-rack', trough: false, market: [['snow-cauldron', 1], ['forest-stall', 1], ['forest-lantern-post', 3], ['snow-hide-frame', 1], ['bench', 2], ['snow-sled', 1]], boats: ['forest-boat'], shore: [['net-pile', 1], ['rope-coil', 1], ['barrel', 1]] },
 }
 // The landing: the nearest waterline out of LANDING rays from the centre, at most `reach` m past the town's radius, whose ground rises under `fall` m over the `back` m inland of it. Its props stand where the ground is `lift` m over the water (wet) and falls under `tilt` m across them, the shore row `row` m inland.
 const LANDING = { rays: 64, reach: 120, back: 6, fall: 2.5, lift: 0.3, tilt: 0.6, row: [3, 9] }
@@ -148,8 +151,23 @@ export function townPropSlots(town, { foot, ground, wet, level }) {
     return true
   }
 
-  // The creature handler's pen on its yard slot.
-  for (const p of town.slots) if (p.kind === 'pen') tryPut('bench-handler-pen', p.x, p.z, p.yaw, null, 'authored')
+  // A yaw laying the prop's long side along (ax, az).
+  const along = (id, ax, az) => (foot[id].hx >= foot[id].hz ? Math.atan2(-az, ax) : Math.atan2(ax, az))
+
+  // The creature handler's pen on its yard slot: the biome's fence along the yard's back and two sides, each side a run of whole fences, the front (local +z) open.
+  for (const p of town.slots) {
+    if (p.kind !== 'pen') continue
+    const id = kit.fence
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw)
+    for (const [lx, lz, len, ux, uz] of [[0, -p.d / 2, p.w, 1, 0], [-p.w / 2, 0, p.d, 0, 1], [p.w / 2, 0, p.d, 0, 1]]) {
+      const n = Math.max(1, Math.round(len / TOWN_PROPS[id].size))
+      for (let k = 0; k < n; k++) {
+        const u = ((k + 0.5) / n - 0.5) * len
+        const x = p.x + (lx + ux * u) * c + (lz + uz * u) * s, z = p.z - (lx + ux * u) * s + (lz + uz * u) * c
+        tryPut(id, x, z, along(id, ux * c + uz * s, uz * c - ux * s), null, 'authored')
+      }
+    }
+  }
 
   // The woodcutter's pile on its work, its logs (the mesh's z) along the work's x, and the chopping block on the stump spot (TRADES.woodpile).
   for (const w of town.works) {
@@ -157,15 +175,6 @@ export function townPropSlots(town, { foot, ground, wet, level }) {
     tryPut('forest-woodpile', w.x, w.z, w.yaw + Math.PI / 2, null, 'authored')
     const [x, z] = toWorld(w.x, w.z, w.yaw, 0, TRADES.woodpile.stump)
     tryPut('forest-chopping-block', x, z, w.yaw + rand() * Math.PI * 2, null, 'authored')
-  }
-
-  // The smithy's sign on the ground at its front corner, where render/trades.js hangs its board.
-  for (const w of town.works) {
-    if (w.sign === undefined) continue
-    const id = `sign-${w.sign}`
-    const S = TRADES.smithy
-    const [x, z] = toWorld(w.x, w.z, w.yaw, -S.w / 2 - 0.3 - foot[id].hx, S.d / 2 + foot[id].hz + 0.2)
-    tryPut(id, x, z, w.yaw, w.box)
   }
 
   // Doorsteps: a shop's sign at the door's wider side, then a little cluster against the front wall to one side of the door, both sides at an inn.
@@ -250,8 +259,6 @@ export function townPropSlots(town, { foot, ground, wet, level }) {
       break
     }
   }
-  // A yaw laying the prop's long side along (ax, az).
-  const along = (id, ax, az) => (foot[id].hx >= foot[id].hz ? Math.atan2(-az, ax) : Math.atan2(ax, az))
   const beam = Math.max(...kit.boats.map((id) => Math.min(foot[id].hx, foot[id].hz)))
   // Boat k of the kit beached at the waterline, slid up the beach until it fits.
   const beach = (at, ux, uz, k) => {

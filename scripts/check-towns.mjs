@@ -339,7 +339,7 @@ const farms = towns.flatMap((town) => town.works.filter((w) => w.kind === 'field
 const inner = farms.filter(({ town, home }) => Math.hypot(home.x - town.x, home.z - town.z) < 0.6 * Math.max(...town.buildings.map((b) => Math.hypot(b.x - town.x, b.z - town.z))))
 check(farms.length >= towns.length && inner.length === 0 && farms.every(({ w }) => w.rows.length >= 4), 'farms stand on the outskirts, each field with its carrot rows', `${farms.length} fields, ${inner.length} inward`)
 {
-  const SIGN = { potions: 'flask', enchanter: 'crystal', handler: 'creature' }
+  const SIGN = { potions: 'alchemist', enchanter: 'enchanter', handler: 'handler' }
   const share = Object.keys(SIGN).map((k) => towns.filter((town) => town.buildings.some((b) => b.trade === k && b.sign === SIGN[k])).length / towns.length)
   check(share.every((s) => s > 0.5 && s < 0.85), 'most towns but not all hang a potion master\'s, enchanter\'s and creature handler\'s sign', share.map((s) => s.toFixed(2)).join(' '))
   const badPen = towns.filter((town) => {

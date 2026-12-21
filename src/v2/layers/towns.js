@@ -501,7 +501,7 @@ function layoutTown(site, index, streets, ctx) {
     }
     if (best !== null) {
       const [hi, lo] = seat(best.x, best.z, best.yaw, -hx, hx, -hz, hz)
-      works.push({ kind: 'smithy', id: `${id}-smithy`, x: best.x, z: best.z, y: hi, yaw: best.yaw, box: best.box, plinth: lo - hi - 0.3, anvils: rand() < 0.5 ? 1 : 2, sign: 'anvil' })
+      works.push({ kind: 'smithy', id: `${id}-smithy`, x: best.x, z: best.z, y: hi, yaw: best.yaw, box: best.box, plinth: lo - hi - 0.3, anvils: rand() < 0.5 ? 1 : 2 })
       rMax = Math.max(rMax, best.r)
     }
   }
@@ -658,7 +658,7 @@ function layoutTown(site, index, streets, ctx) {
     farms.push({ home, field: wi })
   }
 
-  // Signs and shop trades: every town has an inn, which hangs its tankard (a town whose inn found no room makes its grandest house the inn); the grandest house left becomes the trading post (hanging a sack); each of the other shops opens with chance TRADES.shops, rolled off the town alone so the roll moves nothing else, or with certainty when `site.force` names it (layoutTowns' biome spread). The potion master and then the enchanter keep the grandest cottages left (the enchanter a longhouse if none is), and the creature handler the grandest free house with a pen's yard beside it. Each shop's keeper lives in its house (shops/roles.js KEEPER_BODY).
+  // Signs and shop trades: every town has an inn, which hangs its sign (a town whose inn found no room makes its grandest house the inn); the grandest house left becomes the trading post (its own sign); each of the other shops opens with chance TRADES.shops, rolled off the town alone so the roll moves nothing else, or with certainty when `site.force` names it (layoutTowns' biome spread). The potion master and then the enchanter keep the grandest cottages left (the enchanter a longhouse if none is), and the creature handler the grandest free house with a pen's yard beside it. Each shop's keeper lives in its house (shops/roles.js KEEPER_BODY).
   const shopRand = mulberry32(hash32(seed, 8893, index))
   const opens = Object.fromEntries(['potions', 'enchanter', 'handler'].map((k) => [k, shopRand() < TRADES.shops[k] || (site.force ?? []).includes(k)]))
   if (smithHome !== null) buildings[smithHome].trade = 'smith'
@@ -668,15 +668,15 @@ function layoutTown(site, index, streets, ctx) {
     const grand = buildings.filter((b) => b.trade === undefined && b.kind !== 'hut').sort((p, q) => GRANDEUR.indexOf(p.kind) - GRANDEUR.indexOf(q.kind))
     if (grand.length > 0) inns.push(grand[0])
   }
-  for (const b of inns) Object.assign(b, { trade: 'inn', sign: 'tankard' })
+  for (const b of inns) Object.assign(b, { trade: 'inn', sign: 'inn' })
   const freeOf = (kind) => buildings.findIndex((b) => b.kind === kind && b.trade === undefined)
   const post = buildings.map((b, i) => [b, i]).filter(([b]) => b.trade === undefined && b.kind !== 'hut').sort(([p], [q]) => GRANDEUR.indexOf(p.kind) - GRANDEUR.indexOf(q.kind))[0] ?? buildings.map((b, i) => [b, i]).find(([b]) => b.trade === undefined)
   if (post === undefined) throw new Error(`layoutTown: ${id} has no house for its trading post`)
-  Object.assign(post[0], { trade: 'trader', sign: 'sack' })
+  Object.assign(post[0], { trade: 'trader', sign: 'trading-post' })
   const potions = opens.potions ? freeOf('cottage') : -1
-  if (potions >= 0) Object.assign(buildings[potions], { trade: 'potions', sign: 'flask' })
+  if (potions >= 0) Object.assign(buildings[potions], { trade: 'potions', sign: 'alchemist' })
   const enchanter = !opens.enchanter ? -1 : freeOf('cottage') >= 0 ? freeOf('cottage') : freeOf('longhouse')
-  if (enchanter >= 0) Object.assign(buildings[enchanter], { trade: 'enchanter', sign: 'crystal' })
+  if (enchanter >= 0) Object.assign(buildings[enchanter], { trade: 'enchanter', sign: 'enchanter' })
   const PN = TRADES.pen
   for (const [i, b] of opens.handler ? buildings.entries() : []) {
     if (b.trade !== undefined) continue
@@ -690,7 +690,7 @@ function layoutTown(site, index, streets, ctx) {
       return !f.wet && f.fall <= PN.range
     })
     if (yard === undefined) continue
-    Object.assign(b, { trade: 'handler', sign: 'creature' })
+    Object.assign(b, { trade: 'handler', sign: 'handler' })
     works.push({ kind: 'pen', id: `${id}-pen`, x: yard.x, z: yard.z, y: ground(yard.x, yard.z), yaw: b.yaw, box: yard.box, home: i })
     break
   }

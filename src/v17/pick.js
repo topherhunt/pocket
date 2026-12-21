@@ -2,6 +2,7 @@
 const key = (l, x, z) => `${l},${Math.round(x * 4)},${Math.round(z * 4)}`
 const gap = (a, p, b) => Math.max(a - p, 0, p - b)
 
+export const OVER = 4 // metres past its own border a pack is drawn, where packs stand side by side
 const BUDGET = 46000, SEES = 94 // the most triangles one eye may have before it whichever way it turns, and how wide it sees (degrees)
 const EASE = 0.88, TURNS = 24 // how far each level is drawn in, again and again, until a view fits; and how many ways of turning are counted
 

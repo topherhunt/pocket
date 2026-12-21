@@ -22,7 +22,7 @@ const PASS = 0.55 // how fast (m per m along it) a ledge passes from one class t
 const BLOCK = 16 // the ground is settled in blocks this many cells wide, and only where something moves
 const WELD = 0.4 // a step under this is no ledge: the floors run together
 const NECK = 1.25 // half the narrowest ground kept (m)
-const WILD = 26 // how wide (m) a slab of wild rock is
+const WILD = 26, LAPS = 38 // how wide (m) a slab of wild rock is, and how far past the plan one is followed
 const BEACH = [1.5, 16] // a floor lower than this (m) at the plan's edge runs out to the land past it over this far (m); a higher one ends in a wall
 const GATE = [-0.55, 0.55] // the same for the steps of a gate, which must be climbed however the floors either side of it slope
 const SUNK = -1.7 // the sea's bed lies at least this deep (m), so that none of it reads as ground to wade
@@ -42,16 +42,20 @@ export function rasterize(plan, { within, box }) {
   const C = makeColumn()
   // The land without its coast rocks: those are slabs here. Grain 3 is too coarse for them, so the finer jitter it leaves out is put back.
   const bare = (x, z) => { world.grain(3); return world.T(x, z, 'coast') + world.jitter(x, z, 1.5, 3) }
+  /** What the plan holds at (x, z), left in C: its floor's height there, or the sea bed's where it has none (r[0] < 0). */
+  const read = (x, z) => {
+    const near = smoothstep(BARE[0], BARE[1], world.coast(x, z)), bed = near ? bare(x, z) : 0
+    plan.grain(RES); plan.column(x, z, C)
+    if (C.r[0] >= 0 && near === 1 && bed < -WADE - 0.4) C.r[0] = SEA
+    return C.r[0] < 0 ? bed : rooms.water[C.r[0]] ? C.f[0] : lerp(C.f[0], bed, near * smoothstep(BARE[2], BARE[3], bed))
+  }
   for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
     const x = x0 + i * RES, z = z0 + j * RES
     if (!within(x, z)) continue
-    const sea = world.coast(x, z)
-    if (sea < -14 || x < box.x0 - OFF || x > box.x1 + OFF || z < box.z0 - OFF || z > box.z1 + OFF) continue
-    const near = smoothstep(BARE[0], BARE[1], sea), bed = near ? bare(x, z) : 0
-    plan.grain(RES); plan.column(x, z, C)
-    if (C.r[0] < 0 || (near === 1 && bed < -WADE - 0.4)) { room[k] = SEA; y[k] = bed; continue }
+    if (world.coast(x, z) < -14 || x < box.x0 - OFF || x > box.x1 + OFF || z < box.z0 - OFF || z > box.z1 + OFF) continue
+    y[k] = read(x, z)
+    if (C.r[0] < 0) { room[k] = SEA; continue }
     room[k] = C.r[0]; wl[k] = rooms.water[C.r[0]] || 0
-    y[k] = wl[k] ? C.f[0] : lerp(C.f[0], bed, near * smoothstep(BARE[2], BARE[3], bed))
     for (let q = 1; q < Math.min(3, C.n); q++) { other[k * 2 + q - 1] = C.r[q]; otherY[k * 2 + q - 1] = C.f[q] }
   }
   // Past the plan stands the land itself, sampled every fourth cell.
@@ -65,7 +69,7 @@ export function rasterize(plan, { within, box }) {
     }
   }
   const G = { w, h, n, x0, z0, room, y, wl, count: rooms.n, biome: Uint8Array.from(rooms.biome), S }
-  cutWild(G, rooms)
+  cutWild(G, rooms, (k) => { const v = read(x0 + (k % w) * RES, z0 + Math.floor(k / w) * RES); return C.r[0] >= 0 && rooms.rock[C.r[0]] === 1 ? v : NaN })
   shoals(G, world)
   setRocks(G, world, plan.seed * 1000 + 207, bare)
   clean(G, other, otherY)
@@ -125,21 +129,26 @@ export function runOut(G) {
   for (let k = 0; k < n; k++) if (room[k] < 0 && M[k] > 0) { const v = y[k] + (N[k] / M[k]) * (1 - smoothstep(0, BEACH[1], Math.sqrt(d[k]) * RES)); y[k] = room[k] === SEA ? Math.min(v, SUNK) : v }
 }
 
-/** Wild rock, the land no room took, is slabs too: each piece a plane fitted to it, no steeper than a floor. A wide piece, such as a mesa top, is cut into rooms of about WILD metres first. */
-function cutWild(G, rooms) {
-  const { w, h, room, y, S } = G, wild = (k) => room[k] >= 0 && rooms.rock[room[k]] === 1, whole = pieces(w, h, wild, () => true), cell = new Int32Array(G.n)
-  for (let k = 0; k < G.n; k++) {
+/** Wild rock, the land no room took, is slabs too: each piece a plane fitted to it, no steeper than a floor. A wide piece, such as a mesa top, is cut into rooms of about WILD metres first. past(k): its height at a cell past the plan's edge, NaN where there is none: a piece the edge cuts is fitted whole, so that the next sector's bake lays it the same. */
+function cutWild(G, rooms, past) {
+  const { w, h, n, room, S } = G, y = G.y.slice(), rock = Uint8Array.from(room, (r) => (r >= 0 && rooms.rock[r] === 1 ? 1 : 0)), { d } = distances(Uint8Array.from(room, (r) => (r === OUT ? 0 : 1)), w, h), seen = new Uint8Array(n)
+  for (const st = Array.from(rock.keys()).filter((k) => rock[k]); st.length;) {
+    const k = st.pop()
+    for (const l of [k - 1, k + 1, k - w, k + w]) { if (room[l] !== OUT || seen[l] || d[l] > (LAPS / RES) ** 2) continue; seen[l] = 1; const v = past(l); if (Number.isNaN(v)) continue; y[l] = v; rock[l] = 1; st.push(l) }
+  }
+  const wild = (k) => rock[k] === 1, whole = pieces(w, h, wild, () => true), cell = new Int32Array(n)
+  for (let k = 0; k < n; k++) {
     if (whole.of[k] < 0 || whole.size[whole.of[k]] < (1.2 * WILD * WILD) / RES ** 2) continue
     cell[k] = cellOf(G, k, S + 61)
   }
   const P = pieces(w, h, wild, (a, b) => cell[a] === cell[b]), m = P.size.length
   if (!m) return
   const s = Array.from({ length: m }, () => new Float64Array(9)), bio = new Uint8Array(m)
-  for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0) continue; const i = (k % w) * RES, j = Math.floor(k / w) * RES, a = s[p]; a[0]++; a[1] += i; a[2] += j; a[3] += y[k]; bio[p] = rooms.biome[room[k]] }
+  for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0) continue; const i = (k % w) * RES, j = Math.floor(k / w) * RES, a = s[p]; a[0]++; a[1] += i; a[2] += j; a[3] += y[k]; if (room[k] >= 0) bio[p] = rooms.biome[room[k]] }
   for (const a of s) { a[1] /= a[0]; a[2] /= a[0]; a[3] /= a[0] }
   for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0) continue; const a = s[p], i = (k % w) * RES - a[1], j = Math.floor(k / w) * RES - a[2], v = y[k] - a[3]; a[4] += i * i; a[5] += i * j; a[6] += j * j; a[7] += i * v; a[8] += j * v }
   const plane = s.map((a) => { const d = a[4] * a[6] - a[5] * a[5] || 1; let gx = (a[7] * a[6] - a[8] * a[5]) / d, gz = (a[8] * a[4] - a[7] * a[5]) / d; const l = Math.hypot(gx, gz), c = l > 0.3 ? 0.3 / l : 1; return [gx * c, gz * c] })
-  for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0) continue; const a = s[p]; room[k] = G.count + p; y[k] = a[3] + plane[p][0] * ((k % w) * RES - a[1]) + plane[p][1] * (Math.floor(k / w) * RES - a[2]) }
+  for (let k = 0; k < G.n; k++) { const p = P.of[k]; if (p < 0 || room[k] < 0) continue; const a = s[p]; room[k] = G.count + p; G.y[k] = a[3] + plane[p][0] * ((k % w) * RES - a[1]) + plane[p][1] * (Math.floor(k / w) * RES - a[2]) }
   G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += m
 }
 
@@ -426,18 +435,26 @@ export function relax(G, E, firm, { sweeps = 60, only = null } = {}) {
   return s
 }
 
-/** Where a room's borders hold it steeper than a floor may lie, they give way rather than the floor: they open until it lies right, and each is read again as the ledge it then makes. Gates give way only once nothing else will. Returns the ground left steep, round by round (cells). */
-export function giveWay(G, E, firm, rounds = 5) {
+/** The border ledge e lies on, whichever side is asked. */
+export const pairOf = ({ room }, E, e) => { const a = room[E.a[e]], b = room[E.b[e]]; return Math.min(a, b) * 2 ** 20 + Math.max(a, b) }
+
+/** Where a room's borders hold it steeper than a floor may lie, they give way rather than the floor: they open until it lies right, and each is read again as the ledge it then makes. Gates give way only once nothing else will, and one border of each steep piece whose gate did is then added to shy, for join() to leave apart. Returns the ground left steep, round by round (cells). */
+export function giveWay(G, E, firm, rounds = 5, shy = null) {
   const { w, h, room, y } = G, left = []
   for (let i = 0; i < rounds; i++) {
     const on = steep(G)
     left.push(on.reduce((a, v) => a + v, 0))
     if (!left[i]) break
-    const { d, near } = distances(on, w, h), was = rules(E), open = []
+    const { d, near } = distances(on, w, h), was = rules(E), open = [], P = shy && pieces(w, h, (k) => on[k] === 1, () => true), worst = new Map()
     for (let e = 0; e < E.n; e++) {
       if (E.slide[e] || (E.pin[e] && i < GIVE.gates)) continue
-      for (const k of [E.a[e], E.b[e]]) if (d[k] <= GIVE.near ** 2 && room[near[k]] === room[k]) { open.push(e); E.free[e] = Infinity; E.pin[e] = 0; break }
+      for (const k of [E.a[e], E.b[e]]) if (d[k] <= GIVE.near ** 2 && room[near[k]] === room[k]) {
+        const p = P && E.pin[e] ? P.of[near[k]] : -1, both = pairOf(G, E, e)
+        if (p >= 0 && !shy.has(both) && !(worst.get(p)?.d <= d[k])) worst.set(p, { d: d[k], both })
+        open.push(e); E.free[e] = Infinity; E.pin[e] = 0; break
+      }
     }
+    for (const v of worst.values()) shy.add(v.both)
     if (!open.length) continue
     relax(G, E, firm, { only: changed(G, E, was) })
     const opened = rules(E)
@@ -486,26 +503,54 @@ export function audit(G, E) {
   return { n, bad, brief, cls }
 }
 
-const SLIDE = { per: 6, gap: 60, drop: [4.3, 13], tilt: [0.73, 0.9] } // slides: how many per half square kilometre, how far apart, the fall (m) each takes, and how steep its slabs lie (36 to 42 degrees)
+const SLIDE = { per: 5, gap: 50, drop: [4.3, 13], tilt: [0.73, 0.9] } // slides: how many per half square kilometre, how far apart, the fall (m) each takes, and how steep its slabs lie (36 to 42 degrees)
 const AROUND = 7.5 // how near (m) a slide a way round it leaves it idle: the corners of the strip the walk gate looks along
+export const SAFE = 2.5 // a drop this high is surely survived (m)
+const EASY = 2 // the furthest (m) the plan lets a body fall off a slide, as the rock is roughened after
+const ONWARD = 3 // how far (m) a body runs on once off a slide
 const BESIDE = 2 // a step (m) beside a slide that may yet be brought down to be climbed
 
 /** Whether a body may climb from cell a to cell b over ground where near(column, row) holds, by steps of up to `most` metres, a slide not being climbed. */
-function around({ w, room, y, slide }, a, b, most, near) {
+export function around({ w, room, y, slide }, a, b, most, near) {
   const seen = new Set([a]), list = [a]
   for (const k of list) for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] >= 0 && !slide[l] && !seen.has(l) && y[l] - y[k] < most && near(l % w, Math.floor(l / w))) { if (l === b) return true; seen.add(l); list.push(l) }
   return false
 }
+/** near(column, row): whether it lies within AROUND of a slide's line. */
+const alongside = ({ w }, { top, foot }) => { const x = foot % w, z = Math.floor(foot / w), dx = (top % w) - x, dz = Math.floor(top / w) - z; return (i, j) => { const t = clamp(((i - x) * dx + (j - z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(i - x - dx * t, j - z - dz * t) * RES < AROUND } }
 /** The slides a body may walk back up within AROUND of. */
-export function bypassed(G) {
-  return G.slides.filter(({ top, foot }) => {
-    const { w } = G, x = foot % w, z = Math.floor(foot / w), dx = (top % w) - x, dz = Math.floor(top / w) - z
-    return around(G, foot, top, 1.1, (i, j) => { const t = clamp(((i - x) * dx + (j - z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(i - x - dx * t, j - z - dz * t) * RES < AROUND })
+export const bypassed = (G) => G.slides.filter((s) => around(G, s.foot, s.top, 1.1, alongside(G, s)))
+/** Whether nobody leaves a slide for a fall over EASY, by its foot, by its side, or running on from either. on: its cells and their heights; (nx, nz): the way down. */
+export function lands({ w, room, y }, on, nx, nz) {
+  for (const [k, top] of on) for (const l of [k - 1, k + 1, k - w, k + w]) {
+    if (on.has(l) || (room[l] >= 0 && y[l] - top > 1.1)) continue
+    if (room[l] < 0 || top - y[l] > EASY) return false
+    for (let r = 1, was = y[l]; r <= ONWARD / RES; r++) {
+      const c = l + Math.round(nx * r) + Math.round(nz * r) * w
+      if (on.has(c) || (room[c] >= 0 && y[c] - was > 1.1)) break
+      if (room[c] < 0 || was - y[c] > EASY) return false
+      was = y[c]
+    }
+  }
+  return true
+}
+/** The slides that spill a body over a drop, now that the ground round them has settled. */
+export function spilling(G) {
+  const { w, room, y } = G, on = new Map(G.slides.map((s) => [s, new Map()])), of = new Map(G.slides.flatMap((s) => Array.from({ length: s.slabs }, (_, i) => [s.first + i, on.get(s)])))
+  for (let k = 0; k < G.n; k++) if (G.slide[k]) of.get(room[k])?.set(k, y[k])
+  return G.slides.filter((s) => { const x = (s.foot % w) - (s.top % w), z = Math.floor(s.foot / w) - Math.floor(s.top / w), l = Math.hypot(x, z); return !lands(G, on.get(s), x / l, z / l) })
+}
+/** The slides nobody gets down: the ground at the top or the foot has come away from the slabs by more than a body falls or climbs. */
+export function severed(G) {
+  const { w, room, y } = G
+  return G.slides.filter((s) => {
+    const near = alongside(G, s), down = (list) => { const seen = new Set(list); for (const k of seen) for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] >= 0 && !seen.has(l) && y[l] - y[k] < 1.1 && y[k] - y[l] < SAFE && near(l % w, Math.floor(l / w))) seen.add(l); return seen }
+    return !down([...down([s.top])].filter((k) => room[k] >= s.first && room[k] < s.first + s.slabs)).has(s.foot)
   })
 }
 
 /**
- * One-way slopes, each a chain of slabs like any other slabs, only tilted too steep to walk back up. Each is cut across a wall between two rooms, so it is an edge of the graph and never a place. `fits(k)`: the widest disc of open ground (m) round cell k. joined: the pairs of rooms the plan walks between, where a slide would be idle. E: the ledges as they stand; it adds rooms, so read them afresh after. inner(x, z): whether a slide may stand there; near a sector's border none does, so both neighbours, solved apart, cut the same ground.
+ * One-way slopes, each a chain of slabs like any other slabs, only tilted too steep to walk back up. Each is a gully cut back into the upper of two rooms, so its sides are walls and it is an edge of the graph, never a place. `fits(k)`: the widest disc of open ground (m) round cell k. joined: the pairs of rooms the plan walks between, where a slide would be idle. E: the ledges as they stand; it adds rooms, so read them afresh after. inner(x, z): whether a slide may stand there; near a sector's border none does, so both neighbours, solved apart, cut the same ground.
  */
 export function slides(G, E, area, fits, joined, not = [], inner = () => true) {
   const { w, h, n, room, y, S } = G, cand = [], made = [], of = new Map()
@@ -533,7 +578,8 @@ export function slides(G, E, area, fits, joined, not = [], inner = () => true) {
     const cx = c.k % w, cz = Math.floor(c.k / w), rnd = (q) => (hash2(c.k & 65535, q, S + 73) >>> 8) / 16777216
     if (!inner(cx * RES + G.x0, cz * RES + G.z0) || made.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < SLIDE.gap) || not.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < m.wide)) continue
     const tilt = lerp(SLIDE.tilt[0], SLIDE.tilt[1], rnd(1)), joints = Math.min(3, Math.max(1, Math.round(c.drop / 3.6) - 1)), steps = Array.from({ length: joints }, (_, q) => 0.25 + 0.5 * rnd(10 + q)), run = (c.drop - 0.3 - steps.reduce((a, b) => a + b, 0)) / tilt, half = 2.6 + 1.6 * rnd(2)
-    const up = run * lerp(0.35, 0.65, rnd(3)), top = at(cx - (c.nx * (up + 2.5)) / RES, cz - (c.nz * (up + 2.5)) / RES), foot = at(cx + (c.nx * (run - up + 2.5)) / RES, cz + (c.nz * (run - up + 2.5)) / RES)
+    const up = run - (rnd(3) * 1.8) / tilt, // its foot stands out from the wall no higher than is safely stepped off
+       top = at(cx - (c.nx * (up + 2.5)) / RES, cz - (c.nz * (up + 2.5)) / RES), foot = at(cx + (c.nx * (run - up + 2.5)) / RES, cz + (c.nz * (run - up + 2.5)) / RES)
     if (room[top] !== room[c.k] || room[foot] !== room[c.l] || fits(top) < 3.5 || fits(foot) < 3.5) continue
     // Nobody steps back up beside it: the two rooms meet only at walls round about, and no third room leads up between them.
     const wide = run + half + 6, ra = Math.min(room[c.k], room[c.l]), rb = Math.max(room[c.k], room[c.l])
@@ -558,6 +604,7 @@ export function slides(G, E, area, fits, joined, not = [], inner = () => true) {
     if (!clear || cells.length < 60 || pinches(G, cells, cx, cz, R + 10)) continue
     // Each slab lies on its own plane: turned a little about the way down, and a step below the one above.
     const yTop = y[top], on = new Map(cells.map(([k, q, t, s]) => { const turn = (rnd(50 + q) - 0.5) * 0.45, mid = seeds[q]; return [k, yTop - 0.15 - steps.slice(0, q).reduce((a, b) => a + b, 0) - tilt * (mid[0] + (t - mid[0]) * Math.cos(turn) + (s - mid[1]) * Math.sin(turn))] }))
+    if (!lands(G, on, c.nx, c.nz)) continue
     // Nobody steps off its side into a third room, which might not lead back.
     if (cells.some(([k]) => [k - 1, k + 1, k - w, k + w].some((l) => !on.has(l) && room[l] >= 0 && room[l] !== room[c.k] && room[l] !== room[c.l] && on.get(k) > y[l] && on.get(k) < y[l] + 6))) continue
     const first = G.count; G.count += N

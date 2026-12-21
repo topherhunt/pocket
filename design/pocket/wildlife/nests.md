@@ -2,7 +2,7 @@
 
 What a nest looks like. Where one is and how often: [spawn.md](spawn.md); what finding one means: [../systems/eggs.md](../systems/eggs.md). One mesh per creature category, so a nest tells you what kind of creature laid there before you see the egg. Each is open: the egg sits in a bowl you look or lean into, never a burrow or shell to break. The mesh is empty; the family's egg is placed in it, and the nest scaled to the egg (about 3 egg lengths across). Per-family nests are on the wish list ([../maybe-ideas.md](../maybe-ideas.md), Nests per family).
 
-Images: `design/pocket/art/nests-mesh/<id>.jpg` from `tools/concept/nests-mesh.json`; meshes: `tools/nests/mesh.mjs` (TRELLIS, then the §43 remesh to 2000/1000/500 tris on a 512 map) into `tools/creatures/work/nest-<id>/meshes/0-lod<k>.glb`. Shipping them to `public/` waits on the in-engine deliverable that places them. Nest sites are day-seeded and stored nowhere (spawn.md, [renderer.md](renderer.md) "Netplay"): every client derives the same nests from the world seed, the day and the cell.
+Images: `design/pocket/art/nests-mesh/<id>.jpg` from `tools/concept/nests-mesh.json`; meshes: TRELLIS, then the adaptive build (2,000 triangles, a 256 px map; design/43-remesh.md) in `tools/props/gen/work/nest-<id>/`. Shipping them to `public/` waits on the in-engine deliverable that places them. Nest sites are day-seeded and stored nowhere (spawn.md, [renderer.md](renderer.md) "Netplay"): every client derives the same nests from the world seed, the day and the cell.
 
 ## Hoards
 

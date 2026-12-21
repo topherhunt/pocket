@@ -6,11 +6,12 @@
 //   node scripts/check-mesh-dna.mjs [-v]
 import fs from 'node:fs'
 import path from 'node:path'
-import { BUILDING_TEX_PX, PROPS, shipTexPx } from '../tools/props/gen/prop-roster.mjs'
+import { BUILDING_TEX_PX, shipTexPx } from '../tools/props/gen/prop-roster.mjs'
+import { SPECS } from '../tools/props/gen/specs.mjs'
 import { readGlbChunks, webpSize } from '../tools/tripo-pack.mjs'
 import { readAccessor } from '../tools/props/gen/delight.mjs'
 import { PAD, TILE } from '../tools/creatures/ship-roster.mjs'
-import { AUTHORED, currentStamp, glbJson, isLossless, mapHash } from '../tools/mesh/adaptive/stamp.mjs'
+import { currentStamp, glbJson, isLossless, mapHash } from '../tools/mesh/adaptive/stamp.mjs'
 import { FLORA, PLANT_PAGES, PLANT_TEX } from '../tools/trees/flora-species.js'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -32,11 +33,15 @@ const stampOf = (id, json) => {
   try { return currentStamp(id, json) } catch (e) { check(false, e.message); return null }
 }
 
-/** The area the triangles cover, in the units of `uv`. */
+/** The area the triangles cover, in the units of `uv`. Triangles that share their texels (a mirrored sign's back) count once. */
 function covered(uv, idx) {
   let area = 0
+  const seen = new Set()
   for (let t = 0; t < idx.length; t += 3) {
     const [a, b, c] = [idx[t] * 2, idx[t + 1] * 2, idx[t + 2] * 2]
+    const key = [a, b, c].map(i => `${uv[i]},${uv[i + 1]}`).sort().join(' ')
+    if (seen.has(key)) continue
+    seen.add(key)
     area += Math.abs((uv[b] - uv[a]) * (uv[c + 1] - uv[a + 1]) - (uv[c] - uv[a]) * (uv[b + 1] - uv[a + 1])) / 2
   }
   return area
@@ -64,8 +69,10 @@ for (const f of glbs) {
   const id = path.basename(f, '.glb'), file = path.join(PUBLIC, f)
   if (f.startsWith(MODELLED)) continue
   if (f === `gen-props/${id}.glb`) {
-    if (id in AUTHORED) check(fs.existsSync(path.join(ROOT, AUTHORED[id])), `${id}: its author ${AUTHORED[id]} exists`)
-    else { counts.props++; checkFile(id, file, shipTexPx(PROPS.find((p) => p.id === id) ?? { id })) }
+    counts.props++
+    const spec = SPECS.get(id)
+    check(spec, `${id}: in the prop roster or a concept manifest`)
+    if (spec) checkFile(id, file, shipTexPx(spec))
   } else if (f === `gen-buildings/${id}.glb`) {
     counts.buildings++
     checkFile(id, file, BUILDING_TEX_PX)
@@ -73,7 +80,9 @@ for (const f of glbs) {
     if (!OLD_FAUNA.includes(id)) { counts.people++; checkFile(id, file, PEOPLE_PX) }
   } else check(false, `${f}: no rule here says how this mesh was made -- build it with tools/mesh/adaptive/build.mjs and ship it with the tool for its kind`)
 }
-for (const f of [...Object.keys(AUTHORED).map((id) => `gen-props/${id}.glb`), ...OLD_FAUNA.map((id) => `creatures/${id}.glb`)]) check(glbs.includes(f), `${f}: exempted and still ships`)
+for (const f of OLD_FAUNA.map((id) => `creatures/${id}.glb`)) check(glbs.includes(f), `${f}: exempted and still ships`)
+
+for (const [id, spec] of SPECS) if (id.endsWith('-well')) check(spec.shaft, `${id}: a well goes dark over a black floor ("shaft" in its manifest entry, design/43-remesh.md "Touch-ups")`)
 
 // --- the roster: every wild creature, in one geometry file and one atlas --------
 const ROSTER = path.join(PUBLIC, 'creatures/roster')
@@ -120,6 +129,6 @@ for (const id of Object.keys(FLORA)) check(id in rows, `${id}: in flora-species.
 const strays = fs.readdirSync(FLORA_DIR).filter((f) => !f.endsWith('.webp') && !f.endsWith('.bin') && f !== 'flora.json')
 check(!strays.length, 'public/flora holds only bins, their WebP layers and flora.json', strays.join(', '))
 
-console.log(`\n${counts.props} props, ${counts.buildings} buildings, ${counts.people} people, ${Object.keys(forms).length} creatures and ${plants.generated} generated plants checked, ${plants.code} plants built in code; exempt: ${Object.keys(AUTHORED).length} authored prop, ${OLD_FAUNA.length} old-client fauna files`)
+console.log(`\n${counts.props} props, ${counts.buildings} buildings, ${counts.people} people, ${Object.keys(forms).length} creatures and ${plants.generated} generated plants checked, ${plants.code} plants built in code; exempt: ${OLD_FAUNA.length} old-client fauna files`)
 console.log(`${failures === 0 ? 'all mesh checks passed' : `${failures} FAILED`}\n`)
 process.exit(failures === 0 ? 0 : 1)

@@ -9,6 +9,7 @@ import { solved } from './v17-solve.mjs'
 import { kept } from './v17-kept.mjs'
 import { form } from './v17-form.mjs'
 import { crew } from './v17-crew.mjs'
+import { planned } from './v17-lean.mjs'
 import { dress, makeField } from '../src/v17/field.js'
 import { survey, makePaint, soilMap } from '../src/v17/paint.js'
 import { edges } from '../src/v17/edges.js'
@@ -16,6 +17,7 @@ import { makeGraph, packGraph } from '../src/v17/graph.js'
 import { plant } from '../src/v17/plant.js'
 import { distances } from '../src/v17/grid.js'
 import { RES, RIM, OUT } from '../src/v17/relief.js'
+import { OVER } from '../src/v17/pick.js'
 import { ready, decimate, lighten, trim, SUNK } from '../src/v17/simplify.js'
 import { LEVELS, CAPS, shade, cut, pack, SIDES } from '../src/v17/tiles.js'
 import { hang } from '../src/v17/hems.js'
@@ -29,6 +31,7 @@ let t0 = performance.now()
 const lap = (what) => { const t = performance.now(); console.log(`${((t - t0) / 1000).toFixed(1).padStart(6)} s  ${what}`); t0 = t }
 await ready
 const J = await solved(seed, sectors), { world, G } = J
+if (!J.stitched) console.log('        not stitched: its borders will not meet its neighbours\' (run scripts/v17-stitch.mjs)')
 lap(`ground ${J.kept ? 'kept' : 'solved'}: ${G.w} x ${G.h} cells, home ${J.line.home}%, traps ${J.line.traps}, ${J.links.length} crossings, ${G.slides.length} slides`)
 const graph = makeGraph(J), D = dress(J), ways = [...graph.ways, ...graph.built].flatMap((w) => [w.pts]), V = survey(D, J, ways)
 // past: 1 on the cells the sector's mesh leaves to the rest of the island.
@@ -53,9 +56,13 @@ const sheets = [], q = 2 / RES
     sheets.push(x, v, z, x, v, Z, X, v, z, X, v, z, x, v, Z, X, v, Z)
   } }
 
-const kind = Uint8Array.from(G.room, (r, k) => (G.slide[k] ? 2 : r >= 0 ? 1 : r === OUT ? 3 : 0)), s = graph.nodes[graph.of[J.start]] ?? graph.nodes[0]
+// A pack is held to the ground it draws; the rest of its margin is a neighbour's, drawn and checked in that one's pack.
+const drawn = (x, z) => [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => sectors.includes(world.sectorAt(x + a, z + b)))
+const kind = Uint8Array.from(G.room, (r, k) => (r === OUT ? 3 : !drawn(D.x0 + (k % G.w) * RES, D.z0 + Math.floor(k / G.w) * RES) ? 4 : G.slide[k] ? 2 : r >= 0 ? 1 : 0)), s = graph.nodes[graph.of[J.start]] ?? graph.nodes[0]
 const r2 = (p) => p.map((v) => +v.toFixed(1)), way = ({ a, b, pts }) => [a, b, r2(pts)]
-const walk = { nodes: graph.nodes.map((d) => [...r2([d.x, d.y, d.z]), d.home, d.kept, Math.round(d.area)]), ways: graph.ways.map(way), drops: graph.drops.map(way), slides: graph.slides.map((s) => [...way(s), r2(s.leg)]), built: graph.built.map(way) }
+// The widest room of each zone that leads home only through a neighbour, or is an island with a landing of its own.
+const beyond = [...graph.nodes.reduce((m, d) => ((J.far[d.zone] || (d.kept && !d.home)) && !(m.get(d.zone)?.area >= d.area) ? m.set(d.zone, d) : m), new Map()).values()]
+const walk = { nodes: graph.nodes.map((d) => [...r2([d.x, d.y, d.z]), d.home, d.kept, Math.round(d.area)]), ways: graph.ways.map(way), drops: graph.drops.map(way), slides: graph.slides.map((s) => [...way(s), r2(s.leg)]), built: graph.built.map(way), beyond: beyond.map((d) => r2([d.x, d.y, d.z])) }
 // The sector is one mesh, so a level of it has no crack anywhere; it is cut into tiles only once it is decimated. It is kept between bakes, so that how it is drawn can be changed and looked at in seconds. It is known by the ground and the code that made it: what is worked out from them differs in its last digit from one kind of machine to another.
 const [shape, was] = await kept(`s${sectors.join('-')}-mesh`, ['./v17-form.mjs', './v17-former.mjs', '../src/v17/graph.js'].map((f) => new URL(f, import.meta.url).href), [...Object.values(G).filter(ArrayBuffer.isView), readFileSync(new URL(import.meta.url), 'utf8').split('await kept(')[0]], async () => ({ ...await form(J, D, { past, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets }, lap), walls: D.walls, over: D.over, under: D.under, step: D.step }))
 if (was) { for (const k of ['walls', 'over', 'under', 'step']) D[k].set(shape[k]); lap(`mesh kept: ${(shape.near.idx.length / 3000).toFixed(0)}k triangles`) }
@@ -93,9 +100,9 @@ writeFileSync(`${dir}/land.bin`, Buffer.concat(parts))
 writeFileSync(`${dir}/water.bin`, Buffer.from(new Float32Array(sheets).buffer))
 writeFileSync(`${dir}/trees.bin`, Buffer.from(new Float32Array(trees).buffer))
 writeFileSync(`${dir}/graph.bin`, Buffer.from(packGraph(graph, []).buffer))
-// walk.json: the graph's own rooms and ways, for the walk gate (scripts/check-v17-walk.mjs) to hold the mesh to.
-writeFileSync(`${dir}/walk.json`, JSON.stringify(walk))
-// walk.bin: the node each cell of the plan belongs to (Int16, -1 none), then a byte a cell: 1 in a room, 2 a slide, 3 past the plan.
+// walk.json: the graph's own rooms and ways, and how far the plan's walls lean, for the gates (scripts/check-v17-walk.mjs, check-v17-shape.mjs) to hold the mesh to.
+writeFileSync(`${dir}/walk.json`, JSON.stringify({ ...walk, walls: planned(G, kind) }))
+// walk.bin: the node each cell of the plan belongs to (Int16, -1 none), then a byte a cell: 1 in a room, 2 a slide, 3 past the plan, 4 a neighbour's ground.
 writeFileSync(`${dir}/walk.bin`, deflateRawSync(Buffer.concat([Buffer.from(Int16Array.from(graph.of).buffer), Buffer.from(kind)]), { level: 1 }))
 // The maps run on a little past the sector's mesh, whose outermost faces read them there.
 { const D1 = distances(past.map((p) => 1 - p), G.w, G.h); for (let k = 0; k < G.n; k++) if (past[k] && D1.d[k] < 36) for (const m of ['floor', 'light']) for (let q = 0; q < 3; q++) maps[m][k * 3 + q] = maps[m][D1.near[k] * 3 + q] }

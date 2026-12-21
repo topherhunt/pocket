@@ -45,15 +45,16 @@ def inverses(M, least):
     return out, ok
 
 
-def reference(dense, base, vis, size, unseen=UNSEEN):
+def reference(dense, base, vis, size, unseen=UNSEEN, cage=None, shade=None):
     # The dense colour at REF on an even layout, as points on the surface: face, barycentrics, colour, and how much it is seen.
     # Baked through rays, or read straight off the map when base is the dense mesh itself. A texel no ray reached bakes
-    # black: it counts for nothing and wears its reached neighbours' colour, or the map is fitted to black flecks.
+    # black: it counts for nothing and wears its reached neighbours' colour, or the map is fitted to black flecks. cage: how far out the
+    # rays start. shade: what a point's colour is multiplied by.
     ref = R.copy_of(base, 'ref')
     R.unwrap(ref, REF, 8)
     reached = np.ones((REF, REF), bool)
     if base is not dense:
-        _, reached = R.bake_tier(dense, ref, REF, None, None, 0.25 * size)
+        _, reached = R.bake_tier(dense, ref, REF, cage, None, 0.25 * size)
         reached = reached.reshape(REF, REF)
         image = E.image_array(A.image_of(ref)).astype(np.float32)
         if not reached.any():
@@ -71,6 +72,8 @@ def reference(dense, base, vis, size, unseen=UNSEEN):
         own = np.einsum('nk,nkd->nd', bary, A.loop_uvs(dense)[f])
         image = np.zeros((REF, REF, 3), np.float32)
         image[y, x] = E.sample_image(E.image_array(A.image_of(dense)), own)
+    if shade:
+        image[y, x] *= shade(np.einsum('nk,nkd->nd', bary, A.verts(base)[A.tris_of(base)[f]]))[:, None]
     seen = np.maximum(vis, unseen)
     r = {'image': image, 'uv': uv, 'faces': faces, 'y': y, 'x': x, 'f': f, 'bary': bary, 'colour': image[y, x],
          'weight': (seen[f] * reached[y, x]).astype(np.float32), 'area': A.face_areas(base) * seen,

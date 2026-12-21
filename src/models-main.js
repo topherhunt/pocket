@@ -14,6 +14,8 @@ import { SharedCards, cardPicture } from './v2/render/shared-cards.js'
 import { buildingCard } from './v2/render/building-card.js'
 import { TEX_SIZE } from './textures.js'
 import { glowTime } from './creature-glow.js'
+import { SPOTS } from './pocket/eggs.js'
+import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
 import { commentButton } from './models-comments.js'
 
 const $ = (s, el = document) => el.querySelector(s)
@@ -165,14 +167,31 @@ function frameOf(box) {
   return { center: box.getCenter(new THREE.Vector3()), radius: sphere.radius }
 }
 
-/** The clips an asset can show, idle first; [] for a static mesh. */
+// The eggs shown side by side, by kind and seed.
+const EGGS = Object.keys(SPOTS).flatMap((kind, k) => [1, 2, 3, 4].map((n) => ({ kind, seed: k * 100 + n })))
+const eggLabel = (e) => `${e.kind}: ${eggWear(e.kind, e.seed).pattern}`
+
+function eggBody(label) {
+  const { kind, seed } = EGGS.find((e) => `${eggLabel(e)} ${e.seed}` === label), shape = eggShape()
+  const geometry = new THREE.BufferGeometry()
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) geometry.setAttribute(name, new THREE.Float32BufferAttribute(shape[name], size))
+  geometry.setIndex(shape.index)
+  const map = new THREE.DataTexture(eggSkin(kind, seed), SKIN_PX, SKIN_PX)
+  Object.assign(map, { colorSpace: THREE.SRGBColorSpace, wrapS: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true })
+  const root = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map }))
+  return { root, tick() {}, frame: frameOf(new THREE.Box3().setFromObject(root)), stats: `${shape.index.length / 3} triangles · texture ${SKIN_PX}×${SKIN_PX}, drawn from the egg's seed`, dispose: () => { geometry.dispose(); map.dispose() } }
+}
+
+/** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
 async function clipsOf(a) {
+  if (a.view.code === 'egg') return EGGS.map((e) => `${eggLabel(e)} ${e.seed}`)
   if (a.view.vat) return Object.keys((await rosterKit()).roster.forms[a.view.vat].clips)
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
   return names.sort((x, y) => (y === 'idle') - (x === 'idle'))
 }
 
 async function makeBody(a, clip) {
+  if (a.view.code === 'egg') return eggBody(clip)
   if (a.view.vat) return vatBody(await rosterKit(), a.view.vat, clip)
   return glbBody(await loadGlb(a.view.glb), clip)
 }
@@ -324,7 +343,7 @@ for (const a of ASSETS) {
   view.append(commentButton({ asset: a.id }, a.name))
   const cap = h('div', 'cap')
   cap.append(h('b', '', a.name), h('span', `stage stage-${a.stage}`, a.stage))
-  tile.append(view, cap, h('div', 'dim', [a.kind, a.biome, a.plan, a.set].filter(Boolean).join(' / ') + (a.batch ? ` · batch ${a.batch}` : '')))
+  tile.append(view, cap, h('div', 'dim', [[a.kind, a.biome, a.plan, a.set].filter(Boolean).join(' / '), a.batch && `batch ${a.batch}`, a.tris && `${a.tris} tris`, a.texPx && `${a.texPx}px`].filter(Boolean).join(' · ')))
   tile.addEventListener('click', () => { location.hash = a.id })
   tiles.set(a.id, tile)
   $('#grid').append(tile)
@@ -457,7 +476,7 @@ async function openDetail(id, keepScroll = false) {
   if (a.image) { const img = h('img'); img.src = a.image; head.append(img) }
   const text = h('div')
   const batch = BATCHES.find((b) => b.n === a.batch)
-  const facts = [a.kind, a.biome, a.plan, a.set, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`].filter(Boolean)
+  const facts = [a.kind, a.biome, a.plan, a.set, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`, a.view && !a.view.code && (a.remeshed ? `remeshed ${a.remeshed}` : 'not remeshed yet')].filter(Boolean)
   const stats = h('p', 'stats qa-stats')
   text.append(h('h2', '', a.name), h('div', 'dim', `${a.id} -- ${facts.join(' / ')}`), stats)
   if (a.prompt) text.append(h('p', 'dim', a.prompt))

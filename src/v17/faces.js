@@ -39,9 +39,9 @@ function courses(x, y, z, s) {
 }
 
 /**
- * Fills p[0..n-1] with the push (m, outward positive) of a wall at heights y0, y0 - dy, ... on the line point (x, z). rim, foot: the floors above and below. out, inn: the room (m) there is either way; low, high: the share of it a face may use by its foot and by its rim. plan: the planned contour at 0, 1/4 .. 1 of the way down (m). plain: the contour alone.
+ * Fills p[0..n-1] with the push (m, outward positive) of a wall at heights y0, y0 - dy, ... on the line point (x, z). rim, foot: the floors above and below. out, inn: the room (m) there is either way; low, high: the share of it a face may use by its foot and by its rim. plan: the planned contour at 0, 1/4 .. 1 of the way down (m). keep: the share of the roughness about it that is drawn. plain: the contour alone.
  */
-export function push(p, n, y0, dy, x, z, rim, foot, out, inn, low, high, plan, biome, S, plain) {
+export function push(p, n, y0, dy, x, z, rim, foot, out, inn, low, high, plan, keep, biome, S, plain) {
   const T = rim - foot, K = ROCK[biome], full = smoothstep(2.6, 4.3, T), far = Math.min(most(T), out), back = Math.min(most(T), inn)
   const planned = (u) => { const t = 4 * u, i = Math.min(3, Math.floor(t)); return full * lerp(plan[i], plan[i + 1], t - i) }
   if (plain) { for (let i = 0; i < n; i++) p[i] = planned(clamp((rim - (y0 - i * dy)) / T, 0, 1)); return }
@@ -63,7 +63,7 @@ export function push(p, n, y0, dy, x, z, rim, foot, out, inn, low, high, plan, b
     v = lean + bend(v, v > 0 ? Math.max(ROUGH * q, far * q - lean - own - Math.max(0, P)) : Math.max(ROUGH * q, back * q + lean - own + Math.min(0, P)))
     if (i > 0) v = clamp(v, base - DRIFT[0] * dy, base + DRIFT[1] * dy)
     base = v
-    v += P + own * courses(x, y, z, S + 421)
+    v = P + keep * (v + own * courses(x, y, z, S + 421))
     if (i > 0) v = clamp(v, was - INWARD * dy, was + OUTWARD * dy)
     p[i] = was = v
   }
@@ -77,7 +77,7 @@ export function push(p, n, y0, dy, x, z, rim, foot, out, inn, low, high, plan, b
     let so = 0, to = 0, oo = 0
     for (let t = -r; t <= r; t++) { const o = p[clamp(i + t, 0, n - 1)] - p[i]; so += o; to += t * o; oo += o * o }
     const g = edge * smoothstep(PLANE.rms[1], PLANE.rms[0], Math.sqrt(Math.max(0, oo - (so * so) / m - (to * to) / vt) / m))
-    if (g > 0) bent[i] -= g * PLANE.deep * clamp(0.5 + 0.4 * courses(x + 31, y, z, S + 423) + 0.3 * blocks(x, y, z, 4.2, S + 425), 0, 1)
+    if (g > 0) bent[i] -= g * keep * PLANE.deep * clamp(0.5 + 0.4 * courses(x + 31, y, z, S + 423) + 0.3 * blocks(x, y, z, 4.2, S + 425), 0, 1)
   }
   for (let i = 0; i < n; i++) p[i] = was = i ? clamp(bent[i], was - INWARD * dy, was + OUTWARD * dy) : bent[i]
 }

@@ -3,7 +3,7 @@
 //
 // Usage: node tools/concept/items-manifest.mjs [--write]
 
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ALL, MESH } from '../../src/pocket/items/index.js'
@@ -14,6 +14,9 @@ const ICON_STYLE = 'A single hand-painted fantasy inventory item icon, painterly
 
 const MESH_STYLE = 'Photorealistic, weathered and hand-made, in true muted natural colour with dense fine surface detail: grain, cracks, worn edges and dirt. A single object, alone, centred and photographed whole in a seamless neutral light-grey studio cyclorama where floor and background are one continuous flat grey. It rests on the floor with its underside flat on the ground, seen three-quarters from the side and slightly above eye level, the whole object visible with a clear margin of empty background on all sides. It is one closed solid object with every part attached. Soft even shadowless light, sharp focus across the whole subject. Nothing else in frame: no scenery, no other objects, no text.'
 
+/** The town props' look, for a mesh whose `style` is 'bright'. */
+const BRIGHT = JSON.parse(readFileSync(resolve(HERE, 'town-props-mesh.json'), 'utf8'))
+
 export function buildManifests() {
   const icons = {
     style: ICON_STYLE,
@@ -23,9 +26,10 @@ export function buildManifests() {
   }
   const mesh = {
     style: MESH_STYLE,
+    styles: { bright: BRIGHT.style },
     aspect: '1:1',
     model: 'black-forest-labs/flux-3-image',
-    images: Object.entries(MESH).map(([id, prompt]) => ({ id, prompt })),
+    images: Object.entries(MESH).map(([id, m]) => ({ id, ...m, ...(m.style ? { model: BRIGHT.model } : {}) })),
   }
   return { icons, mesh }
 }

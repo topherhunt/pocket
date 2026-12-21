@@ -41,7 +41,7 @@ export const ROAD = {
   prune: 1.3,
   // Metres of dry ground kept between a road's cells and a river's bank band, or any other water.
   riverPad: 6,
-  // Crossings are tried every `every` metres of river, where the shipped bridge (design/34-bridges.md §The shipped mesh) spans the drawn water at an x scale of scale[0] to `stretch`, chaining spans end to end where one would stretch further; y keeps within `scale`. The road runs `approach` metres straight out from each of its tips, and the river must turn less than `turn` radians over 20 m either side. A tip must stand `bank` metres over the water. `penalty` is the metres of travel each span of a new bridge costs, so a long lake chain is laid only where going round is far worse; one already built costs only its length.
+  // Crossings are tried every `every` metres of river, where the bridge-stone mesh (design/34-bridges.md) spans the drawn water at an x scale of scale[0] to `stretch`, chaining spans end to end where one would stretch further; y keeps within `scale`. The road runs `approach` metres straight out from each of its tips, and the river must turn less than `turn` radians over 20 m either side. A tip must stand `bank` metres over the water. `penalty` is the metres of travel each span of a new bridge costs, so a long lake chain is laid only where going round is far worse; one already built costs only its length.
   cross: { every: 12, scale: [0.7, 1.3], stretch: 1.8, approach: 10, turn: 0.2, bank: 0.4, grade: 0.3, penalty: 150 },
   // A lake is crossed on a straight chain of shipped bridges end to end, at most `max` m of water (two spans), tried along `dirs` headings from one shore cell in every `step` cells square. A longer chain is never laid: `penalty` alone cannot keep one off, since going round hilly ground costs several times its metres.
   lake: { max: 40, dirs: 16, step: 3 },
@@ -58,7 +58,7 @@ export const ROAD = {
   sign: { boards: [3, 5], offset: 3.4, spur: 1.5 },
 }
 
-// The shipped bridge's unscaled size (design/34-bridges.md §The shipped mesh): the water it spans, its half-length and the road height at its ends. check-roads holds these to the baked glb's meta.
+// The bridge-stone mesh's unscaled size (design/34-bridges.md): the water it spans, its half-length and the road height at its ends.
 export const STONE_BRIDGE = { span: 14, xb: 8.5, bank: 3, inner: 1.6 }
 
 const N = WORLD_SIZE / ROAD.cell

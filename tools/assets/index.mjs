@@ -8,9 +8,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { batchOf } from './batch.mjs'
 import { DATA as FORMS } from '../../src/pocket/stats-data.js'
+import { SKIN_PX, eggShape } from '../../src/pocket/egg-look.js'
 import { CREATURES } from '../creatures/creature-roster.mjs'
 import { PROPS } from '../props/gen/prop-roster.mjs'
 import { frontOf } from '../../src/v2/render/building-card.js'
+import { METHOD } from '../mesh/adaptive/stamp.mjs'
+import { webpSize } from '../tripo-pack.mjs'
 
 const CREATURE_WORK = 'tools/creatures/work'
 const PROP_WORK = 'tools/props/gen/work'
@@ -18,12 +21,14 @@ const PROP_WORK = 'tools/props/gen/work'
 const MANIFESTS = [
   { file: 'peoples-mesh', kind: 'npc', set: 'people', work: CREATURE_WORK },
   { file: 'props-mesh', kind: 'prop', set: 'village', work: PROP_WORK },
+  { file: 'town-props-mesh', kind: 'prop', set: 'town', work: PROP_WORK },
   { file: 'villages-mesh', kind: 'building', set: 'village', work: PROP_WORK },
-  { file: 'wrecks-mesh', kind: 'prop', set: 'wreck', work: PROP_WORK },
   { file: 'items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
-  { file: 'aurora-items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
-  { file: 'aurora-chest-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
-  { file: 'nests-mesh', kind: 'prop', set: 'nest', work: CREATURE_WORK, prefix: 'nest-' },
+  { file: 'nests-mesh', kind: 'prop', set: 'nest', work: PROP_WORK, prefix: 'nest-' },
+]
+// Props drawn by code, not generated: the module that draws each, and its size.
+const CODE_MADE = [
+  { id: 'egg', set: 'nest', file: 'src/pocket/egg-look.js', tris: eggShape().index.length / 3, texPx: SKIN_PX, prompt: 'One shape, its skin drawn from each egg\'s seed: the marks wear the colour of its kind of animal, and the pattern and the shell\'s tint vary egg by egg.' },
 ]
 const PROP_BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 
@@ -33,24 +38,43 @@ export const THUMBS = 'tmp/asset-thumbs'
 // Raise it when models-main.js draws its stills differently: every key changes, so every still is drawn again.
 const THUMB_REV = 1
 
-/** The image files a GLB names beside it, read from its JSON chunk alone. */
-function glbImages(file) {
+/** Local YYYY-MM-DD. */
+const day = (ms) => new Date(ms).toLocaleDateString('sv')
+
+/** Pixel width of a WebP, PNG or JPEG from its header. */
+function imageWidth(b) {
+  if (b.toString('latin1', 0, 4) === 'RIFF') return webpSize(b).width
+  if (b.toString('latin1', 1, 4) === 'PNG') return b.readUInt32BE(16)
+  if (b.readUInt16BE(0) !== 0xffd8) throw new Error('assets: a map that is neither WebP, PNG nor JPEG')
+  for (let at = 2; ; at += 2 + b.readUInt16BE(at + 2)) if (b[at + 1] >= 0xc0 && b[at + 1] <= 0xc3) return b.readUInt16BE(at + 7)
+}
+
+/** What a GLB's headers say, read without its geometry: `{ tris, texPx, uris, stamp }`, `uris` the image files beside it, `stamp` its adaptive build's or null. */
+function glbFacts(file) {
   const fd = fs.openSync(file, 'r')
+  const read = (at, n) => { const b = Buffer.alloc(n); return b.subarray(0, fs.readSync(fd, b, 0, n, at)) }
   try {
-    const head = Buffer.alloc(20)
-    fs.readSync(fd, head, 0, 20, 0)
+    const head = read(0, 20)
     if (head.toString('latin1', 0, 4) !== 'glTF') throw new Error(`assets: ${file} is not a GLB`)
-    const json = Buffer.alloc(head.readUInt32LE(12))
-    fs.readSync(fd, json, 0, json.length, 20)
-    return (JSON.parse(json.toString('utf8')).images ?? []).map((i) => i.uri).filter(Boolean)
+    const jsonLen = head.readUInt32LE(12)
+    const j = JSON.parse(read(20, jsonLen).toString('utf8'))
+    const tris = j.meshes.flatMap((m) => m.primitives).reduce((n, p) => n + j.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0)
+    const colour = j.materials?.[0]?.pbrMetallicRoughness?.baseColorTexture
+    let texPx = null
+    if (colour) {
+      const t = j.textures[colour.index], img = j.images[t.source ?? t.extensions.EXT_texture_webp.source]
+      texPx = imageWidth(img.uri ? fs.readFileSync(path.join(path.dirname(file), img.uri)) : read(28 + jsonLen + (j.bufferViews[img.bufferView].byteOffset ?? 0), 1 << 16))
+    }
+    return { tris: Math.round(tris), texPx, uris: (j.images ?? []).map((i) => i.uri).filter(Boolean), stamp: j.asset.extras?.mesh ?? null }
   } finally { fs.closeSync(fd) }
 }
 
-/** The files a view reads: a GLB and the textures it names, or the whole creature roster. */
-function viewFiles(root, view) {
+/** The files a view reads: a GLB and the textures it names (`uris`), or the whole creature roster. */
+function viewFiles(root, view, uris) {
+  if (view.code) return [CODE_MADE.find((c) => c.id === view.code).file]
   if (view.vat) return fs.readdirSync(path.join(root, 'public/creatures/roster')).map((n) => `public/creatures/roster/${n}`)
   const rel = view.glb.slice(1)
-  return [rel, ...glbImages(path.join(root, rel)).map((u) => path.posix.join(path.posix.dirname(rel), u))]
+  return [rel, ...uris.map((u) => path.posix.join(path.posix.dirname(rel), u))]
 }
 
 /** Keep `webp`, the page's still of `id` under `key`, in place of any older one. */
@@ -62,24 +86,27 @@ export function saveThumb(root, id, key, webp) {
   fs.writeFileSync(path.join(dir, `${id}@${key}.webp`), webp)
 }
 
-/** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, thumb, thumbKey, bytes, dense, card }.
- * `view` is null, { vat: rosterKey } or { glb: url }; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
+/** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, tris, texPx, remeshed, thumb, thumbKey, bytes, dense, card }.
+ * `view` is null, { vat: rosterKey }, { glb: url } or { code: id } (CODE_MADE), `tris` and `texPx` its triangles and map width; `remeshed` the day the current adaptive
+ * build made it, or null where it never has; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
  * `dense` the URL of the generation the adaptive build reduced; `card` the far card the game draws for it ('spun', 'heading', 'front'); a meshed
  * building's `front` the wall its card and its door face (building-card.js). */
 export function assetIndex(root) {
   const has = (rel) => fs.existsSync(path.join(root, rel))
   const url = (rel) => '/' + rel
-  const roster = JSON.parse(fs.readFileSync(path.join(root, 'public/creatures/roster/roster.json'), 'utf8')).forms
+  const { forms: roster, atlas } = JSON.parse(fs.readFileSync(path.join(root, 'public/creatures/roster/roster.json'), 'utf8'))
   const out = new Map()
   const add = (a) => { if (!out.has(a.id)) out.set(a.id, a) }
 
   // How far an unshipped slot has got: its newest workspace product, else its concept art.
+  // A build newer than the shipped file is a remake under review, and shows in its place.
   const progress = (work, art) => {
     for (const [stage, file] of [['rigged', 'rigged.glb'], ['mesh', 'meshes/0-adaptive.glb'], ['mesh', 'mesh.glb']]) {
       if (work && has(`${work}/${file}`)) return { stage, view: { glb: url(`${work}/${file}`) } }
     }
     return { stage: art ? 'image' : 'slot', view: null }
   }
+  const newer = (a, b) => has(a) && fs.statSync(path.join(root, a)).mtimeMs > fs.statSync(path.join(root, b)).mtimeMs
   const firstOf = (...rels) => { const f = rels.find((r) => r && has(r)); return f ? url(f) : null }
 
   for (const f of FORMS) {
@@ -106,9 +133,9 @@ export function assetIndex(root) {
       const art = firstOf(`design/pocket/art/${m.file}/${img.id}.jpg`, `${work}/source.png`)
       add({
         id, kind: m.kind, name: titleCase(id), set: m.set,
-        biome: m.set === 'wreck' ? 'coast' : PROP_BIOMES.find((b) => id.startsWith(b + '-')) ?? null,
+        biome: PROP_BIOMES.find((b) => id.startsWith(b + '-')) ?? null,
         plan: m.kind === 'npc' ? 'biped' : null,
-        ...(has(shipped) ? { stage: 'shipped', view: { glb: url(shipped) } } : progress(work, art)),
+        ...(has(shipped) && !newer(`${work}/meshes/0-adaptive.glb`, shipped) ? { stage: 'shipped', view: { glb: url(shipped) } } : progress(work, art)),
         image: art, prompt: img.prompt, info: {},
       })
       if (m.kind === 'building') buildings.set(id, img)
@@ -124,6 +151,10 @@ export function assetIndex(root) {
       ...(has(shipped) ? { stage: 'shipped', view: { glb: url(shipped) } } : progress(work, art)),
       image: art, prompt: p.description, info: { size: `${p.sizeM} m` },
     })
+  }
+
+  for (const c of CODE_MADE) {
+    add({ id: c.id, kind: 'prop', name: titleCase(c.id), set: c.set, biome: null, plan: null, stage: 'shipped', view: { code: c.id }, image: null, prompt: c.prompt, info: { 'made by': c.file } })
   }
 
   // Shipped files no slot names: the gen-props bench's own picks, and the classic creatures and people that predate the roster.
@@ -142,15 +173,23 @@ export function assetIndex(root) {
   const batches = batchOf()
   for (const a of out.values()) {
     a.batch = batches.get(a.id) ?? null
-    Object.assign(a, { thumb: null, thumbKey: null, bytes: null, dense: null, card: null })
+    Object.assign(a, { tris: null, texPx: null, remeshed: null, thumb: null, thumbKey: null, bytes: null, dense: null, card: null })
     if (!a.view) continue
-    const files = viewFiles(root, a.view).map((f) => [f, fs.statSync(path.join(root, f))])
+    const glb = a.view.glb && glbFacts(path.join(root, a.view.glb))
+    const build = [PROP_WORK, CREATURE_WORK].map((w) => `${w}/${a.id}/meshes/0-adaptive.glb`).find(has)
+    const files = viewFiles(root, a.view, glb?.uris).map((f) => [f, fs.statSync(path.join(root, f))])
     a.thumbKey = crypto.createHash('sha1').update(JSON.stringify([THUMB_REV, files.map(([f, s]) => [f, s.mtimeMs, s.size])])).digest('hex').slice(0, 12)
     if (has(`${THUMBS}/${a.id}@${a.thumbKey}.webp`)) a.thumb = `/__assets/thumb/${a.id}@${a.thumbKey}.webp`
-    if (a.view.glb) a.bytes = files.reduce((n, [, s]) => n + s.size, 0)
+    const made = a.view.code && CODE_MADE.find((c) => c.id === a.view.code)
+    a.tris = glb ? glb.tris : made ? made.tris : roster[a.view.vat].lods[0].tris
+    a.texPx = glb ? glb.texPx : made ? made.texPx : atlas.tile
+    // A build's own date where its workspace is here; a shipped mesh without one goes by its stamp.
+    const built = build ?? (glb?.stamp ? a.view.glb.slice(1) : null)
+    if (built && glbFacts(path.join(root, built)).stamp?.method === METHOD) a.remeshed = day(fs.statSync(path.join(root, built)).mtimeMs)
+    if (glb) a.bytes = files.reduce((n, [, s]) => n + s.size, 0)
     const dense = [`${PROP_WORK}/${a.id}/meshes/0.glb`, `${CREATURE_WORK}/${a.id}/meshes/0.glb`].find(has)
     if (dense && url(dense) !== a.view.glb) a.dense = url(dense)
-    a.card = a.view.vat ? 'heading' : a.kind === 'prop' || a.kind === 'building' ? 'spun' : a.kind === 'npc' && a.set !== 'classic' ? 'front' : null
+    a.card = a.view.code ? null : a.view.vat ? 'heading' : a.kind === 'prop' || a.kind === 'building' ? 'spun' : a.kind === 'npc' && a.set !== 'classic' ? 'front' : null
     if (a.kind === 'building') a.front = frontOf(buildings.get(a.id))
   }
   return [...out.values()]

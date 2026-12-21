@@ -4,10 +4,12 @@ import { makePick } from '../src/v17/pick.js'
 import { seams } from '../src/v17/hems.js'
 import { SIDES } from '../src/v17/tiles.js'
 import { makeGround, unheld, holes, slants, sheets, straights, waists, SLAB, SLANT, NECK, RES, LAYERS, ALONG, UP } from './v17-mesh.mjs'
+import { drawn } from './v17-lean.mjs'
 
 const name = process.argv[2]?.startsWith('-') ? 's0' : process.argv[2] ?? 's0', all = process.argv.includes('--list')
 const BANDS = [[1.1, 1.7], [2.6, 3.9]], SHARE = 0.01, BRIEF = 4 // forbidden ledges (m), a tenth of a metre allowed for the mesh's own error; the most of all ledge length they take up; the longest run (m) that only passes from one legal height to another
 const BUDGET = 50000, FOV = 90 // the most terrain triangles in one eye's view, and how wide it sees (degrees)
+const LEANS = [[8, 15], [15, 25], [25, Infinity]], HELD = 0.5, FEW = 30 // wall heights (m), the least of their planned lean the mesh may keep, and how many walls it takes to tell
 const SLIT = 0.15 // the tallest opening a seam may show, and the furthest a skirt may stand out of its own tile's rock (m)
 
 const failed = []
@@ -78,6 +80,22 @@ const { free, held } = unheld({ ...G, x0: G.index.map.x0, z0: G.index.map.z0 }) 
   const { along, up, km } = straights(G, held), share = (list, run, l) => `${((list.length * run) / l / 10).toFixed(2)}% of ${l.toFixed(0)} km`
   say(!along.length, `no wall runs straight for ${ALONG.run} m (${along.length} runs, ${share(along, ALONG.run, km[0])} of level cuts)`, along.map(({ at, nx, nz }) => look(...at, nx, nz)))
   say(!up.length, `no wall is straight for ${UP.run} m of its height (${up.length} places, ${share(up, UP.run, km[1])} of upright cuts)`, up.map(({ at, nx, nz }) => look(...at, nx, nz)))
+}
+
+// --- cliffs: planned to lean out, stand plumb or hang over (src/v17/profiles.js), and drawn so. How much of the difference between them the mesh keeps: the slope of drawn lean on planned.
+{
+  const { walls } = G.walk
+  if (!walls) say(false, 'the pack says how its walls were planned (bake it again)')
+  else {
+    const got = drawn(G, walls), all = walls.map((w, i) => ({ w, T: w[5], p: w[6] / w[5], d: got[i] / w[5] })).filter((o) => o.d === o.d)
+    say(all.length > 0.95 * walls.length, `planned walls stand where they were planned (${walls.length - all.length} of ${walls.length} not met)`)
+    for (const [a, b] of LEANS) {
+      const r = all.filter((o) => o.T >= a && o.T < b), mean = (k) => r.reduce((s, o) => s + o[k], 0) / r.length, p = mean('p'), d = mean('d')
+      if (r.length < FEW) continue
+      const kept = r.reduce((s, o) => s + (o.p - p) * (o.d - d), 0) / r.reduce((s, o) => s + (o.p - p) ** 2, 0), lean = (list) => (list.length ? (list.reduce((s, o) => s + o.d, 0) / list.length).toFixed(2) : 'none')
+      say(kept >= HELD, `walls ${b === Infinity ? `over ${a}` : `of ${a} to ${b}`} m keep at least ${HELD * 100}% of their planned lean (${(kept * 100).toFixed(0)}% over ${r.length} walls; out-slopes run ${lean(r.filter((o) => o.p > 0.2))} m a metre, plumb ${lean(r.filter((o) => Math.abs(o.p) < 0.05))}, overhangs ${lean(r.filter((o) => o.p < -0.08))})`, r.filter((o) => o.p > 0.2 && o.d < 0.05).sort((x, y) => y.T - x.T).map(({ w, T, p, d }) => `${T.toFixed(0)} m tall, planned ${p.toFixed(2)}, drawn ${d.toFixed(2)}: ${look(w[0], w[4] - T / 2, w[1], w[2], w[3])}`))
+    }
+  }
 }
 
 // --- rot: holes in the skin, rock hanging in the air, sheets and waists

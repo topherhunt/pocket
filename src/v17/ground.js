@@ -1,11 +1,11 @@
-// The whole of v17's solved ground, in order (design/pocket/23-terrain-v17.md). Three-free.
+// The whole of v17's solved ground but its cliffs' contours (profiles.js), in order (design/pocket/23-terrain-v17.md). Three-free.
 import { makeWorld, SECTORS } from '../v16/world.js'
 import { makePlan } from './plan.js'
 import { region } from './region.js'
 import { pieces } from './grid.js'
-import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, wallSlides, bypassed, openness, walls, giveWay, spill, audit, runOut } from './relief.js'
+import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, wallSlides, bypassed, severed, spilling, openness, walls, giveWay, spill, audit, runOut } from './relief.js'
 import { makeGraph } from './graph.js'
-import { profiles } from './profiles.js'
+import { tilts } from './tilts.js'
 import { zones, planGates, reread, join, fill, iron, part, broaden, cellAt } from './walk.js'
 import { ascents, crossings } from './ascents.js'
 import { crossWater, climbs, shortcuts, prune, cull, unmade, rungs } from './links.js'
@@ -19,7 +19,7 @@ function apart(world, x, z) {
   return true
 }
 
-/** seed, sectors -> { plan, G, E, links, Z, F, R, start, open, lines }. log(name, figures) is told of each stage. not: slides tried before that could be walked round, so others are cut. */
+/** seed, sectors -> { plan, G, E, links, Z, F, R, start, open, lines }. log(name, figures) is told of each stage. not: slides tried before that could be walked round, not got down or fallen off, or whose foot no way led on from, so others are cut. */
 export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), not = []) {
   // One plan of the whole island, so neighbouring sectors start from the same rooms where they meet.
   const reg = region(world, sectors), plan = makePlan(seed, { world, ...region(world, [...Array(SECTORS).keys()]) })
@@ -34,9 +34,10 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
   log('unpinched', [0, 1, 2, 3].map(() => unpinch(G)))
   E = ledges(G)
   const first = openness(G, walls(G)), cut = slides(G, E, area, (k) => first[k] * RES, new Set(plan.links.map((l) => `${Math.min(l.a, l.b)}:${Math.max(l.a, l.b)}`)), not, (x, z) => apart(world, x, z))
-  for (let k = 0; k < G.n; k++) if (G.slide[k]) firm[k] = 1
-  for (const s of cut.made) for (const c of [s.top, s.foot]) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) firm[c + b * G.w + a] = 1
   log('slides', { made: cut.made.length, of: cut.seen })
+  log('tilts', tilts(G, area, not, (x, z) => apart(world, x, z)))
+  for (let k = 0; k < G.n; k++) if (G.slide[k]) firm[k] = 1
+  for (const s of G.slides) for (const c of [s.top, s.foot]) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) firm[c + b * G.w + a] = 1
   E = ledges(G)
   wallSlides(G, E); planGates(G, E, plan.links)
   for (let i = 0; i < 2; i++) { classify(G, E); relax(G, E, firm); log('left steep', giveWay(G, E, firm)) }
@@ -94,19 +95,25 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
     cut = dead + weak
     if (cut) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) })
   }
-  for (let i = 0; i < 6; i++) { const f = broaden(G, E, J.Z, firm); log('broadened', f.count); if (!f.count) break; E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }); if (J.line.traps) J = join(G, E, firm, [start, ...roots()], { links, log: (l) => log('join', l) }) }
-  for (let i = 0; i < 4 && J.line.traps; i++) { const f = iron(G, E, J.Z, J.R); log('ironed', f.moved); E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }) }
-  for (let i = 0; i < 4; i++) { const c = part(G, J.Z, firm); log('parted', c); if (!c) break; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, log: (l) => log('join', l) }) }
+  // The last joins may have tilted a floor again: the gates that did are given up, one a floor each time.
+  const shy = new Set()
+  for (let i = 0; i < 6; i++) { const left = giveWay(G, E, firm, 5, shy); log('left steep', left); if (!left[0]) break; J = join(G, E, firm, [start, ...roots()], { links, shy, log: (l) => log('join', l) }) }
+  for (let i = 0; i < 6; i++) { const f = broaden(G, E, J.Z, firm); log('broadened', f.count); if (!f.count) break; E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, shy, log: (l) => log('join', l) }); if (J.line.traps) J = join(G, E, firm, [start, ...roots()], { links, shy, log: (l) => log('join', l) }) }
+  for (let i = 0; i < 4 && J.line.traps; i++) { const f = iron(G, E, J.Z, J.R); log('ironed', f.moved); E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, shy, log: (l) => log('join', l) }) }
+  // Widening a slot may cut a scrap off, which is levelled before the next look.
+  for (let i = 0; i < 12; i++) {
+    const f = part(G, E, J.Z, firm), scraps = J.line.traps ? iron(G, f.E, J.Z, J.R) : { E: f.E, moved: 0 }
+    log('parted', [f.count, scraps.moved])
+    if (!f.count && !scraps.moved) break
+    E = scraps.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, shy, log: (l) => log('join', l) })
+  }
   log('spilt', spill(G))
   for (const l of links) { l.ay = G.y[l.ka]; l.by = G.y[l.kb] }
   log('ledges', audit(G, E))
-  if (J.line.traps) throw new Error(`v17 ground: ${J.line.traps} traps are left`)
-  const round = bypassed(G)
-  log('slides walked round', round.length)
-  if (round.length) { if (not.length > 12) throw new Error('v17 ground: no place is left for its slides'); return solve(seed, sectors, log, world, [...not, ...round]) }
+  const shut = G.slides.filter((m) => J.R.trap[J.Z.of[m.foot]]), round = [...new Set([...bypassed(G), ...severed(G), ...spilling(G)])]
+  if (J.line.traps && !shut.length) throw new Error(`v17 ground: ${J.line.traps} traps are left`)
+  log('slides', { shut: shut.length, round: round.length })
+  if (shut.length + round.length) { if (not.length > 12) throw new Error('v17 ground: no place is left for its slides'); return solve(seed, sectors, log, world, [...not, ...shut, ...round]) }
   runOut(G)
-  const cliffs = profiles(G, makeGraph({ G, ...J, links }), links)
-  G.bend = cliffs.bend; G.scree = cliffs.scree
-  log('cliff profiles', cliffs.stats)
   return { seed, sectors, world, reg, plan, G, E, links, firm, start, ...J }
 }

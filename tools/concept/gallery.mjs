@@ -8,7 +8,7 @@ import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const MANIFESTS = ['villages-mesh', 'villages-desert', 'villages-canyon', 'villages-jungle', 'villages-swamp', 'villages-v2', 'villages-v1', 'creatures', 'mesh-sources', 'peoples', 'architecture', 'flora']
+const MANIFESTS = ['old-ones-mesh', 'old-ones', 'villages-mesh', 'villages-desert', 'villages-canyon', 'villages-jungle', 'villages-swamp', 'villages-v2', 'villages-v1', 'creatures', 'mesh-sources', 'peoples', 'architecture', 'flora']
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
 const sections = MANIFESTS.map((name) => {

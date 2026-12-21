@@ -30,7 +30,7 @@ export function makeGround(dir) {
 
 /**
  * The floors of every column of a mesh { P, I }, top down, and how a walker moves over them.
- * H: height, NaN where there is none. CEIL: the rock over it. FLAG: 1 stood on, 2 too deep to wade, 3 past the plan, 0 too steep. A hollow's bottom is stood on however steep its sides.
+ * H: height, NaN where there is none. CEIL: the rock over it. FLAG: 1 stood on, 2 too deep to wade, 3 past the plan, 0 too steep. kind: as walk.bin has it (v17-bake.mjs). A hollow's bottom is stood on however steep its sides.
  */
 export function walker({ P, I, map, kind, water: W }) {
   const { x0: mx, z0: mz, w: N, h: NZ } = map, n = N * NZ, x0 = mx + OFF[0], z0 = mz + OFF[1], M = n * LAYERS, H = new Float32Array(M).fill(NaN), CEIL = new Float32Array(M).fill(Infinity), FLAG = new Uint8Array(M)
@@ -102,8 +102,19 @@ export function walker({ P, I, map, kind, water: W }) {
   const marks = new Uint8Array(M)
   /** Whether floor b is reached from floor a over the columns only(g) allows. */
   const gets = (a, b, most, only) => { const got = [], ok = spread([a], most, false, only, b, marks, got); for (const k of got) marks[k] = 0; return ok }
-  /** The columns walked on a shortest way from floor a to floor b, over the columns only(g) allows. */
-  const path = (a, b, only = null) => { const from = new Map([[a, -1]]), q = [a]; for (let i = 0; i < q.length && !from.has(b); i++) beside(q[i], (c) => { if (!from.has(c) && (!only || only(Math.floor(c / LAYERS)))) { from.set(c, q[i]); q.push(c) } }); const out = []; for (let k = from.has(b) ? b : -1; k >= 0; k = from.get(k)) out.push(Math.floor(k / LAYERS)); return out }
+  /** Every floor reached from floor a over the columns only(g) allows. */
+  const over = (a, most, only) => { const got = []; spread([a], most, false, only, -1, marks, got); for (const k of got) marks[k] = 0; return got }
+  /** The columns passed on a shortest way from floor a to floor b, over the columns only(g) allows; slid: slopes too steep to stand on may be slid down on the way, as gets() has it. */
+  const path = (a, b, only = null, slid = false) => {
+    const from = new Map([[a, -1]]), q = [a], out = []
+    for (let i = 0; i < q.length && !from.has(b); i++) {
+      const c = q[i], g = Math.floor(c / LAYERS), add = (to) => { if (!from.has(to) && (!only || only(Math.floor(to / LAYERS)))) { from.set(to, c); q.push(to) } }
+      if (FLAG[c] === 1) beside(c, add)
+      if (slid) for (const s of ring) for (let l = 0; l < LAYERS; l++) { const to = (g + s.o) * LAYERS + l, d = H[c] - H[to]; if (Number.isNaN(d)) break; if (d >= 0 && d <= SLIP * s.d && FLAG[to] <= 1 && CEIL[to] >= H[c] + 1) add(to) }
+    }
+    for (let k = from.has(b) ? b : -1; k >= 0; k = from.get(k)) out.push(Math.floor(k / LAYERS))
+    return out
+  }
   const spread = (from, most, back, only, goal, seen, got = null) => {
     const st = [...from]
     for (const a of st) { seen[a] = 1; fell[a] = 0; got?.push(a) }
@@ -148,18 +159,48 @@ export function walker({ P, I, map, kind, water: W }) {
     return best
   }
   const pos = (id) => { const g = Math.floor(id / LAYERS); return [x0 + (g % N) * RES, H[id], z0 + Math.floor(g / N) * RES] }
-  return { P, I, N, NZ, n, M, x0, z0, kind, H, CEIL, FLAG, WL, thin: lines, join, beside, flood, gets, path, pieces, at, pos, near, inside }
+  return { P, I, N, NZ, n, M, x0, z0, kind, H, CEIL, FLAG, WL, thin: lines, join, beside, flood, gets, over, path, pieces, at, pos, near, inside }
 }
+
+const ONWARD = 3 // how far (m) a body runs on once off a slide
+/** The worst fall (m) a body can take off a slide: by its foot, by its side, or running on from either: { fall, at, cells }. leg: its line, the top first. */
+export function spill(G, leg) {
+  const { N, H, FLAG, CEIL, kind, x0, z0 } = G, [ax, ay, az, bx, , bz] = [...leg.slice(0, 3), ...leg.slice(-3)], far = Math.hypot(bx - ax, bz - az), nx = (bx - ax) / far, nz = (bz - az) / far
+  const worst = { fall: 0, at: [ax, ay, az], cells: [] }, top = G.at(ax, ay, az, 4)
+  if (top < 0) return worst // told as a slide with no ground at its top
+  const lip = (g) => Math.hypot(x0 + (g % N) * RES - ax, z0 + Math.floor(g / N) * RES - az) < 3.5
+  // The floor met on stepping from height h into column g: null where rock stands in the way.
+  const next = (g, h) => { for (let l = 0; l < LAYERS; l++) { const b = g * LAYERS + l; if (Number.isNaN(H[b])) return null; if (H[b] <= h + CLIMB) return CEIL[b] > h + 1 ? b : null } return null }
+  for (const a of G.over(top, SAFE, (g) => kind[g] === 2 || lip(g))) {
+    const g = Math.floor(a / LAYERS)
+    if (kind[g] !== 2) continue
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
+      if ((!u && !v) || kind[g + v * N + u] === 2) continue
+      let c = g, h = H[a], fall = 0
+      const step = (to) => { const b = next(to, h); if (b === null) return false; const d = h - H[b], s = Math.hypot((to % N) - (c % N), Math.floor(to / N) - Math.floor(c / N)) * RES; fall = d <= SLIP * s ? 0 : fall + d; c = to; h = H[b]; if (fall > worst.fall) Object.assign(worst, { fall, at: [x0 + (g % N) * RES, H[a], z0 + Math.floor(g / N) * RES], cells: [g, c] }); if (FLAG[b] === 1) fall = 0; return FLAG[b] === 1 ? 1 : 2 }
+      let on = step(g + v * N + u)
+      for (let q = 0; on === 2 && q < 8; q++) on = step(c + v * N + u)
+      if (!on) continue
+      const c0 = c
+      for (let r = 1; r <= ONWARD / RES && on; r++) { const to = c0 + Math.round(nx * r) + Math.round(nz * r) * N; if (kind[to] === 2) break; on = step(to) }
+    }
+  }
+  return worst
+}
+
+/** Whether any of these columns is ground this pack draws. */
+const ours = (kind, cells) => cells.some((k) => kind[k] !== 4)
 
 /**
  * Ground that a fall perhaps survived leads to from the start, and that no climb, crossing or sure drop leads back from, as places { m2, at (a floor), cells (columns) }, the largest first.
- * Joins the bridges and ladders among links on G first; off holds those with an end in the air.
+ * Joins the bridges and ladders among links on G first; off holds those with an end in the air. beyond: points of ground as good as the start: that which leads back to it by way of a neighbouring sector, and islands with a landing of their own.
  */
-export function traps(G, links, start) {
-  const { FLAG, H, N } = G, off = []
+export function traps(G, links, start, beyond) {
+  const { FLAG, H, N, kind } = G, off = []
   for (const l of links) { if (l.kind === 'arch' || l.kind === 'tunnel') continue; const a = G.at(l.ax, l.ay, l.az, 4), b = G.at(l.bx, l.by, l.bz, 4); if (a < 0 || b < 0) off.push(l); else G.join(a, b) }
   const s = G.at(...start, 6, 3)
   if (s < 0) throw new Error('the start is not on the mesh')
+  for (const p of beyond) { const b = G.at(...p); if (b >= 0) G.join(s, b) } // a room that is not on the mesh is a dispute
   const out = G.flood([s], LIVE), home = G.flood([s], SAFE, true), left = new Uint8Array(G.M), places = []
   let ground = 0, reached = 0, held = 0
   for (let k = 0; k < G.M; k++) if (FLAG[k] === 1) { ground++; if (out[k]) reached++; if (out[k] && !home[k]) { left[k] = 1; held++ } }
@@ -169,7 +210,7 @@ export function traps(G, links, start) {
     while (st.length) { const a = st.pop(), g = Math.floor(a / LAYERS); cells.push(g); for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) for (let l = 0; l < LAYERS; l++) { const q = (g + b * N + c) * LAYERS + l; if (left[q] && Math.abs(H[q] - H[a]) < 1.5) { left[q] = 0; st.push(q) } } }
     places.push({ m2: cells.length * RES * RES, at: k, cells })
   }
-  return { out, off, places: places.sort((a, b) => b.m2 - a.m2), ground, reached, held }
+  return { out, off, places: places.filter((t) => ours(kind, t.cells)).sort((a, b) => b.m2 - a.m2), ground, reached, held }
 }
 
 /** Where ground G and the pathability graph { nodes, ways, drops, slides, built } disagree: { at: the floor each room stands on, A: the ground's pieces, holds: piece -> graph pieces on it }, and lists of { what, at: [x, y, z], cells: the columns to blame }. */
@@ -200,20 +241,22 @@ export function disputes(G, { nodes, ways, drops, slides, built }, links, of) {
     else if (!G.gets(at[a], at[b], 0.01, strip(p))) flat.push({ what, at: p.slice(c, c + 3), cells: under(p) })
   }
   const one = (what, list) => {
-    const no = [], both = [], loose = []
+    const no = [], both = [], loose = [], spilt = []
     list.forEach(([a, b, p, leg], i) => {
       const name = `${what} ${i}, rooms ${a} to ${b}`
       if (a < 0 || b < 0 || a === b) { loose.push({ what: name, at: p, cells: [] }); return }
       if (at[a] < 0 || at[b] < 0) return
+      if (leg) { const s = spill(G, leg); if (s.fall > SAFE) spilt.push({ what: `${name}, a fall of ${s.fall.toFixed(1)} m off it`, at: s.at, cells: s.cells }) }
       if (!G.gets(at[a], at[b], LIVE, strip(p))) no.push({ what: name, at: p, cells: under(leg ?? p) })
       // A slide's rooms may meet elsewhere: it is the slide, and the ground each side of it, that nobody climbs.
       const foot = leg ? G.at(...leg.slice(-3), 4) : at[b], top = leg ? G.at(...leg.slice(0, 3), 4) : at[a]
       if (foot < 0 || top < 0) both.push({ what: `${name} (no ground at its ${foot < 0 ? 'foot' : 'top'})`, at: p, cells: under(leg ?? p) })
-      else { const only = strip(leg ?? p); if (G.gets(foot, top, 0.01, only)) both.push({ what: name, at: p, cells: G.path(foot, top, only) }) }
+      else { const only = strip(leg ?? p); if (G.gets(foot, top, 0.01, only)) both.push({ what: name, at: p, cells: G.path(foot, top, only, true) }) }
     })
-    return { loose, no, both }
+    return { loose, no: own(no), both: own(both), spilt: own(spilt) }
   }
-  return { at, A, holds, lost, unsaid, shut, flat, drop: one('drop', drops), slide: one('slide', slides) }
+  const own = (list) => list.filter((d) => !d.cells.length || ours(G.kind, d.cells))
+  return { at, A, holds, lost: own(lost), unsaid: own(unsaid), shut: own(shut), flat: own(flat), drop: one('drop', drops), slide: one('slide', slides) }
 }
 
 export const BROAD = 5 // how far (m) off its drawn line a way may run
@@ -222,7 +265,7 @@ const THIN = 0.05 // a face narrower than this (m) ends no wall, whichever way i
 /** Ground the shape rules hold to nothing: past the plan, and slides with a metre and a half round them. x0, z0: the map's own corner. WL: the water's level by cell. { free: 1 per such cell, held(x, z, y): whether ground there is held, and, given y, not deep under water }. */
 export function unheld({ kind, N, NZ, n, x0, z0, WL }) {
   const free = new Uint8Array(n)
-  for (let k = 3 * N; k < n - 3 * N; k++) if (kind[k] === 3) free[k] = 1; else if (kind[k] === 2) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) free[k + b * N + a] = 1
+  for (let k = 3 * N; k < n - 3 * N; k++) if (kind[k] > 2) free[k] = 1; else if (kind[k] === 2) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) free[k + b * N + a] = 1
   const wet = (k) => Math.max(WL[k], WL[k - 1], WL[k + 1], WL[k - N], WL[k + N], WL[k - N - 1], WL[k - N + 1], WL[k + N - 1], WL[k + N + 1]) // a sheet stops at its bank's own face
   return { free, held: (x, z, y = Infinity) => { const i = Math.round((x - x0) / RES), j = Math.round((z - z0) / RES); return i >= 3 && j >= 3 && i < N - 3 && j < NZ - 3 && !free[j * N + i] && (y === Infinity || y > wet(j * N + i) - 1) } }
 }

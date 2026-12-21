@@ -1,0 +1,16 @@
+{
+  "style": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated colour with some flair. Whimsical storybook proportions, every outline slightly lopsided. One straight section of low garden wall, about 3 m long, 1.1 m high and 0.4 m thick, its two ends cut square and flat so identical sections join end to end into a longer wall. The whole section alone, uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. No buildings, plants, people or scenery, and no lettering of any kind.",
+  "model": "black-forest-labs/flux-3-1-image",
+  "aspect": "16:9",
+  "px": 1024,
+  "images": [
+    { "id": "star-tiles", "prompt": "A wall of smooth warm sand-coloured plaster with a broad inset band of glazed Moroccan zellige star tiles in cobalt, turquoise, saffron and white along its middle, under a thick rounded white coping." },
+    { "id": "horseshoe-niches", "prompt": "A wall of terracotta-pink plaster with a row of three shallow blind Andalusian horseshoe arches, each arch edged in alternating red and cream voussoir blocks and painted deep turquoise inside, a flat thick stone ledge on top." },
+    { "id": "stepped-merlons", "prompt": "A wall of ochre rammed earth topped with a row of chunky stepped Moorish merlons like little stair pyramids, each capped in white plaster, with one painted indigo stripe running below them." },
+    { "id": "stone-and-brick", "prompt": "A wall of big rounded golden sandstone blocks laid between two bands of thin red bricks set in a zigzag herringbone, with a scalloped coping of fat half-round green glazed roof tiles." },
+    { "id": "painted-waves", "prompt": "A thick, soft-edged adobe wall whose top rises and dips in slow, rounded waves like a dune, whitewashed, with a bold hand-painted border of saffron diamonds and indigo triangles along its foot." },
+    { "id": "pierced-lattice", "prompt": "A wall of honey-coloured plaster with a wide sunken panel of carved eight-pointed star lattice in shallow solid relief, the hollows painted deep blue, between two squat square piers capped with small onion-shaped finials in copper green." },
+    { "id": "majolica-pots", "prompt": "A low wall of rough golden fieldstone and lime mortar with a smooth cream plaster top, in which three round glazed ceramic plates painted with blue and yellow suns are set, and rounded buttress feet at intervals." },
+    { "id": "scalloped-arches", "prompt": "A wall of rose-coloured plaster whose top edge is a run of five big rounded scallops like a multifoil arch, outlined with a thick raised cream moulding, over a dado of small green and white checkered glazed tiles." }
+  ]
+}

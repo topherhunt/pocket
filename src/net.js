@@ -73,17 +73,10 @@ export class Netplay {
     // Diag lines sent this page load, and the clock offset last said.
     this.diags = 0
     this.clockSaid = null
-    // This client's id as the relay named it on welcome; what a boat's
-    // authority is decided by (v2/boats.js). Null until then.
+    // This client's id as the relay named it on welcome. Null until then.
     this.id = null
     // Its number in the room's fights (server/src/fights.js), set with `id`; null from a relay that predates them.
     this.n = null
-    // The relay's latest state of every boat anyone has moved, `[origin, x, z,
-    // yaw, v, w, ageMs]` each, and a serial that steps once per snapshot so
-    // boats.js applies each list once. Not interpolated: a sample is
-    // dead-reckoned from its age.
-    this.boats = null
-    this.boatsSerial = 0
     // The relay's changes to the things in hands and on the ground since the
     // last snapshot that carried any (v2/hands-net.js drains it), and how many
     // welcomes have come: a new one is a new client id on the relay, which
@@ -133,10 +126,6 @@ export class Netplay {
       if (message.version === 1 && message.type === 'pong') { this._pong(message, Date.now()); return }
       if (message.version !== 1 || message.type !== 'snapshot' || !Array.isArray(message.peers)) return
       const receivedAt = performance.now()
-      if (Array.isArray(message.boats)) {
-        this.boats = message.boats.filter((b) => Array.isArray(b) && b.length === 7 && b.every((n) => Number.isFinite(n)))
-        this.boatsSerial++
-      }
       if (message.things && typeof message.things === 'object') this.things.push(message.things)
       if (message.creatures && typeof message.creatures === 'object') this.creatures.push(message.creatures)
       if (Array.isArray(message.flares)) this.flares.push(...message.flares)
@@ -161,15 +150,11 @@ export class Netplay {
   }
 
   /**
-   * `boats`, when given, is `{ aboard, boat }` from Boats.netState: her place
-   * aboard a boat and, as its authority, the boat's state; each null when not.
    * `foot` is the world height of her feet, which a peer stands its body on
    * rather than reading its own ground under a guess at where her feet are --
-   * see v2/render/avatar-rig.js. Aboard a boat it is overridden by `aboard`,
-   * which carries the same height in the hull's frame so it survives the
-   * INTERPOLATION_MS the boat travels under her.
+   * see v2/render/avatar-rig.js.
    */
-  sendPose(pose, hands, now = performance.now(), boats = null, foot = null) {
+  sendPose(pose, hands, now = performance.now(), foot = null) {
     if (now - this.lastSend < SEND_MS || !this.socket || this.socket.readyState !== WebSocket.OPEN) return
     this.lastSend = now
     const { avatar, scale } = this
@@ -178,8 +163,6 @@ export class Netplay {
     if (scale !== 1) message.scale = scale
     if (this.asleep) message.asleep = true
     if (Number.isFinite(foot)) message.foot = Math.round(foot * 1000) / 1000
-    if (boats && boats.aboard) message.aboard = boats.aboard
-    if (boats && boats.boat) message.boat = boats.boat
     this.socket.send(JSON.stringify(message))
   }
 

@@ -26,7 +26,7 @@ const wet = (x, z) => {
 
 // Each kind's half extents as render/wrecks.js loads it: longest side to its size, long axis on x.
 const half = {}
-for (const [id, { size }] of Object.entries({ ...WRECK_KIT, ...Object.fromEntries(['crate', 'barrel', 'rope-coil', 'grain-sack'].map((id) => [id, TOWN_PROPS[id]])) })) {
+for (const [id, { size }] of Object.entries({ ...WRECK_KIT, ...Object.fromEntries(['crate', 'barrel', 'rope-coil', 'grain-sack', 'treasure-chest'].map((id) => [id, TOWN_PROPS[id]])) })) {
   const p = readShippedAsset(`public/gen-props/${id}.glb`).pos
   const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]
   for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p[i + k]); mx[k] = Math.max(mx[k], p[i + k]) }
@@ -41,21 +41,14 @@ const from = (p) => Math.hypot(p.x - spawn.x, p.z - spawn.z)
 const far = Math.max(...pieces.map((p) => from(p) + p.r))
 check(far <= OPENING.clear, `every piece inside the opening's ${OPENING.clear} m clearing`, `furthest reaches ${far.toFixed(1)} m`)
 
-// --- the hull: two halves butted on the tideline, deck to the cove ---
-const bow = pieces.find((p) => p.id === 'hull-bow'), stern = pieces.find((p) => p.id === 'hull-stern')
-const gap = Math.hypot(bow.x - stern.x, bow.z - stern.z)
-const want = half['hull-bow'].hx + half['hull-stern'].hx - WRECK.overlap
-check(Math.abs(gap - want) < 0.05, 'the hull halves butt at their broken ends', `${gap.toFixed(2)} m apart, want ${want.toFixed(2)}`)
-for (const p of [bow, stern]) {
-  const h = surface(p.x, p.z)
-  check(h > -2 && h < 1, `the ${p.id} lies on the tideline`, `ground ${h.toFixed(2)} m`)
-  // Local +y turned by roll about x, then yaw about y (three's rotateX, rotateY).
-  const dn = Math.sin(p.roll) * Math.sin(p.yaw) * spawn.nx + Math.sin(p.roll) * Math.cos(p.yaw) * spawn.nz
-  check(dn > 0.5, `the ${p.id}'s deck faces inland`, `deck . inland ${dn.toFixed(2)}`)
-}
+// --- the hull: one longship on the tideline ---
+const hull = pieces.filter((p) => p.id === 'shipwreck')
+check(hull.length === 1 && pieces.every((p) => p.roll === 0), 'the opening wreck is one unrolled shipwreck', `${hull.length} hulls`)
+const h = surface(hull[0].x, hull[0].z)
+check(h > -2 && h < 1, 'the shipwreck lies on the tideline', `ground ${h.toFixed(2)} m`)
 
 // --- the cargo: dry, apart, clear of the spawn ---
-const cargo = pieces.filter((p) => !p.id.startsWith('hull-') && p.id !== 'mast-broken' && p.id !== 'yard-sail')
+const cargo = pieces.filter((p) => p.id !== 'shipwreck')
 const survivorCrate = cargo.at(-1)
 const dryCargo = cargo.filter((p) => p !== survivorCrate)
 const soaked = dryCargo.filter((p) => wet(p.x, p.z))
@@ -73,7 +66,7 @@ check(loot >= 6, 'the wreck holds salvage', `${loot} loot pieces`)
 // --- the beats' anchors ---
 for (const name of ['hull', 'survivor', 'sailcloth']) check(anchors[name] !== undefined, `the ${name} anchor is laid`)
 check(!wet(anchors.survivor.x, anchors.survivor.z), 'the survivor stands on dry ground', `ground ${surface(anchors.survivor.x, anchors.survivor.z).toFixed(2)} m`)
-check(pieces.some((p) => p.id === 'sailcloth-heap' && Math.hypot(p.x - anchors.sailcloth.x, p.z - anchors.sailcloth.z) < 0.5), 'the sailcloth anchor is on the sailcloth heap')
+check(!wet(anchors.sailcloth.x, anchors.sailcloth.z) && pieces.every((p) => Math.hypot(p.x - anchors.sailcloth.x, p.z - anchors.sailcloth.z) > p.r || p.id === 'shipwreck'), 'the sailcloth anchor is dry and clear of the cargo')
 
 // --- the coast's wrecks ---
 const [promise, ...rest] = wrecks
@@ -114,9 +107,9 @@ for (const w of wrecks) {
   if (again.length !== pieces.length || again.some((p, i) => p.x !== pieces[i].x || p.id !== pieces[i].id)) throw new Error(`layoutWreck is not deterministic at ${w.id}`)
   laid++
   if (pieces.filter((p) => p.loot).length < 2 && !bare) bare = w.id
-  const hulls = pieces.filter((p) => p.id.startsWith('hull-') || p.id === 'keel-ribs')
+  const hulls = pieces.filter((p) => p.id === 'shipwreck')
   for (const h of hulls) { const g = surface(h.x, h.z); if ((g < -3 || g > 3) && !sunk) sunk = `${w.id} ${h.id} on ${g.toFixed(1)} m` }
-  const strewn = pieces.filter((p) => !hulls.includes(p) && p.id !== 'mast-broken' && p.id !== 'yard-sail')
+  const strewn = pieces.filter((p) => !hulls.includes(p))
   for (let i = 0; i < strewn.length && !heap; i++) for (let j = i + 1; j < strewn.length; j++) if (Math.hypot(strewn[i].x - strewn[j].x, strewn[i].z - strewn[j].z) < 0.5 * (strewn[i].r + strewn[j].r)) { heap = `${w.id}: ${strewn[i].id} on ${strewn[j].id}`; break }
 }
 check(laid === wrecks.length, 'every wreck lays out', `${laid} of ${wrecks.length}`)
@@ -131,14 +124,14 @@ check(same(salvageRoll(promise.id, 0, 'crate', 0), salvageRoll(promise.id, 0, 'c
 let rare = 0, openingRare = 0, oddItem = null, badCoin = null
 const N = 20000
 for (let i = 0; i < N; i++) {
-  for (const { item, n } of salvageRoll(`${i},${-i}`, i % 5, 'sea-chest', i % 3)) {
+  for (const { item, n } of salvageRoll(`${i},${-i}`, i % 5, 'treasure-chest', i % 3)) {
     if (precious.has(item)) rare++
     else if (!basics.has(item)) oddItem = item
-    if (item === 'coin' && (n < SALVAGE.coin[0] || n > SALVAGE.coin[1] * SALVAGE.draws['sea-chest'][1])) badCoin = n
+    if (item === 'coin' && (n < SALVAGE.coin[0] || n > SALVAGE.coin[1] * SALVAGE.draws['treasure-chest'][1])) badCoin = n
   }
-  if (salvageRoll('opening', i, 'sea-chest', i % 7).some(({ item }) => precious.has(item))) openingRare++
+  if (salvageRoll('opening', i, 'treasure-chest', i % 7).some(({ item }) => precious.has(item))) openingRare++
 }
-check(Math.abs(rare / N - SALVAGE.rare['sea-chest']) < 0.01, 'precious finds are rare', `${((100 * rare) / N).toFixed(2)}% of sea chests, want ${100 * SALVAGE.rare['sea-chest']}%`)
+check(Math.abs(rare / N - SALVAGE.rare['treasure-chest']) < 0.01, 'precious finds are rare', `${((100 * rare) / N).toFixed(2)}% of treasure chests, want ${100 * SALVAGE.rare['treasure-chest']}%`)
 check(openingRare === 0, 'the opening wreck never holds anything precious', `${openingRare} of ${N}`)
 check(oddItem === null && badCoin === null, 'salvage holds only basics and precious finds', oddItem ?? (badCoin === null ? '' : `${badCoin} coin`))
 const ledger = new SalvageLedger()

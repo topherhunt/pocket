@@ -179,7 +179,7 @@ const onDisk = (f) => (existsSync(resolve(ROOT, f)) ? JSON.parse(read(f)) : null
 check(j(onDisk('tools/concept/items.json')) === j(icons) && icons.images.length === ALL.length, 'tools/concept/items.json is the builder\'s output, one icon per item', `${icons.images.length}`)
 check(j(onDisk('tools/concept/items-mesh.json')) === j(mesh) && mesh.images.length === Object.keys(MESH).length, 'tools/concept/items-mesh.json is the builder\'s output', `${mesh.images.length}`)
 check(Object.keys(MESH).every((id) => id in ITEMS || id.startsWith('potion-bottle-')), 'every mesh source is a catalog item or a shared potion bottle')
-check(Object.values(MESH).every((p) => !/smoke|spray|steam|mist|fog|flame|fire burns|liquid pour/i.test(p)), 'no mesh prompt asks for smoke, spray or other non-solid effects')
+check(Object.values(MESH).every(({ prompt: p }) => !/smoke|spray|steam|mist|fog|flame|fire burns|liquid pour/i.test(p)), 'no mesh prompt asks for smoke, spray or other non-solid effects')
 check(existsSync(resolve(ROOT, 'design/pocket/systems/economy.md')), 'economy.md exists')
 
 console.log(`\n${failures === 0 ? 'all item checks pass' : `${failures} FAILED`}`)

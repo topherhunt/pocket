@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { TREE_SPECIES, UNDERSTORY, BOULDER } from '../bake/dress.mjs'
-import { ROLLED, WRECK_KIT } from '../../src/v2/layers/wrecks.js'
+import { WRECK_KIT } from '../../src/v2/layers/wrecks.js'
 import { TOWN_PROPS } from '../../src/v2/render/town-props.js'
 
 const ROOT = resolve(import.meta.dirname, '../..')
@@ -16,7 +16,6 @@ export function expectedCards() {
   const flora = [...Object.keys(json('public/flora/flora.json')), ...BUILT_FLORA].map((id) => `flora/${id}`)
   const creatures = Object.keys(json('public/creatures/roster/roster.json').forms).map((k) => `creature/${k}`)
   const props = [...new Set([...Object.keys(WRECK_KIT), ...Object.keys(TOWN_PROPS)])].map((id) => `prop/${id}@0`)
-  for (const [id, roll] of ROLLED) props.push(`prop/${id}@${roll}`)
   const used = new Set()
   for (const ids of Object.values(TREE_SPECIES)) for (const id of ids) used.add(`flora/${id}`)
   for (const plants of Object.values(UNDERSTORY)) for (const [id] of plants) used.add(`flora/${id}`)

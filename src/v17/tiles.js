@@ -60,16 +60,17 @@ export function shade(m, err, D) {
   if (D) lips(m, err, floor, near, fn, area)
   for (let t = 0; t < T; t++) level[t] = floor[t] || fn[t * 3 + 1] > FLAT ? 1 : 0
   for (let v = 0; v < nv; v++) at[v + 1] += at[v]
+  const over = (t, v) => pos[m.idx[t * 3] * 3 + 1] + pos[m.idx[t * 3 + 1] * 3 + 1] + pos[m.idx[t * 3 + 2] * 3 + 1] > 3 * pos[v * 3 + 1]
   const fill = at.slice(), P = [], N = [], geo = [], fl = [], idx = new Uint32Array(T * 3), made = new Map()
   for (let i = 0; i < T * 3; i++) corner[fill[m.idx[i]]++] = Math.floor(i / 3)
-  // Each corner takes the mean normal of the faces that meet smoothly there; corners alike share a vertex.
+  // Each corner takes the mean normal of the faces that meet smoothly there; corners alike share a vertex. On a ledge the rock above and the rock below have one each, for edges.js to tell a wall's foot from the rim of the next.
   for (let t = 0; t < T; t++) for (let q = 0; q < 3; q++) {
     const v = m.idx[t * 3 + q], on = floor[t]
-    let nx = 0, ny = 0, nz = 0
-    for (let p = at[v]; p < at[v + 1]; p++) { const f = corner[p]; if (level[f] !== level[t] && fn[f * 3] * fn[t * 3] + fn[f * 3 + 1] * fn[t * 3 + 1] + fn[f * 3 + 2] * fn[t * 3 + 2] < CREASE) continue; nx += fn[f * 3] * area[f]; ny += fn[f * 3 + 1] * area[f]; nz += fn[f * 3 + 2] * area[f] }
+    let nx = 0, ny = 0, nz = 0, ledge = 0
+    for (let p = at[v]; p < at[v + 1]; p++) { const f = corner[p]; ledge |= floor[f]; if (level[f] !== level[t] && fn[f * 3] * fn[t * 3] + fn[f * 3 + 1] * fn[t * 3 + 1] + fn[f * 3 + 2] * fn[t * 3 + 2] < CREASE) continue; nx += fn[f * 3] * area[f]; ny += fn[f * 3 + 1] * area[f]; nz += fn[f * 3 + 2] * area[f] }
     const len = Math.hypot(nx, ny, nz) || 1
     nx /= len; ny /= len; nz /= len
-    const key = (((v * 64 + Math.round(nx * 31) + 31) * 64 + Math.round(ny * 31) + 31) * 64 + Math.round(nz * 31) + 31) * 2 + on
+    const key = (((v * 64 + Math.round(nx * 31) + 31) * 64 + Math.round(ny * 31) + 31) * 64 + Math.round(nz * 31) + 31) * 3 + (on || (ledge && over(t, v) ? 2 : 0))
     let o = made.get(key)
     if (o === undefined) { o = geo.length; made.set(key, o); P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); N.push(nx, ny, nz); geo.push(v); fl.push(on) }
     idx[t * 3 + q] = o

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // Prompt template for one prop candidate image -- the single picture Tripo
-// reconstructs a stump, log, mushroom, skeleton or cave mouth from. Same
+// reconstructs a stump, log, skeleton or cave mouth from. Same
 // generator and the same staging rules as the creature prompt (§27 stage 2:
 // neutral grey, flat shadowless light, three-quarter view, never a chroma key),
 // and it must not drift toward the character-sheet prompt for the same reasons

@@ -1,12 +1,10 @@
-// Node-side gates for the procedural roads, names, bridges and signposts (src/v2/layers/roads.js, names.js, src/v2/render/bridges.js; DESIGN.md §35).
+// Node-side gates for the procedural roads, names, bridges and signposts (src/v2/layers/roads.js, names.js; DESIGN.md §35).
 //
 //   node scripts/check-roads.mjs
 //
 // Plans towns, names and roads against the shipped world exactly as main.js does, then checks each rule the network promises. What this can NOT check: whether the roads look like they follow the valleys, or how the signs read. That needs eyes (tmp/roads/probe1.mjs draws the map).
 
-import * as THREE from 'three'
 import { readFileSync } from 'node:fs'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { SEED } from '../src/v2/config.js'
 import { Heightmap } from '../src/v2/height/heightmap.js'
 import { V2Height } from '../src/v2/height/field.js'
@@ -16,10 +14,6 @@ import { planTownsAndRoads } from '../src/v2/layers/world-plan.js'
 import { ROAD, STONE_BRIDGE } from '../src/v2/layers/roads.js'
 import { Heap } from '../src/v2/layers/route.js'
 import { footprint } from '../src/v2/layers/water-bodies.js'
-import { BRIDGE_BANDS, Bridges } from '../src/v2/render/bridges.js'
-import { SharedCards } from '../src/v2/render/shared-cards.js'
-import { parseStoneBridge, stoneBridgeDeckAt } from '../src/bridges/stone-bridge.js'
-import { buildTextureArray } from '../src/textures.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -221,13 +215,9 @@ check(records.every((r) => /^road\d/.test(r.id)) && new Set(records.map((r) => r
 check(layers.serialize({ authored: true }).roads.length === 0, 'a save drops every generated road')
 
 // --- bridges ---
-const glb = readFileSync(new URL('../public/gen-props/bridge-stone.glb', import.meta.url))
-const stone = parseStoneBridge(await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), ''))
-const { meta } = stone
-check(meta.params.span === STONE_BRIDGE.span && meta.xb === STONE_BRIDGE.xb && meta.bankA === STONE_BRIDGE.bank && Math.abs(meta.inner - STONE_BRIDGE.inner) < 1e-9, 'STONE_BRIDGE matches the shipped mesh', `span ${meta.params.span}, xb ${meta.xb}, bank ${meta.bankA}, inner ${meta.inner}`)
 check(bridges.length >= 1, 'the roads cross at least one river on a bridge', `${bridges.length} of ${plan.crossings.length} candidate crossings`)
 const scaleOk = bridges.every((b) => b.scale.every((s, k) => s >= 0.7 - 1e-9 && s <= (k === 0 ? ROAD.cross.stretch : 1.3) + 1e-9))
-check(scaleOk, 'every bridge keeps its height and width within 30% of the shipped size, its length 0.7 to 1.8x', bridges.map((b) => b.scale.map((s) => s.toFixed(2)).join('/')).join(' '))
+check(scaleOk, 'every bridge keeps its height and width within 30% of the unscaled size, its length 0.7 to 1.8x', bridges.map((b) => b.scale.map((s) => s.toFixed(2)).join('/')).join(' '))
 let skew = 0
 for (const b of bridges.filter((b) => b.river !== null)) {
   const s = layers.paths.drawnSamples(b.river)
@@ -244,49 +234,18 @@ for (const b of bridges.filter((b) => b.river !== null)) {
 }
 check(skew < 0.1, 'every bridge crosses its river square', `worst |cos| ${skew.toFixed(3)}`)
 
-// The mesh as placed: each span's ends meet a road tip or the next span's end, and the walker stands on its deck.
-const sharedCards = new SharedCards(64)
-const layer = new Bridges(new THREE.Scene(), { bridges, stone, textures: buildTextureArray(), patch: (m) => m, water: { riverLiftAt: () => 0 }, cards: sharedCards })
+// Each span's ends sit xb scaled lengths from its centre, and meet a road tip or the next span's end.
 let gap = 0
-let deckOk = true
-let lakeSpans = 0
-let underDeck = 0
 for (const b of bridges) {
   for (const e of b.ends) {
     const lx = ((e[0] - b.x) * Math.cos(b.yaw) - (e[2] - b.z) * Math.sin(b.yaw)) / b.scale[0]
-    // Read at the deck's edge: the centre line carries the camber, which the road tip does not.
-    gap = Math.max(gap, Math.abs(Math.abs(lx) - meta.xb), Math.abs(b.y + stoneBridgeDeckAt(meta, lx, meta.inner) * b.scale[1] - e[1]))
+    gap = Math.max(gap, Math.abs(Math.abs(lx) - STONE_BRIDGE.xb))
     const road = records.find((r) => r.feather === 1 && Math.hypot(r.pts[1][0] - e[0], r.pts[1][2] - e[2]) < 0.01)
     const span = bridges.find((o) => o !== b && o.ends.some((f) => Math.hypot(f[0] - e[0], f[2] - e[2]) < 0.01 && Math.abs(f[1] - e[1]) < 0.01))
     if (span ? road : !road || Math.abs(road.pts[1][1] - e[1]) > 0.01) gap = Infinity
   }
-  if (b.river === null) {
-    lakeSpans++
-    for (let lx = 1 - meta.xb; lx < meta.xb - 1; lx += 1) {
-      const x = b.x + lx * b.scale[0] * Math.cos(b.yaw)
-      const z = b.z - lx * b.scale[0] * Math.sin(b.yaw)
-      underDeck = Math.max(underDeck, surface(x, z) - (b.y + stoneBridgeDeckAt(meta, lx, 0) * b.scale[1]))
-    }
-  }
-  const crest = b.y + stoneBridgeDeckAt(meta, 0, 0) * b.scale[1]
-  deckOk &&= layer.deckAt(b.x, b.z) && Math.abs(layer.blockTopAt(b.x, b.z) - crest) < 0.01
 }
 check(gap < 0.05, 'every bridge end meets its road tip in plan and height', `worst ${gap.toFixed(3)} m`)
-check(deckOk, 'the walker stands on the deck at every bridge crest')
-check(underDeck <= 0, 'no ground rises through a lake bridge deck', `${lakeSpans} lake spans; ground at most ${underDeck.toFixed(2)} m against the deck`)
-// The far band is the bridge's photograph on the shared cards, not a mesh of its own: nothing until the picture is in, then a card lying at the deck.
-const far = layer.items[0]
-const farEye = { x: far.x + (BRIDGE_BANDS.lod1 + BRIDGE_BANDS.far) / 2, z: far.z }
-layer.update(farEye)
-const blankBefore = !far.mesh.visible && !layer.cards.getVisibleAt(far.card)
-layer.setCard()
-layer.update(farEye)
-const cardY = layer.cards.getMatrixAt(far.card, new THREE.Matrix4()).elements[13]
-check(blankBefore && !far.mesh.visible && layer.cards.getVisibleAt(far.card) && layer.cards.layer[far.card] === layer.cardPicture && Math.abs(cardY - (far.y + stone.lods[2].boundingBox.max.y * far.scale[1])) < 1e-3,
-  'a far bridge draws as its card in the shared pool, and nothing before the card is baked', `card ${(cardY - far.y).toFixed(2)} m over the water`)
-layer.update({ x: far.x + (BRIDGE_BANDS.lod0 + BRIDGE_BANDS.lod1) / 2, z: far.z })
-check(far.mesh.visible && far.mesh.geometry === stone.lods[1] && !layer.cards.getVisibleAt(far.card), 'a bridge in the middle band is its LOD1 mesh and its card is hidden')
-layer.dispose()
 
 // --- signposts ---
 const signed = new Set(signs.map((s) => s.node))

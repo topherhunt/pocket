@@ -4,21 +4,11 @@
   "model": "black-forest-labs/flux-3-image",
   "images": [
     {
-      "id": "barrel",
-      "longestM": 0.9,
-      "aspect": "3:4",
-      "prompt": "A 0.9 m oak barrel with bulging staves, three dark iron hoops and a wooden lid, standing upright."
-    },
-    {
-      "id": "crate",
-      "longestM": 0.7,
-      "prompt": "A 0.7 m wooden crate of rough-sawn planks with a slatted lid, rope handles and a round sigil burned into one side."
-    },
-    {
       "id": "grain-sack",
       "longestM": 0.8,
       "aspect": "3:4",
-      "prompt": "A 0.8 m full burlap grain sack standing upright, tied at the top with twine, slumped to one side."
+      "prompt": "A 0.8 m full burlap grain sack standing upright, tied at the top with twine, slumped to one side.",
+      "tris": 500
     },
     {
       "id": "rope-coil",
@@ -26,32 +16,11 @@
       "prompt": "A 0.6 m wide coil of thick tarred hemp rope lying flat in loose rings, one end trailing."
     },
     {
-      "id": "bucket",
-      "longestM": 0.4,
-      "prompt": "A 0.4 m wooden bucket of staves bound with two iron hoops, with a rope handle."
-    },
-    {
-      "id": "basket",
-      "longestM": 0.5,
-      "prompt": "A 0.5 m round woven willow basket with a thick rim and two handles."
-    },
-    {
       "id": "clay-jar",
       "longestM": 0.8,
       "aspect": "3:4",
-      "prompt": "A 0.8 m tall unglazed terracotta storage jar with a wide belly, a narrow neck, two small loop handles and a painted band of running horned beasts around its shoulder."
-    },
-    {
-      "id": "fish-trap",
-      "longestM": 1,
-      "aspect": "4:3",
-      "prompt": "A 1.0 m long woven wicker fish trap lying on its side, a cylinder of willow hoops bound with iron bands, a funnel mouth at one end and a small carved bone charm tied to its top."
-    },
-    {
-      "id": "handcart",
-      "longestM": 2.4,
-      "aspect": "4:3",
-      "prompt": "A 2.4 m long two-wheeled wooden cart with plank sides, spoked wooden wheels with iron rims and two long shafts ending in a broad padded leather yoke sized for a large beast, the shafts resting on the ground."
+      "prompt": "A 0.8 m tall unglazed terracotta storage jar with a wide belly, a narrow neck, two small loop handles and a painted band of running horned beasts around its shoulder.",
+      "tris": 500
     },
     {
       "id": "trough",
@@ -60,80 +29,10 @@
       "prompt": "A 1.8 m long wooden water trough of thick planks on short stout legs, its rim scored with deep claw gouges."
     },
     {
-      "id": "bench",
-      "longestM": 1.6,
-      "aspect": "4:3",
-      "prompt": "A 1.6 m long rustic bench of one split log seat on four splayed peg legs."
-    },
-    {
-      "id": "lantern-post",
-      "longestM": 2.6,
-      "aspect": "3:4",
-      "prompt": "A 2.6 m tall timber post with a crooked wooden arm near the top, an iron lantern with small glass panes hanging from the arm, a cluster of softly glowing blue-green mushrooms inside the lantern."
-    },
-    {
-      "id": "sign-post",
-      "longestM": 2.6,
-      "aspect": "3:4",
-      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a blank weathered plank board 0.6 m wide hanging from the arm on two short chains."
-    },
-    {
-      "id": "forest-boat",
-      "longestM": 5,
-      "aspect": "16:9",
-      "prompt": "A 5 m Nordic clinker-built wooden rowing boat resting upright on its keel, overlapping tarred planks, a tall curved prow carved into the head of a horned sea serpent, three thwarts and two oars laid inside."
-    },
-    {
-      "id": "forest-drying-rack",
-      "longestM": 4,
-      "aspect": "4:3",
-      "prompt": "A 4 m long fish-drying rack: a row of A-frames of rough poles joined by long crossbars, hung with pairs of split dried cod and one long silver eel with a frilled spiny fin."
-    },
-    {
-      "id": "forest-well",
-      "longestM": 2.5,
-      "aspect": "3:4",
-      "prompt": "A 2.5 m tall village well: a round fieldstone wall 1.2 m across with a heavy iron grille over its mouth, two leaning timber posts carrying a small gabled roof of turf and moss that sags in the middle and flares out at the eaves, a windlass with a rope and a wooden bucket."
-    },
-    {
-      "id": "forest-stall",
-      "longestM": 3,
-      "prompt": "A 3 m wide market stall of rough timber: four posts, a bare plank counter across the front, a back shelf, and a striped cloth awning sagging between the posts and flaring out over the front."
-    },
-    {
-      "id": "forest-fence",
-      "longestM": 3,
-      "aspect": "16:9",
-      "prompt": "A 3 m section of split-rail fence: three crooked posts with two split rails running between them, a string of small bones and shells hanging from the middle post."
-    },
-    {
-      "id": "forest-gate",
-      "longestM": 3,
-      "aspect": "16:9",
-      "prompt": "A 3 m wide wooden farm gate of split rails with a diagonal brace, hung between two crooked posts."
-    },
-    {
-      "id": "forest-woodpile",
-      "longestM": 2,
-      "aspect": "4:3",
-      "prompt": "A 2 m long stack of split birch and pine firewood 1.2 m high, held between two upright poles, with a short plank roof that sags and flares out at the edges."
-    },
-    {
-      "id": "forest-chopping-block",
-      "longestM": 0.8,
-      "prompt": "A 0.5 m tall round oak chopping block with an axe sunk into its top, the handle angled up."
-    },
-    {
       "id": "swamp-punt",
       "longestM": 4.5,
       "aspect": "16:9",
       "prompt": "A 4.5 m flat-bottomed wooden plank punt resting level on its flat hull, square blunt ends, low sides of weathered grey cypress planks, a long push-pole laid along its floor and a small carved frog-head charm nailed to the bow."
-    },
-    {
-      "id": "swamp-net-rack",
-      "longestM": 4,
-      "aspect": "16:9",
-      "prompt": "A 4 m long net-drying frame: three thick crooked driftwood poles standing in a row joined by a heavy crossbar, a brown fishing net bunched over the crossbar into thick rope-like rolls and dense heavy folds that hang as solid swags, and below them six big plump dried fish and one fat dried pale eel with lantern-like glowing eyes hanging close together from short thick cords tied to the crossbar."
     },
     {
       "id": "swamp-cistern",
@@ -159,12 +58,6 @@
       "prompt": "A 1.6 m long stack of bundled dry reeds lying flat in a low heap, each bundle tied with twine, a few bundles leaning, pale gold with dark tips."
     },
     {
-      "id": "swamp-fence",
-      "longestM": 3,
-      "aspect": "16:9",
-      "prompt": "A 3 m section of woven wattle fence: four crooked stakes with thin willow withies woven between them in a low uneven panel, a small skull of a fanged lizard tied to the middle stake."
-    },
-    {
       "id": "jungle-outrigger",
       "longestM": 6,
       "aspect": "16:9",
@@ -175,12 +68,6 @@
       "longestM": 4.5,
       "aspect": "16:9",
       "prompt": "A 4.5 m dugout canoe resting level on the ground, carved from one dark log, rough adze marks along its sides, two paddles laid inside and a row of painted eyes along its bow."
-    },
-    {
-      "id": "jungle-drying-rack",
-      "longestM": 3,
-      "aspect": "4:3",
-      "prompt": "A 3 m long bamboo drying rack: two bamboo A-frames joined by three long bamboo rails, lashed with vine, hung with split fish and strips of drying fruit and one long spotted feather."
     },
     {
       "id": "jungle-stall",
@@ -200,12 +87,6 @@
       "prompt": "A 2 m tall bamboo torch standing on a broad flat base of lashed bamboo, its top a woven cup holding a cluster of glowing amber resin crystals, a twist of red cloth tied below the cup."
     },
     {
-      "id": "jungle-hammock",
-      "longestM": 3,
-      "aspect": "16:9",
-      "prompt": "A 3 m long hammock of woven palm-fibre netting slung between two crooked wooden posts on flat feet, sagging low in the middle, a striped blanket draped over one side."
-    },
-    {
       "id": "jungle-coconuts",
       "longestM": 1,
       "aspect": "4:3",
@@ -215,7 +96,16 @@
       "id": "desert-well",
       "longestM": 2.5,
       "aspect": "3:4",
-      "prompt": "A 2.5 m tall desert well: a round wall of pale dressed sandstone 1.4 m across, two leaning timber uprights with a wooden crossbeam carrying a big wooden pulley wheel, a rope and a leather bucket, a bronze sun disc nailed to the crossbeam."
+      "prompt": "A 2.5 m tall desert well: a round wall of pale dressed sandstone 1.4 m across, two leaning timber uprights with a wooden crossbeam carrying a big wooden pulley wheel, a rope and a leather bucket, a bronze sun disc nailed to the crossbeam.",
+      "shaft": {
+        "at": [
+          0,
+          0.1,
+          0
+        ],
+        "r": 0.7,
+        "top": 0.72
+      }
     },
     {
       "id": "desert-stall",
@@ -227,7 +117,8 @@
       "id": "desert-ramada",
       "longestM": 4,
       "aspect": "4:3",
-      "prompt": "A 4 m wide shade frame of four thick crooked palm-trunk posts carrying a deep sagging roof of thick bundled palm thatch: a heavy solid mat of densely packed dried fronds, lumpy and lopsided, its thick shaggy edge flaring out and drooping at the corners like a haystack's, and a horned beast skull lashed to one post as a ward charm."
+      "prompt": "A 4 m wide shade frame of four thick crooked palm-trunk posts carrying a deep sagging roof of thick bundled palm thatch: a heavy solid mat of densely packed dried fronds, lumpy and lopsided, its thick shaggy edge flaring out and drooping at the corners like a haystack's, and a horned beast skull lashed to one post as a ward charm.",
+      "tris": 2000
     },
     {
       "id": "desert-oxcart",
@@ -300,36 +191,6 @@
       "prompt": "A 2 m long wooden rack of two posts and a crossbar standing on flat feet, with three pairs of long wooden skis and two round woven snowshoes propped against it."
     },
     {
-      "id": "sign-tankard",
-      "longestM": 2.6,
-      "aspect": "3:4",
-      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board carved and painted with a big frothing tankard."
-    },
-    {
-      "id": "sign-flask",
-      "longestM": 2.6,
-      "aspect": "3:4",
-      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board carved and painted with a round-bellied potion flask in glowing green."
-    },
-    {
-      "id": "sign-anvil",
-      "longestM": 2.6,
-      "aspect": "3:4",
-      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board carved and painted with a black anvil and a crossed hammer."
-    },
-    {
-      "id": "sign-crystal",
-      "longestM": 2.6,
-      "aspect": "3:4",
-      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board painted with a large faceted cut crystal in shining violet and blue."
-    },
-    {
-      "id": "sign-creature",
-      "longestM": 2.6,
-      "aspect": "3:4",
-      "prompt": "A 2.6 m tall timber post with a bracket arm near the top, a weathered plank board 0.6 m wide hanging from the arm on two short chains, the board painted with a simple loose charcoal-line sketch of a friendly round four-legged creature with big ears."
-    },
-    {
       "id": "bench-inn-bar",
       "longestM": 3,
       "aspect": "16:9",
@@ -346,12 +207,6 @@
       "longestM": 1.8,
       "aspect": "4:3",
       "prompt": "A 1.8 m long heavy carved wooden table on four thick legs, its top inlaid with four round element sigils of flame, wave, leaf and stone, a softly glowing violet crystal in a brass claw stand at its centre, a brass astrolabe and an open book of runes beside it."
-    },
-    {
-      "id": "bench-handler-pen",
-      "longestM": 4,
-      "aspect": "16:9",
-      "prompt": "A 4 m long creature pen: a square of thick crooked rail fencing with a low wooden gate, a long hollowed-log feed trough inside it heaped with hay, claw-scored posts and a coil of rope with a padded collar hung on one post."
     }
   ]
 }

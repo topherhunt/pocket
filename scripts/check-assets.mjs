@@ -23,14 +23,23 @@ const shippedGlbs = [
   ...fs.readdirSync(path.join(root, 'public/creatures')).filter((n) => n.endsWith('.glb') && !/-lod\d+\.glb$/.test(n)).map((n) => `/public/creatures/${n}`),
 ]
 const shown = new Set(assets.map((a) => a.view?.glb).filter(Boolean))
-const unshown = shippedGlbs.filter((u) => !shown.has(u))
-check(unshown.length === 0, `every shipped prop, building and creature GLB shows (${shippedGlbs.length})${unshown.length ? ': missing ' + unshown.join(', ') : ''}`)
+// A prop's newer build shows in its shipped file's place until it ships too.
+const mtime = (u) => fs.statSync(path.join(root, u)).mtimeMs
+const remade = (u) => {
+  const build = `/tools/props/gen/work/${path.basename(u, '.glb')}/meshes/0-adaptive.glb`
+  return u.startsWith('/public/gen-props/') && shown.has(build) && mtime(build) > mtime(u)
+}
+const unshown = shippedGlbs.filter((u) => !shown.has(u) && !remade(u))
+check(unshown.length === 0, `every shipped prop, building and creature GLB shows, or its newer build does (${shippedGlbs.length})${unshown.length ? ': missing ' + unshown.join(', ') : ''}`)
 
 const dead = assets.flatMap((a) => [a.view?.glb, a.image].filter(Boolean)).filter((u) => !fs.existsSync(path.join(root, u)))
 check(dead.length === 0, `every GLB and image path exists${dead.length ? ': ' + dead.join(', ') : ''}`)
 
-const badStage = assets.filter((a) => (a.stage === 'shipped') !== (a.view?.vat !== undefined || /^\/public\//.test(a.view?.glb ?? '')))
-check(badStage.length === 0, `"shipped" means a VAT body or a public/ GLB${badStage.length ? ': ' + badStage.map((a) => a.id).join(', ') : ''}`)
+const badStage = assets.filter((a) => (a.stage === 'shipped') !== (a.view?.vat !== undefined || a.view?.code !== undefined || /^\/public\//.test(a.view?.glb ?? '')))
+check(badStage.length === 0, `"shipped" means a VAT body, a public/ GLB or a shape made in code${badStage.length ? ': ' + badStage.map((a) => a.id).join(', ') : ''}`)
+
+const unmeasured = assets.filter((a) => a.view && !(a.tris > 0 && a.texPx > 0)).map((a) => a.id)
+check(unmeasured.length === 0, `every meshed asset says its triangles and texture size${unmeasured.length ? ': ' + unmeasured.join(', ') : ''}`)
 
 const kinds = Object.groupBy(assets, (a) => a.kind)
 check(Object.keys(kinds).sort().join() === 'building,creature,npc,prop', `assets are buildings, creatures, npcs and props (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)

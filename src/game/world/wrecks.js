@@ -1,7 +1,7 @@
-// The world's wrecks and towns' props drawn (design/05-rendering.md "What the runtime draws"): the opening wreck (world.places.wreck), every sited one (world.wrecks), laid by v2/layers/wrecks.js, and any other groups of pieces (world/town-props.js lays a town's). A group within TOWN_BANDS.near of its edge draws whole, every piece's one mesh merged into one mesh per cut (solid, cutout) on town-props.js's material and map array; past it each piece is a spun card in the shared pool out to propCull(size). A group leaving the merge stays in it until its cards have dissolved in; the merge is redone at most once a frame.
+// The world's wrecks and towns' props drawn (design/05-rendering.md "What the runtime draws"): the opening wreck (world.places.wreck), every sited one (world.wrecks), laid by v2/layers/wrecks.js, and any other groups of pieces (world/town-props.js lays a town's). A group within TOWN_BANDS.near of its edge draws whole, every piece's one mesh merged into one mesh per map side and cut (solid, cutout) on town-props.js's material, each side with its own map array so the 512 px shipwreck never raises the 256 px cargo's; past it each piece is a spun card in the shared pool out to propCull(size). A group leaving the merge stays in it until its cards have dissolved in; the merge is redone at most once a frame.
 
 import THREE from '../../three-instance.js'
-import { ROLLED, WRECK_KIT, layoutOpeningWreck, layoutWreck } from '../../v2/layers/wrecks.js'
+import { WRECK_KIT, layoutOpeningWreck, layoutWreck } from '../../v2/layers/wrecks.js'
 import { createPropMaterial } from '../../material.js'
 import { propCull } from '../../v2/render/gen-props.js'
 import { TOWN_PROPS, loadProp, mapArray } from '../../v2/render/town-props.js'
@@ -35,10 +35,7 @@ async function loadPiece(id) {
   return settle(geometry, rest)
 }
 
-/** `piece` rolled `roll` radians about its long axis, on its own geometry and the same map. */
-const rolled = (piece, roll) => settle(piece.geometry.clone().rotateX(roll), piece)
-
-// Per card pool: each kind's picture by `${id}@${roll}`, so the wrecks and the towns share a crate's.
+// Per card pool: each kind's picture by `${id}@${roll}` (every piece lies unrolled today, so `@0`), so the wrecks and the towns share a crate's.
 const pictures = new WeakMap()
 
 /** The spun picture of `piece` (kind `key`) in `cards`, photographed on first ask. */
@@ -53,13 +50,12 @@ function pictureOf(cards, renderer, key, piece) {
   return i
 }
 
-/** Every piece kind the world can lay, photographed into the shared pool with no world behind it: what the deploy's card bake records (debug/bake-cards.js). The rolls are the layout's: only the hull halves lie rolled. */
+/** Every piece kind the world can lay, photographed into the shared pool with no world behind it: what the deploy's card bake records (debug/bake-cards.js). */
 export async function bakePropCards({ scene, renderer }) {
   const ids = [...new Set([...Object.keys(WRECK_KIT), ...Object.keys(TOWN_PROPS)])]
   const flat = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadPiece(id)])))
   const cards = sharedCardsFor(scene)
   for (const id of ids) pictureOf(cards, renderer, `${id}@0`, flat[id])
-  for (const [id, roll] of ROLLED) pictureOf(cards, renderer, `${id}@${roll}`, rolled(flat[id], roll))
 }
 
 export class Wrecks {
@@ -70,7 +66,7 @@ export class Wrecks {
       return level !== null && ground.surface(x, z) < level + 0.3
     }
     const surface = (x, z) => ground.surface(x, z)
-    const ids = [...new Set([...Object.keys(WRECK_KIT), 'crate', 'barrel', 'rope-coil', 'grain-sack'])]
+    const ids = [...new Set([...Object.keys(WRECK_KIT), 'crate', 'barrel', 'rope-coil', 'grain-sack', 'treasure-chest'])]
     const flat = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadPiece(id)])))
     const half = Object.fromEntries(ids.map((id) => [id, flat[id].foot]))
     const open = layoutOpeningWreck(spawn, { half, wet })
@@ -91,7 +87,7 @@ export class Wrecks {
       const key = `${p.id}@${p.roll}`
       if (!kinds.has(key)) kinds.set(key, { key, id: p.id, roll: p.roll })
     }
-    for (const k of kinds.values()) k.piece = k.roll === 0 ? flat[k.id] : rolled(flat[k.id], k.roll)
+    for (const k of kinds.values()) k.piece = flat[k.id]
     return new Wrecks(scene, { ground, renderer, name, wrecks, kinds, anchors })
   }
 
@@ -104,12 +100,15 @@ export class Wrecks {
     const index = new Map()
     const list = [...kinds.values()]
     const cards = sharedCardsFor(scene)
-    // Per kind: its layer in the map array, whether it is a cutout, its tint as a vertex and card colour, and its card picture; a map shared by rolled kinds is one layer.
-    const atlas = new Map()
+    // Per kind: its map's side, its layer in that side's map array, whether it is a cutout, its tint as a vertex and card colour, and its card picture; a map shared by kinds is one layer.
+    const sides = new Map()
     for (const k of list) {
       index.set(k.key, index.size)
       const { map, foliage, tint } = k.piece
       if (!map.image) throw new Error(`Wrecks: ${k.id}'s map has no image to copy`)
+      k.side = map.image.width
+      if (!sides.has(k.side)) sides.set(k.side, new Map())
+      const atlas = sides.get(k.side)
       const seen = atlas.get(map)
       if (seen && seen.opaque === foliage) throw new Error(`Wrecks: ${k.id} shares a map with a kind cut differently`)
       if (!seen) atlas.set(map, { map, opaque: !foliage, layer: atlas.size })
@@ -119,12 +118,12 @@ export class Wrecks {
       k.picture = pictureOf(cards, renderer, k.key, k.piece)
     }
     this.kinds = list
-    // Every layer at the widest map's side: a crafted atlas is 2:1 and is stretched square.
-    this.array = mapArray([...atlas.values()], Math.max(...[...atlas.keys()].map((m) => m.image.width)))
-    // [cut]: a solid piece is closed and culls its back faces; a cutout shows both.
-    this.materials = [false, true].map((cut) => createPropMaterial(this.array, { vertexColors: true, side: cut ? THREE.DoubleSide : THREE.FrontSide }))
-    // [cut]: the merged mesh in the scene, or null while that half is empty.
-    this.meshes = [null, null]
+    // Per side: its map array (a crafted atlas is 2:1 and is stretched square) and, per cut, a material (a solid piece is closed and culls its back faces; a cutout shows both) and the merged mesh in the scene, or null while that half is empty.
+    this.sides = new Map([...sides].map(([side, atlas]) => {
+      const array = mapArray([...atlas.values()], side)
+      const materials = [false, true].map((cut) => createPropMaterial(array, { vertexColors: true, side: cut ? THREE.DoubleSide : THREE.FrontSide }))
+      return [side, { array, materials, meshes: [null, null] }]
+    }))
     this._dirty = false
     // Every group: { id, x, z, reach, cull, seated, near, merged, pieces }, `seated` once seated on the ground as it stands within SEAT, `near` within TOWN_BANDS.near of its edge, `merged` while its pieces are in the merged mesh. Every piece: { id, x, y, z, yaw, roll, sink, kind, size, foot, matrix } and CardRung's card fields.
     this.wrecks = wrecks.map((w) => {
@@ -152,7 +151,7 @@ export class Wrecks {
   }
 
   get stats() {
-    return { wrecks: this.wrecks.length, pieces: this.pieces.length, near: this.wrecks.filter((w) => w.near).length, merged: this.wrecks.filter((w) => w.merged).reduce((n, w) => n + w.pieces.length, 0), cards: this.rung.held.size, calls: this.meshes.filter((m) => m !== null).length }
+    return { wrecks: this.wrecks.length, pieces: this.pieces.length, near: this.wrecks.filter((w) => w.near).length, merged: this.wrecks.filter((w) => w.merged).reduce((n, w) => n + w.pieces.length, 0), cards: this.rung.held.size, calls: [...this.sides.values()].reduce((n, e) => n + e.meshes.filter((m) => m !== null).length, 0) }
   }
 
   setShown(on) {
@@ -187,15 +186,15 @@ export class Wrecks {
     if (this._dirty) this._merge()
   }
 
-  // Every merged group's pieces as one geometry per cut, in world coordinates, in createPropMaterial's attributes: the mesh's own uv as uvProj, its map's layer as texLayer, its tint as colour.
+  // Every merged group's pieces as one geometry per map side and cut, in world coordinates, in createPropMaterial's attributes: the mesh's own uv as uvProj, its map's layer as texLayer, its tint as colour.
   _merge() {
     this._dirty = false
     const shown = this.wrecks.filter((w) => w.merged).flatMap((w) => w.pieces)
-    for (const cut of [false, true]) {
-      const old = this.meshes[cut ? 1 : 0]
+    for (const [side, entry] of this.sides) for (const cut of [false, true]) {
+      const old = entry.meshes[cut ? 1 : 0]
       if (old !== null) { this.group.remove(old); old.geometry.dispose() }
-      const list = shown.filter((p) => this.kinds[p.kind].piece.foliage === cut)
-      if (!list.length) { this.meshes[cut ? 1 : 0] = null; continue }
+      const list = shown.filter((p) => this.kinds[p.kind].side === side && this.kinds[p.kind].piece.foliage === cut)
+      if (!list.length) { entry.meshes[cut ? 1 : 0] = null; continue }
       let verts = 0, idx = 0
       for (const p of list) {
         const g = this.kinds[p.kind].piece.geometry
@@ -236,18 +235,20 @@ export class Wrecks {
       geo.setAttribute('color', new THREE.BufferAttribute(color, 3))
       geo.setIndex(new THREE.BufferAttribute(ib, 1))
       geo.computeBoundingSphere()
-      const mesh = new THREE.Mesh(geo, this.materials[cut ? 1 : 0])
-      mesh.name = `${this.group.name}${cut ? '-cut' : ''}`
+      const mesh = new THREE.Mesh(geo, entry.materials[cut ? 1 : 0])
+      mesh.name = `${this.group.name}-${side}${cut ? '-cut' : ''}`
       this.group.add(mesh)
-      this.meshes[cut ? 1 : 0] = mesh
+      entry.meshes[cut ? 1 : 0] = mesh
     }
   }
 
   dispose() {
     this.group.removeFromParent()
     this.rung.dispose()
-    for (const m of this.meshes) if (m !== null) m.geometry.dispose()
-    for (const m of this.materials) m.dispose()
-    this.array.dispose()
+    for (const e of this.sides.values()) {
+      for (const m of e.meshes) if (m !== null) m.geometry.dispose()
+      for (const m of e.materials) m.dispose()
+      e.array.dispose()
+    }
   }
 }

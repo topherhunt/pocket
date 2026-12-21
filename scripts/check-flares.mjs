@@ -1,7 +1,7 @@
 // Node-side gates for the flare gun (src/v2/flaregun.js) and its flares
 // (src/v2/render/flares.js): the wire format, the flight's ends, the sizes, the
 // aim's clearance, the layer's dedupe, cap, save and room filter, and the
-// window disc's size with the charges.
+// window pie's wedge with the charges.
 //
 //   node scripts/check-flares.mjs
 //
@@ -254,11 +254,29 @@ console.log('the gun')
   windows.update(hands)
   check(disc('right').visible && !disc('left').visible, 'the window shows on the hand holding the gun only')
   const r = () => new THREE.Vector3().setFromMatrixScale(disc('right').matrix).x
-  check(near(r(), WINDOW_R), 'full, the disc fills the window', r().toFixed(4))
-  rec.charges = CHARGES / 4
+  // The wedge's share of a full turn.
+  const turns = () => {
+    return disc('right').geometry.parameters.thetaLength / (2 * Math.PI)
+  }
+  const wedgeArea = () => {
+    const pos = disc('right').geometry.attributes.position, idx = disc('right').geometry.index
+    let a = 0
+    for (let i = 0; i < idx.count; i += 3) {
+      const [p, q, s] = [0, 1, 2].map((k) => idx.getX(i + k))
+      a += Math.abs((pos.getX(q) - pos.getX(p)) * (pos.getY(s) - pos.getY(p)) - (pos.getX(s) - pos.getX(p)) * (pos.getY(q) - pos.getY(p))) / 2
+    }
+    return a
+  }
+  check(near(r(), WINDOW_R) && near(turns(), 1), 'full, the pie is a whole disc at the window\'s radius', `${r().toFixed(4)}, ${turns().toFixed(3)} turns`)
+  rec.charges = CHARGES / 2 // 5, an integer: pies[] is indexed by it
   rec.hue = 4
   windows.update(hands)
-  check(near(r(), WINDOW_R / 2) && disc('right').material.color.getHex() === new THREE.Color().setHex(PALETTE[4]).getHex(), 'a quarter left, half the radius, in the chosen colour', r().toFixed(4))
+  check(near(r(), WINDOW_R) && near(turns(), 0.5) && Math.abs(wedgeArea() - Math.PI / 2) < 0.05 && disc('right').material.color.getHex() === new THREE.Color().setHex(PALETTE[4]).getHex(), 'half the charges left, half the pie at the same radius, in the chosen colour', `${r().toFixed(4)}, ${turns().toFixed(3)} turns, area ${wedgeArea().toFixed(3)}`)
+  const areas = windows.pies.map((g) => { disc('right').geometry = g; return wedgeArea() })
+  check(areas.every((a, n) => n === 0 ? a === 0 : a > areas[n - 1]), 'each charge spent takes a wedge: the pies grow with the charges', areas.map((a) => a.toFixed(2)).join(' '))
+  rec.charges = 3
+  windows.update(hands)
+  check(near(r(), WINDOW_R) && disc('right').geometry === windows.pies[3] && near(turns(), 0.3), 'three charges left, the 3/10 pie, not a smaller disc', `${r().toFixed(4)}, ${turns().toFixed(3)} turns`)
   pressSafety(rec)
   windows.update(hands)
   check(!disc('right').visible, 'on safe, the disc is gone')

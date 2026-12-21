@@ -1,0 +1,159 @@
+{
+  "style": "Photorealistic, in true muted colour with dense fine surface detail. A single object, alone, centred and photographed whole in a seamless neutral light-grey studio cyclorama where floor and background are one continuous flat grey. It rests on the floor, seen three-quarters from the front and side and slightly above eye level, the whole object visible with a clear margin of empty background on all sides. It is one closed solid object with every part attached. Soft even light, sharp focus across the whole subject. Nothing else in frame: no scenery, no plants, no people, no text.",
+  "model": "black-forest-labs/flux-3-1-image",
+  "aspect": "1:1",
+  "px": 1376,
+  "images": [
+    {
+      "id": "vault-gem-door",
+      "longestM": 90,
+      "prompt": "The same colossal gem-shaped stone building as in the reference picture, identical in its silhouette, facets, slanted top, dark grey weathered stone, jagged violet glowing cracks and camera angle. First change: the small square wooden door is gone, and in its place at the foot of the same front face stands a doorway twice as large, a full fifth of the building's height and proportionally wide, set back in a deep splayed stone recess: a tall angular opening whose sides lean inward, wide at the foot and narrower at the shoulders, then rising in two straight slants to a low peak at the centre. It is shut by two plain smooth dark stone leaves, each a tall trapezoid, meeting at a straight vertical split under the peak; no wood, no handles, no lintel, no square frame. Second change: every line of small writing is erased and the stone there is bare. Instead only five carved marks stand on the whole building, each a single enormous geometric figure as tall as the doorway, one alone in the middle of a facet, cut in deep glowing violet grooves as thick as a tree trunk: a diamond inside a larger diamond; three stacked chevrons over a flat bar; a square spiral of right angles; a stepped zigzag like a staircase; a six-sided ring with a bar across it. Every figure is a closed or stepped geometric shape: no branching strokes, no vertical staff with arms, no arrows, no tridents, no stars, no letters.",
+      "from": {
+        "image": "old-ones-mesh/vault-gem-tall.jpg",
+        "crop": [
+          0,
+          0,
+          1376,
+          1376
+        ]
+      }
+    },
+    {
+      "id": "portal-split-hex",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "The same lone ancient stone doorway as in the reference picture, identical in its silhouette, thick jambs on block feet, two 45-degree beams meeting in a point, dark grey weathered stone and camera angle, still completely shut. First change: the slab filling it is now two heavy stone leaves that meet at a straight vertical split running from the point at the top down to the ground, a dark narrow gap clearly visible all the way, with a few jagged violet glowing cracks in the leaves. Second change: the raised six-sided stone seal in the middle stays, a little larger, but the vertical split runs straight through it too and parts it into a left half and a right half, each half a blank smooth plate with a glowing violet groove round its edge. Last change: every line of small writing on the frame is erased and the stone there is bare. Instead each jamb carries only two carved marks and each slanted beam one, each a single large abstract symbol nearly as wide as the jamb, made of just three or four thick straight grooves such as a chevron over a bar, a split diamond, a forked spear, a stepped hook, cut deep and glowing violet. They look like no alphabet or written character.",
+      "from": {
+        "image": "old-ones-mesh/portal-sealed-twin.jpg",
+        "crop": [
+          0,
+          0,
+          1032,
+          1376
+        ]
+      }
+    },
+    {
+      "id": "portal-split-pair",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "The same lone ancient stone doorway as in the reference picture, identical in its silhouette, thick jambs on block feet, two 45-degree beams meeting in a point, dark grey weathered stone and camera angle, still completely shut. First change: the slab filling it is now two heavy stone leaves that meet at a straight vertical split running from the point at the top down to the ground, a dark narrow gap clearly visible all the way, with a few jagged violet glowing cracks in the leaves. Second change: the single seal is replaced by two equal raised six-sided stone seals side by side at chest height, one in the middle of the left leaf and one in the middle of the right leaf, each a blank smooth plate with a glowing violet groove round its edge. Last change: every line of small writing on the frame is erased and the stone there is bare. Instead each jamb carries only two carved marks and each slanted beam one, each a single large abstract symbol nearly as wide as the jamb, made of just three or four thick straight grooves such as a chevron over a bar, a split diamond, a forked spear, a stepped hook, cut deep and glowing violet. They look like no alphabet or written character.",
+      "from": {
+        "image": "old-ones-mesh/portal-sealed-twin.jpg",
+        "crop": [
+          0,
+          0,
+          1032,
+          1376
+        ]
+      }
+    },
+    {
+      "id": "portal-split-stack",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "The same lone ancient stone doorway as in the reference picture, identical in its silhouette, thick jambs on block feet, two 45-degree beams meeting in a point, dark grey weathered stone and camera angle, still completely shut. First change: the slab filling it is now two heavy stone leaves that meet at a straight vertical split running from the point at the top down to the ground, a dark narrow gap clearly visible all the way, with a few jagged violet glowing cracks in the leaves. Second change: the single seal is replaced by two equal raised six-sided stone seals one above the other on the centre line, each bridging the split and locking the two leaves together, each a blank smooth plate with a glowing violet groove round its edge. Last change: every line of small writing on the frame is erased and the stone there is bare. Instead each jamb carries only two carved marks and each slanted beam one, each a single large abstract symbol nearly as wide as the jamb, made of just three or four thick straight grooves such as a chevron over a bar, a split diamond, a forked spear, a stepped hook, cut deep and glowing violet. They look like no alphabet or written character.",
+      "from": {
+        "image": "old-ones-mesh/portal-sealed-twin.jpg",
+        "crop": [
+          0,
+          0,
+          1032,
+          1376
+        ]
+      }
+    },
+    {
+      "id": "vault-gem-tall",
+      "longestM": 90,
+      "prompt": "A colossal ancient building 90 m tall shaped like a giant rough-cut gemstone stood on end: a few huge flat facets meeting at hard angles, broadest below its middle, its top one great slanted facet, looming, massive and foreboding. At the very foot of its front face is a tiny doorway, only 7 m tall, less than a twelfth of the building's height, dwarfed by the sheer blank stone above it, closed by two plain smooth stone door leaves that rise to a point along their split. No windows. It is carved from angular dark grey stone, matt and weathered like old basalt, with no purple in the stone itself. A few jagged hairline cracks in it glow violet from within, and a few short bands of small angular runes cut into it glow the same violet; most of the stone is bare. Ancient and worn: edges chipped and softened by age, faces pitted and scuffed."
+    },
+    {
+      "id": "vault-gem-long",
+      "longestM": 90,
+      "prompt": "A colossal ancient building 90 m tall and 90 m long shaped like a giant cut gemstone half buried on its long side: huge flat facets meeting at hard angles, a blunt heavy prow at the front, its roof one long slanted facet, looming, massive and foreboding. At the very foot of its front face is a tiny doorway, only 7 m tall, less than a twelfth of the building's height, dwarfed by the sheer blank stone above it, closed by two plain smooth stone door leaves that rise to a point along their split. No windows. It is carved from angular dark grey stone, matt and weathered like old basalt, with no purple in the stone itself. A few jagged hairline cracks in it glow violet from within, and a few short bands of small angular runes cut into it glow the same violet; most of the stone is bare. Ancient and worn: edges chipped and softened by age, faces pitted and scuffed."
+    },
+    {
+      "id": "portal-sealed-disc",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "A lone ancient stone doorway 4.6 m tall standing by itself, with no walls or building attached: two thick upright jambs and two straight beams that rise at 45 degrees and meet in a sharp point at the top centre, like the outline of a house's gable. The doorway is completely filled and shut by one solid monolithic slab of the same stone, set back a hand's breadth inside the frame. In the middle of the slab at chest height is a large plain round seal, a raised stone disc 1 m across with a blank smooth face and a narrow violet glowing groove round its rim. It is carved from angular dark grey stone, matt and weathered like old basalt, with no purple in the stone itself. A few jagged hairline cracks in it glow violet from within, and a few short bands of small angular runes cut into it glow the same violet; most of the stone is bare. Ancient and worn: edges chipped and softened by age, faces pitted and scuffed."
+    },
+    {
+      "id": "portal-sealed-diamond",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "A lone ancient stone doorway 4.6 m tall standing by itself, with no walls or building attached: two thick upright jambs and two straight beams that rise at 45 degrees and meet in a sharp point at the top centre, like the outline of a house's gable. The doorway is completely filled and shut by two heavy stone leaves meeting at a straight vertical split. Across the split at chest height, locking the two leaves together, is a large plain diamond-shaped stone seal 1 m across with a blank smooth face and a narrow violet glowing groove round its edge. It is carved from angular dark grey stone, matt and weathered like old basalt, with no purple in the stone itself. A few jagged hairline cracks in it glow violet from within, and a few short bands of small angular runes cut into it glow the same violet; most of the stone is bare. Ancient and worn: edges chipped and softened by age, faces pitted and scuffed."
+    },
+    {
+      "id": "portal-sealed-twin",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "A lone ancient stone doorway 4.6 m tall standing by itself, with no walls or building attached: two thick upright jambs and two straight beams that rise at 45 degrees and meet in a sharp point at the top centre, like the outline of a house's gable. The doorway is completely filled and shut by one solid monolithic slab of the same stone cut in a few broad angled facets. In the middle of the slab at chest height is a raised six-sided stone seal 1 m across made of a blank smooth centre plate and a separate blank outer ring round it, parted by a narrow violet glowing groove. It is carved from angular dark grey stone, matt and weathered like old basalt, with no purple in the stone itself. A few jagged hairline cracks in it glow violet from within, and a few short bands of small angular runes cut into it glow the same violet; most of the stone is bare. Ancient and worn: edges chipped and softened by age, faces pitted and scuffed."
+    },
+    {
+      "id": "vault-slab",
+      "longestM": 70,
+      "prompt": "An enormous ancient monolith 60 m tall, 40 m wide and 70 m long, one single block of stone with plain sheer sides, its roof one steep slanted cut that falls from the tall back down to the lower front. In the middle of its front face stands a doorway 8 m tall, closed by two plain smooth door leaves shaped as tall trapezoids that lean together and rise to a point along their split. No carvings, ornaments or windows anywhere. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "vault-gem",
+      "longestM": 70,
+      "prompt": "An enormous ancient monolith 60 m tall shaped like a colossal cut gemstone stood on end and stretched long: a few large flat facets meeting at angles, broadest at its middle, its top one big slanted facet. In the middle of its front face stands a doorway 8 m tall, closed by two plain smooth door leaves shaped as tall trapezoids that lean together and rise to a point along their split. No carvings, ornaments or windows anywhere. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "vault-shard",
+      "longestM": 70,
+      "prompt": "An enormous ancient monolith 60 m tall and 70 m long, a colossal long shard of stone leaning very slightly, its top cut by one diagonal from one side down to the other, its long sides broken into three or four broad flat planes. In the middle of its front face stands a doorway 8 m tall, closed by two plain smooth door leaves shaped as tall trapezoids that lean together and rise to a point along their split. No carvings, ornaments or windows anywhere. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "vault-wedge",
+      "longestM": 70,
+      "prompt": "An enormous ancient monolith 60 m tall and 70 m long rising out of a low plinth of stepped black slabs, a long wedge whose roof slopes down on a slant from its tall back to its front, its sides cut in a few broad angled planes. In the middle of its front face stands a doorway 8 m tall, closed by two plain smooth door leaves shaped as tall trapezoids that lean together and rise to a point along their split. No carvings, ornaments or windows anywhere. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "portal-slender",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "A lone ancient doorway frame 4.6 m tall standing on its own with nothing else built around it, no walls and no door: two upright jambs 3.2 m tall either side of an opening 2.6 m wide, and above them two straight beams that each rise at 45 degrees from the top of a jamb and meet in a sharp point at the centre, like the outline of a house's gable. The opening is empty. Slender square jambs and beams standing on a low stone threshold. Set in the point at the top is a small round dial face with a single long pointer needle. Sunk into the middle of the threshold is a shallow round slot 27 cm across. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "portal-slab",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "A lone ancient doorway frame 4.6 m tall standing on its own with nothing else built around it, no walls and no door: two upright jambs 3.2 m tall either side of an opening 2.6 m wide, and above them two straight beams that each rise at 45 degrees from the top of a jamb and meet in a sharp point at the centre, like the outline of a house's gable. The opening is empty. Massive thick slab jambs that taper as they rise, broad at the foot, and heavy beams. In a notch at the point sits a small angular needle on a pivot. Cut into the foot of the left jamb's front face is a shallow round slot 27 cm across. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "portal-faceted",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "A lone ancient doorway frame 4.6 m tall standing on its own with nothing else built around it, no walls and no door: two upright jambs 3.2 m tall either side of an opening 2.6 m wide, and above them two straight beams that each rise at 45 degrees from the top of a jamb and meet in a sharp point at the centre, like the outline of a house's gable. The opening is empty. Jambs and beams faceted like long crystals, each with several flat faces. At the point is a small ring with a single pointer turning inside it. At the foot of the right jamb stands a small angular pedestal with a shallow round slot 27 cm across in its top. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "portal-plinth",
+      "longestM": 4.6,
+      "aspect": "3:4",
+      "prompt": "A lone ancient doorway frame 4.6 m tall standing on its own with nothing else built around it, no walls and no door: two upright jambs 3.2 m tall either side of an opening 2.6 m wide, and above them two straight beams that each rise at 45 degrees from the top of a jamb and meet in a sharp point at the centre, like the outline of a house's gable. The opening is empty. Plain angular jambs and beams standing on a three-step angular plinth with one corner broken away. Set into the point is a flat disc with an arrow-shaped pointer. Sunk into the middle of the top step is a shallow round slot 27 cm across. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "resonator-lens",
+      "longestM": 0.27,
+      "prompt": "A flat round disc 27 cm across and 4 cm thick, like a discus, its top gently domed, its rim cut into many small flat bevels, with a small round recess at its centre. It lies flat on the floor, seen from above at an angle. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "resonator-rings",
+      "longestM": 0.27,
+      "prompt": "A flat round disc 27 cm across and 4 cm thick, made of a centre core and two concentric rings parted by thin deep grooves, as if each could turn on its own. It lies flat on the floor, seen from above at an angle. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "resonator-faceted",
+      "longestM": 0.27,
+      "prompt": "A flat octagonal disc 27 cm across and 4 cm thick, its top cut into shallow facets that slope to a low point at the centre, like a cut gem. It lies flat on the floor, seen from above at an angle. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    },
+    {
+      "id": "resonator-vaned",
+      "longestM": 0.27,
+      "prompt": "A flat round disc 27 cm across and 4 cm thick, its top cut with shallow curved grooves fanning out from a small hole at its centre to the rim, like a stone turbine. It lies flat on the floor, seen from above at an angle. It is carved from black stone with a soft violet sheen, polished and glistening like dark metal, with faint fine purplish veins; ancient and worn, its edges softened by age, its faces chipped, pitted and scuffed in places."
+    }
+  ]
+}

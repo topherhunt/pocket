@@ -23,10 +23,6 @@
 //   Negations, contrasts, similes and off-subject nouns are refused in the
 //   house style and in every roster description.
 //
-//   A MUSHROOM ENTRY IS A CLUSTER. The placer clusters copies of one specimen
-//   so no two clumps match; a generated cluster is the same three mushrooms in
-//   the same arrangement at every site.
-//
 //   A ROSTER ENTRY IS MALFORMED: an id used twice, a size that is not a size,
 //   a frame the image endpoint will refuse, a texture over the cap, a category
 //   no renderer owns, or no description (which IS the prompt).
@@ -44,7 +40,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildPropPrompt, ASPECT_RATIOS, DEFAULT_FRAME, HOUSE_STYLE } from '../tools/props/gen/prop-prompt.mjs'
-import { PROPS, CATEGORIES, TEX_PX_MAX, TEX_PX_SMALL, TEX_PX_STRUCTURE, shipTexPx, propById } from '../tools/props/gen/prop-roster.mjs'
+import { PROPS, CATEGORIES, TEX_PX_MAX, TEX_PX_STRUCTURE, shipTexPx, propById } from '../tools/props/gen/prop-roster.mjs'
 import { MODELS, estimateCredits } from '../tools/creatures/tripo.mjs'
 import { workDir, readMeta, listAll, META_KEYS } from '../tools/props/gen/workspace.mjs'
 
@@ -139,11 +135,6 @@ console.log('\nroster')
     for (const k of ['style', 'styleNote']) if (p[k] !== undefined) {
       check(!LITERAL_TRAPS.test(p[k]), `${p.id}: ${k} names only what belongs in the picture`, p[k].match(LITERAL_TRAPS)?.[0])
     }
-  }
-  const mushrooms = PROPS.filter((p) => p.category === 'mushroom')
-  check(mushrooms.length > 0 && mushrooms.every((p) => p.texPx === TEX_PX_SMALL), `every mushroom is designated ${TEX_PX_SMALL}px`)
-  for (const p of mushrooms) {
-    check(/^a single /.test(p.description) && !/cluster|tuft|dozen|three|pair of|group/.test(p.description), `${p.id}: is one specimen -- the placer makes the clusters`)
   }
   for (const p of PROPS.filter((p) => p.category === 'deadwood')) {
     check(/jagged|splinter/.test(p.description), `${p.id}: deadwood is described jagged or splintered`)

@@ -210,7 +210,7 @@ for (const seed of SEEDS) {
   check(lay.beds.length > 0 && host.hut.chair !== undefined && Math.hypot(host.hut.site.x - P.hut.x, host.hut.site.z - P.hut.z) < 0.01, 'the host takes the hut record and lays out its beds and chair')
   const wet = (x, z) => { for (const g of cache.values()) { const i = Math.round(x - g.origin[0]), j = Math.round(z - g.origin[1]); if (i >= 0 && j >= 0 && i < g.n && j < g.n && g.own[j * g.n + i] === 2) return true } return false }
   // Half extents from each kind's size, long axis on x (the exact meshes are not loaded here).
-  const half = Object.fromEntries(Object.entries({ ...WRECK_KIT, ...Object.fromEntries(['crate', 'barrel', 'rope-coil', 'grain-sack'].map((id) => [id, TOWN_PROPS[id]])) }).map(([id, { size }]) => [id, { hx: size / 2, hz: size / 5 }]))
+  const half = Object.fromEntries(Object.entries({ ...WRECK_KIT, ...Object.fromEntries(['crate', 'barrel', 'rope-coil', 'grain-sack', 'treasure-chest'].map((id) => [id, TOWN_PROPS[id]])) }).map(([id, { size }]) => [id, { hx: size / 2, hz: size / 5 }]))
   let wreckPieces = null, wreckErr = null
   try { wreckPieces = layoutOpeningWreck(P.spawn, { half, wet }) } catch (e) { wreckErr = e }
   check(wreckErr === null && wreckPieces !== null, 'layoutOpeningWreck accepts the spawn record', wreckErr ? String(wreckErr.message) : '')

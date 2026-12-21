@@ -1,6 +1,6 @@
 # §35 -- Roads, names, bridges and signposts
 
-The overworld's towns (§32) are joined by one web of winding dirt roads, planned at boot from the heightmap, the layers, the towns and SEED, so every client lays the same ones and nothing is saved. There are no hand-drawn overworld roads: `public/world/layers.json` carries `"roads": []`. Where a road crosses a river it stops on each bank and the shipped stone bridge (§34) joins the two tips. Where roads fork, a signpost on a cairn names the nearest towns, and every town exit has one too.
+The overworld's towns (§32) are joined by one web of winding dirt roads, planned at boot from the heightmap, the layers, the towns and SEED, so every client lays the same ones and nothing is saved. There are no hand-drawn overworld roads: `public/world/layers.json` carries `"roads": []`. Where a road crosses a river it stops on each bank and the planner reserves a stone bridge (§34) between the two tips. Where roads fork, a signpost on a cairn names the nearest towns, and every town exit has one too.
 
 ## The files
 
@@ -10,7 +10,6 @@ The overworld's towns (§32) are joined by one web of winding dirt roads, planne
 | routes and exit signposts (three-free) | `src/v2/layers/routes.js` `RoadRoutes` |
 | network, bridges' and signs' placement (three-free) | `src/v2/layers/roads.js` `planRoads`, `ROAD`, `STONE_BRIDGE` |
 | which towns pair, and the bearings their stubs leave on (three-free) | `src/v2/layers/town-links.js` `LINK`, `neighbourPairs`, `townBearings` |
-| bridge meshes and walk layer | `src/v2/render/bridges.js` `Bridges`, `BRIDGE_BANDS` |
 | signposts | `src/v2/render/signposts.js` `Signposts`, `SIGN` |
 | boot | `main.js`, after the towns' `addGenerated` (overworld only); `window.v2roads`; the debug row "road network lines" (`buildRoadLines`: every way and bridge, each used stub carried on to a dot at its town's centre) |
 | gate | `scripts/check-roads.mjs`; the map: `tmp/roads/probe1.mjs`; near misses and density: `tmp/roads/even.mjs`; a close-up: `tmp/roads/zoom.mjs`; eyes: `tmp/roads/shot.mjs` |
@@ -31,14 +30,14 @@ Town names are per-biome grammars in `names.js`, unique and deterministic from t
 
 ## Bridges
 
-A crossing's bridge is the shipped mesh placed as §34 says. Its origin sits on the centre line at the water, and local +x runs along the road. The scale is:
+A crossing's bridge is the `bridge-stone` mesh as §34 sizes it; no renderer places it yet. Its origin sits on the centre line at the water, and local +x runs along the road. The scale is:
 - x: the river's drawn width over 14, from 0.7 to `stretch` (1.8);
 - y: the mean tip height over the water, divided by 3 and clamped to 0.7..1.3;
 - z: the road width over 3.2.
 
 Water wider than one span stretches to, a river past 25.2 m or a lake past 30.6 m between its tips, is crossed on a straight chain of the fewest spans end to end that keep x within `stretch`, x scaled to share the width, each span's ends meeting the next at the same height, and no ground standing through the deck between the tips.
 
-Each tip sits 8.5·sx from its span's centre. A straight approach record (feather 1) from the bank node to the tip cuts or fills the bank to the bridge's end height, `level + 3·sy`, so the deck and the road meet. `Bridges` swaps the three LODs at 70 / 260 m, hides a bridge past 1500 m, and lifts a river's drawn mesh with its far-terrain raise (`WaterSurfaces.riverLiftAt`) so the water never swallows it from the air. It is a walk stone layer at the true height: the deck is a level floor, and the parapets are stone to their top.
+Each tip sits 8.5·sx from its span's centre. A straight approach record (feather 1) from the bank node to the tip cuts or fills the bank to the bridge's end height, `level + 3·sy`, so the deck and the road meet.
 
 ## Signposts
 
@@ -57,7 +56,7 @@ Three gates fail on the shipped map:
 
 - Only one bridge: the shipped rivers are short (0.2-2.2 km), and most crossings fail the bank or cliff test. Chains build and pass the gates when forced (`tmp/roads/force-chains.mjs`, run before the 40 m lake cap: 20 lake spans at `penalty` -100; at `stretch` 0.72 river r2 takes two spans), but none is laid on the shipped map.
 - A small terrain edit near a town can reroute roads far from it: it moves the town's bearings, so its stubs, layout and radius. Run `check-roads` after every `height.png` or `layers.json` rebake.
-- The bridge's post lights and flames (`meta.lights`) are not lit.
+- No renderer draws the bridges or walks their decks: `bridges` in the plan says where each stands, and the mesh is not shipped yet.
 - Whether the roads read as following the valleys is judged from the map, not gated.
 - Near town43's port (2340, -1236) ways 91, 93 and 103 close a tight triangle, 9 points of which stand within 20 m of another road.
 - The router reads the raw heightmap, not the live surface, so it cannot see where the road will need fill; tall embankments are priced nowhere.

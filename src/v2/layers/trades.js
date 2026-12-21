@@ -28,7 +28,7 @@ export const TRADES = {
   woodpile: { w: 2.6, d: 1.0, stump: 1.4, stand: 0.65 },
   // The chance a town opens each shop beyond its inn and trading post, which every town has; layoutTowns forces one open in each biome that has none (shops/roles.js SPREAD_ROLES).
   shops: { potions: 2 / 3, enchanter: 2 / 3, handler: 2 / 3 },
-  // The creature handler's pen yard: clear ground `gap` m off a side or the back of their house, falling at most `range`. Its fence and pen are props' (gen-props bench-handler-pen).
+  // The creature handler's pen yard: clear ground `gap` m off a side or the back of their house, falling at most `range`. Its fence is the biome's own, laid by render/town-props.js.
   pen: { w: 4, d: 4, gap: 0.8, range: 0.8 },
 }
 

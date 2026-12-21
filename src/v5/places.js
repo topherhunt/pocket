@@ -122,7 +122,7 @@ function siteCove(G, rand) {
   const yaw = Math.atan2(-u.nx * side, -u.nz * side) // the log lies along the shore, the survivor facing the sea
   return {
     spawn,
-    wreck: { id: `${Math.round(wx)},${Math.round(wz)}`, state: 'broken', setting: 'cove', x: wx, y: G.y(wx, wz), z: wz, nx: u.nx, nz: u.nz, room: G.id, opening: true },
+    wreck: { id: `${Math.round(wx)},${Math.round(wz)}`, setting: 'cove', x: wx, y: G.y(wx, wz), z: wz, nx: u.nx, nz: u.nz, room: G.id, opening: true },
     survivor: { id: 'survivor', x: sx, y: G.y(sx, sz), z: sz, yaw, seat: PLACES.log, room: G.id, log: { x: sx, y: G.y(sx, sz), z: sz, yaw: Math.atan2(u.nx * side, -u.nz * side) } },
   }
 }
@@ -263,7 +263,7 @@ function siteMouth(G, d, id) {
  *
  * Returns `{ spawn, wreck, survivor, hut, towns, settlements, hermitages, labyrinths, mouths, vault, portals, zones, guardians, safe }`, each record carrying its `room` and in the shape of the world plan's:
  * - `spawn` { id: 'opening', x, y, z, nx, nz } (nx, nz pointing inland); `survivor` { x, y, z, yaw, seat, log } at spawn + SURVIVOR_PACES inland; `hut` as hut.js siteHut returns it.
- * - `wreck` is the opening hull's record, as siteWrecks' { id, state, setting, x, z, nx, nz } without spacing or rock (content plans no other wreck); `ruins` { id, x, y, z, biome }.
+ * - `wreck` is the opening hull's record, as siteWrecks' { id, setting, x, z, nx, nz } without spacing or rock (content plans no other wreck); `ruins` { id, x, y, z, biome }.
  * - `towns` { id, x, y, z, biome, first, glade, tucked } as planTowns' sites (no layout or name), tucked when fitted toward the room's border; `settlements` as siteSettlements' records; `hermitages` as siteHermitages' with `foot`; `vault` as siteVaultRecord's.
  * - `labyrinths` { id, x, y, z, reach } and `mouths` { id, x, y, z, nx, nz } (nx, nz pointing out of the hill).
  * - `portals` { id, biome, x, y, z, room, glade, r } on the most central glade; `zones` { id, room, x, y, z, r, glades, seed: { node, x, y, z }, guard } one per corruption poi that is not a whole room: the seed glade (where its guardian stands), up to `glades` of them, and the disc round them.

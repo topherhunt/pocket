@@ -63,8 +63,8 @@ export const EGG_ITEMS = [
 ]
 
 export const POCKET_ITEMS = [
-  I('empty-pocket', 'empty pocket', 'pocket', null, 'large', 'A tuned ring with nothing sealed in it.', 'a stitched grey leather ring, hollow and unmarked', U('world', 'self', true, { k: 'pocket', kind: 'empty' })),
-  I('sealed-pocket', 'sealed pocket', 'pocket', null, 'large', 'A pocket with something asleep inside.', 'a stitched grey leather ring sealed shut with red wax', U('world', 'self', true, { k: 'pocket', kind: 'sealed' })),
+  I('empty-pocket', 'empty pocket', 'pocket', null, 'large', 'A tuned pouch with nothing sealed in it.', 'a small violet leather drawstring pouch carved with glowing turquoise runes, hanging slack and flat', U('world', 'self', true, { k: 'pocket', kind: 'empty' })),
+  I('sealed-pocket', 'sealed pocket', 'pocket', null, 'large', 'A pocket with something asleep inside.', 'a small plump violet leather drawstring pouch, drawn tight and full, its carved runes blazing turquoise', U('world', 'self', true, { k: 'pocket', kind: 'sealed' })),
   I('builder-relic', 'builder relic', 'pocket', null, 'large', 'A relic of the builders. An enchanter who studies one can seal five more.', 'a smooth black carved relic with inlaid silver lines', U('world', 'none', true, { k: 'pocket', kind: 'relic' })),
 ]
 

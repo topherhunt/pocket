@@ -22,12 +22,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { BUILDING_TEX_PX, shipTexPx } from './prop-roster.mjs'
-import { readMeta, workDir } from './workspace.mjs'
+import { readManifest, SPECS } from './specs.mjs'
+import { workDir } from './workspace.mjs'
 import { readGlbChunks, viewOf } from '../../tripo-pack.mjs'
 import { builtMap, shipMap } from '../../mesh/adaptive/stamp.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
-const BUILDINGS = new Set(JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/concept/villages-mesh.json'), 'utf8')).images.map((i) => i.id))
+const BUILDINGS = new Set(readManifest('villages-mesh').map((i) => i.id))
 const outDir = (id) => path.join(ROOT, BUILDINGS.has(id) ? 'public/gen-buildings' : 'public/gen-props')
 
 const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
@@ -43,8 +44,9 @@ function meshNode(id, json) {
 
 /** The asset's adaptive LOD0 on its own colour map. */
 function ship(id) {
+  if (!BUILDINGS.has(id) && !SPECS.has(id)) throw new Error(`${id}: in neither the prop roster nor a concept manifest`)
   const src = path.join(workDir(id), 'meshes', '0-adaptive.glb')
-  const built = builtMap(id, src), { px } = built, texPx = BUILDINGS.has(id) ? BUILDING_TEX_PX : shipTexPx(readMeta(id))
+  const built = builtMap(id, src), { px } = built, texPx = BUILDINGS.has(id) ? BUILDING_TEX_PX : shipTexPx(SPECS.get(id))
   if (px !== texPx) throw new Error(`${id}: the built map is ${px}px, and it ships at ${texPx}px`)
   const { map: image, stamp } = shipMap(built.map, built.stamp)
   const texture = `${id}.webp`

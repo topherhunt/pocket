@@ -25,12 +25,14 @@ Every prop is a single object resting flat on the ground (§29). Clusters such a
 | Wooden bucket | 0.4 | well, doorstep | shared | |
 | Woven basket | 0.5 | market, doorstep, dock | shared | |
 | Clay storage jar | 0.8 | doorstep, market, interior | shared | Mostly on the warm coasts. |
-| Woven fish trap | 1.0 | dock | shared | All four wet coasts show them in the concept art. |
+| Net pile | 1.4 | dock | shared | A heap of fishing net; where fishers work. |
+| Fish crate | 0.9 | dock | shared | Beside the net pile. |
 | Handcart, two-wheeled | 2.4 | market, yard | shared | |
 | Water trough | 1.8 | yard, beside the hitching rails | shared | |
 | Bench | 1.6 | market, doorstep | shared | |
-| Lantern post | 2.6 | market, dock, along the ways | shared | Wooden post with an iron lantern. Lit at night once village lights follow the clock (TASKS). |
-| Trade sign: bracket post plus five emblem boards (tankard, flask, anvil, cut crystal for the enchanter, a rough sketch of a generic creature for the handler) | 2.6 post, 0.6 board | doorstep corner (§32 Signs) | shared | Replaces the emblem signs drawn today. |
+| Forest lantern post | 2.6 | market, dock, along the ways | own (forest, snow) | Wooden post with an iron lantern. Lit at night once village lights follow the clock (TASKS). The other biomes keep their own lamp. |
+| Trade signs: `sign-inn`, `sign-trading-post`, `sign-alchemist`, `sign-enchanter`, `sign-handler`, one mesh per shop | 2.6 | doorstep corner (§32 Signs) | shared | The smithy has no sign. |
+| Treasure chest (teal wood, gold fittings) | 0.9 | inn storage, wreck cargo | shared | The one chest, also wild treasure. |
 
 ## Forest coast (Nordic)
 
@@ -39,14 +41,14 @@ The opening's village (bible §7), so it goes first. Reference: `../art/architec
 | Prop | Size | Where | Mesh | Notes |
 |---|---|---|---|---|
 | Clinker rowing boat, beached | 5.0 | dock | own | |
-| Fish-drying rack (crooked A-frames, a top pole and a lower pole each side, fish hung by the tail) | 4.0 | dock, yard | own | Built in code: `src/v2/render/craft-props.js`. |
+| Fish-drying rack (crooked A-frames and poles, empty) | 4.0 | dock, yard | own | A shipped mesh, shared with the swamp. Fish on it come later as cards. |
 | Well with a gabled timber hood | 2.5 | market | own | Replaces the TASKS placeholder. |
 | Market stall, plank counter and cloth awning | 3.0 | market | own | Replaces the TASKS placeholder. One stall carries every kind of goods, which are shared props set on the counter. |
 | Split-rail fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | Fence gate | 3.0 | yard | own | Not built: a field's gate is a gap in its fence. |
 | Woodpile against a wall | 2.0 | doorstep | own | Shipped; stands on each woodcutter's woodpile work. |
 | Chopping block with an axe | 0.8 | yard | own | The woodcutter's errand (§32). Shipped; stands on the work's stump spot. |
-| + barrel, crate, sack, rope, bucket, basket, fish trap, handcart, trough, bench, lantern post, signs | | | shared | |
+| + barrel, crate, sack, rope, bucket, basket, net pile, fish crate, handcart, trough, bench, forest lantern post, signs | | | shared | |
 
 ## Swamp shore (stilts)
 
@@ -55,13 +57,13 @@ Reference: `village-swamp.jpg`. The swamp has no well because its water is brack
 | Prop | Size | Where | Mesh | Notes |
 |---|---|---|---|---|
 | Plank punt | 4.5 | dock | own | |
-| Fish-drying rack (crooked A-frames, a pole across, fish hung by the tail) | 4.0 | dock | own | Built in code: `src/v2/render/craft-props.js`. |
+| Forest drying rack | 4.0 | dock | shared | |
 | Rain cistern: a barrel on a timber stand | 2.0 | doorstep | own | Takes the place of the well. |
 | Mooring post with a hanging lantern | 2.5 | dock | own | |
 | Stall under a reed-thatch roof | 3.0 | market | own | |
 | Bundled reeds, stacked | 1.6 | yard | own | Thatching stock. |
 | Woven-wattle fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| + barrel, crate, sack, rope, basket, clay jar, fish trap, handcart, bench, signs | | | shared | |
+| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, bench, signs | | | shared | |
 
 ## Jungle coast
 
@@ -71,13 +73,13 @@ Reference: `village-jungle.jpg`.
 |---|---|---|---|---|
 | Outrigger canoe with a lateen sail | 6.0 | dock | own | |
 | Dugout canoe, beached | 4.5 | dock | own | |
-| Bamboo drying rack | 3.0 | dock, yard | own | Built in code: `src/v2/render/craft-props.js`. |
+| Bamboo drying rack (empty) | 3.0 | dock, yard | own | A shipped mesh. |
 | Stall under a palm-thatch roof | 3.0 | market | own | |
 | Bamboo fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| Bamboo torch | 2.0 | market, along the ways | own | Takes the place of the lantern post. |
+| Bamboo torch | 2.0 | market, along the ways | own | Takes the place of the forest lantern post. |
 | Hammock slung between two posts | 3.0 | doorstep | own | |
 | Coconut pile | 1.0 | market | own | |
-| + barrel, crate, sack, rope, basket, clay jar, fish trap, bench, signs | | | shared | |
+| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, bench, signs | | | shared | |
 
 ## Desert coast
 
@@ -90,10 +92,10 @@ Reference: `village-desert.jpg` for the buildings and the market. The concept pa
 | Pole shade frame (ramada) under a thatch sheet with the buildings' fringe | 4.0 | market, doorstep | own | Built in code: `src/v2/render/craft-props.js`. A beast-skull ward on the ridge is optional and not built. |
 | Spoked ox-cart | 3.5 | market, along the ways | own | Larger than the shared handcart, for the caravans. |
 | Rolled rugs, stacked | 1.5 | market | own | |
-| Brass hanging lantern on a post | 2.4 | market | own | Takes the place of the lantern post. |
+| Brass hanging lantern on a post | 2.4 | market | own | Takes the place of the forest lantern post. |
 | Low mud-brick wall section | 3.0 | yard | own | Takes the place of the fence. Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | Plank fishing boat with a lateen sail | 5.5 | dock | own | |
-| + barrel, crate, sack, rope, basket, clay jar, fish trap, handcart, trough, bench, signs | | | shared | |
+| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, trough, bench, signs | | | shared | |
 
 ## Canyon coast (adobe)
 
@@ -107,7 +109,7 @@ Reference: `village-canyon.jpg`.
 | Brazier on a stone base | 2.5 | dock (harbour wall) | own | |
 | Rowing boat | 5.0 | dock | tint (forest boat) | |
 | Juniper-post fence section | 3.0 | yard | own | Low and silver-grey beside the adobe. Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| + barrel, crate, sack, rope, basket, clay jar, fish trap, handcart, bench, signs | | | shared | |
+| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, bench, signs | | | shared | |
 
 ## Snow coast (log halls)
 
@@ -122,7 +124,7 @@ Reference: `village-snow.jpg`.
 | Rowing boat | 5.0 | dock | tint (forest boat) | Frosted. Not built: a tint multiplies, so it can darken a map but not frost it. |
 | Fence section and gate | 3.0 | yard | tint (forest) | The forest's split rail, untinted. |
 | Woodpile against a wall | 2.0 | doorstep | tint (forest) | Taller stacks, placed more often. Today the forest pile, untinted, on each woodpile work. |
-| + barrel, crate, sack, rope, bucket, basket, handcart, bench, lantern post, signs | | | shared | |
+| + barrel, crate, sack, rope, bucket, basket, handcart, bench, forest lantern post, signs | | | shared | |
 
 ## Shop benches (deliverable 5)
 
@@ -131,7 +133,7 @@ Reference: `village-snow.jpg`.
 | Inn bar: a plank counter with kegs behind it | 3.0 | interior, taproom (§38) | own | |
 | Alchemist's counter with an alembic and flasks | 2.0 | interior, by the door (§38) | own | |
 | Enchanter's table, carved with element sigils (bible §3) | 1.8 | interior | own | |
-| Creature handler's pen: rails and a feed trough | 4.0 | yard, beside the handler's house | own | Outdoors. |
+| Creature handler's pen: a run of the biome's own fence round the yard, front open | 2.5 to 3 a fence | yard, beside the handler's house | shared with the biome | Outdoors. Forest, swamp, jungle and canyon have their own fence; the desert takes the canyon's, the snow the forest's. |
 
 ## Count and cost
 

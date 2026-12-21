@@ -13,7 +13,7 @@ const HALF_WAY = 1.35, LEAST = 0.3 // half the corridor (m) no push may enter, a
 const CALM = [2, 5, 0.15] // a wall's foot or rim is quiet this near (m) a link's end, and full again this far off; the share of its push left there
 const NARROW = 4.5 // a way between rooms narrower than this (m) has quiet walls
 const DROP = 1.6 // the least drop (m) nobody climbs back up
-export const F = 14 // floats per wall record: distance past the face (m, negative in the rock), rim, foot, way out x, z, room to push out, room to push in, the share of that left near its foot and near its rim, and its planned contour (profiles.js)
+export const F = 15 // floats per wall record: distance past the face (m, negative in the rock), rim, foot, way out x, z, room to push out, room to push in, the share of that left near its foot and near its rim, its planned contour (profiles.js), and the share of its roughness kept (v17-form.mjs)
 
 const W = 14 // those of them dress() works out
 
@@ -90,16 +90,18 @@ export function dress(solved) {
         if (d2 > R * R) continue
         const side = rec(k, yu, yd)
         if (side < 0) continue
+        // Near the line the distance is read across it; further off, to the point, which keeps corners round.
+        const plane = dx * NX[e] + dz * NZ[e], s = d2 < 6 ? plane : Math.sign(plane) * Math.sqrt(d2)
+        // No wall reaches the ground behind it across a gully or round a corner.
+        if (idx.length > 1 && (side ? s : -s) > 2.5) continue
         let o = idx[side][k]
         if (o < 0) { o = idx[side][k] = sum.length / (W + 1); for (let q = 0; q <= W; q++) sum.push(0) }
         const g = 1 / (d2 + 0.4) ** 3, p = o * (W + 1)
-        // Near the line the distance is read across it; further off, to the point, which keeps corners round.
-        const plane = dx * NX[e] + dz * NZ[e], s = d2 < 6 ? plane : Math.sign(plane) * Math.sqrt(d2)
         sum[p] += g * s * RES; sum[p + 1] += g * yu; sum[p + 2] += g * yd; sum[p + 3] += g * NX[e]; sum[p + 4] += g * NZ[e]; sum[p + 5] += g * out[e]; sum[p + 6] += g * inn[e]; sum[p + 7] += g * Math.max(CALM[2], calm[dn[e]]); sum[p + 8] += g * Math.max(CALM[2], calm[up[e]]); for (let q = 0; q < KNOTS; q++) sum[p + 9 + q] += g * (tall[e] > WALL ? bend[b5 + q] : 0); sum[p + W] += g
       }
     }
     const c = sum.length / (W + 1), r = shared(Float32Array, c * F)
-    for (let q = 0; q < c; q++) { const g = sum[q * (W + 1) + W]; for (let t = 0; t < W; t++) r[q * F + t] = sum[q * (W + 1) + t] / g; const l = Math.hypot(r[q * F + 3], r[q * F + 4]) || 1; r[q * F + 3] /= l; r[q * F + 4] /= l }
+    for (let q = 0; q < c; q++) { const g = sum[q * (W + 1) + W]; for (let t = 0; t < W; t++) r[q * F + t] = sum[q * (W + 1) + t] / g; const l = Math.hypot(r[q * F + 3], r[q * F + 4]) || 1; r[q * F + 3] /= l; r[q * F + 4] /= l; r[q * F + 14] = 1 }
     return r
   }
   const walls = pass([over, under], (e) => tall[e] > WALL, (e) => { let r = most(tall[e]); for (let q = 0; q < KNOTS; q++) r = Math.max(r, Math.abs(bend[dn[e] * KNOTS + q])); return r + REACH }, (k, yu, yd) => { const v = y[k], half = Math.min(3, (yu - yd) / 2); return yu - v > WALL && v > yd - 2.5 && v < yd + half ? 0 : v - yd > WALL && v < yu + 2.5 && v > yu - half ? 1 : -1 })
@@ -128,10 +130,10 @@ export function makeField(D) {
   const { w, h, x0, z0, y, bio, over, under, step, walls, steps, S } = D, n = w * h, R = { x0, z0, nx: w, nz: h, res: RES }
   const B = makeBuilt(D, D.links)
   // A column's push is worked out once for all its heights, at its cell's centre, from the rim down, so no face may lie back further than push() lets it; the last few columns' are kept, as a search looks at their neighbours too.
-  const deep = 512, kept = Array.from({ length: 256 }, () => ({ p: new Float32Array(deep), o: -1, i: 0, j: 0, f: 0, top: 0, n: 0 }))
+  const deep = 512, kept = Array.from({ length: 256 }, () => ({ p: new Float32Array(deep), o: -1, r: 0, top: 0, n: 0 }))
   const face = (o, k, yy) => {
     const c = kept[o & 255], q = o * F
-    if (c.o !== o || c.i !== walls[q + 5] || c.j !== walls[q + 6] || c.f !== walls[q + 13]) { c.o = o; c.i = walls[q + 5]; c.j = walls[q + 6]; c.f = walls[q + 13]; const d = walls[q], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], walls.subarray(q + 9, q + 14), b, S, D.plain) }
+    if (c.o !== o || c.r !== walls[q + 14]) { c.o = o; c.r = walls[q + 14]; const d = walls[q], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, b = bio[k] === 255 ? 0 : bio[k]; c.top = Math.ceil(walls[q + 1] / RES) + 2; c.n = Math.min(deep, c.top - Math.floor(walls[q + 2] / RES) + 4); push(c.p, c.n, c.top * RES, RES, x - d * walls[q + 3], z - d * walls[q + 4], walls[q + 1], walls[q + 2], walls[q + 5], walls[q + 6], walls[q + 7], walls[q + 8], walls.subarray(q + 9, q + 14), walls[q + 14], b, S, D.plain) }
     const t = clamp(c.top - yy / RES, 0, c.n - 1), i = Math.floor(t), f = t - i
     return f > 0 ? c.p[i] + (c.p[i + 1] - c.p[i]) * f : c.p[i]
   }
@@ -150,20 +152,20 @@ export function makeField(D) {
 }
 
 /** Of the cells of rows j0 to j1 where look is 1, those with a place to stand part way down a wall, or on the rock at its foot where the sea is too deep: nobody could leave it. */
-export function shelves(F, look, j0, j1) {
-  const D = F.D, { w, y, over, under, bot, top, kind } = D, out = [], h = D.h
+export function shelves(field, look, j0, j1) {
+  const D = field.D, { w, y, over, under, bot, top, kind, walls } = D, out = [], h = D.h
   for (let j = Math.max(3, j0); j < Math.min(h - 3, j1); j++) for (let i = 3; i < w - 3; i++) {
     const k = j * w + i
-    if (!look[k] || (over[k] < 0 && under[k] < 0) || kind[k] === 3 || F.built(k)) continue
+    if (!look[k] || (over[k] < 0 && under[k] < 0) || kind[k] === 3 || field.built(k)) continue
     const x = D.x0 + i * RES, z = D.z0 + j * RES
     let was = 1
     for (let t = Math.ceil(top[k] / RES) + 1, t1 = Math.floor(bot[k] / RES) - 1; t >= t1; t--) {
-      const Y = t * RES, v = F.at(k, x, Y, z)
+      const Y = t * RES, v = field.at(k, x, Y, z)
       if (v < 0 && was >= 0) {
-        const H = Y + (RES * -v) / (was - v), gx = F.at(k + 1, x + RES, Y, z) - F.at(k - 1, x - RES, Y, z), gz = F.at(k + w, x, Y, z + RES) - F.at(k - w, x, Y, z - RES), gy = 2 * (was - v)
+        const H = Y + (RES * -v) / (was - v), gx = field.at(k + 1, x + RES, Y, z) - field.at(k - 1, x - RES, Y, z), gz = field.at(k + w, x, Y, z + RES) - field.at(k - w, x, Y, z - RES), gy = 2 * (was - v)
         if (H > -1.2 && gy > 1.15 * Math.hypot(gx, gz)) {
-          // A floor of the plan's, or one a sure drop lands on, makes it a place like any other.
-          let fine = false
+          // A hollow's own floor, a floor of the plan's, or one a sure drop lands on, makes it a place like any other.
+          let fine = under[k] >= 0 && Math.abs(H - walls[under[k] * F + 2]) < 0.3
           for (let b = -3; b <= 3 && !fine; b++) for (let a = -3; a <= 3; a++) { const l = k + b * w + a, d = H - y[l]; if (kind[l] !== 1 && kind[l] !== 3 && d > -0.9 && d < (Math.max(Math.abs(a), Math.abs(b)) < 2 ? 2.2 : 0.7)) { fine = true; break } }
           if (!fine) out.push(k)
         }

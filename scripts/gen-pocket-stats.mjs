@@ -28,7 +28,7 @@ export const ARCHETYPES = {
 // The attack any body has, taking the kit's last slot: it is what a creature falls back on against an element that shrugs off its own. Casters, spirits and swarms have only their elements; a Sinew form has its own.
 const PLAIN = { striker: 'scratch', skirmisher: 'scratch', lurker: 'scratch', controller: 'scratch', tank: 'tackle', bruiser: 'tackle', coiler: 'tackle', colossus: 'tackle', warden: 'tackle' }
 
-// Forms whose kit swaps one slot move for a signature move (moves.js SIGNATURES): [slot move replaced, signature].
+// Forms whose kit swaps one slot move for a move their archetype would not give them, most of them signatures (moves.js SIGNATURES): [slot move replaced, its move].
 const SIGNATURE = {
   Greypup: ['roar', 'pounce'], Dapplekit: ['roar', 'pounce'], Strider: ['roar', 'pounce'], Ochrelynx: ['roar', 'pounce'], Weirpike: ['roar', 'pounce'], Bladewing: ['roar', 'pounce'],
   Duskmane: ['howl', 'ambush'], Nightpelt: ['howl', 'ambush'], Snowcub: ['chill stare', 'frostbite'], Shardreaper: ['roar', 'frostbite'], Peakstalker: ['roar', 'frostbite'], Hollowstalker: ['roar', 'frostbite'],
@@ -44,7 +44,7 @@ const SIGNATURE = {
   Nightvane: ['darkness', 'hypnosis'], Abyssweaver: ['darkness', 'hypnosis'], Murmur: ['darkness', 'hypnosis'], Mirajack: ['darkness', 'hypnosis'],
   Mirenymph: ['ink cloud', 'lullaby'], Olmling: ['ink cloud', 'lullaby'], Undertow: ['ink cloud', 'lullaby'],
   Puffcap: ['spore puff', 'drowse spores'], Capstalker: ['spore puff', 'drowse spores'], Lumenmoth: ['spore puff', 'drowse spores'], Lumenbell: ['spore puff', 'drowse spores'],
-  Cutterswarm: ['spore puff', 'spore burst'], Mycelid: ['spore puff', 'spore burst'],
+  Cutterswarm: ['spore puff', 'spore burst'], Mycelid: ['spore puff', 'spore burst'], Thistlehog: ['vine', 'thistledown'],
 }
 
 const KIND = {

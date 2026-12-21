@@ -12,7 +12,7 @@ The starter is rolled from a pool of 20, so this works for whichever creature yo
 
 No step is required and nothing is marked. The Quests tab says only `Shipwreck: whose Pocket was it?`.
 
-1. **The wreck.** The survivor knows his first name, that he was an islander, and that he talked about going home. His sea chest is in the wreck (Salvage): a few coins, and a water-ruined letter from his father with a handful of words still legible, one of them the name of a village.
+1. **The wreck.** The survivor knows his first name, that he was an islander, and that he talked about going home. His treasure chest is in the wreck (Salvage): a few coins, and a water-ruined letter from his father with a handful of words still legible, one of them the name of a village.
 2. **The first village.** The enchanter finds a maker's mark on the Pocket: made about fifteen years ago, in that same village on the snow-side coast, for a boy.
 3. **The creature.** As its Respect grows it reacts to things he loved: it stops at a particular song, goes to the water at a particular kind of cove, won't eat one food. The player who notices learns who Corin was from his creature.
 4. **The maker's village.** The old enchanter remembers the boy and his father, "the one who went below", whom the village thinks is mad or dead. Ask around: half the village has a story about the hermit and most of it is chaff.

@@ -1,0 +1,622 @@
+{
+ "seed": 1,
+ "combinations": 24,
+ "spread": {
+  "closestPairM": 330,
+  "medianToDoorM": 183,
+  "farthestFromDoorM": 719
+ },
+ "doors": [
+  {
+   "id": 1,
+   "biome": "forest",
+   "element": "Water",
+   "type": "hinder",
+   "x": 846.5,
+   "y": 69.7,
+   "z": 202.5,
+   "sector": 3,
+   "nookM2": 92,
+   "walled": 0.59,
+   "nearestM": 336,
+   "moves": [
+    "ink cloud",
+    "lullaby",
+    "wail"
+   ],
+   "knownBy": 10,
+   "natives": [
+    "Brookrunner"
+   ]
+  },
+  {
+   "id": 2,
+   "biome": "forest",
+   "element": "Water",
+   "type": "strike",
+   "x": 1078,
+   "y": 2.6,
+   "z": -76.5,
+   "sector": 0,
+   "nookM2": 98,
+   "walled": 0.5,
+   "nearestM": 363,
+   "moves": [
+    "splash",
+    "tidal crash"
+   ],
+   "knownBy": 24,
+   "natives": [
+    "Brookrunner",
+    "Weirwright"
+   ]
+  },
+  {
+   "id": 3,
+   "biome": "forest",
+   "element": "Sinew",
+   "type": "ward",
+   "x": -10.5,
+   "y": 46.8,
+   "z": 766.5,
+   "sector": 6,
+   "nookM2": 430,
+   "walled": 0.47,
+   "nearestM": 449,
+   "moves": [
+    "brace",
+    "lick wounds"
+   ],
+   "knownBy": 3,
+   "natives": [
+    "Bristlet"
+   ]
+  },
+  {
+   "id": 4,
+   "biome": "forest",
+   "element": "Flora",
+   "type": "afflict",
+   "x": -761.5,
+   "y": 48.3,
+   "z": 517,
+   "sector": 8,
+   "nookM2": 497,
+   "walled": 0.47,
+   "nearestM": 385,
+   "moves": [
+    "spore burst",
+    "thistledown"
+   ],
+   "knownBy": 3,
+   "natives": [
+    "Thistlehog"
+   ]
+  },
+  {
+   "id": 5,
+   "biome": "swamp",
+   "element": "Gloom",
+   "type": "strike",
+   "x": 1237.5,
+   "y": 8.1,
+   "z": 712,
+   "sector": 1,
+   "nookM2": 357,
+   "walled": 0.66,
+   "nearestM": 437,
+   "moves": [
+    "ambush",
+    "dread",
+    "eclipse",
+    "shade",
+    "siphon"
+   ],
+   "knownBy": 26,
+   "natives": [
+    "Mirebastion",
+    "Fenlure",
+    "Wispmother",
+    "Murkling",
+    "Fogwing"
+   ]
+  },
+  {
+   "id": 6,
+   "biome": "swamp",
+   "element": "Flora",
+   "type": "ward",
+   "x": 378,
+   "y": 45.5,
+   "z": 136,
+   "sector": 3,
+   "nookM2": 259,
+   "walled": 0.41,
+   "nearestM": 348,
+   "moves": [
+    "bark skin",
+    "mend",
+    "overgrow"
+   ],
+   "knownBy": 7,
+   "natives": [
+    "Sedgeback",
+    "Peatling"
+   ]
+  },
+  {
+   "id": 7,
+   "biome": "swamp",
+   "element": "Water",
+   "type": "afflict",
+   "x": 50.5,
+   "y": 25.2,
+   "z": -922.5,
+   "sector": 4,
+   "nookM2": 674,
+   "walled": 0.53,
+   "nearestM": 412,
+   "moves": [
+    "spray",
+    "surge"
+   ],
+   "knownBy": 16,
+   "natives": [
+    "Mudnip",
+    "Gulletbloom",
+    "Bogpip",
+    "Dirgetoad",
+    "Mirenymph",
+    "Sedgecalf",
+    "Reedpiper",
+    "Peatling",
+    "Cinderbog"
+   ]
+  },
+  {
+   "id": 8,
+   "biome": "swamp",
+   "element": "Gloom",
+   "type": "hinder",
+   "x": -642.5,
+   "y": 35.8,
+   "z": 134.5,
+   "sector": 8,
+   "nookM2": 97,
+   "walled": 0.53,
+   "nearestM": 401,
+   "moves": [
+    "darkness",
+    "hypnosis",
+    "night sight"
+   ],
+   "knownBy": 9,
+   "natives": [
+    "Fenlure",
+    "Wispmother"
+   ]
+  },
+  {
+   "id": 9,
+   "biome": "jungle",
+   "element": "Flora",
+   "type": "strike",
+   "x": 425,
+   "y": 11.8,
+   "z": 655,
+   "sector": 3,
+   "nookM2": 76,
+   "walled": 0.66,
+   "nearestM": 427,
+   "moves": [
+    "overgrowth",
+    "thorn lash",
+    "vine"
+   ],
+   "knownBy": 26,
+   "natives": [
+    "Coilet",
+    "Vinecoil",
+    "Grubling",
+    "Petalwyrm",
+    "Cutterswarm",
+    "Bloomsloth",
+    "Strangler"
+   ]
+  },
+  {
+   "id": 10,
+   "biome": "jungle",
+   "element": "Flora",
+   "type": "hinder",
+   "x": 1112.5,
+   "y": 0.5,
+   "z": -592.5,
+   "sector": 0,
+   "nookM2": 353,
+   "walled": 0.84,
+   "nearestM": 332,
+   "moves": [
+    "drowse spores",
+    "sap",
+    "spore puff"
+   ],
+   "knownBy": 13,
+   "natives": [
+    "Coilet",
+    "Vinecoil"
+   ]
+  },
+  {
+   "id": 11,
+   "biome": "jungle",
+   "element": "Sinew",
+   "type": "hinder",
+   "x": -1127,
+   "y": 8.8,
+   "z": 29,
+   "sector": 8,
+   "nookM2": 62,
+   "walled": 0.41,
+   "nearestM": 496,
+   "moves": [
+    "mud kick",
+    "pin",
+    "roar",
+    "track"
+   ],
+   "knownBy": 18,
+   "natives": [
+    "Dapplekit",
+    "Nightpelt",
+    "Chitter"
+   ]
+  },
+  {
+   "id": 12,
+   "biome": "jungle",
+   "element": "Water",
+   "type": "ward",
+   "x": 534.5,
+   "y": 34.3,
+   "z": -548,
+   "sector": 2,
+   "nookM2": 76,
+   "walled": 0.53,
+   "nearestM": 362,
+   "moves": [
+    "dam",
+    "wellspring"
+   ],
+   "knownBy": 4,
+   "natives": []
+  },
+  {
+   "id": 13,
+   "biome": "desert",
+   "element": "Stone",
+   "type": "strike",
+   "x": -534,
+   "y": 2.5,
+   "z": 1291.5,
+   "sector": 7,
+   "nookM2": 103,
+   "walled": 0.53,
+   "nearestM": 542,
+   "moves": [
+    "rockfall",
+    "slam"
+   ],
+   "knownBy": 29,
+   "natives": [
+    "Sandfry",
+    "Siftworm",
+    "Dunemaw",
+    "Sunscarab",
+    "Pitmaw",
+    "Wellshell"
+   ]
+  },
+  {
+   "id": 14,
+   "biome": "desert",
+   "element": "Fire",
+   "type": "afflict",
+   "x": -618,
+   "y": 40.9,
+   "z": -400,
+   "sector": 5,
+   "nookM2": 119,
+   "walled": 0.44,
+   "nearestM": 372,
+   "moves": [
+    "blaze",
+    "hot coals",
+    "inferno"
+   ],
+   "knownBy": 20,
+   "natives": [
+    "Dunemaw",
+    "Ashwing",
+    "Sunwake",
+    "Solarch",
+    "Gilamaw",
+    "Kindlekit",
+    "Pyrefox",
+    "Sunmite",
+    "Saltdromad",
+    "Sandray"
+   ]
+  },
+  {
+   "id": 15,
+   "biome": "desert",
+   "element": "Venom",
+   "type": "hinder",
+   "x": -342,
+   "y": 40.2,
+   "z": -649,
+   "sector": 5,
+   "nookM2": 132,
+   "walled": 0.56,
+   "nearestM": 341,
+   "moves": [
+    "stinging haze",
+    "web"
+   ],
+   "knownBy": 3,
+   "natives": [
+    "Siftworm",
+    "Pitmaw"
+   ]
+  },
+  {
+   "id": 16,
+   "biome": "desert",
+   "element": "Venom",
+   "type": "afflict",
+   "x": 1399,
+   "y": 1.6,
+   "z": 305,
+   "sector": 1,
+   "nookM2": 103,
+   "walled": 0.47,
+   "nearestM": 438,
+   "moves": [
+    "blight",
+    "bog mire",
+    "miasma",
+    "smother",
+    "toxin"
+   ],
+   "knownBy": 23,
+   "natives": [
+    "Siftworm",
+    "Stinglet",
+    "Glassclaw",
+    "Thornlet",
+    "Gilamaw"
+   ]
+  },
+  {
+   "id": 17,
+   "biome": "canyon",
+   "element": "Stone",
+   "type": "afflict",
+   "x": 836,
+   "y": 43.2,
+   "z": 538.5,
+   "sector": 3,
+   "nookM2": 302,
+   "walled": 0.41,
+   "nearestM": 336,
+   "moves": [
+    "avalanche",
+    "quake",
+    "shatter"
+   ],
+   "knownBy": 9,
+   "natives": [
+    "Ironhorn",
+    "Geodlet"
+   ]
+  },
+  {
+   "id": 18,
+   "biome": "canyon",
+   "element": "Wind",
+   "type": "strike",
+   "x": 5.5,
+   "y": 68.6,
+   "z": -512.5,
+   "sector": 4,
+   "nookM2": 96,
+   "walled": 0.88,
+   "nearestM": 365,
+   "moves": [
+    "cyclone",
+    "dive",
+    "flurry",
+    "gust",
+    "squall"
+   ],
+   "knownBy": 29,
+   "natives": [
+    "Strider",
+    "Flickerdraco",
+    "Emberkite",
+    "Slotbat",
+    "Echowing",
+    "Cliffscuttle",
+    "Dustdevil"
+   ]
+  },
+  {
+   "id": 19,
+   "biome": "canyon",
+   "element": "Wind",
+   "type": "hinder",
+   "x": 402.5,
+   "y": 56.7,
+   "z": -211,
+   "sector": 4,
+   "nookM2": 441,
+   "walled": 0.44,
+   "nearestM": 348,
+   "moves": [
+    "scout",
+    "screech",
+    "wing-dust"
+   ],
+   "knownBy": 13,
+   "natives": [
+    "Slotbat",
+    "Dustdevil"
+   ]
+  },
+  {
+   "id": 20,
+   "biome": "canyon",
+   "element": "Stone",
+   "type": "hinder",
+   "x": -514,
+   "y": 28.3,
+   "z": -943.5,
+   "sector": 5,
+   "nookM2": 97,
+   "walled": 0.66,
+   "nearestM": 341,
+   "moves": [
+    "dust cloud",
+    "rubble snare"
+   ],
+   "knownBy": 8,
+   "natives": [
+    "Cragkid"
+   ]
+  },
+  {
+   "id": 21,
+   "biome": "snow",
+   "element": "Frost",
+   "type": "hinder",
+   "x": -459,
+   "y": 63.6,
+   "z": 755,
+   "sector": 7,
+   "nookM2": 107,
+   "walled": 0.5,
+   "nearestM": 385,
+   "moves": [
+    "ice shackle",
+    "snow flurry"
+   ],
+   "knownBy": 5,
+   "natives": [
+    "Shagcalf",
+    "Rimehorn",
+    "Drifthare",
+    "Rimebear"
+   ]
+  },
+  {
+   "id": 22,
+   "biome": "snow",
+   "element": "Sinew",
+   "type": "strike",
+   "x": 1444.5,
+   "y": 26.4,
+   "z": -584,
+   "sector": 0,
+   "nookM2": 863,
+   "walled": 0.41,
+   "nearestM": 332,
+   "moves": [
+    "bite",
+    "gore",
+    "maul",
+    "pounce",
+    "rend",
+    "scratch",
+    "tackle"
+   ],
+   "knownBy": 120,
+   "natives": [
+    "Rimefinch",
+    "Galecrest",
+    "Pebblepup",
+    "Avalanche",
+    "Rimeling",
+    "Shardreaper",
+    "Snowcub",
+    "Peakstalker",
+    "Floepup",
+    "Bergtusk",
+    "Shagcalf",
+    "Rimehorn",
+    "Whiteout",
+    "Drifthare",
+    "Rimeworm",
+    "Rimebear"
+   ]
+  },
+  {
+   "id": 23,
+   "biome": "snow",
+   "element": "Frost",
+   "type": "afflict",
+   "x": 1,
+   "y": 90.8,
+   "z": 146,
+   "sector": 6,
+   "nookM2": 238,
+   "walled": 0.59,
+   "nearestM": 330,
+   "moves": [
+    "frostbite",
+    "glacier",
+    "hailstorm",
+    "icicle"
+   ],
+   "knownBy": 20,
+   "natives": [
+    "Rimefinch",
+    "Galecrest",
+    "Aurorawing",
+    "Pebblepup",
+    "Rimeling",
+    "Shardreaper",
+    "Snowcub",
+    "Peakstalker",
+    "Floepup",
+    "Bergtusk",
+    "Shagcalf",
+    "Rimehorn",
+    "Whiteout",
+    "Rimeworm",
+    "Rimebear"
+   ]
+  },
+  {
+   "id": 24,
+   "biome": "snow",
+   "element": "Stone",
+   "type": "ward",
+   "x": -107,
+   "y": 156.6,
+   "z": -165.5,
+   "sector": 9,
+   "nookM2": 354,
+   "walled": 0.47,
+   "nearestM": 330,
+   "moves": [
+    "bulwark",
+    "stonehide"
+   ],
+   "knownBy": 8,
+   "natives": [
+    "Avalanche"
+   ]
+  }
+ ]
+}

@@ -3,7 +3,7 @@ import THREE from '../three-instance.js'
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js'
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { makePick } from './pick.js'
+import { makePick, OVER } from './pick.js'
 import { refine } from './refine.js'
 import { REACH } from './edges.js'
 import { HALF } from '../v16/world.js'
@@ -60,7 +60,7 @@ const NOISE = /* glsl */ `
 
 const LEVEL_TINT = [[0.2, 0.9, 0.3], [0.2, 0.85, 1.0], [1.0, 0.95, 0.2], [1.0, 0.6, 0.1], [1.0, 0.25, 0.2], [0.8, 0.35, 1.0]] // the tile overlay's colour of each level, finest first
 // Tile positions are quantised to [0, 1] per tile (the mesh matrix carries corner and size), so world position is modelMatrix * position and the normal goes through untouched.
-// Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m past its own sector's border (uOwn; -1: alone, drawn whole).
+// Each pack has its own floor maps. Where packs are drawn side by side, each stops OVER m (pick.js) past its own sector's border (uOwn; -1: alone, drawn whole).
 const BLEND = [3, 1.5] // a floor is its biome's ground tile alone and any other face bare rock alone, but for rock this near (m) the ground at the top of its wall or at its foot, which blends from the one to the other
 const BOULDER = 2 // the rock tile (m) on the finest level, Aurora's finer stone octave (src/terrain/terrain-material.js FINE_METRES); each level up doubles it, so it changes only where a tile's mesh does
 // The canyon's walls (paint.js beds 1: rock where beds > 0.88): BANDS m thick on average, wobbling up to WOBBLE m over the island, and the sandstone (design/pocket/art/cliff-tiles, FLUX 3.1, made to tile) STRATA m square.
@@ -78,7 +78,7 @@ const canyonWalls = await (async () => {
   return { uStrata: { value: t }, uStrataMean: { value: mean }, uCanyon: { value: new THREE.Vector2(1, 1) } }
 })()
 const SOIL = ['forest', 'sand', 'jungle', 'sand', 'swamp', 'snow'].map((n) => LAYER[n]) // the ground tile of each biome, in world.js order; a beach is sand, and so is the canyon's floor
-const OVER = 4, owners = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
+const owners = { uOwners: { value: null } }, tiles = { uTiles: { value: await loadGroundArray() } }
 // uMaps: 1 where the floor maps hold the ground's colour, 0 where the vertices do (a layer under the finished ground, where color.a is how bare the rock is), -1 on the rest of the island, which has no biome map either: only its rock is tiled. SWAP: half of a dithered change between two meshes, uSwap the share of pixels drawn, or if negative the share left out.
 const landOf = () => new THREE.ShaderMaterial({
   uniforms: { ...shared, ...owners, ...tint, ...tiles, ...canyonWalls, uFloor: { value: null }, uLight: { value: null }, uSoil: { value: null }, uSnow: { value: null }, uMaps: { value: 1 }, uMap: { value: new THREE.Vector4() }, uRes: { value: 1 }, uOwn: { value: -1 } },

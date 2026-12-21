@@ -123,7 +123,7 @@ The lineups are `canyon-hoodoos-houses-a` to `-d` and `canyon-hoodoos-inns`, `-t
 
 ## Town props
 
-Every prop is remade in the new style (00 "Town props are all remade in the new style"). The roster, each prop's purpose and the intent behind it are in `tools/concept/town-props.json`; review the art with comments at `/design/pocket/art/town-props.html` on the dev server. Forest first: 19 props for every biome and 15 for the forest.
+Every prop is remade in the new style (00 "Town props are all remade in the new style"). The roster, each prop's purpose and the intent behind it are in `tools/concept/town-props-mesh.json`; review the art with comments at `/design/pocket/art/town-props.html` on the dev server. Forest first: 19 props for every biome and 15 for the forest.
 
 - **Shared or not:** a prop is shared when it is a shop's signature (signs, the handler's trough and hay, the alchemist's herb pots, the enchanter's crystals), a sign every road uses, or everyday clutter in painted wood that fits any village. It belongs to a biome when it is built in the village's own materials (well, stall, fence, gate, woodpile, lantern post) or tells that village's own story (the forest's bear statue, beehives, cider press).
 - **Shop signs:** one post and board for all five shops. The board's ground colour is the shop's: inn red, trading post cream framed in the awning's red-and-white stripes, alchemist green, enchanter midnight blue, handler ochre. The board hangs along the path, so both faces show.

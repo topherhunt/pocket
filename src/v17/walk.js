@@ -1,9 +1,9 @@
 // Who can walk where on the v17 relief: zones of ground walked freely both ways, the drops and links between them, and the repairs that leave no trap. Three-free.
 import { pieces, distances } from './grid.js'
-import { RES, SPLIT, WADE, BAR, walls, deal, pinches, ledges, classify, vote, relax, giveWay, rules, changed } from './relief.js'
+import { OUT, RES, SAFE, SPLIT, WADE, BAR, walls, deal, pinches, ledges, classify, vote, relax, giveWay, pairOf, rules, changed } from './relief.js'
 
 const UP = 0.95 // the highest step counted as climbed (m)
-const SAFE = 2.5, FALL = 4.15 // a drop this high is surely survived (m); one under FALL may be, so nothing may be trapped below it
+const FALL = 4.15 // a drop under this (m) may be survived, so nothing may be trapped below it
 const PLACE = 12 // the least ground (m2) that counts as a place
 const LOOSE = [0.3, 1.4] // a border a walker might still climb once the rock is dressed is brought down and climbed for sure: the step (m) across it within two cells, less this much per metre of reach, under this
 const RISE = 1.15 // the most (m) the ground may rise from a metre before a step to a metre after it
@@ -122,9 +122,16 @@ function ease({ w, room }, firm, by, k, d) {
   const R = Math.ceil(Math.abs(d) / EASE / RES)
   for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const l = k + b * w + a, v = Math.abs(d) - Math.hypot(a, b) * RES * EASE; if (v > 0 && room[l] === room[k] && !firm[l] && v > Math.abs(by.get(l) ?? 0)) by.set(l, Math.sign(d) * v) }
 }
-/** Widens every step just over a climb between places the walk keeps apart, half from each side: the mesh, which follows the floors within a hand's breadth, could bring one under it. Returns how many. */
-export function part(G, Z, firm) {
-  const { w, n, y } = G, by = new Map()
+/** Widens what the mesh, which follows the floors within a hand's breadth, could make a way of between places the walk keeps apart: a slot a stride crosses, by a cell each side, and a step just over a climb, half from each side. Returns the ledges to go on with and how many. */
+export function part(G, E, Z, firm) {
+  const { w, n, y, room, wl } = G, by = new Map(), sunk = new Map()
+  for (let k = 2 * w; k < n - 2 * w; k++) if (Z.of[k] >= 0) for (const [o, ...mid] of [[2, 1], [2 * w, w], [w + 2, 1, w + 1], [2 - w, 1, 1 - w], [2 * w + 1, w, w + 1], [2 * w - 1, w, w - 1]]) {
+    const l = k + o
+    if (Z.of[l] < 0 || Z.of[l] === Z.of[k] || Math.abs(y[l] - y[k]) > CLEAR) continue
+    for (const m of mid) if (room[k + m] !== OUT && Math.min(y[k], y[l]) - y[k + m] > UP) for (const c of [k, l]) if (!firm[c] && !(y[sunk.get(c)] <= y[k + m])) sunk.set(c, k + m)
+  }
+  for (const [c, m] of sunk) { room[c] = room[m]; y[c] = y[m]; wl[c] = wl[m] }
+  if (sunk.size) { E = reread(G, E); classify(G, E, 2); return { E, count: sunk.size } }
   let count = 0
   for (let k = 0; k < n - w; k++) for (const l of [k + 1, k + w]) {
     const d = Math.abs(y[k] - y[l]), need = CLEAR - d, p = Z.of[k], q = Z.of[l]
@@ -135,7 +142,7 @@ export function part(G, Z, firm) {
     if (!firm[lo]) ease(G, firm, by, lo, firm[hi] ? -need : -need / 2)
   }
   for (const [k, d] of by) y[k] += d
-  return count
+  return { E, count }
 }
 
 const TIGHT = { clear: 1, climb: 0.75, most: 1.9, long: 3.5, wide: 2.5, over: 2, part: 14 } // a way whose low steps all lie this near (m) to a wall or drop is too narrow: the steps beside them under `most` come down to `climb`, and where those make less than `long` metres of border, the ground within `wide` that lies over `over` higher or lower goes to its two rooms. Between pools, their beds within `wide` come up to be waded instead, where that is a step from the way
@@ -257,9 +264,9 @@ function seat(G, Z, c) {
 
 /**
  * Brings borders down until nothing the start can fall into keeps it, and every place beside home with a step under REACH is joined to it. Each round joins zones cheapest border first, then lets the floors settle.
- * Returns a line of figures per round; the last has no trap.
+ * shy: borders (pairOf) given up for the steep floors their gates made, joined again only to free a trap. Returns a line of figures per round; the last has no trap.
  */
-export function join(G, E, firm, roots, { rounds = 14, log = () => {}, links = [] } = {}) {
+export function join(G, E, firm, roots, { rounds = 14, log = () => {}, links = [], shy = new Set() } = {}) {
   const { y, w } = G, tried = new Map(), pairs = new Map(), scraps = new Map(), aside = new Uint8Array(G.n)
   for (const s of G.slides) { const r = s.wide / RES; for (let b = -Math.ceil(r); b <= r; b++) for (let a = -Math.ceil(r); a <= r; a++) if (a * a + b * b < r * r) aside[(s.cz + b) * w + s.cx + a] = 1 }
   for (let round = 0; ; round++) {
@@ -269,10 +276,10 @@ export function join(G, E, firm, roots, { rounds = 14, log = () => {}, links = [
     for (let e = 0; e < E.n; e++) {
       const p = Z.of[E.a[e]], q = Z.of[E.b[e]]
       if (E.slide[e] || p < 0 || q < 0) continue
-      const d = least(G, Z, E.a[e], E.b[e]), ra = G.room[E.a[e]], rb = G.room[E.b[e]], both = Math.min(ra, rb) * G.count + Math.max(ra, rb)
+      const d = least(G, Z, E.a[e], E.b[e]), both = pairOf(G, E, e)
       if (broad(G, E, e)) loose.set(both, null)
       else if (d < LOOSE[1] && !E.pin[e] && loose.get(both) !== null && !(loose.get(both)?.d < d)) loose.set(both, { d, e })
-      if (p === q) continue
+      if (p === q || (shy.has(both) && !R.trap[p] && !R.trap[q])) continue
       if ((R.root[p] >= 0 && R.root[p] === R.root[q]) || (E.pin[e] && E.q[e])) continue
       let c = Math.abs(y[E.b[e]] - y[E.a[e]]), n = 1
       for (let u = E.near.at[e]; u < E.near.at[e + 1]; u++) { const f = E.near.list[u]; c += Math.abs(y[E.b[f]] - y[E.a[f]]); n++ }

@@ -57,7 +57,8 @@ function spent() {
   return readFileSync(LEDGER, 'utf8').split('\n').filter(Boolean).reduce((sum, line) => sum + JSON.parse(line).cost, 0)
 }
 
-// The manifest's `style` is appended to every prompt so a stream reads as one set.
+// The manifest's `style` is appended to every prompt so a stream reads as one set; an image that names one of its `styles` takes that instead.
+const styleOf = (m, img) => img.style ? m.styles[img.style] : m.style
 function loadManifest(name) {
   const m = JSON.parse(readFileSync(resolve(ROOT, 'tools/concept', `${name}.json`), 'utf8'))
   if (m.model && !MODELS[m.model]) throw new Error(`${name}.json: unknown model "${m.model}"`)
@@ -65,6 +66,7 @@ function loadManifest(name) {
   const ids = new Set()
   for (const img of m.images) {
     if (!img.id || !img.prompt) throw new Error(`${name}.json: every image needs id and prompt`)
+    if (img.style && !m.styles?.[img.style]) throw new Error(`${name}.json: ${img.id} has unknown style "${img.style}"`)
     if (img.model && !MODELS[img.model]) throw new Error(`${name}.json: ${img.id} has unknown model "${img.model}"`)
     if (ids.has(img.id)) throw new Error(`${name}.json: duplicate id ${img.id}`)
     ids.add(img.id)
@@ -100,7 +102,7 @@ async function main() {
   const est = todo.reduce((sum, img) => sum + MODELS[modelOf(img)], 0)
   console.log(`${opts.manifest}: ${todo.length} to generate, est $${est.toFixed(2)}; ledger so far $${spent().toFixed(2)}`)
   if (opts.dryRun) {
-    for (const img of todo) console.log(`  ${img.id} [${modelOf(img)}]: ${img.prompt} ${manifest.style}`)
+    for (const img of todo) console.log(`  ${img.id} [${modelOf(img)}]: ${img.prompt} ${styleOf(manifest, img)}`)
     return
   }
 
@@ -120,7 +122,7 @@ async function main() {
       inFlightEst += nextEst
       try {
         const { buffer, cost } = await generateImage({
-          prompt: `${img.prompt} ${manifest.style}`,
+          prompt: `${img.prompt} ${styleOf(manifest, img)}`,
           model: modelOf(img),
           aspectRatio: img.aspect || manifest.aspect || '1:1',
           resolution: '1K',

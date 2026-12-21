@@ -9,9 +9,6 @@ import { readGlbChunks, viewOf, webpSize } from '../../tripo-pack.mjs'
 /** Raised when the method improves enough that every mesh should be built again. */
 export const METHOD = 'warped-texels-1'
 
-/** Shipped in public/gen-props but not generated, so no build: procedural meshes that tile a shared atlas and have no map of their own. */
-export const AUTHORED = { 'bridge-stone': 'scripts/bake-bridge.mjs' }
-
 /** A GLB's JSON chunk. */
 export const glbJson = (file) => {
   const b = fs.readFileSync(file)

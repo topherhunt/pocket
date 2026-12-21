@@ -13,9 +13,10 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { blenderBinary } from '../../creatures/blend-rig.mjs'
 import { PAD, TILE } from '../../creatures/ship-roster.mjs'
-import { BUILDING_TEX_PX, PROPS, shipTexPx } from '../../props/gen/prop-roster.mjs'
+import { BUILDING_TEX_PX, shipTexPx } from '../../props/gen/prop-roster.mjs'
+import { readManifest, SPECS } from '../../props/gen/specs.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
-import { AUTHORED, glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
+import { glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
 import { FLORA, PLANT_PAGES, PLANT_TEX } from '../../trees/flora-species.js'
 import { batchOf } from '../../assets/batch.mjs'
 
@@ -43,12 +44,10 @@ const rigged = id => {
     ...(head ? { rig: `${dir}/rigged.glb`, headBone: 'Head', rigYaw: JSON.parse(fs.readFileSync(path.join(ROOT, `tools/creatures/rigs/${id}.json`))).frame.yaw } : {}),
   }
 }
-// A still's size, budget and any-way-up flag come from its concept manifest or the prop roster. A building is metres across and has its own
+// A still's size, budget and build options come from its concept manifest or the prop roster (specs.mjs). A building is metres across and has its own
 // budget. A building's 512 px map is laid out in 2 x 2 pages, so it can split into four layers of the village's 256 px map array.
 // A generation under LOW_TRIS (Tripo's) is low-poly already, so it keeps its triangles and only its texels are laid out again.
-const manifest = name => JSON.parse(fs.readFileSync(path.join(ROOT, `tools/concept/${name}.json`))).images
-const BUILDINGS = new Map(manifest('villages-mesh').map(i => [i.id, i]))
-const SPECS = new Map([...PROPS.map(p => ({ ...p, longestM: p.sizeM })), ...['props-mesh', 'wrecks-mesh', 'items-mesh', 'aurora-items-mesh', 'aurora-chest-mesh'].flatMap(manifest)].map(p => [p.id, p]))
+const BUILDINGS = new Map(readManifest('villages-mesh').map(i => [i.id, i]))
 const BUILDING_TRIS = 4000, PROP_TRIS = 1000, LOW_TRIS = 5000
 const prop = id => {
   const dir = `tools/props/gen/work/${id}/meshes`
@@ -61,8 +60,8 @@ const prop = id => {
   }
   const spec = SPECS.get(id)
   if (!(spec?.longestM > 0)) throw new Error(`${id}: no size -- give its concept manifest entry a longestM, its longest side in metres`)
-  const low = trisOf(at.dense) < LOW_TRIS
-  return { ...at, kind: 'prop', spec, low, metres: ['--longest', spec.longestM], tris: low ? null : spec.tris ?? PROP_TRIS, shipTex: shipTexPx(spec), out: `tmp/stills/${id}` }
+  const dense = `${dir}/${spec.source ?? '0.glb'}`, low = trisOf(dense) < LOW_TRIS
+  return { ...at, dense, kind: 'prop', spec, low, metres: ['--longest', spec.longestM], tris: low ? null : spec.tris ?? PROP_TRIS, shipTex: shipTexPx(spec), out: `tmp/stills/${id}` }
 }
 // A plant is named by its flora-species.js id and stands in the creature workspace as flora-<id>; its map ships as pages of flora layers.
 const plant = id => {
@@ -77,7 +76,7 @@ const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/creatures/rost
 const creatureIds = (Array.isArray(roster.forms) ? roster.forms.map(f => f.id) : Object.keys(roster.forms)).sort()
 const personIds = fs.readdirSync(path.join(ROOT, 'public/creatures')).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4))
   .filter(id => exists(`tools/creatures/work/${id}/rigged.glb`) && exists(`tools/creatures/work/${id}/meshes/0.glb`)).sort()
-const stillIds = ['gen-props', 'gen-buildings'].flatMap(d => fs.readdirSync(path.join(ROOT, 'public', d))).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).filter(id => !(id in AUTHORED)).sort()
+const stillIds = ['gen-props', 'gen-buildings'].flatMap(d => fs.readdirSync(path.join(ROOT, 'public', d))).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).sort()
 
 const plantIds = Object.keys(FLORA).filter(id => FLORA[id].method === 'paint').sort()
 
@@ -104,7 +103,7 @@ function stagesOf(a, extra) {
   const shipped = path.join(ROOT, `public/${a.kind === 'building' ? 'gen-buildings' : 'gen-props'}/${a.id}.glb`), source = a.low ? path.join(out, 'source.glb') : dense
   if (a.low) writeLowSource(dense, source, a.spec)
   return [['still.py', ['--dense', source, ...a.metres.map(String), '--px', String(a.shipTex), '--out', out, ...(a.tris ? ['--tris', String(a.tris)] : []),
-    ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])]]]
+    ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...['mirror', 'shaft', 'floors', 'smooth'].flatMap(k => a.spec?.[k] ? [`--${k}`, JSON.stringify(a.spec[k])] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])]]]
 }
 
 const blenderArgs = (script, scriptArgs) => ['--background', '--factory-startup', '--python-exit-code', '1', '--python', path.join(import.meta.dirname, script), '--', ...scriptArgs]

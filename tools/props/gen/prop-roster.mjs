@@ -6,8 +6,8 @@
 //
 // `texPx` is the side of the colour map a prop SHIPS with and the bench
 // previews it at that size. `delight` ships the map with its baked top-down
-// light flattened against the mesh (delight.mjs; preview it bare first). Absent means TEX_PX_MAX; a mushroom is a few
-// pixels tall in the world and is designated TEX_PX_SMALL. The cap is the
+// light flattened against the mesh (delight.mjs; preview it bare first). Absent means TEX_PX_MAX; a carrot is a few
+// pixels wide in the world and is designated TEX_PX_SMALL. The cap is the
 // creatures' roster tile (ship-roster.mjs TILE): a prop never out-resolves a
 // creature. Only a `structure`, a place rather than a prop, may carry
 // TEX_PX_STRUCTURE. `cut` and `glass` name pieces of the
@@ -15,11 +15,6 @@
 // as dark glass (pieces.mjs); a new pick wants them measured again. `anyWayUp`
 // marks one the player sees from below too, held or rolled, so its underside
 // gets its share of the texels (tools/mesh/adaptive/still.py).
-//
-// Every mushroom is ONE specimen. Clusters and tufts are the placer's job:
-// scattering copies of a single mesh at random sizes and tilts gives a
-// different clump at every site, where a generated cluster is the same three
-// mushrooms in the same arrangement everywhere it stands.
 //
 // Editable in the bench -- this is the starting point for judging whether a
 // concept is worth spending art on, not a fixed list. A prop invented in the
@@ -35,7 +30,7 @@ export const TEX_PX_STRUCTURE = 512
 /** The side of a village building's map (tools/concept/villages-mesh.json). */
 export const BUILDING_TEX_PX = 512
 
-export const CATEGORIES = ['deadwood', 'mushroom', 'bones', 'cave', 'other']
+export const CATEGORIES = ['deadwood', 'bones', 'cave', 'other']
 
 /** The side the prop's map ships at, from its roster entry (or bench-saved meta). Throws on one over the cap. */
 export function shipTexPx(entry) {
@@ -46,19 +41,6 @@ export function shipTexPx(entry) {
 }
 
 export const PROPS = [
-  {
-    id: 'stump-rotting',
-    label: 'Rotting Stump',
-    category: 'deadwood',
-    sizeM: 0.9,
-    aspectRatio: '4:3',
-    description:
-      'an old rotting tree stump about half a metre tall, the top a ragged crown of long torn upward-pointing ' +
-      'splinters with one tall spear of trunk still standing up from the rim, thick deeply fissured grey-brown ' +
-      'bark cracked and lifting in rough scales over punky crumbling orange-brown wood pitted with small dark ' +
-      'bore holes, a hollow rotted-out core, fat gnarled exposed roots flaring out at the base, wet dark staining ' +
-      'and patches of moss and lichen on the shaded side',
-  },
   {
     id: 'log-fallen',
     label: 'Fallen Log',
@@ -76,54 +58,6 @@ export const PROPS = [
       'stubs jutting up at odd angles, dark damp staining, moss and small shelf fungi along the underside',
   },
   {
-    id: 'snag-standing',
-    label: 'Standing Snag',
-    category: 'deadwood',
-    sizeM: 4.5,
-    aspectRatio: '3:4',
-    description:
-      'a dead standing leafless pine trunk about four metres tall, its top a crown of long jagged upward-pointing ' +
-      'splinters, leaning slightly, fully clad in thick rough dark grey-brown pine bark in deep fissured plates ' +
-      'with a few plates lifting loose, small patches of bleached silver-grey wood showing through at the ' +
-      'splintered top and around the snapped branch stubs, a few short snapped branch stubs, small dark round ' +
-      'bore holes, moss and pale lichen crusting the shaded side of the bark, a flared base',
-  },
-  {
-    id: 'mushroom-agaric',
-    label: 'Fly Agaric',
-    category: 'mushroom',
-    sizeM: 0.2,
-    texPx: TEX_PX_SMALL,
-    aspectRatio: '3:4',
-    description:
-      'a single fly agaric mushroom, a wide domed scarlet-red cap with the colour fading to orange at the ' +
-      'edge, flecked with raised crusty creamy-white warts, the cap slightly tilted and its rim faintly ragged, ' +
-      'a thick white stem with a torn skirt ring and a bulbous scaly base, a little dirt clinging to the foot',
-  },
-  {
-    id: 'mushroom-bolete',
-    label: 'Bolete',
-    category: 'mushroom',
-    sizeM: 0.18,
-    texPx: TEX_PX_SMALL,
-    aspectRatio: '3:4',
-    description:
-      'a single bolete mushroom, a bulging chestnut-brown cap with a matte, slightly cracked surface and a small ' +
-      'ragged bite missing from one edge, a swollen pale tan stem with a fine netted texture, a spongy ' +
-      'yellow-cream pore underside, soil and leaf litter stuck to the base',
-  },
-  {
-    id: 'mushroom-honey',
-    label: 'Honey Fungus',
-    category: 'mushroom',
-    sizeM: 0.12,
-    texPx: TEX_PX_SMALL,
-    aspectRatio: '3:4',
-    description:
-      'a single honey fungus mushroom, a small tawny cap with a darker scaly centre and a thin ragged edge, ' +
-      'a thin fibrous tan stem with a faint pale ring, slightly bent, the surfaces dull and damp',
-  },
-  {
     id: 'carrot',
     label: 'Carrot',
     category: 'other',
@@ -131,7 +65,7 @@ export const PROPS = [
     anyWayUp: true,
     // The root alone: the greens are src/props/carrot.js's leaves sprouting
     // from the crown, each wearing gen-props/carrot-leaf.png, so the root's
-    // map is a hand's width of orange and ships at the mushrooms' size.
+    // map is a hand's width of orange and ships at TEX_PX_SMALL.
     texPx: TEX_PX_SMALL,
     aspectRatio: '3:4',
     description:
@@ -139,53 +73,6 @@ export const PROPS = [
       'orange root pointing straight down, the root skin slightly knobbly with fine horizontal ridges and small ' +
       'pale root hairs, dusted and streaked with damp dark clinging soil, a green-tinged shoulder at the top with ' +
       'one short stub of leaf stalk',
-  },
-  {
-    id: 'egg-dragon',
-    label: 'Dragon Egg',
-    category: 'other',
-    sizeM: 0.5,
-    aspectRatio: '3:4',
-    // One egg for every clutch colour: the world tints each instance through
-    // instanceColor, and a tint is a MULTIPLY, so the shell is painted bright
-    // and near-white with the scales' edges and shading in grey tone (the
-    // rule rock.js grades its tile by). A pigmented shell would only ever
-    // darken, and a red tint over a green egg is mud.
-    description:
-      'a single large dragon egg standing upright on its broad end, a tall oval about half a metre high with a ' +
-      'rounded blunt base and a narrower domed top, the whole shell made of small overlapping dragon scales, ' +
-      'each scale a smooth glossy teardrop lapped over the row beneath it in neat diagonal rows that wrap the ' +
-      'egg from foot to crown, every scale a bright pale pearl-white with its edge and the shadow under its lap ' +
-      'in soft light grey, the scales glinting with sharp small highlights, a little dark damp soil dusted ' +
-      'around the foot',
-    // The house style asks for a jagged, broken, gritty specimen; an egg is
-    // the one prop whose silhouette must stay whole and whose surface is
-    // glossy, and the note lands after the style so it has the last word.
-    styleNote:
-      'The shell is bright, pale and near-white, a glossy armour of small overlapping scales with only their ' +
-      'edges and lap shadows in light grey, and the outline is one even, rounded, unbroken oval.',
-  },
-  {
-    id: 'rowboat-viking',
-    label: 'Viking Rowboat',
-    category: 'other',
-    sizeM: 3.5,
-    aspectRatio: '16:9',
-    description:
-      'a small open wooden rowboat of medieval viking make, about three and a half metres long, clinker-built ' +
-      'from overlapping lapstrake planks of weathered oak riveted along every strake, a sharp raised stem and ' +
-      'stern sweeping up high at both ends, the bow post carved into a snarling dragon head with an open jaw, ' +
-      'bared teeth, curled horns and a crest of scales running down its neck as the figurehead, two plank ' +
-      'thwarts seating two rowers with a pair of oars shipped and lying along them, rope oar loops on wooden ' +
-      'tholepins at the gunwales, the planks silver-grey and sun-bleached with dark tarred seams and rusted ' +
-      'iron rivet heads, a shallow keel, the hull resting level with its keel and bottom flat on the ground',
-    // The house style asks for a broken, asymmetric silhouette; a boat whose
-    // hull is anything but whole and symmetric reads as a wreck, so the
-    // weathering is confined to the surface and the note lands after the
-    // style to have the last word.
-    styleNote:
-      'The hull is whole and sound, one even symmetric clinker shell with a clean sheer line sweeping from stem ' +
-      'to stern, its weathering in the surface grain, the staining and the worn edges of the planks.',
   },
   {
     id: 'hand',
@@ -313,7 +200,8 @@ export const PROPS = [
       'staining and the worn bark.',
   },
   {
-    id: 'flaregun',
+    id: 'flare-gun',
+    source: 'low.glb',
     label: 'Flare Gun',
     category: 'other',
     // Held in her hand (flaregun.js): the barrel runs along the hand's -Z. Pick
@@ -337,40 +225,6 @@ export const PROPS = [
     styleNote:
       'One chunky readable silhouette: the grip, the canister barrel and the button and window on top each ' +
       'clearly separate. The window is a flat dark disc facing straight up.',
-  },
-  {
-    id: 'flint',
-    label: 'Flint & Steel',
-    category: 'other',
-    // Held in her hand (flint.js): the striking edge points along the hand's -Z, and the spark leaves STRIKE metres in front of the origin. Until a pick is approved the world draws flint.js's boxes.
-    sizeM: 0.1,
-    aspectRatio: '4:3',
-    description:
-      'a fire-starting kit seen from the side: a palm-sized curved bar of dark forged steel, a flattened ' +
-      'C-shaped striker with a thumb loop, held against a chunky knapped flint the colour of wet slate, its broken ' +
-      'edge glinting pale, the two bound together at one end by a short wrap of tarred twine, a few nicks and ' +
-      'sparks-scars worn into the steel',
-    styleNote:
-      'One chunky readable silhouette: the steel loop and the flint lump clearly separate, the flint edge pointing right.',
-  },
-  {
-    id: 'roost-dragon',
-    label: 'Craggy Dragon Roost',
-    category: 'other',
-    // A summit fortress for the 9 m dragon pair (roosts.js), which draws a procedural one until a pick ships. Its walk grid stays roosts.js's, so the pick must keep the wall closed and the centre clear.
-    sizeM: 18,
-    aspectRatio: '16:9',
-    description:
-      'a huge craggy stone stronghold about eighteen metres across and four metres tall, set down into rocky ' +
-      'mountain ground: one closed circular wall of massive house-sized granite boulders packed tight against ' +
-      'each other, each boulder a different size and shape, some tall and some low and squat, the seams between ' +
-      'them wedged shut with smaller stones, grey with faint ochre, rust and blue-grey tones, frost-cracked, with ' +
-      'lichen, moss and old snow in the crevices; inside, the stones step down in size toward the middle, big ' +
-      'boulders against the wall, then knee-high rocks, then cobbles and gravel, with broken weathered ' +
-      'silver-grey logs and snapped branches wedged among them, the centre a shallow open hollow of packed gravel ' +
-      'and flat stone about five metres across',
-    styleNote:
-      'The wall is one closed unbroken ring of stone all the way round, its outline craggy and jagged along the top.',
   },
 ]
 

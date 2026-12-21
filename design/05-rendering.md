@@ -21,7 +21,7 @@ The rule for anything new. Each shape repeated is one `InstancedMesh`; textures 
 |---|---|---|---|
 | creatures | LOD0, skinned and animated | a baked card (`meshCardRung`) | mesh to `distAt(size, LOD_DEG)` x4, card to x16, then culled with its AI |
 | people (avatars, townsfolk, peers) | LOD0 on the shared human skeleton; skins share its texel weighting | a baked card | as creatures |
-| generated props (gen-props scatters, rowboats) | LOD0 | a baked spun card | `PROP_STEPS` in `gen-props.js`: mesh to 9 sizes (`propReach(size, 0)`), card to 72 (`propCull`) |
+| generated props (gen-props scatters) | LOD0 | a baked spun card | `PROP_STEPS` in `gen-props.js`: mesh to 9 sizes (`propReach(size, 0)`), card to 72 (`propCull`) |
 | towns' and wrecks' props | merged, one mesh per cut, within `TOWN_BANDS.near` (60 m) of the group's edge | each piece a spun card to its own `propCull(size)`, its arc on a Quest 2 eye buffer | the merge holds until the cards have dissolved in (`src/game/world/wrecks.js`) |
 | village buildings (meshed, not yet placed) | merged as the props are | each a spun card of the house turned 45 degrees to the right, its front wall and left wall showing: photograph and size it from `buildingCard` (`src/v2/render/building-card.js`), never flat-on | as the props |
 

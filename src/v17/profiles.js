@@ -2,12 +2,16 @@
 import { cell2, noise2, hash2, lerp, smoothstep } from '../v16/noise.js'
 import { distances, pieces } from './grid.js'
 import { RES, OUT } from './relief.js'
+import { makeGraph } from './graph.js'
 
 export const WALL = 2.6 // a step over this (m) is a wall
 export const KNOTS = 5 // a contour is its push (m, outward positive) at shares 0, 1/4, 1/2, 3/4 and 1 of the way down
 const STRETCH = 26 // metres of wall to one profile, about
-const KINDS = [0.55, 0.25, 0.2] // the shares of out-slopes, plumb drops and hollows
-const RUN = [0.35, 0.8] // an out-slope's run per metre of drop, 71 to 51 degrees, before STEEPEST
+// The shares, by wall area, of out-slopes, plumb drops and hollows among the stretches under each mean height (m).
+const KINDS = [[10, [0.55, 0.25, 0.2]], [18, [0.6, 0.2, 0.2]], [Infinity, [0.7, 0.12, 0.18]]]
+const WANT = 0.5, CHANCE = 0.15 // the run per metre of drop that an out-slope is content with, and how far chance may outweigh floor in which stretches are one
+const WISH = { least: 6, below: 0.45, above: 0.25, most: 16, share: 0.5 } // the floor asked of the graph before the profiles are drawn: beside walls over `least` m, this much per metre of drop below and above, up to `most` m below and half that above, and no more than `share` of the floor there is
+const RUN = [0.4, 0.8] // an out-slope's run per metre of drop, before STEEPEST, which holds an even batter to 0.7 and a pile at the foot to 0.46
 const STEEPEST = [0.7, 1] // the most a contour comes out, and draws in, per metre down: the roughening has the rest of OUTWARD and INWARD (faces.js)
 const BROW = [0.1, 0.5] // the share of an out-slope's run cut back into the floor above, more where the floor below is short
 const DEEP = [0.12, 0.3, 6, 4.5] // a hollow's depth as a share of the drop, its most (m), and the least drop (m) that has one
@@ -17,14 +21,16 @@ const NECK = 1 // floor (m) beside a profile's that counts as no way through
 const MARGIN = 1, REACH = 40 // floor (m) left before anything kept clear, and the furthest (m) floor is looked for
 const PLUMB = [0, 0.3, -0.25, 0.15, 0.45] // m
 // Shares of the run from rim to foot: batter, rubble apron under a steep face, rounded shoulder, stepped, jagged pile at the foot.
-const OUTS = [[0, 0.25, 0.5, 0.75, 1], [0, 0.12, 0.28, 0.55, 1], [0, 0.38, 0.64, 0.84, 1], [0, 0.3, 0.4, 0.72, 1], [0, 0.06, 0.18, 0.48, 1]]
+const OUTS = [[0, 0.25, 0.5, 0.75, 1], [0, 0.16, 0.34, 0.66, 1], [0, 0.34, 0.62, 0.84, 1], [0, 0.32, 0.42, 0.7, 1], [0, 0.1, 0.26, 0.62, 1]]
 // Shares of the depth, inward negative: undercut foot, alcove, overhung rim.
 const HOLLOWS = [[0, 0, -0.35, -0.85, -1], [0, -0.4, -1, -0.45, 0], [0.5, 0, -0.4, -0.6, -0.5]]
 
-/** A wall's contour (m, into v) for the profile id, T metres tall. Returns its kind: 0 out-slope, 1 plumb, 2 hollow. */
-function contour(id, T, S, v) {
-  const r = (q) => hash2(id & 0xffffff, q, S + 500) / 4294967296, pick = r(0)
-  let kind = pick < KINDS[0] ? 0 : pick < KINDS[0] + KINDS[1] ? 1 : 2
+/** A share of 1 for the profile id, a different one for each q. */
+const roll = (id, q, S) => hash2(id & 0xffffff, q, S + 500) / 4294967296
+
+/** A wall's contour (m, into v) for the profile id of this kind (0 out-slope, 1 plumb, 2 hollow), T metres tall. Returns the kind it is given at that height. */
+function contour(id, kind, T, S, v) {
+  const r = (q) => roll(id, q, S)
   if (kind === 2 && T < DEEP[3]) kind = 1
   if (kind === 1) { for (let i = 0; i < KNOTS; i++) v[i] = PLUMB[i] * smoothstep(4, 12, T); return 1 }
   const f = kind ? HOLLOWS[Math.floor(r(1) * HOLLOWS.length)] : OUTS[Math.floor(r(1) * OUTS.length)]
@@ -52,6 +58,32 @@ function least(a, w, h, r) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { let m = Infinity; for (let q = Math.max(0, j - r); q <= Math.min(h - 1, j + r); q++) m = Math.min(m, t[q * w + i]); o[j * w + i] = m }
   return o
 }
+
+/** The floor beside tall walls that the graph is asked to leave them, 1 a cell. */
+function wish(G) {
+  const { w, h, n, y, room } = G, sm = blur(y, w, h, 6), on = new Uint8Array(n)
+  const go = (k, nx, nz, want) => {
+    const i0 = k % w, j0 = Math.floor(k / w), run = []
+    let was = y[k]
+    for (let q = 0; q * RES < want / WISH.share; q++) {
+      const i = Math.round(i0 + nx * q), j = Math.round(j0 + nz * q), l = j * w + i
+      if (i < 0 || j < 0 || i >= w || j >= h || room[l] === OUT || (room[l] < 0) !== (room[k] < 0) || Math.abs(y[l] - was) > 1) break
+      was = y[l]; run.push(l)
+    }
+    for (let q = 0; q < Math.min(want / RES, run.length * WISH.share); q++) on[run[q]] = 1
+  }
+  for (let k = w; k < n - w; k++) for (const l of [k + 1, k + w]) {
+    const d = Math.abs(y[k] - y[l])
+    if (d < WISH.least || room[k] === OUT || room[l] === OUT || (room[k] < 0 && room[l] < 0)) continue
+    const [u, f] = y[k] > y[l] ? [k, l] : [l, k], gx = sm[f - 1] - sm[f + 1], gz = sm[f - w] - sm[f + w], c = Math.hypot(gx, gz)
+    if (c < 1e-3) continue
+    go(f, gx / c, gz / c, Math.min(WISH.most, WISH.below * d)); go(u, -gx / c, -gz / c, Math.min(WISH.most / 2, WISH.above * d))
+  }
+  return on
+}
+
+/** What a solve (ground.js) leaves out: profiles() round a graph whose nodes and ways stand back from tall walls where there is room. */
+export const cliffs = (J) => profiles(J.G, makeGraph({ ...J, G: { ...J.G, scree: wish(J.G) } }), J.links)
 
 /**
  * The solved ground's walls, each given a contour. Returns { bend: KNOTS floats a cell, the contour of the wall whose foot it is; scree: 1 on the floor an out-slope stands on; stats }.
@@ -107,12 +139,29 @@ export function profiles(G, graph, links) {
   for (let e = 0; e < m; e++) { fo[D[e]] = Math.min(fo[D[e]], free(D[e], NX[e], NZ[e])); fi[U[e]] = Math.min(fi[U[e]], free(U[e], -NX[e], -NZ[e])) }
   const FO = least(fo, w, h, 2), FI = least(fi, w, h, 2)
 
-  // A profile a stretch, the two nearest blended where they meet, and swelling and shrinking along it.
+  // A profile a stretch: the stretches with the most floor for it are the out-slopes.
+  const at = new Float64Array(m * 3), all = new Map() // at: the two nearest profiles and how far the second is blended in
+  for (let e = 0; e < m; e++) {
+    const k = D[e], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, c = cell2(x / STRETCH + 0.3 * noise2(x / 9, z / 9, S + 501), z / STRETCH, S + 502)
+    at.set([c[2], c[3], 0.5 * smoothstep(0.2, 0, c[1] - c[0])], e * 3)
+    if (!all.has(c[2])) all.set(c[2], { id: c[2], area: 0, tall: 0, fit: 0 })
+    const s = all.get(c[2])
+    s.area += T[e]; s.tall += T[e] * T[e]; s.fit += T[e] * Math.min(1, (FO[k] + Math.min(FI[U[e]], FO[k] + 4)) / (WANT * T[e]))
+  }
+  const kinds = new Map()
+  for (const s of all.values()) { s.tall /= s.area; s.fit = s.fit / s.area + CHANCE * roll(s.id, 0, S) }
+  KINDS.forEach(([under, [out, plumb, hollow]], i) => {
+    const some = [...all.values()].filter((s) => s.tall < under && !(i && s.tall < KINDS[i - 1][0])).sort((p, q) => q.fit - p.fit), area = some.reduce((a, s) => a + s.area, 0)
+    let sum = 0
+    for (const s of some) { kinds.set(s.id, sum < out * area ? 0 : roll(s.id, 9, S) < plumb / (plumb + hollow) ? 1 : 2); sum += s.area }
+  })
+
+  // The two nearest are blended where they meet, and swell and shrink along the wall.
   const V = new Float32Array(m * KNOTS), kind = new Uint8Array(m), a = new Float32Array(KNOTS), b = new Float32Array(KNOTS)
   for (let e = 0; e < m; e++) {
-    const k = D[e], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, c = cell2(x / STRETCH + 0.3 * noise2(x / 9, z / 9, S + 501), z / STRETCH, S + 502), id1 = c[2], id2 = c[3], mix = 0.5 * smoothstep(0.2, 0, c[1] - c[0])
-    kind[e] = contour(id1, T[e], S, a); contour(id2, T[e], S, b)
-    const swell = 0.85 + 0.15 * noise2(x / 13, z / 13, S + 503)
+    const k = D[e], x = x0 + (k % w) * RES, z = z0 + Math.floor(k / w) * RES, id1 = at[e * 3], id2 = at[e * 3 + 1], mix = at[e * 3 + 2]
+    kind[e] = contour(id1, kinds.get(id1), T[e], S, a); contour(id2, kinds.get(id2) ?? kinds.get(id1), T[e], S, b)
+    const swell = 0.92 + 0.08 * noise2(x / 13, z / 13, S + 503)
     let hi = 0, lo = 0, brow = 0
     for (let i = 0; i < KNOTS; i++) { const v = swell * lerp(a[i], b[i], mix); V[e * KNOTS + i] = v; hi = Math.max(hi, v); if (i) lo = Math.max(lo, -v); else brow = Math.max(0, -v) }
     const fi = FI[U[e]]
@@ -123,33 +172,41 @@ export function profiles(G, graph, links) {
     for (let i = 0; i < KNOTS; i++) { const q = e * KNOTS + i; V[q] *= V[q] > 0 ? sp : sn }
   }
 
-  // The floor each profile takes; where that leaves floor off a node's piece, or only a neck to it, the profiles round it are made smaller.
-  const scree = new Uint8Array(n), by = new Int32Array(n)
+  // The floor each profile takes; where that leaves floor off a node's piece, or only a neck to it, the end of each profile that does it is drawn in.
+  const scree = new Uint8Array(n), by = new Int32Array(n) // by: whose floor it is, a wall + 1, negative at its rim
   const lay = () => {
-    scree.fill(0); by.fill(-1)
+    scree.fill(0); by.fill(0)
     for (let e = 0; e < m; e++) for (const [k, far, s] of [[D[e], V[e * KNOTS + KNOTS - 1], 1], [U[e], -V[e * KNOTS], -1]]) {
       if (far < RES) continue
       const i0 = k % w, j0 = Math.floor(k / w), r = room[k]
       for (const t of [-0.45, 0, 0.45]) {
         const co = Math.cos(t), si = Math.sin(t), dx = s * (NX[e] * co - NZ[e] * si), dz = s * (NX[e] * si + NZ[e] * co)
         let was = y[k]
-        for (let q = 0; q * RES < far; q++) { const i = Math.round(i0 + dx * q), j = Math.round(j0 + dz * q); if (i < 0 || j < 0 || i >= w || j >= h) break; const l = j * w + i; if (!level(l, r, was)) break; was = y[l]; scree[l] = 1; by[l] = e }
+        for (let q = 0; q * RES < far; q++) { const i = Math.round(i0 + dx * q), j = Math.round(j0 + dz * q); if (i < 0 || j < 0 || i >= w || j >= h) break; const l = j * w + i; if (!level(l, r, was)) break; was = y[l]; scree[l] = 1; by[l] = s * (e + 1) }
       }
     }
   }
   const hasNode = (P) => { const has = new Uint8Array(P.size.length); for (const d of graph.nodes) if (P.of[d.k] >= 0) has[P.of[d.k]] = 1; return has }
+  /** Steps (d, -1 where there is no way) and the next cell (to) from every floor cell to a piece that has a node, over floor of the one room, profiles or no. */
+  const homeward = (P, has) => {
+    const d = new Int32Array(n).fill(-1), to = new Int32Array(n).fill(-1), q = []
+    for (const s of graph.nodes) if (d[s.k] < 0) { d[s.k] = 0; q.push(s.k) }
+    for (let k = 0; k < n; k++) if (P.of[k] >= 0 && has[P.of[k]] && d[k] < 0) { d[k] = 0; q.push(k) }
+    for (let a = 0; a < q.length; a++) { const k = q[a]; for (const l of [k - 1, k + 1, k - w, k + w]) if (d[l] < 0 && graph.of[l] >= 0 && room[l] === room[k] && Math.abs(y[l] - y[k]) <= 0.95) { d[l] = d[k] + 1; to[l] = k; q.push(l) } }
+    return { d, to }
+  }
   let rounds = 0, pockets = 0
   for (; ; rounds++) {
     lay()
     const near = distances(scree, w, h), P = pieces(w, h, (k) => graph.of[k] >= 0 && near.d[k] > (NECK / RES) ** 2, (p, q) => room[p] === room[q] && Math.abs(y[p] - y[q]) <= 0.95), has = hasNode(P), shrink = new Set()
-    for (let k = 0; k < n; k++) {
-      const p = P.of[k]
-      if (p >= 0 && !has[p] && P.size[p] >= 4 && near.d[k] < ((NECK + 1.5) / RES) ** 2) shrink.add(by[near.near[k]])
-    }
+    // The shortest way from each piece of floor left without a node back to its room's node: only the profiles standing on it are drawn in.
+    const back = homeward(P, has), first = new Map()
+    for (let k = 0; k < n; k++) { const p = P.of[k]; if (p >= 0 && !has[p] && P.size[p] >= 4 && back.d[k] >= 0 && !(back.d[first.get(p)] <= back.d[k])) first.set(p, k) }
+    for (let k of first.values()) for (; k >= 0; k = back.to[k]) if (near.d[k] <= (NECK / RES) ** 2) shrink.add(by[near.near[k]])
     if (!rounds) pockets = shrink.size
     if (!shrink.size) break
-    const cut = rounds >= 5 ? 0 : 0.5
-    for (const e of shrink) for (let i = 0; i < KNOTS; i++) V[e * KNOTS + i] *= cut
+    const cut = rounds >= 10 ? 0 : 0.75
+    for (const c of shrink) for (let i = 0, q = (Math.abs(c) - 1) * KNOTS; i < KNOTS; i++, q++) if (V[q] * c > 0) V[q] *= cut
   }
 
   const bend = new Float32Array(n * KNOTS)

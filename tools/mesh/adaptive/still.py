@@ -4,7 +4,8 @@
 #
 #   blender --background --factory-startup --python tools/mesh/adaptive/still.py -- --dense 0.glb --longest 2.5 --tris 1000 --px 256 --out dir
 #
-# Writes mesh.glb and metrics.json into --out. --building also drops what no player can see.
+# Writes mesh.glb and metrics.json into --out. --building also drops what no player can see. --mirror builds one half of a sign and
+# mirrors it, triangles and texels, onto the other (design/43-remesh.md "Mirrored signs").
 import argparse
 import json
 import math
@@ -12,6 +13,7 @@ import os
 import sys
 import time
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -19,6 +21,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import patches as P  # noqa: E402
+import touchups as T  # noqa: E402
 import warp_texels as W  # noqa: E402
 from rays import CHUNK, Rays, morton  # noqa: E402
 
@@ -221,13 +224,19 @@ def collapsed(base, faces):
     return low
 
 
-def prop_mesh(dense, tris, size):
+def prop_mesh(dense, tris, size, plane=None):
+    # plane: a sign's (mirror_plane); the sealed mesh is cut there and one half collapsed, to half the triangles.
+    tris = tris // 2 if plane else tris
     # The first rung if it collapses cleanly. Nets, cloth and heaps fold or stall there, and take the clean rung nearest the finest seal.
     finest, best, tried = None, None, []
     for res, snap in RUNGS:
         base, info = sealed(dense, size, res, snap)
+        if plane:
+            keep_half(base, plane)
         finest = finest or base
         low = collapsed(base, tris)
+        if plane:
+            info['cutDrift'] = flatten_cut(low, plane, size)
         n, crossings = len(low.data.polygons), R.self_intersections(low)
         clean = abs(n - tris) <= 0.02 * tris and crossings <= MAX_CROSSINGS * tris
         off = distance(finest, low, size)
@@ -314,6 +323,60 @@ def game_frame(dense, height):
     to_dense = lambda g: np.stack([mid[0] + g[..., 0] * s, mid[1] - g[..., 2] * s, lo[2] + g[..., 1] * s], -1)
     to_game = lambda p: np.stack([(p[..., 0] - mid[0]) / s, (p[..., 2] - lo[2]) / s, (mid[1] - p[..., 1]) / s], -1)
     return to_dense, to_game
+
+
+def mirror_plane(dense, s, spec):
+    # A sign's board plane in the dense mesh's units, from {keep: '+z', at: metres} in game_frame: (axis, position, the kept side's sign).
+    if spec['keep'] not in ('+x', '-x', '+z', '-z'):
+        raise ValueError(f"mirror keep {spec['keep']!r} is not one of +x -x +z -z")
+    co = A.verts(dense)
+    mid = (co.min(0) + co.max(0)) / 2
+    side = 1 if spec['keep'][0] == '+' else -1
+    if spec['keep'][1] == 'x':
+        return 0, float(mid[0] + spec['at'] * s), side
+    return 1, float(mid[1] - spec['at'] * s), -side
+
+
+def keep_half(obj, plane):
+    axis, at, side = plane
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    co, no = [0.0] * 3, [0.0] * 3
+    co[axis], no[axis] = at, float(side)
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-7, plane_co=co, plane_no=no, clear_inner=True)
+    bm.to_mesh(obj.data)
+    bm.free()
+    R.triangulate(obj)
+
+
+def flatten_cut(obj, plane, size):
+    # The collapse lets the cut's edge wander: back onto the plane, or the halves would not meet. Returns the furthest it had gone, % of size.
+    axis, at, _ = plane
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    cut = [v for v in bm.verts if v.is_boundary]
+    drift = max(abs(v.co[axis] - at) for v in cut)
+    for v in cut:
+        v.co[axis] = at
+    bm.to_mesh(obj.data)
+    bm.free()
+    return round(100 * drift / size, 3)
+
+
+def mirror_half(obj, plane, size):
+    # The half and its reflection share every UV, so the back shows the front's paint; the cut's vertices are joined to their reflections.
+    axis, at, _ = plane
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    geom = bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:])['geom']
+    for v in geom:
+        if isinstance(v, bmesh.types.BMVert):
+            v.co[axis] = 2 * at - v.co[axis]
+    bmesh.ops.reverse_faces(bm, faces=[f for f in geom if isinstance(f, bmesh.types.BMFace)])
+    eps = size * 1e-5
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co[axis] - at) < eps], dist=eps)
+    bm.to_mesh(obj.data)
+    bm.free()
 
 
 def in_boxes(g, boxes):
@@ -421,6 +484,10 @@ def main():
     p.add_argument('--occluders', type=json.loads, default=[], help="a building: boxes in game metres to close behind its see-through openings, each with the side it is open on ('+z')")
     p.add_argument('--pages', type=int, default=1, help='its map ships as pages x pages texture-array layers, as a plant or building does (warp_texels.nest)')
     p.add_argument('--against', help='the shipped GLB, scored the same way')
+    p.add_argument('--mirror', type=json.loads, help="a sign: {keep: '+z', at: metres}, its board's plane in game_frame and the side whose half is built")
+    p.add_argument('--shaft', type=json.loads, help='a well: its black floor and darkening wall (touchups.py)')
+    p.add_argument('--floors', type=json.loads, default=[], help='floors the generator left out (touchups.py)')
+    p.add_argument('--smooth', type=json.loads, default=[], help='heaps to even out into a mound (touchups.py)')
     a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     cycles = bpy.context.scene
@@ -430,19 +497,22 @@ def main():
     dense = A.import_mesh(a.dense, 'dense', merge=True)
     span = np.ptp(A.verts(dense), axis=0)
     size = float(span.max())
-    eye = EYE_M * (float(span[2]) / a.height if a.height else size / a.longest)
+    per_m = float(span[2]) / a.height if a.height else size / a.longest
+    eye = EYE_M * per_m
     ground = float(A.verts(dense)[:, 2].min())
+    to_dense, to_game = game_frame(dense, float(span[2]) / per_m)
+    T.apply(dense, a.shaft, a.floors, to_dense)
     if a.building:
-        to_dense, to_game = game_frame(dense, a.height)
         P.apply(dense, a.patches, a.skirt, to_dense, to_game)
     if a.occluders:
         add_occluders(dense, a.occluders, to_dense)
+    plane = mirror_plane(dense, per_m, a.mirror) if a.mirror else None
     if a.tris is None:
         low, base, mesh = dense, None, {'kept': True}
     else:
         check = (lambda base: check_enclosed(base, a.occluders, to_dense)) if a.occluders else None
         settle = (lambda base: P.settled(base, dense, to_game)) if a.skirt else None
-        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, check, settle) if a.building else prop_mesh(dense, a.tris, size)
+        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, check, settle) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane)
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)
@@ -453,7 +523,9 @@ def main():
 
     vis = shares(low)
     E.log('mesh', seconds=round(time.time() - t0, 1), **mesh)
-    r = W.reference(dense, low, vis, size)
+    # Rays start outside whatever bulges through the coarse mesh, or they start inside it and read its lining.
+    cage = 0.15 if a.smooth else max(0.03, 0.02 * mesh['distance']['p95']) if 'distance' in mesh else 0.03
+    r = W.reference(dense, low, vis, size, cage=cage * size, shade=T.shade(a.shaft, to_game) if a.shaft else None)
     E.log('reference', reached=r['reached'])
 
     metrics = {'mesh': mesh, 'reached': r['reached'], 'textures': {}}
@@ -479,6 +551,10 @@ def main():
         info['doorDensity'] = round(door_ratio(uv, low, door), 2)
     obj = R.copy_of(low, 'mesh')
     W.apply(obj, uv, W.solve(r, uv, a.px, steps=40), 'mesh')
+    if plane:
+        mirror_half(obj, plane, size)
+        metrics['mirror'] = a.mirror
+        mesh['tris'] = len(obj.data.polygons)
     if a.tris is not None:
         R.set_normals(obj, dense, 'angle:70')
     else:
@@ -489,7 +565,10 @@ def main():
     # 100 is lossless: the ship step encodes the map once, from this.
     R.export(obj, path, quality=100)
     # Scored as it ships, read back from its file.
-    metrics['textures']['mesh'] = {'px': a.px, **info, **W.score(r, E.image_array(A.image_of(A.import_mesh(path, 'shipped'))), uv)}
+    image = E.image_array(A.image_of(A.import_mesh(path, 'shipped')))
+    if a.shaft:
+        T.check_shaft(obj, image, a.shaft, to_dense)
+    metrics['textures']['mesh'] = {'px': a.px, **info, **W.score(r, image, uv)}
     E.log('texture', seconds=round(time.time() - t, 1), **metrics['textures']['mesh'])
     metrics['seconds'] = round(time.time() - t0, 1)
     json.dump(metrics, open(os.path.join(a.out, 'metrics.json'), 'w'), indent=1)

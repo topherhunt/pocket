@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <title>Pocket -- town props</title>
-    <!-- Concept art for the town props (tools/concept/town-props.json), on the dev server: /design/pocket/art/town-props.html -->
+    <!-- Concept art for the town props (tools/concept/town-props-mesh.json), on the dev server: /design/pocket/art/town-props.html -->
     <style>
       :root { --bg: #10141b; --card: #182029; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; }
       * { box-sizing: border-box; }
@@ -38,7 +38,7 @@
     <div id="groups"></div>
     <script type="module">
       import { commentButton } from '/src/models-comments.js'
-      const { images } = await (await fetch('/tools/concept/town-props.json')).json()
+      const { images } = await (await fetch('/tools/concept/town-props-mesh.json')).json()
       const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text ? { textContent: text } : {})
       const groups = Map.groupBy(images, (p) => p.group)
       document.querySelector('.qa-count').textContent = `${images.length} props: ${images.filter((p) => p.scope === 'every biome').length} for every biome, the rest for one`
@@ -48,7 +48,7 @@
         for (const p of props) {
           const view = el('div', 'view')
           const img = el('img')
-          img.src = `town-props/${p.id}.jpg`
+          img.src = `town-props-mesh/${p.id}.jpg`
           img.alt = p.name
           img.onerror = () => img.replaceWith(el('div', 'missing', 'no picture yet'))
           view.append(img, commentButton({ asset: p.id }, p.name))

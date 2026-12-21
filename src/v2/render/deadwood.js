@@ -99,9 +99,9 @@ const COVER = { ramp: TREE_TUNING.BIOME.ramp, openKeep: 0.25 }
 // half the card's, so the graded thinning only ever takes a piece off its
 // CARD. Past it a piece of rank r stands to that reach / r, so the density
 // still halves as the distance doubles, but in units of each piece's own arc
-// rather than in metres -- a 2 m stump is thinned from 72 m, a 10 m log from
+// rather than in metres -- a 2 m piece is thinned from 72 m, a 10 m log from
 // 360 -- and half the pieces of every size reach their cull. Thinned in metres
-// from one radius the way the other scatters are, a 4 m stump was usually gone
+// from one radius the way the other scatters are, a 4 m log was usually gone
 // at a hundred metres while its ladder still had 150 m of card to give (rocks
 // floor the rank against the same thing). `_plan` folds the size into the
 // stored rank so the tile ladder reads one scalar; `keepAt` is what a level
@@ -234,9 +234,9 @@ const PLACEMENT = {
 // mesh is a unit box, and a target in metres is the same number whatever the
 // bench ships next.
 //
-// STUMPS ARE MEASURED BY HEIGHT, the dimension you judge a standing thing by: one
-// metre (a cut stump) to four (a storm-snapped spar taller than she is).
-// `pow(u, 2.5)` puts the median at 1.5 m, waist high, and the one-in-ten at 3.3 m.
+// STUMPS ARE MEASURED BY HEIGHT: shin high to chest high. The shipped stump is a
+// low one with spread roots, 2.5 times as wide as it is tall, so that is 1.1 m to
+// 3.7 m across. `pow(u, 2.5)` puts the median at 0.64 m and the one-in-ten at 1.26 m.
 //
 // LOGS ARE MEASURED BY LENGTH, two metres to ten. The cube skew keeps the top an
 // OBSTACLE rather than the norm: `pow(u, 3)` puts the median piece at 3 m and
@@ -250,7 +250,7 @@ const PLACEMENT = {
 // Exported so the gate can measure the placed instances AGAINST the band rather
 // than against itself: the bug these replaced was perfectly self-consistent, and
 // a check that reads the same constant the scatter reads would have passed.
-export const SNAG_HEIGHT = [1.0, 4.0]
+export const SNAG_HEIGHT = [0.45, 1.5]
 const SNAG_SKEW = 2.5
 export const LOG_LENGTH = [2.0, 10.0]
 const LOG_SKEW = 3.0

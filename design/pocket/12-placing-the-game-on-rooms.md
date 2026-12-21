@@ -73,13 +73,12 @@ What has to be decided and built to put the game's counts, distances and placeme
 
 ## Portals
 
+**Settled** (ledger "Portals"): 24 doors, 4 per biome, each in a small sheltered dead end and never in a town, placed by `scripts/plan-portal-doors.mjs` (`architecture/old-ones.md` "The doors"). Each asks for an element and a move type.
+
 **Old rule(s):**
-- 3 per biome, medium points of interest, "never two in one room", usually in a room with a human town or a people's settlement (ledger "Portals"); in 3 different rooms, settlement rooms first, at least 2 of 3 in settlement rooms (`room-content.md`, `places.portals`) [per room] [adjacency].
-- Each carries a biome element rune; the travelspace is a 20x miniature with each portal at its real position; they are stored by id in saves (`SAVE_VERSION 8`, `progress.portals`, `portals.js`, `travelspace.js`) [room id].
-**Why it does not transfer:** "never two in one room" is automatic under zero or one per room; "in a room with a town" needs the town's footprint (Q11).
+- The travelspace is a 20x miniature with each portal at its real position; they are stored by id in saves (`SAVE_VERSION 8`, `progress.portals`, `portals.js`, `travelspace.js`) [room id].
+
 **To decide:**
-- Q17. "Usually in a room with a town or settlement" becomes: (a) within N metres walking of one, (b) in the same district, (c) on the town's own pad?
-- Q18. Do portals keep their 3 per biome, and how far apart must the three be (a metre distance, as for hermits)?
 - Q19. How is a portal identified in saves and the travelspace, now that room ids may change between bakes (Q71)?
 
 ## The Vault
@@ -305,7 +304,7 @@ Taken from the docs; the code has not been audited.
 ## Already unit-free
 
 - Drops: 4 m or more kills, none at 3-4 m, up to 2.5 m no damage; wading under 1 m; the parasail from the Vault; walking at 3 m/s.
-- Per biome: 3 portals, 2 hermits, 2-3 settlements per people, at least 5 cave mouths; elements, rosters, the 6 apex families; the Vault door and its 6 apex cards.
+- Per biome: 4 portals, 2 hermits, 2-3 settlements per people, at least 5 cave mouths; elements, rosters, the 6 apex families; the Vault door and its 6 apex cards.
 - Ratios and rates: a wild fight every 10-40 m, hearing range 18 m, a trainer every 4-10 wild fights, 5% restock per dusk or dawn, roads hold about a fifth of the creatures, up to 6 a side, 3% of the whole game per kind at most, level cost 8 fights, 1.12 per level of gap, tier worth 8 and 7 levels, night lifts one level.
 - Targets: 20-30 fights an hour, 1,500-2,000 fights, 30 human hours to the Vault, the strongest about L50, the first settlement at L3-5.
 - Metres already: the hut 10-30 m from the shore, human villages within 1 km of the coast, the v3 dwelling spacings (footprints under 32 m, hermit 60-280 m off a road, 400 m apart, 100 m clear of corruption), the 48 m spawn cells, nests within 40 m, the travelspace at 1/20, route directions 1,500 m, hearsay 2,600 m, the 0.5 m near-camera mesh.

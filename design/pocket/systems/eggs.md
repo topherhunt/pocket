@@ -21,9 +21,9 @@ However you came by it, its family reacts as if you stole it: they can't know yo
 
 ## How an egg looks
 
-Every shell is white with coloured spots. The spot colour is the family's kind of animal, so a player who has seen a few learns to read it; the size is the tier of the family's first form.
+No two eggs look alike. One shape made in code (480 triangles) wears a 64 px skin drawn from the egg's seed (`src/pocket/egg-look.js`; all of them at `models.html#egg`). The marks take the colour of the family's kind of animal, so a player who has seen a few learns to read it; the size is the tier of the family's first form.
 
-| Spots | Kind |
+| Marks | Kind |
 |---|---|
 | rust | canids and cats |
 | moss | hoofed beasts and other grazers |
@@ -34,7 +34,7 @@ Every shell is white with coloured spots. The spot colour is the family's kind o
 | violet | fungi and plant-bodied creatures |
 | slate | stone, ice and mineral-bodied creatures |
 
-Length by tier: hatchling 8 cm, common 12, seasoned 18, formidable 25, apex 35 (carried in both arms). Spot pattern and density vary per egg on its seed, never by family, so the colour and size are the only tells. The creatures stream assigns each family its kind.
+Length by tier: hatchling 8 cm, common 12, seasoned 18, formidable 25, apex 35 (carried in both arms). The pattern (spots, speckles, rings, bands, a swirl, scales, marbling or a dipped end), the shade of its marks and the pale tint of its shell vary per egg on its seed, never by family, so the marks' colour and the size are the only tells. The creatures stream assigns each family its kind.
 
 ## Carrying it
 

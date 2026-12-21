@@ -61,7 +61,7 @@ export function joinRoom({ game, camera, scene, ground, lighting, rig, presentin
     after(now, dt) {
       const hands = writePose()
       netplay.asleep = game.sleeping !== null
-      netplay.sendPose(pose, hands, now, null, rig.position.y)
+      netplay.sendPose(pose, hands, now, rig.position.y)
       netplay.update(now)
       creatureNet.update()
       share.update(dt)
