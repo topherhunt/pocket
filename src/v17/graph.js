@@ -6,10 +6,11 @@ const LIFT = 0.6 // how far (m) over the floor a way is drawn
 const LEAST = 12 // the smallest room (m2) with a node of its own accord
 const ROOMY = 6 // a node stands where the ground runs this far (m) clear, or as far as it does
 const STEP = 0.95, DROP = 2.5
+const CLEAR = 1, SHIFT = 8, BY = 2.5 // a slide's end right against a wall, where the rock may leave no ground, or on a scrap with no node, moves up to SHIFT (m) along its room to the nearest ground CLEAR of walls and still within BY of the slide
 
 /**
- * { nodes: [{ k, x, y, z, gx, gz, home, kept, area, room, zone }], ways: [{ a, b, pts }], drops: [{ a, b, pts }], slides: [{ a, b, pts }], built: [{ a, b, l }], of }.
- * a, b: node indices; pts: flat x, y, z from a to b. of: the node whose ground each cell is, or -1.
+ * { nodes: [{ k, x, y, z, gx, gz, home, kept, area, room, zone }], ways: [{ a, b, pts }], corners: [{ a, b, pts }], drops: [{ a, b, pts }], slides: [{ a, b, pts }], built: [{ a, b, l }], of }.
+ * a, b: node indices; pts: flat x, y, z from a to b. of: the node whose ground each cell is, or -1. corners: rooms that touch level at a corner alone, a way only if the mesh's smoothing leaves it one (scripts/v17-form.mjs).
  */
 export function makeGraph({ G, Z, R, links }) {
   const { w, h, n, y, room, x0, z0 } = G
@@ -72,22 +73,24 @@ export function makeGraph({ G, Z, R, links }) {
   const line = (k) => { const out = [k]; while (from[k] >= 0) out.push((k = from[k])); return out.reverse() } // node first
 
   // The best crossing of each pair of rooms: on foot both ways, or down only.
-  const both = new Map(), down = new Map()
-  const meet = (k, l) => {
+  const both = new Map(), down = new Map(), nook = new Map()
+  const meet = (k, l, level = both) => {
     const a = of[k], b = of[l]
     if (a < 0 || b < 0 || a === b) return
     const d = y[k] - y[l], c = cost[k] + cost[l] + 4 * Math.exp(-Math.sqrt(Math.min(D[k], D[l])) * RES)
-    if (Math.abs(d) <= STEP) { const id = a < b ? a * nodes.length + b : b * nodes.length + a, was = both.get(id); if (!was || c < was.c) both.set(id, { c, k: a < b ? k : l, l: a < b ? l : k, a: Math.min(a, b), b: Math.max(a, b) }) }
-    else if (Math.abs(d) <= DROP) { const [t, f] = d > 0 ? [k, l] : [l, k], id = of[t] * nodes.length + of[f], was = down.get(id); if (!was || c < was.c) down.set(id, { c, k: t, l: f, a: of[t], b: of[f] }) }
+    if (Math.abs(d) <= STEP) { const id = a < b ? a * nodes.length + b : b * nodes.length + a, was = level.get(id); if (!was || c < was.c) level.set(id, { c, k: a < b ? k : l, l: a < b ? l : k, a: Math.min(a, b), b: Math.max(a, b) }) }
+    else if (Math.abs(d) <= DROP && level === both) { const [t, f] = d > 0 ? [k, l] : [l, k], id = of[t] * nodes.length + of[f], was = down.get(id); if (!was || c < was.c) down.set(id, { c, k: t, l: f, a: of[t], b: of[f] }) }
   }
-  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { if (of[k] < 0) continue; if (i < w - 1) meet(k, k + 1); if (j < h - 1) meet(k, k + w) }
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { if (of[k] < 0) continue; if (i < w - 1) meet(k, k + 1); if (j < h - 1) meet(k, k + w); if (j < h - 1 && i < w - 1) meet(k, k + w + 1, nook); if (j < h - 1 && i) meet(k, k + w - 1, nook) }
   const pts = (cells) => thin(cells.flatMap((k) => [X(k), Math.max(y[k], G.wl[k]) + LIFT, Q(k)]))
   const way = (e) => ({ a: e.a, b: e.b, k: e.k, l: e.l, pts: pts([...line(e.k), ...line(e.l).reverse()]) })
-  const ways = [...both.values()].map(way)
+  const ways = [...both.values()].map(way), corners = [...nook].filter(([id]) => !both.has(id)).map(([, e]) => way(e))
   const drops = [...down.values()].filter((e) => !both.has(Math.min(e.a, e.b) * nodes.length + Math.max(e.a, e.b)) && Z.of[e.k] !== Z.of[e.l]).map(way)
-  const slides = G.slides.map((s) => ({ a: of[s.top], b: of[s.foot], k: s.top, l: s.foot, pts: pts([...(of[s.top] >= 0 ? line(s.top) : []), s.top, s.foot, ...(of[s.foot] >= 0 ? line(s.foot).reverse() : [])]), leg: pts([s.top, s.foot]) }))
+  const near = (k, r, f) => { const q = Math.ceil(r / RES); for (let b = -q; b <= q; b++) for (let a = -q; a <= q; a++) if (Math.hypot(a, b) * RES <= r) f(k + b * w + a, Math.hypot(a, b) * RES) }
+  const end = (k) => { let to = k, least = Infinity; const lone = of[k] < 0; if (!D[k] || lone) near(k, SHIFT, (l, d) => { if (d >= least || (lone ? of[l] < 0 || room[l] !== room[k] : P.of[l] !== P.of[k]) || D[l] * RES * RES < CLEAR * CLEAR) return; let by = false; near(l, BY, (q) => { if (G.slide[q]) by = true }); if (by) { to = l; least = d } }); return to }
+  const slides = G.slides.map((s) => { const k = end(s.top), l = end(s.foot); return { a: of[k], b: of[l], k, l, pts: pts([...(of[k] >= 0 ? line(k) : []), k, l, ...(of[l] >= 0 ? line(l).reverse() : [])]), leg: pts([k, l]) } })
   const built = links.map((l) => ({ a: of[l.ka], b: of[l.kb], l, pts: pts([...(of[l.ka] >= 0 ? line(l.ka) : [l.ka]), ...(of[l.kb] >= 0 ? line(l.kb).reverse() : [l.kb])]) }))
-  return { nodes, ways, drops, slides, built, of }
+  return { nodes, ways, corners, drops, slides, built, of }
 }
 
 /** The line without the points that lie within 0.3 m of a straight run. */

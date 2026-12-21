@@ -3,7 +3,9 @@
   "styles": {
     "natural": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
     "side": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, floating level, seen in flat side profile from exactly beside it, at its own height. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
-    "above": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. All the pieces whole, spread apart and uncropped, centred with a clear margin on all sides, standing on the floor, seen from high above, looking steeply down, so every piece shows its whole outline. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind."
+    "above": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated natural colour. A thing that grew in the wild, untouched: only its own skin, leaf, bark or flesh, bare and whole. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. All the pieces whole, spread apart and uncropped, centred with a clear margin on all sides, standing on the floor, seen from high above, looking steeply down, so every piece shows its whole outline. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
+    "canyon": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated warm colour with some flair: chunky hand-cut stone blocks in broad level bands of brick red, golden ochre and pale cream, trim of bone-white stone, craggy broken-edged slabs of dark plum-brown rock, and dark weathered timber. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind.",
+    "snow": "Rendered as one finished 3D model from a stylized fantasy video game, sculpted in solid volume with real shading: chunky, hand-built and a little crooked, with smooth rounded worn edges and few, oversized, thick parts. Cheerful saturated colour with some flair: dark brown logs and carved timber, trim painted a bold weathered red, blue-grey slate shingles, rounded grey fieldstone, dark iron fittings, and thick smooth rounded caps of clean white snow lying on the top surfaces. Whimsical storybook proportions, every outline slightly lopsided. Every part is thick, solid and attached; nothing thin, and no loose ropes, chains or strings. A single object alone, whole and uncropped, centred with a clear margin on all sides, standing on the floor, seen from a three-quarter front angle slightly above eye level. Even, soft, shadowless light on a plain mid-grey background where floor and backdrop are one flat tone. The image contains the object alone and no lettering or writing of any kind."
   },
   "model": "black-forest-labs/flux-3-1-image",
   "aspect": "1:1",
@@ -642,6 +644,371 @@
       "about": "By a house door or between trees.",
       "intent": "An empty sling of one thick cloth, so nothing lies over anything else.",
       "prompt": "A 3 m long empty hammock: one thick, smooth, solid sling of woven cloth in broad turquoise, coral and mustard stripes hanging in a low curve between two chunky crooked wooden posts on wide flat wooden feet, each end gathered into one fat rope wound round its post. Nothing lies in or over the hammock: no blanket, pillow, netting or fringe. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-well",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Canyon well",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "The centre of a canyon village, where paths meet.",
+      "intent": "The houses' own idea made small: a banded stone drum with a slab balanced over it. Replaces the desert well tinted red.",
+      "prompt": "A 2.6 m tall village well: a fat round drum of banded red, ochre and cream stone blocks with a bone-white stone rim, two stout crooked timber posts rising from it and carrying one craggy tilted slab of plum-brown rock balanced on top as a roof, a thick wooden windlass between the posts and a chunky wooden bucket standing on the rim. Only this one object: no buildings, houses or scenery anywhere.",
+      "shaft": {
+        "at": [
+          0,
+          0.1,
+          0
+        ],
+        "r": 0.65,
+        "top": 1.0
+      }
+    },
+    {
+      "id": "canyon-balanced-stones",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Balanced stones",
+      "longestM": 3.4,
+      "aspect": "3:4",
+      "about": "The canyon village's landmark, by the well or the inn.",
+      "intent": "The village balances whole slabs on its houses; here it does it for luck. Every family has painted a stone.",
+      "prompt": "A 3.4 m tall tower of seven huge rounded boulders balanced one on top of another, each a different size and set slightly off centre so the whole stack leans, in brick red, ochre, cream and plum-brown rock, three of the boulders painted with one simple bold bone-white shape each: a sun, a spiral and a handprint. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-stall",
+      "tris": 1000,
+      "group": "Market",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Canyon market stall",
+      "longestM": 2.6,
+      "about": "Where villagers sell produce, near the centre.",
+      "intent": "Its cloth is plum and gold, never red-and-white, which stays the trading post's signature.",
+      "prompt": "A 2.6 m wide market stall: a solid waist-high counter of banded red, ochre and cream stone blocks with a bone-white stone top, four thick crooked timber posts, a thick sagging awning of plain plum-purple cloth with a broad golden-ochre hem, the counter heaped with round green melons, golden maize cobs and fat red peppers. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-bread-oven",
+      "tris": 800,
+      "group": "Yards",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Bread oven",
+      "longestM": 2,
+      "about": "Beside a house or in the market: the village bakes outdoors.",
+      "intent": "The old bread oven's shape, which suited the village, in its banded stone and with bread in it.",
+      "prompt": "A 2 m wide beehive bread oven: a fat smooth rounded dome of golden ochre clay on a low round base of banded red and cream stone blocks, one arched opening framed in bone-white stone with a warm orange glow inside, a stubby chimney on top, and three round golden loaves on the stone ledge in front of the opening. Only this one object: no buildings, houses or scenery anywhere.",
+      "shaft": { "at": [0, 1.76, -0.133], "r": 0.19, "top": 1.88 },
+      "floors": [{ "at": [0, 1.0, 0.2], "r": 0.36, "upright": true, "like": { "at": [0, 0.93, -0.59], "across": "x", "r": 0.24 } }]
+    },
+    {
+      "id": "canyon-lantern-pillar",
+      "tris": 500,
+      "group": "Light",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Lantern pillar",
+      "longestM": 2.4,
+      "aspect": "3:4",
+      "about": "Along the village's paths and at its doors.",
+      "intent": "The brass lamp on top of the canyon inn, brought down to the path. The lantern's panes glow amber.",
+      "prompt": "A 2.4 m tall stone lamp pillar: a stout tapering round pillar of banded red, ochre and cream stone blocks, a small craggy tilted slab of plum-brown rock balanced on top, and one chunky golden brass lantern with glowing amber panes standing on the slab. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-wall",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Banded wall section",
+      "longestM": 2.5,
+      "aspect": "16:9",
+      "about": "Round gardens and the handler's pen, laid from repeated sections.",
+      "intent": "Replaces the grey stick fence with something solid. Flat ends, so sections meet in a line.",
+      "prompt": "A 2.5 m long straight section of low garden wall, seen from the front: chunky stone blocks in three level bands of brick red, golden ochre and pale cream, capped along its whole length by thick flat craggy slabs of plum-brown rock, both ends cut straight and flat. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-gate",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Garden gate",
+      "longestM": 2,
+      "aspect": "16:9",
+      "about": "The way into a walled garden or the handler's pen.",
+      "intent": "Fits between two wall sections.",
+      "prompt": "A 2 m wide garden gate, seen from the front: two stout square gateposts of banded red, ochre and cream stone blocks each capped with a craggy plum-brown rock, and between them one closed low solid gate of thick dark timber planks with a bone-white sun painted in its middle. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-singing-stone",
+      "tris": 500,
+      "group": "Village centre",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Singing stone",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "At the edge of the village, on open ground.",
+      "intent": "The canyon wind hums through its holes. The fantasy touch, and a sound the game could give the village.",
+      "prompt": "A 2.6 m tall standing slab of plum-brown rock with one softly pointed top, leaning a little, with three large smooth round holes of different sizes worn right through it, each hole ringed by a broad band of bone-white paint, wedged upright in a low heap of red and ochre stones. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-loom",
+      "tris": 800,
+      "group": "Yards",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Loom",
+      "longestM": 2.2,
+      "about": "In a house's yard: a striped rug half woven.",
+      "intent": "The brightest cloth in the village, and someone at work. The weave is one solid panel.",
+      "prompt": "A 2.2 m tall upright weaving loom: a chunky square frame of thick crooked dark timbers standing on wide flat feet, holding one thick solid finished rug stretched flat across it, patterned in bold broad zigzags of turquoise, plum purple, golden yellow and cream, and a low wooden stool in front. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-pots",
+      "tris": 500,
+      "source": "1.glb",
+      "group": "Everyday clutter",
+      "scope": "canyon",
+      "name": "Banded pots",
+      "longestM": 1.4,
+      "about": "By house doors, the well and the market.",
+      "intent": "The potters copy the cliffs. One piece, set as a group; replaces the plain clay jar here.",
+      "prompt": "Three fat round clay storage pots standing side by side in a row, the tallest 1.2 m, with a clear hand-wide gap of empty air between each pot and the next so that no pot touches or hides any part of another, one tall, one middling and one squat, their walls smooth, plain, rounded fired clay all over, painted in bold level stripes of brick red, golden ochre, cream and plum, each pot with a thick rolled rim, the tall one closed by a flat round clay lid with a fat knob. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "canyon-drying-slab",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Drying slab",
+      "longestM": 2,
+      "about": "In the sun beside a house.",
+      "intent": "The canyon has the sun for it: the harvest dried on warm rock. A splash of red and gold, low enough to see over.",
+      "prompt": "A low table made from one thick craggy flat slab of plum-brown rock, 2 m wide, resting on two squat round drums of banded red and cream stone, its top covered in three neat solid heaps: fat bright red peppers, golden maize cobs and orange apricots. Only this one object: no buildings, houses or scenery anywhere.",
+      "smooth": [
+        {
+          "at": [
+            -0.59,
+            0.03
+          ],
+          "r": 0.25,
+          "lip": 0.03,
+          "low": 0.76,
+          "blur": 0.05
+        },
+        {
+          "at": [
+            0.02,
+            0
+          ],
+          "r": 0.27,
+          "lip": 0.03,
+          "low": 0.76,
+          "blur": 0.05
+        },
+        {
+          "at": [
+            0.58,
+            -0.06
+          ],
+          "r": 0.24,
+          "lip": 0.03,
+          "low": 0.76,
+          "blur": 0.05
+        }
+      ]
+    },
+    {
+      "id": "canyon-painted-boat",
+      "tris": 800,
+      "group": "Shore",
+      "scope": "canyon",
+      "style": "canyon",
+      "name": "Painted boat",
+      "longestM": 3.8,
+      "about": "On the shore, drawn up between stones.",
+      "intent": "Banded like the houses, with an eye to see the way home. Replaces the forest boat here.",
+      "prompt": "A 3.8 m long chunky wooden rowing boat sitting upright and level between four low red boulders, its high rounded hull painted in broad level bands of brick red, golden ochre and cream, one large simple bone-white and black eye painted on the bow, its open inside a plain shallow hollow with two thick bench seats. No oars, ropes, nets or tools. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-well",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Snow well",
+      "longestM": 2.8,
+      "aspect": "3:4",
+      "about": "The centre of a snow village, where paths meet.",
+      "intent": "The A-frame houses in miniature, all roof.",
+      "prompt": "A 2.8 m tall village well: a round wall of chunky rounded grey fieldstones, two thick log posts carrying a very steep A-shaped roof of blue-grey slate shingles with curling bold red bargeboards crossed at the peak and a thick slab of white snow on it, a thick wooden windlass and a chunky wooden bucket standing on the stone rim. Only this one object: no buildings, houses or scenery anywhere.",
+      "shaft": {
+        "at": [
+          -0.05,
+          0.3,
+          -0.02
+        ],
+        "r": 0.55,
+        "top": 0.65
+      }
+    },
+    {
+      "id": "snow-ice-dragon",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Ice dragon",
+      "longestM": 2.8,
+      "aspect": "3:4",
+      "about": "The snow village's landmark, by the well or the inn.",
+      "intent": "The villagers carve a new one from river ice each winter: the dragon on their roofs, in ice.",
+      "prompt": "A 2.8 m tall statue of a proud, friendly dragon sitting upright with its thick tail curled round its feet and its wings folded flat against its back, carved in big simple facets from one solid block of pale blue, frosty, opaque ice, with a thick red knitted scarf round its neck, sitting on a round base of packed white snow. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-stall",
+      "tris": 1000,
+      "group": "Market",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Snow market stall",
+      "longestM": 2.6,
+      "about": "Where villagers sell produce, near the centre.",
+      "intent": "A steep roof like the houses'. Replaces the forest stall here.",
+      "prompt": "A 2.6 m wide market stall: a solid waist-high counter of stacked dark logs, four thick timber posts, a steep A-shaped roof of blue-grey slate shingles with curling bold red bargeboards and a thick slab of white snow on it, the counter heaped with big yellow cheese wheels, fat silver fish and round dark loaves. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-lantern-post",
+      "tris": 500,
+      "group": "Light",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Dragon lantern post",
+      "longestM": 2.6,
+      "aspect": "3:4",
+      "about": "Along the village's paths and at its doors.",
+      "intent": "The roof dragons again, holding the light. The lantern's panes glow amber.",
+      "prompt": "A 2.6 m tall lantern post: one thick crooked dark log set in a low heap of grey fieldstones, its top carved into a simple bold red dragon head that holds in its closed jaws the thick iron hook of one chunky iron lantern with glowing amber panes, a small cap of white snow on the lantern. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-log-fence",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Log fence section",
+      "longestM": 2.5,
+      "aspect": "16:9",
+      "mirror": { "keep": "+x", "at": 0.2 },
+      "about": "Round yards and the handler's pen, laid from repeated sections.",
+      "intent": "Two rails, as every fence here. Replaces the forest fence in the snow.",
+      "prompt": "A 2.5 m long straight section of low fence, seen from the front: two stout dark log posts, one at each end, their tops cut to blunt points and painted bold red, with two thick round dark log rails between them, a thick rounded strip of white snow lying along the top rail. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-gate",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Yard gate",
+      "longestM": 1.8,
+      "aspect": "16:9",
+      "about": "The way into a fenced yard or the handler's pen.",
+      "intent": "Fits between two fence sections.",
+      "prompt": "A 1.8 m wide yard gate, seen from the front: two stout dark log posts with blunt pointed tops painted bold red, and between them one closed low solid gate of thick upright dark timber planks with a bold red crossed brace, a thick rounded strip of white snow lying along the top edge of the gate. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-stew-pot",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "snow",
+      "name": "Village stew pot",
+      "longestM": 1.7,
+      "about": "In the market, or outside the inn: always something hot.",
+      "intent": "Replaces the cauldron on thin poles. Everyone in the village adds to it.",
+      "prompt": "A 1.7 m wide outdoor hearth: a low round ring of chunky rounded grey fieldstones, bare and plain, filled with glowing orange embers, a little white snow lying on the outer stones, and sitting low and solid on the ring one huge fat round black iron cauldron, brim full of thick orange stew with chunks of carrot and dumplings. One big thick wooden ladle has been left in the pot: its bowl is sunk out of sight under the stew, and its plain straight handle leans over and rests its weight on the cauldron's iron rim, sticking out a little past the side. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-dragon-sled",
+      "tris": 800,
+      "group": "Yards",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Dragon sled",
+      "longestM": 2.4,
+      "about": "By the trading post and along the ways: how goods move in the snow.",
+      "intent": "Replaces the old sled: a painted one with a dragon prow.",
+      "prompt": "A 2.4 m long chunky wooden cargo sled on two thick wide runners that curl up at the front into one small carved dragon head, painted bold red with golden trim, loaded with one fat wooden barrel and two plump sacks under a thick blue blanket with a broad cream border. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-ski-stand",
+      "tris": 500,
+      "group": "Yards",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Ski stand",
+      "longestM": 2,
+      "aspect": "3:4",
+      "about": "By house doors.",
+      "intent": "Replaces the old ski rack. Skis are thick and stand together as one solid row, so they survive meshing.",
+      "prompt": "A 2 m tall ski stand: a heavy low dark timber block with a thick crossbar behind it, holding a close row of four thick wide wooden skis standing upright side by side, painted red, blue, yellow and green, each with a rounded curled tip and one broad cream stripe. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-blizzard-horn",
+      "tris": 800,
+      "group": "Village centre",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Blizzard horn",
+      "longestM": 2.2,
+      "about": "At the edge of the village, facing the way in.",
+      "intent": "Blown in a blizzard to bring travellers home. The fantasy touch, and a sound the game could give the village.",
+      "prompt": "A 2.2 m wide enormous curled horn of a mountain beast, thick and smooth, cream at its wide open mouth and darkening to brown at its tip, wrapped in two broad bands of golden brass, resting solidly in a chunky stand of two crossed dark timbers painted bold red at their ends, on a low base of grey fieldstones with a cap of white snow. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-snowman",
+      "tris": 1000,
+      "group": "Yards",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Viking snowman",
+      "longestM": 1.7,
+      "aspect": "3:4",
+      "about": "In a yard, or beside the road into the village.",
+      "intent": "The village children built it, and gave it a grown-up's helmet.",
+      "prompt": "A 1.7 m tall cartoon viking warrior made of smooth, soft, rounded white snow, hand-painted like a storybook game character: a stout figure of three simple smooth rounded snow boulders stacked up, the smallest on top as its head, wearing a big round iron viking helmet with two short cream horns, a cheerful face of black pebbles with a small orange carrot, a fat braided beard of golden straw in three chunky smooth braids, a thick plain blue scarf, and a chunky round wooden shield painted in bold red and blue quarters standing against its side. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-woodpile",
+      "tris": 1000,
+      "group": "Yards",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Snowy woodpile",
+      "longestM": 2,
+      "about": "Against the side of a house: the winter is long.",
+      "intent": "The forest's woodpile, with this village's roof on it.",
+      "prompt": "A 2 m wide woodpile: a solid neat stack of thick split logs showing their pale round cut ends, held between two stout dark log posts under a small steep lean-to roof of blue-grey slate shingles with a bold red edge board and a thick slab of white snow on it. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "snow-longboat",
+      "tris": 1000,
+      "group": "Shore",
+      "scope": "snow",
+      "style": "snow",
+      "name": "Little longboat",
+      "longestM": 4.5,
+      "about": "On the shore, drawn up on logs.",
+      "intent": "Replaces the forest boat here: a small proud ship for a small proud village.",
+      "prompt": "A 4.5 m long small chunky viking rowing boat sitting upright and level on two thick logs, its broad overlapping plank hull dark brown with a bold red rim, its bow rising into one thick carved red dragon head and its stern into a thick curled tail, three round shields painted blue and gold fixed flat along its side, its open inside a plain shallow hollow with two thick bench seats. No mast, sail, oars, ropes or tools. Only this one object: no buildings, houses or scenery anywhere."
     }
   ]
 }

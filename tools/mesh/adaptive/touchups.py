@@ -3,6 +3,8 @@
 #                                       height `top` to black at the floor
 #   floors: [{at: [x, y, z], r, like: {at: [x, y, z], across: 'x', r}}]   a level floor where the generator left none, wearing the
 #                                       picture within like.r of like.at, read across x or z and up y
+#                                       with `upright`, a wall facing +z instead, the back of a niche: a thin hollow shell behind it then
+#                                       fills solid, where its two sides would collapse through each other
 #   smooth: [{at: [x, z], r, lip, low, blur}]   what lies within r above height `low`, a heap of small round things, becomes one soft mound
 #                                       that wears their picture: its height blurred over `blur`, run `lip` further out into the wall round it
 import bmesh
@@ -71,6 +73,10 @@ def apply(dense, shaft, floors, to_dense):
     # Before the seal, which then keeps each floor as part of the solid.
     for f in floors:
         corners, off = disc(f['at'], f['r'])
+        if f.get('upright'):
+            at = np.array(f['at'], float)
+            corners = at + (corners - at)[..., [0, 2, 1]] * [1, -1, 1]
+            off[:, 1] *= -1
         side, like = {'x': [1, 0, 0], 'z': [0, 0, 1]}[f['like']['across']], np.array(f['like']['at'], float)
         off *= f['like']['r'] / f['r']
         uv, mat = picture_at(dense, to_dense(like + off[:, :1] * side + off[:, 1:] * np.array([0, 1, 0])))

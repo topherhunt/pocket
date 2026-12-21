@@ -12,7 +12,7 @@ Every prop is a single object resting flat on the ground (§29). Clusters such a
 
 **Boundary with architecture.** Anything that makes a path is architecture: docks, jetties, walkways, ladders, stairs. Props are decor and interaction, even when a player can climb one.
 
-**Placement.** Props are placed per town (§32) by `src/v2/render/town-props.js`: on authored slots, off the town's layout, at a landing on the nearest gentle shore, and indoors as the shop benches. They are drawn merged per town and per landing, which caps every prop's triangles. All of it is in `placement.md`.
+**Placement.** Each biome's kit is `KITS` in `src/v2/render/town-props.js`, whose `townPropSlots` places props on authored slots, off the town's layout, at a landing on the nearest gentle shore, and indoors as the shop benches. The game itself (`src/game/world/town-props.js`) lays only a kit's market ring and doorstep clutter. They are drawn merged per town and per landing, which caps every prop's triangles. All of it is in `placement.md`.
 
 ## Shared kit (counted once)
 
@@ -101,32 +101,42 @@ Reference: `village-desert.jpg` for the buildings and the market. The concept pa
 
 ## Canyon coast (adobe)
 
-Reference: `village-canyon.jpg`.
+The new set, in banded red, ochre and cream stone (`tools/concept/town-props-mesh.json`, shipped 2026-12-21).
 
-| Prop | Size | Where | Mesh | Notes |
-|---|---|---|---|---|
-| Beehive bread oven (horno) | 2.0 | doorstep, market | own | |
-| Stone well ring | 2.5 | market | tint (desert well) | Red stone: the `canyon-well` kind in `src/v2/render/town-props.js`. |
-| Shade stall of juniper poles and brush | 3.5 | market | tint (desert ramada) | |
-| Brazier on a stone base | 2.5 | dock (harbour wall) | own | |
-| Rowing boat | 5.0 | dock | tint (forest boat) | |
-| Juniper-post fence section | 3.0 | yard | own | Low and silver-grey beside the adobe. Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, bench, signs | | | shared | |
+| Prop | Size | Where | Notes |
+|---|---|---|---|
+| Well (`canyon-well`) | 2.6 | market | |
+| Tower of balanced stones (`canyon-balanced-stones`) | 3.4 | market | The landmark. |
+| Stall (`canyon-stall`) | 2.6 | market | |
+| Bread oven (`canyon-bread-oven`) | 2.0 | market, doorstep | |
+| Lantern pillar (`canyon-lantern-pillar`) | 2.4 | market, dock | |
+| Singing stone (`canyon-singing-stone`) | 2.6 | market | Belongs at the village's edge, which the game has no slot for. |
+| Loom (`canyon-loom`) | 2.2 | market | Belongs in a house's yard. |
+| Drying slab (`canyon-drying-slab`) | 2.0 | market | Belongs beside a house. |
+| Banded pots (`canyon-pots`) | 1.4 | market, doorstep | Take the clay jar's place here. |
+| Wall section and gate (`canyon-wall`, `canyon-gate`) | 2.5, 2.0 | the handler's pen | Nothing places the gate yet. |
+| Painted boat (`canyon-painted-boat`) | 3.8 | dock | |
+| + barrel, crate, sack pile, basket, net pile, fish crate, rope coil, handcart, bench, signs | | | shared |
 
 ## Snow coast (log halls)
 
-Reference: `village-snow.jpg`.
+The new set, in dark logs, red trim, slate and snow (`tools/concept/town-props-mesh.json`, shipped 2026-12-21). No snow town stands in the current world package.
 
-| Prop | Size | Where | Mesh | Notes |
-|---|---|---|---|---|
-| Cargo sled | 2.2 | yard, along the ways | own | |
-| Hide-stretching frame | 2.5 | yard | own | |
-| Cauldron over a fire pit | 1.5 | market | own | |
-| Ski and snowshoe rack | 2.0 | doorstep | own | |
-| Rowing boat | 5.0 | dock | tint (forest boat) | Frosted. Not built: a tint multiplies, so it can darken a map but not frost it. |
-| Fence section and gate | 3.0 | yard | tint (forest) | The forest's split rail, untinted. |
-| Woodpile against a wall | 2.0 | doorstep | tint (forest) | Taller stacks, placed more often. Today the forest pile, untinted, on each woodpile work. |
-| + barrel, crate, sack, rope, bucket, basket, handcart, bench, forest lantern post, signs | | | shared | |
+| Prop | Size | Where | Notes |
+|---|---|---|---|
+| Well (`snow-well`) | 2.8 | market | |
+| Ice dragon (`snow-ice-dragon`) | 2.8 | market | The landmark. |
+| Stall (`snow-stall`) | 2.6 | market | |
+| Stew pot (`snow-stew-pot`) | 1.7 | market | |
+| Lantern post (`snow-lantern-post`) | 2.6 | market, dock | |
+| Blizzard horn (`snow-blizzard-horn`) | 2.2 | market | Belongs at the village's edge, facing the way in. |
+| Snowman in a viking helmet (`snow-snowman`) | 1.7 | market | |
+| Woodpile (`snow-woodpile`) | 2.0 | market, the woodcutter's work | |
+| Dragon sled (`snow-dragon-sled`) | 2.4 | market | |
+| Ski stand (`snow-ski-stand`) | 2.0 | doorstep | |
+| Log fence and gate (`snow-log-fence`, `snow-gate`) | 2.5, 1.8 | the handler's pen | Nothing places the gate yet. |
+| Longboat (`snow-longboat`) | 4.5 | dock | |
+| + barrel, crate, sack pile, bucket, basket, net pile, rope coil, bench, signs | | | shared |
 
 ## Shop benches (deliverable 5)
 
@@ -139,9 +149,9 @@ Reference: `village-snow.jpg`.
 
 ## Count and cost
 
-That comes to 13 shared, 8 forest, 7 swamp, 8 jungle, 8 desert, 3 canyon, 4 snow and 4 shop benches: **55 meshes**. Counting the shared kit and the tinted reuses, each coast has about 15 to 20 props. Most of that is the shared kit, so this is a little over the brief's "roughly ten per biome", but it costs very little more.
+The old set came to 13 shared, 8 forest, 7 swamp, 8 jungle, 8 desert, 3 canyon, 4 snow and 4 shop benches: **55 meshes**; the canyon's and the snow's are replaced by the 25 above. Counting the shared kit and the tinted reuses, each coast has about 15 to 20 props. Most of that is the shared kit, so this is a little over the brief's "roughly ten per biome", but it costs very little more.
 
-Each attempt costs about $0.05 for a FLUX 3 image plus $0.01 to $0.03 for TRELLIS. With one reroll in three, the whole list comes to roughly $4 to $5. The first batch is the shared kit plus the forest coast: 21 images, about $1.05, plus about $0.50 of TRELLIS. Each batch gets asked for before it runs.
+Each attempt costs $0.0225 for a FLUX 3.1 image plus $0.01 to $0.03 for TRELLIS. With one reroll in three, the whole list comes to roughly $4 to $5. The first batch is the shared kit plus the forest coast: 21 images, about $1.05, plus about $0.50 of TRELLIS. Each batch gets asked for before it runs.
 
 ## Open
 

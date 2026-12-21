@@ -39,7 +39,7 @@ chance = 0.95 × clamp((R - 50) / 40) × clamp((50 - H) / 40)
 
 where `R` is its Respect minus its species' **wildness**, `H` its health as a percent of its maximum, and `clamp` holds each factor to 0-1. **Both gates count:** below 50 Respect, or above half health, it never joins. From 90 Respect and under 10% health it's at its best, **95%**, and never certain: it always has its own will (Topher). 70 Respect at 30% health is about 24%.
 
-**Wildness** is 0 for most species and up to 30 for the hard ones: the strider is 25 (bible §6), so it needs 75 Respect before it will consider you at all, and joins at best about 59% of the time. Apexes are tamed by their quests (quests/apex.md), not by this roll.
+**Wildness** is 0 for most species and up to 30 for the hard ones: the strider is 25 (bible §6), so it needs 75 Respect before it will consider you at all, and joins at best about 59% of the time. Apexes are 30, so a try joins at best about 48% of the time. An apex's quest makes it willing to face you ([quests/apex.md](../quests/apex.md)); this roll, in a noble team fight, is what wins it. The Greatcoil's quest is the exception: you raise one from an egg.
 
 A failed roll: it hits you once on the tier table (combat.md, You as the target) and runs.
 

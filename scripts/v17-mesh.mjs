@@ -69,8 +69,7 @@ export function walker({ P, I, map, kind, water: W }) {
     FIRST[n] = m; H = H.slice(0, m); CEIL = CEIL.slice(0, m); COL = COL.slice(0, m)
   }
   const M = H.length, FLAG = new Uint8Array(M)
-  const WL = new Float32Array(n) // the sea, or the swamp's sheet
-  for (let q = 0; q < W.length; q += 18) for (let j = Math.max(0, Math.ceil((W[q + 2] - z0) / RES)); z0 + j * RES < W[q + 17] && j < NZ; j++) for (let i = Math.max(0, Math.ceil((W[q] - x0) / RES)); x0 + i * RES < W[q + 15] && i < N; i++) WL[j * N + i] = Math.max(WL[j * N + i], W[q + 1])
+  const WL = levels(W, { x0, z0, w: N, h: NZ })
 
   const near = (g, h, tol) => { let best = -1, bd = tol; for (let id = FIRST[g]; id < FIRST[g + 1]; id++) { const d = Math.abs(H[id] - h); if (d <= bd) { bd = d; best = id } } return best }
   const inside = (g) => { const i = g % N; return i > 2 && i < N - 3 && g > 3 * N && g < n - 3 * N }
@@ -224,7 +223,7 @@ export function traps(G, links, start, beyond) {
   return { out, off, places: places.filter((t) => ours(kind, t.cells)).sort((a, b) => b.m2 - a.m2), ground, reached, held }
 }
 
-/** Where ground G and the pathability graph { nodes, ways, drops, slides, built } disagree: { at: the floor each room stands on, A: the ground's pieces, holds: piece -> graph pieces on it }, and lists of { what, at: [x, y, z], cells: the columns to blame }. */
+/** Where ground G and the pathability graph { nodes, ways, drops, slides, built } disagree: { at: the floor each room stands on, A: the ground's pieces, holds: piece -> graph pieces on it }, and lists of { what, at: [x, y, z], cells: the columns to blame, and for `unsaid` pairs: the rooms passed between }. */
 export function disputes(G, { nodes, ways, drops, slides, built }, links, of) {
   const { N, n } = G, at = nodes.map(([x, y, z]) => G.at(x, y, z)), A = G.pieces(), solid = (i) => links[i].kind === 'arch' || links[i].kind === 'tunnel', joined = [...ways, ...built.filter((_, i) => solid(i))]
   const spot = ([x, y, z]) => Math.round((z - G.z0) / RES) * N + Math.round((x - G.x0) / RES), mask = new Int32Array(n), rb = Math.ceil(BROAD / RES)
@@ -239,11 +238,11 @@ export function disputes(G, { nodes, ways, drops, slides, built }, links, of) {
   at.forEach((f, i) => { if (f < 0) return; const p = A.of[f]; if (!holds.has(p)) holds.set(p, new Map()); const m = holds.get(p); if (!m.has(find(i))) m.set(find(i), i) })
   // Where the walk passes from ground the graph joins to one room into ground it joins to the other.
   for (const m of holds.values()) if (m.size > 1) { const r = [...m.values()]; for (const b of r.slice(1)) {
-    const cells = G.path(at[r[0]], at[b]), over = []
+    const cells = G.path(at[r[0]], at[b]), over = [], pairs = []
     let last = -1
-    cells.forEach((k, q) => { if (of[k] < 0) return; if (last >= 0 && find(of[cells[last]]) !== find(of[k])) over.push(...cells.slice(last, q + 1)); last = q })
+    cells.forEach((k, q) => { if (of[k] < 0) return; if (last >= 0 && find(of[cells[last]]) !== find(of[k])) { over.push(...cells.slice(last, q + 1)); pairs.push([of[cells[last]], of[k]]) } last = q })
     const k = over[0] ?? cells[0], i = k % N
-    unsaid.push({ what: `rooms ${over.length ? `${of[k]}, ${of[over[over.length - 1]]}` : `${r[0]}, ${b}`}`, at: over.length ? [G.x0 + i * RES, nodes[of[k]][1], G.z0 + Math.floor(k / N) * RES] : nodes[b], cells: over.length ? over : cells })
+    unsaid.push({ what: `rooms ${over.length ? `${of[k]}, ${of[over[over.length - 1]]}` : `${r[0]}, ${b}`}`, pairs, at: over.length ? [G.x0 + i * RES, nodes[of[k]][1], G.z0 + Math.floor(k / N) * RES] : nodes[b], cells: over.length ? over : cells })
   } }
   for (const [a, b, p] of joined) {
     if (at[a] < 0 || at[b] < 0) continue
@@ -289,7 +288,14 @@ export function strays({ FLAG, FIRST, COL, H, N, M, kind, pos }, { A, holds }, o
 export const BROAD = 5 // how far (m) off its drawn line a way may run
 export const ALONG = { run: 12, off: 0.2, every: 2 }, UP = { run: 6, rms: 0.15, every: 4 } // a wall is straight along if a level cut of it keeps within `off` of a line for `run`, and straight up if an upright cut does
 const THIN = 0.05 // a face narrower than this (m) ends no wall, whichever way it looks
-/** Ground the shape rules hold to nothing: past the plan, and slides with a metre and a half round them. x0, z0: the map's own corner. WL: the water's level by cell. { free: 1 per such cell, held(x, z, y): whether ground there is held, and, given y, not deep under water }. */
+/** The water's level by cell as the sheets W are drawn: the sea, or the swamp's sheet. The plan's own level runs on into the banks, where none is. Shared, for workers. */
+export function levels(W, { x0, z0, w, h }) {
+  const L = new Float32Array(new SharedArrayBuffer(w * h * 4))
+  for (let q = 0; q < W.length; q += 18) for (let j = Math.max(0, Math.ceil((W[q + 2] - z0) / RES)); z0 + j * RES < W[q + 17] && j < h; j++) for (let i = Math.max(0, Math.ceil((W[q] - x0) / RES)); x0 + i * RES < W[q + 15] && i < w; i++) L[j * w + i] = Math.max(L[j * w + i], W[q + 1])
+  return L
+}
+
+/** Ground the shape rules hold to nothing: past the plan, and slides with a metre and a half round them. x0, z0: the map's own corner. WL: as levels() has it. { free: 1 per such cell, held(x, z, y): whether ground there is held, and, given y, not deep under water }. */
 export function unheld({ kind, N, NZ, n, x0, z0, WL }) {
   const free = new Uint8Array(n)
   for (let k = 3 * N; k < n - 3 * N; k++) if (kind[k] > 2) free[k] = 1; else if (kind[k] === 2) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) free[k + b * N + a] = 1
@@ -421,11 +427,11 @@ function cuts({ P, I }, on, axis, every, f, side = () => true, short = 0) {
     for (const s of ends.keys()) if (!done.has(s)) f(lap(trace(s)), h)
   }
 }
-/** A line's points every `d` metres along it. */
-const even = (p, d) => { const out = [p[0]]; let left = d; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); let t = left; for (; t <= l; t += d) out.push(a.map((v, c) => v + (b[c] - v) * (t / l))); left = t - l } return out }
+/** A line's points every `d` metres along it, the first `from` metres in. */
+const even = (p, d, from = 0) => { const out = []; let left = from; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (!l) continue; let t = left; for (; t <= l; t += d) out.push(a.map((v, c) => v + (b[c] - v) * (t / l))); left = t - l } return out }
 
-/** Straight stretches of wall: { along, up: lists of { at, nx, nz, dir: the way it runs }, km: the length of level and of upright cuts looked at }. fine: how many times closer the cuts lie, and strict: how many times less straight a wall may be to count than the gate has it; it may be a fifth of that shorter and less upright, as tiling moves a point a little, and a face crossed for less than THIN metres does not end it, as tiling may cut one that thin. */
-export function straights(mesh, held, { fine = 1, strict = 1 } = {}) {
+/** Straight stretches of wall: { along, up: lists of { at, nx, nz, dir: the way it runs }, km: the length of level and of upright cuts looked at }. fine: how many times closer the cuts lie, and closer along them, phases: from how many starts a cut is sampled, as a wall near the limit may pass or fail by where its cut began, and strict: how many times less straight a wall may be to count than the gate has it; it may be a fifth of that shorter and less upright, as tiling moves a point a little, and a face crossed for less than THIN metres does not end it, as tiling may cut one that thin. */
+export function straights(mesh, held, { fine = 1, strict = 1, phases = 1 } = {}) {
   const { P, I } = mesh, nt = I.length / 3, on = new Uint8Array(nt), NX = new Float32Array(nt), NZ = new Float32Array(nt), along = [], up = [], km = [0, 0]
   const slack = 1 + (strict - 1) / 5, RUN = [ALONG.run, UP.run].map((r) => r / slack), SIDE = 0.7 / slack, short = strict > 1 ? THIN : 0
   for (let t = 0; t < nt; t++) {
@@ -434,30 +440,30 @@ export function straights(mesh, held, { fine = 1, strict = 1 } = {}) {
     NX[t] = x / l; NZ[t] = z / l; on[t] = l < THIN * Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) ? 2 : Math.abs(y) < 0.64 * slack * l ? 1 : short ? 3 : 0
   }
   { const S = 0.5, m = Math.round(RUN[0] / S), off = ALONG.off * strict
-    cuts(mesh, on, 1, ALONG.every / fine, (line) => {
-      const p = even(line, S)
-      km[0] += (p.length * S) / 1000
+    cuts(mesh, on, 1, ALONG.every / fine, (line) => { const first = [along.length, up.length]; for (let f = 0; f < phases; f++) {
+      const p = even(line, S, (f * S) / phases), was = along.length
+      if (!f) km[0] += (p.length * S) / 1000
       for (let i = 0; i + m < p.length; i++) {
         const a = p[i], b = p[i + m], l = Math.hypot(b[0] - a[0], b[2] - a[2])
         if (l < m * S * 0.97) continue
         let lo = 0, hi = 0
         for (let j = i; j <= i + m && hi - lo <= 2 * off; j++) { const d = ((p[j][0] - a[0]) * (b[2] - a[2]) - (p[j][2] - a[2]) * (b[0] - a[0])) / l; lo = Math.min(lo, d); hi = Math.max(hi, d) }
         const at = p[i + (m >> 1)]
-        if (hi - lo <= 2 * off && held(at[0], at[2], at[1])) { along.push({ at, nx: (b[2] - a[2]) / l, nz: -(b[0] - a[0]) / l, dir: [(b[0] - a[0]) / l, 0, (b[2] - a[2]) / l] }); i += m }
+        if (hi - lo <= 2 * off && held(at[0], at[2], at[1]) && !along.slice(first[0], was).some((w) => Math.hypot(w.at[0] - at[0], w.at[1] - at[1], w.at[2] - at[2]) < RUN[0] / 2)) { along.push({ at, nx: (b[2] - a[2]) / l, nz: -(b[0] - a[0]) / l, dir: [(b[0] - a[0]) / l, 0, (b[2] - a[2]) / l] }); i += m }
       }
-    }) }
+    } }) }
   for (const axis of [0, 2]) { const S = 0.25, m = Math.round(RUN[1] / S), o = 2 - axis
-    cuts(mesh, on, axis, UP.every / fine, (line) => {
-      const p = even(line, S)
-      km[1] += (p.length * S) / 1000
+    cuts(mesh, on, axis, UP.every / fine, (line) => { const first = [along.length, up.length]; for (let f = 0; f < phases; f++) {
+      const p = even(line, S, (f * S) / phases), was = up.length
+      if (!f) km[1] += (p.length * S) / 1000
       for (let i = 0; i + m < p.length; i++) {
         // Down or up the whole run, and its offsets from the best line through it, against height.
         let sy = 0, so = 0, yy = 0, yo = 0, oo = 0, c = 0, j = i
         for (; j < p.length && Math.abs(p[j][1] - p[i][1]) < RUN[1]; j++) { const y = p[j][1] - p[i][1], u = p[j][o] - p[i][o]; sy += y; so += u; yy += y * y; yo += y * u; oo += u * u; c++ }
         if (j >= p.length) continue // a line may run up one wall and down the next, so a later start can still have the whole height
         const vy = yy - sy * sy / c, vo = oo - so * so / c, vx = yo - sy * so / c, rms = Math.sqrt(Math.max(0, vo - vx * vx / vy) / c), at = p[(i + j) >> 1]
-        if (rms < UP.rms * strict && held(at[0], at[2], at[1])) { up.push({ at, nx: axis ? 0.9 : 0.4, nz: axis ? 0.4 : 0.9, dir: [0, 1, 0] }); i = j }
+        if (rms < UP.rms * strict && held(at[0], at[2], at[1]) && !up.slice(first[1], was).some((w) => Math.hypot(w.at[0] - at[0], w.at[1] - at[1], w.at[2] - at[2]) < RUN[1] / 2)) { up.push({ at, nx: axis ? 0.9 : 0.4, nz: axis ? 0.4 : 0.9, dir: [0, 1, 0] }); i = j }
       }
-    }, (t) => Math.abs(axis ? NX[t] : NZ[t]) >= SIDE, short) }
+    } }, (t) => Math.abs(axis ? NX[t] : NZ[t]) >= SIDE, short) }
   return { along, up, km }
 }

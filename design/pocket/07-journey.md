@@ -25,7 +25,7 @@
 - **Humans** give you the Pocket's craft, the legend of the Vault, and a home base.
 - **Leafkin** know where the old Builder ruins are, and so where the Vault's road begins.
 - **Windsworn** command the passes to the massif and won't let a slave-taker through, so you must win them over by how you keep your creatures.
-- **Mirefolk** know how to raise apexes from eggs, and are the best caretakers to leave one with (§6). One of the six apexes is reachable only that way.
+- **Mirefolk** know how to raise apexes from eggs, and are the best caretakers to leave one with (§6). One of the six apexes, the Greatcoil, is won that way: grown ones roam, but far above any level you could realistically tame at.
 - **Bonewardens** guard the massif, its holy apexes and the wardens' bones. The hardest negotiation of the game.
 - **Rememberers** know what the Vault really is, and only they can mend its keystone. Reaching them changes how you understand everything before.
 

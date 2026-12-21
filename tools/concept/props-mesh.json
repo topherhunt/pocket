@@ -5,6 +5,7 @@
   "images": [
     {
       "id": "grain-sack",
+      "remove": {"by": [], "why": "A single plain sack. The villages use the sack pile now; the wrecks' spilled cargo still uses this one."},
       "longestM": 0.8,
       "aspect": "3:4",
       "prompt": "A 0.8 m full burlap grain sack standing upright, tied at the top with twine, slumped to one side.",
@@ -12,11 +13,13 @@
     },
     {
       "id": "rope-coil",
+      "remove": {"by": [], "why": "Brown and thin, and hard to make out at a distance. The rope players pick up and the wrecks' cargo are this same mesh, so a new coil has to be made first."},
       "longestM": 0.6,
       "prompt": "A 0.6 m wide coil of thick tarred hemp rope lying flat in loose rings, one end trailing."
     },
     {
       "id": "clay-jar",
+      "remove": {"by": [], "why": "Plain brown clay. The canyon uses its banded pots now; the other villages still use this jar."},
       "longestM": 0.8,
       "aspect": "3:4",
       "prompt": "A 0.8 m tall unglazed terracotta storage jar with a wide belly, a narrow neck, two small loop handles and a painted band of running horned beasts around its shoulder.",
@@ -24,77 +27,83 @@
       "seal": 128
     },
     {
-      "id": "trough",
-      "longestM": 1.8,
-      "aspect": "4:3",
-      "prompt": "A 1.8 m long wooden water trough of thick planks on short stout legs, its rim scored with deep claw gouges."
-    },
-    {
       "id": "swamp-punt",
+      "remove": {"by": [], "why": "Bare grey planks. No new one is drawn yet."},
       "longestM": 4.5,
       "aspect": "16:9",
       "prompt": "A 4.5 m flat-bottomed wooden plank punt resting level on its flat hull, square blunt ends, low sides of weathered grey cypress planks, a long push-pole laid along its floor and a small carved frog-head charm nailed to the bow."
     },
     {
       "id": "swamp-cistern",
+      "remove": {"by": [], "why": "A rain barrel on a stand: a fair idea in dull wood. No new one is drawn yet."},
       "longestM": 2,
       "aspect": "3:4",
       "prompt": "A 2 m tall rain cistern: a big iron-hooped barrel sitting on a stout four-legged timber stand, a wooden spout and tap near its base, a wide funnel of bent bark on its top, a string of small blue shells tied round the barrel as a ward."
     },
     {
       "id": "swamp-mooring-post",
+      "remove": {"by": [], "why": "The green-lit lantern is worth keeping. No new one is drawn yet."},
       "longestM": 2.5,
       "aspect": "3:4",
       "prompt": "A 2.5 m tall mooring post of a thick tarred log on a broad flat base, wrapped with coils of rope near its foot, an iron hook at the top carrying a round glass lantern holding a cluster of softly glowing green moss."
     },
     {
       "id": "swamp-stall",
+      "remove": {"by": [], "why": "Grey-brown thatch and thin poles. No new one is drawn yet."},
       "longestM": 3,
       "prompt": "A 3 m wide market stall of crooked poles under a shaggy reed-thatch roof that sags in the middle and flares out over the front, a plank counter across the front, a back shelf of clay pots and a bundle of dried swamp herbs hanging from the eaves."
     },
     {
       "id": "swamp-reeds",
+      "remove": {"by": [], "why": "It reads as a heap of sticks. No new one is drawn yet."},
       "longestM": 1.6,
       "aspect": "4:3",
       "prompt": "A 1.6 m long stack of bundled dry reeds lying flat in a low heap, each bundle tied with twine, a few bundles leaning, pale gold with dark tips."
     },
     {
       "id": "jungle-outrigger",
+      "remove": {"by": [], "why": "Thin spars and sail. No new one is drawn yet."},
       "longestM": 6,
       "aspect": "16:9",
       "prompt": "A 6 m outrigger canoe resting level on the ground: a carved dark hardwood hull with a single slim float lashed to it by two curved bamboo booms, a short mast with a furled woven-palm lateen sail, its prow carved into the head of a crested lizard."
     },
     {
       "id": "jungle-dugout",
+      "remove": {"by": [], "why": "The fish-scale paint is worth keeping, brighter. No new one is drawn yet."},
       "longestM": 4.5,
       "aspect": "16:9",
       "prompt": "A 4.5 m dugout canoe resting level on the ground, carved from one dark log, rough adze marks along its sides, two paddles laid inside and a row of painted eyes along its bow."
     },
     {
       "id": "jungle-stall",
+      "remove": {"by": [], "why": "Straw and bamboo in one brown. No new one is drawn yet."},
       "longestM": 3,
       "prompt": "A 3 m wide market stall of bamboo poles under a steep palm-thatch roof that droops and flares out at the eaves, a bamboo counter across the front with woven mats, a back shelf of gourds and a small carved wooden idol at one corner."
     },
     {
       "id": "jungle-fence",
+      "remove": {"by": [], "why": "Many thin canes, with beads that repeat on every section. No new one is drawn yet."},
       "longestM": 3,
       "aspect": "16:9",
       "prompt": "A 3 m section of bamboo fence: thick bamboo uprights lashed with vine to two horizontal bamboo rails, leaning a little, a string of painted seed pods hanging from the middle."
     },
     {
       "id": "jungle-torch",
+      "remove": {"by": [], "why": "The glowing basket is worth keeping in a new one with colour and thicker legs. No new one is drawn yet."},
       "longestM": 2,
       "aspect": "3:4",
       "prompt": "A 2 m tall bamboo torch standing on a broad flat base of lashed bamboo, its top a woven cup holding a cluster of glowing amber resin crystals, a twist of red cloth tied below the cup."
     },
     {
       "id": "jungle-coconuts",
+      "remove": {"by": [], "why": "It reads well; only its style is old. No new one is drawn yet."},
       "longestM": 1,
       "aspect": "4:3",
       "prompt": "A 1 m wide low heap of whole green and brown coconuts piled on a flat woven palm mat, two coconuts split open showing pale flesh."
     },
     {
       "id": "desert-well",
+      "remove": {"by": [], "why": "Plain sandstone with nothing of the tents' colour. No new one is drawn yet."},
       "longestM": 2.5,
       "aspect": "3:4",
       "prompt": "A 2.5 m tall desert well: a round wall of pale dressed sandstone 1.4 m across, two leaning timber uprights with a wooden crossbeam carrying a big wooden pulley wheel, a rope and a leather bucket, a bronze sun disc nailed to the crossbeam.",
@@ -110,12 +119,14 @@
     },
     {
       "id": "desert-stall",
+      "remove": {"by": [], "why": "Its red and white stripes belong to the trading post now. No new one is drawn yet."},
       "longestM": 4,
       "aspect": "4:3",
       "prompt": "A 4 m wide market stall of crooked timber poles under a striped canvas awning in faded red and ochre that sags between the poles and flares out over the front, a low plank counter with brass bowls and a rolled rug."
     },
     {
       "id": "desert-ramada",
+      "remove": {"by": [], "why": "Grass thatch, where the village is all cloth, and a skull. No new one is drawn yet."},
       "longestM": 4,
       "aspect": "4:3",
       "prompt": "A 4 m wide shade frame of four thick crooked palm-trunk posts carrying a deep sagging roof of thick bundled palm thatch: a heavy solid mat of densely packed dried fronds, lumpy and lopsided, its thick shaggy edge flaring out and drooping at the corners like a haystack's, and a horned beast skull lashed to one post as a ward charm.",
@@ -123,18 +134,21 @@
     },
     {
       "id": "desert-oxcart",
+      "remove": {"by": [], "why": "Grey, with thin spokes and shafts. No new one is drawn yet."},
       "longestM": 3.5,
       "aspect": "16:9",
       "prompt": "A 3.5 m long wooden cart with two tall spoked wheels with iron rims, a wide plank bed with low railed sides, a long single pole ending in a broad carved yoke sized for a large horned beast, the pole resting on the ground, a striped canvas bundle tied on the bed."
     },
     {
       "id": "desert-rugs",
+      "remove": {"by": [], "why": "A good idea in dull colours; I would draw it again, brighter. No new one is drawn yet."},
       "longestM": 1.5,
       "aspect": "4:3",
       "prompt": "A 1.5 m long stack of rolled woven rugs lying on their sides in a low heap, patterned in red, indigo and saffron, tasselled ends."
     },
     {
       "id": "desert-lantern",
+      "remove": {"by": [], "why": "A lantern on a thin chain from a bare log. No new one is drawn yet."},
       "longestM": 2.4,
       "aspect": "3:4",
       "prompt": "A 2.4 m tall carved wooden post with a curved arm, a pierced brass lantern hanging from the arm on a chain, a cluster of softly glowing pale gold crystals inside the lantern."
@@ -149,64 +163,28 @@
     },
     {
       "id": "desert-boat",
+      "remove": {"by": [], "why": "Thin mast and rigging, in grey wood. No new one is drawn yet."},
       "longestM": 5.5,
       "aspect": "16:9",
       "prompt": "A 5.5 m plank fishing boat resting upright on its keel, a high upswept prow, a short mast with a furled lateen sail on a long yard, an eye painted on the bow and coils of rope inside."
     },
     {
-      "id": "canyon-horno",
-      "longestM": 2,
-      "prompt": "A 2 m wide beehive bread oven of red adobe, a smooth rounded dome on a low square base, a small arched opening at the front with a wooden door leaning beside it, a smoke hole at the top, a carved sun spiral pressed into the dome."
-    },
-    {
-      "id": "canyon-brazier",
-      "longestM": 2.5,
-      "aspect": "3:4",
-      "prompt": "A 2.5 m tall iron brazier: a wide iron bowl on three tall twisted iron legs standing on a broad flat stone base, heaped with glowing orange ember-stones."
-    },
-    {
-      "id": "canyon-fence",
-      "longestM": 3,
-      "aspect": "16:9",
-      "prompt": "A 3 m section of fence of twisted grey juniper posts with two gnarled juniper rails lashed between them, a bleached horned skull hung from the middle post."
-    },
-    {
-      "id": "snow-sled",
-      "longestM": 2.2,
-      "aspect": "16:9",
-      "prompt": "A 2.2 m long wooden cargo sled on two long upcurved runners, a slatted bed lashed with rawhide, a fur-wrapped bundle tied on top and a pair of short iron spikes on its front for a hauling beast."
-    },
-    {
-      "id": "snow-hide-frame",
-      "longestM": 2.5,
-      "aspect": "3:4",
-      "prompt": "A 2.5 m tall hide-stretching frame: a square of lashed poles on two splayed legs, a big pale shaggy hide stretched inside it on rawhide cords, the hide of a beast with a row of bony spines."
-    },
-    {
-      "id": "snow-cauldron",
-      "longestM": 1.5,
-      "prompt": "A 1.5 m wide black iron cauldron with a lid, hanging from a tripod of three dark poles over a ring of round stones holding charred logs and glowing coals."
-    },
-    {
-      "id": "snow-ski-rack",
-      "longestM": 2,
-      "aspect": "3:4",
-      "prompt": "A 2 m long wooden rack of two posts and a crossbar standing on flat feet, with three pairs of long wooden skis and two round woven snowshoes propped against it."
-    },
-    {
       "id": "bench-inn-bar",
+      "remove": {"by": [], "why": "The bar inside the inn. It goes when the shops' insides are drawn in the new style."},
       "longestM": 3,
       "aspect": "16:9",
       "prompt": "A 3 m long tavern bar: a thick plank counter on a front of rough upright boards, three iron-hooped kegs on a low rack behind it with wooden taps, a row of tankards and one horn cup carved like a coiled serpent on the counter."
     },
     {
       "id": "bench-alchemist",
+      "remove": {"by": [], "why": "The alchemist's workbench. It goes when the shops' insides are drawn in the new style."},
       "longestM": 2,
       "aspect": "4:3",
       "prompt": "A 2 m long alchemist's workbench of dark timber, a copper alembic with a long curving spout on a small iron stand, a rack of glass flasks of glowing green, amber and blue liquids, a mortar and pestle and bundles of dried herbs."
     },
     {
       "id": "bench-enchanter",
+      "remove": {"by": [], "why": "The enchanter's table. It goes when the shops' insides are drawn in the new style."},
       "longestM": 1.8,
       "aspect": "4:3",
       "prompt": "A 1.8 m long heavy carved wooden table on four thick legs, its top inlaid with four round element sigils of flame, wave, leaf and stone, a softly glowing violet crystal in a brass claw stand at its centre, a brass astrolabe and an open book of runes beside it."

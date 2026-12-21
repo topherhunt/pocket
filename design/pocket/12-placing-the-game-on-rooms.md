@@ -38,7 +38,7 @@ What has to be decided and built to put the game's counts, distances and placeme
 - "No room lacks a point of interest; a room with a settlement has at least one more" [per room]. Already replaced: Ruled: "A room holds zero or one point of interest, probably never several."
 - Points in one room are separated by at least one blank node of the room's path graph; `08-rooms.md` had "each landmark at least two hops"; `room-content.md` Places keeps a blank glade between taken ones [path graph] [in rooms].
 - Chests and pick-ups regenerate on a random tick every few days; chests one per loot point, dead ends first (`systems/economy.md`) [per room] [path graph].
-- Relic chests are ruled for the new rooms already: about 10 a sector, the rest of the 149 in caves, their guards from easy to extremely strong (ledger "149 relics, meted out over the whole game").
+- Relic chests are ruled for the new rooms already: about 10 a sector, the rest of the 148 in caves, their guards from easy to extremely strong (ledger "148 relics, meted out over the whole game").
 - `08-rooms.md` room-area table: corridors 2.5-12 ha, towns 10, settlements 7, labyrinths 6, Vault and wreck 5 [room size].
 - Candidate filler kinds in `maybe-ideas.md` "Room fillers", and the wish-list pointer to them [per room].
 **Why it does not transfer:** the per-room counts assumed 300 m rooms with many glades; the blank-node spacing needs a graph inside the room, which no longer exists; one point per room already conflicts with 2-3 per old room.
@@ -165,7 +165,7 @@ What has to be decided and built to put the game's counts, distances and placeme
 - Quest gates: about ten before the Vault, 1, 2, 2, 3, 2, 3, 2, 3, 3, 3 quests, 24 in all (`QUESTS_AT`); the 37 clean rooms cut into 11 regions; the first keeper near the door, the others "out in other rooms of the region"; places drawn from "rooms reachable by then"; a one-way drop can cut off rooms (`quests/gates.md`); locks and keys on edges, loops at least 3 hops apart, a level-up every 2-4 fights (`08-rooms.md`) [in rooms] [adjacency].
 - Hard rooms: `hard.share` 0.15 of a biome's rooms (at least 1), no major point of interest, never corrupt or a chokepoint; the cheapest path to each room has a strongest guardian at most 6 over the room's band top (`room-content.md`) [per room].
 - Easy fights at a town's door: 20% lower level; the safest path is the level test, within 1-2 levels (ledger) [metres] [path].
-- Corrupted rooms L65-85; apex lairs L38-46 (`progression.md`) [per room].
+- Corrupted rooms L65-85 (`progression.md`) [per room]. Apex lairs at L38-46, open to anyone, are ruled out (ledger "Apexes also roam the world").
 - Rooms are places you stay: a rested outing covers about a third of a room; "visiting about 35 of 42 rooms"; an average room gets about 6 visits, a frequented one 12-20 (ledger "Travel and revisits", "Rooms are places you stay"); `systems/playtest-sim.md` "medals and quests in rooms that pay little" [per room] [room size].
 - Companions on entering a clean room rise to its low level plus 1; rooms whose roads are under L5 turn challengers into chatters, under L20 pros into chatters (`systems/trainers.md`) [per room].
 **Why it does not transfer:** a baseline per room gives thousands of baselines that differ by tiny steps; "road to corner" needs a road and a room big enough to have a corner; door guardians and doors assumed a few big-room doors; hop counts and 1.5 per hop were fitted to 42 rooms.
@@ -194,12 +194,12 @@ What has to be decided and built to put the game's counts, distances and placeme
 - Trainers of the other peoples wander the rooms holding a settlement and neighbouring same-biome rooms; companions follow around the room and into neighbouring rooms (ledger "Trainers of the other peoples", "Travelling together") [adjacency].
 - Trainers are found "as random encounters in rooms and at gates between rooms"; side-quest trainers; scuffles with "a wild creature of the room"; tips ask about "this creature of the room" [per room].
 - Dusk and dawn restock about 5% of beaten content per room, re-rolled from the day's seed (`rollOf(seed, room, day, hour)` in `src/pocket/stock.js`, which "on a shared room" each client keeps); doorway guards stay cleared [per room] [room id].
-- Apex lairs: a guaranteed lair on the room's remotest standable ground (`WILD.lair`, `lairStep` 16 m), each of six apex families in a hard room, plus rolls as rare wilds in hard rooms; Morrowmaw's pool lair [per room] [room id].
+- Apex lairs: a guaranteed lair on the room's remotest standable ground (`WILD.lair`, `lairStep` 16 m), each of six apex families in a hard room, plus rolls as rare wilds in hard rooms; Morrowmaw's pool lair [per room] [room id]. Now: a quest's apex stands only for its quest, and about four of each kind roam the island's remote, high-difficulty corners, none between L30 and L60 (ledger "Apexes also roam the world").
 - Metre and cell based already: 48 m cells, one group per cell per day, odds 0.75 times fit times a road factor (`SPAWN.roadQuiet` 0.4), nests at odds 0.3 within 40 m, about 2,000 groups a day, 76 per km2 (`wildlife/spawn.md`); `nests.md` day-seeded by cell; `WildWorld` fills 48 m cells within 170 m [metres].
 - Swamp water per room (2-4 channels, `scatter.js`, `roomWild({water})`) [per room].
 **Why it does not transfer:** a count "per room" would give thousands of rooms the same 100-200 creatures, and a 3-cell room cannot hold even one trainer spot; the "room's ways" and "farthest point" are gone.
 **To decide:**
-- Q46. Wild density: per area of walkable ground (the old figure is 100-200 per 300x300 m, about one creature per 450-900 m2), per the existing 48 m cells of `wildlife/spawn.md`, or per walking metre of route? Do tiny rooms hold creatures at all (an empty room is allowed)?
+- Q46. Wild density is by distance: a wild creature about every 15 to 30 m (ledger "The wilds are thick"). Do tiny rooms hold creatures at all (an empty room is allowed)?
 - Q47. Trainers: 8-12 per 9 ha, or kept as the ratio of one per 4-10 wild fights only? Where do they stand without "ways": at links, at chokepoints, along the main route?
 - Q48. Rosters of 8-12 kinds: per district, per biome, or per tier band of the level field (Q34)?
 - Q49. Restock: 5% of beaten content per what unit, and the seed key becomes what (a district, a cell, a world coordinate) instead of a room?
@@ -307,7 +307,7 @@ Taken from the docs; the code has not been audited.
 
 - Drops: 4 m or more kills, none at 3-4 m, up to 2.5 m no damage; wading under 1 m; the parasail from the Vault; walking at 3 m/s.
 - Per biome: 4 portals, 2 hermits, 2-3 settlements per people, at least 5 cave mouths; elements, rosters, the 6 apex families; the Vault door and its 6 apex cards.
-- Ratios and rates: a wild fight every 10-40 m, hearing range 18 m, a trainer every 4-10 wild fights, 5% restock per dusk or dawn, roads hold about a fifth of the creatures, up to 6 a side, 3% of the whole game per kind at most, level cost 8 fights, 1.12 per level of gap, tier worth 8 and 7 levels, night lifts one level.
+- Ratios and rates: a wild creature every 15-30 m, hearing range 18 m, a trainer every 4-10 wild fights, 5% restock per dusk or dawn, roads hold about a fifth of the creatures, up to 6 a side, 3% of the whole game per kind at most, level cost 8 fights, 1.12 per level of gap, tier worth 8 and 7 levels, night lifts one level.
 - Targets: 20-30 fights an hour, 1,500-2,000 fights, 30 human hours to the Vault, the strongest about L50, the first settlement at L3-5.
 - Metres already: the hut 10-30 m from the shore, human villages within 1 km of the coast, the v3 dwelling spacings (footprints under 32 m, hermit 60-280 m off a road, 400 m apart, 100 m clear of corruption), the 48 m spawn cells, nests within 40 m, the travelspace at 1/20, route directions 1,500 m, hearsay 2,600 m, the 0.5 m near-camera mesh.
 - Terrain-level, set by v6 and v7 (`10-terrain-v6.md`, `11-terrain-v7.md`): bridges go somewhere, everything but small remote pieces and swim-only regions is reachable on foot, no survivable dead end, snow cliffs slope, most walking at most 20 degrees.

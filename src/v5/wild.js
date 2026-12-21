@@ -137,6 +137,7 @@ function poolOf({ room, swimOnly }, [x0, z0, x1, z1]) {
   return { x, y: swimOnly(x, z), z }
 }
 
+// Not to be ported: an apex this low, open to anyone, lets a team skip its quest (design/pocket/00-requirements.md "Apexes also roam the world").
 // An apex family's lair: one fixed group the same every day and hour, on the room's remotest standable ground (farthest from any safe disc), or asleep in its deepest water when its habitat lairs in a `pool`.
 function lairAt(ctx, family, bounds) {
   const { room, seed, standable, safe } = ctx, H = HABITATS[family], [x0, z0, x1, z1] = bounds
@@ -221,7 +222,8 @@ function groupAt(ctx, key, s, y) {
   const { seed, room, time, ring, safe, roster, roll } = ctx
   const { regime, day: rollDay } = regimeAt(seed, [room.id], time.day, time.hour)
   const rand = hash(seed, ...key, roll)
-  const fits = FAMILIES.filter((f) => roster.has(f.family) || (room.hard && f.forms.every((m) => m.tier === 'A'))).map((f) => ({ f, fit: fitOf(f.family, s) })).filter((c) => c.fit > 0)
+  // An apex of the biome may come up in any hard room; the rest of its family only where the roster has it.
+  const fits = FAMILIES.filter((f) => roster.has(f.family) || (room.hard && f.forms.some((m) => m.tier === 'A'))).map((f) => ({ f, fit: fitOf(f.family, s) })).filter((c) => c.fit > 0)
   const [nearRoad, wide] = WILD.roadQuiet // roads are thin, so you learn the fights lie off them
   const quiet = nearRoad + (1 - nearRoad) * Math.min(1, ctx.field(s.x, s.z) / wide)
   if (!fits.length || rand() >= WILD.fill * quiet) return null
@@ -232,7 +234,7 @@ function groupAt(ctx, key, s, y) {
   const inMix = (t) => mix.find(([q]) => q === t)[1] > 0
   const steps = ring ? ['H'] : [...TIER_ORDER.slice(0, TIER(rolled) + 1).reverse(), ...TIER_ORDER.slice(TIER(rolled) + 1).filter(inMix)]
   let tier, pool
-  for (tier of steps) if ((pool = fits.filter((c) => c.f.forms.some((m) => m.tier === tier))).length) break
+  for (tier of steps) if ((pool = fits.filter((c) => (tier === 'A' || roster.has(c.f.family)) && c.f.forms.some((m) => m.tier === tier))).length) break
   if (!pool.length) return null
   const night = regime === 'night'
   const favoured = hash(seed, ...key, roll, 0xd1e7)() < SPAWN.mix ? (night ? 'night' : 'day') : night ? 'day' : 'night'

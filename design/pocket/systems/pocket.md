@@ -23,8 +23,8 @@ The Fold is outside time. A sealed creature doesn't age, grow or gain experience
 Only enchanters add slots, and enchanters are human, in human towns. **Each slot takes one builder relic and a fee**, at any enchanter, who works the relic into the Pocket. Each relic is spent once, so filling the Pocket means going out into every corner of the island.
 
 - **Price:** slot `n` costs `10 + 2 × (n - 3)` coin. Slot 3 costs 10, slot 30 costs 64, slot 150 costs 304; all 148 together 23,236 coin. A run earns about 760 coin in its first 8 hours, the fees of 23 slots. (A gem sells for 40-100, design/42-valuables.md.)
-- **Relics:** 149 in the world, about 10 in each of the island's 10 sectors and the rest in caves, behind guards from easy to extremely strong (ledger "149 relics, meted out over the whole game"). They are placed once v17 is the game's terrain ([roadmap.md](../roadmap.md) "The game content placer"). Until then the 42-room island has one in the remotest treasure chest of each room ([economy.md](economy.md) "Treasure chests"), which with the first two makes 44 slots.
-- **A lost relic goes home:** it is back in the chest it came from the next time that chest fills. Nothing in the game can take one from her yet: no shop buys them.
+- **Relics:** 148 in the world, which with the first two slots makes 150: about 10 in each of the island's 10 sectors and the rest in caves, behind guards from easy to extremely strong (ledger "148 relics, meted out over the whole game"). They are placed once v17 is the game's terrain ([roadmap.md](../roadmap.md) "The game content placer"). Until then the 42-room island has one in the remotest treasure chest of each room ([economy.md](economy.md) "Treasure chests"), which with the first two makes 44 slots.
+- **A lost relic goes home:** one she puts down, walks away from and lets despawn is back in the chest it came from the next time that chest fills. Nothing can be put down in the game yet (what her hand lets go of goes into the backpack), so this is for whoever builds that.
 
 ## Your six
 

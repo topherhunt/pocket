@@ -33,7 +33,9 @@ await ready
 const J = await solved(seed, sectors), { world, G } = J
 if (!J.stitched) console.log('        not stitched: its borders will not meet its neighbours\' (run scripts/v17-stitch.mjs)')
 lap(`ground ${J.kept ? 'kept' : 'solved'}: ${G.w} x ${G.h} cells, home ${J.line.home}%, traps ${J.line.traps}, ${J.links.length} crossings, ${G.slides.length} slides`)
-const graph = makeGraph(J), D = dress(J), ways = [...graph.ways, ...graph.built].flatMap((w) => [w.pts]), V = survey(D, J, ways)
+const graph = makeGraph(J)
+for (const what of ['slides', 'drops', 'built']) graph[what].forEach((m, i) => { if (m.a < 0 || m.b < 0) throw new Error(`${what} ${i} joins no two rooms: ${m.a} to ${m.b}`) }) // else only the walk gate would say so, after the whole bake
+const D = dress(J), ways = [...graph.ways, ...graph.built].flatMap((w) => [w.pts]), V = survey(D, J, ways)
 // past: 1 on the cells the sector's mesh leaves to the rest of the island.
 const past = new Uint8Array(new SharedArrayBuffer(G.n)), away = distances(Uint8Array.from(G.room, (r) => (r === OUT ? 0 : 1)), G.w, G.h).d
 for (let k = 0; k < G.n; k++) past[k] = away[k] > (LAP[0] / RES) ** 2 ? 1 : 0
@@ -64,9 +66,14 @@ const r2 = (p) => p.map((v) => +v.toFixed(1)), way = ({ a, b, pts }) => [a, b, r
 const beyond = [...graph.nodes.reduce((m, d) => ((J.far[d.zone] || (d.kept && !d.home)) && !(m.get(d.zone)?.area >= d.area) ? m.set(d.zone, d) : m), new Map()).values()]
 const walk = { nodes: graph.nodes.map((d) => [...r2([d.x, d.y, d.z]), d.home, d.kept, Math.round(d.area)]), ways: graph.ways.map(way), drops: graph.drops.map(way), slides: graph.slides.map((s) => [...way(s), r2(s.leg)]), built: graph.built.map(way), beyond: beyond.map((d) => r2([d.x, d.y, d.z])) }
 // The sector is one mesh, so a level of it has no crack anywhere; it is cut into tiles only once it is decimated. It is kept between bakes, so that how it is drawn can be changed and looked at in seconds. It is known by the ground and the code that made it: what is worked out from them differs in its last digit from one kind of machine to another.
-const [shape, was] = await kept(`s${sectors.join('-')}-mesh`, ['./v17-form.mjs', './v17-former.mjs', '../src/v17/graph.js'].map((f) => new URL(f, import.meta.url).href), [...Object.values(G).filter(ArrayBuffer.isView), readFileSync(new URL(import.meta.url), 'utf8').split('await kept(')[0]], async () => ({ ...await form(J, D, { past, kind, walk, of: graph.of, start: [s.x, s.y, s.z], sheets }, lap), walls: D.walls, over: D.over, under: D.under, step: D.step }))
+const [shape, was] = await kept(`s${sectors.join('-')}-mesh`, ['./v17-form.mjs', './v17-former.mjs', '../src/v17/graph.js'].map((f) => new URL(f, import.meta.url).href), [...Object.values(G).filter(ArrayBuffer.isView), readFileSync(new URL(import.meta.url), 'utf8').split('await kept(')[0]], async () => ({ ...await form(J, D, { past, kind, walk, corners: graph.corners.map(way), of: graph.of, start: [s.x, s.y, s.z], sheets }, lap), walls: D.walls, over: D.over, under: D.under, step: D.step }))
 if (was) { for (const k of ['walls', 'over', 'under', 'step']) D[k].set(shape[k]); lap(`mesh kept: ${(shape.near.idx.length / 3000).toFixed(0)}k triangles`) }
 let { M, near } = shape
+// A corner the mesh is walked across is a way like any other, and brings the ground past it home.
+for (const [a, b, pts] of shape.met) {
+  walk.ways.push([a, b, pts]); graph.ways.push({ a, b, pts })
+  if (graph.nodes[a].home !== graph.nodes[b].home) { const zone = graph.nodes[graph.nodes[a].home ? b : a].zone; graph.nodes.forEach((d, i) => { if (d.zone === zone) d.home = walk.nodes[i][3] = 1 }) }
+}
 const cuts = LEVELS.map(({ size, err, cap = Infinity }, l) => { if (l) M = lighten(decimate(M, err, false), size, cap, CAPS.map((c) => c * err)); return cut(shade(l ? M : near, err, D), size, X0, Z0) })
 hang(cuts, LEVELS.map((L) => L.size), SIDES)
 const jobs = cuts.flatMap((list, l) => list.map((t) => ['tile', t, { l, s: LEVELS[l].size }]))

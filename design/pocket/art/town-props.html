@@ -10,6 +10,9 @@
       body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
       button { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
       button:hover { background: #223042; }
+      a { color: #8fc1ee; }
+      nav { display: flex; gap: 10px; }
+      nav a.on { color: var(--ink); text-decoration: none; font-weight: 600; }
       button:disabled { opacity: .5; cursor: default; }
       .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: rgba(16, 20, 27, .96); border-bottom: 1px solid var(--edge); }
       .bar b { font-size: 15px; }
@@ -34,32 +37,44 @@
     </style>
   </head>
   <body>
-    <div class="bar"><b>Town props</b><span class="dim qa-count"></span><button class="qa-copy-comments grow"></button></div>
+    <div class="bar"><b>Town props</b><span class="dim qa-count"></span><nav class="qa-biomes"></nav><a href="old-props.html">Old props to remove</a><button class="qa-copy-comments grow"></button></div>
     <div id="groups"></div>
     <script type="module">
       import { commentButton } from '/src/models-comments.js'
       const { images } = await (await fetch('/tools/concept/town-props-mesh.json')).json()
       const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text ? { textContent: text } : {})
-      const groups = Map.groupBy(images, (p) => p.group)
-      document.querySelector('.qa-count').textContent = `${images.length} props: ${images.filter((p) => p.scope === 'every biome').length} for every biome, the rest for one`
-      for (const [group, props] of groups) {
-        const grid = el('div', 'grid')
-        document.querySelector('#groups').append(el('h2', '', group), grid)
-        for (const p of props) {
-          const view = el('div', 'view')
-          const img = el('img')
-          img.src = `town-props-mesh/${p.id}.jpg`
-          img.alt = p.name
-          img.onerror = () => img.replaceWith(el('div', 'missing', 'no picture yet'))
-          view.append(img, commentButton({ asset: p.id }, p.name))
-          const cap = el('div', 'cap')
-          cap.append(el('b', '', p.name), el('span', `scope${p.scope === 'every biome' ? '' : ' biome'}`, p.scope), el('span', 'dim', `${p.longestM} m`))
-          const tile = el('div', 'tile qa-tile')
-          tile.dataset.id = p.id
-          tile.append(view, cap, el('p', '', p.about), el('p', 'dim', p.intent))
-          grid.append(tile)
+      // The page's #hash is one biome, or empty for them all.
+      const biomes = ['forest', 'jungle', 'desert', 'swamp', 'canyon', 'snow']
+      const nav = document.querySelector('nav')
+      nav.append(...['', ...biomes].map((b) => Object.assign(el('a', '', b || 'all'), { href: `#${b}` })))
+      const draw = () => {
+        const biome = location.hash.slice(1)
+        const shown = biome ? images.filter((p) => p.scope === biome) : images
+        const groups = Map.groupBy(shown, (p) => p.group)
+        for (const a of nav.children) a.classList.toggle('on', a.hash.slice(1) === biome)
+        document.querySelector('#groups').replaceChildren()
+        document.querySelector('.qa-count').textContent = biome ? `${shown.length} props of the ${biome}'s own` : `${images.length} props: ${images.filter((p) => p.scope === 'every biome').length} for every biome, the rest for one`
+        for (const [group, props] of groups) {
+          const grid = el('div', 'grid')
+          document.querySelector('#groups').append(el('h2', '', group), grid)
+          for (const p of props) {
+            const view = el('div', 'view')
+            const img = el('img')
+            img.src = `town-props-mesh/${p.id}.jpg`
+            img.alt = p.name
+            img.onerror = () => img.replaceWith(el('div', 'missing', 'no picture yet'))
+            view.append(img, commentButton({ asset: p.id }, p.name))
+            const cap = el('div', 'cap')
+            cap.append(el('b', '', p.name), el('span', `scope${p.scope === 'every biome' ? '' : ' biome'}`, p.scope), el('span', 'dim', `${p.longestM} m`))
+            const tile = el('div', 'tile qa-tile')
+            tile.dataset.id = p.id
+            tile.append(view, cap, el('p', '', p.about), el('p', 'dim', p.intent))
+            grid.append(tile)
+          }
         }
       }
+      addEventListener('hashchange', draw)
+      draw()
     </script>
   </body>
 </html>

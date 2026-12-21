@@ -49,7 +49,7 @@ There's no single human leader; there are villages. The leader that matters is t
 
 ## Mirefolk
 
-**Guard** the knowledge of raising apexes from eggs. The jungle apex can only be had that way ([apex.md](apex.md)), and Mirefolk are the island's best caretakers for any egg (bible §6).
+**Guard** the knowledge of raising apexes from eggs. The jungle apex is only within your reach that way ([apex.md](apex.md)), and Mirefolk are the island's best caretakers for any egg (bible §6).
 
 **Leader:** the eldest breeder of the largest paddock-town. **Sponsor:** a paddock hand whose favourite beast you helped. **Decoy:** the egg-trader everyone deals with, who's useful, friendly, and skims (bible §6). **Bad way in:** bring a Frost creature into the paddocks.
 

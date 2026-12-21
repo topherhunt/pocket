@@ -26,33 +26,69 @@ In this order. The facts, lines, situations and branching talks to build from ar
 
 For combat: before you are near a wild creature or a trainer, nothing tells you whether they can beat you (00-requirements.md "A skull over what can beat you").
 
-- [ ] **A small spinning skull** over every wild creature of a higher level than your highest creature, and every trainer whose highest creature is: amber for slightly above, crimson for far above. Suggested, not ruled: crimson from 5 levels up, which is where the creatures that bar the roads begin.
+- [ ] **A small spinning skull** over every wild creature of a higher level than your highest creature, and every trainer whose highest creature is: amber from 1 to 9 levels above, full crimson from 10 ([systems/progression.md](systems/progression.md) "A lone creature above you" has the odds). It shows from 10 m outside the creature's notice radius: `senseM` in `src/pocket/encounter.js` for a wild one, `reach` in `src/game/play/trainers.js` for a trainer. A corrupted creature counts as 10 levels above its own, so it is crimson from your level up, amber from 1 to 9 below you, and bare from 10 below.
 - [ ] **Seen through walls at about 50%**, so corners aren't jump scares. Easy: the skulls are one pool of instanced cards, drawn once as usual and once more, half clear, only where something stands in front. At most two draws, and none when nothing near is dangerous.
 
 ## Caves
 
 Once the overworld's terrain is locked, and before the game content placer reaches them. The caverns of earlier terrains do not carry over.
 
-- [ ] **Think caves through:** where their mouths are, how far a network runs, which come out somewhere else, how they look under each biome, and what you go in for (gems, metals and about 49 builder relics are already promised to them).
-- [ ] **Their levels** (00-requirements.md "Caves are a step up, not the end"): a gradient of each cave's own that rises through its network, starting 2 to 10 levels above the overworld's baseline at that spot. Open: where a cave with two mouths starts from, and whether cave systems that are wholly corrupted stay the island's fiercest ground ([systems/corruption.md](systems/corruption.md)).
+- [ ] **Think caves through:** where their mouths are, how far a network runs, which come out somewhere else, how they look under each biome, and what you go in for (gems, metals and about 48 builder relics are already promised to them).
+- [ ] **Their levels** (00-requirements.md "Caves are a step up, not the end"): a gradient of each cave's own that rises through its network, starting 2 to 10 levels above the overworld's baseline at that spot. Open: where a cave with two mouths starts from, and corrupted caves ("Corruption" below).
+
+## Corruption
+
+Corrupted ground and corrupted regions are still in the game (00-requirements.md "Corruption"). The 42-room game has corrupted rooms, guardians and creatures. The black glowing ground, the seeds and their clearing are built only in the older client (`src/v2`), and corrupted caves nowhere.
+
+- [ ] **Think corrupted regions through on v17**, before the content placer needs them: how much of the land, in what shapes, how they spread over the 10 sectors, and how clean ground stays joined to the wreck (Q53 to Q56 in [12-placing-the-game-on-rooms.md](12-placing-the-game-on-rooms.md)).
+- [ ] **Bring the look and the clearing into the game**: ground, stained plants, fouled water, and the seed that heals a zone once lifted ([systems/corruption.md](systems/corruption.md)).
+- [ ] **Corrupted caves**, once caves are thought through. Those in the central snowlands may be the highest-level and toughest places in the game, to be decided.
 
 ## Already on the roadmap
 
 Village windows glow at night, cloth ripples in the wind, and lantern posts light their surroundings (00-requirements.md "Art"); picking your avatar's body (its "Wish list").
+
+## Villages still to be made
+
+### The nonhuman villages
+
+The human villages' 84 buildings are finished. The other five peoples have an idea each ([peoples/villages.md](peoples/villages.md) "The ideas"), one early painting each (`art/architecture/`) and, on the 42-room island, huts built in code that these replace. Each takes the human villages' steps: concept art, Topher's picks, meshes, props of its own, then a place on the ground.
+
+- [ ] **Leafkin** (forest): pinecones, acorn caps and stolen human things, at half her scale
+- [ ] **Windsworn** (canyon): teardrop nests on spires and ledges, joined by plank walkways. The art decides whether they happen at all, and they are the hardest to place and walk
+- [ ] **Mirefolk** (swamp, jungle): dugouts in the ground and in the shells of huge dead beasts, never on stilts
+- [ ] **Bonewardens** (snow): mounds with horns for chimneys and flowers on the roof
+- [ ] **Rememberers** (caves): melted black stone full of holes, no lit window; the cavern city, besides the listening posts above it
+
+### The human villages' props
+
+The new style is the forest set's: colour, paint and fat shapes. About half of a village's props are shared by all six ([peoples/villages.md](peoples/villages.md) "Town props").
+
+- [ ] **Shared and forest:** all are meshed. Still to ship: 19 the game has no copy of (quest board, signpost, inn table, herb pots, crystals, hay, stone bridge, drying fish, three crops, and the forest's bear statue, beehives, cider press, coop, flower tub, laundry, garden bed and split logs), and nine that still show their old mesh (barrel, crate, bucket, handcart, bench, and the forest's fence, gate, woodpile and chopping block). Then the town layout has to use them: of the new shared props, only the sack pile and the water trough are in the kits.
+- [ ] **Jungle:** the hammock and drying rack are new. To remake: stall, torch, fence, coconuts, dugout, outrigger.
+- [ ] **Desert:** the painted wall is new. To remake: stall (its red and white stripes belong to the trading post), well, shade frame, lantern, rugs, ox-cart, boat.
+- [ ] **Swamp:** the wattle fence is new. To remake: stall, cistern, mooring post, punt, reeds. The boardwalk the village stands on is not built either.
+- [x] **Snow:** 13 shipped and in the village's kit (`props/list.md`). The current world has no snow town to show them.
+- [x] **Canyon:** 12 shipped and in the village's kit.
+- [ ] **Yards, pens, gates and the shore in the game:** the game lays only a kit's market ring and doorstep clutter (`src/game/world/town-props.js`), so the handler's pen, the woodcutter's pile, the boats and the shore row are not placed, no gate is placed anywhere, and yard and edge pieces (loom, drying slab, singing stone, blizzard horn) stand in the market ring for now.
+- [ ] **Jungle, desert and swamp each also need a landmark and a few props that tell their own story**, as the bear, the bees and the cider press do for the forest.
+- [ ] **The old props go** one at a time, as a new prop replaces each one for one; until then the villages use them. Eight are gone; 24 are still marked (`art/old-props.html`), the rope coil, which is also the rope item's mesh, and the three shop benches among them.
 
 ## The game content placer
 
 What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. It works by sector: 10 of them, each with about an equal share of the six biomes.
 
 - [ ] **The level gradient of the overworld**, the baseline every creature, guard and cave takes its own level from.
-- [ ] **The 149 builder relics** (00-requirements.md "149 relics, meted out over the whole game"): about 10 treasure chests tucked away in each sector and the rest in caves. Within every sector the guards run from low-level and easy to extremely strong. A relic is spent once, and a lost one returns to its own chest when that next fills. Until then the first chest of each of the 42 rooms holds one.
+- [ ] **Creatures thick on the ground** (00-requirements.md "The wilds are thick with creatures"): a wild one about every 15 to 30 m. Check it by walking and counting what you meet: the 42-room rule comes to about that on paper and played far too sparse, roads holding only a fifth of open ground's creatures.
+- [ ] **Roaming apexes** (00-requirements.md "Apexes also roam the world"): on average four of each kind, 24 in all, in remote, high-difficulty corners, around level 80. **None between levels 30 and 60**, the mistake the 42-room planner makes: it stands all six in lairs at level 38 to 46, and five are open from the start, so a team can tame them without their quests. A quest's own apex appears only for its quest, and stays in that area after a failed try.
+- [ ] **The 148 builder relics** (00-requirements.md "148 relics, meted out over the whole game"): about 10 treasure chests tucked away in each sector and the rest in caves. Within every sector the guards run from low-level and easy to extremely strong. A relic is spent once, and one left lying until it despawns returns to its own chest when that next fills. Until then the first chest of each of the 42 rooms holds one.
 
 For the Old Ones:
 
 - [ ] **The 24 portals**, where `scripts/plan-portal-doors.mjs` says: rerun it on the final terrain, stand each on level ground facing the way in, and put its two symbols on the door. Each portal then carries its own element and type in the world's data, and the hand-written `SEALS` table in `src/game/play/portals.js` goes.
 - [ ] **The Vault** on or near the highest peak, on ground made to carry it, with the six apexes' silhouettes on its door ([architecture/old-ones.md](architecture/old-ones.md) "The Vault").
 - [ ] **Their stone's material**, which lights the runes from the map's alpha, in the game client.
-- [ ] **The portals' opening** (`src/game/world/portal-door.js`): the cast, the crumbling, and walking into the view to cross, in place of the code-built diamonds.
+- [ ] **The portals' opening** (`src/game/world/portal-door.js`): the cast, the crumbling, and walking into the view to cross, in place of the code-built diamonds. The rippling view has not been seen on the headset.
 - [ ] **The capture of the travel plane**, baked with the world, and the travel plane itself remade from v17.
 
 **Exciting but optional**, after everything the game needs to work has its place. Each is described in [architecture/old-ones.md](architecture/old-ones.md) "Other relics to place"; none has a mesh yet.
@@ -73,6 +109,13 @@ Optional, after the content placer. Defeat 3 wild creatures in a row that are ea
 - [ ] **The count and the roll** when a wild fight is won.
 - [ ] **The predator**: 4th or 5th tier, 2 to 10 levels above your fighter, set down somewhere you can be reached from within 100 m.
 - [ ] **Its hunt**: it wanders gradually and at random, leaning your way, and roars from time to time so that you hear it coming.
+
+## Skiing
+
+Wish list, for some day (00-requirements.md, Wish list): borrow a pair of skis and glide around the snowlands.
+
+- [ ] **Borrowing them:** the snow villages' ski stand (`snow-ski-stand`) is the natural place to take a pair and hand it back.
+- [ ] **The glide:** picks up speed downhill, steers in VR and in the browser, and is comfortable in the headset.
 
 ## The world's checklist
 
@@ -110,7 +153,7 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 - [ ] The shops, known at sight: an inn and a trading post in every town; an alchemist, an enchanter and a creature handler with a pen dealt among them, each found in every biome
 - [ ] A sign post at each shop's door
 - [ ] A quest board in every town
-- [ ] Shared and regional props, dock and shore included ([props/list.md](props/list.md), [props/placement.md](props/placement.md))
+- [ ] Shared and regional props, dock and shore included ("The human villages' props" above; [props/list.md](props/list.md), [props/placement.md](props/placement.md))
 - [ ] Wells that go dark
 - [ ] Fences, desert walls, fields and gates
 - [ ] Town boats at a landing
@@ -119,7 +162,7 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 
 ### The other peoples
 
-- [ ] Leafkin, Windsworn, Mirefolk, Bonewardens and Rememberers: 2 or 3 settlements each, their dwellings and insides ([peoples/dwellings.md](peoples/dwellings.md))
+- [ ] Leafkin, Windsworn, Mirefolk, Bonewardens and Rememberers: 2 or 3 settlements each, their dwellings and insides ("The nonhuman villages" above; [peoples/dwellings.md](peoples/dwellings.md))
 - [ ] Their people on their own meshes, and beds to rest in
 
 ### The Old Ones
@@ -139,12 +182,12 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 - [ ] Cave mouths, at least 5 per biome (fewer in the swamp), and the caverns behind them (caves cannot be entered in the game client)
 - [ ] Labyrinths
 - [ ] Forts and labyrinths that give medals, 18 or so ([quests/gates.md](quests/gates.md) "Medals")
-- [ ] The six apex haunts, and what each quest needs there ([quests/apex.md](quests/apex.md))
+- [ ] The six apex haunts, and what each quest needs there ([quests/apex.md](quests/apex.md)), with a way back from every failure. Working on the 42-room island: a lair's apex is back a day after a fight
 - [ ] The places every other quest sends you to ([quests/spine.md](quests/spine.md))
 
 ### Creatures and people abroad
 
-- [ ] All 150 creatures, each in its habitat, by day and by night ([wildlife/habitats.md](wildlife/habitats.md), [wildlife/spawn.md](wildlife/spawn.md))
+- [ ] All 150 creatures, each in its habitat, by day and by night ([wildlife/habitats.md](wildlife/habitats.md), [wildlife/spawn.md](wildlife/spawn.md)). On the 42-room island 38 kinds never come up in 40 days: 21 live only in caves, and 17 are surface kinds, it seems because a room's kinds are dealt without asking whether its level, water or steep ground suits them: Bladewing, Brookrunner, Stumpowl, Sapweaver, Thistlehog, Mirebastion, Dirgetoad, Rivermaw, Gorgemaw, Fallback, Strider, Echowing, Amethrone, Floepup, Bergtusk, Pebblefin and Weirpike
 - [ ] Swimmers in the water and fliers in the air
 - [ ] Fish
 - [ ] Nests of all eight kinds, and eggs in their many skins ([wildlife/nests.md](wildlife/nests.md), [systems/eggs.md](systems/eggs.md))
@@ -155,7 +198,7 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 ### Things to find
 
 - [ ] Treasure chests whose lids lift by hand, with their things inside to pick up one by one, filling again every few days ([systems/economy.md](systems/economy.md) "Treasure chests"; working on the 42-room island)
-- [ ] The 149 builder relics: about 10 a sector and the rest in caves, under guards of every strength (one in the remotest chest of every room on the 42-room island)
+- [ ] The 148 builder relics: about 10 a sector and the rest in caves, under guards of every strength (one in the remotest chest of every room on the 42-room island)
 - [ ] Other pick-ups, coming back every few days
 - [ ] Gems and metals in the veins of caves
 - [ ] Every brewing ingredient, growing where its recipe says, on its own art (bright mounds stand in for them)

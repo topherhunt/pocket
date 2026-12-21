@@ -1,4 +1,4 @@
-// The swamp hermit's rite: Morrowmaw stays out of the world until she has swum to the hermit (00-requirements.md Quest gates).
+// The swamp hermit's rite: Morrowmaw stays out of the world until she has swum to the hermit (00-requirements.md Quest gates). And no apex quest can be failed for good: each lair's apex is back a day after a fight.
 //
 //   node scripts/check-game-rite.mjs
 
@@ -50,6 +50,31 @@ stand(h.x, h.z)
 const said = game.apply({ type: 'rite' })
 check(game.progress.unlocks.rite && said.text.length > 0, 'at the hut, swimming, she learns it')
 check(game.progress.save().unlocks.rite === true, 'the save keeps it')
+
+const lairs = game.lairs()
+for (const [how, end, stays] of [
+  ['beats her', (w, c) => w.release([c.id]), true],
+  ['faints or breaks away', (w, c) => w.bolt([c.id], { x: c.x + 2, z: c.z }), false],
+  ['is tamed', (w, c) => w.remove([c.id], { faint: false }), false],
+]) {
+  const wrong = []
+  for (const l of lairs) {
+    const w = game.wild, you = { x: l.x + 60, z: l.z, yaw: 0, aloft: true }
+    // Day 9 at noon: far enough in that a lair, whose roll is always 0, is older than any roll the world remembers.
+    const time = (h) => ({ day: 9 + Math.floor((12 + h) / 24), hour: (12 + h) % 24, seconds: (9 * 24 + 12 + h) * 3600 })
+    const up = () => w.creatures.find((c) => c.form === l.form && c.level === l.level && c.dying === null && Math.hypot(c.x - l.x, c.z - l.z) < 80)
+    const go = (h) => { for (let k = 0; k < 3; k++) w.update(you, { ...time(h), seconds: time(h).seconds + k }, 0.25, Infinity) }
+    w.reset()
+    go(0)
+    const c = up()
+    if (c === undefined) { wrong.push(`${l.form} never stood`); continue }
+    w.freeze([c.id])
+    end(w, c)
+    const seen = [1, 5, 23, 25].map((h) => { go(h); return up() !== undefined })
+    if (JSON.stringify(seen) !== JSON.stringify([stays, stays, stays, true])) wrong.push(`${l.form} at 1, 5, 23, 25 h: ${seen}`)
+  }
+  check(wrong.length === 0, `an apex that ${how} ${stays ? 'stays at its lair' : 'is gone for a day, then back at its lair'}: all ${lairs.length}`, wrong.join('; '))
+}
 
 if (failed) { console.log(`\n${failed} FAILED`); process.exit(1) }
 console.log('\nrite holds')

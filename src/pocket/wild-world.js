@@ -104,7 +104,7 @@ export class WildWorld {
     this.day = null
     this.hour = null
     this.now = 0
-    this.gone = new Set() // ids removed this roll or the few before it; the cell refill must not remake them
+    this.gone = new Map() // id -> the hour it was taken out; the cell refill must not remake it for a day. A roll is shorter than that, so only what stands every roll (a lair, a blocker) comes back
     this.onBeaten = null // (creature) -> void, once for each creature taken out of the world: the room's stock counts them
     this.pins = new Map() // id -> { x, z, heading } held there instead of the schedule
     this.fx = [] // x, z of every engaged creature: the fights this client knows of, its own and a peer's
@@ -165,11 +165,11 @@ export class WildWorld {
 
   #beat(c) {
     if (this.gone.has(c.id)) return
-    this.gone.add(c.id)
+    this.gone.set(c.id, this.day * 24 + this.hour)
     if (this.onBeaten !== null) this.onBeaten(c)
   }
 
-  /** Take a fainted, tamed or caught creature out for the rest of its day; `faint` plays the clip first. */
+  /** Take a fainted, tamed or caught creature out for a day; `faint` plays the clip first. */
   remove(ids, { faint = true } = {}) {
     for (const c of this.#some(ids)) {
       this.#beat(c)
@@ -233,7 +233,7 @@ export class WildWorld {
     dt = Math.min(dt, 0.25)
     this.now = time.seconds
     const hourI = Math.floor(time.hour)
-    for (const id of this.gone) if (Number(id.split(',')[2]) < 2 * (time.day - 1)) this.gone.delete(id)
+    for (const [id, at] of this.gone) if (time.day * 24 + hourI >= at + 24) this.gone.delete(id)
     const stale = time.day !== this.day || hourI !== this.hour
     this.day = time.day
     this.hour = hourI

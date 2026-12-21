@@ -84,7 +84,7 @@ for (const f of glbs) {
 }
 for (const f of OLD_FAUNA.map((id) => `creatures/${id}.glb`)) check(glbs.includes(f), `${f}: exempted and still ships`)
 
-for (const [id, spec] of SPECS) if (id.endsWith('-well')) check(spec.shaft, `${id}: a well goes dark over a black floor ("shaft" in its manifest entry, design/43-remesh.md "Touch-ups")`)
+for (const [id, spec] of SPECS) if (id.endsWith('-well') && glbs.includes(`gen-props/${id}.glb`)) check(spec.shaft, `${id}: a well goes dark over a black floor ("shaft" in its manifest entry, design/43-remesh.md "Touch-ups")`)
 for (const [id, spec] of SPECS) if (id.endsWith('-chest')) {
   const file = path.join(PUBLIC, `gen-props/${id}.glb`)
   check(spec.hinge && fs.existsSync(file) && glbJson(file).meshes[0].extras?.hinge, `${id}: a chest opens on an inside ("hinge" in its manifest entry, design/43-remesh.md "Touch-ups")`)

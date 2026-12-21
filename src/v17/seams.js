@@ -1,5 +1,6 @@
 // The seams between the chunks v17's mesh is made in: each side draws its own in to the same few points, so that a chunk can be reduced alone (design/pocket/23-terrain-v17.md, "The mesh mends itself"). Three-free.
 const NEAR = 0.15 // how far (m) a seam may be from the line through the points it keeps
+const LEVEL = 0.8 // the steepest run (rise over reach) that is ground
 
 /** How far point v is from the line a-b. */
 function off(P, v, a, b) {
@@ -30,3 +31,10 @@ export function seams({ pos: P, idx: I }, keep) {
 }
 /** The faces that draw each run in to the line between its ends, a run at a time. */
 export const fans = (runs) => runs.map((r) => { const f = []; for (let i = 1; i + 1 < r.length; i++) f.push(r[0], r[i + 1], r[i]); return f })
+/** Puts the points of a run over level ground onto the line between its ends, so that its faces are no lip there: its own points, or none where the run is steep or turns back. */
+export function lay(P, run) {
+  const [a, b] = [run[0], run[run.length - 1]], q = Math.abs(P[b * 3] - P[a * 3]) > Math.abs(P[b * 3 + 2] - P[a * 3 + 2]) ? 0 : 2, at = (v) => (P[v * 3 + q] - P[a * 3 + q]) / (P[b * 3 + q] - P[a * 3 + q]), rise = P[b * 3 + 1] - P[a * 3 + 1], own = run.slice(1, -1)
+  if (Math.abs(rise) > LEVEL * Math.abs(P[b * 3 + q] - P[a * 3 + q]) || run.some((v, i) => i && at(v) <= at(run[i - 1]))) return []
+  for (const v of own) P[v * 3 + 1] = P[a * 3 + 1] + at(v) * rise
+  return own
+}

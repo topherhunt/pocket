@@ -5,7 +5,7 @@ import { planGraph } from '../src/v4/graph.js'
 import { HABITATS, TIER_ORDER } from '../src/pocket/habitat.js'
 import { START_RING } from '../src/pocket/danger.js'
 import { planContent } from '../src/v5/content.js'
-import { roomWild, spanAt, WILD } from '../src/v5/wild.js'
+import { roomWild, rosterOf, spanAt, WILD } from '../src/v5/wild.js'
 import { loadMacroNode } from './lib/v4-macro.mjs'
 
 let failed = 0
@@ -117,6 +117,9 @@ const apexGroups = (rs) => rs.flatMap((r) => sweep(r).filter((g) => !g.lair && g
 check(apexGroups(wild.filter((r) => !r.hard)).length === 0, 'outside a hard room an apex form is met in no wild group')
 const roamers = apexGroups(hardRooms), groupsSeen = hardRooms.flatMap((r) => sweep(r).filter((g) => !g.lair)).length
 check(roamers.length > 0 && roamers.length / groupsSeen < 0.1 && roamers.every((g) => g.members.length === 1), `an apex roams hard rooms rarely and alone: ${roamers.length} of ${groupsSeen} groups`)
+const roaming = new Set(hardRooms.flatMap((r) => Array.from({ length: 40 }, (_, d) => run(r.id, { day: d, hour: 12 }).groups).flat().filter((g) => !g.lair && g.members[0].tier === 'A').map((g) => g.family)))
+check(roaming.size === 6, `all six apex families roam within 40 days: ${[...roaming].join(' ')}`)
+check(wild.every((r) => sweep(r).every((g) => g.lair || g.blocker || g.members[0].tier === 'A' || rosterOf(content, SEED, r.id).has(g.family))), 'a roaming apex brings none of its family into a room whose roster lacks them')
 const lairs = content.rooms.flatMap((r) => r.apex.map((family) => ({ r, family })))
 check(lairs.length === 6 && new Set(lairs.map((l) => l.family)).size === 6, `six apex families each have a lair room: ${lairs.map((l) => `${l.family}@${l.r.id}`).join(' ')}`)
 const lairGroups = lairs.map(({ r, family }) => ({ r, family, gs: days.map((d) => run(r.id, { day: d, hour: 12 }).groups.filter((g) => g.lair && g.family === family)) }))

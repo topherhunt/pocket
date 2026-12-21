@@ -3,7 +3,7 @@ import { straights } from './v17-mesh.mjs'
 import { chip } from '../src/v17/chip.js'
 import { ROCK, floors, decimate, compact } from '../src/v17/simplify.js'
 
-const CRACKS = { rounds: 20, fine: 4, strict: 1.1, bar: 2, apart: 8 } // straight walls are sought this many times closer than the shape gate does, held this much nearer to its limit, as well as just as the gate does where that finds none within `apart` metres, as either can miss what the other sees; and cracked over again up to so many times, never where one of the last `bar` rounds made its own
+const CRACKS = { rounds: 20, fine: 4, strict: 1.1, phases: 4, bar: 2, apart: 8 } // straight walls are sought this many times closer than the shape gate does, from `phases` starts along each cut, held this much nearer to its limit, as well as just as the gate does where that finds none within `apart` metres, as either can miss what the other sees; and cracked over again up to so many times, never where one of the last `bar` rounds made its own
 const ROUND = { look: 14, loose: 4, press: 2, tall: 3 } // how far (m) round a crack walls are sought again, and the mesh is reduced again; and how far round a shelf, and up and down from it, it is pressed
 export const PRESS = [0.5, 0.8, 1.2, 1.6] // the error (m) a shelf's wall is let go by, try by try
 

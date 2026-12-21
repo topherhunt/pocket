@@ -24,7 +24,8 @@ Difficulty spreads as a **growth patch** (`growthOf`, `CONTENT.growth`), not alo
 - Corrupted rooms sit far off the order at L65-85.
 - A door stands at the higher baseline of its rooms plus 2. A corrupted guardian takes the baseline of its corrupted room, +2.
 - Each room has 1-2 path blockers on its roads at baseline +5-6, each with a way round through unexplored ground (`CONTENT.blockers`, `blockersOn` in `wild.js`); a road too short for two holds one. One lone creature, 1.3 times size, breathing gold, the same every day, and it stalks anyone who comes close.
-- Apex lairs stand at L38-46 whatever their room's level (`WILD.lair`), so a team about L50 can reach all six before the Vault door.
+- Apex lairs stand at L38-46 whatever their room's level (`WILD.lair`), so a team about L50 can reach all six before the Vault door. **Don't port this placement:** five of the six stand open from the first day, so a team can tame them without their quests, the Greatcoil without its egg (`00-requirements.md` "Apexes also roam the world"). An apex at a level you can tame belongs only to its quest.
+- Apexes also roam, alone, on the far ground of hard rooms (`WILD.apexShare`), all six kinds: never under L80, their tier's first wild level. The 42-room island has under one out at a time, against the four of each kind that are wanted. That is some 30 levels over a team at the Vault door, so before then one is to be fled, not tamed. The Kilnback, Gyreking and Greatcoil charge from about 29 m; the Grovebearer, Morrowmaw and Hoarfather attack only if you all but walk into them.
 
 At night a creature stands one level over its day level (`SPAWN.nightLift`). Night's danger is who is out, the more aggressive families, not their levels.
 
@@ -43,6 +44,19 @@ Chance of winning, 1v1 same tier, neutral elements, on the real rules (`scripts/
 Steeper than the ruled "+2 wins about 80%" (C47, open). An element edge outweighs this: the side at a disadvantage wins 0-7% at +2 and 11-41% at +3.
 
 Stats run `4.5 + level` (`LEVEL_BASE`), so one level early is not a one-shot. A wild fight is the same curve seen from the side that loses it, read low because a wild foe can flee or stall: an L2-L5 hatchling alone fells a wild foe one under 61-72% of the time, an equal about 30%, one over 7-15%, two over 3-5%.
+
+### A lone creature above you
+
+Chance that a team all at one level, of the foe's own tier, fells one wild creature above it, such as a road's blocker (600 fights each, random forms, no potions, no strangers joining, `tmp/relics/odds.mjs`). Each cell is L12 / L30 / L45.
+
+| Your side | +2 | +5 | +7 | +10 | +12 |
+|---|---|---|---|---|---|
+| One creature alone | 29 / 35 / 39% | 6 / 17 / 24% | 2 / 8 / 13% | 0 / 2 / 5% | 0 / 0 / 2% |
+| Six, one out at a time | 76 / 83 / 88% | 55 / 74 / 86% | 24 / 59 / 76% | 3 / 26 / 46% | 0 / 8 / 24% |
+| Three, all out | 91 / 96 / 96% | 62 / 80 / 82% | 32 / 58 / 73% | 3 / 25 / 45% | 0 / 11 / 26% |
+| Six, all out | 95 / 100 / 98% | 91 / 99 / 95% | 80 / 98 / 94% | 41 / 85 / 88% | 16 / 62 / 79% |
+
+So 5 over is a hard fight a full team usually wins and 10 over is one it usually loses unless all six gang up, which is where the skull turns crimson (ledger "A skull over what can beat you"). Level is not the only danger: a corrupted creature at your own level, its stats doubled and its blows at full strength, loses to three of yours only 24-32% of the time, about like a clean one 10 over, so the skull counts it as 10 levels above its own.
 
 A won fight lasts about 3 rounds, because a basic hit takes 1/`HITS` (10) of an equal (`combat.js`). At 6 a party did not survive the walk between beds at the ruled density: a fight against three equals cost the whole party. A fight brings only the lead's own group, so a lone hatchling arrives alone in a crowded room.
 

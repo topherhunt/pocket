@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en" data-comments="pocket-old-props-comments">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pocket -- old props to remove</title>
+    <!-- The old village props marked `remove` in tools/concept/props-mesh.json, on the dev server: /design/pocket/art/old-props.html -->
+    <style>
+      :root { --bg: #10141b; --card: #182029; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+      button { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+      button:hover { background: #223042; }
+      button:disabled { opacity: .5; cursor: default; }
+      .bar { position: sticky; top: 0; z-index: 10; display: flex; gap: 12px; align-items: center; padding: 8px 16px; background: rgba(16, 20, 27, .96); border-bottom: 1px solid var(--edge); }
+      .bar b { font-size: 15px; }
+      .dim { color: var(--dim); }
+      .grow { margin-left: auto; }
+      h2 { margin: 20px 16px 0; font-size: 16px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 12px; padding: 10px 16px; }
+      .tile { background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 8px; }
+      .view { position: relative; aspect-ratio: 1; border-radius: 4px; background: #59626c; }
+      .view img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .view .missing { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); }
+      a { color: #8fc1ee; }
+      .intro { margin: 14px 16px 0; max-width: 90ch; }
+      .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .pair .view { aspect-ratio: 4 / 5; }
+      .view .tag { position: absolute; left: 6px; top: 6px; padding: 0 6px; border-radius: 8px; font-size: 11px; color: #fff; background: #8a3f3f; }
+      .view .tag.new { background: #3f7a52; }
+      .cap { display: flex; gap: 8px; align-items: baseline; margin-top: 8px; }
+      .cap b { font-size: 14px; }
+      .scope { font-size: 11px; padding: 0 6px; border-radius: 8px; color: #fff; background: #3f6a8a; }
+      .scope.biome { background: #3f7a52; }
+      .tile p { margin: 6px 0 0; }
+      .comment-btn { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; padding: 6px; border-radius: 50%; background: rgba(13, 19, 27, .8); }
+      .comment-btn.has-comment { color: #10141b; background: #e0b050; border-color: #e0b050; }
+      .comment-panel { position: absolute; right: 8px; bottom: 48px; z-index: 3; width: calc(100% - 16px); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; }
+      .comment-panel textarea { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; min-height: 90px; resize: vertical; }
+      .comment-panel button { align-self: flex-end; }
+    </style>
+  </head>
+  <body>
+    <div class="bar"><b>Old props to remove</b><span class="dim qa-count"></span><a href="town-props.html">All the new props</a><button class="qa-copy-comments grow"></button></div>
+    <p class="intro">Each old prop is on the left, and what will take its place on the right. An old prop goes only once a new one replaces it one for one; until then the villages keep using it.</p>
+    <div id="groups"></div>
+    <script type="module">
+      import { commentButton } from '/src/models-comments.js'
+      const manifest = async (name) => (await (await fetch(`/tools/concept/${name}.json`)).json()).images
+      const [old, fresh] = await Promise.all(['props-mesh', 'town-props-mesh'].map(manifest))
+      const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text ? { textContent: text } : {})
+      const nameOf = (p) => p.name ?? p.id.replaceAll('-', ' ').replace(/^./, (c) => c.toUpperCase())
+      const groups = { canyon: 'Canyon', snow: 'Snow', every: 'Every village', desert: 'Desert', jungle: 'Jungle', swamp: 'Swamp', bench: 'Inside the shops' }
+      const groupOf = (p) => { const first = p.id.split('-')[0]; return first in groups ? first : 'every' }
+      const picture = (src, name, tag, cls) => {
+        const view = el('div', 'view'), img = Object.assign(el('img'), { src, alt: name })
+        view.append(img, el('span', `tag ${cls}`, tag))
+        return view
+      }
+      const going = old.filter((p) => p.remove)
+      const waiting = going.filter((p) => !p.remove.by.length).length
+      document.querySelector('.qa-count').textContent = `${going.length} props: ${going.length - waiting} have a replacement, ${waiting} wait for one`
+      for (const [key, title] of Object.entries(groups)) {
+        const grid = el('div', 'grid')
+        document.querySelector('#groups').append(el('h2', '', title), grid)
+        for (const p of going.filter((q) => groupOf(q) === key)) {
+          const pair = el('div', 'pair'), left = picture(`props-mesh/${p.id}.jpg`, nameOf(p), 'old', '')
+          left.append(commentButton({ asset: p.id }, nameOf(p)))
+          pair.append(left)
+          const by = p.remove.by.map((id) => fresh.find((q) => q.id === id))
+          if (by.length) pair.append(...by.map((q) => picture(`town-props-mesh/${q.id}.jpg`, q.name, `new: ${q.name}`, 'new')))
+          else { const none = el('div', 'view'); none.append(el('div', 'missing', 'no replacement yet')); pair.append(none) }
+          const cap = el('div', 'cap')
+          cap.append(el('b', '', nameOf(p)), Object.assign(el('a', '', 'see its mesh'), { href: `/models.html#${p.id}` }))
+          const tile = el('div', 'tile qa-tile')
+          tile.dataset.id = p.id
+          tile.append(pair, cap, el('p', 'dim', p.remove.why))
+          grid.append(tile)
+        }
+      }
+    </script>
+  </body>
+</html>
