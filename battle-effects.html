@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-comments="pocket-effect-comments">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket -- move effects</title>
+<style>
+  :root { --bg: rgba(16, 20, 27, .92); --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; --lit: #5b8cc4; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a8c7e6; color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; }
+  #view canvas { display: block; touch-action: none; }
+  #view :not(canvas) { display: none !important; }
+  button, select, input, textarea { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; }
+  button { cursor: pointer; }
+  button:hover { background: #223042; }
+  button:disabled { opacity: .4; cursor: default; }
+  .dim { color: var(--dim); }
+  .bar { position: relative; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--edge); }
+  .bar .t { font-weight: 600; }
+  .bar .grow { margin-left: auto; }
+  .bar label { display: flex; gap: 6px; align-items: center; }
+  #pairs { position: relative; margin: 10px; z-index: 2; padding: 8px; background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; border-spacing: 4px; }
+  #pairs th { font-weight: 400; color: var(--dim); font-size: 11px; }
+  #pairs th canvas { display: block; margin: 0 auto; }
+  #pairs td { padding: 0; }
+  #pairs td button { width: 64px; height: 34px; padding: 0; }
+  #pairs button.on, #moves button.on { border-color: var(--lit); background: #223a58; }
+  #pairs button.noted { box-shadow: inset 0 -3px #e0b050; }
+  #now { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; min-width: 440px; padding: 10px 52px 10px 14px; background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; }
+  #now b { font-size: 16px; }
+  #moves { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .comment-btn { position: absolute; right: 10px; top: 10px; display: flex; padding: 6px; border-radius: 50%; }
+  .comment-btn.has-comment { color: #10141b; background: #e0b050; border-color: #e0b050; }
+  .comment-panel { position: absolute; right: 0; bottom: calc(100% + 8px); width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--bg); border: 1px solid var(--edge); border-radius: 8px; }
+  .comment-panel textarea { min-height: 90px; resize: vertical; }
+  .comment-panel button { align-self: flex-end; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div class="bar">
+  <span class="t">Move effects</span>
+  <button id="tour" class="qa-tour" title="Plays every effect once, one after another">Play all</button>
+  <label>Speed <input id="slow" class="qa-slow" type="range" min="0.1" max="1" step="0.05" value="1"></label>
+  <label>Attacker <select id="from" class="qa-from"></select></label>
+  <label>Target <select id="to" class="qa-to"></select></label>
+  <label><input id="back" class="qa-back" type="checkbox"> the wild one attacks</label>
+  <label><input id="miss" class="qa-miss" type="checkbox"> it misses</label>
+  <span class="dim">Drag to look round, scroll to zoom, click for sound</span>
+  <button class="qa-copy-comments grow"></button>
+</div>
+<table id="pairs" class="qa-pairs"></table>
+<div id="now"><b class="qa-name"></b> <span id="about" class="dim"></span><div id="moves" class="qa-moves"></div></div>
+<script type="module" src="/src/battle/effects-page.js"></script>
+</body>
+</html>

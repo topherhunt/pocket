@@ -12,8 +12,8 @@ import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { siteTiles, worldGround } from '../src/game/play/adapter.js'
 import { APEXES, VAULT_REACH_M, doorLit, doorTouchers, installVault } from '../src/game/play/vault.js'
-import { PORTAL_RUNE } from '../src/game/play/portals.js'
-import { RUNE_COLOR, mountLandmarks } from '../src/game/world/landmarks.js'
+import { sealOf } from '../src/game/play/portals.js'
+import { PLATES, RUNE_COLOR, mountLandmarks } from '../src/game/world/landmarks.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -120,6 +120,11 @@ function apexes(game, leave = 0) {
   const leafBox = new THREE.Box3().setFromObject(leftLeaf.children[0])
   const yAt = (mesh, x) => { const q = mesh.geometry.getAttribute('position'); let y = -Infinity; for (let i = 0; i < q.count; i++) if (Math.abs(q.getX(i) - x) < 0.2) y = Math.max(y, q.getY(i)); return y }
   check(yAt(leftLeaf.children[0], 5.5) > yAt(leftLeaf.children[0], 0) + 4 && leafBox.max.y > 13, 'a leaf rises from its outer edge to the peak along the split', `${yAt(leftLeaf.children[0], 0).toFixed(1)} -> ${yAt(leftLeaf.children[0], 5.5).toFixed(1)} m`)
+  const plates = lm.vault.userData.leaves.flatMap((l, side) => { const q = l.children[1].geometry.getAttribute('position'); return [0, 1, 2].map((k) => { const n = k * 8; return { x: l.position.x + (q.getX(n) + q.getX(n + 1)) / 2, y: (q.getY(n) + q.getY(n + 2)) / 2, half: Math.abs(q.getX(n + 1) - q.getX(n)) / 2, side } }) })
+  const mid = plates.reduce((a, p) => ({ x: a.x + p.x / 6, y: a.y + p.y / 6 }), { x: 0, y: 0 })
+  const angles = plates.map((p) => Math.round(Math.atan2(p.y - mid.y, p.x - mid.x) * 180 / Math.PI + 360) % 360).sort((a, b) => a - b)
+  check(angles.join() === '0,60,120,180,240,300' && plates.every((p) => Math.abs(Math.hypot(p.x - mid.x, p.y - mid.y) - PLATES.r) < 1e-3), 'the six plates stand on the corners of a flat-topped hexagon', angles.join())
+  check(plates.every((p) => Math.abs(p.x) - p.half > 0.1 && Math.sign(p.x) === (p.side === 0 ? -1 : 1) && Math.abs(p.x) + p.half < 5.5 && p.y - p.half > 0), 'no plate crosses the split or the edge of its leaf')
   const lit = (t) => { let n = 0; for (let i = 0; i < t.image.data.length; i += 4) if (t.image.data[i] > 128) n++; return n / (t.image.data.length / 4) }
   const runeFrac = lit(lm.stone.door.emissiveMap)
   check(stoneMeshes.every((m) => m.material === lm.stone.door || [...lm.stone.each.values()].includes(m.material)) && [lm.stone.door, ...lm.stone.each.values()].every((s) => s.isMeshStandardMaterial && s.metalness === 0 && s.roughness >= 0.8 && s.color.getHSL({}).l < 0.45 && s.color.getHSL({}).s < 0.15 && s.vertexColors && s.map !== null), 'every Old Ones surface is dark-gray rough stone, not metal', `${stoneMeshes.length} stone meshes`)
@@ -151,7 +156,7 @@ function apexes(game, leave = 0) {
   game.progress.portals.add(portals[0].id)
   lm.update(0.1, vault.x, vault.z)
   const openStone = lm.stone.each.get(portals[0].id), shutStone = lm.stone.each.get(portals[1].id)
-  check(paneOf(portals[0].id).material !== inert && paneOf(portals[1].id).material === inert && openStone.emissiveIntensity > shutStone.emissiveIntensity + 0.8 && openStone.emissive.getHex() === new THREE.Color(RUNE_COLOR[PORTAL_RUNE[portals[0].biome]]).getHex(), 'an opened portal alone reads open: its pane swaps and its runes burn in its element\'s tint')
+  check(paneOf(portals[0].id).material !== inert && paneOf(portals[1].id).material === inert && openStone.emissiveIntensity > shutStone.emissiveIntensity + 0.8 && openStone.emissive.getHex() === new THREE.Color(RUNE_COLOR[sealOf(portals[0]).element]).getHex(), 'an opened portal alone reads open: its pane swaps and its runes burn in its element\'s tint')
   const far = [...lm.portals.values()].filter((g) => Math.hypot(g.position.x - vault.x, g.position.z - vault.z) > 300)
   lm.dispose()
   const lm2 = mountLandmarks({ THREE, scene, world, open: { vault: v.vaultOpen, portal: (id) => game.progress.portals.has(id) }, door: door(game), drawM: 300 })

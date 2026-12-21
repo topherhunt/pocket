@@ -17,7 +17,7 @@ Status: settled with Topher, 2026-12-21, apart from "Claude's choices" at the en
 - It starts with a few creatures of very different sizes and elements, one against one, then group fights.
 - **Its controls** choose both creatures and their levels, play any move from either side, slow time, start a battle at once, and force or forbid the chase, so that one moment can be polished without fighting up to it.
 - **Its sight starts at 18 m**, not the game's 31 to 53, so that there is time to watch the creature before it comes. A slider changes it.
-- **Built so far** (`src/battle/`, checked by `scripts/check-battle-ground.mjs` and `scripts/check-battle-browser.mjs`): the whole fight, one against one. Water blows have the real effect, a wave. Every other move borrows coloured shards. The sounds that aren't a creature's own call are synthesized stand-ins. `director.js` runs the scene and acts out what `combat.js` decides. The land is `public/battle/slice/`, cut by `scripts/battle-slice.mjs`. The headset's sticks and trigger are written and untried.
+- **Built so far** (`src/battle/`, checked by `scripts/check-battle-ground.mjs` and `scripts/check-battle-browser.mjs`): the whole fight, one against one. Every element and move type has its own effect and sounds ([battle-effects.md](battle-effects.md)), shown one by one in `battle-effects.html`. The sounds that aren't a creature's own call are synthesized stand-ins. `director.js` runs the scene and acts out what `combat.js` decides. The land is `public/battle/slice/`, cut by `scripts/battle-slice.mjs`. The headset's sticks and trigger are written and untried. A switch makes the ring hold you in, as a forced fight does.
 
 ## Being seen
 
@@ -39,17 +39,19 @@ Status: settled with Topher, 2026-12-21, apart from "Claude's choices" at the en
 
 - **There is no Flee button.** You literally walk out of the ring. A red overlay and white warning text count down: "Fleeing in 5... 4... 3... 2... 1". Come back inside before it ends and the battle goes on.
 - **Then the creature may chase**: 50% on average, from 25% for the cautious to 75% for the fierce. If it doesn't, you are away.
+- **Where you may not flee, the ring yanks you back.** This holds while your creature is rooted, and in a fight a trainer has forced on you. It isn't quite a wall: it gives a little, then blazes and has you back inside in a third of a second, with the reason in words and no countdown.
 - **A creature that chases always catches you**, and the battle resumes with it at an **advantage**: it acts first, and its next two attacks always hit, for 1.5x damage. Topher took this definition "for now".
 
 ## The panel
 
 - **In front of you, not on your wrist.** It looks like the panel you get when facing an NPC, set a little to the left, while your creature stands a little to the right. It never hides your creature or the opponent.
-- **It is fixed in the world.** Walk about the ring and it waits where it is for you to come back.
+- **It keeps its place and turns to face you.** Walk about the ring and you can still read it and press its buttons from wherever you stand.
+- **Under the buttons, past a gap, is a log of the last four actions**: "Brookrunner used Surge! Greypup lost 13 health." The newest is on top and each older one is dimmer. While the creatures act, the buttons go and the log stays, filling in as each blow lands.
 
 ### Choosing your creature
 
 1. The battle starts and the Pocket is in your hand without your reaching for it.
-2. The panel says **"Choose Your Creature!"** over a tile for each of the six creatures your Pocket is tuned to, with its health and stamina bars under it. Nothing is highlighted.
+2. The panel says **"Choose Your Creature!"** over a tile for each of the six creatures your Pocket is tuned to, with a coloured icon for each of its elements and its health and stamina bars. Nothing is highlighted.
 3. One press of the trigger sends that creature out, whoever was walking beside you, with nothing to confirm. The Pocket glows and flashes with a humming, magical sound, and the creature springs out of it, growing to its natural size.
 4. It stands in front of you or beside you, depending on its size.
 
@@ -67,7 +69,9 @@ Status: settled with Topher, 2026-12-21, apart from "Claude's choices" at the en
 3. **Each move is animated**: the creature's attack animation, plus a world effect that suits the element. A water move sends a surge of tidewater flowing out to splash into the enemy and vanish.
 4. **The enemy flinches** when hit, and its health bar and status icons update. Then it makes its move, if it hasn't already.
 
-There is an effect for each element and move type, 34 pairs in all, invented and animated by subagents, then shown to Topher in an `.html` preview that demonstrates every one. A creature plays its standard attack animation under every effect for now; a separate agent is improving the creatures' own animations.
+There is an effect for each element and move type, 34 pairs in all, and `battle-effects.html` demonstrates every one. How they are made, what they may cost and what each one is: [battle-effects.md](battle-effects.md). **The wave is the standard the rest must meet** ("unbelievably cool"), and an attack and a hindrance of the same element look different.
+
+**A wild creature fights tooth and claw to stay wild.** It never holds back because you are treating it well (combat.md, Wild AI, Trust). A creature plays its standard attack animation under every effect for now; a separate agent is improving the creatures' own animations.
 
 ## Sound
 
@@ -116,7 +120,7 @@ It spreads outward from you over the walk grid, backwards along the way a creatu
 
 1. **A whole rough fight** in the simulator, from being seen to the creature running off, with one water effect and stand-in sounds. Topher plays it: is it fun?
 2. **Tuning** pace, distances and the panel until it is.
-3. **The effects**: Topher approves the water one as the standard, then subagents make the rest and the preview page.
+3. **The effects**: all 34 to the wave's standard, and the preview page, for Topher to judge.
 4. **The voices**: a full set for the simulator's few creatures first, then the roster. Paid, so priced and approved before each run.
 5. **The headset**, tried early in step 2 and measured again after step 3.
 6. **Into the game.**

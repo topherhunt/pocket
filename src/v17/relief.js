@@ -507,7 +507,8 @@ const SLIDE = { per: 5, gap: 50, drop: [4.3, 13], tilt: [0.73, 0.9] } // slides:
 const AROUND = 7.5 // how near (m) a slide a way round it leaves it idle: the corners of the strip the walk gate looks along
 export const SAFE = 2.5 // a drop this high is surely survived (m)
 const EASY = 2 // the furthest (m) the plan lets a body fall off a slide, as the rock is roughened after
-const ONWARD = 3 // how far (m) a body runs on once off a slide
+const ONWARD = 4 // how far (m) a body runs on once off a slide: further than the mesh is held to
+const THICK = 1.5 // a wall no thicker than this (m) with a fall behind it stops nobody, as the rock may round it away
 export const SCALE = 2.2 // the tallest wall (m) beside a slide that may, once roughened, be climbed out over
 const BESIDE = 2 // a step (m) beside a slide that may yet be brought down to be climbed
 
@@ -521,14 +522,16 @@ export function around({ w, room, y, slide }, a, b, most, near) {
 const alongside = ({ w }, { top, foot }) => { const x = foot % w, z = Math.floor(foot / w), dx = (top % w) - x, dz = Math.floor(top / w) - z; return (i, j) => { const t = clamp(((i - x) * dx + (j - z) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(i - x - dx * t, j - z - dz * t) * RES < AROUND } }
 /** The slides a body may walk back up within AROUND of. */
 export const bypassed = (G) => G.slides.filter((s) => around(G, s.foot, s.top, 1.1, alongside(G, s)))
-/** Whether nobody leaves a slide for a fall over EASY, by its foot, by its side, or running on from either. A fall ends only on ground level for a metre about, as a narrower ledge is rounded away in the rock. on: its cells and their heights; (nx, nz): the way down. */
+/** Whether nobody leaves a slide for a fall over EASY, by its foot, by its side, over a thin wall, or running on from any. A fall ends only on ground level for a metre about, as a narrower ledge is rounded away in the rock. on: its cells and their heights; (nx, nz): the way down. */
 export function lands({ w, room, y }, on, nx, nz) {
   const level = (k) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) + Math.abs(b) < 4 && !on.has(k + b * w + a) && y[k] - y[k + b * w + a] > 1.1) return false; return true }
   for (const [k, top] of on) for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
     if ((!u && !v) || on.has(k + v * w + u)) continue
     let c = k, was = top, fall = 0, end = '' // end: 'wall', 'far' or, on the last step, 'level'
+    const thin = () => { for (let q = 2; (q - 1) * Math.hypot(u, v) * RES <= THICK; q++) { const l = k + q * (v * w + u); if (room[l] < 0 || top - y[l] > SAFE) return true } return false }
     const step = (to) => {
-      if (on.has(to) || (room[to] >= 0 && y[to] - was > SCALE)) return (end = 'wall')
+      if (on.has(to)) return (end = 'wall')
+      if (room[to] >= 0 && y[to] - was > SCALE) return (end = c === k && thin() ? 'far' : 'wall')
       fall += Math.max(0, was - y[to])
       if (room[to] < 0 || fall > EASY) return (end = 'far')
       c = to; was = y[to]

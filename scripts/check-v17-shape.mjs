@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { makePick } from '../src/v17/pick.js'
 import { seams } from '../src/v17/hems.js'
 import { SIDES } from '../src/v17/tiles.js'
-import { makeGround, unheld, holes, slants, sheets, straights, waists, SLAB, SLANT, NECK, RES, LAYERS, ALONG, UP } from './v17-mesh.mjs'
+import { makeGround, unheld, holes, slants, sheets, straights, waists, SLAB, SLANT, NECK, RES, ALONG, UP } from './v17-mesh.mjs'
 import { drawn } from './v17-lean.mjs'
 
 const name = process.argv[2]?.startsWith('-') ? 's0' : process.argv[2] ?? 's0', all = process.argv.includes('--list')
@@ -16,7 +16,7 @@ const failed = []
 const say = (ok, what, list = []) => { if (!ok) failed.push(what); console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${what}`); for (const l of all ? list.slice(0, 60) : list.slice(0, 6)) console.log(`          ${l}`) }
 const G = makeGround(`public/world-v17/${name}`), { P, I, N, n, H, FLAG, kind, x0, z0, index } = G
 // A camera in the open air with a clear line to the place, as near the side asked for as there is one.
-const open = (x, y, z) => { const k = cell(x, z); for (let l = 0; k >= 0 && l < LAYERS; l++) if (y > H[k * LAYERS + l] + 0.4 && y < G.CEIL[k * LAYERS + l] - 0.4) return true; return false }
+const open = (x, y, z) => { const k = cell(x, z); if (k >= 0) for (let b = G.FIRST[k]; b < G.FIRST[k + 1]; b++) if (y > H[b] + 0.4 && y < G.CEIL[b] - 0.4) return true; return false }
 const look = (x, y, z, nx = 0.7, nz = 0.7) => {
   const u = Math.atan2(nz, nx), from = (a, far, up) => [x + Math.cos(a) * far, y + far * up, z + Math.sin(a) * far]
   let c = from(u, 18, 1.2)
@@ -30,11 +30,10 @@ const { free, held } = unheld({ ...G, x0: G.index.map.x0, z0: G.index.map.z0 }) 
 {
   const D = [1, N], mark = new Map(); let total = 0
   // A ledge's height is taken between the floors a metre and two back from it, carried on to where each ends: its rounded lip and foot are no part of either.
-  const back = (id, o) => { const g = Math.floor(id / LAYERS), y = [H[id]]; for (let t = 1; t <= 4; t++) { const q = G.near(g + o * t, y[t - 1], 0.35); if (q < 0 || FLAG[q] !== 1) break; y.push(H[q]) } const c = y.length - 1; if (c < 2) return [y[c], 0, c]; const f = c >> 1; return [y[f], Math.max(-0.3, Math.min(0.3, (y[f] - y[c]) / (c - f))), f] }
+  const back = (id, o) => { const g = G.COL[id], y = [H[id]]; for (let t = 1; t <= 4; t++) { const q = G.near(g + o * t, y[t - 1], 0.35); if (q < 0 || FLAG[q] !== 1) break; y.push(H[q]) } const c = y.length - 1; if (c < 2) return [y[c], 0, c]; const f = c >> 1; return [y[f], Math.max(-0.3, Math.min(0.3, (y[f] - y[c]) / (c - f))), f] }
   for (let g = 8 * N; g < n - 8 * N; g++) {
     if (free[g] || g % N < 8 || g % N > N - 9) continue
-    for (let l = 0; l < LAYERS; l++) {
-      const a = g * LAYERS + l
+    for (let a = G.FIRST[g]; a < G.FIRST[g + 1]; a++) {
       if (FLAG[a] !== 1) continue
       for (const o of D) for (const s of [o, -o]) {
         // Out from the foot, until a floor over it.
@@ -44,7 +43,7 @@ const { free, held } = unheld({ ...G, x0: G.index.map.x0, z0: G.index.map.z0 }) 
           const same = G.near(k, H[a], 0.6)
           if (same >= 0 && FLAG[same] === 1) break
           let b = -1
-          for (let q = 0; q < LAYERS; q++) { const id = k * LAYERS + q; if (FLAG[id] === 1 && H[id] > H[a] + 0.6) b = id }
+          for (let id = G.FIRST[k]; id < G.FIRST[k + 1]; id++) if (FLAG[id] === 1 && H[id] > H[a] + 0.6) b = id
           if (b < 0) continue
           const [ya, sa, fa] = back(a, -s), [yb, sb, fb] = back(b, s), d = yb + sb * fb - ya - sa * fa
           if (d < 0.7) break

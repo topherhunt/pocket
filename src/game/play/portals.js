@@ -1,9 +1,10 @@
 // Portals and the travelspace as game rules (design/pocket/systems/v5-client.md §C Portals; 00-requirements.md Portals). Three-free.
 //
-// Each portal carries its biome's element as a rune. A creature of hers that knows a move of that element, cast at the door, opens it for good (`progress.portals`, saved). An opened portal leads into the travelspace, a miniature of the island at 1/SPACE.scale in a place far outside it; from there she travels to any opened portal and lands on real ground beside it. In the travelspace `game.travel` is { from }; the wild and the trainers do not step, and a save holds her beside the portal she entered by.
+// Each portal's seal bears two symbols, an element and a move type. A creature of hers that knows a move of both, cast at the door, opens it for good (`progress.portals`, saved). An opened portal leads into the travelspace, a miniature of the island at 1/SPACE.scale in a place far outside it; from there she travels to any opened portal and lands on real ground beside it. In the travelspace `game.travel` is { from }; the wild and the trainers do not step, and a save holds her beside the portal she entered by.
 //
 // PocketGame.#run routes 'portal-cast', 'portal-enter' and 'portal-travel' here; each throws when its rule is not met, so a refused event is never logged.
 
+import { typeOf } from '../../pocket/moves.js'
 import { MOVES } from '../../pocket/stats.js'
 
 /** How near a portal's centre she must stand to cast at it or enter it, metres. */
@@ -15,19 +16,26 @@ export const LAND_M = 3
 /** The travelspace: the island's metres per travelspace metre and where the island's origin stands in it, far past the sea so no real tile is near. */
 export const SPACE = { scale: 20, x: 6000, z: 6000 }
 
-/** The element of the rune each biome's portals carry. */
-export const PORTAL_RUNE = { forest: 'Flora', swamp: 'Water', canyon: 'Stone', snow: 'Frost', desert: 'Fire', jungle: 'Wind' }
+/** What each portal's seal asks for, [element, move type], by biome and portal: no two alike, drawn from the pairs planned for the 24 doors (design/pocket/architecture/portal-doors.json). The package's portals do not carry their own. */
+export const SEALS = {
+  forest: { portal4: ['Flora', 'afflict'], portal8: ['Water', 'hinder'], portal13: ['Water', 'strike'] },
+  swamp: { portal11: ['Gloom', 'strike'], portal12: ['Water', 'afflict'], portal15: ['Gloom', 'hinder'] },
+  jungle: { portal6: ['Flora', 'strike'], portal7: ['Flora', 'hinder'], portal16: ['Sinew', 'hinder'] },
+  desert: { portal0: ['Stone', 'strike'], portal2: ['Fire', 'afflict'], portal14: ['Venom', 'afflict'] },
+  canyon: { portal1: ['Wind', 'strike'], portal10: ['Wind', 'hinder'], portal17: ['Stone', 'afflict'] },
+  snow: { portal3: ['Sinew', 'strike'], portal5: ['Frost', 'afflict'], portal9: ['Stone', 'ward'] },
+}
 
 /** Travelspace (x, z) of island point (x, z). */
 export const toSpace = (x, z) => ({ x: x / SPACE.scale + SPACE.x, z: z / SPACE.scale + SPACE.z })
 /** Island (x, z) of travelspace point (x, z). */
 export const fromSpace = (x, z) => ({ x: (x - SPACE.x) * SPACE.scale, z: (z - SPACE.z) * SPACE.scale })
 
-/** The rune's element of portal `p` ({ biome }). */
-export function runeOf(p) {
-  const e = PORTAL_RUNE[p.biome]
-  if (e === undefined) throw new Error(`portals: no rune for biome ${p.biome}`)
-  return e
+/** The { element, type } the seal of portal `p` ({ id, biome }) asks for. */
+export function sealOf(p) {
+  const s = SEALS[p.biome]?.[p.id]
+  if (s === undefined) throw new Error(`portals: no seal for ${p.id} in the ${p.biome}`)
+  return { element: s[0], type: s[1] }
 }
 
 const portalOf = (game, id, what) => {
@@ -48,15 +56,15 @@ function atPortal(game, p, what) {
 /** The portal she stands within reach of, or null (always null in the travelspace). */
 export const nearPortal = (game) => (game.travel !== null ? null : game.world.places.portals.find((p) => dist(game, p) <= PORTAL_REACH_M) ?? null)
 
-/** The first move of `creature` ({ moves }) whose element is `element`, or null. */
-export const runeMove = (creature, element) => creature.moves.find((m) => MOVES[m].element === element) ?? null
+/** The first move of `creature` ({ moves }) that `seal` ({ element, type }) answers, or null. */
+export const sealMove = (creature, seal) => creature.moves.find((m) => MOVES[m].element === seal.element && typeOf(MOVES[m]) === seal.type) ?? null
 
-/** The creatures she holds that can cast at `portal` now: `[{ id, move }]` in id order (unspent, knowing a move of its rune's element). */
+/** The creatures she holds that can cast at `portal` now: `[{ id, move }]` in id order (unspent, knowing a move its seal answers). */
 export function casters(game, portal) {
-  const element = runeOf(portal)
+  const seal = sealOf(portal)
   const out = []
   for (const c of game.party.creatures.values()) {
-    const move = c.hp > 0 ? runeMove(c, element) : null
+    const move = c.hp > 0 ? sealMove(c, seal) : null
     if (move !== null) out.push({ id: c.id, move })
   }
   return out
@@ -87,10 +95,10 @@ export const PORTAL_EVENTS = {
     const c = game.party.get(ev.creature)
     if (c.hp <= 0) throw new Error(`portal-cast: ${c.id} is spent`)
     if (!c.moves.includes(ev.move)) throw new Error(`portal-cast: ${c.form} does not know ${ev.move}`)
-    const element = runeOf(p), got = MOVES[ev.move].element
-    if (got !== element) throw new Error(`portal-cast: ${ev.move} is ${got}, the rune of ${p.id} is ${element}`)
+    const seal = sealOf(p), { element } = MOVES[ev.move], type = typeOf(MOVES[ev.move])
+    if (element !== seal.element || type !== seal.type) throw new Error(`portal-cast: ${ev.move} is ${element} ${type}, the seal of ${p.id} asks for ${seal.element} ${seal.type}`)
     game.progress.portals.add(p.id)
-    return { element }
+    return seal
   },
   'portal-enter': (game, ev) => {
     const p = portalOf(game, ev.id, 'portal-enter')

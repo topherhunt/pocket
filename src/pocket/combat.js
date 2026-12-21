@@ -64,8 +64,7 @@ export const NEAR_BEST = 0.1
 export const TEMPERAMENT_FLEE = { cautious: 1.2, cunning: 0.7, fierce: 0.3 }
 const POTION_BELOW = 0.35
 const POTION_HEALS = 0.5
-export const TRUST_STAYS = 1 // a foe at full Respect for a player has this much less urge to flee, and this much more to Hold (combat.md, Wild AI)
-export const TRUST_HOLDS = 1
+export const TRUST_STAYS = 1 // a foe at full Respect for a player has this much less urge to flee; it fights no less hard for it (combat.md, Wild AI)
 export const PLAYER_HP = 100 // src/v2/vitals.js MAX_HP
 export const PLAYER_HIT = { H: 5, C: 10, S: 20, F: 35, A: 50 }
 export const PLAYER_CAP = 50
@@ -303,7 +302,7 @@ export function score(fight, c) {
       out.push({ action: { kind: 'move', move: move.name, target }, score: v - cost })
     }
   }
-  out.push({ action: { kind: 'hold' }, score: (Math.min(HOLD_STAMINA, STAMINA - c.stamina) / STAMINA) * (legalMoves(c).some((m) => m.power > 0) ? 0.5 : 3) + (c.side === 'wild' ? trustOf(fight, c) * TRUST_HOLDS : 0) })
+  out.push({ action: { kind: 'hold' }, score: (Math.min(HOLD_STAMINA, STAMINA - c.stamina) / STAMINA) * (legalMoves(c).some((m) => m.power > 0) ? 0.5 : 3) })
   if (c.side === 'wild') {
     const mine = standing(fight, 'wild').reduce((s, f) => s + f.hp / f.maxHp, 0) / standing(fight, 'wild').length
     const theirs = foes.length ? foes.reduce((s, f) => s + f.hp / f.maxHp, 0) / foes.length : 0
@@ -492,7 +491,7 @@ export function resolveRound(fight, picks) {
   for (const p of players) if (!p.flee && !p.tame) for (const id of picks.get(p.id).calls || []) call(fight, p, id, say)
   for (const x of acts) x.tie = draw(fight)
   for (const x of acts) if (x.c.advantage?.first && x.phase !== 4) x.phase = -1
-  for (const { c, a } of acts) if (a.kind === 'hold' && c.owner !== null && !(c.status.sleep >= fight.round)) c.defends = fight.round // from the round's start, so it halves a faster foe's blow too; a wild creature's Hold is trust, not bracing
+  for (const { c, a } of acts) if (a.kind === 'hold' && c.owner !== null && !(c.status.sleep >= fight.round)) c.defends = fight.round // from the round's start, so it halves a faster foe's blow too; a wild creature that Holds only catches its breath
   acts.sort((x, y) => x.phase - y.phase || speedOf(y.c) - speedOf(x.c) || x.tie - y.tie)
 
   for (const p of players) if (fight.kind === 'wild' && !p.flee) {
@@ -565,7 +564,7 @@ const phaseOf = (c, a) => {
   return m.power === 0 ? 0.25 : m.prio ? 0.5 : m.slow ? 2 : c.status.root ? 1.5 : 1
 }
 
-// Respect earned from `w` shrinks as it stands above her strongest out, by the rule that shrugs off effects (good manners do not impress what can kill you, and Trust then never lets it Hold), and grows as it stands below (respect.md, Wild creatures).
+// Respect earned from `w` shrinks as it stands above her strongest out, by the rule that shrugs off effects (good manners do not impress what can kill you), and grows as it stands below (respect.md, Wild creatures).
 function bump(fight, w, playerId, by) {
   if (playerId === null) return
   const r = fight.wildRespect.get(w.id)

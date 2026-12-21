@@ -1,6 +1,6 @@
 // The Vault door and the portals (design/pocket/systems/v5-client.md §C Vault and Portals). Old Ones architecture is angular dark-gray stone with glowing runes and cracks, not metal (00-requirements.md Portals, C16): faceted geometry with per-facet vertex shade, a generated grain map and a generated rune/crack emissive map, all deterministic. Two draws for the door (frame, slab) and two per portal (ring, pane).
 
-import { runeOf } from '../play/portals.js'
+import { sealOf } from '../play/portals.js'
 
 /** The hook for a portal's looped hum; the sound itself is not built. */
 export const silentHum = { start() {}, stop() {} }
@@ -157,25 +157,25 @@ function diamondPane(THREE) {
 
 // The door: two leaves, each a quadrangle rising from its outer edge to the peak along the split, hinged at the outer edge.
 const LEAF = { w: 5.5, outer: 9, peak: 14, thick: 0.8 }
-/** Where the three plates sit on a leaf, outer edge to split as a share of its width and metres up. */
-const PLATE_AT = [[0.27, 3.2], [0.73, 3.2], [0.72, 7.6]]
-const PLATE_M = 2.7
+/** The six plates stand on the corners of a flat-topped hexagon round the middle of the split, so none crosses it: `r` metres from its centre `y` metres up, each `size` square. Slots run anticlockwise from the upper left, three to a leaf. */
+export const PLATES = { r: 3.1, y: 5.9, size: 2.7 }
+/** Slot `k`'s plate as [metres right of the split, metres up]. */
+export const plateAt = (k) => { const a = (2 + k) * Math.PI / 3; return [PLATES.r * Math.cos(a), PLATES.y + PLATES.r * Math.sin(a)] }
 const SWING_OPEN_RAD = 1.9
 const SWING_RAD_S = 0.6
 const GLOW_S = 2.4
 
-// One quad per plate per face. A picture's texels are stored top row first, so its top is v = 0.
+// One quad per plate per face. A picture's texels are stored top row first, so its top is v = 0; it shows the creature facing right, so the right leaf's are mirrored and all six face the split.
 function plateGeometry(THREE, plates, firstSlot, side) {
   const pos = [], uv = [], slot = [], layer = [], index = []
   plates.forEach((p, k) => {
-    const [share, y] = PLATE_AT[k]
-    const x = side * LEAF.w * share
+    const [wx, y] = plateAt(firstSlot + k), x = wx + side * LEAF.w
     for (const face of [1, -1]) {
       const n = pos.length / 3
       const z = face * (LEAF.thick / 2 + 0.02)
       for (const [u, v] of [[0, 1], [1, 1], [1, 0], [0, 0]]) {
-        pos.push(x + (u - 0.5) * PLATE_M * face, y + (0.5 - v) * PLATE_M, z)
-        uv.push(u, v); slot.push(firstSlot + k); layer.push(p.layer)
+        pos.push(x + (u - 0.5) * PLATES.size * face, y + (0.5 - v) * PLATES.size, z)
+        uv.push(side * face > 0 ? u : 1 - u, v); slot.push(firstSlot + k); layer.push(p.layer)
       }
       index.push(n, n + 1, n + 2, n, n + 2, n + 3)
     }
@@ -189,7 +189,7 @@ function plateGeometry(THREE, plates, firstSlot, side) {
   return g
 }
 
-// The far cards themselves, read from the shared pool's stack: black until the slot's glow is set, then a pulsing green.
+// The far cards themselves, read from the shared pool's stack: a black silhouette until the slot's glow is set, then the creature in pulsing green.
 function plateMaterial(THREE, pics) {
   return new THREE.ShaderMaterial({
     uniforms: { uPics: { value: pics }, uGlow: { value: new Float32Array(6) }, uPulse: { value: 0 } },
@@ -215,9 +215,8 @@ function plateMaterial(THREE, pics) {
       void main() {
         vec4 t = texture(uPics, vec3(vUv, floor(vLayer + 0.5)));
         if (t.a < 0.5) discard;
-        vec3 black = t.rgb * 0.06;
         vec3 green = vec3(0.2, 1.0, 0.42) * (0.45 + 1.1 * uPulse) * (0.45 + dot(t.rgb, vec3(0.5, 0.8, 0.3)));
-        gl_FragColor = vec4(mix(black, green, vGlow), 1.0);
+        gl_FragColor = vec4(mix(vec3(0.0), green, vGlow), 1.0);
         #include <colorspace_fragment>
       }`,
   })
@@ -250,7 +249,7 @@ function vaultDoor(THREE, stone, plates, pics) {
 
 /**
  * Adds the Vault door (when `world.places.vault` is not null) and one diamond doorway per `places.portals` to `scene`, each facing its room's centre (the way in from the exits).
- * `open` is `{ vault: () => boolean, portal: (id) => boolean }` (installVault's vaultOpen; whether portal `id` is in progress.portals); each portal's runes and pane take the colour of its biome's element (`RUNE_COLOR`); `door` is `{ plates: [{ biome, layer }], pics, touched: () => Set of biomes }`, the six far cards as layers of the array texture `pics`; `hum` is silentHum's shape.
+ * `open` is `{ vault: () => boolean, portal: (id) => boolean }` (installVault's vaultOpen; whether portal `id` is in progress.portals); each portal's runes and pane take the colour of its seal's element (`RUNE_COLOR`); `door` is `{ plates: [{ biome, layer }], pics, touched: () => Set of biomes }`, the six far cards as layers of the array texture `pics`; `hum` is silentHum's shape.
  * Returns `{ group, vault, portals: Map id -> Group, stone: { door, portal, each: Map id -> the portal's own stone }, update(dt, x, z), dispose() }` with (x, z) her position. Shut, a portal's runes and dark pane pulse dimly (the hum); open, its runes burn steady and its pane glows, each portal on its own. A portal farther than `drawM` is hidden; the door's leaves swing back when open.
  */
 export function mountLandmarks({ THREE, scene, world, open, door: plated, hum = silentHum, drawM = Infinity }) {
@@ -275,7 +274,7 @@ export function mountLandmarks({ THREE, scene, world, open, door: plated, hum = 
   for (const p of world.places.portals) {
     const g = new THREE.Group()
     g.name = `portal-${p.id}`
-    const tint = RUNE_COLOR[runeOf(p)]
+    const tint = RUNE_COLOR[sealOf(p).element]
     const own = stone.portal.clone()
     own.emissive.setHex(tint)
     stone.each.set(p.id, own)

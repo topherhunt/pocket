@@ -45,7 +45,7 @@ import { mountLandmarks } from '../world/landmarks.js'
 import { mountTravelspace } from '../world/travelspace.js'
 import { buildModel, modelGround } from '../world/travel-model.js'
 import { decodeMesh, dequantize } from '../../world/mesh.js'
-import { LAND_M, TRAVEL_REACH_M, casters, nearPortal, runeOf, toSpace } from './portals.js'
+import { LAND_M, TRAVEL_REACH_M, casters, nearPortal, sealOf, toSpace } from './portals.js'
 import { SELECT } from '../world/select.js'
 import { riteHermit } from './rite.js'
 import { WILD as SPAWN } from '../../pocket/wild-world.js'
@@ -171,7 +171,7 @@ export async function mountPlay(ctx) {
   const landReady = (p) => landTiles(p).every((t) => tiles.has(tileName(t.i, t.j)))
   const portalName = (p) => `the ${p.biome} portal`
 
-  // At a door: cast at a shut rune or enter an open one. In the travelspace: travel to an opened portal within reach, or back the way she came.
+  // At a door: cast at a shut seal or enter an open one. In the travelspace: travel to an opened portal within reach, or back the way she came.
   const portalOffers = (out) => {
     const { portals } = game.progress
     if (game.travel !== null) {
@@ -188,10 +188,10 @@ export async function mountPlay(ctx) {
     const p = nearPortal(game)
     if (p === null) return
     if (portals.has(p.id)) { out.set('portal-enter', { label: 'Enter the portal', detail: '', enabled: true, run: () => (game.apply({ type: 'portal-enter', id: p.id }), { name: 'The portal', text: 'The doorway takes you into the travelspace.' }) }); return }
-    const element = runeOf(p)
+    const seal = sealOf(p), asks = `${seal.element} ${seal.type}`
     const who = casters(game, p)
-    if (who.length === 0) out.set('portal-rune', { label: `The door bears the rune of ${element}`, detail: `no creature of yours knows a ${element} move`, enabled: false })
-    for (const c of who) out.set(`portal-cast:${c.id}`, { label: `${game.party.get(c.id).form} casts ${c.move}`, detail: element, enabled: true, run: () => (game.apply({ type: 'portal-cast', id: p.id, creature: c.id, move: c.move }), { name: 'The portal', text: `The rune of ${element} answers. The door is open to you, for good.` }) })
+    if (who.length === 0) out.set('portal-rune', { label: `The seal asks for ${asks}`, detail: 'no creature of yours knows such a move', enabled: false })
+    for (const c of who) out.set(`portal-cast:${c.id}`, { label: `${game.party.get(c.id).form} casts ${c.move}`, detail: asks, enabled: true, run: () => (game.apply({ type: 'portal-cast', id: p.id, creature: c.id, move: c.move }), { name: 'The portal', text: `Both symbols flare: ${asks}. The door is open to you, for good.` }) })
   }
 
   // What she can do where she stands besides talking: id -> { label, detail, enabled, run() -> { name, text } }.

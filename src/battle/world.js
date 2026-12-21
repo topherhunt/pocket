@@ -192,3 +192,17 @@ export async function loadWorld({ renderer, scene }) {
     },
   }
 }
+
+/** Open ground to fight on with trees round it, near the middle of the slice: { x, z }. */
+export function clearing({ ground, square, trunks }) {
+  const c = square.x + square.size / 2, d = square.z + square.size / 2
+  let best = null
+  for (let i = 0; i < 400; i++) {
+    const a = i * 2.4, r = 3 * Math.sqrt(i), x = c + Math.cos(a) * r, z = d + Math.sin(a) * r, y = ground.heightAt(x, z)
+    let open = 0
+    for (let k = 0; k < 60; k++) { const px = x + Math.cos(k) * (2 + k / 4), pz = z + Math.sin(k) * (2 + k / 4); if (ground.free(px, pz) && Math.abs(ground.heightAt(px, pz) - y) < 1.2) open++ }
+    const near = trunks.filter((t) => Math.hypot(t.x - x, t.z - z) < 32).length, score = open + Math.min(30, near) - r / 40
+    if (!best || score > best.score) best = { x, z, score }
+  }
+  return { x: best.x, z: best.z }
+}

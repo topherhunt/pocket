@@ -1,6 +1,6 @@
 // The travelspace as a mesh (design/pocket/systems/v5-client.md §C Portals): the island model from travel-model.js as one vertex-coloured draw, and every portal as a small Old Ones doorway (dark angular stone, a rune inlay in its element's colour) in a second draw. A portal's inlay and pane burn once opened and are dark before; the doorways stand at their real positions at 1/SPACE.scale. About 7k triangles in two draws.
 
-import { SPACE, runeOf } from '../play/portals.js'
+import { SPACE, sealOf } from '../play/portals.js'
 import { RUNE_COLOR } from './landmarks.js'
 import { modelHeight } from './travel-model.js'
 
@@ -93,7 +93,7 @@ export function mountTravelspace({ THREE, scene, world, model, opened }) {
       if (box === undefined) throw new Error(`mountTravelspace: portal ${p.id} room ${p.room} has no bounds`)
       const x = p.x / SPACE.scale + SPACE.x - model.ox, z = p.z / SPACE.scale + SPACE.z - model.oz
       const yaw = Math.atan2((box.x0 + box.x1) / 2 - p.x, (box.z0 + box.z1) / 2 - p.z)
-      const d = doorway(THREE, [x, modelHeight(model, x + model.ox, z + model.oz) + DOOR_R, z], yaw, set.has(p.id), runeOf(p))
+      const d = doorway(THREE, [x, modelHeight(model, x + model.ox, z + model.oz) + DOOR_R, z], yaw, set.has(p.id), sealOf(p).element)
       pos.push(...d.pos)
       col.push(...d.col)
     }

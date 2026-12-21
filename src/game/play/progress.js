@@ -8,7 +8,7 @@ export class Progress {
     this.guardians = new Set()
     this.locks = new Set()
     this.touched = new Set() // the biomes whose apex has touched the Vault's door
-    this.portals = new Set() // ids of the portals opened by casting at their runes (portals.js)
+    this.portals = new Set() // ids of the portals opened by casting at their seals (portals.js)
     this.medals = new Set() // forts and labyrinths cleared (medal-sites.js)
     this.gates = {} // quest number -> { step, got, wave } (gate-quests.js)
   }

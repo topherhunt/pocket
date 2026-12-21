@@ -14,7 +14,7 @@ Trellis does not carry the violet reliably: it smeared the portal's runes and pa
 
 A giant rough-cut gem on or near the highest peak, roughly the map's centre: a few huge flat facets, somewhat taller than it is wide, its roof one slanted cut, ominous and foreboding. The look is `vault-gem-door`. It is at least as deep as it is wide, with one doorway, on the front. **(proposal)** 90 m tall, 56 wide and 62 deep, with a door about 15 m tall at its foot, a sixth of its height. Trellis made it 30 m deep with a second doorway on the back: `vault.py` stretches only what lies behind the front door, so the doorframe keeps its shape, and walls the back one up. The inside need not fit it: the door leads to another plane.
 
-**The door** (2026-11-04): two trapezoids, or angled quadrangles, narrower at the top than the foot as in `vault-wedge`, that rise to a peak along the split, carrying the six apex creatures as darkened marks that glow green once each tamed apex has touched it. The mesh leaves the leaves plain: the marks are decals Topher adds, since they glow and change.
+**The door** (2026-11-04): two trapezoids, or angled quadrangles, narrower at the top than the foot as in `vault-wedge`, that rise to a peak along the split, carrying the six apex creatures as black silhouettes seen from the side, each pulsing green once that tamed apex has touched it. They are the apexes' own far cards painted black, in a flat-topped hexagon so that none lies across the crack: three to a leaf, all facing it. The mesh leaves the leaves plain. The game's stand-in door has them now (`src/game/world/landmarks.js` `plateAt`), and `tmp/old-ones-view/index.html` shows them on the shipped mesh, whose door is a little larger: a hexagon of 3.1 m radius centred 6.1 m up, each picture 2.8 m.
 
 Siting is built: `siteVault` takes the highest flat, dry bench she can walk to (`../systems/corruption.md` "The Vault"). Inside are the hall, the keystone's ledge and the seed well; the archive's six wings and central archive are proposed in `../quests/ending.md`.
 
@@ -22,15 +22,15 @@ Siting is built: `siteVault` takes the highest flat, dry bench she can walk to (
 
 Every portal is the same mesh: two jambs and a lintel that rises 45 degrees from each side to a point at the centre, as if someone started a house with the doorframe and never built the rest, shut by two stone leaves that fill the frame to its point and meet at a vertical split. It stands in a glade, a forest, on a mountain or in the desert, inexplicable. The look is `portal-split-hex`: one raised hexagonal seal across the split, its two halves empty for the two symbols.
 
-**(proposal)** An opening about 2.6 m wide, the jambs 3.2 m tall and the peak at 4.6 m, wide enough for a mid-sized creature to follow her through. The seals' faces are left blank for decals, since the two symbols differ by portal.
+**(proposal)** An opening about 2.6 m wide, the jambs 3.2 m tall and the peak at 4.6 m, wide enough for a mid-sized creature to follow her through. The seal's face is left blank for decals, since the two symbols differ by portal.
 
 The v5 client has the rules and the travelspace (`../systems/v5-client.md` "Portals"); it draws each portal as a code-built diamond, which this mesh replaces.
 
 ### The seal
 
-Two symbols are carved on each door, one for an element and one for a type of move. Bring a creature that knows a move of both, cast it on the door, and it opens for you. No two doors ask for the same pair, so you keep changing who you bring; the element fits the door's biome, and at least two moves answer every pair.
+Two symbols are carved in each door's seal, the element in its left half and the type of move in its right. Bring a creature that knows a move of both, cast it on the door, and it opens for you. No two doors ask for the same pair, so you keep changing who you bring; the element fits the door's biome, and at least two moves answer every pair.
 
-Built so far is the older rule, one element per biome and any move of it (`src/game/play/portals.js`).
+The game checks both (`src/game/play/portals.js`, gate `scripts/check-game-portals.mjs`). The 42-room island has 18 portals, three to a biome, and each takes one of its biome's four pairs from the plan until the 24 doors are placed.
 
 A move has exactly one element but no type by name, so its fields sort the 109 moves into four:
 
@@ -93,9 +93,9 @@ On the current bake 177 rooms qualify. The southwest lobe and the far north coas
 
 Through an open portal is the travelspace: the island scaled down 20x, with a full-size copy of every portal standing at its place. Walk through an opened one to come out at that portal; the unopened stand shut.
 
-## Other relics to place (proposal)
+## Other relics to place
 
-What the lore already asks for, by how much it would need built:
+Topher likes these: exciting but optional, after the pieces the game needs to work (`../roadmap.md` "The game content placer"). What the lore already asks for, by how much it would need built:
 
 1. **Builder ruins**, a major point of interest (`../systems/room-content.md`), one look across all biomes, overgrown per biome (`../workstreams/architecture.md` deliverable 6). The jungle's are temple-like (§2), and Greatcoil's eggs lie in them (`../quests/apex.md`); the Leafkin know where they are. A kit of 6 to 8 meshes in the one stone, arranged per site: a broken wall cut on a slant, a toppled monolith shard, a stair of slabs, a fallen portal frame, a sunken paved floor, a pillar stump. The old concepts in `../art/architecture/builder-ruin-*.jpg` predate this stone.
 2. **The Vault's buried road**, which the Leafkin know the start of (§7, `../quests/spine.md`): slabs of paving surfacing through the forest floor, and a waymarker shard, a small cousin of the Vault, every hundred metres or so up to the massif. Two or three meshes, repeated.

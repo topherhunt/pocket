@@ -232,7 +232,7 @@ armed(() => {
   A.apply({ type: 'door-touch', id: [...A.party.creatures.values()].find((c) => c.form === APEXES[0].form).id })
   A.apply({ type: 'vault-open' })
   const door = portals.find((p) => casters(A, p).length > 0)
-  check(door !== undefined, 'a creature of the late game party knows a move of some portal rune', [...A.party.creatures.values()].map((c) => `${c.form}: ${c.moves.join('/')}`).join('; '))
+  check(door !== undefined, 'a creature of the late game party knows a move that answers some portal\'s seal', [...A.party.creatures.values()].map((c) => `${c.form}: ${c.moves.join('/')}`).join('; '))
   A.teleport(door.x, door.y, door.z)
   const { id: caster, move } = casters(A, door)[0]
   A.apply({ type: 'portal-cast', id: door.id, creature: caster, move })

@@ -122,7 +122,7 @@ function ease({ w, room }, firm, by, k, d) {
   const R = Math.ceil(Math.abs(d) / EASE / RES)
   for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const l = k + b * w + a, v = Math.abs(d) - Math.hypot(a, b) * RES * EASE; if (v > 0 && room[l] === room[k] && !firm[l] && v > Math.abs(by.get(l) ?? 0)) by.set(l, Math.sign(d) * v) }
 }
-/** Widens what the mesh, which follows the floors within a hand's breadth, could make a way of between places the walk keeps apart: a slot a stride crosses, by a cell each side, and a step just over a climb, half from each side. Returns the ledges to go on with and how many. */
+/** Widens what the mesh, which follows the floors within a hand's breadth, could make a way of between places the walk keeps apart: a slot a stride crosses, by a cell each side, and a step just over a climb, half from each side, or where both are firm and no slide, as if neither were. Returns the ledges to go on with and how many. */
 export function part(G, E, Z, firm) {
   const { w, n, y, room, wl } = G, by = new Map(), sunk = new Map()
   for (let k = 2 * w; k < n - 2 * w; k++) if (Z.of[k] >= 0) for (const [o, ...mid] of [[2, 1], [2 * w, w], [w + 2, 1, w + 1], [2 - w, 1, 1 - w], [2 * w + 1, w, w + 1], [2 * w - 1, w, w - 1]]) {
@@ -135,11 +135,12 @@ export function part(G, E, Z, firm) {
   let count = 0
   for (let k = 0; k < n - w; k++) for (const l of [k + 1, k + w]) {
     const d = Math.abs(y[k] - y[l]), need = CLEAR - d, p = Z.of[k], q = Z.of[l]
-    if (p < 0 || q < 0 || p === q || d < UP || need <= 0.01 || (firm[k] && firm[l])) continue
-    const [hi, lo] = y[k] > y[l] ? [k, l] : [l, k]
+    if (p < 0 || q < 0 || p === q || d < UP || need <= 0.01) continue
+    const [hi, lo] = y[k] > y[l] ? [k, l] : [l, k], still = firm[k] && firm[l] ? G.slide : firm
+    if (still[hi] && still[lo]) continue
     count++
-    if (!firm[hi]) ease(G, firm, by, hi, firm[lo] ? need : need / 2)
-    if (!firm[lo]) ease(G, firm, by, lo, firm[hi] ? -need : -need / 2)
+    if (!still[hi]) ease(G, still, by, hi, still[lo] ? need : need / 2)
+    if (!still[lo]) ease(G, still, by, lo, still[hi] ? -need : -need / 2)
   }
   for (const [k, d] of by) y[k] += d
   return { E, count }

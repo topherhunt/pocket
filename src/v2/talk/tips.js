@@ -88,7 +88,7 @@ const ENTRIES = [
     raise: [['full-pocket', (s) => s.held > 0 && s.free === 0, { held: 2, free: 0, slots: 2 }]] },
 
   // -- elements and moves -----------------------------------------------------------------------------
-  { id: 'element-chart', topic: 'elements', say: 'Every creature has an element. A move strong against the foe\'s element hits twice as hard, and a weak one half. Ask what a beast is weak to before you pick a fight.', by: ['hunter', 'trapper', 'alchemist', 'skald', 'cls:guard'],
+  { id: 'element-chart', topic: 'elements', say: 'Every creature has an element. A move strong against the foe\'s element hits three times as hard, and a weak one only a third. Ask what a beast is weak to before you pick a fight.', by: ['hunter', 'trapper', 'alchemist', 'skald', 'cls:guard'],
     raise: [['has-creature', (s) => s.held > 0 && s.danger > 0.1, { held: 1, danger: 0.2 }]] },
   { id: 'move-relearn', topic: 'elements', say: 'The creature handler in some towns will teach a creature a move again, for a fee by how far it has grown. Cheap for a young one, dear for an old.', by: ['shepherd', 'farmer', 'innkeeper', 'jarlsthane'],
     raise: [['coin-in-town', (s) => s.held > 0 && s.coins >= 30 && s.townReached, { held: 1, coins: 40 }]] },

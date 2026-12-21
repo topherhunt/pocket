@@ -20,30 +20,30 @@ function around({ pos, idx }, near) {
   for (let t = 0; t < idx.length; t += 3) if (on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]]) I.push(idx[t], idx[t + 1], idx[t + 2])
   return compact(pos, Uint32Array.from(I))
 }
-/** The mesh reduced by err, only where free(x, y, z) and off the floors. */
-function reduce(mesh, err, free) {
-  const keep = floors(mesh), P = mesh.pos
+/** The mesh reduced by err, only where free(x, y, z) and off what `stay` marks. */
+function reduce(mesh, err, free, stay = floors) {
+  const keep = stay(mesh), P = mesh.pos
   for (let v = 0; v < keep.length; v++) { const f = free(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); keep[v] = f === 2 || (f && !keep[v]) ? 0 : 1 }
   return decimate(mesh, err, false, keep)
 }
 
-/** The mesh with its straight walls cracked. bad: where no crack may go. at: look round these points first; the last look is over the whole mesh, as a wall of large faces may run on past what was looked round. Returns { mesh, made: where the cracks are, left: the walls nothing fits on }. */
-export function crack(mesh, held, bad, at = null) {
+/** The mesh with its straight walls cracked. bad: where no crack may go. held: as unheld() has it. tight(x, y, z): whether a point is in a tunnel. may: as chip() has it. stay: marks the points that no crack moves and no reducing takes. at: look round these points first; the last look is over the whole mesh, as a wall of large faces may run on past what was looked round. Returns { mesh, made: where the cracks are, left: the walls nothing fits on }. */
+export function crack(mesh, bad, { held, tight, may, stay = floors }, at = null) {
   const made = []
   let left = []
   for (let c = 0; c < CRACKS.rounds; c++) {
     const part = at ? around(mesh, about(at, ROUND.look)) : mesh, [walls, gate] = [CRACKS, {}].map((how) => { const { along, up } = straights({ P: part.pos, I: part.idx }, held, how); return [...along, ...up] })
     walls.push(...gate.filter((g) => !walls.some((w) => Math.hypot(...g.at.map((v, q) => v - w.at[q])) < CRACKS.apart)))
-    const done = chip(mesh, walls, floors(mesh), [...bad, ...made.slice(-CRACKS.bar).flat()])
+    const done = chip(mesh, walls, stay(mesh), [...bad, ...made.slice(-CRACKS.bar).flat()], tight, may)
     left = walls.map((w) => w.at); made.push(done.made)
     if (!done.made.length) { if (!at) break; at = null; continue }
     const by = about(done.made, ROUND.loose)
-    mesh = reduce(done.mesh, ROCK, (x, y, z) => by(x, z)); at = [...left, ...done.made]
+    mesh = reduce(done.mesh, ROCK, (x, y, z) => by(x, z), stay); at = [...left, ...done.made]
   }
   return { mesh, made: made.flat(), left }
 }
 
-/** The mesh with the shelves at these points pressed into their walls. plan(x, y, z): whether the plan has a floor there. */
+/** The mesh with the shelves at these points pressed into their walls. plan(x, y, z): whether the plan has a floor there, or a tunnel. */
 export function press(mesh, shelves, err, plan) {
   const by = shelves.map((p) => about([p], ROUND.press))
   return reduce(mesh, err, (x, y, z) => (by.some((f, i) => f(x, z) && Math.abs(y - shelves[i][1]) < ROUND.tall) && !plan(x, y, z) ? 2 : 0))

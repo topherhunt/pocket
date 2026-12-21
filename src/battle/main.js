@@ -7,10 +7,11 @@ import { glowTime } from '../creature-glow.js'
 import { CHASE_CHANCE } from '../pocket/encounter.js'
 import { FORMS, MOVES } from '../pocket/stats.js'
 import { typeOf } from '../pocket/moves.js'
-import { loadWorld } from './world.js'
+import { clearing, loadWorld } from './world.js'
 import { loadBodies, portrait } from './actor.js'
 import { Ring } from './ring.js'
 import { Panel } from './panel.js'
+import { loadIcons } from './icons.js'
 import { Overlay } from './overlay.js'
 import { Fx } from './fx.js'
 import { Sound } from './sound.js'
@@ -29,23 +30,13 @@ const scene = new THREE.Scene(), rig = new THREE.Group()
 rig.add(camera)
 scene.add(rig)
 const desk = createDesktop(renderer.domElement), sound = new Sound()
-const [world, bodies] = await Promise.all([loadWorld({ renderer, scene }), loadBodies(), sound.load()])
+const [world, bodies] = await Promise.all([loadWorld({ renderer, scene }), loadBodies(), sound.load(), loadIcons()])
 const { ground } = world
+const eye = new THREE.Vector3(), look = new THREE.Vector3(), way = new THREE.Vector3()
 
 // --- her ----------------------------------------------------------------------------------------------------------------
 const player = { x: 0, y: 0, z: 0, yaw: 0 }
-{ // a clearing: open ground to fight on, with trees round it
-  const c = world.square.x + world.square.size / 2, d = world.square.z + world.square.size / 2
-  let best = null
-  for (let i = 0; i < 400; i++) {
-    const a = i * 2.4, r = 3 * Math.sqrt(i), x = c + Math.cos(a) * r, z = d + Math.sin(a) * r, y = ground.heightAt(x, z)
-    let open = 0
-    for (let k = 0; k < 60; k++) { const px = x + Math.cos(k) * (2 + k / 4), pz = z + Math.sin(k) * (2 + k / 4); if (ground.free(px, pz) && Math.abs(ground.heightAt(px, pz) - y) < 1.2) open++ }
-    const near = world.trunks.filter((t) => Math.hypot(t.x - x, t.z - z) < 32).length, score = open + Math.min(30, near) - r / 40
-    if (!best || score > best.score) best = { x, z, score }
-  }
-  Object.assign(player, { x: best.x, z: best.z })
-}
+Object.assign(player, clearing(world))
 function walk(dx, dz) {
   const ok = (x, z) => ground.free(x, z) && ground.inside(x, z, 3) && ground.heightAt(x, z) - ground.heightAt(player.x, player.z) <= CLIMB * 1.3 * Math.hypot(x - player.x, z - player.z) + 0.02
   if (ok(player.x + dx, player.z + dz)) { player.x += dx; player.z += dz } else if (ok(player.x + dx, player.z)) player.x += dx; else if (ok(player.x, player.z + dz)) player.z += dz
@@ -59,7 +50,8 @@ pouch.rotation.x = 0.25
 pouch.scale.setScalar(0.8)
 const pictures = new Map(), portraits = (form) => { if (!pictures.has(form)) pictures.set(form, portrait(renderer, bodies, form)); return pictures.get(form) }
 const panel = new Panel(scene), ring = new Ring(scene, ground), overlay = new Overlay(scene), fx = new Fx(scene, ground, world.sun)
-const director = new Director({ scene, bodies, ground, panel, ring, overlay, fx, sound, pouch, player, portraits, moves: MOVES })
+await fx.load(sound)
+const director = new Director({ scene, bodies, ground, panel, ring, overlay, fx, sound, pouch, player, eye, portraits, moves: MOVES, warm: (pairs) => fx.warm(renderer, camera, pairs) })
 
 // --- pointing -----------------------------------------------------------------------------------------------------------
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(9, 9)
@@ -124,6 +116,7 @@ $('#level').onchange = (e) => { sim.level = Math.min(100, Math.max(1, Number(e.t
 $('#under').onchange = (e) => { sim.under = Number(e.target.value) || 0; begin() }
 $('#sight').oninput = (e) => { director.sight = Number(e.target.value); $('#sight-m').textContent = `${director.sight} m` }
 $('#chase').onchange = (e) => { director.chase = { temper: undefined, always: 1, never: 0 }[e.target.value] }
+$('#leave').onchange = (e) => { director.forced = e.target.value === 'held' }
 $('#slow').oninput = (e) => { sim.slow = Number(e.target.value); $('#slow-x').textContent = `${sim.slow}x` }
 $('#again').onclick = begin
 $('#skip').onclick = () => { if (director.state === 'roam') director.cut(director.come) }
@@ -139,7 +132,6 @@ $('#play-back').onclick = () => director.demo($('#move').value, null, true)
 $('#fold').onclick = () => $('#sim').classList.toggle('folded')
 
 // --- the frame ----------------------------------------------------------------------------------------------------------
-const eye = new THREE.Vector3(), look = new THREE.Vector3(), way = new THREE.Vector3()
 let last = performance.now(), still = null
 function frame(t) {
   const real = Math.min(0.1, (t - last) / 1000), xr = renderer.xr.isPresenting
@@ -149,7 +141,7 @@ function frame(t) {
   renderer.render(scene, camera)
 }
 function step(real, xr) {
-  const hurry = (held || desk.keys.has('KeyF')) && !panel.mesh.visible
+  const hurry = (held || desk.keys.has('KeyF')) && !director.onPress
   const dt = real * sim.slow * (hurry ? HURRY : 1)
   sound.speed = Math.max(0.35, sim.slow)
   const { move, strafe } = xr ? sticks() : desk.intent(), fast = xr || desk.keys.has('ShiftLeft') || desk.keys.has('ShiftRight') ? RUN : WALK
@@ -168,7 +160,7 @@ function step(real, xr) {
   if (!xr) { camera.position.set(0, EYE_M, 0); camera.rotation.set(desk.pitch, 0, 0) }
   camera.getWorldDirection(way)
   const f = Math.hypot(way.x, way.z) || 1, n = Math.max(1, Math.hypot(move, strafe)), v = (fast * real) / n
-  if (move || strafe) walk(((way.x * move - way.z * strafe) / f) * v, ((way.z * move + way.x * strafe) / f) * v)
+  if ((move || strafe) && !director.yank) walk(((way.x * move - way.z * strafe) / f) * v, ((way.z * move + way.x * strafe) / f) * v)
   const g = ground.heightAt(player.x, player.z)
   player.y += (g - player.y) * Math.min(1, real * 12)
   player.yaw = Math.atan2(-way.x, -way.z)
@@ -180,7 +172,7 @@ function step(real, xr) {
   glowTime.value += real
   aim()
   panel.point(ray)
-  panel.update(real)
+  panel.update(real, eye)
   director.update(dt)
   ring.update(dt, director.now)
   fx.update(dt)

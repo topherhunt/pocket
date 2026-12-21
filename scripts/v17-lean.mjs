@@ -5,7 +5,6 @@ import { RES } from '../src/v17/relief.js'
 const LEAST = 8, EVERY = 7 // the lowest wall sampled (m), and one in how many
 const HI = 0.08, LO = 0.9 // the shares of the way down between which a wall's run is taken: its rounded rim and foot are no part of it
 const CLEAR = 3, REACH = 24 // level floor (m) wanted past the contour at both ends, and how far each way (m) an end is looked for
-const LAYERS = 4
 
 const at = (v, s) => { const q = s * (KNOTS - 1), i = Math.min(KNOTS - 2, Math.floor(q)); return v[i] + (v[i + 1] - v[i]) * (q - i) }
 
@@ -32,8 +31,8 @@ export function planned(G, kind) {
 /** The same runs in a mesh (walker() of v17-mesh.mjs): from where the floor above has dropped away to where the floor below begins, under the rock or out from it. NaN where either is not met. */
 export function drawn(W, walls) {
   return walls.map(([x, z, nx, nz, rim, T]) => {
-    const col = (q) => { const i = Math.round((x + nx * q - W.x0) / RES), j = Math.round((z + nz * q - W.z0) / RES); return i < 0 || j < 0 || i >= W.N || j >= W.NZ ? -1 : (j * W.N + i) * LAYERS }
-    const has = (q, y, by) => { const g = col(q); for (let l = 0; g >= 0 && l < LAYERS; l++) if (Math.abs(W.H[g + l] - y) < by) return true; return false }
+    const col = (q) => { const i = Math.round((x + nx * q - W.x0) / RES), j = Math.round((z + nz * q - W.z0) / RES); return i < 0 || j < 0 || i >= W.N || j >= W.NZ ? -1 : j * W.N + i }
+    const has = (q, y, by) => { const g = col(q); if (g >= 0) for (let b = W.FIRST[g]; b < W.FIRST[g + 1]; b++) if (Math.abs(W.H[b] - y) < by) return true; return false }
     // From the plan's own plumb wall to the last place toward the other side that still holds the floor.
     const end = (y, by, s) => { let q = 0; if (has(0, y, by)) { while (q < REACH && has(s * (q + RES / 2), y, by)) q += RES / 2; return q < REACH ? s * q : NaN } while (q < REACH && !has(-s * q, y, by)) q += RES / 2; return q < REACH ? -s * q : NaN }
     return end(rim - T, (1 - LO) * T, -1) - end(rim, HI * T, 1)

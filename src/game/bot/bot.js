@@ -300,7 +300,7 @@ export class Bot {
     yield this.#beat('vault')
     const castable = world.places.portals.filter((p) => casters(game, p).length > 0)
     if (castable.length === 0) {
-      yield this.#beat('portal', 'no creature held knows a move of any portal rune')
+      yield this.#beat('portal', 'no creature held knows a move any seal answers')
       return
     }
     const portal = this.#nearestBy(castable)

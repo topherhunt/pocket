@@ -1,8 +1,11 @@
-// The battle panel (battle-experience.md, The panel) and the bars over each creature. The panel stands still in the world; whatever the trigger lands on is chosen, with nothing to confirm.
+// The battle panel (battle-experience.md, The panel) and the bars over each creature. The panel keeps its place in the world and turns to face her; whatever the trigger lands on is chosen, with nothing to confirm. Under the buttons, past a gap, is the log of the last few actions.
 import THREE from '../three-instance.js'
 import { ELEMENT_COLOR, STATUS_ICON, drawIcon } from './icons.js'
 
-const W = 1024, H = 720, WIDE_M = 1.2
+const W = 1024, H = 1012, WIDE_M = 1.2
+const BUTTONS_H = 712, LOG_Y = 738 // the buttons' plate ends at one, the log's begins at the other
+const LOG_LINES = 4, LOG_FADE = [1, 0.8, 0.6, 0.42]
+const TILT = 0.15 // it leans back toward her eye by this much at the most, so it doesn't lie flat when she stands over it
 const GOLD = '#f2d48a', TILE = '#26303f', LIT = '#35506f'
 const font = (px, weight = 'bold') => `${weight} ${px}px "Noto Serif", Georgia, "Times New Roman", serif`
 const cap = (s) => s[0].toUpperCase() + s.slice(1)
@@ -29,22 +32,31 @@ export class Panel {
   constructor(scene) {
     Object.assign(this, plate(W, H, WIDE_M, 1000))
     this.mesh.name = 'qa-battle-panel'
+    this.mesh.geometry.translate(0, (BUTTONS_H - H) / 2 * WIDE_M / W, 0) // it turns and grows about the middle of the buttons
     scene.add(this.mesh)
+    this.log = []
     this.buttons = []
     this.over = null
     this.model = null
     this.shown = 0
   }
 
-  /** Stands the panel at `pos`, facing `eye`, with `model`: { kind: 'choose' | 'moves' | 'items', ... }. */
-  open(model, pos, eye) {
+  /** Stands the panel at `pos` with `model`: { kind: 'choose' | 'moves' | 'items' | 'log', ... }. */
+  open(model, pos) {
     this.mesh.position.copy(pos)
-    this.mesh.lookAt(eye)
+    this.turned = false
     this.shown = 0
     this.set(model)
     this.mesh.visible = true
   }
   set(model) { this.model = model; this.over = null; this.draw() }
+  /** Starts a line of the log, newest first; `mine` colours it as hers. */
+  note(text, mine) { this.log.unshift({ parts: [text], mine }); this.log.length = Math.min(this.log.length, LOG_LINES); if (this.model) this.draw() }
+  /** Adds to the newest line, or puts `text` in place of the part it last returned as `at`. Returns that place. */
+  add(text, at = this.log[0].parts.length) { this.log[0].parts[at] = text; if (this.model) this.draw(); return at }
+  /** Where pixel (x, y) of the panel is, in its own space. */
+  spot(x, y) { return new THREE.Vector3((x / W - 0.5) * WIDE_M, (BUTTONS_H / 2 - y) * WIDE_M / W, 0) }
+
   close() { this.mesh.visible = false; this.model = null; this.over = null; this.buttons = [] }
 
   /** The button under `raycaster`, lit as it is pointed at, or null. */
@@ -57,8 +69,14 @@ export class Panel {
     return b && b.enabled ? b.id : null
   }
 
-  update(dt) {
+  update(dt, eye) {
     if (!this.mesh.visible) return
+    const p = this.mesh.position, d = Math.hypot(eye.x - p.x, eye.z - p.z)
+    if (d > 0.25) { // nearer than that it would spin
+      _m.lookAt(_v.set(eye.x, p.y + Math.max(-TILT * d, Math.min(TILT * d, eye.y - p.y)), eye.z), p, _up)
+      this.mesh.quaternion.slerp(_q.setFromRotationMatrix(_m), this.turned ? 1 - Math.exp(-dt * 9) : 1)
+      this.turned = true
+    }
     this.shown = Math.min(1, this.shown + dt * 5)
     this.mesh.scale.setScalar(0.7 + 0.3 * (1 - (1 - this.shown) ** 3))
   }
@@ -67,14 +85,36 @@ export class Panel {
     const { ctx, model } = this
     ctx.clearRect(0, 0, W, H)
     this.buttons = []
-    box(ctx, 0, 0, W, H, 28, 'rgba(14, 18, 28, 0.92)')
-    ctx.lineWidth = 4
-    ctx.strokeStyle = 'rgba(242, 212, 138, 0.55)'
-    ctx.beginPath(); ctx.roundRect(6, 6, W - 12, H - 12, 24); ctx.stroke()
     ctx.textBaseline = 'middle'
-    this.text(model.title, W / 2, 58, 46, GOLD, 'center')
-    this[model.kind](model)
+    if (this.log.length) this.lines()
+    if (model.kind !== 'log') {
+      this.plate(0, BUTTONS_H, 0.55)
+      this.text(model.title, W / 2, 58, 46, GOLD, 'center')
+      this[model.kind](model)
+    }
     this.texture.needsUpdate = true
+  }
+  plate(y, h, gold) {
+    const { ctx } = this
+    box(ctx, 0, y, W, h, 28, 'rgba(14, 18, 28, 0.92)')
+    ctx.lineWidth = 4
+    ctx.strokeStyle = `rgba(242, 212, 138, ${gold})`
+    ctx.beginPath(); ctx.roundRect(6, y + 6, W - 12, h - 12, 24); ctx.stroke()
+  }
+  /** The last few actions, newest on top, each older one dimmer. */
+  lines() {
+    const { ctx } = this, foot = H - 14
+    this.plate(LOG_Y, H - LOG_Y, 0.25)
+    let y = LOG_Y + 36
+    this.log.forEach(({ parts, mine }, i) => {
+      const px = i === 0 ? 32 : 28, rows = [''], words = parts.join(' ').split(' ')
+      ctx.font = font(px, i === 0 ? 'bold' : 'normal')
+      for (const w of words) { const more = rows.at(-1) ? `${rows.at(-1)} ${w}` : w; if (ctx.measureText(more).width > W - 72) rows.push(w); else rows[rows.length - 1] = more }
+      ctx.globalAlpha = LOG_FADE[i]
+      for (const r of rows) { if (y < foot) this.text(r, 36, y, px, mine ? '#ffffff' : GOLD, 'left', undefined, i === 0 ? 'bold' : 'normal'); y += px + 5 }
+      y += 8
+    })
+    ctx.globalAlpha = 1
   }
   text(s, x, y, px, color, align = 'left', most = undefined, weight = 'bold') { const { ctx } = this; ctx.font = font(px, weight); ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(s, x, y, most) }
   button(id, x, y, w, h, enabled = true) {
@@ -84,13 +124,14 @@ export class Panel {
   }
   done() { this.ctx.globalAlpha = 1 }
 
-  // { tiles: [{ id, name, level, picture, hp, stamina, enabled }], back }
+  // { tiles: [{ id, name, level, elements, picture, hp, stamina, enabled }], back }
   choose({ tiles, back }) {
     const w = 312, h = 272
     tiles.forEach((t, i) => {
       const x = 26 + (i % 3) * (w + 18), y = 108 + Math.floor(i / 3) * (h + 18)
       this.button(`creature:${t.id}`, x, y, w, h, t.enabled)
       this.ctx.drawImage(t.picture, x + (w - 160) / 2, y + 8, 160, 160)
+      t.elements.forEach((e, k) => drawIcon(this.ctx, e, x + 42, y + 42 + k * 62, 58, ELEMENT_COLOR[e]))
       this.text(t.name, x + 16, y + 186, 28, '#ffffff', 'left', w - 96)
       this.text(`Lv ${t.level}`, x + w - 16, y + 186, 22, '#c9d4e8', 'right')
       bar(this.ctx, x + 16, y + 210, w - 32, 20, t.hp, healthColor(t.hp))
@@ -147,6 +188,7 @@ export class Panel {
   }
 }
 
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0)
 const PLATE_W = 512, PLATE_H = 128
 
 /** A creature's name, bars and states, floating over it. */

@@ -108,19 +108,19 @@ const tameRun = (stance, seed) => {
   }
   return f
 }
-const nobles = Array.from({ length: 40 }, (_, i) => tameRun('noble', 100 + i))
+const nobles = Array.from({ length: 200 }, (_, i) => tameRun('noble', 100 + i))
 const ruthless = Array.from({ length: 40 }, (_, i) => tameRun('ruthless', 100 + i))
 const tries = nobles.map((f) => f.log.find((e) => e.type === 'tamed' || e.type === 'tame-failed'))
 const tamedN = tries.filter((e) => e && e.type === 'tamed').length
 const odds = tries.reduce((sum, e) => sum + (e ? e.chance : 0), 0)
 check(tries.every((e) => e && e.chance > 0.8), 'fighting noble from seven levels up with one to swap in, the tamer always gets better than an 80% try')
-check(tamedN >= 32 && tamedN < 40, 'and usually tames it, though not every time', `${tamedN} of 40, odds ${odds.toFixed(1)}`)
+check(tamedN >= 160 && tamedN < 200, 'and usually tames it, though not every time', `${tamedN} of 200, odds ${odds.toFixed(1)}`)
 const aside = solo(12, [creature('a')], [creature('w')])
 const asideEv = resolveRound(aside, new Map([['p', { tame: 'w', actions: { a: bite('w') } }]]))
 check(asideEv.some((e) => e.type === 'hold' && e.id === 'a') && !asideEv.some((e) => e.type === 'hit' && e.id === 'a'), 'taming, your creature steps aside and Holds whatever it was told')
 check(ruthless.every((f) => f.creatures.get('w').gone !== 'tamed'), 'fighting ruthless, it never can')
 
-// A foe that trusts you holds its ground: the same hurt cautious creature has less urge to flee, and more to Hold, at 80 Respect than at 20.
+// Trust keeps a foe in the fight and never softens it: the same hurt cautious creature has less urge to flee at 80 Respect than at 20, and no more to Hold.
 const wary = solo(13, [creature('a')], [creature('w', { temperament: 'cautious' })])
 wary.creatures.get('w').hp = Math.round(wary.creatures.get('w').maxHp * 0.3)
 const urge = (R) => {
@@ -128,7 +128,13 @@ const urge = (R) => {
   const picks = score(wary, wary.creatures.get('w'))
   return { flee: picks.find((x) => x.action.kind === 'flee').score, hold: picks.find((x) => x.action.kind === 'hold').score }
 }
-check(urge(80).flee < urge(20).flee && urge(80).hold > urge(20).hold, 'a hurt cautious foe flees less and Holds more at 80 Respect than at 20', `flee ${urge(20).flee.toFixed(2)} -> ${urge(80).flee.toFixed(2)}`)
+check(urge(80).flee < urge(20).flee && urge(80).hold === urge(20).hold, 'a hurt cautious foe flees less at 80 Respect than at 20, and Holds no more', `flee ${urge(20).flee.toFixed(2)} -> ${urge(80).flee.toFixed(2)}`)
+const fought = Array.from({ length: 200 }, (_, i) => {
+  const f = solo(i + 1, [creature('a')], [creature('w')])
+  f.wildRespect.get('w').set('p', 100)
+  return resolveRound(f, new Map([['p', { stance: 'noble', actions: { a: { kind: 'hold' } } }]])).some((e) => e.id === 'w' && e.type === 'hold')
+})
+check(!fought.includes(true), 'a fresh wild creature attacks however much it respects you', `${fought.filter(Boolean).length} of 200 Held`)
 
 const coop = startFight({ seed: 5, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six: [creature('a')], out: ['a'] }, { id: 'q', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('b')], out: ['b'] }], wild: [creature('w', { level: 20, temperament: 'fierce' }), creature('w2', { level: 60, temperament: 'fierce' })] })
 resolveRound(coop, new Map([['p', { actions: { a: bite('w') } }], ['q', { actions: { b: bite('w') } }]]))

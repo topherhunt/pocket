@@ -8,6 +8,8 @@ const DOOR_Z = 0.064
 const OPENING = { half: 0.19, shoulder: 0.17, peak: 0.36 }
 /** The middle of the seal, where the stone starts to go. */
 export const SEAL = [0, -0.11]
+/** The two symbols, one in each half of the seal, element on the left from either side: each `size` square, `x` from the split, `z` from the middle plane. */
+export const SYMBOL = { size: 0.078, x: 0.0405, z: 0.0605 }
 
 /** `geometry` (indexed) as { frame, door }, two geometries on the same vertices. */
 export function splitPortal(geometry) {
@@ -48,7 +50,7 @@ vec3 otherPlane(vec3 p, vec3 look, float t) {
 /** The Old Ones' own light: their maps' alpha is 1 on plain stone and 0.5 where it glows (tools/mesh/adaptive/stamp.mjs glowMask). */
 const GLOW = 'totalEmissiveRadiance += diffuseColor.rgb * (1.0 - diffuseColor.a);'
 
-/** The frame's material. `flare` in `uniforms` brightens the glow while a cast is taken. */
+/** The frame's material, which never changes. */
 export function frameMaterial(THREE, map) {
   const m = new THREE.MeshLambertMaterial({ map })
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', GLOW) }

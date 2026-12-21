@@ -13,7 +13,7 @@ const LIFT = 'vec4 near = viewMatrix * w; near.xyz *= 1.0 - 0.35 / max(1.0, leng
 export class Ring {
   constructor(scene, ground) {
     this.ground = ground
-    this.uniforms = { uTime: { value: 0 }, uShown: { value: 0 }, uColor: { value: NEON } }
+    this.uniforms = { uTime: { value: 0 }, uShown: { value: 0 }, uFlare: { value: 0 }, uColor: { value: NEON } }
     const n = SEGMENTS + 1, g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 4 * 3), 3))
     g.setAttribute('across', new THREE.BufferAttribute(new Float32Array(n * 4 * 3), 3)) // -1..1 over the glow, 0..1 round the ring, 1 where it is broken
@@ -24,7 +24,7 @@ export class Ring {
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide, // blended, not added: added light turns white on sand
       vertexShader: `attribute vec3 across; varying vec3 vA; void main() { vA = across; vec4 w = modelMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * viewMatrix * w; ${LIFT} }`,
       fragmentShader: /* glsl */ `
-        uniform float uTime, uShown; uniform vec3 uColor; varying vec3 vA;
+        uniform float uTime, uShown, uFlare; uniform vec3 uColor; varying vec3 vA;
         void main() {
           float to = abs(vA.y * 2.0 - 1.0);
           if (vA.z > 0.5 || to < 1.0 - uShown) discard;
@@ -34,7 +34,7 @@ export class Ring {
           float breathe = 0.88 + 0.12 * sin(uTime * 1.6 + vA.y * 25.0);
           float heart = 1.0 - smoothstep(0.0, ${(BAND_M * 0.45).toFixed(3)}, d);
           vec3 c = mix(uColor, vec3(0.3, 0.86, 1.0), heart * 0.85 * breathe);
-          gl_FragColor = vec4(mix(c, vec3(0.9, 0.98, 1.0), tip), clamp(core + glow * 1.7 * breathe, 0.0, 1.0));
+          gl_FragColor = vec4(mix(c, vec3(0.9, 0.98, 1.0), max(tip, uFlare * (0.35 + 0.65 * core))), clamp(core + glow * (1.7 + 2.0 * uFlare) * breathe, 0.0, 1.0));
         }`,
     }))
     const d = new THREE.InstancedBufferGeometry()
@@ -85,10 +85,13 @@ export class Ring {
   }
 
   close() { this.want = 0 }
+  /** It blazes for a moment, as it does when it holds her in. */
+  flare() { this.uniforms.uFlare.value = 1 }
 
   update(dt, now) {
     const s = this.uniforms.uShown
     s.value += Math.sign(this.want - s.value) * Math.min(Math.abs(this.want - s.value), dt * 1.1)
+    this.uniforms.uFlare.value = Math.max(0, this.uniforms.uFlare.value - dt * 1.6)
     this.uniforms.uTime.value = now
     this.band.visible = this.sparks.visible = s.value > 0
   }

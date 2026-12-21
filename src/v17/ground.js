@@ -102,7 +102,7 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
   for (let i = 0; i < 6; i++) { const f = broaden(G, E, J.Z, firm); log('broadened', f.count); if (!f.count) break; E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, shy, log: (l) => log('join', l) }); if (J.line.traps) J = join(G, E, firm, [start, ...roots()], { links, shy, log: (l) => log('join', l) }) }
   for (let i = 0; i < 4 && J.line.traps; i++) { const f = iron(G, E, J.Z, J.R); log('ironed', f.moved); E = f.E; J = join(G, E, firm, [start, ...roots()], { rounds: 0, links, shy, log: (l) => log('join', l) }) }
   // Widening a slot may cut a scrap off, which is levelled before the next look.
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 24; i++) {
     const f = part(G, E, J.Z, firm), scraps = J.line.traps ? iron(G, f.E, J.Z, J.R) : { E: f.E, moved: 0 }
     log('parted', [f.count, scraps.moved])
     if (!f.count && !scraps.moved) break

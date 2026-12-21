@@ -1,4 +1,4 @@
-// The seams between the chunks v17's mesh is made in: each side draws its own in to the same few points, so that a chunk can be reduced alone (design/pocket/23-terrain-v17.md, Triangles). Three-free.
+// The seams between the chunks v17's mesh is made in: each side draws its own in to the same few points, so that a chunk can be reduced alone (design/pocket/23-terrain-v17.md, "The mesh mends itself"). Three-free.
 const NEAR = 0.15 // how far (m) a seam may be from the line through the points it keeps
 
 /** How far point v is from the line a-b. */
@@ -6,12 +6,13 @@ function off(P, v, a, b) {
   const e = [0, 1, 2].map((q) => P[b * 3 + q] - P[a * 3 + q]), p = [0, 1, 2].map((q) => P[v * 3 + q] - P[a * 3 + q]), l = e[0] ** 2 + e[1] ** 2 + e[2] ** 2, s = l ? Math.max(0, Math.min(1, (e[0] * p[0] + e[1] * p[1] + e[2] * p[2]) / l)) : 0
   return Math.hypot(p[0] - s * e[0], p[1] - s * e[1], p[2] - s * e[2])
 }
-/** The outer edge of a chunk { pos, idx } as runs between the points kept: lists of vertices, each in its faces' own order. corner(x, z): whether four chunks may meet there. What a run keeps depends on its points alone, not on the side it is seen from. */
-export function seams({ pos: P, idx: I }, corner) {
-  const n = P.length / 3, to = new Map(), deg = new Map(), all = new Set(), runs = []
-  for (let i = 0; i < I.length; i++) all.add(I[i] * n + I[i % 3 === 2 ? i - 2 : i + 1])
-  for (const k of all) { const a = Math.floor(k / n), b = k % n; if (all.has(b * n + a)) continue; if (to.has(a)) to.get(a).push(b); else to.set(a, [b]); for (const v of [a, b]) deg.set(v, (deg.get(v) ?? 0) + 1) }
-  const first = (a, b) => { for (let q = 0; q < 3; q++) if (P[a * 3 + q] !== P[b * 3 + q]) return P[a * 3 + q] < P[b * 3 + q]; return false }, node = (v) => deg.get(v) !== 2 || corner(P[v * 3], P[v * 3 + 2])
+/** The outer edge of a chunk { pos, idx } as runs between the points kept: lists of vertices, each in its faces' own order. keep(x, y, z): whether a point is always kept. What a run keeps depends on its points alone, not on the side it is seen from. */
+export function seams({ pos: P, idx: I }, keep) {
+  const n = P.length / 3, to = new Map(), deg = new Map(), all = new Map(), runs = []
+  // Three faces may share an edge where a fold is pinched to a line, so they are counted.
+  for (let i = 0; i < I.length; i++) { const k = I[i] * n + I[i % 3 === 2 ? i - 2 : i + 1]; all.set(k, (all.get(k) ?? 0) + 1) }
+  for (const [k, c] of all) { const a = Math.floor(k / n), b = k % n; for (let i = all.get(b * n + a) ?? 0; i < c; i++) { if (to.has(a)) to.get(a).push(b); else to.set(a, [b]); for (const v of [a, b]) deg.set(v, (deg.get(v) ?? 0) + 1) } }
+  const first = (a, b) => { for (let q = 0; q < 3; q++) if (P[a * 3 + q] !== P[b * 3 + q]) return P[a * 3 + q] < P[b * 3 + q]; return false }, node = (v) => deg.get(v) !== 2 || keep(P[v * 3], P[v * 3 + 1], P[v * 3 + 2])
   const thin = (c) => {
     // Always worked from the same end, so that a tie falls the same way on both sides.
     const back = first(c[c.length - 1], c[0]), l = back ? [...c].reverse() : c, cut = (a, b) => { let best = -1, far = NEAR; for (let i = a + 1; i < b; i++) { const d = off(P, l[i], l[a], l[b]); if (d > far) { far = d; best = i } } if (best < 0) runs.push(back ? l.slice(a, b + 1).reverse() : l.slice(a, b + 1)); else { cut(a, best); cut(best, b) } }

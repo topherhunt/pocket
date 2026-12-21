@@ -58,7 +58,7 @@ const sheets = [], q = 2 / RES
 
 // A pack is held to the ground it draws; the rest of its margin is a neighbour's, drawn and checked in that one's pack.
 const drawn = (x, z) => [[0, 0], [OVER, 0], [-OVER, 0], [0, OVER], [0, -OVER]].some(([a, b]) => sectors.includes(world.sectorAt(x + a, z + b)))
-const kind = Uint8Array.from(G.room, (r, k) => (r === OUT ? 3 : !drawn(D.x0 + (k % G.w) * RES, D.z0 + Math.floor(k / G.w) * RES) ? 4 : G.slide[k] ? 2 : r >= 0 ? 1 : 0)), s = graph.nodes[graph.of[J.start]] ?? graph.nodes[0]
+const kind = Uint8Array.from(G.room, (r, k) => (!drawn(D.x0 + (k % G.w) * RES, D.z0 + Math.floor(k / G.w) * RES) ? (r === OUT ? 5 : 4) : r === OUT ? 3 : G.slide[k] ? 2 : r >= 0 ? 1 : 0)), s = graph.nodes[graph.of[J.start]] ?? graph.nodes[0]
 const r2 = (p) => p.map((v) => +v.toFixed(1)), way = ({ a, b, pts }) => [a, b, r2(pts)]
 // The widest room of each zone that leads home only through a neighbour, or is an island with a landing of its own.
 const beyond = [...graph.nodes.reduce((m, d) => ((J.far[d.zone] || (d.kept && !d.home)) && !(m.get(d.zone)?.area >= d.area) ? m.set(d.zone, d) : m), new Map()).values()]

@@ -5,16 +5,17 @@ What is still to be done before Pocket is whole, and the checklist that proves t
 ## Moves sorted by element and type
 
 - [x] **A clear icon for each move type:** Strike, Afflict, Hinder and Ward, beside the nine element icons, in `public/symbols/` ([architecture/old-ones.md](architecture/old-ones.md) "The symbols"). The same 13 symbols are carved on the portal doors, so learning the UI teaches the doors ([architecture/old-ones.md](architecture/old-ones.md) "The seal").
-- [ ] **Every place that shows a move shows both icons**, and any list of moves can be browsed by element and by type: the fight's choices, a creature's own page, and the handler's teaching list.
-- [ ] **One function gives a move's type.** It lives in `scripts/plan-portal-doors.mjs` (`typeOf`) until the game needs it, then moves to `src/pocket/moves.js`.
-- [ ] **The doors ask for both.** `src/game/play/portals.js` still checks the element alone.
+- [ ] **Every place that shows a move shows both icons**, and any list of moves can be browsed by element and by type. The battle prototype's panel shows them (`src/battle/panel.js`); a creature's own page, the handler's teaching list and the portal's prompt do not, and nothing can be browsed yet.
+- [x] **One function gives a move's type:** `typeOf` in `src/pocket/moves.js`.
+- [x] **The doors ask for both** symbols in the game (`src/game/play/portals.js`), for the 18 portals of the 42-room island.
 
 ## People explain move types
 
-- [ ] **Creature handlers can be asked** what each type is for: a chip per type, once you have a creature.
-- [ ] **NPCs bring it up unasked** now and then, set off by what you carry: no Ward in the party before a hard road, a portal door seen and not opened, a fight lost to a creature that kept blinding you.
+In this order. The facts, lines, situations and branching talks to build from are in [systems/talk-material.md](systems/talk-material.md).
 
-Both are entries in the tips catalogue, topic `elements` ([systems/tips.md](systems/tips.md)). They cover what a type does, when it wins, and that the old doors ask for one.
+- [ ] **Port Aurora's new dialogue system** (`~/Sites/personal/aurora-game/design/51-dialogue.md`), once it has settled there. No dialogue tree is built before it.
+- [ ] **Creature handlers can be asked** what each type is for, what a creature of yours is missing, and what the marks on the old doors mean.
+- [ ] **People bring it up unasked** now and then, with experiences, opinions and questions, set off by what is true of you: a fight lost to the wrong element, no Ward in the party, a door seen and not opened.
 
 ## Eggs, then toys
 
@@ -36,11 +37,22 @@ Village windows glow at night, cloth ripples in the wind, and lantern posts ligh
 
 What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. For the Old Ones:
 
-- [ ] **The 24 portals**, where `scripts/plan-portal-doors.mjs` says: rerun it on the final terrain, stand each on level ground facing the way in, and put its two symbols on the door.
-- [ ] **The Vault** on or near the highest peak, on ground made to carry it.
+- [ ] **The 24 portals**, where `scripts/plan-portal-doors.mjs` says: rerun it on the final terrain, stand each on level ground facing the way in, and put its two symbols on the door. Each portal then carries its own element and type in the world's data, and the hand-written `SEALS` table in `src/game/play/portals.js` goes.
+- [ ] **The Vault** on or near the highest peak, on ground made to carry it, with the six apexes' silhouettes on its door ([architecture/old-ones.md](architecture/old-ones.md) "The Vault").
 - [ ] **Their stone's material**, which lights the runes from the map's alpha, in the game client.
 - [ ] **The portals' opening** (`src/game/world/portal-door.js`): the cast, the crumbling, and walking into the view to cross, in place of the code-built diamonds.
 - [ ] **The capture of the travel plane**, baked with the world, and the travel plane itself remade from v17.
+
+**Exciting but optional**, after everything the game needs to work has its place. Each is described in [architecture/old-ones.md](architecture/old-ones.md) "Other relics to place"; none has a mesh yet.
+
+- [ ] Builder ruins, a kit of 6 to 8 pieces arranged differently at each site
+- [ ] The Vault's buried road, with its waymarker shards
+- [ ] Builder relics as handheld curios (the relic itself is already in the game, without its own look)
+- [ ] Binding stones at the six apexes' haunts
+- [ ] Great slabs sealing the story's locked ways
+- [ ] Standing stones, leaning and half sunk
+- [ ] The Vault's hall, dressed
+- [ ] The relic the first Pocket was copied from, at the first village's enchanter
 
 ## The world's checklist
 
@@ -94,10 +106,9 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 
 - [ ] The Vault on the summit, its door, and the six creature marks that light up (the mesh is shipped, not placed)
 - [ ] The Vault's inside: hall, keystone, seed well, archive
-- [ ] 24 portals in their dead ends, two symbols on each door (places planned by script; the mesh is shipped, its opening and symbols are built but not in the game)
+- [ ] 24 portals in their dead ends, two symbols on each door (places planned by script; the rule for opening one works in the game; the mesh is shipped, and its opening and symbols are built but not in the game)
 - [ ] The travel plane, with every portal in it
-- [ ] Builder ruins, in every biome
-- [ ] The buried road, relics, binding stones, seals and standing stones ([architecture/old-ones.md](architecture/old-ones.md) "Other relics to place", a proposal)
+- [ ] Optional: ruins, the buried road, relics, binding stones, seals and standing stones ("The game content placer" above)
 
 ### Lone places in the wilds
 

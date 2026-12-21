@@ -23,7 +23,7 @@ for (const [what, n] of [['drop', drops.length], ['slide', slides.length]]) {
 }
 
 // A crossing's two sides, with it taken away: each holds two rooms or more. One wholly on a neighbour's ground is that one's to check.
-const dead = [], mine = (x, z) => kind[Math.round((z - G.z0) / RES) * G.N + Math.round((x - G.x0) / RES)] !== 4
+const dead = [], mine = (x, z) => kind[Math.round((z - G.z0) / RES) * G.N + Math.round((x - G.x0) / RES)] < 4
 built.forEach(([a, b], i) => {
   if (!mine(links[i].ax, links[i].az) && !mine(links[i].bx, links[i].bz)) return
   if (a < 0 || b < 0) { dead.push(`${links[i].kind} ${i} ends in no room: ${url([links[i].ax, links[i].ay, links[i].az])}`); return }

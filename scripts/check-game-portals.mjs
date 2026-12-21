@@ -1,4 +1,4 @@
-// Fast travel through portals (design/pocket/systems/v5-client.md §C Portals; 00-requirements.md Portals): a creature that casts a move of a portal's rune element opens it for good; an opened portal leads into the travelspace, a 1/20 miniature of the island, and from there to any opened portal. Rules over the baked package (wrong element refuses, the right one opens for good and survives a save, entry and travel are refused until opened, a landing is standable ground beside the portal, the wild does not step in the travelspace, twins stay identical), then the model and its meshes (triangle and draw budget, doorways on the model).
+// Fast travel through portals (design/pocket/systems/v5-client.md §C Portals; 00-requirements.md Portals): a creature that casts a move of the element and the type on a portal's seal opens it for good; an opened portal leads into the travelspace, a 1/20 miniature of the island, and from there to any opened portal. Rules over the baked package (wrong element refuses, the right one opens for good and survives a save, entry and travel are refused until opened, a landing is standable ground beside the portal, the wild does not step in the travelspace, twins stay identical), then the model and its meshes (triangle and draw budget, doorways on the model).
 //
 //   node scripts/check-game-portals.mjs
 
@@ -12,8 +12,9 @@ import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
-import { LAND_M, PORTAL_REACH_M, PORTAL_RUNE, SPACE, casters, landing, nearPortal, toSpace } from '../src/game/play/portals.js'
+import { LAND_M, PORTAL_REACH_M, SEALS, SPACE, casters, landing, nearPortal, sealMove, sealOf, toSpace } from '../src/game/play/portals.js'
 import { FORMS, MOVES } from '../src/pocket/stats.js'
+import { typeOf } from '../src/pocket/moves.js'
 import { buildModel, modelGround, modelHeight, modelTriangles } from '../src/game/world/travel-model.js'
 import { DOOR_R, mountTravelspace } from '../src/game/world/travelspace.js'
 import { RUNE_COLOR } from '../src/game/world/landmarks.js'
@@ -37,30 +38,34 @@ const memory = (text = null) => ({ read: () => text, write: (s) => { text = s },
 const make = (save = memory()) => new PocketGame({ world: { ...world, seed: 1 }, ground, rule, clock: new WorldClock({ anchorMs: 0 }), save, bodies, cover, corrupt })
 const at = (g, p) => g.teleport(p.x, p.y, p.z)
 
-// ---- rune table
-const ELEMENTS = { forest: 'Flora', swamp: 'Water', canyon: 'Stone', snow: 'Frost', desert: 'Fire', jungle: 'Wind' }
-check(JSON.stringify(PORTAL_RUNE) === JSON.stringify(ELEMENTS), 'each biome\'s portals carry its element: forest Flora, swamp Water, canyon Stone, snow Frost, desert Fire, jungle Wind')
-check(portals.every((p) => PORTAL_RUNE[p.biome] !== undefined) && Object.values(PORTAL_RUNE).every((e) => RUNE_COLOR[e] !== undefined), 'every portal\'s biome has a rune and every rune element a glow colour')
+// ---- the seals
+const { doors: planned } = JSON.parse(readFileSync(resolve(import.meta.dirname, '../design/pocket/architecture/portal-doors.json'), 'utf8'))
+const pair = (s) => `${s.element} ${s.type}`, answers = (seal) => Object.values(MOVES).filter((m) => pair({ element: m.element, type: typeOf(m) }) === pair(seal))
+check(portals.length === Object.values(SEALS).flatMap(Object.keys).length && new Set(portals.map((p) => pair(sealOf(p)))).size === portals.length, `each of the ${portals.length} portals has a seal, and no two ask for the same pair`)
+check(portals.every((p) => RUNE_COLOR[sealOf(p).element] !== undefined && planned.some((d) => d.biome === p.biome && pair(d) === pair(sealOf(p)))), 'every seal is one planned for its biome, and its element has a glow colour', portals.filter((p) => !planned.some((d) => d.biome === p.biome && pair(d) === pair(sealOf(p)))).map((p) => p.id).join())
+const thin = portals.filter((p) => answers(sealOf(p)).length < 2 || !Object.values(FORMS).some((f) => sealMove(f, sealOf(p)) !== null))
+check(thin.length === 0, 'at least two moves answer every seal, and some creature starts out knowing one', thin.map((p) => `${p.id} ${pair(sealOf(p))}`).join())
+check(/no seal/.test(throws(() => sealOf({ id: 'portal0', biome: 'forest' }))), 'a portal the table does not know throws')
 
-// A form with a move of `element`, and one with none; both added to `g` at a level that is not spent.
-const formWith = (element) => Object.keys(FORMS).find((f) => FORMS[f].moves.some((m) => MOVES[m].element === element))
-const formWithout = (element) => Object.keys(FORMS).find((f) => FORMS[f].moves.every((m) => MOVES[m].element !== element))
-const door = portals[0], element = PORTAL_RUNE[door.biome]
-const other = portals.find((p) => PORTAL_RUNE[p.biome] !== element)
+// A door some creature can open, and for each of its symbols a creature whose moves answer that one alone; each is added to `g` at a level that is not spent.
+const formOf = (seal, test) => Object.keys(FORMS).find((n) => sealMove(FORMS[n], seal) === null && FORMS[n].moves.some((m) => test(MOVES[m])))
+const halvesOf = (seal) => [['element', (m) => m.element === seal.element && typeOf(m) !== seal.type], ['type', (m) => m.element !== seal.element && typeOf(m) === seal.type]].map(([name, test]) => ({ name, test, form: formOf(seal, test) }))
+const door = portals.find((p) => halvesOf(sealOf(p)).every((h) => h.form !== undefined)), seal = sealOf(door)
+const RIGHT = Object.keys(FORMS).find((f) => sealMove(FORMS[f], seal) !== null)
 const give = (g, form) => { g.party.syncSlots(7); return g.party.add(form, 30, 80) }
 
 // ---- casting
 {
   const g = make()
-  const right = give(g, formWith(element)), wrong = give(g, formWithout(element))
-  const wrongMove = FORMS[g.party.get(wrong).form].moves[0], rightMove = g.party.get(right).moves.find((m) => MOVES[m].element === element)
+  const right = give(g, RIGHT), halves = halvesOf(seal).map(({ name, test, form }) => { const id = give(g, form); return { name, id, move: g.party.get(id).moves.find((m) => test(MOVES[m])) } })
+  const wrong = halves[0].id, rightMove = sealMove(g.party.get(right), seal)
   at(g, { x: door.x + 40, y: door.y, z: door.z })
   check(/reach/.test(throws(() => g.apply({ type: 'portal-cast', id: door.id, creature: right, move: rightMove }))), 'a cast from beyond reach is refused')
   at(g, door)
   const before = g.log.length
   check(nearPortal(g).id === door.id && PORTAL_REACH_M > 0, 'standing at a portal finds it')
-  check(casters(g, door).map((c) => c.id).join() === right, 'only the creature that knows a move of the rune can cast', casters(g, door).map((c) => c.id).join())
-  check(/is .*, the rune/.test(throws(() => g.apply({ type: 'portal-cast', id: door.id, creature: wrong, move: wrongMove }))), 'a move of the wrong element is refused')
+  check(casters(g, door).map((c) => c.id).join() === right, 'only the creature that knows a move of both symbols can cast', casters(g, door).map((c) => c.id).join())
+  for (const { name, id, move } of halves) check(throws(() => g.apply({ type: 'portal-cast', id: door.id, creature: id, move })) === `portal-cast: ${move} is ${MOVES[move].element} ${typeOf(MOVES[move])}, the seal of ${door.id} asks for ${pair(seal)}`, `a move with only the right ${name} is refused, and the refusal names both pairs`, move)
   check(/does not know/.test(throws(() => g.apply({ type: 'portal-cast', id: door.id, creature: wrong, move: rightMove }))), 'a move the creature does not know is refused')
   check(/no creature/.test(throws(() => g.apply({ type: 'portal-cast', id: door.id, creature: 'm999', move: rightMove }))), 'a creature that is not hers is refused')
   g.party.get(right).hp = 0
@@ -69,7 +74,7 @@ const give = (g, form) => { g.party.syncSlots(7); return g.party.add(form, 30, 8
   check(g.log.length === before && !g.progress.portals.has(door.id), 'every refusal logged nothing and opened nothing')
   const purse = JSON.stringify(g.purse), hp = g.party.get(right).hp
   g.apply({ type: 'portal-cast', id: door.id, creature: right, move: rightMove })
-  check(g.progress.portals.has(door.id) && g.progress.portals.size === 1, 'the right element opens the portal and only it')
+  check(g.progress.portals.has(door.id) && g.progress.portals.size === 1, 'the right element and type open the portal and only it')
   check(JSON.stringify(g.purse) === purse && g.party.get(right).hp === hp, 'casting costs nothing')
   check(/already open/.test(throws(() => g.apply({ type: 'portal-cast', id: door.id, creature: right, move: rightMove }))), 'an open portal is not cast at again')
   g.save()
@@ -85,8 +90,7 @@ const give = (g, form) => { g.party.syncSlots(7); return g.party.add(form, 30, 8
 // ---- entering, travelling, leaving
 {
   const g = make()
-  const caster = give(g, formWith(element))
-  const move = g.party.get(caster).moves.find((m) => MOVES[m].element === element)
+  const caster = give(g, RIGHT), move = sealMove(g.party.get(caster), seal)
   at(g, door)
   check(/not open/.test(throws(() => g.apply({ type: 'portal-enter', id: door.id }))), 'entry is refused until the portal is opened')
   check(/not in the travelspace/.test(throws(() => g.apply({ type: 'portal-travel', to: door.id }))), 'travel is refused outside the travelspace')
@@ -138,8 +142,8 @@ const give = (g, form) => { g.party.syncSlots(7); return g.party.add(form, 30, 8
 // ---- twins: A is played, B is fed A's JSON-round-tripped log
 {
   const A = make(), B = make()
-  const caster = give(A, formWith(element)); give(B, formWith(element))
-  const move = A.party.get(caster).moves.find((m) => MOVES[m].element === element)
+  const caster = give(A, RIGHT), move = sealMove(A.party.get(caster), seal)
+  give(B, RIGHT)
   const state = (g) => JSON.stringify({ player: g.player, travel: g.travel, portals: [...g.progress.portals], wild: g.wild.dump(), save: g.snapshot() })
   at(A, door)
   A.apply({ type: 'portal-cast', id: door.id, creature: caster, move })
@@ -150,7 +154,7 @@ const give = (g, form) => { g.party.syncSlots(7); return g.party.add(form, 30, 8
   const log = JSON.parse(JSON.stringify(A.log))
   for (const ev of log) B.apply(ev)
   check(state(A) === state(B), 'a twin fed the log of cast, enter, move and travel ends byte-identical', `${log.length} events`)
-  const C = make(); give(C, formWith(element))
+  const C = make(); give(C, RIGHT)
   for (const ev of log.filter((e) => e.type !== 'portal-travel')) C.apply(ev)
   check(state(C) !== state(A) && C.travel !== null, 'a twin that misses the travel diverges, so the comparison can fail')
 }
@@ -184,9 +188,9 @@ const give = (g, form) => { g.party.syncSlots(7); return g.party.add(form, 30, 8
   const sx = (x) => x / SPACE.scale + SPACE.x, sz = (z) => z / SPACE.scale + SPACE.z
   check(portals.every((p) => { const s = toSpace(p.x, p.z); return s.x > model.ox && s.x < model.ox + model.nx * model.cell && s.z > model.oz && s.z < model.oz + model.nz * model.cell && sx(p.x) === s.x && sz(p.z) === s.z }), 'every portal stands inside the model at its real x, z over 20')
   const { walk, bounds } = modelGround(model)
-  const cell = {}
-  const s0 = toSpace(door.x, door.z)
-  check(walk.spanAt(s0.x, s0.z, undefined, cell) !== null && Math.abs(cell.top - modelHeight(model, s0.x, s0.z)) < 0.05 && bounds.x0 > model.ox && bounds.z1 < model.oz + model.nz * model.cell, 'she walks the model: the column under a portal is topped at the drawn height, and the rim bounds her', `${cell.top?.toFixed(2)} m`)
+  // a column stands at each whole metre, so its top is the drawn height there, not at the portal's own spot up to 0.7 m away
+  const off = portals.map((p) => { const s = toSpace(p.x, p.z), cell = {}; return walk.spanAt(s.x, s.z, undefined, cell) === null ? Infinity : Math.abs(cell.top - modelHeight(model, Math.round(s.x), Math.round(s.z))) })
+  check(Math.max(...off) < 0.001 && bounds.x0 > model.ox && bounds.z1 < model.oz + model.nz * model.cell, 'she walks the model: the column under every portal is topped at the drawn height, and the rim bounds her', `${off.length} portals, ${Math.max(...off).toFixed(4)} m off at most`)
   const scene = new THREE.Scene()
   const opened = new Set()
   const ts = mountTravelspace({ THREE, scene, world, model, opened: () => opened })

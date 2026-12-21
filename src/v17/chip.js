@@ -16,10 +16,10 @@ const S = 4 // the search grid's cell (m)
 const REACH = 16 // no crack touches, or looks at, a face farther (m) from its run
 
 /**
- * The mesh { pos, idx } with a crack, or a ridge, across each straight run { at, dir }: a line of points square to the run, moved in or out of the wall together. fixed: 1 on each vertex that stays. bad: where no crack may go. No face folds over, lies down or meets other rock; a run where nothing fits is left.
+ * The mesh { pos, idx } with a crack, or a ridge, across each straight run { at, dir }: a line of points square to the run, moved in or out of the wall together. fixed: 1 on each vertex that stays. bad: where no crack may go. tight(x, y, z): whether a point is in a passage a ridge would block; there it goes into the rock alone. may(p, wide): whether one may be made at p that touches nothing farther (m) from it than `wide` and a metre and a half. No face folds over, lies down or meets other rock; a run where nothing fits is left.
  * Returns { mesh, made: the middle of each crack }.
  */
-export function chip({ pos, idx }, runs, fixed, bad = []) {
+export function chip({ pos, idx }, runs, fixed, bad = [], tight = () => false, may = () => true) {
   const [I, rest] = part(pos, idx, runs), P = Array.from(pos), of = Array.from({ length: pos.length / 3 }, () => []), grid = new Map(), done = [], made = []
   const key = (x, y, z) => (x + 1024) * 4194304 + (y + 1024) * 2048 + z + 1024, box = (p) => grid.get(key(Math.floor(p[0] / S), Math.floor(p[1] / S), Math.floor(p[2] / S))) ?? []
   const put = (t) => {
@@ -82,7 +82,7 @@ export function chip({ pos, idx }, runs, fixed, bad = []) {
     const sum = before.reduce((s, m) => [s[0] + m[0] * m[3], s[1] + m[2] * m[3]], [0, 0]), flat = Math.hypot(...sum) || 1, out = [sum[0] / flat, 0, sum[1] / flat], first = hash2(Math.round(c[0] * 4), Math.round(c[2] * 4), Math.round(c[1] * 4)) & 3 ? -1 : 1
     const share = from.map((p, i) => Math.min(1, 1.6 * (1 - Math.hypot(...less(p, c)) / (wide + 0.4))) * take.get(move[i]))
     const room = (p, side, d) => { const r = [out[0] * side, 0, out[2] * side], tried = new Set(ring); for (let s = 0; s <= d + 2; s++) for (const u of box([p[0] + r[0] * s, p[1], p[2] + r[2] * s])) if (!tried.has(u)) { tried.add(u); const hit = u * 3 < I.length ? meet(u, p, r) : null; if (hit !== null && hit > 0 && hit < d + GAP) return false } return true }
-    if (move.length) for (const side of [first, -first]) for (const d of DEEP) {
+    if (move.length) for (const side of from.some((p) => tight(...p)) ? [-1] : [first, -first]) for (const d of DEEP) {
       move.forEach((v, i) => { for (let q = 0; q < 3; q++) P[v * 3 + q] = from[i][q] + side * d * share[i] * out[q] })
       if (ring.every((u, i) => { const m = normal(u), b = before[i]; return m[3] < 2 * SPECK || ((m[1] < Math.max(STEEP, b[1] + 0.02) || m[3] < 2 * LITTLE) && dot(m, b) > TURN) }) && from.every((p, i) => room(p, side, d * share[i]))) { for (const [t] of log) put(t); for (const u of ring) put(u); log = []; return true }
     }
@@ -98,7 +98,7 @@ export function chip({ pos, idx }, runs, fixed, bad = []) {
       for (const t of new Set(box(o))) { const n = normal(t); if (Math.abs(n[1]) > 0.64) continue; const hit = meet(t, o, n); if (hit !== null && Math.abs(hit) < bd) { bd = Math.abs(hit); best = [o.map((v, q) => v + hit * n[q]), t, n] } }
       if (!best || bad.some((p) => Math.hypot(...less(p, best[0])) < BAD)) return false
       const [c, t, n] = best, side = by(n, dir)
-      return crack(c, t, dir.map((v, q) => v * Math.cos(tilt) + side[q] * Math.sin(tilt)), wide) && made.push(c)
+      return may(c, wide) && crack(c, t, dir.map((v, q) => v * Math.cos(tilt) + side[q] * Math.sin(tilt)), wide) && made.push(c)
     }))
     if (WIDE.some(fits)) done.push(at)
   }

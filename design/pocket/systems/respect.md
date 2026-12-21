@@ -22,7 +22,7 @@ Status: shape decided with Topher, 2026-10-20. Amounts are starting points for t
 
 Every gain is scaled by how far the foe stands from your best creature out. Above you it is multiplied by `1 - shrugChance(foe, creature)` (combat.md, Shrugging off): a foe far above you gives almost none, so Respect can't be farmed from something you can't really stand up to. Below you it is multiplied by `worth(creature) / worth(foe)`, at most twice over (`HEEDS_MOST`): a foe under you heeds you sooner, so a lone new starter can win one over before it drops. Losses are never scaled.
 
-A noble one-on-one against an equal runs about sixteen rounds to a tame, with Holds taking a wild creature from 20 to about 85; `scripts/check-pocket-taming.mjs` prints the current table by level gap. Fighting ruthless all the way makes taming impossible, which is the choice TASKS asks for. Respect also keeps a wild creature in the fight: the more it trusts you, the less it flees and the more it Holds (combat.md, Wild AI, Trust), so a worn-down creature waits for the Tame instead of running.
+A noble one-on-one against an equal runs about fifteen rounds to a tame, with Holds taking a wild creature from 20 to about 85; `scripts/check-pocket-taming.mjs` prints the current table by level gap. Fighting ruthless all the way makes taming impossible, which is the choice TASKS asks for. Respect also keeps a wild creature in the fight: the more it trusts you, the less it flees (combat.md, Wild AI, Trust), so a worn-down creature fights on instead of running. It never holds back its blows out of trust.
 
 ## Taming
 

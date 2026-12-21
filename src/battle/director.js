@@ -9,12 +9,14 @@ import { POTIONS } from '../pocket/items/data.js'
 import { Actor } from './actor.js'
 import { layOut, marks } from './ground.js'
 import { Bars } from './panel.js'
-import { FX_COLOR } from './fx.js'
+import { FX_COLOR } from './fx/colors.js'
+import { deed, effect, used } from './words.js'
 
 const LOOK_M = 53 // how far sight's flood runs
 const COME_S = 6 // the longest a creature takes to reach her
 const HEAR_M = 7 // it hears her this near, wherever it faces
 const FLEE_S = 5
+const GIVE_M = 0.3, YANK_S = 0.34 // a ring that holds her gives this far, then has her back inside in this long
 const ACTION_S = 2.7 // an action is given at least this long
 const LIE_S = 2.5 // a beaten creature lies this long before it gets up
 const POCKET_LIGHT = 0x9fe8ff
@@ -22,9 +24,9 @@ const ME = 'me', FOE = 'foe'
 const TIP = { potion: 'Restores half its health.', 'potion-greater': 'Restores all its health.', 'eyebright-wash': 'Clears its sight.', 'ward-fire': 'Fire lands softly for a few rounds.', 'calming-draught': 'A gift for the wild creature.' }
 
 export class Director {
-  /** `kit`: { scene, bodies, ground, panel, ring, overlay, fx, sound, pouch, player, portraits }. */
+  /** `kit`: { scene, bodies, ground, panel, ring, overlay, fx, sound, pouch, player, eye, portraits, moves, warm }; `eye` is where her head is, and `warm` readies the effects of [element, type] pairs. */
   constructor(kit) {
-    Object.assign(this, kit, { now: 0, waits: [], tweens: [], epoch: 0, state: 'off', own: null, foe: null, bars: {}, fight: null, seed: 1, stance: 'noble', bag: { potion: 3, 'potion-greater': 1, 'eyebright-wash': 1, 'ward-fire': 1, 'calming-draught': 2 } })
+    Object.assign(this, kit, { now: 0, waits: [], tweens: [], epoch: 0, yank: null, forced: false, state: 'off', own: null, foe: null, bars: {}, fight: null, seed: 1, stance: 'noble', bag: { potion: 3, 'potion-greater': 1, 'eyebright-wash': 1, 'ward-fire': 1, 'calming-draught': 2 } })
     this.beaten = new Set(JSON.parse(localStorage.getItem('battle-beaten') ?? '[]'))
     this.sight = 18
   }
@@ -61,6 +63,8 @@ export class Director {
     this.fight = null
     this.think = null
     this.panel.close()
+    this.panel.log = []
+    this.yank = null
     this.ring.close()
     this.fx.clear()
     this.overlay.red = 0
@@ -139,6 +143,7 @@ export class Director {
     this.state = 'coming'
     const { foe, player, ground, sound } = this
     this.think = null
+    this.warm([this.wildNow(), ...this.six].flatMap((c) => c.moves.map((m) => [m.element, typeOf(m)])))
     this.rest(foe)
     foe.play('alert', 1.4)
     sound.call(foe, 'roar')
@@ -179,11 +184,10 @@ export class Director {
     foe.play('idle')
     foe.face(player.x, player.z)
     ring.open(this.arena)
-    // The panel stands ahead and to the left, clear of both creatures, and stays there.
+    // The panel's place is ahead and to the left, clear of both creatures as the battle opens.
     const { axis } = this.arena
     this.post = new THREE.Vector3(player.x + axis.x * 1.9 + axis.z * 1.2, 0, player.z + axis.z * 1.9 - axis.x * 1.2)
     this.post.y = Math.max(ground.heightAt(this.post.x, this.post.z) + 0.75, player.y + 1.2)
-    this.face = new THREE.Vector3(player.x, this.post.y + 0.25, player.z)
     this.onMeet?.(this.arena)
     this.pouch.visible = true
     if (!this.bars[FOE]) this.bars[FOE] = new Bars(this.scene, foe, { hp: this.wildNow().hp, maxHp: this.wildNow().maxHp, stamina: 100, mine: false })
@@ -201,12 +205,16 @@ export class Director {
     actor.lift = 0
   }
 
-  show(model) { if (this.panel.mesh.visible) this.panel.set(model); else this.panel.open(model, this.post, this.face) }
+  show(model) { if (this.panel.mesh.visible) this.panel.set(model); else this.panel.open(model, this.post) }
+  /** Leaves only the log up, while the creatures act. */
+  hush() { if (this.fight) this.show({ kind: 'log' }); else this.panel.close() }
+  /** What the log calls a creature. */
+  called(id) { const c = this.fight.creatures.get(id), own = this.fight.creatures.get(this.ownId); return id === FOE && c.form === own.form ? `Wild ${c.form}` : c.form }
   pressed() { return new Promise((go) => { this.onPress = go }) }
   press(id) { if (!this.onPress) return; this.sound.play('tick'); const go = this.onPress; this.onPress = null; go(id) }
 
   tiles(back) {
-    return { kind: 'choose', title: 'Choose Your Creature!', back, tiles: this.six_().map((c) => ({ id: c.id, name: c.form, level: c.level, picture: this.portraits(c.form), hp: c.hp / c.maxHp, stamina: (c.stamina ?? 100) / 100, enabled: c.hp >= 1 && !c.out })) }
+    return { kind: 'choose', title: 'Choose Your Creature!', back, tiles: this.six_().map((c) => ({ id: c.id, name: c.form, level: c.level, elements: c.elements, picture: this.portraits(c.form), hp: c.hp / c.maxHp, stamina: (c.stamina ?? 100) / 100, enabled: c.hp >= 1 && !c.out })) }
   }
   async choose(back) {
     this.pocketUp = true
@@ -220,7 +228,7 @@ export class Director {
   /** The Pocket glows and hums, flashes, and the creature springs out of it, growing to its size. */
   async send(id) {
     const c = this.six_().find((o) => o.id === id), { pouch, sound, fx, scene, foe } = this
-    this.panel.close()
+    this.hush()
     this.pocketUp = pouch.visible = true
     sound.play('hum', null, { gain: 0.8 })
     await this.tween(0.95, (k) => pouch.glow(k * k * 0.7))
@@ -272,7 +280,7 @@ export class Director {
   async rounds() {
     for (;;) {
       const mine = this.fight.creatures.get(this.ownId), pick = mine.out ? await this.pick(mine) : { actions: { [this.ownId]: { kind: 'swap', in: await this.choose(false) } } }
-      this.panel.close()
+      this.hush()
       this.busy = true
       await this.act(pick)
       this.busy = false
@@ -336,12 +344,14 @@ export class Director {
     this.tween(0.6, (t) => { const s = d * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (1 - 0.4 * t); a.push.x = away.x * s; a.push.z = away.z * s; a.lift = 0.35 * d * Math.sin(Math.min(1, t * 2) * Math.PI) }).then(() => { a.push.x = a.push.z = a.lift = 0 })
   }
 
-  async playMove(id, move, group) {
+  /** Acts out one move and what came of it; `told` is false for one that isn't part of the fight, which the log leaves out. */
+  async playMove(id, move, group, told = true) {
     const from = this.actorOf(id), began = this.now, type = typeOf(move), first = group[0].e, miss = group.every(({ e }) => e.type === 'miss' || e.type === 'fizzle')
     const targetId = first.target ?? (id === FOE ? this.ownId : FOE), to = this.actorOf(targetId), away = { x: to.x - from.x, z: to.z - from.z }, d = Math.hypot(away.x, away.z) || 1
     away.x /= d; away.z /= d
     if (to !== from) from.face(to.x, to.z)
-    const own = this.barsOf(id)
+    const own = this.barsOf(id), name = (o) => this.called(o), struck = new Map()
+    if (told) this.panel.note(used(name(id), move.name), id !== FOE)
     own.stamina = Math.max(0, own.stamina - move.cost)
     this.sound.call(from, 'roar')
     await this.wait(0.18)
@@ -349,16 +359,19 @@ export class Director {
     if (move.power > 0) this.tween(0.75, (k) => { const s = (move.element === 'Water' ? 0.15 : 0.45) * (k < 0.35 ? -0.4 * Math.sin((k / 0.35) * Math.PI) : Math.sin(((k - 0.35) / 0.65) * Math.PI)); from.push.x = away.x * s; from.push.z = away.z * s; from.tilt = (k < 0.35 ? 0.14 : -0.12) * Math.sin(k * Math.PI) }).then(() => { from.push.x = from.push.z = from.tilt = 0 })
     this.wait(clip).then(() => { if (from.now.name === 'attack') from.play('idle') })
     await this.wait(0.32)
-    const water = move.element === 'Water' && move.power > 0, fx = this.fx.play(move, type, from, to, miss)
-    this.sound.play(water ? 'surge' : type === 'ward' ? 'shimmer' : type === 'hinder' ? 'murk' : 'whoosh', from.heart, { gain: 0.9, rate: 0.9 + 0.2 * Math.random() })
+    const fx = this.fx.play(move, type, from, to, miss), [cast, land] = fx.sounds, crit = group.some(({ e }) => e.crit), deep = crit || group.some(({ e }) => e.x > 1)
+    if (cast) this.sound.play(cast, from.heart, { gain: 0.9, rate: 0.9 + 0.2 * Math.random() })
     if (miss) this.wait(fx.hit * 0.75).then(() => this.dodge(to, away))
     await this.wait(fx.hit)
-    if (water) this.sound.play('crash', to.heart, { gain: 1 })
+    if (land) this.sound.play(land, to.heart, { gain: miss ? 0.5 : deep ? 1.3 : 1, rate: crit ? 0.8 : 1 })
     let landed = 0
     for (const { e, k } of group) {
+      if (told && e.type === 'hit') { // several blows on one creature share a sentence, with what they came to
+        const was = struck.get(e.target), all = was ? { ...e, damage: was.damage + e.damage, crit: was.crit || e.crit } : e
+        struck.set(e.target, { ...all, at: this.panel.add(effect(all, name), was?.at) })
+      } else if (told) { const text = effect(e, name); if (text) this.panel.add(text) }
       if (e.type === 'hit') {
-        if (landed++) { await this.wait(0.22); this.fx.burst(this.actorOf(e.target).heart, FX_COLOR[move.element], 12) }
-        if (!water) this.sound.play('blow', to.heart, { gain: e.x > 1 || e.crit ? 1.3 : 0.9, rate: e.crit ? 0.8 : 1 })
+        if (landed++) { await this.wait(0.22); this.sound.play('blow', to.heart, { gain: 0.9 }); this.fx.burst(this.actorOf(e.target).heart, FX_COLOR[move.element], 12) }
         if (e.crit || e.x > 1) this.fx.burst(this.actorOf(e.target).heart, 0xffffff, 16, { speed: 4 }) // it bit deep
         this.react(e.target, k, away, e.crit ? 1.6 : 1)
       } else if (e.type === 'reflect') { this.fx.burst(from.heart, 0x7fd0ff, 14); this.react(e.target, k, { x: -away.x, z: -away.z }, 0.6) }
@@ -368,7 +381,7 @@ export class Director {
         if (s === 'heal') { b.hp = this.hpAt(e.target, k); this.actorOf(e.target).flash = 0.7 } else if (s !== 'fear' && !b.status.includes(s)) b.status = [...b.status, s]
         if (e.type === 'sleep') this.actorOf(e.target).play('sleep')
         else if (type === 'hinder' && e.target !== id) { this.actorOf(e.target).play('hit', 0.9); this.sound.call(this.actorOf(e.target), 'hurt') }
-      } else if (e.type === 'stage') this.fx.ward(this.actorOf(e.target), e.to > e.from ? 0xffd76a : 0x8f5a5a)
+      } else if (e.type === 'stage') this.fx.halo(this.actorOf(e.target), e.to > e.from ? 0xffd76a : 0x8f5a5a)
       else if (e.type === 'wake') { const a = this.actorOf(e.id); if (a.now.name === 'sleep') a.play('idle') }
       else if (e.type === 'spent' || e.type === 'feared') { await this.wait(0.35); await this.fall(e.id, e.type) }
     }
@@ -381,17 +394,17 @@ export class Director {
   async dodgeShrug(a) { const h = a.heading; await this.tween(0.5, (k) => { a.heading = h + 0.35 * Math.sin(k * 25) * (1 - k) }); a.heading = h }
 
   async playEvent(e, k) {
-    const { fx, sound } = this, a = e.id && e.type !== 'swap' ? this.actorOf(e.id) : null
+    const { fx, sound } = this, a = e.id && e.type !== 'swap' ? this.actorOf(e.id) : null, line = deed(e, (id) => this.called(id))
+    if (line) this.panel.note(line, e.id !== FOE)
     if (e.type === 'hold') {
       const b = this.barsOf(e.id)
       b.stamina = Math.min(100, b.stamina + 20)
-      if (e.id === FOE) { // its trust: it lowers its head, sniffs, and warms to her
-        a.play('graze', 1.3)
-        for (let i = 0; i < 10; i++) fx.shard(a.heart, { x: Math.random() - 0.5, y: 0.5 + 0.3 * Math.random(), z: Math.random() - 0.5 }, { life: 1.4, size: 0.03, color: 0xffd98a, delay: i * 0.08 })
-        await this.wait(1.7)
+      if (e.id === FOE) { // it stands heaving for breath
+        await this.tween(1.7, (t) => { a.squash = 0.07 * (1 - Math.cos(t * 6 * Math.PI)) * (1 - t) })
+        a.squash = 0
       } else {
         sound.play('shimmer', a.heart, { gain: 0.8 })
-        fx.ward(a, 0x7fd0ff)
+        fx.halo(a, 0x7fd0ff)
         await this.tween(0.35, (t) => { a.squash = 0.16 * t })
         await this.wait(0.9)
         await this.tween(0.25, (t) => { a.squash = 0.16 * (1 - t) })
@@ -409,7 +422,7 @@ export class Director {
       sound.play('shimmer', on.heart)
       fx.stream(this.pouch.getWorldPosition(new THREE.Vector3()), on.heart, 0x8ff0a0, 26, 0.5, 0.035)
       await this.wait(0.5)
-      fx.ward(on, it.use.effects[0].k === 'heal' ? 0x7be88a : 0xffd98a)
+      fx.halo(on, it.use.effects[0].k === 'heal' ? 0x7be88a : 0xffd98a)
       this.barsOf(e.target).hp = this.hpAt(e.target, k)
       on.flash = 0.6
       await this.wait(1.2)
@@ -483,15 +496,39 @@ export class Director {
   }
 
   // --- walking out ------------------------------------------------------------------------------------------------------
+  /** Why she may not leave, or null: her creature is rooted, or a trainer has forced the fight. */
+  held() { return this.bars[ME]?.status.includes('root') ? `${this.own.form} is held fast!` : this.forced ? "You can't flee this fight!" : null }
+  /** The ring lets her a little way out, then blazes and has her back inside. */
+  pull(d, why) {
+    const { arena, player, eye, ground, overlay, sound, ring } = this, ux = (eye.x - arena.x) / d, uz = (eye.z - arena.z) / d
+    const by = [0.9, 0.6, 1.3, 1.8, 2.5].map((m) => d - arena.r + m).find((m) => ground.free(player.x - ux * m, player.z - uz * m))
+    const to = by === undefined ? this.lastIn : { x: player.x - ux * by, z: player.z - uz * by }
+    this.yank = { t: 0, x: player.x, z: player.z, dx: to.x - player.x, dz: to.z - player.z }
+    this.out = overlay.red = 0
+    overlay.say(why, 1.6)
+    ring.flare()
+    sound.play('yank')
+    this.fx.burst(new THREE.Vector3(arena.x + ux * arena.r, player.y + 0.4, arena.z + uz * arena.r), 0x3fa8ff, 40, { speed: 2.6, size: 0.04 })
+  }
   watchRing(dt) {
+    if (this.yank) {
+      const { yank: y, player } = this, k = Math.min(1, (y.t += dt) / YANK_S), e = 1 - (1 - k) ** 3
+      player.x = y.x + y.dx * e
+      player.z = y.z + y.dz * e
+      if (k === 1) this.yank = null
+      return
+    }
     if (this.state !== 'battle' || !this.arena || this.ring.want === 0) return
-    const { arena, player, overlay } = this, d = Math.hypot(player.x - arena.x, player.z - arena.z)
+    const { arena, player, eye, overlay } = this, d = Math.hypot(eye.x - arena.x, eye.z - arena.z)
     if (d <= arena.r) {
       this.beenIn = true
+      this.lastIn = { x: player.x, z: player.z }
       if (this.out > 0) { this.out = 0; overlay.red = 0; overlay.say('') }
       return
     }
     if (!this.beenIn || !this.fight) return
+    const why = this.held()
+    if (why) { if (d > arena.r + GIVE_M) this.pull(d, why); return }
     this.out += dt
     const left = Math.ceil(FLEE_S - this.out)
     overlay.red = 0.35 + 0.65 * Math.min(1, this.out / FLEE_S)
@@ -547,7 +584,7 @@ export class Director {
     const saved = this.barsOf(ids[0]).stamina, group = []
     if (move.power > 0) group.push({ e: { type: 'hit', id: ids[0], target: ids[1], x: 1, crit: false }, k: 0 })
     else group.push({ e: { type: 'effect', id: ids[0], target: self ? ids[0] : ids[1], effect: 'heal' }, k: 0 })
-    await this.playMove(ids[0], move, group)
+    await this.playMove(ids[0], move, group, false)
     this.barsOf(ids[0]).stamina = saved
     this.busy = false
   }
