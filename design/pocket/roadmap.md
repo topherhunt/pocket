@@ -13,7 +13,7 @@ What is still to be done before Pocket is whole, and the checklist that proves t
 
 In this order. The facts, lines, situations and branching talks to build from are in [systems/talk-material.md](systems/talk-material.md).
 
-- [ ] **Port Aurora's new dialogue system** (`~/Sites/personal/aurora-game/design/51-dialogue.md`), once it has settled there. No dialogue tree is built before it.
+- [ ] **Port Aurora's new dialogue system** (`~/Sites/personal/aurora-game/design/51-dialogue.md`), once it has settled there: its engine, its UI and the sound of its overheard gossip. No dialogue tree is built before it. **What goes with the old engine:** the made-up versions of tips and lore (`tall` in `src/v2/talk/tips.js`, `lies` and `tales` in `lore.js`), since nobody lies to you.
 - [ ] **Creature handlers can be asked** what each type is for, what a creature of yours is missing, and what the marks on the old doors mean.
 - [ ] **People bring it up unasked** now and then, with experiences, opinions and questions, set off by what is true of you: a fight lost to the wrong element, no Ward in the party, a door seen and not opened.
 
@@ -22,12 +22,19 @@ In this order. The facts, lines, situations and branching talks to build from ar
 - [ ] **Eggs and nests dialled in** (00-requirements.md "Wish list"). Think through **paying someone to take care of an egg**, which might replace the bought hearth brick. Today the alchemist alone keeps eggs, for 15-30 coin, and an egg hatches only with a keeper ([systems/eggs.md](systems/eggs.md)). Open: who else does it, what a dearer keeper buys you, and whether the egg cradle and egg glass are still worth selling.
 - [ ] **Toys for your creatures**, after eggs: a new mechanic Topher will add. Toys then join what treasure chests hold.
 
-## Growing the Pocket
+## Danger you can see from afar
 
-Each new slot takes a builder relic and a rising fee, at any enchanter, and the first chest of each room holds one relic ([systems/pocket.md](systems/pocket.md) "Buying slots").
+For combat: before you are near a wild creature or a trainer, nothing tells you whether they can beat you (00-requirements.md "A skull over what can beat you").
 
-- [ ] **Settle how many relics there are.** 42 rooms make 44 slots; holding all 150 creatures needs 88 to 148 relics.
-- [ ] **Place the relics on v17**, once it is the game's terrain.
+- [ ] **A small spinning skull** over every wild creature of a higher level than your highest creature, and every trainer whose highest creature is: amber for slightly above, crimson for far above. Suggested, not ruled: crimson from 5 levels up, which is where the creatures that bar the roads begin.
+- [ ] **Seen through walls at about 50%**, so corners aren't jump scares. Easy: the skulls are one pool of instanced cards, drawn once as usual and once more, half clear, only where something stands in front. At most two draws, and none when nothing near is dangerous.
+
+## Caves
+
+Once the overworld's terrain is locked, and before the game content placer reaches them. The caverns of earlier terrains do not carry over.
+
+- [ ] **Think caves through:** where their mouths are, how far a network runs, which come out somewhere else, how they look under each biome, and what you go in for (gems, metals and about 49 builder relics are already promised to them).
+- [ ] **Their levels** (00-requirements.md "Caves are a step up, not the end"): a gradient of each cave's own that rises through its network, starting 2 to 10 levels above the overworld's baseline at that spot. Open: where a cave with two mouths starts from, and whether cave systems that are wholly corrupted stay the island's fiercest ground ([systems/corruption.md](systems/corruption.md)).
 
 ## Already on the roadmap
 
@@ -35,7 +42,12 @@ Village windows glow at night, cloth ripples in the wind, and lantern posts ligh
 
 ## The game content placer
 
-What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. For the Old Ones:
+What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. It works by sector: 10 of them, each with about an equal share of the six biomes.
+
+- [ ] **The level gradient of the overworld**, the baseline every creature, guard and cave takes its own level from.
+- [ ] **The 149 builder relics** (00-requirements.md "149 relics, meted out over the whole game"): about 10 treasure chests tucked away in each sector and the rest in caves. Within every sector the guards run from low-level and easy to extremely strong. A relic is spent once, and a lost one returns to its own chest when that next fills. Until then the first chest of each of the 42 rooms holds one.
+
+For the Old Ones:
 
 - [ ] **The 24 portals**, where `scripts/plan-portal-doors.mjs` says: rerun it on the final terrain, stand each on level ground facing the way in, and put its two symbols on the door. Each portal then carries its own element and type in the world's data, and the hand-written `SEALS` table in `src/game/play/portals.js` goes.
 - [ ] **The Vault** on or near the highest peak, on ground made to carry it, with the six apexes' silhouettes on its door ([architecture/old-ones.md](architecture/old-ones.md) "The Vault").
@@ -135,7 +147,7 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 ### Things to find
 
 - [ ] Treasure chests whose lids lift by hand, with their things inside to pick up one by one, filling again every few days ([systems/economy.md](systems/economy.md) "Treasure chests"; working on the 42-room island)
-- [ ] A builder relic in the remotest chest of every room
+- [ ] The 149 builder relics: about 10 a sector and the rest in caves, under guards of every strength (one in the remotest chest of every room on the 42-room island)
 - [ ] Other pick-ups, coming back every few days
 - [ ] Gems and metals in the veins of caves
 - [ ] Every brewing ingredient, growing where its recipe says, on its own art (bright mounds stand in for them)

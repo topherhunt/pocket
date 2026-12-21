@@ -35,7 +35,7 @@ Rules the roster must satisfy. The roster itself is a workstream that builds aga
 
 - **Enchanters make Pockets.** Only an enchanter can make a new Pocket, from Builder relic-lore (§4). They also read the relics you find.
 - **Slots cap taming.** Every tamed creature takes a slot, and with no free slot you can't tame. A new Pocket has **two** slots, and your starter fills one (§7).
-- **Enchanters add slots.** Each takes a builder relic you found out in the world and a fee, 10 coin more every time, at any enchanter. Relics never come back, so growing your stable means exploring, and coin matters more the larger it grows.
+- **Enchanters add slots.** Each takes a builder relic you found out in the world and a fee, 2 coin more every time, at any enchanter. Each relic is spent once, so growing your stable means exploring.
 - **Tuned to six.** Tamed creatures rest in the Fold, but the Pocket is tuned to at most **six** of them, and only those six can come out on the road. Retuning to a different six needs an enchanter's table in a town.
 
 ## Eggs

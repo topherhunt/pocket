@@ -12,7 +12,7 @@ The moment worth repeating: you walk off a road, something bars the way, you can
 4. **A price for shortcuts.** Levels cannot come from farming one road section.
 5. **A short return.** Portals and a safe retreat keep backtracking a choice, not a chore.
 
-Point 2 is half built: one level now means something (below), but nothing in the world shows a creature's level yet, only 1% body scale a level.
+Point 2 is half built: one level now means something (below), but nothing in the world shows a creature's level yet, only 1% body scale a level. The skull over what can beat you is to show it ([../roadmap.md](../roadmap.md) "Danger you can see from afar").
 
 ## The ladder
 

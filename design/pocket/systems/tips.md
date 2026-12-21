@@ -2,11 +2,11 @@
 
 Every mechanic a player needs is taught by NPCs: raised unasked when her situation calls for it, and offered as an "Any advice on..." chip once she knows the subject exists, to anyone who would plausibly know it. Code: `src/v2/talk/tips.js` (the catalogue and the `TipBook`), `speak.js` (`_tip`, the chips), `conversations.js` (`_withTips`), `pocket-host.js` (the survivor, the peoples, the hermit). Gate: `scripts/check-tips.mjs`, in `check-pocket`. The tables below are the catalogue as built; `tips.js` is the source.
 
-## Fact and hearsay
+## Nobody lies
 
-Basic facts are always true: where she is, which town, what is nearby, directions, who lives here, prices, the game's rules. Distrust makes a speaker refuse or go curt ("I don't know you"), never lie. "Where am I" and "this town" resolve from the speaker's position, so a visitor never names their home town (`_here()` in `speak.js`; `check-talk` asks in every town, at every trust level, of locals, sourpusses and visitors).
+**Nobody lies to her or makes things up** (`../00-requirements.md` "Nobody lies to you"): people who don't know say so, or point her to someone who does ([talk-material.md](talk-material.md) "People who don't know"). Basic facts are always true: where she is, which town, what is nearby, directions, who lives here, prices, the game's rules. Distrust makes a speaker refuse or go curt ("I don't know you"), never lie. "Where am I" and "this town" resolve from the speaker's position, so a visitor never names their home town (`_here()` in `speak.js`; `check-talk` asks in every town, at every trust level, of locals, sourpusses and visitors).
 
-Advanced mechanics and hints may be wrong where lore-appropriate, only as hearsay: "They say...", "I heard...", and still about the real thing, so even a false one points at something real. Different people disagree. In the catalogue, an entry with no `tall` is fact and is told true at any standing. One with `tall: { anchor, says }` is hearsay-eligible: a human with low honesty (steady per person and tip) passes on a `says` variant instead, framed, and still naming the `anchor`. Peoples, the survivor, the hermit and Leafkin always tell the truth. Lore topics follow the same split (`lore.js` `isHearsay`: legends and hints only).
+**The running game still breaks this**, until Aurora's dialogue system replaces its talk engine (`../roadmap.md` "People explain move types"). A tip with `tall: { anchor, says }`, "hearsay-eligible" below, is told by a human of low honesty as a made-up `says` variant, framed "They say..." and naming the real `anchor`; legends and hints in `lore.js` (`isHearsay`) do the same with their `lies` and `tales`. Entries with no `tall`, and everything the peoples, the survivor, the hermit and Leafkin say, are true.
 
 ## How a tip is raised
 

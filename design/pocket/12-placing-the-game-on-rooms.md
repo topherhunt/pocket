@@ -38,6 +38,7 @@ What has to be decided and built to put the game's counts, distances and placeme
 - "No room lacks a point of interest; a room with a settlement has at least one more" [per room]. Already replaced: Ruled: "A room holds zero or one point of interest, probably never several."
 - Points in one room are separated by at least one blank node of the room's path graph; `08-rooms.md` had "each landmark at least two hops"; `room-content.md` Places keeps a blank glade between taken ones [path graph] [in rooms].
 - Chests and pick-ups regenerate on a random tick every few days; chests one per loot point, dead ends first (`systems/economy.md`) [per room] [path graph].
+- Relic chests are ruled for the new rooms already: about 10 a sector, the rest of the 149 in caves, their guards from easy to extremely strong (ledger "149 relics, meted out over the whole game").
 - `08-rooms.md` room-area table: corridors 2.5-12 ha, towns 10, settlements 7, labyrinths 6, Vault and wreck 5 [room size].
 - Candidate filler kinds in `maybe-ideas.md` "Room fillers", and the wish-list pointer to them [per room].
 **Why it does not transfer:** the per-room counts assumed 300 m rooms with many glades; the blank-node spacing needs a graph inside the room, which no longer exists; one point per room already conflicts with 2-3 per old room.
@@ -230,7 +231,8 @@ What has to be decided and built to put the game's counts, distances and placeme
 - A cave mouth is "the nearest wall to a glade" (`room-content.md`) [path graph].
 - Caves where "about half come out a few rooms away" (`08-rooms.md`) [in rooms].
 - `CavernQuery` per biome (`02-island.md`); the Rememberers' cave and two cave hermits [per room] [path graph].
-- Creatures guard cave entrances; cave corruption (see Corruption); caves are planned separately later (ledger).
+- Creatures guard cave entrances; cave corruption (see Corruption).
+- Ruled for the new caves already: each has its own level gradient, from 2 to 10 over the overworld's baseline at its spot (ledger "Caves are a step up, not the end"). They are planned after the overworld (`roadmap.md` "Caves").
 **Why it does not transfer:** v6 has short tunnels as links, not caves; cave mouths had a wall and a glade to attach to.
 **To decide:**
 - Q57. Are cave mouths a new kind of anchor the generator places on rock faces, and do the "5 per biome" count tunnel mouths too?

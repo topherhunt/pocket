@@ -1,5 +1,5 @@
 // Treasure chests drawn and worked by hand (design/pocket/systems/economy.md §Treasure chests). A hand's trigger at the lid grabs it, and the lid follows the hand about its hinge; past LID.crack the chest is opened and what it holds lies inside. The trigger at a thing takes it: it is hers at once, rides the hand while she holds the trigger and goes into her backpack as she lets go.
-// Two draw calls for every chest within DRAW_M: the bodies and what lies in the open ones as one merged mesh, rebuilt when a thing is taken or a chest comes or goes, and the lids as instances. A held thing is one more.
+// One draw call for every chest within DRAW_M: the chests and what lies in the open ones are one merged mesh, rebuilt when a thing is taken, a lid starts or stops moving, or a chest comes or goes. Lids on the move are one more, and so is a held thing.
 
 import THREE from '../../three-instance.js'
 import { createPropMaterial } from '../../material.js'
@@ -29,17 +29,19 @@ function part(geo, [from, n]) {
   return { pos: cut('position', 3), nrm: cut('normal', 3), uv: cut('uv', 2), color, idx: idx.map((i) => i - first) }
 }
 
-/** Pieces ({ mesh: { pos, nrm, uv, color or null, idx }, layer, at: { x, y, z, yaw } }) as one geometry in createPropMaterial's attributes. */
+/** Pieces ({ mesh: { pos, nrm, uv, color or null, idx }, layer, at: { x, y, z, yaw }, tilt: how far its front is raised about its own x before `at`, radians }) as one geometry in createPropMaterial's attributes. */
 function merge(pieces) {
   const verts = pieces.reduce((n, p) => n + p.mesh.pos.length / 3, 0), tris = pieces.reduce((n, p) => n + p.mesh.idx.length, 0)
   const pos = new Float32Array(verts * 3), nrm = new Float32Array(verts * 3), uv = new Float32Array(verts * 2), color = new Float32Array(verts * 3), layer = new Float32Array(verts), idx = new Uint32Array(tris)
   let v = 0, o = 0
-  for (const { mesh: m, layer: l, at } of pieces) {
-    const n = m.pos.length / 3, c = Math.cos(at.yaw), s = Math.sin(at.yaw)
+  for (const { mesh: m, layer: l, at, tilt = 0 } of pieces) {
+    const n = m.pos.length / 3, c = Math.cos(at.yaw), s = Math.sin(at.yaw), ct = Math.cos(tilt), st = Math.sin(tilt)
     for (let k = 0; k < n; k++) {
       const j = k * 3, w = (v + k) * 3
-      pos.set([at.x + m.pos[j] * c + m.pos[j + 2] * s, at.y + m.pos[j + 1], at.z - m.pos[j] * s + m.pos[j + 2] * c], w)
-      nrm.set([m.nrm[j] * c + m.nrm[j + 2] * s, m.nrm[j + 1], -m.nrm[j] * s + m.nrm[j + 2] * c], w)
+      const py = m.pos[j + 1] * ct + m.pos[j + 2] * st, pz = m.pos[j + 2] * ct - m.pos[j + 1] * st
+      const ny = m.nrm[j + 1] * ct + m.nrm[j + 2] * st, nz = m.nrm[j + 2] * ct - m.nrm[j + 1] * st
+      pos.set([at.x + m.pos[j] * c + pz * s, at.y + py, at.z - m.pos[j] * s + pz * c], w)
+      nrm.set([m.nrm[j] * c + nz * s, ny, -m.nrm[j] * s + nz * c], w)
       color.set(m.color === null ? FULL : m.color.subarray(j, j + 3), w)
     }
     uv.set(m.uv, v * 2)
@@ -98,11 +100,11 @@ export class ChestMeshes {
     this.group.name = 'qa-chests'
     const look = () => createPropMaterial(array, { vertexColors: true, side: THREE.FrontSide })
     this.solid = look()
-    this.bodies = null
+    this.still = null // the merged mesh
     const most = Math.max(...game.chests.list.map((c) => game.chests.near(c.x, c.z, 2 * DRAW_M).length))
     this.lids = new THREE.InstancedMesh(merge([{ mesh: chest.lid, layer: 0, at: { x: 0, y: 0, z: 0, yaw: 0 } }]), look(), most)
     this.lids.frustumCulled = false // its instances move
-    this.lids.count = 0
+    this.lids.count = 0 // drawn as nothing, not hidden, so its program is compiled before she first grabs a lid
     this.group.add(this.lids)
     this.seen = new Map() // chest key -> { chest, frame, units, places, angle, goal, by: the hand on its lid or null }
     this.hands = new Map() // hand id -> { pressed, lid: { s, off } or null, thing: { item, n, mesh, turn, h } or null }
@@ -244,41 +246,48 @@ export class ChestMeshes {
       if (hand.thing !== null) this.#stow(hand, out)
       this.hands.delete(id)
     }
-    near.forEach((s, i) => {
-      if (s.by === null) s.angle += Math.min(FALL_RAD_S * dt, Math.abs(s.goal - s.angle)) * Math.sign(s.goal - s.angle)
-      const { y, z: back } = this.chest.hinge.pivot
-      this.m.makeRotationY(s.frame.yaw).setPosition(s.frame.x, s.frame.y, s.frame.z).multiply(this.turn.makeTranslation(0, y, back)).multiply(this.turn.makeRotationX(-s.angle))
-      this.lids.setMatrixAt(i, this.m)
+    for (const s of near) if (s.by === null) s.angle += Math.min(FALL_RAD_S * dt, Math.abs(s.goal - s.angle)) * Math.sign(s.goal - s.angle)
+    const moving = near.filter((s) => s.by !== null || s.angle !== s.goal)
+    moving.forEach((s, i) => {
+      const { x, y, z, yaw } = this.#hinge(s)
+      this.lids.setMatrixAt(i, this.m.makeRotationY(yaw).setPosition(x, y, z).multiply(this.turn.makeRotationX(-s.angle)))
     })
-    this.lids.count = near.length
+    this.lids.count = moving.length
     this.lids.instanceMatrix.needsUpdate = true
-    this.#draw(near)
+    this.#draw(near, moving)
     return out
   }
 
-  #draw(near) {
-    const now = near.map((s) => `${s.chest.key}:${s.units === null ? '' : s.units.map((u) => (u.taken ? 0 : u.item))}`).join(';')
+  // Where `s`'s lid hangs: { x, y, z, yaw }.
+  #hinge({ frame: { x, y, z, yaw } }) {
+    const { pivot } = this.chest.hinge
+    return { x: x + pivot.z * Math.sin(yaw), y: y + pivot.y, z: z + pivot.z * Math.cos(yaw), yaw }
+  }
+
+  #draw(near, moving) {
+    const now = near.map((s) => `${s.chest.key}:${moving.includes(s) ? 'moving' : s.angle}:${s.units === null ? '' : s.units.map((u) => (u.taken ? 0 : u.item))}`).join(';')
     if (now === this.was) return
     this.was = now
-    if (this.bodies !== null) { this.group.remove(this.bodies); this.bodies.geometry.dispose(); this.bodies = null }
+    if (this.still !== null) { this.group.remove(this.still); this.still.geometry.dispose(); this.still = null }
     if (near.length === 0) return
     const pieces = near.flatMap((s) => {
       const { x, y, z, yaw } = s.frame, c = Math.cos(yaw), n = Math.sin(yaw)
+      const lid = moving.includes(s) ? [] : [{ mesh: this.chest.lid, layer: 0, at: this.#hinge(s), tilt: s.angle }]
       const things = (s.units ?? []).flatMap((u, slot) => {
         if (u.taken) return []
         const { mesh, layer } = this.models.get(MODEL[u.item].mesh), p = s.places[slot]
         return [{ mesh, layer, at: { x: x + p.x * c + p.z * n, y: y + this.chest.hinge.box.y0, z: z - p.x * n + p.z * c, yaw: yaw + p.yaw } }]
       })
-      return [{ mesh: this.chest.body, layer: 0, at: s.frame }, ...things]
+      return [...lid, { mesh: this.chest.body, layer: 0, at: s.frame }, ...things]
     })
-    this.bodies = new THREE.Mesh(merge(pieces), this.solid)
-    this.group.add(this.bodies)
+    this.still = new THREE.Mesh(merge(pieces), this.solid)
+    this.group.add(this.still)
   }
 
   dispose() {
     this.group.removeFromParent()
     for (const h of this.hands.values()) if (h.thing !== null) h.thing.mesh.geometry.dispose()
-    if (this.bodies !== null) this.bodies.geometry.dispose()
+    if (this.still !== null) this.still.geometry.dispose()
     this.lids.geometry.dispose()
     this.lids.material.dispose()
     this.lids.dispose()

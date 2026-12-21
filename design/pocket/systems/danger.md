@@ -10,7 +10,7 @@ Danger is counted in tier steps and divided by 5, so 0 is a forest road and 1 th
 
 - **Biome tier:** forest 0 steps, swamp and canyon 1, jungle and desert 2, snow 3 (the same ranking as `src/v3/caverns.js`, which the gate checks). `TierField` blends it: it averages the biome query's soft weights at the point and at 8 points on each of two rings, 100 m and 200 m out, so crossing a border ramps danger over about 400 m. The gate holds the change over 10 m to a tenth of a tier.
 - **Away from the safe threads**, on the surface: up to 1 step, on a smoothstep from 0 to 300 m from the nearest of the coast, a road or a village's edge. Trails don't count; the bible names the coast and the roads.
-- **Underground:** 1 step for being below, plus up to 1 more by the cavern query's `deep` (0 at the coast, 1 under the massif). The distance from roads doesn't apply below.
+- **Underground:** 1 step for being below, plus up to 1 more by the cavern query's `deep` (0 at the coast, 1 under the massif). The distance from roads doesn't apply below. This is v3's caverns; the caves of the terrain to come rise through their own passages from 2 to 10 levels over the ground at their mouth (ledger "Caves are a step up, not the end").
 
 `dangerAt({ tier, coastM, roadM, townM })` on the surface, `dangerAt({ tier, cave: true, deep })` below, with `tier` from `TierField.at(x, z)`. `safeThreads({ roads, towns })` builds the road and village distances from the world plan; `scripts/lib/island-places.mjs` shows the wiring.
 

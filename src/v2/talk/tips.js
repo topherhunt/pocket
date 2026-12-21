@@ -104,7 +104,7 @@ const ENTRIES = [
     raise: [['crowded', (s) => s.held >= 4 && s.walking < s.held, { held: 4, walking: 3 }]] },
 
   // -- the Pocket and the Fold ------------------------------------------------------------------------
-  { id: 'pocket-slots', topic: 'pocket', say: 'Bring any enchanter a builder relic and your Pocket holds one more: ten coin for the first, and ten more for each after. Look for relics in chests, well off the roads.', by: ['battlemage', 'innkeeper', 'jarlsthane', 'alchemist'],
+  { id: 'pocket-slots', topic: 'pocket', say: 'Bring any enchanter a builder relic and your Pocket holds one more: ten coin for the first, and two more for each after. Look for relics in chests, well off the roads.', by: ['battlemage', 'innkeeper', 'jarlsthane', 'alchemist'],
     raise: [['full-pocket', (s) => s.held > 0 && s.free === 0 && s.coins >= 10, { held: 2, free: 0, coins: 20 }]] },
   { id: 'pocket-six', topic: 'pocket', say: 'Your Pocket is tuned to a six. Only those six come out in a fight, and retuning takes an enchanter\'s table.', by: ['battlemage', 'innkeeper', 'jarlsthane'],
     raise: [['over-six', (s) => s.held > 6, { held: 7 }]] },

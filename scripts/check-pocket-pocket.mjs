@@ -14,10 +14,10 @@ const throws = (fn) => {
   return false
 }
 
-check(slotPrice(3) === 10 && slotPrice(4) === 20 && slotPrice(30) === 280 && slotPrice(150) === 1480, 'slots 3, 4, 30 and 150 cost 10, 20, 280 and 1,480')
+check(slotPrice(3) === 10 && slotPrice(4) === 12 && slotPrice(30) === 64 && slotPrice(150) === 304, 'slots 3, 4, 30 and 150 cost 10, 12, 64 and 304')
 let total = 0
 for (let n = 3; n <= 150; n++) total += slotPrice(n)
-check(total === 110260, 'all 148 slots cost 110,260 coin', `${total}`)
+check(total === 23236, 'all 148 slots cost 23,236 coin', `${total}`)
 
 const p = new Pocket()
 p.seal('starter', 'Greypup')
@@ -27,7 +27,7 @@ check(p.free === 0, 'a second creature fits before any enchanter')
 check(throws(() => p.seal('wolf', 'Greypup')),'with no free slot, nothing more can be sealed')
 
 const paid = Array.from({ length: 6 }, () => p.buySlot())
-check(paid.join() === '10,20,30,40,50,60' && p.slots === 8, 'each slot costs ten coin more than the last', paid.join())
+check(paid.join() === '10,12,14,16,18,20' && p.slots === 8, 'each slot costs two coin more than the last', paid.join())
 
 for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) p.seal(id, 'Bristlet')
 check(p.six.size === SIX && !p.six.has('f') && p.tamed.has('f'), 'a seventh creature is tamed but sealed untuned')

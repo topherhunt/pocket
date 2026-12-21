@@ -76,8 +76,8 @@ A chest's lid lifts and its things lie inside. State and events are `src/game/pl
 - **By hand:** the trigger at the lid's edge takes hold of it, and the lid follows the hand about its hinge. Let go past the middle and it falls open; short of it, it falls shut. The trigger at a thing inside picks it up, and letting go puts it in the backpack. **At a desk,** E lifts the lid, then takes one thing a press.
 - **What it holds** is rolled as it opens (`chest-H` to `chest-F`, by the room's top level): coin as one pile, potions and other combat brews, flint, gems and metals. Every item a chest can roll has a mesh (`MODEL` in `src/pocket/items/catalog.js`) and a chest never holds more than it has room for. Creature toys join the tables when they exist.
 - **What she leaves stays in it.** An opened chest shuts and fills again 48-120 hours on, at an hour of its own.
-- **A builder relic** lies in the first chest of every room, its remotest, until she takes it, and never again after. The opening room has one, so the first enchanter can sell her a slot.
-- **Cost:** every chest in view is two draws, one for the lids and one for the bodies with their contents, and one more for each thing in her hand. Grass and ferns keep 0.95 m off (`undergrowth.js`).
+- **A builder relic** lies in the first chest of every room, its remotest, until she takes it. The opening room has one, so the first enchanter can sell her a slot. On v17 they go by sector and cave instead ([pocket.md](pocket.md) "Buying slots").
+- **Cost:** all the chests in view, with what lies in the open ones, are one draw. A lid is part of it until she takes hold of it; while it moves it is drawn by itself on its hinge, one draw more, and so is each thing in her hand. Grass and ferns keep 0.95 m off (`undergrowth.js`).
 
 ## Shops
 
@@ -93,7 +93,7 @@ Each shop has always-stocked **core** items and a day-seeded **rotating** few (`
 
 Never stocked (earned, not bought): `hearthwake-elixir`, `hush-incense`, `sleep-powder`, `flare-gun`, `flare-charge-pack` (the alchemist crafts those two), the gems and the metals.
 
-**Services**, priced in coin: inn room 8, meal 3; the handler's relearn-a-move fee by creature tier H 10, C 20, S 40, F 80, A 150; the enchanter's slot (`slotPrice`, 10 rising 10 a slot, and a builder relic) and retune (`retuneFee`, 5-10 for half of enchanters), both straight from `pocket.js`; the alchemist's crafts at 15 (flare gun), 10 (charge pack), 5 (glowstone, seeker needle). The alchemist's egg-keeping fee (15-30) is `eggs.js`'s.
+**Services**, priced in coin: inn room 8, meal 3; the handler's relearn-a-move fee by creature tier H 10, C 20, S 40, F 80, A 150; the enchanter's slot (`slotPrice`, 10 rising 2 a slot, and a builder relic) and retune (`retuneFee`, 5-10 for half of enchanters), both straight from `pocket.js`; the alchemist's crafts at 15 (flare gun), 10 (charge pack), 5 (glowstone, seeker needle). The alchemist's egg-keeping fee (15-30) is `eggs.js`'s.
 
 ### In the towns
 

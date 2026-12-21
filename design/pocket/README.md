@@ -19,7 +19,7 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 | -- | [maybe-ideas.md](maybe-ideas.md) | Ideas queued for the bible, and parked ones; not canon |
 | -- | [systems/battle-experience.md](systems/battle-experience.md) | How a battle looks, sounds and feels, from being seen to the beaten creature running off; its rules are [systems/combat.md](systems/combat.md) |
 | -- | [systems/trainers.md](systems/trainers.md) | The travelling trainers: roster, temperaments, fights, tips, trades |
-| -- | [systems/tips.md](systems/tips.md) | Every mechanic a player needs, as things NPCs say unasked or when asked; fact versus hearsay |
+| -- | [systems/tips.md](systems/tips.md) | Every mechanic a player needs, as things NPCs say unasked or when asked |
 | -- | [systems/talk-material.md](systems/talk-material.md) | Lines, situations and branching talks about move types, elements and the old doors, for the dialogue trees to come |
 | -- | [systems/town-names.md](systems/town-names.md) | Procedural per-biome town names, exit signposts, townsfolk directions to labyrinths and hermits |
 | -- | [systems/debug-scenarios.md](systems/debug-scenarios.md) | The debug panel's scenario buttons: bookmarked game moments, save safety, how to add one |

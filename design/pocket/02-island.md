@@ -51,9 +51,9 @@ Rivers should behave like real island rivers: born in the massif's snowmelt and 
 
 Danger rises along three axes, which the player can learn to read:
 
-1. **Biome tier:** forest (starter) → swamp and canyon → jungle and desert → snow → caverns.
+1. **Biome tier:** forest (starter) → swamp and canyon → jungle and desert → snow.
 2. **Distance from the coast, roads and villages.** The coast and the roads are the safe threads; the wild between them is more dangerous.
-3. **Depth.** Underground is a tier harder than the surface above it. The deepest caverns, under the massif, are the hardest place in the game.
+3. **Depth.** A cave starts 2 to 10 levels above the ground at its mouth and gets harder the further in you go. That holds in every region, from the first to the last: caves are a step up from the country over them, not late-game ground.
 
 Every tier is found in every biome, so any creature can be found and tamed: hatchlings live even in the hardest places. Where danger is higher, the hatchlings there are higher-level, and they're mixed in with higher-tier creatures (Topher, 2026-10-21).
 

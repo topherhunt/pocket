@@ -3,7 +3,7 @@
 
 export const START_SLOTS = 2
 /** Each slot past START_SLOTS takes a builder relic and this much coin, `step` more each time, at any enchanter. */
-export const SLOT = { first: 10, step: 10 }
+export const SLOT = { first: 10, step: 2 }
 export const SIX = 6
 export const WALKING = 3
 export const FOLD_HEAL_PER_HOUR = 0.02 // of max HP

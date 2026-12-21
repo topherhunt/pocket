@@ -129,7 +129,7 @@ buyer.purse = { coins: 100000, items: { [SLOT_RELIC]: 7 } }
 const a = towns[0], b = towns[1]
 stationAt(buyer, a, 'enchanter')
 for (let k = 0; k < 6; k++) buyer.apply({ type: 'buy-slot' })
-check(buyer.party.pocket.slots === 8 && buyer.purse.items[SLOT_RELIC] === 1 && buyer.purse.coins === 100000 - 210, 'one enchanter adds six slots for six relics and 210 coin')
+check(buyer.party.pocket.slots === 8 && buyer.purse.items[SLOT_RELIC] === 1 && buyer.purse.coins === 100000 - 90, 'one enchanter adds six slots for six relics and 90 coin')
 stationAt(buyer, b, 'enchanter')
 buyer.apply({ type: 'buy-slot' })
 check(buyer.party.pocket.slots === 9 && !(SLOT_RELIC in buyer.purse.items), 'and an enchanter elsewhere adds the next')

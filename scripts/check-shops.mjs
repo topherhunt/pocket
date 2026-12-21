@@ -92,7 +92,7 @@ const stockAt = (role, trust = 0) => openShop(role, { seed: 77, day: 3, trust, b
   const offer = slotOffer(held, pocket)
   const q = buySlot(held, pocket)
   check(offer.relic && pocket.slots === start + 1 && q.coins === 100 - offer.fee && !(SLOT_RELIC in q.items), 'a slot takes one builder relic and its fee', `${offer.fee} coin`)
-  check(!slotOffer(q, pocket).relic && slotOffer(q, pocket).fee === offer.fee + 10 && throws(() => buySlot(q, pocket)), 'the next costs ten more, and without a relic it throws')
+  check(!slotOffer(q, pocket).relic && slotOffer(q, pocket).fee === offer.fee + 2 && throws(() => buySlot(q, pocket)), 'the next costs two more, and without a relic it throws')
   check(throws(() => buySlot(give(createPurse(0), { [SLOT_RELIC]: 1 }), new Pocket())), 'a slot beyond the purse throws')
   const doc = JSON.parse(JSON.stringify(savePurse(q, pocket)))
   const back = loadPurse(doc)

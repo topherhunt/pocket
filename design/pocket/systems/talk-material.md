@@ -9,7 +9,7 @@ From Aurora's design, so these port without rewriting:
 - **They come to you:** a LEAD, your REPLY (3 or 4 whole sentences: one pleases, one is neutral, one may insult), their REACTION, then the OPEN FLOOR, or anger and one try at an apology.
 - **You go to them:** a GREETING, then the open floor: at most six things to say.
 - **Six temperaments:** proud, gruff, shy, boastful, kind, jolly. The same reply lands differently on each. An insult always makes sense in hindsight, and at least one reply is safe.
-- **If someone says it, it is true right now and you could go and find it.** Every lead below names the state that lets it be said. `{braces}` are filled from the world: a real creature of yours, a real person of that town, a real door.
+- **If someone says it, it is true right now and you could go and find it.** Nobody lies to you or makes things up; plenty of them don't know ("People who don't know", below). Every lead below names the state that lets it be said. `{braces}` are filled from the world: a real creature of yours, a real person of that town, a real door.
 - A line earns its place with a joke, a feeling or a fact, and gives one answer at a time.
 
 The tone is Pocket's ([../01-tone.md](../01-tone.md)): creatures are animals, magic is a little frightening, and nobody talks like a manual. No one says "Afflict" when "make it sick" will do, except a handler, whose trade words they are.
@@ -89,6 +89,23 @@ A speaker says only the ones true to where they live: the canyon line in the can
 - Two marks on each door: an element and a type of move. A creature that knows a move of both, cast at it, opens it for good.
 - No two doors ask for the same pair. They stand in dead ends in the wilds, never in a town.
 - **Only what a person could have seen.** Nobody in a town knows what is behind one until you have opened one; then the news is about you.
+- **Why there are two marks, nobody knows**, the Rememberers included ("Why two marks?", below).
+
+## People who don't know
+
+People differ widely in how useful they are, and never in how truthful. A flaky one hems and haws, says they don't know, or says something plainly wrong and takes it back in the same breath. Most then point you to someone else, who must be real, reachable and know the answer. A wrong thing is never left standing when the talk moves on.
+
+| How | Lines |
+|---|---|
+| Doesn't know, says so | "Marks? On a door? I sell rope." |
+| Doesn't know, knows who does | "Couldn't tell you. {Name} could, down by the {place}. Bring something to eat, it'll take a while." |
+| Knows half | "It's one of those that stops them running. I don't know what you'd call it. {Name} has a word for it." |
+| Gets it wrong, hears it | "Frost, for a river thing. No... no, wait. Fire? No, that doesn't sound right either. I don't know, sorry. Ask {name}." |
+| Talks round it | "Well. It depends. On the, um. On the day, partly. I'm going to stop talking. {Name} keeps creatures. I keep bees." |
+| Was told once | "My father explained it to me. Twice. I remember where we were sitting." |
+| Won't be drawn | "You don't want my opinion on that. The last person who took it limped." |
+
+A boaster may still tell a story about their own past so tall that nobody could take it for news. A boast is never about the world, a creature's weakness or a place.
 
 ## The creature handler
 
@@ -253,9 +270,37 @@ Each honours an element and hates or fears another ([../03-elements.md](../03-el
 | **Windsworn** | *(Wind)* "It chose to land by you. We noticed." | *(Stone)* "You brought a weight up here. On purpose. Tell us what it is for." | Root is the worst thing a move can do. "You held it to the ground. There is no more to say about you today." |
 | **Mirefolk** | *(Water, Venom)* "Good stock. Who bred it?" | *(Frost)* "Not near the pens. The small ones sleep and don't wake." | Afflict is good husbandry and a quick win is waste. "Poison it, and wait. Why run at a thing that is already falling?" |
 | **Bonewardens** | *(Frost)* "It walks quietly. Both of you may sit." | *(Fire)* "That is a small sun, and this roof is ice. Think about it." | Ward is the only one they praise. "Anyone can end a thing." |
-| **Rememberers** | *(Gloom)* "Ah. Something that knows how to be in a room." | *(Fire)* "Put it out. Put it out. Put it out." | They know what the marks on the doors were for, and grieve at the question. "We asked for two so that no one could come alone in what they were." |
+| **Rememberers** | *(Gloom)* "Ah. Something that knows how to be in a room." | *(Fire)* "Put it out. Put it out. Put it out." | Asked about the old doors they have an answer at once, and it isn't an answer (below). |
 
-The last line is a **(proposal)** about why the doors have two marks. It wants Topher's ruling before anything else is built on it.
+### Why two marks?
+
+Nobody knows. The Rememberers pride themselves on remembering, and this they don't remember: not why the Old Ones did it that way, and less about where they themselves come from than they let on. They are too proud to say so. Each will give you a confident theory, then skirt the question of how they know, and only slowly and unwillingly come near admitting it.
+
+So that this never reads as a lie, **the dodge is always in plain sight**: every theory comes with a sidestep a listener can catch, and no two Rememberers hold the same theory.
+
+| Who | The theory | Pressed: "How do you know?" |
+|---|---|---|
+| Scholar | "One mark for what a creature is. One for what it does. The makers held that neither was enough." | "It is known." / "By whom?" / "By us." |
+| Listener | "One for each hand. You were meant to come with both of them empty." | "Listen to the stone. It is quite clear. It is clear to *me*." |
+| Elder | "A door with one mark opens to the lucky. With two, to those who have thought." | "I have been asked better questions today." |
+
+Tell one what another said: "Who told you that? Ah. That one is young."
+
+**A talk in full:** a proud scholar, reading a tablet by touch, once you hold enough of their tongue and have opened a door.
+
+> **{Scholar}**: "You have opened one of the doors. You will want to know why there are two marks. Everyone would, if they were let in to ask."
+>
+> - "Why two?" *(+: asks how it's done)* The theory, beautifully put.
+> - "I only wanted to get through it." *(0)* "Yes. That is also what doors are for."
+> - "Don't you know?" *(-: the one thing never to ask first)* "We are the *Rememberers*." *(leaves, 80%)*
+
+After the theory, the open floor offers a follow-up that is never "you're wrong":
+
+1. "Is that written on the tablet?" -> The hands stop. "This one is about drainage."
+2. "Is it written on any of them?" -> "There is a place on the shelf where that tablet goes." / "And the tablet?" / "It is a very good place."
+3. Only when they think well of you, and never in so many words: "We kept the name for what we do. It is a good name. Ask me something else."
+
+What they do know, they say flatly and without the flourish. That difference is how you learn to hear the other thing.
 
 ## Other people, one thing each
 
@@ -299,7 +344,6 @@ Neither side is wrong, so two people in one town can hold both, each naming the 
 
 ## To settle
 
-1. **May someone be wrong about a fact?** Pocket lets a human of low honesty pass on hearsay, always framed "they say..." ([tips.md](tips.md) "Fact and hearsay"). Aurora's new rule is that nobody muddles a fact. Suggested: take Aurora's rule for anything about fights, since a wrong matchup costs you a creature, and keep hearsay to legends and the doors.
-2. **Does anything come of the quiz** beyond their good opinion?
-3. **What happened between you and a door is remembered** in several talks here (stood at one, couldn't open it, opened it). The save holds only which are open, so the port needs "seen and left shut" as well.
-4. **Counting a creature's use of each move**, for "It knows {move}, and you've never asked for it", is also not kept.
+1. **Does anything come of the quiz** beyond their good opinion?
+2. **What happened between you and a door is remembered** in several talks here (stood at one, couldn't open it, opened it). The save holds only which are open, so the port needs "seen and left shut" as well.
+3. **Counting a creature's use of each move**, for "It knows {move}, and you've never asked for it", is also not kept.

@@ -31,6 +31,10 @@ Since only the eyes can be read, the eyes carry every expression (bible §5). Tw
 
 Concentric grooves made to be read by touch, cut into stone tablets and walls, in the pale violet of their eyes. Readable in the dark, which is the point; the player sees it only by the glyphs' own light. No phrasebook is sold: the hermit teaches it (bible §5).
 
+## What they won't admit
+
+They pride themselves on remembering, and much of it they don't remember: why the Old Ones did things as they did, such as the two marks on every door, and how they themselves came to be. They have confident theories instead, skirt the question of how they know, and are too proud to admit the gap (Topher, 2026-12-21). Lines and a branching talk: `../systems/talk-material.md` "Why two marks?". How this sits with the "whole truth" their elder tells is open (`../00-requirements.md` C104).
+
 ## NPC types
 
 The hermit who teaches their tongue is a human character (`../quests/shipmate.md`) and their **sponsor**, so he sits with the survivor in deliverable 6, not here.
