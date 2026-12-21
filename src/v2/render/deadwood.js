@@ -234,9 +234,8 @@ const PLACEMENT = {
 // mesh is a unit box, and a target in metres is the same number whatever the
 // bench ships next.
 //
-// STUMPS ARE MEASURED BY HEIGHT: shin high to chest high. The shipped stump is a
-// low one with spread roots, 2.5 times as wide as it is tall, so that is 1.1 m to
-// 3.7 m across. `pow(u, 2.5)` puts the median at 0.64 m and the one-in-ten at 1.26 m.
+// STUMPS ARE MEASURED BY HEIGHT: shin high to chest high. The shipped stump is
+// about as wide across its roots as it is tall. `pow(u, 2.5)` puts the median at 0.64 m and the one-in-ten at 1.26 m.
 //
 // LOGS ARE MEASURED BY LENGTH, two metres to ten. The cube skew keeps the top an
 // OBSTACLE rather than the norm: `pow(u, 3)` puts the median piece at 3 m and
@@ -324,8 +323,8 @@ const TRUNK_BAND = [0.3, 0.8]
 /**
  * How far a standing piece's trunk reaches from its axis: the widest vertex of
  * the pick between TRUNK_BAND of its height. Not the footprint's half-width,
- * which on the shipped stump is the root flare -- twice the trunk -- and
- * stopped the walker a stride short of the wood. Below the band is flare she
+ * which on the shipped stump is the root flare, wider than the trunk, and
+ * would stop the walker short of the wood. Below the band is flare she
  * steps onto, above it the broken rim's splinters.
  */
 function trunkRadius(geo, height) {

@@ -1,9 +1,9 @@
 // One-way tilts (design/pocket/23-terrain-v17.md, Tilts): a band across a sloped room, tilted too steep to walk back up, where the room is hemmed in beside it and joined round about. Each is a slide to everything after it.
 import { hash2, noise2, lerp } from '../v16/noise.js'
-import { RES, around, lands } from './relief.js'
+import { RES, SCALE, around, lands } from './relief.js'
 
 const TILT = { per: 9, gap: 50, grade: 0.1, rise: 5, long: [5, 7.5], tilt: [0.73, 0.9], wide: [4, 40], round: 200 } // how many per half square kilometre, how far apart (m), the least slope and rise (m) of a room to tilt, the band's length (m) and steepness, its narrowest and widest (m), and how far (m) the way round may go
-const KERB = { wide: [1.5, 2.5], high: [1.7, 2.4], long: 3 } // the rock along a side nothing walls: its width, its height over the band, and the length of each block of it (m)
+const KERB = { wide: [2, 3], high: [0.3, 1], long: 3 } // the rock along a side nothing walls: its width, how far it stands over SCALE from the ground beside it, and the length of each block of it (m)
 const LEAST = 400 // the fewest cells a room to tilt holds
 const MEET = 1.5 // the most (m) the ground along a band's ends may stand off it
 const BESIDE = 2 // a step (m) beside the band that may yet be brought down to be climbed
@@ -51,7 +51,11 @@ export function tilts(G, area, not = [], inner = () => true) {
     const wide = (band.size * RES * RES) / L
     if (wide < TILT.wide[0] || wide > TILT.wide[1] || below.length < LEAST / 2 || above.length < LEAST / 2) continue
     const was = list.map((k) => y[k])
-    for (const k of list) { const v = along(k); y[k] = band.has(k) ? my + Q(v) : kerb.has(k) ? my + Q(v) + lerp(...KERB.high, rnd(20 + kerb.get(k))) : y[k] + Q(v) - P(v) }
+    for (const k of list) { const v = along(k); y[k] = band.has(k) || kerb.has(k) ? my + Q(v) : y[k] + Q(v) - P(v) }
+    // Each block is lifted whole, clear of the highest of the room's ground within a metre of any of it.
+    const lift = new Map()
+    for (const [k, u] of kerb) for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const l = k + q * w + p; if (!kerb.has(l) && (band.has(l) || room[l] === r)) lift.set(u, Math.max(lift.get(u) ?? 0, y[l] - y[k])) }
+    for (const [k, u] of kerb) y[k] += (lift.get(u) ?? 0) + SCALE + lerp(...KERB.high, rnd(20 + u))
     // foot and top: the room's ground 2.5 m beyond each end of the band, nearest its middle line.
     const end = (part, v) => part.reduce((best, k) => { const d = Math.abs(along(k) - v) + 0.5 * Math.abs(((k % w) - mi) * uz * RES - (Math.floor(k / w) - mj) * ux * RES); return d < best[1] ? [k, d] : best }, [-1, Infinity])[0]
     const foot = end(below, s0 - 2.5), top = end(above, s1 + 2.5)

@@ -224,12 +224,12 @@ def collapsed(base, faces):
     return low
 
 
-def prop_mesh(dense, tris, size, plane=None):
+def prop_mesh(dense, tris, size, plane=None, seal=SEAL_RES):
     # plane: a sign's (mirror_plane); the sealed mesh is cut there and one half collapsed, to half the triangles.
     tris = tris // 2 if plane else tris
-    # The first rung if it collapses cleanly. Nets, cloth and heaps fold or stall there, and take the clean rung nearest the finest seal.
+    # From the rung at `seal`: the first if it collapses cleanly. Nets, cloth and heaps fold or stall there, and take the clean rung nearest the finest seal.
     finest, best, tried = None, None, []
-    for res, snap in RUNGS:
+    for res, snap in [r for r in RUNGS if r[0] <= seal]:
         base, info = sealed(dense, size, res, snap)
         if plane:
             keep_half(base, plane)
@@ -487,6 +487,7 @@ def main():
     p.add_argument('--mirror', type=json.loads, help="a sign: {keep: '+z', at: metres}, its board's plane in game_frame and the side whose half is built")
     p.add_argument('--shaft', type=json.loads, help='a well: its black floor and darkening wall (touchups.py)')
     p.add_argument('--floors', type=json.loads, default=[], help='floors the generator left out (touchups.py)')
+    p.add_argument('--seal', type=int, default=SEAL_RES, choices=sorted({r for r, _ in RUNGS}), help='a prop: the finest seal to try; a coarser one closes a pinhole the collapse would tear open')
     p.add_argument('--smooth', type=json.loads, default=[], help='heaps to even out into a mound (touchups.py)')
     a = p.parse_args(sys.argv[sys.argv.index('--') + 1:])
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -512,7 +513,7 @@ def main():
     else:
         check = (lambda base: check_enclosed(base, a.occluders, to_dense)) if a.occluders else None
         settle = (lambda base: P.settled(base, dense, to_game)) if a.skirt else None
-        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, check, settle) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane)
+        low, base, mesh = building_mesh(dense, a.tris, eye, size, ground, check, settle) if a.building else prop_mesh(T.smoothed(dense, a.smooth, to_dense, to_game) if a.smooth else dense, a.tris, size, plane, a.seal)
         for f in low.data.polygons:
             f.use_smooth = True
     mesh['tris'] = len(low.data.polygons)

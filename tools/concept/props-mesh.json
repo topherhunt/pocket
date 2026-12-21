@@ -20,7 +20,8 @@
       "longestM": 0.8,
       "aspect": "3:4",
       "prompt": "A 0.8 m tall unglazed terracotta storage jar with a wide belly, a narrow neck, two small loop handles and a painted band of running horned beasts around its shoulder.",
-      "tris": 500
+      "tris": 500,
+      "seal": 128
     },
     {
       "id": "trough",

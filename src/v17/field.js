@@ -1,6 +1,7 @@
 // The v17 rock as a signed field over the solved relief (design/pocket/23-terrain-v17.md): negative in the ground, positive in the air. Floors are the relief's own, untouched; a ledge is a face standing on its border, smoothed from the grid's stairs into a line; and a wall's face is pushed in and out with depth (faces.js), never so far that the ways above and below it close. Three-free.
 import { clamp, smoothstep } from '../v16/noise.js'
 import { RES, OUT } from './relief.js'
+import { distances } from './grid.js'
 import { push, most } from './faces.js'
 import { makeBuilt } from './built.js'
 import { KNOTS } from './profiles.js'
@@ -11,6 +12,7 @@ const STEP = [0.25, 1.4] // the least step drawn as a face and not as a slope, a
 const TREAD = 0.45 // the least step (m) within a room drawn as one
 const HALF_WAY = 1.35, LEAST = 0.3 // half the corridor (m) no push may enter, and the push a wall has anywhere
 const CALM = [2, 5, 0.15] // a wall's foot or rim is quiet this near (m) a link's end, and full again this far off; the share of its push left there
+const PLUMB = [1, 5] // a wall this near (m) a slide or its kerb stands plumb and smooth, so nothing eats the rock that keeps a body on it, and has its full push again this far off
 const NARROW = 4.5 // a way between rooms narrower than this (m) has quiet walls
 const DROP = 1.6 // the least drop (m) nobody climbs back up
 export const F = 15 // floats per wall record: distance past the face (m, negative in the rock), rim, foot, way out x, z, room to push out, room to push in, the share of that left near its foot and near its rim, its planned contour (profiles.js), and the share of its roughness kept (v17-form.mjs)
@@ -105,6 +107,8 @@ export function dress(solved) {
     return r
   }
   const walls = pass([over, under], (e) => tall[e] > WALL, (e) => { let r = most(tall[e]); for (let q = 0; q < KNOTS; q++) r = Math.max(r, Math.abs(bend[dn[e] * KNOTS + q])); return r + REACH }, (k, yu, yd) => { const v = y[k], half = Math.min(3, (yu - yd) / 2); return yu - v > WALL && v > yd - 2.5 && v < yd + half ? 0 : v - yd > WALL && v < yu + 2.5 && v > yu - half ? 1 : -1 })
+  const { d: off } = distances(G.slide, w, h)
+  for (let k = 0; k < n; k++) if (off[k] < (PLUMB[1] / RES) ** 2) for (const o of [over[k], under[k]]) if (o >= 0) { const f = smoothstep(...PLUMB, Math.sqrt(off[k]) * RES); for (let t = 9; t < F; t++) walls[o * F + t] *= f }
   const steps = pass([step], (e) => tall[e] <= WALL, () => STEP[1], (k, yu, yd) => (y[k] > yd - 1.2 && y[k] < yu + 1.2 ? 0 : -1))
   const Y = shared(Float32Array, n), bio = shared(Uint8Array, n), kind = shared(Uint8Array, n), wl = shared(Float32Array, n)
   Y.set(y); wl.set(G.wl)

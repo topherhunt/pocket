@@ -11,6 +11,7 @@ import { ascents, crossings } from './ascents.js'
 import { crossWater, climbs, shortcuts, prune, cull, unmade, rungs } from './links.js'
 
 const APART = 30 // no slide within this far (m) of another sector
+const BESIDE = 5 // a slide this near (m) a trap, past its own reach, is taken to have made it
 
 /** Whether (x, z) lies at least APART from every other sector's ground. */
 function apart(world, x, z) {
@@ -110,8 +111,10 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
   log('spilt', spill(G))
   for (const l of links) { l.ay = G.y[l.ka]; l.by = G.y[l.kb] }
   log('ledges', audit(G, E))
-  const shut = G.slides.filter((m) => J.R.trap[J.Z.of[m.foot]]), round = [...new Set([...bypassed(G), ...severed(G), ...spilling(G)])]
-  if (J.line.traps && !shut.length) throw new Error(`v17 ground: ${J.line.traps} traps are left`)
+  // A slide whose foot is in a trap is given up, or else those cut beside one.
+  const held = [...J.R.trap].flatMap((v, z) => (v ? [z] : [])), spots = held.map((z) => { const k = J.Z.of.indexOf(z); return { m2: J.Z.size[z], x: G.x0 + (k % G.w) * RES, y: G.y[k], z: G.z0 + Math.floor(k / G.w) * RES } })
+  const feet = G.slides.filter((m) => J.R.trap[J.Z.of[m.foot]]), shut = feet.length ? feet : G.slides.filter((m) => spots.some((p) => Math.hypot(m.x - p.x, m.z - p.z) < BESIDE + m.wide)), round = [...new Set([...bypassed(G), ...severed(G), ...spilling(G)])]
+  if (held.length && !shut.length) throw new Error(`v17 ground: traps are left: ${spots.map((p) => `${p.m2} m2 at ${p.x},${p.y.toFixed(1)},${p.z}`).join('; ')}`)
   log('slides', { shut: shut.length, round: round.length })
   if (shut.length + round.length) { if (not.length > 12) throw new Error('v17 ground: no place is left for its slides'); return solve(seed, sectors, log, world, [...not, ...shut, ...round]) }
   runOut(G)

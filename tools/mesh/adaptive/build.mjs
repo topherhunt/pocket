@@ -103,7 +103,7 @@ function stagesOf(a, extra) {
   const shipped = path.join(ROOT, `public/${a.kind === 'building' ? 'gen-buildings' : 'gen-props'}/${a.id}.glb`), source = a.low ? path.join(out, 'source.glb') : dense
   if (a.low) writeLowSource(dense, source, a.spec)
   return [['still.py', ['--dense', source, ...a.metres.map(String), '--px', String(a.shipTex), '--out', out, ...(a.tris ? ['--tris', String(a.tris)] : []),
-    ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...['mirror', 'shaft', 'floors', 'smooth'].flatMap(k => a.spec?.[k] ? [`--${k}`, JSON.stringify(a.spec[k])] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])]]]
+    ...(a.kind === 'building' ? ['--building', ...a.regions] : []), ...(a.pages ? ['--pages', String(a.pages)] : []), ...(a.spec?.anyWayUp ? ['--any-way-up'] : []), ...['mirror', 'shaft', 'floors', 'smooth', 'seal'].flatMap(k => a.spec?.[k] ? [`--${k}`, JSON.stringify(a.spec[k])] : []), ...(compare && fs.existsSync(shipped) ? ['--against', shipped] : [])]]]
 }
 
 const blenderArgs = (script, scriptArgs) => ['--background', '--factory-startup', '--python-exit-code', '1', '--python', path.join(import.meta.dirname, script), '--', ...scriptArgs]

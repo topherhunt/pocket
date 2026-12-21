@@ -81,6 +81,7 @@ Each run takes 8–30 s per creature for three tiers and peaks at 1.0–2.2 GB. 
   - `shaft` (`{ "at": [x, y, z], "r": .., "top": .. }`), on every well: a black floor of radius `r` at `at`, about 10 cm up, and the wall inside `r` darkened from its own colour at height `top` to black at that floor, so you look down into the dark and never through a cut-open bottom. The darkness is in the map and costs nothing to draw. The build looks down the finished shaft and throws if it meets no floor or a lit one.
   - `floors` (`[{ "at", "r", "like": { "at", "across", "r" } }]`): a level floor where TRELLIS left none, wearing a copy of the picture round `like`, such as a bucket's side on its bottom.
   - `smooth` (`[{ "at": [x, z], "r": .., "lip": .., "low": .., "blur": .. }]`): what lies in that circle above height `low`, a heap of small round things, is replaced before the seal by a sheet of its own height blurred over `blur` metres, run `lip` out into the wall round it. The heap becomes one soft mound that wears its picture. At a few hundred triangles, fruit kept as shape comes out as wedges.
+  - `seal` (128, 96 or 64): the finest seal to try, in cells along the longest side, where the usual is 192. A pinhole in the source wall that survives the seal is torn into a hole you can see through by the collapse; a coarser seal closes it.
 - **A generation that arrives low-poly** (Tripo's, under 5,000 triangles) keeps its triangles and only its texels are laid out again.
 
 ### Texels that follow the picture

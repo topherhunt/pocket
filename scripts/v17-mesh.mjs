@@ -169,15 +169,15 @@ export function spill(G, leg) {
   const worst = { fall: 0, at: [ax, ay, az], cells: [] }, top = G.at(ax, ay, az, 4)
   if (top < 0) return worst // told as a slide with no ground at its top
   const lip = (g) => Math.hypot(x0 + (g % N) * RES - ax, z0 + Math.floor(g / N) * RES - az) < 3.5
-  // The floor met on stepping from height h into column g: null where rock stands in the way.
-  const next = (g, h) => { for (let l = 0; l < LAYERS; l++) { const b = g * LAYERS + l; if (Number.isNaN(H[b])) return null; if (H[b] <= h + CLIMB) return CEIL[b] > h + 1 ? b : null } return null }
+  // The floor met on stepping from height h into column g: null where rock stands in the way. low: the lowest a body has been since it last stood, as nobody climbs on from a face too steep to stand on.
+  const next = (g, h, low) => { for (let l = 0; l < LAYERS; l++) { const b = g * LAYERS + l; if (Number.isNaN(H[b])) return null; if (H[b] <= low + CLIMB) return CEIL[b] > h + 1 ? b : null } return null }
   for (const a of G.over(top, SAFE, (g) => kind[g] === 2 || lip(g))) {
     const g = Math.floor(a / LAYERS)
     if (kind[g] !== 2) continue
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
       if ((!u && !v) || kind[g + v * N + u] === 2) continue
-      let c = g, h = H[a], fall = 0
-      const step = (to) => { const b = next(to, h); if (b === null) return false; const d = h - H[b], s = Math.hypot((to % N) - (c % N), Math.floor(to / N) - Math.floor(c / N)) * RES; fall = d <= SLIP * s ? 0 : fall + d; c = to; h = H[b]; if (fall > worst.fall) Object.assign(worst, { fall, at: [x0 + (g % N) * RES, H[a], z0 + Math.floor(g / N) * RES], cells: [g, c] }); if (FLAG[b] === 1) fall = 0; return FLAG[b] === 1 ? 1 : 2 }
+      let c = g, h = H[a], low = h, fall = 0
+      const step = (to) => { const b = next(to, h, low); if (b === null) return false; const d = h - H[b], s = Math.hypot((to % N) - (c % N), Math.floor(to / N) - Math.floor(c / N)) * RES; fall = d <= SLIP * s ? 0 : fall + d; c = to; h = H[b]; if (fall > worst.fall) Object.assign(worst, { fall, at: [x0 + (g % N) * RES, H[a], z0 + Math.floor(g / N) * RES], cells: [g, c] }); low = FLAG[b] === 1 ? h : Math.min(low, h); if (FLAG[b] === 1) fall = 0; return FLAG[b] === 1 ? 1 : 2 }
       let on = step(g + v * N + u)
       for (let q = 0; on === 2 && q < 8; q++) on = step(c + v * N + u)
       if (!on) continue

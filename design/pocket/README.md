@@ -15,6 +15,7 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 | 7 | [07-journey.md](07-journey.md) | The shipwreck opening, the three goals, the spine of the story |
 | 8 | [08-rooms.md](08-rooms.md) | (architecture superseded by §9) The world as a graph of bounded rooms: the macro map, the graph and its locks, a room's path graph and bands, the tuning device, netplay |
 | 9 | [09-terrain-v5.md](09-terrain-v5.md) | (vision) A 2 km island sculpted as a 3D SDF from the walk graph: overhangs, arches, land bridges, sheer edges, baked LOD tiles |
+| -- | [roadmap.md](roadmap.md) | What is still to be done, and the checklist of everything that must stand in the world and render properly |
 | -- | [maybe-ideas.md](maybe-ideas.md) | Ideas queued for the bible, and parked ones; not canon |
 | -- | [systems/trainers.md](systems/trainers.md) | The travelling trainers: roster, temperaments, fights, tips, trades |
 | -- | [systems/tips.md](systems/tips.md) | Every mechanic a player needs, as things NPCs say unasked or when asked; fact versus hearsay |

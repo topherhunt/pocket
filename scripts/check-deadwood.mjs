@@ -1348,8 +1348,8 @@ const MOCK_LAYERS = {
 // scatter, then through the walk surface itself.
 //
 // AND THE STONE IS THE WOOD, NOT THE BOX. The shipped stump's footprint is its
-// root flare, twice the trunk across, and a walker stopped at the flare's
-// radius stood a stride short of the bark; the shipped log's stubs all stand
+// root flare, wider than its trunk, and a walker stopped at the flare's
+// radius stands short of the bark; the shipped log's stubs all stand
 // off one side, so a cylinder down its box's centre at its box's half-width
 // let her nearly into the wood on one side and stopped her a metre off it on
 // the other. So the stump's stone is measured off the trunk band of the mesh
@@ -1430,7 +1430,7 @@ const MOCK_LAYERS = {
   check(probed > 10, 'found pieces to walk into', `${probed} pieces`)
   const stump = dw.bank.variants.findIndex((v) => v.kind === 'snag')
   const log = dw.bank.variants.findIndex((v) => v.kind === 'log')
-  check(dw.vSolid[stump] < dw.vRadius[stump] * 0.6 && dw.vSolid[stump] > dw.vHeight[stump] * 0.1,
+  check(dw.vSolid[stump] < dw.vRadius[stump] * 0.9 && dw.vSolid[stump] > dw.vHeight[stump] * 0.1,
     'a stump is stone at its trunk, not at its root flare',
     `trunk ${dw.vSolid[stump].toFixed(3)} against a flare of ${dw.vRadius[stump].toFixed(3)} per metre of height`)
   check(dw.vSolid[log] === dw.vRadius[log], 'and a log at its own thickness',
@@ -1458,8 +1458,8 @@ const MOCK_LAYERS = {
   check(dw.columnAt(1e6, 1e6, 0, spans) === 0 && dw.blockTopAt(1e6, 1e6, 0) === -Infinity,
     'and ground past the scatter reads as clear', 'no tile, no span')
 
-  // Through the walk surface, on the rock's terms: a log whose top is within
-  // her reach is the ground under her feet, a stump taller than her a wall
+  // Through the walk surface, on the rock's terms: a log or stump whose top is
+  // within her reach is the ground under her feet, a stump past her reach a wall
   // she does not fit against, and with the ground raised over every log --
   // the ground swallowing it, five metres covering the thickest -- none of
   // them is anything to her.
@@ -1471,7 +1471,7 @@ const MOCK_LAYERS = {
   const raised = new WalkSurface({ heightAt: () => RAISED }, NO_ROCKS, NO_TREES)
   raised.addStone(dw)
   let steps = 0
-  let walls = 0
+  let stumps = 0
   let swallowed = 0
   let logs = 0
   let crossed = 0
@@ -1509,15 +1509,18 @@ const MOCK_LAYERS = {
         else swallowed++
       } else {
         const top = dw.instY[id] + dw.vHeight[vi] * s
-        if (top < GROUND + WALK.height) continue
-        walls++
-        if (walk.heightAt(x, z, GROUND) !== GROUND || walk.fits(x, z, GROUND, null)) misread.push(`stump at ${x.toFixed(0)},${z.toFixed(0)}: a wall she fits against`)
+        if (top <= GROUND + WALK.reach) {
+          // Alone: nothing but its own span on its axis, and nothing at her shoulder round it.
+          if (dw.columnAt(x, z, 0, spans) !== 1 || !walk.fits(x, z, GROUND, null)) continue
+          stumps++
+          if (Math.abs(walk.heightAt(x, z, GROUND) - top) > 1e-6) misread.push(`stump at ${x.toFixed(0)},${z.toFixed(0)}: a step she is not lifted onto`)
+        } else if (walk.heightAt(x, z, GROUND) !== GROUND || walk.fits(x, z, GROUND, null)) misread.push(`stump at ${x.toFixed(0)},${z.toFixed(0)}: a wall she fits against`)
       }
     }
   }
-  check(steps > 3 && walls > 3, 'placed low logs and tall stumps to walk at', `${steps} logs within reach, ${walls} stumps over her crown`)
+  check(steps > 3 && stumps > 3, 'placed low logs and stumps to step onto', `${steps} logs and ${stumps} stumps within reach`)
   check(misread.length === 0 && swallowed === logs - crossed, 'a low log is a step, a tall stump a wall, and a log under the ground nothing at all',
-    misread.length === 0 ? `${steps} steps, ${walls} walls, ${swallowed} of ${logs} logs swallowed by ground 5 m up, ${crossed} logs against another piece` : `${misread.length} misread: ${misread.slice(0, 4).join('; ')}`)
+    misread.length === 0 ? `${steps + stumps} steps, ${swallowed} of ${logs} logs swallowed by ground 5 m up, ${crossed} logs against another piece` : `${misread.length} misread: ${misread.slice(0, 4).join('; ')}`)
   dw.dispose()
 }
 

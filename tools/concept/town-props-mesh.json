@@ -359,7 +359,7 @@
     },
     {
       "id": "forest-stall",
-      "tris": 1200,
+      "tris": 1000,
       "group": "Market",
       "scope": "forest",
       "name": "Market stall",
