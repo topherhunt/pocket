@@ -17,6 +17,7 @@ Status: **DRAFT v0** -- proposals awaiting Topher's review. Anything marked **(p
 | 9 | [09-terrain-v5.md](09-terrain-v5.md) | (vision) A 2 km island sculpted as a 3D SDF from the walk graph: overhangs, arches, land bridges, sheer edges, baked LOD tiles |
 | -- | [roadmap.md](roadmap.md) | What is still to be done, and the checklist of everything that must stand in the world and render properly |
 | -- | [maybe-ideas.md](maybe-ideas.md) | Ideas queued for the bible, and parked ones; not canon |
+| -- | [systems/battle-experience.md](systems/battle-experience.md) | How a battle looks, sounds and feels, from being seen to the beaten creature running off; its rules are [systems/combat.md](systems/combat.md) |
 | -- | [systems/trainers.md](systems/trainers.md) | The travelling trainers: roster, temperaments, fights, tips, trades |
 | -- | [systems/tips.md](systems/tips.md) | Every mechanic a player needs, as things NPCs say unasked or when asked; fact versus hearsay |
 | -- | [systems/town-names.md](systems/town-names.md) | Procedural per-biome town names, exit signposts, townsfolk directions to labyrinths and hermits |

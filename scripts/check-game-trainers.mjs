@@ -9,7 +9,6 @@ import { WorldClock } from '../src/clock.js'
 import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { siteTiles, worldGround } from '../src/game/play/adapter.js'
-import { REGROW_HOURS } from '../src/game/play/shop.js'
 import { chestsOf, openingRoad, waysOf } from '../src/game/play/sites.js'
 import { CAST, HONOUR, NOTICE_M, WALK_OFF_M } from '../src/game/play/trainers.js'
 import { PEOPLES } from '../src/game/play/trainer-peoples.js'
@@ -187,16 +186,6 @@ check(back.beaten.get(3) === 7 && back.asked.has(4) && back.told.has(5), 'beaten
 const chests = chestsOf(world)
 const loot = world.content.rooms.reduce((n, r) => n + r.pois.filter((p) => p.kind === 'loot').length, 0)
 check(chests.length > loot * 0.8 && chests.length <= loot, 'nearly every loot point of a room holds a chest', `${chests.length} of ${loot}`)
-const hunter = newGame(), box = chests[0]
-stand(hunter, box.x, box.z)
-const found = hunter.trade.spots(box.x, box.z, 1).find((s) => s.kind === 'chest')
-check(found !== undefined && Object.keys(found.items).length > 0, 'a chest holds loot where it stands')
-const purse = JSON.stringify(hunter.purse)
-hunter.apply({ type: 'forage', key: found.key })
-check(JSON.stringify(hunter.purse) !== purse, 'opening it pays')
-check(hunter.trade.spots(box.x, box.z, 1).every((s) => s.kind !== 'chest'), 'and it is gone')
-const backAt = hunter.trade.picked.get(found.key.join())
-check(backAt - hunter.clock.elapsed >= REGROW_HOURS[0] && backAt - hunter.clock.elapsed <= REGROW_HOURS[1], `it refills ${REGROW_HOURS[0]}-${REGROW_HOURS[1]} hours on`, `${(backAt - hunter.clock.elapsed).toFixed(0)} h`)
 
 // ---- trainers at the doors
 const doors = newGame(), gates = doors.guardians.roster

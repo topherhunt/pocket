@@ -3,7 +3,10 @@
 
 import { rand, pickWeighted, intIn } from './rng.js'
 
-export const WRECK_ITEMS = ['rope', 'food', 'lantern-oil', 'coin', 'empty-pocket', 'sealed-pocket', 'egg', 'builder-relic']
+export const WRECK_ITEMS = ['rope', 'food', 'lantern-oil', 'coin', 'empty-pocket', 'sealed-pocket', 'egg']
+
+/** What an enchanter works into her Pocket for a slot. No table holds one: each room has one, in the first of its chests, until she takes it (src/game/play/chests.js). */
+export const SLOT_RELIC = 'builder-relic'
 
 const one = [1, 1]
 export const LOOT = {
@@ -15,12 +18,13 @@ export const LOOT = {
   'ice-seam': { draws: [1, 2], entries: [['flint', 3, one], ['rimesilver', 2, one], ['sapphire', 1, one]] },
   'swamp-mud': { draws: [1, 2], entries: [['bog-iron', 6, [1, 2]], ['flint', 2, one]] },
   'nest-hoard': { draws: [1, 3], entries: [['firestone', 4, one], ['shiny-trinket', 4, one], ['coin', 4, [2, 9]], ['ruby', 1, one]] },
-  'ruin-cache': { draws: [1, 3], entries: [['coin', 6, [2, 10]], ['wayward-sigil', 2, one], ['rope', 2, one], ['lodestone', 1, one], ['shiny-trinket', 3, one], ['empty-pocket', 1, one], ['builder-relic', 0.3, one]] },
+  'ruin-cache': { draws: [1, 3], entries: [['coin', 6, [2, 10]], ['wayward-sigil', 2, one], ['rope', 2, one], ['lodestone', 1, one], ['shiny-trinket', 3, one], ['empty-pocket', 1, one]] },
   scree: { draws: [1, 2], entries: [['flint', 8, [1, 3]], ['coin', 1, one]] },
-  'chest-H': { draws: [1, 2], entries: [['coin', 5, [3, 10]], ['potion-lesser', 4, one], ['rope', 1, one], ['shiny-trinket', 1, one]] },
-  'chest-C': { draws: [1, 2], entries: [['coin', 5, [8, 24]], ['potion', 4, one], ['flint', 2, [1, 3]], ['jade', 1, one]] },
-  'chest-S': { draws: [2, 3], entries: [['coin', 5, [15, 45]], ['potion', 4, [1, 2]], ['jade', 2, one], ['ruby', 1, one]] },
-  'chest-F': { draws: [2, 3], entries: [['coin', 5, [30, 90]], ['potion-greater', 3, one], ['ruby', 2, one], ['sapphire', 2, one], ['diamond', 1, one]] },
+  // A treasure chest shows each thing it holds as a mesh (catalog.js MODEL) and has room for only so many: scripts/check-game-chests.mjs holds these to both.
+  'chest-H': { draws: [2, 3], entries: [['coin', 5, [3, 10]], ['potion-lesser', 4, one], ['eyebright-wash', 1.5, one], ['sapsolve', 1.5, one], ['rope', 1, one], ['flint', 2, [1, 2]]] },
+  'chest-C': { draws: [2, 3], entries: [['coin', 5, [8, 24]], ['potion', 4, one], ['rouse-tonic', 2, one], ['ward-fire', 1, one], ['ward-water', 1, one], ['ward-flora', 1, one], ['flint', 2, [1, 2]], ['jade', 1, one]] },
+  'chest-S': { draws: [3, 4], entries: [['coin', 5, [15, 45]], ['potion', 4, [1, 2]], ['rouse-tonic', 2, one], ['ward-fire', 1, one], ['ward-water', 1, one], ['ward-flora', 1, one], ['lodestone', 1, one], ['firestone', 1, one], ['jade', 2, one], ['ruby', 1, one]] },
+  'chest-F': { draws: [3, 4], entries: [['coin', 5, [30, 90]], ['potion-greater', 3, one], ['hearthwake-elixir', 2, one], ['ruby', 2, one], ['sapphire', 2, one], ['firestone', 1, one], ['rimesilver', 1, one], ['diamond', 1, one]] },
   'traveler-H': { draws: [1, 1], entries: [['coin', 1, [1, 4]]] },
   'traveler-C': { draws: [1, 1], entries: [['coin', 1, [3, 10]]] },
   'traveler-S': { draws: [1, 2], entries: [['coin', 3, [6, 16]], ['shiny-trinket', 1, one]] },
@@ -53,9 +57,9 @@ export const TRADES = {
   bonewardens: { wants: ['frostbell-posy'], gives: [['rimesilver', 1], ['glacier-lichen', 3]] },
 }
 
-/** The set of item ids any table or trade can yield. */
+/** The set of item ids any table, trade or chest can yield. */
 export function lootItems() {
-  const s = new Set(WRECK_ITEMS)
+  const s = new Set([...WRECK_ITEMS, SLOT_RELIC])
   for (const t of Object.values(LOOT)) for (const [id] of t.entries) s.add(id)
   for (const t of Object.values(TRADES)) for (const [id] of t.gives) s.add(id)
   return s

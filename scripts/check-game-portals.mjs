@@ -17,6 +17,9 @@ import { FORMS, MOVES } from '../src/pocket/stats.js'
 import { buildModel, modelGround, modelHeight, modelTriangles } from '../src/game/world/travel-model.js'
 import { DOOR_R, mountTravelspace } from '../src/game/world/travelspace.js'
 import { RUNE_COLOR } from '../src/game/world/landmarks.js'
+import { splitPortal } from '../src/game/world/portal-door.js'
+import { readGlbChunks } from '../tools/tripo-pack.mjs'
+import { readAccessor } from '../tools/props/gen/delight.mjs'
 import { Progress } from '../src/game/play/progress.js'
 
 let failed = 0
@@ -150,6 +153,24 @@ const give = (g, form) => { g.party.syncSlots(7); return g.party.add(form, 30, 8
   const C = make(); give(C, formWith(element))
   for (const ev of log.filter((e) => e.type !== 'portal-travel')) C.apply(ev)
   check(state(C) !== state(A) && C.travel !== null, 'a twin that misses the travel diverges, so the comparison can fail')
+}
+
+// ---- the shipped portal's door parts from its frame
+{
+  const { json, bin } = readGlbChunks('public/gen-props/portal-split-hex.glb')
+  const prim = json.meshes[0].primitives[0], whole = new THREE.BufferGeometry()
+  whole.setAttribute('position', new THREE.BufferAttribute(readAccessor(json, bin, prim.attributes.POSITION), 3))
+  whole.setIndex(new THREE.BufferAttribute(readAccessor(json, bin, prim.indices), 1))
+  const { frame, door: slab } = splitPortal(whole)
+  check(frame.getIndex().count + slab.getIndex().count === whole.getIndex().count, 'every triangle of the portal is in its frame or its door', `${frame.getIndex().count / 3} + ${slab.getIndex().count / 3}`)
+  // a ray at the door from the front and the back meets the door first; one at a jamb or the lintel meets the frame
+  const meshes = [frame, slab].map((g) => new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })))
+  const first = (x, y, side) => new THREE.Raycaster(new THREE.Vector3(x, y, side), new THREE.Vector3(0, 0, -side)).intersectObjects(meshes)[0]?.object
+  const wrong = (points, want) => points.flatMap(([x, y]) => [1, -1].filter((s) => first(x, y, s) !== want).map((s) => `${x},${y},${s}`))
+  const doorAt = [], frameAt = [[0, 0.42], [-0.15, 0.28], [0.15, 0.28]]
+  for (let y = -0.46; y < 0.31; y += 0.0371) { for (let x = -0.155; x < 0.16; x += 0.031) if (Math.abs(x) + y < 0.3) doorAt.push([x, y]); if (y < 0.1) frameAt.push([-0.24, y], [0.24, y]) }
+  check(wrong(doorAt, meshes[1]).length === 0, `the door fills the opening on both sides, ${doorAt.length} points`, wrong(doorAt, meshes[1]).slice(0, 5).join(' '))
+  check(wrong(frameAt, meshes[0]).length === 0, `the jambs and lintel stay with the frame, ${frameAt.length} points`, wrong(frameAt, meshes[0]).slice(0, 5).join(' '))
 }
 
 // ---- the model and its meshes

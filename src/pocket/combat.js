@@ -10,6 +10,9 @@ import { MAX, OBEY, OWN, START, WILD, bound, obeyChance, tameChance } from './re
 
 export const STAMINA = 100
 export const HOLD_STAMINA = 20
+export const DEFEND_X = 0.5 // what a player's creature that Holds (Defend, on the panel) takes of every blow that round
+export const ADVANTAGE_X = 1.5 // a chaser's blows once it has caught her
+export const ADVANTAGE_HITS = 2
 export const OWN_ELEMENT = 1.25
 export const SPREAD = 0.75
 export const NOBLE = 0.5
@@ -139,7 +142,7 @@ export function startFight({ seed, kind = 'wild', players, wild = [], reserve = 
 function enrollCreature(fight, c, side, owner, out) {
   if (typeof c.id !== 'string') throw new Error(`startFight: an id is a string, got ${c.id}`)
   if (fight.creatures.has(c.id)) throw new Error(`startFight: ${c.id} twice`)
-  fight.creatures.set(c.id, { ...c, side, owner, out, attrition: side === 'wild' && !fight.sharp && !fight.corrupt && c.tier !== 'A', stamina: STAMINA, status: {}, poisonStacks: 0, marks: 0, stages: { atk: 0, def: 0 }, sleeps: 0, alert: 0, fought: out, gone: null })
+  fight.creatures.set(c.id, { ...c, side, owner, out, attrition: side === 'wild' && !fight.sharp && !fight.corrupt && c.tier !== 'A', stamina: STAMINA, status: {}, poisonStacks: 0, marks: 0, stages: { atk: 0, def: 0 }, sleeps: 0, alert: 0, defends: 0, advantage: null, fought: out, gone: null })
 }
 
 function enroll(fight, p) {
@@ -173,6 +176,26 @@ export function joinWild(fight, c) {
   if (fight.over) throw new Error('joinWild: the fight is over')
   enrollWild(fight, c)
   return { type: 'joined', id: c.id }
+}
+
+/** A wild creature that caught her as she fled (combat.md, Fleeing): it acts first next round, and its next ADVANTAGE_HITS attacks land without fail at ADVANTAGE_X. */
+export function giveAdvantage(fight, id) {
+  const c = fight.creatures.get(id)
+  if (!c || !c.out) throw new Error(`giveAdvantage: ${id} isn't out`)
+  c.advantage = { first: true, attacks: ADVANTAGE_HITS }
+}
+
+/** `playerId` takes everything back in and sends out `ids` instead, between rounds: what she picks when a chaser catches her. */
+export function redeploy(fight, playerId, ids) {
+  if (fight.over) throw new Error('redeploy: the fight is over')
+  const mine = [...fight.creatures.values()].filter((c) => c.owner === playerId)
+  for (const id of ids) if (!mine.some((c) => c.id === id && c.hp > 0)) throw new Error(`redeploy: ${playerId} can't send ${id}`)
+  for (const c of mine) {
+    const out = ids.includes(c.id)
+    if (c.out && !out) c.stages = { atk: 0, def: 0 }
+    c.out = out
+    c.fought ||= out
+  }
 }
 
 /** A trainer sends their next creature to a field they are outnumbered on, or null with none waiting. */
@@ -468,6 +491,8 @@ export function resolveRound(fight, picks) {
   fight.picking = false
   for (const p of players) if (!p.flee && !p.tame) for (const id of picks.get(p.id).calls || []) call(fight, p, id, say)
   for (const x of acts) x.tie = draw(fight)
+  for (const x of acts) if (x.c.advantage?.first && x.phase !== 4) x.phase = -1
+  for (const { c, a } of acts) if (a.kind === 'hold' && c.owner !== null && !(c.status.sleep >= fight.round)) c.defends = fight.round // from the round's start, so it halves a faster foe's blow too; a wild creature's Hold is trust, not bracing
   acts.sort((x, y) => x.phase - y.phase || speedOf(y.c) - speedOf(x.c) || x.tie - y.tie)
 
   for (const p of players) if (fight.kind === 'wild' && !p.flee) {
@@ -485,6 +510,7 @@ export function resolveRound(fight, picks) {
       say({ type: 'hold', id: c.id })
     } else if (a.kind === 'move') act(fight, c, a, say)
   }
+  for (const c of fight.creatures.values()) if (c.advantage) { c.advantage.first = false; if (c.advantage.attacks < 1) c.advantage = null }
   const tamers = players.filter((p) => p.tame && !p.flee && p.present)
   // Two or more at one creature: the one it respects more first, ties on a seeded roll (netplay.md, Respect and taming).
   const rolls = new Map(tamers.length > 1 ? tamers.map((p) => [p.id, draw(fight)]) : [])
@@ -597,8 +623,10 @@ function act(fight, c, a, say) {
   if (!move) throw new Error(`act: ${c.id} has no move ${a.move}`)
   if (move.cost > c.stamina) throw new Error(`act: ${c.id} can't afford ${move.name}`)
   c.stamina -= move.cost
+  const sure = !!c.advantage && c.advantage.attacks > 0 && move.power > 0
+  if (sure) c.advantage.attacks--
   // Blindness fumbles a move aimed at foes, unless every foe it picked is rooted.
-  const fumbles = (ts) => c.status.blind && !(ts.length > 0 && ts.every((t) => t.status.root)) && draw(fight) < BLIND_MISS
+  const fumbles = (ts) => !sure && c.status.blind && !(ts.length > 0 && ts.every((t) => t.status.root)) && draw(fight) < BLIND_MISS
   let targets
   if (move.target === 'self') targets = [c]
   else if (move.target === 'foes') targets = foesOf(fight, c)
@@ -608,7 +636,7 @@ function act(fight, c, a, say) {
     targets = [t]
   } else if (typeof a.target === 'string' && a.target.startsWith('player:')) {
     const p = fight.players.get(a.target.slice(7))
-    if (exposed(fight).includes(p)) return fumbles([]) ? say({ type: 'miss', id: c.id, move: move.name }) : hitPlayer(fight, c, p, say)
+    if (exposed(fight).includes(p)) return fumbles([]) ? say({ type: 'miss', id: c.id, move: move.name }) : hitPlayer(fight, c, p, say, sure ? ADVANTAGE_X : 1)
     targets = foesOf(fight, c).slice(0, 1)
   } else {
     const t = fight.creatures.get(a.target)
@@ -619,7 +647,7 @@ function act(fight, c, a, say) {
   if ((move.target === 'foe' || move.target === 'foes') && fumbles(targets)) return say({ type: 'miss', id: c.id, move: move.name })
   for (const t of targets) {
     const foe = t.side !== c.side
-    if (foe && move.acc && !t.status.root && draw(fight) >= move.acc) { say({ type: 'miss', id: c.id, move: move.name }); continue }
+    if (foe && move.acc && !sure && !t.status.root && draw(fight) >= move.acc) { say({ type: 'miss', id: c.id, move: move.name }); continue }
     let dealt = 0
     if (move.power > 0 && foe) {
       const stance = blowStance(fight, c, t)
@@ -630,7 +658,7 @@ function act(fight, c, a, say) {
         const crit = edge.crit || (move.crit ? draw(fight) < move.crit : false)
         let d = damage(c, t, move, { stance, spread: move.target === 'foes' ? SPREAD : 1, roll })
         if (crit) d = Math.round(d * CRIT_X)
-        d = Math.round(d * edge.x * (c.status.root ? ROOT_X : 1))
+        d = Math.round(d * edge.x * (c.status.root ? ROOT_X : 1) * (t.defends === fight.round ? DEFEND_X : 1) * (sure ? ADVANTAGE_X : 1))
         d = Math.max(1, d)
         if (t.ward && t.ward.element === move.element && t.ward.until >= fight.round) d = Math.max(1, Math.round(d * t.ward.x))
         d = Math.min(d, t.hp - stop)
@@ -722,9 +750,9 @@ function fan(fight, c, t, say) {
   for (const o of foesOf(fight, c)) if (o !== t && !o.status.burn && !o.status.soaked) { o.status.burn = fight.round + SPAN.burn; say({ type: 'status', id: c.id, move: null, target: o.id, status: 'burn' }) }
 }
 
-function hitPlayer(fight, c, p, say) {
+function hitPlayer(fight, c, p, say, x = 1) {
   const roll = 1 - PLAYER_SPREAD + draw(fight) * 2 * PLAYER_SPREAD
-  const d = Math.min(PLAYER_CAP, Math.round(PLAYER_HIT[c.tier] * roll))
+  const d = Math.min(PLAYER_CAP, Math.round(PLAYER_HIT[c.tier] * roll * x))
   p.hp = Math.max(0, p.hp - d)
   say({ type: 'hit-player', id: c.id, player: p.id, damage: d })
   if (p.hp === 0) {

@@ -1,8 +1,8 @@
 // The town shops' pure rules (design/pocket/systems/economy.md §Shops): her purse, what a keeper sells, buys and does for coin. Every function takes the purse and shop it works on and returns new ones, throwing when the act is not allowed, so a host that offers only what `offers` lists never hits a throw. Prices come from src/pocket/items; this file adds none but TEND.
 
-import { ITEMS, SHOPS, CRAFT, INN, buyPrice, sellPrice, shopStock, services } from '../../pocket/items/index.js'
+import { ITEMS, SHOPS, CRAFT, INN, SLOT_RELIC, buyPrice, sellPrice, shopStock } from '../../pocket/items/index.js'
 import { RECIPES, TRAIT_OF, brew } from '../../pocket/items/recipes.js'
-import { Pocket, enchanterCap, retuneFee } from '../../pocket/pocket.js'
+import { Pocket, retuneFee, slotPrice } from '../../pocket/pocket.js'
 import { SHOP_OF_ROLE, ROLES } from './roles.js'
 
 /** Coin she starts with. */
@@ -135,35 +135,29 @@ export function tend(p) {
   return withItems(p, {}, -TEND_FEE)
 }
 
-/** One enchanter's Pocket-slot counter, keyed by town and building: `{ sold, relics }` as Pocket.buySlot takes it. */
-export const createEnchanter = (seed) => ({ seed, sold: 0, relics: 0 })
+/** What the next Pocket slot takes at any enchanter: its `fee` in coin, and `relic`, whether purse `p` holds the builder relic it also takes. */
+export const slotOffer = (p, pocket) => ({ fee: slotPrice(pocket.slots + 1), relic: (p.items[SLOT_RELIC] ?? 0) > 0 })
 
-/** Pocket slot price now and whether this enchanter can still add one. */
-export function slotOffer(pocket, enchanter) {
-  return { fee: services('enchanter', { enchanterSeed: enchanter.seed, slotsBought: pocket.slots }).find((x) => x.id === 'slot').fee, left: enchanter.sold < enchanterCap(enchanter.relics) }
-}
-
-/** Buys the next Pocket slot from `enchanter`. */
-export function buySlot(p, pocket, enchanter) {
-  const { fee, left } = slotOffer(pocket, enchanter)
-  if (!left) throw new Error('buySlot: this enchanter has no more slots to add')
+/** Buys the next Pocket slot from an enchanter for a builder relic and the fee. */
+export function buySlot(p, pocket) {
+  const { fee, relic } = slotOffer(p, pocket)
+  if (!relic) throw new Error('buySlot: a slot takes a builder relic, none held')
   if (p.coins < fee) throw new Error(`buySlot: a slot costs ${fee}, ${p.coins} held`)
-  const price = pocket.buySlot(enchanter)
-  if (price !== fee) throw new Error(`buySlot: Pocket charged ${price}, the offer said ${fee}`)
-  return withItems(p, {}, -fee)
+  pocket.buySlot()
+  return withItems(p, { [SLOT_RELIC]: -1 }, -fee)
 }
 
-/** The enchanter's retune fee (0 for the half who charge nothing). */
-export const retuneOffer = (enchanter) => retuneFee(enchanter.seed)
+/** The retune fee of the enchanter whose building has `seed` (0 for the half who charge nothing). */
+export const retuneOffer = (seed) => retuneFee(seed)
 
 /** The save doc of the purse and the Pocket's slots. */
-export const savePurse = (p, pocket, enchanters) => ({ coins: p.coins, items: p.items, slots: pocket.slots, sold: Object.fromEntries([...enchanters].map(([k, e]) => [k, e.sold])) })
+export const savePurse = (p, pocket) => ({ coins: p.coins, items: p.items, slots: pocket.slots })
 
-/** Restores the doc `d` of savePurse: `{ purse, pocket, sold }`. */
+/** Restores the doc `d` of savePurse: `{ purse, pocket }`. */
 export function loadPurse(d) {
   const purse = { coins: d.coins, items: { ...d.items } }
   checkPurse(purse)
   const pocket = new Pocket()
   pocket.slots = d.slots
-  return { purse, pocket, sold: { ...d.sold } }
+  return { purse, pocket }
 }

@@ -2,7 +2,8 @@
 // scripts/check-pocket-pocket.mjs holds them to the doc.
 
 export const START_SLOTS = 2
-export const SLOT = { first: 10, step: 5, perEnchanter: 5, perRelic: 5 }
+/** Each slot past START_SLOTS takes a builder relic and this much coin, `step` more each time, at any enchanter. */
+export const SLOT = { first: 10, step: 10 }
 export const SIX = 6
 export const WALKING = 3
 export const FOLD_HEAL_PER_HOUR = 0.02 // of max HP
@@ -26,9 +27,6 @@ export function slotPrice(n) {
   return SLOT.first + SLOT.step * (n - START_SLOTS - 1)
 }
 
-/** How many slots one enchanter can add in all, given the relics you've brought them. */
-export const enchanterCap = (relics) => SLOT.perEnchanter + SLOT.perRelic * relics
-
 export class Pocket {
   constructor() {
     this.slots = START_SLOTS
@@ -48,11 +46,9 @@ export class Pocket {
     return this.slots - this.tamed.size
   }
 
-  /** Buy the next slot from `enchanter` ({ sold, relics }); returns its price. */
-  buySlot(enchanter) {
-    if (enchanter.sold >= enchanterCap(enchanter.relics)) throw new Error(`buySlot: this enchanter has added all ${enchanterCap(enchanter.relics)} they can`)
+  /** Adds the next slot; returns its price in coin. The caller takes the coin and the relic. */
+  buySlot() {
     const price = slotPrice(this.slots + 1)
-    enchanter.sold++
     this.slots++
     return price
   }

@@ -13,13 +13,14 @@ const BAD = 1 // how far (m) it keeps from where one did harm
 const GAP = 0.6 // the least rock or air (m) left past it
 const STEEP = 0.68, TURN = 0.2 // the most its faces may look up (the normal's y), and the least of its old direction each keeps
 const S = 4 // the search grid's cell (m)
+const REACH = 16 // no crack touches, or looks at, a face farther (m) from its run
 
 /**
  * The mesh { pos, idx } with a crack, or a ridge, across each straight run { at, dir }: a line of points square to the run, moved in or out of the wall together. fixed: 1 on each vertex that stays. bad: where no crack may go. No face folds over, lies down or meets other rock; a run where nothing fits is left.
  * Returns { mesh, made: the middle of each crack }.
  */
 export function chip({ pos, idx }, runs, fixed, bad = []) {
-  const P = Array.from(pos), I = Array.from(idx), of = Array.from({ length: pos.length / 3 }, () => []), grid = new Map(), done = [], made = []
+  const [I, rest] = part(pos, idx, runs), P = Array.from(pos), of = Array.from({ length: pos.length / 3 }, () => []), grid = new Map(), done = [], made = []
   const key = (x, y, z) => (x + 1024) * 4194304 + (y + 1024) * 2048 + z + 1024, box = (p) => grid.get(key(Math.floor(p[0] / S), Math.floor(p[1] / S), Math.floor(p[2] / S))) ?? []
   const put = (t) => {
     const c = [0, 1, 2].map((q) => [0, 1, 2].map((r) => P[I[t * 3 + r] * 3 + q])), lo = c.map((v) => Math.floor(Math.min(...v) / S)), hi = c.map((v) => Math.floor(Math.max(...v) / S))
@@ -101,5 +102,17 @@ export function chip({ pos, idx }, runs, fixed, bad = []) {
     }))
     if (WIDE.some(fits)) done.push(at)
   }
-  return { mesh: { pos: new Float32Array(P), idx: Uint32Array.from(I) }, made }
+  return { mesh: { pos: new Float32Array(P), idx: Uint32Array.from(rest.concat(I)) }, made }
+}
+/** The corners of the faces within REACH of a run, and of the others. */
+function part(P, idx, runs) {
+  const at = new Map(), key = (i, j) => i * 65536 + j, near = [], rest = []
+  for (const { at: [x, , z] } of runs) for (let j = Math.floor((z - REACH) / REACH); j <= Math.floor((z + REACH) / REACH); j++) for (let i = Math.floor((x - REACH) / REACH); i <= Math.floor((x + REACH) / REACH); i++) at.set(key(i, j), 1)
+  for (let t = 0; t < idx.length; t += 3) {
+    const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3], i1 = Math.floor(Math.max(P[a], P[b], P[c]) / REACH), j1 = Math.floor(Math.max(P[a + 2], P[b + 2], P[c + 2]) / REACH)
+    let on = false
+    for (let j = Math.floor(Math.min(P[a + 2], P[b + 2], P[c + 2]) / REACH); j <= j1 && !on; j++) for (let i = Math.floor(Math.min(P[a], P[b], P[c]) / REACH); i <= i1; i++) if (at.has(key(i, j))) { on = true; break }
+    ;(on ? near : rest).push(idx[t], idx[t + 1], idx[t + 2])
+  }
+  return [near, rest]
 }

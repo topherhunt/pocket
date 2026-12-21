@@ -4,7 +4,7 @@ What is still to be done before Pocket is whole, and the checklist that proves t
 
 ## Moves sorted by element and type
 
-- [ ] **A clear icon for each move type:** Strike, Afflict, Hinder and Ward, beside the nine element icons. Drawn in code, one shape each, legible at a glance on a Quest 2. The same 13 symbols are carved on the portal doors, so learning the UI teaches the doors ([architecture/old-ones.md](architecture/old-ones.md) "The seal").
+- [x] **A clear icon for each move type:** Strike, Afflict, Hinder and Ward, beside the nine element icons, in `public/symbols/` ([architecture/old-ones.md](architecture/old-ones.md) "The symbols"). The same 13 symbols are carved on the portal doors, so learning the UI teaches the doors ([architecture/old-ones.md](architecture/old-ones.md) "The seal").
 - [ ] **Every place that shows a move shows both icons**, and any list of moves can be browsed by element and by type: the fight's choices, a creature's own page, and the handler's teaching list.
 - [ ] **One function gives a move's type.** It lives in `scripts/plan-portal-doors.mjs` (`typeOf`) until the game needs it, then moves to `src/pocket/moves.js`.
 - [ ] **The doors ask for both.** `src/game/play/portals.js` still checks the element alone.
@@ -16,9 +16,31 @@ What is still to be done before Pocket is whole, and the checklist that proves t
 
 Both are entries in the tips catalogue, topic `elements` ([systems/tips.md](systems/tips.md)). They cover what a type does, when it wins, and that the old doors ask for one.
 
+## Eggs, then toys
+
+- [ ] **Eggs and nests dialled in** (00-requirements.md "Wish list"). Think through **paying someone to take care of an egg**, which might replace the bought hearth brick. Today the alchemist alone keeps eggs, for 15-30 coin, and an egg hatches only with a keeper ([systems/eggs.md](systems/eggs.md)). Open: who else does it, what a dearer keeper buys you, and whether the egg cradle and egg glass are still worth selling.
+- [ ] **Toys for your creatures**, after eggs: a new mechanic Topher will add. Toys then join what treasure chests hold.
+
+## Growing the Pocket
+
+Each new slot takes a builder relic and a rising fee, at any enchanter, and the first chest of each room holds one relic ([systems/pocket.md](systems/pocket.md) "Buying slots").
+
+- [ ] **Settle how many relics there are.** 42 rooms make 44 slots; holding all 150 creatures needs 88 to 148 relics.
+- [ ] **Place the relics on v17**, once it is the game's terrain.
+
 ## Already on the roadmap
 
-Village windows glow at night, cloth ripples in the wind, and lantern posts light their surroundings (00-requirements.md "Art"); eggs and nests dialled in, and picking your avatar's body (its "Wish list").
+Village windows glow at night, cloth ripples in the wind, and lantern posts light their surroundings (00-requirements.md "Art"); picking your avatar's body (its "Wish list").
+
+## The game content placer
+
+What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. For the Old Ones:
+
+- [ ] **The 24 portals**, where `scripts/plan-portal-doors.mjs` says: rerun it on the final terrain, stand each on level ground facing the way in, and put its two symbols on the door.
+- [ ] **The Vault** on or near the highest peak, on ground made to carry it.
+- [ ] **Their stone's material**, which lights the runes from the map's alpha, in the game client.
+- [ ] **The portals' opening** (`src/game/world/portal-door.js`): the cast, the crumbling, and walking into the view to cross, in place of the code-built diamonds.
+- [ ] **The capture of the travel plane**, baked with the world, and the travel plane itself remade from v17.
 
 ## The world's checklist
 
@@ -60,7 +82,7 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 - [ ] Wells that go dark
 - [ ] Fences, desert walls, fields and gates
 - [ ] Town boats at a landing
-- [ ] Insides: inn beds, shop counters and the rest (which buildings can be entered is open, C80)
+- [ ] Insides: inn beds, shop counters, a backpack or two in the inn, and the rest (which buildings can be entered is open, C80)
 - [ ] Townspeople of each trade in their region's clothes ([systems/npc-skins.md](systems/npc-skins.md))
 
 ### The other peoples
@@ -70,9 +92,9 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 
 ### The Old Ones
 
-- [ ] The Vault on the summit, its door, and the six creature marks that light up (its mesh is not made)
+- [ ] The Vault on the summit, its door, and the six creature marks that light up (the mesh is shipped, not placed)
 - [ ] The Vault's inside: hall, keystone, seed well, archive
-- [ ] 24 portals in their dead ends, two symbols on each door (placed by script; the mesh and symbols are not made)
+- [ ] 24 portals in their dead ends, two symbols on each door (places planned by script; the mesh is shipped, its opening and symbols are built but not in the game)
 - [ ] The travel plane, with every portal in it
 - [ ] Builder ruins, in every biome
 - [ ] The buried road, relics, binding stones, seals and standing stones ([architecture/old-ones.md](architecture/old-ones.md) "Other relics to place", a proposal)
@@ -101,7 +123,10 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 
 ### Things to find
 
-- [ ] Chests and pick-ups, coming back every few days
+- [ ] Treasure chests whose lids lift by hand, with their things inside to pick up one by one, filling again every few days ([systems/economy.md](systems/economy.md) "Treasure chests"; working on the 42-room island)
+- [ ] A builder relic in the remotest chest of every room
+- [ ] Other pick-ups, coming back every few days
+- [ ] Gems and metals in the veins of caves
 - [ ] Every brewing ingredient, growing where its recipe says, on its own art (bright mounds stand in for them)
 - [ ] Every item in [systems/economy.md](systems/economy.md), wherever it says it is found
 

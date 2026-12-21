@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle simulator</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a8c7e6; font: 14px/1.4 system-ui, sans-serif; }
+  #view canvas { display: block; touch-action: none; }
+  #sim { position: fixed; top: 10px; right: 10px; width: 230px; padding: 10px 12px; border-radius: 10px; background: rgba(14, 18, 28, 0.82); color: #e8edf6; }
+  #sim.folded > :not(#fold) { display: none; }
+  #sim.folded { width: auto; padding: 6px; }
+  #sim label { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 8px; margin-top: 6px; }
+  #sim select, #sim input { min-width: 0; width: 100%; box-sizing: border-box; background: #26303f; color: inherit; border: 1px solid #41506a; border-radius: 5px; padding: 3px 5px; font: inherit; }
+  #sim button { background: #2c4f7a; color: inherit; border: 0; border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer; }
+  #sim button:hover { background: #3a679e; }
+  #sim .row { display: flex; gap: 6px; margin-top: 8px; }
+  #sim .row button { flex: 1; }
+  #sim p { margin: 10px 0 0; color: #a9b6cc; font-size: 12px; }
+  #fold { float: right; padding: 2px 8px !important; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="sim">
+  <button id="fold" class="qa-fold" title="Hide or show the controls">≡</button>
+  <b>Battle simulator</b>
+  <label>Wild <select id="wild" class="qa-wild"></select></label>
+  <label>Your first <select id="lead" class="qa-lead"></select></label>
+  <label>Your level <input id="level" class="qa-level" type="number" min="1" max="100" value="12"></label>
+  <label>Wild is under <input id="under" class="qa-under" type="number" min="-20" max="20" value="1"></label>
+  <label><span>Sees <span id="sight-m"></span></span> <input id="sight" class="qa-sight" type="range" min="6" max="53" value="18"></label>
+  <label>Chase <select id="chase" class="qa-chase"><option value="temper">by temperament</option><option value="always">always</option><option value="never">never</option></select></label>
+  <label><span>Time <span id="slow-x">1x</span></span> <input id="slow" class="qa-slow" type="range" min="0.1" max="1" step="0.05" value="1"></label>
+  <div class="row"><button id="skip" class="qa-skip">Start battle</button><button id="again" class="qa-again">New battle</button></div>
+  <label>Any move <select id="move" class="qa-move"></select></label>
+  <div class="row"><button id="play" class="qa-play">Yours does it</button><button id="play-back" class="qa-play-back">Wild does it</button></div>
+  <p>Drag to look, WASD to walk, Shift to run, click the panel to choose. Hold F to hurry. Walk out of the ring to flee.</p>
+</div>
+<script type="module" src="/src/battle/main.js"></script>
+</body>
+</html>

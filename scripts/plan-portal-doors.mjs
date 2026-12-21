@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { deflateSync, crc32 } from 'node:zlib'
 import { makeWorld, HALF, BIOMES, SECTORS } from '../src/v16/world.js'
 import { rng } from '../src/v16/noise.js'
-import { MOVES } from '../src/pocket/moves.js'
+import { MOVES, typeOf } from '../src/pocket/moves.js'
 import { DATA } from '../src/pocket/stats-data.js'
 import { makeGround, LAYERS, RES } from './v17-mesh.mjs'
 
@@ -17,9 +17,6 @@ const VAULT_CLEAR = 300, APART = 260, ELBOW = 10, FLAT = 0.2 // metres from the 
 const NOOK = [60, 900] // a dead end this big (m2): room for the door and a creature before it, small enough to be a nook
 const WALL = 3, SIGHT = 25, SHELTER = 0.4, CLEAR = 6 // a direction is walled where the ground stands this far (m) over the floor within this many metres; the share of directions that must be; metres of open air over the door
 const TOWNS = [] // { x, z, r }: ground no door may stand on. None are placed on this terrain yet
-
-/** Strike: a plain attack. Afflict: an attack that can leave a status. Hinder: blind, mark, root, fear, sleep. Ward: shield, heal. */
-const typeOf = (m) => (m.effect === 'shield' || m.effect === 'heal' ? 'ward' : m.effect ? 'hinder' : m.inflict ? 'afflict' : 'strike')
 
 // Keys: every element and type with two moves or more that some creature short of an apex knows.
 const found = new Map(), names = Object.keys(FITS)

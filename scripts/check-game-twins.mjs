@@ -14,6 +14,7 @@ import { elderOf, innBed, townStations } from '../src/game/play/town.js'
 import { bedAt } from '../src/game/play/rest.js'
 import { timeOf } from '../src/pocket/wild-world.js'
 import { FORMS } from '../src/pocket/stats.js'
+import { SLOT_RELIC } from '../src/pocket/items/index.js'
 import { give } from '../src/v2/shops/economy.js'
 import { starterForm } from '../src/v2/fight/party.js'
 import { APEXES } from '../src/game/play/vault.js'
@@ -173,7 +174,7 @@ const seedDoc = armed(() => {
   g.party.add(WATER_FORM, 30, 50)
   g.party.add(APEXES[0].form, 60, 80) // the last plate: the others are lit in the save
   for (const a of APEXES.slice(1)) g.progress.touched.add(a.biome)
-  g.purse = give(g.purse, {}, 1000)
+  g.purse = give(g.purse, { [SLOT_RELIC]: 1 }, 1000)
   return { text: JSON.stringify(g.snapshot()), first: clean[0] }
 })
 // The swim quest is the whole room (swim.js): her spot is its first standable column.
@@ -184,7 +185,7 @@ const swimHome = (() => {
 })()
 
 const late = { marks: [], log: null, savedAt: -1, saved: null }
-const LATE_TYPES = ['hurt', 'town-talk', 'buy-slot', 'tend', 'challenge', 'swimquest', 'door-touch', 'vault-open', 'portal-cast', 'portal-enter', 'portal-travel']
+const LATE_TYPES = ['hurt', 'town-talk', 'buy-slot', 'open-chest', 'take-from-chest', 'tend', 'challenge', 'swimquest', 'door-touch', 'vault-open', 'portal-cast', 'portal-enter', 'portal-travel']
 armed(() => {
   const A = make(memory(seedDoc.text))
   check(A.progress.guardians.size === after - 1 && A.party.creatures.size === 4 && A.purse.coins >= 1000, `the late game loads from its save: ${A.progress.guardians.size} guardians beaten, ${A.party.creatures.size} creatures, ${A.purse.coins} coins`)
@@ -203,7 +204,10 @@ armed(() => {
   A.apply({ type: 'buy-slot' })
   stand(at.get('handler').x, at.get('handler').z)
   A.apply({ type: 'tend' })
-  mark('the first town\'s services')
+  const box = A.chests.list.find((c) => c.key[2] === 0)
+  stand(box.x, box.z)
+  A.apply({ type: 'take-from-chest', key: box.key, slot: A.apply({ type: 'open-chest', key: box.key }).at(-1).slot })
+  mark('the first town\'s services, and a relic from a chest')
 
   const g = seedDoc.first
   A.teleport(g.x, g.y, g.z)

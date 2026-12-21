@@ -57,7 +57,6 @@ export const CREATURE = [
 export const EGG_ITEMS = [
   I('egg', 'egg', 'egg', null, 'large', 'A spotted egg, its colour marking its kind.', 'a spotted ovoid egg held in a hand', U('world', 'egg', false, { k: 'egg', mode: 'read' })),
   I('egg-cradle', 'egg cradle', 'egg', 18, 'large', 'A woven nest of reed and wool that hides an egg from watching eyes.', 'a woven reed cradle lined with grey wool', U('world', 'egg', false, { k: 'egg', mode: 'conceal' })),
-  I('hearth-brick', 'hearth brick', 'egg', 22, 'large', 'A fired clay brick that stays warm all day; a keeper\'s best friend.', 'a smooth fired clay brick with a carved spiral', U('world', 'egg', false, { k: 'egg', mode: 'halve-fail' })),
   I('keepers-seal', 'keeper\'s seal', 'egg', 28, 'small', 'A wax-and-thread seal that shows if a left egg was changed.', 'a red wax seal on a loop of thread', U('world', 'egg', true, { k: 'egg', mode: 'reveal-swap' })),
   I('egg-glass', 'egg glass', 'egg', 34, 'large', 'A lens of ground glass in a horn ring; against its light, an egg shows what it will be.', 'a round ground glass lens in a horn ring on a stick', U('world', 'egg', false, { k: 'egg', mode: 'read' })),
 ]
@@ -65,7 +64,7 @@ export const EGG_ITEMS = [
 export const POCKET_ITEMS = [
   I('empty-pocket', 'empty pocket', 'pocket', null, 'large', 'A tuned pouch with nothing sealed in it.', 'a small violet leather drawstring pouch carved with glowing turquoise runes, hanging slack and flat', U('world', 'self', true, { k: 'pocket', kind: 'empty' })),
   I('sealed-pocket', 'sealed pocket', 'pocket', null, 'large', 'A pocket with something asleep inside.', 'a small plump violet leather drawstring pouch, drawn tight and full, its carved runes blazing turquoise', U('world', 'self', true, { k: 'pocket', kind: 'sealed' })),
-  I('builder-relic', 'builder relic', 'pocket', null, 'large', 'A relic of the builders. An enchanter who studies one can seal five more.', 'a smooth black carved relic with inlaid silver lines', U('world', 'none', true, { k: 'pocket', kind: 'relic' })),
+  I('builder-relic', 'builder relic', 'pocket', null, 'large', 'A relic of the builders. An enchanter can work one into your Pocket, for one more place in it.', 'a smooth black carved relic with inlaid silver lines', U('world', 'none', true, { k: 'pocket', kind: 'relic' })),
 ]
 
 const POTION = (id, name, value, lore, icon, use, extra = {}) => I(id, name, 'potion', value, 'large', lore, icon, use, extra)

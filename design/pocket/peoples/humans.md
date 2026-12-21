@@ -45,7 +45,7 @@ Roles from `../quests/spine.md` (leader, sponsor, decoy) and bible §6 (eggs, sl
 |---|---|---|
 | Villager | Witnesses acts (bible §5 Trust); a lonely one keeps an egg for free and may not give it back | regional dress; `human/work-*` by chore |
 | Tamer | Fights you on the road by the wild scorer, and the loser is looted (combat.md, Open questions) | creature charm at the belt; `human/stand-guard` |
-| Enchanter | Makes Pockets, adds slots, retunes your six, reads relics (bible §6). The first village's is the human **sponsor** | dark apron, lens on a cord; `human/bench` |
+| Enchanter | Makes Pockets, works the relics you bring into new slots, retunes your six (bible §6). The first village's is the human **sponsor** | dark apron, lens on a cord; `human/bench` |
 | Guildmaster of enchanters | The human **leader**, in the largest port | the richest dress in the region; `human/stand` |
 | Alchemist | Brews potions and makes flares from herbs and chemicals, with no magic (bible §4); identifies eggs and keeps them well for coin or a favour (bible §6) | stained apron; `human/bench` |
 | Creature handler | Reads your creatures' moods and says what helps (`../quests/opening.md`) | leather gauntlets; `human/crouch-tend` |
@@ -53,7 +53,7 @@ Roles from `../quests/spine.md` (leader, sponsor, decoy) and bible §6 (eggs, sl
 | Phrasebook pedlar | Sells Basic phrasebooks (Topher). Wanders between villages and is hard to find: you ask around, get pointed to the next village, and hope he's still there when you arrive | pack frame of books, staff; `human/walk-laden` |
 | Harbour reeve | The **decoy**: runs the port, buys drinks, has no standing with the guild | a chain of office; `human/talk` |
 | Fisher | Village life; buys and sells fish as food for creatures (proposal) | rolled sleeves, net; `human/haul` |
-| Wreck-picker | Salvages the shore and sells Builder relics to the enchanter (proposal) | hook and basket; `human/stoop` |
+| Wreck-picker | Salvages the shore and sells what the wrecks give up (proposal) | hook and basket; `human/stoop` |
 | Caravan trader | Desert only: Advanced phrasebooks and goods from far biomes; a caravan's champion tamer is the desert apex's rival (`../quests/apex.md`) | head wrap, staff, ledger; `human/walk-laden` |
 | Stranded stranger | A human living among the **Mirefolk** as a paddock hand, who shows how the Patient treat outsiders (proposal) | swamp dress, mud tint; `human/haul` |
 

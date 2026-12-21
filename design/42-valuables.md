@@ -40,7 +40,7 @@ The coast's wrecks (design/pocket/workstreams/shipwrecks.md) hold supplies rathe
 | Sea chest | 2-4 | 8% |
 
 - **Basics,** each draw weighted: food 4, rope 3, coin 3 (2-8 a draw), lantern oil 2, an empty Pocket 0.3.
-- **Precious,** at most one a stocking, weighted: a sealed Pocket 2, an egg 1, a Builder relic 1. The opening wreck never holds one.
+- **Precious,** at most one a stocking, weighted: a sealed Pocket 2, an egg 1. The opening wreck never holds one.
 - **Restock.** A taken piece is empty for 3 in-game days, then holds a fresh roll. Today `SalvageLedger` keeps this in session memory; the loot ledger is to keep it, one entry per wreck with a bit and a day per piece, and unlike a roost a wreck's entry lapses by itself once its pieces have restocked.
 
 ## Flows

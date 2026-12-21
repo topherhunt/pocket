@@ -12,6 +12,8 @@ import { SAVE_KEY, archiveName, localSave, memorySave, openSave, readSave } from
 import { TOWN_REACH_M, elderOf, innBed, townOffers, townStations } from '../src/game/play/town.js'
 import { WALL, bedLayout, buildingOf, firstTownOf, townGeometry, wallParts, wallBox, doorLocal } from '../src/game/world/buildings.js'
 import { BED_REACH_M } from '../src/v2/vitals.js'
+import { SLOT_RELIC } from '../src/pocket/items/index.js'
+import { give } from '../src/v2/shops/economy.js'
 
 let failed = 0
 const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? `   ${detail}` : ''}`); if (!ok) failed++ }
@@ -78,6 +80,8 @@ check(afterSleep.bed.place === town.id && afterSleep.pos.x === game.player.x, 'a
 const ench = townStations(game).find((s) => s.id === 'enchanter')
 check(throws(() => game.apply({ type: 'buy-slot' })) !== null && game.party.pocket.slots === 2, 'the enchanter cannot be reached from the inn\'s bed')
 stand(game, ench.x, ench.z)
+check(throws(() => game.apply({ type: 'buy-slot' }))?.includes('relic') && game.party.pocket.slots === 2, 'with no builder relic she sells no slot')
+game.purse = give(game.purse, { [SLOT_RELIC]: 2 })
 const offer = townOffers(game)
 const coins = game.purse.coins
 const slots = game.apply({ type: 'buy-slot' })
@@ -110,7 +114,7 @@ const raw = store.read()
 const again = newGame(store)
 check(JSON.stringify(again.snapshot()) === raw, 'a new game from the save holds the same state')
 check(again.bed.place === town.id && Math.hypot(again.player.x - bed.x, again.player.z - bed.z) < 0.05 && again.party.pocket.slots === 3 && again.purse.coins === game.purse.coins, 'it resumes in the inn with the bought slot and the purse')
-check(townOffers(again).slot.left && townOffers(again).reach.inn === true, 'the resumed game offers the enchanter\'s next slot and the inn is in reach', `reach ${TOWN_REACH_M} m`)
+check(townOffers(again).slot.relic && townOffers(again).reach.inn === true, 'the resumed game offers the enchanter\'s next slot and the inn is in reach', `reach ${TOWN_REACH_M} m`)
 
 // ---- a save of another world key
 const otherStore = memorySave(raw.replace(`"world":"${world.key}"`, '"world":"deadbeef00000000"'))

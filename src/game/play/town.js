@@ -1,10 +1,10 @@
-// The towns' services as PocketGame events (design/pocket/systems/v5-client.md §C Towns): the elder talks, the enchanter sells Pocket slots, the handler tends her creatures, the inn's beds heal and set the respawn. Every town has them all, the town meant being the nearest to her (`townOf`); keepers' stalls are shop.js. Three-free.
+// The towns' services as PocketGame events (design/pocket/systems/v5-client.md §C Towns): the elder talks, the enchanter adds Pocket slots for builder relics and coin, the handler tends her creatures, the inn's beds heal and set the respawn. Every town has them all, the town meant being the nearest to her (`townOf`); keepers' stalls are shop.js. Three-free.
 //
 // Events (`TOWN_EVENTS`): town-talk {id}, buy-slot {}, tend {}, creature-retune {ids} (the enchanter's table: `ids` become the six for the enchanter's fee). Sleeping at the inn is the game's own `sleep` event with bed { place: <town id>, bed: <index> } (play/rest.js reads the beds from world/buildings.js). PocketGame.#run routes them; every sleep saves.
 //
 // The package's towns carry no people: the elder is the first town's mind in the v2 layout (host.world, a TalkWorld) -- its elder (the jarlsthane), else its healer, else its innkeeper -- standing at the plaza.
 
-import { TEND_FEE, buySlot, createEnchanter, give, retuneOffer, slotOffer, tend } from '../../v2/shops/economy.js'
+import { TEND_FEE, buySlot, give, retuneOffer, slotOffer, tend } from '../../v2/shops/economy.js'
 import { bedLayout, buildingOf, firstTownOf } from '../world/buildings.js'
 
 /** How near a building's door or the elder she must stand to use it, metres. */
@@ -55,17 +55,13 @@ export function near(game, id) {
   if (d > TOWN_REACH_M) throw new Error(`town: ${d.toFixed(1)} m from the ${id}, reach is ${TOWN_REACH_M}`)
 }
 
-function enchanterOf(game, town) {
-  const e = createEnchanter(buildingOf(town, 'enchanter').seed)
-  e.sold = game.trade.sold.get(town.id) ?? 0
-  return e
-}
+const retuneAt = (town) => retuneOffer(buildingOf(town, 'enchanter').seed)
 
-/** What `town` offers her now: `{ slot: { fee, left }, tend: { fee }, retune: { fee }, reach: { <station id>: boolean } }`. */
+/** What `town` offers her now: `{ slot: { fee, relic }, tend: { fee }, retune: { fee }, reach: { <station id>: boolean } }`. */
 export function townOffers(game, town = townOf(game)) {
   const reach = {}
   for (const s of townStations(game, town)) reach[s.id] = Math.hypot(s.x - game.player.x, s.z - game.player.z) <= TOWN_REACH_M
-  return { slot: slotOffer(game.party.pocket, enchanterOf(game, town)), tend: { fee: TEND_FEE }, retune: { fee: retuneOffer(enchanterOf(game, town)) }, reach }
+  return { slot: slotOffer(game.purse, game.party.pocket), tend: { fee: TEND_FEE }, retune: { fee: retuneAt(town) }, reach }
 }
 
 /** The inn bed nearest her, as the `bed` of a sleep event. */
@@ -88,9 +84,7 @@ export const TOWN_EVENTS = {
 
   'buy-slot'(game) {
     near(game, 'enchanter')
-    const town = townOf(game), enchanter = enchanterOf(game, town)
-    game.purse = buySlot(game.purse, game.party.pocket, enchanter)
-    game.trade.sold.set(town.id, enchanter.sold)
+    game.purse = buySlot(game.purse, game.party.pocket)
     game.host.questEvent('slot-bought')
     return game.party.pocket.slots
   },
@@ -98,7 +92,7 @@ export const TOWN_EVENTS = {
   'creature-retune'(game, ev) {
     if (game.fight.on) throw new Error('town: no retuning mid-fight')
     near(game, 'enchanter')
-    const fee = retuneOffer(enchanterOf(game, townOf(game)))
+    const fee = retuneAt(townOf(game))
     if (game.purse.coins < fee) throw new Error(`town: the retune costs ${fee} coins, she has ${game.purse.coins}`)
     game.party.setSix(ev.ids)
     game.purse = give(game.purse, {}, -fee)

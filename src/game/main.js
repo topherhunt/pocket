@@ -138,7 +138,7 @@ async function boot() {
 
   let hudIn = 0
   let input ={ move: 0, strafe: 0, lift: 0, turn: 0, unstick: false, instant: true }
-  let aiming = false, select = false
+  let aiming = false, select = false, hands = []
   let lastAim = null
   // Where PocketGame moved her (a bed, a blackout's wake) until the ground there is resident.
   let moveTo = null
@@ -192,6 +192,7 @@ async function boot() {
       }
       aiming = d.aim
       select = presenting && c.select
+      hands = presenting ? ['left', 'right'].map((id) => ({ id, node: controllers.nodes[id], pressed: c.triggers[id] })) : []
     }],
     ['aim', () => {
       if (aiming) {
@@ -235,7 +236,7 @@ async function boot() {
     ['net-in', () => { if (net !== null) net.before() }],
     ['play', (dt) => {
       if (play === null) return
-      play.update(dt, { select, aimNode: aimNode() })
+      play.update(dt, { select, aimNode: aimNode(), hands })
       const g = play.game.player, p = rig.position
       if (moveTo === null && (g.x !== p.x || g.z !== p.z)) moveTo = { x: g.x, y: g.y, z: g.z, yaw: g.yaw }
     }],

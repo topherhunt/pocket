@@ -248,6 +248,7 @@
     {
       "id": "treasure-chest",
       "tris": 800,
+      "hinge": { "seamM": 0.419, "floorM": 0.2, "wallM": 0.03, "plank": [11, 213, 125, 238], "rim": [28, 163, 72, 176] },
       "group": "Containers",
       "scope": "every biome",
       "name": "Treasure chest",

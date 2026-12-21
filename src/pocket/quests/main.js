@@ -135,7 +135,7 @@ beat('pocket', ['survivor'], (f) => f.answer !== null)
 beat('starter', ['pocket'], (f) => f.opened)
 beat('beast', ['starter'], (f) => f.beast !== null)
 beat('village', ['beast'], (f) => f.village, 'A village, somewhere along this coast.')
-beat('slot', ['village'], (f) => f.slot, 'Your Pocket has no room to spare.', { roles: ['inn', 'handler', 'enchanter'], lines: ['A new Pocket holds two. The enchanter here can add a slot, cheaply, so you can tame what you meet.'] })
+beat('slot', ['village'], (f) => f.slot, 'Your Pocket has no room to spare.', { roles: ['inn', 'handler', 'enchanter'], lines: ['A new Pocket holds two. Find a builder relic, in a chest out off the roads, and the enchanter here will work it in, cheaply, so you can tame what you meet.'] })
 beat('flare', ['village'], (f, m) => m.flare.gun, 'The alchemist makes flare guns.')
 
 beat('ship.chest', ['wake'], (f) => f.chest, 'Shipwreck: whose Pocket was it?')

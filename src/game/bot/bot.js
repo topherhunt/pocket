@@ -21,7 +21,8 @@ import { townBedAt, firstTownOf } from '../world/buildings.js'
 import { DEEP_LEVEL, wayField } from '../play/sites.js'
 import { careOffers } from '../play/care.js'
 import { PICK_REACH_M, remedyFor } from '../play/shop.js'
-import { ITEMS } from '../../pocket/items/index.js'
+import { CHEST_REACH_M } from '../play/chests.js'
+import { ITEMS, SLOT_RELIC } from '../../pocket/items/index.js'
 import { RECIPES, TRAIT_OF, brew } from '../../pocket/items/recipes.js'
 import { mixes } from '../../pocket/sim/kit.js'
 import { brewables, flaskShort, sellOffers } from '../../v2/shops/economy.js'
@@ -36,7 +37,7 @@ const KNEEL_DROP_M = 0.6
 const FIGHT_PRESSES = 2000
 /** Past every chaser's leash from the fight (encounter.js HUNTER_LEASH_M), metres. */
 const ESCAPE_M = HUNTER_LEASH_M + 5
-/** The Pocket she fills: every slot the enchanter sells. */
+/** The Pocket she fills: a slot for each of her six. */
 const PARTY = 6
 /** Walkers who carry the fights; the third trains. */
 const CARRIES = 2
@@ -242,6 +243,8 @@ export class Bot {
     while (!this.#roomsOpen() || !this.swum) {
       if (this.#restDue() && this.#rest()) continue
       if (this.#wantsSlot()) { this.#buySlots(); continue }
+      const relic = this.#relicDue()
+      if (relic !== null) { this.#fetch(relic); continue }
       if (this.#swimDue()) {
         if (this.#swim()) yield this.#beat('swim', `room ${swimQuestOf(world).room}, ${game.progress.guardians.size} guardians beaten`)
         continue
@@ -432,9 +435,15 @@ export class Bot {
     return 'ok'
   }
 
-  // She stops for a spot in reach that holds a healer she is short of, or a cache.
+  // She stops for a shut chest in reach, and empties it; or for a spot that holds a healer she is short of, or a cache.
   #pick() {
     const { game } = this, { x, z } = game.player, { items } = game.purse
+    const chest = game.chests.near(x, z, CHEST_REACH_M).find((c) => game.chests.holds(c) === null)
+    if (chest !== undefined) {
+      for (const { slot } of game.apply({ type: 'open-chest', key: chest.key })) game.apply({ type: 'take-from-chest', key: chest.key, slot })
+      for (let t = 0; t < PICK_TICKS && !game.fight.on; t++) this.#tick()
+      return
+    }
     const wanted = (f) => f.item === 'coin' || (HEALERS.has(f.item) && (items[f.item] ?? 0) < HEALER_HELD)
     const spot = game.trade.spots(x, z, PICK_REACH_M).find((s) => s.items.some(wanted))
     if (spot === undefined) return
@@ -643,6 +652,8 @@ export class Bot {
   /** One patrol leg in the room she should grind in: the clean room she can walk to (and back to a bed from) whose creatures (#typical, by what she has seen there, else the plan) stand highest while she still holds it (#holdsRoom), with the better element edge breaking ties; none that low, the weakest room. A room holding a kind she fled from, until she has outgrown it, or a `hard` room (every tier rolls there, v5/wild.js WILD.hardDanger) is passed over. While she lacks a Water creature and has a slot for one, a known swamp is preferred (the swim needs one). */
   #grind() {
     if (this.#restDue() && this.#rest()) return
+    const relic = this.#relicDue()
+    if (relic !== null) { this.#fetch(relic); return }
     const top = this.#top()
     const clean = this.#clean(), swamps = this.#swamps().filter((id) => this.#typical(id) <= top + GRIND_OVER)
     const pool = swamps.length > 0 && this.#seeksWater() ? swamps : clean
@@ -783,7 +794,7 @@ export class Bot {
     if (town !== undefined) this.#supply(town)
   }
 
-  // A morning in town: the enchanter while the Pocket is short, then the alchemist. Slots come first, and until the Pocket is full their next fee stays in the purse.
+  // A morning in town: the enchanter while the Pocket is short, then the alchemist. Slots come first, and until the Pocket is full the next one's fee stays in the purse.
   #supply(town) {
     const { game } = this
     this.#sellValuables(town)
@@ -888,20 +899,33 @@ export class Bot {
     return world.places.towns.find((t) => t.id === this.bed) ?? firstTownOf(world)
   }
 
-  // She wants another slot when none is free, the Pocket is not full, a slot is in her means and her base's enchanter is within a walk.
+  // With no slot free, none left to fill her six and no relic in her pack: the nearest chest that still holds one, on ground she can walk to and holds, or null.
+  #relicDue() {
+    const { game } = this, { party } = game
+    if (party.free > 0 || party.pocket.slots >= PARTY || (game.purse.items[SLOT_RELIC] ?? 0) > 0) return null
+    const rooms = new Set(this.#clean()), hold = this.#hold()
+    const fit = game.chests.list.filter((c) => c.key[2] === 0 && !game.chests.relics.has(c.room) && rooms.has(c.room) && this.#levelAt(c.room, c) <= hold && this.#routeFrom(nearestNode(this.world, c.x, c.z, c.room)) !== null)
+    return fit.length === 0 ? null : this.#nearestBy(fit)
+  }
+
+  #fetch(chest) {
+    if (this.#leg(chest, null, () => this.#restDue()) === 'ok') this.#pick()
+  }
+
+  // She wants another slot when none is free, the Pocket is not full, she holds a relic and the fee, and her base's enchanter is within a walk.
   #wantsSlot() {
     const { game } = this, town = this.#homeTown()
     const offer = townOffers(game, town).slot
-    return game.party.free === 0 && game.party.pocket.slots < PARTY && offer.left && game.purse.coins >= offer.fee && this.#routeFrom(nearestNode(this.world, town.x, town.z, town.room)) !== null
+    return game.party.free === 0 && game.party.pocket.slots < PARTY && offer.relic && game.purse.coins >= offer.fee && this.#routeFrom(nearestNode(this.world, town.x, town.z, town.room)) !== null
   }
 
   /** Buys slots at `town`'s enchanter up to PARTY while coins allow; true when the Pocket has a free slot. */
   #buySlots(town = this.#homeTown()) {
     const { game } = this
     const offer = () => townOffers(game, town).slot
-    if (game.party.free === 0 && game.party.pocket.slots < PARTY && game.purse.coins >= offer().fee && offer().left) {
+    if (game.party.free === 0 && game.party.pocket.slots < PARTY && game.purse.coins >= offer().fee && offer().relic) {
       this.#goToStation(townStations(game, town).find((s) => s.id === 'enchanter'))
-      while (game.party.pocket.slots < PARTY && game.purse.coins >= offer().fee && offer().left) game.apply({ type: 'buy-slot' })
+      while (game.party.pocket.slots < PARTY && game.purse.coins >= offer().fee && offer().relic) game.apply({ type: 'buy-slot' })
     }
     return game.party.free > 0
   }

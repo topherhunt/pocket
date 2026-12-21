@@ -51,7 +51,7 @@ for (const sector of process.argv.slice(2).map(Number)) {
     if (made.D) { for (let j = RIM; j + CHUNK < h; j += CHUNK) for (let i = RIM; i + CHUNK < w; i += CHUNK) chunks.push(['field', i, j, CHUNK]) }
     else for (let j = 0; j < h - 1; j += CHUNK) for (let i = 0; i < w - 1; i += CHUNK) chunks.push(['chunk', i, j, CHUNK])
     let M = trim(weld((await hands.run(chunks)).filter(Boolean)), (_, top) => top < SUNK)
-    M = lighten(decimate(M, FIRST, false), HEAVY.size, HEAVY.cap, HEAVY.errs)
+    M = lighten(decimate(M, FIRST, false), 64, HEAVY.cap, HEAVY.errs)
     const cuts = LEVELS.map(({ size, err, cap = Infinity }, l) => { if (l) M = lighten(decimate(M, err, false), size, cap, CAPS.map((c) => c * err)); return cut(shade(M, err, null), size, x0 + RIM * RES, z0 + RIM * RES) })
     hang(cuts, LEVELS.map((L) => L.size), SIDES)
     const tiles = await hands.run(cuts.flatMap((list, l) => list.map((t) => ['tile', t, { l, s: LEVELS[l].size }]))), parts = []

@@ -6,9 +6,9 @@ Status: decided with Topher, 2026-10-20. Numbers are starting points for tuning,
 
 ## Where a fight happens
 
-**In place, in the world, with no scene change.** The creatures face off where they met and you stand behind yours. The move menu is on your wrist, a first try that play may overturn. The ground is the fight's ground: a river bank, a ledge, a thicket, which matters most when you flee. The staging, the wrist menu's contents, the walk-up-and-kneel Tame and the chase are `src/pocket/field.js` (gate `scripts/check-pocket-field.mjs`), renderer-free, with placeholder distances in its `STAGE`, `KNEEL` and `CHASE`.
+**In place, in the world, with no scene change.** The creatures face off where they met, inside a ring you flee by leaving, and you choose from a panel standing in front of you. How all of it looks, sounds and plays is [battle-experience.md](battle-experience.md), proved first in the simulator (`battle.html`); the running game still has the older staging. The ground is the fight's ground: a river bank, a ledge, a thicket, which matters most when you flee. The staging, the wrist menu's contents, the walk-up-and-kneel Tame and the chase are `src/pocket/field.js` (gate `scripts/check-pocket-field.mjs`), renderer-free, with placeholder distances in its `STAGE`, `KNEEL` and `CHASE`.
 
-**In the game** (`src/v2/fight/`): `FightSession` runs the rules from the panel's buttons, `FightPanel` draws it as a 1024x768 world panel a ray can hit (the shop panel's pattern, two columns of 258x104 buttons, standing 0.8 m ahead of her head and 0.38 m below it, 0.6 m wide, so the bodies show above it), and `FightController` stages the bodies (the foe pinned where `stage()` puts it, her creatures walking to their marks, each hovering, standing or asleep for the round by `wildlife/renderer.md` §Posture), plays the existing VAT clips for what resolved (attack, hit, faint), feeds the kneel from her head height and the chase from her feet, and pays the win's coin. On a flat screen, standing close to the foe for 0.8 s counts as the kneel. Her creatures' obedience is `respect.md`'s; a blackout leaves her at 1 HP, heals the party, and wakes her healed under a fade on the landing of the last town she slept in (else the nearest). Walking into a house, cave or the Fold mid-fight ends it as a retreat. The wild-creature hint line is hidden while a fight is open.
+**The old battles, in the game until the new ones replace them** (`src/v2/fight/`): `FightSession` runs the rules from the panel's buttons, `FightPanel` draws it as a 1024x768 world panel a ray can hit (the shop panel's pattern, two columns of 258x104 buttons, standing 0.8 m ahead of her head and 0.38 m below it, 0.6 m wide, so the bodies show above it), and `FightController` stages the bodies (the foe pinned where `stage()` puts it, her creatures walking to their marks, each hovering, standing or asleep for the round by `wildlife/renderer.md` §Posture), plays the existing VAT clips for what resolved (attack, hit, faint), feeds the kneel from her head height and the chase from her feet, and pays the win's coin. On a flat screen, standing close to the foe for 0.8 s counts as the kneel. Her creatures' obedience is `respect.md`'s; a blackout leaves her at 1 HP, heals the party, and wakes her healed under a fade on the landing of the last town she slept in (else the nearest). Walking into a house, cave or the Fold mid-fight ends it as a retreat. The wild-creature hint line is hidden while a fight is open.
 
 ## Who fights
 
@@ -29,9 +29,8 @@ Strangers near a wild fight come to it (`src/pocket/gather.js`, seeded, so a sha
 | **Move** | One of the creature's four moves, at a target the move allows |
 | **Swap** | Recall your creature and send out another from your six |
 | **Item** | Use an item on your creature, or on a wild one (a potion given to a foe raises its Respect, TASKS) |
-| **Hold** | Do nothing. Recovers 20 Stamina and raises the foes' Respect |
-| **Tame** | Your creatures step aside and Hold; you walk up to a worn-down foe whose packmates are gone, kneel and hold out the Pocket ([respect.md](respect.md), Taming) |
-| **Flee** | Recall every creature and run (below). Your creatures don't act that round |
+| **Defend** (`hold` in the code) | Brace: every blow taken that round does half damage, however fast the attacker. Recovers 20 Stamina and raises the foes' Respect. A wild creature that Holds recovers Stamina but doesn't brace: it holds because it trusts you |
+| **Tame** | Your creatures step aside and Defend; you walk up to a worn-down foe whose packmates are gone, kneel and hold out the Pocket ([respect.md](respect.md), Taming) |
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
@@ -39,7 +38,7 @@ Strangers near a wild fight come to it (`src/pocket/gather.js`, seeded, so a sha
 
 **The pulled blow:** with a free Pocket slot, a noble move on a wild creature above 8% of its HP (`NOBLE_FLOOR`) stops at that 8%, however hard it hits and however many hits it has, so fighting noble never kills by accident. A further noble blow on a creature already that low spends it as usual, so a noble fight can still end by force. Ruthless blows, corrupted foes and a full Pocket are not pulled; burn and poison tick as usual.
 
-**Resolution order:** Swap and Item first; then **support moves** (power 0: blind, shield, heal), so they land before the round's blows; then priority moves; then Moves and Holds, fastest Speed first across every creature on the field, with a rooted creature's move after the rest of them; then **slow** moves, fastest first among them; then Tame, if its foe still stands; Flee last, so your creatures take the round's blows before going in. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act, nor does a sleeping one (Side effects).
+**Resolution order:** Swap and Item first; then **support moves** (power 0: blind, shield, heal), so they land before the round's blows; then priority moves; then Moves and Defends, fastest Speed first across every creature on the field, with a rooted creature's move after the rest of them; then **slow** moves, fastest first among them; then Tame, if its foe still stands; a wild creature that breaks and runs goes last. At the end of the round burn and poison tick, then spent statuses clear. Speed counts chill and root as 0.7x. Speed ties break on the fight's seeded roll. A creature spent before its turn doesn't act, nor does a sleeping one (Side effects).
 
 **Targets:** a move hits one foe, one ally, itself, or all foes. An all-foes move does 0.75x to each. When a move's foe is spent before the move lands, it goes to another standing foe on the seeded roll; an ally-targeted move with its ally gone fails.
 
@@ -51,7 +50,7 @@ A creature knows at most **four** moves and forgets one to learn another (TASKS)
 
 - **Element**, one of the nine. A move of a creature's own element does **1.25x**.
 - **Power**: 0 for pure effects, 40 for a basic hit, up to about 125 for the heaviest.
-- **Stamina cost**: 0 for basic moves, 10-36 for the rest. Stamina starts every fight at 100 and recovers only by Hold. A move costing more than what's left can't be chosen.
+- **Stamina cost**: 0 for basic moves, 10-36 for the rest. Stamina starts every fight at 100 and recovers only by Defend. A move costing more than what's left can't be chosen.
 - **Slow** or **priority**. Slow moves resolve after everything else, the price of the heaviest hits; a priority move resolves before every other move, fastest first among priority moves.
 - **Target**: one foe, one ally, itself, or all foes (0.75x each).
 - **Riders**, plain fields each resolved once in `combat.js` and shown in the events: `acc` (chance to land; a miss spends the stamina and does nothing), `hits` (separate rolls, each with its own crit), `crit` (chance of 1.5x), `drain` (share of damage dealt healed), `recoil` (share of damage dealt lost, never below 1 HP), `inflict` (a status with a chance, only on a foe still standing).
@@ -60,7 +59,7 @@ A creature knows at most **four** moves and forgets one to learn another (TASKS)
 - **Shrugging off:** an effect move's reach depends on relative stats, never on tier. A creature's worth is the mean of its might, guard, speed and HP in stat units (`worth`, `combat.js`). When `t` is worth more than the creature `by` using an effect on it, `t` shrugs it off with chance `min(0.95, (worth(t) / worth(by) - 1) / 0.75)`, and the fight says so; that same share is cut from the span of one that lands. At or below its equal it never shrugs. So level and tier both count, through the stats they give: a hatchling at level 50 fails against an apex at level 50 because its stats are humble. This covers sleep, blind, root, fear, inflicted status and foe stage riders.
 - **Status** from riders: **burn** (6% of max HP at the end of the round it lands and the next two) and **poison** (5%, the round it lands and the next three, stacking) ignore Guard and never take a creature below 1 HP; **chill** slows (0.7x speed) for two rounds; **sunder** makes the target take 1.25x for two rounds; **soaked** (two rounds) is a Water move's wetness. A status value is the last round it is active; blind, root and shield last two rounds, mark three (or until its two hits are used).
 - **World effect**, if the move is the creature's world use. **Every world use is one of the four moves** and has a battle effect drawn from what it does in the world: Spore Puff blinds, Night Sight reveals a hidden foe, Lights a Path also scorches, Sap roots (the target can't Swap, Flee or dodge for two rounds).
-- **Description**: a one-line `desc` built from the fields (`describe` in `moves.js`), shown in the wrist menu.
+- **Description**: a one-line `desc` built from the fields (`describe` in `moves.js`), shown in the battle panel.
 
 Because world uses take move slots, choosing four moves trades exploring against fighting: a creature taught only fight moves can't burn the vines.
 
@@ -159,7 +158,7 @@ Because the wild scorer plays as well as it cheaply can, how often it picks a mo
 - **Every wild creature is spent, tamed or fled.** A **fear** move against a foe below a quarter of its HP makes it break and run.
 - **Taming:** the Tame action succeeds, or fails and the creature hits you and runs ([respect.md](respect.md)).
 - **Your creatures are spent:** send others from your six, up to the wild count. If none are left you black out (below).
-- **Flee** (below).
+- **You leave the ring** (Fleeing, below).
 
 ## Blackout
 
@@ -173,13 +172,12 @@ If every creature you sent out is spent mid-fight, or you have none yet, the wil
 
 ## Fleeing
 
-Fleeing spends your round: your creatures take the round's blows, then go back in the Pocket, and you run, physically, in the world. What follows depends on each wild creature:
+You flee by walking out of the ring, not by choosing an action. Stay out for 5 seconds and your creatures go back in the Pocket; come back in sooner and nothing has happened. What follows depends on the wild creatures:
 
-- **Whether it chases** is the fight's seeded roll, never sure either way (Topher, 2026-11-03): 50% on average, set by temperament between 25% and 75% (first tuning: cautious 25%, cunning 50%, fierce 75%). Being wounded doesn't spare you.
-- **A chaser** gains on you only where it's faster than you on that ground, and hits you on the tier table each time it reaches you.
-- You've escaped one when you're outside its **leash** (40 m, more for hunters such as Greymane packs) or out of its sight for 5 s. Water, cliffs and doors all count: a swimmer can't follow you up a bank, a ground creature can't follow you across a river.
+- **Whether one chases** is the fight's seeded roll, never sure either way (Topher, 2026-11-03): 50% on average, set by temperament between 25% and 75% (first tuning: cautious 25%, cunning 50%, fierce 75%). Being wounded doesn't spare you.
+- **A chaser always catches you**, and the fight resumes where it stood with that creature at an **advantage**: it acts first in the next round, ahead of even priority moves, and its next two attacks can't miss and do 1.5x damage (`giveAdvantage`, `ADVANTAGE_X`, `ADVANTAGE_HITS`). Outrunning one is on the wish list.
 
-You can send creatures back out during the chase, which starts a new fight.
+The running game still flees by a button and a chase on foot (`src/pocket/field.js`), until the simulator's battle replaces it.
 
 ## Open questions
 

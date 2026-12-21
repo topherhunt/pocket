@@ -46,13 +46,13 @@ export const SHOPS = {
   },
   enchanter: {
     core: [['egg-glass', 1], ['keepers-seal', 3]],
-    rotating: [['egg-cradle', 2], ['hearth-brick', 2], ['glowstone', 1], ['seeker-needle', 1]],
+    rotating: [['egg-cradle', 2], ['glowstone', 1], ['seeker-needle', 1]],
     pick: 2,
     buys: ['valuable', 'pocket'],
   },
   handler: {
     core: [['smoked-jerky', 6], ['salt-lick', 6], ['seed-cake', 6], ['grub-string', 6], ['honey-wafer', 6], ['smoked-smelt', 6], ['leaf-mould-cake', 6], ['mineral-grit', 6], ['potion-lesser', 4], ['potion', 3], ['trail-salve', 3]],
-    rotating: [['curry-comb', 2], ['rouse-tonic', 2], ['hearth-brick', 1], ['egg-cradle', 1]],
+    rotating: [['curry-comb', 2], ['rouse-tonic', 2], ['egg-cradle', 1]],
     pick: 2,
     buys: ['creature'],
   },

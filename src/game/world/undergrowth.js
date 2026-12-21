@@ -7,6 +7,7 @@ import { styleOf } from '../../v5/style.js'
 import { KIND } from '../../v5/sculpt.js'
 import { buildBladeClump, createBladeMaterial } from '../../props/grass-blades.js'
 import { PropArena } from '../../v2/render/prop-arena.js'
+import { chestsOf } from '../play/sites.js'
 
 export const GRASS = Object.freeze({ cell: 1.3, radius: 22, fadeM: 6, cap: 2200 })
 export const FERN = Object.freeze({ cell: 2.4, radius: 60, meshRadius: 26, cap: 500, cardCap: 500 })
@@ -14,6 +15,7 @@ const MOVE_M = 2.5
 const TURN = 0.26
 const CONE = Math.cos(1.3) // half angle about 75 degrees
 const CONE_NEAR_M = 6
+const CHEST_M = 0.95 // bare round a treasure chest: half its width and a clump's reach, or blades stand up through its floor
 const BEACH_M = 0.9 // surface this close to the sea is sand, not meadow
 const GROUND_KINDS = new Set([KIND.FLOOR, KIND.THICKET, KIND.SLOPE])
 const SKIP_FLAGS = FLAG.corrupt | FLAG.road | FLAG.door
@@ -37,6 +39,8 @@ export function createUndergrowth({ scene, source, art, lighting }) {
   const seed = world.seed
   const biomeOfRoom = new Map(world.graph.rooms.map((r) => [r.id, r.biome]))
   const safe = Object.values(world.places.safe).flat()
+  const chests = chestsOf(world)
+  let near = [] // the chests ground cover may reach about the head
   const sea = manifest.sea
   let cover = null
   fetch(`${source.base}cover.bin`).then((r) => { if (!r.ok) throw new Error(`cover.bin: HTTP ${r.status}`); return r.arrayBuffer() }).then((b) => { cover = decodeRaster(new Uint8Array(b)) })
@@ -112,6 +116,7 @@ export function createUndergrowth({ scene, source, art, lighting }) {
     const y = surface(x, z)
     if (Number.isNaN(y) || y < sea + BEACH_M) return null
     for (const s of safe) if ((x - s.x) ** 2 + (z - s.z) ** 2 < s.r * s.r) return null
+    for (const c of near) if ((x - c.x) ** 2 + (z - c.z) ** 2 < CHEST_M * CHEST_M) return null
     spot.y = y
     const biome = biomeOfRoom.get(t.region[c])
     if (biome === undefined) throw new Error(`undergrowth: region ${t.region[c]} is not a room of the world`)
@@ -191,6 +196,7 @@ export function createUndergrowth({ scene, source, art, lighting }) {
       const yaw = Math.atan2(fx, fz)
       const dyaw = at === null ? 0 : Math.abs(Math.atan2(Math.sin(yaw - at.yaw), Math.cos(yaw - at.yaw)))
       if (at !== null && tiles.size === tileCount && Math.hypot(head.x - at.x, head.z - at.z) < MOVE_M && dyaw < TURN) return
+      near = chests.filter((c) => Math.hypot(c.x - head.x, c.z - head.z) < FERN.radius + CHEST_M)
       growGrass(head, fx, fz)
       growFerns(head, fx, fz)
       at = { x: head.x, z: head.z, yaw }

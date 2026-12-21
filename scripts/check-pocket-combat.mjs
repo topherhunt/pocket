@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-combat.mjs
 
-import { ALERT_ROUNDS, BASIC, CHILL_X, CRIT_X, DOT, HITS, MARK_HITS, MARK_X, PLAYER_CAP, SLEEP_ROUNDS, SPAN, STAGE_CAP, SUNDER_X, WAKE_HIT, choose, pulledTo, shrugChance, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
+import { ALERT_ROUNDS, BASIC, CHILL_X, CRIT_X, DOT, HITS, MARK_HITS, MARK_X, PLAYER_CAP, SLEEP_ROUNDS, SPAN, STAGE_CAP, SUNDER_X, WAKE_HIT, choose, giveAdvantage, pulledTo, redeploy, shrugChance, stageX, statusEdge, score, damage, resolveRound, startFight, statsAt } from '../src/pocket/combat.js'
 import { picks } from '../src/pocket/sim/policy.js'
 import { tameChance } from '../src/pocket/respect.js'
 import { menu } from '../src/pocket/field.js'
@@ -34,6 +34,7 @@ const MOVES = {
   fury: { name: 'fury', element: 'Gloom', power: 40, cost: 10, target: 'foe', crit: 1 },
   flurry: { name: 'flurry', element: 'Wind', power: 30, cost: 10, target: 'foe', hits: 3 },
   wild: { name: 'wild', element: 'Stone', power: 80, cost: 10, target: 'foe', acc: 0.0001 },
+  gamble: { name: 'gamble', element: 'Stone', power: 80, cost: 10, target: 'foe', acc: 0.5 },
   smash: { name: 'smash', element: 'Stone', power: 60, cost: 10, target: 'foe' },
   splash: { name: 'splash', element: 'Water', power: 40, cost: 10, target: 'foe' },
   gust: { name: 'gust', element: 'Wind', power: 40, cost: 10, target: 'foe' },
@@ -442,6 +443,49 @@ check(ln / lr > 1.5, 'a noble one lasts much longer', ln.toFixed(1))
   const full = startFight({ seed: 4, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: false, six: [big()], out: ['a'] }], wild: [creature('w', { level: 5 })] })
   round(full)
   check(full.creatures.get('w').gone === 'spent', 'with a full Pocket there is no tame to save the blow for')
+}
+
+// Defend and the chaser's advantage (combat.md, The round and Fleeing)
+{
+  const near = (a, b, by) => Math.abs(a - b) <= by
+  const pair = (seed, hers = {}, its = {}) => { const f = solo(seed, [creature('a', { level: 60, moves: ['bite'], ...hers })], [creature('w', { level: 60, temperament: 'fierce', ...its })]); f.wildRespect.get('w').set('p', 0); return f } // no trust, or it may Hold
+  const blows = (f, id) => f.log.filter((e) => e.type === 'hit' && e.id === id).map((e) => e.damage)
+  const mean = (list) => list.reduce((s, v) => s + v, 0) / list.length
+  const run = (action, its) => { const all = []; for (let s = 1; s <= 200; s++) { const f = pair(s, {}, its); resolveRound(f, order('a', action, f)); all.push(...blows(f, 'w')) } return all }
+  const ratio = mean(run({ kind: 'hold' }, { speed: 3 })) / mean(run(bite('w'), { speed: 3 }))
+  check(near(ratio, 0.5, 0.03), 'defending halves the blows taken, a faster foe\'s included', ratio.toFixed(3))
+  const d = pair(1)
+  d.creatures.get('a').stamina = 50
+  resolveRound(d, order('a', { kind: 'hold' }))
+  check(d.creatures.get('a').stamina === 70, 'defending restores 20 stamina')
+
+  const wildMoves = { moves: ['gamble'], speed: 0.2 }
+  let first = 0, sure = 0, after = 0, dealt = [], plain = []
+  for (let s = 1; s <= 100; s++) {
+    const f = pair(s, { moves: ['bite', 'dart'] }, wildMoves)
+    giveAdvantage(f, 'w')
+    const one = resolveRound(f, order('a', { kind: 'move', move: 'dart', target: 'w' })).filter((e) => ['hit', 'miss', 'hold'].includes(e.type))
+    if (one[0].id === 'w') first++
+    f.creatures.get('w').stamina = 100
+    resolveRound(f, order('a', bite('w'))); f.creatures.get('w').stamina = 100
+    if (blows(f, 'w').length === 2) sure++
+    dealt.push(...blows(f, 'w'))
+    const n = blows(f, 'w').length
+    resolveRound(f, order('a', bite('w')))
+    if (blows(f, 'w').length > n) after++
+  }
+  const w = pair(1, {}, wildMoves), a = w.creatures.get('a'), c = w.creatures.get('w')
+  for (let i = 0; i < 100; i++) plain.push(damage(c, a, MOVES.gamble, { roll: 0.85 + 0.15 * (i / 99) }))
+  check(first === 100, 'a creature with advantage acts first, ahead of a faster foe\'s priority move', `${first}/100`)
+  check(sure === 100, 'its first two attacks land, even with a move that misses half the time', `${sure}/100`)
+  check(near(mean(dealt) / mean(plain), 1.5, 0.05), 'they do 1.5x damage', (mean(dealt) / mean(plain)).toFixed(3))
+  check(after > 25 && after < 75, 'the third misses as often as ever', `${after}/100 landed`)
+
+  const r = startFight({ seed: 5, players: [{ id: 'p', side: 'A', stance: 'ruthless', freeSlot: true, six: [creature('a'), creature('b')], out: ['a'] }], wild: [creature('w')] })
+  redeploy(r, 'p', ['b'])
+  check(!r.creatures.get('a').out && r.creatures.get('b').out, 'a caught player may send out another creature')
+  r.creatures.get('a').hp = 0
+  check(throws(() => redeploy(r, 'p', ['a'])), 'but not a spent one')
 }
 
 console.log(failures ? `\n${failures} FAIL` : '\nall ok')

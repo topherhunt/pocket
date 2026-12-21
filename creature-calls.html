@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-comments="pocket-call-comments">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pocket -- creature calls</title>
+    <style>
+      :root { --bg: #10141b; --card: #182029; --edge: #2c3a4c; --ink: #dde7f3; --dim: #8597ad; --lit: #5b8cc4; }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 system-ui, sans-serif; }
+      button, input, select { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 4px 8px; }
+      button { cursor: pointer; }
+      button:hover { background: #223042; }
+      button:disabled { opacity: .5; cursor: default; }
+      .dim { color: var(--dim); }
+      .bar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 16px; background: rgba(16, 20, 27, .96); border-bottom: 1px solid var(--edge); }
+      .bar .t { font-weight: 600; margin-right: 8px; }
+      .bar .grow { margin-left: auto; }
+      #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 12px 16px 40px; }
+      .tile { background: var(--card); border: 1px solid var(--edge); border-radius: 6px; padding: 8px; }
+      .tile.playing { border-color: var(--lit); box-shadow: 0 0 0 1px var(--lit); }
+      .view { aspect-ratio: 1; border-radius: 4px; background: radial-gradient(#7d8792, #59626c); position: relative; }
+      .view img { width: 100%; height: 100%; object-fit: contain; display: block; }
+      .view .note { position: absolute; inset: 0 0 auto 0; padding: 4px 8px; background: rgba(0, 0, 0, .45); }
+      .play { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: none; border: 0; }
+      .play:hover { background: rgba(91, 140, 196, .15); }
+      .play span { position: absolute; left: 8px; bottom: 8px; padding: 4px 12px; border-radius: 14px; background: rgba(13, 19, 27, .8); }
+      .comment-btn { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; padding: 6px; border-radius: 50%; background: rgba(13, 19, 27, .8); }
+      .comment-btn.has-comment { color: #10141b; background: #e0b050; border-color: #e0b050; }
+      .comment-panel { position: absolute; right: 8px; bottom: 48px; z-index: 3; width: calc(100% - 16px); display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--card); border: 1px solid var(--edge); border-radius: 6px; }
+      .comment-panel textarea { font: inherit; color: var(--ink); background: #0d131b; border: 1px solid var(--edge); border-radius: 4px; padding: 6px 8px; min-height: 90px; resize: vertical; }
+      .comment-panel button { align-self: flex-end; }
+      .cap { display: flex; gap: 6px; align-items: baseline; justify-content: space-between; margin-top: 6px; }
+      .cap b { font-size: 14px; }
+      .asked { margin: 4px 0; }
+      .shared { display: flex; flex-wrap: wrap; gap: 4px; }
+      .shared button { font-size: 11px; padding: 1px 7px; border-radius: 8px; }
+      .err { color: #e0705a; padding: 16px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div class="bar">
+      <span class="t">Creature calls</span>
+      <input class="qa-search" placeholder="search name, family, element" size="24" />
+      <select class="qa-tier"></select>
+      <label class="dim"><input type="checkbox" class="qa-commented" /> only commented</label>
+      <span class="dim">click a picture for its call; the small buttons are sounds it shares</span>
+      <span class="dim grow qa-count"></span>
+      <button class="qa-copy-comments"></button>
+    </div>
+    <div id="grid" class="qa-grid"></div>
+    <script type="module" src="/src/creature-calls.js"></script>
+  </body>
+</html>

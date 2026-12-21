@@ -1,7 +1,7 @@
 // Breaks straight walls and presses small shelves out of v17's reduced mesh, each where it is and nowhere else (design/pocket/23-terrain-v17.md, The mesh mends itself).
 import { straights } from './v17-mesh.mjs'
 import { chip } from '../src/v17/chip.js'
-import { ROCK, floors, decimate } from '../src/v17/simplify.js'
+import { ROCK, floors, decimate, compact } from '../src/v17/simplify.js'
 
 const CRACKS = { rounds: 20, fine: 4, strict: 1.1, bar: 2, apart: 8 } // straight walls are sought this many times closer than the shape gate does, held this much nearer to its limit, as well as just as the gate does where that finds none within `apart` metres, as either can miss what the other sees; and cracked over again up to so many times, never where one of the last `bar` rounds made its own
 const ROUND = { look: 14, loose: 4, press: 2, tall: 3 } // how far (m) round a crack walls are sought again, and the mesh is reduced again; and how far round a shelf, and up and down from it, it is pressed
@@ -12,6 +12,13 @@ function about(points, r) {
   const on = new Set(), key = (i, j) => i * 65536 + j
   for (const [x, , z] of points) { const i = Math.floor(x / r), j = Math.floor(z / r); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) on.add(key(i + a, j + b)) }
   return (x, z) => on.has(key(Math.floor(x / r), Math.floor(z / r)))
+}
+/** The faces of a mesh with a corner where near(x, z) has one. */
+function around({ pos, idx }, near) {
+  const on = new Uint8Array(pos.length / 3), I = []
+  for (let v = 0; v < on.length; v++) on[v] = near(pos[v * 3], pos[v * 3 + 2]) ? 1 : 0
+  for (let t = 0; t < idx.length; t += 3) if (on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]]) I.push(idx[t], idx[t + 1], idx[t + 2])
+  return compact(pos, Uint32Array.from(I))
 }
 /** The mesh reduced by err, only where free(x, y, z) and off the floors. */
 function reduce(mesh, err, free) {
@@ -25,7 +32,7 @@ export function crack(mesh, held, bad, at = null) {
   const made = []
   let left = []
   for (let c = 0; c < CRACKS.rounds; c++) {
-    const [walls, gate] = [CRACKS, {}].map((how) => { const { along, up } = straights({ P: mesh.pos, I: mesh.idx }, held, { ...how, near: at && about(at, ROUND.look) }); return [...along, ...up] })
+    const part = at ? around(mesh, about(at, ROUND.look)) : mesh, [walls, gate] = [CRACKS, {}].map((how) => { const { along, up } = straights({ P: part.pos, I: part.idx }, held, how); return [...along, ...up] })
     walls.push(...gate.filter((g) => !walls.some((w) => Math.hypot(...g.at.map((v, q) => v - w.at[q])) < CRACKS.apart)))
     const done = chip(mesh, walls, floors(mesh), [...bad, ...made.slice(-CRACKS.bar).flat()])
     left = walls.map((w) => w.at); made.push(done.made)

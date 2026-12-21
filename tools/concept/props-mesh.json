@@ -141,9 +141,11 @@
     },
     {
       "id": "desert-wall",
-      "longestM": 3,
+      "longestM": 4,
       "aspect": "16:9",
-      "prompt": "A 3 m section of low mud-brick wall 1.1 m high, rounded and sun-cracked, rendered in sandy plaster worn through to the bricks in places, a row of small clay charms pressed into its top."
+      "prompt": "A thick, soft-edged adobe wall whose top rises and dips in slow, rounded waves like a dune, whitewashed, with a bold hand-painted border of saffron diamonds and indigo triangles along its foot.",
+      "model": "black-forest-labs/flux-3-1-image",
+      "tris": 500
     },
     {
       "id": "desert-boat",

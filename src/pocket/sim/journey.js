@@ -7,7 +7,7 @@ import { createClearing, defeatGuardian, deposit as pourSeed, guardianOf, pressu
 import { packFor } from '../encounter.js'
 import { evolvesNow } from '../evolution.js'
 import { FieldFight } from '../field.js'
-import { INN } from '../items/index.js'
+import { INN, SLOT_RELIC } from '../items/index.js'
 import { KEEP_RESPECT, PIECE_TIER, createMain, record } from '../quests/main.js'
 import { BONDED, START } from '../respect.js'
 import { FORMS, fighter, formStats } from '../stats.js'
@@ -20,7 +20,7 @@ import { mulberry32 } from '../../sim/mathx.js'
 import { COIN_PER_WIN } from '../../v2/fight/session.js'
 import { Party, STARTER_LEVEL, STARTER_RESPECT, starterForm } from '../../v2/fight/party.js'
 import { EAT } from '../../v2/eating.js'
-import { TEND_FEE, buySlot, createEnchanter, createPurse, give, openShop, receive, rest, slotOffer, tend } from '../../v2/shops/economy.js'
+import { TEND_FEE, buySlot, createPurse, give, openShop, receive, rest, slotOffer, tend } from '../../v2/shops/economy.js'
 import { rolesOf } from '../../v2/shops/roles.js'
 import { SLEEP } from '../../v2/vitals.js'
 import { STOCK, brewBench, forage, sellSpare, startKit, stockUp } from './kit.js'
@@ -46,6 +46,7 @@ export const GAPS = [
   'the ladder steers clear of apexes; the finale (journey option `finale`) fires the six apex-tamed events without playing the apex quests, and starts from a stand-in party (six top-tier forms at PLAY.finaleLevel, fully evolved), since the ladder does not reach it',
   'peoples, language, phrasebooks, side quests and the Rememberers are not played: the finale fires their quest events',
   'labyrinth and plinth loot, wreck salvage and the Fold swap menu are not played',
+  'treasure chests are not on its map: she finds a ground\'s builder relic on her first stint there, and none of what else its chests hold',
   'the finale plays Guardian fights and seed trips on the real rules but not the zone strain, the wild creatures hostile inside a zone, or peers',
   'the flare gun is not crafted, so the flare beat stays open',
   'recipes taught by peoples are not learned: only the start recipes and experiments',
@@ -67,7 +68,7 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
   const party = new Party()
   const S = startKit(createPurse())
   const book = { v: emptyBook() }
-  const enchanters = new Map()
+  const searched = new Set() // the grounds whose builder relic she has found
   const reserve = style === 'tamer' ? 1 : 0
   const rep = {
     seed, style, minutes, firsts: {}, curve: [], fights: [], gold: { win: 0, trainer: 0, sold: 0, found: 0 }, spent: { potion: 0, flask: 0, tend: 0, inn: 0, slot: 0, egg: 0 },
@@ -235,6 +236,11 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
 
   // Seek `ground` for a stint: cells near its centre, one step each, a forage stop now and then.
   const hunt = (ground) => {
+    const spot = `${ground.x},${ground.z}`
+    if (!searched.has(spot)) {
+      searched.add(spot)
+      S.purse = receive(S.purse, [{ item: SLOT_RELIC, n: 1 }])
+    }
     for (let k = 0; k < PLAY.stint && T.play < minutes; k++) {
       spend(PLAY.stepMin)
       rep.seek.steps++
@@ -290,12 +296,10 @@ export function journey({ seed, minutes, style = 'tamer', world, finale = false 
       party.healAll()
     }
     if ('enchanter' in roles) {
-      if (!enchanters.has(town.id)) enchanters.set(town.id, createEnchanter((seed * 7 + Number(town.id.slice(4))) >>> 0))
-      const ench = enchanters.get(town.id)
       for (;;) {
-        const o = slotOffer(party.pocket, ench)
-        if (party.free > 1 || !o.left || S.purse.coins - o.fee < PLAY.reserveCoin) break // one spare, so the next tame needs no walk back
-        S.purse = buySlot(S.purse, party.pocket, ench)
+        const o = slotOffer(S.purse, party.pocket)
+        if (party.free > 1 || !o.relic || S.purse.coins - o.fee < PLAY.reserveCoin) break // one spare, so the next tame needs no walk back
+        S.purse = buySlot(S.purse, party.pocket)
         rep.spent.slot += o.fee
         rep.slotsBought++
         quest({ type: 'slot-bought' })

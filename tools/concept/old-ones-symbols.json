@@ -1,0 +1,21 @@
+{
+  "style": "A designer's reference sheet of glyph candidates: exactly six different designs in a neat grid of three columns and two rows, evenly spaced, each well apart from the others and all the same size. Every design is one flat solid black shape on a pure white background, built like an ancient rune chiselled in stone: few, thick, straight strokes of equal width, angular corners, no curves, no thin lines, no shading, no gradients, no grey. Bold enough to be known at a glance at the size of a fingernail. The sheet holds only the six shapes: no lettering, no numbers, no frames, no grid lines.",
+  "model": "black-forest-labs/flux-3-1-image",
+  "aspect": "3:2",
+  "px": 1200,
+  "images": [
+    { "id": "element-fire", "pick": 4, "prompt": "Six candidate symbols for the element of fire: an angular flame, forked tongues of flame, a flame within a flame." },
+    { "id": "element-water", "pick": 1, "prompt": "Six candidate symbols for the element of water: angular zigzag waves, a faceted falling drop, a drop above a wave." },
+    { "id": "element-flora", "pick": 2, "prompt": "Six candidate symbols for the element of plants: an angular leaf with its midrib, a sprout with two leaves, a branching seedling." },
+    { "id": "element-stone", "pick": 4, "prompt": "Six candidate symbols for the element of stone: a faceted boulder, a mountain peak, stacked angular blocks." },
+    { "id": "element-wind", "pick": 1, "prompt": "Six candidate symbols for the element of wind: angular square-cornered spirals of blowing air, parallel gusts with hooked ends, a swept wing." },
+    { "id": "element-frost", "pick": 5, "prompt": "Six candidate symbols for the element of frost: a simple six-armed snowflake, a sharp ice crystal, a cluster of icicles." },
+    { "id": "element-venom", "pick": 5, "prompt": "Six candidate symbols for the element of venom: a pair of fangs with a drop, a stinger with a drop, an angular coiled snake." },
+    { "id": "element-gloom", "pick": 4, "prompt": "Six candidate symbols for the element of gloom, darkness and night: an angular crescent moon, a half-closed eye, an eclipsed sun." },
+    { "id": "element-sinew", "pick": 1, "prompt": "Six candidate symbols for the element of sinew, meaning raw muscle and bodily strength: an angular clenched fist, a flexed arm, a horned bull's head." },
+    { "id": "move-strike", "pick": 1, "prompt": "Six candidate symbols for a plain attack that hits hard: three parallel claw slashes, a downward spearhead, a jagged burst of impact." },
+    { "id": "move-afflict", "pick": 3, "prompt": "Six candidate symbols for an attack that leaves a lasting wound or sickness: a cracked diamond with a drop falling from it, a barbed thorn piercing a ring, a broken heart shape made of angles." },
+    { "id": "move-hinder", "pick": 3, "prompt": "Six candidate symbols for hampering an opponent: a closed shackle with chain links, a crossed-out eye, a square knot that binds." },
+    { "id": "move-ward", "pick": 3, "prompt": "Six candidate symbols for protecting and healing: an angular shield, a shield holding a small plus, two angled hands sheltering a diamond." }
+  ]
+}

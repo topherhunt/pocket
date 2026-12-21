@@ -14,7 +14,7 @@
 //   corrupt      the decoded corrupt.bin raster
 //   save         { read() -> string | null, write(string) }
 //   pose         () -> { x, y, z, yaw, headY, standY }: her feet, facing, head height above her feet now and standing
-// `await mountPlay(ctx)` first loads the tiles under the towns and quest sites (about 270 of 869 walk tiles, 10 MB). Returned: { game, update(dt, { select, aimNode }), hurt(n), dispose(), ui } with ui = { panel, canvas, rows(), size } for tests. `update` is called once per frame after the walker moved; `select` is the trigger (or click) held, `aimNode` the Object3D whose -Z is the ray (controller grip or camera). Landing harm goes through `hurt`, so hit points live in one place (game.health).
+// `await mountPlay(ctx)` first loads the tiles under the towns and quest sites (about 270 of 869 walk tiles, 10 MB). Returned: { game, update(dt, { select, aimNode, hands }), hurt(n), dispose(), ui } with ui = { panel, canvas, rows(), size } for tests. `update` is called once per frame after the walker moved; `select` is the trigger (or click) held, `aimNode` the Object3D whose -Z is the ray (controller grip or camera), `hands` what world/chests.js takes ([] out of a headset). Landing harm goes through `hurt`, so hit points live in one place (game.health).
 
 import { WorldClock } from '../../clock.js'
 import * as rule from '../../v5/move.js'
@@ -37,6 +37,7 @@ import { buildBedrolls, buildTownMesh } from '../world/buildings.js'
 import { layTownProps } from '../world/town-props.js'
 import { Wrecks } from '../world/wrecks.js'
 import { ForageMarks } from '../world/forage-marks.js'
+import { ChestMeshes } from '../world/chests.js'
 import { ITEMS } from '../../pocket/items/index.js'
 import { Settlements } from '../world/settlements.js'
 import { mountPeople } from '../world/people.js'
@@ -134,6 +135,7 @@ export async function mountPlay(ctx) {
   scene.add(panel)
   let rows = [] // [{ id, y0, y1, enabled }] in canvas pixels
   const marks = new ForageMarks(scene, game)
+  const chests = await ChestMeshes.create(scene, { game, ground })
   let stall = null // stall.js's state, with the x, z she opened it at
   let shown = ''
 
@@ -209,7 +211,7 @@ export async function mountPlay(ctx) {
     if (offers.reach.potions) out.set('stall:alchemist', { label: 'The alchemist', detail: 'potions and the brewing stand', enabled: true, stall: 'alchemist' })
     if (offers.reach.trader) out.set('stall:trader', { label: 'The trading post', detail: '', enabled: true, stall: 'trader' })
     if (offers.reach.handler) out.set('stall:handler', { label: 'The handler\'s shelves', detail: '', enabled: true, stall: 'handler' })
-    if (offers.reach.enchanter) out.set('buy-slot', { label: 'Buy a Pocket slot', detail: `${offers.slot.fee} coins`, enabled: offers.slot.left && afford(offers.slot.fee), run: () => ({ name: 'The enchanter', text: `Your Pocket holds ${game.apply({ type: 'buy-slot' })} now.` }) })
+    if (offers.reach.enchanter) out.set('buy-slot', { label: 'Buy a Pocket slot', detail: `${offers.slot.fee} coins and a builder relic`, enabled: offers.slot.relic && afford(offers.slot.fee), run: () => ({ name: 'The enchanter', text: `Your Pocket holds ${game.apply({ type: 'buy-slot' })} now.` }) })
     if (offers.reach.handler) out.set('tend', { label: 'Tend my creatures', detail: `${offers.tend.fee} coins`, enabled: afford(offers.tend.fee), run: () => (game.apply({ type: 'tend' }), { name: 'The handler', text: 'Your creatures are tended and well.' }) })
     const swim = swimRefusal(game)
     const swimNeeds = { creature: 'a Water creature out', guardians: 'more guardians beaten' }
@@ -317,14 +319,22 @@ export async function mountPlay(ctx) {
     shown = ''
   }
 
-  // She picks the nearest spot in reach; the panel says what she got and goes by itself.
-  const gather = () => {
+  // The panel says what she got, or what lies in the chest she opened, and goes by itself.
+  const say = (name, found) => {
+    const { x, z } = game.player
+    talk = { x, z, id: 'forage', name, text: found.map((f) => `${f.n} ${f.item === 'coin' ? 'coin' : ITEMS[f.item].name}`).join(', '), options: [], until: drawClock + GATHERED_S }
+    shown = ''
+  }
+  // She picks the nearest spot in reach, or works the chest (`key` alone: in a headset her hands do that) if it is nearer.
+  const gather = (key) => {
     const { x, z } = game.player
     const spot = game.trade.spots(x, z, PICK_REACH_M)[0]
-    if (spot === undefined) return
-    const found = game.apply({ type: 'forage', key: spot.key })
-    talk = { x, z, id: 'forage', name: 'Gathered', text: found.map((f) => `${f.n} ${f.item === 'coin' ? 'coin' : ITEMS[f.item].name}`).join(', '), options: [], until: drawClock + GATHERED_S }
-    shown = ''
+    const chest = key ? chests.offer() : null
+    if (chest !== null && (spot === undefined || chest <= Math.hypot(spot.x - x, spot.z - z))) {
+      const { opened, got } = chests.press()
+      if (opened === undefined) say('Gathered', [got])
+      else say('A treasure chest', opened)
+    } else if (spot !== undefined) say('Gathered', game.apply({ type: 'forage', key: spot.key }))
   }
 
   const pick = (k) => {
@@ -334,7 +344,8 @@ export async function mountPlay(ctx) {
   const onKey = (e) => {
     if (e.repeat) return
     if (e.key === 'c' || e.key === 'C') { if (!game.fight.on) care = !care; return }
-    if (!panel.visible) { if ((e.key === 'e' || e.key === 'E') && !game.fight.on) gather(); return }
+    const passing = talk !== null && talk.until !== undefined // a line of what she got: E gathers on through it
+    if (!panel.visible || passing) { if ((e.key === 'e' || e.key === 'E') && !game.fight.on) gather(true); return }
     if (e.key === 'e' || e.key === 'E') pick(0)
     else if (e.key >= '1' && e.key <= '9') pick(Number(e.key) - 1)
   }
@@ -367,7 +378,7 @@ export async function mountPlay(ctx) {
   }
 
   // ---- the frame
-  function update(dt, { select, aimNode }) {
+  function update(dt, { select, aimNode, hands }) {
     if (!Number.isFinite(dt) || dt < 0) throw new Error(`mountPlay: dt ${dt}`)
     drawClock += dt
     for (const n of game.takeNotices()) notices.add(n)
@@ -398,6 +409,8 @@ export async function mountPlay(ctx) {
     for (const { t, mesh } of towns) mesh.visible = Math.hypot(t.x - at.x, t.z - at.z) < t.disc.r + TOWN_DRAW_M
     wrecks.update(at.x, at.z)
     marks.update()
+    const { used, got } = chests.update(dt, at.x, at.z, hands)
+    if (got.length > 0 && (talk === null || talk.until !== undefined)) say('Gathered', got) // no pick-up breaks into a conversation
     townProps.update(at.x, at.z)
     settlements.update(at.x, at.z)
     people.update(at.x, at.z, drawClock, dt)
@@ -405,10 +418,10 @@ export async function mountPlay(ctx) {
     if (saveIn <= 0 && !game.fight.busy && !game.surveying) { saveIn = SAVE_EVERY_S; game.save() }
 
     refreshPanel()
-    if (select && !wasSelect && panel.visible && aimNode !== null) {
+    if (used.has('right')) { /* that press closed on a chest */ } else if (select && !wasSelect && panel.visible && aimNode !== null) {
       const r = rowHit(aimNode)
       if (r !== null) { choose(r.id); refreshPanel() }
-    } else if (select && !wasSelect && !panel.visible && !game.fight.on) gather()
+    } else if (select && !wasSelect && !panel.visible && !game.fight.on) gather(false)
     wasSelect = select
     tickCards(drawClock)
     creatures.update(dt, { x: at.x, z: at.z, yaw: at.yaw }, camera)
@@ -424,6 +437,7 @@ export async function mountPlay(ctx) {
     for (const { mesh } of towns) scene.remove(mesh)
     wrecks.dispose()
     marks.dispose()
+    chests.dispose()
     townProps.dispose()
     settlements.dispose()
     people.dispose()

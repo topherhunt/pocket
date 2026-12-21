@@ -1,7 +1,7 @@
 // Builds the shipped LOD0 of each named creature, person, generated prop, village building or generated plant (every shipped one without
 // a current build when none is named), one Blender at a time (JOBS) under a 4 GB RSS watchdog, and installs it as the
 // work dir's meshes/0-adaptive.glb, the only mesh the ship tools take (design/43-remesh.md); view it in models.html#<id>.
-// A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/. A creature or person takes two into
+// A prop, building or plant takes one stage, still.py, into tmp/stills/, tmp/buildings/ or tmp/plants/<id>/, and a chest that opens is then cut at its lid (hinge.mjs). A creature or person takes two into
 // tmp/rigs/<id>/: adaptive_lod.py makes the triangles in shape/, then rig_texels.py gives them their texture.
 //   node tools/mesh/adaptive/build.mjs [--cloud] [--compare] [--texels] [id ...] [-- extra adaptive_lod.py args]
 // --cloud runs every Blender on Modal, all at once (tools/cloud/run.py; design/43-remesh.md "In the cloud"), and only installs here.
@@ -16,6 +16,7 @@ import { PAD, TILE } from '../../creatures/ship-roster.mjs'
 import { BUILDING_TEX_PX, shipTexPx } from '../../props/gen/prop-roster.mjs'
 import { readManifest, SPECS } from '../../props/gen/specs.mjs'
 import { writeLowSource } from '../../props/gen/source.mjs'
+import { hinge } from './hinge.mjs'
 import { glbJson as readJson, METHOD, stampGlb } from './stamp.mjs'
 import { FLORA, PLANT_PAGES, PLANT_TEX } from '../../trees/flora-species.js'
 import { batchOf } from '../../assets/batch.mjs'
@@ -165,7 +166,9 @@ function runCloud(assets, extra) {
 
 function install(a) {
   const { rms, detail, fill } = JSON.parse(fs.readFileSync(path.join(ROOT, a.out, 'metrics.json'))).textures.mesh
-  stampGlb(path.join(ROOT, a.out, 'mesh.glb'), path.join(ROOT, a.install), { rms, detail, fill })
+  const built = path.join(ROOT, a.out, 'mesh.glb')
+  if (a.spec?.hinge) hinge(built, a.spec.hinge, a.spec.longestM, a.shipTex)
+  stampGlb(built, path.join(ROOT, a.install), { rms, detail, fill })
 }
 
 const sep = process.argv.indexOf('--')

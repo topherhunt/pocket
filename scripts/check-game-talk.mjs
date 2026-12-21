@@ -62,7 +62,7 @@ try {
   await ev(`window.__frame = async (select = false, aimNode = null) => {
     const { play } = __play, log = play.game.log
     for (let k = 0; k < 600; k++) {
-      play.update(0.1, { select, aimNode })
+      play.update(0.1, { select, aimNode, hands: [] })
       if (log.length > 0 && log.at(-1).type === 'tick') return k
       await new Promise((r) => setTimeout(r, 25))
     }

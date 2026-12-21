@@ -2,7 +2,7 @@
 //
 //   node scripts/check-pocket-pocket.mjs
 
-import { Pocket, SIX, enchanterCap, foldHeal, retuneFee, slotPrice } from '../src/pocket/pocket.js'
+import { Pocket, SIX, foldHeal, retuneFee, slotPrice } from '../src/pocket/pocket.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -14,11 +14,10 @@ const throws = (fn) => {
   return false
 }
 
-check(slotPrice(3) === 10 && slotPrice(30) === 145 && slotPrice(150) === 745, 'slots 3, 30 and 150 cost 10, 145 and 745')
+check(slotPrice(3) === 10 && slotPrice(4) === 20 && slotPrice(30) === 280 && slotPrice(150) === 1480, 'slots 3, 4, 30 and 150 cost 10, 20, 280 and 1,480')
 let total = 0
 for (let n = 3; n <= 150; n++) total += slotPrice(n)
-check(Math.abs(total - 55900) < 100, 'all 148 slots cost about 55,900 coin', `${total}`)
-check(enchanterCap(0) === 5 && enchanterCap(3) === 20, 'an enchanter adds 5, and 5 more per relic studied')
+check(total === 110260, 'all 148 slots cost 110,260 coin', `${total}`)
 
 const p = new Pocket()
 p.seal('starter', 'Greypup')
@@ -27,13 +26,8 @@ p.seal('second', 'Sproutfawn')
 check(p.free === 0, 'a second creature fits before any enchanter')
 check(throws(() => p.seal('wolf', 'Greypup')),'with no free slot, nothing more can be sealed')
 
-const town = { sold: 0, relics: 0 }
-const paid = []
-for (let i = 0; i < 5; i++) paid.push(p.buySlot(town))
-check(paid.join() === '10,15,20,25,30', 'one town sells five slots at the rising price', paid.join())
-check(throws(() => p.buySlot(town)), 'a sixth from the same enchanter is refused')
-town.relics = 1
-check(p.buySlot(town) === 35, 'a relic studied lets that enchanter sell five more')
+const paid = Array.from({ length: 6 }, () => p.buySlot())
+check(paid.join() === '10,20,30,40,50,60' && p.slots === 8, 'each slot costs ten coin more than the last', paid.join())
 
 for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) p.seal(id, 'Bristlet')
 check(p.six.size === SIX && !p.six.has('f') && p.tamed.has('f'), 'a seventh creature is tamed but sealed untuned')

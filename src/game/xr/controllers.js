@@ -41,7 +41,7 @@ export function createControllers({ renderer, scene, rig, camera, ground, sea })
 
   const c = { input, hands, nodes }
   /**
-   * Polls Input, poses the hand nodes from their grips, and returns { move, strafe, turn, aim, recenter, select }: the left stick as Player.update takes it, the right stick's raw X for its snap turn, and `aim` true while the right stick is held forward (the teleport lob, from `rightGrip`), `recenter` on a left stick press, `select` while the right trigger is held.
+   * Polls Input, poses the hand nodes from their grips, and returns { move, strafe, turn, aim, recenter, select, triggers }: the left stick as Player.update takes it, the right stick's raw X for its snap turn, and `aim` true while the right stick is held forward (the teleport lob, from `rightGrip`), `recenter` on a left stick press, `select` while the right trigger is held.
    */
   c.update = () => {
     const s = input.update()
@@ -51,8 +51,8 @@ export function createControllers({ renderer, scene, rig, camera, ground, sea })
       node.position.copy(g.position)
       node.quaternion.copy(g.quaternion)
     }
-    const stick = s.left.buttons.STICK, trigger = s.right.buttons.TRIGGER
-    return { move: -s.left.axes[1], strafe: s.left.axes[0], turn: s.right.axes[0], aim: s.right.axes[1] < -AIM_AT, recenter: stick !== undefined && stick.justPressed, select: trigger !== undefined && trigger.pressed }
+    const stick = s.left.buttons.STICK, down = (hand) => { const t = s[hand].buttons.TRIGGER; return t !== undefined && t.pressed }
+    return { move: -s.left.axes[1], strafe: s.left.axes[0], turn: s.right.axes[0], aim: s.right.axes[1] < -AIM_AT, recenter: stick !== undefined && stick.justPressed, select: down('right'), triggers: { left: down('left'), right: down('right') } }
   }
   /** The grip of the right hand, or null while it is not connected. */
   c.rightGrip = () => grips.find((g) => g.userData.hand === 'right') ?? null

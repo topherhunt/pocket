@@ -6,7 +6,12 @@
   "images": [
     {
       "id": "vault-gem-door",
+      "glows": true,
       "longestM": 90,
+      "structure": true,
+      "texPx": 512,
+      "tris": 2500,
+      "source": "1.glb",
       "prompt": "The same colossal gem-shaped stone building as in the reference picture, identical in its silhouette, facets, slanted top, dark grey weathered stone, jagged violet glowing cracks and camera angle. First change: the small square wooden door is gone, and in its place at the foot of the same front face stands a doorway twice as large, a full fifth of the building's height and proportionally wide, set back in a deep splayed stone recess: a tall angular opening whose sides lean inward, wide at the foot and narrower at the shoulders, then rising in two straight slants to a low peak at the centre. It is shut by two plain smooth dark stone leaves, each a tall trapezoid, meeting at a straight vertical split under the peak; no wood, no handles, no lintel, no square frame. Second change: every line of small writing is erased and the stone there is bare. Instead only five carved marks stand on the whole building, each a single enormous geometric figure as tall as the doorway, one alone in the middle of a facet, cut in deep glowing violet grooves as thick as a tree trunk: a diamond inside a larger diamond; three stacked chevrons over a flat bar; a square spiral of right angles; a stepped zigzag like a staircase; a six-sided ring with a bar across it. Every figure is a closed or stepped geometric shape: no branching strokes, no vertical staff with arms, no arrows, no tridents, no stars, no letters.",
       "from": {
         "image": "old-ones-mesh/vault-gem-tall.jpg",
@@ -20,7 +25,11 @@
     },
     {
       "id": "portal-split-hex",
+      "glows": true,
       "longestM": 4.6,
+      "structure": true,
+      "texPx": 512,
+      "tris": 2000,
       "aspect": "3:4",
       "prompt": "The same lone ancient stone doorway as in the reference picture, identical in its silhouette, thick jambs on block feet, two 45-degree beams meeting in a point, dark grey weathered stone and camera angle, still completely shut. First change: the slab filling it is now two heavy stone leaves that meet at a straight vertical split running from the point at the top down to the ground, a dark narrow gap clearly visible all the way, with a few jagged violet glowing cracks in the leaves. Second change: the raised six-sided stone seal in the middle stays, a little larger, but the vertical split runs straight through it too and parts it into a left half and a right half, each half a blank smooth plate with a glowing violet groove round its edge. Last change: every line of small writing on the frame is erased and the stone there is bare. Instead each jamb carries only two carved marks and each slanted beam one, each a single large abstract symbol nearly as wide as the jamb, made of just three or four thick straight grooves such as a chevron over a bar, a split diamond, a forked spear, a stepped hook, cut deep and glowing violet. They look like no alphabet or written character.",
       "from": {

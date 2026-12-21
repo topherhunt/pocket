@@ -15,7 +15,7 @@ const need = (list) => ['package.json', ...[...list.reduce((seen, f) => sources(
 const KEPT = 'public/world-v17/kept' // what the next bake here starts from comes back by way of this folder, which is left empty and removed
 // A failed check is told and its tiles still come back to be looked at; a failed bake brings nothing.
 const check = (f, name) => ['sh', '-c', `node scripts/${f}.mjs ${name} || true`]
-const jobs = sectors.map((s) => ({ id: pack(s), on: 'node', files: [...files, `${DIR}/s${s}.bin`, `${DIR}/s${s}-cliffs.bin`, `${DIR}/s${s}-seam.bin`], out: 'public/world-v17', cmds: [['node', '--max-old-space-size=6000', 'scripts/v17-bake.mjs', '--sector', `${s}`, '--name', pack(s)], check('check-v17-walk', pack(s)), check('check-v17-shape', pack(s)), ...(test ? [] : [check('v17-layers', s)]), ['sh', '-c', `mkdir -p ${KEPT} && cp ${DIR}/s${s}-mesh.bin ${KEPT}/`]] }))
+const jobs = sectors.map((s) => ({ id: pack(s), on: 'node', files: [...files, `${DIR}/s${s}.bin`, `${DIR}/s${s}-cliffs.bin`, `${DIR}/s${s}-seam.bin`], out: 'public/world-v17', cmds: [['bash', '-o', 'pipefail', '-c', `node --max-old-space-size=6000 scripts/v17-bake.mjs --sector ${s} --name ${pack(s)} 2>&1 | sed -u 's/^/pilot: /'`], check('check-v17-walk', pack(s)), check('check-v17-shape', pack(s)), ...(test ? [] : [check('v17-layers', s)]), ['sh', '-c', `mkdir -p ${KEPT} && cp ${DIR}/s${s}-mesh.bin ${KEPT}/`]] }))
 const gates = (id) => ['walk', 'shape'].map((g) => `public/world-v17/${id}/${g}-gate.json`)
 for (const j of jobs) for (const f of gates(j.id)) rmSync(f, { force: true }) // else a check that crashed there would read as the last one's verdict
 for (const d of ['tmp', DIR]) mkdirSync(d, { recursive: true })
@@ -26,6 +26,7 @@ async function there(jobs, done) {
   writeFileSync('tmp/v17-cloud.json', JSON.stringify(jobs))
   const run = spawn('modal', ['run', 'tools/cloud/run.py', '--jobs', 'tmp/v17-cloud.json'], { stdio: ['ignore', 'pipe', 'inherit'] }), back = new Set()
   for await (const line of createInterface({ input: run.stdout })) {
+    if (/^[st]\d /.test(line)) console.log(line.slice(0, 400)) // the bake's own log
     if (!line.startsWith('cloud: ')) continue
     const { id, code, seconds, tail } = JSON.parse(line.slice(7))
     back.add(id); done(id, code, seconds, tail)

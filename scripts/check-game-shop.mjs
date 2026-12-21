@@ -10,6 +10,7 @@ import * as rule from '../src/v5/move.js'
 import { PocketGame } from '../src/game/play/game.js'
 import { worldGround } from '../src/game/play/adapter.js'
 import { PICK_REACH_M, REGROW_HOURS, STALL_OF } from '../src/game/play/shop.js'
+import { SLOT_RELIC } from '../src/pocket/items/index.js'
 import { openStall, stallPress, stallView } from '../src/game/play/stall.js'
 import { townOf, townOffers, townStations } from '../src/game/play/town.js'
 
@@ -122,13 +123,17 @@ walker.apply({ type: 'use-item', item: 'potion', id: c.id })
 check(c.hp > was && walker.purse.items.potion === undefined, 'a potion heals a creature on the road and is spent', `${was} -> ${c.hp}`)
 check(refused(() => walker.apply({ type: 'use-item', item: 'potion', id: c.id }), /no potion/), 'with none held it is refused')
 
-// ---- the enchanter of each town has its own cap
+// ---- any enchanter adds a slot for a builder relic and the fee
 const buyer = newGame()
-buyer.purse = { coins: 100000, items: {} }
+buyer.purse = { coins: 100000, items: { [SLOT_RELIC]: 7 } }
 const a = towns[0], b = towns[1]
 stationAt(buyer, a, 'enchanter')
-while (townOffers(buyer, a).slot.left) buyer.apply({ type: 'buy-slot' })
-check(!townOffers(buyer, a).slot.left && townOffers(buyer, b).slot.left, 'an enchanter sold out leaves another\'s stock whole', `${buyer.party.pocket.slots} slots`)
+for (let k = 0; k < 6; k++) buyer.apply({ type: 'buy-slot' })
+check(buyer.party.pocket.slots === 8 && buyer.purse.items[SLOT_RELIC] === 1 && buyer.purse.coins === 100000 - 210, 'one enchanter adds six slots for six relics and 210 coin')
+stationAt(buyer, b, 'enchanter')
+buyer.apply({ type: 'buy-slot' })
+check(buyer.party.pocket.slots === 9 && !(SLOT_RELIC in buyer.purse.items), 'and an enchanter elsewhere adds the next')
+check(refused(() => buyer.apply({ type: 'buy-slot' }), /relic/), 'with no relic left no enchanter can')
 
 // ---- save round trip
 const save = memory()

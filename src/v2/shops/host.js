@@ -13,7 +13,7 @@ import { hash32 } from '../../sim/score.js'
 import { checkBook, collect, deposit, eggName, emptyBook, pickUp } from '../../pocket/egg-book.js'
 import { caretaker } from '../../pocket/eggs.js'
 import { ShopPanel, PANEL } from './panel.js'
-import { START_COINS, TEND_FEE, createPurse, openShop, buy, sell, sellOffers, craftOffers, craftAt, brewables, brewAt, flaskShort, receive, rest, tend, createEnchanter, slotOffer, buySlot, retuneOffer, give, savePurse, loadPurse } from './economy.js'
+import { START_COINS, TEND_FEE, createPurse, openShop, buy, sell, sellOffers, craftOffers, craftAt, brewables, brewAt, flaskShort, receive, rest, tend, slotOffer, buySlot, retuneOffer, give, savePurse, loadPurse } from './economy.js'
 
 const REACH = 1.9, LEAVE = 3.2, PAD = 0.8
 const TITLE = { innkeeper: 'The inn', alchemist: 'The alchemist', enchanter: 'The enchanter', handler: 'The creature handler', trader: 'The trading post', camp: 'Camp kettle' }
@@ -36,27 +36,25 @@ export class ShopHost {
     this.dismissed = false
   }
 
-  /** A saved game's purse, Pocket slots, enchanter counts and mail, or a new game's. */
+  /** A saved game's purse, Pocket slots and mail, or a new game's. */
   restore(state) {
     if (state === null) {
       this.purse = createPurse(START_COINS)
       this.pocket = new Pocket()
-      this.sold = {}
       this.mail = []
       this.known = new Set()
       this.eggs = emptyBook()
     } else {
-      const { purse, pocket, sold } = loadPurse(state)
+      const { purse, pocket } = loadPurse(state)
       if (!Array.isArray(state.known)) throw new Error('ShopHost.restore: a shop doc carries `known` recipe ids')
-      Object.assign(this, { purse, pocket, sold, mail: state.mail.map((m) => ({ ...m })), known: new Set(state.known), eggs: checkBook(state.eggs) })
+      Object.assign(this, { purse, pocket, mail: state.mail.map((m) => ({ ...m })), known: new Set(state.known), eggs: checkBook(state.eggs) })
     }
-    this.enchanters = new Map()
     // The item ids chosen at the alchemist's bench for the next brew.
     this.mix = []
   }
 
   save() {
-    return { ...savePurse(this.purse, this.pocket, this.enchanters), mail: this.mail, known: [...this.known], eggs: this.eggs }
+    return { ...savePurse(this.purse, this.pocket), mail: this.mail, known: [...this.known], eggs: this.eggs }
   }
 
   /** Found `[{ item, n }]` (a gather or a loot roll) into the purse: the one item inventory. */
@@ -121,16 +119,6 @@ export class ShopHost {
     const shop = openShop(role, { seed: hash32(this.at.seed, 6311), day, trust: this.trust(key), biome })
     this.shops.set(key, { day, shop })
     return shop
-  }
-
-  enchanter() {
-    const { key, seed } = this.at
-    if (!this.enchanters.has(key)) {
-      const e = createEnchanter(seed)
-      e.sold = this.sold[key] ?? 0
-      this.enchanters.set(key, e)
-    }
-    return this.enchanters.get(key)
   }
 
   /**
@@ -222,9 +210,9 @@ export class ShopHost {
     if (this.role === 'innkeeper') return [row('Rent a room, sleep to morning', INN.room, true, () => this.rentRoom())]
     if (this.role === 'handler') return [row('Tend your creatures to full health', TEND_FEE, h.healCreatures ? true : 'not yet', () => { this.purse = tend(p); h.healCreatures(); this.message = 'Your creatures are tended.' })]
     if (this.role === 'alchemist') return [...craftOffers(p).map((o) => row(`Craft ${ITEMS[o.product].name}`, o.fee, o.missing.length === 0 ? true : `needs ${o.missing.map((i) => ITEMS[i].name).join(', ')}`, () => { this.purse = craftAt(p, o.id); this.message = `Crafted ${ITEMS[o.product].name}.` })), ...this.eggRows(row)]
-    const en = this.enchanter(), slot = slotOffer(this.pocket, en), retune = retuneOffer(en)
+    const slot = slotOffer(p, this.pocket), retune = retuneOffer(this.at.seed)
     return [
-      row(`Add a Pocket slot (${this.pocket.slots} now)`, slot.fee, slot.left ? true : 'none left here', () => { this.purse = buySlot(p, this.pocket, en); this.sold[this.at.key] = en.sold; this.message = 'Your Pocket has another slot.' }),
+      row(`Add a Pocket slot (${this.pocket.slots} now)`, slot.fee, slot.relic ? true : 'needs a builder relic', () => { this.purse = buySlot(p, this.pocket); this.message = 'Your Pocket has another slot.' }),
       row('Retune your six', retune, h.retune ? true : 'not yet', () => { this.purse = give(p, {}, -retune); h.retune(); this.message = 'Retuned.' }),
       row('Swap creatures with your Pocket', 0, h.swapCreatures ? true : 'not yet', () => h.swapCreatures()),
     ]

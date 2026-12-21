@@ -1,6 +1,6 @@
 // PocketGame: all of the v5 game's state, constructible headless (design/pocket/systems/v5-client.md §C). Three-free; a renderer reads `player`, `wild`, `fight.session.view()` and the host's speakers, and calls `update(dt)`.
 //
-// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt, now?}, room-clock {anchorMs, skipHours}, skip-clock {hours}, wake {}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed, room?}, hurt {n}, slots {n}, challenge {id} (guardians.js), join-fight {id} (a room's fight she is invited to, fight-share.js), town-talk {id}, buy-slot {}, tend {} (town.js), shop-buy, shop-sell, brew, use-item, forage (shop.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {} (vault.js), portal-cast {id, creature, move}, portal-enter {id}, portal-travel {to} (portals.js). A refused event throws and is not logged.
+// State changes only through `apply(event)`: local input and a peer's relayed events are the same events, and `log` is the ordered list applied (design/pocket/systems/v5-client.md Principles, built for netplay). Events: tick {dt, now?}, room-clock {anchorMs, skipHours}, skip-clock {hours}, wake {}, warm {}, move {x, y, z, yaw}, pose {headY, standY}, speak {id}, choose {id, option}, press {id}, sleep {bed, room?}, hurt {n}, slots {n}, challenge {id} (guardians.js), join-fight {id} (a room's fight she is invited to, fight-share.js), town-talk {id}, buy-slot {}, tend {} (town.js), shop-buy, shop-sell, brew, use-item, forage (shop.js), open-chest {key}, take-from-chest {key, slot} (chests.js), creature-feed {id, item}, creature-talk {id} (care.js), survey {on}, swimquest {} (swim.js), vault-open {} (vault.js), portal-cast {id, creature, move}, portal-enter {id}, portal-travel {to} (portals.js). A refused event throws and is not logged.
 //
 // In a room (`room` set by the net layer: { live() -> bool, now() -> ms on the relay's clock }) `tick` carries the room's `now` and the clock reads it instead of summing frames, so peers at any frame rate hold the same seconds; `sleep` carries `room` and leaves the clock to the relay (`sleeping` is set until `wake`).
 //
@@ -16,6 +16,7 @@ import { createPurse, give } from '../../v2/shops/economy.js'
 import { PocketHost } from '../../v2/talk/pocket-host.js'
 import { validateWorld } from '../../world/format.js'
 import { CARE_EVENTS } from './care.js'
+import { CHEST_EVENTS, Chests } from './chests.js'
 import { evolveWalkers, waitingKinds } from './evolve.js'
 import { FightHost } from './fight-host.js'
 import { GateQuests, isGateFight } from './gate-quests.js'
@@ -98,10 +99,11 @@ export class PocketGame {
     this.questGates = new GateQuests(this)
     this.medals = new MedalSites(this)
     this.trade = new Trade(this)
+    this.chests = new Chests(this)
     this.trainers = new Trainers(this)
     this.surveying = false
     this.travel = null // { from: portal id } while she is in the travelspace (portals.js); never saved
-    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...TRADE_EVENTS, ...TRAINER_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS, ...PORTAL_EVENTS }
+    this.rules = { ...TOWN_EVENTS, ...CARE_EVENTS, ...TRADE_EVENTS, ...CHEST_EVENTS, ...TRAINER_EVENTS, ...makeSwimEvents(), ...VAULT_EVENTS, ...PORTAL_EVENTS }
 
     if (doc !== null) this.#load(doc)
   }
@@ -125,6 +127,7 @@ export class PocketGame {
     this.fight.party = this.party
     this.progress.restore(doc)
     this.trade.restore(doc.trade)
+    this.chests.restore(doc.chests)
     this.trainers.restore(doc.trainers)
     this.stock.restore(doc.wild)
     this.health.hp = doc.vitals.hp
@@ -346,7 +349,7 @@ export class PocketGame {
       v: SAVE_VERSION, world: this.world.key, pos: this.travel === null ? { ...this.player } : landing(this, this.travel.from), bed: this.bed,
       clock: { elapsed: c.elapsed, seconds: c.seconds, skips: c.skips, skipHours: c.skipHours },
       vitals: { hp: this.health.hp }, ...this.progress.save(),
-      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } }, trade: this.trade.save(), trainers: this.trainers.save(), wild: this.stock.save(),
+      pocket: this.host.save(), party: this.party.save(), purse: { coins: this.purse.coins, items: { ...this.purse.items } }, trade: this.trade.save(), chests: this.chests.save(), trainers: this.trainers.save(), wild: this.stock.save(),
     }
   }
 

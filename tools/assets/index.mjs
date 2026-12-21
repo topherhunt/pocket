@@ -17,7 +17,7 @@ import { webpSize } from '../tripo-pack.mjs'
 
 const CREATURE_WORK = 'tools/creatures/work'
 const PROP_WORK = 'tools/props/gen/work'
-// Concept manifests whose entries are slots: the kind and set they hold, and where each entry's workspace lives.
+// Concept manifests whose entries are slots: the kind and set they hold, and where each entry's workspace lives. With `picks`, only the entries given a triangle budget count; the rest are drafts.
 const MANIFESTS = [
   { file: 'peoples-mesh', kind: 'npc', set: 'people', work: CREATURE_WORK },
   { file: 'props-mesh', kind: 'prop', set: 'village', work: PROP_WORK },
@@ -25,6 +25,7 @@ const MANIFESTS = [
   { file: 'villages-mesh', kind: 'building', set: 'village', work: PROP_WORK },
   { file: 'items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
   { file: 'nests-mesh', kind: 'prop', set: 'nest', work: PROP_WORK, prefix: 'nest-' },
+  { file: 'old-ones-mesh', kind: 'prop', set: 'old ones', work: PROP_WORK, picks: true },
 ]
 // Props drawn by code, not generated: the module that draws each, and its size.
 const CODE_MADE = [
@@ -127,6 +128,7 @@ export function assetIndex(root) {
   const buildings = new Map() // id -> its manifest entry
   for (const m of MANIFESTS) {
     for (const img of JSON.parse(fs.readFileSync(path.join(root, `tools/concept/${m.file}.json`), 'utf8')).images) {
+      if (m.picks && !img.tris) continue
       const id = (m.prefix ?? '') + img.id
       const work = `${m.work}/${id}`
       const shipped = `public/${{ npc: 'creatures', building: 'gen-buildings', prop: 'gen-props' }[m.kind]}/${id}.glb`

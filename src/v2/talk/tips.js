@@ -104,7 +104,7 @@ const ENTRIES = [
     raise: [['crowded', (s) => s.held >= 4 && s.walking < s.held, { held: 4, walking: 3 }]] },
 
   // -- the Pocket and the Fold ------------------------------------------------------------------------
-  { id: 'pocket-slots', topic: 'pocket', say: 'The enchanters sell Pocket slots: ten coin or so for the first, and five more for each after. A relic makes room for more besides.', by: ['battlemage', 'innkeeper', 'jarlsthane', 'alchemist'],
+  { id: 'pocket-slots', topic: 'pocket', say: 'Bring any enchanter a builder relic and your Pocket holds one more: ten coin for the first, and ten more for each after. Look for relics in chests, well off the roads.', by: ['battlemage', 'innkeeper', 'jarlsthane', 'alchemist'],
     raise: [['full-pocket', (s) => s.held > 0 && s.free === 0 && s.coins >= 10, { held: 2, free: 0, coins: 20 }]] },
   { id: 'pocket-six', topic: 'pocket', say: 'Your Pocket is tuned to a six. Only those six come out in a fight, and retuning takes an enchanter\'s table.', by: ['battlemage', 'innkeeper', 'jarlsthane'],
     raise: [['over-six', (s) => s.held > 6, { held: 7 }]] },
@@ -230,7 +230,7 @@ const ENTRIES = [
     raise: [['spent', (s) => s.spent > 0 && s.townReached, { spent: 1, hurt: 1 }]] },
 
   // -- wrecks ----------------------------------------------------------------------------------------------------
-  { id: 'wreck-salvage', topic: 'wrecks', say: 'There is salvage on the wrecks: rope, food, lamp oil and coin, and now and then an egg, a sealed Pocket or a relic. Pull the pieces free with your hands.', by: ['survivor', 'fisherman', 'innkeeper', 'woodcutter'],
+  { id: 'wreck-salvage', topic: 'wrecks', say: 'There is salvage on the wrecks: rope, food, lamp oil and coin, and now and then an egg or a sealed Pocket. Pull the pieces free with your hands.', by: ['survivor', 'fisherman', 'innkeeper', 'woodcutter'],
     raise: [['unpicked', (s) => !s.salvaged, { salvaged: false }]] },
 ]
 

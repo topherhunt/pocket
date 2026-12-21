@@ -235,7 +235,7 @@ export const SALVAGE = {
   basics: [['rope', 3], ['food', 4], ['lantern-oil', 2], ['coin', 3], ['empty-pocket', 0.3]],
   coin: [2, 8],
   rare: { crate: 0.02, barrel: 0.01, 'treasure-chest': 0.08 },
-  precious: [['sealed-pocket', 2], ['egg', 1], ['builder-relic', 1]],
+  precious: [['sealed-pocket', 2], ['egg', 1]],
 }
 
 const pick = (table, r) => {

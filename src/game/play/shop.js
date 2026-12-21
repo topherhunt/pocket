@@ -1,14 +1,13 @@
 // Town trade and foraging as PocketGame events (design/pocket/systems/economy.md §Shops, brewing.md). Three-free.
 //
-// Events (`TRADE_EVENTS`): shop-buy {role, item, n}, shop-sell {role, item, n}, brew {mix} (at the alchemist's counter), use-item {item, id} (a heal or revive out of a fight), forage {key}. `game.trade` holds what these change besides the purse: the recipes she knows, each stall's stock for the day, what each enchanter has sold and the picked spots with the hour each comes back.
+// Events (`TRADE_EVENTS`): shop-buy {role, item, n}, shop-sell {role, item, n}, brew {mix} (at the alchemist's counter), use-item {item, id} (a heal or revive out of a fight), forage {key}. `game.trade` holds what these change besides the purse: the recipes she knows, each stall's stock for the day and the picked spots with the hour each comes back.
 
 import { hash32 } from '../../sim/score.js'
-import { ITEMS, rollLoot } from '../../pocket/items/index.js'
+import { ITEMS } from '../../pocket/items/index.js'
 import { RECIPES } from '../../pocket/items/recipes.js'
-import { CELL_M, periodOf, siteFor, spotsIn } from '../../pocket/items/forage.js'
+import { CELL_M, siteFor, spotsIn } from '../../pocket/items/forage.js'
 import { brewAt, buy, flaskShort, openShop, receive, sell, give } from '../../v2/shops/economy.js'
 import { buildingOf } from '../world/buildings.js'
-import { chestsOf } from './sites.js'
 import { near, townOf } from './town.js'
 
 /** The building each keeper stands at. */
@@ -16,9 +15,13 @@ export const STALL_OF = { alchemist: 'potions', trader: 'trader', handler: 'hand
 /** How near a spot she must stand to pick it, metres. */
 export const PICK_REACH_M = 2
 const SHIFT_SEED = 6311
-/** Hours until a taken spot or chest is back, each on its own hashed tick so none can be farmed to a timetable. */
+/** Hours until a taken spot is back or an opened chest is full again, each on its own hashed tick so none can be farmed to a timetable. */
 export const REGROW_HOURS = [48, 120]
 const REGROW_SEED = 8123
+export function regrowHours(game, key) {
+  const [lo, hi] = REGROW_HOURS
+  return lo + hash32(game.world.seed, ...key, Math.floor(game.clock.elapsed), REGROW_SEED) % (hi - lo + 1)
+}
 // ground.coastM is metres of floor above the sea, not metres from it: floor this low is the tide line.
 const SHORE_RISE_M = 1.2
 const WET_NEAR_M = 4
@@ -42,9 +45,7 @@ export class Trade {
     this.game = game
     this.known = new Set(RECIPES.filter((r) => r.learn === 'start').map((r) => r.id))
     this.stalls = new Map() // `${town id}:${role}` -> { day, shop }
-    this.sold = new Map() // town id -> slots its enchanter has added
     this.picked = new Map() // spot key -> the elapsed hour it comes back
-    this.chests = chestsOf(game.world)
   }
 
   /** What keeper `role` of `town` sells today; stock restocks at each new day and stays sold down until then. */
@@ -75,9 +76,7 @@ export class Trade {
 
   /** Spot `spot` is taken: it comes back REGROW_HOURS later, by its own hash. */
   take(spot) {
-    const { game } = this, now = game.clock.elapsed
-    const [lo, hi] = REGROW_HOURS
-    this.picked.set(spot.key.join(), now + lo + hash32(game.world.seed, ...spot.key, Math.floor(now), REGROW_SEED) % (hi - lo + 1))
+    this.picked.set(spot.key.join(), this.game.clock.elapsed + regrowHours(this.game, spot.key))
   }
 
   /** The unpicked spots within `m` of (x, z), nearest first: [{ x, z, key, kind, items }]. */
@@ -91,20 +90,16 @@ export class Trade {
         }
       }
     }
-    for (const c of this.chests) {
-      if (Math.hypot(c.x - x, c.z - z) <= m && !taken.has(c.key.join())) out.push({ ...c, kind: 'chest', items: rollLoot(c.table, game.world.seed, c.key, periodOf(day)) })
-    }
     return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))
   }
 
   save() {
-    return { known: [...this.known], stalls: [...this.stalls], sold: [...this.sold], picked: [...this.picked] }
+    return { known: [...this.known], stalls: [...this.stalls], picked: [...this.picked] }
   }
 
   restore(doc) {
     this.known = new Set(doc.known)
     this.stalls = new Map(doc.stalls)
-    this.sold = new Map(doc.sold)
     this.picked = new Map(doc.picked)
   }
 }

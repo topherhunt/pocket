@@ -153,6 +153,9 @@ ELEMENTS.forEach((el, i) => {
 })
 for (const s of SIGNATURES) add(s)
 
+/** Strike: a plain attack. Afflict: an attack that can leave a status. Hinder: blind, mark, root, fear, sleep. Ward: shield, heal. */
+export const typeOf = (m) => (m.effect === 'shield' || m.effect === 'heal' ? 'ward' : m.effect ? 'hinder' : m.inflict ? 'afflict' : 'strike')
+
 /** The slots a kit is built from: attack slots and battle effects. */
 export const SLOTS = ['basic', 'strike', 'heavy', 'spread', ...Object.keys(EFFECTS)]
 

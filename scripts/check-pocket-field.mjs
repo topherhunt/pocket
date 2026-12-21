@@ -60,7 +60,7 @@ if (walked) {
   const r = ff.result()
   check(r.tamed.respect > START.wild && r.mine.some((c) => c.respect !== 60), 'Respect moved on both sides', `its ${r.tamed.respect}, yours ${r.mine.map((c) => c.respect).join('/')}`)
   const pocket = new Pocket()
-  pocket.buySlot({ sold: 0, relics: 0 })
+  pocket.buySlot()
   pocket.seal('m0', 'Bristlet')
   const free = pocket.free
   pocket.seal('t', r.tamed.form)

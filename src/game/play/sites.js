@@ -11,7 +11,7 @@ const CHEST_SEED = 5519
 const MIN_FAR_M = 60
 const CORNER = 0.7 // share of the way out where a room's gradient tops out, so its corners stand at the top and not one point of them
 const ROAD_STEP = 8
-/** The key's first number: no forage cell lies this far out. */
+/** The key's first number, clear of every forage cell's: the two share the hash that says when each is back. */
 const CHEST_CELL = 1e6
 
 const TABLE_BY_LEVEL = [[16, 'chest-H'], [36, 'chest-C'], [56, 'chest-S'], [Infinity, 'chest-F']]

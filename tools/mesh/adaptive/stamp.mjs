@@ -27,11 +27,27 @@ export function encodeMap(bytes) {
   return r.stdout
 }
 
-/** A built map ready to ship: `{ map, stamp }`, encoded, with the stamp naming the encoded bytes. */
-export function shipMap(bytes, stamp) {
+/** A built map ready to ship: `{ map, stamp }`, encoded, with the stamp naming the encoded bytes. `glows` puts its glow in the alpha (glowMask). */
+export function shipMap(bytes, stamp, glows = false) {
   if (!isLossless(bytes)) throw new Error('the built map is already lossy -- rebuild it with tools/mesh/adaptive/build.mjs')
-  const map = encodeMap(bytes)
+  const map = encodeMap(glows ? glowMask(bytes) : bytes)
   return { map, stamp: { ...stamp, map: mapHash(map) } }
+}
+
+/**
+ * A grey stone's map as a PAM whose alpha says what lights itself: 255 is plain stone and 128 full glow, for whatever is violet. It stops
+ * at 128 because the encoder and a 2D canvas both spoil the colour under an alpha near 0.
+ */
+export function glowMask(bytes) {
+  const r = spawnSync('dwebp', ['-quiet', '-pam', '-o', '-', '--', '-'], { input: bytes, maxBuffer: 1 << 28 })
+  if (r.status !== 0) throw new Error(`dwebp failed (brew install webp): ${r.error?.message ?? r.stderr}`)
+  const pam = r.stdout, start = pam.indexOf('ENDHDR\n') + 7
+  if (start < 7 || !pam.toString('latin1', 0, start).includes('DEPTH 4')) throw new Error('dwebp wrote no RGBA PAM')
+  for (let i = start; i < pam.length; i += 4) {
+    const violet = Math.min(pam[i], pam[i + 2]) - pam[i + 1]
+    pam[i + 3] = 255 - Math.round(127 * Math.min(1, Math.max(0, (violet - 8) / 24)))
+  }
+  return pam
 }
 
 /** Whether a WebP is lossless. Blender wraps its WebP in an extended header, so the chunks are walked. */

@@ -9,6 +9,6 @@ export const readManifest = (name) => JSON.parse(fs.readFileSync(path.join(ROOT,
 
 export const SPECS = new Map([
   ...PROPS.map((p) => ({ ...p, longestM: p.sizeM })),
-  ...['props-mesh', 'town-props-mesh', 'items-mesh'].flatMap(readManifest),
+  ...['props-mesh', 'town-props-mesh', 'items-mesh', 'old-ones-mesh'].flatMap(readManifest),
   ...readManifest('nests-mesh').map((n) => ({ ...n, id: `nest-${n.id}` })),
 ].map((p) => [p.id, p]))

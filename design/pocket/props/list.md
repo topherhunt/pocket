@@ -32,7 +32,9 @@ Every prop is a single object resting flat on the ground (§29). Clusters such a
 | Bench | 1.6 | market, doorstep | shared | |
 | Forest lantern post | 2.6 | market, dock, along the ways | own (forest, snow) | Wooden post with an iron lantern. Lit at night once village lights follow the clock (TASKS). The other biomes keep their own lamp. |
 | Trade signs: `sign-inn`, `sign-trading-post`, `sign-alchemist`, `sign-enchanter`, `sign-handler`, one mesh per shop | 2.6 | doorstep corner (§32 Signs) | shared | The smithy has no sign. |
-| Treasure chest (teal wood, gold fittings) | 0.9 | inn storage, wreck cargo | shared | The one chest, also wild treasure. |
+| Treasure chest (teal wood, gold fittings) | 0.9 | inn storage, wreck cargo | shared | The one chest, also wild treasure, where its lid opens on what it holds (`../systems/economy.md` "Treasure chests"). |
+| Pile of coins | 0.35 | in treasure chests | shared | All the coin a chest holds, as one mesh. |
+| Backpack (canvas, brass buckles, a coiled rope) | 0.5 | inside the inn | shared | Maybe also on travellers' backs. Not placed yet. |
 
 ## Forest coast (Nordic)
 
@@ -93,7 +95,7 @@ Reference: `village-desert.jpg` for the buildings and the market. The concept pa
 | Spoked ox-cart | 3.5 | market, along the ways | own | Larger than the shared handcart, for the caravans. |
 | Rolled rugs, stacked | 1.5 | market | own | |
 | Brass hanging lantern on a post | 2.4 | market | own | Takes the place of the forest lantern post. |
-| Low mud-brick wall section | 3.0 | yard | own | Takes the place of the fence. Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
+| Painted-waves wall section (whitewashed adobe, rolling top, painted border) | 4.0 | the handler's pen | own | Takes the place of the fence. A field's wall is still the low mud-brick one built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | Plank fishing boat with a lateen sail | 5.5 | dock | own | |
 | + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, trough, bench, signs | | | shared | |
 
@@ -133,7 +135,7 @@ Reference: `village-snow.jpg`.
 | Inn bar: a plank counter with kegs behind it | 3.0 | interior, taproom (§38) | own | |
 | Alchemist's counter with an alembic and flasks | 2.0 | interior, by the door (§38) | own | |
 | Enchanter's table, carved with element sigils (bible §3) | 1.8 | interior | own | |
-| Creature handler's pen: a run of the biome's own fence round the yard, front open | 2.5 to 3 a fence | yard, beside the handler's house | shared with the biome | Outdoors. Forest, swamp, jungle and canyon have their own fence; the desert takes the canyon's, the snow the forest's. |
+| Creature handler's pen: a run of the biome's own fence round the yard, front open | 2.5 to 3 a fence | yard, beside the handler's house | shared with the biome | Outdoors. Forest, swamp, jungle and canyon have their own fence; the desert has its painted wall, and the snow takes the forest's. |
 
 ## Count and cost
 

@@ -7,8 +7,8 @@ import { planWorld } from '../src/v2/layers/world-plan.js'
 import { BIOMES } from '../src/v3/biomes.js'
 import { Health } from '../src/v2/vitals.js'
 import { ROLES, SHOP_OF_ROLE, SPREAD_ROLES, TRADE_OF_ROLE, KEEPER_BODY, SIGN_OF_ROLE } from '../src/v2/shops/roles.js'
-import { INN, CRAFT, ITEMS } from '../src/pocket/items/index.js'
-import { START_COINS, TEND_FEE, createPurse, give, openShop, buy, sell, sellOffers, craftAt, craftOffers, rest, tend, createEnchanter, slotOffer, buySlot, savePurse, loadPurse } from '../src/v2/shops/economy.js'
+import { INN, CRAFT, ITEMS, SLOT_RELIC } from '../src/pocket/items/index.js'
+import { START_COINS, TEND_FEE, createPurse, give, openShop, buy, sell, sellOffers, craftAt, craftOffers, rest, tend, slotOffer, buySlot, savePurse, loadPurse } from '../src/v2/shops/economy.js'
 import { Pocket } from '../src/pocket/pocket.js'
 import { loadIslandField } from './lib/island-field.mjs'
 
@@ -88,14 +88,15 @@ const stockAt = (role, trust = 0) => openShop(role, { seed: 77, day: 3, trust, b
   check(tend(createPurse(10)).coins === 10 - TEND_FEE && throws(() => tend(createPurse(TEND_FEE - 1))), `the handler's tending costs ${TEND_FEE}`)
   const pocket = new Pocket()
   const start = pocket.slots
-  const en = createEnchanter(5)
-  const offer = slotOffer(pocket, en)
-  const q = buySlot(createPurse(100), pocket, en)
-  check(pocket.slots === start + 1 && q.coins === 100 - offer.fee && en.sold === 1, 'a slot from the enchanter adds one Pocket slot for its price', `${offer.fee} coin`)
-  check(throws(() => buySlot(createPurse(0), new Pocket(), createEnchanter(5))), 'a slot beyond the purse throws')
-  const doc = JSON.parse(JSON.stringify(savePurse(q, pocket, new Map([['t0:1', en]]))))
+  const held = give(createPurse(100), { [SLOT_RELIC]: 1 })
+  const offer = slotOffer(held, pocket)
+  const q = buySlot(held, pocket)
+  check(offer.relic && pocket.slots === start + 1 && q.coins === 100 - offer.fee && !(SLOT_RELIC in q.items), 'a slot takes one builder relic and its fee', `${offer.fee} coin`)
+  check(!slotOffer(q, pocket).relic && slotOffer(q, pocket).fee === offer.fee + 10 && throws(() => buySlot(q, pocket)), 'the next costs ten more, and without a relic it throws')
+  check(throws(() => buySlot(give(createPurse(0), { [SLOT_RELIC]: 1 }), new Pocket())), 'a slot beyond the purse throws')
+  const doc = JSON.parse(JSON.stringify(savePurse(q, pocket)))
   const back = loadPurse(doc)
-  check(back.purse.coins === q.coins && back.pocket.slots === start + 1 && back.sold['t0:1'] === 1, 'the purse, the Pocket slots and the enchanter counts survive a save round trip')
+  check(back.purse.coins === q.coins && back.pocket.slots === start + 1, 'the purse and the Pocket slots survive a save round trip')
 }
 
 if (failures) {

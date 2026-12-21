@@ -1,9 +1,9 @@
 // The walk gate of a baked v17 sector, on the triangles it ships: node scripts/check-v17-walk.mjs [name=s0] [--list]. Fails on a trap, on ground that disagrees with the pathability graph, and on a crossing to a dead end of one room. What it holds and how: design/pocket/23-terrain-v17.md, The gates.
 import { writeFileSync } from 'node:fs'
-import { makeGround, traps, disputes, RES, BROAD, LAYERS } from './v17-mesh.mjs'
+import { makeGround, traps, disputes, strays, RES, BROAD, PATCH } from './v17-mesh.mjs'
 
 const name = process.argv[2]?.startsWith('-') ? 's0' : process.argv[2] ?? 's0', all = process.argv.includes('--list')
-const TRAP = 1, PATCH = 30 // the least ground (m2) that counts as a trap, and as a place the graph must know
+const TRAP = 1 // the least ground (m2) that counts as a trap
 const failed = []
 const say = (ok, what, list = []) => { if (!ok) failed.push(what); console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${what}`); for (const l of all ? list : list.slice(0, 8)) console.log(`          ${l}`) }
 const G = makeGround(`public/world-v17/${name}`), { nodes, ways, drops, slides, built } = G.walk, { FLAG, kind } = G, links = G.index.built
@@ -38,8 +38,7 @@ console.log(`        ${(ground * RES * RES / 1e4).toFixed(1)} ha stood on, ${(re
 say(!real.length, `no trap (${real.length} places of ${TRAP} m2 or more, ${(held / ground * 100).toFixed(3)}% of the ground; ${places.length} in all)`, real.map((t) => `${t.m2.toFixed(1)} m2, node ${G.of[t.cells[0]]}: ${url(G.pos(t.at))}`))
 
 // Places reached on foot that the graph has no room on.
-const wild = new Map()
-for (let k = 0; k < G.M; k++) if (FLAG[k] === 1 && out[k] && kind[Math.floor(k / LAYERS)] !== 4 && !holds.has(A.of[k]) && A.size[A.of[k]] >= PATCH && !wild.has(A.of[k])) wild.set(A.of[k], k)
-say(!wild.size, `no place of ${PATCH} m2 is reached that the graph has no room on`, [...wild].map(([p, k]) => `${A.size[p].toFixed(0)} m2: ${url(G.pos(k))}`))
+const wild = strays(G, T, out)
+say(!wild.length, `no place of ${PATCH} m2 is reached that the graph has no room on`, wild.map((p) => `${p.m2.toFixed(0)} m2: ${url(p.at)}`))
 writeFileSync(`public/world-v17/${name}/walk-gate.json`, JSON.stringify(failed)) // the viewer tells it
 console.log(failed.length ? `${failed.length} checks failed` : 'all clear'); process.exit(failed.length ? 1 : 0)

@@ -1,0 +1,1000 @@
+{
+  "sproutfawn": {
+    "hero": "sounds/creatures/sproutfawn.mp3",
+    "shared": [
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "bowerstag": {
+    "hero": "sounds/creatures/bowerstag.mp3",
+    "shared": [
+      "sounds/creatures/shared-leaf-rustle.mp3",
+      "sounds/creatures/shared-hoof-stamp.mp3"
+    ]
+  },
+  "thornking": {
+    "hero": "sounds/creatures/thornking.mp3",
+    "shared": [
+      "sounds/creatures/shared-hoof-stamp.mp3",
+      "sounds/creatures/shared-wood-creak.mp3"
+    ]
+  },
+  "puffcap": {
+    "hero": "sounds/creatures/puffcap.mp3",
+    "shared": [
+      "sounds/creatures/shared-spore-puff.mp3"
+    ]
+  },
+  "capstalker": {
+    "hero": "sounds/creatures/capstalker.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3",
+      "sounds/creatures/shared-mandible-click.mp3"
+    ]
+  },
+  "rotcrown": {
+    "hero": "sounds/creatures/rotcrown.mp3",
+    "shared": [
+      "sounds/creatures/shared-spore-puff.mp3",
+      "sounds/creatures/shared-squelch-wet.mp3"
+    ]
+  },
+  "bristlet": {
+    "hero": "sounds/creatures/bristlet.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3"
+    ]
+  },
+  "ironhide": {
+    "hero": "sounds/creatures/ironhide.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-heavy.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "greypup": {
+    "hero": "sounds/creatures/greypup.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "duskmane": {
+    "hero": "sounds/creatures/duskmane.mp3",
+    "shared": [
+      "sounds/creatures/shared-growl-low.mp3",
+      "sounds/creatures/shared-footstep-heavy.mp3"
+    ]
+  },
+  "downling": {
+    "hero": "sounds/creatures/downling.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-small.mp3"
+    ]
+  },
+  "bladewing": {
+    "hero": "sounds/creatures/bladewing.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-glide-whoosh.mp3"
+    ]
+  },
+  "foxmoth": {
+    "hero": "sounds/creatures/foxmoth.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flutter-insect.mp3"
+    ]
+  },
+  "nightvane": {
+    "hero": "sounds/creatures/nightvane.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-hiss-warning.mp3"
+    ]
+  },
+  "brookrunner": {
+    "hero": "sounds/creatures/brookrunner.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-small.mp3",
+      "sounds/creatures/shared-swim-stroke.mp3"
+    ]
+  },
+  "weirwright": {
+    "hero": "sounds/creatures/weirwright.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-large.mp3",
+      "sounds/creatures/shared-wood-creak.mp3"
+    ]
+  },
+  "emberwick": {
+    "hero": "sounds/creatures/emberwick.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flutter-insect.mp3",
+      "sounds/creatures/shared-fire-crackle.mp3"
+    ]
+  },
+  "stumpowl": {
+    "hero": "sounds/creatures/stumpowl.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-small.mp3",
+      "sounds/creatures/shared-wood-creak.mp3"
+    ]
+  },
+  "sapweaver": {
+    "hero": "sounds/creatures/sapweaver.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-heavy.mp3",
+      "sounds/creatures/shared-squelch-wet.mp3"
+    ]
+  },
+  "rootcrawler": {
+    "hero": "sounds/creatures/rootcrawler.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-heavy.mp3",
+      "sounds/creatures/shared-wood-creak.mp3"
+    ]
+  },
+  "thistlehog": {
+    "hero": "sounds/creatures/thistlehog.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3",
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "grovebearer": {
+    "hero": "sounds/creatures/grovebearer.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-heavy.mp3",
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "mudnip": {
+    "hero": "sounds/creatures/mudnip.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3",
+      "sounds/creatures/shared-squelch-wet.mp3"
+    ]
+  },
+  "mirebastion": {
+    "hero": "sounds/creatures/mirebastion.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-heavy.mp3",
+      "sounds/creatures/shared-stone-grind.mp3"
+    ]
+  },
+  "pitcherjaw": {
+    "hero": "sounds/creatures/pitcherjaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-bubble-gurgle.mp3",
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "gulletbloom": {
+    "hero": "sounds/creatures/gulletbloom.mp3",
+    "shared": [
+      "sounds/creatures/shared-bubble-gurgle.mp3",
+      "sounds/creatures/shared-squelch-wet.mp3"
+    ]
+  },
+  "mawgarden": {
+    "hero": "sounds/creatures/mawgarden.mp3",
+    "shared": [
+      "sounds/creatures/shared-bite-attack.mp3",
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "fenlure": {
+    "hero": "sounds/creatures/fenlure.mp3",
+    "shared": [
+      "sounds/creatures/shared-fire-crackle.mp3",
+      "sounds/creatures/shared-bubble-gurgle.mp3"
+    ]
+  },
+  "wispmother": {
+    "hero": "sounds/creatures/wispmother.mp3",
+    "shared": [
+      "sounds/creatures/shared-fire-crackle.mp3",
+      "sounds/creatures/shared-glide-whoosh.mp3"
+    ]
+  },
+  "bogpip": {
+    "hero": "sounds/creatures/bogpip.mp3",
+    "shared": [
+      "sounds/creatures/shared-bubble-gurgle.mp3"
+    ]
+  },
+  "dirgetoad": {
+    "hero": "sounds/creatures/dirgetoad.mp3",
+    "shared": [
+      "sounds/creatures/shared-bubble-gurgle.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "mirenymph": {
+    "hero": "sounds/creatures/mirenymph.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-small.mp3",
+      "sounds/creatures/shared-bubble-gurgle.mp3"
+    ]
+  },
+  "fevercloud": {
+    "hero": "sounds/creatures/fevercloud.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flutter-insect.mp3",
+      "sounds/creatures/shared-hiss-warning.mp3"
+    ]
+  },
+  "murkling": {
+    "hero": "sounds/creatures/murkling.mp3",
+    "shared": [
+      "sounds/creatures/shared-swim-stroke.mp3",
+      "sounds/creatures/shared-hiss-warning.mp3"
+    ]
+  },
+  "gravemaw": {
+    "hero": "sounds/creatures/gravemaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-swim-stroke.mp3",
+      "sounds/creatures/shared-bite-attack.mp3"
+    ]
+  },
+  "sedgecalf": {
+    "hero": "sounds/creatures/sedgecalf.mp3",
+    "shared": [
+      "sounds/creatures/shared-wade-water.mp3",
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "sedgeback": {
+    "hero": "sounds/creatures/sedgeback.mp3",
+    "shared": [
+      "sounds/creatures/shared-wade-water.mp3",
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "reedpiper": {
+    "hero": "sounds/creatures/reedpiper.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-small.mp3",
+      "sounds/creatures/shared-wind-gust.mp3"
+    ]
+  },
+  "skimmerstrider": {
+    "hero": "sounds/creatures/skimmerstrider.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3",
+      "sounds/creatures/shared-splash-small.mp3"
+    ]
+  },
+  "peatling": {
+    "hero": "sounds/creatures/peatling.mp3",
+    "shared": [
+      "sounds/creatures/shared-squelch-wet.mp3",
+      "sounds/creatures/shared-thud-faint.mp3"
+    ]
+  },
+  "fogwing": {
+    "hero": "sounds/creatures/fogwing.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-wind-gust.mp3"
+    ]
+  },
+  "cinderbog": {
+    "hero": "sounds/creatures/cinderbog.mp3",
+    "shared": [
+      "sounds/creatures/shared-hiss-warning.mp3",
+      "sounds/creatures/shared-fire-crackle.mp3"
+    ]
+  },
+  "morrowmaw": {
+    "hero": "sounds/creatures/morrowmaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-large.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "coilet": {
+    "hero": "sounds/creatures/coilet.mp3",
+    "shared": [
+      "sounds/creatures/shared-slither-scales.mp3"
+    ]
+  },
+  "vinecoil": {
+    "hero": "sounds/creatures/vinecoil.mp3",
+    "shared": [
+      "sounds/creatures/shared-slither-scales.mp3",
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "greatcoil": {
+    "hero": "sounds/creatures/greatcoil.mp3",
+    "shared": [
+      "sounds/creatures/shared-slither-scales.mp3",
+      "sounds/creatures/shared-hiss-warning.mp3"
+    ]
+  },
+  "dapplekit": {
+    "hero": "sounds/creatures/dapplekit.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "nightpelt": {
+    "hero": "sounds/creatures/nightpelt.mp3",
+    "shared": [
+      "sounds/creatures/shared-growl-low.mp3",
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "chitter": {
+    "hero": "sounds/creatures/chitter.mp3",
+    "shared": [
+      "sounds/creatures/shared-chitter-small.mp3",
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "gravelfist": {
+    "hero": "sounds/creatures/gravelfist.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-heavy.mp3",
+      "sounds/creatures/shared-claw-attack.mp3"
+    ]
+  },
+  "dartlet": {
+    "hero": "sounds/creatures/dartlet.mp3",
+    "shared": [
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "gemtyrant": {
+    "hero": "sounds/creatures/gemtyrant.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flutter-insect.mp3",
+      "sounds/creatures/shared-claw-attack.mp3"
+    ]
+  },
+  "grubling": {
+    "hero": "sounds/creatures/grubling.mp3",
+    "shared": [
+      "sounds/creatures/shared-squelch-wet.mp3",
+      "sounds/creatures/shared-mandible-click.mp3"
+    ]
+  },
+  "tuskbeetle": {
+    "hero": "sounds/creatures/tuskbeetle.mp3",
+    "shared": [
+      "sounds/creatures/shared-buzz-drone.mp3",
+      "sounds/creatures/shared-shell-knock.mp3"
+    ]
+  },
+  "glintbeak": {
+    "hero": "sounds/creatures/glintbeak.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flutter-insect.mp3"
+    ]
+  },
+  "petalwyrm": {
+    "hero": "sounds/creatures/petalwyrm.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "rivermaw": {
+    "hero": "sounds/creatures/rivermaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-large.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "gorgemaw": {
+    "hero": "sounds/creatures/gorgemaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-large.mp3",
+      "sounds/creatures/shared-bite-attack.mp3"
+    ]
+  },
+  "cutterswarm": {
+    "hero": "sounds/creatures/cutterswarm.mp3",
+    "shared": [
+      "sounds/creatures/shared-leaf-rustle.mp3",
+      "sounds/creatures/shared-scuttle-small.mp3"
+    ]
+  },
+  "bloomsloth": {
+    "hero": "sounds/creatures/bloomsloth.mp3",
+    "shared": [
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "kitefrog": {
+    "hero": "sounds/creatures/kitefrog.mp3",
+    "shared": [
+      "sounds/creatures/shared-glide-whoosh.mp3"
+    ]
+  },
+  "fallback": {
+    "hero": "sounds/creatures/fallback.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-large.mp3",
+      "sounds/creatures/shared-bubble-gurgle.mp3"
+    ]
+  },
+  "strangler": {
+    "hero": "sounds/creatures/strangler.mp3",
+    "shared": [
+      "sounds/creatures/shared-wood-creak.mp3"
+    ]
+  },
+  "sandfry": {
+    "hero": "sounds/creatures/sandfry.mp3",
+    "shared": [
+      "sounds/creatures/shared-sand-hiss.mp3"
+    ]
+  },
+  "siftworm": {
+    "hero": "sounds/creatures/siftworm.mp3",
+    "shared": [
+      "sounds/creatures/shared-sand-hiss.mp3",
+      "sounds/creatures/shared-slither-scales.mp3"
+    ]
+  },
+  "dunemaw": {
+    "hero": "sounds/creatures/dunemaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-sand-hiss.mp3",
+      "sounds/creatures/shared-thud-faint.mp3"
+    ]
+  },
+  "ashwing": {
+    "hero": "sounds/creatures/ashwing.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3"
+    ]
+  },
+  "sunwake": {
+    "hero": "sounds/creatures/sunwake.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-hiss-warning.mp3"
+    ]
+  },
+  "solarch": {
+    "hero": "sounds/creatures/solarch.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-fire-crackle.mp3"
+    ]
+  },
+  "stinglet": {
+    "hero": "sounds/creatures/stinglet.mp3",
+    "shared": [
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "glassclaw": {
+    "hero": "sounds/creatures/glassclaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-claw-scratch.mp3",
+      "sounds/creatures/shared-shell-knock.mp3"
+    ]
+  },
+  "thornlet": {
+    "hero": "sounds/creatures/thornlet.mp3",
+    "shared": [
+      "sounds/creatures/shared-hiss-warning.mp3"
+    ]
+  },
+  "gilamaw": {
+    "hero": "sounds/creatures/gilamaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-hiss-warning.mp3",
+      "sounds/creatures/shared-bite-attack.mp3"
+    ]
+  },
+  "kindlekit": {
+    "hero": "sounds/creatures/kindlekit.mp3",
+    "shared": [
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "pyrefox": {
+    "hero": "sounds/creatures/pyrefox.mp3",
+    "shared": [
+      "sounds/creatures/shared-fire-crackle.mp3",
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "sunmite": {
+    "hero": "sounds/creatures/sunmite.mp3",
+    "shared": [
+      "sounds/creatures/shared-mandible-click.mp3"
+    ]
+  },
+  "sunscarab": {
+    "hero": "sounds/creatures/sunscarab.mp3",
+    "shared": [
+      "sounds/creatures/shared-mandible-click.mp3",
+      "sounds/creatures/shared-sand-hiss.mp3"
+    ]
+  },
+  "dromling": {
+    "hero": "sounds/creatures/dromling.mp3",
+    "shared": [
+      "sounds/creatures/shared-hoof-stamp.mp3"
+    ]
+  },
+  "saltdromad": {
+    "hero": "sounds/creatures/saltdromad.mp3",
+    "shared": [
+      "sounds/creatures/shared-hoof-stamp.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "sandray": {
+    "hero": "sounds/creatures/sandray.mp3",
+    "shared": [
+      "sounds/creatures/shared-glide-whoosh.mp3",
+      "sounds/creatures/shared-sand-hiss.mp3"
+    ]
+  },
+  "pitmaw": {
+    "hero": "sounds/creatures/pitmaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-sand-hiss.mp3",
+      "sounds/creatures/shared-mandible-click.mp3"
+    ]
+  },
+  "wellshell": {
+    "hero": "sounds/creatures/wellshell.mp3",
+    "shared": [
+      "sounds/creatures/shared-shell-knock.mp3",
+      "sounds/creatures/shared-bubble-gurgle.mp3"
+    ]
+  },
+  "mirajack": {
+    "hero": "sounds/creatures/mirajack.mp3",
+    "shared": [
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "kilnback": {
+    "hero": "sounds/creatures/kilnback.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-heavy.mp3",
+      "sounds/creatures/shared-fire-crackle.mp3"
+    ]
+  },
+  "stridekit": {
+    "hero": "sounds/creatures/stridekit.mp3",
+    "shared": [
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "strider": {
+    "hero": "sounds/creatures/strider.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-heavy.mp3",
+      "sounds/creatures/shared-claw-scratch.mp3"
+    ]
+  },
+  "emberkite": {
+    "hero": "sounds/creatures/emberkite.mp3",
+    "shared": [
+      "sounds/creatures/shared-glide-whoosh.mp3",
+      "sounds/creatures/shared-fire-crackle.mp3"
+    ]
+  },
+  "flickerdraco": {
+    "hero": "sounds/creatures/flickerdraco.mp3",
+    "shared": [
+      "sounds/creatures/shared-glide-whoosh.mp3"
+    ]
+  },
+  "cinderwyrm": {
+    "hero": "sounds/creatures/cinderwyrm.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-fire-crackle.mp3"
+    ]
+  },
+  "cragkid": {
+    "hero": "sounds/creatures/cragkid.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "ironhorn": {
+    "hero": "sounds/creatures/ironhorn.mp3",
+    "shared": [
+      "sounds/creatures/shared-hoof-stamp.mp3",
+      "sounds/creatures/shared-stone-grind.mp3"
+    ]
+  },
+  "rattle": {
+    "hero": "sounds/creatures/rattle.mp3",
+    "shared": [
+      "sounds/creatures/shared-hiss-warning.mp3"
+    ]
+  },
+  "sandhydra": {
+    "hero": "sounds/creatures/sandhydra.mp3",
+    "shared": [
+      "sounds/creatures/shared-hiss-warning.mp3",
+      "sounds/creatures/shared-bite-attack.mp3"
+    ]
+  },
+  "slotbat": {
+    "hero": "sounds/creatures/slotbat.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flutter-insect.mp3"
+    ]
+  },
+  "echowing": {
+    "hero": "sounds/creatures/echowing.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "geodlet": {
+    "hero": "sounds/creatures/geodlet.mp3",
+    "shared": [
+      "sounds/creatures/shared-shell-knock.mp3"
+    ]
+  },
+  "amethrone": {
+    "hero": "sounds/creatures/amethrone.mp3",
+    "shared": [
+      "sounds/creatures/shared-stone-grind.mp3",
+      "sounds/creatures/shared-thud-faint.mp3"
+    ]
+  },
+  "pebblekin": {
+    "hero": "sounds/creatures/pebblekin.mp3",
+    "shared": [
+      "sounds/creatures/shared-shell-knock.mp3"
+    ]
+  },
+  "hoodoo": {
+    "hero": "sounds/creatures/hoodoo.mp3",
+    "shared": [
+      "sounds/creatures/shared-stone-grind.mp3"
+    ]
+  },
+  "cliffscuttle": {
+    "hero": "sounds/creatures/cliffscuttle.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3",
+      "sounds/creatures/shared-claw-scratch.mp3"
+    ]
+  },
+  "dustdevil": {
+    "hero": "sounds/creatures/dustdevil.mp3",
+    "shared": [
+      "sounds/creatures/shared-wind-gust.mp3",
+      "sounds/creatures/shared-sand-hiss.mp3"
+    ]
+  },
+  "ochrelynx": {
+    "hero": "sounds/creatures/ochrelynx.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "cinderhound": {
+    "hero": "sounds/creatures/cinderhound.mp3",
+    "shared": [
+      "sounds/creatures/shared-growl-low.mp3",
+      "sounds/creatures/shared-fire-crackle.mp3"
+    ]
+  },
+  "gyreking": {
+    "hero": "sounds/creatures/gyreking.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-wind-gust.mp3"
+    ]
+  },
+  "rimefinch": {
+    "hero": "sounds/creatures/rimefinch.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-small.mp3"
+    ]
+  },
+  "galecrest": {
+    "hero": "sounds/creatures/galecrest.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-wind-gust.mp3"
+    ]
+  },
+  "aurorawing": {
+    "hero": "sounds/creatures/aurorawing.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-large.mp3",
+      "sounds/creatures/shared-ice-crack.mp3"
+    ]
+  },
+  "pebblepup": {
+    "hero": "sounds/creatures/pebblepup.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3",
+      "sounds/creatures/shared-thud-faint.mp3"
+    ]
+  },
+  "avalanche": {
+    "hero": "sounds/creatures/avalanche.mp3",
+    "shared": [
+      "sounds/creatures/shared-stone-grind.mp3",
+      "sounds/creatures/shared-thud-faint.mp3"
+    ]
+  },
+  "rimeling": {
+    "hero": "sounds/creatures/rimeling.mp3",
+    "shared": [
+      "sounds/creatures/shared-ice-crack.mp3"
+    ]
+  },
+  "shardreaper": {
+    "hero": "sounds/creatures/shardreaper.mp3",
+    "shared": [
+      "sounds/creatures/shared-ice-crack.mp3",
+      "sounds/creatures/shared-claw-attack.mp3"
+    ]
+  },
+  "snowcub": {
+    "hero": "sounds/creatures/snowcub.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "peakstalker": {
+    "hero": "sounds/creatures/peakstalker.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "floepup": {
+    "hero": "sounds/creatures/floepup.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-small.mp3"
+    ]
+  },
+  "bergtusk": {
+    "hero": "sounds/creatures/bergtusk.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-large.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "shagcalf": {
+    "hero": "sounds/creatures/shagcalf.mp3",
+    "shared": [
+      "sounds/creatures/shared-hoof-stamp.mp3"
+    ]
+  },
+  "rimehorn": {
+    "hero": "sounds/creatures/rimehorn.mp3",
+    "shared": [
+      "sounds/creatures/shared-hoof-stamp.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "pallid": {
+    "hero": "sounds/creatures/pallid.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "whiteout": {
+    "hero": "sounds/creatures/whiteout.mp3",
+    "shared": [
+      "sounds/creatures/shared-wind-gust.mp3"
+    ]
+  },
+  "drifthare": {
+    "hero": "sounds/creatures/drifthare.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "icewisp": {
+    "hero": "sounds/creatures/icewisp.mp3",
+    "shared": [
+      "sounds/creatures/shared-ice-crack.mp3"
+    ]
+  },
+  "rimeworm": {
+    "hero": "sounds/creatures/rimeworm.mp3",
+    "shared": [
+      "sounds/creatures/shared-slither-scales.mp3",
+      "sounds/creatures/shared-ice-crack.mp3"
+    ]
+  },
+  "rimebear": {
+    "hero": "sounds/creatures/rimebear.mp3",
+    "shared": [
+      "sounds/creatures/shared-growl-low.mp3",
+      "sounds/creatures/shared-ice-crack.mp3"
+    ]
+  },
+  "hoarfather": {
+    "hero": "sounds/creatures/hoarfather.mp3",
+    "shared": [
+      "sounds/creatures/shared-footstep-heavy.mp3",
+      "sounds/creatures/shared-ice-crack.mp3"
+    ]
+  },
+  "glimmergrub": {
+    "hero": "sounds/creatures/glimmergrub.mp3",
+    "shared": [
+      "sounds/creatures/shared-squelch-wet.mp3"
+    ]
+  },
+  "lumenmoth": {
+    "hero": "sounds/creatures/lumenmoth.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flutter-insect.mp3"
+    ]
+  },
+  "lumenbell": {
+    "hero": "sounds/creatures/lumenbell.mp3",
+    "shared": [
+      "sounds/creatures/shared-bubble-gurgle.mp3"
+    ]
+  },
+  "quartzling": {
+    "hero": "sounds/creatures/quartzling.mp3",
+    "shared": [
+      "sounds/creatures/shared-shell-knock.mp3"
+    ]
+  },
+  "prismwalker": {
+    "hero": "sounds/creatures/prismwalker.mp3",
+    "shared": [
+      "sounds/creatures/shared-scuttle-small.mp3",
+      "sounds/creatures/shared-shell-knock.mp3"
+    ]
+  },
+  "lightdrinker": {
+    "hero": "sounds/creatures/lightdrinker.mp3",
+    "shared": [
+      "sounds/creatures/shared-stone-grind.mp3"
+    ]
+  },
+  "blindclaw": {
+    "hero": "sounds/creatures/blindclaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-small.mp3",
+      "sounds/creatures/shared-claw-scratch.mp3"
+    ]
+  },
+  "geodeclaw": {
+    "hero": "sounds/creatures/geodeclaw.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-large.mp3",
+      "sounds/creatures/shared-claw-attack.mp3"
+    ]
+  },
+  "murmur": {
+    "hero": "sounds/creatures/murmur.mp3",
+    "shared": [
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "hollowstalker": {
+    "hero": "sounds/creatures/hollowstalker.mp3",
+    "shared": [
+      "sounds/creatures/shared-claw-scratch.mp3",
+      "sounds/creatures/shared-chitter-small.mp3"
+    ]
+  },
+  "olmling": {
+    "hero": "sounds/creatures/olmling.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-small.mp3"
+    ]
+  },
+  "deepolm": {
+    "hero": "sounds/creatures/deepolm.mp3",
+    "shared": [
+      "sounds/creatures/shared-swim-stroke.mp3",
+      "sounds/creatures/shared-bubble-gurgle.mp3"
+    ]
+  },
+  "silkling": {
+    "hero": "sounds/creatures/silkling.mp3",
+    "shared": [
+      "sounds/creatures/shared-leaf-rustle.mp3"
+    ]
+  },
+  "abyssweaver": {
+    "hero": "sounds/creatures/abyssweaver.mp3",
+    "shared": [
+      "sounds/creatures/shared-mandible-click.mp3",
+      "sounds/creatures/shared-scuttle-small.mp3"
+    ]
+  },
+  "tunnelkit": {
+    "hero": "sounds/creatures/tunnelkit.mp3",
+    "shared": [
+      "sounds/creatures/shared-claw-scratch.mp3"
+    ]
+  },
+  "deepdelver": {
+    "hero": "sounds/creatures/deepdelver.mp3",
+    "shared": [
+      "sounds/creatures/shared-claw-scratch.mp3",
+      "sounds/creatures/shared-stone-grind.mp3"
+    ]
+  },
+  "dripfang": {
+    "hero": "sounds/creatures/dripfang.mp3",
+    "shared": [
+      "sounds/creatures/shared-bite-attack.mp3",
+      "sounds/creatures/shared-thud-faint.mp3"
+    ]
+  },
+  "chimeworm": {
+    "hero": "sounds/creatures/chimeworm.mp3",
+    "shared": [
+      "sounds/creatures/shared-shell-knock.mp3"
+    ]
+  },
+  "mycelid": {
+    "hero": "sounds/creatures/mycelid.mp3",
+    "shared": [
+      "sounds/creatures/shared-spore-puff.mp3",
+      "sounds/creatures/shared-footstep-soft.mp3"
+    ]
+  },
+  "undertow": {
+    "hero": "sounds/creatures/undertow.mp3",
+    "shared": [
+      "sounds/creatures/shared-swim-stroke.mp3",
+      "sounds/creatures/shared-splash-large.mp3"
+    ]
+  },
+  "rimecap": {
+    "hero": "sounds/creatures/rimecap.mp3",
+    "shared": [
+      "sounds/creatures/shared-squelch-wet.mp3"
+    ]
+  },
+  "lastwarden": {
+    "hero": "sounds/creatures/lastwarden.mp3",
+    "shared": [
+      "sounds/creatures/shared-stone-grind.mp3",
+      "sounds/creatures/shared-growl-low.mp3"
+    ]
+  },
+  "glintshoal": {
+    "hero": "sounds/creatures/glintshoal.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-small.mp3"
+    ]
+  },
+  "pebblefin": {
+    "hero": "sounds/creatures/pebblefin.mp3",
+    "shared": [
+      "sounds/creatures/shared-splash-small.mp3"
+    ]
+  },
+  "weirpike": {
+    "hero": "sounds/creatures/weirpike.mp3",
+    "shared": [
+      "sounds/creatures/shared-swim-stroke.mp3",
+      "sounds/creatures/shared-splash-large.mp3"
+    ]
+  },
+  "paddlebill": {
+    "hero": "sounds/creatures/paddlebill.mp3",
+    "shared": [
+      "sounds/creatures/shared-wing-flap-small.mp3",
+      "sounds/creatures/shared-splash-small.mp3"
+    ]
+  }
+}

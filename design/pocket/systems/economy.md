@@ -46,27 +46,38 @@ Light and fire items (`lantern-oil`, `flint-and-steel`, `glowstone`, `flare-gun`
 
 **Treats.** Eight, one per egg spot colour, because [eggs.md](eggs.md) names eight kinds and [respect.md](respect.md) left liked foods open: `smoked-jerky` (rust, canids and cats), `salt-lick` (moss, grazers), `seed-cake` (sky), `grub-string` (black, serpents and lizards), `honey-wafer` (amber), `smoked-smelt` (teal), `leaf-mould-cake` (violet), `mineral-grit` (slate). Fed to a creature of its kind, a treat is a liked food (+3 Respect once a day). The generic ship ration (`food`) is also liked by rust and black kinds, so a starter is never unfeedable. The creature handler stocks all eight.
 
-**Care.** `curry-comb` and `trail-salve` give +2 Respect as a tending act (the same size as the Fold's `heal`). **Healing and revival** are brews: see [brewing.md](brewing.md). **Taming aids** are the `calming-draught` (a gift of 15 Respect to a wild foe, a bigger offering than the bare 10), `hush-incense` (wildness -10 for the encounter) and the Leafkin's `sleep-powder` (roots a wild foe; trade only, never brewed). **Egg items** (enchanter and handler): `egg-cradle` hides a left egg from witnesses, `hearth-brick` halves the keeper's fail chance, `keepers-seal` shows whether a left egg was swapped, `egg-glass` reads what an egg will be. **Pocket items** (`empty-pocket`, `sealed-pocket`, `builder-relic`) are wreck and ruin finds, never sold; a relic taken to an enchanter lifts their slot cap by 5 (`pocket.js`).
+**Care.** `curry-comb` and `trail-salve` give +2 Respect as a tending act (the same size as the Fold's `heal`). **Healing and revival** are brews: see [brewing.md](brewing.md). **Taming aids** are the `calming-draught` (a gift of 15 Respect to a wild foe, a bigger offering than the bare 10), `hush-incense` (wildness -10 for the encounter) and the Leafkin's `sleep-powder` (roots a wild foe; trade only, never brewed). **Egg items** (enchanter and handler): `egg-cradle` hides a left egg from witnesses, `keepers-seal` shows whether a left egg was swapped, `egg-glass` reads what an egg will be. **Pocket items** are found, never sold: `empty-pocket` and `sealed-pocket` in wrecks and ruins, `builder-relic` only in a chest. A relic and a fee buy one Pocket slot at any enchanter ([pocket.md](pocket.md) "Buying slots").
 
 ## Where things are found
 
 | Source | Yields |
 |---|---|
-| Wrecks (`SALVAGE`, `src/v2/layers/wrecks.js`; placed: the loot pieces are a hands source, `WreckSalvage`) | rope, food, lantern oil, coin; rarely an empty or sealed pocket, an egg, a builder relic |
+| Wrecks (`SALVAGE`, `src/v2/layers/wrecks.js`; placed: the loot pieces are a hands source, `WreckSalvage`) | rope, food, lantern oil, coin; rarely an empty or sealed pocket, an egg |
 | Labyrinth plinths (`plinthTable(rings)`; placed, `LabyrinthLoot.onLoot` feeds the purse) | coin, flint, jade and shinies at 1-2 rings; ruby, sapphire, lodestone at 3-4; ruby, sapphire, **diamond** and sigils beyond. Diamond only at the largest. |
 | Cave veins (placed: a spot on the floor of 60% of a cave's chambers, `CaveVeins`; half are ore from this table, half crystal and glowcap from the caverns' `cave` ingredients) | flint, bog iron, lodestone, firestone, jade |
 | Ice seams (placed: snow open ground, 10% of spots) | flint, rimesilver, sapphire |
 | Swamp mud (placed: swamp open ground, 10% of spots) | bog iron |
 | Nest hoards (placed: half of all nests, wherever spawn.js sites one, fixed for the day the nest stands; a guarded nest's parent still sits on it) | firestone, shiny trinkets, coin, ruby |
-| Ruin caches (placed: half the spots within 40 m of a labyrinth's reach; the overworld has no other ruins) | coin, sigils, rope, lodestone, shinies, an empty pocket, rarely a relic |
+| Ruin caches (placed: half the spots within 40 m of a labyrinth's reach; the overworld has no other ruins) | coin, sigils, rope, lodestone, shinies, an empty pocket |
 | Scree (placed: canyon and desert open ground, 10% of spots) | flint |
 | Travellers' purses (`traveler-H` to `traveler-A`) | coin by the traveller's tier; jade at F, ruby and sapphire at A |
-| Chests (`chest-H` to `chest-F`, placed: one per loot point of a room, dead ends first, by the room's top level; `src/game/play/sites.js`) | coin, potions, flint, gems by tier. A chest refills like a picked spot, 48-120 hours on at an hour of its own (`src/game/play/shop.js`). Also a beaten trainer's spoils |
+| Treasure chests (`chest-H` to `chest-F`, placed; below) | coin, potions and combat brews, flint, gems and metals by tier, and one builder relic a room. The tables also roll a beaten trainer's spoils |
 | Leafkin trade | for jade or a shiny: bog iron, lodestone, sleep powder, moonbell, agaric cap |
 | Bonewarden trade | for a `frostbell-posy`: rimesilver, glacier lichen |
 | Foraging (placed: `Forage`, every biome and the shore) | every ingredient ([brewing.md](brewing.md)) |
 
 Tables are in `src/pocket/items/loot.js`; `rollLoot(table, seed, key, day)` is fixed by its arguments. **One inventory.** The shops' purse (`ShopHost.purse`) is the item inventory: `receive(purse, [{ item, n }])` adds a find, turning `coin` into purse coin, and every source above reaches it through `ShopHost.receive`. A pick is absorbed by `hands.js` (the source's record says `absorbed: true`, so nothing is held) and the source calls its own `onTake` into `receive`. The Items tab of the quest menu lists the purse with icons from `public/items/atlas.jpg` (`tools/items/atlas.mjs`); there is no toast, the console log and that tab are the feedback. Foraged spots and caches are laid by `src/pocket/items/forage.js` and drawn as one instanced draw by `src/v2/render/forage.js`; `scripts/check-gather.mjs` gates the lot.
+
+### Treasure chests
+
+A chest's lid lifts and its things lie inside. State and events are `src/game/play/chests.js`, where each thing lies `chest-layout.js`, the drawing and the hands `src/game/world/chests.js`; `scripts/check-game-chests.mjs` and `check-game-chests-browser.mjs` hold it.
+
+- **Where:** one per loot point of a room, dead ends first, 155 on the island and 1 to 6 a room.
+- **By hand:** the trigger at the lid's edge takes hold of it, and the lid follows the hand about its hinge. Let go past the middle and it falls open; short of it, it falls shut. The trigger at a thing inside picks it up, and letting go puts it in the backpack. **At a desk,** E lifts the lid, then takes one thing a press.
+- **What it holds** is rolled as it opens (`chest-H` to `chest-F`, by the room's top level): coin as one pile, potions and other combat brews, flint, gems and metals. Every item a chest can roll has a mesh (`MODEL` in `src/pocket/items/catalog.js`) and a chest never holds more than it has room for. Creature toys join the tables when they exist.
+- **What she leaves stays in it.** An opened chest shuts and fills again 48-120 hours on, at an hour of its own.
+- **A builder relic** lies in the first chest of every room, its remotest, until she takes it, and never again after. The opening room has one, so the first enchanter can sell her a slot.
+- **Cost:** every chest in view is two draws, one for the lids and one for the bodies with their contents, and one more for each thing in her hand. Grass and ferns keep 0.95 m off (`undergrowth.js`).
 
 ## Shops
 
@@ -76,19 +87,19 @@ Each shop has always-stocked **core** items and a day-seeded **rotating** few (`
 |---|---|---|---|
 | Trading post | backpack, rope, ration, lantern oil, flint and steel, flask, pickaxe | climbing picks, flint, field alembic, curry comb | valuables, gear |
 | Alchemist | flask, lesser potion, potion, stamina tonic, eyebright wash, sapsolve, antivenom | greater potion, rouse tonic, warming, cooling, night-sight, ironbark, gill, calming, the nine wards | ingredients, potions |
-| Enchanter | egg glass, keeper's seal | egg cradle, hearth brick, glowstone, seeker needle | valuables, pockets |
-| Creature handler | the eight treats, lesser potion, potion, trail salve | curry comb, rouse tonic, hearth brick, egg cradle | creature items |
+| Enchanter | egg glass, keeper's seal | egg cradle, glowstone, seeker needle | valuables, pockets |
+| Creature handler | the eight treats, lesser potion, potion, trail salve | curry comb, rouse tonic, egg cradle | creature items |
 | Inn | ration | -- | -- |
 
 Never stocked (earned, not bought): `hearthwake-elixir`, `hush-incense`, `sleep-powder`, `flare-gun`, `flare-charge-pack` (the alchemist crafts those two), the gems and the metals.
 
-**Services**, priced in coin: inn room 8, meal 3; the handler's relearn-a-move fee by creature tier H 10, C 20, S 40, F 80, A 150; the enchanter's slot (`slotPrice`, 10 rising 5 a slot) and retune (`retuneFee`, 5-10 for half of enchanters), both straight from `pocket.js`; the alchemist's crafts at 15 (flare gun), 10 (charge pack), 5 (glowstone, seeker needle). The alchemist's egg-keeping fee (15-30) is `eggs.js`'s.
+**Services**, priced in coin: inn room 8, meal 3; the handler's relearn-a-move fee by creature tier H 10, C 20, S 40, F 80, A 150; the enchanter's slot (`slotPrice`, 10 rising 10 a slot, and a builder relic) and retune (`retuneFee`, 5-10 for half of enchanters), both straight from `pocket.js`; the alchemist's crafts at 15 (flare gun), 10 (charge pack), 5 (glowstone, seeker needle). The alchemist's egg-keeping fee (15-30) is `eggs.js`'s.
 
 ### In the towns
 
 Every town has an inn and a trading post; the alchemist, enchanter and handler are dealt per town (`layoutTown` shop rolls) with a forced pass in `layoutTowns` so every biome has each. Roles are on each building (`b.role`: innkeeper, alchemist, enchanter, handler, trader) and in `town.roles` (role to building index); `src/v2/shops/roles.js` holds the role, shop, keeper-body and sign tables. A shop's doorstep sign is a prop (`sign-inn`, `-alchemist`, `-enchanter`, `-handler`, `-trading-post`; the smithy has none), merged into the town's prop draw, and an inn also has a `mailbox`. Inn storage and wild treasure both draw the one `treasure-chest`. The keeper stands at the counter (a folk-class body, so never a guard).
 
-At the counter (`src/v2/shops/host.js`) a world panel opens within 1.9 m on the customer side: Buy and Sell tabs on the day's stock at her trust, a Services tab, and the inn's Mail tab. Her purse (`economy.js`: 20 coins at the start, saved with the Pocket's slot count and each enchanter's sold count) is separate from the 8-slot backpack, which holds only physical things. Services: the inn room (8) heals her to full and sleeps her 8 hours on (`SLEEP.hours`); the alchemist's crafts consume the ingredients and charge `CRAFT[id].fee`; the enchanter sells the next Pocket slot (`Pocket.buySlot`) and offers retune at `retuneFee`; the handler tends every creature she holds for 5 (`TEND_FEE`, the one price this layer adds). The handler's tending, retune and the creature swap are hooks (`hooks.healCreatures`, `retune`, `swapCreatures`) that the creature work fills; their rows read unavailable until then. Letters for the Mail tab arrive through `ShopHost.deliver({ from, text })`.
+At the counter (`src/v2/shops/host.js`) a world panel opens within 1.9 m on the customer side: Buy and Sell tabs on the day's stock at her trust, a Services tab, and the inn's Mail tab. Her purse (`economy.js`: 20 coins at the start, saved with the Pocket's slot count) is separate from the 8-slot backpack, which holds only physical things. Services: the inn room (8) heals her to full and sleeps her 8 hours on (`SLEEP.hours`); the alchemist's crafts consume the ingredients and charge `CRAFT[id].fee`; the enchanter works a builder relic into the next Pocket slot (`Pocket.buySlot`) and offers retune at `retuneFee`; the handler tends every creature she holds for 5 (`TEND_FEE`, the one price this layer adds). The handler's tending, retune and the creature swap are hooks (`hooks.healCreatures`, `retune`, `swapCreatures`) that the creature work fills; their rows read unavailable until then. Letters for the Mail tab arrive through `ShopHost.deliver({ from, text })`.
 
 ## Consistency with the bible
 
@@ -164,7 +175,6 @@ Value is base coin; buy and sell columns show the range across trust 100 to 0 an
 |---|---|---|---|---|---|
 | `egg` | -- | -- | world | egg (mode read) | wreck |
 | `egg-cradle` | 18 | 17-23 / 6-9 | world | egg (mode conceal) | shop:enchanter, shop:handler |
-| `hearth-brick` | 22 | 20-28 / 7-11 | world | egg (mode halve-fail) | shop:enchanter, shop:handler |
 | `keepers-seal` | 28 | 26-35 / 9-14 | world | egg (mode reveal-swap) | shop:enchanter |
 | `egg-glass` | 34 | 31-43 / 11-17 | world | egg (mode read) | shop:enchanter |
 
@@ -174,7 +184,7 @@ Value is base coin; buy and sell columns show the range across trust 100 to 0 an
 |---|---|---|---|---|---|
 | `empty-pocket` | -- | -- | world | pocket (kind empty) | loot, wreck |
 | `sealed-pocket` | -- | -- | world | pocket (kind sealed) | wreck |
-| `builder-relic` | -- | -- | world | pocket (kind relic) | loot, wreck |
+| `builder-relic` | -- | -- | world | pocket (kind relic) | loot |
 
 ### Potion
 

@@ -20,10 +20,10 @@ The Fold is outside time. A sealed creature doesn't age, grow or gain experience
 
 ## Buying slots
 
-Only enchanters add slots, and enchanters are human, in human towns.
+Only enchanters add slots, and enchanters are human, in human towns. **Each slot takes one builder relic and a fee**, at any enchanter, who works the relic into the Pocket. Relics are finds that never come back, so filling the Pocket means going out into every corner of the island.
 
-- **Price:** slot `n` costs `10 + 5 × (n - 3)` coin. Slot 3 costs 10, slot 30 costs 145, slot 150 costs 745; all 148 together about 55,900 coin. (A gem sells for 40-100, design/42-valuables.md.)
-- **Each enchanter can add 5 slots**, plus **5 more for every Builder relic you bring them to study**. They keep the relic for their work. With ~15 human towns, about 15 relics across the island close the gap to 150.
+- **Price:** slot `n` costs `10 × (n - 2)` coin. Slot 3 costs 10, slot 30 costs 280, slot 150 costs 1,480; all 148 together 110,260 coin. (A gem sells for 40-100, design/42-valuables.md.)
+- **Relics:** one in the remotest treasure chest of every room ([economy.md](economy.md) "Treasure chests"), 42 on today's island, which with the first two makes 44 slots for 9,030 coin of fees.
 
 ## Your six
 
@@ -37,7 +37,7 @@ Only enchanters add slots, and enchanters are human, in human towns.
 ## Out in the world
 
 - **Any of your six comes out or goes back anywhere**, at your call.
-- **Up to three walk beside you at once**, the most you can field in a fight. When a fight starts, the ones walking beside you are the first onto the field, up to the wild count; the rest stand back.
+- **Up to three walk beside you at once**, the most you can field in a fight. When a fight starts you choose who goes out from all six, whoever was walking beside you ([battle-experience.md](battle-experience.md)).
 - **Some won't wait to be asked.** By temperament, a creature may go back into the Pocket on its own, or break out to wander (TASKS); low Respect makes either more likely.
 - **What walks beside you is seen** (bible §3, §5): a creature out is a witnessed fact to every people, and a sealed one is unseen, which the Windsworn hold against you.
 - Creatures out make you easier to notice; each species has its own visibility (bible §6, Wild behaviour).
@@ -45,4 +45,4 @@ Only enchanters add slots, and enchanters are human, in human towns.
 ## Open questions
 
 - **Losing the Pocket.** Bible: outside towns, travelers fight travelers and loot the loser. Whether a Pocket can be taken, and what happens to its creatures, is netplay's call (deliverable 6).
-- **How many Builder relics exist**, and where: the architecture and quests streams place the ruins.
+- **How many builder relics exist.** Holding all 150 forms at once takes 90 to 150 slots, so 88 to 148 relics and up to 110,260 coin, against 42 relics today and about 760 coin earned in an 8-hour run. Either more relics (two to four a room, or some from apexes, medals and the Vault's archive wings), or a goal that doesn't need every form held at once.

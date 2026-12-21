@@ -58,6 +58,7 @@ export const TOWN_PROPS = {
   'swamp-fence': { size: 3.0 },
   'jungle-fence': { size: 3.0 },
   'canyon-fence': { size: 3.0 },
+  'desert-wall': { size: 4.0 },
   'forest-boat': { size: 5.0 },
   'forest-drying-rack': { size: 4.0 },
   'forest-woodpile': { size: 2.0 },
@@ -80,7 +81,7 @@ export const KITS = {
   forest: { fence: 'forest-fence', clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket', 'clay-jar'], door: null, trough: true, market: [['forest-well', 1], ['forest-stall', 1], ['forest-lantern-post', 3], ['bench', 2], ['handcart', 1]], boats: ['forest-boat', 'forest-boat'], shore: [['forest-drying-rack', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['barrel', 1], ['forest-lantern-post', 1]] },
   swamp: { fence: 'swamp-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1]], boats: ['swamp-punt', 'swamp-punt'], shore: [['forest-drying-rack', 1], ['swamp-mooring-post', 2], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
   jungle: { fence: 'jungle-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2]], boats: ['jungle-dugout', 'jungle-outrigger'], shore: [['jungle-drying-rack', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['jungle-torch', 1]] },
-  desert: { fence: 'canyon-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]], boats: ['desert-boat'], shore: [['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
+  desert: { fence: 'desert-wall', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: null, trough: true, market: [['desert-well', 1], ['desert-stall', 1], ['desert-ramada', 1], ['desert-lantern', 3], ['desert-rugs', 2], ['bench', 2], ['desert-oxcart', 1]], boats: ['desert-boat'], shore: [['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
   canyon: { fence: 'canyon-fence', clutter: ['barrel', 'crate', 'grain-sack', 'basket', 'clay-jar'], door: 'canyon-horno', trough: false, market: [['canyon-well', 1], ['desert-ramada', 1], ['canyon-brazier', 3], ['canyon-horno', 1], ['bench', 2], ['handcart', 1]], boats: ['forest-boat'], shore: [['canyon-brazier', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
   snow: { fence: 'forest-fence', clutter: ['barrel', 'crate', 'grain-sack', 'bucket', 'basket'], door: 'snow-ski-rack', trough: false, market: [['snow-cauldron', 1], ['forest-stall', 1], ['forest-lantern-post', 3], ['snow-hide-frame', 1], ['bench', 2], ['snow-sled', 1]], boats: ['forest-boat'], shore: [['net-pile', 1], ['rope-coil', 1], ['barrel', 1]] },
 }

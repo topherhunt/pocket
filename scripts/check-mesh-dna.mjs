@@ -57,8 +57,10 @@ function checkFile(id, file, px) {
   check(width === px && height === px, `${id}: its map is ${px}px`, `${width}x${height}`)
   check(mapHash(map) === stamp.map, `${id}: its map is the one the ship tool encoded, byte for byte`)
   check(!isLossless(map), `${id}: its map ships lossy`, `${(map.length / 1024).toFixed(0)} KB`)
-  const prim = json.meshes[0].primitives[0]
-  checkFill(id, covered(readAccessor(json, bin, prim.attributes.TEXCOORD_0), readAccessor(json, bin, prim.indices)), stamp)
+  const prim = json.meshes[0].primitives[0], hinge = json.meshes[0].extras?.hinge, idx = readAccessor(json, bin, prim.indices)
+  // The inside a chest was given borrows texels the build laid out for its outside, so only the outside is the build's layout.
+  const inside = (i) => hinge.inside.some(([from, n]) => i >= from && i < from + n)
+  checkFill(id, covered(readAccessor(json, bin, prim.attributes.TEXCOORD_0), hinge ? idx.filter((_, i) => !inside(i)) : idx), stamp)
 }
 
 // --- every .glb in public/ ---------------------------------------------------
@@ -83,6 +85,10 @@ for (const f of glbs) {
 for (const f of OLD_FAUNA.map((id) => `creatures/${id}.glb`)) check(glbs.includes(f), `${f}: exempted and still ships`)
 
 for (const [id, spec] of SPECS) if (id.endsWith('-well')) check(spec.shaft, `${id}: a well goes dark over a black floor ("shaft" in its manifest entry, design/43-remesh.md "Touch-ups")`)
+for (const [id, spec] of SPECS) if (id.endsWith('-chest')) {
+  const file = path.join(PUBLIC, `gen-props/${id}.glb`)
+  check(spec.hinge && fs.existsSync(file) && glbJson(file).meshes[0].extras?.hinge, `${id}: a chest opens on an inside ("hinge" in its manifest entry, design/43-remesh.md "Touch-ups")`)
+}
 
 // --- the roster: every wild creature, in one geometry file and one atlas --------
 const ROSTER = path.join(PUBLIC, 'creatures/roster')

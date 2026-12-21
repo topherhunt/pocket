@@ -108,7 +108,7 @@ Here you meet the four trades:
 
 - **The inn:** rest, food, rumour. The first side-quest hooks are here (blocks.md).
 - **The alchemist:** potions, flares and remedies from herbs and chemicals; no magic.
-- **The enchanter:** adds your second slot cheaply (bible §6), so that you can tame at all; reads Builder relics and makes Pockets; recognises a shipmate's Pocket for what it is.
+- **The enchanter:** adds your third slot for 10 coin and the builder relic from the opening room's far chest (bible §6), so that you can go on taming; makes Pockets; recognises a shipmate's Pocket for what it is.
 - **The creature handler:** looks at your starter and tells you, without being asked, that it's grieving and what helps.
 
 The survivor stays at the hut, healing his leg. His larger role is left to the spine (deliverable 4).

@@ -19,7 +19,7 @@ const OPENING = ['wreck', 'survivor', 'pocket', 'hut-bed', 'first-win', 'town', 
 /** The swim's minute over the Vault's (check-v5-play's share). */
 const SWIM_SHARE = [0.5, 0.75]
 /** PocketGame's event types (game.js header). */
-const EVENTS = new Set(['rite', 'trainer-hail', 'trainer-talk', 'trainer-choose', 'tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'door-touch', 'buy-slot', 'creature-talk', 'creature-lead', 'creature-release', 'creature-feed', 'tend', 'shop-buy', 'shop-sell', 'brew', 'use-item', 'forage', 'swimquest', 'vault-open', 'portal-cast', 'portal-enter', 'portal-travel'])
+const EVENTS = new Set(['rite', 'trainer-hail', 'trainer-talk', 'trainer-choose', 'tick', 'warm', 'move', 'pose', 'speak', 'choose', 'press', 'sleep', 'hurt', 'slots', 'challenge', 'town-talk', 'door-touch', 'buy-slot', 'creature-talk', 'creature-lead', 'creature-release', 'creature-feed', 'tend', 'shop-buy', 'shop-sell', 'brew', 'use-item', 'forage', 'open-chest', 'take-from-chest', 'swimquest', 'vault-open', 'portal-cast', 'portal-enter', 'portal-travel'])
 const MAX_TICKS = 3_000_000
 /** The first creature takes at least this long to L30 (00-requirements, pacing). */
 const L30_MINUTES = 180

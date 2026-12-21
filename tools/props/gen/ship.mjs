@@ -48,7 +48,7 @@ function ship(id) {
   const src = path.join(workDir(id), 'meshes', '0-adaptive.glb')
   const built = builtMap(id, src), { px } = built, texPx = BUILDINGS.has(id) ? BUILDING_TEX_PX : shipTexPx(SPECS.get(id))
   if (px !== texPx) throw new Error(`${id}: the built map is ${px}px, and it ships at ${texPx}px`)
-  const { map: image, stamp } = shipMap(built.map, built.stamp)
+  const { map: image, stamp } = shipMap(built.map, built.stamp, SPECS.get(id)?.glows)
   const texture = `${id}.webp`
   fs.mkdirSync(outDir(id), { recursive: true })
   fs.writeFileSync(path.join(outDir(id), texture), image)

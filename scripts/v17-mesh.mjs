@@ -259,6 +259,22 @@ export function disputes(G, { nodes, ways, drops, slides, built }, links, of) {
   return { at, A, holds, lost: own(lost), unsaid: own(unsaid), shut: own(shut), flat: own(flat), drop: one('drop', drops), slide: one('slide', slides) }
 }
 
+export const PATCH = 30 // the least ground (m2) the graph must know of
+/** Places of PATCH m2 or more reached on foot, by out of traps(), that the graph has no room on: { m2, what, at, cells: the steep faces a body comes down there }. A and holds as disputes() gives them. */
+export function strays({ FLAG, H, N, M, kind, pos }, { A, holds }, out) {
+  const seen = new Set(), list = []
+  for (let k = 0; k < M; k++) {
+    const p = A.of[k]
+    if (FLAG[k] !== 1 || !out[k] || kind[Math.floor(k / LAYERS)] === 4 || seen.has(p) || holds.has(p) || A.size[p] < PATCH) continue
+    seen.add(p)
+    const st = [], way = new Set(), cells = new Set()
+    for (let q = k; q < M; q++) if (A.of[q] === p) st.push(q)
+    while (st.length) { const a = st.pop(), g = Math.floor(a / LAYERS); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) for (let l = 0; l < LAYERS; l++) { const c = g + v * N + u, b = c * LAYERS + l, d = H[b] - H[a]; if (!(d >= 0 && d <= LIVE) || !out[b] || A.of[b] === p) continue; cells.add(c); if (FLAG[b] === 0 && !way.has(b)) { way.add(b); st.push(b) } } }
+    list.push({ m2: A.size[p], what: `unknown ground of ${A.size[p].toFixed(0)} m2`, at: pos(k), cells: [...cells] })
+  }
+  return list
+}
+
 export const BROAD = 5 // how far (m) off its drawn line a way may run
 export const ALONG = { run: 12, off: 0.2, every: 2 }, UP = { run: 6, rms: 0.15, every: 4 } // a wall is straight along if a level cut of it keeps within `off` of a line for `run`, and straight up if an upright cut does
 const THIN = 0.05 // a face narrower than this (m) ends no wall, whichever way it looks
@@ -271,8 +287,10 @@ export function unheld({ kind, N, NZ, n, x0, z0, WL }) {
 }
 
 const BED = -11 // the mesh ends under the sea, below this (m)
+const MET = new WeakMap() // what same() gave for the last few meshes
 /** The point each point of a mesh is one with: those 5 mm apart are one, as two tiles round a shared one differently. */
 function same(P) {
+  if (MET.has(P)) return MET.get(P)
   const V = P.length / 3, NEAR = 0.005, S = 0.02, id = new Int32Array(V), grid = new Map(), key = (a, b, c) => ((a + 5e5) * 1e6 + c + 5e5) * 64 + (b & 63), far = (a, b) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2])
   const find = (v) => { while (id[v] !== v) v = id[v] = id[id[v]]; return v }, cell = (v, c, d) => Math.floor((P[v * 3 + c] + d) / S)
   for (let v = 0; v < V; v++) {
@@ -282,6 +300,7 @@ function same(P) {
     const k = key(cell(v, 0, 0), cell(v, 1, 0), cell(v, 2, 0)), l = grid.get(k); if (l) l.push(v); else grid.set(k, [v])
   }
   for (let v = 0; v < V; v++) id[v] = find(v)
+  MET.set(P, id)
   return id
 }
 /** The edges of a mesh with a face on one side only, on ground held and over BED: [{ at, m: length }]. */
@@ -394,13 +413,12 @@ function cuts({ P, I }, on, axis, every, f, side = () => true, short = 0) {
 /** A line's points every `d` metres along it. */
 const even = (p, d) => { const out = [p[0]]; let left = d; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); let t = left; for (; t <= l; t += d) out.push(a.map((v, c) => v + (b[c] - v) * (t / l))); left = t - l } return out }
 
-/** Straight stretches of wall: { along, up: lists of { at, nx, nz, dir: the way it runs }, km: the length of level and of upright cuts looked at }. fine: how many times closer the cuts lie, and strict: how many times less straight a wall may be to count than the gate has it; it may be a fifth of that shorter and less upright, as tiling moves a point a little, and a face crossed for less than THIN metres does not end it, as tiling may cut one that thin. near(x, z): whether to look there. */
-export function straights(mesh, held, { fine = 1, strict = 1, near = null } = {}) {
+/** Straight stretches of wall: { along, up: lists of { at, nx, nz, dir: the way it runs }, km: the length of level and of upright cuts looked at }. fine: how many times closer the cuts lie, and strict: how many times less straight a wall may be to count than the gate has it; it may be a fifth of that shorter and less upright, as tiling moves a point a little, and a face crossed for less than THIN metres does not end it, as tiling may cut one that thin. */
+export function straights(mesh, held, { fine = 1, strict = 1 } = {}) {
   const { P, I } = mesh, nt = I.length / 3, on = new Uint8Array(nt), NX = new Float32Array(nt), NZ = new Float32Array(nt), along = [], up = [], km = [0, 0]
   const slack = 1 + (strict - 1) / 5, RUN = [ALONG.run, UP.run].map((r) => r / slack), SIDE = 0.7 / slack, short = strict > 1 ? THIN : 0
   for (let t = 0; t < nt; t++) {
     const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3
-    if (near && !near(P[a], P[a + 2]) && !near(P[b], P[b + 2]) && !near(P[c], P[c + 2])) continue
     const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, l = Math.hypot(x, y, z) || 1
     NX[t] = x / l; NZ[t] = z / l; on[t] = l < THIN * Math.max(Math.hypot(ux, uy, uz), Math.hypot(vx, vy, vz), Math.hypot(ux - vx, uy - vy, uz - vz)) ? 2 : Math.abs(y) < 0.64 * slack * l ? 1 : short ? 3 : 0
   }

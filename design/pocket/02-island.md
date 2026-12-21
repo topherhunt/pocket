@@ -27,7 +27,7 @@ The coast is **half rock, half beach** (Topher, 2026-10-21): stretches of headla
 
 **Human villages sit within 1 km of the coast.** Further inland is the other peoples' territory, and a village beyond that line is rare enough to be a story in itself.
 
-**Shipwrecks litter the coasts.** The island has wrecked ships for centuries (§4), so every stretch of shore has hulls in some state of ruin, from fresh timber to ribs in the sand. Poking around them turns up basic valuables and starting supplies (rope, lantern oil, food, coin, the odd empty Pocket), and they restock slowly, so a player who gets into trouble inland can fall back to the coast and re-equip. Rarely, a wreck holds something precious: a sealed Pocket, an egg, a Builder relic someone was smuggling.
+**Shipwrecks litter the coasts.** The island has wrecked ships for centuries (§4), so every stretch of shore has hulls in some state of ruin, from fresh timber to ribs in the sand. Poking around them turns up basic valuables and starting supplies (rope, lantern oil, food, coin, the odd empty Pocket), and they restock slowly, so a player who gets into trouble inland can fall back to the coast and re-equip. Rarely, a wreck holds something precious: a sealed Pocket or an egg someone was smuggling.
 
 ## Biomes
 

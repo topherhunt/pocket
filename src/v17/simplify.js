@@ -5,22 +5,38 @@ import { unfold, sharp } from './folds.js'
 
 export const FIRST = 0.2 // the error (m) of the nearest level
 export const ROCK = 0.3 // the error (m) of the nearest level's walls, whose lips and feet stay as its floors have them
-export const HEAVY = { size: 64, cap: 4500, errs: [0.4, 0.5, 0.65, 0.8, 1] } // the most triangles a square of `size` metres should hold of the finest level, and the errors (m) its walls are let go by to get there
+export const HEAVY = { cap: 4500, errs: [0.4, 0.5, 0.65, 0.8, 1] } // the most triangles a chunk should hold of the finest level, and the errors (m) its walls are let go by to get there
 export const FINE = 0.05 // the error (m) the sector's chunks may lose before they are joined
 const UNFOLD = { err: 2.5, rounds: 3 } // how far a fold's corner may move, in errors of the level, and how often the mesh is simplified again round the folds left
 const SHORE = [0.6, 3] // the waterline is held by the height within this of the sea (m), so many times over
 export const SUNK = -12 // the seabed below this (m) is the viewer's one plane
 export const ready = Simplify.ready
 
-/** The mesh { pos, idx } within `err` metres, with fewer triangles. lock: its outer edge stays as it is, to be joined to its neighbour's. fixed: 1 on each vertex that stays. */
-export function decimate(m, err, lock, fixed = null) {
+/** The mesh { pos, idx } within `err` metres, with fewer triangles. lock: its outer edge stays as it is, to be joined to its neighbour's. fixed: 1 on each vertex that stays. own: 1 on the ends of the folds it may keep, else those it has. */
+export function decimate(m, err, lock, fixed = null, own = null) {
   // Vertices at one point are made one first: meshoptimizer takes them for one, and would drop the face between two of them and leave a hole.
   const n = m.pos.length / 3, P = m.pos, one = same(P), a = new Float32Array(n), I = []
   for (let v = 0; v < n; v++) a[v] = clamp(P[v * 3 + 1], -SHORE[0], SHORE[0])
   for (let t = 0; t < m.idx.length; t += 3) { const [i, j, k] = [one[m.idx[t]], one[m.idx[t + 1]], one[m.idx[t + 2]]]; if (i !== j && j !== k && k !== i) I.push(i, j, k) }
   if (fixed) { fixed = fixed.slice(); for (let v = 0; v < n; v++) if (fixed[v]) fixed[one[v]] = 1 }
   else fixed = new Uint8Array(n)
-  const from = Uint32Array.from(I), own = sharp(P, from)
+  return compact(P, lock ? fewer(P, Uint32Array.from(I), a, err, true, fixed) : local(P, I, a, err, fixed, own))
+}
+/** What fewer() gives, worked out on the faces with a point free to go and those round them alone. */
+function local(P, I, a, err, fixed, own) {
+  const near = new Uint8Array(fixed.length), part = [], rest = [], to = new Int32Array(fixed.length).fill(-1), of = []
+  for (let t = 0; t < I.length; t += 3) if (!fixed[I[t]] || !fixed[I[t + 1]] || !fixed[I[t + 2]]) near[I[t]] = near[I[t + 1]] = near[I[t + 2]] = 1
+  for (let t = 0; t < I.length; t += 3) { const l = near[I[t]] || near[I[t + 1]] || near[I[t + 2]] ? part : rest; l.push(I[t], I[t + 1], I[t + 2]) }
+  if (!part.length) return Uint32Array.from(I)
+  for (let i = 0; i < part.length; i++) { const v = part[i]; if (to[v] < 0) { to[v] = of.length; of.push(v) } part[i] = to[v] }
+  const less = fewer(Float32Array.from({ length: of.length * 3 }, (_, i) => P[of[Math.floor(i / 3)] * 3 + (i % 3)]), Uint32Array.from(part), Float32Array.from(of, (v) => a[v]), err, false, Uint8Array.from(of, (v) => fixed[v]), own && Uint8Array.from(of, (v) => own[v]))
+  for (const v of less) rest.push(of[v])
+  return Uint32Array.from(rest)
+}
+/** The faces `from` of points P within `err` metres, with fewer of them. a: an attribute held with the shape. */
+function fewer(P, from, a, err, lock, fixed, own = null) {
+  const n = P.length / 3
+  own ??= sharp(P, from)
   let idx
   for (let i = 0; ; i++) {
     const [less] = Simplify.simplifyWithAttributes(from, P, 3, a, 1, [SHORE[1]], fixed, 0, err, lock ? ['ErrorAbsolute', 'LockBorder'] : ['ErrorAbsolute']), flat = unfold(P, less, UNFOLD.err * err, fixed, own), { left } = flat
@@ -33,7 +49,7 @@ export function decimate(m, err, lock, fixed = null) {
   }
   const rim = ends(from, n), open = ends(idx, n)
   for (let v = 0; v < n; v++) if (open[v] && !rim[v]) throw new Error(`v17 tiles: simplifying tore the mesh at ${P.slice(v * 3, v * 3 + 3)}`)
-  return compact(P, idx)
+  return idx
 }
 /** For each vertex, the first at its very point. */
 function same(P) {
@@ -58,9 +74,9 @@ export function floors({ pos, idx }) {
   return on
 }
 
-/** The mesh { pos, idx } with its heaviest tiles of `size` metres let go by a little more at a time, until none holds over `cap` triangles or the errors (m) are spent. keep: the vertices that stay. */
+/** The mesh { pos, idx } with its heaviest tiles of `size` metres (0: the whole of it is one) let go by a little more at a time, until none holds over `cap` triangles or the errors (m) are spent. keep: the vertices that stay. */
 export function lighten(m, size, cap, errs, keep = (m) => new Uint8Array(m.pos.length / 3)) {
-  const at = (P, I, t) => { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3]; return Math.floor((P[a] + P[b] + P[c]) / 3 / size) * 65536 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size) }
+  const at = (P, I, t) => { if (!size) return 0; const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3]; return Math.floor((P[a] + P[b] + P[c]) / 3 / size) * 65536 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / size) }
   for (const err of errs) {
     const { pos, idx } = m, n = new Map()
     for (let t = 0; t < idx.length; t += 3) { const k = at(pos, idx, t); n.set(k, (n.get(k) ?? 0) + 1) }
@@ -72,7 +88,8 @@ export function lighten(m, size, cap, errs, keep = (m) => new Uint8Array(m.pos.l
   return m
 }
 
-function compact(pos, idx) {
+/** The mesh of these faces, without the points none of them has. */
+export function compact(pos, idx) {
   const to = new Int32Array(pos.length / 3).fill(-1), P = [], I = new Uint32Array(idx.length)
   for (let i = 0; i < idx.length; i++) { const v = idx[i]; if (to[v] < 0) { to[v] = P.length / 3; P.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]) } I[i] = to[v] }
   return { pos: new Float32Array(P), idx: I }
