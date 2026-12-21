@@ -4,7 +4,7 @@ import { mulberry32 } from '../../sim/mathx.js'
 import { hash32 } from '../../sim/score.js'
 import { CONFIDANT, SWORN, WARM } from '../trust.js'
 import { PRONOUNS, dist, placeIndex } from './facts.js'
-import { CAPTORS, CHILD_NAMES, CLAIMS, CLUE_THINGS, ENDINGS, GIVERS, HOOKS, KIN, MOTIVES, MOMENTS, REWARDS, TRUTHS, TWIST_TEXT } from './vocab.js'
+import { CAPTORS, CHILD_NAMES, CLAIMS, CLUE_THINGS, ENDINGS, GIVERS, HOOKS, KIN, LIAR_WARNING, MOTIVES, MOMENTS, REWARDS, TRUTHS, TWIST_TEXT } from './vocab.js'
 
 const SALT = 7301
 /** Standing a people's own folk need before they give a stranger a lead or a hearing. */
@@ -201,6 +201,7 @@ function build(facts, player, places, rand, seed, hookId, truthId, town, skip, c
     exit: { id: 'world', afterMin },
     reward,
   }
+  if (liar) q.offer.push({ text: say(pick(rand, LIAR_WARNING[family])), mood: GIVERS[hook.giver].mood, moment: 'answer.hedge' })
   q.signature = signature(q)
   return q
 }

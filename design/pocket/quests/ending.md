@@ -16,7 +16,7 @@ Only the Rememberers can mend the keystone (bible §4), so you go down: the herm
 
 ## The mending
 
-Once you've earned them, the Rememberers tell you the whole truth at Fluent (bible §4 table): the keystone has been cracking since the Tearing, every Pocket opened leans on it, and both are true. Then they come up to the Vault, out of the dark for the first time in their history, and mend it.
+Once you've earned them, the Rememberers tell you what they know at Fluent (bible §4 table): the keystone has been cracking since the Tearing, every Pocket opened leans on it, and both are true. Then they come up to the Vault, out of the dark for the first time in their history, and mend it.
 
 **The mending is a binding, and a binding needs a warden.** That's the Bonewardens' true piece coming due: the seal was a sacrifice, not a lock. The last warden can finally let go and die, but **one living kin of the wardens has to stay in its place**: one of your six apexes, bound into the keystone, resting in the Fold outside of time, holding the door. Not dead. Still there, and gone anyway (blocks.md, How dark).
 

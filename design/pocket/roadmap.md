@@ -13,7 +13,7 @@ What is still to be done before Pocket is whole, and the checklist that proves t
 
 In this order. The facts, lines, situations and branching talks to build from are in [systems/talk-material.md](systems/talk-material.md).
 
-- [ ] **Port Aurora's new dialogue system** (`~/Sites/personal/aurora-game/design/51-dialogue.md`), once it has settled there: its engine, its UI and the sound of its overheard gossip. No dialogue tree is built before it. **What goes with the old engine:** the made-up versions of tips and lore (`tall` in `src/v2/talk/tips.js`, `lies` and `tales` in `lore.js`), since nobody lies to you.
+- [ ] **Port Aurora's new dialogue system** (`~/Sites/personal/aurora-game/design/51-dialogue.md`), once it has settled there: its engine, its UI and the sound of its overheard gossip. No dialogue tree is built before it. **What goes with the old engine:** the made-up versions of tips and lore (`tall` in `src/v2/talk/tips.js`, `lies` and `tales` in `lore.js`), since nobody lies to you in ordinary talk. Myths about what caused the Corruption stay, as beliefs.
 - [ ] **Creature handlers can be asked** what each type is for, what a creature of yours is missing, and what the marks on the old doors mean.
 - [ ] **People bring it up unasked** now and then, with experiences, opinions and questions, set off by what is true of you: a fight lost to the wrong element, no Ward in the party, a door seen and not opened.
 
@@ -65,6 +65,14 @@ For the Old Ones:
 - [ ] Standing stones, leaning and half sunk
 - [ ] The Vault's hall, dressed
 - [ ] The relic the first Pocket was copied from, at the first village's enchanter
+
+## Punching down draws a predator
+
+Optional, after the content placer. Defeat 3 wild creatures in a row that are each 10 or more levels under your fighter, and there is a 20% chance that a powerful predator comes to get even (00-requirements.md, Wish list, has the ruling).
+
+- [ ] **The count and the roll** when a wild fight is won.
+- [ ] **The predator**: 4th or 5th tier, 2 to 10 levels above your fighter, set down somewhere you can be reached from within 100 m.
+- [ ] **Its hunt**: it wanders gradually and at random, leaning your way, and roars from time to time so that you hear it coming.
 
 ## The world's checklist
 

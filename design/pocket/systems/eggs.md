@@ -49,11 +49,20 @@ You learn caretaking exists from people in town: some mention that a found egg c
 | Outcome | What you find |
 |---|---|
 | **Hatched** | Your hatchling, waiting |
-| **Swapped** | A hatchling from a less valuable egg, handed over as if it were yours. Never announced |
-| **Kept** | They won't give it back, or they've gone and taken it with them |
-| **Failed** | It never hatched: they didn't know what it needed |
+| **Swapped** | A hatchling from a less valuable egg, handed over as if it were yours, with a story |
+| **Kept** | No egg and no hatchling, only a story; or they've gone and taken it with them |
+| **Failed** | It never hatched: they didn't know what it needed. They say so, and show you the shell |
 
-A swap puts in an egg whose family's first form is no higher a tier than yours, from the same biome where one exists, so it's plausible. Clues stay for the player who paid attention: the shell you remember, what the egg needed, what the parents were (bible §6). A creature parent can't swap an egg; only a caretaker has your things in reach.
+A swap puts in an egg whose family's first form is no higher a tier than yours, from the same biome where one exists, so it's plausible. A creature parent can't swap an egg; only a caretaker has your things in reach.
+
+**A keeper never admits to a swap or to keeping an egg, but it must feel like a scam and never like a bug** (Topher, 2026-12-21):
+
+- **Before:** neighbours insinuate about a keeper who is likely to cheat you, and only about one who really is. They say what they've noticed, never that it's theft.
+- **On your return:** an honest keeper hands the hatchling over in a line. A crooked one explains too much, unasked, and the story has holes in it.
+- **Pressed:** they patch one hole with another, then take offence. Nothing you say proves it, and you go away grumbling.
+- **After:** the neighbours aren't surprised. The clues are the ones you brought: the shell you remember, what the egg needed, what the parents were (bible §6).
+
+Lines: [talk-material.md](talk-material.md) "The egg keeper's story".
 
 ### Who to trust
 

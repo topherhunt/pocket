@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs'
 import { ACTS, PEOPLES } from '../src/pocket/trust.js'
 import { available, composeQuest, fill, leadOpen, newRun, step, validateQuest } from '../src/pocket/quests/compose.js'
 import { ITEMS } from '../src/pocket/items/index.js'
-import { neutralPlayer, sampleFacts, validateFacts } from '../src/pocket/quests/facts.js'
-import { CLAIMS, ENDINGS, HOOKS, MOMENTS, REWARDS, TRUTHS } from '../src/pocket/quests/vocab.js'
+import { PRONOUNS, neutralPlayer, sampleFacts, validateFacts } from '../src/pocket/quests/facts.js'
+import { CLAIMS, ENDINGS, HOOKS, LIAR_WARNING, MOMENTS, REWARDS, TRUTHS } from '../src/pocket/quests/vocab.js'
 
 let failures = 0
 const check = (ok, label, detail = '') => {
@@ -55,6 +55,8 @@ check(seen((q) => q.truth).size >= Object.keys(TRUTHS).length - 2, 'nearly every
 const outcomes = seen((q) => Object.values(q.endings).map((e) => e.outcome).join()) && new Set(all.flatMap(({ q }) => Object.values(q.endings).map((e) => e.outcome)))
 check(['happy', 'bitter', 'changed', 'forgotten', 'out-of-reach', 'betrayal'].every((o) => outcomes.has(o)), 'endings span happy, bitter, changed, forgotten, out of reach and betrayal (loss without corpses)', [...outcomes].join(' '))
 check(all.filter(({ q }) => q.complications.includes('conflicting') && new Set(q.leads.filter((l) => l.place !== null).map((l) => l.place)).size >= 2).length > 100, 'conflicting quests carry leads naming different places')
+const warns = ({ q }) => LIAR_WARNING[q.family].some((w) => q.offer.at(-1).text === fill(w, { town: q.town.name, him: q.subject === null ? undefined : PRONOUNS[q.subject.pronoun].him }))
+check(Object.values(LIAR_WARNING).flat().every((w) => /lying|\blie\b/.test(w)) && all.every((x) => warns(x) === x.q.leads.some((l) => l.reliability === 'lie')), 'a quest with a lying witness says in its offer that somebody is lying, and no other quest does', `${all.filter(warns).length} of ${all.length}`)
 check(seen((q) => q.complications.join('+')).size >= 10, 'complications combine: ten or more distinct sets')
 
 // Deterministic, and sensitive to the seed and the world.

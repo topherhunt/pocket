@@ -48,7 +48,7 @@ A won fight lasts about 3 rounds, because a basic hit takes 1/`HITS` (10) of an 
 
 Levels a lower tier needs for an even fight, as built (tier stats `H 1, C 1.1, S 1.2, F 1.35, A 2.1`, clamp 16), neutral elements: H on F 9, F on A 6, H on A 15. So L36 F v L30 A is about fair.
 
-Taming an apex, F F F F S S with three out (tries to tame / creatures lost a try): level with it 20 / 5.1, two over 4.8 / 3.1, four over 2.5 / 0.8, six over 2.3 / 0.3, eight over 2.5 / 0.1. Past about +6 tries stop falling and only the cost does. Sixteen under stays out of reach (`check-pocket-taming`).
+Taming an apex with a noble team of six F and S, three with the elemental edge sent first and three out at a time (tries to tame / creatures lost a try): two under it 4.5 / 3.0, level 3.4 / 1.6, two over 2.5 / 0.8, four over 2.1 / 0.3, eight over 2.1 / 0. With no edge, two over is 3.5 / 2.3. An apex's wildness of 30 caps each try at 48%, so more levels never bring it below about 2 tries, only lower the cost. Sixteen under stays out of reach (`check-pocket-taming`).
 
 ## Earning levels
 

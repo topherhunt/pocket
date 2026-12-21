@@ -339,7 +339,7 @@ export class Director {
     b.hp = this.hpAt(id, k)
     a.flash = 1
     if (b.hp > 0) a.play('hit', 1.15)
-    this.sound.call(a, 'hurt')
+    this.sound.cry(a, 'hurt')
     const d = Math.min(0.9, 0.18 + 1.6 * hard * Math.max(0, was - b.hp) / b.maxHp) / Math.max(1, a.size * 0.7)
     this.tween(0.6, (t) => { const s = d * Math.sin(Math.min(1, t * 1.15) * Math.PI) * (1 - 0.4 * t); a.push.x = away.x * s; a.push.z = away.z * s; a.lift = 0.35 * d * Math.sin(Math.min(1, t * 2) * Math.PI) }).then(() => { a.push.x = a.push.z = a.lift = 0 })
   }
@@ -353,14 +353,14 @@ export class Director {
     const own = this.barsOf(id), name = (o) => this.called(o), struck = new Map()
     if (told) this.panel.note(used(name(id), move.name), id !== FOE)
     own.stamina = Math.max(0, own.stamina - move.cost)
-    this.sound.call(from, 'roar')
+    this.sound.cry(from, 'roar')
     await this.wait(0.18)
     const clip = from.play('attack')
     if (move.power > 0) this.tween(0.75, (k) => { const s = (move.element === 'Water' ? 0.15 : 0.45) * (k < 0.35 ? -0.4 * Math.sin((k / 0.35) * Math.PI) : Math.sin(((k - 0.35) / 0.65) * Math.PI)); from.push.x = away.x * s; from.push.z = away.z * s; from.tilt = (k < 0.35 ? 0.14 : -0.12) * Math.sin(k * Math.PI) }).then(() => { from.push.x = from.push.z = from.tilt = 0 })
     this.wait(clip).then(() => { if (from.now.name === 'attack') from.play('idle') })
     await this.wait(0.32)
     const fx = this.fx.play(move, type, from, to, miss), [cast, land] = fx.sounds, crit = group.some(({ e }) => e.crit), deep = crit || group.some(({ e }) => e.x > 1)
-    if (cast) this.sound.play(cast, from.heart, { gain: 0.9, rate: 0.9 + 0.2 * Math.random() })
+    if (cast) this.sound.play(cast, from.heart, { gain: 0.9 })
     if (miss) this.wait(fx.hit * 0.75).then(() => this.dodge(to, away))
     await this.wait(fx.hit)
     if (land) this.sound.play(land, to.heart, { gain: miss ? 0.5 : deep ? 1.3 : 1, rate: crit ? 0.8 : 1 })
@@ -380,7 +380,7 @@ export class Director {
         const b = this.barsOf(e.target), s = e.type === 'sleep' ? 'sleep' : e.status ?? e.effect
         if (s === 'heal') { b.hp = this.hpAt(e.target, k); this.actorOf(e.target).flash = 0.7 } else if (s !== 'fear' && !b.status.includes(s)) b.status = [...b.status, s]
         if (e.type === 'sleep') this.actorOf(e.target).play('sleep')
-        else if (type === 'hinder' && e.target !== id) { this.actorOf(e.target).play('hit', 0.9); this.sound.call(this.actorOf(e.target), 'hurt') }
+        else if (type === 'hinder' && e.target !== id) { this.actorOf(e.target).play('hit', 0.9); this.sound.cry(this.actorOf(e.target), 'hurt') }
       } else if (e.type === 'stage') this.fx.halo(this.actorOf(e.target), e.to > e.from ? 0xffd76a : 0x8f5a5a)
       else if (e.type === 'wake') { const a = this.actorOf(e.id); if (a.now.name === 'sleep') a.play('idle') }
       else if (e.type === 'spent' || e.type === 'feared') { await this.wait(0.35); await this.fall(e.id, e.type) }

@@ -13,7 +13,7 @@ const check = (ok, what, detail = '') => { console.log(`  ${ok ? 'ok  ' : 'FAIL'
 const SEEDS = 300
 const forms = (tier) => Object.keys(FORMS).filter((f) => FORMS[f].tier === tier)
 
-// One creature comes out against a lone foe (combat.md, Who fights); the rest wait on the bench.
+// A duel: one creature out at a time, the rest waiting on the bench.
 function attempt(six, wild, seed, intent = 'tame') {
   const fight = startFight({ seed, players: [{ id: 'p', side: 'A', stance: intent === 'ruthless' ? 'ruthless' : 'noble', freeSlot: true, six, out: [six[0].id] }], wild: [wild] })
   playOut(fight, new Map([['p', intent]]))
@@ -34,18 +34,23 @@ function measure(tp, tw, gap, { n = 3, lp = 33, intent = 'tame' } = {}) {
   return { rate, tries: rate === 0 ? Infinity : 1 / rate, rounds: won.length === 0 ? NaN : won.reduce((t, r) => t + r.rounds, 0) / won.length, lost: runs.reduce((t, r) => t + r.lost, 0) / SEEDS, allRounds: runs.reduce((t, r) => t + r.rounds, 0) / SEEDS, killed: runs.filter((r) => r.killed).length / SEEDS, finished: runs.filter((r) => r.finished).length / SEEDS, hpLeft: won.length === 0 ? NaN : won.reduce((t, r) => t + r.hpLeft, 0) / won.length }
 }
 
-// A team of six a few levels over an apex, the rest of it seasoned or formidable, with three out.
-function apexTries(gap, L = 50) {
-  const A = forms('A')
+// How hard `a`'s best element hits `b`, over how hard `b`'s hits back: above 1 it has the edge, at 1 they are even.
+const reach = (a, b) => Math.max(...FORMS[a].elements.map((e) => matchup(e, FORMS[b].elements)))
+const edge = (a, b) => reach(a, b) / reach(b, a)
+
+/** Topher's benchmark for an apex (00-requirements "Taming an apex is a team effort"): `team` non-apexes averaging `gap` levels over it, noble, `strong` of them with the elemental edge and sent first, the rest even with it. */
+function apexTries(gap, { team = 6, strong = 3, out = 3, L = 50, seeds = 420 } = {}) {
+  const A = forms('A'), P = [...forms('F'), ...forms('S')], spread = [2, 1, 0, 0, -1, -2]
   let tamed = 0, lost = 0
-  for (let s = 1; s <= SEEDS; s++) {
-    const six = ['F', 'F', 'F', 'F', 'S', 'S'].map((t, k) => { const P = forms(t); return fighter(`c${k}`, P[(s * 3 + k * 5) % P.length], L + gap, { respect: 70 }) })
-    const fight = startFight({ seed: s, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six, out: six.slice(0, 3).map((c) => c.id) }], wild: [fighter('w', A[(s * 7) % A.length], L, {})] })
+  for (let s = 1; s <= seeds; s++) {
+    const w = A[s % A.length], better = P.filter((f) => edge(f, w) > 1.01), even = P.filter((f) => Math.abs(edge(f, w) - 1) < 0.01)
+    const six = Array.from({ length: team }, (_, k) => { const from = k < strong ? better : even; return fighter(`c${k}`, from[(s * 3 + k * 5) % from.length], L + gap + (team === 6 ? spread[(k + s) % 6] : 0), { respect: 70 }) })
+    const fight = startFight({ seed: s, players: [{ id: 'p', side: 'A', stance: 'noble', freeSlot: true, six, out: six.slice(0, out).map((c) => c.id) }], wild: [fighter('w', w, L, {})] })
     playOut(fight, new Map([['p', 'tame']]))
     tamed += fight.log.some((e) => e.type === 'tamed') ? 1 : 0
     lost += [...fight.creatures.values()].filter((c) => c.owner === 'p' && c.gone === 'spent').length
   }
-  return { tries: SEEDS / Math.max(1, tamed), lost: lost / SEEDS }
+  return { tries: seeds / Math.max(1, tamed), lost: lost / seeds }
 }
 
 console.log('one attempt, party of 3 at L33 with one out, same tier (S), one wild creature, no potions')
@@ -71,11 +76,17 @@ check(at(23).rate === 0 && at(23).lost >= 1.9 && at(23).allRounds <= 6, 'L56 aga
 check(measure('S', 'S', 23, { n: 6 }).rate === 0, 'a full six at L33 cannot tame an L56 either')
 check(measure('C', 'F', 0).rate <= 0.02, 'a humble party cannot tame a tier F foe of its own level: its stats fall short', `${(measure('C', 'F', 0).rate * 100).toFixed(1)}%`)
 check(measure('S', 'S', -8, { intent: 'ruthless' }).rate === 0, 'fighting ruthless never tames')
-const apexAt = new Map([0, 2, 4].map((g) => [g, apexTries(g)]))
-check(apexAt.get(4).tries <= 3.2, 'a team four levels over an apex tames it in a couple of retries', `${apexAt.get(4).tries.toFixed(1)} tries`)
-check(apexAt.get(4).lost >= 0.7, 'and each try costs the team creatures', `${apexAt.get(4).lost.toFixed(1)} lost`)
-check(apexAt.get(0).tries > apexAt.get(4).tries, 'an apex at your own level is harder than one you outlevel', `${apexAt.get(0).tries.toFixed(1)} v ${apexAt.get(4).tries.toFixed(1)} tries`)
-check(apexTries(-16).tries > 50, 'an apex sixteen levels over the team stays out of reach', `${apexTries(-16).tries.toFixed(0)} tries`)
+
+console.log('an apex at L50: a noble team of six, three of them with the elemental edge, three out')
+const apexAt = new Map([-2, 0, 2, 4, 8].map((g) => [g, apexTries(g)]))
+for (const [gap, r] of apexAt) console.log(`  ${String(gap).padStart(3)} levels over it: ${r.tries.toFixed(1)} tries, ${r.lost.toFixed(1)} creatures lost a try`)
+const bench = apexAt.get(2), even = apexTries(2, { strong: 0 }), alone = apexTries(2, { team: 1, strong: 1, out: 1 }), far = apexTries(-16)
+check(bench.tries >= 1.7 && bench.tries <= 2.7, 'a team of six, two levels over an apex and half with the edge, tames it in about 2 tries', `${bench.tries.toFixed(1)} tries`)
+check(bench.lost >= 0.5 && apexAt.get(8).lost < 0.2, 'which costs it creatures, unless it is far over the apex', `${bench.lost.toFixed(1)} lost, ${apexAt.get(8).lost.toFixed(1)} at eight over`)
+check(even.tries > bench.tries * 1.2 && even.lost > bench.lost * 2, 'a team with no elemental edge has it harder', `${even.tries.toFixed(1)} tries, ${even.lost.toFixed(1)} lost`)
+check(alone.tries > 20, 'one creature alone, edge and all, is no match for it', `${alone.tries.toFixed(0)} tries`)
+check(apexAt.get(-2).tries > apexAt.get(0).tries && apexAt.get(0).tries > bench.tries, 'the higher the apex, the harder', `${apexAt.get(-2).tries.toFixed(1)}, ${apexAt.get(0).tries.toFixed(1)}, ${bench.tries.toFixed(1)}`)
+check(far.tries > 50, 'an apex sixteen levels over the team stays out of reach', `${far.tries.toFixed(0)} tries`)
 
 // The party that tamed one in a playthrough, with the kit that blinded, rooted and slept it for 28 turns.
 const party = () => [['Sproutfawn', 28], ['Mirenymph', 37], ['Kindlekit', 33], ['Ashwing', 25], ['Cliffscuttle', 28]].map(([form, level], i) => fighter(`c${i}`, form, level, { respect: 70 }))

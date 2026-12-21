@@ -16,7 +16,7 @@ Exit       { condition (a verb's outcome, or the world moving first), next segme
 ```
 
 - **Truths are rolled at the hook's birth**, from SEED plus world state (who lives nearby, which creatures nest where, which seeds are uncleared, what the player has already done). Every client rolls the same truths, so netplay players share one quest.
-- **Evidence is how you learn the truth**, and it lies the way §4's testimony does: most of it is chaff, some is stale (true when it was said), some is a lie with a motive. Evidence lives in the world as NPC facts, physical clues and creature behaviour. The menu's **Quests tab** lists each open hook in one line (`{town}: {name} is missing`) so you remember it exists, and never says what to do next.
+- **Evidence is how you learn the truth**, and it misleads the way §4's testimony does: most of it is chaff, some is stale (true when it was said), and in a quest framed as a whodunit from the start, some is a lie with a motive. Evidence lives in the world as NPC facts, physical clues and creature behaviour. The menu's **Quests tab** lists each open hook in one line (`{town}: {name} is missing`) so you remember it exists, and never says what to do next.
 - **Exits fan out.** Each truth leads somewhere else: a person missing in the forest can turn into a Mirefolk paddock, a cave, a wreck or a seed. A segment can also end because **the world got there first**: someone else found them, the egg hatched, the corruption spread.
 - **Every outcome is an event in the trust log** (bible §5): who saw what you did decides what the quest cost or earned you, and with whom. A quest done unseen is a quest only you know you did.
 
@@ -64,7 +64,7 @@ Any segment can carry one or more of these. They're rolled with the truth, so a 
 |---|---|
 | **Someone else is on it** | A rival tamer, a searcher doing it badly, a people with its own reasons. Outside towns travelers fight travelers and loot the loser (bible decided list), so a rival can become a fight |
 | **The asker is wrong** | About what happened, who did it, or what they want. Not lying, just wrong |
-| **The asker is lying** | With a motive the evidence can uncover |
+| **The asker is lying** | With a motive the evidence can uncover. Someone else in town doubts the story aloud before you set out, so you go in knowing |
 | **The object is alive** | The thing you're returning has opinions: a child who won't come, an egg whose parents follow, a creature that won't stay sealed calm |
 | **A clock is running** | Incubation, a seed's spread, nightfall, a storm |
 | **It crosses a people** | The answer lives in another people's territory, so it needs their language, their trust, or getting in unseen |

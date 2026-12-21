@@ -1,6 +1,6 @@
-# What people say about moves and elements
+# What people say
 
-Material for the dialogue trees: facts, opinions, situations and branching talks about move types, element matchups and the Old Ones' doors. **Nothing here is built, and every line is a draft for Topher to cut.** The system that will carry it is Aurora's new one (`~/Sites/personal/aurora-game/design/51-dialogue.md`), ported to Pocket first ([../roadmap.md](../roadmap.md) "People explain move types"). Until then the game teaches through [tips.md](tips.md).
+Material for the dialogue trees: facts, opinions, situations and branching talks about move types, element matchups and the Old Ones' doors, with the Corruption's myths and the crooked egg keeper at the end. **Nothing here is built, and every line is a draft for Topher to cut.** The system that will carry it is Aurora's new one (`~/Sites/personal/aurora-game/design/51-dialogue.md`), ported to Pocket first ([../roadmap.md](../roadmap.md) "People explain move types"). Until then the game teaches through [tips.md](tips.md).
 
 ## The shape it is written for
 
@@ -9,7 +9,7 @@ From Aurora's design, so these port without rewriting:
 - **They come to you:** a LEAD, your REPLY (3 or 4 whole sentences: one pleases, one is neutral, one may insult), their REACTION, then the OPEN FLOOR, or anger and one try at an apology.
 - **You go to them:** a GREETING, then the open floor: at most six things to say.
 - **Six temperaments:** proud, gruff, shy, boastful, kind, jolly. The same reply lands differently on each. An insult always makes sense in hindsight, and at least one reply is safe.
-- **If someone says it, it is true right now and you could go and find it.** Nobody lies to you or makes things up; plenty of them don't know ("People who don't know", below). Every lead below names the state that lets it be said. `{braces}` are filled from the world: a real creature of yours, a real person of that town, a real door.
+- **If someone says it, it is true right now and you could go and find it.** Plenty of them don't know ("People who don't know", below). The exceptions are myths, a whodunit's lying witness and a crooked egg keeper, and in each you can know what you're listening to. Every lead below names the state that lets it be said. `{braces}` are filled from the world: a real creature of yours, a real person of that town, a real door.
 - A line earns its place with a joke, a feeling or a fact, and gives one answer at a time.
 
 The tone is Pocket's ([../01-tone.md](../01-tone.md)): creatures are animals, magic is a little frightening, and nobody talks like a manual. No one says "Afflict" when "make it sick" will do, except a handler, whose trade words they are.
@@ -93,7 +93,7 @@ A speaker says only the ones true to where they live: the canyon line in the can
 
 ## People who don't know
 
-People differ widely in how useful they are, and never in how truthful. A flaky one hems and haws, says they don't know, or says something plainly wrong and takes it back in the same breath. Most then point you to someone else, who must be real, reachable and know the answer. A wrong thing is never left standing when the talk moves on.
+In ordinary talk, people differ widely in how useful they are and never in how truthful. A flaky one hems and haws, says they don't know, or says something plainly wrong and takes it back in the same breath. Most then point you to someone else, who must be real, reachable and know the answer. A wrong thing is never left standing when the talk moves on.
 
 | How | Lines |
 |---|---|
@@ -300,7 +300,7 @@ After the theory, the open floor offers a follow-up that is never "you're wrong"
 2. "Is it written on any of them?" -> "There is a place on the shelf where that tablet goes." / "And the tablet?" / "It is a very good place."
 3. Only when they think well of you, and never in so many words: "We kept the name for what we do. It is a good name. Ask me something else."
 
-What they do know, they say flatly and without the flourish. That difference is how you learn to hear the other thing.
+What they do know (the keystone, that it has been cracking since the Tearing, how to mend it), they say flatly and without the flourish. That difference is how you learn to hear the other thing.
 
 ## Other people, one thing each
 
@@ -341,6 +341,57 @@ Neither side is wrong, so two people in one town can hold both, each naming the 
 - Is frightening something off a win?
 - Leave a creature the moves it came with, or teach it new ones.
 - Is it fair to tame a thing that was asleep?
+
+## What caused the Corruption
+
+Everyone has an answer, says it outright, and believes it. Two people in one town should hold different ones and know it, which is how you learn that these are myths. **A myth only ever explains why.** Where the Corruption is, what it does to a beast and how to stay clear of it are ordinary talk, and true.
+
+| Who | Lines |
+|---|---|
+| Innkeeper | "The gods are angry. They've been angry since the new roof." |
+| Farmer | "It's a curse. Ask {name} whose. {Name} will say it's mine." |
+| Fisher | "The sea did it. The sea's been waiting." |
+| Guard | "It's the Unlit. Nobody's ever seen one, which tells you everything." |
+| Miner | "We dug too deep. Not me. The other shift." |
+| Skald | "The sky was wounded once, and this is the scab. I didn't make that up. I wish I had." |
+| Child | "My brother stepped on a grave." |
+| Tired of it | "Gods, curses, foxes. It's black and it's in my barley." |
+
+## The egg keeper's story
+
+For a keeper who swaps your egg or keeps it ([eggs.md](eggs.md) "Leaving it with a caretaker"). They never admit it, no reply catches them out, and the scam should be funnier than it is infuriating.
+
+**Before you leave it: what the neighbours let slip.** Only about a keeper who really is likely to cheat you. Each says what they've noticed and stops there.
+
+- "Leaving it with {keeper}? Mm. I'd have a good look at it first. So you'd know it again."
+- "{Keeper}'s very good with eggs. Very fond of them. *Very* fond."
+- "I'm not saying anything. I'm saying draw a picture."
+- "Nice man. I count my hens after."
+
+**Swapped: too much explaining.** An honest keeper says "Here you are. It bites." A crooked one starts before you've sat down:
+
+> **{Keeper}**: "Now, before you say anything, they do shrink."
+>
+> - "It was blue." -> "It was blue because it was *cold*."
+> - "It was twice that size." -> "That's mostly air. People don't know that about eggs."
+> - "That isn't mine." -> "It looked at me and said your name." / "It can't talk." / "Well, not *now*."
+
+Pressed again, whichever you chose: "I sat up four nights with that egg." / "You had it for two." / "They were long nights. Are you calling me a thief? In front of it?" *(and that's the end of the talk)*
+
+**Kept: no egg at all.**
+
+- "Hatched, looked round, opened the door and left." / "It opened the door." / "I was as surprised as you." *(Something behind the curtain sneezes.)*
+- "A fox had it." / "Your door was shut." / "It was a very patient fox."
+- "What egg?" / "The one I gave you." / "Oh, *that* egg. No."
+
+**The peoples do it their own way.**
+
+- **Mirefolk breeder**, unhurried: "The shell misled you. Shells do." / "I know what I left." / "You know what you *saw*. I have done this for sixty years."
+- **Leafkin**, delighted: "Same one! Same one! It was only being big for a joke."
+
+**After: nobody is surprised.** "Ah. The fox." / "You know about the fox?" / "Everyone knows about the fox."
+
+**Failed is never played this way.** It's honest and quiet, and the shell is on the table: "It went cold the second night. I tried it by the fire. I'm sorry. I didn't know what it wanted."
 
 ## To settle
 

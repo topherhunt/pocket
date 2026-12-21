@@ -2,6 +2,8 @@
 import { RATE, bell, hiss, lerp, tone } from './synth.js'
 
 const DIR = '/sounds/'
+const CRIES = 0.5 // how often a creature calls out as it attacks or is hit
+const VARY = 0.15, VOICE_VARY = 0.1 // how far a sound's rate strays, up or down, each time it plays
 
 // name -> [seconds, () => (t) => sample]
 const MADE = {
@@ -25,6 +27,7 @@ export class Sound {
     this.buffers = new Map()
     this.speed = 1 // slow motion drags the sound down with it
     this.played = [] // names, newest last: what the check reads
+    this.strayed = new Map() // name -> how far its rate strayed last time, -1 to 1
     const wake = () => this.ctx.resume()
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake)
   }
@@ -47,8 +50,9 @@ export class Sound {
     return this.buffers.get(name)
   }
 
-  /** Plays `name` at `pos`, or all round her when that is null; `cut` ends it early (s). */
-  async play(name, pos = null, { gain = 1, rate = 1, cut = 0 } = {}) {
+  /** Plays `name` at `pos`, or all round her when that is null; `cut` ends it early (s). A placed sound's rate strays by up to `vary`, never close to where it was last time. */
+  async play(name, pos = null, { gain = 1, rate = 1, cut = 0, vary = pos ? VARY : 0 } = {}) {
+    if (vary) rate *= (1 + vary) ** this.stray(name)
     this.played.push(name)
     if (this.played.length > 200) this.played.splice(0, 100)
     const buffer = await this.get(name)
@@ -67,12 +71,23 @@ export class Sound {
     if (cut) src.stop(ctx.currentTime + cut / this.speed)
   }
 
+  stray(name) {
+    const last = this.strayed.get(name)
+    let s
+    do s = 2 * Math.random() - 1; while (last !== undefined && Math.abs(s - last) < 0.4)
+    this.strayed.set(name, s)
+    return s
+  }
+
+  /** The call of a creature that attacks or is hit, which it makes only some of the time. */
+  cry(actor, mood) { if (Math.random() < CRIES) this.call(actor, mood) }
+
   /** `actor`'s own voice, as it attacks or notices, is hurt, or slinks off. */
   call(actor, mood) {
     const voice = this.calls[actor.form.toLowerCase()]
     if (!voice) throw new Error(`call: ${actor.form} has no voice`)
     const [gain, rate, cut] = { roar: [1.1, 1, 0], hurt: [0.9, 1.28, 0.45], whimper: [0.6, 1.45, 0.8], faint: [0.9, 0.72, 0] }[mood]
-    return this.play(`/${voice.hero}`, actor.heart, { gain, rate: rate * (0.96 + 0.08 * Math.random()), cut })
+    return this.play(`/${voice.hero}`, actor.heart, { gain, rate, cut, vary: VOICE_VARY })
   }
 
   listen(eye, look) {

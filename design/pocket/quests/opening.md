@@ -34,7 +34,7 @@ The conversation is a welcome and a tutorial without feeling like either. Its ru
 - **The spine is three short exchanges** and takes under a minute: who he is and what happened, the Pocket, letting the creature out. Every line is something a shaken man on a beach would actually say: practical, short, a little raw.
 - **Everything else is optional,** a list of things you can ask, always open, never pushed. Each answer is two or three lines with a "tell me more" for depth. Topics you've heard are marked, and he never quizzes you.
 - **Every exchange has a way out** ("Later." / "I'll look around."). You can come back to him at the log, and later at the hut, and pick up the questions where you left off.
-- **He tells you what he knows and admits what he doesn't** (`systems/tips.md` "Nobody lies").
+- **He tells you what he knows and admits what he doesn't** (`systems/tips.md` "Nobody lies in ordinary talk").
 
 **The spine.**
 

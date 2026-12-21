@@ -244,6 +244,12 @@ export const CLAIMS = {
     belief: ['{place}, I think.', 'I would start at {place}.'],
   },
 }
+/** What the giver ends the offer on when one of the leads is a lie (compose.js `liar`): that somebody is lying, never who. */
+export const LIAR_WARNING = {
+  person: ['Ask around and you will hear different stories. Somebody in {town} is lying about {him}, and I cannot tell who.', 'They do not all tell it the same way, and one of them is lying to me. I can feel it. Do not trust the first answer you get.'],
+  thing: ['Ask around, but be careful. Somebody in {town} is lying about this, and I have not worked out who.', 'You will hear more than one story about it. They cannot all be true, and one of them is a plain lie.'],
+  direct: ['You will hear more than one side of this, and somebody in {town} is lying. I wish I knew who.', 'Do not believe the first person you ask. One of them is lying, and doing it well.'],
+}
 export const CLUE_THINGS = ['scarf', 'boot', 'basket', 'knife', 'satchel', 'glove']
 
 /** The twists a reveal may take (compose.js `TWISTS` carries the logic; these are the texts). */

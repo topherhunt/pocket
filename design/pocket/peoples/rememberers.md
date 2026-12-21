@@ -33,7 +33,7 @@ Concentric grooves made to be read by touch, cut into stone tablets and walls, i
 
 ## What they won't admit
 
-They pride themselves on remembering, and much of it they don't remember: why the Old Ones did things as they did, such as the two marks on every door, and how they themselves came to be. They have confident theories instead, skirt the question of how they know, and are too proud to admit the gap (Topher, 2026-12-21). Lines and a branching talk: `../systems/talk-material.md` "Why two marks?". How this sits with the "whole truth" their elder tells is open (`../00-requirements.md` C104).
+They pride themselves on remembering, and much of it they don't remember: why the Old Ones did things as they did, such as the two marks on every door, and how they themselves came to be. They have confident theories instead, skirt the question of how they know, and are too proud to admit the gap (Topher, 2026-12-21). Lines and a branching talk: `../systems/talk-material.md` "Why two marks?". **What they do know, they say flatly:** the keystone, that it has been cracking since the Tearing, and how to mend it.
 
 ## NPC types
 
@@ -43,7 +43,7 @@ The hermit who teaches their tongue is a human character (`../quests/shipmate.md
 |---|---|---|
 | Listener | Their witnesses: they hear what they can't see, so in their halls being heard counts as being seen (proposal); light anywhere near them is the bad way in | bare, sash; `rememberer/lean-listen` |
 | Scholar | Keeps the tablets and the craft. One heretic scholar who wants the Fold opened wider is the **decoy**, and her word damns you (`../quests/spine.md`) | tablet harness, a tablet held in both hands; `rememberer/read-touch` |
-| Elder | The **leader** who tells the whole truth at Fluent (Topher; the spine names no leader yet) | rings at both wrists; `rememberer/stand` |
+| Elder | The **leader** who tells the truth about the keystone at Fluent (Topher; the spine names no leader yet) | rings at both wrists; `rememberer/stand` |
 | Stranded stranger | A Rememberer living in the unlit back halls of the Bonewardens, where fire is already forbidden (proposal) | the same; `rememberer/lean-listen` |
 
 ## Engine

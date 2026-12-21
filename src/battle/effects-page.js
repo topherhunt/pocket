@@ -61,13 +61,13 @@ function start() {
   fx.clear()
   const [a, b] = back ? [foe, own] : [own, foe], to = ['self', 'ally'].includes(now.move.target) ? a : b
   for (const o of [a, b]) { o.play('idle'); Object.assign(o.push, { x: 0, z: 0 }) }
-  if (!silent) sound.call(a, 'roar')
+  if (!silent) sound.cry(a, 'roar')
   after(0.18, () => a.play('attack'))
   after(0.5, () => {
     const { hit, done, sounds: [cast, land] } = fx.play(now.move, now.type, a, to, miss)
     now.hit = hit; now.done = done
     if (cast && !silent) sound.play(cast, a.heart, { gain: 0.9 })
-    after(hit, () => { if (land && !silent) sound.play(land, to.heart, { gain: miss ? 0.5 : 1 }); if (to !== a && !miss) { to.play('hit', now.move.power > 0 ? 1.15 : 0.9); if (now.move.power > 0) to.flash = 1; if (!silent) sound.call(to, 'hurt') } })
+    after(hit, () => { if (land && !silent) sound.play(land, to.heart, { gain: miss ? 0.5 : 1 }); if (to !== a && !miss) { to.play('hit', now.move.power > 0 ? 1.15 : 0.9); if (now.move.power > 0) to.flash = 1; if (!silent) sound.cry(to, 'hurt') } })
     after(0.6, () => { a.play('idle') })
     after(hit + 0.7, () => { to.play('idle') })
     after(done + REST_S, () => { if (tour) show(tour[(tour.indexOf(now.move.name) + 1) % tour.length]); else start() })

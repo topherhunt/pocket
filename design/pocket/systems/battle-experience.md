@@ -75,7 +75,9 @@ There is an effect for each element and move type, 34 pairs in all, and `battle-
 
 ## Sound
 
-- **Each attack makes three sounds**: the attacker's call, the attack itself (the water surging), and the defender's grunt or whimper as it is hit.
+- **An attack makes up to three sounds**: the attacker's call, the attack itself (the water surging), and the defender's grunt or whimper as it is hit. Each of the two creatures calls out only half the time (`CRIES`, `src/battle/sound.js`), so it is less predictable. Entering, noticing you, breaking free, fainting and slinking off always have their call.
+- **No sound in the world plays the same way twice running**: its rate strays by up to 15% each time, a creature's voice by 10%, and never lands close to where it was last time.
+- **The moves' own sounds need replacing**: many feel artificial, ill-fitting or repetitive (wish list).
 - **Attack sounds can be shared widely. Creature voices mostly can't**: each has to fit and reflect that creature's size, kind and personality. To start, every creature has an attack call of its own, and hurt sounds and whimpers are shared within an evolution line, pitched by size. Topher reviews the calls in `creature-calls.html`.
 - **The asset browser lists them.** On a creature's page in `models.html`, the right sidebar lists every sound that creature can make, labelled where it is shared. Hovering over the label opens a tooltip naming the other creatures that share it.
 - **Battle music**: Topher will supply a few themes. Not urgent.

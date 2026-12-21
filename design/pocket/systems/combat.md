@@ -34,7 +34,7 @@ Strangers near a wild fight come to it (`src/pocket/gather.js`, seeded, so a sha
 
 **Stance** (noble or ruthless, TASKS) is not an action: you set it at the start and can switch it in any round before choosing. Noble halves your damage and raises the foes' Respect; ruthless does full damage and lowers it ([respect.md](respect.md) sets the amounts).
 
-**Apexes:** a wild apex's blows at a player's creature take that player's stance (`blowStance`), so a noble hunter is hit at half strength. A team a couple of levels up can tame one in a few tries (`scripts/check-pocket-taming.mjs`).
+**Apexes:** a wild apex's blows at a player's creature take that player's stance (`blowStance`), so a noble hunter is hit at half strength. Taming one is a team's work: six creatures two levels up, half with the elemental edge, take about 2 tries, and one alone has next to no chance (`scripts/check-pocket-taming.mjs`).
 
 **The pulled blow:** with a free Pocket slot, a noble move on a wild creature above 8% of its HP (`NOBLE_FLOOR`) stops at that 8%, however hard it hits and however many hits it has, so fighting noble never kills by accident. A further noble blow on a creature already that low spends it as usual, so a noble fight can still end by force. Ruthless blows, corrupted foes and a full Pocket are not pulled; burn and poison tick as usual.
 
