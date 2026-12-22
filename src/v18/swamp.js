@@ -1,5 +1,5 @@
 // The swamps of v18 (design/pocket/24-terrain-v18.md, Swamp): lumpy islands and spits, with curved channels between them too deep to wade. Laid on the grid over the plan's rooms, read from the island's own coordinates so that every sector's solve makes the same ground. Three-free.
-import { noise2, hash2, cell2, clamp, lerp, smoothstep } from '../v16/noise.js'
+import { noise2, hash2, clamp, lerp, smoothstep } from '../v16/noise.js'
 import { distances, pieces } from './grid.js'
 
 const SWAMP = 4
@@ -13,19 +13,17 @@ const HEM = 3 // how far (m) in from the swamp's end its ground still settles wi
 const APART = 4.2 // no two islands stand nearer than twice this (m)
 const LEAST = 220 // the smallest island (m2)
 export const SHELF = { wide: 2.6, down: 0.8, drop: 1.1, bed: [2.25, 4.6] } // from the shore: water to wade this far out (m) and to this depth, then a drop this wide to a bed this deep, least and most
-const HILL = { slope: 0.33, low: 0.35, dome: 1.1, over: 9, lump: 0.45, tall: 1.6, wide: 26 } // how steeply an island climbs from its shore, how high it lies there, how much more it humps toward its middle and over how many metres, its lumps, and its hills' height over that and width (m)
-const CRAG = { size: 7.5, from: 0.02, share: 0.55, steps: [0.88, 1.8], high: 1.3, in: 3 } // outcrops: a slab's width (m), where they gather, how many of the slabs there, the two heights one stands over its ground (a climb, and a wall with ramps up it), the highest ground a tall one stands on, and how far in from the shore they keep
-const STEP = 0.95 // what is climbed (m)
-const RAMP = { slope: 0.4, long: [4, 8], wide: [2, 2.6], in: [0, 1.5, 3], apart: 1.8, two: 0.6 } // a tall outcrop's ramps: how steep (under the shape gate's 27 degrees), how long (m), half their width at the lip and the foot (m; clean() takes away what is narrower than 2.5 in all), how far into the slab one may be cut (m), the least angle between two, and how many of the slabs want two
+const HILL = { slope: 0.33, low: 0.35, dome: 1.1, over: 9, lump: 0.45, tall: 2, wide: 26 } // how steeply an island climbs from its shore, how high it lies there, how much more it humps toward its middle and over how many metres, its lumps, and its hills' height over that and width (m)
+const CRAG = { cell: 13, from: -0.2, share: 0.85, apart: 11, ledged: 0.65, ledge: [1.9, 2.4], mound: [0.8, 1.8], slope: 0.4, half: [1.8, 4], deep: [0.3, 1.8], two: 0.4, in: 2, bank: 0.42, blend: 0.7 } // outcrops: the lattice they are drawn on (m), where they gather, how many of its places hold one and the nearest two stand (m), how many have a ledge, its height, a plain one's height (m), how steeply they climb (under the shape gate's 27 degrees), half the crest's width and how far back it runs (m), how many break off on a flank too, how far in from the shore they keep (m) and how steeply they may rise from it, and how widely (m) their slopes round into the ground
 
-/** Lays islands, channels and outcrops on every swamp of the grid. Rooms that lie on two islands become two. G.still: 1 on the ground laid, which nothing settles after. Returns { islands, land, water, crags, ramps, tall }: how many, their ground (m2), and the rooms of the tall outcrops. */
+/** Lays islands, channels and outcrops on every swamp of the grid. Rooms that lie on two islands become two. G.still: 1 on the ground laid, which nothing settles after. Returns { islands, land, water, mounds, ledged }: how many, and their ground (m2). */
 export function swamp(G, RES) {
   const { w, h, n, room, y, wl, S, x0, z0 } = G, wet = (k) => room[k] >= 0 && G.biome[room[k]] === SWAMP && wl[k] > 0
   const on = new Uint8Array(n), past = new Uint8Array(n)
   let any = false
   G.still = new Uint8Array(n)
   for (let k = 0; k < n; k++) { if (wet(k)) { on[k] = 1; any = true } else if (room[k] !== -2) past[k] = 1 }
-  if (!any) return { islands: 0, land: 0, water: 0, crags: 0, ramps: 0, tall: new Set() }
+  if (!any) return { islands: 0, land: 0, water: 0, mounds: 0, ledged: 0 }
   const E = distances(past, w, h).d, land = new Uint8Array(n)
   const X = (k) => x0 + (k % w) * RES, Q = (k) => z0 + Math.floor(k / w) * RES, unit = (v) => (v >>> 8) / 16777216
   for (let k = 0; k < n; k++) if (on[k]) land[k] = shore(X(k), Q(k), Math.sqrt(E[k]) * RES, S) > 0 ? 1 : 0
@@ -56,7 +54,7 @@ export function swamp(G, RES) {
   for (let k = 0; k < n; k++) if (bay.of[k] >= 0 && Math.sqrt(D.d[k]) * RES > SHELF.wide + SHELF.drop) deep[bay.of[k]] = 1
   const sea = new Uint8Array(n)
   for (let k = 0; k < n; k++) sea[k] = on[k] && !land[k] ? 1 : 0
-  const L = distances(sea, w, h).d, bio = [], ids = new Map(), first = new Map(), stats = { islands: 0, land: 0, water: 0, crags: 0, ramps: 0 }, base = new Float32Array(n)
+  const L = distances(sea, w, h).d, bio = [], ids = new Map(), first = new Map(), stats = { islands: 0, land: 0, water: 0, mounds: 0, ledged: 0 }, base = new Float32Array(n)
   for (let k = 0; k < n; k++) {
     if (!on[k]) continue
     if (E[k] * RES * RES >= HEM * HEM) G.still[k] = 1
@@ -77,68 +75,57 @@ export function swamp(G, RES) {
   }
   const was = room.slice()
   for (let k = 0; k < n; k++) if (on[k]) room[k] = ids.get(`${was[k]}:${P.of[D.near[k]]}`)
-  // Outcrops: angular slabs standing out of the islands, some climbed and some not.
-  const slabs = new Map()
-  for (let k = 0; k < n; k++) {
-    if (!land[k] || L[k] * RES * RES < CRAG.in ** 2 || E[k] * RES * RES < 49) continue
-    const x = X(k), z = Q(k)
-    const c = cell2((x + 0.9 * noise2(x / 4, z / 4, S + 402)) / CRAG.size, (z + 0.9 * noise2(x / 4, z / 4, S + 403)) / CRAG.size, S + 404), cx = c[4] * CRAG.size, cz = c[5] * CRAG.size, key = `${cx},${cz}`, u = unit(hash2(c[2] & 65535, c[2] >>> 16, S + 405)), v = unit(hash2(c[2] & 65535, c[2] >>> 16, S + 406))
-    if (noise2(cx / 34, cz / 34, S + 407) < CRAG.from || u > CRAG.share) continue
-    const at = Math.round((cz - z0) / RES) * w + Math.round((cx - x0) / RES)
-    if (!slabs.has(key)) slabs.set(key, !land[at] ? null : { id: G.count + bio.push(SWAMP) - 1, up: CRAG.steps[v < 0.45 && base[at] - wl[at] < CRAG.high ? 1 : 0], turn: v / 0.45, cells: [] })
-    const s = slabs.get(key)
-    if (s) { room[k] = s.id; y[k] = base[k] + s.up; s.cells.push(k) } // its top follows the ground, so its edge is one height all round
+  // Outcrops: hills that climb gently and break off in a ledge on one side or two, and some with none.
+  const at = (px, pz) => Math.round((pz - z0) / RES) * w + Math.round((px - x0) / RES), firm = (k) => land[k] && L[k] * RES * RES >= CRAG.in ** 2 && E[k] * RES * RES >= 49 && G.still[k]
+  const spot = (i, j) => {
+    const q = hash2(i, j, S + 404), r = hash2(i, j, S + 405), x = (i + 0.15 + 0.7 * ((q & 1023) / 1023)) * CRAG.cell, z = (j + 0.15 + 0.7 * (((q >>> 10) & 1023) / 1023)) * CRAG.cell
+    return unit(r) < CRAG.share && noise2(x / 34, z / 34, S + 407) > CRAG.from ? { x, z, rank: r, id: q } : null
   }
-  const tall = [...slabs.values()].filter((s) => s?.up === CRAG.steps[1]), high = new Set(tall.map((s) => s.id))
-  for (const s of tall) stats.ramps += ramps(s)
-  /** Runs one ramp or two up a tall slab, over firm land clear of every other tall one; a slab with room for none comes down to a climb. Returns how many. */
-  function ramps(s) {
-    const mine = new Set(s.cells), mx = s.cells.reduce((a, k) => a + X(k), 0) / s.cells.length, mz = s.cells.reduce((a, k) => a + Q(k), 0) / s.cells.length, at = (px, pz) => Math.round((pz - z0) / RES) * w + Math.round((px - x0) / RES)
-    const want = (s.turn * 7) % 1 < RAMP.two ? 2 : 1, got = []
-    for (const cut of RAMP.in) for (let i = 0; i < 16 && got.length < want; i++) {
-      const a = (s.turn + i / 16) * 2 * Math.PI, c = Math.cos(a), q = Math.sin(a)
-      if (got.some((o) => Math.cos(o.a - a) > Math.cos(RAMP.apart))) continue
-      let lip = 0
-      while (mine.has(at(mx + c * (lip + RES), mz + q * (lip + RES)))) lip += RES
-      lip -= cut
-      if (lip < 1) continue
-      const top = base[at(mx + c * lip, mz + q * lip)] + s.up
-      for (let long = RAMP.long[0]; long <= RAMP.long[1]; long += 0.5) {
-        const foot = at(mx + c * (lip + long), mz + q * (lip + long))
-        if (!land[foot] || room[foot] === s.id || top - y[foot] > RAMP.slope * long) continue
-        const r = { a, c, q, lip, long, top, foot: y[foot] }, cells = spread(r)
-        if (!cells.every(([k]) => land[k] && L[k] * RES * RES >= 1 && G.still[k] && (mine.has(k) || !high.has(room[k])))) continue
-        got.push({ ...r, cells }); break
-      }
+  for (let j = Math.floor(z0 / CRAG.cell); j * CRAG.cell < z0 + h * RES; j++) for (let i = Math.floor(x0 / CRAG.cell); i * CRAG.cell < x0 + w * RES; i++) {
+    const s = spot(i, j)
+    if (!s || s.x < x0 + 2 || s.z < z0 + 2 || s.x > x0 + w * RES - 2 || s.z > z0 + h * RES - 2 || !firm(at(s.x, s.z))) continue
+    let first = true
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const o = a || b ? spot(i + a, j + b) : null; if (o && o.rank > s.rank && Math.hypot(o.x - s.x, o.z - s.z) < CRAG.apart) first = false }
+    if (!first) continue
+    const luck = (n) => unit(hash2(s.id & 65535, s.id >>> 16, S + 430 + n))
+    let on = null
+    for (let t = 0; t < 16 && !on && luck(0) < CRAG.ledged; t++) on = broken(s, luck, (luck(1) + t / 8) * 2 * Math.PI, t < 8 ? 1 : 0.6)
+    if (on) { const id = G.count + bio.push(SWAMP) - 1; for (const [k, v] of on) { if (v > base[k] + 0.05) room[k] = id; y[k] = v } stats.ledged++; continue }
+    for (let t = 0; t < 10 && !on; t++) on = mound(s, luck, t)
+    if (on) { for (const [k, v] of on) y[k] = v; stats.mounds++ }
+  }
+  /** The cells a hill raises and each one's height, or null where it does not lie wholly on firm ground. fall(dx, dz): how far (m) a point lies down the hill's side, or -1 past its ledge. */
+  function raised(s, top, fall) {
+    const out = [], R = Math.ceil(14 / RES), m = at(s.x, s.z)
+    for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
+      const k = m + b * w + a, d = fall(a * RES, b * RES)
+      if (d < 0) continue
+      const free = top - CRAG.slope * (Math.sqrt(d * d + 1) - 1) + 0.12 * noise2(X(k) / 4, Q(k) / 4, S + 402), most = wl[m] + 0.2 + CRAG.bank * Math.sqrt(L[k]) * RES, v = Math.min(free, most), t = clamp(0.5 + (v - (base[k] || -99)) / (2 * CRAG.blend), 0, 1)
+      if (!t || !firm(k)) { if (d < 1) return null; continue }
+      if (d < 1 && most < free) return null
+      out.push([k, lerp(base[k], v, t) + CRAG.blend * t * (1 - t)])
     }
-    for (const { cells } of got) for (const [k, v] of cells) { room[k] = s.id; y[k] = mine.has(k) ? Math.min(y[k], v) : Math.max(y[k], v) }
-    if (!got.length) { for (const k of s.cells) y[k] = base[k] + CRAG.steps[0]; high.delete(s.id) }
-    return got.length
-    /** The cells of ramp r, each with its height: one even fall from lip to foot, wider toward the foot. */
-    function spread({ c, q, lip, long, top, foot }) {
-      const out = [], R = Math.ceil((long + 3) / RES), m = at(mx + c * (lip + long / 2), mz + q * (lip + long / 2))
-      for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
-        const k = m + b * w + a, dx = X(k) - mx, dz = Q(k) - mz, t = (dx * c + dz * q - lip) / long, off = Math.abs(dz * c - dx * q)
-        if (t >= 0 && t <= 1 && off <= lerp(...RAMP.wide, t) + 0.35 * noise2(X(k) / 2.5, Q(k) / 2.5, S + 408)) out.push([k, lerp(top, foot, t)])
-      }
-      return out
-    }
+    return out
+  }
+  /** A hill that climbs toward angle a and breaks off there, its crest `share` of its full width and its ledge within CRAG.ledge all along the crest; it runs out to nothing past the crest's ends. */
+  function broken(s, luck, a, share) {
+    const c = Math.cos(a), q = Math.sin(a), half = share * lerp(...CRAG.half, luck(2)), deep = lerp(...CRAG.deep, luck(3)), two = luck(4) < CRAG.two, front = (v) => 1 + 1.1 * noise2(v / 3, s.rank & 1023, S + 403) - 0.035 * v * v
+    let lo = Infinity, hi = -Infinity
+    const foot = (u, v) => { const k = at(s.x + c * u - q * v, s.z + q * u + c * v); if (!firm(k)) return false; lo = Math.min(lo, base[k]); hi = Math.max(hi, base[k]); return true }
+    for (let v = -half; v <= half + (two ? 1 : 0); v += RES) if (!foot(front(v) + 1, v)) return null
+    if (two) for (let u = 0; u < 2.5; u += RES) if (!foot(front(half) - u, half + 1)) return null
+    if (hi + CRAG.ledge[0] > lo + CRAG.ledge[1]) return null
+    return raised(s, lerp(hi + CRAG.ledge[0], lo + CRAG.ledge[1], luck(5)), (dx, dz) => { const u = dx * c + dz * q, v = dz * c - dx * q; return u > front(v) || (two && v > half) ? -1 : Math.hypot(Math.max(0, -deep - u), Math.max(0, Math.abs(v) - half)) })
+  }
+  /** A long low hill with no ledge, lower and turned further at each `turn` it is tried. */
+  function mound(s, luck, turn) {
+    const a = (luck(1) + turn / 3) * Math.PI, c = Math.cos(a), q = Math.sin(a)
+    return raised(s, base[at(s.x, s.z)] + Math.max(CRAG.mound[0], lerp(...CRAG.mound, luck(5)) * (1 - 0.06 * turn)), (dx, dz) => Math.max(0, Math.hypot(dx * c + dz * q, 0.7 * (dz * c - dx * q)) - 0.8))
   }
   G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += bio.length
-  stats.tall = high
-  stats.islands = new Set([...ids.keys()].map((i) => i.split(':')[1])).size; stats.crags = [...slabs.values()].filter(Boolean).length
+  stats.islands = new Set([...ids.keys()].map((i) => i.split(':')[1])).size
   stats.land = Math.round(stats.land * RES * RES); stats.water = Math.round(stats.water * RES * RES)
   return stats
-}
-
-/** Brings down to a climb whatever part of a tall outcrop no ramp leads up to, once clean() has had its way with them. Returns how many cells. */
-export function lower(G, tall) {
-  const { w, n, room, y } = G, seen = new Uint8Array(n), st = []
-  for (let k = 0; k < n; k++) if (room[k] >= 0 && G.still[k] && !tall.has(room[k])) { seen[k] = 1; st.push(k) }
-  while (st.length) { const k = st.pop(); for (const l of [k - 1, k + 1, k - w, k + w]) if (!seen[l] && tall.has(room[l]) && Math.abs(y[l] - y[k]) < STEP) { seen[l] = 1; st.push(l) } }
-  let count = 0
-  for (let k = 0; k < n; k++) if (tall.has(room[k]) && !seen[k]) { y[k] -= CRAG.steps[1] - CRAG.steps[0]; count++ }
-  return count
 }
 
 /** Over 0 where the swamp is land at (x, z), about metres from the shore. edge: how far (m) the swamp's end lies. */

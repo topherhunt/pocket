@@ -5,7 +5,7 @@
 #                                       picture within like.r of like.at, read across x or z and up y
 #                                       with `upright`, a wall facing +z instead, the back of a niche: a thin hollow shell behind it then
 #                                       fills solid, where its two sides would collapse through each other
-#   smooth: [{at: [x, z], r, lip, low, blur}]   what lies within r above height `low`, a heap of small round things, becomes one soft mound
+#   smooth: [{at: [x, z], r, lip, low, blur, high?}]   what lies within r above height `low` (and below `high`), a heap of small round things, becomes one soft mound
 #                                       that wears their picture: its height blurred over `blur`, run `lip` further out into the wall round it
 import bmesh
 import bpy
@@ -110,12 +110,13 @@ def check_shaft(obj, image, shaft, to_dense):
 
 def smoothed(dense, heaps, to_dense, to_game):
     # A copy of the source mesh with each heap's faces replaced by a level-blurred sheet of its own tops, for the seal to close. The sheet runs
-    # `lip` past the heap, into the wall round it, or the seal floods the inside.
+    # `lip` past the heap, into the wall round it, or the seal floods the inside. A heap under a roof gives `high`, which the rays start from and
+    # what lies above is kept.
     shape = R.copy_of(dense, 'shape')
     bvh = BVHTree.FromObject(dense, bpy.context.evaluated_depsgraph_get())
     for heap in heaps:
         (cx, cz), r, step = heap['at'], heap['r'], heap['blur'] / 8
-        top, down = to_game(A.verts(dense))[:, 1].max() + step, Vector((0, 0, -1))
+        top, down = heap.get('high', to_game(A.verts(dense))[:, 1].max() + step), Vector((0, 0, -1))
         n = int(np.ceil((r + heap['lip']) / step))
         u = np.arange(-n, n + 1) * step
         x, z = np.meshgrid(u, u, indexing='ij')
@@ -127,7 +128,7 @@ def smoothed(dense, heaps, to_dense, to_game):
         bm = bmesh.new()
         bm.from_mesh(shape.data)
         c = to_game(np.array([f.calc_center_median() for f in bm.faces]))
-        gone = (np.hypot(c[:, 0] - cx, c[:, 2] - cz) < r) & (c[:, 1] > heap['low'])
+        gone = (np.hypot(c[:, 0] - cx, c[:, 2] - cz) < r) & (c[:, 1] > heap['low']) & (c[:, 1] < top)
         bmesh.ops.delete(bm, geom=[f for f, d in zip(list(bm.faces), gone) if d], context='FACES')
         bm.to_mesh(shape.data)
         bm.free()

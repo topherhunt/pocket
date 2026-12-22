@@ -27,6 +27,8 @@ One InstancedMesh whose geometry is 32 loose, identical quads. An instance is on
 
 **No body plans are needed, because the shared mesh has no shape.** Shape is table data: a serpent is a chain of segments, a winged quadruped is a quadruped with more rows. All share the one draw. A second pool would only save spare quads: the trial's ten bodies use 11 to 28 of the 32.
 
+**How many quads.** 32 stays unless the performance tests show a problem (Topher, 2026-12-22). By a rough count of 146 of the 149 forms' rigs, which can run slightly high, the median form needs 16; 87 fit in 16, 131 in 24 and 144 in 32. Pyrefox (about 35) and foxmoth (about 34) need parts merged at the bake. A spare quad draws no pixels but still runs the vertex shader on its four corners, with 4 table fetches against about 13. If that matters: cap at 24 and merge parts on about 15 forms, or split into pools of 16 and 32 for one more draw.
+
 **How a part faces:**
 
 - **Limbs and body segments** turn about their own bone to face the eye, with four pictures round it.

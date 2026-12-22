@@ -2,7 +2,7 @@
 import { noise2, hash2, cell2, clamp, lerp, smoothstep } from '../v16/noise.js'
 import { makeColumn } from '../v16/column.js'
 import { distances, pieces } from './grid.js'
-import { swamp, lower } from './swamp.js'
+import { swamp } from './swamp.js'
 
 export const RES = 0.5
 export const OUT = -2 // the label of ground past the planned part
@@ -75,7 +75,7 @@ export function rasterize(plan, { within, box }) {
   setRocks(G, world, plan.seed * 1000 + 207, bare)
   clean(G, other, otherY)
   G.swamp = swamp(G, RES)
-  if (G.swamp.islands) { clean(G, other.fill(-1), otherY); lower(G, G.swamp.tall) }
+  if (G.swamp.islands) clean(G, other.fill(-1), otherY)
   G.scree = new Uint8Array(n) // the floor a cliff's planned contour stands on (profiles.js)
   return G
 }

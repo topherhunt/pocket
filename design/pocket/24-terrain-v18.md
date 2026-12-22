@@ -10,7 +10,7 @@ Code: `src/v18/`, `scripts/v18-*.mjs`, `scripts/check-v18-{shape,walk}.mjs`, `v1
 
 - **Shores** come from warped cells 50 m apart, their borders channels 6 to 26 m wide; a fifth of the borders hold none, which joins islands into spits. Bays and capes are rounded, islands under 220 m2 go under, and two islands never stand nearer than 8.4 m.
 - **Water** is a shelf to wade, 2.6 m wide and at most 0.8 m deep, then a drop to a bed 2.25 m down at least, so no shallows join two islands. The bed deepens with distance from the shore, and holes and bars vary it, to 4.6 m at most (`deeps`).
-- **Land** climbs from the shore, humps toward the middle, and carries lumps, hills and angular outcrops 0.88 or 1.8 m tall. A low one is climbed; a tall one has one ramp or two up it (`ramps`), and whatever part of one no ramp reaches comes down to a climb (`lower`).
+- **Land** climbs from the shore, humps toward the middle, and carries lumps, hills and outcrops. An outcrop (`CRAG`) is a hill that climbs at a walkable slope and, if the ground lets it, breaks off on a side or two in a ledge of 1.9 to 2.4 m (`broken`); the rest are plain mounds of 0.8 to 1.8 m (`mound`). The crest runs out past the ledge's ends, so every outcrop is walked up from behind and the ledge passes the forbidden heights in a metre or two. Near the shore a hill is held down to what can climb from the water.
 - **All of it is reached.** The bake refuses a swamp room the start is not joined to.
 - **It is laid, not settled.** `G.still` holds it firm while the floors round it are relaxed; settling it with them flattens the islands and drowns some. Only the last 3 m by the swamp's end still settle, to meet the country round it.
 

@@ -244,3 +244,4 @@ On the Quest 2, once Topher is ready to test in VR. The goal is 80 to 90 fps at 
 
 - [ ] **On the test page** (`tools/creatures/marionette/headset.html`, ready to run): marionettes, still cards and real meshes at 160, 640 and 1,280 creatures in a nearly empty scene, and whether 32 px pictures are sharp enough. This comes before the bake: a clear failure here saves making it.
 - [ ] **In the real game:** stand over a meadow with about a hundred creatures roaming, terrain, plants and all, and measure the same view with marionettes, with still cards, and with the far creatures hidden. Record frame time, missed frames and draw calls for each; the gap between the first two is what the movement costs. This one decides whether marionettes ship.
+- [ ] **Only if marionettes prove too slow:** try fewer quads than 32 each ([wildlife/far-creatures.md](wildlife/far-creatures.md) "How many quads"). If they are fast enough, 32 stays.

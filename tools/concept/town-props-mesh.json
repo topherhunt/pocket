@@ -1382,21 +1382,23 @@
       "prompt": "A 5.5 m long chunky outrigger canoe sitting level on the sand: a fat carved dark hardwood hull with a coral-red zigzag band along its rim and its open inside a plain hollow, joined by two thick curved bamboo booms to one fat golden-green bamboo float lying alongside it. No mast, sail, ropes, paddles or tools. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
-      "id": "swamp-heron-lantern",
+      "id": "swamp-heron-statue",
       "tris": 1000,
+      "source": "1.glb",
       "group": "Village centre",
       "scope": "swamp",
       "style": "swamp",
-      "name": "Heron lantern",
+      "name": "Heron statue",
       "longestM": 2.8,
       "aspect": "3:4",
       "about": "The swamp village's landmark, at the head of the boardwalk.",
-      "intent": "The heron lights the fishers home through the mist; whoever comes home last fills her lantern with fresh glowcaps.",
+      "intent": "The heron watches the channel for the fishers coming home through the mist. She was drawn holding a lantern, which tools/props/gen/heron.py cuts away.",
       "prompt": "A 2.8 m tall statue of a tall heron carved in mossy grey stone, standing on one thick leg on a low round stone plinth, its thick neck curved in an S and its head tipped down, holding in its thick beak by one short fat handle one fat round lantern of dark timber with wide open sides and a cluster of big fat round-capped mushrooms glowing bright pale lime-green from within inside it, a faded plum cloth band tied round its leg, big cushions of bright green moss on its back and plinth. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
       "id": "swamp-glowcap-lantern",
       "tris": 500,
+      "source": "1.glb",
       "group": "Light",
       "scope": "swamp",
       "style": "swamp",
@@ -1404,8 +1406,8 @@
       "longestM": 2.4,
       "aspect": "3:4",
       "about": "Along the boardwalk and at doors.",
-      "intent": "No open flame near the dry thatch: the swamp lights its ways with glowcaps grown in the dark under the boardwalk.",
-      "prompt": "A 2.4 m tall lantern post: one fat crooked dark timber post standing on a low cross-shaped timber foot, topped by a squat round lantern box of thick dark timber with wide open sides and a cluster of big fat round-capped mushrooms glowing bright pale lime-green from within inside it, under a small fat shaggy golden reed-thatch cap with a cushion of bright green moss. Only this one object: no buildings, houses or scenery anywhere."
+      "intent": "No open flame near the dry thatch: the swamp lights its ways with glowcaps grown in the dark under the boardwalk. An open cage, never glass, so the glowcaps show.",
+      "prompt": "A 2.4 m tall lantern post: one fat crooked dark timber post standing on a low cross-shaped timber foot, topped by an open cage of four thick dark timber corner posts with nothing between them, no glass, panes or panels, holding a big cluster of fat round-capped mushrooms glowing bright pale lime-green from within that fills the cage and bulges out through its wide open sides in plain view, under a small fat shaggy golden reed-thatch cap with a cushion of bright green moss. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
       "id": "swamp-fog-bell",
@@ -1442,6 +1444,23 @@
       "longestM": 3.0,
       "about": "Where villagers sell produce, near the centre.",
       "intent": "The houses' shaggy mossy thatch and plum, never red-and-white stripes, which stay the trading post's. Replaces the old reed stall.",
+      "smooth": [
+        {"at": [-0.675, -0.515], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [-0.235, -0.515], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [0.19, -0.515], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [0.64, -0.515], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [-0.89, -0.275], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [-0.895, 0.14], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [0.865, -0.195], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [0.905, 0.255], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [-0.695, 0.465], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [-0.24, 0.525], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [0.255, 0.48], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [0.615, 0.465], "r": 0.22, "lip": 0.03, "low": 0.75, "blur": 0.04, "high": 1.3},
+        {"at": [-0.42, -0.02], "r": 0.33, "lip": 0.03, "low": 0.75, "blur": 0.05, "high": 1.3},
+        {"at": [0, -0.02], "r": 0.33, "lip": 0.03, "low": 0.75, "blur": 0.05, "high": 1.3},
+        {"at": [0.42, -0.02], "r": 0.33, "lip": 0.03, "low": 0.75, "blur": 0.05, "high": 1.3}
+      ],
       "prompt": "A 3 m wide market stall: four fat crooked dark timber posts, a solid waist-high plank counter painted faded plum, under a heavy shaggy golden reed-thatch roof as thick as a mattress with big cushions of bright green moss, its ridge sagging and its eaves waving, the counter heaped with fat round baskets of red cranberries and orange mushrooms. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
@@ -1510,42 +1529,68 @@
       "prompt": "A 2.2 m long small drying rack: two crooked A-frames of thick dark timber poles joined by one fat crossbar along the top, and hanging close together from the crossbar a row of six fat glossy smoked eels in dark bronze and two fat plump fish in silver and amber, each hung by its tail with its body thick and solid against the next, a heap of tangled dark green netting with a few round plum floats lying in a fat lump at the foot of one frame. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
-      "id": "swamp-peat-stack",
+      "id": "swamp-scarecrow",
       "tris": 500,
       "group": "Yards",
       "scope": "swamp",
       "style": "swamp",
-      "name": "Peat stack",
-      "longestM": 1.4,
-      "about": "Behind the woodcutter's house and in yards.",
-      "intent": "The swamp burns peat, not logs, and keeps it dry under a hat. Takes the woodpile's place in the swamp.",
-      "prompt": "A squat round stack of cut peat bricks 1.2 m tall: fat dark brown fibrous blocks laid crisscross in a neat round tower, with a small shaggy golden reed-thatch cap on top, cushions of bright green moss on its lowest bricks, and three loose peat bricks lying in front; a plain solid stack with no door, window, opening or roof. Only this one object: no buildings, houses or scenery anywhere."
+      "name": "Scarecrow",
+      "longestM": 2.0,
+      "aspect": "3:4",
+      "about": "By the fish racks on the shore.",
+      "intent": "Keeps the marsh crows off the drying fish. The owl eyes are what the crows fear.",
+      "prompt": "A 2 m tall scarecrow standing on one thick crooked dark timber post, its arms one thick crooked branch tied across the post, wearing a baggy patched faded plum coat stuffed fat with golden reeds, fat tufts of reeds bursting from its cuffs and collar, its head one fat round pale marsh gourd carved with a big fierce grin and huge round owl eyes ringed in plum paint, under a wide floppy woven reed hat with a cushion of bright green moss on its brim. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
-      "id": "swamp-forage-baskets",
-      "tris": 500,
+      "id": "swamp-berry-basket",
+      "tris": 200,
+      "smooth": [{"at": [0, 0], "r": 0.17, "lip": 0.03, "low": 0.22, "blur": 0.035}],
       "group": "Market",
       "scope": "swamp",
       "style": "swamp",
-      "name": "Forage baskets",
-      "longestM": 1.4,
-      "aspect": "16:9",
-      "about": "Beside the market stall and the trading post.",
-      "intent": "What the swamp gathers, and the market's brightest corner.",
-      "prompt": "Three fat round woven willow baskets standing side by side with a hand-wide gap between each, their rims painted faded plum, one heaped with bright red cranberries, one with fat orange and cream mushrooms and one with pale blue-green duck eggs in straw, standing directly on the floor with nothing over or under them: no roof, frame or stand. Only this one object: no buildings, houses or scenery anywhere."
+      "longestM": 0.5,
+      "name": "Basket of marsh berries",
+      "about": "Beside the market stall and the trading post, scattered in groups with the other forage baskets.",
+      "intent": "What the swamp gathers, and the market's brightest corner: marsh berries as big as plums.",
+      "prompt": "One fat round woven willow basket 0.5 m wide, its weave chunky and solid, its rim painted faded plum, heaped in a smooth rounded mound with big shiny bright red marsh berries each as big as a plum, standing directly on the floor. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
-      "id": "swamp-pickle-crocks",
-      "tris": 500,
+      "id": "swamp-mushroom-basket",
+      "tris": 200,
+      "smooth": [{"at": [0, 0], "r": 0.18, "lip": 0.03, "low": 0.22, "blur": 0.035}],
+      "group": "Market",
+      "scope": "swamp",
+      "style": "swamp",
+      "longestM": 0.5,
+      "name": "Basket of mushrooms",
+      "about": "Beside the market stall and the trading post, scattered in groups with the other forage baskets.",
+      "intent": "What the swamp gathers: fat curl-capped mushrooms from under the boardwalk.",
+      "prompt": "One fat round woven willow basket 0.5 m wide, its weave chunky and solid, its rim painted faded plum, heaped in a smooth rounded mound with fat orange and cream mushrooms with big curling cap edges, standing directly on the floor. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "swamp-egg-basket",
+      "tris": 200,
+      "smooth": [{"at": [0, 0], "r": 0.18, "lip": 0.03, "low": 0.22, "blur": 0.035}],
+      "group": "Market",
+      "scope": "swamp",
+      "style": "swamp",
+      "longestM": 0.5,
+      "name": "Basket of duck eggs",
+      "about": "Beside the market stall and the trading post, scattered in groups with the other forage baskets.",
+      "intent": "What the swamp gathers: marsh-duck eggs as big as fists, from the duck houses.",
+      "prompt": "One fat round woven willow basket 0.5 m wide, its weave chunky and solid, its rim painted faded plum, heaped in a smooth rounded mound of golden straw holding big pale blue-green duck eggs speckled with dark green, each as big as a fist, standing directly on the floor. Only this one object: no buildings, houses or scenery anywhere."
+    },
+    {
+      "id": "swamp-pickle-crock",
+      "tris": 200,
       "group": "Everyday clutter",
       "scope": "swamp",
       "style": "swamp",
-      "name": "Pickle crocks",
-      "longestM": 1.2,
-      "aspect": "16:9",
-      "about": "At house doors and among the clutter.",
-      "intent": "Pickled eel and samphire keep the swamp through winter. Takes the clay jar's place in the swamp.",
-      "prompt": "Three fat round-bellied stoneware crocks standing side by side with a hand-wide gap of empty air between each, one tall, one middling and one squat, glazed in mottled moss green and cream, each closed with a thick round lid of faded plum wood held down by one round grey stone, standing directly on the floor with no mat under them. Only this one object: no buildings, houses or scenery anywhere."
+      "name": "Pickle crock",
+      "longestM": 0.6,
+      "about": "At house doors and among the clutter, set in groups of several sizes, some stacked.",
+      "intent": "Pickled eel and samphire keep the swamp through winter. One crock, scattered in groups; takes the clay jar's place in the swamp.",
+      "prompt": "One fat round-bellied stoneware crock 0.6 m tall, glazed in mottled moss green and cream with a ring of little painted frogs round its shoulder, closed with a thick round flat lid of faded plum wood held down by one round grey stone, standing directly on the floor with no mat under it. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
       "id": "swamp-wattle-gate",
