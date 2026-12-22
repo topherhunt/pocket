@@ -14,7 +14,7 @@ const APART = 4.2 // no two islands stand nearer than twice this (m)
 const LEAST = 220 // the smallest island (m2)
 export const SHELF = { wide: 2.6, down: 0.8, drop: 1.1, bed: [2.25, 4.6] } // from the shore: water to wade this far out (m) and to this depth, then a drop this wide to a bed this deep, least and most
 const HILL = { slope: 0.33, low: 0.35, dome: 1.1, over: 9, lump: 0.45, tall: 1.6, wide: 26 } // how steeply an island climbs from its shore, how high it lies there, how much more it humps toward its middle and over how many metres, its lumps, and its hills' height over that and width (m)
-const CRAG = { size: 7.5, from: 0.02, share: 0.55, steps: [0.88, 2.05], high: 1.3, in: 3 } // outcrops: a slab's width (m), where they gather, how many of the slabs there, the two heights one stands over its ground (a climb, and a wall with ramps up it), the highest ground a tall one stands on, and how far in from the shore they keep
+const CRAG = { size: 7.5, from: 0.02, share: 0.55, steps: [0.88, 1.8], high: 1.3, in: 3 } // outcrops: a slab's width (m), where they gather, how many of the slabs there, the two heights one stands over its ground (a climb, and a wall with ramps up it), the highest ground a tall one stands on, and how far in from the shore they keep
 const STEP = 0.95 // what is climbed (m)
 const RAMP = { slope: 0.4, long: [4, 8], wide: [2, 2.6], in: [0, 1.5, 3], apart: 1.8, two: 0.6 } // a tall outcrop's ramps: how steep (under the shape gate's 27 degrees), how long (m), half their width at the lip and the foot (m; clean() takes away what is narrower than 2.5 in all), how far into the slab one may be cut (m), the least angle between two, and how many of the slabs want two
 
@@ -90,8 +90,6 @@ export function swamp(G, RES) {
     if (s) { room[k] = s.id; y[k] = base[k] + s.up; s.cells.push(k) } // its top follows the ground, so its edge is one height all round
   }
   const tall = [...slabs.values()].filter((s) => s?.up === CRAG.steps[1]), high = new Set(tall.map((s) => s.id))
-  // A low slab against a tall one lies flat: the step between them would be neither a climb nor a wall.
-  for (const s of slabs.values()) if (s && !high.has(s.id) && s.cells.some((k) => [k - 1, k + 1, k - w, k + w].some((l) => high.has(room[l])))) { s.up = 0; for (const k of s.cells) y[k] = base[k] }
   for (const s of tall) stats.ramps += ramps(s)
   /** Runs one ramp or two up a tall slab, over firm land clear of every other tall one; a slab with room for none comes down to a climb. Returns how many. */
   function ramps(s) {
@@ -128,7 +126,7 @@ export function swamp(G, RES) {
   }
   G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += bio.length
   stats.tall = high
-  stats.islands = new Set([...ids.keys()].map((i) => i.split(':')[1])).size; stats.crags = [...slabs.values()].filter((s) => s?.up).length
+  stats.islands = new Set([...ids.keys()].map((i) => i.split(':')[1])).size; stats.crags = [...slabs.values()].filter(Boolean).length
   stats.land = Math.round(stats.land * RES * RES); stats.water = Math.round(stats.water * RES * RES)
   return stats
 }

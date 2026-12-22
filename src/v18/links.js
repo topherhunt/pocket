@@ -9,6 +9,7 @@ const LOG = 13 // the longest gap (m) a fallen tree lies over
 const HIGHEST = 10, WIDEST = 70 // the highest ladder and the longest bridge over a gap (m)
 const TILT = { most: 0.3, mild: 0.14, rope: 0.46 }, FAN = [0, 0.35, -0.35, 0.7, -0.7] // how steeply (m a metre) a bridge may climb from end to end, past what it counts against it and is a rope bridge, and how steep its sagging end may get; and the ways (radians off the wall's own) a bridge sets out from a wall
 const NEAR = 20, FAR = 1200 // two shortcuts stand at least this far apart (m); the walk round one is followed this far
+const INSTEAD = { len: 0.6, saves: 0.7, reach: 80 } // a bridge gives way to a link at most this part of its length that saves this part of its walk or more, within this far (m)
 const ROUND = [130, 250] // how long (m) the walk round a cliff is for it to get a path up, where the plan joins the rooms and where it does not
 const SHELF = 100 // the smallest high place (m2) worth a link
 const BEYOND = [2, 5] // the fewest rooms on each side of a crossing: over a swamp's water, whose hummocks are islands, and anywhere else (00-requirements.md, C75 and C81)
@@ -237,12 +238,12 @@ function build(G, c, firm) {
 }
 
 /**
- * Ways onto the mesa tops and other high ground feet alone do not reach, a bridge before a ladder and a short ladder before a tall one. A place of BEYOND rooms or more gets the cheapest link from ground already joined. A smaller one gets none, since that would be a dead end: ascents.js walks up to it, or it is left a lookout nobody climbs.
+ * Ways onto the mesa tops and other high ground feet alone do not reach, the shortest first, a metre of ladder counting as two of bridge or tunnel. A place of BEYOND rooms or more gets the cheapest link from ground already joined. A smaller one gets none, since that would be a dead end: ascents.js walks up to it, or it is left a lookout nobody climbs.
  */
 export function climbs(G, Z, R, E, firm, open) {
   const rooms = roomsIn(G, Z), group = (z) => (R.root[z] >= 0 ? R.root[z] : z), worth = (z) => z >= 0 && (R.kept[z] || Z.size[z] >= SHELF)
   const cand = spots(G, E, open, (a, b) => { const p = Z.of[a], q = Z.of[b]; return worth(p) && worth(q) && group(p) !== group(q) }, HIGHEST)
-  for (const c of cand) { c.p = group(Z.of[c.a]); c.q = group(Z.of[c.b]); c.cost = (c.kind === 'ladder' ? 6 + c.len : c.kind === 'tunnel' ? 8 + c.len / 3 : c.len / 3 + 40 * c.steep) + 4 * noise(G, c.a, 15) }
+  for (const c of cand) { c.p = group(Z.of[c.a]); c.q = group(Z.of[c.b]); c.cost = (c.kind === 'ladder' ? 2 * c.len : c.len + 40 * (c.steep ?? 0)) + 4 * noise(G, c.a, 15) }
   cand.sort((a, b) => a.cost - b.cost)
   const held = new Map()
   for (let z = 0; z < Z.size.length; z++) held.set(group(z), (held.get(group(z)) ?? 0) + rooms[z])
@@ -263,7 +264,7 @@ export function climbs(G, Z, R, E, firm, open) {
   return tree.map((c) => build(G, c, firm))
 }
 
-/** Shortcuts between places the start already reaches, wherever near ground is far by path: the one that saves most for what it has to first, each counted by the next. Both ends stand on home ground of two rooms or more, so none leads to a dead end. `had`: the links there are already. */
+/** Shortcuts between places the start already reaches, wherever near ground is far by path: the one that saves most for what it has to first, each counted by the next. A bridge gives way to a much shorter link that serves its ends nearly as well (INSTEAD). Both ends stand on home ground of two rooms or more, so none leads to a dead end. `had`: the links there are already. */
 export function shortcuts(G, Z, R, E, firm, open, had = []) {
   const walk = walker(G, Z, R), rooms = roomsIn(G, Z), home = (k) => Z.of[k] >= 0 && R.home[Z.of[k]] && rooms[Z.of[k]] >= 2, made = []
   for (const l of had) walk.span(l)
@@ -276,15 +277,22 @@ export function shortcuts(G, Z, R, E, firm, open, had = []) {
   for (const c of cand) c.gain = worth(c)
   cand = cand.filter((c) => c.gain >= 1).sort((p, q) => q.gain - p.gain || p.v - q.v)
   const mid = (c) => { const [ax, az] = px(G, c.a), [bx, bz] = px(G, c.b); return [(ax + bx) / 2, (az + bz) / 2] }
+  const crowded = (c) => { const [mx, mz] = mid(c); return [...had, ...made].some((m) => Math.hypot((m.ax + m.bx) / 2 - mx, (m.az + m.bz) / 2 - mz) < NEAR) }
+  const instead = (c) => {
+    const [mx, mz] = mid(c), round = walk(c.a, c.b, FAR), via = (d) => d.len + Math.min(walk(c.a, d.a, round) + walk(d.b, c.b, round), walk(c.a, d.b, round) + walk(d.a, c.b, round))
+    const near = cand.filter((d) => d.len <= INSTEAD.len * c.len && Math.hypot(mid(d)[0] - mx, mid(d)[1] - mz) < INSTEAD.reach).sort((p, q) => p.len - q.len)
+    return near.find((d) => !crowded(d) && round - via(d) >= INSTEAD.saves * (round - c.len) && worth(d) >= 1)
+  }
   // A gain only falls as crossings are added, so the first still as good as the next one's last known is the best.
   while (cand.length) {
-    const c = cand.shift(), [mx, mz] = mid(c)
-    if ([...had, ...made].some((m) => Math.hypot((m.ax + m.bx) / 2 - mx, (m.az + m.bz) / 2 - mz) < NEAR)) continue
+    const c = cand.shift()
+    if (crowded(c)) continue
     c.gain = worth(c)
     if (c.gain < 1) continue
     if (cand.length && c.gain < cand[0].gain) { let lo = 0, hi = cand.length; while (lo < hi) { const m = (lo + hi) >> 1; if (cand[m].gain >= c.gain) lo = m + 1; else hi = m } cand.splice(lo, 0, c); continue }
-    const l = build(G, c, firm)
+    const d = c.kind === 'rope' || c.kind === 'arch' ? instead(c) : null, l = build(G, d ?? c, firm)
     made.push(l); walk.span(l)
+    if (d) cand.unshift(c) // looked at again, now that the shorter one stands
   }
   return { made, seen }
 }

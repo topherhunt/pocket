@@ -76,11 +76,12 @@ The new style is the forest set's: colour, paint and fat shapes. About half of a
 - [x] **Shared and forest:** all shipped. The game's two placements reach most of them: every market has the quest board and an inn table, and the forest's market and doorsteps hold its landmark and yard pieces. The signpost, crystals, drying fish, crops, gate and stone bridge wait for the town planner and the roads.
 - [x] **Jungle:** 15 shipped and in the village's kit, with a rain frog statue as its landmark and a slit drum, sugarcane press and crystal torches for its story; the old bamboo torch and fence stay beside the new ones.
 - [x] **Desert:** 14 shipped and in the village's kit, with a tortoise statue as its landmark and a gong, dye vats and a tea table for its story; the old hanging lantern stays beside the new one.
-- [ ] **Swamp:** the wattle fence is new. To remake: stall, cistern, mooring post, punt, reeds. The boardwalk the village stands on is not built either.
+- [x] **Swamp:** 15 shipped and in the village's kit, with a heron lantern as its landmark and a fog bell, duck house and fish rack for its story; its lights are glowing glowcaps.
 - [x] **Snow:** 13 shipped and in the village's kit (`props/list.md`). The current world has no snow town to show them.
 - [x] **Canyon:** 12 shipped and in the village's kit.
-- [ ] **The swamp also needs a landmark and a few props that tell its own story**, as the bear, the bees and the cider press do for the forest.
-- [ ] **The old props go** one at a time, as a new prop replaces each one for one; until then the villages use them. 18 are gone; 11 are still marked (`art/old-props.html`), the rope coil, which is also the rope item's mesh, and the three shop benches among them.
+- [ ] **The swamp's boardwalk**, which the village stands on, is not built.
+- [ ] **The glowcap lantern's glass** came out opaque white from Trellis, with the drawing's mushrooms lost behind it; the glow passes it off as frosted glass. A remesh, or a redraw with open sides, would show the mushrooms.
+- [ ] **The old props go** one at a time, as a new prop replaces each one for one; until then the villages use them. 23 are gone; 6 are still marked (`art/old-props.html`), the rope coil, which is also the rope item's mesh, and the three shop benches among them.
 
 ## The game content placer
 
@@ -133,6 +134,7 @@ Wish list (00-requirements.md, Wish list): props are interactable wherever possi
 
 - [ ] **The caravan gong:** pick up its mallet (`desert-gong-mallet`) and bang it against the gong (`desert-gong`): it booms and swings back and forth slightly.
 - [ ] **The slit drum:** pick up its beater (`jungle-drum-beater`) and drum on the log (`jungle-slit-drum`), which booms.
+- [ ] **The fog bell:** pick up its mallet (`swamp-bell-mallet`) and ring the bell (`swamp-fog-bell`), which tolls and swings.
 - [ ] **Things on a table:** mugs, loaves and the like as their own small props, to pick up, drink from and use.
 
 ## The world's checklist

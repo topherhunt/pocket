@@ -10,7 +10,7 @@ import { CardRung } from '../../v2/render/card-rung.js'
 import { cardPicture } from '../../v2/render/shared-cards.js'
 import { photograph } from '../../props/card-cache.js'
 import { sharedCardsFor } from './card-pool.js'
-import { PROP_GLOW, glowFrame, glowMask, glowPhase, propGlow } from './prop-glow.js'
+import { glowCentre, glowFrame, glowMask, glowPhase, propGlow } from './prop-glow.js'
 
 // Metres within which a wreck is seated again on the ground as it stands: a far one is seated on the base pitch the far terrain is drawn at, and the pager has the fine tiles in long before this.
 const SEAT = 200
@@ -139,8 +139,10 @@ export class Wrecks {
     this.pieces = this.wrecks.flatMap((w) => w.pieces)
     this.glowing = this.pieces.filter((p) => list[p.kind].glow !== null)
     for (const p of this.glowing) {
+      p.glow = list[p.kind].glow
       p.phase = glowPhase(p.x, p.z)
-      p.lightH = list[p.kind].piece.foot.h * PROP_GLOW.light.at
+      const [x, y, z] = glowCentre(p.glow, list[p.kind].piece.foot.h), c = Math.cos(p.yaw), sn = Math.sin(p.yaw)
+      p.light = [x * c + z * sn, y, -x * sn + z * c]
     }
     this.glowUniforms = [...this.sides.values()].flatMap((e) => e.glow ?? [])
     this.rung = new CardRung(cards, name, this.pieces.length, `${name}-card`)
@@ -217,7 +219,7 @@ export class Wrecks {
       }
       const pos = new Float32Array(verts * 3), nrm = new Float32Array(verts * 3), uv = new Float32Array(verts * 2)
       const layer = new Float32Array(verts), color = new Float32Array(verts * 3)
-      const glow = entry.glow === null ? null : new Float32Array(verts * 2)
+      const glow = entry.glow === null ? null : new Float32Array(verts * 3), glowColor = entry.glow === null ? null : new Float32Array(verts * 3)
       const ib = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx)
       let v = 0, o = 0
       for (const p of list) {
@@ -236,8 +238,10 @@ export class Wrecks {
           nrm[w + 2] = -N[j] * sn + N[j + 2] * c
           color.set(kind.color, w)
           if (glow !== null && kind.glow !== null) {
-            glow[(v + k) * 2] = glowMask(P[j], P[j + 1], P[j + 2], kind.glow, kind.piece.foot.h)
-            glow[(v + k) * 2 + 1] = p.phase
+            glow[w] = glowMask(P[j], P[j + 1], P[j + 2], kind.glow, kind.piece.foot.h)
+            glow[w + 1] = p.phase
+            glow[w + 2] = kind.glow.leaves ? 0 : 1
+            glowColor.set(kind.glow.color, w)
           }
         }
         uv.set(g.getAttribute('uv').array, v * 2)
@@ -252,7 +256,10 @@ export class Wrecks {
       geo.setAttribute('uvProj', new THREE.BufferAttribute(uv, 2))
       geo.setAttribute('texLayer', new THREE.BufferAttribute(layer, 1))
       geo.setAttribute('color', new THREE.BufferAttribute(color, 3))
-      if (glow !== null) geo.setAttribute('propGlow', new THREE.BufferAttribute(glow, 2))
+      if (glow !== null) {
+        geo.setAttribute('propGlow', new THREE.BufferAttribute(glow, 3))
+        geo.setAttribute('propGlowColor', new THREE.BufferAttribute(glowColor, 3))
+      }
       geo.setIndex(new THREE.BufferAttribute(ib, 1))
       geo.computeBoundingSphere()
       const mesh = new THREE.Mesh(geo, entry.materials[cut ? 1 : 0])

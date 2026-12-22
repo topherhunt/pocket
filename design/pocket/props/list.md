@@ -54,18 +54,25 @@ The opening's village (bible §7), so it goes first. Reference: `../art/architec
 
 ## Swamp shore (stilts)
 
-Reference: `village-swamp.jpg`. The swamp has no well because its water is brackish.
+The new set, in the houses' crooked dark timber, shaggy golden reed thatch, cushions of bright moss and faded plum paint (`tools/concept/town-props-mesh.json`, shipped 2026-12-22). The swamp has no well because its water is brackish. Its lights are glowcaps, grown under the boardwalk, since no open flame goes near the thatch; they glow lime and light the ground lime (`src/game/world/prop-glow.js`).
 
-| Prop | Size | Where | Mesh | Notes |
-|---|---|---|---|---|
-| Plank punt | 4.5 | dock | own | |
-| Forest drying rack | 4.0 | dock | shared | |
-| Rain cistern: a barrel on a timber stand | 2.0 | doorstep | own | Takes the place of the well. |
-| Mooring post with a hanging lantern | 2.5 | dock | own | |
-| Stall under a reed-thatch roof | 3.0 | market | own | |
-| Bundled reeds, stacked | 1.6 | yard | own | Thatching stock. |
-| Woven-wattle fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, bench, signs | | | shared | |
+| Prop | Size | Where | Notes |
+|---|---|---|---|
+| Heron lantern (`swamp-heron-lantern`) | 2.8 | market | The landmark: she lights the fishers home through the mist, and whoever comes home last fills her lantern with fresh glowcaps. |
+| Fog bell and its mallet (`swamp-fog-bell`, `swamp-bell-mallet`) | 2.4, 0.8 | market | Rung when the mist rolls in, so the punts find their way home. The mallet is its own prop, to pick up and ring with (roadmap "Props you can use"). |
+| Glowcap lantern (`swamp-glowcap-lantern`) | 2.4 | market, along the ways | Trellis made its glass opaque white and lost the mushrooms behind it; the glow makes it read as frosted. |
+| Mooring post with glowcaps (`swamp-glowcap-post`) | 2.5 | dock | |
+| Thatched stall (`swamp-thatch-stall`) | 3.0 | market | |
+| Forage baskets (`swamp-forage-baskets`) | 1.4 | market, doorstep | |
+| Duck house (`swamp-duck-house`) | 1.8 | market | Every family keeps ducks, for eggs and for the warning they quack when something comes up the channel. |
+| Rain cistern (`swamp-rain-cistern`) | 2.0 | doorstep | Takes the well's place. |
+| Pickle crocks (`swamp-pickle-crocks`) | 1.2 | doorstep | The swamp's clay jar: pickled eel and samphire for the winter. |
+| Peat stack (`swamp-peat-stack`) | 1.4 | yard | The swamp burns peat, not logs: its woodpile. |
+| Reed bundles (`swamp-reed-bundles`) | 1.6 | market | Thatching stock. |
+| Woven-wattle fence section and gate (`swamp-fence`, `swamp-wattle-gate`) | 3.0, 1.8 | yard | The handler's pen. Nothing places the gate yet. |
+| Flat punt (`swamp-flat-punt`) | 4.5 | dock | |
+| Fish rack (`swamp-fish-rack`) | 2.2 | dock | Fish hung to smoke and dry, part of the rack's mesh, over a tangle of net. |
+| + forest drying rack, barrel, crate, sack, rope, basket, net pile, fish crate, handcart, bench, signs | | | |
 
 ## Jungle coast (woven matting)
 
@@ -159,10 +166,10 @@ The new set, in dark logs, red trim, slate and snow (`tools/concept/town-props-m
 
 ## Count and cost
 
-The old set came to 13 shared, 8 forest, 7 swamp, 8 jungle, 8 desert, 3 canyon, 4 snow and 4 shop benches: **55 meshes**; the canyon's and the snow's are replaced by the 25 above. Counting the shared kit and the tinted reuses, each coast has about 15 to 20 props. Most of that is the shared kit, so this is a little over the brief's "roughly ten per biome", but it costs very little more.
+The old set came to 13 shared, 8 forest, 7 swamp, 8 jungle, 8 desert, 3 canyon, 4 snow and 4 shop benches: **55 meshes**; the new sets above replace the canyon's, snow's, desert's, jungle's and swamp's one for one where they can (`peoples/villages.md` "Town props"). Counting the shared kit and the tinted reuses, each coast has about 15 to 20 props. Most of that is the shared kit, so this is a little over the brief's "roughly ten per biome", but it costs very little more.
 
 Each attempt costs $0.0225 for a FLUX 3.1 image plus $0.01 to $0.03 for TRELLIS. With one reroll in three, the whole list comes to roughly $4 to $5. The first batch is the shared kit plus the forest coast: 21 images, about $1.05, plus about $0.50 of TRELLIS. Each batch gets asked for before it runs.
 
 ## Open
 
-- Lore props to add to the list as the fantasy kit grows: a stall rack of Pocket talismans, a ward-charm string, a glowcap lantern for the swamp and caverns' edge, the enchanter's instruments.
+- Lore props to add to the list as the fantasy kit grows: a stall rack of Pocket talismans, a ward-charm string, the swamp's glowcap lantern at the caverns' edge, the enchanter's instruments.

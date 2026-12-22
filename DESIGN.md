@@ -59,8 +59,9 @@ Source comments across the tree cite `DESIGN.md §N`. **Filenames carry the sect
 | 41 | `design/41-palisade-labyrinths.md` | Clearings and palisade labyrinths: the glades over the cover noise, the round maze carve and its siting on gentle dry ground, wall lines that are sheer stone to the walker with posts stood along them only near the eye, the gate torches, the keep-outs, the gate |
 | 42 | `design/42-valuables.md` | Valuables (planned): gems, coins, bog iron, lodestone, rimesilver, firestone and eggs; where each lies, the one-way trade flows, their uses, brown stacked slots and fistfuls, the shared per-place loot ledger |
 
-Plus two files with no section number:
+Plus these, with no section number:
 
+- **`design/techniques/`** -- graphics techniques worked out here and written to be lifted into other apps. `marionette-impostors.md`: far creatures that move, every species in one draw call.
 - **`design/lessons.md`** -- the failure modes this project keeps re-learning, each one counted. Read it before writing a check or diagnosing "it looks wrong". It is the highest-value-per-line file here.
 - **`design/history/`** -- work that was built, measured and then reverted or retracted. **None of it is in the tree.** It is kept because the arguments still hold and re-deriving them costs more than reading them, and because it is what stops a round eight from re-running round four.
   - `aurora-rounds-4-6.md` -- twist/flame/12-form catalogue, the re-siting, the polar-graph shell

@@ -21,6 +21,8 @@ The card is a `heading` picture: a side view that turns toward the eye but never
 
 ## The marionette (recommended)
 
+How it works step by step, written to be reused in other apps: [../../techniques/marionette-impostors.md](../../techniques/marionette-impostors.md).
+
 One InstancedMesh whose geometry is 32 loose, identical quads. An instance is one creature. For each quad the vertex shader looks up a row for (species, quad): the two joints it runs between, its width, its pictures, and how it faces. It reads both joints' poses and places the quad. A species with fewer parts collapses the spare quads to nothing.
 
 **No body plans are needed, because the shared mesh has no shape.** Shape is table data: a serpent is a chain of segments, a winged quadruped is a quadruped with more rows. All share the one draw. A second pool would only save spare quads: the trial's ten bodies use 11 to 28 of the 32.
