@@ -2,12 +2,14 @@
 import { hash2, clamp, lerp } from '../v16/noise.js'
 import { distances } from './grid.js'
 import { RES } from './relief.js'
+import { section } from './built.js'
 
 const SWAMP = 4
 const HOP = 26, DRY = 0.2 // the widest water bridged (m), and how far (m) over it the ground stands at both ends
 const LOG = 13 // the longest gap (m) a fallen tree lies over
 const HIGHEST = 10, WIDEST = 70 // the highest ladder and the longest bridge over a gap (m)
 const TILT = { most: 0.3, mild: 0.14, rope: 0.46 }, FAN = [0, 0.35, -0.35, 0.7, -0.7] // how steeply (m a metre) a bridge may climb from end to end, past what it counts against it and is a rope bridge, and how steep its sagging end may get; and the ways (radians off the wall's own) a bridge sets out from a wall
+const ROOF = 0.8, BARE = 3 // the rock (m) left over a tunnel, and how much of it (m2) may be thinner, at its mouths
 const NEAR = 20, FAR = 1200 // two shortcuts stand at least this far apart (m); the walk round one is followed this far
 const INSTEAD = { len: 0.6, saves: 0.7, reach: 80 } // a bridge gives way to a link at most this part of its length that saves this part of its walk or more, within this far (m)
 const ROUND = [130, 250] // how long (m) the walk round a cliff is for it to get a path up, where the plan joins the rooms and where it does not
@@ -188,6 +190,20 @@ export function rungs(G, E, pegs, firm, open) {
   return [...best.values()].map((c) => build(G, c, firm))
 }
 
+/** What a tunnel between cells a and b is bored by (built.js). */
+const bore = (G, a, b) => { const [ax, az] = px(G, a), [bx, bz] = px(G, b), len = Math.hypot(bx - ax, bz - az); return { ax, ay: G.y[a], az, bx, by: G.y[b], bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, half: 1.8 + 0.7 * noise(G, a, 13), tall: 3.6 + 0.8 * noise(G, a, 14), seed: hash2(a % 4096, b % 4096, G.S) & 1023 } }
+/** Whether rock holds all round a bore: it breaks through no floor over it, nor out into the open between its mouths. */
+function holds(G, l) {
+  let bare = 0
+  for (let t = 0; t <= l.len; t += RES) {
+    const [off, floor, wide, tall] = section(l, t)
+    for (let s = -wide; s <= wide; s += RES) {
+      const k = Math.round((l.az + l.dz * t + l.dx * (s + off) - G.z0) / RES) * G.w + Math.round((l.ax + l.dx * t - l.dz * (s + off) - G.x0) / RES), over = G.y[k] - floor
+      if (over > 1 ? over < tall * Math.sqrt(1 - (s / wide) ** 2) + ROOF : over < -1.5 && t > 3 && t < l.len - 3) bare++
+    }
+  }
+  return bare * RES * RES <= BARE
+}
 /** Every place a link could stand: ladders up walls, rope bridges and arches over gaps, tunnels through high ground. ok(a, b) says whether a link may join cells a and b. */
 function spots(G, E, open, ok, highest) {
   const { w, h, y, wl, room } = G, out = [], stand = (k) => k >= 0 && open[k] >= 2.5 / RES
@@ -221,7 +237,7 @@ function spots(G, E, open, ok, highest) {
       if (k < 0 || room[k] < 0) break
       if (y[k] > lie + 5.2 - 0.02 * t) { cover++; continue }
       const a = ray(dn, nx, nz, 1.2), b = ray(dn, -nx, -nz, t + 1.2)
-      if (t >= 14 && cover * 0.5 > t - 4 && Math.abs(y[k] - lie) < 0.16 * t && b >= 0 && Math.abs(y[b] - y[k]) < 0.8) add({ kind: 'tunnel', a, b, nx: -nx, nz: -nz, len: t + 2.4, v: v + t / 90 })
+      if (t >= 14 && cover * 0.5 > t - 4 && Math.abs(y[k] - lie) < 0.16 * t && a >= 0 && b >= 0 && Math.abs(y[b] - y[k]) < 0.8 && holds(G, bore(G, a, b))) add({ kind: 'tunnel', a, b, nx: -nx, nz: -nz, len: t + 2.4, v: v + t / 90 })
       break
     }
   }
@@ -232,7 +248,7 @@ function build(G, c, firm) {
   if (c.kind === 'rope') L.sag = c.len * Math.min(lerp(0.03, 0.06, c.v % 1), (TILT.rope - c.tilt) / 4)
   if (c.kind === 'arch') L.rise = clamp(0.42 * c.len, 3, c.clear - 1.5)
   if (c.kind === 'ladder') { const [ux, uz] = px(G, c.up), [dx, dz] = px(G, c.dn); Object.assign(L, { x: (ux + dx) / 2, z: (uz + dz) / 2, nx: c.nx, nz: c.nz, y0: y[c.dn], y1: y[c.up] }) }
-  if (c.kind === 'tunnel') { const l = Math.hypot(bx - ax, bz - az); Object.assign(L, { len: l, dx: (bx - ax) / l, dz: (bz - az) / l, half: 1.8 + 0.7 * noise(G, c.a, 13), tall: 3.6 + 0.8 * noise(G, c.a, 14), seed: hash2(c.a % 4096, c.b % 4096, G.S) & 1023 }) }
+  if (c.kind === 'tunnel') { const { len, dx, dz, half, tall, seed } = bore(G, c.a, c.b); Object.assign(L, { len, dx, dz, half, tall, seed }) }
   pad(G, L, firm)
   return L
 }

@@ -554,11 +554,20 @@ export function whole({ n, w, x0, z0, room, slide }) {
   for (let k = 0; k < n; k++) if (slide[k]) slid.add(room[k])
   for (let k = 0; k < n; k++) if (!slide[k] && slid.has(room[k])) throw new Error(`v18 relief: a slide's cells and room ${room[k]}'s are mixed at ${x0 + (k % w) * RES},${z0 + Math.floor(k / w) * RES}`)
 }
-/** The slides that spill a body over a drop, now that the ground round them has settled. */
+/** Whether a slide holds a body in a low corner walled in deeper than anyone climbs. on: its cells and their heights. */
+export function pits({ w, room, y }, on) {
+  const out = new Map(), D = [1, -1, w, -w] // out: how high a body must climb to leave each cell
+  for (const [k, v] of on) out.set(k, Math.min(...D.map((d) => (!on.has(k + d) && room[k + d] >= 0 && y[k + d] - v < 1.1 ? Math.max(v, y[k + d]) : Infinity))))
+  for (let more = true; more;) { more = false; for (const [k, v] of on) for (const d of D) if (Math.max(v, out.get(k + d) ?? Infinity) < out.get(k)) { out.set(k, Math.max(v, out.get(k + d))); more = true } }
+  let deep = 0
+  for (const [k, v] of on) if (out.get(k) - v > 1.1) deep++
+  return deep * RES * RES > 1
+}
+/** The slides that spill a body over a drop or hold one in a corner, now that the ground round them has settled. */
 export function spilling(G) {
   const { w, room, y } = G, on = new Map(G.slides.map((s) => [s, new Map()])), of = new Map(G.slides.flatMap((s) => Array.from({ length: s.slabs }, (_, i) => [s.first + i, on.get(s)])))
   for (let k = 0; k < G.n; k++) if (G.slide[k]) of.get(room[k])?.set(k, y[k])
-  return G.slides.filter((s) => { const x = (s.foot % w) - (s.top % w), z = Math.floor(s.foot / w) - Math.floor(s.top / w), l = Math.hypot(x, z); return !lands(G, on.get(s), x / l, z / l) })
+  return G.slides.filter((s) => { const x = (s.foot % w) - (s.top % w), z = Math.floor(s.foot / w) - Math.floor(s.top / w), l = Math.hypot(x, z); return pits(G, on.get(s)) || !lands(G, on.get(s), x / l, z / l) })
 }
 /** The slides nobody gets down: the ground at the top or the foot has come away from the slabs by more than a body falls or climbs. */
 export function severed(G) {
@@ -567,6 +576,13 @@ export function severed(G) {
     const near = alongside(G, s), down = (list) => { const seen = new Set(list); for (const k of seen) for (const l of [k - 1, k + 1, k - w, k + w]) if (room[l] >= 0 && !seen.has(l) && y[l] - y[k] < 1.1 && y[k] - y[l] < SAFE && near(l % w, Math.floor(l / w))) seen.add(l); return seen }
     return !down([...down([s.top])].filter((k) => room[k] >= s.first && room[k] < s.first + s.slabs)).has(s.foot)
   })
+}
+
+/** The candidates in turns, so that slides spread over the ground: each 100 m square is tried until it has made one more, then the next. */
+function* evenly(cand, made, w) {
+  const Q = 100 / RES, by = new Map()
+  for (const c of cand) { const id = Math.floor(Math.floor(c.k / w) / Q) * w + Math.floor((c.k % w) / Q); if (!by.has(id)) by.set(id, []); by.get(id).push(c) }
+  while (by.size) for (const [id, list] of by) { const had = made.length; while (list.length && made.length === had) yield list.pop(); if (!list.length) by.delete(id) }
 }
 
 /**
@@ -593,7 +609,7 @@ export function slides(G, E, area, fits, joined, not = [], inner = () => true) {
   }
   cand.sort((a, b) => a.v - b.v)
   const most = Math.max(1, Math.round((SLIDE.per * area) / 5e5)), at = (x, z) => Math.round(z) * w + Math.round(x)
-  for (const c of cand) {
+  for (const c of evenly(cand, made, w)) {
     if (made.length >= most) break
     const cx = c.k % w, cz = Math.floor(c.k / w), rnd = (q) => (hash2(c.k & 65535, q, S + 73) >>> 8) / 16777216
     if (!inner(cx * RES + G.x0, cz * RES + G.z0) || made.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < SLIDE.gap) || not.some((m) => Math.hypot(m.cx - cx, m.cz - cz) * RES < m.wide)) continue
@@ -607,7 +623,7 @@ export function slides(G, E, area, fits, joined, not = [], inner = () => true) {
     if (around(G, foot, top, BESIDE, (i, j) => Math.hypot(i - cx, j - cz) * RES < wide)) continue
     // Slabs: seeds down the run, jogged aside, their borders the warped lines half way between (as the plan's cells are).
     const N = joints + 1, seeds = Array.from({ length: N }, (_, q) => [((q + 0.5) / N) * run + (rnd(20 + q) - 0.5) * 1.2, (rnd(30 + q) - 0.5) * half * 1.1]), cells = []
-    const R = Math.ceil((run + half + 3) / RES)
+    const R = Math.ceil((run + half + 3) / RES), spare = new Map(), cut = new Set()
     let clear = true
     for (let b = -R; b <= R && clear; b++) for (let a = -R; a <= R; a++) {
       const x = (cx + a) * RES, z = (cz + b) * RES, ux = a * RES, uz = b * RES
@@ -616,15 +632,17 @@ export function slides(G, E, area, fits, joined, not = [], inner = () => true) {
       if (t < 0 || t > run) continue
       let q0 = 0, bd = 1e9
       for (let q = 0; q < N; q++) { const d = (t - seeds[q][0]) ** 2 + 0.35 * (s - seeds[q][1]) ** 2; if (d < bd) { bd = d; q0 = q } }
-      if (Math.abs(s - seeds[q0][1]) > half * (0.8 + 0.35 * rnd(40 + q0))) continue
       const k = (cz + b) * w + cx + a
+      if (Math.abs(s - seeds[q0][1]) > half * (0.8 + 0.35 * rnd(40 + q0))) { if (room[k] === room[c.k] || room[k] === room[c.l]) spare.set(k, [k, q0, t, s]); continue }
       if (room[k] !== room[c.k] && room[k] !== room[c.l]) { if (room[k] < 0 || G.slide[k]) clear = false; continue }
-      cells.push([k, q0, t, s])
+      cells.push([k, q0, t, s]); cut.add(k)
     }
+    // A tooth of wall one cell thick between its slabs goes too: the mesh would round it into a hump that throws a body off.
+    for (let more = true; more;) { more = false; for (const [k, v] of spare) if ((cut.has(k - 1) && cut.has(k + 1)) || (cut.has(k - w) && cut.has(k + w))) { cells.push(v); cut.add(k); spare.delete(k); more = true } }
     if (!clear || cells.length < 60 || pinches(G, cells, cx, cz, R + 10)) continue
     // Each slab lies on its own plane: turned a little about the way down, and a step below the one above.
     const yTop = y[top], on = new Map(cells.map(([k, q, t, s]) => { const turn = (rnd(50 + q) - 0.5) * 0.45, mid = seeds[q]; return [k, yTop - 0.15 - steps.slice(0, q).reduce((a, b) => a + b, 0) - tilt * (mid[0] + (t - mid[0]) * Math.cos(turn) + (s - mid[1]) * Math.sin(turn))] }))
-    if (!lands(G, on, c.nx, c.nz)) continue
+    if (pits(G, on) || !lands(G, on, c.nx, c.nz)) continue
     // Nobody steps off its side into a third room, which might not lead back.
     if (cells.some(([k]) => [k - 1, k + 1, k - w, k + w].some((l) => !on.has(l) && room[l] >= 0 && room[l] !== room[c.k] && room[l] !== room[c.l] && on.get(k) > y[l] && on.get(k) < y[l] + 6))) continue
     const first = G.count; G.count += N

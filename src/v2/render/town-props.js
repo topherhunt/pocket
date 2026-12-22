@@ -14,6 +14,9 @@ import { CRAFTED } from './craft-props.js'
 // Each prop's longest side in metres (list.md Size).
 // A `from` prop is another's mesh under a `tint` multiplied over its map.
 // A `glow` prop is self-lit and lights the ground (src/game/world/prop-glow.js glowMask).
+// A `cluster` prop is laid as a group of `n` [fewest, most] pieces of the kinds in `mix`, each `scale`d [least, most], the largest in the
+// middle, and each other one with chance `stack` set on top of a larger one instead (src/game/world/town-props.js layCluster).
+const FORAGE = { n: [3, 4], scale: [0.85, 1.2], stack: 0, mix: ['swamp-berry-basket', 'swamp-mushroom-basket', 'swamp-egg-basket'] }
 export const TOWN_PROPS = {
   barrel: { size: 0.9 },
   crate: { size: 0.7 },
@@ -47,8 +50,8 @@ export const TOWN_PROPS = {
   'forest-flower-tub': { size: 0.9 },
   'forest-beehives': { size: 1.6 },
   'forest-chicken-coop': { size: 1.8 },
-  'swamp-heron-lantern': { size: 2.8, glow: { from: 0.49, to: 0.72, within: 0.1, at: [-0.215, 0.05], color: [0.2, 0.55, 0.08], leaves: true } },
-  'swamp-glowcap-lantern': { size: 2.4, glow: { from: 0.66, to: 0.79, within: 0.19, at: [0, 0], color: [0.2, 0.55, 0.08], leaves: true } },
+  'swamp-heron-statue': { size: 2.8 },
+  'swamp-glowcap-lantern': { size: 2.4, glow: { from: 0.48, to: 0.83, within: 0.21, at: [0, 0], color: [0.2, 0.55, 0.08], leaves: true } },
   'swamp-glowcap-post': { size: 2.5, glow: { from: 0.82, to: 1.05, within: 0.15, at: [0, 0], color: [0.2, 0.55, 0.08], leaves: true } },
   'swamp-fog-bell': { size: 2.4 },
   'swamp-bell-mallet': { size: 0.8 },
@@ -56,9 +59,11 @@ export const TOWN_PROPS = {
   'swamp-rain-cistern': { size: 2.0 },
   'swamp-reed-bundles': { size: 1.6 },
   'swamp-fish-rack': { size: 2.2 },
-  'swamp-peat-stack': { size: 1.4 },
-  'swamp-forage-baskets': { size: 1.4 },
-  'swamp-pickle-crocks': { size: 1.2 },
+  'swamp-scarecrow': { size: 2.0 },
+  'swamp-berry-basket': { size: 0.5, cluster: FORAGE },
+  'swamp-mushroom-basket': { size: 0.5, cluster: FORAGE },
+  'swamp-egg-basket': { size: 0.5, cluster: FORAGE },
+  'swamp-pickle-crock': { size: 0.6, cluster: { n: [3, 5], scale: [0.65, 1.25], stack: 0.3, mix: ['swamp-pickle-crock'] } },
   'swamp-wattle-gate': { size: 1.8 },
   'swamp-duck-house': { size: 1.8 },
   'jungle-spring': { size: 2.4 },
@@ -145,7 +150,7 @@ export const TOWN_PROPS = {
 // The game (src/game/world/town-props.js) lays only the market and the clutter.
 export const KITS = {
   forest: { fence: 'forest-fence', clutter: ['barrel', 'crate', 'sack-pile', 'bucket', 'basket', 'clay-jar', 'forest-flower-tub', 'hay-bale', 'herb-pots', 'forest-log-splitting'], door: null, trough: true, woodpile: ['forest-woodpile', Math.PI / 2], market: [['forest-well', 1], ['forest-bear-statue', 1], ['forest-cider-press', 1], ['forest-beehives', 1], ['forest-chicken-coop', 1], ['forest-laundry-rack', 1], ['forest-garden-bed', 1], ['forest-stall', 1], ['forest-lantern-post', 3], ['bench', 2], ['handcart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['forest-boat', 'forest-boat'], shore: [['forest-drying-rack', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['barrel', 1], ['forest-lantern-post', 1]] },
-  swamp: { fence: 'swamp-fence', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'swamp-pickle-crocks', 'swamp-forage-baskets'], door: 'swamp-rain-cistern', trough: false, woodpile: ['swamp-peat-stack', 0], market: [['swamp-heron-lantern', 1], ['swamp-fog-bell', 1], ['swamp-bell-mallet', 1], ['swamp-thatch-stall', 1], ['swamp-forage-baskets', 1], ['swamp-duck-house', 1], ['swamp-glowcap-lantern', 3], ['swamp-reed-bundles', 2], ['bench', 2], ['handcart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['swamp-flat-punt', 'swamp-flat-punt'], shore: [['forest-drying-rack', 1], ['swamp-fish-rack', 1], ['swamp-glowcap-post', 2], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
+  swamp: { fence: 'swamp-fence', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'swamp-pickle-crock', 'swamp-berry-basket'], door: 'swamp-rain-cistern', trough: false, woodpile: ['forest-woodpile', Math.PI / 2], market: [['swamp-heron-statue', 1], ['swamp-fog-bell', 1], ['swamp-bell-mallet', 1], ['swamp-thatch-stall', 1], ['swamp-mushroom-basket', 1], ['swamp-pickle-crock', 1], ['swamp-duck-house', 1], ['swamp-scarecrow', 1], ['swamp-glowcap-lantern', 3], ['swamp-reed-bundles', 2], ['bench', 2], ['handcart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['swamp-flat-punt', 'swamp-flat-punt'], shore: [['forest-drying-rack', 1], ['swamp-fish-rack', 1], ['swamp-scarecrow', 1], ['swamp-glowcap-post', 2], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
   jungle: { fence: 'jungle-bamboo-fence', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'jungle-gourds', 'jungle-fruit-baskets'], door: 'jungle-hammock', trough: false, woodpile: ['forest-woodpile', Math.PI / 2], market: [['jungle-spring', 1], ['jungle-rain-frog', 1], ['jungle-slit-drum', 1], ['jungle-drum-beater', 1], ['jungle-leaf-stall', 1], ['jungle-cane-press', 1], ['jungle-fruit-baskets', 1], ['jungle-coconut-heap', 2], ['jungle-crystal-torch', 2], ['jungle-torch', 2], ['bench', 2], ['quest-board', 1], ['inn-table', 1]], boats: ['jungle-painted-dugout', 'jungle-outrigger-canoe'], shore: [['jungle-drying-rack', 1], ['jungle-fish-traps', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['jungle-torch', 1]] },
   desert: { fence: 'desert-wall', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'desert-water-jars', 'desert-spice-baskets'], door: 'desert-water-jars', trough: true, woodpile: ['forest-woodpile', Math.PI / 2], market: [['desert-oasis-well', 1], ['desert-tortoise', 1], ['desert-gong', 1], ['desert-gong-mallet', 1], ['desert-bazaar-stall', 1], ['desert-shade-canopy', 1], ['desert-tea-table', 1], ['desert-dye-vats', 1], ['desert-spice-baskets', 1], ['desert-brass-lantern', 2], ['desert-lantern', 2], ['desert-rug-stack', 2], ['bench', 2], ['desert-caravan-cart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['desert-dhow'], shore: [['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
   canyon: { fence: 'canyon-wall', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'canyon-pots'], door: 'canyon-bread-oven', trough: false, woodpile: ['forest-woodpile', Math.PI / 2], market: [['canyon-well', 1], ['canyon-stall', 1], ['canyon-lantern-pillar', 3], ['canyon-bread-oven', 1], ['canyon-balanced-stones', 1], ['canyon-singing-stone', 1], ['canyon-loom', 1], ['canyon-drying-slab', 1], ['canyon-pots', 1], ['bench', 2], ['handcart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['canyon-painted-boat'], shore: [['canyon-lantern-pillar', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },

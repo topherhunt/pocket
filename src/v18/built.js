@@ -4,6 +4,14 @@ import { RES } from './relief.js'
 
 const MOUTH = 3.5 // how far (m) a bore runs on past its ends, and an arch into the rock
 
+const O = [0, 0, 0, 0]
+/** A bore's section t metres along: [sideways offset, floor, half-width, height], the same array each time. Past its ends the floor climbs, so it never trenches the ground outside. */
+export function section(l, t) {
+  const q = clamp(t / l.len, 0, 1), e = Math.sin(Math.PI * q), wide = 0.5 + 0.5 * noise2((q * l.len) / 6, 0.5, l.seed), high = 0.5 + 0.5 * noise2((q * l.len) / 8, 9.5, l.seed)
+  O[0] = Math.min(3, l.len * 0.07) * e * noise2((q * l.len) / 14, 3.5, l.seed); O[1] = lerp(l.ay, l.by, q) + 0.5 * Math.max(0, -t, t - l.len); O[2] = l.half + 1.1 * wide * wide; O[3] = l.tall + 0.7 * high * e
+  return O
+}
+
 /** links -> null where none is a tunnel or an arch, else { at(k, x, y, z, d), bot(k), top(k), under(x, y, z) }. under: 0..1, how far inside a tunnel a point lies. */
 export function makeBuilt(D, links) {
   const { w, x0, z0, S } = D, list = links.filter((l) => l.kind === 'tunnel' || l.kind === 'arch').map((l) => { const len = Math.hypot(l.bx - l.ax, l.bz - l.az); return { ...l, len, dx: (l.bx - l.ax) / len, dz: (l.bz - l.az) / len } })
@@ -13,13 +21,6 @@ export function makeBuilt(D, links) {
     const far = MOUTH + 1 + (l.kind === 'arch' ? l.w * 1.6 + 1.5 : 5), i0 = Math.floor((Math.min(l.ax, l.bx) - far - x0) / RES), i1 = Math.ceil((Math.max(l.ax, l.bx) + far - x0) / RES), j0 = Math.floor((Math.min(l.az, l.bz) - far - z0) / RES), j1 = Math.ceil((Math.max(l.az, l.bz) + far - z0) / RES)
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const px = x0 + i * RES - l.ax, pz = z0 + j * RES - l.az, t = px * l.dx + pz * l.dz; if (t < -MOUTH - 1 || t > l.len + MOUTH + 1 || Math.abs(pz * l.dx - px * l.dz) > far - MOUTH) continue; const k = j * w + i; if (!of.has(k)) of.set(k, []); of.get(k).push(q) }
   })
-  // A bore's section: [sideways offset, floor, half-width, height]. Past its ends the floor climbs, so it never trenches the ground outside.
-  const O = [0, 0, 0, 0]
-  const section = (l, t) => {
-    const q = clamp(t / l.len, 0, 1), e = Math.sin(Math.PI * q), wide = 0.5 + 0.5 * noise2((q * l.len) / 6, 0.5, l.seed), high = 0.5 + 0.5 * noise2((q * l.len) / 8, 9.5, l.seed)
-    O[0] = Math.min(3, l.len * 0.07) * e * noise2((q * l.len) / 14, 3.5, l.seed); O[1] = lerp(l.ay, l.by, q) + 0.5 * Math.max(0, -t, t - l.len); O[2] = l.half + 1.1 * wide * wide; O[3] = l.tall + 0.7 * high * e
-    return O
-  }
   const bore = (l, x, y, z) => {
     const px = x - l.ax, pz = z - l.az, t = px * l.dx + pz * l.dz
     section(l, t)

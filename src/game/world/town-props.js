@@ -7,6 +7,7 @@ const DOORSTEP_M = 1.6 // metres out from the door step
 const CLEAR_M = 1 // the market's keep-out beyond a building's footprint
 const CLUTTER_EVERY = 2 // every n-th building gets doorstep clutter
 const TRIES = 12
+const CLUSTER_GAP = 0.04 // metres between a cluster's pieces
 
 const rng = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0
@@ -32,9 +33,34 @@ export function layTownProps(town, index) {
   const rand = rng(town.buildings[0].seed ^ (index * 7919))
   const { plaza } = town
   const pieces = []
+  const one = (id, x, z, yaw, scale = 1, on = null) => pieces.push({ id, x, z, yaw, roll: 0, sink: 0.02, r: (TOWN_PROPS[id].size * scale) / 2, scale, on })
   const put = (id, x, z, yaw) => {
     if (TOWN_PROPS[id] === undefined) throw new Error(`town-props: ${town.id}'s kit names ${id}, which TOWN_PROPS lacks`)
-    pieces.push({ id, x, z, yaw, roll: 0, sink: 0.02, r: TOWN_PROPS[id].size / 2 })
+    if (TOWN_PROPS[id].cluster) layCluster(TOWN_PROPS[id].cluster, x, z)
+    else one(id, x, z, yaw)
+  }
+  // The largest piece at (x, z), the rest round it touching it, or stacked on a larger one that has nothing on it yet.
+  const layCluster = ({ n, scale, stack, mix }, x, z) => {
+    const count = n[0] + Math.floor(rand() * (n[1] - n[0] + 1))
+    const all = Array.from({ length: count }, () => ({ id: mix[Math.floor(rand() * mix.length)], s: scale[0] + rand() * (scale[1] - scale[0]) })).sort((p, q) => q.s - p.s)
+    const r = ({ id, s }) => (TOWN_PROPS[id].size * s) / 2
+    const up = all.slice(1).filter(() => rand() < stack), round = all.slice(1).filter((p) => !up.includes(p))
+    const free = [pieces.length]
+    one(all[0].id, x, z, rand() * Math.PI * 2, all[0].s)
+    const a0 = rand() * Math.PI * 2
+    round.forEach((p, k) => {
+      const a = a0 + ((k + (rand() - 0.5) * 0.4) / round.length) * Math.PI * 2, d = r(all[0]) + r(p) + CLUSTER_GAP
+      const px = x + Math.sin(a) * d, pz = z + Math.cos(a) * d
+      if (insideBuilding(town, px, pz, 0)) return
+      free.push(pieces.length)
+      one(p.id, px, pz, rand() * Math.PI * 2, p.s)
+    })
+    for (const p of up) {
+      const k = free.findIndex((i) => pieces[i].r > r(p))
+      if (k < 0) continue
+      const below = pieces[free.splice(k, 1)[0]]
+      one(p.id, below.x, below.z, rand() * Math.PI * 2, p.s, pieces.indexOf(below))
+    }
   }
   const market = kit.market.flatMap(([id, n]) => Array.from({ length: n }, () => id))
   market.forEach((id, k) => {

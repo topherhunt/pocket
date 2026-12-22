@@ -1537,7 +1537,7 @@
       "name": "Scarecrow",
       "longestM": 2.0,
       "aspect": "3:4",
-      "about": "By the fish racks on the shore.",
+      "about": "By the market stall and the fish racks on the shore.",
       "intent": "Keeps the marsh crows off the drying fish. The owl eyes are what the crows fear.",
       "prompt": "A 2 m tall scarecrow standing on one thick crooked dark timber post, its arms one thick crooked branch tied across the post, wearing a baggy patched faded plum coat stuffed fat with golden reeds, fat tufts of reeds bursting from its cuffs and collar, its head one fat round pale marsh gourd carved with a big fierce grin and huge round owl eyes ringed in plum paint, under a wide floppy woven reed hat with a cushion of bright green moss on its brim. Only this one object: no buildings, houses or scenery anywhere."
     },
@@ -1557,7 +1557,7 @@
     {
       "id": "swamp-mushroom-basket",
       "tris": 200,
-      "smooth": [{"at": [0, 0], "r": 0.18, "lip": 0.03, "low": 0.22, "blur": 0.035}],
+      "smooth": [{"at": [0, 0], "r": 0.215, "lip": 0.03, "low": 0.24, "blur": 0.045}],
       "group": "Market",
       "scope": "swamp",
       "style": "swamp",

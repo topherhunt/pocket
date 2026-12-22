@@ -75,7 +75,7 @@ export class Wrecks {
     return Wrecks.assemble(scene, { ground, renderer, name: 'wrecks', wrecks, flat, anchors: open.anchors })
   }
 
-  /** Any groups of pieces ({ id, x, z, pieces: [{ id, x, z, yaw, roll, sink, r }] }) drawn the same way, the kinds being WRECK_KIT or TOWN_PROPS ids; world/town-props.js lays a town's. */
+  /** Any groups of pieces ({ id, x, z, pieces: [{ id, x, z, yaw, roll, sink, r, scale?, on? }] }) drawn the same way, the kinds being WRECK_KIT or TOWN_PROPS ids; world/town-props.js lays a town's. A piece may be `scale`d, and stand `on` the top of an earlier piece of its group, by its index. */
   static async groups(scene, { ground, renderer, groups, name = 'props' }) {
     const ids = [...new Set(groups.flatMap((g) => g.pieces.map((p) => p.id)))]
     const flat = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await loadPiece(id)])))
@@ -128,9 +128,14 @@ export class Wrecks {
       return [side, { array, materials, meshes: [null, null], glow: glows ? materials.map(propGlow) : null }]
     }))
     this._dirty = false
-    // Every group: { id, x, z, reach, cull, seated, near, merged, pieces }, `seated` once seated on the ground as it stands within SEAT, `near` within TOWN_BANDS.near of its edge, `merged` while its pieces are in the merged mesh. Every piece: { id, x, y, z, yaw, roll, sink, kind, size, foot, matrix } and CardRung's card fields.
+    // Every group: { id, x, z, reach, cull, seated, near, merged, pieces }, `seated` once seated on the ground as it stands within SEAT, `near` within TOWN_BANDS.near of its edge, `merged` while its pieces are in the merged mesh. Every piece: { id, x, y, z, yaw, roll, sink, scale, on, kind, size, foot, matrix } and CardRung's card fields.
     this.wrecks = wrecks.map((w) => {
-      const pieces = w.pieces.map((p) => ({ ...p, y: 0, kind: index.get(`${p.id}@${p.roll}`), size: spec(p.id).size, foot: list[index.get(`${p.id}@${p.roll}`)].piece.foot, matrix: new THREE.Matrix4(), card: -1, cardAt: -1, cardSeen: 0 }))
+      const pieces = w.pieces.map((p, k) => {
+        const scale = p.scale ?? 1, on = p.on ?? null
+        if (on !== null && !(on < k)) throw new Error(`Wrecks: ${w.id}'s piece ${k} stands on ${on}, which is not an earlier piece`)
+        if (scale !== 1 && spec(p.id).glow !== undefined) throw new Error(`Wrecks: ${p.id} glows, and its glow is not scaled`)
+        return { ...p, scale, on, y: 0, kind: index.get(`${p.id}@${p.roll}`), size: spec(p.id).size * scale, foot: list[index.get(`${p.id}@${p.roll}`)].piece.foot, matrix: new THREE.Matrix4(), card: -1, cardAt: -1, cardSeen: 0 }
+      })
       const reach = Math.max(...pieces.map((p) => Math.hypot(p.x - w.x, p.z - w.z) + p.r))
       const wreck = { id: w.id, x: w.x, z: w.z, reach, cull: Math.max(...pieces.map((p) => propCull(p.size))), seated: false, near: false, merged: false, pieces }
       this._seat(wreck)
@@ -149,15 +154,20 @@ export class Wrecks {
     scene.add(this.group)
   }
 
-  // Each of the wreck's pieces on the lowest ground under its box, settled its `sink` into it.
+  // Each of the wreck's pieces on the lowest ground under its box, or on the top of the piece it stands on, settled its `sink` into it.
   _seat(wreck) {
     for (const p of wreck.pieces) {
-      const { hx, hz } = p.foot
-      const c = Math.cos(p.yaw), s = -Math.sin(p.yaw)
-      let y = Infinity
-      for (const [u, w] of [[0, 0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]) y = Math.min(y, this.ground.surface(p.x + c * u - s * w, p.z + s * u + c * w))
-      p.y = y - p.sink
-      p.matrix.makeTranslation(p.x, p.y, p.z)
+      if (p.on !== null) {
+        const below = wreck.pieces[p.on]
+        p.y = below.y + below.foot.h * below.scale - p.sink
+      } else {
+        const hx = p.foot.hx * p.scale, hz = p.foot.hz * p.scale
+        const c = Math.cos(p.yaw), s = -Math.sin(p.yaw)
+        let y = Infinity
+        for (const [u, w] of [[0, 0], [-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]]) y = Math.min(y, this.ground.surface(p.x + c * u - s * w, p.z + s * u + c * w))
+        p.y = y - p.sink
+      }
+      p.matrix.makeScale(p.scale, p.scale, p.scale).setPosition(p.x, p.y, p.z)
     }
   }
 
@@ -226,16 +236,16 @@ export class Wrecks {
         const kind = this.kinds[p.kind]
         const g = kind.piece.geometry
         const P = g.getAttribute('position').array, N = g.getAttribute('normal').array, I = g.index.array
-        const c = Math.cos(p.yaw), sn = Math.sin(p.yaw)
+        const c = Math.cos(p.yaw) * p.scale, sn = Math.sin(p.yaw) * p.scale
         const n = P.length / 3
         for (let k = 0; k < n; k++) {
           const j = k * 3, w = (v + k) * 3
           pos[w] = p.x + P[j] * c + P[j + 2] * sn
-          pos[w + 1] = p.y + P[j + 1]
+          pos[w + 1] = p.y + P[j + 1] * p.scale
           pos[w + 2] = p.z - P[j] * sn + P[j + 2] * c
-          nrm[w] = N[j] * c + N[j + 2] * sn
+          nrm[w] = (N[j] * c + N[j + 2] * sn) / p.scale
           nrm[w + 1] = N[j + 1]
-          nrm[w + 2] = -N[j] * sn + N[j + 2] * c
+          nrm[w + 2] = (-N[j] * sn + N[j + 2] * c) / p.scale
           color.set(kind.color, w)
           if (glow !== null && kind.glow !== null) {
             glow[w] = glowMask(P[j], P[j + 1], P[j + 2], kind.glow, kind.piece.foot.h)

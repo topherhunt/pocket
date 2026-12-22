@@ -13,8 +13,8 @@ const HEM = 3 // how far (m) in from the swamp's end its ground still settles wi
 const APART = 4.2 // no two islands stand nearer than twice this (m)
 const LEAST = 220 // the smallest island (m2)
 export const SHELF = { wide: 2.6, down: 0.8, drop: 1.1, bed: [2.25, 4.6] } // from the shore: water to wade this far out (m) and to this depth, then a drop this wide to a bed this deep, least and most
-const HILL = { slope: 0.33, low: 0.35, dome: 1.1, over: 9, lump: 0.45, tall: 2, wide: 26 } // how steeply an island climbs from its shore, how high it lies there, how much more it humps toward its middle and over how many metres, its lumps, and its hills' height over that and width (m)
-const CRAG = { cell: 13, from: -0.2, share: 0.85, apart: 11, ledged: 0.65, ledge: [1.9, 2.4], mound: [0.8, 1.8], slope: 0.4, half: [1.8, 4], deep: [0.3, 1.8], two: 0.4, in: 2, bank: 0.42, blend: 0.7 } // outcrops: the lattice they are drawn on (m), where they gather, how many of its places hold one and the nearest two stand (m), how many have a ledge, its height, a plain one's height (m), how steeply they climb (under the shape gate's 27 degrees), half the crest's width and how far back it runs (m), how many break off on a flank too, how far in from the shore they keep (m) and how steeply they may rise from it, and how widely (m) their slopes round into the ground
+const HILL = { slope: 0.33, low: 0.35, dome: 1.4, over: 9, lump: 0.45, tall: 2.6, wide: 26 } // how steeply an island climbs from its shore, how high it lies there, how much more it humps toward its middle and over how many metres, its lumps, and its hills' height over that and width (m)
+const CRAG = { cell: 13, from: -0.2, share: 0.85, apart: 11, ledged: 0.65, ledge: [1.9, 2.4], mound: [1, 3], slope: 0.44, half: [1.8, 4], deep: [2.5, 4.5], crown: 1, two: 0.4, in: 2, bank: 0.42, blend: 0.7 } // outcrops: the lattice they are drawn on (m), where they gather, how many of its places hold one and the nearest two stand (m), how many have a ledge, its height, a plain one's height (m), how steeply they climb (under the shape gate's 27 degrees), half the crest's width, how far back it runs and how much higher it lies there than at the ledge (m), how many break off on a flank too, how far in from the shore they keep (m) and how steeply they may rise from it, and how widely (m) their slopes round into the ground
 
 /** Lays islands, channels and outcrops on every swamp of the grid. Rooms that lie on two islands become two. G.still: 1 on the ground laid, which nothing settles after. Returns { islands, land, water, mounds, ledged }: how many, and their ground (m2). */
 export function swamp(G, RES) {
@@ -77,6 +77,11 @@ export function swamp(G, RES) {
   for (let k = 0; k < n; k++) if (on[k]) room[k] = ids.get(`${was[k]}:${P.of[D.near[k]]}`)
   // Outcrops: hills that climb gently and break off in a ledge on one side or two, and some with none.
   const at = (px, pz) => Math.round((pz - z0) / RES) * w + Math.round((px - x0) / RES), firm = (k) => land[k] && L[k] * RES * RES >= CRAG.in ** 2 && E[k] * RES * RES >= 49 && G.still[k]
+  const kept = new Uint8Array(n) // both sides of every ledge laid, which no later hill may raise
+  const lay = (on) => {
+    for (const [k, v] of on) y[k] = base[k] = v
+    for (const [k] of on) if ([1, -1, w, -w].some((o) => Math.abs(y[k + o] - y[k]) > 0.95)) for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) kept[k + b * w + a] = 1
+  }
   const spot = (i, j) => {
     const q = hash2(i, j, S + 404), r = hash2(i, j, S + 405), x = (i + 0.15 + 0.7 * ((q & 1023) / 1023)) * CRAG.cell, z = (j + 0.15 + 0.7 * (((q >>> 10) & 1023) / 1023)) * CRAG.cell
     return unit(r) < CRAG.share && noise2(x / 34, z / 34, S + 407) > CRAG.from ? { x, z, rank: r, id: q } : null
@@ -90,20 +95,22 @@ export function swamp(G, RES) {
     const luck = (n) => unit(hash2(s.id & 65535, s.id >>> 16, S + 430 + n))
     let on = null
     for (let t = 0; t < 16 && !on && luck(0) < CRAG.ledged; t++) on = broken(s, luck, (luck(1) + t / 8) * 2 * Math.PI, t < 8 ? 1 : 0.6)
-    if (on) { const id = G.count + bio.push(SWAMP) - 1; for (const [k, v] of on) { if (v > base[k] + 0.05) room[k] = id; y[k] = v } stats.ledged++; continue }
+    if (on) { const id = G.count + bio.push(SWAMP) - 1; for (const [k, v] of on) if (v > base[k] + 0.05) room[k] = id; lay(on); stats.ledged++; continue }
     for (let t = 0; t < 10 && !on; t++) on = mound(s, luck, t)
-    if (on) { for (const [k, v] of on) y[k] = v; stats.mounds++ }
+    if (on) { lay(on); stats.mounds++ }
   }
-  /** The cells a hill raises and each one's height, or null where it does not lie wholly on firm ground. fall(dx, dz): how far (m) a point lies down the hill's side, or -1 past its ledge. */
-  function raised(s, top, fall) {
+  /** The cells a hill raises and each one's height, or null where it does not lie wholly on firm ground. fall(dx, dz): how far (m) a point lies down the hill's side, or -1 past its ledge. crown(dx, dz): how much (m) its crest rises over `top`. */
+  function raised(s, top, fall, crown = () => 0) {
     const out = [], R = Math.ceil(14 / RES), m = at(s.x, s.z)
     for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
       const k = m + b * w + a, d = fall(a * RES, b * RES)
       if (d < 0) continue
-      const free = top - CRAG.slope * (Math.sqrt(d * d + 1) - 1) + 0.12 * noise2(X(k) / 4, Q(k) / 4, S + 402), most = wl[m] + 0.2 + CRAG.bank * Math.sqrt(L[k]) * RES, v = Math.min(free, most), t = clamp(0.5 + (v - (base[k] || -99)) / (2 * CRAG.blend), 0, 1)
+      const free = top + crown(a * RES, b * RES) - CRAG.slope * (Math.sqrt(d * d + 1) - 1) + 0.12 * noise2(X(k) / 4, Q(k) / 4, S + 402), most = wl[m] + 0.2 + CRAG.bank * Math.sqrt(L[k]) * RES, v = Math.min(free, most), t = clamp(0.5 + (v - (base[k] || -99)) / (2 * CRAG.blend), 0, 1)
       if (!t || !firm(k)) { if (d < 1) return null; continue }
       if (d < 1 && most < free) return null
-      out.push([k, lerp(base[k], v, t) + CRAG.blend * t * (1 - t)])
+      const up = lerp(base[k], v, t) + CRAG.blend * t * (1 - t)
+      if (kept[k] && up > base[k] + 0.05) return null
+      out.push([k, kept[k] ? base[k] : up])
     }
     return out
   }
@@ -115,7 +122,7 @@ export function swamp(G, RES) {
     for (let v = -half; v <= half + (two ? 1 : 0); v += RES) if (!foot(front(v) + 1, v)) return null
     if (two) for (let u = 0; u < 2.5; u += RES) if (!foot(front(half) - u, half + 1)) return null
     if (hi + CRAG.ledge[0] > lo + CRAG.ledge[1]) return null
-    return raised(s, lerp(hi + CRAG.ledge[0], lo + CRAG.ledge[1], luck(5)), (dx, dz) => { const u = dx * c + dz * q, v = dz * c - dx * q; return u > front(v) || (two && v > half) ? -1 : Math.hypot(Math.max(0, -deep - u), Math.max(0, Math.abs(v) - half)) })
+    return raised(s, lerp(hi + CRAG.ledge[0], lo + CRAG.ledge[1], luck(5)), (dx, dz) => { const u = dx * c + dz * q, v = dz * c - dx * q; return u > front(v) || (two && v > half) ? -1 : Math.hypot(Math.max(0, -deep - u), Math.max(0, Math.abs(v) - half)) }, (dx, dz) => { const v = dz * c - dx * q; return CRAG.crown * smoothstep(0.5, 4.5, Math.min(front(v) - dx * c - dz * q, two ? half - v : Infinity)) })
   }
   /** A long low hill with no ledge, lower and turned further at each `turn` it is tried. */
   function mound(s, luck, turn) {
