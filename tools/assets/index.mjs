@@ -1,4 +1,4 @@
-// The asset browser's index (models.html): every creature, person, prop and building, shipped or planned. A planned asset is a slot: a row of
+// The asset browser's index (models.html): every creature, person, building, prop, item and natural thing, shipped or planned. A planned asset is a slot: a row of
 // design/pocket/creatures/roster.md (creatures) or an entry of a concept manifest below (people and props). How far a slot has got is read
 // off its gitignored workspace, so a slot shows as soon as it exists and its mesh and clips as soon as they are built. A meshed asset's grid
 // still is drawn once by the page and kept in tmp/asset-thumbs/, named by a key of the files its view reads, so a rebuild draws it again.
@@ -12,25 +12,31 @@ import { SKIN_PX, eggShape } from '../../src/pocket/egg-look.js'
 import { CREATURES } from '../creatures/creature-roster.mjs'
 import { PROPS } from '../props/gen/prop-roster.mjs'
 import { frontOf } from '../../src/v2/render/building-card.js'
+import { natureList } from '../../src/props/nature.js'
 import { METHOD } from '../mesh/adaptive/stamp.mjs'
 import { webpSize } from '../tripo-pack.mjs'
 
 const CREATURE_WORK = 'tools/creatures/work'
 const PROP_WORK = 'tools/props/gen/work'
-// Concept manifests whose entries are slots: the kind and set they hold, and where each entry's workspace lives. With `picks`, only the entries given a triangle budget count; the rest are drafts.
+// Concept manifests whose entries are slots: the kind and set they hold, the public/ folder they ship to, and where each entry's workspace lives. With `picks`, only the entries given a triangle budget count; the rest are drafts.
 const MANIFESTS = [
-  { file: 'peoples-mesh', kind: 'npc', set: 'people', work: CREATURE_WORK },
-  { file: 'props-mesh', kind: 'prop', set: 'village', work: PROP_WORK },
-  { file: 'town-props-mesh', kind: 'prop', set: 'town', work: PROP_WORK },
-  { file: 'villages-mesh', kind: 'building', set: 'village', work: PROP_WORK },
-  { file: 'items-mesh', kind: 'prop', set: 'item', work: PROP_WORK },
-  { file: 'nests-mesh', kind: 'prop', set: 'nest', work: PROP_WORK, prefix: 'nest-' },
-  { file: 'old-ones-mesh', kind: 'prop', set: 'old ones', work: PROP_WORK, picks: true },
+  { file: 'peoples-mesh', kind: 'npc', dir: 'creatures', set: 'people', work: CREATURE_WORK },
+  { file: 'props-mesh', kind: 'prop', dir: 'gen-props', set: 'village', work: PROP_WORK },
+  { file: 'town-props-mesh', kind: 'prop', dir: 'gen-props', set: 'town', work: PROP_WORK },
+  { file: 'villages-mesh', kind: 'building', dir: 'gen-buildings', set: 'village', work: PROP_WORK },
+  { file: 'items-mesh', kind: 'item', dir: 'gen-props', set: 'item', work: PROP_WORK },
+  { file: 'nests-mesh', kind: 'nature', dir: 'gen-props', set: 'nest', work: PROP_WORK, prefix: 'nest-' },
+  { file: 'old-ones-mesh', kind: 'building', dir: 'gen-props', set: 'old ones', work: PROP_WORK, picks: true },
 ]
 // Props drawn by code, not generated: the module that draws each, and its size.
 const CODE_MADE = [
   { id: 'egg', set: 'nest', file: 'src/pocket/egg-look.js', tris: eggShape().index.length / 3, texPx: SKIN_PX, prompt: 'One shape, its skin drawn from each egg\'s seed: the marks wear the colour of its kind of animal, and the pattern and the shell\'s tint vary egg by egg.' },
 ]
+// Ones the prop roster or a bare file names that are no prop: [kind, set].
+const NOT_PROPS = {
+  'log-fallen': ['nature', 'deadwood'], 'stump-rotting': ['nature', 'deadwood'], 'crystal-cluster': ['nature', 'rock'], 'skeleton-deer': ['nature', 'bones'], 'skull-elk': ['nature', 'bones'], 'cave-mouth': ['nature', 'cave'],
+  carrot: ['item', 'item'], 'flare-gun': ['item', 'item'],
+}
 const PROP_BIOMES = ['forest', 'swamp', 'jungle', 'desert', 'canyon', 'snow']
 
 const titleCase = (id) => id.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase())
@@ -88,10 +94,11 @@ export function saveThumb(root, id, key, webp) {
 }
 
 /** Every asset as { id, kind, name, set, biome, plan, stage, view, image, prompt, info, batch, tris, texPx, remeshed, thumb, thumbKey, bytes, dense, card }.
- * `view` is null, { vat: rosterKey }, { glb: url } or { code: id } (CODE_MADE), `tris` and `texPx` its triangles and map width; `remeshed` the day the current adaptive
+ * `kind` is creature, npc, building, prop, item (what a player picks up or uses), nature, or discarded (a plant Topher turned down, kept for its contours); a `stage` of 'candidate' awaits his pick or lost it.
+ * `view` is null, { vat: rosterKey }, { glb: url }, { code: id } (CODE_MADE) or { nature: id } (nature.js), `tris` and `texPx` its triangles and map width; `remeshed` the day the current adaptive
  * build made it, or null where it never has; `thumb` the URL of its current still or null; `bytes` a GLB's size with its textures;
  * `dense` the URL of the generation the adaptive build reduced; `card` the far card the game draws for it ('spun', 'heading', 'front'); a meshed
- * building's `front` the wall its card and its door face (building-card.js). */
+ * village building's `front` the wall its card and its door face (building-card.js). */
 export function assetIndex(root) {
   const has = (rel) => fs.existsSync(path.join(root, rel))
   const url = (rel) => '/' + rel
@@ -125,13 +132,13 @@ export function assetIndex(root) {
     })
   }
 
-  const buildings = new Map() // id -> its manifest entry
+  const buildings = new Map() // a village building's id -> its manifest entry
   for (const m of MANIFESTS) {
     for (const img of JSON.parse(fs.readFileSync(path.join(root, `tools/concept/${m.file}.json`), 'utf8')).images) {
       if (m.picks && !img.tris) continue
       const id = (m.prefix ?? '') + img.id
       const work = `${m.work}/${id}`
-      const shipped = `public/${{ npc: 'creatures', building: 'gen-buildings', prop: 'gen-props' }[m.kind]}/${id}.glb`
+      const shipped = `public/${m.dir}/${id}.glb`
       const art = firstOf(`design/pocket/art/${m.file}/${img.id}.jpg`, `${work}/source.png`)
       add({
         id, kind: m.kind, name: titleCase(id), set: m.set,
@@ -140,7 +147,7 @@ export function assetIndex(root) {
         ...(has(shipped) && !newer(`${work}/meshes/0-adaptive.glb`, shipped) ? { stage: 'shipped', view: { glb: url(shipped) } } : progress(work, art)),
         image: art, prompt: img.prompt, info: {},
       })
-      if (m.kind === 'building') buildings.set(id, img)
+      if (m.dir === 'gen-buildings') buildings.set(id, img)
     }
   }
 
@@ -156,7 +163,13 @@ export function assetIndex(root) {
   }
 
   for (const c of CODE_MADE) {
-    add({ id: c.id, kind: 'prop', name: titleCase(c.id), set: c.set, biome: null, plan: null, stage: 'shipped', view: { code: c.id }, image: null, prompt: c.prompt, info: { 'made by': c.file } })
+    add({ id: c.id, kind: 'item', name: titleCase(c.id), set: c.set, biome: null, plan: null, stage: 'shipped', view: { code: c.id }, image: null, prompt: c.prompt, info: { 'made by': c.file } })
+  }
+
+  const nature = new Map(natureList(JSON.parse(fs.readFileSync(path.join(root, 'public/flora/flora.json'), 'utf8'))).map((n) => [n.id, n]))
+  for (const n of nature.values()) {
+    if (out.has(n.id)) throw new Error(`assets: ${n.id} is both a natural thing and a ${out.get(n.id).kind}`)
+    add({ id: n.id, kind: n.kind, name: n.name, set: n.set, biome: n.biome, plan: null, stage: n.stage, view: { nature: n.id }, image: null, prompt: n.note, info: { height: `${n.heightM.toFixed(n.heightM < 1 ? 2 : 1)} m` } })
   }
 
   // Shipped files no slot names: the gen-props bench's own picks, and the classic creatures and people that predate the roster.
@@ -172,6 +185,10 @@ export function assetIndex(root) {
     add({ id, kind: c.rigType === 'biped' ? 'npc' : 'creature', name: c.label ?? titleCase(id), set: 'classic', biome: null, plan: c.rigType,
       stage: 'shipped', view: { glb: url(`public/creatures/${f}`) }, image: firstOf(`${CREATURE_WORK}/${id}/source.png`), prompt: null, info: { size: `${c.sizeM} m` } })
   }
+  for (const [id, [kind, set]] of Object.entries(NOT_PROPS)) {
+    if (!out.has(id)) throw new Error(`assets: no asset ${id} to call ${kind}`)
+    Object.assign(out.get(id), { kind, set })
+  }
   const batches = batchOf()
   for (const a of out.values()) {
     a.batch = batches.get(a.id) ?? null
@@ -179,20 +196,22 @@ export function assetIndex(root) {
     if (!a.view) continue
     const glb = a.view.glb && glbFacts(path.join(root, a.view.glb))
     const build = [PROP_WORK, CREATURE_WORK].map((w) => `${w}/${a.id}/meshes/0-adaptive.glb`).find(has)
-    const files = viewFiles(root, a.view, glb?.uris).map((f) => [f, fs.statSync(path.join(root, f))])
+    const natural = a.view.nature ? nature.get(a.id) : null
+    const files = (natural?.files ?? viewFiles(root, a.view, glb?.uris)).map((f) => [f, fs.statSync(path.join(root, f))])
     a.thumbKey = crypto.createHash('sha1').update(JSON.stringify([THUMB_REV, files.map(([f, s]) => [f, s.mtimeMs, s.size])])).digest('hex').slice(0, 12)
     if (has(`${THUMBS}/${a.id}@${a.thumbKey}.webp`)) a.thumb = `/__assets/thumb/${a.id}@${a.thumbKey}.webp`
-    const made = a.view.code && CODE_MADE.find((c) => c.id === a.view.code)
+    const made = natural ?? (a.view.code && CODE_MADE.find((c) => c.id === a.view.code))
     a.tris = glb ? glb.tris : made ? made.tris : roster[a.view.vat].lods[0].tris
     a.texPx = glb ? glb.texPx : made ? made.texPx : atlas.tile
     // A build's own date where its workspace is here; a shipped mesh without one goes by its stamp.
     const built = build ?? (glb?.stamp ? a.view.glb.slice(1) : null)
     if (built && glbFacts(path.join(root, built)).stamp?.method === METHOD) a.remeshed = day(fs.statSync(path.join(root, built)).mtimeMs)
+    if (natural?.mesh?.method === METHOD) a.remeshed = day(files[0][1].mtimeMs)
     if (glb) a.bytes = files.reduce((n, [, s]) => n + s.size, 0)
     const dense = [`${PROP_WORK}/${a.id}/meshes/0.glb`, `${CREATURE_WORK}/${a.id}/meshes/0.glb`].find(has)
     if (dense && url(dense) !== a.view.glb) a.dense = url(dense)
-    a.card = a.view.code ? null : a.view.vat ? 'heading' : a.kind === 'prop' || a.kind === 'building' ? 'spun' : a.kind === 'npc' && a.set !== 'classic' ? 'front' : null
-    if (a.kind === 'building') a.front = frontOf(buildings.get(a.id))
+    a.card = natural ? (natural.card ? 'spun' : null) : a.view.code ? null : a.view.vat ? 'heading' : a.kind === 'npc' ? (a.set === 'classic' ? null : 'front') : a.kind === 'creature' ? null : 'spun'
+    if (buildings.has(a.id)) a.front = frontOf(buildings.get(a.id))
   }
   return [...out.values()]
 }

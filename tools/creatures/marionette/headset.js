@@ -4,17 +4,18 @@ import { createSession } from '/src/game/xr/session.js'
 import { Input } from '/src/input.js'
 import { TraceHud, postTrace } from '/src/v2/perf-trace.js'
 import { Battery, CROWDS } from './battery.js'
-import { IDS, createMeadow, createStage, swapM } from './stage.js'
+import { CREATURE_IDS, IDS, PEOPLE_IDS, createMeadow, createStage, swapM } from './stage.js'
 
 const FARS = [['puppet', 'Marionette 32 px'], ['fine', 'Marionette 64 px'], ['card', 'Still card'], ['mesh', 'Real mesh']]
 const CLIPS = ['move', 'idle', 'attack']
+const VIEWS = ['lineup', 'people', 'meadow']
 const MEDIAN_M = 1.1 // the roster's median creature
 const EYE_M = 1.6
 
 const statusEl = document.getElementById('status')
 const { renderer, camera, fbscale } = createSession(document.body, new URLSearchParams(location.search))
 const stage = await createStage(renderer, { tiles: [32, 64], max: Math.max(...CROWDS) })
-const { scene, roster, clipAt, begin, put, end } = stage
+const { scene, bodies, looks, clipAt, begin, put, end } = stage
 const meadow = createMeadow(stage), input = new Input(renderer)
 scene.background = new THREE.Color(0xa9c4d8)
 scene.fog = new THREE.Fog(0xa9c4d8, 60, 260)
@@ -37,24 +38,24 @@ const swapPx = () => ((2 * Math.atan(MEDIAN_M / 2 / swapM(MEDIAN_M)) * 180) / Ma
 
 // ---- what is drawn ---------------------------------------------------------------------------------
 
-/** Ten pairs in an arc round the origin, each at `S.reach` times its own swap distance, mesh left and stand-in right. */
-function lineup(t) {
-  IDS.forEach((id, k) => {
-    const body = roster.forms[id], d = swapM(body.sizeM) * S.reach, gap = (body.sizeM * 0.8) / d
+/** The creatures or the peoples in pairs in an arc round the origin, each at `S.reach` times its own swap distance, mesh left and stand-in right. */
+function lineup(ids, t) {
+  ids.forEach((id, k) => {
+    const body = bodies[id], d = swapM(body.sizeM) * S.reach, gap = (body.sizeM * 0.8) / d
     for (const side of [-1, 1]) {
-      const a = (k - 4.5) * 0.22 + side * gap
-      put(k, side < 0 ? 'mesh' : FARS[S.far][0], Math.sin(a) * d, 0, -Math.cos(a) * d, t * 0.4, clipAt(body, CLIPS[S.clip], t))
+      const a = (k - (ids.length - 1) / 2) * 0.22 + side * gap
+      put(IDS.indexOf(id), side < 0 ? 'mesh' : FARS[S.far][0], Math.sin(a) * d, 0, -Math.cos(a) * d, t * 0.4, clipAt(body, CLIPS[S.clip], t))
     }
   })
 }
 
-/** The speed test's crowd: `n` creatures in view of `at`, spread over the band where stand-ins are drawn, each turning on its own spot. */
+/** The speed test's crowd: `n` beings in view of `at`, spread over the band where stand-ins are drawn, each turning on its own spot. */
 function crowd(how, n, at, t) {
   for (let i = 0; i < n; i++) {
-    const kind = i % IDS.length, body = roster.forms[IDS[kind]]
+    const kind = i % IDS.length, body = bodies[IDS[kind]]
     const u = (i * 0.7549) % 1, v = (i * 0.5698) % 1
     const d = swapM(body.sizeM) * Math.sqrt(1 + 15 * u), a = at.yaw + (v - 0.5) * 1.3
-    put(kind, how, at.x + Math.sin(a) * d, 0, at.z - Math.cos(a) * d, t * 0.4 + i, clipAt(body, 'move', t + i * 0.37))
+    put(kind, how, at.x + Math.sin(a) * d, 0, at.z - Math.cos(a) * d, t * 0.4 + i, clipAt(body, 'move', t + i * 0.37), Math.floor(i / IDS.length) % looks[kind].length)
   }
 }
 
@@ -94,7 +95,7 @@ renderer.xr.addEventListener('sessionend', () => { if (battery) finish(true) })
 const act = {
   test: () => { battery ? finish(true) : start() },
   far: () => { S.far = (S.far + 1) % FARS.length },
-  view: () => { S.view = S.view === 'lineup' ? 'meadow' : 'lineup'; rig.position.set(0, 0, 0) },
+  view: () => { S.view = VIEWS[(VIEWS.indexOf(S.view) + 1) % VIEWS.length]; rig.position.set(0, 0, 0) },
   clip: () => { S.clip = (S.clip + 1) % CLIPS.length },
   all: () => { S.all = !S.all },
 }
@@ -141,11 +142,11 @@ renderer.setAnimationLoop(() => {
   const step = battery?.step
   if (battery) hud.show(`HOLD STILL  ${battery.at + 1} of ${battery.steps.length}`, '#ffd48f')
   else if (note && now < note.until) hud.show(note.text, note.color)
-  else hud.show(S.view === 'lineup' ? `${FARS[S.far][1]}  ${Math.round(swapPx() / S.reach)} px tall` : `${FARS[S.far][1]}${S.all ? ', all' : ''}`, '#cfe3ff')
+  else hud.show(S.view !== 'meadow' ? `${FARS[S.far][1]}  ${Math.round(swapPx() / S.reach)} px tall` : `${FARS[S.far][1]}${S.all ? ', all' : ''}`, '#cfe3ff')
   const t0 = performance.now()
   begin()
   if (step) crowd(step.how, step.n, startAt, clock)
-  else if (S.view === 'lineup') lineup(clock)
+  else if (S.view !== 'meadow') lineup(S.view === 'people' ? PEOPLE_IDS : CREATURE_IDS, clock)
   else meadow(clock, head(), FARS[S.far][0], S.all)
   end()
   const t1 = performance.now()

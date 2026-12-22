@@ -1,5 +1,5 @@
 // models.html in a real browser: the batch filter shows the newest batch alone, each of its tiles is a still the page drew and the dev
-// server kept, the type filter keeps buildings apart from props, the list comes back where it was left, and the detail page of a building,
+// server kept, the type filter keeps each type apart and the discarded plants out of sight until asked for, the list comes back where it was left, and the detail page of a building,
 // a creature and a person lays its views beside a details sidebar and switches between LOD0, far card and source mesh with their triangle
 // counts, and pans on a shift-drag. A comment on an asset or a clip copies out as JSON and is cleared only on a yes.
 //
@@ -36,8 +36,9 @@ const batches = readBatches()
 const latest = batches.at(-1)
 const assets = assetIndex(process.cwd())
 const pick = (test, what) => { const a = assets.find(test); if (!a) throw new Error(`check-assets-browser: no ${what} to open`); return a }
-const building = pick((a) => a.kind === 'building' && a.view && a.dense, 'meshed building')
+const building = pick((a) => a.kind === 'building' && a.view && a.dense && a.front, 'meshed building')
 const creature = pick((a) => a.view?.vat, 'roster creature')
+const plant = pick((a) => a.id === 'palm-proc', 'palm')
 const person = pick((a) => a.card === 'front', 'person')
 
 if (!process.env.ASSETS_BASE) {
@@ -79,16 +80,19 @@ try {
   const shownIds = () => js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.dataset.id).sort().join()`)
   await pickIn('batch', '')
   const kinds = await js(`[...document.querySelectorAll('.qa-kind option')].map((o) => o.value).filter(Boolean).join()`)
-  check(kinds === 'building,creature,npc,prop', 'the type filter separates buildings from props', kinds)
-  await pickIn('kind', 'building')
-  check(await shownIds() === assets.filter((a) => a.kind === 'building').map((a) => a.id).sort().join(), 'the building type shows the buildings alone')
+  check(kinds === 'building,creature,discarded,item,nature,npc,prop', 'the type filter lists every type', kinds)
+  for (const kind of ['building', 'item', 'nature', 'discarded']) {
+    await pickIn('kind', kind)
+    check(await shownIds() === assets.filter((a) => a.kind === kind).map((a) => a.id).sort().join(), `the ${kind} type shows its own alone`)
+  }
   await pickIn('kind', '')
+  check(await shownIds() === assets.filter((a) => a.kind !== 'discarded').map((a) => a.id).sort().join(), 'with no type chosen the discarded plants are hidden')
 
   const sets = await js(`[...document.querySelectorAll('.qa-set option')].map((o) => o.value).filter(Boolean).join()`)
-  check(sets === [...new Set(assets.filter((a) => a.kind === 'prop').map((a) => a.set))].sort().join(), 'the set filter lists the props\' sets and no creature family', sets)
+  check(sets === [...new Set(assets.filter((a) => a.kind !== 'creature' && a.kind !== 'npc').map((a) => a.set))].sort().join(), 'the set filter lists every set but the creature families', sets)
 
   // Back to the list lands where the list was left, and on the asset seen last when Prev/Next moved off it.
-  const ids = await js(`[...document.querySelectorAll('.qa-tile')].map((t) => t.dataset.id)`)
+  const ids = await js(`[...document.querySelectorAll('.qa-tile')].filter((t) => t.style.display !== 'none').map((t) => t.dataset.id)`)
   const tile = (id) => `document.querySelector('.qa-tile[data-id="${id}"]')`
   const mid = ids[Math.floor(ids.length / 2)]
   await js(`${tile(mid)}.scrollIntoView({ block: 'center', behavior: 'instant' })`)
@@ -173,6 +177,10 @@ try {
   const cols = await js(`getComputedStyle(document.querySelector('.qa-clips')).gridTemplateColumns.split(' ').length`)
   const clipsBox = await rect('.qa-clips'), creatureSide = await rect('.qa-head')
   check(cols === 3 && creatureSide.left >= clipsBox.right, `${creature.id}'s clips run three to a row beside the sidebar`, `${cols} columns`)
+  const plantLod = await open(plant, 'lod0')
+  check(/^LOD0: 640 triangles · 128 px tiles/.test(plantLod), `${plant.id}'s LOD0 gives its triangles`, plantLod)
+  const plantCard = await open(plant, 'card')
+  check(/^far card, spun: 2 triangles/.test(plantCard), `${plant.id}'s far card is its spun card`, plantCard)
   const personCard = await open(person, 'card')
   check(/^far card, spun front/.test(personCard), `${person.id}'s far card is its spun front`, personCard)
   await js(`location.hash = ${JSON.stringify(person.id)}`)

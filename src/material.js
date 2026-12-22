@@ -1,6 +1,7 @@
 import THREE from './three-instance.js'
 import { LAYER, SNOW_LAYERS, SNOW_CARD_LAYERS, SNOW_ROCK_LAYERS, SNOW_WOOD_LAYERS, MOSS_LAYERS } from './textures.js'
 import { HEAD_EYE_DECL, HEAD_EYE_GLSL, bindHeadEye } from './head-eye.js'
+import { LIMB_VERTEX, limbNormalGlsl } from './props/ragged/limb.js'
 
 // ---------------------------------------------------------------------------
 // Snow, and moss, which is snow upside down.
@@ -2547,11 +2548,12 @@ export function createPropMaterial(
     vertexColors = false, billboardLayers = null, stripTiling = false,
     billboardGrow = null, billboardSpin = true, instancedFade = false, wind = null,
     side = THREE.DoubleSide, bump = false, seasons = false, hemFray = null,
-    layerShift = false, billboardTilt = null, leafThrough = 0, billboardFacing = false, meshGain = false,
+    layerShift = false, billboardTilt = null, leafThrough = 0, billboardFacing = false, meshGain = false, limbTurn = false,
   } = {}
 ) {
   const billboards = billboardLayers && billboardLayers.length ? Array.from(billboardLayers) : null
   if (hemFray) checkHemFray(hemFray, 'createPropMaterial')
+  if (limbTurn && !vertexColors) throw new Error('createPropMaterial: limbTurn shades a limb through vertexColors')
   if (!(leafThrough >= 0 && leafThrough <= 1)) {
     throw new Error(`createPropMaterial: leafThrough must be in [0, 1], got ${leafThrough}`)
   }
@@ -2650,6 +2652,7 @@ export function createPropMaterial(
       shader.uniforms.uBillboardLayers = { value: billboards }
       bindHeadEye(shader.uniforms)
     }
+    if (limbTurn) bindHeadEye(shader.uniforms)
     if (billboardFacing) shader.uniforms.uCardFacing = cardFacing
     if (meshGain) shader.uniforms.uMeshGain = treeMeshGain
     if (windSpec && windCompiled) {
@@ -2677,7 +2680,8 @@ export function createPropMaterial(
         '#include <beginnormal_vertex>',
         `#include <beginnormal_vertex>
         float propLayer = texLayer${layerShift ? ' + aLayerShift' : ''};
-        ${propCardMask(billboards ? billboards.length : 0)}`
+        ${propCardMask(billboards ? billboards.length : 0)}
+        ${limbTurn ? limbNormalGlsl(HEAD_EYE_GLSL) : ''}`
       )
       .replace(
         '#include <common>',
@@ -2697,6 +2701,7 @@ export function createPropMaterial(
         ${billboardFacing ? 'varying float vPropSpun;' : ''}
         ${billboards ? `uniform float uBillboardLayers[ ${billboards.length} ];
         ${HEAD_EYE_DECL}` : ''}
+        ${limbTurn && !billboards ? HEAD_EYE_DECL : ''}
         ${windSpec && windCompiled ? `uniform vec2 uWindDir;
         uniform float uWindStrength;` : ''}
         ${stripTiling ? `varying float vStripSeed;
@@ -2717,6 +2722,7 @@ export function createPropMaterial(
         vUvProj = uvProj;
         ${billboardFacing ? 'vPropSpun = propSpun;' : ''}
         ${hemFray ? HEM_FRAY_GLSL.vertexBegin : ''}
+        ${limbTurn ? LIMB_VERTEX : ''}
         vec3 propObjPos = transformed;
         ${FADE_VERTEX}
         ${windSpec && windCompiled ? windVertex(windSpec, { strip: stripTiling, cards: !!billboards }) : ''}
@@ -2831,7 +2837,7 @@ export function createPropMaterial(
     : ''
   const hemKey = hemFray ? hemFrayKey(hemFray) : ''
   const tiltKey = billboardTilt ? `-tilt${billboardTilt.amount}.${billboardTilt.layers[0]}.${billboardTilt.layers[1]}` : ''
-  const key = `prop-moss-v6${vertexColors ? '-vc' : ''}${billboards ? `-bb${billboards.join('.')}` : ''}${billboardSpin ? '' : '-nospin'}${tiltKey}${stripTiling ? '-strip' : ''}${growKey}${instancedFade ? '-ifade' : ''}${layerShift ? '-lshift' : ''}${bump ? '-bump' : ''}${seasons ? '-seasons' : ''}${hemKey}${leafThrough ? `-leaf${leafThrough}` : ''}${billboardFacing ? '-facing' : ''}${meshGain ? '-mgain' : ''}${windSpec ? `-wind${JSON.stringify(windSpec)}` : ''}`
+  const key = `prop-moss-v6${vertexColors ? '-vc' : ''}${billboards ? `-bb${billboards.join('.')}` : ''}${billboardSpin ? '' : '-nospin'}${tiltKey}${stripTiling ? '-strip' : ''}${growKey}${instancedFade ? '-ifade' : ''}${layerShift ? '-lshift' : ''}${bump ? '-bump' : ''}${seasons ? '-seasons' : ''}${hemKey}${leafThrough ? `-leaf${leafThrough}` : ''}${billboardFacing ? '-facing' : ''}${meshGain ? '-mgain' : ''}${limbTurn ? '-limb' : ''}${windSpec ? `-wind${JSON.stringify(windSpec)}` : ''}`
   material.customProgramCacheKey = () =>
     `${key}${windSpec && !windCompiled ? '-nowind' : ''}${material.userData.noDiscard ? '-nodiscard' : ''}`
 

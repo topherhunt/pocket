@@ -1,9 +1,10 @@
-// The asset browser's index (tools/assets/index.mjs, drawn by models.html) lists every shipped creature, person, prop and building, and every path
+// The asset browser's index (tools/assets/index.mjs, drawn by models.html) lists every shipped creature, person, building, prop, item and natural thing, each under its own type, and every path
 // it hands the page exists, and every meshed one is in exactly one review batch (tools/assets/batch.mjs); and a building's far card is turned
 // to show its front and left walls (src/v2/render/building-card.js).
 import fs from 'node:fs'
 import path from 'node:path'
 import { assetIndex } from '../tools/assets/index.mjs'
+import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { readBatches } from '../tools/assets/batch.mjs'
 import THREE from '../src/three-instance.js'
 import { buildingCard } from '../src/v2/render/building-card.js'
@@ -35,14 +36,25 @@ check(unshown.length === 0, `every shipped prop, building and creature GLB shows
 const dead = assets.flatMap((a) => [a.view?.glb, a.image].filter(Boolean)).filter((u) => !fs.existsSync(path.join(root, u)))
 check(dead.length === 0, `every GLB and image path exists${dead.length ? ': ' + dead.join(', ') : ''}`)
 
-const badStage = assets.filter((a) => (a.stage === 'shipped') !== (a.view?.vat !== undefined || a.view?.code !== undefined || /^\/public\//.test(a.view?.glb ?? '')))
+const badStage = assets.filter((a) => (a.stage === 'shipped') !== (a.view?.vat !== undefined || a.view?.code !== undefined || (a.view?.nature !== undefined && a.stage !== 'candidate') || /^\/public\//.test(a.view?.glb ?? '')))
 check(badStage.length === 0, `"shipped" means a VAT body, a public/ GLB or a shape made in code${badStage.length ? ': ' + badStage.map((a) => a.id).join(', ') : ''}`)
 
 const unmeasured = assets.filter((a) => a.view && !(a.tris > 0 && a.texPx > 0)).map((a) => a.id)
 check(unmeasured.length === 0, `every meshed asset says its triangles and texture size${unmeasured.length ? ': ' + unmeasured.join(', ') : ''}`)
 
 const kinds = Object.groupBy(assets, (a) => a.kind)
-check(Object.keys(kinds).sort().join() === 'building,creature,npc,prop', `assets are buildings, creatures, npcs and props (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)
+check(Object.keys(kinds).sort().join() === 'building,creature,discarded,item,nature,npc,prop', `assets are buildings, creatures, discarded plants, items, natural things, npcs and props (${Object.entries(kinds).map(([k, v]) => `${v.length} ${k}`).join(', ')})`)
+
+// Topher's rulings on where things go and which plants he approved (design/pocket/00-requirements.md "One committed asset browser").
+const misplaced = Object.entries({
+  nature: ['palm-proc', 'joshua-proc', 'drowned-1', 'candelabra-1', 'gulletwort-3', 'snapjaw-1', 'wellbarrel-1', 'stonecup-1', 'trumpetbloom-1', 'flamebract-1', 'fiddlecrown-1', 'stripeleaf-1', 'padlily-1', 'pine', 'fern', 'boulder', 'crystal-cluster', 'nest-bird', ...RAGGED_TREES.map((t) => t.id)],
+  discarded: ['mangrove-3', 'strangler-proc', 'lanternfruit-4', 'juniper-2', 'bristlecone-1', 'antlerbush-1', 'mistpuff-1', 'saltspire-4', 'snowcandle-1', 'oak-proc'],
+  building: ['vault-gem-door', 'portal-split-hex'],
+  item: ['builder-relic', 'coin-pile', 'flask', 'egg', 'carrot'],
+}).flatMap(([kind, ids]) => ids.filter((id) => byId.get(id)?.kind !== kind).map((id) => `${id} is ${byId.get(id)?.kind}, not ${kind}`))
+check(misplaced.length === 0, `plants, rocks, discarded plants, items and the Old Ones' pieces each stand under their type${misplaced.length ? ': ' + misplaced.join(', ') : ''}`)
+const judged = assets.filter((a) => (a.kind === 'discarded' || RAGGED_TREES.some((t) => t.id === a.id)) && a.stage !== 'candidate').map((a) => a.id)
+check(judged.length === 0, `new trees and discarded plants are candidates, not shipped${judged.length ? ': ' + judged.join(', ') : ''}`)
 
 const untagged = assets.filter((a) => a.view && a.batch === null).map((a) => a.id)
 check(untagged.length === 0, `every meshed asset is in a review batch${untagged.length ? ': tag ' + untagged.join(' ') + ' with node tools/assets/batch.mjs' : ''}`)
@@ -60,8 +72,8 @@ const askew = Object.keys(LEFT_OF).filter((front) => {
   return !near(turned(front), 1) || !near(turned(LEFT_OF[front]), -1) || Math.abs(bounds.halfX - 3 * Math.SQRT1_2) > 1e-6
 })
 check(askew.length === 0, `a building's far card shows its front wall on the right and its left wall on the left, each 45 degrees on${askew.length ? ': not with the front at ' + askew.join(', ') : ''}`)
-const faceless = assets.filter((a) => a.kind === 'building' && a.view && !a.front).map((a) => a.id)
-check(faceless.length === 0, `every meshed building says which wall is its front${faceless.length ? ': ' + faceless.join(', ') : ''}`)
+const faceless = assets.filter((a) => a.kind === 'building' && a.set !== 'old ones' && a.view && !a.front).map((a) => a.id)
+check(faceless.length === 0, `every meshed village building says which wall is its front${faceless.length ? ': ' + faceless.join(', ') : ''}`)
 
 if (fails) { console.log(`check-assets: ${fails} failed`); process.exit(1) }
 console.log('check-assets: all passed')

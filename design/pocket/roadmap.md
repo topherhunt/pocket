@@ -31,12 +31,12 @@ For combat: before you are near a wild creature or a trainer, nothing tells you 
 
 ## Far creatures that move
 
-Past its mesh a creature is a still side-view card, and in the wilds most of what you see is that. The options and the recommended one, a marionette of camera-facing body parts that draws every species in one call, are in [wildlife/far-creatures.md](wildlife/far-creatures.md).
+Past its mesh a creature is a still side-view card, and a person is not drawn at all. Both are to become marionettes: camera-facing body parts, every species and people in one draw call. The design is in [wildlife/far-creatures.md](wildlife/far-creatures.md).
 
-- [x] **The trial:** ten very different bodies on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, today's card and an eight-angle card at headset pixel size. Topher is delighted with the marionette.
+- [x] **The trial:** ten very different creatures and all nine people, humans in several outfits, on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, still card and an eight-angle card at headset pixel size. Topher is delighted with the marionette.
 - [ ] **The headset test**, before the bake: "Performance testing" below.
-- [ ] **The bake** of the marionette for all the roster's forms, with a sheet to review.
-- [ ] **In the game** behind a switch between marionette and still card, so the two can be compared there ("Performance testing"); then see whether meshes can hand over closer in, to save draws.
+- [ ] **The bake** of the marionette for all the roster's forms and every people in every look, with a sheet to review.
+- [ ] **In the game** for creatures and people, behind a switch between marionette and still card (for people, nothing), so the two can be compared there ("Performance testing"); then see whether meshes can hand over closer in, to save draws.
 
 ## Caves
 
@@ -76,7 +76,7 @@ The new style is the forest set's: colour, paint and fat shapes. About half of a
 - [x] **Shared and forest:** all shipped. The game's two placements reach most of them: every market has the quest board and an inn table, and the forest's market and doorsteps hold its landmark and yard pieces. The signpost, crystals, drying fish, crops, gate and stone bridge wait for the town planner and the roads.
 - [x] **Jungle:** 15 shipped and in the village's kit, with a rain frog statue as its landmark and a slit drum, sugarcane press and crystal torches for its story; the old bamboo torch and fence stay beside the new ones.
 - [x] **Desert:** 14 shipped and in the village's kit, with a tortoise statue as its landmark and a gong, dye vats and a tea table for its story; the old hanging lantern stays beside the new one.
-- [x] **Swamp:** 17 shipped and in the village's kit, with a heron statue as its landmark and a fog bell, duck house, fish rack and scarecrow for its story; its lights are glowcaps in open cages. Its pickle crock and three forage baskets are single 200-triangle props, laid in groups of several sizes, some stacked.
+- [x] **Swamp:** 17 shipped and in the village's kit, with a heron statue as its landmark and a fog bell, duck house, fish rack and scarecrow for its story; its lights are glowcaps in lanterns hung from posts. Its pickle crock and three forage baskets are single 200-triangle props, laid in groups of several sizes, some stacked.
 - [x] **Snow:** 13 shipped and in the village's kit (`props/list.md`). The current world has no snow town to show them.
 - [x] **Canyon:** 12 shipped and in the village's kit.
 - [ ] **The swamp's boardwalk**, which the village stands on, is not built.
@@ -85,16 +85,13 @@ The new style is the forest set's: colour, paint and fat shapes. About half of a
 
 ## Foliage, biome by biome
 
-Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are cut from solid sheets"). The method is Aurora's ragged pine, `aurora-game/design/55-ragged-trees.md`: each bough one opaque sheet with a toothed edge cut in its geometry, at most 45 boughs and 1,000 triangles a tree, no alpha until the far card. The plants in [flora/species.md](flora/species.md) are built and drawn on the 42-room island at `/`; v17 and v18 plant only stand-ins (`src/v18/plant.js`). The plan below is a proposal except where the ruling names the tree.
+Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are cut from solid sheets", "Which plants stand"). The method and the 29 candidate trees are in [flora/ragged-trees.md](flora/ragged-trees.md), to be seen in `models.html?batch=24`. v17 and v18 plant only stand-ins (`src/v18/plant.js`).
 
-- [ ] **Bring the method over**, once Aurora's own changes to it settle: the bough, limb and pine builders, `tools/trees/ragged/` and `scripts/check-ragged-trees.mjs`. Aurora draws three mesh tiers before the card; try fewer here, since each is another draw call per species, and measure on the headset.
-- [ ] **Forest:** Aurora's two pines, the full dark one and the Scots. The oak waits for a broadleaf trial, which doc 55 describes and nobody has built.
-- [ ] **Snow:** the same two pines with snow on the boughs. The bristlecone goes, or returns as a bare twisted trunk with a few ragged boughs.
-- [ ] **Jungle:** a tall palm whose broad fronds meet overhead, each frond one folded sheet with a notched edge, starting from today's code-built palm; then a plantain-leaved tree, echoing the village roofs. The strangler fig keeps its trunk and needs a new crown.
-- [ ] **Swamp:** crooked dead trees in code, two or three shapes, with beards of moss hung from some limbs as the same ragged sheets turned downward. A Trellis dead tree stands beside them for comparison, trunk and limbs only, with the moss still in code. References: `reference/terrain-verticality/zanzarah/swamp-dead-trees-hills-08.jpg`, `swamp-willow-mound-01.jpg`.
-- [ ] **Desert:** the cactuses redrawn in the toon style and meshed with Trellis: solid bodies, no leaves. A date palm at the oases, from the jungle's palm builder.
-- [ ] **Canyon:** the Joshua tree stays, recoloured if it needs it; the juniper is remade as a twisted trunk under a few flat ragged boughs; a thorn bush of bare crossed limbs, from the swamp tree's limb builder.
-- [ ] **Plants in `models.html`**, which lists none today: split its "prop" type into town props (made by people) and nature (trees, plants, rocks, mushrooms, deadwood), with items and the Old Ones' pieces in a type of their own.
+- [ ] **Topher picks from the candidates**, biome by biome, and says whether the mangroves convince him.
+- [ ] **Measure the picks on the headset**, in a grove, before planting widely: each is a draw call per shape up close.
+- [ ] **Give each pick its far card**, a 2-triangle card in the shared pool.
+- [ ] **Plant them in v18** in place of the stand-ins, with the approved plants: the palm on beaches and all through the jungle, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
+- [ ] **Fill the jobs the discarded plants had**, or drop them: see "Verdicts" in [flora/species.md](flora/species.md).
 
 ## The game content placer
 

@@ -1398,7 +1398,7 @@
     {
       "id": "swamp-glowcap-lantern",
       "tris": 500,
-      "source": "1.glb",
+      "source": "3.glb",
       "group": "Light",
       "scope": "swamp",
       "style": "swamp",
@@ -1406,8 +1406,8 @@
       "longestM": 2.4,
       "aspect": "3:4",
       "about": "Along the boardwalk and at doors.",
-      "intent": "No open flame near the dry thatch: the swamp lights its ways with glowcaps grown in the dark under the boardwalk. An open cage, never glass, so the glowcaps show.",
-      "prompt": "A 2.4 m tall lantern post: one fat crooked dark timber post standing on a low cross-shaped timber foot, topped by an open cage of four thick dark timber corner posts with nothing between them, no glass, panes or panels, holding a big cluster of fat round-capped mushrooms glowing bright pale lime-green from within that fills the cage and bulges out through its wide open sides in plain view, under a small fat shaggy golden reed-thatch cap with a cushion of bright green moss. Only this one object: no buildings, houses or scenery anywhere."
+      "intent": "No open flame near the dry thatch: the swamp lights its ways with glowcaps grown in the dark under the boardwalk, hung in a lantern from a post as the forest's are. The open cage read poorly at this triangle count.",
+      "prompt": "A 2.4 m tall crooked dark timber lantern post with a crooked wooden arm at the top, a chunky dark timber lantern hanging from the arm on a fat rope, its four big frosted panes glowing bright pale lime-green from the glowcap mushrooms inside, under a little fat pointed shaggy golden reed-thatch roof with a cushion of bright green moss, like a tiny hut. Only this one object: no buildings, houses or scenery anywhere."
     },
     {
       "id": "swamp-fog-bell",

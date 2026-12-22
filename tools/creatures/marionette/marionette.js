@@ -1,6 +1,5 @@
 // The marionette far creature (design/pocket/wildlife/far-creatures.md): every species is rows of a table read by ONE InstancedMesh of loose quads.
 import * as THREE from 'three'
-import { lodGeometry } from '/src/v2/render/wild-creatures.js'
 
 export const QUADS = 32 // in the shared mesh; a species' unused ones collapse
 const COLS = 8
@@ -12,7 +11,7 @@ const { clamp } = THREE.MathUtils
 
 // ---- which bones make which part ------------------------------------------------------------
 
-/** `[{ name, joints, A, jA, B, jB, kind, order, ends }]` from a rig's own groupings: the rule is the same for every body, and no body plan is named. */
+/** `[{ name, joints, A, jA, B, jB, kind, order, ends }]` from a rig's own groupings: the rule is the same for every body, and no body plan is named. A rig with `parts` names its own, `[{ name, joints, to, ... }]`, `to` the joint each runs to (null: a head). */
 export function partsOf(rig) {
   const J = rig.joints
   const ix = new Map(J.map((j, i) => [j.name, i]))
@@ -33,6 +32,12 @@ export function partsOf(rig) {
     const e = cuts[i + 1] ?? c.length
     add(`${name}${i}`, c.slice(s, e), e < c.length ? at(c[e]) : null, shareEdge && e < c.length ? c[e] : null, opt)
   })
+  if (rig.parts) {
+    for (const { name, joints, to, ...opt } of rig.parts) add(name, joints, to && at(to), to && joints.includes(to) ? to : null, opt)
+    const stray = J.find((j) => !used.has(j.name))
+    if (stray) throw new Error(`joint ${stray.name} is in no part`)
+    return parts
+  }
   const { spine, head, tail, legs, wings, arms, ripple } = rig
   if (spine.length) add('torso', spine, head.length ? at(head[0]) : null, null, { order: 1, ends: true, core: true })
   // Rigs often hang the face on the last neck bone, so a head of three bones or more takes that one too.
@@ -85,6 +90,21 @@ function flatness(P, verts) {
 
 // ---- the photographs -----------------------------------------------------------------------------
 
+/** `material` coloured from layer `uLayer.value` of the array `uSkins.value`, or from its varying `vLook`. */
+export function wearSkins(material, texture, varying = null) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey?.() ?? ''
+  const uniforms = { uSkins: { value: texture }, uLayer: { value: 0 } }
+  material.onBeforeCompile = (s, r) => {
+    before.call(material, s, r)
+    Object.assign(s.uniforms, uniforms)
+    if (varying) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLook;\nflat varying float vLook;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLook = aLook;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform highp sampler2DArray uSkins;\n${varying ? 'flat varying float vLook;' : 'uniform float uLayer;'}`)
+      .replace('#include <map_fragment>', `diffuseColor *= texture( uSkins, vec3( vMapUv, ${varying ? 'vLook' : 'uLayer'} ) );`)
+  }
+  material.customProgramCacheKey = () => `${key}-skins-${Boolean(varying)}`
+  return uniforms
+}
+
 class Studio {
   constructor(renderer, atlas, px) {
     this.r = renderer
@@ -95,7 +115,26 @@ class Studio {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide, toneMapped: false }))
     this.mesh.frustumCulled = false
     this.scene.add(this.mesh)
+    this.plain = this.mesh.material
+    this.skinned = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide, toneMapped: false })
+    this.skins = wearSkins(this.skinned, null)
+    this.takes = []
     this.raw = new Uint8Array((px * SS) ** 2 * 4)
+  }
+
+  /** Everything `build` photographs, once for each of the body's looks in turn: every look's block of pictures is laid out alike, so an instance picks its look by an offset. Returns the block's length. */
+  eachLook(skins, build) {
+    const first = this.layers.length
+    this.takes = []
+    this.mesh.material = skins ? this.skinned : this.plain
+    if (skins) { this.skins.uSkins.value = skins.texture; this.skins.uLayer.value = skins.looks[0].layer }
+    build()
+    const block = this.layers.length - first, takes = this.takes.slice()
+    for (const { layer } of skins?.looks.slice(1) ?? []) {
+      this.skins.uLayer.value = layer
+      for (const take of takes) this.shoot(...take)
+    }
+    return block
   }
 
   /** One picture of `geometry` looking along -n with `up` upward, about origin `o`: pushes a layer, returns its rectangle [t0, t1, s0, s1] along up and right. */
@@ -131,6 +170,7 @@ class Studio {
     r.setRenderTarget(null)
     r.setClearColor(c0, a0)
     this.layers.push(this.#shrink())
+    this.takes.push([geometry, o, n, up, rect])
     return rect
   }
 
@@ -184,8 +224,7 @@ class Studio {
 const orth = (v, a) => v.clone().addScaledVector(a, -v.dot(a)).normalize()
 
 /** Build one species: returns `{ rows, info }`, rows an array of Float32 table rows. */
-function buildSpecies(studio, geo, body, rig, flatRatio) {
-  const g = lodGeometry(geo, body.lods[0])
+function buildSpecies(studio, { body, rig, geometry: g }, flatRatio) {
   const P = g.attributes.position.array, W = g.attributes.aWeight.array, JT = g.attributes.aJoint.array, idx = g.index.array
   const n = P.length / 3
   const parts = partsOf(rig)
@@ -277,7 +316,6 @@ function buildSpecies(studio, geo, body, rig, flatRatio) {
     info.push(`${p.name} end`)
   })
   if (rows.length > QUADS) throw new Error(`${rows.length} quads, the shared mesh has ${QUADS}: ${info.join(', ')}`)
-  g.dispose()
   return { rows, info, parts: parts.length, tiles: studio.layers.slice(first) }
 }
 
@@ -300,7 +338,7 @@ const VERT = /* glsl */ `
   uniform highp sampler2D uPose;
   uniform highp sampler2D uTable;
   attribute vec4 aInstA;
-  attribute float aKind;
+  attribute vec2 aKind; // the table's block of rows, and the first picture of the look it wears
   varying vec2 vMUv;
   flat varying float vMLayer;
   vec4 mTexel( float i ) { int n = int( i ); int w = textureSize( uPose, 0 ).x; return texelFetch( uPose, ivec2( n % w, n / w ), 0 ); }
@@ -314,7 +352,7 @@ const VERT = /* glsl */ `
     q = normalize( mix( qa, dot( qa, qb ) < 0.0 ? - qb : qb, u ) );
     t = mix( mTexel( b0 + 1.0 ).xyz, mTexel( b1 + 1.0 ).xyz, u );
   }
-  vec4 mRow( int c ) { return texelFetch( uTable, ivec2( c, int( aKind + 0.5 ) * ${QUADS} + int( position.z + 0.5 ) ), 0 ); }
+  vec4 mRow( int c ) { return texelFetch( uTable, ivec2( c, int( aKind.x + 0.5 ) * ${QUADS} + int( position.z + 0.5 ) ), 0 ); }
 `
 const BODY = /* glsl */ `
   vec3 mFront = vec3( 0.0 );
@@ -374,7 +412,7 @@ const BODY = /* glsl */ `
     mFront = mP + normalize( eye - mP ) * m7.z;
     vec2 sz = vec2( r.w - r.z, r.y - r.x );
     vMUv = 0.5 + ( c - 0.5 ) * sz / max( sz.x, sz.y );
-    vMLayer = m7.x + view;
+    vMLayer = m7.x + view + aKind.y;
   }
 `
 
@@ -385,13 +423,14 @@ export function sendFirst(attribute, n) {
   attribute.needsUpdate = true
 }
 
-/** Every species' marionette (kind = its index) and angled card (kind = index + count), one InstancedMesh. */
+/** Every source's marionette (kind = its index) and angled card (kind = index + count), one InstancedMesh. A source is `{ body, rig, geometry, skins, posed() }`, `skins` null for a body coloured from `atlas`. */
 export class Marionettes {
-  constructor(renderer, { roster, geo, atlas, pose, rigs, ids, posed, px = 64, max = 400, flatRatio = 0.3 }) {
+  constructor(renderer, { sources, atlas, pose, px = 64, max = 400, flatRatio = 0.3 }) {
     const studio = new Studio(renderer, atlas, px)
-    this.kinds = [...ids.map((id) => buildSpecies(studio, geo, roster.forms[id], rigs[id], flatRatio))]
+    const shootAll = (build) => sources.map((s) => { let kind; const block = studio.eachLook(s.skins, () => { kind = build(s) }); return { ...kind, block } })
+    this.kinds = shootAll((s) => buildSpecies(studio, s, flatRatio))
     this.pictures = studio.layers.length
-    this.kinds.push(...ids.map((id) => buildAngled(studio, posed(id), roster.forms[id])))
+    this.kinds.push(...shootAll((s) => buildAngled(studio, s.posed(), s.body)))
     const table = new Float32Array(this.kinds.length * QUADS * COLS * 4)
     this.kinds.forEach((k, i) => k.rows.forEach((r, q) => table.set(r, (i * QUADS + q) * COLS * 4)))
     const T = new THREE.DataTexture(table, COLS, this.kinds.length * QUADS, THREE.RGBAFormat, THREE.FloatType)
@@ -402,7 +441,7 @@ export class Marionettes {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
     g.setIndex(ix)
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage)
-    this.k = new THREE.InstancedBufferAttribute(new Float32Array(max), 1).setUsage(THREE.DynamicDrawUsage)
+    this.k = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2).setUsage(THREE.DynamicDrawUsage)
     g.setAttribute('aInstA', this.a)
     g.setAttribute('aKind', this.k)
     const material = new THREE.MeshLambertMaterial({ alphaTest: 0.42, side: THREE.DoubleSide })
@@ -422,12 +461,12 @@ export class Marionettes {
     this.n = 0
   }
   begin() { this.n = 0 }
-  put(kind, matrix, clip) {
+  put(kind, matrix, clip, look = 0) {
     const i = this.n++
     if (i >= this.mesh.instanceMatrix.count) throw new Error('marionette pool is full')
     this.mesh.setMatrixAt(i, matrix)
     this.a.setXYZW(i, clip.start, clip.frames, clip.at, clip.joints)
-    this.k.setX(i, kind)
+    this.k.setXY(i, kind, look * this.kinds[kind].block)
   }
   end() {
     this.mesh.count = this.n

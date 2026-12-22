@@ -1,6 +1,10 @@
 # Pocket flora: species per biome
 
-**Status: signed off by Topher.** Mesh sources are generated per this list.
+## Verdicts
+
+Topher's rulings of 2026-12-22 (`../00-requirements.md` "Which plants stand") override the tables below, where a turned-down plant is marked **out**. Every tree with leaves or needles is now a ragged tree, chosen from the candidates in [ragged-trees.md](ragged-trees.md), at one mesh and a far card.
+
+The plants that are out leave jobs open: the Bowerstag browses and sheds at antlerbush, the Blossomlance pollinates lanternfruit, the Bloomsloth gardens it, mistpuff was to be the swamp's spore hazard, and the Strangler hides among strangler figs.
 
 ## The budget: geometries, not species
 
@@ -36,8 +40,8 @@ The smalls lean to the invented plants (marked ✦), which have a fantasy twist.
 | Slot | Species | Route | Used by |
 |---|---|---|---|
 | Canopy | Pine, up to towering | gen: `tree-bank.js` | |
-| Canopy | Oak, up to an elder oak in a clearing | proc | Bristleback roots under oaks; elder oaks are Grovebearer country |
-| Small | ✦ **Antlerbush**: a woody shrub growing in paired antler forks, budding leaves at the tines; it roots where a Bowerstag sheds | mesh | Bowerstag browses and sheds here |
+| Canopy | **out** Oak, up to an elder oak in a clearing | proc | Bristleback roots under oaks; elder oaks are Grovebearer country |
+| Small | **out** ✦ **Antlerbush**: a woody shrub growing in paired antler forks, budding leaves at the tines; it roots where a Bowerstag sheds | mesh | Bowerstag browses and sheds here |
 | Small | Fly agaric | gen: `mushroom-bank.js` | **Leafkin** gather them (§30) |
 | Free | Saplings: pine and oak at small scale | free | Bowerstag browses thicket |
 | Free | Thistle; ✦ **moonbell**, pale bells that glow faintly at night | free: grass bed pictures, moonbell emissive | Thistlehog; Foxmoth feeds on moonbells |
@@ -48,10 +52,10 @@ Ferns are the shared fern bed. Birch, aspen and the other four mushroom species 
 
 | Slot | Species | Route | Used by |
 |---|---|---|---|
-| Canopy | **Mangrove**: a tangled stilt-root mass under a low spreading crown, hung with grey moss. The towering ones have root arches you walk into | mesh (moss rides on the same geometry) | Mirefolk dugout towns; Morrowmaw's pool beside a towering one |
+| Canopy | **out** **Mangrove**: a tangled stilt-root mass under a low spreading crown, hung with grey moss. The towering ones have root arches you walk into | mesh (moss rides on the same geometry) | Mirefolk dugout towns; Morrowmaw's pool beside a towering one |
 | Canopy | **Drowned tree**: bleached grey dead trunk standing in water | mesh | What the Corruption leaves standing |
 | Small | ✦ **Gulletwort**: a man-high pitcher plant, veined pitchers on a leaf rosette | mesh | Pitcherjaw passes for one |
-| Small | ✦ **Mistpuff**: grey puffballs on the hummocks that burst into a spore cloud when trodden on | mesh, one puffball (the scatter clusters them) | **Proposal:** the swamp's spore-cloud hazard (bible §2) |
+| Small | **out** ✦ **Mistpuff**: grey puffballs on the hummocks that burst into a spore cloud when trodden on | mesh, one puffball (the scatter clusters them) | **Proposal:** the swamp's spore-cloud hazard (bible §2) |
 | Free | Reeds and cattails along every channel | free: the grass bed at reed height, a cattail picture | Reedpiper wades them |
 | Free | **Mire sedge**: tall coarse grass on the hummocks | free: grass bed tint and height | **Mirefolk paddock fodder**: Sedgeback herds graze it |
 
@@ -63,10 +67,10 @@ Cut by the cap: bog lily and lantern lotus (Mirenymph and Skimmerstrider used th
 
 | Slot | Species | Route | Used by |
 |---|---|---|---|
-| Canopy | **Strangler fig**: a lattice of roots round a dead host trunk, a broad crown, lianas hanging off it; the largest wrap a ruin pillar | mesh (lianas ride on the same geometry; the pillar is architecture's) | **The Strangler** is a tree by day; every fig in the jungle is cover for one |
+| Canopy | **out** **Strangler fig**: a lattice of roots round a dead host trunk, a broad crown, lianas hanging off it; the largest wrap a ruin pillar | mesh (lianas ride on the same geometry; the pillar is architecture's) | **The Strangler** is a tree by day; every fig in the jungle is cover for one |
 | Canopy | **Palm**: fan and feather palms | mesh trial, or a new palm generator (shared with the date palm) | |
 | Small | ✦ **Snapjaw**: a waist-high flytrap with toothed lobes a metre across, snapping at whatever brushes it | mesh | The jungle's venomous-ambush hazard |
-| Small | ✦ **Lanternfruit**: a low tree hung with glowing orange fruit | mesh | Blossomlance pollinates it; Bloomsloth's garden fruits |
+| Small | **out** ✦ **Lanternfruit**: a low tree hung with glowing orange fruit | mesh | Blossomlance pollinates it; Bloomsloth's garden fruits |
 | Free | Giant ground fern | free: the fern bed at 3-4x | |
 | Free | Orchids | free: on the strangler's texture | Bloomsloth, Greatcoil |
 | Ground | **Trumpetbloom**: arching stalks nodding hot-pink trumpets with a gold throat; **flamebract**: a 1.5 m stalk of red-orange boat bracts; **fiddlecrown**: curled fiddleheads tipped cold cyan; **stripeleaf**: a fountain of emerald leaves banded cream and rose; **padlily**: spotted violet-teal pads flat on the damp ground with a pink bud | built in code, one solid mesh and one painted 128 px layer each (`tools/trees/flora-ground.mjs`), joined to the flora bank so they cost no draw | Mildly fantastical: bright where the forest floor is only green. Topher, 2026-10-23 |
@@ -79,7 +83,7 @@ Cut by the cap: tree fern and bromeliad. Jewelback lived in the bromeliad pools 
 |---|---|---|---|
 | Canopy | **Candelabra cactus**: tall ribbed column with upturned arms, 2-6 m, towering ones to 12 m | mesh | |
 | Canopy | **Date palm**, only at oases | the jungle palm with a date picture | Caravan towns at the oases |
-| Small | ✦ **Saltspire**: finger-thick succulent spires crusted in white salt, on the salt flats | mesh | |
+| Small | **out** ✦ **Saltspire**: finger-thick succulent spires crusted in white salt, on the salt flats | mesh | |
 | Small | ✦ **Wellbarrel**: a bulbous water-storing barrel cactus taller than a person. Tapping one restores thirst and worsens the mirage hallucinations | mesh | Vitals (DESIGN §33) |
 | Free | Reeds at the oases | free: the swamp's reed picture | Wellshell knows every oasis |
 | Free | Dry grass tufts | free: grass bed, straw tint | |
@@ -91,7 +95,7 @@ Cut by the cap: prickly pear and thornscrub (Cinderfox set thornscrub alight; dr
 | Slot | Species | Route | Used by |
 |---|---|---|---|
 | Canopy | **Joshua tree**, the common one: a shaggy trunk forking into 5-8 limbs, each tipped by a ball of spike leaves over a hanging beard of dead ones | built in code (`flora-proc.js` `joshua`, sealed wood, one triangle per leaf), its bark and leaf tiles painted in code too | |
-| Canopy | **Juniper**, rare: a twisted silver deadwood trunk with dark tufted foliage on the live side; the largest stand alone on pinnacles | mesh | Windsworn aeries; Gyreking's spire |
+| Canopy | **out** **Juniper**, rare: a twisted silver deadwood trunk with dark tufted foliage on the live side; the largest stand alone on pinnacles | mesh | Windsworn aeries; Gyreking's spire |
 | Small | ✦ **Stonecup**: a squat succulent with a red-rock rind that passes for a pebble by day and opens a scarlet flower at dusk | mesh: the open flower is a second picture, or a second geometry if it must change shape | Mimicry, like Hoodoo |
 | Small | **Wellbarrel** (shared with the desert), a squat barrel plant at 0.8-1.3x | mesh | |
 | Small | ✦ **Ladder vine**: woody ropes hanging tens of metres down sheer faces | new: hanging-strand generator | **Proposal:** climbable |
@@ -104,8 +108,8 @@ The canyon has no scrub mesh; its second small plant is the wellbarrel, and tall
 | Slot | Species | Route | Used by |
 |---|---|---|---|
 | Canopy | **Snow-laden pine** | the forest pine with its snow layer (`setLeafSnowVary`), so the forest border shares it | |
-| Canopy | **Bristlecone**: a contorted silver trunk, mostly dead, a few tufts of live needles; ancient ones at the top of its range | mesh | |
-| Small | ✦ **Snowcandle**: a 2-3 m spire of white woolly rosettes up a single stem | mesh | Bonewardens light shrines beside them |
+| Canopy | **out** **Bristlecone**: a contorted silver trunk, mostly dead, a few tufts of live needles; ancient ones at the top of its range | mesh | |
+| Small | **out** ✦ **Snowcandle**: a 2-3 m spire of white woolly rosettes up a single stem | mesh | Bonewardens light shrines beside them |
 | Free | Krummholz: dwarf pines at the treeline | free: the pine, small | |
 | Free | ✦ **Frostbell** (blue, frost-edged) and yellow cushion flowers | free: grass bed pictures | **Bonewarden flowers**, planted on their terraces |
 

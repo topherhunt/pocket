@@ -1,31 +1,42 @@
-// What the marionette's two pages share: the ten creatures, every way of drawing them, the scene and the wandering herd.
+// What the marionette's two pages share: ten creatures and every people, every way of drawing them, the scene and the wandering herd.
 import * as THREE from 'three'
 import { loadRoster, lodGeometry, makeMaterial } from '/src/v2/render/wild-creatures.js'
 import { SharedCards, cardPicture } from '/src/v2/render/shared-cards.js'
 import { PropArena } from '/src/v2/render/prop-arena.js'
 import { LOD_DEG, distAt } from '/src/v2/render/critters.js'
-import { Marionettes, sendFirst } from './marionette.js'
+import { Marionettes, sendFirst, wearSkins } from './marionette.js'
+import { PEOPLE, loadPeople } from './people.js'
 
-export const NAMES = { bowerstag: 'Bowerstag, 4 legs', gravelfist: 'Gravelfist, 2 legs 4 arms', echowing: 'Echowing, winged and upright', gyreking: 'Gyreking, bird', vinecoil: 'Vinecoil, snake', rootcrawler: 'Rootcrawler, 35 legs', sapweaver: 'Sapweaver, 8 legs', nightvane: 'Nightvane, 6 wings', sandray: 'Sandray, flat ray', icewisp: 'Icewisp, jelly' }
+const CREATURES = { bowerstag: 'Bowerstag, 4 legs', gravelfist: 'Gravelfist, 2 legs 4 arms', echowing: 'Echowing, winged and upright', gyreking: 'Gyreking, bird', vinecoil: 'Vinecoil, snake', rootcrawler: 'Rootcrawler, 35 legs', sapweaver: 'Sapweaver, 8 legs', nightvane: 'Nightvane, 6 wings', sandray: 'Sandray, flat ray', icewisp: 'Icewisp, jelly' }
+export const NAMES = { ...CREATURES, ...PEOPLE }
 export const IDS = Object.keys(NAMES)
-/** Where a creature stops being its mesh, in metres: wild-creatures.js's own rule. */
+export const CREATURE_IDS = Object.keys(CREATURES), PEOPLE_IDS = Object.keys(PEOPLE)
+/** Where a being stops being its mesh, in metres: wild-creatures.js's own rule. */
 export const swapM = (size) => distAt(size, LOD_DEG) * 4
 
 /** `tiles` are the picture sizes to build marionettes at: `put` draws the first as 'puppet', the second as 'fine'. `max` is the most of any one kind at once. */
 export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
-  const [assets, rigs] = await Promise.all([loadRoster(), fetch('./rigs.json').then((r) => r.json())])
+  const [assets, rigs] = await Promise.all([loadRoster(), fetch(new URL('./rigs.json', import.meta.url)).then((r) => r.json())])
   const { roster, geo, anim, atlas } = assets
   atlas.flipY = false
   atlas.colorSpace = THREE.SRGBColorSpace
-  const { width, height, texels } = roster.anim
+  const { width, texels } = roster.anim
+  const { people, texels: morePoses } = await loadPeople(renderer, { fps: roster.fps, base: texels })
+  const height = Math.ceil((texels + morePoses.length / 4) / width)
   const poseData = new Uint16Array(width * height * 4)
   poseData.set(new Uint16Array(anim, 0, texels * 4))
+  poseData.set(morePoses, texels * 4)
   const pose = new THREE.DataTexture(poseData, width, height, THREE.RGBAFormat, THREE.HalfFloatType)
   pose.needsUpdate = true
 
+  const sources = [...CREATURE_IDS.map((id) => ({ id, body: roster.forms[id], rig: rigs[id], geometry: lodGeometry(geo, roster.forms[id].lods[0]), skins: null })), ...people]
+  for (const s of sources) s.posed = () => posed(s)
+  const bodies = Object.fromEntries(sources.map((s) => [s.id, s.body]))
+  const looks = sources.map((s) => s.skins?.looks.map((l) => l.name) ?? [''])
+
   /** LOD 0 at the first idle frame, on the CPU: what a still card photographs. */
-  function posed(id) {
-    const body = roster.forms[id], g = lodGeometry(geo, body.lods[0]), h = THREE.DataUtils.fromHalfFloat
+  function posed({ body, geometry }) {
+    const g = geometry.clone(), h = THREE.DataUtils.fromHalfFloat
     const P = g.attributes.position.array, J = g.attributes.aJoint.array, W = g.attributes.aWeight.array, out = new Float32Array(P.length)
     const p = new THREE.Vector3(), q = new THREE.Quaternion()
     for (let v = 0; v < P.length / 3; v++) for (let k = 0; k < 4; k++) {
@@ -46,14 +57,16 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   sun.position.set(-0.5, 1, 0.65)
   scene.add(sun)
 
-  const puppets = tiles.map((px) => new Marionettes(renderer, { roster, geo, atlas, pose, rigs, ids: IDS, posed, px, max }))
+  const puppets = tiles.map((px) => new Marionettes(renderer, { sources, atlas, pose, px, max }))
   for (const p of puppets) scene.add(p.mesh)
 
-  const meshMaterial = makeMaterial(atlas, pose)
-  const meshes = IDS.map((id) => {
-    const g = lodGeometry(geo, roster.forms[id].lods[0])
+  const creatureMaterial = makeMaterial(atlas, pose)
+  const meshes = sources.map(({ geometry, skins }) => {
+    const g = geometry.clone(), material = skins ? makeMaterial(atlas, pose) : creatureMaterial
+    if (skins) wearSkins(material, skins.texture, true)
     for (const n of ['aInstA', 'aInstB']) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4))
-    const m = new THREE.InstancedMesh(g, meshMaterial, max)
+    g.setAttribute('aLook', new THREE.InstancedBufferAttribute(new Float32Array(max), 1))
+    const m = new THREE.InstancedMesh(g, material, max)
     m.frustumCulled = false
     scene.add(m)
     return m
@@ -61,13 +74,18 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
 
   const cards = new SharedCards(max)
   const cardView = PropArena.over(cards.meshes, max, 'marionette-trial')
-  const cardPics = IDS.map((id) => {
-    const b = roster.forms[id].bounds
-    const bounds = { halfX: Math.max(-b.min[0], b.max[0]), halfZ: Math.max(-b.min[2], b.max[2]), height: b.max[1] }
-    const i = cards.addPicture(cardPicture('heading', bounds)), g = posed(id)
-    cards.bake(renderer, i, g, atlas, bounds, 'heading')
+  const cardPics = sources.map(({ body, skins, ...s }) => {
+    const b = body.bounds, g = s.posed(), flat = skins && new THREE.MeshBasicMaterial({ map: atlas, toneMapped: false }), worn = skins && wearSkins(flat, skins.texture)
+    const pics = (skins?.looks ?? [null]).map((look) => {
+      // The bake is cached by its bounds, so the look is in them.
+      const bounds = { halfX: Math.max(-b.min[0], b.max[0]), halfZ: Math.max(-b.min[2], b.max[2]), height: b.max[1], ...(look && { look: look.name }) }
+      const i = cards.addPicture(cardPicture('heading', bounds))
+      if (look) worn.uLayer.value = look.layer
+      cards.bake(renderer, i, look ? new THREE.Mesh(g, flat) : g, atlas, bounds, 'heading')
+      return i
+    })
     g.dispose()
-    return i
+    return pics
   })
   for (let i = 0; i < max; i++) { cardView.addInstance(0); cardView.setVisibleAt(i, false) }
   scene.add(cards.group)
@@ -90,33 +108,36 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   }
   function begin() { puppets.forEach((p) => p.begin()); counts.fill(0); for (let i = 0; i < cardN; i++) cardView.setVisibleAt(i, false); cardN = 0 }
   /** `heading` turns the nose from +X toward +Z. */
-  function put(kind, how, x, y, z, heading, clip) {
+  function put(kind, how, x, y, z, heading, clip, look = 0) {
     _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, -heading), _s)
-    if (how === 'puppet') puppets[0].put(kind, _m, clip)
-    else if (how === 'fine') puppets[1].put(kind, _m, clip)
-    else if (how === 'angled') puppets[0].put(kind + IDS.length, _m, clip)
-    else if (how === 'card') { const i = cardN++; cardView.setLayerShiftAt(i, cardPics[kind]); cardView.setMatrixAt(i, _m); cardView.setVisibleAt(i, true) }
+    if (how === 'puppet') puppets[0].put(kind, _m, clip, look)
+    else if (how === 'fine') puppets[1].put(kind, _m, clip, look)
+    else if (how === 'angled') puppets[0].put(kind + IDS.length, _m, clip, look)
+    else if (how === 'card') { const i = cardN++; cardView.setLayerShiftAt(i, cardPics[kind][look]); cardView.setMatrixAt(i, _m); cardView.setVisibleAt(i, true) }
     else {
       const m = meshes[kind], i = counts[kind]++
       m.setMatrixAt(i, _m)
       m.geometry.attributes.aInstA.setXYZW(i, clip.start, clip.frames, clip.at, clip.joints)
+      m.geometry.attributes.aLook.setX(i, sources[kind].skins?.looks[look].layer ?? 0)
     }
   }
   function end() {
     puppets.forEach((p) => p.end())
-    meshes.forEach((m, k) => { m.count = counts[k]; m.visible = m.count > 0; for (const a of [m.instanceMatrix, m.geometry.attributes.aInstA]) sendFirst(a, counts[k]) })
+    meshes.forEach((m, k) => { m.count = counts[k]; m.visible = m.count > 0; for (const a of [m.instanceMatrix, m.geometry.attributes.aInstA, m.geometry.attributes.aLook]) sendFirst(a, counts[k]) })
   }
-  return { roster, scene, ground, puppets, clipAt, begin, put, end }
+  /** Until the next `end`, only this kind's mesh is drawn (null: none). */
+  const only = (kind) => meshes.forEach((m, k) => { m.visible = k === kind && m.count > 0 })
+  return { bodies, looks, scene, ground, puppets, clipAt, begin, put, end, only }
 }
 
-/** 90 creatures wandering about the origin. `draw` puts the near ones as meshes and the rest as `far` (`all`: near ones too), and returns how many of each. */
+/** 90 creatures and 45 people wandering about the origin. `draw` puts the near ones as meshes and the rest as `far` (`all`: near ones too), and returns how many of each. */
 export function createMeadow(stage) {
   let seed = 7
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
-  const herd = Array.from({ length: 90 }, (_, i) => {
-    const kind = i % IDS.length, body = stage.roster.forms[IDS[kind]], a = rnd() * Math.PI * 2, d = 7 + 62 * Math.sqrt(rnd()) * Math.min(1.4, Math.sqrt(body.sizeM))
+  const herd = Array.from({ length: 135 }, (_, i) => {
+    const person = i >= 90, kind = person ? CREATURE_IDS.length + ((i - 90) % PEOPLE_IDS.length) : i % CREATURE_IDS.length, body = stage.bodies[IDS[kind]], a = rnd() * Math.PI * 2, d = 7 + 62 * Math.sqrt(rnd()) * Math.min(1.4, Math.sqrt(body.sizeM))
     const flies = Boolean(body.clips.fly) || body.plan === 'floater'
-    return { kind, body, x: Math.sin(a) * d, z: -Math.cos(a) * d, r: body.sizeM * (1.5 + rnd() * 2.5), ph: rnd() * 6.28, dir: rnd() < 0.5 ? 1 : -1, v: body.speeds.walk * (flies ? 2 : 1), y: flies ? body.sizeM * (0.4 + rnd()) : 0, rests: !flies && rnd() < 0.3 }
+    return { kind, body, look: person ? Math.floor((i - 90) / PEOPLE_IDS.length) % stage.looks[kind].length : 0, still: person && i % 2 ? 'talk' : 'idle', x: Math.sin(a) * d, z: -Math.cos(a) * d, r: body.sizeM * (1.5 + rnd() * 2.5), ph: rnd() * 6.28, dir: rnd() < 0.5 ? 1 : -1, v: body.speeds.walk * (flies ? 2 : 1), y: flies ? body.sizeM * (0.4 + rnd()) : 0, rests: !flies && rnd() < 0.3 }
   })
   return function draw(t, eye, farHow, all) {
     let near = 0, far = 0
@@ -126,7 +147,7 @@ export function createMeadow(stage) {
       const mesh = d < swapM(b.body.sizeM) && !all
       if (d > swapM(b.body.sizeM) * 4) continue
       mesh ? near++ : far++
-      stage.put(b.kind, mesh ? 'mesh' : farHow, x, b.y, z, w + (b.dir * Math.PI) / 2, stage.clipAt(b.body, b.rests ? 'idle' : 'move', t + b.ph))
+      stage.put(b.kind, mesh ? 'mesh' : farHow, x, b.y, z, w + (b.dir * Math.PI) / 2, stage.clipAt(b.body, b.rests ? b.still : 'move', t + b.ph), b.look)
     }
     return { near, far }
   }

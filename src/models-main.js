@@ -1,4 +1,4 @@
-// models.html: every creature, person, prop and building (tools/assets/index.mjs) four to a row under a filter bar, each as a still the page draws
+// models.html: every creature, person, building, prop, item and natural thing (tools/assets/index.mjs) four to a row under a filter bar, each as a still the page draws
 // once and the dev server keeps (index.mjs THUMBS); a click opens one asset in 3D with each of its clips side by side, turned, zoomed and
 // panned together, and a switch between what the game draws of it: its LOD0, its far card, and the generation its LOD0 was built from.
 // One WebGL canvas fixed over the detail page draws each detail view into its element's rectangle.
@@ -16,6 +16,7 @@ import { TEX_SIZE } from './textures.js'
 import { glowTime } from './creature-glow.js'
 import { SPOTS } from './pocket/eggs.js'
 import { SKIN_PX, eggShape, eggSkin, eggWear } from './pocket/egg-look.js'
+import { natureCard, natureMesh } from './models-nature.js'
 import { commentButton } from './models-comments.js'
 
 const $ = (s, el = document) => el.querySelector(s)
@@ -44,10 +45,10 @@ function makeScene() {
   return scene
 }
 
-// Creatures and people face +X, props +Z. An orbit is azimuth from the asset's front toward its right, elevation, a zoom on the framing
+// Creatures and people face +X, all else +Z. An orbit is azimuth from the asset's front toward its right, elevation, a zoom on the framing
 // distance, and a pan in view heights.
 const START_ORBIT = { theta: 0.75, phi: 0.32, zoom: 1, panX: 0, panY: 0 } // a 3/4 view
-const faceOf = (a) => (a.kind === 'prop' || a.kind === 'building' ? Math.PI / 2 : 0)
+const faceOf = (a) => (a.kind === 'creature' || a.kind === 'npc' ? 0 : Math.PI / 2)
 
 function aim(camera, frame, orbit, face, aspect) {
   camera.aspect = aspect
@@ -182,8 +183,15 @@ function eggBody(label) {
   return { root, tick() {}, frame: frameOf(new THREE.Box3().setFromObject(root)), stats: `${shape.index.length / 3} triangles · texture ${SKIN_PX}×${SKIN_PX}, drawn from the egg's seed`, dispose: () => { geometry.dispose(); map.dispose() } }
 }
 
+async function natureBody(id) {
+  const { root, box, tris, wire } = await natureMesh(id)
+  root.userData.wireMaterial = wire
+  return { root, tick() {}, frame: frameOf(box), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.geometry.dispose() }
+}
+
 /** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
 async function clipsOf(a) {
+  if (a.view.nature) return []
   if (a.view.code === 'egg') return EGGS.map((e) => `${eggLabel(e)} ${e.seed}`)
   if (a.view.vat) return Object.keys((await rosterKit()).roster.forms[a.view.vat].clips)
   const names = (await loadGlb(a.view.glb)).animations.map((c) => c.name)
@@ -191,6 +199,7 @@ async function clipsOf(a) {
 }
 
 async function makeBody(a, clip) {
+  if (a.view.nature) return natureBody(a.view.nature)
   if (a.view.code === 'egg') return eggBody(clip)
   if (a.view.vat) return vatBody(await rosterKit(), a.view.vat, clip)
   return glbBody(await loadGlb(a.view.glb), clip)
@@ -234,7 +243,7 @@ const flipRows = (top, size) => {
 async function propCard(a, frame) {
   const pick = await loadCritterGlb(a.view.glb)
   let geometry = ladderGeometries([pick])[0], bounds
-  if (a.kind === 'building') {
+  if (a.front) {
     const square = geometry;
     ({ geometry, bounds } = buildingCard(square, a.front))
     square.dispose()
@@ -243,7 +252,7 @@ async function propCard(a, frame) {
     bounds = { halfX: Math.max(-box.min.x, box.max.x), halfZ: Math.max(-box.min.z, box.max.z), height: box.max.y }
   }
   const texture = bakeCritterCard(renderer, geometry, pick.map, spunBounds(bounds), SPUN_VIEWS)
-  const body = cardBody(texture.image.data, cardPicture('spun', bounds), frame, false, a.kind === 'building' ? `far card, spun, front ${a.front} and left walls` : 'far card, spun')
+  const body = cardBody(texture.image.data, cardPicture('spun', bounds), frame, false, a.front ? `far card, spun, front ${a.front} and left walls` : 'far card, spun')
   body.root.position.set(...pick.origin.map((v) => -v))
   geometry.dispose()
   pick.map.dispose()
@@ -284,6 +293,10 @@ async function creatureCard(a) {
 
 async function cardOf(a) {
   if (a.card === 'heading') return creatureCard(a)
+  if (a.view.nature) {
+    const { pixels, ext, size } = await natureCard(renderer, a.view.nature)
+    return cardBody(flipRows(pixels, size), ext, frameOf((await natureMesh(a.view.nature)).box), false, 'far card, spun')
+  }
   const frame = (await loadGlb(a.view.glb)).frame
   if (a.card === 'spun') return propCard(a, frame)
   if (a.card === 'front') return personCard(a, frame)
@@ -331,6 +344,9 @@ async function drawThumb(a) {
 
 // --- the grid -------------------------------------------------------------------
 
+const KIND_NAMES = { npc: 'NPCs', nature: 'Nature Props', discarded: 'Discarded Props' }
+const kindName = (kind) => KIND_NAMES[kind] ?? kind.replace(/^./, (c) => c.toUpperCase()) + 's'
+
 const tiles = new Map() // id -> tile element
 for (const a of ASSETS) {
   const tile = h('div', `tile qa-tile qa-${a.kind}`)
@@ -343,7 +359,7 @@ for (const a of ASSETS) {
   view.append(commentButton({ asset: a.id }, a.name))
   const cap = h('div', 'cap')
   cap.append(h('b', '', a.name), h('span', `stage stage-${a.stage}`, a.stage))
-  tile.append(view, cap, h('div', 'dim', [[a.kind, a.biome, a.plan, a.set].filter(Boolean).join(' / '), a.batch && `batch ${a.batch}`, a.tris && `${a.tris} tris`, a.texPx && `${a.texPx}px`].filter(Boolean).join(' · ')))
+  tile.append(view, cap, h('div', 'dim', [[kindName(a.kind), a.biome, a.plan, a.set].filter(Boolean).join(' / '), a.batch && `batch ${a.batch}`, a.tris && `${a.tris} tris`, a.texPx && `${a.texPx}px`].filter(Boolean).join(' · ')))
   tile.addEventListener('click', () => { location.hash = a.id })
   tiles.set(a.id, tile)
   $('#grid').append(tile)
@@ -382,7 +398,7 @@ async function pump() {
 
 const params = new URLSearchParams(location.search)
 const FILTERS = [...document.querySelectorAll('body > .bar select')]
-const LABEL = { kind: 'every type', biome: 'every biome', plan: 'every body plan', set: 'every prop set', stage: 'every stage', batch: 'every batch' }
+const LABEL = { kind: 'every type', biome: 'every biome', plan: 'every body plan', set: 'every set', stage: 'every stage', batch: 'every batch' }
 for (const sel of FILTERS) {
   const key = sel.dataset.key
   sel.append(new Option(LABEL[key], ''))
@@ -394,9 +410,9 @@ for (const sel of FILTERS) {
     }
   } else {
     if (key === 'stage') sel.append(new Option('not shipped', '!shipped'))
-    // A creature's set is its evolution family, which the search box finds; only props have sets worth a list.
-    const from = key === 'set' ? ASSETS.filter((a) => a.kind === 'prop') : ASSETS
-    sel.append(...[...new Set(from.map((a) => a[key]).filter(Boolean))].sort().map((v) => new Option(v, v)))
+    // A creature's set is its evolution family, which the search box finds.
+    const from = key === 'set' ? ASSETS.filter((a) => a.kind !== 'creature' && a.kind !== 'npc') : ASSETS
+    sel.append(...[...new Set(from.map((a) => a[key]).filter(Boolean))].sort().map((v) => new Option(key === 'kind' ? kindName(v) : v, v)))
   }
   sel.value = params.get(key) ?? ''
   sel.addEventListener('change', applyFilters)
@@ -412,6 +428,8 @@ function applyFilters() {
   const query = new URLSearchParams(Object.entries({ ...want, q }).filter(([, v]) => v))
   history.replaceState(null, '', `${location.pathname}${query.size ? '?' + query : ''}${location.hash}`)
   shown = ASSETS.filter((a) => {
+    // The discarded ones stay out of sight until their type, or a batch, is asked for.
+    if (a.kind === 'discarded' && want.kind !== 'discarded' && !want.batch) return false
     for (const [k, v] of Object.entries(want)) {
       if (v === '!shipped' ? a.stage === 'shipped' : v && String(a[k]) !== v) return false
     }
@@ -453,7 +471,7 @@ function showWire(on) {
     v.body.root.traverse((o) => { if (o.isMesh) meshes.push(o) })
     for (const o of meshes) {
       if (o.userData.wire) o.removeFromParent()
-      else if (on && !o.isSkinnedMesh && !o.isInstancedMesh) { const w = new THREE.Mesh(o.geometry, WIRE); w.userData.wire = true; o.add(w) }
+      else if (on && !o.isSkinnedMesh && !o.isInstancedMesh) { const w = new THREE.Mesh(o.geometry, o.userData.wireMaterial ?? WIRE); w.userData.wire = true; o.add(w) }
     }
   }
 }
@@ -476,7 +494,7 @@ async function openDetail(id, keepScroll = false) {
   if (a.image) { const img = h('img'); img.src = a.image; head.append(img) }
   const text = h('div')
   const batch = BATCHES.find((b) => b.n === a.batch)
-  const facts = [a.kind, a.biome, a.plan, a.set, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`, a.view && !a.view.code && (a.remeshed ? `remeshed ${a.remeshed}` : 'not remeshed yet')].filter(Boolean)
+  const facts = [kindName(a.kind), a.biome, a.plan, a.set, ...Object.entries(a.info).map(([k, v]) => `${k} ${v}`), `stage: ${a.stage}`, batch && `batch ${batch.n} (${batch.date})`, a.remeshed ? `remeshed ${a.remeshed}` : (a.view?.glb || a.view?.vat) && 'not remeshed yet'].filter(Boolean)
   const stats = h('p', 'stats qa-stats')
   text.append(h('h2', '', a.name), h('div', 'dim', `${a.id} -- ${facts.join(' / ')}`), stats)
   if (a.prompt) text.append(h('p', 'dim', a.prompt))

@@ -51,7 +51,7 @@ export const TOWN_PROPS = {
   'forest-beehives': { size: 1.6 },
   'forest-chicken-coop': { size: 1.8 },
   'swamp-heron-statue': { size: 2.8 },
-  'swamp-glowcap-lantern': { size: 2.4, glow: { from: 0.48, to: 0.83, within: 0.21, at: [0, 0], color: [0.2, 0.55, 0.08], leaves: true } },
+  'swamp-glowcap-lantern': { size: 2.4, glow: { from: 0.41, to: 0.6, within: 0.16, at: [0.17, 0], color: [0.2, 0.55, 0.08], leaves: true } },
   'swamp-glowcap-post': { size: 2.5, glow: { from: 0.82, to: 1.05, within: 0.15, at: [0, 0], color: [0.2, 0.55, 0.08], leaves: true } },
   'swamp-fog-bell': { size: 2.4 },
   'swamp-bell-mallet': { size: 0.8 },

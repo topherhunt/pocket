@@ -17,7 +17,7 @@ The trick that makes it cheap: **the shared mesh has no shape.** It is 32 loose,
 
 **Use it when** draw calls are your limit (mobile VR, WebGL), you have many different rigged species on screen, and they are small: here, about 50 pixels tall or less. **Do not use it** up close, where seams show at the joints, or for a crowd of one species, where a single instanced low-poly mesh is simpler and looks better.
 
-**Status:** working in a desktop trial with ten very different bodies. Its frame cost on a Quest 2 has not been measured.
+**Status:** working in a desktop trial with ten very different creatures and nine people. Its frame cost on a Quest 2 has not been measured.
 
 ## What you need first
 
@@ -38,6 +38,8 @@ One rule serves every body (`partsOf`):
 | wings, fins | a piece per joint, fewer when there are many wings | flat: does not turn |
 | a row of many tiny legs | a few flat panels, each on its middle leg's joint | flat |
 | anything in no group | each chain is a limb, each lone joint a lump | round |
+
+Bodies that share one skeleton can skip the rule and name their parts (`rig.parts`): people here are a torso, a head and two pieces per limb, 12 quads.
 
 Then give each triangle to the part that owns one of its corners (the part with the most weight there). A triangle on a border goes to both, which overlaps them and hides the seam. The torso also keeps every triangle where it holds more than 8% of the weight, so that no hole opens where a limb was cut away.
 
@@ -74,7 +76,9 @@ One row per (species, quad), 8 RGBA float texels wide:
 | 3 to 6 | up to four rectangles, `(along0, along1, across0, across1)` | |
 | 7 | first picture, bone length at rest, depth offset | body size (negative on a head, whose end and side pictures take turns) |
 
-An instance carries only its matrix, its species, and its clip: first texel, frame count, frame position, joint count.
+An instance carries only its matrix, its species, the look it wears, and its clip: first texel, frame count, frame position, joint count.
+
+**Skins and outfits** need no new rows. Photograph each look with exactly the framing of the first, so that every look's pictures are one block in the same order, and add `look x block length` to the picture number. A look costs pictures, never a draw call.
 
 ## Step 4: the vertex shader
 
@@ -128,22 +132,24 @@ The other modes are small changes to that:
 | draw calls | none | 1 for all |
 | triangles | 64, unused quads included | 10,240 for 160 creatures |
 | texture fetches | about 13 per vertex, 128 vertices | |
-| CPU | write one matrix and five numbers | |
+| CPU | write one matrix and six numbers | |
 | pictures | about 65 per species, over 15 parts | about 9,600 for 149 species |
 | picture memory at 32 px | about 0.35 MB per species, uncompressed with mipmaps | about 53 MB, or about 13 MB as ASTC 4x4 |
 
-**Picture memory is the real price**, and it grows with species, not with creatures or clips. A tile need only match the size of a part on screen: at the swap distance the median part here covers 11 to 21 pixels, so 32 px is enough.
+**Picture memory is the real price**, and it grows with species and their looks, not with creatures or clips. A tile need only match the size of a part on screen: at the swap distance the median part here covers 11 to 21 pixels, so 32 px is enough.
 
 ## How well it works
 
-How closely the outline matches the real mesh's (shared pixels over all pixels covered), ten species walking, 50 px tall:
+How closely the outline matches the real mesh's (shared pixels over all pixels covered), walking, 50 px tall:
 
 | seen from | marionette | one side-view billboard | billboard from 8 angles |
 |---|---|---|---|
-| 8 degrees up | 77% | 45% | 53% |
-| 40 degrees up | 76% | 32% | 42% |
+| ten creatures, 8 degrees up | 77% | 45% | 53% |
+| ten creatures, 40 degrees up | 76% | 32% | 42% |
+| nine people, 8 degrees up | 86% | 50% | 69% |
+| nine people, 40 degrees up | 81% | 46% | 63% |
 
-- **Best:** bodies made of distinct solid parts, such as a golem, a bird or a spider.
+- **Best:** bodies made of distinct solid parts, such as a person, a golem, a bird or a spider.
 - **Worst:** a body that bends as one sheet. A jellyfish's attack falls apart, a many-legged crawler is the weakest walker (66%), and a flat ray thins to a line edge-on.
 - **To watch in VR:** each eye picks its own picture, so near a boundary the two eyes can briefly disagree. Not yet looked at in a headset.
 
@@ -159,8 +165,8 @@ How closely the outline matches the real mesh's (shared pixels over all pixels c
 
 Working code: `tools/creatures/marionette/`. To see it, run the dev server and open `http://localhost:6271/tools/creatures/marionette/index.html`.
 
-- **Take `marionette.js`.** It holds the part rule, the photographing, the table, the shader and the pool. Each frame: `begin()`, `put( species, matrix, clip )` for each creature, `end()`.
-- **Replace its inputs,** which are in this game's formats: `lodGeometry` (a mesh with 4 joints and weights per vertex), the pose texture, one shared colour atlas for all species, and `rigs.json` (joints with rest positions and parents, plus the groupings; `export-rigs.mjs` shows how it is made). The code expects metres, y up and the nose along +X, and joint poses with no scaling.
+- **Take `marionette.js`.** It holds the part rule, the photographing, the table, the shader and the pool. Each frame: `begin()`, `put( species, matrix, clip, look )` for each creature, `end()`.
+- **Replace its inputs,** which are in this game's formats: for each body a `source` of its mesh (4 joints and weights per vertex), its rig (joints with rest positions and parents, plus the groupings or a list of parts) and its looks (layers of an array texture, or null to use the one shared atlas), and one pose texture for all. `export-rigs.mjs` makes the rigs from this game's roster; `people.js` makes everything from ordinary skinned GLBs, clips included, and is the better model to copy. The code expects metres, y up and the nose along +X, and joint poses with no scaling.
 - **Drop `buildAngled`** and mode 4: they are the 8-angle billboard, there only for comparison.
 - **Bake the pictures ahead of time.** The trial takes them at page load, which is fine for ten species and not for a hundred.
 - `stage.js` shows the poses, clips and swap distance wired together; `headset.html` measures it against still cards and real meshes.

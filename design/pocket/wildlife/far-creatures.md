@@ -1,6 +1,6 @@
 # Far creatures that move
 
-Topher has seen the ten-creature trial and wants the marionette ("The trial"); its headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
+**Every being that moves, creature or person of any people, is to be a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). The trial has ten creatures and all nine people; its headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"); a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
 
 ## Where it shows
 
@@ -25,7 +25,7 @@ How it works step by step, written to be reused in other apps: [../../techniques
 
 One InstancedMesh whose geometry is 32 loose, identical quads. An instance is one creature. For each quad the vertex shader looks up a row for (species, quad): the two joints it runs between, its width, its pictures, and how it faces. It reads both joints' poses and places the quad. A species with fewer parts collapses the spare quads to nothing.
 
-**No body plans are needed, because the shared mesh has no shape.** Shape is table data: a serpent is a chain of segments, a winged quadruped is a quadruped with more rows. All share the one draw. A second pool would only save spare quads: the trial's ten bodies use 11 to 28 of the 32.
+**No body plans are needed, because the shared mesh has no shape.** Shape is table data: a serpent is a chain of segments, a winged quadruped is a quadruped with more rows. All share the one draw. A second pool would only save spare quads: the trial's ten creatures use 11 to 28 of the 32, its people 12 to 20.
 
 **How many quads.** 32 stays unless the performance tests show a problem (Topher, 2026-12-22). By a rough count of 146 of the 149 forms' rigs, which can run slightly high, the median form needs 16; 87 fit in 16, 131 in 24 and 144 in 32. Pyrefox (about 35) and foxmoth (about 34) need parts merged at the bake. A spare quad draws no pixels but still runs the vertex shader on its four corners, with 4 table fetches against about 13. If that matters: cap at 24 and merge parts on about 15 forms, or split into pools of 16 and 32 for one more draw.
 
@@ -40,6 +40,8 @@ One InstancedMesh whose geometry is 32 loose, identical quads. An instance is on
 
 **Cost.** One more draw. At the 160-creature limit, 160 x 32 quads is 10,240 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), so about 9,600 for 149 forms. At 32 px that is about 53 MB on the GPU uncompressed with mips, against 13 MB for the creatures' cards now, and about 3 MB to download as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it is about 13 MB. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. The pictures must be packed many to a layer in any case, since the count is far past any array's layer limit, and the CPU copy freed after upload. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
 
+**People** go in the same pool and the same draw. Their clips are sampled into the creatures' pose format, and their shared skeleton gives one list of parts: torso, head, two pieces an arm and a leg, and two more for a tail or each tentacle. **A look costs pictures:** every outfit is photographed again, in the same layout, and an instance adds its look's offset. A human's look is 48 pictures, so all 60 wardrobe skins come to 2,880: about 16 MB uncompressed at 32 px, 4 MB as ASTC. The nonhuman peoples take 48 to 80 a look, and the game rolls each one's colours individually, so the bake photographs a few looks of each and a far person wears the nearest.
+
 **It may save draws.** Each species near you is a draw of its own. If the marionette passes for the mesh closer in than the card does, meshes can hand over sooner.
 
 **The bake** needs no art. A script gives each triangle of the LOD0 to a part by its strongest joint, then photographs each part alone.
@@ -50,16 +52,18 @@ More pictures do not split the pool: SharedCards picks a layer per instance, wha
 
 ## The trial
 
-`tools/creatures/marionette/index.html` on the dev server: ten creatures (stag, four-armed golem, winged biped, bird, snake, 35-legged crawler, spider, six-winged flier, ray, jelly), each as mesh, marionette, today's card and an eight-angle still card, at headset pixel size, unsmoothed as in the game (its renderer has antialiasing off); and a meadow of 90 wandering ones. All ten marionettes draw in one call.
+`tools/creatures/marionette/index.html` on the dev server: ten creatures (stag, four-armed golem, winged biped, bird, snake, 35-legged crawler, spider, six-winged flier, ray, jelly), the nine people, and the two humans in six outfits each, all as mesh, marionette, still card and an eight-angle still card, at headset pixel size, unsmoothed as in the game (its renderer has antialiasing off); and a meadow of 90 creatures and 45 people. All the marionettes draw in one call.
 
 Outline match with the mesh in the walk clip (shared pixels over all pixels covered), 50 px tall:
 
-| seen from | marionette | today's card | eight-angle card |
+| who, seen from | marionette | still card | eight-angle card |
 |---|---|---|---|
-| 8 degrees up, 16 headings | 77% | 45% | 53% |
-| 40 degrees up, 12 headings | 76% | 32% | 42% |
+| creatures, 8 degrees up, 16 headings | 77% | 45% | 53% |
+| creatures, 40 degrees up, 12 headings | 76% | 32% | 42% |
+| people, 8 degrees up, 16 headings | 86% | 50% | 69% |
+| people, 40 degrees up, 12 headings | 81% | 46% | 63% |
 
-- **Best:** golem (88%), bird, spider. The lowest, the crawler, is 66%, still above its still cards.
+- **Best:** humans and golem (85 to 90%), bird, spider. The lowest, the crawler, is 66%, still above its still cards.
 - **Weak:** the jelly's attack, where its curtains swing across the bell and show their dark insides; the stag's neck and shoulders, which look patchy; the ray edge-on. Up close every one shows seams, so it cannot replace the mesh near you.
 - **Not known:** what only the headset can show, below.
 
@@ -70,15 +74,10 @@ Topher, 2026-12-22, on seeing it: "extremely impressive", "if it's performant on
 Built, not yet run on a Quest. It answers: does it hold the frame rate, is 32 px sharp enough, how many pixels tall a creature really is at the swap, and does the change of picture as one turns show, to one eye or both.
 
 1. `npm start`, headset on USB, `adb reverse tcp:6271 tcp:6271`, then `http://localhost:6271/tools/creatures/marionette/headset.html` in Quest Browser. The page lists the buttons.
-2. **Look:** ten pairs, mesh left and stand-in right, each at its own swap distance; A steps through 32 px, 64 px, the still card and the mesh, and the right stick brings them closer. B is the meadow. The strip shows the real pixel height.
-3. **Measure:** pull the trigger, look straight ahead and hold still for 90 seconds. It draws marionettes, still cards and meshes at 160 creatures (the game's limit), 640 and 1,280, forward and then in reverse. The big crowds are there because a cost that fits inside a frame does not show.
+2. **Look:** the creatures in pairs, mesh left and stand-in right, each at its own swap distance; A steps through 32 px, 64 px, the still card and the mesh, and the right stick brings them closer. B goes on to the people, then the meadow. The strip shows the real pixel height.
+3. **Measure:** pull the trigger, look straight ahead and hold still for 90 seconds. It draws marionettes, still cards and meshes at 160 beings (the game's limit for creatures), 640 and 1,280, creatures and people mixed, forward and then in reverse. The big crowds are there because a cost that fits inside a frame does not show.
 4. `node scripts/trace-report.mjs` prints the result.
 
 **It passes** if 160 marionettes hold the display's rate with frame time to spare, which 640 holding it would show, and 32 px looks as good as 64 beside the mesh. The scene is nearly empty, so the cost inside the real game is measured again behind its switch.
 
-After a pass: the bake for every roster form with a sheet to review, light, glow and tint matched to the mesh (corrupted and marked creatures included), then the game behind a switch, measured on the headset. A body that fails keeps a still card.
-
-## Open, for Topher
-
-- Does the marionette **replace** the creature's card out to where it vanishes (still two tiers, and simplest), or sit between mesh and card (three)? Recommended: replace it, unless the parts shimmer when tiny.
-- Do people get one too? They use another pose format (`src/v2/render/baked-puppet.js`), so it would be a second step.
+After a pass: the bake for every roster form, and every people in every look, with a sheet to review, light, glow and tint matched to the mesh (corrupted and marked creatures included), then the game behind a switch, measured on the headset. A body that comes out badly has its parts fixed, not a still card.

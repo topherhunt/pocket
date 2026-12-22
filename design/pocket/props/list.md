@@ -60,7 +60,7 @@ The new set, in the houses' crooked dark timber, shaggy golden reed thatch, cush
 |---|---|---|---|
 | Heron statue (`swamp-heron-statue`) | 2.8 | market | The landmark: she watches the channel for the fishers coming home through the mist. She was drawn holding a lantern, which `tools/props/gen/heron.py` cuts away. |
 | Fog bell and its mallet (`swamp-fog-bell`, `swamp-bell-mallet`) | 2.4, 0.8 | market | Rung when the mist rolls in, so the punts find their way home. The mallet is its own prop, to pick up and ring with (roadmap "Props you can use"). |
-| Glowcap lantern (`swamp-glowcap-lantern`) | 2.4 | market, along the ways | An open cage, never glass, so the glowcaps show. |
+| Glowcap lantern (`swamp-glowcap-lantern`) | 2.4 | market, along the ways | A post with a lantern of glowcaps hung from its arm under a little mossy thatched roof, like the forest's. |
 | Mooring post with glowcaps (`swamp-glowcap-post`) | 2.5 | dock | |
 | Thatched stall (`swamp-thatch-stall`) | 3.0 | market | Its baskets' fruit is smoothed flat so the texture reads (`smooth` with `high`, under the roof). |
 | Berry, mushroom and egg baskets (`swamp-berry-basket`, `swamp-mushroom-basket`, `swamp-egg-basket`) | 0.5 | market, doorstep | One basket each, 200 triangles, laid in mixed groups of three or four (TOWN_PROPS `cluster`). |

@@ -34,6 +34,7 @@ function search(G, Z, t, done, shut, at) {
     mean[c] = s; zone[c] = of
     if (!bad[c]) { low = Math.min(low, s); high = Math.max(high, s) }
   }
+  if (low > at.top + 2) return null // no free ground about it but what stands over it
   const L = Math.ceil((Math.min(high, at.top + 2) - low) / RISE) + 2, cost = new Float64Array(n * L).fill(Infinity), prev = new Int32Array(n * L).fill(-1), H = heap()
   for (let c = 0; c < n; c++) if (zone[c] === t && !bad[c]) { const s = c * L + clamp(Math.round((mean[c] - low) / RISE), 0, L - 1); cost[s] = 0; H.push(0, s) }
   if (at.peg) for (let c = cw; c < n - cw; c++) if (zone[c] !== t && !bad[c]) for (const d of [c - 1, c + 1, c - cw, c + cw]) {

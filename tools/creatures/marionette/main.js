@@ -1,10 +1,10 @@
-// The marionette trial page. URL: ?mode=grid|meadow &px= &turn= (degrees, or 'auto') &up= &clip= &quest=0|1 &one=<id> &far=mesh|puppet|card|angled &all=0|1 &t= (seconds, frozen) &tile=
+// The marionette trial page. URL: ?mode=grid|people|outfits|meadow &px= &turn= (degrees, or 'auto') &up= &clip= &quest=0|1 &one=<id> &far=mesh|puppet|card|angled &all=0|1 &t= (seconds, frozen) &tile=
 import * as THREE from 'three'
 import { QUADS } from './marionette.js'
-import { IDS, NAMES, createMeadow, createStage, swapM } from './stage.js'
+import { CREATURE_IDS, IDS, NAMES, PEOPLE_IDS, createMeadow, createStage, swapM } from './stage.js'
 
 const Q = new URLSearchParams(location.search)
-const FAR = { mesh: 'Real mesh', puppet: 'Marionette', card: "Today's still card", angled: 'Still card, 8 angles' }
+const FAR = { mesh: 'Real mesh', puppet: 'Marionette', card: 'Still card', angled: 'Still card, 8 angles' }
 const FARS = Object.keys(FAR)
 const PX_DEG = 15 // Quest 2, an estimate
 const S = {
@@ -17,7 +17,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 renderer.setPixelRatio(1)
 renderer.info.autoReset = false
 const stage = await createStage(renderer, { tiles: [+(Q.get('tile') ?? 32)] })
-const { roster, scene, ground, clipAt, begin, put, end } = stage, [puppets] = stage.puppets, meadow = createMeadow(stage)
+const { bodies, looks, scene, ground, clipAt, begin, put, end, only } = stage, [puppets] = stage.puppets, meadow = createMeadow(stage)
 
 // ---- drawing at the headset's own pixels, blown up ------------------------------------------------
 
@@ -54,23 +54,27 @@ const check = (text, key) => { const i = el('input', { type: 'checkbox', checked
 const choice = (list, get, set) => { const bs = list.map(([k, text]) => el('button', { textContent: text, onclick: () => { set(k); bs.forEach((b, i) => b.classList.toggle('on', list[i][0] === get())) } })); bs.forEach((b, i) => b.classList.toggle('on', list[i][0] === get())); return bs }
 
 function controls() {
-  bar.replaceChildren(...choice([['grid', 'Side by side'], ['meadow', 'Meadow']], () => S.mode, (k) => { S.mode = k; S.one = null; controls(); layout() }))
-  const clip = el('select', {}, ...['move', 'idle', 'attack', 'graze', 'sleep'].map((c) => el('option', { value: c, textContent: c, selected: c === S.clip })))
+  bar.replaceChildren(...choice([['grid', 'Creatures'], ['people', 'People'], ['outfits', 'Outfits'], ['meadow', 'Meadow']], () => S.mode, (k) => { S.mode = k; S.one = null; controls(); layout() }))
+  const clip = el('select', {}, ...['move', 'idle', 'attack', 'graze', 'sleep', 'talk', 'sit', 'run'].map((c) => el('option', { value: c, textContent: c, selected: c === S.clip })))
   clip.onchange = () => { S.clip = clip.value }
   const pause = el('button', { textContent: S.t === null ? 'Pause' : 'Play', onclick: () => { S.t = S.t === null ? clock : null; pause.textContent = S.t === null ? 'Pause' : 'Play' } })
-  if (S.mode === 'grid') {
+  if (S.mode !== 'meadow') {
     const turn = el('input', { type: 'range', min: 0, max: 360, step: 1, value: turnAt })
     turn.oninput = () => { S.turn = turn.value; auto.classList.remove('on') }
     const auto = el('button', { textContent: 'Turn slowly', className: S.turn === 'auto' ? 'on' : '', onclick: () => { S.turn = S.turn === 'auto' ? String(turnAt) : 'auto'; auto.classList.toggle('on', S.turn === 'auto') } })
     bar.append(slide('Size', 'px', 10, 400, 1, (v) => `${v} px, a 1 m creature at ${distFor(1, v).toFixed(1)} m${Math.abs(v - 47) < 4 ? ' (mesh swaps here)' : ''}`),
       el('label', {}, 'Heading', turn, auto), slide('Seen from above', 'up', -40, 80, 1, (v) => `${v}°`), el('label', {}, 'Clip', clip), pause, check('Headset pixels', 'quest'))
-    if (S.one) bar.append(el('button', { textContent: 'Back to all ten', onclick: () => { S.one = null; controls(); layout() } }))
+    if (S.one) bar.append(el('button', { textContent: 'Back to all', onclick: () => { S.one = null; controls(); layout() } }))
   } else {
     bar.append('Past the mesh, draw:', ...choice(FARS.map((k, i) => [k, `${i + 1} ${FAR[k]}`]), () => S.far, (k) => { S.far = k }), check('Up close too', 'all'), check('Headset pixels', 'quest'), pause, el('span', { textContent: 'drag to look, WASD to move, 1-4 to switch' }))
   }
 }
 
 // ---- side by side -------------------------------------------------------------------------------------
+
+/** What a grid shows: every creature, every people, or two humans in each of their outfits. */
+const entries = () => S.one ? [{ id: S.one, look: 0 }] : S.mode === 'outfits' ? PEOPLE_IDS.slice(0, 2).flatMap((id) => looks[IDS.indexOf(id)].map((name, look) => ({ id, look, name })))
+  : (S.mode === 'people' ? PEOPLE_IDS : CREATURE_IDS).map((id) => ({ id, look: 0 }))
 
 /** The chosen creature's cut-out pictures, as the marionette wears them. */
 const sheet = el('canvas', { id: 'sheet' })
@@ -85,7 +89,7 @@ function tiles(list) {
     c.putImageData(one, (i % cols) * px, Math.floor(i / cols) * px)
   })
 }
-let cells = [], cell = 0, gridW = 0
+let cells = [], cell = 0, gridW = 0, cols = 8, rows = 5
 function layout() {
   W = innerWidth
   H = innerHeight - bar.offsetHeight
@@ -94,17 +98,18 @@ function layout() {
   tags.style.height = H + 'px'
   tags.replaceChildren()
   cells = []
-  sheet.hidden = !(S.mode === 'grid' && S.one)
-  if (S.mode !== 'grid') return
+  sheet.hidden = !(S.mode !== 'meadow' && S.one)
+  if (S.mode === 'meadow') return
   if (S.one) tiles(puppets.kinds[IDS.indexOf(S.one)].tiles)
-  const ids = S.one ? [S.one] : IDS
-  const cols = S.one ? 2 : 8, rows = S.one ? 2 : 5
+  const list = entries()
+  rows = S.one ? 2 : Math.ceil(list.length / 2)
+  cols = S.one ? 2 : 8
   cell = Math.floor(Math.min(W / cols, H / rows))
   gridW = cell * cols
-  ids.forEach((id, n) => FARS.forEach((how, f) => {
-    const c = S.one ? f % 2 : Math.floor(n / 5) * 4 + f, r = S.one ? f >> 1 : n % 5
-    cells.push({ id, kind: IDS.indexOf(id), how, c, r: rows - 1 - r, x: cells.length * 40 })
-    const tag = el('div', { textContent: f === 0 ? NAMES[id] : n % 5 === 0 ? FAR[how] : '', className: f ? '' : 'hit' })
+  list.forEach(({ id, look, name }, n) => FARS.forEach((how, f) => {
+    const c = S.one ? f % 2 : Math.floor(n / rows) * 4 + f, r = S.one ? f >> 1 : n % rows
+    cells.push({ id, look, kind: IDS.indexOf(id), how, c, r: rows - 1 - r, x: cells.length * 40 })
+    const tag = el('div', { textContent: f === 0 ? (name ?? NAMES[id]) : n % rows === 0 ? FAR[how] : '', className: f ? '' : 'hit' })
     if (!f) tag.onclick = () => { S.one = S.one ? null : id; controls(); layout() }
     tag.style.left = `${(W - gridW) / 2 + c * cell + 6}px`
     tag.style.top = `${H - (rows - r) * cell + 4}px`
@@ -119,16 +124,15 @@ function drawGrid(t) {
   if (S.turn === 'auto') turnAt = (t * 24) % 360
   else turnAt = +S.turn
   begin()
-  for (const k of cells) put(k.kind, k.how, k.x, 0, 0, (turnAt * Math.PI) / 180, clipAt(roster.forms[k.id], S.clip, t))
+  for (const k of cells) put(k.kind, k.how, k.x, 0, 0, (turnAt * Math.PI) / 180, clipAt(bodies[k.id], S.clip, t), k.look)
   end()
   const n = S.quest ? Math.max(8, Math.round(S.px * 1.7)) : cell
-  const cols = S.one ? 2 : 8, rows = S.one ? 2 : 5
   const rt = target(n * cols, n * rows)
   renderer.setRenderTarget(rt)
   renderer.info.reset()
   rt.scissorTest = true
   for (const k of cells) {
-    const body = roster.forms[k.id], size = body.sizeM, d = distFor(size, S.px), mid = body.bounds.max[1] / 2, e = (S.up * Math.PI) / 180
+    const body = bodies[k.id], size = body.sizeM, d = distFor(size, S.px), mid = body.bounds.max[1] / 2, e = (S.up * Math.PI) / 180
     cam.fov = (2 * Math.atan((size * 0.85) / d) * 180) / Math.PI
     cam.aspect = 1
     cam.near = Math.max(0.05, d - size * 3)
@@ -139,6 +143,7 @@ function drawGrid(t) {
     rt.viewport.set(k.c * n, k.r * n, n, n)
     rt.scissor.copy(rt.viewport)
     renderer.setRenderTarget(rt)
+    only(k.how === 'mesh' ? k.kind : null) // each cell sees one body; the rest would be transformed for nothing
     renderer.render(scene, cam)
   }
   rt.scissorTest = false
@@ -146,7 +151,7 @@ function drawGrid(t) {
   renderer.setRenderTarget(null)
   renderer.setViewport((W - gridW) / 2, 0, gridW, cell * rows)
   renderer.render(blitScene, blitCam)
-  info.textContent = S.one ? puppets.kinds[IDS.indexOf(S.one)].info.join('\n') : `click a name to see one creature large\nmarionette quads: ${IDS.map((_, i) => puppets.kinds[i].rows.length).join(' ')} of ${QUADS}`
+  info.textContent = S.one ? puppets.kinds[IDS.indexOf(S.one)].info.join('\n') : `click a name to see one creature large\nmarionette quads: ${[...new Set(cells.map((k) => k.kind))].map((i) => puppets.kinds[i].rows.length).join(' ')} of ${QUADS}`
 }
 
 // ---- meadow --------------------------------------------------------------------------------------------
@@ -179,8 +184,8 @@ function drawMeadow(t, dt) {
   renderer.setRenderTarget(null)
   renderer.setViewport(0, 0, W, H)
   renderer.render(blitScene, blitCam)
-  const farDraws = S.far === 'mesh' ? 'up to 10' : far ? 1 : 0
-  info.textContent = `${near} near as meshes, ${far} far as ${FAR[S.far].toLowerCase()}\nfar creatures: ${farDraws} draw${farDraws === 1 ? '' : 's'}\nwhole scene: ${calls} draws, ${(tris / 1000).toFixed(0)}k triangles`
+  const farDraws = S.far === 'mesh' ? `up to ${IDS.length}` : far ? 1 : 0
+  info.textContent = `${near} near as meshes, ${far} far as ${FAR[S.far].toLowerCase()}\nfar beings: ${farDraws} draw${farDraws === 1 ? '' : 's'}\nwhole scene: ${calls} draws, ${(tris / 1000).toFixed(0)}k triangles`
 }
 const keys = {}
 addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (S.mode === 'meadow' && FARS[+e.key - 1]) { S.far = FARS[+e.key - 1]; controls() } })
@@ -192,14 +197,15 @@ controls()
 layout()
 addEventListener('resize', layout)
 /** How much of each stand-in's outline is the mesh's (shared pixels over all pixels), over `n` headings and moments. */
-function score(n, px, up) {
-  Object.assign(S, { mode: 'grid', one: null, px, up, quest: true })
+function score(n, px, up, mode = 'grid') {
+  const ids = mode === 'people' ? PEOPLE_IDS : CREATURE_IDS
+  Object.assign(S, { mode, one: null, px, up, quest: true })
   layout()
   const sum = IDS.map(() => [0, 0, 0, 0])
   for (let i = 0; i < n; i++) {
     S.turn = String((i * 360) / n + 7)
     drawGrid(i * 0.37)
-    const w = low.width, h = low.height, buf = new Uint16Array(w * h * 4), c = w / 8
+    const w = low.width, h = low.height, buf = new Uint16Array(w * h * 4), c = w / cols
     renderer.readRenderTargetPixels(low, 0, 0, w, h, buf)
     const on = (x, y) => { const k = (y * w + x) * 4; return buf[k] !== buf[0] || buf[k + 1] !== buf[1] || buf[k + 2] !== buf[2] }
     const base = new Map(cells.filter((k) => k.how === 'mesh').map((k) => [k.id, k]))
@@ -210,7 +216,7 @@ function score(n, px, up) {
       sum[k.kind][FARS.indexOf(k.how)] += both / any / n
     }
   }
-  return IDS.map((id, i) => `${id.padEnd(12)} ${sum[i].slice(1).map((v) => String(Math.round(v * 100)).padStart(4)).join('')}`).join('\n') + `\n${'all'.padEnd(12)} ${[1, 2, 3].map((f) => String(Math.round(sum.reduce((a, x) => a + x[f], 0) * 10)).padStart(4)).join('')}`
+  return ids.map((id) => `${id.padEnd(20)} ${sum[IDS.indexOf(id)].slice(1).map((v) => String(Math.round(v * 100)).padStart(4)).join('')}`).join('\n') + `\n${'all'.padEnd(20)} ${[1, 2, 3].map((f) => String(Math.round(sum.reduce((a, x) => a + x[f], 0) / ids.length * 100)).padStart(4)).join('')}`
 }
 window.__trial = { score, puppets, S, controls, layout, eye }
 console.log(`marionettes: ${puppets.pictures} pictures, quads ${IDS.map((id, i) => `${id} ${puppets.kinds[i].rows.length}`).join(', ')}`)
@@ -219,7 +225,7 @@ renderer.setAnimationLoop(() => {
   const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000)
   last = now
   clock = S.t === null ? clock + dt : S.t
-  S.mode === 'grid' ? drawGrid(clock) : drawMeadow(clock, dt)
+  S.mode === 'meadow' ? drawMeadow(clock, dt) : drawGrid(clock)
   if (++frames >= 3) window.__shot = true
   window.__frame = frames
 })

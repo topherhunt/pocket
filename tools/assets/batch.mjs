@@ -1,4 +1,4 @@
-// The review batches of tools/assets/batches.json: each meshed creature, person, prop or building belongs to the one batch it was first
+// The review batches of tools/assets/batches.json: each meshed asset belongs to the one batch it was first
 // handed to Topher in, so models.html can show him only the newest. Tag a set of new assets before building them (build.mjs refuses an
 // untagged one; scripts/check-assets.mjs fails on one):
 //   node tools/assets/batch.mjs [--latest] [--note "what this batch is"] <id ...>
