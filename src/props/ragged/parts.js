@@ -1,6 +1,6 @@
 import { V, UP, along, toward } from './kit.js'
 
-// Parts more than one ragged tree shares: bare branching limbs, limb seats round a trunk, stilt roots, a crown's shade.
+// Parts more than one ragged tree shares: bare branching limbs, limb seats round a trunk, root crowns, stilt roots, a crown's shade.
 
 /** `n` seats up a trunk `[y0, y1]` (shares of it), each on the emptiest side of those before it: `{ t, azimuth }`. */
 export function seats(tree, n, [t0, t1], crowd = 0.05) {
@@ -33,14 +33,20 @@ export function bare(tree, from, dir, length, half, { depth = 1, forks = [2, 3],
   return out
 }
 
-/** Root claws gripping the ground round a trunk's foot, `r` its radius there. */
-export function claws(tree, n, r, reach, look, from = V(0, 0, 0)) {
-  const turn = tree.R(0, Math.PI * 2)
-  for (let k = 0; k < n; k++) {
-    const a = turn + ((k + tree.R(-0.25, 0.25)) / n) * Math.PI * 2, bend = tree.R(-0.5, 0.5), far = tree.R(...reach), high = tree.R(0.45, 0.8)
-    const at = (d, y, b) => from.clone().add(toward(a + b).multiplyScalar(d)).setY(y)
-    tree.wood([at(r * 0.5, high, 0), at(r + far * 0.3, high * 0.32, bend * 0.3), at(r + far, -0.22, bend)], [r * 0.4, r * 0.3, r * 0.07], { ...look, sides: 4, lobes: undefined, twist: 0, shade: (t) => 0.66 - 0.12 * t })
+/**
+ * The roots a trunk of radius `r` flares into, for `Tree.wood`'s `roots`: `n` ridges that widen to the ground and run on `deep` metres under it, so none shows its end on a slope.
+ * `rings` are the foot's own, lowest first, `w` how far each ring follows its roots' own turns and reaches; `tree` lends its random numbers.
+ */
+export function rootCrown(tree, n, r, { turn = tree.R(0, Math.PI * 2), deep = Math.max(1.4, 3 * r), rings = [
+  { y: -deep, r: 2.9 * r, depth: 0.44, w: 1.15 }, { y: 0, r: 2.05 * r, depth: 0.4, w: 1 }, { y: 0.3, r: 1.48 * r, depth: 0.32, w: 0.75 }, { y: 0.9, r: 1.1 * r, depth: 0.2, w: 0.25 }] } = {}) {
+  const each = Array.from({ length: n }, () => ({ turn: (tree.R(-0.2, 0.2) / n) * Math.PI * 2, bend: tree.R(-0.14, 0.14), reach: tree.R(0.65, 1.35), high: tree.R(0.6, 1.4) }))
+  const angle = (e, w) => e.turn * w + e.bend * w * w
+  // Side k of the ring: even ones ride a root, odd ones the hollow midway between two.
+  const at = (k, { w }) => {
+    const e = each[(k >> 1) % n]
+    return k % 2 ? { turn: (angle(e, w) + angle(each[((k >> 1) + 1) % n], w)) / 2, reach: 1 } : { turn: angle(e, w), reach: Math.min(1, w) * e.reach + Math.max(0, 1 - w) * e.high }
   }
+  return { turn, rings, each, at }
 }
 
 /** A stilt root from `from` out along `azimuth` to the ground `reach` away, crooked, its foot buried. */

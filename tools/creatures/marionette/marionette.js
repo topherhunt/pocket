@@ -5,6 +5,7 @@ export const QUADS = 32 // in the shared mesh; a species' unused ones collapse
 const COLS = 8
 const ROUND = 1, END = 2, FLAT = 3, ANGLED = 4, HEAD = 5
 const SS = 4
+const BUMP = 2 // a picture's directions are kept at 1/BUMP of its width
 
 const v3 = (a) => new THREE.Vector3(...a)
 const { clamp } = THREE.MathUtils
@@ -105,6 +106,29 @@ export function wearSkins(material, texture, varying = null) {
   return uniforms
 }
 
+const LINEAR = Float32Array.from({ length: 256 }, (_, i) => new THREE.Color().setRGB(i / 255, 0, 0, THREE.SRGBColorSpace).r)
+const _c = new THREE.Color()
+const toByte = (v) => Math.round(_c.setRGB(v, 0, 0).getRGB(_c, THREE.SRGBColorSpace).r * 255)
+
+/** Grow the filled texels of an n x n picture over its empty ones, and fill what is still empty with `rest`. */
+function spread(out, have, n, rest) {
+  for (let pass = 0; pass < 6; pass++) {
+    const add = []
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (have[y * n + x]) continue
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + dx, Y = y + dy
+        if (X < 0 || Y < 0 || X >= n || Y >= n || !have[Y * n + X]) continue
+        add.push([y * n + x, Y * n + X]); break
+      }
+    }
+    for (const [to, from] of add) out.set(out.subarray(from * 4, from * 4 + 3), to * 4)
+    for (const [to] of add) have[to] = 1
+  }
+  for (let i = 0; i < n * n; i++) if (!have[i]) out.set(rest, i * 4)
+  return out
+}
+
 class Studio {
   constructor(renderer, atlas, px) {
     this.r = renderer
@@ -118,6 +142,9 @@ class Studio {
     this.plain = this.mesh.material
     this.skinned = new THREE.MeshBasicMaterial({ map: atlas, side: THREE.DoubleSide, toneMapped: false })
     this.skins = wearSkins(this.skinned, null)
+    this.facing = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide })
+    this.facingRt = new THREE.WebGLRenderTarget(px * SS, px * SS, { generateMipmaps: false })
+    this.bumps = []
     this.takes = []
     this.raw = new Uint8Array((px * SS) ** 2 * 4)
   }
@@ -160,8 +187,19 @@ class Studio {
     cam.matrix.makeBasis(right, up, n).setPosition(cam.position)
     cam.updateMatrixWorld(true)
     this.mesh.geometry = geometry
-    const { r, rt, px } = this
-    const c0 = r.getClearColor(new THREE.Color()), a0 = r.getClearAlpha()
+    this.#photograph(this.rt, cam)
+    this.layers.push(this.#shrink())
+    const worn = this.mesh.material
+    this.mesh.material = this.facing
+    this.#photograph(this.facingRt, cam)
+    this.mesh.material = worn
+    this.bumps.push(this.#shrinkFacing())
+    this.takes.push([geometry, o, n, up, rect])
+    return rect
+  }
+
+  #photograph(rt, cam) {
+    const { r, px } = this, c0 = r.getClearColor(new THREE.Color()), a0 = r.getClearAlpha()
     r.setRenderTarget(rt)
     r.setClearColor(0, 0)
     r.clear()
@@ -169,54 +207,55 @@ class Studio {
     r.readRenderTargetPixels(rt, 0, 0, px * SS, px * SS, this.raw)
     r.setRenderTarget(null)
     r.setClearColor(c0, a0)
-    this.layers.push(this.#shrink())
-    this.takes.push([geometry, o, n, up, rect])
-    return rect
   }
 
-  /** Box-filter the supersampled shot, colour by coverage, then spread colour over every clear texel so mips never darken. */
+  /** The surface directions in the picture's own frame (right, up, toward the viewer), box-filtered. */
+  #shrinkFacing() {
+    const { px, raw } = this, n = px / BUMP, step = SS * BUMP, big = px * SS, out = new Uint8Array(n * n * 4), have = new Uint8Array(n * n)
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const sum = [0, 0, 0]
+      let a = 0
+      for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) { const k = ((y * step + j) * big + x * step + i) * 4; if (raw[k + 3] > 127) { for (let c = 0; c < 3; c++) sum[c] += raw[k + c]; a++ } }
+      if (a) { for (let c = 0; c < 3; c++) out[(y * n + x) * 4 + c] = Math.round(sum[c] / a); have[y * n + x] = 1 }
+    }
+    return spread(out, have, n, [128, 128, 255])
+  }
+
+  /** Box-filter the supersampled shot in linear light, colour by coverage, then spread colour over every clear texel so mips never darken. */
   #shrink() {
     const { px, raw } = this, out = new Uint8Array(px * px * 4), big = px * SS
     const have = new Uint8Array(px * px)
     let ar = 0, ag = 0, ab = 0, an = 0
     for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
       let r = 0, g = 0, b = 0, a = 0
-      for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = ((y * SS + j) * big + x * SS + i) * 4; if (raw[k + 3] > 127) { r += raw[k]; g += raw[k + 1]; b += raw[k + 2]; a++ } }
+      for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = ((y * SS + j) * big + x * SS + i) * 4; if (raw[k + 3] > 127) { r += LINEAR[raw[k]]; g += LINEAR[raw[k + 1]]; b += LINEAR[raw[k + 2]]; a++ } }
       const o = (y * px + x) * 4
-      if (a) { out[o] = r / a; out[o + 1] = g / a; out[o + 2] = b / a; have[y * px + x] = 1; ar += r; ag += g; ab += b; an += a }
+      if (a) { out[o] = toByte(r / a); out[o + 1] = toByte(g / a); out[o + 2] = toByte(b / a); have[y * px + x] = 1; ar += r; ag += g; ab += b; an += a }
       out[o + 3] = Math.min(1, (a / (SS * SS)) * 1.5) * 255 // a stem half a texel wide must survive the alpha test
     }
-    for (let pass = 0; pass < 6; pass++) {
-      const add = []
-      for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
-        if (have[y * px + x]) continue
-        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-          const X = x + dx, Y = y + dy
-          if (X < 0 || Y < 0 || X >= px || Y >= px || !have[Y * px + X]) continue
-          add.push([y * px + x, Y * px + X]); break
-        }
-      }
-      for (const [to, from] of add) { out.set(out.subarray(from * 4, from * 4 + 3), to * 4) }
-      for (const [to] of add) have[to] = 1
-    }
-    for (let i = 0; i < px * px; i++) if (!have[i] && an) { out[i * 4] = ar / an; out[i * 4 + 1] = ag / an; out[i * 4 + 2] = ab / an }
-    return out
+    return spread(out, have, px, an ? [toByte(ar / an), toByte(ag / an), toByte(ab / an)] : [0, 0, 0])
   }
 
-  texture(renderer) {
+  /** `[colours, directions]`, a layer a picture. */
+  textures(renderer) {
     const { px, layers } = this
     const max = renderer.capabilities.isWebGL2 ? renderer.getContext().getParameter(renderer.getContext().MAX_ARRAY_TEXTURE_LAYERS) : 0
     if (layers.length > max) throw new Error(`${layers.length} pictures, this device holds ${max}`)
+    this.rt.dispose()
+    this.facingRt.dispose()
+    return [this.#array(layers, px, THREE.SRGBColorSpace), this.#array(this.bumps, px / BUMP, THREE.NoColorSpace)]
+  }
+
+  #array(layers, px, colorSpace) {
     const data = new Uint8Array(layers.length * px * px * 4)
     layers.forEach((l, i) => data.set(l, i * px * px * 4))
     const t = new THREE.DataArrayTexture(data, px, px, layers.length)
-    t.colorSpace = THREE.SRGBColorSpace
+    t.colorSpace = colorSpace
     t.minFilter = THREE.LinearMipmapLinearFilter
     t.magFilter = THREE.LinearFilter
     t.generateMipmaps = true
     t.anisotropy = 4
     t.needsUpdate = true
-    this.rt.dispose()
     return t
   }
 }
@@ -260,6 +299,7 @@ function buildSpecies(studio, { body, rig, geometry: g }, flatRatio) {
     const flat = p.limb ? parts.some((o, k) => o.limb === p.limb && cut[k].ratio < 0.4) : p.kind === 'flat' ? ratio < 0.6 : p.kind === 'round' && ratio < flatRatio
     const part = new THREE.BufferGeometry()
     part.setAttribute('position', g.attributes.position)
+    part.setAttribute('normal', g.attributes.normal)
     part.setAttribute('uv', g.attributes.uv)
     part.setIndex(tri)
     let a = p.B.clone().sub(p.A)
@@ -341,6 +381,8 @@ const VERT = /* glsl */ `
   attribute vec2 aKind; // the table's block of rows, and the first picture of the look it wears
   varying vec2 vMUv;
   flat varying float vMLayer;
+  flat varying vec3 vMUp;
+  flat varying vec3 vMOut;
   vec4 mTexel( float i ) { int n = int( i ); int w = textureSize( uPose, 0 ).x; return texelFetch( uPose, ivec2( n % w, n / w ), 0 ); }
   vec3 mRot( vec4 q, vec3 v ) { vec3 t = 2.0 * cross( q.xyz, v ); return v + q.w * t + cross( q.xyz, t ); }
   // The bone's pose this moment: aInstA = ( first texel, frames (negative: plays once), frame position, joints ).
@@ -356,8 +398,8 @@ const VERT = /* glsl */ `
 `
 const BODY = /* glsl */ `
   vec3 mFront = vec3( 0.0 );
-  vec3 mP = vec3( 0.0 ), flatN = vec3( 0.0 );
-  vMUv = vec2( 0.0 ); vMLayer = 0.0;
+  vec3 mP = vec3( 0.0 );
+  vMUv = vec2( 0.0 ); vMLayer = 0.0; vMUp = vec3( 0.0 ); vMOut = vec3( 0.0 );
   vec4 m0 = mRow( 0 ), m1 = mRow( 1 ), m2 = mRow( 2 ), m7 = mRow( 7 );
   vec2 c = position.xy; // 0..1 across and along
   if ( m2.w > 0.5 ) {
@@ -398,7 +440,7 @@ const BODY = /* glsl */ `
       vec3 up0 = m1.xyz - m0.xyz, n0 = view < 0.5 ? m2.xyz : - m2.xyz;
       vec3 rest = m0.xyz + up0 * mix( r.x, r.y, c.y ) + cross( up0, n0 ) * mix( r.z, r.w, c.x );
       mP = c.y < 0.5 ? mRot( qA, rest ) + tA : mRot( qB, rest ) + tB;
-      flatN = view < 0.5 ? nA : - nA;
+      n = view < 0.5 ? nA : - nA; up = mRot( qA, up0 );
     } else { // ANGLED: the whole creature, still, from the nearest of 8 headings
       float h = atan( eye.z, eye.x ) / 0.78539816;
       view = mod( floor( h + 0.5 ) + 8.0, 8.0 );
@@ -406,9 +448,9 @@ const BODY = /* glsl */ `
       r = mRow( 3 );
       mP = up * mix( r.x, r.y, c.y ) + right * mix( r.z, r.w, c.x );
     }
-    // Lit as one body: the normal depends on where the point is, not on whose part it is, so overlapping parts match and no seam shows.
-    vec3 mid = vec3( 0.0, abs( m7.w ) * 0.45, 0.0 );
-    objectNormal = normalize( normalize( eye - mid ) * 0.55 + ( mP - mid ) / abs( m7.w ) * vec3( 1.6, 1.0, 1.6 ) + vec3( 0.0, 0.25, 0.0 ) + flatN * 0.7 );
+    // The frame the picture's directions are in, as the quad stands now.
+    vMUp = normalize( normalMatrix * im * up );
+    vMOut = normalize( normalMatrix * im * n );
     mFront = mP + normalize( eye - mP ) * m7.z;
     vec2 sz = vec2( r.w - r.z, r.y - r.x );
     vMUv = 0.5 + ( c - 0.5 ) * sz / max( sz.x, sz.y );
@@ -445,15 +487,15 @@ export class Marionettes {
     g.setAttribute('aInstA', this.a)
     g.setAttribute('aKind', this.k)
     const material = new THREE.MeshLambertMaterial({ alphaTest: 0.42, side: THREE.DoubleSide })
-    const pics = studio.texture(renderer)
+    const [pics, bumps] = studio.textures(renderer)
     material.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uPose: { value: pose }, uTable: { value: T }, uPics: { value: pics } })
+      Object.assign(s.uniforms, { uPose: { value: pose }, uTable: { value: T }, uPics: { value: pics }, uBumps: { value: bumps } })
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <skinbase_vertex>', BODY).replace('#include <skinning_vertex>', 'transformed = mP;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 mF = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( mFront, 1.0 );\ngl_Position.z = mF.z / mF.w * gl_Position.w;')
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uPics;\nvarying vec2 vMUv;\nflat varying float vMLayer;')
+        .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uPics;\nuniform mediump sampler2DArray uBumps;\nvarying vec2 vMUv;\nflat varying float vMLayer;\nflat varying vec3 vMUp;\nflat varying vec3 vMOut;')
         .replace('#include <map_fragment>', 'diffuseColor *= texture( uPics, vec3( vMUv, vMLayer ) );')
-        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;')
+        .replace('#include <normal_fragment_begin>', 'vec3 mB = texture( uBumps, vec3( vMUv, vMLayer ) ).xyz * 2.0 - 1.0;\nvec3 normal = normalize( cross( vMUp, vMOut ) * mB.x + vMUp * mB.y + vMOut * mB.z );\nvec3 nonPerturbedNormal = normal;')
     }
     this.mesh = new THREE.InstancedMesh(g, material, max)
     this.mesh.frustumCulled = false

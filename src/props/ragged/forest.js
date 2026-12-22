@@ -1,19 +1,19 @@
 import { LAYER } from '../../textures.js'
 import { buildFoliageV8, buildTrunkV8, treeV8Species } from '../tree-v8.js'
 import { Tree, V, along, toward } from './kit.js'
-import { axisOf, claws, crownShade, seats } from './parts.js'
+import { axisOf, crownShade, rootCrown, seats } from './parts.js'
 
 // The forest: Aurora's two pines, bough for bough (aurora-game design/55-ragged-trees.md), and a broadleaf by the same rules.
 
 const NEEDLES = { layer: LAYER.MAT_PINE }
-const PINE_WOOD = { layer: LAYER.BARK_PINE }
+const PINE_WOOD = { layer: LAYER.BARK_PINE, tint: [0.78, 0.76, 0.76] }
 
-/** A tree on tree-v8.js's pine trunk: `{ T, params, frame, at(t) }`. */
+/** A tree on tree-v8.js's pine trunk line, with a root crown of its own: `{ T, params, frame, at(t) }`. */
 function onPineTrunk(seed) {
-  const T = new Tree(seed), params = treeV8Species('pine'), { geometry, frame } = buildTrunkV8(params), g = geometry.attributes
-  for (let i = 0; i < g.position.count; i++) T.vertex(V().fromBufferAttribute(g.position, i), V().fromBufferAttribute(g.normal, i), g.uvProj.getX(i), g.uvProj.getY(i), 1, g.texLayer.getX(i), [1, 1, 1], 0)
-  T.index.push(...geometry.index.array)
+  const T = new Tree(seed), params = treeV8Species('pine'), { geometry, frame } = buildTrunkV8(params), r = params.trunkRadius * params.height
   geometry.dispose()
+  const up = [0, 0.12, 0.35, 0.65, 1]
+  T.wood(up.map((f) => frame.at(f)), up.map((f) => r * (1 - f)), { ...PINE_WOOD, sides: 10, lobes: [5, 0.1], tile: params.height / params.barkRepeat, roots: rootCrown(new Tree(seed + 100), 5, r * 0.95) })
   T.axis = (p) => frame.at(Math.min(1, Math.max(0, p.y / frame.height)))
   return { T, params, frame }
 }
@@ -107,9 +107,9 @@ export function scotsPine(seed) {
 
 /** An oak: heavy crooked limbs, and ragged domes of leaf heaped at their ends with sky between the heaps. `leaf` its mat. */
 export function oak(seed, leaf = { layer: LAYER.MAT_OAK, tint: [1.25, 1.25, 1.05] }) {
-  const T = new Tree(seed), wood = { layer: LAYER.FLORA_OAK_BARK, tint: [0.95, 0.9, 0.82] }
+  const T = new Tree(seed), wood = { layer: LAYER.FLORA_OAK_BARK, tint: [0.66, 0.61, 0.54] }
   const trunk = [V(0, -0.4, 0), V(0, 0.5, 0), ...T.crook(V(0, 0.5, 0), V(0.1, 1, 0), 5.4, 3, 0.25).slice(1)]
-  T.wood(trunk, [0.72, 0.46, 0.38, 0.3, 0.14], { ...wood, sides: 7, lobes: [3, 0.12], shade: (t) => 0.75 + 0.2 * t }); claws(T, 5, 0.48, [0.4, 1], wood); T.axis = axisOf(trunk)
+  T.wood(trunk, [0.72, 0.46, 0.38, 0.3, 0.14], { ...wood, sides: 10, lobes: [5, 0.12], shade: (t) => 0.75 + 0.2 * t, roots: rootCrown(T, 5, 0.44) }); T.axis = axisOf(trunk)
   const shade = crownShade(3, 9, [0.4, 0.84])
   for (const { t, azimuth } of seats(T, 9, [0.42, 1], 0.04)) {
     const long = (3.7 - 1.3 * t) * T.R(0.85, 1.15), limb = T.crook(along(trunk, t), toward(azimuth, 0.35 + 0.9 * t), long, 3, 0.4)

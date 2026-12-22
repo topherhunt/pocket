@@ -11,7 +11,7 @@ import { makeWorld, SECTORS } from '../src/v16/world.js'
 const test = process.argv.includes('--test'), sectors = process.argv.slice(2).filter((a) => a !== '--test').map(Number), pack = (s) => `${test ? 't' : 's'}${s}`
 if (!sectors.length || sectors.some((s) => !Number.isInteger(s) || s < 0 || s > 9)) throw new Error('v18-cloud: name the sectors to bake, 0 to 9')
 const root = new URL('../', import.meta.url).href, runs = ['v18-bake', 'v18-former', 'v18-painter', 'v18-layers', 'v18-layerer', 'check-v18-walk', 'check-v18-shape'].map((f) => `scripts/${f}.mjs`)
-const need = (list) => ['package.json', ...[...list.reduce((seen, f) => sources(root + f, seen), new Set())].map((f) => f.slice(root.length)).sort()], files = need(runs)
+const need = (list) => ['package.json', ...[...list.reduce((seen, f) => sources(root + f, seen), new Set())].map((f) => f.slice(root.length)).sort()], files = need([...runs, 'scripts/v18-border.mjs']) // the bake imports that one as it goes, where sources() does not see it
 spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref() // Modal cancels every job once this Mac has slept a minute or two
 const KEPT = `public/world-v18/kept-${process.pid}`, JOBS = `tmp/v18-cloud-${process.pid}.json` // what the next bake here starts from comes back by way of KEPT, removed at the end; both are named by run, as two may go at once
 // A failed check is told and its tiles still come back to be looked at; a failed bake brings nothing.

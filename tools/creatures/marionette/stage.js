@@ -11,8 +11,9 @@ const CREATURES = { bowerstag: 'Bowerstag, 4 legs', gravelfist: 'Gravelfist, 2 l
 export const NAMES = { ...CREATURES, ...PEOPLE }
 export const IDS = Object.keys(NAMES)
 export const CREATURE_IDS = Object.keys(CREATURES), PEOPLE_IDS = Object.keys(PEOPLE)
-/** Where a being stops being its mesh, in metres: wild-creatures.js's own rule. */
-export const swapM = (size) => distAt(size, LOD_DEG) * 4
+const PEOPLE_SWAP_M = 20 // Topher's ruling
+/** Where a being stops being its mesh, in metres: a person at a fixed distance, a creature by wild-creatures.js's own rule. */
+export const swapM = (body) => (body.id in PEOPLE ? PEOPLE_SWAP_M : distAt(body.sizeM, LOD_DEG) * 4)
 
 /** `tiles` are the picture sizes to build marionettes at: `put` draws the first as 'puppet', the second as 'fine'. `max` is the most of any one kind at once. */
 export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
@@ -37,7 +38,7 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   /** LOD 0 at the first idle frame, on the CPU: what a still card photographs. */
   function posed({ body, geometry }) {
     const g = geometry.clone(), h = THREE.DataUtils.fromHalfFloat
-    const P = g.attributes.position.array, J = g.attributes.aJoint.array, W = g.attributes.aWeight.array, out = new Float32Array(P.length)
+    const P = g.attributes.position.array, N = g.attributes.normal, J = g.attributes.aJoint.array, W = g.attributes.aWeight.array, out = new Float32Array(P.length), outN = new Float32Array(P.length)
     const p = new THREE.Vector3(), q = new THREE.Quaternion()
     for (let v = 0; v < P.length / 3; v++) for (let k = 0; k < 4; k++) {
       const w = W[v * 4 + k] / 255
@@ -46,13 +47,17 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
       q.set(h(poseData[at]), h(poseData[at + 1]), h(poseData[at + 2]), h(poseData[at + 3])).normalize()
       p.fromArray(P, v * 3).applyQuaternion(q)
       for (let a = 0; a < 3; a++) out[v * 3 + a] += w * (p.getComponent(a) + h(poseData[at + 4 + a]))
+      p.fromBufferAttribute(N, v).applyQuaternion(q)
+      for (let a = 0; a < 3; a++) outN[v * 3 + a] += w * p.getComponent(a)
     }
     g.setAttribute('position', new THREE.BufferAttribute(out, 3))
+    g.setAttribute('normal', new THREE.BufferAttribute(outN, 3))
     return g
   }
 
   const scene = new THREE.Scene()
-  scene.add(new THREE.HemisphereLight(0xcfe2ff, 0x5a5238, 1.7))
+  const sky = new THREE.HemisphereLight(0xcfe2ff, 0x5a5238, 1.7)
+  scene.add(sky)
   const sun = new THREE.DirectionalLight(0xfff0d8, 2.4)
   sun.position.set(-0.5, 1, 0.65)
   scene.add(sun)
@@ -127,7 +132,7 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   }
   /** Until the next `end`, only this kind's mesh is drawn (null: none). */
   const only = (kind) => meshes.forEach((m, k) => { m.visible = k === kind && m.count > 0 })
-  return { bodies, looks, scene, ground, puppets, clipAt, begin, put, end, only }
+  return { bodies, looks, scene, sky, sun, ground, puppets, clipAt, begin, put, end, only }
 }
 
 /** 90 creatures and 45 people wandering about the origin. `draw` puts the near ones as meshes and the rest as `far` (`all`: near ones too), and returns how many of each. */
@@ -144,8 +149,8 @@ export function createMeadow(stage) {
     for (const b of herd) {
       const w = (b.rests ? 0 : (b.v / b.r) * t * b.dir) + b.ph
       const x = b.x + Math.cos(w) * b.r, z = b.z + Math.sin(w) * b.r, d = Math.hypot(x - eye.x, z - eye.z)
-      const mesh = d < swapM(b.body.sizeM) && !all
-      if (d > swapM(b.body.sizeM) * 4) continue
+      const mesh = d < swapM(b.body) && !all
+      if (d > swapM(b.body) * 4) continue
       mesh ? near++ : far++
       stage.put(b.kind, mesh ? 'mesh' : farHow, x, b.y, z, w + (b.dir * Math.PI) / 2, stage.clipAt(b.body, b.rests ? b.still : 'move', t + b.ph), b.look)
     }

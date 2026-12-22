@@ -184,9 +184,9 @@ function eggBody(label) {
 }
 
 async function natureBody(id) {
-  const { root, box, tris, wire } = await natureMesh(id)
-  root.userData.wireMaterial = wire
-  return { root, tick() {}, frame: frameOf(box), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.geometry.dispose() }
+  const { root, mesh, box, tris, wire } = await natureMesh(id)
+  mesh.userData.wireMaterial = wire
+  return { root, tick() {}, frame: frameOf(box), stats: `${tris.toLocaleString()} triangles · ${TEX_SIZE} px tiles of the shared texture array`, dispose: () => root.children.forEach((o) => o.geometry.dispose()) }
 }
 
 /** The clips an asset can show, idle first, or a code-made one's variants; [] for a static mesh. */
@@ -468,7 +468,7 @@ function makeView(el, a, body, orbit) {
 function showWire(on) {
   for (const v of detailViews) {
     const meshes = []
-    v.body.root.traverse((o) => { if (o.isMesh) meshes.push(o) })
+    v.body.root.traverse((o) => { if (o.isMesh && o.name !== 'ground') meshes.push(o) })
     for (const o of meshes) {
       if (o.userData.wire) o.removeFromParent()
       else if (on && !o.isSkinnedMesh && !o.isInstancedMesh) { const w = new THREE.Mesh(o.geometry, o.userData.wireMaterial ?? WIRE); w.userData.wire = true; o.add(w) }

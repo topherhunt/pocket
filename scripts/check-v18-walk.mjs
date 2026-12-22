@@ -1,12 +1,13 @@
 // The walk gate of a baked v18 sector, on the triangles it ships: node scripts/check-v18-walk.mjs [name=s0] [--list]. Fails on a trap, on ground that disagrees with the pathability graph, and on a crossing to a dead end of one room. What it holds and how: design/pocket/23-terrain-v17.md, The gates.
 import { writeFileSync } from 'node:fs'
+import { makeWorld } from '../src/v16/world.js'
 import { makeGround, traps, disputes, strays, RES, BROAD, PATCH } from './v18-mesh.mjs'
 
 const name = process.argv[2]?.startsWith('-') ? 's0' : process.argv[2] ?? 's0', all = process.argv.includes('--list')
 const TRAP = 1 // the least ground (m2) that counts as a trap
 const failed = []
 const say = (ok, what, list = []) => { if (!ok) failed.push(what); console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${what}`); for (const l of all ? list : list.slice(0, 8)) console.log(`          ${l}`) }
-const G = makeGround(`public/world-v18/${name}`), { nodes, ways, drops, slides, built } = G.walk, { FLAG, kind } = G, links = G.index.built
+const G = makeGround(`public/world-v18/${name}`), { nodes, ways, drops, slides, built } = G.walk, { FLAG } = G, links = G.index.built
 const url = ([x, y, z]) => `http://localhost:6271/v18.html?w=${name}&cam=${[x - 12, y + 14, z - 12, x, y, z].map((v) => v.toFixed(0)).join(',')}`
 
 const T = disputes(G, G.walk, links, G.of), { A, holds } = T, told = (list) => list.map((d) => `${d.what}: ${url(d.at)}`)
@@ -23,7 +24,7 @@ for (const [what, n] of [['drop', drops.length], ['slide', slides.length]]) {
 }
 
 // A crossing's two sides, with it taken away: each holds two rooms or more. One wholly on a neighbour's ground is that one's to check.
-const dead = [], mine = (x, z) => kind[Math.round((z - G.z0) / RES) * G.N + Math.round((x - G.x0) / RES)] < 4
+const dead = [], world = makeWorld(G.index.seed), mine = (x, z) => G.index.sectors.includes(world.sectorAt(x, z))
 built.forEach(([a, b], i) => {
   if (!mine(links[i].ax, links[i].az) && !mine(links[i].bx, links[i].bz)) return
   if (a < 0 || b < 0) { dead.push(`${links[i].kind} ${i} ends in no room: ${url([links[i].ax, links[i].ay, links[i].az])}`); return }

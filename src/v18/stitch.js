@@ -9,6 +9,7 @@ export const CELL = 4 // metres a side the seams are drawn in
 const REACH = 20 // how far (m) a seam may leave the sectors' plain border: slides keep further off it, and the margin runs twice as far
 const STRIP = 41 // how far (m) into a sector a neighbour's margin can lie over it
 const SAME = 0.25 // floors this near (m) are one
+const BESIDE = 10 // how near (m) two crossings are one, each sector having laid its own
 const COST = { m: 40, most: 20, built: 60 } // what a seam pays by the metre two floors disagree, up to `most`, and as metres for crossing anything built; 1 for each cell else
 const W = Math.round((2 * HALF) / RES), N = Math.round((2 * HALF) / CELL), Q = CELL / RES // grid points and seam cells along the island, and points along one cell
 const UP = 0.95, SAFE = 2.5, FALL = 4.15 // steps (m), as walk.js has them
@@ -121,13 +122,23 @@ export function patch(s, strips, owner, planned) {
   const num = numbering(strips, planned), biome = new Uint8Array(num.n)
   strips.forEach((t) => t.biome.forEach((b, r) => { biome[num.of(t.s, r)] = b }))
   const own = (p) => owner[cellOf(p)], whole = (t) => (l) => { for (const p of footprint(l)) if (own(p) !== t) return false; return own(l.ka) === t && own(l.kb) === t }
+  // One the seam runs through stands all the same where its sector and the ground's owners have one floor under it, unless one that stands already is that near.
+  const floor = strips.map((t) => new Map()), mid = (l) => [(l.ax + l.bx) / 2, (l.az + l.bz) / 2], links = strips.flatMap((t) => t.links.filter(whole(t.s)))
+  const torn = strips.flatMap((t, i) => t.links.filter((l) => !whole(t.s)(l)).map((l) => ({ l, i })))
+  if (torn.length) strips.forEach((t, i) => t.at.forEach((p, q) => floor[i].set(p, t.room[q] >= 0 ? t.y[q] : NaN)))
+  const of = (p) => strips.findIndex((t) => t.s === own(p))
+  let cut = 0
+  for (const { l, i } of torn) {
+    if (![l.ka, l.kb, ...footprint(l)].every((p) => { const a = floor[i].get(p), b = floor[of(p)]?.get(p); return a !== undefined && b !== undefined && (Number.isNaN(a) ? Number.isNaN(b) : Math.abs(a - b) <= SAME) })) { if (strips[i].s === s && own(l.ka) === s) cut++; continue }
+    if (!links.some((m) => Math.hypot(mid(m)[0] - mid(l)[0], mid(m)[1] - mid(l)[1]) < BESIDE)) links.push(l)
+  }
   const mine = strips.find((t) => t.s === s), g = mine.grid, o = offset(g), parts = strips.filter((t) => t.s !== s).map((t) => { const q = []; t.at.forEach((p, i) => { if (own(p) === t.s && local(g, o, p) >= 0) q.push(i) }); return { t, q } }), n = parts.reduce((a, { q }) => a + q.length, 0)
   const out = { at: new Int32Array(n), y: new Float32Array(n), wl: new Float32Array(n), room: new Int32Array(n), slide: new Uint8Array(n), scree: new Uint8Array(n), bend: new Float32Array(n * KNOTS) }
   let c = 0
   for (const { t, q } of parts) for (const i of q) { out.at[c] = t.at[i]; out.y[c] = t.y[i]; out.wl[c] = t.wl[i]; out.room[c] = t.room[i] < 0 ? t.room[i] : num.of(t.s, t.room[i]); out.slide[c] = t.slide[i]; out.scree[c] = t.scree[i]; for (let b = 0; b < KNOTS; b++) out.bend[c * KNOTS + b] = t.bend[i * KNOTS + b]; c++ }
   return {
     ...out, s, biome, planned, first: num.of(s, planned), count: num.n, owner,
-    links: strips.flatMap((t) => t.links.filter(whole(t.s))), cut: mine.links.filter((l) => own(l.ka) === s && !whole(s)(l)).length,
+    links, cut,
     slides: strips.flatMap((t) => t.slides.filter((m) => own(m.top) === t.s && own(m.foot) === t.s).map((m) => ({ ...m, first: num.of(t.s, m.first) }))),
   }
 }
@@ -148,7 +159,10 @@ export function lay(J, P) {
   G.biome = P.biome; G.count = P.count
   const here = (p) => { const k = local(G, o, p); return k >= 0 && room[k] !== OUT ? k : -1 }
   const links = P.links.map((l) => ({ ...l, ka: here(l.ka), kb: here(l.kb) })).filter((l) => l.ka >= 0 && l.kb >= 0)
-  G.slides = P.slides.map((m) => ({ ...m, top: here(m.top), foot: here(m.foot), cx: Math.round((m.x - G.x0) / RES), cz: Math.round((m.z - G.z0) / RES) })).filter((m) => m.top >= 0 && m.foot >= 0)
+  // A neighbour's slide that runs on past what is known of its ground is out in the margin's far side.
+  const torn = new Set()
+  for (let k = w; k < n - w; k++) if (laid[k] && G.slide[k]) for (const l of [k - 1, k + 1, k - w, k + w]) if (!own[l] && !laid[l]) torn.add(room[k])
+  G.slides = P.slides.filter((m) => { for (let q = 0; q < m.slabs; q++) if (torn.has(m.first + q)) return false; return true }).map((m) => ({ ...m, top: here(m.top), foot: here(m.foot), cx: Math.round((m.x - G.x0) / RES), cz: Math.round((m.z - G.z0) / RES) })).filter((m) => m.top >= 0 && m.foot >= 0)
   return { ...J, G, E: ledges(G), links, own, bare }
 }
 
@@ -159,14 +173,14 @@ function roots(G, Z) {
   return [...land.values()].sort((a, b) => Z.size[b] - Z.size[a])
 }
 const ownGround = ({ G, own }) => ({ ...G, room: Int32Array.from(G.room, (r, k) => (own[k] ? r : r === OUT ? OUT : -1)), slides: G.slides.filter((m) => own[m.top]) })
-/** The walk of a laid sector's own ground alone, for the whole island's to be put together from: its zones, what falls and crosses between them, and the zone and height of the cells along its seams. */
+/** The walk of a laid sector's own ground alone, for the whole island's to be put together from: its zones, what falls between them, the crossings from it and the zones they end on (by grid point of the island), and the zone and height of the cells along its seams. */
 export function ownWalk(L) {
   const { G, links, own } = L, { w, n } = G, o = offset(G), g = ownGround(L), Z = zones(g), F = falls(g, Z), rim = []
   for (let k = w; k < n - w; k++) if (own[k] && Z.of[k] >= 0 && (!own[k + 1] || !own[k - 1] || !own[k + w] || !own[k - w])) rim.push(wide(G, o, k), Z.of[k], G.y[k])
   const at = Z.size.map(() => null), cut = new Set(rim.filter((_, i) => i % 3 === 1))
   for (let k = w; k < n - w; k++) for (const l of [k + 1, k - 1, k + w, k - w]) { const p = Z.of[k], q = Z.of[l]; if (p >= 0 && q >= 0 && p !== q && cut.has(q) && G.y[k] - G.y[l] > FALL && G.y[k] - G.y[l] <= FALL + PLAY) F.down[p].add(q) }
   for (let k = 0; k < n; k++) { const z = Z.of[k]; if (z >= 0 && !at[z]) at[z] = [G.x0 + (k % w) * RES, G.y[k], G.z0 + Math.floor(k / w) * RES] }
-  return { Z, size: Z.size, down: F.down, sure: F.sure, links: links.filter((l) => own[l.ka]).map((l) => [Z.of[l.ka], Z.of[l.kb], l.kind]), rim, roots: roots(g, Z), at }
+  return { Z, size: Z.size, down: F.down, sure: F.sure, links: links.filter((l) => own[l.ka]).map((l) => [wide(G, o, l.ka), wide(G, o, l.kb), l.kind]), ends: links.flatMap((l) => [l.ka, l.kb]).filter((k) => own[k]).map((k) => [wide(G, o, k), Z.of[k]]), rim, roots: roots(g, Z), at }
 }
 /** The zone of each cell of sector s's strip that is its own, else -1. */
 export function stripZones({ G, own }, Z, t) { const o = offset(G); return Int32Array.from(t.at, (p) => { const k = local(G, o, p); return own[k] ? Z.of[k] : -1 }) }
@@ -189,13 +203,14 @@ export function walked(L, P) {
 export function island(walks, first) {
   const base = []; let m = 0
   for (const v of walks) { base.push(m); m += v.size.length }
-  const down = Array.from({ length: m }, () => new Set()), sure = Array.from({ length: m }, () => new Set()), size = walks.flatMap((v) => v.size), rim = new Map(), links = []
+  const down = Array.from({ length: m }, () => new Set()), sure = Array.from({ length: m }, () => new Set()), size = walks.flatMap((v) => v.size), rim = new Map(), ends = new Map(), links = []
   walks.forEach((v, s) => {
     const b = base[s]
     v.down.forEach((d, z) => { for (const q of d) down[b + z].add(b + q) }); v.sure.forEach((d, z) => { for (const q of d) sure[b + z].add(b + q) })
-    for (const [p, q, kind] of v.links) { if (p < 0 || q < 0) throw new Error(`v18 stitch: a ${kind} of sector ${s} ends off its walked ground`); links.push({ ka: b + p, kb: b + q, kind }) }
+    for (const [p, z] of v.ends) if (z >= 0) ends.set(p, b + z)
     for (let i = 0; i < v.rim.length; i += 3) rim.set(v.rim[i], [b + v.rim[i + 1], v.rim[i + 2], s])
   })
+  walks.forEach((v, s) => { for (const [p, q, kind] of v.links) { const ka = ends.get(p), kb = ends.get(q); if (ka === undefined || kb === undefined) throw new Error(`v18 stitch: a ${kind} of sector ${s} ends off its walked ground`); links.push({ ka, kb, kind }) } })
   for (const [p, [z, y, s]] of rim) for (const q of [p + 1, p + W]) {
     const u = rim.get(q)
     if (!u || u[2] === s) continue

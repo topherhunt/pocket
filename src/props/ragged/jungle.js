@@ -1,11 +1,11 @@
 import { LAYER } from '../../textures.js'
 import { Tree, V, UP, along, toward } from './kit.js'
-import { axisOf, bare, crownShade, seats, stilt } from './parts.js'
+import { axisOf, bare, crownShade, rootCrown, seats } from './parts.js'
 
 // The jungle: rainforest giants to stand over the palms, and one big-leaved tree at their feet.
 
-const GREY = { layer: LAYER.FLORA_LANTERN_BARK, tint: [0.8, 0.78, 0.72] }
-const FIG = { layer: LAYER.FLORA_STRANGLER_BARK, tint: [0.85, 0.76, 0.66] }
+const GREY = { layer: LAYER.FLORA_LANTERN_BARK, tint: [0.58, 0.56, 0.5] }
+const FIG = { layer: LAYER.FLORA_STRANGLER_BARK, tint: [0.6, 0.53, 0.45] }
 const VINE = { layer: LAYER.FLORA_STRANGLER_VINE, tint: [0.55, 0.62, 0.4] }
 const GLOSS = { layer: LAYER.FLORA_LANTERN_LEAF, tint: [1.4, 1.45, 1.05], tile: 1.5 }
 const DEEP = { layer: LAYER.FLORA_STRANGLER_LEAF, tint: [1.15, 1.35, 0.9], tile: 1.5 }
@@ -15,24 +15,13 @@ const spray = (T, look, p, r, shade, o = {}) => { const out = p.clone().sub(T.ax
 /** Hanging vines, nearly to the ground. */
 const liana = (T, at, to, half = 0.05) => { const s = T.R(0.3, 0.8), a = T.R(0, 6.28); T.ribbon([0, 0.3, 0.65, 1].map((t) => V(at.x + Math.cos(a) * s * Math.sin(t * 3), at.y + (to - at.y) * t, at.z + Math.sin(a) * s * Math.sin(t * 3))), [half, half, half * 0.8, 0.02], VINE) }
 
-/** A buttress: a thin fin of root, two faces and a worn top edge, from the trunk down to the ground. */
-function buttress(T, azimuth, high, reach, r, look) {
-  const o = toward(azimuth), s = V(-o.z, 0, o.x), bend = T.R(-0.35, 0.35)
-  const line = [[r * 0.6, high], [r + reach * 0.16, high * 0.52], [r + reach * 0.45, high * 0.2], [r + reach, -0.25]].map(([x, y], i) => o.clone().multiplyScalar(x).addScaledVector(s, bend * (i / 3) ** 2 * reach).setY(y))
-  for (const side of [1, -1]) {
-    const n = s.clone().multiplyScalar(side).setY(0.25).normalize()
-    const top = line.map((p, i) => T.vertex(p, n, p.length(), p.y, 0.72 + 0.1 * i, look.layer, look.tint, 0)), foot = line.slice(0, 3).map((p, i) => { const q = p.clone().addScaledVector(s, side * (0.3 - 0.07 * i)).setY(-0.25); return T.vertex(q, n, q.length(), q.y, 0.5, look.layer, look.tint, 0) })
-    T.index.push(top[0], foot[0], top[1], top[1], foot[0], foot[1], top[1], foot[1], top[2], top[2], foot[1], foot[2], top[2], foot[2], top[3])
-  }
-}
-
 /** The emergent giant: a clear grey column on tall buttresses, one wide layered crown at 20 m, vines let down from it. */
 export function kapok(seed) {
   const T = new Tree(seed), H = 17
   const trunk = [-0.4, 3, 8, 13, H, H + 2.6].map((y, i) => V(i ? T.R(-0.25, 0.25) : 0, y, i ? T.R(-0.25, 0.25) : 0))
-  T.wood(trunk, [1.05, 0.82, 0.7, 0.6, 0.42, 0], { ...GREY, sides: 9, shade: (t) => 0.7 + 0.25 * t, tile: 1.6 })
+  T.wood(trunk, [1.05, 0.82, 0.7, 0.6, 0.42, 0], { ...GREY, sides: 14, lobes: [7, 0.06], shade: (t) => 0.7 + 0.25 * t, tile: 1.6, roots: rootCrown(T, 7, 0.8, { turn: 0, rings: [
+    { y: -2.4, r: 2.6, depth: 0.6, w: 1.1 }, { y: 0, r: 1.95, depth: 0.56, w: 1 }, { y: 0.9, r: 1.4, depth: 0.42, w: 0.85 }, { y: 2.4, r: 1.06, depth: 0.27, w: 0.5 }, { y: 4.6, r: 0.8, depth: 0.1, w: 0.2 }] }) })
   T.axis = axisOf(trunk)
-  for (let k = 0; k < 7; k++) buttress(T, k * 0.9 + T.R(-0.2, 0.2), T.R(3.4, 5.4), T.R(1.9, 3.4), 0.7, GREY)
   const shade = crownShade(15.5, 21.5, [0.4, 0.82])
   seats(T, 9, [0.64, 0.88], 0.02).forEach(({ t, azimuth }) => {
     const long = T.R(4.6, 6.6), limb = T.crook(along(trunk, t), toward(azimuth, T.R(0.45, 0.8)), long, 3, 0.28, (d) => { d.y *= 0.8 })
@@ -48,7 +37,7 @@ export function kapok(seed) {
 /** A banyan: one low spreading roof on a grove of its own aerial roots, room to walk between them. */
 export function banyan(seed) {
   const T = new Tree(seed), trunk = [V(0, -0.4, 0), V(0, 1.5, 0), V(0.15, 4, 0.1), V(0, 6.8, 0), V(0.1, 8.8, 0)]
-  T.wood(trunk, [1.5, 0.95, 0.75, 0.4, 0], { ...FIG, sides: 10, lobes: [5, 0.22], twist: 0.18, shade: (t) => 0.62 + 0.35 * t, tile: 1.4 })
+  T.wood(trunk, [1.5, 0.95, 0.75, 0.4, 0], { ...FIG, sides: 10, lobes: [5, 0.22], twist: 0.18, shade: (t) => 0.62 + 0.35 * t, tile: 1.4, skirt: [1.6, 2.2] })
   T.axis = axisOf(trunk)
   const shade = crownShade(6, 10.5, [0.38, 0.84])
   seats(T, 9, [0.44, 0.79]).forEach(({ t, azimuth }, i) => {
@@ -68,8 +57,8 @@ export function banyan(seed) {
 /** A pagoda: flat round tiers of leaves on wheel-spoke limbs, clear air between tiers. */
 export function pagoda(seed) {
   const T = new Tree(seed), H = 15, trunk = [-0.4, 4, 9, H].map((y, i) => V(i ? T.R(-0.2, 0.2) : 0, y, i ? T.R(-0.2, 0.2) : 0))
-  T.wood(trunk, [0.62, 0.4, 0.28, 0.06], { ...GREY, sides: 7, shade: (t) => 0.7 + 0.25 * t }); T.axis = axisOf(trunk)
-  for (let k = 0; k < 5; k++) buttress(T, k * 1.26 + T.R(-0.2, 0.2), T.R(1.4, 2.2), T.R(1, 1.7), 0.4, GREY)
+  T.wood(trunk, [0.62, 0.4, 0.28, 0.06], { ...GREY, sides: 10, lobes: [5, 0.08], shade: (t) => 0.7 + 0.25 * t, roots: rootCrown(T, 5, 0.46, { turn: 0, rings: [
+    { y: -1.6, r: 1.4, depth: 0.55, w: 1.1 }, { y: 0, r: 1.02, depth: 0.5, w: 1 }, { y: 0.5, r: 0.74, depth: 0.38, w: 0.8 }, { y: 1.7, r: 0.52, depth: 0.18, w: 0.3 }] }) }); T.axis = axisOf(trunk)
   const tiers = [[4.9, 4.3, 7], [7.6, 3.7, 6], [10.1, 2.9, 6], [12.4, 2.1, 5], [14.3, 1.2, 4]]
   tiers.forEach(([y, r, n], i) => {
     const turn = T.R(0, 6.28), shade = (t, edge) => 0.4 + 0.07 * i + 0.16 * t + 0.26 * edge
@@ -85,8 +74,8 @@ export function pagoda(seed) {
 /** A rain tree: a short bole that forks at once into a great vase, and one thin dome 16 m across for a roof. */
 export function rainTree(seed) {
   const T = new Tree(seed), bole = [V(0, -0.4, 0), V(0, 0.7, 0), V(0.1, 2.8, 0)]
-  T.wood(bole, [1.1, 0.72, 0.62], { ...FIG, layer: LAYER.BARK, sides: 8, lobes: [4, 0.15], shade: (t) => 0.75 + 0.2 * t }); T.axis = () => V(0, 0, 0)
-  const shade = crownShade(6.6, 10.4, [0.45, 0.85]), wood = { layer: LAYER.BARK, tint: [0.85, 0.8, 0.7] }
+  T.wood(bole, [1.1, 0.72, 0.62], { ...FIG, layer: LAYER.BARK, sides: 10, lobes: [5, 0.15], shade: (t) => 0.75 + 0.2 * t, roots: rootCrown(new Tree(seed + 100), 5, 0.7) }); T.axis = () => V(0, 0, 0)
+  const shade = crownShade(6.6, 10.4, [0.45, 0.85]), wood = { layer: LAYER.BARK, tint: [0.6, 0.55, 0.47] }
   for (let k = 0; k < 6; k++) {
     const a = k * 1.047 + T.R(-0.2, 0.2), limb = T.crook(V(0.1, 2.5, 0), toward(a, 1.15), T.R(5.6, 6.6), 4, 0.22, (d, i) => { if (i > 1) d.y *= 0.7 })
     T.limb(limb, 0.32, 0.12, wood)
@@ -104,8 +93,7 @@ export function rainTree(seed) {
 /** A star tree: bare candelabra stems, each ending in one huge many-fingered leaf wheel. */
 export function starTree(seed) {
   const T = new Tree(seed), trunk = [V(0, -0.3, 0), V(0, 2.4, 0), V(0.1, 5.6, 0), V(0, 9, 0.1)]
-  T.wood(trunk, [0.34, 0.24, 0.2, 0.12], { ...GREY, tint: [0.92, 0.9, 0.84], sides: 6, shade: (t) => 0.75 + 0.2 * t }); T.axis = axisOf(trunk)
-  for (let k = 0; k < 9; k++) stilt(T, V(0, T.R(0.9, 1.7), 0), k * 0.7, T.R(0.6, 1.3), 0.06, { wood: GREY, stretches: 3, kink: 0.06 })
+  T.wood(trunk, [0.34, 0.24, 0.2, 0.12], { ...GREY, sides: 10, lobes: [5, 0.1], shade: (t) => 0.75 + 0.2 * t, roots: rootCrown(T, 5, 0.27) }); T.axis = axisOf(trunk)
   const star = (p, face, r) => {
     const n = 9, x = V(1, 0, 0).addScaledVector(face, -face.x).normalize(), z = x.clone().cross(face), pts = [p], uvs = [[0, 0]], sh = [0.9], tris = [], turn = T.R(0, 6.28)
     const add = (a, t, down, s) => { pts.push(p.clone().addScaledVector(x, Math.cos(a) * r * t).addScaledVector(z, Math.sin(a) * r * t).addScaledVector(face, -down * r)); uvs.push([Math.cos(a) * r * t, Math.sin(a) * r * t]); sh.push(s); return pts.length - 1 }
@@ -118,7 +106,7 @@ export function starTree(seed) {
   }
   for (const { t, azimuth } of seats(T, 9, [0.52, 1], 0.02)) {
     const limb = T.crook(along(trunk, t), toward(azimuth, 0.35), T.R(1.6, 3), 3, 0.2, (d) => { d.y += 0.28 })
-    T.limb(limb, 0.09, 0.06, { ...GREY, tint: [0.92, 0.9, 0.84] })
+    T.limb(limb, 0.09, 0.06, GREY)
     star(along(limb, 1), toward(azimuth, 2.2), T.R(1.15, 1.6))
     if (T.rand() < 0.6) star(along(limb, 0.6).add(V(0, 0.35, 0)), toward(azimuth + 1, 2.5), T.R(0.8, 1.1))
   }
@@ -131,7 +119,7 @@ export function plantain(seed) {
   const T = new Tree(seed)
   for (const [x, z, high, n] of [[0, 0, 2.9, 9], [1.1, 0.5, 1.7, 6]]) {
     const stem = [V(x, -0.2, z), V(x, high * 0.5, z), V(x + 0.05, high, z)]
-    T.wood(stem, [0.24, 0.18, 0.13].map((r) => r * (high > 2 ? 1 : 0.7)), { layer: LAYER.FLORA_PALM_BARK, tint: [0.72, 0.85, 0.42], sides: 7, shade: (t) => 0.7 + 0.25 * t })
+    T.wood(stem, [0.24, 0.18, 0.13].map((r) => r * (high > 2 ? 1 : 0.7)), { layer: LAYER.FLORA_PALM_BARK, tint: [0.72, 0.85, 0.42], sides: 7, shade: (t) => 0.7 + 0.25 * t, skirt: [0.8, 0.34 * (high > 2 ? 1 : 0.7)] })
     const turn = T.R(0, 6.28)
     for (let k = 0; k < n; k++) {
       const a = turn + k * 2.4, o = toward(a), s = V(-o.z, 0, o.x), rise = 0.75 + (0.9 * k) / n, long = T.R(2.4, 3.2) * (high > 2 ? 1 : 0.72), wide = long * T.R(0.15, 0.19), roll = T.R(-0.35, 0.35)

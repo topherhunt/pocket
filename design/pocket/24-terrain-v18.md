@@ -30,14 +30,21 @@ Slides are judged after every stage of the solve (`faulty` in `ground.js`), and 
 
 A drop of 0.95 to 2.5 m is an edge of the graph, one way, where its lip is 1.5 m wide or more (`LIP` in `graph.js`) and the walk from its foot back to its top is longer than 80 m (`ROUND`) or there is none. The walk gate takes every one of them on the mesh.
 
-## Sector borders: planned, not built
+## What crosses a border
 
-Two packs lay the same ground along a border, but each meshes, mends and reduces its own copy of the rock on it. The mends differ, and that is every fault seen there: walls that are not quite one another, shards where one copy pokes out of the other.
+A crossing the seam runs through still stands, in both packs, where the sector that made it and the owners of the ground have the same floor under it (within `SAME`), unless another crossing already stands within 10 m (`BESIDE` in `stitch.js`: each sector lays its own). The island's walk joins crossings by the grid points they end on, so the two ends may be in two sectors. A neighbour's slide that is only partly within the margin's known ground is no slide in this pack; its own sector checks it.
 
-Every sector's grid is snapped to the same 64 m squares, so the chunks the mesh is made in already coincide. The plan: each chunk on a border has one owner, which meshes, mends and checks all of it; every other pack takes that chunk as it is and mends none of it. Both sides of a chunk's edge already keep the same points (`seams.js`). It needs:
+## Places put right
 
-1. chunks small enough to lie whole within each owner's margin (now 40 m), or a wider margin;
-2. the owner's checks to cover the neighbour's ground in the chunks it owns;
-3. packs baked in the order of ownership, and the mend loop kept off taken chunks.
+A few places pass every check on the plan and still cannot be held by the rock: the mesh shuts a walled-in corner at a slide's foot, a body veers off a slide onto a ledge beside it, a floor lies too steep in one corner. The mender never moves the plan's floors, so it names such a place round after round until the bake fails. `AMENDS` in `src/v18/amend.js` lists them by sector, and `alone()` in `scripts/v18-solve.mjs` sees to them after the kept solve, so that putting one right costs a stitch and that sector's bake, not a new solve:
 
-The risk is a fault that can only be mended inside a taken chunk; the bake must then say so and send it to the owner. Coarser levels are still reduced per pack, so far walls may differ by up to their level's error.
+- `slide` gives a slide up. Its ground goes back to the two rooms it ran between, and the wall stands again.
+- `bank` lays a steep floor flatter. If the walls beside it hold it steep, they give way to it, but no climb does.
+
+A place that names no slide, or no steep ground, throws: weed the list whenever the solve changes. To add one, find a fault that stands in the same spot from the bake's first mending round to its last (`mending:` in its log), then run `scripts/v18-stitch.mjs`. A neighbour whose margin holds changed ground must be baked again too.
+
+## Sector borders
+
+Two packs lay the same ground along a border, but each meshes, mends and reduces its own copy of the rock on it, and the mends differ. So a sector is drawn onto the finished skin of every neighbour of a lower number (`src/v18/zip.js`, called through `scripts/v18-border.mjs` after the mesh is made). Faces near the border are split to 0.8 m; points within 1.5 m of it lie on the neighbour's skin, and those out to 6 m ease back to their own. Points move together, or cliffs crumple while both gates still pass. A wall that comes out straight is cracked again. Moving ground by a metre can also close a way out or leave a trap, so the drawn mesh is held to the mender's own checks, jittered as a pack rounds it. A place at fault keeps its own shape within 2 m, and 2 m more each time the mesh is drawn again; after seven drawings the bake fails.
+
+Each sector leaves its skin in `node_modules/.cache/v18/s<N>-skin.bin`, so sectors are packed in order, 0 to 9; one whose lower neighbour has no skin newer than its mesh says so and is not drawn onto it. Bakes on Modal run at once and see no skins: pack them again here afterwards, from the kept mesh. When a sector is packed again, so must those of a higher number that border it be. Each drawing takes about a minute and a half, and sector 3 took three. Coarser levels are still reduced per pack, so far walls may differ by up to their level's error.

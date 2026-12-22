@@ -1,6 +1,6 @@
 # Far creatures that move
 
-**Every being that moves, creature or person of any people, is to be a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). The trial has ten creatures and all nine people; its headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"); a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
+**Every being that moves, creature or person of any people, is to be a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). The trial has ten creatures and all nine people; its headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"); a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`), and is to be a mesh only to about 20 m, then a marionette (Topher, 2026-12-22). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
 
 ## Where it shows
 
@@ -38,9 +38,20 @@ One InstancedMesh whose geometry is 32 loose, identical quads. An instance is on
 
 **It plays the real clips.** Every roster creature's animation is already in one shared pose texture (`anim.bin`), and the marionette reads the same texels as the mesh, so it is in step with it at the swap with no second animation set.
 
-**Cost.** One more draw. At the 160-creature limit, 160 x 32 quads is 10,240 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), so about 9,600 for 149 forms. At 32 px that is about 53 MB on the GPU uncompressed with mips, against 13 MB for the creatures' cards now, and about 3 MB to download as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it is about 13 MB. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. The pictures must be packed many to a layer in any case, since the count is far past any array's layer limit, and the CPU copy freed after upload. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
+**Cost.** One more draw. At the 160-creature limit, 160 x 32 quads is 10,240 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), so about 9,600 for 149 forms. At 32 px that is about 53 MB on the GPU uncompressed with mips, against 13 MB for the creatures' cards now, and about 3 MB to download as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it is about 13 MB. The pictures of surface directions ("Light") add a quarter to each GPU figure, and a download not yet measured. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. The pictures must be packed many to a layer in any case, since the count is far past any array's layer limit, and the CPU copy freed after upload. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
 
 **People** go in the same pool and the same draw. Their clips are sampled into the creatures' pose format, and their shared skeleton gives one list of parts: torso, head, two pieces an arm and a leg, and two more for a tail or each tentacle. **A look costs pictures:** every outfit is photographed again, in the same layout, and an instance adds its look's offset. A human's look is 48 pictures, so all 60 wardrobe skins come to 2,880: about 16 MB uncompressed at 32 px, 4 MB as ASTC. The nonhuman peoples take 48 to 80 a look, and the game rolls each one's colours individually, so the bake photographs a few looks of each and a far person wears the nearest.
+
+**Light.** A far being must be as bright as its mesh in the same light (Topher, 2026-12-22). So each picture has a second one, half its width, of the mesh's surface directions, and the quad is lit by those: one more texture fetch a pixel. The trial stores directions again for every look, though they are the same for all of a body's looks; the bake should store them once. Mean brightness against the mesh, 50 px tall, over 6 headings and 6 suns:
+
+| who, seen from | page's sun | range over the 6 suns | the existing still card, page's sun |
+|---|---|---|---|
+| creatures, 8 degrees up | 99% | 98 to 101% | 158% |
+| creatures, 40 degrees up | 96% | 94 to 97% | |
+| people, 8 degrees up | 99% | 93 to 103% | 165% |
+| people, 40 degrees up | 94% | 89 to 99% | |
+
+These are averages: single bodies stray further, the bonewardens (80 to 93% from 40 degrees up) and the jelly (83 to 94%) most. `__trial.light('puppet', 6, 50, 8, 'people')` in the page's console prints the table by body. The creatures' cards in the game today are lit as the still card here is, as if every point faced halfway between straight up and the viewer.
 
 **It may save draws.** Each species near you is a draw of its own. If the marionette passes for the mesh closer in than the card does, meshes can hand over sooner.
 
@@ -80,4 +91,4 @@ Built, not yet run on a Quest. It answers: does it hold the frame rate, is 32 px
 
 **It passes** if 160 marionettes hold the display's rate with frame time to spare, which 640 holding it would show, and 32 px looks as good as 64 beside the mesh. The scene is nearly empty, so the cost inside the real game is measured again behind its switch.
 
-After a pass: the bake for every roster form, and every people in every look, with a sheet to review, light, glow and tint matched to the mesh (corrupted and marked creatures included), then the game behind a switch, measured on the headset. A body that comes out badly has its parts fixed, not a still card.
+After a pass: the bake for every roster form, and every people in every look, with a sheet to review, glow and tint matched to the mesh (corrupted and marked creatures included), then the game behind a switch, measured on the headset. A body that comes out badly has its parts fixed, not a still card.

@@ -36,7 +36,7 @@ Past its mesh a creature is a still side-view card, and a person is not drawn at
 - [x] **The trial:** ten very different creatures and all nine people, humans in several outfits, on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, still card and an eight-angle card at headset pixel size. Topher is delighted with the marionette.
 - [ ] **The headset test**, before the bake: "Performance testing" below.
 - [ ] **The bake** of the marionette for all the roster's forms and every people in every look, with a sheet to review.
-- [ ] **In the game** for creatures and people, behind a switch between marionette and still card (for people, nothing), so the two can be compared there ("Performance testing"); then see whether meshes can hand over closer in, to save draws.
+- [ ] **In the game** for creatures and people (people past about 20 m), behind a switch between marionette and still card (for people, nothing), so the two can be compared there ("Performance testing"); then see whether meshes can hand over closer in, to save draws.
 
 ## Caves
 

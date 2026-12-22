@@ -78,9 +78,9 @@ export function buildNature(id) {
 }
 
 let sizes = null // code-built id -> { tris, heightM }, measured once
-const measured = () => sizes ??= new Map([...BUILT.keys()].map((id) => {
+const measured = () => sizes ??= new Map([...BUILT].map(([id, t]) => {
   const { geometry: g } = buildNature(id), b = g.boundingBox
-  return [id, { tris: (g.index ?? g.attributes.position).count / 3, heightM: b.max.y - Math.min(0, b.min.y) }]
+  return [id, { tris: (g.index ?? g.attributes.position).count / 3, heightM: t.set === 'tree' ? b.max.y : b.max.y - Math.min(0, b.min.y) }]
 }))
 
 /** Every one as `{ id, kind, stage, set, biome, name, note, card, tris, heightM, texPx, files, mesh }`, `files` what its picture is made from and `mesh` its adaptive build's stamp or null; `flora` is public/flora/flora.json. */
@@ -93,5 +93,5 @@ export function natureList(flora) {
     return { id, kind, stage: kind === 'discarded' ? 'candidate' : 'shipped', set, biome: m.biome.toLowerCase(), name, note: null, card: true, tris: m.indices / 3, heightM: m.height, files: [`public/flora/${id}.bin`, ...m.layers.map((_, k) => `public/flora/${id}-${k}.webp`)], mesh: m.mesh ?? null }
   })
   const code = [...BUILT.values()].map(({ build, snow, ...t }) => ({ ...t, ...measured().get(t.id), mesh: null }))
-  return [...bank, ...code].map((t) => ({ ...t, texPx: TEX_SIZE }))
+  return [...bank, ...code].map((t) => ({ ...t, files: [...t.files, 'src/models-nature.js'], texPx: TEX_SIZE }))
 }

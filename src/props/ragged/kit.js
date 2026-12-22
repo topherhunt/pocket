@@ -52,21 +52,32 @@ export class Tree {
     return out
   }
 
-  /** Solid wood round `points`, `radii` at each: a trunk or a great limb. `lobes` [count, depth] flutes it, `twist` turns the flutes, radians a metre. */
-  wood(points, radii, { layer, sides = 6, tint = [1, 1, 1], shade = () => 1, lobes, twist = 0, tile = 1 }) {
-    const n = points.length, rings = []
-    let x = null, run = 0
-    const wraps = Math.max(1, Math.round((TAU * Math.max(...radii)) / tile))
+  /**
+   * Solid wood round `points`, `radii` at each: a trunk or a great limb. `lobes` [count, depth] flutes it, `twist` turns the flutes, radians a metre.
+   * `roots` (parts.js rootCrown) draws its foot in the same mesh, one root to a flute; `skirt` [depth, radius] only runs the foot it has further down.
+   */
+  wood(points, radii, { layer, sides = 6, tint = [1, 1, 1], shade = () => 1, lobes, twist = 0, tile = 1, roots, skirt }) {
+    if (roots && (roots.each.length !== lobes[0] || sides !== 2 * lobes[0])) throw new Error('ragged tree: a root crown wants one flute a root and two sides a flute')
+    const wraps = Math.max(1, Math.round((TAU * Math.max(...radii)) / tile)), foot = roots?.rings ?? []
+    if (roots) {
+      const top = foot[foot.length - 1].y, keep = points.findIndex((p) => p.y > top + 0.2), line = points
+      const centre = (y) => { const h = Math.max(0, y), i = line.findIndex((p) => p.y > h); return line[i - 1].clone().lerp(line[i], (h - line[i - 1].y) / (line[i].y - line[i - 1].y)).setY(y) }
+      points = [...foot.map(({ y }) => centre(y)), ...points.slice(keep)]; radii = [...foot.map(({ r }) => r), ...radii.slice(keep)]
+    } else if (skirt) { points = [points[0].clone().setY(points[0].y - skirt[0]), ...points]; radii = [skirt[1], ...radii] }
+    // Twist and shade both start at ring `base`, the top of the foot.
+    const n = points.length, rings = [], base = roots ? foot.length - 1 : skirt ? 1 : 0
+    let x = null, run = -points.slice(0, base).reduce((sum, p, i) => sum + p.distanceTo(points[i + 1]), 0)
     for (let i = 0; i < n; i++) {
-      const t = points[Math.min(n - 1, i + 1)].clone().sub(points[Math.max(0, i - 1)]).normalize()
+      const crown = foot[i], t = crown ? UP.clone() : points[Math.min(n - 1, i + 1)].clone().sub(points[Math.max(0, i - 1)]).normalize()
       x = (x ?? (Math.abs(t.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1))).clone().addScaledVector(t, -t.dot(x ?? (Math.abs(t.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1)))).normalize()
-      const y = t.clone().cross(x)
+      const y = t.clone().cross(x), depth = crown?.depth ?? lobes?.[1]
       if (i) run += points[i].distanceTo(points[i - 1])
       const ring = []
       for (let k = 0; k <= sides; k++) {
-        const a = (k / sides) * TAU + run * twist, flute = lobes ? 1 + lobes[1] * Math.cos((k / sides) * TAU * lobes[0]) : 1
+        const wave = lobes ? Math.cos((k / sides) * TAU * lobes[0]) : 0, root = crown && roots.at(k, crown)
+        const a = (k / sides) * TAU + Math.max(0, run) * twist + (roots?.turn ?? 0) + (root?.turn ?? 0), flute = lobes ? 1 + depth * wave * (root?.reach ?? 1) : 1
         const out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a))
-        ring.push(this.vertex(points[i].clone().addScaledVector(out, radii[i] * flute), out, (k / sides) * wraps, run / tile, shade(i / (n - 1), flute) * (lobes ? 0.72 + 0.28 * (flute - 1 + lobes[1]) / (2 * lobes[1]) : 1), layer, tint, 0))
+        ring.push(this.vertex(points[i].clone().addScaledVector(out, radii[i] * flute), out, (k / sides) * wraps, run / tile, shade(Math.max(0, i - base) / (n - 1 - base), flute) * (lobes ? 0.86 + 0.14 * wave : 1), layer, tint, 0))
       }
       rings.push(ring)
     }

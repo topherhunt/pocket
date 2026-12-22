@@ -6,7 +6,7 @@ import * as swamp from './swamp.js'
 
 const tree = (id, biome, name, build, note, more) => ({ id, biome, name, build, note, ...more })
 
-/** Every ragged tree up for review: `build()` gives its one geometry (kit.js), always the same; `snow` draws it under the season's snow, `low` lets its leaves hang to the ground, `giant` gives it 1500 triangles where the rest have 1000. */
+/** Every ragged tree up for review: `build()` gives its one geometry (kit.js), always the same; `snow` draws it under the season's snow, `low` lets its leaves hang to the ground, `giant` gives it 1500 triangles where the rest have 1000, `feet` is how many pieces of solid wood reach the ground where that isn't one. */
 export const RAGGED_TREES = [
   tree('pine-ragged', 'forest', 'Ragged pine', () => forest.raggedPine(11), 'Aurora\'s first pine, bough for bough.'),
   tree('pine-scots', 'forest', 'Scots pine', () => forest.scotsPine(9), 'Aurora\'s second pine: broad pads on bare limbs.'),
@@ -25,12 +25,12 @@ export const RAGGED_TREES = [
   tree('dead-crookback', 'swamp', 'Crookback', () => swamp.crookback(5), 'A bent dead trunk, a curtain of moss under each limb.'),
   tree('dead-gallows', 'swamp', 'Gallows tree', () => swamp.gallows(3), 'One great arm over the water, its moss nearly touching it.'),
   tree('dead-hag', 'swamp', 'Hag tree', () => swamp.hag(2), 'A trunk bowed right over, moss for hair.'),
-  tree('dead-cypress', 'swamp', 'Drowned cypress', () => swamp.cypress(4), 'A flaring fluted foot with knees round it, moss in clumps.'),
-  tree('dead-claw', 'swamp', 'Claw tree', () => swamp.claw(6), 'Wholly bare, no moss.'),
-  tree('mangrove-stilt', 'swamp', 'Stilt mangrove', () => swamp.stiltMangrove(3), 'A trunk held clear of the water by a cage of roots.'),
-  tree('mangrove-wall', 'swamp', 'Mangrove wall', () => swamp.mangroveWall(5), 'An 8 m thicket of crossing roots, made to stand in rows.', { giant: true }),
-  tree('mangrove-tangle', 'swamp', 'Dead mangrove tangle', () => swamp.deadTangle(4), 'Only the roots are left, with rags of moss.'),
-  tree('mangrove-walker', 'swamp', 'Walking mangrove', () => swamp.walker(7), 'Huge jointed legs, high enough to walk under.'),
+  tree('dead-cypress', 'swamp', 'Drowned cypress', () => swamp.cypress(4), 'A flaring fluted foot with knees round it, moss in clumps.', { feet: 8 }),
+  tree('dead-claw', 'swamp', 'Claw tree', () => swamp.claw(6), 'Wholly bare, no moss.', { feet: 2 }),
+  tree('mangrove-stilt', 'swamp', 'Stilt mangrove', () => swamp.stiltMangrove(3), 'A trunk held clear of the water by a cage of roots.', { feet: 0 }),
+  tree('mangrove-wall', 'swamp', 'Mangrove wall', () => swamp.mangroveWall(5), 'An 8 m thicket of crossing roots, made to stand in rows.', { giant: true, feet: 0 }),
+  tree('mangrove-tangle', 'swamp', 'Dead mangrove tangle', () => swamp.deadTangle(4), 'Only the roots are left, with rags of moss.', { feet: 0 }),
+  tree('mangrove-walker', 'swamp', 'Walking mangrove', () => swamp.walker(7), 'Huge jointed legs, high enough to walk under.', { feet: 6 }),
   tree('jungle-kapok', 'jungle', 'Kapok giant', () => jungle.kapok(4), 'A 21 m emergent on tall buttresses, vines let down from its crown.', { giant: true }),
   tree('jungle-banyan', 'jungle', 'Banyan', () => jungle.banyan(3), 'A low wide roof on a grove of its own hanging roots.', { giant: true }),
   tree('jungle-pagoda', 'jungle', 'Pagoda tree', () => jungle.pagoda(5), 'Flat round tiers of leaves with clear air between.'),

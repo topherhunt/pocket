@@ -17,7 +17,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
 renderer.setPixelRatio(1)
 renderer.info.autoReset = false
 const stage = await createStage(renderer, { tiles: [+(Q.get('tile') ?? 32)] })
-const { bodies, looks, scene, ground, clipAt, begin, put, end, only } = stage, [puppets] = stage.puppets, meadow = createMeadow(stage)
+const { bodies, looks, scene, sky, sun, ground, clipAt, begin, put, end, only } = stage, [puppets] = stage.puppets, meadow = createMeadow(stage)
 
 // ---- drawing at the headset's own pixels, blown up ------------------------------------------------
 
@@ -218,7 +218,38 @@ function score(n, px, up, mode = 'grid') {
   }
   return ids.map((id) => `${id.padEnd(20)} ${sum[IDS.indexOf(id)].slice(1).map((v) => String(Math.round(v * 100)).padStart(4)).join('')}`).join('\n') + `\n${'all'.padEnd(20)} ${[1, 2, 3].map((f) => String(Math.round(sum.reduce((a, x) => a + x[f], 0) / ids.length * 100)).padStart(4)).join('')}`
 }
-window.__trial = { score, puppets, S, controls, layout, eye }
+/** Suns for `light`, as directions in the camera's frame at heading 0 (+Z is behind the viewer), and two with no sun: `sky` the page's own, `flat` even light, which shows the pictures' colour alone. */
+const SUNS = { page: [-0.5, 1, 0.65], front: [0, 0.4, 1], behind: [0, 0.4, -1], left: [-1, 0.4, 0], right: [1, 0.4, 0], overhead: [0, 1, 0], sky: null, flat: null }
+/** Each stand-in's mean brightness as a percentage of its mesh's, in linear light, over `n` headings and moments: a table of bodies by sun. */
+function light(how, n, px, up, mode = 'grid') {
+  const ids = mode === 'people' ? PEOPLE_IDS : CREATURE_IDS, was = { sun: sun.intensity, at: sun.position.clone(), sky: sky.color.clone(), ground: sky.groundColor.clone() }
+  Object.assign(S, { mode, one: null, px, up, quest: true })
+  layout()
+  const table = Object.entries(SUNS).map(([name, at]) => {
+    sun.intensity = at ? was.sun : 0
+    if (at) sun.position.set(...at)
+    if (name === 'flat') { sky.color.set(0xffffff); sky.groundColor.set(0xffffff) }
+    const sum = new Map(cells.map((k) => [k, [0, 0]]))
+    for (let i = 0; i < n; i++) {
+      S.turn = String((i * 360) / n + 7)
+      drawGrid(i * 0.37)
+      const w = low.width, h = low.height, buf = new Uint16Array(w * h * 4), c = w / cols, f = THREE.DataUtils.fromHalfFloat
+      renderer.readRenderTargetPixels(low, 0, 0, w, h, buf)
+      for (const k of cells) for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) {
+        const o = ((k.r * c + y) * w + k.c * c + x) * 4
+        if (buf[o] === buf[0] && buf[o + 1] === buf[1] && buf[o + 2] === buf[2]) continue
+        const s = sum.get(k)
+        s[0] += 0.2126 * f(buf[o]) + 0.7152 * f(buf[o + 1]) + 0.0722 * f(buf[o + 2]); s[1]++
+      }
+    }
+    const mean = (id, way) => { const s = sum.get(cells.find((k) => k.id === id && k.how === way)); return s[0] / s[1] }
+    return ids.map((id) => (100 * mean(id, how)) / mean(id, 'mesh'))
+  })
+  sun.intensity = was.sun; sun.position.copy(was.at); sky.color.copy(was.sky); sky.groundColor.copy(was.ground)
+  const line = (name, v) => name.padEnd(20) + v.map((x) => String(Math.round(x)).padStart(9)).join('')
+  return [line(how, []) + Object.keys(SUNS).map((s) => s.padStart(9)).join(''), ...ids.map((id, i) => line(id, table.map((t) => t[i]))), line('all', table.map((t) => t.reduce((a, b) => a + b, 0) / ids.length))].join('\n')
+}
+window.__trial = { score, light, puppets, S, controls, layout, eye }
 console.log(`marionettes: ${puppets.pictures} pictures, quads ${IDS.map((id, i) => `${id} ${puppets.kinds[i].rows.length}`).join(', ')}`)
 let last = performance.now(), frames = 0
 renderer.setAnimationLoop(() => {

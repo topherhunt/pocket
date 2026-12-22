@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 
-const TRIANGLES = 1000, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2
+const TRIANGLES = 1000, GIANT = 1500, PIECES = 60, SLIVER = 0.06, LEAF_FLOOR = 2, SKIRT = 0.75
 const LEAF = 2, WOOD = 0
 let failed = 0
 assert.equal(new Set(RAGGED_TREES.map((t) => t.id)).size, RAGGED_TREES.length, 'every tree has its own id')
@@ -30,6 +30,13 @@ export function faults(tree, g, again) {
   const pieces = new Set(part.flatMap((k, i) => (k === LEAF ? [find(i)] : []))).size
   if (pieces > PIECES) out.push(`${pieces} leaf sheets, most ${PIECES}`)
   if (!part.includes(WOOD) && !tree.low) out.push('no solid trunk')
+  // A root is part of its trunk's mesh, never a piece of its own, and runs on under the ground so a slope shows no end.
+  const lowest = new Map()
+  part.forEach((k, i) => { if (k === WOOD) lowest.set(find(i), Math.min(p[i * 3 + 1], lowest.get(find(i)) ?? 1e9)) })
+  const feet = [...lowest.values()].filter((y) => y < 0.3), wanted = tree.feet ?? 1
+  if (!tree.low && feet.length !== wanted) out.push(`${feet.length} pieces of solid wood reach the ground, not ${wanted}`)
+  const short = Math.max(...feet)
+  if (feet.length && short > -SKIRT) out.push(`a foot ends ${(-short).toFixed(2)} m under the ground, least ${SKIRT}`)
   return { out, tris, pieces }
 }
 
@@ -41,4 +48,5 @@ for (const tree of RAGGED_TREES) {
 // A tree that breaks a rule is caught: the same oak, asked to pass as one built from another seed.
 const oak = RAGGED_TREES.find((t) => t.id === 'oak-ragged'), other = RAGGED_TREES.find((t) => t.id === 'oak-copper')
 assert.ok(faults(oak, oak.build(), other.build()).out.includes('two builds differ'), 'the check sees two builds that differ')
+assert.ok(faults({ ...oak, feet: 0 }, oak.build(), oak.build()).out.some((s) => s.startsWith('1 pieces of solid wood')), 'the check counts the wood that reaches the ground')
 process.exit(failed ? 1 : 0)

@@ -127,6 +127,10 @@ try {
   }
   const lods = async (a) => { await open(a, 'lod0'); return js(`[...document.querySelectorAll('.qa-lods button')].map((b) => b.className.match(/qa-lod-(\\w+)/)[1]).join()`) }
 
+  await open(assets.find((a) => a.id === 'dead-cypress'), 'lod0')
+  const sheet = await js(`(() => { const { root } = window.__assets.detailViews[0].body, g = root.getObjectByName('ground'); g.geometry.computeBoundingBox(); const { min, max } = g.geometry.boundingBox; return [Math.abs(g.position.y) + Math.abs(min.y) + Math.abs(max.y) < 1e-6, g.material.transparent, root.children[0].geometry.boundingBox.min.y < -1].join() })()`)
+  check(sheet === 'true,true,true', 'a tree stands in a see-through sheet at ground level, its foot running on below', sheet)
+
   check(await lods(building) === 'lod0,card,dense', `${building.id} offers LOD0, far card and source mesh`)
   const lod0 = await open(building, 'lod0')
   check(/^LOD0: [\d,]+ triangles · texture \d+×\d+/.test(lod0), `${building.id}'s LOD0 gives its triangles and texture size`, lod0)

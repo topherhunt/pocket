@@ -122,7 +122,15 @@ The other modes are small changes to that:
   gl_Position.z = f.z / f.w * gl_Position.w;
   ```
 
-- **Light:** give each vertex a normal from where it sits on the whole body, as if the creature were one soft blob, not from the part's own facing. Overlapping parts then shade alike and the seams go quiet. Flat parts add some of their own normal.
+- **Light:** photograph the surface normals too, in the picture's own frame (right, up, toward the camera), and light the quad with those, or the puppet will not be as bright as the mesh. Made-up normals can match under one sun but not the next: a soft-blob normal here was 23 to 41% too bright under one sun and 3% too dark under another. Half the picture's width is enough.
+
+  ```glsl
+  // vertex: vUp and vOut are the quad's up and n, in view space, flat
+  vec3 b = texture( normals, vec3( uv, layer ) ).xyz * 2.0 - 1.0;
+  vec3 normal = normalize( cross( vUp, vOut ) * b.x + vUp * b.y + vOut * b.z );
+  ```
+
+  Normalize after sampling: the shortened average of a curved patch came out 10% dark. And shrink the colour pictures in linear light, since averaging sRGB bytes loses another 4%.
 - **Alpha test, not blending:** nothing to sort, and everything stays in one draw.
 
 ## Costs
@@ -131,10 +139,10 @@ The other modes are small changes to that:
 |---|---|---|
 | draw calls | none | 1 for all |
 | triangles | 64, unused quads included | 10,240 for 160 creatures |
-| texture fetches | about 13 per vertex, 128 vertices | |
+| texture fetches | about 13 per vertex, 128 vertices; 2 per pixel | |
 | CPU | write one matrix and six numbers | |
 | pictures | about 65 per species, over 15 parts | about 9,600 for 149 species |
-| picture memory at 32 px | about 0.35 MB per species, uncompressed with mipmaps | about 53 MB, or about 13 MB as ASTC 4x4 |
+| picture memory at 32 px | about 0.35 MB per species, uncompressed with mipmaps | about 53 MB, or about 13 MB as ASTC 4x4; normals add a quarter |
 
 **Picture memory is the real price**, and it grows with species and their looks, not with creatures or clips. A tile need only match the size of a part on screen: at the swap distance the median part here covers 11 to 21 pixels, so 32 px is enough.
 

@@ -5,6 +5,7 @@ import { bakeFloraCards, floraCard, loadFloraBank } from './props/flora-bank.js'
 import { buildNature } from './props/nature.js'
 import { TEX_SIZE, buildTextureArray, loadImageLayers } from './textures.js'
 
+const GROUND = 0x3fae4a // the see-through sheet at height 0
 const SNOW = 0.55 // the season's snow a snow tree is shown under
 
 let kitLoad = null
@@ -34,12 +35,16 @@ async function subject(id) {
   return { geometry: s.geometry, snow: false }
 }
 
-/** `{ root, box, tris, wire }` of nature asset `id`: its mesh, its bounds, and the material that draws its triangles. */
+/** `{ root, mesh, box, tris, wire }` of nature asset `id`: its mesh over a sheet marking the ground it is to stand in, the mesh's bounds, and the material that draws its triangles. */
 export async function natureMesh(id) {
   const { plain, snowy, wire } = await kit(), { geometry, snow } = await subject(id)
-  const root = new THREE.Mesh(geometry, snow ? snowy : plain)
-  root.frustumCulled = false
-  return { root, box: geometry.boundingBox, tris: (geometry.index ?? geometry.attributes.position).count / 3, wire }
+  const mesh = new THREE.Mesh(geometry, snow ? snowy : plain), b = geometry.boundingBox
+  mesh.frustumCulled = false
+  const reach = 0.6 * Math.max(b.max.x - b.min.x, b.max.z - b.min.z, 0.5 * b.max.y)
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(reach, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GROUND, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }))
+  ground.position.set((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2)
+  ground.name = 'ground'
+  return { root: new THREE.Group().add(mesh, ground), mesh, box: b, tris: (geometry.index ?? geometry.attributes.position).count / 3, wire }
 }
 
 /** Its far card as the game photographs it: `{ pixels, ext, size }`, the square picture top row first, the quad it fills and its width. */
