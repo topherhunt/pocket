@@ -8,12 +8,12 @@ const HOP = 26, DRY = 0.2 // the widest water bridged (m), and how far (m) over 
 const LOG = 13 // the longest gap (m) a fallen tree lies over
 const HIGHEST = 10, WIDEST = 70 // the highest ladder and the longest bridge over a gap (m)
 const TILT = { most: 0.3, mild: 0.14, rope: 0.46 }, FAN = [0, 0.35, -0.35, 0.7, -0.7] // how steeply (m a metre) a bridge may climb from end to end, past what it counts against it and is a rope bridge, and how steep its sagging end may get; and the ways (radians off the wall's own) a bridge sets out from a wall
-const NEAR = 20, FAR = 600 // two shortcuts stand at least this far apart (m); the walk round one is followed this far
+const NEAR = 20, FAR = 1200 // two shortcuts stand at least this far apart (m); the walk round one is followed this far
 const ROUND = [130, 250] // how long (m) the walk round a cliff is for it to get a path up, where the plan joins the rooms and where it does not
 const SHELF = 100 // the smallest high place (m2) worth a link
 const BEYOND = [2, 5] // the fewest rooms on each side of a crossing: over a swamp's water, whose hummocks are islands, and anywhere else (00-requirements.md, C75 and C81)
-/** The least walk (m) a crossing has to save, unless it is the only way between its ends (00-requirements.md, Crossings): a taller ladder and a longer bridge or tunnel more. */
-const SAVES = (kind, len) => 100 + (kind === 'ladder' ? 15 * Math.max(0, len - 4.5) : kind === 'log' || kind === 'plank' ? 0 : kind === 'tunnel' ? len : Math.max(0, len - 20))
+/** The least walk (m) a crossing has to save, unless it is the only way between its ends (00-requirements.md, Crossings): a bridge 8 times its span, or 12 times past 50 m, and a taller ladder or a longer tunnel more. Swamp crossings are held to less. */
+const SAVES = (kind, len) => (kind === 'log' || kind === 'plank' ? 100 : kind === 'ladder' ? 150 + 15 * Math.max(0, len - 4.5) : kind === 'tunnel' ? 150 + len : Math.max(150, len * (len > 50 ? 12 : 8)))
 
 const px = (G, k) => [G.x0 + (k % G.w) * RES, G.z0 + Math.floor(k / G.w) * RES]
 const noise = (G, k, s) => (hash2(k % G.w + Math.round(G.x0 / RES), Math.floor(k / G.w) + Math.round(G.z0 / RES), G.S + s) >>> 8) / 16777216

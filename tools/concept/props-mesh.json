@@ -28,34 +28,34 @@
     },
     {
       "id": "swamp-punt",
-      "remove": {"by": [], "why": "Bare grey planks. No new one is drawn yet."},
+      "remove": {"by": ["swamp-flat-punt"], "why": "Bare grey planks."},
       "longestM": 4.5,
       "aspect": "16:9",
       "prompt": "A 4.5 m flat-bottomed wooden plank punt resting level on its flat hull, square blunt ends, low sides of weathered grey cypress planks, a long push-pole laid along its floor and a small carved frog-head charm nailed to the bow."
     },
     {
       "id": "swamp-cistern",
-      "remove": {"by": [], "why": "A rain barrel on a stand: a fair idea in dull wood. No new one is drawn yet."},
+      "remove": {"by": ["swamp-rain-cistern"], "why": "A rain barrel on a stand: a fair idea in dull wood."},
       "longestM": 2,
       "aspect": "3:4",
       "prompt": "A 2 m tall rain cistern: a big iron-hooped barrel sitting on a stout four-legged timber stand, a wooden spout and tap near its base, a wide funnel of bent bark on its top, a string of small blue shells tied round the barrel as a ward."
     },
     {
       "id": "swamp-mooring-post",
-      "remove": {"by": [], "why": "The green-lit lantern is worth keeping. No new one is drawn yet."},
+      "remove": {"by": ["swamp-glowcap-post"], "why": "The green-lit lantern is worth keeping."},
       "longestM": 2.5,
       "aspect": "3:4",
       "prompt": "A 2.5 m tall mooring post of a thick tarred log on a broad flat base, wrapped with coils of rope near its foot, an iron hook at the top carrying a round glass lantern holding a cluster of softly glowing green moss."
     },
     {
       "id": "swamp-stall",
-      "remove": {"by": [], "why": "Grey-brown thatch and thin poles. No new one is drawn yet."},
+      "remove": {"by": ["swamp-thatch-stall"], "why": "Grey-brown thatch and thin poles."},
       "longestM": 3,
       "prompt": "A 3 m wide market stall of crooked poles under a shaggy reed-thatch roof that sags in the middle and flares out over the front, a plank counter across the front, a back shelf of clay pots and a bundle of dried swamp herbs hanging from the eaves."
     },
     {
       "id": "swamp-reeds",
-      "remove": {"by": [], "why": "It reads as a heap of sticks. No new one is drawn yet."},
+      "remove": {"by": ["swamp-reed-bundles"], "why": "It reads as a heap of sticks."},
       "longestM": 1.6,
       "aspect": "4:3",
       "prompt": "A 1.6 m long stack of bundled dry reeds lying flat in a low heap, each bundle tied with twine, a few bundles leaning, pale gold with dark tips."

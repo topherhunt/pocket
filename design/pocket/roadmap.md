@@ -33,9 +33,10 @@ For combat: before you are near a wild creature or a trainer, nothing tells you 
 
 Past its mesh a creature is a still side-view card, and in the wilds most of what you see is that. The options and the recommended one, a marionette of camera-facing body parts that draws every species in one call, are in [wildlife/far-creatures.md](wildlife/far-creatures.md).
 
-- [ ] **The trial:** ten very different bodies on a bench page (`tmp/marionette/index.html`), as mesh, marionette, today's card and an eight-angle card at headset pixel size. Built; waiting for Topher's eye.
-- [ ] **The bake** of the winner for all the roster's forms, with a sheet to review.
-- [ ] **In the game** behind a switch, measured on the headset; then see whether meshes can hand over closer in, to save draws.
+- [x] **The trial:** ten very different bodies on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, today's card and an eight-angle card at headset pixel size. Topher is delighted with the marionette.
+- [ ] **The headset test**, before the bake: "Performance testing" below.
+- [ ] **The bake** of the marionette for all the roster's forms, with a sheet to review.
+- [ ] **In the game** behind a switch between marionette and still card, so the two can be compared there ("Performance testing"); then see whether meshes can hand over closer in, to save draws.
 
 ## Caves
 
@@ -232,3 +233,12 @@ Nothing is ticked yet. The game at `/` runs on the older 42-room island and plac
 - [ ] Other players, their creatures and their fights
 
 Much of this can be checked by machine once the game runs on v17: a gate that counts each kind per biome against its doc, and a tour that photographs one of each, near and far, by day and night, for review by eye.
+
+## Performance testing
+
+On the Quest 2, once Topher is ready to test in VR. The goal is 80 to 90 fps at full resolution.
+
+**What do marionettes cost against one still card per creature, when you overlook a meadow with a hundred creatures roaming?** ([wildlife/far-creatures.md](wildlife/far-creatures.md) "The headset test")
+
+- [ ] **On the test page** (`tools/creatures/marionette/headset.html`, ready to run): marionettes, still cards and real meshes at 160, 640 and 1,280 creatures in a nearly empty scene, and whether 32 px pictures are sharp enough. This comes before the bake: a clear failure here saves making it.
+- [ ] **In the real game:** stand over a meadow with about a hundred creatures roaming, terrain, plants and all, and measure the same view with marionettes, with still cards, and with the far creatures hidden. Record frame time, missed frames and draw calls for each; the gap between the first two is what the movement costs. This one decides whether marionettes ship.

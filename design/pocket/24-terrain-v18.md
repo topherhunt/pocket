@@ -18,7 +18,7 @@ Everything reads the island's own coordinates, so two sectors that share a swamp
 
 ## Links
 
-`src/v18/links.js`. Fallen trees and boardwalks alone cross swamp water (`crossWater`), from dry ground to dry ground; there are no fords. Elsewhere `shortcuts` looks at every place where near ground is far by path and builds the one that saves the most walk for its cost, over again. Each kind must save 100 m at least, and more the longer it is; a ladder, 10 m tall at most, pays 15 m of walk for each metre over 4.5 (`SAVES`).
+`src/v18/links.js`. Fallen trees and boardwalks alone cross swamp water (`crossWater`), from dry ground to dry ground; there are no fords. Elsewhere `shortcuts` looks at every place where near ground is far by path and builds the one that saves the most walk for its cost, over again. A bridge must save 8 times its span, or 12 times when it is over 50 m, and never less than 150 m. A tunnel must save 150 m and its own length; a ladder, 10 m tall at most, 150 m and 15 m more for each metre over 4.5. A swamp's logs and boardwalks must save 100 m (`SAVES`).
 
 A log lies with its middle over the water. A boardwalk turns to alternate sides at each joint, and one of three or more segments arches, from nearly flat to a steep hump, no segment steeper than 0.46 m a metre (`ARCH` in `src/v18/view.js`). A bridge over a gap spans up to 70 m, sets out square to its wall or up to 40 degrees aside, whichever lands best, and may climb 0.3 m a metre from end to end; past 0.14 it counts against the bridge, and only a rope bridge does it (`TILT`, `FAN` in `src/v18/links.js`).
 

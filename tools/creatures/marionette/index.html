@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pocket -- marionette far creatures, trial</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; color: #dbe6f7; font: 13px/1.45 system-ui, sans-serif; }
+      #bar { position: fixed; inset: 0 0 auto 0; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 12px; background: #0d1420ee; z-index: 3; }
+      #bar label { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+      #bar input[type=range] { width: 150px; }
+      button, select { font: inherit; color: inherit; background: #22304a; border: 1px solid #3a4d70; border-radius: 5px; padding: 3px 9px; cursor: pointer; }
+      button.on { background: #3f73c9; }
+      #view { position: fixed; left: 0; bottom: 0; display: block; }
+      #tags { position: fixed; left: 0; bottom: 0; pointer-events: none; z-index: 2; }
+      #tags div { position: absolute; font-size: 11px; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; }
+      #tags .hit { pointer-events: auto; cursor: pointer; }
+      #info { position: fixed; right: 10px; bottom: 8px; z-index: 3; font: 12px/1.5 ui-monospace, monospace; background: #0d1420cc; padding: 6px 10px; border-radius: 6px; white-space: pre; pointer-events: none; }
+      #sheet { position: fixed; left: 8px; bottom: 8px; max-height: calc(100vh - 90px); max-width: 19vw; background: #7d8f68; z-index: 2; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div id="bar"></div>
+    <div id="tags"></div>
+    <canvas id="view"></canvas>
+    <div id="info">photographing the creatures...</div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

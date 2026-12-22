@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pocket -- far creatures, headset test</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1420; color: #dbe6f7; font: 15px/1.5 system-ui, sans-serif; }
+      canvas { display: block; }
+      #help { position: fixed; left: 12px; top: 12px; max-width: 480px; padding: 10px 16px; background: #0d1420dd; border-radius: 8px; }
+      #help td { padding: 1px 14px 1px 0; vertical-align: top; }
+      #status { font-weight: 600; color: #8fd4ff; }
+    </style>
+  </head>
+  <body>
+    <div id="help">
+      <div id="status" class="qa-status">photographing the creatures...</div>
+      <table>
+        <tr><td>trigger (T)</td><td><b>run the speed test</b>, about 90 seconds: look straight ahead and hold still. Again to stop it.</td></tr>
+        <tr><td>A (N)</td><td>next stand-in: marionette at 32 px, at 64 px, today's still card, real mesh</td></tr>
+        <tr><td>B (V)</td><td>line-up (mesh on the left of each pair, stand-in on the right) or meadow</td></tr>
+        <tr><td>X (C)</td><td>walk, idle, attack</td></tr>
+        <tr><td>Y (U)</td><td>meadow: stand-ins up close too</td></tr>
+        <tr><td>left stick (WASD)</td><td>move</td></tr>
+        <tr><td>right stick (arrows)</td><td>turn; up and down bring the line-up nearer or farther</td></tr>
+      </table>
+    </div>
+    <script type="module" src="./headset.js"></script>
+  </body>
+</html>

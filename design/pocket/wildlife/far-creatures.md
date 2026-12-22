@@ -1,6 +1,6 @@
 # Far creatures that move
 
-Proposal; a ten-creature trial page exists ("The trial"), nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
+Topher has seen the ten-creature trial and wants the marionette ("The trial"); its headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
 
 ## Where it shows
 
@@ -34,7 +34,7 @@ One InstancedMesh whose geometry is 32 loose, identical quads. An instance is on
 
 **It plays the real clips.** Every roster creature's animation is already in one shared pose texture (`anim.bin`), and the marionette reads the same texels as the mesh, so it is in step with it at the swap with no second animation set.
 
-**Cost.** One more draw. At the 160-creature limit, 160 x 32 quads is 10,240 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), so about 9,600 for 149 forms. At 32 px that is about 53 MB on the GPU uncompressed with mips, against 13 MB for the creatures' cards now, and about 3 MB to download as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it is about 13 MB. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. The pictures must be packed many to a layer in any case, since the count is far past any array's layer limit, and the CPU copy freed after upload. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured.
+**Cost.** One more draw. At the 160-creature limit, 160 x 32 quads is 10,240 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), so about 9,600 for 149 forms. At 32 px that is about 53 MB on the GPU uncompressed with mips, against 13 MB for the creatures' cards now, and about 3 MB to download as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it is about 13 MB. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. The pictures must be packed many to a layer in any case, since the count is far past any array's layer limit, and the CPU copy freed after upload. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
 
 **It may save draws.** Each species near you is a draw of its own. If the marionette passes for the mesh closer in than the card does, meshes can hand over sooner.
 
@@ -46,20 +46,33 @@ More pictures do not split the pool: SharedCards picks a layer per instance, wha
 
 ## The trial
 
-`tmp/marionette/index.html` on the dev server: ten creatures (stag, four-armed golem, winged biped, bird, snake, 35-legged crawler, spider, six-winged flier, ray, jelly), each as mesh, marionette, today's card and an eight-angle still card, at headset pixel size; and a meadow of 90 wandering ones. All ten marionettes draw in one call.
+`tools/creatures/marionette/index.html` on the dev server: ten creatures (stag, four-armed golem, winged biped, bird, snake, 35-legged crawler, spider, six-winged flier, ray, jelly), each as mesh, marionette, today's card and an eight-angle still card, at headset pixel size, unsmoothed as in the game (its renderer has antialiasing off); and a meadow of 90 wandering ones. All ten marionettes draw in one call.
 
 Outline match with the mesh in the walk clip (shared pixels over all pixels covered), 50 px tall:
 
 | seen from | marionette | today's card | eight-angle card |
 |---|---|---|---|
-| 8 degrees up, 16 headings | 79% | 43% | 56% |
-| 40 degrees up, 12 headings | 77% | 31% | 41% |
+| 8 degrees up, 16 headings | 77% | 45% | 53% |
+| 40 degrees up, 12 headings | 76% | 32% | 42% |
 
-- **Best:** golem (89%), bird, snake, spider. The lowest, the crawler, is 72%, still above any still card.
+- **Best:** golem (88%), bird, spider. The lowest, the crawler, is 66%, still above its still cards.
 - **Weak:** the jelly's attack, where its curtains swing across the bell and show their dark insides; the stag's neck and shoulders, which look patchy; the ray edge-on. Up close every one shows seams, so it cannot replace the mesh near you.
-- **Not known:** Quest frame cost, and whether the change of picture as a creature turns is noticeable, which is for Topher's eye.
+- **Not known:** what only the headset can show, below.
 
-If he approves it: the bake for every roster form with a sheet to review, light, glow and tint matched to the mesh (corrupted and marked creatures included), then the game behind a switch, measured on the headset. A body that fails keeps a still card.
+Topher, 2026-12-22, on seeing it: "extremely impressive", "if it's performant on the quest 2, which we would still have to check, then this is fantastic".
+
+## The headset test
+
+Built, not yet run on a Quest. It answers: does it hold the frame rate, is 32 px sharp enough, how many pixels tall a creature really is at the swap, and does the change of picture as one turns show, to one eye or both.
+
+1. `npm start`, headset on USB, `adb reverse tcp:6271 tcp:6271`, then `http://localhost:6271/tools/creatures/marionette/headset.html` in Quest Browser. The page lists the buttons.
+2. **Look:** ten pairs, mesh left and stand-in right, each at its own swap distance; A steps through 32 px, 64 px, the still card and the mesh, and the right stick brings them closer. B is the meadow. The strip shows the real pixel height.
+3. **Measure:** pull the trigger, look straight ahead and hold still for 90 seconds. It draws marionettes, still cards and meshes at 160 creatures (the game's limit), 640 and 1,280, forward and then in reverse. The big crowds are there because a cost that fits inside a frame does not show.
+4. `node scripts/trace-report.mjs` prints the result.
+
+**It passes** if 160 marionettes hold the display's rate with frame time to spare, which 640 holding it would show, and 32 px looks as good as 64 beside the mesh. The scene is nearly empty, so the cost inside the real game is measured again behind its switch.
+
+After a pass: the bake for every roster form with a sheet to review, light, glow and tint matched to the mesh (corrupted and marked creatures included), then the game behind a switch, measured on the headset. A body that fails keeps a still card.
 
 ## Open, for Topher
 
