@@ -26,6 +26,8 @@ const write = (name, key, made) => { mkdirSync(DIR, { recursive: true }); writeF
 export const fresh = (name, files, input) => { const file = `${DIR}/${name}.bin`; if (!existsSync(file)) return false; const f = openSync(file), b = Buffer.alloc(20); readSync(f, b); closeSync(f); return b.equals(keyOf(files, input)) }
 /** What keep() last left under this name, or null where the files or the input have changed since. */
 export const recall = (name, files, input) => read(name, keyOf(files, input))
+/** The same whatever has changed since; null where nothing was kept. */
+export const last = (name) => { const file = `${DIR}/${name}.bin`; return existsSync(file) ? v8.deserialize(inflateRawSync(readFileSync(file).subarray(20))) : null }
 export const keep = (name, files, input, made) => write(name, keyOf(files, input), made)
 
 /** What make() gave when it was last called with these files as they are now and this `input` (strings and typed arrays), or gives now: [it, whether it was kept]. */

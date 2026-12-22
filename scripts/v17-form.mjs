@@ -70,7 +70,7 @@ export async function form(J, D, { past, kind, walk, corners, of, start, sheets 
     const made = raw.filter(Boolean).flatMap((m) => m.made)
     let odd, bad = harm, at = null // where no crack may go, and the points the mesh changed at
     for (let c = 0; ; c++) {
-      const done = crack(near, bad, { held, tight }, at); near = settle(done.mesh, SCRAP)
+      const done = crack(near, bad, { held, tight, x0: D.x0 + RIM * RES, z0: D.z0 + RIM * RES }, at); near = settle(done.mesh, SCRAP)
       const { out, rock } = shapes(near), left = done.left.map((at) => ({ what: 'straight wall', at, cells: [cell(at)] }))
       made.push(...done.made)
       lap(`meshed: ${(near.idx.length / 3000).toFixed(0)}k triangles, ${rock.length} odd shapes, ${left.length} straight walls`)

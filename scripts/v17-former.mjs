@@ -36,7 +36,7 @@ const DO = {
     const kept = ({ pos }) => Uint8Array.from({ length: pos.length / 3 }, (_, v) => { const k = key(pos, v); return ends.has(k) || (!laid.has(k) && Math.abs(pos[v * 3 + 1] - hold[cell(pos[v * 3], pos[v * 3 + 2])]) < HELD) ? 1 : 0 }), stay = (m) => { const a = floors(m), b = kept(m); return a.map((v, i) => v | b[i]) }
     const whole = { pos: P, idx: Uint32Array.from(I) }, M = decimate(whole, FIRST, false, kept(whole), own)
     const [x, z] = [D.x0 + i * RES, D.z0 + j * RES], may = (p, wide) => Math.min(p[0] - x, x + N * RES - p[0], p[2] - z, z + N * RES - p[2]) > wide + EDGE
-    const { mesh: near, made } = crack(lighten(decimate(M, ROCK, false, stay(M)), 0, HEAVY.cap, HEAVY.errs, stay), bad, { held, tight, may, stay })
+    const { mesh: near, made } = crack(lighten(decimate(M, ROCK, false, stay(M)), 0, HEAVY.cap, HEAVY.errs, stay), bad, { held, tight, may, x0: D.x0 + RIM * RES, z0: D.z0 + RIM * RES, stay })
     return { M, near, made }
   },
   shelves: (j0, j1) => shelves(F, look, j0, j1),

@@ -64,19 +64,20 @@ The human villages' 84 buildings are finished. The other five peoples have an id
 
 The new style is the forest set's: colour, paint and fat shapes. About half of a village's props are shared by all six ([peoples/villages.md](peoples/villages.md) "Town props").
 
-- [ ] **Shared and forest:** all are meshed. Still to ship: 19 the game has no copy of (quest board, signpost, inn table, herb pots, crystals, hay, stone bridge, drying fish, three crops, and the forest's bear statue, beehives, cider press, coop, flower tub, laundry, garden bed and split logs), and nine that still show their old mesh (barrel, crate, bucket, handcart, bench, and the forest's fence, gate, woodpile and chopping block). Then the town layout has to use them: of the new shared props, only the sack pile and the water trough are in the kits.
+- [x] **Shared and forest:** all shipped. The game's two placements reach most of them: every market has the quest board and an inn table, and the forest's market and doorsteps hold its landmark and yard pieces. The signpost, crystals, drying fish, crops, gate and stone bridge wait for the town planner and the roads.
 - [ ] **Jungle:** the hammock and drying rack are new. To remake: stall, torch, fence, coconuts, dugout, outrigger.
-- [ ] **Desert:** the painted wall is new. To remake: stall (its red and white stripes belong to the trading post), well, shade frame, lantern, rugs, ox-cart, boat.
+- [x] **Desert:** 14 shipped and in the village's kit, with a tortoise statue as its landmark and a gong, dye vats and a tea table for its story; the old hanging lantern stays beside the new one.
 - [ ] **Swamp:** the wattle fence is new. To remake: stall, cistern, mooring post, punt, reeds. The boardwalk the village stands on is not built either.
 - [x] **Snow:** 13 shipped and in the village's kit (`props/list.md`). The current world has no snow town to show them.
 - [x] **Canyon:** 12 shipped and in the village's kit.
-- [ ] **Yards, pens, gates and the shore in the game:** the game lays only a kit's market ring and doorstep clutter (`src/game/world/town-props.js`), so the handler's pen, the woodcutter's pile, the boats and the shore row are not placed, no gate is placed anywhere, and yard and edge pieces (loom, drying slab, singing stone, blizzard horn) stand in the market ring for now.
-- [ ] **Jungle, desert and swamp each also need a landmark and a few props that tell their own story**, as the bear, the bees and the cider press do for the forest.
-- [ ] **The old props go** one at a time, as a new prop replaces each one for one; until then the villages use them. Eight are gone; 24 are still marked (`art/old-props.html`), the rope coil, which is also the rope item's mesh, and the three shop benches among them.
+- [ ] **Jungle and swamp each also need a landmark and a few props that tell their own story**, as the bear, the bees and the cider press do for the forest.
+- [ ] **The old props go** one at a time, as a new prop replaces each one for one; until then the villages use them. 14 are gone; 17 are still marked (`art/old-props.html`), the rope coil, which is also the rope item's mesh, and the three shop benches among them.
 
 ## The game content placer
 
-What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. It works by sector: 10 of them, each with about an equal share of the six biomes.
+What puts the finished pieces on the ground once v17's terrain is ready, by rule and by script, so that a new bake places them all again. It works by sector: 10 of them, each with about an equal share of the six biomes. How the world itself works is to be revisited and mapped again first (00-requirements.md "The world is to be reassessed").
+
+- [ ] **The town planner**, likely a part of the content placer, whose structure is not planned yet (00-requirements.md "Towns feel lived in"). It lays a town's props so the town feels full, lush and varied, not only round its centre: houses have yards, some fenced partly or all round, with things in the backyards; the handler's pen, the woodcutter's pile, gates, boats and the shore row; signposts at the exits; crops in the garden beds and fish on the racks. Today the game lays only a kit's market ring and doorstep clutter (`src/game/world/town-props.js`), so yard and edge pieces (the loom, drying slab, singing stone, blizzard horn and the forest's yard pieces) stand in the market ring for now. It waits until every biome has a rich vocabulary of props.
 
 - [ ] **The level gradient of the overworld**, the baseline every creature, guard and cave takes its own level from.
 - [ ] **Creatures thick on the ground** (00-requirements.md "The wilds are thick with creatures"): a wild one about every 15 to 30 m. Check it by walking and counting what you meet: the 42-room rule comes to about that on paper and played far too sparse, roads holding only a fifth of open ground's creatures.
@@ -116,6 +117,13 @@ Wish list, for some day (00-requirements.md, Wish list): borrow a pair of skis a
 
 - [ ] **Borrowing them:** the snow villages' ski stand (`snow-ski-stand`) is the natural place to take a pair and hand it back.
 - [ ] **The glide:** picks up speed downhill, steers in VR and in the browser, and is comfortable in the headset.
+
+## Props you can use
+
+Wish list (00-requirements.md, Wish list): props are interactable wherever possible.
+
+- [ ] **The caravan gong:** pick up its mallet (`desert-gong-mallet`) and bang it against the gong (`desert-gong`): it booms and swings back and forth slightly.
+- [ ] **Things on a table:** mugs, loaves and the like as their own small props, to pick up, drink from and use.
 
 ## The world's checklist
 

@@ -12,10 +12,11 @@ const test = process.argv.includes('--test'), sectors = process.argv.slice(2).fi
 if (!sectors.length || sectors.some((s) => !Number.isInteger(s) || s < 0 || s > 9)) throw new Error('v17-cloud: name the sectors to bake, 0 to 9')
 const root = new URL('../', import.meta.url).href, runs = ['v17-bake', 'v17-former', 'v17-painter', 'v17-layers', 'v17-layerer', 'check-v17-walk', 'check-v17-shape'].map((f) => `scripts/${f}.mjs`)
 const need = (list) => ['package.json', ...[...list.reduce((seen, f) => sources(root + f, seen), new Set())].map((f) => f.slice(root.length)).sort()], files = need(runs)
-const KEPT = 'public/world-v17/kept' // what the next bake here starts from comes back by way of this folder, which is left empty and removed
+spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref() // Modal cancels every job once this Mac has slept a minute or two
+const KEPT = `public/world-v17/kept-${process.pid}`, JOBS = `tmp/v17-cloud-${process.pid}.json` // what the next bake here starts from comes back by way of KEPT, removed at the end; both are named by run, as two may go at once
 // A failed check is told and its tiles still come back to be looked at; a failed bake brings nothing.
 const check = (f, name) => ['sh', '-c', `node scripts/${f}.mjs ${name} || true`]
-const jobs = sectors.map((s) => ({ id: pack(s), on: 'node', files: [...files, `${DIR}/s${s}.bin`, `${DIR}/s${s}-cliffs.bin`, `${DIR}/s${s}-seam.bin`], out: 'public/world-v17', cmds: [['bash', '-o', 'pipefail', '-c', `node --max-old-space-size=6000 scripts/v17-bake.mjs --sector ${s} --name ${pack(s)} 2>&1 | sed -u 's/^/pilot: /'`], check('check-v17-walk', pack(s)), check('check-v17-shape', pack(s)), ...(test ? [] : [check('v17-layers', s)]), ['sh', '-c', `mkdir -p ${KEPT} && cp ${DIR}/s${s}-mesh.bin ${KEPT}/`]] }))
+const jobs = sectors.map((s) => ({ id: pack(s), on: 'node', files: [...files, `${DIR}/s${s}.bin`, `${DIR}/s${s}-cliffs.bin`, `${DIR}/s${s}-seam.bin`, ...[`${DIR}/s${s}-asks.bin`].filter((f) => existsSync(f))], out: 'public/world-v17', cmds: [['bash', '-o', 'pipefail', '-c', `node --max-old-space-size=6000 scripts/v17-bake.mjs --sector ${s} --name ${pack(s)} 2>&1 | sed -u 's/^/pilot: /'`], check('check-v17-walk', pack(s)), check('check-v17-shape', pack(s)), ...(test ? [] : [check('v17-layers', s)]), ['sh', '-c', `mkdir -p ${KEPT} && cp ${DIR}/s${s}-mesh.bin ${KEPT}/`]] }))
 const gates = (id) => ['walk', 'shape'].map((g) => `public/world-v17/${id}/${g}-gate.json`)
 for (const j of jobs) for (const f of gates(j.id)) rmSync(f, { force: true }) // else a check that crashed there would read as the last one's verdict
 for (const d of ['tmp', DIR]) mkdirSync(d, { recursive: true })
@@ -23,8 +24,8 @@ for (const d of ['tmp', DIR]) mkdirSync(d, { recursive: true })
 const over = (run) => new Promise((r) => (run.exitCode === null ? run.on('exit', r) : r(run.exitCode)))
 /** Runs the jobs there, and calls done(job's id, exit code, seconds, last lines) as each comes back. Returns the run's own exit code and the jobs that never did. */
 async function there(jobs, done) {
-  writeFileSync('tmp/v17-cloud.json', JSON.stringify(jobs))
-  const run = spawn('modal', ['run', 'tools/cloud/run.py', '--jobs', 'tmp/v17-cloud.json'], { stdio: ['ignore', 'pipe', 'inherit'] }), back = new Set()
+  writeFileSync(JOBS, JSON.stringify(jobs))
+  const run = spawn('modal', ['run', 'tools/cloud/run.py', '--jobs', JOBS], { stdio: ['ignore', 'pipe', 'inherit'] }), back = new Set()
   for await (const line of createInterface({ input: run.stdout })) {
     if (/^[st]\d /.test(line)) console.log(line.slice(0, 400)) // the bake's own log
     if (!line.startsWith('cloud: ')) continue
@@ -51,6 +52,6 @@ const { code, lost } = await there(jobs, (id, code, seconds, tail) => {
   console.log(`${id}: ${seconds} s, ${code ? `the bake failed:\n${tail.split('\n').slice(-15).join('\n')}` : failed.length ? `checks failed:\n${failed.map((f) => JSON.stringify(f)).join('\n')}` : 'all clear'}`)
 })
 if (lost.length) console.log(`nothing came back from ${lost.join(', ')}`)
-rmSync(KEPT, { recursive: true, force: true })
+rmSync(KEPT, { recursive: true, force: true }); rmSync(JOBS)
 writeFileSync('public/world-v17/sectors.bin', makeWorld(1).atlas.sector) // as a bake here writes it
 process.exitCode = code || bad || lost.length ? 1 : 0

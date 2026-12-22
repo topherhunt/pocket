@@ -1,16 +1,15 @@
 // Town props built in code rather than shipped as remeshes: crooked poles of
-// several jittered segments lashed into A-frames, carrying the buildings' own
-// thatch and fringe (textures.js IMAGE_LAYERS). Each builder returns a fine and
-// a coarse geometry on one atlas, in metres, centred on the box with its feet
-// at y = 0, for town-props.js loadProp.
+// several jittered segments. Each builder returns a fine and a coarse geometry
+// on one atlas, in metres, centred on the box with its feet at y = 0, for
+// town-props.js loadProp.
 
 import THREE from '../../three-instance.js'
 import { mulberry32 } from '../../sim/mathx.js'
 
 const CELL = 128
 // The atlas's cells, [column, row]. Uploaded unflipped, so v runs down the image as in the buildings' array.
-const WOOD = [0, 0], THATCH = [1, 0], FRINGE = [2, 0], ROPE = [3, 0]
-const ATLAS_W = 4 * CELL, ATLAS_H = CELL
+const WOOD = [0, 0], ROPE = [1, 0]
+const ATLAS_W = 2 * CELL, ATLAS_H = CELL
 // A texel in from each cell's edge, so bilinear filtering stays in the cell.
 const at = ([c, r], u, v) => [(c * CELL + 1 + u * (CELL - 2)) / ATLAS_W, (r * CELL + 1 + v * (CELL - 2)) / ATLAS_H]
 
@@ -20,13 +19,11 @@ const SIDES = [5, 3]
 let assets = null
 async function loadAssets() {
   const image = async (url) => createImageBitmap(await (await fetch(url)).blob())
-  const [wood, thatch, fringe] = await Promise.all([image('buildings/timber_beam.png'), image('buildings/thatch.png'), image('buildings/thatch_fringe.png')])
+  const wood = await image('buildings/timber_beam.png')
   const canvas = new OffscreenCanvas(ATLAS_W, ATLAS_H)
   const ctx = canvas.getContext('2d')
-  for (const [img, [c, r]] of [[wood, WOOD], [thatch, THATCH], [fringe, FRINGE]]) {
-    ctx.drawImage(img, c * CELL, r * CELL, CELL, CELL)
-    img.close()
-  }
+  ctx.drawImage(wood, WOOD[0] * CELL, WOOD[1] * CELL, CELL, CELL)
+  wood.close()
   // Twisted hemp: diagonal strands.
   const rope = ctx.createImageData(CELL, CELL)
   for (let y = 0; y < CELL; y++) {
@@ -141,21 +138,6 @@ function tube(m, pts, rs, sides, cell, { vSpan = 0.5, cap = true } = {}) {
   }
 }
 
-/** The point on a polyline at `x`, on the first segment that spans it. */
-function atX(pts, x) {
-  for (let i = 0; i < pts.length - 1; i++) {
-    const [a, b] = [pts[i], pts[i + 1]]
-    if ((a.x - x) * (b.x - x) <= 0) return a.clone().lerp(b, (x - a.x) / (b.x - a.x))
-  }
-  throw new Error(`craft-props: no joint spans x = ${x}`)
-}
-
-/** A lashing round the joint at `p`: a short fat rope band along `axis`. */
-function lash(m, p, axis, r, sides) {
-  const d = axis.clone().normalize().multiplyScalar(0.07)
-  tube(m, [p.clone().sub(d), p.clone().add(d)], [r, r], sides, ROPE, { vSpan: 1, cap: false })
-}
-
 /** Centre the box on x and z with the feet at y = 0. */
 function seat(geometries) {
   geometries[0].computeBoundingBox()
@@ -165,107 +147,6 @@ function seat(geometries) {
     g.computeBoundingBox()
   }
   return geometries
-}
-
-/**
- * The desert's ramada: four crooked posts, eave poles along both sides,
- * rafters crossed into an A at each end and the middle with a ridge pole in
- * their crotches, under a sagging thatch sheet whose eaves hang the
- * buildings' fringe (buildings/v2/parts.js thatchFringe).
- */
-function ramada(seed = 11) {
-  const rand = mulberry32(seed)
-  const hx = 1.5, hz = 1.1, post = 2.2, rise = 0.8, overX = 0.4, overZ = 0.35
-  const posts = [-1, 1].flatMap((sx) => [-1, 1].map((sz) => {
-    const top = v3(sx * hx + (rand() - 0.5) * 0.15, post + (rand() - 0.5) * 0.25, sz * hz + (rand() - 0.5) * 0.15)
-    const foot = v3(top.x + (rand() - 0.5) * 0.2, 0, top.z + (rand() - 0.5) * 0.2)
-    return { pts: crooked(rand, foot, top, 3, 0.03), rs: radii(rand, 4, 0.09), top }
-  }))
-  // Each eave pole rests on its side's two post tops.
-  const eaves = [-1, 1].map((sz) => {
-    const [a, b] = posts.filter((p) => Math.sign(p.top.z) === sz).map((p) => p.top).sort((p, q) => p.x - q.x)
-    const pts = crooked(rand, v3(a.x - overX, a.y + 0.04, a.z), v3(b.x + overX, b.y + 0.04, b.z), 5, 0.015, [1, 4])
-    pts[1].copy(a).setY(a.y + 0.07)
-    pts[4].copy(b).setY(b.y + 0.07)
-    return { pts, rs: radii(rand, 6, 0.065) }
-  })
-  const rafters = [-hx, 0, hx].map((x) => {
-    const feet = eaves.map((e) => atX(e.pts, x))
-    const crotch = v3(x + (rand() - 0.5) * 0.1, (feet[0].y + feet[1].y) / 2 + rise + (rand() - 0.5) * 0.1, (rand() - 0.5) * 0.08)
-    return {
-      crotch,
-      legs: feet.map((f) => {
-        const pts = crooked(rand, f.clone().add(v3(0, 0.05, 0)), crotch, 2, 0.02)
-        pts.push(crotch.clone().add(crotch.clone().sub(f).multiplyScalar(0.16)))
-        return { pts, rs: radii(rand, 4, 0.055) }
-      }),
-    }
-  })
-  const ridgeR = 0.06
-  const [c0, c1, c2] = rafters.map((r) => r.crotch)
-  const ridge = [v3(c0.x - overX, c0.y + 0.02, c0.z), c0.clone(), c1.clone(), c2.clone(), v3(c2.x + overX, c2.y + 0.02, c2.z)]
-  for (const p of ridge.slice(1, 4)) p.y += ridgeR
-  const ridgeRs = radii(rand, 5, ridgeR)
-
-  // The sheet: per slope a grid running eave to ridge, every column and row half a thatch tile.
-  const cols = 2 * Math.max(1, Math.round((2 * (hx + overX)) / 1.6))
-  const rows = 2
-  const sheets = [-1, 1].map((sz) => {
-    const grid = []
-    for (let j = 0; j <= rows; j++) {
-      const row = []
-      for (let i = 0; i <= cols; i++) {
-        const x = -hx - overX + (2 * (hx + overX) * i) / cols
-        const top = atX(ridge, Math.min(Math.max(x, ridge[0].x), ridge[4].x)).add(v3(0, ridgeR + 0.03, 0))
-        const eave = atX(eaves[sz < 0 ? 0 : 1].pts, Math.min(Math.max(x, eaves[sz < 0 ? 0 : 1].pts[0].x), eaves[sz < 0 ? 0 : 1].pts[5].x))
-        const lip = eave.clone().add(v3(0, 0.05, sz * overZ)).setY(eave.y + 0.05 - overZ * 0.3)
-        const f = 1 - j / rows
-        const p = lip.clone().lerp(top, j / rows)
-        // Sag between the rafters, and a little flare kicked up at the lip.
-        const between = Math.abs(Math.sin((Math.PI * (x + hx)) / hx))
-        p.y -= (0.07 * between + (rand() - 0.5) * 0.03) * Math.sin(Math.PI * f) + (j === 0 ? -0.04 : 0)
-        row.push(p)
-      }
-      grid.push(row)
-    }
-    return grid
-  })
-
-  return seat([0, 1].map((t) => {
-    const m = new Mesh()
-    const sides = SIDES[t]
-    for (const p of posts) tube(m, p.pts, p.rs, sides, WOOD)
-    for (const e of eaves) tube(m, e.pts, e.rs, sides, WOOD)
-    for (const r of rafters) {
-      for (const leg of r.legs) tube(m, leg.pts, leg.rs, sides, WOOD)
-      if (t === 0) lash(m, r.crotch, v3(1, 0, 0), 0.085, 4)
-    }
-    if (t === 0) for (const p of posts) lash(m, p.top.clone().add(v3(0, 0.02, 0)), v3(0, 1, 0), 0.11, 4)
-    tube(m, ridge, ridgeRs, sides, WOOD)
-    sheets.forEach((grid, s) => {
-      const sz = s === 0 ? -1 : 1
-      for (let j = 0; j < rows; j++) {
-        for (let i = 0; i < cols; i++) {
-          const corners = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]]
-          const pa = grid[j][i], pb = grid[j][i + 1], pc = grid[j + 1][i]
-          const n = pb.clone().sub(pa).cross(pc.clone().sub(pa)).normalize()
-          if (n.y < 0) n.negate()
-          const vs = corners.map(([ci, cj]) => m.vert(grid[cj][ci], n, at(THATCH, (i % 2) * 0.5 + (ci - i) * 0.5, 1 - cj / rows)))
-          m.quad(...vs)
-        }
-      }
-      // The fringe hangs off the lip: v = 0 at the straws' tips, 1 at the eave.
-      const drop = 0.42
-      for (let i = 0; i < cols; i++) {
-        const a = grid[0][i], b = grid[0][i + 1]
-        const lo = (p) => p.clone().add(v3(0, -drop, sz * 0.08))
-        const n = v3(0, 0.2, sz).normalize()
-        const u0 = (i % 2) * 0.5, u1 = u0 + 0.5
-        m.quad(m.vert(lo(a), n, at(FRINGE, u0, 0)), m.vert(lo(b), n, at(FRINGE, u1, 0)), m.vert(b, n, at(FRINGE, u1, 1)), m.vert(a, n, at(FRINGE, u0, 1)))
-      }
-    })
-    return m.geometry()
-  }))
 }
 
 /** The inn's mailbox: a post with a square wooden box on top, its flag up. */
@@ -289,6 +170,5 @@ const crafted = (build) => async () => {
 }
 
 export const CRAFTED = {
-  'desert-ramada': crafted(() => ramada()),
   mailbox: crafted(() => mailbox()),
 }

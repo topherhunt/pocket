@@ -3,7 +3,7 @@
 # jobs.json lists {"id", "on", "files", "cmds", "out"}: `on` is a function below, `files` are repo-relative paths placed under /repo,
 # `cmds` are argument lists run there in turn, and every file they leave in the folder `out` comes back to the same path here.
 # Each line a job prints that starts with "pilot: " is passed on as "<id> ...". A finished job prints one "cloud: {json}" line once its
-# files are in place, so a run cut short keeps what it finished. Spending is capped by the workspace budget, and TIMEOUT_S and
+# files are in place, so a run cut short keeps what it finished. Spending is capped by the workspace budget, and the timeouts and
 # MAX_AT_ONCE bound what one run can cost.
 import json
 import os
@@ -16,6 +16,7 @@ import modal
 
 REPO = '/repo'
 TIMEOUT_S, MAX_AT_ONCE = 3600, 20
+NODE_TIMEOUT_S = 5400   # the longest terrain sector bakes and is checked in a little over an hour
 BLENDER = 'blender-5.2.0-linux-x64'
 BLENDER_SHA256 = '96f6c181a30f4950607839dc84d42a354b250d8a0231b098b59b7bc69c351c48'
 NODE, NODE_SHA256 = 'node-v26.3.0-linux-x64', '0ce210831380ab75a5fec0d3fb6b5af0958898016b2cae51cc2fa11057d2f77e'
@@ -89,7 +90,7 @@ def blender(job):
 
 
 # Four physical cores: a terrain bake runs four workers.
-@app.function(image=node_image, cpu=4, memory=(4096, 8192), timeout=TIMEOUT_S, max_containers=MAX_AT_ONCE)
+@app.function(image=node_image, cpu=4, memory=(4096, 8192), timeout=NODE_TIMEOUT_S, max_containers=MAX_AT_ONCE)
 def node(job):
     return work(job)
 

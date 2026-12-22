@@ -12,7 +12,7 @@ Every prop is a single object resting flat on the ground (§29). Clusters such a
 
 **Boundary with architecture.** Anything that makes a path is architecture: docks, jetties, walkways, ladders, stairs. Props are decor and interaction, even when a player can climb one.
 
-**Placement.** Each biome's kit is `KITS` in `src/v2/render/town-props.js`, whose `townPropSlots` places props on authored slots, off the town's layout, at a landing on the nearest gentle shore, and indoors as the shop benches. The game itself (`src/game/world/town-props.js`) lays only a kit's market ring and doorstep clutter. They are drawn merged per town and per landing, which caps every prop's triangles. All of it is in `placement.md`.
+**Placement.** Each biome's kit is `KITS` in `src/v2/render/town-props.js`, whose `townPropSlots` places props on authored slots, off the town's layout, at a landing on the nearest gentle shore, and indoors as the shop benches. The game itself (`src/game/world/town-props.js`) lays only a kit's market ring and doorstep clutter, so until the town planner exists (`roadmap.md` "The town planner") every market also holds the quest board and an inn table, and the forest's holds its yard pieces too. They are drawn merged per town and per landing, which caps every prop's triangles. All of it is in `placement.md`.
 
 ## Shared kit (counted once)
 
@@ -47,7 +47,7 @@ The opening's village (bible §7), so it goes first. Reference: `../art/architec
 | Well with a gabled timber hood | 2.5 | market | own | Replaces the TASKS placeholder. |
 | Market stall, plank counter and cloth awning | 3.0 | market | own | Replaces the TASKS placeholder. One stall carries every kind of goods, which are shared props set on the counter. |
 | Split-rail fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| Fence gate | 3.0 | yard | own | Not built: a field's gate is a gap in its fence. |
+| Fence gate | 1.8 | yard | own | Shipped; nothing places it yet. |
 | Woodpile against a wall | 2.0 | doorstep | own | Shipped; stands on each woodcutter's woodpile work. |
 | Chopping block with an axe | 0.8 | yard | own | The woodcutter's errand (§32). Shipped; stands on the work's stump spot. |
 | + barrel, crate, sack, rope, bucket, basket, net pile, fish crate, handcart, trough, bench, forest lantern post, signs | | | shared | |
@@ -83,21 +83,27 @@ Reference: `village-jungle.jpg`.
 | Coconut pile | 1.0 | market | own | |
 | + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, bench, signs | | | shared | |
 
-## Desert coast
+## Desert coast (striped tents)
 
-Reference: `village-desert.jpg` for the buildings and the market. The concept painted an inland oasis, but desert villages stand on the coast like every other, with docks and boats.
+The new set, in the tents' indigo and cream stripes, terracotta and brass (`tools/concept/town-props-mesh.json`, shipped 2026-12-22). Desert villages stand on the coast like every other, with docks and boats.
 
-| Prop | Size | Where | Mesh | Notes |
-|---|---|---|---|---|
-| Stone well ring with a pulley frame | 2.5 | market | own | |
-| Market stall under a canvas awning | 4.0 | market | own | |
-| Pole shade frame (ramada) under a thatch sheet with the buildings' fringe | 4.0 | market, doorstep | own | Built in code: `src/v2/render/craft-props.js`. A beast-skull ward on the ridge is optional and not built. |
-| Spoked ox-cart | 3.5 | market, along the ways | own | Larger than the shared handcart, for the caravans. |
-| Rolled rugs, stacked | 1.5 | market | own | |
-| Brass hanging lantern on a post | 2.4 | market | own | Takes the place of the forest lantern post. |
-| Painted-waves wall section (whitewashed adobe, rolling top, painted border) | 4.0 | the handler's pen | own | Takes the place of the fence. A field's wall is still the low mud-brick one built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| Plank fishing boat with a lateen sail | 5.5 | dock | own | |
-| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, trough, bench, signs | | | shared | |
+| Prop | Size | Where | Notes |
+|---|---|---|---|
+| Oasis well (`desert-oasis-well`) | 2.6 | market | Under a striped canopy. |
+| Tortoise statue (`desert-tortoise`) | 3.0 | market | The landmark: the first family's tent came over the dunes on her back. |
+| Caravan gong and its mallet (`desert-gong`, `desert-gong-mallet`) | 2.4, 1.0 | market | The gong belongs at the village's edge, facing the dunes. The mallet is its own prop, to pick up and strike the gong with (00 "Props you can use"). |
+| Bazaar stall (`desert-bazaar-stall`) | 2.8 | market | Saffron and indigo: red and white stays the trading post's. |
+| Shade canopy (`desert-shade-canopy`) | 3.6 | market | Belongs by house doors too. |
+| Tea table (`desert-tea-table`) | 1.8 | market | Belongs outside the inn and by house doors. |
+| Dye vats (`desert-dye-vats`) | 2.2 | market | Belongs in a yard behind a house. |
+| Spice baskets (`desert-spice-baskets`) | 1.4 | market, doorstep | |
+| Rug stack (`desert-rug-stack`) | 1.5 | market | |
+| Brass lantern post and hanging lantern (`desert-brass-lantern`, `desert-lantern`) | 2.6, 2.4 | market, dock | Both stay: Topher likes the old hanging lantern better (2026-12-22). |
+| Caravan cart (`desert-caravan-cart`) | 3.4 | market | Belongs along the ways out of town too. |
+| Water jars (`desert-water-jars`) | 1.3 | doorstep | Take the clay jar's place here. |
+| Painted-waves wall section (`desert-wall`) | 4.0 | the handler's pen | Takes the place of the fence. A field's wall is still the low mud-brick one built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
+| Dhow (`desert-dhow`) | 4.5 | dock | |
+| + barrel, crate, sack pile, basket, net pile, fish crate, rope coil, trough, bench, signs | | | shared |
 
 ## Canyon coast (adobe)
 

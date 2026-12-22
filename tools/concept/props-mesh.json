@@ -102,53 +102,7 @@
       "prompt": "A 1 m wide low heap of whole green and brown coconuts piled on a flat woven palm mat, two coconuts split open showing pale flesh."
     },
     {
-      "id": "desert-well",
-      "remove": {"by": [], "why": "Plain sandstone with nothing of the tents' colour. No new one is drawn yet."},
-      "longestM": 2.5,
-      "aspect": "3:4",
-      "prompt": "A 2.5 m tall desert well: a round wall of pale dressed sandstone 1.4 m across, two leaning timber uprights with a wooden crossbeam carrying a big wooden pulley wheel, a rope and a leather bucket, a bronze sun disc nailed to the crossbeam.",
-      "shaft": {
-        "at": [
-          0,
-          0.1,
-          0
-        ],
-        "r": 0.7,
-        "top": 0.72
-      }
-    },
-    {
-      "id": "desert-stall",
-      "remove": {"by": [], "why": "Its red and white stripes belong to the trading post now. No new one is drawn yet."},
-      "longestM": 4,
-      "aspect": "4:3",
-      "prompt": "A 4 m wide market stall of crooked timber poles under a striped canvas awning in faded red and ochre that sags between the poles and flares out over the front, a low plank counter with brass bowls and a rolled rug."
-    },
-    {
-      "id": "desert-ramada",
-      "remove": {"by": [], "why": "Grass thatch, where the village is all cloth, and a skull. No new one is drawn yet."},
-      "longestM": 4,
-      "aspect": "4:3",
-      "prompt": "A 4 m wide shade frame of four thick crooked palm-trunk posts carrying a deep sagging roof of thick bundled palm thatch: a heavy solid mat of densely packed dried fronds, lumpy and lopsided, its thick shaggy edge flaring out and drooping at the corners like a haystack's, and a horned beast skull lashed to one post as a ward charm.",
-      "tris": 2000
-    },
-    {
-      "id": "desert-oxcart",
-      "remove": {"by": [], "why": "Grey, with thin spokes and shafts. No new one is drawn yet."},
-      "longestM": 3.5,
-      "aspect": "16:9",
-      "prompt": "A 3.5 m long wooden cart with two tall spoked wheels with iron rims, a wide plank bed with low railed sides, a long single pole ending in a broad carved yoke sized for a large horned beast, the pole resting on the ground, a striped canvas bundle tied on the bed."
-    },
-    {
-      "id": "desert-rugs",
-      "remove": {"by": [], "why": "A good idea in dull colours; I would draw it again, brighter. No new one is drawn yet."},
-      "longestM": 1.5,
-      "aspect": "4:3",
-      "prompt": "A 1.5 m long stack of rolled woven rugs lying on their sides in a low heap, patterned in red, indigo and saffron, tasselled ends."
-    },
-    {
       "id": "desert-lantern",
-      "remove": {"by": [], "why": "A lantern on a thin chain from a bare log. No new one is drawn yet."},
       "longestM": 2.4,
       "aspect": "3:4",
       "prompt": "A 2.4 m tall carved wooden post with a curved arm, a pierced brass lantern hanging from the arm on a chain, a cluster of softly glowing pale gold crystals inside the lantern."
@@ -160,13 +114,6 @@
       "prompt": "A thick, soft-edged adobe wall whose top rises and dips in slow, rounded waves like a dune, whitewashed, with a bold hand-painted border of saffron diamonds and indigo triangles along its foot.",
       "model": "black-forest-labs/flux-3-1-image",
       "tris": 500
-    },
-    {
-      "id": "desert-boat",
-      "remove": {"by": [], "why": "Thin mast and rigging, in grey wood. No new one is drawn yet."},
-      "longestM": 5.5,
-      "aspect": "16:9",
-      "prompt": "A 5.5 m plank fishing boat resting upright on its keel, a high upswept prow, a short mast with a furled lateen sail on a long yard, an eye painted on the bow and coils of rope inside."
     },
     {
       "id": "bench-inn-bar",
