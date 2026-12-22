@@ -3,7 +3,7 @@ import { makeWorld, SECTORS } from '../v16/world.js'
 import { makePlan } from './plan.js'
 import { region } from './region.js'
 import { pieces } from './grid.js'
-import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, wallSlides, bypassed, severed, spilling, openness, walls, giveWay, spill, audit, runOut } from './relief.js'
+import { RES, WADE, rasterize, ledges, classify, relax, widen, unpinch, slides, wallSlides, bypassed, severed, spilling, whole, openness, walls, giveWay, spill, audit, runOut } from './relief.js'
 import { makeGraph } from './graph.js'
 import { tilts } from './tilts.js'
 import { zones, planGates, reread, join, fill, iron, part, broaden, cellAt } from './walk.js'
@@ -45,7 +45,7 @@ export function solve(seed, sectors, log = () => {}, world = makeWorld(seed), no
   for (let i = 0; i < 2; i++) { classify(G, E); relax(G, E, firm); log('left steep', giveWay(G, E, firm)) }
   // Slides are judged after every stage, so that a bad one costs little; whatever is found, all of it is cut anew without them.
   const again = (bad) => { if (not.rounds > 40) throw new Error('v18 ground: no place is left for its slides'); return solve(seed, sectors, log, world, Object.assign([...not, ...bad], { rounds: (not.rounds ?? 0) + 1 }), plan, laid) }
-  const faulty = (when) => { const why = { bypassed: bypassed(G), severed: severed(G), spilling: spilling(G) }, bad = [...new Set(Object.values(why).flat())]; log('slides', { when, ...Object.fromEntries(Object.entries(why).map(([k, v]) => [k, v.length])) }); return bad }
+  const faulty = (when) => { whole(G); const why = { bypassed: bypassed(G), severed: severed(G), spilling: spilling(G) }, bad = [...new Set(Object.values(why).flat())]; log('slides', { when, ...Object.fromEntries(Object.entries(why).map(([k, v]) => [k, v.length])) }); return bad }
   let bad = faulty('settled')
   if (bad.length) return again(bad)
   // The start, and one root on every other piece of land, so no island holds a trap of its own.

@@ -108,9 +108,9 @@ export function iron(G, E, Z, R) {
     const p = Z.of[k]
     if (p < 0 || !R.trap[p] || Z.size[p] >= PLACE) continue
     cells.push(k)
-    for (const l of [k - 1, k + 1, k - w, k + w]) if (Z.of[l] >= 0 && R.kept[Z.of[l]] && !(Math.abs(y[l] - y[k]) >= to.get(p)?.d)) to.set(p, { d: Math.abs(y[l] - y[k]), y: y[l], room: room[l], wl: wl[l] })
+    for (const l of [k - 1, k + 1, k - w, k + w]) if (Z.of[l] >= 0 && R.kept[Z.of[l]] && !(Math.abs(y[l] - y[k]) >= to.get(p)?.d)) to.set(p, { d: Math.abs(y[l] - y[k]), y: y[l], room: room[l], wl: wl[l], slide: G.slide[l] })
   }
-  for (const k of cells) { const t = to.get(Z.of[k]); if (t) { y[k] = t.y; room[k] = t.room; wl[k] = t.wl } }
+  for (const k of cells) { const t = to.get(Z.of[k]); if (t) { y[k] = t.y; room[k] = t.room; wl[k] = t.wl; G.slide[k] = t.slide } }
   const N = reread(G, E)
   classify(G, N, 2)
   return { E: N, moved: cells.length }
@@ -130,7 +130,7 @@ export function part(G, E, Z, firm) {
     if (Z.of[l] < 0 || Z.of[l] === Z.of[k] || Math.abs(y[l] - y[k]) > CLEAR) continue
     for (const m of mid) if (room[k + m] !== OUT && Math.min(y[k], y[l]) - y[k + m] > UP) for (const c of [k, l]) if (!firm[c] && !(y[sunk.get(c)] <= y[k + m])) sunk.set(c, k + m)
   }
-  for (const [c, m] of sunk) { room[c] = room[m]; y[c] = y[m]; wl[c] = wl[m] }
+  for (const [c, m] of sunk) { room[c] = room[m]; y[c] = y[m]; wl[c] = wl[m]; G.slide[c] = G.slide[m]; if (G.slide[m]) firm[c] = 1 } // beside a slide it is the slide's
   if (sunk.size) { E = reread(G, E); classify(G, E, 2); return { E, count: sunk.size } }
   let count = 0
   for (let k = 0; k < n - w; k++) for (const l of [k + 1, k + w]) {

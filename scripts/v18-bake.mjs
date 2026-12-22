@@ -40,6 +40,8 @@ if (!asks) console.log('        its neighbours\' mends are not known: its cliffs
 const graph = makeGraph(J), slits = narrow(G, graph)
 for (const what of ['slides', 'drops', 'built']) graph[what].forEach((m, i) => { if (m.a < 0 || m.b < 0) throw new Error(`${what} ${i} joins no two rooms: ${m.a} to ${m.b}`) }) // else only the walk gate would say so, after the whole bake
 graph.slides.forEach((m, i) => { if (m.lost) throw new Error(`no way leads down slide ${i}, at ${m.pts.slice(0, 3)}`) })
+// All of a swamp is walked to. A neighbour's part may be reached only through that neighbour.
+{ const cut = graph.nodes.filter((d) => G.biome[d.room] === 4 && !d.home && !J.far[d.zone] && sectors.includes(world.sectorAt(d.x, d.z))); if (cut.length) throw new Error(`${cut.length} swamp places are not reached: ${cut.map((d) => [d.x, d.y, d.z].map((v) => v.toFixed(0))).join(' | ')}`) }
 const D = dress(J), ways = [...graph.ways, ...graph.built].flatMap((w) => [w.pts]), V = survey(D, J, ways)
 // past: 1 on the cells the sector's mesh leaves to the rest of the island.
 const past = new Uint8Array(new SharedArrayBuffer(G.n)), away = distances(Uint8Array.from(G.room, (r) => (r === OUT ? 0 : 1)), G.w, G.h).d

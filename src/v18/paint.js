@@ -73,7 +73,7 @@ export function makePaint(F, V) {
     const P = PAL[b], g = smoothstep(-0.35, 0.35, noise2(x / 47, z / 47, S + 302) + 0.4 * noise2(x / 13, z / 13, S + 303))
     for (let q = 0; q < 3; q++) out[q] = lerp(lerp(P.grass[0][q], P.grass[1][q], g), P.dirt[q], dirt)
     // Under the swamp's water the bed darkens with depth, so the water over it reads shallow or deep.
-    if (b === SWAMP) { const l = wl[k], m = smoothstep(l + 0.7, l - 0.2, y), d = smoothstep(l - 0.4, l - 3.2, y); for (let q = 0; q < 3; q++) out[q] = lerp(lerp(out[q], MUD[q], m), DEEP[q], d) }
+    if (b === SWAMP) { const l = wl[k], m = smoothstep(l + 0.7, l - 0.2, y), d = smoothstep(l - 0.4, l - 4.4, y); for (let q = 0; q < 3; q++) out[q] = lerp(lerp(out[q], MUD[q], m), DEEP[q], d) }
     if (b !== SNOW) { const s = smoothstep(1.9, 1.0, y); for (let q = 0; q < 3; q++) out[q] = lerp(out[q], SAND[q], s) }
     if (rock <= 0) return
     const t = smoothstep(-0.3, 0.3, noise3(x / 23, y / 13, z / 23, S + 305)), v = 0.9 + 0.2 * noise3(x / 37, y / 21, z / 37, S + 306)

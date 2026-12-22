@@ -6,13 +6,14 @@ import { RES } from './relief.js'
 const SWAMP = 4
 const HOP = 26, DRY = 0.2 // the widest water bridged (m), and how far (m) over it the ground stands at both ends
 const LOG = 13 // the longest gap (m) a fallen tree lies over
-const HIGHEST = 8 // the highest ladder (m)
+const HIGHEST = 10, WIDEST = 70 // the highest ladder and the longest bridge over a gap (m)
+const TILT = { most: 0.3, mild: 0.14, rope: 0.46 }, FAN = [0, 0.35, -0.35, 0.7, -0.7] // how steeply (m a metre) a bridge may climb from end to end, past what it counts against it and is a rope bridge, and how steep its sagging end may get; and the ways (radians off the wall's own) a bridge sets out from a wall
 const NEAR = 20, FAR = 600 // two shortcuts stand at least this far apart (m); the walk round one is followed this far
 const ROUND = [130, 250] // how long (m) the walk round a cliff is for it to get a path up, where the plan joins the rooms and where it does not
 const SHELF = 100 // the smallest high place (m2) worth a link
 const BEYOND = [2, 5] // the fewest rooms on each side of a crossing: over a swamp's water, whose hummocks are islands, and anywhere else (00-requirements.md, C75 and C81)
 /** The least walk (m) a crossing has to save, unless it is the only way between its ends (00-requirements.md, Crossings): a taller ladder and a longer bridge or tunnel more. */
-const SAVES = (kind, len) => 100 + (kind === 'ladder' ? 25 * Math.max(0, len - 4.5) : kind === 'log' || kind === 'plank' ? 0 : kind === 'tunnel' ? len : 1.5 * Math.max(0, len - 20))
+const SAVES = (kind, len) => 100 + (kind === 'ladder' ? 15 * Math.max(0, len - 4.5) : kind === 'log' || kind === 'plank' ? 0 : kind === 'tunnel' ? len : Math.max(0, len - 20))
 
 const px = (G, k) => [G.x0 + (k % G.w) * RES, G.z0 + Math.floor(k / G.w) * RES]
 const noise = (G, k, s) => (hash2(k % G.w + Math.round(G.x0 / RES), Math.floor(k / G.w) + Math.round(G.z0 / RES), G.S + s) >>> 8) / 16777216
@@ -204,13 +205,13 @@ function spots(G, E, open, ok, highest) {
     // A ladder: a plain wall, floor before it and behind.
     if (tall >= 4.3 && tall <= highest) { const a = ray(dn, nx, nz, 1.5), b = ray(up, -nx, -nz, 1.5); if (a >= 0 && b >= 0 && Math.abs(y[a] - y[dn]) < 0.8 && Math.abs(y[b] - y[up]) < 0.8) add({ kind: 'ladder', a, b, nx, nz, len: tall, v: v + tall / 30, up, dn }) }
     // Over the gap: the far side comes back up to this level.
-    for (let t = 5, low = Infinity; t <= 46; t += 0.5) {
-      const k = ray(up, nx, nz, t)
+    for (const turn of FAN) for (let t = 5, low = Infinity, dx = nx * Math.cos(turn) - nz * Math.sin(turn), dz = nx * Math.sin(turn) + nz * Math.cos(turn); t <= WIDEST; t += 0.5) {
+      const k = ray(up, dx, dz, t)
       if (k < 0 || room[k] < 0) break
       if (y[k] < y[up] - 3) { low = Math.min(low, y[k] > wl[k] ? y[k] : wl[k]); continue }
       if (low === Infinity) break
-      const a = ray(up, -nx, -nz, 1.2), b = ray(up, nx, nz, t + 1.2), clear = Math.min(y[up], y[k]) - low
-      if (t >= 8 && a >= 0 && b >= 0 && Math.abs(y[k] - y[up]) < 0.14 * t && Math.abs(y[a] - y[up]) < 0.8 && Math.abs(y[b] - y[k]) < 0.8 && clear > 4.5 + t * 0.07) add({ kind: t <= 30 && clear > 7 && v > 0.55 ? 'arch' : 'rope', a, b, nx, nz, len: t + 2.4, v: v + t / 60, clear })
+      const a = ray(up, -dx, -dz, 1.2), b = ray(up, dx, dz, t + 1.2), clear = Math.min(y[up], y[k]) - low, tilt = Math.abs(y[k] - y[up]) / t, steep = Math.max(0, tilt - TILT.mild)
+      if (t >= 8 && a >= 0 && b >= 0 && tilt < TILT.most && Math.abs(y[a] - y[up]) < 0.8 && Math.abs(y[b] - y[k]) < 0.8 && clear > 4.5 + t * 0.07) add({ kind: t <= 30 && clear > 7 && v > 0.55 && !steep ? 'arch' : 'rope', a, b, nx: dx, nz: dz, len: t + 2.4, v: v + t / 60 + 4 * steep, clear, tilt, steep })
       break
     }
     // Through the rock: in at this wall's foot, out where the ground comes down to the same level.
@@ -227,7 +228,7 @@ function spots(G, E, open, ok, highest) {
 }
 function build(G, c, firm) {
   const { y } = G, [ax, az] = px(G, c.a), [bx, bz] = px(G, c.b), L = deck(G, c.kind, ax, az, bx, bz, c.a, c.b)
-  if (c.kind === 'rope') L.sag = c.len * lerp(0.03, 0.06, c.v % 1)
+  if (c.kind === 'rope') L.sag = c.len * Math.min(lerp(0.03, 0.06, c.v % 1), (TILT.rope - c.tilt) / 4)
   if (c.kind === 'arch') L.rise = clamp(0.42 * c.len, 3, c.clear - 1.5)
   if (c.kind === 'ladder') { const [ux, uz] = px(G, c.up), [dx, dz] = px(G, c.dn); Object.assign(L, { x: (ux + dx) / 2, z: (uz + dz) / 2, nx: c.nx, nz: c.nz, y0: y[c.dn], y1: y[c.up] }) }
   if (c.kind === 'tunnel') { const l = Math.hypot(bx - ax, bz - az); Object.assign(L, { len: l, dx: (bx - ax) / l, dz: (bz - az) / l, half: 1.8 + 0.7 * noise(G, c.a, 13), tall: 3.6 + 0.8 * noise(G, c.a, 14), seed: hash2(c.a % 4096, c.b % 4096, G.S) & 1023 }) }
@@ -241,7 +242,7 @@ function build(G, c, firm) {
 export function climbs(G, Z, R, E, firm, open) {
   const rooms = roomsIn(G, Z), group = (z) => (R.root[z] >= 0 ? R.root[z] : z), worth = (z) => z >= 0 && (R.kept[z] || Z.size[z] >= SHELF)
   const cand = spots(G, E, open, (a, b) => { const p = Z.of[a], q = Z.of[b]; return worth(p) && worth(q) && group(p) !== group(q) }, HIGHEST)
-  for (const c of cand) { c.p = group(Z.of[c.a]); c.q = group(Z.of[c.b]); c.cost = (c.kind === 'ladder' ? 6 + c.len : c.kind === 'tunnel' ? 8 + c.len / 3 : c.len / 3) + 4 * noise(G, c.a, 15) }
+  for (const c of cand) { c.p = group(Z.of[c.a]); c.q = group(Z.of[c.b]); c.cost = (c.kind === 'ladder' ? 6 + c.len : c.kind === 'tunnel' ? 8 + c.len / 3 : c.len / 3 + 40 * c.steep) + 4 * noise(G, c.a, 15) }
   cand.sort((a, b) => a.cost - b.cost)
   const held = new Map()
   for (let z = 0; z < Z.size.length; z++) held.set(group(z), (held.get(group(z)) ?? 0) + rooms[z])
@@ -269,7 +270,7 @@ export function shortcuts(G, Z, R, E, firm, open, had = []) {
   // Of those of a kind within a few metres of each other, one is tried.
   const best = new Map(), few = (c) => { const [x, z] = px(G, c.a); return `${c.kind}:${Math.floor(x / 6)}:${Math.floor(z / 6)}:${Math.round(Math.atan2(c.nz, c.nx) / 0.8)}` }
   for (const c of spots(G, E, open, (a, b) => home(a) && home(b), HIGHEST)) { const id = few(c); if (!best.has(id) || c.v < best.get(id).v) best.set(id, c) }
-  const worth = (c) => walk(c.a, c.b, FAR) / (c.len + SAVES(c.kind, c.len))
+  const worth = (c) => walk(c.a, c.b, FAR) / (c.len + SAVES(c.kind, c.len) + 300 * (c.steep ?? 0))
   let cand = [...best.values()]
   const seen = cand.length
   for (const c of cand) c.gain = worth(c)

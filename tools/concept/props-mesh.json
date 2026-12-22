@@ -61,45 +61,16 @@
       "prompt": "A 1.6 m long stack of bundled dry reeds lying flat in a low heap, each bundle tied with twine, a few bundles leaning, pale gold with dark tips."
     },
     {
-      "id": "jungle-outrigger",
-      "remove": {"by": [], "why": "Thin spars and sail. No new one is drawn yet."},
-      "longestM": 6,
-      "aspect": "16:9",
-      "prompt": "A 6 m outrigger canoe resting level on the ground: a carved dark hardwood hull with a single slim float lashed to it by two curved bamboo booms, a short mast with a furled woven-palm lateen sail, its prow carved into the head of a crested lizard."
-    },
-    {
-      "id": "jungle-dugout",
-      "remove": {"by": [], "why": "The fish-scale paint is worth keeping, brighter. No new one is drawn yet."},
-      "longestM": 4.5,
-      "aspect": "16:9",
-      "prompt": "A 4.5 m dugout canoe resting level on the ground, carved from one dark log, rough adze marks along its sides, two paddles laid inside and a row of painted eyes along its bow."
-    },
-    {
-      "id": "jungle-stall",
-      "remove": {"by": [], "why": "Straw and bamboo in one brown. No new one is drawn yet."},
-      "longestM": 3,
-      "prompt": "A 3 m wide market stall of bamboo poles under a steep palm-thatch roof that droops and flares out at the eaves, a bamboo counter across the front with woven mats, a back shelf of gourds and a small carved wooden idol at one corner."
-    },
-    {
       "id": "jungle-fence",
-      "remove": {"by": [], "why": "Many thin canes, with beads that repeat on every section. No new one is drawn yet."},
       "longestM": 3,
       "aspect": "16:9",
       "prompt": "A 3 m section of bamboo fence: thick bamboo uprights lashed with vine to two horizontal bamboo rails, leaning a little, a string of painted seed pods hanging from the middle."
     },
     {
       "id": "jungle-torch",
-      "remove": {"by": [], "why": "The glowing basket is worth keeping in a new one with colour and thicker legs. No new one is drawn yet."},
       "longestM": 2,
       "aspect": "3:4",
       "prompt": "A 2 m tall bamboo torch standing on a broad flat base of lashed bamboo, its top a woven cup holding a cluster of glowing amber resin crystals, a twist of red cloth tied below the cup."
-    },
-    {
-      "id": "jungle-coconuts",
-      "remove": {"by": [], "why": "It reads well; only its style is old. No new one is drawn yet."},
-      "longestM": 1,
-      "aspect": "4:3",
-      "prompt": "A 1 m wide low heap of whole green and brown coconuts piled on a flat woven palm mat, two coconuts split open showing pale flesh."
     },
     {
       "id": "desert-lantern",

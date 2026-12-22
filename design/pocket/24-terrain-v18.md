@@ -9,17 +9,18 @@ Code: `src/v18/`, `scripts/v18-*.mjs`, `scripts/check-v18-{shape,walk}.mjs`, `v1
 `src/v18/swamp.js` lays islands over the plan's swamp rooms once they are on the grid. The model is Zanzarah's bog (`reference/terrain-verticality/zanzarah/swamp-*.jpg`): convex humps of earth that curve straight down into still water.
 
 - **Shores** come from warped cells 50 m apart, their borders channels 6 to 26 m wide; a fifth of the borders hold none, which joins islands into spits. Bays and capes are rounded, islands under 220 m2 go under, and two islands never stand nearer than 8.4 m.
-- **Water** is a shelf to wade, 2.6 m wide and at most 0.8 m deep, then a drop to a bed 2.4 to 4.2 m down. So no shallows join two islands.
-- **Land** climbs from the shore, humps toward the middle, and carries lumps, hills and angular outcrops, some climbed and some not.
+- **Water** is a shelf to wade, 2.6 m wide and at most 0.8 m deep, then a drop to a bed 2.25 m down at least, so no shallows join two islands. The bed deepens with distance from the shore, and holes and bars vary it, to 4.6 m at most (`deeps`).
+- **Land** climbs from the shore, humps toward the middle, and carries lumps, hills and angular outcrops 0.88 or 2.05 m tall. A low one is climbed, and lies flat where it would touch a tall one; a tall one has one ramp or two up it (`ramps`), and whatever part of one no ramp reaches comes down to a climb (`lower`).
+- **All of it is reached.** The bake refuses a swamp room the start is not joined to.
 - **It is laid, not settled.** `G.still` holds it firm while the floors round it are relaxed; settling it with them flattens the islands and drowns some. Only the last 3 m by the swamp's end still settle, to meet the country round it.
 
 Everything reads the island's own coordinates, so two sectors that share a swamp lay the same one.
 
 ## Links
 
-`src/v18/links.js`. Fallen trees and boardwalks alone cross swamp water (`crossWater`), from dry ground to dry ground; there are no fords. Elsewhere `shortcuts` looks at every place where near ground is far by path and builds the one that saves the most walk for its cost, over again. Each kind must save 100 m at least, and more the longer it is; a ladder pays 25 m of walk for each metre over 4.5 (`SAVES`).
+`src/v18/links.js`. Fallen trees and boardwalks alone cross swamp water (`crossWater`), from dry ground to dry ground; there are no fords. Elsewhere `shortcuts` looks at every place where near ground is far by path and builds the one that saves the most walk for its cost, over again. Each kind must save 100 m at least, and more the longer it is; a ladder, 10 m tall at most, pays 15 m of walk for each metre over 4.5 (`SAVES`).
 
-A log lies with its middle over the water. A boardwalk turns to alternate sides at each joint, and one of three or more segments arches (`src/v18/view.js`).
+A log lies with its middle over the water. A boardwalk turns to alternate sides at each joint, and one of three or more segments arches, from nearly flat to a steep hump, no segment steeper than 0.46 m a metre (`ARCH` in `src/v18/view.js`). A bridge over a gap spans up to 70 m, sets out square to its wall or up to 40 degrees aside, whichever lands best, and may climb 0.3 m a metre from end to end; past 0.14 it counts against the bridge, and only a rope bridge does it (`TILT`, `FAN` in `src/v18/links.js`).
 
 ## One-way drops
 

@@ -485,6 +485,7 @@ if (q.get('trees') !== '0') {
   }
 }
 // What is built on the ground, all of instanced boxes and logs: fallen logs, plank walks (on legs where they run low over water), sagging rope bridges, and ladders up the walls.
+const ARCH = { rise: [0.035, 0.17], steep: 0.46 } // how high a boardwalk's middle rises, per metre of its length, and the steepest any length of it climbs (m a metre)
 const ours = index.built.filter((k) => own((k.ax + k.bx) / 2, (k.az + k.bz) / 2)), spans = ours.filter((k) => k.kind !== 'ladder' && k.kind !== 'tunnel' && k.kind !== 'arch'), ladders = ours.filter((k) => k.kind === 'ladder')
 if (spans.length + ladders.length) {
   const box = new THREE.BoxGeometry(1, 1, 1), log = new THREE.CylinderGeometry(0.5, 0.43, 1, 9).rotateX(Math.PI / 2)
@@ -507,11 +508,11 @@ if (spans.length + ladders.length) {
       return
     }
     if (br.kind === 'plank') {
-      // Past 6 m a walk is jointed: lengths of about 4 m meet on a pair of posts, each joint knocked out of line, to alternate sides. One of three lengths or more is a mild dome. Over water every post is a leg driven into the bed.
-      const segs = len > 6 ? Math.ceil(len / 4.2) : 1, J = []
+      // Past 6 m a walk is jointed: lengths of about 4 m meet on a pair of posts, each joint knocked out of line, to alternate sides. One of three lengths or more is a dome, from nearly flat to steeply arched, no length of it steeper than ARCH.steep. Over water every post is a leg driven into the bed.
+      const segs = len > 6 ? Math.ceil(len / 4.2) : 1, J = [], v = rnd(br.ax + br.bz, 220), dome = segs > 2 ? len * Math.min(THREE.MathUtils.lerp(...ARCH.rise, v * v), Math.max(0, ARCH.steep - Math.abs(b.y - a.y) / len) / (segs * Math.sin(Math.PI / segs))) : 0
       for (let k = 0; k <= segs; k++) {
         const mid = k > 0 && k < segs, c = a.clone().lerp(b, k / segs).addScaledVector(side, mid ? (0.45 + 0.5 * rnd(bi, k + 200)) * ((k + bi) % 2 ? 1 : -1) : 0)
-        c.y += 0.12 + (mid ? (rnd(bi, k + 210) - 0.5) * 0.1 : 0) + (segs > 2 ? Math.min(0.9, 0.055 * len) * Math.sin((Math.PI * k) / segs) : 0)
+        c.y += 0.12 + (mid ? (rnd(bi, k + 210) - 0.5) * 0.1 : 0) + dome * Math.sin((Math.PI * k) / segs)
         if (br.low) c.y = Math.max(c.y, br.water + 0.3)
         J.push(c)
       }
@@ -519,7 +520,7 @@ if (spans.length + ladders.length) {
         const post = (p, sd) => p.clone().addScaledVector(side, (w / 2 + 0.05) * sd)
         for (const sd of [-1, 1]) {
           const e = post(c, sd)
-          if (br.low) span(parts[1], e.clone().setY(br.water - 4.4), e.clone().setY(e.y + (rnd(bi, k * 2 + sd) < 0.5 ? 0.25 : 0.95)), 0.2, 0.2, 0.6)
+          if (br.low) span(parts[1], e.clone().setY(br.water - 5), e.clone().setY(e.y + (rnd(bi, k * 2 + sd) < 0.5 ? 0.25 : 0.95)), 0.2, 0.2, 0.6)
           else { span(parts[0], e.clone().setY(e.y - 0.2), e.clone().setY(e.y + 1.05), 0.12, 0.12, 0.65); if (k < segs) span(parts[0], e.clone().setY(e.y + 1), post(J[k + 1], sd).setY(J[k + 1].y + 1), 0.08, 0.1, 0.7) }
         }
         if (k === segs) return

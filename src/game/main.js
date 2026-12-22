@@ -68,7 +68,7 @@ async function boot() {
   const raster = async (name) => decodeRaster(new Uint8Array(await (await fetchOk(`${source.base}${name}`)).arrayBuffer()))
   // ?play=off walks the package without PocketGame: a fixture too small to host it (one town, no elder) still boots.
   const play = source === null || params.get('play') === 'off' ? null : await mountPlay({
-    THREE, scene, camera, renderer, pointer, source, tiles: source.tiles, loadTile: walkTiles.load,
+    THREE, scene, camera, renderer, lighting: stage.lighting, pointer, source, tiles: source.tiles, loadTile: walkTiles.load,
     bodies: (await (await fetchOk('/creatures/roster/roster.json')).json()).forms,
     cover: ((r) => (x, z) => rasterAt(r, x, z) / 255)(await raster('cover.bin')),
     corrupt: await raster('corrupt.bin'),

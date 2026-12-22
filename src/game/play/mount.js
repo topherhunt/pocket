@@ -5,6 +5,7 @@
 //   scene        the Scene; the bodies and the panel are added to it
 //   camera       the PerspectiveCamera; the panel opens in front of it
 //   renderer     the WebGLRenderer (the far cards are photographed with it)
+//   lighting     the stage's WorldLighting; the self-lit props take its torch slots
 //   pointer      src/game/xr/pointer.js's { panels, cast(node) }
 //   source       the loaded package { base, manifest, world } (world/source.js loadSource)
 //   tiles        Map of tile name -> decoded WalkTile that the integrator's ground also reads; mountPlay never writes it
@@ -16,7 +17,7 @@
 //   pose         () -> { x, y, z, yaw, headY, standY }: her feet, facing, head height above her feet now and standing
 // `await mountPlay(ctx)` first loads the tiles under the towns and quest sites (about 270 of 869 walk tiles, 10 MB). Returned: { game, update(dt, { select, aimNode, hands }), hurt(n), dispose(), ui } with ui = { panel, canvas, rows(), size } for tests. `update` is called once per frame after the walker moved; `select` is the trigger (or click) held, `aimNode` the Object3D whose -Z is the ray (controller grip or camera), `hands` what world/chests.js takes ([] out of a headset). Landing harm goes through `hurt`, so hit points live in one place (game.health).
 
-import { WorldClock } from '../../clock.js'
+import { WorldClock, daynessOfElev } from '../../clock.js'
 import * as rule from '../../v5/move.js'
 import { tileName, tileOf } from '../../world/format.js'
 import { PocketGame, TALK_M } from './game.js'
@@ -69,7 +70,7 @@ const GOOD = '__good'
 const JOIN = '__join'
 
 export async function mountPlay(ctx) {
-  const { THREE, scene, camera, renderer, pointer, source, tiles, loadTile, bodies, cover, corrupt, save, pose } = ctx
+  const { THREE, scene, camera, renderer, lighting, pointer, source, tiles, loadTile, bodies, cover, corrupt, save, pose } = ctx
   // Construction lays the towns on the ground, so the tiles under them are in first (adapter.js siteTiles).
   const first = siteTiles(source.world, source.manifest).filter((t) => !tiles.has(tileName(t.i, t.j)))
   for (let k = 0; k < first.length; k += LOAD_BATCH) await Promise.all(first.slice(k, k + LOAD_BATCH).map((t) => loadTile(t.i, t.j)))
@@ -412,6 +413,7 @@ export async function mountPlay(ctx) {
     const { used, got } = chests.update(dt, at.x, at.z, hands)
     if (got.length > 0 && (talk === null || talk.until !== undefined)) say('Gathered', got) // no pick-up breaks into a conversation
     townProps.update(at.x, at.z)
+    lighting.setTorches(townProps.glow(drawClock, daynessOfElev(game.clock.sun.elevDeg), at.x, at.z))
     settlements.update(at.x, at.z)
     people.update(at.x, at.z, drawClock, dt)
     saveIn -= dt

@@ -169,10 +169,12 @@ export function ascents(G, Z, R, firm, { peg = false, walked = (k) => Z.of[k] >=
     }
     if (!any) break
   }
-  // The slots and fins left between a path and a cliff go to the ground beside them, near the paths alone. A slab too narrow to outlast that is put back: the path would end in the air.
+  // The slots and fins left between a path and a cliff go to the ground beside them, near the paths alone. A slab too narrow to outlast that is put back: the path would end in the air. So is a slide's every cell, its kerb too narrow for a room.
   if (made.length) {
     const none = new Int32Array(n * 2).fill(-1), own = room.slice(), at = y.slice(), kept = new Int32Array(G.count), all = new Int32Array(G.count)
+    const slid = new Set(); for (let k = 0; k < n; k++) if (G.slide[k]) slid.add(room[k])
     clean(G, none, none)
+    for (let k = 0; k < n; k++) if (room[k] !== own[k] && (G.slide[k] || slid.has(room[k]))) { room[k] = own[k]; y[k] = at[k] }
     for (let k = 0; k < n; k++) if (!near[k]) { room[k] = was[0][k]; y[k] = was[1][k] } else if (laid[k]) { all[own[k]]++; if (room[k] === own[k]) kept[own[k]]++ }
     for (let k = 0; k < n; k++) if (laid[k] && kept[own[k]] < 0.6 * all[own[k]]) { room[k] = own[k]; y[k] = at[k] }
   }

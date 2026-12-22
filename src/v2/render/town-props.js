@@ -13,6 +13,7 @@ import { CRAFTED } from './craft-props.js'
 
 // Each prop's longest side in metres (list.md Size).
 // A `from` prop is another's mesh under a `tint` multiplied over its map.
+// A `glow` prop is self-lit and lights the ground (src/game/world/prop-glow.js glowMask).
 export const TOWN_PROPS = {
   barrel: { size: 0.9 },
   crate: { size: 0.7 },
@@ -50,9 +51,17 @@ export const TOWN_PROPS = {
   'swamp-mooring-post': { size: 2.5 },
   'swamp-reeds': { size: 1.6 },
   'swamp-cistern': { size: 2.0 },
-  'jungle-stall': { size: 3.0 },
+  'jungle-spring': { size: 2.4 },
+  'jungle-rain-frog': { size: 2.6 },
+  'jungle-leaf-stall': { size: 2.8 },
   'jungle-torch': { size: 2.0 },
-  'jungle-coconuts': { size: 1.0 },
+  'jungle-crystal-torch': { size: 2.2, glow: { above: 0.82, within: 0.18 } },
+  'jungle-coconut-heap': { size: 1.1 },
+  'jungle-fruit-baskets': { size: 1.4 },
+  'jungle-gourds': { size: 1.2 },
+  'jungle-slit-drum': { size: 2.0 },
+  'jungle-drum-beater': { size: 0.8 },
+  'jungle-cane-press': { size: 2.0 },
   'jungle-hammock': { size: 3.0 },
   'desert-oasis-well': { size: 2.6 },
   'desert-tortoise': { size: 3.0 },
@@ -97,6 +106,8 @@ export const TOWN_PROPS = {
   'forest-fence': { size: 2.5 },
   'swamp-fence': { size: 3.0 },
   'jungle-fence': { size: 3.0 },
+  'jungle-bamboo-fence': { size: 2.5 },
+  'jungle-gate': { size: 1.8 },
   'canyon-wall': { size: 2.5 },
   'snow-log-fence': { size: 2.5 },
   'desert-wall': { size: 4.0 },
@@ -105,9 +116,10 @@ export const TOWN_PROPS = {
   'forest-woodpile': { size: 2.0 },
   'forest-chopping-block': { size: 0.8 },
   'swamp-punt': { size: 4.5 },
-  'jungle-outrigger': { size: 6.0 },
-  'jungle-dugout': { size: 4.5 },
+  'jungle-outrigger-canoe': { size: 5.5 },
+  'jungle-painted-dugout': { size: 4.5 },
   'jungle-drying-rack': { size: 3.0 },
+  'jungle-fish-traps': { size: 1.6 },
   'desert-dhow': { size: 4.5 },
   'canyon-painted-boat': { size: 3.8 },
   'snow-longboat': { size: 4.5 },
@@ -124,7 +136,7 @@ export const TOWN_PROPS = {
 export const KITS = {
   forest: { fence: 'forest-fence', clutter: ['barrel', 'crate', 'sack-pile', 'bucket', 'basket', 'clay-jar', 'forest-flower-tub', 'hay-bale', 'herb-pots', 'forest-log-splitting'], door: null, trough: true, woodpile: ['forest-woodpile', Math.PI / 2], market: [['forest-well', 1], ['forest-bear-statue', 1], ['forest-cider-press', 1], ['forest-beehives', 1], ['forest-chicken-coop', 1], ['forest-laundry-rack', 1], ['forest-garden-bed', 1], ['forest-stall', 1], ['forest-lantern-post', 3], ['bench', 2], ['handcart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['forest-boat', 'forest-boat'], shore: [['forest-drying-rack', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['barrel', 1], ['forest-lantern-post', 1]] },
   swamp: { fence: 'swamp-fence', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'clay-jar'], door: 'swamp-cistern', trough: false, woodpile: ['forest-woodpile', Math.PI / 2], market: [['swamp-stall', 1], ['swamp-mooring-post', 3], ['swamp-reeds', 2], ['bench', 2], ['handcart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['swamp-punt', 'swamp-punt'], shore: [['forest-drying-rack', 1], ['swamp-mooring-post', 2], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
-  jungle: { fence: 'jungle-fence', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'clay-jar'], door: 'jungle-hammock', trough: false, woodpile: ['forest-woodpile', Math.PI / 2], market: [['jungle-stall', 1], ['jungle-torch', 3], ['jungle-coconuts', 2], ['bench', 2], ['quest-board', 1], ['inn-table', 1]], boats: ['jungle-dugout', 'jungle-outrigger'], shore: [['jungle-drying-rack', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['jungle-torch', 1]] },
+  jungle: { fence: 'jungle-bamboo-fence', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'jungle-gourds', 'jungle-fruit-baskets'], door: 'jungle-hammock', trough: false, woodpile: ['forest-woodpile', Math.PI / 2], market: [['jungle-spring', 1], ['jungle-rain-frog', 1], ['jungle-slit-drum', 1], ['jungle-drum-beater', 1], ['jungle-leaf-stall', 1], ['jungle-cane-press', 1], ['jungle-fruit-baskets', 1], ['jungle-coconut-heap', 2], ['jungle-crystal-torch', 2], ['jungle-torch', 2], ['bench', 2], ['quest-board', 1], ['inn-table', 1]], boats: ['jungle-painted-dugout', 'jungle-outrigger-canoe'], shore: [['jungle-drying-rack', 1], ['jungle-fish-traps', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['jungle-torch', 1]] },
   desert: { fence: 'desert-wall', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'desert-water-jars', 'desert-spice-baskets'], door: 'desert-water-jars', trough: true, woodpile: ['forest-woodpile', Math.PI / 2], market: [['desert-oasis-well', 1], ['desert-tortoise', 1], ['desert-gong', 1], ['desert-gong-mallet', 1], ['desert-bazaar-stall', 1], ['desert-shade-canopy', 1], ['desert-tea-table', 1], ['desert-dye-vats', 1], ['desert-spice-baskets', 1], ['desert-brass-lantern', 2], ['desert-lantern', 2], ['desert-rug-stack', 2], ['bench', 2], ['desert-caravan-cart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['desert-dhow'], shore: [['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1], ['crate', 1], ['desert-lantern', 1]] },
   canyon: { fence: 'canyon-wall', clutter: ['barrel', 'crate', 'sack-pile', 'basket', 'canyon-pots'], door: 'canyon-bread-oven', trough: false, woodpile: ['forest-woodpile', Math.PI / 2], market: [['canyon-well', 1], ['canyon-stall', 1], ['canyon-lantern-pillar', 3], ['canyon-bread-oven', 1], ['canyon-balanced-stones', 1], ['canyon-singing-stone', 1], ['canyon-loom', 1], ['canyon-drying-slab', 1], ['canyon-pots', 1], ['bench', 2], ['handcart', 1], ['quest-board', 1], ['inn-table', 1]], boats: ['canyon-painted-boat'], shore: [['canyon-lantern-pillar', 1], ['net-pile', 1], ['fish-crate', 1], ['rope-coil', 1]] },
   snow: { fence: 'snow-log-fence', clutter: ['barrel', 'crate', 'sack-pile', 'bucket', 'basket', 'snow-ski-stand'], door: 'snow-ski-stand', trough: false, woodpile: ['snow-woodpile', 0], market: [['snow-well', 1], ['snow-stew-pot', 1], ['snow-stall', 1], ['snow-lantern-post', 3], ['snow-ice-dragon', 1], ['snow-blizzard-horn', 1], ['snow-snowman', 1], ['snow-woodpile', 1], ['snow-dragon-sled', 1], ['bench', 2], ['quest-board', 1], ['inn-table', 1]], boats: ['snow-longboat'], shore: [['net-pile', 1], ['rope-coil', 1], ['barrel', 1], ['snow-lantern-post', 1]] },

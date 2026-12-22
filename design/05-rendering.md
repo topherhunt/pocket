@@ -25,7 +25,7 @@ The rule for anything new. Each shape repeated is one `InstancedMesh`; textures 
 | towns' and wrecks' props | merged, one mesh per cut, within `TOWN_BANDS.near` (60 m) of the group's edge | each piece a spun card to its own `propCull(size)`, its arc on a Quest 2 eye buffer | the merge holds until the cards have dissolved in (`src/game/world/wrecks.js`) |
 | village buildings (meshed, not yet placed) | merged as the props are | each a spun card of the house turned 45 degrees to the right, its front wall and left wall showing: photograph and size it from `buildingCard` (`src/v2/render/building-card.js`), never flat-on | as the props |
 
-**Planned, not built:** a shared multi-card mid LOD per creature body plan, between LOD0 and the far card. **Undecided:** large objects may need a hard-coded cull distance on top of `propCull`'s arc rule.
+**Planned, not built:** far creatures that move, in place of or ahead of their still card (`design/pocket/wildlife/far-creatures.md`). **Undecided:** large objects may need a hard-coded cull distance on top of `propCull`'s arc rule.
 
 **Exceptions: procedural trees, rocks, ferns and grass, and procedural houses when they come.** They are generated per tier rather than collapsed from one mesh, so a tier is cheap to make, and their dense populations were tuned on their own terms; their ladders are the tables below. **Not yet on the rule:** the Aurora leafkin (their own skinned ladder, kept until the glades are rebuilt), mushrooms (two mesh rungs, §24), and the crafted town props (`craft-props.js`), which still build a coarse tier that nothing draws.
 

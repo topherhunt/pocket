@@ -29,6 +29,14 @@ For combat: before you are near a wild creature or a trainer, nothing tells you 
 - [ ] **A small spinning skull** over every wild creature of a higher level than your highest creature, and every trainer whose highest creature is: amber from 1 to 9 levels above, full crimson from 10 ([systems/progression.md](systems/progression.md) "A lone creature above you" has the odds). It shows from 10 m outside the creature's notice radius: `senseM` in `src/pocket/encounter.js` for a wild one, `reach` in `src/game/play/trainers.js` for a trainer. A corrupted creature counts as 10 levels above its own, so it is crimson from your level up, amber from 1 to 9 below you, and bare from 10 below.
 - [ ] **Seen through walls at about 50%**, so corners aren't jump scares. Easy: the skulls are one pool of instanced cards, drawn once as usual and once more, half clear, only where something stands in front. At most two draws, and none when nothing near is dangerous.
 
+## Far creatures that move
+
+Past its mesh a creature is a still side-view card, and in the wilds most of what you see is that. The options and the recommended one, a marionette of camera-facing body parts that draws every species in one call, are in [wildlife/far-creatures.md](wildlife/far-creatures.md).
+
+- [ ] **The trial:** ten very different bodies on a bench page (`tmp/marionette/index.html`), as mesh, marionette, today's card and an eight-angle card at headset pixel size. Built; waiting for Topher's eye.
+- [ ] **The bake** of the winner for all the roster's forms, with a sheet to review.
+- [ ] **In the game** behind a switch, measured on the headset; then see whether meshes can hand over closer in, to save draws.
+
 ## Caves
 
 Once the overworld's terrain is locked, and before the game content placer reaches them. The caverns of earlier terrains do not carry over.
@@ -65,13 +73,13 @@ The human villages' 84 buildings are finished. The other five peoples have an id
 The new style is the forest set's: colour, paint and fat shapes. About half of a village's props are shared by all six ([peoples/villages.md](peoples/villages.md) "Town props").
 
 - [x] **Shared and forest:** all shipped. The game's two placements reach most of them: every market has the quest board and an inn table, and the forest's market and doorsteps hold its landmark and yard pieces. The signpost, crystals, drying fish, crops, gate and stone bridge wait for the town planner and the roads.
-- [ ] **Jungle:** the hammock and drying rack are new. To remake: stall, torch, fence, coconuts, dugout, outrigger.
+- [x] **Jungle:** 15 shipped and in the village's kit, with a rain frog statue as its landmark and a slit drum, sugarcane press and crystal torches for its story; the old bamboo torch and fence stay beside the new ones.
 - [x] **Desert:** 14 shipped and in the village's kit, with a tortoise statue as its landmark and a gong, dye vats and a tea table for its story; the old hanging lantern stays beside the new one.
 - [ ] **Swamp:** the wattle fence is new. To remake: stall, cistern, mooring post, punt, reeds. The boardwalk the village stands on is not built either.
 - [x] **Snow:** 13 shipped and in the village's kit (`props/list.md`). The current world has no snow town to show them.
 - [x] **Canyon:** 12 shipped and in the village's kit.
-- [ ] **Jungle and swamp each also need a landmark and a few props that tell their own story**, as the bear, the bees and the cider press do for the forest.
-- [ ] **The old props go** one at a time, as a new prop replaces each one for one; until then the villages use them. 14 are gone; 17 are still marked (`art/old-props.html`), the rope coil, which is also the rope item's mesh, and the three shop benches among them.
+- [ ] **The swamp also needs a landmark and a few props that tell its own story**, as the bear, the bees and the cider press do for the forest.
+- [ ] **The old props go** one at a time, as a new prop replaces each one for one; until then the villages use them. 18 are gone; 11 are still marked (`art/old-props.html`), the rope coil, which is also the rope item's mesh, and the three shop benches among them.
 
 ## The game content placer
 
@@ -123,6 +131,7 @@ Wish list, for some day (00-requirements.md, Wish list): borrow a pair of skis a
 Wish list (00-requirements.md, Wish list): props are interactable wherever possible.
 
 - [ ] **The caravan gong:** pick up its mallet (`desert-gong-mallet`) and bang it against the gong (`desert-gong`): it booms and swings back and forth slightly.
+- [ ] **The slit drum:** pick up its beater (`jungle-drum-beater`) and drum on the log (`jungle-slit-drum`), which booms.
 - [ ] **Things on a table:** mugs, loaves and the like as their own small props, to pick up, drink from and use.
 
 ## The world's checklist

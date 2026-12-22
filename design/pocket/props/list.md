@@ -67,21 +67,25 @@ Reference: `village-swamp.jpg`. The swamp has no well because its water is brack
 | Woven-wattle fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
 | + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, handcart, bench, signs | | | shared | |
 
-## Jungle coast
+## Jungle coast (woven matting)
 
-Reference: `village-jungle.jpg`.
+The new set, in the houses' golden-green bamboo, pale matting with coral-red zigzags and giant yellow-edged leaves (`tools/concept/town-props-mesh.json`, shipped 2026-12-22). The old bamboo torch and fence stay beside the new ones.
 
-| Prop | Size | Where | Mesh | Notes |
-|---|---|---|---|---|
-| Outrigger canoe with a lateen sail | 6.0 | dock | own | |
-| Dugout canoe, beached | 4.5 | dock | own | |
-| Bamboo drying rack (empty) | 3.0 | dock, yard | own | A shipped mesh. |
-| Stall under a palm-thatch roof | 3.0 | market | own | |
-| Bamboo fence section | 3.0 | yard | own | Built in code: `src/v2/render/craft-fences.js`, along each field's outline (`render/trades.js`). |
-| Bamboo torch | 2.0 | market, along the ways | own | Takes the place of the forest lantern post. |
-| Hammock slung between two posts | 3.0 | doorstep | own | |
-| Coconut pile | 1.0 | market | own | |
-| + barrel, crate, sack, rope, basket, clay jar, net pile, fish crate, bench, signs | | | shared | |
+| Prop | Size | Where | Notes |
+|---|---|---|---|
+| Rain frog statue (`jungle-rain-frog`) | 2.6 | market | The landmark: she sings the afternoon rain in, and the village leaves her fruit so she keeps singing. |
+| Bamboo spring (`jungle-spring`) | 2.4 | market | Takes the well's place: water piped down from the hills. |
+| Slit drum and its beater (`jungle-slit-drum`, `jungle-drum-beater`) | 2.0, 0.8 | market | Beaten to call the village together. The beater is its own prop, to pick up and drum with (00 "Props you can use"). |
+| Sugarcane press (`jungle-cane-press`) | 2.0 | market | Belongs in a yard: every traveller is given a cup of cane juice. |
+| Leaf-roofed stall (`jungle-leaf-stall`) | 2.8 | market | |
+| Crystal torch (`jungle-crystal-torch`) | 2.2 | market, along the ways | Self-lit crystals whose light swells and fades slowly, never flickers (00 "Town props are all remade"); the game draws both (`src/game/world/prop-glow.js`). |
+| Bamboo torch (`jungle-torch`) | 2.0 | market, shore | The old set's, kept. |
+| Coconut heap, fruit baskets (`jungle-coconut-heap`, `jungle-fruit-baskets`) | 1.1, 1.4 | market, doorstep | |
+| Water gourds (`jungle-gourds`) | 1.2 | doorstep | The jungle's clay jar. |
+| Bamboo fence and gate (`jungle-bamboo-fence`, `jungle-gate`) | 2.5, 1.8 | yard | The handler's pen; the old fence (`jungle-fence`) is kept too. Nothing places the gate yet. |
+| Painted dugout, outrigger canoe (`jungle-painted-dugout`, `jungle-outrigger-canoe`) | 4.5, 5.5 | dock | |
+| Fish traps (`jungle-fish-traps`) | 1.6 | dock | |
+| Hammock between two posts (`jungle-hammock`), bamboo drying rack (`jungle-drying-rack`) | 3.0 | doorstep, dock | |
 
 ## Desert coast (striped tents)
 
