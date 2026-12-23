@@ -115,21 +115,31 @@ export function thornKnot(seed) {
     return best.line
   }
   const climb = (d) => { d.y = Math.max(0.42, d.y) }
+  // A cane's half width as drawn at `t` of its length: straight between the widths `limb` gives its points. Nothing grows there wider.
+  const girth = (line, half, t) => {
+    const runs = line.slice(1).map((p, i) => p.distanceTo(line[i])), width = (i) => half * (1 - Math.pow(i / runs.length, 0.8))
+    let left = t * runs.reduce((a, b) => a + b), i = 0
+    while (i < runs.length - 1 && left > runs[i]) left -= runs[i++]
+    return width(i) + (width(i + 1) - width(i)) * (left / runs[i])
+  }
   const cane = (line, half, thorns, tint) => {
     T.limb(line, half, 0, { ...THORN, tint, shade: (t) => 0.5 + 0.2 * t })
     for (let j = 0; j < thorns; j++) {
-      const t = 0.16 + (0.56 * (j + T.R(0.1, 0.9))) / thorns, p = along(line, t), run = along(line, t + 0.04).sub(along(line, t - 0.04)).normalize()
-      const out = V(T.R(-1, 1), T.R(-0.3, 1), T.R(-1, 1)).cross(run).normalize().addScaledVector(run, 0.35).normalize(), tip = p.clone().addScaledVector(out, T.R(0.2, 0.34) * (1.1 - 0.5 * t))
-      if (p.y > 0.1 && tip.y > 0.05) T.ribbon([p, tip], [0.03, 0], THORNS)
+      const t = 0.12 + (0.5 * (j + T.R(0.1, 0.9))) / thorns, butt = Math.min(0.03, 0.85 * girth(line, half, t)), p = along(line, t), run = along(line, t + 0.04).sub(along(line, t - 0.04)).normalize()
+      const out = V(T.R(-1, 1), T.R(-0.3, 1), T.R(-1, 1)).cross(run).normalize().addScaledVector(run, 0.35).normalize(), tip = p.clone().addScaledVector(out, T.R(0.2, 0.34) * Math.sqrt(butt / 0.03))
+      if (p.y > 0.1 && tip.y > 0.05) T.ribbon([p, tip], [butt, 0], THORNS)
     }
   }
   for (let k = 0; k < 15; k++) {
     const tint = T.pick(CANES), line = roomiest(() => { const a = k * 2.4 + T.R(-0.6, 0.6); return T.crook(toward(a).multiplyScalar(T.R(0.05, 0.35)).setY(-0.1), toward(a, T.R(0.55, 2.4)), T.R(2.1, 2.9), 5, 0.5, climb) })
     cane(line, 0.065, 3, tint)
-    for (let f = 0; f < (k % 2 ? 1 : 2); f++) cane(roomiest(() => {
-      const t = T.R(0.3, 0.65), run = along(line, t + 0.05).sub(along(line, t - 0.05)).normalize(), side = V(T.R(-1, 1), T.R(-1, 1), T.R(-1, 1)).cross(run).normalize()
-      return T.crook(along(line, t), run.applyAxisAngle(side, T.R(0.6, 1.2)), T.R(1.1, 1.7), 4, 0.5, climb)
-    }), 0.036, 4, tint)
+    for (let f = 0; f < (k % 2 ? 1 : 2); f++) {
+      const t = T.R(0.3, 0.6), run = along(line, t + 0.05).sub(along(line, t - 0.05)).normalize()
+      cane(roomiest(() => {
+        const side = V(T.R(-1, 1), T.R(-1, 1), T.R(-1, 1)).cross(run).normalize()
+        return T.crook(along(line, t), run.clone().applyAxisAngle(side, T.R(0.6, 1.2)), T.R(1.1, 1.7), 4, 0.5, climb)
+      }), Math.min(0.036, 0.95 * girth(line, 0.065, t)), 4, tint)
+    }
   }
   return T.finish()
 }

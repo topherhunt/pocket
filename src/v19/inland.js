@@ -4,6 +4,7 @@ import { distances, pieces } from './grid.js'
 
 const DESERT = 3, SWAMP = 4
 const INSIDE = 48 // how far (m) from any other sector all of it stays: further than a sector's margin
+const STRIP = [2.5, 6] // how wide (m) the ground lowered along a bank or shore is at the least, and how much more at the most
 const C = 4 // the cells of the coarse net a river is routed over (2 m)
 const RIVERS = [2, 3, 5, 6, 9], OASES = [0, 1, 4, 6, 8] // the sectors that get a river, and those whose desert gets an oasis; no other desert holds water
 const LAKE = { most: 2, apart: 170, half: [11, 19], oasis: [9, 13], fall: 5, dry: 0.35, shelf: 1.6, drop: 1.3, bed: [2.3, 4.2], brim: 0.4 } // lakes: how many a sector, how far apart, half their width, an oasis's, the most the ground may differ about one (m), how far its water lies under its lowest shore, its shelf to wade, the drop past that, its bed's depth, and its shore's height over the water
@@ -18,7 +19,8 @@ export function inland(G, world, core, RES) {
   for (let c = 0; c < m; c++) { const k = mid(c); g[c] = y[k]; if (!core(X(k), Q(k))) off[c] = world.coast(X(k), Q(k)) > 0 ? 1 : 0; if (room[k] >= 0 && G.biome[room[k]] === SWAMP) bog[c] = 1 }
   const dOff = distances(off, cw, ch).d, dBog = distances(bog, cw, ch).d, far = (INSIDE / (C * RES)) ** 2, fen = (24 / (C * RES)) ** 2
   for (let c = 0; c < m; c++) ok[c] = dOff[c] > far && dBog[c] > fen && room[mid(c)] !== -2 ? 1 : 0
-  const made = { lakes: [], river: null }, laid = new Uint8Array(n), seg = new Int32Array(n).fill(-1)
+  const made = { lakes: [], river: null }, laid = new Uint8Array(n), seg = new Int32Array(n).fill(-1), under = new Uint8Array(n), cut = new Int32Array(n) // cut: the reach or lake each cell of ground was moved for
+  const wide = (k) => STRIP[0] + STRIP[1] * clamp(0.5 + 0.8 * noise2(X(k) / 7, Q(k) / 7, S + 530) + 0.3 * noise2(X(k) / 2.5, Q(k) / 2.5, S + 531), 0, 1)
   const own = y.findIndex((_, k) => core(X(k), Q(k))), sector = world.sectorAt(X(own), Q(own))
   const way = RIVERS.includes(sector) ? route() : null
   if (way) river(way)
@@ -105,11 +107,11 @@ export function inland(G, world, core, RES) {
         const c = cell2(x / 2.3, z / 2.3, S + 513), deep = clamp(lerp(...RIVER.bed, clamp(0.5 + 0.8 * noise2(i / 30, 5, S + 514), 0, 1)) + 1.1 * (((c[2] >>> 8) & 255) / 255 - 0.5), RIVER.bed[0], 4.4)
         if (y[k] < lv - deep) { wl[k] = lv > 0.07 ? lv : 0; laid[k] = 1; continue }
         y[k] = lv - (steep[side][i] ? Math.max(RIVER.sunk, deep * smoothstep(0, RIVER.drop, inn)) : lerp(0.25, deep, smoothstep(RIVER.shelf, RIVER.shelf + RIVER.drop, inn))); wl[k] = lv; laid[k] = inn > RIVER.shelf + RIVER.drop * 0.45 ? 2 : 1
-        seg[k] = part[i] * 4 + (steep[side][i] ? 2 + side : 0)
+        if (steep[side][i]) seg[k] = part[i] * 4 + 2 + side; else under[k] = 1
       } else {
         const up = -inn, low = lv + 0.3 + 0.1 * noise2(x / 4, z / 4, S + 515) + 0.32 * up
-        if (up <= RIVER.bank) { if (steep[side][i]) { if (up <= 0.6) { y[k] = lv - RIVER.sunk; wl[k] = lv; laid[k] = 1; seg[k] = part[i] * 4 + 2 + side } } else { y[k] = clamp(y[k], lv + 0.25, low); laid[k] = 1; seg[k] = part[i] * 4 } }
-        else if (!steep[side][i] && y[k] > low && y[k] - lv < RIVER.cut + 2) y[k] = low
+        if (up <= RIVER.bank) { if (steep[side][i]) { if (up <= 0.6) { y[k] = lv - RIVER.sunk; wl[k] = lv; laid[k] = 1; seg[k] = part[i] * 4 + 2 + side } } else { if (y[k] > low || y[k] < lv - 0.3) cut[k] = 1 + part[i]; y[k] = clamp(y[k], lv + 0.25, low); laid[k] = 1 } }
+        else if (!steep[side][i] && up < wide(k) && y[k] > low && y[k] - lv < RIVER.cut + 2) { y[k] = low; cut[k] = 1 + part[i] }
       }
     }
     // Drawn every 2 m, and at each fall from its lip to its foot half a metre on.
@@ -157,10 +159,11 @@ export function inland(G, world, core, RES) {
         if (y[o] > s.level + (s.desert ? 9 : LAKE.fall)) { wall.add(o); continue } // a cliff's foot stands in the water
         if (inn > 0) {
           const bed = clamp(lerp(...LAKE.bed, smoothstep(LAKE.shelf, 9, inn)) + 0.4 * noise2(x / 5, z / 5, S + 521), 2.25, 4.6)
-          y[o] = s.level - (inn < LAKE.shelf ? lerp(0, 0.8, inn / LAKE.shelf) : lerp(0.8, bed, smoothstep(LAKE.shelf, LAKE.shelf + LAKE.drop, inn))); wl[o] = s.level; laid[o] = inn > LAKE.shelf + 0.5 ? 2 : 1
+          y[o] = s.level - (inn < LAKE.shelf ? lerp(0, 0.8, inn / LAKE.shelf) : lerp(0.8, bed, smoothstep(LAKE.shelf, LAKE.shelf + LAKE.drop, inn))); wl[o] = s.level; laid[o] = inn > LAKE.shelf + 0.5 ? 2 : 1; under[o] = 1
         } else {
           const up = -inn, low = s.level + 0.15 + 0.3 * up + 0.12 * noise2(x / 4, z / 4, S + 522)
-          if (up < 2) { y[o] = clamp(y[o], s.level + 0.05 + 0.15 * up, low); laid[o] = 1 } else if (y[o] > low) y[o] = lerp(low, y[o], smoothstep(5, 10, up) * 0.5)
+          if ((y[o] > low && up < Math.max(2, wide(o))) || (up < 2 && y[o] < s.level - 0.3)) cut[o] = 1000 + made.lakes.length
+          if (up < 2) { y[o] = clamp(y[o], s.level + 0.05 + 0.15 * up, low); laid[o] = 1 } else if (cut[o] === 1000 + made.lakes.length) y[o] = low
         }
       }
       made.lakes.push({ x: s.x, z: s.z, level: s.level, half: s.half, oasis: s.desert })
@@ -172,17 +175,15 @@ export function inland(G, world, core, RES) {
     return half - Math.hypot(u / 1.25, v) + 0.24 * half * noise2(x / 15, z / 15, S + 523) + 0.8 * noise2(x / 5, z / 5, S + 524)
   }
 
-  /** Rooms are parted where deep water runs through them, each half of it going with its nearer bank; the river's walled banks and its reaches between falls are rooms of their own. */
+  /** Rooms are parted where water runs through them, each half of its bed going with the nearer bank, never with a cliff that stands in it. The river's walled banks, and the ground moved for each reach and lake, are rooms of their own, so that the land above may stand over them in a ledge. */
   function split() {
-    const was = room.slice()
-    const named = (k) => (seg[k] >= 0 && (seg[k] & 3) >= 2 ? -10 - seg[k] : seg[k] >= 0 ? was[k] + (seg[k] >> 2) * 1e7 : was[k])
-    const dry = Uint8Array.from(was, (r, k) => (r >= 0 && laid[k] !== 2 ? 1 : 0)), P = pieces(w, h, (k) => dry[k] === 1, (a, b) => named(a) === named(b) || (seg[a] < 0) !== (seg[b] < 0) && was[a] === was[b] && !(seg[a] >= 0 && (seg[a] & 3) >= 2) && !(seg[b] >= 0 && (seg[b] & 3) >= 2))
-    const D = distances(dry, w, h), first = new Map(), bio = [], id = new Int32Array(P.size.length).fill(-1), big = new Map()
-    for (let k = 0; k < n; k++) if (P.of[k] >= 0) { const p = P.of[k]; if (id[p] >= 0) continue; id[p] = 0; const walled = seg[k] >= 0 && (seg[k] & 3) >= 2, r = was[k]; first.set(p, { r, walled }); if (!walled && !(P.size[big.get(r)] >= P.size[p])) big.set(r, p) }
-    const near = new Uint8Array(P.size.length)
-    for (let k = 0; k < n; k++) if (laid[k] && P.of[k] >= 0) near[P.of[k]] = 1
-    for (const [p, { r, walled }] of first) id[p] = (big.get(r) === p && !walled) || !near[p] ? r : G.count + bio.push(G.biome[r]) - 1
-    for (let k = 0; k < n; k++) { if (was[k] < 0) continue; const o = laid[k] === 2 ? D.near[k] : k; if (laid[k] || near[P.of[o]]) room[k] = id[P.of[o]] }
+    const was = room.slice(), walled = (k) => seg[k] >= 0, named = (k) => (walled(k) ? -10 - seg[k] : cut[k] ? cut[k] * 1e7 : was[k]), own = (k) => walled(k) || cut[k] > 0
+    const dry = Uint8Array.from(was, (r, k) => (r >= 0 && laid[k] !== 2 && !under[k] ? 1 : 0)), P = pieces(w, h, (k) => dry[k] === 1, (a, b) => named(a) === named(b))
+    const D = distances(dry.map((v, k) => (v && laid[k] ? 1 : 0)), w, h), first = new Map(), bio = [], id = new Int32Array(P.size.length), big = new Map(), near = new Uint8Array(P.size.length)
+    for (let k = 0; k < n; k++) { const p = P.of[k]; if (p >= 0 && !first.has(p)) { first.set(p, k); if (!own(k) && !(P.size[big.get(was[k])] >= P.size[p])) big.set(was[k], p) } }
+    for (let k = w; k < n - w; k++) if (laid[k] || under[k] || cut[k]) for (const o of [k, k - 1, k + 1, k - w, k + w]) if (P.of[o] >= 0) near[P.of[o]] = 1
+    for (const [p, k] of first) id[p] = own(k) || (near[p] && big.get(was[k]) !== p) ? G.count + bio.push(G.biome[was[k]]) - 1 : was[k]
+    for (let k = 0; k < n; k++) { if (was[k] < 0) continue; const o = dry[k] ? k : D.near[k]; if (!dry[k] || near[P.of[o]]) room[k] = id[P.of[o]] }
     for (let k = 0; k < n; k++) if (laid[k]) G.still[k] = 1
     G.biome = Uint8Array.from([...G.biome, ...bio]); G.count += bio.length
   }

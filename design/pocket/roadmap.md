@@ -87,10 +87,10 @@ The new style is the forest set's: colour, paint and fat shapes. About half of a
 
 Soon after the terrain is locked (00-requirements.md "Leafy and needly trees are cut from solid sheets", "Which plants stand"). The method and the 29 trees built are in [flora/ragged-trees.md](flora/ragged-trees.md), to be seen in `models.html?batch=24`. v17 and v18 plant only stand-ins (`src/v18/plant.js`).
 
-- [x] **Topher picks the trees of each biome** (00-requirements.md "The trees of each biome"; `BIOME_TREES` in `src/props/nature.js`). Five candidates are still undecided.
+- [x] **Topher picks the trees of each biome** (00-requirements.md "The trees of each biome"; `BIOME_TREES` in `src/props/nature.js`).
 - [ ] **Measure the picks on the headset**, in a grove, before planting widely: each is a draw call per shape up close.
 - [ ] **Give each pick its far card**, a 2-triangle card in the shared pool; the mossy claw needs four, one for each moss state.
-- [ ] **Plant them in v18** in place of the stand-ins, with the approved plants: the palm on beaches and all through the jungle, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
+- [ ] **Plant them in v18** in place of the stand-ins, with the approved plants: the plantain palm on shores, the cactuses and the Joshua tree in the desert and canyon. The older client at `/` still plants the discarded species (`src/game/world/foliage-art.js`).
 - [ ] **Fill the jobs the discarded plants had**, or drop them: see "Verdicts" in [flora/species.md](flora/species.md).
 
 ## The game content placer

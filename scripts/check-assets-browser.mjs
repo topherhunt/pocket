@@ -38,7 +38,7 @@ const assets = assetIndex(process.cwd())
 const pick = (test, what) => { const a = assets.find(test); if (!a) throw new Error(`check-assets-browser: no ${what} to open`); return a }
 const building = pick((a) => a.kind === 'building' && a.view && a.dense && a.front, 'meshed building')
 const creature = pick((a) => a.view?.vat, 'roster creature')
-const plant = pick((a) => a.id === 'palm-proc', 'palm')
+const plant = pick((a) => a.id === 'joshua-proc', 'Joshua tree')
 const person = pick((a) => a.card === 'front', 'person')
 
 if (!process.env.ASSETS_BASE) {
@@ -205,7 +205,7 @@ try {
   const clipsBox = await rect('.qa-clips'), creatureSide = await rect('.qa-head')
   check(cols === 3 && creatureSide.left >= clipsBox.right, `${creature.id}'s clips run three to a row beside the sidebar`, `${cols} columns`)
   const plantLod = await open(plant, 'lod0')
-  check(/^LOD0: 640 triangles · 128 px tiles/.test(plantLod), `${plant.id}'s LOD0 gives its triangles`, plantLod)
+  check(/^LOD0: 1,572 triangles · 128 px tiles/.test(plantLod), `${plant.id}'s LOD0 gives its triangles`, plantLod)
   const plantCard = await open(plant, 'card')
   check(/^far card, spun: 2 triangles/.test(plantCard), `${plant.id}'s far card is its spun card`, plantCard)
   const personCard = await open(person, 'card')

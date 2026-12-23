@@ -118,15 +118,15 @@ export function starTree(seed) {
   return T.finish()
 }
 
-/** A plantain: a stout green stem and a fountain of paddle leaves, each torn to its rib here and there. */
+/** A plantain: a stout green stem drawn in to a point, and out of that a fountain of paddle leaves, each torn to its rib here and there. */
 export function plantain(seed) {
   const T = new Tree(seed)
-  const n = 9, stem = [V(0, -0.2, 0), V(0, 1.45, 0), V(0.05, 2.9, 0)]
-  T.wood(stem, [0.24, 0.18, 0.13], { layer: LAYER.FLORA_PALM_BARK, tint: [0.72, 0.85, 0.42], sides: 7, shade: (t) => 0.7 + 0.25 * t, skirt: [0.8, 0.34] })
+  const n = 9, stem = [V(0, -0.2, 0), V(0, 1.45, 0), V(0.05, 2.85, 0), V(0.055, 3.07, 0)]
+  T.wood(stem, [0.24, 0.18, 0.125, 0.025], { layer: LAYER.FLORA_PALM_BARK, tint: [0.72, 0.85, 0.42], sides: 7, shade: (t) => 0.7 + 0.25 * t, skirt: [0.8, 0.34] })
   const turn = T.R(0, 6.28)
   for (let k = 0; k < n; k++) {
-    const a = turn + k * 2.4, o = toward(a), s = V(-o.z, 0, o.x), rise = 0.75 + (0.9 * k) / n, long = T.R(2.4, 3.2), wide = long * T.R(0.15, 0.19), roll = T.R(-0.35, 0.35)
-    const at = (t) => stem[2].clone().addScaledVector(o, long * (0.82 * t - 0.06 * t * t) / Math.sqrt(1 + rise * 0.5)).add(V(0, long * (rise * t - (0.78 + 0.25 * rise) * t * t), 0))
+    const a = turn + k * 2.4, o = toward(a), s = V(-o.z, 0, o.x), rise = 0.75 + (0.9 * k) / n, long = T.R(2.4, 3.2), wide = long * T.R(0.15, 0.19), roll = T.R(-0.35, 0.35), root = stem[2].clone().lerp(stem[3], (0.7 * k) / n)
+    const at = (t) => root.clone().addScaledVector(o, long * (0.82 * t - 0.06 * t * t) / Math.sqrt(1 + rise * 0.5)).add(V(0, long * (rise * t - (0.78 + 0.25 * rise) * t * t), 0))
     T.ribbon([at(0), at(0.12), at(0.22), at(0.36)], [0.05, 0.036, 0.018, 0], { layer: LAYER.FLORA_PALM_BARK, tint: [0.75, 0.95, 0.4], shade: () => 0.5 })
     // A row every eighth of the blade; a torn row steps in to near the rib, so each lap of leaf hangs on its own.
     const N = 7, pts = [], uv = [], sh = [], tris = [], put = (p, u, v, q) => { pts.push(p); uv.push([u, v]); sh.push(q); return pts.length - 1 }

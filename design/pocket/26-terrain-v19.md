@@ -9,6 +9,7 @@ v18's ten sectors, with rivers, lakes and oases laid in them and a rugged sea be
 - **Oasis**, in sectors 0, 1, 4, 6 and 8 (`OASES`): near the middle of the sector's desert, 9 to 13 m in radius, ringed by palms and a strip of grass. No other desert holds a lake.
 - **Lake**: two to a sector, the oasis counted, 11 to 19 m in radius and at least 170 m apart, preferring a cliff on one side. The ground round it is brought to one level.
 - **River**, in sectors 2, 3, 5, 6 and 9 (`RIVERS`): 5 to 8 m wide with 2.2 to 3.9 m of water, 460 to 620 m long. It starts in a cleft at the foot of a cliff of 7 m or more, takes the cheapest way down to the sea with a sideways sway, and never runs uphill. Where the land drops too fast for a gentle bed it falls, 4.6 m at least at a time, so there is no steep walkable-looking bed. Where a cliff stands beside it, the cliff's foot is 2.1 m under water: a dry ledge there is too narrow for the finished rock to keep walkable. It keeps 48 m from other sectors, so a river cannot cross a border.
+- **Banks**: ground lowered beside water is a room of its own, 2.5 to 8.5 m wide (`STRIP`), so the land above it stands over it in a ledge. In one room with that land, its floor would be held low at the water and high behind, and could only tip too steep to walk.
 - **Crossings**: a river parts rooms, so the path graph offers logs (to 15 m) and planks (to 26 m) between low banks, and ropes and arches where the banks are high. They are kept only where they save enough walking, as every link is.
 
 ## Rivers

@@ -1,4 +1,4 @@
-// Bakes v19 sectors on Modal, each in its own container, all at once, and checks them there: node scripts/v19-cloud.mjs [--test] <sector ...>
+// Bakes v19 sectors on Modal, each in its own container, all at once, and checks them there: node scripts/v19-cloud.mjs [--test] <sector ...>, or --solve alone to stop once all ten are solved and stitched, so the plan can be looked at before anything is baked
 // Every sector whose solve is not kept is solved there first, and the ten are stitched together here (v19-stitch.mjs), since a bake lays its neighbours' ground over its margin.
 // With --test the packs land in public/world-v19/t<N>, without layers, and the shipped ones are left alone. Else they land in public/world-v19/s<N>, and their layers in public/world-v19/layers/s<N>, as a bake on this machine leaves them, byte for byte (design/pocket/23-terrain-v17.md, In the cloud). It spends real money: $0.03 to $0.10 a sector, about $0.65 for all ten (`modal billing rates`, 4 cores).
 import { spawn } from 'node:child_process'
@@ -8,8 +8,8 @@ import { sources, fresh, DIR } from './v19-kept.mjs'
 import { SOLVE, PATCH } from './v19-solve.mjs'
 import { makeWorld, SECTORS } from '../src/v19/world.js'
 
-const test = process.argv.includes('--test'), sectors = process.argv.slice(2).filter((a) => a !== '--test').map(Number), pack = (s) => `${test ? 't' : 's'}${s}`
-if (!sectors.length || sectors.some((s) => !Number.isInteger(s) || s < 0 || s > 9)) throw new Error('v19-cloud: name the sectors to bake, 0 to 9')
+const test = process.argv.includes('--test'), plan = process.argv.includes('--solve'), sectors = process.argv.slice(2).filter((a) => !a.startsWith('--')).map(Number), pack = (s) => `${test ? 't' : 's'}${s}`
+if ((plan ? sectors.length || test : !sectors.length) || sectors.some((s) => !Number.isInteger(s) || s < 0 || s > 9)) throw new Error('v19-cloud: name the sectors to bake, 0 to 9')
 const root = new URL('../', import.meta.url).href, runs = ['v19-bake', 'v19-former', 'v19-painter', 'v19-layers', 'v19-layerer', 'check-v19-walk', 'check-v19-shape', 'check-v19-ladders'].map((f) => `scripts/${f}.mjs`)
 const need = (list) => ['package.json', ...[...list.reduce((seen, f) => sources(root + f, seen), new Set())].map((f) => f.slice(root.length)).sort()], files = need([...runs, 'scripts/v19-border.mjs', 'scripts/v19-finish.mjs']) // the bake imports those two as it goes, where sources() does not see it
 spawn('caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' }).unref() // Modal cancels every job once this Mac has slept a minute or two
@@ -43,6 +43,8 @@ if (stale.length) {
   if (code || lost.length || left.length) throw new Error(`v19-cloud: not solved: ${left.join(', ') || 'none'}; the run ended with ${code}`)
 }
 if (all.some((s) => !fresh(`s${s}-seam`, PATCH, ['1'])) && (await over(spawn('node', ['--max-old-space-size=3500', 'scripts/v19-stitch.mjs'], { stdio: 'inherit' })))) throw new Error('v19-cloud: the sectors could not be stitched')
+
+if (plan) { rmSync(KEPT, { recursive: true, force: true }); rmSync(JOBS, { force: true }); process.exit() }
 
 let bad = 0
 const { code, lost } = await there(jobs, (id, code, seconds, tail) => {

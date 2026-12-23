@@ -1,5 +1,6 @@
 // The ragged trees keep the rules of design/pocket/flora/ragged-trees.md: `node scripts/check-ragged-trees.mjs`
 import assert from 'node:assert/strict'
+import THREE from '../src/three-instance.js'
 import { RAGGED_TREES } from '../src/props/ragged/index.js'
 import { MOSS_STATES, shownIndex } from '../src/props/ragged/moss.js'
 
@@ -102,6 +103,24 @@ for (const [id, bare] of [['pine-ragged-white', 'pine-ragged'], ['pine-scots-whi
 {
   const g = RAGGED_TREES.find((t) => t.id === 'thorn-knot').build(), p = g.attributes.position, under = Array.from({ length: p.count }, (_, i) => i).filter((i) => p.getY(i) < 0), joined = new Set()
   g.index.array.forEach((i, k) => { if (k % 3 === 2) joined.add(i) })
+  // Each ribbon is one run of joined vertices, two a point; its girth where another starts is the wider's to give.
+  const ribbons = [], at = g.index.array, V = (i) => new THREE.Vector3().fromBufferAttribute(p, i), half = (i) => Math.abs(g.attributes.uvProj.getX(i))
+  for (let t = 0; t < at.length; t += 3) {
+    const last = ribbons.at(-1), c = [at[t], at[t + 1], at[t + 2]]
+    if (last && c.some((i) => last.has(i))) c.forEach((i) => last.add(i)); else ribbons.push(new Set(c))
+  }
+  // A point's two vertices stand either side of it, a tip's one on it.
+  const lines = ribbons.map((r) => Object.values(Object.groupBy(r, (i) => g.attributes.uvProj.getY(i))).map((pair) => ({ at: pair.reduce((sum, i) => sum.add(V(i)), new THREE.Vector3()).divideScalar(pair.length), half: half(pair[0]) })))
+  let grown = 0
+  lines.forEach((line, n) => {
+    const from = line[0]
+    if (from.at.y < 0) return
+    const hosts = lines.slice(0, n).flatMap((host) => host.slice(1).map((b, i) => { const a = host[i], run = b.at.clone().sub(a.at), t = Math.min(1, Math.max(0, from.at.clone().sub(a.at).dot(run) / run.lengthSq())); return { off: a.at.clone().addScaledVector(run, t).distanceTo(from.at), half: a.half + (b.half - a.half) * t } })).filter((h) => h.off < 1e-3)
+    assert.ok(hosts.length > 0, 'every thorn and fork starts on a cane')
+    assert.ok(hosts.some((h) => from.half <= h.half + 1e-4), `a thorn or fork ${from.half.toFixed(3)} m in half width is no wider than its cane, ${hosts.map((h) => h.half.toFixed(3))}`)
+    grown++
+  })
+  assert.ok(grown > 100, `thorns and forks were measured: ${grown}`)
   assert.ok(under.length > 0 && under.every((i) => !joined.has(i)), 'only the butts of the thorn knot\'s canes are under the ground')
 }
 process.exit(failed ? 1 : 0)

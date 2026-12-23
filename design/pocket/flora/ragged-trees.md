@@ -1,6 +1,6 @@
 # Ragged trees
 
-Trees whose ragged outline is cut in geometry, by the method of Aurora's two pines (`aurora-game/design/55-ragged-trees.md`). The code is `src/props/ragged/`, one file per biome group and a list in `index.js`; see them all in `models.html?batch=24`. 29 trees are built: 11 are picked for a biome (`BIOME_TREES` in `src/props/nature.js`, stage `picked`), five are candidates he has neither picked nor turned down, and 13 he turned down stand under Discarded Props (`discarded` in the list); nothing plants any of them, and none has been measured on the headset. The green sheet in that view is ground level.
+Trees whose ragged outline is cut in geometry, by the method of Aurora's two pines (`aurora-game/design/55-ragged-trees.md`). The code is `src/props/ragged/`, one file per biome group and a list in `index.js`; see them all in `models.html?batch=24`. 29 trees are built: 12 are picked for a biome (`BIOME_TREES` in `src/props/nature.js`, stage `picked`), and 17 he turned down stand under Discarded Props (`discarded` in the list); nothing plants any of them, and none has been measured on the headset. The green sheet in that view is ground level.
 
 ## How one is made
 
@@ -10,7 +10,7 @@ Trees whose ragged outline is cut in geometry, by the method of Aurora's two pin
 - **Covered leaves are darker.** `Tree.shadow` dims each leaf vertex by how much of the sky the other domes hide from it; the banyan, kapok and stilt mangrove use it. It is baked into the vertex colours, so it costs nothing to draw.
 - **Bark is dark.** Texture tints sit around 0.45 to 0.75; only the plantain's green stem is lighter.
 - **Bare limbs, stilt roots, vines and thorns are ribbons**: a crooked strip of quads, two triangles a segment, each turned about its own axis to face the camera. A root wall costs a quarter or less of what tubes would. `createPropMaterial(tex, { vertexColors: true, limbTurn: true })` turns them and lights them as if round.
-- **Branches end in a point**: a limb's last half width is 0, an oak's under a dome centred over it.
+- **Branches end in a point**: a limb's last half width is 0, an oak's under a dome centred over it. A thorn or fork starts no wider than the branch is there.
 - **Moss is the same ragged sheet hung downward** from a limb.
 - **The mossy claw is four trees in one mesh** (`moss.js`): each moss vertex says which half of the moss it belongs to (`aMoss`), each instance which halves it hides (`aMossHide`, 0 to 3), and `createPropMaterial`'s `mossHalves` folds hidden moss to a point. Full, A hidden, B hidden and bare show 992, 750, 753 and 511 triangles, all in one InstancedMesh and one draw call; hidden moss still costs its vertices. Each state needs its own far card picture (`shownIndex`). `models.html` shows the four side by side.
 - **One tree is one geometry**, so an `InstancedMesh` of one shape and one draw call, and far off a 2-triangle card that spins to face her.
@@ -38,15 +38,14 @@ At most 1,000 triangles a tree, or 1,500 for one marked `giant`; each lower tier
 
 ## The trees
 
-| Biome | Picked | Undecided | Turned down |
-|---|---|---|---|
-| Forest | Aurora's ragged pine and Scots pine; ragged oak | copper oak: the oak from another seed, tinted | |
-| Snow | both pines with painted snow | two bare bristlecones | |
-| Canyon | half-dead juniper, thorn knot, and the flora bank's Joshua tree | old juniper | wind juniper, thorn fountain |
-| Desert | thorn knot, the mossy claw with all its moss hidden, and the flora bank's candelabra cactus | | |
-| Swamp | mossy claw, all four states mixed evenly; stilt mangrove | | crookback, gallows, hag, bare claw, drowned cypress, mangrove wall, dead mangrove tangle, walking mangrove |
-| Jungle | kapok giant (21 m), banyan | plantain | pagoda tree, rain tree, star tree |
-
-The flora bank's palm stands on shores everywhere but the snow.
+| Biome | Picked | Turned down |
+|---|---|---|
+| Forest | Aurora's ragged pine and Scots pine; ragged oak | copper oak |
+| Snow | both pines with painted snow | two bare bristlecones |
+| Canyon | half-dead juniper, thorn knot, and the flora bank's Joshua tree | old juniper, wind juniper, thorn fountain |
+| Desert | thorn knot, the mossy claw with all its moss hidden, and the flora bank's candelabra cactus | |
+| Swamp | mossy claw, all four states mixed evenly; stilt mangrove | crookback, gallows, hag, bare claw, drowned cypress, mangrove wall, dead mangrove tangle, walking mangrove |
+| Jungle | kapok giant (21 m), banyan | pagoda tree, rain tree, star tree |
+| Coast | plantain palm (`jungle-plantain`), on every shore but the snow's, sea and oasis alike | the flora bank's palm |
 
 The swamp keeps mangroves (`../00-requirements.md` "Water and trees all around you in the swamp").

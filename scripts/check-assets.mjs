@@ -48,8 +48,8 @@ check(Object.keys(kinds).sort().join() === 'building,creature,discarded,item,nat
 
 // Topher's rulings on where things go and which plants he approved (design/pocket/00-requirements.md "One committed asset browser").
 const misplaced = Object.entries({
-  nature: ['palm-proc', 'joshua-proc', 'candelabra-1', 'gulletwort-3', 'snapjaw-1', 'wellbarrel-1', 'stonecup-1', 'trumpetbloom-1', 'flamebract-1', 'fiddlecrown-1', 'stripeleaf-1', 'padlily-1', 'fern', 'boulder', 'crystal-cluster', 'nest-bird', ...RAGGED_TREES.filter((t) => !t.discarded).map((t) => t.id)],
-  discarded: ['mangrove-3', 'strangler-proc', 'lanternfruit-4', 'juniper-2', 'bristlecone-1', 'antlerbush-1', 'mistpuff-1', 'saltspire-4', 'snowcandle-1', 'oak-proc', 'drowned-1', 'dead-crookback', 'dead-gallows', 'dead-hag', 'dead-claw', 'mangrove-wall', 'mangrove-tangle', 'jungle-pagoda', 'jungle-rain', 'jungle-star', 'thorn-fountain', 'juniper-wind', 'mangrove-walker', 'dead-cypress'],
+  nature: ['joshua-proc', 'candelabra-1', 'gulletwort-3', 'snapjaw-1', 'wellbarrel-1', 'stonecup-1', 'trumpetbloom-1', 'flamebract-1', 'fiddlecrown-1', 'stripeleaf-1', 'padlily-1', 'fern', 'boulder', 'crystal-cluster', 'nest-bird', ...RAGGED_TREES.filter((t) => !t.discarded).map((t) => t.id)],
+  discarded: ['mangrove-3', 'strangler-proc', 'lanternfruit-4', 'juniper-2', 'bristlecone-1', 'antlerbush-1', 'mistpuff-1', 'saltspire-4', 'snowcandle-1', 'oak-proc', 'drowned-1', 'dead-crookback', 'dead-gallows', 'dead-hag', 'dead-claw', 'mangrove-wall', 'mangrove-tangle', 'jungle-pagoda', 'jungle-rain', 'jungle-star', 'thorn-fountain', 'juniper-wind', 'mangrove-walker', 'dead-cypress', 'palm-proc', 'oak-copper', 'bristlecone-bare-a', 'bristlecone-bare-b', 'juniper-old'],
   building: ['vault-gem-door', 'portal-split-hex'],
   item: ['builder-relic', 'coin-pile', 'flask', 'egg', 'carrot'],
 }).flatMap(([kind, ids]) => ids.filter((id) => byId.get(id)?.kind !== kind).map((id) => `${id} is ${byId.get(id)?.kind}, not ${kind}`))

@@ -13,7 +13,7 @@ import { ROCK_DEFAULTS, buildRock } from './rock.js'
 
 // The flora bank's species (public/flora/): Topher's verdict on each is its kind. A discarded one is kept only for its contours; none may be planted in the game he is building.
 const FLORA = {
-  'palm-proc': ['nature', 'tree', 'Palm'],
+  'palm-proc': ['discarded', 'tree', 'Palm'],
   'joshua-proc': ['nature', 'tree', 'Joshua tree'],
   'drowned-1': ['discarded', 'tree', 'Drowned tree'],
   'candelabra-1': ['nature', 'tree', 'Candelabra cactus'],
@@ -38,7 +38,7 @@ const FLORA = {
   'saltspire-4': ['discarded', 'tree', 'Saltspire'],
 }
 
-/** The trees Topher picked for each biome (design/pocket/00-requirements.md "The trees of each biome"). The desert's claw trees are all in the mossless state, the swamp's an even mix of the four (ragged/moss.js). Palms stand on shores, whatever the biome but snow. */
+/** The trees Topher picked for each biome (design/pocket/00-requirements.md "The trees of each biome"). The desert's claw trees are all in the mossless state, the swamp's an even mix of the four (ragged/moss.js). The coast's stands on every biome's shore but the snow's, and round the desert's oases. */
 export const BIOME_TREES = {
   desert: ['candelabra-1', 'thorn-knot', 'dead-claw-mossy'],
   canyon: ['joshua-proc', 'juniper-spire', 'thorn-knot'],
@@ -46,6 +46,7 @@ export const BIOME_TREES = {
   jungle: ['jungle-banyan', 'jungle-kapok'],
   snow: ['pine-ragged-white', 'pine-scots-white'],
   swamp: ['dead-claw-mossy', 'mangrove-stilt'],
+  coast: ['jungle-plantain'],
 }
 const picked = (id) => Object.keys(BIOME_TREES).filter((biome) => BIOME_TREES[biome].includes(id))
 
