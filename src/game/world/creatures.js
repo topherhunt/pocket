@@ -1,4 +1,6 @@
-// Wild creatures and guardians as real roster meshes (src/v2/render/wild-creatures.js): LOD0 InstancedMesh per species, then a heading card in the shared pool. PocketGame steps the wild; this only draws it.
+// Wild creatures and guardians as real roster meshes (src/v2/render/wild-creatures.js): LOD0 InstancedMesh per species, then marionettes in one call, then nothing. PocketGame steps the wild; this only draws it.
+import { CreatureCards } from '../../v2/render/creature-cards.js'
+import { loadMarionettes } from '../../v2/render/marionettes.js'
 import { WildCreatures, loadRoster } from '../../v2/render/wild-creatures.js'
 import { CLEARING } from '../../pocket/clearing.js'
 import { timeOf } from '../../pocket/wild-world.js'
@@ -47,27 +49,22 @@ export function trainerExtras(trainers, ground, drawnNear) {
 
 /** Every roster form photographed into the shared pool with no world behind it: what the deploy's card bake records (debug/bake-cards.js). */
 export async function bakeRosterCards({ scene, renderer }) {
-  const world = { creatures: [], byId: new Map(), height: () => 0, update() {}, onEncounter() {}, onSense() {} }
-  const wc = new WildCreatures(scene, world, await loadRoster(), { cards: sharedCardsFor(scene), extras: [] })
-  wc.bakeCards(renderer)
-  wc.bakeAll()
-  return wc
+  const assets = await loadRoster(), cards = new CreatureCards(renderer, sharedCardsFor(scene), assets)
+  for (const form of Object.keys(assets.roster.forms)) cards.picture(form)
 }
 
-/** `{ update(dt, you), dispose(), wc }`: `you` is { x, z, yaw } at her feet. */
+/** `{ update(dt, you), dispose(), wc, cards }`: `you` is { x, z, yaw } at her feet, `cards` the creatures' still pictures (creature-cards.js). */
 export async function mountCreatures({ THREE, scene, renderer, game, drawM }) {
-  const assets = await loadRoster()
-  const cards = sharedCardsFor(scene)
+  const [assets, marionettes] = await Promise.all([loadRoster(), loadMarionettes()])
   const wild = game.wild
   const world = { get creatures() { return wild.creatures }, get byId() { return wild.byId }, height: wild.height, update() {}, onEncounter() {}, onSense() {} }
   const near = { x: 0, z: 0 }
   const drawn = (g) => Math.hypot(g.x - near.x, g.z - near.z) <= drawM
   const extras = [guardianExtras(game.guardians, game.ground, drawn), trainerExtras(game.trainers, game.ground, drawn)]
-  const wc = new WildCreatures(scene, world, assets, { cards, extras })
-  wc.bakeCards(renderer)
-  wc.bakeAll()
+  const wc = new WildCreatures(scene, world, assets, { marionettes, extras })
   return {
     wc,
+    cards: new CreatureCards(renderer, sharedCardsFor(scene), assets),
     update(dt, you, camera) {
       near.x = you.x
       near.z = you.z

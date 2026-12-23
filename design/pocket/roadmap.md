@@ -31,12 +31,14 @@ For combat: before you are near a wild creature or a trainer, nothing tells you 
 
 ## Far creatures that move
 
-Past its mesh a creature is a still side-view card, and a person is not drawn at all. Both are to become marionettes: camera-facing body parts, every species and people in one draw call. The design is in [wildlife/far-creatures.md](wildlife/far-creatures.md).
+Past its mesh a creature in the game is a marionette: camera-facing body parts, every species in one draw call. A person past its mesh is not drawn at all yet, and is to join them. The design is in [wildlife/far-creatures.md](wildlife/far-creatures.md).
 
 - [x] **The trial:** ten very different creatures and all nine people, humans in several outfits, on a bench page (`tools/creatures/marionette/index.html`), as mesh, marionette, still card and an eight-angle card at headset pixel size. Topher is delighted with the marionette. models.html shows it for every form and person.
-- [ ] **The headset test**, before the bake: "Performance testing" below.
-- [ ] **The bake** of the marionette for all the roster's forms and every people in every look, with a sheet to review.
-- [ ] **In the game** for creatures and people at the distances in far-creatures.md "Where it shows", with its timed dither for every swap, appearance and vanishing, behind a switch between marionette and still card (for people, nothing), so the two can be compared there ("Performance testing"); then see whether meshes can hand over closer in, to save draws.
+- [x] **Creatures, in the game:** all 149 forms baked, swapping, appearing and vanishing at the distances in far-creatures.md "Where it shows", each change dithered.
+- [ ] **The headset test:** "Performance testing" below.
+- [ ] **People:** the bake of every people in every look, then the same in the game.
+- [ ] **A sheet to review** the 149 creatures' marionettes on.
+- [ ] **Hand over closer in?** See whether meshes can, to save draws.
 
 ## Caves
 
@@ -252,8 +254,8 @@ On the Quest 2, once Topher is ready to test in VR. The goal is 80 to 90 fps at 
 
 **What do marionettes cost against one still card per creature, when you overlook a meadow with a hundred creatures roaming?** ([wildlife/far-creatures.md](wildlife/far-creatures.md) "The headset test")
 
-- [ ] **On the test page** (`tools/creatures/marionette/headset.html`, ready to run): marionettes, still cards and real meshes at 160, 640 and 1,280 creatures in a nearly empty scene, and whether 32 px pictures are sharp enough. This comes before the bake: a clear failure here saves making it.
-- [ ] **In the real game:** stand over a meadow with about a hundred creatures roaming, terrain, plants and all, and measure the same view with marionettes, with still cards, and with the far creatures hidden. Record frame time, missed frames and draw calls for each; the gap between the first two is what the movement costs. This one decides whether marionettes ship.
+- [ ] **On the test page** (`tools/creatures/marionette/headset.html`, ready to run): marionettes, still cards and real meshes at 160, 640 and 1,280 creatures in a nearly empty scene, and whether 32 px pictures are sharp enough.
+- [ ] **In the real game:** stand over a meadow with about a hundred creatures roaming, terrain, plants and all, and measure the same view with marionettes and with the far creatures hidden. Record frame time, missed frames and draw calls for each; the gap is what the far creatures cost. This one decides whether marionettes stay.
 - [ ] **Only if marionettes prove too slow:** try fewer quads than 32 each ([wildlife/far-creatures.md](wildlife/far-creatures.md) "How many quads"). If they are fast enough, 32 stays.
 
 **What do the trees cost, and would a middle tier save anything?** ([flora/ragged-trees.md](flora/ragged-trees.md) "The test wood")
@@ -265,7 +267,7 @@ On the Quest 2, once Topher is ready to test in VR. The goal is 80 to 90 fps at 
 
 **How much of the CPU do all the creatures take?** Creatures live and are drawn out to three times their swap distance, for lush, well-populated fields (Topher, 2026-12-23). Lushness wins until these show a problem, so they come before any thinning.
 
-- [ ] **A Debug tab in the headset's menu panel**, similar to Aurora's (`QUEST_VIEWS` and the debug grid in `aurora-game/src/v2/main.js`): laser-pointed toggles that hide one kind of thing at a time (creatures, people, plants, water and so on), the marionette switch, and buttons that start a trace. The game has no headset menu yet; its Debug panel (`src/game/debug/panel.js`) is a desktop one, whose buttons move into the tab.
+- [ ] **A Debug tab in the headset's menu panel**, similar to Aurora's (`QUEST_VIEWS` and the debug grid in `aurora-game/src/v2/main.js`): laser-pointed toggles that hide one kind of thing at a time (creatures, far creatures alone, people, plants, water and so on), and buttons that start a trace. The game has no headset menu yet; its Debug panel (`src/game/debug/panel.js`) is a desktop one, whose buttons move into the tab.
 - [ ] **A performance trace of the running game**, started from that tab and read with `node scripts/trace-report.mjs`. The recorders in `src/v2` (`perf-trace.js`, `record-trace.js`, `ambient-trace.js`) are not connected to `src/game`; its frame loop already times each phase (`laps`, `src/game/loop.js`). It records frame time, missed frames, CPU time by phase, draw calls and triangles.
 - [ ] **What creatures cost, inside that trace:** CPU milliseconds a frame for deciding and moving, for placing them on the ground, and for writing their instances, each beside how many creatures are meshes, marionettes and snoozing, so the cost per creature can be read off.
 - [ ] **Snoozing:** a far creature keeps its clip and its path and only occasionally decides anything; near ones and any in a fight stay fully awake. Today every creature is stepped every frame. Raise the 170 m and 160-creature limits with it (far-creatures.md "Where it shows").

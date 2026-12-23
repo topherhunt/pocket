@@ -4,7 +4,8 @@ import { createSession } from '/src/game/xr/session.js'
 import { Input } from '/src/input.js'
 import { TraceHud, postTrace } from '/src/v2/perf-trace.js'
 import { Battery, CREATURE_STATES, CROWDS } from './battery.js'
-import { CREATURE_IDS, IDS, PEOPLE_IDS, createMeadow, createStage, swapM } from './stage.js'
+import { swapM } from '/src/v2/render/marionettes.js'
+import { CREATURE_IDS, IDS, PEOPLE_IDS, createMeadow, createStage } from './stage.js'
 
 const FARS = [['puppet', 'Marionette 32 px'], ['fine', 'Marionette 64 px'], ['card', 'Still card'], ['mesh', 'Real mesh']]
 const CLIPS = ['move', 'idle', 'attack']

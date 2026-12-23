@@ -1,12 +1,8 @@
-// The marionette far creature (design/pocket/wildlife/far-creatures.md): every species is rows of a table read by ONE InstancedMesh of loose quads.
+// Builds marionettes (design/pocket/wildlife/far-creatures.md): cuts a body into parts by its rig, photographs them, and writes the table that src/v2/render/marionettes.js draws from.
 import * as THREE from 'three'
-import { FADE_FRAGMENT, IGN_GLSL } from '/src/material.js'
+import { ANGLED, BUMP, COLS, END, FLAT, HEAD, QUADS, ROUND, TILES, layersOf, tableOf } from '/src/v2/render/marionettes.js'
 
-export const QUADS = 32 // in the shared mesh; a species' unused ones collapse
-const COLS = 8
-const ROUND = 1, END = 2, FLAT = 3, ANGLED = 4, HEAD = 5
 const SS = 4
-const BUMP = 2 // a picture's directions are kept at 1/BUMP of its width
 
 const v3 = (a) => new THREE.Vector3(...a)
 const { clamp } = THREE.MathUtils
@@ -147,6 +143,10 @@ class Studio {
     this.skins = wearSkins(this.skinned, null)
     this.facing = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide })
     this.facingRt = new THREE.WebGLRenderTarget(px * SS, px * SS, { generateMipmaps: false })
+    this.glowing = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: atlas }, uKey: { value: 0 } }, vertexShader: 'attribute float _glow; varying float vG; varying vec2 vU; void main() { vG = _glow; vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      // The mask times its albedo key, as glowShader (src/creature-glow.js) has it.
+      fragmentShader: 'uniform sampler2D map; uniform int uKey; varying float vG; varying vec2 vU; void main() { vec3 c = texture2D( map, vU ).rgb; float key = uKey == 1 ? smoothstep( 0.45, 0.75, ( c.r - c.b ) / max( c.r, 0.04 ) ) : uKey == 2 ? smoothstep( 0.06, 0.14, max( c.r, c.b ) ) : 1.0; gl_FragColor = vec4( vG * key, 0.0, 0.0, 1.0 ); }' })
+    this.glow = null // of the body being photographed
     this.bumps = []
     this.takes = []
     this.raw = new Uint8Array((px * SS) ** 2 * 4)
@@ -195,8 +195,15 @@ class Studio {
     const worn = this.mesh.material
     this.mesh.material = this.facing
     this.#photograph(this.facingRt, cam)
+    const bumps = this.#shrinkFacing()
+    if (this.glow) {
+      this.glowing.uniforms.uKey.value = this.glow.warm ? 1 : this.glow.bright ? 2 : 0
+      this.mesh.material = this.glowing
+      this.#photograph(this.facingRt, cam)
+      this.#shrinkGlow(bumps)
+    }
     this.mesh.material = worn
-    this.bumps.push(this.#shrinkFacing())
+    this.bumps.push(bumps)
     this.takes.push([geometry, o, n, up, rect])
     return rect
   }
@@ -224,6 +231,16 @@ class Studio {
     return spread(out, have, n, [128, 128, 255])
   }
 
+  /** How much of each texel's surface glows, into the alpha of the directions `out`. */
+  #shrinkGlow(out) {
+    const { px, raw } = this, n = px / BUMP, step = SS * BUMP, big = px * SS
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      let sum = 0, a = 0
+      for (let j = 0; j < step; j++) for (let i = 0; i < step; i++) { const k = ((y * step + j) * big + x * step + i) * 4; if (raw[k + 3] > 127) { sum += raw[k]; a++ } }
+      out[(y * n + x) * 4 + 3] = a ? Math.round(sum / a) : 0
+    }
+  }
+
   /** Box-filter the supersampled shot in linear light, colour by coverage, then spread colour over every clear texel so mips never darken. */
   #shrink() {
     const { px, raw } = this, out = new Uint8Array(px * px * 4), big = px * SS
@@ -239,27 +256,20 @@ class Studio {
     return spread(out, have, px, an ? [toByte(ar / an), toByte(ag / an), toByte(ab / an)] : [0, 0, 0])
   }
 
-  /** `[colours, directions]`, a layer a picture. */
-  textures(renderer) {
-    const { px, layers } = this
-    const max = renderer.capabilities.isWebGL2 ? renderer.getContext().getParameter(renderer.getContext().MAX_ARRAY_TEXTURE_LAYERS) : 0
-    if (layers.length > max) throw new Error(`${layers.length} pictures, this device holds ${max}`)
+  /** `{ pics, bumps }`, TILES x TILES pictures a layer. */
+  textures() {
     this.rt.dispose()
     this.facingRt.dispose()
-    return [this.#array(layers, px, THREE.SRGBColorSpace), this.#array(this.bumps, px / BUMP, THREE.NoColorSpace)]
+    return { pics: this.#sheet(this.layers, this.px, THREE.SRGBColorSpace), bumps: this.#sheet(this.bumps, this.px / BUMP, THREE.NoColorSpace) }
   }
 
-  #array(layers, px, colorSpace) {
-    const data = new Uint8Array(layers.length * px * px * 4)
-    layers.forEach((l, i) => data.set(l, i * px * px * 4))
-    const t = new THREE.DataArrayTexture(data, px, px, layers.length)
-    t.colorSpace = colorSpace
-    t.minFilter = THREE.LinearMipmapLinearFilter
-    t.magFilter = THREE.LinearFilter
-    t.generateMipmaps = true
-    t.anisotropy = 4
-    t.needsUpdate = true
-    return t
+  #sheet(pictures, px, colorSpace) {
+    const wide = px * TILES, data = new Uint8Array(Math.ceil(pictures.length / TILES ** 2) * wide * wide * 4)
+    pictures.forEach((p, i) => {
+      const at = Math.floor(i / TILES ** 2) * wide * wide + (Math.floor(i / TILES) % TILES) * px * wide + (i % TILES) * px
+      for (let y = 0; y < px; y++) data.set(p.subarray(y * px * 4, (y + 1) * px * 4), (at + y * wide) * 4)
+    })
+    return layersOf(data, wide, colorSpace)
   }
 }
 
@@ -279,11 +289,13 @@ function buildSpecies(studio, { body, rig, geometry: g }, flatRatio) {
     main[v] = parts.reduce((b, _, i) => (share[i][v] > share[b][v] ? i : b), 0)
   }
   const rows = [], info = [], first = studio.layers.length
+  const glow = body.glow ? [...new THREE.Color().fromArray(body.glow.color).multiplyScalar(body.glow.strength).toArray(), body.glow.steady ? 1 : 0] : [0, 0, 0, 1]
+  studio.glow = body.glow ?? null
   const row = (A, jA, B, jB, ref, mode, rects, layer, len, bias, solo) => {
     const r = new Float32Array(COLS * 4)
     r.set([A.x, A.y, A.z, jA, B.x, B.y, B.z, jB, ref.x, ref.y, ref.z, mode])
     rects.forEach((q, i) => r.set(q, 12 + i * 4))
-    r.set([layer, len, bias, solo ? -body.sizeM : body.sizeM], 28) // negative: end and side pictures take turns
+    r.set([layer, len, bias, solo ? 1 : 0, ...glow], 28) // solo: end and side pictures take turns
     rows.push(r)
   }
   const cut = parts.map((_, i) => {
@@ -304,6 +316,7 @@ function buildSpecies(studio, { body, rig, geometry: g }, flatRatio) {
     part.setAttribute('position', g.attributes.position)
     part.setAttribute('normal', g.attributes.normal)
     part.setAttribute('uv', g.attributes.uv)
+    if (body.glow) part.setAttribute('_glow', g.attributes._glow)
     part.setIndex(tri)
     let a = p.B.clone().sub(p.A)
     if (flat) { const q = a.clone().addScaledVector(normal, -a.dot(normal)); if (q.length() > 0.2 * a.length()) a = q }
@@ -364,6 +377,7 @@ function buildSpecies(studio, { body, rig, geometry: g }, flatRatio) {
 
 /** The angled still card, in the same pool: one quad, the idle pose photographed from 8 headings. */
 function buildAngled(studio, posed, body) {
+  studio.glow = null
   posed.computeBoundingBox()
   const b = posed.boundingBox, r = Math.max(Math.hypot(b.max.x, b.max.z), Math.hypot(b.min.x, b.min.z))
   const o = new THREE.Vector3(0, 0, 0), layer = studio.layers.length
@@ -371,156 +385,17 @@ function buildAngled(studio, posed, body) {
   for (let k = 0; k < 8; k++) { const h = (k * Math.PI) / 4; studio.shoot(posed, o, new THREE.Vector3(Math.cos(h), 0, Math.sin(h)), new THREE.Vector3(0, 1, 0), rect) }
   const q = new Float32Array(COLS * 4)
   q.set([0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, ANGLED, ...rect], 0)
-  q.set([layer, 1, 0, body.sizeM], 28)
+  q.set([layer, 1, 0, 0, 0, 0, 0, 1], 28)
   return { rows: [q], info: ['8 angles'], parts: 1 }
 }
 
-// ---- the one pool ---------------------------------------------------------------------------------
+// ---- a set ------------------------------------------------------------------------------------------
 
-const VERT = /* glsl */ `
-  uniform highp sampler2D uPose;
-  uniform highp sampler2D uTable;
-  attribute vec4 aInstA;
-  attribute vec3 aKind; // the table's block of rows, the first picture of the look it wears, and its dissolve
-  flat varying float vPropFade;
-  varying vec2 vMUv;
-  flat varying float vMLayer;
-  flat varying vec3 vMUp;
-  flat varying vec3 vMOut;
-  vec4 mTexel( float i ) { int n = int( i ); int w = textureSize( uPose, 0 ).x; return texelFetch( uPose, ivec2( n % w, n / w ), 0 ); }
-  vec3 mRot( vec4 q, vec3 v ) { vec3 t = 2.0 * cross( q.xyz, v ); return v + q.w * t + cross( q.xyz, t ); }
-  // The bone's pose this moment: aInstA = ( first texel, frames (negative: plays once), frame position, joints ).
-  void mBone( float j, out vec4 q, out vec3 t ) {
-    float frames = abs( aInstA.y ), f0 = floor( aInstA.z );
-    float f1 = aInstA.y > 0.0 ? mod( f0 + 1.0, frames ) : min( f0 + 1.0, frames - 1.0 );
-    float u = aInstA.z - f0, b0 = aInstA.x + f0 * aInstA.w * 2.0 + j * 2.0, b1 = aInstA.x + f1 * aInstA.w * 2.0 + j * 2.0;
-    vec4 qa = mTexel( b0 ), qb = mTexel( b1 );
-    q = normalize( mix( qa, dot( qa, qb ) < 0.0 ? - qb : qb, u ) );
-    t = mix( mTexel( b0 + 1.0 ).xyz, mTexel( b1 + 1.0 ).xyz, u );
-  }
-  vec4 mRow( int c ) { return texelFetch( uTable, ivec2( c, int( aKind.x + 0.5 ) * ${QUADS} + int( position.z + 0.5 ) ), 0 ); }
-`
-const BODY = /* glsl */ `
-  vec3 mFront = vec3( 0.0 );
-  vec3 mP = vec3( 0.0 );
-  vPropFade = aKind.z;
-  vMUv = vec2( 0.0 ); vMLayer = 0.0; vMUp = vec3( 0.0 ); vMOut = vec3( 0.0 );
-  vec4 m0 = mRow( 0 ), m1 = mRow( 1 ), m2 = mRow( 2 ), m7 = mRow( 7 );
-  vec2 c = position.xy; // 0..1 across and along
-  if ( m2.w > 0.5 ) {
-    mat3 im = mat3( instanceMatrix );
-    vec3 eye = ( cameraPosition - instanceMatrix[ 3 ].xyz ) * im / dot( im[ 0 ], im[ 0 ] ); // hers, in the creature's own frame
-    vec4 qA, qB; vec3 tA, tB;
-    mBone( m0.w, qA, tA );
-    mBone( m1.w, qB, tB );
-    vec3 A = mRot( qA, m0.xyz ) + tA, B = mRot( qB, m1.xyz ) + tB;
-    vec4 r; vec3 n, up, right; float view = 0.0;
-    if ( m2.w < 1.5 || m2.w > 4.5 ) { // ROUND: runs down its bone, spun about it to face her
-      vec3 ax = B - A; float len = length( ax ); ax /= max( len, 1e-5 );
-      vec3 e = eye - 0.5 * ( A + B );
-      vec3 r0 = mRot( qA, m2.xyz ); r0 = normalize( r0 - ax * dot( r0, ax ) );
-      vec3 r1 = cross( ax, r0 );
-      n = normalize( e - ax * dot( e, ax ) );
-      vec2 az = vec2( dot( n, r0 ), dot( n, r1 ) );
-      view = abs( az.x ) >= abs( az.y ) ? ( az.x > 0.0 ? 0.0 : 2.0 ) : ( az.y > 0.0 ? 1.0 : 3.0 );
-      if ( m2.w > 4.5 ) { view = mod( floor( atan( az.y, az.x ) / 0.78539816 + 0.5 ) + 8.0, 8.0 ); r = mRow( 3 ); }
-      else r = mRow( 3 + int( view ) );
-      up = ax; right = cross( up, n );
-      mP = A + up * mix( r.x, r.y, c.y ) * len / m7.y + right * mix( r.z, r.w, c.x );
-      if ( m7.w < 0.0 && abs( dot( normalize( e ), ax ) ) > 0.75 ) mP = A;
-    } else if ( m2.w < 2.5 ) { // END: the part seen end-on, square to its bone, which narrows to nothing from the side
-      vec3 ax = normalize( B - A );
-      vec3 e = normalize( eye - 0.5 * ( A + B ) );
-      float f = dot( e, ax ); view = f >= 0.0 ? 0.0 : 1.0;
-      n = f >= 0.0 ? ax : - ax;
-      up = mRot( qA, m2.xyz ); up = normalize( up - ax * dot( up, ax ) ); right = cross( up, n );
-      r = mRow( 3 + int( view ) );
-      vec4 ln = mRow( 5 );
-      mP = A + ax * mix( ln.x, ln.y, 0.5 + 0.3 * f ) + up * mix( r.x, r.y, c.y ) + right * mix( r.z, r.w, c.x );
-      if ( abs( f ) < ( m7.w < 0.0 ? 0.75 : 0.35 ) ) mP = A;
-    } else if ( m2.w < 3.5 ) { // FLAT: stays at its bones' own angle, each edge on its own bone
-      vec3 nA = mRot( qA, m2.xyz );
-      view = dot( eye - A, nA ) >= 0.0 ? 0.0 : 1.0;
-      r = mRow( 3 + int( view ) );
-      vec3 up0 = m1.xyz - m0.xyz, n0 = view < 0.5 ? m2.xyz : - m2.xyz;
-      vec3 rest = m0.xyz + up0 * mix( r.x, r.y, c.y ) + cross( up0, n0 ) * mix( r.z, r.w, c.x );
-      mP = c.y < 0.5 ? mRot( qA, rest ) + tA : mRot( qB, rest ) + tB;
-      n = view < 0.5 ? nA : - nA; up = mRot( qA, up0 );
-    } else { // ANGLED: the whole creature, still, from the nearest of 8 headings
-      float h = atan( eye.z, eye.x ) / 0.78539816;
-      view = mod( floor( h + 0.5 ) + 8.0, 8.0 );
-      n = normalize( vec3( eye.x, 0.0, eye.z ) ); up = vec3( 0.0, 1.0, 0.0 ); right = cross( up, n );
-      r = mRow( 3 );
-      mP = up * mix( r.x, r.y, c.y ) + right * mix( r.z, r.w, c.x );
-    }
-    // The frame the picture's directions are in, as the quad stands now.
-    vMUp = normalize( normalMatrix * im * up );
-    vMOut = normalize( normalMatrix * im * n );
-    mFront = mP + normalize( eye - mP ) * m7.z;
-    vec2 sz = vec2( r.w - r.z, r.y - r.x );
-    vMUv = 0.5 + ( c - 0.5 ) * sz / max( sz.x, sz.y );
-    vMLayer = m7.x + view + aKind.y;
-  }
-`
-
-/** Dither a material by its flat varying `vPropFade`, 1 for solid. Below 1 its size is the share of pixels kept; f and f - 1 keep opposite pixels, so the two halves of a swap cover each once (FADE_FRAGMENT, src/material.js). */
-export const dissolves = (fragmentShader) => fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vPropFade;\n${IGN_GLSL}`).replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${FADE_FRAGMENT}`)
-
-/** Upload only the first `n` instances of an attribute. */
-export function sendFirst(attribute, n) {
-  attribute.clearUpdateRanges()
-  attribute.addUpdateRange(0, n * attribute.itemSize)
-  attribute.needsUpdate = true
-}
-
-/** Every source's marionette (kind = its index) and angled card (kind = index + count), one InstancedMesh. A source is `{ body, rig, geometry, skins, posed() }`, `skins` null for a body coloured from `atlas`; without `angled` the cards and `posed` are left out. */
-export class Marionettes {
-  constructor(renderer, { sources, atlas, pose, px = 64, max = 400, flatRatio = 0.3, angled = true }) {
-    const studio = new Studio(renderer, atlas, px)
-    const shootAll = (build) => sources.map((s) => { let kind; const block = studio.eachLook(s.skins, () => { kind = build(s) }); return { ...kind, block } })
-    this.kinds = shootAll((s) => buildSpecies(studio, s, flatRatio))
-    this.pictures = studio.layers.length
-    if (angled) this.kinds.push(...shootAll((s) => buildAngled(studio, s.posed(), s.body)))
-    const table = new Float32Array(this.kinds.length * QUADS * COLS * 4)
-    this.kinds.forEach((k, i) => k.rows.forEach((r, q) => table.set(r, (i * QUADS + q) * COLS * 4)))
-    const T = new THREE.DataTexture(table, COLS, this.kinds.length * QUADS, THREE.RGBAFormat, THREE.FloatType)
-    T.needsUpdate = true
-    const g = new THREE.BufferGeometry(), pos = [], ix = []
-    for (let q = 0; q < QUADS; q++) { pos.push(0, 0, q, 1, 0, q, 1, 1, q, 0, 1, q); const b = q * 4; ix.push(b, b + 1, b + 2, b, b + 2, b + 3) }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-    g.setIndex(ix)
-    this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage)
-    this.k = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage)
-    g.setAttribute('aInstA', this.a)
-    g.setAttribute('aKind', this.k)
-    const material = new THREE.MeshLambertMaterial({ alphaTest: 0.42, side: THREE.DoubleSide })
-    const [pics, bumps] = studio.textures(renderer)
-    material.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uPose: { value: pose }, uTable: { value: T }, uPics: { value: pics }, uBumps: { value: bumps } })
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT}`).replace('#include <skinbase_vertex>', BODY).replace('#include <skinning_vertex>', 'transformed = mP;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 mF = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( mFront, 1.0 );\ngl_Position.z = mF.z / mF.w * gl_Position.w;')
-      s.fragmentShader = dissolves(s.fragmentShader)
-        .replace('#include <common>', '#include <common>\nuniform highp sampler2DArray uPics;\nuniform mediump sampler2DArray uBumps;\nvarying vec2 vMUv;\nflat varying float vMLayer;\nflat varying vec3 vMUp;\nflat varying vec3 vMOut;')
-        .replace('#include <map_fragment>', 'diffuseColor *= texture( uPics, vec3( vMUv, vMLayer ) );')
-        .replace('#include <normal_fragment_begin>', 'vec3 mB = texture( uBumps, vec3( vMUv, vMLayer ) ).xyz * 2.0 - 1.0;\nvec3 normal = normalize( cross( vMUp, vMOut ) * mB.x + vMUp * mB.y + vMOut * mB.z );\nvec3 nonPerturbedNormal = normal;')
-    }
-    this.mesh = new THREE.InstancedMesh(g, material, max)
-    this.mesh.frustumCulled = false
-    this.mesh.count = 0
-    this.n = 0
-  }
-  begin() { this.n = 0 }
-  put(kind, matrix, clip, look = 0, fade = 1) {
-    const i = this.n++
-    if (i >= this.mesh.instanceMatrix.count) throw new Error('marionette pool is full')
-    this.mesh.setMatrixAt(i, matrix)
-    this.a.setXYZW(i, clip.start, clip.frames, clip.at, clip.joints)
-    this.k.setXYZ(i, kind, look * this.kinds[kind].block, fade)
-  }
-  end() {
-    this.mesh.count = this.n
-    this.mesh.visible = this.n > 0
-    for (const a of [this.mesh.instanceMatrix, this.a, this.k]) sendFirst(a, this.n)
-  }
+/** The set of every source's marionette (kind = its index) and angled card (kind = index + count), for `Marionettes`. A source is `{ body, rig, geometry, skins, posed() }`, `skins` null for a body coloured from `atlas`; without `angled` the cards and `posed` are left out. `pictures` counts the marionettes' alone. */
+export function buildSet(renderer, { sources, atlas, px = 64, flatRatio = 0.3, angled = true }) {
+  const studio = new Studio(renderer, atlas, px)
+  const shootAll = (build) => sources.map((s) => { let kind; const block = studio.eachLook(s.skins, () => { kind = build(s) }); return { ...kind, block } })
+  const kinds = shootAll((s) => buildSpecies(studio, s, flatRatio)), pictures = studio.layers.length
+  if (angled) kinds.push(...shootAll((s) => buildAngled(studio, s.posed(), s.body)))
+  return { kinds, pictures, table: tableOf(kinds), ...studio.textures() }
 }

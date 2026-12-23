@@ -1,6 +1,6 @@
 // The marionette trial page. URL: ?mode=grid|people|outfits|meadow &px= &turn= (degrees, or 'auto') &up= &clip= &quest=0|1 &one=<id> &far=mesh|puppet|card|angled &all=0|1 &t= (seconds, frozen) &tile=
 import * as THREE from 'three'
-import { QUADS } from './marionette.js'
+import { QUADS } from '/src/v2/render/marionettes.js'
 import { CREATURE_IDS, IDS, NAMES, PEOPLE_IDS, createMeadow, createStage } from './stage.js'
 
 const Q = new URLSearchParams(location.search)

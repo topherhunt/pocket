@@ -1,30 +1,27 @@
 # Far creatures that move
 
-**Every being that moves, creature or person of any people, is to be a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). The trial has ten creatures and all nine people, and models.html shows the marionette of every form and person beside its LOD0 (`src/models-marionette.js`); the headset test is built and waits for its phase, and nothing is in the game. Today a creature is its own animated mesh up close and one still side-view card past that ([renderer.md](renderer.md) "Drawing"); a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`). Topher's complaint: you are often in the wilds with creatures all round you, most of them cards, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
+**Every being that moves, creature or person of any people, is a marionette past its mesh, all the way out to where it vanishes, with no still card** (Topher, 2026-12-22). In the game this holds for every creature: wild ones, guardians, patrols, trainers' and her own ([renderer.md](renderer.md) "Drawing"). People are still to come: a person is a mesh to 70 m and then nothing at all (`SHOW_M`, `src/game/world/people.js`). models.html shows the marionette of every form and person beside its LOD0 (`src/models-marionette.js`). It has not been measured on a Quest 2 ("The headset test"). Topher's complaint about the still cards: you are often in the wilds with creatures all round you, and a deer that glides over the ground with still legs, or never shows its face when it turns to you, breaks the sense that it is real. Objects and plants keep their cards, which are convincing.
 
 ## Where it shows
 
-**The rule, for creatures and people alike** (Topher, 2026-12-23): a being is its mesh to 8 m + 12 x its size, at most 60 m, then a marionette to three times that distance, then nothing. Size is the longest dimension as drawn, with level growth and any other scale in it. The trial pages use it (`swapM`, `goneM` in `stage.js`); the game keeps its own distances until the marionettes go in. Pixel heights are estimates for the Quest 2:
+**The rule, for creatures and people alike** (Topher, 2026-12-23): a being is its mesh to 8 m + 12 x its size, at most 60 m, then a marionette to three times that distance, then nothing. Size is the longest dimension as drawn, with level growth and any other scale in it. The game and the trial pages share it (`swapM`, `goneM`, `longestM` in `src/v2/render/marionettes.js`). Pixel heights are estimates for the Quest 2:
 
-| Size | Swaps at | Vanishes at | Creature vanishes today |
-|---|---|---|---|
-| 0.3 m | 12 m, 22 px | 35 m, 7 px | 22 m |
-| 1.1 m, the roster's median | 21 m, 45 px | 64 m, 15 px | 79 m |
-| 1.8 m, a person | 30 m, 52 px | 89 m, 17 px | 130 m (a person, 70 m) |
-| 4.2 m, the largest at level 1 | 58 m, 62 px | 175 m, 21 px | 210 m |
-| 10.4 m, the largest at level 100 in an uncleared zone | 60 m, 149 px | 180 m, 50 px | 210 m |
+| Size | Swaps at | Vanishes at |
+|---|---|---|
+| 0.3 m | 12 m, 22 px | 35 m, 7 px |
+| 1.1 m, the roster's median | 21 m, 45 px | 64 m, 15 px |
+| 1.8 m, a person | 30 m, 52 px | 89 m, 17 px |
+| 4.2 m, the largest at level 1 | 58 m, 62 px | 175 m, 21 px |
+| 10.4 m, the largest at level 100 in an uncleared zone | 60 m, 149 px | 180 m, 50 px |
 
-**Every change dithers over 0.35 s** (Topher, 2026-12-23), as in Aurora (`aurora-game/src/v2/render/puppet.js`): the timer starts when the line is crossed and runs whether or not anyone moves on. Mesh and marionette keep opposite pixels of one screen-space noise, so together they cover each pixel once; appearing and vanishing are one half alone. Turning back mid-way runs the same dissolve backwards. Coming nearer, a being changes at 0.9 of the distance, so one standing on a line does not flicker. Meshes mid-dissolve draw from a second pool, because a shader that discards is slower and settled meshes should not pay for it: one more draw per species while it lasts. In the game, a teleport should cut rather than dissolve, as Aurora's does.
+**Every change dithers over 0.35 s** (Topher, 2026-12-23), as in Aurora (`aurora-game/src/v2/render/puppet.js`): the timer starts when the line is crossed and runs whether or not anyone moves on. Mesh and marionette keep opposite pixels of one screen-space noise, so together they cover each pixel once; appearing and vanishing are one half alone. Turning back mid-way runs the same dissolve backwards. Coming nearer, a being changes at 0.9 of the distance, so one standing on a line does not flicker. Meshes mid-dissolve draw from a second pool, because a shader that discards is slower and settled meshes should not pay for it: one more draw per species while it lasts. In the game a teleport cuts rather than dissolves, as Aurora's does, and so does a change out of view.
 
-**Every creature drawn is a live one**, to where it vanishes. Most can snooze: play their clip and follow their path, deciding something only now and then. Until a trace shows it costs too much, choose the fuller field (Topher, 2026-12-23). Three things in the game stand in the way of that:
+**Every creature drawn is a live one**, to where it vanishes. Most can snooze: play their clip and follow their path, deciding something only now and then. Until a trace shows it costs too much, choose the fuller field (Topher, 2026-12-23). Two things in the game stand in the way of that:
 
 - `WildWorld` (`src/pocket/wild-world.js`) steps every creature it holds every frame; nothing snoozes.
 - It holds groups to 170 m (`WILD.radius`), short of the 175 to 180 m where the largest vanish.
-- At most 160 creatures are drawn (`DRAW.max`), nearest first.
 
-The cull distance alone does not fill a field. Creatures of about 1 to 4 m vanish nearer than their cards do today, so how full the distance looks rests on the spawn density ([spawn.md](spawn.md) "Open questions").
-
-The card is a `heading` picture: a side view that turns toward the eye but never past 45 degrees. It does not vanish head-on; it shows a slanted side view instead, so a creature walking straight at you seems to walk past you.
+The cull distance alone does not fill a field: how full the distance looks rests on the spawn density ([spawn.md](spawn.md) "Open questions").
 
 ## The options
 
@@ -56,11 +53,11 @@ One InstancedMesh whose geometry is 32 loose, identical quads. An instance is on
 
 **It plays the real clips.** Every roster creature's animation is already in one shared pose texture (`anim.bin`), and the marionette reads the same texels as the mesh, so it is in step with it at the swap with no second animation set.
 
-**Cost.** One more draw. At the 160-creature limit, 160 x 32 quads is 10,240 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), and all 149 forms come to 9,492. At 32 px that is about 53 MB on the GPU uncompressed with mips, against 13 MB for the creatures' cards now, and about 3 MB to download as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it is about 13 MB. The pictures of surface directions ("Light") add a quarter to each GPU figure, and a download not yet measured. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. The pictures must be packed many to a layer in any case, since the count is far past any array's layer limit, and the CPU copy freed after upload. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
+**Cost.** One more draw. At the 320-creature limit, 320 x 32 quads is 20,480 triangles, spare ones included. Pictures are the real cost: over the trial's ten, a species averages 15 parts and 65 pictures (four per turning part, two per sheet, ten per head, two more per torso or body segment), and all 149 forms come to 9,492. At 32 px that is about 52 MB on the GPU uncompressed with mips, and 13 MB more for the pictures of surface directions ("Light"); the download is 4.8 MB as WebP. Compressed on the GPU at 8 bits a texel (ASTC 4x4) it would be about 16 MB in all. Pictures are packed 64 to a layer, 149 layers, since WebGL2 promises only 256, and the CPU copy is freed after upload. Square tiles waste about 38% outside each part's rectangle, which tight packing would recover. 32 px is enough: at the swap the median part spans 11 to 21 pixels, and only the jelly's are mostly larger than 32. Frame cost on the Quest 2 is not measured ("The headset test").
 
-**People** go in the same pool and the same draw. Their clips are sampled into the creatures' pose format, and their shared skeleton gives one list of parts: torso, head, two pieces an arm and a leg, and two more for a tail or each tentacle. **A look costs pictures:** every outfit is photographed again, in the same layout, and an instance adds its look's offset. A human's look is 48 pictures, so all 60 wardrobe skins come to 2,880: about 16 MB uncompressed at 32 px, 4 MB as ASTC. The nonhuman peoples take 48 to 80 a look, and the game rolls each one's colours individually, so the bake photographs a few looks of each and a far person wears the nearest.
+**People** go in the same pool and the same draw. Their clips are sampled into the creatures' pose format, and their shared skeleton gives one list of parts: torso, head, two pieces an arm and a leg, and two more for a tail or each tentacle. **A look costs pictures:** every outfit is photographed again, in the same layout, and an instance adds its look's offset. A human's look is 48 pictures, so all 60 wardrobe skins come to 2,880: about 16 MB uncompressed at 32 px, 4 MB as ASTC. The nonhuman peoples take 48 to 80 a look, and the game rolls each one's colours individually, so the bake will photograph a few looks of each and a far person wears the nearest.
 
-**Light.** A far being must be as bright as its mesh in the same light (Topher, 2026-12-22). So each picture has a second one, half its width, of the mesh's surface directions, and the quad is lit by those: one more texture fetch a pixel. The trial stores directions again for every look, though they are the same for all of a body's looks; the bake should store them once. Mean brightness against the mesh, 50 px tall, over 6 headings and 6 suns:
+**Light.** A far being must be as bright as its mesh in the same light (Topher, 2026-12-22). So each picture has a second one, half its width, of the mesh's surface directions, and the quad is lit by those: one more texture fetch a pixel. Directions are stored again for every look, though they are the same for all of a body's looks; the people's bake should store them once. Mean brightness against the mesh, 50 px tall, over 6 headings and 6 suns:
 
 | who, seen from | page's sun | range over the 6 suns | the existing still card, page's sun |
 |---|---|---|---|
@@ -69,11 +66,15 @@ One InstancedMesh whose geometry is 32 loose, identical quads. An instance is on
 | people, 8 degrees up | 99% | 93 to 103% | 165% |
 | people, 40 degrees up | 94% | 89 to 99% | |
 
-These are averages: single bodies stray further, the bonewardens (80 to 93% from 40 degrees up) and the jelly (83 to 94%) most. `__trial.light('puppet', 6, 50, 8, 'people')` in the page's console prints the table by body. The creatures' cards in the game today are lit as the still card here is, as if every point faced halfway between straight up and the viewer.
+These are averages: single bodies stray further, the bonewardens (80 to 93% from 40 degrees up) and the jelly (83 to 94%) most. `__trial.light('puppet', 6, 50, 8, 'people')` in the page's console prints the table by body. 
 
 **It may save draws.** Each species near you is a draw of its own. If the marionette passes for the mesh closer in than the card does, meshes can hand over sooner.
 
-**The bake** needs no art. A script gives each triangle of the LOD0 to a part by its strongest joint, then photographs each part alone.
+**Glow.** A glowing form's marionette glows with its mesh's colour, strength and flicker, where the mesh does: the mask is photographed with the surface directions.
+
+## Shipping
+
+`node tools/creatures/marionette/bake.mjs` makes the roster's set, `public/creatures/marionettes/`, in about 40 s: it needs no art, only the shipped roster and `rigs.json`. It gives each triangle of the LOD0 to a part by its strongest joint, then photographs each part alone. Run it after anything that changes the roster, the rigs or `marionette.js`; `scripts/check-marionettes.mjs` fails on a set made from anything else.
 
 ## Angled cards (fallback)
 
@@ -107,6 +108,6 @@ Built, not yet run on a Quest. It answers: does it hold the frame rate, is 32 px
 3. **Measure:** pull the trigger, look straight ahead and hold still for 90 seconds. It draws marionettes, still cards and meshes at 160 beings (the game's limit for creatures), 640 and 1,280, creatures and people mixed, forward and then in reverse. The big crowds are there because a cost that fits inside a frame does not show.
 4. `node scripts/trace-report.mjs` prints the result.
 
-**It passes** if 160 marionettes hold the display's rate with frame time to spare, which 640 holding it would show, and 32 px looks as good as 64 beside the mesh. The scene is nearly empty, so the cost inside the real game is measured again behind its switch.
+**It passes** if 160 marionettes hold the display's rate with frame time to spare, which 640 holding it would show, and 32 px looks as good as 64 beside the mesh. The scene is nearly empty, so the cost inside the real game is measured there too.
 
-After a pass: the bake for every roster form, and every people in every look, with a sheet to review, glow and tint matched to the mesh (corrupted and marked creatures included), then the game behind a switch, measured on the headset. A body that comes out badly has its parts fixed, not a still card.
+Still to do whatever it says: every people in every look, baked and drawn in the game, and a sheet to review the 149 creatures on. A body that comes out badly has its parts fixed, not a still card.

@@ -189,10 +189,10 @@ How closely the outline matches the real mesh's (shared pixels over all pixels c
 
 ## Moving it to another app
 
-Working code: `tools/creatures/marionette/`. To see it, run the dev server and open `http://localhost:6271/tools/creatures/marionette/index.html`.
+Working code: `src/v2/render/marionettes.js` draws them, `tools/creatures/marionette/` makes them. To see it, run the dev server and open `http://localhost:6271/tools/creatures/marionette/index.html`.
 
-- **Take `marionette.js`.** It holds the part rule, the photographing, the table, the shader and the pool. Each frame: `begin()`, `put( species, matrix, clip, look )` for each creature, `end()`.
+- **Take `marionettes.js`** (the table, the shader, the pool, the distances and the dissolve) **and `marionette.js`** (the part rule and the photographing). Each frame: `begin()`, `put( species, matrix, clip, { look, fade, tint, from, left } )` for each creature, `end()`.
 - **Replace its inputs,** which are in this game's formats: for each body a `source` of its mesh (4 joints and weights per vertex), its rig (joints with rest positions and parents, plus the groupings or a list of parts) and its looks (layers of an array texture, or null to use the one shared atlas), and one pose texture for all. `export-rigs.mjs` makes the rigs from this game's roster; `people.js` makes everything from ordinary skinned GLBs, clips included, and is the better model to copy. The code expects metres, y up and the nose along +X, and joint poses with no scaling.
 - **Drop `buildAngled`** and mode 4: they are the 8-angle billboard, there only for comparison.
-- **Bake the pictures ahead of time.** The trial takes them at page load, which is fine for ten species and not for a hundred.
+- **Bake the pictures ahead of time,** as `bake.mjs` does for the 149 creatures. The trial takes them at page load, which is fine for ten species and not for a hundred.
 - `stage.js` shows the poses, clips and swap distance wired together; `headset.html` measures it against still cards and real meshes.

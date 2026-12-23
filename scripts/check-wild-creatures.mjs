@@ -23,7 +23,8 @@ import { CavernQuery } from '../src/v3/caverns.js'
 import { loadIslandField } from './lib/island-field.mjs'
 import { loadWildIsland } from './lib/wild-island.mjs'
 import { WildCreatures } from '../src/v2/render/wild-creatures.js'
-import { SharedCards } from '../src/v2/render/shared-cards.js'
+import { goneM, longestM, swapM } from '../src/v2/render/marionettes.js'
+import { shippedMarionettes } from './lib/shipped-marionettes.mjs'
 import { SENSE_M, notices, senseM } from '../src/pocket/encounter.js'
 import { mulberry32 } from '../src/sim/mathx.js'
 import { WILD } from '../src/pocket/wild-world.js'
@@ -601,17 +602,18 @@ for (const reaction of ['defend', 'display']) {
   check(Object.values(SENSE_M).every((m) => m > 0) && senseM('stalk', 4) > senseM('stalk', 0), 'a higher tier senses further')
 }
 
-// The draw bound: the nearest `max` creatures, however many are around; near ones LOD 0 of their species' own InstancedMesh, far ones cards of the shared pool.
+// The draw bound: the nearest `max` creatures, however many are around; near ones LOD 0 of their species' own InstancedMesh, far ones marionettes, all one InstancedMesh.
 {
   const dir = new URL('../public/creatures/roster/', import.meta.url)
   const buf = (f) => { const b = readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
   const rosterJson = JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8'))
-  const cards = new SharedCards(4096)
-  const wc = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 4, cards })
+  const wc = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 4, marionettes: shippedMarionettes() })
   const you = spots(1, 19, wild)[0]
   wc.world.warm({ ...you, yaw: 0 }, T(0))
+  const beside = wc.world.creatures.reduce((a, b) => (Math.hypot(b.x - you.x, b.z - you.z) < Math.hypot(a.x - you.x, a.z - you.z) ? b : a))
+  Object.assign(you, { x: beside.x + 3, z: beside.z })
   for (let k = 0; k < 10; k++) wc.update({ ...you, yaw: 0 }, T(k * 0.1), 0.1)
-  const drawn = () => wc.mesh.children.filter((m) => m.visible).reduce((n, m) => n + m.count, 0)
+  const drawn = () => wc.mesh.children.filter((m) => m.visible).reduce((n, m) => n + m.count, 0) + wc.far.mesh.count
   check(wc.stats.candidates > 4 && wc.stats.drawn === 4 && drawn() === 4, 'at most `max` creatures are drawn, the nearest ones', `${wc.stats.candidates} candidates, ${drawn()} drawn`)
   const species = new Set([...wc.live.keys()].map((id) => wc.world.byId.get(id)?.key ?? id))
   check(wc.mesh.children.length > 0 && wc.mesh.children.every((m) => m.isInstancedMesh && m.name.startsWith('wild-creatures-') && m.count > 0 && m.visible), 'each species near her is one InstancedMesh, and every mesh made is drawn', `${wc.mesh.children.length} meshes`)
@@ -619,26 +621,38 @@ for (const reaction of ['defend', 'display']) {
   const body = Object.values(wc.bodies).find((b) => b.clips.idle)
   check(wc.mesh.children.every((m) => m.geometry.index.count / 3 === wc.bodies[m.name.slice('wild-creatures-'.length)].lods[0].tris), 'a mesh is its species\' LOD 0 and no other tier')
 
-  // A creature past its mesh's reach is a card of the pool, once its species has a picture; until then it stays a mesh.
-  const far = { ...you, x: you.x + 60 }
-  const wcFar = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 40, cards: new SharedCards(4096) })
-  wcFar.world.warm({ ...you, yaw: 0 }, T(0))
-  for (let k = 0; k < 10; k++) wcFar.update({ ...you, yaw: 0 }, T(k * 0.1), 0.1)
-  const before = wcFar.stats.cards
-  check(before === 0, 'with no picture baked, no creature is a card', `${before} cards`)
-  for (const key of Object.keys(wcFar.bodies)) wcFar.pictures.set(key, wcFar.cards.addPicture({ kind: 'heading', cx: 0, cy: 0.5, hw: 1, hh: 1 }))
-  for (let k = 0; k < 10; k++) wcFar.update({ ...you, yaw: 0 }, T(1 + k * 0.1), 0.1)
-  const meshN = wcFar.stats.meshes, cardN = wcFar.stats.cards
-  check(wcFar.stats.drawn <= meshN + cardN && wcFar.stats.drawn > 0 && cardN > 0, 'every creature drawn is a mesh, a card, or a mesh dissolving into its card', `${meshN} meshes, ${cardN} cards`)
-  check(wcFar.rung.view.getVisibleAt && [...wcFar.rung.held].every((e) => e.card >= 0 && wcFar.rung.view.getVisibleAt(e.card)), 'a held card is a visible instance of the pool')
-  check([...wcFar.live.values()].filter((e) => e.card >= 0).every((e) => e.rung === 1), 'only creatures on the card rung hold a card')
-  check([...wcFar.live.values()].filter((e) => e.rung === 0).every((e) => e.card < 0), 'a creature on the mesh rung holds no card')
+  // Mesh to swapM of its size, marionette to goneM, then nothing; each change dithers, and a teleport cuts.
+  const still = { id: 7, key: 'bowerstag', form: 'Bowerstag', x: 0, y: 0, z: 0, heading: 0, scale: 1.5, walkV: 1, runV: 3, mode: 'wander', born: -1e9, dying: null, oneShot: null, anim: 'idle', animAt: 0, air: 0, phase: 0 }
+  const flatWorld = { creatures: [still], byId: new Map([[7, still]]), height: () => 0, update() {} }
+  const wcFar = new WildCreatures(new THREE.Scene(), flatWorld, { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { max: 40, marionettes: shippedMarionettes() })
+  const size = longestM(wcFar.bodies.bowerstag) * 1.5
+  let clock = 0
+  /** She goes to `d` metres off in steps too short to be a teleport, then waits `secs`. */
+  const walkTo = (d, secs) => {
+    const from = wcFar.you?.x ?? d, n = Math.max(1, Math.ceil(Math.abs(d - from) / 5))
+    for (let k = 1; k <= n; k++) wcFar.update({ x: from + ((d - from) * k) / n, z: 0 }, T((clock += 0.001)), 0.001)
+    for (let k = 0; k < secs * 100; k++) wcFar.update({ x: d, z: 0 }, T((clock += 0.01)), 0.01)
+    return `${wcFar.stats.meshes} mesh ${wcFar.stats.marionettes} marionette`
+  }
+  const fades = () => [wcFar.pools.get('bowerstag-dissolving')?.fade.getX(0), wcFar.far.k.getZ(0)]
+  const at = [[swapM(size) - 0.5, '1 mesh 0 marionette'], [swapM(size) + 0.5, '0 mesh 1 marionette'], [goneM(size) - 0.5, '0 mesh 1 marionette'], [goneM(size) + 0.5, '0 mesh 0 marionette']]
+  for (const [d, want] of at) { const got = walkTo(d, 0.5); check(got === want, `a bowerstag ${size.toFixed(2)} m long is ${want} at ${d.toFixed(1)} m`, got) }
+  walkTo(swapM(size) * 0.8, 1)
+  const mid = walkTo(swapM(size) + 0.5, 0.15), [near, far] = fades()
+  check(mid === '1 mesh 1 marionette' && near > 0.3 && near < 0.8 && Math.abs(near - far - 1) < 1e-3, 'part way through a swap both are drawn, on opposite halves of the pixels', `${mid}, ${near?.toFixed(2)} and ${far.toFixed(2)}`)
+  walkTo(swapM(size) + 0.5, 0.5)
+  check(walkTo(swapM(size) * 0.95, 0.5) === '0 mesh 1 marionette' && walkTo(swapM(size) * 0.88, 0.5) === '1 mesh 0 marionette', 'coming back it is a mesh again only at 0.9 of the distance')
+  wcFar.update({ x: goneM(size) * 0.8, z: 0 }, T((clock += 0.01)), 0.01)
+  check(wcFar.stats.meshes === 0 && wcFar.stats.marionettes === 1 && wcFar.far.k.getZ(0) === 1, 'a teleport cuts straight to what stands there')
+  still.anim = 'walk'; still.animAt = clock
+  wcFar.update({ x: goneM(size) * 0.8, z: 0 }, T((clock += 0.05)), 0.05)
+  check(wcFar.far.b.getW(0) > 0.5 && wcFar.far.b.getX(0) === wcFar.bodies.bowerstag.clips.idle.start && wcFar.far.a.getX(0) === wcFar.bodies.bowerstag.clips.walk.start, 'a marionette cross-fades between clips as a mesh does')
 
   // Extras (labyrinth patrols, trainers' parties) hold themselves like the wild: a fly-only form hovers, a fight's pin lifts or lands one.
   const bodies = Object.values(wcFar.bodies)
   const floater = bodies.find((b) => flyOnly(b)), walker = bodies.find((b) => !flies(b))
   const listed = [floater, walker].map((b, i) => ({ id: `x${i}`, species: b.id, tier: 'C', level: 10, x: you.x + i, z: you.z, heading: 0, state: 'idle' }))
-  const wcX = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [{ list: (out) => { out.length = 0; out.push(...listed) } }], cards: new SharedCards(4096) })
+  const wcX = new WildCreatures(new THREE.Scene(), WI.newWorld(), { roster: rosterJson, geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [{ list: (out) => { out.length = 0; out.push(...listed) } }], marionettes: shippedMarionettes() })
   const step = (secs, t0) => { for (let k = 0; k < secs * 10; k++) wcX.update({ ...you, yaw: 0 }, T(t0 + k * 0.1), 0.1) }
   step(1, 0)
   const fa = wcX.pseudo.get('lp:x0'), wa = wcX.pseudo.get('lp:x1'), ground = (a) => wcX.world.height(a.x, a.z)

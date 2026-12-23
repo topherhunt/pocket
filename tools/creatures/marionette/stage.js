@@ -4,21 +4,14 @@ import { loadRoster, lodGeometry, makeMaterial } from '/src/v2/render/wild-creat
 import { SharedCards, cardPicture } from '/src/v2/render/shared-cards.js'
 import { PropArena } from '/src/v2/render/prop-arena.js'
 import { PROP_FADE_SECONDS, getPropClock, setPropFadeTimerAt, setPropSolidAt } from '/src/material.js'
-import { Marionettes, dissolves, sendFirst, wearSkins } from './marionette.js'
+import { FAR, MESH, Marionettes, fading, longestM, rungAt, sendFirst, settle, share, stepRung } from '/src/v2/render/marionettes.js'
+import { buildSet, wearSkins } from './marionette.js'
 import { PEOPLE, loadPeople } from './people.js'
 
 const CREATURES = { bowerstag: 'Bowerstag, 4 legs', gravelfist: 'Gravelfist, 2 legs 4 arms', echowing: 'Echowing, winged and upright', gyreking: 'Gyreking, bird', vinecoil: 'Vinecoil, snake', rootcrawler: 'Rootcrawler, 35 legs', sapweaver: 'Sapweaver, 8 legs', nightvane: 'Nightvane, 6 wings', sandray: 'Sandray, flat ray', icewisp: 'Icewisp, jelly' }
 export const NAMES = { ...CREATURES, ...PEOPLE }
 export const IDS = Object.keys(NAMES)
 export const CREATURE_IDS = Object.keys(CREATURES), PEOPLE_IDS = Object.keys(PEOPLE)
-/** Where a being drawn `size` metres long, growth included, stops being its mesh, in metres (design/pocket/wildlife/far-creatures.md "Where it shows"). */
-export const swapM = (size) => Math.min(60, 8 + 12 * size)
-/** Where it vanishes. */
-export const goneM = (size) => 3 * swapM(size)
-/** Seconds a swap, an appearance or a vanishing takes to dither through. */
-const DISSOLVE_S = 0.35
-/** Coming nearer, a being changes at this share of the distance it changed at going away, so that one standing on a line does not flicker. */
-const RETURN = 0.9
 
 /** `tiles` are the picture sizes to build marionettes at: `put` draws the first as 'puppet', the second as 'fine'. `max` is the most of any one kind at once. */
 export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
@@ -67,20 +60,9 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   sun.position.set(-0.5, 1, 0.65)
   scene.add(sun)
 
-  const puppets = tiles.map((px) => new Marionettes(renderer, { sources, atlas, pose, px, max }))
+  const puppets = tiles.map((px) => new Marionettes(buildSet(renderer, { sources, atlas, px }), { pose, max }))
   for (const p of puppets) scene.add(p.mesh)
 
-  /** `material` with a per-instance dissolve, `aFade`. */
-  function fading(material) {
-    const before = material.onBeforeCompile, key = material.customProgramCacheKey()
-    material.onBeforeCompile = (s, r) => {
-      before.call(material, s, r)
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFade;\nflat varying float vPropFade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPropFade = aFade;')
-      s.fragmentShader = dissolves(s.fragmentShader)
-    }
-    material.customProgramCacheKey = () => `${key}-fading`
-    return material
-  }
   const creatureMaterials = [makeMaterial(atlas, pose), fading(makeMaterial(atlas, pose))]
   // Two pools a kind: the solid ones first, then those mid-dissolve, so a settled mesh never pays for a shader that discards.
   const meshes = [0, 1].flatMap((fades) => sources.map(({ geometry, skins }) => {
@@ -134,9 +116,9 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   /** `heading` turns the nose from +X toward +Z. `fade` is 1, or the half of a dissolve it is (`dissolves`): positive for a mesh, negative for a stand-in. */
   function put(kind, how, x, y, z, heading, clip, look = 0, fade = 1) {
     _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(UP, -heading), _s)
-    if (how === 'puppet') puppets[0].put(kind, _m, clip, look, fade)
-    else if (how === 'fine') puppets[1].put(kind, _m, clip, look, fade)
-    else if (how === 'angled') puppets[0].put(kind + IDS.length, _m, clip, look, fade)
+    if (how === 'puppet') puppets[0].put(kind, _m, clip, { look, fade })
+    else if (how === 'fine') puppets[1].put(kind, _m, clip, { look, fade })
+    else if (how === 'angled') puppets[0].put(kind + IDS.length, _m, clip, { look, fade })
     else if (how === 'card') {
       const i = cardN++
       cardView.setLayerShiftAt(i, cardPics[kind][look]); cardView.setMatrixAt(i, _m); cardView.setVisibleAt(i, true)
@@ -159,24 +141,6 @@ export async function createStage(renderer, { tiles = [32], max = 240 } = {}) {
   return { bodies, looks, scene, sky, sun, ground, puppets, clipAt, begin, put, end, only }
 }
 
-const GONE = 0, FAR = 1, MESH = 2
-/** What a being `d` metres off is drawn as, being `was` until now. */
-function rungAt(d, size, was, all) {
-  if (!all && d < swapM(size) * (was === MESH ? 1 : RETURN)) return MESH
-  return d <= goneM(size) * (was === GONE ? RETURN : 1) ? FAR : GONE
-}
-/** Move being `b` toward `rung`. A dissolve cut short by its own reverse runs back from where it is; any other change waits for it to end. */
-function stepRung(b, rung, dt) {
-  if (b.to === undefined) Object.assign(b, { from: rung, to: rung, p: 1 })
-  b.p = Math.min(1, b.p + dt / DISSOLVE_S)
-  if (rung === b.to || (b.p < 1 && rung !== b.from)) return
-  b.p = 1 - b.p
-  b.from = b.to
-  b.to = rung
-}
-/** How much of `b` is drawn as `rung`, 0 to 1. */
-const share = (b, rung) => (b.to === rung ? b.p : b.from === rung ? 1 - b.p : 0)
-
 /** 90 creatures and 45 people wandering about the origin. `draw`, `dt` seconds after the last, puts the near ones as meshes and the rest as `farHow` (`all`: near ones too), and returns how many of each and how many are mid-dissolve. */
 export function createMeadow(stage) {
   let seed = 7
@@ -191,7 +155,9 @@ export function createMeadow(stage) {
     for (const b of herd) {
       const w = (b.rests ? 0 : (b.v / b.r) * t * b.dir) + b.ph
       const x = b.x + Math.cos(w) * b.r, z = b.z + Math.sin(w) * b.r, d = Math.hypot(x - eye.x, z - eye.z)
-      stepRung(b, rungAt(d, b.body.sizeM, b.to ?? MESH, all), dt)
+      const was = b.to ?? MESH, at = rungAt(d, longestM(b.body), was), rung = all && at === MESH ? FAR : at
+      if (b.to === undefined) settle(b, rung)
+      else stepRung(b, rung, dt)
       const mesh = share(b, MESH), stand = share(b, FAR)
       if (b.to === MESH) near++
       else if (b.to === FAR) far++

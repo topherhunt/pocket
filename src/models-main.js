@@ -7,7 +7,8 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { cullTripoBackfaces } from './tripo-culling.js'
-import { loadRoster, lodGeometry, makeMaterial, WildCreatures } from './v2/render/wild-creatures.js'
+import { CreatureCards } from './v2/render/creature-cards.js'
+import { loadRoster, lodGeometry, makeMaterial } from './v2/render/wild-creatures.js'
 import { SPUN_VIEWS, bakeCritterCard, critterCardExtents, loadCritterGlb, spunBounds } from './v2/render/critters.js'
 import { ladderGeometries } from './v2/render/gen-props.js'
 import { SharedCards, cardPicture } from './v2/render/shared-cards.js'
@@ -287,21 +288,15 @@ async function personCard(a, frame) {
   return cardBody(texture.image.data, { cy: (ext.y0 + ext.y1) / 2, hw: ext.hz, hh: (ext.y1 - ext.y0) / 2 }, frame, false, 'far card, spun front in the base map')
 }
 
-// A roster creature's card: WildCreatures photographs every form at once, into a pool of its own here.
-let wildLoad = null
-const wildCards = () => wildLoad ??= loadRoster().then((assets) => {
-  const pool = new SharedCards(4096)
-  const wc = new WildCreatures(new THREE.Scene(), null, assets, { cards: pool, extras: [] })
-  wc.bakeCards(renderer)
-  wc.bakeAll()
-  return { pool, wc }
-})
+// A roster creature's card, in a pool of the viewer's own.
+let cardLoad = null
+const creatureCards = () => cardLoad ??= loadRoster().then((assets) => new CreatureCards(renderer, new SharedCards(4096), assets))
 
 async function creatureCard(a) {
-  const { pool, wc } = await wildCards()
-  const body = wc.bodies[a.view.vat]
+  const cards = await creatureCards()
+  const body = cards.bodies[a.view.vat]
   const bounds = { halfX: Math.max(Math.abs(body.bounds.min[0]), Math.abs(body.bounds.max[0])), halfZ: Math.max(Math.abs(body.bounds.min[2]), Math.abs(body.bounds.max[2])), height: body.bounds.max[1] }
-  return cardBody(flipRows(pool.pixels(wc.pictures.get(a.view.vat)), TEX_SIZE), cardPicture('heading', bounds), vatFrame(body), true, 'far card, heading')
+  return cardBody(flipRows(cards.cards.pixels(cards.picture(a.view.vat)), TEX_SIZE), cardPicture('heading', bounds), vatFrame(body), true, 'far card, heading')
 }
 
 async function cardOf(a, clip) {

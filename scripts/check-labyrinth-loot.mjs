@@ -21,7 +21,7 @@ import { LabyrinthLoot, TREASURE_KIND, contentsOf } from '../src/v2/labyrinth-lo
 import { LabyrinthPatrol, PATROL, patrolOf, regionTier, roundAt } from '../src/v2/labyrinth-patrol.js'
 import { Taken } from '../src/v2/taken.js'
 import { WildCreatures } from '../src/v2/render/wild-creatures.js'
-import { SharedCards } from '../src/v2/render/shared-cards.js'
+import { shippedMarionettes } from './lib/shipped-marionettes.mjs'
 import { FightSession } from '../src/v2/fight/session.js'
 import { Party } from '../src/v2/fight/party.js'
 import { plinthTable, LOOT } from '../src/pocket/items/loot.js'
@@ -378,7 +378,7 @@ const regionAt = (x, z) => regionOf(labyrinths.siteAt(x, z))
     const dir = new URL('../public/creatures/roster/', import.meta.url)
     const buf = (f) => { const b = readFileSync(new URL(f, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
     const P = make()
-    const wc = new WildCreatures(new THREE.Scene(), { onEncounter() {} }, { roster: JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8')), geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [P], cards: new SharedCards(4096) })
+    const wc = new WildCreatures(new THREE.Scene(), { onEncounter() {} }, { roster: JSON.parse(readFileSync(new URL('roster.json', dir), 'utf8')), geo: buf('geo.bin'), anim: buf('anim.bin'), atlas: new THREE.DataTexture(new Uint8Array(4), 1, 1) }, { extras: [P], marionettes: shippedMarionettes() })
     const events = []
     wc.onEncounter((e) => events.push(e))
     let met = 0, wrongTier = 0

@@ -5,7 +5,7 @@
 // 1. The completeness rule rejects a missing, an unknown and a doubled species (scripts/lib/card-species.mjs).
 // 2. Runs the bake on the build in dist and parses dist/cards.bin.
 // 3. Serves dist (and public/world/<key> for the package) and runs check-flora-budget.mjs against it: budgets, the 1,000-card ceiling and a walk, with every card from the cache and none baked live.
-// 4. Boots the whole game (creatures too) from the cache with none baked live.
+// 4. Boots the whole game from the cache with none baked live: the flora's cards, and the six creatures' on the Vault's door.
 // 5. Serves a cards.bin with its first card removed and expects the boot to throw "no pre-baked card for flora/mangrove-3" instead of baking live.
 import { spawn, spawnSync } from 'node:child_process'
 import { createServer } from 'node:http'
@@ -87,7 +87,7 @@ children.push(chrome)
 const page = await Page.attach(CDP, chrome)
 const pkgUrl = `pkg=${encodeURIComponent(`/public/world/${latest}/`)}`
 
-// The whole game, creatures included: every roster form and flora species served from the cache.
+// The whole game: every flora species and the door's six creatures served from the cache.
 await page.send('Page.navigate', { url: `${base}/?save=off&${pkgUrl}` })
 let booted = false
 for (let i = 0; i < 400 && !booted; i++) {
@@ -97,7 +97,7 @@ for (let i = 0; i < 400 && !booted; i++) {
 const boxText = await page.evaluate(`document.getElementById('error').textContent`)
 const cs = await page.evaluate('window.__cards.stats()')
 check(booted && boxText === '', 'the production game boots with play on', boxText.split('\n')[0])
-check(cs.mode === 'use' && cs.live === 0 && cs.baked >= all.filter((l) => !l.startsWith('prop/')).length, 'every flora and creature card came from the cache', JSON.stringify(cs))
+check(cs.mode === 'use' && cs.live === 0 && cs.baked >= all.filter((l) => l.startsWith('flora/')).length + 6, 'every flora card and the door\'s creatures came from the cache', JSON.stringify(cs))
 
 broken = true
 await page.send('Page.navigate', { url: `${base}/?save=off&play=off&${pkgUrl}` })
